@@ -3,6 +3,16 @@ extends MoveTestBase
 ##   godot --headless --path . res://tests/headless/movement_check.tscn
 
 
+var _process_ticks_left: int = 0
+
+
+func _process(_delta: float) -> void:
+	if _process_ticks_left > 0:
+		_process_ticks_left -= 1
+		_tick += 1
+		_p._rollback_tick(DT, _tick, true)
+
+
 func _ready() -> void:
 	await _setup()
 	await _sprint_top_speed()
@@ -17,6 +27,9 @@ func _ready() -> void:
 	await _oob_reset()
 	await _replay_matches()
 	await _replay_matches_wallrun()
+	await _replay_from_just_before_landing()
+	await _restored_air_state_is_not_snapped()
+	await _process_loop_ticks_move_the_same()
 	await _spawn_freeze_ignores_input()
 	await _invalid_state_is_not_simulated()
 	_finish()
@@ -259,3 +272,71 @@ func _invalid_state_is_not_simulated() -> void:
 	_set_input(Vector2(0, -1), 0.0)
 	await _step()
 	_check(_p.global_position.distance_to(good) < 0.0001, "keeps the last good position (%s)" % _p.global_position)
+
+
+## Replay from the last airborne ticks before a landing (within floor-snap distance of the
+## ground), after the first run has already landed: it must match.
+func _replay_from_just_before_landing() -> void:
+	await _place(Vector3(-30, 0.05, 60))
+	var snaps: Array[Dictionary] = []
+	var first: Array[Vector3] = []
+	for i: int in 70:
+		snaps.append(_snapshot())
+		_set_input(Vector2(0, -1), 0.0, i == 10)
+		await _step()
+		first.append(_p.global_position)
+	var tried: int = 0
+	for i: int in range(12, 69):
+		var s: Dictionary = snaps[i]
+		var y: float = (s[":transform"] as Transform3D).origin.y
+		if s["Motor:contact_floor"] or y > 0.15 or y < 0.001:
+			continue
+		tried += 1
+		_restore(s)
+		var worst: float = 0.0
+		for j: int in range(i, 70):
+			_set_input(Vector2(0, -1), 0.0, j == 10)
+			await _step()
+			worst = maxf(worst, _p.global_position.distance_to(first[j]))
+		_check(worst < 0.0001, "replay from airborne tick %d (%.3f m up) matches (%.4f m)" % [i, y, worst])
+	_check(tried > 0, "found airborne ticks close to the ground to replay from (%d)" % tried)
+
+
+## The body was last standing (so Godot remembers "on the floor"); a rewound state says it's in the
+## air 6 cm up, falling slowly. One tick later it must still be in the air, not snapped down.
+func _restored_air_state_is_not_snapped() -> void:
+	await _place(Vector3(-30, 0.05, 70))
+	for i: int in 10:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	var s: Dictionary = _snapshot()
+	var xf: Transform3D = s[":transform"]
+	xf.origin.y += 0.06
+	s[":transform"] = xf
+	s[":velocity"] = Vector3(0, -0.5, 0)
+	s["Motor:contact_floor"] = false
+	s["Motor:coyote"] = 0.0
+	_restore(s)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.global_position.y > 0.03, "restored air state isn't snapped to the floor (y %.4f)" % _p.global_position.y)
+
+
+## In a match netfox ticks from the process loop, where move_and_slide uses the frame's delta and
+## Motor scales velocity by NetworkTime.physics_factor. One second of sprinting must cover the
+## same distance as when ticked from the physics loop.
+func _process_loop_ticks_move_the_same() -> void:
+	await _place(Vector3(-40, 0.0, 90))  # both runs start standing on the floor
+	var z0: float = _p.global_position.z
+	for i: int in 60:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	var physics_dist: float = z0 - _p.global_position.z
+	await _place(Vector3(-45, 0.0, 90))
+	z0 = _p.global_position.z
+	_set_input(Vector2(0, -1), 0.0)
+	_process_ticks_left = 60  # _process runs them, after NetworkTime has read this frame's delta
+	while _process_ticks_left > 0:
+		await get_tree().process_frame
+	var process_dist: float = z0 - _p.global_position.z
+	_check(absf(process_dist - physics_dist) < 0.01, "ticks from the process loop move the same (%.3f m vs %.3f m)" % [process_dist, physics_dist])

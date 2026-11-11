@@ -2,7 +2,8 @@
 class_name MagnetAbility
 extends Ability
 ## Pull a teammate in sight (near your crosshair) to just in front of you. The pull moves another
-## player, so only the host starts it, and it tells netfox that player changed.
+## player, so only the host asks for it; the teammate's own tick starts it (see
+## AbilitySlots.request_pull), which keeps it right when netfox replays either player.
 
 @export var reach: float = 40.0
 ## How close to your crosshair (degrees) a teammate must be.
@@ -25,7 +26,8 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 	slots.active_cd = cd
 	if me.multiplayer.is_server():
 		var ahead: Vector3 = Basis(Vector3.UP, me.rotation.y) * Vector3.FORWARD * stop_distance
-		mate.slots.start_pull(mate.motor, me.global_position + ahead, pull_time)
+		var key: String = "%s@%d" % [me.name, slots.current_tick]
+		mate.slots.request_pull(key, slots.current_tick, me.global_position + ahead, pull_time)
 		NetworkRollback.mutate(mate)
 	return true
 

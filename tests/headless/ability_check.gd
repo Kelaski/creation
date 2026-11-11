@@ -34,6 +34,8 @@ func _ready() -> void:
 	await _phantom_walks_through_walls()
 	await _phantom_drops_through_floor()
 	await _magnet_pulls_teammate()
+	await _replay_through_phantom_matches()
+	await _magnet_pull_survives_replays()
 	_finish()
 
 
@@ -291,3 +293,81 @@ func _trackstar_sprint() -> void:
 		await _step()
 	_check(absf(_hspeed() - 7.4 * 1.25) <= 0.05, "sprint x1.25 with Trackstar (%.3f)" % _hspeed())
 	_equip("", "")
+
+
+## netfox replays from a saved tick. Starting a replay while phasing through a wall, after the
+## phase has ended in the first run, must go exactly the same way.
+func _replay_through_phantom_matches() -> void:
+	_equip(PHANTOM, "")
+	await _place(Vector3(4.5, 0.05, -20), Vector3.ZERO, -PI * 0.5)
+	await _use_ability(Vector2(0, -1), -PI * 0.5)
+	var saved: Dictionary
+	var first: Array[Vector3] = []
+	var inside_at: int = -1
+	for i: int in 240:
+		_set_input(Vector2(0, -1) if i < 12 else Vector2.ZERO, -PI * 0.5)
+		await _step()
+		first.append(_p.global_position)
+		if inside_at < 0 and _p.global_position.x > 5.9 and _p.global_position.x < 6.4:
+			inside_at = i
+			saved = _snapshot()
+	_check(inside_at >= 0 and _p.slots.phasing <= 0.0, "first run went into the wall and the phase ended (tick %d)" % inside_at)
+	if inside_at < 0:
+		return
+	_restore(saved)
+	var worst: float = 0.0
+	for i: int in range(inside_at + 1, 240):
+		_set_input(Vector2(0, -1) if i < 12 else Vector2.ZERO, -PI * 0.5)
+		await _step()
+		worst = maxf(worst, _p.global_position.distance_to(first[i]))
+	_check(worst < 0.0001, "replay from inside the wall while phasing matches (%.4f m)" % worst)
+
+
+## netfox can replay the teammate from before the pull (their input came in late) and can replay
+## the puller's press tick again. Either way the teammate is pulled once, the same way.
+func _magnet_pull_survives_replays() -> void:
+	_equip(MAGNET, "")
+	await _place(Vector3(-50, 0.05, 40))
+	var mate := PLAYER_SCENE.instantiate() as Player
+	add_child(mate)
+	mate.global_position = Vector3(-50, 0.05, 20)
+	mate.motor.spawn_freeze_left = 0.0
+	_mate = mate
+	for i: int in 5:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+	var mate_before: Dictionary = _snapshot(mate)
+	var me_before: Dictionary = _snapshot()
+	var tick_before: int = _tick
+	await _use_ability_both(0.03)
+	var first: Array[Vector3] = []
+	for i: int in 40:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+		first.append(mate.global_position)
+	var want: Vector3 = first[39]
+	_check(Vector2(want.x + 50, want.z - 38.5).length() < 0.3, "first run: teammate pulled in front of you")
+	# Replay only the teammate from before the press (its input arrived late).
+	_restore(mate_before, mate)
+	_tick = tick_before
+	var worst: float = 0.0
+	mate.input.ability_pressed = false
+	for i: int in 41:
+		await get_tree().physics_frame
+		_tick += 1
+		mate._rollback_tick(DT, _tick, false)
+		if i >= 1:
+			worst = maxf(worst, mate.global_position.distance_to(first[i - 1]))
+	_check(worst < 0.0001, "teammate replayed from before the pull is still pulled the same way (%.4f m)" % worst)
+	# Replay the puller's press tick too (both from before it): still exactly one pull.
+	_restore(mate_before, mate)
+	_restore(me_before)
+	_tick = tick_before
+	await _use_ability_both(0.03)
+	worst = 0.0
+	for i: int in 40:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+		worst = maxf(worst, mate.global_position.distance_to(first[i]))
+	_check(worst < 0.0001, "replaying the press again pulls once, the same way (%.4f m)" % worst)
+	mate.queue_free()

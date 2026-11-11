@@ -143,6 +143,7 @@ func reset_state() -> void:
 func begin_tick(input: PlayerInput, delta: float) -> void:
 	_input = input
 	_set_crouch_shape(crouching)  # match the shape to the (possibly rewound) state
+	_body.collision_mask = slots.collision_mask_now() if slots else MASK_FULL  # ...and the mask (Phantom)
 	_sync_body()
 	slide_cooldown = maxf(0.0, slide_cooldown - delta)
 	wallrun_cooldown = maxf(0.0, wallrun_cooldown - delta)
@@ -207,8 +208,11 @@ func refresh_contacts() -> void:
 ## it. The contacts Motor reads stay the recorded ones.
 func _sync_body() -> void:
 	var v: Vector3 = _body.velocity
+	var snap: float = _body.floor_snap_length
 	_body.velocity = Vector3.ZERO
+	_body.floor_snap_length = 0.0  # only refresh its memory: never move (snap) the rewound body
 	_body.move_and_slide()
+	_body.floor_snap_length = snap
 	_body.velocity = v
 
 

@@ -45,7 +45,9 @@ var _crouch_toggle: bool = false
 
 
 func _ready() -> void:
-	NetworkTime.before_tick_loop.connect(_on_before_tick_loop)
+	# Before every tick, not once per frame: below 60 fps netfox runs several ticks in a frame and
+	# records input after each, so a press must be handed to the first of them only.
+	NetworkTime.before_tick.connect(_on_before_tick)
 	NetworkTime.after_tick_loop.connect(_on_after_tick_loop)
 
 
@@ -88,7 +90,8 @@ func _latch(jump: bool, crouch: bool, crouch_only: bool, ability: bool, move_now
 	_move_now = move_now
 
 
-## Copies what happened since the last tick into the fields the tick reads.
+## Copies what happened since the last tick into the fields the tick reads. The presses are
+## used up: the next tick (even in the same frame) only sees new ones.
 func gather() -> void:
 	move = _move_now
 	jump_held = _jump_now
@@ -97,6 +100,10 @@ func gather() -> void:
 	crouch_only_pressed = _crouch_only_latch
 	ability_held = _ability_now
 	ability_pressed = _ability_latch
+	_jump_latch = false
+	_crouch_latch = false
+	_crouch_only_latch = false
+	_ability_latch = false
 	if toggle_crouch:
 		if crouch_pressed or crouch_only_pressed:
 			_crouch_toggle = not _crouch_toggle
@@ -119,7 +126,7 @@ func clear_presses() -> void:
 	ability_pressed = false
 
 
-func _on_before_tick_loop() -> void:
+func _on_before_tick(_delta: float, _tick: int) -> void:
 	if is_multiplayer_authority():
 		gather()
 

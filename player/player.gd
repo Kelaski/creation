@@ -78,7 +78,8 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	if not motor.valid:
 		global_transform = _last_good  # an empty state from netfox: don't move to where it says
 		return
-	if not slots.tick_pull(motor, delta):  # Magnet: flying to a teammate, nothing else happens
+	slots.current_tick = tick
+	if not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
 		motor.begin_tick(input, delta)
 		slots.tick(input, motor, delta)
 		motor.finish_tick(delta)

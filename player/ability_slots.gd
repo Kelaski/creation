@@ -15,7 +15,7 @@ const STATE_PROPS: PackedStringArray = [
 	"active_cd", "active_time", "active_use_count", "rocket_armed",
 	"grapple_state", "grapple_point", "grapple_t", "hook_pos", "hook_dir", "hook_dist", "rope_len",
 	"phasing", "floor_phase", "crouch_tap_age",
-	"pull_t", "pull_from", "pull_to",
+	"pull_t", "pull_from", "pull_to", "pull_time", "pull_key",
 ]
 
 @export var active: Ability
@@ -39,7 +39,14 @@ var crouch_tap_age: float = 10.0  ## time since the last crouch tap (double tap)
 var pull_t: float = 0.0  ## Magnet: being pulled to a teammate for this much longer
 var pull_from: Vector3 = Vector3.ZERO
 var pull_to: Vector3 = Vector3.ZERO
-var _pull_time: float = 0.5  ## length of the current pull (set with it; not state, it never changes mid-pull)
+var pull_time: float = 0.5  ## length of the current pull
+var pull_key: String = ""  ## which pull request was started ("puller@tick")
+
+## Set by Player before each tick (abilities that make requests use it). Not state.
+var current_tick: int = 0
+## Host: the latest Magnet pull asked of this player. Not rewound on purpose: a replay from before
+## its tick has to find it again and start it on the same tick.
+var _pull_request: Dictionary = {}
 
 
 ## Back to nothing running and nothing cooling down (spawning, tests).
@@ -54,6 +61,8 @@ func reset_state() -> void:
 	floor_phase = 0.0
 	crouch_tap_age = 10.0
 	pull_t = 0.0
+	pull_key = ""
+	_pull_request = {}
 
 
 ## Runs every tick between Motor.begin_tick and Motor.finish_tick.
@@ -78,10 +87,15 @@ func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 		passive.tick(self, motor, input, delta)
 
 
-## Magnet: start pulling this player to `to` over `time` seconds. Called on the host only.
-func start_pull(motor: Motor, to: Vector3, time: float) -> void:
+## Magnet (host): ask this player to be pulled to `to` over `time` seconds from `tick` on. `key`
+## names the request ("puller@tick"), so the puller's replays repeat it instead of adding more.
+func request_pull(key: String, tick: int, to: Vector3, time: float) -> void:
+	_pull_request = {"key": key, "tick": tick, "to": to, "time": maxf(time, 0.01)}
+
+
+func _start_pull(motor: Motor, to: Vector3, time: float) -> void:
 	pull_t = time
-	_pull_time = time
+	pull_time = time
 	pull_from = motor.body().global_position
 	pull_to = to
 	motor.body().velocity = Vector3.ZERO
@@ -93,12 +107,16 @@ func start_pull(motor: Motor, to: Vector3, time: float) -> void:
 	end_grapple()
 
 
-## While being pulled you fly straight to the teammate and do nothing else. True while pulling.
-func tick_pull(motor: Motor, delta: float) -> bool:
+## Starts a requested pull on its tick (once per request, even across replays), then while being
+## pulled you fly straight to the teammate and do nothing else. True while pulling.
+func tick_pull(motor: Motor, delta: float, tick: int) -> bool:
+	if not _pull_request.is_empty() and tick >= int(_pull_request["tick"]) and pull_key != String(_pull_request["key"]):
+		pull_key = _pull_request["key"]
+		_start_pull(motor, _pull_request["to"], _pull_request["time"])
 	if pull_t <= 0.0:
 		return false
 	pull_t = maxf(0.0, pull_t - delta)
-	motor.body().global_position = pull_from.lerp(pull_to, 1.0 - pull_t / _pull_time)
+	motor.body().global_position = pull_from.lerp(pull_to, 1.0 - pull_t / pull_time)
 	motor.body().velocity = Vector3.ZERO
 	return true
 

@@ -60,7 +60,8 @@ func _set_input(move: Vector2, yaw: float, jump_pressed: bool = false, jump_held
 	i.ability_held = false
 
 
-## One tick, inside a physics frame (as netfox runs it in a match).
+## One tick, inside a physics frame (physics_factor is 1 there; a match ticks from the process
+## loop, which _process_loop_ticks_move_the_same in movement_check covers).
 func _step() -> void:
 	await get_tree().physics_frame
 	_tick += 1
@@ -69,3 +70,26 @@ func _step() -> void:
 
 func _hspeed() -> float:
 	return Vector2(_p.velocity.x, _p.velocity.z).length()
+
+
+## Everything netfox saves for a player (as Player.configure_rollback lists it).
+func _snapshot(p: Player = null) -> Dictionary:
+	p = p if p else _p
+	var d: Dictionary = {":transform": p.global_transform, ":velocity": p.velocity}
+	for prop: String in Motor.STATE_PROPS:
+		d["Motor:" + prop] = p.motor.get(prop)
+	for prop: String in AbilitySlots.STATE_PROPS:
+		d["AbilitySlots:" + prop] = p.slots.get(prop)
+	return d
+
+
+## Puts a _snapshot() back, as netfox does before replaying from that tick.
+func _restore(d: Dictionary, p: Player = null) -> void:
+	p = p if p else _p
+	p.global_transform = d[":transform"]
+	p.velocity = d[":velocity"]
+	for key: String in d:
+		if key.begins_with("Motor:"):
+			p.motor.set(key.substr(6), d[key])
+		elif key.begins_with("AbilitySlots:"):
+			p.slots.set(key.substr(13), d[key])

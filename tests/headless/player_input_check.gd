@@ -19,6 +19,7 @@ func _fresh() -> PlayerInput:
 
 func _ready() -> void:
 	test_press_latched_once()
+	test_press_used_by_one_tick_only()
 	test_held_survives_gather()
 	test_move_copied_on_gather()
 	test_toggle_crouch_flips_held()
@@ -40,6 +41,18 @@ func test_press_latched_once() -> void:
 	p.clear_presses()
 	p.gather()
 	_check(not p.jump_pressed, "press is used once")
+
+
+## netfox runs two (or more) ticks in a frame below 60 fps and gathers before each: a press
+## must reach only the first of them.
+func test_press_used_by_one_tick_only() -> void:
+	var p := _fresh()
+	p._latch(true, true, false, true, Vector2.ZERO)
+	p.gather()
+	_check(p.jump_pressed and p.crouch_pressed and p.ability_pressed, "first tick of the frame gets the presses")
+	p.gather()
+	_check(not p.jump_pressed and not p.crouch_pressed and not p.ability_pressed, "second tick in the same frame doesn't")
+	_check(p.jump_held and p.crouch_held and p.ability_held, "held keys still held on the second tick")
 
 
 func test_held_survives_gather() -> void:
