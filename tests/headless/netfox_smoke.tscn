@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://h04xbukfbc8t"]
 
-[ext_resource type="Script" path="res://tests/headless/netfox_smoke.gd" id="1_rim4b"]
+[ext_resource type="Script" uid="uid://brbwak13tu0ag" path="res://tests/headless/netfox_smoke.gd" id="1_rim4b"]
 
 [node name="NetfoxSmoke" type="Node" unique_id=1687645872]
 script = ExtResource("1_rim4b")

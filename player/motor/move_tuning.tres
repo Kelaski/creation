@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="MoveTuning" format=3 uid="uid://drjgyf66hflbk"]
+
+[ext_resource type="Script" uid="uid://dyveagawaq738" path="res://player/motor/move_tuning.gd" id="1_4xmf5"]
+
+[resource]
+script = ExtResource("1_4xmf5")
+mantle_reach = PackedFloat32Array(0.15, 0.45)

@@ -1,0 +1,90 @@
+@tool
+class_name MoveTuning
+extends Resource
+## Every movement number, ported unchanged from TagRush (player_movement.gd and player_state.gd).
+## Speeds in m/s, times in seconds, distances in metres.
+
+@export_group("Body")
+@export var stand_h: float = 1.8
+@export var crouch_h: float = 1.15
+@export var radius: float = 0.38
+@export var eye_stand: float = 1.62
+@export var eye_crouch: float = 1.02
+
+@export_group("Ground")
+@export var walk: float = 5.0
+@export var sprint: float = 7.4
+@export var crouch_speed: float = 2.8
+@export var ads_mult: float = 0.62
+@export var accel: float = 60.0
+@export var decel: float = 45.0
+@export var overspeed_friction: float = 8.0  ## how fast speed above your run speed bleeds off on the ground
+@export var land_grace: float = 0.12  ## no ground friction for this long after landing, so hops keep speed
+@export var land_arc_time: float = 0.5  ## after landing, a new direction arcs round...
+@export var land_turn_rate: float = 5.0  ## ...at up to this many radians a second
+
+@export_group("Air")
+@export var air_accel: float = 19.2  ## air control below your run speed
+@export var air_strafe_accel: float = 40.0
+@export var air_wish_cap: float = 0.8
+@export var air_speed_limit: float = 17.0
+@export var speed_cap: float = 30.0  ## global top speed (horizontal), whatever you're doing
+@export var gravity: float = 16.0
+@export var jump_v: float = 6.4
+@export var jump_buffer: float = 0.1  ## a jump pressed this long before landing still happens
+
+@export_group("Mantle")
+@export var mantle_min: float = -0.2  ## ledges from about level with your feet...
+@export var mantle_max: float = 1.9  ## ...up to this high can be mantled onto
+@export var mantle_max_up: float = 4.0  ## only while not still rising faster than this
+@export var mantle_push: float = 3.5  ## forward speed over the ledge
+@export var mantle_rise: float = 6.0  ## climbing speed up the face
+@export var mantle_time: float = 0.6  ## longest a mantle can take
+@export var mantle_keep: float = 0.92  ## share of your speed carried over the ledge
+@export var mantle_rise_max: float = 14.0  ## fastest climb up the face
+@export var mantle_rise_time: float = 0.12
+@export var mantle_slide_boost: float = 4.0  ## extra speed for a slide started just after a mantle...
+@export var mantle_slide_window: float = 0.6  ## ...within this long
+@export var mantle_reach: PackedFloat32Array = PackedFloat32Array([0.15, 0.45])  ## past the wall's face to look for the top
+
+@export_group("Slide")
+@export var slide_step_max: float = 0.65  ## a slide rides up over anything this low
+@export var slope_accel_ramp: float = 0.6  ## extra downhill acceleration per second on the slope
+@export var max_slide_speed: float = 20.0
+@export var slide_start_min: float = 5.5
+@export var slide_friction: float = 3.2
+@export var slide_drag: float = 0.12  ## extra slowdown per m/s above sprint speed
+@export var slide_boost: float = 3.6  ## speed a slide adds when it starts...
+@export var slide_boost_cd: float = 2.0  ## ...at most once every this many seconds
+@export var land_slide_min_fall: float = 7.0  ## landing in a slide faster than this (down)...
+@export var land_slide_gain: float = 0.45  ## ...turns this share of the extra fall speed into slide speed
+@export var slide_end: float = 3.6
+@export var slide_cd: float = 0.6
+
+@export_group("Wall run")
+@export var wallrun_min_speed: float = 3.0
+@export var wallrun_time: float = 1.75  ## longest a single wall run lasts
+@export var wallrun_gravity: float = 2.5  ## gravity on the wall at the start of a run...
+@export var wallrun_gravity_end: float = 9.0  ## ...building to this, so a run slowly sinks
+@export var wallrun_start: float = 7.0  ## a run starts at least this fast
+@export var wallrun_speed: float = 10.5  ## and speeds you up towards this
+@export var wallrun_accel: float = 4.0
+@export var wallrun_lift: float = 1.4  ## a little upward pop when a run starts
+
+@export_group("Wall jump")
+@export var walljump_boost: float = 2.5
+@export var walljump_out: float = 6.0
+@export var walljump_up: float = 6.2
+@export var walljump_free: int = 3  ## wall jumps before fatigue sets in
+@export var walljump_fatigue: float = 0.75  ## each later wall jump keeps 75% of the previous one's speed
+@export var fatigue_gravity_step: float = 0.5  ## ...and adds +50% gravity
+@export var fatigue_gravity_max: float = 6.0  ## up to 600%
+
+@export_group("World")
+@export var door_slam_speed: float = 5.5
+@export var rocket_flame_time: float = 0.6
+
+
+## Bounce pads: sqrt(2) x jump speed = 2x the jump height.
+func bounce_v() -> float:
+	return jump_v * 1.4142
