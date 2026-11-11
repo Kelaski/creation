@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8lwv7t7o3gxw"]
+
+[ext_resource type="Script" uid="uid://bk3xl8w1vvq1b" path="res://tests/headless/player_input_check.gd" id="1_mgviv"]
+
+[node name="PlayerInputCheck" type="Node" unique_id=1845898910]
+script = ExtResource("1_mgviv")
