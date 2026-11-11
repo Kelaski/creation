@@ -1,0 +1,550 @@
+class_name Motor
+extends Node
+## How a player moves: running, sliding, wall runs, wall jumps, mantling and jumping, ported
+## from TagRush (scripts/player/player_movement.gd) with every number unchanged. Player's
+## _rollback_tick calls begin_tick, then AbilitySlots.tick, then finish_tick. Every field in
+## STATE_PROPS is saved and rewound by netfox, so a tick must depend only on them, the input
+## and the world. Nothing here plays sound or reads Input: events are counters (jump_count...)
+## that PlayerEvents turns into signals.
+
+enum JumpKind { GROUND, WALL, DOUBLE, ROCKET }
+
+# Collision layers (bit values), as in TagRush.
+const L_FLOOR: int = 1  ## interior floors and roofs (Phantom can drop through)
+const L_WALL: int = 2  ## walls and furniture
+const L_PLAYER: int = 4
+const L_DOOR: int = 8
+const L_SOLID: int = 16  ## ground and boundary fence (never passable)
+const L_BOUNCE: int = 32  ## bounce pads
+const L_SKY: int = 64  ## sky barrier: stops players
+const MASK_FULL: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | L_SKY  ## players never collide with players
+const OOB_Y: float = -25.0
+const OOB_RESET_Y: float = 2.0
+
+const STATE_PROPS: PackedStringArray = [
+	"pitch", "crouching", "sliding", "sprinting", "wallrunning",
+	"slide_dir", "slide_cooldown", "coyote", "bounce_cooldown", "dj_ready",
+	"wall_normal", "wallrun_t", "wallrun_cooldown", "last_wall_normal",
+	"wall_touch_t", "wall_touch_n", "wall_jump_t", "wall_jump_n", "wall_jumps",
+	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
+	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
+	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
+	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
+]
+
+@export var tuning: MoveTuning
+
+var slots: AbilitySlots  ## set by Player; null means no abilities
+
+# --- State (rewound by netfox)
+var pitch: float = 0.0
+var crouching: bool = false
+var sliding: bool = false
+var sprinting: bool = false
+var wallrunning: bool = false
+var slide_dir: Vector3 = Vector3.ZERO
+var slide_cooldown: float = 0.0
+var coyote: float = 0.0
+var bounce_cooldown: float = 0.0  ## stops a bounce pad firing again while you leave it
+var dj_ready: bool = true  ## Double Jump is ready (resets on landing)
+var wall_normal: Vector3 = Vector3.ZERO
+var wallrun_t: float = 0.0
+var wallrun_cooldown: float = 0.0
+var last_wall_normal: Vector3 = Vector3.ZERO
+var wall_touch_t: float = 0.0  ## coyote: recently touched a wall in the air
+var wall_touch_n: Vector3 = Vector3.ZERO
+var wall_jump_t: float = 0.0  ## coyote: recently left a wall run
+var wall_jump_n: Vector3 = Vector3.ZERO
+var wall_jumps: int = 0  ## wall jumps since you last touched the floor
+var land_arc_left: float = 0.0  ## time left in which turning arcs (see land_arc_time)
+var slope_t: float = 0.0
+var air_fall: float = 0.0  ## fastest you were falling since you left the ground
+var recent_fall: float = 0.0  ## how hard you last landed, for a slide started just after
+var recent_fall_t: float = 0.0  ## ...and how long that still counts
+var jump_buffer_left: float = 0.0  ## a jump press waiting for you to land
+var land_grace_left: float = 0.0  ## time left without ground friction after landing
+var slide_boost_cooldown: float = 0.0
+var slide_pending_boost: bool = false  ## a slide started in the air gets its boost when it lands
+var mantle_cooldown: float = 0.0
+var mantle_t: float = 0.0  ## time left in a mantle
+var mantle_dir: Vector3 = Vector3.ZERO
+var mantle_top: float = 0.0  ## height of the ledge being climbed
+var mantle_speed: float = 0.0
+var mantle_slide_t: float = 0.0  ## a slide now gets mantle_slide_boost
+
+# --- Event counters (rewound too, so a replayed tick never repeats an event)
+var jump_count: int = 0
+var last_jump_kind: int = JumpKind.GROUND
+var land_count: int = 0
+var last_land_speed: float = 0.0
+var bounce_count: int = 0
+var mantle_count: int = 0
+var wall_side: int = 0  ## during a wall run: -1 wall on your left, +1 on your right
+
+# --- Worked out at the start of each tick, used by the steps after it (not state)
+var hvel: Vector3 = Vector3.ZERO
+var _input: PlayerInput
+var _move_in: Vector2 = Vector2.ZERO
+var _wish: Vector3 = Vector3.ZERO
+var _air_side: Vector3 = Vector3.ZERO  ## the A / D part of your input (air strafing)
+var _yaw: float = 0.0
+var _crouch_tap: bool = false
+var _any_crouch_tap: bool = false
+var _want_crouch: bool = false
+var _jump_tap: bool = false
+var _on_floor: bool = false
+var _landed_fall: float = 0.0  ## how hard you just landed, 0 if you didn't
+var _speed_now: float = 0.0
+var _forward_in: bool = false
+var _sprint_in: bool = false
+var _mantling: bool = false
+
+@onready var _body: CharacterBody3D = get_parent() as CharacterBody3D
+@onready var _shape: CollisionShape3D = _body.get_node(^"CollisionShape3D") as CollisionShape3D
+var _probe: MotorProbe
+
+
+func _ready() -> void:
+	_shape.shape = _shape.shape.duplicate()  # crouching changes its height: one per player
+	_probe = MotorProbe.new(_body, _shape, tuning)
+	_body.collision_mask = MASK_FULL
+
+
+## Back to standing still with nothing running (spawning, tests).
+func reset_state() -> void:
+	var fresh := Motor.new()
+	for prop: String in STATE_PROPS:
+		set(prop, fresh.get(prop))
+	fresh.free()
+	hvel = Vector3.ZERO
+	_set_crouch_shape(false)
+
+
+# ------------------------------------------------------------------ tick
+
+## Everything up to (not including) moving the body: player.gd:391-407 in TagRush.
+func begin_tick(input: PlayerInput, delta: float) -> void:
+	_input = input
+	_set_crouch_shape(crouching)  # match the shape to the (possibly rewound) state
+	slide_cooldown = maxf(0.0, slide_cooldown - delta)
+	wallrun_cooldown = maxf(0.0, wallrun_cooldown - delta)
+	_read_input(delta)
+	_update_ground(delta)
+	_update_wall_contact(delta)
+	_try_start_mantle()
+	_try_start_wallrun()
+	_try_start_slide()
+	if wallrunning:
+		_run_on_wall(delta)
+	elif sliding:
+		_slide_along(delta)
+	else:
+		_walk_or_steer(delta)
+	_set_crouch_shape(crouching)
+	_climb_mantle(delta)
+	if not _on_floor and not wallrunning and not _mantling:
+		_body.velocity.y -= tuning.gravity * _gravity_mult() * delta
+	_try_jump()
+
+
+## Applies the speed worked out this tick and moves the body.
+func finish_tick(delta: float) -> void:
+	if hvel.length() > _speed_cap():
+		hvel = hvel.normalized() * _speed_cap()
+	_body.velocity.x = hvel.x
+	_body.velocity.z = hvel.z
+	# TODO(doors): TagRush slams doors open here when moving faster than tuning.door_slam_speed.
+	_body.collision_mask = slots.collision_mask_now() if slots else MASK_FULL
+	bounce_cooldown -= delta
+	_check_bounce_pad(delta)
+	if sliding and _on_floor:
+		_probe.slide_step(hvel, delta)
+	var f: float = NetworkTime.physics_factor
+	_body.velocity *= f
+	_body.move_and_slide()
+	_body.velocity /= f
+	if _body.global_position.y < OOB_Y:
+		_body.global_position = Vector3(_body.global_position.x, OOB_RESET_Y, _body.global_position.z)
+		_body.velocity = Vector3.ZERO
+	wall_side = 0
+	if wallrunning:
+		var right: Vector3 = Basis(Vector3.UP, _yaw).x
+		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
+
+
+## The CharacterBody3D this moves (abilities read and set its velocity and position).
+func body() -> CharacterBody3D:
+	return _body
+
+
+# ------------------------------------------------------------------ hooks from abilities
+
+func _speed_mult() -> float:
+	return slots.speed_mult(self) if slots else 1.0
+
+
+func _speed_cap() -> float:
+	return tuning.speed_cap + (slots.speed_cap_bonus() if slots else 0.0)
+
+
+func _free_wall_jumps() -> int:
+	return tuning.walljump_free + (slots.extra_wall_jumps() if slots else 0)
+
+
+func _wall_fatigue() -> float:
+	return MoveMath.wall_fatigue(wall_jumps, _free_wall_jumps(), tuning)
+
+
+func _fatigue_gravity() -> float:
+	return MoveMath.fatigue_gravity(wall_jumps, _free_wall_jumps(), tuning)
+
+
+## Wall-jump fatigue, and Moonwalker on top.
+func _gravity_mult() -> float:
+	return _fatigue_gravity() * (slots.gravity_mult() if slots else 1.0)
+
+
+## Upward speed for a jump; an armed rocket jump launches higher. Counts the jump (abilities use it too).
+func launch(v: float, kind: int) -> float:
+	var out: float = slots.jump_speed(v, self) if slots else v
+	jump_count += 1
+	last_jump_kind = JumpKind.ROCKET if out > v + 0.01 else kind
+	return out
+
+
+# ------------------------------------------------------------------ steps
+
+func _set_crouch_shape(c: bool) -> void:
+	var capsule := _shape.shape as CapsuleShape3D
+	var h: float = tuning.crouch_h if c else tuning.stand_h
+	if not is_equal_approx(capsule.height, h):
+		capsule.height = h
+		_shape.position.y = h * 0.5
+
+
+## Reads this tick's input: movement, look, crouch and jump.
+func _read_input(delta: float) -> void:
+	_move_in = _input.move
+	_yaw = _input.yaw
+	pitch = _input.pitch
+	_body.rotation.y = _yaw
+	var basis := Basis(Vector3.UP, _yaw)
+	_wish = basis * Vector3(_move_in.x, 0.0, _move_in.y)
+	_air_side = basis * Vector3(_move_in.x, 0.0, 0.0)
+	if _wish.length() > 1.0:
+		_wish = _wish.normalized()
+	# Crouch / Slide (crouch_pressed) also starts slides; Crouch (crouch_only) only ever crouches.
+	_crouch_tap = _input.crouch_pressed
+	_any_crouch_tap = _crouch_tap or _input.crouch_only_pressed
+	_want_crouch = _input.crouch_held
+	_jump_tap = _input.jump_pressed
+	# A jump pressed just before you land happens the moment you touch down.
+	jump_buffer_left = tuning.jump_buffer if _jump_tap else jump_buffer_left - delta
+
+
+## Landing, leaving the ground, and the timers that depend on them.
+func _update_ground(delta: float) -> void:
+	_on_floor = _body.is_on_floor()
+	_landed_fall = 0.0
+	recent_fall_t -= delta
+	if _on_floor:
+		_landed_fall = air_fall
+		air_fall = 0.0
+		if _landed_fall > 0.0:
+			recent_fall = _landed_fall
+			recent_fall_t = 0.3
+			land_arc_left = tuning.land_arc_time
+			land_grace_left = tuning.land_grace  # no ground friction for a moment: time a hop to keep your speed
+			land_count += 1
+			last_land_speed = _landed_fall
+	else:
+		air_fall = maxf(air_fall, -_body.velocity.y)
+	land_grace_left -= delta
+	land_arc_left -= delta
+	if _on_floor:
+		coyote = 0.12
+		last_wall_normal = Vector3.ZERO
+		if wallrunning:
+			_end_wallrun()
+		dj_ready = true  # Double Jump resets on landing
+		wall_jumps = 0  # ...and so does wall-jump fatigue
+	else:
+		coyote -= delta
+	slide_boost_cooldown -= delta
+	mantle_cooldown -= delta
+	mantle_slide_t -= delta
+	hvel = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+	_speed_now = hvel.length()
+	_forward_in = _move_in.y < -0.3
+	# Sprint is the default pace: moving forward is always a sprint, except while crouching or sliding.
+	_sprint_in = true
+	sprinting = _sprint_in and _forward_in and not sliding and not _want_crouch
+
+
+## Wall contact, remembered for 0.1 s.
+func _update_wall_contact(delta: float) -> void:
+	wall_touch_t -= delta
+	wall_jump_t -= delta
+	if not _on_floor and _body.is_on_wall():
+		wall_touch_t = 0.1
+		wall_touch_n = _body.get_wall_normal()
+	elif not _on_floor and not wallrunning and _speed_now > tuning.wallrun_min_speed:
+		# A wall just beside you counts too, so running alongside one (without steering into it)
+		# still starts a wall run.
+		var side_n: Vector3 = _probe.side_wall(Basis(Vector3.UP, _yaw).x)
+		if side_n != Vector3.ZERO:
+			wall_touch_t = 0.1
+			wall_touch_n = side_n
+
+
+## Hold jump while you jump at a ledge (or fall past one), pushing into it, and you climb straight
+## up onto it, keeping some of your speed. Works on window sills and roof parapets too.
+func _try_start_mantle() -> void:
+	var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	if not _on_floor and not wallrunning and _forward_in and _input.jump_held and mantle_cooldown <= 0.0 and wall_touch_t > 0.0 and _body.velocity.y < tuning.mantle_max_up and facing.dot(-wall_touch_n) > 0.5:
+		var into: Vector3 = -Vector3(wall_touch_n.x, 0.0, wall_touch_n.z).normalized()
+		var mh: float = _probe.mantle_height(into, tuning.mantle_max)
+		if mh > -1.0:
+			mantle_t = tuning.mantle_time
+			mantle_dir = into
+			mantle_top = _body.global_position.y + maxf(mh, 0.0)
+			mantle_speed = maxf(_speed_now * tuning.mantle_keep, tuning.mantle_push)
+			mantle_cooldown = 0.5
+			wall_touch_t = 0.0
+			mantle_count += 1
+
+
+## Airborne, moving along a wall, and either holding forward, holding a movement key into the
+## wall, or hugging it. A run starts at least at wallrun_start, lifts you a little, and can't go
+## straight back onto the wall you just left (another wall, or the floor, resets that).
+func _try_start_wallrun() -> void:
+	var phasing: bool = slots != null and slots.collision_mask_now() != MASK_FULL
+	if not _on_floor and not wallrunning and not phasing and wallrun_cooldown <= 0.0 and wall_touch_t > 0.0:
+		var n: Vector3 = wall_touch_n
+		var n_flat: Vector3 = Vector3(n.x, 0.0, n.z).normalized()
+		var into_wall: bool = _wish.length() > 0.3 and _wish.normalized().dot(-n_flat) > 0.25
+		var hugging: bool = _body.is_on_wall() and _body.get_wall_normal().dot(n_flat) > 0.9
+		var along: float = hvel.normalized().dot(n)
+		var same_wall: bool = last_wall_normal != Vector3.ZERO and n_flat.dot(last_wall_normal) > 0.9
+		if (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall:
+			wallrunning = true
+			wall_normal = n_flat
+			wallrun_t = 0.0
+			# Entering a run catches your fall and gives a small lift (runs stay roughly level and
+			# sink slowly at the end).
+			_body.velocity.y = clampf(_body.velocity.y, tuning.wallrun_lift, tuning.wallrun_lift * 1.6)
+			sliding = false
+
+
+## Crouch / Slide while sprinting (or fast, or in the air: then it starts when you land).
+## Momentum carries straight in, and the boost only comes back after slide_boost_cd, so
+## slide-hopping keeps speed without stacking boosts.
+func _try_start_slide() -> void:
+	if _crouch_tap and not sliding and not wallrunning and slide_cooldown <= 0.0 and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
+		sliding = true
+		slope_t = 0.0
+		slide_dir = hvel.normalized()
+		slide_pending_boost = slide_boost_cooldown <= 0.0
+		if mantle_slide_t > 0.0:
+			hvel += slide_dir * tuning.mantle_slide_boost  # sliding out of a mantle
+			mantle_slide_t = 0.0
+	if sliding and _on_floor and slide_pending_boost:
+		slide_pending_boost = false
+		slide_boost_cooldown = tuning.slide_boost_cd
+		var fall: float = recent_fall if recent_fall_t > 0.0 else 0.0
+		hvel = slide_dir * MoveMath.slide_boosted_speed(hvel.length(), _speed_mult(), MoveMath.landing_bonus(fall, tuning), tuning)
+		recent_fall_t = 0.0
+		_landed_fall = 0.0  # already used
+
+
+func _end_wallrun() -> void:
+	if wallrunning:
+		last_wall_normal = wall_normal
+		wall_jump_t = 0.1
+		wall_jump_n = wall_normal
+	wallrunning = false
+	wallrun_cooldown = 0.3
+
+
+func _run_on_wall(delta: float) -> void:
+	wallrun_t += delta
+	var tangent: Vector3 = Vector3.UP.cross(wall_normal).normalized()
+	if tangent.dot(hvel) < 0.0:
+		tangent = -tangent
+	# Wall runs speed you up towards wallrun_speed (never slowing you if you came in faster), but
+	# not once wall-jump fatigue sets in.
+	var run_speed: float = maxf(hvel.length(), tuning.wallrun_start * _speed_mult() * _wall_fatigue())
+	var top: float = tuning.wallrun_speed * _speed_mult() * _wall_fatigue()
+	if run_speed < top:
+		run_speed = minf(top, run_speed + tuning.wallrun_accel * delta)
+	hvel = tangent * run_speed - wall_normal * 1.0
+	# Gravity on the wall starts light and builds, so a run slowly sinks.
+	var fg: float = _fatigue_gravity()
+	var g: float = lerpf(tuning.wallrun_gravity, tuning.wallrun_gravity_end, clampf(wallrun_t / tuning.wallrun_time, 0.0, 1.0))
+	_body.velocity.y = maxf(_body.velocity.y - g * fg * delta, -3.0 * fg)
+	# A little further than side_wall looks, or a run started by that check ends at once.
+	var still_on_wall: bool = _probe.ray_hits(_body.global_position + Vector3(0, 1.0, 0), -wall_normal * (tuning.radius + 0.5))
+	# A run lasts while you hold any movement key (forward, or along / into the wall).
+	if wallrun_t >= tuning.wallrun_time or not still_on_wall or _wish.length() < 0.3 or _any_crouch_tap:
+		_end_wallrun()
+	crouching = false
+
+
+func _slide_along(delta: float) -> void:
+	var spd: float = hvel.length()
+	if _on_floor:
+		# Landing hard in a slide turns some of the fall into speed.
+		spd += MoveMath.landing_bonus(_landed_fall, tuning)
+		var n: Vector3 = _body.get_floor_normal()
+		var downhill: float = Vector3(n.x, 0.0, n.z).dot(slide_dir)
+		if downhill > 0.05:
+			# Sliding downhill: accelerate (more on steeper slopes), and keep accelerating the
+			# longer you stay on the slope.
+			slope_t += delta
+			spd += tuning.gravity * downhill * (1.0 + slope_t * tuning.slope_accel_ramp) * delta
+		else:
+			# Flat or uphill: gravity slows you going up, plus friction, plus drag above sprint
+			# speed so a big boost still falls off.
+			slope_t = 0.0
+			spd += tuning.gravity * downhill * delta
+			var over: float = maxf(0.0, spd - tuning.sprint * _speed_mult())
+			spd -= (tuning.slide_friction + over * tuning.slide_drag * tuning.slide_friction) * delta
+	# A slide keeps going the way you were moving; steering only bends it a little.
+	if _wish != Vector3.ZERO:
+		slide_dir = (slide_dir + _wish * delta * 1.0).normalized()
+	# Slopes and landings can't take a slide past max_slide_speed, but a faster slide (from a fall,
+	# a grapple, a wall kick) isn't cut down to it either: friction slows it like a slower one.
+	hvel = slide_dir * clampf(spd, 0.0, maxf(tuning.max_slide_speed * _speed_mult(), _speed_now))
+	# Midair slides carry on until you land; on the ground they run until momentum is gone.
+	if (_on_floor and spd < tuning.slide_end) or not _want_crouch:
+		sliding = false
+		slide_pending_boost = false
+		slide_cooldown = tuning.slide_cd
+	crouching = sliding or _want_crouch
+
+
+## Normal movement: on the ground, and steering in the air.
+func _walk_or_steer(delta: float) -> void:
+	crouching = _want_crouch or (crouching and not _probe.can_stand())
+	var base: float = tuning.walk
+	if crouching:
+		base = tuning.crouch_speed
+	elif sprinting:
+		base = tuning.sprint
+	base *= _speed_mult()
+	var target: Vector3 = _wish * base
+	if _on_floor:
+		if land_grace_left > 0.0 and _speed_now > base and _wish != Vector3.ZERO:
+			# Just landed faster than you run: no friction yet, so a hop now keeps it all. Only
+			# while you hold a movement key: with none you stop (below).
+			hvel = _air_strafe(base, delta)
+		elif land_arc_left > 0.0 and _wish != Vector3.ZERO and _speed_now > 0.5:
+			# Just landed and steering somewhere new: swing round towards it at land_turn_rate,
+			# easing to your run speed, rather than sliding on and then lurching sideways.
+			var old: Vector3 = hvel / _speed_now
+			var ang: float = old.signed_angle_to(_wish.normalized(), Vector3.UP)
+			var turn: float = tuning.land_turn_rate * delta
+			if absf(ang) <= turn:
+				land_arc_left = 0.0
+			var spd: float = move_toward(_speed_now, base * minf(_wish.length(), 1.0), (tuning.overspeed_friction if _speed_now > base else tuning.accel) * delta)
+			hvel = old.rotated(Vector3.UP, clampf(ang, -turn, turn)) * spd
+		elif _wish == Vector3.ZERO:
+			# No movement keys: stop as quickly as from a walk, whatever your speed.
+			hvel = hvel.move_toward(Vector3.ZERO, tuning.decel * delta)
+		elif _speed_now > base + 0.2:
+			# Faster than you run (after a slide or hops): bleed it off quickly, while you can steer.
+			var spd2: float = maxf(base, _speed_now - tuning.overspeed_friction * delta)
+			var dir: Vector3 = (hvel / _speed_now).lerp(_wish, clampf(6.0 * delta, 0.0, 1.0)).normalized()
+			hvel = dir * spd2
+		else:
+			hvel = hvel.move_toward(target, (tuning.accel if _wish != Vector3.ZERO else tuning.decel) * delta)
+	else:
+		hvel = _air_strafe(base, delta)
+
+
+func _air_strafe(base: float, delta: float) -> Vector3:
+	var am: float = slots.air_accel_mult() if slots else 1.0
+	var sm: float = slots.air_strafe_mult() if slots else 1.0
+	return MoveMath.air_strafe(hvel, _wish, _air_side, base, _speed_mult(), am, sm, tuning, delta)
+
+
+## Rise up the face until your feet clear the ledge, then carry over the top (so it works even on
+## narrow ledges like a car roof).
+func _climb_mantle(delta: float) -> void:
+	_mantling = mantle_t > 0.0
+	if not _mantling:
+		return
+	mantle_t -= delta
+	var y: float = _body.global_position.y
+	if _body.is_on_ceiling() or (mantle_t < tuning.mantle_time - 0.4 and y < mantle_top + 0.08):
+		# Blocked overhead, or not clearing it: give up and fall back.
+		mantle_t = 0.0
+		_mantling = false
+	elif y < mantle_top + 0.08:
+		# Up the face quickly; speed along the wall carries on, only the push into it waits
+		# (pushing in would catch on the lip).
+		_body.velocity.y = clampf((mantle_top + 0.12 - y) / tuning.mantle_rise_time, tuning.mantle_rise, tuning.mantle_rise_max)
+		hvel -= mantle_dir * hvel.dot(mantle_dir)
+	else:
+		_body.velocity.y = minf(_body.velocity.y, 1.0)
+		hvel = mantle_dir * mantle_speed + (hvel - mantle_dir * hvel.dot(mantle_dir))
+		mantle_t = minf(mantle_t, 0.12)  # a moment over the top, then you're free
+		mantle_slide_t = tuning.mantle_slide_window
+
+
+## A wall kick, a jump, or an air jump from an ability (Double Jump), whichever applies.
+func _try_jump() -> void:
+	if jump_buffer_left <= 0.0:
+		return
+	if wallrunning or (wall_jump_t > 0.0 and not _on_floor):
+		# Kick off the wall: out, up, and along it, keeping (and adding to) your speed so it
+		# chains into the next wall run, a slide, or a slide-hop. Also works up to 0.1 s after
+		# leaving the wall. Fatigue: from the 4th wall jump without touching the floor, each kick
+		# loses speed instead.
+		var n: Vector3 = wall_normal if wallrunning else wall_jump_n
+		wall_jumps += 1
+		var fatigue: float = _wall_fatigue()
+		_body.velocity.y = launch(tuning.walljump_up * lerpf(0.5, 1.0, fatigue), JumpKind.WALL)
+		var along_wall: Vector3 = hvel - n * hvel.dot(n)
+		if fatigue < 1.0:
+			along_wall *= fatigue
+		elif along_wall.length() > 0.5:
+			along_wall += along_wall.normalized() * tuning.walljump_boost
+		hvel = along_wall + n * tuning.walljump_out * fatigue
+		_end_wallrun()
+		last_wall_normal = Vector3.ZERO  # a kick can be followed by another off the same wall
+		wall_jump_t = 0.0
+		wall_touch_t = 0.0
+		jump_buffer_left = 0.0
+	elif coyote > 0.0:
+		# Jumping keeps all your speed: slide-hops and bunny hops chain.
+		if crouching and not sliding and _probe.can_stand():
+			crouching = false
+			_set_crouch_shape(false)
+		_body.velocity.y = launch(tuning.jump_v, JumpKind.GROUND)
+		coyote = 0.0
+		jump_buffer_left = 0.0
+		land_grace_left = 0.0
+		if sliding:
+			sliding = false
+			slide_pending_boost = false
+			slide_cooldown = tuning.slide_cd
+			crouching = false
+			_set_crouch_shape(false)
+	elif _jump_tap and slots != null and slots.try_air_jump(self):
+		jump_buffer_left = 0.0
+		if sliding:
+			sliding = false
+			slide_cooldown = tuning.slide_cd
+
+
+func _check_bounce_pad(delta: float) -> void:
+	if _body.velocity.y > 0.5 or bounce_cooldown > 0.0 or _body.is_on_floor():
+		return
+	if not _probe.bounce_pad_hit(_body.velocity, delta):
+		return
+	bounce_cooldown = 0.25
+	_body.velocity.y = tuning.bounce_v()
+	coyote = 0.0
+	dj_ready = true
+	bounce_count += 1

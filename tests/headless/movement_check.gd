@@ -1,0 +1,224 @@
+extends Node
+## Motor: TagRush's movement, checked in the test arena. netfox's clock is not started: each
+## physics frame this script sets the input and calls Player._rollback_tick itself, so only the
+## movement code is under test. Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/movement_check.tscn
+
+const DT: float = 1.0 / 60.0
+const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
+const ARENA_SCENE: PackedScene = preload("res://maps/test_arena.tscn")
+
+var _failed: int = 0
+var _p: Player
+var _tick: int = 0
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+func _ready() -> void:
+	get_tree().create_timer(120.0).timeout.connect(func() -> void:
+		print("TEST FAIL: timed out")
+		get_tree().quit(1))
+	add_child(ARENA_SCENE.instantiate())
+	_p = PLAYER_SCENE.instantiate() as Player
+	add_child(_p)
+	await get_tree().physics_frame
+	await _sprint_top_speed()
+	await _bhop_keeps_speed()
+	await _air_strafe_gains()
+	await _slide_boost_once()
+	await _wallrun_starts_and_sinks()
+	await _wall_jump_fatigue()
+	await _mantle_onto_1_6m()
+	await _bounce_pad_double_height()
+	await _crouch_under_ceiling_stays_crouched()
+	await _oob_reset()
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(1 if _failed else 0)
+
+
+## Puts the player somewhere with a fresh movement state.
+func _place(pos: Vector3, vel: Vector3 = Vector3.ZERO, yaw: float = 0.0) -> void:
+	_p.motor.reset_state()
+	_p.global_position = pos
+	_p.velocity = Vector3.ZERO
+	_p.move_and_slide()  # refresh is_on_floor() for the new spot
+	_p.global_position = pos
+	_p.velocity = vel
+	_set_input(Vector2.ZERO, yaw)
+	await get_tree().physics_frame
+
+
+func _set_input(move: Vector2, yaw: float, jump_pressed: bool = false, jump_held: bool = false, crouch_held: bool = false, crouch_pressed: bool = false) -> void:
+	var i: PlayerInput = _p.input
+	i.move = move
+	i.yaw = yaw
+	i.pitch = 0.0
+	i.jump_pressed = jump_pressed
+	i.jump_held = jump_held
+	i.crouch_held = crouch_held
+	i.crouch_pressed = crouch_pressed
+	i.crouch_only_pressed = false
+	i.ability_pressed = false
+	i.ability_held = false
+
+
+## One tick, inside a physics frame (as netfox runs it in a match).
+func _step() -> void:
+	await get_tree().physics_frame
+	_tick += 1
+	_p._rollback_tick(DT, _tick, true)
+
+
+func _hspeed() -> float:
+	return Vector2(_p.velocity.x, _p.velocity.z).length()
+
+
+func _sprint_top_speed() -> void:
+	await _place(Vector3(0, 0.05, 40))
+	for i: int in 90:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	_check(absf(_hspeed() - 7.4) <= 0.05, "sprint_top_speed (%.3f)" % _hspeed())
+
+
+func _bhop_keeps_speed() -> void:
+	await _place(Vector3(0, 0.05, 70), Vector3(0, 0, -12))
+	var hops_start: int = _p.motor.jump_count
+	for i: int in 240:
+		_set_input(Vector2(0, -1), 0.0, true, true)
+		await _step()
+	var hops: int = _p.motor.jump_count - hops_start
+	_check(hops >= 5, "bhop: hopped %d times" % hops)
+	_check(_hspeed() >= 11.5, "bhop_keeps_speed (%.3f)" % _hspeed())
+
+
+func _air_strafe_gains() -> void:
+	await _place(Vector3(-60, 40, 70), Vector3(0, 0, -9))
+	var yaw: float = 0.0
+	var peak: float = 0.0
+	for i: int in 60:
+		yaw -= 2.0 * DT  # turning right with the mouse...
+		_set_input(Vector2(1, 0), yaw)  # ...while strafing right
+		await _step()
+		peak = maxf(peak, _hspeed())
+	_check(_hspeed() > 9.2, "air_strafe_gains (%.3f)" % _hspeed())
+	_check(peak <= 17.0001, "air strafing stays under 17 m/s (%.3f)" % peak)
+
+
+func _slide_boost_once() -> void:
+	await _place(Vector3(-40, 0.05, 70))
+	for i: int in 60:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	var peak: float = 0.0
+	for i: int in 5:
+		_set_input(Vector2(0, -1), 0.0, false, false, true, i == 0)
+		await _step()
+		peak = maxf(peak, _hspeed())
+	_check(_p.motor.sliding, "slide started")
+	_check(peak >= 10.8 and peak <= 11.05, "slide boost to about 11 m/s (%.3f)" % peak)
+	for i: int in 45:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	var peak2: float = 0.0
+	for i: int in 5:
+		_set_input(Vector2(0, -1), 0.0, false, false, true, i == 0)
+		await _step()
+		peak2 = maxf(peak2, _hspeed())
+	_check(_p.motor.sliding, "second slide started")
+	_check(peak2 <= 7.5, "no second boost within 2 s (%.3f)" % peak2)
+
+
+func _wallrun_starts_and_sinks() -> void:
+	await _place(Vector3(5.4, 2.0, -1), Vector3(0, 2, -8))
+	var started_at: int = -1
+	var peak: float = 0.0
+	var start_tick: int = _tick
+	for i: int in 130:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+		if _p.motor.wallrunning:
+			if started_at < 0:
+				started_at = _tick - start_tick
+			peak = maxf(peak, _hspeed())
+	_check(started_at >= 0 and started_at <= 10, "wallrun starts (tick %d)" % started_at)
+	_check(peak >= 10.0 and peak <= 10.6, "wallrun speeds up towards 10.5 (%.3f)" % peak)
+	_check(not _p.motor.wallrunning, "wallrun ends within 1.75 s")
+
+
+## As TagRush's test: one tall wall on your right, W and D held, jump pressed whenever you're on
+## the wall, and the fall held to 4 m/s so the test doesn't run out of wall.
+func _wall_jump_fatigue() -> void:
+	await _place(Vector3(-20.9, 25, -5), Vector3(0, 2, -9))
+	var outs: Array[float] = []
+	var last: int = 0
+	for i: int in 300:
+		_set_input(Vector2(1, -1), 0.0, _p.motor.wallrunning, true)
+		_p.velocity.y = maxf(_p.velocity.y, -4.0)
+		await _step()
+		if _p.motor.wall_jumps > last:
+			last = _p.motor.wall_jumps
+			outs.append(absf(_p.motor.hvel.x))
+		if outs.size() >= 5:
+			break
+	_check(outs.size() >= 5, "five wall kicks off one wall (%d)" % outs.size())
+	if outs.size() >= 5:
+		_check(absf(outs[0] - 6.0) <= 0.05, "first kick out at 6.0 (%.3f)" % outs[0])
+		_check(absf(outs[4] - 6.0 * 0.5625) <= 0.05, "fifth kick out at 6.0 x 0.75^2 (%.3f)" % outs[4])
+
+
+func _mantle_onto_1_6m() -> void:
+	await _place(Vector3(20, 0.05, -6.5))
+	var started: bool = false
+	var on_top_at: int = -1
+	for i: int in 90:
+		_set_input(Vector2(0, -1), 0.0, i == 0, true)
+		await _step()
+		started = started or _p.motor.mantle_t > 0.0
+		if on_top_at < 0 and _p.is_on_floor() and _p.global_position.y >= 1.55 and _p.global_position.z < -8.2:
+			on_top_at = i
+	_check(started, "mantle started")
+	_check(on_top_at >= 0 and on_top_at <= 60, "mantle_onto_1_6m: standing on top by tick %d" % on_top_at)
+
+
+func _bounce_pad_double_height() -> void:
+	await _place(Vector3(-10, 3, 10))
+	var before: int = _p.motor.bounce_count
+	var vy: float = 0.0
+	for i: int in 60:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		if _p.motor.bounce_count > before:
+			vy = _p.velocity.y
+			break
+	_check(absf(vy - 6.4 * 1.4142) <= 0.01, "bounce_pad_double_height (vy %.3f)" % vy)
+
+
+func _crouch_under_ceiling_stays_crouched() -> void:
+	await _place(Vector3(10, 0.05, 20))
+	for i: int in 20:
+		_set_input(Vector2.ZERO, 0.0, false, false, true, i == 0)
+		await _step()
+	for i: int in 20:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.motor.crouching, "still crouched under the low ceiling")
+	_check(_p.global_position.y < 0.2, "not pushed up into it (y %.2f)" % _p.global_position.y)
+
+
+func _oob_reset() -> void:
+	await _place(Vector3(150, -24, 0))
+	var reset: bool = false
+	for i: int in 60:
+		var was_low: bool = _p.global_position.y < -20.0
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		if was_low and _p.global_position.y > 1.9:
+			reset = _p.velocity == Vector3.ZERO and is_equal_approx(_p.global_position.y, 2.0)
+			break
+	_check(reset, "oob_reset to y = 2 with no velocity")

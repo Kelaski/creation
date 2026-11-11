@@ -1,0 +1,51 @@
+[gd_scene format=3 uid="uid://bahdomnf7oijd"]
+
+[node name="TestArena" type="Node3D" unique_id=1175095902]
+
+[node name="Floor" type="CSGBox3D" parent="." unique_id=1046946245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+collision_layer = 16
+size = Vector3(200, 1, 200)
+
+[node name="LongWall" type="CSGBox3D" parent="." unique_id=753454367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.3, 4, -20)
+use_collision = true
+collision_layer = 2
+size = Vector3(0.6, 8, 40)
+
+[node name="JumpWallA" type="CSGBox3D" parent="." unique_id=386264472]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.7, 15, -30)
+use_collision = true
+collision_layer = 2
+size = Vector3(0.6, 30, 60)
+
+[node name="JumpWallB" type="CSGBox3D" parent="." unique_id=157185712]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.3, 15, -30)
+use_collision = true
+collision_layer = 2
+size = Vector3(0.6, 30, 60)
+
+[node name="Ledge160" type="CSGBox3D" parent="." unique_id=901838862]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.8, -10)
+use_collision = true
+size = Vector3(4, 1.6, 4)
+
+[node name="Ledge100" type="CSGBox3D" parent="." unique_id=283830164]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0.5, -10)
+use_collision = true
+size = Vector3(4, 1, 4)
+
+[node name="BouncePad" type="CSGBox3D" parent="." unique_id=1893803481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.15, 10)
+use_collision = true
+collision_layer = 32
+size = Vector3(3, 0.3, 3)
+
+[node name="CrawlCeiling" type="CSGBox3D" parent="." unique_id=405428079]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.9, 20)
+use_collision = true
+size = Vector3(4, 1, 4)
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=249058018]
+transform = Transform3D(0.8253356, -0.44229966, 0.3509874, 0, 0.62161, 0.7833269, -0.5646425, -0.6465076, 0.51303685, 0, 0, 0)

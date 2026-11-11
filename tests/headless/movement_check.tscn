@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dxq5dcbe6do0r"]
+
+[ext_resource type="Script" path="res://tests/headless/movement_check.gd" id="1_n8bth"]
+
+[node name="MovementCheck" type="Node" unique_id=1809928564]
+script = ExtResource("1_n8bth")

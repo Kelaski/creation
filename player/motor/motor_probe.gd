@@ -1,0 +1,110 @@
+class_name MotorProbe
+extends RefCounted
+## World queries Motor needs, ported from TagRush (player_movement.gd, player_state.gd):
+## walls beside you, ledge tops, bounce pads, room to stand.
+
+var _body: CharacterBody3D
+var _shape: CollisionShape3D
+var _t: MoveTuning
+var _probe_shape: CapsuleShape3D
+
+
+func _init(body: CharacterBody3D, shape: CollisionShape3D, tuning: MoveTuning) -> void:
+	_body = body
+	_shape = shape
+	_t = tuning
+	_probe_shape = CapsuleShape3D.new()
+	_probe_shape.radius = tuning.radius - 0.06
+	_probe_shape.height = tuning.stand_h - 0.25
+
+
+func _space() -> PhysicsDirectSpaceState3D:
+	return _body.get_world_3d().direct_space_state
+
+
+## Normal of a wall right beside you (to your left or right, within reach), or ZERO.
+func side_wall(right: Vector3) -> Vector3:
+	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
+	for side: float in [1.0, -1.0]:
+		var q := PhysicsRayQueryParameters3D.create(from, from + right * side * (_t.radius + 0.45), Motor.L_WALL | Motor.L_SOLID, [_body.get_rid()])
+		var r: Dictionary = _space().intersect_ray(q)
+		if not r.is_empty() and absf((r.normal as Vector3).y) < 0.3:
+			return r.normal
+	return Vector3.ZERO
+
+
+## How high (above your feet) the top of a ledge just ahead in dir is, if you can mantle onto it
+## (a flat top mantle_min..max_h up, with room to stand), or -1. It looks inside the wall's
+## thickness and just past it, and takes the highest top with room.
+func mantle_height(dir: Vector3, max_h: float) -> float:
+	var mask: int = Motor.MASK_FULL & ~Motor.L_PLAYER & ~Motor.L_SKY
+	var best: float = -1.0
+	var pos: Vector3 = _body.global_position
+	for reach: float in _t.mantle_reach:
+		var from: Vector3 = pos + Vector3(0, max_h + 0.3, 0) + dir * (_t.radius + reach)
+		var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, max_h + 0.3 - _t.mantle_min, 0), mask, [_body.get_rid()])
+		var r: Dictionary = _space().intersect_ray(q)
+		if r.is_empty() or (r.normal as Vector3).y < 0.7:
+			continue
+		var top: Vector3 = r.position
+		var h: float = top.y - pos.y
+		if h > max_h or h <= best:
+			continue
+		var room := PhysicsShapeQueryParameters3D.new()
+		room.shape = _probe_shape
+		room.transform = Transform3D(Basis.IDENTITY, top + Vector3(0, _t.stand_h * 0.5 + 0.1, 0))
+		room.collision_mask = mask
+		room.exclude = [_body.get_rid()]
+		if _space().intersect_shape(room, 1).is_empty():
+			best = h
+	return best
+
+
+func ray_hits(from: Vector3, offset: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, from + offset, Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR, [_body.get_rid()])
+	return not _space().intersect_ray(q).is_empty()
+
+
+## Room to stand up here (nothing overhead within standing height).
+func can_stand() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _probe_shape
+	q.transform = Transform3D(Basis.IDENTITY, _body.global_position + Vector3(0, _t.stand_h * 0.5 + 0.1, 0))
+	q.collision_mask = _body.collision_mask & ~Motor.L_PLAYER
+	q.exclude = [_body.get_rid()]
+	return _space().intersect_shape(q, 1).is_empty()
+
+
+## Coming down onto a bounce pad this tick (its top, or any part of your body touching it).
+## Bounce pads aren't in your collision mask: they're one-way, so you pass up through them.
+## Lifts your feet onto the pad's top when you land on it.
+func bounce_pad_hit(velocity: Vector3, delta: float) -> bool:
+	var space := _space()
+	var drop: float = maxf(-velocity.y * delta, 0.0) + 0.06
+	var step: Vector3 = Vector3(velocity.x, 0.0, velocity.z) * delta
+	var r7: float = _t.radius * 0.7
+	for off: Vector3 in [Vector3.ZERO, Vector3(r7, 0, 0), Vector3(-r7, 0, 0), Vector3(0, 0, r7), Vector3(0, 0, -r7)]:
+		var from: Vector3 = _body.global_position + off + step + Vector3(0, 0.35, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 0.35 + drop, 0), Motor.L_BOUNCE, [_body.get_rid()])
+		var r: Dictionary = space.intersect_ray(q)
+		if not r.is_empty() and (r.normal as Vector3).y >= 0.5 and (r.position as Vector3).y <= _body.global_position.y + 0.3:
+			_body.global_position.y = maxf(_body.global_position.y, (r.position as Vector3).y)
+			return true
+	var q2 := PhysicsShapeQueryParameters3D.new()
+	q2.shape = _shape.shape
+	q2.transform = _body.global_transform * _shape.transform
+	q2.collision_mask = Motor.L_BOUNCE
+	q2.exclude = [_body.get_rid()]
+	return not space.intersect_shape(q2, 1).is_empty()
+
+
+## A slide rides up over anything up to slide_step_max high in its way (a planter box).
+func slide_step(hvel: Vector3, delta: float) -> void:
+	if hvel.length() < 1.0:
+		return
+	var dir: Vector3 = hvel.normalized()
+	if not _body.test_move(_body.global_transform, hvel * delta + dir * 0.15):
+		return
+	var h: float = mantle_height(dir, _t.slide_step_max)
+	if h > 0.05:
+		_body.global_position.y += h + 0.02

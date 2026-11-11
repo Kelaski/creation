@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://cwkawsh6ivxnm"]
+
+[ext_resource type="Script" uid="uid://c2qo1xxfmegt6" path="res://player/player.gd" id="1_qjkh3"]
+[ext_resource type="Script" uid="uid://c7c0px05i853p" path="res://player/player_input.gd" id="2_g6k8r"]
+[ext_resource type="Script" uid="uid://b36jkhl57g0xq" path="res://player/motor/motor.gd" id="3_boad6"]
+[ext_resource type="Resource" uid="uid://drjgyf66hflbk" path="res://player/motor/move_tuning.tres" id="4_rgyib"]
+[ext_resource type="Script" uid="uid://dbapqggrps080" path="res://player/ability_slots.gd" id="5_hg6s5"]
+[ext_resource type="Script" uid="uid://d350u8evihs1u" path="res://addons/netfox/rollback/rollback-synchronizer.gd" id="6_boad6"]
+[ext_resource type="Script" uid="uid://dour8fehaaugp" path="res://addons/netfox/tick-interpolator.gd" id="7_rgyib"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_8t03j"]
+radius = 0.38
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_2ieo8"]
+radius = 0.38
+height = 1.8
+
+[node name="Player" type="CharacterBody3D" unique_id=1423341557]
+script = ExtResource("1_qjkh3")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1810459727]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_8t03j")
+
+[node name="PlayerInput" type="Node" parent="." unique_id=1947611430]
+script = ExtResource("2_g6k8r")
+
+[node name="Motor" type="Node" parent="." unique_id=880280455]
+script = ExtResource("3_boad6")
+tuning = ExtResource("4_rgyib")
+
+[node name="AbilitySlots" type="Node" parent="." unique_id=1599509142]
+script = ExtResource("5_hg6s5")
+
+[node name="Head" type="Node3D" parent="." unique_id=645284223]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head" unique_id=1579247343]
+
+[node name="Visuals" type="Node3D" parent="." unique_id=1771561603]
+
+[node name="Body" type="MeshInstance3D" parent="Visuals" unique_id=1018339616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("CapsuleMesh_2ieo8")
+
+[node name="RollbackSynchronizer" type="Node" parent="." unique_id=1646067781 node_paths=PackedStringArray("root")]
+script = ExtResource("6_boad6")
+root = NodePath("..")
+enable_input_broadcast = false
+
+[node name="TickInterpolator" type="Node" parent="." unique_id=103745398 node_paths=PackedStringArray("root")]
+script = ExtResource("7_rgyib")
+root = NodePath("..")
+properties = Array[String]([":transform"])
