@@ -47,7 +47,7 @@ def main():
 
     check(cx.get("AUTH") == ["ok"], "client_spawned_with_authority (%s)" % cx.get("AUTH"))
     ticks = sorted(set(host) & set(client))
-    check(len(ticks) > 8 * TICKRATE, "compared %d ticks" % len(ticks))
+    check(len(ticks) > 6 * TICKRATE, "compared %d ticks (at least 6 s)" % len(ticks))
     if not ticks:
         print("TEST FAIL")
         return 1

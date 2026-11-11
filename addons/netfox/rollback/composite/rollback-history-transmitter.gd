@@ -116,6 +116,11 @@ func transmit_state(tick: int) -> void:
 		# We don't own state, don't transmit anything
 		return
 
+	# PATCH(creation, see docs/notes/netfox-api.md): a tick we never recorded state for (a peer's
+	# input arrived for a tick before this node existed) would go out with every value null.
+	if not _state_history.has(tick):
+		return
+
 	if _is_predicted_tick and not _input_property_config.get_properties().is_empty():
 		# Don't transmit anything if we're predicting
 		# EXCEPT when we're running inputless

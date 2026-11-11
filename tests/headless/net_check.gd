@@ -14,6 +14,7 @@ var _host_spawn: Vector3 = Vector3.ZERO
 var _me: Player
 var _start_tick: int = -1
 var _yaw: float = 0.0
+var _lines: PackedStringArray = []  ## written at the end, so logging doesn't slow the run
 
 
 func _ready() -> void:
@@ -49,7 +50,8 @@ func _on_player_spawned(peer_id: int, p: Player) -> void:
 func _record(p: Player, tick: int, is_fresh: bool) -> void:
 	if _log != null and (multiplayer.is_server() or is_fresh):
 		var pos: Vector3 = p.global_position
-		_log.store_line("POS %d %.5f %.5f %.5f" % [tick, pos.x, pos.y, pos.z])
+		_lines.append("POS %d %.5f %.5f %.5f" % [tick, pos.x, pos.y, pos.z])
+		_lines.append("IN %d %s %s %s %s" % [tick, p.input.move, p.input.jump_pressed, p.input.crouch_held, p.input.ability_pressed])
 
 
 func _process(delta: float) -> void:
@@ -57,7 +59,7 @@ func _process(delta: float) -> void:
 		return
 	var t: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
 	if t >= TRACK_SECONDS:
-		_log.flush()
+		_flush_lines()
 		get_tree().quit(0)
 		return
 	var move := Vector2(0, -1)
@@ -89,6 +91,14 @@ func _finish_host() -> void:
 	if _host_player != null:
 		var p: Vector3 = _host_player.global_position
 		_log.store_line("HOSTPOS %.5f %.5f %.5f %.5f %.5f %.5f" % [p.x, p.y, p.z, _host_spawn.x, _host_spawn.y, _host_spawn.z])
+	_flush_lines()
 	_log.close()
 	_log = null
 	get_tree().quit(0)
+
+
+func _flush_lines() -> void:
+	for line: String in _lines:
+		_log.store_line(line)
+	_lines.clear()
+	_log.flush()

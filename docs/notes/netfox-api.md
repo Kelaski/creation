@@ -30,5 +30,25 @@ These notes were checked against `addons/netfox` source. Where the plan's text d
 ## TickInterpolator
 - Exists in core (`tick-interpolator.gd`). Its properties are checked in Task 4 when it's configured.
 
+## Local patch (re-apply after updating netfox)
+`addons/netfox/rollback/composite/rollback-history-transmitter.gd`, at the top of `transmit_state()`:
+```gdscript
+	if not _state_history.has(tick):
+		return
+```
+**Why:** under packet loss, netfox's first clock sync can leave a joining player's clock up to ~0.5 s
+behind the host's. The joining player's first inputs are then stamped with ticks from *before* the host
+spawned its character. The host replays from the earliest input tick. Its recorder (correctly) records
+nothing for those ticks, but the transmitter still sent them: the encoder writes `get_value()` of an
+empty snapshot, so every value is `null`. The joining game applied `null` to `:transform`, which became
+the identity transform, and the character snapped to the map origin (6–10 m corrections at spawn). Found
+in `tests/tools/run_net_check.sh lag` (fail rate down from ~1 in 2 to ~1 in 10). Worth reporting
+upstream (foxssake/netfox, v1.35.3).
+
+**Still open:** about 1 run in 10 at 150 ms + 5% loss still has one correction episode (0.5–9 m) in the
+first ~1.5 s after a player joins. Inputs match on both sides. It isn't caused by difference states
+(still happens with `enable_diff_states` off). Only seen just after joining; running prediction is
+within 0.0003 m.
+
 ## Network condition simulation
 - Not in core v1.35.3 (no latency or loss simulator found in `addons/netfox`). It may be in `netfox.extras`; this is decided in Task 8.
