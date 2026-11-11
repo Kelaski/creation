@@ -40,8 +40,7 @@ func _place(pos: Vector3, vel: Vector3 = Vector3.ZERO, yaw: float = 0.0) -> void
 	_p.motor.reset_state()
 	_p.global_position = pos
 	_p.velocity = Vector3.ZERO
-	_p.move_and_slide()  # refresh is_on_floor() for the new spot
-	_p.global_position = pos
+	_p.motor.refresh_contacts()  # floor / wall contact for the new spot
 	_p.velocity = vel
 	_set_input(Vector2.ZERO, yaw)
 	await get_tree().physics_frame

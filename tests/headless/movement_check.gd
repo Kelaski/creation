@@ -15,6 +15,8 @@ func _ready() -> void:
 	await _bounce_pad_double_height()
 	await _crouch_under_ceiling_stays_crouched()
 	await _oob_reset()
+	await _replay_matches()
+	await _replay_matches_wallrun()
 	_finish()
 
 
@@ -162,3 +164,67 @@ func _oob_reset() -> void:
 			reset = _p.velocity == Vector3.ZERO and is_equal_approx(_p.global_position.y, 2.0)
 			break
 	_check(reset, "oob_reset to y = 2 with no velocity")
+
+
+## What netfox does on a correction: put a saved state back and run the same inputs again. The
+## replay must end exactly where the first run did, across a landing (floor contact is part of
+## the saved state, not left over from a later move).
+func _replay_matches() -> void:
+	await _place(Vector3(-30, 1.5, 40), Vector3(0, 0, -6))
+	var props: Array[String] = []
+	for prop: String in Motor.STATE_PROPS:
+		props.append(prop)
+	var saved_xform: Transform3D = _p.global_transform
+	var saved_vel: Vector3 = _p.velocity
+	var saved: Dictionary = {}
+	for prop: String in props:
+		saved[prop] = _p.motor.get(prop)
+	var first: Array[Vector3] = []
+	for i: int in 40:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+		first.append(_p.global_position)
+	_check(_p.is_on_floor(), "replay run ends standing (so the restored air state is a real test)")
+	_p.global_transform = saved_xform
+	_p.velocity = saved_vel
+	for prop: String in props:
+		_p.motor.set(prop, saved[prop])
+	var worst: float = 0.0
+	for i: int in 40:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+		worst = maxf(worst, _p.global_position.distance_to(first[i]))
+	_check(worst < 0.0001, "replay_matches: a replayed landing ends where it did (%.4f m)" % worst)
+
+
+## Same, through a sprint beside the long wall, a jump into a wall run and a kick off it, with the
+## saved state put back at several points (netfox replays from wherever the host's state is).
+func _replay_matches_wallrun() -> void:
+	var inputs: Array = []
+	for i: int in 120:
+		inputs.append([Vector2(0, -1), i == 50 or i == 100])
+	for restore_at: int in [45, 55, 60, 98, 102]:
+		await _place(Vector3(5.4, 0.05, 5))
+		var first: Array[Vector3] = []
+		var saved: Dictionary = {}
+		var saved_xform: Transform3D
+		var saved_vel: Vector3
+		for i: int in 120:
+			if i == restore_at:
+				saved_xform = _p.global_transform
+				saved_vel = _p.velocity
+				for prop: String in Motor.STATE_PROPS:
+					saved[prop] = _p.motor.get(prop)
+			_set_input(inputs[i][0], 0.0, inputs[i][1], inputs[i][1])
+			await _step()
+			first.append(_p.global_position)
+		_p.global_transform = saved_xform
+		_p.velocity = saved_vel
+		for prop: String in Motor.STATE_PROPS:
+			_p.motor.set(prop, saved[prop])
+		var worst: float = 0.0
+		for i: int in range(restore_at, 120):
+			_set_input(inputs[i][0], 0.0, inputs[i][1], inputs[i][1])
+			await _step()
+			worst = maxf(worst, _p.global_position.distance_to(first[i]))
+		_check(worst < 0.0001, "replay from tick %d through a wall run matches (%.4f m)" % [restore_at, worst])

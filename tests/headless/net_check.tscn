@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://kcrd2r2cg8ew"]
+
+[ext_resource type="Script" path="res://tests/headless/net_check.gd" id="1_m43or"]
+
+[node name="NetCheck" type="Node" unique_id=1926350930]
+script = ExtResource("1_m43or")

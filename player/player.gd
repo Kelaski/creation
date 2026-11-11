@@ -7,6 +7,9 @@ extends CharacterBody3D
 
 const GROUP: StringName = &"players"
 
+## After every tick this player simulates, fresh or replayed (debugging and the net check).
+signal ticked(tick: int, is_fresh: bool)
+
 ## Team (Magnet only pulls teammates). Set when spawning; the team system comes later.
 @export var team: int = 0
 
@@ -17,6 +20,9 @@ const GROUP: StringName = &"players"
 @onready var visuals: PlayerVisuals = $Visuals
 @onready var events: PlayerEvents = $PlayerEvents
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
+
+var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
+var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
 
 
 func _ready() -> void:
@@ -55,11 +61,31 @@ func configure_rollback() -> void:
 	rollback.state_properties = state
 	rollback.input_properties = inputs
 	rollback.process_settings()
+	_setup_state_tick = rollback.get_last_known_state()
 
 
-func _rollback_tick(delta: float, _tick: int, _is_fresh: bool) -> void:
-	if slots.tick_pull(motor, delta):
-		return  # Magnet: flying to a teammate, nothing else happens
-	motor.begin_tick(input, delta)
-	slots.tick(input, motor, delta)
-	motor.finish_tick(delta)
+func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
+	if not multiplayer.is_server() and not input.is_multiplayer_authority():
+		return  # someone else's player: their state comes from the host (we have no inputs for them)
+	if _before_host_history(tick):
+		return
+	if not slots.tick_pull(motor, delta):  # Magnet: flying to a teammate, nothing else happens
+		motor.begin_tick(input, delta)
+		slots.tick(input, motor, delta)
+		motor.finish_tick(delta)
+	ticked.emit(tick, is_fresh)
+
+
+## On a player's own game (not the host), netfox replays from the earliest input it has. The
+## first inputs can be for ticks before the host saved any state for this character; the host
+## never simulates those, so simulating them here would put the character a few ticks ahead and
+## get it corrected. Skip ticks until the host's first state, and any tick older than it.
+func _before_host_history(tick: int) -> bool:
+	if is_multiplayer_authority():
+		return false
+	if _first_host_tick < 0:
+		var latest: int = rollback.get_last_known_state()
+		if latest <= _setup_state_tick:
+			return true  # nothing from the host yet
+		_first_host_tick = latest
+	return tick < _first_host_tick

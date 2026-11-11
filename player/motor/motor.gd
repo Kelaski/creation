@@ -30,6 +30,7 @@ const STATE_PROPS: PackedStringArray = [
 	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
+	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
 ]
 
 @export var tuning: MoveTuning
@@ -81,6 +82,15 @@ var bounce_count: int = 0
 var mantle_count: int = 0
 var wall_side: int = 0  ## during a wall run: -1 wall on your left, +1 on your right
 
+# --- Contacts from the last move (rewound too). CharacterBody3D's own is_on_floor() and friends
+# describe its latest move_and_slide, which on a replayed tick is a later tick's: reading them
+# would make replays disagree with the original run.
+var contact_floor: bool = false
+var contact_wall: bool = false
+var contact_ceiling: bool = false
+var contact_floor_normal: Vector3 = Vector3.UP
+var contact_wall_normal: Vector3 = Vector3.ZERO
+
 # --- Worked out at the start of each tick, used by the steps after it (not state)
 var hvel: Vector3 = Vector3.ZERO
 var _input: PlayerInput
@@ -126,6 +136,7 @@ func reset_state() -> void:
 func begin_tick(input: PlayerInput, delta: float) -> void:
 	_input = input
 	_set_crouch_shape(crouching)  # match the shape to the (possibly rewound) state
+	_sync_body()
 	slide_cooldown = maxf(0.0, slide_cooldown - delta)
 	wallrun_cooldown = maxf(0.0, wallrun_cooldown - delta)
 	_read_input(delta)
@@ -163,13 +174,43 @@ func finish_tick(delta: float) -> void:
 	_body.velocity *= f
 	_body.move_and_slide()
 	_body.velocity /= f
+	_record_contacts()
 	if _body.global_position.y < OOB_Y:
 		_body.global_position = Vector3(_body.global_position.x, OOB_RESET_Y, _body.global_position.z)
 		_body.velocity = Vector3.ZERO
+		refresh_contacts()
 	wall_side = 0
 	if wallrunning:
 		var right: Vector3 = Basis(Vector3.UP, _yaw).x
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
+
+
+## Works out floor / wall contact where the body is now, without moving it (spawning, teleports).
+func refresh_contacts() -> void:
+	var v: Vector3 = _body.velocity
+	_body.velocity = Vector3.ZERO
+	_body.move_and_slide()
+	_body.velocity = v
+	_record_contacts()
+
+
+## CharacterBody3D remembers things from its last move_and_slide (whether it was on the floor,
+## which decides floor snapping). After netfox rewinds the transform that memory belongs to a
+## later tick, so a replay would move differently. A move of zero from the rewound spot resets
+## it. The contacts Motor reads stay the recorded ones.
+func _sync_body() -> void:
+	var v: Vector3 = _body.velocity
+	_body.velocity = Vector3.ZERO
+	_body.move_and_slide()
+	_body.velocity = v
+
+
+func _record_contacts() -> void:
+	contact_floor = _body.is_on_floor()
+	contact_wall = _body.is_on_wall()
+	contact_ceiling = _body.is_on_ceiling()
+	contact_floor_normal = _body.get_floor_normal() if contact_floor else Vector3.UP
+	contact_wall_normal = _body.get_wall_normal() if contact_wall else Vector3.ZERO
 
 
 ## World queries (abilities use them too).
@@ -269,7 +310,7 @@ func _read_input(delta: float) -> void:
 
 ## Landing, leaving the ground, and the timers that depend on them.
 func _update_ground(delta: float) -> void:
-	_on_floor = _body.is_on_floor()
+	_on_floor = contact_floor
 	_landed_fall = 0.0
 	recent_fall_t -= delta
 	if _on_floor:
@@ -310,9 +351,9 @@ func _update_ground(delta: float) -> void:
 func _update_wall_contact(delta: float) -> void:
 	wall_touch_t -= delta
 	wall_jump_t -= delta
-	if not _on_floor and _body.is_on_wall():
+	if not _on_floor and contact_wall:
 		wall_touch_t = 0.1
-		wall_touch_n = _body.get_wall_normal()
+		wall_touch_n = contact_wall_normal
 	elif not _on_floor and not wallrunning and _speed_now > tuning.wallrun_min_speed:
 		# A wall just beside you counts too, so running alongside one (without steering into it)
 		# still starts a wall run.
@@ -348,7 +389,7 @@ func _try_start_wallrun() -> void:
 		var n: Vector3 = wall_touch_n
 		var n_flat: Vector3 = Vector3(n.x, 0.0, n.z).normalized()
 		var into_wall: bool = _wish.length() > 0.3 and _wish.normalized().dot(-n_flat) > 0.25
-		var hugging: bool = _body.is_on_wall() and _body.get_wall_normal().dot(n_flat) > 0.9
+		var hugging: bool = contact_wall and contact_wall_normal.dot(n_flat) > 0.9
 		var along: float = hvel.normalized().dot(n)
 		var same_wall: bool = last_wall_normal != Vector3.ZERO and n_flat.dot(last_wall_normal) > 0.9
 		if (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall:
@@ -421,7 +462,7 @@ func _slide_along(delta: float) -> void:
 	if _on_floor:
 		# Landing hard in a slide turns some of the fall into speed.
 		spd += MoveMath.landing_bonus(_landed_fall, tuning)
-		var n: Vector3 = _body.get_floor_normal()
+		var n: Vector3 = contact_floor_normal
 		var downhill: float = Vector3(n.x, 0.0, n.z).dot(slide_dir)
 		if downhill > 0.05:
 			# Sliding downhill: accelerate (more on steeper slopes), and keep accelerating the
@@ -502,7 +543,7 @@ func _climb_mantle(delta: float) -> void:
 		return
 	mantle_t -= delta
 	var y: float = _body.global_position.y
-	if _body.is_on_ceiling() or (mantle_t < tuning.mantle_time - 0.4 and y < mantle_top + 0.08):
+	if contact_ceiling or (mantle_t < tuning.mantle_time - 0.4 and y < mantle_top + 0.08):
 		# Blocked overhead, or not clearing it: give up and fall back.
 		mantle_t = 0.0
 		_mantling = false
@@ -565,7 +606,7 @@ func _try_jump() -> void:
 
 
 func _check_bounce_pad(delta: float) -> void:
-	if _body.velocity.y > 0.5 or bounce_cooldown > 0.0 or _body.is_on_floor():
+	if _body.velocity.y > 0.5 or bounce_cooldown > 0.0 or contact_floor:
 		return
 	if not _probe.bounce_pad_hit(_body.velocity, delta):
 		return
