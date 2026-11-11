@@ -14,8 +14,10 @@ const INPUT_PROPS: PackedStringArray = [
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
-## Radians of turn per pixel of mouse movement.
-@export var mouse_sensitivity: float = 0.0025
+## Degrees of turn per pixel of mouse movement (TagRush's "sensitivity" setting, default 0.10).
+@export var mouse_sensitivity: float = 0.10
+## Furthest you can look up or down, in degrees (as TagRush).
+const PITCH_LIMIT_DEG: float = 89.0
 
 # --- Sent each tick
 var move: Vector2 = Vector2.ZERO
@@ -63,13 +65,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var motion := event as InputEventMouseMotion
 	if motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		add_look(motion.relative)
+		add_look(motion.screen_relative)  # real pixels, whatever the window's stretch (as TagRush)
 
 
 ## Turns the view now (not on the next tick), so the camera follows the mouse every frame.
 func add_look(rel: Vector2) -> void:
-	yaw -= rel.x * mouse_sensitivity
-	pitch = clampf(pitch - rel.y * mouse_sensitivity, -PI * 0.5, PI * 0.5)
+	var limit: float = deg_to_rad(PITCH_LIMIT_DEG)
+	yaw -= deg_to_rad(rel.x * mouse_sensitivity)
+	pitch = clampf(pitch - deg_to_rad(rel.y * mouse_sensitivity), -limit, limit)
 
 
 ## Records the keys as they are now; a key that went down since the last tick stays pressed until then.

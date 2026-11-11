@@ -24,6 +24,7 @@ func _ready() -> void:
 	test_toggle_crouch_flips_held()
 	test_jump_clears_crouch_toggle()
 	test_camera_yaw_updates_per_frame()
+	test_default_sensitivity_matches_tagrush()
 	test_pitch_clamped()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -91,15 +92,22 @@ func test_jump_clears_crouch_toggle() -> void:
 
 func test_camera_yaw_updates_per_frame() -> void:
 	var p := _fresh()
-	p.mouse_sensitivity = 0.01
+	p.mouse_sensitivity = 1.0
 	p.add_look(Vector2(10, 0))
-	_check(absf(p.yaw - (-0.1)) < 0.0001, "yaw turns at once, without a tick (got %f)" % p.yaw)
+	_check(absf(p.yaw - deg_to_rad(-10.0)) < 0.0001, "yaw turns at once, without a tick (got %f)" % p.yaw)
+
+
+## TagRush: 0.10 degrees per pixel by default (Settings "sensitivity").
+func test_default_sensitivity_matches_tagrush() -> void:
+	var p := _fresh()
+	p.add_look(Vector2(100, 0))
+	_check(absf(p.yaw - deg_to_rad(-10.0)) < 0.0001, "100 px turns 10 degrees (got %.3f deg)" % rad_to_deg(p.yaw))
 
 
 func test_pitch_clamped() -> void:
 	var p := _fresh()
-	p.mouse_sensitivity = 0.01
+	p.mouse_sensitivity = 1.0
 	p.add_look(Vector2(0, -100000))
-	_check(absf(p.pitch - PI * 0.5) < 0.0001, "pitch clamped up (got %f)" % p.pitch)
+	_check(absf(p.pitch - deg_to_rad(89.0)) < 0.0001, "pitch clamped at 89 up (got %f)" % p.pitch)
 	p.add_look(Vector2(0, 100000))
-	_check(absf(p.pitch + PI * 0.5) < 0.0001, "pitch clamped down (got %f)" % p.pitch)
+	_check(absf(p.pitch - deg_to_rad(-89.0)) < 0.0001, "pitch clamped at 89 down (got %f)" % p.pitch)
