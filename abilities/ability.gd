@@ -1,0 +1,73 @@
+@tool
+class_name Ability
+extends Resource
+## One ability: its numbers and what it does, ported from TagRush's Addon (scripts/addons/addon.gd),
+## keeping only the movement hooks. Each ability is a script in abilities/ and a .tres to edit in
+## the Inspector. Abilities hold no state of their own: anything that changes during a match
+## lives in AbilitySlots or Motor, which netfox saves and rewinds.
+
+@export var display_name: String = ""
+## Active abilities have a key (Use Ability); passive ones are always on.
+@export var is_active: bool = false
+## Cooldown after use, in seconds (active abilities).
+@export var cd: float = 0.0
+
+
+## Text for the loadout screen, built from the numbers.
+func describe() -> String:
+	return ""
+
+
+# ---- Active abilities
+
+## The key was pressed while off cooldown. True if the ability did something.
+func use(_slots: AbilitySlots, _motor: Motor) -> bool:
+	return false
+
+
+## The key was pressed while it's running: true if that switched it off.
+func switch_off(_slots: AbilitySlots, _motor: Motor) -> bool:
+	return false
+
+
+## Runs every tick, after the slots' cooldowns count down.
+func tick(_slots: AbilitySlots, _motor: Motor, _input: PlayerInput, _delta: float) -> void:
+	pass
+
+
+## Upward speed for a jump: v unless the ability changes it (Rocket Jump).
+func jump_speed(v: float, _slots: AbilitySlots, _motor: Motor) -> float:
+	return v
+
+
+# ---- Passive abilities
+
+func speed_mult(_motor: Motor) -> float:
+	return 1.0
+
+
+func gravity_mult() -> float:
+	return 1.0
+
+
+## Air control below running speed (steering with A and D).
+func air_accel_mult() -> float:
+	return 1.0
+
+
+## Air strafing while turning the camera.
+func air_strafe_mult() -> float:
+	return 1.0
+
+
+func speed_cap_bonus() -> float:
+	return 0.0
+
+
+func extra_wall_jumps() -> int:
+	return 0
+
+
+## A jump pressed in the air with no wall or coyote time: true if this used it (Double Jump).
+func try_air_jump(_slots: AbilitySlots, _motor: Motor) -> bool:
+	return false

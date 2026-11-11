@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="AerodynamicAbility" format=3 uid="uid://3rswxmv0audh"]
+
+[ext_resource type="Script" uid="uid://c0k1t5g7wj2e2" path="res://abilities/passive/aerodynamic.gd" id="1_pdn0q"]
+
+[resource]
+script = ExtResource("1_pdn0q")
+display_name = "Aerodynamic"

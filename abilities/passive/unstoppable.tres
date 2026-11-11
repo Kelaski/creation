@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="UnstoppableAbility" format=3 uid="uid://bpfhp7l34bcdq"]
+
+[ext_resource type="Script" uid="uid://l2qbn8074o7y" path="res://abilities/passive/unstoppable.gd" id="1_3t8c3"]
+
+[resource]
+script = ExtResource("1_3t8c3")
+display_name = "Unstoppable"

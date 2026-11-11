@@ -143,7 +143,7 @@ func begin_tick(input: PlayerInput, delta: float) -> void:
 	_set_crouch_shape(crouching)
 	_climb_mantle(delta)
 	if not _on_floor and not wallrunning and not _mantling:
-		_body.velocity.y -= tuning.gravity * _gravity_mult() * delta
+		_body.velocity.y -= tuning.gravity * gravity_mult() * delta
 	_try_jump()
 
 
@@ -199,8 +199,8 @@ func _fatigue_gravity() -> float:
 	return MoveMath.fatigue_gravity(wall_jumps, _free_wall_jumps(), tuning)
 
 
-## Wall-jump fatigue, and Moonwalker on top.
-func _gravity_mult() -> float:
+## Gravity multiplier now: wall-jump fatigue, and Moonwalker on top (Rocket Jump uses it).
+func gravity_mult() -> float:
 	return _fatigue_gravity() * (slots.gravity_mult() if slots else 1.0)
 
 

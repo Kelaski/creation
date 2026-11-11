@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="MoonwalkerAbility" format=3 uid="uid://cxrr54b0axuy"]
+
+[ext_resource type="Script" uid="uid://bno2c36f0lyya" path="res://abilities/passive/moonwalker.gd" id="1_iruec"]
+
+[resource]
+script = ExtResource("1_iruec")
+display_name = "Moonwalker"

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="DoubleJumpAbility" format=3 uid="uid://pat3iw2s7wtf"]
+
+[ext_resource type="Script" uid="uid://dhidskxqlsmjb" path="res://abilities/passive/double_jump.gd" id="1_0srgs"]
+
+[resource]
+script = ExtResource("1_0srgs")
+display_name = "Double Jump"

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="TrackstarAbility" format=3 uid="uid://cit8hi8d6v6ii"]
+
+[ext_resource type="Script" uid="uid://ckkpdq41d22o1" path="res://abilities/passive/trackstar.gd" id="1_fr6ca"]
+
+[resource]
+script = ExtResource("1_fr6ca")
+display_name = "Trackstar"

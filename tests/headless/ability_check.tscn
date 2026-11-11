@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ujuyj07it0ki"]
+
+[ext_resource type="Script" path="res://tests/headless/ability_check.gd" id="1_iqwot"]
+
+[node name="AbilityCheck" type="Node" unique_id=782683894]
+script = ExtResource("1_iqwot")

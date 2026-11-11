@@ -1,32 +1,10 @@
-extends Node
-## Motor: TagRush's movement, checked in the test arena. netfox's clock is not started: each
-## physics frame this script sets the input and calls Player._rollback_tick itself, so only the
-## movement code is under test. Exits 0 on a pass:
+extends MoveTestBase
+## Motor: TagRush's movement, checked in the test arena. Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/movement_check.tscn
-
-const DT: float = 1.0 / 60.0
-const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
-const ARENA_SCENE: PackedScene = preload("res://maps/test_arena.tscn")
-
-var _failed: int = 0
-var _p: Player
-var _tick: int = 0
-
-
-func _check(ok: bool, what: String) -> void:
-	print("%s %s" % ["PASS" if ok else "FAIL", what])
-	if not ok:
-		_failed += 1
 
 
 func _ready() -> void:
-	get_tree().create_timer(120.0).timeout.connect(func() -> void:
-		print("TEST FAIL: timed out")
-		get_tree().quit(1))
-	add_child(ARENA_SCENE.instantiate())
-	_p = PLAYER_SCENE.instantiate() as Player
-	add_child(_p)
-	await get_tree().physics_frame
+	await _setup()
 	await _sprint_top_speed()
 	await _bhop_keeps_speed()
 	await _air_strafe_gains()
@@ -37,45 +15,7 @@ func _ready() -> void:
 	await _bounce_pad_double_height()
 	await _crouch_under_ceiling_stays_crouched()
 	await _oob_reset()
-	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
-	get_tree().quit(1 if _failed else 0)
-
-
-## Puts the player somewhere with a fresh movement state.
-func _place(pos: Vector3, vel: Vector3 = Vector3.ZERO, yaw: float = 0.0) -> void:
-	_p.motor.reset_state()
-	_p.global_position = pos
-	_p.velocity = Vector3.ZERO
-	_p.move_and_slide()  # refresh is_on_floor() for the new spot
-	_p.global_position = pos
-	_p.velocity = vel
-	_set_input(Vector2.ZERO, yaw)
-	await get_tree().physics_frame
-
-
-func _set_input(move: Vector2, yaw: float, jump_pressed: bool = false, jump_held: bool = false, crouch_held: bool = false, crouch_pressed: bool = false) -> void:
-	var i: PlayerInput = _p.input
-	i.move = move
-	i.yaw = yaw
-	i.pitch = 0.0
-	i.jump_pressed = jump_pressed
-	i.jump_held = jump_held
-	i.crouch_held = crouch_held
-	i.crouch_pressed = crouch_pressed
-	i.crouch_only_pressed = false
-	i.ability_pressed = false
-	i.ability_held = false
-
-
-## One tick, inside a physics frame (as netfox runs it in a match).
-func _step() -> void:
-	await get_tree().physics_frame
-	_tick += 1
-	_p._rollback_tick(DT, _tick, true)
-
-
-func _hspeed() -> float:
-	return Vector2(_p.velocity.x, _p.velocity.z).length()
+	_finish()
 
 
 func _sprint_top_speed() -> void:
