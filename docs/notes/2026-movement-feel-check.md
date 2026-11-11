@@ -43,3 +43,12 @@ distance and height; your speed is shown at the bottom of the screen.
 | Warp / Phantom / Magnet | | |
 | Mouse look and camera (tilt on wall-runs, landing dip) | | |
 | Playing as the joined (second) player | | |
+
+## Result (2026-11-11)
+After three rounds of fixes you confirmed the movement **feels the same as TagRush**. Differences found
+and fixed along the way, all port mistakes rather than tuning:
+1. Wall-run camera tilt leaned the wrong way.
+2. Mouse sensitivity was 0.0025 rad/px instead of TagRush's 0.10 deg/px (43% faster turning), read
+   `relative` instead of `screen_relative`, and pitch went to 90 deg instead of 89.
+3. The camera updated before netfox's TickInterpolator, so the view trailed the mouse (~2 deg, up to ~5).
+Added for testing: speedometer, a 1 m / 5 m grid on the arena, and `--active` / `--passive` options.
