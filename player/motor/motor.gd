@@ -172,9 +172,34 @@ func finish_tick(delta: float) -> void:
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
 
 
+## World queries (abilities use them too).
+func probe() -> MotorProbe:
+	return _probe
+
+
 ## The CharacterBody3D this moves (abilities read and set its velocity and position).
 func body() -> CharacterBody3D:
 	return _body
+
+
+## Where the player's eyes are (aim origin): eye height follows crouching.
+func eye_position() -> Vector3:
+	return _body.global_position + Vector3(0, tuning.eye_crouch if crouching or sliding else tuning.eye_stand, 0)
+
+
+## The way the player is looking (from this tick's yaw and pitch).
+func aim_dir() -> Vector3:
+	return -(Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, pitch)).z
+
+
+## This tick's movement input as a world direction (length up to 1).
+func wish_dir() -> Vector3:
+	return _wish
+
+
+## Standing on the floor at the start of this tick.
+func on_floor_now() -> bool:
+	return _on_floor
 
 
 # ------------------------------------------------------------------ hooks from abilities
@@ -265,7 +290,7 @@ func _update_ground(delta: float) -> void:
 		coyote = 0.12
 		last_wall_normal = Vector3.ZERO
 		if wallrunning:
-			_end_wallrun()
+			end_wallrun()
 		dj_ready = true  # Double Jump resets on landing
 		wall_jumps = 0  # ...and so does wall-jump fatigue
 	else:
@@ -357,7 +382,8 @@ func _try_start_slide() -> void:
 		_landed_fall = 0.0  # already used
 
 
-func _end_wallrun() -> void:
+## Ends a wall run (abilities call it when they take over your movement).
+func end_wallrun() -> void:
 	if wallrunning:
 		last_wall_normal = wall_normal
 		wall_jump_t = 0.1
@@ -386,7 +412,7 @@ func _run_on_wall(delta: float) -> void:
 	var still_on_wall: bool = _probe.ray_hits(_body.global_position + Vector3(0, 1.0, 0), -wall_normal * (tuning.radius + 0.5))
 	# A run lasts while you hold any movement key (forward, or along / into the wall).
 	if wallrun_t >= tuning.wallrun_time or not still_on_wall or _wish.length() < 0.3 or _any_crouch_tap:
-		_end_wallrun()
+		end_wallrun()
 	crouching = false
 
 
@@ -511,7 +537,7 @@ func _try_jump() -> void:
 		elif along_wall.length() > 0.5:
 			along_wall += along_wall.normalized() * tuning.walljump_boost
 		hvel = along_wall + n * tuning.walljump_out * fatigue
-		_end_wallrun()
+		end_wallrun()
 		last_wall_normal = Vector3.ZERO  # a kick can be followed by another off the same wall
 		wall_jump_t = 0.0
 		wall_touch_t = 0.0

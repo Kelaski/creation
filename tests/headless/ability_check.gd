@@ -9,6 +9,12 @@ const UNSTOPPABLE: String = "res://abilities/passive/unstoppable.tres"
 const MOONWALKER: String = "res://abilities/passive/moonwalker.tres"
 const TRACKSTAR: String = "res://abilities/passive/trackstar.tres"
 const ROCKET_JUMP: String = "res://abilities/active/rocket_jump.tres"
+const GRAPPLE: String = "res://abilities/active/grapple.tres"
+const WARP: String = "res://abilities/active/warp.tres"
+const MAGNET: String = "res://abilities/active/magnet.tres"
+const PHANTOM: String = "res://abilities/active/phantom.tres"
+
+var _mate: Player  ## a second player, for Magnet
 
 
 func _ready() -> void:
@@ -21,7 +27,149 @@ func _ready() -> void:
 	await _moonwalker_gravity()
 	await _aerodynamic_air_accel()
 	await _trackstar_sprint()
+	await _grapple_pulls_to_point()
+	await _grapple_miss_cooldown()
+	await _warp_moves_once()
+	await _warp_stops_at_walls()
+	await _phantom_walks_through_walls()
+	await _phantom_drops_through_floor()
+	await _magnet_pulls_teammate()
 	_finish()
+
+
+## Presses the ability key for one tick.
+func _use_ability(move: Vector2, yaw: float, pitch: float = 0.0) -> void:
+	_set_input(move, yaw)
+	_p.input.pitch = pitch
+	_p.input.ability_pressed = true
+	await _step()
+
+
+func _grapple_pulls_to_point() -> void:
+	_equip(GRAPPLE, "")
+	await _place(Vector3(-14, 0.05, -20), Vector3.ZERO, -PI * 0.5)  # facing +X, the long wall 20 m away
+	await _use_ability(Vector2.ZERO, -PI * 0.5, 0.15)
+	var attached: bool = false
+	var cd_on_latch: float = -1.0
+	var ended_at: int = -1
+	var end_vy: float = 0.0
+	for i: int in 200:
+		_set_input(Vector2.ZERO, -PI * 0.5)
+		_p.input.pitch = 0.15
+		await _step()
+		if _p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
+			if not attached:
+				cd_on_latch = _p.slots.active_cd
+			attached = true
+		elif attached and _p.slots.grapple_state == AbilitySlots.GrappleState.NONE:
+			ended_at = i
+			end_vy = _p.velocity.y
+			break
+	_check(attached, "grapple hook latches onto the wall")
+	_check(absf(cd_on_latch - 6.5) < 0.05, "grapple cooldown starts on latching (%.2f)" % cd_on_latch)
+	_check(ended_at >= 0 and ended_at <= 150, "arrives within 2.5 s (tick %d)" % ended_at)
+	_check(_p.global_position.x > 3.0, "pulled to the wall (x %.2f)" % _p.global_position.x)
+	_check(end_vy >= 6.49, "pops up at the end (vy %.2f)" % end_vy)
+
+
+func _grapple_miss_cooldown() -> void:
+	_equip(GRAPPLE, "")
+	await _place(Vector3(0, 0.05, 60))
+	await _use_ability(Vector2.ZERO, 0.0, 1.3)  # at the sky
+	for i: int in 30:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "a miss reels back in")
+	_check(_p.slots.active_cd > 0.4 and _p.slots.active_cd <= 1.0, "only the short miss cooldown (%.2f)" % _p.slots.active_cd)
+
+
+func _warp_moves_once() -> void:
+	_equip(WARP, "")
+	await _place(Vector3(0, 0.05, 60))
+	for i: int in 60:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	var z0: float = _p.global_position.z
+	var speed: float = _hspeed()
+	await _use_ability(Vector2(0, -1), 0.0)
+	var moved: float = z0 - _p.global_position.z
+	_check(moved > 10.0 and moved < 10.0 + speed / 60.0 + 0.05, "warps 10 m ahead (%.2f)" % moved)
+	_check(absf(_hspeed() - speed) < 0.2, "keeps your speed (%.2f vs %.2f)" % [_hspeed(), speed])
+	_check(absf(_p.slots.active_cd - 8.0) < 0.05, "8 s cooldown (%.2f)" % _p.slots.active_cd)
+
+
+func _warp_stops_at_walls() -> void:
+	_equip(WARP, "")
+	await _place(Vector3(3.0, 0.05, -20), Vector3.ZERO, -PI * 0.5)  # 3 m from the long wall, facing it
+	await _use_ability(Vector2.ZERO, -PI * 0.5)
+	_check(_p.global_position.x < 6.0 - 0.3, "warp stops short of the wall (x %.2f)" % _p.global_position.x)
+
+
+func _phantom_walks_through_walls() -> void:
+	_equip(PHANTOM, "")
+	await _place(Vector3(4.5, 0.05, -20), Vector3.ZERO, -PI * 0.5)
+	await _use_ability(Vector2(0, -1), -PI * 0.5)
+	for i: int in 60:
+		_set_input(Vector2(0, -1), -PI * 0.5)
+		await _step()
+	_check(_p.global_position.x > 7.0, "phasing walks through the wall (x %.2f)" % _p.global_position.x)
+	for i: int in 200:
+		_set_input(Vector2.ZERO, -PI * 0.5)
+		await _step()
+	_check(_p.slots.phasing <= 0.0 and absf(_p.slots.active_cd - 10.0) < 3.4, "phase ends, then the cooldown (%.2f)" % _p.slots.active_cd)
+
+
+func _phantom_drops_through_floor() -> void:
+	_equip(PHANTOM, "")
+	await _place(Vector3(20, 1.65, -10))  # on top of the 1.6 m block (an interior floor)
+	for i: int in 10:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	await _use_ability(Vector2.ZERO, 0.0)
+	_set_input(Vector2.ZERO, 0.0, false, false, true, true)
+	await _step()
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_set_input(Vector2.ZERO, 0.0, false, false, true, true)  # double-tap crouch
+	await _step()
+	for i: int in 60:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.global_position.y < 0.3, "double-tap crouch while phasing drops through the floor (y %.2f)" % _p.global_position.y)
+
+
+func _magnet_pulls_teammate() -> void:
+	_equip(MAGNET, "")
+	await _place(Vector3(-50, 0.05, 40))
+	_mate = PLAYER_SCENE.instantiate() as Player
+	add_child(_mate)
+	_mate.global_position = Vector3(-50, 0.05, 20)  # 20 m straight ahead
+	for i: int in 5:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+	await _use_ability_both(0.03)
+	for i: int in 40:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+	var want: Vector3 = Vector3(-50, 0.05, 40 - 1.5)
+	var off: float = Vector2(_mate.global_position.x - want.x, _mate.global_position.z - want.z).length()
+	_check(off < 0.3, "teammate pulled to just in front of you (%.2f m off)" % off)
+	_check(absf(_p.slots.active_cd - 15.0) < 1.0, "15 s cooldown (%.2f)" % _p.slots.active_cd)
+	_mate.queue_free()
+
+
+func _step_both() -> void:
+	await get_tree().physics_frame
+	_tick += 1
+	_p._rollback_tick(DT, _tick, true)
+	_mate._rollback_tick(DT, _tick, true)
+
+
+func _use_ability_both(pitch: float) -> void:
+	_set_input(Vector2.ZERO, 0.0)
+	_p.input.pitch = pitch
+	_p.input.ability_pressed = true
+	await _step_both()
 
 
 func _equip(active_path: String, passive_path: String) -> void:

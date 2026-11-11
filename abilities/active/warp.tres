@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WarpAbility" format=3 uid="uid://bs83s0m074ljn"]
+
+[ext_resource type="Script" uid="uid://bdgk6dpqkvkb5" path="res://abilities/active/warp.gd" id="1_e1pgr"]
+
+[resource]
+script = ExtResource("1_e1pgr")
+display_name = "Warp"
+is_active = true
+cd = 8.0

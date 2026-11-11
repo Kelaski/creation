@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="GrappleAbility" format=3 uid="uid://ckj3huiyk5qgc"]
+
+[ext_resource type="Script" uid="uid://6rymypvq0omn" path="res://abilities/active/grapple.gd" id="1_on4wt"]
+
+[resource]
+script = ExtResource("1_on4wt")
+display_name = "Grapple"
+is_active = true
+cd = 6.5

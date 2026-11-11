@@ -4,9 +4,18 @@ extends Node
 ## Motor asks it for multipliers and jump hooks; passives answer those, as in TagRush. All the
 ## ability state that changes in a match is here, so netfox can save and rewind it.
 
+enum GrappleState { NONE, FLYING, ATTACHED }
+
+const MASK_PHASE: int = Motor.L_FLOOR | Motor.L_SOLID | Motor.L_SKY  ## phasing: through walls and doors
+const MASK_PHASE_DOWN: int = Motor.L_SOLID | Motor.L_SKY  ## dropping through a floor too
+const DOUBLE_TAP: float = 0.35  ## crouch taps this close together drop you through a floor while phasing
+
 ## Ability state netfox saves and rewinds (paths relative to this node).
 const STATE_PROPS: PackedStringArray = [
 	"active_cd", "active_time", "active_use_count", "rocket_armed",
+	"grapple_state", "grapple_point", "grapple_t", "hook_pos", "hook_dir", "hook_dist", "rope_len",
+	"phasing", "floor_phase", "crouch_tap_age",
+	"pull_t", "pull_from", "pull_to",
 ]
 
 @export var active: Ability
@@ -17,6 +26,20 @@ var active_cd: float = 0.0  ## cooldown left on the active ability
 var active_time: float = 0.0  ## time left on a running active ability
 var active_use_count: int = 0  ## event counter: the active ability was used
 var rocket_armed: bool = false  ## Rocket Jump: the next jump launches you
+var grapple_state: int = GrappleState.NONE
+var grapple_point: Vector3 = Vector3.ZERO  ## where the hook is attached
+var grapple_t: float = 0.0  ## time left on the rope
+var hook_pos: Vector3 = Vector3.ZERO  ## flying hook: where it was thrown from...
+var hook_dir: Vector3 = Vector3.ZERO  ## ...which way...
+var hook_dist: float = 0.0  ## ...and how far it has gone
+var rope_len: float = 0.0  ## only ever shortens, so you swing below the anchor
+var phasing: float = 0.0  ## Phantom: time left passing through walls
+var floor_phase: float = 0.0  ## Phantom: time left dropping through floors
+var crouch_tap_age: float = 10.0  ## time since the last crouch tap (double tap)
+var pull_t: float = 0.0  ## Magnet: being pulled to a teammate for this much longer
+var pull_from: Vector3 = Vector3.ZERO
+var pull_to: Vector3 = Vector3.ZERO
+var _pull_time: float = 0.5  ## length of the current pull (set with it; not state, it never changes mid-pull)
 
 
 ## Back to nothing running and nothing cooling down (spawning, tests).
@@ -25,12 +48,27 @@ func reset_state() -> void:
 	active_time = 0.0
 	active_use_count = 0
 	rocket_armed = false
+	grapple_state = GrappleState.NONE
+	grapple_t = 0.0
+	phasing = 0.0
+	floor_phase = 0.0
+	crouch_tap_age = 10.0
+	pull_t = 0.0
 
 
 ## Runs every tick between Motor.begin_tick and Motor.finish_tick.
 func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 	active_cd = maxf(0.0, active_cd - delta)
 	active_time = maxf(0.0, active_time - delta)
+	crouch_tap_age += delta
+	if input.crouch_pressed or input.crouch_only_pressed:
+		if phasing > 0.0 and crouch_tap_age < DOUBLE_TAP:
+			floor_phase = 0.4  # Phantom: drop through the floor
+		crouch_tap_age = 0.0
+	if floor_phase > 0.0:
+		floor_phase -= delta
+		if floor_phase <= 0.0 and motor.probe().overlaps(Motor.L_FLOOR):
+			floor_phase = 0.05  # still inside the floor: keep falling through
 	if active != null:
 		if input.ability_pressed and not active.switch_off(self, motor) and active_cd <= 0.0:
 			if active.use(self, motor):
@@ -38,6 +76,40 @@ func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 		active.tick(self, motor, input, delta)
 	if passive != null:
 		passive.tick(self, motor, input, delta)
+
+
+## Magnet: start pulling this player to `to` over `time` seconds. Called on the host only.
+func start_pull(motor: Motor, to: Vector3, time: float) -> void:
+	pull_t = time
+	_pull_time = time
+	pull_from = motor.body().global_position
+	pull_to = to
+	motor.body().velocity = Vector3.ZERO
+	motor.hvel = Vector3.ZERO
+	motor.sliding = false
+	motor.mantle_t = 0.0
+	if motor.wallrunning:
+		motor.end_wallrun()
+	end_grapple()
+
+
+## While being pulled you fly straight to the teammate and do nothing else. True while pulling.
+func tick_pull(motor: Motor, delta: float) -> bool:
+	if pull_t <= 0.0:
+		return false
+	pull_t = maxf(0.0, pull_t - delta)
+	motor.body().global_position = pull_from.lerp(pull_to, 1.0 - pull_t / _pull_time)
+	motor.body().velocity = Vector3.ZERO
+	return true
+
+
+## Lets go of the rope (or reels the hook in), with the short miss cooldown if it never latched.
+func end_grapple() -> void:
+	if grapple_state == GrappleState.NONE:
+		return
+	if grapple_state == GrappleState.FLYING and active is GrappleAbility:
+		active_cd = maxf(active_cd, (active as GrappleAbility).miss_cd)
+	grapple_state = GrappleState.NONE
 
 
 func speed_mult(motor: Motor) -> float:
@@ -74,6 +146,10 @@ func try_air_jump(motor: Motor) -> bool:
 	return passive.try_air_jump(self, motor) if passive else false
 
 
-## The body's collision mask this tick (Phantom changes it).
+## The body's collision mask this tick: Phantom passes through walls (and floors when dropping).
 func collision_mask_now() -> int:
+	if floor_phase > 0.0:
+		return MASK_PHASE_DOWN
+	if phasing > 0.0:
+		return MASK_PHASE
 	return Motor.MASK_FULL

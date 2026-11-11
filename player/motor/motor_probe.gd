@@ -67,12 +67,17 @@ func ray_hits(from: Vector3, offset: Vector3) -> bool:
 
 ## Room to stand up here (nothing overhead within standing height).
 func can_stand() -> bool:
+	return not overlaps(_body.collision_mask & ~Motor.L_PLAYER)
+
+
+## Something on these layers is where a standing body would be (Phantom ending inside a wall).
+func overlaps(mask: int) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _probe_shape
 	q.transform = Transform3D(Basis.IDENTITY, _body.global_position + Vector3(0, _t.stand_h * 0.5 + 0.1, 0))
-	q.collision_mask = _body.collision_mask & ~Motor.L_PLAYER
+	q.collision_mask = mask
 	q.exclude = [_body.get_rid()]
-	return _space().intersect_shape(q, 1).is_empty()
+	return not _space().intersect_shape(q, 1).is_empty()
 
 
 ## Coming down onto a bounce pad this tick (its top, or any part of your body touching it).

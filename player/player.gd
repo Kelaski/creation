@@ -5,6 +5,11 @@ extends CharacterBody3D
 ## tick, fresh or replayed; it is the only _rollback_tick under this node, so the order of
 ## the steps below is fixed.
 
+const GROUP: StringName = &"players"
+
+## Team (Magnet only pulls teammates). Set when spawning; the team system comes later.
+@export var team: int = 0
+
 @onready var input: PlayerInput = $PlayerInput
 @onready var motor: Motor = $Motor
 @onready var slots: AbilitySlots = $AbilitySlots
@@ -13,6 +18,7 @@ extends CharacterBody3D
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	collision_layer = Motor.L_PLAYER
 	collision_mask = Motor.MASK_FULL
 	motor.slots = slots
@@ -37,6 +43,8 @@ func configure_rollback() -> void:
 
 
 func _rollback_tick(delta: float, _tick: int, _is_fresh: bool) -> void:
+	if slots.tick_pull(motor, delta):
+		return  # Magnet: flying to a teammate, nothing else happens
 	motor.begin_tick(input, delta)
 	slots.tick(input, motor, delta)
 	motor.finish_tick(delta)

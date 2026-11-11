@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="PhantomAbility" format=3 uid="uid://dav60ouf2frt6"]
+
+[ext_resource type="Script" uid="uid://db4myrrm6lyk6" path="res://abilities/active/phantom.gd" id="1_gx4qd"]
+
+[resource]
+script = ExtResource("1_gx4qd")
+display_name = "Phantom"
+is_active = true
+cd = 10.0

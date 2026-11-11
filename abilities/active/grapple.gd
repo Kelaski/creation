@@ -1,0 +1,112 @@
+@tool
+class_name GrappleAbility
+extends Ability
+## Throw a hook; once it latches you're reeled in and can swing (the rope only shortens). Jump to
+## let go. Ported from TagRush (player_addons.gd). Its state lives in AbilitySlots.
+## TODO(combat): TagRush's hook could latch onto players and yank enemies; that needs teams and damage.
+
+const MASK_AIM: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID | Motor.L_BOUNCE  ## hooks pass the sky barrier
+
+@export var reach: float = 27.0
+## Cooldown after a throw that hits nothing.
+@export var miss_cd: float = 1.0
+@export var hook_speed: float = 110.0
+## Reel-in acceleration.
+@export var pull: float = 42.0
+## Air steering on the rope.
+@export var steer: float = 14.0
+## The most speed the grapple can give you.
+@export var max_speed: float = 22.0
+## The rope lets go after this long.
+@export var max_time: float = 2.5
+## Within this distance you pop off the end.
+@export var arrive: float = 2.0
+## Upward speed at the end, to clear ledges.
+@export var end_pop: float = 6.5
+
+
+func describe() -> String:
+	return "Grapple (%.0fm) and swing. %.1fs cooldown." % [reach, cd]
+
+
+func use(slots: AbilitySlots, motor: Motor) -> bool:
+	if slots.grapple_state != AbilitySlots.GrappleState.NONE:
+		return false
+	slots.hook_pos = motor.eye_position()
+	slots.hook_dir = motor.aim_dir()
+	slots.hook_dist = 0.0
+	slots.grapple_state = AbilitySlots.GrappleState.FLYING
+	return true
+
+
+func tick(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) -> void:
+	if slots.grapple_state == AbilitySlots.GrappleState.FLYING:
+		_fly_hook(slots, motor, delta)
+	if slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
+		_reel(slots, motor, input, delta)
+
+
+func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
+	var body := motor.body()
+	var step: float = minf(hook_speed * delta, reach - slots.hook_dist)
+	var from: Vector3 = slots.hook_pos + slots.hook_dir * slots.hook_dist
+	var q := PhysicsRayQueryParameters3D.create(from, from + slots.hook_dir * step, MASK_AIM, [body.get_rid()])
+	var r: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(q)
+	if not r.is_empty():
+		slots.grapple_state = AbilitySlots.GrappleState.ATTACHED
+		slots.grapple_point = r.position
+		slots.grapple_t = max_time
+		slots.active_cd = cd
+		slots.rope_len = slots.grapple_point.distance_to(body.global_position + Vector3(0, 1.0, 0))
+		return
+	slots.hook_dist += step
+	if slots.hook_dist >= reach - 0.01:
+		# Missed: the hook reels back in and only a short cooldown applies.
+		slots.grapple_state = AbilitySlots.GrappleState.NONE
+		slots.active_cd = miss_cd
+
+
+## Reels you towards the hook: writes motor.hvel and the body's vertical speed.
+func _reel(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) -> void:
+	var body := motor.body()
+	slots.grapple_t -= delta
+	var chest: Vector3 = body.global_position + Vector3(0, 1.0, 0)
+	var to: Vector3 = slots.grapple_point - chest
+	var d: float = to.length()
+	if input.jump_pressed or slots.grapple_t <= 0.0 or d < 0.1:
+		slots.end_grapple()
+		return
+	var n: Vector3 = to / d
+	var v := Vector3(motor.hvel.x, body.velocity.y, motor.hvel.z)
+	if d < arrive:
+		# Arrived: pop up and over the edge you hooked, keeping your momentum.
+		v.y = maxf(v.y, end_pop)
+		v += Vector3(n.x, 0.0, n.z) * 2.0
+		if v.length() > max_speed:
+			v = v.normalized() * max_speed
+		body.velocity.y = v.y
+		motor.hvel = Vector3(v.x, 0.0, v.z)
+		slots.end_grapple()
+		return
+	# The rope snaps if something solid gets between you and the hook.
+	var q := PhysicsRayQueryParameters3D.create(chest, slots.grapple_point - n * 0.35, MASK_AIM, [body.get_rid()])
+	if not body.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		slots.end_grapple()
+		return
+	if motor.on_floor_now() and v.y < 2.5:
+		v.y = 2.5  # unstick from the ground
+	v += n * pull * delta
+	v += motor.wish_dir() * steer * delta
+	# Rope constraint: it only gets shorter, so outward speed is cancelled (swing).
+	slots.rope_len = minf(slots.rope_len, d)
+	if d > slots.rope_len + 0.05:
+		var outward: float = -v.dot(n)
+		if outward > 0.0:
+			v += n * outward
+	if v.length() > max_speed:
+		v = v.normalized() * max_speed
+	body.velocity.y = v.y
+	motor.hvel = Vector3(v.x, 0.0, v.z)
+	motor.sliding = false
+	if motor.wallrunning:
+		motor.end_wallrun()
