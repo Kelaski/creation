@@ -2,3 +2,6 @@
 .godot/
 /android/
 .superpowers/
+
+# Windows leaves temp copies next to DLLs the editor has loaded
+addons/godotsteam/**/~*
