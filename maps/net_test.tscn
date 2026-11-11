@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bu0bu7dl8gmeg" path="res://maps/net_test_map.gd" id="1_c42go"]
 [ext_resource type="PackedScene" uid="uid://bahdomnf7oijd" path="res://maps/test_arena.tscn" id="2_40n1o"]
+[ext_resource type="PackedScene" uid="uid://dm7gyp3iu0dfl" path="res://ui/player_hud.tscn" id="3_40n1o"]
 
 [node name="NetTest" type="Node3D" unique_id=1038601213]
 script = ExtResource("1_c42go")
@@ -12,3 +13,5 @@ script = ExtResource("1_c42go")
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=310182864]
 spawn_path = NodePath("../Players")
+
+[node name="PlayerHud" parent="." unique_id=2097589225 instance=ExtResource("3_40n1o")]

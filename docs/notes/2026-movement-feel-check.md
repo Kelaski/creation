@@ -5,14 +5,21 @@ Play both side by side and note anything that feels different. Only differences 
 record.
 
 **How to run**
-- New project, host: `Godot --path ~/Documents/creation res://maps/net_test.tscn -- --host`
+- New project, host: `Godot --path ~/Documents/creation res://maps/net_test.tscn -- --host --active=grapple --passive=double_jump`
 - New project, second player: `Godot --path ~/Documents/creation res://maps/net_test.tscn -- --join=127.0.0.1`
 - TagRush, local match: `Godot --path ~/Documents/TagRush -- --host --port=27305 --autostart=1 --size=small`
 
 Click in a window to capture the mouse; Esc releases it. The new project's arena has a long wall (to the
 right of where you spawn), two tall walls for wall-jump chains, ledges 1.0 m and 1.6 m high, a bounce
-pad and a low ceiling to crawl under. Its player starts with **Warp** (E); others are equipped in
-`player/player.tscn` → AbilitySlots.
+pad and a low ceiling to crawl under. A grid on every surface (thin line every 1 m, bold every 5 m) shows
+distance and height; your speed is shown at the bottom of the screen.
+
+**Choosing abilities** (the host's choice applies to everyone; the active one is on E):
+- Command line: add `--active=<name> --passive=<name>` after `--host`. Names are the files in
+  `abilities/active/` (grapple, warp, magnet, phantom, rocket_jump) and `abilities/passive/` (double_jump,
+  wallhugger, aerodynamic, unstoppable, moonwalker, trackstar); `none` leaves a slot empty.
+- Editor: open `maps/net_test.tscn`, select the root `NetTest` node, and set **Test Active** /
+  **Test Passive** in the Inspector. Then press F6 (Run Current Scene) to host.
 
 **Known differences, already decided**
 - Toggle crouch (off by default): a jump always clears the toggle, and a second tap ends a slide.

@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	var motor: Motor = _player.motor
 	var yaw: float = _player.input.yaw if _local else _player.rotation.y
 	var pitch: float = _player.input.pitch if _local else motor.pitch
-	var want_tilt: float = -float(motor.wall_side) * wallrun_tilt if motor.wallrunning else 0.0
+	var want_tilt: float = float(motor.wall_side) * wallrun_tilt if motor.wallrunning else 0.0
 	_tilt = lerpf(_tilt, want_tilt, clampf(tilt_speed * delta, 0.0, 1.0))
 	rotation = Vector3(pitch, yaw - _player.rotation.y, _tilt)
 	var eye: float = motor.tuning.eye_crouch if motor.crouching or motor.sliding else motor.tuning.eye_stand
