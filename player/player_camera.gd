@@ -23,6 +23,13 @@ var _eye: float = 1.62  ## eased eye height (standing to start)
 @onready var camera: Camera3D = $Camera3D
 
 
+func _ready() -> void:
+	# Update after everything else this frame, netfox's TickInterpolator included: it moves the
+	# body between ticks, and the camera is placed relative to the body, so running first left
+	# the view up to a frame behind the mouse.
+	process_priority = 100
+
+
 ## Called by Player when it spawns or its owner changes.
 func setup(player: Player, local: bool) -> void:
 	_player = player

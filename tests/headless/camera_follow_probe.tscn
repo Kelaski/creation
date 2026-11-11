@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://danwexwksmgh0"]
+
+[ext_resource type="Script" path="res://tests/headless/camera_follow_probe.gd" id="1_dx0ou"]
+
+[node name="CameraFollowProbe" type="Node" unique_id=1989085012]
+script = ExtResource("1_dx0ou")
