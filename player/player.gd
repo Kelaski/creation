@@ -13,7 +13,9 @@ const GROUP: StringName = &"players"
 @onready var input: PlayerInput = $PlayerInput
 @onready var motor: Motor = $Motor
 @onready var slots: AbilitySlots = $AbilitySlots
-@onready var head: Node3D = $Head
+@onready var head: PlayerCamera = $Head
+@onready var visuals: PlayerVisuals = $Visuals
+@onready var events: PlayerEvents = $PlayerEvents
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
 
 
@@ -22,7 +24,20 @@ func _ready() -> void:
 	collision_layer = Motor.L_PLAYER
 	collision_mask = Motor.MASK_FULL
 	motor.slots = slots
+	events.bind(motor, slots)
+	events.landed.connect(head.on_landed)
+	events.landed.connect(visuals.on_landed)
+	events.crouch_changed.connect(visuals.set_crouched)
 	configure_rollback()
+	refresh_owner()
+
+
+## Camera, mouse and body visibility for whoever controls this player's input. Call after
+## changing PlayerInput's authority.
+func refresh_owner() -> void:
+	var local: bool = input.is_multiplayer_authority()
+	head.setup(self, local)
+	visuals.setup(local)
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own

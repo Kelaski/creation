@@ -5,8 +5,11 @@
 [ext_resource type="Script" uid="uid://b36jkhl57g0xq" path="res://player/motor/motor.gd" id="3_boad6"]
 [ext_resource type="Resource" uid="uid://drjgyf66hflbk" path="res://player/motor/move_tuning.tres" id="4_rgyib"]
 [ext_resource type="Script" uid="uid://dbapqggrps080" path="res://player/ability_slots.gd" id="5_hg6s5"]
+[ext_resource type="Script" uid="uid://vpgf27adli54" path="res://player/player_camera.gd" id="6_8t03j"]
 [ext_resource type="Script" uid="uid://d350u8evihs1u" path="res://addons/netfox/rollback/rollback-synchronizer.gd" id="6_boad6"]
+[ext_resource type="Script" uid="uid://w020ljuvurfb" path="res://player/player_visuals.gd" id="7_2ieo8"]
 [ext_resource type="Script" uid="uid://dour8fehaaugp" path="res://addons/netfox/tick-interpolator.gd" id="7_rgyib"]
+[ext_resource type="Script" uid="uid://ebe8c7uj0vr1" path="res://player/player_events.gd" id="10_ebec5"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_8t03j"]
 radius = 0.38
@@ -35,10 +38,12 @@ script = ExtResource("5_hg6s5")
 
 [node name="Head" type="Node3D" parent="." unique_id=645284223]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+script = ExtResource("6_8t03j")
 
 [node name="Camera3D" type="Camera3D" parent="Head" unique_id=1579247343]
 
 [node name="Visuals" type="Node3D" parent="." unique_id=1771561603]
+script = ExtResource("7_2ieo8")
 
 [node name="Body" type="MeshInstance3D" parent="Visuals" unique_id=1018339616]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
@@ -53,3 +58,6 @@ enable_input_broadcast = false
 script = ExtResource("7_rgyib")
 root = NodePath("..")
 properties = Array[String]([":transform"])
+
+[node name="PlayerEvents" type="Node" parent="." unique_id=1071823134]
+script = ExtResource("10_ebec5")

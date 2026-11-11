@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ddvvdapqobqlt"]
+
+[ext_resource type="Script" path="res://tests/headless/player_events_check.gd" id="1_hl38x"]
+
+[node name="PlayerEventsCheck" type="Node" unique_id=1630003797]
+script = ExtResource("1_hl38x")

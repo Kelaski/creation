@@ -1,0 +1,91 @@
+class_name PlayerEvents
+extends Node
+## Turns changes in a player's rewound state into signals, once per rendered frame. Motor and
+## AbilitySlots keep event counters (jump_count, land_count...) and flags (sliding, wallrunning)
+## as state, so this works the same for your own player and for others (whose state netfox just
+## applies), and a replayed tick that ends the same way never fires anything twice. Sound and
+## visuals listen here; nothing in a rollback tick plays sound or animation.
+
+signal jumped(kind: int)  ## Motor.JumpKind
+signal landed(fall_speed: float)
+signal slide_started
+signal slide_ended
+signal wallrun_started(side: int)  ## -1 wall on the left, +1 on the right
+signal wallrun_ended
+signal mantle_started
+signal bounced
+signal crouch_changed(crouching: bool)
+signal ability_used(slot: int, ability: Ability)
+signal grapple_changed(state: int)  ## AbilitySlots.GrappleState
+
+const ACTIVE_SLOT: int = 0
+
+var _motor: Motor
+var _slots: AbilitySlots
+var _jump_count: int = 0
+var _land_count: int = 0
+var _mantle_count: int = 0
+var _bounce_count: int = 0
+var _use_count: int = 0
+var _sliding: bool = false
+var _wallrunning: bool = false
+var _crouching: bool = false
+var _grapple: int = AbilitySlots.GrappleState.NONE
+
+
+## Starts watching; what the components hold now is the baseline (nothing fires for it).
+func bind(motor: Motor, slots: AbilitySlots) -> void:
+	_motor = motor
+	_slots = slots
+	_jump_count = motor.jump_count
+	_land_count = motor.land_count
+	_mantle_count = motor.mantle_count
+	_bounce_count = motor.bounce_count
+	_use_count = slots.active_use_count
+	_sliding = motor.sliding
+	_wallrunning = motor.wallrunning
+	_crouching = motor.crouching
+	_grapple = slots.grapple_state
+
+
+func _process(_delta: float) -> void:
+	if _motor != null:
+		poll()
+
+
+## Compares the components with what was seen last frame and emits for what changed. A counter
+## that went back (a correction undid a predicted event) just resets the baseline.
+func poll() -> void:
+	if _motor.jump_count > _jump_count:
+		jumped.emit(_motor.last_jump_kind)
+	_jump_count = _motor.jump_count
+	if _motor.land_count > _land_count:
+		landed.emit(_motor.last_land_speed)
+	_land_count = _motor.land_count
+	if _motor.mantle_count > _mantle_count:
+		mantle_started.emit()
+	_mantle_count = _motor.mantle_count
+	if _motor.bounce_count > _bounce_count:
+		bounced.emit()
+	_bounce_count = _motor.bounce_count
+	if _motor.sliding != _sliding:
+		_sliding = _motor.sliding
+		if _sliding:
+			slide_started.emit()
+		else:
+			slide_ended.emit()
+	if _motor.wallrunning != _wallrunning:
+		_wallrunning = _motor.wallrunning
+		if _wallrunning:
+			wallrun_started.emit(_motor.wall_side)
+		else:
+			wallrun_ended.emit()
+	if _motor.crouching != _crouching:
+		_crouching = _motor.crouching
+		crouch_changed.emit(_crouching)
+	if _slots.active_use_count > _use_count:
+		ability_used.emit(ACTIVE_SLOT, _slots.active)
+	_use_count = _slots.active_use_count
+	if _slots.grapple_state != _grapple:
+		_grapple = _slots.grapple_state
+		grapple_changed.emit(_grapple)
