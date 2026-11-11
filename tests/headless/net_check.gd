@@ -55,8 +55,6 @@ func _record(p: Player, tick: int, is_fresh: bool) -> void:
 func _process(delta: float) -> void:
 	if _me == null:
 		return
-	if _start_tick < 0:
-		_start_tick = NetworkTime.tick
 	var t: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
 	if t >= TRACK_SECONDS:
 		_log.flush()

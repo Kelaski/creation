@@ -12,6 +12,9 @@ signal ticked(tick: int, is_fresh: bool)
 
 ## Team (Magnet only pulls teammates). Set when spawning; the team system comes later.
 @export var team: int = 0
+## Seconds after spawning in which movement keys do nothing: covers the moment the joining
+## player's game is waiting for the host's first good state.
+@export var spawn_freeze: float = 0.5
 
 @onready var input: PlayerInput = $PlayerInput
 @onready var motor: Motor = $Motor
@@ -23,6 +26,7 @@ signal ticked(tick: int, is_fresh: bool)
 
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
+var _last_good: Transform3D  ## where this player last was in a valid state
 
 
 func _ready() -> void:
@@ -30,6 +34,8 @@ func _ready() -> void:
 	collision_layer = Motor.L_PLAYER
 	collision_mask = Motor.MASK_FULL
 	motor.slots = slots
+	motor.spawn_freeze_left = spawn_freeze
+	_last_good = global_transform
 	events.bind(motor, slots)
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
@@ -69,10 +75,14 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 		return  # someone else's player: their state comes from the host (we have no inputs for them)
 	if _before_host_history(tick):
 		return
+	if not motor.valid:
+		global_transform = _last_good  # an empty state from netfox: don't move to where it says
+		return
 	if not slots.tick_pull(motor, delta):  # Magnet: flying to a teammate, nothing else happens
 		motor.begin_tick(input, delta)
 		slots.tick(input, motor, delta)
 		motor.finish_tick(delta)
+	_last_good = global_transform
 	ticked.emit(tick, is_fresh)
 
 

@@ -17,6 +17,8 @@ func _ready() -> void:
 	await _oob_reset()
 	await _replay_matches()
 	await _replay_matches_wallrun()
+	await _spawn_freeze_ignores_input()
+	await _invalid_state_is_not_simulated()
 	_finish()
 
 
@@ -228,3 +230,32 @@ func _replay_matches_wallrun() -> void:
 			await _step()
 			worst = maxf(worst, _p.global_position.distance_to(first[i]))
 		_check(worst < 0.0001, "replay from tick %d through a wall run matches (%.4f m)" % [restore_at, worst])
+
+
+## Just after spawning, movement keys do nothing for spawn_freeze seconds (0.5), then work.
+func _spawn_freeze_ignores_input() -> void:
+	await _place(Vector3(0, 0.05, 40))
+	_p.motor.spawn_freeze_left = 0.5
+	for i: int in 25:
+		_set_input(Vector2(0, -1), 0.0, i == 5)
+		await _step()
+	_check(_hspeed() < 0.01 and _p.motor.jump_count == 0, "spawn freeze: no moving or jumping (%.3f m/s)" % _hspeed())
+	for i: int in 20:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	_check(_hspeed() > 5.0, "moves once the freeze is over (%.3f m/s)" % _hspeed())
+
+
+## A state from netfox with nothing in it (it decodes to valid = false) isn't simulated, and the
+## player keeps the last good transform instead of jumping to the origin.
+func _invalid_state_is_not_simulated() -> void:
+	await _place(Vector3(0, 0.05, 40))
+	for i: int in 5:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+	var good: Vector3 = _p.global_position
+	_p.global_transform = Transform3D()  # what an empty state restores
+	_p.motor.valid = false
+	_set_input(Vector2(0, -1), 0.0)
+	await _step()
+	_check(_p.global_position.distance_to(good) < 0.0001, "keeps the last good position (%s)" % _p.global_position)

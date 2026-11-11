@@ -31,6 +31,7 @@ const STATE_PROPS: PackedStringArray = [
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
+	"valid", "spawn_freeze_left",
 ]
 
 @export var tuning: MoveTuning
@@ -81,6 +82,12 @@ var last_land_speed: float = 0.0
 var bounce_count: int = 0
 var mantle_count: int = 0
 var wall_side: int = 0  ## during a wall run: -1 wall on your left, +1 on your right
+
+## Always true in a real state. netfox can send a state for a tick the host never recorded,
+## which decodes with every value null: then this reads false and Player won't simulate from it.
+var valid: bool = true
+## Just after spawning, movement keys and presses do nothing for this long (looking still works).
+var spawn_freeze_left: float = 0.0
 
 # --- Contacts from the last move (rewound too). CharacterBody3D's own is_on_floor() and friends
 # describe its latest move_and_slide, which on a replayed tick is a later tick's: reading them
@@ -304,6 +311,15 @@ func _read_input(delta: float) -> void:
 	_any_crouch_tap = _crouch_tap or _input.crouch_only_pressed
 	_want_crouch = _input.crouch_held
 	_jump_tap = _input.jump_pressed
+	if spawn_freeze_left > 0.0:
+		spawn_freeze_left -= delta
+		_move_in = Vector2.ZERO
+		_wish = Vector3.ZERO
+		_air_side = Vector3.ZERO
+		_crouch_tap = false
+		_any_crouch_tap = false
+		_want_crouch = false
+		_jump_tap = false
 	# A jump pressed just before you land happens the moment you touch down.
 	jump_buffer_left = tuning.jump_buffer if _jump_tap else jump_buffer_left - delta
 
