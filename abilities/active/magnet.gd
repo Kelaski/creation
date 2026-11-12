@@ -18,6 +18,10 @@ func describe() -> String:
 	return "Pull a teammate in sight to you. %.0fs cooldown." % cd
 
 
+func is_support() -> bool:
+	return true
+
+
 func use(slots: AbilitySlots, motor: Motor) -> bool:
 	var me := motor.body() as Player
 	var mate: Player = Ability.aimed_teammate(me, motor, reach, aim_cone)

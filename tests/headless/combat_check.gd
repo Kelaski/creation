@@ -680,8 +680,10 @@ func _interlink_shares_and_dies_together() -> void:
 		ok = ok and absi(int(back_at[p]) - int(dead_at[p]) - roundi(il.respawn_time * 60.0)) <= 2
 	_check(ok, "both respawn after respawn_time (%s / %s)" % [dead_at.values(), back_at.values()])
 	_check(not _p.slots.link_on, "the user's link is off after respawning")
+	_check(_p.slots.active_cd > il.cd - 1.0, "...and its cooldown, started by the break at death, carried through it (Support) (%.2f)" % _p.slots.active_cd)
 	# switching it off: pressing again unlinks and starts the cooldown
 	_p.life.protect_left = 0.0
+	_p.slots.active_cd = 0.0
 	await _put(_p, SHOOTER_POS)
 	await _put(mate, SHOOTER_POS + Vector3(0, 0, -10))
 	_aim_at(mate, 1.1)
@@ -747,6 +749,10 @@ func _grapple_yanks_an_enemy_once() -> void:
 	_check(e.motor.push_count == before + 1, "hooking an enemy yanks them (%d pushes)" % (e.motor.push_count - before))
 	var to_me: Vector3 = (SHOOTER_POS - e.global_position)
 	_check(Vector2(e.velocity.x, e.velocity.z).dot(Vector2(to_me.x, to_me.z).normalized()) > 8.0, "...towards the shooter (%s)" % e.velocity)
+	# TagRush _grapple_yank (and push): a yank ends the victim's slide, on its own tick
+	e.motor.request_push("yank@slide", _tick + 5, Vector3(5, 0, 0))
+	e.motor.sliding = true
+	_check(e.motor.tick_pushes(_tick + 5, true) and not e.motor.sliding, "a yank ends the victim's slide")
 	await _frames(20)
 	await _put(e, SHOOTER_POS + Vector3(0, 0, -15))  # (resets push_count)
 	hooked = await _hook(e)

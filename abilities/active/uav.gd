@@ -21,6 +21,10 @@ func describe() -> String:
 	return "%d pulses reveal enemies to your team. %.0fs cooldown." % [pulses, cd]
 
 
+func is_support() -> bool:
+	return true
+
+
 func use(slots: AbilitySlots, _motor: Motor) -> bool:
 	if slots.uav_left > 0:
 		return false

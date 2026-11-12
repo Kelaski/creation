@@ -23,6 +23,10 @@ func describe() -> String:
 	return "Link to a teammate: within %.0fm you share damage, healing and death. %.0fs cooldown." % [reach, cd]
 
 
+func is_support() -> bool:
+	return true
+
+
 func use(slots: AbilitySlots, motor: Motor) -> bool:
 	if slots.link_on:
 		return false

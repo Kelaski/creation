@@ -109,6 +109,12 @@ func try_air_jump(_slots: AbilitySlots, _motor: Motor) -> bool:
 	return false
 
 
+## Support abilities (TagRush Addons.ACTIVE.Support: UAV, Magnet, Interlink) keep their cooldown
+## through death; it only counts down while alive.
+func is_support() -> bool:
+	return false
+
+
 ## True if using this ability ends spawn protection (TagRush: Grapple and Warp move you).
 func use_ends_protection() -> bool:
 	return false

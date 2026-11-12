@@ -19,6 +19,7 @@ const PHANTOM: String = "res://abilities/active/phantom.tres"
 const BUBBLE: String = "res://abilities/active/bubble.tres"
 const HIDER: String = "res://abilities/active/hider.tres"
 const UAV: String = "res://abilities/active/uav.tres"
+const INTERLINK: String = "res://abilities/active/interlink.tres"
 
 var _mate: Player  ## a second player, for Magnet
 
@@ -54,6 +55,7 @@ func _ready() -> void:
 	await _hider_lasts_and_firing_ends_it()
 	await _uav_pulses_then_cools()
 	await _grapple_hooks_a_player()
+	await _support_cooldowns_survive_death()
 	_finish()
 
 
@@ -729,3 +731,47 @@ func _grapple_hooks_a_player() -> void:
 	await _step_both()
 	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "...and lets go when they die")
 	mate.queue_free()
+
+
+## Dies on the next tick, stays dead `ticks`, then respawns where it is; returns active_cd at death.
+func _die_and_respawn(ticks: int) -> float:
+	_p.life.request_death("death@t%d" % (_tick + 1), _tick + 1)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	var at_death: float = _p.slots.active_cd
+	for i: int in ticks:
+		await _step()
+	_p.life.request_respawn("respawn@t%d" % (_tick + 1), _tick + 1, _p.global_position)
+	await _step()
+	return at_death
+
+
+## TagRush Addons.is_support: UAV, Magnet and Interlink keep their cooldown through death (it only
+## counts down while alive); other actives come back ready.
+func _support_cooldowns_survive_death() -> void:
+	for path: String in [MAGNET, INTERLINK, UAV]:
+		_equip(path, "")
+		await _place(Vector3(0, 0.05, 0))
+		_p.slots.active_cd = 7.0
+		for i: int in 30:
+			_set_input(Vector2.ZERO, 0.0)
+			await _step()
+		var at_death: float = await _die_and_respawn(120)
+		var name: String = _p.slots.active.display_name
+		_check(_p.slots.active.is_support(), "%s is a Support ability" % name)
+		_check(absf(at_death - 6.5) < 0.02 and absf(_p.slots.active_cd - (at_death - 1.0 / 60.0)) < 0.02,
+			"%s: the cooldown left at death is still there after respawning, nothing counted while dead (%.2f -> %.2f)" % [name, at_death, _p.slots.active_cd])
+	# UAV dying mid-pulses: the pulses stop and the cooldown starts (TagRush set_alive)
+	_equip(UAV, "")
+	var u: UavAbility = _p.slots.active as UavAbility
+	await _place(Vector3(0, 0.05, 0))
+	await _use_ability(Vector2.ZERO, 0.0)
+	var cd: float = await _die_and_respawn(30)
+	_check(absf(cd - u.cd) < 0.02 and _p.slots.uav_left == 0, "UAV: dying mid-pulses starts the cooldown (%.2f)" % cd)
+	_check(absf(_p.slots.active_cd - (u.cd - 1.0 / 60.0)) < 0.02, "...which survives the respawn (%.2f)" % _p.slots.active_cd)
+	# not Support: back ready
+	_equip(GRAPPLE, "")
+	await _place(Vector3(0, 0.05, 0))
+	_p.slots.active_cd = 5.0
+	await _die_and_respawn(30)
+	_check(not _p.slots.active.is_support() and _p.slots.active_cd == 0.0, "Grapple isn't Support: it comes back ready (%.2f)" % _p.slots.active_cd)

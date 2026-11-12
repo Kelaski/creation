@@ -84,8 +84,11 @@ signal host_request(kind: StringName, target: Player, tick: int)
 ## Back to nothing running and nothing cooling down (spawning, respawning, tests). pull_key and
 ## the pull request stay: the request isn't rewound (a replay must find it again), and the key is
 ## what stops a pull that already happened from starting again.
-func reset_state() -> void:
-	active_cd = 0.0
+## With `respawning`, a Support ability's cooldown carries on (TagRush respawn: Support cooldowns
+## carry on through death).
+func reset_state(respawning: bool = false) -> void:
+	if not (respawning and active != null and active.is_support()):
+		active_cd = 0.0
 	active_time = 0.0
 	active_use_count = 0
 	rocket_armed = false
@@ -120,6 +123,9 @@ func reset_state() -> void:
 func on_death() -> void:
 	streak = 0
 	invis_t = 0.0
+	_apply_link_break()  # Interlink: a death breaks the link on its tick, starting the (Support) cooldown
+	if uav_left > 0 and active is UavAbility:  # the pulses stop, and the cooldown starts
+		active_cd = (active as UavAbility).cd
 	uav_left = 0
 
 
