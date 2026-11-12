@@ -11,6 +11,8 @@
 [ext_resource type="Script" uid="uid://dour8fehaaugp" path="res://addons/netfox/tick-interpolator.gd" id="7_rgyib"]
 [ext_resource type="Script" uid="uid://ebe8c7uj0vr1" path="res://player/player_events.gd" id="10_ebec5"]
 [ext_resource type="Script" uid="uid://l3jwkw3mugtk" path="res://player/player_weapon.gd" id="11_2ieo8"]
+[ext_resource type="Script" uid="uid://c0irhw3e66by6" path="res://player/life.gd" id="12_yllr7"]
+[ext_resource type="Script" uid="uid://cj75snh787b3y" path="res://player/health.gd" id="13_kb6p2"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_8t03j"]
 radius = 0.38
@@ -65,3 +67,9 @@ script = ExtResource("10_ebec5")
 
 [node name="PlayerWeapon" type="Node" parent="." unique_id=1472032630]
 script = ExtResource("11_2ieo8")
+
+[node name="Life" type="Node" parent="." unique_id=442818704]
+script = ExtResource("12_yllr7")
+
+[node name="Health" type="Node" parent="." unique_id=300546590]
+script = ExtResource("13_kb6p2")

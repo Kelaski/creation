@@ -1,7 +1,7 @@
 class_name PlayerVisuals
 extends Node3D
 ## Placeholder body until the real model and animations exist: hidden for your own player
-## (first person), squashed while crouching, a quick squash on landing.
+## (first person) and while dead, squashed while crouching, a quick squash on landing.
 
 @export var crouch_scale: float = 0.66
 @export var land_squash: float = 0.15
@@ -9,10 +9,19 @@ extends Node3D
 
 var _crouched: bool = false
 var _squash: float = 0.0
+var _local: bool = false
+var _dead: bool = false
 
 
 func setup(local: bool) -> void:
-	visible = not local
+	_local = local
+	visible = not _local and not _dead
+
+
+## PlayerEvents died / respawned.
+func set_dead(dead: bool) -> void:
+	_dead = dead
+	visible = not _local and not _dead
 
 
 func set_crouched(crouching: bool) -> void:

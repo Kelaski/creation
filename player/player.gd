@@ -20,6 +20,8 @@ signal ticked(tick: int, is_fresh: bool)
 @onready var motor: Motor = $Motor
 @onready var slots: AbilitySlots = $AbilitySlots
 @onready var weapon: PlayerWeapon = $PlayerWeapon
+@onready var life: Life = $Life
+@onready var health: Health = $Health
 @onready var head: PlayerCamera = $Head
 @onready var visuals: PlayerVisuals = $Visuals
 @onready var events: PlayerEvents = $PlayerEvents
@@ -38,10 +40,12 @@ func _ready() -> void:
 	motor.weapon = weapon
 	motor.spawn_freeze_left = spawn_freeze
 	_last_good = global_transform
-	events.bind(motor, slots, weapon)
+	events.bind(motor, slots, weapon, life)
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
+	events.died.connect(visuals.set_dead.bind(true))
+	events.respawned.connect(visuals.set_dead.bind(false))
 	configure_rollback()
 	refresh_owner()
 
@@ -65,6 +69,8 @@ func configure_rollback() -> void:
 		state.append("AbilitySlots:" + prop)
 	for prop: String in PlayerWeapon.STATE_PROPS:
 		state.append("PlayerWeapon:" + prop)
+	for prop: String in Life.STATE_PROPS:
+		state.append("Life:" + prop)
 	var inputs: Array[String] = []
 	for prop: String in PlayerInput.INPUT_PROPS:
 		inputs.append("PlayerInput:" + prop)
@@ -83,13 +89,24 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 		global_transform = _last_good  # an empty state from netfox: don't move to where it says
 		return
 	slots.current_tick = tick
-	if not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
-		motor.begin_tick(input, delta)
-		slots.tick(input, motor, delta)
-		weapon.tick(input, motor, slots, delta)
-		motor.finish_tick(delta)
+	life.tick_requests(self, tick)  # deaths and respawns the host asked for, on their ticks
+	if life.alive:  # dead: nothing moves, nothing counts down
+		life.count_down(delta)
+		if not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
+			motor.begin_tick(input, delta)
+			slots.tick(input, motor, delta)
+			weapon.tick(input, motor, slots, delta)
+			motor.finish_tick(delta)
 	_last_good = global_transform
 	ticked.emit(tick, is_fresh)
+
+
+## Puts the player at `pos` with no speed, and makes that the last good place (respawning: an
+## empty netfox state right after must not put it back where it died).
+func teleport(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	_last_good = global_transform
 
 
 ## On a player's own game (not the host), netfox replays from the earliest input it has. The

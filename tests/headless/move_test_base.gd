@@ -82,6 +82,8 @@ func _snapshot(p: Player = null) -> Dictionary:
 		d["AbilitySlots:" + prop] = p.slots.get(prop)
 	for prop: String in PlayerWeapon.STATE_PROPS:
 		d["PlayerWeapon:" + prop] = p.weapon.get(prop)
+	for prop: String in Life.STATE_PROPS:
+		d["Life:" + prop] = p.life.get(prop)
 	return d
 
 
@@ -97,3 +99,5 @@ func _restore(d: Dictionary, p: Player = null) -> void:
 			p.slots.set(key.substr(13), d[key])
 		elif key.begins_with("PlayerWeapon:"):
 			p.weapon.set(key.substr(13), d[key])
+		elif key.begins_with("Life:"):
+			p.life.set(key.substr(5), d[key])

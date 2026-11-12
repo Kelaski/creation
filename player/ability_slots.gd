@@ -49,20 +49,35 @@ var current_tick: int = 0
 var _pull_request: Dictionary = {}
 
 
-## Back to nothing running and nothing cooling down (spawning, tests).
+## Back to nothing running and nothing cooling down (spawning, respawning, tests). pull_key and
+## the pull request stay: the request isn't rewound (a replay must find it again), and the key is
+## what stops a pull that already happened from starting again.
 func reset_state() -> void:
 	active_cd = 0.0
 	active_time = 0.0
 	active_use_count = 0
 	rocket_armed = false
 	grapple_state = GrappleState.NONE
+	grapple_point = Vector3.ZERO
 	grapple_t = 0.0
+	hook_pos = Vector3.ZERO
+	hook_dir = Vector3.ZERO
+	hook_dist = 0.0
+	rope_len = 0.0
 	phasing = 0.0
 	floor_phase = 0.0
 	crouch_tap_age = 10.0
 	pull_t = 0.0
-	pull_key = ""
-	_pull_request = {}
+	pull_from = Vector3.ZERO
+	pull_to = Vector3.ZERO
+	pull_time = 0.5
+
+
+## Respawning on `tick`: a pull asked for on or before it belonged to the life that ended, so it
+## counts as done (rewound state only, so replays agree).
+func skip_pulls_until(tick: int) -> void:
+	if not _pull_request.is_empty() and int(_pull_request["tick"]) <= tick:
+		pull_key = _pull_request["key"]
 
 
 ## Runs every tick between Motor.begin_tick and Motor.finish_tick.
