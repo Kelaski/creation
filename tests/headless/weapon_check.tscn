@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/weapon_check.gd" id="1_wpnck"]
+
+[node name="WeaponCheck" type="Node"]
+script = ExtResource("1_wpnck")

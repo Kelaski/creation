@@ -19,6 +19,7 @@ signal ticked(tick: int, is_fresh: bool)
 @onready var input: PlayerInput = $PlayerInput
 @onready var motor: Motor = $Motor
 @onready var slots: AbilitySlots = $AbilitySlots
+@onready var weapon: PlayerWeapon = $PlayerWeapon
 @onready var head: PlayerCamera = $Head
 @onready var visuals: PlayerVisuals = $Visuals
 @onready var events: PlayerEvents = $PlayerEvents
@@ -34,9 +35,10 @@ func _ready() -> void:
 	collision_layer = Motor.L_PLAYER
 	collision_mask = Motor.MASK_FULL
 	motor.slots = slots
+	motor.weapon = weapon
 	motor.spawn_freeze_left = spawn_freeze
 	_last_good = global_transform
-	events.bind(motor, slots)
+	events.bind(motor, slots, weapon)
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
@@ -61,6 +63,8 @@ func configure_rollback() -> void:
 		state.append("Motor:" + prop)
 	for prop: String in AbilitySlots.STATE_PROPS:
 		state.append("AbilitySlots:" + prop)
+	for prop: String in PlayerWeapon.STATE_PROPS:
+		state.append("PlayerWeapon:" + prop)
 	var inputs: Array[String] = []
 	for prop: String in PlayerInput.INPUT_PROPS:
 		inputs.append("PlayerInput:" + prop)
@@ -82,6 +86,7 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	if not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
 		motor.begin_tick(input, delta)
 		slots.tick(input, motor, delta)
+		weapon.tick(input, motor, slots, delta)
 		motor.finish_tick(delta)
 	_last_good = global_transform
 	ticked.emit(tick, is_fresh)

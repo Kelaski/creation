@@ -37,6 +37,7 @@ const STATE_PROPS: PackedStringArray = [
 @export var tuning: MoveTuning
 
 var slots: AbilitySlots  ## set by Player; null means no abilities
+var weapon: PlayerWeapon  ## set by Player; null means no weapon speed change
 
 # --- State (rewound by netfox)
 var pitch: float = 0.0
@@ -256,8 +257,10 @@ func on_floor_now() -> bool:
 
 # ------------------------------------------------------------------ hooks from abilities
 
+## The held weapon's speed (the bat's bonus) times the passive's, as TagRush.
 func _speed_mult() -> float:
-	return slots.speed_mult(self) if slots else 1.0
+	var w: float = weapon.stats().speed_mult if weapon != null and weapon.stats() != null else 1.0
+	return w * (slots.speed_mult(self) if slots else 1.0)
 
 
 func _speed_cap() -> float:

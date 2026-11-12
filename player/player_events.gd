@@ -17,6 +17,8 @@ signal bounced
 signal crouch_changed(crouching: bool)
 signal ability_used(slot: int, ability: Ability)
 signal grapple_changed(state: int)  ## AbilitySlots.GrappleState
+signal fired(weapon_id: String)  ## a shot or a bat swing
+signal reloaded  ## a reload (or one round of a round-by-round reload) started
 
 const ACTIVE_SLOT: int = 0
 
@@ -31,12 +33,19 @@ var _sliding: bool = false
 var _wallrunning: bool = false
 var _crouching: bool = false
 var _grapple: int = AbilitySlots.GrappleState.NONE
+var _weapon: PlayerWeapon
+var _shot_count: int = 0
+var _reload_count: int = 0
 
 
 ## Starts watching; what the components hold now is the baseline (nothing fires for it).
-func bind(motor: Motor, slots: AbilitySlots) -> void:
+func bind(motor: Motor, slots: AbilitySlots, weapon: PlayerWeapon = null) -> void:
 	_motor = motor
 	_slots = slots
+	_weapon = weapon
+	if weapon != null:
+		_shot_count = weapon.shot_count
+		_reload_count = weapon.reload_count
 	_jump_count = motor.jump_count
 	_land_count = motor.land_count
 	_mantle_count = motor.mantle_count
@@ -89,3 +98,10 @@ func poll() -> void:
 	if _slots.grapple_state != _grapple:
 		_grapple = _slots.grapple_state
 		grapple_changed.emit(_grapple)
+	if _weapon != null:
+		if _weapon.shot_count > _shot_count:
+			fired.emit(_weapon.weapon_id)
+		_shot_count = _weapon.shot_count
+		if _weapon.reload_count > _reload_count:
+			reloaded.emit()
+		_reload_count = _weapon.reload_count

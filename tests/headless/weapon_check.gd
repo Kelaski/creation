@@ -1,0 +1,245 @@
+extends MoveTestBase
+## PlayerWeapon: firing, ammo and reloading with TagRush's numbers, and replays that repeat
+## exactly. Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/weapon_check.tscn
+
+var _shots: Dictionary = {}  ## tick -> dirs, from the shot signal (latest run)
+
+
+func _ready() -> void:
+	await _setup()
+	_p.weapon.shot.connect(_on_shot)
+	await _ar_empties_and_reloads()
+	await _shotgun_reload_cancelled_by_firing()
+	await _bat_uses_no_ammo()
+	await _ads_moves_towards_one()
+	await _replay_repeats_shots()
+	await _events_fire_once()
+	_finish()
+
+
+func _on_shot(tick: int, dirs: PackedVector3Array) -> void:
+	_shots[tick] = dirs
+
+
+func _equip(id: String) -> void:
+	_p.weapon.weapon_id = id
+	_p.weapon.refill()
+	_p.weapon.ads_t = 0.0
+	_p.weapon.swing_t = 0.0
+
+
+## Standing still on the floor, with the weapon keys as given (presses last one tick).
+func _weapon_input(fire_held: bool, fire_pressed: bool = false, ads: bool = false, reload: bool = false) -> void:
+	_set_input(Vector2.ZERO, 0.0)
+	var i: PlayerInput = _p.input
+	i.fire_held = fire_held
+	i.fire_pressed = fire_pressed
+	i.ads_held = ads
+	i.reload_pressed = reload
+
+
+func _ar_empties_and_reloads() -> void:
+	_equip("ar")
+	await _place(Vector3(0, 0.05, 60))
+	var w: PlayerWeapon = _p.weapon
+	var start_count: int = w.shot_count
+	var interval_ticks: float = 60.0 / 9.5
+	var first: int = -1
+	var last: int = -1  ## tick of the 20th shot
+	var ready_after: int = -1  ## first tick after the 20th shot on which the gun's cooldown is over
+	var held: int = 0
+	for n: int in 200:
+		_weapon_input(true, n == 0)
+		await _step()
+		held += 1
+		if w.shot_count - start_count == 1 and first < 0:
+			first = held
+		if w.shot_count - start_count == 20 and last < 0:
+			last = held
+		elif last >= 0 and w.fire_cd <= 0.0:
+			ready_after = held
+			break
+	_check(w.shot_count - start_count == 20, "AR fires the whole magazine, no more (%d shots)" % (w.shot_count - start_count))
+	_check(first == 1, "first shot on the first tick held (tick %d)" % first)
+	_check(absi(last - (1 + roundi(19.0 * interval_ticks))) <= 1, "20th shot at 9.5 shots/s (tick %d)" % last)
+	var span: int = ceili(20.0 / 9.5 * 60.0)
+	_check(absi(ready_after - first - span) <= 1, "20 shots take %d ticks (%d)" % [span, ready_after - first])
+	_check(w.ammo == 0, "magazine empty (%d)" % w.ammo)
+	# The 20th shot started the reload on its own tick: full again 2.1 s (126 ticks) after it.
+	var full_at: int = -1
+	var since_last: int = held - last
+	for n: int in 200:
+		if w.ammo == 20:
+			full_at = since_last
+			break
+		_weapon_input(false)  # let go: held, the full gun would fire again on the same tick
+		await _step()
+		since_last += 1
+	if w.ammo == 20 and full_at < 0:
+		full_at = since_last
+	_check(absi(full_at - 126) <= 1, "auto-reload fills it 126 ticks after the last shot (%d)" % full_at)
+	_check(w.reloading == 0.0, "reload finished")
+
+
+func _shotgun_reload_cancelled_by_firing() -> void:
+	_equip("shotgun")
+	await _place(Vector3(0, 0.05, 60))
+	var w: PlayerWeapon = _p.weapon
+	_weapon_input(true, true)
+	await _step()
+	_check(w.ammo == 5, "shotgun shot uses a shell (%d)" % w.ammo)
+	_check(_shots.has(_tick) and (_shots[_tick] as PackedVector3Array).size() == 13, "13 pellets")
+	_weapon_input(false, false, false, true)
+	await _step()
+	_check(is_equal_approx(w.reloading, 0.8), "reload starts one shell (%.3f)" % w.reloading)
+	var loaded: bool = false
+	for n: int in 60:
+		_weapon_input(false)
+		await _step()
+		if w.ammo == 6:
+			loaded = true
+			break
+	_check(loaded, "a shell goes in after 0.8 s")
+	_check(w.reloading == 0.0, "full: no more shells to load (%.3f)" % w.reloading)
+	# Two more shots (ammo 4), reload, and fire while the second shell is loading.
+	for shot_n: int in 2:
+		for n: int in 61:
+			_weapon_input(false)
+			await _step()
+		_weapon_input(true, true)
+		await _step()
+	_check(w.ammo == 4, "two more shots (%d)" % w.ammo)
+	_weapon_input(false, false, false, true)
+	await _step()
+	_check(w.reloading > 0.0, "reloading again")
+	for n: int in 70:  # one shell in (0.8 s), then the 1 s cooldown ends while the next loads
+		_weapon_input(false)
+		await _step()
+		if w.fire_cd <= 0.0:
+			break
+	var before: int = w.shot_count
+	_check(w.reloading > 0.0 and w.ammo == 5, "still loading the shell (%.3f, ammo %d)" % [w.reloading, w.ammo])
+	_weapon_input(true, true)
+	await _step()
+	_check(w.shot_count == before + 1, "fires while reloading")
+	_check(w.reloading == 0.0, "firing cancels the round-by-round reload (%.3f)" % w.reloading)
+	_check(w.ammo == 4, "and uses a shell (%d)" % w.ammo)
+
+
+func _bat_uses_no_ammo() -> void:
+	_equip("bat")
+	await _place(Vector3(0, 0.05, 60))
+	var w: PlayerWeapon = _p.weapon
+	var ammo0: int = w.ammo
+	var before: int = w.shot_count
+	_weapon_input(true, true)
+	await _step()
+	_check(w.shot_count == before + 1, "bat swings")
+	_check(w.ammo == ammo0, "bat uses no ammo (%d)" % w.ammo)
+	_check(w.reloading == 0.0, "bat never reloads")
+	_check(_shots.has(_tick) and (_shots[_tick] as PackedVector3Array).size() == 4, "4 probe directions")
+	_check(w.swing_t > 0.0, "swing animation starts")
+	for n: int in 60:
+		_weapon_input(true)
+		await _step()
+	_check(w.shot_count == before + 1 + int(60.0 / 60.0 * 2.25), "swings at 2.25/s (%d)" % (w.shot_count - before))
+	_check(w.ammo == ammo0, "still no ammo used")
+	_weapon_input(false, false, false, true)
+	await _step()
+	_check(w.reloading == 0.0, "reload key does nothing on the bat")
+	var ws: WeaponStats = w.stats()
+	_check(is_equal_approx(ws.speed_mult, 1.1), "bat speed bonus 1.1")
+
+
+func _ads_moves_towards_one() -> void:
+	_equip("ar")
+	await _place(Vector3(0, 0.05, 60))
+	var w: PlayerWeapon = _p.weapon
+	_weapon_input(false, false, true)
+	await _step()
+	_check(is_equal_approx(w.ads_t, 7.0 / 60.0), "ads_t rises at 7/s (%.4f)" % w.ads_t)
+	for n: int in 10:
+		_weapon_input(false, false, true)
+		await _step()
+	_check(w.ads_t == 1.0, "ads_t reaches 1 (%.3f)" % w.ads_t)
+	_weapon_input(false)
+	await _step()
+	_check(w.ads_t < 1.0, "and falls when released (%.3f)" % w.ads_t)
+
+
+func _replay_repeats_shots() -> void:
+	_equip("ar")
+	await _place(Vector3(0, 0.05, 60))
+	var w: PlayerWeapon = _p.weapon
+	var snap: Dictionary = _snapshot()
+	var t0: int = _tick
+	_shots.clear()
+	for n: int in 30:
+		_weapon_input(true, n == 0)
+		_p.input.yaw = n * 0.01
+		_p.input.pitch = 0.1
+		await _step()
+	var first_ammo: int = w.ammo
+	var first_count: int = w.shot_count
+	var first_shots: Dictionary = _shots.duplicate()
+	_restore(snap)
+	_tick = t0
+	_shots.clear()
+	for n: int in 30:
+		_weapon_input(true, n == 0)
+		_p.input.yaw = n * 0.01
+		_p.input.pitch = 0.1
+		await _step()
+	_check(first_shots.size() >= 4, "shots in the first run (%d)" % first_shots.size())
+	_check(w.ammo == first_ammo, "replay: same ammo (%d / %d)" % [w.ammo, first_ammo])
+	_check(w.shot_count == first_count, "replay: same shot count (%d / %d)" % [w.shot_count, first_count])
+	_check(_shots.keys() == first_shots.keys(), "replay: shots on the same ticks")
+	var same: bool = true
+	for t: int in first_shots:
+		if not _shots.has(t) or _shots[t] != first_shots[t]:
+			same = false
+	_check(same, "replay: identical shot directions")
+	var spread: bool = false
+	for t: int in first_shots:
+		var aim: Basis = Basis(Vector3.UP, (t - t0 - 1) * 0.01) * Basis(Vector3.RIGHT, 0.1)
+		var d: Vector3 = (first_shots[t] as PackedVector3Array)[0]
+		if d.angle_to(-aim.z) > 0.0001:
+			spread = true
+		_check(d.angle_to(-aim.z) <= deg_to_rad(2.0) + 0.0001, "AR hip spread within 2 degrees (tick %d)" % t)
+	_check(spread, "hip fire spreads")
+	var dirs_a: PackedVector3Array = w.shot_dirs(500, Basis.IDENTITY)
+	var dirs_b: PackedVector3Array = w.shot_dirs(500, Basis.IDENTITY)
+	var dirs_c: PackedVector3Array = w.shot_dirs(501, Basis.IDENTITY)
+	_check(dirs_a == dirs_b, "shot_dirs is the same for the same tick")
+	_check(dirs_a != dirs_c, "and differs between ticks")
+
+
+func _events_fire_once() -> void:
+	_equip("ar")
+	await _place(Vector3(0, 0.05, 60))
+	var ev: PlayerEvents = _p.events
+	var fired: Array[String] = []
+	var reloads: Array[int] = [0]
+	var on_fired := func(id: String) -> void: fired.append(id)
+	var on_reloaded := func() -> void: reloads[0] += 1
+	ev.fired.connect(on_fired)
+	ev.reloaded.connect(on_reloaded)
+	ev.poll()  # baseline
+	var snap: Dictionary = _snapshot()
+	_weapon_input(true, true)
+	await _step()
+	ev.poll()
+	_check(fired == ["ar"], "fired(\"ar\") once per shot (%s)" % [fired])
+	_weapon_input(false, false, false, true)
+	await _step()
+	ev.poll()
+	_check(reloads[0] == 1, "reloaded once when a reload starts (%d)" % reloads[0])
+	_restore(snap)  # a correction undoes the shot: counters go back, nothing fires
+	ev.poll()
+	_weapon_input(true, true)
+	await _step()
+	ev.poll()
+	_check(fired.size() == 2 and reloads[0] == 1, "after counters go back, the next shot fires once more (%d, %d)" % [fired.size(), reloads[0]])
+	ev.fired.disconnect(on_fired)
+	ev.reloaded.disconnect(on_reloaded)

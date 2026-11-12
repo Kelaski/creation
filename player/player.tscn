@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://w020ljuvurfb" path="res://player/player_visuals.gd" id="7_2ieo8"]
 [ext_resource type="Script" uid="uid://dour8fehaaugp" path="res://addons/netfox/tick-interpolator.gd" id="7_rgyib"]
 [ext_resource type="Script" uid="uid://ebe8c7uj0vr1" path="res://player/player_events.gd" id="10_ebec5"]
+[ext_resource type="Script" uid="uid://l3jwkw3mugtk" path="res://player/player_weapon.gd" id="11_2ieo8"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_8t03j"]
 radius = 0.38
@@ -61,3 +62,6 @@ properties = Array[String]([":transform"])
 
 [node name="PlayerEvents" type="Node" parent="." unique_id=1071823134]
 script = ExtResource("10_ebec5")
+
+[node name="PlayerWeapon" type="Node" parent="." unique_id=1472032630]
+script = ExtResource("11_2ieo8")

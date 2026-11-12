@@ -68,6 +68,16 @@ func extra_wall_jumps() -> int:
 	return 0
 
 
+## Reload time multiplier for a weapon (TagRush Addon.reload_mult).
+func reload_mult(_weapon_id: String) -> float:
+	return 1.0
+
+
+## Re-chamber time multiplier for a weapon in Weapons.RECHAMBER (TagRush Addon.rechamber_mult).
+func rechamber_mult(_weapon_id: String) -> float:
+	return 1.0
+
+
 ## A jump pressed in the air with no wall or coyote time: true if this used it (Double Jump).
 func try_air_jump(_slots: AbilitySlots, _motor: Motor) -> bool:
 	return false
