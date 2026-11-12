@@ -14,6 +14,9 @@ var combat: Combat
 var _now: float = 0.0
 var _pulses: Array[Dictionary] = []  ## {origin, r, last, team, done: {id: true}}: still growing
 var _stills: Dictionary[int, Dictionary] = {}  ## id -> {node, until} (until < 0: until the next pulse)
+## The last pulse has gone out: no pulse will clear outlines any more, so every reveal from here
+## on (older rings still growing reach far enemies after it) lingers last_linger, like the last's.
+var _ending: bool = false
 
 
 ## A pulse from `origin` by a player on `team` (enemies are everyone else).
@@ -21,6 +24,7 @@ func add_pulse(origin: Vector3, last: bool, team: int) -> void:
 	if not origin.is_finite():
 		return
 	clear()  # outlines last until the next pulse is sent
+	_ending = last
 	_pulses.append({"origin": origin, "r": 0.0, "last": last, "team": team, "done": {}})
 
 
@@ -76,4 +80,4 @@ func _reveal(e: Player, id: int, last: bool) -> void:
 	var copy: Node3D = e.visuals.scan_copy()
 	add_child(copy)
 	copy.global_transform = e.visuals.global_transform
-	_stills[id] = {"node": copy, "until": _now + UAV.last_linger if last else -1.0}
+	_stills[id] = {"node": copy, "until": _now + UAV.last_linger if last or _ending else -1.0}

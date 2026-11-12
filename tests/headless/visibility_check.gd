@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _hider_opacity()
 	await _uav_reveals_enemies_for_a_while()
 	await _uav_in_ffa_reveals_everyone()
+	await _uav_outlines_all_go_after_a_real_sequence()
 	_finish()
 
 
@@ -128,6 +129,37 @@ func _uav_in_ffa_reveals_everyone() -> void:
 	var ids: Array[int] = scan.revealed_ids()
 	ids.sort()
 	_check(ids == [_id(a), _id(b)], "free-for-all: everyone alive but the user is revealed (%s)" % [ids])
+
+
+## A real UAV: `pulses` pulses `pulse_interval` apart, rings still growing when the next is sent.
+## A ring reaches a far enemy after later pulses (even the last) went out, and an enemy can die
+## mid-sequence: whatever happens, every outline is gone last_linger after the last ring has grown.
+func _uav_outlines_all_go_after_a_real_sequence() -> void:
+	var scan: UavScan = _combat.scan
+	scan.update(10.0)
+	scan.clear()
+	var u: UavAbility = UavScan.UAV
+	var far: Player = await _new_player(ORIGIN + Vector3(60, 0, 0), _next_id)
+	var victim: Player = await _new_player(ORIGIN + Vector3(30, 0, 0), _next_id)
+	const STEP: float = 1.0 / 60.0
+	# The second-to-last ring reaches 30 m after the last pulse went out; the victim dies before
+	# the last ring gets there (killed during the UAV, where it stood).
+	var last_sent: float = (u.pulses - 1) * u.pulse_interval
+	var kill_at: float = last_sent + 30.0 / u.pulse_speed - 0.3
+	var end: float = last_sent + u.max_radius / u.pulse_speed + u.last_linger + 0.5
+	var sent: int = 0
+	var t: float = 0.0
+	while t < end:
+		if sent < u.pulses and t >= sent * u.pulse_interval - 0.0001:
+			scan.add_pulse(ORIGIN, sent == u.pulses - 1, _p.team)
+			sent += 1
+		if victim.life.alive and t >= kill_at:
+			_check(scan.revealed_ids().has(_id(victim)), "the victim is outlined when killed")
+			victim.life.alive = false
+		scan.update(STEP)
+		t += STEP
+	_check(scan.revealed_ids().is_empty(), "every outline is gone after the sequence ends (left: %s)" % [scan.revealed_ids()])
+	_check(scan.get_child_count() == 0 or scan.get_children().all(func(n: Node) -> bool: return n.is_queued_for_deletion()), "...and no outlined copy is left in the scene (%d)" % scan.get_child_count())
 
 
 func _id(p: Player) -> int:
