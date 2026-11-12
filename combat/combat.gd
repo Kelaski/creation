@@ -62,6 +62,8 @@ var _dead: Dictionary[int, Dictionary] = {}  ## id -> {"respawn_tick", "sent"}
 var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
 var _heal_dirty: Dictionary[int, bool] = {}
 var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
+# --- joiners
+var _pending_health: Dictionary[int, Array] = {}  ## id -> [hp, max_hp] from the host, before that player spawned
 
 
 func _ready() -> void:
@@ -87,6 +89,21 @@ func register(p: Player) -> void:
 	for d: Dictionary in [_last_hit, _kills, _kill_heals, _dead, _heal_dirty]:
 		d.erase(id)
 	p.health.apply(m, m)
+	if _pending_health.has(id):  # the host told us this player's health before it spawned here
+		var s: Array = _pending_health[id]
+		_pending_health.erase(id)
+		p.health.apply(s[0], s[1])
+	if multiplayer.is_server() and id in multiplayer.get_peers():
+		for entry: Array in health_snapshot():  # a joiner: everyone's health as it is now
+			_ev_health_sync.rpc_id(id, entry[0], entry[1], entry[2])
+
+
+## Every registered player's [id, hp, max_hp] as the host has them (sent to a joiner).
+func health_snapshot() -> Array[Array]:
+	var out: Array[Array] = []
+	for id: int in _players:
+		out.append([id, _hp.get(id, 0.0), max_hp_of(_players[id])])
+	return out
 
 
 func unregister(p: Player) -> void:
@@ -124,6 +141,8 @@ func bat_damage_for(p: Player) -> float:
 func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 	if not multiplayer.is_server():
 		return
+	if p.rollback.is_predicting():
+		return  # stale (guessed) input: must not claim the key the real input's shot needs
 	var id: int = id_of(p)
 	var key: String = "%d@%d" % [id, tick]
 	if _seen.has(key):
@@ -422,6 +441,17 @@ func _ev_damaged(victim: int, attacker: int, hp: float, amount: float, head: boo
 		hit_confirmed.emit(victim, amount, head, hp <= 0.0)
 	if victim == me and amount > 0.0:
 		damaged_me.emit(amount, from_pos)
+
+
+## Host -> a joining peer: a player's current health. Kept until that player spawns there if
+## it hasn't yet.
+@rpc("authority", "call_remote", "reliable")
+func _ev_health_sync(id: int, hp: float, max_hp: float) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.health.apply(hp, max_hp)
+	else:
+		_pending_health[id] = [hp, max_hp]
 
 
 @rpc("authority", "call_local", "reliable")

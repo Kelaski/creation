@@ -37,6 +37,8 @@ func _ready() -> void:
 	await _no_damage_to_untouchables()
 	await _kill_respawn_heal_regen()
 	await _replayed_shot_counts_once()
+	await _predicted_shot_claims_nothing()
+	await _joiner_health_sync()
 	_finish()
 
 
@@ -395,3 +397,54 @@ func _replayed_shot_counts_once() -> void:
 	_check(shots[0] == 4, "the shot's tick was simulated four times (%d)" % shots[0])
 	_check(is_equal_approx(_hp(v), 80.0), "a replayed shot deals damage once (hp %.1f)" % _hp(v))
 	await _park(v)
+
+
+## Exactly-once relies on the host never simulating a tick it has no input for: netfox only does
+## that with prediction on. If prediction is ever turned on, this fails first.
+func _predicted_shot_claims_nothing() -> void:
+	var fresh := PLAYER_SCENE.instantiate() as Player
+	_check(not fresh.get_node(^"RollbackSynchronizer").enable_prediction and not _p.rollback.enable_prediction, "Player's RollbackSynchronizer has prediction off")
+	fresh.free()
+	# a shot simulated from guessed input is ignored, and doesn't block the real one on that tick
+	var v: Player = await _new_victim(10.0)
+	_equip("ar")
+	_aim(10.0, 1.0)
+	_p.input.fire_held = true
+	_p.input.ads_held = true
+	await get_tree().physics_frame
+	_tick += 1
+	_combat.host_tick(DT, _tick)
+	var before: Dictionary = _snapshot(_p)
+	_p.input.view_tick = _tick
+	_p.rollback._is_predicted_tick = true  # as netfox sets it on a tick with no input
+	_p._rollback_tick(DT, _tick, true)
+	_p.rollback._is_predicted_tick = false
+	_check(is_equal_approx(_hp(v), 100.0), "a shot from predicted input does nothing (hp %.1f)" % _hp(v))
+	_restore(before, _p)
+	_p._rollback_tick(DT, _tick, false)  # the real input arrives: the tick is simulated again
+	_p.input.fire_held = false
+	await _frame()
+	_check(is_equal_approx(_hp(v), 80.0), "...and the real shot on that tick still counts (hp %.1f)" % _hp(v))
+	await _park(v)
+
+
+## A joining game gets everyone's current health from the host (Task 8 covers the real join).
+func _joiner_health_sync() -> void:
+	var v: Player = await _new_victim(30.0)
+	_combat.hurt(_id(v), 1, 35.0, false, "ar")
+	var snap: Array[Array] = _combat.health_snapshot()
+	var entry: Array = []
+	for e: Array in snap:
+		if e[0] == _id(v):
+			entry = e
+	_check(entry.size() == 3 and is_equal_approx(entry[1], 65.0) and is_equal_approx(entry[2], 100.0), "health snapshot has the victim's hp and max (%s)" % [entry])
+	_check(snap.size() == _players.size(), "health snapshot has every player (%d)" % snap.size())
+	_combat._ev_health_sync(_id(v), 42.0, 150.0)
+	_check(is_equal_approx(v.health.hp, 42.0) and is_equal_approx(v.health.max_hp, 150.0), "health sync sets Health (%.1f / %.1f)" % [v.health.hp, v.health.max_hp])
+	# told before that player has spawned here: applied when it registers
+	var late_id: int = _next_id
+	_combat._ev_health_sync(late_id, 12.0, 100.0)
+	var late: Player = await _new_victim(40.0)
+	_check(_id(late) == late_id and is_equal_approx(late.health.hp, 12.0), "health sync before spawning applies on register (%.1f)" % late.health.hp)
+	await _park(v)
+	await _park(late)
