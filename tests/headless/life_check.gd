@@ -29,6 +29,10 @@ func _ready() -> void:
 	await _ability_use_and_protection("res://abilities/active/warp.tres", "Warp", false)
 	_p.slots.active = null
 	_p.slots.reset_state()
+	await _frozen_no_move_but_look()
+	await _full_respawn_no_protection()
+	await _frozen_no_ability_or_fire()
+	await _full_respawn_resets_support()
 	await _health_mirror()
 	_finish()
 
@@ -340,3 +344,157 @@ func _health_mirror() -> void:
 	_check(h.hp == 42.0 and h.max_hp == 150.0, "apply sets hp and max_hp")
 	_check(seen.size() == 1 and seen[0] == [42.0, 150.0], "changed emitted once with the values (%s)" % [seen])
 	_check(not ("Health:hp" in _snapshot()), "hp is not rewound")
+
+
+# ---- the pre-round freeze and the round respawn (tag mode)
+
+## Alive at OPEN, at rest, on the next tick.
+func _ready_at_open() -> void:
+	var r: int = _tick + 1
+	_p.life.request_respawn("ready@%d" % r, r, OPEN)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_p.motor.spawn_freeze_left = 0.0
+
+
+## Frozen from the round's start tick to the end of the countdown: no moving, jumping or
+## crouching, but looking around works; a replay of the ticks before the window moves as it did.
+func _frozen_no_move_but_look() -> void:
+	await _ready_at_open()
+	var move := Vector2(0, -1)
+	var snaps: Dictionary = {}
+	var pos: Dictionary = {}
+	snaps[_tick] = _snapshot()
+	for n: int in 8:
+		_set_input(move, 0.0)
+		await _step()
+		snaps[_tick] = _snapshot()
+		pos[_tick] = _p.global_position
+	_check(_hspeed() > 1.0, "walking before the freeze (%.2f m/s)" % _hspeed())
+	var from: int = _tick + 1
+	_p.frozen_from_tick = from
+	_p.frozen_until_tick = from + 30
+	_p.life.request_respawn("round@frozen", from, SPAWN, true)  # the round respawn lands on the freeze's first tick
+	var jumps: int = _p.motor.jump_count
+	var fastest: float = 0.0
+	var farthest: float = 0.0
+	var crouched: bool = false
+	var yaw_ok: bool = true
+	for n: int in 30:
+		var yaw: float = 0.02 * (n + 1)
+		_set_input(move, yaw, n % 7 == 0, true, n >= 10, n == 10)
+		await _step()
+		snaps[_tick] = _snapshot()
+		pos[_tick] = _p.global_position
+		fastest = maxf(fastest, _hspeed())
+		farthest = maxf(farthest, Vector2(_p.global_position.x - SPAWN.x, _p.global_position.z - SPAWN.z).length())
+		crouched = crouched or _p.motor.crouching or _p.motor.sliding
+		yaw_ok = yaw_ok and is_equal_approx(_p.rotation.y, yaw) and is_equal_approx(_p.motor.aim_dir().x, -sin(yaw))
+	_check(_tick == _p.frozen_until_tick - 1, "30 frozen ticks run (%d)" % (_tick - from + 1))
+	_check(fastest < 0.0001 and farthest < 0.01, "frozen: no horizontal speed, still at the spawn (%.4f m/s, %.4f m)" % [fastest, farthest])
+	_check(_p.motor.jump_count == jumps, "frozen: no jump (%d)" % (_p.motor.jump_count - jumps))
+	_check(not crouched, "frozen: no crouch or slide")
+	_check(yaw_ok, "frozen: looking around still turns the body and the aim")
+	_check(_p.life.alive and absf(_p.global_position.y - SPAWN.y) < 0.1, "frozen: alive, on the floor (y %.3f)" % _p.global_position.y)
+	# The window still set, netfox replays ticks from before it: they move as they did.
+	var end_tick: int = _tick
+	var run: Dictionary = _replay(snaps[from - 5], from - 4, from - 1, move)
+	var worst: float = 0.0
+	for t: int in run:
+		worst = maxf(worst, (run[t][0] as Vector3).distance_to(pos[t]))
+	_check(worst < 0.0001 and (run[from - 1][0] as Vector3).distance_to(run[from - 4][0]) > 0.05, "replay before the window: moves as it did (%.4f m off)" % worst)
+	# ...and a replay into the window is frozen again, the respawn applied once.
+	var respawns: int = int(snaps[end_tick]["Life:respawn_count"])
+	run = _replay(snaps[from - 2], from - 1, from + 10, move)
+	worst = 0.0
+	for t: int in range(from, from + 11):
+		worst = maxf(worst, (run[t][0] as Vector3).distance_to(pos[t]))
+	_check(worst < 0.0001 and _p.life.respawn_count == respawns, "replay into the window: frozen at the spawn again, one respawn (%.4f m off, %d)" % [worst, _p.life.respawn_count - respawns])
+	_restore(snaps[end_tick])
+	_tick = end_tick
+	# The freeze ends on frozen_until_tick itself.
+	var before: Vector3 = _p.global_position
+	_set_input(move, 0.0)
+	await _step()
+	_check(_tick == _p.frozen_until_tick and _hspeed() > 0.1, "moving works on the tick the freeze ends (%.2f m/s)" % _hspeed())
+	_set_input(move, 0.0, true, true)
+	await _step()
+	_check(_p.motor.jump_count == jumps + 1 and _p.global_position.distance_to(before) > 0.01, "...and so does jumping (%d)" % (_p.motor.jump_count - jumps))
+	_p.frozen_from_tick = -1
+	_p.frozen_until_tick = -1
+
+
+## A round-start respawn (full) gives no spawn protection.
+func _full_respawn_no_protection() -> void:
+	await _ready_at_open()
+	var d: int = _tick + 1
+	_p.life.request_death("death@%d" % d, d)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(not _p.life.alive, "dead before the round respawn")
+	var r: int = _tick + 1
+	_p.life.request_respawn("round@noprot", r, SPAWN, true)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.life.alive and _p.global_position.distance_to(SPAWN) < 0.1, "full respawn: alive at the spawn (%s)" % _p.global_position)
+	_check(not _p.life.is_protected() and _p.life.protect_left == 0.0, "full respawn: no spawn protection (%.3f)" % _p.life.protect_left)
+	r = _tick + 1
+	_p.life.request_respawn("respawn@%d" % r, r, OPEN)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.life.is_protected(), "an ordinary respawn still protects (%.3f)" % _p.life.protect_left)
+
+
+## Frozen: the Use Ability and Fire keys do nothing; the same keys work on the tick it ends.
+func _frozen_no_ability_or_fire() -> void:
+	_p.slots.active = load("res://abilities/active/phantom.tres") as Ability
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	await _ready_at_open()
+	var uses: int = _p.slots.active_use_count
+	var ammo: int = _p.weapon.ammo
+	var shots: int = _p.weapon.shot_count
+	_check(_p.slots.active_cd == 0.0 and ammo > 0, "ready to use and fire (cd %.2f, ammo %d)" % [_p.slots.active_cd, ammo])
+	_p.frozen_from_tick = _tick + 1
+	_p.frozen_until_tick = _tick + 6
+	for n: int in 6:
+		var frozen: bool = n < 5
+		_set_input(Vector2.ZERO, 0.0)
+		_p.input.ability_pressed = true
+		_p.input.fire_pressed = true
+		_p.input.fire_held = true
+		await _step()
+		if n == 4:
+			_check(_p.slots.active_use_count == uses and _p.slots.phasing == 0.0, "frozen: the ability is not used (%d)" % (_p.slots.active_use_count - uses))
+			_check(_p.weapon.ammo == ammo and _p.weapon.shot_count == shots, "frozen: no shot (ammo %d, shots %d)" % [_p.weapon.ammo, _p.weapon.shot_count - shots])
+		if not frozen:
+			_check(_tick == _p.frozen_until_tick and _p.slots.active_use_count == uses + 1, "the freeze over: the ability is used (%d)" % (_p.slots.active_use_count - uses))
+			_check(_p.weapon.ammo == ammo - 1 and _p.weapon.shot_count == shots + 1, "...and the gun fires (ammo %d)" % _p.weapon.ammo)
+	_p.input.fire_pressed = false
+	_p.input.fire_held = false
+	_p.input.ability_pressed = false
+	_p.frozen_from_tick = -1
+	_p.frozen_until_tick = -1
+	_p.slots.active = null
+	_p.slots.reset_state()
+
+
+## A Support ability's cooldown carries on through an ordinary respawn, and is reset by a round's.
+func _full_respawn_resets_support() -> void:
+	_p.slots.active = load("res://abilities/active/magnet.tres") as Ability
+	_check(_p.slots.active.is_support(), "Magnet is a Support ability")
+	await _ready_at_open()
+	_p.slots.active_cd = 10.0
+	var r: int = _tick + 1
+	_p.life.request_respawn("respawn@%d" % r, r, SPAWN)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.global_position.distance_to(SPAWN) < 0.1 and absf(_p.slots.active_cd - (10.0 - DT)) < 0.001, "ordinary respawn: the Support cooldown carries on (%.3f)" % _p.slots.active_cd)
+	_p.slots.active_cd = 10.0
+	r = _tick + 1
+	_p.life.request_respawn("round@support", r, OPEN, true)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.global_position.distance_to(OPEN) < 0.1 and _p.slots.active_cd == 0.0, "full respawn: the Support cooldown is reset (%.3f)" % _p.slots.active_cd)
+	_p.slots.active = null
+	_p.slots.reset_state()

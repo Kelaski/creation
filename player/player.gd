@@ -16,6 +16,13 @@ signal ticked(tick: int, is_fresh: bool)
 ## player's game is waiting for the host's first good state.
 @export var spawn_freeze: float = 0.5
 
+## The pre-round freeze: on ticks from frozen_from_tick up to (not including) frozen_until_tick
+## the player can look around but not move, jump, crouch, fire or use an ability. Not rewound:
+## plain values from the host's match state (`from` is the round's start tick), so ticks before
+## the round start never freeze, whenever the values arrive. -1 / -1: never.
+var frozen_from_tick: int = -1
+var frozen_until_tick: int = -1
+
 @onready var input: PlayerInput = $PlayerInput
 @onready var motor: Motor = $Motor
 @onready var slots: AbilitySlots = $AbilitySlots
@@ -108,7 +115,10 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	motor.tick_pushes(tick, life.alive and not life.is_protected())  # blasts, on their ticks
 	if life.alive:  # dead: nothing moves, nothing counts down
 		var before: Array = life.activity(self)
-		if not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
+		if frozen_from_tick <= tick and tick < frozen_until_tick:  # pre-round: look around, nothing else
+			motor.begin_tick(input, delta, true)
+			motor.finish_tick(delta)  # gravity still puts you on the floor
+		elif not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
 			motor.begin_tick(input, delta)
 			slots.tick(input, motor, delta)
 			weapon.tick(input, motor, slots, delta)

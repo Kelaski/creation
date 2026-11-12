@@ -61,6 +61,8 @@ func _ready() -> void:
 	await _no_damage_when_not_live()
 	await _respawn_pauses_when_not_live()
 	await _rules_spawn_point()
+	await _round_reset_over_pending_respawn()
+	await _round_reset_revives_and_heals()
 	_finish()
 
 
@@ -932,3 +934,79 @@ func _rules_spawn_point() -> void:
 	_check(_combat.find_spawn(_id(v)).is_equal_approx(FAR_SPAWN) or _combat.find_spawn(_id(v)).is_equal_approx(NEAR_SPAWN), "no rules spawn point: one of the map's (%s)" % _combat.find_spawn(_id(v)))
 	_ffa()
 	await _park(v)
+
+
+# ---- round reset (tag mode)
+
+const ROUND_A: Vector3 = Vector3(0, 0.05, 60)
+const ROUND_B: Vector3 = Vector3(10, 0.05, 60)
+const ROUND_C: Vector3 = Vector3(20, 0.05, 60)
+
+
+## A round starts on the very tick an already announced respawn lands: both requests apply on
+## that tick, the round's last ("respawn@..." < "round@..."), so the round's position wins.
+func _round_reset_over_pending_respawn() -> void:
+	_ffa()
+	await _put(_p, SHOOTER_POS)
+	var v: Player = await _new_victim(20.0)
+	var id: int = _id(v)
+	_combat.hurt(id, 1, 500.0, false, "ar")
+	var sent: bool = false
+	for n: int in 600:
+		await _frame()
+		if _combat._dead.has(id) and bool(_combat._dead[id]["sent"]):
+			sent = true
+			break
+	var r: int = int(_combat._dead[id]["respawn_tick"]) if sent else -1
+	_check(sent and not v.life.alive and r > _tick, "the respawn is announced but hasn't happened (in %d ticks)" % (r - _tick))
+	var respawns: int = v.life.respawn_count
+	var spawns: Dictionary[int, Vector3] = {id: ROUND_A, 1: ROUND_B}
+	_combat.round_reset(spawns, r, "round@1")
+	_check(not v.life.alive, "still dead until the round's tick")
+	while _tick < r - 1:
+		await _frame()
+	_check(not v.life.alive, "...up to the tick before it")
+	await _frame()
+	_check(v.life.alive and _combat.is_alive(v), "alive on the round's tick")
+	_check(v.life.respawn_count == respawns + 2, "both requests applied on that tick (%d)" % (v.life.respawn_count - respawns))
+	_check(v.life.life_key == "round@1" and v.life.life_tick == r, "the round's request last (%s at %d)" % [v.life.life_key, v.life.life_tick])
+	_check(v.global_position.distance_to(ROUND_A) < 0.5, "at the round's position, not the respawn's (%s)" % v.global_position)
+	_check(not v.life.is_protected(), "no spawn protection at a round start")
+	_check(_p.global_position.distance_to(ROUND_B) < 0.5 and _p.life.life_key == "round@1", "the living player is moved too (%s)" % _p.global_position)
+	await _frames(40)
+	_check(v.life.alive and v.life.respawn_count == respawns + 2 and v.global_position.distance_to(ROUND_A) < 0.5, "and nothing moves them again (%s)" % v.global_position)
+	_check(is_equal_approx(_hp(v), 100.0) and is_equal_approx(v.health.hp, 100.0), "full health (%.1f / %.1f)" % [_hp(v), v.health.hp])
+	await _put(_p, SHOOTER_POS)
+	await _park(v)
+
+
+## A round start revives the dead and heals the hurt, each at their round position.
+func _round_reset_revives_and_heals() -> void:
+	_ffa()
+	await _put(_p, SHOOTER_POS)
+	var a: Player = await _new_victim(20.0)
+	var b: Player = await _new_victim(24.0)
+	_combat.hurt(_id(a), 1, 500.0, false, "ar")
+	_combat.hurt(_id(b), 1, 60.0, false, "ar")
+	await _frames(5)
+	_check(not a.life.alive and is_equal_approx(_hp(a), 0.0), "one dead (hp %.1f)" % _hp(a))
+	_check(b.life.alive and is_equal_approx(_hp(b), 40.0) and is_equal_approx(b.health.hp, 40.0), "one hurt (hp %.1f)" % _hp(b))
+	var respawns: int = a.life.respawn_count
+	var start: int = _combat.now_tick.call() + Combat.RESPAWN_LEAD
+	var spawns: Dictionary[int, Vector3] = {_id(a): ROUND_A, _id(b): ROUND_B, 1: ROUND_C}
+	_combat.round_reset(spawns, start, "round@2")
+	_check(is_equal_approx(_hp(a), 100.0) and is_equal_approx(_hp(b), 100.0), "the host has both at full health (%.1f, %.1f)" % [_hp(a), _hp(b)])
+	_check(is_equal_approx(a.health.hp, 100.0) and is_equal_approx(b.health.hp, 100.0), "...and so does everyone's Health (%.1f, %.1f)" % [a.health.hp, b.health.hp])
+	_check(not _combat._last_hit.has(_id(b)) and not _combat._heal_dirty.has(_id(b)), "regen starts fresh; no healing left to tell")
+	while _tick < start:
+		await _frame()
+	_check(a.life.alive and b.life.alive and _combat.is_alive(a) and _combat.is_alive(b), "both alive on the round's tick")
+	_check(a.global_position.distance_to(ROUND_A) < 0.5 and b.global_position.distance_to(ROUND_B) < 0.5 and _p.global_position.distance_to(ROUND_C) < 0.5, "each at their round position (%s, %s, %s)" % [a.global_position, b.global_position, _p.global_position])
+	_check(not a.life.is_protected() and not b.life.is_protected(), "no spawn protection")
+	_check(a.life.respawn_count == respawns + 1, "one respawn for the dead one (%d)" % (a.life.respawn_count - respawns))
+	await _frames(400)  # past the 6 s respawn the dead one was waiting for
+	_check(a.life.alive and a.life.respawn_count == respawns + 1 and a.global_position.distance_to(ROUND_A) < 0.5, "the old respawn never comes (%d respawns, at %s)" % [a.life.respawn_count - respawns, a.global_position])
+	_check(is_equal_approx(_hp(a), 100.0) and is_equal_approx(_hp(b), 100.0) and is_equal_approx(b.health.hp, 100.0), "still at full health (%.1f, %.1f)" % [_hp(a), _hp(b)])
+	await _put(_p, SHOOTER_POS)
+	await _park(a)
+	await _park(b)

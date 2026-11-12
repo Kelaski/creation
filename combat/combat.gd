@@ -535,6 +535,31 @@ func _tick_respawns(tick: int) -> void:
 			_dead.erase(id)
 
 
+## Host: a new round starts on `tick`. Nobody is dead or waiting to respawn any more, everyone is
+## at full health with nothing carried over from the last round, and each player in `spawns`
+## (peer id -> position) gets a full respawn there on that tick, alive or dead. `key` names the
+## request ("round@3"): it sorts after a "respawn@..." already announced for the same tick, so the
+## round's position is the one that stands. Announce it Combat.RESPAWN_LEAD ticks ahead.
+func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> void:
+	if not multiplayer.is_server():
+		return
+	_dead.clear()
+	_kill_heals.clear()
+	_kills.clear()
+	_thrown.clear()
+	_bubble.clear()
+	for id: int in _players:
+		var m: float = max_hp_of(_players[id])
+		var changed: bool = _hp.get(id, m) != m
+		_hp[id] = m
+		if spawns.has(id):
+			_last_hit.erase(id)  # regen starts fresh
+			_heal_dirty.erase(id)  # the respawn event carries the health
+			_ev_respawned.rpc(id, spawns[id], tick, m, key, true)
+		elif changed:
+			_heal_dirty[id] = true  # not respawned: everyone hears of the health the usual way
+
+
 ## TagRush _tick_kill_heals: each kill heals KILL_HEAL over KILL_HEAL_TIME once it starts.
 func _tick_kill_heals(delta: float) -> void:
 	for id: int in _kill_heals.keys():
@@ -622,11 +647,11 @@ func _ev_died(victim: int, killer: int, weapon: String, head: bool, tick: int, _
 
 
 @rpc("authority", "call_local", "reliable")
-func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float) -> void:
+func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String = "", full: bool = false) -> void:
 	var p: Player = _players.get(id)
 	if p != null:
 		p.health.apply(max_hp, max_hp)
-		p.life.request_respawn("respawn@%d" % tick, tick, pos)
+		p.life.request_respawn(key if key != "" else "respawn@%d" % tick, tick, pos, full)
 
 
 ## Tracers and impacts for a shot (Effects draws them). Cosmetic, so unreliable.

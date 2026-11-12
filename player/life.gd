@@ -32,18 +32,20 @@ var life_tick: int = -1  ## ...and its tick
 var look_yaw: float = 0.0  ## last tick's look (looking around ends protection)
 var look_pitch: float = 0.0
 
-## Requests from the host in (tick, key) order: {key, tick, respawn, pos}. Not rewound on purpose.
+## Requests from the host in (tick, key) order: {key, tick, respawn, pos, full}. Not rewound on purpose.
 var _requests: Array[Dictionary] = []
 
 
 ## Host (Combat): this player dies on `tick`. `key` names the request, so asking again changes nothing.
 func request_death(key: String, tick: int) -> void:
-	_add({"key": key, "tick": tick, "respawn": false, "pos": Vector3.ZERO})
+	_add({"key": key, "tick": tick, "respawn": false, "pos": Vector3.ZERO, "full": false})
 
 
-## Host (Combat): this player comes back at `pos` on `tick`.
-func request_respawn(key: String, tick: int, pos: Vector3) -> void:
-	_add({"key": key, "tick": tick, "respawn": true, "pos": pos})
+## Host (Combat): this player comes back at `pos` on `tick`. `full` is a round start (whether
+## they were dead or not): a Support ability's cooldown is reset too, and there is no spawn
+## protection (TagRush respawn(pos, false)).
+func request_respawn(key: String, tick: int, pos: Vector3, full: bool = false) -> void:
+	_add({"key": key, "tick": tick, "respawn": true, "pos": pos, "full": full})
 
 
 func is_protected() -> bool:
@@ -62,7 +64,7 @@ func tick_requests(player: Player, tick: int) -> void:
 		life_tick = t
 		life_key = req["key"]
 		if req["respawn"]:
-			_respawn(player, req["pos"], tick)
+			_respawn(player, req["pos"], tick, req["full"])
 		elif alive:
 			alive = false
 			protect_left = 0.0
@@ -100,17 +102,17 @@ func protection_tick(player: Player, before: Array, delta: float) -> void:
 	look_pitch = i.pitch
 
 
-func _respawn(player: Player, pos: Vector3, tick: int) -> void:
+func _respawn(player: Player, pos: Vector3, tick: int, full: bool) -> void:
 	player.teleport(pos)
 	player.motor.reset_state()
 	player.motor.refresh_contacts()  # on the floor at the spawn from the first tick
-	player.slots.reset_state(true)  # a Support ability's cooldown carries on
+	player.slots.reset_state(not full)  # a Support ability's cooldown carries on, except into a new round
 	player.slots.skip_pulls_until(tick)  # nothing asked of the old life pulls the new one
 	player.slots.skip_kill_bonuses_until(tick)  # ...or rewards it for the old life's kills
 	player.slots.skip_link_breaks_until(tick)  # ...or starts a cooldown for the old life's link
 	player.weapon.refill()
 	alive = true
-	protect_left = spawn_protection
+	protect_left = 0.0 if full else spawn_protection
 	respawn_count += 1
 	look_yaw = player.input.yaw  # where you were looking while dead doesn't count as looking around
 	look_pitch = player.input.pitch

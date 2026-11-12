@@ -112,6 +112,7 @@ var contact_wall_normal: Vector3 = Vector3.ZERO
 # --- Worked out at the start of each tick, used by the steps after it (not state)
 var hvel: Vector3 = Vector3.ZERO
 var _input: PlayerInput
+var _frozen: bool = false  ## the pre-round freeze is on this tick (Player says so)
 var _move_in: Vector2 = Vector2.ZERO
 var _wish: Vector3 = Vector3.ZERO
 var _air_side: Vector3 = Vector3.ZERO  ## the A / D part of your input (air strafing)
@@ -199,8 +200,11 @@ func _push_after(t: int, key: String, t2: int, key2: String) -> bool:
 # ------------------------------------------------------------------ tick
 
 ## Everything up to (not including) moving the body: player.gd:391-407 in TagRush.
-func begin_tick(input: PlayerInput, delta: float) -> void:
+## `frozen` (the pre-round freeze): the move, jump and crouch keys do nothing this tick; looking
+## around still works.
+func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 	_input = input
+	_frozen = frozen
 	_set_crouch_shape(crouching)  # match the shape to the (possibly rewound) state
 	_body.collision_mask = slots.collision_mask_now() if slots else MASK_FULL  # ...and the mask (Phantom)
 	_sync_body()
@@ -376,8 +380,10 @@ func _read_input(delta: float) -> void:
 	_any_crouch_tap = _crouch_tap or _input.crouch_only_pressed
 	_want_crouch = _input.crouch_held
 	_jump_tap = _input.jump_pressed
-	if spawn_freeze_left > 0.0:
+	var spawning: bool = spawn_freeze_left > 0.0
+	if spawning:
 		spawn_freeze_left -= delta
+	if spawning or _frozen:
 		_move_in = Vector2.ZERO
 		_wish = Vector3.ZERO
 		_air_side = Vector3.ZERO
@@ -448,7 +454,7 @@ func _update_wall_contact(delta: float) -> void:
 ## up onto it, keeping some of your speed. Works on window sills and roof parapets too.
 func _try_start_mantle() -> void:
 	var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
-	if not _on_floor and not wallrunning and _forward_in and _input.jump_held and mantle_cooldown <= 0.0 and wall_touch_t > 0.0 and _body.velocity.y < tuning.mantle_max_up and facing.dot(-wall_touch_n) > 0.5:
+	if not _on_floor and not wallrunning and _forward_in and _input.jump_held and not _frozen and mantle_cooldown <= 0.0 and wall_touch_t > 0.0 and _body.velocity.y < tuning.mantle_max_up and facing.dot(-wall_touch_n) > 0.5:
 		var into: Vector3 = -Vector3(wall_touch_n.x, 0.0, wall_touch_n.z).normalized()
 		var mh: float = _probe.mantle_height(into, tuning.mantle_max)
 		if mh > -1.0:
