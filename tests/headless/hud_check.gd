@@ -23,6 +23,7 @@ func _ready() -> void:
 	_kill_feed()
 	_indicator()
 	await _crosshair()
+	await _rebind_after_free()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -102,6 +103,18 @@ func _crosshair() -> void:
 	_check(x.gap > hip, "shotgun cone widens the gap more (%.1f)" % x.gap)
 	_check(is_equal_approx(w.spread_deg(), (w.stats() as ShotgunStats).cone * 0.5), "spread_deg is the shotgun's pellet cone")
 	w.weapon_id = "ar"
+
+
+func _rebind_after_free() -> void:
+	var old: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(old)
+	await get_tree().physics_frame
+	_hud.bind(old)
+	old.free()  # a respawn frees the old Player (and its Health) before the next bind
+	_hud.bind(_p)
+	await get_tree().process_frame
+	_p.health.apply(55.0, 100.0)
+	_check(is_equal_approx(_hud.health_ammo.health_bar.value, 55.0), "rebinding after the old player was freed follows the new Health")
 
 
 func _mouse_filters(n: Node) -> void:

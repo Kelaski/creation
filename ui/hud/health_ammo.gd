@@ -20,7 +20,7 @@ func _ready() -> void:
 
 
 func bind(health: Health, weapon: PlayerWeapon) -> void:
-	if _health != null and _health.changed.is_connected(_on_health_changed):
+	if is_instance_valid(_health) and _health.changed.is_connected(_on_health_changed):
 		_health.changed.disconnect(_on_health_changed)
 	_health = health
 	_weapon = weapon
