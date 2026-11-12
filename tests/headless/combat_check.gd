@@ -58,6 +58,9 @@ func _ready() -> void:
 	await _interlink_not_in_ffa()
 	await _grapple_yanks_an_enemy_once()
 	await _uav_pulses_reach_the_team()
+	await _no_damage_when_not_live()
+	await _respawn_pauses_when_not_live()
+	await _rules_spawn_point()
 	_finish()
 
 
@@ -848,3 +851,84 @@ func _uav_pulses_reach_the_team() -> void:
 	_ffa()
 	await _park(mate)
 	await _park(e)
+
+
+# ---- Tag mode: what the rules gate (live phases, spawn points)
+
+## Free-for-all teams, with the phase and the spawn point set by hand.
+class TestPhase extends MatchRules:
+	var live: bool = true
+	var spawn: Variant = null
+
+	func combat_live() -> bool:
+		return live
+
+	func spawn_point(_id: int) -> Variant:
+		return spawn
+
+
+func _no_damage_when_not_live() -> void:
+	await _put(_p, SHOOTER_POS)
+	var v: Player = await _new_victim(10.0)
+	var r := TestPhase.new()
+	r.live = false
+	_combat.rules = r
+	_equip("ar")
+	_aim(10.0, 1.0)
+	_confirms.clear()
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "not live: a point-blank AR shot does no damage (hp %.1f)" % _hp(v))
+	_check(_confirms.is_empty(), "...and no hit_confirmed (%s)" % [_confirms])
+	var pushes: int = v.motor.push_count
+	_combat.blast(7001, 1, v.global_position + Vector3(1.5, 0.6, 0))
+	await _frame()
+	_check(is_equal_approx(_hp(v), 100.0), "not live: a grenade blast does no damage (hp %.1f)" % _hp(v))
+	_check(v.motor.push_count == pushes + 1 and v.velocity.x < -3.0, "...but it still pushes (%d pushes, v %s)" % [v.motor.push_count - pushes, v.velocity])
+	r.live = true
+	await _put(v, SHOOTER_POS + Vector3(0, 0, -10.0))
+	_equip("ar")
+	await _fire()
+	_check(is_equal_approx(_hp(v), 80.0), "live again: normal damage (hp %.1f)" % _hp(v))
+	_ffa()
+	await _park(v)
+
+
+## Ticks from a kill of `v` (dealt now) to its respawn; `r` is not live for the first `pause` of them.
+func _respawn_ticks(v: Player, r: TestPhase, pause: int) -> int:
+	_combat.hurt(_id(v), 1, 500.0, false, "ar")
+	var dead_at: int = -1
+	r.live = pause <= 0
+	for n: int in 600:
+		await _frame()
+		if dead_at < 0 and not v.life.alive:
+			dead_at = _tick
+		if dead_at >= 0 and v.life.alive:
+			return _tick - dead_at
+		if n + 1 >= pause:
+			r.live = true
+	return -1
+
+
+func _respawn_pauses_when_not_live() -> void:
+	var v: Player = await _new_victim(20.0)
+	var r := TestPhase.new()
+	_combat.rules = r
+	var took: int = await _respawn_ticks(v, r, 60)
+	_check(absi(took - (360 + 60)) <= 2, "60 ticks not live: the respawn comes 60 ticks later than 6 s (%d ticks)" % took)
+	_check(is_equal_approx(_hp(v), 100.0) and v.life.is_protected(), "...at full health, protected (hp %.1f)" % _hp(v))
+	_ffa()
+	await _park(v)
+
+
+func _rules_spawn_point() -> void:
+	var v: Player = await _new_victim(20.0)
+	var r := TestPhase.new()
+	r.spawn = Vector3(1, 0.05, 2)
+	_combat.rules = r
+	_check(_combat.find_spawn(_id(v)).is_equal_approx(Vector3(1, 0.05, 2)), "find_spawn uses the rules' spawn point (%s)" % _combat.find_spawn(_id(v)))
+	var took: int = await _respawn_ticks(v, r, 0)
+	_check(took > 0 and v.global_position.distance_to(Vector3(1, 0.05, 2)) < 0.5, "the respawn lands on the rules' spawn point (%s)" % v.global_position)
+	r.spawn = null
+	_check(_combat.find_spawn(_id(v)).is_equal_approx(FAR_SPAWN) or _combat.find_spawn(_id(v)).is_equal_approx(NEAR_SPAWN), "no rules spawn point: one of the map's (%s)" % _combat.find_spawn(_id(v)))
+	_ffa()
+	await _park(v)

@@ -17,3 +17,30 @@ func on_kill(_victim: int, _killer: int) -> void:
 ## The team a player is on. Players on the same team never damage each other.
 func team_of(id: int) -> int:
 	return id
+
+
+## False while nobody can be hurt (between rounds, say): Combat deals no damage and holds its
+## respawn countdowns. Blast pushes still happen.
+func combat_live() -> bool:
+	return true
+
+
+## Where this player respawns: a Vector3, or null to let Combat pick (the spawn farthest from
+## enemies).
+func spawn_point(_id: int) -> Variant:
+	return null
+
+
+## Host: a player joined; the team they start on.
+func assign_team(id: int) -> int:
+	return team_of(id)
+
+
+## Every game: a player's team, as their spawn data gave it.
+func note_team(_id: int, _team: int) -> void:
+	pass
+
+
+## A player left.
+func forget(_id: int) -> void:
+	pass

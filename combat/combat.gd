@@ -357,9 +357,11 @@ func thrown_hit(shooter: int, victim: int, head: bool = false) -> bool:
 # ---- Host: damage, kills, healing
 
 ## All damage ends here (host): Interlink shares it (TagRush _hurt), then a Bubble soaks it, then
-## hp, then a kill.
+## hp, then a kill. None while the rules say combat isn't live.
 func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String) -> void:
 	if not multiplayer.is_server():
+		return
+	if not rules.combat_live():
 		return
 	var v: Player = _players.get(victim)
 	if v == null or not is_alive(v):
@@ -511,13 +513,18 @@ func host_tick(delta: float, tick: int) -> void:
 			_ev_healed.rpc(id, _hp[id])
 
 
+## While the rules say combat isn't live, countdowns not yet announced stand still (an announced
+## respawn still lands on its tick).
 func _tick_respawns(tick: int) -> void:
+	var live: bool = rules.combat_live()
 	for id: int in _dead.keys():
 		var d: Dictionary = _dead[id]
 		var p: Player = _players.get(id)
 		if p == null:
 			_dead.erase(id)
 			continue
+		if not live and not d.sent:
+			d.respawn_tick = int(d.respawn_tick) + 1
 		if not d.sent and tick >= int(d.respawn_tick) - RESPAWN_LEAD:
 			d.sent = true
 			var m: float = max_hp_of(p)
@@ -550,8 +557,11 @@ func _tick_kill_heals(delta: float) -> void:
 			_kill_heals[id] = left
 
 
-## The spawn point farthest from every living enemy.
+## Where the rules put this player, or else the spawn point farthest from every living enemy.
 func find_spawn(id: int) -> Vector3:
+	var chosen: Variant = rules.spawn_point(id)
+	if chosen is Vector3:
+		return chosen
 	var p: Player = _players.get(id)
 	if spawn_points.is_empty():
 		return p.global_position if p != null else Vector3.ZERO

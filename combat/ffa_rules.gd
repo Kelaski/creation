@@ -26,3 +26,8 @@ func team_of(id: int) -> int:
 	if not _order.has(id):
 		_order[id] = _order.size()
 	return _order[id] % 2
+
+
+## Joining is the first time a player is asked about, so join order decides (as before).
+func assign_team(id: int) -> int:
+	return team_of(id)
