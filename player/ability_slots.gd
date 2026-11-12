@@ -18,6 +18,8 @@ const STATE_PROPS: PackedStringArray = [
 	"pull_t", "pull_from", "pull_to", "pull_time", "pull_key",
 	"bubble_t", "bubble_break_key",
 	"passive_cd", "streak", "kill_tick", "kill_key",
+	"invis_t", "uav_left", "uav_next", "uav_pulse_count", "link_on", "link_break_key",
+	"grapple_target", "grapple_offset",
 ]
 const MAX_KILL_REQUESTS: int = 8  ## kill bonuses kept (far more than a 12-tick rewind can reach back over)
 
@@ -51,6 +53,14 @@ var passive_cd: float = 0.0  ## cooldown left on the passive (Reloader)
 var streak: int = 0  ## Killstreak: kills stacked this life (changes speed and reload)
 var kill_tick: int = -1  ## the last kill bonus applied (its tick...
 var kill_key: String = ""  ## ...and its key), as Life's life_tick / life_key
+var invis_t: float = 0.0  ## Hider: time left nearly invisible
+var uav_left: int = 0  ## UAV: pulses still to send...
+var uav_next: float = 0.0  ## ...and how long until the next one
+var uav_pulse_count: int = 0  ## event counter: a UAV pulse went out (the host sends it to the team)
+var link_on: bool = false  ## Interlink: you asked for a link that hasn't broken (the link is the host's)
+var link_break_key: String = ""  ## the last Interlink break request applied
+var grapple_target: int = 0  ## the player the hook is in (their peer id), 0 for none...
+var grapple_offset: Vector3 = Vector3.ZERO  ## ...and where on them, from their feet
 
 ## Set by Player before each tick (abilities that make requests use it). Not state.
 var current_tick: int = 0
@@ -61,8 +71,14 @@ var _pull_request: Dictionary = {}
 var _bubble_break: Dictionary = {}
 ## Host: kill bonuses asked for this player, {key, tick} in (tick, key) order; not rewound, for the same reason.
 var _kill_requests: Array[Dictionary] = []
+## Host: the latest Interlink break asked of this player ({key, tick, cooldown}); not rewound, as above.
+var _link_break: Dictionary = {}
 ## Set by Player: the gun a kill bonus (Reloader) refills. Not state.
 var weapon: PlayerWeapon
+
+## Host only: an ability asks the host for something that involves another player ("link",
+## "unlink", "yank"), from inside a tick, replays included (Combat acts once per key).
+signal host_request(kind: StringName, target: Player, tick: int)
 
 
 ## Back to nothing running and nothing cooling down (spawning, respawning, tests). pull_key and
@@ -91,11 +107,35 @@ func reset_state() -> void:
 	bubble_t = 0.0
 	passive_cd = 0.0
 	streak = 0
+	invis_t = 0.0
+	uav_left = 0
+	uav_next = 0.0
+	link_on = false
+	grapple_target = 0
+	grapple_offset = Vector3.ZERO
 
 
-## Died: the streak ends (the rest is reset on respawn).
+## Died: the streak ends, Hider's invisibility and UAV's pulses stop (TagRush set_alive; the rest
+## is reset on respawn).
 func on_death() -> void:
 	streak = 0
+	invis_t = 0.0
+	uav_left = 0
+
+
+## Hider ends (its time ran out, or a shot on this tick): the cooldown starts.
+func end_invis() -> void:
+	if invis_t <= 0.0:
+		return
+	invis_t = 0.0
+	if active is HiderAbility:
+		active_cd = (active as HiderAbility).cd
+
+
+## Respawning on `tick`: an Interlink break asked for on or before it belonged to the life that ended.
+func skip_link_breaks_until(tick: int) -> void:
+	if not _link_break.is_empty() and int(_link_break["tick"]) <= tick:
+		link_break_key = _link_break["key"]
 
 
 ## Respawning on `tick`: kill bonuses asked for on or before it belonged to the life that ended.
@@ -115,6 +155,7 @@ func skip_pulls_until(tick: int) -> void:
 ## Runs every tick between Motor.begin_tick and Motor.finish_tick.
 func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 	_apply_bubble_break()
+	_apply_link_break()
 	_apply_kill_bonuses(input)
 	active_cd = maxf(0.0, active_cd - delta)
 	passive_cd = maxf(0.0, passive_cd - delta)
@@ -159,6 +200,23 @@ func _apply_bubble_break() -> void:
 		bubble_t = 0.0
 		if active is BubbleAbility:
 			active_cd = (active as BubbleAbility).cd
+
+
+## Interlink (host, Combat): this player's link broke, or was refused, on `tick`. With `cooldown`
+## (a break) the cooldown starts then; a refusal just ends it. `key` names it, so asking again
+## changes nothing.
+func request_link_break(key: String, tick: int, cooldown: bool) -> void:
+	_link_break = {"key": key, "tick": tick, "cooldown": cooldown}
+
+
+func _apply_link_break() -> void:
+	if _link_break.is_empty() or current_tick < int(_link_break["tick"]) or link_break_key == String(_link_break["key"]):
+		return
+	link_break_key = _link_break["key"]
+	if link_on:
+		link_on = false
+		if bool(_link_break["cooldown"]) and active is InterlinkAbility:
+			active_cd = (active as InterlinkAbility).cd
 
 
 ## Kill (host, Combat): this player killed someone on `tick`. `key` names the kill, so asking again
@@ -228,6 +286,7 @@ func end_grapple() -> void:
 	if grapple_state == GrappleState.FLYING and active is GrappleAbility:
 		active_cd = maxf(active_cd, (active as GrappleAbility).miss_cd)
 	grapple_state = GrappleState.NONE
+	grapple_target = 0
 
 
 func speed_mult(motor: Motor) -> float:

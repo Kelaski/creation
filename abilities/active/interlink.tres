@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="InterlinkAbility" format=3 uid="uid://dnw32doccj7yn"]
+
+[ext_resource type="Script" uid="uid://nqj5coykgj46" path="res://abilities/active/interlink.gd" id="1_akjbw"]
+
+[resource]
+script = ExtResource("1_akjbw")
+display_name = "Interlink"
+is_active = true
+cd = 25.0

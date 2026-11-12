@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/visibility_check.gd" id="1_vischk"]
+
+[node name="VisibilityCheck" type="Node"]
+script = ExtResource("1_vischk")

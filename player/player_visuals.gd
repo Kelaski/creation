@@ -12,6 +12,52 @@ var _squash: float = 0.0
 var _local: bool = false
 var _dead: bool = false
 var _bubble: MeshInstance3D
+var _slots: AbilitySlots
+var _motor: Motor
+var _drawn_opacity: float = 1.0  ## the opacity the body is drawn at now
+static var _scan_mat: StandardMaterial3D
+
+
+## The components whose (rewound) state the body shows: Hider's invisibility.
+func bind(slots: AbilitySlots, motor: Motor) -> void:
+	_slots = slots
+	_motor = motor
+
+
+## How opaque the body is drawn: 1, or Hider's opacity while hidden (the same on every game, as
+## the time left, speed and stance are rewound state).
+func opacity() -> float:
+	if _slots == null or _slots.invis_t <= 0.0 or not (_slots.active is HiderAbility):
+		return 1.0
+	return (_slots.active as HiderAbility).opacity(_motor)
+
+
+## UAV (placeholder): a copy of the body as it stands now, drawn only as an outline that shows
+## through walls (TagRush body_copy with scan_outline.tres). The caller adds it to the scene.
+func scan_copy() -> Node3D:
+	if _scan_mat == null:
+		_scan_mat = StandardMaterial3D.new()
+		_scan_mat.render_priority = 10
+		_scan_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_scan_mat.no_depth_test = true
+		_scan_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_scan_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+		_scan_mat.albedo_color = Color(1, 0.22, 0.18, 0.6)
+		_scan_mat.grow = true
+		_scan_mat.grow_amount = 0.035
+	var root := Node3D.new()
+	root.name = "ScanCopy"
+	for n: Node in find_children("*", "MeshInstance3D", true, false):
+		var src := n as MeshInstance3D
+		if src == _bubble or src.mesh == null:
+			continue
+		var m := MeshInstance3D.new()
+		m.mesh = src.mesh
+		m.material_override = _scan_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.transform = global_transform.affine_inverse() * src.global_transform
+		root.add_child(m)
+	return root
 
 
 func setup(local: bool) -> void:
@@ -54,3 +100,9 @@ func on_landed(fall_speed: float) -> void:
 func _process(delta: float) -> void:
 	_squash = move_toward(_squash, 0.0, squash_recover * land_squash * delta)
 	scale.y = (crouch_scale if _crouched else 1.0) - _squash
+	var o: float = opacity()
+	if o < 1.0 or _drawn_opacity < 1.0:  # every frame while hidden: the held gun can be rebuilt
+		_drawn_opacity = o
+		for n: Node in find_children("*", "GeometryInstance3D", true, false):
+			if n != _bubble:
+				(n as GeometryInstance3D).transparency = 1.0 - o

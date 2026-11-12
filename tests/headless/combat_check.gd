@@ -13,6 +13,9 @@ const SHARPSHOOTER: String = "res://abilities/passive/sharpshooter.tres"
 const BUBBLE: String = "res://abilities/active/bubble.tres"
 const RELOADER: String = "res://abilities/passive/reloader.tres"
 const KILLSTREAK: String = "res://abilities/passive/killstreak.tres"
+const INTERLINK: String = "res://abilities/active/interlink.tres"
+const GRAPPLE: String = "res://abilities/active/grapple.tres"
+const UAV: String = "res://abilities/active/uav.tres"
 
 var _combat: Combat
 var _players: Array[Player] = []
@@ -49,6 +52,10 @@ func _ready() -> void:
 	await _bubble_soaks_then_breaks()
 	await _bubble_times_out()
 	await _kill_reaches_the_killers_state()
+	await _interlink_shares_and_dies_together()
+	await _interlink_not_in_ffa()
+	await _grapple_yanks_an_enemy_once()
+	await _uav_pulses_reach_the_team()
 	_finish()
 
 
@@ -573,3 +580,239 @@ func _kill_reaches_the_killers_state() -> void:
 	_check(is_equal_approx(ks.regen_delay(_combat._kills.get(_id(_p), 0)), ks.regen_delay_per_kill), "...and the host counts it, so regen waits %.0f s longer" % ks.regen_delay_per_kill)
 	_give(_p, "", "")
 	await _park(v2)
+
+
+# ---- Task 13: Interlink, Grapple yank, UAV
+
+## Teams set by hand: rules.team_of and Player.team agree (everyone not listed is on their own).
+class TestTeams extends MatchRules:
+	var of: Dictionary[int, int] = {}
+
+	func team_of(id: int) -> int:
+		return of.get(id, id)
+
+
+func _set_teams(teams: Dictionary) -> void:
+	var r := TestTeams.new()
+	for p: Player in _players:
+		r.of[_id(p)] = 1000 + _id(p)
+		p.team = 1000 + _id(p)
+	for p: Player in teams:
+		r.of[_id(p)] = teams[p]
+		p.team = teams[p]
+	_combat.rules = r
+
+
+## Back to free-for-all (team = peer id everywhere).
+func _ffa() -> void:
+	_combat.rules = FfaRules.new()
+	for p: Player in _players:
+		p.team = _id(p)
+
+
+func _press(p: Player) -> void:
+	p.input.ability_pressed = true
+	await _frame()
+	p.input.ability_pressed = false
+	await _frame()
+
+
+## The shooter looks at `height` above `target`'s feet.
+func _aim_at(target: Player, height: float) -> void:
+	var to: Vector3 = target.global_position + Vector3(0, height, 0) - _p.motor.eye_position()
+	_p.input.yaw = atan2(-to.x, -to.z)
+	_p.input.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+
+
+func _interlink_shares_and_dies_together() -> void:
+	await _put(_p, SHOOTER_POS)
+	var mate: Player = await _new_victim(10.0)
+	var enemy: Player = await _new_victim(10.0)
+	await _put(enemy, SHOOTER_POS + Vector3(6, 0, -10))
+	_set_teams({_p: 0, mate: 0, enemy: 1})
+	_give(_p, INTERLINK, "")
+	_combat.register(mate)
+	_combat.register(enemy)
+	var il: InterlinkAbility = _p.slots.active as InterlinkAbility
+	_check(il != null and is_equal_approx(il.reach, 25.0) and is_equal_approx(il.pick_reach, 40.0) and is_equal_approx(il.aim_cone, 8.0) \
+		and is_equal_approx(il.respawn_time, 10.0) and is_equal_approx(il.cd, 25.0), "Interlink has TagRush's numbers")
+	var me: int = _id(_p)
+	var m: int = _id(mate)
+	# only a teammate near the crosshair
+	_p.input.yaw = PI * 0.5
+	_p.input.pitch = 0.0
+	await _press(_p)
+	_check(_combat.link_of(me) == 0 and not _p.slots.link_on, "Interlink: nobody in the cone, no link")
+	_aim_at(enemy, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == 0 and not _p.slots.link_on, "...an enemy can't be linked")
+	_aim_at(mate, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == m and _combat.link_of(m) == me and _p.slots.link_on, "aimed at a teammate: linked both ways (%d)" % _combat.link_of(me))
+	_check(_p.slots.active_cd == 0.0, "...no cooldown while linked")
+	# damage and healing halved and shared while within reach
+	_combat.hurt(m, _id(enemy), 40.0, false, "ar")
+	_check(is_equal_approx(_hp(mate), 80.0) and is_equal_approx(_hp(_p), 80.0), "damage is halved and shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
+	_combat.hurt(me, _id(enemy), 20.0, false, "ar")
+	_check(is_equal_approx(_hp(mate), 70.0) and is_equal_approx(_hp(_p), 70.0), "...either way (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
+	_combat._heal(_p, me, 20.0)
+	_check(is_equal_approx(_hp(mate), 80.0) and is_equal_approx(_hp(_p), 80.0), "healing is halved and shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
+	await _put(mate, SHOOTER_POS + Vector3(0, 0, -(il.reach + 3.0)))
+	_combat.hurt(m, _id(enemy), 20.0, false, "ar")
+	_check(is_equal_approx(_hp(mate), 60.0) and is_equal_approx(_hp(_p), 80.0), "out of reach nothing is shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
+	_check(_combat.link_of(me) == m, "...but the link stays")
+	await _put(mate, SHOOTER_POS + Vector3(0, 0, -10))
+	# a death takes the partner too, and both wait respawn_time
+	_combat.hurt(m, _id(enemy), 500.0, false, "ar")
+	_check(not _combat.is_alive(mate) and not _combat.is_alive(_p), "a death within reach takes the partner too")
+	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0, "...and ends the link")
+	var dead_at: Dictionary = {}
+	var back_at: Dictionary = {}
+	for n: int in roundi(il.respawn_time * 60.0) + 60:
+		await _frame()
+		for p: Player in [_p, mate]:
+			if not dead_at.has(p) and not p.life.alive:
+				dead_at[p] = _tick
+			if dead_at.has(p) and not back_at.has(p) and p.life.alive:
+				back_at[p] = _tick
+	var ok: bool = back_at.size() == 2
+	for p: Player in back_at:
+		ok = ok and absi(int(back_at[p]) - int(dead_at[p]) - roundi(il.respawn_time * 60.0)) <= 2
+	_check(ok, "both respawn after respawn_time (%s / %s)" % [dead_at.values(), back_at.values()])
+	_check(not _p.slots.link_on, "the user's link is off after respawning")
+	# switching it off: pressing again unlinks and starts the cooldown
+	_p.life.protect_left = 0.0
+	await _put(_p, SHOOTER_POS)
+	await _put(mate, SHOOTER_POS + Vector3(0, 0, -10))
+	_aim_at(mate, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == m, "linked again")
+	await _press(_p)
+	_check(_combat.link_of(me) == 0 and not _p.slots.link_on, "pressing again unlinks")
+	_check(_p.slots.active_cd > il.cd - 0.1, "...and the cooldown starts when the link breaks (%.2f)" % _p.slots.active_cd)
+	# out of pick reach
+	_p.slots.active_cd = 0.0
+	await _put(mate, SHOOTER_POS + Vector3(0, 0, -(il.pick_reach + 5.0)))
+	_aim_at(mate, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == 0, "a teammate beyond pick_reach can't be linked")
+	_give(_p, "", "")
+	_ffa()
+	await _park(mate)
+	await _park(enemy)
+
+
+func _interlink_not_in_ffa() -> void:
+	await _put(_p, SHOOTER_POS)
+	var other: Player = await _new_victim(10.0)
+	_ffa()
+	_give(_p, INTERLINK, "")
+	_aim_at(other, 1.1)
+	var uses: int = _p.slots.active_use_count
+	await _press(_p)
+	_check(_p.slots.active_use_count == uses and _combat.link_of(_id(_p)) == 0, "free-for-all: Interlink can't be used (no teammates)")
+	_give(_p, "", "")
+	await _park(other)
+
+
+## Throws the shooter's grapple at `target`'s chest; true once it latches onto them.
+func _hook(target: Player) -> bool:
+	_p.slots.end_grapple()
+	_p.slots.active_cd = 0.0
+	await _put(_p, SHOOTER_POS)
+	_aim_at(target, 1.0)
+	_p.input.ability_pressed = true
+	await _frame()
+	_p.input.ability_pressed = false
+	for i: int in 20:
+		await _frame()
+		if _p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
+			return _p.slots.grapple_target == _id(target)
+	return false
+
+
+func _grapple_yanks_an_enemy_once() -> void:
+	await _put(_p, SHOOTER_POS)
+	var e: Player = await _new_victim(15.0)
+	var mate: Player = await _new_victim(15.0)
+	await _put(mate, SHOOTER_POS + Vector3(10, 0, -15))
+	_set_teams({_p: 0, e: 1, mate: 0})
+	_give(_p, GRAPPLE, "")
+	var g: GrappleAbility = _p.slots.active as GrappleAbility
+	_check(is_equal_approx(g.yank, 11.0), "Grapple yank speed is TagRush's (%.1f)" % g.yank)
+	var before: int = e.motor.push_count
+	var hooked: bool = await _hook(e)
+	await _frame()
+	_check(hooked, "the hook latches onto an enemy")
+	_check(e.motor.push_count == before + 1, "hooking an enemy yanks them (%d pushes)" % (e.motor.push_count - before))
+	var to_me: Vector3 = (SHOOTER_POS - e.global_position)
+	_check(Vector2(e.velocity.x, e.velocity.z).dot(Vector2(to_me.x, to_me.z).normalized()) > 8.0, "...towards the shooter (%s)" % e.velocity)
+	await _frames(20)
+	await _put(e, SHOOTER_POS + Vector3(0, 0, -15))  # (resets push_count)
+	hooked = await _hook(e)
+	await _frames(2)
+	_check(hooked and e.motor.push_count == 0, "hooked again within 2 s: no second yank (%d)" % e.motor.push_count)
+	await _frames(120)
+	await _put(e, SHOOTER_POS + Vector3(0, 0, -15))
+	hooked = await _hook(e)
+	await _frames(2)
+	_check(hooked and e.motor.push_count == 1, "...but yanked again after it (%d)" % e.motor.push_count)
+	var mate_pushes: int = mate.motor.push_count
+	hooked = await _hook(mate)
+	await _frames(2)
+	_check(hooked and mate.motor.push_count == mate_pushes, "a hooked teammate isn't yanked")
+	_p.slots.end_grapple()
+	_give(_p, "", "")
+	_ffa()
+	await _put(_p, SHOOTER_POS)
+	await _park(e)
+	await _park(mate)
+
+
+func _uav_pulses_reach_the_team() -> void:
+	await _put(_p, SHOOTER_POS)
+	var mate: Player = await _new_victim(10.0)
+	var e: Player = await _new_victim(30.0)
+	_set_teams({_p: 0, mate: 0, e: 1})
+	_give(_p, UAV, "")
+	var u: UavAbility = _p.slots.active as UavAbility
+	var sent: Array[Array] = []
+	var on_sent := func(user: int, origin: Vector3, last: bool, to: Array) -> void: sent.append([user, origin, last, to])
+	_combat.uav_sent.connect(on_sent)
+	var heard: Array[bool] = []
+	var on_heard := func(_o: Vector3, last: bool, _team: int) -> void: heard.append(last)
+	_combat.uav_pulse.connect(on_heard)
+	await _press(_p)
+	await _frames(roundi(u.pulses * u.pulse_interval * 60.0) + 10)
+	var to_ok: bool = sent.size() == u.pulses
+	for i: int in sent.size():
+		var to: Array = sent[i][3].duplicate()
+		to.sort()
+		to_ok = to_ok and to == [_id(_p), _id(mate)] and bool(sent[i][2]) == (i == u.pulses - 1) \
+			and (sent[i][1] as Vector3).distance_to(SHOOTER_POS) < 0.5
+	_check(to_ok, "UAV: %d pulses from the user, to the user's team, the last marked last (%s)" % [u.pulses, sent])
+	_check(heard.size() == u.pulses, "...the host is on that team and hears them (%d)" % heard.size())
+	# free-for-all: to the user only
+	sent.clear()
+	_ffa()
+	_give(_p, UAV, "")
+	await _press(_p)
+	await _frames(5)
+	_check(sent.size() == 1 and sent[0][3] == [_id(_p)], "free-for-all: pulses go to the user only (%s)" % [sent])
+	# someone else's UAV, on another team than the host's
+	_give(_p, "", "")
+	_set_teams({_p: 0, mate: 1, e: 1})
+	_give(mate, UAV, "")
+	sent.clear()
+	heard.clear()
+	await _press(mate)
+	await _frames(5)
+	var to2: Array = sent[0][3].duplicate() if sent.size() == 1 else []
+	to2.sort()
+	_check(to2 == [_id(mate), _id(e)] and heard.is_empty(), "another team's UAV reaches them, not the host (%s, heard %d)" % [sent, heard.size()])
+	_combat.uav_sent.disconnect(on_sent)
+	_combat.uav_pulse.disconnect(on_heard)
+	_give(mate, "", "")
+	_ffa()
+	await _park(mate)
+	await _park(e)

@@ -1,0 +1,134 @@
+extends MoveTestBase
+## Hider's opacity and UAV's reveals, as each game shows them. Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/visibility_check.tscn
+
+const HIDER: String = "res://abilities/active/hider.tres"
+const ORIGIN: Vector3 = Vector3(0, 0.05, 0)
+
+var _combat: Combat
+var _players: Array[Player] = []
+var _next_id: int = 2
+
+
+func _ready() -> void:
+	await _setup()
+	_combat = Combat.new()
+	_combat.name = "Combat"
+	add_child(_combat)
+	_p.input.set_multiplayer_authority(1)
+	_players.append(_p)
+	_combat.register(_p)
+	await _hider_opacity()
+	await _uav_reveals_enemies_for_a_while()
+	await _uav_in_ffa_reveals_everyone()
+	_finish()
+
+
+func _new_player(pos: Vector3, team: int) -> Player:
+	var v := PLAYER_SCENE.instantiate() as Player
+	v.get_node(^"PlayerInput").set_multiplayer_authority(_next_id)
+	_next_id += 1
+	add_child(v)
+	await get_tree().physics_frame
+	_players.append(v)
+	_combat.register(v)
+	v.global_position = pos
+	v.team = team
+	return v
+
+
+func _hider_opacity() -> void:
+	_p.slots.active = load(HIDER) as Ability
+	_p.slots.reset_state()
+	var h: HiderAbility = _p.slots.active as HiderAbility
+	var body: GeometryInstance3D = _p.get_node(^"Visuals/Body") as GeometryInstance3D
+	_check(is_equal_approx(_p.visuals.opacity(), 1.0), "not hidden: fully opaque")
+	_p.slots.invis_t = 5.0
+	_p.velocity = Vector3(5, 0, 0)
+	_check(is_equal_approx(_p.visuals.opacity(), h.moving_opacity), "hidden and moving: moving_opacity (%.2f)" % _p.visuals.opacity())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_equal_approx(body.transparency, 1.0 - h.moving_opacity), "...the body is drawn that see-through (%.2f)" % body.transparency)
+	_p.velocity = Vector3(0, -3, 0)
+	_check(is_equal_approx(_p.visuals.opacity(), h.moving_opacity), "falling counts as moving (%.2f)" % _p.visuals.opacity())
+	_p.velocity = Vector3.ZERO
+	_check(is_equal_approx(_p.visuals.opacity(), h.still_opacity), "hidden and still: still_opacity (%.2f)" % _p.visuals.opacity())
+	_p.velocity = Vector3(5, 0, 0)
+	_p.motor.crouching = true
+	_check(is_equal_approx(_p.visuals.opacity(), h.still_opacity), "crouching counts as still (%.2f)" % _p.visuals.opacity())
+	_p.motor.crouching = false
+	_p.motor.sliding = true
+	_check(is_equal_approx(_p.visuals.opacity(), h.still_opacity), "sliding counts as still (%.2f)" % _p.visuals.opacity())
+	_p.motor.sliding = false
+	_p.slots.invis_t = 0.0
+	_p.velocity = Vector3.ZERO
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_equal_approx(_p.visuals.opacity(), 1.0) and is_zero_approx(body.transparency), "visible again when it ends (%.2f)" % body.transparency)
+	_p.slots.active = null
+
+
+## Team mode: a pulse from the user's team grows from where the user was; each enemy it reaches is
+## shown, outlined, where they stood then, until the next pulse; the last pulse's lingers last_linger.
+func _uav_reveals_enemies_for_a_while() -> void:
+	var scan: UavScan = _combat.scan
+	scan.set_process(false)
+	var u: UavAbility = UavScan.UAV
+	_p.team = 0
+	_p.global_position = ORIGIN
+	var mate: Player = await _new_player(ORIGIN + Vector3(10, 0, 0), 0)
+	var near: Player = await _new_player(ORIGIN + Vector3(30, 0, 0), 1)
+	var far: Player = await _new_player(ORIGIN + Vector3(u.max_radius + 20.0, 0, 0), 1)
+	scan.add_pulse(ORIGIN, false, 0)
+	scan.update(24.0 / u.pulse_speed)
+	_check(scan.revealed_ids().is_empty(), "the ring hasn't reached anyone at 24 m (%s)" % [scan.revealed_ids()])
+	scan.update(7.0 / u.pulse_speed)
+	_check(scan.revealed_ids() == [_id(near)], "it reveals the enemy at 30 m as it passes (%s)" % [scan.revealed_ids()])
+	var still: Node3D = scan.still_of(_id(near))
+	var outlined: bool = false
+	if still != null:
+		for n: Node in still.find_children("*", "MeshInstance3D", true, false):
+			var m: StandardMaterial3D = (n as MeshInstance3D).material_override as StandardMaterial3D
+			outlined = outlined or (m != null and m.no_depth_test and m.grow)
+	_check(outlined, "...as an outline, seen through walls")
+	near.global_position += Vector3(5, 0, 0)
+	scan.update(1.0)
+	_check(still != null and is_instance_valid(still) and still.global_position.distance_to(ORIGIN + Vector3(30, 0, 0)) < 0.01, "...where they stood when it passed")
+	scan.update(20.0)
+	_check(scan.revealed_ids() == [_id(near)], "not a teammate, nor an enemy beyond max_radius (%s)" % [scan.revealed_ids()])
+	scan.update(5.0)
+	_check(scan.revealed_ids() == [_id(near)], "a pulse's outlines stay until the next pulse")
+	scan.add_pulse(ORIGIN, true, 0)
+	_check(scan.revealed_ids().is_empty(), "the next pulse clears them")
+	scan.update(36.0 / u.pulse_speed)
+	_check(scan.revealed_ids() == [_id(near)], "...and reveals again (%s)" % [scan.revealed_ids()])
+	scan.update(u.last_linger - 0.1)
+	_check(scan.revealed_ids() == [_id(near)], "the last pulse's outline is still there after %.1f s" % (u.last_linger - 0.1))
+	scan.update(0.2)
+	_check(scan.revealed_ids().is_empty(), "...and gone after last_linger (%.1f s)" % u.last_linger)
+	for p: Player in [mate, near, far]:
+		_combat.unregister(p)
+		_players.erase(p)
+		p.queue_free()
+	await get_tree().physics_frame
+
+
+## Free-for-all: everyone is on their own team, so a pulse (sent only to its user) shows everyone else.
+func _uav_in_ffa_reveals_everyone() -> void:
+	var scan: UavScan = _combat.scan
+	scan.update(10.0)  # the last check's pulse finishes growing
+	scan.clear()
+	_p.team = _id(_p)
+	var a: Player = await _new_player(ORIGIN + Vector3(10, 0, 0), _next_id)
+	var b: Player = await _new_player(ORIGIN + Vector3(0, 0, 20), _next_id)
+	var dead: Player = await _new_player(ORIGIN + Vector3(0, 0, -20), _next_id)
+	dead.life.alive = false
+	scan.add_pulse(ORIGIN, false, _p.team)
+	scan.update(30.0 / UavScan.UAV.pulse_speed)
+	var ids: Array[int] = scan.revealed_ids()
+	ids.sort()
+	_check(ids == [_id(a), _id(b)], "free-for-all: everyone alive but the user is revealed (%s)" % [ids])
+
+
+func _id(p: Player) -> int:
+	return p.input.get_multiplayer_authority()

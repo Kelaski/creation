@@ -20,9 +20,9 @@ func describe() -> String:
 
 func use(slots: AbilitySlots, motor: Motor) -> bool:
 	var me := motor.body() as Player
-	var mate: Player = _aimed_teammate(me, motor)
-	if mate == null:
-		return false
+	var mate: Player = Ability.aimed_teammate(me, motor, reach, aim_cone)
+	if mate == null or mate.slots.bubble_t > 0.0:
+		return false  # nothing pulls a player in a Bubble (TagRush request_magnet's _bubble_up)
 	slots.active_cd = cd
 	if me.multiplayer.is_server():
 		var ahead: Vector3 = Basis(Vector3.UP, me.rotation.y) * Vector3.FORWARD * stop_distance
@@ -30,21 +30,3 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 		mate.slots.request_pull(key, slots.current_tick, me.global_position + ahead, pull_time)
 		NetworkRollback.mutate(mate)
 	return true
-
-
-## The teammate nearest your crosshair, in sight and within reach, or null.
-func _aimed_teammate(me: Player, motor: Motor) -> Player:
-	var best: Player = null
-	var best_angle: float = deg_to_rad(aim_cone)
-	var eye: Vector3 = motor.eye_position()
-	var aim: Vector3 = motor.aim_dir()
-	for node: Node in me.get_tree().get_nodes_in_group(Player.GROUP):
-		var p := node as Player
-		if p == null or p == me or p.team != me.team:
-			continue
-		var to: Vector3 = p.global_position + Vector3(0, 1.1, 0) - eye
-		var angle: float = aim.angle_to(to)
-		if to.length() <= reach and angle < best_angle and not motor.probe().ray_hits(eye, to):
-			best = p
-			best_angle = angle
-	return best

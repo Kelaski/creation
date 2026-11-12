@@ -44,6 +44,7 @@ func _ready() -> void:
 	motor.spawn_freeze_left = spawn_freeze
 	_last_good = global_transform
 	events.bind(motor, slots, weapon, life)
+	visuals.bind(slots, motor)
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)

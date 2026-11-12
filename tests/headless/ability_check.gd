@@ -17,6 +17,8 @@ const WARP: String = "res://abilities/active/warp.tres"
 const MAGNET: String = "res://abilities/active/magnet.tres"
 const PHANTOM: String = "res://abilities/active/phantom.tres"
 const BUBBLE: String = "res://abilities/active/bubble.tres"
+const HIDER: String = "res://abilities/active/hider.tres"
+const UAV: String = "res://abilities/active/uav.tres"
 
 var _mate: Player  ## a second player, for Magnet
 
@@ -48,6 +50,10 @@ func _ready() -> void:
 	await _killstreak_stacks_and_resets()
 	await _trackstar_weapon_hooks()
 	await _kill_bonus_applies_once_across_replays()
+	await _magnet_refuses_a_bubbled_teammate()
+	await _hider_lasts_and_firing_ends_it()
+	await _uav_pulses_then_cools()
+	await _grapple_hooks_a_player()
 	_finish()
 
 
@@ -598,3 +604,128 @@ func _kill_bonus_applies_once_across_replays() -> void:
 	await _step()
 	_check(_p.slots.streak == 1, "asking again with the same key adds nothing")
 	_equip("", "")
+
+
+# ---- Task 13: Hider, UAV, Magnet and Bubble, Grapple on players
+
+## TagRush request_magnet: a teammate inside a Bubble can't be pulled (nothing happens, no cooldown).
+func _magnet_refuses_a_bubbled_teammate() -> void:
+	_equip(MAGNET, "")
+	await _place(Vector3(-50, 0.05, 40))
+	var mate := PLAYER_SCENE.instantiate() as Player
+	add_child(mate)
+	mate.global_position = Vector3(-50, 0.05, 20)
+	mate.motor.spawn_freeze_left = 0.0
+	_mate = mate
+	for i: int in 5:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+	mate.slots.bubble_t = 3.0
+	var uses: int = _p.slots.active_use_count
+	await _use_ability_both(0.03)
+	for i: int in 40:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+	_check(absf(mate.global_position.z - 20.0) < 0.3, "Magnet doesn't pull a teammate in a Bubble (z %.2f)" % mate.global_position.z)
+	_check(_p.slots.active_use_count == uses and _p.slots.active_cd == 0.0, "...and isn't used up (cd %.2f)" % _p.slots.active_cd)
+	mate.queue_free()
+
+
+## Hider: invisible for `time`, then the cooldown; firing ends it early (inside the tick) and starts it too.
+func _hider_lasts_and_firing_ends_it() -> void:
+	_equip(HIDER, "")
+	var h: HiderAbility = _p.slots.active as HiderAbility
+	_check(h != null and is_equal_approx(h.time, 15.0) and is_equal_approx(h.cd, 11.0) 		and is_equal_approx(h.moving_opacity, 0.15) and is_equal_approx(h.still_opacity, 0.05), "Hider has TagRush's numbers")
+	await _place(Vector3(0, 0.05, 0))
+	_p.input.fire_held = false
+	await _use_ability(Vector2.ZERO, 0.0)
+	_check(absf(_p.slots.invis_t - h.time) < 0.05, "Hider: invisible for `time` (%.2f)" % _p.slots.invis_t)
+	_check(_p.slots.active_cd == 0.0, "...no cooldown while hidden")
+	for i: int in roundi(h.time * 60.0) + 3:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.slots.invis_t == 0.0, "it ends after `time`")
+	_check(absf(_p.slots.active_cd - h.cd) < 0.1, "...then the cooldown starts (%.2f of %.0f)" % [_p.slots.active_cd, h.cd])
+	_p.slots.active_cd = 0.0
+	_p.weapon.refill()
+	await _use_ability(Vector2.ZERO, 0.0)
+	for i: int in 10:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	var shots: int = _p.weapon.shot_count
+	_set_input(Vector2.ZERO, 0.0)
+	_p.input.fire_held = true
+	await _step()
+	_p.input.fire_held = false
+	_check(_p.weapon.shot_count == shots + 1, "(fired a shot)")
+	_check(_p.slots.invis_t == 0.0, "firing ends invisibility")
+	_check(absf(_p.slots.active_cd - h.cd) < 0.02, "...and starts the cooldown on that tick (%.2f)" % _p.slots.active_cd)
+
+
+## UAV: `pulses` pulses `pulse_interval` apart from the use; the cooldown starts after the last.
+func _uav_pulses_then_cools() -> void:
+	_equip(UAV, "")
+	var u: UavAbility = _p.slots.active as UavAbility
+	_check(u != null and u.pulses == 5 and is_equal_approx(u.pulse_speed, 12.0) and is_equal_approx(u.pulse_interval, 1.2) 		and is_equal_approx(u.max_radius, 100.0) and is_equal_approx(u.last_linger, 1.5) and is_equal_approx(u.cd, 25.0), "UAV has TagRush's numbers")
+	await _place(Vector3(0, 0.05, 0))
+	var count: int = _p.slots.uav_pulse_count
+	var pulse_ticks: Array[int] = []
+	var cd_tick: int = -1
+	var use_tick: int = _tick + 1
+	var uses: int = _p.slots.active_use_count
+	await _use_ability(Vector2.ZERO, 0.0)
+	for i: int in roundi(u.pulses * u.pulse_interval * 60.0) + 30:
+		if _p.slots.uav_pulse_count > count:
+			pulse_ticks.append(_tick)
+			count = _p.slots.uav_pulse_count
+		if cd_tick < 0 and _p.slots.active_cd > 0.0:
+			cd_tick = _tick
+		if i == 10:
+			_p.input.ability_pressed = true  # pressing again while it pulses does nothing
+			await _step()
+			continue
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.slots.active_use_count == uses + 1, "pressing again while pulsing does nothing")
+	var gaps_ok: bool = pulse_ticks.size() == u.pulses and pulse_ticks[0] == use_tick
+	for i: int in range(1, pulse_ticks.size()):
+		gaps_ok = gaps_ok and absi(pulse_ticks[i] - pulse_ticks[i - 1] - roundi(u.pulse_interval * 60.0)) <= 1
+	_check(gaps_ok, "%d pulses, the first on use, %.1f s apart (ticks %s, used %d)" % [u.pulses, u.pulse_interval, pulse_ticks, use_tick])
+	_check(not pulse_ticks.is_empty() and cd_tick == pulse_ticks[-1], "the cooldown starts on the last pulse (tick %d)" % cd_tick)
+	_check(absf(_p.slots.active_cd - (u.cd - (_tick - cd_tick) / 60.0)) < 0.05, "...for `cd` (%.2f)" % _p.slots.active_cd)
+
+
+## The hook latches onto a player and its end point follows them (TagRush _grapple_target).
+func _grapple_hooks_a_player() -> void:
+	_equip(GRAPPLE, "")
+	await _place(Vector3(-50, 0.05, 40))
+	var mate := PLAYER_SCENE.instantiate() as Player
+	mate.get_node(^"PlayerInput").set_multiplayer_authority(7)
+	add_child(mate)
+	mate.global_position = Vector3(-50, 0.05, 25)
+	mate.motor.spawn_freeze_left = 0.0
+	_mate = mate
+	for i: int in 3:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+	var eye_y: float = 0.05 + _p.motor.tuning.eye_stand
+	await _use_ability_both(atan2(0.05 + 1.0 - eye_y, 15.0))
+	var hooked: bool = false
+	for i: int in 20:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step_both()
+		if _p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
+			hooked = true
+			break
+	_check(hooked and _p.slots.grapple_target == 7, "the hook latches onto a player (target %d)" % _p.slots.grapple_target)
+	var off: Vector3 = _p.slots.grapple_point - mate.global_position
+	mate.global_position += Vector3(2, 0, 0)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step_both()
+	var follow: float = (_p.slots.grapple_point - mate.global_position - off).length()
+	_check(not hooked or _p.slots.grapple_state != AbilitySlots.GrappleState.ATTACHED or follow < 0.01, "...and follows them as they move (%.3f m off)" % follow)
+	mate.life.alive = false
+	_set_input(Vector2.ZERO, 0.0)
+	await _step_both()
+	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "...and lets go when they die")
+	mate.queue_free()

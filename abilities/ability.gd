@@ -112,3 +112,22 @@ func try_air_jump(_slots: AbilitySlots, _motor: Motor) -> bool:
 ## True if using this ability ends spawn protection (TagRush: Grapple and Warp move you).
 func use_ends_protection() -> bool:
 	return false
+
+
+## The living teammate nearest `me`'s crosshair, within `cone_deg` of it, `reach` of the eye and
+## in sight, or null (TagRush _aimed_teammate: Magnet and Interlink).
+static func aimed_teammate(me: Player, motor: Motor, reach: float, cone_deg: float) -> Player:
+	var best: Player = null
+	var best_angle: float = deg_to_rad(cone_deg)
+	var eye: Vector3 = motor.eye_position()
+	var aim: Vector3 = motor.aim_dir()
+	for node: Node in me.get_tree().get_nodes_in_group(Player.GROUP):
+		var p := node as Player
+		if p == null or p == me or p.team != me.team or not p.life.alive:
+			continue
+		var to: Vector3 = p.global_position + Vector3(0, 1.1, 0) - eye
+		var angle: float = aim.angle_to(to)
+		if to.length() <= reach and angle < best_angle and not motor.probe().ray_hits(eye, to):
+			best = p
+			best_angle = angle
+	return best

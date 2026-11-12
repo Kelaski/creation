@@ -3,9 +3,11 @@ class_name GrappleAbility
 extends Ability
 ## Throw a hook; once it latches you're reeled in and can swing (the rope only shortens). Jump to
 ## let go. Ported from TagRush (player_addons.gd). Its state lives in AbilitySlots.
-## TODO(combat): TagRush's hook could latch onto players and yank enemies; that needs teams and damage.
+## The hook also latches onto players (it follows them, and lets go if they die), and the host
+## yanks a hooked enemy towards you (Combat, through AbilitySlots.host_request), as in TagRush.
 
 const MASK_AIM: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID | Motor.L_BOUNCE  ## hooks pass the sky barrier
+const MASK_HOOK: int = MASK_AIM | Motor.L_PLAYER  ## the flying hook catches players too
 
 @export var reach: float = 27.0
 ## Cooldown after a throw that hits nothing.
@@ -23,6 +25,8 @@ const MASK_AIM: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLI
 @export var arrive: float = 2.0
 ## Upward speed at the end, to clear ledges.
 @export var end_pop: float = 6.5
+## Speed a hooked enemy is pulled towards you.
+@export var yank: float = 11.0
 
 
 func describe() -> String:
@@ -54,7 +58,12 @@ func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
 	var body := motor.body()
 	var step: float = minf(hook_speed * delta, reach - slots.hook_dist)
 	var from: Vector3 = slots.hook_pos + slots.hook_dir * slots.hook_dist
-	var q := PhysicsRayQueryParameters3D.create(from, from + slots.hook_dir * step, MASK_AIM, [body.get_rid()])
+	var skip: Array[RID] = [body.get_rid()]
+	for node: Node in body.get_tree().get_nodes_in_group(Player.GROUP):
+		var other := node as Player
+		if other != null and not other.life.alive:
+			skip.append(other.get_rid())  # the dead don't catch hooks
+	var q := PhysicsRayQueryParameters3D.create(from, from + slots.hook_dir * step, MASK_HOOK, skip)
 	var r: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty():
 		slots.grapple_state = AbilitySlots.GrappleState.ATTACHED
@@ -62,6 +71,13 @@ func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
 		slots.grapple_t = max_time
 		slots.active_cd = cd
 		slots.rope_len = slots.grapple_point.distance_to(body.global_position + Vector3(0, 1.0, 0))
+		var target := r.collider as Player
+		slots.grapple_target = 0
+		if target != null:
+			slots.grapple_target = target.input.get_multiplayer_authority()
+			slots.grapple_offset = slots.grapple_point - target.global_position
+			if body.multiplayer.is_server():
+				slots.host_request.emit(&"yank", target, slots.current_tick)
 		return
 	slots.hook_dist += step
 	if slots.hook_dist >= reach - 0.01:
@@ -74,6 +90,12 @@ func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
 func _reel(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) -> void:
 	var body := motor.body()
 	slots.grapple_t -= delta
+	if slots.grapple_target != 0:
+		var target: Player = _player_with_id(body, slots.grapple_target)
+		if target == null or not target.life.alive:
+			slots.end_grapple()
+			return
+		slots.grapple_point = target.global_position + slots.grapple_offset
 	var chest: Vector3 = body.global_position + Vector3(0, 1.0, 0)
 	var to: Vector3 = slots.grapple_point - chest
 	var d: float = to.length()
@@ -114,3 +136,12 @@ func _reel(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) 
 	motor.sliding = false
 	if motor.wallrunning:
 		motor.end_wallrun()
+
+
+## The player whose input belongs to peer `id`, or null.
+static func _player_with_id(from: Node, id: int) -> Player:
+	for node: Node in from.get_tree().get_nodes_in_group(Player.GROUP):
+		var p := node as Player
+		if p != null and p.input.get_multiplayer_authority() == id:
+			return p
+	return null

@@ -27,6 +27,10 @@ signal registered(p: Player)
 signal shot_fx(shooter: int, ends: PackedVector3Array, weapon: String)
 ## The host's grenade went off here (on every game).
 signal grenade_burst(gid: int, pos: Vector3)
+## A UAV pulse from someone on this game's team (on the games it's sent to): UavScan shows it.
+signal uav_pulse(origin: Vector3, last: bool, team: int)
+## Host: a UAV pulse went out from `user` to these players.
+signal uav_sent(user: int, origin: Vector3, last: bool, recipients: Array[int])
 
 const REGEN_DELAY: float = 8.0  ## TagRush game_state.gd
 const REGEN_RATE: float = 50.0
@@ -61,6 +65,9 @@ var now_tick: Callable = func() -> int: return NetworkTime.tick
 
 var _lag: LagCompensation
 var _hazards: CombatHazards = CombatHazards.new(self)  ## blasts, Phantom stuck damage
+var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, UAV pulses, Grapple yanks (host)
+## UAV pulses this game was sent, and the enemies they show.
+var scan: UavScan
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
 # --- host only
 var _time: float = 0.0  ## host seconds (TagRush _now)
@@ -83,6 +90,10 @@ func _ready() -> void:
 	_lag = LagCompensation.new()
 	_lag.name = "LagCompensation"
 	add_child(_lag)
+	scan = UavScan.new()
+	scan.name = "UavScan"
+	scan.combat = self
+	add_child(scan)
 	if spawn_root != null:
 		for n: Node in spawn_root.get_children():
 			if n is Marker3D:
@@ -98,6 +109,7 @@ func register(p: Player) -> void:
 	if _players.get(id) != p:
 		p.weapon.shot.connect(_on_shot.bind(p))
 		p.tree_exiting.connect(unregister.bind(p), CONNECT_ONE_SHOT)
+		_team.connect_player(p)
 		_players[id] = p
 		registered.emit(p)
 	_players[id] = p
@@ -106,6 +118,7 @@ func register(p: Player) -> void:
 	for d: Dictionary in [_last_hit, _kills, _kill_heals, _dead, _heal_dirty, _bubble]:
 		d.erase(id)
 	_bubble_uses[id] = p.slots.active_use_count
+	_team.reset(p, id)
 	p.health.apply(m, m)
 	if _pending_health.has(id):  # the host told us this player's health before it spawned here
 		var s: Array = _pending_health[id]
@@ -131,6 +144,7 @@ func unregister(p: Player) -> void:
 		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _heal_dirty, _heal_sent, _bubble, _bubble_uses]:
 			d.erase(id)
 		_hazards.forget(id)
+		_team.forget(id)
 
 
 func id_of(p: Player) -> int:
@@ -149,6 +163,16 @@ func player_ids() -> Array[int]:
 
 func lag() -> LagCompensation:
 	return _lag
+
+
+## Who `id` is linked with by Interlink (host; 0: nobody).
+func link_of(id: int) -> int:
+	return _team.link_of(id)
+
+
+## Host seconds (TagRush _now).
+func host_time() -> float:
+	return _time
 
 
 ## The host's hp for a player.
@@ -328,13 +352,20 @@ func thrown_hit(shooter: int, victim: int, head: bool = false) -> bool:
 
 # ---- Host: damage, kills, healing
 
-## All damage ends here (host): a Bubble soaks it first, then hp, then a kill.
+## All damage ends here (host): Interlink shares it (TagRush _hurt), then a Bubble soaks it, then
+## hp, then a kill.
 func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var v: Player = _players.get(victim)
 	if v == null or not is_alive(v):
 		return
+	var mate: int = _team.linked_mate(victim)
+	if mate != 0:
+		amount *= 0.5
+		_hurt_one(_players[mate], mate, attacker, amount, false, weapon)
+		if not is_alive(v):
+			return  # the shared death took us both
 	_hurt_one(v, victim, attacker, amount, head, weapon)
 
 
@@ -383,9 +414,17 @@ func _start_bubbles() -> void:
 			_bubble[id] = [_time + b.time + BUBBLE_LATENCY, b.health]
 
 
-func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
+## A death. Interlink (TagRush _server_kill): a death within reach takes the partner too, and both
+## wait the Interlink's respawn time (`shared_respawn` is it, for the partner's death).
+func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn: float = -1.0) -> void:
 	var tick: int = now_tick.call()
+	var mate: int = _team.linked_mate(victim)
 	var respawn: float = rules.respawn_time(victim)
+	if shared_respawn >= 0.0:
+		respawn = shared_respawn
+	elif mate != 0:
+		respawn = _team.shared_respawn_time(victim)
+	_team.unlink(victim)
 	_hp[victim] = 0.0
 	_dead[victim] = {"respawn_tick": tick + roundi(respawn * NetworkTime.tickrate), "sent": false}
 	_kill_heals.erase(victim)
@@ -408,10 +447,22 @@ func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
 				_kill_heals[killer] = []
 			_kill_heals[killer].append([_time + KILL_HEAL_DELAY, KILL_HEAL])
 	_ev_died.rpc(victim, killer, weapon, head, tick, respawn)
+	var m: Player = _players.get(mate)
+	if m != null and is_alive(m):
+		_kill(mate, mate if killer == victim else killer, weapon, false, respawn)
 
 
-## Healing, capped at max health (host). Everyone hears of it within HEAL_SEND_TICKS.
+## Healing (host): Interlink shares it (TagRush _heal), each up to their own max health.
 func _heal(p: Player, id: int, amount: float) -> void:
+	var mate: int = _team.linked_mate(id)
+	if mate != 0:
+		amount *= 0.5
+		_heal_one(_players[mate], mate, amount)
+	_heal_one(p, id, amount)
+
+
+## Healing one player, capped at max health. Everyone hears of it within HEAL_SEND_TICKS.
+func _heal_one(p: Player, id: int, amount: float) -> void:
 	var before: float = _hp.get(id, 0.0)
 	_hp[id] = minf(max_hp_of(p), before + amount)
 	if _hp[id] != before:
@@ -435,6 +486,7 @@ func host_tick(delta: float, tick: int) -> void:
 		if _seen[key] < tick - SEEN_KEEP_TICKS:
 			_seen.erase(key)
 	_start_bubbles()
+	_team.tick(tick)
 	_tick_respawns(tick)
 	_tick_kill_heals(delta)
 	_hazards.tick_stuck(delta)
@@ -611,3 +663,26 @@ func _ev_kill_bonus(id: int, tick: int, key: String) -> void:
 func _ev_thrown_gun(shooter: int, victim: int, start: Vector3, vel: Vector3, tick: int) -> void:
 	if projectiles != null:
 		projectiles.spawn_thrown(shooter, victim, start, vel, tick)
+
+
+## A UAV pulse for this game's team (sent by CombatTeam to each teammate of its user).
+@rpc("authority", "call_remote", "reliable")
+func _ev_uav_pulse(origin: Vector3, last: bool, team: int) -> void:
+	scan.add_pulse(origin, last, team)
+	uav_pulse.emit(origin, last, team)
+
+
+## A player's Interlink broke (or was refused) on `tick`: their (rewound) state ends it there.
+@rpc("authority", "call_local", "reliable")
+func _ev_link_broke(id: int, tick: int, key: String, cooldown: bool) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.slots.request_link_break(key, tick, cooldown)
+
+
+## A grapple yank reaches the hooked player's (rewound) Motor as a push request for its tick.
+@rpc("authority", "call_local", "reliable")
+func _ev_yanked(id: int, vel: Vector3, tick: int, key: String) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.motor.request_push(key, tick, vel)

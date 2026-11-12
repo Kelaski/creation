@@ -107,6 +107,7 @@ func _respawn(player: Player, pos: Vector3, tick: int) -> void:
 	player.slots.reset_state()
 	player.slots.skip_pulls_until(tick)  # nothing asked of the old life pulls the new one
 	player.slots.skip_kill_bonuses_until(tick)  # ...or rewards it for the old life's kills
+	player.slots.skip_link_breaks_until(tick)  # ...or starts a cooldown for the old life's link
 	player.weapon.refill()
 	alive = true
 	protect_left = spawn_protection

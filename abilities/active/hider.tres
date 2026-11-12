@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="HiderAbility" format=3 uid="uid://bu7614e3nggjv"]
+
+[ext_resource type="Script" uid="uid://dnkcg386unnvb" path="res://abilities/active/hider.gd" id="1_5f7av"]
+
+[resource]
+script = ExtResource("1_5f7av")
+moving_opacity = 0.15
+display_name = "Hider"
+is_active = true
+cd = 11.0
