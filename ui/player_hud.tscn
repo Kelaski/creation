@@ -1,6 +1,12 @@
 [gd_scene format=3 uid="uid://dm7gyp3iu0dfl"]
 
-[ext_resource type="Script" path="res://ui/player_hud.gd" id="1_1m6my"]
+[ext_resource type="Script" uid="uid://sacw0ermffxr" path="res://ui/player_hud.gd" id="1_1m6my"]
+[ext_resource type="Script" uid="uid://13l4l1pwtq5p" path="res://ui/hud/crosshair.gd" id="2_q84jv"]
+[ext_resource type="Script" uid="uid://7c6f7qq8os47" path="res://ui/hud/hit_marker.gd" id="3_f87sx"]
+[ext_resource type="Script" uid="uid://b7l0wnpcorgbr" path="res://ui/hud/damage_indicator.gd" id="4_7fmvv"]
+[ext_resource type="Script" uid="uid://gmagakrvs4l5" path="res://ui/hud/damage_numbers.gd" id="5_cyl0x"]
+[ext_resource type="Script" uid="uid://dluf11vh7rdwg" path="res://ui/hud/kill_feed.gd" id="6_3ex3u"]
+[ext_resource type="Script" uid="uid://b0crbaavtd0ab" path="res://ui/hud/health_ammo.gd" id="7_e6y5o"]
 
 [node name="PlayerHud" type="CanvasLayer" unique_id=2097589225]
 script = ExtResource("1_1m6my")
@@ -33,3 +39,110 @@ layout_mode = 2
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
+
+[node name="Crosshair" type="Control" parent="." unique_id=980354025]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2_q84jv")
+
+[node name="HitMarker" type="Control" parent="." unique_id=1575364015]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("3_f87sx")
+
+[node name="DamageIndicator" type="Control" parent="." unique_id=2081174792]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4_7fmvv")
+
+[node name="DamageNumbers" type="Control" parent="." unique_id=1006742486]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("5_cyl0x")
+
+[node name="KillFeed" type="VBoxContainer" parent="." unique_id=292217464]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 160.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("6_3ex3u")
+
+[node name="HealthAmmo" type="VBoxContainer" parent="." unique_id=1243310024]
+unique_name_in_owner = true
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = -120.0
+offset_right = 340.0
+offset_bottom = -30.0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("7_e6y5o")
+
+[node name="HealthBar" type="ProgressBar" parent="HealthAmmo" unique_id=1459019017]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(310, 28)
+layout_mode = 2
+mouse_filter = 2
+value = 100.0
+show_percentage = false
+
+[node name="HpLabel" type="Label" parent="HealthAmmo/HealthBar" unique_id=1759856088]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+text = "100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="AmmoRow" type="HBoxContainer" parent="HealthAmmo" unique_id=1070612319]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Ammo" type="Label" parent="HealthAmmo/AmmoRow" unique_id=844234062]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+text = "0"
+
+[node name="AmmoMax" type="Label" parent="HealthAmmo/AmmoRow" unique_id=1507346868]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+vertical_alignment = 2
+
+[node name="ReloadBar" type="ProgressBar" parent="HealthAmmo" unique_id=88217436]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(310, 8)
+layout_mode = 2
+mouse_filter = 2
+max_value = 1.0
+step = 0.0
+show_percentage = false

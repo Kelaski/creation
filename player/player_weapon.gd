@@ -95,6 +95,21 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 		_try_fire(input, slots.current_tick)
 
 
+## The spread (degrees) a shot has right now: hip to ADS by ads_t, the AR wider in the air or
+## sliding, the shotgun's pellet cone. Shots and the crosshair both read it.
+func spread_deg() -> float:
+	var w: WeaponStats = stats()
+	match weapon_id:
+		"ar":
+			var spread: float = lerpf(w.hip, w.ads, ads_t)
+			return spread * AIR_SPREAD if _air_spread else spread
+		"sniper":
+			return lerpf(w.hip, w.ads, ads_t)
+		"shotgun":
+			return (w as ShotgunStats).cone * 0.5
+	return 0.0
+
+
 ## Spread directions for a shot on `tick` aimed along `aim` (forward is -z). Seeded from the
 ## player and the tick, so every replay of the tick, and the host, gets the same ones.
 func shot_dirs(tick: int, aim: Basis) -> PackedVector3Array:
@@ -103,17 +118,12 @@ func shot_dirs(tick: int, aim: Basis) -> PackedVector3Array:
 	var w: WeaponStats = stats()
 	var dirs := PackedVector3Array()
 	match weapon_id:
-		"ar":
-			var spread: float = lerpf(w.hip, w.ads, ads_t)
-			if _air_spread:
-				spread *= AIR_SPREAD
-			dirs.append(_spread_dir(rng, aim, spread))
-		"sniper":
-			dirs.append(_spread_dir(rng, aim, lerpf(w.hip, w.ads, ads_t)))
+		"ar", "sniper":
+			dirs.append(_spread_dir(rng, aim, spread_deg()))
 		"shotgun":
 			var sg: ShotgunStats = w as ShotgunStats
 			for i: int in sg.pellets:
-				dirs.append(_spread_dir(rng, aim, sg.cone * 0.5))
+				dirs.append(_spread_dir(rng, aim, spread_deg()))
 		"bat":
 			for off: Vector2 in BAT_PROBES:
 				dirs.append((-aim.z + aim.x * off.x + aim.y * off.y).normalized())
