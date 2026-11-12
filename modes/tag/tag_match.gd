@@ -41,6 +41,9 @@ var _spawns: TagSpawns
 var _sent: Dictionary = {}  ## the state last sent (without tag_pos while the tag is carried)
 var _announces: Array[Array] = []  ## [kind, a, b] waiting for the next state event
 var _warned_ring: bool = false
+## Host: players who left. Their Player can outlive the disconnect by a tick or more (the map
+## frees it); it must not take the tag (back) meanwhile.
+var _left: Dictionary[int, bool] = {}
 
 
 func _ready() -> void:
@@ -137,6 +140,7 @@ func _on_after_tick(_delta: float, tick: int) -> void:
 func _on_peer_disconnected(id: int) -> void:
 	if multiplayer.is_server() and active and state.holder != 0 and state.holder == id:
 		_drop_at(state.tag_pos, int(now_tick.call()))
+	_left[id] = true
 	rules.forget(id)
 	if multiplayer.is_server() and active:
 		_flush()
@@ -183,7 +187,7 @@ func _pickups(tick: int) -> void:
 	ids.sort()
 	for id: int in ids:
 		var p: Player = combat.player_of(id)
-		if not combat.is_alive(p):
+		if _left.has(id) or not combat.is_alive(p):
 			continue
 		var d: Vector3 = p.global_position - state.tag_pos
 		if Vector2(d.x, d.z).length() <= tuning.pickup_radius and absf(d.y) <= tuning.pickup_height:
@@ -245,6 +249,7 @@ func _marker_points(root: Node3D) -> Array[Vector3]:
 # ---- Every game
 
 func _on_registered(p: Player) -> void:
+	_left.erase(combat.id_of(p))  # a new player under that id
 	_freeze(p)
 
 

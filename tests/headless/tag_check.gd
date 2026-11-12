@@ -319,6 +319,11 @@ func _runner_leaves(enemy: Player) -> void:
 	_check(s.phase == TagRound.Phase.DROPPED and s.holder == 0, "the runner leaves: the tag drops (phase %d)" % s.phase)
 	_check(_flat(s.tag_pos, LEFT_AT) < 0.2 and absf(s.tag_pos.y) < 0.02, "...where they last stood (%s)" % s.tag_pos)
 	_check(_last_ann() == [TagRound.Announce.DROP, 2, 1], "announced(DROP, 2, team 1) (%s)" % [_last_ann()])
+	# their Player is still there (the map frees it at the end of the frame) when a tick runs
+	var end_after: int = s.end_tick
+	var said: int = _ann.size()
+	await _frame()
+	_check(s.phase == TagRound.Phase.DROPPED and s.end_tick == end_after and _ann.size() == said, "the leaver, still standing on it, doesn't take the tag back (phase %d, %s)" % [s.phase, _ann.slice(said)])
 	_players.erase(enemy)
 	enemy.queue_free()  # as the map does
 	await _frames(5)
