@@ -18,10 +18,19 @@ const SEEN_NEAR: float = 12.0
 const RING_STEP: float = 1.5
 ## Points of each zone checked for line of sight (TagRush: at least 4 each).
 const PROBE_COUNT: int = 4
-## Ring points tried round the anchor for a respawn: out to about 9 m.
-const RESPAWN_CANDIDATES: int = 127
+## With a space, ring gives up looking for free floor after this many rings (24 m out).
+const RING_MAX: int = 16
+## Respawn points are tried ring by ring round the anchor: rings this far apart (m), this many
+## of them (so out to 30 m), each ring's points about 3 m apart.
+const RESPAWN_STEP: float = 3.0
+const RESPAWN_RINGS: int = 10
 ## A respawn point is at least this far (m) from the anchor.
 const MIN_ANCHOR_DIST: float = 3.0
+## ...and this far when a hunter has no living teammate and the anchor is the runner, an enemy
+## (TagRush's find_respawn, min_d = 25).
+const LONE_HUNTER_DIST: float = 25.0
+## Slack for comparing a ring's radius with a least distance (m).
+const DIST_EPSILON: float = 0.01
 ## Random spread added to a pick's score (TagRush's randf() * 0.5) so equal picks vary.
 const SCORE_JITTER: float = 0.5
 ## TagRush's score steps: last round's zone for a team, a spot already used, an uneven pair.
@@ -65,13 +74,16 @@ func reset_match() -> void:
 
 
 ## Picks the next round: {"spot": tag spot index, "zones": [team 0's zone, team 1's zone]}.
+## With fewer than two zones or no tag spot there is nothing to pick: it logs an error and
+## returns {"spot": -1, "zones": []}, which the caller must check for.
 ## Zones well apart, both within even_distance_tolerance of the same distance to the tag, and no
 ## point of one zone in sight of the other's. Zones and spots not used yet this match come first,
 ## never a team's zone of last round if anything else works, and the tag always moves.
 ## Tries up to spawn_tries pairings, best first, then takes the best one whatever it sees.
 func pick_round(space: PhysicsDirectSpaceState3D) -> Dictionary:
 	if _zones.size() < 2 or _spots.is_empty():
-		return {"spot": 0, "zones": [0, 0]}
+		push_error("TagSpawns: a tag round needs 2 zones and 1 tag spot (%d zones, %d spots)" % [_zones.size(), _spots.size()])
+		return {"spot": -1, "zones": [] as Array[int]}
 	if _used_zones.size() >= _zones.size():
 		_used_zones.assign(_used_zones.slice(-2))  # all used: start over
 	if _used_spots.size() >= _spots.size():
@@ -105,60 +117,71 @@ func pick_round(space: PhysicsDirectSpaceState3D) -> Dictionary:
 	_last_zones = zones
 	_last_spot = pick[3] as int
 	_used_spots.append(_last_spot)
-	return {"spot": _last_spot, "zones": zones}
+	return {"spot": _last_spot, "zones": zones.duplicate()}
 
 
 ## `count` points round a zone's marker, 1.5 m apart: the marker itself, then rings of 6, 12, 18...
-func ring(center: Vector3, count: int) -> Array[Vector3]:
+## Given a `space`, only points a player can stand on (floor below, nothing solid in the way),
+## each moved down onto its floor: it looks outward ring by ring until it has `count`, and after
+## RING_MAX rings fills what is missing with the marker itself.
+func ring(center: Vector3, count: int, space: PhysicsDirectSpaceState3D = null) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var r: int = 0
-	while out.size() < count:
-		var n: int = maxi(1, r * 6)
-		for i: int in n:
-			var a: float = TAU * i / n
-			out.append(center + Vector3(cos(a), 0.0, sin(a)) * r * RING_STEP)
+	while out.size() < count and (space == null or r <= RING_MAX):
+		for p: Vector3 in _ring_points(center, r, RING_STEP):
+			var spot: Variant = p if space == null else _standable(space, p)
+			if spot == null:
+				continue
+			out.append(spot as Vector3)
 			if out.size() >= count:
 				break
 		r += 1
+	while out.size() < count:
+		out.append(center)
 	return out
 
 
-## Where `id` (on `team`) respawns. The anchor is the runner for the runner's team, the living
-## hunter nearest the runner for the hunters, otherwise a living teammate (before a pickup, with
-## none left: the team's zone; after a drop: the tag). Of the floor points round the anchor, the
-## best is the one farthest from the nearest living enemy among those no living enemy sees (or
-## the farthest of all, if every one is seen).
+## Where `id` (on `team`) respawns. The anchor is the runner for the runner's team and the living
+## hunter nearest the runner for the hunters (the runner, kept 25 m off, if no hunter lives).
+## With nobody holding the tag: before the first pickup a living teammate, or the team's zone if
+## there is none; after a drop, the tag.
+## Standable points are tried ring by ring outward from the anchor. The nearest ring with a
+## point no living enemy sees wins, and in it the point farthest from the nearest living enemy.
+## If every point out to 30 m is seen: the one farthest from the nearest living enemy.
 func respawn_point(id: int, team: int, state: TagRound, positions: Dictionary[int, Vector3], teams: Dictionary[int, int], alive: Dictionary[int, bool], space: PhysicsDirectSpaceState3D) -> Vector3:
-	var anchor: Vector3 = _anchor(id, team, state, positions, teams, alive)
+	var found: Array = _anchor(id, team, state, positions, teams, alive)
+	var anchor: Vector3 = found[0] as Vector3
+	var min_dist: float = found[1] as float
 	var enemies: Array[Vector3] = []
 	for pid: int in positions:
 		if pid != id and teams.get(pid, -1) != team and alive.get(pid, false):
 			enemies.append(positions[pid])
-	var best_unseen: Variant = null
-	var best_unseen_d: float = -1.0
 	var best_seen: Variant = null
 	var best_seen_d: float = -1.0
-	for p: Vector3 in ring(anchor, RESPAWN_CANDIDATES):
-		if p.distance_to(anchor) < MIN_ANCHOR_DIST:
+	for r: int in range(1, RESPAWN_RINGS + 1):
+		if r * RESPAWN_STEP < min_dist - DIST_EPSILON:
 			continue
-		var f: Variant = floor_below(space, p)
-		if f == null or not _is_free(space, f as Vector3):
-			continue
-		var pt: Vector3 = f as Vector3
-		var nearest: float = INF
-		var seen: bool = false
-		for e: Vector3 in enemies:
-			nearest = minf(nearest, e.distance_to(pt))
-			seen = seen or e.distance_to(pt) < SEEN_NEAR or _sees(space, e + Vector3(0, EYE_HEIGHT, 0), pt)
-		if seen:
-			if nearest > best_seen_d:
-				best_seen_d = nearest
-				best_seen = pt
-		elif nearest > best_unseen_d:
-			best_unseen_d = nearest
-			best_unseen = pt
-	if best_unseen != null:
-		return best_unseen as Vector3
+		var best_unseen: Variant = null
+		var best_unseen_d: float = -1.0
+		for p: Vector3 in _ring_points(anchor, r, RESPAWN_STEP):
+			var f: Variant = _standable(space, p)
+			if f == null:
+				continue
+			var pt: Vector3 = f as Vector3
+			var nearest: float = INF
+			var seen: bool = false
+			for e: Vector3 in enemies:
+				nearest = minf(nearest, e.distance_to(pt))
+				seen = seen or e.distance_to(pt) < SEEN_NEAR or _sees(space, e + Vector3(0, EYE_HEIGHT, 0), pt)
+			if seen:
+				if nearest > best_seen_d:
+					best_seen_d = nearest
+					best_seen = pt
+			elif nearest > best_unseen_d:
+				best_unseen_d = nearest
+				best_unseen = pt
+		if best_unseen != null:
+			return best_unseen as Vector3
 	if best_seen != null:
 		return best_seen as Vector3
 	var under: Variant = floor_below(space, anchor)
@@ -174,12 +197,14 @@ func floor_below(space: PhysicsDirectSpaceState3D, pos: Vector3) -> Variant:
 	return hit["position"] as Vector3
 
 
-func _anchor(id: int, team: int, state: TagRound, positions: Dictionary[int, Vector3], teams: Dictionary[int, int], alive: Dictionary[int, bool]) -> Vector3:
+## [the point `id` respawns near (Vector3), the least distance from it (float)].
+func _anchor(id: int, team: int, state: TagRound, positions: Dictionary[int, Vector3], teams: Dictionary[int, int], alive: Dictionary[int, bool]) -> Array:
 	if state.holder != 0 and positions.has(state.holder):
 		var runner: Vector3 = positions[state.holder]
 		if team == state.holding_team:
-			return runner
+			return [runner, MIN_ANCHOR_DIST]
 		var anchor: Vector3 = runner
+		var min_dist: float = LONE_HUNTER_DIST
 		var best: float = INF
 		for pid: int in positions:
 			if pid != id and teams.get(pid, -1) == team and alive.get(pid, false):
@@ -187,13 +212,33 @@ func _anchor(id: int, team: int, state: TagRound, positions: Dictionary[int, Vec
 				if d < best:
 					best = d
 					anchor = positions[pid]
-		return anchor
-	for pid: int in positions:
-		if pid != id and teams.get(pid, -1) == team and alive.get(pid, false):
-			return positions[pid]
-	if state.phase == TagRound.Phase.RUSH and team >= 0 and team < _last_zones.size():
-		return _zones[_last_zones[team]]
-	return state.tag_pos
+					min_dist = MIN_ANCHOR_DIST
+		return [anchor, min_dist]
+	if state.phase == TagRound.Phase.RUSH or state.phase == TagRound.Phase.PREROUND:
+		for pid: int in positions:
+			if pid != id and teams.get(pid, -1) == team and alive.get(pid, false):
+				return [positions[pid], MIN_ANCHOR_DIST]
+		if team >= 0 and team < _last_zones.size():
+			return [_zones[_last_zones[team]], MIN_ANCHOR_DIST]
+	return [state.tag_pos, MIN_ANCHOR_DIST]
+
+
+## Ring number `r` round `center`: the centre itself for 0, else 6 * r points at r * step metres.
+func _ring_points(center: Vector3, r: int, step: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var n: int = maxi(1, r * 6)
+	for i: int in n:
+		var a: float = TAU * i / n
+		out.append(center + Vector3(cos(a), 0.0, sin(a)) * (r * step))
+	return out
+
+
+## The floor point under `pos` if a player can stand there, else null.
+func _standable(space: PhysicsDirectSpaceState3D, pos: Vector3) -> Variant:
+	var f: Variant = floor_below(space, pos)
+	if f == null or not _is_free(space, f as Vector3):
+		return null
+	return f
 
 
 ## True if a ray from `eye` to just above `pos` meets no wall.
@@ -203,8 +248,8 @@ func _sees(space: PhysicsDirectSpaceState3D, eye: Vector3, pos: Vector3) -> bool
 
 
 func _zones_see_each_other(a: int, b: int, space: PhysicsDirectSpaceState3D) -> bool:
-	var pa: Array[Vector3] = ring(_zones[a], PROBE_COUNT)
-	var pb: Array[Vector3] = ring(_zones[b], PROBE_COUNT)
+	var pa: Array[Vector3] = ring(_zones[a], PROBE_COUNT, space)
+	var pb: Array[Vector3] = ring(_zones[b], PROBE_COUNT, space)
 	for from: Vector3 in pa:
 		for to: Vector3 in pb:
 			if _sees(space, from + Vector3(0, EYE_HEIGHT, 0), to):
@@ -214,7 +259,7 @@ func _zones_see_each_other(a: int, b: int, space: PhysicsDirectSpaceState3D) -> 
 
 ## No wall or other solid where a player would stand at pos.
 func _is_free(space: PhysicsDirectSpaceState3D, pos: Vector3) -> bool:
-	var q := PhysicsShapeQueryParameters3D.new()
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = _capsule
 	q.transform = Transform3D(Basis.IDENTITY, pos + Vector3(0, CAPSULE_HEIGHT * 0.5 + 0.075, 0))
 	q.collision_mask = Combat.MASK_WALLS

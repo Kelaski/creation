@@ -6,6 +6,7 @@ extends MoveTestBase
 ## enough apart and, for the spots at z = 70, equally far from the tag.
 const ZONES: Array[Vector3] = [Vector3(-40, 0.05, 50), Vector3(40, 0.05, 50), Vector3(-40, 0.05, 90), Vector3(40, 0.05, 90)]
 const SPOTS: Array[Vector3] = [Vector3(0, 0.05, 70), Vector3(0, 0.05, 60), Vector3(0, 0.05, 80), Vector3(0, 0.05, 65)]
+const EYE: Vector3 = Vector3(0, 1.6, 0)
 
 var _tuning: TagTuning
 var _wall: StaticBody3D
@@ -14,11 +15,19 @@ var _wall: StaticBody3D
 func _ready() -> void:
 	await _setup(60.0)
 	_tuning = TagTuning.new()
-	await _pick_in_the_open()
-	await _walls_hide_a_pair()
-	await _ring_points()
-	await _respawn_near_the_runner()
-	await _floor_ray()
+	_pick_in_the_open()
+	_too_few_zones()
+	await _add_wall()
+	_walls_hide_a_pair()
+	_picks_are_copies()
+	_ring_points()
+	_ring_on_free_floor()
+	_respawn_near_the_runner()
+	_respawn_out_of_sight()
+	_respawn_anchors()
+	await _remove_wall()
+	_respawn_all_seen()
+	_floor_ray()
 	_finish()
 
 
@@ -26,19 +35,20 @@ func _space() -> PhysicsDirectSpaceState3D:
 	return _p.get_world_3d().direct_space_state
 
 
-func _spawns() -> TagSpawns:
-	var s := TagSpawns.new(_tuning, SPOTS, ZONES)
-	s.rng.seed = 7
+func _spawns(rng_seed: int = 7) -> TagSpawns:
+	var s: TagSpawns = TagSpawns.new(_tuning, SPOTS, ZONES)
+	s.rng.seed = rng_seed
 	return s
 
 
-## A wall on the x = 0 line from z 20 to z 80: the pairs Z0-Z1, Z0-Z3 and Z2-Z1 can't see each other.
+## A wall on the x = 0 line from z 20 to z 80 (2 m thick, so its faces are at x = -1 and x = 1):
+## the pairs Z0-Z1, Z0-Z3 and Z2-Z1 can't see each other.
 func _add_wall() -> void:
 	_wall = StaticBody3D.new()
 	_wall.collision_layer = Motor.L_WALL
 	_wall.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
 	box.size = Vector3(2, 20, 60)
 	shape.shape = box
 	_wall.add_child(shape)
@@ -67,19 +77,53 @@ func _pick_in_the_open() -> void:
 	_check(ZONES[zones[0]].distance_to(ZONES[zones[1]]) >= TagSpawns.MIN_ZONE_DIST, "zones are well apart")
 
 
+## A map with fewer than two zones (or no tag spot) has no round to pick: the caller must check.
+## (pick_round also logs an error here, which is expected in this run's output.)
+func _too_few_zones() -> void:
+	var one: Array[Vector3] = [ZONES[0]]
+	var s: TagSpawns = TagSpawns.new(_tuning, SPOTS, one)
+	var r: Dictionary = s.pick_round(_space())
+	_check(r["spot"] == -1 and (r["zones"] as Array).is_empty(), "one zone: no pick, spot -1 and no zones (%s)" % [r])
+	var none: Array[Vector3] = []
+	s = TagSpawns.new(_tuning, none, ZONES)
+	r = s.pick_round(_space())
+	_check(r["spot"] == -1 and (r["zones"] as Array).is_empty(), "no tag spots: no pick either (%s)" % [r])
+
+
 func _walls_hide_a_pair() -> void:
-	await _add_wall()
 	var hidden: Array[Array] = [[0, 1], [1, 0], [0, 3], [3, 0], [2, 1], [1, 2]]
+	# Half the pairs are hidden, so one seed could pass by luck: twelve seeds can't.
+	var all_hidden: bool = true
+	var picks: Array[Array] = []
+	for rng_seed: int in range(1, 13):
+		var zones: Array = _spawns(rng_seed).pick_round(_space())["zones"]
+		picks.append(zones)
+		all_hidden = all_hidden and zones in hidden
+	_check(all_hidden, "with a wall, twelve seeds all pick a pair that can't see each other (%s)" % [picks])
 	var s: TagSpawns = _spawns()
-	var first: Array = (s.pick_round(_space())["zones"] as Array).duplicate()
-	_check(first in hidden, "with a wall, a pair that can't see each other is chosen (%s)" % [first])
-	var second: Array = (s.pick_round(_space())["zones"] as Array).duplicate()
-	_check(second in hidden, "...again the next round (%s)" % [second])
+	var first: Array = s.pick_round(_space())["zones"]
+	_check(first in hidden, "seed 7 too (%s)" % [first])
+	var second: Array = s.pick_round(_space())["zones"]
+	_check(second in hidden, "...and again the next round (%s)" % [second])
 	_check(second[0] != first[0] and second[1] != first[1], "no team gets last round's zone (%s then %s)" % [first, second])
-	# the same picks again from a fresh seed's worth of matches: still never a repeat
+	# a new match forgets the used zones and last round's: the pick is still a hidden pair
 	s.reset_match()
-	var a: Array = (s.pick_round(_space())["zones"] as Array).duplicate()
+	var a: Array = s.pick_round(_space())["zones"]
 	_check(a in hidden, "after reset_match a hidden pair again (%s)" % [a])
+
+
+## The zones pick_round hands out are the caller's to change: TagSpawns keeps its own.
+func _picks_are_copies() -> void:
+	var s: TagSpawns = _spawns()
+	var zones: Array = s.pick_round(_space())["zones"]
+	var own: Vector3 = ZONES[zones[0]]
+	zones[0] = zones[1]
+	var st: TagRound = _fresh_state(TagRound.Phase.RUSH, 0, -1)
+	var pos: Dictionary[int, Vector3] = {9: Vector3.ZERO}
+	var teams: Dictionary[int, int] = {9: 0}
+	var alive: Dictionary[int, bool] = {9: false}
+	var pt: Vector3 = s.respawn_point(9, 0, st, pos, teams, alive, _space())
+	_check(pt.distance_to(own) <= 10.0, "before a pickup with no teammates: near the team's own zone, whatever the caller did to the zones it was given (%.1f)" % pt.distance_to(own))
 
 
 func _ring_points() -> void:
@@ -98,19 +142,47 @@ func _ring_points() -> void:
 	_check(s.ring(c, 20).size() == 20, "a bigger ring still gives what was asked")
 
 
+## Given a space, ring only returns points a player can stand on. (The wall is up.)
+func _ring_on_free_floor() -> void:
+	var s: TagSpawns = _spawns()
+	var c: Vector3 = Vector3(-2.5, 0.05, 50)  # 1.5 m from the wall's west face
+	var limit: float = -1.0 - TagSpawns.CAPSULE_RADIUS  # a capsule east of this touches the wall
+	var plain_hits_wall: bool = false
+	for p: Vector3 in s.ring(c, 4):
+		plain_hits_wall = plain_hits_wall or p.x > limit
+	_check(plain_hits_wall, "setup: the plain ring has a point in the wall")
+	var pts: Array[Vector3] = s.ring(c, 4, _space())
+	_check(pts.size() == 4, "ring with a space gives the 4 points asked for (%d)" % pts.size())
+	var free: bool = true
+	var on_floor: bool = true
+	var apart: bool = true
+	for i: int in pts.size():
+		free = free and pts[i].x <= limit
+		on_floor = on_floor and absf(pts[i].y) < 0.01
+		for j: int in range(i + 1, pts.size()):
+			apart = apart and pts[i].distance_to(pts[j]) >= 1.0
+	_check(free, "...none of them in the wall (%s)" % [pts])
+	_check(on_floor, "...each on the floor")
+	_check(apart, "...all at least 1 m apart")
+	var nowhere: Array[Vector3] = s.ring(Vector3(0, -100, 0), 3, _space())
+	_check(nowhere.size() == 3, "no floor anywhere: it gives up and still returns 3 points (%d)" % nowhere.size())
+
+
 func _fresh_state(phase: TagRound.Phase, holder: int, team: int) -> TagRound:
-	var st := TagRound.new(_tuning, 60)
+	var st: TagRound = TagRound.new(_tuning, 60)
 	st.phase = phase
 	st.holder = holder
 	st.holding_team = team
 	return st
 
 
+## True if nothing stands between `eye_from` and a point 1 m above `pos`.
 func _clear(pos: Vector3, eye_from: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(eye_from, pos + Vector3(0, 1.0, 0), Combat.MASK_WALLS)
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye_from, pos + Vector3(0, 1.0, 0), Combat.MASK_WALLS)
 	return _space().intersect_ray(q).is_empty()
 
 
+## (The wall is up.)
 func _respawn_near_the_runner() -> void:
 	var s: TagSpawns = _spawns()
 	# runner id 1 (team 0) west of the wall, hunters 3 (and respawning 4) on team 1 to the east
@@ -120,24 +192,73 @@ func _respawn_near_the_runner() -> void:
 	var st: TagRound = _fresh_state(TagRound.Phase.HELD, 1, 0)
 	var pt: Vector3 = s.respawn_point(2, 0, st, pos, teams, alive, _space())
 	_check(pt.distance_to(pos[1]) <= 20.0, "runner's teammate lands within 20 m of the runner (%.1f)" % pt.distance_to(pos[1]))
-	_check(not _clear(pt, pos[3] + Vector3(0, 1.6, 0)), "...out of the enemy's sight")
+	_check(not _clear(pt, pos[3] + EYE), "...out of the enemy's sight")
 	_check(absf(pt.y) < 0.1, "...on the floor (y %.2f)" % pt.y)
 	# hunters respawn near the hunter nearest the runner
 	var ph: Vector3 = s.respawn_point(4, 1, st, pos, teams, alive, _space())
 	_check(ph.distance_to(pos[3]) <= 20.0, "a hunter lands within 20 m of the nearest hunter (%.1f)" % ph.distance_to(pos[3]))
-	_check(not _clear(ph, pos[1] + Vector3(0, 1.6, 0)), "...out of the runner's sight")
-	# no wall, enemy in the open: everyone is seen, a point near the anchor comes back anyway
-	await _remove_wall()
-	var pos2: Dictionary[int, Vector3] = {1: Vector3(-15, 0.05, 60), 2: Vector3(-30, 0.05, 60), 3: Vector3(-15, 0.05, 75)}
-	var teams2: Dictionary[int, int] = {1: 0, 2: 0, 3: 1}
-	var alive2: Dictionary[int, bool] = {1: true, 2: false, 3: true}
-	var pa: Vector3 = s.respawn_point(2, 0, st, pos2, teams2, alive2, _space())
-	_check(pa.distance_to(pos2[1]) <= 20.0, "all seen: still a point near the runner (%.1f)" % pa.distance_to(pos2[1]))
-	# nothing held, no teammates: the tag's spot... falls back to the anchor's floor
-	var st2: TagRound = _fresh_state(TagRound.Phase.DROPPED, 0, 0)
-	st2.tag_pos = Vector3(-15, 0.05, 60)
-	var pd: Vector3 = s.respawn_point(2, 0, st2, {2: pos2[2]}, {2: 0}, {2: false}, _space())
-	_check(pd.distance_to(st2.tag_pos) <= 20.0, "no holder, no teammates: near the tag (%.1f)" % pd.distance_to(st2.tag_pos))
+	_check(not _clear(ph, pos[1] + EYE), "...out of the runner's sight")
+	# the last hunter, with nobody to respawn beside: well away from the runner, behind cover
+	var alone: Dictionary[int, bool] = {1: true, 2: false, 3: false, 4: false}
+	var pl: Vector3 = s.respawn_point(4, 1, st, pos, teams, alone, _space())
+	_check(pl.distance_to(pos[1]) >= 24.9, "a hunter with no living teammate lands at least 25 m from the runner (%.1f)" % pl.distance_to(pos[1]))
+	_check(not _clear(pl, pos[1] + EYE), "...and out of the runner's sight")
+
+
+## The filter itself: points an enemy sees, or is close to, lose to hidden ones. (The wall is up.)
+func _respawn_out_of_sight() -> void:
+	var s: TagSpawns = _spawns()
+	var teams: Dictionary[int, int] = {1: 0, 2: 0, 3: 1}
+	var alive: Dictionary[int, bool] = {1: true, 2: false, 3: true}
+	var st: TagRound = _fresh_state(TagRound.Phase.HELD, 1, 0)
+	# The runner stands just north of the wall's end; the enemy, east of the wall, sees round it.
+	# 3 m from the runner, the point farthest from the enemy is one it sees.
+	var pos: Dictionary[int, Vector3] = {1: Vector3(-6, 0.05, 88), 2: Vector3(-30, 0.05, 60), 3: Vector3(20, 0.05, 60)}
+	var in_sight: Vector3 = Vector3(-7.5, 0.0, 90.6)
+	var pt: Vector3 = s.respawn_point(2, 0, st, pos, teams, alive, _space())
+	_check(_clear(in_sight, pos[3] + EYE) and in_sight.distance_to(pos[3]) > pt.distance_to(pos[3]), "setup: a point as near the runner and farther from the enemy is in the enemy's sight")
+	_check(not _clear(pt, pos[3] + EYE), "the pick is hidden from the enemy instead (%s)" % [pt])
+	_check(pt.distance_to(pos[1]) <= 6.0, "...and still beside the runner (%.1f)" % pt.distance_to(pos[1]))
+	# An enemy 7 m from the runner, the wall between them: every point 3 m from the runner is
+	# hidden, but within 12 m of the enemy, so none of them will do.
+	var close: Dictionary[int, Vector3] = {1: Vector3(-3, 0.05, 60), 2: Vector3(-30, 0.05, 60), 3: Vector3(4, 0.05, 60)}
+	var pn: Vector3 = s.respawn_point(2, 0, st, close, teams, alive, _space())
+	_check(pn.distance_to(close[3]) >= TagSpawns.SEEN_NEAR, "an enemy behind a wall still rules out points within 12 m of it (%.1f)" % pn.distance_to(close[3]))
+	_check(not _clear(pn, close[3] + EYE), "...the pick is out of its sight")
+	_check(pn.distance_to(close[1]) <= 9.0, "...and near the runner (%.1f)" % pn.distance_to(close[1]))
+
+
+## Who a respawn is near when nobody holds the tag.
+func _respawn_anchors() -> void:
+	var s: TagSpawns = _spawns()
+	var tag: Vector3 = Vector3(-15, 0.05, 60)
+	var pos: Dictionary[int, Vector3] = {2: Vector3(-30, 0.05, 60), 5: Vector3(-60, 0.05, 80)}
+	var teams: Dictionary[int, int] = {2: 0, 5: 0}
+	var alive: Dictionary[int, bool] = {2: false, 5: true}
+	var dropped: TagRound = _fresh_state(TagRound.Phase.DROPPED, 0, 0)
+	dropped.tag_pos = tag
+	var pd: Vector3 = s.respawn_point(2, 0, dropped, pos, teams, alive, _space())
+	_check(pd.distance_to(tag) <= 10.0, "tag dropped: near the tag, not the living teammate (%.1f from the tag)" % pd.distance_to(tag))
+	var rush: TagRound = _fresh_state(TagRound.Phase.RUSH, 0, -1)
+	rush.tag_pos = tag
+	var pr: Vector3 = s.respawn_point(2, 0, rush, pos, teams, alive, _space())
+	_check(pr.distance_to(pos[5]) <= 10.0, "before a pickup: near a living teammate (%.1f)" % pr.distance_to(pos[5]))
+	var nobody: Dictionary[int, bool] = {2: false, 5: false}
+	var pt: Vector3 = s.respawn_point(2, 0, dropped, pos, teams, nobody, _space())
+	_check(pt.distance_to(tag) <= 10.0, "tag dropped, no teammates: near the tag (%.1f)" % pt.distance_to(tag))
+
+
+## No wall, an enemy in the open: every point is seen, so the one farthest from the enemy.
+func _respawn_all_seen() -> void:
+	var s: TagSpawns = _spawns()
+	var pos: Dictionary[int, Vector3] = {1: Vector3(40, 0.05, 70), 2: Vector3(60, 0.05, 60), 3: Vector3(40, 0.05, 85)}
+	var teams: Dictionary[int, int] = {1: 0, 2: 0, 3: 1}
+	var alive: Dictionary[int, bool] = {1: true, 2: false, 3: true}
+	var st: TagRound = _fresh_state(TagRound.Phase.HELD, 1, 0)
+	var pa: Vector3 = s.respawn_point(2, 0, st, pos, teams, alive, _space())
+	_check(_clear(pa, pos[3] + EYE), "setup: with no cover the enemy sees the pick")
+	_check(pa.distance_to(pos[1]) <= 30.5, "all seen: still a point round the runner (%.1f)" % pa.distance_to(pos[1]))
+	_check(pa.distance_to(pos[3]) >= 40.0, "...the one farthest from the enemy (%.1f)" % pa.distance_to(pos[3]))
 
 
 func _floor_ray() -> void:
