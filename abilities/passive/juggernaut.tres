@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="JuggernautAbility" format=3 uid="uid://dnlisad7o7lor"]
+
+[ext_resource type="Script" uid="uid://d20yxj847scq4" path="res://abilities/passive/juggernaut.gd" id="1_sfm8v"]
+
+[resource]
+script = ExtResource("1_sfm8v")
+display_name = "Juggernaut"

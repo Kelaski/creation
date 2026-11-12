@@ -42,10 +42,11 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 		var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(pos, c, Combat.MASK_WALLS)).is_empty():
 			continue
+		var shielded: bool = _c.bubble_up(id)  # asked before the hit: one that breaks the Bubble still pushes nothing
 		if _c.rules.team_of(id) != team:
 			var mult: float = p.slots.passive.blast_mult() if p.slots.passive != null else 1.0
 			_c.hurt(id, shooter, w.dmg * mult, false, "gl")
-		if _c.is_alive(p):
+		if not shielded and _c.is_alive(p):
 			var away: Vector3 = (c - pos).normalized() if c.distance_to(pos) > 0.05 else Vector3.UP
 			_c._ev_pushed.rpc(id, away * w.knockback_speed + Vector3.UP * w.knockback_lift, at, gid)
 

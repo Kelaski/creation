@@ -16,6 +16,7 @@ const STATE_PROPS: PackedStringArray = [
 	"grapple_state", "grapple_point", "grapple_t", "hook_pos", "hook_dir", "hook_dist", "rope_len",
 	"phasing", "floor_phase", "crouch_tap_age", "phase_stuck",
 	"pull_t", "pull_from", "pull_to", "pull_time", "pull_key",
+	"bubble_t", "bubble_break_key",
 ]
 
 @export var active: Ability
@@ -42,12 +43,16 @@ var pull_from: Vector3 = Vector3.ZERO
 var pull_to: Vector3 = Vector3.ZERO
 var pull_time: float = 0.5  ## length of the current pull
 var pull_key: String = ""  ## which pull request was started ("puller@tick")
+var bubble_t: float = 0.0  ## Bubble: time left (the shield's health is the host's, in Combat)
+var bubble_break_key: String = ""  ## the last Bubble break request applied
 
 ## Set by Player before each tick (abilities that make requests use it). Not state.
 var current_tick: int = 0
 ## Host: the latest Magnet pull asked of this player. Not rewound on purpose: a replay from before
 ## its tick has to find it again and start it on the same tick.
 var _pull_request: Dictionary = {}
+## Host: the latest Bubble break asked of this player ({key, tick}); not rewound, for the same reason.
+var _bubble_break: Dictionary = {}
 
 
 ## Back to nothing running and nothing cooling down (spawning, respawning, tests). pull_key and
@@ -73,6 +78,7 @@ func reset_state() -> void:
 	pull_from = Vector3.ZERO
 	pull_to = Vector3.ZERO
 	pull_time = 0.5
+	bubble_t = 0.0
 
 
 ## Respawning on `tick`: a pull asked for on or before it belonged to the life that ended, so it
@@ -84,6 +90,7 @@ func skip_pulls_until(tick: int) -> void:
 
 ## Runs every tick between Motor.begin_tick and Motor.finish_tick.
 func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
+	_apply_bubble_break()
 	active_cd = maxf(0.0, active_cd - delta)
 	active_time = maxf(0.0, active_time - delta)
 	crouch_tap_age += delta
@@ -108,6 +115,24 @@ func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 ## names the request ("puller@tick"), so the puller's replays repeat it instead of adding more.
 func request_pull(key: String, tick: int, to: Vector3, time: float) -> void:
 	_pull_request = {"key": key, "tick": tick, "to": to, "time": maxf(time, 0.01)}
+
+
+## Bubble (host, Combat): this player's Bubble broke on `tick`. `key` names the break, so asking
+## again changes nothing.
+func request_bubble_break(key: String, tick: int) -> void:
+	_bubble_break = {"key": key, "tick": tick}
+
+
+## Applies a requested break on its tick (once, even across replays): the bubble ends and its
+## cooldown starts.
+func _apply_bubble_break() -> void:
+	if _bubble_break.is_empty() or current_tick < int(_bubble_break["tick"]) or bubble_break_key == String(_bubble_break["key"]):
+		return
+	bubble_break_key = _bubble_break["key"]
+	if bubble_t > 0.0:
+		bubble_t = 0.0
+		if active is BubbleAbility:
+			active_cd = (active as BubbleAbility).cd
 
 
 func _start_pull(motor: Motor, to: Vector3, time: float) -> void:

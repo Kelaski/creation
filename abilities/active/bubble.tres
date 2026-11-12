@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="BubbleAbility" format=3 uid="uid://bqnvlylkgcd8n"]
+
+[ext_resource type="Script" uid="uid://cci2yehwseqyt" path="res://abilities/active/bubble.gd" id="1_h5r2h"]
+
+[resource]
+script = ExtResource("1_h5r2h")
+display_name = "Bubble"
+is_active = true
+cd = 10.0

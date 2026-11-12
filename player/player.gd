@@ -46,6 +46,7 @@ func _ready() -> void:
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
+	events.bubble_changed.connect(visuals.set_bubble)
 	events.died.connect(visuals.set_dead.bind(true))
 	events.respawned.connect(visuals.set_dead.bind(false))
 	configure_rollback()

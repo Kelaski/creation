@@ -11,6 +11,7 @@ var _crouched: bool = false
 var _squash: float = 0.0
 var _local: bool = false
 var _dead: bool = false
+var _bubble: MeshInstance3D
 
 
 func setup(local: bool) -> void:
@@ -22,6 +23,24 @@ func setup(local: bool) -> void:
 func set_dead(dead: bool) -> void:
 	_dead = dead
 	visible = not _local and not _dead
+
+
+## PlayerEvents bubble_changed: a translucent sphere round the body (placeholder).
+func set_bubble(up: bool) -> void:
+	if _bubble == null:
+		_bubble = MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 1.1
+		mesh.height = 2.2
+		_bubble.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.4, 0.75, 1.0, 0.3)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_bubble.material_override = mat
+		_bubble.position = Vector3(0, 0.9, 0)
+		add_child(_bubble)
+	_bubble.visible = up
 
 
 func set_crouched(crouching: bool) -> void:

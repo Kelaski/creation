@@ -8,6 +8,9 @@ const SHOOTER_POS: Vector3 = Vector3(50, 0.05, 80)
 const PARK: Vector3 = Vector3(-80, 0.05, 80)  ## out of every line of fire
 const FAR_SPAWN: Vector3 = Vector3(-60, 0.05, -60)
 const NEAR_SPAWN: Vector3 = Vector3(52, 0.05, 78)
+const JUGGERNAUT: String = "res://abilities/passive/juggernaut.tres"
+const SHARPSHOOTER: String = "res://abilities/passive/sharpshooter.tres"
+const BUBBLE: String = "res://abilities/active/bubble.tres"
 
 var _combat: Combat
 var _players: Array[Player] = []
@@ -39,6 +42,10 @@ func _ready() -> void:
 	await _replayed_shot_counts_once()
 	await _predicted_shot_claims_nothing()
 	await _joiner_health_sync()
+	await _juggernaut_max_hp()
+	await _sharpshooter_headshot()
+	await _bubble_soaks_then_breaks()
+	await _bubble_times_out()
 	_finish()
 
 
@@ -448,3 +455,93 @@ func _joiner_health_sync() -> void:
 	_check(_id(late) == late_id and is_equal_approx(late.health.hp, 12.0), "health sync before spawning applies on register (%.1f)" % late.health.hp)
 	await _park(v)
 	await _park(late)
+
+
+
+
+# ---- Task 11: health and damage perks
+
+## Gives a player abilities and puts them back at full health (max health may change).
+func _give(p: Player, active_path: String, passive_path: String) -> void:
+	p.slots.active = load(active_path) as Ability if active_path != "" else null
+	p.slots.passive = load(passive_path) as Ability if passive_path != "" else null
+	p.slots.reset_state()
+	_combat.register(p)
+
+
+func _juggernaut_max_hp() -> void:
+	var v: Player = await _new_victim(10.0)
+	_give(v, "", JUGGERNAUT)
+	var want: float = Weapons.max_hp(v.weapon.weapon_id) + 25.0
+	_check(is_equal_approx(_combat.max_hp_of(v), want), "Juggernaut: max health = weapon's + 25 (%.1f)" % _combat.max_hp_of(v))
+	_check(is_equal_approx(_hp(v), want) and is_equal_approx(v.health.max_hp, want), "...and it spawns with it (hp %.1f, Health max %.1f)" % [_hp(v), v.health.max_hp])
+	_give(v, "", "")
+	await _park(v)
+
+
+func _sharpshooter_headshot() -> void:
+	_p.slots.passive = load(SHARPSHOOTER) as Ability
+	_equip("ar")
+	var v: Player = await _new_victim(10.0)
+	_aim(10.0, 1.6)
+	_confirms.clear()
+	await _fire()
+	var ar: RifleStats = Weapons.of("ar") as RifleStats
+	_check(is_equal_approx(_hp(v), 100.0 - ar.head * 1.2), "Sharpshooter AR headshot does 25 x 1.2 (hp %.1f)" % _hp(v))
+	_check(not _confirms.is_empty() and _confirms[0][2] and is_equal_approx(_confirms[0][1], ar.head * 1.2), "hit_confirmed carries the multiplied head damage")
+	_p.slots.passive = null
+	await _park(v)
+
+
+## One AR body shot at 10 m, with time to fire again after.
+func _body_shot() -> void:
+	_equip("ar")
+	_aim(10.0, 1.0)
+	await _fire()
+	await _frames(15)
+
+
+func _use_bubble(v: Player) -> void:
+	v.input.ability_pressed = true
+	await _frame()
+	v.input.ability_pressed = false
+	await _frame()  # the host's tick after the use sees it
+
+
+func _bubble_soaks_then_breaks() -> void:
+	var v: Player = await _new_victim(10.0)
+	_give(v, BUBBLE, "")
+	await _use_bubble(v)
+	var b: BubbleAbility = v.slots.active as BubbleAbility
+	_check(v.slots.bubble_t > b.time - 0.2, "using Bubble starts it (%.2f s left)" % v.slots.bubble_t)
+	_confirms.clear()
+	await _body_shot()
+	_check(is_equal_approx(_hp(v), 100.0), "a hit the Bubble soaks takes no health (hp %.1f)" % _hp(v))
+	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 0.0), "...but the shooter still gets hit_confirmed, with 0 (%s)" % [_confirms])
+	await _body_shot()
+	_check(is_equal_approx(_hp(v), 100.0) and v.slots.bubble_t > 0.0, "40 of its 50 absorbed, still up (hp %.1f)" % _hp(v))
+	await _body_shot()
+	_check(is_equal_approx(_hp(v), 90.0), "the hit that breaks it lets the rest through: 10 of 20 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(v.slots.bubble_t, 0.0), "a break reaches the player's own state (%.2f)" % v.slots.bubble_t)
+	_check(v.slots.active_cd > b.cd - 1.0 and v.slots.active_cd <= b.cd, "...and the cooldown starts then (%.2f of %.0f)" % [v.slots.active_cd, b.cd])
+	await _body_shot()
+	_check(is_equal_approx(_hp(v), 70.0), "after the break hits do full damage (hp %.1f)" % _hp(v))
+	var uses: int = v.slots.active_use_count
+	await _use_bubble(v)
+	_check(v.slots.active_use_count == uses and is_equal_approx(v.slots.bubble_t, 0.0), "can't use it again during the cooldown")
+	_give(v, "", "")
+	await _park(v)
+
+
+func _bubble_times_out() -> void:
+	var v: Player = await _new_victim(10.0)
+	_give(v, BUBBLE, "")
+	var b: BubbleAbility = v.slots.active as BubbleAbility
+	await _use_bubble(v)
+	await _frames(roundi((b.time + 0.3) * 60.0))
+	_check(is_equal_approx(v.slots.bubble_t, 0.0), "Bubble lasts `time` (%.2f s left)" % v.slots.bubble_t)
+	_check(v.slots.active_cd > b.cd - 1.0, "its cooldown starts when it ends (%.2f)" % v.slots.active_cd)
+	await _body_shot()
+	_check(is_equal_approx(_hp(v), 80.0), "an expired Bubble soaks nothing (hp %.1f)" % _hp(v))
+	_give(v, "", "")
+	await _park(v)

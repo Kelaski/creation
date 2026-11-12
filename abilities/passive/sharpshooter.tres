@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="SharpshooterAbility" format=3 uid="uid://bbjktuiguabuh"]
+
+[ext_resource type="Script" uid="uid://481ferbscnal" path="res://abilities/passive/sharpshooter.gd" id="1_4fwbn"]
+
+[resource]
+script = ExtResource("1_4fwbn")
+display_name = "Sharpshooter"

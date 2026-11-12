@@ -46,6 +46,7 @@ const HEAL_SEND_TICKS: int = 6
 const RESPAWN_LEAD: int = 12
 const SEEN_KEEP_TICKS: int = 128  ## how long a (player, tick) shot key is remembered
 const THROWN_START_UP: float = 1.3  ## a thrown gun leaves from this high above its victim's feet
+const BUBBLE_LATENCY: float = 0.1  ## s added to a Bubble on the host, for shots already on their way (TagRush)
 
 ## Where players respawn: the Marker3D children of this node.
 @export var spawn_root: Node3D
@@ -69,6 +70,8 @@ var _kills: Dictionary[int, int] = {}  ## kills this life (regen_delay)
 var _kill_heals: Dictionary[int, Array] = {}  ## id -> [[start time, hp still to give], ...]
 var _thrown: Dictionary[int, Array] = {}  ## shooter -> [hits left, until]
 var _dead: Dictionary[int, Dictionary] = {}  ## id -> {"respawn_tick", "sent"}
+var _bubble: Dictionary[int, Array] = {}  ## id -> [host time it ends, shield health left]
+var _bubble_uses: Dictionary[int, int] = {}  ## id -> Bubble uses seen so far (a rise is a new bubble)
 var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
 var _heal_dirty: Dictionary[int, bool] = {}
 var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
@@ -100,8 +103,9 @@ func register(p: Player) -> void:
 	_players[id] = p
 	var m: float = max_hp_of(p)
 	_hp[id] = m
-	for d: Dictionary in [_last_hit, _kills, _kill_heals, _dead, _heal_dirty]:
+	for d: Dictionary in [_last_hit, _kills, _kill_heals, _dead, _heal_dirty, _bubble]:
 		d.erase(id)
+	_bubble_uses[id] = p.slots.active_use_count
 	p.health.apply(m, m)
 	if _pending_health.has(id):  # the host told us this player's health before it spawned here
 		var s: Array = _pending_health[id]
@@ -124,7 +128,7 @@ func unregister(p: Player) -> void:
 	var id: int = id_of(p)
 	if _players.get(id) == p:
 		_players.erase(id)
-		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _heal_dirty, _heal_sent]:
+		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _heal_dirty, _heal_sent, _bubble, _bubble_uses]:
 			d.erase(id)
 		_hazards.forget(id)
 
@@ -347,9 +351,36 @@ func _hurt_one(v: Player, victim: int, attacker: int, amount: float, head: bool,
 		_kill(victim, attacker, weapon, head)
 
 
-## What's left of a hit after the victim's Bubble has taken its share (the Bubble comes later).
-func _soak(_victim: int, amount: float) -> float:
-	return amount
+## True while this player's Bubble is up on the host (it stops pushes and soaks hits).
+func bubble_up(id: int) -> bool:
+	return _bubble.has(id) and float(_bubble[id][0]) > _time
+
+
+## What's left of a hit after the victim's Bubble has taken its share (TagRush _soak). Using it
+## up breaks the Bubble: the victim's own state hears of it as a request for this tick.
+func _soak(victim: int, amount: float) -> float:
+	if not bubble_up(victim):
+		return amount
+	var taken: float = minf(float(_bubble[victim][1]), amount)
+	var left: float = float(_bubble[victim][1]) - taken
+	_bubble[victim][1] = left
+	if left <= 0.0:
+		_bubble.erase(victim)
+		_ev_bubble_broke.rpc(victim, now_tick.call())
+	return amount - taken
+
+
+## The host's tick has just simulated everyone: a Bubble use that wasn't there before starts that
+## player's shield (once per use, however often the tick was replayed).
+func _start_bubbles() -> void:
+	for id: int in _players:
+		var p: Player = _players[id]
+		var n: int = p.slots.active_use_count
+		var seen: int = _bubble_uses.get(id, n)
+		_bubble_uses[id] = n
+		var b: BubbleAbility = p.slots.active as BubbleAbility
+		if b != null and n > seen and is_alive(p):
+			_bubble[id] = [_time + b.time + BUBBLE_LATENCY, b.health]
 
 
 func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
@@ -360,6 +391,7 @@ func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
 	_kill_heals.erase(victim)
 	_kills.erase(victim)
 	_heal_dirty.erase(victim)
+	_bubble.erase(victim)
 	_hazards.forget(victim)
 	rules.on_kill(victim, killer)
 	var k: Player = _players.get(killer)
@@ -403,6 +435,7 @@ func host_tick(delta: float, tick: int) -> void:
 	for key: String in _seen.keys():
 		if _seen[key] < tick - SEEN_KEEP_TICKS:
 			_seen.erase(key)
+	_start_bubbles()
 	_tick_respawns(tick)
 	_tick_kill_heals(delta)
 	_hazards.tick_stuck(delta)
@@ -557,6 +590,14 @@ func _ev_pushed(id: int, vel: Vector3, tick: int, gid: int) -> void:
 	var p: Player = _players.get(id)
 	if p != null:
 		p.motor.request_push("push@%d@%d" % [gid, id], tick, vel)
+
+
+## A player's Bubble broke on `tick`: their (rewound) state ends it and starts the cooldown there.
+@rpc("authority", "call_local", "reliable")
+func _ev_bubble_broke(id: int, tick: int) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.slots.request_bubble_break("bubble@%d" % tick, tick)
 
 
 @rpc("authority", "call_local", "reliable")

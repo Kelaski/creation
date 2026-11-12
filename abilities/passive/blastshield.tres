@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="BlastShieldAbility" format=3 uid="uid://b8xfurhn7m5pi"]
+
+[ext_resource type="Script" uid="uid://bu4m2tmcp6mb8" path="res://abilities/passive/blastshield.gd" id="1_tuk0t"]
+
+[resource]
+script = ExtResource("1_tuk0t")
+display_name = "Blast Shield"

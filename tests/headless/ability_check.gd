@@ -13,6 +13,7 @@ const GRAPPLE: String = "res://abilities/active/grapple.tres"
 const WARP: String = "res://abilities/active/warp.tres"
 const MAGNET: String = "res://abilities/active/magnet.tres"
 const PHANTOM: String = "res://abilities/active/phantom.tres"
+const BUBBLE: String = "res://abilities/active/bubble.tres"
 
 var _mate: Player  ## a second player, for Magnet
 
@@ -36,6 +37,8 @@ func _ready() -> void:
 	await _magnet_pulls_teammate()
 	await _replay_through_phantom_matches()
 	await _magnet_pull_survives_replays()
+	await _bubble_lasts_then_cools()
+	await _bubble_break_request_once()
 	_finish()
 
 
@@ -371,3 +374,57 @@ func _magnet_pull_survives_replays() -> void:
 		worst = maxf(worst, mate.global_position.distance_to(first[i]))
 	_check(worst < 0.0001, "replaying the press again pulls once, the same way (%.4f m)" % worst)
 	mate.queue_free()
+
+
+
+
+# ---- Task 11: Bubble's own state (the soak is Combat's; see combat_check)
+
+func _bubble_lasts_then_cools() -> void:
+	_equip(BUBBLE, "")
+	var b: BubbleAbility = _p.slots.active as BubbleAbility
+	await _place(Vector3(0, 0.05, 0))
+	await _use_ability(Vector2.ZERO, 0.0)
+	_check(_p.slots.active_use_count == 1 and absf(_p.slots.bubble_t - b.time) < 0.05, "Bubble starts for `time` (%.2f of %.1f)" % [_p.slots.bubble_t, b.time])
+	await _use_ability(Vector2.ZERO, 0.0)
+	_check(_p.slots.active_use_count == 1, "pressing again while it's up does nothing")
+	for i: int in roundi(b.time * 60.0) + 5:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.slots.bubble_t == 0.0, "it ends after `time`")
+	_check(absf(_p.slots.active_cd - b.cd) < 0.2, "the cooldown starts when it ends (%.2f of %.1f)" % [_p.slots.active_cd, b.cd])
+
+
+## A break the host asks for is applied on its tick, once, in a replay from before it too.
+func _bubble_break_request_once() -> void:
+	_equip(BUBBLE, "")
+	var b: BubbleAbility = _p.slots.active as BubbleAbility
+	await _place(Vector3(0, 0.05, 0))
+	await _use_ability(Vector2.ZERO, 0.0)
+	for i: int in 10:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	var before: Dictionary = _snapshot()
+	var from_tick: int = _tick
+	_p.slots.request_bubble_break("break@test", _tick + 3)
+	var first: Array[float] = []
+	for i: int in 8:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		first.append(_p.slots.bubble_t)
+	_check(first[1] > 0.0 and first[2] == 0.0, "the break lands on its own tick (%s)" % [first])
+	_check(absf(_p.slots.active_cd - b.cd) < 0.3, "...and starts the cooldown (%.2f)" % _p.slots.active_cd)
+	_restore(before)
+	_tick = from_tick
+	var again: Array[float] = []
+	var cds: Array[float] = []
+	for i: int in 8:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		again.append(_p.slots.bubble_t)
+		cds.append(_p.slots.active_cd)
+	_check(again == first, "a replay from before the break breaks it on the same tick (%s)" % [again])
+	var cd_ok: bool = true
+	for i: int in range(2, 8):
+		cd_ok = cd_ok and cds[i] < b.cd and cds[i] > b.cd - 0.2
+	_check(cd_ok, "...and the cooldown isn't started twice (%s)" % [cds])

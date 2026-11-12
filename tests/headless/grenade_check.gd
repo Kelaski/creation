@@ -6,6 +6,8 @@ extends MoveTestBase
 
 const SHOOTER_POS: Vector3 = Vector3(50, 0.05, 80)
 const PARK: Vector3 = Vector3(-80, 0.05, 80)  ## out of every blast's reach
+const BLASTSHIELD: String = "res://abilities/passive/blastshield.tres"
+const BUBBLE: String = "res://abilities/active/bubble.tres"
 
 var _combat: Combat
 var _proj: Projectiles
@@ -41,6 +43,8 @@ func _ready() -> void:
 	await _push_survives_replay_once()
 	await _self_kills_give_nothing()
 	await _thrown_gun()
+	await _blast_shield_halves_damage()
+	await _bubble_blocks_pushes()
 	_finish()
 
 
@@ -379,3 +383,41 @@ func _thrown_gun() -> void:
 		await _frames(10)
 	_check(is_equal_approx(_hp(target), 100.0 - bat.thrown_damage), "a second thrown hit counts, a third doesn't (hp %.1f)" % _hp(target))
 	await _park(target)
+
+
+
+
+# ---- Task 11: Blast Shield and Bubble
+
+func _blast_shield_halves_damage() -> void:
+	var v: Player = await _new_player(SHOOTER_POS + Vector3(1.5, 0, 0))
+	await _put(_p, PARK)
+	v.slots.passive = load(BLASTSHIELD) as Ability
+	await _frame()
+	_combat.blast(110, 1, SHOOTER_POS + Vector3(0, 0.6, 0))
+	_check(is_equal_approx(_hp(v), 100.0 - _gl.dmg * 0.5), "Blast Shield takes blast_mult x grenade damage (hp %.1f of %.1f)" % [_hp(v), 100.0 - _gl.dmg * 0.5])
+	v.slots.passive = null
+	await _park(v)
+	await _put(_p, SHOOTER_POS)
+
+
+func _bubble_blocks_pushes() -> void:
+	var v: Player = await _new_player(SHOOTER_POS + Vector3(1.5, 0, 0))
+	await _put(_p, PARK)
+	v.slots.active = load(BUBBLE) as Ability
+	v.slots.reset_state()
+	var only: Array[Player] = [v]
+	v.input.ability_pressed = true
+	await _frame(only)
+	v.input.ability_pressed = false
+	await _frame(only)
+	_check(v.slots.bubble_t > 0.0, "Bubble is up")
+	_combat.blast(111, 1, SHOOTER_POS + Vector3(0, 0.6, 0))
+	await _frame(only)
+	var left: float = 100.0 - maxf(0.0, _gl.dmg - (v.slots.active as BubbleAbility).health)
+	_check(is_equal_approx(_hp(v), left), "the Bubble soaks the blast first (hp %.1f of %.1f)" % [_hp(v), left])
+	_check(_not_pushed(v), "...and blocks the push (%s)" % v.velocity)
+	v.slots.active = null
+	v.slots.reset_state()
+	await _park(v)
+	await _put(_p, SHOOTER_POS)

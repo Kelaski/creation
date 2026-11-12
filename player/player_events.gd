@@ -19,6 +19,7 @@ signal ability_used(slot: int, ability: Ability)
 signal grapple_changed(state: int)  ## AbilitySlots.GrappleState
 signal fired(weapon_id: String)  ## a shot or a bat swing
 signal reloaded  ## a reload (or one round of a round-by-round reload) started
+signal bubble_changed(up: bool)  ## Bubble started or ended (a break too)
 signal died
 signal respawned
 
@@ -35,6 +36,7 @@ var _sliding: bool = false
 var _wallrunning: bool = false
 var _crouching: bool = false
 var _grapple: int = AbilitySlots.GrappleState.NONE
+var _bubble_up: bool = false
 var _weapon: PlayerWeapon
 var _shot_count: int = 0
 var _reload_count: int = 0
@@ -64,6 +66,7 @@ func bind(motor: Motor, slots: AbilitySlots, weapon: PlayerWeapon = null, life: 
 	_wallrunning = motor.wallrunning
 	_crouching = motor.crouching
 	_grapple = slots.grapple_state
+	_bubble_up = slots.bubble_t > 0.0
 
 
 func _process(_delta: float) -> void:
@@ -107,6 +110,9 @@ func poll() -> void:
 	if _slots.grapple_state != _grapple:
 		_grapple = _slots.grapple_state
 		grapple_changed.emit(_grapple)
+	if (_slots.bubble_t > 0.0) != _bubble_up:
+		_bubble_up = _slots.bubble_t > 0.0
+		bubble_changed.emit(_bubble_up)
 	if _weapon != null:
 		if _weapon.shot_count > _shot_count:
 			fired.emit(_weapon.weapon_id)
