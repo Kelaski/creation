@@ -22,6 +22,8 @@ Click in a window to capture the mouse; Esc releases it. The test map is the sam
 - Editor: open `maps/net_test.tscn`, select the root `NetTest` node, set **Test Weapon**, **Test Active** and
   **Test Passive** in the Inspector, then F6. (`--teams=2` is command line only.)
 
+Left out, the flags default to: weapon `ar`, active `warp`, no passive, free-for-all.
+
 **Known differences, already decided**
 - Placeholder models and synth sounds (TagRush's `Sfx` code, copied); real ones come later.
 - No tag mode yet: free-for-all rules (a kill just kills). Tag mode is its own pass.
@@ -57,6 +59,8 @@ Click in a window to capture the mouse; Esc releases it. The test map is the sam
 
 ## Abilities with combat effects
 
+The movement-only abilities (warp, rocket_jump, aerodynamic, double_jump, moonwalker, unstoppable, wallhugger, and grapple's swing) were checked in the movement feel check (`docs/notes/2026-movement-feel-check.md`); only their combat interactions are listed here.
+
 | Ability | Same as TagRush? | Notes |
 |---|---|---|
 | Juggernaut | | |
@@ -73,6 +77,11 @@ Click in a window to capture the mouse; Esc releases it. The test map is the sam
 | Grapple yank (and it ends the victim's slide) | | |
 | Magnet against a Bubble (refused) | | |
 | Phantom stuck damage | | |
+
+## Joined player
+
+| Item | Same as TagRush? | Notes |
+|---|---|---|
 | Playing as the joined (second) player at normal ping | | |
 
 ## Automated results (2026-11-12)
@@ -86,9 +95,9 @@ Click in a window to capture the mouse; Esc releases it. The test map is the sam
 | Net check `combat` | PASS (1 run) |
 | Net check `combat-lag` | 1 PASS, 1 FAIL: view_tick sanity, worst 57 ticks behind (limit 24), at ticks 290-293 (the joiner's first seconds) |
 
-The two failures are intermittent (the other run of each mode passed, same code) and both sit in the
-joiner's first seconds under 150 ms and 5% loss: the known clock-sync issue above. Nothing was changed
-to chase them. `tests/headless/net_check.tscn` is the net harness, not a standalone check; it is run only through
+Both failures are intermittent (the other run of each mode passed, same code). The `combat-lag` one was at ticks 290-293, the joiner's
+first seconds under 150 ms and 5% loss (the known clock-sync issue). For the `lag` one the location was not recorded (the logs were
+overwritten by the next run); not investigated. Nothing was changed to chase them. `tests/headless/net_check.tscn` is the net harness, not a standalone check; it is run only through
 `run_net_check.sh`.
 
 ## Result
