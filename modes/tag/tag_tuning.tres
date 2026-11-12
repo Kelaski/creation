@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="TagTuning" format=3 uid="uid://c78lmkigufomv"]
+
+[ext_resource type="Script" uid="uid://dpc0mqh5bprwm" path="res://modes/tag/tag_tuning.gd" id="1_kvjfq"]
+
+[resource]
+script = ExtResource("1_kvjfq")
