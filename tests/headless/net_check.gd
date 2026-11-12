@@ -98,6 +98,8 @@ func _record(p: Player, tick: int, is_fresh: bool) -> void:
 		if _combat_mode:
 			_lines.append("AMMO %d %d" % [tick, p.weapon.ammo])
 			_lines.append("VT %d %d" % [tick, p.input.view_tick])
+		if not multiplayer.is_server():  # the joiner's clock against the host's, and the round trip
+			_lines.append("CLK %d %.5f %.4f %.5f" % [tick, NetworkTime.clock_offset, NetworkTime.remote_rtt, NetworkTime.remote_clock_offset])
 
 
 ## Host: the target's position, last result per tick.

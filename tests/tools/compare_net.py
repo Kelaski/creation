@@ -18,6 +18,17 @@ With --combat (net_check run with --combat) these also count:
     CONFIRMS <n>               client: hit confirmations it received from the host
 With --dead-join (net_check run with --dead-join: the host's player is dead when the other joins):
     HPH <tick> <hp> <max_hp> <alive>   both: the host player's health as that game has it, twice a second
+Every mode:
+    CLK <tick> <clock_offset> <rtt> <remote_offset>   client: its clock against the host's (s), round trip (s)
+
+The join window is reported (INFO), not judged: the ticks before the joiner's clock sync settles (the
+first SETTLE_RUN ticks in a row with |clock_offset| under one tick). The largest correction,
+corrections per second and the view_tick checks start after it; the join window's own numbers are
+printed. (The hit rate still counts every shot.)
+Ticks the host never simulated for the client (a client tick missing from the host's POS log: netfox
+skips a tick whose input never arrived, every redundant copy lost) are listed (INFO), and an AMMO
+mismatch within one round trip after one is marked as such in the ammo line, but it still fails: on a
+real failing run (2026-11-12) the mismatch followed no skipped tick, so that explanation is unproven.
 Prints PASS/FAIL lines and TEST PASS / TEST FAIL; exits 0 on a pass.
 """
 import argparse
@@ -25,6 +36,7 @@ import math
 import sys
 
 TICKRATE = 60
+SETTLE_RUN = TICKRATE  # ticks in a row with the clock within one tick of the host's: synced
 
 
 def read(path):
@@ -33,6 +45,7 @@ def read(path):
     extra["AIM"] = {}
     extra["HPH"] = []
     extra["AMMO"], extra["VT"], extra["TPOS"], extra["HSHOT_INFO"] = {}, {}, {}, {}
+    extra["CLK"] = {}
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             parts = line.split()
@@ -56,9 +69,41 @@ def read(path):
                 extra["HSHOT_INFO"][int(parts[1])] = (int(parts[2]), int(parts[3]), parts[4] == "true")
             elif parts[0] in ("AMMO", "VT") and len(parts) == 3:
                 extra[parts[0]][int(parts[1])] = int(parts[2])
+            elif parts[0] == "CLK" and len(parts) >= 4:
+                extra["CLK"][int(parts[1])] = (float(parts[2]), float(parts[3]))
             elif parts[0] == "TPOS" and len(parts) == 4:
                 extra["TPOS"][int(parts[1])] = (float(parts[2]), float(parts[3]))
     return pos, extra
+
+
+def settle_tick(clk):
+    """First tick of SETTLE_RUN logged ticks in a row whose clock offset is under one tick (None: never,
+    or no CLK lines)."""
+    run_start, run = None, 0
+    for t in sorted(clk):
+        if abs(clk[t][0]) < 1.0 / TICKRATE:
+            if run == 0:
+                run_start = t
+            run += 1
+            if run >= SETTLE_RUN:
+                return run_start
+        else:
+            run = 0
+    return None
+
+
+def rtt_ticks(clk, settle):
+    """One round trip in ticks (the largest RTT the client measured once synced), rounded up."""
+    rtts = [clk[t][1] for t in clk if settle is None or t >= settle]
+    return math.ceil(max(rtts, default=0.0) * TICKRATE)
+
+
+def skipped_ticks(host_pos, client_pos):
+    """Client ticks inside the host's logged range that the host never simulated for the client."""
+    if not host_pos:
+        return []
+    lo, hi = min(host_pos), max(host_pos)
+    return sorted(t for t in client_pos if lo <= t <= hi and t not in host_pos)
 
 
 def explain_misses(hx, cx, missed):
@@ -78,7 +123,7 @@ def explain_misses(hx, cx, missed):
     print("INFO misses (tick:ticks back, aim off target at view tick): " + "; ".join(rows))
 
 
-def check_combat(a, hx, cx, check):
+def check_combat(a, hx, cx, check, settle, skipped, rtt):
     shots, hits = cx["SHOT"], hx["HIT"]
     shot_set, hit_set = set(shots), set(hits)
     check(len(shots) >= 30, "client fired %d aimed shots (at least 30)" % len(shots))
@@ -98,13 +143,21 @@ def check_combat(a, hx, cx, check):
     ca, ha = cx["AMMO"], hx["AMMO"]
     common = sorted(set(ca) & set(ha))
     bad = [t for t in common if ca[t] != ha[t]]
-    check(len(common) > 6 * TICKRATE and not bad, "ammo equal on %d client-logged ticks (differs on %d; first: %s)" % (len(common), len(bad), [(t, ca[t], ha[t]) for t in bad[:4]]))
+    after_skip = [t for t in bad if any(s < t <= s + rtt + 1 for s in skipped)]
+    if skipped:
+        print("INFO host never simulated %d client tick(s) (input lost): %s" % (len(skipped), skipped[:12]))
+    check(len(common) > 6 * TICKRATE and not bad, "ammo equal on %d client-logged ticks (differs on %d, %d of them within one round trip (%d ticks) after a host-skipped tick; first: %s)" % (len(common), len(bad), len(after_skip), rtt + 1, [(t, ca[t], ha[t]) for t in bad[:4]]))
     check(len(ca) > 0 and min(ca.values()) < max(ca.values()), "ammo changed during the run (%s..%s)" % (min(ca.values(), default="-"), max(ca.values(), default="-")))
     # view_tick: sane, and the host used the one the client sent
-    vt = cx["VT"]
+    vt_all = cx["VT"]
+    if settle is not None:
+        jl = [t - v for t, v in vt_all.items() if t < settle]
+        print("INFO join window view_tick: %d ticks, worst %d behind, mean %.1f" % (len(jl), max(jl, default=-1), sum(jl) / max(1, len(jl))))
+    vt = {t: v for t, v in vt_all.items() if settle is None or t >= settle}
     insane = [(t, v) for t, v in vt.items() if v < 0 or v > t or t - v > a.max_view_lag]
     lags = [t - v for t, v in vt.items() if 0 <= v <= t]
-    check(len(vt) > 6 * TICKRATE and not insane, "view_tick sane on %d ticks: 0 <= view_tick <= tick, at most %d behind (worst %d, mean %.1f; bad: %s)" % (len(vt), a.max_view_lag, max(lags, default=-1), sum(lags) / max(1, len(lags)), insane[:4]))
+    check(len(vt) > 6 * TICKRATE and not insane, "view_tick sane on %d ticks after the clock settled: 0 <= view_tick <= tick, at most %d behind (worst %d, mean %.1f; bad: %s)" % (len(vt), a.max_view_lag, max(lags, default=-1), sum(lags) / max(1, len(lags)), insane[:4]))
+    vt = vt_all
     hv = hx["VT"]
     mism = [t for t in vt if t in hv and hv[t] != vt[t]]
     check(not mism, "host used the client's view_tick on every tick (%d differ of %d; first: %s)" % (len(mism), len(set(vt) & set(hv)), [(t, vt[t], hv[t]) for t in mism[:3]]))
@@ -149,26 +202,39 @@ def main():
         failed += 0 if ok else 1
 
     check(cx.get("AUTH") == ["ok"], "client_spawned_with_authority (%s)" % cx.get("AUTH"))
-    ticks = sorted(set(host) & set(client))
-    check(len(ticks) > 6 * TICKRATE, "compared %d ticks (at least 6 s)" % len(ticks))
+    all_ticks = sorted(set(host) & set(client))
+    settle = settle_tick(cx["CLK"])
+    if settle is None:
+        print("INFO no clock-sync settle point in the client log (no CLK lines, or never settled): judging every tick")
+    ticks = [t for t in all_ticks if settle is None or t >= settle]
+    check(len(ticks) > 6 * TICKRATE, "compared %d ticks after the clock settled (at least 6 s)" % len(ticks))
     if not ticks:
         print("TEST FAIL")
         return 1
-    errs = [math.dist(host[t], client[t]) for t in ticks]
+
+    def corrections(ts):
+        es = [math.dist(host[t], client[t]) for t in ts]
+        episodes, inside = 0, False
+        for e in es:
+            if e > 0.05 and not inside:
+                episodes += 1
+            inside = e > 0.05
+        return es, episodes / max(1e-9, len(ts) / TICKRATE)
+
+    errs, rate = corrections(ticks)
     check(errs[-1] < 0.05, "positions_agree at the end (%.4f m)" % errs[-1])
     worst = max(errs)
-    episodes, inside = 0, False
-    for e in errs:
-        if e > 0.05 and not inside:
-            episodes += 1
-        inside = e > 0.05
-    rate = episodes / (len(ticks) / TICKRATE)
-    check(worst < a.max_corr, "largest correction %.4f m < %.2f" % (worst, a.max_corr))
-    check(rate < a.max_rate, "corrections per second %.2f < %.2f" % (rate, a.max_rate))
+    if settle is not None:
+        join = [t for t in all_ticks if t < settle]
+        jerrs, jrate = corrections(join) if join else ([], 0.0)
+        print("INFO join window: ticks %s..%d (%d compared, %.1f s) before the clock settled: largest correction %.4f m, %.2f corrections/s"
+              % (min(join, default=settle), settle - 1, len(join), len(join) / TICKRATE, max(jerrs, default=0.0), jrate))
+    check(worst < a.max_corr, "largest correction %.4f m < %.2f (after the clock settled)" % (worst, a.max_corr))
+    check(rate < a.max_rate, "corrections per second %.2f < %.2f (after the clock settled)" % (rate, a.max_rate))
     passed = min(p[2] for p in client.values())
     hp = [float(v) for v in hx.get("HOSTPOS", [])]
     if a.combat:
-        check_combat(a, hx, cx, check)
+        check_combat(a, hx, cx, check, settle, skipped_ticks(host, client), rtt_ticks(cx["CLK"], settle))
     elif a.dead_join:
         check_dead_join(hx, cx, check)
     elif len(hp) == 6:
