@@ -1,12 +1,23 @@
 extends Node
 ## Two instances: a host and a player joined to it (directly, or through tests/tools/lag_proxy.py).
 ## The player's game plays a scripted input track; both write a log that
-## tests/tools/compare_net.py checks. Run with tests/tools/run_net_check.sh (lan | lag).
+## tests/tools/compare_net.py checks. Run with tests/tools/run_net_check.sh (lan | lag | combat | combat-lag).
+## With --combat (on both) the host's own player is a target bot strafing at 10 m/s, and the player
+## shoots it with the AR, one shot every 10 ticks, each aimed at where the player's game shows it.
 ##   host:   godot --headless --path . res://tests/headless/net_check.tscn -- --host --port=27205 --log=host.log
 ##   player: godot --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=27205 --log=client.log
 
 const TRACK_SECONDS: float = 11.0
 const HOST_TIMEOUT: float = 60.0
+const COMBAT_SECONDS: float = 26.0  ## the combat track's length
+const DEAD_JOIN_SECONDS: float = 12.0  ## --dead-join: how long the joiner watches
+const COMBAT_FIRE_FROM: float = 3.0  ## s into it that the player starts shooting
+const FIRE_EVERY: int = 10  ## ticks between shots (the AR could go every 7), so each is attributable
+const CHEST: float = 1.0  ## m above the target's feet that shots aim at
+const TARGET_SPEED: float = 10.0  ## m/s the target strafes at
+const TARGET_LEG: float = 0.5  ## s it strafes one way before turning round
+const TARGET_RESET_HP: float = 40.0  ## the host tops the target up when it gets this low, so it never dies
+const PLAYER_LEG: float = 0.8  ## s the shooter strafes one way
 
 var _log: FileAccess
 var _host_player: Player
@@ -15,6 +26,16 @@ var _me: Player
 var _start_tick: int = -1
 var _yaw: float = 0.0
 var _lines: PackedStringArray = []  ## written at the end, so logging doesn't slow the run
+var _combat_mode: bool = false
+var _dead_join: bool = false  ## --dead-join: the host's player is dead when the other joins; the joiner logs its health
+var _last_hp_tick: int = -1
+var _combat: Combat
+var _host_start_tick: int = -1  ## host: when the target started strafing
+var _shot_ticks: Dictionary[int, bool] = {}  ## shots already logged (a shot's tick can be simulated again)
+var _hshot_ticks: Dictionary[int, bool] = {}
+var _cur_shot_tick: int = -1  ## host: the client's latest shot, so the damage Combat deals for it can be named after it
+var _confirms: int = 0
+var _aim_point: Vector3 = Vector3.ZERO  ## client: where the last shot was aimed
 
 
 func _ready() -> void:
@@ -23,9 +44,14 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--log="):
 			path = arg.substr(6)
+		elif arg == "--combat":
+			_combat_mode = true
+		elif arg == "--dead-join":
+			_dead_join = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	var map: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
 	map.player_spawned.connect(_on_player_spawned)
+	_combat = map.get_node(^"Combat") as Combat
 	add_child(map)
 	if multiplayer.is_server():
 		multiplayer.peer_disconnected.connect(func(_id: int) -> void: _finish_host())
@@ -33,13 +59,27 @@ func _ready() -> void:
 
 
 func _on_player_spawned(peer_id: int, p: Player) -> void:
+	if _combat_mode:
+		p.motor.tuning.walk = TARGET_SPEED  # sideways is a walk: let it go as fast as the target must
 	if peer_id == 1:
 		_host_player = p
 		_host_spawn = p.global_position
+		if _dead_join and multiplayer.is_server():
+			_kill_host_player.call_deferred()  # Combat registers it just after this
+		if _combat_mode and multiplayer.is_server():
+			p.input.set_process(false)  # the bot below drives it
+			p.ticked.connect(func(tick: int, _fresh: bool) -> void: _record_target(p, tick))
+			_combat.damaged_me.connect(_on_target_damaged)
 		return
 	p.ticked.connect(func(tick: int, is_fresh: bool) -> void: _record(p, tick, is_fresh))
+	if _combat_mode:
+		p.weapon.shot.connect(_on_shot.bind(p))
+		if multiplayer.is_server():
+			_host_start_tick = NetworkTime.tick
 	if peer_id == multiplayer.get_unique_id():
 		_me = p
+		_start_tick = NetworkTime.tick
+		_combat.hit_confirmed.connect(func(_v: int, _a: float, _h: bool, _k: bool) -> void: _confirms += 1)
 		var ok: bool = p.get_multiplayer_authority() == 1 and p.input.get_multiplayer_authority() == peer_id
 		_log.store_line("AUTH %s" % ("ok" if ok else "bad"))
 		p.input.set_process(false)  # the track below drives the input instead of the keyboard
@@ -52,9 +92,61 @@ func _record(p: Player, tick: int, is_fresh: bool) -> void:
 		var pos: Vector3 = p.global_position
 		_lines.append("POS %d %.5f %.5f %.5f" % [tick, pos.x, pos.y, pos.z])
 		_lines.append("IN %d %s %s %s %s" % [tick, p.input.move, p.input.jump_pressed, p.input.crouch_held, p.input.ability_pressed])
+		if _combat_mode:
+			_lines.append("AMMO %d %d" % [tick, p.weapon.ammo])
+			_lines.append("VT %d %d" % [tick, p.input.view_tick])
+
+
+## Host: the target's position, last result per tick.
+func _record_target(p: Player, tick: int) -> void:
+	var pos: Vector3 = p.global_position
+	_lines.append("TPOS %d %.4f %.4f" % [tick, pos.x, pos.z])
+
+
+## Both: the player's game logs each shot the first time (host: and the shots the host simulated).
+## Host: remembers the shot, because Combat (connected after this) resolves it straight away.
+func _on_shot(tick: int, _dirs: PackedVector3Array, p: Player) -> void:
+	if multiplayer.is_server():
+		_cur_shot_tick = tick
+		if not _hshot_ticks.has(tick):
+			_hshot_ticks[tick] = true
+			_lines.append("HSHOT %d %d %d %s" % [tick, NetworkTime.tick, p.input.view_tick, p.rollback.is_predicting()])
+	elif p == _me and not _shot_ticks.has(tick):
+		_shot_ticks[tick] = true
+		var at: Vector3 = _aim_point
+		_lines.append("SHOT %d %.4f %.4f %.4f" % [tick, at.x, at.y, at.z])
+
+
+## Host: the target took damage. It came from the shot Combat is resolving; log that shot, and
+## top the target up so it stays alive.
+func _on_target_damaged(_amount: float, _from_pos: Vector3) -> void:
+	_lines.append("HIT %d %d %.1f" % [_cur_shot_tick, NetworkTime.tick, _combat.hp_of(1)])
+	if _combat.hp_of(1) <= TARGET_RESET_HP:
+		_combat.register(_host_player)
+
+
+func _kill_host_player() -> void:
+	_combat.hurt(1, 0, 1000.0, false, "ar")
+
+
+## --dead-join: log what this game thinks the host's player's health is, twice a second.
+func _process_dead_join() -> void:
+	if _host_player == null or NetworkTime.tick == _last_hp_tick or NetworkTime.tick % 30 != 0:
+		return
+	_last_hp_tick = NetworkTime.tick
+	_lines.append("HPH %d %.1f %.1f %s" % [NetworkTime.tick, _host_player.health.hp, _host_player.health.max_hp, _host_player.life.alive])
+	if not multiplayer.is_server() and float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate >= DEAD_JOIN_SECONDS:
+		_flush_lines()
+		get_tree().quit(0)
 
 
 func _process(delta: float) -> void:
+	if _dead_join:
+		_process_dead_join()
+		return
+	if _combat_mode:
+		_process_combat()
+		return
 	if _me == null:
 		return
 	var t: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
@@ -71,6 +163,33 @@ func _process(delta: float) -> void:
 	var crouch: bool = t >= 6.0 and t < 7.0
 	var ability: bool = _in(t, [7.5])
 	_me.input._latch(jump, crouch, false, ability, move)
+
+
+func _process_combat() -> void:
+	if multiplayer.is_server():
+		if _host_start_tick >= 0 and _host_player != null:  # the target: strafe back and forth
+			var ht: float = float(NetworkTime.tick - _host_start_tick) / NetworkTime.tickrate
+			var dir: float = 1.0 if int(ht / TARGET_LEG) % 2 == 0 else -1.0
+			_host_player.input._latch(false, false, false, false, Vector2(dir, 0.0))
+		return
+	if _me == null or _host_player == null:
+		return
+	var t: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
+	if t >= COMBAT_SECONDS:
+		_lines.append("CONFIRMS %d" % _confirms)
+		_flush_lines()
+		get_tree().quit(0)
+		return
+	# Aim at the host player where this game shows it right now, at chest height.
+	_aim_point = _host_player.global_position + Vector3.UP * CHEST
+	var d: Vector3 = _aim_point - _me.motor.eye_position()
+	_me.input.yaw = atan2(-d.x, -d.z)
+	_me.input.pitch = asin(clampf(d.y / d.length(), -1.0, 1.0))
+	var fire: bool = false
+	if t >= COMBAT_FIRE_FROM and _me.weapon.ammo > 0 and _me.weapon.reloading <= 0.0:
+		fire = (NetworkTime.tick - _start_tick) % FIRE_EVERY < 2
+	var side: float = 1.0 if int(t / PLAYER_LEG) % 2 == 0 else -1.0
+	_me.input._latch(false, false, false, false, Vector2(side, 0.0), fire, true)  # aiming down the sights, so spread isn't what misses
 
 
 ## True for a moment (one press) at each of the given times.
