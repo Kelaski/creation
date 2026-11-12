@@ -19,7 +19,6 @@ const STATE_PROPS: PackedStringArray = [
 const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
 const SWING_RATE: float = 5.0  ## swing_t falls this much per second (TagRush _local_visuals)
 const AIR_SPREAD: float = 1.6  ## AR spread multiplier while sliding or in the air
-const EPS: float = 0.00001  ## a timer this close to 0 is done (2.1 s is 126 ticks, not 127)
 const BAT_PROBES: Array[Vector2] = [Vector2.ZERO, Vector2(0.06, 0.0), Vector2(-0.06, 0.0), Vector2(0.0, -0.08)]
 
 ## Which weapon (an id in Weapons.ORDER). Call refill() after changing it.
@@ -79,12 +78,11 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 	_slots = slots
 	_owner_peer = input.get_multiplayer_authority()
 	_air_spread = motor.sliding or not motor.on_floor_now()
-	if fire_cd > 0.0:
-		fire_cd -= delta  # may go a little below 0: the next shot keeps that, so the rate is exact
+	fire_cd = maxf(0.0, fire_cd - delta)
 	swing_t = maxf(0.0, swing_t - delta * SWING_RATE)
 	if reloading > 0.0:
 		reloading -= delta
-		if reloading <= EPS:
+		if reloading <= 0.0:
 			reloading = 0.0
 			var w: WeaponStats = stats()
 			ammo = mini(ammo + 1, w.mag) if w.reload_per_round > 0.0 else w.mag
@@ -95,8 +93,6 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 		_start_reload()
 	if input.fire_held:
 		_try_fire(input, slots.current_tick)
-	if fire_cd < 0.0:
-		fire_cd = 0.0  # a trigger left alone doesn't bank shots
 
 
 ## Spread directions for a shot on `tick` aimed along `aim` (forward is -z). Seeded from the
@@ -145,7 +141,7 @@ func _start_reload() -> void:
 
 
 func _try_fire(input: PlayerInput, tick: int) -> void:
-	if fire_cd > EPS:
+	if fire_cd > 0.0:
 		return
 	var w: WeaponStats = stats()
 	if reloading > 0.0:
@@ -155,9 +151,7 @@ func _try_fire(input: PlayerInput, tick: int) -> void:
 	if weapon_id != "bat" and ammo <= 0:
 		_start_reload()
 		return
-	# TagRush sets fire_cd = shot_interval(); keeping the part of a tick it overshot by makes
-	# 9.5 shots/s really 9.5 at 60 ticks/s (not one shot every 7 ticks).
-	fire_cd += shot_interval()
+	fire_cd = shot_interval()  # as TagRush: at 60 ticks/s the AR fires every 7 ticks
 	if weapon_id == "bat":
 		swing_t = 1.0
 	else:
