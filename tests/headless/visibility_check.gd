@@ -22,6 +22,9 @@ func _ready() -> void:
 	await _uav_reveals_enemies_for_a_while()
 	await _uav_in_ffa_reveals_everyone()
 	await _uav_outlines_all_go_after_a_real_sequence()
+	await _uav_outline_goes_when_the_player_dies()
+	await _uav_no_outline_at_the_death_spot_on_respawn()
+	await _uav_outlines_go_when_the_pulses_stop()
 	_finish()
 
 
@@ -93,12 +96,16 @@ func _uav_reveals_enemies_for_a_while() -> void:
 			outlined = outlined or (m != null and m.no_depth_test and m.grow)
 	_check(outlined, "...as an outline, seen through walls")
 	near.global_position += Vector3(5, 0, 0)
-	scan.update(1.0)
+	scan.update(0.3)
 	_check(still != null and is_instance_valid(still) and still.global_position.distance_to(ORIGIN + Vector3(30, 0, 0)) < 0.01, "...where they stood when it passed")
-	scan.update(20.0)
-	_check(scan.revealed_ids() == [_id(near)], "not a teammate, nor an enemy beyond max_radius (%s)" % [scan.revealed_ids()])
-	scan.update(5.0)
-	_check(scan.revealed_ids() == [_id(near)], "a pulse's outlines stay until the next pulse")
+	_check(scan.revealed_ids() == [_id(near)], "a pulse's outlines stay (until the next pulse)")
+	var wrong: bool = false
+	var grown: float = 0.0
+	while grown < u.max_radius / u.pulse_speed:
+		scan.update(0.1)
+		grown += 0.1
+		wrong = wrong or scan.revealed_ids().has(_id(mate)) or scan.revealed_ids().has(_id(far))
+	_check(not wrong, "not a teammate, nor an enemy beyond max_radius")
 	scan.add_pulse(ORIGIN, true, 0)
 	_check(scan.revealed_ids().is_empty(), "the next pulse clears them")
 	scan.update(36.0 / u.pulse_speed)
@@ -160,6 +167,75 @@ func _uav_outlines_all_go_after_a_real_sequence() -> void:
 		t += STEP
 	_check(scan.revealed_ids().is_empty(), "every outline is gone after the sequence ends (left: %s)" % [scan.revealed_ids()])
 	_check(scan.get_child_count() == 0 or scan.get_children().all(func(n: Node) -> bool: return n.is_queued_for_deletion()), "...and no outlined copy is left in the scene (%d)" % scan.get_child_count())
+
+
+## Clears whatever earlier checks left: their rings finish growing, their outlines go.
+func _uav_fresh() -> UavScan:
+	var scan: UavScan = _combat.scan
+	scan.update(20.0)
+	scan.clear()
+	return scan
+
+
+## A revealed player who dies loses their outline then (it showed a live player).
+func _uav_outline_goes_when_the_player_dies() -> void:
+	var scan: UavScan = _uav_fresh()
+	var v: Player = await _new_player(ORIGIN + Vector3(10, 0, 0), _next_id)
+	scan.add_pulse(ORIGIN, false, _p.team)
+	scan.update(12.0 / UavScan.UAV.pulse_speed)
+	_check(scan.revealed_ids().has(_id(v)), "a pulse reveals the enemy at 10 m")
+	v.life.alive = false
+	scan.update(1.0 / 60.0)
+	_check(not scan.revealed_ids().has(_id(v)), "...and their outline goes when they die (%s)" % [scan.revealed_ids()])
+
+
+## A ring that passed a dead player doesn't outline them where they died when they respawn: for
+## the respawn's first tick the shown position still slides from the death spot to the spawn.
+func _uav_no_outline_at_the_death_spot_on_respawn() -> void:
+	var scan: UavScan = _uav_fresh()
+	var death: Vector3 = ORIGIN + Vector3(10, 0, 0)
+	var spawn: Vector3 = ORIGIN + Vector3(-20, 0, 0)
+	var v: Player = await _new_player(death, _next_id)
+	v.life.alive = false
+	scan.add_pulse(ORIGIN, false, _p.team)
+	scan.update(12.0 / UavScan.UAV.pulse_speed)
+	_check(not scan.revealed_ids().has(_id(v)), "the ring passes the dead player without an outline")
+	v.life.alive = true
+	v.life.respawn_count += 1
+	var shown: Array[Vector3] = [death, death.lerp(spawn, 0.3), death.lerp(spawn, 0.7)]
+	for at: Vector3 in shown:  # one tick, a few frames
+		v.global_position = at
+		scan.update(1.0 / 180.0)
+	_check(not scan.revealed_ids().has(_id(v)), "no outline while the respawn slides from where they died (%s)" % [scan.revealed_ids()])
+	v.global_position = spawn
+	scan.update(0.1)
+	scan.update(0.8)  # the ring reaches the spawn, 20 m out
+	var still: Node3D = scan.still_of(_id(v))
+	_check(still != null and still.global_position.distance_to(spawn) < 0.01, "...then the ring outlines them at the spawn")
+
+
+## The user dies mid-UAV: the pulses stop with no last one. Outlines don't wait forever for the
+## next pulse: once it's overdue, they go last_linger later, as after a last pulse.
+func _uav_outlines_go_when_the_pulses_stop() -> void:
+	var scan: UavScan = _uav_fresh()
+	var u: UavAbility = UavScan.UAV
+	var v: Player = await _new_player(ORIGIN + Vector3(10, 0, 0), _next_id)
+	const STEP: float = 1.0 / 60.0
+	for i: int in 2:
+		scan.add_pulse(ORIGIN, false, _p.team)
+		var t: float = 0.0
+		while t < u.pulse_interval:
+			scan.update(STEP)
+			t += STEP
+	_check(scan.revealed_ids().has(_id(v)), "two pulses, the enemy is outlined")
+	var waited: float = 0.0
+	while waited < u.max_radius / u.pulse_speed + u.pulse_interval + u.last_linger + 1.0:
+		scan.update(STEP)
+		waited += STEP
+	_check(scan.revealed_ids().is_empty(), "no more pulses come: the outlines go (%s)" % [scan.revealed_ids()])
+	scan.add_pulse(ORIGIN, false, _p.team)
+	scan.update(12.0 / u.pulse_speed)
+	_check(scan.revealed_ids().has(_id(v)), "...and a new UAV reveals again")
 
 
 func _id(p: Player) -> int:
