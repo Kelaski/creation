@@ -24,7 +24,7 @@ Every mode:
 The join window is reported (INFO), not judged: the ticks before the joiner's clock sync settles (the
 first SETTLE_RUN ticks in a row with |clock_offset| under one tick). The largest correction,
 corrections per second and the view_tick checks start after it; the join window's own numbers are
-printed. (The hit rate still counts every shot.)
+printed. The hit rate counts only shots fired after it (the join window's rate is INFO); a clock that never settles fails the combat run.
 Ticks the host never simulated for the client (a client tick missing from the host's POS log: netfox
 skips a tick whose input never arrived, every redundant copy lost) are listed (INFO), and an AMMO
 mismatch within one round trip after one is marked as such in the ammo line, but it still fails: on a
@@ -125,6 +125,7 @@ def explain_misses(hx, cx, missed):
 
 def check_combat(a, hx, cx, check, settle, skipped, rtt):
     shots, hits = cx["SHOT"], hx["HIT"]
+    check(settle is not None, "the client's clock settled (no settle point in the CLK lines: the hit rate cannot be judged)")
     shot_set, hit_set = set(shots), set(hits)
     check(len(shots) >= 30, "client fired %d aimed shots (at least 30)" % len(shots))
     check(len(shot_set) == len(shots), "no shot logged twice by the client (%d lines, %d ticks)" % (len(shots), len(shot_set)))
@@ -132,10 +133,16 @@ def check_combat(a, hx, cx, check, settle, skipped, rtt):
     ghosts = sorted(hit_set - shot_set)
     check(not ghosts, "every host hit is a shot the client fired (unmatched: %s)" % ghosts[:5])
     if shots:
-        got = len(shot_set & hit_set)
-        rate = got / len(shot_set)
-        missed = sorted(shot_set - hit_set)
-        check(rate >= a.min_hit, "hit rate %d/%d = %.1f%% >= %.0f%% (missed ticks: %s)" % (got, len(shot_set), rate * 100, a.min_hit * 100, missed[:12]))
+        # the gate judges shots fired after the clock settled; the join window's own rate is INFO
+        join_set = {t for t in shot_set if settle is not None and t < settle}
+        judged = shot_set - join_set
+        if join_set:
+            jgot = len(join_set & hit_set)
+            print("INFO join window hit rate: %d/%d = %.1f%% (not judged; missed ticks: %s)" % (jgot, len(join_set), jgot / len(join_set) * 100, sorted(join_set - hit_set)[:12]))
+        got = len(judged & hit_set)
+        rate = got / max(1, len(judged))
+        missed = sorted(judged - hit_set)
+        check(bool(judged) and rate >= a.min_hit, "hit rate after the clock settled %d/%d = %.1f%% >= %.0f%% (missed ticks: %s)" % (got, len(judged), rate * 100, a.min_hit * 100, missed[:12]))
         simulated = len(shot_set & set(hx["HSHOT"]))
         explain_misses(hx, cx, missed)
         print("INFO host simulated %d of the client's %d shots; client got %d hit confirmations" % (simulated, len(shot_set), cx.get("CONFIRMS", 0)))
