@@ -39,7 +39,15 @@ func _ready() -> void:
 	_check(lc.rewind_tick(shot, shot - 15) == shot - 12, "rewind_tick caps 12 back from S")
 	_check(lc.rewind_tick(shot, shot + 5) == shot, "rewind_tick caps at S")
 	_check(lc.rewind_tick(shot, shot - 3) == shot - 3, "rewind_tick passes in-range")
-	_check(LagCompensation.HISTORY_TICKS >= LagCompensation.MAX_REWIND_TICKS + 40, "history window covers S-12 for a shot resolved 40 ticks late")
+	# late-shot ceiling (user decision 2026-11-12): a shot never rewinds more than 18 ticks behind the
+	# host's current tick; past that it misses (is not clamped forward)
+	var s2: int = 1000
+	_check(not lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 5), "resolved at S+5, view S-10 (15 back): rewinds")
+	_check(lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 12), "resolved at S+12, view S-10 (22 back): misses")
+	_check(not lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 8), "exactly 18 back: rewinds")
+	_check(lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 9), "19 back: misses")
+	_check(LagCompensation.MAX_LATE_TICKS == 18, "late ceiling is 18 ticks (300 ms)")
+	_check(LagCompensation.HISTORY_TICKS >=LagCompensation.MAX_REWIND_TICKS + 40, "history window covers S-12 for a shot resolved 40 ticks late")
 	# pierce: both a and b (b at z=-20 on the same line) when the ray runs along z through x of a at now
 	var ax: float = ORIGIN.x + 10.0 * 19.0 / 60.0
 	b.global_position = Vector3(ax, 0.05, 60 - 20)

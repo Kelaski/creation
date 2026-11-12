@@ -23,6 +23,7 @@ var _next_id: int = 2
 var _confirms: Array[Array] = []  ## hit_confirmed: [victim, amount, head, kill]
 var _feed: Array[Array] = []  ## kill_feed: [killer, victim, weapon, head]
 var _walls: Array[Node] = []
+var _now_late: int = 0  ## ticks the host is ahead of the shot when it resolves it (late-shot test)
 
 
 func _ready() -> void:
@@ -30,7 +31,7 @@ func _ready() -> void:
 	_combat = Combat.new()
 	_combat.name = "Combat"
 	add_child(_combat)
-	_combat.now_tick = func() -> int: return _tick + 1  # as NetworkTime.tick during netfox's rollback
+	_combat.now_tick = func() -> int: return _tick + 1 + _now_late  # as NetworkTime.tick during netfox's rollback
 	_combat.spawn_points = [NEAR_SPAWN, FAR_SPAWN]
 	_combat.hit_confirmed.connect(func(v: int, a: float, h: bool, k: bool) -> void: _confirms.append([v, a, h, k]))
 	_combat.kill_feed.connect(func(k: int, v: int, w: String, h: bool) -> void: _feed.append([k, v, w, h]))
@@ -39,6 +40,7 @@ func _ready() -> void:
 	_combat.register(_p)
 	await _put(_p, SHOOTER_POS)
 	await _ar_damage()
+	await _late_shot_ceiling()
 	await _shotgun_pellets_sum()
 	await _sniper_head_kills_and_pierces_one_wall()
 	await _bat_momentum()
@@ -175,6 +177,28 @@ func _park(p: Player) -> void:
 
 
 # ---- checks
+
+## A shot resolved more than 18 ticks (300 ms) behind the host's tick misses; exactly 18 still hits.
+func _late_shot_ceiling() -> void:
+	_equip("ar")
+	var v: Player = await _new_victim(10.0)
+	_aim(10.0, 1.0)
+	_now_late = 17  # the host is at S+18 when it resolves a shot viewed at S: rewinds 18
+	await _fire()
+	_check(is_equal_approx(_hp(v), 80.0), "shot rewound exactly 18 ticks hits (hp %.1f)" % _hp(v))
+	_combat.register(v)
+	_equip("ar")
+	_now_late = 18  # 19 back
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "shot rewound 19 ticks misses (hp %.1f)" % _hp(v))
+	_now_late = 40
+	_equip("ar")
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "shot rewound 41 ticks misses (hp %.1f)" % _hp(v))
+	_now_late = 0
+	_combat.register(v)
+	await _park(v)
+
 
 func _ar_damage() -> void:
 	_equip("ar")

@@ -6,6 +6,9 @@ extends Node
 ## touched: this is an analytic ray-versus-capsule test. Walls are checked separately by Combat.
 
 const MAX_REWIND_TICKS: int = 12  ## 200 ms at 60 Hz
+## Late-shot ceiling (user decision, 2026-11-12, docs/decisions/2026-11-11-combat.md): a shot is never
+## rewound more than 300 ms behind the host's current tick; past that it misses (not clamped forward).
+const MAX_LATE_TICKS: int = 18
 const HISTORY_TICKS: int = 64
 const HEAD_STAND: float = 1.4  ## a hit above feet + this is a head shot, standing (as TagRush)
 const HEAD_CROUCH: float = 0.82  ## and crouched
@@ -38,6 +41,12 @@ func record(tick: int, players: Array[Player]) -> void:
 ## HISTORY_TICKS covers shot_tick - MAX_REWIND_TICKS for a shot resolved up to ~50 ticks late.
 func rewind_tick(shot_tick: int, view_tick: int) -> int:
 	return clampi(view_tick, shot_tick - MAX_REWIND_TICKS, shot_tick)
+
+
+## True when rewinding to `at_tick` would reach more than MAX_LATE_TICKS behind the host's `now_tick`:
+## the shot then misses (no damage, no hit). Exactly MAX_LATE_TICKS back is still allowed.
+func is_too_late(at_tick: int, now_tick: int) -> bool:
+	return now_tick - at_tick > MAX_LATE_TICKS
 
 
 ## Players the ray passes through at `at_tick`, nearest first: {player, dist, point, head, low}.
