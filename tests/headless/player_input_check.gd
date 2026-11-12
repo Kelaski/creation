@@ -27,6 +27,10 @@ func _ready() -> void:
 	test_camera_yaw_updates_per_frame()
 	test_default_sensitivity_matches_tagrush()
 	test_pitch_clamped()
+	test_fire_press_and_release_in_one_tick()
+	test_fire_press_goes_to_first_tick_only()
+	test_ads_reload_and_held()
+	test_view_tick_is_gathered_tick_on_host()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -124,3 +128,40 @@ func test_pitch_clamped() -> void:
 	_check(absf(p.pitch - deg_to_rad(89.0)) < 0.0001, "pitch clamped at 89 up (got %f)" % p.pitch)
 	p.add_look(Vector2(0, 100000))
 	_check(absf(p.pitch - deg_to_rad(-89.0)) < 0.0001, "pitch clamped at 89 down (got %f)" % p.pitch)
+
+
+## Fire pressed and released between two ticks still shoots, on exactly one tick.
+func test_fire_press_and_release_in_one_tick() -> void:
+	var p := _fresh()
+	p._latch(false, false, false, false, Vector2.ZERO, true)
+	p._latch(false, false, false, false, Vector2.ZERO, false)
+	p.gather(1)
+	_check(p.fire_pressed and not p.fire_held, "fire tapped between ticks reaches the tick, not held")
+	p.clear_presses()
+	p.gather(2)
+	_check(not p.fire_pressed, "fire press is used once")
+
+
+func test_fire_press_goes_to_first_tick_only() -> void:
+	var p := _fresh()
+	p._latch(false, false, false, false, Vector2.ZERO, true, false, true)
+	p.gather(1)
+	_check(p.fire_pressed and p.reload_pressed, "first tick of the frame gets fire and reload presses")
+	p.gather(2)
+	_check(not p.fire_pressed and not p.reload_pressed, "second tick in the same frame doesn't")
+	_check(p.fire_held, "fire still held on the second tick")
+
+
+func test_ads_reload_and_held() -> void:
+	var p := _fresh()
+	p._latch(false, false, false, false, Vector2.ZERO, false, true, false)
+	p.gather(1)
+	_check(p.ads_held and not p.reload_pressed, "ads is a held state")
+	_check(PlayerInput.INPUT_PROPS.has("view_tick") and PlayerInput.INPUT_PROPS.has("fire_pressed"), "new props are sent")
+
+
+## On the host (or offline) view_tick is the tick being gathered.
+func test_view_tick_is_gathered_tick_on_host() -> void:
+	var p := _fresh()
+	p.gather(42)
+	_check(p.view_tick == 42, "view_tick is the gathered tick (got %d)" % p.view_tick)
