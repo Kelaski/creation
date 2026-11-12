@@ -24,6 +24,8 @@ signal ticked(tick: int, is_fresh: bool)
 @onready var health: Health = $Health
 @onready var head: PlayerCamera = $Head
 @onready var visuals: PlayerVisuals = $Visuals
+@onready var view_model: ViewModel = $Head/ViewModel
+@onready var world_model: WorldModel = $Visuals/WorldModel
 @onready var events: PlayerEvents = $PlayerEvents
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
 
@@ -56,6 +58,8 @@ func refresh_owner() -> void:
 	var local: bool = input.is_multiplayer_authority()
 	head.setup(self, local)
 	visuals.setup(local)
+	view_model.setup(self, local)
+	world_model.setup(weapon)
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own

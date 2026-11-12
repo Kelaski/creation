@@ -23,6 +23,7 @@ NetworkRollback="*uid://gas743comroj"
 NetworkEvents="*uid://bdmobxxptryj0"
 NetworkPerformance="*uid://cqgf7aqmjfoa3"
 NetSession="*res://net/net_session.gd"
+Sfx="*res://audio/sfx.gd"
 
 [display]
 

@@ -1,0 +1,82 @@
+class_name ViewModel
+extends Node3D
+## Your own gun in first person (placeholder boxes), under Head so it follows the view. Shown
+## only for the local, living player. Aiming (PlayerWeapon.ads_t) slides it to the centre and zooms
+## the camera by the weapon's `zoom`; a shot kicks it back, a bat swing sweeps it across, a reload
+## dips it. Purely visual: it reads rewound state and changes none.
+
+@export var hip_position: Vector3 = Vector3(0.22, -0.2, -0.4)
+@export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
+## Metres the gun is thrown back per point of the weapon's `kick`.
+@export var kick_back: float = 0.12
+## Radians the muzzle flips up per point of `kick`.
+@export var kick_pitch: float = 0.35
+@export var kick_recover: float = 10.0
+@export var reload_dip: float = 0.15
+@export var swing_deg: float = 70.0
+
+var _player: Player
+var _local: bool = false
+var _weapon: PlayerWeapon
+var _camera: Camera3D
+var _base_fov: float = 75.0
+var _built: String = ""
+var _model: Node3D
+var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
+
+
+func setup(player: Player, local: bool) -> void:
+	_player = player
+	_local = local
+	_weapon = player.weapon
+	_camera = player.head.camera
+	_base_fov = _camera.fov
+	visible = local
+	if local:
+		_rebuild()
+
+
+## The barrel tip of your gun (null if there is none, or this is not your own player).
+func muzzle() -> Node3D:
+	if _model == null:
+		return null
+	return _model.get_node_or_null(^"Muzzle") as Node3D
+
+
+## PlayerEvents.fired on your own player.
+func on_fired() -> void:
+	_kick = 1.0
+
+
+func _process(delta: float) -> void:
+	if not _local or _weapon == null:
+		return
+	visible = _player.life.alive
+	if _weapon.weapon_id != _built:
+		_rebuild()
+	var w: WeaponStats = _weapon.stats()
+	var ads: float = _weapon.ads_t
+	_kick = move_toward(_kick, 0.0, kick_recover * delta)
+	var kick: float = w.kick if w != null else 0.0
+	var pos: Vector3 = hip_position.lerp(ads_position, ads)
+	pos.z += _kick * kick * kick_back * lerpf(1.0, 0.5, ads)
+	var rot: Vector3 = Vector3(_kick * kick * kick_pitch, 0.0, 0.0)
+	if _weapon.reloading > 0.0:
+		pos.y -= reload_dip
+		rot.x -= 0.4
+	if _built == "bat":
+		rot.y = -deg_to_rad(swing_deg) * _weapon.swing_t
+		rot.x -= 0.5 * _weapon.swing_t
+	position = pos
+	rotation = rot
+	var zoom: float = w.zoom if w != null else 1.0
+	_camera.fov = _base_fov / lerpf(1.0, maxf(zoom, 0.01), ads)
+
+
+func _rebuild() -> void:
+	if _model != null:
+		remove_child(_model)
+		_model.free()
+	_built = _weapon.weapon_id
+	_model = WeaponPlaceholder.build(_built)
+	add_child(_model)

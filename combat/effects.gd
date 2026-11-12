@@ -1,0 +1,266 @@
+class_name Effects
+extends Node3D
+## What combat looks and sounds like (placeholders): muzzle flashes, tracers, impact sparks, grenade
+## blasts, recoil kick and the shot, hit, hurt and reload sounds. Nothing here runs in a rollback
+## tick; everything starts from PlayerEvents signals (counter-based, so a replayed tick shows
+## nothing new) or from Combat's host events:
+##   * your own shots come from PlayerEvents.fired at once, with tracer ends worked out here by a
+##     cosmetic ray along each of the shot's directions (the host still decides the hits);
+##   * other players' tracers come from Combat.shot_fx (the host's ends), never your own.
+## Put one in the map next to Combat and point `combat` at it.
+
+## Every Sfx key this pass plays (Sfx.streams must have them all).
+const SOUNDS_USED: Array[String] = [
+	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
+	"hit", "head", "kill", "hurt", "warp", "explosion",
+]
+const TRACER_SPEED: float = 320.0  ## TagRush world.gd
+const TRACER_LENGTH: float = 7.0
+const FLASH_TIME: float = 0.06
+const BLAST_GROW_TIME: float = 0.08  ## TagRush grenade_blast
+const BLAST_FADE_TIME: float = 0.25
+const MAX_TRACER_RANGE: float = 300.0
+const G_FLASH: StringName = &"fx_flash"
+const G_TRACER: StringName = &"fx_tracer"
+const G_IMPACT: StringName = &"fx_impact"
+const G_BLAST: StringName = &"fx_blast"
+
+@export var combat: Combat
+## Tracer colour and the colour of the muzzle flash.
+@export var tracer_color: Color = Color(1.0, 0.9, 0.4)
+
+var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
+
+
+func _ready() -> void:
+	if combat != null:
+		attach(combat)
+
+
+## Starts listening to Combat and to every player it knows now or registers later.
+func attach(c: Combat) -> void:
+	combat = c
+	if not combat.registered.is_connected(_bind_player):
+		combat.registered.connect(_bind_player)
+		combat.shot_fx.connect(_on_shot_fx)
+		combat.grenade_burst.connect(_on_grenade_burst)
+		combat.hit_confirmed.connect(_on_hit_confirmed)
+		combat.damaged_me.connect(_on_damaged_me)
+	for id: int in combat.player_ids():
+		_bind_player(combat.player_of(id))
+
+
+func _bind_player(p: Player) -> void:
+	if p == null or _bound.has(p.get_instance_id()):
+		return
+	_bound[p.get_instance_id()] = true
+	p.events.fired.connect(_on_fired.bind(p))
+	p.events.reloaded.connect(_on_reloaded.bind(p))
+	p.events.died.connect(_on_died.bind(p))
+	p.events.respawned.connect(_on_respawned.bind(p))
+	p.tree_exiting.connect(func() -> void: _bound.erase(p.get_instance_id()), CONNECT_ONE_SHOT)
+
+
+func _is_local(p: Player) -> bool:
+	return p.input.is_multiplayer_authority()
+
+
+## The barrel tip to draw from: your view model for your own player, the held gun for others.
+func _muzzle_of(p: Player) -> Node3D:
+	return p.view_model.muzzle() if _is_local(p) else p.world_model.muzzle()
+
+
+func _muzzle_pos(p: Player) -> Vector3:
+	var m: Node3D = _muzzle_of(p)
+	return m.global_position if m != null else p.motor.eye_position()
+
+
+# ---- Player events
+
+func _on_fired(weapon_id: String, p: Player) -> void:
+	var local: bool = _is_local(p)
+	if weapon_id != "bat":
+		_flash(p)
+	if local:
+		Sfx.play(weapon_id)
+		if weapon_id in ["ar", "shotgun", "sniper"]:
+			_own_tracers(p, weapon_id)
+		p.view_model.on_fired()
+		_kick(p, weapon_id)
+	else:
+		Sfx.play_at(weapon_id, _muzzle_pos(p))
+
+
+func _on_reloaded(p: Player) -> void:
+	if _is_local(p):
+		Sfx.play("reload")
+	else:
+		Sfx.play_at("reload", _muzzle_pos(p), -6.0, 40.0)
+
+
+func _on_died(p: Player) -> void:
+	Sfx.play_at("hurt", p.global_position + Vector3.UP, 3.0, 60.0, 0.6)
+
+
+func _on_respawned(p: Player) -> void:
+	Sfx.play_at("warp", p.global_position + Vector3.UP, 0.0, 60.0)
+
+
+## TagRush player_weapons.gd: every shot lifts the look by kick * 0.35 degrees. Applied to the look
+## itself, so the next tick's input carries it to the host.
+func _kick(p: Player, weapon_id: String) -> void:
+	var w: WeaponStats = Weapons.of(weapon_id)
+	if w == null or w.kick <= 0.0:
+		return
+	var limit: float = deg_to_rad(PlayerInput.PITCH_LIMIT_DEG)
+	p.input.pitch = clampf(p.input.pitch + deg_to_rad(w.kick * 0.35), -limit, limit)
+
+
+# ---- Combat events
+
+func _on_shot_fx(shooter: int, ends: PackedVector3Array, _weapon: String) -> void:
+	if shooter == multiplayer.get_unique_id():
+		return  # your own shot was drawn at once from fired
+	var p: Player = combat.player_of(shooter)
+	if p == null:
+		return
+	var from: Vector3 = _muzzle_pos(p)
+	for e: Vector3 in ends:
+		add_tracer(from, e)
+
+
+func _on_grenade_burst(_gid: int, pos: Vector3) -> void:
+	add_blast(pos)
+
+
+func _on_hit_confirmed(_victim: int, _amount: float, head: bool, kill: bool) -> void:
+	var me: Player = combat.player_of(multiplayer.get_unique_id())
+	if me != null and me.weapon.weapon_id == "bat":
+		Sfx.play("bat_hit")
+	elif kill:
+		Sfx.play("kill")
+	elif head:
+		Sfx.play("head")
+	else:
+		Sfx.play("hit")
+
+
+func _on_damaged_me(_amount: float, _from_pos: Vector3) -> void:
+	Sfx.play("hurt", -3.0)
+
+
+# ---- Drawing
+
+func _flash(p: Player) -> void:
+	var mi := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.07
+	mesh.height = 0.14
+	mi.mesh = mesh
+	mi.material_override = _unshaded(Color(1.0, 0.85, 0.3))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(G_FLASH)
+	var m: Node3D = _muzzle_of(p)
+	(m if m != null else self).add_child(mi)
+	var t: Tween = mi.create_tween()
+	t.tween_interval(FLASH_TIME)
+	t.tween_callback(mi.queue_free)
+
+
+## Your own shot's tracers: a world ray along each direction of the shot, from your eye.
+func _own_tracers(p: Player, weapon_id: String) -> void:
+	var w: WeaponStats = Weapons.of(weapon_id)
+	var aim: Basis = Basis(Vector3.UP, p.input.yaw) * Basis(Vector3.RIGHT, p.input.pitch)
+	var dirs: PackedVector3Array = p.weapon.shot_dirs(p.weapon.last_shot_tick, aim)
+	var origin: Vector3 = p.motor.eye_position()
+	var from: Vector3 = _muzzle_pos(p)
+	var reach: float = minf(w.max_range, MAX_TRACER_RANGE)
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	for i: int in dirs.size():
+		if weapon_id == "shotgun" and i % 3 != 0:
+			continue  # as the host sends: every third pellet
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + dirs[i] * reach, Combat.MASK_WALLS)
+		q.exclude = [p.get_rid()]
+		var hit: Dictionary = space.intersect_ray(q)
+		add_tracer(from, hit.position if not hit.is_empty() else origin + dirs[i] * reach)
+
+
+## A streak that flies from `from` to `to`, then sparks. Only the look.
+func add_tracer(from: Vector3, to: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.03, 0.03, 1.0)
+	mi.mesh = mesh
+	mi.material_override = _unshaded(tracer_color)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(G_TRACER)
+	add_child(mi)
+	var total: float = from.distance_to(to)
+	var fly: Callable = func(travelled: float) -> void:
+		var tail: Vector3 = from.move_toward(to, maxf(travelled - TRACER_LENGTH, 0.0))
+		var head: Vector3 = from.move_toward(to, travelled)
+		var length: float = tail.distance_to(head)
+		mi.visible = length >= 0.05
+		if mi.visible:
+			var dir: Vector3 = head - tail
+			var up: Vector3 = Vector3.UP if absf(dir.normalized().y) < 0.99 else Vector3.RIGHT
+			mi.global_transform = Transform3D(Basis.looking_at(dir, up), (tail + head) * 0.5).scaled_local(Vector3(1, 1, length))
+	var first: float = minf(TRACER_LENGTH, total)
+	fly.call(first)
+	var tween: Tween = mi.create_tween()
+	tween.tween_method(fly, first, total, maxf(total, 0.01) / TRACER_SPEED)
+	tween.tween_callback(func() -> void:
+		mi.queue_free()
+		add_impact(to))
+
+
+func add_impact(pos: Vector3) -> void:
+	var sparks := CPUParticles3D.new()
+	sparks.emitting = false
+	sparks.one_shot = true
+	sparks.amount = 8
+	sparks.lifetime = 0.3
+	sparks.explosiveness = 1.0
+	sparks.direction = Vector3.UP
+	sparks.spread = 70.0
+	sparks.initial_velocity_min = 2.0
+	sparks.initial_velocity_max = 4.0
+	sparks.gravity = Vector3(0.0, -9.0, 0.0)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.04, 0.04, 0.04)
+	sparks.mesh = mesh
+	sparks.material_override = _unshaded(Color(1.0, 0.8, 0.3))
+	sparks.add_to_group(G_IMPACT)
+	add_child(sparks)
+	sparks.global_position = pos
+	sparks.finished.connect(sparks.queue_free)
+	sparks.emitting = true
+
+
+## A grenade blast: a ball that grows to the blast's exact reach and fades, with the bang.
+func add_blast(pos: Vector3) -> void:
+	Sfx.play_at("explosion", pos, 2.0, 160.0)
+	var mi := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mi.mesh = mesh
+	var mat: StandardMaterial3D = _unshaded(Color(1.0, 0.55, 0.15, 0.8))
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(G_BLAST)
+	add_child(mi)
+	mi.global_position = pos
+	var size: float = (Weapons.of("gl") as LauncherStats).blast_radius
+	var t: Tween = mi.create_tween()
+	t.tween_property(mi, "scale", Vector3.ONE * size, BLAST_GROW_TIME).from(Vector3.ONE * size * 0.3)
+	t.tween_property(mat, "albedo_color:a", 0.0, BLAST_FADE_TIME)
+	t.tween_callback(mi.queue_free)
+
+
+func _unshaded(col: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	return mat

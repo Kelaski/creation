@@ -21,6 +21,12 @@ signal hit_confirmed(victim: int, amount: float, head: bool, kill: bool)
 signal kill_feed(killer: int, victim: int, weapon: String, head: bool)
 ## You were hurt (on the victim's game only).
 signal damaged_me(amount: float, from_pos: Vector3)
+## A player was added (on every game): Effects hooks up its events.
+signal registered(p: Player)
+## The host's end points for someone's shot (on every game, for every shot): tracers.
+signal shot_fx(shooter: int, ends: PackedVector3Array, weapon: String)
+## The host's grenade went off here (on every game).
+signal grenade_burst(gid: int, pos: Vector3)
 
 const REGEN_DELAY: float = 8.0  ## TagRush game_state.gd
 const REGEN_RATE: float = 50.0
@@ -89,6 +95,8 @@ func register(p: Player) -> void:
 	if _players.get(id) != p:
 		p.weapon.shot.connect(_on_shot.bind(p))
 		p.tree_exiting.connect(unregister.bind(p), CONNECT_ONE_SHOT)
+		_players[id] = p
+		registered.emit(p)
 	_players[id] = p
 	var m: float = max_hp_of(p)
 	_hp[id] = m
@@ -523,10 +531,10 @@ func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float) -> void:
 		p.life.request_respawn("respawn@%d" % tick, tick, pos)
 
 
-## Tracers and impacts for a shot (Task 9 draws them).
-@rpc("authority", "call_local", "reliable")
-func _ev_shot_fx(_shooter: int, _ends: PackedVector3Array, _weapon: String) -> void:
-	pass
+## Tracers and impacts for a shot (Effects draws them). Cosmetic, so unreliable.
+@rpc("authority", "call_local", "unreliable")
+func _ev_shot_fx(shooter: int, ends: PackedVector3Array, weapon: String) -> void:
+	shot_fx.emit(shooter, ends, weapon)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -535,11 +543,12 @@ func _ev_grenade_fired(gid: int, shooter: int, start: Vector3, vel: Vector3, tic
 		projectiles.spawn_grenade(gid, shooter, start, vel, tick)
 
 
-## The host's grenade went off: drop it here (Task 9 draws the burst).
+## The host's grenade went off: drop it here (Effects draws the blast).
 @rpc("authority", "call_local", "reliable")
-func _ev_grenade_burst(gid: int, _pos: Vector3) -> void:
+func _ev_grenade_burst(gid: int, pos: Vector3) -> void:
 	if projectiles != null:
 		projectiles.burst(gid)
+	grenade_burst.emit(gid, pos)
 
 
 ## A blast push reaches the player's (rewound) Motor as a request for its tick, applied once.

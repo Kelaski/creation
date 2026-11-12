@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://dm7gyp3iu0dfl" path="res://ui/player_hud.tscn" id="3_40n1o"]
 [ext_resource type="Script" uid="uid://ou2jbnqaw7h5" path="res://combat/combat.gd" id="4_olgef"]
 [ext_resource type="Script" uid="uid://baallexvu5xq" path="res://combat/projectiles.gd" id="5_u7wx5"]
+[ext_resource type="Script" uid="uid://dqhqm4vfki7ft" path="res://combat/effects.gd" id="6_fdnyk"]
 
 [node name="NetTest" type="Node3D" unique_id=1038601213]
 script = ExtResource("1_c42go")
@@ -42,4 +43,8 @@ projectiles = NodePath("../Projectiles")
 
 [node name="Projectiles" type="Node3D" parent="." unique_id=190955068 node_paths=PackedStringArray("combat")]
 script = ExtResource("5_u7wx5")
+combat = NodePath("../Combat")
+
+[node name="Effects" type="Node3D" parent="." unique_id=1381251421 node_paths=PackedStringArray("combat")]
+script = ExtResource("6_fdnyk")
 combat = NodePath("../Combat")
