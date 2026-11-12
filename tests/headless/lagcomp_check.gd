@@ -25,7 +25,8 @@ func _ready() -> void:
 	var past: Vector3 = ORIGIN + Vector3(10.0 * 13.0 / 60.0, 1.0, 0)
 	var from: Vector3 = past + Vector3(0, 0, 10)
 	var dir := Vector3(0, 0, -1)
-	_check(lc.ray_players(from, dir, 30.0, now - 6, none, false).size() >= 1, "hits at now-6")
+	var past_hit: Array[Dictionary] = lc.ray_players(from, dir, 30.0, now - 6, none, false)
+	_check(past_hit.size() == 1 and past_hit[0].player == a, "hits a at now-6")
 	var hit_now: Array[Dictionary] = lc.ray_players(from, dir, 30.0, now, none, false)
 	var hit_a: bool = false
 	for h: Dictionary in hit_now:
@@ -69,9 +70,19 @@ func _ready() -> void:
 	# body_point_near: nearest point on the capsule axis-hull to a blast point
 	var bp: Vector3 = lc.body_point_near(a, now + 2, Vector3(ax + 5, feet + 0.5, 60))
 	_check(absf(bp.x - (ax + 0.38)) < 0.01, "body_point_near lands on the capsule surface")
-	# missing tick falls back to the nearest earlier one
-	_check(lc.ray_players(line_from, dir, 40.0, now + 50, none, false).size() >= 1, "later tick uses nearest earlier record")
-	_check(lc.ray_players(line_from, dir, 40.0, now - 500, none, false).is_empty(), "too old: skipped")
+	# a tick with no record uses the nearest earlier one (now+2: crouched, so a 1.5 m ray misses)
+	var hi := Vector3(ax, feet + 1.5, 70)
+	_check(not _shot_at(lc, a, hi, now + 1).has("miss"), "standing record: 1.5 m hits at now+1")
+	_check(_shot_at(lc, a, hi, now + 50).has("miss"), "now+50 uses the crouched now+2 record")
+	_check(not _shot_at(lc, a, Vector3(ax, feet + 1.0, 70), now + 50).has("miss"), "now+50 still hits at 1.0 m")
+	# older than every record: the oldest record (tick 81, a at x=0) is used
+	_check(_shot_at(lc, a, Vector3(0, 1.0, 70), now - 500).get("player") == a, "too old: oldest record puts a at x=0")
+	_check(_shot_at(lc, a, Vector3(ax, 1.0, 70), now - 500).has("miss"), "too old: not at the latest position")
+	# no records at all: live positions
+	var lc2 := LagCompensation.new()
+	add_child(lc2)
+	_check(_shot_at(lc2, a, Vector3(ax, 1.0, 70), now).get("player") == a, "no records: live position hit")
+	_check(_shot_at(lc2, a, Vector3(0, 1.0, 70), now).has("miss"), "no records: not the old position")
 	_finish()
 
 

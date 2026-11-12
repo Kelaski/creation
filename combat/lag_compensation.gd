@@ -82,11 +82,29 @@ func _height(p: Player, crouched: bool) -> float:
 	return t.crouch_h if crouched else t.stand_h
 
 
-## The records for a tick. A tick with no record (too old, or not recorded yet) uses the nearest
-## recorded tick at or before it; if there is none within HISTORY_TICKS, there are no entries,
-## so those players are skipped.
+## The records for a tick. A tick with no record uses the nearest recorded tick at or before it;
+## a tick older than every record uses the oldest record; with no records at all (just after the
+## host starts) the players' live positions are used, so a shot never fails open to "nobody".
 func _entries_at(tick: int) -> Dictionary:
+	if _history.is_empty():
+		return _live_entries()
 	for t: int in range(tick, tick - HISTORY_TICKS, -1):
 		if _history.has(t):
 			return _history[t]
-	return {}
+	var oldest: int = _history.keys().min()
+	return _history[oldest]
+
+
+func _live_entries() -> Dictionary:
+	var entries: Dictionary = {}
+	for n: Node in get_tree().get_nodes_in_group(Player.GROUP):
+		var p: Player = n as Player
+		if p == null:
+			continue
+		entries[p.get_instance_id()] = {
+			"player": p,
+			"pos": p.global_position,
+			"crouched": p.motor.crouching,
+			"alive": p.life.alive,
+		}
+	return entries
