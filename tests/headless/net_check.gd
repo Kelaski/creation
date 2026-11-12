@@ -18,6 +18,8 @@ const TARGET_SPEED: float = 10.0  ## m/s the target strafes at
 const TARGET_LEG: float = 0.5  ## s it strafes one way before turning round
 const TARGET_RESET_HP: float = 40.0  ## the host tops the target up when it gets this low, so it never dies
 const PLAYER_LEG: float = 0.8  ## s the shooter strafes one way
+const SETTLE_TICKS: int = 60  ## the joiner's movement track starts once its clock is within a tick of the host's this long (as compare_net)
+const SETTLE_TIMEOUT: float = 15.0  ## s after spawning it starts anyway (compare_net then reports the clock never settled)
 
 var _log: FileAccess
 var _host_player: Player
@@ -36,6 +38,8 @@ var _hshot_ticks: Dictionary[int, bool] = {}
 var _cur_shot_tick: int = -1  ## host: the client's latest shot, so the damage Combat deals for it can be named after it
 var _confirms: int = 0
 var _aim_point: Vector3 = Vector3.ZERO  ## client: where the last shot was aimed
+var _track_started: bool = false  ## joiner: its movement track has started (after its clock settled)
+var _settle_from: int = -1  ## joiner: tick since which its clock has been within a tick of the host's
 
 
 func _ready() -> void:
@@ -149,6 +153,12 @@ func _process(delta: float) -> void:
 	if _dead_join:
 		_process_dead_join()
 		return
+	if _me != null and not _track_started and not _combat_mode:  # (combat's track is long enough to judge after it)
+		if not _clock_settled() and float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate < SETTLE_TIMEOUT:
+			return  # the join window: stand still until the clock sync settles, so the track is judged
+		_track_started = true
+		_start_tick = NetworkTime.tick
+		_lines.append("TRACK %d" % _start_tick)
 	if _combat_mode:
 		_process_combat()
 		return
@@ -195,6 +205,16 @@ func _process_combat() -> void:
 		fire = (NetworkTime.tick - _start_tick) % FIRE_EVERY < 2
 	var side: float = 1.0 if int(t / PLAYER_LEG) % 2 == 0 else -1.0
 	_me.input._latch(false, false, false, false, Vector2(side, 0.0), fire, true)  # aiming down the sights, so spread isn't what misses
+
+
+## Joiner: whether its clock has been within one tick of the host's for SETTLE_TICKS ticks.
+func _clock_settled() -> bool:
+	if absf(NetworkTime.clock_offset) >= 1.0 / NetworkTime.tickrate:
+		_settle_from = -1
+		return false
+	if _settle_from < 0:
+		_settle_from = NetworkTime.tick
+	return NetworkTime.tick - _settle_from >= SETTLE_TICKS
 
 
 ## True for a moment (one press) at each of the given times.
