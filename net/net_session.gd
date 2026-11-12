@@ -12,6 +12,15 @@ signal failed(reason: String)
 
 const DEFAULT_PORT: int = 27205
 const MAX_CLIENTS: int = 9  ## 10 players including the host
+## ENet's packet throttle, set on every connection: interval (ms), acceleration, deceleration.
+## Deceleration 0 turns the throttle-down off. With ENet's default (2), ordinary RTT jitter on a
+## busy machine just after a join looked like congestion: the throttle fell to 2-8 of 32 for a
+## whole 5 s epoch and ENet dropped 70-94% of netfox's unreliable packets (inputs and states),
+## more in a row than netfox's input redundancy covers, so the host skipped the joiner's ticks
+## (measured in Task 8d). netfox's redundancy already deals with real packet loss.
+const THROTTLE_INTERVAL_MS: int = 5000
+const THROTTLE_ACCELERATION: int = 2
+const THROTTLE_DECELERATION: int = 0
 
 
 ## Hosts or joins from the command line. Returns "host" or "join".
@@ -37,6 +46,7 @@ func host(port: int) -> Error:
 		failed.emit("Couldn't host on port %d (%s)" % [port, error_string(err)])
 		return err
 	multiplayer.multiplayer_peer = peer  # netfox's NetworkEvents starts NetworkTime from here
+	multiplayer.peer_connected.connect(func(id: int) -> void: _tune(peer.get_peer(id)))
 	hosted.emit()
 	return OK
 
@@ -54,4 +64,11 @@ func join(address: String, port: int) -> Error:
 
 
 func _on_connected() -> void:
+	_tune((multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1))
 	joined.emit()  # netfox's NetworkEvents starts (and syncs) NetworkTime on connection
+
+
+## ENet's throttle for one connection (see THROTTLE_DECELERATION for why).
+func _tune(p: ENetPacketPeer) -> void:
+	if p != null:
+		p.throttle_configure(THROTTLE_INTERVAL_MS, THROTTLE_ACCELERATION, THROTTLE_DECELERATION)

@@ -50,5 +50,22 @@ first ~1.5 s after a player joins. Inputs match on both sides. It isn't caused b
 (still happens with `enable_diff_states` off). Only seen just after joining; running prediction is
 within 0.0003 m.
 
+**Cause found and fixed (Task 8d): ENet's packet throttle, not netfox.** Just after a connection
+starts, ordinary RTT jitter (a busy machine, frame-quantised RTT) looks like congestion to ENet's adaptive
+throttle. It falls to 2-8 of 32 for a whole 5 s throttle epoch, and the sender drops 70-94% of
+unreliable packets (netfox's inputs and states), up to 13-31 in a row. netfox's input redundancy covers
+4 ticks, so the host never gets some of the joiner's inputs and never simulates those ticks. Seen on LAN
+too (ENet's loss statistic stayed 0), and on da5a87b, so it predates combat. Fix: `NetSession` calls
+`throttle_configure(5000, 2, 0)` (deceleration 0) on every ENet peer, host and joiner. Test:
+`tests/headless/net_session_check.tscn`. Task 8c's 8-19 tick state stall just after a join is probably the
+same thing (same window and mechanism), but that wasn't measured separately. Check this again when Steam
+networking replaces ENet.
+
+**Still open, a separate cause (lag mode only):** after the fix, 1 of 9 `lag` runs had a 12 m
+correction at the join. The joiner's clock started ~100 ticks behind the host's (the host logged
+"Received data for 199, rejecting because older than 64 frames" at tick 303), so the host dropped the
+joiner's first 64 ticks of input. That's netfox's first clock sync under packet loss (see the local
+patch above), not ENet's throttle; the throttle stayed at 32 on both ends.
+
 ## Network condition simulation
 - Not in core v1.35.3 (no latency or loss simulator found in `addons/netfox`). It may be in `netfox.extras`; this is decided in Task 8.
