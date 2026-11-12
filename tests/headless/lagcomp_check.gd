@@ -1,0 +1,83 @@
+extends MoveTestBase
+## LagCompensation: the host tests shot rays against where players were at the shooter's view tick.
+##   godot --headless --path . res://tests/headless/lagcomp_check.tscn
+
+const ORIGIN: Vector3 = Vector3(0, 0.05, 60)
+
+
+func _ready() -> void:
+	await _setup()
+	var lc := LagCompensation.new()
+	add_child(lc)
+	var a: Player = _p  # the target, moving at 10 m/s along +x
+	var b: Player = PLAYER_SCENE.instantiate() as Player  # stands behind a, in a line
+	add_child(b)
+	await get_tree().physics_frame
+	b.global_position = ORIGIN + Vector3(0, 0, -20)
+	var players: Array[Player] = [a, b]
+	var now: int = 100
+	for i: int in 20:
+		a.global_position = ORIGIN + Vector3(10.0 * float(i) / 60.0, 0, 0)
+		lc.record(now - 19 + i, players)
+	now = 100
+	var none: Callable = func(_pl: Player) -> bool: return false
+	# aimed at where a was 6 ticks ago, from the side, at chest height
+	var past: Vector3 = ORIGIN + Vector3(10.0 * 13.0 / 60.0, 1.0, 0)
+	var from: Vector3 = past + Vector3(0, 0, 10)
+	var dir := Vector3(0, 0, -1)
+	_check(lc.ray_players(from, dir, 30.0, now - 6, none, false).size() >= 1, "hits at now-6")
+	var hit_now: Array[Dictionary] = lc.ray_players(from, dir, 30.0, now, none, false)
+	var hit_a: bool = false
+	for h: Dictionary in hit_now:
+		hit_a = hit_a or h.player == a
+	_check(not hit_a, "misses a at now")
+	_check(lc.clamp_tick(now, now - 30) == now - 12, "clamp_tick caps 12 back")
+	_check(lc.clamp_tick(now, now + 5) == now, "clamp_tick caps at now")
+	_check(lc.clamp_tick(now, now - 3) == now - 3, "clamp_tick passes in-range")
+	# pierce: both a and b (b at z=-20 on the same line) when the ray runs along z through x of a at now
+	var ax: float = ORIGIN.x + 10.0 * 19.0 / 60.0
+	b.global_position = Vector3(ax, 0.05, 60 - 20)
+	lc.record(now + 1, players)
+	var line_from := Vector3(ax, 1.0, 70)
+	var pierce: Array[Dictionary] = lc.ray_players(line_from, dir, 40.0, now + 1, none, true)
+	_check(pierce.size() == 2, "pierce returns two (got %d)" % pierce.size())
+	if pierce.size() == 2:
+		_check(pierce[0].player == a and pierce[1].player == b and pierce[0].dist < pierce[1].dist, "pierce sorted by distance")
+	var single: Array[Dictionary] = lc.ray_players(line_from, dir, 40.0, now + 1, none, false)
+	_check(single.size() == 1 and single[0].player == a, "no pierce returns nearest")
+	var skip_a: Callable = func(pl: Player) -> bool: return pl == a
+	var skipped: Array[Dictionary] = lc.ray_players(line_from, dir, 40.0, now + 1, skip_a, false)
+	_check(skipped.size() == 1 and skipped[0].player == b, "skip excludes a")
+	# head / low flags, standing
+	var f: Vector3 = Vector3(ax, 0, 70)
+	var feet: float = 0.05
+	var up: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 1.6, 70), now + 1)
+	_check(up.head and not up.low, "standing 1.6 m is head")
+	var mid: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 1.0, 70), now + 1)
+	_check(not mid.head and not mid.low, "standing 1.0 m is body")
+	var lo: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.5, 70), now + 1)
+	_check(not lo.head and lo.low, "standing 0.5 m is low")
+	# crouched
+	a.motor.crouching = true
+	lc.record(now + 2, players)
+	var cu: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.95, 70), now + 2)
+	_check(cu.head, "crouched 0.95 m is head")
+	var cm: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.7, 70), now + 2)
+	_check(not cm.head and not cm.low, "crouched 0.7 m is body")
+	var cl: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.3, 70), now + 2)
+	_check(cl.low, "crouched 0.3 m is low")
+	# body_point_near: nearest point on the capsule axis-hull to a blast point
+	var bp: Vector3 = lc.body_point_near(a, now + 2, Vector3(ax + 5, feet + 0.5, 60))
+	_check(absf(bp.x - (ax + 0.38)) < 0.01, "body_point_near lands on the capsule surface")
+	# missing tick falls back to the nearest earlier one
+	_check(lc.ray_players(line_from, dir, 40.0, now + 50, none, false).size() >= 1, "later tick uses nearest earlier record")
+	_check(lc.ray_players(line_from, dir, 40.0, now - 500, none, false).is_empty(), "too old: skipped")
+	_finish()
+
+
+func _shot_at(lc: LagCompensation, target: Player, from: Vector3, tick: int) -> Dictionary:
+	var only: Callable = func(pl: Player) -> bool: return pl != target
+	var r: Array[Dictionary] = lc.ray_players(from, Vector3(0, 0, -1), 40.0, tick, only, false)
+	if r.is_empty():
+		return {"head": false, "low": false, "miss": true}
+	return r[0]

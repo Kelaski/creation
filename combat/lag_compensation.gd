@@ -1,0 +1,92 @@
+class_name LagCompensation
+extends Node
+## Host-side lag compensation. The host records every player's position and crouch each netfox
+## tick, and tests a shot's ray against where players were at the tick the shooter was seeing
+## (their view_tick, at most MAX_REWIND_TICKS back). Nothing is moved and no physics state is
+## touched: this is an analytic ray-versus-capsule test. Walls are checked separately by Combat.
+
+const MAX_REWIND_TICKS: int = 12  ## 200 ms at 60 Hz
+const HISTORY_TICKS: int = 64
+const HEAD_STAND: float = 1.4  ## a hit above feet + this is a head shot, standing (as TagRush)
+const HEAD_CROUCH: float = 0.82  ## and crouched
+
+## tick -> { player instance id -> { "player": Player, "pos": Vector3, "crouched": bool, "alive": bool } }
+var _history: Dictionary = {}
+
+
+## Call on the host once per tick (NetworkTime.after_tick) with every player.
+func record(tick: int, players: Array[Player]) -> void:
+	var entries: Dictionary = {}
+	for p: Player in players:
+		if not is_instance_valid(p):
+			continue
+		entries[p.get_instance_id()] = {
+			"player": p,
+			"pos": p.global_position,
+			"crouched": p.motor.crouching,
+			"alive": p.life.alive,
+		}
+	_history[tick] = entries
+	for t: int in _history.keys():
+		if t <= tick - HISTORY_TICKS:
+			_history.erase(t)
+
+
+func clamp_tick(now: int, view_tick: int) -> int:
+	return clampi(view_tick, now - MAX_REWIND_TICKS, now)
+
+
+## Players the ray passes through at `at_tick`, nearest first: {player, dist, point, head, low}.
+## `skip(player) -> bool` excludes the shooter, teammates, the dead and the protected. Without
+## `pierce` only the nearest is returned. A player recorded dead at that tick is never hit.
+func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, skip: Callable, pierce: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var entries: Dictionary = _entries_at(at_tick)
+	var d: Vector3 = dir.normalized()
+	for id: int in entries:
+		var e: Dictionary = entries[id]
+		var p: Player = e.player
+		if not is_instance_valid(p) or not e.alive or skip.call(p):
+			continue
+		var feet: Vector3 = e.pos
+		var h: float = _height(p, e.crouched)
+		var t: float = CapsuleRay.hit(from, d, feet, h, p.motor.tuning.radius, max_dist)
+		if t < 0.0:
+			continue
+		var point: Vector3 = from + d * t
+		var rel: float = point.y - feet.y
+		out.append({
+			"player": p,
+			"dist": t,
+			"point": point,
+			"head": rel > (HEAD_CROUCH if e.crouched else HEAD_STAND),
+			"low": rel < h * 0.5,
+		})
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.dist < y.dist)
+	if not pierce and out.size() > 1:
+		out.resize(1)
+	return out
+
+
+## The point of the player's body (as it was at `at_tick`) nearest to p, for blasts. If the
+## player has no record, their current position is used.
+func body_point_near(player: Player, at_tick: int, p: Vector3) -> Vector3:
+	var e: Dictionary = _entries_at(at_tick).get(player.get_instance_id(), {})
+	var feet: Vector3 = e.get("pos", player.global_position)
+	var crouched: bool = e.get("crouched", player.motor.crouching)
+	return CapsuleRay.nearest_point(p, feet, _height(player, crouched), player.motor.tuning.radius)
+
+
+func _height(p: Player, crouched: bool) -> float:
+	var t: MoveTuning = p.motor.tuning
+	return t.crouch_h if crouched else t.stand_h
+
+
+## The records for a tick. A tick with no record (too old, or not recorded yet) uses the nearest
+## recorded tick at or before it; if there is none within HISTORY_TICKS, there are no entries,
+## so those players are skipped.
+func _entries_at(tick: int) -> Dictionary:
+	for t: int in range(tick, tick - HISTORY_TICKS, -1):
+		if _history.has(t):
+			return _history[t]
+	return {}
