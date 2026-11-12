@@ -3,14 +3,21 @@ extends Node
 ## Whether a player is alive, and their spawn protection. Everything in STATE_PROPS is rewound,
 ## so a replay agrees on when a player died or came back. The host's Combat decides deaths and
 ## respawns and asks for them with request_death / request_respawn (the Magnet pattern, as
-## AbilitySlots.request_pull): the requests themselves are not rewound, each names the tick it
-## happens on, and life_key (rewound) remembers the last one applied, so a replay from before a
-## request applies it again on the same tick, and one from after it never applies it twice.
+## AbilitySlots.request_pull): the requests themselves are not rewound and each names the tick
+## it happens on. life_tick / life_key (rewound) name the last request applied, and requests are
+## applied in (tick, key) order, so a replay from before a request applies it again on the same
+## tick, one from after it never applies it twice, and a state from the host that names a request
+## this game hasn't received yet re-applies nothing older.
 ## Nothing here plays sound: PlayerEvents turns death_count / respawn_count into signals.
 
 ## Life state netfox saves and rewinds (paths relative to this node).
-const STATE_PROPS: PackedStringArray = ["alive", "protect_left", "death_count", "respawn_count", "life_key"]
+const STATE_PROPS: PackedStringArray = [
+	"alive", "protect_left", "death_count", "respawn_count", "life_key", "life_tick", "look_yaw", "look_pitch",
+]
 const MAX_REQUESTS: int = 8  ## requests kept (far more than a 12-tick rewind can reach back over)
+## Looking around more than this in a tick ends spawn protection: TagRush's half a pixel of mouse
+## at its default sensitivity (0.10 degrees a pixel).
+const LOOK_EPS: float = 0.5 * 0.10 * PI / 180.0
 
 ## Seconds of spawn protection after a respawn.
 @export var spawn_protection: float = 3.0
@@ -20,9 +27,12 @@ var alive: bool = true
 var protect_left: float = 0.0  ## spawn protection left (counts down while alive)
 var death_count: int = 0  ## event counter: died
 var respawn_count: int = 0  ## event counter: respawned
-var life_key: String = ""  ## the last request applied
+var life_key: String = ""  ## the last request applied...
+var life_tick: int = -1  ## ...and its tick
+var look_yaw: float = 0.0  ## last tick's look (looking around ends protection)
+var look_pitch: float = 0.0
 
-## Requests from the host, oldest tick first: {key, tick, respawn, pos}. Not rewound on purpose.
+## Requests from the host in (tick, key) order: {key, tick, respawn, pos}. Not rewound on purpose.
 var _requests: Array[Dictionary] = []
 
 
@@ -40,12 +50,16 @@ func is_protected() -> bool:
 	return alive and protect_left > 0.0
 
 
-## First thing in each tick: applies every request due by `tick` that the current (possibly
-## rewound) state hasn't applied yet, in order, once each.
+## First thing in each tick: applies, in order and once each, every request due by `tick` that
+## comes after the last one the current (possibly rewound) state has applied.
 func tick_requests(player: Player, tick: int) -> void:
-	var i: int = _index_of(life_key) + 1
-	while i < _requests.size() and int(_requests[i]["tick"]) <= tick:
-		var req: Dictionary = _requests[i]
+	for req: Dictionary in _requests:
+		var t: int = req["tick"]
+		if t > tick:
+			break
+		if not _after_applied(t, req["key"]):
+			continue
+		life_tick = t
 		life_key = req["key"]
 		if req["respawn"]:
 			_respawn(player, req["pos"], tick)
@@ -53,12 +67,31 @@ func tick_requests(player: Player, tick: int) -> void:
 			alive = false
 			protect_left = 0.0
 			death_count += 1
-		i += 1
 
 
-## Called by Player on ticks it is alive.
-func count_down(delta: float) -> void:
+## What the player has done so far, for protection_tick (call before the alive tick's steps).
+func activity(player: Player) -> Array:
+	var m: Motor = player.motor
+	return [
+		m.jump_count + m.bounce_count + m.mantle_count + player.slots.active_use_count + player.weapon.shot_count,
+		m.sliding, m.wallrunning, player.slots.pull_key,
+	]
+
+
+## After an alive tick: protection counts down, and ends (as TagRush's _on_moved) if the player
+## moved, looked around, jumped, bounced, mantled, started a slide or wallrun, used an ability,
+## fired, or was pulled by a Magnet this tick. `before` is activity() from the start of the tick.
+func protection_tick(player: Player, before: Array, delta: float) -> void:
 	protect_left = maxf(0.0, protect_left - delta)
+	var i: PlayerInput = player.input
+	var now: Array = activity(player)
+	var acted: bool = int(now[0]) != int(before[0]) or (now[1] and not before[1]) \
+		or (now[2] and not before[2]) or now[3] != before[3]
+	var looked: bool = absf(angle_difference(look_yaw, i.yaw)) > LOOK_EPS or absf(i.pitch - look_pitch) > LOOK_EPS
+	if acted or looked or i.move != Vector2.ZERO:
+		protect_left = 0.0
+	look_yaw = i.yaw
+	look_pitch = i.pitch
 
 
 func _respawn(player: Player, pos: Vector3, tick: int) -> void:
@@ -71,23 +104,23 @@ func _respawn(player: Player, pos: Vector3, tick: int) -> void:
 	alive = true
 	protect_left = spawn_protection
 	respawn_count += 1
+	look_yaw = player.input.yaw  # where you were looking while dead doesn't count as looking around
+	look_pitch = player.input.pitch
+
+
+## True if a request (t, key) comes after the last applied one (life_tick, life_key).
+func _after_applied(t: int, key: String) -> bool:
+	return t > life_tick or (t == life_tick and key > life_key)
 
 
 func _add(req: Dictionary) -> void:
-	if _index_of(req["key"]) >= 0:
-		return
+	for r: Dictionary in _requests:
+		if r["key"] == req["key"]:
+			return
 	var at: int = _requests.size()
-	while at > 0 and int(_requests[at - 1]["tick"]) > int(req["tick"]):
+	while at > 0 and (int(_requests[at - 1]["tick"]) > int(req["tick"]) \
+			or (int(_requests[at - 1]["tick"]) == int(req["tick"]) and String(_requests[at - 1]["key"]) > String(req["key"]))):
 		at -= 1
 	_requests.insert(at, req)
 	if _requests.size() > MAX_REQUESTS:
-		_requests.pop_front()  # a dropped key reads as "before everything left", which it is
-
-
-func _index_of(key: String) -> int:
-	if key == "":
-		return -1
-	for i: int in _requests.size():
-		if _requests[i]["key"] == key:
-			return i
-	return -1
+		_requests.pop_front()

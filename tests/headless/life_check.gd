@@ -6,6 +6,7 @@ extends MoveTestBase
 const GRAPPLE: String = "res://abilities/active/grapple.tres"
 const OPEN: Vector3 = Vector3(0, 0.05, 60)  ## open floor in the test arena
 const SPAWN: Vector3 = Vector3(10, 0.05, 60)
+const LOOK_TINY: float = 0.0005  ## radians: under Life.LOOK_EPS
 
 var _died: int = 0
 var _respawned: int = 0
@@ -18,8 +19,118 @@ func _ready() -> void:
 	await _death_on_its_tick()
 	await _respawn_once_across_replays()
 	await _respawn_clears_abilities_and_weapon()
+	await _host_state_names_unknown_request()
+	await _protection_ends_on_move()
+	await _protection_ends_on_look()
+	await _protection_ends_on_shot()
 	await _health_mirror()
 	_finish()
+
+
+## netfox state and the request messages travel separately: the host's state can name a death
+## this game hasn't been told about yet. Nothing older may be applied again; when the request
+## does arrive, a replay from before it applies it once.
+func _host_state_names_unknown_request() -> void:
+	await _place(OPEN)
+	_p.motor.spawn_freeze_left = 0.0
+	var snaps: Dictionary = {}
+	for n: int in 6:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		snaps[_tick] = _snapshot()
+	_check(_p.life.alive and _p.life.life_tick >= 0, "alive, with older requests applied (last at %d)" % _p.life.life_tick)
+	await get_tree().process_frame
+	var died0: int = _died
+	var resp0: int = _respawned
+	var deaths0: int = _p.life.death_count
+	var resp_count0: int = _p.life.respawn_count
+	var x: int = _tick - 2
+	var key: String = "death@%d" % x
+	# The host's state for this tick: died on x, from a request we haven't received.
+	var host: Dictionary = _snapshot()
+	host["Life:alive"] = false
+	host["Life:death_count"] = deaths0 + 1
+	host["Life:life_key"] = key
+	host["Life:life_tick"] = x
+	_restore(host)
+	var still: Vector3 = _p.global_position
+	for n: int in 5:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(not _p.life.alive and _p.life.death_count == deaths0 + 1 and _p.life.respawn_count == resp_count0, "nothing old re-applied (deaths %d, respawns %d)" % [_p.life.death_count, _p.life.respawn_count])
+	_check(_p.global_position.distance_to(still) < 0.0001, "no teleport to an old spawn (%s)" % _p.global_position)
+	await get_tree().process_frame
+	_check(_died == died0 + 1 and _respawned == resp0, "one died (the host's), no respawned (%d, %d)" % [_died - died0, _respawned - resp0])
+	# The request arrives; netfox replays from before x (our own older state).
+	_p.life.request_death(key, x)
+	var end_tick: int = _tick
+	var run: Dictionary = _replay(snaps[x - 2], x - 1, end_tick, Vector2.ZERO)
+	var ok: bool = true
+	for t: int in run:
+		ok = ok and (run[t][1] as bool) == (t < x)
+	_check(ok, "replay: the late request applies on its tick")
+	_check(_p.life.death_count == deaths0 + 1, "replay: once (%d)" % _p.life.death_count)
+	for n: int in 3:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	await get_tree().process_frame
+	_check(_p.life.death_count == deaths0 + 1 and _died == died0 + 1, "and never again (%d, %d)" % [_p.life.death_count, _died - died0])
+
+
+## Respawns at OPEN on the next tick; returns that tick.
+func _fresh_respawn() -> int:
+	var r: int = _tick + 1
+	_p.life.request_respawn("respawn@%d" % r, r, OPEN)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	for n: int in 10:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.life.alive and _p.life.is_protected(), "protected after a respawn (%.3f)" % _p.life.protect_left)
+	return r
+
+
+func _protection_ends_on_move() -> void:
+	await _fresh_respawn()
+	var saved: Dictionary = _snapshot()
+	var t0: int = _tick
+	_set_input(Vector2(0, -1), 0.0)
+	await _step()
+	_check(not _p.life.is_protected() and _p.life.protect_left == 0.0, "a move input ends protection on its tick")
+	_replay(saved, t0 + 1, t0 + 1, Vector2(0, -1))
+	_check(_p.life.protect_left == 0.0, "and the replay agrees")
+	_restore(saved)  # undo the step, check one idle tick keeps it
+	_tick = t0
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.life.is_protected(), "an idle tick keeps it")
+
+
+func _protection_ends_on_look() -> void:
+	await _fresh_respawn()
+	_set_input(Vector2.ZERO, LOOK_TINY)
+	await _step()
+	_check(_p.life.is_protected(), "a look under half a pixel keeps it")
+	_set_input(Vector2.ZERO, 0.01)
+	await _step()
+	_check(not _p.life.is_protected(), "looking around ends protection")
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+
+
+func _protection_ends_on_shot() -> void:
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	await _fresh_respawn()
+	var shots: int = _p.weapon.shot_count
+	_set_input(Vector2.ZERO, 0.0)
+	_p.input.fire_held = true
+	_p.input.fire_pressed = true
+	await _step()
+	_p.input.fire_held = false
+	_p.input.fire_pressed = false
+	_check(_p.weapon.shot_count == shots + 1, "fired")
+	_check(not _p.life.is_protected(), "a shot ends protection on its tick")
 
 
 ## Replays as netfox does: from the state saved at the end of `from_tick - 1`, every tick up to

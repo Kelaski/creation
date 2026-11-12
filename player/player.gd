@@ -91,12 +91,13 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	slots.current_tick = tick
 	life.tick_requests(self, tick)  # deaths and respawns the host asked for, on their ticks
 	if life.alive:  # dead: nothing moves, nothing counts down
-		life.count_down(delta)
+		var before: Array = life.activity(self)
 		if not slots.tick_pull(motor, delta, tick):  # Magnet: flying to a teammate, nothing else happens
 			motor.begin_tick(input, delta)
 			slots.tick(input, motor, delta)
 			weapon.tick(input, motor, slots, delta)
 			motor.finish_tick(delta)
+		life.protection_tick(self, before, delta)  # counts down; doing anything ends it
 	_last_good = global_transform
 	ticked.emit(tick, is_fresh)
 
