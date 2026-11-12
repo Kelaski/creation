@@ -1,0 +1,397 @@
+extends MoveTestBase
+## Combat on an offline host: hits, damage, kills, healing and respawns with TagRush's numbers.
+## Players stand still at fixed places; the shooter's weapon fires from scripted input and its
+## `shot` signal reaches Combat exactly as in a match. Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/combat_check.tscn
+
+const SHOOTER_POS: Vector3 = Vector3(50, 0.05, 80)
+const PARK: Vector3 = Vector3(-80, 0.05, 80)  ## out of every line of fire
+const FAR_SPAWN: Vector3 = Vector3(-60, 0.05, -60)
+const NEAR_SPAWN: Vector3 = Vector3(52, 0.05, 78)
+
+var _combat: Combat
+var _players: Array[Player] = []
+var _next_id: int = 2
+var _confirms: Array[Array] = []  ## hit_confirmed: [victim, amount, head, kill]
+var _feed: Array[Array] = []  ## kill_feed: [killer, victim, weapon, head]
+var _walls: Array[Node] = []
+
+
+func _ready() -> void:
+	await _setup(240.0)
+	_combat = Combat.new()
+	_combat.name = "Combat"
+	add_child(_combat)
+	_combat.now_tick = func() -> int: return _tick + 1  # as NetworkTime.tick during netfox's rollback
+	_combat.spawn_points = [NEAR_SPAWN, FAR_SPAWN]
+	_combat.hit_confirmed.connect(func(v: int, a: float, h: bool, k: bool) -> void: _confirms.append([v, a, h, k]))
+	_combat.kill_feed.connect(func(k: int, v: int, w: String, h: bool) -> void: _feed.append([k, v, w, h]))
+	_p.input.set_multiplayer_authority(1)
+	_players.append(_p)
+	_combat.register(_p)
+	await _put(_p, SHOOTER_POS)
+	await _ar_damage()
+	await _shotgun_pellets_sum()
+	await _sniper_head_kills_and_pierces_one_wall()
+	await _bat_momentum()
+	await _no_damage_to_untouchables()
+	await _kill_respawn_heal_regen()
+	await _replayed_shot_counts_once()
+	_finish()
+
+
+# ---- helpers
+
+func _new_victim(dist: float) -> Player:
+	var v := PLAYER_SCENE.instantiate() as Player
+	v.get_node(^"PlayerInput").set_multiplayer_authority(_next_id)
+	_next_id += 1
+	add_child(v)
+	await get_tree().physics_frame
+	_players.append(v)
+	_combat.register(v)
+	await _put(v, SHOOTER_POS + Vector3(0, 0, -dist))
+	return v
+
+
+func _id(p: Player) -> int:
+	return p.input.get_multiplayer_authority()
+
+
+func _put(p: Player, pos: Vector3) -> void:
+	p.motor.reset_state()
+	p.global_position = pos
+	p.velocity = Vector3.ZERO
+	p.motor.refresh_contacts()
+	_neutral(p)
+	await get_tree().physics_frame
+
+
+func _neutral(p: Player) -> void:
+	var i: PlayerInput = p.input
+	i.move = Vector2.ZERO
+	i.jump_pressed = false
+	i.jump_held = false
+	i.crouch_held = false
+	i.crouch_pressed = false
+	i.crouch_only_pressed = false
+	i.ability_pressed = false
+	i.ability_held = false
+	i.fire_held = false
+	i.fire_pressed = false
+	i.reload_pressed = false
+	i.ads_held = false
+
+
+## The shooter aims at `height` above a victim's feet `dist` ahead.
+func _aim(dist: float, height: float) -> void:
+	var eye_y: float = SHOOTER_POS.y + _p.motor.tuning.eye_stand
+	_p.input.yaw = 0.0
+	_p.input.pitch = atan2(SHOOTER_POS.y + height - eye_y, dist)
+
+
+func _equip(id: String) -> void:
+	_p.weapon.weapon_id = id
+	_p.weapon.refill()
+	_p.weapon.ads_t = 1.0
+	_p.weapon.swing_t = 0.0
+
+
+## One netfox tick on the host: after_tick (Combat records and heals), then the simulation.
+func _frame() -> void:
+	await get_tree().physics_frame
+	_tick += 1
+	_combat.host_tick(DT, _tick)
+	for p: Player in _players:
+		p.input.view_tick = _tick
+		p._rollback_tick(DT, _tick, true)
+
+
+func _frames(n: int) -> void:
+	for i: int in n:
+		await _frame()
+
+
+## Fires one shot (fire held for one tick), then lets a tick pass.
+func _fire() -> void:
+	_p.input.fire_held = true
+	_p.input.fire_pressed = true
+	_p.input.ads_held = true
+	await _frame()
+	_p.input.fire_held = false
+	_p.input.fire_pressed = false
+	await _frame()
+
+
+func _wall(z: float, thickness: float) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Motor.L_WALL
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4, 4, thickness)
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+	body.global_position = Vector3(SHOOTER_POS.x, 2.0, z)
+	_walls.append(body)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func _clear_walls() -> void:
+	for w: Node in _walls:
+		w.queue_free()
+	_walls.clear()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func _hp(p: Player) -> float:
+	return _combat.hp_of(_id(p))
+
+
+func _park(p: Player) -> void:
+	await _put(p, PARK + Vector3(randf() * 20.0, 0, 0))
+
+
+# ---- checks
+
+func _ar_damage() -> void:
+	_equip("ar")
+	var v: Player = await _new_victim(10.0)
+	_aim(10.0, 1.0)
+	await _fire()
+	_check(is_equal_approx(_hp(v), 80.0), "AR body at 10 m does 20 (hp %.1f)" % _hp(v))
+	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 20.0) and not _confirms[0][2], "hit_confirmed 20, body")
+	_check(is_equal_approx(v.health.hp, 80.0), "victim's Health got the host's hp (%.1f)" % v.health.hp)
+	_combat.register(v)  # back to full
+	_equip("ar")
+	_aim(10.0, 1.6)
+	await _fire()
+	_check(is_equal_approx(_hp(v), 75.0), "AR head at 10 m does 25 (hp %.1f)" % _hp(v))
+	_combat.register(v)
+	await _put(v, SHOOTER_POS + Vector3(0, 0, -30.0))
+	_equip("ar")
+	_aim(30.0, 1.0)
+	await _fire()
+	_check(is_equal_approx(_hp(v), 85.0), "AR body past 25 m does 15 (hp %.1f)" % _hp(v))
+	# AR stops at a wall
+	_combat.register(v)
+	await _wall(SHOOTER_POS.z - 15.0, 0.5)
+	_equip("ar")
+	_aim(30.0, 1.0)
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "AR doesn't go through a wall (hp %.1f)" % _hp(v))
+	await _clear_walls()
+	await _park(v)
+
+
+func _shotgun_pellets_sum() -> void:
+	_equip("shotgun")
+	var v: Player = await _new_victim(3.0)
+	_confirms.clear()
+	_aim(3.0, 0.9)
+	await _fire()
+	var total: float = 0.0
+	for c: Array in _confirms:
+		total += float(c[1])
+	var sg: ShotgunStats = Weapons.of("shotgun") as ShotgunStats
+	_check(_confirms.size() == 1, "shotgun: one hit per victim, pellets summed (%d)" % _confirms.size())
+	_check(is_equal_approx(total, sg.pellets * sg.pellet_near), "shotgun up close: %d x %.1f = %.1f (got %.1f)" % [sg.pellets, sg.pellet_near, sg.pellets * sg.pellet_near, total])
+	await _frame()
+	_check(not v.life.alive, "the shotgun blast killed (Life)")
+	await _park(v)
+
+
+func _sniper_head_kills_and_pierces_one_wall() -> void:
+	_equip("sniper")
+	var v: Player = await _new_victim(20.0)
+	_feed.clear()
+	_aim(20.0, 1.6)
+	await _fire()
+	await _frame()
+	_check(not v.life.alive and _hp(v) <= 0.0, "sniper headshot kills from full health")
+	_check(_feed.size() == 1 and _feed[0][0] == 1 and _feed[0][1] == _id(v) and _feed[0][2] == "sniper" and _feed[0][3], "kill_feed: shooter, victim, sniper, head (%s)" % [_feed])
+	await _park(v)
+	# one 0.5 m wall: pierced (body shot: 100 kills a 100 hp player)
+	var w: Player = await _new_victim(10.0)
+	await _wall(SHOOTER_POS.z - 5.0, 0.5)
+	_equip("sniper")
+	_aim(10.0, 1.0)
+	await _fire()
+	_check(_hp(w) <= 0.0, "sniper pierces one 0.5 m wall (hp %.1f)" % _hp(w))
+	await _frame()
+	await _park(w)
+	# two walls: stopped
+	var x: Player = await _new_victim(10.0)
+	await _wall(SHOOTER_POS.z - 7.0, 0.5)
+	_equip("sniper")
+	_aim(10.0, 1.0)
+	await _fire()
+	_check(is_equal_approx(_hp(x), 100.0), "sniper doesn't pierce two walls (hp %.1f)" % _hp(x))
+	# a wall thicker than 1 m stops it too
+	await _clear_walls()
+	await _wall(SHOOTER_POS.z - 5.0, 1.5)
+	_equip("sniper")
+	await _fire()
+	_check(is_equal_approx(_hp(x), 100.0), "sniper doesn't pierce a 1.5 m wall (hp %.1f)" % _hp(x))
+	await _clear_walls()
+	await _park(x)
+
+
+func _bat_momentum() -> void:
+	var bat: BatStats = Weapons.of("bat") as BatStats
+	_equip("bat")
+	var v: Player = await _new_victim(2.0)
+	_aim(2.0, 1.0)
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0 - bat.dmg), "bat standing still does %.0f (hp %.1f)" % [bat.dmg, _hp(v)])
+	var sprint: float = _p.motor.tuning.sprint * bat.speed_mult
+	_p.velocity = Vector3(0, 0, -sprint)
+	_check(is_equal_approx(_combat.bat_damage_for(_p), bat.dmg), "bat at sprint speed does bat.dmg (%.2f)" % _combat.bat_damage_for(_p))
+	_p.velocity = Vector3(sprint + 3.0, -5.0, 0)
+	var fast: float = _combat.bat_damage_for(_p)
+	_check(fast > bat.dmg and is_equal_approx(fast, bat.dmg * pow(bat.speed_factor, 3.0)), "bat 3 m/s over sprint does more (%.2f)" % fast)
+	_p.velocity = Vector3.ZERO
+	# a bat kill gives the killer two thrown-gun hits for 4 s
+	_combat.hurt(_id(v), 99, _hp(v) - 10.0, false, "ar")
+	_equip("bat")
+	await _fire()
+	await _frame()
+	_check(not v.life.alive, "bat finishes the victim")
+	var t: Player = await _new_victim(50.0)
+	_check(_combat.thrown_hit(1, _id(t)), "thrown gun: first hit")
+	_check(is_equal_approx(_hp(t), 100.0 - bat.thrown_damage), "thrown gun does thrown_damage (hp %.1f)" % _hp(t))
+	_combat.register(t)
+	_check(_combat.thrown_hit(1, _id(t)), "thrown gun: second hit")
+	_combat.register(t)
+	_check(not _combat.thrown_hit(1, _id(t)), "thrown gun: no third hit")
+	await _park(v)
+	await _park(t)
+
+
+func _no_damage_to_untouchables() -> void:
+	var behind: Player = await _new_victim(20.0)  # an enemy...
+	var mate: Player = await _new_victim(10.0)  # ...behind the shooter's teammate
+	# teammate: --teams=2 alternates teams 0 / 1 by join order; shots pass through teammates
+	var teams := FfaRules.new()
+	teams.teams = 2
+	var t1: int = teams.team_of(1)
+	var t_b: int = teams.team_of(_id(behind))
+	var t_m: int = teams.team_of(_id(mate))
+	_check(t1 == 0 and t_b == 1 and t_m == 0, "teams=2: join order gives 0, 1, 0 (%d %d %d)" % [t1, t_b, t_m])
+	_combat.rules = teams
+	_equip("ar")
+	_aim(10.0, 1.0)
+	await _fire()
+	_check(is_equal_approx(_hp(mate), 100.0), "no damage to a teammate (hp %.1f)" % _hp(mate))
+	_check(_hp(behind) < 100.0, "the shot passes through the teammate to the enemy behind (hp %.1f)" % _hp(behind))
+	await _park(mate)
+	var v: Player = await _new_victim(10.0)
+	var alt := FfaRules.new()
+	alt.teams = 2
+	_check(alt.team_of(5) == 0 and alt.team_of(9) == 1 and alt.team_of(7) == 0 and alt.team_of(5) == 0, "teams=2 alternates 0/1 by join order")
+	var ffa := FfaRules.new()
+	_check(ffa.team_of(7) == 7 and is_equal_approx(ffa.respawn_time(7), 6.0), "FFA: own team, 6 s respawn")
+	_combat.rules = ffa
+	await _park(behind)
+	# protected
+	v.life.protect_left = 2.0
+	_equip("ar")
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "no damage to a protected player (hp %.1f)" % _hp(v))
+	v.life.protect_left = 0.0
+	# phasing
+	v.slots.phasing = 2.0
+	_equip("ar")
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "no damage to a phasing player (hp %.1f)" % _hp(v))
+	v.slots.phasing = 0.0
+	# dead
+	v.life.alive = false
+	_equip("ar")
+	await _fire()
+	_check(is_equal_approx(_hp(v), 100.0), "no damage to a dead player (hp %.1f)" % _hp(v))
+	v.life.alive = true
+	_equip("ar")
+	await _fire()
+	_check(is_equal_approx(_hp(v), 80.0), "...and normal damage again after (hp %.1f)" % _hp(v))
+	await _park(v)
+
+
+func _kill_respawn_heal_regen() -> void:
+	_combat.register(_p)
+	var v: Player = await _new_victim(20.0)
+	_combat.hurt(1, _id(v), 60.0, false, "ar")  # the shooter is hurt: 40 left
+	var hurt_tick: int = _tick
+	_check(is_equal_approx(_hp(_p), 40.0), "shooter hurt to 40 (%.1f)" % _hp(_p))
+	await _frames(3)
+	_equip("sniper")
+	_aim(20.0, 1.6)
+	_p.input.fire_held = true
+	_p.input.ads_held = true
+	await _frame()
+	_p.input.fire_held = false
+	var kill_tick: int = _tick
+	# respawn
+	var dead_at: int = -1
+	var alive_at: int = -1
+	var hp_at: Dictionary = {}
+	for n: int in 600:
+		await _frame()
+		if dead_at < 0 and not v.life.alive:
+			dead_at = _tick
+		if dead_at >= 0 and alive_at < 0 and v.life.alive:
+			alive_at = _tick
+		hp_at[_tick] = _hp(_p)
+		if alive_at >= 0 and _tick - hurt_tick > 8 * 60 + 30:
+			break
+	_check(dead_at >= 0 and alive_at >= 0 and absi(alive_at - dead_at - 360) <= 2, "victim respawns after 6.0 s (%d ticks)" % (alive_at - dead_at))
+	_check(is_equal_approx(_hp(v), 100.0) and is_equal_approx(v.health.hp, 100.0), "victim back at full health (%.1f / %.1f)" % [_hp(v), v.health.hp])
+	_check(v.global_position.distance_to(FAR_SPAWN) < 0.5, "respawned at the spawn farthest from enemies (%s)" % v.global_position)
+	_check(v.life.is_protected(), "respawned with spawn protection")
+	# kill heal: 30 over 2.5 s, starting 0.3 s after the kill
+	var at_start: float = hp_at.get(kill_tick + 15, -1.0)
+	var mid: float = hp_at.get(kill_tick + 18 + 75, -1.0)
+	var done: float = hp_at.get(kill_tick + 18 + 150 + 5, -1.0)
+	var later: float = hp_at.get(hurt_tick + 7 * 60, -1.0)
+	_check(is_equal_approx(at_start, 40.0), "kill heal waits 0.3 s (%.2f)" % at_start)
+	_check(absf(mid - 55.0) < 1.0, "kill heal halfway after 1.25 s (%.2f)" % mid)
+	_check(absf(done - 70.0) < 0.01, "kill heal: +30 in 2.5 s (%.2f)" % done)
+	_check(absf(later - 70.0) < 0.01, "no more healing before the regen delay (%.2f)" % later)
+	# regen: 8.0 s after the last hit, 50 hp/s
+	var before_regen: float = hp_at.get(hurt_tick + 8 * 60 - 3, -1.0)
+	var after_regen: float = hp_at.get(hurt_tick + 8 * 60 + 12, -1.0)
+	_check(absf(before_regen - 70.0) < 0.01, "regen not started at 7.95 s (%.2f)" % before_regen)
+	_check(after_regen > 75.0, "regen running at 8.2 s (%.2f)" % after_regen)
+	await _frames(60)
+	_check(is_equal_approx(_hp(_p), 100.0) and is_equal_approx(_p.health.hp, 100.0), "regen stops at max health; Health told (%.1f / %.1f)" % [_hp(_p), _p.health.hp])
+	await _park(v)
+
+
+func _replayed_shot_counts_once() -> void:
+	var v: Player = await _new_victim(10.0)
+	_equip("ar")
+	_aim(10.0, 1.0)
+	_p.input.fire_held = true
+	_p.input.ads_held = true
+	await get_tree().physics_frame
+	_tick += 1
+	_combat.host_tick(DT, _tick)
+	var before: Dictionary = _snapshot(_p)
+	var shots: Array[int] = [0]
+	var count: Callable = func(_t: int, _d: PackedVector3Array) -> void: shots[0] += 1
+	_p.weapon.shot.connect(count)
+	for p: Player in _players:
+		p.input.view_tick = _tick
+		p._rollback_tick(DT, _tick, true)
+	for r: int in 3:  # the input arrives again: netfox replays the tick
+		_restore(before, _p)
+		_p._rollback_tick(DT, _tick, false)
+	_p.weapon.shot.disconnect(count)
+	_p.input.fire_held = false
+	await _frame()
+	_check(shots[0] == 4, "the shot's tick was simulated four times (%d)" % shots[0])
+	_check(is_equal_approx(_hp(v), 80.0), "a replayed shot deals damage once (hp %.1f)" % _hp(v))
+	await _park(v)

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/combat_check.gd" id="1_cbtck"]
+
+[node name="CombatCheck" type="Node"]
+script = ExtResource("1_cbtck")

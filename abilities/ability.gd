@@ -78,6 +78,31 @@ func rechamber_mult(_weapon_id: String) -> float:
 	return 1.0
 
 
+## The player with this passive got a kill (host side; TagRush Addon.on_kill).
+func on_kill(_slots: AbilitySlots) -> void:
+	pass
+
+
+## Extra max health (TagRush Addon.bonus_hp, Juggernaut).
+func bonus_hp() -> float:
+	return 0.0
+
+
+## Headshot damage multiplier (TagRush Addon.head_mult).
+func head_mult() -> float:
+	return 1.0
+
+
+## Damage taken from blasts multiplier (TagRush Addon.blast_mult).
+func blast_mult() -> float:
+	return 1.0
+
+
+## Extra seconds before health regenerates, given kills this life (TagRush Addon.regen_delay).
+func regen_delay(_kills: int) -> float:
+	return 0.0
+
+
 ## A jump pressed in the air with no wall or coyote time: true if this used it (Double Jump).
 func try_air_jump(_slots: AbilitySlots, _motor: Motor) -> bool:
 	return false

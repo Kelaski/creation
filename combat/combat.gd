@@ -1,0 +1,454 @@
+class_name Combat
+extends Node
+## Hits, damage, kills, healing and respawns, decided by the host and announced to everyone.
+## Ported from TagRush (game_damage.gd report_hit / _hurt / _hurt_one / _heal / _server_kill,
+## game.gd respawns and regen, player_weapons.gd per-weapon damage and _hitscan) with its
+## numbers unchanged.
+##
+## Every player's PlayerWeapon emits `shot` each time a tick with a shot is simulated, replays
+## included. The host resolves the first one it sees for each (player, tick) and ignores the
+## rest: the host simulates the shooter's weapon itself (ammo and cooldown are its own), so a
+## shot it simulated is a shot that happened. Hits are tested against where players were at the
+## shooter's view tick (LagCompensation), and walls with real ray casts.
+##
+## Health lives here on the host (_hp) and reaches every game's Health through the _ev_* events.
+## Deaths and respawns reach each player's (rewound) Life as tick-stamped requests.
+## Must sit at the same node path on every game (it's in the map scene) so its RPCs arrive.
+
+## Your shot hit someone (on the shooter's game only).
+signal hit_confirmed(victim: int, amount: float, head: bool, kill: bool)
+## Someone died (on every game).
+signal kill_feed(killer: int, victim: int, weapon: String, head: bool)
+## You were hurt (on the victim's game only).
+signal damaged_me(amount: float, from_pos: Vector3)
+
+const REGEN_DELAY: float = 8.0  ## TagRush game_state.gd
+const REGEN_RATE: float = 50.0
+const KILL_HEAL: float = 30.0  ## TagRush game_damage.gd: a kill gives back this much...
+const KILL_HEAL_TIME: float = 2.5  ## ...over this long...
+const KILL_HEAL_DELAY: float = 0.3  ## ...starting this long after the kill
+const THROWN_WINDOW: float = 4.0  ## s after a bat kill that its thrown gun can hit
+const THROWN_HITS: int = 2
+const WALL_PIERCE_DEPTH: float = 1.0  ## a wall the sniper goes through is at most this thick
+## Shots stop at these (Motor's world layers).
+const MASK_WALLS: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID
+## Healing is told to everyone at most this often (TagRush synced hp every 0.1 s), and at once
+## when it reaches max health.
+const HEAL_SEND_TICKS: int = 6
+## A respawn is announced this many ticks before it happens, so every game has the request
+## before its tick comes round.
+const RESPAWN_LEAD: int = 12
+const SEEN_KEEP_TICKS: int = 128  ## how long a (player, tick) shot key is remembered
+
+## Where players respawn: the Marker3D children of this node.
+@export var spawn_root: Node3D
+
+var rules: MatchRules = FfaRules.new()
+## Spawn positions (filled from spawn_root; tests can set them).
+var spawn_points: Array[Vector3] = []
+## The host's current tick (NetworkTime.tick; replaceable for tests).
+var now_tick: Callable = func() -> int: return NetworkTime.tick
+
+var _lag: LagCompensation
+var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
+# --- host only
+var _time: float = 0.0  ## host seconds (TagRush _now)
+var _hp: Dictionary[int, float] = {}
+var _last_hit: Dictionary[int, float] = {}
+var _kills: Dictionary[int, int] = {}  ## kills this life (regen_delay)
+var _kill_heals: Dictionary[int, Array] = {}  ## id -> [[start time, hp still to give], ...]
+var _thrown: Dictionary[int, Array] = {}  ## shooter -> [hits left, until]
+var _dead: Dictionary[int, Dictionary] = {}  ## id -> {"respawn_tick", "sent"}
+var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
+var _heal_dirty: Dictionary[int, bool] = {}
+var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
+
+
+func _ready() -> void:
+	_lag = LagCompensation.new()
+	_lag.name = "LagCompensation"
+	add_child(_lag)
+	if spawn_root != null:
+		for n: Node in spawn_root.get_children():
+			if n is Marker3D:
+				spawn_points.append((n as Marker3D).global_position)
+	NetworkTime.after_tick.connect(_on_after_tick)
+
+
+## Call on every game for each player once it's ready (and to put it back at full health).
+func register(p: Player) -> void:
+	var id: int = id_of(p)
+	if _players.get(id) != p:
+		p.weapon.shot.connect(_on_shot.bind(p))
+		p.tree_exiting.connect(unregister.bind(p), CONNECT_ONE_SHOT)
+	_players[id] = p
+	var m: float = max_hp_of(p)
+	_hp[id] = m
+	for d: Dictionary in [_last_hit, _kills, _kill_heals, _dead, _heal_dirty]:
+		d.erase(id)
+	p.health.apply(m, m)
+
+
+func unregister(p: Player) -> void:
+	var id: int = id_of(p)
+	if _players.get(id) == p:
+		_players.erase(id)
+		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _heal_dirty, _heal_sent]:
+			d.erase(id)
+
+
+func id_of(p: Player) -> int:
+	return p.input.get_multiplayer_authority()
+
+
+## The host's hp for a player.
+func hp_of(id: int) -> float:
+	return _hp.get(id, 0.0)
+
+
+## Max health: the weapon's, plus the passive's bonus (TagRush max_hp_of).
+func max_hp_of(p: Player) -> float:
+	var bonus: float = p.slots.passive.bonus_hp() if p.slots.passive != null else 0.0
+	return Weapons.max_hp(p.weapon.weapon_id) + bonus
+
+
+## Bat momentum damage from the speed the host sees the swinger moving at.
+func bat_damage_for(p: Player) -> float:
+	var w: WeaponStats = p.weapon.stats()
+	var sprint: float = p.motor.tuning.sprint * (w.speed_mult if w != null else 1.0) * p.slots.speed_mult(p.motor)
+	return Weapons.bat_damage(Vector2(p.velocity.x, p.velocity.z).length(), sprint)
+
+
+# ---- Host: shots
+
+func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
+	if not multiplayer.is_server():
+		return
+	var id: int = id_of(p)
+	var key: String = "%d@%d" % [id, tick]
+	if _seen.has(key):
+		return  # a replay, or the same input again
+	_seen[key] = tick
+	if not _alive(p):
+		return
+	var at: int = _lag.clamp_tick(now_tick.call(), p.input.view_tick)
+	var origin: Vector3 = p.motor.eye_position()
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var skip: Callable = _skip_for(id)
+	var w: WeaponStats = p.weapon.stats()
+	var hits: Dictionary = {}  ## victim id -> [damage, head]
+	var ends := PackedVector3Array()
+	match p.weapon.weapon_id:
+		"ar":
+			var ar: RifleStats = w as RifleStats
+			for h: Dictionary in _hitscan(space, origin, dirs[0], ar.max_range, 0, false, at, skip, ends):
+				var far: bool = float(h.dist) > ar.falloff
+				var dmg: float = (ar.head_far if far else ar.head) if h.head else (ar.body_far if far else ar.body)
+				_acc(hits, p, h, dmg)
+		"shotgun":
+			for i: int in dirs.size():
+				var pellet_ends := PackedVector3Array()
+				for h: Dictionary in _hitscan(space, origin, dirs[i], w.max_range, 0, false, at, skip, pellet_ends):
+					_acc(hits, p, h, Weapons.shotgun_pellet_damage(h.dist))
+				if i % 3 == 0:
+					ends.append_array(pellet_ends)
+		"sniper":
+			var sn: SniperStats = w as SniperStats
+			for h: Dictionary in _hitscan(space, origin, dirs[0], sn.max_range, 1, true, at, skip, ends):
+				_acc(hits, p, h, sn.dmg_head if h.head else (sn.dmg_low if h.low else sn.dmg))
+		"bat":
+			var bat: BatStats = w as BatStats
+			var dmg: float = bat_damage_for(p)
+			var unused := PackedVector3Array()
+			for dir: Vector3 in dirs:
+				var res: Array[Dictionary] = _hitscan(space, origin, dir, bat.reach, 0, false, at, skip, unused)
+				if not res.is_empty():
+					_acc(hits, p, res[0], dmg)
+					break
+		_:
+			return  # the grenade launcher's grenades are projectiles
+	var weapon: String = p.weapon.weapon_id
+	_ev_shot_fx.rpc(id, ends, weapon)
+	for vid: int in hits:
+		var head: bool = hits[vid][1]
+		var cap: float = Weapons.max_damage(weapon) * (_head_mult(p) if head else 1.0)
+		hurt(vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon)
+
+
+## Players a ray hits, nearest first, up to where walls stop it. `wall_pierce` walls up to
+## WALL_PIERCE_DEPTH thick are gone through (TagRush _hitscan); with `pierce_players` every
+## player before that point is hit, otherwise only the first. Appends the ray's end to `ends`.
+func _hitscan(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, max_dist: float,
+		wall_pierce: int, pierce_players: bool, at: int, skip: Callable, ends: PackedVector3Array) -> Array[Dictionary]:
+	var d: Vector3 = dir.normalized()
+	var limit: float = _wall_limit(space, from, d, max_dist, wall_pierce)
+	var hits: Array[Dictionary] = _lag.ray_players(from, d, limit, at, skip, pierce_players)
+	ends.append(hits[0].point if not hits.is_empty() and not pierce_players else from + d * limit)
+	return hits
+
+
+## How far a shot goes before a wall stops it.
+func _wall_limit(space: PhysicsDirectSpaceState3D, from: Vector3, d: Vector3, max_dist: float, wall_pierce: int) -> float:
+	var start: Vector3 = from
+	var end: Vector3 = from + d * max_dist
+	var walls: int = 0
+	for i: int in 8:
+		var r: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, end, MASK_WALLS))
+		if r.is_empty():
+			return max_dist
+		var hit: Vector3 = r.position
+		if walls >= wall_pierce:
+			return from.distance_to(hit)
+		# where the ray leaves this wall: looking back from WALL_PIERCE_DEPTH further on
+		var back: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(hit + d * WALL_PIERCE_DEPTH, hit, MASK_WALLS))
+		if back.is_empty():
+			return from.distance_to(hit)  # thicker than a wall
+		walls += 1
+		start = (back.position as Vector3) + d * 0.02
+	return from.distance_to(start)
+
+
+## Shots skip the shooter, teammates, and anyone dead, spawn-protected or phasing.
+func _skip_for(shooter: int) -> Callable:
+	var team: int = rules.team_of(shooter)
+	return func(v: Player) -> bool:
+		var vid: int = id_of(v)
+		return vid == shooter or rules.team_of(vid) == team or not _hittable(v)
+
+
+func _hittable(v: Player) -> bool:
+	return _alive(v) and not v.life.is_protected() and v.slots.phasing <= 0.0
+
+
+func _alive(p: Player) -> bool:
+	return p.life.alive and not _dead.has(id_of(p))
+
+
+func _head_mult(p: Player) -> float:
+	return p.slots.passive.head_mult() if p.slots.passive != null else 1.0
+
+
+## Adds a hit to the victim's total (TagRush _acc: head hits are multiplied by head_mult).
+func _acc(hits: Dictionary, shooter: Player, h: Dictionary, dmg: float) -> void:
+	var vid: int = id_of(h.player)
+	if h.head:
+		dmg *= _head_mult(shooter)
+	if not hits.has(vid):
+		hits[vid] = [0.0, false]
+	hits[vid][0] += dmg
+	hits[vid][1] = hits[vid][1] or h.head
+
+
+## Thrown gun (Task 7's projectile calls this): after a bat kill the killer's thrown gun can hit
+## THROWN_HITS times within THROWN_WINDOW s. True if this hit counted.
+func thrown_hit(shooter: int, victim: int, head: bool = false) -> bool:
+	if not multiplayer.is_server():
+		return false
+	var v: Player = _players.get(victim)
+	if v == null or _skip_for(shooter).call(v):
+		return false
+	var t: Array = _thrown.get(shooter, [0, 0.0])
+	if int(t[0]) <= 0 or _time > float(t[1]):
+		return false
+	_thrown[shooter] = [int(t[0]) - 1, t[1]]
+	hurt(victim, shooter, Weapons.max_damage("thrown"), head, "thrown")
+	return true
+
+
+# ---- Host: damage, kills, healing
+
+## All damage ends here (host): a Bubble soaks it first, then hp, then a kill.
+func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var v: Player = _players.get(victim)
+	if v == null or not _alive(v):
+		return
+	_hurt_one(v, victim, attacker, amount, head, weapon)
+
+
+func _hurt_one(v: Player, victim: int, attacker: int, amount: float, head: bool, weapon: String) -> void:
+	var through: float = _soak(victim, amount)
+	if through > 0.0:
+		_hp[victim] = _hp.get(victim, max_hp_of(v)) - through
+		_last_hit[victim] = _time
+	var a: Player = _players.get(attacker)
+	var from_pos: Vector3 = a.global_position if a != null else v.global_position
+	_heal_dirty.erase(victim)
+	_ev_damaged.rpc(victim, attacker, maxf(0.0, _hp[victim]), through, head, from_pos)
+	if _hp[victim] <= 0.0:
+		_kill(victim, attacker, weapon, head)
+
+
+## What's left of a hit after the victim's Bubble has taken its share (the Bubble comes later).
+func _soak(_victim: int, amount: float) -> float:
+	return amount
+
+
+func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
+	var tick: int = now_tick.call()
+	var respawn: float = rules.respawn_time(victim)
+	_hp[victim] = 0.0
+	_dead[victim] = {"respawn_tick": tick + roundi(respawn * NetworkTime.tickrate), "sent": false}
+	_kill_heals.erase(victim)
+	_kills.erase(victim)
+	_heal_dirty.erase(victim)
+	rules.on_kill(victim, killer)
+	var k: Player = _players.get(killer)
+	if killer != victim and k != null:
+		if weapon == "bat":
+			_thrown[killer] = [THROWN_HITS, _time + THROWN_WINDOW]  # the victim's gun goes flying
+		_kills[killer] = _kills.get(killer, 0) + 1
+		if k.slots.passive != null:
+			k.slots.passive.on_kill(k.slots)
+		if _alive(k):
+			if not _kill_heals.has(killer):
+				_kill_heals[killer] = []
+			_kill_heals[killer].append([_time + KILL_HEAL_DELAY, KILL_HEAL])
+	_ev_died.rpc(victim, killer, weapon, head, tick, respawn)
+
+
+## Healing, capped at max health (host). Everyone hears of it within HEAL_SEND_TICKS.
+func _heal(p: Player, id: int, amount: float) -> void:
+	var before: float = _hp.get(id, 0.0)
+	_hp[id] = minf(max_hp_of(p), before + amount)
+	if _hp[id] != before:
+		_heal_dirty[id] = true
+
+
+func _on_after_tick(delta: float, tick: int) -> void:
+	host_tick(delta, tick)
+
+
+## Once per tick on the host (NetworkTime.after_tick): history for lag compensation,
+## respawns, kill heals, regen.
+func host_tick(delta: float, tick: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_time += delta
+	var list: Array[Player] = []
+	list.assign(_players.values())
+	_lag.record(tick, list)
+	for key: String in _seen.keys():
+		if _seen[key] < tick - SEEN_KEEP_TICKS:
+			_seen.erase(key)
+	_tick_respawns(tick)
+	_tick_kill_heals(delta)
+	for id: int in _players:
+		var p: Player = _players[id]
+		if not _alive(p) or _hp.get(id, 0.0) >= max_hp_of(p):
+			continue
+		var wait: float = REGEN_DELAY + (p.slots.passive.regen_delay(_kills.get(id, 0)) if p.slots.passive != null else 0.0)
+		if _time - _last_hit.get(id, -100.0) >= wait:
+			_heal(p, id, REGEN_RATE * delta)
+	for id: int in _heal_dirty.keys():
+		var p: Player = _players.get(id)
+		if p == null:
+			_heal_dirty.erase(id)
+		elif _hp[id] >= max_hp_of(p) or tick - _heal_sent.get(id, -HEAL_SEND_TICKS) >= HEAL_SEND_TICKS:
+			_heal_dirty.erase(id)
+			_heal_sent[id] = tick
+			_ev_healed.rpc(id, _hp[id])
+
+
+func _tick_respawns(tick: int) -> void:
+	for id: int in _dead.keys():
+		var d: Dictionary = _dead[id]
+		var p: Player = _players.get(id)
+		if p == null:
+			_dead.erase(id)
+			continue
+		if not d.sent and tick >= int(d.respawn_tick) - RESPAWN_LEAD:
+			d.sent = true
+			var m: float = max_hp_of(p)
+			_hp[id] = m
+			_last_hit.erase(id)
+			_ev_respawned.rpc(id, find_spawn(id), int(d.respawn_tick), m)
+		if tick >= int(d.respawn_tick):
+			_dead.erase(id)
+
+
+## TagRush _tick_kill_heals: each kill heals KILL_HEAL over KILL_HEAL_TIME once it starts.
+func _tick_kill_heals(delta: float) -> void:
+	for id: int in _kill_heals.keys():
+		var p: Player = _players.get(id)
+		if p == null or not _alive(p):
+			_kill_heals.erase(id)
+			continue
+		var left: Array = []
+		for h: Array in _kill_heals[id]:
+			if _time < float(h[0]):
+				left.append(h)
+				continue
+			var amount: float = minf(float(h[1]), KILL_HEAL / KILL_HEAL_TIME * delta)
+			_heal(p, id, amount)
+			if float(h[1]) - amount > 0.001:
+				left.append([h[0], float(h[1]) - amount])
+		if left.is_empty():
+			_kill_heals.erase(id)
+		else:
+			_kill_heals[id] = left
+
+
+## The spawn point farthest from every living enemy.
+func find_spawn(id: int) -> Vector3:
+	var p: Player = _players.get(id)
+	if spawn_points.is_empty():
+		return p.global_position if p != null else Vector3.ZERO
+	var team: int = rules.team_of(id)
+	var best: Vector3 = spawn_points[0]
+	var best_d: float = -1.0
+	for s: Vector3 in spawn_points:
+		var nearest: float = INF
+		for oid: int in _players:
+			var o: Player = _players[oid]
+			if oid != id and rules.team_of(oid) != team and _alive(o):
+				nearest = minf(nearest, o.global_position.distance_to(s))
+		if nearest > best_d:
+			best_d = nearest
+			best = s
+	return best
+
+
+# ---- Events (host -> everyone, the host included)
+
+@rpc("authority", "call_local", "reliable")
+func _ev_damaged(victim: int, attacker: int, hp: float, amount: float, head: bool, from_pos: Vector3) -> void:
+	var v: Player = _players.get(victim)
+	if v != null:
+		v.health.apply(hp, v.health.max_hp)
+	var me: int = multiplayer.get_unique_id()
+	if attacker == me and victim != me:
+		hit_confirmed.emit(victim, amount, head, hp <= 0.0)
+	if victim == me and amount > 0.0:
+		damaged_me.emit(amount, from_pos)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_healed(id: int, hp: float) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.health.apply(hp, p.health.max_hp)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_died(victim: int, killer: int, weapon: String, head: bool, tick: int, _respawn: float) -> void:
+	var v: Player = _players.get(victim)
+	if v != null:
+		v.health.apply(0.0, v.health.max_hp)
+		v.life.request_death("death@%d" % tick, tick)
+	kill_feed.emit(killer, victim, weapon, head)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.health.apply(max_hp, max_hp)
+		p.life.request_respawn("respawn@%d" % tick, tick, pos)
+
+
+## Tracers and impacts for a shot (Task 9 draws them).
+@rpc("authority", "call_local", "reliable")
+func _ev_shot_fx(_shooter: int, _ends: PackedVector3Array, _weapon: String) -> void:
+	pass
