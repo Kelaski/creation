@@ -32,8 +32,12 @@ func record(tick: int, players: Array[Player]) -> void:
 			_history.erase(t)
 
 
-func clamp_tick(now: int, view_tick: int) -> int:
-	return clampi(view_tick, now - MAX_REWIND_TICKS, now)
+## The tick to rewind to for a shot fired on `shot_tick` by a shooter who was seeing `view_tick`.
+## The cap bounds how stale the shooter's VIEW may be, so it is measured from the shot's own tick,
+## not from the host's tick when the shot arrives: the shot's travel time must not eat the allowance.
+## HISTORY_TICKS covers shot_tick - MAX_REWIND_TICKS for a shot resolved up to ~50 ticks late.
+func rewind_tick(shot_tick: int, view_tick: int) -> int:
+	return clampi(view_tick, shot_tick - MAX_REWIND_TICKS, shot_tick)
 
 
 ## Players the ray passes through at `at_tick`, nearest first: {player, dist, point, head, low}.

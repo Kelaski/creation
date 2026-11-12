@@ -179,7 +179,7 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 	_seen[key] = tick
 	if not is_alive(p):
 		return
-	var at: int = _lag.clamp_tick(now_tick.call(), p.input.view_tick)
+	var at: int = _lag.rewind_tick(tick, p.input.view_tick)
 	var origin: Vector3 = p.motor.eye_position()
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var skip: Callable = _skip_for(id)

@@ -32,9 +32,14 @@ func _ready() -> void:
 	for h: Dictionary in hit_now:
 		hit_a = hit_a or h.player == a
 	_check(not hit_a, "misses a at now")
-	_check(lc.clamp_tick(now, now - 30) == now - 12, "clamp_tick caps 12 back")
-	_check(lc.clamp_tick(now, now + 5) == now, "clamp_tick caps at now")
-	_check(lc.clamp_tick(now, now - 3) == now - 3, "clamp_tick passes in-range")
+	# the cap is measured from the shot's own tick S, not from the host's tick when it resolves
+	# (a shot fired at S is resolved at S+7 on the host; view_tick S-10 must not be clamped)
+	var shot: int = now - 7
+	_check(lc.rewind_tick(shot, shot - 10) == shot - 10, "rewind_tick passes view S-10 (resolved at S+7)")
+	_check(lc.rewind_tick(shot, shot - 15) == shot - 12, "rewind_tick caps 12 back from S")
+	_check(lc.rewind_tick(shot, shot + 5) == shot, "rewind_tick caps at S")
+	_check(lc.rewind_tick(shot, shot - 3) == shot - 3, "rewind_tick passes in-range")
+	_check(LagCompensation.HISTORY_TICKS >= LagCompensation.MAX_REWIND_TICKS + 40, "history window covers S-12 for a shot resolved 40 ticks late")
 	# pierce: both a and b (b at z=-20 on the same line) when the ray runs along z through x of a at now
 	var ax: float = ORIGIN.x + 10.0 * 19.0 / 60.0
 	b.global_position = Vector3(ax, 0.05, 60 - 20)
