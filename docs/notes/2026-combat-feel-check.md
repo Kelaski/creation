@@ -30,6 +30,7 @@ Left out, the flags default to: weapon `ar`, active `warp`, no passive, free-for
 - Lag compensation rewinds at most 200 ms, measured from the shot's own tick. Shooters whose view is staler lead their shots.
 - ENet throttle is off.
 - The AR fires at TagRush's real rate (one shot every 7 ticks, about 8.6/s), not its nominal 9.5/s.
+- Grapple is held (letting go ends it), not TagRush's press-once.
 - No Killstreak HUD status and no Interlink link lines yet.
 - A self-push from your own grenade may show a small correction on a client.
 

@@ -36,6 +36,7 @@ func _ready() -> void:
 	await _trackstar_sprint()
 	await _grapple_pulls_to_point()
 	await _grapple_miss_cooldown()
+	await _grapple_ends_on_release()
 	await _warp_moves_once()
 	await _warp_stops_at_walls()
 	await _phantom_walks_through_walls()
@@ -64,6 +65,7 @@ func _use_ability(move: Vector2, yaw: float, pitch: float = 0.0) -> void:
 	_set_input(move, yaw)
 	_p.input.pitch = pitch
 	_p.input.ability_pressed = true
+	_p.input.ability_held = true
 	await _step()
 
 
@@ -78,6 +80,7 @@ func _grapple_pulls_to_point() -> void:
 	for i: int in 200:
 		_set_input(Vector2.ZERO, -PI * 0.5)
 		_p.input.pitch = 0.15
+		_p.input.ability_held = true  # held: the grapple lasts while the key is down
 		await _step()
 		if _p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
 			if not attached:
@@ -100,9 +103,45 @@ func _grapple_miss_cooldown() -> void:
 	await _use_ability(Vector2.ZERO, 0.0, 1.3)  # at the sky
 	for i: int in 30:
 		_set_input(Vector2.ZERO, 0.0)
+		_p.input.ability_held = true
 		await _step()
 	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "a miss reels back in")
 	_check(_p.slots.active_cd > 0.4 and _p.slots.active_cd <= 1.0, "only the short miss cooldown (%.2f)" % _p.slots.active_cd)
+
+
+## Grapple is held: letting go of the key ends it, on the rope (cooldown as on latching) or while
+## the hook is still flying (only the miss cooldown, as for a miss).
+func _grapple_ends_on_release() -> void:
+	_equip(GRAPPLE, "")
+	await _place(Vector3(-14, 0.05, -20), Vector3.ZERO, -PI * 0.5)  # facing the long wall 20 m away
+	await _use_ability(Vector2.ZERO, -PI * 0.5, 0.15)
+	var attached: bool = false
+	for i: int in 60:
+		_set_input(Vector2.ZERO, -PI * 0.5)
+		_p.input.pitch = 0.15
+		_p.input.ability_held = true
+		await _step()
+		if _p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
+			attached = true
+			break
+	_check(attached, "held: the hook latches")
+	for i: int in 5:
+		_set_input(Vector2.ZERO, -PI * 0.5)
+		_p.input.ability_held = true
+		await _step()
+	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED, "...and stays on while held")
+	_set_input(Vector2.ZERO, -PI * 0.5)  # let go
+	await _step()
+	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "letting go ends the grapple")
+	_check(absf(_p.slots.active_cd - 6.5) < 0.2, "...with the cooldown from latching (%.2f)" % _p.slots.active_cd)
+	_equip(GRAPPLE, "")
+	await _place(Vector3(-14, 0.05, -20), Vector3.ZERO, -PI * 0.5)
+	await _use_ability(Vector2.ZERO, -PI * 0.5, 0.15)
+	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.FLYING, "a new throw flies")
+	_set_input(Vector2.ZERO, -PI * 0.5)  # let go before it lands
+	await _step()
+	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "letting go while it flies cancels the throw")
+	_check(_p.slots.active_cd > 0.9 and _p.slots.active_cd <= 1.0, "...with only the miss cooldown (%.2f)" % _p.slots.active_cd)
 
 
 func _warp_moves_once() -> void:
@@ -191,6 +230,7 @@ func _use_ability_both(pitch: float) -> void:
 	_set_input(Vector2.ZERO, 0.0)
 	_p.input.pitch = pitch
 	_p.input.ability_pressed = true
+	_p.input.ability_held = true
 	await _step_both()
 
 
@@ -715,6 +755,7 @@ func _grapple_hooks_a_player() -> void:
 	var hooked: bool = false
 	for i: int in 20:
 		_set_input(Vector2.ZERO, 0.0)
+		_p.input.ability_held = true
 		await _step_both()
 		if _p.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
 			hooked = true
@@ -723,11 +764,13 @@ func _grapple_hooks_a_player() -> void:
 	var off: Vector3 = _p.slots.grapple_point - mate.global_position
 	mate.global_position += Vector3(2, 0, 0)
 	_set_input(Vector2.ZERO, 0.0)
+	_p.input.ability_held = true
 	await _step_both()
 	var follow: float = (_p.slots.grapple_point - mate.global_position - off).length()
 	_check(not hooked or _p.slots.grapple_state != AbilitySlots.GrappleState.ATTACHED or follow < 0.01, "...and follows them as they move (%.3f m off)" % follow)
 	mate.life.alive = false
 	_set_input(Vector2.ZERO, 0.0)
+	_p.input.ability_held = true
 	await _step_both()
 	_check(_p.slots.grapple_state == AbilitySlots.GrappleState.NONE, "...and lets go when they die")
 	mate.queue_free()

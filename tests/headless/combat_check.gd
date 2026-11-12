@@ -748,6 +748,7 @@ func _hook(target: Player) -> bool:
 	await _put(_p, SHOOTER_POS)
 	_aim_at(target, 1.0)
 	_p.input.ability_pressed = true
+	_p.input.ability_held = true  # held until the test lets go
 	await _frame()
 	_p.input.ability_pressed = false
 	for i: int in 20:
@@ -791,6 +792,7 @@ func _grapple_yanks_an_enemy_once() -> void:
 	hooked = await _hook(mate)
 	await _frames(2)
 	_check(hooked and mate.motor.push_count == mate_pushes, "a hooked teammate isn't yanked")
+	_p.input.ability_held = false
 	_p.slots.end_grapple()
 	_give(_p, "", "")
 	_ffa()

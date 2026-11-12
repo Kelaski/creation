@@ -1,8 +1,8 @@
 @tool
 class_name GrappleAbility
 extends Ability
-## Throw a hook; once it latches you're reeled in and can swing (the rope only shortens). Jump to
-## let go. Ported from TagRush (player_addons.gd). Its state lives in AbilitySlots.
+## Hold to throw a hook; once it latches you're reeled in and can swing (the rope only shortens).
+## Let go of the key (or jump) to let go. Ported from TagRush (player_addons.gd). Its state lives in AbilitySlots.
 ## The hook also latches onto players (it follows them, and lets go if they die), and the host
 ## yanks a hooked enemy towards you (Combat, through AbilitySlots.host_request), as in TagRush.
 
@@ -48,6 +48,9 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 
 
 func tick(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) -> void:
+	if slots.grapple_state != AbilitySlots.GrappleState.NONE and not input.ability_held:
+		slots.end_grapple()  # held, unlike TagRush: letting go ends it (a flying hook: the miss cooldown)
+		return
 	if slots.grapple_state == AbilitySlots.GrappleState.FLYING:
 		_fly_hook(slots, motor, delta)
 	if slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:

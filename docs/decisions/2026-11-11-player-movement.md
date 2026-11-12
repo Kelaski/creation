@@ -27,6 +27,7 @@ Source project for movement and ability code: `~\Documents\TagRush` (Godot 4.7, 
 | Movement events (sounds/animation) | Counters in the state that rolls back (`jump_count`, `land_count`, …); `PlayerEvents` turns their changes into signals once per frame | Works the same for your own player and others' players (whose state netfox just applies); replays never fire twice | — |
 | Input broadcast | Off: inputs go only to the host; other players' positions come from the host's state | Bandwidth | other players need predicting locally |
 | Dash | **Not added** | User decision; TagRush never had one | a dash is wanted later |
+| Grapple input | **Hold** the ability key: letting go ends the grapple (on the rope, or cancels a flying hook with the miss cooldown). Jumping still lets go too | User decision, 2026-11-12 (TagRush: press once, jump to let go) | — |
 
 ## Open / deferred
 - Lobby and matchmaking flow (parties, how strangers find lobbies, what happens when the host leaves): its own grill, not movement.
