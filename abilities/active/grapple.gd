@@ -29,6 +29,10 @@ func describe() -> String:
 	return "Grapple (%.0fm) and swing. %.1fs cooldown." % [reach, cd]
 
 
+func use_ends_protection() -> bool:
+	return true  # TagRush _fire_grapple
+
+
 func use(slots: AbilitySlots, motor: Motor) -> bool:
 	if slots.grapple_state != AbilitySlots.GrappleState.NONE:
 		return false

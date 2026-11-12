@@ -81,3 +81,8 @@ func rechamber_mult(_weapon_id: String) -> float:
 ## A jump pressed in the air with no wall or coyote time: true if this used it (Double Jump).
 func try_air_jump(_slots: AbilitySlots, _motor: Motor) -> bool:
 	return false
+
+
+## True if using this ability ends spawn protection (TagRush: Grapple and Warp move you).
+func use_ends_protection() -> bool:
+	return false

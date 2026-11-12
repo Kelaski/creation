@@ -72,21 +72,26 @@ func tick_requests(player: Player, tick: int) -> void:
 ## What the player has done so far, for protection_tick (call before the alive tick's steps).
 func activity(player: Player) -> Array:
 	var m: Motor = player.motor
+	var s: AbilitySlots = player.slots
+	var moving_uses: int = s.active_use_count if s.active != null and s.active.use_ends_protection() else 0
 	return [
-		m.jump_count + m.bounce_count + m.mantle_count + player.slots.active_use_count + player.weapon.shot_count,
-		m.sliding, m.wallrunning, player.slots.pull_key,
+		m.jump_count + m.bounce_count + m.mantle_count + moving_uses + player.weapon.shot_count,
+		m.sliding, m.wallrunning, s.pull_key,
 	]
 
 
 ## After an alive tick: protection counts down, and ends (as TagRush's _on_moved) if the player
-## moved, looked around, jumped, bounced, mantled, started a slide or wallrun, used an ability,
-## fired, or was pulled by a Magnet this tick. `before` is activity() from the start of the tick.
+## moved, looked around, jumped, bounced, mantled, started a slide or wallrun, fired the Grapple
+## or swung on it, warped, fired, or was pulled by a Magnet this tick. Other abilities (Phantom,
+## Magnet as the puller, arming Rocket Jump) don't end it, as in TagRush. `before` is activity()
+## from the start of the tick.
 func protection_tick(player: Player, before: Array, delta: float) -> void:
 	protect_left = maxf(0.0, protect_left - delta)
 	var i: PlayerInput = player.input
 	var now: Array = activity(player)
+	var swinging: bool = player.slots.grapple_state == AbilitySlots.GrappleState.ATTACHED  # TagRush _apply_grapple
 	var acted: bool = int(now[0]) != int(before[0]) or (now[1] and not before[1]) \
-		or (now[2] and not before[2]) or now[3] != before[3]
+		or (now[2] and not before[2]) or now[3] != before[3] or swinging
 	var looked: bool = absf(angle_difference(look_yaw, i.yaw)) > LOOK_EPS or absf(i.pitch - look_pitch) > LOOK_EPS
 	if acted or looked or i.move != Vector2.ZERO:
 		protect_left = 0.0

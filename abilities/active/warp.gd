@@ -11,6 +11,10 @@ func describe() -> String:
 	return "Blink %.0fm the way you're looking. %.0fs cooldown." % [dist, cd]
 
 
+func use_ends_protection() -> bool:
+	return true  # TagRush addons/warp.gd
+
+
 func use(slots: AbilitySlots, motor: Motor) -> bool:
 	var body := motor.body()
 	var dir: Vector3 = motor.aim_dir()

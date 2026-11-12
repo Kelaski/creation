@@ -23,8 +23,32 @@ func _ready() -> void:
 	await _protection_ends_on_move()
 	await _protection_ends_on_look()
 	await _protection_ends_on_shot()
+	await _ability_use_and_protection("res://abilities/active/phantom.tres", "Phantom", true)
+	await _ability_use_and_protection("res://abilities/active/rocket_jump.tres", "arming Rocket Jump", true)
+	await _ability_use_and_protection(GRAPPLE, "firing the Grapple", false)
+	await _ability_use_and_protection("res://abilities/active/warp.tres", "Warp", false)
+	_p.slots.active = null
+	_p.slots.reset_state()
 	await _health_mirror()
 	_finish()
+
+
+## As TagRush: only abilities that move you (Grapple, Warp) end spawn protection.
+func _ability_use_and_protection(path: String, what: String, keeps: bool) -> void:
+	_p.slots.active = load(path) as Ability
+	await _fresh_respawn()
+	var uses: int = _p.slots.active_use_count
+	_set_input(Vector2.ZERO, 0.0)
+	_p.input.ability_pressed = true
+	await _step()
+	_p.input.ability_pressed = false
+	_check(_p.slots.active_use_count == uses + 1, "%s used" % what)
+	_check(_p.life.is_protected() == keeps, "%s %s protection" % [what, "keeps" if keeps else "ends"])
+	for n: int in 3:  # let a hook or a phase run out a little; nothing else changes
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	if keeps:
+		_check(_p.life.is_protected(), "%s: still protected a few ticks on" % what)
 
 
 ## netfox state and the request messages travel separately: the host's state can name a death
