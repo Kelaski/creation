@@ -31,8 +31,9 @@ const STATE_PROPS: PackedStringArray = [
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
-	"valid", "spawn_freeze_left",
+	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
 ]
+const MAX_PUSHES: int = 16  ## push requests kept (far more than a 12-tick rewind can reach back over)
 
 @export var tuning: MoveTuning
 
@@ -89,6 +90,15 @@ var wall_side: int = 0  ## during a wall run: -1 wall on your left, +1 on your r
 var valid: bool = true
 ## Just after spawning, movement keys and presses do nothing for this long (looking still works).
 var spawn_freeze_left: float = 0.0
+## Blast pushes (the Life pattern): push_key / push_tick name the last push request applied, and
+## push_count counts the ones that moved you. Requests apply in (tick, key) order, once each.
+var push_count: int = 0
+var push_key: String = ""
+var push_tick: int = -1
+
+## Push requests from the host's blasts, in (tick, key) order: {key, tick, vel}. Not rewound on
+## purpose: a replay from before a request's tick has to find it again.
+var _pushes: Array[Dictionary] = []
 
 # --- Contacts from the last move (rewound too). CharacterBody3D's own is_on_floor() and friends
 # describe its latest move_and_slide, which on a replayed tick is a later tick's: reading them
@@ -128,14 +138,62 @@ func _ready() -> void:
 	_body.collision_mask = MASK_FULL
 
 
-## Back to standing still with nothing running (spawning, tests).
+## Back to standing still with nothing running (spawning, tests). push_key / push_tick stay:
+## they're what stops a push that already happened (or was skipped) applying again.
 func reset_state() -> void:
 	var fresh := Motor.new()
 	for prop: String in STATE_PROPS:
-		set(prop, fresh.get(prop))
+		if prop != "push_key" and prop != "push_tick":
+			set(prop, fresh.get(prop))
 	fresh.free()
 	hvel = Vector3.ZERO
 	_set_crouch_shape(false)
+
+
+# ------------------------------------------------------------------ pushes
+
+## Host (Combat, through _ev_pushed): a blast adds `vel` to this player on `tick`. `key` names the
+## request ("push@<grenade>@<player>"), so asking again changes nothing.
+func request_push(key: String, tick: int, vel: Vector3) -> void:
+	for r: Dictionary in _pushes:
+		if r["key"] == key:
+			return
+	var at: int = _pushes.size()
+	while at > 0 and _push_after(int(_pushes[at - 1]["tick"]), String(_pushes[at - 1]["key"]), tick, key):
+		at -= 1
+	_pushes.insert(at, {"key": key, "tick": tick, "vel": vel})
+	if _pushes.size() > MAX_PUSHES:
+		_pushes.pop_front()
+
+
+## Start of each tick (Player, right after Life's requests, alive or not): applies, in order and
+## once each, every push due by `tick` after the last applied one. With `allowed` false (dead or
+## spawn-protected on that tick) a due push is used up without moving you. As TagRush push():
+## adds the speed, ends a slide and a wall run. True if a push moved you.
+func tick_pushes(tick: int, allowed: bool) -> bool:
+	var moved: bool = false
+	for req: Dictionary in _pushes:
+		var t: int = req["tick"]
+		if t > tick:
+			break
+		if not _push_after(t, req["key"], push_tick, push_key):
+			continue
+		push_tick = t
+		push_key = req["key"]
+		if not allowed:
+			continue
+		_body.velocity += req["vel"] as Vector3
+		sliding = false
+		if wallrunning:
+			end_wallrun()
+		push_count += 1
+		moved = true
+	return moved
+
+
+## True if push (t, key) comes after (t2, key2).
+func _push_after(t: int, key: String, t2: int, key2: String) -> bool:
+	return t > t2 or (t == t2 and key > key2)
 
 
 # ------------------------------------------------------------------ tick

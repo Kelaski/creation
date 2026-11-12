@@ -39,9 +39,12 @@ const HEAL_SEND_TICKS: int = 6
 ## before its tick comes round.
 const RESPAWN_LEAD: int = 12
 const SEEN_KEEP_TICKS: int = 128  ## how long a (player, tick) shot key is remembered
+const THROWN_START_UP: float = 1.3  ## a thrown gun leaves from this high above its victim's feet
 
 ## Where players respawn: the Marker3D children of this node.
 @export var spawn_root: Node3D
+## Grenades and thrown guns in flight (at the same path on every game).
+@export var projectiles: Projectiles
 
 var rules: MatchRules = FfaRules.new()
 ## Spawn positions (filled from spawn_root; tests can set them).
@@ -50,6 +53,7 @@ var spawn_points: Array[Vector3] = []
 var now_tick: Callable = func() -> int: return NetworkTime.tick
 
 var _lag: LagCompensation
+var _hazards: CombatHazards = CombatHazards.new(self)  ## blasts, Phantom stuck damage
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
 # --- host only
 var _time: float = 0.0  ## host seconds (TagRush _now)
@@ -75,6 +79,8 @@ func _ready() -> void:
 			if n is Marker3D:
 				spawn_points.append((n as Marker3D).global_position)
 	NetworkTime.after_tick.connect(_on_after_tick)
+	if projectiles != null and projectiles.combat == null:
+		projectiles.combat = self
 
 
 ## Call on every game for each player once it's ready (and to put it back at full health).
@@ -112,10 +118,25 @@ func unregister(p: Player) -> void:
 		_players.erase(id)
 		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _heal_dirty, _heal_sent]:
 			d.erase(id)
+		_hazards.forget(id)
 
 
 func id_of(p: Player) -> int:
 	return p.input.get_multiplayer_authority()
+
+
+func player_of(id: int) -> Player:
+	return _players.get(id)
+
+
+func player_ids() -> Array[int]:
+	var out: Array[int] = []
+	out.assign(_players.keys())
+	return out
+
+
+func lag() -> LagCompensation:
+	return _lag
 
 
 ## The host's hp for a player.
@@ -148,7 +169,7 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 	if _seen.has(key):
 		return  # a replay, or the same input again
 	_seen[key] = tick
-	if not _alive(p):
+	if not is_alive(p):
 		return
 	var at: int = _lag.clamp_tick(now_tick.call(), p.input.view_tick)
 	var origin: Vector3 = p.motor.eye_position()
@@ -184,8 +205,11 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 				if not res.is_empty():
 					_acc(hits, p, res[0], dmg)
 					break
+		"gl":
+			_hazards.launch_grenade(p, id, origin, dirs[0].normalized(), space)
+			return
 		_:
-			return  # the grenade launcher's grenades are projectiles
+			return
 	var weapon: String = p.weapon.weapon_id
 	_ev_shot_fx.rpc(id, ends, weapon)
 	for vid: int in hits:
@@ -236,11 +260,27 @@ func _skip_for(shooter: int) -> Callable:
 
 
 func _hittable(v: Player) -> bool:
-	return _alive(v) and not v.life.is_protected() and v.slots.phasing <= 0.0
+	return is_alive(v) and not v.life.is_protected() and v.slots.phasing <= 0.0
 
 
-func _alive(p: Player) -> bool:
+func is_alive(p: Player) -> bool:
 	return p.life.alive and not _dead.has(id_of(p))
+
+
+# ---- Host: grenades, blasts and the thrown gun
+
+## The host's grenade `gid` went off at `pos` (Projectiles calls this): everyone sees the burst,
+## then CombatHazards hurts and pushes whoever it reaches.
+func blast(gid: int, shooter: int, pos: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	_ev_grenade_burst.rpc(gid, pos)
+	_hazards.blast(gid, shooter, pos)
+
+
+## An enemy of `shooter` is within `radius` of `pos` (sets a grenade off).
+func enemy_near(shooter: int, pos: Vector3, radius: float) -> bool:
+	return _hazards.enemy_near(shooter, pos, radius)
 
 
 func _head_mult(p: Player) -> float:
@@ -281,7 +321,7 @@ func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String)
 	if not multiplayer.is_server():
 		return
 	var v: Player = _players.get(victim)
-	if v == null or not _alive(v):
+	if v == null or not is_alive(v):
 		return
 	_hurt_one(v, victim, attacker, amount, head, weapon)
 
@@ -312,15 +352,19 @@ func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
 	_kill_heals.erase(victim)
 	_kills.erase(victim)
 	_heal_dirty.erase(victim)
+	_hazards.forget(victim)
 	rules.on_kill(victim, killer)
 	var k: Player = _players.get(killer)
 	if killer != victim and k != null:
+		var v: Player = _players.get(victim)
 		if weapon == "bat":
-			_thrown[killer] = [THROWN_HITS, _time + THROWN_WINDOW]  # the victim's gun goes flying
+			_thrown[killer] = [THROWN_HITS, _time + THROWN_WINDOW]
+		if weapon == "bat" and v != null and v.weapon.weapon_id != "bat":  # the victim's gun goes flying
+			_ev_thrown_gun.rpc(killer, victim, v.global_position + Vector3.UP * THROWN_START_UP, k.motor.aim_dir() * ThrownGun.SPEED, tick)
 		_kills[killer] = _kills.get(killer, 0) + 1
 		if k.slots.passive != null:
 			k.slots.passive.on_kill(k.slots)
-		if _alive(k):
+		if is_alive(k):
 			if not _kill_heals.has(killer):
 				_kill_heals[killer] = []
 			_kill_heals[killer].append([_time + KILL_HEAL_DELAY, KILL_HEAL])
@@ -353,9 +397,10 @@ func host_tick(delta: float, tick: int) -> void:
 			_seen.erase(key)
 	_tick_respawns(tick)
 	_tick_kill_heals(delta)
+	_hazards.tick_stuck(delta)
 	for id: int in _players:
 		var p: Player = _players[id]
-		if not _alive(p) or _hp.get(id, 0.0) >= max_hp_of(p):
+		if not is_alive(p) or _hp.get(id, 0.0) >= max_hp_of(p):
 			continue
 		var wait: float = REGEN_DELAY + (p.slots.passive.regen_delay(_kills.get(id, 0)) if p.slots.passive != null else 0.0)
 		if _time - _last_hit.get(id, -100.0) >= wait:
@@ -391,7 +436,7 @@ func _tick_respawns(tick: int) -> void:
 func _tick_kill_heals(delta: float) -> void:
 	for id: int in _kill_heals.keys():
 		var p: Player = _players.get(id)
-		if p == null or not _alive(p):
+		if p == null or not is_alive(p):
 			_kill_heals.erase(id)
 			continue
 		var left: Array = []
@@ -421,7 +466,7 @@ func find_spawn(id: int) -> Vector3:
 		var nearest: float = INF
 		for oid: int in _players:
 			var o: Player = _players[oid]
-			if oid != id and rules.team_of(oid) != team and _alive(o):
+			if oid != id and rules.team_of(oid) != team and is_alive(o):
 				nearest = minf(nearest, o.global_position.distance_to(s))
 		if nearest > best_d:
 			best_d = nearest
@@ -482,3 +527,30 @@ func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float) -> void:
 @rpc("authority", "call_local", "reliable")
 func _ev_shot_fx(_shooter: int, _ends: PackedVector3Array, _weapon: String) -> void:
 	pass
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_grenade_fired(gid: int, shooter: int, start: Vector3, vel: Vector3, tick: int) -> void:
+	if projectiles != null:
+		projectiles.spawn_grenade(gid, shooter, start, vel, tick)
+
+
+## The host's grenade went off: drop it here (Task 9 draws the burst).
+@rpc("authority", "call_local", "reliable")
+func _ev_grenade_burst(gid: int, _pos: Vector3) -> void:
+	if projectiles != null:
+		projectiles.burst(gid)
+
+
+## A blast push reaches the player's (rewound) Motor as a request for its tick, applied once.
+@rpc("authority", "call_local", "reliable")
+func _ev_pushed(id: int, vel: Vector3, tick: int, gid: int) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.motor.request_push("push@%d@%d" % [gid, id], tick, vel)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_thrown_gun(shooter: int, victim: int, start: Vector3, vel: Vector3, tick: int) -> void:
+	if projectiles != null:
+		projectiles.spawn_thrown(shooter, victim, start, vel, tick)

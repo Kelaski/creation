@@ -1,0 +1,57 @@
+class_name Grenade
+extends Node3D
+## One grenade in flight, ported from TagRush (world.gd _update_grenades) with its numbers. Every
+## game steps it the same way once per netfox tick from the same start, speed and spawn tick, so
+## every game draws the same arc. It stops on the first thing it touches (no bounce in TagRush);
+## only the host decides when it goes off (Projectiles).
+
+## What a grenade hits: the world and bounce pads (TagRush MASK_WORLD | L_BOUNCE).
+const MASK: int = Combat.MASK_WALLS | Motor.L_BOUNCE
+const FORGET_AFTER: float = -2.0  ## a game that never hears the host's burst drops it this long after its fuse
+
+var gid: int = 0
+var shooter: int = 0
+var spawn_tick: int = 0
+var steps: int = 0  ## ticks stepped since spawn_tick
+var pos: Vector3 = Vector3.ZERO
+var vel: Vector3 = Vector3.ZERO
+var life: float = 0.0  ## fuse left (s)
+
+
+func setup(id: int, from_shooter: int, start: Vector3, start_vel: Vector3, tick: int) -> void:
+	gid = id
+	shooter = from_shooter
+	pos = start
+	vel = start_vel
+	spawn_tick = tick
+	life = (Weapons.of("gl") as LauncherStats).max_life
+
+
+func _ready() -> void:
+	var mesh := MeshInstance3D.new()  # placeholder (Task 9 makes effects)
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.12
+	sphere.height = 0.24
+	mesh.mesh = sphere
+	add_child(mesh)
+	global_position = pos
+
+
+## One tick: gravity, then a ray along the move. True if it touched something (it stops just off
+## the surface, so the wall it hit doesn't block its own blast).
+func step(space: PhysicsDirectSpaceState3D, delta: float) -> bool:
+	var stats: LauncherStats = Weapons.of("gl") as LauncherStats
+	steps += 1
+	life -= delta
+	vel += Vector3.DOWN * stats.grenade_gravity * delta
+	var nxt: Vector3 = pos + vel * delta
+	var ray := PhysicsRayQueryParameters3D.create(pos, nxt, MASK)
+	ray.hit_from_inside = true  # inside something counts as a hit too
+	var hit: Dictionary = space.intersect_ray(ray)
+	if not hit.is_empty():
+		nxt = (hit.position as Vector3) + (hit.normal as Vector3) * 0.1
+		vel = Vector3.ZERO
+	pos = nxt
+	if is_inside_tree():
+		global_position = nxt
+	return not hit.is_empty()

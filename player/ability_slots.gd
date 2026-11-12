@@ -14,7 +14,7 @@ const DOUBLE_TAP: float = 0.35  ## crouch taps this close together drop you thro
 const STATE_PROPS: PackedStringArray = [
 	"active_cd", "active_time", "active_use_count", "rocket_armed",
 	"grapple_state", "grapple_point", "grapple_t", "hook_pos", "hook_dir", "hook_dist", "rope_len",
-	"phasing", "floor_phase", "crouch_tap_age",
+	"phasing", "floor_phase", "crouch_tap_age", "phase_stuck",
 	"pull_t", "pull_from", "pull_to", "pull_time", "pull_key",
 ]
 
@@ -35,6 +35,7 @@ var hook_dist: float = 0.0  ## ...and how far it has gone
 var rope_len: float = 0.0  ## only ever shortens, so you swing below the anchor
 var phasing: float = 0.0  ## Phantom: time left passing through walls
 var floor_phase: float = 0.0  ## Phantom: time left dropping through floors
+var phase_stuck: bool = false  ## Phantom: the phase is over but you're still inside something (the host hurts you)
 var crouch_tap_age: float = 10.0  ## time since the last crouch tap (double tap)
 var pull_t: float = 0.0  ## Magnet: being pulled to a teammate for this much longer
 var pull_from: Vector3 = Vector3.ZERO
@@ -66,6 +67,7 @@ func reset_state() -> void:
 	rope_len = 0.0
 	phasing = 0.0
 	floor_phase = 0.0
+	phase_stuck = false
 	crouch_tap_age = 10.0
 	pull_t = 0.0
 	pull_from = Vector3.ZERO

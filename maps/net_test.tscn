@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://bahdomnf7oijd" path="res://maps/test_arena.tscn" id="2_40n1o"]
 [ext_resource type="PackedScene" uid="uid://dm7gyp3iu0dfl" path="res://ui/player_hud.tscn" id="3_40n1o"]
 [ext_resource type="Script" uid="uid://ou2jbnqaw7h5" path="res://combat/combat.gd" id="4_olgef"]
+[ext_resource type="Script" uid="uid://baallexvu5xq" path="res://combat/projectiles.gd" id="5_u7wx5"]
 
 [node name="NetTest" type="Node3D" unique_id=1038601213]
 script = ExtResource("1_c42go")
@@ -34,6 +35,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.05, 40)
 [node name="Spawn5" type="Marker3D" parent="Spawns" unique_id=200303923]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 0.05, -40)
 
-[node name="Combat" type="Node" parent="." unique_id=442169514 node_paths=PackedStringArray("spawn_root")]
+[node name="Combat" type="Node" parent="." unique_id=442169514 node_paths=PackedStringArray("spawn_root", "projectiles")]
 script = ExtResource("4_olgef")
 spawn_root = NodePath("../Spawns")
+projectiles = NodePath("../Projectiles")
+
+[node name="Projectiles" type="Node3D" parent="." unique_id=190955068 node_paths=PackedStringArray("combat")]
+script = ExtResource("5_u7wx5")
+combat = NodePath("../Combat")
