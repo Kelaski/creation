@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="CooldownKillAbility" format=3 uid="uid://c1m4uylw3ofmx"]
+
+[ext_resource type="Script" uid="uid://d1kimdi2hae2f" path="res://abilities/passive/cooldownkill.gd" id="1_eav7a"]
+
+[resource]
+script = ExtResource("1_eav7a")
+display_name = "Cooldown on Kill"

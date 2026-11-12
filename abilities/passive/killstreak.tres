@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="KillstreakAbility" format=3 uid="uid://dsvxhqm0ne33c"]
+
+[ext_resource type="Script" uid="uid://bvg2mds17q32m" path="res://abilities/passive/killstreak.gd" id="1_yqqtq"]
+
+[resource]
+script = ExtResource("1_yqqtq")
+display_name = "Killstreak"

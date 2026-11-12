@@ -15,6 +15,7 @@ signal shot(tick: int, dirs: PackedVector3Array)
 ## Weapon state netfox saves and rewinds (paths relative to this node).
 const STATE_PROPS: PackedStringArray = [
 	"ammo", "reloading", "fire_cd", "ads_t", "swing_t", "shot_count", "last_shot_tick", "reload_count",
+	"fresh_click",
 ]
 const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
 const SWING_RATE: float = 5.0  ## swing_t falls this much per second (TagRush _local_visuals)
@@ -33,6 +34,7 @@ var swing_t: float = 0.0  ## bat swing animation, 1 at the swing
 var shot_count: int = 0  ## event counter: a shot (or swing) was fired
 var last_shot_tick: int = -1
 var reload_count: int = 0  ## event counter: a reload (or a round) was started
+var fresh_click: bool = false  ## Reloader refilled the gun with the trigger held: the next shot waits for a new click
 
 ## Worked out each tick, used by shot_dirs (not state).
 var _slots: AbilitySlots
@@ -54,6 +56,14 @@ func refill() -> void:
 	ammo = w.mag if w != null else 0
 	reloading = 0.0
 	fire_cd = 0.0
+	fresh_click = false
+
+
+## Reloader: a full magazine at once, and no reload or re-chamber to wait for. Guns that fire one
+## click at a time (not the AR) wait for a new click if the trigger is held, so it isn't wasted.
+func refill_on_kill(fire_held: bool) -> void:
+	refill()
+	fresh_click = weapon_id != "ar" and fire_held
 
 
 ## Time between shots. Passives can re-chamber the shotgun, sniper and launcher faster.
@@ -69,7 +79,7 @@ func reload_time() -> float:
 	var w: WeaponStats = stats()
 	var t: float = w.reload_per_round if w.reload_per_round > 0.0 else w.reload
 	if _slots != null and _slots.passive != null:
-		t *= _slots.passive.reload_mult(weapon_id)
+		t *= _slots.passive.reload_mult(_slots, weapon_id)
 	return t
 
 
@@ -91,7 +101,9 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 	ads_t = move_toward(ads_t, 1.0 if input.ads_held else 0.0, delta * ADS_RATE)
 	if input.reload_pressed:
 		_start_reload()
-	if input.fire_held:
+	if fresh_click and not input.fire_held:
+		fresh_click = false
+	if input.fire_held and not fresh_click:
 		_try_fire(input, slots.current_tick)
 
 

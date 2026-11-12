@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="ReloaderAbility" format=3 uid="uid://sjxuo46uj0s"]
+
+[ext_resource type="Script" uid="uid://dy71mf8vkeceo" path="res://abilities/passive/reloader.gd" id="1_sj7t7"]
+
+[resource]
+script = ExtResource("1_sj7t7")
+display_name = "Reload on Kill"
+cd = 3.5

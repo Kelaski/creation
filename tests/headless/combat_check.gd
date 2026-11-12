@@ -11,6 +11,8 @@ const NEAR_SPAWN: Vector3 = Vector3(52, 0.05, 78)
 const JUGGERNAUT: String = "res://abilities/passive/juggernaut.tres"
 const SHARPSHOOTER: String = "res://abilities/passive/sharpshooter.tres"
 const BUBBLE: String = "res://abilities/active/bubble.tres"
+const RELOADER: String = "res://abilities/passive/reloader.tres"
+const KILLSTREAK: String = "res://abilities/passive/killstreak.tres"
 
 var _combat: Combat
 var _players: Array[Player] = []
@@ -46,6 +48,7 @@ func _ready() -> void:
 	await _sharpshooter_headshot()
 	await _bubble_soaks_then_breaks()
 	await _bubble_times_out()
+	await _kill_reaches_the_killers_state()
 	_finish()
 
 
@@ -545,3 +548,28 @@ func _bubble_times_out() -> void:
 	_check(is_equal_approx(_hp(v), 80.0), "an expired Bubble soaks nothing (hp %.1f)" % _hp(v))
 	_give(v, "", "")
 	await _park(v)
+
+
+# ---- Task 12: kill perks
+
+## A kill the host counts reaches the killer's own rewound state, once, through the kill bonus request.
+func _kill_reaches_the_killers_state() -> void:
+	_give(_p, "", RELOADER)
+	_equip("ar")
+	var v: Player = await _new_victim(10.0)
+	_p.weapon.ammo = 4
+	_combat.hurt(_id(v), _id(_p), 500.0, false, "ar")
+	await _frames(3)
+	_check(_p.weapon.ammo == Weapons.of("ar").mag, "Reloader: killing refills the killer's magazine (ammo %d)" % _p.weapon.ammo)
+	await _park(v)
+	_give(_p, "", KILLSTREAK)
+	var v2: Player = await _new_victim(10.0)
+	_combat.hurt(_id(v2), _id(_p), 500.0, false, "ar")
+	await _frames(3)
+	_check(_p.slots.streak == 1, "Killstreak: the kill stacks on the killer (%d)" % _p.slots.streak)
+	await _frames(30)
+	_check(_p.slots.streak == 1, "...once")
+	var ks: KillstreakAbility = _p.slots.passive as KillstreakAbility
+	_check(is_equal_approx(ks.regen_delay(_combat._kills.get(_id(_p), 0)), ks.regen_delay_per_kill), "...and the host counts it, so regen waits %.0f s longer" % ks.regen_delay_per_kill)
+	_give(_p, "", "")
+	await _park(v2)

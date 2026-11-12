@@ -67,6 +67,7 @@ func tick_requests(player: Player, tick: int) -> void:
 			alive = false
 			protect_left = 0.0
 			death_count += 1
+			player.slots.on_death()  # the Killstreak ends
 
 
 ## What the player has done so far, for protection_tick (call before the alive tick's steps).
@@ -105,6 +106,7 @@ func _respawn(player: Player, pos: Vector3, tick: int) -> void:
 	player.motor.refresh_contacts()  # on the floor at the spawn from the first tick
 	player.slots.reset_state()
 	player.slots.skip_pulls_until(tick)  # nothing asked of the old life pulls the new one
+	player.slots.skip_kill_bonuses_until(tick)  # ...or rewards it for the old life's kills
 	player.weapon.refill()
 	alive = true
 	protect_left = spawn_protection

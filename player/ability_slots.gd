@@ -17,7 +17,9 @@ const STATE_PROPS: PackedStringArray = [
 	"phasing", "floor_phase", "crouch_tap_age", "phase_stuck",
 	"pull_t", "pull_from", "pull_to", "pull_time", "pull_key",
 	"bubble_t", "bubble_break_key",
+	"passive_cd", "streak", "kill_tick", "kill_key",
 ]
+const MAX_KILL_REQUESTS: int = 8  ## kill bonuses kept (far more than a 12-tick rewind can reach back over)
 
 @export var active: Ability
 @export var passive: Ability
@@ -45,6 +47,10 @@ var pull_time: float = 0.5  ## length of the current pull
 var pull_key: String = ""  ## which pull request was started ("puller@tick")
 var bubble_t: float = 0.0  ## Bubble: time left (the shield's health is the host's, in Combat)
 var bubble_break_key: String = ""  ## the last Bubble break request applied
+var passive_cd: float = 0.0  ## cooldown left on the passive (Reloader)
+var streak: int = 0  ## Killstreak: kills stacked this life (changes speed and reload)
+var kill_tick: int = -1  ## the last kill bonus applied (its tick...
+var kill_key: String = ""  ## ...and its key), as Life's life_tick / life_key
 
 ## Set by Player before each tick (abilities that make requests use it). Not state.
 var current_tick: int = 0
@@ -53,6 +59,10 @@ var current_tick: int = 0
 var _pull_request: Dictionary = {}
 ## Host: the latest Bubble break asked of this player ({key, tick}); not rewound, for the same reason.
 var _bubble_break: Dictionary = {}
+## Host: kill bonuses asked for this player, {key, tick} in (tick, key) order; not rewound, for the same reason.
+var _kill_requests: Array[Dictionary] = []
+## Set by Player: the gun a kill bonus (Reloader) refills. Not state.
+var weapon: PlayerWeapon
 
 
 ## Back to nothing running and nothing cooling down (spawning, respawning, tests). pull_key and
@@ -79,6 +89,20 @@ func reset_state() -> void:
 	pull_to = Vector3.ZERO
 	pull_time = 0.5
 	bubble_t = 0.0
+	passive_cd = 0.0
+	streak = 0
+
+
+## Died: the streak ends (the rest is reset on respawn).
+func on_death() -> void:
+	streak = 0
+
+
+## Respawning on `tick`: kill bonuses asked for on or before it belonged to the life that ended.
+func skip_kill_bonuses_until(tick: int) -> void:
+	if tick > kill_tick or (tick == kill_tick and kill_key < "￿"):
+		kill_tick = tick
+		kill_key = "￿"
 
 
 ## Respawning on `tick`: a pull asked for on or before it belonged to the life that ended, so it
@@ -91,7 +115,9 @@ func skip_pulls_until(tick: int) -> void:
 ## Runs every tick between Motor.begin_tick and Motor.finish_tick.
 func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 	_apply_bubble_break()
+	_apply_kill_bonuses(input)
 	active_cd = maxf(0.0, active_cd - delta)
+	passive_cd = maxf(0.0, passive_cd - delta)
 	active_time = maxf(0.0, active_time - delta)
 	crouch_tap_age += delta
 	if input.crouch_pressed or input.crouch_only_pressed:
@@ -133,6 +159,38 @@ func _apply_bubble_break() -> void:
 		bubble_t = 0.0
 		if active is BubbleAbility:
 			active_cd = (active as BubbleAbility).cd
+
+
+## Kill (host, Combat): this player killed someone on `tick`. `key` names the kill, so asking again
+## changes nothing. Their abilities' on_kill runs when the tick comes, inside the tick.
+func request_kill_bonus(key: String, tick: int) -> void:
+	for r: Dictionary in _kill_requests:
+		if r["key"] == key:
+			return
+	var at: int = _kill_requests.size()
+	while at > 0 and (int(_kill_requests[at - 1]["tick"]) > tick \
+			or (int(_kill_requests[at - 1]["tick"]) == tick and String(_kill_requests[at - 1]["key"]) > key)):
+		at -= 1
+	_kill_requests.insert(at, {"key": key, "tick": tick})
+	if _kill_requests.size() > MAX_KILL_REQUESTS:
+		_kill_requests.pop_front()
+
+
+## Applies, in order and once each, every kill bonus due by this tick that comes after the last one
+## the current (possibly rewound) state has applied: so a replay applies the same ones on the same ticks.
+func _apply_kill_bonuses(input: PlayerInput) -> void:
+	for r: Dictionary in _kill_requests:
+		var t: int = r["tick"]
+		if t > current_tick:
+			break
+		if t < kill_tick or (t == kill_tick and String(r["key"]) <= kill_key):
+			continue
+		kill_tick = t
+		kill_key = r["key"]
+		if active != null:
+			active.on_kill(self, input)
+		if passive != null:
+			passive.on_kill(self, input)
 
 
 func _start_pull(motor: Motor, to: Vector3, time: float) -> void:

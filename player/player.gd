@@ -40,6 +40,7 @@ func _ready() -> void:
 	collision_mask = Motor.MASK_FULL
 	motor.slots = slots
 	motor.weapon = weapon
+	slots.weapon = weapon
 	motor.spawn_freeze_left = spawn_freeze
 	_last_good = global_transform
 	events.bind(motor, slots, weapon, life)

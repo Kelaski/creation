@@ -402,8 +402,7 @@ func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
 		if weapon == "bat" and v != null and v.weapon.weapon_id != "bat":  # the victim's gun goes flying
 			_ev_thrown_gun.rpc(killer, victim, v.global_position + Vector3.UP * THROWN_START_UP, k.motor.aim_dir() * ThrownGun.SPEED, tick)
 		_kills[killer] = _kills.get(killer, 0) + 1
-		if k.slots.passive != null:
-			k.slots.passive.on_kill(k.slots)
+		_ev_kill_bonus.rpc(killer, tick, "kill@%d@%d" % [tick, victim])  # Reloader, Cooldown Kill, Killstreak: in the killer's own tick
 		if is_alive(k):
 			if not _kill_heals.has(killer):
 				_kill_heals[killer] = []
@@ -598,6 +597,14 @@ func _ev_bubble_broke(id: int, tick: int) -> void:
 	var p: Player = _players.get(id)
 	if p != null:
 		p.slots.request_bubble_break("bubble@%d" % tick, tick)
+
+
+## A player got a kill on `tick`: their (rewound) state applies its abilities' kill bonuses there, once.
+@rpc("authority", "call_local", "reliable")
+func _ev_kill_bonus(id: int, tick: int, key: String) -> void:
+	var p: Player = _players.get(id)
+	if p != null:
+		p.slots.request_kill_bonus(key, tick)
 
 
 @rpc("authority", "call_local", "reliable")

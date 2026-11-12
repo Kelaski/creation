@@ -8,6 +8,9 @@ const AERODYNAMIC: String = "res://abilities/passive/aerodynamic.tres"
 const UNSTOPPABLE: String = "res://abilities/passive/unstoppable.tres"
 const MOONWALKER: String = "res://abilities/passive/moonwalker.tres"
 const TRACKSTAR: String = "res://abilities/passive/trackstar.tres"
+const RELOADER: String = "res://abilities/passive/reloader.tres"
+const COOLDOWN_KILL: String = "res://abilities/passive/cooldownkill.tres"
+const KILLSTREAK: String = "res://abilities/passive/killstreak.tres"
 const ROCKET_JUMP: String = "res://abilities/active/rocket_jump.tres"
 const GRAPPLE: String = "res://abilities/active/grapple.tres"
 const WARP: String = "res://abilities/active/warp.tres"
@@ -39,6 +42,12 @@ func _ready() -> void:
 	await _magnet_pull_survives_replays()
 	await _bubble_lasts_then_cools()
 	await _bubble_break_request_once()
+	await _reloader_refills_once_per_window()
+	await _reloader_waits_for_a_new_click()
+	await _cooldown_kill_cuts_cooldown()
+	await _killstreak_stacks_and_resets()
+	await _trackstar_weapon_hooks()
+	await _kill_bonus_applies_once_across_replays()
 	_finish()
 
 
@@ -428,3 +437,164 @@ func _bubble_break_request_once() -> void:
 	for i: int in range(2, 8):
 		cd_ok = cd_ok and cds[i] < b.cd and cds[i] > b.cd - 0.2
 	_check(cd_ok, "...and the cooldown isn't started twice (%s)" % [cds])
+
+
+# ---- Task 12: weapon and kill perks
+
+## A kill bonus the host asked for, applied on its tick, then `n` ticks run.
+func _kill_and_run(key: String, n: int = 3) -> void:
+	_p.slots.request_kill_bonus(key, _tick + 1)
+	for i: int in n:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+
+
+func _reloader_refills_once_per_window() -> void:
+	_equip("", RELOADER)
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	await _place(Vector3(0, 0.05, 0))
+	var r: ReloaderAbility = _p.slots.passive as ReloaderAbility
+	_p.weapon.ammo = 5
+	_p.weapon.reloading = 1.0
+	await _kill_and_run("r1")
+	_check(_p.weapon.ammo == Weapons.of("ar").mag and _p.weapon.reloading == 0.0, "Reloader: a kill refills the magazine and cancels the reload (ammo %d)" % _p.weapon.ammo)
+	_check(absf(_p.slots.passive_cd - r.cd) < 0.2, "...and starts its %.1f s cooldown (%.2f)" % [r.cd, _p.slots.passive_cd])
+	_p.weapon.ammo = 5
+	await _kill_and_run("r2")
+	_check(_p.weapon.ammo == 5, "a second kill inside the window refills nothing (ammo %d)" % _p.weapon.ammo)
+	_p.slots.passive_cd = 0.0
+	await _kill_and_run("r3")
+	_check(_p.weapon.ammo == Weapons.of("ar").mag, "after the cooldown a kill refills again (ammo %d)" % _p.weapon.ammo)
+	_p.weapon.weapon_id = "bat"
+	_p.slots.passive_cd = 0.0
+	_p.weapon.ammo = 0
+	await _kill_and_run("r4")
+	_check(_p.weapon.ammo == 0 and _p.slots.passive_cd == 0.0, "the bat never reloads")
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	_equip("", "")
+
+
+## TagRush _fresh_click: after a refill on a gun that isn't the AR, a held trigger waits for a new click.
+func _reloader_waits_for_a_new_click() -> void:
+	_equip("", RELOADER)
+	_p.weapon.weapon_id = "shotgun"
+	_p.weapon.refill()
+	await _place(Vector3(0, 0.05, 0))
+	_p.weapon.ammo = 1
+	_p.input.fire_held = true
+	_p.slots.request_kill_bonus("fc1", _tick + 1)
+	var shots: int = _p.weapon.shot_count
+	for i: int in 4:
+		await _step()
+	_check(_p.weapon.shot_count == shots and _p.weapon.fresh_click, "Reloader: a held trigger doesn't fire the refilled shotgun (shots %d)" % (_p.weapon.shot_count - shots))
+	_p.input.fire_held = false
+	await _step()
+	_check(not _p.weapon.fresh_click, "...letting go clears the wait")
+	_p.input.fire_held = true
+	await _step()
+	_check(_p.weapon.shot_count == shots + 1, "...and the next click fires")
+	_p.input.fire_held = false
+	await _step()
+	# the AR keeps firing while held
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	_p.slots.passive_cd = 0.0
+	_p.weapon.ammo = 3
+	_p.input.fire_held = true
+	_p.slots.request_kill_bonus("fc2", _tick + 1)
+	await _step()
+	await _step()
+	_check(not _p.weapon.fresh_click and _p.weapon.ammo < Weapons.of("ar").mag, "the AR is exempt: it fires on (ammo %d)" % _p.weapon.ammo)
+	_p.input.fire_held = false
+	await _step()
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	_equip("", "")
+
+
+func _cooldown_kill_cuts_cooldown() -> void:
+	_equip(WARP, COOLDOWN_KILL)
+	var ck: CooldownKillAbility = _p.slots.passive as CooldownKillAbility
+	await _place(Vector3(0, 0.05, 0))
+	_p.slots.active_cd = 12.0
+	await _kill_and_run("c1")
+	_check(absf(_p.slots.active_cd - (12.0 - ck.per_kill)) < 0.1, "Cooldown Kill: a kill takes %.0f s off (%.2f left)" % [ck.per_kill, _p.slots.active_cd])
+	await _kill_and_run("c2", 3)
+	await _kill_and_run("c3", 3)
+	_check(_p.slots.active_cd == 0.0, "...never below zero (%.2f)" % _p.slots.active_cd)
+	_equip("", "")
+
+
+func _killstreak_stacks_and_resets() -> void:
+	_equip("", KILLSTREAK)
+	var ks: KillstreakAbility = _p.slots.passive as KillstreakAbility
+	await _place(Vector3(0, 0.05, 0))
+	for n: int in 7:
+		await _kill_and_run("k%d" % n, 2)
+	_check(_p.slots.streak == ks.max_stacks, "Killstreak: stacks stop at max_stacks (%d)" % _p.slots.streak)
+	_check(absf(_p.slots.speed_mult(_p.motor) - (1.0 + ks.max_stacks * ks.speed)) < 0.0001, "...each adds %.0f%% speed (x%.2f)" % [ks.speed * 100.0, _p.slots.speed_mult(_p.motor)])
+	var base: float = Weapons.of("ar").reload
+	_p.weapon.weapon_id = "ar"
+	_check(absf(_p.weapon.reload_time() - base * (1.0 - ks.max_stacks * ks.reload)) < 0.0001, "...and %.0f%% off reloads (%.3f of %.3f)" % [ks.reload * 100.0, _p.weapon.reload_time(), base])
+	_check(is_equal_approx(ks.regen_delay(3), 3.0 * ks.regen_delay_per_kill), "...and %.0f s more regen delay per kill" % ks.regen_delay_per_kill)
+	_p.life.request_death("kd@test", _tick + 1)
+	await _step()
+	await _step()
+	_check(_p.slots.streak == 0 and not _p.life.alive, "dying resets the streak")
+	_p.life.request_respawn("kr@test", _tick + 1, Vector3(0, 0.05, 0))
+	await _step()
+	await _step()
+	_equip("", "")
+
+
+func _trackstar_weapon_hooks() -> void:
+	_equip("", TRACKSTAR)
+	var t: TrackstarAbility = _p.slots.passive as TrackstarAbility
+	_p.weapon.weapon_id = "shotgun"
+	_check(absf(_p.weapon.shot_interval() - 1.0 / Weapons.of("shotgun").rps * t.reload) < 0.0001, "Trackstar: shotgun re-chambers x%.2f" % t.reload)
+	_p.weapon.weapon_id = "sniper"
+	_check(absf(_p.weapon.shot_interval() - 1.0 / Weapons.of("sniper").rps * t.sniper_reload) < 0.0001, "...sniper x%.2f" % t.sniper_reload)
+	_p.weapon.weapon_id = "ar"
+	_check(absf(_p.weapon.shot_interval() - 1.0 / Weapons.of("ar").rps) < 0.0001, "...the AR's fire rate is untouched")
+	_check(absf(_p.weapon.reload_time() - Weapons.of("ar").reload * t.reload) < 0.0001, "...AR reloads x%.2f" % t.reload)
+	_p.weapon.weapon_id = "sniper"
+	_check(absf(_p.weapon.reload_time() - Weapons.of("sniper").reload * t.sniper_reload) < 0.0001, "...sniper reloads x%.2f" % t.sniper_reload)
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	_equip("", "")
+
+
+## Every bonus lands once, even when netfox replays the ticks it landed on.
+func _kill_bonus_applies_once_across_replays() -> void:
+	_equip(WARP, KILLSTREAK)
+	await _place(Vector3(0, 0.05, 0))
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	_p.slots.active_cd = 12.0
+	for i: int in 5:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	var before: Dictionary = _snapshot()
+	var from_tick: int = _tick
+	_p.slots.request_kill_bonus("rp@test", _tick + 3)
+	var first: Array[int] = []
+	for i: int in 8:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		first.append(_p.slots.streak)
+	_check(first[1] == 0 and first[2] == 1 and first[7] == 1, "Killstreak: the stack lands on its tick (%s)" % [first])
+	_restore(before)
+	_tick = from_tick
+	var again: Array[int] = []
+	for i: int in 8:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+		again.append(_p.slots.streak)
+	_check(again == first, "a replay from before it stacks it on the same tick, once (%s)" % [again])
+	_p.slots.request_kill_bonus("rp@test", from_tick + 3)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_check(_p.slots.streak == 1, "asking again with the same key adds nothing")
+	_equip("", "")

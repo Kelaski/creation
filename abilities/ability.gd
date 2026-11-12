@@ -68,8 +68,8 @@ func extra_wall_jumps() -> int:
 	return 0
 
 
-## Reload time multiplier for a weapon (TagRush Addon.reload_mult).
-func reload_mult(_weapon_id: String) -> float:
+## Reload time multiplier for a weapon (TagRush Addon.reload_mult, which is given the player; here the slots).
+func reload_mult(_slots: AbilitySlots, _weapon_id: String) -> float:
 	return 1.0
 
 
@@ -78,8 +78,9 @@ func rechamber_mult(_weapon_id: String) -> float:
 	return 1.0
 
 
-## The player with this passive got a kill (host side; TagRush Addon.on_kill).
-func on_kill(_slots: AbilitySlots) -> void:
+## The player with this ability got a kill. Runs inside the killer's tick (rewound state only), when
+## the host's kill bonus request comes due; `input` is that tick's. (TagRush Addon.on_kill.)
+func on_kill(_slots: AbilitySlots, _input: PlayerInput) -> void:
 	pass
 
 
