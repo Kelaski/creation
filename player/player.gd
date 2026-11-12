@@ -44,15 +44,23 @@ func _ready() -> void:
 	motor.spawn_freeze_left = spawn_freeze
 	_last_good = global_transform
 	events.bind(motor, slots, weapon, life)
-	visuals.bind(slots, motor)
+	if not multiplayer.is_server():
+		events.wait_for_baseline()  # counters are zero until the host's first state for this player
+	visuals.bind(slots, motor, life)  # dead or alive from Life itself, not from event pairs
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
 	events.bubble_changed.connect(visuals.set_bubble)
-	events.died.connect(visuals.set_dead.bind(true))
-	events.respawned.connect(visuals.set_dead.bind(false))
 	configure_rollback()
+	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
 	refresh_owner()
+
+
+## After netfox's rollback loop has put the displayed state on this player: the first time that is
+## the host's state, it is the events' baseline (what happened before you joined isn't news).
+func _on_after_rollback_loop() -> void:
+	if events.is_waiting() and rollback.get_last_known_state() > _setup_state_tick:
+		events.rebase()
 
 
 ## Camera, mouse and body visibility for whoever controls this player's input. Call after

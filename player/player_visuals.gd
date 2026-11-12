@@ -14,14 +14,16 @@ var _dead: bool = false
 var _bubble: MeshInstance3D
 var _slots: AbilitySlots
 var _motor: Motor
+var _life: Life  ## the body is hidden while this says dead (whatever events fired)
 var _drawn_opacity: float = 1.0  ## the opacity the body is drawn at now
 static var _scan_mat: StandardMaterial3D
 
 
 ## The components whose (rewound) state the body shows: Hider's invisibility.
-func bind(slots: AbilitySlots, motor: Motor) -> void:
+func bind(slots: AbilitySlots, motor: Motor, life: Life = null) -> void:
 	_slots = slots
 	_motor = motor
+	_life = life
 
 
 ## How opaque the body is drawn: 1, or Hider's opacity while hidden (the same on every game, as
@@ -65,7 +67,7 @@ func setup(local: bool) -> void:
 	visible = not _local and not _dead
 
 
-## PlayerEvents died / respawned.
+## Follows the bound Life every frame (see _process); callable directly without one.
 func set_dead(dead: bool) -> void:
 	_dead = dead
 	visible = not _local and not _dead
@@ -98,6 +100,8 @@ func on_landed(fall_speed: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _life != null and _life.alive == _dead:
+		set_dead(not _life.alive)
 	_squash = move_toward(_squash, 0.0, squash_recover * land_squash * delta)
 	scale.y = (crouch_scale if _crouched else 1.0) - _squash
 	var o: float = opacity()

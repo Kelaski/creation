@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/join_baseline_check.gd" id="1_jbase"]
+
+[node name="JoinBaselineCheck" type="Node"]
+script = ExtResource("1_jbase")

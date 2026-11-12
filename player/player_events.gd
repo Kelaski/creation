@@ -43,6 +43,7 @@ var _reload_count: int = 0
 var _life: Life
 var _death_count: int = 0
 var _respawn_count: int = 0
+var _waiting: bool = false  ## see wait_for_baseline
 
 
 ## Starts watching; what the components hold now is the baseline (nothing fires for it).
@@ -51,12 +52,31 @@ func bind(motor: Motor, slots: AbilitySlots, weapon: PlayerWeapon = null, life: 
 	_slots = slots
 	_weapon = weapon
 	_life = life
-	if life != null:
-		_death_count = life.death_count
-		_respawn_count = life.respawn_count
-	if weapon != null:
-		_shot_count = weapon.shot_count
-		_reload_count = weapon.reload_count
+	rebase()
+
+
+## Until rebase(): fire nothing. A joiner's copy of a player starts with every counter at zero, and
+## the host's first state then brings the real ones (deaths, shots... from before you joined).
+func wait_for_baseline() -> void:
+	_waiting = true
+
+
+## Whether this is waiting for its first real state (see wait_for_baseline).
+func is_waiting() -> bool:
+	return _waiting
+
+
+## What the components hold now is the new baseline: nothing fires for it, and watching resumes.
+func rebase() -> void:
+	_waiting = false
+	if _life != null:
+		_death_count = _life.death_count
+		_respawn_count = _life.respawn_count
+	if _weapon != null:
+		_shot_count = _weapon.shot_count
+		_reload_count = _weapon.reload_count
+	var motor: Motor = _motor
+	var slots: AbilitySlots = _slots
 	_jump_count = motor.jump_count
 	_land_count = motor.land_count
 	_mantle_count = motor.mantle_count
@@ -77,6 +97,8 @@ func _process(_delta: float) -> void:
 ## Compares the components with what was seen last frame and emits for what changed. A counter
 ## that went back (a correction undid a predicted event) just resets the baseline.
 func poll() -> void:
+	if _waiting:
+		return
 	if _motor.jump_count > _jump_count:
 		jumped.emit(_motor.last_jump_kind)
 	_jump_count = _motor.jump_count
