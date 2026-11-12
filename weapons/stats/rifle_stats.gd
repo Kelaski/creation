@@ -1,0 +1,12 @@
+@tool
+class_name RifleStats
+extends WeaponStats
+
+## Body damage.
+@export var body: float = 0.0
+## Head damage.
+@export var head: float = 0.0
+## Past this distance (m) the far damage below applies.
+@export var falloff: float = 0.0
+@export var body_far: float = 0.0
+@export var head_far: float = 0.0
