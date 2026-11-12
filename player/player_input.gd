@@ -61,6 +61,8 @@ var _reload_now: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
 var _crouch_toggle: bool = false
+var _fire_swallow: bool = false  ## fire held since the mouse was free: not read until let go
+var _ads_swallow: bool = false
 
 
 func _ready() -> void:
@@ -73,15 +75,32 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
+	var mouse: Array[bool] = _mouse_buttons(
+		Input.is_action_pressed(&"fire"),
+		Input.is_action_pressed(&"ads"),
+		Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	_latch(
 		Input.is_action_pressed(&"jump"),
 		Input.is_action_pressed(&"crouch"),
 		Input.is_action_pressed(&"crouch_only"),
 		Input.is_action_pressed(&"ability"),
 		Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back"),
-		Input.is_action_pressed(&"fire"),
-		Input.is_action_pressed(&"ads"),
+		mouse[0],
+		mouse[1],
 		Input.is_action_pressed(&"reload"))
+
+
+## Fire and ADS as the tick should see them: up while the mouse is free (a click to refocus the
+## window or in a menu is not a shot, and a shot ends spawn protection), and a button still held
+## from the click that captured the mouse again stays up until it is let go.
+func _mouse_buttons(fire: bool, ads: bool, captured: bool) -> Array[bool]:
+	if not captured:
+		_fire_swallow = true
+		_ads_swallow = true
+		return [false, false]
+	_fire_swallow = _fire_swallow and fire
+	_ads_swallow = _ads_swallow and ads
+	return [fire and not _fire_swallow, ads and not _ads_swallow]
 
 
 func _unhandled_input(event: InputEvent) -> void:

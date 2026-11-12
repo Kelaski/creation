@@ -30,6 +30,8 @@ func _ready() -> void:
 	test_fire_press_and_release_in_one_tick()
 	test_fire_press_goes_to_first_tick_only()
 	test_ads_reload_and_held()
+	test_no_fire_without_captured_mouse()
+	test_recapture_click_is_swallowed()
 	test_view_tick_is_gathered_tick_on_host()
 	test_shown_tick_follows_newest_state()
 	test_shown_tick_follows_last_received()
@@ -218,3 +220,37 @@ func test_joiner_view_is_shown_view() -> void:
 	var expected: int = p.shown_view(NetworkTime.tick_factor)
 	_check(p.view_for(300, false) == expected, "joiner sends the shown view (got %d, expected %d)" % [p.view_for(300, false), expected])
 	_check(p.view_for(300, true) == 300, "host sends the tick it gathers (got %d)" % p.view_for(300, true))
+
+
+## A click while the mouse is free (refocusing the window, a menu, after Esc) is not a shot: firing
+## would end spawn protection. Headless never captures the mouse, so this goes through _process.
+func test_no_fire_without_captured_mouse() -> void:
+	var p := _fresh()
+	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "headless: the mouse is not captured")
+	Input.action_press(&"fire")
+	Input.action_press(&"ads")
+	p._process(0.0)
+	p.gather(1)
+	Input.action_release(&"fire")
+	Input.action_release(&"ads")
+	_check(not p.fire_pressed and not p.fire_held, "fire is not read while the mouse is free")
+	_check(not p.ads_held, "nor is aim down sights")
+
+
+## The click that captures the mouse again is used up by that: it doesn't fire (or aim) until the
+## button is let go and pressed again.
+func test_recapture_click_is_swallowed() -> void:
+	var p := _fresh()
+	_check(p.has_method(&"_mouse_buttons"), "PlayerInput gates the mouse buttons on capture")
+	if not p.has_method(&"_mouse_buttons"):
+		return
+	var b: Array = p.call(&"_mouse_buttons", true, true, false)
+	_check(b == [false, false], "free mouse: fire and ads read as up (%s)" % [b])
+	b = p.call(&"_mouse_buttons", true, true, true)
+	_check(b == [false, false], "the click that recaptures: still up (%s)" % [b])
+	b = p.call(&"_mouse_buttons", true, false, true)
+	_check(b == [false, false], "fire still held from that click: still up; ads let go (%s)" % [b])
+	b = p.call(&"_mouse_buttons", false, true, true)
+	_check(b == [false, true], "fire let go; ads pressed again: ads counts (%s)" % [b])
+	b = p.call(&"_mouse_buttons", true, true, true)
+	_check(b == [true, true], "a new fire press while captured counts (%s)" % [b])
