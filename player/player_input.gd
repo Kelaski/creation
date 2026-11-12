@@ -36,8 +36,14 @@ var fire_pressed: bool = false
 var ads_held: bool = false
 var reload_pressed: bool = false
 ## The tick of the other players' state this game is showing (for lag compensation): the tick
-## being gathered on the host, the newest state tick received from the host on a joiner.
+## being gathered on the host; on a joiner, the host tick of the other players' state that was on
+## screen when the input was latched (see note_shown and shown_view).
 var view_tick: int = 0
+
+# --- What a joiner shows of the other players (TickInterpolator blends from one to the other)
+var _shown_from: int = -1
+var _shown_to: int = -1
+var _view_now: int = 0
 
 # --- Between ticks
 var _move_now: Vector2 = Vector2.ZERO
@@ -110,6 +116,7 @@ func _latch(jump: bool, crouch: bool, crouch_only: bool, ability: bool, move_now
 	_crouch_only_now = crouch_only
 	_ability_now = ability
 	_move_now = move_now
+	_view_now = shown_view(NetworkTime.tick_factor)
 
 
 ## Copies what happened since the last tick into the fields the tick reads. The presses are
@@ -164,16 +171,53 @@ func _on_before_tick(_delta: float, tick: int) -> void:
 		gather(tick)
 
 
-## The host shows other players at the tick it simulates; a joiner shows them at the newest state
-## received from the host (RollbackSynchronizer.get_last_known_state, which is that tick for a
-## synchronizer whose state the host owns).
 func _view_tick_for(tick: int) -> int:
-	if multiplayer.is_server():
+	return view_for(tick, multiplayer.is_server())
+
+
+## The host shows other players at the tick it simulates (and records them as shown then). A
+## joiner sends the view it latched with the input: the other players' state on screen that frame.
+## Not the joiner's OWN player's state tick: the host can only simulate that once the joiner's
+## input has reached it, so it trails the other players' state by that trip (~4 ticks at 150 ms).
+func view_for(tick: int, is_host: bool) -> int:
+	if is_host:
 		return tick
+	if _shown_to >= 0:
+		return _view_now
 	var sync := get_parent().get_node_or_null(^"RollbackSynchronizer") as RollbackSynchronizer
-	return sync.get_last_known_state() if sync != null else tick
+	return sync.get_last_known_state() if sync != null else tick  # nobody else here yet
+
+
+## After each tick loop on a joiner, with the other players' last state tick received from the host
+## (get_last_known_state). netfox displays that state, even when it is older than one received
+## before it (an out-of-order packet): its rollback re-records the ticks after it from it.
+## TickInterpolator then blends from the previous loop's shown state to this one.
+func note_shown(state_tick: int, now: int) -> void:
+	var shown: int = mini(state_tick, now)
+	_shown_from = _shown_to if _shown_to >= 0 else shown
+	_shown_to = shown
+
+
+## The tick on screen at the frame's tick fraction `f` (as TickInterpolator draws it).
+func shown_view(f: float) -> int:
+	return roundi(lerpf(float(_shown_from), float(_shown_to), f))
+
+
+## The newest host state tick of any other player (-1 if there are none).
+func _others_state_tick() -> int:
+	var newest: int = -1
+	for n: Node in get_tree().get_nodes_in_group(Player.GROUP):
+		var p := n as Player
+		if p == null or p == get_parent() or p.rollback == null:
+			continue
+		newest = maxi(newest, p.rollback.get_last_known_state())
+	return newest
 
 
 func _on_after_tick_loop() -> void:
 	if is_multiplayer_authority():
 		clear_presses()
+		if not multiplayer.is_server():
+			var newest: int = _others_state_tick()
+			if newest >= 0:
+				note_shown(newest, NetworkTime.tick)

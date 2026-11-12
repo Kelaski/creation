@@ -31,6 +31,11 @@ func _ready() -> void:
 	test_fire_press_goes_to_first_tick_only()
 	test_ads_reload_and_held()
 	test_view_tick_is_gathered_tick_on_host()
+	test_shown_tick_follows_newest_state()
+	test_shown_tick_follows_last_received()
+	test_shown_tick_not_past_now()
+	test_shown_view_interpolates()
+	test_joiner_view_is_shown_view()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -165,3 +170,51 @@ func test_view_tick_is_gathered_tick_on_host() -> void:
 	var p := _fresh()
 	p.gather(42)
 	_check(p.view_tick == 42, "view_tick is the gathered tick (got %d)" % p.view_tick)
+
+
+## A joiner shows the other players at the last state the host sent, and TickInterpolator blends
+## from the previous loop's shown state to it.
+func test_shown_tick_follows_newest_state() -> void:
+	var p := _fresh()
+	p.note_shown(100, 105)
+	p.note_shown(103, 106)
+	_check(p.shown_view(0.0) == 100 and p.shown_view(1.0) == 103,
+		"shown view goes from the previous state tick to the newest (got %d..%d)" % [p.shown_view(0.0), p.shown_view(1.0)])
+
+
+## netfox displays the LAST state received (get_last_known_state), even when an older packet arrives
+## after a newer one: its rollback re-records the ticks after that state from it. Measured in
+## combat-lag: TickInterpolator's target matched get_last_known_state, not the newest tick received.
+func test_shown_tick_follows_last_received() -> void:
+	var p := _fresh()
+	p.note_shown(103, 106)
+	p.note_shown(101, 107)
+	_check(p.shown_view(0.0) == 103 and p.shown_view(1.0) == 101,
+		"an older state arriving later is what is shown next (got %d..%d)" % [p.shown_view(0.0), p.shown_view(1.0)])
+
+
+## A state newer than this game's tick isn't displayed yet.
+func test_shown_tick_not_past_now() -> void:
+	var p := _fresh()
+	p.note_shown(120, 110)
+	_check(p.shown_view(1.0) == 110, "view never past the current tick (got %d)" % p.shown_view(1.0))
+
+
+func test_shown_view_interpolates() -> void:
+	var p := _fresh()
+	p.note_shown(100, 110)
+	p.note_shown(104, 111)
+	_check(p.shown_view(0.5) == 102 and p.shown_view(0.2) == 101,
+		"view blends by the frame's tick fraction (got %d, %d)" % [p.shown_view(0.5), p.shown_view(0.2)])
+
+
+## On a joiner the gathered view_tick is what was on screen when the input was latched, not the
+## joiner's own player's state tick (which trails it by the trip the joiner's input makes to the host).
+func test_joiner_view_is_shown_view() -> void:
+	var p := _fresh()
+	p.note_shown(200, 210)
+	p.note_shown(205, 211)
+	p._latch(false, false, false, false, Vector2.ZERO)
+	var expected: int = p.shown_view(NetworkTime.tick_factor)
+	_check(p.view_for(300, false) == expected, "joiner sends the shown view (got %d, expected %d)" % [p.view_for(300, false), expected])
+	_check(p.view_for(300, true) == 300, "host sends the tick it gathers (got %d)" % p.view_for(300, true))

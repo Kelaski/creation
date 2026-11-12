@@ -40,6 +40,9 @@ var _aim_point: Vector3 = Vector3.ZERO  ## client: where the last shot was aimed
 
 func _ready() -> void:
 	Engine.max_fps = 120
+	# Run after every player's TickInterpolator, so the aim below is the position this frame
+	# renders (interpolated), as a person would see it, not the previous frame's.
+	process_priority = 100
 	var path: String = "net_check.log"
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--log="):
