@@ -63,6 +63,7 @@ func _ready() -> void:
 	await _rules_spawn_point()
 	await _round_reset_over_pending_respawn()
 	await _round_reset_revives_and_heals()
+	await _round_reset_ends_links_and_stuck()
 	_finish()
 
 
@@ -1010,3 +1011,42 @@ func _round_reset_revives_and_heals() -> void:
 	await _put(_p, SHOOTER_POS)
 	await _park(a)
 	await _park(b)
+
+
+## A new round is a fresh life: the host's Interlink links and Phantom stuck damage end with the
+## old one, and the link's user starts the round with no cooldown from it.
+func _round_reset_ends_links_and_stuck() -> void:
+	await _put(_p, SHOOTER_POS)
+	var mate: Player = await _new_victim(10.0)
+	var enemy: Player = await _new_victim(10.0)
+	await _put(enemy, SHOOTER_POS + Vector3(6, 0, -10))
+	_set_teams({_p: 0, mate: 0, enemy: 1})
+	_give(_p, INTERLINK, "")
+	_combat.register(mate)
+	_combat.register(enemy)
+	var me: int = _id(_p)
+	var m: int = _id(mate)
+	var e: int = _id(enemy)
+	_p.life.protect_left = 0.0
+	_aim_at(mate, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == m and _combat.link_of(m) == me and _p.slots.link_on, "linked before the round (%d)" % _combat.link_of(me))
+	_combat._hazards._stuck[e] = [1.5, 3.0]  # as if stuck in a wall for 1.5 s
+	var start: int = _combat.now_tick.call() + Combat.RESPAWN_LEAD
+	var spawns: Dictionary[int, Vector3] = {me: ROUND_A, m: ROUND_B, e: ROUND_C}
+	_combat.round_reset(spawns, start, "round@3")
+	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0, "round reset: the link is over for both (%d, %d)" % [_combat.link_of(me), _combat.link_of(m)])
+	_check(not _combat._hazards._stuck.has(e), "round reset: no stuck damage carried over")
+	while _tick < start:
+		await _frame()
+	_check(not _p.slots.link_on and _p.slots.active_cd == 0.0, "the user's link is off, with no cooldown (%.2f)" % _p.slots.active_cd)
+	_check(_p.global_position.distance_to(mate.global_position) < 15.0, "still within the link's reach (%.1f m)" % _p.global_position.distance_to(mate.global_position))
+	_combat.hurt(m, e, 40.0, false, "ar")
+	_check(is_equal_approx(_hp(mate), 60.0) and is_equal_approx(_hp(_p), 100.0), "damage to one is no longer shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
+	await _frames(20)
+	_check(not _combat._hazards._stuck.has(e) and is_equal_approx(_hp(enemy), 100.0), "no stuck damage after the reset (hp %.1f)" % _hp(enemy))
+	_give(_p, "", "")
+	_ffa()
+	await _put(_p, SHOOTER_POS)
+	await _park(mate)
+	await _park(enemy)

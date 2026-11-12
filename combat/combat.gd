@@ -537,7 +537,8 @@ func _tick_respawns(tick: int) -> void:
 
 ## Host: a new round starts on `tick`. Nobody is dead or waiting to respawn any more, everyone is
 ## at full health with nothing carried over from the last round, and each player in `spawns`
-## (peer id -> position) gets a full respawn there on that tick, alive or dead. `key` names the
+## (peer id -> position) gets a full respawn there on that tick, alive or dead, their Interlink
+## link and Phantom stuck damage ended. `key` names the
 ## request ("round@3"): it sorts after a "respawn@..." already announced for the same tick, so the
 ## round's position is the one that stands. Announce it Combat.RESPAWN_LEAD ticks ahead.
 func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> void:
@@ -553,6 +554,11 @@ func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> vo
 		var changed: bool = _hp.get(id, m) != m
 		_hp[id] = m
 		if spawns.has(id):
+			# A fresh life: the Interlink link ends. The respawn switches it off in the players' own
+			# state with no cooldown; only a partner who isn't respawning has to be told.
+			var mate: int = _team.link_of(id)
+			_team.unlink(id, mate != 0 and not spawns.has(mate))
+			_hazards.forget(id)  # ...and so does Phantom's stuck damage
 			_last_hit.erase(id)  # regen starts fresh
 			_heal_dirty.erase(id)  # the respawn event carries the health
 			_ev_respawned.rpc(id, spawns[id], tick, m, key, true)
