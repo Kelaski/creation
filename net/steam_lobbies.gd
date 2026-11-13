@@ -1,0 +1,293 @@
+class_name SteamLobbies
+extends RefCounted
+## Every GodotSteam call the game makes: init, persona names, lobby create / join / list,
+## privacy, invites, Steam's "Join Game" and the `+connect_lobby <id>` launch argument (ported
+## from TagRush net.gd). NetSession owns one. Nothing outside this file calls the Steam singleton,
+## and nothing here calls it unless init() succeeded, so headless and ENet runs never touch Steam.
+##
+## Steam callbacks: init() asks steamInitEx for embedded callbacks (its second argument), so
+## GodotSteam runs Steam.run_callbacks() itself every frame; nobody else calls it.
+##
+## Lobby data is written by whoever made the lobby: everything read back is sanitized.
+
+## Host: our lobby exists (we are its owner). NetSession starts the Steam peer from here.
+signal created(lobby_id: int)
+## The open lobbies list() asked for: [{id, name, version, mode, status, players, max}].
+signal listed(lobbies: Array[Dictionary])
+## Joiner: we are in the lobby; `owner` is the host's Steam id.
+signal joined(lobby_id: int, owner: int)
+## Creating or joining a lobby went wrong.
+signal failed(reason: String)
+## Steam's "Join Game" (friends list, an accepted invite) while the game runs.
+signal join_requested(lobby_id: int)
+
+const APP_ID: int = 480  ## Spacewar, Valve's shared test app, until the game has its own
+const LOBBY_GAME: String = "creation"  ## lobby tag: app 480 is shared, so lobbies are filtered by it
+const NOT_RUNNING: String = "Couldn't connect to Steam. Start Steam and sign in, then restart to play online."
+const MAX_NAME: int = 24
+const MAX_VERSION: int = 16
+const MAX_MODE: int = 16
+const MAX_STATUS: int = 24
+const LIST_COUNT: int = 50
+
+var lobby_id: int = 0  ## the Steam lobby we are in (0: none)
+
+var _ok: bool = false
+var _error: String = NOT_RUNNING
+var _hosting: bool = false  ## waiting for Steam to create our lobby
+var _joining: int = 0  ## the lobby we asked Steam to enter
+var _data: Dictionary[String, String] = {}  ## host: lobby data already set (skips repeats)
+var _type: int = -1  ## host: lobby type already set
+
+
+## Connects to Steam. False (with error()) when Steam isn't running, or headless, where Steam
+## is never touched.
+func init() -> bool:
+	if _ok:
+		return true
+	if DisplayServer.get_name() == "headless" or not Engine.has_singleton("Steam"):
+		_error = NOT_RUNNING
+		return false
+	var r: Dictionary = Steam.steamInitEx(APP_ID, true)  # true: embedded callbacks
+	if int(r.get("status", -1)) != 0:  # 0 = OK
+		_error = NOT_RUNNING
+		push_warning("Steam init failed: %s" % r)
+		return false
+	_ok = true
+	_error = ""
+	Steam.lobby_created.connect(_on_lobby_created)
+	Steam.lobby_joined.connect(_on_lobby_joined)
+	Steam.join_requested.connect(_on_join_requested)
+	Steam.lobby_match_list.connect(_on_lobby_match_list)
+	return true
+
+
+func available() -> bool:
+	return _ok
+
+
+## Why Steam isn't available ("" when it is).
+func error() -> String:
+	return _error
+
+
+## Our own Steam name, sanitized ("" without Steam).
+func persona_name() -> String:
+	return sanitize(Steam.getPersonaName()) if _ok else ""
+
+
+## Someone's Steam name, sanitized; "" without Steam or while Steam doesn't know it yet (it gives
+## the id meanwhile).
+func name_of(steam_id: int) -> String:
+	if not _ok or steam_id == 0:
+		return ""
+	var n: String = sanitize(Steam.getFriendPersonaName(steam_id))
+	return "" if n.is_valid_int() or n == "[unknown]" else n
+
+
+## Host: creates a lobby; created or failed follows.
+func create(privacy: int, max_players: int = 10) -> void:
+	leave()
+	if not _ok:
+		failed.emit.call_deferred(_error)
+		return
+	_hosting = true
+	Steam.createLobby(lobby_type(privacy), max_players)
+
+
+## Host: who can find and join the lobby (Lobby's privacy: 0 invite only, 1 friends, 2 public).
+func set_privacy(p: int) -> void:
+	var t: int = lobby_type(p)
+	if not _ok or lobby_id == 0 or t == _type:
+		return
+	_type = t
+	Steam.setLobbyType(lobby_id, t)
+
+
+## Host: one lobby data field (what the browser shows).
+func set_lobby_data(key: String, value: String) -> void:
+	if not _ok or lobby_id == 0 or (_data.has(key) and _data[key] == value):
+		return
+	_data[key] = value
+	Steam.setLobbyData(lobby_id, key, value)
+
+
+## Asks Steam for open lobbies of this game; listed follows.
+func list() -> void:
+	if not _ok:
+		var none: Array[Dictionary] = []
+		listed.emit.call_deferred(none)
+		return
+	Steam.addRequestLobbyListStringFilter("game", LOBBY_GAME, Steam.LOBBY_COMPARISON_EQUAL)
+	Steam.addRequestLobbyListDistanceFilter(Steam.LOBBY_DISTANCE_FILTER_WORLDWIDE)
+	Steam.addRequestLobbyListResultCountFilter(LIST_COUNT)
+	Steam.requestLobbyList()
+
+
+## Joiner: enters a lobby; joined or failed follows.
+func join(id: int) -> void:
+	leave()
+	if not _ok:
+		failed.emit.call_deferred(_error)
+		return
+	if id <= 0:
+		failed.emit.call_deferred("That lobby doesn't exist any more.")
+		return
+	_joining = id
+	Steam.joinLobby(id)
+
+
+## Leaves the lobby we are in, and cancels a create or join still waiting on Steam.
+func leave() -> void:
+	_hosting = false
+	_joining = 0
+	_data.clear()
+	_type = -1
+	if _ok and lobby_id != 0:
+		Steam.leaveLobby(lobby_id)
+	lobby_id = 0
+
+
+## Steam's invite window for our lobby (needs the Steam overlay).
+func invite_overlay() -> void:
+	if not _ok or lobby_id == 0:
+		return
+	if not Steam.isOverlayEnabled():
+		push_warning("The Steam overlay is off: can't open the invite window")
+		return
+	Steam.activateGameOverlayInviteDialog(lobby_id)
+
+
+## The lobby Steam launched us to join (`+connect_lobby <id>`, from an invite or the friends
+## list), or 0.
+static func launch_lobby(args: PackedStringArray) -> int:
+	var i: int = args.find("+connect_lobby")
+	if i >= 0 and i + 1 < args.size() and args[i + 1].is_valid_int():
+		return maxi(args[i + 1].to_int(), 0)
+	return 0
+
+
+## Steam's lobby type for Lobby's privacy setting.
+static func lobby_type(privacy: int) -> int:
+	match privacy:
+		0:
+			return Steam.LOBBY_TYPE_PRIVATE
+		1:
+			return Steam.LOBBY_TYPE_FRIENDS_ONLY
+	return Steam.LOBBY_TYPE_PUBLIC
+
+
+## Raw lobby entries ({id, game, name, version, mode, status, players, max}) to what the browser
+## shows: other games' lobbies dropped, the untrusted text sanitized and capped.
+static func parse_lobbies(raw: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in raw:
+		if str(e.get("game", "")) != LOBBY_GAME:
+			continue
+		out.append({
+			"id": int(e.get("id", 0)),
+			"name": sanitize(str(e.get("name", ""))),
+			"version": sanitize(str(e.get("version", "")), MAX_VERSION),
+			"mode": sanitize(str(e.get("mode", "")), MAX_MODE),
+			"status": sanitize(str(e.get("status", "")), MAX_STATUS),
+			"players": int(e.get("players", 0)),
+			"max": int(e.get("max", 0)),
+		})
+	return out
+
+
+## Text from other players (names, lobby data) made safe to show: control, C1, zero-width and
+## bidi-override characters and stray surrogates removed, tabs and newlines turned into spaces,
+## runs of spaces collapsed, trimmed, at most max_len characters (TagRush's Sanitize).
+static func sanitize(s: String, max_len: int = MAX_NAME) -> String:
+	s = s.left(max_len * 4)
+	var out := PackedStringArray()
+	for i: int in s.length():
+		var c: int = s.unicode_at(i)
+		if c == 9 or c == 10 or c == 13:
+			c = 32
+		if c < 32 or c == 127 or (c >= 0x80 and c <= 0x9F):
+			continue
+		if (c >= 0x200B and c <= 0x200F) or (c >= 0x202A and c <= 0x202E) or (c >= 0x2060 and c <= 0x2069) or c == 0xFEFF:
+			continue
+		if c >= 0xD800 and c <= 0xDFFF:
+			continue
+		out.append(String.chr(c))
+	return " ".join("".join(out).split(" ", false)).left(max_len).strip_edges()
+
+
+func _on_lobby_created(result: int, id: int) -> void:
+	if not _hosting:
+		if result == Steam.RESULT_OK:
+			Steam.leaveLobby(id)  # cancelled before Steam answered
+		return
+	_hosting = false
+	if result != Steam.RESULT_OK:
+		failed.emit("Steam couldn't create a lobby (error %d). Try again." % result)
+		return
+	lobby_id = id
+	Steam.setLobbyJoinable(id, true)
+	set_lobby_data("game", LOBBY_GAME)
+	set_lobby_data("version", GameVersion.CURRENT)
+	set_lobby_data("name", persona_name())
+	set_lobby_data("mode", "ffa")
+	set_lobby_data("status", "In lobby")
+	created.emit(id)
+
+
+func _on_lobby_joined(lobby: int, _permissions: int, _locked: bool, response: int) -> void:
+	if lobby != _joining:
+		# Cancelled before Steam answered (or our own new lobby): don't stay in it as a ghost.
+		if response == Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS and not _hosting and lobby != lobby_id:
+			Steam.leaveLobby(lobby)
+		return
+	_joining = 0
+	if response != Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS:
+		failed.emit(_enter_error(response))
+		return
+	var fail: String = ""
+	var owner: int = Steam.getLobbyOwner(lobby)
+	if Steam.getLobbyData(lobby, "game") != LOBBY_GAME:
+		fail = "That isn't a lobby for this game."
+	elif owner == Steam.getSteamID():
+		fail = "That's your own lobby."
+	if fail != "":
+		Steam.leaveLobby(lobby)
+		failed.emit(fail)
+		return
+	lobby_id = lobby
+	joined.emit(lobby, owner)
+
+
+func _on_join_requested(lobby: int, _friend: int) -> void:
+	join_requested.emit(lobby)
+
+
+func _on_lobby_match_list(lobbies: Array) -> void:
+	var raw: Array[Dictionary] = []
+	for v: Variant in lobbies:
+		var id: int = int(v)
+		raw.append({
+			"id": id,
+			"game": Steam.getLobbyData(id, "game"),
+			"name": Steam.getLobbyData(id, "name"),
+			"version": Steam.getLobbyData(id, "version"),
+			"mode": Steam.getLobbyData(id, "mode"),
+			"status": Steam.getLobbyData(id, "status"),
+			"players": Steam.getNumLobbyMembers(id),
+			"max": Steam.getLobbyMemberLimit(id),
+		})
+	listed.emit(parse_lobbies(raw))
+
+
+static func _enter_error(response: int) -> String:
+	match response:
+		2:
+			return "That lobby doesn't exist any more."
+		3:
+			return "You're not allowed into that lobby (it may be friends or invite only)."
+		4:
+			return "The lobby is full."
+		6:
+			return "You're banned from that lobby."
+	return "Couldn't join the lobby (Steam error %d)." % response

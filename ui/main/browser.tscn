@@ -19,11 +19,22 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Box" type="VBoxContainer" parent="Center" unique_id=1854522376]
+custom_minimum_size = Vector2(560, 0)
 layout_mode = 2
 
 [node name="Note" type="Label" parent="Center/Box" unique_id=2007320296]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Lobby browser: coming with Steam"
+text = "Looking for lobbies..."
+
+[node name="Lobbies" type="VBoxContainer" parent="Center/Box" unique_id=749884551]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Refresh" type="Button" parent="Center/Box" unique_id=656658652]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Refresh"
 
 [node name="Back" type="Button" parent="Center/Box" unique_id=978737836]
 unique_name_in_owner = true

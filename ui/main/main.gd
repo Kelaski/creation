@@ -7,7 +7,8 @@ extends Node
 ## peer that is not in the match watches from the lobby room.
 ##
 ## Command line (after `--`): --host, or --join=<address>, with --port=<n>: straight into the lobby
-## over ENet. With neither the main menu shows.
+## over ENet. With neither the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
+## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
 
 const MATCH_SCENE: PackedScene = preload("res://maps/net_test.tscn")
 const MAIN_MENU_SCENE: PackedScene = preload("res://ui/main/main_menu.tscn")
@@ -30,14 +31,18 @@ func _ready() -> void:
 	Lobby.match_over.connect(_on_match_over)
 	Lobby.back_to_lobby.connect(_on_back_to_lobby)
 	NetSession.handshake.connect(_on_handshake)
+	NetSession.hosted.connect(_on_hosted)
 	NetSession.disconnected.connect(_on_disconnected)
 	NetSession.failed.connect(_on_failed)
+	NetSession.steam.join_requested.connect(join_steam)
 	show_main_menu()
 	_start_from_args()
 
 
 func _exit_tree() -> void:
 	NetSession.auto_finish = true
+	NetSession.hosted.disconnect(_on_hosted)
+	NetSession.steam.join_requested.disconnect(join_steam)
 
 
 func current_screen() -> Control:
@@ -47,8 +52,10 @@ func current_screen() -> Control:
 func show_main_menu(message: String = "") -> void:
 	var menu := MAIN_MENU_SCENE.instantiate() as MainMenu
 	_set_screen(menu)
-	menu.set_steam_available(false)  # Task 6: SteamLobbies.available()
-	menu.show_message(message)
+	var steam_ok: bool = NetSession.steam.available()
+	menu.set_steam_available(steam_ok)
+	menu.show_message(message if message != "" or steam_ok else NetSession.steam.error())
+	menu.host_pressed.connect(host_steam)
 	menu.browse_pressed.connect(_show_browser)
 
 
@@ -72,16 +79,32 @@ func show_end_screen(text: String) -> void:
 	(_screen as EndScreen).show_result(text, Lobby.end_seconds)
 
 
-## Hosts a lobby over ENet (the flags, the net check).
+## Hosts a lobby over ENet (the flags, the net check). The lobby opens on NetSession.hosted.
 func host_enet(port: int) -> void:
-	if NetSession.host(port) == OK:
-		Lobby.host_init(HOST_NAME)
+	NetSession.host(port)
 
 
 func join_enet(address: String, port: int) -> void:
-	NetSession.player_name = ""  # no name of our own: the host numbers us (Steam names come later)
+	_drop_connection()
+	NetSession.player_name = ""  # no name of our own: the host numbers us
 	show_connecting()
 	NetSession.join(address, port)
+
+
+## Hosts a Steam lobby with the remembered privacy. The lobby opens on NetSession.hosted.
+func host_steam() -> void:
+	_drop_connection()
+	show_connecting()
+	NetSession.host_steam(Lobby.settings["privacy"] as int)
+
+
+## Joins a Steam lobby (the browser, an invite, "Join Game", `+connect_lobby`), leaving any
+## lobby or match we are in first.
+func join_steam(lobby_id: int) -> void:
+	_drop_connection()
+	NetSession.player_name = NetSession.steam.persona_name()  # the host looks it up itself too
+	show_connecting()
+	NetSession.join_steam(lobby_id)
 
 
 ## Loads the map as the match: configured from the Lobby, named Match, added to the tree.
@@ -104,11 +127,15 @@ func free_match() -> void:
 
 ## Back to a menu with no lobby: drops the connection and the lobby's state.
 func leave(message: String = "") -> void:
-	free_match()
-	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	Lobby.reset()
+	_drop_connection()
 	show_main_menu(message)
+
+
+## No match, no connection (nor Steam lobby), a fresh Lobby.
+func _drop_connection() -> void:
+	free_match()
+	NetSession.leave()
+	Lobby.reset()
 
 
 func _start_from_args() -> void:
@@ -126,12 +153,24 @@ func _start_from_args() -> void:
 		join_enet(address, port)
 	elif hosting:
 		host_enet(port)
+	else:
+		var lobby_id: int = SteamLobbies.launch_lobby(OS.get_cmdline_args())
+		if lobby_id != 0 and NetSession.steam.available():
+			join_steam(lobby_id)
 
 
 func _show_browser() -> void:
 	var b := BROWSER_SCENE.instantiate() as BrowserScreen
+	b.lobbies = NetSession.steam
 	_set_screen(b)
 	b.back_pressed.connect(show_main_menu)
+	b.join_pressed.connect(join_steam)
+
+
+## Host, any transport: the lobby opens with us in it, named by Steam (or "Player 1" over ENet).
+func _on_hosted() -> void:
+	var host_name: String = NetSession.steam.persona_name() if NetSession.is_steam() else ""
+	Lobby.host_init(host_name if host_name != "" else HOST_NAME)
 
 
 ## Replaces the current screen (null: none, the match shows through).

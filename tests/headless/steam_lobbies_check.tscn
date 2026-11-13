@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/steam_lobbies_check.gd" id="1_sl"]
+
+[node name="SteamLobbiesCheck" type="Node"]
+script = ExtResource("1_sl")

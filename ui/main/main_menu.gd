@@ -1,6 +1,7 @@
 class_name MainMenu
 extends Control
-## The first screen: Host, Browse and Quit, and the last error. Host and Browse need Steam.
+## The first screen: Host, Browse and Quit, and the last error (or why Steam isn't available).
+## Host and Browse need Steam; Main enables them when NetSession.steam.available().
 
 signal host_pressed
 signal browse_pressed

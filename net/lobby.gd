@@ -67,6 +67,7 @@ func host_init(host_name: String) -> void:
 	roster[HOST_ID] = _new_entry(host_name)
 	if session != null:
 		session.set("phase_provider", _provide_phase)
+	_mirror()
 	changed.emit()
 
 
@@ -227,7 +228,17 @@ func _snapshot() -> Dictionary:
 
 ## Host: sends the state to everyone (and emits changed here, via call_local).
 func _broadcast() -> void:
+	_mirror()
 	_ev_lobby.rpc(_snapshot())
+
+
+## Host: what the Steam lobby shows the browser (mode, "In lobby" / "In match") and who may join
+## it (privacy). The session ignores it unless we host over Steam.
+func _mirror() -> void:
+	if session == null or not session.has_method("mirror_lobby"):
+		return
+	var status: String = "In lobby" if phase == Phase.LOBBY else "In match"
+	session.call("mirror_lobby", settings["mode"] as String, status, settings["privacy"] as int)
 
 
 func _apply_phase(host_phase: int) -> void:

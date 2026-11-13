@@ -39,7 +39,8 @@ func _ready() -> void:
 	_start.pressed.connect(_on_start_pressed)
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
-	_invite.visible = false  # Steam only
+	_invite.visible = NetSession.is_steam()  # Steam's invite window; nothing to invite to over ENet
+	_invite.pressed.connect(NetSession.steam.invite_overlay)
 	Lobby.changed.connect(refresh)
 	refresh()
 
