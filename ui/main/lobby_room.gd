@@ -57,6 +57,8 @@ func picker() -> LoadoutPicker:
 
 
 func refresh() -> void:
+	if not is_inside_tree():
+		return  # Main took this screen away while the same changed was still being delivered
 	_rebuild_rows()
 	var host: bool = Lobby.is_host()
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY

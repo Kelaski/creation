@@ -21,6 +21,7 @@ const HOST_NAME: String = "Player 1"
 
 var _screen: Control
 var _match: NetTestMap
+var _last_result: String = ""  ## the running match's result, for a spectator who arrives during ENDING
 
 
 func _ready() -> void:
@@ -79,6 +80,7 @@ func host_enet(port: int) -> void:
 
 
 func join_enet(address: String, port: int) -> void:
+	NetSession.player_name = ""  # no name of our own: the host numbers us (Steam names come later)
 	show_connecting()
 	NetSession.join(address, port)
 
@@ -106,8 +108,8 @@ func leave(message: String = "") -> void:
 	free_match()
 	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	Lobby.roster.clear()
-	Lobby.phase = Lobby.Phase.LOBBY
+	_last_result = ""
+	Lobby.reset()
 	show_main_menu(message)
 
 
@@ -150,6 +152,9 @@ func _set_screen(screen: Control) -> void:
 func _on_lobby_changed() -> void:
 	if Lobby.roster.is_empty():
 		return
+	# The host may have started between our handshake and our ready, so no start event reached us.
+	if Lobby.phase != Lobby.Phase.LOBBY and _match == null:
+		load_match()
 	match Lobby.my_screen():
 		Lobby.Phase.LOBBY:
 			show_lobby_room()
@@ -158,7 +163,7 @@ func _on_lobby_changed() -> void:
 				_set_screen(null)
 		Lobby.Phase.ENDING:
 			if _match != null and not _screen is EndScreen:
-				show_end_screen("")
+				show_end_screen(_last_result)
 
 
 func _on_match_started() -> void:
@@ -170,15 +175,19 @@ func _on_match_started() -> void:
 
 
 func _on_match_over(text: String) -> void:
+	_last_result = text
 	show_end_screen(text)
 
 
 func _on_back_to_lobby() -> void:
+	_last_result = ""
 	free_match()
 	show_lobby_room()
 
 
 ## Joiner: a join into a running match loads it as a spectator before telling the host we are ready.
+## Lobby's own handshake handler runs first (it is connected earlier, as an autoload) and has already
+## put the host's settings and phase in Lobby, which load_match() configures the map from.
 func _on_handshake(phase: int, _settings: Dictionary) -> void:
 	if phase != Lobby.Phase.LOBBY:
 		load_match()

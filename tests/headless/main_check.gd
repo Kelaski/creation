@@ -94,4 +94,40 @@ func _run() -> void:
 	await get_tree().process_frame
 	_check(_match() == null and _main.current_screen() is MainMenu, "disconnected: Match gone, main menu shown")
 	_check((_main.current_screen().get_node(^"%Status") as Label).text.contains("Kicked by the host"), "the menu shows the reason")
+
+	# Lobby.reset on leaving: settings back to the defaults
+	Lobby.host_init("Player 1")
+	Lobby.set_kill_target(55)
+	await get_tree().process_frame
+	_check(Lobby.settings["kill_target"] == 55, "kill target set to 55")
+	# Race: the host started between our handshake and our ready, so no _ev_start_match reached us
+	Lobby.phase = Lobby.Phase.STARTING
+	Lobby.changed.emit()
+	_check(_match() != null, "a changed with a running phase and no Match loads the Match")
+	NetSession.disconnected.emit("gone")
+	await get_tree().process_frame
+	_check(_match() == null and Lobby.settings["kill_target"] == 20 and Lobby.roster.is_empty() and Lobby.phase == Lobby.Phase.LOBBY, "leaving resets the Lobby (kill target %s)" % Lobby.settings["kill_target"])
+
+	# A mid-match joiner: Match is loaded as a spectator, then the join is finished
+	Lobby.host_init("Player 1")
+	NetSession.set("_awaiting_finish", true)
+	_main._on_handshake(Lobby.Phase.IN_MATCH, {})
+	_check(_match() != null, "handshake into IN_MATCH loads the Match")
+	_check(NetSession.get("_awaiting_finish") == false, "handshake into IN_MATCH finishes the join")
+	Lobby.phase = Lobby.Phase.IN_MATCH
+	Lobby.changed.emit()
+	_check(_main.current_screen() is LobbyRoom, "a spectator sees the lobby room over the match")
+	Lobby.req_join_match.rpc_id(Lobby.HOST_ID)
+	await get_tree().process_frame
+	_check(Lobby.in_match() and _main.current_screen() == null, "req_join_match: in the match, no screen")
+
+	# A spectator arriving during ENDING sees the result
+	Lobby.end_match("Z wins")
+	_main.show_lobby_room()
+	Lobby.changed.emit()
+	_check(_main.current_screen() is EndScreen and (_main.current_screen() as EndScreen).text().contains("Z wins"), "the end screen keeps the result for a late spectator")
+	await _until(func() -> bool: return _match() == null)
+	_check(_match() == null and _main.current_screen() is LobbyRoom, "back to the lobby after the end")
+	NetSession.disconnected.emit("")
+	await get_tree().process_frame
 	_main.queue_free()

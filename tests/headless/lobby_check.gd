@@ -149,6 +149,23 @@ func _run() -> void:
 	_check(j2.get("phase") == 2 and not j2.in_match() and j2.my_screen() == 0, "mid-match joiner: phase IN_MATCH after its first snapshot, not in_match, screen LOBBY")
 	var j2id: int = j2.multiplayer.get_unique_id()
 
+	# ENet joiners without a name become "Player N" by join order, and N is never reused
+	_check(h.roster[j2id]["name"] == "Player 2", "unnamed joiner is Player 2 (got %s)" % h.roster[j2id]["name"])
+	var c3: Node = _branch("Client3")
+	c3.get_node(^"Session").join("127.0.0.1", PORT)
+	await _until(func() -> bool: return h.roster.size() == 4)
+	var j3id: int = c3.get_node(^"Lobby").multiplayer.get_unique_id()
+	_check(h.roster.has(j3id) and h.roster[j3id]["name"] == "Player 3", "next unnamed joiner is Player 3")
+	h.kick(j3id)
+	await _until(func() -> bool: return h.roster.size() == 3)
+	var c4: Node = _branch("Client4")
+	c4.get_node(^"Session").join("127.0.0.1", PORT)
+	await _until(func() -> bool: return h.roster.size() == 4)
+	var j4id: int = c4.get_node(^"Lobby").multiplayer.get_unique_id()
+	_check(h.roster.has(j4id) and h.roster[j4id]["name"] == "Player 4", "after a leave the next joiner is Player 4 (got %s)" % h.roster.get(j4id, {}).get("name"))
+	h.kick(j4id)
+	await _until(func() -> bool: return h.roster.size() == 3)
+
 	# Kick, which also removes the roster entry
 	var reasons: Array[String] = []
 	js.connect("disconnected", func(r: String) -> void: reasons.append(r))
@@ -171,7 +188,7 @@ func _run() -> void:
 	var took: int = Time.get_ticks_msec() - t0
 	_check(h.get("phase") == 2 and h_started[0] == before + 1 and took < 3000, "leave during STARTING: IN_MATCH with match_started once, well before the timeout (%d ms)" % took)
 
-	for n: String in ["Host", "Client", "Client2", "Fresh"]:
+	for n: String in ["Host", "Client", "Client2", "Client3", "Client4", "Fresh"]:
 		var b: Node = get_node(NodePath(n))
 		var mp := b.multiplayer as SceneMultiplayer
 		if mp.multiplayer_peer != null:

@@ -5,7 +5,7 @@ extends VBoxContainer
 
 signal loadout_changed(weapon: String, active: String, passive: String)
 
-var _weapon: String = "ar"
+var _weapon: String = Lobby.DEFAULT_LOADOUT
 var _active: String = ""
 var _passive: String = ""
 var _buttons: Dictionary = {"weapon": [] as Array[Button], "active": [] as Array[Button], "passive": [] as Array[Button]}

@@ -21,6 +21,7 @@ const KILL_TARGET_MAX: int = 100
 const PRIVACY_MAX: int = 2  ## 0 invite only, 1 friends only, 2 public
 const DEFAULT_LOADOUT: String = "ar"
 const HOST_ID: int = 1
+const DEFAULT_NAME: String = "Player"  ## NetSession's default player_name
 
 ## Seconds the host waits for every peer's req_map_ready before starting without the stragglers.
 @export var start_timeout: float = 10.0
@@ -38,6 +39,7 @@ var roster: Dictionary[int, Dictionary] = {}
 var settings: Dictionary = {"mode": "ffa", "kill_target": 20, "privacy": 1}
 
 var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
+var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
 
 
 func _ready() -> void:
@@ -59,6 +61,7 @@ func host_init(host_name: String) -> void:
 	_timer_gen += 1
 	phase = Phase.LOBBY
 	roster.clear()
+	_join_counter = 1
 	roster[HOST_ID] = _new_entry(host_name)
 	if session != null:
 		session.set("phase_provider", _provide_phase)
@@ -222,6 +225,16 @@ func _apply_phase(host_phase: int) -> void:
 	phase = host_phase as Phase
 
 
+## Back to a fresh lobby with nobody in it (leaving, a disconnect): roster, phase and settings
+## return to their defaults (the privacy is the remembered one).
+func reset() -> void:
+	_timer_gen += 1
+	phase = Phase.LOBBY
+	roster.clear()
+	settings = {"mode": "ffa", "kill_target": 20, "privacy": 1}
+	_load_privacy()
+
+
 ## Whether my own roster entry is in the match.
 func in_match() -> bool:
 	return roster.get(multiplayer.get_unique_id(), {}).get("in_match", false)
@@ -274,7 +287,11 @@ func _on_peer_connected(id: int) -> void:
 	if not is_host() or not roster.has(HOST_ID):
 		return
 	var names: Dictionary = session.get("peer_names") if session != null else {}
-	roster[id] = _new_entry(str(names.get(id, "Player")))
+	var joiner_name: String = str(names.get(id, ""))
+	if joiner_name == "" or joiner_name == DEFAULT_NAME:  # no name of their own (ENet): Player N
+		_join_counter += 1
+		joiner_name = "Player %d" % _join_counter
+	roster[id] = _new_entry(joiner_name)
 	_broadcast()
 
 
