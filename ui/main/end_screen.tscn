@@ -1,0 +1,38 @@
+[gd_scene format=3 uid="uid://bmnpccr3ncmlc"]
+
+[ext_resource type="Script" uid="uid://bq6462ppl11l8" path="res://ui/main/end_screen.gd" id="1_5qpk7"]
+
+[node name="EndScreen" type="Control" unique_id=48143244]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_5qpk7")
+
+[node name="Center" type="CenterContainer" parent="." unique_id=1485364344]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="Center" unique_id=170312584]
+layout_mode = 2
+
+[node name="Winner" type="Label" parent="Center/Box" unique_id=980838456]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 48
+horizontal_alignment = 1
+
+[node name="Countdown" type="Label" parent="Center/Box" unique_id=1409187759]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1

@@ -1,0 +1,128 @@
+class_name LobbyRoom
+extends Control
+## The lobby: who is here with what loadout, the host's settings, your own loadout and the
+## Start / Join match / Leave buttons. Talks to the Lobby autoload directly; Leave goes to Main.
+
+signal leave_pressed
+
+@onready var _players: VBoxContainer = %Players
+@onready var _host_settings: VBoxContainer = %HostSettings
+@onready var _ffa: Button = %Ffa
+@onready var _tag: Button = %Tag
+@onready var _kill_row: HBoxContainer = %KillRow
+@onready var _kill_target: SpinBox = %KillTarget
+@onready var _privacy_buttons: Array[Button] = [%InviteOnly, %FriendsOnly, %Public]
+@onready var _picker: LoadoutPicker = %LoadoutPicker
+@onready var _start: Button = %Start
+@onready var _join_match: Button = %JoinMatch
+@onready var _invite: Button = %Invite
+@onready var _leave: Button = %Leave
+
+
+func _ready() -> void:
+	_kill_target.min_value = Lobby.KILL_TARGET_MIN
+	_kill_target.max_value = Lobby.KILL_TARGET_MAX
+	_kill_target.step = 1
+	var mode_group := ButtonGroup.new()
+	for b: Button in [_ffa, _tag]:
+		b.toggle_mode = true
+		b.button_group = mode_group
+	_ffa.toggled.connect(_on_mode_toggled.bind("ffa"))
+	_tag.toggled.connect(_on_mode_toggled.bind("tag"))
+	_kill_target.value_changed.connect(_on_kill_target_changed)
+	var privacy_group := ButtonGroup.new()
+	for i: int in _privacy_buttons.size():
+		_privacy_buttons[i].toggle_mode = true
+		_privacy_buttons[i].button_group = privacy_group
+		_privacy_buttons[i].toggled.connect(_on_privacy_toggled.bind(i))
+	_picker.loadout_changed.connect(_on_loadout_changed)
+	_start.pressed.connect(_on_start_pressed)
+	_join_match.pressed.connect(_on_join_match_pressed)
+	_leave.pressed.connect(leave_pressed.emit)
+	_invite.visible = false  # Steam only
+	Lobby.changed.connect(refresh)
+	refresh()
+
+
+func _exit_tree() -> void:
+	Lobby.changed.disconnect(refresh)  # a screen being freed must not hear the lobby any more
+
+
+func row_count() -> int:
+	return _players.get_child_count()
+
+
+func picker() -> LoadoutPicker:
+	return _picker
+
+
+func refresh() -> void:
+	_rebuild_rows()
+	var host: bool = Lobby.is_host()
+	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
+	_host_settings.visible = host
+	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
+	_tag.set_pressed_no_signal(Lobby.settings["mode"] == "tag")
+	_kill_row.visible = Lobby.settings["mode"] == "ffa"
+	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
+	for i: int in _privacy_buttons.size():
+		_privacy_buttons[i].set_pressed_no_signal(i == Lobby.settings["privacy"] as int)
+	_start.visible = host and in_lobby
+	_join_match.visible = not host and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
+	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	if not me.is_empty():
+		_picker.select(me["weapon"] as String, me["active"] as String, me["passive"] as String)
+
+
+func _rebuild_rows() -> void:
+	for c: Node in _players.get_children():
+		_players.remove_child(c)
+		c.queue_free()
+	var host: bool = Lobby.is_host()
+	for id: int in Lobby.roster:
+		var e: Dictionary = Lobby.roster[id]
+		var row := HBoxContainer.new()
+		var name_label := Label.new()
+		name_label.text = e["name"] as String
+		name_label.custom_minimum_size.x = 160.0
+		row.add_child(name_label)
+		var loadout := Label.new()
+		loadout.text = "%s · %s · %s" % [
+			LoadoutPicker.weapon_label(e["weapon"] as String),
+			LoadoutPicker.ability_label(Loadout.ACTIVE_DIR, e["active"] as String),
+			LoadoutPicker.ability_label(Loadout.PASSIVE_DIR, e["passive"] as String),
+		]
+		loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(loadout)
+		if host and id != Lobby.HOST_ID:
+			var kick := Button.new()
+			kick.text = "Kick"
+			kick.pressed.connect(Lobby.kick.bind(id))
+			row.add_child(kick)
+		_players.add_child(row)
+
+
+func _on_mode_toggled(pressed: bool, mode: String) -> void:
+	if pressed:
+		Lobby.set_mode(mode)
+
+
+func _on_kill_target_changed(value: float) -> void:
+	Lobby.set_kill_target(int(value))
+
+
+func _on_privacy_toggled(pressed: bool, level: int) -> void:
+	if pressed:
+		Lobby.set_privacy(level)
+
+
+func _on_loadout_changed(weapon: String, active: String, passive: String) -> void:
+	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
+
+
+func _on_start_pressed() -> void:
+	Lobby.start_match()
+
+
+func _on_join_match_pressed() -> void:
+	Lobby.req_join_match.rpc_id(Lobby.HOST_ID)

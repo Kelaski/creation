@@ -1,0 +1,32 @@
+class_name MainMenu
+extends Control
+## The first screen: Host, Browse and Quit, and the last error. Host and Browse need Steam.
+
+signal host_pressed
+signal browse_pressed
+
+@onready var _host: Button = %Host
+@onready var _browse: Button = %Browse
+@onready var _quit: Button = %Quit
+@onready var _status: Label = %Status
+
+
+func _ready() -> void:
+	_host.pressed.connect(host_pressed.emit)
+	_browse.pressed.connect(browse_pressed.emit)
+	_quit.pressed.connect(_on_quit_pressed)
+	set_steam_available(false)
+
+
+## Host and Browse are only on offer when Steam is up.
+func set_steam_available(available: bool) -> void:
+	_host.disabled = not available
+	_browse.disabled = not available
+
+
+func show_message(text: String) -> void:
+	_status.text = text
+
+
+func _on_quit_pressed() -> void:
+	get_tree().quit()

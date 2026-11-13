@@ -1,0 +1,193 @@
+class_name Main
+extends Node
+## The game's main scene. Shows one screen at a time (main menu, lobby room, connecting, end
+## screen) and owns the match: a NetTestMap child named "Match", loaded when the Lobby says the
+## match starts and freed on back_to_lobby or a disconnect. Every connected peer holds a Match for
+## the whole STARTING / IN_MATCH / ENDING span (the host's spawner and RPCs reach all of them); a
+## peer that is not in the match watches from the lobby room.
+##
+## Command line (after `--`): --host, or --join=<address>, with --port=<n>: straight into the lobby
+## over ENet. With neither the main menu shows.
+
+const MATCH_SCENE: PackedScene = preload("res://maps/net_test.tscn")
+const MAIN_MENU_SCENE: PackedScene = preload("res://ui/main/main_menu.tscn")
+const BROWSER_SCENE: PackedScene = preload("res://ui/main/browser.tscn")
+const CONNECTING_SCENE: PackedScene = preload("res://ui/main/connecting.tscn")
+const LOBBY_ROOM_SCENE: PackedScene = preload("res://ui/main/lobby_room.tscn")
+const END_SCENE: PackedScene = preload("res://ui/main/end_screen.tscn")
+const HOST_NAME: String = "Player 1"
+
+@onready var _ui: CanvasLayer = $Ui
+
+var _screen: Control
+var _match: NetTestMap
+
+
+func _ready() -> void:
+	NetSession.auto_finish = false  # a join is finished once the map (if any) is loaded
+	Lobby.changed.connect(_on_lobby_changed)
+	Lobby.match_started.connect(_on_match_started)
+	Lobby.match_over.connect(_on_match_over)
+	Lobby.back_to_lobby.connect(_on_back_to_lobby)
+	NetSession.handshake.connect(_on_handshake)
+	NetSession.disconnected.connect(_on_disconnected)
+	NetSession.failed.connect(_on_failed)
+	show_main_menu()
+	_start_from_args()
+
+
+func _exit_tree() -> void:
+	NetSession.auto_finish = true
+
+
+func current_screen() -> Control:
+	return _screen
+
+
+func show_main_menu(message: String = "") -> void:
+	var menu := MAIN_MENU_SCENE.instantiate() as MainMenu
+	_set_screen(menu)
+	menu.set_steam_available(false)  # Task 6: SteamLobbies.available()
+	menu.show_message(message)
+	menu.browse_pressed.connect(_show_browser)
+
+
+func show_connecting() -> void:
+	var c := CONNECTING_SCENE.instantiate() as ConnectingScreen
+	_set_screen(c)
+	c.cancel_pressed.connect(leave)
+
+
+func show_lobby_room() -> void:
+	if _screen is LobbyRoom:
+		return
+	var room := LOBBY_ROOM_SCENE.instantiate() as LobbyRoom
+	_set_screen(room)
+	room.leave_pressed.connect(leave)
+
+
+func show_end_screen(text: String) -> void:
+	if not _screen is EndScreen:
+		_set_screen(END_SCENE.instantiate() as Control)
+	(_screen as EndScreen).show_result(text, Lobby.end_seconds)
+
+
+## Hosts a lobby over ENet (the flags, the net check).
+func host_enet(port: int) -> void:
+	if NetSession.host(port) == OK:
+		Lobby.host_init(HOST_NAME)
+
+
+func join_enet(address: String, port: int) -> void:
+	show_connecting()
+	NetSession.join(address, port)
+
+
+## Loads the map as the match: configured from the Lobby, named Match, added to the tree.
+func load_match() -> void:
+	if _match != null:
+		return
+	_match = MATCH_SCENE.instantiate() as NetTestMap
+	_match.name = &"Match"
+	_match.configure(Lobby.settings, Lobby.roster)
+	add_child(_match)
+
+
+func free_match() -> void:
+	if _match == null:
+		return
+	remove_child(_match)
+	_match.queue_free()
+	_match = null
+
+
+## Back to a menu with no lobby: drops the connection and the lobby's state.
+func leave(message: String = "") -> void:
+	free_match()
+	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	Lobby.roster.clear()
+	Lobby.phase = Lobby.Phase.LOBBY
+	show_main_menu(message)
+
+
+func _start_from_args() -> void:
+	var port: int = NetSession.DEFAULT_PORT
+	var address: String = ""
+	var hosting: bool = false
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == "--host":
+			hosting = true
+		elif arg.begins_with("--join="):
+			address = arg.substr(7)
+		elif arg.begins_with("--port="):
+			port = arg.substr(7).to_int()
+	if address != "":
+		join_enet(address, port)
+	elif hosting:
+		host_enet(port)
+
+
+func _show_browser() -> void:
+	var b := BROWSER_SCENE.instantiate() as BrowserScreen
+	_set_screen(b)
+	b.back_pressed.connect(show_main_menu)
+
+
+## Replaces the current screen (null: none, the match shows through).
+func _set_screen(screen: Control) -> void:
+	if _screen != null:
+		_ui.remove_child(_screen)
+		_screen.queue_free()
+	_screen = screen
+	if screen != null:
+		_ui.add_child(screen)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif _match != null:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_lobby_changed() -> void:
+	if Lobby.roster.is_empty():
+		return
+	match Lobby.my_screen():
+		Lobby.Phase.LOBBY:
+			show_lobby_room()
+		Lobby.Phase.IN_MATCH:
+			if _match != null:
+				_set_screen(null)
+		Lobby.Phase.ENDING:
+			if _match != null and not _screen is EndScreen:
+				show_end_screen("")
+
+
+func _on_match_started() -> void:
+	load_match()
+	if not Lobby.is_host():
+		Lobby.req_map_ready.rpc_id(Lobby.HOST_ID)
+	if Lobby.in_match():
+		_set_screen(null)
+
+
+func _on_match_over(text: String) -> void:
+	show_end_screen(text)
+
+
+func _on_back_to_lobby() -> void:
+	free_match()
+	show_lobby_room()
+
+
+## Joiner: a join into a running match loads it as a spectator before telling the host we are ready.
+func _on_handshake(phase: int, _settings: Dictionary) -> void:
+	if phase != Lobby.Phase.LOBBY:
+		load_match()
+	NetSession.finish_join()
+
+
+func _on_disconnected(reason: String) -> void:
+	leave(reason)
+
+
+func _on_failed(reason: String) -> void:
+	leave(reason)

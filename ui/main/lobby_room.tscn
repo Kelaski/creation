@@ -1,0 +1,130 @@
+[gd_scene format=3 uid="uid://dti73nioiytbq"]
+
+[ext_resource type="Script" uid="uid://dv1kyq0xcyldd" path="res://ui/main/lobby_room.gd" id="1_eah7e"]
+[ext_resource type="PackedScene" uid="uid://cidqs8kr50jek" path="res://ui/lobby/loadout_picker.tscn" id="2_e53ls"]
+
+[node name="LobbyRoom" type="Control" unique_id=1376431182]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_eah7e")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=16129397]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.10980392, 0.13725491, 0.1882353, 0.9019608)
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=2000126514]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 24
+
+[node name="Box" type="VBoxContainer" parent="Margin" unique_id=87737196]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Margin/Box" unique_id=328253506]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Lobby"
+
+[node name="Players" type="VBoxContainer" parent="Margin/Box" unique_id=729461162]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HostSettings" type="VBoxContainer" parent="Margin/Box" unique_id=2078078895]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ModeRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=1323174391]
+layout_mode = 2
+
+[node name="ModeLabel" type="Label" parent="Margin/Box/HostSettings/ModeRow" unique_id=1496350858]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Mode"
+
+[node name="Ffa" type="Button" parent="Margin/Box/HostSettings/ModeRow" unique_id=535580062]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Free for all"
+
+[node name="Tag" type="Button" parent="Margin/Box/HostSettings/ModeRow" unique_id=1388375808]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tag"
+
+[node name="KillRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=2024485753]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="KillLabel" type="Label" parent="Margin/Box/HostSettings/KillRow" unique_id=665795512]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Kill target"
+
+[node name="KillTarget" type="SpinBox" parent="Margin/Box/HostSettings/KillRow" unique_id=455059716]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PrivacyRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=89792438]
+layout_mode = 2
+
+[node name="PrivacyLabel" type="Label" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=1523636460]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Privacy"
+
+[node name="InviteOnly" type="Button" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=1910274870]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invite only"
+
+[node name="FriendsOnly" type="Button" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=1558100692]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Friends only"
+
+[node name="Public" type="Button" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=356168849]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Public"
+
+[node name="LoadoutPicker" parent="Margin/Box" unique_id=730806240 instance=ExtResource("2_e53ls")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Box" unique_id=788656291]
+layout_mode = 2
+
+[node name="Start" type="Button" parent="Margin/Box/Buttons" unique_id=753833807]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Start"
+
+[node name="JoinMatch" type="Button" parent="Margin/Box/Buttons" unique_id=1233639410]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Join match"
+
+[node name="Invite" type="Button" parent="Margin/Box/Buttons" unique_id=1288163823]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invite friends"
+
+[node name="Leave" type="Button" parent="Margin/Box/Buttons" unique_id=849465381]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Leave"
