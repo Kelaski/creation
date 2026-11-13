@@ -85,7 +85,16 @@ func start() -> void:
 func world_ready() -> bool:
 	if spot_points.is_empty():
 		return true
-	return TagSpawns.new(tuning, spot_points, zone_points).floor_below(_space(), spot_points[0]) != null
+	return TagSpawns.floor_below(_space(), spot_points[0]) != null
+
+
+## Host: the tick a round announced but not yet started begins on, or -1. Players move to their
+## zones on that tick; a joiner spawned before it would be put by where their team stood in the
+## old round and miss the move, so the map holds their spawn until it has passed.
+func pending_round_tick() -> int:
+	if active and int(now_tick.call()) <= state.freeze_from_tick:
+		return state.freeze_from_tick
+	return -1
 
 
 ## Once per tick on the host (NetworkTime.after_tick), after that tick's deaths.
@@ -219,7 +228,7 @@ func _pickups(tick: int) -> void:
 
 ## Drops the tag on the floor below `pos`, or on the round's spot if there is none (a pit).
 func _drop_at(pos: Vector3, t: int) -> void:
-	var under: Variant = _spawns.floor_below(_space(), pos)
+	var under: Variant = TagSpawns.floor_below(_space(), pos)
 	state.drop(under as Vector3 if under != null else spot_pos, t)
 
 
@@ -275,8 +284,11 @@ func _on_registered(p: Player) -> void:
 	_freeze(p)
 
 
-## The pre-round freeze, from the state's ticks.
+## The pre-round freeze, from the state's ticks. With no round yet (free-for-all, or before the
+## first state arrives) the player keeps what they have: no window.
 func _freeze(p: Player) -> void:
+	if state.freeze_until_tick <= 0:
+		return
 	p.frozen_from_tick = state.freeze_from_tick
 	p.frozen_until_tick = state.freeze_until_tick
 

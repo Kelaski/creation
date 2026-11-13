@@ -189,7 +189,7 @@ func respawn_point(id: int, team: int, state: TagRound, positions: Dictionary[in
 
 
 ## The first world point under `pos` (a ray from 1 m above it to 40 m below), or null.
-func floor_below(space: PhysicsDirectSpaceState3D, pos: Vector3) -> Variant:
+static func floor_below(space: PhysicsDirectSpaceState3D, pos: Vector3) -> Variant:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pos + Vector3(0, FLOOR_UP, 0), pos - Vector3(0, FLOOR_DOWN, 0), Combat.MASK_WALLS)
 	var hit: Dictionary = space.intersect_ray(q)
 	if hit.is_empty():

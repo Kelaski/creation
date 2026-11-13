@@ -8,7 +8,8 @@ extends Node3D
 ##   place, with the beacon on;
 ## * held: the gem rides on the runner's back. It follows the runner's Player node as this game
 ##   displays it, not the state's tag position (only the host keeps that up to date while the
-##   tag is carried). Hidden on the runner's own screen, and while the runner is dead or isn't
+##   tag is carried). It fades with a runner hidden by Hider, light and all (as in TagRush).
+##   Hidden on the runner's own screen, and while the runner is dead or isn't
 ##   in this game yet;
 ## * no match (free-for-all), and after a round or match is won: nothing. A round won on the
 ##   clock leaves the tag with nobody and its position at the runner's last place; popping the
@@ -76,6 +77,7 @@ func refresh(delta: float) -> void:
 	_time += delta
 	var shown: bool = false
 	var on_ground: bool = false
+	var opacity: float = 1.0
 	var state: TagRound = tag_match.state if tag_match != null else null
 	if state != null:
 		match state.phase:
@@ -89,9 +91,12 @@ func refresh(delta: float) -> void:
 				var runner: Player = _player(state.holder)
 				if runner != null and runner.life.alive and state.holder != multiplayer.get_unique_id():
 					shown = true
+					opacity = runner.visuals.opacity()  # a hidden (Hider) runner's tag fades with them
 					gem.global_position = runner.global_position + Vector3(0.0, worn_height, 0.0) + runner.global_basis.z * back_offset
 	if shown:
 		gem.rotation.y = wrapf(_time * spin_speed, 0.0, TAU)
+	gem.transparency = 1.0 - opacity  # solid and fully lit again on the ground
+	light.light_energy = light_energy * opacity
 	gem.visible = shown
 	light.visible = shown
 	beacon.visible = on_ground

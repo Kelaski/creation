@@ -124,8 +124,16 @@ func _on_client_synced(id: int) -> void:
 		_join(id)
 
 
-## Host: a joiner's game gets the tag state first, then their player.
+## Host: a joiner's game gets the tag state first, then their player. If a tag round has been
+## announced but hasn't started (its 12-tick lead), the spawn waits until that tick has run:
+## everyone moves to their zones on it, and the joiner should be put by their team there.
 func _join(id: int) -> void:
+	var from: int = _tag_match.pending_round_tick()  # -1 unless a tag round is about to start
+	if from >= 0:
+		while (await NetworkTime.after_tick)[1] < from:
+			pass
+		if not id in multiplayer.get_peers():
+			return  # left meanwhile
 	_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
 	_spawner.spawn(_spawn_data(id))
 

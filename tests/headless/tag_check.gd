@@ -11,6 +11,7 @@ const LEFT_AT: Vector3 = Vector3(60, 0.05, 20)  ## where the runner stands when 
 const FORWARD: Vector2 = Vector2(0, -1)
 const INTERLINK: String = "res://abilities/active/interlink.tres"
 const MAP_SCENE: String = "res://maps/net_test.tscn"
+const HIDER: String = "res://abilities/active/hider.tres"
 
 var _combat: Combat
 var _match: TagMatch
@@ -202,6 +203,10 @@ func _teams_fill_the_smaller_side() -> void:
 ## One zone is no tag map: start() reports it and the match stays off (no crash, FFA spawns).
 func _a_map_without_zones() -> void:
 	_check(_match.rules.spawn_point(1) == null, "before the match starts the rules pick no spawn point")
+	_check(_p.frozen_from_tick == -1 and _p.frozen_until_tick == -1, "with no round a registered player has no freeze window (%d..%d)" % [_p.frozen_from_tick, _p.frozen_until_tick])
+	_match._ev_state(_match.snapshot())
+	_check(_p.frozen_from_tick == -1 and _p.frozen_until_tick == -1, "...nor after a state event with none (%d..%d)" % [_p.frozen_from_tick, _p.frozen_until_tick])
+	_changes = 0
 	_match.spot_points = SPOTS.duplicate()
 	_match.zone_points = [ZONES[0]]
 	_match.start()
@@ -471,6 +476,18 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	view.refresh(0.0)
 	want = mate.global_position + Vector3(0, 1.25, 0) + mate.global_basis.z * 0.32
 	_check(view.gem.global_position.distance_to(want) < 0.001 and view.gem.global_position.distance_to(s.tag_pos) > 1.0, "...following the holder's own node as it moves and turns")
+	_check(is_zero_approx(view.gem.transparency) and is_equal_approx(view.light.light_energy, view.light_energy), "...solid and fully lit on a holder in plain sight")
+	mate.slots.active = load(HIDER) as Ability
+	mate.slots.invis_t = 3.0
+	var o: float = mate.visuals.opacity()
+	view.refresh(0.0)
+	_check(o > 0.0 and o < 1.0 and view.gem.visible, "a hidden (Hider) holder is drawn at %.2f" % o)
+	_check(is_equal_approx(view.gem.transparency, 1.0 - o) and is_equal_approx(view.light.light_energy, view.light_energy * o), "TagView: the worn gem and its light fade with them (transparency %.2f, light %.2f of %.2f)" % [view.gem.transparency, view.light.light_energy, view.light_energy])
+	mate.slots.invis_t = 0.0
+	view.refresh(0.0)
+	_check(is_zero_approx(view.gem.transparency) and is_equal_approx(view.light.light_energy, view.light_energy), "...and come back when they show again")
+	mate.slots.invis_t = 3.0  # still hidden when they die and drop it (checked on the ground below)
+	view.refresh(0.0)
 	mate.life.alive = false
 	view.refresh(0.0)
 	_check(not view.gem.visible and not view.light.visible, "TagView: hidden while the holder is dead")
@@ -478,6 +495,9 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	_combat.hurt(_id(mate), _id(enemy), 500.0, false, "ar")
 	view.refresh(0.0)
 	_check(s.phase == TagRound.Phase.DROPPED and view.gem.visible and view.beacon.visible and _flat(view.gem.global_position, s.tag_pos) < 0.01, "TagView: dropped, it lies there with its beacon")
+	_check(is_zero_approx(view.gem.transparency) and is_equal_approx(view.light.light_energy, view.light_energy), "...solid and fully lit, though a hidden player dropped it (transparency %.2f)" % view.gem.transparency)
+	mate.slots.invis_t = 0.0
+	mate.slots.active = null
 	# worn by you (this game's own player)
 	await _take(_p)
 	view.refresh(0.0)
@@ -525,11 +545,15 @@ func _leavers_are_skipped_and_a_late_joiner_is_frozen(mate: Player) -> void:
 	var my_respawns: int = _p.life.respawn_count
 	_match._begin_round(_combat.now_tick.call())
 	_check(_match._left.is_empty(), "a new round forgets who left (%s)" % [_match._left])
+	_check(_match.pending_round_tick() == s.freeze_from_tick, "a round is about to start: a joiner's spawn waits for tick %d (%d)" % [s.freeze_from_tick, _match.pending_round_tick()])
 	var late: Player = await _new_player(6)
 	_check(_tick < s.freeze_from_tick and late.frozen_from_tick == s.freeze_from_tick and late.frozen_until_tick == s.freeze_until_tick, "a player who registers inside the round's lead gets its freeze (%d..%d, now %d)" % [late.frozen_from_tick, late.frozen_until_tick, _tick])
 	while _tick < s.freeze_from_tick:
 		await _frame()
 	_check(_p.life.respawn_count == my_respawns + 1 and mate.life.respawn_count == mate_respawns, "...and the leaver got no place in it (%d respawns)" % (mate.life.respawn_count - mate_respawns))
+	_check(_match.pending_round_tick() == -1, "once the round has started nothing holds a joiner's spawn (%d)" % _match.pending_round_tick())
+	var join_at: Vector3 = _match.respawn_point(7)  # someone new, on team 0 (unknown ids count as team 0)
+	_check(_flat(join_at, _p.global_position) < 31.0 and _flat(join_at, ZONES[_zone_of(_p)]) < 35.0, "...and their spawn point is by their team, now in its zone (%s; teammate at %s)" % [join_at, _p.global_position])
 	_players.erase(mate)
 	mate.queue_free()
 	await _frames(2)
@@ -592,6 +616,18 @@ func _the_map_scene_is_wired() -> void:
 				for j: int in i:
 					if ring[i].distance_to(ring[j]) < 1.0:
 						why = "round %d: zone %s has no room for 5" % [n, zone]
-		if spawns.floor_below(space, spots[spot]) == null:
+		if TagSpawns.floor_below(space, spots[spot]) == null:
 			why = "round %d: no floor under spot %d" % [n, spot]
 	_check(why == "", "the map: 8 rounds in a row with a new spot, zones out of each other's sight and evenly far from the tag, room for 5 a side (%s)" % why)
+	# Every zone has a clear run to every tag spot, whichever the round picks (the tag net check
+	# walks it): nothing at shin, waist or head height, from the marker and from 3.5 m either side.
+	var blocked: String = ""
+	for zone: Vector3 in zones:
+		for spot: Vector3 in spots:
+			var side: Vector3 = (spot - zone).cross(Vector3.UP).normalized() * 3.5
+			for from: Vector3 in [zone, zone + side, zone - side]:
+				for h: float in [0.2, 0.9, 1.6]:
+					var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from + Vector3(0, h, 0), spot + Vector3(0, h, 0), 0xFFFFFFFF & ~Motor.L_PLAYER)
+					if blocked == "" and not space.intersect_ray(q).is_empty():
+						blocked = "%s to %s at %.1f m up" % [from, spot, h]
+	_check(blocked == "", "the map: a clear run from every zone to every tag spot (%s)" % blocked)
