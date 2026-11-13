@@ -5,6 +5,7 @@ extends Node
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const TIMEOUT_S: float = 6.0
+const JOIN_PORT: int = 27421
 
 var _failed: int = 0
 var _main: Main
@@ -100,10 +101,15 @@ func _run() -> void:
 	Lobby.set_kill_target(55)
 	await get_tree().process_frame
 	_check(Lobby.settings["kill_target"] == 55, "kill target set to 55")
-	# Race: the host started between our handshake and our ready, so no _ev_start_match reached us
-	Lobby.phase = Lobby.Phase.STARTING
-	Lobby.changed.emit()
-	_check(_match() != null, "a changed with a running phase and no Match loads the Match")
+	# The host loads its map last: not while a peer has yet to ack its map
+	Lobby.start_timeout = 1.0
+	Lobby.roster[2] = {"name": "Bob", "weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}
+	Lobby.start_match()
+	await get_tree().create_timer(0.3).timeout
+	_check(Lobby.phase == Lobby.Phase.STARTING and _match() == null, "the host has no Match while a peer has not acked (phase %d)" % Lobby.phase)
+	await _until(func() -> bool: return _match() != null)
+	_check(_match() != null and Lobby.phase == Lobby.Phase.IN_MATCH, "the host loads its Match once the wait is over")
+	Lobby.start_timeout = 10.0
 	NetSession.disconnected.emit("gone")
 	await get_tree().process_frame
 	_check(_match() == null and Lobby.settings["kill_target"] == 20 and Lobby.roster.is_empty() and Lobby.phase == Lobby.Phase.LOBBY, "leaving resets the Lobby (kill target %s)" % Lobby.settings["kill_target"])
@@ -130,4 +136,25 @@ func _run() -> void:
 	_check(_match() == null and _main.current_screen() is LobbyRoom, "back to the lobby after the end")
 	NetSession.disconnected.emit("")
 	await get_tree().process_frame
+
+	# A spectator joining during ENDING gets the result with the snapshot
+	Lobby.host_init("Player 1")
+	_main.load_match()
+	Lobby._apply_snapshot({"phase": Lobby.Phase.ENDING, "settings": Lobby.settings.duplicate(), "roster": Lobby.roster.duplicate(true), "result": "Q wins"})
+	Lobby.changed.emit()
+	_check(_main.current_screen() is EndScreen and (_main.current_screen() as EndScreen).text() == "Q wins", "a snapshot in ENDING shows its result on the end screen")
+	NetSession.disconnected.emit("")
+	await get_tree().process_frame
+
+	# A real ENet join into a host process: the handshake completes and the lobby shows both
+	var pid: int = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--host", "--port=%d" % JOIN_PORT])
+	_check(pid > 0, "started a host process")
+	await get_tree().create_timer(4.0).timeout
+	_main.join_enet("127.0.0.1", JOIN_PORT)
+	await _until(func() -> bool: return Lobby.roster.size() == 2)
+	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	_check(_main.current_screen() is LobbyRoom and Lobby.roster.size() == 2 and me.get("name") == "Player 2", "joined over ENet: lobby room with two players, we are Player 2 (%s)" % [me.get("name")])
+	_check(multiplayer.get_peers().has(1) and NetSession.get("_awaiting_finish") == false, "the handshake completed (connected to the host)")
+	_main.leave()
+	OS.kill(pid)
 	_main.queue_free()

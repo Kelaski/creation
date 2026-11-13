@@ -21,7 +21,6 @@ const HOST_NAME: String = "Player 1"
 
 var _screen: Control
 var _match: NetTestMap
-var _last_result: String = ""  ## the running match's result, for a spectator who arrives during ENDING
 
 
 func _ready() -> void:
@@ -108,7 +107,6 @@ func leave(message: String = "") -> void:
 	free_match()
 	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	_last_result = ""
 	Lobby.reset()
 	show_main_menu(message)
 
@@ -152,8 +150,9 @@ func _set_screen(screen: Control) -> void:
 func _on_lobby_changed() -> void:
 	if Lobby.roster.is_empty():
 		return
-	# The host may have started between our handshake and our ready, so no start event reached us.
-	if Lobby.phase != Lobby.Phase.LOBBY and _match == null:
+	# A client the host started a match for between its handshake and its ready never got the start
+	# event. (Not the host: it loads its map last, on match_started, once everyone is ready.)
+	if not Lobby.is_host() and Lobby.phase != Lobby.Phase.LOBBY and _match == null:
 		load_match()
 	match Lobby.my_screen():
 		Lobby.Phase.LOBBY:
@@ -163,7 +162,7 @@ func _on_lobby_changed() -> void:
 				_set_screen(null)
 		Lobby.Phase.ENDING:
 			if _match != null and not _screen is EndScreen:
-				show_end_screen(_last_result)
+				show_end_screen(Lobby.result)
 
 
 func _on_match_started() -> void:
@@ -175,12 +174,10 @@ func _on_match_started() -> void:
 
 
 func _on_match_over(text: String) -> void:
-	_last_result = text
 	show_end_screen(text)
 
 
 func _on_back_to_lobby() -> void:
-	_last_result = ""
 	free_match()
 	show_lobby_room()
 

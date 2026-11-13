@@ -37,6 +37,8 @@ var phase: Phase = Phase.LOBBY
 var roster: Dictionary[int, Dictionary] = {}
 ## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int}
 var settings: Dictionary = {"mode": "ffa", "kill_target": 20, "privacy": 1}
+## The finished match's result text while ENDING (in the snapshot, so a late spectator sees it).
+var result: String = ""
 
 var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
@@ -122,6 +124,7 @@ func end_match(text: String) -> void:
 	if not is_host() or phase != Phase.IN_MATCH:
 		return
 	phase = Phase.ENDING
+	result = text
 	_timer_gen += 1
 	_broadcast()
 	_ev_match_over.rpc(text)
@@ -169,13 +172,19 @@ func _ev_lobby(snapshot: Dictionary) -> void:
 	if is_host():
 		changed.emit()
 		return
+	_apply_snapshot(snapshot)
+	changed.emit()
+
+
+## Client: takes the host's state (also tests, to stand in for a snapshot).
+func _apply_snapshot(snapshot: Dictionary) -> void:
 	roster.clear()
 	var r: Dictionary = snapshot.get("roster", {})
 	for id: int in r:
 		roster[id] = r[id] as Dictionary
 	settings = snapshot.get("settings", settings) as Dictionary
+	result = snapshot.get("result", "") as String
 	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)
-	changed.emit()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -213,7 +222,7 @@ func _provide_phase() -> Array:
 
 
 func _snapshot() -> Dictionary:
-	return {"phase": phase as int, "settings": settings, "roster": roster}
+	return {"phase": phase as int, "settings": settings, "roster": roster, "result": result}
 
 
 ## Host: sends the state to everyone (and emits changed here, via call_local).
@@ -230,6 +239,7 @@ func _apply_phase(host_phase: int) -> void:
 func reset() -> void:
 	_timer_gen += 1
 	phase = Phase.LOBBY
+	result = ""
 	roster.clear()
 	settings = {"mode": "ffa", "kill_target": 20, "privacy": 1}
 	_load_privacy()
@@ -276,6 +286,7 @@ func _on_end_timeout(gen: int) -> void:
 	if gen != _timer_gen or phase != Phase.ENDING:
 		return
 	phase = Phase.LOBBY
+	result = ""
 	for id: int in roster:
 		roster[id]["in_match"] = false
 		roster[id]["ready"] = false
