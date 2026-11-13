@@ -55,6 +55,13 @@ func select(weapon: String, active: String, passive: String) -> void:
 	_mark("passive", passive)
 
 
+## Greys out every option (true) or makes them clickable again (false).
+func set_locked(locked: bool) -> void:
+	for kind: String in _buttons:
+		for b: Button in buttons(kind):
+			b.disabled = locked
+
+
 func _fill(kind: String, row: HFlowContainer, ids: Array[String]) -> void:
 	var group := ButtonGroup.new()
 	for id: String in ids:

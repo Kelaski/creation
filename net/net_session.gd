@@ -39,6 +39,10 @@ const MAX_NAME_LENGTH: int = 32
 const LOST_HOST: String = "Lost connection to the host"
 const LOBBY_FULL: String = "The lobby is full."
 const NOT_A_MEMBER: String = "Join the host's lobby to play."
+## Host, Steam: a joiner Steam doesn't list as a lobby member yet is checked again every
+## MEMBER_RETRY_S, for up to MEMBER_WAIT_S (well inside AUTH_TIMEOUT), before it is turned away.
+const MEMBER_RETRY_S: float = 0.25
+const MEMBER_WAIT_S: float = 3.0
 ## A reason from the host (reject, kick) is shown to the player: sanitized, at most this long.
 const MAX_REASON_LENGTH: int = 120
 ## ENet's packet throttle, set on every connection: interval (ms), acceleration, deceleration.
@@ -71,6 +75,7 @@ var steam: SteamLobbies = SteamLobbies.new()
 var _synced: Dictionary[int, bool] = {}  ## host: joiners whose clocks have synced, this session
 var _greeted: Dictionary[int, bool] = {}  ## host: joiners that passed the version check
 var _turned_away: Dictionary[int, bool] = {}  ## host: joiners rejected, waiting to be dropped
+var _checking: Dictionary[int, bool] = {}  ## host, Steam: joiners whose lobby membership is being rechecked
 var _joining: bool = false  ## the last start was join() (the joiner handlers below stay connected)
 var _got_phase: bool = false  ## joiner: this join's handshake reply arrived (later ones ignored)
 var _awaiting_finish: bool = false  ## joiner: handshake received, finish_join() not yet called
@@ -222,6 +227,7 @@ func _start_host(peer: MultiplayerPeer) -> void:
 	peer_names.clear()
 	_synced.clear()
 	_greeted.clear()
+	_checking.clear()
 	_turned_away.clear()
 	var mp := _scene_multiplayer()
 	mp.auth_callback = _on_auth_host
@@ -304,15 +310,18 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		if str(d["version"]) != GameVersion.CURRENT:
 			_turn_away(id, "Different game version (host has %s)" % GameVersion.CURRENT)
 			return
-		# Joiners in the room plus those past this check and still loading count against the cap.
-		if multiplayer.get_peers().size() + _greeted.size() >= max_clients:
+		if _checking.has(id):
+			return  # a repeated hello while its membership check runs
+		# Joiners in the room, those past this check and still loading, and those whose Steam
+		# membership is still being checked count against the cap.
+		if multiplayer.get_peers().size() + _greeted.size() + _checking.size() >= max_clients:
 			_turn_away(id, LOBBY_FULL)
 			return
 		# Anyone who knows our Steam id can connect to the Steam peer; only lobby members (who got
 		# past its privacy and member limit) may play.
 		if _steam_transport and not _is_lobby_member(id):
-			_turn_away(id, NOT_A_MEMBER)
-			return
+			if not await _await_membership(id):
+				return  # turned away, or gone meanwhile
 		peer_names[id] = _steam_name(id, str(d.get("name", ""))) if _steam_transport \
 				else str(d.get("name", "")).left(MAX_NAME_LENGTH)
 		_greeted[id] = true
@@ -323,6 +332,27 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		_scene_multiplayer().complete_auth(id)
 	else:
 		_turn_away(id, "Bad handshake")
+
+
+## Host, Steam: Steam's member list can lag a joiner's connection, so a joiner not listed yet is
+## checked again every MEMBER_RETRY_S for up to MEMBER_WAIT_S, holding its place in _checking.
+## True once it is a member; false if it never is (turned away) or it left or was turned away
+## meanwhile (then nothing is left to do).
+func _await_membership(id: int) -> bool:
+	_checking[id] = true
+	var mp := _scene_multiplayer()
+	var waited: float = 0.0
+	while waited < MEMBER_WAIT_S:
+		await get_tree().create_timer(MEMBER_RETRY_S).timeout
+		waited += MEMBER_RETRY_S
+		if not _checking.has(id) or not id in mp.get_authenticating_peers():
+			_checking.erase(id)
+			return false
+		if _is_lobby_member(id):
+			_checking.erase(id)
+			return true
+	_turn_away(id, NOT_A_MEMBER)
+	return false
 
 
 ## Host, Steam: whether peer `id`'s Steam account is in our Steam lobby.
@@ -343,6 +373,7 @@ func _steam_name(id: int, given: String) -> String:
 func _turn_away(id: int, reason: String) -> void:
 	_turned_away[id] = true
 	_greeted.erase(id)
+	_checking.erase(id)
 	_send_auth(id, {"reject": reason})
 	_drop(id)
 
@@ -368,6 +399,7 @@ func _forget(id: int) -> void:
 	peer_names.erase(id)
 	_synced.erase(id)
 	_greeted.erase(id)
+	_checking.erase(id)
 	_turned_away.erase(id)
 
 

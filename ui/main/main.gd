@@ -177,8 +177,12 @@ func _on_hosted() -> void:
 	Lobby.host_init(host_name if host_name != "" else HOST_NAME)
 
 
-## Replaces the current screen (null: none, the match shows through).
+## Replaces the current screen (null: none, the match shows through). The screen already up is
+## left alone: every Lobby.changed mid-match asks for null again, and recapturing the mouse each
+## time would undo the player's Esc.
 func _set_screen(screen: Control) -> void:
+	if screen == _screen:
+		return
 	if _screen != null:
 		_ui.remove_child(_screen)
 		_screen.queue_free()

@@ -58,6 +58,8 @@ func _run() -> void:
 	_check(j.roster.size() == 2 and j.roster[1]["name"] == "Hosty" and j.roster[jid]["name"] == "Bob", "join: the joiner's roster matches")
 	_check(h.roster[jid]["weapon"] == "ar" and h.roster[jid]["active"] == "" and h.roster[jid]["passive"] == "", "join: default loadout ar / none / none")
 	_check(j.get("phase") == 0 and h.get("phase") == 0, "join: both in LOBBY")
+	await _until(func() -> bool: return j_back[0] == 1)
+	_check(j_back[0] == 1 and h_back[0] == 0, "join into LOBBY: the joiner gets one back_to_lobby (a no-op with no Match), the host none")
 
 	# Loadout requests
 	j.req_loadout.rpc_id(1, "sniper", "grapple", "juggernaut")
@@ -119,9 +121,9 @@ func _run() -> void:
 	_check(h_over == ["X wins"] and j_over == ["X wins"], "end_match: both get match_over(\"X wins\")")
 	_check(h.get("phase") == 3, "end_match: ENDING")
 	_check(h.get("result") == "X wins" and j.get("result") == "X wins", "end_match: the result is in the snapshot on both")
-	await _until(func() -> bool: return j_back[0] == 1 and h_back[0] == 1)
+	await _until(func() -> bool: return j_back[0] == 2 and h_back[0] == 1)
 	await _until(func() -> bool: return j.get("phase") == 0)
-	_check(h_back[0] == 1 and j_back[0] == 1, "back_to_lobby on both")
+	_check(h_back[0] == 1 and j_back[0] == 2, "back_to_lobby on both (the joiner's second: its first came with its join)")
 	_check(h.get("result") == "" and j.get("result") == "", "the result is cleared back in the lobby")
 	_check(h.get("phase") == 0 and j.get("phase") == 0, "back to LOBBY on both")
 	_check(not h.roster[1]["in_match"] and not h.roster[jid]["in_match"] and not j.roster[jid]["in_match"], "nobody in match after the lobby returns")
@@ -190,13 +192,49 @@ func _run() -> void:
 	var took: int = Time.get_ticks_msec() - t0
 	_check(h.get("phase") == 2 and h_started[0] == before + 1 and took < 3000, "leave during STARTING: IN_MATCH with match_started once, well before the timeout (%d ms)" % took)
 
+	# A joiner whose handshake said IN_MATCH loads a Match (here a marker); if the host goes back to
+	# the lobby before that joiner finishes, it still gets back_to_lobby and drops its stale Match.
+	var c5: Node = _branch("Client5")
+	var s5: Node = c5.get_node(^"Session")
+	var j5: Node = c5.get_node(^"Lobby")
+	s5.set("auto_finish", false)
+	var stale_match: Array[bool] = [false]
+	var hs_phase: Array[int] = [-1]
+	var j5_back: Array[int] = [0]
+	s5.connect("handshake", func(p: int, _s: Dictionary) -> void:
+		hs_phase[0] = p
+		stale_match[0] = p != 0)  # Main loads its Match for a non-LOBBY handshake
+	j5.connect("back_to_lobby", func() -> void:
+		j5_back[0] += 1
+		stale_match[0] = false)  # Main frees its Match on back_to_lobby
+	s5.join("127.0.0.1", PORT)
+	await _until(func() -> bool: return hs_phase[0] != -1)
+	_check(hs_phase[0] == 2 and stale_match[0], "late joiner: handshake during IN_MATCH, Match marker loaded (phase %d)" % hs_phase[0])
+	h.end_match("over")
+	await _until(func() -> bool: return h.get("phase") == 0)
+	_check(h.get("phase") == 0, "late joiner: the host is back in the lobby before the joiner finishes")
+	s5.call("finish_join")
+	await _until(func() -> bool: return j5.roster.size() == 2 and j5_back[0] > 0)
+	await _frames(10)
+	_check(j5_back[0] == 1 and not stale_match[0], "late joiner: gets back_to_lobby once and has no stale Match (back %d, stale %s)" % [j5_back[0], stale_match[0]])
+	_check(j5.get("phase") == 0, "late joiner: in LOBBY")
+
 	# A snapshot is untrusted: a client sanitizes the roster names it applies
 	var hostile: String = "  Ev\u0001il\u202E\u200B " + "z".repeat(500)
 	j._apply_snapshot({"phase": 0, "settings": j.settings.duplicate(), "roster": {7: {"name": hostile, "weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}}, "result": ""})
 	var applied: String = str(j.roster.get(7, {}).get("name", ""))
 	_check(applied.begins_with("Evil z") and applied.length() <= 24, "snapshot: a hostile roster name is sanitized to <= 24 (%d: %s)" % [applied.length(), applied])
 
-	for n: String in ["Host", "Client", "Client2", "Client3", "Client4", "Fresh"]:
+	# The match result is the host's untrusted text too: sanitized and capped at 64 on a client
+	var bad_result: String = "Red\u0001\u202E\u200B\nwins " + "w".repeat(500)
+	j._apply_snapshot({"phase": 3, "settings": j.settings.duplicate(), "roster": {}, "result": bad_result})
+	var shown: String = str(j.get("result"))
+	_check(shown.begins_with("Red wins w") and shown.length() <= 64 and _clean(shown), "snapshot: a hostile result is sanitized to <= 64 (%d: %s)" % [shown.length(), shown.left(20)])
+	j._ev_match_over(bad_result)
+	var told: String = j_over.back() if not j_over.is_empty() else ""
+	_check(told.begins_with("Red wins w") and told.length() <= 64 and _clean(told), "match_over: a hostile result is sanitized to <= 64 (%d: %s)" % [told.length(), told.left(20)])
+
+	for n: String in ["Host", "Client", "Client2", "Client3", "Client4", "Client5", "Fresh"]:
 		var b: Node = get_node(NodePath(n))
 		var mp := b.multiplayer as SceneMultiplayer
 		if mp.multiplayer_peer != null:
@@ -231,6 +269,15 @@ func _until(done: Callable) -> void:
 	var start: int = Time.get_ticks_msec()
 	while not done.call() and Time.get_ticks_msec() - start < TIMEOUT_MS:
 		await get_tree().process_frame
+
+
+## No control, zero-width or bidi characters.
+func _clean(s: String) -> bool:
+	for i: int in s.length():
+		var c: int = s.unicode_at(i)
+		if c < 32 or (c >= 0x200B and c <= 0x202E):
+			return false
+	return true
 
 
 func _check(ok: bool, what: String) -> void:

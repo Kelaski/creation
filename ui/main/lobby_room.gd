@@ -74,6 +74,12 @@ func refresh() -> void:
 	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
 	for i: int in _privacy_buttons.size():
 		_privacy_buttons[i].set_pressed_no_signal(i == Lobby.settings["privacy"] as int)
+	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
+	# while we are out of the match: lock what would do nothing.
+	for b: Button in [_ffa, _tag] + _privacy_buttons:
+		b.disabled = not in_lobby
+	_kill_target.editable = in_lobby
+	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
 	_join_match.visible = not host and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})

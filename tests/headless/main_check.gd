@@ -43,6 +43,23 @@ func _until(cond: Callable) -> bool:
 	return cond.call()
 
 
+## Whether the room's host-only setting controls (mode, kill target, privacy) are all `enabled`.
+func _host_controls_enabled(room: LobbyRoom, enabled: bool) -> bool:
+	for n: String in ["%Ffa", "%Tag", "%InviteOnly", "%FriendsOnly", "%Public"]:
+		if (room.get_node(NodePath(n)) as Button).disabled == enabled:
+			return false
+	return (room.get_node(^"%KillTarget") as SpinBox).editable == enabled
+
+
+## Whether every loadout option button is `enabled`.
+func _picker_enabled(room: LobbyRoom, enabled: bool) -> bool:
+	var p: LoadoutPicker = room.picker()
+	for b: Button in p.buttons("weapon") + p.buttons("active") + p.buttons("passive"):
+		if b.disabled == enabled:
+			return false
+	return true
+
+
 func _match() -> Node:
 	return _main.get_node_or_null(^"Match")
 
@@ -127,6 +144,32 @@ func _run() -> void:
 	NetSession.disconnected.emit("gone")
 	await get_tree().process_frame
 	_check(_match() == null and Lobby.settings["kill_target"] == 20 and Lobby.roster.is_empty() and Lobby.phase == Lobby.Phase.LOBBY, "leaving resets the Lobby (kill target %s)" % Lobby.settings["kill_target"])
+
+	# While a match starts the host's settings and the loadout picker are locked; in LOBBY they're not
+	Lobby.host_init("Player 1")
+	await get_tree().process_frame
+	var lr := _main.current_screen() as LobbyRoom
+	_check(lr != null and _host_controls_enabled(lr, true) and _picker_enabled(lr, true), "in LOBBY: the host's mode / kill target / privacy controls and the picker are enabled")
+	Lobby.start_timeout = 30.0
+	Lobby.roster[2] = {"name": "Bob", "weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}
+	Lobby.start_match()
+	await get_tree().process_frame
+	_check(Lobby.phase == Lobby.Phase.STARTING and _main.current_screen() == lr, "STARTING: the lobby room stays up while a peer loads")
+	_check(_host_controls_enabled(lr, false), "STARTING: the host's mode / kill target / privacy controls are disabled")
+	_check(_picker_enabled(lr, false), "STARTING: the loadout picker is disabled (we are in the match)")
+	Lobby.phase = Lobby.Phase.LOBBY  # as if the lobby came back
+	for id: int in Lobby.roster:
+		Lobby.roster[id]["in_match"] = false
+		Lobby.roster[id]["ready"] = false
+	Lobby.changed.emit()
+	_check(_host_controls_enabled(lr, true) and _picker_enabled(lr, true), "back in LOBBY: the controls and the picker are enabled again")
+	# Setting the screen that is already up changes nothing (no re-add, no free, no mouse change)
+	_main._set_screen(lr)
+	await get_tree().process_frame
+	_check(is_instance_valid(lr) and lr.is_inside_tree() and _main.current_screen() == lr, "setting the current screen again keeps it as it is")
+	Lobby.start_timeout = 10.0
+	NetSession.disconnected.emit("gone")
+	await get_tree().process_frame
 
 	# A mid-match joiner: Match is loaded as a spectator, then the join is finished
 	Lobby.host_init("Player 1")

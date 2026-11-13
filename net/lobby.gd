@@ -22,6 +22,7 @@ const PRIVACY_MAX: int = 2  ## 0 invite only, 1 friends only, 2 public
 const DEFAULT_LOADOUT: String = "ar"
 const HOST_ID: int = 1
 const DEFAULT_NAME: String = "Player"  ## NetSession's default player_name
+const MAX_RESULT: int = 64  ## a match result from the host is shown sanitized, at most this long
 
 ## Seconds the host waits for every peer's req_map_ready before starting without the stragglers.
 @export var start_timeout: float = 10.0
@@ -187,7 +188,7 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		e["name"] = SteamLobbies.sanitize(str(e.get("name", "")), SteamLobbies.MAX_NAME)
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
-	result = snapshot.get("result", "") as String
+	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
 	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)
 
 
@@ -199,7 +200,7 @@ func _ev_start_match() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _ev_match_over(text: String) -> void:
-	match_over.emit(text)
+	match_over.emit(SteamLobbies.sanitize(text, MAX_RESULT))  # the host's text is untrusted
 
 
 @rpc("authority", "call_local", "reliable")
@@ -318,6 +319,10 @@ func _on_peer_connected(id: int) -> void:
 		joiner_name = "Player %d" % _join_counter
 	roster[id] = _new_entry(joiner_name)
 	_broadcast()
+	# Its handshake may have said IN_MATCH / ENDING (so it loaded a Match) and the lobby came back
+	# while it was still getting ready: it missed that back_to_lobby. (No Match: a no-op there.)
+	if phase == Phase.LOBBY:
+		_ev_back_to_lobby.rpc_id(id)
 
 
 func _on_peer_disconnected(id: int) -> void:

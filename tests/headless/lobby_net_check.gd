@@ -278,6 +278,7 @@ func _run_a() -> void:
 		return
 	_check(_main.current_screen() == null, "a: no screen over the match")
 	_check(_loadout_ok(_player(_me())), "3. a: our player has the sniper and grapple (%s)" % _player(_me()).weapon.weapon_id)
+	_back_in_lobby_seen = false  # a join into LOBBY brings its own (no-op) back_to_lobby: wait for the match's
 
 	ok = await _shoot_host()
 	var end_text: String = (_main.current_screen() as EndScreen).text() if ok else ""

@@ -24,6 +24,17 @@ const PORT_I: int = 27319
 const PORT_J: int = 27320
 const PORT_K: int = 27321
 const PORT_L: int = 27322
+const PORT_M: int = 27323
+const PORT_N: int = 27324
+## NetSession with Steam's lobby membership stood in for (members / deny / allow_all), so the
+## host's Steam membership check runs over ENet. Set _steam_transport after host().
+const MEMBER_SESSION: String = """extends "res://net/net_session.gd"
+var members: Dictionary = {}
+var deny: Dictionary = {}
+var allow_all: bool = false
+func _is_lobby_member(id: int) -> bool:
+	return not deny.has(id) and (allow_all or members.has(id))
+"""
 const LONG_NAME: String = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMN"  # 50 characters
 const TIMEOUT_MS: int = 5000
 const HOLD_FRAMES: int = 30
@@ -44,6 +55,8 @@ func _ready() -> void:
 	await _repeated_phase_ignored()
 	await _lobby_full()
 	await _hostile_reason_sanitized()
+	await _member_list_lag()
+	await _member_slot_held()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL")
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -294,6 +307,106 @@ func _hostile_reason_sanitized() -> void:
 		clean = clean and c >= 32 and not (c >= 0x200B and c <= 0x202E)
 	_check(clean, "hostile reject: no control, zero-width or bidi characters left")
 	await _close(["HostL", "ClientL"])
+
+
+## Steam's member list can lag a joiner's connection: the host keeps checking (every 0.25 s for
+## about 3 s) before turning it away. One that shows up as a member in time gets in; one that
+## never does is told to join the lobby after the wait; one that leaves mid-wait frees its slot.
+func _member_list_lag() -> void:
+	var host: Node = _member_host("HostM")
+	var late: Node = _branch("ClientM").get_node(^"Session")
+	var late_reasons: Array[String] = []
+	late.connect("disconnected", func(reason: String) -> void: late_reasons.append(reason))
+	host.host(PORT_M)
+	host.set("_steam_transport", true)
+	var mp := host.multiplayer as SceneMultiplayer
+	late.join("127.0.0.1", PORT_M)
+	await _until(func() -> bool: return mp.get_authenticating_peers().size() == 1 or not late_reasons.is_empty())
+	var pending: PackedInt32Array = mp.get_authenticating_peers()
+	await get_tree().create_timer(0.6).timeout  # not a member yet: past the first few checks
+	_check(late_reasons.is_empty() and mp.get_peers().is_empty(), "member lag: a joiner Steam doesn't list yet is not turned away at once (got %s)" % [late_reasons])
+	if pending.size() == 1:
+		(host.get("members") as Dictionary)[pending[0]] = true
+	await _until(func() -> bool: return not mp.get_peers().is_empty() or not late_reasons.is_empty())
+	_check(mp.get_peers().size() == 1 and late_reasons.is_empty(), "member lag: listed a moment later, it gets in (peers %s, reasons %s)" % [mp.get_peers(), late_reasons])
+
+	var gone: Node = _branch("ClientM2").get_node(^"Session")
+	gone.join("127.0.0.1", PORT_M)
+	await _until(func() -> bool: return mp.get_authenticating_peers().size() == 1)
+	await get_tree().create_timer(0.3).timeout
+	gone.leave()  # leaves while the host is still checking
+	await _until(func() -> bool: return mp.get_authenticating_peers().is_empty())
+	await get_tree().create_timer(0.5).timeout
+	var held: int = _held(host)
+	_check(mp.get_authenticating_peers().is_empty() and held == 0, "member lag: a joiner that leaves mid-check frees its slot (held %d)" % held)
+
+	var never: Node = _branch("ClientM3").get_node(^"Session")
+	var reasons: Array[String] = []
+	never.connect("disconnected", func(reason: String) -> void: reasons.append(reason))
+	var t0: int = Time.get_ticks_msec()
+	never.join("127.0.0.1", PORT_M)
+	await _until(func() -> bool: return not reasons.is_empty())
+	var took: int = Time.get_ticks_msec() - t0
+	_check(reasons == ["Join the host's lobby to play."] and took >= 2500, "member lag: never listed, turned away after the wait (%s after %d ms)" % [reasons, took])
+	await get_tree().create_timer(0.3).timeout
+	_check(mp.get_peers().size() == 1 and _held(host) == 0, "member lag: the host still has one peer and holds no slot (peers %d)" % mp.get_peers().size())
+	await _close(["HostM", "ClientM", "ClientM2", "ClientM3"])
+
+
+## A joiner the host is still checking holds its place: with one slot left and that joiner
+## waiting on Steam, the next joiner is told the lobby is full; the first then gets in.
+func _member_slot_held() -> void:
+	var host: Node = _member_host("HostN")
+	host.set("max_clients", 2)
+	var first: Node = _branch("ClientN").get_node(^"Session")
+	var waiting: Node = _branch("ClientN2").get_node(^"Session")
+	var extra: Node = _branch("ClientN3").get_node(^"Session")
+	var waiting_reasons: Array[String] = []
+	waiting.connect("disconnected", func(reason: String) -> void: waiting_reasons.append(reason))
+	var extra_reasons: Array[String] = []
+	extra.connect("disconnected", func(reason: String) -> void: extra_reasons.append(reason))
+	host.host(PORT_N)
+	host.set("_steam_transport", true)
+	host.set("allow_all", true)
+	var mp := host.multiplayer as SceneMultiplayer
+	first.join("127.0.0.1", PORT_N)
+	await _until(func() -> bool: return mp.get_peers().size() == 1)
+	_check(mp.get_peers().size() == 1, "slot held: the first joiner (a member) gets in")
+	host.set("allow_all", false)
+	waiting.join("127.0.0.1", PORT_N)
+	await _until(func() -> bool: return mp.get_authenticating_peers().size() == 1 or not waiting_reasons.is_empty())
+	var pending: PackedInt32Array = mp.get_authenticating_peers()
+	await get_tree().create_timer(0.3).timeout
+	host.set("allow_all", true)  # anyone else is a member now; the waiting one isn't listed yet
+	if pending.size() == 1:
+		(host.get("deny") as Dictionary)[pending[0]] = true
+	extra.join("127.0.0.1", PORT_N)
+	await _until(func() -> bool: return not extra_reasons.is_empty() or mp.get_peers().size() > 1)
+	_check(extra_reasons == ["The lobby is full."], "slot held: the next joiner is told the lobby is full (got %s, peers %d)" % [extra_reasons, mp.get_peers().size()])
+	if pending.size() == 1:
+		(host.get("deny") as Dictionary).erase(pending[0])
+	await _until(func() -> bool: return mp.get_peers().size() == 2 or not waiting_reasons.is_empty())
+	_check(mp.get_peers().size() == 2 and waiting_reasons.is_empty(), "slot held: the waiting joiner gets in once listed (peers %d, reasons %s)" % [mp.get_peers().size(), waiting_reasons])
+	await _close(["HostN", "ClientN", "ClientN2", "ClientN3"])
+
+
+## A branch whose NetSession stands in for Steam's lobby membership (MEMBER_SESSION).
+func _member_host(branch_name: String) -> Node:
+	var b: Node = _branch(branch_name, false)
+	var gd := GDScript.new()
+	gd.source_code = MEMBER_SESSION
+	gd.reload()
+	var s: Node = gd.new() as Node
+	s.name = "Session"
+	b.add_child(s)
+	return s
+
+
+## Joiners the host holds a place for while their handshake is under way.
+func _held(host: Node) -> int:
+	var greeted: Dictionary = host.get("_greeted")
+	var checking: Variant = host.get("_checking")
+	return greeted.size() + (checking as Dictionary).size() if checking is Dictionary else greeted.size()
 
 
 ## A raw SceneMultiplayer host (no NetSession, no tuning) on `port`: to a version message it
