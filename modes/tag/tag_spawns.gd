@@ -24,8 +24,11 @@ const RING_MAX: int = 16
 ## of them (so out to 30 m), each ring's points about 3 m apart.
 const RESPAWN_STEP: float = 3.0
 const RESPAWN_RINGS: int = 10
-## A respawn point is at least this far (m) from the anchor.
-const MIN_ANCHOR_DIST: float = 3.0
+## A respawn point is at least this far (m) from the anchor (TagRush's find_respawn, min_d = 6).
+const MIN_ANCHOR_DIST: float = 6.0
+## ...and this far in the rush and before it, when the anchor is a teammate or the team's zone
+## (TagRush's find_respawn, min_d = 8 in RUSH).
+const RUSH_ANCHOR_DIST: float = 8.0
 ## ...and this far when a hunter has no living teammate and the anchor is the runner, an enemy
 ## (TagRush's find_respawn, min_d = 25).
 const LONE_HUNTER_DIST: float = 25.0
@@ -107,9 +110,12 @@ func pick_round(space: PhysicsDirectSpaceState3D) -> Dictionary:
 	cands.sort_custom(_cand_before)
 	var pick: Array = cands[0] if not cands.is_empty() else [0.0, 0, 1, 0]
 	var tries: int = mini(_tuning.spawn_tries, cands.size())
+	var probes: Array[Array] = []  # each zone's probe points, built once
+	for z: Vector3 in _zones:
+		probes.append(ring(z, PROBE_COUNT, space))
 	for k: int in tries:
 		var c: Array = cands[k]
-		if not _zones_see_each_other(c[1] as int, c[2] as int, space):
+		if not _probes_see_each_other(probes[c[1] as int], probes[c[2] as int], space):
 			pick = c
 			break
 	var zones: Array[int] = [pick[1] as int, pick[2] as int]
@@ -217,9 +223,9 @@ func _anchor(id: int, team: int, state: TagRound, positions: Dictionary[int, Vec
 	if state.phase == TagRound.Phase.RUSH or state.phase == TagRound.Phase.PREROUND:
 		for pid: int in positions:
 			if pid != id and teams.get(pid, -1) == team and alive.get(pid, false):
-				return [positions[pid], MIN_ANCHOR_DIST]
+				return [positions[pid], RUSH_ANCHOR_DIST]
 		if team >= 0 and team < _last_zones.size():
-			return [_zones[_last_zones[team]], MIN_ANCHOR_DIST]
+			return [_zones[_last_zones[team]], RUSH_ANCHOR_DIST]
 	return [state.tag_pos, MIN_ANCHOR_DIST]
 
 
@@ -248,8 +254,11 @@ func _sees(space: PhysicsDirectSpaceState3D, eye: Vector3, pos: Vector3) -> bool
 
 
 func _zones_see_each_other(a: int, b: int, space: PhysicsDirectSpaceState3D) -> bool:
-	var pa: Array[Vector3] = ring(_zones[a], PROBE_COUNT, space)
-	var pb: Array[Vector3] = ring(_zones[b], PROBE_COUNT, space)
+	return _probes_see_each_other(ring(_zones[a], PROBE_COUNT, space), ring(_zones[b], PROBE_COUNT, space), space)
+
+
+## True if any probe point of one zone has a clear line to any of the other's.
+func _probes_see_each_other(pa: Array[Vector3], pb: Array[Vector3], space: PhysicsDirectSpaceState3D) -> bool:
 	for from: Vector3 in pa:
 		for to: Vector3 in pb:
 			if _sees(space, from + Vector3(0, EYE_HEIGHT, 0), to):

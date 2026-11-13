@@ -32,7 +32,6 @@ var _announce_left: float = 0.0
 
 @onready var clock: Label = %Clock
 @onready var phase_text: Label = %PhaseText
-@onready var scores: HBoxContainer = %Scores
 @onready var score_labels: Array[Label] = [%ScoreRed as Label, %ScoreBlue as Label]
 @onready var announce: Label = %Announce
 @onready var marker: Control = %TagMarker

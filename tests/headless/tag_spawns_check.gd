@@ -212,14 +212,14 @@ func _respawn_out_of_sight() -> void:
 	var alive: Dictionary[int, bool] = {1: true, 2: false, 3: true}
 	var st: TagRound = _fresh_state(TagRound.Phase.HELD, 1, 0)
 	# The runner stands just north of the wall's end; the enemy, east of the wall, sees round it.
-	# 3 m from the runner, the point farthest from the enemy is one it sees.
+	# 6 m from the runner, the point farthest from the enemy is one it sees.
 	var pos: Dictionary[int, Vector3] = {1: Vector3(-6, 0.05, 88), 2: Vector3(-30, 0.05, 60), 3: Vector3(20, 0.05, 60)}
-	var in_sight: Vector3 = Vector3(-7.5, 0.0, 90.6)
+	var in_sight: Vector3 = Vector3(-9.0, 0.0, 93.2)
 	var pt: Vector3 = s.respawn_point(2, 0, st, pos, teams, alive, _space())
 	_check(_clear(in_sight, pos[3] + EYE) and in_sight.distance_to(pos[3]) > pt.distance_to(pos[3]), "setup: a point as near the runner and farther from the enemy is in the enemy's sight")
 	_check(not _clear(pt, pos[3] + EYE), "the pick is hidden from the enemy instead (%s)" % [pt])
-	_check(pt.distance_to(pos[1]) <= 6.0, "...and still beside the runner (%.1f)" % pt.distance_to(pos[1]))
-	# An enemy 7 m from the runner, the wall between them: every point 3 m from the runner is
+	_check(pt.distance_to(pos[1]) <= 7.0, "...and still beside the runner (%.1f)" % pt.distance_to(pos[1]))
+	# An enemy 7 m from the runner, the wall between them: every point 6 m from the runner is
 	# hidden, but within 12 m of the enemy, so none of them will do.
 	var close: Dictionary[int, Vector3] = {1: Vector3(-3, 0.05, 60), 2: Vector3(-30, 0.05, 60), 3: Vector3(4, 0.05, 60)}
 	var pn: Vector3 = s.respawn_point(2, 0, st, close, teams, alive, _space())
@@ -246,6 +246,9 @@ func _respawn_anchors() -> void:
 	var nobody: Dictionary[int, bool] = {2: false, 5: false}
 	var pt: Vector3 = s.respawn_point(2, 0, dropped, pos, teams, nobody, _space())
 	_check(pt.distance_to(tag) <= 10.0, "tag dropped, no teammates: near the tag (%.1f)" % pt.distance_to(tag))
+	# TagRush's find_respawn keeps 6 m off the anchor (8 m in the rush), with no enemy to steer by
+	_check(pd.distance_to(tag) >= 6.0 - 0.01, "tag dropped: at least 6 m from the tag (%.1f)" % pd.distance_to(tag))
+	_check(pr.distance_to(pos[5]) >= 8.0 - 0.01, "rush: at least 8 m from the teammate anchor (%.1f)" % pr.distance_to(pos[5]))
 
 
 ## No wall, an enemy in the open: every point is seen, so the one farthest from the enemy.
