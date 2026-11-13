@@ -6,6 +6,8 @@
 [ext_resource type="Script" uid="uid://ou2jbnqaw7h5" path="res://combat/combat.gd" id="4_olgef"]
 [ext_resource type="Script" uid="uid://baallexvu5xq" path="res://combat/projectiles.gd" id="5_u7wx5"]
 [ext_resource type="Script" uid="uid://dqhqm4vfki7ft" path="res://combat/effects.gd" id="6_fdnyk"]
+[ext_resource type="Script" uid="uid://bmiyw1yqub1hi" path="res://modes/tag/tag_match.gd" id="7_t241g"]
+[ext_resource type="Script" uid="uid://beghti74tfnc6" path="res://modes/tag/tag_view.gd" id="8_onlap"]
 
 [node name="NetTest" type="Node3D" unique_id=1038601213]
 script = ExtResource("1_c42go")
@@ -49,3 +51,41 @@ combat = NodePath("../Combat")
 [node name="Effects" type="Node3D" parent="." unique_id=1381251421 node_paths=PackedStringArray("combat")]
 script = ExtResource("6_fdnyk")
 combat = NodePath("../Combat")
+
+[node name="TagSpots" type="Node3D" parent="." unique_id=1304266301]
+
+[node name="Spot1" type="Marker3D" parent="TagSpots" unique_id=1082656610]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.05, 56)
+
+[node name="Spot2" type="Marker3D" parent="TagSpots" unique_id=1682658885]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.05, 64)
+
+[node name="Spot3" type="Marker3D" parent="TagSpots" unique_id=525975860]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.05, 72)
+
+[node name="Spot4" type="Marker3D" parent="TagSpots" unique_id=737975092]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.05, 80)
+
+[node name="TeamZones" type="Node3D" parent="." unique_id=1490603907]
+
+[node name="ZoneWest1" type="Marker3D" parent="TeamZones" unique_id=2063302475]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 0.05, 40)
+
+[node name="ZoneEast1" type="Marker3D" parent="TeamZones" unique_id=2146374011]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.05, 40)
+
+[node name="ZoneWest2" type="Marker3D" parent="TeamZones" unique_id=1181039119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -80, 0.05, 10)
+
+[node name="ZoneEast2" type="Marker3D" parent="TeamZones" unique_id=1104978897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 0.05, 10)
+
+[node name="TagMatch" type="Node" parent="." unique_id=1551556086 node_paths=PackedStringArray("combat", "spots_root", "zones_root")]
+script = ExtResource("7_t241g")
+combat = NodePath("../Combat")
+spots_root = NodePath("../TagSpots")
+zones_root = NodePath("../TeamZones")
+
+[node name="TagView" type="Node3D" parent="TagMatch" unique_id=825345039 node_paths=PackedStringArray("tag_match")]
+script = ExtResource("8_onlap")
+tag_match = NodePath("..")

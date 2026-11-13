@@ -1,9 +1,12 @@
 extends Node
 ## Two instances: a host and a player joined to it (directly, or through tests/tools/lag_proxy.py).
 ## The player's game plays a scripted input track; both write a log that
-## tests/tools/compare_net.py checks. Run with tests/tools/run_net_check.sh (lan | lag | combat | combat-lag).
+## tests/tools/compare_net.py checks. Run with tests/tools/run_net_check.sh (lan | lag | combat | combat-lag | dead-join | tag).
 ## With --combat (on both) the host's own player is a target bot strafing at 10 m/s, and the player
 ## shoots it with the AR, one shot every 10 ticks, each aimed at where the player's game shows it.
+## With --tag (on both; the host also gets --mode=tag) the host plays tag mode with a 12 s countdown, so the
+## other game joins inside it. Once its clock has settled the joiner holds forward, aimed at the tag: it is
+## frozen until the countdown ends, then walks to the tag and takes it. Both log the tag state as they have it.
 ##   host:   godot --headless --path . res://tests/headless/net_check.tscn -- --host --port=27205 --log=host.log
 ##   player: godot --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=27205 --log=client.log
 
@@ -19,6 +22,11 @@ const TARGET_LEG: float = 0.5  ## s it strafes one way before turning round
 const TARGET_RESET_HP: float = 40.0  ## the host tops the target up when it gets this low, so it never dies
 const PLAYER_LEG: float = 0.8  ## s the shooter strafes one way
 const SETTLE_TICKS: int = 60  ## the joiner's movement track starts once its clock is within a tick of the host's this long (as compare_net)
+const TAG_PREROUND: float = 12.0  ## --tag: the countdown's length (s), so the join and the clock settling fit inside it
+const TAG_SPEED: float = 10.0  ## --tag: walking speed (m/s; a zone can be 90 m from the tag)
+const TAG_LOG_EVERY: int = 60  ## --tag: ticks between samples of the tag state
+const TAG_HELD_TICKS: int = 240  ## --tag: the joiner stops this long after it sees the tag held
+const TAG_TIMEOUT: float = 40.0  ## --tag: ...or this long (s) after its track started (compare_net then fails it)
 const SETTLE_TIMEOUT: float = 15.0  ## s after spawning it starts anyway (compare_net then reports the clock never settled)
 
 var _log: FileAccess
@@ -39,6 +47,11 @@ var _cur_shot_tick: int = -1  ## host: the client's latest shot, so the damage C
 var _confirms: int = 0
 var _aim_point: Vector3 = Vector3.ZERO  ## client: where the last shot was aimed
 var _track_started: bool = false  ## joiner: its movement track has started (after its clock settled)
+var _tag_mode: bool = false  ## --tag: tag mode's state on the joiner against the host's
+var _tag: TagMatch
+var _joiner: Player  ## --tag: the joining player's character (on both games)
+var _join_logged: bool = false
+var _held_since: int = -1  ## --tag, joiner: the tick it first saw the tag held
 var _settle_from: int = -1  ## joiner: tick since which its clock has been within a tick of the host's
 
 
@@ -55,11 +68,22 @@ func _ready() -> void:
 			_combat_mode = true
 		elif arg == "--dead-join":
 			_dead_join = true
+		elif arg == "--tag":
+			_tag_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	var map: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
 	map.player_spawned.connect(_on_player_spawned)
 	_combat = map.get_node(^"Combat") as Combat
+	if _tag_mode:
+		_tag = map.get_node(^"TagMatch") as TagMatch
+		var tuning: TagTuning = (load(TagMatch.TUNING_PATH) as TagTuning).duplicate() as TagTuning
+		tuning.preround_time = TAG_PREROUND
+		_tag.tuning = tuning  # before its _ready, which builds the round from it
 	add_child(map)
+	if _tag_mode:
+		NetworkTime.after_tick.connect(_log_tag)  # connected after TagMatch's: the state once it has moved on
+		if multiplayer.is_server():
+			_tag.state_changed.connect(func() -> void: _lines.append("TAGEV %d" % NetworkTime.tick))
 	if multiplayer.is_server():
 		multiplayer.peer_disconnected.connect(func(_id: int) -> void: _finish_host())
 		get_tree().create_timer(HOST_TIMEOUT).timeout.connect(_finish_host)
@@ -68,6 +92,11 @@ func _ready() -> void:
 func _on_player_spawned(peer_id: int, p: Player) -> void:
 	if _combat_mode:
 		p.motor.tuning.walk = TARGET_SPEED  # sideways is a walk: let it go as fast as the target must
+	if _tag_mode:
+		p.motor.tuning.walk = TAG_SPEED
+		_lines.append("TEAM %d %d" % [peer_id, p.team])
+		if peer_id != 1:
+			_joiner = p
 	if peer_id == 1:
 		_host_player = p
 		_host_spawn = p.global_position
@@ -86,6 +115,8 @@ func _on_player_spawned(peer_id: int, p: Player) -> void:
 	if peer_id == multiplayer.get_unique_id():
 		_me = p
 		_start_tick = NetworkTime.tick
+		if _tag_mode:
+			_lines.append("ME %d" % peer_id)
 		_combat.hit_confirmed.connect(func(_v: int, _a: float, _h: bool, _k: bool) -> void: _confirms += 1)
 		var ok: bool = p.get_multiplayer_authority() == 1 and p.input.get_multiplayer_authority() == peer_id
 		_log.store_line("AUTH %s" % ("ok" if ok else "bad"))
@@ -164,6 +195,9 @@ func _process(delta: float) -> void:
 		return
 	if _me == null:
 		return
+	if _tag_mode:
+		_process_tag()
+		return
 	var t: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
 	if t >= TRACK_SECONDS:
 		_flush_lines()
@@ -205,6 +239,36 @@ func _process_combat() -> void:
 		fire = (NetworkTime.tick - _start_tick) % FIRE_EVERY < 2
 	var side: float = 1.0 if int(t / PLAYER_LEG) % 2 == 0 else -1.0
 	_me.input._latch(false, false, false, false, Vector2(side, 0.0), fire, true)  # aiming down the sights, so spread isn't what misses
+
+
+## --tag, joiner: hold forward, aimed at the tag (frozen during the countdown, then it walks there and takes
+## it); stand still once it holds the tag, and stop a while after.
+func _process_tag() -> void:
+	var s: TagRound = _tag.state
+	var me: int = multiplayer.get_unique_id()
+	if s.phase == TagRound.Phase.HELD and _held_since < 0:
+		_held_since = NetworkTime.tick
+	var spent: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
+	if (_held_since >= 0 and NetworkTime.tick - _held_since >= TAG_HELD_TICKS) or spent >= TAG_TIMEOUT:
+		_flush_lines()
+		get_tree().quit(0)
+		return
+	var d: Vector3 = s.tag_pos - _me.global_position
+	if s.holder != me and Vector2(d.x, d.z).length() > 0.5:
+		_yaw = atan2(-d.x, -d.z)
+	_me.input.yaw = _yaw
+	_me.input._latch(false, false, false, false, Vector2.ZERO if s.holder == me else Vector2(0, -1))
+
+
+## --tag, both: the tag state as this game has it after every TAG_LOG_EVERY-th tick, and once, when the
+## joiner's player is there (and, on its own game, the state has arrived), the freeze window it got.
+func _log_tag(_delta: float, tick: int) -> void:
+	var s: TagRound = _tag.state
+	if _joiner != null and not _join_logged and (multiplayer.is_server() or s.phase != TagRound.Phase.IDLE):
+		_join_logged = true
+		_lines.append("TAGJOIN %d %d %d %d %d %d" % [tick, s.phase, s.freeze_from_tick, s.freeze_until_tick, _joiner.frozen_from_tick, _joiner.frozen_until_tick])
+	if tick % TAG_LOG_EVERY == 0:
+		_lines.append("TAG %d %d %d %d %d %d" % [tick, s.phase, s.time_left_ticks(tick), s.holder, s.freeze_from_tick, s.freeze_until_tick])
 
 
 ## Joiner: whether its clock has been within one tick of the host's for SETTLE_TICKS ticks.

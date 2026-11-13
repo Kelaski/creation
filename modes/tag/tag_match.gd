@@ -9,6 +9,11 @@ extends Node
 ## reliable event each time it changes (and to a joiner), then the announcements that came with
 ## the change, so a handler of `announced` already sees the new state.
 ## Must sit at the same node path on every game (it's in the map scene) so its RPCs arrive.
+##
+## Scene order: this node must come AFTER Combat in the map scene. Both run on
+## NetworkTime.after_tick, in the order they connected (their _ready order, so tree order), and
+## Combat's tick can kill (Phantom's stuck damage): a runner who dies on the tick the clock runs
+## out must drop the tag before this node moves the clock on. _ready reports the wrong order.
 
 ## `state` changed (on every game).
 signal state_changed
@@ -58,6 +63,8 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	if combat != null:
 		combat.registered.connect(_on_registered)
+		if combat.get_parent() == get_parent() and get_index() < combat.get_index():
+			push_error("TagMatch: it must come after Combat in the scene (it has to tick after Combat does)")
 
 
 ## Host: starts the match with round 1. If the map has no round to play (fewer than two zones,
@@ -70,6 +77,15 @@ func start() -> void:
 	_begin_round(int(now_tick.call()))
 	if active:
 		_flush()
+
+
+## True once the map's collision is in the physics world: there is floor under the first tag
+## spot. A scene's collision (CSG) gets there a physics frame or two after the scene loads; a
+## round picked before that finds no walls and no floor. The map waits for this before start().
+func world_ready() -> bool:
+	if spot_points.is_empty():
+		return true
+	return TagSpawns.new(tuning, spot_points, zone_points).floor_below(_space(), spot_points[0]) != null
 
 
 ## Once per tick on the host (NetworkTime.after_tick), after that tick's deaths.
@@ -97,7 +113,7 @@ func host_tick(tick: int) -> void:
 func on_kill(victim: int, killer: int) -> void:
 	if not active or not multiplayer.is_server() or state.holder == 0:
 		return
-	var t: int = now_tick.call()
+	var t: int = int(now_tick.call())
 	if victim == state.holder:
 		var p: Player = combat.player_of(victim)
 		_drop_at(p.global_position if p != null else state.tag_pos, t)
@@ -112,6 +128,8 @@ func respawn_point(id: int) -> Vector3:
 	var teams: Dictionary[int, int] = {}
 	var alive: Dictionary[int, bool] = {}
 	for pid: int in combat.player_ids():
+		if _left.has(pid):
+			continue  # gone: nobody to respawn near or hide from
 		var p: Player = combat.player_of(pid)
 		positions[pid] = p.global_position
 		teams[pid] = rules.team_of(pid)
@@ -138,11 +156,13 @@ func _on_after_tick(_delta: float, tick: int) -> void:
 
 ## A player left. If it was the runner, the tag drops where they last stood.
 func _on_peer_disconnected(id: int) -> void:
-	if multiplayer.is_server() and active and state.holder != 0 and state.holder == id:
+	rules.forget(id)
+	if not multiplayer.is_server():
+		return
+	if active and state.holder != 0 and state.holder == id:
 		_drop_at(state.tag_pos, int(now_tick.call()))
 	_left[id] = true
-	rules.forget(id)
-	if multiplayer.is_server() and active:
+	if active:
 		_flush()
 
 
@@ -165,7 +185,9 @@ func _begin_round(t: int) -> void:
 	ids.sort()
 	var members: Array[Array] = [[], []]
 	for id: int in ids:
-		members[clampi(rules.team_of(id), 0, 1)].append(id)
+		if not _left.has(id):  # a leaver whose Player is still there gets no place
+			members[clampi(rules.team_of(id), 0, 1)].append(id)
+	_left.clear()  # their Players are freed long before this round's RUSH
 	var places: Dictionary[int, Vector3] = {}
 	for team: int in 2:
 		var count: int = members[team].size()

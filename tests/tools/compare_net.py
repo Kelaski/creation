@@ -18,6 +18,16 @@ With --combat (net_check run with --combat) these also count:
     CONFIRMS <n>               client: hit confirmations it received from the host
 With --dead-join (net_check run with --dead-join: the host's player is dead when the other joins):
     HPH <tick> <hp> <max_hp> <alive>   both: the host player's health as that game has it, twice a second
+With --tag (net_check run with --tag: the host runs tag mode, the other joins during the countdown, is
+frozen with forward held, then walks to the tag and takes it):
+    TAG <tick> <phase> <left> <holder> <freeze_from> <freeze_until>   both: the tag state as that game has it
+                               after every 60th tick (left = ticks on the round clock at that tick)
+    TAGEV <tick>               host: the tag state changed on that tick (the joiner hears a little later)
+    TAGJOIN <tick> <phase> <state_from> <state_until> <player_from> <player_until>   both: when the joiner's
+                               player was first there: the phase, the state's freeze window and that player's
+    TEAM <id> <team>           both: a player's team as that game spawned it
+    ME <id>                    client: its own player id
+    TRACK <tick>               client: from this tick it holds forward, aimed at the tag
 Every mode:
     CLK <tick> <clock_offset> <rtt> <remote_offset>   client: its clock against the host's (s), round trip (s)
 
@@ -46,6 +56,7 @@ def read(path):
     extra["HPH"] = []
     extra["AMMO"], extra["VT"], extra["TPOS"], extra["HSHOT_INFO"] = {}, {}, {}, {}
     extra["CLK"] = {}
+    extra["TAG"], extra["TAGEV"], extra["TEAM"] = {}, [], {}
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             parts = line.split()
@@ -71,6 +82,16 @@ def read(path):
                 extra[parts[0]][int(parts[1])] = int(parts[2])
             elif parts[0] == "CLK" and len(parts) >= 4:
                 extra["CLK"][int(parts[1])] = (float(parts[2]), float(parts[3]))
+            elif parts[0] == "TAG" and len(parts) == 7:
+                extra["TAG"][int(parts[1])] = tuple(int(v) for v in parts[2:])
+            elif parts[0] == "TAGEV" and len(parts) == 2:
+                extra["TAGEV"].append(int(parts[1]))
+            elif parts[0] == "TAGJOIN" and len(parts) == 7:
+                extra.setdefault("TAGJOIN", tuple(int(v) for v in parts[1:]))
+            elif parts[0] == "TEAM" and len(parts) == 3:
+                extra["TEAM"][int(parts[1])] = int(parts[2])
+            elif parts[0] in ("ME", "TRACK") and len(parts) == 2:
+                extra[parts[0]] = int(parts[1])
             elif parts[0] == "TPOS" and len(parts) == 4:
                 extra["TPOS"][int(parts[1])] = (float(parts[2]), float(parts[3]))
     return pos, extra
@@ -188,6 +209,55 @@ def check_dead_join(hx, cx, check):
     check(alive == "true" and hp == mx and hp == hhp, "joiner sees it at full health once respawned (client %.0f/%.0f alive=%s; host %.0f)" % (hp, mx, alive, hhp))
 
 
+PREROUND, HELD = 1, 3  # TagRound.Phase
+TAG_GRACE = 30  # ticks after a host state change in which the joiner may not have heard of it yet
+
+
+def check_tag(hx, cx, client_pos, check, settle):
+    """The joiner's copy of the tag state against the host's, judged after the joiner's clock settled."""
+    check(settle is not None, "the client's clock settled (no settle point in the CLK lines: the tag state cannot be judged)")
+    me = cx.get("ME", 0)
+    hj, cj = hx.get("TAGJOIN"), cx.get("TAGJOIN")
+    check(hj is not None and cj is not None, "both games logged the joiner's arrival (host %s, client %s)" % (hj, cj))
+    if hj is None or cj is None or settle is None:
+        return
+    check(hj[1] == PREROUND and cj[1] == PREROUND, "the joiner arrived during the countdown (phase: host %d, client %d)" % (hj[1], cj[1]))
+    window = hj[2:4]
+    check(window[1] > window[0] > 0 and hj[4:6] == window and cj[2:4] == window and cj[4:6] == window,
+          "same freeze window everywhere: host state %s, host's copy of the joiner %s, joiner's state %s, joiner's player %s" % (window, hj[4:6], cj[2:4], cj[4:6]))
+    check(hx["TEAM"].get(1) == 0 and hx["TEAM"].get(me) == 1, "the joiner is on the smaller team: host 0, joiner 1 (host says %s)" % hx["TEAM"])
+    check(cx["TEAM"] == hx["TEAM"], "both games have the same teams (client %s)" % cx["TEAM"])
+    # the state, sampled every 60 ticks on both
+    changes = hx["TAGEV"]
+    ht, ct = hx["TAG"], cx["TAG"]
+    common = sorted(t for t in set(ht) & set(ct) if t >= settle)
+    judged = [t for t in common if not any(e <= t <= e + TAG_GRACE for e in changes)]
+    print("INFO tag samples: %d on both after the clock settled, %d judged (%d within %d ticks after a host state change)" % (len(common), len(judged), len(common) - len(judged), TAG_GRACE))
+    bad = [(t, ht[t], ct[t]) for t in judged if ht[t][0] != ct[t][0] or ht[t][2:] != ct[t][2:]]
+    check(len(judged) >= 6 and not bad, "phase, holder and freeze window equal on %d samples (at least 6; differ: %s)" % (len(judged), bad[:3]))
+    drift = max((abs(ht[t][1] - ct[t][1]) for t in judged), default=0)
+    check(drift <= 1, "the round clock within 1 tick of the host's at the same tick (worst %d)" % drift)
+    pre = [t for t in judged if ht[t][0] == PREROUND]
+    held = [t for t in judged if ht[t][0] == HELD]
+    check(len(pre) >= 1, "sampled during the countdown (%d samples)" % len(pre))
+    running = len(held) >= 2 and ht[held[-1]][1] < ht[held[0]][1] and ct[held[-1]][1] < ct[held[0]][1]
+    check(running, "sampled with the clock running (%d HELD samples, %s -> %s ticks left)" % (len(held), ct[held[0]][1] if held else "-", ct[held[-1]][1] if held else "-"))
+    check(bool(held) and all(ct[t][2] == me for t in held), "the joiner walked to the tag and holds it (holder %s, joiner %d)" % (sorted({ct[t][2] for t in held}), me))
+    # frozen: forward held from TRACK, no movement before the window ends, then it walks
+    track = cx.get("TRACK")
+    check(track is not None and track < window[1], "the joiner held forward before the countdown ended (from tick %s, RUSH at %d)" % (track, window[1]))
+    if track is None:
+        return
+    start = max(track, settle)
+    frozen = [client_pos[t] for t in sorted(client_pos) if start <= t < window[1]]
+    after = [client_pos[t] for t in sorted(client_pos) if t >= window[1]]
+    flat = lambda a, b: math.dist((a[0], a[2]), (b[0], b[2]))
+    slid = max((flat(p, frozen[0]) for p in frozen), default=0.0)
+    check(len(frozen) >= 30 and slid < 0.01, "frozen with forward held: %.4f m moved over %d ticks (at least 30)" % (slid, len(frozen)))
+    went = flat(after[-1], frozen[0]) if after and frozen else 0.0
+    check(went > 5.0, "...and walked %.1f m once the countdown ended" % went)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("host_log")
@@ -196,6 +266,7 @@ def main():
     ap.add_argument("--max-rate", type=float, required=True)
     ap.add_argument("--combat", action="store_true", help="also check the shots (see above)")
     ap.add_argument("--dead-join", action="store_true", help="check the joiner's view of the dead-then-respawned host player's health")
+    ap.add_argument("--tag", action="store_true", help="check the joiner's copy of the tag state (see above)")
     ap.add_argument("--min-hit", type=float, default=1.0, help="with --combat: share of aimed shots that must hit")
     ap.add_argument("--max-view-lag", type=int, default=6, help="with --combat: most ticks view_tick may trail the current tick")
     a = ap.parse_args()
@@ -244,6 +315,8 @@ def main():
         check_combat(a, hx, cx, check, settle, skipped_ticks(host, client), rtt_ticks(cx["CLK"], settle))
     elif a.dead_join:
         check_dead_join(hx, cx, check)
+    elif a.tag:
+        check_tag(hx, cx, client, check, settle)
     elif len(hp) == 6:
         moved = math.dist((hp[0], hp[2]), (hp[3], hp[5]))  # along the ground: it settles onto the floor from its spawn height
         check(moved < 0.01 and passed < hp[5] - 1.0, "players_pass_through (host player moved %.3f m; client reached z %.2f)" % (moved, passed))

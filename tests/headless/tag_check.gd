@@ -9,6 +9,8 @@ const SPOTS: Array[Vector3] = [Vector3(0, 0.05, 70)]
 const PARK: Vector3 = Vector3(-80, 0.05, 80)
 const LEFT_AT: Vector3 = Vector3(60, 0.05, 20)  ## where the runner stands when they leave
 const FORWARD: Vector2 = Vector2(0, -1)
+const INTERLINK: String = "res://abilities/active/interlink.tres"
+const MAP_SCENE: String = "res://maps/net_test.tscn"
 
 var _combat: Combat
 var _match: TagMatch
@@ -53,6 +55,9 @@ func _ready() -> void:
 	await _overtime_then_pickup_wins(b, c)
 	await _match_end_then_new_match()
 	_snapshot_for_joiners()
+	await _tag_view_and_linked_runner_kill(b, c)
+	await _leavers_are_skipped_and_a_late_joiner_is_frozen(b)
+	_the_map_scene_is_wired()
 	_finish()
 
 
@@ -423,3 +428,170 @@ func _snapshot_for_joiners() -> void:
 	_check(_p.frozen_until_tick == _match.state.freeze_until_tick, "...and freezes its players")
 	_check(not other.active, "only the host's match is active")
 	other.queue_free()
+
+
+## TagView on the ground, worn, and hidden; and a runner kill on an Interlink-linked pair.
+func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
+	var s: TagRound = _match.state
+	var idle: TagMatch = TagMatch.new()
+	idle.tuning = TagTuning.new()
+	add_child(idle)
+	var view: TagView = TagView.new()
+	view.tag_match = idle
+	add_child(view)
+	view.refresh(0.0)
+	_check(not view.gem.visible and not view.beacon.visible and not view.light.visible, "TagView: nothing shown without a match (free-for-all)")
+	view.tag_match = _match
+	idle.queue_free()
+	view.refresh(0.0)
+	_check(s.phase == TagRound.Phase.PREROUND and view.gem.visible and view.beacon.visible, "TagView: shown with its beacon during the countdown")
+	var rush: bool = await _until_phase(TagRound.Phase.RUSH, 300)
+	view.refresh(0.0)
+	var g: Vector3 = view.gem.global_position
+	_check(rush and view.gem.visible and view.beacon.visible and view.light.visible, "TagView: on the ground it shows, beacon on")
+	_check(_flat(g, s.tag_pos) < 0.01 and absf(g.y - s.tag_pos.y - view.hover_height) <= view.bob_height + 0.001, "...over the tag's place (%s, tag %s)" % [g, s.tag_pos])
+	_check(_flat(view.beacon.global_position, s.tag_pos) < 0.01, "...the beacon on it too")
+	var turn: float = view.gem.rotation.y
+	var low: float = INF
+	var high: float = -INF
+	for i: int in 40:
+		view.refresh(0.1)
+		low = minf(low, view.gem.global_position.y)
+		high = maxf(high, view.gem.global_position.y)
+	_check(high - low > view.bob_height and high - low <= 2.0 * view.bob_height + 0.001, "...bobbing %.2f m up and down (%.3f)" % [view.bob_height, high - low])
+	_check(not is_equal_approx(view.gem.rotation.y, turn), "...and spinning")
+	# worn by someone else
+	await _take(mate)
+	view.refresh(0.0)
+	var want: Vector3 = mate.global_position + Vector3(0, 1.25, 0) + mate.global_basis.z * 0.32
+	_check(s.holder == _id(mate) and view.gem.visible and not view.beacon.visible, "TagView: held by another player it shows, beacon off")
+	_check(view.gem.global_position.distance_to(want) < 0.001, "...1.25 m up and 0.32 m behind them (%s, wanted %s)" % [view.gem.global_position, want])
+	mate.global_position += Vector3(3, 0, 2)  # the displayed player moves; state.tag_pos doesn't (as on a joined game)
+	mate.rotation.y = 1.2
+	view.refresh(0.0)
+	want = mate.global_position + Vector3(0, 1.25, 0) + mate.global_basis.z * 0.32
+	_check(view.gem.global_position.distance_to(want) < 0.001 and view.gem.global_position.distance_to(s.tag_pos) > 1.0, "...following the holder's own node as it moves and turns")
+	mate.life.alive = false
+	view.refresh(0.0)
+	_check(not view.gem.visible and not view.light.visible, "TagView: hidden while the holder is dead")
+	mate.life.alive = true
+	_combat.hurt(_id(mate), _id(enemy), 500.0, false, "ar")
+	view.refresh(0.0)
+	_check(s.phase == TagRound.Phase.DROPPED and view.gem.visible and view.beacon.visible and _flat(view.gem.global_position, s.tag_pos) < 0.01, "TagView: dropped, it lies there with its beacon")
+	# worn by you (this game's own player)
+	await _take(_p)
+	view.refresh(0.0)
+	_check(s.holder == 1 and not view.gem.visible and not view.beacon.visible and not view.light.visible, "TagView: held by you it's hidden")
+	# a runner kill that takes an Interlink pair with it counts twice
+	var other: Player = await _new_player(5)
+	enemy.slots.active = load(INTERLINK) as Ability
+	enemy.slots.reset_state()
+	_combat.register(enemy)
+	await _put(enemy, PARK + Vector3(20, 0, 6))  # 6 m from `other`, looking at them (yaw 0 is -z)
+	enemy.input.ability_pressed = true
+	await _frame()
+	enemy.input.ability_pressed = false
+	await _frame()
+	var end: int = s.end_tick
+	var said: int = _ann.size()
+	_check(other.team == 1 and _combat.link_of(_id(enemy)) == _id(other), "two hunters linked by Interlink (team %d, link %d)" % [other.team, _combat.link_of(_id(enemy))])
+	_combat.hurt(_id(other), 1, 500.0, false, "ar")
+	_check(not _combat.is_alive(other) and not _combat.is_alive(enemy), "the runner's kill takes both")
+	_check(s.end_tick == end - 600 and _ann.slice(said).count([TagRound.Announce.RUNNER_KILL, 1, 0]) == 2, "...and takes 5 s off twice (%d ticks, %s)" % [s.end_tick - end, _ann.slice(said)])
+	enemy.slots.active = null
+	enemy.slots.reset_state()
+	# the round is won: nothing to show until the next one
+	s.end_tick = _tick + 1
+	await _frame()
+	view.refresh(0.0)
+	_check(s.phase == TagRound.Phase.ROUND_END and not view.gem.visible and not view.beacon.visible and not view.light.visible, "TagView: hidden once the round is won (phase %d)" % s.phase)
+	view.queue_free()
+
+
+## A player who left but whose Player is still there isn't a teammate to respawn near, and gets
+## no place in the next round. A player who registers inside the round's 12-tick lead is frozen.
+func _leavers_are_skipped_and_a_late_joiner_is_frozen(mate: Player) -> void:
+	var s: TagRound = _match.state
+	var pre: bool = await _until_phase(TagRound.Phase.PREROUND, 400)
+	while _tick < s.freeze_from_tick + 20:
+		await _frame()
+	_check(pre and mate.life.alive and _combat.is_alive(mate), "the next countdown, everyone alive")
+	var far: Vector3 = Vector3(80, 0.05, -80)  # over 100 m from either zone; respawn points are within 30 m of their anchor
+	await _put(mate, far)
+	_match._on_peer_disconnected(_id(mate))
+	var at: Vector3 = _match.respawn_point(1)
+	_check(_flat(at, far) > 31.0, "a teammate who left is nobody to respawn near (%s)" % at)
+	var mate_respawns: int = mate.life.respawn_count
+	var my_respawns: int = _p.life.respawn_count
+	_match._begin_round(_combat.now_tick.call())
+	_check(_match._left.is_empty(), "a new round forgets who left (%s)" % [_match._left])
+	var late: Player = await _new_player(6)
+	_check(_tick < s.freeze_from_tick and late.frozen_from_tick == s.freeze_from_tick and late.frozen_until_tick == s.freeze_until_tick, "a player who registers inside the round's lead gets its freeze (%d..%d, now %d)" % [late.frozen_from_tick, late.frozen_until_tick, _tick])
+	while _tick < s.freeze_from_tick:
+		await _frame()
+	_check(_p.life.respawn_count == my_respawns + 1 and mate.life.respawn_count == mate_respawns, "...and the leaver got no place in it (%d respawns)" % (mate.life.respawn_count - mate_respawns))
+	_players.erase(mate)
+	mate.queue_free()
+	await _frames(2)
+
+
+## maps/net_test.tscn: TagMatch after Combat (its after_tick handler must run after Combat's, so
+## a kill inside Combat's tick lands before the clock moves), its exports wired, a TagView under
+## it, and markers that make playable rounds in the arena.
+func _the_map_scene_is_wired() -> void:
+	var st: SceneState = (load(MAP_SCENE) as PackedScene).get_state()
+	var index: Dictionary[String, int] = {}
+	var spots: Array[Vector3] = []
+	var zones: Array[Vector3] = []
+	for i: int in st.get_node_count():
+		index[str(st.get_node_path(i))] = i
+		var parent: String = str(st.get_node_path(i, true))
+		if st.get_node_type(i) == &"Marker3D" and (parent == "./TagSpots" or parent == "./TeamZones"):
+			var t: Transform3D = Transform3D.IDENTITY
+			for k: int in st.get_node_property_count(i):
+				if st.get_node_property_name(i, k) == &"transform":
+					t = st.get_node_property_value(i, k)
+			if parent == "./TagSpots":
+				spots.append(t.origin)
+			else:
+				zones.append(t.origin)
+	_check(index.has("./Combat") and index.has("./TagMatch") and index.get("./TagMatch", -1) > index.get("./Combat", 0), "the map: TagMatch comes after Combat (%d, %d)" % [index.get("./Combat", -1), index.get("./TagMatch", -1)])
+	_check(index.has("./TagMatch/TagView"), "the map: a TagView under TagMatch")
+	var wired: Dictionary[String, String] = {}
+	for path: String in ["./TagMatch", "./TagMatch/TagView"]:
+		if index.has(path):
+			for k: int in st.get_node_property_count(index[path]):
+				wired["%s:%s" % [path, st.get_node_property_name(index[path], k)]] = str(st.get_node_property_value(index[path], k))
+	var nodes_ok: bool = wired.get("./TagMatch:combat", "") == "../Combat" and wired.get("./TagMatch:spots_root", "") == "../TagSpots"
+	nodes_ok = nodes_ok and wired.get("./TagMatch:zones_root", "") == "../TeamZones" and wired.get("./TagMatch/TagView:tag_match", "") == ".."
+	_check(nodes_ok, "the map: TagMatch and TagView have their nodes (%s)" % [wired])
+	_check(spots.size() == 4 and zones.size() == 4, "the map: 4 tag spots and 4 team zones (%d, %d)" % [spots.size(), zones.size()])
+	if spots.is_empty() or zones.size() < 2:
+		return
+	var tuning: TagTuning = TagTuning.new()
+	var spawns: TagSpawns = TagSpawns.new(tuning, spots, zones)
+	var space: PhysicsDirectSpaceState3D = get_viewport().find_world_3d().direct_space_state
+	var last: int = -1
+	var why: String = ""
+	for n: int in 8:
+		var pick: Dictionary = spawns.pick_round(space)
+		var spot: int = pick["spot"] as int
+		var z: Array = pick["zones"] as Array
+		if spot < 0 or spot == last:
+			why = "round %d: spot %d after %d" % [n, spot, last]
+			break
+		last = spot
+		var a: Vector3 = zones[z[0] as int]
+		var b: Vector3 = zones[z[1] as int]
+		var uneven: float = absf(spots[spot].distance_to(a) - spots[spot].distance_to(b))
+		if spawns._zones_see_each_other(z[0] as int, z[1] as int, space) or uneven > tuning.even_distance_tolerance:
+			why = "round %d: zones %s see each other or are %.1f m uneven" % [n, z, uneven]
+		for zone: Vector3 in [a, b]:
+			var ring: Array[Vector3] = spawns.ring(zone, 5, space)
+			for i: int in ring.size():
+				for j: int in i:
+					if ring[i].distance_to(ring[j]) < 1.0:
+						why = "round %d: zone %s has no room for 5" % [n, zone]
+		if spawns.floor_below(space, spots[spot]) == null:
+			why = "round %d: no floor under spot %d" % [n, spot]
+	_check(why == "", "the map: 8 rounds in a row with a new spot, zones out of each other's sight and evenly far from the tag, room for 5 a side (%s)" % why)
