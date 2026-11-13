@@ -56,6 +56,7 @@ func _ready() -> void:
 	await _kill_reaches_the_killers_state()
 	await _interlink_shares_and_dies_together()
 	await _interlink_not_in_ffa()
+	_ffa_kill_target()
 	await _grapple_yanks_an_enemy_once()
 	await _uav_pulses_reach_the_team()
 	await _no_damage_when_not_live()
@@ -732,6 +733,32 @@ func _interlink_shares_and_dies_together() -> void:
 	_ffa()
 	await _park(mate)
 	await _park(enemy)
+
+
+## Free-for-all ends on a kill target: the first to reach it wins, once; self-kills don't count.
+func _ffa_kill_target() -> void:
+	var r := FfaRules.new()
+	var won: Array[int] = []
+	r.match_over.connect(func(winner: int) -> void: won.append(winner))
+	r.on_kill(2, 1)
+	_check(won.is_empty(), "no kill target (0): kills never end the match")
+	r.reset()
+	r.kill_target = 2
+	r.on_kill(1, 1)
+	r.on_kill(1, 1)
+	_check(won.is_empty() and r.kills.get(1, 0) == 0, "a self-kill doesn't count")
+	r.on_kill(2, 1)
+	_check(won.is_empty() and r.kills.get(1, 0) == 1, "one kill of two: the match goes on")
+	r.on_kill(3, 1)
+	_check(won == [1], "the second kill emits match_over(killer) (%s)" % [won])
+	r.on_kill(3, 1)
+	r.on_kill(1, 2)
+	r.on_kill(1, 2)
+	_check(won == [1], "after the match is over, kills are ignored (%s)" % [won])
+	r.reset()
+	r.on_kill(1, 2)
+	r.on_kill(1, 2)
+	_check(won == [1, 2], "reset() clears the counts and the ending (%s)" % [won])
 
 
 func _interlink_not_in_ffa() -> void:

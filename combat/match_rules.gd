@@ -4,6 +4,10 @@ extends RefCounted
 ## team. Combat asks these on the host. Free-for-all is FfaRules; tag modes come later.
 
 
+## The match has been won (host only). Free-for-all: `winner` is a peer id. Tag: a team.
+signal match_over(winner: int)
+
+
 ## Seconds a player waits after dying.
 func respawn_time(_victim: int) -> float:
 	return 6.0

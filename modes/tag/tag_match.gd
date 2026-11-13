@@ -34,6 +34,9 @@ var state: TagRound
 ## Host: a match is running (start() found a round to play).
 var active: bool = false
 var rules: TagRules
+## Host: a finished match starts a new one after its end screen. False: it stays at MATCH_END
+## and rules.match_over(team) tells the map (which sends everyone back to the lobby).
+var auto_restart: bool = true
 ## The host's current tick (NetworkTime.tick; replaceable for tests).
 var now_tick: Callable = func() -> int: return NetworkTime.tick
 ## Tag spot and zone positions (filled from spots_root / zones_root; tests can set them).
@@ -46,6 +49,7 @@ var _spawns: TagSpawns
 var _sent: Dictionary = {}  ## the state last sent (without tag_pos while the tag is carried)
 var _announces: Array[Array] = []  ## [kind, a, b] waiting for the next state event
 var _warned_ring: bool = false
+var _over_told: bool = false  ## Host: match_over went out for this match
 ## Host: players who left. Their Player can outlive the disconnect by a tick or more (the map
 ## frees it); it must not take the tag (back) meanwhile.
 var _left: Dictionary[int, bool] = {}
@@ -108,12 +112,14 @@ func host_tick(tick: int) -> void:
 		else:
 			_drop_at(state.tag_pos, tick)  # the runner's player is gone
 	state.advance(tick)
-	var match_over: bool = state.phase == TagRound.Phase.MATCH_END
-	if state.wants_new_round(tick):
-		if match_over:
-			_spawns.reset_match()
-		_begin_round(tick)
+	var ended: bool = state.phase == TagRound.Phase.MATCH_END
+	if not ended or auto_restart:
+		if state.wants_new_round(tick):
+			if ended:
+				_spawns.reset_match()
+			_begin_round(tick)
 	_pickups(tick)
+	_tell_match_over()
 	_flush()
 
 
@@ -208,6 +214,16 @@ func _begin_round(t: int) -> void:
 			places[members[team][i] as int] = points[i]
 	combat.round_reset(places, start_tick, "round@%d" % start_tick)
 	state.begin_round(start_tick, spot, spot_pos)
+
+
+## Host: the match just ended (a round win reached the target): tell the rules, once.
+func _tell_match_over() -> void:
+	if state.phase != TagRound.Phase.MATCH_END:
+		_over_told = false
+	elif not _over_told:
+		_over_told = true
+		if rules != null:
+			rules.match_over.emit(state.match_winner)
 
 
 ## The first living player close enough to the tag takes it.

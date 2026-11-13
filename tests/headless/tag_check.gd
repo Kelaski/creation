@@ -55,6 +55,7 @@ func _ready() -> void:
 	await _round_end_holds_damage_and_respawns(c)
 	await _overtime_then_pickup_wins(b, c)
 	await _match_end_then_new_match()
+	await _match_over_without_restart()
 	_snapshot_for_joiners()
 	await _tag_view_and_linked_runner_kill(b, c)
 	await _leavers_are_skipped_and_a_late_joiner_is_frozen(b)
@@ -413,6 +414,27 @@ func _match_end_then_new_match() -> void:
 		await _frame()
 	await _frames(20)
 	_check(_p.life.respawn_count == respawns + 1 and _at_team_zones(), "...with everyone back in their zones")
+
+
+func _match_over_without_restart() -> void:
+	var s: TagRound = _match.state
+	var won: Array[int] = []
+	_match.rules.match_over.connect(func(team: int) -> void: won.append(team))
+	_match.auto_restart = false
+	for i: int in 3:
+		var rush: bool = await _until_phase(TagRound.Phase.RUSH, 900)
+		_check(rush, "round %d reaches RUSH" % (i + 1))
+		await _take(_p)
+		s.end_tick = _tick + 1
+		await _frame()
+	_check(s.phase == TagRound.Phase.MATCH_END and s.scores == [3, 0] and s.match_winner == 0, "auto_restart off: three wins end the match (phase %d, %s, winner %d)" % [s.phase, s.scores, s.match_winner])
+	_check(won == [0], "match_over(team 0) emitted once (%s)" % [won])
+	await _frames(700)
+	_check(s.phase == TagRound.Phase.MATCH_END and s.round_num == 3 and s.scores == [3, 0], "no new round follows (phase %d, round %d)" % [s.phase, s.round_num])
+	_check(won == [0], "...and match_over doesn't repeat (%s)" % [won])
+	_check(TagRound.new(TagTuning.new(), 60).match_winner == -1 and s.to_dict()["match_winner"] == 0, "match_winner is in the state dictionary")
+	_match.auto_restart = true
+	await _frame()  # the pending new match starts
 
 
 func _snapshot_for_joiners() -> void:

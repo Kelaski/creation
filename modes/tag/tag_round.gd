@@ -30,6 +30,8 @@ var freeze_from_tick: int = 0
 var freeze_until_tick: int = 0
 var round_num: int = 0
 var scores: Array[int] = [0, 0]
+## The team that won the match (MATCH_END). -1 = none.
+var match_winner: int = -1
 ## The runner's player id. 0 = nobody.
 var holder: int = 0
 ## The team that last held the tag this round (it stays after a drop, for the pickup bonus). -1 = none yet.
@@ -105,6 +107,7 @@ func wants_new_round(t: int) -> bool:
 	if phase == Phase.MATCH_END:
 		scores = [0, 0]
 		round_num = 0
+		match_winner = -1
 	return true
 
 
@@ -187,6 +190,7 @@ func to_dict() -> Dictionary:
 		"freeze_until_tick": freeze_until_tick,
 		"round_num": round_num,
 		"scores": scores.duplicate(),
+		"match_winner": match_winner,
 		"holder": holder,
 		"holding_team": holding_team,
 		"spot": spot,
@@ -204,6 +208,7 @@ func apply_dict(d: Dictionary) -> void:
 	freeze_until_tick = int(d["freeze_until_tick"])
 	round_num = int(d["round_num"])
 	scores.assign(d["scores"] as Array)
+	match_winner = int(d["match_winner"])
 	holder = int(d["holder"])
 	holding_team = int(d["holding_team"])
 	spot = int(d["spot"])
@@ -219,6 +224,7 @@ func _round_won(team: int, t: int) -> void:
 	holder = 0
 	if scores[team] >= _tuning.rounds_to_win:
 		phase = Phase.MATCH_END
+		match_winner = team
 		phase_end_tick = t + _match_end_ticks
 		announced.emit(Announce.MATCH_WON, team, 0)
 	else:
