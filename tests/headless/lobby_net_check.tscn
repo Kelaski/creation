@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://deedeat67ia7i"]
+
+[ext_resource type="Script" uid="uid://c60y5yegtj573" path="res://tests/headless/lobby_net_check.gd" id="1_2bhev"]
+
+[node name="LobbyNetCheck" type="Node" unique_id=67238274]
+script = ExtResource("1_2bhev")

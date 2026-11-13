@@ -6,6 +6,8 @@
 #   tests/tools/run_net_check.sh combat-lag  # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
+#   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
+#                                            # a free-for-all, a tag match, a mid-match join, the host quitting
 # GODOT can point at the Godot executable; exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
@@ -13,6 +15,60 @@ GODOT="${GODOT:-$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stabl
 MODE="${1:-lan}"
 OUT=".superpowers/net_check"
 mkdir -p "$OUT"
+
+# lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).
+# Each game logs PASS/FAIL lines and RESULT; every game's output must be free of missing-node and
+# script errors. Its own port, and every game started is killed on any way out.
+if [ "$MODE" = lobby ]; then
+	PORT=27430
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; }
+	trap cleanup EXIT INT TERM
+	MARKER="$OUT/lobby-tag-running"
+	rm -f "$MARKER" "$OUT"/lobby-*.log "$OUT"/lobby-*.out
+	game() {  # role, Main's connection flags...
+		local role=$1; shift
+		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" > "$OUT/lobby-$role.out" 2>&1 &
+		PIDS="$PIDS $!"
+	}
+	game host --host
+	HOST=$!
+	sleep 1
+	game a --join=127.0.0.1
+	A=$!
+	for _ in $(seq 1 240); do  # up to 120 s for the tag match
+		[ -f "$MARKER" ] && break
+		kill -0 $HOST 2>/dev/null || break
+		sleep 0.5
+	done
+	if [ -f "$MARKER" ]; then
+		game b --join=127.0.0.1
+	else
+		echo "FAIL the host never started the tag match (no $MARKER); joiner B not started"
+	fi
+	wait $PIDS
+	fail=0
+	[ -f "$MARKER" ] || fail=1
+	for role in host a b; do
+		log="$OUT/lobby-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if ! grep -q "^RESULT PASS" "$log" 2>/dev/null; then
+			echo "FAIL $role: no RESULT PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/lobby-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+		noise=$(grep -c "Attempt to disconnect a nonexistent connection" "$OUT/lobby-$role.out" 2>/dev/null)
+		[ "${noise:-0}" != 0 ] && echo "NOTE $role: $noise 'Attempt to disconnect a nonexistent connection' lines"
+	done
+	[ $fail = 0 ] && echo "RESULT: PASS (lobby)" || echo "RESULT: FAIL (lobby)"
+	exit $fail
+fi
 HOST_PORT=27205
 JOIN_PORT=$HOST_PORT
 MAX_CORR=0.05

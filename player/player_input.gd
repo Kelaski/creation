@@ -65,11 +65,19 @@ var _fire_swallow: bool = false  ## fire held since the mouse was free: not read
 var _ads_swallow: bool = false
 
 
-func _ready() -> void:
+## On the tick signals only while in the tree: a despawned player is taken out of the tree and lives
+## on until the end of the frame, and a tick run meanwhile must not reach it (it can't ask for its
+## authority there).
+func _enter_tree() -> void:
 	# Before every tick, not once per frame: below 60 fps netfox runs several ticks in a frame and
 	# records input after each, so a press must be handed to the first of them only.
 	NetworkTime.before_tick.connect(_on_before_tick)
 	NetworkTime.after_tick_loop.connect(_on_after_tick_loop)
+
+
+func _exit_tree() -> void:
+	NetworkTime.before_tick.disconnect(_on_before_tick)
+	NetworkTime.after_tick_loop.disconnect(_on_after_tick_loop)
 
 
 func _process(_delta: float) -> void:

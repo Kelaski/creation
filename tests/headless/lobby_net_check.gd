@@ -1,0 +1,347 @@
+extends Node
+## The real Main flow over ENet with three games: a host and two joiners, each one this scene with
+## a --role. Main hosts or joins from the same command line (--host / --join=<address>, --port=<n>);
+## this script clicks through the screens as a player would and logs PASS / FAIL lines, ending with
+## RESULT PASS or RESULT FAIL. Run with `tests/tools/run_net_check.sh lobby`, which also greps every
+## game's output for missing-node and script errors.
+##   host (--role=host): waits for joiner A, sets the kill target to 1, Starts a free-for-all once A
+##     has picked sniper / grapple; A's scripted sniper shots kill the host's (still) player, so A
+##     wins. Back in the lobby it switches to tag and Starts again, writes --marker=<file> (the
+##     runner starts joiner B on it), waits for B's player, then quits.
+##   a (--role=a): joins, picks sniper / grapple, shoots the host's player until the end screen,
+##     plays the tag match, sees B arrive, and lands on the menu with "Lost connection to the host".
+##   b (--role=b): joins the running tag match: the map loads before the handshake finishes (so
+##     before the host's peer_connected), then it presses Join, spawns on the smaller team, and
+##     lands on the menu when the host quits.
+
+const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
+const WATCHDOG_S: float = 110.0  ## any role: gives up (FAIL) after this long
+const END_SECONDS: float = 2.0  ## Lobby.end_seconds: the end screen's countdown
+const START_TIMEOUT: float = 5.0  ## Lobby.start_timeout: the wait for every map_ready
+const KILL_TARGET: int = 1
+const FIRE_AFTER_S: float = 2.0  ## a: seconds after spawning before it starts shooting
+const FIRE_EVERY: int = 10  ## a: ticks between trigger presses (the sniper rechambers in 2.5 s anyway)
+const CHEST: float = 1.0  ## m above the target's feet that a aims at
+const HOST_LINGER_S: float = 3.0  ## host: seconds it stays after B's player spawned (B and A see it)
+const LOBBY_PAUSE_S: float = 1.0  ## host: seconds in the lobby before the tag match (as a person would)
+
+var _role: String = ""
+var _marker: String = ""
+var _log: FileAccess
+var _failed: int = 0
+var _done: bool = false
+var _main: Main
+var _match_at_handshake: bool = false  ## b: Match was loaded when Main finished the handshake
+var _phase_at_handshake: int = -1
+var _match_at_connected: bool = false  ## b: Match was loaded when the host let us in (connected_to_server)
+var _connected: bool = false
+## Main's state the moment back_to_lobby arrived. A joiner can get back_to_lobby and the next
+## match's start in one network poll, so the lobby may never last a whole frame there.
+var _back_in_lobby_seen: bool = false
+
+
+func _ready() -> void:
+	var path: String = "lobby_net_check.log"
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--role="):
+			_role = arg.substr(7)
+		elif arg.begins_with("--log="):
+			path = arg.substr(6)
+		elif arg.begins_with("--marker="):
+			_marker = arg.substr(9)
+	_log = FileAccess.open(path, FileAccess.WRITE)
+	get_tree().create_timer(WATCHDOG_S).timeout.connect(func() -> void:
+		_check(false, "finished within %d s" % int(WATCHDOG_S))
+		_finish())
+	# Only the host's values count (it runs the lobby); set before Main hosts in its _ready.
+	Lobby.end_seconds = END_SECONDS
+	Lobby.start_timeout = START_TIMEOUT
+	_main = MAIN_SCENE.instantiate() as Main
+	add_child(_main)  # Main hosts or joins from the command line here
+	# Connected after Main's own handlers, so these see what Main did.
+	NetSession.handshake.connect(_on_handshake)
+	multiplayer.connected_to_server.connect(_on_connected)
+	Lobby.back_to_lobby.connect(func() -> void: _back_in_lobby_seen = _back_in_lobby())
+	match _role:
+		"host":
+			await _run_host()
+		"a":
+			await _run_a()
+		"b":
+			await _run_b()
+		_:
+			_check(false, "a known --role (host, a or b): '%s'" % _role)
+	_finish()
+
+
+# ---- Helpers
+
+func _line(text: String) -> void:
+	print(text)
+	if _log != null:
+		_log.store_line(text)
+		_log.flush()
+
+
+func _check(ok: bool, what: String) -> void:
+	_line("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+## Waits up to `seconds` for cond; returns whether it held.
+func _until(cond: Callable, seconds: float) -> bool:
+	var deadline: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not cond.call() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return cond.call()
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _finish() -> void:
+	if _done:
+		return
+	_done = true
+	_line("RESULT %s" % ("PASS" if _failed == 0 else "FAIL (%d)" % _failed))
+	if _log != null:
+		_log.close()
+		_log = null
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _match() -> Node:
+	return _main.get_node_or_null(^"Match")
+
+
+func _player(id: int) -> Player:
+	var m: Node = _match()
+	if m == null or not m.is_inside_tree():
+		return null
+	return m.get_node(^"Players").get_node_or_null(str(id)) as Player
+
+
+func _player_count() -> int:
+	var m: Node = _match()
+	return 0 if m == null else m.get_node(^"Players").get_child_count()
+
+
+func _room() -> LobbyRoom:
+	return _main.current_screen() as LobbyRoom
+
+
+func _me() -> int:
+	return multiplayer.get_unique_id()
+
+
+func _other_ids() -> Array[int]:
+	var out: Array[int] = []
+	for id: int in Lobby.roster:
+		if id != Lobby.HOST_ID:
+			out.append(id)
+	out.sort()
+	return out
+
+
+func _in_lobby_room(rows: int) -> bool:
+	var room: LobbyRoom = _room()
+	return room != null and Lobby.roster.size() == rows and room.row_count() == rows
+
+
+func _back_in_lobby() -> bool:
+	return _match() == null and _room() != null and Lobby.phase == Lobby.Phase.LOBBY
+
+
+func _loadout_ok(p: Player) -> bool:
+	var slots := p.get_node(^"AbilitySlots") as AbilitySlots
+	return p.weapon.weapon_id == "sniper" and slots.active != null \
+			and slots.active.resource_path == Loadout.ACTIVE_DIR + "grapple.tres"
+
+
+func _menu_says_lost() -> bool:
+	var menu := _main.current_screen() as MainMenu
+	return menu != null and (menu.get_node(^"%Status") as Label).text.contains(NetSession.LOST_HOST)
+
+
+func _on_handshake(phase: int, _settings: Dictionary) -> void:
+	_phase_at_handshake = phase
+	_match_at_handshake = _match() != null and _match().is_inside_tree()
+
+
+func _on_connected() -> void:
+	_connected = true
+	_match_at_connected = _match() != null and _match().is_inside_tree()
+
+
+# ---- Host
+
+func _run_host() -> void:
+	var ok: bool = await _until(func() -> bool: return _in_lobby_room(2), 30.0)
+	_check(ok, "1. host: lobby room with 2 names (roster %d)" % Lobby.roster.size())
+	if not ok:
+		return
+	var a: int = _other_ids()[0]
+	(_room().get_node(^"%KillTarget") as SpinBox).value = KILL_TARGET
+	_check(Lobby.settings["kill_target"] == KILL_TARGET, "host: kill target set to %d from the room" % KILL_TARGET)
+
+	ok = await _until(func() -> bool:
+		var e: Dictionary = Lobby.roster.get(a, {})
+		return e.get("weapon") == "sniper" and e.get("active") == "grapple", 30.0)
+	_check(ok, "2. host: the joiner's roster entry is sniper / grapple (%s)" % [Lobby.roster.get(a)])
+	if not ok:
+		return
+
+	(_room().get_node(^"%Start") as Button).pressed.emit()
+	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
+	_check(ok, "3. host: Start loads Match and both players spawn")
+	if not ok:
+		return
+	_check(_main.current_screen() == null and Lobby.phase == Lobby.Phase.IN_MATCH, "host: no screen over the match, phase IN_MATCH")
+	_check(_loadout_ok(_player(a)), "3. host: the joiner's player has the sniper and grapple (%s)" % _player(a).weapon.weapon_id)
+	_player(1).input.set_process(false)  # stand still: the joiner's target
+
+	# 4. Ended by the joiner's scripted sniper kill (kill target 1), not by calling Lobby.end_match.
+	ok = await _until(func() -> bool: return _main.current_screen() is EndScreen, 40.0)
+	var end_text: String = (_main.current_screen() as EndScreen).text() if ok else ""
+	var a_name: String = str(Lobby.roster.get(a, {}).get("name", "?"))
+	_check(ok and end_text == "%s wins" % a_name, "4. host: the joiner's kill ends the match: end screen '%s'" % end_text)
+	if not ok:
+		return
+	ok = await _until(func() -> bool: return _back_in_lobby_seen, END_SECONDS + 10.0)
+	_check(ok, "4. host: back in the lobby room with no Match")
+	if not ok:
+		return
+	await _wait(LOBBY_PAUSE_S)
+
+	(_room().get_node(^"%Tag") as Button).button_pressed = true
+	_check(Lobby.settings["mode"] == "tag", "5. host: mode switched to tag from the room")
+	(_room().get_node(^"%Start") as Button).pressed.emit()
+	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
+	_check(ok, "5. host: tag Start loads Match and both players spawn")
+	if not ok:
+		return
+	_check(_player(1).team != _player(a).team and _player(1).team in [0, 1] and _player(a).team in [0, 1],
+			"5. host: opposite teams (host %d, joiner %d)" % [_player(1).team, _player(a).team])
+	var marker := FileAccess.open(_marker, FileAccess.WRITE)  # the runner starts joiner B now
+	if marker != null:
+		marker.store_line("tag running")
+		marker.close()
+
+	ok = await _until(func() -> bool: return Lobby.roster.size() == 3, 45.0)
+	_check(ok, "6. host: joiner B is in the roster")
+	if not ok:
+		return
+	var b: int = _other_ids()[1] if _other_ids()[0] == a else _other_ids()[0]
+	ok = await _until(func() -> bool: return _player(b) != null, 30.0)
+	_check(ok, "6. host: B's player spawned after B pressed Join")
+	if not ok:
+		return
+	var others: Array[int] = [_player(1).team, _player(a).team]
+	_check(others.count(_player(b).team) <= others.count(1 - _player(b).team),
+			"6. host: B is on the smaller team (B %d; host %d, A %d)" % [_player(b).team, others[0], others[1]])
+	_check(_player_count() == 3, "6. host: three players in the match (%d)" % _player_count())
+	await _wait(HOST_LINGER_S)
+	_line("host quits")  # 7: the joiners must land on the menu
+
+
+# ---- Joiner A
+
+func _run_a() -> void:
+	var ok: bool = await _until(func() -> bool: return _in_lobby_room(2), 30.0)
+	_check(ok, "1. a: lobby room with 2 names (roster %d)" % Lobby.roster.size())
+	if not ok:
+		return
+	_check(Lobby.roster[_me()]["name"] == "Player 2", "a: we are Player 2 (%s)" % Lobby.roster[_me()]["name"])
+	var picker: LoadoutPicker = _room().picker()
+	for b: Button in picker.buttons("weapon"):
+		if b.get_meta(&"id") == "sniper":
+			b.button_pressed = true
+	for b: Button in picker.buttons("active"):
+		if b.get_meta(&"id") == "grapple":
+			b.button_pressed = true
+	ok = await _until(func() -> bool:
+		var e: Dictionary = Lobby.roster.get(_me(), {})
+		return e.get("weapon") == "sniper" and e.get("active") == "grapple", 15.0)
+	_check(ok, "2. a: picked sniper / grapple; the host's snapshot has it")
+
+	ok = await _until(func() -> bool: return _player(_me()) != null and _player(1) != null, 40.0)
+	_check(ok, "3. a: Match loaded and both players spawned")
+	if not ok:
+		return
+	_check(_main.current_screen() == null, "a: no screen over the match")
+	_check(_loadout_ok(_player(_me())), "3. a: our player has the sniper and grapple (%s)" % _player(_me()).weapon.weapon_id)
+
+	ok = await _shoot_host()
+	var end_text: String = (_main.current_screen() as EndScreen).text() if ok else ""
+	_check(ok and end_text == "Player 2 wins", "4. a: our sniper kill ends the match: end screen '%s'" % end_text)
+	if not ok:
+		return
+	ok = await _until(func() -> bool: return _back_in_lobby_seen, END_SECONDS + 10.0)
+	_check(ok, "4. a: back in the lobby room with no Match")
+	if not ok:
+		return
+
+	ok = await _until(func() -> bool: return _player(_me()) != null and _player(1) != null, 40.0)
+	_check(ok, "5. a: tag match loaded and both players spawned")
+	if not ok:
+		return
+	_check(_player(1).team != _player(_me()).team, "5. a: opposite teams (host %d, us %d)" % [_player(1).team, _player(_me()).team])
+
+	ok = await _until(func() -> bool: return _player_count() == 3, 60.0)
+	_check(ok, "6. a: joiner B's player shows up here (%d players)" % _player_count())
+
+	ok = await _until(_menu_says_lost, 30.0)
+	_check(ok, "7. a: host quit: main menu with '%s'" % NetSession.LOST_HOST)
+	_check(_match() == null, "7. a: no Match left")
+
+
+## Aims at the host's player (where this game shows it) and fires the sniper until the end screen.
+func _shoot_host() -> bool:
+	var me: Player = _player(_me())
+	me.input.set_process(false)  # the script drives its input
+	var from: int = Time.get_ticks_msec() + int(FIRE_AFTER_S * 1000.0)
+	var deadline: int = Time.get_ticks_msec() + 40000
+	while not _main.current_screen() is EndScreen and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		me = _player(_me())
+		var target: Player = _player(1)
+		if me == null or target == null:
+			continue
+		var d: Vector3 = target.global_position + Vector3.UP * CHEST - me.motor.eye_position()
+		me.input.yaw = atan2(-d.x, -d.z)
+		me.input.pitch = asin(clampf(d.y / d.length(), -1.0, 1.0))
+		var fire: bool = Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
+		me.input._latch(false, false, false, false, Vector2.ZERO, fire, true)
+	return _main.current_screen() is EndScreen
+
+
+# ---- Joiner B
+
+func _run_b() -> void:
+	var ok: bool = await _until(func() -> bool: return _in_lobby_room(3) and Lobby.phase == Lobby.Phase.IN_MATCH, 30.0)
+	_check(ok, "6. b: lobby room over the running match, 3 names (roster %d, phase %d)" % [Lobby.roster.size(), Lobby.phase])
+	if not ok:
+		return
+	_check(_phase_at_handshake == Lobby.Phase.IN_MATCH and _match_at_handshake,
+			"6. b: the map was loaded when the handshake finished (phase %d, Match %s)" % [_phase_at_handshake, _match_at_handshake])
+	_check(_connected and _match_at_connected, "6. b: ...so before the host let us in (Match at connected_to_server: %s)" % _match_at_connected)
+	_check(_player(_me()) == null and _player_count() == 2, "6. b: spectating: the two players, none of ours (%d)" % _player_count())
+	var join := _room().get_node(^"%JoinMatch") as Button
+	_check(join.visible, "6. b: Join match is on offer")
+	var teams: Array[int] = []
+	for p: Node in _match().get_node(^"Players").get_children():
+		teams.append((p as Player).team)
+	join.pressed.emit()
+	ok = await _until(func() -> bool: return _player(_me()) != null, 30.0)
+	_check(ok, "6. b: Join spawns our player")
+	if not ok:
+		return
+	var mine: int = _player(_me()).team
+	_check(mine in [0, 1] and teams.count(mine) <= teams.count(1 - mine), "6. b: on the smaller team (us %d, others %s)" % [mine, teams])
+	_check(_main.current_screen() == null, "6. b: no screen over the match")
+
+	ok = await _until(_menu_says_lost, 30.0)
+	_check(ok, "7. b: host quit: main menu with '%s'" % NetSession.LOST_HOST)
+	_check(_match() == null, "7. b: no Match left")

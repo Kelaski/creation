@@ -38,6 +38,7 @@ func _ready() -> void:
 	test_shown_tick_not_past_now()
 	test_shown_view_interpolates()
 	test_joiner_view_is_shown_view()
+	test_ticks_only_in_the_tree()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -254,3 +255,16 @@ func test_recapture_click_is_swallowed() -> void:
 	_check(b == [false, true], "fire let go; ads pressed again: ads counts (%s)" % [b])
 	b = p.call(&"_mouse_buttons", true, true, true)
 	_check(b == [true, true], "a new fire press while captured counts (%s)" % [b])
+
+
+## Out of the tree (a Match removed, freed at the end of the frame) it hears no ticks: it can't ask
+## for its authority there. Back in the tree it hears them again.
+func test_ticks_only_in_the_tree() -> void:
+	var p := _fresh()
+	remove_child(p)
+	_check(not NetworkTime.before_tick.is_connected(p._on_before_tick) and not NetworkTime.after_tick_loop.is_connected(p._on_after_tick_loop),
+			"out of the tree: not on NetworkTime's tick signals")
+	add_child(p)
+	_check(NetworkTime.before_tick.is_connected(p._on_before_tick) and NetworkTime.after_tick_loop.is_connected(p._on_after_tick_loop),
+			"back in the tree: on them again")
+	p.queue_free()

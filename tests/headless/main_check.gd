@@ -101,6 +101,9 @@ func _run() -> void:
 	(_main.current_screen().get_node(^"%Start") as Button).pressed.emit()
 	await _until(_has_player)
 	_check(_has_player(), "a second Start works")
+	var old: Node = _match()
+	_main.free_match()
+	_check(not is_instance_valid(old), "free_match frees the Match at once (nothing of it hears another tick out of the tree)")
 
 	NetSession.disconnected.emit("Kicked by the host")
 	await get_tree().process_frame

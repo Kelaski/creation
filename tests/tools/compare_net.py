@@ -211,6 +211,9 @@ def check_dead_join(hx, cx, check):
 
 PREROUND, HELD = 1, 3  # TagRound.Phase
 TAG_GRACE = 30  # ticks after a host state change in which the joiner may not have heard of it yet
+# ticks before one in which the joiner may already show it: it predicts its own pickup, and its sample
+# of that tick can be taken before the host's own simulation of the tick changes the state
+TAG_LEAD = 6
 
 
 def check_tag(hx, cx, client_pos, check, settle):
@@ -231,8 +234,8 @@ def check_tag(hx, cx, client_pos, check, settle):
     changes = hx["TAGEV"]
     ht, ct = hx["TAG"], cx["TAG"]
     common = sorted(t for t in set(ht) & set(ct) if t >= settle)
-    judged = [t for t in common if not any(e <= t <= e + TAG_GRACE for e in changes)]
-    print("INFO tag samples: %d on both after the clock settled, %d judged (%d within %d ticks after a host state change)" % (len(common), len(judged), len(common) - len(judged), TAG_GRACE))
+    judged = [t for t in common if not any(e - TAG_LEAD <= t <= e + TAG_GRACE for e in changes)]
+    print("INFO tag samples: %d on both after the clock settled, %d judged (%d within %d ticks before or %d after a host state change)" % (len(common), len(judged), len(common) - len(judged), TAG_LEAD, TAG_GRACE))
     bad = [(t, ht[t], ct[t]) for t in judged if ht[t][0] != ct[t][0] or ht[t][2:] != ct[t][2:]]
     check(len(judged) >= 6 and not bad, "phase, holder and freeze window equal on %d samples (at least 6; differ: %s)" % (len(judged), bad[:3]))
     drift = max((abs(ht[t][1] - ct[t][1]) for t in judged), default=0)

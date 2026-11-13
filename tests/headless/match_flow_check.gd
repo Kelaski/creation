@@ -120,6 +120,12 @@ func _free_for_all() -> void:
 	combat.rules.on_kill(1, 2)  # Bob kills the host: the kill target is 1
 	await _frames(2)
 	_check(_over == ["Bob wins"] and _lobby.get("phase") == 3, "one kill ends the match: Lobby.end_match(\"Bob wins\") (%s, phase %d)" % [_over, _lobby.get("phase")])
+	# Once it is over nobody sends the match's state any more, so none is still on the way to a
+	# peer (nor their acks back) when every game frees its Match after the end screen.
+	var hidden: bool = true
+	for p: Node in map.get_node(^"Players").get_children():
+		hidden = hidden and not (p as Player).rollback.visibility_filter.get_visibility_for(2)
+	_check(hidden, "once the match is over the host sends no player's state to anyone")
 	map.queue_free()
 	await _frames(3)
 	NetSession.call("_forget", 2)

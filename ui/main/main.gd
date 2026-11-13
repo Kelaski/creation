@@ -118,11 +118,13 @@ func load_match() -> void:
 	add_child(_match)
 
 
+## Frees the Match at once: taken out of the tree and left for the end of the frame, its nodes
+## would still hear netfox's ticks that frame (Combat, the players' input) with no tree to ask
+## about the multiplayer. Nothing in the Match calls this (the lobby, a screen or a disconnect does).
 func free_match() -> void:
 	if _match == null:
 		return
-	remove_child(_match)
-	_match.queue_free()
+	_match.free()
 	_match = null
 
 

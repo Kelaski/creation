@@ -93,6 +93,8 @@ func _ready() -> void:
 		if _tag_wanted and not multiplayer.is_server():
 			_use_tag_rules()
 		_combat.rules = _rules
+		if lobby != null:
+			lobby.connect("match_over", _on_lobby_match_over)
 		if multiplayer.is_server():
 			_host_configured()
 		return
@@ -182,6 +184,25 @@ func _despawn(id: int) -> void:
 	if p != null:
 		_players.remove_child(p)
 		p.queue_free()
+
+
+## Configured, every game: the match is over (the end screen shows until the lobby's back). The
+## match's network traffic stops now, end_seconds before every game frees its Match, so nothing is
+## still on the way to a game that has dropped its Match then (a "Node not found" there): the host
+## sends no player's state to anyone (and so gets no acks), and a joiner gives its input to the host
+## (it stops sending it). Players are left to stand.
+func _on_lobby_match_over(_text: String) -> void:
+	var me: int = multiplayer.get_unique_id()
+	for n: Node in _players.get_children():
+		var p := n as Player
+		if p == null or p.rollback == null:
+			continue
+		if multiplayer.is_server():
+			p.rollback.visibility_filter.default_visibility = false
+			p.rollback.visibility_filter.update_visibility()
+		elif p.input.get_multiplayer_authority() == me:
+			p.input.set_multiplayer_authority(1)
+			p.rollback.process_settings()  # (no refresh_owner: the view stays ours behind the end screen)
 
 
 ## Free-for-all: the winner's name. Tag: the winning team.
