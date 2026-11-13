@@ -24,6 +24,7 @@ func _ready() -> void:
 	_indicator()
 	await _crosshair()
 	await _rebind_after_free()
+	await _tag_hud()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -128,3 +129,102 @@ func _collect_bad(n: Node, out: Array[String]) -> void:
 		out.append(String(n.name))
 	for c: Node in n.get_children():
 		_collect_bad(c, out)
+
+
+# ---- Tag mode HUD
+
+func _tag_state(m: TagMatch, phase: TagRound.Phase, extra: Dictionary = {}) -> void:
+	var d: Dictionary = m.state.to_dict()
+	d["phase"] = phase
+	d["round_num"] = 1
+	for k: String in extra:
+		d[k] = extra[k]
+	m.state.apply_dict(d)
+	m.state_changed.emit()
+
+
+func _tag_hud() -> void:
+	var th: TagHud = _hud.tag_hud
+	_check(not th.visible, "the TagHud is hidden in free-for-all")
+	var m: TagMatch = TagMatch.new()
+	m.combat = _combat
+	add_child(m)
+	m.now_tick = func() -> int: return 1000
+	th.tickrate = 60
+	_hud.tag_match = m
+	_hud.bind(_p)  # again, now with a match
+	_check(not th.visible, "the TagHud stays hidden until the match is on")
+	var ticks: int = m.state.paused_left  # a full round
+	_tag_state(m, TagRound.Phase.RUSH)
+	_check(th.visible, "the TagHud shows once the state arrives")
+	_check(th.clock.text == "%d:%02d" % [ticks / 60 / 60, (ticks / 60) % 60], "clock in RUSH shows the full round (%s)" % th.clock.text)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": 7, "holding_team": 1, "end_tick": 1000 + 5400})
+	_check(th.clock.text == "1:30", "clock with 5400 ticks left reads 1:30 (%s)" % th.clock.text)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": 7, "holding_team": 1, "end_tick": 1000 + 5401})
+	_check(th.clock.text == "1:31", "clock rounds up (%s)" % th.clock.text)
+	_check(th.clock.modulate.is_equal_approx(TagHud.TEAM_COLORS[1]), "clock is tinted with the holding team's colour")
+	_tag_state(m, TagRound.Phase.DROPPED, {"holder": 0, "holding_team": 1, "end_tick": 900})
+	_check(th.clock.text == "OVERTIME", "clock reads OVERTIME in overtime (%s)" % th.clock.text)
+	_check(th.phase_text.text == "OVERTIME! GRAB THE TAG", "phase text in overtime (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.DROPPED, {"holder": 0, "holding_team": 1, "end_tick": 2000})
+	_check(th.phase_text.text == "TAG DROPPED", "phase text when dropped (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.PREROUND, {"holder": 0, "holding_team": -1, "phase_end_tick": 1000 + 150})
+	_check(th.phase_text.text == "3", "countdown shows 3 (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.PREROUND, {"phase_end_tick": 1000 + 61})
+	_check(th.phase_text.text == "2", "countdown rounds up to 2 (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.RUSH)
+	_check(th.phase_text.text == "GET THE TAG", "phase text in RUSH (%s)" % th.phase_text.text)
+	# HELD: the holder, a teammate, an enemy. The bound player is `me`, on my_team.
+	var me: int = multiplayer.get_unique_id()
+	th.bind(m, me, 0)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": me, "holding_team": 0, "end_tick": 1000 + 600})
+	_check(th.phase_text.text == "YOU HAVE THE TAG", "phase text for the holder (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": me + 1, "holding_team": 0, "end_tick": 1000 + 600})
+	_check(th.phase_text.text == "DEFEND YOUR RUNNER", "phase text for a teammate (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": me + 1, "holding_team": 1, "end_tick": 1000 + 600})
+	_check(th.phase_text.text == "HUNT THE RUNNER", "phase text for an enemy (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.ROUND_END, {"holder": 0, "holding_team": 1})
+	_check(th.phase_text.text == "BLUE WINS THE ROUND", "round end text (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.MATCH_END, {"holder": 0, "holding_team": 0})
+	_check(th.phase_text.text == "RED WINS THE MATCH", "match end text (%s)" % th.phase_text.text)
+	_tag_state(m, TagRound.Phase.RUSH, {"holder": 0, "holding_team": -1, "scores": [2, 1]})
+	_check(th.score_labels[0].text == "2" and th.score_labels[1].text == "1", "scores shown (%s, %s)" % [th.score_labels[0].text, th.score_labels[1].text])
+	# Announcements.
+	m.announced.emit(TagRound.Announce.PICKUP, 4, 1)
+	_check(th.announce.text == "Player 4 has the Tag" and th.announce.visible, "pickup announcement (%s)" % th.announce.text)
+	m.announced.emit(TagRound.Announce.RUNNER_KILL, 4, 1)
+	_check(th.announce.text == "Runner kill! -5s", "runner kill announcement (%s)" % th.announce.text)
+	m.announced.emit(TagRound.Announce.DROP, 4, 1)
+	_check(th.announce.text == "The Tag was dropped", "drop announcement (%s)" % th.announce.text)
+	m.announced.emit(TagRound.Announce.OVERTIME, 0, 0)
+	_check(th.announce.text == "OVERTIME! First to grab the Tag wins!", "overtime announcement (%s)" % th.announce.text)
+	m.announced.emit(TagRound.Announce.ROUND_WON, 0, 0)
+	_check(th.announce.text == "Red team wins round 1", "round won announcement (%s)" % th.announce.text)
+	m.announced.emit(TagRound.Announce.MATCH_WON, 1, 0)
+	_check(th.announce.text == "BLUE TEAM WINS THE MATCH!", "match won announcement (%s)" % th.announce.text)
+	th.step(2.0)
+	_check(th.announce.visible, "the announcement is still up after 2 s")
+	th.step(1.5)
+	_check(not th.announce.visible or th.announce.modulate.a <= 0.01, "the announcement is gone after 3.5 s")
+	# Marker.
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	_check(cam != null, "there is a camera for the marker")
+	if cam == null:
+		return
+	var screen: Rect2 = get_viewport().get_visible_rect()
+	var behind: Vector3 = cam.global_position + cam.global_basis.z * 20.0
+	_tag_state(m, TagRound.Phase.DROPPED, {"holder": 0, "holding_team": 1, "end_tick": 5000, "tag_pos": behind})
+	th.step(0.0)
+	_check(th.marker.visible and screen.has_point(th.marker_screen_pos), "a tag behind the camera is clamped inside the screen (%s)" % th.marker_screen_pos)
+	var ahead: Vector3 = cam.global_position - cam.global_basis.z * 10.0
+	_tag_state(m, TagRound.Phase.DROPPED, {"tag_pos": ahead})
+	th.step(0.0)
+	_check(th.marker.visible and th.marker_screen_pos.distance_to(cam.unproject_position(ahead + Vector3(0, TagHud.MARKER_LIFT, 0))) < 1.0, "a tag ahead is drawn where it projects (%s)" % th.marker_screen_pos)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": me, "holding_team": 0, "end_tick": 1000 + 600})
+	th.step(0.0)
+	_check(not th.marker.visible, "no marker while I hold the tag")
+	_tag_state(m, TagRound.Phase.ROUND_END, {"holder": 0})
+	th.step(0.0)
+	_check(not th.marker.visible, "no marker between rounds")
+	m.queue_free()
+	_hud.tag_match = null

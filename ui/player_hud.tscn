@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://gmagakrvs4l5" path="res://ui/hud/damage_numbers.gd" id="5_cyl0x"]
 [ext_resource type="Script" uid="uid://dluf11vh7rdwg" path="res://ui/hud/kill_feed.gd" id="6_3ex3u"]
 [ext_resource type="Script" uid="uid://b0crbaavtd0ab" path="res://ui/hud/health_ammo.gd" id="7_e6y5o"]
+[ext_resource type="Script" uid="uid://dkolaycpyp1db" path="res://ui/hud/tag_hud.gd" id="8_f87sx"]
 
 [node name="PlayerHud" type="CanvasLayer" unique_id=2097589225]
 script = ExtResource("1_1m6my")
@@ -146,3 +147,90 @@ mouse_filter = 2
 max_value = 1.0
 step = 0.0
 show_percentage = false
+
+[node name="TagHud" type="Control" parent="." unique_id=2096587882]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_f87sx")
+
+[node name="Clock" type="Label" parent="TagHud" unique_id=161396113]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 10.0
+offset_right = 150.0
+offset_bottom = 60.0
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+horizontal_alignment = 1
+
+[node name="PhaseText" type="Label" parent="TagHud" unique_id=1985887295]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -250.0
+offset_top = 60.0
+offset_right = 250.0
+offset_bottom = 96.0
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="Scores" type="HBoxContainer" parent="TagHud" unique_id=233965356]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100.0
+offset_top = 98.0
+offset_right = 100.0
+offset_bottom = 136.0
+mouse_filter = 2
+alignment = 1
+
+[node name="ScoreRed" type="Label" parent="TagHud/Scores" unique_id=806073483]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 0)
+layout_mode = 2
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+
+[node name="ScoreBlue" type="Label" parent="TagHud/Scores" unique_id=897660931]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 0)
+layout_mode = 2
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+
+[node name="Announce" type="Label" parent="TagHud" unique_id=1857150340]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -400.0
+offset_top = 150.0
+offset_right = 400.0
+offset_bottom = 196.0
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 1
+
+[node name="TagMarker" type="Control" parent="TagHud" unique_id=1352281006]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(28, 28)
+anchors_preset = 0
+mouse_filter = 2

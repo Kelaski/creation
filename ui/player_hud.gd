@@ -11,6 +11,8 @@ extends CanvasLayer
 @export var fast_color: Color = Color(1.0, 0.75, 0.3)
 ## The map's Combat node (hit, kill and damage signals). Optional.
 @export var combat: Combat
+## The map's TagMatch (tag mode's HUD follows it). Optional: without it the tag HUD stays hidden.
+@export var tag_match: TagMatch
 
 var _player: Player
 var _peak: float = 0.0
@@ -23,6 +25,7 @@ var _peak: float = 0.0
 @onready var kill_feed: KillFeed = %KillFeed
 @onready var damage_numbers: DamageNumbers = %DamageNumbers
 @onready var damage_indicator: DamageIndicator = %DamageIndicator
+@onready var tag_hud: TagHud = %TagHud
 
 
 func bind(player: Player) -> void:
@@ -31,6 +34,7 @@ func bind(player: Player) -> void:
 	visible = true
 	health_ammo.bind(player.health, player.weapon)
 	damage_indicator.bind(player)
+	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
 	if combat != null:
 		_connect(combat.hit_confirmed, _on_hit_confirmed)
 		_connect(combat.kill_feed, _on_kill_feed)
