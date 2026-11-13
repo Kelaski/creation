@@ -261,10 +261,10 @@ func _process_tag() -> void:
 
 
 ## --tag, both: the tag state as this game has it after every TAG_LOG_EVERY-th tick, and once, when the
-## joiner's player is there (and, on its own game, the state has arrived), the freeze window it got.
+## joiner's player is there (on its own game the state must already be: the host sends it first), the freeze window it got.
 func _log_tag(_delta: float, tick: int) -> void:
 	var s: TagRound = _tag.state
-	if _joiner != null and not _join_logged and (multiplayer.is_server() or s.phase != TagRound.Phase.IDLE):
+	if _joiner != null and not _join_logged:
 		_join_logged = true
 		_lines.append("TAGJOIN %d %d %d %d %d %d" % [tick, s.phase, s.freeze_from_tick, s.freeze_until_tick, _joiner.frozen_from_tick, _joiner.frozen_until_tick])
 	if tick % TAG_LOG_EVERY == 0:
