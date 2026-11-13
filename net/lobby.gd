@@ -321,6 +321,10 @@ func _on_peer_connected(id: int) -> void:
 	_broadcast()
 	# Its handshake may have said IN_MATCH / ENDING (so it loaded a Match) and the lobby came back
 	# while it was still getting ready: it missed that back_to_lobby. (No Match: a no-op there.)
+	# Sent to every LOBBY-arriving joiner, not just ones that actually went stale: Main's handler
+	# is idempotent, but a future listener must be too, since there's no way to tell from here.
+	# Residual gap (rare, self-correcting): if the host starts a new match before this fires, the
+	# joiner keeps the dead match's Match until the next real back_to_lobby broadcast.
 	if phase == Phase.LOBBY:
 		_ev_back_to_lobby.rpc_id(id)
 
