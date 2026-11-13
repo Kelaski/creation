@@ -22,6 +22,8 @@ signal failed(reason: String)
 signal handshake(phase: int, settings: Dictionary)
 ## Joiner: we were turned away or kicked (with the host's reason), or lost the host.
 signal disconnected(reason: String)
+## Host: a joiner's clock has synced (NetworkTime.after_client_sync); see is_synced().
+signal peer_synced(id: int)
 
 const DEFAULT_PORT: int = 27205
 const MAX_CLIENTS: int = 9  ## 10 players including the host
@@ -56,6 +58,7 @@ var auto_finish: bool = true
 ## Host: the name each joiner gave in its handshake, by peer id.
 var peer_names: Dictionary[int, String] = {}
 
+var _synced: Dictionary[int, bool] = {}  ## host: joiners whose clocks have synced, this session
 var _greeted: Dictionary[int, bool] = {}  ## host: joiners that passed the version check
 var _turned_away: Dictionary[int, bool] = {}  ## host: joiners rejected, waiting to be dropped
 var _joining: bool = false  ## the last start was join() (the joiner handlers below stay connected)
@@ -64,6 +67,23 @@ var _awaiting_finish: bool = false  ## joiner: handshake received, finish_join()
 var _left: bool = true  ## joiner: disconnected already emitted for this join
 var _address: String = ""  ## joiner: where this join went, for the failure message
 var _port: int = 0
+
+
+func _ready() -> void:
+	# Recorded here for the whole session: a joiner's clock syncs while the host may still be in
+	# the lobby, before any map exists to hear it.
+	NetworkTime.after_client_sync.connect(_on_client_synced)
+
+
+## Host: whether peer `id`'s clock has synced (the host's own always has). Only the host records
+## syncs, so elsewhere this is false for other peers.
+func is_synced(id: int) -> bool:
+	return id == 1 or _synced.has(id)
+
+
+func _on_client_synced(id: int) -> void:
+	_synced[id] = true
+	peer_synced.emit(id)
 
 
 ## Hosts or joins from the command line. Returns "host" or "join".
@@ -90,6 +110,7 @@ func host(port: int) -> Error:
 		return err
 	_joining = false
 	peer_names.clear()
+	_synced.clear()
 	_greeted.clear()
 	_turned_away.clear()
 	var mp := _scene_multiplayer()
@@ -206,6 +227,7 @@ func _drop(id: int) -> void:
 ## Host: a joiner left or never got through.
 func _forget(id: int) -> void:
 	peer_names.erase(id)
+	_synced.erase(id)
 	_greeted.erase(id)
 	_turned_away.erase(id)
 

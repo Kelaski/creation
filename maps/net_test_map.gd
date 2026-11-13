@@ -1,10 +1,20 @@
 class_name NetTestMap
 extends Node3D
-## The test arena as a networked match: hosts or joins from the command line (see NetSession),
-## and the host spawns a player for itself and each peer that joins. The MultiplayerSpawner's
-## spawn function runs on every peer with the same data, so authority and abilities are set the
-## same everywhere: the host controls each Player, its owner controls its PlayerInput.
+## The test arena as a networked match. The MultiplayerSpawner's spawn function runs on every peer
+## with the same data, so authority and abilities are set the same everywhere: the host controls
+## each Player, its owner controls its PlayerInput.
 ##
+## Two ways to start it:
+##
+## Configured (the game): Main calls configure(settings, roster) with the Lobby's settings and
+## roster before the map enters the tree. Hosting and joining are Main's job. The mode and kill
+## target come from the settings, each player's weapon and abilities from their roster entry. The
+## host spawns a player once they are in the match (roster in_match) and their clock has synced
+## (NetSession.is_synced), checks again on Lobby.changed (a mid-match Join) and NetSession.peer_synced,
+## and despawns one whose in_match turns false. The match's end goes to Lobby.end_match.
+##
+## Unconfigured (opened from the editor, the headless checks): hosts or joins from the command line
+## (see NetSession), and the host spawns a player for itself and each peer that joins.
 ## Abilities for this test: set Test Active / Test Passive on this node in the Inspector, or
 ## override on the command line (after `--`) with --active=<name> --passive=<name>, where
 ## <name> is a file in abilities/active/ or abilities/passive/ (e.g. grapple, double_jump).
@@ -31,6 +41,9 @@ const WORLD_WAIT_FRAMES: int = 30
 @export var test_passive: Ability
 @export var test_weapon: String = "ar"
 
+## The Lobby to follow when configured; the autoload when unset (tests inject their own).
+var lobby: Node
+
 @onready var _players: Node3D = $Players
 @onready var _spawner: MultiplayerSpawner = $MultiplayerSpawner
 @onready var _hud: PlayerHud = $PlayerHud
@@ -39,22 +52,59 @@ const WORLD_WAIT_FRAMES: int = 30
 
 var _ffa: FfaRules = FfaRules.new()
 var _rules: MatchRules = _ffa
-var _tag_wanted: bool = false  ## --mode=tag (it only counts on the host)
+var _tag_wanted: bool = false  ## --mode=tag, or a configured tag match (it only counts on the host)
 var _starting: bool = false  ## host: waiting for the arena before tag mode starts
-var _waiting: Array[int] = []  ## host: peers whose clocks synced meanwhile
+var _waiting: Array[int] = []  ## host, flag path: peers whose clocks synced meanwhile
+var _configured: bool = false  ## configure() was called
+var _roster: Dictionary[int, Dictionary] = {}  ## configured: the lobby's roster
+var _joining: Dictionary[int, bool] = {}  ## host, configured: spawns waiting for a tag round's start
+
+
+## Main, before the map enters the tree: the lobby's settings ({mode, kill_target, ...}) and roster
+## (peer id -> {name, weapon, active, passive, in_match, ...}).
+func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> void:
+	_configured = true
+	_roster = roster
+	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
+	_ffa.kill_target = settings.get("kill_target", 0) as int
+
+
+func is_configured() -> bool:
+	return _configured
+
+
+## --mode=tag was given (or a configured tag match).
+func tag_wanted() -> bool:
+	return _tag_wanted
+
+
+## The name to show for player `id`: their lobby name, else "Player <id>".
+func display_name(id: int) -> String:
+	return PlayerNames.display_name(id, lobby)
 
 
 func _ready() -> void:
-	_read_ability_args()
-	_combat.rules = _rules
 	_spawner.spawn_function = _spawn_player
 	player_spawned.connect(_on_player_spawned)
+	if _configured:
+		if lobby == null:
+			lobby = get_node_or_null(^"/root/Lobby")
+		_tag_match.auto_restart = false  # the match ends once; the lobby takes over
+		if _tag_wanted and not multiplayer.is_server():
+			_use_tag_rules()
+		_combat.rules = _rules
+		if multiplayer.is_server():
+			_host_configured()
+		return
+	read_args(OS.get_cmdline_user_args())
+	_combat.rules = _rules
 	NetSession.hosted.connect(_on_hosted)
 	NetSession.start_from_args()
 
 
-func _read_ability_args() -> void:
-	for arg: String in OS.get_cmdline_user_args():
+## The flag path's command line (after `--`).
+func read_args(args: PackedStringArray) -> void:
+	for arg: String in args:
 		if arg.begins_with("--active="):
 			test_active = _load_ability("active", arg.substr(9))
 		elif arg.begins_with("--passive="):
@@ -81,6 +131,68 @@ func _load_ability(kind: String, ability_name: String) -> Ability:
 	return load(path) as Ability
 
 
+# ---- Host, configured
+
+func _host_configured() -> void:
+	multiplayer.peer_disconnected.connect(_on_peer_left)
+	if _tag_wanted:
+		_starting = true
+		await _start_tag()
+		_starting = false
+	_rules.match_over.connect(_on_match_over)
+	if lobby != null:
+		lobby.connect("changed", _on_lobby_changed)
+	NetSession.peer_synced.connect(_on_peer_synced)
+	_sync_players()
+
+
+func _on_lobby_changed() -> void:
+	if lobby != null:
+		_roster = lobby.get("roster")
+	_sync_players()
+
+
+func _on_peer_synced(_id: int) -> void:
+	_sync_players()
+
+
+## Host, configured: whether `id` should have a player now.
+func _wanted(id: int) -> bool:
+	return _roster.get(id, {}).get("in_match", false) == true and NetSession.is_synced(id)
+
+
+## Host, configured: spawns everyone wanted who has no player, despawns players no longer wanted.
+func _sync_players() -> void:
+	if _starting or not is_inside_tree():
+		return
+	for id: int in _roster:
+		if _wanted(id) and not _joining.has(id) and _players.get_node_or_null(str(id)) == null:
+			if id == 1:
+				_spawner.spawn(_spawn_data(1))
+			else:
+				_join(id)
+	for p: Node in _players.get_children():
+		if not _wanted(p.name.to_int()):
+			_despawn(p.name.to_int())
+
+
+## Host: removes `id`'s player. Taking it out of the spawn path despawns it on every peer.
+func _despawn(id: int) -> void:
+	var p: Node = _players.get_node_or_null(str(id))
+	if p != null:
+		_players.remove_child(p)
+		p.queue_free()
+
+
+## Free-for-all: the winner's name. Tag: the winning team.
+func _on_match_over(winner: int) -> void:
+	var text: String = "%s team wins" % TagMatch.team_name(winner) if _rules is TagRules else "%s wins" % display_name(winner)
+	if lobby != null:
+		lobby.call("end_match", text)
+
+
+# ---- Host, flag path
+
 func _on_hosted() -> void:
 	# Spawn a joining player once their clock is synced and ticking (not on connect): a player
 	# spawned earlier starts predicting on an unsynced clock and is corrected once it syncs.
@@ -97,6 +209,15 @@ func _on_hosted() -> void:
 	_waiting.clear()
 
 
+func _on_client_synced(id: int) -> void:
+	if _starting:
+		_waiting.append(id)
+	else:
+		_join(id)
+
+
+# ---- Host, both
+
 ## Host: starts the tag match once the arena's collision is in the physics world (the match
 ## picks zones by line of sight and spawn points by the floor under them), and makes its rules
 ## Combat's. If no round can be played here, free-for-all stays.
@@ -109,19 +230,12 @@ func _start_tag() -> void:
 	if _tag_match.active:
 		_use_tag_rules()
 	else:
-		push_error("NetTestMap: --mode=tag, but no tag round can be played on this map; playing free-for-all")
+		push_error("NetTestMap: tag mode, but no tag round can be played on this map; playing free-for-all")
 
 
 func _use_tag_rules() -> void:
 	_rules = _tag_match.rules
 	_combat.rules = _rules
-
-
-func _on_client_synced(id: int) -> void:
-	if _starting:
-		_waiting.append(id)
-	else:
-		_join(id)
 
 
 ## Host: a joiner's game gets the tag state first, then their player. If a tag round has been
@@ -130,40 +244,62 @@ func _on_client_synced(id: int) -> void:
 func _join(id: int) -> void:
 	var from: int = _tag_match.pending_round_tick()  # -1 unless a tag round is about to start
 	if from >= 0:
+		_joining[id] = true
 		while (await NetworkTime.after_tick)[1] < from:
 			pass
-		if not id in multiplayer.get_peers():
-			return  # left meanwhile
+		_joining.erase(id)
+		if not _still_wanted(id):
+			return  # left (or was taken out of the match) meanwhile
 	_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
 	_spawner.spawn(_spawn_data(id))
 
 
+func _still_wanted(id: int) -> bool:
+	if _configured:
+		return _wanted(id) and _players.get_node_or_null(str(id)) == null
+	return id in multiplayer.get_peers()
+
+
 ## What every peer needs to build the same player: its id, team, where it starts, the mode, and
-## the host's ability and weapon choice. The team is worked out here on the host (free-for-all:
-## join order; tag: the smaller team), so every peer agrees. The place is the rules' spawn point
-## if they pick one (tag: near the player's team), else the test's fixed spots.
+## its weapon and abilities (configured: from its roster entry; flag path: the host's choice). The
+## team is worked out here on the host (free-for-all: join order; tag: the smaller team), so every
+## peer agrees. The place is the rules' spawn point if they pick one (tag: near the player's
+## team), else the test's fixed spots.
 func _spawn_data(id: int) -> Dictionary:
 	var team: int = _rules.assign_team(id)
 	var at: Variant = _rules.spawn_point(id)
 	if not at is Vector3:
 		at = HOST_SPAWN if id == 1 else PLAYER_SPAWN
+	var active: String = test_active.resource_path if test_active else ""
+	var passive: String = test_passive.resource_path if test_passive else ""
+	var weapon: String = test_weapon
+	if _configured:
+		var e: Dictionary = _roster.get(id, {})
+		weapon = str(e.get("weapon", test_weapon))
+		active = _ability_path(Loadout.ACTIVE_DIR, str(e.get("active", "")))
+		passive = _ability_path(Loadout.PASSIVE_DIR, str(e.get("passive", "")))
 	return {
 		"id": id,
-		"active": test_active.resource_path if test_active else "",
-		"passive": test_passive.resource_path if test_passive else "",
-		"weapon": test_weapon,
+		"active": active,
+		"passive": passive,
+		"weapon": weapon,
 		"team": team,
 		"pos": at,
 		"mode": MODE_TAG if _rules is TagRules else MODE_FFA,
 	}
 
 
+## A roster ability id as the path spawn data carries ("" for none).
+func _ability_path(dir: String, ability_id: String) -> String:
+	return "" if ability_id == "" else "%s%s.tres" % [dir, ability_id]
+
+
 func _on_peer_left(id: int) -> void:
 	_waiting.erase(id)
-	var p: Node = _players.get_node_or_null(str(id))
-	if p != null:
-		p.queue_free()
+	_despawn(id)
 
+
+# ---- Every game
 
 func _spawn_player(data: Variant) -> Node:
 	var d: Dictionary = data as Dictionary

@@ -8,8 +8,7 @@ extends Control
 ## clock is the same on every game. The marker follows the runner's Player as this game
 ## displays it while the tag is carried (the state's tag_pos is only kept up on the host then).
 
-## Team names and colours by team index. Placeholders until the game has real team names.
-const TEAM_NAMES: Array[String] = ["Red", "Blue"]
+## Team colours by team index (the names are TagMatch.TEAM_NAMES).
 const TEAM_COLORS: Array[Color] = [Color(0.92, 0.28, 0.22), Color(0.28, 0.52, 0.95)]
 ## The marker floats this far above the tag lying on the ground (m)...
 const MARKER_LIFT: float = 1.4
@@ -118,7 +117,7 @@ func _phase_text(s: TagRound, t: int, rate: int) -> String:
 
 
 func _team_name(team: int) -> String:
-	return TEAM_NAMES[team] if team >= 0 and team < TEAM_NAMES.size() else "Nobody"
+	return TagMatch.team_name(team)
 
 
 func _on_state_changed() -> void:
@@ -129,7 +128,7 @@ func _on_announced(kind: TagRound.Announce, a: int, _b: int) -> void:
 	var text: String = ""
 	match kind:
 		TagRound.Announce.PICKUP:
-			text = "Player %d has the Tag" % a
+			text = "%s has the Tag" % PlayerNames.display_name(a)
 		TagRound.Announce.DROP:
 			text = "The Tag was dropped"
 		TagRound.Announce.RUNNER_KILL:

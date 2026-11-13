@@ -21,6 +21,9 @@ signal state_changed
 signal announced(kind: TagRound.Announce, a: int, b: int)
 
 const TUNING_PATH: String = "res://modes/tag/tag_tuning.tres"
+## Team names by team index (TagHud and the map's result text read them). Placeholders until the
+## game has real team names.
+const TEAM_NAMES: Array[String] = ["Red", "Blue"]
 
 ## Tag mode's numbers. Left empty: tag_tuning.tres.
 @export var tuning: TagTuning
@@ -69,6 +72,11 @@ func _ready() -> void:
 		combat.registered.connect(_on_registered)
 		if combat.get_parent() == get_parent() and get_index() < combat.get_index():
 			push_error("TagMatch: it must come after Combat in the scene (it has to tick after Combat does)")
+
+
+## A team's name ("Nobody" for no team).
+static func team_name(team: int) -> String:
+	return TEAM_NAMES[team] if team >= 0 and team < TEAM_NAMES.size() else "Nobody"
 
 
 ## Host: starts the match with round 1. If the map has no round to play (fewer than two zones,

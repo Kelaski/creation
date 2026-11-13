@@ -1,0 +1,154 @@
+extends Node
+## The map set up by the lobby, on an offline host: configure() gives each player their own
+## loadout, spawns wait for in_match and a synced clock (a mid-match Join spawns, a player out of
+## the match despawns), the mode and kill target come from the settings, and the match's end goes
+## to Lobby.end_match. Uses its own Lobby (not the autoload), injected into the map. Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/match_flow_check.tscn
+
+const MAP_SCENE: PackedScene = preload("res://maps/net_test.tscn")
+const LOBBY_SCRIPT: GDScript = preload("res://net/lobby.gd")
+const CFG: String = "user://match_flow_check.cfg"
+const GRAPPLE: String = "res://abilities/active/grapple.tres"
+const JUGGERNAUT: String = "res://abilities/passive/juggernaut.tres"
+const UNSYNCED_ID: int = 40  ## a peer whose clock hasn't synced yet
+
+var _failed: int = 0
+var _lobby: Node
+var _over: Array[String] = []  ## the lobby's match_over texts
+
+
+func _ready() -> void:
+	get_tree().create_timer(60.0).timeout.connect(func() -> void:
+		print("TEST FAIL: timed out")
+		get_tree().quit(1))
+	DirAccess.remove_absolute(CFG)
+	_an_unconfigured_map_reads_the_flags()
+	_lobby = Node.new()
+	_lobby.set_script(LOBBY_SCRIPT)
+	_lobby.name = "TestLobby"
+	_lobby.set("config_path", CFG)
+	_lobby.set("end_seconds", 1000.0)
+	add_child(_lobby)
+	_lobby.connect("match_over", func(t: String) -> void: _over.append(t))
+	await _free_for_all()
+	await _tag()
+	DirAccess.remove_absolute(CFG)
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+func _entry(player_name: String, weapon: String, active: String, passive: String, in_match: bool) -> Dictionary:
+	return {"name": player_name, "weapon": weapon, "active": active, "passive": passive, "in_match": in_match, "ready": in_match}
+
+
+func _set_roster(r: Dictionary[int, Dictionary]) -> void:
+	var roster: Dictionary[int, Dictionary] = _lobby.get("roster")
+	roster.clear()
+	roster.merge(r)
+
+
+func _frames(n: int) -> void:
+	for i: int in n:
+		await get_tree().physics_frame
+
+
+func _player(map: NetTestMap, id: int) -> Player:
+	var n: Node = map.get_node(^"Players").get_node_or_null(str(id))
+	return n as Player if n != null and not n.is_queued_for_deletion() else null
+
+
+func _path(a: Ability) -> String:
+	return a.resource_path if a != null else ""
+
+
+func _an_unconfigured_map_reads_the_flags() -> void:
+	var m := MAP_SCENE.instantiate() as NetTestMap
+	m.read_args(PackedStringArray(["--mode=tag", "--weapon=sniper"]))
+	_check(not m.is_configured() and m.tag_wanted() and m.test_weapon == "sniper", "an unconfigured map still reads --mode=tag and --weapon")
+	m.free()
+
+
+func _free_for_all() -> void:
+	_set_roster({
+		1: _entry("Hosty", "sniper", "grapple", "", true),
+		2: _entry("Bob", "bat", "", "juggernaut", true),
+		3: _entry("Cat", "shotgun", "", "", false),
+		UNSYNCED_ID: _entry("Dee", "ar", "", "", true),
+	})
+	_lobby.set("phase", 2)  # Lobby.Phase.IN_MATCH
+	NetSession.call("_on_client_synced", 2)
+	NetSession.call("_on_client_synced", 3)
+	_check(NetSession.call("is_synced", 1) and NetSession.call("is_synced", 2) and not NetSession.call("is_synced", UNSYNCED_ID), "NetSession.is_synced: the host always, synced ids, not others")
+	var map := MAP_SCENE.instantiate() as NetTestMap
+	map.lobby = _lobby
+	map.configure({"mode": "ffa", "kill_target": 1, "privacy": 1}, _lobby.get("roster"))
+	add_child(map)
+	await _frames(5)
+	var h: Player = _player(map, 1)
+	var b: Player = _player(map, 2)
+	_check(h != null and b != null, "both in-match, synced players spawn")
+	if h != null and b != null:
+		var hs: AbilitySlots = h.get_node(^"AbilitySlots")
+		var bs: AbilitySlots = b.get_node(^"AbilitySlots")
+		_check(h.weapon.weapon_id == "sniper" and _path(hs.active) == GRAPPLE and hs.passive == null, "the host spawns with sniper / grapple / none (%s %s %s)" % [h.weapon.weapon_id, _path(hs.active), _path(hs.passive)])
+		_check(b.weapon.weapon_id == "bat" and bs.active == null and _path(bs.passive) == JUGGERNAUT, "the joiner spawns with bat / none / juggernaut (%s %s %s)" % [b.weapon.weapon_id, _path(bs.active), _path(bs.passive)])
+	_check(_player(map, 3) == null, "a roster entry not in the match isn't spawned")
+	_check(_player(map, UNSYNCED_ID) == null, "an in-match player whose clock hasn't synced isn't spawned")
+	NetSession.call("_on_client_synced", UNSYNCED_ID)
+	await _frames(3)
+	_check(_player(map, UNSYNCED_ID) != null, "they spawn once their clock syncs (peer_synced)")
+	var roster: Dictionary[int, Dictionary] = _lobby.get("roster")
+	roster[3]["in_match"] = true  # a mid-match Join
+	_lobby.emit_signal("changed")
+	await _frames(3)
+	var c: Player = _player(map, 3)
+	_check(c != null and c.weapon.weapon_id == "shotgun", "a mid-match Join spawns them with their loadout")
+	roster[3]["in_match"] = false
+	_lobby.emit_signal("changed")
+	await _frames(3)
+	_check(_player(map, 3) == null and map.get_node(^"Players").get_node_or_null(^"3") == null, "a player whose in_match turns false is despawned")
+	_check(map.display_name(2) == "Bob" and map.display_name(99) == "Player 99", "display_name: the roster name, else Player <id>")
+	_check(PlayerNames.display_name(2, _lobby) == "Bob" and PlayerNames.display_name(77, _lobby) == "Player 77", "PlayerNames.display_name reads the lobby's roster")
+	var combat: Combat = map.get_node(^"Combat")
+	_check(combat.rules is FfaRules and (combat.rules as FfaRules).kill_target == 1, "free-for-all: the rules get kill_target from the settings")
+	combat.rules.on_kill(1, 2)  # Bob kills the host: the kill target is 1
+	await _frames(2)
+	_check(_over == ["Bob wins"] and _lobby.get("phase") == 3, "one kill ends the match: Lobby.end_match(\"Bob wins\") (%s, phase %d)" % [_over, _lobby.get("phase")])
+	map.queue_free()
+	await _frames(3)
+	NetSession.call("_forget", 2)
+	NetSession.call("_forget", 3)
+	NetSession.call("_forget", UNSYNCED_ID)
+	_check(not NetSession.call("is_synced", 2), "NetSession forgets a peer's sync when it goes")
+
+
+func _tag() -> void:
+	_set_roster({1: _entry("Hosty", "ar", "", "", true)})
+	_lobby.set("phase", 2)
+	_over.clear()
+	var map := MAP_SCENE.instantiate() as NetTestMap
+	map.lobby = _lobby
+	map.configure({"mode": "tag", "kill_target": 20, "privacy": 1}, _lobby.get("roster"))
+	add_child(map)
+	var tm: TagMatch = map.get_node(^"TagMatch")
+	for i: int in 60:
+		if tm.active:
+			break
+		await get_tree().physics_frame
+	await _frames(3)
+	var combat: Combat = map.get_node(^"Combat")
+	_check(tm.active and not tm.auto_restart, "tag via configure: TagMatch active, auto_restart off (%s %s)" % [tm.active, tm.auto_restart])
+	_check(combat.rules is TagRules and combat.rules == tm.rules, "tag via configure: Combat uses the TagMatch's rules")
+	_check(_player(map, 1) != null, "tag via configure: the host spawns")
+	tm.rules.match_over.emit(1)
+	await _frames(2)
+	_check(_over == ["Blue team wins"], "tag: the match's end is Lobby.end_match(\"Blue team wins\") (%s)" % [_over])
+	_check(TagMatch.TEAM_NAMES == ["Red", "Blue"] and TagMatch.team_name(0) == "Red", "TagMatch has the team names")
+	map.queue_free()
+	await _frames(2)

@@ -1,7 +1,7 @@
 class_name KillFeed
 extends VBoxContainer
 ## "Killer [weapon] Victim" rows, newest at the bottom, at most MAX_ROWS, each fading after a while.
-## Names are "Player <id>" until there is a names system.
+## Names are the lobby's (PlayerNames), "Player <id>" without one.
 
 const MAX_ROWS: int = 5
 const ROW_LIFE: float = 6.0
@@ -22,11 +22,11 @@ func add_kill(killer: int, victim: int, weapon: String, head: bool) -> void:
 	row.add_theme_constant_override("outline_size", 6)
 	row.add_theme_color_override("font_outline_color", Color.BLACK)
 	row.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var who: String = "Player %d" % victim if killer == victim or killer <= 0 else "Player %d" % killer
+	var victim_name: String = PlayerNames.display_name(victim)
 	if killer == victim or killer <= 0:
-		row.text = "%s  [%s]" % [who, Weapons.display_name(weapon)]
+		row.text = "%s  [%s]" % [victim_name, Weapons.display_name(weapon)]
 	else:
-		row.text = "%s  [%s]%s  Player %d" % [who, Weapons.display_name(weapon), " (HS)" if head else "", victim]
+		row.text = "%s  [%s]%s  %s" % [PlayerNames.display_name(killer), Weapons.display_name(weapon), " (HS)" if head else "", victim_name]
 	if head:
 		row.modulate = head_color
 	row.set_meta(&"life", ROW_LIFE)
