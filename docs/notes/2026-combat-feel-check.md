@@ -103,3 +103,24 @@ overwritten by the next run); not investigated. Nothing was changed to chase the
 
 ## Result
 (Yours to fill in after the playtest.)
+
+# Tag mode feel check (2026-11-12)
+
+Launch (host, then joiner):
+- Host: `--path ~/Documents/creation res://maps/net_test.tscn -- --host --mode=tag --weapon=ar`
+- Joiner: `--path ~/Documents/creation res://maps/net_test.tscn -- --join=127.0.0.1` (the joiner gets tag mode from the host)
+
+What to try: countdown freeze (look, no move or fire), first pickup starts 2:00, runner death drops the tag, team +15 s / enemy +10 s,
+runner kill −5 s, overtime with the tag on the ground, round win → 6 s → next round, three wins → match reset, Hider fades the worn tag,
+mid-round join.
+
+## Automated results (feature/tag-mode, 7d9a64e)
+| Check | Result |
+|---|---|
+| Headless (18: the 16 above plus tag_spawns_check, tag_check) | all PASS |
+| Editor suite (adds tag_round) | 40 passed, 0 failed (on 48e3011) |
+| Net checks `lan`, `combat`, `tag` | PASS (`tag` passed 7/7 and 3/3 runs during development) |
+| Net checks `lag`, `combat-lag`, `dead-join` | PASS (one run each, on 33ac43e) |
+
+## Result
+User playtest 2026-11-12: feels good. No issues reported.
