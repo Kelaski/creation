@@ -9,15 +9,24 @@ const JOIN_PORT: int = 27421
 
 var _failed: int = 0
 var _main: Main
+var _host_pid: int = 0  ## the host process the ENet join test starts
 
 
 func _ready() -> void:
 	get_tree().create_timer(90.0).timeout.connect(func() -> void:
 		print("TEST FAIL: timed out")
-		get_tree().quit(1))
+		_quit(1))
 	await _run()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
-	get_tree().quit(0 if _failed == 0 else 1)
+	_quit(0 if _failed == 0 else 1)
+
+
+## The one way out: kills the host process (if one was started), then quits.
+func _quit(code: int) -> void:
+	if _host_pid > 0:
+		OS.kill(_host_pid)
+		_host_pid = 0
+	get_tree().quit(code)
 
 
 func _check(ok: bool, what: String) -> void:
@@ -147,14 +156,22 @@ func _run() -> void:
 	await get_tree().process_frame
 
 	# A real ENet join into a host process: the handshake completes and the lobby shows both
-	var pid: int = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--host", "--port=%d" % JOIN_PORT])
-	_check(pid > 0, "started a host process")
-	await get_tree().create_timer(4.0).timeout
-	_main.join_enet("127.0.0.1", JOIN_PORT)
-	await _until(func() -> bool: return Lobby.roster.size() == 2)
+	_host_pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--host", "--port=%d" % JOIN_PORT])
+	_check(_host_pid > 0, "started a host process")
+	if _host_pid <= 0:
+		_main.queue_free()
+		return
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while Lobby.roster.size() < 2 and Time.get_ticks_msec() < deadline:
+		_main.join_enet("127.0.0.1", JOIN_PORT)  # retried until the host process is up
+		var attempt: int = Time.get_ticks_msec()
+		while Lobby.roster.size() < 2 and Time.get_ticks_msec() - attempt < 1500 and not _main.current_screen() is MainMenu:
+			await get_tree().process_frame
+		if Lobby.roster.size() < 2:
+			_main.leave()
+			await get_tree().create_timer(0.3).timeout
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	_check(_main.current_screen() is LobbyRoom and Lobby.roster.size() == 2 and me.get("name") == "Player 2", "joined over ENet: lobby room with two players, we are Player 2 (%s)" % [me.get("name")])
 	_check(multiplayer.get_peers().has(1) and NetSession.get("_awaiting_finish") == false, "the handshake completed (connected to the host)")
 	_main.leave()
-	OS.kill(pid)
 	_main.queue_free()
