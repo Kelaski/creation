@@ -65,8 +65,10 @@ func _run() -> void:
 	_check(h.roster[jid]["weapon"] == "sniper" and h.roster[jid]["active"] == "grapple" and h.roster[jid]["passive"] == "juggernaut", "req_loadout: stored on the host")
 	_check(j.roster[jid]["weapon"] == "sniper" and j.roster[jid]["passive"] == "juggernaut", "req_loadout: replicated to the joiner")
 	j.req_loadout.rpc_id(1, "rocket", "", "")
+	j.req_loadout.rpc_id(1, "ar", "nope", "")
+	j.req_loadout.rpc_id(1, "ar", "", "nope")
 	await _frames(20)
-	_check(h.roster[jid]["weapon"] == "sniper", "req_loadout with an unknown weapon is ignored")
+	_check(h.roster[jid]["weapon"] == "sniper" and h.roster[jid]["active"] == "grapple", "req_loadout with an unknown weapon, active or passive is ignored")
 	h.req_loadout("shotgun", "", "")  # the host itself (sender 0)
 	await _until(func() -> bool: return j.roster[1]["weapon"] == "shotgun")
 	_check(h.roster[1]["weapon"] == "shotgun" and j.roster[1]["weapon"] == "shotgun", "req_loadout: the host's own works too")
@@ -127,24 +129,49 @@ func _run() -> void:
 	h.set("start_timeout", 0.5)
 	h.start_match()
 	await _until(func() -> bool: return h.get("phase") == 2)
-	await _until(func() -> bool: return j.roster[jid]["in_match"] == false and j.get("phase") == 0)
+	await _until(func() -> bool: return j.roster[jid]["in_match"] == false and j.get("phase") == 2)
 	_check(h.get("phase") == 2 and h.roster[1]["in_match"] and not h.roster[jid]["in_match"], "timeout: IN_MATCH, the joiner is out of the match")
-	_check(j.get("phase") == 0, "timeout: the joiner's screen shows LOBBY")
+	_check(j.get("phase") == 2 and not j.in_match() and j.my_screen() == 0, "timeout: the joiner's phase is IN_MATCH, it is not in the match, its screen is LOBBY")
+	j.req_loadout.rpc_id(1, "ar", "", "")  # in the match: ignored (this joiner is out, so use the host)
+	h.req_loadout("ar", "", "")
+	await _frames(20)
+	_check(h.roster[1]["weapon"] == "shotgun", "req_loadout while in_match is ignored")
 	j.req_join_match.rpc_id(1)
 	await _until(func() -> bool: return h.roster[jid]["in_match"])
 	await _until(func() -> bool: return j.get("phase") == 2)
 	_check(h.roster[jid]["in_match"] and j.get("phase") == 2, "mid-match req_join_match puts the joiner in the match")
 
+	# A joiner connecting mid-match sees the real phase after its first snapshot
+	var cb: Node = _branch("Client2")
+	var j2: Node = cb.get_node(^"Lobby")
+	cb.get_node(^"Session").join("127.0.0.1", PORT)
+	await _until(func() -> bool: return j2.roster.size() == 3)
+	_check(j2.get("phase") == 2 and not j2.in_match() and j2.my_screen() == 0, "mid-match joiner: phase IN_MATCH after its first snapshot, not in_match, screen LOBBY")
+	var j2id: int = j2.multiplayer.get_unique_id()
+
 	# Kick, which also removes the roster entry
 	var reasons: Array[String] = []
 	js.connect("disconnected", func(r: String) -> void: reasons.append(r))
 	h.kick(jid)
-	await _until(func() -> bool: return h.roster.size() == 1)
+	await _until(func() -> bool: return not h.roster.has(jid))
 	await _until(func() -> bool: return not reasons.is_empty())
-	_check(h.roster.size() == 1 and not h.roster.has(jid), "disconnect: the host's roster entry is gone")
+	_check(h.roster.size() == 2 and not h.roster.has(jid), "disconnect: the host's roster entry is gone")
 	_check(reasons == ["Kicked by the host"], "kick: the joiner is told why (got %s)" % [reasons])
 
-	for n: String in ["Host", "Client", "Fresh"]:
+	# A peer that never acks leaves during STARTING: the match begins at once, not at the timeout
+	h.end_match("done")
+	await _until(func() -> bool: return h.get("phase") == 0)
+	h.set("start_timeout", 8.0)
+	var before: int = h_started[0]
+	var t0: int = Time.get_ticks_msec()
+	h.start_match()
+	_check(h.get("phase") == 1, "leave during STARTING: waiting on the second peer")
+	h.kick(j2id)
+	await _until(func() -> bool: return h.get("phase") == 2)
+	var took: int = Time.get_ticks_msec() - t0
+	_check(h.get("phase") == 2 and h_started[0] == before + 1 and took < 3000, "leave during STARTING: IN_MATCH with match_started once, well before the timeout (%d ms)" % took)
+
+	for n: String in ["Host", "Client", "Client2", "Fresh"]:
 		var b: Node = get_node(NodePath(n))
 		var mp := b.multiplayer as SceneMultiplayer
 		if mp.multiplayer_peer != null:

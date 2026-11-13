@@ -6,8 +6,6 @@ extends Node
 ##
 ## Join flow: NetSession's handshake gives a joiner the host's phase and settings; once admitted
 ## the host adds its roster entry and sends everyone a snapshot.
-## On a client `phase` is what that client's screen should show: a snapshot saying STARTING or
-## IN_MATCH while this client is not in the match (never acked, or has not joined yet) reads LOBBY.
 
 enum Phase { LOBBY, STARTING, IN_MATCH, ENDING }
 
@@ -220,14 +218,21 @@ func _broadcast() -> void:
 	_ev_lobby.rpc(_snapshot())
 
 
-## Client: sets the displayed phase from the host's (see the header comment).
 func _apply_phase(host_phase: int) -> void:
-	var mine: Dictionary = roster.get(multiplayer.get_unique_id(), {})
-	var in_it: bool = mine.get("in_match", false)
-	if (host_phase == Phase.STARTING or host_phase == Phase.IN_MATCH) and not in_it:
-		phase = Phase.LOBBY
-	else:
-		phase = host_phase as Phase
+	phase = host_phase as Phase
+
+
+## Whether my own roster entry is in the match.
+func in_match() -> bool:
+	return roster.get(multiplayer.get_unique_id(), {}).get("in_match", false)
+
+
+## For screens: what this peer should be looking at. A peer not in the match sees the lobby
+## while the match starts or runs (phase is always the host's true phase).
+func my_screen() -> Phase:
+	if (phase == Phase.STARTING or phase == Phase.IN_MATCH) and not in_match():
+		return Phase.LOBBY
+	return phase
 
 
 func _check_all_ready() -> void:
