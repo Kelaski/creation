@@ -128,3 +128,8 @@ text = "Invite friends"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Leave"
+
+[node name="InviteNote" type="Label" parent="Margin/Box" unique_id=2137537284]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3

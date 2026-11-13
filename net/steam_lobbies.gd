@@ -81,8 +81,18 @@ func persona_name() -> String:
 func name_of(steam_id: int) -> String:
 	if not _ok or steam_id == 0:
 		return ""
-	var n: String = sanitize(Steam.getFriendPersonaName(steam_id))
-	return "" if n.is_valid_int() or n == "[unknown]" else n
+	return known_name(Steam.getFriendPersonaName(steam_id), steam_id)
+
+
+## Host: whether this Steam account is in our lobby (only members may play: the lobby enforces
+## Public / Friends only / Invite only and the player cap, a bare Steam connection doesn't).
+func is_member(steam_id: int) -> bool:
+	if not _ok or lobby_id == 0 or steam_id == 0:
+		return false
+	for i: int in Steam.getNumLobbyMembers(lobby_id):
+		if Steam.getLobbyMemberByIndex(lobby_id, i) == steam_id:
+			return true
+	return false
 
 
 ## Host: creates a lobby; created or failed follows.
@@ -92,7 +102,8 @@ func create(privacy: int, max_players: int = 10) -> void:
 		failed.emit.call_deferred(_error)
 		return
 	_hosting = true
-	Steam.createLobby(lobby_type(privacy), max_players)
+	_type = lobby_type(privacy)  # the lobby is made with it: the first mirror needn't set it again
+	Steam.createLobby(_type, max_players)
 
 
 ## Host: who can find and join the lobby (Lobby's privacy: 0 invite only, 1 friends, 2 public).
@@ -148,14 +159,21 @@ func leave() -> void:
 	lobby_id = 0
 
 
-## Steam's invite window for our lobby (needs the Steam overlay).
-func invite_overlay() -> void:
-	if not _ok or lobby_id == 0:
-		return
-	if not Steam.isOverlayEnabled():
-		push_warning("The Steam overlay is off: can't open the invite window")
-		return
+## Steam's invite window for our lobby. False when it can't open (no Steam, no lobby, or the
+## overlay is off, as for a game Steam didn't launch).
+func invite_overlay() -> bool:
+	if not _ok or lobby_id == 0 or not Steam.isOverlayEnabled():
+		return false
 	Steam.activateGameOverlayInviteDialog(lobby_id)
+	return true
+
+
+## A persona name as Steam gave it, sanitized; "" when Steam doesn't know it yet (empty,
+## "[unknown]", or the account id itself). Other numeric names are real names.
+static func known_name(persona: String, steam_id: int) -> String:
+	if persona == "" or persona == "[unknown]" or persona == str(steam_id):
+		return ""
+	return sanitize(persona)
 
 
 ## The lobby Steam launched us to join (`+connect_lobby <id>`, from an invite or the friends
@@ -282,12 +300,12 @@ func _on_lobby_match_list(lobbies: Array) -> void:
 
 static func _enter_error(response: int) -> String:
 	match response:
-		2:
+		Steam.CHAT_ROOM_ENTER_RESPONSE_DOESNT_EXIST:
 			return "That lobby doesn't exist any more."
-		3:
+		Steam.CHAT_ROOM_ENTER_RESPONSE_NOT_ALLOWED:
 			return "You're not allowed into that lobby (it may be friends or invite only)."
-		4:
+		Steam.CHAT_ROOM_ENTER_RESPONSE_FULL:
 			return "The lobby is full."
-		6:
+		Steam.CHAT_ROOM_ENTER_RESPONSE_BANNED:
 			return "You're banned from that lobby."
 	return "Couldn't join the lobby (Steam error %d)." % response

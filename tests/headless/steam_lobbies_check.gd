@@ -63,3 +63,34 @@ func _run() -> void:
 	_check(s.error() == NOT_RUNNING, "error() is the not-running message (%s)" % s.error())
 	_check(s.persona_name() == "" and s.name_of(76561197960287930) == "", "names are empty without Steam")
 	_check(NetSession.steam != null and not NetSession.steam.available() and not NetSession.is_steam(), "NetSession's SteamLobbies is unavailable headless")
+	_check(not s.is_member(76561197960287930), "is_member is false without Steam")
+	_check(s.invite_overlay() == false, "invite_overlay() is false without Steam")
+
+	# Steam's answer for a name it doesn't know yet
+	_check(SteamLobbies.known_name("Bob", 42) == "Bob", "known_name keeps a real name")
+	_check(SteamLobbies.known_name("1234", 42) == "1234", "known_name keeps a numeric persona")
+	_check(SteamLobbies.known_name("42", 42) == "", "known_name: the id itself is unknown")
+	_check(SteamLobbies.known_name("[unknown]", 42) == "" and SteamLobbies.known_name("", 42) == "", "known_name: [unknown] and empty are unknown")
+	_check(SteamLobbies.known_name(" B\u0001ob ", 42) == "Bob", "known_name sanitizes")
+
+	# Lobby enter errors by GodotSteam's names
+	_check(SteamLobbies._enter_error(Steam.CHAT_ROOM_ENTER_RESPONSE_FULL) == "The lobby is full.", "enter error FULL")
+	_check(SteamLobbies._enter_error(Steam.CHAT_ROOM_ENTER_RESPONSE_DOESNT_EXIST) == "That lobby doesn't exist any more.", "enter error DOESNT_EXIST")
+	_check(SteamLobbies._enter_error(Steam.CHAT_ROOM_ENTER_RESPONSE_NOT_ALLOWED).begins_with("You're not allowed"), "enter error NOT_ALLOWED")
+	_check(SteamLobbies._enter_error(Steam.CHAT_ROOM_ENTER_RESPONSE_BANNED) == "You're banned from that lobby.", "enter error BANNED")
+
+	# The browser: a full lobby can't be joined
+	var browser := (load("res://ui/main/browser.tscn") as PackedScene).instantiate() as BrowserScreen
+	add_child(browser)
+	var found: Array[Dictionary] = [
+		{"id": 1, "name": "Open", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 3, "max": 10},
+		{"id": 2, "name": "Full", "version": GameVersion.CURRENT, "mode": "tag", "status": "In lobby", "players": 10, "max": 10},
+	]
+	browser.show_lobbies(found)
+	var joins: Array[Button] = []
+	for row: Node in browser.get_node(^"%Lobbies").get_children():
+		if row.is_queued_for_deletion():
+			continue
+		joins.append(row.get_child(row.get_child_count() - 1) as Button)
+	_check(joins.size() == 2 and not joins[0].disabled and joins[1].disabled and joins[1].tooltip_text != "", "browser: Join is disabled (with a tooltip) for a full lobby")
+	browser.queue_free()

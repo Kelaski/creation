@@ -81,6 +81,7 @@ func show_end_screen(text: String) -> void:
 
 ## Hosts a lobby over ENet (the flags, the net check). The lobby opens on NetSession.hosted.
 func host_enet(port: int) -> void:
+	_drop_connection()
 	NetSession.host(port)
 
 

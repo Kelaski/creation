@@ -37,6 +37,10 @@ const AUTH_TIMEOUT: float = 15.0
 const DROP_FALLBACK_S: float = 0.5
 const MAX_NAME_LENGTH: int = 32
 const LOST_HOST: String = "Lost connection to the host"
+const LOBBY_FULL: String = "The lobby is full."
+const NOT_A_MEMBER: String = "Join the host's lobby to play."
+## A reason from the host (reject, kick) is shown to the player: sanitized, at most this long.
+const MAX_REASON_LENGTH: int = 120
 ## ENet's packet throttle, set on every connection: interval (ms), acceleration, deceleration.
 ## Deceleration 0 turns the throttle-down off. With ENet's default (2), ordinary RTT jitter on a
 ## busy machine just after a join looked like congestion: the throttle fell to 2-8 of 32 for a
@@ -59,6 +63,8 @@ var game_version: String = GameVersion.CURRENT
 var auto_finish: bool = true
 ## Host: the name each joiner gave in its handshake, by peer id.
 var peer_names: Dictionary[int, String] = {}
+## Host: joiners admitted at most (the handshake turns the next one away). Tests lower it.
+var max_clients: int = MAX_CLIENTS
 ## Steam: lobbies, names, invites. Unavailable headless or without Steam running.
 var steam: SteamLobbies = SteamLobbies.new()
 
@@ -298,6 +304,15 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		if str(d["version"]) != GameVersion.CURRENT:
 			_turn_away(id, "Different game version (host has %s)" % GameVersion.CURRENT)
 			return
+		# Joiners in the room plus those past this check and still loading count against the cap.
+		if multiplayer.get_peers().size() + _greeted.size() >= max_clients:
+			_turn_away(id, LOBBY_FULL)
+			return
+		# Anyone who knows our Steam id can connect to the Steam peer; only lobby members (who got
+		# past its privacy and member limit) may play.
+		if _steam_transport and not _is_lobby_member(id):
+			_turn_away(id, NOT_A_MEMBER)
+			return
 		peer_names[id] = _steam_name(id, str(d.get("name", ""))) if _steam_transport \
 				else str(d.get("name", "")).left(MAX_NAME_LENGTH)
 		_greeted[id] = true
@@ -308,6 +323,12 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		_scene_multiplayer().complete_auth(id)
 	else:
 		_turn_away(id, "Bad handshake")
+
+
+## Host, Steam: whether peer `id`'s Steam account is in our Steam lobby.
+func _is_lobby_member(id: int) -> bool:
+	var peer := multiplayer.multiplayer_peer as SteamMultiplayerPeer
+	return peer != null and steam.is_member(peer.get_steam_id_for_peer_id(id))
 
 
 ## Host, Steam: a joiner's name is their Steam name as Steam tells us (sanitized). The name they
@@ -391,7 +412,8 @@ func _leave(reason: String, from_host: bool = false) -> void:
 	if _left:
 		return
 	_left = true
-	disconnected.emit(reason)
+	# The host's words are untrusted text; ours (LOST_HOST) go out as they are.
+	disconnected.emit(SteamLobbies.sanitize(reason, MAX_REASON_LENGTH) if from_host else reason)
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if from_host and peer != null:
 		peer.close.call_deferred()

@@ -182,7 +182,10 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	roster.clear()
 	var r: Dictionary = snapshot.get("roster", {})
 	for id: int in r:
-		roster[id] = r[id] as Dictionary
+		var e: Dictionary = r[id] as Dictionary
+		# Names are shown as they come: the host's word for them is untrusted text.
+		e["name"] = SteamLobbies.sanitize(str(e.get("name", "")), SteamLobbies.MAX_NAME)
+		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = snapshot.get("result", "") as String
 	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)

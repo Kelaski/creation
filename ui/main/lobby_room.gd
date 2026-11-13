@@ -5,6 +5,8 @@ extends Control
 
 signal leave_pressed
 
+const INVITE_FALLBACK: String = "Steam overlay is off: invite from your Steam friends list."
+
 @onready var _players: VBoxContainer = %Players
 @onready var _host_settings: VBoxContainer = %HostSettings
 @onready var _ffa: Button = %Ffa
@@ -17,6 +19,7 @@ signal leave_pressed
 @onready var _join_match: Button = %JoinMatch
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
+@onready var _invite_note: Label = %InviteNote
 
 
 func _ready() -> void:
@@ -40,7 +43,8 @@ func _ready() -> void:
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
 	_invite.visible = NetSession.is_steam()  # Steam's invite window; nothing to invite to over ENet
-	_invite.pressed.connect(NetSession.steam.invite_overlay)
+	_invite.pressed.connect(_on_invite_pressed)
+	_invite_note.text = ""
 	Lobby.changed.connect(refresh)
 	refresh()
 
@@ -125,6 +129,12 @@ func _on_loadout_changed(weapon: String, active: String, passive: String) -> voi
 
 func _on_start_pressed() -> void:
 	Lobby.start_match()
+
+
+## Steam's invite window, or (overlay off, e.g. a game Steam didn't launch) how to invite instead.
+func _on_invite_pressed() -> void:
+	if not NetSession.steam.invite_overlay():
+		_invite_note.text = INVITE_FALLBACK
 
 
 func _on_join_match_pressed() -> void:

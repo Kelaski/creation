@@ -66,6 +66,8 @@ func _run() -> void:
 	_check(_main.current_screen() is LobbyRoom, "host_init shows the lobby room")
 	var room := _main.current_screen() as LobbyRoom
 	_check(room.row_count() == 1, "the lobby room has one player row (%d)" % room.row_count())
+	room._on_invite_pressed()  # no Steam overlay here
+	_check((room.get_node(^"%InviteNote") as Label).text == "Steam overlay is off: invite from your Steam friends list.", "Invite with the overlay off says how to invite instead")
 
 	var picker: LoadoutPicker = room.picker()
 	var weapons: Array[Button] = picker.buttons("weapon")

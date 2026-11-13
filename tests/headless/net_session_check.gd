@@ -22,6 +22,8 @@ const PORT_G: int = 27317
 const PORT_H: int = 27318
 const PORT_I: int = 27319
 const PORT_J: int = 27320
+const PORT_K: int = 27321
+const PORT_L: int = 27322
 const LONG_NAME: String = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMN"  # 50 characters
 const TIMEOUT_MS: int = 5000
 const HOLD_FRAMES: int = 30
@@ -40,6 +42,8 @@ func _ready() -> void:
 	await _kick_during_handshake()
 	await _reject_closes_joiner()
 	await _repeated_phase_ignored()
+	await _lobby_full()
+	await _hostile_reason_sanitized()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL")
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -248,6 +252,48 @@ func _repeated_phase_ignored() -> void:
 	_check(count[0] == 1, "repeated phase: handshake emitted once (got %d)" % count[0])
 	_check(host_mp.get_peers().size() == 1, "repeated phase: the joiner still got in")
 	await _close(["HostJ", "ClientJ"])
+
+
+## A host with room for one joiner: the first gets in, the second is turned away with
+## "The lobby is full." and never admitted.
+func _lobby_full() -> void:
+	var host: Node = _branch("HostK").get_node(^"Session")
+	host.set("max_clients", 1)
+	var first: Node = _branch("ClientK").get_node(^"Session")
+	var second: Node = _branch("ClientK2").get_node(^"Session")
+	var reasons: Array[String] = []
+	second.connect("disconnected", func(reason: String) -> void: reasons.append(reason))
+	host.host(PORT_K)
+	first.join("127.0.0.1", PORT_K)
+	await _until(func() -> bool: return host.multiplayer.get_peers().size() == 1)
+	_check(host.multiplayer.get_peers().size() == 1, "full: the first joiner gets in")
+	second.join("127.0.0.1", PORT_K)
+	await _until(func() -> bool: return not reasons.is_empty())
+	for i: int in 10:
+		await get_tree().process_frame
+	_check(reasons == ["The lobby is full."], "full: the extra joiner is told the lobby is full (got %s)" % [reasons])
+	_check(host.multiplayer.get_peers().size() == 1, "full: the host still has one peer (%d)" % host.multiplayer.get_peers().size())
+	await _close(["HostK", "ClientK", "ClientK2"])
+
+
+## A host's reject reason is untrusted text: the joiner sanitizes it (control and bidi characters
+## gone, at most 120 characters) before passing it on.
+func _hostile_reason_sanitized() -> void:
+	var hostile: String = "Bad\u0001\u202E\u200B\nhost " + "x".repeat(500)
+	_raw_host("HostL", PORT_L, [{"reject": hostile}])
+	var joiner: Node = _branch("ClientL").get_node(^"Session")
+	var reasons: Array[String] = []
+	joiner.connect("disconnected", func(reason: String) -> void: reasons.append(reason))
+	joiner.join("127.0.0.1", PORT_L)
+	await _until(func() -> bool: return not reasons.is_empty())
+	var got: String = reasons[0] if not reasons.is_empty() else ""
+	_check(got.begins_with("Bad host x") and got.length() <= 120, "hostile reject: sanitized and capped (%d chars: %s)" % [got.length(), got.left(20)])
+	var clean: bool = true
+	for i: int in got.length():
+		var c: int = got.unicode_at(i)
+		clean = clean and c >= 32 and not (c >= 0x200B and c <= 0x202E)
+	_check(clean, "hostile reject: no control, zero-width or bidi characters left")
+	await _close(["HostL", "ClientL"])
 
 
 ## A raw SceneMultiplayer host (no NetSession, no tuning) on `port`: to a version message it

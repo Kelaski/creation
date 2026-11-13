@@ -190,6 +190,12 @@ func _run() -> void:
 	var took: int = Time.get_ticks_msec() - t0
 	_check(h.get("phase") == 2 and h_started[0] == before + 1 and took < 3000, "leave during STARTING: IN_MATCH with match_started once, well before the timeout (%d ms)" % took)
 
+	# A snapshot is untrusted: a client sanitizes the roster names it applies
+	var hostile: String = "  Ev\u0001il\u202E\u200B " + "z".repeat(500)
+	j._apply_snapshot({"phase": 0, "settings": j.settings.duplicate(), "roster": {7: {"name": hostile, "weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}}, "result": ""})
+	var applied: String = str(j.roster.get(7, {}).get("name", ""))
+	_check(applied.begins_with("Evil z") and applied.length() <= 24, "snapshot: a hostile roster name is sanitized to <= 24 (%d: %s)" % [applied.length(), applied])
+
 	for n: String in ["Host", "Client", "Client2", "Client3", "Client4", "Fresh"]:
 		var b: Node = get_node(NodePath(n))
 		var mp := b.multiplayer as SceneMultiplayer

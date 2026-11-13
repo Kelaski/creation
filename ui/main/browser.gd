@@ -69,8 +69,12 @@ func show_lobbies(found: Array[Dictionary]) -> void:
 		row.add_child(info)
 		var join := Button.new()
 		join.text = "Join"
-		join.disabled = (e["version"] as String) != GameVersion.CURRENT
-		join.tooltip_text = "" if not join.disabled else "Different game version"
+		if (e["version"] as String) != GameVersion.CURRENT:
+			join.disabled = true
+			join.tooltip_text = "Different game version"
+		elif (e["players"] as int) >= (e["max"] as int):
+			join.disabled = true
+			join.tooltip_text = "The lobby is full"
 		join.pressed.connect(join_pressed.emit.bind(e["id"] as int))
 		row.add_child(join)
 		_list.add_child(row)
