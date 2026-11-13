@@ -25,10 +25,13 @@ signal disconnected(reason: String)
 
 const DEFAULT_PORT: int = 27205
 const MAX_CLIENTS: int = 9  ## 10 players including the host
-## Seconds either side waits for the handshake to finish before dropping the connection.
-const AUTH_TIMEOUT: float = 5.0
-## Frames the host waits after sending a reject before dropping the peer, so the reject arrives.
-const REJECT_FLUSH_FRAMES: int = 2
+## Seconds either side waits for the handshake to finish before dropping the connection. A
+## joiner finishes once its map is loaded, so a mid-match join's load must fit.
+const AUTH_TIMEOUT: float = 15.0
+## Non-ENet peers (Steam): seconds the host waits after a reject or kick before dropping the
+## peer, so the reason gets there. ENet waits for its reliable queue instead.
+const DROP_FALLBACK_S: float = 0.5
+const MAX_NAME_LENGTH: int = 32
 const LOST_HOST: String = "Lost connection to the host"
 ## ENet's packet throttle, set on every connection: interval (ms), acceleration, deceleration.
 ## Deceleration 0 turns the throttle-down off. With ENet's default (2), ordinary RTT jitter on a
@@ -56,8 +59,11 @@ var peer_names: Dictionary[int, String] = {}
 var _greeted: Dictionary[int, bool] = {}  ## host: joiners that passed the version check
 var _turned_away: Dictionary[int, bool] = {}  ## host: joiners rejected, waiting to be dropped
 var _joining: bool = false  ## the last start was join() (the joiner handlers below stay connected)
+var _got_phase: bool = false  ## joiner: this join's handshake reply arrived (later ones ignored)
 var _awaiting_finish: bool = false  ## joiner: handshake received, finish_join() not yet called
 var _left: bool = true  ## joiner: disconnected already emitted for this join
+var _address: String = ""  ## joiner: where this join went, for the failure message
+var _port: int = 0
 
 
 ## Hosts or joins from the command line. Returns "host" or "join".
@@ -104,17 +110,20 @@ func join(address: String, port: int) -> Error:
 		failed.emit("Couldn't join %s:%d (%s)" % [address, port, error_string(err)])
 		return err
 	_joining = true
+	_got_phase = false
 	_awaiting_finish = false
 	_left = false
+	_address = address
+	_port = port
 	var mp := _scene_multiplayer()
 	mp.auth_callback = _on_auth_joiner
 	mp.auth_timeout = AUTH_TIMEOUT
 	_connect_once(mp.peer_authenticating, _on_joiner_authenticating)
 	_connect_once(mp.peer_authentication_failed, _on_joiner_auth_failed)
 	_connect_once(mp.server_disconnected, _on_server_disconnected)
+	_connect_once(mp.connected_to_server, _on_connected)
+	_connect_once(mp.connection_failed, _on_connection_failed)
 	multiplayer.multiplayer_peer = peer
-	_connect_once(multiplayer.connected_to_server, _on_connected)
-	multiplayer.connection_failed.connect(func() -> void: failed.emit("Couldn't reach %s:%d" % [address, port]), CONNECT_ONE_SHOT)
 	return OK
 
 
@@ -128,20 +137,22 @@ func finish_join() -> void:
 	mp.complete_auth(1)
 
 
-## Host: drops a joiner, telling them why.
+## Host: drops a joiner, telling them why (one still in the handshake is turned away).
 func kick(id: int, reason: String) -> void:
-	if not multiplayer.is_server() or not id in multiplayer.get_peers():
+	if not multiplayer.is_server():
 		return
-	_rejected.rpc_id(id, reason)
-	await get_tree().process_frame  # the reliable RPC goes out before the disconnect
-	if id in multiplayer.get_peers():
-		_scene_multiplayer().disconnect_peer(id)
+	if id in _scene_multiplayer().get_authenticating_peers():
+		if not _turned_away.has(id):
+			_turn_away(id, reason)
+	elif id in multiplayer.get_peers():
+		_rejected.rpc_id(id, reason)
+		_drop(id)
 
 
 ## Joiner: the host kicked us.
 @rpc("authority", "call_remote", "reliable")
 func _rejected(reason: String) -> void:
-	_leave(reason)
+	_leave(reason, true)
 
 
 ## Host: a joiner's handshake message (hello or ready).
@@ -157,7 +168,7 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		if str(d["version"]) != GameVersion.CURRENT:
 			_turn_away(id, "Different game version (host has %s)" % GameVersion.CURRENT)
 			return
-		peer_names[id] = str(d.get("name", ""))
+		peer_names[id] = str(d.get("name", "")).left(MAX_NAME_LENGTH)
 		_greeted[id] = true
 		var reply: Array = phase_provider.call() if phase_provider.is_valid() else [0, {}]
 		_send_auth(id, {"phase": reply[0] as int, "settings": reply[1] as Dictionary})
@@ -168,23 +179,35 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		_turn_away(id, "Bad handshake")
 
 
-## Host: sends a reject, then drops the joiner once it has had time to go out.
+## Host: sends a reject, then drops the joiner once it has gone out.
 func _turn_away(id: int, reason: String) -> void:
 	_turned_away[id] = true
 	_greeted.erase(id)
 	_send_auth(id, {"reject": reason})
-	for i: int in REJECT_FLUSH_FRAMES:
-		await get_tree().process_frame
-	if _turned_away.has(id) and multiplayer.multiplayer_peer != null \
-			and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
-		_scene_multiplayer().disconnect_peer(id)
-	_turned_away.erase(id)
+	_drop(id)
+
+
+## Host: disconnects a peer after what was just sent to it reliably (a reject or the kick RPC)
+## gets there. ENet: disconnects once its reliable queue is delivered. Others (Steam): after
+## DROP_FALLBACK_S, unless the peer left meanwhile.
+func _drop(id: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet != null:
+		var p: ENetPacketPeer = enet.get_peer(id)
+		if p != null:
+			p.peer_disconnect_later()
+		return
+	var mp := _scene_multiplayer()
+	await get_tree().create_timer(DROP_FALLBACK_S).timeout
+	if id in mp.get_peers() or id in mp.get_authenticating_peers():
+		mp.disconnect_peer(id)
 
 
 ## Host: a joiner left or never got through.
 func _forget(id: int) -> void:
 	peer_names.erase(id)
 	_greeted.erase(id)
+	_turned_away.erase(id)
 
 
 ## Joiner: connected to the host, handshake starting; says who we are.
@@ -202,8 +225,9 @@ func _on_auth_joiner(_id: int, data: PackedByteArray) -> void:
 		return
 	var d: Dictionary = msg
 	if d.has("reject"):
-		_leave(str(d["reject"]))
-	elif d.has("phase"):
+		_leave(str(d["reject"]), true)
+	elif d.has("phase") and not _got_phase:
+		_got_phase = true
 		_awaiting_finish = true
 		handshake.emit(d["phase"] as int, d.get("settings", {}) as Dictionary)
 		if auto_finish:
@@ -220,13 +244,22 @@ func _on_server_disconnected() -> void:
 		_leave(LOST_HOST)
 
 
-## Joiner: emits disconnected once per join, with the first reason heard.
-func _leave(reason: String) -> void:
+## Joiner: emits disconnected once per join, with the first reason heard. When the host said why
+## (reject, kick), closes this end too rather than wait for the host to drop us.
+func _leave(reason: String, from_host: bool = false) -> void:
 	_awaiting_finish = false
 	if _left:
 		return
 	_left = true
 	disconnected.emit(reason)
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if from_host and peer != null:
+		peer.close.call_deferred()
+
+
+func _on_connection_failed() -> void:
+	if _joining:
+		failed.emit("Couldn't reach %s:%d" % [_address, _port])
 
 
 func _on_connected() -> void:

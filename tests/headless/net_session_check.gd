@@ -3,7 +3,8 @@ extends Node
 ##   godot --headless --path . res://tests/headless/net_session_check.tscn
 ## Handshake: the joiner sends its game version; the host rejects a different one, or replies
 ## with the lobby phase; the joiner is admitted (peer_connected) only once it calls finish_join().
-## Throttle: NetSession turns off ENet's packet-throttle deceleration on every connection, on the
+## Throttle: each case pairs NetSession with a raw SceneMultiplayer that does the bare handshake
+## and no tuning (ENet copies a throttle_configure to the other end). NetSession turns off ENet's packet-throttle deceleration on every connection, on the
 ## host (per joining peer) and on the joiner (its peer to the host). With ENet's default (2), RTT
 ## jitter on a loaded machine just after a join throttles unreliable packets for a whole 5 s epoch
 ## and drops most of netfox's inputs and states (Task 8d).
@@ -18,6 +19,10 @@ const PORT_D: int = 27314
 const PORT_E: int = 27315
 const PORT_F: int = 27316
 const PORT_G: int = 27317
+const PORT_H: int = 27318
+const PORT_I: int = 27319
+const PORT_J: int = 27320
+const LONG_NAME: String = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMN"  # 50 characters
 const TIMEOUT_MS: int = 5000
 const HOLD_FRAMES: int = 30
 
@@ -32,29 +37,36 @@ func _ready() -> void:
 	await _handshake_auto_finish()
 	await _handshake_version_mismatch()
 	await _kick()
+	await _kick_during_handshake()
+	await _reject_closes_joiner()
+	await _repeated_phase_ignored()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL")
 	get_tree().quit(0 if _failed == 0 else 1)
 
 
-## NetSession hosts and another joins. The host's peer for the joiner must not decelerate.
+## NetSession hosts; a raw SceneMultiplayer joins with the bare handshake and no tuning. The
+## host's peer for it must not decelerate (ENet copies a throttle_configure to the other end, so
+## the other side must not tune, or this passes with the host's tuning gone). Its name is capped.
 func _host_side() -> void:
 	var host: Node = _branch("HostA").get_node(^"Session")
-	var joiner: Node = _branch("ClientA").get_node(^"Session")
 	var err: int = host.host(PORT_A)
-	joiner.join("127.0.0.1", PORT_A)
+	_raw_joiner("ClientA", PORT_A, LONG_NAME)
 	var server := host.multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	var id: int = await _wait_for_peer(host)
 	_check(err == OK and id > 0, "host: a peer joined (err %d, id %d)" % [err, id])
 	if id > 0:
 		var dec: int = int(server.get_peer(id).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_DECELERATION))
 		_check(dec == 0, "host: throttle deceleration toward the joiner is 0 (got %d)" % dec)
+		var names: Dictionary = host.get("peer_names")
+		var got: String = str(names.get(id, ""))
+		_check(got == LONG_NAME.left(32), "host: the joiner's name is capped at 32 characters (got %d: %s)" % [got.length(), got])
 	await _close(["HostA", "ClientA"])
 
 
-## NetSession joins a NetSession host. The joiner's peer to the host must not decelerate.
+## A raw SceneMultiplayer hosts with the bare handshake and no tuning; NetSession joins. The
+## joiner's peer to the host must not decelerate.
 func _joiner_side() -> void:
-	var host: Node = _branch("HostB").get_node(^"Session")
-	host.host(PORT_B)
+	_raw_host("HostB", PORT_B, [{"phase": 0, "settings": {}}])
 	var session: Node = _branch("ClientB").get_node(^"Session")
 	var joined: Array[bool] = [false]
 	session.joined.connect(func() -> void: joined[0] = true)
@@ -124,6 +136,8 @@ func _handshake_auto_finish() -> void:
 	var joiner: Node = _branch("ClientE").get_node(^"Session")
 	_check(joiner.get("auto_finish") == true, "auto finish: on by default")
 	host.host(PORT_E)
+	var timeout: float = (host.multiplayer as SceneMultiplayer).auth_timeout
+	_check(is_equal_approx(timeout, 15.0), "auth timeout is 15 s (a mid-match joiner's map load fits; got %.1f)" % timeout)
 	joiner.join("127.0.0.1", PORT_E)
 	var id: int = await _wait_for_peer(host)
 	_check(id > 0, "auto finish: the host admits the joiner with no finish_join call")
@@ -173,6 +187,102 @@ func _kick() -> void:
 	await _close(["HostG", "ClientG"])
 
 
+## kick() on a joiner still in the handshake turns it away with the reason; it's never admitted.
+func _kick_during_handshake() -> void:
+	var host: Node = _branch("HostH").get_node(^"Session")
+	var joiner: Node = _branch("ClientH").get_node(^"Session")
+	joiner.set("auto_finish", false)
+	var connected: Array[int] = []
+	host.multiplayer.peer_connected.connect(func(id: int) -> void: connected.append(id))
+	var got: Array[bool] = [false]
+	if joiner.has_signal("handshake"):
+		joiner.connect("handshake", func(_p: int, _s: Dictionary) -> void: got[0] = true)
+	var reasons: Array[String] = []
+	if joiner.has_signal("disconnected"):
+		joiner.connect("disconnected", func(reason: String) -> void: reasons.append(reason))
+	host.host(PORT_H)
+	joiner.join("127.0.0.1", PORT_H)
+	await _until(func() -> bool: return got[0])
+	var mp := host.multiplayer as SceneMultiplayer
+	var pending: PackedInt32Array = mp.get_authenticating_peers()
+	_check(got[0] and pending.size() == 1, "kick mid-handshake: the joiner is waiting (pending %s)" % [pending])
+	if pending.size() == 1 and host.has_method("kick"):
+		host.call("kick", pending[0], "Kicked by the host")
+	await _until(func() -> bool: return not reasons.is_empty())
+	for i: int in 20:
+		await get_tree().process_frame
+	_check(reasons == ["Kicked by the host"], "kick mid-handshake: the joiner gets the reason once (got %s)" % [reasons])
+	_check(connected.is_empty() and mp.get_authenticating_peers().is_empty(), "kick mid-handshake: never admitted, and dropped (admitted %s)" % [connected])
+	await _close(["HostH", "ClientH"])
+
+
+## A host that rejects but never drops the joiner: the joiner closes its own connection.
+func _reject_closes_joiner() -> void:
+	_raw_host("HostI", PORT_I, [{"reject": "No room"}])
+	var joiner: Node = _branch("ClientI").get_node(^"Session")
+	var reasons: Array[String] = []
+	if joiner.has_signal("disconnected"):
+		joiner.connect("disconnected", func(reason: String) -> void: reasons.append(reason))
+	joiner.join("127.0.0.1", PORT_I)
+	var peer: MultiplayerPeer = joiner.multiplayer.multiplayer_peer
+	await _until(func() -> bool: return not reasons.is_empty())
+	for i: int in 5:
+		await get_tree().process_frame
+	_check(reasons == ["No room"], "reject: the joiner gets the host's reason (got %s)" % [reasons])
+	var status: int = peer.get_connection_status()
+	_check(status == MultiplayerPeer.CONNECTION_DISCONNECTED, "reject: the joiner closed its own connection (status %d)" % status)
+	await _close(["HostI", "ClientI"])
+
+
+## A host that sends its phase reply twice: the joiner hands it on once and still gets in.
+func _repeated_phase_ignored() -> void:
+	var host_mp: SceneMultiplayer = _raw_host("HostJ", PORT_J, [{"phase": 1, "settings": {}}, {"phase": 1, "settings": {}}])
+	var joiner: Node = _branch("ClientJ").get_node(^"Session")
+	var count: Array[int] = [0]
+	if joiner.has_signal("handshake"):
+		joiner.connect("handshake", func(_p: int, _s: Dictionary) -> void: count[0] += 1)
+	joiner.join("127.0.0.1", PORT_J)
+	await _until(func() -> bool: return not host_mp.get_peers().is_empty())
+	for i: int in 10:
+		await get_tree().process_frame
+	_check(count[0] == 1, "repeated phase: handshake emitted once (got %d)" % count[0])
+	_check(host_mp.get_peers().size() == 1, "repeated phase: the joiner still got in")
+	await _close(["HostJ", "ClientJ"])
+
+
+## A raw SceneMultiplayer host (no NetSession, no tuning) on `port`: to a version message it
+## sends each of `replies`; on ready it completes the handshake.
+func _raw_host(branch_name: String, port: int, replies: Array[Dictionary]) -> SceneMultiplayer:
+	var mp := _branch(branch_name, false).multiplayer as SceneMultiplayer
+	mp.auth_callback = func(id: int, data: PackedByteArray) -> void:
+		var d: Dictionary = bytes_to_var(data)
+		if d.has("version"):
+			for reply: Dictionary in replies:
+				mp.send_auth(id, var_to_bytes(reply))
+		elif d.has("ready"):
+			mp.complete_auth(id)
+	var server := ENetMultiplayerPeer.new()
+	server.create_server(port, 1)
+	mp.multiplayer_peer = server
+	return mp
+
+
+## A raw SceneMultiplayer joiner (no NetSession, no tuning) with the bare handshake.
+func _raw_joiner(branch_name: String, port: int, player_name: String) -> SceneMultiplayer:
+	var mp := _branch(branch_name, false).multiplayer as SceneMultiplayer
+	mp.auth_callback = func(_id: int, data: PackedByteArray) -> void:
+		var d: Dictionary = bytes_to_var(data)
+		if d.has("phase"):
+			mp.send_auth(1, var_to_bytes({"ready": true}))
+			mp.complete_auth(1)
+	mp.peer_authenticating.connect(func(_id: int) -> void:
+		mp.send_auth(1, var_to_bytes({"version": GameVersion.CURRENT, "name": player_name})))
+	var client := ENetMultiplayerPeer.new()
+	client.create_client("127.0.0.1", port)
+	mp.multiplayer_peer = client
+	return mp
+
+
 ## A child with its own SceneMultiplayer; with_session adds a fresh NetSession under it.
 func _branch(branch_name: String, with_session: bool = true) -> Node:
 	var b := Node.new()
@@ -207,7 +317,11 @@ func _until(done: Callable) -> void:
 func _close(names: Array[String]) -> void:
 	for n: String in names:
 		var b: Node = get_node(NodePath(n))
-		b.multiplayer.multiplayer_peer.close()
+		var mp := b.multiplayer as SceneMultiplayer
+		mp.multiplayer_peer.close()
+		mp.auth_callback = Callable()  # the raw sides' lambdas hold their SceneMultiplayer
+		for c: Dictionary in mp.peer_authenticating.get_connections():
+			mp.peer_authenticating.disconnect(c["callable"] as Callable)
 		b.queue_free()
 	await get_tree().process_frame
 
