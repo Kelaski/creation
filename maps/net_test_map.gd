@@ -202,7 +202,13 @@ func _on_lobby_match_over(_text: String) -> void:
 			p.rollback.visibility_filter.update_visibility()
 		elif p.input.get_multiplayer_authority() == me:
 			p.input.set_multiplayer_authority(1)
-			p.rollback.process_settings()  # (no refresh_owner: the view stays ours behind the end screen)
+			# process_settings, not just process_authority: process_authority only re-reads who owns
+			# which property, while process_settings also reconfigures the history transmitter (its
+			# input encoder) and recorder for it, so nothing is left set up for input we no longer
+			# own; transmit_input then sends nothing. Only this game changes: the host's copy keeps
+			# the joiner as its input's owner and just hears no more input. It only affects the view
+			# behind the end screen (hence no refresh_owner: the camera stays ours).
+			p.rollback.process_settings()
 
 
 ## Free-for-all: the winner's name. Tag: the winning team.

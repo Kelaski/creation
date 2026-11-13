@@ -83,7 +83,7 @@ func _ready() -> void:
 	if _tag_mode:
 		NetworkTime.after_tick.connect(_log_tag)  # connected after TagMatch's: the state once it has moved on
 		if multiplayer.is_server():
-			_tag.state_changed.connect(func() -> void: _lines.append("TAGEV %d" % NetworkTime.tick))
+			_tag.state_changed.connect(func() -> void: _lines.append("TAGEV %d %d" % [NetworkTime.tick, _tag.state.holder]))
 	if multiplayer.is_server():
 		multiplayer.peer_disconnected.connect(func(_id: int) -> void: _finish_host())
 		get_tree().create_timer(HOST_TIMEOUT).timeout.connect(_finish_host)

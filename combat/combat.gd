@@ -86,6 +86,16 @@ var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
 var _pending_health: Dictionary[int, Array] = {}  ## id -> [hp, max_hp] from the host, before that player spawned
 
 
+## On NetworkTime's tick only while in the tree: out of it (a Match being freed) there is no
+## multiplayer to ask.
+func _enter_tree() -> void:
+	NetworkTime.after_tick.connect(_on_after_tick)
+
+
+func _exit_tree() -> void:
+	NetworkTime.after_tick.disconnect(_on_after_tick)
+
+
 func _ready() -> void:
 	_lag = LagCompensation.new()
 	_lag.name = "LagCompensation"
@@ -98,7 +108,6 @@ func _ready() -> void:
 		for n: Node in spawn_root.get_children():
 			if n is Marker3D:
 				spawn_points.append((n as Marker3D).global_position)
-	NetworkTime.after_tick.connect(_on_after_tick)
 	if projectiles != null and projectiles.combat == null:
 		projectiles.combat = self
 

@@ -124,8 +124,10 @@ func _free_for_all() -> void:
 	# peer (nor their acks back) when every game frees its Match after the end screen.
 	var hidden: bool = true
 	for p: Node in map.get_node(^"Players").get_children():
-		hidden = hidden and not (p as Player).rollback.visibility_filter.get_visibility_for(2)
-	_check(hidden, "once the match is over the host sends no player's state to anyone")
+		var filter: PeerVisibilityFilter = (p as Player).rollback.visibility_filter
+		filter.update_visibility(PackedInt32Array([2, 3]))  # as if peers 2 and 3 were connected
+		hidden = hidden and not filter.get_visibility_for(2) and filter.get_visible_peers().is_empty() 				and filter.get_rpc_target_peers().is_empty()
+	_check(hidden, "once the match is over the host sends no player's state to anyone (no visible peers, no RPC targets)")
 	map.queue_free()
 	await _frames(3)
 	NetSession.call("_forget", 2)
@@ -156,5 +158,20 @@ func _tag() -> void:
 	await _frames(2)
 	_check(_over == ["Blue team wins"], "tag: the match's end is Lobby.end_match(\"Blue team wins\") (%s)" % [_over])
 	_check(TagMatch.TEAM_NAMES == ["Red", "Blue"] and TagMatch.team_name(0) == "Red", "TagMatch has the team names")
+	var tickers: Array[Node] = [combat, tm, map.get_node(^"Projectiles")]
+	_check(tickers.all(_hears_ticks), "in the tree: Combat, TagMatch and Projectiles are on NetworkTime's tick signals")
+	remove_child(map)
+	_check(not tickers.any(_hears_ticks), "a map out of the tree: none of them hears a tick (%s)" % [tickers.filter(_hears_ticks)])
+	add_child(map)
+	_check(tickers.all(_hears_ticks), "back in the tree: on them again")
 	map.queue_free()
 	await _frames(2)
+
+
+## Whether `node` is connected to any of NetworkTime's tick signals.
+func _hears_ticks(node: Node) -> bool:
+	for sig: Signal in [NetworkTime.before_tick, NetworkTime.on_tick, NetworkTime.after_tick]:
+		for c: Dictionary in sig.get_connections():
+			if (c["callable"] as Callable).get_object() == node:
+				return true
+	return false

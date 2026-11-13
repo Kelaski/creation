@@ -118,9 +118,10 @@ func load_match() -> void:
 	add_child(_match)
 
 
-## Frees the Match at once: taken out of the tree and left for the end of the frame, its nodes
-## would still hear netfox's ticks that frame (Combat, the players' input) with no tree to ask
-## about the multiplayer. Nothing in the Match calls this (the lobby, a screen or a disconnect does).
+## Frees the Match at once, so nothing of it is left out of the tree for the rest of the frame.
+## (Either way is safe now: Combat, TagMatch, Projectiles and the players' input only hear
+## netfox's ticks while in the tree.) Nothing in the Match calls this (the lobby, a screen or a
+## disconnect does); an in-match caller would have to defer it.
 func free_match() -> void:
 	if _match == null:
 		return

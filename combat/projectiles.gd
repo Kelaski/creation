@@ -16,8 +16,17 @@ var _grenades: Dictionary[int, Grenade] = {}
 var _thrown: Array[ThrownGun] = []
 
 
-func _ready() -> void:
-	NetworkTime.on_tick.connect(func(_delta: float, tick: int) -> void: step_to(tick))
+## On NetworkTime's tick only while in the tree (out of it, a Match being freed, nothing may move).
+func _enter_tree() -> void:
+	NetworkTime.on_tick.connect(_on_tick)
+
+
+func _exit_tree() -> void:
+	NetworkTime.on_tick.disconnect(_on_tick)
+
+
+func _on_tick(_delta: float, tick: int) -> void:
+	step_to(tick)
 
 
 ## A grenade launched at `spawn_tick` (-1: now) from `start` with speed `vel`.

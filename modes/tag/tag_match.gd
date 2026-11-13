@@ -58,6 +58,16 @@ var _over_told: bool = false  ## Host: match_over went out for this match
 var _left: Dictionary[int, bool] = {}
 
 
+## On NetworkTime's tick only while in the tree (out of it, a Match being freed, there is no
+## multiplayer to ask). Entering after Combat (it comes first in the scene) keeps it ticking after.
+func _enter_tree() -> void:
+	NetworkTime.after_tick.connect(_on_after_tick)
+
+
+func _exit_tree() -> void:
+	NetworkTime.after_tick.disconnect(_on_after_tick)
+
+
 func _ready() -> void:
 	if tuning == null:
 		tuning = load(TUNING_PATH) as TagTuning
@@ -66,7 +76,6 @@ func _ready() -> void:
 	rules = TagRules.new(self)
 	spot_points.append_array(_marker_points(spots_root))
 	zone_points.append_array(_marker_points(zones_root))
-	NetworkTime.after_tick.connect(_on_after_tick)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	if combat != null:
 		combat.registered.connect(_on_registered)

@@ -22,7 +22,8 @@ With --tag (net_check run with --tag: the host runs tag mode, the other joins du
 frozen with forward held, then walks to the tag and takes it):
     TAG <tick> <phase> <left> <holder> <freeze_from> <freeze_until>   both: the tag state as that game has it
                                after every 60th tick (left = ticks on the round clock at that tick)
-    TAGEV <tick>               host: the tag state changed on that tick (the joiner hears a little later)
+    TAGEV <tick> <holder>      host: the tag state changed on that tick, and who holds the tag after it (the
+                               joiner hears a little later; a change of holder it may show a little earlier)
     TAGJOIN <tick> <phase> <state_from> <state_until> <player_from> <player_until>   both: when the joiner's
                                player was first there: the phase, the state's freeze window and that player's
     TEAM <id> <team>           both: a player's team as that game spawned it
@@ -84,8 +85,8 @@ def read(path):
                 extra["CLK"][int(parts[1])] = (float(parts[2]), float(parts[3]))
             elif parts[0] == "TAG" and len(parts) == 7:
                 extra["TAG"][int(parts[1])] = tuple(int(v) for v in parts[2:])
-            elif parts[0] == "TAGEV" and len(parts) == 2:
-                extra["TAGEV"].append(int(parts[1]))
+            elif parts[0] == "TAGEV" and len(parts) == 3:
+                extra["TAGEV"].append((int(parts[1]), int(parts[2])))
             elif parts[0] == "TAGJOIN" and len(parts) == 7:
                 extra.setdefault("TAGJOIN", tuple(int(v) for v in parts[1:]))
             elif parts[0] == "TEAM" and len(parts) == 3:
@@ -211,8 +212,9 @@ def check_dead_join(hx, cx, check):
 
 PREROUND, HELD = 1, 3  # TagRound.Phase
 TAG_GRACE = 30  # ticks after a host state change in which the joiner may not have heard of it yet
-# ticks before one in which the joiner may already show it: it predicts its own pickup, and its sample
-# of that tick can be taken before the host's own simulation of the tick changes the state
+# ticks before a change of holder in which the joiner may already show it: it predicts its own pickup,
+# and its sample of that tick can be taken before the host's own simulation of the tick changes the
+# state. Only holder changes: the clock-driven ones (phase, freeze window) the joiner cannot run ahead of.
 TAG_LEAD = 6
 
 
@@ -231,11 +233,17 @@ def check_tag(hx, cx, client_pos, check, settle):
     check(hx["TEAM"].get(1) == 0 and hx["TEAM"].get(me) == 1, "the joiner is on the smaller team: host 0, joiner 1 (host says %s)" % hx["TEAM"])
     check(cx["TEAM"] == hx["TEAM"], "both games have the same teams (client %s)" % cx["TEAM"])
     # the state, sampled every 60 ticks on both
-    changes = hx["TAGEV"]
+    changes = [e for e, _ in hx["TAGEV"]]
+    holder_changes, last = [], 0  # TagRound.holder starts at 0 (nobody)
+    for e, h in hx["TAGEV"]:
+        if h != last:
+            holder_changes.append(e)
+        last = h
     ht, ct = hx["TAG"], cx["TAG"]
     common = sorted(t for t in set(ht) & set(ct) if t >= settle)
-    judged = [t for t in common if not any(e - TAG_LEAD <= t <= e + TAG_GRACE for e in changes)]
-    print("INFO tag samples: %d on both after the clock settled, %d judged (%d within %d ticks before or %d after a host state change)" % (len(common), len(judged), len(common) - len(judged), TAG_LEAD, TAG_GRACE))
+    judged = [t for t in common if not any(e <= t <= e + TAG_GRACE for e in changes)
+              and not any(e - TAG_LEAD <= t < e for e in holder_changes)]
+    print("INFO tag samples: %d on both after the clock settled, %d judged (%d within %d ticks after a host state change or %d before a change of holder; %d holder changes)" % (len(common), len(judged), len(common) - len(judged), TAG_GRACE, TAG_LEAD, len(holder_changes)))
     bad = [(t, ht[t], ct[t]) for t in judged if ht[t][0] != ct[t][0] or ht[t][2:] != ct[t][2:]]
     check(len(judged) >= 6 and not bad, "phase, holder and freeze window equal on %d samples (at least 6; differ: %s)" % (len(judged), bad[:3]))
     drift = max((abs(ht[t][1] - ct[t][1]) for t in judged), default=0)

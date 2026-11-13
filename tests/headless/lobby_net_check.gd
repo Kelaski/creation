@@ -160,6 +160,11 @@ func _loadout_ok(p: Player) -> bool:
 			and slots.active.resource_path == Loadout.ACTIVE_DIR + "grapple.tres"
 
 
+## The team a joiner should get: the smaller of 0 and 1, 0 when they are level (TagRules).
+func _smaller_team(teams: Array[int]) -> int:
+	return 0 if teams.count(0) <= teams.count(1) else 1
+
+
 func _menu_says_lost() -> bool:
 	var menu := _main.current_screen() as MainMenu
 	return menu != null and (menu.get_node(^"%Status") as Label).text.contains(NetSession.LOST_HOST)
@@ -222,8 +227,8 @@ func _run_host() -> void:
 	_check(ok, "5. host: tag Start loads Match and both players spawn")
 	if not ok:
 		return
-	_check(_player(1).team != _player(a).team and _player(1).team in [0, 1] and _player(a).team in [0, 1],
-			"5. host: opposite teams (host %d, joiner %d)" % [_player(1).team, _player(a).team])
+	_check(_player(1).team == 0 and _player(a).team == 1,
+			"5. host: opposite teams, the host 0 and the joiner 1 (host %d, joiner %d)" % [_player(1).team, _player(a).team])
 	var marker := FileAccess.open(_marker, FileAccess.WRITE)  # the runner starts joiner B now
 	if marker != null:
 		marker.store_line("tag running")
@@ -239,8 +244,9 @@ func _run_host() -> void:
 	if not ok:
 		return
 	var others: Array[int] = [_player(1).team, _player(a).team]
-	_check(others.count(_player(b).team) <= others.count(1 - _player(b).team),
-			"6. host: B is on the smaller team (B %d; host %d, A %d)" % [_player(b).team, others[0], others[1]])
+	var want: int = _smaller_team(others)
+	_check(_player(b).team == want, "6. host: B is on the smaller team, %d (team 0 has %d, team 1 has %d; B got %d)"
+			% [want, others.count(0), others.count(1), _player(b).team])
 	_check(_player_count() == 3, "6. host: three players in the match (%d)" % _player_count())
 	await _wait(HOST_LINGER_S)
 	_line("host quits")  # 7: the joiners must land on the menu
@@ -287,7 +293,7 @@ func _run_a() -> void:
 	_check(ok, "5. a: tag match loaded and both players spawned")
 	if not ok:
 		return
-	_check(_player(1).team != _player(_me()).team, "5. a: opposite teams (host %d, us %d)" % [_player(1).team, _player(_me()).team])
+	_check(_player(1).team == 0 and _player(_me()).team == 1, "5. a: opposite teams, the host 0 and us 1 (host %d, us %d)" % [_player(1).team, _player(_me()).team])
 
 	ok = await _until(func() -> bool: return _player_count() == 3, 60.0)
 	_check(ok, "6. a: joiner B's player shows up here (%d players)" % _player_count())
@@ -339,7 +345,8 @@ func _run_b() -> void:
 	if not ok:
 		return
 	var mine: int = _player(_me()).team
-	_check(mine in [0, 1] and teams.count(mine) <= teams.count(1 - mine), "6. b: on the smaller team (us %d, others %s)" % [mine, teams])
+	var want: int = _smaller_team(teams)
+	_check(mine == want, "6. b: on the smaller team, %d (team 0 has %d, team 1 has %d; we got %d)" % [want, teams.count(0), teams.count(1), mine])
 	_check(_main.current_screen() == null, "6. b: no screen over the match")
 
 	ok = await _until(_menu_says_lost, 30.0)

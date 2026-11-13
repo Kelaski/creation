@@ -22,8 +22,9 @@ mkdir -p "$OUT"
 if [ "$MODE" = lobby ]; then
 	PORT=27430
 	PIDS=""
-	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; }
-	trap cleanup EXIT INT TERM
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM  # interrupted: no report
 	MARKER="$OUT/lobby-tag-running"
 	rm -f "$MARKER" "$OUT"/lobby-*.log "$OUT"/lobby-*.out
 	game() {  # role, Main's connection flags...
