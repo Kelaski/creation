@@ -24,6 +24,7 @@ NetworkEvents="*uid://bdmobxxptryj0"
 NetworkPerformance="*uid://cqgf7aqmjfoa3"
 NetSession="*res://net/net_session.gd"
 Sfx="*res://audio/sfx.gd"
+Lobby="*res://net/lobby.gd"
 
 [display]
 

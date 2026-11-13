@@ -1,0 +1,293 @@
+extends Node
+## The lobby (autoload "Lobby"): roster, settings, phase and the start / ready / end /
+## back-to-lobby match flow. The host owns all of it and replicates it by reliable RPC; peers only
+## send requests (req_*), which the host validates against the sender id. Host-only actions
+## (start_match, end_match, set_*, kick) are plain methods, so no client can call them over the wire.
+##
+## Join flow: NetSession's handshake gives a joiner the host's phase and settings; once admitted
+## the host adds its roster entry and sends everyone a snapshot.
+## On a client `phase` is what that client's screen should show: a snapshot saying STARTING or
+## IN_MATCH while this client is not in the match (never acked, or has not joined yet) reads LOBBY.
+
+enum Phase { LOBBY, STARTING, IN_MATCH, ENDING }
+
+signal changed
+## Host: everyone acked (or the wait ran out), load the map. Client: the host started a match.
+signal match_started
+signal match_over(text: String)
+signal back_to_lobby
+
+const MODES: Array[String] = ["ffa", "tag"]
+const KILL_TARGET_MIN: int = 1
+const KILL_TARGET_MAX: int = 100
+const PRIVACY_MAX: int = 2  ## 0 invite only, 1 friends only, 2 public
+const DEFAULT_LOADOUT: String = "ar"
+const HOST_ID: int = 1
+
+## Seconds the host waits for every peer's req_map_ready before starting without the stragglers.
+@export var start_timeout: float = 10.0
+## Seconds the end-of-match screen shows before everyone goes back to the lobby.
+@export var end_seconds: float = 10.0
+## Where the privacy setting is remembered.
+@export var config_path: String = "user://lobby.cfg"
+
+## The NetSession to use; the autoload when unset (tests inject their own).
+var session: Node
+var phase: Phase = Phase.LOBBY
+## peer id -> {"name", "weapon", "active", "passive", "in_match", "ready"}
+var roster: Dictionary[int, Dictionary] = {}
+## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int}
+var settings: Dictionary = {"mode": "ffa", "kill_target": 20, "privacy": 1}
+
+var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
+
+
+func _ready() -> void:
+	if session == null:
+		session = get_node_or_null(^"/root/NetSession")
+	_load_privacy()
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	if session != null and session.has_signal("handshake"):
+		session.connect("handshake", _on_handshake)
+
+
+func is_host() -> bool:
+	return multiplayer.is_server()
+
+
+## Host: opens the lobby with the host as its first member.
+func host_init(host_name: String) -> void:
+	_timer_gen += 1
+	phase = Phase.LOBBY
+	roster.clear()
+	roster[HOST_ID] = _new_entry(host_name)
+	if session != null:
+		session.set("phase_provider", _provide_phase)
+	changed.emit()
+
+
+# --- Host-local actions -------------------------------------------------------------------------
+
+func set_mode(m: String) -> void:
+	if not is_host() or phase != Phase.LOBBY or not m in MODES:
+		return
+	settings["mode"] = m
+	_broadcast()
+
+
+func set_kill_target(n: int) -> void:
+	if not is_host() or phase != Phase.LOBBY:
+		return
+	settings["kill_target"] = clampi(n, KILL_TARGET_MIN, KILL_TARGET_MAX)
+	_broadcast()
+
+
+func set_privacy(p: int) -> void:
+	if not is_host() or phase != Phase.LOBBY:
+		return
+	settings["privacy"] = clampi(p, 0, PRIVACY_MAX)
+	var cfg := ConfigFile.new()
+	cfg.load(config_path)
+	cfg.set_value("lobby", "privacy", settings["privacy"])
+	cfg.save(config_path)
+	_broadcast()
+
+
+func kick(id: int) -> void:
+	if not is_host() or id == HOST_ID or not roster.has(id):
+		return
+	if session != null:
+		session.call("kick", id, "Kicked by the host")
+
+
+## Host: everyone in the lobby goes to the map; they ack with req_map_ready.
+func start_match() -> void:
+	if not is_host() or phase != Phase.LOBBY or not roster.has(HOST_ID):
+		return
+	phase = Phase.STARTING
+	for id: int in roster:
+		roster[id]["in_match"] = true
+		roster[id]["ready"] = id == HOST_ID
+	_timer_gen += 1
+	_broadcast()
+	_ev_start_match.rpc()
+	get_tree().create_timer(start_timeout).timeout.connect(_on_start_timeout.bind(_timer_gen))
+	_check_all_ready()
+
+
+## Host: the map reports the result; the lobby returns after end_seconds.
+func end_match(text: String) -> void:
+	if not is_host() or phase != Phase.IN_MATCH:
+		return
+	phase = Phase.ENDING
+	_timer_gen += 1
+	_broadcast()
+	_ev_match_over.rpc(text)
+	get_tree().create_timer(end_seconds).timeout.connect(_on_end_timeout.bind(_timer_gen))
+
+
+# --- Requests (any peer -> host) ----------------------------------------------------------------
+
+@rpc("any_peer", "call_local", "reliable")
+func req_loadout(weapon: String, active: String, passive: String) -> void:
+	var id: int = _sender()
+	if not is_host() or not roster.has(id) or roster[id]["in_match"]:
+		return
+	if not Loadout.is_valid(weapon, active, passive):
+		return
+	roster[id]["weapon"] = weapon
+	roster[id]["active"] = active
+	roster[id]["passive"] = passive
+	_broadcast()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_map_ready() -> void:
+	var id: int = _sender()
+	if not is_host() or phase != Phase.STARTING or not roster.has(id) or not roster[id]["in_match"]:
+		return
+	roster[id]["ready"] = true
+	_check_all_ready()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_join_match() -> void:
+	var id: int = _sender()
+	if not is_host() or phase != Phase.IN_MATCH or not roster.has(id):
+		return
+	roster[id]["in_match"] = true
+	roster[id]["ready"] = true
+	_broadcast()
+
+
+# --- Host -> all --------------------------------------------------------------------------------
+
+@rpc("authority", "call_local", "reliable")
+func _ev_lobby(snapshot: Dictionary) -> void:
+	if is_host():
+		changed.emit()
+		return
+	roster.clear()
+	var r: Dictionary = snapshot.get("roster", {})
+	for id: int in r:
+		roster[id] = r[id] as Dictionary
+	settings = snapshot.get("settings", settings) as Dictionary
+	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)
+	changed.emit()
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_start_match() -> void:
+	if not is_host():
+		match_started.emit()  # the host's comes when the phase turns IN_MATCH
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_match_over(text: String) -> void:
+	match_over.emit(text)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_back_to_lobby() -> void:
+	back_to_lobby.emit()
+
+
+# --- Internals ----------------------------------------------------------------------------------
+
+func _sender() -> int:
+	var id: int = multiplayer.get_remote_sender_id()
+	return HOST_ID if id == 0 else id
+
+
+func _new_entry(player_name: String) -> Dictionary:
+	return {
+		"name": player_name, "weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
+		"in_match": false, "ready": false,
+	}
+
+
+func _provide_phase() -> Array:
+	return [phase as int, settings]
+
+
+func _snapshot() -> Dictionary:
+	return {"phase": phase as int, "settings": settings, "roster": roster}
+
+
+## Host: sends the state to everyone (and emits changed here, via call_local).
+func _broadcast() -> void:
+	_ev_lobby.rpc(_snapshot())
+
+
+## Client: sets the displayed phase from the host's (see the header comment).
+func _apply_phase(host_phase: int) -> void:
+	var mine: Dictionary = roster.get(multiplayer.get_unique_id(), {})
+	var in_it: bool = mine.get("in_match", false)
+	if (host_phase == Phase.STARTING or host_phase == Phase.IN_MATCH) and not in_it:
+		phase = Phase.LOBBY
+	else:
+		phase = host_phase as Phase
+
+
+func _check_all_ready() -> void:
+	if phase != Phase.STARTING:
+		return
+	for id: int in roster:
+		if roster[id]["in_match"] and not roster[id]["ready"]:
+			return
+	_begin_match()
+
+
+func _begin_match() -> void:
+	_timer_gen += 1
+	phase = Phase.IN_MATCH
+	for id: int in roster:
+		if not roster[id]["ready"]:
+			roster[id]["in_match"] = false
+	_broadcast()
+	match_started.emit()
+
+
+func _on_start_timeout(gen: int) -> void:
+	if gen == _timer_gen and phase == Phase.STARTING:
+		_begin_match()
+
+
+func _on_end_timeout(gen: int) -> void:
+	if gen != _timer_gen or phase != Phase.ENDING:
+		return
+	phase = Phase.LOBBY
+	for id: int in roster:
+		roster[id]["in_match"] = false
+		roster[id]["ready"] = false
+	_broadcast()
+	_ev_back_to_lobby.rpc()
+
+
+func _on_peer_connected(id: int) -> void:
+	if not is_host() or not roster.has(HOST_ID):
+		return
+	var names: Dictionary = session.get("peer_names") if session != null else {}
+	roster[id] = _new_entry(str(names.get(id, "Player")))
+	_broadcast()
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if not is_host() or not roster.erase(id):
+		return
+	_broadcast()
+	_check_all_ready()
+
+
+## Joiner: the host's phase and settings from the handshake, before the first snapshot.
+func _on_handshake(host_phase: int, host_settings: Dictionary) -> void:
+	phase = host_phase as Phase
+	if not host_settings.is_empty():
+		settings = host_settings
+
+
+func _load_privacy() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(config_path) == OK:
+		settings["privacy"] = clampi(cfg.get_value("lobby", "privacy", 1) as int, 0, PRIVACY_MAX)

@@ -1,0 +1,186 @@
+extends Node
+## Lobby: roster, loadouts, settings, and the start / ready / end / back-to-lobby flow.
+##   godot --headless --path . res://tests/headless/lobby_check.tscn
+## Host and joiner each get a branch with their own SceneMultiplayer, NetSession and Lobby (not the
+## autoloads); the Lobbys get their branch's session injected. Exits 0 on a pass.
+
+const PORT: int = 27331
+const CFG: String = "user://lobby_check.cfg"
+const TIMEOUT_MS: int = 5000
+
+var _failed: int = 0
+
+
+func _ready() -> void:
+	DirAccess.remove_absolute(CFG)
+	await _run()
+	DirAccess.remove_absolute(CFG)
+	print("TEST PASS" if _failed == 0 else "TEST FAIL")
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _run() -> void:
+	# Loadout
+	_check(Loadout.weapons() == Weapons.ORDER, "Loadout.weapons is Weapons.ORDER")
+	_check(Loadout.actives()[0] == "" and "grapple" in Loadout.actives(), "Loadout.actives: \"\" first, has grapple")
+	_check(Loadout.passives()[0] == "" and "juggernaut" in Loadout.passives(), "Loadout.passives: \"\" first, has juggernaut")
+	_check(Loadout.is_valid("sniper", "grapple", "juggernaut") and Loadout.is_valid("ar", "", ""), "Loadout.is_valid accepts real ids and none")
+	_check(not Loadout.is_valid("rocket", "", "") and not Loadout.is_valid("ar", "nope", "") and not Loadout.is_valid("ar", "", "nope"), "Loadout.is_valid rejects unknown ids")
+
+	var hb: Node = _branch("Host")
+	var jb: Node = _branch("Client")
+	var hs: Node = hb.get_node(^"Session")
+	var js: Node = jb.get_node(^"Session")
+	js.set("player_name", "Bob")
+	var h: Node = hb.get_node(^"Lobby")
+	var j: Node = jb.get_node(^"Lobby")
+	h.set("end_seconds", 0.2)
+	var h_started: Array[int] = [0]
+	var j_started: Array[int] = [0]
+	var h_over: Array[String] = []
+	var j_over: Array[String] = []
+	var h_back: Array[int] = [0]
+	var j_back: Array[int] = [0]
+	h.connect("match_started", func() -> void: h_started[0] += 1)
+	j.connect("match_started", func() -> void: j_started[0] += 1)
+	h.connect("match_over", func(t: String) -> void: h_over.append(t))
+	j.connect("match_over", func(t: String) -> void: j_over.append(t))
+	h.connect("back_to_lobby", func() -> void: h_back[0] += 1)
+	j.connect("back_to_lobby", func() -> void: j_back[0] += 1)
+
+	hs.host(PORT)
+	h.host_init("Hosty")
+	_check(h.roster.size() == 1 and h.roster[1]["name"] == "Hosty", "host_init: the host is the first member")
+	js.join("127.0.0.1", PORT)
+	await _until(func() -> bool: return j.roster.size() == 2)
+	var jid: int = j.multiplayer.get_unique_id()
+	_check(h.roster.size() == 2 and h.roster.has(jid) and h.roster[jid]["name"] == "Bob", "join: the host's roster has the joiner by its handshake name")
+	_check(j.roster.size() == 2 and j.roster[1]["name"] == "Hosty" and j.roster[jid]["name"] == "Bob", "join: the joiner's roster matches")
+	_check(h.roster[jid]["weapon"] == "ar" and h.roster[jid]["active"] == "" and h.roster[jid]["passive"] == "", "join: default loadout ar / none / none")
+	_check(j.get("phase") == 0 and h.get("phase") == 0, "join: both in LOBBY")
+
+	# Loadout requests
+	j.req_loadout.rpc_id(1, "sniper", "grapple", "juggernaut")
+	await _until(func() -> bool: return j.roster[jid]["weapon"] == "sniper")
+	_check(h.roster[jid]["weapon"] == "sniper" and h.roster[jid]["active"] == "grapple" and h.roster[jid]["passive"] == "juggernaut", "req_loadout: stored on the host")
+	_check(j.roster[jid]["weapon"] == "sniper" and j.roster[jid]["passive"] == "juggernaut", "req_loadout: replicated to the joiner")
+	j.req_loadout.rpc_id(1, "rocket", "", "")
+	await _frames(20)
+	_check(h.roster[jid]["weapon"] == "sniper", "req_loadout with an unknown weapon is ignored")
+	h.req_loadout("shotgun", "", "")  # the host itself (sender 0)
+	await _until(func() -> bool: return j.roster[1]["weapon"] == "shotgun")
+	_check(h.roster[1]["weapon"] == "shotgun" and j.roster[1]["weapon"] == "shotgun", "req_loadout: the host's own works too")
+
+	# Forged requests
+	j._ev_start_match.rpc_id(1)  # an authority-only event sent by a client: the host refuses it
+	j.req_join_match.rpc_id(1)  # not in a match
+	j.req_map_ready.rpc_id(1)  # not starting
+	await _frames(20)
+	_check(h.get("phase") == 0 and h_started[0] == 0, "forged _ev_start_match from a client does nothing (phase %d)" % h.get("phase"))
+	_check(not h.roster[jid]["in_match"] and not h.roster[jid]["ready"], "req_join_match / req_map_ready outside their phase do nothing")
+
+	# Settings
+	h.set_kill_target(500)
+	_check(h.settings["kill_target"] == 100, "kill target clamps to 100")
+	h.set_kill_target(0)
+	_check(h.settings["kill_target"] == 1, "kill target clamps to 1")
+	h.set_kill_target(30)
+	h.set_mode("tag")
+	h.set_mode("bogus")
+	_check(h.settings["mode"] == "tag", "set_mode takes ffa / tag only")
+	h.set_privacy(9)
+	_check(h.settings["privacy"] == 2, "privacy clamps to 0..2")
+	h.set_privacy(0)
+	await _until(func() -> bool: return j.settings["privacy"] == 0)
+	_check(j.settings["mode"] == "tag" and j.settings["kill_target"] == 30 and j.settings["privacy"] == 0, "settings replicate to the joiner")
+	var fresh: Node = _branch("Fresh").get_node(^"Lobby")
+	_check(fresh.settings["privacy"] == 0, "privacy is remembered by a fresh Lobby (got %s)" % fresh.settings["privacy"])
+	h.set_mode("ffa")
+
+	# Start with both acking
+	h.start_match()
+	_check(h.get("phase") == 1 and h.roster[1]["in_match"] and h.roster[jid]["in_match"], "start_match: STARTING with everyone in_match")
+	await _until(func() -> bool: return j_started[0] == 1)
+	_check(j_started[0] == 1 and h_started[0] == 0, "start: the joiner gets match_started, the host not yet")
+	j.req_map_ready.rpc_id(1)
+	await _until(func() -> bool: return h_started[0] == 1)
+	await _until(func() -> bool: return j.get("phase") == 2)
+	_check(h.get("phase") == 2 and h_started[0] == 1, "all acked: host IN_MATCH, match_started once on the host")
+	_check(h.roster[1]["in_match"] and h.roster[jid]["in_match"] and j.roster[jid]["in_match"], "all acked: both in_match")
+	_check(j.get("phase") == 2, "all acked: the joiner's phase is IN_MATCH")
+	h.start_match()
+	_check(h.get("phase") == 2, "start_match mid-match does nothing")
+
+	# End and back
+	h.end_match("X wins")
+	await _until(func() -> bool: return not h_over.is_empty() and not j_over.is_empty())
+	_check(h_over == ["X wins"] and j_over == ["X wins"], "end_match: both get match_over(\"X wins\")")
+	_check(h.get("phase") == 3, "end_match: ENDING")
+	await _until(func() -> bool: return j_back[0] == 1 and h_back[0] == 1)
+	await _until(func() -> bool: return j.get("phase") == 0)
+	_check(h_back[0] == 1 and j_back[0] == 1, "back_to_lobby on both")
+	_check(h.get("phase") == 0 and j.get("phase") == 0, "back to LOBBY on both")
+	_check(not h.roster[1]["in_match"] and not h.roster[jid]["in_match"] and not j.roster[jid]["in_match"], "nobody in match after the lobby returns")
+	_check(h.roster[jid]["weapon"] == "sniper" and h.roster[1]["weapon"] == "shotgun", "loadouts are kept")
+
+	# Start where the joiner never acks
+	h.set("start_timeout", 0.5)
+	h.start_match()
+	await _until(func() -> bool: return h.get("phase") == 2)
+	await _until(func() -> bool: return j.roster[jid]["in_match"] == false and j.get("phase") == 0)
+	_check(h.get("phase") == 2 and h.roster[1]["in_match"] and not h.roster[jid]["in_match"], "timeout: IN_MATCH, the joiner is out of the match")
+	_check(j.get("phase") == 0, "timeout: the joiner's screen shows LOBBY")
+	j.req_join_match.rpc_id(1)
+	await _until(func() -> bool: return h.roster[jid]["in_match"])
+	await _until(func() -> bool: return j.get("phase") == 2)
+	_check(h.roster[jid]["in_match"] and j.get("phase") == 2, "mid-match req_join_match puts the joiner in the match")
+
+	# Kick, which also removes the roster entry
+	var reasons: Array[String] = []
+	js.connect("disconnected", func(r: String) -> void: reasons.append(r))
+	h.kick(jid)
+	await _until(func() -> bool: return h.roster.size() == 1)
+	await _until(func() -> bool: return not reasons.is_empty())
+	_check(h.roster.size() == 1 and not h.roster.has(jid), "disconnect: the host's roster entry is gone")
+	_check(reasons == ["Kicked by the host"], "kick: the joiner is told why (got %s)" % [reasons])
+
+	for n: String in ["Host", "Client", "Fresh"]:
+		var b: Node = get_node(NodePath(n))
+		var mp := b.multiplayer as SceneMultiplayer
+		if mp.multiplayer_peer != null:
+			mp.multiplayer_peer.close()
+		b.queue_free()
+	await get_tree().process_frame
+
+
+## A child with its own SceneMultiplayer, a NetSession and a Lobby using it.
+func _branch(branch_name: String) -> Node:
+	var b := Node.new()
+	b.name = branch_name
+	add_child(b)
+	get_tree().set_multiplayer(SceneMultiplayer.new(), b.get_path())
+	var s: Node = (load("res://net/net_session.gd") as GDScript).new() as Node
+	s.name = "Session"
+	b.add_child(s)
+	var l: Node = (load("res://net/lobby.gd") as GDScript).new() as Node
+	l.name = "Lobby"
+	l.set("session", s)
+	l.set("config_path", CFG)
+	b.add_child(l)
+	return b
+
+
+func _frames(n: int) -> void:
+	for i: int in n:
+		await get_tree().process_frame
+
+
+func _until(done: Callable) -> void:
+	var start: int = Time.get_ticks_msec()
+	while not done.call() and Time.get_ticks_msec() - start < TIMEOUT_MS:
+		await get_tree().process_frame
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS " if ok else "FAIL ") + what)
+	_failed += 0 if ok else 1
