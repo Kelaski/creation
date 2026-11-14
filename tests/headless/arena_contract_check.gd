@@ -11,6 +11,7 @@ var _failed: int = 0
 func _ready() -> void:
 	await check("res://maps/arena_small.tscn", "small", 10.0, 3, 3, 5)
 	await check("res://maps/arena_medium.tscn", "medium", 16.0, 4, 4, 6)
+	await check("res://maps/arena_large.tscn", "large", 22.0, 5, 6, 8)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 

@@ -1,0 +1,118 @@
+[gd_scene format=3 uid="uid://c1k2l73of6mc0"]
+
+[ext_resource type="Script" uid="uid://c8w1uoh8a65mt" path="res://maps/arena.gd" id="1_j0ovw"]
+
+[node name="ArenaLarge" type="Node3D" unique_id=1953067549]
+script = ExtResource("1_j0ovw")
+min_zone_dist = 22.0
+
+[node name="Floor" type="CSGCylinder3D" parent="." unique_id=574719152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+collision_layer = 16
+radius = 30.0
+height = 1.0
+sides = 24
+
+[node name="Boundary" type="CSGCylinder3D" parent="." unique_id=2129788995]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
+use_collision = true
+collision_layer = 16
+radius = 31.0
+height = 8.0
+sides = 24
+
+[node name="BoundaryHole" type="CSGCylinder3D" parent="Boundary" unique_id=1857914020]
+operation = 2
+radius = 30.0
+height = 9.0
+sides = 24
+
+[node name="Cover" type="Node3D" parent="." unique_id=423120892]
+
+[node name="CoverA" type="CSGBox3D" parent="Cover" unique_id=1749973461]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 1.5, 0)
+
+[node name="CoverB" type="CSGBox3D" parent="Cover" unique_id=1712152592]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0104, 1.5, 6.0104)
+
+[node name="CoverC" type="CSGBox3D" parent="Cover" unique_id=1032344530]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 8.5)
+
+[node name="CoverD" type="CSGBox3D" parent="Cover" unique_id=1025262656]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0104, 1.5, 6.0104)
+
+[node name="CoverE" type="CSGBox3D" parent="Cover" unique_id=2081206756]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 1.5, 0)
+
+[node name="CoverF" type="CSGBox3D" parent="Cover" unique_id=131031188]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0104, 1.5, -6.0104)
+
+[node name="CoverG" type="CSGBox3D" parent="Cover" unique_id=1174554885]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8.5)
+
+[node name="CoverH" type="CSGBox3D" parent="Cover" unique_id=1655584711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0104, 1.5, -6.0104)
+
+[node name="TagSpots" type="Node3D" parent="." unique_id=1537304248]
+
+[node name="TagSpot0" type="Marker3D" parent="TagSpots" unique_id=1743626601]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.05, 0)
+
+[node name="TagSpot72" type="Marker3D" parent="TagSpots" unique_id=1751328484]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6353, 0.05, 14.2659)
+
+[node name="TagSpot144" type="Marker3D" parent="TagSpots" unique_id=1445027745]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.1353, 0.05, 8.8168)
+
+[node name="TagSpot216" type="Marker3D" parent="TagSpots" unique_id=706170978]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.1353, 0.05, -8.8168)
+
+[node name="TagSpot288" type="Marker3D" parent="TagSpots" unique_id=571914391]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6353, 0.05, -14.2659)
+
+[node name="TeamZones" type="Node3D" parent="." unique_id=600346260]
+
+[node name="TeamZone30" type="Marker3D" parent="TeamZones" unique_id=1103166683]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.4856, 0.05, 11.25)
+
+[node name="TeamZone90" type="Marker3D" parent="TeamZones" unique_id=1092152666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 22.5)
+
+[node name="TeamZone150" type="Marker3D" parent="TeamZones" unique_id=1173505504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.4856, 0.05, 11.25)
+
+[node name="TeamZone210" type="Marker3D" parent="TeamZones" unique_id=1647397410]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.4856, 0.05, -11.25)
+
+[node name="TeamZone270" type="Marker3D" parent="TeamZones" unique_id=1227105481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -22.5)
+
+[node name="TeamZone330" type="Marker3D" parent="TeamZones" unique_id=299862976]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.4856, 0.05, -11.25)
+
+[node name="Spawns" type="Node3D" parent="." unique_id=53200202]
+
+[node name="Spawn22_5" type="Marker3D" parent="Spawns" unique_id=2056460386]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.6298, 0.05, 6.8883)
+
+[node name="Spawn67_5" type="Marker3D" parent="Spawns" unique_id=2092132501]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8883, 0.05, 16.6298)
+
+[node name="Spawn112_5" type="Marker3D" parent="Spawns" unique_id=1580875337]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8883, 0.05, 16.6298)
+
+[node name="Spawn157_5" type="Marker3D" parent="Spawns" unique_id=647925926]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.6298, 0.05, 6.8883)
+
+[node name="Spawn202_5" type="Marker3D" parent="Spawns" unique_id=920645334]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.6298, 0.05, -6.8883)
+
+[node name="Spawn247_5" type="Marker3D" parent="Spawns" unique_id=1472918697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8883, 0.05, -16.6298)
+
+[node name="Spawn292_5" type="Marker3D" parent="Spawns" unique_id=1400220489]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8883, 0.05, -16.6298)
+
+[node name="Spawn337_5" type="Marker3D" parent="Spawns" unique_id=777206614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.6298, 0.05, -6.8883)
