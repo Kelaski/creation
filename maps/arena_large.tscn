@@ -32,27 +32,51 @@ sides = 24
 
 [node name="CoverA" type="CSGBox3D" parent="Cover" unique_id=1749973461]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 1.5, 0)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverB" type="CSGBox3D" parent="Cover" unique_id=1712152592]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0104, 1.5, 6.0104)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverC" type="CSGBox3D" parent="Cover" unique_id=1032344530]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 8.5)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverD" type="CSGBox3D" parent="Cover" unique_id=1025262656]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0104, 1.5, 6.0104)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverE" type="CSGBox3D" parent="Cover" unique_id=2081206756]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 1.5, 0)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverF" type="CSGBox3D" parent="Cover" unique_id=131031188]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0104, 1.5, -6.0104)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverG" type="CSGBox3D" parent="Cover" unique_id=1174554885]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8.5)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="CoverH" type="CSGBox3D" parent="Cover" unique_id=1655584711]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0104, 1.5, -6.0104)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
 
 [node name="TagSpots" type="Node3D" parent="." unique_id=1537304248]
 

@@ -50,6 +50,7 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 			if c is CSGBox3D:
 				cover_boxes.append(c as CSGBox3D)
 
+	_check_cover_props(cover_boxes, size_name)
 	var tag_spots: Array[Vector3] = _check_markers(arena, "TagSpots", spots, size_name, cover_boxes)
 	var team_zones: Array[Vector3] = _check_markers(arena, "TeamZones", zones, size_name, cover_boxes)
 	_check_markers(arena, "Spawns", spawns, size_name, cover_boxes)
@@ -64,6 +65,19 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 		_check(d >= min_zone_dist, "%s: picked zones are >= %.1f m apart (%.1f)" % [size_name, min_zone_dist, d])
 
 	arena.queue_free()
+
+
+## Asserts every Cover block is a real wall: use_collision on, collision_layer 2 (the walls layer),
+## and an explicit size with x/z in [2, 6] m and y in [2, 4] m. Godot defaults (size 1x1x1,
+## layer 1, no collision) fail this, so an unset property cannot pass silently.
+func _check_cover_props(cover_boxes: Array[CSGBox3D], size_name: String) -> void:
+	_check(cover_boxes.size() > 0, "%s: has Cover blocks (%d)" % [size_name, cover_boxes.size()])
+	for box: CSGBox3D in cover_boxes:
+		_check(box.use_collision, "%s: Cover %s has use_collision on" % [size_name, box.name])
+		_check(box.collision_layer == 2, "%s: Cover %s collision_layer == 2 (%d)" % [size_name, box.name, box.collision_layer])
+		_check(box.size.x >= 2.0 and box.size.x <= 6.0, "%s: Cover %s size.x in [2, 6] (%.2f)" % [size_name, box.name, box.size.x])
+		_check(box.size.z >= 2.0 and box.size.z <= 6.0, "%s: Cover %s size.z in [2, 6] (%.2f)" % [size_name, box.name, box.size.z])
+		_check(box.size.y >= 2.0 and box.size.y <= 4.0, "%s: Cover %s size.y in [2, 4] (%.2f)" % [size_name, box.name, box.size.y])
 
 
 ## Checks group_name's Marker3D children: exactly `expected` of them, each with floor within 1 m
