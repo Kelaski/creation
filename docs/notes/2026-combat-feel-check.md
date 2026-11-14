@@ -124,3 +124,41 @@ mid-round join.
 
 ## Result
 User playtest 2026-11-12: feels good. No issues reported.
+
+# Set maps feel check (2026-11-13)
+
+Launch: run the game (`ui/main/main.tscn`), Host, pick Small / Medium / Large in the lobby room's map row, Start. A second
+game Joins from the menu. Free-for-all and tag both play on the picked arena; the flag path (`maps/net_test.tscn` with
+`--host` / `--join`) still plays `TestArena`.
+
+What to try: each size in free-for-all (first spawns: no one inside cover, the two of you out of each other's sight) and tag
+(zones far enough apart, tag spots reachable, respawns out of sight), pickups at the small arena's tighter scale, a mid-match Join.
+
+## Automated results (feature/set-maps, 039bcaa)
+| Check | Result |
+|---|---|
+| Headless (24: the 18 above plus lobby, main, match_flow, steam_lobbies, arena_contract, join_baseline) | all PASS (match_flow_check RED before the fix below) |
+| Editor suite | 40 passed, 0 failed |
+| Net check `lobby` (three games through Main, a free-for-all then a tag match) | PASS on the final code: small 3/3, medium 2/2, large 2/2 (before the fix: small PASS, medium FAIL) |
+| Net checks `lan`, `combat` | PASS 2/2 each |
+| Net check `tag` | PASS 3/3 (flag path: still `TestArena`) |
+
+Which sizes had real network play: all three, through `run_net_check.sh lobby <size>` (new optional argument; the host
+clicks that size in the room). Each run plays a free-for-all and a tag match on that arena over ENet, with a mid-match join,
+and every game checks it loaded that arena. `lan`, `combat` and `tag` use the unconfigured flag path, so they cover
+`TestArena` only (unchanged by this plan).
+
+## Fix found by the full-stack run
+A configured free-for-all still spawned players at `TestArena`'s fixed spots (`HOST_SPAWN` 5.4, 0.05, -1 and
+`PLAYER_SPAWN` 5.4, 0.05, 5). On medium the host started inside CoverA, on large the first joiner inside CoverB, and every
+joiner shared one spot. Over ENet on medium the joiner's sniper never got a shot (lobby check FAIL at step 4). Now a
+configured match with no rules-picked spot uses `Combat.find_spawn` (the arena's Spawns marker farthest from everyone, as a
+respawn); test first in `match_flow_check` (RED: both players at the fixed spots on all three sizes; GREEN after). Commit
+570e0e4. The lobby net check's scripted shooter then had cover between it and the host on small and medium, so it now walks
+at the host on a diagonal until a ray to the target is clear, then fires (039bcaa).
+
+No flakes in these runs. Known older intermittents (`lag`, `combat-lag`, see above) were not run; this plan doesn't touch
+their path.
+
+## Result
+(Yours to fill in after the playtest.)
