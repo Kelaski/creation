@@ -162,3 +162,58 @@ their path.
 
 ## Result
 (Yours to fill in after the playtest.)
+
+# City buildings feel check (2026-11-14)
+
+Launch: as for the set maps check (`ui/main/main.tscn`, Host, pick Small / Medium / Large, Start; a second game Joins).
+Each arena now has buildings with doors, interior ramps and open roofs, a park, and one TagSpots marker on the anchor
+building's roof (School on small, Mall on medium and large).
+
+What to try: walk in through each door and up every flight; a tag round on the rooftop marker (climb, pick up, die on the
+roof, respawn, climb back); running up the top flight at full speed (see the open item below); rooftop launches with
+grapple / rocket jump / warp against the sky barrier.
+
+## Automated results (feature/set-maps, 89b6a0e)
+| Check | Result |
+|---|---|
+| Headless (24, as above) | all PASS (arena_contract_check RED before the fix below) |
+| Editor suite | 40 passed, 0 failed |
+| Net check `lobby` (three games through Main: free-for-all, tag match, mid-match join) | PASS: small 4/4 (2 before the fix, 2 after), medium 2/2, large 2/2 |
+| Net checks `lan`, `combat` | PASS 1/1 each |
+| Net check `tag` | PASS 2/2 (flag path: still `TestArena`; it takes no map size) |
+| Rooftop round over ENet (scratch probe, host + joiner through Main) | PASS on all three sizes |
+| Real Player / Motor walk (scratch probe, offline) | every door, every flight of every building, and door to rooftop marker: PASS |
+
+How the sizes got real network play: `run_net_check.sh lobby <size>` (the existing argument) plays a free-for-all and a tag
+match on that arena over ENet. That check doesn't climb or pick up, so a scratch probe (not committed) ran a real tag round
+through Main on each size: the host re-picked rounds in the countdown until the spot was the rooftop marker, and the joiner's
+scripted input walked in the anchor's door, up every flight, out of the roof hatch and onto the marker. On all three sizes
+the host saw the pickup on the roof, killed the runner there, the tag dropped on the roof (not through it), the runner
+respawned standing (on the roof itself on small and medium, 6 m from the tag, as the after-a-drop rule says), climbed back,
+and picked it up again. No missing-node or script errors in any game's output. Stairs: every flight climbs at walking speed,
+no snags, no head bumps; the Spawn0-inside-Mall and tight building pairs caused nothing in these runs.
+
+## Fix found by the full-stack run
+On small, tag rounds never used the rooftop marker (0 of 300 picks; before the city change that spot was 120 of 300). The
+only zone pair it is evenly placed for, TeamZone60 / TeamZone300, has a clear line of sight along x = 10.5 since the radius
+doubled, and `pick_round` drops pairs that see each other, so TagSpot0 always carried the uneven penalty. The scripted
+rooftop round had to force the spot on small. Fix: `CoverD` (3x3x3 at 11, 1.5, -13) breaks that line. Test first in
+`arena_contract_check` (RED: small 0 of 60 seeded rounds; GREEN: 28 of 60; medium 19, large 24). After it the probe's small
+round picked the roof by itself. Commit 89b6a0e.
+
+## Open items (your call)
+- Roof hatch to roof edge: on every building the top flight comes out 1.25-1.3 m from the open roof edge, straight
+  ahead. Stop pressing forward right at the top and you stay on (at the edge); hold it 0.25 s longer and you fall off
+  (all 15 buildings). Options: a low parapet or lip on roofs, a short rail ahead of the hatch, or moving the stairwells
+  inward. That's a design choice, so nothing was changed.
+- Small's TagSpot240 is now never picked (0 of 300). Before the fix it was picked only as the uneven fallback (16.5 m,
+  over the 10 m tolerance). Its only even pair, TeamZone180 / TeamZone300, sees each other. Large's TagSpot72 is never
+  picked either, for the same reason (TeamZone210 / TeamZone270). Before the city change large had two unused spots,
+  72 and 288.
+- Seen once, outside this plan: when a joiner quit in the middle of a tag match, the host printed `SCRIPT ERROR: Cannot
+  call method 'get_peers' on a null value` from netfox's `PeerVisibilityFilter.update_visibility`
+  (`_handle_peer_disconnect`). It isn't from the arena geometry, and no committed check has a joiner leave while the host
+  stays.
+
+## Result
+(Yours to fill in after the playtest.)
