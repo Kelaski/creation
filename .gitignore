@@ -5,3 +5,9 @@
 
 # Windows leaves temp copies next to DLLs the editor has loaded
 addons/godotsteam/**/~*
+
+# Local-only: lets the editor-run game init Steam without being launched through Steam
+/steam_appid.txt
+
+# Exported builds
+/build/
