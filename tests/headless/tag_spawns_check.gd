@@ -16,6 +16,7 @@ func _ready() -> void:
 	await _setup(60.0)
 	_tuning = TagTuning.new()
 	_pick_in_the_open()
+	_custom_min_zone_dist()
 	_too_few_zones()
 	await _add_wall()
 	_walls_hide_a_pair()
@@ -74,7 +75,19 @@ func _pick_in_the_open() -> void:
 	var d0: float = SPOTS[spot].distance_to(ZONES[zones[0]])
 	var d1: float = SPOTS[spot].distance_to(ZONES[zones[1]])
 	_check(absf(d0 - d1) <= _tuning.even_distance_tolerance, "zone distances to the tag differ by <= 10 m (%.1f, %.1f)" % [d0, d1])
-	_check(ZONES[zones[0]].distance_to(ZONES[zones[1]]) >= TagSpawns.MIN_ZONE_DIST, "zones are well apart")
+	_check(ZONES[zones[0]].distance_to(ZONES[zones[1]]) >= TagSpawns.DEFAULT_MIN_ZONE_DIST, "zones are well apart")
+
+
+## With the default 30 m spacing, two zones 8 m apart never qualify as a pair; a smaller, custom
+## min_zone_dist lets pick_round use them.
+func _custom_min_zone_dist() -> void:
+	var zones: Array[Vector3] = [Vector3(0, 0.05, 0), Vector3(8, 0.05, 0)]
+	var spots: Array[Vector3] = [Vector3(4, 0.05, 20)]
+	var s: TagSpawns = TagSpawns.new(_tuning, spots, zones, 5.0)
+	var r: Dictionary = s.pick_round(_space())
+	var zs: Array = r["zones"]
+	_check(r["spot"] == 0 and zs.size() == 2, "a custom min_zone_dist of 5 m picks a round from zones 8 m apart (%s)" % [r])
+	_check(zones[zs[0]].distance_to(zones[zs[1]]) >= 5.0, "...those zones are at least the custom 5 m apart")
 
 
 ## A map with fewer than two zones (or no tag spot) has no round to pick: the caller must check.

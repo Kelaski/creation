@@ -43,6 +43,7 @@ func _ready() -> void:
 	var b: Player = await _new_player(3)
 	_check(_p.team == 0 and a.team == 1 and b.team == 0, "three joiners get teams 0, 1, 0 (%d %d %d)" % [_p.team, a.team, b.team])
 	_a_map_without_zones()
+	_tag_match_min_zone_dist()
 	await _round_start_and_freeze()
 	await _pickup_by_walking()
 	_runner_kill_reward(a)
@@ -213,6 +214,26 @@ func _a_map_without_zones() -> void:
 	_match.start()
 	_check(not _match.active and _match.state.phase == TagRound.Phase.IDLE, "a map with one zone: the match doesn't start (phase %d)" % _match.state.phase)
 	_check(_match.rules.spawn_point(1) == null, "...and the rules still pick no spawn point")
+
+
+## A map whose zones are only 8 m apart needs a smaller min_zone_dist, or start() finds no round
+## to play (an own Combat, so this doesn't touch the suite's players or its _match).
+func _tag_match_min_zone_dist() -> void:
+	var combat: Combat = Combat.new()
+	combat.name = "MinZoneDistCombat"
+	add_child(combat)
+	var m: TagMatch = TagMatch.new()
+	m.name = "MinZoneDistMatch"
+	m.tuning = TagTuning.new()
+	m.combat = combat
+	add_child(m)
+	m.spot_points = [Vector3(4, 0.05, 20)]
+	m.zone_points = [Vector3(0, 0.05, 0), Vector3(8, 0.05, 0)]
+	m.min_zone_dist = 5.0
+	m.start()
+	_check(m.active and m.state.phase == TagRound.Phase.PREROUND, "min_zone_dist = 5 m: a round starts with zones 8 m apart (active %s, phase %d)" % [m.active, m.state.phase])
+	m.queue_free()
+	combat.queue_free()
 
 
 func _round_start_and_freeze() -> void:

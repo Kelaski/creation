@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Zones this far apart at least (m). TagRush's Level.MIN_SPAWN_DIST per map size is 30 m on its
 ## smallest map ("small"; "medium" 50, "large" 60, "classic" 70); the arena maps here are small.
-const MIN_ZONE_DIST: float = 30.0
+const DEFAULT_MIN_ZONE_DIST: float = 30.0
 ## Height of an enemy's eyes above their feet (m): TagRush's world.gd _enemy_eyes.
 const EYE_HEIGHT: float = 1.6
 ## A line of sight aims this far above the target's feet (m): TagRush's _seen_by, its lower ray.
@@ -48,6 +48,8 @@ const CAPSULE_HEIGHT: float = 1.75
 
 ## The source of the score jitter. Tests set its seed for a repeatable run.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Zones this far apart at least (m); defaults to DEFAULT_MIN_ZONE_DIST, per-arena from _init.
+var min_zone_dist: float = DEFAULT_MIN_ZONE_DIST
 
 var _tuning: TagTuning
 var _spots: Array[Vector3]
@@ -60,10 +62,11 @@ var _last_spot: int = -1
 var _capsule: CapsuleShape3D = CapsuleShape3D.new()
 
 
-func _init(tuning: TagTuning, spots: Array[Vector3], zones: Array[Vector3]) -> void:
+func _init(tuning: TagTuning, spots: Array[Vector3], zones: Array[Vector3], min_zone_dist: float = DEFAULT_MIN_ZONE_DIST) -> void:
 	_tuning = tuning
 	_spots = spots
 	_zones = zones
+	self.min_zone_dist = min_zone_dist
 	_capsule.radius = CAPSULE_RADIUS
 	_capsule.height = CAPSULE_HEIGHT
 
@@ -94,7 +97,7 @@ func pick_round(space: PhysicsDirectSpaceState3D) -> Dictionary:
 	var cands: Array[Array] = []  # [score, zone for team 0, zone for team 1, spot]
 	for i: int in _zones.size():
 		for j: int in _zones.size():
-			if i == j or _zones[i].distance_to(_zones[j]) < MIN_ZONE_DIST:
+			if i == j or _zones[i].distance_to(_zones[j]) < min_zone_dist:
 				continue
 			var score: float = float(i in _used_zones) + float(j in _used_zones) + rng.randf() * SCORE_JITTER
 			if _last_zones.size() == 2 and (i == _last_zones[0] or j == _last_zones[1]):

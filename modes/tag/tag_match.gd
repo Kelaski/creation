@@ -47,6 +47,8 @@ var spot_points: Array[Vector3] = []
 var zone_points: Array[Vector3] = []
 ## Host: this round's tag spot.
 var spot_pos: Vector3 = Vector3.ZERO
+## Zones this far apart at least (m); per-arena, set by code (NetTestMap), never in a .tscn.
+var min_zone_dist: float = TagSpawns.DEFAULT_MIN_ZONE_DIST
 
 var _spawns: TagSpawns
 var _sent: Dictionary = {}  ## the state last sent (without tag_pos while the tag is carried)
@@ -93,7 +95,7 @@ static func team_name(team: int) -> String:
 func start() -> void:
 	if not multiplayer.is_server() or active:
 		return
-	_spawns = TagSpawns.new(tuning, spot_points, zone_points)
+	_spawns = TagSpawns.new(tuning, spot_points, zone_points, min_zone_dist)
 	active = true
 	_begin_round(int(now_tick.call()))
 	if active:
