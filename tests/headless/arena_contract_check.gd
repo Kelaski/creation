@@ -267,6 +267,66 @@ func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictio
 	_check_anchor_near_tagspot(nodes, anchor_index, tag_spots, size_name)
 	var anchor: Node = nodes[anchor_index] if anchor_index >= 0 and anchor_index < nodes.size() else null
 	_check_rooftop_marker(arena, rooftop_group, anchor, size_name)
+	_check_rooftop_launch(arena, nodes, anchor, size_name)
+
+
+## Review Focus 4: a launch from a roof can't leave the arena either. From the roof top of the
+## anchor and of the tallest building (one probe if they're the same), an L_SKY ceiling is
+## straight above, and horizontal L_SKY rays out in SKY_PROBE_DIRS directions, every
+## ROOF_PROBE_STEP m from just above the roof up to just under that ceiling, all stop within the
+## Boundary's outer radius + 2 m. _check_sky_barrier's fixed SKY_PROBE_HEIGHTS stop at 35 m, but a
+## grapple from a 12 m roof (27 m reach + 6.5 m end_pop) peaks near 45.7 m, so the band above
+## 35 m needs its own sweep. A sweep rather than fixed ability rises (rocket jump 8 m, warp 10 m,
+## grapple 33.5 m) so it stays right if those are retuned: any height under the ceiling is covered.
+const ROOF_PROBE_STEP: float = 1.0
+## The top probe sits this far under the ceiling's underside.
+const ROOF_PROBE_CEILING_GAP: float = 0.25
+
+
+func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_name: String) -> void:
+	var boundary: CSGCylinder3D = arena.get_node_or_null(^"Boundary") as CSGCylinder3D
+	if boundary == null:
+		return
+	var tallest: Node = null
+	var tallest_top: float = -INF
+	for b: Node in nodes:
+		var r: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D if b != null else null
+		if r != null and r.global_position.y + r.size.y * 0.5 > tallest_top:
+			tallest = b
+			tallest_top = r.global_position.y + r.size.y * 0.5
+	var launch: Array[Node] = []
+	for b: Node in [anchor, tallest]:
+		if b != null and not launch.has(b):
+			launch.append(b)
+	_check(not launch.is_empty(), "%s: has a roof to probe a rooftop launch from" % size_name)
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	for b: Node in launch:
+		var roof: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D
+		if roof == null:
+			continue
+		var top: Vector3 = roof.global_position + Vector3(0, roof.size.y * 0.5, 0)
+		var tag: String = "%s: rooftop launch from %s (roof top y=%.2f)" % [size_name, b.name, top.y]
+		var up_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top + Vector3(0, 0.05, 0), top + Vector3(0, SKY_MAX_HEIGHT, 0), Motor.L_SKY))
+		_check(not up_hit.is_empty(), "%s has an L_SKY ceiling straight above" % tag)
+		if up_hit.is_empty():
+			continue
+		var ceiling_y: float = (up_hit["position"] as Vector3).y
+		var reach: float = _xz(top).length() + boundary.radius + 2.0
+		var heights: Array[float] = []
+		var h: float = top.y + ROOF_PROBE_STEP
+		while h < ceiling_y - ROOF_PROBE_CEILING_GAP:
+			heights.append(h)
+			h += ROOF_PROBE_STEP
+		heights.append(ceiling_y - ROOF_PROBE_CEILING_GAP)
+		var open: Array[String] = []
+		for y: float in heights:
+			for i: int in SKY_PROBE_DIRS:
+				var a: float = TAU * float(i) / float(SKY_PROBE_DIRS) + 0.1
+				var from: Vector3 = Vector3(top.x, y, top.z)
+				var to: Vector3 = from + Vector3(cos(a), 0, sin(a)) * reach
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Motor.L_SKY)).is_empty():
+					open.append("y=%.1f dir %d" % [y, i])
+		_check(open.is_empty(), "%s: L_SKY walls close the ring at every height up to the ceiling at y=%.2f (%d heights, %d open rays%s)" % [tag, ceiling_y, heights.size(), open.size(), "" if open.is_empty() else ": " + ", ".join(open.slice(0, 4))])
 
 
 ## Asserts use_collision on and exactly `layer`. Godot's defaults (off, layer 1) fail it.
