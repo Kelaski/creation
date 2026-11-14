@@ -27,18 +27,24 @@
   │         1.2 m wide x 1.4 m tall, centered at that story's mid-height, on any exterior face
   ├── Floor<story> (CSGBox3D, UNION), one per story above the ground floor (so a 2-story building has one Floor2,
   │     a 3-story building has Floor2 and Floor3): size = (footprint_x - 0.6, 0.3, footprint_z - 0.6) (the interior
-  │     clear span), y = (story - 1) * story_height, collision_layer = 16 (L_SOLID), material = res://maps/grid_floor.tres
+  │     clear span), y = (story - 1) * story_height, **collision_layer = 1 (L_FLOOR** — "interior floors and roofs,
+  │     Phantom can drop through", `player/motor/motor.gd` — this is interior content, not the outdoor/ground-level
+  │     `Floor`/`Boundary`, which stay on L_SOLID (16) as already built**)**, material = res://maps/grid_floor.tres
   │   └── Stairwell<story> (CSGBox3D, SUBTRACTION): a 2.0 x 0.4 x 3.0 m hole, same (x, z) on every floor of this
   │         building (pick one consistent interior corner), so the stairs line up
-  ├── Stairs<flight> (CSGBox3D, UNION), one per story transition (ground→2, 2→3, …): a sloped ramp through the
-  │     Stairwell hole above it, spanning from this flight's floor height to the next, collision_layer = 16 (L_SOLID),
+  ├── Stairs<flight> (CSGBox3D, UNION), **exactly `stories` flights per building** (flight 1: ground→Floor2 or,
+  │     for a 1-story building, ground straight to the Roof; flight k for k < stories: Floor<k>→Floor<k+1>; the
+  │     final flight stories: the top floor (or ground, if stories=1) up to the Roof — **every building, including
+  │     every 1-story one, needs a way onto its own roof**): a sloped ramp through the Stairwell hole above it,
+  │     spanning from this flight's floor height to the next, collision_layer = 1 (L_FLOOR, same reasoning as Floor<story>),
   │     material = res://maps/grid_floor.tres (its rotation/size are this task's own judgment — a ramp steep enough to
   │     fit the stairwell footprint but shallow enough to walk up at normal speed, per `player/motor/move_tuning.gd`'s
   │     `mantle_max`/gravity — a slope under ~50° is safe)
   └── Roof (CSGBox3D, UNION): size = (footprint_x, 0.3, footprint_z) (the FULL footprint, no wall-thickness inset — a
-        real roof overhangs slightly), y = total_height, collision_layer = 16 (L_SOLID), material = res://maps/grid_floor.tres
-      └── StairwellRoof (CSGBox3D, SUBTRACTION), only if the building's top story's Stairs flight needs to continue
-        through the Roof slab to reach it — same (x, z) as the stairwell below
+        real roof overhangs slightly), y = total_height, collision_layer = 1 (L_FLOOR, same reasoning as Floor<story>),
+        material = res://maps/grid_floor.tres
+      └── StairwellRoof (CSGBox3D, SUBTRACTION): **always present** (every building's top flight reaches the Roof
+        through a hole, not just multi-story ones) — same (x, z) as the stairwell below
   ```
   `story_height = 4.0 m` for every archetype in this plan; `total_height = stories * 4.0`.
 - **The roster** (exact per arena — name is descriptive only, same recipe, no theme art):
@@ -66,7 +72,7 @@
   4. The **park** fills whichever angular gap is left largest, sized to fit comfortably in it (starting point: ~10×10 small, ~14×14 medium, ~18×18 large, adjusted to what the actual leftover gap allows).
   5. No two buildings' (or a building's and the park's) bounding circles (half-diagonal + 2 m) may overlap.
 - **Park contents** (same every arena, scaled to its footprint): a low perimeter wall or hedge line (CSGBox3D strips, ~0.6 m tall, `collision_layer` 2), 2–4 bench-sized boxes (~1.5×0.5×0.5 m, `collision_layer` 2), one fountain-shaped centerpiece (a `CSGCylinder3D`, ~1.5 m radius, ~1 m tall, `collision_layer` 16 so it's walkable-adjacent cover, not a wall) — all `material = res://maps/grid_wall.tres` except the fountain base, which uses `grid_floor.tres`. No shell/floor/stairs/roof.
-- **Rooftop marker:** exactly one `TagSpots` or `TeamZones` marker per arena (the builder's choice which) is positioned at `(anchor_building.x, anchor_building.total_height + 0.05, anchor_building.z)` instead of street level — on the anchor's roof footprint, reachable by its stairs.
+- **Rooftop marker:** exactly one `TagSpots` or `TeamZones` marker per arena (the builder's choice which) is positioned at `(anchor_building.x, anchor_building.total_height + 0.2, anchor_building.z)` instead of street level — `+0.2` clears the 0.3 m-thick `Roof` slab's top surface (`total_height + 0.15`) by the same 0.05 m the street markers sit above the ground `Floor`'s top surface; `+0.05` alone would embed the marker inside the slab — on the anchor's roof footprint, reachable by its stairs.
 - **Sky barrier:** `Ceiling`'s y becomes `tallest_building.total_height + 41.0` (the existing ground-level margin, now measured from the highest standable surface). The 12 `Wall<N>` collision boxes keep their existing radius/width formula (`2*(R+1)*tan(15°)+0.4` wide, at 30° steps, inner face at the arena's `Floor` radius) but their height/y must now span from the ground up to the new ceiling height (not the old 42 m span) — i.e., each wall's `y` center and `BoxShape3D.size.y` change to cover `[-1, ceiling_y]`.
 - Naming inside each arena: `Buildings` (Node3D, groups every `Building<N>`), `Park` (Node3D). Both are new siblings of `Floor`/`Boundary`/`Cover`/`TagSpots`/`TeamZones`/`Spawns`/`Sun`/`SkyBarrier` under the `Arena` root.
 
