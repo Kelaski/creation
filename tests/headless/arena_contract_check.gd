@@ -178,6 +178,33 @@ func _check_sky_barrier(arena: Node, size_name: String) -> void:
 			if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Motor.L_SKY)).is_empty():
 				open += 1
 	_check(open == 0, "%s: L_SKY walls close the ring at %s m (%d open rays)" % [size_name, SKY_PROBE_HEIGHTS, open])
+	_check_wall_orientation(arena, size_name)
+
+
+## Regression guard for a mis-rotated SkyBarrier wall (a wall whose basis doesn't actually face
+## outward at its own angle leaves a real gap in the ring even though it "exists" and has the
+## right box size). For every Wall<N> CollisionShape3D under SkyBarrier: the facing angle of its
+## global basis x-column (atan2(x.z, x.x)) must be within 1 degree of the angle of its own
+## position from the arena centre (atan2(z, x)) -- a wall rotated to face anywhere else fails.
+const WALL_ANGLE_TOL_DEG: float = 1.0
+
+
+func _check_wall_orientation(arena: Node, size_name: String) -> void:
+	var barrier: Node = arena.get_node_or_null(^"SkyBarrier")
+	if barrier == null:
+		return
+	for c: Node in barrier.get_children():
+		if not (String(c.name).begins_with("Wall") and c is CollisionShape3D):
+			continue
+		var wall: CollisionShape3D = c as CollisionShape3D
+		var pos: Vector2 = _xz(wall.global_position)
+		if pos.length() < 0.5:
+			continue
+		var facing: Vector2 = _xz(wall.global_transform.basis.x)
+		var want_angle: float = pos.angle()
+		var have_angle: float = facing.angle()
+		var diff: float = rad_to_deg(absf(angle_difference(want_angle, have_angle)))
+		_check(diff <= WALL_ANGLE_TOL_DEG, "%s: SkyBarrier %s faces its own angle within %.1f deg (%.1f)" % [size_name, wall.name, WALL_ANGLE_TOL_DEG, diff])
 
 
 ## Greybox style, like TestArena: grid_floor on the Floor, grid_wall on the Boundary and Cover.

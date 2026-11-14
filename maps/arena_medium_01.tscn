@@ -201,11 +201,11 @@ transform = Transform3D(-0.7071068, 0, 0.7071067, 0, 1, 0, -0.7071067, 0, -0.707
 shape = SubResource("BoxShape3D_mhe1b")
 
 [node name="Wall8" type="CollisionShape3D" parent="SkyBarrier" unique_id=2003185406]
-transform = Transform3D(-0.17364813, 0, 0.9848078, 0, 1, 0, -0.9848078, 0, -0.17364813, -11.517, 24, -42.984)
+transform = Transform3D(-0.25881854, 0, 0.965926, 0, 1, 0, -0.965926, 0, -0.25881854, -11.517, 24, -42.984)
 shape = SubResource("BoxShape3D_644oy")
 
 [node name="Wall9" type="CollisionShape3D" parent="SkyBarrier" unique_id=120655948]
-transform = Transform3D(0.45399064, 0, 0.89100635, 0, 1, 0, -0.89100635, 0, 0.45399064, 11.517, 24, -42.984)
+transform = Transform3D(0.25882083, 0, 0.9659253, 0, 1, 0, -0.9659253, 0, 0.25882083, 11.517, 24, -42.984)
 shape = SubResource("BoxShape3D_jbwpu")
 
 [node name="Wall10" type="CollisionShape3D" parent="SkyBarrier" unique_id=781658817]
