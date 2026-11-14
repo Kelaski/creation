@@ -81,11 +81,12 @@ func set_mode(m: String) -> void:
 	_broadcast()
 
 
-## Validated against NetTestMap.ARENA_SCENES's keys (the one source of truth for which map sizes
-## exist); NetTestMap falls back to DEFAULT_MAP for anything else, so an unreachable size here would
-## just mean that fallback, never a broken match.
+## Validated against Arena.MAP_SIZES (the one list of map sizes; the match map's arena scenes are
+## keyed by it). The match map falls back to its default arena for anything else, so an unreachable
+## size here would just mean that fallback, never a broken match. Lobby names no match-map class
+## here on purpose: that would preload the player and every arena with this autoload.
 func set_map(size: String) -> void:
-	if not is_host() or phase != Phase.LOBBY or not size in NetTestMap.ARENA_SCENES.keys():
+	if not is_host() or phase != Phase.LOBBY or not size in Arena.MAP_SIZES:
 		return
 	settings["map"] = size
 	_broadcast()

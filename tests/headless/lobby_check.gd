@@ -103,6 +103,8 @@ func _run() -> void:
 	h.set_mode("ffa")
 
 	# Map
+	_check(Array(Arena.MAP_SIZES) == NetTestMap.ARENA_SCENES.keys(), "Arena.MAP_SIZES matches NetTestMap.ARENA_SCENES's keys (%s / %s)" % [Arena.MAP_SIZES, NetTestMap.ARENA_SCENES.keys()])
+	_check(not FileAccess.get_file_as_string("res://net/lobby.gd").contains("NetTestMap"), "Lobby doesn't reference NetTestMap (it would preload the player and every arena)")
 	h.set_map("large")
 	_check(h.settings["map"] == "large", "set_map sets the map")
 	await _until(func() -> bool: return j.settings["map"] == "large")

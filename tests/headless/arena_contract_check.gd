@@ -11,7 +11,7 @@ var _failed: int = 0
 func _ready() -> void:
 	await check("res://maps/arena_small.tscn", "small", 10.0, 3, 3, 5)
 	await check("res://maps/arena_medium.tscn", "medium", 16.0, 4, 4, 6)
-	await check("res://maps/arena_large.tscn", "large", 22.0, 5, 6, 8)
+	await check("res://maps/arena_large.tscn", "large", 22.0, 5, 6, 8, true)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -27,7 +27,7 @@ func _check(ok: bool, what: String) -> void:
 ## marker with floor within 1 m below it and outside every Cover block's footprint; and a
 ## TagSpawns built from the arena's own markers and tuning picking a round whose two zones are
 ## at least min_zone_dist apart.
-func check(arena_path: String, size_name: String, min_zone_dist: float, spots: int, zones: int, spawns: int) -> void:
+func check(arena_path: String, size_name: String, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false) -> void:
 	var packed: PackedScene = load(arena_path) as PackedScene
 	_check(packed != null, "%s: %s loads" % [size_name, arena_path])
 	if packed == null:
@@ -51,9 +51,14 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 				cover_boxes.append(c as CSGBox3D)
 
 	_check_cover_props(cover_boxes, size_name)
+	_check_light(arena, size_name)
+	_check_sky_barrier(arena, size_name)
+	_check_materials(arena, cover_boxes, size_name)
 	var tag_spots: Array[Vector3] = _check_markers(arena, "TagSpots", spots, size_name, cover_boxes)
 	var team_zones: Array[Vector3] = _check_markers(arena, "TeamZones", zones, size_name, cover_boxes)
-	_check_markers(arena, "Spawns", spawns, size_name, cover_boxes)
+	var spawn_points: Array[Vector3] = _check_markers(arena, "Spawns", spawns, size_name, cover_boxes)
+	if blocked_opposites:
+		_check_opposite_spawns_blocked(arena, spawn_points, size_name)
 
 	var tuning: TagTuning = TagTuning.new()
 	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
@@ -108,3 +113,64 @@ func _check_markers(arena: Node, group_name: String, expected: int, size_name: S
 			var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
 			_check(not inside, "%s: %s marker %s is outside Cover block %s" % [size_name, group_name, m.name, box.name])
 	return out
+
+
+## The arena brings its own light: NetTestMap frees TestArena (and its Sun) for a configured match.
+func _check_light(arena: Node, size_name: String) -> void:
+	var lights: Array[Node] = arena.find_children("*", "DirectionalLight3D", true, false)
+	_check(lights.size() > 0, "%s: has a DirectionalLight3D (%d)" % [size_name, lights.size()])
+
+
+## Players can't leave over the Boundary ring: something on Motor.L_SKY is above the floor's
+## middle (a ceiling, at most SKY_MAX_HEIGHT up) and round it at every height a player can reach
+## (rays out from the middle, at SKY_PROBE_HEIGHTS, stop within the Boundary's outer radius + 2 m).
+const SKY_MAX_HEIGHT: float = 60.0
+const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]
+const SKY_PROBE_DIRS: int = 16
+
+
+func _check_sky_barrier(arena: Node, size_name: String) -> void:
+	var boundary: CSGCylinder3D = arena.get_node_or_null(^"Boundary") as CSGCylinder3D
+	_check(boundary != null, "%s: has a Boundary CSGCylinder3D" % size_name)
+	if boundary == null:
+		return
+	var reach: float = boundary.radius + 2.0
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(0, 1, 0), Vector3(0, SKY_MAX_HEIGHT, 0), Motor.L_SKY)
+	var up_hit: Dictionary = space.intersect_ray(up)
+	_check(not up_hit.is_empty(), "%s: an L_SKY ceiling within %.0f m above the middle" % [size_name, SKY_MAX_HEIGHT])
+	var open: int = 0
+	for h: float in SKY_PROBE_HEIGHTS:
+		for i: int in SKY_PROBE_DIRS:
+			var a: float = TAU * float(i) / float(SKY_PROBE_DIRS) + 0.1
+			var from: Vector3 = Vector3(0, h, 0)
+			var to: Vector3 = from + Vector3(cos(a), 0, sin(a)) * reach
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Motor.L_SKY)).is_empty():
+				open += 1
+	_check(open == 0, "%s: L_SKY walls close the ring at %s m (%d open rays)" % [size_name, SKY_PROBE_HEIGHTS, open])
+
+
+## Greybox style, like TestArena: grid_floor on the Floor, grid_wall on the Boundary and Cover.
+func _check_materials(arena: Node, cover: Array[CSGBox3D], size_name: String) -> void:
+	var floor_node: CSGShape3D = arena.get_node_or_null(^"Floor") as CSGShape3D
+	var boundary: CSGShape3D = arena.get_node_or_null(^"Boundary") as CSGShape3D
+	_check(floor_node != null and _material_path(floor_node) == "res://maps/grid_floor.tres", "%s: Floor uses grid_floor.tres" % size_name)
+	_check(boundary != null and _material_path(boundary) == "res://maps/grid_wall.tres", "%s: Boundary uses grid_wall.tres" % size_name)
+	for box: CSGBox3D in cover:
+		_check(_material_path(box) == "res://maps/grid_wall.tres", "%s: Cover %s uses grid_wall.tres" % [size_name, box.name])
+
+
+func _material_path(shape: CSGShape3D) -> String:
+	var m: Material = shape.get("material") as Material
+	return m.resource_path if m != null else ""
+
+
+## Each spawn and the one opposite it on the ring (index + half the count; the host's spawn 0 and
+## the next player's farthest pick) have no clear line between them at eye height.
+func _check_opposite_spawns_blocked(arena: Node, spawn_points: Array[Vector3], size_name: String) -> void:
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var half: int = floori(spawn_points.size() / 2.0)
+	for i: int in half:
+		var eye: Vector3 = Vector3(0, TagSpawns.EYE_HEIGHT, 0)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(spawn_points[i] + eye, spawn_points[i + half] + eye, Combat.MASK_WALLS)
+		_check(not space.intersect_ray(q).is_empty(), "%s: spawns %d and %d have cover between them" % [size_name, i, i + half])

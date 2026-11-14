@@ -5,8 +5,10 @@ extends RefCounted
 ## respawn point for a player who dies mid-round, and the floor under a dropped tag.
 ## Ported from TagRush (game.gd _server_begin_round, world.gd find_respawn / find_spawn_cluster).
 
-## Zones this far apart at least (m). TagRush's Level.MIN_SPAWN_DIST per map size is 30 m on its
-## smallest map ("small"; "medium" 50, "large" 60, "classic" 70); the arena maps here are small.
+## Zones this far apart at least (m), when no per-arena value is given. TagRush's
+## Level.MIN_SPAWN_DIST is 30 m on its smallest map ("small"; "medium" 50, "large" 60, "classic"
+## 70). Each arena here sets its own (Arena.min_zone_dist, an export on maps/arena.gd: 10/16/22 m
+## for small/medium/large), which TagMatch passes to _init; this default is only the fallback.
 const DEFAULT_MIN_ZONE_DIST: float = 30.0
 ## Height of an enemy's eyes above their feet (m): TagRush's world.gd _enemy_eyes.
 const EYE_HEIGHT: float = 1.6
@@ -62,11 +64,11 @@ var _last_spot: int = -1
 var _capsule: CapsuleShape3D = CapsuleShape3D.new()
 
 
-func _init(tuning: TagTuning, spots: Array[Vector3], zones: Array[Vector3], min_zone_dist: float = DEFAULT_MIN_ZONE_DIST) -> void:
+func _init(tuning: TagTuning, spots: Array[Vector3], zones: Array[Vector3], zone_dist: float = DEFAULT_MIN_ZONE_DIST) -> void:
 	_tuning = tuning
 	_spots = spots
 	_zones = zones
-	self.min_zone_dist = min_zone_dist
+	self.min_zone_dist = zone_dist
 	_capsule.radius = CAPSULE_RADIUS
 	_capsule.height = CAPSULE_HEIGHT
 

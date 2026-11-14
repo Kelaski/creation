@@ -36,7 +36,8 @@ const MODE_FFA: String = "ffa"
 const MODE_TAG: String = "tag"
 ## Tag mode: the most physics frames the host waits for the arena's collision before starting.
 const WORLD_WAIT_FRAMES: int = 30
-## Configured: the arenas a lobby can pick (settings["map"]), each swapped in for TestArena.
+## Configured: the arenas a lobby can pick (settings["map"]), each swapped in for TestArena. Its
+## keys are Arena.MAP_SIZES (the shared list Lobby.set_map checks; lobby_check keeps them equal).
 const ARENA_SCENES: Dictionary[String, PackedScene] = {
 	"small": preload("res://maps/arena_small.tscn"),
 	"medium": preload("res://maps/arena_medium.tscn"),
@@ -82,8 +83,8 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 ## tag spots, team zones and min_zone_dist. It runs here, out of the tree, because Combat's and
 ## TagMatch's _ready() (children: before ours) read those; so the onready vars aren't set yet either.
 func _use_arena(map_id: String) -> void:
-	if not ARENA_SCENES.has(map_id):
-		push_warning("NetTestMap: no map called '%s' (one of %s); playing %s" % [map_id, ARENA_SCENES.keys(), DEFAULT_MAP])
+	if not map_id in Arena.MAP_SIZES or not ARENA_SCENES.has(map_id):
+		push_warning("NetTestMap: no map called '%s' (one of %s); playing %s" % [map_id, Arena.MAP_SIZES, DEFAULT_MAP])
 		map_id = DEFAULT_MAP
 	var old: Node = get_node(^"TestArena")
 	remove_child(old)
