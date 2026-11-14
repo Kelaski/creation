@@ -34,6 +34,7 @@ func _run() -> void:
 	js.set("player_name", "Bob")
 	var h: Node = hb.get_node(^"Lobby")
 	var j: Node = jb.get_node(^"Lobby")
+	_check(h.settings["map"] == "small", "a fresh Lobby defaults to the small map")
 	h.set("end_seconds", 0.2)
 	var h_started: Array[int] = [0]
 	var j_started: Array[int] = [0]
@@ -101,9 +102,22 @@ func _run() -> void:
 	_check(fresh.settings["privacy"] == 0, "privacy is remembered by a fresh Lobby (got %s)" % fresh.settings["privacy"])
 	h.set_mode("ffa")
 
+	# Map
+	h.set_map("large")
+	_check(h.settings["map"] == "large", "set_map sets the map")
+	await _until(func() -> bool: return j.settings["map"] == "large")
+	_check(j.settings["map"] == "large", "set_map replicates to the joiner")
+	h.set_map("huge")
+	_check(h.settings["map"] == "large", "set_map ignores an unknown size")
+	j.set_map("small")
+	await _frames(20)
+	_check(h.settings["map"] == "large", "set_map from a non-host does nothing")
+
 	# Start with both acking
 	h.start_match()
 	_check(h.get("phase") == 1 and h.roster[1]["in_match"] and h.roster[jid]["in_match"], "start_match: STARTING with everyone in_match")
+	h.set_map("medium")
+	_check(h.settings["map"] == "large", "set_map is blocked during STARTING")
 	await _until(func() -> bool: return j_started[0] == 1)
 	_check(j_started[0] == 1 and h_started[0] == 0, "start: the joiner gets match_started, the host not yet")
 	j.req_map_ready.rpc_id(1)

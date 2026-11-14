@@ -45,7 +45,7 @@ func _until(cond: Callable) -> bool:
 
 ## Whether the room's host-only setting controls (mode, kill target, privacy) are all `enabled`.
 func _host_controls_enabled(room: LobbyRoom, enabled: bool) -> bool:
-	for n: String in ["%Ffa", "%Tag", "%InviteOnly", "%FriendsOnly", "%Public"]:
+	for n: String in ["%Ffa", "%Tag", "%InviteOnly", "%FriendsOnly", "%Public", "%Small", "%Medium", "%Large"]:
 		if (room.get_node(NodePath(n)) as Button).disabled == enabled:
 			return false
 	return (room.get_node(^"%KillTarget") as SpinBox).editable == enabled
@@ -150,6 +150,10 @@ func _run() -> void:
 	await get_tree().process_frame
 	var lr := _main.current_screen() as LobbyRoom
 	_check(lr != null and _host_controls_enabled(lr, true) and _picker_enabled(lr, true), "in LOBBY: the host's mode / kill target / privacy controls and the picker are enabled")
+	_check((lr.get_node(^"%Small") as Button).button_pressed, "map row highlights the default map (small)")
+	Lobby.set_map("large")
+	await get_tree().process_frame
+	_check((lr.get_node(^"%Large") as Button).button_pressed and not (lr.get_node(^"%Small") as Button).button_pressed, "map row highlights the current map after it changes")
 	Lobby.start_timeout = 30.0
 	Lobby.roster[2] = {"name": "Bob", "weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}
 	Lobby.start_match()

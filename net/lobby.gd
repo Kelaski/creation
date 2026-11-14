@@ -36,8 +36,8 @@ var session: Node
 var phase: Phase = Phase.LOBBY
 ## peer id -> {"name", "weapon", "active", "passive", "in_match", "ready"}
 var roster: Dictionary[int, Dictionary] = {}
-## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int}
-var settings: Dictionary = {"mode": "ffa", "kill_target": 20, "privacy": 1}
+## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int, "map": "small"|"medium"|"large"}
+var settings: Dictionary = {"mode": "ffa", "kill_target": 20, "privacy": 1, "map": "small"}
 ## The finished match's result text while ENDING (in the snapshot, so a late spectator sees it).
 var result: String = ""
 
@@ -78,6 +78,16 @@ func set_mode(m: String) -> void:
 	if not is_host() or phase != Phase.LOBBY or not m in MODES:
 		return
 	settings["mode"] = m
+	_broadcast()
+
+
+## Validated against NetTestMap.ARENA_SCENES's keys (the one source of truth for which map sizes
+## exist); NetTestMap falls back to DEFAULT_MAP for anything else, so an unreachable size here would
+## just mean that fallback, never a broken match.
+func set_map(size: String) -> void:
+	if not is_host() or phase != Phase.LOBBY or not size in NetTestMap.ARENA_SCENES.keys():
+		return
+	settings["map"] = size
 	_broadcast()
 
 
@@ -256,7 +266,7 @@ func reset() -> void:
 	phase = Phase.LOBBY
 	result = ""
 	roster.clear()
-	settings = {"mode": "ffa", "kill_target": 20, "privacy": 1}
+	settings = {"mode": "ffa", "kill_target": 20, "privacy": 1, "map": "small"}
 	_load_privacy()
 
 

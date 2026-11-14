@@ -14,6 +14,7 @@ const INVITE_FALLBACK: String = "Steam overlay is off: invite from your Steam fr
 @onready var _kill_row: HBoxContainer = %KillRow
 @onready var _kill_target: SpinBox = %KillTarget
 @onready var _privacy_buttons: Array[Button] = [%InviteOnly, %FriendsOnly, %Public]
+@onready var _map_buttons: Dictionary[String, Button] = {"small": %Small, "medium": %Medium, "large": %Large}
 @onready var _picker: LoadoutPicker = %LoadoutPicker
 @onready var _start: Button = %Start
 @onready var _join_match: Button = %JoinMatch
@@ -38,6 +39,11 @@ func _ready() -> void:
 		_privacy_buttons[i].toggle_mode = true
 		_privacy_buttons[i].button_group = privacy_group
 		_privacy_buttons[i].toggled.connect(_on_privacy_toggled.bind(i))
+	var map_group := ButtonGroup.new()
+	for size: String in _map_buttons:
+		_map_buttons[size].toggle_mode = true
+		_map_buttons[size].button_group = map_group
+		_map_buttons[size].toggled.connect(_on_map_toggled.bind(size))
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
 	_join_match.pressed.connect(_on_join_match_pressed)
@@ -74,9 +80,11 @@ func refresh() -> void:
 	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
 	for i: int in _privacy_buttons.size():
 		_privacy_buttons[i].set_pressed_no_signal(i == Lobby.settings["privacy"] as int)
+	for size: String in _map_buttons:
+		_map_buttons[size].set_pressed_no_signal(size == Lobby.settings["map"])
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
 	# while we are out of the match: lock what would do nothing.
-	for b: Button in [_ffa, _tag] + _privacy_buttons:
+	for b: Button in [_ffa, _tag] + _privacy_buttons + _map_buttons.values():
 		b.disabled = not in_lobby
 	_kill_target.editable = in_lobby
 	_picker.set_locked(Lobby.in_match())
@@ -127,6 +135,11 @@ func _on_kill_target_changed(value: float) -> void:
 func _on_privacy_toggled(pressed: bool, level: int) -> void:
 	if pressed:
 		Lobby.set_privacy(level)
+
+
+func _on_map_toggled(pressed: bool, size: String) -> void:
+	if pressed:
+		Lobby.set_map(size)
 
 
 func _on_loadout_changed(weapon: String, active: String, passive: String) -> void:

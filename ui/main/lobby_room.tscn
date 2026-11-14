@@ -102,6 +102,29 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Public"
 
+[node name="MapRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=836080648]
+layout_mode = 2
+
+[node name="MapLabel" type="Label" parent="Margin/Box/HostSettings/MapRow" unique_id=798297702]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Map"
+
+[node name="Small" type="Button" parent="Margin/Box/HostSettings/MapRow" unique_id=1157375491]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Small"
+
+[node name="Medium" type="Button" parent="Margin/Box/HostSettings/MapRow" unique_id=26046515]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Medium"
+
+[node name="Large" type="Button" parent="Margin/Box/HostSettings/MapRow" unique_id=1156619712]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Large"
+
 [node name="LoadoutPicker" parent="Margin/Box" unique_id=730806240 instance=ExtResource("2_e53ls")]
 unique_name_in_owner = true
 layout_mode = 2
