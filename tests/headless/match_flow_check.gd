@@ -36,6 +36,8 @@ func _ready() -> void:
 	_lobby.connect("match_over", func(t: String) -> void: _over.append(t))
 	await _free_for_all()
 	await _tag()
+	for size: String in ["small", "medium", "large"]:
+		await _ffa_starts_on_the_arenas_spawns(size)
 	await _unconfigured_keeps_test_arena()  # last: entering the tree unconfigured hosts on the default port
 	DirAccess.remove_absolute(CFG)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
@@ -216,6 +218,35 @@ func _tag() -> void:
 	_check(tickers.all(_hears_ticks), "back in the tree: on them again")
 	map.queue_free()
 	await _frames(2)
+
+
+## A configured free-for-all starts every player on one of the chosen arena's Spawns markers (each
+## clear of cover, arena_contract_check), not at TestArena's fixed spots: on medium the host's fixed
+## spot is inside CoverA, on large the first joiner's inside CoverB. Two players, two different markers.
+func _ffa_starts_on_the_arenas_spawns(size: String) -> void:
+	_set_roster({1: _entry("Hosty", "ar", "", "", true), 2: _entry("Bob", "ar", "", "", true)})
+	_lobby.set("phase", 2)
+	NetSession.call("_on_client_synced", 2)
+	var map := MAP_SCENE.instantiate() as NetTestMap
+	map.lobby = _lobby
+	map.configure({"mode": "ffa", "kill_target": 20, "privacy": 1, "map": size}, _lobby.get("roster"))
+	add_child(map)
+	await _frames(3)
+	var marks: Array[Vector3] = []
+	for n: Node in map.get_node(^"Arena/Spawns").get_children():
+		marks.append((n as Marker3D).global_position)
+	var at: Array[Vector3] = []
+	for id: int in [1, 2]:
+		var p: Player = _player(map, id)
+		if p != null:
+			at.append(p.position)
+	var on_marks: bool = at.size() == 2 and at.all(func(v: Vector3) -> bool:
+		return marks.any(func(m: Vector3) -> bool: return m.is_equal_approx(v)))
+	_check(on_marks and not at[0].is_equal_approx(at[1]),
+			"%s free-for-all: both players start on different markers of the arena's Spawns (%s)" % [size, at])
+	map.queue_free()
+	await _frames(2)
+	NetSession.call("_forget", 2)
 
 
 ## Whether `node` is connected to any of NetworkTime's tick signals.

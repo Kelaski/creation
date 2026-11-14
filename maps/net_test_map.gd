@@ -320,10 +320,13 @@ func _still_wanted(id: int) -> bool:
 ## its weapon and abilities (configured: from its roster entry; flag path: the host's choice). The
 ## team is worked out here on the host (free-for-all: join order; tag: the smaller team), so every
 ## peer agrees. The place is the rules' spawn point if they pick one (tag: near the player's
-## team), else the test's fixed spots.
+## team); else, configured, the arena's spawn farthest from everyone else (Combat.find_spawn, as a
+## respawn); else the test's fixed spots (TestArena's).
 func _spawn_data(id: int) -> Dictionary:
 	var team: int = _rules.assign_team(id)
 	var at: Variant = _rules.spawn_point(id)
+	if not at is Vector3 and _configured and not _combat.spawn_points.is_empty():
+		at = _combat.find_spawn(id)  # the arena's Spawns: the fixed spots below are TestArena's, inside cover on others
 	if not at is Vector3:
 		at = HOST_SPAWN if id == 1 else PLAYER_SPAWN
 	var active: String = test_active.resource_path if test_active else ""
