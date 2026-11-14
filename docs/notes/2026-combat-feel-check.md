@@ -173,7 +173,7 @@ What to try: walk in through each door and up every flight; a tag round on the r
 roof, respawn, climb back); running up the top flight at full speed (see the open item below); rooftop launches with
 grapple / rocket jump / warp against the sky barrier.
 
-## Automated results (feature/set-maps, 89b6a0e)
+## Automated results (feature/set-maps, 89b6a0e; re-run in full after the fixes below, 12d7560 and the final review)
 | Check | Result |
 |---|---|
 | Headless (24, as above) | all PASS (arena_contract_check RED before the fix below) |
@@ -201,15 +201,28 @@ rooftop round had to force the spot on small. Fix: `CoverD` (3x3x3 at 11, 1.5, -
 `arena_contract_check` (RED: small 0 of 60 seeded rounds; GREEN: 28 of 60; medium 19, large 24). After it the probe's small
 round picked the roof by itself. Commit 89b6a0e.
 
+## Fixed after the feel check (commit 12d7560)
+- Roof hatch to roof edge: on every building the top flight came out 1.25-1.3 m from the open roof edge, straight
+  ahead, so holding forward 0.25 s past the top walked you off (all 15 buildings). Each building now has a `Parapet`
+  (2.4 x 1 x 0.2 m, wall layer) on the roof edge straight ahead of its hatch. `arena_contract_check` asserts a wall-layer
+  guard within 2 m ahead of every roof hatch with the roof still underfoot short of it (RED: all 15 buildings).
+- Three markers were never picked, because the only zone pair each is evenly placed for could see each other and
+  `pick_round` drops those pairs: small TagSpot240 (TeamZone180 / TeamZone300), large TagSpot72 (TeamZone210 /
+  TeamZone270) and medium TeamZone225. Cover blocks now break those sight lines: `CoverE` (small), `CoverF` (medium),
+  `CoverI` (large). `arena_contract_check` asserts every TagSpots and TeamZones marker is used in 120 seeded rounds
+  (RED: 0 of 120 for those three).
+
+## Fixed in the final review
+- Large `Spawn0` stood 2 m inside the Mall's ground-floor room (the "Spawn0-inside-Mall" above), and `Combat.find_spawn`
+  returns it whenever nobody else is alive, so every lone large free-for-all host started indoors. It moved to
+  (31, 0.05, 0), outside the Mall's door; spawns 0 and 4 still have cover between them. `arena_contract_check` now
+  asserts every street-level marker is outside every building's rotated Shell footprint (+0.5 m).
+- Large `CoverI` left a 0.64 m gap to the School, too narrow for a player. It slid along the sight line it blocks to
+  (-12, 1.5, -38.1), a 1.64 m gap; cover-to-building gaps are now checked (flush, or at least 1 m).
+- `TagSpawns.FLOOR_DOWN` (40 m) couldn't reach the ground from under the taller sky-barrier ceilings (49 / 49 / 53 m), so
+  a death high above a roof lost its drop point. It is now 60 m.
+
 ## Open items (your call)
-- Roof hatch to roof edge: on every building the top flight comes out 1.25-1.3 m from the open roof edge, straight
-  ahead. Stop pressing forward right at the top and you stay on (at the edge); hold it 0.25 s longer and you fall off
-  (all 15 buildings). Options: a low parapet or lip on roofs, a short rail ahead of the hatch, or moving the stairwells
-  inward. That's a design choice, so nothing was changed.
-- Small's TagSpot240 is now never picked (0 of 300). Before the fix it was picked only as the uneven fallback (16.5 m,
-  over the 10 m tolerance). Its only even pair, TeamZone180 / TeamZone300, sees each other. Large's TagSpot72 is never
-  picked either, for the same reason (TeamZone210 / TeamZone270). Before the city change large had two unused spots,
-  72 and 288.
 - Seen once, outside this plan: when a joiner quit in the middle of a tag match, the host printed `SCRIPT ERROR: Cannot
   call method 'get_peers' on a null value` from netfox's `PeerVisibilityFilter.update_visibility`
   (`_handle_peer_disconnect`). It isn't from the arena geometry, and no committed check has a joiner leave while the host

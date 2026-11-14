@@ -42,9 +42,11 @@ const SCORE_JITTER: float = 0.5
 const LAST_ZONE_PENALTY: float = 4.0
 const USED_SPOT_PENALTY: float = 2.0
 const UNEVEN_PENALTY: float = 100.0
-## floor_below's ray runs from this far above the point to this far below it (m).
+## floor_below's ray runs from this far above the point to this far below it (m). FLOOR_DOWN
+## reaches the ground from anywhere under the sky barrier: it matches arena_contract_check's
+## SKY_MAX_HEIGHT (60 m), above the tallest ceiling (53 m, large arena).
 const FLOOR_UP: float = 1.0
-const FLOOR_DOWN: float = 40.0
+const FLOOR_DOWN: float = 60.0
 const CAPSULE_RADIUS: float = 0.42
 const CAPSULE_HEIGHT: float = 1.75
 

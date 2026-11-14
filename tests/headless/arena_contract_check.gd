@@ -1,11 +1,15 @@
 class_name ArenaContractCheck
 extends Node
-## Reusable contract check for an arena scene (Arena root, marker rings, min_zone_dist, a working
-## TagSpawns pick). Tasks 3/4 (medium/large arenas) each add one more check(...) line in _ready,
-## without touching this task's call.
+## Contract check for the small, medium and large arenas (one check(...) line each in _ready):
+## markers, Cover, sky barrier and materials; the city buildings, stairs, roof parapets, park and
+## rooftop marker; and regression guards (markers outside buildings, cover snag gaps, rooftop
+## launches, every marker played under the shipped tag tuning).
 ##   godot --headless --path . res://tests/headless/arena_contract_check.tscn
 
 var _failed: int = 0
+
+## The shipped, Inspector-edited tag tuning: every TagSpawns built here uses it, not script defaults.
+const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
 ## Buildings/Building<i+1>. Index 0 is each arena's anchor (School small, Mall medium/large).
@@ -86,8 +90,14 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 	var spawn_points: Array[Vector3] = _check_markers(arena, "Spawns", spawns, size_name, cover_boxes)
 	if blocked_opposites:
 		_check_opposite_spawns_blocked(arena, spawn_points, size_name)
+	_check_markers_outside_buildings(arena, size_name)
+	_check_cover_building_gaps(arena, cover_boxes, size_name)
 
-	var tuning: TagTuning = TagTuning.new()
+	var tuning: TagTuning = load(SHIPPED_TAG_TUNING) as TagTuning
+	_check(tuning != null, "%s: %s loads as a TagTuning" % [size_name, SHIPPED_TAG_TUNING])
+	if tuning == null:
+		arena.queue_free()
+		return
 	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
 	var r: Dictionary = ts.pick_round(arena.get_world_3d().direct_space_state)
 	var picked: Array = r["zones"]
@@ -116,7 +126,7 @@ const PLAYED_SEED: int = 7
 ## placement check yet never be picked: pick_round drops zone pairs that see each other, so a spot
 ## whose every evenly-placed pair is in sight always carries the uneven penalty and loses.
 func _check_every_marker_played(arena: Node, tag_spots: Array[Vector3], team_zones: Array[Vector3], min_zone_dist: float, rooftop_group: String, size_name: String) -> void:
-	var tuning: TagTuning = load("res://modes/tag/tag_tuning.tres") as TagTuning
+	var tuning: TagTuning = load(SHIPPED_TAG_TUNING) as TagTuning
 	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
 	ts.rng.seed = PLAYED_SEED
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
@@ -189,6 +199,91 @@ func _check_markers(arena: Node, group_name: String, expected: int, size_name: S
 			var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
 			_check(not inside, "%s: %s marker %s is outside Cover block %s" % [size_name, group_name, m.name, box.name])
 	return out
+
+
+## Markers never stand inside a room: every street-level TagSpots/TeamZones/Spawns marker (y
+## within MARKER_Y_TOL of STREET_Y, so the one promoted rooftop marker is skipped) lies outside
+## every Buildings/Building<N>/Shell's footprint, taken in the Shell's own rotated frame and grown
+## by MARKER_BUILDING_CLEARANCE so a player standing on the marker doesn't touch the wall.
+## Combat.find_spawn returns Spawns' first marker whenever nobody else is alive, so a spawn
+## indoors starts every lone host inside a building.
+const MARKER_BUILDING_CLEARANCE: float = 0.5
+const MARKER_GROUPS: Array[String] = ["TagSpots", "TeamZones", "Spawns"]
+
+
+func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	var shells: Array[CSGBox3D] = []
+	for b: Node in group.get_children():
+		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+		if shell != null:
+			shells.append(shell)
+	for group_name: String in MARKER_GROUPS:
+		var markers: Node = arena.get_node_or_null(NodePath(group_name))
+		if markers == null:
+			continue
+		for c: Node in markers.get_children():
+			if not (c is Marker3D):
+				continue
+			var pos: Vector3 = (c as Marker3D).global_position
+			if absf(pos.y - STREET_Y) > MARKER_Y_TOL:
+				continue
+			for shell: CSGBox3D in shells:
+				var local: Vector3 = shell.global_transform.affine_inverse() * pos
+				var half: Vector3 = shell.size * 0.5 + Vector3.ONE * MARKER_BUILDING_CLEARANCE
+				var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
+				_check(not inside, "%s: %s marker %s is outside %s's Shell footprint (+%.1f m)" % [size_name, group_name, c.name, shell.get_parent().name, MARKER_BUILDING_CLEARANCE])
+
+
+## No Cover block leaves a snag gap beside a building: the horizontal gap between each Cover
+## block's footprint and each Buildings/Building<N>/Shell footprint (both in their own rotated
+## frames) is either closed (<= COVER_GAP_CLOSED, flush or overlapping) or wide enough for a
+## player to pass (>= PLAYER_PASS_WIDTH: the 0.38 m-radius capsule plus margin). A gap in between
+## catches a player instead of letting them through.
+const COVER_GAP_CLOSED: float = 0.05
+const PLAYER_PASS_WIDTH: float = 1.0
+
+
+func _check_cover_building_gaps(arena: Node, cover: Array[CSGBox3D], size_name: String) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	for b: Node in group.get_children():
+		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+		if shell == null:
+			continue
+		var shell_rect: PackedVector2Array = _footprint_corners(shell)
+		for box: CSGBox3D in cover:
+			var gap: float = _rect_gap(_footprint_corners(box), shell_rect)
+			var ok: bool = gap <= COVER_GAP_CLOSED or gap >= PLAYER_PASS_WIDTH
+			_check(ok, "%s: Cover %s and %s's Shell are flush or a player-width apart (gap %.2f m; closed <= %.2f or >= %.2f)" % [size_name, box.name, b.name, gap, COVER_GAP_CLOSED, PLAYER_PASS_WIDTH])
+
+
+## The four global x/z corners of a box's footprint, in order round it.
+func _footprint_corners(box: CSGBox3D) -> PackedVector2Array:
+	var h: Vector3 = box.size * 0.5
+	var xf: Transform3D = box.global_transform
+	var out: PackedVector2Array = []
+	for c: Vector3 in [Vector3(-h.x, 0, -h.z), Vector3(h.x, 0, -h.z), Vector3(h.x, 0, h.z), Vector3(-h.x, 0, h.z)]:
+		out.append(_xz(xf * c))
+	return out
+
+
+## Shortest distance between two convex quads (0 if they overlap).
+func _rect_gap(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	if Geometry2D.intersect_polygons(a, b).size() > 0:
+		return 0.0
+	var best: float = INF
+	for pair: Array in [[a, b], [b, a]]:
+		var pts: PackedVector2Array = pair[0]
+		var poly: PackedVector2Array = pair[1]
+		for p: Vector2 in pts:
+			for i: int in poly.size():
+				var q: Vector2 = Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+				best = minf(best, p.distance_to(q))
+	return best
 
 
 ## The arena brings its own light: NetTestMap frees TestArena (and its Sun) for a configured match.
