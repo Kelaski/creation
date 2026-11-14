@@ -7,8 +7,8 @@ extends Node3D
 ## Two ways to start it:
 ##
 ## Configured (the game): Main calls configure(settings, roster) with the Lobby's settings and
-## roster before the map enters the tree. Hosting and joining are Main's job. The mode and kill
-## target come from the settings, each player's weapon and abilities from their roster entry. The
+## roster before the map enters the tree. Hosting and joining are Main's job. The arena (TestArena
+## swapped for the one in ARENA_SCENES), the mode and kill target come from the settings, each player's weapon and abilities from their roster entry. The
 ## host spawns a player once they are in the match (roster in_match) and their clock has synced
 ## (NetSession.is_synced), checks again on Lobby.changed (a mid-match Join) and NetSession.peer_synced,
 ## and despawns one whose in_match turns false. The match's end goes to Lobby.end_match.
@@ -36,6 +36,14 @@ const MODE_FFA: String = "ffa"
 const MODE_TAG: String = "tag"
 ## Tag mode: the most physics frames the host waits for the arena's collision before starting.
 const WORLD_WAIT_FRAMES: int = 30
+## Configured: the arenas a lobby can pick (settings["map"]), each swapped in for TestArena.
+const ARENA_SCENES: Dictionary[String, PackedScene] = {
+	"small": preload("res://maps/arena_small.tscn"),
+	"medium": preload("res://maps/arena_medium.tscn"),
+	"large": preload("res://maps/arena_large.tscn"),
+}
+## Configured: the arena when settings has no "map" (or one not in ARENA_SCENES).
+const DEFAULT_MAP: String = "small"
 
 @export var test_active: Ability = preload("res://abilities/active/warp.tres")
 @export var test_passive: Ability
@@ -67,6 +75,27 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_roster = roster
 	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
 	_ffa.kill_target = settings.get("kill_target", 0) as int
+	_use_arena(str(settings.get("map", DEFAULT_MAP)))
+
+
+## Configured: swaps TestArena for the chosen arena and points Combat and TagMatch at its spawns,
+## tag spots, team zones and min_zone_dist. It runs here, out of the tree, because Combat's and
+## TagMatch's _ready() (children: before ours) read those; so the onready vars aren't set yet either.
+func _use_arena(map_id: String) -> void:
+	if not ARENA_SCENES.has(map_id):
+		push_warning("NetTestMap: no map called '%s' (one of %s); playing %s" % [map_id, ARENA_SCENES.keys(), DEFAULT_MAP])
+		map_id = DEFAULT_MAP
+	var old: Node = get_node(^"TestArena")
+	remove_child(old)
+	old.queue_free()
+	var arena: Arena = ARENA_SCENES[map_id].instantiate() as Arena
+	arena.name = "Arena"
+	add_child(arena)
+	(get_node(^"Combat") as Combat).spawn_root = arena.get_node(^"Spawns")
+	var tm := get_node(^"TagMatch") as TagMatch
+	tm.spots_root = arena.get_node(^"TagSpots")
+	tm.zones_root = arena.get_node(^"TeamZones")
+	tm.min_zone_dist = arena.min_zone_dist
 
 
 func is_configured() -> bool:

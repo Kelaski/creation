@@ -23,6 +23,10 @@ func _ready() -> void:
 		get_tree().quit(1))
 	DirAccess.remove_absolute(CFG)
 	_an_unconfigured_map_reads_the_flags()
+	_configured_map("small", 10.0)
+	_configured_map("medium", 16.0)
+	_configured_map("large", 22.0)
+	_configured_unknown_map_falls_back_to_small()
 	_lobby = Node.new()
 	_lobby.set_script(LOBBY_SCRIPT)
 	_lobby.name = "TestLobby"
@@ -32,6 +36,7 @@ func _ready() -> void:
 	_lobby.connect("match_over", func(t: String) -> void: _over.append(t))
 	await _free_for_all()
 	await _tag()
+	await _unconfigured_keeps_test_arena()  # last: entering the tree unconfigured hosts on the default port
 	DirAccess.remove_absolute(CFG)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -72,6 +77,51 @@ func _an_unconfigured_map_reads_the_flags() -> void:
 	m.read_args(PackedStringArray(["--mode=tag", "--weapon=sniper"]))
 	_check(not m.is_configured() and m.tag_wanted() and m.test_weapon == "sniper", "an unconfigured map still reads --mode=tag and --weapon")
 	m.free()
+
+
+## Whether `map`, configured (still out of the tree, as Main.load_match leaves it), plays on
+## `scene`'s arena: TestArena is gone, an Arena from that scene is in, and Combat / TagMatch point
+## at its spawns, tag spots, team zones and min_zone_dist.
+func _check_arena(map: NetTestMap, scene: PackedScene, min_dist: float, what: String) -> void:
+	var expected_root: String = scene.get_state().get_node_name(0)
+	var arena := map.get_node_or_null(^"Arena") as Arena
+	_check(map.get_node_or_null(^"TestArena") == null, "%s: no TestArena" % what)
+	_check(arena != null and arena.scene_file_path == scene.resource_path, "%s: an Arena from %s (%s)" % [what, expected_root, arena.scene_file_path if arena != null else "none"])
+	if arena == null:
+		return
+	var combat: Combat = map.get_node(^"Combat")
+	var tm: TagMatch = map.get_node(^"TagMatch")
+	_check(combat.spawn_root == arena.get_node(^"Spawns"), "%s: Combat.spawn_root is the arena's Spawns" % what)
+	_check(tm.spots_root == arena.get_node(^"TagSpots") and tm.zones_root == arena.get_node(^"TeamZones"), "%s: TagMatch's spots_root / zones_root are the arena's TagSpots / TeamZones" % what)
+	_check(is_equal_approx(tm.min_zone_dist, min_dist), "%s: TagMatch.min_zone_dist is %.1f (%.1f)" % [what, min_dist, tm.min_zone_dist])
+
+
+func _configured_map(size: String, min_dist: float) -> void:
+	var roster: Dictionary[int, Dictionary] = {1: _entry("Hosty", "ar", "", "", true)}
+	var map := MAP_SCENE.instantiate() as NetTestMap
+	map.configure({"mode": "ffa", "map": size}, roster)
+	_check_arena(map, NetTestMap.ARENA_SCENES[size], min_dist, "map %s" % size)
+	map.free()
+
+
+func _configured_unknown_map_falls_back_to_small() -> void:
+	var roster: Dictionary[int, Dictionary] = {1: _entry("Hosty", "ar", "", "", true)}
+	var map := MAP_SCENE.instantiate() as NetTestMap
+	map.configure({"map": "huge"}, roster)  # a push_warning, not a crash
+	_check_arena(map, NetTestMap.ARENA_SCENES["small"], 10.0, "unknown map 'huge'")
+	map.free()
+
+
+## The flag path (editor runs, --host / --join, every check that never calls configure()) keeps
+## the original TestArena once in the tree.
+func _unconfigured_keeps_test_arena() -> void:
+	var map := MAP_SCENE.instantiate() as NetTestMap
+	add_child(map)
+	await _frames(3)
+	_check(not map.is_configured() and map.get_node_or_null(^"TestArena") != null and map.get_node_or_null(^"Arena") == null, "unconfigured, in the tree: TestArena stays, no Arena")
+	map.queue_free()
+	await _frames(2)
+	NetSession.leave()
 
 
 func _free_for_all() -> void:
