@@ -98,8 +98,47 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 
 	if not buildings.is_empty():
 		_check_city(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
+		_check_rooftop_marker_played(arena, tag_spots, team_zones, min_zone_dist, rooftop_group, size_name)
 
 	arena.queue_free()
+
+
+## Matches of this many rounds, this many matches, for _check_rooftop_marker_played.
+const PLAYED_ROUNDS_PER_MATCH: int = 5
+const PLAYED_MATCHES: int = 12
+const PLAYED_SEED: int = 7
+
+
+## The rooftop marker is real vertical variety only if rounds actually use it: TagSpawns, with the
+## arena's own markers and the shipped tuning, picks it in at least one of PLAYED_MATCHES matches
+## of PLAYED_ROUNDS_PER_MATCH rounds (seeded). A marker can pass every placement check yet never be
+## picked: pick_round drops zone pairs that see each other, so if every pair it would be evenly
+## placed for is in sight, it always carries the uneven penalty and another spot wins. With a
+## TeamZones rooftop marker, that zone is in a picked pair at least once.
+func _check_rooftop_marker_played(arena: Node, tag_spots: Array[Vector3], team_zones: Array[Vector3], min_zone_dist: float, rooftop_group: String, size_name: String) -> void:
+	var points: Array[Vector3] = tag_spots if rooftop_group == "TagSpots" else team_zones
+	var roof: int = -1
+	for i: int in points.size():
+		if points[i].y > STREET_Y + MARKER_Y_TOL:
+			roof = i
+	_check(roof >= 0, "%s: a %s marker above the street to play" % [size_name, rooftop_group])
+	if roof < 0:
+		return
+	var tuning: TagTuning = load("res://modes/tag/tag_tuning.tres") as TagTuning
+	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
+	ts.rng.seed = PLAYED_SEED
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var played: int = 0
+	var rounds: int = PLAYED_MATCHES * PLAYED_ROUNDS_PER_MATCH
+	for r: int in rounds:
+		if r % PLAYED_ROUNDS_PER_MATCH == 0:
+			ts.reset_match()
+		var pick: Dictionary = ts.pick_round(space)
+		if rooftop_group == "TagSpots":
+			played += int(pick["spot"] == roof)
+		else:
+			played += int(roof in (pick["zones"] as Array))
+	_check(played > 0, "%s: tag rounds use the rooftop %s marker (%d of %d rounds)" % [size_name, rooftop_group, played, rounds])
 
 
 ## Asserts every Cover block is a real wall: use_collision on, collision_layer 2 (the walls layer),

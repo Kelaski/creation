@@ -94,6 +94,13 @@ collision_layer = 2
 size = Vector3(5, 3, 3)
 material = ExtResource("3_vb2sa")
 
+[node name="CoverD" type="CSGBox3D" parent="Cover" unique_id=1002562302]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.5, -13)
+use_collision = true
+collision_layer = 2
+size = Vector3(3, 3, 3)
+material = ExtResource("3_vb2sa")
+
 [node name="TagSpots" type="Node3D" parent="." unique_id=718665414]
 
 [node name="TagSpot0" type="Marker3D" parent="TagSpots" unique_id=1780451067]
