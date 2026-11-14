@@ -260,7 +260,7 @@ material = ExtResource("2_45y54")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
 use_collision = true
 size = Vector3(14, 0.3, 10)
-material = ExtResource("2_45y54")
+material = ExtResource("3_vb2sa")
 
 [node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building1/Roof" unique_id=568748929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 0, 2.2)
@@ -306,7 +306,7 @@ material = ExtResource("2_45y54")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
 use_collision = true
 size = Vector3(9, 0.3, 9)
-material = ExtResource("2_45y54")
+material = ExtResource("3_vb2sa")
 
 [node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building2/Roof" unique_id=611485548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 0, 1.7)
@@ -352,7 +352,7 @@ material = ExtResource("2_45y54")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
 use_collision = true
 size = Vector3(10, 0.3, 8)
-material = ExtResource("2_45y54")
+material = ExtResource("3_vb2sa")
 
 [node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building3/Roof" unique_id=1653678734]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 0, 1.2)
