@@ -1,0 +1,94 @@
+class_name ArenaContractCheck
+extends Node
+## Reusable contract check for an arena scene (Arena root, marker rings, min_zone_dist, a working
+## TagSpawns pick). Tasks 3/4 (medium/large arenas) each add one more check(...) line in _ready,
+## without touching this task's call.
+##   godot --headless --path . res://tests/headless/arena_contract_check.tscn
+
+var _failed: int = 0
+
+
+func _ready() -> void:
+	await check("res://maps/arena_small.tscn", "small", 10.0, 3, 3, 5)
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(1 if _failed else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+## Loads arena_path, instances it, and asserts its contract: an Arena root with min_zone_dist;
+## TagSpots/TeamZones/Spawns each holding exactly spots/zones/spawns Marker3D children; every
+## marker with floor within 1 m below it and outside every Cover block's footprint; and a
+## TagSpawns built from the arena's own markers and tuning picking a round whose two zones are
+## at least min_zone_dist apart.
+func check(arena_path: String, size_name: String, min_zone_dist: float, spots: int, zones: int, spawns: int) -> void:
+	var packed: PackedScene = load(arena_path) as PackedScene
+	_check(packed != null, "%s: %s loads" % [size_name, arena_path])
+	if packed == null:
+		return
+	var arena: Node = packed.instantiate()
+	add_child(arena)
+	_check(arena is Arena, "%s: root is an Arena" % size_name)
+	if not (arena is Arena):
+		arena.queue_free()
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var a: Arena = arena as Arena
+	_check(is_equal_approx(a.min_zone_dist, min_zone_dist), "%s: min_zone_dist == %.1f (%.1f)" % [size_name, min_zone_dist, a.min_zone_dist])
+
+	var cover_boxes: Array[CSGBox3D] = []
+	var cover: Node = arena.get_node_or_null(^"Cover")
+	if cover:
+		for c: Node in cover.get_children():
+			if c is CSGBox3D:
+				cover_boxes.append(c as CSGBox3D)
+
+	var tag_spots: Array[Vector3] = _check_markers(arena, "TagSpots", spots, size_name, cover_boxes)
+	var team_zones: Array[Vector3] = _check_markers(arena, "TeamZones", zones, size_name, cover_boxes)
+	_check_markers(arena, "Spawns", spawns, size_name, cover_boxes)
+
+	var tuning: TagTuning = TagTuning.new()
+	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
+	var r: Dictionary = ts.pick_round(arena.get_world_3d().direct_space_state)
+	var picked: Array = r["zones"]
+	_check(picked.size() == 2, "%s: pick_round returns two zones (%s)" % [size_name, r])
+	if picked.size() == 2:
+		var d: float = team_zones[picked[0]].distance_to(team_zones[picked[1]])
+		_check(d >= min_zone_dist, "%s: picked zones are >= %.1f m apart (%.1f)" % [size_name, min_zone_dist, d])
+
+	arena.queue_free()
+
+
+## Checks group_name's Marker3D children: exactly `expected` of them, each with floor within 1 m
+## below it (a ray, like TagSpawns.floor_below) and outside every Cover block's horizontal
+## footprint (Cover blocks are axis-aligned, so a half-extent compare suffices). Returns their
+## global positions.
+func _check_markers(arena: Node, group_name: String, expected: int, size_name: String, cover: Array[CSGBox3D]) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var group: Node = arena.get_node_or_null(NodePath(group_name))
+	_check(group != null, "%s: has a %s node" % [size_name, group_name])
+	if group == null:
+		return out
+	var markers: Array[Marker3D] = []
+	for c: Node in group.get_children():
+		if c is Marker3D:
+			markers.append(c as Marker3D)
+	_check(markers.size() == expected, "%s: %s has %d Marker3D children (%d)" % [size_name, group_name, expected, markers.size()])
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	for m: Marker3D in markers:
+		var pos: Vector3 = m.global_position
+		out.append(pos)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.1, 0), pos - Vector3(0, 1.0, 0), Combat.MASK_WALLS)
+		var hit: Dictionary = space.intersect_ray(q)
+		_check(not hit.is_empty(), "%s: %s marker %s has floor within 1 m below it" % [size_name, group_name, m.name])
+		for box: CSGBox3D in cover:
+			var half: Vector3 = box.size * 0.5
+			var local: Vector3 = pos - box.global_position
+			var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
+			_check(not inside, "%s: %s marker %s is outside Cover block %s" % [size_name, group_name, m.name, box.name])
+	return out
