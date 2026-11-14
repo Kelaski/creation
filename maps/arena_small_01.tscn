@@ -101,6 +101,13 @@ collision_layer = 2
 size = Vector3(3, 3, 3)
 material = ExtResource("3_vb2sa")
 
+[node name="CoverE" type="CSGBox3D" parent="Cover" unique_id=1207233433]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.25, 1.5, -9.1)
+use_collision = true
+collision_layer = 2
+size = Vector3(4, 3, 4)
+material = ExtResource("3_vb2sa")
+
 [node name="TagSpots" type="Node3D" parent="." unique_id=718665414]
 
 [node name="TagSpot0" type="Marker3D" parent="TagSpots" unique_id=1780451067]
@@ -274,6 +281,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 0, 2.2)
 operation = 2
 size = Vector3(2, 0.4, 3)
 
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building1" unique_id=722249105]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 8.65, 4.9)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_vb2sa")
+
 [node name="Building2" type="Node3D" parent="Buildings" unique_id=13532041]
 transform = Transform3D(0.9848077, 0, 0.17364825, 0, 1, 0, -0.17364825, 0, 0.9848077, 3.299315, 0, 18.711348)
 
@@ -320,6 +334,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 0, 1.7)
 operation = 2
 size = Vector3(2, 0.4, 3)
 
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building2" unique_id=1363317776]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 4.65, 4.4)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_vb2sa")
+
 [node name="Building3" type="Node3D" parent="Buildings" unique_id=623830194]
 transform = Transform3D(-0.49999985, 0, -0.8660255, 0, 1, 0, 0.8660255, 0, -0.49999985, -16.454483, 0, -9.5)
 
@@ -365,6 +386,13 @@ material = ExtResource("3_vb2sa")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 0, 1.2)
 operation = 2
 size = Vector3(2, 0.4, 3)
+
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building3" unique_id=2036128049]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 4.65, 3.9)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_vb2sa")
 
 [node name="Park" type="Node3D" parent="." unique_id=701647217]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.881512, 0, -17.901394)

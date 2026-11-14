@@ -109,6 +109,13 @@ collision_layer = 2
 size = Vector3(4, 3, 4)
 material = ExtResource("3_57mtc")
 
+[node name="CoverF" type="CSGBox3D" parent="Cover" unique_id=537319278]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5, -23.3)
+use_collision = true
+collision_layer = 2
+size = Vector3(4, 3, 4)
+material = ExtResource("3_57mtc")
+
 [node name="TagSpots" type="Node3D" parent="." unique_id=1976920156]
 
 [node name="TagSpot0" type="Marker3D" parent="TagSpots" unique_id=921024543]
@@ -264,6 +271,13 @@ use_collision = true
 size = Vector3(1.8, 0.3, 6.653007)
 material = ExtResource("2_774do")
 
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building1" unique_id=920228751]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.65, 4.65, 6.9)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_57mtc")
+
 [node name="Building2" type="Node3D" parent="Buildings" unique_id=1055106859]
 transform = Transform3D(0.9238795, 0, 0.38268346, 0, 1, 0, -0.38268346, 0, 0.9238795, 12.4371, 0, 30.0261)
 
@@ -337,6 +351,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 0, 3.2)
 operation = 2
 size = Vector3(2, 0.4, 3)
 
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building2" unique_id=1017131085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 8.65, 5.9)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_57mtc")
+
 [node name="Building3" type="Node3D" parent="Buildings" unique_id=1954092255]
 transform = Transform3D(0.25881907, 0, -0.9659258, 0, 1, 0, 0.9659258, 0, 0.25881907, -34.098, 0, 9.136)
 
@@ -382,6 +403,13 @@ transform = Transform3D(1, 0, 0, 0, 0.78086936, 0.62469435, 0, -0.62469435, 0.78
 use_collision = true
 size = Vector3(1.8, 0.3, 6.653007)
 material = ExtResource("2_774do")
+
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building3" unique_id=1503651183]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 4.65, 4.4)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_57mtc")
 
 [node name="Building4" type="Node3D" parent="Buildings" unique_id=1812646644]
 transform = Transform3D(-0.9238795, 0, -0.3826835, 0, 1, 0, 0.3826835, 0, -0.9238795, -12.973, 0, -31.32)
@@ -456,6 +484,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.65, 0, 2.2)
 operation = 2
 size = Vector3(2, 0.4, 3)
 
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building4" unique_id=1591859376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.65, 8.65, 4.9)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_57mtc")
+
 [node name="Building5" type="Node3D" parent="Buildings" unique_id=1616653425]
 transform = Transform3D(-0.9238795, 0, 0.3826835, 0, 1, 0, -0.3826835, 0, -0.9238795, 12.973, 0, -31.32)
 
@@ -501,6 +536,13 @@ transform = Transform3D(1, 0, 0, 0, 0.78086936, 0.62469435, 0, -0.62469435, 0.78
 use_collision = true
 size = Vector3(1.8, 0.3, 6.653007)
 material = ExtResource("2_774do")
+
+[node name="Parapet" type="CSGBox3D" parent="Buildings/Building5" unique_id=1069650340]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.15, 4.65, 5.4)
+use_collision = true
+collision_layer = 2
+size = Vector3(2.4, 1, 0.2)
+material = ExtResource("3_57mtc")
 
 [node name="Park" type="Node3D" parent="." unique_id=755998857]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.1693, 0, 29.3794)

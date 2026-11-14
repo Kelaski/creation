@@ -98,47 +98,54 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 
 	if not buildings.is_empty():
 		_check_city(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
-		_check_rooftop_marker_played(arena, tag_spots, team_zones, min_zone_dist, rooftop_group, size_name)
+		_check_every_marker_played(arena, tag_spots, team_zones, min_zone_dist, rooftop_group, size_name)
 
 	arena.queue_free()
 
 
-## Matches of this many rounds, this many matches, for _check_rooftop_marker_played.
+## Matches of this many rounds, this many matches, for _check_every_marker_played.
 const PLAYED_ROUNDS_PER_MATCH: int = 5
-const PLAYED_MATCHES: int = 12
+const PLAYED_MATCHES: int = 24
 const PLAYED_SEED: int = 7
 
 
-## The rooftop marker is real vertical variety only if rounds actually use it: TagSpawns, with the
-## arena's own markers and the shipped tuning, picks it in at least one of PLAYED_MATCHES matches
-## of PLAYED_ROUNDS_PER_MATCH rounds (seeded). A marker can pass every placement check yet never be
-## picked: pick_round drops zone pairs that see each other, so if every pair it would be evenly
-## placed for is in sight, it always carries the uneven penalty and another spot wins. With a
-## TeamZones rooftop marker, that zone is in a picked pair at least once.
-func _check_rooftop_marker_played(arena: Node, tag_spots: Array[Vector3], team_zones: Array[Vector3], min_zone_dist: float, rooftop_group: String, size_name: String) -> void:
-	var points: Array[Vector3] = tag_spots if rooftop_group == "TagSpots" else team_zones
-	var roof: int = -1
-	for i: int in points.size():
-		if points[i].y > STREET_Y + MARKER_Y_TOL:
-			roof = i
-	_check(roof >= 0, "%s: a %s marker above the street to play" % [size_name, rooftop_group])
-	if roof < 0:
-		return
+## Every marker is real content only if rounds actually use it: TagSpawns, with the arena's own
+## markers and the shipped tuning, over PLAYED_MATCHES seeded matches of PLAYED_ROUNDS_PER_MATCH
+## rounds, picks every TagSpots marker as a round's spot and every TeamZones marker in a round's
+## zone pair at least once (the rooftop one too, named in its own line). A marker can pass every
+## placement check yet never be picked: pick_round drops zone pairs that see each other, so a spot
+## whose every evenly-placed pair is in sight always carries the uneven penalty and loses.
+func _check_every_marker_played(arena: Node, tag_spots: Array[Vector3], team_zones: Array[Vector3], min_zone_dist: float, rooftop_group: String, size_name: String) -> void:
 	var tuning: TagTuning = load("res://modes/tag/tag_tuning.tres") as TagTuning
 	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
 	ts.rng.seed = PLAYED_SEED
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
-	var played: int = 0
+	var spot_picks: Array[int] = []
+	spot_picks.resize(tag_spots.size())
+	spot_picks.fill(0)
+	var zone_picks: Array[int] = []
+	zone_picks.resize(team_zones.size())
+	zone_picks.fill(0)
 	var rounds: int = PLAYED_MATCHES * PLAYED_ROUNDS_PER_MATCH
 	for r: int in rounds:
 		if r % PLAYED_ROUNDS_PER_MATCH == 0:
 			ts.reset_match()
 		var pick: Dictionary = ts.pick_round(space)
-		if rooftop_group == "TagSpots":
-			played += int(pick["spot"] == roof)
-		else:
-			played += int(roof in (pick["zones"] as Array))
-	_check(played > 0, "%s: tag rounds use the rooftop %s marker (%d of %d rounds)" % [size_name, rooftop_group, played, rounds])
+		if (pick["spot"] as int) >= 0:
+			spot_picks[pick["spot"] as int] += 1
+		for z: Variant in pick["zones"] as Array:
+			zone_picks[z as int] += 1
+	for i: int in tag_spots.size():
+		var roof: bool = tag_spots[i].y > STREET_Y + MARKER_Y_TOL
+		_check(spot_picks[i] > 0, "%s: tag rounds use TagSpots marker %d%s at %s (%d of %d rounds)" % [size_name, i, " (the rooftop one)" if roof else "", tag_spots[i], spot_picks[i], rounds])
+	for i: int in team_zones.size():
+		var roof: bool = team_zones[i].y > STREET_Y + MARKER_Y_TOL
+		_check(zone_picks[i] > 0, "%s: tag rounds start a team at TeamZones marker %d%s at %s (%d of %d rounds)" % [size_name, i, " (the rooftop one)" if roof else "", team_zones[i], zone_picks[i], rounds])
+	var group: Array[Vector3] = tag_spots if rooftop_group == "TagSpots" else team_zones
+	var has_roof: bool = false
+	for p: Vector3 in group:
+		has_roof = has_roof or p.y > STREET_Y + MARKER_Y_TOL
+	_check(has_roof, "%s: a %s marker above the street to play" % [size_name, rooftop_group])
 
 
 ## Asserts every Cover block is a real wall: use_collision on, collision_layer 2 (the walls layer),
@@ -474,6 +481,30 @@ func _check_stairs_reachable(building_node: Node, stories: int, size_name: Strin
 		var hit: Dictionary = _first_hit_skipping_other_stairs(space, Vector3(top.x, upper_y + 1.0, top.z), top - Vector3(0, 0.5, 0), stairs)
 		var open: bool = not hit.is_empty() and hit["collider"] == stairs
 		_check(open, "%s is open from above at its top end, the %s stairwell lines up (first hit: %s)" % [tag, upper_name, _hit_name(hit)])
+		if f == stories:
+			_check_roof_exit_guarded(space, building_node, ends, tag)
+
+
+## The top flight comes out of the roof hatch about 1.3 m from the roof's edge, straight ahead: a
+## player still holding forward 0.25 s past the top walks off (Task 7's walk probe, every
+## building). So straight ahead of the hatch, at waist height above the roof (ROOF_GUARD_UP), an
+## L_WALL guard (the Parapet) stops a ray within ROOF_GUARD_REACH of the ramp's high end, and the
+## roof is still underfoot just short of it (the guard is on the roof, not past its edge).
+const ROOF_GUARD_UP: float = 0.6
+const ROOF_GUARD_REACH: float = 2.0
+
+
+func _check_roof_exit_guarded(space: PhysicsDirectSpaceState3D, building_node: Node, ends: Array[Vector3], tag: String) -> void:
+	var d: Vector3 = Vector3(ends[1].x - ends[0].x, 0, ends[1].z - ends[0].z).normalized()
+	var from: Vector3 = ends[1] + Vector3(0, ROOF_GUARD_UP, 0)
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * ROOF_GUARD_REACH, Motor.L_WALL))
+	_check(not hit.is_empty(), "%s: a wall-layer guard ahead of the roof hatch within %.1f m at roof + %.1f m (hit: %s)" % [tag, ROOF_GUARD_REACH, ROOF_GUARD_UP, _hit_name(hit)])
+	if hit.is_empty():
+		return
+	var short: Vector3 = (hit["position"] as Vector3) - d * 0.3
+	var under: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(short, short - Vector3(0, 1.5, 0), Combat.MASK_WALLS))
+	var roof: Node = building_node.get_node_or_null(^"Roof")
+	_check(not under.is_empty() and under["collider"] == roof, "%s: the roof is underfoot just short of that guard (hit: %s)" % [tag, _hit_name(under)])
 
 
 ## Global top-face end points of a ramp box, [low, high]: along its longer horizontal local axis,
