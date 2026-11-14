@@ -220,9 +220,11 @@ const STAIRS_SAMPLES: Array[float] = [0.1, 0.5, 0.9]
 const ANCHOR_ANGLE_TOL_DEG: float = 5.0
 const STREET_Y: float = 0.05
 const MARKER_Y_TOL: float = 0.1
-## The rooftop marker's floor-below ray starts this far above it (Review Focus 5): the plan's
-## y = total_height + 0.05 sits inside the 0.3 m Roof slab (top at total_height + 0.15), where a
-## ray starting at +0.1 would begin on the slab's top face.
+## The rooftop marker sits this far above total_height: the Roof slab's top face is at
+## total_height + 0.15, plus the 0.05 m street markers keep above the ground Floor.
+const ROOF_MARKER_ABOVE: float = 0.2
+## The rooftop marker's floor-below ray starts this far above it (Review Focus 5), well clear of
+## the slab's top face.
 const ROOF_RAY_UP: float = 0.5
 
 
@@ -248,8 +250,8 @@ func _check_collision(shape: CSGShape3D, layer: int, what: String) -> void:
 
 ## For each roster entry i: Buildings/Building<i+1> with the recipe's Shell (CSGBox3D, layer 2,
 ## footprint either way round, total_height tall, standing on y=0, bounding circle inside the
-## Floor), Roof (CSGBox3D, layer 16, y = total_height) and Floor2..Floor<stories> (CSGBox3D,
-## layer 16, y = (k-1)*4) and no Floor<stories+1>; Buildings holds no extra Building<N>; no two
+## Floor), Roof (CSGBox3D, layer 1 L_FLOOR, y = total_height, with a StairwellRoof hole) and
+## Floor2..Floor<stories> (CSGBox3D, layer 1 L_FLOOR, y = (k-1)*4) and no Floor<stories+1>; Buildings holds no extra Building<N>; no two
 ## bounding circles overlap (Review Focus 1, 2). Returns the Building<N> nodes in roster order,
 ## null where one is missing.
 func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: String) -> Array[Node]:
@@ -291,14 +293,16 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 		var roof: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D
 		_check(roof != null, "%s has a Roof CSGBox3D" % tag)
 		if roof != null:
-			_check_collision(roof, Motor.L_SOLID, "%s Roof" % tag)
+			_check_collision(roof, Motor.L_FLOOR, "%s Roof" % tag)
 			_check(absf(roof.global_position.y - height) <= HEIGHT_TOL, "%s Roof at y == %.1f (%.2f)" % [tag, height, roof.global_position.y])
+			var hole: CSGBox3D = roof.get_node_or_null(^"StairwellRoof") as CSGBox3D
+			_check(hole != null and hole.operation == CSGShape3D.OPERATION_SUBTRACTION, "%s Roof has a StairwellRoof SUBTRACTION hole" % tag)
 		for k: int in range(2, stories + 1):
 			var slab: CSGBox3D = b.get_node_or_null(NodePath("Floor%d" % k)) as CSGBox3D
 			_check(slab != null, "%s has a Floor%d CSGBox3D" % [tag, k])
 			if slab == null:
 				continue
-			_check_collision(slab, Motor.L_SOLID, "%s Floor%d" % [tag, k])
+			_check_collision(slab, Motor.L_FLOOR, "%s Floor%d" % [tag, k])
 			var want: float = (k - 1) * STORY_HEIGHT
 			_check(absf(slab.global_position.y - want) <= HEIGHT_TOL, "%s Floor%d at y == %.1f (%.2f)" % [tag, k, want, slab.global_position.y])
 		_check(b.get_node_or_null(NodePath("Floor%d" % (stories + 1))) == null, "%s has no Floor%d" % [tag, stories + 1])
@@ -316,8 +320,9 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 
 
 ## Review Focus 3. Flight f (1..stories) is Stairs<f>, from y=(f-1)*4 up to Floor<f+1> or, for the
-## top flight, the Roof (the roof is open and every loadout needs a way up). Each: a CSGBox3D on
-## layer 16 whose low/high ends meet those heights; floor within 1 m below 3 points along it (the
+## top flight, the Roof: exactly `stories` flights, so a 1-story building still has Stairs1 up
+## through its StairwellRoof (the roof is open and every loadout needs a way up). Each: a
+## CSGBox3D on layer 1 (L_FLOOR, like Floor<k> and Roof) whose low/high ends meet those heights; floor within 1 m below 3 points along it (the
 ## _check_markers ray); and, straight down from 1 m above the upper slab at the ramp's 90% point,
 ## the first thing hit is this ramp (other Stairs skipped), so the stairwell hole above it lines up.
 func _check_stairs_reachable(building_node: Node, stories: int, size_name: String) -> void:
@@ -329,7 +334,7 @@ func _check_stairs_reachable(building_node: Node, stories: int, size_name: Strin
 		_check(stairs != null, "%s exists" % tag)
 		if stairs == null:
 			continue
-		_check_collision(stairs, Motor.L_SOLID, tag)
+		_check_collision(stairs, Motor.L_FLOOR, tag)
 		var lower_y: float = (f - 1) * STORY_HEIGHT
 		var upper_y: float = f * STORY_HEIGHT
 		var ends: Array[Vector3] = _ramp_ends(stairs)
@@ -431,8 +436,8 @@ func _check_anchor_near_tagspot(buildings_nodes: Array[Node], anchor_index: int,
 	_check(best <= ANCHOR_ANGLE_TOL_DEG, "%s: anchor %s is at the same angle as a TagSpots marker no farther out (%.1f deg off, max %.1f)" % [size_name, label, best, ANCHOR_ANGLE_TOL_DEG])
 
 
-## Exactly one rooftop_group marker stands on the anchor's Roof (y from the slab's middle to
-## 0.25 m above its top face, so both the plan's total_height + 0.05 and roof-top + 0.05 count);
+## Exactly one rooftop_group marker stands on the anchor's Roof (y = total_height +
+## ROOF_MARKER_ABOVE within MARKER_Y_TOL, so one embedded in the slab at +0.05 fails);
 ## every other marker in that group is at street y = 0.05; and the rooftop marker's floor-below
 ## ray (started ROOF_RAY_UP above it, Review Focus 5) hits the anchor's Roof itself.
 func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: Node, size_name: String) -> void:
@@ -443,8 +448,9 @@ func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: 
 	_check(roof != null, "%s: the anchor building has a Roof for the %s rooftop marker" % [size_name, rooftop_group])
 	if group == null or roof == null:
 		return
-	var low: float = roof.global_position.y - 0.01
-	var high: float = roof.global_position.y + roof.size.y * 0.5 + 0.25
+	var want: float = roof.global_position.y + ROOF_MARKER_ABOVE
+	var low: float = want - MARKER_Y_TOL
+	var high: float = want + MARKER_Y_TOL
 	var on_roof: Array[Marker3D] = []
 	var stray: Array[String] = []
 	for c: Node in group.get_children():
