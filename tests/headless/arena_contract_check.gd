@@ -7,11 +7,35 @@ extends Node
 
 var _failed: int = 0
 
+## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
+## Buildings/Building<i+1>. Index 0 is each arena's anchor (School small, Mall medium/large).
+const SMALL_ROSTER: Array[Dictionary] = [
+	{"footprint": Vector2(14, 10), "stories": 2}, # School (anchor)
+	{"footprint": Vector2(9, 9), "stories": 1}, # Corner store
+	{"footprint": Vector2(10, 8), "stories": 1}, # Arcade
+]
+const MEDIUM_ROSTER: Array[Dictionary] = [
+	{"footprint": Vector2(20, 14), "stories": 1}, # Mall (anchor)
+	{"footprint": Vector2(14, 12), "stories": 2}, # School
+	{"footprint": Vector2(9, 9), "stories": 1}, # House
+	{"footprint": Vector2(12, 10), "stories": 2}, # Library
+	{"footprint": Vector2(11, 11), "stories": 1}, # Nightclub
+]
+const LARGE_ROSTER: Array[Dictionary] = [
+	{"footprint": Vector2(24, 16), "stories": 2}, # Mall (anchor)
+	{"footprint": Vector2(16, 14), "stories": 3}, # School
+	{"footprint": Vector2(12, 12), "stories": 2}, # Office
+	{"footprint": Vector2(9, 9), "stories": 1}, # House
+	{"footprint": Vector2(18, 14), "stories": 2}, # Casino
+	{"footprint": Vector2(16, 12), "stories": 1}, # Theater
+	{"footprint": Vector2(10, 8), "stories": 1}, # Arcade
+]
+
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 10.0, 3, 3, 5)
-	await check("res://maps/arena_medium_01.tscn", "medium", 16.0, 4, 4, 6)
-	await check("res://maps/arena_large_01.tscn", "large", 22.0, 5, 6, 8, true)
+	await check("res://maps/arena_small_01.tscn", "small", 10.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots")
+	await check("res://maps/arena_medium_01.tscn", "medium", 16.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots")
+	await check("res://maps/arena_large_01.tscn", "large", 22.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -26,8 +50,11 @@ func _check(ok: bool, what: String) -> void:
 ## TagSpots/TeamZones/Spawns each holding exactly spots/zones/spawns Marker3D children; every
 ## marker with floor within 1 m below it and outside every Cover block's footprint; and a
 ## TagSpawns built from the arena's own markers and tuning picking a round whose two zones are
-## at least min_zone_dist apart.
-func check(arena_path: String, size_name: String, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false) -> void:
+## at least min_zone_dist apart. With a non-empty `buildings` roster (entries
+## {"footprint": Vector2(x, z), "stories": int}, entry i = Buildings/Building<i+1>), also the
+## city contract (_check_city): every building's recipe, stairs, the park, the anchor
+## (buildings[anchor_index]) near a TagSpots marker, and one rooftop_group marker on its roof.
+func check(arena_path: String, size_name: String, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false, buildings: Array[Dictionary] = [], anchor_index: int = 0, rooftop_group: String = "", expect_park: bool = true) -> void:
 	var packed: PackedScene = load(arena_path) as PackedScene
 	_check(packed != null, "%s: %s loads" % [size_name, arena_path])
 	if packed == null:
@@ -68,6 +95,9 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 	if picked.size() == 2:
 		var d: float = team_zones[picked[0]].distance_to(team_zones[picked[1]])
 		_check(d >= min_zone_dist, "%s: picked zones are >= %.1f m apart (%.1f)" % [size_name, min_zone_dist, d])
+
+	if not buildings.is_empty():
+		_check_city(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
 
 	arena.queue_free()
 
@@ -174,3 +204,311 @@ func _check_opposite_spawns_blocked(arena: Node, spawn_points: Array[Vector3], s
 		var eye: Vector3 = Vector3(0, TagSpawns.EYE_HEIGHT, 0)
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(spawn_points[i] + eye, spawn_points[i + half] + eye, Combat.MASK_WALLS)
 		_check(not space.intersect_ray(q).is_empty(), "%s: spawns %d and %d have cover between them" % [size_name, i, i + half])
+
+
+# --- City buildings (docs/superpowers/plans/2026-11-13-city-buildings.md) -----------------------
+
+const STORY_HEIGHT: float = 4.0
+## Bounding circle = half-diagonal of the footprint + this margin (placement rule 2 and 5).
+const BUILDING_MARGIN: float = 2.0
+const HEIGHT_TOL: float = 0.05
+const SIZE_TOL: float = 0.05
+## A ramp's low/high end must meet its floor heights within this.
+const STAIRS_END_TOL: float = 0.5
+## Fractions along each ramp (low end -> high end) that must have floor within 1 m below.
+const STAIRS_SAMPLES: Array[float] = [0.1, 0.5, 0.9]
+const ANCHOR_ANGLE_TOL_DEG: float = 5.0
+const STREET_Y: float = 0.05
+const MARKER_Y_TOL: float = 0.1
+## The rooftop marker's floor-below ray starts this far above it (Review Focus 5): the plan's
+## y = total_height + 0.05 sits inside the 0.3 m Roof slab (top at total_height + 0.15), where a
+## ray starting at +0.1 would begin on the slab's top face.
+const ROOF_RAY_UP: float = 0.5
+
+
+## Runs every city-buildings check on an instanced arena. tag_spots are the TagSpots global
+## positions (_check_markers' result).
+func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictionary], anchor_index: int, rooftop_group: String, expect_park: bool, size_name: String) -> void:
+	var nodes: Array[Node] = _check_buildings(arena, buildings, size_name)
+	for i: int in nodes.size():
+		if nodes[i] != null:
+			_check_stairs_reachable(nodes[i], int(buildings[i]["stories"]), size_name)
+	if expect_park:
+		_check_park(arena, size_name)
+	_check_anchor_near_tagspot(nodes, anchor_index, tag_spots, size_name)
+	var anchor: Node = nodes[anchor_index] if anchor_index >= 0 and anchor_index < nodes.size() else null
+	_check_rooftop_marker(arena, rooftop_group, anchor, size_name)
+
+
+## Asserts use_collision on and exactly `layer`. Godot's defaults (off, layer 1) fail it.
+func _check_collision(shape: CSGShape3D, layer: int, what: String) -> void:
+	_check(shape.use_collision, "%s has use_collision on" % what)
+	_check(shape.collision_layer == layer, "%s collision_layer == %d (%d)" % [what, layer, shape.collision_layer])
+
+
+## For each roster entry i: Buildings/Building<i+1> with the recipe's Shell (CSGBox3D, layer 2,
+## footprint either way round, total_height tall, standing on y=0, bounding circle inside the
+## Floor), Roof (CSGBox3D, layer 16, y = total_height) and Floor2..Floor<stories> (CSGBox3D,
+## layer 16, y = (k-1)*4) and no Floor<stories+1>; Buildings holds no extra Building<N>; no two
+## bounding circles overlap (Review Focus 1, 2). Returns the Building<N> nodes in roster order,
+## null where one is missing.
+func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: String) -> Array[Node]:
+	var out: Array[Node] = []
+	out.resize(buildings.size())
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	_check(group != null, "%s: has a Buildings node" % size_name)
+	if group == null:
+		return out
+	var count: int = 0
+	for c: Node in group.get_children():
+		if String(c.name).begins_with("Building"):
+			count += 1
+	_check(count == buildings.size(), "%s: Buildings has %d Building<N> children (%d)" % [size_name, buildings.size(), count])
+	var floor_disc: CSGCylinder3D = arena.get_node_or_null(^"Floor") as CSGCylinder3D
+	for i: int in buildings.size():
+		var footprint: Vector2 = buildings[i]["footprint"]
+		var stories: int = buildings[i]["stories"]
+		var height: float = stories * STORY_HEIGHT
+		var tag: String = "%s: Building%d (%dx%d, %d stories)" % [size_name, i + 1, int(footprint.x), int(footprint.y), stories]
+		var b: Node = group.get_node_or_null(NodePath("Building%d" % (i + 1)))
+		_check(b != null, "%s exists" % tag)
+		if b == null:
+			continue
+		out[i] = b
+		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+		_check(shell != null, "%s has a Shell CSGBox3D" % tag)
+		if shell != null:
+			_check_collision(shell, Motor.L_WALL, "%s Shell" % tag)
+			var s: Vector2 = Vector2(shell.size.x, shell.size.z)
+			var fits: bool = s.distance_to(footprint) <= SIZE_TOL or s.distance_to(Vector2(footprint.y, footprint.x)) <= SIZE_TOL
+			_check(fits, "%s Shell footprint is %dx%d (%.2fx%.2f)" % [tag, int(footprint.x), int(footprint.y), s.x, s.y])
+			_check(absf(shell.size.y - height) <= SIZE_TOL, "%s Shell is %.1f m tall (%.2f)" % [tag, height, shell.size.y])
+			var base: float = shell.global_position.y - shell.size.y * 0.5
+			_check(absf(base) <= HEIGHT_TOL, "%s Shell stands on y=0 (base %.2f)" % [tag, base])
+			if floor_disc != null:
+				var reach: float = _xz(shell.global_position).length() + _bounding_radius(s)
+				_check(reach <= floor_disc.radius, "%s bounding circle stays inside the Floor (%.1f <= %.1f)" % [tag, reach, floor_disc.radius])
+		var roof: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D
+		_check(roof != null, "%s has a Roof CSGBox3D" % tag)
+		if roof != null:
+			_check_collision(roof, Motor.L_SOLID, "%s Roof" % tag)
+			_check(absf(roof.global_position.y - height) <= HEIGHT_TOL, "%s Roof at y == %.1f (%.2f)" % [tag, height, roof.global_position.y])
+		for k: int in range(2, stories + 1):
+			var slab: CSGBox3D = b.get_node_or_null(NodePath("Floor%d" % k)) as CSGBox3D
+			_check(slab != null, "%s has a Floor%d CSGBox3D" % [tag, k])
+			if slab == null:
+				continue
+			_check_collision(slab, Motor.L_SOLID, "%s Floor%d" % [tag, k])
+			var want: float = (k - 1) * STORY_HEIGHT
+			_check(absf(slab.global_position.y - want) <= HEIGHT_TOL, "%s Floor%d at y == %.1f (%.2f)" % [tag, k, want, slab.global_position.y])
+		_check(b.get_node_or_null(NodePath("Floor%d" % (stories + 1))) == null, "%s has no Floor%d" % [tag, stories + 1])
+	for i: int in out.size():
+		for j: int in range(i + 1, out.size()):
+			if out[i] == null or out[j] == null:
+				continue
+			var ci: Vector3 = _building_circle(out[i])
+			var cj: Vector3 = _building_circle(out[j])
+			if ci.z < 0.0 or cj.z < 0.0:
+				continue
+			var d: float = Vector2(ci.x, ci.y).distance_to(Vector2(cj.x, cj.y))
+			_check(d >= ci.z + cj.z, "%s: Building%d and Building%d bounding circles don't overlap (%.1f >= %.1f)" % [size_name, i + 1, j + 1, d, ci.z + cj.z])
+	return out
+
+
+## Review Focus 3. Flight f (1..stories) is Stairs<f>, from y=(f-1)*4 up to Floor<f+1> or, for the
+## top flight, the Roof (the roof is open and every loadout needs a way up). Each: a CSGBox3D on
+## layer 16 whose low/high ends meet those heights; floor within 1 m below 3 points along it (the
+## _check_markers ray); and, straight down from 1 m above the upper slab at the ramp's 90% point,
+## the first thing hit is this ramp (other Stairs skipped), so the stairwell hole above it lines up.
+func _check_stairs_reachable(building_node: Node, stories: int, size_name: String) -> void:
+	var space: PhysicsDirectSpaceState3D = (building_node as Node3D).get_world_3d().direct_space_state
+	for f: int in range(1, stories + 1):
+		var upper_name: String = "Roof" if f == stories else "Floor%d" % (f + 1)
+		var tag: String = "%s: %s Stairs%d (to %s)" % [size_name, building_node.name, f, upper_name]
+		var stairs: CSGBox3D = building_node.get_node_or_null(NodePath("Stairs%d" % f)) as CSGBox3D
+		_check(stairs != null, "%s exists" % tag)
+		if stairs == null:
+			continue
+		_check_collision(stairs, Motor.L_SOLID, tag)
+		var lower_y: float = (f - 1) * STORY_HEIGHT
+		var upper_y: float = f * STORY_HEIGHT
+		var ends: Array[Vector3] = _ramp_ends(stairs)
+		_check(absf(ends[0].y - lower_y) <= STAIRS_END_TOL, "%s low end meets y=%.1f (%.2f)" % [tag, lower_y, ends[0].y])
+		_check(absf(ends[1].y - upper_y) <= STAIRS_END_TOL, "%s high end meets y=%.1f (%.2f)" % [tag, upper_y, ends[1].y])
+		for t: float in STAIRS_SAMPLES:
+			var p: Vector3 = ends[0].lerp(ends[1], t)
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.1, 0), p - Vector3(0, 1.0, 0), Combat.MASK_WALLS)
+			_check(not space.intersect_ray(q).is_empty(), "%s has floor within 1 m below its %d%% point" % [tag, int(t * 100.0)])
+		var top: Vector3 = ends[0].lerp(ends[1], STAIRS_SAMPLES[-1])
+		var hit: Dictionary = _first_hit_skipping_other_stairs(space, Vector3(top.x, upper_y + 1.0, top.z), top - Vector3(0, 0.5, 0), stairs)
+		var open: bool = not hit.is_empty() and hit["collider"] == stairs
+		_check(open, "%s is open from above at its top end, the %s stairwell lines up (first hit: %s)" % [tag, upper_name, _hit_name(hit)])
+
+
+## Global top-face end points of a ramp box, [low, high]: along its longer horizontal local axis,
+## on whichever local y face points up.
+func _ramp_ends(stairs: CSGBox3D) -> Array[Vector3]:
+	var s: Vector3 = stairs.size
+	var xf: Transform3D = stairs.global_transform
+	var along: Vector3 = Vector3(s.x * 0.5, 0, 0) if s.x >= s.z else Vector3(0, 0, s.z * 0.5)
+	var face: Vector3 = Vector3(0, s.y * 0.5 if xf.basis.y.y >= 0.0 else -s.y * 0.5, 0)
+	var a: Vector3 = xf * (along + face)
+	var b: Vector3 = xf * (-along + face)
+	var out: Array[Vector3] = [a, b]
+	if a.y > b.y:
+		out.reverse()
+	return out
+
+
+## intersect_ray from -> to on Combat.MASK_WALLS, stepping past any Stairs<N> other than `own`
+## (a switchback flight above can sit over this one's top end).
+func _first_hit_skipping_other_stairs(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, own: Node) -> Dictionary:
+	var start: Vector3 = from
+	for _i: int in 6:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, to, Combat.MASK_WALLS))
+		if hit.is_empty():
+			return hit
+		var c: Node = hit["collider"] as Node
+		if c == own or c == null or not String(c.name).begins_with("Stairs"):
+			return hit
+		start = (hit["position"] as Vector3) + (to - from).normalized() * 0.05
+	return {}
+
+
+## A Park node with a CSGBox3D on layer 2 (wall/hedge/bench) and a CSGCylinder3D on layer 16
+## (the fountain), whose bounding circle (half-diagonal of its props' x/z extent + 2 m) overlaps
+## no building's (Review Focus 2).
+func _check_park(arena: Node, size_name: String) -> void:
+	var park: Node3D = arena.get_node_or_null(^"Park") as Node3D
+	_check(park != null, "%s: has a Park node" % size_name)
+	if park == null:
+		return
+	var walls: int = 0
+	for n: Node in park.find_children("*", "CSGBox3D", true, false):
+		var box: CSGBox3D = n as CSGBox3D
+		if box.operation == CSGShape3D.OPERATION_UNION and box.use_collision and box.collision_layer == Motor.L_WALL:
+			walls += 1
+	var fountains: int = 0
+	for n: Node in park.find_children("*", "CSGCylinder3D", true, false):
+		var cyl: CSGCylinder3D = n as CSGCylinder3D
+		if cyl.operation == CSGShape3D.OPERATION_UNION and cyl.use_collision and cyl.collision_layer == Motor.L_SOLID:
+			fountains += 1
+	_check(walls > 0, "%s: Park has a CSGBox3D wall/hedge/bench with collision on layer 2 (%d)" % [size_name, walls])
+	_check(fountains > 0, "%s: Park has a CSGCylinder3D fountain with collision on layer 16 (%d)" % [size_name, fountains])
+	var pc: Vector3 = _park_circle(park)
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null or pc.z < 0.0:
+		return
+	for b: Node in group.get_children():
+		var bc: Vector3 = _building_circle(b)
+		if bc.z < 0.0:
+			continue
+		var d: float = Vector2(pc.x, pc.y).distance_to(Vector2(bc.x, bc.y))
+		_check(d >= pc.z + bc.z, "%s: Park and %s bounding circles don't overlap (%.1f >= %.1f)" % [size_name, b.name, d, pc.z + bc.z])
+
+
+## Placement rule 3: the anchor building (buildings_nodes[anchor_index]) sits at the same angle
+## from the arena center as some TagSpots marker (within ANCHOR_ANGLE_TOL_DEG), no farther out
+## than the anchor itself (a marker on the anchor's roof counts; one beyond it doesn't).
+func _check_anchor_near_tagspot(buildings_nodes: Array[Node], anchor_index: int, tag_spots: Array[Vector3], size_name: String) -> void:
+	var in_range: bool = anchor_index >= 0 and anchor_index < buildings_nodes.size()
+	_check(in_range, "%s: anchor_index %d names a roster building" % [size_name, anchor_index])
+	if not in_range:
+		return
+	var anchor: Node = buildings_nodes[anchor_index]
+	var label: String = "Building%d" % (anchor_index + 1)
+	var circle: Vector3 = _building_circle(anchor) if anchor != null else Vector3(0, 0, -1)
+	_check(circle.z >= 0.0, "%s: anchor %s exists with a Shell to locate it" % [size_name, label])
+	if circle.z < 0.0:
+		return
+	var a: Vector2 = Vector2(circle.x, circle.y)
+	var best: float = INF
+	for p: Vector3 in tag_spots:
+		var m: Vector2 = _xz(p)
+		if m.length() < 0.5 or m.length() > a.length() + 0.5:
+			continue
+		best = minf(best, rad_to_deg(absf(angle_difference(a.angle(), m.angle()))))
+	_check(best <= ANCHOR_ANGLE_TOL_DEG, "%s: anchor %s is at the same angle as a TagSpots marker no farther out (%.1f deg off, max %.1f)" % [size_name, label, best, ANCHOR_ANGLE_TOL_DEG])
+
+
+## Exactly one rooftop_group marker stands on the anchor's Roof (y from the slab's middle to
+## 0.25 m above its top face, so both the plan's total_height + 0.05 and roof-top + 0.05 count);
+## every other marker in that group is at street y = 0.05; and the rooftop marker's floor-below
+## ray (started ROOF_RAY_UP above it, Review Focus 5) hits the anchor's Roof itself.
+func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: Node, size_name: String) -> void:
+	var valid: bool = rooftop_group == "TagSpots" or rooftop_group == "TeamZones"
+	_check(valid, "%s: rooftop_group is TagSpots or TeamZones (\"%s\")" % [size_name, rooftop_group])
+	var group: Node = arena.get_node_or_null(NodePath(rooftop_group)) if valid else null
+	var roof: CSGBox3D = anchor_building.get_node_or_null(^"Roof") as CSGBox3D if anchor_building != null else null
+	_check(roof != null, "%s: the anchor building has a Roof for the %s rooftop marker" % [size_name, rooftop_group])
+	if group == null or roof == null:
+		return
+	var low: float = roof.global_position.y - 0.01
+	var high: float = roof.global_position.y + roof.size.y * 0.5 + 0.25
+	var on_roof: Array[Marker3D] = []
+	var stray: Array[String] = []
+	for c: Node in group.get_children():
+		if not (c is Marker3D):
+			continue
+		var y: float = (c as Marker3D).global_position.y
+		if y >= low and y <= high:
+			on_roof.append(c as Marker3D)
+		elif absf(y - STREET_Y) > MARKER_Y_TOL:
+			stray.append("%s y=%.2f" % [c.name, y])
+	_check(on_roof.size() == 1, "%s: exactly one %s marker at the anchor's roof height, y in [%.2f, %.2f] (%d)" % [size_name, rooftop_group, low, high, on_roof.size()])
+	_check(stray.is_empty(), "%s: every other %s marker is at street y=%.2f (%s)" % [size_name, rooftop_group, STREET_Y, ", ".join(stray)])
+	if on_roof.size() != 1:
+		return
+	var pos: Vector3 = on_roof[0].global_position
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pos + Vector3(0, ROOF_RAY_UP, 0), pos - Vector3(0, 1.0, 0), Combat.MASK_WALLS)
+	var hit: Dictionary = space.intersect_ray(q)
+	_check(not hit.is_empty() and hit["collider"] == roof, "%s: rooftop marker %s's floor-below ray finds the anchor's Roof (hit: %s)" % [size_name, on_roof[0].name, _hit_name(hit)])
+
+
+## (x, z, radius) of a building's bounding circle from its Shell; radius -1 without a Shell.
+func _building_circle(b: Node) -> Vector3:
+	var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+	if shell == null:
+		return Vector3(0, 0, -1)
+	var c: Vector2 = _xz(shell.global_position)
+	return Vector3(c.x, c.y, _bounding_radius(Vector2(shell.size.x, shell.size.z)))
+
+
+## (x, z, radius) of the Park's bounding circle: the global x/z box around every CSGBox3D and
+## CSGCylinder3D under it, half its diagonal + BUILDING_MARGIN; radius -1 if it has none.
+func _park_circle(park: Node3D) -> Vector3:
+	var box: AABB = AABB()
+	var any: bool = false
+	for n: Node in park.find_children("*", "CSGShape3D", true, false):
+		var local: AABB
+		if n is CSGBox3D:
+			var s: Vector3 = (n as CSGBox3D).size
+			local = AABB(-s * 0.5, s)
+		elif n is CSGCylinder3D:
+			var cyl: CSGCylinder3D = n as CSGCylinder3D
+			local = AABB(Vector3(-cyl.radius, -cyl.height * 0.5, -cyl.radius), Vector3(cyl.radius * 2.0, cyl.height, cyl.radius * 2.0))
+		else:
+			continue
+		var g: AABB = (n as Node3D).global_transform * local
+		box = box.merge(g) if any else g
+		any = true
+	if not any:
+		return Vector3(0, 0, -1)
+	var c: Vector3 = box.get_center()
+	return Vector3(c.x, c.z, _bounding_radius(Vector2(box.size.x, box.size.z)))
+
+
+func _bounding_radius(footprint: Vector2) -> float:
+	return footprint.length() * 0.5 + BUILDING_MARGIN
+
+
+func _xz(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+
+func _hit_name(hit: Dictionary) -> String:
+	if hit.is_empty():
+		return "nothing"
+	var c: Object = hit["collider"]
+	return String((c as Node).name) if c is Node else str(c)
