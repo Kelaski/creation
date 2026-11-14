@@ -13,6 +13,8 @@ extends Node
 ##   b (--role=b): joins the running tag match: the map loads before the handshake finishes (so
 ##     before the host's peer_connected), then it presses Join, spawns on the smaller team, and
 ##     lands on the menu when the host quits.
+## --map=<small|medium|large> (every role; default small, the lobby's default): the host picks that
+## map size from the room before the first Start, and every game checks both matches load that arena.
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const WATCHDOG_S: float = 110.0  ## any role: gives up (FAIL) after this long
@@ -22,11 +24,13 @@ const KILL_TARGET: int = 1
 const FIRE_AFTER_S: float = 2.0  ## a: seconds after spawning before it starts shooting
 const FIRE_EVERY: int = 10  ## a: ticks between trigger presses (the sniper rechambers in 2.5 s anyway)
 const CHEST: float = 1.0  ## m above the target's feet that a aims at
+const STRAFE_FLIP_S: float = 3.0  ## a: seconds of strafing one way (line to the target blocked) before trying the other
 const HOST_LINGER_S: float = 3.0  ## host: seconds it stays after B's player spawned (B and A see it)
 const LOBBY_PAUSE_S: float = 1.0  ## host: seconds in the lobby before the tag match (as a person would)
 
 var _role: String = ""
 var _marker: String = ""
+var _map: String = NetTestMap.DEFAULT_MAP  ## --map: the map size the host picks (and every game expects)
 var _log: FileAccess
 var _failed: int = 0
 var _done: bool = false
@@ -49,6 +53,8 @@ func _ready() -> void:
 			path = arg.substr(6)
 		elif arg.begins_with("--marker="):
 			_marker = arg.substr(9)
+		elif arg.begins_with("--map="):
+			_map = arg.substr(6)
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	get_tree().create_timer(WATCHDOG_S).timeout.connect(func() -> void:
 		_check(false, "finished within %d s" % int(WATCHDOG_S))
@@ -165,6 +171,22 @@ func _smaller_team(teams: Array[int]) -> int:
 	return 0 if teams.count(0) <= teams.count(1) else 1
 
 
+## Whether the loaded Match plays the --map arena (an Arena from its scene, no TestArena).
+func _arena_ok() -> bool:
+	var m: Node = _match()
+	if m == null:
+		return false
+	var arena := m.get_node_or_null(^"Arena") as Arena
+	return m.get_node_or_null(^"TestArena") == null and arena != null \
+			and arena.scene_file_path == NetTestMap.ARENA_SCENES[_map].resource_path
+
+
+func _arena_name() -> String:
+	var m: Node = _match()
+	var arena: Node = m.get_node_or_null(^"Arena") if m != null else null
+	return arena.scene_file_path if arena != null else "none"
+
+
 func _menu_says_lost() -> bool:
 	var menu := _main.current_screen() as MainMenu
 	return menu != null and (menu.get_node(^"%Status") as Label).text.contains(NetSession.LOST_HOST)
@@ -190,6 +212,8 @@ func _run_host() -> void:
 	var a: int = _other_ids()[0]
 	(_room().get_node(^"%KillTarget") as SpinBox).value = KILL_TARGET
 	_check(Lobby.settings["kill_target"] == KILL_TARGET, "host: kill target set to %d from the room" % KILL_TARGET)
+	(_room().get_node(NodePath("%" + _map.capitalize())) as Button).button_pressed = true
+	_check(Lobby.settings["map"] == _map, "host: map set to %s from the room (%s)" % [_map, Lobby.settings["map"]])
 
 	ok = await _until(func() -> bool:
 		var e: Dictionary = Lobby.roster.get(a, {})
@@ -205,6 +229,7 @@ func _run_host() -> void:
 		return
 	_check(_main.current_screen() == null and Lobby.phase == Lobby.Phase.IN_MATCH, "host: no screen over the match, phase IN_MATCH")
 	_check(_loadout_ok(_player(a)), "3. host: the joiner's player has the sniper and grapple (%s)" % _player(a).weapon.weapon_id)
+	_check(_arena_ok(), "3. host: the match plays the %s arena (%s)" % [_map, _arena_name()])
 	_player(1).input.set_process(false)  # stand still: the joiner's target
 
 	# 4. Ended by the joiner's scripted sniper kill (kill target 1), not by calling Lobby.end_match.
@@ -229,6 +254,7 @@ func _run_host() -> void:
 		return
 	_check(_player(1).team == 0 and _player(a).team == 1,
 			"5. host: opposite teams, the host 0 and the joiner 1 (host %d, joiner %d)" % [_player(1).team, _player(a).team])
+	_check(_arena_ok(), "5. host: the tag match plays the %s arena (%s)" % [_map, _arena_name()])
 	var marker := FileAccess.open(_marker, FileAccess.WRITE)  # the runner starts joiner B now
 	if marker != null:
 		marker.store_line("tag running")
@@ -278,6 +304,7 @@ func _run_a() -> void:
 		return
 	_check(_main.current_screen() == null, "a: no screen over the match")
 	_check(_loadout_ok(_player(_me())), "3. a: our player has the sniper and grapple (%s)" % _player(_me()).weapon.weapon_id)
+	_check(_arena_ok(), "3. a: the match plays the %s arena (%s)" % [_map, _arena_name()])
 	_back_in_lobby_seen = false  # a join into LOBBY brings its own (no-op) back_to_lobby: wait for the match's
 
 	ok = await _shoot_host()
@@ -295,6 +322,7 @@ func _run_a() -> void:
 	if not ok:
 		return
 	_check(_player(1).team == 0 and _player(_me()).team == 1, "5. a: opposite teams, the host 0 and us 1 (host %d, us %d)" % [_player(1).team, _player(_me()).team])
+	_check(_arena_ok(), "5. a: the tag match plays the %s arena (%s)" % [_map, _arena_name()])
 
 	ok = await _until(func() -> bool: return _player_count() == 3, 60.0)
 	_check(ok, "6. a: joiner B's player shows up here (%d players)" % _player_count())
@@ -305,22 +333,37 @@ func _run_a() -> void:
 
 
 ## Aims at the host's player (where this game shows it) and fires the sniper until the end screen.
+## The players start on the arena's spawns, farthest apart, often with cover between: while the
+## line to the target is blocked it walks at it on a diagonal, sliding around the cover (as a
+## player would; switching sides every STRAFE_FLIP_S), and only fires once it is clear.
 func _shoot_host() -> bool:
 	var me: Player = _player(_me())
 	me.input.set_process(false)  # the script drives its input
 	var from: int = Time.get_ticks_msec() + int(FIRE_AFTER_S * 1000.0)
 	var deadline: int = Time.get_ticks_msec() + 40000
+	var side: float = 1.0
+	var flip_at: int = Time.get_ticks_msec() + int(STRAFE_FLIP_S * 1000.0)
 	while not _main.current_screen() is EndScreen and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 		me = _player(_me())
 		var target: Player = _player(1)
 		if me == null or target == null:
 			continue
-		var d: Vector3 = target.global_position + Vector3.UP * CHEST - me.motor.eye_position()
+		var eye: Vector3 = me.motor.eye_position()
+		var chest: Vector3 = target.global_position + Vector3.UP * CHEST
+		var d: Vector3 = chest - eye
 		me.input.yaw = atan2(-d.x, -d.z)
 		me.input.pitch = asin(clampf(d.y / d.length(), -1.0, 1.0))
-		var fire: bool = Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
-		me.input._latch(false, false, false, false, Vector2.ZERO, fire, true)
+		var ray := PhysicsRayQueryParameters3D.create(eye, chest, 0xFFFFFFFF, [me.get_rid(), target.get_rid()])
+		var clear: bool = me.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+		var move: Vector2 = Vector2.ZERO
+		if not clear:
+			if Time.get_ticks_msec() >= flip_at:
+				side = -side
+				flip_at = Time.get_ticks_msec() + int(STRAFE_FLIP_S * 1000.0)
+			move = Vector2(side, -1.0).normalized()  # forward and to one side: slides around the cover
+		var fire: bool = clear and Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
+		me.input._latch(false, false, false, false, move, fire, true)
 	return _main.current_screen() is EndScreen
 
 
@@ -337,6 +380,7 @@ func _run_b() -> void:
 	_check(_player(_me()) == null and _player_count() == 2, "6. b: spectating: the two players, none of ours (%d)" % _player_count())
 	var join := _room().get_node(^"%JoinMatch") as Button
 	_check(join.visible, "6. b: Join match is on offer")
+	_check(_arena_ok(), "6. b: the running match plays the %s arena (%s)" % [_map, _arena_name()])
 	var teams: Array[int] = []
 	for p: Node in _match().get_node(^"Players").get_children():
 		teams.append((p as Player).team)

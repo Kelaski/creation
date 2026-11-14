@@ -8,6 +8,7 @@
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
+#   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
 # GODOT can point at the Godot executable; exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
@@ -21,6 +22,7 @@ mkdir -p "$OUT"
 # script errors. Its own port, and every game started is killed on any way out.
 if [ "$MODE" = lobby ]; then
 	PORT=27430
+	MAP="${2:-small}"
 	PIDS=""
 	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
 	trap cleanup EXIT
@@ -29,7 +31,7 @@ if [ "$MODE" = lobby ]; then
 	rm -f "$MARKER" "$OUT"/lobby-*.log "$OUT"/lobby-*.out
 	game() {  # role, Main's connection flags...
 		local role=$1; shift
-		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" > "$OUT/lobby-$role.out" 2>&1 &
+		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" --map=$MAP > "$OUT/lobby-$role.out" 2>&1 &
 		PIDS="$PIDS $!"
 	}
 	game host --host
@@ -67,7 +69,7 @@ if [ "$MODE" = lobby ]; then
 		noise=$(grep -c "Attempt to disconnect a nonexistent connection" "$OUT/lobby-$role.out" 2>/dev/null)
 		[ "${noise:-0}" != 0 ] && echo "NOTE $role: $noise 'Attempt to disconnect a nonexistent connection' lines"
 	done
-	[ $fail = 0 ] && echo "RESULT: PASS (lobby)" || echo "RESULT: FAIL (lobby)"
+	[ $fail = 0 ] && echo "RESULT: PASS (lobby, $MAP)" || echo "RESULT: FAIL (lobby, $MAP)"
 	exit $fail
 fi
 HOST_PORT=27205
