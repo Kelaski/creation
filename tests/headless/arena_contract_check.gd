@@ -15,12 +15,12 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## Buildings/Building<i+1>. Index 0 is each arena's anchor and its tallest building (School small, Mall medium,
 ## Office large), so the tallest roof grows with arena size: 12 m, 16 m, 28 m.
 const SMALL_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(16, 13), "stories": 3}, # School (anchor)
-	{"footprint": Vector2(8, 6), "stories": 2}, # House
-	{"footprint": Vector2(8, 8), "stories": 1}, # Corner store
-	{"footprint": Vector2(8, 7), "stories": 2}, # Arcade
-	{"footprint": Vector2(8, 7), "stories": 2}, # Library
-	{"footprint": Vector2(8, 6), "stories": 1}, # House
+	{"footprint": Vector2(22, 18), "stories": 3}, # School (anchor)
+	{"footprint": Vector2(12, 10), "stories": 2}, # House
+	{"footprint": Vector2(12, 12), "stories": 1}, # Corner store
+	{"footprint": Vector2(14, 14), "stories": 2}, # Arcade
+	{"footprint": Vector2(16, 14), "stories": 2}, # Library
+	{"footprint": Vector2(12, 10), "stories": 1}, # House
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(20, 16), "stories": 4}, # Mall (anchor)
@@ -54,7 +54,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 32.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
+	await check("res://maps/arena_small_01.tscn", "small", 32.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true)
 	await check("res://maps/arena_medium_01.tscn", "medium", 46.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", false)
 	await check("res://maps/arena_large_01.tscn", "large", 65.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", false)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
@@ -400,7 +400,9 @@ func _check_opposite_spawns_blocked(arena: Node, spawn_points: Array[Vector3], s
 # --- City buildings (docs/superpowers/plans/2026-11-13-city-buildings.md) -----------------------
 
 const STORY_HEIGHT: float = 4.0
-## Bounding circle = half-diagonal of the footprint + this margin (placement rule 2 and 5).
+## Bounding circle = half-diagonal of the footprint + this margin. Used only for Floor containment
+## (_check_buildings), where a conservative circle just keeps a building a little off the edge;
+## building-vs-building and building-vs-Park clearance use real rectangles (MIN_STREET_GAP).
 const BUILDING_MARGIN: float = 2.0
 const HEIGHT_TOL: float = 0.05
 const SIZE_TOL: float = 0.05
@@ -566,26 +568,33 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 	return out
 
 
-## Shared by every arena (Review Focus 2): for every pair of Buildings/Building<N> nodes, their
-## bounding-circle centers (_building_circle) are at least the sum of their bounding radii apart.
-## It walks every Building<N> actually present under Buildings, so it stays correct for any roster
-## size/order without depending on SMALL_ROSTER/MEDIUM_ROSTER/LARGE_ROSTER.
+## Shared by every arena (Review Focus 2): every pair of Buildings/Building<N> Shells leaves a
+## street between them, the shortest horizontal gap between their real footprints (each in its own
+## rotated frame, _footprint_corners/_rect_gap) at least MIN_STREET_GAP. Real rectangles, not
+## bounding circles: circles round TagRush-sized footprints need far more clearance than the
+## buildings themselves, which is what forced every arena's buildings down to ~60% of the plan's
+## sizes. Overlapping or touching Shells give a gap of 0 and fail. It walks every Building<N>
+## actually present under Buildings, so it stays correct for any roster size/order.
+## MIN_STREET_GAP: a real street, not a squeeze. 2.5 m is over three 0.76 m player capsules side
+## by side (two players pass with room to strafe), 2.5x PLAYER_PASS_WIDTH (the single-file cover
+## gap), and still lets the medium/large arenas pack their TagRush-sized rosters.
+const MIN_STREET_GAP: float = 2.5
+
+
 func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group == null:
 		return
-	var nodes: Array[Node] = []
+	var shells: Array[CSGBox3D] = []
 	for c: Node in group.get_children():
-		if String(c.name).begins_with("Building"):
-			nodes.append(c)
-	for i: int in nodes.size():
-		for j: int in range(i + 1, nodes.size()):
-			var ci: Vector3 = _building_circle(nodes[i])
-			var cj: Vector3 = _building_circle(nodes[j])
-			if ci.z < 0.0 or cj.z < 0.0:
-				continue
-			var d: float = Vector2(ci.x, ci.y).distance_to(Vector2(cj.x, cj.y))
-			_check(d >= ci.z + cj.z, "%s: %s and %s bounding circles don't overlap (%.1f >= %.1f)" % [size_name, nodes[i].name, nodes[j].name, d, ci.z + cj.z])
+		var shell: CSGBox3D = c.get_node_or_null(^"Shell") as CSGBox3D
+		if String(c.name).begins_with("Building") and shell != null:
+			shells.append(shell)
+	for i: int in shells.size():
+		var ri: PackedVector2Array = _footprint_corners(shells[i])
+		for j: int in range(i + 1, shells.size()):
+			var gap: float = _rect_gap(ri, _footprint_corners(shells[j]))
+			_check(gap >= MIN_STREET_GAP, "%s: %s and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, shells[i].get_parent().name, shells[j].get_parent().name, gap, MIN_STREET_GAP])
 
 
 ## Review Focus 3. Flight f (1..stories) is Stairs<f>, from y=(f-1)*4 up to Floor<f+1> or, for the
@@ -680,8 +689,8 @@ func _first_hit_skipping_other_stairs(space: PhysicsDirectSpaceState3D, from: Ve
 
 
 ## A Park node with a CSGBox3D on layer 2 (wall/hedge/bench) and a CSGCylinder3D on layer 16
-## (the fountain), whose bounding circle (half-diagonal of its props' x/z extent + 2 m) overlaps
-## no building's (Review Focus 2).
+## (the fountain), whose footprint (the x/z box round its props) leaves at least MIN_STREET_GAP to
+## every building's real Shell footprint (_rect_gap, as _check_buildings_dont_overlap).
 func _check_park(arena: Node, size_name: String) -> void:
 	var park: Node3D = arena.get_node_or_null(^"Park") as Node3D
 	_check(park != null, "%s: has a Park node" % size_name)
@@ -699,16 +708,20 @@ func _check_park(arena: Node, size_name: String) -> void:
 			fountains += 1
 	_check(walls > 0, "%s: Park has a CSGBox3D wall/hedge/bench with collision on layer 2 (%d)" % [size_name, walls])
 	_check(fountains > 0, "%s: Park has a CSGCylinder3D fountain with collision on layer 16 (%d)" % [size_name, fountains])
-	var pc: Vector3 = _park_circle(park)
+	var pbox: AABB = _park_box(park)
+	_check(pbox.size.x > 0.0 and pbox.size.z > 0.0, "%s: Park has props with a real footprint (%.1fx%.1f m)" % [size_name, pbox.size.x, pbox.size.z])
 	var group: Node = arena.get_node_or_null(^"Buildings")
-	if group == null or pc.z < 0.0:
+	if group == null or pbox.size.x <= 0.0:
 		return
+	var prect: PackedVector2Array = PackedVector2Array([
+		Vector2(pbox.position.x, pbox.position.z), Vector2(pbox.end.x, pbox.position.z),
+		Vector2(pbox.end.x, pbox.end.z), Vector2(pbox.position.x, pbox.end.z)])
 	for b: Node in group.get_children():
-		var bc: Vector3 = _building_circle(b)
-		if bc.z < 0.0:
+		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+		if shell == null:
 			continue
-		var d: float = Vector2(pc.x, pc.y).distance_to(Vector2(bc.x, bc.y))
-		_check(d >= pc.z + bc.z, "%s: Park and %s bounding circles don't overlap (%.1f >= %.1f)" % [size_name, b.name, d, pc.z + bc.z])
+		var gap: float = _rect_gap(prect, _footprint_corners(shell))
+		_check(gap >= MIN_STREET_GAP, "%s: Park and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, b.name, gap, MIN_STREET_GAP])
 
 
 ## Placement rule 3: the anchor building (buildings_nodes[anchor_index]) sits at the same angle
@@ -780,9 +793,9 @@ func _building_circle(b: Node) -> Vector3:
 	return Vector3(c.x, c.y, _bounding_radius(Vector2(shell.size.x, shell.size.z)))
 
 
-## (x, z, radius) of the Park's bounding circle: the global x/z box around every CSGBox3D and
-## CSGCylinder3D under it, half its diagonal + BUILDING_MARGIN; radius -1 if it has none.
-func _park_circle(park: Node3D) -> Vector3:
+## The Park's footprint: the global box around every CSGBox3D and CSGCylinder3D under it (an
+## empty AABB if it has none).
+func _park_box(park: Node3D) -> AABB:
 	var box: AABB = AABB()
 	var any: bool = false
 	for n: Node in park.find_children("*", "CSGShape3D", true, false):
@@ -798,10 +811,7 @@ func _park_circle(park: Node3D) -> Vector3:
 		var g: AABB = (n as Node3D).global_transform * local
 		box = box.merge(g) if any else g
 		any = true
-	if not any:
-		return Vector3(0, 0, -1)
-	var c: Vector3 = box.get_center()
-	return Vector3(c.x, c.z, _bounding_radius(Vector2(box.size.x, box.size.z)))
+	return box if any else AABB()
 
 
 func _bounding_radius(footprint: Vector2) -> float:
