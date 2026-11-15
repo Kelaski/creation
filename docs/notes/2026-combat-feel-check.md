@@ -266,7 +266,8 @@ The section above ("City buildings feel check, 2026-11-14") describes geometry f
   the plan's own 0.5 m parapet height spec, not a bug in this wave's work — a design call if it ever matters in practice
   (a taller parapet, or a lower `slide_step_max`).
 - **Large's real opening sightline has little slack.** The host/joiner opening pair (Spawn0 <-> Spawn45) is now blocked
-  by a single `Cover/CoverI` block, with only about 3 m of slack (`FARTHEST_SPAWN_SLACK`) for host position drift before
+  by `Building8`'s west/east walls (moved 3m south, z 23->20, to replace the now-deleted `CoverI` block when Cover was
+  removed from all three arenas), with only about 3 m of slack (`FARTHEST_SPAWN_SLACK`) for host position drift before
   a different spawn pairing could open a similar unblocked gap.
 - **Small and medium have no `blocked_opposites` rule.** Only large does, per the plan's own scoping. Their real opening
   host/joiner sightlines were never checked for openness the way large's was. This isn't a bug — the plan scoped
