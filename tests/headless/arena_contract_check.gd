@@ -157,14 +157,24 @@ func _check_every_marker_played(arena: Node, tag_spots: Array[Vector3], team_zon
 	zone_picks.resize(team_zones.size())
 	zone_picks.fill(0)
 	var rounds: int = PLAYED_MATCHES * PLAYED_ROUNDS_PER_MATCH
+	## Rounds whose picked zone pair actually saw each other: pick_round's own fallback ("every
+	## pairing is mutually visible: take the best one whatever it sees", tag_spawns.gd pick_round)
+	## means a round can pick a pair and still leave them in sight of each other, which the
+	## picks > 0 checks below can't catch -- a marker still gets picked either way. Removing Cover
+	## is exactly the kind of change that can open such a sightline.
+	var seen_violations: Array[String] = []
 	for r: int in rounds:
 		if r % PLAYED_ROUNDS_PER_MATCH == 0:
 			ts.reset_match()
 		var pick: Dictionary = ts.pick_round(space)
 		if (pick["spot"] as int) >= 0:
 			spot_picks[pick["spot"] as int] += 1
-		for z: Variant in pick["zones"] as Array:
+		var zones_picked: Array = pick["zones"] as Array
+		for z: Variant in zones_picked:
 			zone_picks[z as int] += 1
+		if zones_picked.size() == 2 and ts._zones_see_each_other(zones_picked[0] as int, zones_picked[1] as int, space):
+			seen_violations.append("round %d: zones %d/%d" % [r, zones_picked[0] as int, zones_picked[1] as int])
+	_check(seen_violations.is_empty(), "%s: every round's picked zone pair is genuinely blocked from each other, not just picked (%d of %d rounds violated%s)" % [size_name, seen_violations.size(), rounds, "" if seen_violations.is_empty() else ": " + ", ".join(seen_violations.slice(0, 4))])
 	for i: int in tag_spots.size():
 		var roof: bool = tag_spots[i].y > STREET_Y + MARKER_Y_TOL
 		_check(spot_picks[i] > 0, "%s: tag rounds use TagSpots marker %d%s at %s (%d of %d rounds)" % [size_name, i, " (the rooftop one)" if roof else "", tag_spots[i], spot_picks[i], rounds])
