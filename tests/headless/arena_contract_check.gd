@@ -227,6 +227,9 @@ func _check_markers(arena: Node, group_name: String, expected: int, size_name: S
 ## by MARKER_BUILDING_CLEARANCE so a player standing on the marker doesn't touch the wall.
 ## Combat.find_spawn returns Spawns' first marker whenever nobody else is alive, so a spawn
 ## indoors starts every lone host inside a building.
+## Deliberately smaller than MIN_STREET_GAP (2.5 m): markers are points/small footprints, not
+## buildings, so forcing a full street gap here would push markers off real streets for no
+## safety benefit.
 const MARKER_BUILDING_CLEARANCE: float = 0.5
 const MARKER_GROUPS: Array[String] = ["TagSpots", "TeamZones", "Spawns"]
 
@@ -662,13 +665,14 @@ func _check_stairs_reachable(building_node: Node, stories: int, size_name: Strin
 			_check_roof_exit_guarded(space, building_node, ends, tag)
 
 
-## The top flight comes out of the roof hatch about 1.3 m from the roof's edge, straight ahead: a
-## player still holding forward 0.25 s past the top walks off (Task 7's walk probe, every
-## building). So straight ahead of the hatch, at waist height above the roof (ROOF_GUARD_UP), an
-## L_WALL guard (the Parapet) stops a ray within ROOF_GUARD_REACH of the ramp's high end, and the
-## roof is still underfoot just short of it (the guard is on the roof, not past its edge).
-## Measured from the top flight's high end, which is flush with the roof's top face (roof y +
-## 0.15): 0.35 m up is mid-height on the 0.5 m Parapet that sits on that face.
+## The top flight's high end now sits about 1.0 m short of the Parapet (recomputed after the
+## TagRush-scale rebuild moved parapets flush to the hatch, not the ~1.3 m gap to the open roof's
+## edge the pre-rework geometry had): a player still holding forward past the top reaches it
+## quickly. So straight ahead of the hatch, at knee height above the roof (ROOF_GUARD_UP = 0.35 m,
+## not waist height), an L_WALL guard (the Parapet) stops a ray within ROOF_GUARD_REACH of the
+## ramp's high end, and the roof is still underfoot just short of it (the guard is on the roof,
+## not past its edge). Measured from the top flight's high end, which is flush with the roof's top
+## face (roof y + 0.15): 0.35 m up is mid-height on the 0.5 m Parapet that sits on that face.
 const ROOF_GUARD_UP: float = 0.35
 const ROOF_GUARD_REACH: float = 2.0
 

@@ -283,6 +283,6 @@ func _floor_ray() -> void:
 	_check(hit is Vector3 and absf((hit as Vector3).y) < 0.01, "floor_below over the floor: y ~ 0 (%s)" % [hit])
 	hit = s.floor_below(_space(), Vector3(-30, -100.0, 70))
 	_check(hit == null, "floor_below at y = -100: null (%s)" % [hit])
-	# A death just under the tallest sky-barrier ceiling (the large arena's, at 53 m) still drops to the ground.
-	hit = s.floor_below(_space(), Vector3(-30, 52.5, 70))
-	_check(hit is Vector3 and absf((hit as Vector3).y) < 0.01, "floor_below from y = 52.5 (under the 53 m ceiling): y ~ 0 (%s)" % [hit])
+	# A death just under the tallest sky-barrier ceiling (the large arena's, at 69 m) still drops to the ground.
+	hit = s.floor_below(_space(), Vector3(-30, 68.5, 70))
+	_check(hit is Vector3 and absf((hit as Vector3).y) < 0.01, "floor_below from y = 68.5 (under the 69 m large-arena ceiling): y ~ 0 (%s)" % [hit])

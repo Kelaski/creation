@@ -230,3 +230,50 @@ round picked the roof by itself. Commit 89b6a0e.
 
 ## Result
 (Yours to fill in after the playtest.)
+
+# TagRush-scale rebuild feel check (2026-11-15)
+
+The section above ("City buildings feel check, 2026-11-14") describes geometry from before this plan's rework: a
+2.4x1x0.2 m floating parapet, a large arena CoverI at (-12, 1.5, -38.1), a large Spawn0 at (31, 0.05, 0), and ceilings of
+49/49/53 m. None of that matches the current scenes. This section replaces it as the live record.
+
+## What changed
+- All three arenas were rebuilt at real TagRush-matched building footprints (the plan's literal Global Constraints
+  targets), not the shrunk sizes Tasks 1-4 had settled for when the bounding-circle overlap check couldn't fit them.
+- The overlap-safety test was reworked from bounding-circles to real rotated-rectangle gaps
+  (`_check_buildings_dont_overlap`, `MIN_STREET_GAP = 2.5 m`), covering building-vs-building and building-vs-Park. Marker
+  clearance stayed a separate, intentionally smaller 0.5 m rotated-rectangle check (`MARKER_BUILDING_CLEARANCE`).
+- Building coverage grew from roughly 15-18% to 37-44% of each arena's floor area (6/10/15 real buildings vs. the
+  previous shrunk layouts), at the same construction dimensions (0.35 m walls, 1.7x2.45 m doors, 0.5 m parapets).
+- Real Parks were restored in all three arenas: 10x10 m (small), 14x16 m (medium), 17x17 m (large), each with hedges,
+  benches and a fountain, in genuine free space with a real `MIN_STREET_GAP` to every building.
+- A new `_check_anchor_tallest` guard was added and runs on all three arenas (the anchor building must be strictly
+  tallest among its roster). A new `_check_farthest_spawns_blocked` guard runs on large only, where `blocked_opposites =
+  true`: for every spawn, the spawn `Combat.find_spawn` would actually send the next player to (not just the old
+  index-paired check) must have cover between them.
+
+## Automated results
+- Headless suite (`godot --headless --path . res://tests/headless/arena_contract_check.tscn`): grew from 2697 PASS (Task
+  5, small only re-scaled) to 2711 PASS (Task 6, medium) to 2761 PASS (Task 7, large) to 2811 PASS after Task 7's fix
+  wave (the farthest-spawn guard and CoverI). 0 FAIL throughout; final line `TEST PASS`.
+- Net check `lobby` for all three maps: `RESULT: PASS (lobby, small)`, `RESULT: PASS (lobby, medium)`, `RESULT: PASS
+  (lobby, large)`, each with host, joiner A and joiner B all reporting `RESULT PASS` and no missing-node or script
+  errors in any game's output.
+
+## Open items to carry forward
+- **Parapet height vs. slide_step_max.** The flush 0.5 m parapet sits inside the player motor's `slide_step_max =
+  0.65 m`. A *sliding* player (not walking) can ride up and over a parapet and off a roof edge. This is a side effect of
+  the plan's own 0.5 m parapet height spec, not a bug in this wave's work — a design call if it ever matters in practice
+  (a taller parapet, or a lower `slide_step_max`).
+- **Large's real opening sightline has little slack.** The host/joiner opening pair (Spawn0 <-> Spawn45) is now blocked
+  by a single `Cover/CoverI` block, with only about 3 m of slack (`FARTHEST_SPAWN_SLACK`) for host position drift before
+  a different spawn pairing could open a similar unblocked gap.
+- **Small and medium have no `blocked_opposites` rule.** Only large does, per the plan's own scoping. Their real opening
+  host/joiner sightlines were never checked for openness the way large's was. This isn't a bug — the plan scoped
+  `blocked_opposites` to large only — but it means small and medium have no automated guard against a future spawn
+  tweak opening a clean sniper line between the first two players.
+- **The pre-existing netfox `get_peers` script error on joiner-quit mid-match** (noted in the 2026-11-14 section above)
+  is still out of scope and still unfixed.
+
+## Result
+(Yours to fill in after the playtest.)

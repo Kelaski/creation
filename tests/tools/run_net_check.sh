@@ -23,6 +23,10 @@ mkdir -p "$OUT"
 if [ "$MODE" = lobby ]; then
 	PORT=27430
 	MAP="${2:-small}"
+	OUT="$OUT/lobby-$MAP"  # per-map subfolder: running small/medium/large back-to-back (every
+	                       # multi-arena verification needs this) must not let the next map's run
+	                       # overwrite the previous map's logs via the rm -f below.
+	mkdir -p "$OUT"
 	PIDS=""
 	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
 	trap cleanup EXIT
