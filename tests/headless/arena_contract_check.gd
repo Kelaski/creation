@@ -22,11 +22,16 @@ const SMALL_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(8, 6), "stories": 1}, # House
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(20, 14), "stories": 1}, # Mall (anchor)
-	{"footprint": Vector2(14, 12), "stories": 2}, # School
-	{"footprint": Vector2(9, 9), "stories": 1}, # House
-	{"footprint": Vector2(12, 10), "stories": 2}, # Library
-	{"footprint": Vector2(11, 11), "stories": 1}, # Nightclub
+	{"footprint": Vector2(20, 16), "stories": 2}, # Mall (anchor)
+	{"footprint": Vector2(16, 13), "stories": 3}, # School
+	{"footprint": Vector2(13, 11), "stories": 2}, # Theater
+	{"footprint": Vector2(8, 6), "stories": 2}, # House
+	{"footprint": Vector2(8, 6), "stories": 1}, # House
+	{"footprint": Vector2(8, 6), "stories": 2}, # House
+	{"footprint": Vector2(8, 8), "stories": 1}, # Corner store
+	{"footprint": Vector2(9, 9), "stories": 2}, # Arcade
+	{"footprint": Vector2(9, 8), "stories": 2}, # Library
+	{"footprint": Vector2(10, 9), "stories": 2}, # Nightclub
 ]
 const LARGE_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(24, 16), "stories": 2}, # Mall (anchor)
@@ -41,7 +46,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 func _ready() -> void:
 	await check("res://maps/arena_small_01.tscn", "small", 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
-	await check("res://maps/arena_medium_01.tscn", "medium", 16.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots")
+	await check("res://maps/arena_medium_01.tscn", "medium", 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", false)
 	await check("res://maps/arena_large_01.tscn", "large", 22.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
