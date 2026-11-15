@@ -12,7 +12,8 @@ var _failed: int = 0
 const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
-## Buildings/Building<i+1>. Index 0 is each arena's anchor (School small, Mall medium/large).
+## Buildings/Building<i+1>. Index 0 is each arena's anchor and its tallest building (School small, Mall medium,
+## Office large), so the tallest roof grows with arena size: 12 m, 16 m, 28 m.
 const SMALL_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(16, 13), "stories": 3}, # School (anchor)
 	{"footprint": Vector2(8, 6), "stories": 2}, # House
@@ -22,7 +23,7 @@ const SMALL_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(8, 6), "stories": 1}, # House
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(20, 16), "stories": 2}, # Mall (anchor)
+	{"footprint": Vector2(20, 16), "stories": 4}, # Mall (anchor)
 	{"footprint": Vector2(16, 13), "stories": 3}, # School
 	{"footprint": Vector2(13, 11), "stories": 2}, # Theater
 	{"footprint": Vector2(8, 6), "stories": 2}, # House
@@ -53,9 +54,9 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
-	await check("res://maps/arena_medium_01.tscn", "medium", 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", false)
-	await check("res://maps/arena_large_01.tscn", "large", 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", false)
+	await check("res://maps/arena_small_01.tscn", "small", 32.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
+	await check("res://maps/arena_medium_01.tscn", "medium", 46.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", false)
+	await check("res://maps/arena_large_01.tscn", "large", 65.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", false)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -66,7 +67,8 @@ func _check(ok: bool, what: String) -> void:
 		_failed += 1
 
 
-## Loads arena_path, instances it, and asserts its contract: an Arena root with min_zone_dist;
+## Loads arena_path, instances it, and asserts its contract: an Arena root with min_zone_dist; a
+## Floor CSGCylinder3D of radius floor_radius (the plan's per-size radius: 32 / 46 / 65 m);
 ## TagSpots/TeamZones/Spawns each holding exactly spots/zones/spawns Marker3D children; every
 ## marker with floor within 1 m below it and outside every Cover block's footprint; and a
 ## TagSpawns built from the arena's own markers and tuning picking a round whose two zones are
@@ -74,7 +76,7 @@ func _check(ok: bool, what: String) -> void:
 ## {"footprint": Vector2(x, z), "stories": int}, entry i = Buildings/Building<i+1>), also the
 ## city contract (_check_city): every building's recipe, stairs, the park, the anchor
 ## (buildings[anchor_index]) near a TagSpots marker, and one rooftop_group marker on its roof.
-func check(arena_path: String, size_name: String, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false, buildings: Array[Dictionary] = [], anchor_index: int = 0, rooftop_group: String = "", expect_park: bool = true) -> void:
+func check(arena_path: String, size_name: String, floor_radius: float, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false, buildings: Array[Dictionary] = [], anchor_index: int = 0, rooftop_group: String = "", expect_park: bool = true) -> void:
 	var packed: PackedScene = load(arena_path) as PackedScene
 	_check(packed != null, "%s: %s loads" % [size_name, arena_path])
 	if packed == null:
@@ -89,6 +91,8 @@ func check(arena_path: String, size_name: String, min_zone_dist: float, spots: i
 	await get_tree().physics_frame
 	var a: Arena = arena as Arena
 	_check(is_equal_approx(a.min_zone_dist, min_zone_dist), "%s: min_zone_dist == %.1f (%.1f)" % [size_name, min_zone_dist, a.min_zone_dist])
+	var floor_cyl: CSGCylinder3D = arena.get_node_or_null(^"Floor") as CSGCylinder3D
+	_check(floor_cyl != null and is_equal_approx(floor_cyl.radius, floor_radius), "%s: Floor radius == %.1f (%s)" % [size_name, floor_radius, str(floor_cyl.radius) if floor_cyl != null else "no Floor CSGCylinder3D"])
 
 	var cover_boxes: Array[CSGBox3D] = []
 	var cover: Node = arena.get_node_or_null(^"Cover")
@@ -311,9 +315,10 @@ func _check_light(arena: Node, size_name: String) -> void:
 ## Players can't leave over the Boundary ring: something on Motor.L_SKY is above the floor's
 ## middle (a ceiling, at most SKY_MAX_HEIGHT up) and round it at every height a player can reach
 ## (rays out from the middle, at SKY_PROBE_HEIGHTS, stop within the Boundary's outer radius + 2 m).
-## 70m clears the large arena's sky barrier (tallest-building-28m + 41m = 69m ceiling), the
-## tallest of the three arenas' barriers; small/medium stay well under this probe distance.
-const SKY_MAX_HEIGHT: float = 70.0
+## A ray search distance, not a height assertion: 100 m clears every arena's ceiling (small 53,
+## medium 57, large 69 = tallest roof + 41 m) with room for future stories, so a taller building
+## fails the real geometry checks rather than a misleading "no ceiling found".
+const SKY_MAX_HEIGHT: float = 100.0
 const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]
 const SKY_PROBE_DIRS: int = 16
 
@@ -401,6 +406,10 @@ const HEIGHT_TOL: float = 0.05
 const SIZE_TOL: float = 0.05
 ## A ramp's low/high end must meet its floor heights within this.
 const STAIRS_END_TOL: float = 0.5
+## Steepest walkable ramp: player.gd keeps CharacterBody3D's default 45 deg floor_max_angle, and
+## a steeper ramp counts as a wall the motor slides the player back down. Every flight is built
+## at atan(0.8) = 38.66 deg (4.15 m rise over a 5.1875 m run), so 40 leaves margin under 45.
+const STAIRS_MAX_SLOPE_DEG: float = 40.0
 ## Fractions along each ramp (low end -> high end) that must have floor within 1 m below.
 const STAIRS_SAMPLES: Array[float] = [0.1, 0.5, 0.9]
 const ANCHOR_ANGLE_TOL_DEG: float = 5.0
@@ -498,9 +507,10 @@ func _check_collision(shape: CSGShape3D, layer: int, what: String) -> void:
 ## For each roster entry i: Buildings/Building<i+1> with the recipe's Shell (CSGBox3D, layer 2,
 ## footprint either way round, total_height tall, standing on y=0, bounding circle inside the
 ## Floor), Roof (CSGBox3D, layer 1 L_FLOOR, y = total_height, with a StairwellRoof hole) and
-## Floor2..Floor<stories> (CSGBox3D, layer 1 L_FLOOR, y = (k-1)*4) and no Floor<stories+1>; Buildings holds no extra Building<N>; no two
-## bounding circles overlap (Review Focus 1, 2). Returns the Building<N> nodes in roster order,
-## null where one is missing.
+## Floor2..Floor<stories> (CSGBox3D, layer 1 L_FLOOR, y = (k-1)*4) and no Floor<stories+1>;
+## Buildings holds no extra Building<N> (Review Focus 1). Pairwise overlap is
+## _check_buildings_dont_overlap's job. Returns the Building<N> nodes in roster order, null where
+## one is missing.
 func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: String) -> Array[Node]:
 	var out: Array[Node] = []
 	out.resize(buildings.size())
@@ -553,24 +563,13 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 			var want: float = (k - 1) * STORY_HEIGHT
 			_check(absf(slab.global_position.y - want) <= HEIGHT_TOL, "%s Floor%d at y == %.1f (%.2f)" % [tag, k, want, slab.global_position.y])
 		_check(b.get_node_or_null(NodePath("Floor%d" % (stories + 1))) == null, "%s has no Floor%d" % [tag, stories + 1])
-	for i: int in out.size():
-		for j: int in range(i + 1, out.size()):
-			if out[i] == null or out[j] == null:
-				continue
-			var ci: Vector3 = _building_circle(out[i])
-			var cj: Vector3 = _building_circle(out[j])
-			if ci.z < 0.0 or cj.z < 0.0:
-				continue
-			var d: float = Vector2(ci.x, ci.y).distance_to(Vector2(cj.x, cj.y))
-			_check(d >= ci.z + cj.z, "%s: Building%d and Building%d bounding circles don't overlap (%.1f >= %.1f)" % [size_name, i + 1, j + 1, d, ci.z + cj.z])
 	return out
 
 
 ## Shared by every arena (Review Focus 2): for every pair of Buildings/Building<N> nodes, their
 ## bounding-circle centers (_building_circle) are at least the sum of their bounding radii apart.
-## _check_buildings already runs this for the roster's own entries; this walks every Building<N>
-## actually present under Buildings, so it stays correct for any roster size/order a later task
-## builds (medium, large) without depending on this task's SMALL_ROSTER.
+## It walks every Building<N> actually present under Buildings, so it stays correct for any roster
+## size/order without depending on SMALL_ROSTER/MEDIUM_ROSTER/LARGE_ROSTER.
 func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group == null:
@@ -608,6 +607,10 @@ func _check_stairs_reachable(building_node: Node, stories: int, size_name: Strin
 		var lower_y: float = (f - 1) * STORY_HEIGHT
 		var upper_y: float = f * STORY_HEIGHT
 		var ends: Array[Vector3] = _ramp_ends(stairs)
+		# The walking surface is whichever local y face points up (as _ramp_ends picks it).
+		var up_n: Vector3 = stairs.global_transform.basis.y.normalized()
+		var slope_deg: float = rad_to_deg(acos(clampf(absf(up_n.y), 0.0, 1.0)))
+		_check(slope_deg <= STAIRS_MAX_SLOPE_DEG, "%s is walkable: slope %.1f deg <= %.1f (CharacterBody3D floor_max_angle is 45)" % [tag, slope_deg, STAIRS_MAX_SLOPE_DEG])
 		_check(absf(ends[0].y - lower_y) <= STAIRS_END_TOL, "%s low end meets y=%.1f (%.2f)" % [tag, lower_y, ends[0].y])
 		_check(absf(ends[1].y - upper_y) <= STAIRS_END_TOL, "%s high end meets y=%.1f (%.2f)" % [tag, upper_y, ends[1].y])
 		for t: float in STAIRS_SAMPLES:
@@ -627,7 +630,9 @@ func _check_stairs_reachable(building_node: Node, stories: int, size_name: Strin
 ## building). So straight ahead of the hatch, at waist height above the roof (ROOF_GUARD_UP), an
 ## L_WALL guard (the Parapet) stops a ray within ROOF_GUARD_REACH of the ramp's high end, and the
 ## roof is still underfoot just short of it (the guard is on the roof, not past its edge).
-const ROOF_GUARD_UP: float = 0.6
+## Measured from the top flight's high end, which is flush with the roof's top face (roof y +
+## 0.15): 0.35 m up is mid-height on the 0.5 m Parapet that sits on that face.
+const ROOF_GUARD_UP: float = 0.35
 const ROOF_GUARD_REACH: float = 2.0
 
 
@@ -635,7 +640,7 @@ func _check_roof_exit_guarded(space: PhysicsDirectSpaceState3D, building_node: N
 	var d: Vector3 = Vector3(ends[1].x - ends[0].x, 0, ends[1].z - ends[0].z).normalized()
 	var from: Vector3 = ends[1] + Vector3(0, ROOF_GUARD_UP, 0)
 	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * ROOF_GUARD_REACH, Motor.L_WALL))
-	_check(not hit.is_empty(), "%s: a wall-layer guard ahead of the roof hatch within %.1f m at roof + %.1f m (hit: %s)" % [tag, ROOF_GUARD_REACH, ROOF_GUARD_UP, _hit_name(hit)])
+	_check(not hit.is_empty(), "%s: a wall-layer guard ahead of the roof hatch within %.1f m at roof + %.2f m (hit: %s)" % [tag, ROOF_GUARD_REACH, ROOF_GUARD_UP, _hit_name(hit)])
 	if hit.is_empty():
 		return
 	var short: Vector3 = (hit["position"] as Vector3) - d * 0.3
