@@ -1,13 +1,15 @@
 extends Node
 ## Street prop kit: every res://props/street/<name>.tscn loads, solid props carry exactly one
-## StaticBody3D on layer L_WALL / mask 0, clutter has no collision, the model sits on y=0 and is
-## centred in XZ, sizes match the brief, and TrafficSignal cycles its lamps.
+## StaticBody3D on layer L_WALL / mask 0 with real collision shapes, clutter has no collision,
+## the model sits on y=0 and is centred in XZ, sizes match the brief, and TrafficSignal steps
+## green -> amber -> red -> green on its lamps.
 ##   godot --headless --path . res://tests/headless/street_props_check.tscn
 
 const DIR: String = "res://props/street/"
 
-## name -> {solid, size (W x H x D, metres, X/Y/Z), centred (check XZ centring of meshes)}
-## Sizes are the brief's rough sizes; the street sign and shrub are our own.
+## name -> {solid, size (W x H x D, metres, X/Y/Z), pole_origin (optional)}
+## pole_origin: the prop is placed by its pole, so the pole collision is centred, not the arm.
+## Sizes are the brief's rough sizes; the street sign, shrub and tree height are our own.
 const PROPS: Dictionary = {
 	"car_a": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"car_b": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
@@ -62,6 +64,20 @@ func _bodies(n: Node, out: Array[CollisionObject3D]) -> void:
 		_bodies(c, out)
 
 
+## Union of the body's shape bounds in world space; shapes_found counts non-null shapes.
+func _collision_aabb(body: CollisionObject3D) -> Dictionary:
+	var box: AABB = AABB()
+	var found: int = 0
+	for s: Node in body.get_children():
+		var cs: CollisionShape3D = s as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		var b: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+		box = b if found == 0 else box.merge(b)
+		found += 1
+	return {"aabb": box, "shapes": found}
+
+
 func _check_prop(pname: String, spec: Dictionary) -> void:
 	var path: String = DIR + pname + ".tscn"
 	if not ResourceLoader.exists(path):
@@ -73,11 +89,14 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 
 	var bodies: Array[CollisionObject3D] = []
 	_bodies(root, bodies)
+	var col: Dictionary = {"aabb": AABB(), "shapes": 0}
 	if spec["solid"]:
 		_check(bodies.size() == 1 and bodies[0] is StaticBody3D, "%s: exactly one StaticBody3D (%d)" % [pname, bodies.size()])
 		if bodies.size() == 1:
 			_check(bodies[0].collision_layer == Motor.L_WALL, "%s: layer == L_WALL (%d)" % [pname, bodies[0].collision_layer])
 			_check(bodies[0].collision_mask == 0, "%s: mask == 0 (%d)" % [pname, bodies[0].collision_mask])
+			col = _collision_aabb(bodies[0])
+			_check(int(col["shapes"]) >= 1, "%s: body has a CollisionShape3D with a shape (%d)" % [pname, int(col["shapes"])])
 	else:
 		_check(bodies.is_empty(), "%s: no collision object (%d)" % [pname, bodies.size()])
 
@@ -97,48 +116,78 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 	var c: Vector3 = box.get_center()
 	if spec.get("pole_origin", false):
 		# Centred on the pole: the collision body (the pole) is centred, the arm is not.
-		var bb: AABB = AABB()
-		for s: Node in bodies[0].get_children():
-			if s is CollisionShape3D and (s as CollisionShape3D).shape != null:
-				var cs: CollisionShape3D = s as CollisionShape3D
-				bb = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
-		_check(absf(bb.get_center().x) <= 0.05 and absf(bb.get_center().z) <= 0.05, "%s: pole centred on origin (%s)" % [pname, bb.get_center()])
+		var ok: bool = int(col["shapes"]) >= 1
+		_check(ok, "%s: pole collision exists to centre-check" % pname)
+		if ok:
+			var cc: Vector3 = (col["aabb"] as AABB).get_center()
+			_check(absf(cc.x) <= 0.05 and absf(cc.z) <= 0.05, "%s: pole centred on origin (%s)" % [pname, cc])
 	else:
 		_check(absf(c.x) <= 0.05 and absf(c.z) <= 0.05, "%s: centred in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
 	var want: Vector3 = spec["size"]
 	for i: int in 3:
 		var tol: float = maxf(want[i] * 0.3, 0.15)
 		_check(absf(box.size[i] - want[i]) <= tol, "%s: size axis %d %.2f vs %.2f" % [pname, i, box.size[i], want[i]])
+
+	if spec["solid"] and int(col["shapes"]) >= 1:
+		var cb: AABB = col["aabb"]
+		_check(box.grow(0.1).encloses(cb), "%s: collision sits inside the visual bounds (%s vs %s)" % [pname, cb, box])
+		if pname.begins_with("car_"):
+			for i: int in 3:
+				_check(cb.size[i] >= box.size[i] * 0.5, "%s: collision axis %d not tiny vs visual (%.2f vs %.2f)" % [pname, i, cb.size[i], box.size[i]])
+		if pname == "tree":
+			_check(cb.size.x <= 1.0 and cb.size.z <= 1.0, "tree: collision is trunk-only (%.2f x %.2f)" % [cb.size.x, cb.size.z])
 	root.queue_free()
 
 
-func _lamp_on(sig: Node, lamp: String) -> bool:
-	var mi: MeshInstance3D = sig.find_child(lamp, true, false) as MeshInstance3D
-	if mi == null:
-		return false
-	var mat: BaseMaterial3D = mi.get_active_material(0) as BaseMaterial3D
-	return mat != null and mat.emission_enabled and mat.emission_energy_multiplier > 0.5
+## Which of [green, amber, red] have emission on.
+func _lit(sig: Node) -> Array[bool]:
+	var out: Array[bool] = []
+	for lamp: String in ["LampGreen", "LampAmber", "LampRed"]:
+		var mi: MeshInstance3D = sig.find_child(lamp, true, false) as MeshInstance3D
+		var mat: BaseMaterial3D = null if mi == null else mi.get_active_material(0) as BaseMaterial3D
+		out.append(mat != null and mat.emission_enabled and mat.emission_energy_multiplier > 0.5)
+	return out
+
+
+func _expect_phase(sig: TrafficSignal, phase: TrafficSignal.Phase, label: String) -> void:
+	var want: Array[bool] = [false, false, false]
+	want[phase] = true
+	_check(sig.current_phase() == phase, "traffic_signal %s: phase is %d (got %d)" % [label, phase, sig.current_phase()])
+	_check(_lit(sig) == want, "traffic_signal %s: only lamp %d lit (%s)" % [label, phase, _lit(sig)])
+
+
+func _make_signal(offset: float) -> TrafficSignal:
+	var sig: TrafficSignal = (load(DIR + "traffic_signal.tscn") as PackedScene).instantiate() as TrafficSignal
+	if sig == null:
+		return null
+	sig.cycle_s = 3.0  # green 0.0-1.5 s, amber 1.5-1.95 s, red 1.95-3.0 s (slow: tolerant of frame hitches)
+	sig.phase_offset = offset
+	add_child(sig)
+	return sig
 
 
 func _check_signal() -> void:
-	var path: String = DIR + "traffic_signal.tscn"
-	if not ResourceLoader.exists(path):
+	if not ResourceLoader.exists(DIR + "traffic_signal.tscn"):
 		_check(false, "traffic_signal: scene exists for cycle check")
 		return
-	var sig: TrafficSignal = (load(path) as PackedScene).instantiate() as TrafficSignal
-	_check(sig != null, "traffic_signal: root is a TrafficSignal")
-	if sig == null:
-		return
-	sig.cycle_s = 0.9
-	sig.phase_offset = 0.0
-	add_child(sig)
+	_check(_make_signal(0.0) != null, "traffic_signal: root is a TrafficSignal")
+	# Phase offsets start deterministically in each phase.
+	for child: Node in get_children():
+		if child is TrafficSignal:
+			child.queue_free()
 	await get_tree().process_frame
-	_check(_lamp_on(sig, "LampGreen") and not _lamp_on(sig, "LampRed"), "traffic_signal: starts green")
-	var start_phase: int = sig.current_phase()
-	await get_tree().create_timer(0.55).timeout  # past the green share (0.45 s)
-	_check(sig.current_phase() != start_phase, "traffic_signal: phase changed after green share")
-	await get_tree().create_timer(0.6).timeout
-	var seen_red: bool = _lamp_on(sig, "LampRed")
-	await get_tree().create_timer(0.9).timeout
-	_check(seen_red or _lamp_on(sig, "LampRed") or sig.current_phase() == TrafficSignal.Phase.GREEN, "traffic_signal: keeps cycling")
-	sig.queue_free()
+	var g: TrafficSignal = _make_signal(0.2)
+	var a: TrafficSignal = _make_signal(1.6)
+	var r: TrafficSignal = _make_signal(2.2)
+	await get_tree().process_frame
+	_expect_phase(g, TrafficSignal.Phase.GREEN, "offset 0.2")
+	_expect_phase(a, TrafficSignal.Phase.AMBER, "offset 1.6")
+	_expect_phase(r, TrafficSignal.Phase.RED, "offset 2.2")
+	g.queue_free()
+	r.queue_free()
+	# Amber signal (0.35 s left, then red for 1.05 s): red at t=0.7, wrapped back to green at t=2.0.
+	await get_tree().create_timer(0.7).timeout
+	_expect_phase(a, TrafficSignal.Phase.RED, "after amber")
+	await get_tree().create_timer(1.3).timeout
+	_expect_phase(a, TrafficSignal.Phase.GREEN, "wrapped to green")
+	a.queue_free()
