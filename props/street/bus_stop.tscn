@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://cag7h0g5js54d"]
+
+[ext_resource type="PackedScene" uid="uid://13qban3m4xgs" path="res://assets/models/street/bus_stop.glb" id="1_mk4ta"]
+
+[node name="bus_stop" type="Node3D" unique_id=107464074]
+
+[node name="Model" parent="." unique_id=962639302 instance=ExtResource("1_mk4ta")]

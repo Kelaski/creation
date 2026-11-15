@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://ccqgku4jfbivi"]
+
+[ext_resource type="PackedScene" uid="uid://bdpwkoggh5xbe" path="res://assets/models/street/news_box.glb" id="1_blck3"]
+
+[node name="news_box" type="Node3D" unique_id=1018454714]
+
+[node name="Model" parent="." unique_id=1587650275 instance=ExtResource("1_blck3")]

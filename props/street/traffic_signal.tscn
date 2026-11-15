@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bqlhbn5galj1p"]
+
+[ext_resource type="Script" uid="uid://dgd2qu0m65fw6" path="res://props/street/traffic_signal.gd" id="1_eq3v1"]
+[ext_resource type="PackedScene" uid="uid://0wosikl146k8" path="res://assets/models/street/traffic_signal.glb" id="2_i2dpm"]
+
+[node name="traffic_signal" type="Node3D" unique_id=310997138]
+script = ExtResource("1_eq3v1")
+
+[node name="Model" parent="." unique_id=1361535994 instance=ExtResource("2_i2dpm")]

@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://dpvm5h0bhbgn1"]
+
+[ext_resource type="PackedScene" uid="uid://1ele03xpx84d" path="res://assets/models/street/trash_can.glb" id="1_8tihq"]
+
+[node name="trash_can" type="Node3D" unique_id=857148335]
+
+[node name="Model" parent="." unique_id=1055290569 instance=ExtResource("1_8tihq")]

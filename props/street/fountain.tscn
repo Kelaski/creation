@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://dvk4ggnlyst2f"]
+
+[ext_resource type="PackedScene" uid="uid://hvy30fn630ys" path="res://assets/models/street/fountain.glb" id="1_nm133"]
+
+[node name="fountain" type="Node3D" unique_id=647054241]
+
+[node name="Model" parent="." unique_id=900969387 instance=ExtResource("1_nm133")]

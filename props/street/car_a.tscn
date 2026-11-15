@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://crdsv113r76"]
+
+[ext_resource type="PackedScene" uid="uid://chuh6oxuqbkij" path="res://assets/models/street/car_a.glb" id="1_txdde"]
+
+[node name="car_a" type="Node3D" unique_id=632578073]
+
+[node name="Model" parent="." unique_id=587193779 instance=ExtResource("1_txdde")]

@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://c7j23qsl67e3x"]
+
+[ext_resource type="PackedScene" uid="uid://cibxivbceqm1f" path="res://assets/models/street/hydrant.glb" id="1_l3itv"]
+
+[node name="hydrant" type="Node3D" unique_id=1195414123]
+
+[node name="Model" parent="." unique_id=1459608340 instance=ExtResource("1_l3itv")]

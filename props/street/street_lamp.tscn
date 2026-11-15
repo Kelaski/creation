@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://dkrn26dq220ya"]
+
+[ext_resource type="PackedScene" uid="uid://btn3yw0d0eneg" path="res://assets/models/street/street_lamp.glb" id="1_qawhs"]
+
+[node name="street_lamp" type="Node3D" unique_id=1395123629]
+
+[node name="Model" parent="." unique_id=1967235332 instance=ExtResource("1_qawhs")]

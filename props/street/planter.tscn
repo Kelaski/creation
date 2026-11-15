@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://by8in8jw5mruc"]
+
+[ext_resource type="PackedScene" uid="uid://d2b3njhke34e7" path="res://assets/models/street/planter.glb" id="1_o072o"]
+
+[node name="planter" type="Node3D" unique_id=346988635]
+
+[node name="Model" parent="." unique_id=93027724 instance=ExtResource("1_o072o")]

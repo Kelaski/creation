@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://pxsfrrqlgsfq"]
+
+[ext_resource type="PackedScene" uid="uid://chm1fipnd61nv" path="res://assets/models/street/shrub.glb" id="1_pdplf"]
+
+[node name="shrub" type="Node3D" unique_id=1634247840]
+
+[node name="Model" parent="." unique_id=1810792339 instance=ExtResource("1_pdplf")]

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bmlj3ln81jffx"]
+
+[ext_resource type="Script" uid="uid://bo2024fp6bcp3" path="res://tests/headless/street_props_check.gd" id="1_qeilf"]
+
+[node name="StreetPropsCheck" type="Node" unique_id=1302250126]
+script = ExtResource("1_qeilf")

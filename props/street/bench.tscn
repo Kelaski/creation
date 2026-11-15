@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://kdkoys4mrjrd"]
+
+[ext_resource type="PackedScene" uid="uid://c2t7trfo1vv6k" path="res://assets/models/street/bench.glb" id="1_5dyth"]
+
+[node name="bench" type="Node3D" unique_id=558174329]
+
+[node name="Model" parent="." unique_id=362223028 instance=ExtResource("1_5dyth")]
