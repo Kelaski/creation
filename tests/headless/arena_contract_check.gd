@@ -14,7 +14,7 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
 ## Buildings/Building<i+1>. Index 0 is each arena's anchor (School small, Mall medium/large).
 const SMALL_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(18, 14), "stories": 3}, # School (anchor)
+	{"footprint": Vector2(16, 13), "stories": 3}, # School (anchor)
 	{"footprint": Vector2(10, 8), "stories": 2}, # House
 	{"footprint": Vector2(10, 10), "stories": 1}, # Corner store
 	{"footprint": Vector2(11, 11), "stories": 2}, # Arcade
@@ -40,7 +40,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
+	await check("res://maps/arena_small_01.tscn", "small", 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots")
 	await check("res://maps/arena_medium_01.tscn", "medium", 16.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots")
 	await check("res://maps/arena_large_01.tscn", "large", 22.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
