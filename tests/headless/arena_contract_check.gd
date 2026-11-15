@@ -54,7 +54,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 32.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true)
+	await check("res://maps/arena_small_01.tscn", "small", 36.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true)
 	await check("res://maps/arena_medium_01.tscn", "medium", 46.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true)
 	await check("res://maps/arena_large_01.tscn", "large", 65.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
@@ -181,8 +181,10 @@ func _check_every_marker_played(arena: Node, tag_spots: Array[Vector3], team_zon
 ## Asserts every Cover block is a real wall: use_collision on, collision_layer 2 (the walls layer),
 ## and an explicit size with x/z in [2, 6] m and y in [2, 4] m. Godot defaults (size 1x1x1,
 ## layer 1, no collision) fail this, so an unset property cannot pass silently.
+## 0 Cover blocks is now the expected, correct state for every arena (2026-11-15 decision: the
+## city's buildings are the only cover, no separate Cover prop layer) -- this is a no-op then, and
+## the per-box checks below still apply whenever a future arena keeps some.
 func _check_cover_props(cover_boxes: Array[CSGBox3D], size_name: String) -> void:
-	_check(cover_boxes.size() > 0, "%s: has Cover blocks (%d)" % [size_name, cover_boxes.size()])
 	for box: CSGBox3D in cover_boxes:
 		_check(box.use_collision, "%s: Cover %s has use_collision on" % [size_name, box.name])
 		_check(box.collision_layer == 2, "%s: Cover %s collision_layer == 2 (%d)" % [size_name, box.name, box.collision_layer])
