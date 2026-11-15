@@ -273,3 +273,68 @@ Expected: TEST PASS everywhere, reviewer verdict Approved.
 - [ ] **Step 5: Update `docs/notes/2026-combat-feel-check.md`** with a short "TagRush-scale
   rebuild feel check" section (what changed, anything still open) and commit everything from the
   fix wave together.
+
+---
+
+## Addendum: Tasks 5-8 (added after Task 4's whole-branch review)
+
+Task 4's review found that every arena's buildings had been quietly shrunk close to their
+pre-rescale sizes, because the inherited bounding-circle overlap check can't fit the plan's
+TagRush-sized footprints into these arenas (circles need far more clearance area than rectangles
+do) — and that all three arenas dropped their Park as a symptom of the same squeeze. The user
+chose to rework the check rather than accept the shrunk sizes, so the real "match TagRush's
+scale" goal is still open. This also absorbs the independent bugs Task 4 found (stairs too
+steep, medium's radius never actually changed, medium's anchor not tallest, floating parapets, a
+duplicate check) via a separate bundled fix wave dispatched immediately, in parallel with writing
+this addendum, since those are independent of the rectangle-gap rework.
+
+### Task 5: Rectangle-gap overlap check + small arena at true scale
+
+**Files:**
+- Modify: `tests/headless/arena_contract_check.gd` (replace bounding-circle overlap/clearance
+  logic with a rectangle-gap check — reuse `_footprint_corners`/`_rect_gap` if they already exist
+  in this file per the final review's reference, otherwise write them: minimum gap between any
+  two rotated footprint rectangles, including building-vs-building, building-vs-Park, and
+  building-vs-marker)
+- Modify: `maps/arena_small_01.tscn` (rebuild all 6 buildings at the plan's original Global
+  Constraints footprint targets: School ~22×18 2-4 floors, House ~12×10 1-2 floors ×2, Corner
+  store ~12×12 1 floor, Arcade ~14×14 1-3 floors, Library ~16×14 1-3 floors; restore a real Park)
+- Modify: `tests/headless/arena_contract_check.gd`'s `SMALL_ROSTER` and small `check(...)` call
+
+**Interfaces:**
+- Produces: the rectangle-gap check function(s), reused by Tasks 6 and 7 exactly as
+  `_check_buildings_dont_overlap` was reused across Tasks 1-3.
+- Consumes: the existing per-building CSG recipe and construction dimensions (unchanged from
+  Tasks 1-3's fix wave), the existing marker/cover/sky-barrier conventions.
+
+- [ ] **Step 1: Read `arena_small_01.tscn` and `arena_contract_check.gd`'s current overlap
+  logic**, and the already-approved `arena_medium_01.tscn`/`arena_large_01.tscn` for the
+  established recipe.
+- [ ] **Step 2: Write/extend the rectangle-gap check** with a minimum walkable alley width (pick
+  a concrete value, e.g. 2.5-3m, consistent with this project's player capsule and the plan's
+  "loose street-like rows" framing) between any two footprints.
+- [ ] **Step 3: Rebuild the small arena's 6 buildings** at the real target sizes above, using the
+  "not a ring" density lesson from Tasks 1-3 (distinct radii bands from the start, not a single
+  band) and the rectangle-gap check to verify spacing instead of circles.
+- [ ] **Step 4: Restore a real Park** sized to whatever space is left once buildings use their
+  real footprints.
+- [ ] **Step 5: Update `SMALL_ROSTER` and the small `check(...)` call** (`expect_park=true`,
+  recomputed `min_zone_dist` if needed).
+- [ ] **Step 6: Run the full headless suite and the small net check.** Expected: TEST PASS.
+- [ ] **Step 7: Commit.**
+
+### Task 6: Medium arena at true scale (same rework, applied to `arena_medium_01.tscn`)
+
+Same shape as Task 5: rebuild at the plan's real footprint targets using the rectangle-gap check
+from Task 5, restore Park, update `MEDIUM_ROSTER`/call-site, run medium's net check + full suite,
+commit.
+
+### Task 7: Large arena at true scale (same rework, applied to `arena_large_01.tscn`)
+
+Same shape, at the plan's real large-arena footprint targets (15-16 buildings), restore Park, run
+large's net check + full suite, commit.
+
+### Task 8: Second whole-branch review and fix wave
+
+Scoped to Tasks 5-7's diff. One reviewer, one bundled fix wave if needed, one scoped re-review,
+then finish per `superpowers:finishing-a-development-branch`.
