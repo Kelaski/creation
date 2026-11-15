@@ -386,8 +386,9 @@ func _material_path(shape: CSGShape3D) -> String:
 	return m.resource_path if m != null else ""
 
 
-## Each spawn and the one opposite it on the ring (index + half the count; the host's spawn 0 and
-## the next player's farthest pick) have no clear line between them at eye height.
+## Each spawn and the one opposite it by index (index + half the count) have no clear line between
+## them at eye height. Index order is not how Combat.find_spawn picks, so
+## _check_farthest_spawns_blocked checks the pairs a real match actually opens with.
 func _check_opposite_spawns_blocked(arena: Node, spawn_points: Array[Vector3], size_name: String) -> void:
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var half: int = floori(spawn_points.size() / 2.0)
@@ -395,6 +396,32 @@ func _check_opposite_spawns_blocked(arena: Node, spawn_points: Array[Vector3], s
 		var eye: Vector3 = Vector3(0, TagSpawns.EYE_HEIGHT, 0)
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(spawn_points[i] + eye, spawn_points[i + half] + eye, Combat.MASK_WALLS)
 		_check(not space.intersect_ray(q).is_empty(), "%s: spawns %d and %d have cover between them" % [size_name, i, i + half])
+	_check_farthest_spawns_blocked(arena, spawn_points, size_name)
+
+
+## Spawns this close (m) to the farthest one also count as the pick: the host may have drifted a
+## little from its spawn before the next player joins, which can swap near-tied spawns.
+const FARTHEST_SPAWN_SLACK: float = 3.0
+
+
+## The pairs a match really opens with have no clear line between them at eye height. With one
+## living enemy standing on spawn i (the host on spawn 0 when the next player joins, or anyone who
+## respawned there), Combat.find_spawn puts the new player on the spawn farthest from it. For every
+## i, that spawn and every spawn within FARTHEST_SPAWN_SLACK of its distance must be blocked from i.
+func _check_farthest_spawns_blocked(arena: Node, spawn_points: Array[Vector3], size_name: String) -> void:
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var eye: Vector3 = Vector3(0, TagSpawns.EYE_HEIGHT, 0)
+	for i: int in spawn_points.size():
+		var far: float = -1.0
+		for j: int in spawn_points.size():
+			if j != i:
+				far = maxf(far, spawn_points[i].distance_to(spawn_points[j]))
+		for j: int in spawn_points.size():
+			var d: float = spawn_points[i].distance_to(spawn_points[j])
+			if j == i or d < far - FARTHEST_SPAWN_SLACK:
+				continue
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(spawn_points[i] + eye, spawn_points[j] + eye, Combat.MASK_WALLS)
+			_check(not space.intersect_ray(q).is_empty(), "%s: a player on spawn %d and the one find_spawn sends to spawn %d (%.1f m, farthest %.1f) have cover between them" % [size_name, i, j, d, far])
 
 
 # --- City buildings (docs/superpowers/plans/2026-11-13-city-buildings.md) -----------------------
