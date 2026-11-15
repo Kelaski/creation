@@ -14,9 +14,12 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
 ## Buildings/Building<i+1>. Index 0 is each arena's anchor (School small, Mall medium/large).
 const SMALL_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(14, 10), "stories": 2}, # School (anchor)
-	{"footprint": Vector2(9, 9), "stories": 1}, # Corner store
-	{"footprint": Vector2(10, 8), "stories": 1}, # Arcade
+	{"footprint": Vector2(18, 14), "stories": 3}, # School (anchor)
+	{"footprint": Vector2(10, 8), "stories": 2}, # House
+	{"footprint": Vector2(10, 10), "stories": 1}, # Corner store
+	{"footprint": Vector2(11, 11), "stories": 2}, # Arcade
+	{"footprint": Vector2(13, 11), "stories": 2}, # Library
+	{"footprint": Vector2(10, 8), "stories": 1}, # House
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(20, 14), "stories": 1}, # Mall (anchor)
@@ -37,7 +40,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 10.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots")
+	await check("res://maps/arena_small_01.tscn", "small", 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
 	await check("res://maps/arena_medium_01.tscn", "medium", 16.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots")
 	await check("res://maps/arena_large_01.tscn", "large", 22.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
@@ -405,6 +408,7 @@ func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictio
 			_check_stairs_reachable(nodes[i], int(buildings[i]["stories"]), size_name)
 	if expect_park:
 		_check_park(arena, size_name)
+	_check_buildings_dont_overlap(arena, size_name)
 	_check_anchor_near_tagspot(nodes, anchor_index, tag_spots, size_name)
 	var anchor: Node = nodes[anchor_index] if anchor_index >= 0 and anchor_index < nodes.size() else null
 	_check_rooftop_marker(arena, rooftop_group, anchor, size_name)
@@ -545,6 +549,29 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 			var d: float = Vector2(ci.x, ci.y).distance_to(Vector2(cj.x, cj.y))
 			_check(d >= ci.z + cj.z, "%s: Building%d and Building%d bounding circles don't overlap (%.1f >= %.1f)" % [size_name, i + 1, j + 1, d, ci.z + cj.z])
 	return out
+
+
+## Shared by every arena (Review Focus 2): for every pair of Buildings/Building<N> nodes, their
+## bounding-circle centers (_building_circle) are at least the sum of their bounding radii apart.
+## _check_buildings already runs this for the roster's own entries; this walks every Building<N>
+## actually present under Buildings, so it stays correct for any roster size/order a later task
+## builds (medium, large) without depending on this task's SMALL_ROSTER.
+func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	var nodes: Array[Node] = []
+	for c: Node in group.get_children():
+		if String(c.name).begins_with("Building"):
+			nodes.append(c)
+	for i: int in nodes.size():
+		for j: int in range(i + 1, nodes.size()):
+			var ci: Vector3 = _building_circle(nodes[i])
+			var cj: Vector3 = _building_circle(nodes[j])
+			if ci.z < 0.0 or cj.z < 0.0:
+				continue
+			var d: float = Vector2(ci.x, ci.y).distance_to(Vector2(cj.x, cj.y))
+			_check(d >= ci.z + cj.z, "%s: %s and %s bounding circles don't overlap (%.1f >= %.1f)" % [size_name, nodes[i].name, nodes[j].name, d, ci.z + cj.z])
 
 
 ## Review Focus 3. Flight f (1..stories) is Stairs<f>, from y=(f-1)*4 up to Floor<f+1> or, for the
