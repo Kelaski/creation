@@ -278,3 +278,45 @@ The section above ("City buildings feel check, 2026-11-14") describes geometry f
 
 ## Result
 (Yours to fill in after the playtest.)
+
+## City-only pass (2026-11-15)
+
+Plan `docs/superpowers/plans/2026-11-15-city-only.md`, decision record `docs/decisions/2026-11-15-city-only.md`. This
+is now the live record; the coverage figure in "What changed" above is superseded by the one here.
+
+### What changed
+- **Cover removed** from all three arenas: the `Cover` node and every `Cover*` block are gone. Cover is now the
+  buildings (and the Park) only.
+- **Radii grown to a true TagRush area match**: 32 -> 36 m (small), 46 -> 52 m (medium), 65 -> 73 m (large). Boundary,
+  BoundaryHole and the SkyBarrier ring were scaled with each Floor. Buildings, Park and markers stayed where they were.
+- **Building coverage at the new radii** (sum of each roster's real Shell footprints / the Floor's area):
+  - small: 1200 m² / 4071.5 m² (r 36) = **29.5%** (was 37.3% at r 32)
+  - medium: 2941 m² / 8494.9 m² (r 52) = **34.6%** (was 44.2% at r 46)
+  - large: 5550 m² / 16741.5 m² (r 73) = **33.2%** (was 41.8% at r 65)
+- **One building moved, and only one:** large `Building8` went 3 m south (z 23 -> 20). It blocks the real
+  Spawn0 <-> Spawn45 opening sightline, which the deleted `Cover/CoverI` used to block. This is the sanctioned exception
+  noted in the decision record.
+- **Spawn270 moved to close a sightline the Building8 move opened.** With `CoverF` deleted and Building8 3 m further
+  south, the 26.4 m line Spawn45 (-56, 16) <-> Spawn270 (-45, 40) was clear past Building8's new NW corner (-51, 25).
+  No automated guard checks that pair: it is neither a farthest-pick pair nor an opposite-by-index pair. Spawn270 moved
+  from (-45, 0.05, 40) to (-38, 0.05, 39). The line now crosses Building8's west face at z ~22.4, 2.6 m inside the NW
+  corner. Eye-height rays offset up to 1.0 m either side of it are all blocked, the same margin or better than the
+  pre-plan scene had. Spawn270 is 2.5 m from Building5. Every other Spawn270 pair is still fully blocked.
+- **`match_flow_check` was red and is fixed.** Its `TagMatch.min_zone_dist` assertions still expected 10/16/22 m; the
+  arenas have used 12/17/24 m since 2026-11-14. Its stale `CoverA`/`CoverB` comment and `tag_spawns.gd`'s stale 10/16/22
+  comment were fixed too.
+
+### Automated results
+- `arena_contract_check`: `TEST PASS`, 2215 PASS, 0 FAIL. That is one line fewer than before Spawn270 moved: Spawn225's
+  near-tie farthest pick to Spawn270 dropped out of `FARTHEST_SPAWN_SLACK`.
+- `tests/tools/run_headless.sh match_flow_check`: `RESULT: PASS (match_flow_check)`.
+- `run_net_check.sh lobby small|medium|large`: all `RESULT: PASS`.
+
+### Open items to carry forward
+- **Empty perimeter band (not a defect).** Growing the radius with the buildings left in place leaves an open ring of
+  ground round each arena's edge. Area now matches TagRush, but density fell from the dense-city feel the same buildings
+  give at the smaller radius (coverage ~37-44% -> ~30-35%). A future pass could add buildings to fill the band instead
+  of leaving it as open ground.
+- **Large Spawn90 <-> Spawn180 is a clear 30.6 m line.** It is pre-existing: it was already open in the scene before this
+  plan, so Cover never blocked it. It is not a farthest-pick or opposite-by-index pair, so no guard catches it. Worth a
+  look alongside the small/medium `blocked_opposites` gap above.

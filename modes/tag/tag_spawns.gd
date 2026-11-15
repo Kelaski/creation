@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Zones this far apart at least (m), when no per-arena value is given. TagRush's
 ## Level.MIN_SPAWN_DIST is 30 m on its smallest map ("small"; "medium" 50, "large" 60, "classic"
-## 70). Each arena here sets its own (Arena.min_zone_dist, an export on maps/arena.gd: 10/16/22 m
+## 70). Each arena here sets its own (Arena.min_zone_dist, an export on maps/arena.gd: 12/17/24 m
 ## for small/medium/large), which TagMatch passes to _init; this default is only the fallback.
 const DEFAULT_MIN_ZONE_DIST: float = 30.0
 ## Height of an enemy's eyes above their feet (m): TagRush's world.gd _enemy_eyes.

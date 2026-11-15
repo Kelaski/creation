@@ -68,7 +68,7 @@ func _check(ok: bool, what: String) -> void:
 
 
 ## Loads arena_path, instances it, and asserts its contract: an Arena root with min_zone_dist; a
-## Floor CSGCylinder3D of radius floor_radius (the plan's per-size radius: 32 / 46 / 65 m);
+## Floor CSGCylinder3D of radius floor_radius (the plan's per-size radius: 36 / 52 / 73 m);
 ## TagSpots/TeamZones/Spawns each holding exactly spots/zones/spawns Marker3D children; every
 ## marker with floor within 1 m below it and outside every Cover block's footprint; and a
 ## TagSpawns built from the arena's own markers and tuning picking a round whose two zones are

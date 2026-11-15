@@ -23,9 +23,9 @@ func _ready() -> void:
 		get_tree().quit(1))
 	DirAccess.remove_absolute(CFG)
 	_an_unconfigured_map_reads_the_flags()
-	_configured_map("small", 10.0)
-	_configured_map("medium", 16.0)
-	_configured_map("large", 22.0)
+	_configured_map("small", 12.0)
+	_configured_map("medium", 17.0)
+	_configured_map("large", 24.0)
 	_configured_unknown_map_falls_back_to_small()
 	_lobby = Node.new()
 	_lobby.set_script(LOBBY_SCRIPT)
@@ -110,7 +110,7 @@ func _configured_unknown_map_falls_back_to_small() -> void:
 	var roster: Dictionary[int, Dictionary] = {1: _entry("Hosty", "ar", "", "", true)}
 	var map := MAP_SCENE.instantiate() as NetTestMap
 	map.configure({"map": "huge"}, roster)  # a push_warning, not a crash
-	_check_arena(map, NetTestMap.ARENA_SCENES["small"], 10.0, "unknown map 'huge'")
+	_check_arena(map, NetTestMap.ARENA_SCENES["small"], 12.0, "unknown map 'huge'")
 	map.free()
 
 
@@ -221,8 +221,8 @@ func _tag() -> void:
 
 
 ## A configured free-for-all starts every player on one of the chosen arena's Spawns markers (each
-## clear of cover, arena_contract_check), not at TestArena's fixed spots: on medium the host's fixed
-## spot is inside CoverA, on large the first joiner's inside CoverB. Two players, two different markers.
+## outside every building, arena_contract_check), not at TestArena's fixed spots, which mean nothing
+## on the city arenas' layouts. Two players, two different markers.
 func _ffa_starts_on_the_arenas_spawns(size: String) -> void:
 	_set_roster({1: _entry("Hosty", "ar", "", "", true), 2: _entry("Bob", "ar", "", "", true)})
 	_lobby.set("phase", 2)

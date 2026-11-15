@@ -130,7 +130,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.05, -52)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55, 0.05, -14)
 
 [node name="Spawn270" type="Marker3D" parent="Spawns" unique_id=1400220489]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -45, 0.05, 40)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 0.05, 39)
 
 [node name="Spawn315" type="Marker3D" parent="Spawns" unique_id=777206614]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0.05, -14)
