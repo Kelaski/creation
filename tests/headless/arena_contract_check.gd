@@ -34,20 +34,28 @@ const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(10, 9), "stories": 2}, # Nightclub
 ]
 const LARGE_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(24, 16), "stories": 2}, # Mall (anchor)
-	{"footprint": Vector2(16, 14), "stories": 3}, # School
-	{"footprint": Vector2(12, 12), "stories": 2}, # Office
-	{"footprint": Vector2(9, 9), "stories": 1}, # House
-	{"footprint": Vector2(18, 14), "stories": 2}, # Casino
-	{"footprint": Vector2(16, 12), "stories": 1}, # Theater
-	{"footprint": Vector2(10, 8), "stories": 1}, # Arcade
+	{"footprint": Vector2(22, 18), "stories": 7}, # Office (anchor)
+	{"footprint": Vector2(20, 16), "stories": 4}, # Casino
+	{"footprint": Vector2(20, 16), "stories": 3}, # Mall
+	{"footprint": Vector2(16, 13), "stories": 3}, # School
+	{"footprint": Vector2(14, 12), "stories": 2}, # Theater
+	{"footprint": Vector2(8, 6), "stories": 2}, # House
+	{"footprint": Vector2(8, 6), "stories": 1}, # House
+	{"footprint": Vector2(8, 6), "stories": 2}, # House
+	{"footprint": Vector2(8, 6), "stories": 1}, # House
+	{"footprint": Vector2(8, 8), "stories": 1}, # Corner store
+	{"footprint": Vector2(8, 8), "stories": 1}, # Corner store
+	{"footprint": Vector2(9, 9), "stories": 2}, # Arcade
+	{"footprint": Vector2(9, 9), "stories": 1}, # Arcade
+	{"footprint": Vector2(9, 8), "stories": 2}, # Library
+	{"footprint": Vector2(10, 9), "stories": 2}, # Nightclub
 ]
 
 
 func _ready() -> void:
 	await check("res://maps/arena_small_01.tscn", "small", 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", false)
 	await check("res://maps/arena_medium_01.tscn", "medium", 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", false)
-	await check("res://maps/arena_large_01.tscn", "large", 22.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots")
+	await check("res://maps/arena_large_01.tscn", "large", 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", false)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -303,7 +311,9 @@ func _check_light(arena: Node, size_name: String) -> void:
 ## Players can't leave over the Boundary ring: something on Motor.L_SKY is above the floor's
 ## middle (a ceiling, at most SKY_MAX_HEIGHT up) and round it at every height a player can reach
 ## (rays out from the middle, at SKY_PROBE_HEIGHTS, stop within the Boundary's outer radius + 2 m).
-const SKY_MAX_HEIGHT: float = 60.0
+## 70m clears the large arena's sky barrier (tallest-building-28m + 41m = 69m ceiling), the
+## tallest of the three arenas' barriers; small/medium stay well under this probe distance.
+const SKY_MAX_HEIGHT: float = 70.0
 const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]
 const SKY_PROBE_DIRS: int = 16
 
