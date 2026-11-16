@@ -100,10 +100,10 @@ sides = 24
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 16.2, -22)
 
 [node name="TagSpotA" type="Marker3D" parent="TagSpots" unique_id=756818144]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.05, -1.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.2, -1.5)
 
 [node name="TagSpotB" type="Marker3D" parent="TagSpots" unique_id=81476673]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0.05, -1.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0.2, -1.5)
 
 [node name="TagSpotC" type="Marker3D" parent="TagSpots" unique_id=599378640]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 0.05, -4)
@@ -131,7 +131,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.05, -35)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.05, 34)
 
 [node name="SpawnC" type="Marker3D" parent="Spawns" unique_id=1773093905]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47, 0.05, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0.05, 2)
 
 [node name="SpawnD" type="Marker3D" parent="Spawns" unique_id=1100828764]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 0.05, -29)
@@ -140,7 +140,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 0.05, -29)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 0.05, 37)
 
 [node name="SpawnF" type="Marker3D" parent="Spawns" unique_id=1580051319]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.05, -45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.05, -44)
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=838120357]
 transform = Transform3D(0.8253356, -0.44229966, 0.3509874, 0, 0.62161, 0.7833269, -0.5646425, -0.6465076, 0.51303685, 0, 0, 0)

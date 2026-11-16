@@ -186,15 +186,15 @@ func _check_every_marker_played(arena: Node, tag_spots: Array[Vector3], team_zon
 			seen_violations.append("round %d: zones %d/%d" % [r, zones_picked[0] as int, zones_picked[1] as int])
 	_check(seen_violations.is_empty(), "%s: every round's picked zone pair is genuinely blocked from each other, not just picked (%d of %d rounds violated%s)" % [size_name, seen_violations.size(), rounds, "" if seen_violations.is_empty() else ": " + ", ".join(seen_violations.slice(0, 4))])
 	for i: int in tag_spots.size():
-		var roof: bool = tag_spots[i].y > STREET_Y + MARKER_Y_TOL
+		var roof: bool = not _is_ground_marker(arena, tag_spots[i])
 		_check(spot_picks[i] > 0, "%s: tag rounds use TagSpots marker %d%s at %s (%d of %d rounds)" % [size_name, i, " (the rooftop one)" if roof else "", tag_spots[i], spot_picks[i], rounds])
 	for i: int in team_zones.size():
-		var roof: bool = team_zones[i].y > STREET_Y + MARKER_Y_TOL
+		var roof: bool = not _is_ground_marker(arena, team_zones[i])
 		_check(zone_picks[i] > 0, "%s: tag rounds start a team at TeamZones marker %d%s at %s (%d of %d rounds)" % [size_name, i, " (the rooftop one)" if roof else "", team_zones[i], zone_picks[i], rounds])
 	var group: Array[Vector3] = tag_spots if rooftop_group == "TagSpots" else team_zones
 	var has_roof: bool = false
 	for p: Vector3 in group:
-		has_roof = has_roof or p.y > STREET_Y + MARKER_Y_TOL
+		has_roof = has_roof or not _is_ground_marker(arena, p)
 	_check(has_roof, "%s: a %s marker above the street to play" % [size_name, rooftop_group])
 
 
@@ -243,8 +243,8 @@ func _check_markers(arena: Node, group_name: String, expected: int, size_name: S
 	return out
 
 
-## Markers never stand inside a room: every street-level TagSpots/TeamZones/Spawns marker (y
-## within MARKER_Y_TOL of STREET_Y, so the one promoted rooftop marker is skipped) lies outside
+## Markers never stand inside a room: every street-level TagSpots/TeamZones/Spawns marker
+## (_is_ground_marker, so the one promoted rooftop marker is skipped) lies outside
 ## every Buildings/Building<N>/Shell's footprint, taken in the Shell's own rotated frame and grown
 ## by MARKER_BUILDING_CLEARANCE so a player standing on the marker doesn't touch the wall.
 ## Combat.find_spawn returns Spawns' first marker whenever nobody else is alive, so a spawn
@@ -273,7 +273,7 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 			if not (c is Marker3D):
 				continue
 			var pos: Vector3 = (c as Marker3D).global_position
-			if absf(pos.y - STREET_Y) > MARKER_Y_TOL:
+			if not _is_ground_marker(arena, pos):
 				continue
 			for shell: CSGBox3D in shells:
 				var local: Vector3 = shell.global_transform.affine_inverse() * pos
@@ -467,8 +467,25 @@ const STAIRS_MAX_SLOPE_DEG: float = 40.0
 ## Fractions along each ramp (low end -> high end) that must have floor within 1 m below.
 const STAIRS_SAMPLES: Array[float] = [0.1, 0.5, 0.9]
 const ANCHOR_ANGLE_TOL_DEG: float = 5.0
+## A ground marker stands STREET_Y above the surface under it: 0.05 on the bare Floor (y = 0),
+## 0.20 on a 0.15 m sidewalk (curb-aware via CityStreets.surface_height when a Streets node exists).
 const STREET_Y: float = 0.05
 const MARKER_Y_TOL: float = 0.1
+
+
+## The height a ground marker at pos's x/z should have: STREET_Y above the street surface there
+## (Streets.surface_height: sidewalk tops, bevels, road), or above the Floor without a Streets.
+func _ground_marker_y(arena: Node, pos: Vector3) -> float:
+	var streets: CityStreets = arena.get_node_or_null(^"Streets") as CityStreets
+	if streets == null or streets.spec == null:
+		return STREET_Y
+	return STREET_Y + streets.surface_height(_xz(pos))
+
+
+## True for a marker standing on the ground (Floor or street surface), within MARKER_Y_TOL of
+## _ground_marker_y; false for a rooftop marker.
+func _is_ground_marker(arena: Node, pos: Vector3) -> bool:
+	return absf(pos.y - _ground_marker_y(arena, pos)) <= MARKER_Y_TOL
 ## The rooftop marker sits this far above total_height: the Roof slab's top face is at
 ## total_height + 0.15, plus the 0.05 m street markers keep above the ground Floor.
 const ROOF_MARKER_ABOVE: float = 0.2
@@ -824,7 +841,8 @@ func _check_anchor_near_tagspot(buildings_nodes: Array[Node], anchor_index: int,
 
 ## Exactly one rooftop_group marker stands on the anchor's Roof (y = total_height +
 ## ROOF_MARKER_ABOVE within MARKER_Y_TOL, so one embedded in the slab at +0.05 fails);
-## every other marker in that group is at street y = 0.05; and the rooftop marker's floor-below
+## every other marker in that group is a ground marker (_is_ground_marker: STREET_Y above the
+## Floor or the street surface under it, so a sidewalk marker at 0.20 counts); and the rooftop marker's floor-below
 ## ray (started ROOF_RAY_UP above it, Review Focus 5) hits the anchor's Roof itself.
 func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: Node, size_name: String) -> void:
 	var valid: bool = rooftop_group == "TagSpots" or rooftop_group == "TeamZones"
@@ -842,13 +860,14 @@ func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: 
 	for c: Node in group.get_children():
 		if not (c is Marker3D):
 			continue
-		var y: float = (c as Marker3D).global_position.y
+		var mpos: Vector3 = (c as Marker3D).global_position
+		var y: float = mpos.y
 		if y >= low and y <= high:
 			on_roof.append(c as Marker3D)
-		elif absf(y - STREET_Y) > MARKER_Y_TOL:
-			stray.append("%s y=%.2f" % [c.name, y])
+		elif not _is_ground_marker(arena, mpos):
+			stray.append("%s y=%.2f (ground %.2f)" % [c.name, y, _ground_marker_y(arena, mpos)])
 	_check(on_roof.size() == 1, "%s: exactly one %s marker at the anchor's roof height, y in [%.2f, %.2f] (%d)" % [size_name, rooftop_group, low, high, on_roof.size()])
-	_check(stray.is_empty(), "%s: every other %s marker is at street y=%.2f (%s)" % [size_name, rooftop_group, STREET_Y, ", ".join(stray)])
+	_check(stray.is_empty(), "%s: every other %s marker is at street level, %.2f above the surface under it (%s)" % [size_name, rooftop_group, STREET_Y, ", ".join(stray)])
 	if on_roof.size() != 1:
 		return
 	var pos: Vector3 = on_roof[0].global_position
@@ -1063,12 +1082,25 @@ func _piece_polys(n: Node) -> Array[Dictionary]:
 ## MIN_CLEAR_SIDEWALK clear beside them (ruling R1); never on a road, except cars parked at the
 ## curb (inside one road rect, outer side within CAR_CURB_TOL of its edge), and never two cars on
 ## opposite edges of one road at the same point (one lane always clear).
+## Measured: every direct child of Props -- each is expected to be one prop instance, since a
+## grouping node under Props would be measured as one merged collision rect -- plus every street
+## prop instance (a PROP_DIR scene) under Park and Rim, so no park tree or bench, nor rim
+## dressing, stands on the pavement either.
 func _check_props_on_streets(arena: Node, roads: Array[Rect2], walks: Array[Rect2], size_name: String) -> void:
+	var measured: Array[Node] = []
 	var props: Node = arena.get_node_or_null(^"Props")
-	if props == null:
-		return
+	if props != null:
+		measured.append_array(props.get_children())
+	for group_path: NodePath in [^"Park", ^"Rim"]:
+		var group: Node = arena.get_node_or_null(group_path)
+		if group == null:
+			continue
+		for n: Node in group.find_children("*", "Node3D", true, false):
+			if String(n.scene_file_path).begins_with(PROP_DIR):
+				measured.append(n)
 	var parked: Array[Dictionary] = []
-	for p: Node in props.get_children():
+	for p: Node in measured:
+		var label: String = String(arena.get_path_to(p))
 		var r: Rect2 = _collision_rect(p)
 		if not r.has_area():
 			continue
@@ -1079,20 +1111,20 @@ func _check_props_on_streets(arena: Node, roads: Array[Rect2], walks: Array[Rect
 			if _overlap_area(poly, _rect_corners(roads[i])) > OVERLAP_EPS:
 				on.append(i)
 		if not on.is_empty() and not is_car:
-			_check(false, "%s: solid prop Props/%s stays off the roads (on %d road rects)" % [size_name, p.name, on.size()])
+			_check(false, "%s: solid prop %s stays off the roads (on %d road rects)" % [size_name, label, on.size()])
 		elif not on.is_empty():
 			var home: int = -1
 			for i: int in on:
 				if roads[i].grow(0.01).encloses(r):
 					home = i
 			var curb: float = _curb_gap(roads[home], r) if home >= 0 else INF
-			_check(home >= 0 and curb <= CAR_CURB_TOL, "%s: car Props/%s is parked at the curb: inside one road rect, %.2f m from its edge (<= %.1f)" % [size_name, p.name, curb, CAR_CURB_TOL])
+			_check(home >= 0 and curb <= CAR_CURB_TOL, "%s: car %s is parked at the curb: inside one road rect, %.2f m from its edge (<= %.1f)" % [size_name, label, curb, CAR_CURB_TOL])
 			if home >= 0:
-				parked.append({"road": home, "rect": r, "name": String(p.name)})
+				parked.append({"road": home, "rect": r, "name": label})
 		for w: Rect2 in walks:
 			if _overlap_area(poly, _rect_corners(w)) > OVERLAP_EPS:
 				var clear: float = _sidewalk_clear(w, r)
-				_check(clear >= MIN_CLEAR_SIDEWALK, "%s: Props/%s leaves %.2f m of clear sidewalk beside it (>= %.1f)" % [size_name, p.name, clear, MIN_CLEAR_SIDEWALK])
+				_check(clear >= MIN_CLEAR_SIDEWALK, "%s: %s leaves %.2f m of clear sidewalk beside it (>= %.1f)" % [size_name, label, clear, MIN_CLEAR_SIDEWALK])
 	for i: int in parked.size():
 		for j: int in range(i + 1, parked.size()):
 			if parked[i]["road"] != parked[j]["road"]:
@@ -1125,7 +1157,8 @@ func _sidewalk_clear(w: Rect2, r: Rect2) -> float:
 	return best
 
 ## No TagSpots/TeamZones/Spawns marker stands on a road, nor within MARKER_POLE_CLEARANCE of a
-## street lamp or signal pole (solid L_WALL props the builder places on the sidewalks).
+## street lamp or signal pole (solid L_WALL props the builder places on the sidewalks); and one on
+## a sidewalk is not sunk below its surface (y >= surface_height - 0.01).
 func _check_markers_off_roads(arena: Node, streets: CityStreets, size_name: String) -> void:
 	var poles: Array[Vector2] = []
 	for lamp: Node3D in streets.lamps():
@@ -1141,8 +1174,14 @@ func _check_markers_off_roads(arena: Node, streets: CityStreets, size_name: Stri
 		for c: Node in markers.get_children():
 			if not (c is Marker3D):
 				continue
-			var p: Vector2 = _xz((c as Marker3D).global_position)
+			var pos: Vector3 = (c as Marker3D).global_position
+			var p: Vector2 = _xz(pos)
 			_check(not streets.is_on_road(p), "%s: %s marker %s at %s is off the roads" % [size_name, group_name, c.name, p])
+			if streets.is_on_road(p) or streets.is_on_sidewalk(p):
+				# tag_match starts a round's tag at the TagSpots marker itself: one under the
+				# sidewalk top starts it sunk into the pavement.
+				var surface: float = streets.surface_height(p)
+				_check(pos.y >= surface - 0.01, "%s: %s marker %s on the street surface is not sunk into it (y=%.2f, surface %.2f)" % [size_name, group_name, c.name, pos.y, surface])
 			var nearest: float = INF
 			for q: Vector2 in poles:
 				nearest = minf(nearest, p.distance_to(q))

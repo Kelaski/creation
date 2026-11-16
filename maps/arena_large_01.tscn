@@ -100,16 +100,16 @@ sides = 24
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 28.2, 1)
 
 [node name="TagSpot72" type="Marker3D" parent="TagSpots" unique_id=1751328484]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, -18)
 
 [node name="TagSpot144" type="Marker3D" parent="TagSpots" unique_id=1445027745]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0.05, -6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0.2, -6)
 
 [node name="TagSpot216" type="Marker3D" parent="TagSpots" unique_id=706170978]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.05, 19.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.2, 19.5)
 
 [node name="TagSpot288" type="Marker3D" parent="TagSpots" unique_id=571914391]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0.05, -50)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0.2, -50)
 
 [node name="TeamZones" type="Node3D" parent="." unique_id=600346260]
 
@@ -1802,6 +1802,7 @@ material = ExtResource("4_4u6ss")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -1.3)
 
 [node name="DomeS" type="Node3D" parent="Rim" unique_id=1358898946]
+editor_description = "Carries spawn fairness: Spawn225 <-> Spawn270 (a rare 6-7-enemy maximin pick) is blocked only by Rim and this dome. Moving or removing DomeS opens that line; re-run arena_contract_check (docs/notes/2026-combat-feel-check.md, large)."
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30.25, 0, -62.02)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeS" unique_id=30266315]
