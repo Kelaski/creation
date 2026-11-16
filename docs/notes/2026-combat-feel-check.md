@@ -323,6 +323,8 @@ is now the live record; the coverage figure in "What changed" above is supersede
 
 ## City streets pass: small (2026-11-16)
 
+Convention for the three city-streets sections: **north = +z** (east = +x); "NW", "north sidewalk" etc. follow it.
+
 Plan: `docs/superpowers/plans/2026-11-15-city-streets.md`, Task 3. Decisions in `docs/decisions/2026-11-15-city-streets.md`
 include two that come from this pass: "Buildings in the rim band" and "Small arena radius".
 
@@ -351,12 +353,12 @@ include two that come from this pass: "Buildings in the rim band" and "Small are
   - TagSpots are in the park and the south rim.
   - TeamZones are on the park lawn's south-west corner (-30, 0), just north of the NE green (30, 20) and behind the
     Library (5, -36.5). (The park grove they once stood in was removed in the fix round.)
-  - Spawns are spread over the rim lots and alleys.
+  - Spawns are spread over the rim lots and alleys. (SpawnC moved off the z=-8 road axis in the fix wave, see below.)
 
 ### Coverage
 - Roster footprints are 1200 m^2 of 4778 m^2 floor (~25%). That is lower than at 36 m because roads and sidewalks now
   take the middle.
-- Rim mid-radius (34 m) coverage: the longest open arc is 10.7 m (the limit is 12.6).
+- Rim mid-radius (34 m) coverage: the longest open arc is 11.9 m (the limit is 12.6), measured after the fix round (see Open items).
 
 ### Fairness
 - **Spawns stay behind building cover.** Spawns[0] is back at (12, 25), behind the 2-story House. The first pass had
@@ -416,7 +418,8 @@ untouched).
   - TeamZones, one per quadrant near the rim: NW above the park (-30, 36), SE behind the Nightclub (36, -33),
     SW behind the Houses (-33, -36), NE on the green behind the Library (33, 36).
   - Spawns: SE behind the Mall (23, -35), NW above the park (-32, 34), past the east road end (47, -4), SW behind the
-    Store (-41, -29), NE green (33, 37), past the south road end (-12, -45).
+    Store (-41, -29), NE green (33, 37), past the south road end (-12, -45). (SpawnC and SpawnF moved off the road
+    axes in the fix wave, see below.)
 
 ### Coverage
 - Roster footprints are 2941 m^2 of 8495 m^2 floor (~35%).
@@ -513,3 +516,26 @@ untouched).
   contract (not farthest-pick, not opposite-by-index).
 - TagSpots stand on sidewalks next to the central junctions, so they are exposed down the road axes; that is the tag
   spot's job (an open contest point), unlike the spawns.
+- **TeamZone150 (-54, 38) <-> TeamZone210 (-56, -34)** have a 72 m mutual clear line (over the park's west edge).
+  TagSpawns.pick_round filters it out (it drops zone pairs that see each other): 0 of 120 played rounds pick a zone pair that
+  sees each other, props on and off. Nothing in the layout blocks it; a change to pick_round's visibility filter would
+  expose it.
+- **Spawn225 <-> Spawn270 (40.8 m)** is a rare find_spawn maximin pick (only with 6-7 living enemies placed so that it
+  wins), and it is blocked only by the Rim/DomeS dome. DomeS carries that fairness: moving or removing it opens the
+  line. Its `editor_description` in `maps/arena_large_01.tscn` says so.
+
+## City streets fix wave (2026-11-16)
+
+Final whole-branch review fixes (`.superpowers/sdd/2026-11-15-city-streets/task-6-fix-report.md`).
+- **Sidewalk TagSpots raised to the surface.** Medium TagSpotA/TagSpotB and large TagSpot72/144/216/288 stood at
+  y=0.05 on a 0.15 m sidewalk, so a tag round started ~10 cm into the pavement. They now stand at y=0.20 (the ground
+  markers' 0.05 above the surface under them). Small has no marker on a sidewalk.
+- **Road-axis spawns moved off the axes**, each beside a rim piece, off roads and sidewalks:
+  - small SpawnC (29, -8) -> (35, -0.5): its longest clear eye-height line was 68.5 m down the z=-8 road; now 27.9 m,
+    across rim ground. No spot 4-6 m away gets off the axis (all keep a ~65 m line mostly over the road corridor), so it
+    moved 9.6 m.
+  - medium SpawnC (47, -4) -> (48, 2): was 99.0 m down the z=-6 road; now 25.1 m, toward the south.
+  - medium SpawnF (-12, -45) -> (-5.5, -44): was 95.9 m up the x=-12 road; now 34.4 m, along the south rim.
+  - Every spawn's find_spawn farthest pick (+3 m slack) is still blocked at 0.9 m and 1.6 m, props on and off, in all
+    three arenas.
+

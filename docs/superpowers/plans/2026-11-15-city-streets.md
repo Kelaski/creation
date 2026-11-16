@@ -18,13 +18,14 @@ Tests read the same spec.
 Blender MCP for the prop kit (`.glb` export).
 
 **Spec:** `docs/decisions/2026-11-15-city-streets.md` (this pass). Still binding and unreopened:
-`2026-11-15-city-only.md` (no abstract Cover, radii 36/52/73m), `2026-11-14-tagrush-scale.md`
+`2026-11-15-city-only.md` (no abstract Cover, radii 36/52/73m — small since grown to 39m, see below), `2026-11-14-tagrush-scale.md`
 (building rosters: footprints, floor counts, anchor tallest), `2026-11-13-city-buildings.md`
 (walkable interiors, real stairs ≤40°, open rooftops, markers never inside a room).
 
 ## Global Constraints
 
 - Arenas stay circular: radius small **36m**, medium **52m**, large **73m**. Floor/Boundary/SkyBarrier untouched.
+  *Amended (user decision, 2026-11-15, decision record row "Small arena radius"):* small grew **36 → 39m** to fit an intersection and a park block of its own — Floor/BoundaryHole 39m, Boundary 40m, SkyBarrier scaled by 39/36. Medium and large are unchanged.
 - Street dimensions (TagRush `map_rules.gd`): road **6m**, sidewalk **3m**, alley **3.4–4.9m**, lot depth **12.6–39.8m**, block **≤62.4m**, street lamp every **28m**.
 - Sidewalks are raised **0.15m** with a beveled edge on **both** sides; every bevel ≤ **20°** (the player has no step-up; a square lip acts as a wall).
 - Road and sidewalk collision on `Motor.L_SOLID` (16). Solid props on `Motor.L_WALL` (2, "walls and furniture" — in `Combat.MASK_WALLS`, so they block bullets and grapple). Clutter props (hydrant, trash can, small sign) have **no collision**.

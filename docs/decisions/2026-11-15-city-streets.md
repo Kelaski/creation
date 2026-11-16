@@ -3,7 +3,7 @@
 Reopens the "Building positions" row of `2026-11-15-city-only.md` (positions are no longer
 frozen: buildings move onto a street grid). Everything else in `2026-11-15-city-only.md`,
 `2026-11-14-tagrush-scale.md` and `2026-11-13-city-buildings.md` stands (building footprints and
-floor counts, true-area radii 36/52/73m, interiors walkable, real stairs, open rooftops, no
+floor counts, true-area radii 36/52/73m — small since grown to 39m, see "Small arena radius" below — interiors walkable, real stairs, open rooftops, no
 abstract Cover boxes).
 
 | Decision | Choice | Why | Revisit when |
@@ -20,9 +20,9 @@ abstract Cover boxes).
 | Map edges | **Grid continues to the boundary, with a mixed rim.** Rim lots are a mix of: non-enterable facade buildings hiding the fence, **round or domed buildings** that follow the curve, **grass/nature patches** (trees, rocks, shrubs), plus a few parking lots and alleys | User (Q6 as recommended, refined with approach B): round/dome/nature rim pieces absorb the circle's curved edge instead of forcing wedge-shaped blocks | facades cost too much to render |
 | Buildings in the rim band | **Roster buildings may extend into the rim band.** Roads, intersections and road caps stay inside `street_radius` (rim ≥ 10m for roads); outer blocks run out to the Floor edge, and roster buildings on them may reach the existing boundary rule. Rim pieces (facades, round/domed buildings, green patches, lots) fill the arcs between them, and roster buildings count toward rim coverage | User, 2026-11-15: small's 6 buildings + 20×20m park need ~2157 m² vs 2124 m² inside a 26m street circle — infeasible otherwise. Chosen over growing the maps (keeps the TagRush area match) | a map still can't fit its roster |
 | Street dimensions | TagRush's values: road **6m**, sidewalk **3m**, alley **3.4–4.9m**, lot depth **12.6–39.8m**, block **≤62.4m**, street lamp every **28m** | Fact: `TagRush/scripts/map/map_rules.gd` | TagRush's numbers change |
-| Street geometry source | **One shared `@tool` street builder** driven by a per-arena spec Resource; rebuilds roads/sidewalks/curbs/crosswalks/lane marks and lamp/signal/bus-stop anchors at `_ready` (editor and game), not saved into the `.tscn`. Buildings, rim pieces and props stay hand-placed via MCP | Deterministic from the spec, so every peer builds identical streets with no network sync; tests read the same spec. Rejected: hand-drawn road geometry per arena (3× work, no shared spec for tests) | the builder's output needs per-arena hand tweaks the spec can't express |
+| Street geometry source | **One shared `@tool` street builder** driven by a per-arena spec Resource; rebuilds roads/sidewalks/curbs/crosswalks/lane marks, street lamps and traffic signals (bus stops are hand-placed props, not builder anchors) at `_ready` (editor and game), not saved into the `.tscn`. Buildings, rim pieces and props stay hand-placed via MCP | Deterministic from the spec, so every peer builds identical streets with no network sync; tests read the same spec. Rejected: hand-drawn road geometry per arena (3× work, no shared spec for tests) | the builder's output needs per-arena hand tweaks the spec can't express |
 
 ## Open / deferred
-- Block dimensions, road/sidewalk widths and which buildings sit on which block — design pass (brainstorming/plan), derived from TagRush-scale footprints and the 36/52/73m radii.
+- ~~Block dimensions, road/sidewalk widths and which buildings sit on which block~~ — settled by the plan (`docs/superpowers/plans/2026-11-15-city-streets.md`) and the per-arena specs `maps/streets/*_streets.tres`, on radii 39/52/73m (small grown from 36m, row "Small arena radius").
 - Whether facade buildings count toward each arena's building roster/area-coverage checks — design pass.
 - Moving traffic — deferred (see Cars).
