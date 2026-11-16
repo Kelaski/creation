@@ -349,7 +349,8 @@ include two that come from this pass: "Buildings in the rim band" and "Small are
 - **Markers.** All markers were re-placed, all off the roads:
   - The rooftop TagSpot is on the School roof.
   - TagSpots are in the park and the south rim.
-  - TeamZones are at the park grove, the NE green and behind the Library.
+  - TeamZones are on the park lawn's south-west corner (-30, 0), just north of the NE green (30, 20) and behind the
+    Library (5, -36.5). (The park grove they once stood in was removed in the fix round.)
   - Spawns are spread over the rim lots and alleys.
 
 ### Coverage
@@ -381,3 +382,63 @@ include two that come from this pass: "Buildings in the rim band" and "Small are
 - **Park in the rim check.** `_check_rim_filled` counts the Park's Lawn as coverage: it is a full green block that
   reaches the rim, so it fills its arc. The old overlapping grove patch is gone. Rim pieces are now measured one part at
   a time, and a road end only counts past a rim-capped end. The longest open arc is 11.9 m (limit 12.6).
+
+## City streets pass: medium (2026-11-16)
+
+Plan: `docs/superpowers/plans/2026-11-15-city-streets.md`, Task 4. Radius stays 52 m (Floor, Boundary and SkyBarrier
+untouched).
+
+### What changed
+- **Streets.** `maps/streets/medium_streets.tres`: one north-south road at x=-12 and one east-west road at z=-6, one
+  4-way junction, street_radius 42 (a 10 m rim). Re-running the Task 3 fit search with the exact CityStreets lot rule
+  (lots inset by the road band along their whole side) found only near-diagonal crosses fit with the park on its own
+  block: (-12, -6), (-13, -7) and (-11, -5). A 2x2 grid does not fit at 52 m.
+- **Buildings moved onto blocks** (x..z ranges are footprints; rotations in 90 deg steps):
+  - SE block: Mall (anchor, x -6..20, z -43..-13, door onto the x-road sidewalk) and Nightclub (x 22.6..40.6,
+    z -28..-12, door onto the z-road sidewalk).
+  - SW block: Corner store (door onto the z-road sidewalk) and two Houses (the 2-story ones; doors onto the x-road
+    sidewalk).
+  - NE block: Theater (door onto the z-road sidewalk), Arcade (door onto the z-road sidewalk), School, Library and the
+    1-story House.
+  - NW block: the park.
+- **Park.** The whole NW block: a flush 26x26 lawn (x -44..-18, z 0..26, no collision) with cross paths, the fountain,
+  4 benches, 8 trees, 2 shrubs and a trash can. The old hedge/CSG park is gone. A bus stop and two planters stand on
+  the lawn's road edge.
+- **Rim.** Solid, non-enterable CSG: five domed round buildings (DomeE, DomeN, DomeNW, DomeSW, DomeSE) and four
+  facades (FacadeNE, FacadeN, FacadeS, FacadeE). Flush green patches dressed with tree/rock/shrub props (GreenNE,
+  GreenN, GreenNW, GreenW, GreenS) and a parking lot with two cars south of the Mall (LotS).
+- **Props.** Four curb-parked cars (0.15 m from the curb, never two opposite each other), a bus stop, two news boxes
+  (2.38 m of sidewalk left clear), a sidewalk bench (2.30 m clear), two planters, two hydrants, five trash cans by
+  doors and a street sign.
+- **Markers.** All re-placed, all off the roads:
+  - TagSpots: the rooftop one on the Mall roof (5, 16.2, -22); the z-road north sidewalk by the junction (-3, -1.5)
+    and in front of the Arcade (17, -1.5); past the west road end (-46, -4).
+  - TeamZones, one per quadrant near the rim: NW above the park (-30, 36), SE behind the Nightclub (36, -33),
+    SW behind the Houses (-33, -36), NE on the green behind the Library (33, 36).
+  - Spawns: SE behind the Mall (23, -35), NW above the park (-32, 34), past the east road end (47, -4), SW behind the
+    Store (-41, -29), NE green (33, 37), past the south road end (-12, -45).
+
+### Coverage
+- Roster footprints are 2941 m^2 of 8495 m^2 floor (~35%).
+- Rim mid-radius (47 m): the longest open arc is 11.5 m (the limit is 12.6), between the east road end and the
+  1-story House.
+
+### Fairness
+- No fix needed: the first layout passed. Every farthest-pick spawn pair is blocked by buildings or rim CSG, with
+  props on and off (73 prop and pole bodies switched off): 0->1 (88.2 m), 1->0 (88.2), 1->2 (87.7, within the 3 m
+  slack), 2->3 (91.5), 3->4 (99.2), 4->3 (99.2), 5->4 (93.5).
+- Every TagSpots and TeamZones marker is played, props on and off: spots 36/36/24/24, zones 31/92/35/82 of 120
+  rounds. 0 of 120 rounds pick a zone pair that sees each other.
+- `run_net_check.sh lobby medium` passes with no spawn moved for the bot.
+
+### Door exceptions
+- **School:** its door faces the 3 m alley to the Theater. The alley opens onto the x-road sidewalk. Turned 90 deg
+  (door onto the x-road) it breaks the Floor rule (52.4 of 52) or the 2.5 m gap to the Theater.
+- **Library:** its door faces the alley to the Arcade. It is an inner-lot building with no sidewalk on any side.
+- **1-story House:** its door faces the alley to the Arcade, which opens onto the z-road sidewalk. Unturned (door onto
+  the sidewalk cap) it breaks the Floor rule (52.1-52.2 of 52) or the 2.5 m gap to the Arcade.
+
+### Open items to carry forward
+- Floor-rule margins are tight: the Store (51.6), Nightclub (51.4), House (51.5), School (51.2) and Mall (50.7) of 52.
+- Several building gaps are 2.6 m (just over the 2.5 m minimum): Mall/Nightclub, Theater/Arcade, School/Library and
+  Arcade/House.
