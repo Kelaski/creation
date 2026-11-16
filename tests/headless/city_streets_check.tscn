@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://b3e3pghy6mmip"]
+
+[ext_resource type="Script" uid="uid://bebtxjclownw7" path="res://tests/headless/city_streets_check.gd" id="1_cffra"]
+[ext_resource type="Material" path="res://maps/grid_floor.tres" id="2_r1n0l"]
+[ext_resource type="Script" uid="uid://qdy7yf5bx1k7" path="res://world/city/city_streets.gd" id="3_718dv"]
+[ext_resource type="Resource" uid="uid://bmcwyt2n468r7" path="res://tests/headless/city_streets_check_spec.tres" id="4_8qhe0"]
+
+[node name="CityStreetsCheck" type="Node" unique_id=1785159912]
+script = ExtResource("1_cffra")
+
+[node name="Floor" type="CSGCylinder3D" parent="." unique_id=904989966]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+collision_layer = 16
+radius = 52.0
+height = 1.0
+sides = 24
+material = ExtResource("2_r1n0l")
+
+[node name="Streets" type="Node3D" parent="." unique_id=1699716520]
+script = ExtResource("3_718dv")
+spec = ExtResource("4_8qhe0")

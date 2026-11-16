@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CityStreetSpec" format=3 uid="uid://bmcwyt2n468r7"]
+
+[ext_resource type="Script" uid="uid://bixraspvwnmke" path="res://world/city/city_street_spec.gd" id="1_wdt4a"]
+
+[resource]
+script = ExtResource("1_wdt4a")
+x_roads = PackedFloat32Array(-24, 0, 24)
+z_roads = PackedFloat32Array(-24, 0, 24)
+street_radius = 42.0
+park_block = Vector2i(1, 1)
