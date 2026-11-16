@@ -56,7 +56,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 func _ready() -> void:
 	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true, true)
 	await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
-	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true)
+	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 

@@ -442,3 +442,74 @@ untouched).
 - Floor-rule margins are tight: the Store (51.6), Nightclub (51.4), House (51.5), School (51.2) and Mall (50.7) of 52.
 - Several building gaps are 2.6 m (just over the 2.5 m minimum): Mall/Nightclub, Theater/Arcade, School/Library and
   Arcade/House.
+
+## City streets pass: large (2026-11-16)
+
+Plan: `docs/superpowers/plans/2026-11-15-city-streets.md`, Task 5. Radius stays 73 m (Floor, Boundary and SkyBarrier
+untouched).
+
+### What changed
+- **Streets.** `maps/streets/large_streets.tres`: a full 2x2 grid, north-south roads at x=-20 and x=20, east-west roads
+  at z=-22 and z=24, street_radius 63 (a 10 m rim). Four 4-way junctions, 16 signals. The Task 3 fit search (exact lot
+  rule, central grids at a 2 m step) found 307 fitting grids; this one is the near-symmetric pick whose blocks also give
+  every roster building a sidewalk-facing door. A centred park (x and z roads at +-23) does not fit: only one of the
+  School/Theater fits an edge block, and neither fits a corner block under the Floor rule.
+- **Blocks** (x..z ranges are footprints; rotations in 90 deg steps; every door faces a sidewalk or a road-end
+  sidewalk cap):
+  - Centre: Mall (x -14..14, z -16..16, door onto the x=-20 sidewalk).
+  - East: Office (anchor, x 26..56, z -16..18, door onto the x=20 sidewalk). Rooftop TagSpot on its roof.
+  - South: Casino (x -14..14, z -60..-28, door onto the x=20 sidewalk).
+  - North: two Arcades (2-story door onto the z=24 sidewalk; 1-story door onto the x=-20 road-end cap) and two
+    Houses (doors onto the x=20 sidewalk).
+  - NW: School (door onto the x=-20 sidewalk). SW: Theater (door onto the x=-20 sidewalk).
+  - NE: Library and Store (doors onto the z=24 sidewalk), 1-story House (door onto the x=20 road-end cap).
+  - SE: Nightclub and Store (doors onto the z=-22 sidewalk), 1-story House (door onto the x=20 road-end cap).
+  - West: the park.
+- **Park.** The whole west block: a flush 34x34 lawn (x -60..-26, z -16..18, no collision) with cross paths, the
+  fountain, 4 benches, 8 trees, 2 shrubs and a trash can. The old hedge/CSG park is gone. A bus stop stands on the
+  lawn's road edge.
+- **Rim.** Solid, non-enterable CSG: three domed round buildings (DomeNE, DomeS, DomeE) and six facades (FacadeN,
+  FacadeW1, FacadeW2, FacadeS, FacadeE1, FacadeE2). Flush green patches with tree/rock/shrub dressing (GreenNE, GreenN,
+  GreenNW, GreenW1, GreenW, GreenSW, GreenS1, GreenS, GreenSE) where markers stand near the edge, and a parking lot
+  with two cars west of the Theater (LotSW).
+- **Props.** Five curb-parked cars (0.15 m from the curb, never two opposite each other), a bus stop, two news boxes,
+  a sidewalk bench, two planters flanking the Mall door, two hydrants, five trash cans by doors and a street sign.
+  Every prop instance was created from its scene (no duplicated, inlined prop internals).
+- **Markers.** All re-placed, all off the roads. Node names kept (Spawn0..Spawn315 etc.); each spawn still sits near
+  its name's angle.
+  - Spawns tucked behind buildings near the rim, none on a road axis: Spawn0 (62, 1) behind the Office, Spawn45
+    (41, 48) NE behind the Library, Spawn90 (8, 62) N behind the Houses, Spawn135 (-38, 58) behind the School,
+    Spawn180 (-66, 0) behind the park, Spawn225 (-40, -57) behind the Theater, Spawn270 (0, -65) behind the Casino,
+    Spawn315 (46, -50) SE behind the Store.
+  - TagSpots: roof of the Office (41, 28.2, 1); sidewalks round the centre block (0, -18), (-15.5, -6), (8, 19.5);
+    Casino's east sidewalk (15.5, -50).
+  - TeamZones, one per sector near the rim: (48, 47), (-6, 66), (-54, 38), (-56, -34), (-8, -66), (50, -46).
+
+### Coverage
+- Roster footprints are 5550 m^2 of 16742 m^2 floor (~33%).
+- Rim mid-radius (68 m): the longest open arc is 11.9 m (the limit is 12.6), SE between the Store and the green patch.
+
+### Fairness
+- No fix was needed: the first layout passed with props on and off (105 prop and pole bodies switched off in my probe;
+  the contract check's count, 169, double-counts nested bodies).
+- **Every one of the 28 spawn pairs is blocked at 0.9 m and 1.6 m, props on and off**, not just the farthest-pick and
+  opposite-by-index pairs the contract guards. 27 are blocked by roster buildings; Spawn225 <-> Spawn270 (40.8 m,
+  along the south rim) by the DomeS rim building.
+- **Spawn90 <-> Spawn180 is closed.** The pre-existing 30.6 m clear line was between the old positions; the pair is
+  now (8, 62) <-> (-66, 0), 96.5 m, blocked by the 1-story Arcade at both heights.
+- Every TagSpots and TeamZones marker is played, props on and off: spots 24 each, zones 38/42/42/27/44/47 of 120
+  rounds. 0 of 120 rounds pick a zone pair that sees each other.
+- `run_net_check.sh lobby large` passes twice with no spawn moved for the bot.
+
+### Door exceptions
+- None strictly: every door faces a sidewalk. Three face a road-end sidewalk cap rather than a run of sidewalk (the
+  1-story Arcade at (-13.6, 56), the NE House at (26, 55), the SE House at (26, -54.6)); moving them further in breaks
+  the 2.5 m gap or the Floor rule.
+
+### Open items to carry forward
+- Floor-rule margins are tight: School 72.9, NE House 72.9, Theater 72.8, SE House 72.6 of 73.
+- Four building gaps are 2.6 m: both Houses/2-story Arcade, N House/1-story Arcade, SE House/Nightclub.
+- Spawn225 <-> Spawn270 relies on a rim dome (solid CSG, stays on with props off). Neither pair is guarded by the
+  contract (not farthest-pick, not opposite-by-index).
+- TagSpots stand on sidewalks next to the central junctions, so they are exposed down the road axes; that is the tag
+  spot's job (an open contest point), unlike the spawns.
