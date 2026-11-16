@@ -11,70 +11,121 @@ const CROSSWALK_MARGIN: float = 0.3
 const DASH_LEN: float = 2.0
 const DASH_GAP: float = 2.0
 const DASH_W: float = 0.15
+const CLIP_TOL: float = 0.00001
+const MIN_AREA: float = 0.000001
 
 
-## Road surface from the road cells (no overlaps at intersections).
+## Road surface from the road cells (no overlaps at junctions).
 static func road_mesh(l: StreetLayout, mat: Material) -> ArrayMesh:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quads: int = 0
 	for i: int in l.xs.size() - 1:
 		for j: int in l.zs.size() - 1:
 			if l.cell(i, j) == StreetLayout.Cell.ROAD:
 				_flat_quad(st, l.xs[i], l.zs[j], l.xs[i + 1], l.zs[j + 1], ROAD_TOP)
-	return _commit(st, mat)
+				quads += 1
+	return _commit(st, mat) if quads > 0 else ArrayMesh.new()
 
 
-## Sidewalk triangles as a flat PackedVector3Array (three points per triangle). Each sidewalk
-## cell is cut on every grid line and every line one bevel_run either side of one, so each
-## piece of the L-infinity height field is a plane (or a mitred pair split on the diagonal).
+## Sidewalk triangles as a flat PackedVector3Array (three points per triangle), exact to the
+## height field: in each sidewalk cell the clearance d(p) is the lower envelope of b (flat top)
+## and, for every non-sidewalk cell within reach, max(dx, dz) with dx / dz linear. Clipping the
+## cell along each crease (dx = dz mitres, and d = plane) leaves convex pieces that are each one
+## plane: flat, or a single-axis bevel of exactly atan(curb_height / bevel_run).
 static func sidewalk_faces(l: StreetLayout) -> PackedVector3Array:
-	var lines_x: Array[float] = []
-	var lines_z: Array[float] = []
-	for v: float in l.xs:
-		lines_x.append_array([v - l.bevel_run, v, v + l.bevel_run])
-	for v: float in l.zs:
-		lines_z.append_array([v - l.bevel_run, v, v + l.bevel_run])
-	var gx: Array[float] = StreetLayout.unique_sorted(lines_x)
-	var gz: Array[float] = StreetLayout.unique_sorted(lines_z)
-	var heights: Dictionary = {}  ## Vector2i(gx index, gz index) -> float
 	var out: PackedVector3Array = PackedVector3Array()
+	var k: float = l.curb_height / l.bevel_run
 	for i: int in l.xs.size() - 1:
-		var a0: int = gx.bsearch(l.xs[i])
-		var a1: int = gx.bsearch(l.xs[i + 1])
 		for j: int in l.zs.size() - 1:
 			if l.cell(i, j) != StreetLayout.Cell.SIDEWALK:
 				continue
-			var b0: int = gz.bsearch(l.zs[j])
-			var b1: int = gz.bsearch(l.zs[j + 1])
-			for u: int in range(a0, a1):
-				for v: int in range(b0, b1):
-					var p00: Vector3 = _vert(l, gx, gz, heights, u, v)
-					var p10: Vector3 = _vert(l, gx, gz, heights, u + 1, v)
-					var p11: Vector3 = _vert(l, gx, gz, heights, u + 1, v + 1)
-					var p01: Vector3 = _vert(l, gx, gz, heights, u, v + 1)
-					_quad_faces(out, p00, p10, p11, p01)
+			var x0: float = l.xs[i]
+			var x1: float = l.xs[i + 1]
+			var z0: float = l.zs[j]
+			var z1: float = l.zs[j + 1]
+			var polys: Array[PackedVector2Array] = [PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)])]
+			var planes: Array[Vector3] = [Vector3(0.0, 0.0, l.bevel_run)]  # d = a*x + c*z + e
+			for g: Vector2i in l.ground_near(Rect2(x0, z0, x1 - x0, z1 - z0)):
+				var lx: Vector3 = _axis_dist(x0, x1, l.xs[g.x], l.xs[g.x + 1], true)
+				var lz: Vector3 = _axis_dist(z0, z1, l.zs[g.y], l.zs[g.y + 1], false)
+				var next_polys: Array[PackedVector2Array] = []
+				var next_planes: Array[Vector3] = []
+				for m: int in polys.size():
+					for pick: int in 2:
+						var f: Vector3 = lx if pick == 0 else lz
+						var other: Vector3 = lz if pick == 0 else lx
+						var region: PackedVector2Array = _clip(polys[m], f - other)
+						if region.is_empty():
+							continue
+						var lower: PackedVector2Array = _clip(region, planes[m] - f)
+						if not lower.is_empty():
+							next_polys.append(lower)
+							next_planes.append(f)
+						var keep: PackedVector2Array = _clip(region, f - planes[m])
+						if not keep.is_empty():
+							next_polys.append(keep)
+							next_planes.append(planes[m])
+				polys = next_polys
+				planes = next_planes
+			for m: int in polys.size():
+				var poly: PackedVector2Array = polys[m]
+				var pl: Vector3 = planes[m]
+				var v: PackedVector3Array = PackedVector3Array()
+				for p: Vector2 in poly:
+					v.append(Vector3(p.x, k * clampf(pl.x * p.x + pl.y * p.y + pl.z, 0.0, l.bevel_run), p.y))
+				for t: int in range(1, v.size() - 1):
+					out.append_array([v[0], v[t], v[t + 1]])
 	return out
 
 
-static func _vert(l: StreetLayout, gx: Array[float], gz: Array[float], heights: Dictionary, u: int, v: int) -> Vector3:
-	var key: Vector2i = Vector2i(u, v)
-	if not heights.has(key):
-		heights[key] = l.sidewalk_height(Vector2(gx[u], gz[v]))
-	return Vector3(gx[u], heights[key] as float, gz[v])
+## Distance along one axis from the cell [c0, c1] to a cell [k0, k1] in the grid, as a linear
+## function (a, c, e) of (x, z): 0 when they share the column (row), else the gap.
+static func _axis_dist(c0: float, c1: float, k0: float, k1: float, is_x: bool) -> Vector3:
+	var a: float = 0.0
+	var e: float = 0.0
+	if k1 <= c0 + StreetLayout.SNAP:
+		a = 1.0
+		e = -k1
+	elif k0 >= c1 - StreetLayout.SNAP:
+		a = -1.0
+		e = k0
+	return Vector3(a, 0.0, e) if is_x else Vector3(0.0, a, e)
 
 
-## Two triangles for quad p00 p10 p11 p01 (x then z increasing). When one corner differs from
-## the other three it is a mitred corner: split on the diagonal through that corner.
-static func _quad_faces(out: PackedVector3Array, p00: Vector3, p10: Vector3, p11: Vector3, p01: Vector3) -> void:
-	var odd_on_10_01: bool = false
-	if is_equal_approx(p00.y, p11.y) and is_equal_approx(p00.y, p01.y) and not is_equal_approx(p00.y, p10.y):
-		odd_on_10_01 = true
-	elif is_equal_approx(p00.y, p10.y) and is_equal_approx(p00.y, p11.y) and not is_equal_approx(p00.y, p01.y):
-		odd_on_10_01 = true
-	if odd_on_10_01:
-		out.append_array([p00, p10, p01, p10, p11, p01])
-	else:
-		out.append_array([p00, p10, p11, p00, p11, p01])
+## Part of convex polygon `poly` where the linear g(p) = g.x*x + g.y*z + g.z >= 0. Empty when
+## that part has no area. Keeps the winding.
+static func _clip(poly: PackedVector2Array, g: Vector3) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	var n: int = poly.size()
+	for idx: int in n:
+		var a: Vector2 = poly[idx]
+		var b: Vector2 = poly[(idx + 1) % n]
+		var ga: float = g.x * a.x + g.y * a.y + g.z
+		var gb: float = g.x * b.x + g.y * b.y + g.z
+		if ga >= -CLIP_TOL:
+			_push(out, a)
+		if (ga > CLIP_TOL and gb < -CLIP_TOL) or (ga < -CLIP_TOL and gb > CLIP_TOL):
+			_push(out, a.lerp(b, ga / (ga - gb)))
+	if out.size() > 1 and out[0].distance_to(out[out.size() - 1]) < CLIP_TOL:
+		out.remove_at(out.size() - 1)
+	if out.size() < 3 or absf(_area(out)) < MIN_AREA:
+		return PackedVector2Array()
+	return out
+
+
+static func _push(out: PackedVector2Array, p: Vector2) -> void:
+	if out.is_empty() or out[out.size() - 1].distance_to(p) >= CLIP_TOL:
+		out.append(p)
+
+
+static func _area(poly: PackedVector2Array) -> float:
+	var s: float = 0.0
+	for idx: int in poly.size():
+		var a: Vector2 = poly[idx]
+		var b: Vector2 = poly[(idx + 1) % poly.size()]
+		s += a.x * b.y - b.x * a.y
+	return s * 0.5
 
 
 static func faces_mesh(faces: PackedVector3Array, mat: Material) -> ArrayMesh:
@@ -92,8 +143,8 @@ static func faces_mesh(faces: PackedVector3Array, mat: Material) -> ArrayMesh:
 	return _commit(st, mat)
 
 
-## Crosswalk stripes on every leg of every intersection, and dashed centre lines along each
-## sidewalk segment. Paint only: no collision.
+## Crosswalk stripes on every leg of every junction that has pavement (a T has three), and dashed
+## centre lines along each pavement run. Paint only: no collision.
 static func markings_mesh(l: StreetLayout, white: Material, yellow: Material) -> ArrayMesh:
 	var hw: float = l.road_width * 0.5
 	var s: float = l.sidewalk_width
@@ -102,23 +153,28 @@ static func markings_mesh(l: StreetLayout, white: Material, yellow: Material) ->
 	var count: int = maxi(int(l.road_width / (STRIPE_W * 2.0)), 1)
 	var pitch: float = l.road_width / count
 	var len_half: float = maxf(s * 0.5 - CROSSWALK_MARGIN, 0.1)
+	var stripes: int = 0
 	for p: Vector2 in l.intersections:
 		for side: float in [-1.0, 1.0]:
 			var mid: float = side * (hw + s * 0.5)
+			var ns_leg: bool = l.is_on_road(Vector2(p.x, p.y + mid))  # north-south road, legs north / south
+			var ew_leg: bool = l.is_on_road(Vector2(p.x + mid, p.y))
 			for k: int in count:
 				var off: float = -hw + pitch * (k + 0.5)
-				# North-south road (at p.x), legs north and south of the crossing.
-				_flat_quad(st, p.x + off - STRIPE_W * 0.5, p.y + mid - len_half, p.x + off + STRIPE_W * 0.5, p.y + mid + len_half, PAINT_Y)
-				# East-west road (at p.y), legs east and west.
-				_flat_quad(st, p.x + mid - len_half, p.y + off - STRIPE_W * 0.5, p.x + mid + len_half, p.y + off + STRIPE_W * 0.5, PAINT_Y)
-	var paint: ArrayMesh = _commit(st, white) if not l.intersections.is_empty() else ArrayMesh.new()
+				if ns_leg:
+					_flat_quad(st, p.x + off - STRIPE_W * 0.5, p.y + mid - len_half, p.x + off + STRIPE_W * 0.5, p.y + mid + len_half, PAINT_Y)
+					stripes += 1
+				if ew_leg:
+					_flat_quad(st, p.x + mid - len_half, p.y + off - STRIPE_W * 0.5, p.x + mid + len_half, p.y + off + STRIPE_W * 0.5, PAINT_Y)
+					stripes += 1
+	var paint: ArrayMesh = _commit(st, white) if stripes > 0 else ArrayMesh.new()
 	var dash: SurfaceTool = SurfaceTool.new()
 	dash.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dashes: int = 0
-	for seg: PackedFloat32Array in l.segments:
-		var r: StreetLayout.Road = l.roads[int(seg[0])]
-		var t: float = seg[1] + DASH_GAP * 0.5
-		while t + DASH_LEN <= seg[2] - DASH_GAP * 0.5 + StreetLayout.EPS:
+	for run: PackedFloat32Array in l.centre_runs:
+		var r: StreetLayout.Road = l.roads[int(run[0])]
+		var t: float = run[1] + DASH_GAP * 0.5
+		while t + DASH_LEN <= run[2] - DASH_GAP * 0.5 + StreetLayout.EPS:
 			if r.along_x:
 				_flat_quad(dash, t, r.across - DASH_W * 0.5, t + DASH_LEN, r.across + DASH_W * 0.5, PAINT_Y)
 			else:

@@ -16,7 +16,8 @@ const LAMP_SCENE: PackedScene = preload("res://props/street/street_lamp.tscn")
 const SIGNAL_SCENE: PackedScene = preload("res://props/street/traffic_signal.tscn")
 const GENERATED_NAME: String = "Generated"
 const POLE_INSET: float = 0.8  ## signal and lamp poles stand this far in from the road edge, past the bevel
-const MIN_LAMP_RUN: float = 2.0  ## no lamp on a sidewalk run shorter than this
+const MIN_LAMP_MARGIN: float = 0.5  ## closest a lamp stands to the end of its pavement run
+const SIGNAL_ARM: float = 3.0  ## TrafficSignal's arm length along its local +X
 const ROAD_COLOR: Color = Color(0.25, 0.25, 0.28)
 const WALK_COLOR: Color = Color(0.66, 0.63, 0.58)
 const PAINT_COLOR: Color = Color(0.93, 0.92, 0.86)
@@ -81,30 +82,46 @@ func road_rects() -> Array[Rect2]:
 	return l.road_rects.duplicate() if l else [] as Array[Rect2]
 
 
-## XZ sidewalk pieces (strips between crossings, corner squares, end caps), each sidewalk_width
-## across; together they cover every sidewalk exactly once.
+## XZ sidewalk pieces (strips between junctions, corner squares, rim end caps), each
+## sidewalk_width across; together they cover every sidewalk exactly once.
 func sidewalk_rects() -> Array[Rect2]:
 	var l: StreetLayout = layout()
 	return l.sidewalk_rects.duplicate() if l else [] as Array[Rect2]
 
 
-## Full grid lots (inside the sidewalks) that reach inside street_radius. Not clipped to the circle.
+## Every block once (see block_rect) whose lot reaches inside street_radius. Full axis-aligned
+## lots, not clipped to the circle.
 func block_rects() -> Array[Rect2]:
 	var l: StreetLayout = layout()
 	return l.block_rects() if l else [] as Array[Rect2]
 
 
-## Lot (column, row) between consecutive x_roads / z_roads; outer blocks reach the
-## street_radius bounding square. CityStreetSpec.park_block indexes this.
+## The lot (inside the sidewalks) of the block containing index cell (column, row). Index cells
+## sit between consecutive sorted x_roads (columns) and z_roads (rows); column 0, row 0 and the
+## last ones reach the street_radius bounding square. Neighbouring cells are one block unless a
+## surviving road runs along their shared side: a road dropped by clipping splits nothing, and a
+## road ending in a T splits only the cells it reaches. Every index of a merged block returns the
+## same rect. Empty Rect2 out of range. CityStreetSpec.park_block indexes this.
 func block_rect(index: Vector2i) -> Rect2:
 	var l: StreetLayout = layout()
 	return l.block_rect(index) if l else Rect2()
 
 
-## (x, z) of every crossing where both roads survive clipping.
+## (x, z) of every junction: 4-way crossings and T-junctions, sorted by x then z.
 func intersections() -> PackedVector2Array:
 	var l: StreetLayout = layout()
 	return l.intersections.duplicate() if l else PackedVector2Array()
+
+
+## (x, z) of the T-junctions only (a road ending at a through road).
+func t_junctions() -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	var l: StreetLayout = layout()
+	if l:
+		for j: StreetLayout.Junction in l.junctions:
+			if j.is_tee():
+				out.append(j.at)
+	return out
 
 
 func is_on_road(p: Vector2) -> bool:
@@ -230,36 +247,42 @@ func _build_markings(l: StreetLayout) -> void:
 	_gen.add_child(mi)
 
 
-## A signal on each corner of each intersection, arm reaching over the road it faces.
-## North-south roads' signals run at phase 0, east-west ones half a cycle later.
+## A signal on each junction corner that has a sidewalk under the pole and a road under the
+## arm: four at a crossing, three at a T. Signals over north-south roads run at phase 0, those
+## over east-west roads half a cycle later.
 func _build_signals(l: StreetLayout) -> void:
 	var holder: Node3D = Node3D.new()
 	holder.name = "Signals"
 	_gen.add_child(holder)
 	var d: float = l.road_width * 0.5 + POLE_INSET
 	var k: int = 0
+	# (corner x side, corner z side, arm direction); an arm along x reaches over the north-south road.
+	var corners: Array[Array] = [
+		[-1.0, 1.0, Vector2(1.0, 0.0)],
+		[1.0, -1.0, Vector2(-1.0, 0.0)],
+		[1.0, 1.0, Vector2(0.0, -1.0)],
+		[-1.0, -1.0, Vector2(0.0, 1.0)],
+	]
 	for p: Vector2 in l.intersections:
-		# (corner x side, corner z side, arm direction, controls the north-south road)
-		var corners: Array[Array] = [
-			[-1.0, 1.0, Vector2(1.0, 0.0), true],
-			[1.0, -1.0, Vector2(-1.0, 0.0), true],
-			[1.0, 1.0, Vector2(0.0, -1.0), false],
-			[-1.0, -1.0, Vector2(0.0, 1.0), false],
-		]
 		for c: Array in corners:
-			var sig: Node3D = SIGNAL_SCENE.instantiate() as Node3D
+			var arm: Vector2 = c[2] as Vector2
+			var pole: Vector2 = Vector2(p.x + (c[0] as float) * d, p.y + (c[1] as float) * d)
+			if not l.is_on_sidewalk(pole) or not l.is_on_road(pole + arm * SIGNAL_ARM):
+				continue
+			var sig: TrafficSignal = SIGNAL_SCENE.instantiate() as TrafficSignal
 			sig.name = "Signal%d" % k
 			k += 1
-			var arm: Vector2 = c[2] as Vector2
 			# Local +X is the arm: yaw so that +X points along arm.
 			sig.rotation = Vector3(0.0, atan2(-arm.y, arm.x), 0.0)
-			sig.position = Vector3(p.x + (c[0] as float) * d, l.curb_height, p.y + (c[1] as float) * d)
-			var cycle: float = sig.get("cycle_s") as float
-			sig.set("phase_offset", 0.0 if (c[3] as bool) else cycle * 0.5)
+			sig.position = Vector3(pole.x, l.curb_height, pole.y)
+			sig.phase_offset = 0.0 if absf(arm.x) > 0.5 else sig.cycle_s * 0.5
 			holder.add_child(sig)
 
 
-## Lamps along both sides of every sidewalk run, evenly spaced no more than lamp_spacing apart.
+## Lamps along both sides of every pavement run. Each run gets a lamp `margin` in from both ends
+## and evenly spaced ones between, so lamps are never more than lamp_spacing apart along a run,
+## nor across a junction (margin + junction band + margin = lamp_spacing). A run too short for
+## two gets one in its middle, which keeps the gap across a junction within lamp_spacing too.
 func _build_lamps(l: StreetLayout) -> void:
 	if spec.lamp_spacing <= 0.0:
 		return
@@ -267,14 +290,19 @@ func _build_lamps(l: StreetLayout) -> void:
 	holder.name = "Lamps"
 	_gen.add_child(holder)
 	var off: float = l.road_width * 0.5 + POLE_INSET
-	for seg: PackedFloat32Array in l.segments:
-		var r: StreetLayout.Road = l.roads[int(seg[0])]
-		var run: float = seg[2] - seg[1]
-		if run < MIN_LAMP_RUN:
-			continue
-		var n: int = ceili(run / spec.lamp_spacing)
-		for i: int in n:
-			var t: float = seg[1] + (i + 0.5) * run / n
+	var margin: float = clampf((spec.lamp_spacing - 2.0 * l.band()) * 0.5, MIN_LAMP_MARGIN, spec.lamp_spacing * 0.5)
+	for run_data: PackedFloat32Array in l.centre_runs:
+		var r: StreetLayout.Road = l.roads[int(run_data[0])]
+		var t0: float = run_data[1]
+		var run: float = run_data[2] - t0
+		var ts: Array[float] = []
+		if run <= 2.0 * margin:
+			ts.append(t0 + run * 0.5)
+		else:
+			var n: int = ceili((run - 2.0 * margin) / spec.lamp_spacing)
+			for i: int in n + 1:
+				ts.append(t0 + margin + i * (run - 2.0 * margin) / n)
+		for t: float in ts:
 			for side: float in [-1.0, 1.0]:
 				var lamp: Node3D = LAMP_SCENE.instantiate() as Node3D
 				lamp.name = "Lamp%d" % _lamps.size()
