@@ -933,6 +933,10 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_streets_layout(streets, built, floor_radius, size_name)
 	if streets.spec == null:
 		return
+	# A street arena's opening line runs down a street: the farthest-spawn pairs a match opens
+	# with are checked whatever blocked_opposites says (with it, check() already ran them).
+	if not blocked_opposites:
+		_check_farthest_spawns_blocked(arena, spawn_points, size_name)
 	_check_nothing_on_roads(arena, streets, size_name)
 	_check_markers_off_roads(arena, streets, size_name)
 	_check_buildings_on_blocks(arena, streets, floor_radius, size_name)
@@ -971,9 +975,8 @@ func _check_nothing_on_roads(arena: Node, streets: CityStreets, size_name: Strin
 	var rim: Node = arena.get_node_or_null(^"Rim")
 	if rim != null:
 		for p: Node in rim.get_children():
-			var r: Rect2 = _piece_rect(p)
-			if r.has_area():
-				pieces.append({"name": "Rim/%s" % p.name, "poly": _rect_corners(r)})
+			for part: Dictionary in _piece_polys(p):
+				pieces.append({"name": "Rim/%s/%s" % [p.name, part["name"]], "poly": part["poly"]})
 	var pavement: Array[Rect2] = roads + walks
 	for piece: Dictionary in pieces:
 		var hits: int = 0
@@ -1023,11 +1026,15 @@ func _collision_rect(n: Node) -> Rect2:
 	return out
 
 
-## Global x/z box of a rim piece: every union CSGBox3D/CSGCylinder3D/CSGSphere3D under it (its
-## walls, domes and flush patches) merged with its props' collision shapes.
-func _piece_rect(n: Node) -> Rect2:
-	var out: Rect2 = _collision_rect(n)
-	var any: bool = out.has_area()
+## The x/z footprints of a rim piece, one per part: each union CSGBox3D (its rotated rectangle),
+## CSGCylinder3D or CSGSphere3D (a CIRCLE_SIDES polygon inscribed in its circle) under it, and
+## each street prop instance's collision box. Parts are measured separately, so the empty ground
+## between a patch's props or a building's wings is never counted as covered.
+const CIRCLE_SIDES: int = 16
+
+
+func _piece_polys(n: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var shapes: Array[Node] = n.find_children("*", "CSGShape3D", true, false)
 	if n is CSGShape3D:
 		shapes.append(n)
@@ -1035,22 +1042,21 @@ func _piece_rect(n: Node) -> Rect2:
 		var csg: CSGShape3D = c as CSGShape3D
 		if csg.operation != CSGShape3D.OPERATION_UNION:
 			continue
-		var local: AABB
+		var poly: PackedVector2Array = PackedVector2Array()
 		if csg is CSGBox3D:
-			var s: Vector3 = (csg as CSGBox3D).size
-			local = AABB(-s * 0.5, s)
-		elif csg is CSGCylinder3D:
-			var cyl: CSGCylinder3D = csg as CSGCylinder3D
-			local = AABB(Vector3(-cyl.radius, -cyl.height * 0.5, -cyl.radius), Vector3(cyl.radius * 2.0, cyl.height, cyl.radius * 2.0))
-		elif csg is CSGSphere3D:
-			var rad: float = (csg as CSGSphere3D).radius
-			local = AABB(-Vector3.ONE * rad, Vector3.ONE * rad * 2.0)
-		else:
-			continue
-		var g: AABB = csg.global_transform * local
-		var r: Rect2 = Rect2(g.position.x, g.position.z, g.size.x, g.size.z)
-		out = out.merge(r) if any else r
-		any = true
+			poly = _footprint_corners(csg as CSGBox3D)
+		elif csg is CSGCylinder3D or csg is CSGSphere3D:
+			var rad: float = (csg as CSGCylinder3D).radius if csg is CSGCylinder3D else (csg as CSGSphere3D).radius
+			var centre: Vector2 = _xz(csg.global_position)
+			for i: int in CIRCLE_SIDES:
+				poly.append(centre + Vector2.from_angle(TAU * i / CIRCLE_SIDES) * rad)
+		if not poly.is_empty():
+			out.append({"name": String(n.get_path_to(csg)), "poly": poly})
+	for prop: Node in n.find_children("*", "Node3D", true, false):
+		if String(prop.scene_file_path).begins_with(PROP_DIR):
+			var r: Rect2 = _collision_rect(prop)
+			if r.has_area():
+				out.append({"name": String(n.get_path_to(prop)), "poly": _rect_corners(r)})
 	return out
 
 ## Solid Props (_collision_rect non-empty) on the streets: on a sidewalk they leave
@@ -1224,8 +1230,10 @@ func _check_park_block(arena: Node, streets: CityStreets, floor_radius: float, s
 			_check(gap >= MIN_STREET_GAP, "%s: Park/Lawn and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, b.name, gap, MIN_STREET_GAP])
 	var counts: Dictionary = {"tree": 0, "bench": 0, "fountain": 0}
 	for n: Node in park.find_children("*", "Node3D", true, false):
-		# Count the prop scenes themselves, not the .glb models instanced inside them.
+		# Count the prop scenes themselves (not the .glb models inside them), standing on the lawn.
 		if not String(n.scene_file_path).begins_with(PROP_DIR):
+			continue
+		if not Geometry2D.is_point_in_polygon(_xz((n as Node3D).global_position), poly):
 			continue
 		var prop: String = String(n.scene_file_path).get_file().get_basename()
 		if counts.has(prop):
@@ -1235,9 +1243,11 @@ func _check_park_block(arena: Node, streets: CityStreets, floor_radius: float, s
 	_check((counts["fountain"] as int) >= 1, "%s: Park has a fountain (%d)" % [size_name, counts["fountain"]])
 
 ## Round the rim's mid-radius (between street_radius and the Floor edge), sampled every
-## RIM_SAMPLE_DEG, no run of samples outside every Rim/* piece, roster building Shell and road end
-## (a road's band carried on out to the rim) spans more than RIM_MAX_GAP of arc (counted from the
-## last covered sample to the next).
+## RIM_SAMPLE_DEG, no run of samples outside every Rim/* part (_piece_polys), roster building
+## Shell, the Park's Lawn (the park block is a green patch reaching the rim) and road end spans
+## more than RIM_MAX_GAP of arc (counted from the last covered sample to the next). A road end
+## counts only where the road reaches the rim: its band past a rim-capped end (not a T-junction's
+## dead side, not a short cap).
 func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, size_name: String) -> void:
 	var rm: float = (streets.spec.street_radius + floor_radius) * 0.5
 	var polys: Array[PackedVector2Array] = []
@@ -1245,25 +1255,36 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 	_check(rim != null, "%s: has a Rim node" % size_name)
 	if rim != null:
 		for p: Node in rim.get_children():
-			var r: Rect2 = _piece_rect(p)
-			if r.has_area():
-				polys.append(_rect_corners(r))
+			for part: Dictionary in _piece_polys(p):
+				polys.append(part["poly"] as PackedVector2Array)
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group != null:
 		for b: Node in group.get_children():
 			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
 			if shell != null:
 				polys.append(_footprint_corners(shell))
+	var lawn: CSGBox3D = arena.get_node_or_null(^"Park/Lawn") as CSGBox3D
+	if lawn != null:
+		polys.append(_footprint_corners(lawn))
 	var band: float = streets.spec.road_width * 0.5 + streets.spec.sidewalk_width
+	var ends: Array[Dictionary] = []  # {along_x, across, beyond, dir}: band past a rim-capped end
+	for r: StreetLayout.Road in streets.layout().roads:
+		if not r.alive():
+			continue
+		if r.lo_rim():
+			ends.append({"along_x": r.along_x, "across": r.across, "at": r.lo, "dir": -1.0})
+		if r.hi_rim():
+			ends.append({"along_x": r.along_x, "across": r.across, "at": r.hi, "dir": 1.0})
 	var n: int = roundi(360.0 / RIM_SAMPLE_DEG)
 	var covered: Array[bool] = []
 	for i: int in n:
 		var a: float = deg_to_rad(RIM_SAMPLE_DEG * i + 0.37)
 		var p: Vector2 = Vector2(cos(a), sin(a)) * rm
 		var hit: bool = false
-		for r: Rect2 in streets.road_rects():
-			var ns: bool = r.size.y > r.size.x
-			if (ns and absf(p.x - r.get_center().x) <= band) or (not ns and absf(p.y - r.get_center().y) <= band):
+		for e: Dictionary in ends:
+			var along: float = p.x if e["along_x"] else p.y
+			var across: float = p.y if e["along_x"] else p.x
+			if absf(across - (e["across"] as float)) <= band and (along - (e["at"] as float)) * (e["dir"] as float) >= 0.0:
 				hit = true
 		for poly: PackedVector2Array in polys:
 			if hit:
@@ -1285,15 +1306,18 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 	_check(arc <= RIM_MAX_GAP, "%s: the rim at r=%.1f has no uncovered run over %.1f m of arc (longest %.1f m, ending near %.0f deg)" % [size_name, rm, RIM_MAX_GAP, arc, worst_at])
 
 
-## Props are bonus cover, never load-bearing: with collision off on every CollisionObject3D under
-## Props and every L_WALL body under Streets (lamps, signal poles), the fairness checks still pass
-## (spawn pairs where the arena checks them, the picked zone pair, every marker played and its
-## zone pairs genuinely blocked). Collision is restored afterwards.
+## Props are bonus cover, never load-bearing: with collision off on every CollisionObject3D of
+## every street prop instance (a res://props/street/ scene) anywhere in the arena -- Props, Park,
+## Rim dressing, lot cars -- and every L_WALL body under Streets (lamps, signal poles), the
+## fairness checks still pass: the farthest-spawn pairs (and opposite pairs where the arena checks
+## them), the picked zone pair, every marker played and its zone pairs genuinely blocked. Rim CSG
+## buildings stay solid (they are buildings). Collision is restored afterwards.
 func _check_fairness_without_props(arena: Node, streets: CityStreets, tag_spots: Array[Vector3], team_zones: Array[Vector3], spawn_points: Array[Vector3], min_zone_dist: float, blocked_opposites: bool, rooftop_group: String, size_name: String) -> void:
 	var saved: Array[Array] = []
-	var props: Node = arena.get_node_or_null(^"Props")
-	if props != null:
-		for c: Node in props.find_children("*", "CollisionObject3D", true, false):
+	for prop: Node in arena.find_children("*", "Node3D", true, false):
+		if not String(prop.scene_file_path).begins_with(PROP_DIR):
+			continue
+		for c: Node in prop.find_children("*", "CollisionObject3D", true, false):
 			saved.append([c, (c as CollisionObject3D).collision_layer])
 	for c: Node in streets.find_children("*", "CollisionObject3D", true, false):
 		if ((c as CollisionObject3D).collision_layer & Motor.L_WALL) != 0:
@@ -1305,7 +1329,9 @@ func _check_fairness_without_props(arena: Node, streets: CityStreets, tag_spots:
 	await get_tree().physics_frame
 	var tag: String = "%s [props off]" % size_name
 	if blocked_opposites:
-		_check_opposite_spawns_blocked(arena, spawn_points, tag)
+		_check_opposite_spawns_blocked(arena, spawn_points, tag)  # includes the farthest pairs
+	else:
+		_check_farthest_spawns_blocked(arena, spawn_points, tag)
 	var tuning: TagTuning = load(SHIPPED_TAG_TUNING) as TagTuning
 	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
 	var r: Dictionary = ts.pick_round(arena.get_world_3d().direct_space_state)

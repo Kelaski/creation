@@ -342,7 +342,7 @@ include two that come from this pass: "Buildings in the rim band" and "Small are
 - **Park.** The whole NW block. A flush 20x20 lawn (no collision) with cross paths, the fountain prop, 4 benches and 6
   trees. The old hedge/CSG park is gone.
 - **Rim.** Two domed round buildings, one round tower and two facades, all CSG, solid and non-enterable. Also three
-  flush green patches (NE, NW, and a grove along the park's west edge) and a parking lot with two cars at the west road
+  flush green patches (NE and NW) and a parking lot with two cars at the west road
   end.
 - **Props.** Three cars parked at curbs, a bus stop, two news boxes, a bench, two planters, two hydrants, four trash cans
   by doors, and a street sign.
@@ -358,15 +358,26 @@ include two that come from this pass: "Buildings in the rim band" and "Small are
 - Rim mid-radius (34 m) coverage: the longest open arc is 10.7 m (the limit is 12.6).
 
 ### Fairness
-- One marker move, for the lobby net check rather than fairness: Spawns[0] (where the lone host starts) moved to the
-  park's SE corner (-16, 0). From there, the farthest spawn the joiner gets (29, -8) has an open walk along the
-  east-west street, so the scripted sniper bot reaches a clear shot.
-- No fairness fix was needed. With props on, and again with all prop/lamp/signal collision off: every marker is played
-  and 0 of 120 rounds pick a zone pair that sees each other.
-- `blocked_opposites` stays off for small, as before.
+- **Spawns stay behind building cover.** Spawns[0] is back at (12, 25), behind the 2-story House. The first pass had
+  moved it to (-16, 0) so the lobby net check's scripted sniper could shoot, which opened a clear 45.7 m opening line
+  to Spawns[2]. The net check's bot now walks a searched path to a firing spot instead (`lobby_net_check.gd`
+  `_path_to_sight`).
+- **Farthest-spawn pairs are now checked for every street arena** (whatever `blocked_opposites` says), with props on
+  and off. All 6 small pairs are blocked by buildings.
+- **Props-off run.** It now switches off every street-prop instance anywhere in the arena (Props, Park trees, benches
+  and fountain, rim dressing, lot cars) plus the street lamps and signals. Every marker is still played, and 0 of 120
+  rounds pick a zone pair that sees each other.
+- No fairness fix was needed beyond moving Spawns[0] back.
+
+### Door exceptions
+- **Arcade:** its door faces the east end of the z-road just past the sidewalk cap, onto open rim.
+- **2-story House:** its door faces an alley toward the School.
+- No 90-degree turn or nudge gives either one a sidewalk-facing door. Neither block has a sidewalk on the building's
+  free side, and moving them breaks the Floor rule or the 2.5 m street gap.
 
 ### Open items to carry forward
 - Several Floor-rule margins are tight (bounding circle + 2 m at 38.8-39.0 of 39). Moving any roster building outward
   needs a re-check.
-- The park lawn passes the rim check only because the rim grove patch overlaps its west 5 m (`_check_rim_filled` counts
-  Rim/* pieces and roster buildings, not the Park).
+- **Park in the rim check.** `_check_rim_filled` counts the Park's Lawn as coverage: it is a full green block that
+  reaches the rim, so it fills its arc. The old overlapping grove patch is gone. Rim pieces are now measured one part at
+  a time, and a road end only counts past a rim-capped end. The longest open arc is 11.9 m (limit 12.6).

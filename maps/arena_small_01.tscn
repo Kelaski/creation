@@ -16,7 +16,6 @@
 [ext_resource type="Material" uid="uid://ckfbp0o1anjdh" path="res://maps/streets/rim_dome.tres" id="14_7dfwa"]
 [ext_resource type="Material" uid="uid://dvchystw67bj3" path="res://maps/streets/rim_brick.tres" id="15_tdjyi"]
 [ext_resource type="PackedScene" uid="uid://dk2snkvqx33ka" path="res://props/street/rock.tscn" id="16_q8ghl"]
-[ext_resource type="Material" uid="uid://h64kuvgt3hhy" path="res://maps/streets/grove_mulch.tres" id="17_jpatl"]
 [ext_resource type="Material" uid="uid://dvhjl8pdp6kpl" path="res://maps/streets/lot_asphalt.tres" id="18_qclc4"]
 [ext_resource type="PackedScene" uid="uid://bft4d14ll856f" path="res://props/street/car_b.tscn" id="19_obbhu"]
 [ext_resource type="PackedScene" uid="uid://b83q0ug6f3cyd" path="res://props/street/car_c.tscn" id="20_hwf0m"]
@@ -634,7 +633,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.05, -36.5)
 [node name="Spawns" type="Node3D" parent="." unique_id=16750434]
 
 [node name="SpawnA" type="Marker3D" parent="Spawns" unique_id=666863429]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.05, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.05, 25)
 
 [node name="SpawnB" type="Marker3D" parent="Spawns" unique_id=713332526]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 0.05, -22)
@@ -643,7 +642,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 0.05, -22)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29, 0.05, -8)
 
 [node name="SpawnD" type="Marker3D" parent="Spawns" unique_id=2102558226]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.05, 25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.05, 24)
 
 [node name="SpawnE" type="Marker3D" parent="Spawns" unique_id=1708351912]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.05, -15.5)
@@ -857,32 +856,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, 0.5)
 
 [node name="Shrub1" parent="Rim/GreenNW" unique_id=245959511 instance=ExtResource("10_7o8nl")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -1.2)
-
-[node name="ParkGrove" type="Node3D" parent="Rim" unique_id=812122440]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0, 6.5)
-
-[node name="Grass" type="CSGBox3D" parent="Rim/ParkGrove" unique_id=1036883282]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 0)
-size = Vector3(6, 0.01, 19)
-material = ExtResource("17_jpatl")
-
-[node name="Tree1" parent="Rim/ParkGrove" unique_id=1305050117 instance=ExtResource("8_lh0g6")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, -6.5)
-
-[node name="Tree2" parent="Rim/ParkGrove" unique_id=376821493 instance=ExtResource("8_lh0g6")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0.5)
-
-[node name="Tree3" parent="Rim/ParkGrove" unique_id=349502723 instance=ExtResource("8_lh0g6")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, 7)
-
-[node name="Rock1" parent="Rim/ParkGrove" unique_id=38312279 instance=ExtResource("16_q8ghl")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -3)
-
-[node name="Shrub1" parent="Rim/ParkGrove" unique_id=223017011 instance=ExtResource("10_7o8nl")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 4)
-
-[node name="Shrub2" parent="Rim/ParkGrove" unique_id=2137076554 instance=ExtResource("10_7o8nl")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -9)
 
 [node name="LotW" type="Node3D" parent="Rim" unique_id=536344631]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30.75, 0, -11)

@@ -24,7 +24,6 @@ const KILL_TARGET: int = 1
 const FIRE_AFTER_S: float = 2.0  ## a: seconds after spawning before it starts shooting
 const FIRE_EVERY: int = 10  ## a: ticks between trigger presses (the sniper rechambers in 2.5 s anyway)
 const CHEST: float = 1.0  ## m above the target's feet that a aims at
-const STRAFE_FLIP_S: float = 3.0  ## a: seconds of strafing one way (line to the target blocked) before trying the other
 const HOST_LINGER_S: float = 3.0  ## host: seconds it stays after B's player spawned (B and A see it)
 const LOBBY_PAUSE_S: float = 1.0  ## host: seconds in the lobby before the tag match (as a person would)
 
@@ -333,16 +332,17 @@ func _run_a() -> void:
 
 
 ## Aims at the host's player (where this game shows it) and fires the sniper until the end screen.
-## The players start on the arena's spawns, farthest apart, often with cover between: while the
-## line to the target is blocked it walks at it on a diagonal, sliding around the cover (as a
-## player would; switching sides every STRAFE_FLIP_S), and only fires once it is clear.
+## The players start on the arena's spawns, farthest apart, behind building cover (the arena
+## contract guarantees that line is blocked): while the line to the target is blocked it walks a
+## path to the nearest spot that sees the target (_path_to_sight, re-planned every PATH_REPLAN_S
+## in case it gets stuck), still facing the target, and only fires once the line is clear.
 func _shoot_host() -> bool:
 	var me: Player = _player(_me())
 	me.input.set_process(false)  # the script drives its input
 	var from: int = Time.get_ticks_msec() + int(FIRE_AFTER_S * 1000.0)
 	var deadline: int = Time.get_ticks_msec() + 40000
-	var side: float = 1.0
-	var flip_at: int = Time.get_ticks_msec() + int(STRAFE_FLIP_S * 1000.0)
+	var path: Array[Vector3] = []
+	var plan_at: int = 0
 	while not _main.current_screen() is EndScreen and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 		me = _player(_me())
@@ -354,17 +354,91 @@ func _shoot_host() -> bool:
 		var d: Vector3 = chest - eye
 		me.input.yaw = atan2(-d.x, -d.z)
 		me.input.pitch = asin(clampf(d.y / d.length(), -1.0, 1.0))
-		var ray := PhysicsRayQueryParameters3D.create(eye, chest, 0xFFFFFFFF, [me.get_rid(), target.get_rid()])
-		var clear: bool = me.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+		var space: PhysicsDirectSpaceState3D = me.get_world_3d().direct_space_state
+		var skip: Array[RID] = [me.get_rid(), target.get_rid()]
+		var clear: bool = _clear_line(space, eye, chest, skip, 0xFFFFFFFF)
 		var move: Vector2 = Vector2.ZERO
 		if not clear:
-			if Time.get_ticks_msec() >= flip_at:
-				side = -side
-				flip_at = Time.get_ticks_msec() + int(STRAFE_FLIP_S * 1000.0)
-			move = Vector2(side, -1.0).normalized()  # forward and to one side: slides around the cover
+			if Time.get_ticks_msec() >= plan_at:
+				path = _path_to_sight(space, me.global_position, eye.y - me.global_position.y, chest, skip)
+				plan_at = Time.get_ticks_msec() + int(PATH_REPLAN_S * 1000.0)
+			while not path.is_empty() and Vector2(path[0].x - me.global_position.x, path[0].z - me.global_position.z).length() < WAYPOINT_NEAR:
+				path.pop_front()
+			if not path.is_empty():
+				var w: Vector3 = path[0] - me.global_position
+				# Move input is in the view's frame: turn the world direction into it.
+				var local: Vector3 = Basis(Vector3.UP, me.input.yaw).inverse() * Vector3(w.x, 0.0, w.z).normalized()
+				move = Vector2(local.x, local.z)
+			else:
+				# No planned spot (or standing on one that turned out blocked): walk at the target
+				# on a diagonal, sliding round the cover, as before the path search.
+				move = Vector2(1.0 if (Time.get_ticks_msec() / 3000) % 2 == 0 else -1.0, -1.0).normalized()
 		var fire: bool = clear and Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
 		me.input._latch(false, false, false, false, move, fire, true)
 	return _main.current_screen() is EndScreen
+
+
+const PATH_STEP: float = 2.0  ## a: grid spacing (m) of the walk search toward a firing spot
+const PATH_REACH: int = 24  ## a: grid steps the walk search covers each way from the start (48 m)
+const PATH_REPLAN_S: float = 3.0  ## a: seconds between re-plans while the line is still blocked
+const WAYPOINT_NEAR: float = 0.8  ## a: m from a waypoint that counts as reached
+const PATH_MAX_STEP_UP: float = 0.5  ## a: highest rise between grid points the walk takes (curbs, not cars)
+const PATH_PROBE_UP: Array[float] = [0.4, 1.2]  ## a: heights (m) of the rays that test a walk segment
+const PATH_HALF_WIDTH: float = 0.35  ## a: the player's half-width, for the segment's side rays
+
+
+## Breadth-first search over a PATH_STEP grid from `start` for the nearest grid point whose eye
+## sees `chest`, walking only segments a player fits along (rays at PATH_PROBE_UP, centre and both
+## sides, on Combat.MASK_WALLS) with floor under every point. Returns the waypoints after the start
+## (empty if none within PATH_REACH steps).
+func _path_to_sight(space: PhysicsDirectSpaceState3D, start: Vector3, eye_up: float, chest: Vector3, skip: Array[RID]) -> Array[Vector3]:
+	var came: Dictionary = {Vector2i.ZERO: Vector2i.ZERO}
+	var at: Dictionary = {Vector2i.ZERO: start}
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	var head: int = 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		var p: Vector3 = at[c]
+		# The start itself never counts: the caller only plans while its own line is blocked.
+		if c != Vector2i.ZERO and _clear_line(space, p + Vector3.UP * eye_up, chest, skip, 0xFFFFFFFF):
+			var out: Array[Vector3] = []
+			var k: Vector2i = c
+			while k != Vector2i.ZERO:
+				out.push_front(at[k] as Vector3)
+				k = came[k]
+			return out
+		for dir: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nb: Vector2i = c + dir
+			if came.has(nb) or absi(nb.x) > PATH_REACH or absi(nb.y) > PATH_REACH:
+				continue
+			var q: Vector3 = start + Vector3(nb.x * PATH_STEP, 0.0, nb.y * PATH_STEP)
+			var floor_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 2.0, q + Vector3.DOWN * 1.0, Combat.MASK_WALLS, skip))
+			if floor_hit.is_empty():
+				continue
+			q.y = (floor_hit["position"] as Vector3).y
+			if q.y - p.y > PATH_MAX_STEP_UP or not _walkable(space, p, q, skip):
+				continue
+			came[nb] = c
+			at[nb] = q
+			queue.append(nb)
+	return []
+
+
+## A player fits along p -> q: rays at each PATH_PROBE_UP height, on the centre line and
+## PATH_HALF_WIDTH to either side, all clear.
+func _walkable(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, skip: Array[RID]) -> bool:
+	var side: Vector3 = Vector3(q.z - p.z, 0.0, p.x - q.x).normalized() * PATH_HALF_WIDTH
+	for h: float in PATH_PROBE_UP:
+		for s: float in [-1.0, 0.0, 1.0]:
+			var off: Vector3 = Vector3.UP * h + side * s
+			if not _clear_line(space, p + off, q + off, skip, Combat.MASK_WALLS):
+				return false
+	return true
+
+
+func _clear_line(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, skip: Array[RID], mask: int) -> bool:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip)).is_empty()
 
 
 # ---- Joiner B
