@@ -320,3 +320,53 @@ is now the live record; the coverage figure in "What changed" above is supersede
 - **Large Spawn90 <-> Spawn180 is a clear 30.6 m line.** It is pre-existing: it was already open in the scene before this
   plan, so Cover never blocked it. It is not a farthest-pick or opposite-by-index pair, so no guard catches it. Worth a
   look alongside the small/medium `blocked_opposites` gap above.
+
+## City streets pass: small (2026-11-16)
+
+Plan: `docs/superpowers/plans/2026-11-15-city-streets.md`, Task 3. Decisions in `docs/decisions/2026-11-15-city-streets.md`
+include two that come from this pass: "Buildings in the rim band" and "Small arena radius".
+
+### What changed
+- **Radius 36 -> 39 m.** Floor and BoundaryHole are 39, the Boundary is 40. The SkyBarrier's 12 walls and Ceiling are
+  scaled by 39/36 (positions, box sizes, ceiling radius). Wall heights, the ceiling y=53 and every wall's facing are
+  unchanged. A fit search showed no street grid with an intersection and a park on its own block fits at 36 m; 39 m is
+  the smallest that does.
+- **Streets.** `maps/streets/small_streets.tres` has one north-south road at x=-8 and one east-west road at z=-8, crossing
+  in a single 4-way junction. street_radius is 29 (a 10 m rim). The builder adds 4 signals, the lamps, crosswalks and
+  lane dashes.
+- **Buildings moved onto blocks** (rotations in 90 deg steps):
+  - NE block: School (x -2..16, z -2..20; door onto the x-road sidewalk), Arcade, and the 2-story House.
+  - SE block: Library (door onto the x-road sidewalk) and the 1-story House (door onto the z-road sidewalk).
+  - SW block: Corner store (door onto the z-road sidewalk).
+  - Arcade and the 2-story House face alleys, because no sidewalk borders them.
+- **Park.** The whole NW block. A flush 20x20 lawn (no collision) with cross paths, the fountain prop, 4 benches and 6
+  trees. The old hedge/CSG park is gone.
+- **Rim.** Two domed round buildings, one round tower and two facades, all CSG, solid and non-enterable. Also three
+  flush green patches (NE, NW, and a grove along the park's west edge) and a parking lot with two cars at the west road
+  end.
+- **Props.** Three cars parked at curbs, a bus stop, two news boxes, a bench, two planters, two hydrants, four trash cans
+  by doors, and a street sign.
+- **Markers.** All markers were re-placed, all off the roads:
+  - The rooftop TagSpot is on the School roof.
+  - TagSpots are in the park and the south rim.
+  - TeamZones are at the park grove, the NE green and behind the Library.
+  - Spawns are spread over the rim lots and alleys.
+
+### Coverage
+- Roster footprints are 1200 m^2 of 4778 m^2 floor (~25%). That is lower than at 36 m because roads and sidewalks now
+  take the middle.
+- Rim mid-radius (34 m) coverage: the longest open arc is 10.7 m (the limit is 12.6).
+
+### Fairness
+- One marker move, for the lobby net check rather than fairness: Spawns[0] (where the lone host starts) moved to the
+  park's SE corner (-16, 0). From there, the farthest spawn the joiner gets (29, -8) has an open walk along the
+  east-west street, so the scripted sniper bot reaches a clear shot.
+- No fairness fix was needed. With props on, and again with all prop/lamp/signal collision off: every marker is played
+  and 0 of 120 rounds pick a zone pair that sees each other.
+- `blocked_opposites` stays off for small, as before.
+
+### Open items to carry forward
+- Several Floor-rule margins are tight (bounding circle + 2 m at 38.8-39.0 of 39). Moving any roster building outward
+  needs a re-check.
+- The park lawn passes the rim check only because the rim grove patch overlaps its west 5 m (`_check_rim_filled` counts
+  Rim/* pieces and roster buildings, not the Park).

@@ -54,7 +54,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 36.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true)
+	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true, true)
 	await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true)
 	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
@@ -68,7 +68,8 @@ func _check(ok: bool, what: String) -> void:
 
 
 ## Loads arena_path, instances it, and asserts its contract: an Arena root with min_zone_dist; a
-## Floor CSGCylinder3D of radius floor_radius (the plan's per-size radius: 36 / 52 / 73 m);
+## Floor CSGCylinder3D of radius floor_radius (per-size radius: 39 / 52 / 73 m; small grew from 36
+## for its street grid, decision 30d496c);
 ## TagSpots/TeamZones/Spawns each holding exactly spots/zones/spawns Marker3D children; every
 ## marker with floor within 1 m below it and outside every building's footprint; and a
 ## TagSpawns built from the arena's own markers and tuning picking a round whose two zones are
@@ -76,12 +77,17 @@ func _check(ok: bool, what: String) -> void:
 ## {"footprint": Vector2(x, z), "stories": int}, entry i = Buildings/Building<i+1>), also the
 ## city contract (_check_city): every building's recipe, stairs, the park, the anchor
 ## (buildings[anchor_index]) near a TagSpots marker, and one rooftop_group marker on its roof.
-func check(arena_path: String, size_name: String, floor_radius: float, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false, buildings: Array[Dictionary] = [], anchor_index: int = 0, rooftop_group: String = "", expect_park: bool = true) -> void:
+func check(arena_path: String, size_name: String, floor_radius: float, min_zone_dist: float, spots: int, zones: int, spawns: int, blocked_opposites: bool = false, buildings: Array[Dictionary] = [], anchor_index: int = 0, rooftop_group: String = "", expect_park: bool = true, expect_streets: bool = false) -> void:
 	var packed: PackedScene = load(arena_path) as PackedScene
 	_check(packed != null, "%s: %s loads" % [size_name, arena_path])
 	if packed == null:
 		return
 	var arena: Node = packed.instantiate()
+	# CityStreets builds (and emits streets_built) in _ready, so listen before the arena enters the tree.
+	var streets: CityStreets = arena.get_node_or_null(^"Streets") as CityStreets
+	var streets_built: Array[bool] = [false]
+	if streets != null:
+		streets.streets_built.connect(func() -> void: streets_built[0] = true)
 	add_child(arena)
 	_check(arena is Arena, "%s: root is an Arena" % size_name)
 	if not (arena is Arena):
@@ -129,6 +135,10 @@ func check(arena_path: String, size_name: String, floor_radius: float, min_zone_
 	if not buildings.is_empty():
 		_check_city(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
 		_check_every_marker_played(arena, tag_spots, team_zones, min_zone_dist, rooftop_group, size_name)
+	if expect_streets:
+		_check(streets != null, "%s: has a Streets (CityStreets) node" % size_name)
+	if streets != null:
+		await _check_streets(arena, streets, streets_built[0], floor_radius, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
 	arena.queue_free()
 
@@ -474,7 +484,8 @@ func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictio
 	for i: int in nodes.size():
 		if nodes[i] != null:
 			_check_stairs_reachable(nodes[i], int(buildings[i]["stories"]), size_name)
-	if expect_park:
+	# A street arena's park is a whole block of props on a flush lawn: _check_park_block's job.
+	if expect_park and arena.get_node_or_null(^"Streets") == null:
 		_check_park(arena, size_name)
 	_check_buildings_dont_overlap(arena, size_name)
 	_check_anchor_tallest(nodes, anchor_index, size_name)
@@ -890,3 +901,417 @@ func _hit_name(hit: Dictionary) -> String:
 		return "nothing"
 	var c: Object = hit["collider"]
 	return String((c as Node).name) if c is Node else str(c)
+
+
+# --- City streets (docs/superpowers/plans/2026-11-15-city-streets.md) ---------------------------
+# Run for every arena with a Streets (CityStreets) node; a no-op for arenas without one.
+
+## The band between street_radius and the Floor edge (Global Constraints): roads stay out of it.
+const MIN_RIM_BAND: float = 10.0
+## Smallest park lawn side per arena size (Global Constraints).
+const PARK_LAWN_MIN: Dictionary = {"small": 20.0, "medium": 26.0, "large": 34.0}
+const PARK_MIN_TREES: int = 4
+const PARK_MIN_BENCHES: int = 4
+## A flush lawn's top sits at most this far above the ground (the player has no step-up).
+const FLUSH_TOL: float = 0.02
+## A curb-parked car's outer side is within this of its road rect's edge.
+const CAR_CURB_TOL: float = 0.3
+## Clear sidewalk width a solid prop on a sidewalk leaves beside it (ruling R1).
+const MIN_CLEAR_SIDEWALK: float = 1.5
+## Two footprints sharing less than this area (m^2) only touch.
+const OVERLAP_EPS: float = 0.01
+## _check_rim_filled samples the rim mid-radius every RIM_SAMPLE_DEG; no uncovered run longer
+## than RIM_MAX_GAP of arc (the lot-depth minimum: a gap a rim piece could have filled).
+const RIM_SAMPLE_DEG: float = 2.0
+const RIM_MAX_GAP: float = 12.6
+## Markers stand at least this far (x/z) from every street lamp and signal pole.
+const MARKER_POLE_CLEARANCE: float = 1.0
+## Street prop scenes (res://props/street/<name>.tscn).
+const PROP_DIR: String = "res://props/street/"
+
+func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius: float, tag_spots: Array[Vector3], team_zones: Array[Vector3], spawn_points: Array[Vector3], min_zone_dist: float, blocked_opposites: bool, rooftop_group: String, size_name: String) -> void:
+	_check_streets_layout(streets, built, floor_radius, size_name)
+	if streets.spec == null:
+		return
+	_check_nothing_on_roads(arena, streets, size_name)
+	_check_markers_off_roads(arena, streets, size_name)
+	_check_buildings_on_blocks(arena, streets, floor_radius, size_name)
+	_check_park_block(arena, streets, floor_radius, size_name)
+	_check_rim_filled(arena, streets, floor_radius, size_name)
+	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
+
+
+## Streets has a spec, its streets_built fired while the arena entered the tree, it built road and
+## sidewalk bodies, and the rim band (Floor radius - street_radius) is at least MIN_RIM_BAND.
+func _check_streets_layout(streets: CityStreets, built: bool, floor_radius: float, size_name: String) -> void:
+	_check(streets.spec != null, "%s: Streets has a CityStreetSpec" % size_name)
+	_check(built, "%s: Streets emitted streets_built" % size_name)
+	_check(streets.surface_bodies().size() == 2, "%s: Streets built its road and sidewalk bodies (%d)" % [size_name, streets.surface_bodies().size()])
+	if streets.spec == null:
+		return
+	var band: float = floor_radius - streets.spec.street_radius
+	_check(band >= MIN_RIM_BAND - 0.001, "%s: rim band (Floor %.1f - street_radius %.1f) is >= %.0f m (%.1f)" % [size_name, floor_radius, streets.spec.street_radius, MIN_RIM_BAND, band])
+	_check(not streets.road_rects().is_empty() and not streets.intersections().is_empty(), "%s: Streets has roads and at least one intersection (%d roads, %d junctions)" % [size_name, streets.road_rects().size(), streets.intersections().size()])
+
+## No Buildings/* Shell or Rim/* piece overlaps a road or sidewalk rect. Solid Props (anything
+## under Props with collision) may stand on a sidewalk (ruling R1) if they leave
+## MIN_CLEAR_SIDEWALK of it clear beside them, but never on a road -- except cars, which may sit on
+## a road only inside one road rect within CAR_CURB_TOL of its edge (parked at the curb), and
+## never on both edges of one road at the same point (one lane always clear).
+func _check_nothing_on_roads(arena: Node, streets: CityStreets, size_name: String) -> void:
+	var roads: Array[Rect2] = streets.road_rects()
+	var walks: Array[Rect2] = streets.sidewalk_rects()
+	var pieces: Array[Dictionary] = []
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group != null:
+		for b: Node in group.get_children():
+			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+			if shell != null:
+				pieces.append({"name": "Buildings/%s" % b.name, "poly": _footprint_corners(shell)})
+	var rim: Node = arena.get_node_or_null(^"Rim")
+	if rim != null:
+		for p: Node in rim.get_children():
+			var r: Rect2 = _piece_rect(p)
+			if r.has_area():
+				pieces.append({"name": "Rim/%s" % p.name, "poly": _rect_corners(r)})
+	var pavement: Array[Rect2] = roads + walks
+	for piece: Dictionary in pieces:
+		var hits: int = 0
+		for r: Rect2 in pavement:
+			if _overlap_area(piece["poly"] as PackedVector2Array, _rect_corners(r)) > OVERLAP_EPS:
+				hits += 1
+		_check(hits == 0, "%s: %s stays off every road and sidewalk (overlaps %d)" % [size_name, piece["name"], hits])
+	_check_props_on_streets(arena, roads, walks, size_name)
+
+func _rect_corners(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+
+func _poly_in_rect(poly: PackedVector2Array, r: Rect2) -> bool:
+	var grown: Rect2 = r.grow(0.01)
+	for c: Vector2 in poly:
+		if not grown.has_point(c):
+			return false
+	return true
+
+
+func _overlap_area(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var total: float = 0.0
+	for poly: PackedVector2Array in Geometry2D.intersect_polygons(a, b):
+		var s: float = 0.0
+		for i: int in poly.size():
+			var q: Vector2 = poly[(i + 1) % poly.size()]
+			s += poly[i].x * q.y - q.x * poly[i].y
+		total += absf(s) * 0.5
+	return total
+
+
+## Global x/z box round every enabled collision shape of a CollisionObject3D with a non-zero
+## layer under n (an empty Rect2 if none: clutter props have no collision).
+func _collision_rect(n: Node) -> Rect2:
+	var out: Rect2 = Rect2()
+	var any: bool = false
+	for c: Node in n.find_children("*", "CollisionShape3D", true, false):
+		var cs: CollisionShape3D = c as CollisionShape3D
+		var body: CollisionObject3D = cs.get_parent() as CollisionObject3D
+		if cs.shape == null or cs.disabled or body == null or body.collision_layer == 0:
+			continue
+		var b: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+		var r: Rect2 = Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+		out = out.merge(r) if any else r
+		any = true
+	return out
+
+
+## Global x/z box of a rim piece: every union CSGBox3D/CSGCylinder3D/CSGSphere3D under it (its
+## walls, domes and flush patches) merged with its props' collision shapes.
+func _piece_rect(n: Node) -> Rect2:
+	var out: Rect2 = _collision_rect(n)
+	var any: bool = out.has_area()
+	var shapes: Array[Node] = n.find_children("*", "CSGShape3D", true, false)
+	if n is CSGShape3D:
+		shapes.append(n)
+	for c: Node in shapes:
+		var csg: CSGShape3D = c as CSGShape3D
+		if csg.operation != CSGShape3D.OPERATION_UNION:
+			continue
+		var local: AABB
+		if csg is CSGBox3D:
+			var s: Vector3 = (csg as CSGBox3D).size
+			local = AABB(-s * 0.5, s)
+		elif csg is CSGCylinder3D:
+			var cyl: CSGCylinder3D = csg as CSGCylinder3D
+			local = AABB(Vector3(-cyl.radius, -cyl.height * 0.5, -cyl.radius), Vector3(cyl.radius * 2.0, cyl.height, cyl.radius * 2.0))
+		elif csg is CSGSphere3D:
+			var rad: float = (csg as CSGSphere3D).radius
+			local = AABB(-Vector3.ONE * rad, Vector3.ONE * rad * 2.0)
+		else:
+			continue
+		var g: AABB = csg.global_transform * local
+		var r: Rect2 = Rect2(g.position.x, g.position.z, g.size.x, g.size.z)
+		out = out.merge(r) if any else r
+		any = true
+	return out
+
+## Solid Props (_collision_rect non-empty) on the streets: on a sidewalk they leave
+## MIN_CLEAR_SIDEWALK clear beside them (ruling R1); never on a road, except cars parked at the
+## curb (inside one road rect, outer side within CAR_CURB_TOL of its edge), and never two cars on
+## opposite edges of one road at the same point (one lane always clear).
+func _check_props_on_streets(arena: Node, roads: Array[Rect2], walks: Array[Rect2], size_name: String) -> void:
+	var props: Node = arena.get_node_or_null(^"Props")
+	if props == null:
+		return
+	var parked: Array[Dictionary] = []
+	for p: Node in props.get_children():
+		var r: Rect2 = _collision_rect(p)
+		if not r.has_area():
+			continue
+		var poly: PackedVector2Array = _rect_corners(r)
+		var is_car: bool = String(p.scene_file_path).get_file().begins_with("car_")
+		var on: Array[int] = []
+		for i: int in roads.size():
+			if _overlap_area(poly, _rect_corners(roads[i])) > OVERLAP_EPS:
+				on.append(i)
+		if not on.is_empty() and not is_car:
+			_check(false, "%s: solid prop Props/%s stays off the roads (on %d road rects)" % [size_name, p.name, on.size()])
+		elif not on.is_empty():
+			var home: int = -1
+			for i: int in on:
+				if roads[i].grow(0.01).encloses(r):
+					home = i
+			var curb: float = _curb_gap(roads[home], r) if home >= 0 else INF
+			_check(home >= 0 and curb <= CAR_CURB_TOL, "%s: car Props/%s is parked at the curb: inside one road rect, %.2f m from its edge (<= %.1f)" % [size_name, p.name, curb, CAR_CURB_TOL])
+			if home >= 0:
+				parked.append({"road": home, "rect": r, "name": String(p.name)})
+		for w: Rect2 in walks:
+			if _overlap_area(poly, _rect_corners(w)) > OVERLAP_EPS:
+				var clear: float = _sidewalk_clear(w, r)
+				_check(clear >= MIN_CLEAR_SIDEWALK, "%s: Props/%s leaves %.2f m of clear sidewalk beside it (>= %.1f)" % [size_name, p.name, clear, MIN_CLEAR_SIDEWALK])
+	for i: int in parked.size():
+		for j: int in range(i + 1, parked.size()):
+			if parked[i]["road"] != parked[j]["road"]:
+				continue
+			var road: Rect2 = roads[parked[i]["road"] as int]
+			var ra: Rect2 = parked[i]["rect"]
+			var rb: Rect2 = parked[j]["rect"]
+			var ax: int = 0 if road.size.x >= road.size.y else 1
+			var across: int = 1 - ax
+			var same_side: bool = (ra.get_center()[across] < road.get_center()[across]) == (rb.get_center()[across] < road.get_center()[across])
+			var overlap: float = minf(ra.end[ax], rb.end[ax]) - maxf(ra.position[ax], rb.position[ax])
+			_check(same_side or overlap <= 0.0, "%s: cars %s and %s leave one lane clear (opposite curbs overlap %.2f m along the road)" % [size_name, parked[i]["name"], parked[j]["name"], overlap])
+
+
+## Distance from a car's outer side to the nearer long edge of its road rect.
+func _curb_gap(road: Rect2, r: Rect2) -> float:
+	if road.size.x >= road.size.y:
+		return minf(r.position.y - road.position.y, road.end.y - r.end.y)
+	return minf(r.position.x - road.position.x, road.end.x - r.end.x)
+
+
+## Widest clear strip a prop footprint r leaves on sidewalk piece w, across the piece (its short
+## axis; both axes for a square corner or cap).
+func _sidewalk_clear(w: Rect2, r: Rect2) -> float:
+	var best: float = 0.0
+	if w.size.x <= w.size.y + 0.01:
+		best = maxf(best, maxf(r.position.x - w.position.x, w.end.x - r.end.x))
+	if w.size.y <= w.size.x + 0.01:
+		best = maxf(best, maxf(r.position.y - w.position.y, w.end.y - r.end.y))
+	return best
+
+## No TagSpots/TeamZones/Spawns marker stands on a road, nor within MARKER_POLE_CLEARANCE of a
+## street lamp or signal pole (solid L_WALL props the builder places on the sidewalks).
+func _check_markers_off_roads(arena: Node, streets: CityStreets, size_name: String) -> void:
+	var poles: Array[Vector2] = []
+	for lamp: Node3D in streets.lamps():
+		poles.append(_xz(lamp.global_position))
+	var signals: Node = streets.get_node_or_null(^"Generated/Signals")
+	if signals != null:
+		for s: Node in signals.get_children():
+			poles.append(_xz((s as Node3D).global_position))
+	for group_name: String in MARKER_GROUPS:
+		var markers: Node = arena.get_node_or_null(NodePath(group_name))
+		if markers == null:
+			continue
+		for c: Node in markers.get_children():
+			if not (c is Marker3D):
+				continue
+			var p: Vector2 = _xz((c as Marker3D).global_position)
+			_check(not streets.is_on_road(p), "%s: %s marker %s at %s is off the roads" % [size_name, group_name, c.name, p])
+			var nearest: float = INF
+			for q: Vector2 in poles:
+				nearest = minf(nearest, p.distance_to(q))
+			_check(nearest >= MARKER_POLE_CLEARANCE, "%s: %s marker %s is >= %.1f m from every lamp and signal pole (%.2f)" % [size_name, group_name, c.name, MARKER_POLE_CLEARANCE, nearest])
+
+
+## Every roster Buildings/Building<N> Shell footprint lies inside one block, where a block on the
+## street_radius square's edge runs on outward to the Floor's bounding square (roster buildings
+## may reach into the rim band, decision e4882c7); and the building is rotated a multiple of 90
+## deg. Staying off roads and sidewalks is _check_nothing_on_roads'; the Floor rule is
+## _check_buildings'.
+func _check_buildings_on_blocks(arena: Node, streets: CityStreets, floor_radius: float, size_name: String) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	var blocks: Array[Rect2] = []
+	for b: Rect2 in streets.block_rects():
+		blocks.append(_outer_block(b, streets.spec.street_radius, floor_radius))
+	for b: Node in group.get_children():
+		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+		if not String(b.name).begins_with("Building") or shell == null:
+			continue
+		var poly: PackedVector2Array = _footprint_corners(shell)
+		var home: int = -1
+		for i: int in blocks.size():
+			if _poly_in_rect(poly, blocks[i]):
+				home = i
+		_check(home >= 0, "%s: %s lies inside one block (outer blocks run to the Floor) (corners %s)" % [size_name, b.name, poly])
+		var yaw: float = rad_to_deg((b as Node3D).global_rotation.y)
+		var off: float = fposmod(yaw + 45.0, 90.0) - 45.0
+		_check(absf(off) <= 0.5, "%s: %s is rotated a multiple of 90 deg (%.2f deg)" % [size_name, b.name, yaw])
+
+
+## A block rect from CityStreets.block_rects(), with every side on the street_radius square
+## pushed out to the Floor's bounding square.
+func _outer_block(r: Rect2, street_radius: float, floor_radius: float) -> Rect2:
+	var lo: Vector2 = r.position
+	var hi: Vector2 = r.end
+	if lo.x <= -street_radius + 0.01:
+		lo.x = -floor_radius
+	if lo.y <= -street_radius + 0.01:
+		lo.y = -floor_radius
+	if hi.x >= street_radius - 0.01:
+		hi.x = floor_radius
+	if hi.y >= street_radius - 0.01:
+		hi.y = floor_radius
+	return Rect2(lo, hi - lo)
+
+## Park/Lawn (a CSGBox3D) is at least PARK_LAWN_MIN square, flush with the ground (top <=
+## FLUSH_TOL), inside the Floor and inside block_rect(spec.park_block) (an outer block running on to
+## the Floor), off every road and sidewalk, at least MIN_STREET_GAP from every roster Shell, and no
+## roster building stands in the park block. The Park holds >= PARK_MIN_TREES trees,
+## >= PARK_MIN_BENCHES benches and a fountain (street prop instances).
+func _check_park_block(arena: Node, streets: CityStreets, floor_radius: float, size_name: String) -> void:
+	var park: Node3D = arena.get_node_or_null(^"Park") as Node3D
+	var lawn: CSGBox3D = park.get_node_or_null(^"Lawn") as CSGBox3D if park != null else null
+	_check(lawn != null, "%s: has a Park with a Lawn CSGBox3D" % size_name)
+	if lawn == null:
+		return
+	var need: float = PARK_LAWN_MIN.get(size_name, 20.0) as float
+	_check(lawn.size.x >= need - SIZE_TOL and lawn.size.z >= need - SIZE_TOL, "%s: Park/Lawn is at least %.0fx%.0f m (%.1fx%.1f)" % [size_name, need, need, lawn.size.x, lawn.size.z])
+	var top: float = lawn.global_position.y + lawn.size.y * 0.5
+	_check(top <= FLUSH_TOL, "%s: Park/Lawn is flush with the ground (top y %.3f <= %.2f)" % [size_name, top, FLUSH_TOL])
+	var poly: PackedVector2Array = _footprint_corners(lawn)
+	var far: float = 0.0
+	for c: Vector2 in poly:
+		far = maxf(far, c.length())
+	_check(far <= floor_radius, "%s: Park/Lawn stays inside the Floor (farthest corner %.1f <= %.1f)" % [size_name, far, floor_radius])
+	var block: Rect2 = _outer_block(streets.block_rect(streets.spec.park_block), streets.spec.street_radius, floor_radius)
+	_check(block.has_area() and _poly_in_rect(poly, block), "%s: Park/Lawn lies inside park block %s (%s)" % [size_name, streets.spec.park_block, block])
+	var hits: int = 0
+	for r: Rect2 in streets.road_rects() + streets.sidewalk_rects():
+		if _overlap_area(poly, _rect_corners(r)) > OVERLAP_EPS:
+			hits += 1
+	_check(hits == 0, "%s: Park/Lawn stays off every road and sidewalk (overlaps %d)" % [size_name, hits])
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group != null:
+		for b: Node in group.get_children():
+			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+			if shell == null:
+				continue
+			var fp: PackedVector2Array = _footprint_corners(shell)
+			_check(_overlap_area(fp, _rect_corners(block)) <= OVERLAP_EPS, "%s: the park block holds no building (%s)" % [size_name, b.name])
+			var gap: float = _rect_gap(poly, fp)
+			_check(gap >= MIN_STREET_GAP, "%s: Park/Lawn and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, b.name, gap, MIN_STREET_GAP])
+	var counts: Dictionary = {"tree": 0, "bench": 0, "fountain": 0}
+	for n: Node in park.find_children("*", "Node3D", true, false):
+		# Count the prop scenes themselves, not the .glb models instanced inside them.
+		if not String(n.scene_file_path).begins_with(PROP_DIR):
+			continue
+		var prop: String = String(n.scene_file_path).get_file().get_basename()
+		if counts.has(prop):
+			counts[prop] = (counts[prop] as int) + 1
+	_check((counts["tree"] as int) >= PARK_MIN_TREES, "%s: Park has >= %d trees (%d)" % [size_name, PARK_MIN_TREES, counts["tree"]])
+	_check((counts["bench"] as int) >= PARK_MIN_BENCHES, "%s: Park has >= %d benches (%d)" % [size_name, PARK_MIN_BENCHES, counts["bench"]])
+	_check((counts["fountain"] as int) >= 1, "%s: Park has a fountain (%d)" % [size_name, counts["fountain"]])
+
+## Round the rim's mid-radius (between street_radius and the Floor edge), sampled every
+## RIM_SAMPLE_DEG, no run of samples outside every Rim/* piece, roster building Shell and road end
+## (a road's band carried on out to the rim) spans more than RIM_MAX_GAP of arc (counted from the
+## last covered sample to the next).
+func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, size_name: String) -> void:
+	var rm: float = (streets.spec.street_radius + floor_radius) * 0.5
+	var polys: Array[PackedVector2Array] = []
+	var rim: Node = arena.get_node_or_null(^"Rim")
+	_check(rim != null, "%s: has a Rim node" % size_name)
+	if rim != null:
+		for p: Node in rim.get_children():
+			var r: Rect2 = _piece_rect(p)
+			if r.has_area():
+				polys.append(_rect_corners(r))
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group != null:
+		for b: Node in group.get_children():
+			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+			if shell != null:
+				polys.append(_footprint_corners(shell))
+	var band: float = streets.spec.road_width * 0.5 + streets.spec.sidewalk_width
+	var n: int = roundi(360.0 / RIM_SAMPLE_DEG)
+	var covered: Array[bool] = []
+	for i: int in n:
+		var a: float = deg_to_rad(RIM_SAMPLE_DEG * i + 0.37)
+		var p: Vector2 = Vector2(cos(a), sin(a)) * rm
+		var hit: bool = false
+		for r: Rect2 in streets.road_rects():
+			var ns: bool = r.size.y > r.size.x
+			if (ns and absf(p.x - r.get_center().x) <= band) or (not ns and absf(p.y - r.get_center().y) <= band):
+				hit = true
+		for poly: PackedVector2Array in polys:
+			if hit:
+				break
+			hit = Geometry2D.is_point_in_polygon(p, poly)
+		covered.append(hit)
+	var worst: int = 0
+	var worst_at: float = 0.0
+	var run: int = 0
+	for k: int in n * 2:
+		if covered[k % n]:
+			run = 0
+			continue
+		run += 1
+		if run > worst and run <= n:
+			worst = run
+			worst_at = RIM_SAMPLE_DEG * (k % n)
+	var arc: float = deg_to_rad(RIM_SAMPLE_DEG) * rm * (worst + 1) if worst > 0 else 0.0
+	_check(arc <= RIM_MAX_GAP, "%s: the rim at r=%.1f has no uncovered run over %.1f m of arc (longest %.1f m, ending near %.0f deg)" % [size_name, rm, RIM_MAX_GAP, arc, worst_at])
+
+
+## Props are bonus cover, never load-bearing: with collision off on every CollisionObject3D under
+## Props and every L_WALL body under Streets (lamps, signal poles), the fairness checks still pass
+## (spawn pairs where the arena checks them, the picked zone pair, every marker played and its
+## zone pairs genuinely blocked). Collision is restored afterwards.
+func _check_fairness_without_props(arena: Node, streets: CityStreets, tag_spots: Array[Vector3], team_zones: Array[Vector3], spawn_points: Array[Vector3], min_zone_dist: float, blocked_opposites: bool, rooftop_group: String, size_name: String) -> void:
+	var saved: Array[Array] = []
+	var props: Node = arena.get_node_or_null(^"Props")
+	if props != null:
+		for c: Node in props.find_children("*", "CollisionObject3D", true, false):
+			saved.append([c, (c as CollisionObject3D).collision_layer])
+	for c: Node in streets.find_children("*", "CollisionObject3D", true, false):
+		if ((c as CollisionObject3D).collision_layer & Motor.L_WALL) != 0:
+			saved.append([c, (c as CollisionObject3D).collision_layer])
+	_check(not saved.is_empty(), "%s: props and street poles to switch off for the fairness re-run (%d bodies)" % [size_name, saved.size()])
+	for pair: Array in saved:
+		(pair[0] as CollisionObject3D).collision_layer = 0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var tag: String = "%s [props off]" % size_name
+	if blocked_opposites:
+		_check_opposite_spawns_blocked(arena, spawn_points, tag)
+	var tuning: TagTuning = load(SHIPPED_TAG_TUNING) as TagTuning
+	var ts: TagSpawns = TagSpawns.new(tuning, tag_spots, team_zones, min_zone_dist)
+	var r: Dictionary = ts.pick_round(arena.get_world_3d().direct_space_state)
+	var picked: Array = r["zones"]
+	_check(picked.size() == 2 and team_zones[picked[0]].distance_to(team_zones[picked[1]]) >= min_zone_dist, "%s: pick_round returns two zones >= %.1f m apart (%s)" % [tag, min_zone_dist, r])
+	_check_every_marker_played(arena, tag_spots, team_zones, min_zone_dist, rooftop_group, tag)
+	for pair: Array in saved:
+		(pair[0] as CollisionObject3D).collision_layer = pair[1] as int
+	await get_tree().physics_frame
