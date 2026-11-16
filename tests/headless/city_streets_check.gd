@@ -2,8 +2,10 @@ extends MoveTestBase
 ## Street builder. Fixture A ($Streets, in the scene): a 52 m Floor plus a 3x3 grid (+-22, radius
 ## 42, a 10 m rim) where all 9 crossings fit. Fixture B (built in code, off to the side): roads at
 ## x -26/0/26 and z -14/14, radius 40, where the z roads can't reach across the x = +-26 corner
-## roads and end in T-junctions, while those corner roads run on to the rim; plus an x road at 45
-## that clipping drops entirely.
+## roads and end in T-junctions, while those corner roads run on to the rim; plus x roads at 36
+## (inside the bounding square) and 45 (outside it) that clipping drops entirely. Fixture C (in
+## code, the other side): +-24 at radius 42, where at the four outer corners neither road covers
+## the other, so the z roads stop short with their own caps against the x roads' sidewalks.
 ## Checks the query API, network topology (caps only at the rim, no stranded voids), exact
 ## sidewalk face slopes, raised beveled sidewalks (rays + a real player walking over them),
 ## props, determinism, collision layers, and that nothing generated is saved into the scene.
@@ -17,11 +19,13 @@ const EPS: float = 0.001
 const RAY_NUDGE: Vector2 = Vector2(0.0031, 0.0047)
 const POLE_LINE: float = 3.8  ## lamp / signal poles stand road_width / 2 + 0.8 from the centre line
 const B_OFFSET: Vector3 = Vector3(300.0, 0.0, 0.0)
+const C_OFFSET: Vector3 = Vector3(-300.0, 0.0, 0.0)
 
 @onready var _streets: CityStreets = $Streets
 
 var _space: PhysicsDirectSpaceState3D
 var _b: CityStreets
+var _c: CityStreets
 
 
 func _ready() -> void:
@@ -39,7 +43,8 @@ func _ready() -> void:
 	await _check_signal_and_determinism()
 	print("-- fixture A: 3x3 grid")
 	_check_roads(_streets, 6)
-	_check_topology(_streets, 0)
+	_check_topology(_streets, 0, 0)
+	_check_overlaps(_streets)
 	_check_sidewalks(_streets)
 	_check_faces(_streets)
 	_check_intersections_a()
@@ -50,16 +55,31 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	_check_bevels(spec)
 	await _check_walks(spec)
-	print("-- fixture B: T-junctions, corner roads to the rim, a dropped road")
-	_build_b()
+	print("-- fixture B: T-junctions, corner roads to the rim, dropped roads")
+	_b = _build_fixture(PackedFloat32Array([-26.0, 0.0, 26.0, 36.0, 45.0]), PackedFloat32Array([-14.0, 14.0]), 40.0, B_OFFSET)
 	_check_roads(_b, 5)
-	_check_topology(_b, 4)
+	_check_topology(_b, 4, 0)
+	_check_overlaps(_b)
 	_check_sidewalks(_b)
 	_check_faces(_b)
 	_check_tees(_b)
 	_check_blocks_b()
 	_check_signals(_b, 2 * 4 + 4 * 3)
 	_check_lamps(_b)
+	print("-- fixture C: outer crossings where neither road covers the other")
+	_c = _build_fixture(PackedFloat32Array([-24.0, 0.0, 24.0]), PackedFloat32Array([-24.0, 0.0, 24.0]), 42.0, C_OFFSET)
+	_check_roads(_c, 6)
+	_check_topology(_c, 0, 4)
+	_check_overlaps(_c)
+	_check_sidewalks(_c)
+	_check_faces(_c)
+	_check(_c.intersections().size() == 5 and _c.t_junctions().is_empty(), "fixture C: 5 crossings, no Ts (%d)" % _c.intersections().size())
+	_check_signals(_c, 5 * 4)
+	_check_lamps(_c)
+	for i: int in 2:
+		await get_tree().physics_frame
+	_ray_hole_sweep(_b, "B")
+	_ray_hole_sweep(_c, "C")
 	_check_saved_scene()
 	_finish()
 
@@ -98,17 +118,71 @@ func _collider_signature(root: Node) -> Array[String]:
 	return out
 
 
-func _build_b() -> void:
+## A CityStreets built from a spec made in code, under a holder offset well away from fixture A.
+func _build_fixture(x_roads: PackedFloat32Array, z_roads: PackedFloat32Array, radius: float, offset: Vector3) -> CityStreets:
 	var spec: CityStreetSpec = CityStreetSpec.new()
-	spec.x_roads = PackedFloat32Array([-26.0, 0.0, 26.0, 45.0])
-	spec.z_roads = PackedFloat32Array([-14.0, 14.0])
-	spec.street_radius = 40.0
+	spec.x_roads = x_roads
+	spec.z_roads = z_roads
+	spec.street_radius = radius
 	var holder: Node3D = Node3D.new()
-	holder.position = B_OFFSET
+	holder.position = offset
 	add_child(holder)
-	_b = CityStreets.new()
-	_b.spec = spec
-	holder.add_child(_b)
+	var st: CityStreets = CityStreets.new()
+	st.spec = spec
+	holder.add_child(st)
+	return st
+
+
+## Pavements overlap only where two roads really cross, and no sidewalk overlaps any pavement.
+func _check_overlaps(st: CityStreets) -> void:
+	var roads: Array[Rect2] = st.road_rects()
+	var xs: PackedVector2Array = st.intersections()
+	var ok: bool = true
+	for a: int in roads.size():
+		for b: int in range(a + 1, roads.size()):
+			var inter: Rect2 = roads[a].intersection(roads[b])
+			if inter.get_area() <= EPS:
+				continue
+			var crossing: bool = false
+			for p: Vector2 in xs:
+				if inter.grow(EPS).has_point(p):
+					crossing = true
+			if not crossing:
+				ok = false
+				print("  roads %s and %s overlap away from a crossing" % [roads[a], roads[b]])
+	for w: Rect2 in st.sidewalk_rects():
+		for r: Rect2 in roads:
+			if w.intersection(r).get_area() > EPS:
+				ok = false
+				print("  sidewalk %s overlaps road %s" % [w, r])
+	_check(ok, "pavements overlap only at crossings; no sidewalk overlaps a pavement")
+
+
+## Rays straight down every 0.25 m over every road and sidewalk rect find the street surface at
+## surface_height(): no hole in the colliders (new T corner squares and short caps included).
+func _ray_hole_sweep(st: CityStreets, label: String) -> void:
+	var space: PhysicsDirectSpaceState3D = st.get_world_3d().direct_space_state
+	var rays: int = 0
+	var holes: int = 0
+	var rects: Array[Rect2] = st.road_rects() + st.sidewalk_rects()
+	for r: Rect2 in rects:
+		var x: float = r.position.x + 0.02
+		while x < r.end.x - 0.02:
+			var z: float = r.position.y + 0.02
+			while z < r.end.y - 0.02:
+				var p: Vector2 = Vector2(x, z) + RAY_NUDGE
+				var g: Vector3 = st.to_global(Vector3(p.x, 0.0, p.y))
+				var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(g + Vector3.UP * 5.0, g + Vector3.DOWN, Motor.L_SOLID)
+				var hit: Dictionary = space.intersect_ray(q)
+				rays += 1
+				var want: float = st.surface_height(p)
+				if hit.is_empty() or absf(st.to_local(hit["position"] as Vector3).y - want) > 0.01:
+					holes += 1
+					if holes < 5:
+						print("  fixture %s: no street surface at %s (want y %.3f, hit %s)" % [label, p, want, hit.get("position", "nothing")])
+				z += 0.25
+			x += 0.25
+	_check(holes == 0 and rays > 0, "fixture %s ray-hole sweep: street surface under all %d rays (%d holes)" % [label, rays, holes])
 
 
 # --- roads, topology, sidewalks ----------------------------------------------------------------
@@ -138,11 +212,14 @@ func _check_roads(st: CityStreets, expected: int) -> void:
 ## Every road end either touches a cross road's pavement (a T) or is a sidewalk-capped rim end
 ## within road_width / 2 + sidewalk of street_radius. No pavement-adjacent void anywhere inside
 ## street_radius, and every other point well inside it is road, sidewalk or a block lot.
-func _check_topology(st: CityStreets, expected_tee_ends: int) -> void:
+## (Only exception: a road that meets a crossing road where neither spans the other stops short
+## with a cap whose far edge meets the other road's sidewalk; expected_short_caps counts those.)
+func _check_topology(st: CityStreets, expected_tee_ends: int, expected_short_caps: int) -> void:
 	var spec: CityStreetSpec = st.spec
 	var hw: float = spec.road_width * 0.5
 	var reach: float = hw + spec.sidewalk_width
 	var tee_ends: int = 0
+	var short_caps: int = 0
 	var ends_ok: bool = true
 	for r: Rect2 in st.road_rects():
 		var mid: Vector2 = r.get_center()
@@ -160,10 +237,16 @@ func _check_topology(st: CityStreets, expected_tee_ends: int) -> void:
 				ends_ok = false
 				print("  road %s end %s is neither a T nor capped" % [r, end])
 			elif cap_out.length() < spec.street_radius - reach - EPS:
-				ends_ok = false
-				print("  road %s cap at %s is %.1f m inside the rim" % [r, cap_out, spec.street_radius - cap_out.length()])
-	_check(ends_ok, "every road end is a T or a sidewalk cap at the rim")
-	_check(tee_ends == expected_tee_ends, "road ends at T-junctions: %d == %d" % [tee_ends, expected_tee_ends])
+				# Short cap: allowed only flush against a crossing road's sidewalk, with no pavement
+				# beyond it.
+				var past: Vector2 = cap_out + dir * sgn * 0.05
+				if st.is_on_sidewalk(past) and not st.is_on_road(past):
+					short_caps += 1
+				else:
+					ends_ok = false
+					print("  road %s cap at %s is %.1f m inside the rim" % [r, cap_out, spec.street_radius - cap_out.length()])
+	_check(ends_ok, "every road end is a T, a sidewalk cap at the rim, or a cap against a crossing road's sidewalk")
+	_check(tee_ends == expected_tee_ends and short_caps == expected_short_caps, "T ends %d == %d, short caps %d == %d" % [tee_ends, expected_tee_ends, short_caps, expected_short_caps])
 	var voids: int = 0
 	for r: Rect2 in st.road_rects():
 		var mid: Vector2 = r.get_center()
@@ -255,6 +338,10 @@ func _check_sidewalks(st: CityStreets) -> void:
 				var jt: float = j.x if ax else j.y
 				if on_this and absf(t - jt) < outer + 0.5:
 					near = true
+			# Also beside a crossing road's line: a short cap may meet this road's sidewalk there.
+			for o: Rect2 in st.road_rects():
+				if _along_x(o) != ax and absf(t - (o.get_center().x if ax else o.get_center().y)) < outer + 0.5:
+					near = true
 			if absf(t - lo) < outer + 0.5 or absf(t - hi) < outer + 0.5:
 				near = true  # a T end or a cap
 			if not near:
@@ -287,7 +374,7 @@ func _check_faces(st: CityStreets) -> void:
 			bad += 1
 			continue
 		var n: Vector3 = c.normalized()
-		min_y = minf(min_y, faces[k].y)
+		min_y = minf(min_y, minf(faces[k].y, minf(faces[k + 1].y, faces[k + 2].y)))
 		if n.y <= 0.0:
 			bad += 1
 			continue
@@ -348,15 +435,22 @@ func _check_tees(st: CityStreets) -> void:
 	_check(ok, "T-junctions join flush, open the through sidewalk and keep the far side")
 
 
-## Fixture B: the dropped x = 45 line splits nothing, and the x = +-26 corner roads' outer
-## columns are single tall blocks because the terminated z roads never reach them.
+## Fixture B: the dropped x = 36 (inside the bounding square) and x = 45 (outside it) lines
+## split nothing, so east of x = 26 is one continuous lot out to the rim; and the x = +-26 corner
+## roads' outer columns are single tall blocks because the terminated z roads never reach them.
 func _check_blocks_b() -> void:
 	var outer_w: Rect2 = _b.block_rect(Vector2i(0, 0))
 	var merged_w: bool = outer_w == _b.block_rect(Vector2i(0, 1)) and outer_w == _b.block_rect(Vector2i(0, 2))
-	var merged_e: bool = _b.block_rect(Vector2i(3, 0)) == _b.block_rect(Vector2i(3, 2)) and _b.block_rect(Vector2i(3, 1)) == _b.block_rect(Vector2i(4, 1))
+	var east: Rect2 = _b.block_rect(Vector2i(3, 1))
+	var merged_e: bool = true
+	for i: int in range(3, 6):
+		for j: int in 3:
+			if _b.block_rect(Vector2i(i, j)) != east:
+				merged_e = false
 	var split_mid: bool = _b.block_rect(Vector2i(1, 0)) != _b.block_rect(Vector2i(1, 1)) and _b.block_rect(Vector2i(1, 1)) != _b.block_rect(Vector2i(2, 1))
 	_check(merged_w and merged_e and split_mid, "blocks follow the surviving network (W %s, E %s, mid %s)" % [merged_w, merged_e, split_mid])
-	_check(is_equal_approx(outer_w.end.x, -32.0) and is_equal_approx(outer_w.size.y, 80.0), "outer column block spans every row (%s)" % outer_w)
+	_check(outer_w.is_equal_approx(Rect2(-40.0, -40.0, 8.0, 80.0)), "west column block spans every row (%s)" % outer_w)
+	_check(east.is_equal_approx(Rect2(32.0, -40.0, 8.0, 80.0)), "east block runs from x = 26's sidewalk across the dropped x = 36 line to the rim, inside the square (%s)" % east)
 	_check(_b.block_rects().size() == 8, "8 distinct blocks in fixture B (%d)" % _b.block_rects().size())
 
 

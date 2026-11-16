@@ -290,7 +290,14 @@ func _build_lamps(l: StreetLayout) -> void:
 	holder.name = "Lamps"
 	_gen.add_child(holder)
 	var off: float = l.road_width * 0.5 + POLE_INSET
-	var margin: float = clampf((spec.lamp_spacing - 2.0 * l.band()) * 0.5, MIN_LAMP_MARGIN, spec.lamp_spacing * 0.5)
+	# Across a junction the gap is at least the junction band plus two minimum margins; a shorter
+	# spacing can't be honoured there, so say so and space lamps at the smallest workable pitch.
+	var spacing: float = spec.lamp_spacing
+	var min_spacing: float = 2.0 * l.band() + 2.0 * MIN_LAMP_MARGIN
+	if spacing < min_spacing:
+		push_warning("CityStreetSpec: lamp_spacing %.1f m is under the %.1f m a junction needs; using %.1f m" % [spacing, min_spacing, min_spacing])
+		spacing = min_spacing
+	var margin: float = clampf((spacing - 2.0 * l.band()) * 0.5, MIN_LAMP_MARGIN, spacing * 0.5)
 	for run_data: PackedFloat32Array in l.centre_runs:
 		var r: StreetLayout.Road = l.roads[int(run_data[0])]
 		var t0: float = run_data[1]
@@ -299,7 +306,7 @@ func _build_lamps(l: StreetLayout) -> void:
 		if run <= 2.0 * margin:
 			ts.append(t0 + run * 0.5)
 		else:
-			var n: int = ceili((run - 2.0 * margin) / spec.lamp_spacing)
+			var n: int = ceili((run - 2.0 * margin) / spacing)
 			for i: int in n + 1:
 				ts.append(t0 + margin + i * (run - 2.0 * margin) / n)
 		for t: float in ts:

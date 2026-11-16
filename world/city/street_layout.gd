@@ -14,12 +14,18 @@ extends RefCounted
 ##   cover the other; if neither does, the outer one (larger |offset|); if still tied, the z-road.
 ##   The terminating road's pavement runs up to the through road's pavement edge (no cap) and the
 ##   through road's sidewalk opens there with corner squares. The through road keeps its extent.
-## - Extents are recomputed from the raw lengths on every settle pass, so nothing is stranded.
+## - If the through road doesn't span the terminator's band either (it ends inside the junction),
+##   there is no T: the terminator stops short with its own cap, its sidewalk meeting the through
+##   road's and the pavements never overlapping. Both caps are at the circle edge (rim caps).
+## - Extents are recomputed from the raw lengths on every settle pass, so nothing is stranded. A
+##   road left shorter than sidewalk_width is dropped and the network settles again.
 
 const SNAP: float = 0.0001
 const EPS: float = 0.001
 const MAX_PASSES: int = 32
 const PAD: float = 1.0  ## ground cells around the street grid
+const END_TEE: int = 0  ## a terminated end that joins the through road in a T
+const END_CAP_BEFORE: int = 1  ## a terminated end that stops short with its own cap
 
 enum Cell { GROUND, ROAD, SIDEWALK }
 
@@ -34,6 +40,15 @@ class Road:
 	var hi: float
 	var lo_junction: bool = false
 	var hi_junction: bool = false
+	var lo_short: bool = false  ## lo end stops short of a crossing road with its own cap
+	var hi_short: bool = false
+
+	## A capped end at the circle edge (not a T, not a short cap).
+	func lo_rim() -> bool:
+		return not lo_junction and not lo_short
+
+	func hi_rim() -> bool:
+		return not hi_junction and not hi_short
 
 	func alive() -> bool:
 		return hi - lo > 0.001
@@ -125,22 +140,18 @@ func _build_roads(spec: CityStreetSpec) -> void:
 	var raw: Array[Vector2] = []
 	for r: Road in roads:
 		raw.append(Vector2(r.lo, r.hi))
-	var term: Dictionary = {}  ## Vector2i(road, end: 0 lo / 1 hi) -> through road index
-	var settled: bool = false
-	for _pass: int in MAX_PASSES:
-		_apply_terms(raw, term)
-		var next: Dictionary = _find_terms()
-		if next.recursive_equal(term, 2):
-			settled = true
+	# Roads left shorter than a sidewalk are dropped, then the network settles again so any road
+	# that ended against one gets its own end (cap or T) recomputed.
+	var term: Dictionary = {}
+	for _round: int in roads.size() + 1:
+		term = _settle(raw)
+		var dropped: bool = false
+		for i: int in roads.size():
+			if roads[i].alive() and roads[i].hi - roads[i].lo < sidewalk_width:
+				raw[i] = Vector2.ZERO
+				dropped = true
+		if not dropped:
 			break
-		term = next
-	if not settled:
-		push_warning("CityStreetSpec: road network did not settle in %d passes" % MAX_PASSES)
-	_apply_terms(raw, term)
-	# Roads too short to be useful are dropped, along with any T they ended in.
-	for r: Road in roads:
-		if r.alive() and r.hi - r.lo < sidewalk_width:
-			r.hi = r.lo
 	for r: Road in roads:
 		if r.alive():
 			road_rects.append(r.rect(half_w()))
@@ -158,8 +169,8 @@ func _build_roads(spec: CityStreetSpec) -> void:
 				junctions.append(j)
 	for key: Vector2i in term:
 		var t: int = key.x
-		var p: int = term[key] as int
-		if not roads[t].alive() or not roads[p].alive():
+		var p: int = (term[key] as Vector2i).x
+		if (term[key] as Vector2i).y != END_TEE or not roads[t].alive() or not roads[p].alive():
 			continue
 		var j: Junction = Junction.new()
 		j.ns = p if roads[t].along_x else t
@@ -189,27 +200,59 @@ func _raw_road(along_x: bool, across: float) -> Road:
 	return r
 
 
-## Resets every road to its raw extent, then cuts each terminated end at its through road's
-## pavement edge.
+## Settles the network from the raw extents and returns the terminations it settled on.
+func _settle(raw: Array[Vector2]) -> Dictionary:
+	var term: Dictionary = {}
+	var settled: bool = false
+	for _pass: int in MAX_PASSES:
+		_apply_terms(raw, term)
+		var next: Dictionary = _find_terms()
+		if next.recursive_equal(term, 2):
+			settled = true
+			break
+		term = next
+	if not settled:
+		push_warning("CityStreetSpec: road network did not settle in %d passes" % MAX_PASSES)
+	_apply_terms(raw, term)
+	return term
+
+
+## Where a terminated end of a road stops, given the through road p: at p's pavement edge for a
+## T, or (cap-before) so that its rim-style cap ends at p's sidewalk edge.
+func _cut(p: Road, end: int, kind: int) -> float:
+	var off: float = half_w() if kind == END_TEE else band() + sidewalk_width
+	return p.across - off if end == 1 else p.across + off
+
+
+## Resets every road to its raw extent, then applies each termination
+## (Vector2i(road, end: 0 lo / 1 hi) -> Vector2i(through road, END_TEE / END_CAP_BEFORE)).
 func _apply_terms(raw: Array[Vector2], term: Dictionary) -> void:
 	for i: int in roads.size():
 		roads[i].lo = raw[i].x
 		roads[i].hi = raw[i].y
 		roads[i].lo_junction = false
 		roads[i].hi_junction = false
+		roads[i].lo_short = false
+		roads[i].hi_short = false
 	for key: Vector2i in term:
 		var r: Road = roads[key.x]
-		var p: Road = roads[term[key] as int]
+		var v: Vector2i = term[key] as Vector2i
+		var cut: float = _cut(roads[v.x], key.y, v.y)
 		if key.y == 1:
-			r.hi = minf(r.hi, p.across - half_w())
-			r.hi_junction = true
+			r.hi = minf(r.hi, cut)
+			r.hi_junction = v.y == END_TEE
+			r.hi_short = v.y == END_CAP_BEFORE
 		else:
-			r.lo = maxf(r.lo, p.across + half_w())
-			r.lo_junction = true
+			r.lo = maxf(r.lo, cut)
+			r.lo_junction = v.y == END_TEE
+			r.lo_short = v.y == END_CAP_BEFORE
 
 
-## Every meeting of two roads that isn't a crossing becomes a T: picks the terminating road and
-## its end. Of two Ts on the same end, the nearer one wins.
+## Every meeting of two roads that isn't a crossing terminates one of them: picks the road and
+## its end. It forms a T when the through road spans the terminator's band; otherwise (the
+## through road itself ends inside the junction) the terminator stops short with its own cap,
+## sidewalk to sidewalk with the through road (END_CAP_BEFORE). Of two cuts on one end, the
+## nearer one wins.
 func _find_terms() -> Dictionary:
 	var out: Dictionary = {}
 	for ai: int in roads.size():
@@ -233,13 +276,16 @@ func _find_terms() -> Dictionary:
 			var tr: Road = roads[t]
 			var pr: Road = roads[p]
 			var end: int = 1 if pr.across >= (tr.lo + tr.hi) * 0.5 else 0
+			var kind: int = END_TEE if _covers(pr, tr.across) else END_CAP_BEFORE
 			var key: Vector2i = Vector2i(t, end)
+			var cut: float = _cut(pr, end, kind)
 			if out.has(key):
-				var cur: float = roads[out[key] as int].across
-				if (end == 1 and pr.across < cur) or (end == 0 and pr.across > cur):
-					out[key] = p
+				var cur: Vector2i = out[key] as Vector2i
+				var cur_cut: float = _cut(roads[cur.x], end, cur.y)
+				if (end == 1 and cut < cur_cut) or (end == 0 and cut > cur_cut):
+					out[key] = Vector2i(p, kind)
 			else:
-				out[key] = p
+				out[key] = Vector2i(p, kind)
 	return out
 
 
@@ -248,15 +294,17 @@ func _covers(r: Road, t: float) -> bool:
 	return r.lo <= t - band() + EPS and t + band() <= r.hi + EPS
 
 
-## Road a's footprint (rim caps included) overlaps road b's band, and the other way round.
+## Road a's footprint (rim caps included) overlaps or touches road b's band, and the other way
+## round. Touching counts so a cap-before end, which stops exactly at the through road's band,
+## keeps its termination on the next settle pass.
 func _collide(a: Road, b: Road) -> bool:
 	var bb: float = band()
 	var a_lo: float = a.lo - (0.0 if a.lo_junction else sidewalk_width)
 	var a_hi: float = a.hi + (0.0 if a.hi_junction else sidewalk_width)
 	var b_lo: float = b.lo - (0.0 if b.lo_junction else sidewalk_width)
 	var b_hi: float = b.hi + (0.0 if b.hi_junction else sidewalk_width)
-	var a_hits: bool = a_lo < b.across + bb - EPS and b.across - bb < a_hi - EPS
-	var b_hits: bool = b_lo < a.across + bb - EPS and a.across - bb < b_hi - EPS
+	var a_hits: bool = a_lo < b.across + bb + EPS and b.across - bb < a_hi + EPS
+	var b_hits: bool = b_lo < a.across + bb + EPS and a.across - bb < b_hi + EPS
 	return a_hits and b_hits
 
 
@@ -428,13 +476,15 @@ func sidewalk_height(p: Vector2) -> float:
 # x_roads[i - 1] and x_roads[i] (column 0 and the last column reach the street_radius bounding
 # square), rows likewise for z_roads. Two neighbouring index cells belong to the same block unless
 # a surviving road runs along their shared side, so a dropped road splits nothing and a terminated
-# road splits only the cells it actually reaches. A block's rect is the lot inside the sidewalks
-# of the roads around it (the bounding rect of its index cells).
+# road splits only the cells it actually reaches. A block's rect is the bounding rect of its
+# cells' lots: inside the sidewalks of the roads around it, straight across lines with no road,
+# clamped to the street_radius bounding square (cells outside the square add nothing).
 
 func block_count() -> Vector2i:
 	return Vector2i(_x_lines.size() + 1, _z_lines.size() + 1)
 
 
+## Index cell (i, j) as if every spec line were a road: used to decide which lines separate.
 func _cell_rect(i: int, j: int) -> Rect2:
 	var n: Vector2i = block_count()
 	var bb: float = band()
@@ -442,15 +492,40 @@ func _cell_rect(i: int, j: int) -> Rect2:
 	var x1: float = street_radius if i == n.x - 1 else _x_lines[i] - bb
 	var z0: float = -street_radius if j == 0 else _z_lines[j - 1] + bb
 	var z1: float = street_radius if j == n.y - 1 else _z_lines[j] - bb
-	# A cell past the bounding square (a spec line beyond street_radius) collapses to zero size.
 	return Rect2(x0, z0, maxf(x1 - x0, 0.0), maxf(z1 - z0, 0.0))
 
 
-## Whether a surviving road with this centre line (along_x as given) overlaps [t0, t1] along its run.
+## The lot part of index cell (i, j): a side on a separating road stops at that road's sidewalk,
+## a side on a non-separating line runs to the line itself (so the neighbour across continues
+## it), and everything is clamped to the street_radius bounding square. Empty when the cell lies
+## outside the square.
+func _lot_rect(i: int, j: int, sep_x: PackedByteArray, sep_z: PackedByteArray) -> Rect2:
+	var n: Vector2i = block_count()
+	var bb: float = band()
+	var r: float = street_radius
+	var x0: float = -r if i == 0 else _x_lines[i - 1] + (bb if sep_x[(i - 1) * n.y + j] else 0.0)
+	var x1: float = r if i == n.x - 1 else _x_lines[i] - (bb if sep_x[i * n.y + j] else 0.0)
+	var z0: float = -r if j == 0 else _z_lines[j - 1] + (bb if sep_z[i * n.y + j - 1] else 0.0)
+	var z1: float = r if j == n.y - 1 else _z_lines[j] - (bb if sep_z[i * n.y + j] else 0.0)
+	x0 = clampf(x0, -r, r)
+	x1 = clampf(x1, -r, r)
+	z0 = clampf(z0, -r, r)
+	z1 = clampf(z1, -r, r)
+	if x1 - x0 <= EPS or z1 - z0 <= EPS:
+		return Rect2()
+	return Rect2(x0, z0, x1 - x0, z1 - z0)
+
+
+## Whether a surviving road with this centre line (along_x as given) separates the cells along
+## [t0, t1] of its run: it overlaps that span, or the span lies beyond one of its rim ends (out
+## there is rim ground, and lots on either side of the line don't join round the cap). A T end
+## or a short cap separates nothing beyond it.
 func _road_spans(along_x: bool, across: float, t0: float, t1: float) -> bool:
 	for r: Road in roads:
 		if r.alive() and r.along_x == along_x and is_equal_approx(r.across, across):
-			if minf(r.hi, t1) - maxf(r.lo, t0) > EPS:
+			var lo: float = -INF if r.lo_rim() else r.lo
+			var hi: float = INF if r.hi_rim() else r.hi
+			if minf(hi, t1) - maxf(lo, t0) > EPS:
 				return true
 	return false
 
@@ -467,13 +542,23 @@ func _build_blocks() -> void:
 	parent.resize(n.x * n.y)
 	for k: int in parent.size():
 		parent[k] = k
+	# sep_x[i * n.y + j]: the line between columns i and i + 1 is a road along row j;
+	# sep_z[i * n.y + j]: the line between rows j and j + 1 is a road along column i.
+	var sep_x: PackedByteArray = PackedByteArray()
+	var sep_z: PackedByteArray = PackedByteArray()
+	sep_x.resize(n.x * n.y)
+	sep_z.resize(n.x * n.y)
 	for i: int in n.x:
 		for j: int in n.y:
 			var c: Rect2 = _cell_rect(i, j)
-			if i + 1 < n.x and not _road_spans(false, _x_lines[i], c.position.y, c.end.y):
-				_union(parent, i * n.y + j, (i + 1) * n.y + j)
-			if j + 1 < n.y and not _road_spans(true, _z_lines[j], c.position.x, c.end.x):
-				_union(parent, i * n.y + j, i * n.y + j + 1)
+			if i + 1 < n.x:
+				sep_x[i * n.y + j] = 1 if _road_spans(false, _x_lines[i], c.position.y, c.end.y) else 0
+				if not sep_x[i * n.y + j]:
+					_union(parent, i * n.y + j, (i + 1) * n.y + j)
+			if j + 1 < n.y:
+				sep_z[i * n.y + j] = 1 if _road_spans(true, _z_lines[j], c.position.x, c.end.x) else 0
+				if not sep_z[i * n.y + j]:
+					_union(parent, i * n.y + j, i * n.y + j + 1)
 	_block_of.resize(parent.size())
 	var count: Dictionary = {}  ## root -> number of index cells
 	var span: Dictionary = {}  ## root -> Rect2i of index cells (position = min col/row, end = max + 1)
@@ -481,8 +566,12 @@ func _build_blocks() -> void:
 		var root: int = _find(parent, k)
 		_block_of[k] = root
 		var idx: Vector2i = Vector2i(k / n.y, k % n.y)
-		var c: Rect2 = _cell_rect(idx.x, idx.y)
-		_block_rect_of[root] = c if not _block_rect_of.has(root) else (_block_rect_of[root] as Rect2).merge(c)
+		var c: Rect2 = _lot_rect(idx.x, idx.y, sep_x, sep_z)
+		if not _block_rect_of.has(root):
+			_block_rect_of[root] = Rect2()
+		if c.has_area():  # cells outside the bounding square add nothing
+			var cur: Rect2 = _block_rect_of[root] as Rect2
+			_block_rect_of[root] = c if not cur.has_area() else cur.merge(c)
 		count[root] = (count.get(root, 0) as int) + 1
 		var one: Rect2i = Rect2i(idx, Vector2i.ONE)
 		span[root] = one if not span.has(root) else (span[root] as Rect2i).merge(one)
