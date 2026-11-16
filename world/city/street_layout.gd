@@ -147,7 +147,8 @@ func _build_roads(spec: CityStreetSpec) -> void:
 		term = _settle(raw)
 		var dropped: bool = false
 		for i: int in roads.size():
-			if roads[i].alive() and roads[i].hi - roads[i].lo < sidewalk_width:
+			# Raw-alive but now shorter than a sidewalk (or cut right through): drop it.
+			if _raw_alive(raw, i) and roads[i].hi - roads[i].lo < sidewalk_width:
 				raw[i] = Vector2.ZERO
 				dropped = true
 		if not dropped:
@@ -178,8 +179,6 @@ func _build_roads(spec: CityStreetSpec) -> void:
 		j.at = Vector2(roads[j.ns].across, roads[j.ew].across)
 		j.term = t
 		j.term_side = -1.0 if key.y == 1 else 1.0
-		if not _covers(roads[p], roads[t].across):
-			push_warning("CityStreetSpec: T-junction at %s doesn't fit: the through road ends inside the junction" % j.at)
 		junctions.append(j)
 	junctions.sort_custom(func(a: Junction, b: Junction) -> bool:
 		return a.at.x < b.at.x or (is_equal_approx(a.at.x, b.at.x) and a.at.y < b.at.y))
@@ -200,13 +199,18 @@ func _raw_road(along_x: bool, across: float) -> Road:
 	return r
 
 
+## Whether road i has any extent before terminations (dropped roads have none).
+func _raw_alive(raw: Array[Vector2], i: int) -> bool:
+	return raw[i].y - raw[i].x > EPS
+
+
 ## Settles the network from the raw extents and returns the terminations it settled on.
 func _settle(raw: Array[Vector2]) -> Dictionary:
 	var term: Dictionary = {}
 	var settled: bool = false
 	for _pass: int in MAX_PASSES:
 		_apply_terms(raw, term)
-		var next: Dictionary = _find_terms()
+		var next: Dictionary = _find_terms(raw)
 		if next.recursive_equal(term, 2):
 			settled = true
 			break
@@ -253,15 +257,17 @@ func _apply_terms(raw: Array[Vector2], term: Dictionary) -> void:
 ## through road itself ends inside the junction) the terminator stops short with its own cap,
 ## sidewalk to sidewalk with the through road (END_CAP_BEFORE). Of two cuts on one end, the
 ## nearer one wins.
-func _find_terms() -> Dictionary:
+## Roads are judged by raw extent, so one cut right through by a termination keeps that
+## termination (and is then dropped) instead of flickering back to full length.
+func _find_terms(raw: Array[Vector2]) -> Dictionary:
 	var out: Dictionary = {}
 	for ai: int in roads.size():
 		var a: Road = roads[ai]
-		if a.along_x or not a.alive():
+		if a.along_x or not _raw_alive(raw, ai):
 			continue
 		for bi: int in roads.size():
 			var b: Road = roads[bi]
-			if not b.along_x or not b.alive() or not _collide(a, b):
+			if not b.along_x or not _raw_alive(raw, bi) or not _collide(a, b):
 				continue
 			var ca: bool = _covers(a, b.across)
 			var cb: bool = _covers(b, a.across)
@@ -484,15 +490,32 @@ func block_count() -> Vector2i:
 	return Vector2i(_x_lines.size() + 1, _z_lines.size() + 1)
 
 
-## Index cell (i, j) as if every spec line were a road: used to decide which lines separate.
-func _cell_rect(i: int, j: int) -> Rect2:
-	var n: Vector2i = block_count()
+## Whether any surviving road runs on this spec line.
+func _line_alive(along_x: bool, across: float) -> bool:
+	for r: Road in roads:
+		if r.alive() and r.along_x == along_x and is_equal_approx(r.across, across):
+			return true
+	return false
+
+
+## Span [lo, hi] of index cell k between sorted lines (inset by a band only at lines with a
+## surviving road), clamped to the street_radius square; hi <= lo means the cell is empty.
+func _span(lines: Array[float], k: int, along_x_roads: bool) -> Vector2:
+	var r: float = street_radius
 	var bb: float = band()
-	var x0: float = -street_radius if i == 0 else _x_lines[i - 1] + bb
-	var x1: float = street_radius if i == n.x - 1 else _x_lines[i] - bb
-	var z0: float = -street_radius if j == 0 else _z_lines[j - 1] + bb
-	var z1: float = street_radius if j == n.y - 1 else _z_lines[j] - bb
-	return Rect2(x0, z0, maxf(x1 - x0, 0.0), maxf(z1 - z0, 0.0))
+	var lo: float = -r if k == 0 else lines[k - 1] + (bb if _line_alive(along_x_roads, lines[k - 1]) else 0.0)
+	var hi: float = r if k == lines.size() else lines[k] - (bb if _line_alive(along_x_roads, lines[k]) else 0.0)
+	return Vector2(clampf(lo, -r, r), clampf(hi, -r, r))
+
+
+## Index cell (i, j)'s true clamped extent (empty Rect2 when it has no room): used to decide
+## which lines separate and which cells can join at all.
+func _cell_rect(i: int, j: int) -> Rect2:
+	var sx: Vector2 = _span(_x_lines, i, false)  # columns lie between north-south roads
+	var sz: Vector2 = _span(_z_lines, j, true)
+	if sx.y - sx.x <= EPS or sz.y - sz.x <= EPS:
+		return Rect2()
+	return Rect2(sx.x, sz.x, sx.y - sx.x, sz.y - sz.x)
 
 
 ## The lot part of index cell (i, j): a side on a separating road stops at that road's sidewalk,
@@ -551,13 +574,16 @@ func _build_blocks() -> void:
 	for i: int in n.x:
 		for j: int in n.y:
 			var c: Rect2 = _cell_rect(i, j)
+			# Empty cells (outside the square, or squeezed out between close lines) belong to no
+			# block, so nothing joins through them.
+			var live: bool = c.has_area()
 			if i + 1 < n.x:
 				sep_x[i * n.y + j] = 1 if _road_spans(false, _x_lines[i], c.position.y, c.end.y) else 0
-				if not sep_x[i * n.y + j]:
+				if not sep_x[i * n.y + j] and live and _cell_rect(i + 1, j).has_area():
 					_union(parent, i * n.y + j, (i + 1) * n.y + j)
 			if j + 1 < n.y:
 				sep_z[i * n.y + j] = 1 if _road_spans(true, _z_lines[j], c.position.x, c.end.x) else 0
-				if not sep_z[i * n.y + j]:
+				if not sep_z[i * n.y + j] and live and _cell_rect(i, j + 1).has_area():
 					_union(parent, i * n.y + j, i * n.y + j + 1)
 	_block_of.resize(parent.size())
 	var count: Dictionary = {}  ## root -> number of index cells

@@ -100,8 +100,13 @@ func block_rects() -> Array[Rect2]:
 ## sit between consecutive sorted x_roads (columns) and z_roads (rows); column 0, row 0 and the
 ## last ones reach the street_radius bounding square. Neighbouring cells are one block unless a
 ## surviving road runs along their shared side: a road dropped by clipping splits nothing, and a
-## road ending in a T splits only the cells it reaches. Every index of a merged block returns the
-## same rect. Empty Rect2 out of range. CityStreetSpec.park_block indexes this.
+## road ending in a T splits only the cells it reaches. A road reaching the rim also splits the
+## rim cells beyond its cap. Where a side is separating, the lot is inset by that road's band
+## along the cell's whole side, even if the road stops partway along it at a T or short cap;
+## across a line with no road the lot runs straight to the line. Lots are clamped to the
+## street_radius square; cells outside it (or squeezed out between close lines) belong to no block
+## and return an empty Rect2, as do indices out of range. Every index of a merged block returns
+## the same rect. CityStreetSpec.park_block indexes this.
 func block_rect(index: Vector2i) -> Rect2:
 	var l: StreetLayout = layout()
 	return l.block_rect(index) if l else Rect2()

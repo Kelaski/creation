@@ -20,12 +20,14 @@ const RAY_NUDGE: Vector2 = Vector2(0.0031, 0.0047)
 const POLE_LINE: float = 3.8  ## lamp / signal poles stand road_width / 2 + 0.8 from the centre line
 const B_OFFSET: Vector3 = Vector3(300.0, 0.0, 0.0)
 const C_OFFSET: Vector3 = Vector3(-300.0, 0.0, 0.0)
+const D_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
 
 @onready var _streets: CityStreets = $Streets
 
 var _space: PhysicsDirectSpaceState3D
 var _b: CityStreets
 var _c: CityStreets
+var _d: CityStreets
 
 
 func _ready() -> void:
@@ -76,6 +78,14 @@ func _ready() -> void:
 	_check(_c.intersections().size() == 5 and _c.t_junctions().is_empty(), "fixture C: 5 crossings, no Ts (%d)" % _c.intersections().size())
 	_check_signals(_c, 5 * 4)
 	_check_lamps(_c)
+	print("-- fixture D: a line past the square, a road dropped as too short, tight lamp spacing")
+	_d = _build_fixture(PackedFloat32Array([-22.0, 0.0, 22.0, 45.0]), PackedFloat32Array([-22.0, 0.0, 22.0, 35.8]), 42.0, D_OFFSET, 10.0)
+	_check_roads(_d, 6)
+	_check_topology(_d, 0, 0)
+	_check_overlaps(_d)
+	_check_faces(_d)
+	_check_blocks_d()
+	_check_lamps(_d, 2.0 * _d.layout().band() + 1.0)
 	for i: int in 2:
 		await get_tree().physics_frame
 	_ray_hole_sweep(_b, "B")
@@ -119,11 +129,12 @@ func _collider_signature(root: Node) -> Array[String]:
 
 
 ## A CityStreets built from a spec made in code, under a holder offset well away from fixture A.
-func _build_fixture(x_roads: PackedFloat32Array, z_roads: PackedFloat32Array, radius: float, offset: Vector3) -> CityStreets:
+func _build_fixture(x_roads: PackedFloat32Array, z_roads: PackedFloat32Array, radius: float, offset: Vector3, lamp_spacing: float = 28.0) -> CityStreets:
 	var spec: CityStreetSpec = CityStreetSpec.new()
 	spec.x_roads = x_roads
 	spec.z_roads = z_roads
 	spec.street_radius = radius
+	spec.lamp_spacing = lamp_spacing
 	var holder: Node3D = Node3D.new()
 	holder.position = offset
 	add_child(holder)
@@ -443,15 +454,42 @@ func _check_blocks_b() -> void:
 	var merged_w: bool = outer_w == _b.block_rect(Vector2i(0, 1)) and outer_w == _b.block_rect(Vector2i(0, 2))
 	var east: Rect2 = _b.block_rect(Vector2i(3, 1))
 	var merged_e: bool = true
-	for i: int in range(3, 6):
-		for j: int in 3:
+	for j: int in 3:
+		# Columns 3 and 4 (either side of the dropped x = 36) are one block; column 5, past
+		# x = 45 and outside the square, belongs to none.
+		for i: int in range(3, 5):
 			if _b.block_rect(Vector2i(i, j)) != east:
 				merged_e = false
+		if _b.block_rect(Vector2i(5, j)).has_area():
+			merged_e = false
 	var split_mid: bool = _b.block_rect(Vector2i(1, 0)) != _b.block_rect(Vector2i(1, 1)) and _b.block_rect(Vector2i(1, 1)) != _b.block_rect(Vector2i(2, 1))
 	_check(merged_w and merged_e and split_mid, "blocks follow the surviving network (W %s, E %s, mid %s)" % [merged_w, merged_e, split_mid])
 	_check(outer_w.is_equal_approx(Rect2(-40.0, -40.0, 8.0, 80.0)), "west column block spans every row (%s)" % outer_w)
 	_check(east.is_equal_approx(Rect2(32.0, -40.0, 8.0, 80.0)), "east block runs from x = 26's sidewalk across the dropped x = 36 line to the rim, inside the square (%s)" % east)
 	_check(_b.block_rects().size() == 8, "8 distinct blocks in fixture B (%d)" % _b.block_rects().size())
+
+
+## Fixture D: column 3 (x 28..42) borders the empty column past x = 45, which must not join
+## its rows round the z = 0 road; no block rect covers any pavement; the z = 35.8 road (raw
+## length 2.2 m, cut through at the x = 0 road) is dropped and its line splits nothing.
+func _check_blocks_d() -> void:
+	var below: Rect2 = _d.block_rect(Vector2i(3, 1))
+	var above: Rect2 = _d.block_rect(Vector2i(3, 2))
+	_check(below != above and below.has_area() and above.has_area(), "column 3 is split by the z = 0 road (%s / %s)" % [below, above])
+	_check(not _d.block_rect(Vector2i(4, 1)).has_area(), "the cell past x = 45 (outside the square) is in no block")
+	var ok: bool = true
+	for b: Rect2 in _d.block_rects():
+		for r: Rect2 in _d.road_rects():
+			if b.intersection(r).get_area() > EPS:
+				ok = false
+				print("  block %s covers road %s" % [b, r])
+	_check(ok, "no block rect intersects any road pavement (%d blocks)" % _d.block_rects().size())
+	var dropped: bool = true
+	for r: Rect2 in _d.road_rects():
+		if r.has_point(Vector2(0.0, 35.8)) and _along_x(r):
+			dropped = false
+	var top: Rect2 = _d.block_rect(Vector2i(1, 3))
+	_check(dropped and top == _d.block_rect(Vector2i(1, 4)) and is_equal_approx(top.end.y, 42.0), "too-short z = 35.8 road dropped; its line splits nothing (%s)" % top)
 
 
 # --- props -------------------------------------------------------------------------------------
@@ -480,9 +518,11 @@ func _check_signals(st: CityStreets, expected: int) -> void:
 
 
 ## Lamps stand on sidewalks; along each side of each road (across junctions too) consecutive
-## lamps are no more than lamp_spacing apart.
-func _check_lamps(st: CityStreets) -> void:
+## lamps are no more than max_gap apart (default lamp_spacing; a spacing too tight for a
+## junction is clamped to junction band + two minimum margins, with a warning).
+func _check_lamps(st: CityStreets, max_gap: float = -1.0) -> void:
 	var spec: CityStreetSpec = st.spec
+	var allowed: float = spec.lamp_spacing if max_gap < 0.0 else max_gap
 	var lamps: Array[Node3D] = st.lamps()
 	var on_walk: bool = lamps.size() > 0
 	for l: Node3D in lamps:
@@ -509,7 +549,7 @@ func _check_lamps(st: CityStreets) -> void:
 			ts.sort()
 			for k: int in range(1, ts.size()):
 				worst = maxf(worst, ts[k] - ts[k - 1])
-	_check(worst <= spec.lamp_spacing + 0.01, "lamps at most %.0f m apart along every road side, across junctions too (widest %.2f m)" % [spec.lamp_spacing, worst])
+	_check(worst <= allowed + 0.01 and worst > 0.0, "lamps at most %.0f m apart along every road side, across junctions too (widest %.2f m)" % [allowed, worst])
 
 
 func _check_layers() -> void:
