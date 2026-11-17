@@ -109,7 +109,7 @@ func check(arena_path: String, size_name: String, floor_radius: float, min_zone_
 
 	_check_cover_props(cover_boxes, size_name)
 	_check_light(arena, size_name)
-	_check_sky_barrier(arena, size_name)
+	_check_sky_barrier(arena, floor_radius, size_name)
 	_check_materials(arena, cover_boxes, size_name)
 	var tag_spots: Array[Vector3] = _check_markers(arena, "TagSpots", spots, size_name, cover_boxes)
 	var team_zones: Array[Vector3] = _check_markers(arena, "TeamZones", zones, size_name, cover_boxes)
@@ -337,23 +337,25 @@ func _check_light(arena: Node, size_name: String) -> void:
 	_check(lights.size() > 0, "%s: has a DirectionalLight3D (%d)" % [size_name, lights.size()])
 
 
-## Players can't leave over the Boundary ring: something on Motor.L_SKY is above the floor's
-## middle (a ceiling, at most SKY_MAX_HEIGHT up) and round it at every height a player can reach
-## (rays out from the middle, at SKY_PROBE_HEIGHTS, stop within the Boundary's outer radius + 2 m).
-## A ray search distance, not a height assertion: 100 m clears every arena's ceiling (small 53,
-## medium 57, large 69 = tallest roof + 41 m) with room for future stories, so a taller building
-## fails the real geometry checks rather than a misleading "no ceiling found".
+## Players can't leave over the border: an L_SKY ceiling is above the floor's middle (at most
+## SKY_MAX_HEIGHT up) and the Border ring (L_SOLID) closes every height a player can reach (rays
+## out from the middle, at SKY_PROBE_HEIGHTS, hit the Border's collision within its outer radius
+## + 1 m). A ray search distance, not a height assertion: 100 m clears every arena's ceiling
+## (small 53, medium 57, large 69 = tallest roof + 41 m) with room for future stories, so a taller
+## building fails the real geometry checks rather than a misleading "no ceiling found".
 const SKY_MAX_HEIGHT: float = 100.0
-const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]
+const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]  ## the ground is _check_border_ring's (segments reach y <= 0)
 const SKY_PROBE_DIRS: int = 16
+## Players' layers that keep them in: the Border (L_SOLID) and the ceiling (L_SKY).
+const MASK_CONTAIN: int = Motor.L_SOLID | Motor.L_SKY
 
 
-func _check_sky_barrier(arena: Node, size_name: String) -> void:
-	var boundary: CSGCylinder3D = arena.get_node_or_null(^"Boundary") as CSGCylinder3D
-	_check(boundary != null, "%s: has a Boundary CSGCylinder3D" % size_name)
-	if boundary == null:
+func _check_sky_barrier(arena: Node, floor_radius: float, size_name: String) -> void:
+	var border: ArenaBorder = arena.get_node_or_null(^"Border") as ArenaBorder
+	_check(border != null and border.body() != null, "%s: has a built Border (ArenaBorder)" % size_name)
+	if border == null or border.body() == null:
 		return
-	var reach: float = boundary.radius + 2.0
+	var reach: float = border.radius + border.thickness + 1.0
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(0, 1, 0), Vector3(0, SKY_MAX_HEIGHT, 0), Motor.L_SKY)
 	var up_hit: Dictionary = space.intersect_ray(up)
@@ -364,36 +366,60 @@ func _check_sky_barrier(arena: Node, size_name: String) -> void:
 			var a: float = TAU * float(i) / float(SKY_PROBE_DIRS) + 0.1
 			var from: Vector3 = Vector3(0, h, 0)
 			var to: Vector3 = from + Vector3(cos(a), 0, sin(a)) * reach
-			if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Motor.L_SKY)).is_empty():
+			if not _hits_border(space, from, to, border):
 				open += 1
-	_check(open == 0, "%s: L_SKY walls close the ring at %s m (%d open rays)" % [size_name, SKY_PROBE_HEIGHTS, open])
-	_check_wall_orientation(arena, size_name)
+	_check(open == 0, "%s: the Border closes the ring at %s m (%d open rays)" % [size_name, SKY_PROBE_HEIGHTS, open])
+	var ceiling_y: float = (up_hit["position"] as Vector3).y if not up_hit.is_empty() else INF
+	_check_border_ring(arena, border, floor_radius, ceiling_y, size_name)
 
 
-## Regression guard for a mis-rotated SkyBarrier wall (a wall whose basis doesn't actually face
-## outward at its own angle leaves a real gap in the ring even though it "exists" and has the
-## right box size). For every Wall<N> CollisionShape3D under SkyBarrier: the facing angle of its
-## global basis x-column (atan2(x.z, x.x)) must be within 1 degree of the angle of its own
-## position from the arena centre (atan2(z, x)) -- a wall rotated to face anywhere else fails.
-const WALL_ANGLE_TOL_DEG: float = 1.0
+## True if a ray from `from` to `to` on MASK_CONTAIN first hits the Border's collision.
+func _hits_border(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, border: ArenaBorder) -> bool:
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, MASK_CONTAIN))
+	return not hit.is_empty() and hit["collider"] == border.body()
 
 
-func _check_wall_orientation(arena: Node, size_name: String) -> void:
+## The Border ring's contract (plan Global Constraints): one StaticBody3D on Motor.L_SOLID, mask 0,
+## at least BORDER_MIN_SEGMENTS box segments, every one's inner face at the Floor radius
+## (+-BORDER_RADIUS_TOL), facing outward at its own angle (within BORDER_ANGLE_TOL_DEG: a
+## mis-rotated box leaves a gap even though it "exists"), and spanning from the floor (y <= 0) to
+## the ceiling. The old Boundary collision and SkyBarrier side walls are gone.
+const BORDER_MIN_SEGMENTS: int = 96
+const BORDER_RADIUS_TOL: float = 0.01
+const BORDER_ANGLE_TOL_DEG: float = 1.0
+
+
+func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, ceiling_y: float, size_name: String) -> void:
+	var body: StaticBody3D = border.body()
+	_check(body.collision_layer == Motor.L_SOLID and body.collision_mask == 0, "%s: Border collision on layer %d, mask 0 (%d, %d)" % [size_name, Motor.L_SOLID, body.collision_layer, body.collision_mask])
+	var segs: Array[CollisionShape3D] = []
+	for c: Node in body.get_children():
+		if c is CollisionShape3D:
+			segs.append(c as CollisionShape3D)
+	_check(segs.size() >= BORDER_MIN_SEGMENTS, "%s: Border has >= %d segments (%d)" % [size_name, BORDER_MIN_SEGMENTS, segs.size()])
+	var bad: Array[String] = []
+	for cs: CollisionShape3D in segs:
+		var box: BoxShape3D = cs.shape as BoxShape3D
+		if box == null:
+			bad.append("%s not a box" % cs.name)
+			continue
+		var pos: Vector2 = _xz(cs.global_position)
+		var inner: float = pos.length() - box.size.x * 0.5
+		var facing: float = rad_to_deg(absf(angle_difference(pos.angle(), _xz(cs.global_transform.basis.x).angle())))
+		var bottom: float = cs.global_position.y - box.size.y * 0.5
+		var top: float = cs.global_position.y + box.size.y * 0.5
+		if absf(inner - floor_radius) > BORDER_RADIUS_TOL or facing > BORDER_ANGLE_TOL_DEG or bottom > 0.0 or top < ceiling_y:
+			bad.append("%s inner r %.3f, facing off %.2f deg, y %.2f..%.2f" % [cs.name, inner, facing, bottom, top])
+	_check(bad.is_empty(), "%s: every Border segment's inner face at r=%.1f +-%.2f, facing out, spanning y 0 -> ceiling %.2f (%d bad%s)" % [size_name, floor_radius, BORDER_RADIUS_TOL, ceiling_y, bad.size(), "" if bad.is_empty() else ": " + ", ".join(bad.slice(0, 4))])
+	var boundary: CSGShape3D = arena.get_node_or_null(^"Boundary") as CSGShape3D
+	_check(boundary == null or not boundary.use_collision, "%s: the Boundary has no collision of its own (the Border is the collision)" % size_name)
+	var old_walls: int = 0
 	var barrier: Node = arena.get_node_or_null(^"SkyBarrier")
-	if barrier == null:
-		return
-	for c: Node in barrier.get_children():
-		if not (String(c.name).begins_with("Wall") and c is CollisionShape3D):
-			continue
-		var wall: CollisionShape3D = c as CollisionShape3D
-		var pos: Vector2 = _xz(wall.global_position)
-		if pos.length() < 0.5:
-			continue
-		var facing: Vector2 = _xz(wall.global_transform.basis.x)
-		var want_angle: float = pos.angle()
-		var have_angle: float = facing.angle()
-		var diff: float = rad_to_deg(absf(angle_difference(want_angle, have_angle)))
-		_check(diff <= WALL_ANGLE_TOL_DEG, "%s: SkyBarrier %s faces its own angle within %.1f deg (%.1f)" % [size_name, wall.name, WALL_ANGLE_TOL_DEG, diff])
+	if barrier != null:
+		for c: Node in barrier.get_children():
+			if String(c.name).begins_with("Wall"):
+				old_walls += 1
+	_check(old_walls == 0, "%s: no SkyBarrier side walls left (%d)" % [size_name, old_walls])
 
 
 ## Greybox style, like TestArena: grid_floor on the Floor, grid_wall on the Boundary and Cover.
@@ -514,9 +540,9 @@ func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictio
 
 ## Review Focus 4: a launch from a roof can't leave the arena either. From the roof top of the
 ## anchor and of the tallest building (one probe if they're the same), an L_SKY ceiling is
-## straight above, and horizontal L_SKY rays out in SKY_PROBE_DIRS directions, every
-## ROOF_PROBE_STEP m from just above the roof up to just under that ceiling, all stop within the
-## Boundary's outer radius + 2 m. _check_sky_barrier's fixed SKY_PROBE_HEIGHTS stop at 35 m, but a
+## straight above, and horizontal rays out in SKY_PROBE_DIRS directions, every
+## ROOF_PROBE_STEP m from just above the roof up to just under that ceiling, all hit the Border
+## within its outer radius + 1 m. _check_sky_barrier's fixed SKY_PROBE_HEIGHTS stop at 35 m, but a
 ## grapple from a 12 m roof (27 m reach + 6.5 m end_pop) peaks near 45.7 m, so the band above
 ## 35 m needs its own sweep. A sweep rather than fixed ability rises (rocket jump 8 m, warp 10 m,
 ## grapple 33.5 m) so it stays right if those are retuned: any height under the ceiling is covered.
@@ -526,8 +552,8 @@ const ROOF_PROBE_CEILING_GAP: float = 0.25
 
 
 func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_name: String) -> void:
-	var boundary: CSGCylinder3D = arena.get_node_or_null(^"Boundary") as CSGCylinder3D
-	if boundary == null:
+	var border: ArenaBorder = arena.get_node_or_null(^"Border") as ArenaBorder
+	if border == null or border.body() == null:
 		return
 	var tallest: Node = null
 	var tallest_top: float = -INF
@@ -553,7 +579,7 @@ func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_n
 		if up_hit.is_empty():
 			continue
 		var ceiling_y: float = (up_hit["position"] as Vector3).y
-		var reach: float = _xz(top).length() + boundary.radius + 2.0
+		var reach: float = _xz(top).length() + border.radius + border.thickness + 1.0
 		var heights: Array[float] = []
 		var h: float = top.y + ROOF_PROBE_STEP
 		while h < ceiling_y - ROOF_PROBE_CEILING_GAP:
@@ -566,9 +592,9 @@ func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_n
 				var a: float = TAU * float(i) / float(SKY_PROBE_DIRS) + 0.1
 				var from: Vector3 = Vector3(top.x, y, top.z)
 				var to: Vector3 = from + Vector3(cos(a), 0, sin(a)) * reach
-				if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Motor.L_SKY)).is_empty():
+				if not _hits_border(space, from, to, border):
 					open.append("y=%.1f dir %d" % [y, i])
-		_check(open.is_empty(), "%s: L_SKY walls close the ring at every height up to the ceiling at y=%.2f (%d heights, %d open rays%s)" % [tag, ceiling_y, heights.size(), open.size(), "" if open.is_empty() else ": " + ", ".join(open.slice(0, 4))])
+		_check(open.is_empty(), "%s: the Border closes the ring at every height up to the ceiling at y=%.2f (%d heights, %d open rays%s)" % [tag, ceiling_y, heights.size(), open.size(), "" if open.is_empty() else ": " + ", ".join(open.slice(0, 4))])
 
 
 ## Asserts use_collision on and exactly `layer`. Godot's defaults (off, layer 1) fail it.

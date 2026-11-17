@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bmt73jo7uuyqw"]
+
+[ext_resource type="Script" uid="uid://djcv2qdbwsl1n" path="res://tests/headless/border_wallrun_check.gd" id="1_1obcg"]
+
+[node name="BorderWallrunCheck" type="Node" unique_id=641498348]
+script = ExtResource("1_1obcg")

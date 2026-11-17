@@ -522,6 +522,7 @@ func end_wallrun() -> void:
 
 func _run_on_wall(delta: float) -> void:
 	wallrun_t += delta
+	_follow_wall()
 	var tangent: Vector3 = Vector3.UP.cross(wall_normal).normalized()
 	if tangent.dot(hvel) < 0.0:
 		tangent = -tangent
@@ -542,6 +543,20 @@ func _run_on_wall(delta: float) -> void:
 	if wallrun_t >= tuning.wallrun_time or not still_on_wall or _wish.length() < 0.3 or _any_crouch_tap:
 		end_wallrun()
 	crouching = false
+
+
+## A run follows a curving wall (the arena border): the wall beside you is sampled again along
+## -wall_normal (the reach still_on_wall uses) and its normal adopted when it is still a wall
+## (near-vertical) and within wallrun_follow_deg of the current one. Otherwise wall_normal stays:
+## past an outside corner the ray finds nothing (or a wall at 90 degrees) and the run ends as before.
+## Only the world and the rewound wall_normal decide it, so replays match.
+func _follow_wall() -> void:
+	var n: Vector3 = _probe.ray_normal(_body.global_position + Vector3(0, 1.0, 0), -wall_normal * (tuning.radius + 0.5))
+	if n == Vector3.ZERO or absf(n.y) >= 0.3:
+		return
+	var n_flat: Vector3 = Vector3(n.x, 0.0, n.z).normalized()
+	if n_flat.dot(wall_normal) >= cos(deg_to_rad(tuning.wallrun_follow_deg)):
+		wall_normal = n_flat
 
 
 func _slide_along(delta: float) -> void:

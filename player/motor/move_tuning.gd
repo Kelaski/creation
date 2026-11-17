@@ -70,6 +70,9 @@ extends Resource
 @export var wallrun_speed: float = 10.5  ## and speeds you up towards this
 @export var wallrun_accel: float = 4.0
 @export var wallrun_lift: float = 1.4  ## a little upward pop when a run starts
+## A run turns with a curving wall (the arena border) when the wall beside you is within this
+## angle of the one you're running on; a sharper turn (an outside corner) ends the run instead.
+@export_range(0.0, 89.0, 0.5) var wallrun_follow_deg: float = 35.0
 
 @export_group("Wall jump")
 @export var walljump_boost: float = 2.5

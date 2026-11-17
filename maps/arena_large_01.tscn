@@ -25,46 +25,11 @@
 [ext_resource type="PackedScene" uid="uid://c7j23qsl67e3x" path="res://props/street/hydrant.tscn" id="23_hq8ki"]
 [ext_resource type="PackedScene" uid="uid://by8in8jw5mruc" path="res://props/street/planter.tscn" id="24_d13hb"]
 [ext_resource type="PackedScene" uid="uid://c8rkwtwu7a4fr" path="res://props/street/street_sign.tscn" id="25_cg1qt"]
+[ext_resource type="Script" uid="uid://d3ss11wwjuc4t" path="res://world/arena/arena_border.gd" id="26_xrlif"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_str7k"]
 height = 1.0
 radius = 75.12121
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_2khe0"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_7stte"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_dsc6n"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_5ldnm"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_b17nq"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_5be1q"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_tc244"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_8e7ea"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_4u6ss"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_a5klx"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_y8l0s"]
-size = Vector3(1.121212, 71, 40.53182)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_c2cx1"]
-size = Vector3(1.121212, 71, 40.53182)
 
 [node name="ArenaLarge" type="Node3D" unique_id=1953067549]
 script = ExtResource("1_j0ovw")
@@ -81,7 +46,6 @@ material = ExtResource("2_pd2v2")
 
 [node name="Boundary" type="CSGCylinder3D" parent="." unique_id=2129788995]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
 collision_layer = 16
 radius = 74.0
 height = 8.0
@@ -167,54 +131,6 @@ collision_mask = 0
 [node name="Ceiling" type="CollisionShape3D" parent="SkyBarrier" unique_id=112829280]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 69, 0)
 shape = SubResource("CylinderShape3D_str7k")
-
-[node name="Wall0" type="CollisionShape3D" parent="SkyBarrier" unique_id=889499455]
-transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, 70.93696, 34.5, 19.00746)
-shape = SubResource("BoxShape3D_2khe0")
-
-[node name="Wall1" type="CollisionShape3D" parent="SkyBarrier" unique_id=944716222]
-transform = Transform3D(0.70710677, 0, -0.70710677, 0, 1, 0, 0.70710677, 0, 0.70710677, 51.9295, 34.5, 51.9295)
-shape = SubResource("BoxShape3D_7stte")
-
-[node name="Wall2" type="CollisionShape3D" parent="SkyBarrier" unique_id=1514185882]
-transform = Transform3D(0.25881907, 0, -0.9659258, 0, 1, 0, 0.9659258, 0, 0.25881907, 19.00746, 34.5, 70.93696)
-shape = SubResource("BoxShape3D_dsc6n")
-
-[node name="Wall3" type="CollisionShape3D" parent="SkyBarrier" unique_id=326284558]
-transform = Transform3D(-0.258819, 0, -0.96592575, 0, 1, 0, 0.96592575, 0, -0.258819, -19.00746, 34.5, 70.93696)
-shape = SubResource("BoxShape3D_5ldnm")
-
-[node name="Wall4" type="CollisionShape3D" parent="SkyBarrier" unique_id=358744943]
-transform = Transform3D(-0.70710677, 0, -0.70710677, 0, 1, 0, 0.70710677, 0, -0.70710677, -51.9295, 34.5, 51.9295)
-shape = SubResource("BoxShape3D_b17nq")
-
-[node name="Wall5" type="CollisionShape3D" parent="SkyBarrier" unique_id=819150386]
-transform = Transform3D(-0.9659258, 0, -0.25881913, 0, 1, 0, 0.25881913, 0, -0.9659258, -70.93696, 34.5, 19.00746)
-shape = SubResource("BoxShape3D_5be1q")
-
-[node name="Wall6" type="CollisionShape3D" parent="SkyBarrier" unique_id=684186786]
-transform = Transform3D(-0.9659258, 0, 0.25881907, 0, 1, 0, -0.25881907, 0, -0.9659258, -70.93696, 34.5, -19.00746)
-shape = SubResource("BoxShape3D_tc244")
-
-[node name="Wall7" type="CollisionShape3D" parent="SkyBarrier" unique_id=817929399]
-transform = Transform3D(-0.7071068, 0, 0.7071067, 0, 1, 0, -0.7071067, 0, -0.7071068, -51.9295, 34.5, -51.9295)
-shape = SubResource("BoxShape3D_8e7ea")
-
-[node name="Wall8" type="CollisionShape3D" parent="SkyBarrier" unique_id=466807030]
-transform = Transform3D(-0.25881898, 0, 0.9659259, 0, 1, 0, -0.9659259, 0, -0.25881898, -19.00746, 34.5, -70.93696)
-shape = SubResource("BoxShape3D_4u6ss")
-
-[node name="Wall9" type="CollisionShape3D" parent="SkyBarrier" unique_id=466706768]
-transform = Transform3D(0.25881898, 0, 0.96592575, 0, 1, 0, -0.96592575, 0, 0.25881898, 19.00746, 34.5, -70.93696)
-shape = SubResource("BoxShape3D_a5klx")
-
-[node name="Wall10" type="CollisionShape3D" parent="SkyBarrier" unique_id=1043762328]
-transform = Transform3D(0.70710665, 0, 0.7071069, 0, 1, 0, -0.7071069, 0, 0.70710665, 51.9295, 34.5, -51.9295)
-shape = SubResource("BoxShape3D_y8l0s")
-
-[node name="Wall11" type="CollisionShape3D" parent="SkyBarrier" unique_id=1636514050]
-transform = Transform3D(0.96592575, 0, 0.25881928, 0, 1, 0, -0.25881928, 0, 0.96592575, 70.93696, 34.5, -19.00746)
-shape = SubResource("BoxShape3D_c2cx1")
 
 [node name="Buildings" type="Node3D" parent="." unique_id=599246151]
 
@@ -1999,3 +1915,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.6, 0.15, -2.2)
 
 [node name="StreetSign1" parent="Props" unique_id=1885099847 instance=ExtResource("25_cg1qt")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 0.15, -30)
+
+[node name="Border" type="Node3D" parent="." unique_id=18944267]
+script = ExtResource("26_xrlif")

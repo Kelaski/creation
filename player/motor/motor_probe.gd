@@ -61,8 +61,18 @@ func mantle_height(dir: Vector3, max_h: float) -> float:
 
 
 func ray_hits(from: Vector3, offset: Vector3) -> bool:
+	return not _ray(from, offset).is_empty()
+
+
+## Normal of what a ray from `from` along `offset` hits first (ray_hits' layers), or ZERO.
+func ray_normal(from: Vector3, offset: Vector3) -> Vector3:
+	var r: Dictionary = _ray(from, offset)
+	return Vector3.ZERO if r.is_empty() else r.normal as Vector3
+
+
+func _ray(from: Vector3, offset: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, from + offset, Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR, [_body.get_rid()])
-	return not _space().intersect_ray(q).is_empty()
+	return _space().intersect_ray(q)
 
 
 ## Room to stand up here (nothing overhead within standing height).
