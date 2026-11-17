@@ -518,6 +518,7 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 		if c is CollisionShape3D:
 			segs.append(c as CollisionShape3D)
 	_check(segs.size() >= BORDER_MIN_SEGMENTS, "%s: Border has >= %d segments (%d)" % [size_name, BORDER_MIN_SEGMENTS, segs.size()])
+	_check(border.segments == StreetLayout.BORDER_SIDES, "%s: Border.segments == StreetLayout.BORDER_SIDES (%d vs %d)" % [size_name, border.segments, StreetLayout.BORDER_SIDES])
 	var bad: Array[String] = []
 	for cs: CollisionShape3D in segs:
 		var box: BoxShape3D = cs.shape as BoxShape3D
@@ -543,6 +544,25 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 		if down.is_empty() or (down["position"] as Vector3).y < -0.001:
 			holes.append("a=%.1f" % rad_to_deg(a))
 	_check(holes.is_empty(), "%s: ground at y >= 0 right up to the Border (360 directions, 0.2 m inside it; %d holes%s)" % [size_name, holes.size(), "" if holes.is_empty() else ": " + ", ".join(holes.slice(0, 4))])
+	# Nothing else solid within 1.2 m of the ring: the motor's follow latch (MotorProbe.ray_hits mask)
+	# would end a border run on any other near-vertical face that close.
+	var follow_mask: int = Motor.MASK_FULL & ~Motor.L_PLAYER & ~Motor.L_SKY
+	var ring_hits: int = 0
+	var ring_rays: int = 0
+	var intruders: Array[String] = []
+	for i: int in 720:
+		var a: float = TAU * (float(i) + 0.5) / 720.0
+		var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
+		for h: float in [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]:
+			var from: Vector3 = dir * (floor_radius - 1.2) + Vector3(0, h, 0)
+			var to: Vector3 = dir * (floor_radius + 0.5) + Vector3(0, h, 0)
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, follow_mask))
+			ring_rays += 1
+			if not hit.is_empty() and hit["collider"] == border.body():
+				ring_hits += 1
+			else:
+				intruders.append("a=%.1f h=%.1f %s" % [rad_to_deg(a), h, "miss" if hit.is_empty() else String((hit["collider"] as Node).get_path())])
+	_check(intruders.is_empty() and ring_hits == ring_rays, "%s: ring is the first solid within 1.2 m of it (%d/%d rays hit the Border first%s)" % [size_name, ring_hits, ring_rays, "" if intruders.is_empty() else ": " + ", ".join(intruders.slice(0, 4))])
 	var old_walls: int = 0
 	var barrier: Node = arena.get_node_or_null(^"SkyBarrier")
 	if barrier != null:

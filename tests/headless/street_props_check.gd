@@ -131,6 +131,8 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 	var want: Vector3 = spec["size"]
 	for i: int in 3:
 		var tol: float = maxf(want[i] * 0.3, 0.15)
+		if i == 0 and (pname == "fence_panel" or pname == "gate"):
+			tol = want[i] * 0.02  # ArenaBorder tiles these by width: a wrong width leaves gaps
 		_check(absf(box.size[i] - want[i]) <= tol, "%s: size axis %d %.2f vs %.2f" % [pname, i, box.size[i], want[i]])
 
 	if spec.get("see_through", false):

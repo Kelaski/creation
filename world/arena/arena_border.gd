@@ -74,6 +74,8 @@ func rebuild() -> void:
 	floor_top_y = floor_cyl.position.y + floor_cyl.height * 0.5
 	floor_edge = floor_cyl.radius * cos(PI / float(floor_cyl.sides))
 	top_y = _ceiling_top(floor_top_y)
+	if segments != StreetLayout.BORDER_SIDES:
+		push_warning("ArenaBorder: segments (%d) differ from StreetLayout.BORDER_SIDES (%d); the street border polygon will not match the ring" % [segments, StreetLayout.BORDER_SIDES])
 	_gen = Node3D.new()
 	_gen.name = GENERATED_NAME
 	add_child(_gen)  # owner stays null: never saved
@@ -170,17 +172,17 @@ func _add_post(holder: Node3D, p: Vector2) -> void:
 ## A panel from post p to post q: centred between them, X along the chord and scaled to its
 ## length, -Z facing the centre, pushed outward if its inner face would cross radius + clear.
 func _add_panel(holder: Node3D, p: Vector2, q: Vector2) -> void:
-	var len: float = p.distance_to(q)
-	if len < 0.01:
+	var chord: float = p.distance_to(q)
+	if chord < 0.01:
 		return
-	var dir: Vector2 = (q - p) / len
+	var dir: Vector2 = (q - p) / chord
 	var mid: Vector2 = (p + q) * 0.5
 	var out: Vector2 = Vector2(-dir.y, dir.x)  # with X = dir, a right-handed basis puts +Z here
 	if out.dot(mid) < 0.0:
 		dir = -dir
 		out = -out
 	mid += out * maxf(0.0, radius + FENCE_CLEAR - (mid.dot(out) - PANEL_DEPTH * 0.5))
-	var x: Vector3 = Vector3(dir.x, 0.0, dir.y) * (len / PANEL_WIDTH)
+	var x: Vector3 = Vector3(dir.x, 0.0, dir.y) * (chord / PANEL_WIDTH)
 	var panel: Node3D = PANEL_SCENE.instantiate() as Node3D
 	panel.name = "Panel%d" % _panels.size()
 	panel.transform = Transform3D(Basis(x, Vector3.UP, Vector3(out.x, 0.0, out.y)), Vector3(mid.x, floor_top_y, mid.y))
