@@ -24,7 +24,7 @@ const OOB_RESET_Y: float = 2.0
 const STATE_PROPS: PackedStringArray = [
 	"pitch", "crouching", "sliding", "sprinting", "wallrunning",
 	"slide_dir", "slide_cooldown", "coyote", "bounce_cooldown", "dj_ready",
-	"wall_normal", "wallrun_t", "wallrun_cooldown", "last_wall_normal",
+	"wall_normal", "wall_follow_dist", "wallrun_t", "wallrun_cooldown", "last_wall_normal",
 	"wall_touch_t", "wall_touch_n", "wall_jump_t", "wall_jump_n", "wall_jumps",
 	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
 	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
@@ -33,6 +33,7 @@ const STATE_PROPS: PackedStringArray = [
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
 	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
 ]
+const FOLLOW_SAME_DEG: float = 0.01  ## a re-sampled wall normal this close is the same wall (float noise)
 const MAX_PUSHES: int = 16  ## push requests kept (far more than a 12-tick rewind can reach back over)
 
 @export var tuning: MoveTuning
@@ -52,6 +53,7 @@ var coyote: float = 0.0
 var bounce_cooldown: float = 0.0  ## stops a bounce pad firing again while you leave it
 var dj_ready: bool = true  ## Double Jump is ready (resets on landing)
 var wall_normal: Vector3 = Vector3.ZERO
+var wall_follow_dist: float = 0.0  ## metres run along the wall since wall_normal last turned (see _follow_wall)
 var wallrun_t: float = 0.0
 var wallrun_cooldown: float = 0.0
 var last_wall_normal: Vector3 = Vector3.ZERO
@@ -482,6 +484,7 @@ func _try_start_wallrun() -> void:
 		if (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall:
 			wallrunning = true
 			wall_normal = n_flat
+			wall_follow_dist = 0.0
 			wallrun_t = 0.0
 			# Entering a run catches your fall and gives a small lift (runs stay roughly level and
 			# sink slowly at the end).
@@ -522,7 +525,7 @@ func end_wallrun() -> void:
 
 func _run_on_wall(delta: float) -> void:
 	wallrun_t += delta
-	_follow_wall()
+	_follow_wall(delta)
 	var tangent: Vector3 = Vector3.UP.cross(wall_normal).normalized()
 	if tangent.dot(hvel) < 0.0:
 		tangent = -tangent
@@ -545,18 +548,25 @@ func _run_on_wall(delta: float) -> void:
 	crouching = false
 
 
-## A run follows a curving wall (the arena border): the wall beside you is sampled again along
-## -wall_normal (the reach still_on_wall uses) and its normal adopted when it is still a wall
-## (near-vertical) and within wallrun_follow_deg of the current one. Otherwise wall_normal stays:
-## past an outside corner the ray finds nothing (or a wall at 90 degrees) and the run ends as before.
-## Only the world and the rewound wall_normal decide it, so replays match.
-func _follow_wall() -> void:
+## A run follows a gently curving wall (the arena border): the wall beside you is sampled again
+## along -wall_normal (the reach still_on_wall uses) and its normal adopted when it is still a wall
+## (near-vertical), within wallrun_follow_deg of the current one, and the turn is gentle: at most
+## wallrun_follow_max_deg_per_m for each metre run since the normal last turned (wall_follow_dist).
+## Otherwise wall_normal stays and the run ends as before once the wall is out of reach: past an
+## outside corner, a chamfer, or a seam of a small round tower. Only the world and rewound state
+## (wall_normal, wall_follow_dist) decide it, so replays match.
+func _follow_wall(delta: float) -> void:
+	wall_follow_dist += hvel.length() * delta
 	var n: Vector3 = _probe.ray_normal(_body.global_position + Vector3(0, 1.0, 0), -wall_normal * (tuning.radius + 0.5))
 	if n == Vector3.ZERO or absf(n.y) >= 0.3:
 		return
 	var n_flat: Vector3 = Vector3(n.x, 0.0, n.z).normalized()
-	if n_flat.dot(wall_normal) >= cos(deg_to_rad(tuning.wallrun_follow_deg)):
+	var turn: float = rad_to_deg(n_flat.angle_to(wall_normal))
+	if turn < FOLLOW_SAME_DEG:
+		return  # the same wall: keep counting the metres since it last turned
+	if turn <= tuning.wallrun_follow_deg and turn <= tuning.wallrun_follow_max_deg_per_m * wall_follow_dist:
 		wall_normal = n_flat
+		wall_follow_dist = 0.0
 
 
 func _slide_along(delta: float) -> void:
