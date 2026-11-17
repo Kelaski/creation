@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://dq80aojvhojgy"]
+
+[ext_resource type="PackedScene" uid="uid://ddh5yt1wmk7x2" path="res://assets/models/street/gate.glb" id="1_a4clu"]
+
+[node name="gate" type="Node3D" unique_id=1802880023]
+
+[node name="Model" parent="." unique_id=1553755120 instance=ExtResource("1_a4clu")]

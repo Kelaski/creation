@@ -28,6 +28,11 @@ const PROPS: Dictionary = {
 	"fountain": {"solid": true, "size": Vector3(6.0, 2.5, 6.0)},
 	"rock": {"solid": true, "size": Vector3(1.5, 1.2, 1.5)},
 	"shrub": {"solid": false, "size": Vector3(1.0, 0.8, 1.0)},
+	# Border fence kit: see-through, no collision of their own (the ArenaBorder ring is the collision).
+	# Origin at base centre, facing -Z; panel/gate depth is the rail thickness.
+	"fence_panel": {"solid": false, "size": Vector3(4.0, 6.0, 0.2), "see_through": true},
+	"fence_post": {"solid": false, "size": Vector3(0.4, 6.4, 0.4)},
+	"gate": {"solid": false, "size": Vector3(12.0, 6.0, 0.5), "see_through": true},
 }
 
 var _failed: int = 0
@@ -128,6 +133,11 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 		var tol: float = maxf(want[i] * 0.3, 0.15)
 		_check(absf(box.size[i] - want[i]) <= tol, "%s: size axis %d %.2f vs %.2f" % [pname, i, box.size[i], want[i]])
 
+	if spec.get("see_through", false):
+		var frac: float = _open_fraction(meshes, box)
+		_check(frac >= 0.3, "%s: see-through, %.0f%% of mid-height sight lines are open" % [pname, frac * 100.0])
+		_check(box.size.y >= 5.0, "%s: visible height >= 5 m (%.2f)" % [pname, box.size.y])
+
 	if spec["solid"] and int(col["shapes"]) >= 1:
 		var cb: AABB = col["aabb"]
 		_check(box.grow(0.1).encloses(cb), "%s: collision sits inside the visual bounds (%s vs %s)" % [pname, cb, box])
@@ -137,6 +147,35 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 		if pname == "tree":
 			_check(cb.size.x <= 1.0 and cb.size.z <= 1.0, "tree: collision is trunk-only (%.2f x %.2f)" % [cb.size.x, cb.size.z])
 	root.queue_free()
+
+
+## Fraction of -Z sight lines (grid across X, heights 2..4 m, inside the rails and frame) that
+## hit no triangle of any mesh: the fence must have real geometry gaps, not a solid wall.
+func _open_fraction(meshes: Array[MeshInstance3D], box: AABB) -> float:
+	var tris: Array[PackedVector3Array] = []
+	for m: MeshInstance3D in meshes:
+		var faces: PackedVector3Array = m.mesh.get_faces()
+		var xf: Transform3D = m.global_transform
+		for i: int in range(0, faces.size(), 3):
+			tris.append(PackedVector3Array([xf * faces[i], xf * faces[i + 1], xf * faces[i + 2]]))
+	var open: int = 0
+	var total: int = 0
+	var x0: float = box.position.x + box.size.x * 0.05
+	var x1: float = box.end.x - box.size.x * 0.05
+	for xi: int in 120:
+		var x: float = lerpf(x0, x1, (xi + 0.5) / 120.0)
+		for y: float in [2.0, 2.5, 3.0, 3.5, 4.0]:
+			total += 1
+			var a: Vector3 = Vector3(x, y, box.end.z + 1.0)
+			var b: Vector3 = Vector3(x, y, box.position.z - 1.0)
+			var hit: bool = false
+			for t: PackedVector3Array in tris:
+				if Geometry3D.segment_intersects_triangle(a, b, t[0], t[1], t[2]) != null:
+					hit = true
+					break
+			if not hit:
+				open += 1
+	return float(open) / float(total)
 
 
 ## Which of [green, amber, red] have emission on.

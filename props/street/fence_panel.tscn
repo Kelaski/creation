@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://3us87qbbegj4"]
+
+[ext_resource type="PackedScene" uid="uid://hph32gcq2tbi" path="res://assets/models/street/fence_panel.glb" id="1_7dtjx"]
+
+[node name="fence_panel" type="Node3D" unique_id=369723747]
+
+[node name="Model" parent="." unique_id=490950991 instance=ExtResource("1_7dtjx")]
