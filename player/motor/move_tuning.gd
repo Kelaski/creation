@@ -75,8 +75,10 @@ extends Resource
 ## The border's facets turn 3.75 degrees (96 segments, every radius): 8 leaves margin.
 @export_range(0.0, 89.0, 0.5) var wallrun_follow_deg: float = 8.0
 ## ...and only a gentle curve: the wall may turn at most this much per metre run along it since it
-## last turned (the border turns ~0.8-1.5 deg/m; a 3.5 m round tower ~16 deg/m, so a run along a
-## tower still ends at its first seam or two).
+## last turned (the border turns ~0.8-1.5 deg/m). Round towers' 15-degree facets already fail the
+## cap above; this catches tight curves of small facets (7-degree facets every metre = 7 deg/m).
+## A run starts as if wallrun_follow_deg / this many metres had passed, so its first turn is
+## gated by the cap alone.
 @export_range(0.0, 45.0, 0.1) var wallrun_follow_max_deg_per_m: float = 4.0
 
 @export_group("Wall jump")

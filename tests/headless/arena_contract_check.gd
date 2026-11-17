@@ -411,6 +411,17 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 		if absf(inner - floor_radius) > BORDER_RADIUS_TOL or facing > BORDER_ANGLE_TOL_DEG or bottom > 0.0 or top < ceiling_y:
 			bad.append("%s inner r %.3f, facing off %.2f deg, y %.2f..%.2f" % [cs.name, inner, facing, bottom, top])
 	_check(bad.is_empty(), "%s: every Border segment's inner face at r=%.1f +-%.2f, facing out, spanning y 0 -> ceiling %.2f (%d bad%s)" % [size_name, floor_radius, BORDER_RADIUS_TOL, ceiling_y, bad.size(), "" if bad.is_empty() else ": " + ", ".join(bad.slice(0, 4))])
+	# No moat at the ground: the Floor polygon's edges fall short of the ring, which the Border's
+	# skirt fills flush; straight down just inside the ring there is ground (or a prop) at y >= 0.
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var holes: Array[String] = []
+	for i: int in 360:
+		var a: float = deg_to_rad(float(i) + 0.5)
+		var p: Vector3 = Vector3(cos(a), 0, sin(a)) * (floor_radius - 0.2)
+		var down: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p + Vector3(0, -2, 0), Motor.MASK_FULL))
+		if down.is_empty() or (down["position"] as Vector3).y < -0.001:
+			holes.append("a=%.1f" % rad_to_deg(a))
+	_check(holes.is_empty(), "%s: ground at y >= 0 right up to the Border (360 directions, 0.2 m inside it; %d holes%s)" % [size_name, holes.size(), "" if holes.is_empty() else ": " + ", ".join(holes.slice(0, 4))])
 	var boundary: CSGShape3D = arena.get_node_or_null(^"Boundary") as CSGShape3D
 	_check(boundary == null or not boundary.use_collision, "%s: the Boundary has no collision of its own (the Border is the collision)" % size_name)
 	var old_walls: int = 0

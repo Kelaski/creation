@@ -6,13 +6,15 @@ extends Node3D
 ## (editor and game) from the sibling `Floor` (CSGCylinder3D: radius, bottom) and
 ## `SkyBarrier/Ceiling` (CollisionShape3D with a CylinderShape3D: top); everything built lives
 ## under one owner-less "Generated" child, so it is never saved into the scene. Deterministic: the
-## same arena always builds the same ring (net prediction runs wall runs against it).
+## same arena always builds the same ring (net prediction runs wall runs against it). A flush
+## floor skirt fills the strip between the Floor polygon's edges and the ring (see _build_skirt).
 ## The visible fence and gates (Task 3) are built here too, next to _build_collision.
 
 signal border_built
 
 const GENERATED_NAME: String = "Generated"
 const SEAM_OVERLAP: float = 0.05  ## each box this much wider than its facet, so seams overlap (behind the faces)
+const SKIRT_INSET: float = 0.1  ## the floor skirt starts this far inside the Floor's edge (overlapping it)
 
 ## Facets round the ring (each one box); 96 keeps every facet under 3.75 degrees.
 @export_range(24, 512, 1) var segments: int = 96:
@@ -31,9 +33,13 @@ const SEAM_OVERLAP: float = 0.05  ## each box this much wider than its facet, so
 var radius: float = 0.0
 var bottom_y: float = 0.0
 var top_y: float = 0.0
+## ...the Floor's top (local y) and the radius of its polygon's edge middles (its apothem).
+var floor_top_y: float = 0.0
+var floor_edge: float = 0.0
 
 var _gen: Node3D
 var _body: StaticBody3D
+var _skirt: StaticBody3D
 
 
 func _ready() -> void:
@@ -49,11 +55,14 @@ func rebuild() -> void:
 		return
 	radius = floor_cyl.radius
 	bottom_y = floor_cyl.position.y - floor_cyl.height * 0.5
-	top_y = _ceiling_top(floor_cyl.position.y + floor_cyl.height * 0.5)
+	floor_top_y = floor_cyl.position.y + floor_cyl.height * 0.5
+	floor_edge = floor_cyl.radius * cos(PI / float(floor_cyl.sides))
+	top_y = _ceiling_top(floor_top_y)
 	_gen = Node3D.new()
 	_gen.name = GENERATED_NAME
 	add_child(_gen)  # owner stays null: never saved
 	_build_collision()
+	_build_skirt()
 	border_built.emit()
 
 
@@ -95,8 +104,37 @@ func _build_collision() -> void:
 		_body.add_child(cs)
 
 
+## The Floor is a polygon whose edge middles (floor_edge) fall short of the ring's inner face at
+## `radius`; this fills that strip flush with the Floor's top, from just inside floor_edge out to
+## the ring, so a player beside the ring (landing from a wall run) never drops into it and catches
+## on the Floor's side. Its own body (L_SOLID, like the Floor), one box per ring segment.
+func _build_skirt() -> void:
+	_skirt = StaticBody3D.new()
+	_skirt.name = "Skirt"
+	_skirt.collision_layer = Motor.L_SOLID
+	_skirt.collision_mask = 0
+	_gen.add_child(_skirt)
+	var step: float = TAU / float(segments)
+	var r_in: float = floor_edge - SKIRT_INSET
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(radius - r_in, floor_top_y - bottom_y, 2.0 * radius * tan(step * 0.5) + SEAM_OVERLAP)
+	for i: int in segments:
+		var a: float = step * float(i)
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.name = "Skirt%d" % i
+		cs.shape = box
+		cs.transform = Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a), 0.0, sin(a)) * (r_in + radius) * 0.5 + Vector3(0, (floor_top_y + bottom_y) * 0.5, 0))
+		_skirt.add_child(cs)
+
+
+## The floor skirt of the last build (null before one).
+func skirt() -> StaticBody3D:
+	return _skirt if _skirt != null and is_instance_valid(_skirt) else null
+
+
 func _clear() -> void:
 	_body = null
+	_skirt = null
 	# Also catches a Generated child left over from before a script reload in the editor.
 	var old: Node = get_node_or_null(GENERATED_NAME)
 	if old != null and old.owner == null:
