@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://b7idb7odhj78o"]
+
+[ext_resource type="Script" uid="uid://ce6rgefwssw23" path="res://props/street/welcome_sign.gd" id="1_7ajjy"]
+[ext_resource type="PackedScene" uid="uid://cp3qglq2rpbjv" path="res://assets/models/street/welcome_sign.glb" id="2_2r7jo"]
+
+[node name="welcome_sign" type="Node3D" unique_id=482265169]
+script = ExtResource("1_7ajjy")
+
+[node name="Model" parent="." unique_id=224646761 instance=ExtResource("2_2r7jo")]

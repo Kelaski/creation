@@ -33,6 +33,9 @@ const PROPS: Dictionary = {
 	"fence_panel": {"solid": false, "size": Vector3(4.0, 6.0, 0.2), "see_through": true},
 	"fence_post": {"solid": false, "size": Vector3(0.4, 6.4, 0.4)},
 	"gate": {"solid": false, "size": Vector3(12.0, 6.0, 0.5), "see_through": true},
+	# Rim billboards: base centre origin, board faces -Z, width export (default 10 m) scales X.
+	"billboard": {"solid": true, "size": Vector3(10.0, 7.0, 1.0)},
+	"welcome_sign": {"solid": true, "size": Vector3(10.0, 7.7, 1.2)},
 }
 
 var _failed: int = 0
@@ -45,6 +48,8 @@ func _ready() -> void:
 	for pname: String in PROPS:
 		_check_prop(pname, PROPS[pname] as Dictionary)
 	await _check_signal()
+	await _check_board("billboard")
+	await _check_board("welcome_sign")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -178,6 +183,67 @@ func _open_fraction(meshes: Array[MeshInstance3D], box: AABB) -> float:
 			if not hit:
 				open += 1
 	return float(open) / float(total)
+
+
+func _mesh_box(root: Node, mesh_name: String) -> AABB:
+	var mi: MeshInstance3D = root.find_child(mesh_name, true, false) as MeshInstance3D
+	if mi == null:
+		return AABB()
+	return mi.global_transform * mi.get_aabb()
+
+
+## Union of all collision shape bounds under the prop, world space.
+func _body_box(root: Node) -> AABB:
+	var bodies: Array[CollisionObject3D] = []
+	_bodies(root, bodies)
+	if bodies.is_empty():
+		return AABB()
+	return _collision_aabb(bodies[0])["aabb"] as AABB
+
+
+func _labels(root: Node) -> Array[Label3D]:
+	var out: Array[Label3D] = []
+	for n: Node in root.find_children("*", "Label3D", true, false):
+		out.append(n as Label3D)
+	return out
+
+
+## Billboard / welcome sign: base >= 2 m across the full width, board above it, text on the -Z face
+## reading the right way, width export scales visuals and collision together.
+func _check_board(pname: String) -> void:
+	var root: Node3D = (load(DIR + pname + ".tscn") as PackedScene).instantiate() as Node3D
+	add_child(root)
+	await get_tree().process_frame
+	var base: AABB = _mesh_box(root, "Base")
+	var board: AABB = _mesh_box(root, "Board")
+	_check(base.size.y >= 2.0 and base.size.x >= 9.5, "%s: base >= 2.0 m tall across the width (%s)" % [pname, base.size])
+	_check(board.position.y >= base.end.y + 0.5 and board.size.y >= 3.0, "%s: board (%.2f..%.2f) sits above the base (top %.2f), >= 3 m tall" % [pname, board.position.y, board.end.y, base.end.y])
+	var labels: Array[Label3D] = _labels(root)
+	_check(labels.size() >= 1, "%s: has Label3D text (%d)" % [pname, labels.size()])
+	for l: Label3D in labels:
+		_check(l.global_transform.basis.z.z < -0.9, "%s: label '%s' faces -Z (basis.z.z %.2f)" % [pname, l.text, l.global_transform.basis.z.z])
+		_check(l.global_position.z < board.position.z, "%s: label '%s' is in front of the board face (%.2f < %.2f)" % [pname, l.text, l.global_position.z, board.position.z])
+		_check(l.global_position.y > board.position.y and l.global_position.y < board.end.y, "%s: label '%s' is within the board height" % [pname, l.text])
+		_check(l.font_size * l.pixel_size >= 0.4, "%s: label '%s' letters >= 0.4 m (%.2f)" % [pname, l.text, l.font_size * l.pixel_size])
+	var head: Label3D = root.find_child("Headline", true, false) as Label3D
+	_check(head != null and head.text != "", "%s: Headline label has text" % pname)
+	if pname == "welcome_sign":
+		_check(head != null and head.text == "WELCOME TO POOPVILLE", "welcome_sign: text is WELCOME TO POOPVILLE ('%s')" % (head.text if head else ""))
+		root.set("city_name", "Test Town")
+		await get_tree().process_frame
+		_check(head != null and head.text == "WELCOME TO TEST TOWN", "welcome_sign: city_name export rebuilds the text ('%s')" % (head.text if head else ""))
+	else:
+		_check(root.get("subline") != "", "billboard: default subline set")
+	# Width scales collision and visuals together.
+	var col0: AABB = _body_box(root)
+	root.set("width", 14.0)
+	await get_tree().process_frame
+	var col1: AABB = _body_box(root)
+	var base1: AABB = _mesh_box(root, "Base")
+	_check(absf(col1.size.x - col0.size.x * 1.4) <= 0.1, "%s: width 14 scales collision X (%.2f -> %.2f)" % [pname, col0.size.x, col1.size.x])
+	_check(absf(base1.size.x - base.size.x * 1.4) <= 0.1, "%s: width 14 scales the base mesh (%.2f -> %.2f)" % [pname, base.size.x, base1.size.x])
+	_check(absf(col1.size.y - col0.size.y) <= 0.01 and absf(col1.size.z - col0.size.z) <= 0.01, "%s: width leaves height/depth alone" % pname)
+	root.queue_free()
 
 
 ## Which of [green, amber, red] have emission on.

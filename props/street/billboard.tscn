@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://2jnn1vvybpne"]
+
+[ext_resource type="Script" uid="uid://dw7m27de5qpdd" path="res://props/street/billboard.gd" id="1_8lhxs"]
+[ext_resource type="PackedScene" uid="uid://dg6un4xwn2tbk" path="res://assets/models/street/billboard.glb" id="2_xh5vy"]
+
+[node name="billboard" type="Node3D" unique_id=1351737363]
+script = ExtResource("1_8lhxs")
+
+[node name="Model" parent="." unique_id=588676779 instance=ExtResource("2_xh5vy")]
