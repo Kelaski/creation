@@ -20,7 +20,9 @@ const SPEED_TOL: float = 0.95
 const FLAT_WALL_X: float = -10.0  ## a 1 m thick, 40 m long wall, face at x = -9.5, normal +X
 const BUILDING_POS: Vector3 = Vector3(10, 5, -10)  ## 10 x 10 x 10 box: west face x = 5, corner at z = -5
 const CHAMFER_POS: Vector3 = Vector3(20, 5, 8)  ## 10 x 10 x 10 box: west face x = 15 up to z = 13, then a 45-degree face
-const CHAMFER_LEN: float = 4.0
+const CHAMFER_LEN: float = 4.0  ## length of a bent building's bend face
+const BEND_POS: Vector3 = Vector3(0, 5, 25)  ## 10 x 10 x 10 box: west face x = -5 up to z = 30, then a BEND_DEG face
+const BEND_DEG: float = 20.0
 ## Round 24-sided towers spanning the Rim domes' radii (3-4.5 m): [centre, radius].
 const TOWERS: Array[Array] = [[Vector3(-25, 5, -15), 3.5], [Vector3(-25, 5, 0), 3.0], [Vector3(-25, 5, 15), 4.5]]
 const TOWER_SIDES: int = 24
@@ -106,15 +108,8 @@ func _build_arena(r: float) -> void:
 	_arena.add_child(sky)
 	_arena.add_child(_box("FlatWall", Vector3(FLAT_WALL_X, 15, 0), Vector3(1, 30, 40)))
 	_arena.add_child(_box("Building", BUILDING_POS, Vector3(10, 10, 10)))
-	_arena.add_child(_box("Chamfered", CHAMFER_POS, Vector3(10, 10, 10)))
-	# The chamfer face starts at the west face's end (x = 15, z = 13) and turns 45 degrees away:
-	# local Z along it, local X into the building.
-	var start: Vector3 = Vector3(CHAMFER_POS.x - 5.0, CHAMFER_POS.y, CHAMFER_POS.z + 5.0)
-	var along: Vector3 = Vector3(sin(PI / 4.0), 0, cos(PI / 4.0))
-	var inward: Vector3 = Vector3(cos(PI / 4.0), 0, -sin(PI / 4.0))
-	var chamfer: CSGBox3D = _box("Chamfer", start + along * CHAMFER_LEN * 0.5 + inward * 1.0, Vector3(2, 10, CHAMFER_LEN))
-	chamfer.basis = Basis(Vector3.UP, PI / 4.0)
-	_arena.add_child(chamfer)
+	_add_bent_building("Chamfered", CHAMFER_POS, 45.0)
+	_add_bent_building("Bent", BEND_POS, BEND_DEG)
 	for t: Array in TOWERS:
 		var tower: CSGCylinder3D = CSGCylinder3D.new()
 		tower.name = "Tower"
@@ -134,6 +129,19 @@ func _build_arena(r: float) -> void:
 		add_child(_p)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+
+
+## A 10 x 10 x 10 box at pos whose straight 10 m west face (x = pos.x - 5) ends, at
+## z = pos.z + 5, in a face turned deg degrees away (convex): local Z along it, local X inward.
+func _add_bent_building(n: String, pos: Vector3, deg: float) -> void:
+	_arena.add_child(_box(n, pos, Vector3(10, 10, 10)))
+	var a: float = deg_to_rad(deg)
+	var start: Vector3 = Vector3(pos.x - 5.0, pos.y, pos.z + 5.0)
+	var along: Vector3 = Vector3(sin(a), 0, cos(a))
+	var inward: Vector3 = Vector3(cos(a), 0, -sin(a))
+	var bend: CSGBox3D = _box(n + "Bend", start + along * CHAMFER_LEN * 0.5 + inward * 1.0, Vector3(2, 10, CHAMFER_LEN))
+	bend.basis = Basis(Vector3.UP, a)
+	_arena.add_child(bend)
 
 
 func _box(n: String, pos: Vector3, size: Vector3) -> CSGBox3D:
@@ -239,14 +247,28 @@ func _corner_run() -> void:
 	_check(float(r["max_x"]) < face_x, "(c) the run never wraps round the corner (max x %.2f, face x %.2f)" % [r["max_x"], face_x])
 
 
-## Along the west face (normal -X) of the chamfered building, into its 45-degree chamfer.
+## Along the west face (normal -X) of a bent building, into its bend: the 45-degree chamfer, and
+## a 20-degree bend after the straight 10 m wall (gentle enough per metre after that run that only
+## the wallrun_follow_deg cap stops it).
 func _chamfer_run() -> void:
-	var face_x: float = CHAMFER_POS.x - 5.0
-	var seam_z: float = CHAMFER_POS.z + 5.0
-	var r: Dictionary = await _face_run(face_x, CHAMFER_POS.z - 4.0)
-	_check(r["started"], "(c) run along the chamfered building's face starts")
-	_check(float(r["ended_z"]) <= seam_z + 2.0, "(c) run ends at the 45-degree chamfer (ended at z=%.2f, chamfer from z=%.2f)" % [r["ended_z"], seam_z])
-	_check(float(r["worst_n"]) > 0.999, "(c) wall normal never turns onto the chamfer (worst dot %.4f)" % r["worst_n"])
+	for b: Array in [[CHAMFER_POS, 45.0], [BEND_POS, BEND_DEG]]:
+		var pos: Vector3 = b[0]
+		var deg: float = b[1]
+		var face_x: float = pos.x - 5.0
+		var seam_z: float = pos.z + 5.0
+		var r: Dictionary = await _face_run(face_x, pos.z - 4.0)
+		var shipped: MoveTuning = _p.motor.tuning
+		var off_t: MoveTuning = shipped.duplicate() as MoveTuning
+		off_t.wallrun_follow_deg = 0.0
+		off_t.wallrun_follow_max_deg_per_m = 0.0
+		_p.motor.tuning = off_t
+		var off: Dictionary = await _face_run(face_x, pos.z - 4.0)
+		_p.motor.tuning = shipped
+		_check(r["started"], "(c) run along the %.0f-degree bent building's face starts" % deg)
+		# A shallow bend stays in the wall probe's reach a little past its start (slack / tan(deg)),
+		# so: exactly where a run with wall following off ends, and within 3 m of the bend.
+		_check(absf(float(r["ended_z"]) - float(off["ended_z"])) < 0.01 and float(r["ended_z"]) <= seam_z + 3.0, "(c) run ends at the %.0f-degree bend, as with following off (ended at z=%.2f vs %.2f, bend from z=%.2f)" % [deg, r["ended_z"], off["ended_z"], seam_z])
+		_check(float(r["worst_n"]) > 0.999, "(c) wall normal never turns onto the %.0f-degree bend (worst dot %.4f)" % [deg, r["worst_n"]])
 
 
 ## Runs +Z beside a west-facing face at x = face_x from z0, facing +Z.

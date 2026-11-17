@@ -71,8 +71,9 @@ extends Resource
 @export var wallrun_accel: float = 4.0
 @export var wallrun_lift: float = 1.4  ## a little upward pop when a run starts
 ## A run turns with a curving wall (the arena border) when the wall beside you is within this
-## angle of the one you're running on; a sharper turn (an outside corner) ends the run instead.
-@export_range(0.0, 89.0, 0.5) var wallrun_follow_deg: float = 35.0
+## angle of the one you're running on; a sharper turn (a corner, a bend) ends the run instead.
+## The border's facets turn 3.75 degrees (96 segments, every radius): 8 leaves margin.
+@export_range(0.0, 89.0, 0.5) var wallrun_follow_deg: float = 8.0
 ## ...and only a gentle curve: the wall may turn at most this much per metre run along it since it
 ## last turned (the border turns ~0.8-1.5 deg/m; a 3.5 m round tower ~16 deg/m, so a run along a
 ## tower still ends at its first seam or two).
