@@ -79,6 +79,76 @@ static func sidewalk_faces(l: StreetLayout) -> PackedVector3Array:
 	return out
 
 
+## The part of `faces` (three points per triangle) on the playable side of l's border (every
+## facet half-plane of l.border_poly), each triangle clipped against the facets its corners
+## cross (heights follow the triangle's plane). Without a border, the faces unchanged.
+static func faces_inside_border(faces: PackedVector3Array, l: StreetLayout) -> PackedVector3Array:
+	if l.border_radius <= 0.0:
+		return faces
+	var out: PackedVector3Array = PackedVector3Array()
+	var step: float = TAU / float(StreetLayout.BORDER_SIDES)
+	for k: int in range(0, faces.size(), 3):
+		var poly: Array[Vector3] = [faces[k], faces[k + 1], faces[k + 2]]
+		for i: int in StreetLayout.BORDER_SIDES:
+			var n: Vector2 = Vector2(cos(step * i), sin(step * i))
+			var crosses: bool = false
+			for p: Vector3 in poly:
+				if n.x * p.x + n.y * p.z > l.border_radius + CLIP_TOL:
+					crosses = true
+					break
+			if crosses:
+				poly = _clip_halfspace(poly, n, l.border_radius)
+				if poly.size() < 3:
+					break
+		for t: int in range(1, poly.size() - 1):
+			if (poly[t] - poly[0]).cross(poly[t + 1] - poly[0]).length() * 0.5 > MIN_AREA:
+				out.append_array([poly[0], poly[t], poly[t + 1]])
+	return out
+
+
+## Sutherland-Hodgman: the part of the planar polygon `poly` where n . (x, z) <= d, same winding.
+static func _clip_halfspace(poly: Array[Vector3], n: Vector2, d: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for idx: int in poly.size():
+		var a: Vector3 = poly[idx]
+		var b: Vector3 = poly[(idx + 1) % poly.size()]
+		var ga: float = d - (n.x * a.x + n.y * a.z)
+		var gb: float = d - (n.x * b.x + n.y * b.z)
+		if ga >= -CLIP_TOL:
+			out.append(a)
+		if (ga > CLIP_TOL and gb < -CLIP_TOL) or (ga < -CLIP_TOL and gb > CLIP_TOL):
+			out.append(a.lerp(b, ga / (ga - gb)))
+	return out
+
+
+## A flat ring (annulus) at height y from r_in to r_out, `sides` quads round, facing up.
+static func ring_mesh(r_in: float, r_out: float, y: float, sides: int, mat: Material) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step: float = TAU / float(sides)
+	for i: int in sides:
+		var d0: Vector3 = Vector3(cos(step * i), 0.0, sin(step * i))
+		var d1: Vector3 = Vector3(cos(step * (i + 1)), 0.0, sin(step * (i + 1)))
+		var up: Vector3 = Vector3(0.0, y, 0.0)
+		var a: Vector3 = d0 * r_in + up
+		var b: Vector3 = d0 * r_out + up
+		var c: Vector3 = d1 * r_out + up
+		var e: Vector3 = d1 * r_in + up
+		for tri: Array in [[a, b, c], [a, c, e]]:
+			var p0: Vector3 = tri[0] as Vector3
+			var p1: Vector3 = tri[1] as Vector3
+			var p2: Vector3 = tri[2] as Vector3
+			if (p2 - p0).cross(p1 - p0).y < 0.0:  # wind so the face points up (see _flat_quad)
+				var swap: Vector3 = p1
+				p1 = p2
+				p2 = swap
+			for p: Vector3 in [p0, p1, p2]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(p.x, p.z))
+				st.add_vertex(p)
+	return _commit(st, mat)
+
+
 ## Distance along one axis from the cell [c0, c1] to a cell [k0, k1] in the grid, as a linear
 ## function (a, c, e) of (x, z): 0 when they share the column (row), else the gap.
 static func _axis_dist(c0: float, c1: float, k0: float, k1: float, is_x: bool) -> Vector3:

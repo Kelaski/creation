@@ -6,8 +6,12 @@ extends Node3D
 ## each intersection corner and street lamps along the sidewalks. Rebuilt at _ready (editor and
 ## game) and when the spec changes in the editor; everything generated lives under one
 ## owner-less "Generated" child, so it is never saved into the scene.
-## The query API (road_rects, sidewalk_rects, block_rect(s), intersections, is_on_road, ...)
+## The query API (road_rects, sidewalk_rects, block_rect(s), intersections, is_on_road, gates, ...)
 ## reads the spec directly, so arena tests can use it whether or not the build has run.
+## With spec.border_radius set (the Floor radius), every rim end runs on with no cap: through the
+## rim band to the border (collision, clipped exactly to ArenaBorder's ring) and outer_length past
+## it with sidewalks and lamps over a flat outer ground ring -- all visual only, no collision.
+## The query API reports the playable (inside-the-border) parts only.
 ## Geometry lives in StreetLayout (data) and StreetMeshes (meshes / collision faces).
 
 signal streets_built
@@ -23,6 +27,10 @@ const WALK_COLOR: Color = Color(0.66, 0.63, 0.58)
 const PAINT_COLOR: Color = Color(0.93, 0.92, 0.86)
 const DASH_COLOR: Color = Color(0.96, 0.76, 0.18)
 const ROAD_SLAB: float = 0.2  ## road collision box depth, top at StreetMeshes.ROAD_TOP
+const BORDER_LAMP_CLEAR: float = 2.0  ## no lamp within this of the border, either side
+const OUTER_GROUND_MARGIN: float = 10.0  ## the outer ground runs this far past the roads' ends
+const OUTER_GROUND_Y: float = -0.02  ## just under the Floor top (y = 0)
+const OUTER_GROUND_COLOR: Color = Color(0.42, 0.45, 0.36)
 
 @export var spec: CityStreetSpec:
 	set(v):
@@ -42,6 +50,7 @@ var _gen: Node3D
 var _roads_body: StaticBody3D
 var _walks_body: StaticBody3D
 var _lamps: Array[Node3D] = []
+var _outer_lamps: Array[Node3D] = []
 var _rebuild_queued: bool = false
 
 
@@ -64,6 +73,7 @@ func rebuild() -> void:
 	_build_markings(l)
 	_build_signals(l)
 	_build_lamps(l)
+	_build_outer_ground(l)
 	streets_built.emit()
 
 
@@ -158,9 +168,29 @@ func surface_bodies() -> Array[StaticBody3D]:
 	return out
 
 
-## Street lamps placed by the last build.
+## Street lamps placed by the last build on the playable side of the border (solid).
 func lamps() -> Array[Node3D]:
 	return _lamps.duplicate()
+
+
+## Scenery lamps past the border (no collision) of the last build.
+func outer_lamps() -> Array[Node3D]:
+	return _outer_lamps.duplicate()
+
+
+## One entry per road end that runs through the border (none without spec.border_radius), in
+## road order: {"angle": float (radians; x/z direction (cos, sin), as ArenaBorder's segments),
+## "width": float (the chord the road's band -- pavement and both sidewalks -- spans on the border
+## circle), "road": int, "end": int (0 lo / 1 hi)}. T ends and short caps never get one.
+func gates() -> Array[Dictionary]:
+	var l: StreetLayout = layout()
+	return l.gates() if l else [] as Array[Dictionary]
+
+
+## Whether p (x, z) is on the playable side of the border (always, without one).
+func inside_border(p: Vector2) -> bool:
+	var l: StreetLayout = layout()
+	return l == null or l.inside_border(p)
 
 
 # --- build -------------------------------------------------------------------------------------
@@ -180,6 +210,7 @@ func _queue_rebuild() -> void:
 
 func _clear() -> void:
 	_lamps.clear()
+	_outer_lamps.clear()
 	_roads_body = null
 	_walks_body = null
 	# Also catches a Generated child left over from before a script reload in the editor.
@@ -216,14 +247,35 @@ func _build_roads(l: StreetLayout) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_gen.add_child(mi)
 	_roads_body = _surface_body("Roads")
-	for k: int in l.road_rects.size():
-		var r: Rect2 = l.road_rects[k]
-		var box: BoxShape3D = BoxShape3D.new()
-		box.size = Vector3(r.size.x, ROAD_SLAB, r.size.y)
+	# Collision only inside the border: a road wholly inside is one box (as without a border); one
+	# running through it is a convex prism of its part inside border_poly. Past it: visual only.
+	var top: float = StreetMeshes.ROAD_TOP
+	var k: int = 0
+	for r: Rect2 in l.full_road_rects:
+		var corners: PackedVector2Array = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		var inside: bool = true
+		for c: Vector2 in corners:
+			inside = inside and l.inside_border(c)
 		var cs: CollisionShape3D = CollisionShape3D.new()
 		cs.name = "Road%d" % k
-		cs.shape = box
-		cs.position = Vector3(r.get_center().x, StreetMeshes.ROAD_TOP - ROAD_SLAB * 0.5, r.get_center().y)
+		k += 1
+		if inside:
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = Vector3(r.size.x, ROAD_SLAB, r.size.y)
+			cs.shape = box
+			cs.position = Vector3(r.get_center().x, top - ROAD_SLAB * 0.5, r.get_center().y)
+		else:
+			var parts: Array[PackedVector2Array] = Geometry2D.intersect_polygons(corners, l.border_poly)
+			if parts.is_empty():
+				cs.free()
+				continue
+			var pts: PackedVector3Array = PackedVector3Array()
+			for p: Vector2 in parts[0]:  # rect and border are both convex: one part
+				pts.append(Vector3(p.x, top, p.y))
+				pts.append(Vector3(p.x, top - ROAD_SLAB, p.y))
+			var prism: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+			prism.points = pts
+			cs.shape = prism
 		_roads_body.add_child(cs)
 
 
@@ -236,8 +288,12 @@ func _build_sidewalks(l: StreetLayout) -> void:
 	mi.name = "SidewalkMesh"
 	mi.mesh = StreetMeshes.faces_mesh(faces, _material(WALK_COLOR))
 	_gen.add_child(mi)
+	# The mesh runs on past the border; the collision stops at it.
+	var solid: PackedVector3Array = StreetMeshes.faces_inside_border(faces, l)
+	if solid.is_empty():
+		return
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
+	shape.set_faces(solid)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	cs.name = "Surface"
 	cs.shape = shape
@@ -294,6 +350,9 @@ func _build_lamps(l: StreetLayout) -> void:
 	var holder: Node3D = Node3D.new()
 	holder.name = "Lamps"
 	_gen.add_child(holder)
+	var outer_holder: Node3D = Node3D.new()
+	outer_holder.name = "OuterLamps"
+	_gen.add_child(outer_holder)
 	var off: float = l.road_width * 0.5 + POLE_INSET
 	# Across a junction the gap is at least the junction band plus two minimum margins; a shorter
 	# spacing can't be honoured there, so say so and space lamps at the smallest workable pitch.
@@ -316,9 +375,57 @@ func _build_lamps(l: StreetLayout) -> void:
 				ts.append(t0 + margin + i * (run - 2.0 * margin) / n)
 		for t: float in ts:
 			for side: float in [-1.0, 1.0]:
-				var lamp: Node3D = LAMP_SCENE.instantiate() as Node3D
-				lamp.name = "Lamp%d" % _lamps.size()
 				var a: float = r.across + side * off
-				lamp.position = Vector3(t, l.curb_height, a) if r.along_x else Vector3(a, l.curb_height, t)
-				holder.add_child(lamp)
-				_lamps.append(lamp)
+				var at: Vector2 = Vector2(t, a) if r.along_x else Vector2(a, t)
+				# A lamp near the border is skipped (none stands by the ring or the fence); one past
+				# it is scenery: no collision.
+				var outer: bool = not l.inside_border(at)
+				if l.border_radius > 0.0:
+					if outer and at.length() < l.border_radius + BORDER_LAMP_CLEAR:
+						continue
+					if not outer and _border_gap(l, at) < BORDER_LAMP_CLEAR:
+						continue
+				var lamp: Node3D = LAMP_SCENE.instantiate() as Node3D
+				lamp.position = Vector3(at.x, l.curb_height, at.y)
+				if outer:
+					lamp.name = "OuterLamp%d" % _outer_lamps.size()
+					_strip_collision(lamp)
+					outer_holder.add_child(lamp)
+					_outer_lamps.append(lamp)
+				else:
+					lamp.name = "Lamp%d" % _lamps.size()
+					holder.add_child(lamp)
+					_lamps.append(lamp)
+
+
+## How far p (inside the border) is from the nearest border facet.
+func _border_gap(l: StreetLayout, p: Vector2) -> float:
+	var step: float = TAU / float(StreetLayout.BORDER_SIDES)
+	var a: float = step * roundf(atan2(p.y, p.x) / step)
+	return l.border_radius - p.dot(Vector2(cos(a), sin(a)))
+
+
+## Frees every collision body inside an outer (scenery) prop instance.
+func _strip_collision(n: Node) -> void:
+	for c: Node in n.find_children("*", "CollisionObject3D", true, false):
+		c.get_parent().remove_child(c)
+		c.free()
+
+
+## The flat ground past the border (visual only): a ring from just inside the border (under the
+## Floor's edge) out to border_radius + outer_length + OUTER_GROUND_MARGIN, a touch below the
+## Floor top so the two never z-fight. Uses the sibling Floor's material when there is one.
+func _build_outer_ground(l: StreetLayout) -> void:
+	if l.border_radius <= 0.0:
+		return
+	var mat: Material = null
+	var floor_csg: CSGShape3D = get_parent().get_node_or_null(^"Floor") as CSGShape3D if get_parent() != null else null
+	if floor_csg != null:
+		mat = floor_csg.material if floor_csg is CSGCylinder3D else null
+	if mat == null:
+		mat = _material(OUTER_GROUND_COLOR)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "OuterGround"
+	mi.mesh = StreetMeshes.ring_mesh(l.border_radius - 1.0, l.border_radius + l.outer_length + OUTER_GROUND_MARGIN, OUTER_GROUND_Y, StreetLayout.BORDER_SIDES, mat)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gen.add_child(mi)

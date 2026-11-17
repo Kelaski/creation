@@ -8,10 +8,23 @@ extends Node3D
 ## under one owner-less "Generated" child, so it is never saved into the scene. Deterministic: the
 ## same arena always builds the same ring (net prediction runs wall runs against it). A flush
 ## floor skirt fills the strip between the Floor polygon's edges and the ring (see _build_skirt).
-## The visible fence and gates (Task 3) are built here too, next to _build_collision.
+## The visible fence is built here too (visual only, no collision of its own): fence_post /
+## fence_panel instances round the ring, with a closed gate wherever a sibling `Streets`
+## (CityStreets) road runs through the border (CityStreets.gates()). Every part of it stays at or
+## outside the ring's inner face (FENCE_CLEAR beyond it), so nothing visual pokes into the
+## playable area -- a near-vertical face just inside the ring would end wall-runs along it.
 
 signal border_built
 
+const PANEL_SCENE: PackedScene = preload("res://props/street/fence_panel.tscn")
+const POST_SCENE: PackedScene = preload("res://props/street/fence_post.tscn")
+const GATE_SCENE: PackedScene = preload("res://props/street/gate.tscn")
+const PANEL_WIDTH: float = 4.0  ## fence_panel's width (local X), scaled per panel to its post-to-post chord
+const PANEL_DEPTH: float = 0.2
+const POST_SIZE: float = 0.4
+const GATE_WIDTH: float = 12.0  ## gate's width (local X), scaled per gate to its road's chord
+const GATE_DEPTH: float = 0.5
+const FENCE_CLEAR: float = 0.02  ## every fence part's inner face sits at least this far outside the ring's
 const GENERATED_NAME: String = "Generated"
 const SEAM_OVERLAP: float = 0.05  ## each box this much wider than its facet, so seams overlap (behind the faces)
 const SKIRT_INSET: float = 0.1  ## the floor skirt starts this far inside the Floor's edge (overlapping it)
@@ -40,6 +53,9 @@ var floor_edge: float = 0.0
 var _gen: Node3D
 var _body: StaticBody3D
 var _skirt: StaticBody3D
+var _posts: Array[Node3D] = []
+var _panels: Array[Node3D] = []
+var _gates: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -63,7 +79,113 @@ func rebuild() -> void:
 	add_child(_gen)  # owner stays null: never saved
 	_build_collision()
 	_build_skirt()
+	_build_fence()
 	border_built.emit()
+
+
+## Fence posts, panels and gates of the last build (empty before one).
+func fence_posts() -> Array[Node3D]:
+	return _posts.duplicate()
+
+
+func fence_panels() -> Array[Node3D]:
+	return _panels.duplicate()
+
+
+func gates() -> Array[Node3D]:
+	return _gates.duplicate()
+
+
+## A gate (centred on its road's chord, tangent, scaled to span it) at each CityStreets.gates()
+## entry of the sibling Streets, a post on each side of it, and between gates (or all the way
+## round, with none) arcs of posts no more than about PANEL_WIDTH apart -- the count rounded per
+## arc, every panel scaled along X to its actual post-to-post chord, posts yawed radially, panels
+## and gates facing inward (local -Z towards the centre).
+func _build_fence() -> void:
+	var holder: Node3D = Node3D.new()
+	holder.name = "Fence"
+	_gen.add_child(holder)
+	var streets: CityStreets = get_parent().get_node_or_null(^"Streets") as CityStreets
+	var spans: Array[Vector2] = []  # (centre angle, half angle) per gate
+	if streets != null:
+		for g: Dictionary in streets.gates():
+			var half: float = asin(clampf((g["width"] as float) * 0.5 / radius, 0.0, 1.0))
+			spans.append(Vector2(fposmod(g["angle"] as float, TAU), half))
+	spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var gate_r: float = radius + GATE_DEPTH * 0.5 + FENCE_CLEAR  # gate centre: inner face at radius + clear
+	var post_r: float = radius + POST_SIZE * 0.5 + FENCE_CLEAR
+	for s: Vector2 in spans:
+		var gate: Node3D = GATE_SCENE.instantiate() as Node3D
+		gate.name = "Gate%d" % _gates.size()
+		var width: float = 2.0 * gate_r * tan(s.y)  # spans the same angle as the road's band
+		gate.transform = Transform3D(_radial_basis(s.x).scaled_local(Vector3(width / GATE_WIDTH, 1.0, 1.0)), _at(s.x, gate_r))
+		holder.add_child(gate)
+		_gates.append(gate)
+	# Arcs to fence: (start angle, start radius, end angle, end radius); a gate's ends are posts.
+	var arcs: Array[PackedFloat32Array] = []
+	if spans.is_empty():
+		arcs.append(PackedFloat32Array([0.0, post_r, TAU, post_r]))
+	else:
+		for i: int in spans.size():
+			var a: Vector2 = spans[i]
+			var b: Vector2 = spans[(i + 1) % spans.size()]
+			var end: float = b.x - b.y + (TAU if i == spans.size() - 1 else 0.0)
+			arcs.append(PackedFloat32Array([a.x + a.y, gate_r / cos(a.y), end, gate_r / cos(b.y)]))
+	for arc: PackedFloat32Array in arcs:
+		var sweep: float = arc[2] - arc[0]
+		if sweep <= 0.0:
+			continue  # touching gates: their shared end post is enough
+		var n: int = maxi(1, roundi(sweep * post_r / PANEL_WIDTH))
+		var pts: Array[Vector2] = []
+		for k: int in n + 1:
+			var ang: float = arc[0] + sweep * float(k) / float(n)
+			var r: float = arc[1] if k == 0 else (arc[3] if k == n else post_r)
+			pts.append(Vector2(cos(ang), sin(ang)) * r)
+		for k: int in pts.size():
+			if spans.is_empty() and k == pts.size() - 1:
+				break  # the full ring's last point is its first
+			_add_post(holder, pts[k])
+		for k: int in n:
+			_add_panel(holder, pts[k], pts[k + 1])
+
+
+## Y up, local +Z pointing outward along `angle` (so -Z faces the centre), local +X tangent.
+func _radial_basis(angle: float) -> Basis:
+	var z: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
+	return Basis(Vector3.UP.cross(z), Vector3.UP, z)
+
+
+func _at(angle: float, r: float) -> Vector3:
+	return Vector3(cos(angle) * r, floor_top_y, sin(angle) * r)
+
+
+func _add_post(holder: Node3D, p: Vector2) -> void:
+	var post: Node3D = POST_SCENE.instantiate() as Node3D
+	post.name = "Post%d" % _posts.size()
+	post.transform = Transform3D(_radial_basis(atan2(p.y, p.x)), Vector3(p.x, floor_top_y, p.y))
+	holder.add_child(post)
+	_posts.append(post)
+
+
+## A panel from post p to post q: centred between them, X along the chord and scaled to its
+## length, -Z facing the centre, pushed outward if its inner face would cross radius + clear.
+func _add_panel(holder: Node3D, p: Vector2, q: Vector2) -> void:
+	var len: float = p.distance_to(q)
+	if len < 0.01:
+		return
+	var dir: Vector2 = (q - p) / len
+	var mid: Vector2 = (p + q) * 0.5
+	var out: Vector2 = Vector2(-dir.y, dir.x)  # with X = dir, a right-handed basis puts +Z here
+	if out.dot(mid) < 0.0:
+		dir = -dir
+		out = -out
+	mid += out * maxf(0.0, radius + FENCE_CLEAR - (mid.dot(out) - PANEL_DEPTH * 0.5))
+	var x: Vector3 = Vector3(dir.x, 0.0, dir.y) * (len / PANEL_WIDTH)
+	var panel: Node3D = PANEL_SCENE.instantiate() as Node3D
+	panel.name = "Panel%d" % _panels.size()
+	panel.transform = Transform3D(Basis(x, Vector3.UP, Vector3(out.x, 0.0, out.y)), Vector3(mid.x, floor_top_y, mid.y))
+	holder.add_child(panel)
+	_panels.append(panel)
 
 
 ## The collision ring of the last build (null before one).
@@ -135,6 +257,9 @@ func skirt() -> StaticBody3D:
 func _clear() -> void:
 	_body = null
 	_skirt = null
+	_posts.clear()
+	_panels.clear()
+	_gates.clear()
 	# Also catches a Generated child left over from before a script reload in the editor.
 	var old: Node = get_node_or_null(GENERATED_NAME)
 	if old != null and old.owner == null:

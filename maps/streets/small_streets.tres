@@ -8,3 +8,4 @@ x_roads = PackedFloat32Array(-8)
 z_roads = PackedFloat32Array(-8)
 street_radius = 29.0
 park_block = Vector2i(0, 1)
+border_radius = 39.0

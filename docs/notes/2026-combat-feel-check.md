@@ -539,3 +539,54 @@ Final whole-branch review fixes (`.superpowers/sdd/2026-11-15-city-streets/task-
   - Every spawn's find_spawn farthest pick (+3 m slack) is still blocked at 0.9 m and 1.6 m, props on and off, in all
     three arenas.
 
+
+## Border fence, gates and roads past the border (2026-11-16)
+
+Plan: `docs/superpowers/plans/2026-11-16-border-fence.md`, Task 3; decision `docs/decisions/2026-11-16-border-fence.md`.
+
+### What changed
+- **Roads through the border.** Each spec now sets `border_radius` (= the Floor radius: 39 / 52 / 73) and
+  `outer_length` 60. Every rim end loses its cap and runs through the rim band to the border (playable, with
+  collision, clipped exactly to the ring's inner face) and 60 m past it with sidewalks and lamps (visual only, no
+  collision, no ray target) over a flat outer ground ring to border + 70 m. T ends and short caps are unchanged. The
+  query API (`road_rects`, `is_on_road`, ...) reports only the playable parts; `gates()` lists each road crossing.
+- **Fence.** `ArenaBorder` builds the see-through fence (fence_post / fence_panel instances, panels scaled to each
+  post-to-post chord, posts yawed radially) with a closed gate on every road crossing: 4 gates small, 4 medium,
+  8 large. Every fence part's inner face is 0.02 m outside the ring's, so nothing visual pokes into the playable
+  area. The old `Boundary` / `BoundaryHole` visual is gone.
+- **Rim pieces moved off the road lines** (no roster building moved):
+  - small: FacadeSE slid 2.5 deg round the rim; FacadeSW slid 1 deg and shortened 9 -> 7 m, which keeps a 1.3 m
+    passage between it and Building3; LotW moved from the west road line to the strip south of it
+    (x -31..-26, z -23..-14) and shrank 6.5x10 -> 5x9 to fit there. Both cars are kept, end to end on the lot's
+    west side, so SpawnB (-27, -22) keeps a 3 m way north. The first layout (cars side by side, FacadeSW slid
+    2.5 deg) boxed SpawnB in, and `run_net_check.sh lobby small` failed: the bot never reached a firing spot. No
+    spawn moved.
+  - medium: no rim piece was in the way. TagSpotC (-46, -4) stood on the extended west road; moved to (-46, 2) on
+    the GreenW patch.
+  - large: DomeNE, FacadeN, FacadeW1, FacadeW2, FacadeS, FacadeE2 slid 0.3-2.5 deg round the rim; GreenW1
+    (22 -> 19 m) and GreenSW (8 -> 5.8 m) shortened at their road ends, their dressing moved onto the grass; GreenW
+    (12 -> 9.4 m) and FacadeE2 (10 -> 9 m) shortened to make room for the slid facades. DomeS untouched (it carries
+    the Spawn225 <-> Spawn270 line).
+
+### Fairness (two-height probe, Combat.MASK_WALLS, 0.9 m and 1.6 m)
+
+| Arena | Props | find_spawn farthest pick (+3 m slack) | All spawn pairs | TeamZones pairs >= min_zone_dist |
+|---|---|---|---|---|
+| small | on | 5 lines, all blocked | 10, all blocked | 3, all blocked |
+| small | off (57 bodies) | 5 lines, all blocked | 10, all blocked | 3, all blocked |
+| medium | on | 7 lines, all blocked | 15, all blocked | 6, all blocked |
+| medium | off (67 bodies) | 7 lines, all blocked | 15, all blocked | 6, all blocked |
+| large | on | 10 lines, all blocked | 28, all blocked | 15; TeamZone150 <-> TeamZone210 open (known, 72 m, filtered by pick_round) |
+| large | off (169 bodies) | 10 lines, all blocked | 28, all blocked | 15; same one open |
+
+The roads now run to the border, but the border ring is L_SOLID (in MASK_WALLS), so no line leaves through a gate.
+`arena_contract_check` also passes with props off (every marker played, 0 of 120 rounds pick a visible zone pair).
+
+### Screenshots
+`.superpowers/sdd/2026-11-16-border-fence/shots/{small,medium,large}_{overhead,gate_street,outside}.png`
+(local, not committed).
+
+### Open items to carry forward
+- The outer ground uses the Floor's grid material, so outside reads as the same greybox ground; a distinct look can
+  come with the skybox-city pass.
+- Rim pieces were slid, not redesigned; small's LotW is a tighter lot.

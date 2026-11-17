@@ -44,20 +44,6 @@ height = 1.0
 sides = 24
 material = ExtResource("2_pd2v2")
 
-[node name="Boundary" type="CSGCylinder3D" parent="." unique_id=2129788995]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-collision_layer = 16
-radius = 74.0
-height = 8.0
-sides = 24
-material = ExtResource("3_1oo7e")
-
-[node name="BoundaryHole" type="CSGCylinder3D" parent="Boundary" unique_id=1857914020]
-operation = 2
-radius = 73.0
-height = 9.0
-sides = 24
-
 [node name="TagSpots" type="Node3D" parent="." unique_id=1537304248]
 
 [node name="TagSpot0" type="Marker3D" parent="TagSpots" unique_id=1743626601]
@@ -1513,7 +1499,7 @@ spec = ExtResource("12_0tigp")
 [node name="Rim" type="Node3D" parent="." unique_id=1741942416]
 
 [node name="DomeNE" type="Node3D" parent="Rim" unique_id=2144691658]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.92, 0, 32.39)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.99, 0, 34.08)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeNE" unique_id=1740274435]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -1560,7 +1546,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, -1.3)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
 [node name="FacadeN" type="Node3D" parent="Rim" unique_id=6182905]
-transform = Transform3D(-0.99026805, 0, -0.13917318, 0, 1, 0, 0.13917318, 0, -0.99026805, 9.6, 0, 68.33)
+transform = Transform3D(-0.9929655, 0, -0.11840411, 0, 1, 0, 0.11840411, 0, -0.9929655, 8.17, 0, 68.52)
 
 [node name="Wall" type="CSGBox3D" parent="Rim/FacadeN" unique_id=1133630091]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
@@ -1608,24 +1594,24 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, -1.05)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.05)
 
 [node name="GreenW1" type="Node3D" parent="Rim" unique_id=1780395227]
-transform = Transform3D(-0.57357633, 0, 0.8191521, 0, 1, 0, -0.8191521, 0, -0.57357633, -56.11, 0, 39.29)
+transform = Transform3D(-0.57357633, 0, 0.8191521, 0, 1, 0, -0.8191521, 0, -0.57357633, -55.25, 0, 40.52)
 
 [node name="Grass" type="CSGBox3D" parent="Rim/GreenW1" unique_id=27551146]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
-size = Vector3(22, 0.01, 5)
+size = Vector3(19, 0.01, 5)
 material = ExtResource("4_4u6ss")
 
 [node name="Tree1" parent="Rim/GreenW1" unique_id=1060155664 instance=ExtResource("8_7wdnk")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, -1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -1.3)
 
 [node name="Rock1" parent="Rim/GreenW1" unique_id=405009882 instance=ExtResource("16_ta47l")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0, -1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, -1.3)
 
 [node name="Shrub1" parent="Rim/GreenW1" unique_id=1147664338 instance=ExtResource("10_7icmw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
 [node name="FacadeW1" type="Node3D" parent="Rim" unique_id=1669697456]
-transform = Transform3D(-0.19080885, 0, 0.9816272, 0, 1, 0, -0.9816272, 0, -0.19080885, -67.73, 0, 13.17)
+transform = Transform3D(-0.17529434, 0, 0.9845161, 0, 1, 0, -0.9845161, 0, -0.17529434, -67.93, 0, 12.1)
 
 [node name="Wall" type="CSGBox3D" parent="Rim/FacadeW1" unique_id=316888909]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
@@ -1646,7 +1632,7 @@ transform = Transform3D(1.1924881e-08, 0, 1, 0, 1, 0, -1, 0, 1.1924881e-08, -68.
 
 [node name="Grass" type="CSGBox3D" parent="Rim/GreenW" unique_id=1126803548]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
-size = Vector3(12, 0.01, 5)
+size = Vector3(9.4, 0.01, 5)
 material = ExtResource("4_4u6ss")
 
 [node name="Tree1" parent="Rim/GreenW" unique_id=1540068332 instance=ExtResource("8_7wdnk")]
@@ -1659,7 +1645,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, -1.3)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
 [node name="FacadeW2" type="Node3D" parent="Rim" unique_id=2022374805]
-transform = Transform3D(0.19080888, 0, 0.9816272, 0, 1, 0, -0.9816272, 0, 0.19080888, -67.73, 0, -13.17)
+transform = Transform3D(0.14780971, 0, 0.9890158, 0, 1, 0, -0.9890158, 0, 0.14780971, -68.24, 0, -10.2)
 
 [node name="Wall" type="CSGBox3D" parent="Rim/FacadeW2" unique_id=1913847905]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
@@ -1676,21 +1662,21 @@ size = Vector3(10.4, 0.4, 4.4)
 material = ExtResource("15_r4lcx")
 
 [node name="GreenSW" type="Node3D" parent="Rim" unique_id=1206113977]
-transform = Transform3D(0.45399025, 0, 0.89100665, 0, 1, 0, -0.89100665, 0, 0.45399025, -61.03, 0, -31.1)
+transform = Transform3D(0.45399025, 0, 0.89100665, 0, 1, 0, -0.89100665, 0, 0.45399025, -60.53, 0, -32.08)
 
 [node name="Grass" type="CSGBox3D" parent="Rim/GreenSW" unique_id=1868908192]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
-size = Vector3(8, 0.01, 5)
+size = Vector3(5.8, 0.01, 5)
 material = ExtResource("4_4u6ss")
 
 [node name="Tree1" parent="Rim/GreenSW" unique_id=1169179646 instance=ExtResource("8_7wdnk")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0, -1.3)
 
 [node name="Rock1" parent="Rim/GreenSW" unique_id=1911091869 instance=ExtResource("16_ta47l")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -1.3)
 
 [node name="Shrub1" parent="Rim/GreenSW" unique_id=1002280773 instance=ExtResource("10_7icmw")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 0, -1.3)
 
 [node name="LotSW" type="Node3D" parent="Rim" unique_id=1913592759]
 transform = Transform3D(0.58778507, 0, 0.8090171, 0, 1, 0, -0.8090171, 0, 0.58778507, -55.42, 0, -40.26)
@@ -1766,7 +1752,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -1.3)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
 [node name="FacadeS" type="Node3D" parent="Rim" unique_id=1436882998]
-transform = Transform3D(0.99026805, 0, -0.1391731, 0, 1, 0, 0.1391731, 0, 0.99026805, 9.6, 0, -68.33)
+transform = Transform3D(0.9909832, 0, -0.13398582, 0, 1, 0, 0.13398582, 0, 0.9909832, 9.24, 0, -68.38)
 
 [node name="Wall" type="CSGBox3D" parent="Rim/FacadeS" unique_id=41333715]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
@@ -1841,20 +1827,20 @@ sides = 24
 material = ExtResource("15_r4lcx")
 
 [node name="FacadeE2" type="Node3D" parent="Rim" unique_id=1016720311]
-transform = Transform3D(-0.19080903, 0, -0.98162717, 0, 1, 0, 0.98162717, 0, -0.19080903, 67.73, 0, 13.17)
+transform = Transform3D(-0.18319125, 0, -0.9830772, 0, 1, 0, 0.9830772, 0, -0.18319125, 67.83, 0, 12.65)
 
 [node name="Wall" type="CSGBox3D" parent="Rim/FacadeE2" unique_id=590392438]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
 use_collision = true
 collision_layer = 2
-size = Vector3(10, 7, 4)
+size = Vector3(9, 7, 4)
 material = ExtResource("15_r4lcx")
 
 [node name="Cornice" type="CSGBox3D" parent="Rim/FacadeE2" unique_id=812037579]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
 use_collision = true
 collision_layer = 2
-size = Vector3(10.4, 0.4, 4.4)
+size = Vector3(9.4, 0.4, 4.4)
 material = ExtResource("13_nt17f")
 
 [node name="Props" type="Node3D" parent="." unique_id=1687580780]

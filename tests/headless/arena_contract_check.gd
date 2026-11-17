@@ -371,6 +371,127 @@ func _check_sky_barrier(arena: Node, floor_radius: float, size_name: String) -> 
 	_check(open == 0, "%s: the Border closes the ring at %s m (%d open rays)" % [size_name, SKY_PROBE_HEIGHTS, open])
 	var ceiling_y: float = (up_hit["position"] as Vector3).y if not up_hit.is_empty() else INF
 	_check_border_ring(arena, border, floor_radius, ceiling_y, size_name)
+	_check_border_fence(arena, border, floor_radius, size_name)
+
+
+## The visible fence (ArenaBorder, plan Task 3): posts and panels round the whole ring and a gate
+## at every Streets.gates() entry, all visual (no CollisionObject3D under the fence); every part's
+## inner face at or outside the ring's (Floor radius) -- nothing pokes into the playable area,
+## where a near-vertical face by the ring would end wall-runs; gates centred on their road's chord
+## and spanning it, with no post or panel standing in a road's band; no stretch of the ring
+## without fence wider than FENCE_MAX_GAP; and the Boundary visual is gone.
+const FENCE_MAX_GAP: float = 4.6
+const FENCE_ANGLE_TOL: float = 0.002  ## radians
+
+
+func _check_border_fence(arena: Node, border: ArenaBorder, floor_radius: float, size_name: String) -> void:
+	_check(arena.get_node_or_null(^"Boundary") == null, "%s: the old Boundary / BoundaryHole visual is gone" % size_name)
+	var posts: Array[Node3D] = border.fence_posts()
+	var panels: Array[Node3D] = border.fence_panels()
+	var gate_nodes: Array[Node3D] = border.gates()
+	# Each arc between gates is n panels on n + 1 posts (one flanking each gate end).
+	_check(not panels.is_empty() and posts.size() == panels.size() + gate_nodes.size(), "%s: the fence has posts and panels all round (%d posts == %d panels + %d gates)" % [size_name, posts.size(), panels.size(), gate_nodes.size()])
+	var fence: Node = border.get_node_or_null(^"Generated/Fence")
+	_check(fence != null and fence.find_children("*", "CollisionObject3D", true, false).is_empty(), "%s: the fence has no collision of its own" % size_name)
+	# Inner faces: the footprint polygon of each part's mesh bounds, nearest point to the centre.
+	var worst: float = INF
+	var worst_name: String = ""
+	for part: Node3D in posts + panels + gate_nodes:
+		var d: float = _footprint_min_radius(part)
+		if d < worst:
+			worst = d
+			worst_name = String(part.name)
+	_check(worst >= floor_radius - 0.001, "%s: every fence part's inner face is at or outside the ring's (r=%.2f; nearest %s at %.3f)" % [size_name, floor_radius, worst_name, worst])
+	var streets: CityStreets = arena.get_node_or_null(^"Streets") as CityStreets
+	var gates: Array[Dictionary] = streets.gates() if streets != null else [] as Array[Dictionary]
+	if streets != null and streets.spec != null:
+		_check(is_equal_approx(streets.spec.border_radius, floor_radius), "%s: Streets spec border_radius == Floor radius (%.1f)" % [size_name, streets.spec.border_radius])
+	var open_ends: int = 0
+	if streets != null:
+		for r: StreetLayout.Road in streets.layout().roads:
+			if r.alive():
+				open_ends += (1 if r.lo_open else 0) + (1 if r.hi_open else 0)
+	_check(gates.size() == open_ends and gate_nodes.size() == gates.size() and gates.size() > 0, "%s: one gate per road end through the border (%d gates, %d gate props, %d open ends)" % [size_name, gates.size(), gate_nodes.size(), open_ends])
+	var spans: Array[Vector2] = []
+	var line_ok: bool = true
+	for g: Dictionary in gates:
+		var half: float = asin((g["width"] as float) * 0.5 / floor_radius)
+		var ang: float = g["angle"] as float
+		spans.append(Vector2(ang, half))
+		# The road it belongs to really runs through here: both chord ends on its band's edges.
+		var r: StreetLayout.Road = streets.layout().roads[g["road"] as int]
+		for sg: float in [-1.0, 1.0]:
+			var p: Vector2 = Vector2(cos(ang + sg * half), sin(ang + sg * half)) * floor_radius
+			var across: float = p.y if r.along_x else p.x
+			if absf(absf(across - r.across) - streets.layout().band()) > 0.02:
+				line_ok = false
+				print("  %s: gate at %.1f deg: chord end %s off its road's band" % [size_name, rad_to_deg(ang), p])
+		var best: Node3D = null
+		for n: Node3D in gate_nodes:
+			if absf(angle_difference(_xz(n.global_position).angle(), ang)) < FENCE_ANGLE_TOL:
+				best = n
+		if best == null:
+			line_ok = false
+			print("  %s: no gate prop at %.2f deg" % [size_name, rad_to_deg(ang)])
+			continue
+		var dist: float = _xz(best.global_position).length()
+		var vis_half: float = atan(best.global_transform.basis.x.length() * 6.0 / dist)  # gate is 12 m wide
+		var tangent: float = absf(_xz(best.global_transform.basis.z).normalized().dot(_xz(best.global_position).normalized()))
+		if absf(vis_half - half) > FENCE_ANGLE_TOL or tangent < 0.9999:
+			line_ok = false
+			print("  %s: gate at %.1f deg spans %.3f rad (road %.3f), radial dot %.5f" % [size_name, rad_to_deg(ang), vis_half, half, tangent])
+	_check(line_ok, "%s: every gate is centred on, tangent to and spans its road's chord through the border" % size_name)
+	# No post or panel inside a gate's span (posts flank it); fence everywhere else.
+	var in_gate: int = 0
+	var marks: Array[float] = []
+	for part: Node3D in posts + panels:
+		var a: float = _xz(part.global_position).angle()
+		for s: Vector2 in spans:
+			var inner: float = s.y - (ArenaBorder.POST_SIZE * 0.5 + 0.01) / floor_radius
+			if absf(angle_difference(a, s.x)) < inner:
+				in_gate += 1
+				print("  %s: %s stands in the gate at %.1f deg" % [size_name, part.name, rad_to_deg(s.x)])
+		if posts.has(part):
+			marks.append(fposmod(a, TAU))
+	_check(in_gate == 0, "%s: no fence post or panel stands in a road's gate (%d)" % [size_name, in_gate])
+	for s: Vector2 in spans:
+		marks.append(fposmod(s.x - s.y, TAU))
+		marks.append(fposmod(s.x + s.y, TAU))
+	marks.sort()
+	var widest: float = 0.0
+	for k: int in marks.size():
+		var a0: float = marks[k]
+		var a1: float = marks[(k + 1) % marks.size()] + (TAU if k == marks.size() - 1 else 0.0)
+		var inside_gate: bool = false
+		for s: Vector2 in spans:
+			if absf(angle_difference((a0 + a1) * 0.5, s.x)) < s.y:
+				inside_gate = true
+		if not inside_gate:
+			widest = maxf(widest, (a1 - a0) * floor_radius)
+	_check(widest <= FENCE_MAX_GAP, "%s: fence posts at most %.1f m apart round the ring outside the gates (widest %.2f m)" % [size_name, FENCE_MAX_GAP, widest])
+
+
+## Nearest distance (x/z) from the arena centre to a prop's footprint: the x/z box of its mesh
+## bounds (local), transformed by its global transform.
+func _footprint_min_radius(part: Node3D) -> float:
+	var box: AABB = AABB()
+	var any: bool = false
+	for c: Node in part.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = c as MeshInstance3D
+		var b: AABB = part.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		box = box.merge(b) if any else b
+		any = true
+	if not any:
+		return INF
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k: int in 4:
+		var l: Vector3 = box.position + Vector3(box.size.x * float(k & 1), 0.0, box.size.z * float((k >> 1) & 1))
+		pts.append(_xz(part.global_transform * l))
+	var poly: PackedVector2Array = PackedVector2Array([pts[0], pts[1], pts[3], pts[2]])
+	var best: float = INF
+	for k: int in 4:
+		best = minf(best, Geometry2D.get_closest_point_to_segment(Vector2.ZERO, poly[k], poly[(k + 1) % 4]).length())
+	return best
 
 
 ## True if a ray from `from` to `to` on MASK_CONTAIN first hits the Border's collision.
@@ -422,8 +543,6 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 		if down.is_empty() or (down["position"] as Vector3).y < -0.001:
 			holes.append("a=%.1f" % rad_to_deg(a))
 	_check(holes.is_empty(), "%s: ground at y >= 0 right up to the Border (360 directions, 0.2 m inside it; %d holes%s)" % [size_name, holes.size(), "" if holes.is_empty() else ": " + ", ".join(holes.slice(0, 4))])
-	var boundary: CSGShape3D = arena.get_node_or_null(^"Boundary") as CSGShape3D
-	_check(boundary == null or not boundary.use_collision, "%s: the Boundary has no collision of its own (the Border is the collision)" % size_name)
 	var old_walls: int = 0
 	var barrier: Node = arena.get_node_or_null(^"SkyBarrier")
 	if barrier != null:
@@ -433,12 +552,11 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 	_check(old_walls == 0, "%s: no SkyBarrier side walls left (%d)" % [size_name, old_walls])
 
 
-## Greybox style, like TestArena: grid_floor on the Floor, grid_wall on the Boundary and Cover.
+## Greybox style, like TestArena: grid_floor on the Floor, grid_wall on any Cover (the old
+## Boundary ring is gone: the Border builds the fence).
 func _check_materials(arena: Node, cover: Array[CSGBox3D], size_name: String) -> void:
 	var floor_node: CSGShape3D = arena.get_node_or_null(^"Floor") as CSGShape3D
-	var boundary: CSGShape3D = arena.get_node_or_null(^"Boundary") as CSGShape3D
 	_check(floor_node != null and _material_path(floor_node) == "res://maps/grid_floor.tres", "%s: Floor uses grid_floor.tres" % size_name)
-	_check(boundary != null and _material_path(boundary) == "res://maps/grid_wall.tres", "%s: Boundary uses grid_wall.tres" % size_name)
 	for box: CSGBox3D in cover:
 		_check(_material_path(box) == "res://maps/grid_wall.tres", "%s: Cover %s uses grid_wall.tres" % [size_name, box.name])
 
@@ -998,6 +1116,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_buildings_on_blocks(arena, streets, floor_radius, size_name)
 	_check_park_block(arena, streets, floor_radius, size_name)
 	_check_rim_filled(arena, streets, floor_radius, size_name)
+	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
 
@@ -1343,13 +1462,18 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 	if lawn != null:
 		polys.append(_footprint_corners(lawn))
 	var band: float = streets.spec.road_width * 0.5 + streets.spec.sidewalk_width
-	var ends: Array[Dictionary] = []  # {along_x, across, beyond, dir}: band past a rim-capped end
+	# {along_x, across, at, dir}: the band past a capped rim end (dir = +-1), or (dir = 0) the
+	# band where a road really runs, [at, to] along it -- an open end runs through the rim to the
+	# border, so the rim there is pavement; a T's dead side or a short cap covers nothing.
+	var ends: Array[Dictionary] = []
 	for r: StreetLayout.Road in streets.layout().roads:
 		if not r.alive():
 			continue
-		if r.lo_rim():
+		if r.lo_open or r.hi_open:
+			ends.append({"along_x": r.along_x, "across": r.across, "at": r.lo_end(), "to": r.hi_end(), "dir": 0.0})
+		if r.lo_rim() and not r.lo_open:
 			ends.append({"along_x": r.along_x, "across": r.across, "at": r.lo, "dir": -1.0})
-		if r.hi_rim():
+		if r.hi_rim() and not r.hi_open:
 			ends.append({"along_x": r.along_x, "across": r.across, "at": r.hi, "dir": 1.0})
 	var n: int = roundi(360.0 / RIM_SAMPLE_DEG)
 	var covered: Array[bool] = []
@@ -1360,7 +1484,11 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 		for e: Dictionary in ends:
 			var along: float = p.x if e["along_x"] else p.y
 			var across: float = p.y if e["along_x"] else p.x
-			if absf(across - (e["across"] as float)) <= band and (along - (e["at"] as float)) * (e["dir"] as float) >= 0.0:
+			if absf(across - (e["across"] as float)) > band:
+				continue
+			if (e["dir"] as float) == 0.0:
+				hit = hit or (along >= (e["at"] as float) and along <= (e["to"] as float))
+			elif (along - (e["at"] as float)) * (e["dir"] as float) >= 0.0:
 				hit = true
 		for poly: PackedVector2Array in polys:
 			if hit:
@@ -1380,6 +1508,71 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 			worst_at = RIM_SAMPLE_DEG * (k % n)
 	var arc: float = deg_to_rad(RIM_SAMPLE_DEG) * rm * (worst + 1) if worst > 0 else 0.0
 	_check(arc <= RIM_MAX_GAP, "%s: the rim at r=%.1f has no uncovered run over %.1f m of arc (longest %.1f m, ending near %.0f deg)" % [size_name, rm, RIM_MAX_GAP, arc, worst_at])
+
+
+## Roads past the border are scenery (decision 2026-11-16-border-fence, "Outside the fence"):
+## every street collision shape stays inside the ring's inner face; rays straight down the outer
+## roads and sidewalks (from 1.5 m past the ring's inner face, clear of its 1 m thickness) hit
+## nothing on MASK_FULL; outer lamps carry no collision; the playable queries say "not road" out
+## there; and no TagSpots/TeamZones/Spawns marker stands past the border.
+func _check_outer_streets(arena: Node, streets: CityStreets, floor_radius: float, size_name: String) -> void:
+	var l: StreetLayout = streets.layout()
+	var out_pts: int = 0
+	for n: Node in streets.find_children("*", "CollisionShape3D", true, false):
+		var cs: CollisionShape3D = n as CollisionShape3D
+		var pts: PackedVector3Array = PackedVector3Array()
+		if cs.shape is ConvexPolygonShape3D:
+			pts = (cs.shape as ConvexPolygonShape3D).points
+		elif cs.shape is ConcavePolygonShape3D:
+			pts = (cs.shape as ConcavePolygonShape3D).get_faces()
+		elif cs.shape is BoxShape3D:
+			var h: Vector3 = (cs.shape as BoxShape3D).size * 0.5
+			for k: int in 8:
+				pts.append(Vector3(h.x * (1 if k & 1 else -1), h.y * (1 if k & 2 else -1), h.z * (1 if k & 4 else -1)))
+		for p: Vector3 in pts:
+			var g: Vector3 = streets.to_local(cs.global_transform * p)
+			if not l.inside_border(Vector2(g.x, g.z) * (1.0 - 0.0002)):
+				out_pts += 1
+	_check(out_pts == 0, "%s: no street collision past the border (%d points)" % [size_name, out_pts])
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var rays: int = 0
+	var hits: int = 0
+	var playable: int = 0
+	for r: StreetLayout.Road in l.roads:
+		if not r.alive():
+			continue
+		for end: int in 2:
+			if not (r.lo_open if end == 0 else r.hi_open):
+				continue
+			var sg: float = -1.0 if end == 0 else 1.0
+			var d: float = floor_radius + 1.5
+			while d < floor_radius + l.outer_length:
+				for off: float in [0.0, l.half_w() + l.sidewalk_width * 0.5, -(l.half_w() + l.sidewalk_width * 0.5)]:
+					var c: float = r.across + off
+					var t: float = sg * sqrt(d * d - c * c)
+					var p: Vector2 = Vector2(t, c) if r.along_x else Vector2(c, t)
+					if streets.is_on_road(p) or streets.is_on_sidewalk(p):
+						playable += 1
+					var g: Vector3 = streets.to_global(Vector3(p.x, 0.0, p.y))
+					rays += 1
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 8.0, g + Vector3.DOWN * 5.0, Motor.MASK_FULL)).is_empty():
+						hits += 1
+				d += 2.0
+	_check(rays > 0 and hits == 0, "%s: rays down the roads past the border hit nothing (%d of %d)" % [size_name, hits, rays])
+	_check(playable == 0, "%s: is_on_road / is_on_sidewalk say no past the border (%d)" % [size_name, playable])
+	var solid_lamps: int = 0
+	for lamp: Node3D in streets.outer_lamps():
+		if not lamp.find_children("*", "CollisionObject3D", true, false).is_empty():
+			solid_lamps += 1
+	_check(not streets.outer_lamps().is_empty() and solid_lamps == 0, "%s: %d lamps past the border, none with collision (%d)" % [size_name, streets.outer_lamps().size(), solid_lamps])
+	var outside: int = 0
+	for group_name: String in MARKER_GROUPS:
+		var markers: Node = arena.get_node_or_null(NodePath(group_name))
+		if markers != null:
+			for c: Node in markers.get_children():
+				if c is Marker3D and not l.inside_border(_xz((c as Marker3D).global_position)):
+					outside += 1
+	_check(outside == 0, "%s: every marker is inside the border (%d outside)" % [size_name, outside])
 
 
 ## Props are bonus cover, never load-bearing: with collision off on every CollisionObject3D of

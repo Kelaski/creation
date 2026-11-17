@@ -21,6 +21,8 @@ const POLE_LINE: float = 3.8  ## lamp / signal poles stand road_width / 2 + 0.8 
 const B_OFFSET: Vector3 = Vector3(300.0, 0.0, 0.0)
 const C_OFFSET: Vector3 = Vector3(-300.0, 0.0, 0.0)
 const D_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
+const E_OFFSET: Vector3 = Vector3(0.0, 0.0, -300.0)
+const F_OFFSET: Vector3 = Vector3(300.0, 0.0, 300.0)
 
 @onready var _streets: CityStreets = $Streets
 
@@ -28,6 +30,8 @@ var _space: PhysicsDirectSpaceState3D
 var _b: CityStreets
 var _c: CityStreets
 var _d: CityStreets
+var _e: CityStreets
+var _f: CityStreets
 
 
 func _ready() -> void:
@@ -86,12 +90,181 @@ func _ready() -> void:
 	_check_faces(_d)
 	_check_blocks_d()
 	_check_lamps(_d, 2.0 * _d.layout().band() + 1.0)
+	print("-- fixtures E / F: B and C with a border (rim ends run through it and on past it)")
+	_e = _build_fixture(PackedFloat32Array([-26.0, 0.0, 26.0, 36.0, 45.0]), PackedFloat32Array([-14.0, 14.0]), 40.0, E_OFFSET, 28.0, 50.0)
+	_f = _build_fixture(PackedFloat32Array([-24.0, 0.0, 24.0]), PackedFloat32Array([-24.0, 0.0, 24.0]), 42.0, F_OFFSET, 28.0, 52.0)
 	for i: int in 2:
 		await get_tree().physics_frame
 	_ray_hole_sweep(_b, "B")
 	_ray_hole_sweep(_c, "C")
+	_check_border_streets(_e, _b, "E")
+	_check_border_streets(_f, _c, "F")
+	_check_faces(_e)
+	_check_signals(_e, 2 * 4 + 4 * 3)
+	_ray_hole_sweep(_e, "E")
+	_ray_hole_sweep(_f, "F")
 	_check_saved_scene()
 	_finish()
+
+
+## A border fixture `st` against its twin without one (same roads): the network is unchanged (same
+## junctions, Ts, short caps, settled extents); exactly the rim ends open -- no cap, pavement and
+## sidewalks running through the border to border_radius + outer_length -- and gates() has one
+## entry per open end, its chord on the road band's edges; T ends and short caps keep their old
+## shape; the playable queries stop at the border; nothing past it collides or is a ray target;
+## lamps keep BORDER_LAMP_CLEAR off the border, outer lamps have no collision; the outer ground
+## ring reaches border_radius + outer_length + 10.
+func _check_border_streets(st: CityStreets, twin: CityStreets, label: String) -> void:
+	var l: StreetLayout = st.layout()
+	var t: StreetLayout = twin.layout()
+	var R: float = l.border_radius
+	var s: float = l.sidewalk_width
+	var same: bool = st.intersections() == twin.intersections() and st.t_junctions() == twin.t_junctions()
+	var open_ok: bool = true
+	var ends: int = 0
+	var shorts: int = 0
+	for i: int in l.roads.size():
+		var a: StreetLayout.Road = l.roads[i]
+		var b: StreetLayout.Road = t.roads[i]
+		same = same and a.alive() == b.alive() and is_equal_approx(a.lo, b.lo) and is_equal_approx(a.hi, b.hi) and a.lo_junction == b.lo_junction and a.hi_junction == b.hi_junction and a.lo_short == b.lo_short and a.hi_short == b.hi_short
+		if not a.alive():
+			continue
+		for end: int in 2:
+			var rim: bool = a.lo_rim() if end == 0 else a.hi_rim()
+			var opened: bool = a.lo_open if end == 0 else a.hi_open
+			var sg: float = -1.0 if end == 0 else 1.0
+			var settled: float = a.lo if end == 0 else a.hi
+			var reach: float = absf(a.lo_end() if end == 0 else a.hi_end())
+			if opened != rim:
+				open_ok = false
+				print("  fixture %s road %d end %d: open %s but rim %s" % [label, i, end, opened, rim])
+			var cap: Vector2 = _road_point(a, settled + sg * s * 0.5, 0.0)
+			if rim:
+				ends += 1
+				var want_reach: float = sqrt(pow(R + l.outer_length, 2.0) - a.across * a.across)
+				# Just inside / 1 m past the border, on the centre line and down the middle of the
+				# outer sidewalk (x = across + 4.5): road / sidewalk inside, nothing playable past.
+				var w: float = l.half_w() + s * 0.5
+				var c_w: float = a.across + (w if absf(a.across + w) > absf(a.across - w) else -w)
+				var inside: Vector2 = _road_point(a, sg * (sqrt(R * R - a.across * a.across) - 0.3), 0.0)
+				var past: Vector2 = _road_point(a, sg * (sqrt(R * R - a.across * a.across) + 1.0), 0.0)
+				var walk_in: Vector2 = _road_point(a, sg * (sqrt(R * R - c_w * c_w) - 0.3), c_w - a.across)
+				var past_walk: Vector2 = _road_point(a, sg * (sqrt(R * R - c_w * c_w) + 1.0), c_w - a.across)
+				if absf(reach - want_reach) > 0.01 or not st.is_on_road(cap) or twin.is_on_road(cap) or not twin.is_on_sidewalk(cap) or not st.is_on_road(inside) or st.is_on_road(past) or st.is_on_sidewalk(past_walk) or not st.is_on_sidewalk(walk_in):
+					open_ok = false
+					print("  fixture %s road %d end %d: reach %.2f (want %.2f), old cap now road %s, road inside %s, road / walk past %s / %s" % [label, i, end, reach, want_reach, st.is_on_road(cap), st.is_on_road(inside), st.is_on_road(past), st.is_on_sidewalk(past_walk)])
+			elif (a.lo_short if end == 0 else a.hi_short):
+				shorts += 1
+				if not st.is_on_sidewalk(cap):
+					open_ok = false
+					print("  fixture %s road %d end %d: short cap lost" % [label, i, end])
+	_check(same, "fixture %s: a border changes no junction, T, short cap or settled road extent" % label)
+	_check(open_ok and ends > 0, "fixture %s: every rim end (%d) is open through the border to border + %.0f m with sidewalks, T ends unchanged, short caps (%d) kept" % [label, ends, l.outer_length, shorts])
+	# gates(): one per open end, its chord ends on the band's edges at the border circle.
+	var gates: Array[Dictionary] = st.gates()
+	var gates_ok: bool = gates.size() == ends
+	for g: Dictionary in gates:
+		var r: StreetLayout.Road = l.roads[g["road"] as int]
+		var half: float = asin((g["width"] as float) * 0.5 / R)
+		for sg: float in [-1.0, 1.0]:
+			var a: float = (g["angle"] as float) + sg * half
+			var p: Vector2 = Vector2(cos(a), sin(a)) * R
+			var across: float = p.y if r.along_x else p.x
+			if absf(absf(across - r.across) - l.band()) > 0.02:
+				gates_ok = false
+				print("  fixture %s gate %s: chord end %s is %.3f off its road's band edge" % [label, g, p, absf(absf(across - r.across) - l.band())])
+	_check(gates_ok, "fixture %s: gates() has one entry per open end (%d == %d), each chord on its road band's edges" % [label, gates.size(), ends])
+	# Playable rects: each is the bounding rect of its piece inside the border, no more.
+	var rect_ok: bool = true
+	for r: Rect2 in st.road_rects() + st.sidewalk_rects():
+		var bound: Rect2 = Rect2()
+		var any: bool = false
+		for poly: PackedVector2Array in Geometry2D.intersect_polygons(PackedVector2Array(_corners(r)), l.border_poly):
+			for p: Vector2 in poly:
+				bound = bound.expand(p) if any else Rect2(p, Vector2.ZERO)
+				any = true
+		if not any or not bound.grow(0.01).encloses(r):
+			rect_ok = false
+			print("  fixture %s: playable rect %s reaches past the border (inside part %s)" % [label, r, bound])
+	_check(rect_ok, "fixture %s: road_rects / sidewalk_rects stop at the border" % label)
+	# Collision: every shape point inside the border.
+	var out_pts: int = 0
+	var shapes: int = 0
+	for n: Node in st.find_children("*", "CollisionShape3D", true, false):
+		var cs: CollisionShape3D = n as CollisionShape3D
+		shapes += 1
+		for p: Vector3 in _shape_points(cs):
+			var q: Vector3 = st.to_local(p)
+			if not l.inside_border(Vector2(q.x, q.z) * (1.0 - 0.0002)):
+				out_pts += 1
+				if out_pts < 4:
+					print("  fixture %s: %s reaches past the border at %s" % [label, st.get_path_to(cs), q])
+	_check(out_pts == 0 and shapes > 0, "fixture %s: all %d street collision shapes stay inside the border (%d points past it)" % [label, shapes, out_pts])
+	# Past the border: no ray target anywhere down the outer roads and sidewalks.
+	var space: PhysicsDirectSpaceState3D = st.get_world_3d().direct_space_state
+	var rays: int = 0
+	var hits: int = 0
+	for r: StreetLayout.Road in l.roads:
+		if not r.alive():
+			continue
+		for end: int in 2:
+			if not (r.lo_open if end == 0 else r.hi_open):
+				continue
+			var sg: float = -1.0 if end == 0 else 1.0
+			var d: float = R + 0.5
+			while d < R + l.outer_length:
+				for off: float in [0.0, l.half_w() + s * 0.5, -(l.half_w() + s * 0.5)]:
+					var c: float = r.across + off
+					if d * d - c * c <= 0.0:
+						continue
+					var p: Vector2 = _road_point(r, sg * sqrt(d * d - c * c), off)
+					if l.inside_border(p):
+						continue
+					var g3: Vector3 = st.to_global(Vector3(p.x, 0.0, p.y))
+					rays += 1
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(g3 + Vector3.UP * 5.0, g3 + Vector3.DOWN * 5.0, Motor.MASK_FULL)).is_empty():
+						hits += 1
+				d += 2.0
+	_check(rays > 0 and hits == 0, "fixture %s: rays down the outer roads and sidewalks hit nothing (%d of %d)" % [label, hits, rays])
+	# Lamps: none within BORDER_LAMP_CLEAR of the border; outer ones have no collision.
+	var lamps_ok: bool = true
+	for lamp: Node3D in st.lamps():
+		var p: Vector2 = Vector2(lamp.position.x, lamp.position.z)
+		if not l.inside_border(p) or p.length() > R - CityStreets.BORDER_LAMP_CLEAR + 0.05:
+			lamps_ok = false
+			print("  fixture %s: lamp at %s within %.1f m of the border" % [label, p, CityStreets.BORDER_LAMP_CLEAR])
+	for lamp: Node3D in st.outer_lamps():
+		var p: Vector2 = Vector2(lamp.position.x, lamp.position.z)
+		if p.length() < R + CityStreets.BORDER_LAMP_CLEAR or not lamp.find_children("*", "CollisionObject3D", true, false).is_empty():
+			lamps_ok = false
+			print("  fixture %s: outer lamp at %s (%.1f m out) collides or stands by the border" % [label, p, p.length() - R])
+	_check(lamps_ok and st.outer_lamps().size() >= ends * 2, "fixture %s: lamps clear of the border, %d outer lamps along the open ends, none with collision" % [label, st.outer_lamps().size()])
+	var ground: MeshInstance3D = st.get_node_or_null(^"Generated/OuterGround") as MeshInstance3D
+	var g_ok: bool = ground != null and ground.mesh.get_aabb().size.x * 0.5 >= (R + l.outer_length + 10.0) * cos(PI / StreetLayout.BORDER_SIDES) - 0.01 and ground.find_children("*", "CollisionObject3D", true, false).is_empty()
+	_check(g_ok, "fixture %s: a visual outer ground ring reaches border + outer_length + 10 m, no collision" % label)
+
+
+## Point at `t` along road r and `off` across it (x, z).
+func _road_point(r: StreetLayout.Road, t: float, off: float) -> Vector2:
+	return Vector2(t, r.across + off) if r.along_x else Vector2(r.across + off, t)
+
+
+## Global points of a collision shape: a box's 8 corners, a convex shape's points, a concave
+## shape's face vertices.
+func _shape_points(cs: CollisionShape3D) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	var xf: Transform3D = cs.global_transform
+	if cs.shape is BoxShape3D:
+		var h: Vector3 = (cs.shape as BoxShape3D).size * 0.5
+		for k: int in 8:
+			out.append(xf * Vector3(h.x * (1 if k & 1 else -1), h.y * (1 if k & 2 else -1), h.z * (1 if k & 4 else -1)))
+	elif cs.shape is ConvexPolygonShape3D:
+		for p: Vector3 in (cs.shape as ConvexPolygonShape3D).points:
+			out.append(xf * p)
+	elif cs.shape is ConcavePolygonShape3D:
+		for p: Vector3 in (cs.shape as ConcavePolygonShape3D).get_faces():
+			out.append(xf * p)
+	return out
 
 
 ## streets_built fires on a fresh instance's _ready, and a second build from the same spec
@@ -129,12 +302,13 @@ func _collider_signature(root: Node) -> Array[String]:
 
 
 ## A CityStreets built from a spec made in code, under a holder offset well away from fixture A.
-func _build_fixture(x_roads: PackedFloat32Array, z_roads: PackedFloat32Array, radius: float, offset: Vector3, lamp_spacing: float = 28.0) -> CityStreets:
+func _build_fixture(x_roads: PackedFloat32Array, z_roads: PackedFloat32Array, radius: float, offset: Vector3, lamp_spacing: float = 28.0, border_radius: float = 0.0) -> CityStreets:
 	var spec: CityStreetSpec = CityStreetSpec.new()
 	spec.x_roads = x_roads
 	spec.z_roads = z_roads
 	spec.street_radius = radius
 	spec.lamp_spacing = lamp_spacing
+	spec.border_radius = border_radius
 	var holder: Node3D = Node3D.new()
 	holder.position = offset
 	add_child(holder)
@@ -182,6 +356,9 @@ func _ray_hole_sweep(st: CityStreets, label: String) -> void:
 			var z: float = r.position.y + 0.02
 			while z < r.end.y - 0.02:
 				var p: Vector2 = Vector2(x, z) + RAY_NUDGE
+				if not st.inside_border(p):  # a playable rect's corner past the border: nothing there
+					z += 0.25
+					continue
 				var g: Vector3 = st.to_global(Vector3(p.x, 0.0, p.y))
 				var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(g + Vector3.UP * 5.0, g + Vector3.DOWN, Motor.L_SOLID)
 				var hit: Dictionary = space.intersect_ray(q)

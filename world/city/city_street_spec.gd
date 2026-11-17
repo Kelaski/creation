@@ -47,3 +47,16 @@ extends Resource
 	set(v):
 		lamp_spacing = v
 		emit_changed()
+## The arena border (the Floor radius, where ArenaBorder's ring stands). 0 = no border: rim ends
+## keep their sidewalk caps at street_radius. Above 0, every rim end runs on with no cap through
+## the rim band to the border (playable, with collision) and outer_length past it (visual only).
+@export var border_radius: float = 0.0:
+	set(v):
+		border_radius = v
+		emit_changed()
+## How far past the border a rim road runs on (visual only, no collision), measured from the
+## centre outward along the road's centre line.
+@export var outer_length: float = 60.0:
+	set(v):
+		outer_length = v
+		emit_changed()
