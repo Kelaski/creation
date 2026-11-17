@@ -19,7 +19,9 @@
 [ext_resource type="Material" uid="uid://dvhjl8pdp6kpl" path="res://maps/streets/lot_asphalt.tres" id="17_ngctw"]
 [ext_resource type="PackedScene" uid="uid://crdsv113r76" path="res://props/street/car_a.tscn" id="18_neqfr"]
 [ext_resource type="PackedScene" uid="uid://b83q0ug6f3cyd" path="res://props/street/car_c.tscn" id="19_pmeeo"]
+[ext_resource type="PackedScene" uid="uid://b7idb7odhj78o" path="res://props/street/welcome_sign.tscn" id="20_hq8ki"]
 [ext_resource type="PackedScene" uid="uid://bft4d14ll856f" path="res://props/street/car_b.tscn" id="20_pmeeo"]
+[ext_resource type="PackedScene" uid="uid://2jnn1vvybpne" path="res://props/street/billboard.tscn" id="21_d13hb"]
 [ext_resource type="PackedScene" uid="uid://cag7h0g5js54d" path="res://props/street/bus_stop.tscn" id="21_xrlif"]
 [ext_resource type="PackedScene" uid="uid://ccqgku4jfbivi" path="res://props/street/news_box.tscn" id="22_4ivqg"]
 [ext_resource type="PackedScene" uid="uid://c7j23qsl67e3x" path="res://props/street/hydrant.tscn" id="23_hq8ki"]
@@ -1545,23 +1547,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, -1.3)
 [node name="Shrub1" parent="Rim/GreenNE" unique_id=291298718 instance=ExtResource("10_7icmw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
-[node name="FacadeN" type="Node3D" parent="Rim" unique_id=6182905]
-transform = Transform3D(-0.9929655, 0, -0.11840411, 0, 1, 0, 0.11840411, 0, -0.9929655, 8.17, 0, 68.52)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeN" unique_id=1133630091]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10, 7, 4)
-material = ExtResource("13_nt17f")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeN" unique_id=928065502]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10.4, 0.4, 4.4)
-material = ExtResource("15_r4lcx")
-
 [node name="GreenN" type="Node3D" parent="Rim" unique_id=800167716]
 transform = Transform3D(-0.9961947, 0, 0.08715581, 0, 1, 0, -0.08715581, 0, -0.9961947, -5.97, 0, 68.24)
 
@@ -1610,23 +1595,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, -1.3)
 [node name="Shrub1" parent="Rim/GreenW1" unique_id=1147664338 instance=ExtResource("10_7icmw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
-[node name="FacadeW1" type="Node3D" parent="Rim" unique_id=1669697456]
-transform = Transform3D(-0.17529434, 0, 0.9845161, 0, 1, 0, -0.9845161, 0, -0.17529434, -67.93, 0, 12.1)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeW1" unique_id=316888909]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10, 7, 4)
-material = ExtResource("13_nt17f")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeW1" unique_id=810087518]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10.4, 0.4, 4.4)
-material = ExtResource("15_r4lcx")
-
 [node name="GreenW" type="Node3D" parent="Rim" unique_id=1478584305]
 transform = Transform3D(1.1924881e-08, 0, 1, 0, 1, 0, -1, 0, 1.1924881e-08, -68.5, 0, 0)
 
@@ -1643,23 +1611,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, -1.3)
 
 [node name="Shrub1" parent="Rim/GreenW" unique_id=1922387814 instance=ExtResource("10_7icmw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
-
-[node name="FacadeW2" type="Node3D" parent="Rim" unique_id=2022374805]
-transform = Transform3D(0.14780971, 0, 0.9890158, 0, 1, 0, -0.9890158, 0, 0.14780971, -68.24, 0, -10.2)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeW2" unique_id=1913847905]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10, 7, 4)
-material = ExtResource("13_nt17f")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeW2" unique_id=621178072]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10.4, 0.4, 4.4)
-material = ExtResource("15_r4lcx")
 
 [node name="GreenSW" type="Node3D" parent="Rim" unique_id=1206113977]
 transform = Transform3D(0.45399025, 0, 0.89100665, 0, 1, 0, -0.89100665, 0, 0.45399025, -60.53, 0, -32.08)
@@ -1751,23 +1702,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -1.3)
 [node name="Shrub1" parent="Rim/GreenS" unique_id=15835255 instance=ExtResource("10_7icmw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.3)
 
-[node name="FacadeS" type="Node3D" parent="Rim" unique_id=1436882998]
-transform = Transform3D(0.9909832, 0, -0.13398582, 0, 1, 0, 0.13398582, 0, 0.9909832, 9.24, 0, -68.38)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeS" unique_id=41333715]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(8, 7, 4)
-material = ExtResource("15_r4lcx")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeS" unique_id=949792561]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(8.4, 0.4, 4.4)
-material = ExtResource("13_nt17f")
-
 [node name="GreenSE" type="Node3D" parent="Rim" unique_id=1466848456]
 transform = Transform3D(0.7313537, 0, -0.6819984, 0, 1, 0, 0.6819984, 0, 0.7313537, 46.72, 0, -50.1)
 
@@ -1778,23 +1712,6 @@ material = ExtResource("4_4u6ss")
 
 [node name="Tree1" parent="Rim/GreenSE" unique_id=76508000 instance=ExtResource("8_7wdnk")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, -1.3)
-
-[node name="FacadeE1" type="Node3D" parent="Rim" unique_id=1255133828]
-transform = Transform3D(0.10452842, 0, -0.9945219, 0, 1, 0, 0.9945219, 0, 0.10452842, 68.62, 0, -7.21)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeE1" unique_id=1750645654]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(12, 7, 4)
-material = ExtResource("13_nt17f")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeE1" unique_id=1428471889]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(12.4, 0.4, 4.4)
-material = ExtResource("15_r4lcx")
 
 [node name="DomeE" type="Node3D" parent="Rim" unique_id=1887273264]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 68.91, 0, 3.61)
@@ -1826,22 +1743,49 @@ height = 0.5
 sides = 24
 material = ExtResource("15_r4lcx")
 
-[node name="FacadeE2" type="Node3D" parent="Rim" unique_id=1016720311]
-transform = Transform3D(-0.18319125, 0, -0.9830772, 0, 1, 0, 0.9830772, 0, -0.18319125, 67.83, 0, 12.65)
+[node name="WelcomeSign" parent="Rim" unique_id=482265169 instance=ExtResource("20_hq8ki")]
+transform = Transform3D(-0.9909832, 0, 0.1339861, 0, 1, 0, -0.1339861, 0, -0.9909832, 9.114, 0, -67.446)
+width = 7.7
 
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeE2" unique_id=590392438]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(9, 7, 4)
-material = ExtResource("15_r4lcx")
+[node name="BillboardN" parent="Rim" unique_id=1351737363 instance=ExtResource("21_d13hb")]
+transform = Transform3D(0.9929655, 0, 0.11840397, 0, 1, 0, -0.11840397, 0, 0.9929655, 8.062, 0, 67.613)
+headline = "DENTAL FLOSS DELUXE"
+subline = "Floss like a boss"
+board_color = Color(0.2509804, 0.6, 0.54901963, 1)
+text_color = Color(1, 0.95686275, 0.8392157, 1)
+width = 9.8
 
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeE2" unique_id=812037579]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(9.4, 0.4, 4.4)
-material = ExtResource("13_nt17f")
+[node name="BillboardW1" parent="Rim" unique_id=1178123672 instance=ExtResource("21_d13hb")]
+transform = Transform3D(0.17536667, 0, -0.9845032, 0, 1, 0, 0.9845032, 0, 0.17536667, -67.037, 0, 11.941)
+headline = "SUNNY SIDE MOTEL"
+subline = "Bedbugs sold separately"
+board_color = Color(0.8784314, 0.54901963, 0.14901961, 1)
+text_color = Color(0.16470589, 0.13333334, 0.1254902, 1)
+width = 9.8
+
+[node name="BillboardW2" parent="Rim" unique_id=731963383 instance=ExtResource("21_d13hb")]
+transform = Transform3D(-0.14780945, 0, -0.9890159, 0, 1, 0, 0.9890159, 0, -0.14780945, -67.344, 0, -10.066)
+headline = "MEGA BURGER"
+subline = "It's mostly burger"
+board_color = Color(0.72156864, 0.23921569, 0.2, 1)
+text_color = Color(1, 0.95686275, 0.8392157, 1)
+width = 9.8
+
+[node name="BillboardE1" parent="Rim" unique_id=1259517051 instance=ExtResource("21_d13hb")]
+transform = Transform3D(-0.10452851, 0, 0.9945219, 0, 1, 0, -0.9945219, 0, -0.10452851, 67.76, 0, -7.12)
+headline = "LAWYER UP WITH LARRY"
+subline = "Were you mildly wronged?"
+board_color = Color(0.29803923, 0.4509804, 0.6, 1)
+text_color = Color(1, 0.95686275, 0.8392157, 1)
+width = 11.7
+
+[node name="BillboardE2" parent="Rim" unique_id=1596419201 instance=ExtResource("21_d13hb")]
+transform = Transform3D(0.18326502, 0, 0.9830635, 0, 1, 0, -0.9830635, 0, 0.18326502, 66.921, 0, 12.481)
+headline = "SOCK-O-RAMA"
+subline = "Lose one, buy three"
+board_color = Color(0.8784314, 0.5019608, 0.6039216, 1)
+text_color = Color(0.16470589, 0.13333334, 0.1254902, 1)
+width = 8.8
 
 [node name="Props" type="Node3D" parent="." unique_id=1687580780]
 

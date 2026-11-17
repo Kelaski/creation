@@ -597,3 +597,94 @@ The roads now run to the border, but the border ring is L_SOLID (in MASK_WALLS),
 - The outer ground uses the Floor's grid material, so outside reads as the same greybox ground; a distinct look can
   come with the skybox-city pass.
 - Rim pieces were slid, not redesigned; small's LotW is a tighter lot.
+
+## Edge billboards and welcome signs (2026-11-16)
+
+Plan: `docs/superpowers/plans/2026-11-16-edge-billboards.md`, Task 2; decision
+`docs/decisions/2026-11-16-edge-billboards.md`. Earlier sections still say "facades": those pieces are gone.
+
+### What replaced what
+All 12 `Rim/Facade*` CSG pieces are now `billboard.tscn` / `welcome_sign.tscn` instances, same yaw (one exception
+below), each sized to the facade's long side (collision span = old length - 0.2 m) and set inside the old
+footprint so its board crosses the rim mid-radius (small keeps the boards flush with the old inner face; the rim
+check passes there without moving them).
+
+| Arena | Old piece | New piece | Width | Headline / sub-line | Board |
+|---|---|---|---|---|---|
+| small | FacadeSW (7 m) | **WelcomeSign** | 6.7 | WELCOME TO POOPVILLE | green |
+| small | FacadeSE (9 m) | BillboardSE | 8.8 | GLORP COLA / Now with 40% more fizz | red |
+| medium | FacadeS (10 m) | **WelcomeSign** | 9.7 | WELCOME TO POOPVILLE | green |
+| medium | FacadeNE (7 m) | BillboardNE | 6.8 | AUNT PAT'S PIES / Probably pie-flavoured | orange |
+| medium | FacadeN (19 m) | BillboardN | 18.6 | HONEST BOB'S USED CARS / Most of them have wheels | blue |
+| medium | FacadeE (9 m) | BillboardE | 8.8 | SKUNK-B-GONE / Smell like a winner | purple |
+| large | FacadeS (8 m) | **WelcomeSign** | 7.7 | WELCOME TO POOPVILLE | green |
+| large | FacadeN (10 m) | BillboardN | 9.8 | DENTAL FLOSS DELUXE / Floss like a boss | teal |
+| large | FacadeW1 (10 m) | BillboardW1 | 9.8 | SUNNY SIDE MOTEL / Bedbugs sold separately | orange |
+| large | FacadeW2 (10 m) | BillboardW2 | 9.8 | MEGA BURGER / It's mostly burger | red |
+| large | FacadeE1 (12 m) | BillboardE1 | 11.7 | LAWYER UP WITH LARRY / Were you mildly wronged? | blue |
+| large | FacadeE2 (9 m) | BillboardE2 | 8.8 | SOCK-O-RAMA / Lose one, buy three | pink |
+
+- **Welcome sign choice.** Small and medium have one junction, so every gate is on a road through the busiest
+  junction; the sign went on the replaced piece nearest any gate: small FacadeSW (12.8 m from the south gate),
+  medium FacadeS (12.4 m from the south gate). Large has four equal junctions; the busiest road is x=20 (between
+  the Mall and the Office anchor, with the Casino's TagSpot on it), and FacadeS is 11.0 m from its south gate.
+- **Medium BillboardN** is turned 6.75 deg (yaw 0 -> 6.75, tangent to the rim at its centre): an 18.6 m straight
+  board at yaw 0 only crosses the r=47 mid-radius over half its span, and the rim check failed (13.1 m open arc).
+  Turned, the whole board crosses it; it stays inside the old FacadeN footprint.
+- **Contract check** (`arena_contract_check.gd`): new `_check_rim_boards` (no Facade* left, one WelcomeSign, distinct
+  headlines, every board's -Z face turned toward the centre). Generic fix in `_piece_polys`: a rim piece that is
+  itself a prop instance was never counted (only props *inside* a group were), and a yawed prop counted its larger
+  axis-aligned box; now the piece itself counts, by its collision box turned with the prop. Rim open arcs are
+  back to the pre-swap values: 11.9 / 11.5 / 11.9 m (limit 12.6).
+
+### Fairness (two-height probe, Combat.MASK_WALLS, 0.9 m and 1.6 m)
+The boards are props, so the props-off pass now switches them off too (the old facades stayed on as CSG).
+
+| Arena | Props | find_spawn farthest pick (+3 m slack) | All spawn pairs | TeamZones pairs >= min_zone_dist | Played zone pairs (seed 7, 24x5) |
+|---|---|---|---|---|---|
+| small | on / off (59) | 5, all blocked | 10, all blocked | 3, all blocked | 3, all blocked |
+| medium | on / off (71) | 7, all blocked | 15, all blocked | 6, all blocked | 5, all blocked |
+| large | on / off (175) | 10, all blocked | 28, all blocked | 15; TeamZone150 <-> TeamZone210 open (known) | 10, all blocked |
+
+- Spot/zone pick counts are identical to the pre-swap run in all three arenas.
+- **Base span:** rays across every old facade's span (every 0.25 m, 0.9 m and 1.6 m, from 1 m inside the old inner
+  face to its outer face) all hit the new base: 966 rays, 0 open.
+- **Walkability:** grid flood (0.25 m cells, standing capsule r 0.38 h 1.8, 0.3 m step) from every ground marker:
+  one component per arena, every Spawn / TeamZone / ground TagSpot in it (10 / 13 / 18 markers). Medium SpawnF
+  (-5.5, -44) still sits beside the welcome sign (front face 2.4 m away, was 1.6 m from FacadeS); nothing boxed in.
+
+### Perches (board tops 7.0 m, base tops 2.2 m / 2.6 m)
+Lines from a standing eye (1.6 m) on each board top and at each base-top edge to every Spawn / TeamZone (0.9 or
+1.6 m) within 40 m. The old facade cornice tops (7.4 m) were perches too; the same probe on the pre-swap maps is
+the baseline.
+
+- **New high vantage over a spawn:**
+  - medium **WelcomeSign -> SpawnF**: board top 4.2 m, base edge 3.0 m, nearly straight down. FacadeS's cornice
+    lip hid SpawnF.
+  - medium **BillboardNE board top -> SpawnE**: 10.8 m. FacadeNE's top did not see it.
+- **Same lines as the old facade tops** (baseline distance in brackets): small BillboardSE -> SpawnC 15.3 m (15.2);
+  medium BillboardE -> SpawnC 16.2 m (16.5); large BillboardE1 -> Spawn0 6.9 m (6.2), BillboardE2 -> Spawn0 10.1 m
+  (8.9), BillboardN -> Spawn90 5.6 m (4.9), BillboardW1/W2 -> Spawn180 7.8 / 6.8 m (7.5 / 5.7), WelcomeSign ->
+  Spawn270 7.9 m (6.0).
+- **TeamZone lines** (not spawns): small WelcomeSign -> TeamZoneA 30.5 / TeamZoneC 21.1 m (as before); large
+  BillboardN -> TeamZone90 9.9, W1 -> TeamZone150 25.7, W2 -> TeamZone210 22.3, WelcomeSign -> TeamZone270 14.6 m
+  (all seen from the old facade tops too).
+- Base tops are a ~0.2 m ledge either side of the board (the cap is 1.0 m deep, the board 0.6 m), so the
+  base-top lines are the reach of someone on the ledge edge mid-mantle, not a standing spot. Board tops are 0.6 m
+  wide and standable.
+
+### Readability
+Every board faces the centre (face . inward >= 0.83). Medium's boards stand behind roster buildings that reach
+into the rim band (Mall, School, Theater, Nightclub), so from the street they read only at a slant (best clear
+street view ~70 deg off-axis); medium's welcome sign is in the alley behind the Mall and reads from the south
+gate's road at about 65 deg. Small and large boards read face-on.
+
+### Screenshots
+`.superpowers/sdd/2026-11-16-edge-billboards/shots/{small,medium,large}_{welcome,billboard}.png` (local, not
+committed).
+
+### Open items to carry forward
+- The two new spawn vantages above (medium SpawnF from the welcome sign, SpawnE from BillboardNE): design call
+  whether to keep them, lower/shift the boards, or let them be (decision Q5 "revisit when billboards become an
+  exploit spot").
+- Medium's boards are mostly seen at a slant.

@@ -16,8 +16,10 @@
 [ext_resource type="Material" uid="uid://ckfbp0o1anjdh" path="res://maps/streets/rim_dome.tres" id="14_w3q6c"]
 [ext_resource type="Material" uid="uid://dvchystw67bj3" path="res://maps/streets/rim_brick.tres" id="15_3n6j3"]
 [ext_resource type="PackedScene" uid="uid://dk2snkvqx33ka" path="res://props/street/rock.tscn" id="16_wifeb"]
+[ext_resource type="PackedScene" uid="uid://b7idb7odhj78o" path="res://props/street/welcome_sign.tscn" id="20_4r8vf"]
 [ext_resource type="Material" uid="uid://dvhjl8pdp6kpl" path="res://maps/streets/lot_asphalt.tres" id="20_xg4tq"]
 [ext_resource type="PackedScene" uid="uid://crdsv113r76" path="res://props/street/car_a.tscn" id="21_2sbm0"]
+[ext_resource type="PackedScene" uid="uid://2jnn1vvybpne" path="res://props/street/billboard.tscn" id="21_w3q6c"]
 [ext_resource type="PackedScene" uid="uid://b83q0ug6f3cyd" path="res://props/street/car_c.tscn" id="22_s77ju"]
 [ext_resource type="PackedScene" uid="uid://bft4d14ll856f" path="res://props/street/car_b.tscn" id="23_e0slp"]
 [ext_resource type="PackedScene" uid="uid://cag7h0g5js54d" path="res://props/street/bus_stop.tscn" id="24_mq77v"]
@@ -1032,23 +1034,6 @@ height = 0.5
 sides = 24
 material = ExtResource("15_3n6j3")
 
-[node name="FacadeNE" type="Node3D" parent="Rim" unique_id=1126778517]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.8, 0, 25.5)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeNE" unique_id=195035544]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(4.4, 7, 7)
-material = ExtResource("13_4r8vf")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeNE" unique_id=618796080]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(4.8, 0.4, 7.4)
-material = ExtResource("15_3n6j3")
-
 [node name="GreenNE" type="Node3D" parent="Rim" unique_id=252610931]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.5, 0, 34.95)
 
@@ -1186,57 +1171,6 @@ height = 0.5
 sides = 24
 material = ExtResource("15_3n6j3")
 
-[node name="FacadeN" type="Node3D" parent="Rim" unique_id=866903203]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, 46.5)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeN" unique_id=452890497]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(19, 7, 4)
-material = ExtResource("15_3n6j3")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeN" unique_id=640466140]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(19.4, 0.4, 4.4)
-material = ExtResource("13_4r8vf")
-
-[node name="FacadeS" type="Node3D" parent="Rim" unique_id=632666153]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -48.1)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeS" unique_id=1400804097]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10, 7, 5)
-material = ExtResource("13_4r8vf")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeS" unique_id=1203117455]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(10.4, 0.4, 5.4)
-material = ExtResource("15_3n6j3")
-
-[node name="FacadeE" type="Node3D" parent="Rim" unique_id=1025197037]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.9, 0, -17.5)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeE" unique_id=688998130]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(4.2, 7, 9)
-material = ExtResource("15_3n6j3")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeE" unique_id=1429673770]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(4.6, 0.4, 9.4)
-material = ExtResource("13_4r8vf")
-
 [node name="GreenN" type="Node3D" parent="Rim" unique_id=1224808943]
 transform = Transform3D(0.9099613, 0, 0.41469324, 0, 1, 0, -0.41469324, 0, 0.9099613, 20.15, 0, 44.22)
 
@@ -1312,6 +1246,34 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -4, 
 
 [node name="CarB" parent="Rim/LotS" unique_id=837837624 instance=ExtResource("22_s77ju")]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.5, 0, 0)
+
+[node name="WelcomeSign" parent="Rim" unique_id=482265169 instance=ExtResource("20_4r8vf")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -47.133)
+width = 9.7
+
+[node name="BillboardNE" parent="Rim" unique_id=1351737363 instance=ExtResource("21_w3q6c")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 39.481, 0, 25.5)
+headline = "AUNT PAT'S PIES"
+subline = "Probably pie-flavoured"
+board_color = Color(0.8784314, 0.54901963, 0.14901961, 1)
+text_color = Color(0.16470589, 0.13333334, 0.1254902, 1)
+width = 6.8
+
+[node name="BillboardN" parent="Rim" unique_id=1159719415 instance=ExtResource("21_w3q6c")]
+transform = Transform3D(0.99306846, 0, 0.117537394, 0, 1, 0, -0.117537394, 0, 0.99306846, 5.497, 0, 46.184)
+headline = "HONEST BOB'S USED CARS"
+subline = "Most of them have wheels"
+board_color = Color(0.29803923, 0.4509804, 0.6, 1)
+text_color = Color(1, 0.95686275, 0.8392157, 1)
+width = 18.6
+
+[node name="BillboardE" parent="Rim" unique_id=854125688 instance=ExtResource("21_w3q6c")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 43.621, 0, -17.5)
+headline = "SKUNK-B-GONE"
+subline = "Smell like a winner"
+board_color = Color(0.49019608, 0.34901962, 0.6, 1)
+text_color = Color(1, 0.95686275, 0.8392157, 1)
+width = 8.8
 
 [node name="Props" type="Node3D" parent="." unique_id=1251806363]
 

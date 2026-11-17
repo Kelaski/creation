@@ -1136,6 +1136,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_buildings_on_blocks(arena, streets, floor_radius, size_name)
 	_check_park_block(arena, streets, floor_radius, size_name)
 	_check_rim_filled(arena, streets, floor_radius, size_name)
+	_check_rim_boards(arena, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
@@ -1247,11 +1248,38 @@ func _piece_polys(n: Node) -> Array[Dictionary]:
 				poly.append(centre + Vector2.from_angle(TAU * i / CIRCLE_SIDES) * rad)
 		if not poly.is_empty():
 			out.append({"name": String(n.get_path_to(csg)), "poly": poly})
-	for prop: Node in n.find_children("*", "Node3D", true, false):
-		if String(prop.scene_file_path).begins_with(PROP_DIR):
-			var r: Rect2 = _collision_rect(prop)
-			if r.has_area():
-				out.append({"name": String(n.get_path_to(prop)), "poly": _rect_corners(r)})
+	# The piece itself may be a prop instance (a rim billboard or welcome sign), not only a group
+	# holding some (a green patch's trees): count it too.
+	var props: Array[Node] = n.find_children("*", "Node3D", true, false)
+	props.push_front(n)
+	for prop: Node in props:
+		if prop is Node3D and String(prop.scene_file_path).begins_with(PROP_DIR):
+			var poly: PackedVector2Array = _prop_footprint(prop as Node3D)
+			if not poly.is_empty():
+				out.append({"name": "." if prop == n else String(n.get_path_to(prop)), "poly": poly})
+	return out
+
+
+## A prop's collision footprint as the rectangle of its collision shapes' box in the prop's own
+## frame, turned with the prop: a yawed rim billboard counts its real span, not the larger
+## axis-aligned box round it. Empty when the prop has no collision on any layer.
+func _prop_footprint(prop: Node3D) -> PackedVector2Array:
+	var inv: Transform3D = prop.global_transform.affine_inverse()
+	var box: AABB = AABB()
+	var any: bool = false
+	for c: Node in prop.find_children("*", "CollisionShape3D", true, false):
+		var cs: CollisionShape3D = c as CollisionShape3D
+		var body: CollisionObject3D = cs.get_parent() as CollisionObject3D
+		if cs.shape == null or cs.disabled or body == null or body.collision_layer == 0:
+			continue
+		var b: AABB = (inv * cs.global_transform) * cs.shape.get_debug_mesh().get_aabb()
+		box = box.merge(b) if any else b
+		any = true
+	if not any or box.size.x <= 0.0 or box.size.z <= 0.0:
+		return PackedVector2Array()
+	var out: PackedVector2Array = PackedVector2Array()
+	for corner: Vector2 in [Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.position.z), Vector2(box.end.x, box.end.z), Vector2(box.position.x, box.end.z)]:
+		out.append(_xz(prop.global_transform * Vector3(corner.x, 0.0, corner.y)))
 	return out
 
 ## Solid Props (_collision_rect non-empty) on the streets: on a sidewalk they leave
@@ -1528,6 +1556,44 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 			worst_at = RIM_SAMPLE_DEG * (k % n)
 	var arc: float = deg_to_rad(RIM_SAMPLE_DEG) * rm * (worst + 1) if worst > 0 else 0.0
 	_check(arc <= RIM_MAX_GAP, "%s: the rim at r=%.1f has no uncovered run over %.1f m of arc (longest %.1f m, ending near %.0f deg)" % [size_name, rm, RIM_MAX_GAP, arc, worst_at])
+
+
+## Rim facades became billboards (decision 2026-11-16-edge-billboards): no Rim/Facade* piece is
+## left, exactly one WelcomeSign stands under Rim, there is at least one Billboard, every
+## Billboard headline in the arena is different, and every board's face (local -Z, where its
+## text reads) turns toward the arena centre, not the fence.
+const BOARD_FACING_MIN_DOT: float = 0.8
+
+
+func _check_rim_boards(arena: Node, size_name: String) -> void:
+	var rim: Node = arena.get_node_or_null(^"Rim")
+	if rim == null:
+		return
+	var facades: Array[String] = []
+	var signs: int = 0
+	var heads: Dictionary = {}
+	var dup: Array[String] = []
+	var boards: Array[Node3D] = []
+	for c: Node in rim.get_children():
+		if String(c.name).begins_with("Facade"):
+			facades.append(String(c.name))
+		if c is WelcomeSign:
+			signs += 1
+			boards.append(c as Node3D)
+		elif c is Billboard:
+			boards.append(c as Node3D)
+			var h: String = (c as Billboard).headline
+			if heads.has(h):
+				dup.append(h)
+			heads[h] = true
+	_check(facades.is_empty(), "%s: no Rim/Facade* piece is left (%s)" % [size_name, ", ".join(facades)])
+	_check(signs == 1, "%s: exactly one WelcomeSign under Rim (%d)" % [size_name, signs])
+	_check(not heads.is_empty() and dup.is_empty(), "%s: %d Billboards under Rim, every headline different (repeated: %s)" % [size_name, heads.size(), ", ".join(dup)])
+	for b: Node3D in boards:
+		var face: Vector3 = -b.global_basis.z
+		var inward: Vector3 = -Vector3(b.global_position.x, 0.0, b.global_position.z).normalized()
+		var d: float = face.dot(inward)
+		_check(d >= BOARD_FACING_MIN_DOT, "%s: Rim/%s faces the centre (face . inward = %.2f >= %.1f)" % [size_name, b.name, d, BOARD_FACING_MIN_DOT])
 
 
 ## Roads past the border are scenery (decision 2026-11-16-border-fence, "Outside the fence"):

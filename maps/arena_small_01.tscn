@@ -19,7 +19,9 @@
 [ext_resource type="Material" uid="uid://dvhjl8pdp6kpl" path="res://maps/streets/lot_asphalt.tres" id="18_qclc4"]
 [ext_resource type="PackedScene" uid="uid://bft4d14ll856f" path="res://props/street/car_b.tscn" id="19_obbhu"]
 [ext_resource type="PackedScene" uid="uid://b83q0ug6f3cyd" path="res://props/street/car_c.tscn" id="20_hwf0m"]
+[ext_resource type="PackedScene" uid="uid://b7idb7odhj78o" path="res://props/street/welcome_sign.tscn" id="20_tdjyi"]
 [ext_resource type="PackedScene" uid="uid://crdsv113r76" path="res://props/street/car_a.tscn" id="21_0t38y"]
+[ext_resource type="PackedScene" uid="uid://2jnn1vvybpne" path="res://props/street/billboard.tscn" id="21_q8ghl"]
 [ext_resource type="PackedScene" uid="uid://cag7h0g5js54d" path="res://props/street/bus_stop.tscn" id="22_w87ec"]
 [ext_resource type="PackedScene" uid="uid://ccqgku4jfbivi" path="res://props/street/news_box.tscn" id="23_qncyo"]
 [ext_resource type="PackedScene" uid="uid://c7j23qsl67e3x" path="res://props/street/hydrant.tscn" id="24_1kwn4"]
@@ -694,40 +696,6 @@ height = 0.4
 sides = 20
 material = ExtResource("13_i8cje")
 
-[node name="FacadeSW" type="Node3D" parent="Rim" unique_id=1933679342]
-transform = Transform3D(0.85716736, 0, 0.515038, 0, 1, 0, -0.515038, 0, 0.85716736, -18.284, 0, -30.429)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeSW" unique_id=335951376]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(7, 7, 2.5)
-material = ExtResource("15_tdjyi")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeSW" unique_id=268441066]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(7.4, 0.4, 2.9)
-material = ExtResource("13_i8cje")
-
-[node name="FacadeSE" type="Node3D" parent="Rim" unique_id=1788301983]
-transform = Transform3D(0.5372999, 0, -0.8433913, 0, 1, 0, 0.8433913, 0, 0.5372999, 29.94, 0, -19.07)
-
-[node name="Wall" type="CSGBox3D" parent="Rim/FacadeSE" unique_id=755177211]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(9, 7, 2.5)
-material = ExtResource("13_i8cje")
-
-[node name="Cornice" type="CSGBox3D" parent="Rim/FacadeSE" unique_id=1875175587]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(9.4, 0.4, 2.9)
-material = ExtResource("15_tdjyi")
-
 [node name="GreenNE" type="Node3D" parent="Rim" unique_id=1133392929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 0, 16)
 
@@ -772,6 +740,18 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, -2.25)
 
 [node name="CarB" parent="Rim/LotW" unique_id=837837624 instance=ExtResource("20_hwf0m")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -1.4, 0, 2.25)
+
+[node name="WelcomeSign" parent="Rim" unique_id=482265169 instance=ExtResource("20_tdjyi")]
+transform = Transform3D(-0.8571673, 0, -0.515038, 0, 1, 0, 0.515038, 0, -0.8571673, -17.949, 0, -29.872)
+width = 6.7
+
+[node name="BillboardSE" parent="Rim" unique_id=1351737363 instance=ExtResource("21_q8ghl")]
+transform = Transform3D(-0.53729963, 0, 0.8433914, 0, 1, 0, -0.8433914, 0, -0.53729963, 29.307, 0, -18.667)
+headline = "GLORP COLA"
+subline = "Now with 40% more fizz"
+board_color = Color(0.72156864, 0.23921569, 0.2, 1)
+text_color = Color(1, 0.95686275, 0.8392157, 1)
+width = 8.8
 
 [node name="Props" type="Node3D" parent="." unique_id=278328037]
 
