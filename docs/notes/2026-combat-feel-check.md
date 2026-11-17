@@ -312,13 +312,6 @@ is now the live record; the coverage figure in "What changed" above is supersede
 - `tests/tools/run_headless.sh match_flow_check`: `RESULT: PASS (match_flow_check)`.
 - `run_net_check.sh lobby small|medium|large`: all `RESULT: PASS`.
 
-### Motor change: wall-run following (border-fence Task 1)
-Border wall runs went from 62.5% to >=99% of flat-wall speed. Runs now follow walls that bend <=8 deg per step and
-<=4 deg/m (tunables `wallrun_follow_deg`, `wallrun_follow_max_deg_per_m` in `player/motor/move_tuning.gd`); a refused
-turn ends following for that run. Round rim towers, building corners and bends >8 deg end a run exactly as before.
-The border is now one smooth wall-rideable ring up to the ceiling: grapple can hook it at any height, and bullets
-stop on it above 8 m.
-
 ### Open items to carry forward
 - **Empty perimeter band (not a defect).** Growing the radius with the buildings left in place leaves an open ring of
   ground round each arena's edge. Area now matches TagRush, but density fell from the dense-city feel the same buildings
@@ -550,6 +543,13 @@ Final whole-branch review fixes (`.superpowers/sdd/2026-11-15-city-streets/task-
 ## Border fence, gates and roads past the border (2026-11-16)
 
 Plan: `docs/superpowers/plans/2026-11-16-border-fence.md`, Task 3; decision `docs/decisions/2026-11-16-border-fence.md`.
+
+### Motor change: wall-run following (border-fence Task 1)
+Border wall runs went from 62.5% to >=99% of flat-wall speed. Runs now follow walls that bend <=8 deg per step and
+<=4 deg/m (tunables `wallrun_follow_deg`, `wallrun_follow_max_deg_per_m` in `player/motor/move_tuning.gd`); a refused
+turn ends following for that run. Round rim towers, building corners and bends >8 deg end a run exactly as before.
+The border is now one smooth wall-rideable ring up to the ceiling: grapple can hook it at any height, and bullets
+stop on it above 8 m.
 
 ### What changed
 - **Roads through the border.** Each spec now sets `border_radius` (= the Floor radius: 39 / 52 / 73) and
