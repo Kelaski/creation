@@ -16,7 +16,6 @@
 ## 3D Asset Pipeline (Blender MCP)
 - Model assets using the `blender-modeler` and `environment-artist` skills.
 - Maintain a stylized, low-noise topology matching the TF2 art style.
-- Ensure all origin points are aligned to the grid for modular level generation.
 - Append `-col` or `-convcol` to collision meshes in Blender before exporting.
 - Export assets as `.glb` files into `res://assets/models/`.
 
