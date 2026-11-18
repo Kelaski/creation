@@ -1137,6 +1137,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_park_block(arena, streets, floor_radius, size_name)
 	_check_rim_filled(arena, streets, floor_radius, size_name)
 	_check_rim_boards(arena, size_name)
+	_check_board_perches(arena, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
@@ -1594,6 +1595,80 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 		var inward: Vector3 = -Vector3(b.global_position.x, 0.0, b.global_position.z).normalized()
 		var d: float = face.dot(inward)
 		_check(d >= BOARD_FACING_MIN_DOT, "%s: Rim/%s faces the centre (face . inward = %.2f >= %.1f)" % [size_name, b.name, d, BOARD_FACING_MIN_DOT])
+
+
+## Board tops and base tops are perches (solid L_WALL, mantleable). A player standing on any of
+## them must not see a spawn within PERCH_SPAWN_RADIUS (horizontal): from a standing eye
+## (Combat EYE 1.6 m) above every point of every upward face of every Rim Billboard/WelcomeSign
+## collision (sampled every PERCH_SAMPLE m, where a standing player has headroom), rays to every
+## Spawns marker at 0.9 m and 1.6 m on Combat.MASK_WALLS all hit something.
+## PERCH_EXEMPT_SPAWNS lists spawns whose line is a known, pending design call (named in its
+## line, not silently skipped): large Spawn0, Spawn90, Spawn180 and Spawn270 stand 5-9 m in front
+## of rim boards whose old facade tops overlooked them the same way, and no walkable spot outside
+## the buildings within 10 m (16 m for Spawn180) is both hidden from every perch and keeps every
+## spawn pair blocked (edge-billboards Task 2 report, fix section).
+const PERCH_SPAWN_RADIUS: float = 20.0
+const PERCH_SAMPLE: float = 0.5
+const PERCH_EYE: float = 1.6
+const PERCH_EXEMPT_SPAWNS: Dictionary = {"large": ["Spawn0", "Spawn90", "Spawn180", "Spawn270"]}
+
+
+func _check_board_perches(arena: Node, size_name: String) -> void:
+	var rim: Node = arena.get_node_or_null(^"Rim")
+	var spawns: Node = arena.get_node_or_null(^"Spawns")
+	if rim == null or spawns == null:
+		return
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var exempt: Array = PERCH_EXEMPT_SPAWNS.get(size_name, []) as Array
+	for c: Node in rim.get_children():
+		if not (c is Billboard or c is WelcomeSign):
+			continue
+		var points: Array[Vector3] = _perch_points(c as Node3D, space)
+		_check(not points.is_empty(), "%s: Rim/%s has perch points to test (%d)" % [size_name, c.name, points.size()])
+		for s: Node in spawns.get_children():
+			if not (s is Marker3D):
+				continue
+			var sp: Vector3 = (s as Marker3D).global_position
+			var seen: float = INF
+			for p: Vector3 in points:
+				var d: float = Vector2(p.x - sp.x, p.z - sp.z).length()
+				if d > PERCH_SPAWN_RADIUS or d >= seen:
+					continue
+				for h: float in [0.9, 1.6]:
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, PERCH_EYE, 0), sp + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
+						seen = d
+						break
+			if seen == INF:
+				continue
+			var ex: bool = exempt.has(String(s.name))
+			_check(ex, "%s: no perch on Rim/%s sees %s within %.0f m (clear line from %.1f m%s)" % [size_name, c.name, s.name, PERCH_SPAWN_RADIUS, seen, "; exempt, pending design call" if ex else ""])
+
+
+## Points on every upward face (|normal.y| >= 0.7, above 1 m) of a prop's trimesh collision,
+## every PERCH_SAMPLE m, where a 1.8 m standing player has headroom.
+func _perch_points(prop: Node3D, space: PhysicsDirectSpaceState3D) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for n: Node in prop.find_children("*", "CollisionShape3D", true, false):
+		var cs: CollisionShape3D = n as CollisionShape3D
+		var body: CollisionObject3D = cs.get_parent() as CollisionObject3D
+		if cs.disabled or body == null or body.collision_layer == 0 or not (cs.shape is ConcavePolygonShape3D):
+			continue
+		var faces: PackedVector3Array = (cs.shape as ConcavePolygonShape3D).get_faces()
+		var xf: Transform3D = cs.global_transform
+		for i: int in range(0, faces.size(), 3):
+			var a: Vector3 = xf * faces[i]
+			var b: Vector3 = xf * faces[i + 1]
+			var c: Vector3 = xf * faces[i + 2]
+			var nrm: Vector3 = (b - a).cross(c - a)
+			if nrm.length() < 1e-6 or absf(nrm.normalized().y) < 0.7 or a.y < 1.0:
+				continue
+			var steps: int = maxi(1, ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / PERCH_SAMPLE))
+			for u: int in steps + 1:
+				for v: int in steps + 1 - u:
+					var p: Vector3 = a + (b - a) * (float(u) / steps) + (c - a) * (float(v) / steps) + Vector3(0, 0.02, 0)
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, 1.8, 0), Combat.MASK_WALLS)).is_empty():
+						out.append(p)
+	return out
 
 
 ## Roads past the border are scenery (decision 2026-11-16-border-fence, "Outside the fence"):

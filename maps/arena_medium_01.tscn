@@ -83,13 +83,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.05, -35)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.05, 34)
 
 [node name="SpawnC" type="Marker3D" parent="Spawns" unique_id=1773093905]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0.05, 2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47, 0.05, 5.5)
 
 [node name="SpawnD" type="Marker3D" parent="Spawns" unique_id=1100828764]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 0.05, -29)
 
 [node name="SpawnE" type="Marker3D" parent="Spawns" unique_id=559142575]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 0.05, 37)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.05, 36)
 
 [node name="SpawnF" type="Marker3D" parent="Spawns" unique_id=1580051319]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.05, -44)
@@ -1237,8 +1237,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.55, 0, -45.55)
 
 [node name="Asphalt" type="CSGBox3D" parent="Rim/LotS" unique_id=954146856]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
-size = Vector3(14.1, 0.01, 3.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.006, 0)
+size = Vector3(16.1, 0.01, 3.9)
 material = ExtResource("20_xg4tq")
 
 [node name="CarA" parent="Rim/LotS" unique_id=632578073 instance=ExtResource("21_2sbm0")]
@@ -1248,7 +1248,7 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -4, 
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.5, 0, 0)
 
 [node name="WelcomeSign" parent="Rim" unique_id=482265169 instance=ExtResource("20_4r8vf")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -47.133)
+transform = Transform3D(0.17364822, 0, -0.9848077, 0, 1, 0, 0.9848077, 0, 0.17364822, -49.1, 0, 6.5)
 width = 9.7
 
 [node name="BillboardNE" parent="Rim" unique_id=1351737363 instance=ExtResource("21_w3q6c")]

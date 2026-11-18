@@ -688,3 +688,52 @@ committed).
   whether to keep them, lower/shift the boards, or let them be (decision Q5 "revisit when billboards become an
   exploit spot").
 - Medium's boards are mostly seen at a slant.
+
+### Fix round (controller rulings, 2026-11-17)
+- **Rule: no board top or base top sees a spawn within 20 m.** New generic contract check `_check_board_perches`:
+  - It samples every upward face of every Rim Billboard/WelcomeSign collision every 0.5 m, wherever a standing
+    player has headroom.
+  - From a 1.6 m eye at each sample, it casts rays to every Spawn within 20 m at 0.9 m and 1.6 m
+    (Combat.MASK_WALLS). Every ray must hit something.
+- **Spawns moved** as a fairness fix, not for the net-check bot. Each spot was searched for: walkable, outside
+  buildings, off roads and sidewalks, at least 3 m from other markers, hidden from every perch, and every spawn pair
+  blocked at both heights, props on and off.
+  - medium SpawnE (33, 37) -> (30, 36). It was seen from the BillboardNE top at 10 m.
+  - medium SpawnC (48, 2) -> (47, 5.5). It was seen from the BillboardE top at 15.5 m.
+  - small SpawnC (35, -0.5) -> (35.5, 5). It was seen from the BillboardSE top at 14.6 m. Its nearest line is now
+    20.5 m.
+- **Large exemptions** (`PERCH_EXEMPT_SPAWNS`; the check still reports each one by name in its own line).
+  - The old facade cornice top already had each of these views, at about the same distance:
+
+    | Spawn | Seen from | Distance now | Old facade-top distance |
+    |---|---|---|---|
+    | Spawn0 | BillboardE1 / E2 | 6.3 / 8.7 m | 6.2 / 8.9 m |
+    | Spawn90 | BillboardN | 5.1 m | 4.9 m |
+    | Spawn180 | BillboardW1 / W2 | 7.1 / 5.3 m | 7.5 / 5.7 m |
+    | Spawn270 | WelcomeSign | 5.7 m | 6.0 m |
+
+  - No walkable spot outside the buildings within 10 m is hidden from every perch and keeps all 28 spawn pairs
+    blocked. For Spawn180 there is none within 16 m: the nearest is 18 m away, out in the park.
+  - These four are pending a design call.
+- **Medium welcome sign moved to the west gate.** No medium board read head-on from a road: the best was 63-73 deg
+  off-axis, from at most 6 road points.
+  - The former FacadeS piece is still a 9.7 m WelcomeSign. It now stands just north of the west road end at
+    (-49.1, 6.5), yaw -80.
+  - It faces up the z=-6 road, turned 10 deg toward it. Its text reads in full from 104 road points, 65 of them
+    within 30 deg of head-on.
+  - Its perches see no spawn within 20 m (the nearest line is SpawnB, 28.7 m).
+  - The south rim lost that piece. LotS's asphalt grew 2 m west (14.1 -> 16.1 m, x 3.5..19.6) to keep rim coverage;
+    the longest open arc is 11.5 m.
+  - Nothing stands beside SpawnF now. Its pairs were already blocked without the board, since the props-off run
+    switches the board off.
+- **Re-run after the fixes** (two heights, props on and off):
+
+  | Arena | find_spawn farthest pick | All spawn pairs | Played zone pairs |
+  |---|---|---|---|
+  | small | 5, all blocked | 10, all blocked | 3, all blocked |
+  | medium | 7, all blocked | 15, all blocked | 5, all blocked |
+  | large | 10, all blocked | 28, all blocked | 10, all blocked |
+
+  - Large keeps the known TeamZone150 <-> 210 line, which pick_round filters out. Pick counts are unchanged.
+  - Walkability: one component per arena, with every ground marker in it.
+- Screenshot: `.superpowers/sdd/2026-11-16-edge-billboards/shots/medium_welcome_westgate.png`.
