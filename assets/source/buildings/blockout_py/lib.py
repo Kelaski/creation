@@ -182,7 +182,11 @@ def empty(name, p, yaw_deg=0.0):
 
 
 def finish(name):
-    bpy.ops.wm.save_as_mainfile(filepath=ROOT + "assets/source/buildings/%s.blend" % name)
+    blend = ROOT + "assets/source/buildings/%s.blend" % name
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    import os
+    if os.path.exists(blend + "1"):
+        os.remove(blend + "1")  # no .blend1 backup beside the source
     import logging
     logging.disable(logging.WARNING)
     win = bpy.context.window_manager.windows[0]
