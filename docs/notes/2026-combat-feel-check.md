@@ -755,7 +755,7 @@ Plan: `docs/superpowers/plans/2026-11-18-small-arena-buildings.md`, Task 3. Spec
   | HouseNorth | 0..8, 24..30 (+ porch to -1.2, garage to 34) | 2 / gable ridge 9.55 m | west porch door -> flight to floor 2 | CSG House -2..8, 23..35 |
   | CornerStore | -26.5..-17 (+ awnings to -14.4) | 1 / 4 m | north door | CSG store -26..-14 |
   | Library | -1..15, -34.2..-20.2 | 2 / 8 m | north door -> 2 flights -> roof | CSG Library -2..12, -33..-17 |
-  | Bungalow | 18..27, -25..-15 | 1 / gable ridge 6.2 m | north door | CSG House 15..25, -27..-15 |
+  | Bungalow | 18..27, -25..-15 | 1 / walls and eaves 3 m, gable ridge 5.1 m | north door | CSG House 15..25, -27..-15 |
 
 - **Rim:** the CSG DomeNE / DomeNW / RoundN became `Building` rim pieces under `Rim` (floors 0, solid, signs
   POOPVILLE PLANETARIUM, DOME DEPOT, THE ROUND BUN with a burger stack on the roof), same positions and radii.
@@ -767,7 +767,8 @@ Plan: `docs/superpowers/plans/2026-11-18-small-arena-buildings.md`, Task 3. Spec
 ### Markers moved
 - TagSpot0 (rooftop) (7, 12.2, 9) -> (7, 12.2, 7.8): on the classroom-wing roof, on the anchor's bearing from the centre
   (0.1 deg off).
-- SpawnB (-27, -22) -> (-28, -24.5): the old spot is now the store's west wall. Searched for: off the lot, hidden from
+- SpawnB (-27, -22) -> (-27.1, -26): the old spot is now the store's west wall; the blown-out stockroom wall
+  faces the lot (z -20.5..-17.6) and no indoor spot of any building sees SpawnB. Searched for: off the lot, hidden from
   the welcome sign's perches (20 m rule), and every one of the 10 spawn pairs blocked (at (-29.5, -22.5) the B-D line
   ran 48 m clear up the west side).
 - Everything else stays. Props moved off building fronts: BusStop (6, -15.2) -> (12.5, -15.2), Planter2
@@ -797,3 +798,6 @@ Plan: `docs/superpowers/plans/2026-11-18-small-arena-buildings.md`, Task 3. Spec
 - Signs use the Building sign sizing (up to 8 m wide): the Stinkersons "mailbox" and the yard sign read as big
   facade boards until the detail models place them.
 - The gym roof (8 m) is reachable from the school's floor-3 windows; the store, porch and one-floor roofs by mantling.
+- Fix round 1: bungalow eaves 4 -> 3 m (flush roof edge, no overhang) so its roof is mantle-reachable; store
+  stockroom gap moved to face LotW; SpawnB -> (-27.1, -26); library generator script now in true world frame (collision
+  byte-identical). Full suite, covering checks and `lobby small` PASS again.

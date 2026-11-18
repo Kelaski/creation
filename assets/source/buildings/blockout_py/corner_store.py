@@ -2,12 +2,13 @@ exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").rea
 start((-22.0, 0.0, -22.0))
 T = 0.3
 H = 4.4  # roof 4 + parapet
-# Storefront (north and east road faces) shattered; the back stockroom wall (west) blown out.
+# Storefront (north and east road faces) shattered; the back stockroom wall (west) blown out
+# where it faces the parking lot (LotW, z -20..-14).
 wall_x("WallN", -17.0 - T, -17.0, -26.5, -17.0, 0.0, H,
        [(-21.0, -19.4, 0.0, 2.5), (-25.9, -21.6, 0.7, 2.6), (-19.0, -17.6, 0.7, 2.6)], mkey="wall6")
 wall_z("WallE", -17.0 - T, -17.0, -26.5, -17.0, 0.0, H,
        [(-23.2, -21.8, 0.0, 2.5), (-25.9, -23.6, 0.7, 2.6), (-21.4, -17.6, 0.7, 2.6)], mkey="wall6")
-wall_z("WallW", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, [(-24.5, -20.5, 0.0, 2.8), (-23.8, -21.2, 2.8, 3.3)], mkey="wall6")
+wall_z("WallW", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3)], mkey="wall6")
 wall_x("WallS", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, mkey="wall6")
 for (a, b) in ((-25.5, -23.5), (-20.5, -18.5)):
     boards_x(-26.5, a, b, 0.9, 2.3, -1)

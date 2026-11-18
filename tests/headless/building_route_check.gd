@@ -21,6 +21,10 @@ const YAWS: Array[float] = [90.0, 180.0, 270.0]
 ## origin is out of the way (the walk works in world positions).
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const ARENA_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
+## The bungalow's west wall is at x 18 (walls and eaves 3 m); the climb starts 1.4 m out from it.
+const BUNGALOW_CLIMB_FROM: Vector3 = Vector3(16.6, 0.05, -20.0)
+const BUNGALOW_EAVE: float = 3.0
+const CLIMB_SECONDS: float = 4.0
 
 
 func _ready() -> void:
@@ -78,8 +82,28 @@ func _walk_small_arena() -> void:
 			_check(r == "", "small arena %s: the whole route walks (%s)" % [c.name, r])
 			walked += 1
 	_check(walked == 6, "small arena: walked its 6 roster buildings (%d)" % walked)
+	# One-floor roofs are mantle-reachable on purpose (ruling R1): from the alley west of the
+	# bungalow, a jump and a mantle (no abilities) put a player on its roof.
+	var bungalow: Building = arena.get_node_or_null(^"Buildings/Bungalow") as Building
+	if bungalow != null:
+		var top: float = await climb_onto(ARENA_OFFSET + BUNGALOW_CLIMB_FROM, -PI / 2.0)
+		_check(top >= BUNGALOW_EAVE - 0.2, "small arena Bungalow: a jump and a mantle from the west alley reach its roof (standing at y=%.2f, eave %.1f)" % [top, BUNGALOW_EAVE])
 	arena.queue_free()
 	await get_tree().physics_frame
+
+
+## Runs at a wall from `start` facing `yaw`, jump held (pressed every JUMP_EVERY_TICKS), for
+## CLIMB_SECONDS; the highest height the player stood on.
+func climb_onto(start: Vector3, yaw: float) -> float:
+	await _place(start)
+	var best: float = -INF
+	for t: int in int(CLIMB_SECONDS / DT):
+		var press: bool = t % JUMP_EVERY_TICKS == 0
+		_set_input(Vector2(0, -1), yaw, press, true)
+		await _step()
+		if _p.is_on_floor():
+			best = maxf(best, _p.global_position.y)
+	return best
 
 
 ## Walks every Building under root's Buildings node; "" when all walk, otherwise the first failure.
