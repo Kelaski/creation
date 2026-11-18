@@ -785,3 +785,15 @@ Plan: `docs/superpowers/plans/2026-11-18-small-arena-buildings.md`, Task 3. Spec
   No spawn has a perch closer than it had.
 - Walkability (ground flood, 0.5 m grid): every ground marker is in the one main component.
 - `building_route_check` walks all six real buildings in the arena with a real player.
+
+### Automated results
+- Full headless suite (33 scenes, net checks apart): all RESULT: PASS. Fairness reruns on the final layout:
+  arena_contract_check, tag_spawns_check, building_route_check, border_smooth_check, city_streets_check,
+  street_props_check, floor_contact_check, building_contract_check all PASS. Editor suite 40/40.
+- `run_net_check.sh lan` and `run_net_check.sh lobby small`: PASS.
+
+### Open items to carry forward
+- Playtest gate (user) before the detail models.
+- Signs use the Building sign sizing (up to 8 m wide): the Stinkersons "mailbox" and the yard sign read as big
+  facade boards until the detail models place them.
+- The gym roof (8 m) is reachable from the school's floor-3 windows; the store, porch and one-floor roofs by mantling.
