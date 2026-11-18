@@ -14,12 +14,17 @@ extends Node3D
 @export var kick_recover: float = 10.0
 @export var reload_dip: float = 0.15
 @export var swing_deg: float = 70.0
+## Camera field of view (degrees, vertical), as TagRush's default.
+@export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
+## Extra degrees while sprinting or sliding, so speed reads on screen.
+@export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
+## How fast the field of view eases to its target (per second).
+@export var fov_ease: float = 14.0
 
 var _player: Player
 var _local: bool = false
 var _weapon: PlayerWeapon
 var _camera: Camera3D
-var _base_fov: float = 75.0
 var _built: String = ""
 var _model: Node3D
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
@@ -30,7 +35,8 @@ func setup(player: Player, local: bool) -> void:
 	_local = local
 	_weapon = player.weapon
 	_camera = player.head.camera
-	_base_fov = _camera.fov
+	if local:
+		_camera.fov = base_fov
 	visible = local
 	if local:
 		_rebuild()
@@ -69,8 +75,17 @@ func _process(delta: float) -> void:
 		rot.x -= 0.5 * _weapon.swing_t
 	position = pos
 	rotation = rot
-	var zoom: float = w.zoom if w != null else 1.0
-	_camera.fov = _base_fov / lerpf(1.0, maxf(zoom, 0.01), ads)
+	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
+
+
+## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
+## or sliding, then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
+func target_fov() -> float:
+	var m: Motor = _player.motor
+	var fov: float = base_fov + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
+	var w: WeaponStats = _weapon.stats() if _weapon != null else null
+	var zf: float = lerpf(1.0, maxf(w.zoom if w != null else 1.0, 0.01), _weapon.ads_t if _weapon != null else 0.0)
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
 
 
 func _rebuild() -> void:
