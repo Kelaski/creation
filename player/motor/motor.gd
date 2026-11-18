@@ -236,6 +236,7 @@ func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 func finish_tick(delta: float) -> void:
 	if hvel.length() > _speed_cap():
 		hvel = hvel.normalized() * _speed_cap()
+	hvel = _off_wall_ahead(hvel, delta * NetworkTime.physics_factor)
 	_body.velocity.x = hvel.x
 	_body.velocity.z = hvel.z
 	# TODO(doors): TagRush slams doors open here when moving faster than tuning.door_slam_speed.
@@ -257,6 +258,44 @@ func finish_tick(delta: float) -> void:
 	if wallrunning:
 		var right: Vector3 = Basis(Vector3.UP, _yaw).x
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
+
+
+## When this tick's move (`v` over `dt`) would run into a near-vertical wall, the part of `v` pushing
+## into that wall is dropped before moving, so you glide along its face. Without this, pushing even
+## slightly into a wall made of flat facets (the arena ring: 96 facets, 3.75 degrees apart) stopped
+## you dead at each seam: both faces blocked the move and move_and_slide left only their crease,
+## which is vertical. Speed along the wall is untouched (move_and_slide drops the same into-wall
+## part anyway). Not during a mantle: that pushes over the ledge it is climbing. Only the world and
+## the body's (rewound) transform decide it, so replays match.
+func _off_wall_ahead(v: Vector3, dt: float) -> Vector3:
+	if mantle_t > 0.0:
+		return v
+	var walls: int = 0
+	var test: Vector3 = Vector3(v.x, 0.0, v.z) * dt  # the move tested: along any floor slope it meets
+	# A few tests: sliding off one facet can meet the next at its seam, and a kerb's slope can come
+	# first (followed, then the wall beyond it is looked for).
+	for i: int in 4:
+		if test.length_squared() < 0.00000001:
+			return v
+		var hit: KinematicCollision3D = KinematicCollision3D.new()
+		if not _body.test_move(_body.global_transform, test, hit, _body.safe_margin, true):
+			return v
+		var wn: Vector3 = hit.get_normal()
+		if wn.y >= 0.7:
+			test = test.slide(wn)  # walkable floor or slope: follow it
+			continue
+		if absf(wn.y) >= 0.3:
+			return v  # a steep slope or a ceiling: move_and_slide handles those
+		var n: Vector3 = Vector3(wn.x, 0.0, wn.z).normalized()
+		var into: float = v.dot(n)
+		if into >= 0.0:
+			return v
+		v -= n * into
+		test -= n * test.dot(n)
+		walls += 1
+		if walls >= 2:
+			return v
+	return v
 
 
 ## Works out floor / wall contact where the body is now, without moving it (spawning, teleports).
