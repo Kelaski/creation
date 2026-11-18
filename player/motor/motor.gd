@@ -271,7 +271,7 @@ func refresh_contacts() -> void:
 ## CharacterBody3D remembers things from its last move_and_slide (whether it was on the floor,
 ## which decides floor snapping). After netfox rewinds the transform that memory belongs to a
 ## later tick, so a replay would move differently. A move of zero from the rewound spot resets
-## it. The contacts Motor reads stay the recorded ones.
+## it. The contacts Motor reads stay the recorded ones; on the floor, the floor is found again.
 func _sync_body() -> void:
 	var v: Vector3 = _body.velocity
 	var snap: float = _body.floor_snap_length
@@ -279,6 +279,12 @@ func _sync_body() -> void:
 	_body.floor_snap_length = 0.0  # only refresh its memory: never move (snap) the rewound body
 	_body.move_and_slide()
 	_body.floor_snap_length = snap
+	# That zero move also forgot whether the body was on the floor, and the tick's real move only
+	# snaps down to the floor (as TagRush's does) when it was. Standing on the floor in the rewound
+	# state: re-find it, so running never flickers into the air for a tick (air control, then a
+	# "landing" that slows turning). Deterministic: only the rewound transform and contacts decide it.
+	if contact_floor:
+		_body.apply_floor_snap()
 	_body.velocity = v
 
 
