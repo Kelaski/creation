@@ -626,7 +626,7 @@ check passes there without moving them).
 
 - **Welcome sign choice.** Small and medium have one junction, so every gate is on a road through the busiest
   junction; the sign went on the replaced piece nearest any gate: small FacadeSW (12.8 m from the south gate),
-  medium FacadeS (12.4 m from the south gate). Large has four equal junctions; the busiest road is x=20 (between
+  medium FacadeS (12.4 m from the south gate; superseded: the medium sign now stands at the west gate, see the fix round below). Large has four equal junctions; the busiest road is x=20 (between
   the Mall and the Office anchor, with the Casino's TagSpot on it), and FacadeS is 11.0 m from its south gate.
 - **Medium BillboardN** is turned 6.75 deg (yaw 0 -> 6.75, tangent to the rim at its centre): an 18.6 m straight
   board at yaw 0 only crosses the r=47 mid-radius over half its span, and the rim check failed (13.1 m open arc).
@@ -648,10 +648,10 @@ The boards are props, so the props-off pass now switches them off too (the old f
 
 - Spot/zone pick counts are identical to the pre-swap run in all three arenas.
 - **Base span:** rays across every old facade's span (every 0.25 m, 0.9 m and 1.6 m, from 1 m inside the old inner
-  face to its outer face) all hit the new base: 966 rays, 0 open.
+  face to its outer face) all hit the new base: 966 rays, 0 open (superseded: pre-fix run; the welcome-sign move and LotS asphalt change in the fix round below altered the rim).
 - **Walkability:** grid flood (0.25 m cells, standing capsule r 0.38 h 1.8, 0.3 m step) from every ground marker:
   one component per arena, every Spawn / TeamZone / ground TagSpot in it (10 / 13 / 18 markers). Medium SpawnF
-  (-5.5, -44) still sits beside the welcome sign (front face 2.4 m away, was 1.6 m from FacadeS); nothing boxed in.
+  (-5.5, -44) sat beside the welcome sign (front face 2.4 m away); superseded: the sign moved to the west gate in the fix round below.
 
 ### Perches (board tops 7.0 m, base tops 2.2 m / 2.6 m)
 Lines from a standing eye (1.6 m) on each board top and at each base-top edge to every Spawn / TeamZone (0.9 or
@@ -676,18 +676,19 @@ the baseline.
 ### Readability
 Every board faces the centre (face . inward >= 0.83). Medium's boards stand behind roster buildings that reach
 into the rim band (Mall, School, Theater, Nightclub), so from the street they read only at a slant (best clear
-street view ~70 deg off-axis); medium's welcome sign is in the alley behind the Mall and reads from the south
-gate's road at about 65 deg. Small and large boards read face-on.
+street view ~70 deg off-axis); medium's welcome sign was in the alley behind the Mall (superseded: it now stands at the west gate and reads
+head-on from the z=-6 road, see the fix round below). Small and large boards read face-on.
 
 ### Screenshots
 `.superpowers/sdd/2026-11-16-edge-billboards/shots/{small,medium,large}_{welcome,billboard}.png` (local, not
 committed).
 
 ### Open items to carry forward
-- The two new spawn vantages above (medium SpawnF from the welcome sign, SpawnE from BillboardNE): design call
-  whether to keep them, lower/shift the boards, or let them be (decision Q5 "revisit when billboards become an
-  exploit spot").
-- Medium's boards are mostly seen at a slant.
+- ~~The two new spawn vantages above (medium SpawnF from the welcome sign, SpawnE from BillboardNE): design call.~~
+  Superseded by the fix round below: the sign moved and SpawnE/SpawnC were relocated.
+- Medium's boards are mostly seen at a slant (the welcome sign now reads head-on, see below).
+- Playtest note: medium SpawnC and SpawnE now sit ~0.8 m from a wall; small SpawnC and medium SpawnC clear the 20 m
+  perch rule by only 0.1-0.5 m.
 
 ### Fix round (controller rulings, 2026-11-17)
 - **Rule: no board top or base top sees a spawn within 20 m.** New generic contract check `_check_board_perches`:

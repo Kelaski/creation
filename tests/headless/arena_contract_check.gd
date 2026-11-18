@@ -1602,7 +1602,7 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 ## (Combat EYE 1.6 m) above every point of every upward face of every Rim Billboard/WelcomeSign
 ## collision (sampled every PERCH_SAMPLE m, where a standing player has headroom), rays to every
 ## Spawns marker at 0.9 m and 1.6 m on Combat.MASK_WALLS all hit something.
-## PERCH_EXEMPT_SPAWNS lists spawns whose line is a known, pending design call (named in its
+## PERCH_EXEMPT lists board+spawn lines whose line is a known, pending design call (named in its
 ## line, not silently skipped): large Spawn0, Spawn90, Spawn180 and Spawn270 stand 5-9 m in front
 ## of rim boards whose old facade tops overlooked them the same way, and no walkable spot outside
 ## the buildings within 10 m (16 m for Spawn180) is both hidden from every perch and keeps every
@@ -1610,7 +1610,17 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 const PERCH_SPAWN_RADIUS: float = 20.0
 const PERCH_SAMPLE: float = 0.5
 const PERCH_EYE: float = 1.6
-const PERCH_EXEMPT_SPAWNS: Dictionary = {"large": ["Spawn0", "Spawn90", "Spawn180", "Spawn270"]}
+## Keyed size -> "Board:Spawn" -> minimum allowed perch distance (m); closer than that fails.
+const PERCH_EXEMPT: Dictionary[String, Dictionary] = {
+	"large": {
+		"BillboardE1:Spawn0": 6.2,
+		"BillboardE2:Spawn0": 8.7,
+		"BillboardN:Spawn90": 4.8,
+		"BillboardW1:Spawn180": 6.8,
+		"BillboardW2:Spawn180": 5.0,
+		"WelcomeSign:Spawn270": 5.4,
+	},
+}
 
 
 func _check_board_perches(arena: Node, size_name: String) -> void:
@@ -1619,7 +1629,7 @@ func _check_board_perches(arena: Node, size_name: String) -> void:
 	if rim == null or spawns == null:
 		return
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
-	var exempt: Array = PERCH_EXEMPT_SPAWNS.get(size_name, []) as Array
+	var exempt: Dictionary = PERCH_EXEMPT.get(size_name, {}) as Dictionary
 	for c: Node in rim.get_children():
 		if not (c is Billboard or c is WelcomeSign):
 			continue
@@ -1640,7 +1650,8 @@ func _check_board_perches(arena: Node, size_name: String) -> void:
 						break
 			if seen == INF:
 				continue
-			var ex: bool = exempt.has(String(s.name))
+			var key: String = "%s:%s" % [c.name, s.name]
+			var ex: bool = exempt.has(key) and seen >= float(exempt[key])
 			_check(ex, "%s: no perch on Rim/%s sees %s within %.0f m (clear line from %.1f m%s)" % [size_name, c.name, s.name, PERCH_SPAWN_RADIUS, seen, "; exempt, pending design call" if ex else ""])
 
 
@@ -1660,7 +1671,7 @@ func _perch_points(prop: Node3D, space: PhysicsDirectSpaceState3D) -> Array[Vect
 			var b: Vector3 = xf * faces[i + 1]
 			var c: Vector3 = xf * faces[i + 2]
 			var nrm: Vector3 = (b - a).cross(c - a)
-			if nrm.length() < 1e-6 or absf(nrm.normalized().y) < 0.7 or a.y < 1.0:
+			if nrm.length() < 1e-6 or nrm.normalized().y < 0.7 or a.y < 1.0:
 				continue
 			var steps: int = maxi(1, ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / PERCH_SAMPLE))
 			for u: int in steps + 1:
