@@ -54,6 +54,29 @@ func footprint() -> PackedVector2Array:
 	return Geometry2D.convex_hull(pts)
 
 
+## One world XZ convex outline per collision body (counter-clockwise), Ground (L_SOLID) bodies
+## skipped as in footprint(). Unlike the hull, the parts of an L-shaped building leave its notch
+## empty: use them for "inside the building" and for the gap between two buildings.
+func footprint_parts() -> Array[PackedVector2Array]:
+	var by_body: Dictionary = {}
+	for s: CollisionShape3D in _shapes():
+		var body: StaticBody3D = s.get_parent() as StaticBody3D
+		if body.collision_layer & MOTOR.L_SOLID != 0:
+			continue
+		var pts: PackedVector2Array = by_body.get(body, PackedVector2Array()) as PackedVector2Array
+		var xf: Transform3D = s.global_transform
+		for v: Vector3 in _shape_points(s.shape):
+			var w: Vector3 = xf * v
+			pts.append(Vector2(w.x, w.z))
+		by_body[body] = pts
+	var out: Array[PackedVector2Array] = []
+	for body: Variant in by_body:
+		var hull: PackedVector2Array = Geometry2D.convex_hull(by_body[body] as PackedVector2Array)
+		if hull.size() >= 4:  # convex_hull closes the loop (first point repeated)
+			out.append(hull)
+	return out
+
+
 ## Highest standable top in world y: the top of the floor / roof bodies (the whole collision when
 ## there are none).
 func roof_height() -> float:

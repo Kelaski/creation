@@ -12,6 +12,10 @@ const REACH_Y: float = 1.0
 ## Jump when the next waypoint is this much higher than the player.
 const JUMP_IF_HIGHER: float = 0.6
 const JUMP_EVERY_TICKS: int = 20
+## The walk starts this far in front of Stair0.
+const START_BACK: float = 3.0
+## Rotated copies of the block (degrees about Y) that must walk too: small's buildings turn by 90.
+const YAWS: Array[float] = [90.0, 180.0, 270.0]
 
 
 func _ready() -> void:
@@ -26,6 +30,17 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var result: String = await walk_arena(self)
 	_check(result == "", "test_block: the whole route walks (%s)" % result)
+	for i: int in YAWS.size():
+		var turned: Building = BLOCK_SCENE.instantiate() as Building
+		turned.position = Vector3(60.0, 0.0, -60.0 + 25.0 * i)
+		turned.rotation_degrees.y = YAWS[i]
+		group.add_child(turned)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var r: String = await walk_building(turned)
+		_check(r == "", "test_block turned %d deg: the whole route walks (%s)" % [int(YAWS[i]), r])
+		turned.queue_free()
+		await get_tree().physics_frame
 	# The negative: take away the upper floor, and the walk must report a leg it could not make.
 	var broken: Building = BLOCK_SCENE.instantiate() as Building
 	broken.position = Vector3(-60.0, 0.0, 60.0)
@@ -67,8 +82,12 @@ func walk_building(b: Building) -> String:
 	var exit: Vector3 = b.roof_exit()
 	if exit != Vector3.INF:
 		legs.append(exit)
-	# Start in the street, a little short of Stair0, facing it.
-	await _place(Vector3(route[0].x, route[0].y + 0.05, route[0].z - 3.0))
+	# Start in the street, START_BACK short of Stair0 on the side away from Stair1 (the building's
+	# own front, whatever its yaw), facing it.
+	var back: Vector3 = route[0] - route[1] if route.size() > 1 else -b.global_basis.z
+	back.y = 0.0
+	back = back.normalized()
+	await _place(route[0] + back * START_BACK + Vector3(0.0, 0.05, 0.0))
 	for i: int in legs.size():
 		var target: Vector3 = legs[i]
 		var reached: bool = false

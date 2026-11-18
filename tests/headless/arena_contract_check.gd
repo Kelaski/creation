@@ -274,7 +274,7 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 		if shell != null:
 			shells.append(shell)
 		elif b is Building:
-			hulls.append({"name": b.name, "poly": _building_poly(b)})
+			hulls.append({"name": b.name, "parts": (b as Building).footprint_parts()})
 	for group_name: String in MARKER_GROUPS:
 		var markers: Node = arena.get_node_or_null(NodePath(group_name))
 		if markers == null:
@@ -291,8 +291,7 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 				var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
 				_check(not inside, "%s: %s marker %s is outside %s's Shell footprint (+%.1f m)" % [size_name, group_name, c.name, shell.get_parent().name, MARKER_BUILDING_CLEARANCE])
 			for hull: Dictionary in hulls:
-				var grown: Array[PackedVector2Array] = Geometry2D.offset_polygon(hull["poly"] as PackedVector2Array, MARKER_BUILDING_CLEARANCE, Geometry2D.JOIN_MITER)
-				var inside_hull: bool = not grown.is_empty() and Geometry2D.is_point_in_polygon(_xz(pos), grown[0])
+				var inside_hull: bool = _in_parts(_xz(pos), hull["parts"] as Array[PackedVector2Array], MARKER_BUILDING_CLEARANCE)
 				_check(not inside_hull, "%s: %s marker %s is outside %s's footprint (+%.1f m)" % [size_name, group_name, c.name, hull["name"], MARKER_BUILDING_CLEARANCE])
 
 
@@ -326,6 +325,41 @@ func _building_poly(b: Node) -> PackedVector2Array:
 		return (b as Building).footprint()
 	var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
 	return _footprint_corners(shell) if shell != null else PackedVector2Array()
+
+
+## A Buildings child's convex outlines: a Building's footprint_parts() (an L-shaped building keeps
+## its notch open), or the one Shell rectangle of a CSG building.
+func _building_parts(b: Node) -> Array[PackedVector2Array]:
+	if b is Building:
+		return (b as Building).footprint_parts()
+	var out: Array[PackedVector2Array] = []
+	var poly: PackedVector2Array = _building_poly(b)
+	if not poly.is_empty():
+		out.append(poly)
+	return out
+
+
+## True when p is inside any of the parts, each grown by `margin`.
+func _in_parts(p: Vector2, parts: Array[PackedVector2Array], margin: float = 0.0) -> bool:
+	for part: PackedVector2Array in parts:
+		var outline: PackedVector2Array = part
+		if margin > 0.0:
+			var grown: Array[PackedVector2Array] = Geometry2D.offset_polygon(part, margin, Geometry2D.JOIN_MITER)
+			if grown.is_empty():
+				continue
+			outline = grown[0]
+		if Geometry2D.is_point_in_polygon(p, outline):
+			return true
+	return false
+
+
+## Smallest gap between any part of a and any part of b (0 when two overlap).
+func _parts_gap(a: Array[PackedVector2Array], b: Array[PackedVector2Array]) -> float:
+	var best: float = INF
+	for pa: PackedVector2Array in a:
+		for pb: PackedVector2Array in b:
+			best = minf(best, _rect_gap(pa, pb))
+	return best
 
 
 ## The four global x/z corners of a box's footprint, in order round it.
@@ -876,15 +910,15 @@ func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
 	if group == null:
 		return
 	var names: Array[String] = []
-	var polys: Array[PackedVector2Array] = []
+	var polys: Array[Array] = []
 	for c: Node in group.get_children():
-		var poly: PackedVector2Array = _building_poly(c)
-		if (String(c.name).begins_with("Building") or c is Building) and not poly.is_empty():
+		var parts: Array[PackedVector2Array] = _building_parts(c)
+		if (String(c.name).begins_with("Building") or c is Building) and not parts.is_empty():
 			names.append(String(c.name))
-			polys.append(poly)
+			polys.append(parts)
 	for i: int in polys.size():
 		for j: int in range(i + 1, polys.size()):
-			var gap: float = _rect_gap(polys[i], polys[j])
+			var gap: float = _parts_gap(polys[i] as Array[PackedVector2Array], polys[j] as Array[PackedVector2Array])
 			_check(gap >= MIN_STREET_GAP, "%s: %s and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, names[i], names[j], gap, MIN_STREET_GAP])
 
 
@@ -1340,8 +1374,52 @@ func _selftest_run(arena: Node3D) -> void:
 	_check_building_contract(arena, spots, SELFTEST_ROSTER.duplicate(), 0, "TagSpots", false, "selftest")
 
 
+## A bare Building (no model) whose collision is one wall-layer box per rect (Rect2 in building-local XZ).
+func _box_building(rects: Array[Rect2], pos: Vector3) -> Building:
+	var b: Building = Building.new()
+	b.position = pos
+	for i: int in rects.size():
+		var body: StaticBody3D = StaticBody3D.new()
+		body.name = "Wall%d" % i
+		body.collision_layer = Motor.L_WALL
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(rects[i].size.x, 4.0, rects[i].size.y)
+		cs.shape = box
+		cs.position = Vector3(rects[i].get_center().x, 2.0, rects[i].get_center().y)
+		body.add_child(cs)
+		b.add_child(body)
+	return b
+
+
+## R8: an L-shaped building keeps its notch open. The hull spans the notch, the parts do not: a point
+## in the notch is not inside the building, and a building standing in the notch, 3 m from the L's
+## arms, passes the street-gap rule although the hulls overlap.
+func _selftest_l_shape() -> void:
+	var root: Node3D = Node3D.new()
+	add_child(root)
+	var l_shape: Building = _box_building([Rect2(-10, -10, 20, 6), Rect2(4, -4, 6, 14)], Vector3.ZERO)
+	var in_notch: Building = _box_building([Rect2(-3, 2, 4, 4)], Vector3.ZERO)
+	root.add_child(l_shape)
+	root.add_child(in_notch)
+	var hull: PackedVector2Array = l_shape.footprint()
+	var parts: Array[PackedVector2Array] = l_shape.footprint_parts()
+	var notch: Vector2 = Vector2(0, -1)
+	_check(parts.size() == 2, "L-shape: footprint_parts has one outline per body (%d)" % parts.size())
+	_check(Geometry2D.is_point_in_polygon(notch, hull), "L-shape: the hull spans the notch")
+	_check(not _in_parts(notch, parts, MARKER_BUILDING_CLEARANCE), "L-shape: a marker in the notch is not inside the building (+%.1f m)" % MARKER_BUILDING_CLEARANCE)
+	_check(_in_parts(Vector2(7, 8), parts) and _in_parts(Vector2(-6, -7), parts), "L-shape: a point in either arm is inside the building")
+	var hull_gap: float = _rect_gap(hull, in_notch.footprint())
+	var parts_gap: float = _parts_gap(parts, in_notch.footprint_parts())
+	_check(hull_gap == 0.0, "L-shape: the hulls of the L and the building in its notch overlap (%.2f)" % hull_gap)
+	_check(absf(parts_gap - 3.0) <= 0.01 and parts_gap >= MIN_STREET_GAP, "L-shape: the parts are 3 m apart and pass MIN_STREET_GAP (%.2f)" % parts_gap)
+	root.queue_free()
+	await get_tree().physics_frame
+
+
 ## The contract passes on the intact test arena and catches every way of breaking it.
 func _selftest_building_contract() -> void:
+	await _selftest_l_shape()
 	var good: Node3D = _selftest_arena("")
 	add_child(good)
 	await get_tree().physics_frame
