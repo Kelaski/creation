@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://riqy2qmgk5yi"]
+
+[ext_resource type="Script" path="res://props/buildings/building.gd" id="1_lpkvf"]
+[ext_resource type="PackedScene" uid="uid://dxay0qj3sgckv" path="res://assets/models/buildings/test_block.glb" id="2_6wmw1"]
+
+[node name="test_block" type="Node3D" unique_id=1925270268]
+script = ExtResource("1_lpkvf")
+
+[node name="Model" parent="." unique_id=501641066 instance=ExtResource("2_6wmw1")]
