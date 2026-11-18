@@ -68,8 +68,8 @@ func _layers(b: Building) -> void:
 
 func _stairs(b: Building) -> void:
 	var route: PackedVector3Array = b.stair_route()
-	_check(route.size() == 4, "stair_route has 4 points (%d)" % route.size())
-	if route.size() != 4:
+	_check(route.size() == 5, "stair_route has 5 points (%d)" % route.size())
+	if route.size() != 5:
 		return
 	var ascending: bool = true
 	for i: int in range(1, route.size()):
@@ -78,8 +78,15 @@ func _stairs(b: Building) -> void:
 	_check(ascending, "stair_route climbs in order")
 	_check(route[0].is_equal_approx(b.global_position + Vector3(0, 0, -7)), "Stair0 is in the street, world-space (%s)" % route[0])
 	_check(absf(route[3].y - (b.global_position.y + 4.0)) <= TOL, "Stair3 is on the upper floor (y %.2f)" % route[3].y)
+	_check(absf(route[4].y - (b.global_position.y + 4.0)) <= TOL, "Stair4 is at the foot of the roof flight (y %.2f)" % route[4].y)
 	var exit: Vector3 = b.roof_exit()
 	_check(exit != Vector3.INF and absf(exit.y - b.roof_height()) <= TOL, "roof_exit at the roof (%s)" % exit)
+	_check(b.roof_access == (b.roof_exit() != Vector3.INF), "roof_access == (roof_exit() != INF) (%s)" % b.roof_access)
+	var names: Array[String] = ["Stair0", "Stair1", "Stair2", "Stair3", "Stair4", "RoofAccess", "Sign"]
+	for n: String in names:
+		var m: Node = b.find_child(n, true, false)
+		_check(m is Marker3D, "%s imports as a Marker3D (%s)" % [n, m.get_class() if m != null else "missing"])
+
 
 
 func _footprint(b: Building) -> void:
@@ -94,6 +101,24 @@ func _footprint(b: Building) -> void:
 		"footprint ~ 10 x 10 (got %.2f x %.2f)" % [hi.x - lo.x, hi.y - lo.y])
 	var c: Vector2 = (lo + hi) * 0.5
 	_check(absf(c.x - b.global_position.x) <= TOL and absf(c.y - b.global_position.z) <= TOL, "footprint centred on the building in world XZ")
+	# A wider footing (a Ground body) must not widen the footprint.
+	var footing: StaticBody3D = StaticBody3D.new()
+	footing.name = "GroundWide"
+	footing.collision_layer = Motor.L_SOLID
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(30, 1, 30)
+	cs.shape = box
+	footing.add_child(cs)
+	b.add_child(footing)
+	var wider: PackedVector2Array = b.footprint()
+	var lo2: Vector2 = Vector2(INF, INF)
+	var hi2: Vector2 = Vector2(-INF, -INF)
+	for p: Vector2 in wider:
+		lo2 = lo2.min(p)
+		hi2 = hi2.max(p)
+	_check(absf((hi2.x - lo2.x) - 10.0) <= TOL and absf((hi2.y - lo2.y) - 10.0) <= TOL, "a wide Ground footing leaves the footprint 10 x 10 (%.2f x %.2f)" % [hi2.x - lo2.x, hi2.y - lo2.y])
+	footing.queue_free()
 
 
 func _sign(b: Building) -> void:

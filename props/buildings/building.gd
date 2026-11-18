@@ -40,10 +40,13 @@ func sign_label() -> Label3D:
 	return _apply_sign()
 
 
-## World XZ convex outline of all the collision, counter-clockwise from above.
+## World XZ convex outline of the collision, counter-clockwise from above. Ground (L_SOLID) bodies
+## are left out: a wider footing must not widen the footprint used for spacing.
 func footprint() -> PackedVector2Array:
 	var pts: PackedVector2Array = PackedVector2Array()
 	for s: CollisionShape3D in _shapes():
+		if (s.get_parent() as StaticBody3D).collision_layer & MOTOR.L_SOLID != 0:
+			continue
 		var xf: Transform3D = s.global_transform
 		for v: Vector3 in _shape_points(s.shape):
 			var w: Vector3 = xf * v

@@ -57,12 +57,19 @@ func _ready() -> void:
 	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true, true)
 	await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
 	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
+	await _selftest_building_contract()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
 
+## While true, _check counts failures without printing: _expect_violation runs a deliberately
+## broken arena through the contract and wants only the count.
+var _quiet: bool = false
+
+
 func _check(ok: bool, what: String) -> void:
-	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not _quiet:
+		print("%s %s" % ["PASS" if ok else "FAIL", what])
 	if not ok:
 		_failed += 1
 
@@ -261,10 +268,13 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 	if group == null:
 		return
 	var shells: Array[CSGBox3D] = []
+	var hulls: Array[Dictionary] = []  # Building nodes: {name, poly} (their collision outline)
 	for b: Node in group.get_children():
 		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
 		if shell != null:
 			shells.append(shell)
+		elif b is Building:
+			hulls.append({"name": b.name, "poly": _building_poly(b)})
 	for group_name: String in MARKER_GROUPS:
 		var markers: Node = arena.get_node_or_null(NodePath(group_name))
 		if markers == null:
@@ -280,6 +290,10 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 				var half: Vector3 = shell.size * 0.5 + Vector3.ONE * MARKER_BUILDING_CLEARANCE
 				var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
 				_check(not inside, "%s: %s marker %s is outside %s's Shell footprint (+%.1f m)" % [size_name, group_name, c.name, shell.get_parent().name, MARKER_BUILDING_CLEARANCE])
+			for hull: Dictionary in hulls:
+				var grown: Array[PackedVector2Array] = Geometry2D.offset_polygon(hull["poly"] as PackedVector2Array, MARKER_BUILDING_CLEARANCE, Geometry2D.JOIN_MITER)
+				var inside_hull: bool = not grown.is_empty() and Geometry2D.is_point_in_polygon(_xz(pos), grown[0])
+				_check(not inside_hull, "%s: %s marker %s is outside %s's footprint (+%.1f m)" % [size_name, group_name, c.name, hull["name"], MARKER_BUILDING_CLEARANCE])
 
 
 ## No Cover block leaves a snag gap beside a building: the horizontal gap between each Cover
@@ -296,14 +310,22 @@ func _check_cover_building_gaps(arena: Node, cover: Array[CSGBox3D], size_name: 
 	if group == null:
 		return
 	for b: Node in group.get_children():
-		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
-		if shell == null:
+		var shell_rect: PackedVector2Array = _building_poly(b)
+		if shell_rect.is_empty():
 			continue
-		var shell_rect: PackedVector2Array = _footprint_corners(shell)
 		for box: CSGBox3D in cover:
 			var gap: float = _rect_gap(_footprint_corners(box), shell_rect)
 			var ok: bool = gap <= COVER_GAP_CLOSED or gap >= PLAYER_PASS_WIDTH
 			_check(ok, "%s: Cover %s and %s's Shell are flush or a player-width apart (gap %.2f m; closed <= %.2f or >= %.2f)" % [size_name, box.name, b.name, gap, COVER_GAP_CLOSED, PLAYER_PASS_WIDTH])
+
+
+## World XZ outline of one Buildings child: a Building node's collision hull (Building.footprint),
+## or a CSG building's Shell rectangle; empty with neither.
+func _building_poly(b: Node) -> PackedVector2Array:
+	if b is Building:
+		return (b as Building).footprint()
+	var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
+	return _footprint_corners(shell) if shell != null else PackedVector2Array()
 
 
 ## The four global x/z corners of a box's footprint, in order round it.
@@ -672,6 +694,11 @@ const ROOF_RAY_UP: float = 0.5
 ## Runs every city-buildings check on an instanced arena. tag_spots are the TagSpots global
 ## positions (_check_markers' result).
 func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictionary], anchor_index: int, rooftop_group: String, expect_park: bool, size_name: String) -> void:
+	# Modelled Building nodes take the contract path (roster entries {type, floors, roof_access});
+	# the CSG greybox arenas (medium, large, and small until it is converted) keep the checks below.
+	if _is_building_arena(arena):
+		_check_building_contract(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
+		return
 	var nodes: Array[Node] = _check_buildings(arena, buildings, size_name)
 	for i: int in nodes.size():
 		if nodes[i] != null:
@@ -707,10 +734,10 @@ func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_n
 	var tallest: Node = null
 	var tallest_top: float = -INF
 	for b: Node in nodes:
-		var r: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D if b != null else null
-		if r != null and r.global_position.y + r.size.y * 0.5 > tallest_top:
+		var t: Vector3 = _roof_top(b) if b != null else Vector3.INF
+		if t != Vector3.INF and t.y > tallest_top:
 			tallest = b
-			tallest_top = r.global_position.y + r.size.y * 0.5
+			tallest_top = t.y
 	var launch: Array[Node] = []
 	for b: Node in [anchor, tallest]:
 		if b != null and not launch.has(b):
@@ -718,10 +745,9 @@ func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_n
 	_check(not launch.is_empty(), "%s: has a roof to probe a rooftop launch from" % size_name)
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	for b: Node in launch:
-		var roof: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D
-		if roof == null:
+		var top: Vector3 = _roof_top(b)
+		if top == Vector3.INF:
 			continue
-		var top: Vector3 = roof.global_position + Vector3(0, roof.size.y * 0.5, 0)
 		var tag: String = "%s: rooftop launch from %s (roof top y=%.2f)" % [size_name, b.name, top.y]
 		var up_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top + Vector3(0, 0.05, 0), top + Vector3(0, SKY_MAX_HEIGHT, 0), Motor.L_SKY))
 		_check(not up_hit.is_empty(), "%s has an L_SKY ceiling straight above" % tag)
@@ -744,6 +770,24 @@ func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_n
 				if not _hits_border(space, from, to, border):
 					open.append("y=%.1f dir %d" % [y, i])
 		_check(open.is_empty(), "%s: the Border closes the ring at every height up to the ceiling at y=%.2f (%d heights, %d open rays%s)" % [tag, ceiling_y, heights.size(), open.size(), "" if open.is_empty() else ": " + ", ".join(open.slice(0, 4))])
+
+
+## The middle of a building's roof top: a CSG building's Roof slab top face, or a Building node's
+## footprint centre at its roof_height(). Vector3.INF without a roof.
+func _roof_top(b: Node) -> Vector3:
+	if b is Building:
+		var fp: PackedVector2Array = (b as Building).footprint()
+		if fp.is_empty():
+			return Vector3.INF
+		var lo: Vector2 = Vector2(INF, INF)
+		var hi: Vector2 = Vector2(-INF, -INF)
+		for p: Vector2 in fp:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var c: Vector2 = (lo + hi) * 0.5
+		return Vector3(c.x, (b as Building).roof_height(), c.y)
+	var roof: CSGBox3D = b.get_node_or_null(^"Roof") as CSGBox3D
+	return roof.global_position + Vector3(0, roof.size.y * 0.5, 0) if roof != null else Vector3.INF
 
 
 ## Asserts use_collision on and exactly `layer`. Godot's defaults (off, layer 1) fail it.
@@ -831,16 +875,17 @@ func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group == null:
 		return
-	var shells: Array[CSGBox3D] = []
+	var names: Array[String] = []
+	var polys: Array[PackedVector2Array] = []
 	for c: Node in group.get_children():
-		var shell: CSGBox3D = c.get_node_or_null(^"Shell") as CSGBox3D
-		if String(c.name).begins_with("Building") and shell != null:
-			shells.append(shell)
-	for i: int in shells.size():
-		var ri: PackedVector2Array = _footprint_corners(shells[i])
-		for j: int in range(i + 1, shells.size()):
-			var gap: float = _rect_gap(ri, _footprint_corners(shells[j]))
-			_check(gap >= MIN_STREET_GAP, "%s: %s and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, shells[i].get_parent().name, shells[j].get_parent().name, gap, MIN_STREET_GAP])
+		var poly: PackedVector2Array = _building_poly(c)
+		if (String(c.name).begins_with("Building") or c is Building) and not poly.is_empty():
+			names.append(String(c.name))
+			polys.append(poly)
+	for i: int in polys.size():
+		for j: int in range(i + 1, polys.size()):
+			var gap: float = _rect_gap(polys[i], polys[j])
+			_check(gap >= MIN_STREET_GAP, "%s: %s and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, names[i], names[j], gap, MIN_STREET_GAP])
 
 
 ## Review Focus 3. Flight f (1..stories) is Stairs<f>, from y=(f-1)*4 up to Floor<f+1> or, for the
@@ -1023,11 +1068,12 @@ func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: 
 	var valid: bool = rooftop_group == "TagSpots" or rooftop_group == "TeamZones"
 	_check(valid, "%s: rooftop_group is TagSpots or TeamZones (\"%s\")" % [size_name, rooftop_group])
 	var group: Node = arena.get_node_or_null(NodePath(rooftop_group)) if valid else null
-	var roof: CSGBox3D = anchor_building.get_node_or_null(^"Roof") as CSGBox3D if anchor_building != null else null
-	_check(roof != null, "%s: the anchor building has a Roof for the %s rooftop marker" % [size_name, rooftop_group])
-	if group == null or roof == null:
+	var modelled: bool = anchor_building is Building
+	var roof: CSGBox3D = anchor_building.get_node_or_null(^"Roof") as CSGBox3D if anchor_building != null and not modelled else null
+	_check(roof != null or modelled, "%s: the anchor building has a Roof for the %s rooftop marker" % [size_name, rooftop_group])
+	if group == null or (roof == null and not modelled):
 		return
-	var want: float = roof.global_position.y + ROOF_MARKER_ABOVE
+	var want: float = (anchor_building as Building).roof_height() + ROOF_MARKER_ABOVE if modelled else roof.global_position.y + ROOF_MARKER_ABOVE
 	var low: float = want - MARKER_Y_TOL
 	var high: float = want + MARKER_Y_TOL
 	var on_roof: Array[Marker3D] = []
@@ -1049,11 +1095,27 @@ func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: 
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pos + Vector3(0, ROOF_RAY_UP, 0), pos - Vector3(0, 1.0, 0), Combat.MASK_WALLS)
 	var hit: Dictionary = space.intersect_ray(q)
+	if modelled:
+		var within: bool = Geometry2D.is_point_in_polygon(_xz(pos), (anchor_building as Building).footprint())
+		_check(within, "%s: rooftop marker %s is within the anchor's footprint" % [size_name, on_roof[0].name])
+		var on_anchor: bool = not hit.is_empty() and hit["collider"] is Node and anchor_building.is_ancestor_of(hit["collider"] as Node)
+		_check(on_anchor, "%s: rooftop marker %s's floor-below ray finds the anchor's own roof (hit: %s)" % [size_name, on_roof[0].name, _hit_name(hit)])
+		return
 	_check(not hit.is_empty() and hit["collider"] == roof, "%s: rooftop marker %s's floor-below ray finds the anchor's Roof (hit: %s)" % [size_name, on_roof[0].name, _hit_name(hit)])
 
 
 ## (x, z, radius) of a building's bounding circle from its Shell; radius -1 without a Shell.
 func _building_circle(b: Node) -> Vector3:
+	if b is Building:
+		var fp: PackedVector2Array = (b as Building).footprint()
+		if fp.is_empty():
+			return Vector3(0, 0, -1)
+		var lo: Vector2 = Vector2(INF, INF)
+		var hi: Vector2 = Vector2(-INF, -INF)
+		for p: Vector2 in fp:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		return Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, _bounding_radius(hi - lo))
 	var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
 	if shell == null:
 		return Vector3(0, 0, -1)
@@ -1095,6 +1157,213 @@ func _hit_name(hit: Dictionary) -> String:
 		return "nothing"
 	var c: Object = hit["collider"]
 	return String((c as Node).name) if c is Node else str(c)
+
+
+# --- Modelled buildings (docs/superpowers/specs/2026-11-18-small-arena-buildings-design.md) -----
+# An arena whose Buildings children are Building nodes (small, once converted; medium and large stay
+# CSG greybox) is checked here instead of by the Shell/Roof/Stairs recipe above.
+
+## The sky ceiling clears the tallest roof by this much (the old 12 m roof + 41 = 53 m small arena).
+const SKY_ABOVE_TALLEST: float = 41.0
+## Buildings that carry a roof exit: exactly two per modelled arena.
+const ROOF_ACCESS_COUNT: int = 2
+## A roof exit stands on the roof, within this of roof_height().
+const ROOF_EXIT_TOL: float = 0.5
+## Without roof_access, the end of the stair route is at least this far under the roof (no stair
+## route leads up). Mantle-reachable low roofs and awnings are allowed on purpose.
+const NO_ROOF_ROUTE_GAP: float = 1.0
+
+
+func _is_building_arena(arena: Node) -> bool:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return false
+	for c: Node in group.get_children():
+		if c is Building:
+			return true
+	return false
+
+
+## The contract for Building nodes under Buildings (roster entries {type, floors, roof_access}, in
+## child order): the roster; base at y = 0; footprint inside the Floor; footprints a street apart
+## (and, with a Streets node, off every road and sidewalk: _check_nothing_on_roads); the anchor the
+## tallest by roof_height(), near a TagSpots marker, with the rooftop marker on its roof; the sky
+## ceiling at least tallest + 41; exactly two roof_access buildings, each with its roof exit on
+## the roof and inside its footprint; and no stair route up to any other roof (the last stair
+## point under roof_height() - 1, no roof exit). Walking the routes is building_route_check's.
+func _check_building_contract(arena: Node, tag_spots: Array[Vector3], roster: Array[Dictionary], anchor_index: int, rooftop_group: String, expect_park: bool, size_name: String) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	var nodes: Array[Node] = []
+	for c: Node in group.get_children():
+		if c is Building:
+			nodes.append(c)
+	_check(nodes.size() == roster.size(), "%s: Buildings has %d Building children (%d)" % [size_name, roster.size(), nodes.size()])
+	var floor_disc: CSGCylinder3D = arena.get_node_or_null(^"Floor") as CSGCylinder3D
+	var tallest: float = -INF
+	var access: int = 0
+	for i: int in nodes.size():
+		var b: Building = nodes[i] as Building
+		var tag: String = "%s: %s" % [size_name, b.name]
+		if i < roster.size():
+			_check(b.building_type == StringName(roster[i]["type"]), "%s is a %s (%s)" % [tag, roster[i]["type"], b.building_type])
+			_check(b.floors == int(roster[i]["floors"]), "%s has %d floors (%d)" % [tag, int(roster[i]["floors"]), b.floors])
+			_check(b.roof_access == bool(roster[i]["roof_access"]), "%s roof_access == %s (%s)" % [tag, roster[i]["roof_access"], b.roof_access])
+		_check(absf(b.global_position.y) <= HEIGHT_TOL, "%s stands on y=0 (%.2f)" % [tag, b.global_position.y])
+		var fp: PackedVector2Array = b.footprint()
+		_check(fp.size() >= 3, "%s has a footprint (%d points)" % [tag, fp.size()])
+		if floor_disc != null:
+			var centre: Vector2 = _xz(floor_disc.global_position)
+			var far: float = 0.0
+			for p: Vector2 in fp:
+				far = maxf(far, p.distance_to(centre))
+			_check(far <= floor_disc.radius, "%s footprint stays inside the Floor (%.1f <= %.1f)" % [tag, far, floor_disc.radius])
+		var roof_y: float = b.roof_height()
+		tallest = maxf(tallest, roof_y)
+		var exit: Vector3 = b.roof_exit()
+		_check(b.roof_access == (exit != Vector3.INF), "%s: roof_access == (roof_exit() != INF) (%s)" % [tag, b.roof_access])
+		if b.roof_access:
+			access += 1
+			_check(exit != Vector3.INF and absf(exit.y - roof_y) <= ROOF_EXIT_TOL and Geometry2D.is_point_in_polygon(_xz(exit), fp), "%s: the roof exit stands on the roof inside the footprint (%s, roof %.2f)" % [tag, exit, roof_y])
+		else:
+			var route: PackedVector3Array = b.stair_route()
+			_check(not route.is_empty() and route[route.size() - 1].y < roof_y - NO_ROOF_ROUTE_GAP, "%s: no stair route up to its roof (last point %s, roof %.2f)" % [tag, route[route.size() - 1] if not route.is_empty() else "none", roof_y])
+	_check(access == ROOF_ACCESS_COUNT, "%s: exactly %d buildings have roof_access (%d)" % [size_name, ROOF_ACCESS_COUNT, access])
+	_check_buildings_dont_overlap(arena, size_name)
+	if expect_park and arena.get_node_or_null(^"Streets") == null:
+		_check_park(arena, size_name)
+	var in_range: bool = anchor_index >= 0 and anchor_index < nodes.size()
+	_check(in_range, "%s: anchor_index %d names a roster building" % [size_name, anchor_index])
+	if not in_range:
+		return
+	var anchor: Building = nodes[anchor_index] as Building
+	for i: int in nodes.size():
+		if i != anchor_index:
+			var other: float = (nodes[i] as Building).roof_height()
+			_check(anchor.roof_height() > other + HEIGHT_TOL, "%s: anchor %s (roof %.1f m) is taller than %s (%.1f m)" % [size_name, anchor.name, anchor.roof_height(), nodes[i].name, other])
+	_check_anchor_near_tagspot(nodes, anchor_index, tag_spots, size_name)
+	_check_rooftop_marker(arena, rooftop_group, anchor, size_name)
+	_check_rooftop_launch(arena, nodes, anchor, size_name)
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var up: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, 1, 0), Vector3(0, SKY_MAX_HEIGHT * 2.0, 0), Motor.L_SKY))
+	var ceiling: float = (up["position"] as Vector3).y if not up.is_empty() else -INF
+	_check(ceiling >= tallest + SKY_ABOVE_TALLEST - 0.01, "%s: the sky ceiling (%.1f) is at least the tallest roof + %.0f (%.1f)" % [size_name, ceiling, SKY_ABOVE_TALLEST, tallest + SKY_ABOVE_TALLEST])
+
+
+# --- Self-test: the contract on a test-only arena of test_block instances -------------------------
+
+const TEST_BLOCK: String = "res://props/buildings/test_block.tscn"
+const SELFTEST_ROSTER: Array[Dictionary] = [
+	{"type": &"test_block", "floors": 2, "roof_access": true},  # anchor, scaled 1.5 (roof 12 m)
+	{"type": &"test_block", "floors": 2, "roof_access": true},
+	{"type": &"test_block", "floors": 2, "roof_access": false},
+	{"type": &"test_block", "floors": 2, "roof_access": false},
+]
+## Ways to break the arena, each of which the contract has to catch.
+const SELFTEST_BREAKS: Array[String] = [
+	"overlap", "three_roof_access", "stair_route_to_a_roof", "roof_exit_without_access", "anchor_not_tallest", "outside_floor",
+	"off_the_ground", "low_sky", "roster_mismatch", "marker_off_the_roof",
+]
+
+
+## A Floor, Buildings (the roster's four test blocks; the third and fourth lose their RoofAccess
+## marker), a TagSpots with a ground and a rooftop marker, and an L_SKY ceiling; `broken` changes
+## one thing.
+func _selftest_arena(broken: String) -> Node3D:
+	var arena: Node3D = Node3D.new()
+	var floor_cyl: CSGCylinder3D = CSGCylinder3D.new()
+	floor_cyl.name = "Floor"
+	floor_cyl.radius = 39.0
+	floor_cyl.height = 1.0
+	floor_cyl.position = Vector3(0, -0.5, 0)
+	arena.add_child(floor_cyl)
+	var group: Node3D = Node3D.new()
+	group.name = "Buildings"
+	arena.add_child(group)
+	var spots: Array[Vector3] = [Vector3(-16, 0, 0), Vector3(10, 0, 0), Vector3(-16, 0, 20), Vector3(10, 0, 18)]
+	var scene: PackedScene = load(TEST_BLOCK) as PackedScene
+	for i: int in spots.size():
+		var b: Building = scene.instantiate() as Building
+		b.name = "Building%d" % (i + 1)
+		b.position = spots[i]
+		b.roof_access = SELFTEST_ROSTER[i]["roof_access"]
+		group.add_child(b)
+		if not b.roof_access and not (broken == "roof_exit_without_access" and i == 2):
+			var marker: Node = b.find_child("RoofAccess", true, false)
+			marker.get_parent().remove_child(marker)
+			marker.free()
+	var anchor: Building = group.get_node(^"Building1") as Building
+	anchor.scale = Vector3.ONE * 1.5
+	match broken:
+		"overlap":
+			(group.get_node(^"Building2") as Building).position = Vector3(-6, 0, 0)
+		"stair_route_to_a_roof":
+			var top: Node3D = group.get_node(^"Building3").find_child("Stair4", true, false) as Node3D
+			top.global_position.y = 8.0
+		"three_roof_access":
+			(group.get_node(^"Building3") as Building).roof_access = true
+		"anchor_not_tallest":
+			anchor.scale = Vector3.ONE
+		"outside_floor":
+			(group.get_node(^"Building4") as Building).position = Vector3(10, 0, 50)
+		"off_the_ground":
+			(group.get_node(^"Building2") as Building).position.y = 1.0
+		"roster_mismatch":
+			(group.get_node(^"Building4") as Building).floors = 3
+	var markers: Node3D = Node3D.new()
+	markers.name = "TagSpots"
+	arena.add_child(markers)
+	var ground: Marker3D = Marker3D.new()
+	ground.name = "Ground"
+	ground.position = Vector3(-3, STREET_Y, 0)
+	markers.add_child(ground)
+	var roof_marker: Marker3D = Marker3D.new()
+	roof_marker.name = "Roof"
+	roof_marker.position = Vector3(-16, 12.0 + ROOF_MARKER_ABOVE, 0) if broken != "marker_off_the_roof" else Vector3(-16, 12.0 + ROOF_MARKER_ABOVE, 14.0)
+	markers.add_child(roof_marker)
+	var sky: StaticBody3D = StaticBody3D.new()
+	sky.name = "Sky"
+	sky.collision_layer = Motor.L_SKY
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(200, 1, 200)
+	cs.shape = box
+	sky.add_child(cs)
+	sky.position = Vector3(0, 12.0 + SKY_ABOVE_TALLEST + (-6.0 if broken == "low_sky" else 0.5), 0)
+	arena.add_child(sky)
+	return arena
+
+
+func _selftest_run(arena: Node3D) -> void:
+	var spots: Array[Vector3] = []
+	for m: Node in arena.get_node(^"TagSpots").get_children():
+		spots.append((m as Marker3D).global_position)
+	_check_building_contract(arena, spots, SELFTEST_ROSTER.duplicate(), 0, "TagSpots", false, "selftest")
+
+
+## The contract passes on the intact test arena and catches every way of breaking it.
+func _selftest_building_contract() -> void:
+	var good: Node3D = _selftest_arena("")
+	add_child(good)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(_is_building_arena(good), "selftest: a Buildings of Building nodes takes the contract path")
+	_selftest_run(good)
+	good.queue_free()
+	await get_tree().physics_frame
+	for broken: String in SELFTEST_BREAKS:
+		var arena: Node3D = _selftest_arena(broken)
+		add_child(arena)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var before: int = _failed
+		_quiet = true
+		_selftest_run(arena)
+		_quiet = false
+		var found: int = _failed - before
+		_failed = before
+		_check(found > 0, "selftest: the contract catches '%s' (%d violations)" % [broken, found])
+		arena.queue_free()
+		await get_tree().physics_frame
 
 
 # --- City streets (docs/superpowers/plans/2026-11-15-city-streets.md) ---------------------------
@@ -1166,9 +1435,9 @@ func _check_nothing_on_roads(arena: Node, streets: CityStreets, size_name: Strin
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group != null:
 		for b: Node in group.get_children():
-			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
-			if shell != null:
-				pieces.append({"name": "Buildings/%s" % b.name, "poly": _footprint_corners(shell)})
+			var fp: PackedVector2Array = _building_poly(b)
+			if not fp.is_empty():
+				pieces.append({"name": "Buildings/%s" % b.name, "poly": fp})
 	var rim: Node = arena.get_node_or_null(^"Rim")
 	if rim != null:
 		for p: Node in rim.get_children():
@@ -1406,10 +1675,9 @@ func _check_buildings_on_blocks(arena: Node, streets: CityStreets, floor_radius:
 	for b: Rect2 in streets.block_rects():
 		blocks.append(_outer_block(b, streets.spec.street_radius, floor_radius))
 	for b: Node in group.get_children():
-		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
-		if not String(b.name).begins_with("Building") or shell == null:
+		var poly: PackedVector2Array = _building_poly(b)
+		if not (String(b.name).begins_with("Building") or b is Building) or poly.is_empty():
 			continue
-		var poly: PackedVector2Array = _footprint_corners(shell)
 		var home: int = -1
 		for i: int in blocks.size():
 			if _poly_in_rect(poly, blocks[i]):
@@ -1465,10 +1733,9 @@ func _check_park_block(arena: Node, streets: CityStreets, floor_radius: float, s
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group != null:
 		for b: Node in group.get_children():
-			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
-			if shell == null:
+			var fp: PackedVector2Array = _building_poly(b)
+			if fp.is_empty():
 				continue
-			var fp: PackedVector2Array = _footprint_corners(shell)
 			_check(_overlap_area(fp, _rect_corners(block)) <= OVERLAP_EPS, "%s: the park block holds no building (%s)" % [size_name, b.name])
 			var gap: float = _rect_gap(poly, fp)
 			_check(gap >= MIN_STREET_GAP, "%s: Park/Lawn and %s leave a street between them (gap %.2f m >= %.1f)" % [size_name, b.name, gap, MIN_STREET_GAP])
@@ -1504,9 +1771,9 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group != null:
 		for b: Node in group.get_children():
-			var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
-			if shell != null:
-				polys.append(_footprint_corners(shell))
+			var fp: PackedVector2Array = _building_poly(b)
+			if not fp.is_empty():
+				polys.append(fp)
 	var lawn: CSGBox3D = arena.get_node_or_null(^"Park/Lawn") as CSGBox3D
 	if lawn != null:
 		polys.append(_footprint_corners(lawn))
