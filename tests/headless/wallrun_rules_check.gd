@@ -1,0 +1,134 @@
+extends MoveTestBase
+## Wall runs only start off a wall at your side, and never off small objects.
+## A flat floor, a tall flat wall, and the street props in a row. Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/wallrun_rules_check.tscn
+## (a) Side rule: airborne beside the wall, moving along it at wall-run speed with the move keys
+##     pointed along the wall, facing in various directions: a run starts with the wall at your side
+##     or up to wallrun_side_max_deg off it, never with it in front of or behind you.
+## (b) Small objects: the same side-on run past each small street prop never starts a run (the
+##     props under 3 m tall or 2 m wide carry the no-wallrun flag); the billboard and welcome sign
+##     (tall, wide) still start one.
+
+const WALL_FACE_X: float = -10.0  ## the wall's face; its normal is +X
+const START_SPEED: float = 8.0
+const TICKS: int = 40
+## [prop, expect a run]
+const PROPS: Array[Array] = [
+	["planter", false], ["fountain", false], ["car_a", false], ["car_b", false], ["car_c", false],
+	["bus_stop", false], ["street_lamp", false], ["traffic_signal", false], ["bench", false],
+	["tree", false], ["rock", false], ["news_box", false],
+	["billboard", true], ["welcome_sign", true],
+]
+const PROP_ROW_X: float = 20.0
+const PROP_SPACING: float = 18.0
+
+
+func _ready() -> void:
+	get_tree().create_timer(120.0).timeout.connect(func() -> void:
+		print("TEST FAIL: timed out")
+		get_tree().quit(1))
+	var ground: CSGBox3D = _box("Ground", Vector3(0, -0.5, 0), Vector3(400, 1, 400), Motor.L_SOLID)
+	add_child(ground)
+	add_child(_box("Wall", Vector3(WALL_FACE_X - 0.5, 15, 0), Vector3(1, 30, 80), Motor.L_WALL))
+	var props: Array[Node3D] = []
+	for i: int in PROPS.size():
+		var scene: PackedScene = load("res://props/street/%s.tscn" % PROPS[i][0]) as PackedScene
+		var n: Node3D = scene.instantiate() as Node3D
+		n.position = Vector3(PROP_ROW_X, 0, -120.0 + float(i) * PROP_SPACING)
+		add_child(n)
+		props.append(n)
+	_p = PLAYER_SCENE.instantiate() as Player
+	add_child(_p)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await _side_rule()
+	for i: int in PROPS.size():
+		await _prop_run(props[i], PROPS[i][0], PROPS[i][1])
+	_finish()
+
+
+func _box(n: String, pos: Vector3, size: Vector3, layer: int) -> CSGBox3D:
+	var b: CSGBox3D = CSGBox3D.new()
+	b.name = n
+	b.size = size
+	b.position = pos
+	b.use_collision = true
+	b.collision_layer = layer
+	return b
+
+
+# --- (a) side rule -------------------------------------------------------------------------------
+
+func _side_rule() -> void:
+	var max_deg: float = _p.motor.tuning.wallrun_side_max_deg
+	# Angle of your facing away from "along the wall" (+Z), turned toward the wall (-X) for positive.
+	var cases: Array[Array] = [
+		["wall at your side (facing along it)", 0.0, true],
+		["wall 30 deg off your side, ahead of you", 30.0, true],
+		["wall 30 deg off your side, behind you", -30.0, true],
+		["wall %.0f deg off your side (just inside)" % (max_deg - 3.0), max_deg - 3.0, true],
+		["wall %.0f deg off your side (just outside)" % (max_deg + 3.0), max_deg + 3.0, false],
+		["wall 60 deg off your side", 60.0, false],
+		["wall straight in front of you", 90.0, false],
+		["wall straight behind you", -90.0, false],
+		["wall behind you at 120 deg", -120.0, false],
+	]
+	for c: Array in cases:
+		var a: float = deg_to_rad(c[1])
+		var facing: Vector3 = Vector3(-sin(a), 0, cos(a))  # +Z turned toward -X by a
+		var ran: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, -30.0), Vector3.BACK, facing)
+		_check(ran == c[2], "(a) %s: %s" % [c[0], "run starts" if c[2] else "no run"])
+
+
+# --- (b) small objects ---------------------------------------------------------------------------
+
+func _prop_run(prop: Node3D, prop_name: String, expect: bool) -> void:
+	var bodies: Array[Node] = prop.find_children("*", "StaticBody3D", true, false)
+	_check(bodies.size() == 1, "(b) %s has one collision body" % prop_name)
+	if bodies.is_empty():
+		return
+	var body: StaticBody3D = bodies[0] as StaticBody3D
+	_check(body.has_meta("no_wallrun") != expect, "(b) %s %s the no-wallrun flag" % [prop_name, "lacks" if expect else "carries"])
+	var box: AABB = _world_aabb(body)
+	# Run along its longer horizontal side, beside the face across its shorter one.
+	var along_x: bool = box.size.x >= box.size.z
+	var dir: Vector3 = Vector3.RIGHT if along_x else Vector3.BACK
+	var start: Vector3
+	var mid_h: float = box.position.y + box.size.y * 0.5
+	var h: float = clampf(mid_h - 1.0, 0.3, 4.0)
+	if along_x:
+		start = Vector3(box.position.x - 2.5, h, box.position.z - 0.6)
+	else:
+		start = Vector3(box.position.x + box.size.x + 0.6, h, box.position.z - 2.5)
+	var ran: bool = await _run_along(start, dir, dir)
+	_check(ran == expect, "(b) %s (%.1f x %.1f x %.1f m): %s" % [prop_name, box.size.x, box.size.y, box.size.z, "run starts" if expect else "no run"])
+
+
+func _world_aabb(body: StaticBody3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	for c: Node in body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		var bb: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
+
+
+# --- helpers -------------------------------------------------------------------------------------
+
+## Airborne at `start`, moving along `dir` at wall-run speed with the move keys pointed along
+## `dir`, facing `facing`. True if a wall run starts within TICKS.
+func _run_along(start: Vector3, dir: Vector3, facing: Vector3) -> bool:
+	var yaw: float = atan2(-facing.x, -facing.z)
+	await _place(start, dir * START_SPEED + Vector3(0, 2, 0), yaw)
+	var b: Basis = Basis(Vector3.UP, yaw)
+	var move: Vector2 = Vector2(dir.dot(b.x), dir.dot(b.z))
+	for i: int in TICKS:
+		_set_input(move, yaw)
+		await _step()
+		if _p.motor.wallrunning:
+			return true
+	return false

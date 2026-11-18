@@ -482,7 +482,10 @@ func _try_start_wallrun() -> void:
 		var hugging: bool = contact_wall and contact_wall_normal.dot(n_flat) > 0.9
 		var along: float = hvel.normalized().dot(n)
 		var same_wall: bool = last_wall_normal != Vector3.ZERO and n_flat.dot(last_wall_normal) > 0.9
-		if (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall:
+		# The wall must be at your side: its normal within wallrun_side_max_deg of your left/right.
+		var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+		var beside: bool = absf(facing.dot(n_flat)) <= sin(deg_to_rad(tuning.wallrun_side_max_deg)) + 0.0001
+		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat):
 			wallrunning = true
 			wall_normal = n_flat
 			# As if the wall had run straight long enough for any turn under the per-step cap: a run

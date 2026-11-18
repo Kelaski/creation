@@ -33,6 +33,26 @@ func side_wall(right: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+## Meta set (at import) on the collision body of objects too small to wall-run on: fountains,
+## planters, cars, bus stops, lamp posts, benches...
+const NO_WALLRUN_META: StringName = &"no_wallrun"
+
+
+## The wall with normal n beside you can carry a wall run: none of what you'd run on (rays into it
+## at shin, waist and head height) is a small object flagged no-wallrun.
+func wall_runnable(n: Vector3) -> bool:
+	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
+	for h: float in [0.3, 1.0, 1.6]:
+		var from: Vector3 = _body.global_position + Vector3(0, h, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID, [_body.get_rid()])
+		var r: Dictionary = _space().intersect_ray(q)
+		if not r.is_empty():
+			var c: Object = r.collider
+			if c != null and c.has_meta(NO_WALLRUN_META):
+				return false
+	return true
+
+
 ## How high (above your feet) the top of a ledge just ahead in dir is, if you can mantle onto it
 ## (a flat top mantle_min..max_h up, with room to stand), or -1. It looks inside the wall's
 ## thickness and just past it, and takes the highest top with room.

@@ -70,6 +70,9 @@ extends Resource
 @export var wallrun_speed: float = 10.5  ## and speeds you up towards this
 @export var wallrun_accel: float = 4.0
 @export var wallrun_lift: float = 1.4  ## a little upward pop when a run starts
+## A run only starts off a wall at your side: its normal may be at most this far off your left or
+## right (your facing), so a wall in front of you or behind you never starts one.
+@export_range(0.0, 90.0, 0.5) var wallrun_side_max_deg: float = 45.0
 ## A run turns with a curving wall (the arena border) when the wall beside you is within this
 ## angle of the one you're running on; a sharper turn (a corner, a bend) ends the run instead.
 ## The border's facets turn 3.75 degrees (96 segments, every radius): 8 leaves margin.

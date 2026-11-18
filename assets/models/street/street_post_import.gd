@@ -1,10 +1,15 @@
 @tool
 extends EditorScenePostImport
 ## Street props: the importer-generated StaticBody3D (from the -col / -convcol meshes) goes on
-## Motor.L_WALL ("walls and furniture") and collides with nothing (mask 0).
+## Motor.L_WALL ("walls and furniture") and collides with nothing (mask 0). A prop whose collision
+## is under WALLRUN_MIN_HEIGHT tall or WALLRUN_MIN_WIDTH wide (fountain, planter, cars, bus stop,
+## lamp posts, benches...) is flagged no-wallrun: wall runs never start off it.
 
 ## Preloaded rather than the global class name: a fresh clone can import before the class cache exists.
 const MOTOR: Script = preload("res://player/motor/motor.gd")
+const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
+const WALLRUN_MIN_HEIGHT: float = 3.0
+const WALLRUN_MIN_WIDTH: float = 2.0
 
 
 func _post_import(scene: Node) -> Object:
@@ -18,5 +23,22 @@ func _fix(n: Node) -> void:
 		body.collision_layer = MOTOR.L_WALL
 		body.collision_mask = 0
 		body.name = "Collision"
+		var box: AABB = _shape_aabb(body)
+		if box.size.y < WALLRUN_MIN_HEIGHT or maxf(box.size.x, box.size.z) < WALLRUN_MIN_WIDTH:
+			body.set_meta(NO_WALLRUN_META, true)
 	for c: Node in n.get_children():
 		_fix(c)
+
+
+## The body's collision shapes' bounds, in the body's parent space.
+func _shape_aabb(body: StaticBody3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	for c: Node in body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		var bb: AABB = body.transform * cs.transform * cs.shape.get_debug_mesh().get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
