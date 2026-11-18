@@ -1,0 +1,45 @@
+[gd_scene format=3 uid="uid://cxsu82x4udqr1"]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_0xrpt"]
+[ext_resource type="PackedScene" uid="uid://uc23g5uwyftf" path="res://assets/models/buildings/house_north.glb" id="2_1euxd"]
+[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_xhd1m"]
+
+[node name="house_north" type="Node3D" unique_id=737575490]
+script = ExtResource("1_0xrpt")
+building_type = &"house_north"
+sign_text = "THE STINKERSONS"
+sign_color = Color(0.41960785, 0.2901961, 0.16470589, 1)
+text_color = Color(0.9529412, 0.9019608, 0.78431374, 1)
+
+[node name="Model" parent="." unique_id=1379967059 instance=ExtResource("2_1euxd")]
+
+[node name="Furniture" type="Node3D" parent="." unique_id=2041992240]
+
+[node name="Sofa" type="Node3D" parent="Furniture" unique_id=1923113840]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -3.8)
+script = ExtResource("3_xhd1m")
+size = Vector3(2, 0.9, 0.9)
+
+[node name="Fridge" type="Node3D" parent="Furniture" unique_id=1391018051]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0, -3)
+script = ExtResource("3_xhd1m")
+size = Vector3(0.8, 1.8, 0.7)
+
+[node name="Wardrobe" type="Node3D" parent="Furniture" unique_id=587822840]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 4, -4.3)
+script = ExtResource("3_xhd1m")
+size = Vector3(1.6, 2, 0.6)
+
+[node name="Bed" type="Node3D" parent="Furniture" unique_id=183098789]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 4, -3.5)
+script = ExtResource("3_xhd1m")
+size = Vector3(1.6, 0.6, 2)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+
+[node name="Table" type="Node3D" parent="Furniture" unique_id=1956957061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3, 0, -3.5)
+script = ExtResource("3_xhd1m")
+size = Vector3(1.2, 0.75, 0.8)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)

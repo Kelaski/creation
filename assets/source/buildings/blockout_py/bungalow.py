@@ -1,0 +1,31 @@
+exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+start((22.5, 0.0, -20.0))
+T = 0.3
+EAVE = 4.0
+wall_x("WallN", -15.0 - T, -15.0, 18.0, 27.0, 0.0, EAVE, [(21.0, 22.4, 0.0, 2.3), (24.0, 25.4, 1.0, 2.4)], mkey="wall4")
+boards_x(-15.0, 19.0, 20.4, 1.0, 2.4, 1)
+wall_z("WallW", 18.0, 18.0 + T, -25.0, -15.0, 0.0, EAVE, [(-20.0, -18.6, 1.0, 2.4)], mkey="wall4")
+boards_z(18.0, -23.5, -22.1, 1.0, 2.4, -1)
+wall_z("WallE", 27.0 - T, 27.0, -25.0, -15.0, 0.0, EAVE, mkey="wall4")
+boards_z(27.0, -19.0, -17.6, 1.0, 2.4, 1)
+boards_z(27.0, -23.0, -21.6, 1.0, 2.4, 1)
+# Back (south) wall blown out.
+wall_x("WallS", -25.0, -25.0 + T, 18.0, 27.0, 0.0, EAVE, [(23.0, 26.0, 0.0, 2.8), (23.6, 25.4, 2.8, 3.3)], mkey="wall4")
+# Gable ends north and south; roof ridge along z at x 22.5 (25 deg).
+for (z0, z1) in ((-15.0 - T, -15.0), (-25.0, -25.0 + T)):
+    hull("WallGable", [(x, y, z) for z in (z0, z1) for (x, y) in ((18.0, EAVE - 0.1), (27.0, EAVE - 0.1), (22.5, 5.95))], "wall4")
+k = 0.4663
+for (xa, xb, nm) in ((17.7, 22.5, "RoofW"), (22.5, 27.3, "RoofE")):
+    pts = []
+    for z in (-25.3, -14.7):
+        for x in (xa, xb):
+            top = 6.2 - abs(x - 22.5) * k
+            pts += [(x, top, z), (x, top - 0.25, z)]
+    hull(nm, pts, "roof")
+# Partitions: living room north; bedroom (west) and kitchen (east) south.
+wall_x("WallPart", -20.8, -20.5, 18.0 + T, 27.0 - T, 0.0, EAVE, [(19.5, 20.7, 0.0, 2.2), (23.5, 24.7, 0.0, 2.2)], mkey="inner")
+wall_z("WallPart", 22.0, 22.3, -25.0 + T, -20.8, 0.0, EAVE, [(-23.5, -22.5, 0.0, 2.2)], mkey="inner")
+empty("Stair0", (21.7, 0.0, -14.5))
+empty("Stair1", (21.7, 0.0, -16.5))
+empty("Sign", (23.5, 3.2, -14.95), 180.0)
+finish("bungalow")

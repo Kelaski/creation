@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://dcstrbxkoytp4"]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bkvck"]
+[ext_resource type="PackedScene" uid="uid://21stvon0vxlt" path="res://assets/models/buildings/library.glb" id="2_7y4oi"]
+[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_ym6x7"]
+
+[node name="library" type="Node3D" unique_id=145161856]
+script = ExtResource("1_bkvck")
+building_type = &"library"
+sign_text = "POOPVILLE PUBLIC LIBRARY – SHHH!"
+sign_color = Color(0.2901961, 0.22745098, 0.41960785, 1)
+text_color = Color(0.9647059, 0.9372549, 0.8509804, 1)
+roof_access = true
+
+[node name="Model" parent="." unique_id=1515824004 instance=ExtResource("2_7y4oi")]
+
+[node name="Furniture" type="Node3D" parent="." unique_id=1295733215]
+
+[node name="BookStacks1" type="Node3D" parent="Furniture" unique_id=1034283769]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, 1)
+script = ExtResource("3_ym6x7")
+size = Vector3(3, 1.8, 0.6)
+
+[node name="BookStacks2" type="Node3D" parent="Furniture" unique_id=251429482]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -2)
+script = ExtResource("3_ym6x7")
+size = Vector3(3, 1.8, 0.6)
+
+[node name="BookStacks3" type="Node3D" parent="Furniture" unique_id=1273748360]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -5)
+script = ExtResource("3_ym6x7")
+size = Vector3(3, 1.8, 0.6)
+
+[node name="BookStacksB1" type="Node3D" parent="Furniture" unique_id=979928960]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 4, -1)
+script = ExtResource("3_ym6x7")
+size = Vector3(3, 1.8, 0.6)
+
+[node name="BookStacksB2" type="Node3D" parent="Furniture" unique_id=323020192]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 4, -4)
+script = ExtResource("3_ym6x7")
+size = Vector3(3, 1.8, 0.6)
+
+[node name="BookStacksB3" type="Node3D" parent="Furniture" unique_id=704147617]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 4, -5.8)
+script = ExtResource("3_ym6x7")
+size = Vector3(3, 1.8, 0.6)
+
+[node name="Desk" type="Node3D" parent="Furniture" unique_id=1924962084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 4.5)
+script = ExtResource("3_ym6x7")
+size = Vector3(1.6, 0.8, 0.8)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+
+[node name="ReadingTable" type="Node3D" parent="Furniture" unique_id=2041881000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -4.5)
+script = ExtResource("3_ym6x7")
+size = Vector3(2, 0.75, 1)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)

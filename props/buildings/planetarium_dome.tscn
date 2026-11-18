@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://cpduts0dshku"]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_07qhr"]
+[ext_resource type="PackedScene" uid="uid://dmnolcsojmtny" path="res://assets/models/buildings/planetarium_dome.glb" id="2_3jf2c"]
+
+[node name="planetarium_dome" type="Node3D" unique_id=269653771]
+script = ExtResource("1_07qhr")
+building_type = &"planetarium_dome"
+sign_text = "POOPVILLE PLANETARIUM"
+sign_color = Color(0.13725491, 0.22352941, 0.35686275, 1)
+text_color = Color(0.9098039, 0.9411765, 1, 1)
+floors = 0
+
+[node name="Model" parent="." unique_id=2133857928 instance=ExtResource("2_3jf2c")]

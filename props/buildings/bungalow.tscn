@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://d4i6m4wvtwc48"]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_3p37m"]
+[ext_resource type="PackedScene" uid="uid://dig6pc5aiqvvn" path="res://assets/models/buildings/bungalow.glb" id="2_0qnuo"]
+[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_w8dry"]
+
+[node name="bungalow" type="Node3D" unique_id=917158478]
+script = ExtResource("1_3p37m")
+building_type = &"bungalow"
+sign_text = "FOR SALE – CHEAP!"
+sign_color = Color(0.6901961, 0.16470589, 0.16470589, 1)
+text_color = Color(1, 1, 1, 1)
+floors = 1
+
+[node name="Model" parent="." unique_id=924866600 instance=ExtResource("2_0qnuo")]
+
+[node name="Furniture" type="Node3D" parent="." unique_id=215186580]
+
+[node name="Sofa" type="Node3D" parent="Furniture" unique_id=890453985]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 2)
+script = ExtResource("3_w8dry")
+size = Vector3(2, 0.9, 0.9)
+
+[node name="KitchenCounter" type="Node3D" parent="Furniture" unique_id=1954955906]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.7, 0, -2.3)
+script = ExtResource("3_w8dry")
+size = Vector3(0.7, 0.95, 2.6)
+
+[node name="Bed" type="Node3D" parent="Furniture" unique_id=1330979403]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, -3)
+script = ExtResource("3_w8dry")
+size = Vector3(1.6, 0.6, 2)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+
+[node name="Table" type="Node3D" parent="Furniture" unique_id=1707881144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7, 0, 1.5)
+script = ExtResource("3_w8dry")
+size = Vector3(1.2, 0.75, 0.8)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)

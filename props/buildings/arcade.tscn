@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://cqq45va0wxkg6"]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_ggymn"]
+[ext_resource type="PackedScene" uid="uid://0yh2qae4rb7v" path="res://assets/models/buildings/arcade.glb" id="2_arw3d"]
+[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_ws4vj"]
+
+[node name="arcade" type="Node3D" unique_id=684483939]
+script = ExtResource("1_ggymn")
+building_type = &"arcade"
+sign_text = "FARTCADE"
+sign_color = Color(0.7607843, 0.2, 0.56078434, 1)
+text_color = Color(1, 0.9490196, 0.47843137, 1)
+
+[node name="Model" parent="." unique_id=597557728 instance=ExtResource("2_arw3d")]
+
+[node name="Furniture" type="Node3D" parent="." unique_id=688752564]
+
+[node name="CabinetRow1" type="Node3D" parent="Furniture" unique_id=41582950]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -2)
+script = ExtResource("3_ws4vj")
+size = Vector3(0.8, 1.9, 4)
+
+[node name="CabinetRow2" type="Node3D" parent="Furniture" unique_id=727133974]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0, -2)
+script = ExtResource("3_ws4vj")
+size = Vector3(0.8, 1.9, 4)
+
+[node name="PrizeCounter" type="Node3D" parent="Furniture" unique_id=1283875028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 3)
+script = ExtResource("3_ws4vj")
+size = Vector3(0.8, 1.1, 3)
+
+[node name="CabinetsBalconyN" type="Node3D" parent="Furniture" unique_id=523996368]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 4, 5.9)
+script = ExtResource("3_ws4vj")
+size = Vector3(4, 1.9, 0.8)
+
+[node name="CabinetsBalconyE" type="Node3D" parent="Furniture" unique_id=546869490]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.1, 4, 0)
+script = ExtResource("3_ws4vj")
+size = Vector3(0.8, 1.9, 3)
+
+[node name="Stools" type="Node3D" parent="Furniture" unique_id=2035346497]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
+script = ExtResource("3_ws4vj")
+size = Vector3(1.2, 0.7, 2)
+solid = false
+color = Color(0.72156864, 0.6117647, 0.45490196, 1)

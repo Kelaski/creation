@@ -1,0 +1,81 @@
+exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+start((9.0, 0.0, 10.0))
+T = 0.3
+# ---------------- Classroom wing: x -1..19, z 0..10, 3 floors (4/8), roof 12 ----------------
+TOP = 12.6  # parapet 0.6 over the roof
+# South wall (street, boarded) with the main door at the stairwell.
+wall_x("WallS", 0.0, T, -1.0, 19.0, 0.0, TOP, [(-0.5, 1.1, 0.0, 2.4)])
+for f in range(3):
+    for xc in (6.1, 11.2, 16.3):
+        boards_x(0.0, xc - 0.8, xc + 0.8, 4 * f + 1.0, 4 * f + 2.4, -1)
+# North wall: yard side (x < 9) broken windows open; gym side (x > 9) a door, an overlook, and
+# floor-3 windows out onto the gym roof.
+north_open = [(5.0, 6.5, 0.0, 2.4), (12.0, 13.5, 0.0, 2.4)]
+for f in range(3):
+    y = 4 * f
+    for (a, b) in ((0.6, 2.0), (3.6, 4.7), (6.8, 8.3)):
+        if f == 0 and a == 3.6:
+            continue
+        north_open.append((a, b, y + 1.0, y + 2.4))
+north_open.append((14.0, 15.5, 5.0, 6.4))  # floor 2 overlook into the gym hall
+north_open.append((10.5, 12.0, 8.6, 10.4))  # floor 3 -> gym roof
+north_open.append((15.0, 16.5, 8.6, 10.4))
+wall_x("WallN", 10.0 - T, 10.0, -1.0, 19.0, 0.0, TOP, north_open)
+# West wall (street, boarded) with a side door into the corridor end.
+wall_z("WallW", -1.0, -1.0 + T, 0.0, 10.0, 0.0, TOP, [(7.6, 9.2, 0.0, 2.4)])
+for f in range(3):
+    boards_z(-1.0, 3.8, 5.4, 4 * f + 1.0, 4 * f + 2.4, -1)
+# East wall (boarded).
+wall_z("WallE", 19.0 - T, 19.0, 0.0, 10.0, 0.0, TOP)
+for f in range(3):
+    boards_z(19.0, 3.5, 5.0, 4 * f + 1.0, 4 * f + 2.4, 1)
+# Slabs. Stairwell lanes: A x -0.7..1.3 (flights 1 and 3, north), B x 1.3..3.3 (flight 2, south).
+LA = (-0.7, 1.3)
+LB = (1.3, 3.3)
+S0, S1 = 2.3, 7.3  # flight run along z
+slab("Floor2", -0.7, 18.7, 0.3, 9.7, 4.0, [(LA[0], LA[1], S0, S1)])
+slab("Floor3", -0.7, 18.7, 0.3, 9.7, 8.0, [(LB[0], LB[1], S0, S1), (14.6, 17.8, 1.2, 5.6)])
+slab("Roof", -0.7, 18.7, 0.3, 9.7, 12.0, [(LA[0], LA[1], S0, S1)], mkey="roof")
+ramp("FloorStairs1", "z", LA[0], LA[1], S0, S1, 0.0, 4.0)
+ramp("FloorStairs2", "z", LB[0], LB[1], S1, S0, 4.0, 8.0)
+ramp("FloorStairs3", "z", LA[0], LA[1], S0, S1, 8.0, 12.0)
+# Balustrades between each flight and the open stairwell beside it.
+box("WallRail", 1.25, 1.35, 4.0, 5.0, S0, S1, "inner")
+box("WallRail", 1.25, 1.35, 8.0, 9.0, S0, S1, "inner")
+box("WallRail", 1.25, 1.35, 12.0, 13.0, S0, S1, "inner")
+# Interior walls per floor: stairwell east wall, corridor wall with classroom doors, partitions.
+for f in range(3):
+    y0, y1 = 4 * f, 4 * f + 3.7
+    wall_z("WallStair", 3.3, 3.6, 0.3, 7.0, y0, y1, mkey="inner")
+    wall_x("WallCorridor", 7.0, 7.3, 3.3, 18.7, y0, y1,
+           [(5.5, 6.7, y0, y0 + 2.2), (10.6, 11.8, y0, y0 + 2.2), (15.6, 16.8, y0, y0 + 2.2)], mkey="inner")
+    wall_z("WallClass", 8.6, 8.9, 0.3, 7.0, y0, y1, mkey="inner")
+    wall_z("WallClass", 13.6, 13.9, 0.3, 7.0, y0, y1, mkey="inner")
+# ---------------- Gym wing: x 9..19, z 10..20, one 8 m hall ----------------
+GT = 8.6
+wall_z("WallGymE", 19.0 - T, 19.0, 10.0, 20.0, 0.0, GT)
+wall_x("WallGymN", 20.0 - T, 20.0, 9.0, 19.0, 0.0, GT, [(15.0, 16.6, 0.0, 2.6)])
+# West wall onto the yard, blown out (a stepped hole).
+wall_z("WallGymW", 9.0, 9.0 + T, 10.0, 20.0, 0.0, GT, [(12.0, 16.0, 0.0, 2.8), (12.8, 15.2, 2.8, 3.6)])
+for (za, zb) in ((11.0, 13.0), (14.5, 16.5), (17.5, 19.5)):
+    boards_z(19.0, za, zb, 5.0, 6.5, 1)
+for (xa, xb) in ((10.5, 12.5), (13.5, 15.5), (16.8, 18.5)):
+    boards_x(20.0, xa, xb, 5.0, 6.5, 1)
+boards_z(9.0, 17.0, 19.0, 5.0, 6.5, -1)
+slab("RoofGym", 9.0 + T, 19.0 - T, 10.0, 20.0 - T, 8.0, mkey="roof")
+# ---------------- Schoolyard: x -1..9, z 10..20, walled court ----------------
+YH = 2.2
+wall_z("WallYardW", -1.0, -1.0 + T, 10.0, 20.0, 0.0, YH, [(13.0, 16.0, 0.0, YH)], mkey="yard")
+wall_x("WallYardN", 20.0 - T, 20.0, -1.0, 9.0, 0.0, YH, [(3.0, 6.0, 0.0, YH)], mkey="yard")
+box("YardCover", 1.5, 4.5, 0.0, 1.2, 13.0, 13.6, "yard")
+box("YardShed", 5.6, 7.6, 0.0, 2.5, 16.4, 18.4, "yard")
+# ---------------- Markers ----------------
+empty("Stair0", (0.3, 0.0, -1.0))
+empty("Stair1", (0.3, 0.0, 1.3))
+empty("Stair2", (0.3, 4.0, 8.3))
+empty("Stair3", (2.3, 4.0, 8.3))
+empty("Stair4", (2.3, 8.0, 1.3))
+empty("Stair5", (0.3, 8.0, 1.3))
+empty("RoofAccess", (0.3, 12.0, 8.3))
+empty("Sign", (6.0, 3.3, -0.15), 0.0)
+finish("school")
