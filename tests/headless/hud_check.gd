@@ -223,6 +223,16 @@ func _tag_hud() -> void:
 	_tag_state(m, TagRound.Phase.HELD, {"holder": me, "holding_team": 0, "end_tick": 1000 + 600})
 	th.step(0.0)
 	_check(not th.marker.visible, "no marker while I hold the tag")
+	# Someone else carrying it, in plain view: still no marker (it only marks the tag on the ground).
+	var runner: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(runner)
+	runner.input.set_multiplayer_authority(4242)
+	runner.global_position = cam.global_position - cam.global_basis.z * 8.0
+	_combat.register(runner)
+	_tag_state(m, TagRound.Phase.HELD, {"holder": 4242, "holding_team": 1, "end_tick": 1000 + 600})
+	th.step(0.0)
+	_check(_combat.player_of(4242) == runner and not th.marker.visible, "no marker over a runner carrying the tag")
+	runner.queue_free()
 	_tag_state(m, TagRound.Phase.ROUND_END, {"holder": 0})
 	th.step(0.0)
 	_check(not th.marker.visible, "no marker between rounds")

@@ -1,19 +1,17 @@
 class_name TagHud
 extends Control
 ## Tag mode's HUD: the round clock, a line of what to do, both teams' scores, announcements, and
-## a marker that points at the tag through walls. Hidden in free-for-all (no match, or no state yet).
-## bind() gives it the match, your player id and your team; PlayerHud does that.
+## a marker that points at the tag through walls while it lies on the ground (none while it is
+## carried). Hidden in free-for-all (no match, or no state yet). bind() gives it the match, your
+## player id and your team; PlayerHud does that.
 ##
 ## Everything is drawn from the TagMatch's state, each frame and on every state event, so the
-## clock is the same on every game. The marker follows the runner's Player as this game
-## displays it while the tag is carried (the state's tag_pos is only kept up on the host then).
+## clock is the same on every game.
 
 ## Team colours by team index (the names are TagMatch.TEAM_NAMES).
 const TEAM_COLORS: Array[Color] = [Color(0.92, 0.28, 0.22), Color(0.28, 0.52, 0.95)]
-## The marker floats this far above the tag lying on the ground (m)...
+## The marker floats this far above the tag lying on the ground (m).
 const MARKER_LIFT: float = 1.4
-## ...and above the feet of the runner who carries it (m): the worn gem's height (TagView) plus a bit.
-const MARKER_LIFT_HELD: float = 1.9
 const EDGE_MARGIN: float = 56.0
 const ANNOUNCE_TIME: float = 3.0
 const ANNOUNCE_FADE: float = 0.5
@@ -151,19 +149,13 @@ func _process(delta: float) -> void:
 
 # ---- Marker
 
-## The world point the marker floats at, or null when there is none to show: the tag is hidden
-## between rounds, and you know where it is when you carry it.
+## The world point the marker floats at, or null when there is none to show. It only marks the tag
+## lying on the ground (before and during the rush, and once dropped): a runner carrying it gets no
+## marker, so hunters have to find them by sight; between rounds it is hidden.
 func _marker_target(s: TagRound) -> Variant:
 	match s.phase:
 		TagRound.Phase.PREROUND, TagRound.Phase.RUSH, TagRound.Phase.DROPPED:
 			return s.tag_pos + Vector3(0.0, MARKER_LIFT, 0.0)
-		TagRound.Phase.HELD:
-			if s.holder == _me or s.holder == 0 or _match.combat == null:
-				return null
-			var runner: Player = _match.combat.player_of(s.holder)
-			if runner == null:
-				return null
-			return runner.global_position + Vector3(0.0, MARKER_LIFT_HELD, 0.0)
 	return null
 
 
