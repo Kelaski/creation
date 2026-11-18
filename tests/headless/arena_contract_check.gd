@@ -14,13 +14,15 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
 ## Buildings/Building<i+1>. Index 0 is each arena's anchor and its tallest building (School small, Mall medium,
 ## Office large), so the tallest roof grows with arena size: 12 m, 16 m, 28 m.
+## Small is modelled (Building nodes, the contract path): entries {type, floors, roof_access} in
+## Buildings child order; the school (anchor) and the library carry the two roof routes.
 const SMALL_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(22, 18), "stories": 3}, # School (anchor)
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 12), "stories": 1}, # Corner store
-	{"footprint": Vector2(14, 14), "stories": 2}, # Arcade
-	{"footprint": Vector2(16, 14), "stories": 2}, # Library
-	{"footprint": Vector2(12, 10), "stories": 1}, # House
+	{"type": &"school", "floors": 3, "roof_access": true}, # anchor
+	{"type": &"arcade", "floors": 2, "roof_access": false},
+	{"type": &"house_north", "floors": 2, "roof_access": false},
+	{"type": &"corner_store", "floors": 1, "roof_access": false},
+	{"type": &"library", "floors": 2, "roof_access": true},
+	{"type": &"bungalow", "floors": 1, "roof_access": false},
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(30, 26), "stories": 4}, # Mall (anchor)
@@ -1579,6 +1581,12 @@ const CIRCLE_SIDES: int = 16
 
 func _piece_polys(n: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	# A modelled rim building (ruling R3: a Building under Rim): one outline per collision body.
+	if n is Building:
+		var parts: Array[PackedVector2Array] = (n as Building).footprint_parts()
+		for i: int in parts.size():
+			out.append({"name": "part%d" % i, "poly": parts[i]})
+		return out
 	var shapes: Array[Node] = n.find_children("*", "CSGShape3D", true, false)
 	if n is CSGShape3D:
 		shapes.append(n)

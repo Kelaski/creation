@@ -1,7 +1,8 @@
 extends MoveTestBase
 ## Route walk: a real player (sprint, mantle, no abilities) steered waypoint to waypoint along a
-## Building's stair route, then to its roof exit where it has one. Run on the test block, plus a
-## sabotaged copy (its upper floor removed) that the walk must fail on.
+## Building's stair route, then to its roof exit where it has one. Run on every roster building of
+## the real small arena, on the test block (and turned copies), plus a sabotaged copy (its upper
+## floor removed) that the walk must fail on.
 ##   tests/tools/run_headless.sh building_route_check
 
 const BLOCK_SCENE: PackedScene = preload("res://props/buildings/test_block.tscn")
@@ -16,10 +17,15 @@ const JUMP_EVERY_TICKS: int = 20
 const START_BACK: float = 3.0
 ## Rotated copies of the block (degrees about Y) that must walk too: small's buildings turn by 90.
 const YAWS: Array[float] = [90.0, 180.0, 270.0]
+## The real small arena is walked too, set this far off so the test arena's own geometry at the
+## origin is out of the way (the walk works in world positions).
+const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
+const ARENA_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
 
 
 func _ready() -> void:
-	await _setup()
+	await _setup(170.0)
+	await _walk_small_arena()
 	var b: Building = BLOCK_SCENE.instantiate() as Building
 	b.position = Vector3(60.0, 0.0, 60.0)
 	var group: Node3D = Node3D.new()
@@ -54,6 +60,26 @@ func _ready() -> void:
 	var bad: String = await walk_building(broken)
 	_check(bad != "", "a block with no upper floor fails its walk (%s)" % bad)
 	_finish()
+
+
+## Every roster building of the real small arena walks its route (streets, props and furniture in
+## place), each one checked in its own line.
+func _walk_small_arena() -> void:
+	var arena: Node3D = (load(SMALL_ARENA) as PackedScene).instantiate() as Node3D
+	arena.position = ARENA_OFFSET
+	add_child(arena)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	var walked: int = 0
+	for c: Node in group.get_children() if group != null else []:
+		if c is Building:
+			var r: String = await walk_building(c as Building)
+			_check(r == "", "small arena %s: the whole route walks (%s)" % [c.name, r])
+			walked += 1
+	_check(walked == 6, "small arena: walked its 6 roster buildings (%d)" % walked)
+	arena.queue_free()
+	await get_tree().physics_frame
 
 
 ## Walks every Building under root's Buildings node; "" when all walk, otherwise the first failure.

@@ -738,3 +738,50 @@ committed).
   - Large keeps the known TeamZone150 <-> 210 line, which pick_round filters out. Pick counts are unchanged.
   - Walkability: one component per arena, with every ground marker in it.
 - Screenshot: `.superpowers/sdd/2026-11-16-edge-billboards/shots/medium_welcome_westgate.png`.
+
+## Small arena buildings: blockout (2026-11-18)
+
+Plan: `docs/superpowers/plans/2026-11-18-small-arena-buildings.md`, Task 3. Spec:
+`docs/superpowers/specs/2026-11-18-small-arena-buildings-design.md`. North = +z.
+
+### What replaced what
+- **The six CSG greybox buildings** (`Buildings/Building1..6`) are now six `Building` scenes (`props/buildings/*.tscn`,
+  each a Blender blockout `.glb` with its final collision, plus placeholder furniture):
+
+  | Building (node) | Footprint (x, z) | Floors / roof | Stair route | Was |
+  |---|---|---|---|---|
+  | School (anchor) | classroom wing -1..19, 0..10; gym 9..19, 10..20; yard -1..9, 10..20 | 3 / 12 m (gym 8 m) | street door -> 3 flights -> roof hatch | CSG School x -2..16, z -2..20 |
+  | Arcade | 22..34, -1..13 | ground hall + balcony 4 m / 8 m | front door -> ramp to the balcony | CSG Arcade 19..33, -2..12 |
+  | HouseNorth | 0..8, 24..30 (+ porch to -1.2, garage to 34) | 2 / gable ridge 9.55 m | west porch door -> flight to floor 2 | CSG House -2..8, 23..35 |
+  | CornerStore | -26.5..-17 (+ awnings to -14.4) | 1 / 4 m | north door | CSG store -26..-14 |
+  | Library | -1..15, -34.2..-20.2 | 2 / 8 m | north door -> 2 flights -> roof | CSG Library -2..12, -33..-17 |
+  | Bungalow | 18..27, -25..-15 | 1 / gable ridge 6.2 m | north door | CSG House 15..25, -27..-15 |
+
+- **Rim:** the CSG DomeNE / DomeNW / RoundN became `Building` rim pieces under `Rim` (floors 0, solid, signs
+  POOPVILLE PLANETARIUM, DOME DEPOT, THE ROUND BUN with a burger stack on the roof), same positions and radii.
+  `LotW` is 5 x 6 m at (-29.5, -17) beside the store's blown-out stockroom wall, one car (CarB removed).
+- **Roof access:** only the school and the library have a stair route to the roof (ruling R1). One-floor roofs, the
+  store awning (2.8 m, mantle to the 4 m roof) and the house porch roof are mantle-reachable by design.
+- **Sky ceiling** underside 52.5 -> 53.6 m (the school parapet top 12.6 + 41).
+
+### Markers moved
+- TagSpot0 (rooftop) (7, 12.2, 9) -> (7, 12.2, 7.8): on the classroom-wing roof, on the anchor's bearing from the centre
+  (0.1 deg off).
+- SpawnB (-27, -22) -> (-28, -24.5): the old spot is now the store's west wall. Searched for: off the lot, hidden from
+  the welcome sign's perches (20 m rule), and every one of the 10 spawn pairs blocked (at (-29.5, -22.5) the B-D line
+  ran 48 m clear up the west side).
+- Everything else stays. Props moved off building fronts: BusStop (6, -15.2) -> (12.5, -15.2), Planter2
+  (10.5, -15) -> (3.5, -15), TrashHouse (22.5, -14.5) -> (26, -14.5).
+
+### Fairness
+- `arena_contract_check` small (Building-contract path): roster, footprints a street apart, off roads and sidewalks,
+  on blocks, inside the Floor, rim at r=34 covered, ring clear, anchor tallest, rooftop marker, sky + 41, exactly two
+  roof routes, farthest spawn pairs blocked (props on and off), every marker played, 0 of 120 rounds with a picked
+  zone pair in sight (props on and off), welcome-sign / billboard perches see no spawn within 20 m.
+- Extra probe (two heights, props on): all 10 spawn pairs, 3 zone pairs and 3 tag-spot pairs blocked.
+- Building perches (every upward surface above 1 m with headroom, 1.6 m eye) nearest to each spawn that sees it,
+  greybox -> blockout: SpawnA 2.2 -> 2.2 m (Round Bun cap, unchanged), SpawnB 1.0 -> 2.0 m (store roof edge), SpawnC
+  2.5 m -> none within 20 m, SpawnD 0.5 -> 0.5 m (Dome Depot band, unchanged), SpawnE 1.4 -> 6.1 m (library parapet).
+  No spawn has a perch closer than it had.
+- Walkability (ground flood, 0.5 m grid): every ground marker is in the one main component.
+- `building_route_check` walks all six real buildings in the arena with a real player.
