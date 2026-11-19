@@ -327,10 +327,17 @@ func _border_clip(v: Vector3, dt: float) -> Vector3:
 
 ## After the move (which began at `start`): a body that ended outside the border circle (the
 ## curve under a move along it, or a slide off something else) goes back onto it radially, and its
-## outward speed goes. If a wall blocks that step back (you were pushed out along the back of
-## something set close to the ring, as a Rim dome: a gap narrower than you), you are wedged
-## between it and the border, a crease like any other: the tick's horizontal move is undone and
-## you stop. The circle is never left: nothing else keeps you in (the ring is out of your mask).
+## outward speed goes. Nothing else keeps you in (the ring is out of your mask), so the circle is
+## never left, beyond the couple of millimetres Jolt's recovery (keeping safe_margin off a wall)
+## can push a body resting in a crease (2.3 mm measured). When a wall blocks that step back:
+## - the tick began inside the circle: you were pushed out along the back of something set close
+##   to the ring (a Rim dome: a gap narrower than you), wedged between it and the border. You stop
+##   at the last free point of this tick's own travel that is still on the circle (the crease),
+##   as against any two walls, keeping your speed along it; nothing squeezes into the gap;
+## - the tick began outside (a depenetration, a teleport): you step back in as far as the wall
+##   lets you, and never end further out than you started, so each tick gets you nearer.
+## The body's contacts stay those of this tick's move_and_slide (the walls it met; the floor
+## under a point at most one tick's travel away).
 func _border_hold(start: Vector3) -> void:
 	var lim: float = border_limit()
 	if lim <= 0.0:
@@ -342,19 +349,54 @@ func _border_hold(start: Vector3) -> void:
 	var n: Vector3 = p / r
 	var c: Vector3 = _border.global_position
 	var back: Vector3 = Vector3(c.x + n.x * lim, _body.global_position.y, c.z + n.z * lim) - _body.global_position
-	if _blocked(back):
-		_body.global_position = Vector3(start.x, _body.global_position.y, start.z)
-		_body.velocity.x = 0.0
-		_body.velocity.z = 0.0
+	if not _blocked(back):
+		_body.global_position += back
+	else:
+		var s0: Vector2 = Vector2(start.x - c.x, start.z - c.z)
+		if s0.length() > lim + BORDER_EPS:
+			_step_in(back, s0.length(), start)
+		else:
+			_stop_at_crease(start, lim)
+	_strip_outward()
+	if r > lim + BORDER_EPS:
 		_border_touch = true
-		return
-	_body.global_position += back
+
+
+## Wedged (the tick began inside the circle at `start`): the body goes as far as it can from
+## `start` straight towards where its move would have ended, put back on the circle (radially).
+## Both ends are on or inside the circle (start within Jolt's recovery of it) and it is convex, so
+## the whole path is too; the wall that pushed you out stops you on it (move_and_collide): you
+## rest in the crease. Horizontal first, then the tick's vertical part.
+func _stop_at_crease(start: Vector3, lim: float) -> void:
+	var end: Vector3 = _body.global_position
+	var c: Vector3 = _border.global_position
+	var n: Vector2 = Vector2(end.x - c.x, end.z - c.z).normalized()
+	var target: Vector2 = Vector2(c.x, c.z) + n * lim
+	_body.global_position = start
+	var flat: Vector3 = Vector3(target.x - start.x, 0.0, target.y - start.z)
+	if flat.length_squared() > 0.00000001:
+		_body.move_and_collide(flat, false, _body.safe_margin)
+	var rise: Vector3 = Vector3(0.0, end.y - start.y, 0.0)
+	if rise.length_squared() > 0.00000001:
+		_body.move_and_collide(rise, false, _body.safe_margin)
+
+
+## The tick began `r_start` out from the border's centre, beyond the circle: step along `back`
+## (towards the circle) as far as walls allow, and if the body still ended further out than it
+## started, put it back where the tick began (X and Z), which was free.
+func _step_in(back: Vector3, r_start: float, start: Vector3) -> void:
+	_body.move_and_collide(back, false, _body.safe_margin)
+	if _border_offset().length() > r_start:
+		_body.global_position = Vector3(start.x, _body.global_position.y, start.z)
+
+
+## The body's speed out of the circle (along the radial where it is now) goes.
+func _strip_outward() -> void:
+	var n: Vector3 = _border_offset().normalized()
 	var out: float = _body.velocity.x * n.x + _body.velocity.z * n.z
 	if out > 0.0:
 		_body.velocity.x -= n.x * out
 		_body.velocity.z -= n.z * out
-	if r > lim + BORDER_EPS:
-		_border_touch = true
 
 
 ## A wall (not a floor or slope) in the way of moving the body by `step`.
