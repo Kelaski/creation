@@ -42,5 +42,6 @@ empty("Stair2", (0.3, 0.0, -22.5))
 empty("Stair3", (0.3, 4.0, -29.2))
 empty("Stair4", (2.8, 4.0, -30.4))
 empty("RoofAccess", (2.3, 8.0, -22.2))
-empty("Sign", (7.0, 3.4, -20.05), 180.0)
+# Sign carrier: a carved stone panel on the facade over the main entrance.
+empty("Sign", (7.0, 3.6, -20.2), 180.0)
 finish("library")

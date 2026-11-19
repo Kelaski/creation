@@ -25,6 +25,19 @@ const ARENA_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
 const BUNGALOW_CLIMB_FROM: Vector3 = Vector3(16.6, 0.05, -20.0)
 const BUNGALOW_EAVE: float = 3.0
 const CLIMB_SECONDS: float = 4.0
+## The north house's decay route markers (Rubble0 on the sidewalk at the ramp foot ... the last on
+## floor 2) and its floor-2 height.
+const RUBBLE_PREFIX: String = "Rubble"
+const HOUSE_FLOOR2: float = 4.0
+const SETTLE_SECONDS: float = 0.5
+
+
+## True when p is inside one of the convex outlines.
+func _in_parts(p: Vector2, parts: Array[PackedVector2Array]) -> bool:
+	for part: PackedVector2Array in parts:
+		if Geometry2D.is_point_in_polygon(p, part):
+			return true
+	return false
 
 
 func _ready() -> void:
@@ -88,8 +101,72 @@ func _walk_small_arena() -> void:
 	if bungalow != null:
 		var top: float = await climb_onto(ARENA_OFFSET + BUNGALOW_CLIMB_FROM, -PI / 2.0)
 		_check(top >= BUNGALOW_EAVE - 0.2, "small arena Bungalow: a jump and a mantle from the west alley reach its roof (standing at y=%.2f, eave %.1f)" % [top, BUNGALOW_EAVE])
+	# The collapsed-garage decay route (ruling R13): from the sidewalk at the ramp foot, up the
+	# slumped roof slab and the rubble, through the open floor-2 window, standing on floor 2.
+	var house: Building = arena.get_node_or_null(^"Buildings/HouseNorth") as Building
+	_check(house != null, "small arena has Buildings/HouseNorth")
+	if house != null:
+		var r: String = await walk_markers(house, RUBBLE_PREFIX)
+		# Let go of the keys and come to rest where the walk ended.
+		for t: int in int(SETTLE_SECONDS / DT):
+			_set_input(Vector2.ZERO, 0.0, false, false)
+			await _step()
+		var on_floor2: bool = _p.is_on_floor() and absf(_p.global_position.y - (house.global_position.y + HOUSE_FLOOR2)) <= 0.2
+		var inside: bool = _in_parts(Vector2(_p.global_position.x, _p.global_position.z), house.footprint_parts())
+		_check(r == "" and on_floor2 and inside, "small arena HouseNorth: the garage rubble ramp walks from the street through the floor-2 window onto floor 2 (%s; player at %s, on floor %s, inside %s)" % [r, _p.global_position, _p.is_on_floor(), inside])
+		_check_rubble_perches(arena, house)
 	arena.queue_free()
 	await get_tree().physics_frame
+
+
+## The garage's walkable rubble (bodies named FloorRubble*) is a new perch: from a standing eye
+## (PERCH_EYE) over every point of it higher than PERCH_MIN_HEIGHT (sampled every PERCH_SAMPLE m
+## from straight above), no line to a Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over
+## it) is clear (the rim boards' 20 m rule, arena_contract_check). The ramp's first 2 m rise beside
+## the sidewalk is street level: it sees what the sidewalk sees (SpawnD across the road).
+## Checked against a sabotaged copy: with WallGarageE's collision off, the heap top sees SpawnA.
+const PERCH_EYE: float = 1.6
+const PERCH_MIN_HEIGHT: float = 2.0
+const PERCH_SAMPLE: float = 0.3
+const PERCH_SPAWN_RADIUS: float = 20.0
+## The garage's x/z box in the house's own frame (house_north.py, world minus the origin (4, 0, 29)).
+const GARAGE_BOX: Rect2 = Rect2(-4.8, 1.0, 9.0, 5.0)
+
+
+func _check_rubble_perches(arena: Node, house: Building) -> void:
+	var space: PhysicsDirectSpaceState3D = house.get_world_3d().direct_space_state
+	var points: Array[Vector3] = []
+	var x: float = GARAGE_BOX.position.x
+	while x <= GARAGE_BOX.end.x:
+		var z: float = GARAGE_BOX.position.y
+		while z <= GARAGE_BOX.end.y:
+			var top: Vector3 = house.to_global(Vector3(x, 20.0, z))
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top - Vector3(0, 20.0, 0), Motor.MASK_FULL))
+			if not hit.is_empty() and String((hit["collider"] as Node).name).begins_with("FloorRubble"):
+				var p: Vector3 = hit["position"] as Vector3
+				if p.y - house.global_position.y > PERCH_MIN_HEIGHT:
+					points.append(p)
+			z += PERCH_SAMPLE
+		x += PERCH_SAMPLE
+	_check(points.size() > 20, "small arena HouseNorth: the rubble has perch points to test (%d)" % points.size())
+	var seen: Array[String] = []
+	for s: Node in arena.get_node(^"Spawns").get_children():
+		var sp: Vector3 = (s as Node3D).global_position
+		for p: Vector3 in points:
+			if Vector2(p.x - sp.x, p.z - sp.z).length() > PERCH_SPAWN_RADIUS:
+				continue
+			if _sees(space, p, sp):
+				seen.append("%s from %s" % [s.name, p])
+				break
+	_check(seen.is_empty(), "small arena HouseNorth: no perch on the garage rubble sees a spawn within %.0f m (%s)" % [PERCH_SPAWN_RADIUS, ", ".join(seen)])
+
+
+## True when a standing eye over `from` has a clear line to 0.9 m or 1.6 m over `spawn`.
+func _sees(space: PhysicsDirectSpaceState3D, from: Vector3, spawn: Vector3) -> bool:
+	for h: float in [0.9, 1.6]:
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3(0, PERCH_EYE, 0), spawn + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
+			return true
+	return false
 
 
 ## Runs at a wall from `start` facing `yaw`, jump held (pressed every JUMP_EVERY_TICKS), for
@@ -138,6 +215,27 @@ func walk_building(b: Building) -> String:
 	back.y = 0.0
 	back = back.normalized()
 	await _place(route[0] + back * START_BACK + Vector3(0.0, 0.05, 0.0))
+	return await walk_legs(legs, route.size(), "Stair")
+
+
+## Walks a Building's decay route: the markers <prefix>0..N in order (stops at the first gap),
+## starting on Marker 0 itself. "" when every leg is reached within LEG_SECONDS.
+func walk_markers(b: Building, prefix: String) -> String:
+	var legs: Array[Vector3] = []
+	while true:
+		var m: Node3D = b.find_child("%s%d" % [prefix, legs.size()], true, false) as Node3D
+		if m == null:
+			break
+		legs.append(m.global_position)
+	if legs.size() < 2:
+		return "fewer than two %s markers (%d)" % [prefix, legs.size()]
+	await _place(legs[0] + Vector3(0.0, 0.05, 0.0))
+	return await walk_legs(legs, legs.size(), prefix)
+
+
+## Steers the player to each leg in turn (sprint, jump when the next one is higher, no
+## abilities). Legs past `named` are the roof exit. "" or the first leg not reached.
+func walk_legs(legs: Array[Vector3], named: int, prefix: String) -> String:
 	for i: int in legs.size():
 		var target: Vector3 = legs[i]
 		var reached: bool = false
@@ -153,6 +251,6 @@ func walk_building(b: Building) -> String:
 			_set_input(Vector2(0, -1), yaw, want_jump, want_jump)
 			await _step()
 		if not reached:
-			var label: String = "Stair%d" % i if i < route.size() else "roof exit"
+			var label: String = "%s%d" % [prefix, i] if i < named else "roof exit"
 			return "leg to %s %s not reached in %.0f s (player at %s)" % [label, target, LEG_SECONDS, _p.global_position]
 	return ""

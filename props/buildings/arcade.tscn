@@ -7,6 +7,7 @@
 [node name="arcade" type="Node3D" unique_id=684483939]
 script = ExtResource("1_ggymn")
 building_type = &"arcade"
+sign_style = &"blade"
 sign_text = "FARTCADE"
 sign_color = Color(0.7607843, 0.2, 0.56078434, 1)
 text_color = Color(1, 0.9490196, 0.47843137, 1)

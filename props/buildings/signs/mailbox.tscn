@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://cfil2yl7wvqq4"]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_i0ftd"]
+[ext_resource type="PackedScene" uid="uid://8go57eyqxs3g" path="res://assets/models/buildings/signs/mailbox.glb" id="2_81b5q"]
+
+[node name="mailbox" type="Node3D" unique_id=2101049772]
+script = ExtResource("1_i0ftd")
+
+[node name="Model" parent="." unique_id=425823449 instance=ExtResource("2_81b5q")]

@@ -181,8 +181,129 @@ def empty(name, p, yaw_deg=0.0):
     return ob
 
 
-def finish(name):
-    blend = ROOT + "assets/source/buildings/%s.blend" % name
+# --- Detail helpers (sign carriers, the collapsed garage): tilted boxes, tubes, lumps, weeds. ---
+import random
+from mathutils import Matrix
+
+COLORS.update({
+    "paint": (0.70, 0.70, 0.70),  # tinted per building in Godot (SignCarrier.paint)
+    "wood": (0.50, 0.36, 0.22), "wood_dk": (0.36, 0.25, 0.15), "white": (0.88, 0.86, 0.79),
+    "peel": (0.66, 0.60, 0.50), "rust": (0.56, 0.29, 0.14), "steel": (0.44, 0.46, 0.48),
+    "steel_dk": (0.24, 0.25, 0.27), "brick": (0.64, 0.31, 0.22), "brick_dk": (0.47, 0.21, 0.16),
+    "mortar": (0.70, 0.66, 0.58), "stone": (0.76, 0.72, 0.64), "stone_dk": (0.56, 0.53, 0.47),
+    "concrete": (0.60, 0.60, 0.58), "moss": (0.34, 0.47, 0.20), "weeds": (0.44, 0.58, 0.24),
+    "dropping": (0.93, 0.93, 0.86), "flag": (0.82, 0.16, 0.12), "dark": (0.10, 0.10, 0.11),
+    "dirt": (0.40, 0.31, 0.22), "fabric": (0.90, 0.88, 0.80), "black": (0.06, 0.06, 0.07),
+})
+EMIT = {"bulb": (1.0, 0.86, 0.55), "neon_pink": (1.0, 0.25, 0.70), "neon_cyan": (0.25, 0.95, 1.0)}
+
+
+def emat(key):
+    if key in S["mats"]:
+        return S["mats"][key]
+    m = bpy.data.materials.new("bk_" + key)
+    m.use_nodes = True
+    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    c = EMIT[key]
+    bsdf.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1.0)
+    bsdf.inputs["Emission Color"].default_value = (c[0], c[1], c[2], 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 3.0
+    m.diffuse_color = (c[0], c[1], c[2], 1.0)
+    S["mats"][key] = m
+    return m
+
+
+def _rot(yaw=0.0, pitch=0.0, roll=0.0):
+    """Godot-frame rotation (degrees): yaw about Y, then pitch about X, then roll about Z (local)."""
+    y, p, r = math.radians(yaw), math.radians(pitch), math.radians(roll)
+    ry = Matrix(((math.cos(y), 0, math.sin(y)), (0, 1, 0), (-math.sin(y), 0, math.cos(y))))
+    rx = Matrix(((1, 0, 0), (0, math.cos(p), -math.sin(p)), (0, math.sin(p), math.cos(p))))
+    rz = Matrix(((math.cos(r), -math.sin(r), 0), (math.sin(r), math.cos(r), 0), (0, 0, 1)))
+    return ry @ rx @ rz
+
+
+def _hull(base, pts, mkey, collide):
+    ob = hull(base, pts, mkey if mkey not in EMIT else "paint", collide)
+    if mkey in EMIT:
+        ob.data.materials[0] = emat(mkey)
+    return ob
+
+
+def obox(base, c, h, mkey, yaw=0.0, pitch=0.0, roll=0.0, collide=False, pivot=None):
+    """Box of half-size h centred at c, turned (about pivot, default its centre)."""
+    R = _rot(yaw, pitch, roll)
+    pv = Vector(pivot) if pivot is not None else Vector(c)
+    pts = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                q = Vector((c[0] + sx * h[0], c[1] + sy * h[1], c[2] + sz * h[2]))
+                pts.append(tuple(pv + R @ (q - pv)))
+    return _hull(base, pts, mkey, collide)
+
+
+def tube(base, a, b, r, mkey, sides=8, collide=False):
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    u = d.cross(Vector((0, 1, 0)) if abs(d.y) < 0.9 else Vector((1, 0, 0))).normalized()
+    v = d.cross(u)
+    pts = []
+    for e in (a, b):
+        for i in range(sides):
+            t = 2 * math.pi * i / sides
+            pts.append(tuple(e + u * (r * math.cos(t)) + v * (r * math.sin(t))))
+    return _hull(base, pts, mkey, collide)
+
+
+def ball(base, c, r, mkey, rings=4, sides=10):
+    pts = []
+    for k in range(rings + 1):
+        ph = math.pi * k / rings - math.pi / 2
+        for i in range(sides):
+            t = 2 * math.pi * i / sides
+            pts.append((c[0] + r * math.cos(ph) * math.cos(t), c[1] + r * math.sin(ph), c[2] + r * math.cos(ph) * math.sin(t)))
+    return _hull(base, pts, mkey, False)
+
+
+def blob(base, c, r, mkey, seed, squash=0.6):
+    """A lumpy rock / tuft: a hull of jittered points."""
+    rnd = random.Random(seed)
+    pts = []
+    for i in range(14):
+        t = rnd.uniform(0, 2 * math.pi)
+        ph = rnd.uniform(-0.2, 1.0) * math.pi / 2
+        rr = r * rnd.uniform(0.7, 1.15)
+        pts.append((c[0] + rr * math.cos(ph) * math.cos(t), c[1] + rr * math.sin(ph) * squash, c[2] + rr * math.cos(ph) * math.sin(t)))
+    pts.append((c[0], c[1], c[2]))
+    return _hull(base, pts, mkey, False)
+
+
+def tuft(base, c, h, seed):
+    """Weeds: a few thin leaning blades."""
+    rnd = random.Random(seed)
+    for i in range(5):
+        a = rnd.uniform(0, 360)
+        obox(base, (c[0], c[1] + h * 0.5, c[2]), (0.015, h * rnd.uniform(0.35, 0.55), 0.04), "weeds",
+             yaw=a, roll=rnd.uniform(-25, 25), pivot=(c[0], c[1], c[2]))
+
+
+def face(p, gx, gy, gz, w, h):
+    """The Face empty: centre p, basis gx/gy/gz in the Godot frame, face_size [w, h]."""
+    b = lambda v: Vector((v[0], -v[2], v[1]))
+    m = Matrix((b(gx), b(tuple(-k for k in gz)), b(gy))).transposed()
+    ob = bpy.data.objects.new("Face", None)
+    ob.empty_display_size = 0.3
+    ob.matrix_world = Matrix.Translation(g2b(p)) @ m.to_4x4()
+    ob["face_size"] = [w, h]
+    S["coll"].objects.link(ob)
+    return ob
+
+
+def finish(name, sub=""):
+    """Saves assets/source/buildings/<sub><name>.blend and exports
+    assets/models/buildings/<sub><name>.glb (sub: "" or a folder such as "signs/"); custom
+    properties (a sign Face's face_size) go out as glTF extras."""
+    blend = ROOT + "assets/source/buildings/%s%s.blend" % (sub, name)
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):
@@ -192,7 +313,7 @@ def finish(name):
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
-        bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s.glb" % name, export_format="GLB",
-                              use_selection=False, export_yup=True, export_apply=True)
+        bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s%s.glb" % (sub, name), export_format="GLB",
+                              use_selection=False, export_yup=True, export_apply=True, export_extras=True)
     cols = [o for o in bpy.data.objects if o.name.endswith("-convcol")]
     print("%s: %d collision bodies, %d objects" % (name, len(cols), len(bpy.data.objects)))

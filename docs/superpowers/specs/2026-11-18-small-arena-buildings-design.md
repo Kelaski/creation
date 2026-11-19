@@ -53,6 +53,26 @@ clutter (desks, books) no collision. Signs are `Label3D`, faded with missing let
 | Round building (rim) | `THE ROUND BUN` | run down, giant burger on the roof | solid | — | — | — |
 | Parking lot (rim) | — | cracked asphalt, faded bays, weeds | one wrecked car (solid) | — | — | — |
 
+## Detail bar
+
+Raised by the user at the blockout playtest (ruling R14): the detail models (Tasks 5–7) must not
+look basic. Every detail model is richly modelled — window frames, sills and lintels; trim and
+cornices; door frames and steps; gutters and downpipes; chimneys; roof clutter (AC units, vents,
+water tanks); facade setbacks; broken glass edges; planks nailed over boarded windows; rubble
+piles; vines and weeds; interior detail. Collision stays the blockout's. The triangle count is
+reported in Task 8, not capped. The sign carriers (ruling R15, `props/buildings/signs/`) are the
+first assets built to this bar.
+
+## Signs
+
+Names stand on physical carriers, one style per building (`Building.sign_style`): school —
+brick monument on the lawn; arcade — neon blade on the front corner; north house — mailbox at
+the front path; bungalow — realtor yard sign on the lawn; corner store — awning fascia; library —
+carved stone panel over the entrance; planetarium and Round Bun — pole signs; Dome Depot — big
+letters on the roof edge. The `Sign` marker places the carrier; the `Label3D` is sized to the
+carrier's face. Monument and pole carriers are solid (street-prop rule); the rest have no
+collision.
+
 ## Building contract
 
 - `res://assets/models/buildings/<name>.glb` (Blender): visible mesh (shared textures); collision
@@ -60,7 +80,7 @@ clutter (desks, books) no collision. Signs are `Label3D`, faded with missing let
   `Motor.L_FLOOR`, `Ground…` → `Motor.L_SOLID`, anything else → `Motor.L_WALL`; boarded windows are
   solid, broken windows and decay routes are real gaps. Empties: `Stair0..StairN` (walkable route from
   the street to the top floor, in order), `RoofAccess` (school and library only: the roof exit),
-  `Sign` (where the name board hangs, facing its local −Z).
+  `Sign` (where the sign carrier stands or hangs, facing its local −Z).
 - `res://props/buildings/<name>.tscn`: the `.glb` instance plus `props/buildings/building.gd`
   (`@tool class_name Building extends Node3D`) — exports the sign text and colours, type, floor
   count, roof access; builds the sign `Label3D`; answers the tests (footprint, roof height, stair

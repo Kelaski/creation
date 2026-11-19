@@ -32,5 +32,6 @@ empty("Stair0", (28.0, 0.0, -1.6))
 empty("Stair1", (28.0, 0.0, 0.8))
 empty("Stair2", (30.1, 0.0, 4.2))
 empty("Stair3", (30.1, 4.0, 11.2))
-empty("Sign", (28.0, 3.4, -1.15), 0.0)
+# Sign carrier: a neon blade on the front (south-west) corner, reading towards the intersection.
+empty("Sign", (22.7, 5.4, -1.0), 0.0)
 finish("arcade")

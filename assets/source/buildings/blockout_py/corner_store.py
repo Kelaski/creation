@@ -22,5 +22,6 @@ for (x, z) in ((-14.6, -14.6), (-14.6, -20.0), (-14.6, -26.3), (-22.4, -14.6), (
     box("WallPost", x - 0.1, x + 0.1, 0.0, 2.6, z - 0.1, z + 0.1, "wall6")
 empty("Stair0", (-20.2, 0.0, -16.0))
 empty("Stair1", (-20.2, 0.0, -18.5))
-empty("Sign", (-22.0, 3.4, -16.95), 180.0)
+# Sign carrier: the fascia on the north awning's front edge (its underside, y 2.6).
+empty("Sign", (-20.45, 2.6, -14.4), 180.0)
 finish("corner_store")

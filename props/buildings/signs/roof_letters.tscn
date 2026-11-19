@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://x7mjxqtr86sb"]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_mcmvp"]
+[ext_resource type="PackedScene" uid="uid://dpfdsmb5b6i41" path="res://assets/models/buildings/signs/roof_letters.glb" id="2_aeu0j"]
+
+[node name="roof_letters" type="Node3D" unique_id=1869186645]
+script = ExtResource("1_mcmvp")
+
+[node name="Model" parent="." unique_id=1094736842 instance=ExtResource("2_aeu0j")]

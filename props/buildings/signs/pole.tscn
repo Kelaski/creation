@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://df0bh66b4naxn"]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_5x07t"]
+[ext_resource type="PackedScene" uid="uid://dd3f7nr34dxjd" path="res://assets/models/buildings/signs/pole.glb" id="2_3dobh"]
+
+[node name="pole" type="Node3D" unique_id=368190338]
+script = ExtResource("1_5x07t")
+
+[node name="Model" parent="." unique_id=894716826 instance=ExtResource("2_3dobh")]

@@ -6,6 +6,7 @@
 [node name="dome_depot" type="Node3D" unique_id=1912274936]
 script = ExtResource("1_rejtu")
 building_type = &"dome_depot"
+sign_style = &"roof_letters"
 sign_text = "DOME DEPOT"
 sign_color = Color(0.8509804, 0.41568628, 0.11764706, 1)
 text_color = Color(1, 1, 1, 1)

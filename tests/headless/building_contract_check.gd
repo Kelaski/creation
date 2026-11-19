@@ -1,6 +1,7 @@
 extends Node
 ## The Building contract on the test block: collision layers by name prefix, stair route, roof
-## exit, footprint, roof height, sign label, and the open vs boarded window.
+## exit, footprint, roof height, sign label, and the open vs boarded window; then every building
+## scene's sign carrier (_sign_carriers).
 ##   tests/tools/run_headless.sh building_contract_check
 
 const BLOCK_SCENE: String = "res://props/buildings/test_block.tscn"
@@ -38,6 +39,9 @@ func _ready() -> void:
 	_footprint(b)
 	_sign(b)
 	_windows(b)
+	b.queue_free()
+	await get_tree().physics_frame
+	await _sign_carriers()
 	_finish()
 
 
@@ -86,7 +90,6 @@ func _stairs(b: Building) -> void:
 	for n: String in names:
 		var m: Node = b.find_child(n, true, false)
 		_check(m is Marker3D, "%s imports as a Marker3D (%s)" % [n, m.get_class() if m != null else "missing"])
-
 
 
 func _footprint(b: Building) -> void:
@@ -152,3 +155,108 @@ func _windows(b: Building) -> void:
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, Motor.MASK_FULL)
 	return space.intersect_ray(q)
+
+
+## Every building scene's sign carrier (ruling R15): its sign_style is the one in SIGN_STYLES, the
+## carrier scene for that style (Building.SIGN_DIR/<style>.tscn) sits under the Sign marker, the
+## Label3D (still saying sign_text) fits on the carrier's face within FACE_TOL and fills it, yard
+## and mailbox carriers stand on the ground outside the footprint, monument and pole carriers are
+## solid (L_WALL, mask 0, no_wallrun) and every other carrier has no collision.
+const SIGN_STYLES: Dictionary[String, StringName] = {
+	"school": &"monument",
+	"arcade": &"blade",
+	"house_north": &"mailbox",
+	"bungalow": &"yard",
+	"corner_store": &"awning",
+	"library": &"wall",
+	"planetarium_dome": &"pole",
+	"dome_depot": &"roof_letters",
+	"round_bun": &"pole",
+	"test_block": &"wall",
+}
+const FACE_TOL: float = 0.05
+## The label spans at least this share of the face's width or height (sized to it, not a speck).
+const FACE_FILL_MIN: float = 0.6
+const GROUND_TOL: float = 0.05
+const GROUNDED_STYLES: Array[StringName] = [&"yard", &"mailbox"]
+const SOLID_STYLES: Array[StringName] = [&"monument", &"pole"]
+const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
+
+
+func _sign_carriers() -> void:
+	# Every style Building knows has its carrier scene, with a printable face.
+	for style: StringName in Building.SIGN_STYLES:
+		var ps: PackedScene = load(Building.SIGN_DIR + String(style) + ".tscn") as PackedScene
+		var c: SignCarrier = ps.instantiate() as SignCarrier if ps != null else null
+		_check(c != null and c.face() != null and c.face_size().x > 0.0 and c.face_size().y > 0.0, "style %s: its carrier scene is a SignCarrier with a face (%s)" % [style, c.face_size() if c != null else "missing"])
+		if c != null:
+			c.free()
+	for scene_name: String in SIGN_STYLES:
+		var b: Building = (load("res://props/buildings/%s.tscn" % scene_name) as PackedScene).instantiate() as Building
+		b.position = Vector3(-40.0, 0.0, 40.0)
+		add_child(b)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		_sign_carrier(b, scene_name)
+		b.queue_free()
+		await get_tree().physics_frame
+
+
+func _sign_carrier(b: Building, scene_name: String) -> void:
+	var want: StringName = SIGN_STYLES[scene_name]
+	_check(b.sign_style == want, "%s: sign_style is %s (%s)" % [scene_name, want, b.sign_style])
+	var marker: Node3D = b.find_child("Sign", true, false) as Node3D
+	var carrier: SignCarrier = marker.get_node_or_null(^"SignCarrier") as SignCarrier if marker != null else null
+	var carrier_path: String = Building.SIGN_DIR + String(want) + ".tscn"
+	_check(carrier != null and carrier.scene_file_path == carrier_path, "%s: the %s carrier sits under the Sign marker (%s)" % [scene_name, carrier_path, carrier.scene_file_path if carrier != null else "none"])
+	if carrier == null:
+		return
+	var l: Label3D = b.sign_label()
+	_check(l != null and l.text == b.sign_text, "%s: sign_label().text == sign_text (%s)" % [scene_name, l.text if l != null else "no label"])
+	var face: Node3D = carrier.face()
+	var size: Vector2 = carrier.face_size()
+	_check(face != null and size.x > 0.0 and size.y > 0.0, "%s: the carrier has a Face with a size (%s)" % [scene_name, size])
+	if l != null and face != null:
+		var box: AABB = l.get_aabb()
+		var inv: Transform3D = face.global_transform.affine_inverse()
+		var lo: Vector3 = Vector3(INF, INF, INF)
+		var hi: Vector3 = -lo
+		for i: int in 8:
+			var p: Vector3 = inv * (l.global_transform * box.get_endpoint(i))
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var h: Vector2 = size * 0.5
+		var fits: bool = box.size.x > 0.0 and lo.x >= -h.x - FACE_TOL and hi.x <= h.x + FACE_TOL and lo.y >= -h.y - FACE_TOL and hi.y <= h.y + FACE_TOL and lo.z >= -FACE_TOL and hi.z <= FACE_TOL
+		_check(fits, "%s: the label fits the %.2f x %.2f face (face space %s .. %s)" % [scene_name, size.x, size.y, lo, hi])
+		var fill: float = maxf((hi.x - lo.x) / size.x, (hi.y - lo.y) / size.y)
+		_check(fill >= FACE_FILL_MIN, "%s: the label is sized to the face (fills %.0f%% >= %.0f%%)" % [scene_name, fill * 100.0, FACE_FILL_MIN * 100.0])
+	if want in GROUNDED_STYLES:
+		var mb: AABB = _mesh_aabb(carrier)
+		_check(absf(mb.position.y - b.global_position.y) <= GROUND_TOL, "%s: the %s stands on the ground (base y %.2f)" % [scene_name, want, mb.position.y - b.global_position.y])
+		var foot: PackedVector2Array = PackedVector2Array([Vector2(mb.position.x, mb.position.z), Vector2(mb.end.x, mb.position.z), Vector2(mb.end.x, mb.end.z), Vector2(mb.position.x, mb.end.z)])
+		var clear: bool = true
+		for part: PackedVector2Array in b.footprint_parts():
+			if not Geometry2D.intersect_polygons(foot, part).is_empty():
+				clear = false
+		_check(clear, "%s: the %s stands outside the building footprint" % [scene_name, want])
+	var bodies: Array[Node] = carrier.find_children("*", "StaticBody3D", true, false)
+	if want in SOLID_STYLES:
+		var ok: bool = not bodies.is_empty()
+		for n: Node in bodies:
+			var body: StaticBody3D = n as StaticBody3D
+			ok = ok and body.collision_layer == Motor.L_WALL and body.collision_mask == 0 and body.has_meta(NO_WALLRUN_META)
+		_check(ok, "%s: the %s is solid, L_WALL / mask 0, no wall runs (%d bodies)" % [scene_name, want, bodies.size()])
+	else:
+		_check(bodies.is_empty(), "%s: the %s has no collision (%d bodies)" % [scene_name, want, bodies.size()])
+
+
+## World bounds of every mesh under n.
+func _mesh_aabb(n: Node) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	for c: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = c as MeshInstance3D
+		var bb: AABB = mi.global_transform * mi.get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out

@@ -7,6 +7,7 @@
 [node name="bungalow" type="Node3D" unique_id=917158478]
 script = ExtResource("1_3p37m")
 building_type = &"bungalow"
+sign_style = &"yard"
 sign_text = "FOR SALE – CHEAP!"
 sign_color = Color(0.6901961, 0.16470589, 0.16470589, 1)
 text_color = Color(1, 1, 1, 1)

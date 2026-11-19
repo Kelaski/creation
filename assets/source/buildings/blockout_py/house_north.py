@@ -11,9 +11,8 @@ boards_z(8.0, 25.0, 26.4, 1.0, 2.4, 1)
 boards_z(8.0, 25.0, 26.4, 5.0, 6.4, 1)
 wall_x("WallS", 24.0, 24.0 + T, 0.0, 8.0, 0.0, EAVE, [(5.0, 6.4, 5.0, 6.4)], mkey="wall3")
 boards_x(24.0, 3.0, 4.4, 1.0, 2.4, -1)
-# North: the floor-2 window the garage rubble ramp leads up to.
-wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.1, 7.5, 4.5, 6.3)], mkey="wall3")
-boards_x(30.0, 3.0, 4.4, 1.0, 2.4, 1)
+# North: the floor-2 window the garage rubble route walks in through, blown out down to the floor.
+wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.0, 7.5, 4.0, 6.4)], mkey="wall3")
 # Gable ends (triangles under the roof).
 for (x0, x1) in ((0.0, T), (8.0 - T, 8.0)):
     hull("WallGable", [(x, y, z) for x in (x0, x1) for (y, z) in ((EAVE - 0.1, 24.0), (EAVE - 0.1, 30.0), (9.3, 27.0))], "wall3")
@@ -37,13 +36,76 @@ wall_z("WallPart", 3.2, 3.5, 24.0 + T, 26.6, 4.0, EAVE, mkey="inner")
 box("RoofPorch", -1.2, 0.0, 2.6, 2.8, 24.5, 29.5, "roof")
 box("WallPost", -1.1, -0.9, 0.0, 2.6, 24.6, 24.8, "wall3")
 box("WallPost", -1.1, -0.9, 0.0, 2.6, 29.2, 29.4, "wall3")
-# Collapsed garage north of the house: rubble ramp up to the floor-2 window, broken wall stubs.
-ramp("FloorRubble", "x", 30.0, 32.6, 1.0, 7.0, 0.0, 3.5, mkey="rubble")
-box("WallGarage", 0.0, 8.0, 0.0, 1.4, 33.7, 34.0, "wall3")
-box("WallGarage", 7.7, 8.0, 0.0, 2.5, 30.0, 33.7, "wall3")
-box("WallGarage", 0.0, 0.3, 0.0, 1.0, 31.5, 33.7, "wall3")
+# ---------------- Collapsed garage north of the house (x 0..8, z 30..34) ----------------
+# Its roof broke off the house wall and slumped west into the doorway: the slab is the ramp (Floor,
+# walkable, 33 deg), a rubble heap under its high end tops out level with floor 2 (y 4), and the
+# floor-2 window above is blown out to the floor, so the route walks straight in. The east wall
+# stays standing where it meets the house, 7.6 m (out of a jump-and-mantle's reach from the heap,
+# 4 + 1.28 + 1.9 = 7.18), so the heap never looks out over SpawnA; its north end is a steep break.
+COLORS.update({"slab": (0.30, 0.27, 0.27), "shingle": (0.38, 0.33, 0.31), "door": (0.80, 0.80, 0.74),
+               "glass": (0.70, 0.85, 0.90), "plaster_scar": (0.60, 0.42, 0.34)})
+LANE0, LANE1 = 30.1, 32.5   # the ramp lane, across (z)
+FOOT, TOPX, F2 = -0.6, 5.6, 4.0
+ramp("FloorRubble", "x", LANE0, LANE1, FOOT, TOPX, 0.0, F2, mkey="rubble")
+box("FloorRubbleTop", TOPX, 7.7, F2 - 0.4, F2, 30.0, 32.2, "rubble")
+hull("WallRubble", [(x, 0.0, z) for x in (5.2, 7.7) for z in (30.0, 33.4)] + [(x, F2 - 0.4, z) for x in (TOPX, 7.7) for z in (30.0, 32.2)], "rubble")
+# Walls: the tall east stub, the jagged north stub, the street-side door jamb.
+hull("WallGarageE", [(x, y, z) for x in (7.7, 8.0) for (y, z) in ((0.0, 30.0), (0.0, 33.7), (7.6, 30.0), (7.6, 32.2), (2.8, 33.7))], "wall3")
+for (x0, x1, h) in ((0.0, 1.5, 0.7), (1.5, 3.2, 1.5), (3.2, 5.2, 2.2), (5.2, 7.7, 2.8)):
+    box("WallGarageN", x0, x1, 0.0, h, 33.7, 34.0, "wall3")
+box("WallGarageJamb", 0.0, 0.3, 0.0, 2.4, 33.3, 33.7, "wall3")
+# The slumped slab on the ramp (a hair above it), its shingles, its torn north edge, rafters.
+run = math.hypot(TOPX - FOOT, F2)
+pitch = math.degrees(math.atan2(F2, TOPX - FOOT))
+mid = ((FOOT + TOPX) * 0.5, F2 * 0.5, (LANE0 + LANE1) * 0.5)
+nrm = Vector((-math.sin(math.radians(pitch)), math.cos(math.radians(pitch)), 0.0))
+along = Vector((math.cos(math.radians(pitch)), math.sin(math.radians(pitch)), 0.0))
+c = Vector(mid) + nrm * 0.07
+obox("Slab", tuple(c), (run * 0.5, 0.07, 1.35), "slab", roll=pitch)
+for i in range(13):
+    q = c + along * (-run * 0.5 + 0.35 + i * 0.55) + nrm * 0.08
+    obox("Shingles", tuple(q), (0.2, 0.02, 1.3 - 0.1 * (i % 3 == 2)), "shingle", roll=pitch + 3.0)
+for i in range(6):
+    q = c + along * (-run * 0.5 + 0.6 + i * 1.2) + Vector((0.0, 0.0, 1.38))
+    obox("SlabBroken", tuple(q), (0.32, 0.06, 0.1), "slab", roll=pitch + 12.0 * (1 if i % 2 else -1), yaw=8.0 * i)
+for i, l in enumerate((0.9, 0.5, 1.1, 0.35, 0.8)):
+    q = c + along * (-run * 0.5 + 1.0 + i * 1.3) - nrm * 0.18 + Vector((0.0, 0.0, 1.35 + l * 0.5))
+    obox("Rafter", tuple(q), (0.05, 0.08, l * 0.5), "boards", roll=pitch, yaw=6.0 * (i - 2))
+# The gutter that ran along the slab's high end, torn loose and hanging off the heap.
+tube("Gutter", (TOPX + 0.1, F2 + 0.15, LANE0 + 0.2), (TOPX + 0.2, F2 + 0.05, LANE1 + 0.5), 0.07, "steel")
+tube("Gutter", (TOPX + 0.2, F2 + 0.05, LANE1 + 0.5), (TOPX + 0.6, 1.2, 33.3), 0.07, "steel")
+# The scar on the house wall where the garage roof was: a torn ledger board, raw plaster.
+obox("Ledger", (2.9, 4.35, 30.06), (2.9, 0.1, 0.05), "boards", roll=2.0)
+hull("Scar", [(x, y, 30.01) for (x, y) in ((0.0, 3.2), (0.0, 4.7), (5.8, 4.8), (5.8, 4.1))] + [(x, y, 30.03) for (x, y) in ((0.0, 3.2), (5.8, 4.1))], "plaster_scar", collide=False)
+# What is left of the window: split jambs, a sagging header, glass teeth along it.
+obox("WindowJamb", (5.95, 5.2, 30.06), (0.06, 1.2, 0.06), "boards", roll=3.0)
+obox("WindowJamb", (7.56, 5.0, 30.06), (0.06, 1.0, 0.06), "boards", roll=-6.0)
+obox("WindowHeader", (6.75, 6.45, 30.06), (0.85, 0.07, 0.07), "boards", roll=-4.0)
+for i in range(6):
+    x = 6.15 + i * 0.24
+    obox("Glass", (x, 6.3 - 0.04 * (i % 3), 30.02), (0.05, 0.08 + 0.05 * (i % 2), 0.005), "glass", roll=18.0 * (1 if i % 2 else -1))
+# The garage door: crushed, one half folded against the north stub, the other flat in the dirt;
+# its broken header hangs off the north jamb.
+obox("Door", (1.3, 1.05, 33.35), (1.25, 1.0, 0.03), "door", pitch=-18.0, roll=4.0)
+obox("Door", (2.6, 0.06, 32.95), (0.9, 0.04, 0.6), "door", yaw=15.0, roll=3.0)
+for i in range(4):
+    obox("DoorRib", (1.3, 0.35 + i * 0.5, 33.31 - 0.16 * i), (1.2, 0.03, 0.02), "peel", pitch=-18.0, roll=4.0)
+obox("DoorHeader", (0.15, 2.0, 32.4), (0.12, 0.12, 0.95), "boards", pitch=24.0, pivot=(0.15, 2.4, 33.3))
+# Rubble, bricks and weeds round the foot of the heap and the ramp.
+for i, (x, z, r) in enumerate(((4.9, 33.1, 0.35), (5.6, 33.5, 0.25), (6.9, 33.3, 0.4), (-0.9, 32.7, 0.25),
+                               (0.4, 33.0, 0.3), (-1.0, 30.2, 0.2), (3.8, 33.2, 0.22), (7.3, 32.6, 0.3))):
+    blob("Rubble", (x, 0.0, z), r, "rubble", 30 + i)
+for i, (x, y, z) in enumerate(((1.2, 0.7, 33.85), (2.8, 1.5, 33.85), (4.6, 2.2, 33.85), (6.1, 2.8, 33.85))):
+    blob("BrokenTop", (x, y, z), 0.25, "wall3", 40 + i, squash=0.5)
+for i, (x, z) in enumerate(((-0.9, 31.6), (-0.4, 33.3), (2.0, 33.55), (5.0, 33.5), (7.4, 33.5), (-1.1, 30.4))):
+    tuft("Weeds", (x, 0.0, z), 0.4, 50 + i)
 empty("Stair0", (-1.6, 0.0, 28.7))
 empty("Stair1", (0.9, 0.0, 28.7))
 empty("Stair2", (7.0, 4.0, 28.7))
-empty("Sign", (-1.25, 3.2, 27.0), 90.0)
+# Sign carrier: a mailbox on a post at the front path by the sidewalk.
+empty("Sign", (-1.85, 0.0, 27.3), 90.0)
+# Decay route (building_route_check): sidewalk at the ramp foot -> rubble top -> floor 2.
+empty("Rubble0", (-3.0, 0.15, 31.2))
+empty("Rubble1", (6.6, 4.0, 31.0))
+empty("Rubble2", (6.9, 4.0, 28.4))
 finish("house_north")

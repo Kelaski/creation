@@ -2,19 +2,29 @@
 class_name Building
 extends Node3D
 ## A modelled building (a .glb instance with collision bodies and Stair / RoofAccess / Sign markers,
-## see assets/models/buildings/building_post_import.gd). Builds the sign Label3D on the Sign marker
-## (never saved into the scene) and answers the arena tests: footprint, roof height, stair route.
+## see assets/models/buildings/building_post_import.gd). Places the sign carrier for sign_style at
+## the Sign marker and the name Label3D on the carrier's face (both built at runtime, never saved
+## into the scene) and answers the arena tests: footprint, roof height, stair route.
 
 const MOTOR: Script = preload("res://player/motor/motor.gd")
 const SIGN_NAME: StringName = &"SignLabel"
-const SIGN_PIXEL_SIZE: float = 0.01
-## Average uppercase glyph width as a share of the font size (default font), erring wide.
-const GLYPH_EM: float = 0.62
-const SIGN_MAX_WIDTH_M: float = 8.0
-const SIGN_MAX_PX: int = 150
-const SIGN_MIN_PX: int = 40
+## Sign carrier scenes, one per style: SIGN_DIR + "<style>.tscn" (a SignCarrier).
+const SIGN_DIR: String = "res://props/buildings/signs/"
+const SIGN_STYLES: Array[StringName] = [&"wall", &"roof_letters", &"blade", &"yard", &"mailbox", &"monument", &"pole", &"awning"]
+const CARRIER_NAME: StringName = &"SignCarrier"
+## The label renders at this font size; pixel_size scales it to the carrier's face.
+const SIGN_FONT_PX: int = 96
+## The label fills at most this share of the face, both ways.
+const SIGN_FILL: float = 0.9
+## Without a carrier (an unknown style), the label gets a face this big on the bare marker.
+const SIGN_FALLBACK_FACE: Vector2 = Vector2(8.0, 1.5)
 
 @export var building_type: StringName = &"test_block"
+## Which carrier holds the name: one of SIGN_STYLES.
+@export var sign_style: StringName = &"wall":
+	set(v):
+		sign_style = v
+		_apply_sign()
 @export var sign_text: String = "TEST BLOCK":
 	set(v):
 		sign_text = v
@@ -117,9 +127,19 @@ func _shapes() -> Array[CollisionShape3D]:
 	var out: Array[CollisionShape3D] = []
 	for n: Node in find_children("*", "CollisionShape3D", true, false):
 		var s: CollisionShape3D = n as CollisionShape3D
-		if s.shape != null and s.get_parent() is StaticBody3D:
+		if s.shape != null and s.get_parent() is StaticBody3D and not _in_carrier(s):
 			out.append(s)
 	return out
+
+
+## True under a sign carrier: a monument or pole sign is street furniture, not the building.
+func _in_carrier(n: Node) -> bool:
+	var p: Node = n.get_parent()
+	while p != null and p != self:
+		if p is SignCarrier:
+			return true
+		p = p.get_parent()
+	return false
 
 
 func _shape_points(shape: Shape3D) -> PackedVector3Array:
@@ -149,23 +169,92 @@ func _apply_sign() -> Label3D:
 	var marker: Node3D = find_child("Sign", true, false) as Node3D
 	if marker == null:
 		return null
-	var l: Label3D = marker.get_node_or_null(NodePath(SIGN_NAME)) as Label3D
+	var carrier: SignCarrier = _sign_carrier(marker)
+	var face: Node3D = carrier.face() if carrier != null else null
+	var size: Vector2 = carrier.face_size() if carrier != null else Vector2.ZERO
+	var host: Node3D = marker
+	if face != null and size.x > 0.0 and size.y > 0.0:
+		host = face
+	else:
+		size = SIGN_FALLBACK_FACE
+	var l: Label3D = host.get_node_or_null(NodePath(SIGN_NAME)) as Label3D
 	if l == null:
+		var stale: Node = marker.get_node_or_null(NodePath(SIGN_NAME))
+		if stale != null:
+			stale.free()
 		l = Label3D.new()
 		l.name = SIGN_NAME
-		marker.add_child(l)  # no owner: never saved into the scene
+		host.add_child(l)  # no owner: never saved into the scene
+	if carrier != null:
+		carrier.paint(sign_color)
 	l.text = sign_text
-	l.font_size = clampi(int(SIGN_MAX_WIDTH_M / (GLYPH_EM * SIGN_PIXEL_SIZE * maxi(sign_text.length(), 1))), SIGN_MIN_PX, SIGN_MAX_PX)
-	l.pixel_size = SIGN_PIXEL_SIZE
-	l.outline_size = maxi(l.font_size / 10, 4)
 	l.modulate = text_color
 	l.outline_modulate = sign_color.darkened(0.55)
 	l.shaded = false
 	l.double_sided = false
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.width = SIGN_MAX_WIDTH_M / SIGN_PIXEL_SIZE
-	# Label3D's readable side is +Z; turn it to face the marker's -Z, where the street is.
+	_fit_label(l, size)
+	# Label3D's readable side is +Z; turn it to face the face's (or marker's) -Z, a hair proud of it.
 	l.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	l.position = Vector3(0.0, 0.0, -0.01)
 	return l
+
+
+## The carrier for sign_style under the marker, made (and an old style's freed) as needed; null
+## when the style has no carrier scene.
+func _sign_carrier(marker: Node3D) -> SignCarrier:
+	var path: String = SIGN_DIR + String(sign_style) + ".tscn"
+	var c: SignCarrier = marker.get_node_or_null(NodePath(CARRIER_NAME)) as SignCarrier
+	if c != null and c.scene_file_path == path:
+		return c
+	if c != null:
+		marker.remove_child(c)
+		c.free()
+	if not ResourceLoader.exists(path):
+		push_warning("%s: no sign carrier for style %s (%s)" % [name, sign_style, path])
+		return null
+	c = (load(path) as PackedScene).instantiate() as SignCarrier
+	if c == null:
+		push_warning("%s: %s is not a SignCarrier" % [name, path])
+		return null
+	c.name = CARRIER_NAME
+	marker.add_child(c)  # no owner: never saved into the scene
+	return c
+
+
+## Sizes the label to fill SIGN_FILL of a face `size` metres big: on one line, or on two (wrapped
+## at the space nearest the middle) when that reads bigger.
+func _fit_label(l: Label3D, size: Vector2) -> void:
+	var font: Font = l.font if l.font != null else ThemeDB.fallback_font
+	var px: int = SIGN_FONT_PX
+	var outline: int = maxi(px / 10, 4)
+	var pad: float = 2.0 * outline
+	var line_h: float = font.get_height(px) + l.line_spacing
+	var one: float = font.get_string_size(sign_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var fit: float = minf(size.x / (one + pad), size.y / (line_h + pad))
+	var wrap_px: float = 0.0
+	var cut: int = _middle_space(sign_text)
+	if cut > 0:
+		var a: float = font.get_string_size(sign_text.substr(0, cut), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var b: float = font.get_string_size(sign_text.substr(cut + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var two: float = minf(size.x / (maxf(a, b) + pad), size.y / (2.0 * line_h + pad))
+		if two > fit:
+			fit = two
+			# Room to spare (shaping and outline differ a little from get_string_size), never
+			# enough for the whole text on one line.
+			wrap_px = maxf(a, b) * 1.05 + pad
+	l.font_size = px
+	l.outline_size = outline
+	l.pixel_size = fit * SIGN_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap_px > 0.0 else TextServer.AUTOWRAP_OFF
+	l.width = wrap_px if wrap_px > 0.0 else 500.0
+
+
+## Index of the space nearest the middle of t, or -1 without one.
+static func _middle_space(t: String) -> int:
+	var best: int = -1
+	for i: int in t.length():
+		if t[i] == " " and (best < 0 or absi(i * 2 - t.length()) < absi(best * 2 - t.length())):
+			best = i
+	return best

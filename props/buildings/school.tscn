@@ -7,6 +7,7 @@
 [node name="school" type="Node3D" unique_id=288171064]
 script = ExtResource("1_0wdw5")
 building_type = &"school"
+sign_style = &"monument"
 sign_text = "POOPVILLE ELEMENTARY"
 sign_color = Color(0.16470589, 0.30980393, 0.47843137, 1)
 floors = 3

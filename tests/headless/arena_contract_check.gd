@@ -1486,6 +1486,8 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_park_block(arena, streets, floor_radius, size_name)
 	_check_rim_filled(arena, streets, floor_radius, size_name)
 	_check_rim_boards(arena, size_name)
+	_check_rim_boards_clear_buildings(arena, size_name)
+	_check_bus_stops_face_roads(arena, streets, size_name)
 	_check_board_perches(arena, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
@@ -1948,6 +1950,77 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 		var inward: Vector3 = -Vector3(b.global_position.x, 0.0, b.global_position.z).normalized()
 		var d: float = face.dot(inward)
 		_check(d >= BOARD_FACING_MIN_DOT, "%s: Rim/%s faces the centre (face . inward = %.2f >= %.1f)" % [size_name, b.name, d, BOARD_FACING_MIN_DOT])
+
+
+## No Rim Billboard or WelcomeSign comes within RIM_BOARD_BUILDING_CLEARANCE (x/z) of any part
+## of any Building in the arena (ruling R11: a billboard end sat on the bungalow's corner). The
+## board is measured by its collision footprint (_prop_footprint), the building by
+## footprint_parts(). Arenas without Building nodes (medium, large) pass trivially.
+const RIM_BOARD_BUILDING_CLEARANCE: float = 1.0
+
+
+func _check_rim_boards_clear_buildings(arena: Node, size_name: String) -> void:
+	var rim: Node = arena.get_node_or_null(^"Rim")
+	if rim == null:
+		return
+	var buildings: Array[Building] = []
+	for n: Node in arena.find_children("*", "Node3D", true, false):
+		if n is Building:
+			buildings.append(n as Building)
+	for c: Node in rim.get_children():
+		if not (c is Billboard or c is WelcomeSign):
+			continue
+		var board: PackedVector2Array = _prop_footprint(c as Node3D)
+		_check(not board.is_empty(), "%s: Rim/%s has a collision footprint" % [size_name, c.name])
+		if board.is_empty():
+			continue
+		var gap: float = INF
+		var nearest: String = "none"
+		for b: Building in buildings:
+			for part: PackedVector2Array in b.footprint_parts():
+				var g: float = _rect_gap(board, part)
+				if g < gap:
+					gap = g
+					nearest = String(b.name)
+		_check(gap >= RIM_BOARD_BUILDING_CLEARANCE, "%s: Rim/%s stays >= %.1f m clear of every Building (nearest %s, %.2f m)" % [size_name, c.name, RIM_BOARD_BUILDING_CLEARANCE, nearest, gap])
+
+
+## Every Props/BusStop* shelter opens onto its road (ruling R12): the shelter's open side -- the
+## bus_stop.glb's local +Z, the back glass and the bench's back being on its -Z -- points at the
+## closest point of the nearest live road's centreline (dot > BUS_STOP_FACING_MIN_DOT).
+const BUS_STOP_FACING_MIN_DOT: float = 0.7
+const BUS_STOP_SCENE: String = "res://props/street/bus_stop.tscn"
+
+
+func _check_bus_stops_face_roads(arena: Node, streets: CityStreets, size_name: String) -> void:
+	var props: Node = arena.get_node_or_null(^"Props")
+	if props == null:
+		return
+	var roads: Array[StreetLayout.Road] = []
+	for r: StreetLayout.Road in streets.layout().roads:
+		if r.alive():
+			roads.append(r)
+	var count: int = 0
+	for c: Node in props.get_children():
+		if not (c is Node3D) or c.scene_file_path != BUS_STOP_SCENE:
+			continue
+		count += 1
+		var stop: Node3D = c as Node3D
+		var p: Vector2 = _xz(stop.global_position)
+		var best: float = INF
+		var target: Vector2 = p
+		for r: StreetLayout.Road in roads:
+			var a: Vector2 = Vector2(r.lo_end(), r.across) if r.along_x else Vector2(r.across, r.lo_end())
+			var b: Vector2 = Vector2(r.hi_end(), r.across) if r.along_x else Vector2(r.across, r.hi_end())
+			var q: Vector2 = Geometry2D.get_closest_point_to_segment(p, a, b)
+			if p.distance_to(q) < best:
+				best = p.distance_to(q)
+				target = q
+		var open: Vector2 = _xz(stop.global_basis.z).normalized()
+		var to_road: Vector2 = (target - p).normalized()
+		var d: float = open.dot(to_road)
+		_check(best < INF and d > BUS_STOP_FACING_MIN_DOT, "%s: Props/%s opens onto its road (open side . to road centreline %s = %.2f > %.1f)" % [size_name, stop.name, target, d, BUS_STOP_FACING_MIN_DOT])
+	_check(count >= 1, "%s: has a bus stop under Props (%d)" % [size_name, count])
 
 
 ## Board tops and base tops are perches (solid L_WALL, mantleable). A player standing on any of

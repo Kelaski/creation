@@ -29,5 +29,6 @@ wall_x("WallPart", -20.8, -20.5, 18.0 + T, 27.0 - T, 0.0, EAVE, [(19.5, 20.7, 0.
 wall_z("WallPart", 22.0, 22.3, -25.0 + T, -20.8, 0.0, EAVE, [(-23.5, -22.5, 0.0, 2.2)], mkey="inner")
 empty("Stair0", (21.7, 0.0, -14.5))
 empty("Stair1", (21.7, 0.0, -16.5))
-empty("Sign", (23.5, 2.75, -14.95), 180.0)
+# Sign carrier: a realtor yard sign on the front lawn, east of the path.
+empty("Sign", (24.6, 0.0, -14.5), 180.0)
 finish("bungalow")

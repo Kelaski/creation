@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bddgicxu5ihli"]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_rfpg7"]
+[ext_resource type="PackedScene" uid="uid://chykpwleg2eix" path="res://assets/models/buildings/signs/yard.glb" id="2_j07c8"]
+
+[node name="yard" type="Node3D" unique_id=1993194522]
+script = ExtResource("1_rfpg7")
+
+[node name="Model" parent="." unique_id=1972147243 instance=ExtResource("2_j07c8")]

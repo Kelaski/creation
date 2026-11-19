@@ -6,6 +6,7 @@
 [node name="planetarium_dome" type="Node3D" unique_id=269653771]
 script = ExtResource("1_07qhr")
 building_type = &"planetarium_dome"
+sign_style = &"pole"
 sign_text = "POOPVILLE PLANETARIUM"
 sign_color = Color(0.13725491, 0.22352941, 0.35686275, 1)
 text_color = Color(0.9098039, 0.9411765, 1, 1)

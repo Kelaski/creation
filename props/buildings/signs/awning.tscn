@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://veysgr67po3b"]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_ebfg2"]
+[ext_resource type="PackedScene" uid="uid://cq5sswk4sr3tw" path="res://assets/models/buildings/signs/awning.glb" id="2_g5s8j"]
+
+[node name="awning" type="Node3D" unique_id=1709424732]
+script = ExtResource("1_ebfg2")
+
+[node name="Model" parent="." unique_id=779587542 instance=ExtResource("2_g5s8j")]

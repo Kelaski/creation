@@ -7,6 +7,7 @@
 [node name="house_north" type="Node3D" unique_id=737575490]
 script = ExtResource("1_0xrpt")
 building_type = &"house_north"
+sign_style = &"mailbox"
 sign_text = "THE STINKERSONS"
 sign_color = Color(0.41960785, 0.2901961, 0.16470589, 1)
 text_color = Color(0.9529412, 0.9019608, 0.78431374, 1)

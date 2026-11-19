@@ -7,6 +7,7 @@
 [node name="corner_store" type="Node3D" unique_id=1107732703]
 script = ExtResource("1_86n4d")
 building_type = &"corner_store"
+sign_style = &"awning"
 sign_text = "STINKY'S CORNER MART"
 sign_color = Color(0.18431373, 0.47843137, 0.22745098, 1)
 text_color = Color(1, 0.9607843, 0.8392157, 1)

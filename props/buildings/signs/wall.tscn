@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://cfqjquis6f0ec"]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_bpp6i"]
+[ext_resource type="PackedScene" uid="uid://orsgscktfsb7" path="res://assets/models/buildings/signs/wall.glb" id="2_uhqrl"]
+
+[node name="wall" type="Node3D" unique_id=329669463]
+script = ExtResource("1_bpp6i")
+
+[node name="Model" parent="." unique_id=1638063381 instance=ExtResource("2_uhqrl")]

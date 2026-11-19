@@ -77,5 +77,6 @@ empty("Stair3", (2.3, 4.0, 8.3))
 empty("Stair4", (2.3, 8.0, 1.3))
 empty("Stair5", (0.3, 8.0, 1.3))
 empty("RoofAccess", (0.3, 12.0, 8.3))
-empty("Sign", (6.0, 3.3, -0.15), 0.0)
+# Sign carrier: a brick monument on the street-side lawn by the main entrance.
+empty("Sign", (5.0, 0.0, -1.55), 0.0)
 finish("school")

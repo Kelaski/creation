@@ -1,0 +1,394 @@
+# Sign carriers (ruling R15): one small detailed prop per sign style, each saved as
+# assets/source/buildings/signs/<style>.blend and exported to assets/models/buildings/signs/<style>.glb
+# (imported with assets/models/street/street_post_import.gd: collision on L_WALL, mask 0, no_wallrun).
+# Coordinates are the carrier's own Godot frame: origin at the mount point (ground for yard, mailbox,
+# monument and pole; the wall / awning edge / roof edge for the others), readable side towards -Z,
+# +Y up. The "Face" empty marks the printable face: its centre, readable side its local -Z, text up
+# its local +Y, size in its face_size custom property (glTF extras). Meshes named Paint* take the
+# building's sign colour in Godot. Only monument and pole carry collision (-convcol).
+# Run each style with: exec(open(".../signs.py").read()); build_all()  (or one: build("pole")).
+exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+FRONT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))  # a face reading towards -Z
+
+
+# ------------------------------------------------------------------------------------------------
+def mailbox():
+    """A chunky rural mailbox on a bent wooden post at the front path; the name on its +X side."""
+    # Post: a sunk footing, the lower post plumb, the upper post bent over a few degrees.
+    blob("Footing", (0.0, 0.0, 0.0), 0.22, "concrete", 1, squash=0.3)
+    obox("Post", (0.0, 0.32, 0.0), (0.065, 0.32, 0.065), "wood")
+    obox("Post", (0.0, 0.8, 0.0), (0.065, 0.18, 0.065), "wood", roll=-5.0, pitch=3.0, pivot=(0.0, 0.62, 0.0))
+    obox("PostCrack", (0.068, 0.45, 0.0), (0.004, 0.12, 0.02), "wood_dk")
+    # Support plank and two diagonal braces under the box.
+    top = 0.98
+    obox("Plank", (0.03, top - 0.03, 0.0), (0.16, 0.03, 0.5), "wood", roll=-5.0, pivot=(0.0, top, 0.0))
+    for s in (-1, 1):
+        tube("Brace", (0.0, 0.72, 0.0), (0.04, top - 0.06, s * 0.34), 0.022, "wood_dk", 6)
+    # The box: a flat-sided body with an arched top, its door at -Z, slightly sagging (roll).
+    L, W, HW = 0.5, 0.21, 0.30  # half length (z), half width (x), straight side height
+    pts = []
+    for z in (-L, L):
+        pts += [(-W, top, z), (W, top, z)]
+        for i in range(9):
+            t = math.pi * i / 8
+            pts.append((W * math.cos(t), top + HW + W * math.sin(t), z))
+    R = _rot(roll=-4.0)
+    pv = Vector((0.0, top, 0.0))
+    body = [tuple(pv + R @ (Vector(p) - pv)) for p in pts]
+    _hull("PaintBody", body, "paint", False)
+    # Rust and peeled paint on the body, a dent on the arch.
+    obox("Rust", (0.11, top + 0.08, 0.40), (0.105, 0.05, 0.085), "rust", roll=-4.0, pivot=(0.0, top, 0.0))
+    obox("Peel", (-0.214, top + 0.14, -0.25), (0.004, 0.06, 0.12), "peel", roll=-4.0, pivot=(0.0, top, 0.0))
+    obox("Peel", (-0.214, top + 0.08, 0.30), (0.004, 0.04, 0.07), "peel", roll=-4.0, pivot=(0.0, top, 0.0))
+    ball("Dent", (0.06, top + HW + 0.2, 0.1), 0.05, "rust")
+    # The door: hinged at the bottom, hanging open, with a latch tab; the dark inside.
+    obox("Inside", (0.0, top + 0.25, -L + 0.01), (W - 0.02, 0.22, 0.01), "dark", roll=-4.0, pivot=(0.0, top, 0.0))
+    obox("PaintDoor", (0.0, top + 0.24, -L - 0.02), (W + 0.01, 0.24, 0.012), "paint", pitch=-38.0, pivot=(0.0, top + 0.01, -L - 0.01))
+    obox("Latch", (0.0, top + 0.47, -L - 0.04), (0.04, 0.03, 0.012), "steel", pitch=-38.0, pivot=(0.0, top + 0.01, -L - 0.01))
+    # The red flag on the -X side (raised), on a pivot bolt.
+    ball("FlagBolt", (-W - 0.02, top + 0.2, 0.25), 0.025, "steel")
+    obox("FlagArm", (-W - 0.035, top + 0.38, 0.25), (0.012, 0.2, 0.025), "flag", roll=8.0, pivot=(-W - 0.035, top + 0.2, 0.25))
+    obox("Flag", (-W - 0.035, top + 0.56, 0.18), (0.012, 0.07, 0.09), "flag", roll=8.0, pivot=(-W - 0.035, top + 0.2, 0.25))
+    # Weeds round the foot, a newspaper nobody picked up.
+    tuft("Weeds", (0.12, 0.0, 0.1), 0.35, 2)
+    tuft("Weeds", (-0.15, 0.0, -0.12), 0.28, 3)
+    obox("Newspaper", (0.25, 0.03, -0.3), (0.12, 0.03, 0.06), "white", yaw=30.0)
+    # The name: on the +X side of the body, readable from +X, text running towards the street (-Z).
+    fx = W + 0.004
+    cR = _rot(roll=-4.0)
+    c = Vector((fx, top + 0.15, 0.0))
+    c = tuple(pv + cR @ (c - pv))
+    gz = tuple(cR @ Vector((-1, 0, 0)))
+    gy = tuple(cR @ Vector((0, 1, 0)))
+    gx = tuple(Vector(gy).cross(Vector(gz)))
+    face(c, gx, gy, gz, 0.9, 0.24)
+
+
+# ------------------------------------------------------------------------------------------------
+def yard():
+    """A realtor's yard sign: a leaning white post with a crossbar, the board hanging crooked."""
+    lean = 5.0  # the post was knocked: everything above ground leans
+    pv = (0.0, 0.0, 0.0)
+    blob("Dirt", (0.0, 0.0, 0.0), 0.2, "dirt", 4, squash=0.25)
+    obox("Post", (0.0, 0.95, 0.0), (0.05, 0.95, 0.05), "white", roll=-lean, pivot=pv)
+    obox("PostCap", (0.0, 1.93, 0.0), (0.07, 0.03, 0.07), "white", roll=-lean, pivot=pv)
+    obox("PostDirt", (0.0, 0.12, 0.0), (0.052, 0.12, 0.052), "dirt", roll=-lean, pivot=pv)
+    obox("PeelPost", (0.051, 1.2, 0.0), (0.003, 0.15, 0.03), "wood", roll=-lean, pivot=pv)
+    # Crossbar out along +X, its end a little lower (sagging), a brace in the corner.
+    obox("Crossbar", (0.62, 1.8, 0.0), (0.62, 0.035, 0.035), "white", roll=-lean - 2.0, pivot=pv)
+    tube("Brace", tuple(_rot(roll=-lean) @ Vector((0.0, 1.5, 0.0))), tuple(_rot(roll=-lean) @ Vector((0.3, 1.78, 0.0))), 0.018, "white", 6)
+    end = _rot(roll=-lean - 2.0) @ Vector((1.2, 1.8, 0.0))
+    ball("Finial", tuple(end), 0.045, "white")
+    # Two hooks: the inner one holds, the outer one has slipped, so the board hangs crooked.
+    hooks = [_rot(roll=-lean - 2.0) @ Vector((x, 1.765, 0.0)) for x in (0.25, 1.05)]
+    tube("Hook", tuple(hooks[0]), tuple(hooks[0] + Vector((0, -0.14, 0))), 0.012, "steel", 6)
+    tube("Hook", tuple(hooks[1]), tuple(hooks[1] + Vector((0, -0.24, 0))), 0.012, "steel", 6)
+    bc = Vector(((hooks[0].x + hooks[1].x) * 0.5, hooks[0].y - 0.14 - 0.4, 0.0))
+    tilt = -7.0
+    obox("PaintBoard", tuple(bc), (0.55, 0.36, 0.015), "paint", roll=tilt)
+    obox("BoardTrim", tuple(bc + Vector((0, 0, 0.012))), (0.57, 0.38, 0.01), "white", roll=tilt)
+    obox("Peel", tuple(bc + _rot(roll=tilt) @ Vector((0.42, -0.28, -0.017))), (0.08, 0.05, 0.002), "peel", roll=tilt + 10.0)
+    obox("Peel", tuple(bc + _rot(roll=tilt) @ Vector((-0.46, 0.27, -0.017))), (0.05, 0.04, 0.002), "peel", roll=tilt - 15.0)
+    # A rider plate on the crossbar (its letters long gone) and a flyer box on the post.
+    obox("Rider", tuple(_rot(roll=-lean - 2.0) @ Vector((0.65, 1.95, 0.0))), (0.3, 0.1, 0.012), "white", roll=-lean - 2.0)
+    obox("FlyerBox", tuple(_rot(roll=-lean) @ Vector((0.0, 0.9, -0.09))), (0.11, 0.14, 0.04), "steel_dk", roll=-lean)
+    obox("Flyers", tuple(_rot(roll=-lean) @ Vector((0.0, 1.0, -0.1))), (0.09, 0.03, 0.03), "white", roll=-lean + 12.0)
+    tuft("Weeds", (0.12, 0.0, 0.08), 0.3, 5)
+    tuft("Weeds", (-0.1, 0.0, -0.06), 0.25, 6)
+    R = _rot(roll=tilt)
+    face(tuple(bc + Vector((0, 0, -0.018))), tuple(R @ Vector((1, 0, 0))), tuple(R @ Vector((0, 1, 0))), (0, 0, 1), 0.98, 0.6)
+
+
+# ------------------------------------------------------------------------------------------------
+def monument():
+    """A brick monument sign on a lawn: plinth, two capped pillars, a framed panel between them."""
+    # Collision: the plinth, the two pillars, the panel (convex pieces, L_WALL in Godot).
+    box("Plinth", -1.6, 1.6, 0.0, 0.45, -0.3, 0.3, "brick", collide=True)
+    for s in (-1, 1):
+        x0, x1 = (1.05, 1.6) if s > 0 else (-1.6, -1.05)
+        box("Pillar", x0, x1, 0.45, 1.85, -0.3, 0.3, "brick", collide=True)
+    box("PaintPanel", -1.05, 1.05, 0.55, 1.55, -0.12, 0.12, "paint", collide=True)
+    # Brick courses on the plinth and pillars (thin mortar lines, staggered head joints).
+    for i in range(1, 5):
+        y = i * 0.1
+        box("Mortar", -1.61, 1.61, y - 0.008, y + 0.008, -0.305, 0.305, "mortar", collide=False)
+    for s in (-1, 1):
+        x0, x1 = (1.05, 1.6) if s > 0 else (-1.6, -1.05)
+        for i in range(14):
+            y = 0.45 + (i + 1) * 0.1
+            box("Mortar", x0 - 0.005, x1 + 0.005, y - 0.008, y + 0.008, -0.305, 0.305, "mortar", collide=False)
+            jx = (x0 + x1) * 0.5 + (0.1 if i % 2 else -0.1)
+            box("Mortar", jx - 0.008, jx + 0.008, y - 0.1, y, -0.306, -0.29, "mortar", collide=False)
+    # A few bricks gone dark or missing, mortar crumbling.
+    for (x, y) in ((1.3, 0.85), (-1.4, 1.35), (0.6, 0.25), (-0.4, 0.15)):
+        box("BrickDark", x - 0.1, x + 0.1, y - 0.045, y + 0.045, -0.31, -0.29, "brick_dk", collide=False)
+    blob("Rubble", (1.75, 0.0, -0.2), 0.12, "brick", 7, squash=0.6)
+    blob("Rubble", (1.62, 0.0, -0.42), 0.07, "brick_dk", 8, squash=0.6)
+    # Stone caps; the left one cracked and slid, the right one missing its ball finial (a stub).
+    obox("Cap", (-1.325, 1.91, 0.0), (0.33, 0.06, 0.36), "stone", yaw=4.0, roll=2.0)
+    obox("Cap", (1.325, 1.91, 0.0), (0.33, 0.06, 0.36), "stone")
+    ball("Finial", (-1.31, 2.1, 0.0), 0.13, "stone")
+    obox("FinialStub", (1.325, 2.0, 0.0), (0.07, 0.04, 0.07), "stone_dk")
+    ball("FinialFallen", (1.95, 0.12, -0.55), 0.12, "stone")
+    # The panel's frame (raised moulding) and a coping stone over it, cracked in two.
+    box("Frame", -1.05, 1.05, 1.47, 1.55, -0.16, 0.12, "stone", collide=False)
+    box("Frame", -1.05, 1.05, 0.55, 0.63, -0.16, 0.12, "stone", collide=False)
+    box("Frame", -1.05, -0.97, 0.63, 1.47, -0.16, 0.12, "stone", collide=False)
+    box("Frame", 0.97, 1.05, 0.63, 1.47, -0.16, 0.12, "stone", collide=False)
+    obox("Coping", (-0.5, 1.6, 0.0), (0.56, 0.05, 0.18), "stone", roll=1.5)
+    obox("Coping", (0.56, 1.59, 0.0), (0.5, 0.05, 0.18), "stone", roll=-3.0)
+    obox("Peel", (0.6, 0.9, -0.125), (0.18, 0.08, 0.003), "peel", roll=12.0)
+    # Bird droppings down the panel (a pigeon's favourite), a vine up the left pillar, weeds.
+    for (x, l) in ((-0.3, 0.25), (0.15, 0.4), (0.7, 0.18)):
+        box("Dropping", x - 0.02, x + 0.02, 1.47 - l, 1.47, -0.165, -0.16, "dropping", collide=False)
+    for i in range(7):
+        y = 0.2 + i * 0.24
+        obox("Vine", (-1.55 + 0.05 * math.sin(i), y, -0.32), (0.03, 0.14, 0.012), "moss", roll=25.0 * math.sin(i * 1.7))
+        ball("Leaf", (-1.5 + 0.08 * math.cos(i * 2.1), y + 0.08, -0.33), 0.05, "weeds", 2, 6)
+    for (x, z, sd) in ((-1.2, -0.42, 9), (0.3, -0.4, 10), (1.3, -0.4, 11), (-0.6, 0.4, 12)):
+        tuft("Weeds", (x, 0.0, z), 0.3, sd)
+    face((0.0, 1.05, -0.165), *FRONT, 1.86, 0.78)
+
+
+# ------------------------------------------------------------------------------------------------
+def pole():
+    """A roadside pole sign: a cracked footing, a slightly bent steel pole, a lit cabinet sign with
+    a bulb row, and a letter board under it with a missing letter tile."""
+    # Collision: the footing, the pole, the cabinet.
+    hull("Footing", cyl_pts(0.0, 0.0, 0.38, 0.0, 0.35, 12), "concrete", collide=True)
+    hull("Pole", cyl_pts(0.0, 0.0, 0.14, 0.35, 6.2, 10), "steel", collide=True)
+    # The cabinet's collision takes its pitched hood: the top is too steep to stand on (no perch).
+    hull("Cabinet", [(x, y, z) for x in (-1.55, 1.55) for (y, z) in ((4.5, -0.24), (4.5, 0.24), (6.05, -0.24), (6.05, 0.24), (6.42, 0.0))], "steel_dk", collide=True)
+    # The footing cracked, a chunk broken off; rust bands and a bent upper section of pole.
+    obox("FootingChunk", (0.33, 0.12, -0.25), (0.1, 0.1, 0.08), "concrete", yaw=30.0, roll=20.0)
+    obox("Crack", (0.0, 0.2, -0.381), (0.01, 0.15, 0.004), "dark", roll=10.0)
+    for y in (0.7, 2.1, 3.6):
+        hull("RustBand", cyl_pts(0.0, 0.0, 0.147, y, y + 0.12, 10), "rust", collide=False)
+    tube("PoleBent", (0.0, 6.1, 0.0), (0.08, 6.7, 0.02), 0.13, "steel", 10)
+    obox("PoleCap", (0.09, 6.74, 0.02), (0.16, 0.03, 0.16), "steel_dk")
+    # Cabinet: a painted face panel, a frame round it, a back, top cap, side brackets to the pole.
+    box("PaintFace", -1.35, 1.35, 4.6, 5.95, -0.255, -0.24, "paint", collide=False)
+    box("PaintBack", -1.35, 1.35, 4.6, 5.95, 0.24, 0.255, "paint", collide=False)
+    for (x0, x1, y0, y1) in ((-1.5, 1.5, 6.0, 6.1), (-1.5, 1.5, 4.45, 4.55), (-1.5, -1.38, 4.55, 6.0), (1.38, 1.5, 4.55, 6.0)):
+        box("Frame", x0, x1, y0, y1, -0.28, 0.28, "white", collide=False)
+    hull("PaintHood", [(x, y, z) for x in (-1.58, 1.58) for (y, z) in ((6.05, -0.33), (6.05, 0.33), (6.1, -0.33), (6.1, 0.33), (6.45, 0.0))], "paint", collide=False)
+    for s in (-1, 1):
+        tube("Strut", (0.0, 3.7, 0.0), (s * 1.1, 4.45, 0.0), 0.04, "steel", 6)
+    # Bulbs along the hood's front slope, one smashed (dark) and one missing (just the socket).
+    for i in range(9):
+        x = -1.2 + i * 0.3
+        box("Socket", x - 0.03, x + 0.03, 6.2, 6.25, -0.2, -0.14, "steel_dk", collide=False)
+        if i == 6:
+            continue
+        ball("Bulb", (x, 6.29, -0.19), 0.06, "dark" if i == 2 else "bulb")
+    # Peeling paint and rust weeping from the frame's bottom corners.
+    obox("Peel", (0.95, 5.75, -0.258), (0.22, 0.09, 0.002), "peel", roll=8.0)
+    box("RustStreak", -1.36, -1.3, 4.3, 4.55, -0.29, -0.27, "rust", collide=False)
+    box("RustStreak", 1.3, 1.36, 4.35, 4.55, -0.29, -0.27, "rust", collide=False)
+    # Pigeons' work on the cap, a nest in the bent top.
+    for x in (-0.9, -0.2, 0.5, 1.2):
+        obox("Dropping", (x + 0.12, 6.17, -0.26), (0.05, 0.005, 0.05), "dropping", pitch=-49.0)
+        box("Dropping", x - 0.015, x + 0.015, 5.9, 6.1, -0.285, -0.28, "dropping", collide=False)
+    blob("Nest", (0.12, 6.82, 0.02), 0.18, "wood_dk", 13, squash=0.35)
+    # The letter board under the cabinet: a frame of rails with blank tiles, one slot empty and its
+    # tile dangling by a corner.
+    box("BoardBack", -1.2, 1.2, 3.75, 4.3, -0.04, 0.04, "white", collide=False)
+    for y in (3.75, 4.02, 4.3):
+        box("Rail", -1.25, 1.25, y - 0.015, y + 0.015, -0.07, 0.04, "steel_dk", collide=False)
+    for i in range(10):
+        x = -1.08 + i * 0.24
+        if i == 6:
+            obox("TileFallen", (x + 0.06, 3.62, -0.07), (0.09, 0.11, 0.008), "black", roll=38.0, pivot=(x - 0.09, 3.75, -0.07))
+            continue
+        y = 4.16 if i % 2 else 3.89
+        box("Tile", x - 0.09, x + 0.09, y - 0.11, y + 0.11, -0.06, -0.045, "black", collide=False)
+    tuft("Weeds", (0.3, 0.35, 0.2), 0.3, 14)
+    tuft("Weeds", (-0.4, 0.0, -0.3), 0.35, 15)
+    face((0.0, 5.275, -0.262), *FRONT, 2.6, 1.25)
+
+
+# ------------------------------------------------------------------------------------------------
+def wall():
+    """A carved stone panel on a facade: moulded frame, a cornice with dentils, corbels under it,
+    a chipped corner, a crack, moss and pigeon streaks. Origin on the wall, panel out to -Z."""
+    W, H, D = 3.3, 0.75, 0.2  # half width, half height, depth
+    box("Panel", -W, W, -H, H, -D, 0.0, "stone", collide=False)
+    # Raised frame round the recessed field (the face).
+    t = 0.14
+    for (x0, x1, y0, y1) in ((-W, W, H - t, H), (-W, W, -H, -H + t), (-W, -W + t, -H + t, H - t), (W - t, W - 0.5, -H + t, H - t)):
+        box("Frame", x0, x1, y0, y1, -D - 0.07, -D, "stone", collide=False)
+    # The top-right corner chipped off: the frame stops short there, a chunk lies on the corbel.
+    box("Frame", W - t, W, -H + t, H - 0.45, -D - 0.07, -D, "stone", collide=False)
+    obox("Chip", (W - 0.1, H - 0.18, -D - 0.04), (0.1, 0.16, 0.05), "stone_dk", roll=25.0)
+    # Cornice: two stepped courses wider than the panel, dentils under the lower one.
+    box("Cornice", -W - 0.12, W + 0.12, H, H + 0.1, -D - 0.12, 0.0, "stone", collide=False)
+    box("Cornice", -W - 0.22, W + 0.22, H + 0.1, H + 0.2, -D - 0.2, 0.0, "stone", collide=False)
+    for i in range(23):
+        x = -W + 0.05 + i * 0.3
+        if i == 15:
+            continue  # one dentil fallen out
+        box("Dentil", x - 0.06, x + 0.06, H - 0.07, H, -D - 0.11, -D - 0.07, "stone_dk", collide=False)
+    # Corbels under each end.
+    for s in (-1, 1):
+        x = s * (W - 0.25)
+        hull("Corbel", [(x + dx, y, z) for dx in (-0.16, 0.16) for (y, z) in ((-H, 0.0), (-H, -D - 0.16), (-H - 0.45, 0.0), (-H - 0.12, -D - 0.12))], "stone_dk", collide=False)
+    # Crack across the face, moss from the cornice, pigeon streaks.
+    for (x, y, r) in ((1.6, 0.25, -35.0), (1.85, -0.05, -60.0), (2.0, -0.32, -30.0)):
+        obox("Crack", (x, y, -D - 0.002), (0.17, 0.012, 0.003), "dark", roll=r)
+    for i in range(6):
+        x = -W + 0.15 + i * 0.13
+        obox("Moss", (x, H - 0.1 - 0.06 * (i % 3), -D - 0.075), (0.07, 0.12 + 0.05 * (i % 2), 0.01), "moss", roll=8.0 * (i - 3))
+    for x in (-1.4, -0.3, 0.9, 2.3):
+        box("Dropping", x - 0.025, x + 0.025, H - 0.5, H - 0.14, -D - 0.075, -D - 0.07, "dropping", collide=False)
+        box("Dropping", x - 0.06, x + 0.06, H + 0.2, H + 0.21, -D - 0.2, -D - 0.08, "dropping", collide=False)
+    face((0.0, 0.0, -D - 0.002), *FRONT, 2 * (W - t) - 0.1, 2 * (H - t) - 0.06)
+
+
+# ------------------------------------------------------------------------------------------------
+def blade():
+    """A vertical neon blade sign on a front corner: a painted box out from the wall on two arms,
+    neon tubes round its -X face (one run broken and dangling), a bulb chevron on top. The face
+    reads up the blade, towards -X. Origin on the wall at the blade's mid height."""
+    X0, X1 = -0.18, 0.18   # thickness
+    Z0, Z1 = -1.45, -0.35  # out from the wall
+    Y0, Y1 = -2.5, 2.5
+    box("PaintBlade", X0, X1, Y0, Y1, Z0, Z1, "paint", collide=False)
+    box("Trim", X0 - 0.02, X1 + 0.02, Y1, Y1 + 0.08, Z0 - 0.02, Z1 + 0.02, "steel_dk", collide=False)
+    box("Trim", X0 - 0.02, X1 + 0.02, Y0 - 0.08, Y0, Z0 - 0.02, Z1 + 0.02, "steel_dk", collide=False)
+    box("Trim", X0 - 0.02, X1 + 0.02, Y0, Y1, Z0 - 0.06, Z0, "steel_dk", collide=False)
+    # Wall plate and two arms with diagonal braces, bolts.
+    box("WallPlate", -0.25, 0.25, Y0 + 0.3, Y1 - 0.3, -0.06, 0.0, "steel_dk", collide=False)
+    for y in (Y1 - 0.5, Y0 + 0.5):
+        box("Arm", -0.05, 0.05, y - 0.05, y + 0.05, Z1, -0.06, "steel", collide=False)
+        tube("ArmBrace", (0.0, y - 0.45 * (1 if y > 0 else -1), -0.06), (0.0, y, Z1), 0.025, "steel", 6)
+        for dx in (-0.15, 0.15):
+            ball("Bolt", (dx, y, -0.07), 0.03, "steel")
+    # Neon: an outer run (pink) and an inner run (cyan) round the -X face, on stand-off clips.
+    x = X0 - 0.06
+    o = [(Y1 - 0.12, Z1 - 0.1), (Y1 - 0.12, Z0 + 0.1), (Y0 + 0.12, Z0 + 0.1), (Y0 + 0.12, Z1 - 0.1)]
+    for i in range(4):
+        (ya, za), (yb, zb) = o[i], o[(i + 1) % 4]
+        if i == 2:
+            # The bottom run is broken: half of it hangs from its last clip.
+            tube("Neon", (x, ya, za), (x, ya, (za + zb) * 0.5 - 0.05), 0.035, "neon_pink")
+            tube("NeonBroken", (x, ya, (za + zb) * 0.5 + 0.1), (x - 0.05, ya - 0.45, zb + 0.05), 0.035, "dark")
+            continue
+        tube("Neon", (x, ya, za), (x, yb, zb), 0.035, "neon_pink")
+    inner = [(Y1 - 0.24, Z1 - 0.2), (Y1 - 0.24, Z0 + 0.2), (Y0 + 0.24, Z0 + 0.2), (Y0 + 0.24, Z1 - 0.2)]
+    for i in range(4):
+        (ya, za), (yb, zb) = inner[i], inner[(i + 1) % 4]
+        tube("NeonInner", (x + 0.01, ya, za), (x + 0.01, yb, zb), 0.025, "neon_cyan")
+    for y in (Y1 - 0.12, Y0 + 0.12, 1.2, -1.2):
+        for z in (Z1 - 0.1, Z0 + 0.1):
+            box("Clip", X0 - 0.06, X0, y - 0.03, y + 0.03, z - 0.02, z + 0.02, "steel_dk", collide=False)
+    # A chevron on top, pointing out at the street, ringed with bulbs (two dead).
+    hull("PaintChevron", [(dx, y, z) for dx in (-0.12, 0.12) for (y, z) in ((Y1 + 0.08, Z1), (Y1 + 0.08, Z0 - 0.3), (Y1 + 0.75, Z1 - 0.35))], "paint", collide=False)
+    for i in range(5):
+        t = i / 4.0
+        ball("Bulb", (-0.15, Y1 + 0.12 + 0.55 * t, Z0 - 0.25 + 0.8 * t), 0.05, "dark" if i in (1, 4) else "bulb")
+    # Grime streaks and wires dangling from the underside.
+    for z in (-0.6, -1.1):
+        box("Grime", X0 - 0.004, X0, Y0, Y0 + 0.7, z - 0.03, z + 0.03, "dark", collide=False)
+    tube("Wire", (0.0, Y0 - 0.08, -0.9), (0.06, Y0 - 0.6, -0.8), 0.012, "black", 5)
+    tube("Wire", (0.05, Y0 - 0.08, -1.1), (-0.02, Y0 - 0.45, -1.2), 0.012, "black", 5)
+    # The face: on -X, text running up the blade (text up towards -Z, away from the wall).
+    face((X0 - 0.004, 0.0, (Z0 + Z1) * 0.5), (0, -1, 0), (0, 0, -1), (1, 0, 0), 4.4, 0.82)
+
+
+# ------------------------------------------------------------------------------------------------
+def awning():
+    """A store fascia on an awning's front edge: a painted board with trim, a striped scalloped
+    valance under it (torn, one scallop dangling), brackets back to the awning, a sagging end.
+    Origin at the awning's front edge, at its underside; the board stands out at -Z."""
+    W = 4.2
+    box("PaintBoard", -W, W, -0.32, 0.55, -0.1, -0.02, "paint", collide=False)
+    box("Trim", -W - 0.04, W + 0.04, 0.55, 0.62, -0.13, -0.02, "white", collide=False)
+    box("Trim", -W - 0.04, W + 0.04, -0.38, -0.32, -0.13, -0.02, "white", collide=False)
+    for s in (-1, 1):
+        box("Trim", s * W - 0.04, s * W + 0.04, -0.32, 0.55, -0.13, -0.02, "white", collide=False)
+        box("Bracket", s * (W - 0.4) - 0.04, s * (W - 0.4) + 0.04, 0.0, 0.05, -0.02, 0.5, "steel_dk", collide=False)
+    # Valance: alternating stripes, scalloped, below the board.
+    n = 20
+    for i in range(n):
+        x0 = -W + i * (2 * W / n)
+        x1 = x0 + 2 * W / n
+        if i in (4, 13):
+            continue  # torn off
+        key = "paint" if i % 2 == 0 else "fabric"
+        name = "PaintStripe" if i % 2 == 0 else "Stripe"
+        pts = []
+        xm = (x0 + x1) * 0.5
+        for k in range(7):
+            t = math.pi * k / 6
+            pts.append((xm + (x1 - x0) * 0.5 * math.cos(t), -0.62 - 0.12 * math.sin(t), -0.07))
+        pts += [(x0, -0.38, -0.07), (x1, -0.38, -0.07)]
+        pts = pts + [(p[0], p[1], p[2] - 0.02) for p in pts]
+        if i == 16:
+            # One scallop hangs by a corner.
+            R = _rot(roll=-30.0)
+            pv = Vector((x0, -0.38, -0.08))
+            pts = [tuple(pv + R @ (Vector(p) - pv)) for p in pts]
+        _hull(name, pts, key, False)
+    # Peeled patch and a rust stain on the board, a pigeon on the trim's work.
+    obox("Peel", (-2.9, 0.35, -0.103), (0.35, 0.12, 0.002), "peel", roll=-6.0)
+    obox("Peel", (3.3, -0.15, -0.103), (0.2, 0.1, 0.002), "peel", roll=10.0)
+    for x in (-1.5, 0.4, 2.6):
+        box("Dropping", x - 0.02, x + 0.02, 0.25, 0.55, -0.105, -0.1, "dropping", collide=False)
+    face((0.0, 0.115, -0.104), *FRONT, 8.0, 0.6)
+
+
+# ------------------------------------------------------------------------------------------------
+def roof_letters():
+    """Big letters on a roof edge: a steel truss catwalk standing on the edge, footings and back
+    stays into the roof, lamps on arms lighting the letters (one hanging broken), rust, a nest.
+    Origin at the roof edge, the letters face -Z."""
+    W = 2.15
+    for y in (0.18, 1.5):
+        tube("Rail", (-W, y, -0.08), (W, y, -0.08), 0.05, "steel", 8)
+        tube("Rail", (-W, y, 0.18), (W, y, 0.18), 0.04, "steel", 8)
+    n = 8
+    for i in range(n + 1):
+        x = -W + i * (2 * W / n)
+        tube("Upright", (x, 0.0, -0.08), (x, 1.55, -0.08), 0.035, "steel", 6)
+        tube("Upright", (x, 0.0, 0.18), (x, 1.55, 0.18), 0.03, "steel", 6)
+        box("FootPlate", x - 0.09, x + 0.09, 0.0, 0.03, -0.17, 0.27, "steel_dk", collide=False)
+        if i < n:
+            xb = x + 2 * W / n
+            tube("Diagonal", (x, 0.18, -0.08), (xb, 1.5, -0.08), 0.022, "steel", 6)
+        tube("Stay", (x, 1.5, 0.18), (x, 0.0, 0.9), 0.025, "steel", 6)
+    # Backing boards behind the letters, in sections, one sagged.
+    for i in range(4):
+        x0 = -W + 0.05 + i * (2 * W - 0.1) / 4
+        x1 = x0 + (2 * W - 0.1) / 4 - 0.03
+        obox("PaintBacking", ((x0 + x1) * 0.5, 0.86, -0.02), ((x1 - x0) * 0.5, 0.6, 0.02), "paint", roll=-4.0 if i == 2 else 0.0)
+    # Rust patches on the rails, a nest on an upright.
+    for x in (-1.3, 0.2, 1.6):
+        hull("Rust", [(x + dx, 0.18 + dy, -0.08 + dz) for dx in (-0.12, 0.12) for dy in (-0.055, 0.055) for dz in (-0.055, 0.055)], "rust", collide=False)
+    blob("Nest", (W - 0.05, 1.62, 0.05), 0.16, "wood_dk", 16, squash=0.35)
+    # Lamps on arms in front, aimed up at the letters; the middle one hangs by its cable.
+    for (x, broken) in ((-1.4, False), (0.0, True), (1.4, False)):
+        tube("LampArm", (x, 0.18, -0.08), (x, 0.08, -0.75), 0.025, "steel_dk", 6)
+        if broken:
+            tube("Cable", (x, 0.08, -0.75), (x + 0.05, -0.45, -0.8), 0.01, "black", 5)
+            obox("Lamp", (x + 0.05, -0.55, -0.8), (0.1, 0.12, 0.1), "steel_dk", pitch=70.0)
+            continue
+        obox("Lamp", (x, 0.18, -0.8), (0.11, 0.1, 0.12), "steel_dk", pitch=-35.0)
+        obox("LampGlass", (x, 0.27, -0.85), (0.08, 0.01, 0.08), "bulb", pitch=-35.0)
+    for x in (-0.8, 0.9):
+        box("Dropping", x - 0.04, x + 0.04, 1.55, 1.56, -0.13, -0.03, "dropping", collide=False)
+    face((0.0, 0.86, -0.045), *FRONT, 4.1, 1.15)
+
+
+STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, "wall": wall,
+          "blade": blade, "awning": awning, "roof_letters": roof_letters}
+
+
+def build(style):
+    start((0.0, 0.0, 0.0))
+    STYLES[style]()
+    finish(style, "signs/")
+
+
+def build_all():
+    for s in STYLES:
+        build(s)

@@ -6,6 +6,7 @@
 [node name="round_bun" type="Node3D" unique_id=1034353775]
 script = ExtResource("1_8dglj")
 building_type = &"round_bun"
+sign_style = &"pole"
 sign_text = "THE ROUND BUN"
 sign_color = Color(0.65882355, 0.2627451, 0.16470589, 1)
 text_color = Color(1, 0.9137255, 0.65882355, 1)
