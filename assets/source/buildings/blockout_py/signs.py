@@ -124,19 +124,22 @@ def monument():
         box("BrickDark", x - 0.1, x + 0.1, y - 0.045, y + 0.045, -0.31, -0.29, "brick_dk", collide=False)
     blob("Rubble", (1.75, 0.0, -0.2), 0.12, "brick", 7, squash=0.6)
     blob("Rubble", (1.62, 0.0, -0.42), 0.07, "brick_dk", 8, squash=0.6)
-    # Stone caps; the left one cracked and slid, the right one missing its ball finial (a stub).
-    obox("Cap", (-1.325, 1.91, 0.0), (0.33, 0.06, 0.36), "stone", yaw=4.0, roll=2.0)
-    obox("Cap", (1.325, 1.91, 0.0), (0.33, 0.06, 0.36), "stone")
-    ball("Finial", (-1.31, 2.1, 0.0), 0.13, "stone")
-    obox("FinialStub", (1.325, 2.0, 0.0), (0.07, 0.04, 0.07), "stone_dk")
+    # Pyramid stone caps (solid, ~54 deg: too steep to stand on, so no perch: ruling R16); the left
+    # one has its ball finial, the right one only a stub, its ball fallen on the lawn.
+    for cx in (-1.325, 1.325):
+        hull("Cap", [(cx + dx, 1.85, dz) for dx in (-0.36, 0.36) for dz in (-0.39, 0.39)] + [(cx, 2.33, 0.0)], "stone", collide=True)
+        obox("CapCrack", (cx + 0.12, 2.0, -0.2), (0.012, 0.1, 0.004), "dark", roll=-35.0, pitch=-40.0)
+    ball("Finial", (-1.325, 2.42, 0.0), 0.12, "stone")
+    obox("FinialStub", (1.325, 2.35, 0.0), (0.06, 0.04, 0.06), "stone_dk")
     ball("FinialFallen", (1.95, 0.12, -0.55), 0.12, "stone")
     # The panel's frame (raised moulding) and a coping stone over it, cracked in two.
     box("Frame", -1.05, 1.05, 1.47, 1.55, -0.16, 0.12, "stone", collide=False)
     box("Frame", -1.05, 1.05, 0.55, 0.63, -0.16, 0.12, "stone", collide=False)
     box("Frame", -1.05, -0.97, 0.63, 1.47, -0.16, 0.12, "stone", collide=False)
     box("Frame", 0.97, 1.05, 0.63, 1.47, -0.16, 0.12, "stone", collide=False)
-    obox("Coping", (-0.5, 1.6, 0.0), (0.56, 0.05, 0.18), "stone", roll=1.5)
-    obox("Coping", (0.56, 1.59, 0.0), (0.5, 0.05, 0.18), "stone", roll=-3.0)
+    # The coping over the panel is pitched (solid, ~52 deg, no perch), cracked across with a step.
+    hull("Coping", [(x, 1.55, dz) for x in (-1.05, 0.02) for dz in (-0.18, 0.18)] + [(x, 1.78, 0.0) for x in (-1.05, 0.02)], "stone", collide=True)
+    hull("Coping", [(x, 1.53, dz) for x in (0.02, 1.05) for dz in (-0.18, 0.18)] + [(x, 1.76, 0.0) for x in (0.02, 1.05)], "stone", collide=True)
     obox("Peel", (0.6, 0.9, -0.125), (0.18, 0.08, 0.003), "peel", roll=12.0)
     # Bird droppings down the panel (a pigeon's favourite), a vine up the left pillar, weeds.
     for (x, l) in ((-0.3, 0.25), (0.15, 0.4), (0.7, 0.18)):

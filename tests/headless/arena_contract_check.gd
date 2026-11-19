@@ -1489,6 +1489,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_rim_boards_clear_buildings(arena, size_name)
 	_check_bus_stops_face_roads(arena, streets, size_name)
 	_check_board_perches(arena, size_name)
+	_check_carrier_perches(arena, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
@@ -2079,6 +2080,75 @@ func _check_board_perches(arena: Node, size_name: String) -> void:
 			var key: String = "%s:%s" % [c.name, s.name]
 			var ex: bool = exempt.has(key) and seen >= float(exempt[key])
 			_check(ex, "%s: no perch on Rim/%s sees %s within %.0f m (clear line from %.1f m%s)" % [size_name, c.name, s.name, PERCH_SPAWN_RADIUS, seen, "; exempt, pending design call" if ex else ""])
+
+
+## Solid sign carriers (ruling R16: a monument or pole sign under a Building's Sign marker) are
+## held to the rim boards' perch rule: from a standing eye (PERCH_EYE) over every standable point
+## of their collision (found by rays straight down every CARRIER_PERCH_SAMPLE m: the first hit is
+## the carrier, its normal.y >= CARRIER_STAND_NORMAL, more than 1 m up, with standing headroom), no
+## line to a Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over it) on
+## Combat.MASK_WALLS is clear. A top too steep to stand on (the pole sign's hood) has no points.
+const CARRIER_PERCH_SAMPLE: float = 0.2
+const CARRIER_STAND_NORMAL: float = 0.7
+
+
+func _check_carrier_perches(arena: Node, size_name: String) -> void:
+	var spawns: Node = arena.get_node_or_null(^"Spawns")
+	if spawns == null:
+		return
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	for n: Node in arena.find_children("*", "Node3D", true, false):
+		if not (n is SignCarrier) or n.find_children("*", "StaticBody3D", true, false).is_empty():
+			continue
+		var carrier: SignCarrier = n as SignCarrier
+		var owner_b: Node = carrier.get_parent()
+		while owner_b != null and not (owner_b is Building):
+			owner_b = owner_b.get_parent()
+		var tag: String = "%s's %s sign" % [owner_b.name if owner_b != null else "?", carrier.scene_file_path.get_file().get_basename()]
+		var points: Array[Vector3] = _carrier_perch_points(carrier, space)
+		for s: Node in spawns.get_children():
+			if not (s is Marker3D):
+				continue
+			var sp: Vector3 = (s as Marker3D).global_position
+			var seen: float = INF
+			var seen_from: Vector3 = Vector3.ZERO
+			for p: Vector3 in points:
+				var d: float = Vector2(p.x - sp.x, p.z - sp.z).length()
+				if d > PERCH_SPAWN_RADIUS or d >= seen:
+					continue
+				for h: float in [0.9, 1.6]:
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, PERCH_EYE, 0), sp + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
+						seen = d
+						seen_from = p
+						break
+			_check(seen == INF, "%s: no perch on %s (%d standable points) sees %s within %.0f m (%s)" % [size_name, tag, points.size(), s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen == INF else "clear line from %s, %.1f m" % [seen_from, seen]])
+
+
+## Standable points on a carrier's collision: see _check_carrier_perches.
+func _carrier_perch_points(carrier: SignCarrier, space: PhysicsDirectSpaceState3D) -> Array[Vector3]:
+	var box: AABB = AABB()
+	var first: bool = true
+	for c: Node in carrier.find_children("*", "CollisionShape3D", true, false):
+		var cs: CollisionShape3D = c as CollisionShape3D
+		var bb: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	var out: Array[Vector3] = []
+	# Cell centres (half a step in from the bounds): a ray grazing a shape's very rim reports an
+	# arbitrary normal, and nothing stands on a zero-width rim.
+	var x: float = box.position.x + CARRIER_PERCH_SAMPLE * 0.5
+	while x <= box.end.x:
+		var z: float = box.position.z + CARRIER_PERCH_SAMPLE * 0.5
+		while z <= box.end.z:
+			var top: Vector3 = Vector3(x, box.end.y + 1.0, z)
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top, Vector3(x, box.position.y - 0.1, z), Motor.MASK_FULL))
+			if not hit.is_empty() and carrier.is_ancestor_of(hit["collider"] as Node) and (hit["normal"] as Vector3).y >= CARRIER_STAND_NORMAL:
+				var p: Vector3 = (hit["position"] as Vector3) + Vector3(0, 0.02, 0)
+				if p.y - carrier.global_position.y > 1.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, 1.8, 0), Combat.MASK_WALLS)).is_empty():
+					out.append(p)
+			z += CARRIER_PERCH_SAMPLE
+		x += CARRIER_PERCH_SAMPLE
+	return out
 
 
 ## Points on every upward face (|normal.y| >= 0.7, above 1 m) of a prop's trimesh collision,

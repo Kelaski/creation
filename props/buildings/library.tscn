@@ -7,7 +7,6 @@
 [node name="library" type="Node3D" unique_id=145161856]
 script = ExtResource("1_bkvck")
 building_type = &"library"
-sign_style = null
 sign_text = "POOPVILLE PUBLIC LIBRARY – SHHH!"
 sign_color = Color(0.84705883, 0.8156863, 0.7529412, 1)
 text_color = Color(0.22745098, 0.2, 0.17254902, 1)

@@ -204,6 +204,11 @@ func _sign_carriers() -> void:
 
 func _sign_carrier(b: Building, scene_name: String) -> void:
 	var want: StringName = SIGN_STYLES[scene_name]
+	# As loaded (the saved value, not a later fix-up): a known style. The scene file itself must not
+	# carry a null or empty override either (an editor hot-reload once saved sign_style = null).
+	_check(b.sign_style in Building.SIGN_STYLES, "%s: the loaded sign_style is one of Building.SIGN_STYLES (%s)" % [scene_name, b.sign_style])
+	var src: String = FileAccess.get_file_as_string("res://props/buildings/%s.tscn" % scene_name)
+	_check(not src.contains("sign_style = null") and not src.contains("sign_style = &\"\""), "%s.tscn saves no null or empty sign_style" % scene_name)
 	_check(b.sign_style == want, "%s: sign_style is %s (%s)" % [scene_name, want, b.sign_style])
 	var marker: Node3D = b.find_child("Sign", true, false) as Node3D
 	var carrier: SignCarrier = marker.get_node_or_null(^"SignCarrier") as SignCarrier if marker != null else null
