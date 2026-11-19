@@ -5,8 +5,12 @@ extends EditorScenePostImport
 ## -- and collide with nothing (mask 0). Blender empties (Stair0..N, RoofAccess, Sign) come in as
 ## plain Node3Ds and become Marker3Ds with the same name and transform.
 
-## Preloaded rather than the global class name: a fresh clone can import before the class cache exists.
-const MOTOR: Script = preload("res://player/motor/motor.gd")
+## Motor's layers, copied rather than preloaded: player/motor/motor.gd does not compile in --script /
+## headless import mode (no NetworkTime autoload), and a failed preload once left an import cache
+## without the no_wallrun meta. tests/headless/interior_props_check.gd asserts they still match.
+const L_FLOOR: int = 1  ## Motor.L_FLOOR
+const L_WALL: int = 2  ## Motor.L_WALL
+const L_SOLID: int = 16  ## Motor.L_SOLID
 
 
 func _post_import(scene: Node) -> Object:
@@ -51,7 +55,7 @@ func _to_marker(old: Node, parent: Node, root: Node) -> void:
 
 static func _layer_for(body_name: String) -> int:
 	if body_name.begins_with("Floor") or body_name.begins_with("Roof"):
-		return MOTOR.L_FLOOR
+		return L_FLOOR
 	if body_name.begins_with("Ground"):
-		return MOTOR.L_SOLID
-	return MOTOR.L_WALL
+		return L_SOLID
+	return L_WALL

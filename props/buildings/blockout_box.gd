@@ -7,7 +7,11 @@ extends Node3D
 ## rule, assets/models/street/street_post_import.gd); clutter has no collision. The mesh and body
 ## are built at load and never saved. The real interior kit replaces these.
 
-const MOTOR: Script = preload("res://player/motor/motor.gd")
+## Motor's layer, copied rather than preloaded: this @tool script builds its body whenever a
+## building scene loads in the editor (headless and --script included), where
+## player/motor/motor.gd does not compile (no NetworkTime autoload); a failed preload would drop the
+## body and its no_wallrun meta. tests/headless/interior_props_check.gd asserts it matches.
+const L_WALL: int = 2  ## Motor.L_WALL
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
@@ -56,7 +60,7 @@ func _rebuild() -> void:
 		return
 	var sb: StaticBody3D = StaticBody3D.new()
 	sb.name = "Collision"
-	sb.collision_layer = MOTOR.L_WALL
+	sb.collision_layer = L_WALL
 	sb.collision_mask = 0
 	sb.position = Vector3(0.0, size.y * 0.5, 0.0)
 	if size.y < WALLRUN_MIN_HEIGHT or maxf(size.x, size.z) < WALLRUN_MIN_WIDTH:

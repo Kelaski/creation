@@ -6,7 +6,11 @@ extends Node3D
 ## the Sign marker and the name Label3D on the carrier's face (both built at runtime, never saved
 ## into the scene) and answers the arena tests: footprint, roof height, stair route.
 
-const MOTOR: Script = preload("res://player/motor/motor.gd")
+## Motor's layers, copied rather than preloaded: this @tool script runs whenever a building scene
+## loads in the editor (headless and --script included), where player/motor/motor.gd does not
+## compile (no NetworkTime autoload). tests/headless/interior_props_check.gd asserts they match.
+const L_FLOOR: int = 1  ## Motor.L_FLOOR
+const L_SOLID: int = 16  ## Motor.L_SOLID
 const SIGN_NAME: StringName = &"SignLabel"
 ## Sign carrier scenes, one per style: SIGN_DIR + "<style>.tscn" (a SignCarrier).
 const SIGN_DIR: String = "res://props/buildings/signs/"
@@ -58,7 +62,7 @@ func sign_label() -> Label3D:
 func footprint() -> PackedVector2Array:
 	var pts: PackedVector2Array = PackedVector2Array()
 	for s: CollisionShape3D in _shapes():
-		if (s.get_parent() as StaticBody3D).collision_layer & MOTOR.L_SOLID != 0:
+		if (s.get_parent() as StaticBody3D).collision_layer & L_SOLID != 0:
 			continue
 		var xf: Transform3D = s.global_transform
 		for v: Vector3 in _shape_points(s.shape):
@@ -74,7 +78,7 @@ func footprint_parts() -> Array[PackedVector2Array]:
 	var by_body: Dictionary = {}
 	for s: CollisionShape3D in _shapes():
 		var body: StaticBody3D = s.get_parent() as StaticBody3D
-		if body.collision_layer & MOTOR.L_SOLID != 0:
+		if body.collision_layer & L_SOLID != 0:
 			continue
 		var pts: PackedVector2Array = by_body.get(body, PackedVector2Array()) as PackedVector2Array
 		var xf: Transform3D = s.global_transform
@@ -96,7 +100,7 @@ func roof_height() -> float:
 	var best: float = -INF
 	for s: CollisionShape3D in _shapes():
 		var body: StaticBody3D = s.get_parent() as StaticBody3D
-		if body.collision_layer & MOTOR.L_FLOOR == 0:
+		if body.collision_layer & L_FLOOR == 0:
 			continue
 		best = maxf(best, _top(s))
 	if best == -INF:

@@ -13,10 +13,22 @@ const DIR: String = "res://props/interior/"
 const TEX_DIR: String = "res://assets/textures/city/"
 const MAT_DIR: String = "res://assets/materials/city/"
 const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks"]
-const IMPORT_SCRIPTS: Array[String] = [
+## Scripts that run at import or in the editor (@tool) and copy Motor's layer constants instead of
+## preloading motor.gd: each copied constant must still equal Motor's.
+const LAYER_SCRIPTS: Array[String] = [
 	"res://assets/models/street/street_post_import.gd",
 	"res://assets/models/interior/interior_post_import.gd",
+	"res://assets/models/buildings/building_post_import.gd",
+	"res://props/buildings/blockout_box.gd",
+	"res://props/buildings/building.gd",
 ]
+const INTERIOR_IMPORT: String = "res://assets/models/interior/interior_post_import.gd"
+## No script under these folders may preload motor.gd (import scripts and @tool props).
+const NO_MOTOR_DIRS: Array[String] = ["res://assets/", "res://props/"]
+const MOTOR_PRELOAD: String = "preload(\"res://player/motor/motor.gd\")"
+const MOTOR_LAYERS: Dictionary = {
+	"L_FLOOR": Motor.L_FLOOR, "L_WALL": Motor.L_WALL, "L_SOLID": Motor.L_SOLID,
+}
 const NO_WALLRUN_META: StringName = &"no_wallrun"
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
@@ -77,19 +89,61 @@ func _check_textures() -> void:
 
 
 func _check_import_scripts() -> void:
-	for p: String in IMPORT_SCRIPTS:
+	# Every copied layer constant still equals Motor's; each script copies at least one.
+	for p: String in LAYER_SCRIPTS:
 		_check(FileAccess.file_exists(p), "%s exists" % p)
 		if not FileAccess.file_exists(p):
 			continue
-		var src: String = FileAccess.get_file_as_string(p)
-		_check(not src.contains("preload(\"res://player/motor"), "%s does not preload motor.gd" % p.get_file())
 		var s: Script = load(p) as Script
 		var consts: Dictionary = {} if s == null else s.get_script_constant_map()
-		_check(consts.get("L_WALL", -1) == Motor.L_WALL, "%s L_WALL matches Motor.L_WALL" % p.get_file())
-	var glb_import: String = "res://assets/models/interior/lockers.glb.import"
-	var cfg: ConfigFile = ConfigFile.new()
-	var ok: bool = cfg.load(glb_import) == OK
-	_check(ok and String(cfg.get_value("params", "import_script/path", "")) == IMPORT_SCRIPTS[1], "interior glbs import with interior_post_import.gd")
+		var copied: int = 0
+		for k: String in MOTOR_LAYERS:
+			if consts.has(k):
+				copied += 1
+				_check(consts[k] == MOTOR_LAYERS[k], "%s %s == Motor.%s (%s)" % [p.get_file(), k, k, consts[k]])
+		_check(copied >= 1, "%s copies Motor's layer constants (%d)" % [p.get_file(), copied])
+	# No import script or prop script preloads motor.gd (it fails in headless / --script imports).
+	var scripts: Array[String] = []
+	for d: String in NO_MOTOR_DIRS:
+		_gd_files(d, scripts)
+	var offenders: Array[String] = []
+	for p: String in scripts:
+		if FileAccess.get_file_as_string(p).contains(MOTOR_PRELOAD):
+			offenders.append(p)
+	_check(scripts.size() >= LAYER_SCRIPTS.size() and offenders.is_empty(), "no script under assets/ or props/ preloads motor.gd (%d scanned, offenders %s)" % [scripts.size(), offenders])
+	# Every kit glb imports with the interior script.
+	for pname: String in PIECES:
+		var cfg: ConfigFile = ConfigFile.new()
+		var ok: bool = cfg.load("res://assets/models/interior/%s.glb.import" % pname) == OK
+		_check(ok and String(cfg.get_value("params", "import_script/path", "")) == INTERIOR_IMPORT, "%s.glb imports with interior_post_import.gd" % pname)
+	# The importer's rules, both ways (the kit itself only exercises the no_wallrun == true side).
+	var imp: Script = load(INTERIOR_IMPORT) as Script
+	var cases: Array[Array] = [
+		[Vector3(2.4, 1.9, 0.5), true], [Vector3(4.0, 3.5, 1.0), false], [Vector3(1.5, 4.0, 1.5), true],
+		[Vector3(0.5, 3.2, 2.5), false], [Vector3(2.0, 3.0, 0.4), false], [Vector3(6.0, 2.99, 6.0), true],
+	]
+	for c: Array in cases:
+		var got: bool = imp.call("needs_no_wallrun", AABB(Vector3.ZERO, c[0] as Vector3))
+		_check(got == bool(c[1]), "no_wallrun rule: %s -> %s (got %s)" % [c[0], c[1], got])
+	for c: Array in [["city_wood", "wood"], ["city_wood.001", "wood"], ["city_wood_001", "wood"], ["city_wood_dark", "wood_dark"], ["city_metal_paint_002", "metal_paint"]]:
+		var key: String = imp.call("city_key", String(c[0]))
+		_check(key == String(c[1]), "city material key: %s -> %s (got %s)" % [c[0], c[1], key])
+	for c: Array in [["FloorDeck", Motor.L_FLOOR], ["RoofA", Motor.L_FLOOR], ["GroundSlab", Motor.L_SOLID], ["Collision", Motor.L_WALL]]:
+		var layer: int = imp.call("layer_for", String(c[0]))
+		_check(layer == int(c[1]), "layer by prefix: %s -> %d (got %d)" % [c[0], c[1], layer])
+	# Every shared city material is object-space triplanar (it must tile on any mesh, UVs or not).
+	for f: String in DirAccess.get_files_at(MAT_DIR):
+		if f.ends_with(".tres"):
+			var m: StandardMaterial3D = load(MAT_DIR + f) as StandardMaterial3D
+			_check(m != null and m.uv1_triplanar and not m.uv1_world_triplanar and m.albedo_texture != null and m.albedo_texture.resource_path.begins_with(TEX_DIR), "material %s: object-space triplanar on a city texture" % f)
+
+
+func _gd_files(dir: String, out: Array[String]) -> void:
+	for f: String in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d: String in DirAccess.get_directories_at(dir):
+		_gd_files(dir.path_join(d), out)
 
 
 func _meshes(n: Node, out: Array[MeshInstance3D]) -> void:

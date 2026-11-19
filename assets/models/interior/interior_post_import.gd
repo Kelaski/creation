@@ -39,11 +39,24 @@ func _fix(n: Node) -> void:
 		body.collision_mask = 0
 		if on_mesh:
 			body.name = "Collision"
-		var box: AABB = _shape_aabb(body)
-		if box.size.y < WALLRUN_MIN_HEIGHT or maxf(box.size.x, box.size.z) < WALLRUN_MIN_WIDTH:
+		if needs_no_wallrun(_shape_aabb(body)):
 			body.set_meta(NO_WALLRUN_META, true)
 	for c: Node in n.get_children():
 		_fix(c)
+
+
+## The street props' rule: wall runs never start off collision under 3 m tall or 2 m wide.
+static func needs_no_wallrun(box: AABB) -> bool:
+	return box.size.y < WALLRUN_MIN_HEIGHT or maxf(box.size.x, box.size.z) < WALLRUN_MIN_WIDTH
+
+
+## city_wood, city_wood.001 and city_wood_001 (a glTF-renamed duplicate) all mean "wood".
+static func city_key(material_name: String) -> String:
+	var key: String = material_name.trim_prefix(CITY_PREFIX).get_slice(".", 0)
+	var tail: String = key.get_slice("_", key.get_slice_count("_") - 1)
+	if key.get_slice_count("_") > 1 and tail.length() == 3 and tail.is_valid_int():
+		key = key.trim_suffix("_" + tail)
+	return key
 
 
 static func layer_for(mesh_name: String) -> int:
@@ -62,8 +75,7 @@ func _city_materials(mi: MeshInstance3D) -> void:
 		var cur: Material = mesh.surface_get_material(i)
 		if cur == null or not cur.resource_name.begins_with(CITY_PREFIX):
 			continue
-		var key: String = cur.resource_name.trim_prefix(CITY_PREFIX).get_slice(".", 0)
-		var path: String = CITY_DIR + key + ".tres"
+		var path: String = CITY_DIR + city_key(cur.resource_name) + ".tres"
 		if ResourceLoader.exists(path):
 			mesh.surface_set_material(i, load(path) as Material)
 		else:
