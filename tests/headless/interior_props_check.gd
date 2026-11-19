@@ -1,0 +1,198 @@
+extends Node
+## Interior furniture kit + shared city textures (Task 4 of the small-arena buildings pass).
+## Every res://props/interior/<name>.tscn loads; solid pieces carry StaticBody3Ds on L_WALL / mask 0
+## with real shapes, flagged no_wallrun by the street-prop size rule (under 3 m tall or under 2 m
+## wide); clutter (school_desk) has no collision; the model sits on y=0, centred in XZ, at the brief's
+## size; each piece wears at least one shared city material; glowing pieces carry a cheap light
+## (shadows off, small range). The six city textures are tiling squares <= 1024 px with a matching
+## StandardMaterial3D; the import scripts never preload motor.gd (it fails in --script / headless
+## import mode, which once dropped the no_wallrun meta from the import cache).
+##   godot --headless --path . res://tests/headless/interior_props_check.tscn
+
+const DIR: String = "res://props/interior/"
+const TEX_DIR: String = "res://assets/textures/city/"
+const MAT_DIR: String = "res://assets/materials/city/"
+const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks"]
+const IMPORT_SCRIPTS: Array[String] = [
+	"res://assets/models/street/street_post_import.gd",
+	"res://assets/models/interior/interior_post_import.gd",
+]
+const NO_WALLRUN_META: StringName = &"no_wallrun"
+const WALLRUN_MIN_HEIGHT: float = 3.0
+const WALLRUN_MIN_WIDTH: float = 2.0
+const LIGHT_MAX_RANGE: float = 3.0
+
+## name -> {solid, size (W x H x D, metres), lights (minimum OmniLight3D count)}.
+## Origin at the base centre, front towards -Z. Sizes follow the blockout's BlockoutBoxes.
+const PIECES: Dictionary = {
+	"lockers": {"solid": true, "size": Vector3(2.4, 1.9, 0.5)},
+	"bleachers": {"solid": true, "size": Vector3(4.0, 2.2, 2.2)},
+	"teacher_desk": {"solid": true, "size": Vector3(1.6, 0.8, 0.8)},
+	"school_desk": {"solid": false, "size": Vector3(0.7, 0.85, 1.1)},
+	"arcade_cabinet": {"solid": true, "size": Vector3(0.8, 1.9, 0.8), "lights": 1},
+	"shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.6)},
+	"counter": {"solid": true, "size": Vector3(2.0, 1.0, 0.8)},
+	"sofa": {"solid": true, "size": Vector3(2.0, 0.9, 0.9)},
+	"fridge": {"solid": true, "size": Vector3(0.8, 1.8, 0.7), "lights": 1},
+	"wardrobe": {"solid": true, "size": Vector3(1.6, 2.0, 0.6)},
+	"bookcase": {"solid": true, "size": Vector3(1.5, 1.8, 0.6)},
+	"kitchen_counter": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
+}
+
+var _failed: int = 0
+
+
+func _ready() -> void:
+	get_tree().create_timer(60.0).timeout.connect(func() -> void:
+		print("TEST FAIL: timed out")
+		get_tree().quit(1))
+	_check_textures()
+	_check_import_scripts()
+	for pname: String in PIECES:
+		_check_piece(pname, PIECES[pname] as Dictionary)
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(1 if _failed else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+func _check_textures() -> void:
+	for t: String in TEXTURES:
+		var tp: String = TEX_DIR + t + ".png"
+		var tex: Texture2D = load(tp) as Texture2D if ResourceLoader.exists(tp) else null
+		_check(tex != null, "texture %s loads" % t)
+		if tex != null:
+			var w: int = tex.get_width()
+			var h: int = tex.get_height()
+			_check(w == h and w <= 1024 and w >= 256 and (w & (w - 1)) == 0, "texture %s is a power-of-two square <= 1024 (%dx%d)" % [t, w, h])
+		var mp: String = MAT_DIR + t + ".tres"
+		var m: StandardMaterial3D = load(mp) as StandardMaterial3D if ResourceLoader.exists(mp) else null
+		_check(m != null, "material %s is a StandardMaterial3D" % t)
+		if m != null and tex != null:
+			_check(m.albedo_texture != null and m.albedo_texture.resource_path == tp, "material %s samples %s" % [t, tp])
+
+
+func _check_import_scripts() -> void:
+	for p: String in IMPORT_SCRIPTS:
+		_check(FileAccess.file_exists(p), "%s exists" % p)
+		if not FileAccess.file_exists(p):
+			continue
+		var src: String = FileAccess.get_file_as_string(p)
+		_check(not src.contains("preload(\"res://player/motor"), "%s does not preload motor.gd" % p.get_file())
+		var s: Script = load(p) as Script
+		var consts: Dictionary = {} if s == null else s.get_script_constant_map()
+		_check(consts.get("L_WALL", -1) == Motor.L_WALL, "%s L_WALL matches Motor.L_WALL" % p.get_file())
+	var glb_import: String = "res://assets/models/interior/lockers.glb.import"
+	var cfg: ConfigFile = ConfigFile.new()
+	var ok: bool = cfg.load(glb_import) == OK
+	_check(ok and String(cfg.get_value("params", "import_script/path", "")) == IMPORT_SCRIPTS[1], "interior glbs import with interior_post_import.gd")
+
+
+func _meshes(n: Node, out: Array[MeshInstance3D]) -> void:
+	if n is MeshInstance3D:
+		out.append(n as MeshInstance3D)
+	for c: Node in n.get_children():
+		_meshes(c, out)
+
+
+func _bodies(n: Node, out: Array[CollisionObject3D]) -> void:
+	if n is CollisionObject3D:
+		out.append(n as CollisionObject3D)
+	for c: Node in n.get_children():
+		_bodies(c, out)
+
+
+func _lights(n: Node, out: Array[Light3D]) -> void:
+	if n is Light3D:
+		out.append(n as Light3D)
+	for c: Node in n.get_children():
+		_lights(c, out)
+
+
+## Union of the body's shape bounds in world space; shapes counts non-null shapes.
+func _collision_aabb(body: CollisionObject3D) -> Dictionary:
+	var box: AABB = AABB()
+	var found: int = 0
+	for s: Node in body.get_children():
+		var cs: CollisionShape3D = s as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		var b: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+		box = b if found == 0 else box.merge(b)
+		found += 1
+	return {"aabb": box, "shapes": found}
+
+
+func _check_piece(pname: String, spec: Dictionary) -> void:
+	var path: String = DIR + pname + ".tscn"
+	if not ResourceLoader.exists(path):
+		_check(false, "%s: scene exists" % pname)
+		return
+	var root: Node3D = (load(path) as PackedScene).instantiate() as Node3D
+	add_child(root)
+	_check(root.name == pname, "%s: root named after the piece (%s)" % [pname, root.name])
+
+	var meshes: Array[MeshInstance3D] = []
+	_meshes(root, meshes)
+	var box: AABB = AABB()
+	var first: bool = true
+	var tris: int = 0
+	var city: int = 0
+	for m: MeshInstance3D in meshes:
+		var b: AABB = m.global_transform * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+		tris += m.mesh.get_faces().size() / 3
+		for i: int in m.mesh.get_surface_count():
+			var mat: Material = m.get_active_material(i)
+			if mat != null and mat.resource_path.begins_with(MAT_DIR):
+				city += 1
+	_check(not first, "%s: has visible meshes (%d)" % [pname, meshes.size()])
+	if first:
+		root.queue_free()
+		return
+	_check(city >= 1, "%s: wears a shared city material (%d surfaces)" % [pname, city])
+	_check(absf(box.position.y) <= 0.02, "%s: base on y=0 (%.3f)" % [pname, box.position.y])
+	var c: Vector3 = box.get_center()
+	_check(absf(c.x) <= 0.1 and absf(c.z) <= 0.1, "%s: centred in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
+	var want: Vector3 = spec["size"]
+	for i: int in 3:
+		var tol: float = maxf(want[i] * 0.3, 0.15)
+		_check(absf(box.size[i] - want[i]) <= tol, "%s: size axis %d %.2f vs %.2f" % [pname, i, box.size[i], want[i]])
+
+	var bodies: Array[CollisionObject3D] = []
+	_bodies(root, bodies)
+	if spec["solid"]:
+		_check(not bodies.is_empty(), "%s: has a collision body" % pname)
+		var all_box: AABB = AABB()
+		for bi: int in bodies.size():
+			var body: CollisionObject3D = bodies[bi]
+			_check(body is StaticBody3D, "%s: body %d is a StaticBody3D" % [pname, bi])
+			_check(body.collision_layer == Motor.L_WALL, "%s: body %d layer == L_WALL (%d)" % [pname, bi, body.collision_layer])
+			_check(body.collision_mask == 0, "%s: body %d mask == 0 (%d)" % [pname, bi, body.collision_mask])
+			var col: Dictionary = _collision_aabb(body)
+			_check(int(col["shapes"]) >= 1, "%s: body %d has a shape" % [pname, bi])
+			var cb: AABB = col["aabb"]
+			all_box = cb if bi == 0 else all_box.merge(cb)
+			var expect: bool = cb.size.y < WALLRUN_MIN_HEIGHT or maxf(cb.size.x, cb.size.z) < WALLRUN_MIN_WIDTH
+			_check(body.has_meta(NO_WALLRUN_META) == expect, "%s: body %d no_wallrun == %s (%.2f x %.2f x %.2f)" % [pname, bi, expect, cb.size.x, cb.size.y, cb.size.z])
+		if not bodies.is_empty():
+			_check(box.grow(0.1).encloses(all_box), "%s: collision sits inside the visual bounds" % pname)
+			for i: int in 3:
+				_check(all_box.size[i] >= box.size[i] * 0.6, "%s: collision axis %d covers the piece (%.2f vs %.2f)" % [pname, i, all_box.size[i], box.size[i]])
+	else:
+		_check(bodies.is_empty(), "%s: clutter, no collision object (%d)" % [pname, bodies.size()])
+
+	var lights: Array[Light3D] = []
+	_lights(root, lights)
+	_check(lights.size() >= int(spec.get("lights", 0)), "%s: at least %d light(s) (%d)" % [pname, int(spec.get("lights", 0)), lights.size()])
+	for l: Light3D in lights:
+		_check(not l.shadow_enabled, "%s: light %s casts no shadow" % [pname, l.name])
+		var omni: OmniLight3D = l as OmniLight3D
+		_check(omni == null or omni.omni_range <= LIGHT_MAX_RANGE, "%s: light %s range <= %.1f m" % [pname, l.name, LIGHT_MAX_RANGE])
+	print("INFO %s: %d tris, %d lights, %d bodies" % [pname, tris, lights.size(), bodies.size()])
+	root.queue_free()
