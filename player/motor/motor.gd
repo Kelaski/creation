@@ -14,10 +14,16 @@ const L_FLOOR: int = 1  ## interior floors and roofs (Phantom can drop through)
 const L_WALL: int = 2  ## walls and furniture
 const L_PLAYER: int = 4
 const L_DOOR: int = 8
-const L_SOLID: int = 16  ## ground and boundary fence (never passable)
+const L_SOLID: int = 16  ## ground, roads and the border's floor skirt (never passable)
 const L_BOUNCE: int = 32  ## bounce pads
 const L_SKY: int = 64  ## sky barrier: stops players
-const MASK_FULL: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | L_SKY  ## players never collide with players
+## The arena border's ring (ArenaBorder). Not in any player movement mask: the motor keeps you
+## inside its true circle itself (_border_clip / _border_hold), so its 96 flat facets never stop
+## you at a seam. Everything else that meets the border (shots, grenades, hooks, warps, the
+## wall-run rays in MotorProbe) includes this bit. Bit 8: bit 6 (32) is already L_BOUNCE.
+const L_BORDER: int = 128
+const MASK_FULL: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | L_SKY  ## players never collide with players (nor the border ring: see L_BORDER)
+const BORDER_EPS: float = 0.0001  ## a move ending this close outside the border circle is held on it without counting as contact
 const OOB_Y: float = -25.0
 const OOB_RESET_Y: float = 2.0
 
@@ -134,11 +140,14 @@ var _mantling: bool = false
 @onready var _body: CharacterBody3D = get_parent() as CharacterBody3D
 @onready var _shape: CollisionShape3D = _body.get_node(^"CollisionShape3D") as CollisionShape3D
 var _probe: MotorProbe
+var _border: ArenaBorder  ## cached by arena_border()
+var _border_serial: int = -1  ## ArenaBorder.serial when _border was looked up
+var _border_touch: bool = false  ## this tick's move met the border circle (read by _record_contacts in the same tick; not state)
 
 
 func _ready() -> void:
 	_shape.shape = _shape.shape.duplicate()  # crouching changes its height: one per player
-	_probe = MotorProbe.new(_body, _shape, tuning)
+	_probe = MotorProbe.new(_body, _shape, tuning, arena_border)
 	_body.collision_mask = MASK_FULL
 
 
@@ -237,10 +246,8 @@ func finish_tick(delta: float) -> void:
 	if hvel.length() > _speed_cap():
 		hvel = hvel.normalized() * _speed_cap()
 	# This tick's move is hvel * delta at any frame rate (physics_factor below only undoes
-	# move_and_slide's own frame delta): scaling the look-ahead by it made it reach walls 2-4 ticks
-	# away at 144-240 fps, stopping you short of props and stop-going along them, and made ticks
-	# replay differently at another frame rate.
-	hvel = _off_wall_ahead(hvel, delta)
+	# move_and_slide's own frame delta), so the border is checked against exactly that move.
+	hvel = _border_clip(hvel, delta)
 	_body.velocity.x = hvel.x
 	_body.velocity.z = hvel.z
 	# TODO(doors): TagRush slams doors open here when moving faster than tuning.door_slam_speed.
@@ -250,9 +257,11 @@ func finish_tick(delta: float) -> void:
 	if sliding and _on_floor:
 		_probe.slide_step(hvel, delta)
 	var f: float = NetworkTime.physics_factor
+	var start: Vector3 = _body.global_position
 	_body.velocity *= f
 	_body.move_and_slide()
 	_body.velocity /= f
+	_border_hold(start)
 	_record_contacts()
 	if _body.global_position.y < OOB_Y:
 		_body.global_position = Vector3(_body.global_position.x, OOB_RESET_Y, _body.global_position.z)
@@ -264,42 +273,102 @@ func finish_tick(delta: float) -> void:
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
 
 
-## When this tick's move (`v` over `dt`) would run into a near-vertical wall, the part of `v` pushing
-## into that wall is dropped before moving, so you glide along its face. Without this, pushing even
-## slightly into a wall made of flat facets (the arena ring: 96 facets, 3.75 degrees apart) stopped
-## you dead at each seam: both faces blocked the move and move_and_slide left only their crease,
-## which is vertical. Speed along the wall is untouched (move_and_slide drops the same into-wall
-## part anyway). Not during a mantle: that pushes over the ledge it is climbing. Only the world and
-## the body's (rewound) transform decide it, so replays match.
-func _off_wall_ahead(v: Vector3, dt: float) -> Vector3:
-	if mantle_t > 0.0:
+# ------------------------------------------------------------------ the arena border
+# The ring (ArenaBorder) is 96 flat facets, and pushing into the seam between two of them stopped
+# you dead: move_and_slide left only their vertical crease. So the ring is on L_BORDER, out of the
+# movement mask, and the motor holds you inside its true circle instead: the inner face `radius`
+# round the border's XZ centre, less the capsule radius and safe margin (border_limit). At the
+# circle you are against a wall whose normal is the inward radial (_record_contacts), so wall runs,
+# wall jumps and the side rule see it as any wall. Only the border's centre and radius and the
+# body's (rewound) transform decide it, never the frame rate: replays match.
+
+## The border keeping this body in (cached; looked up again only when ArenaBorder.serial
+## changes, i.e. a border joined or left the tree), or null: no constraint (test scenes).
+func arena_border() -> ArenaBorder:
+	if _border_serial != ArenaBorder.serial or (_border != null and not is_instance_valid(_border)):
+		_border_serial = ArenaBorder.serial
+		_border = ArenaBorder.for_world(_body.get_world_3d())
+	return _border
+
+
+## Farthest the body's centre may be from the border's centre (XZ), or -1 with no border.
+func border_limit() -> float:
+	var b: ArenaBorder = arena_border()
+	if b == null or b.radius <= 0.0:
+		return -1.0
+	return b.radius - (_shape.shape as CapsuleShape3D).radius - _body.safe_margin
+
+
+## The body's XZ offset from the border's centre (y = 0). Only call with a border.
+func _border_offset() -> Vector3:
+	var c: Vector3 = _border.global_position
+	return Vector3(_body.global_position.x - c.x, 0.0, _body.global_position.z - c.z)
+
+
+## Before the move: the outward part of `v` (this tick's horizontal speed, moving for `dt`) that
+## would carry you past the border circle is dropped, keeping what only takes you up to it, so you
+## reach the circle exactly and slide round it.
+func _border_clip(v: Vector3, dt: float) -> Vector3:
+	_border_touch = false
+	var lim: float = border_limit()
+	if lim <= 0.0 or dt <= 0.0:
 		return v
-	var walls: int = 0
-	var test: Vector3 = Vector3(v.x, 0.0, v.z) * dt  # the move tested: along any floor slope it meets
-	# A few tests: sliding off one facet can meet the next at its seam, and a kerb's slope can come
-	# first (followed, then the wall beyond it is looked for).
-	for i: int in 4:
-		if test.length_squared() < 0.00000001:
-			return v
-		var hit: KinematicCollision3D = KinematicCollision3D.new()
-		if not _body.test_move(_body.global_transform, test, hit, _body.safe_margin, true):
-			return v
-		var wn: Vector3 = hit.get_normal()
-		if wn.y >= 0.7:
-			test = test.slide(wn)  # walkable floor or slope: follow it
-			continue
-		if absf(wn.y) >= 0.3:
-			return v  # a steep slope or a ceiling: move_and_slide handles those
-		var n: Vector3 = Vector3(wn.x, 0.0, wn.z).normalized()
-		var into: float = v.dot(n)
-		if into >= 0.0:
-			return v
-		v -= n * into
-		test -= n * test.dot(n)
-		walls += 1
-		if walls >= 2:
-			return v
-	return v
+	var end: Vector3 = _border_offset() + Vector3(v.x, 0.0, v.z) * dt
+	var r: float = end.length()
+	if r <= lim:
+		return v
+	var n: Vector3 = end / r
+	var out: float = v.dot(n)
+	if out <= 0.0:
+		return v
+	_border_touch = true
+	return v - n * minf(out, (r - lim) / dt)  # with all of it gone, end lands on the circle at n
+
+
+## After the move (which began at `start`): a body that ended outside the border circle (the
+## curve under a move along it, or a slide off something else) goes back onto it radially, and its
+## outward speed goes. If a wall blocks that step back (you were pushed out along the back of
+## something set close to the ring, as a Rim dome: a gap narrower than you), you are wedged
+## between it and the border, a crease like any other: the tick's horizontal move is undone and
+## you stop. The circle is never left: nothing else keeps you in (the ring is out of your mask).
+func _border_hold(start: Vector3) -> void:
+	var lim: float = border_limit()
+	if lim <= 0.0:
+		return
+	var p: Vector3 = _border_offset()
+	var r: float = p.length()
+	if r <= lim:
+		return
+	var n: Vector3 = p / r
+	var c: Vector3 = _border.global_position
+	var back: Vector3 = Vector3(c.x + n.x * lim, _body.global_position.y, c.z + n.z * lim) - _body.global_position
+	if _blocked(back):
+		_body.global_position = Vector3(start.x, _body.global_position.y, start.z)
+		_body.velocity.x = 0.0
+		_body.velocity.z = 0.0
+		_border_touch = true
+		return
+	_body.global_position += back
+	var out: float = _body.velocity.x * n.x + _body.velocity.z * n.z
+	if out > 0.0:
+		_body.velocity.x -= n.x * out
+		_body.velocity.z -= n.z * out
+	if r > lim + BORDER_EPS:
+		_border_touch = true
+
+
+## A wall (not a floor or slope) in the way of moving the body by `step`.
+func _blocked(step: Vector3) -> bool:
+	if step.length_squared() < 0.00000001:
+		return false
+	var hit: KinematicCollision3D = _body.move_and_collide(step, true, _body.safe_margin, false, 4)
+	if hit == null:
+		return false
+	for i: int in hit.get_collision_count():
+		var hn: Vector3 = hit.get_normal(i)
+		if absf(hn.y) < 0.7 and hn.dot(step) < 0.0:
+			return true
+	return false
 
 
 ## Works out floor / wall contact where the body is now, without moving it (spawning, teleports).
@@ -308,6 +377,7 @@ func refresh_contacts() -> void:
 	_body.velocity = Vector3.ZERO
 	_body.move_and_slide()
 	_body.velocity = v
+	_border_touch = false  # a move of zero never pushes into the border
 	_record_contacts()
 
 
@@ -337,6 +407,10 @@ func _record_contacts() -> void:
 	contact_ceiling = _body.is_on_ceiling()
 	contact_floor_normal = _body.get_floor_normal() if contact_floor else Vector3.UP
 	contact_wall_normal = _body.get_wall_normal() if contact_wall else Vector3.ZERO
+	if _border_touch and not contact_wall:
+		# Against the border circle: a wall facing the centre (a real wall met in the same move wins).
+		contact_wall = true
+		contact_wall_normal = -_border_offset().normalized()
 
 
 ## World queries (abilities use them too).

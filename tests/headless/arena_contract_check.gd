@@ -396,7 +396,7 @@ func _check_light(arena: Node, size_name: String) -> void:
 
 
 ## Players can't leave over the border: an L_SKY ceiling is above the floor's middle (at most
-## SKY_MAX_HEIGHT up) and the Border ring (L_SOLID) closes every height a player can reach (rays
+## SKY_MAX_HEIGHT up) and the Border ring (L_BORDER) closes every height a player can reach (rays
 ## out from the middle, at SKY_PROBE_HEIGHTS, hit the Border's collision within its outer radius
 ## + 1 m). A ray search distance, not a height assertion: 100 m clears every arena's ceiling
 ## (small 53, medium 57, large 69 = tallest roof + 41 m) with room for future stories, so a taller
@@ -404,8 +404,9 @@ func _check_light(arena: Node, size_name: String) -> void:
 const SKY_MAX_HEIGHT: float = 100.0
 const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]  ## the ground is _check_border_ring's (segments reach y <= 0)
 const SKY_PROBE_DIRS: int = 16
-## Players' layers that keep them in: the Border (L_SOLID) and the ceiling (L_SKY).
-const MASK_CONTAIN: int = Motor.L_SOLID | Motor.L_SKY
+## Layers that close the arena: the Border ring (L_BORDER: shots, hooks, warps; players are held to
+## its circle by Motor) and the ceiling (L_SKY).
+const MASK_CONTAIN: int = Motor.L_BORDER | Motor.L_SKY
 
 
 func _check_sky_barrier(arena: Node, floor_radius: float, size_name: String) -> void:
@@ -558,7 +559,7 @@ func _hits_border(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, 
 	return not hit.is_empty() and hit["collider"] == border.body()
 
 
-## The Border ring's contract (plan Global Constraints): one StaticBody3D on Motor.L_SOLID, mask 0,
+## The Border ring's contract (plan Global Constraints): one StaticBody3D on Motor.L_BORDER, mask 0,
 ## at least BORDER_MIN_SEGMENTS box segments, every one's inner face at the Floor radius
 ## (+-BORDER_RADIUS_TOL), facing outward at its own angle (within BORDER_ANGLE_TOL_DEG: a
 ## mis-rotated box leaves a gap even though it "exists"), and spanning from the floor (y <= 0) to
@@ -570,7 +571,7 @@ const BORDER_ANGLE_TOL_DEG: float = 1.0
 
 func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, ceiling_y: float, size_name: String) -> void:
 	var body: StaticBody3D = border.body()
-	_check(body.collision_layer == Motor.L_SOLID and body.collision_mask == 0, "%s: Border collision on layer %d, mask 0 (%d, %d)" % [size_name, Motor.L_SOLID, body.collision_layer, body.collision_mask])
+	_check(body.collision_layer == Motor.L_BORDER and body.collision_mask == 0, "%s: Border collision on layer %d, mask 0 (%d, %d)" % [size_name, Motor.L_BORDER, body.collision_layer, body.collision_mask])
 	var segs: Array[CollisionShape3D] = []
 	for c: Node in body.get_children():
 		if c is CollisionShape3D:
@@ -604,7 +605,7 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 	_check(holes.is_empty(), "%s: ground at y >= 0 right up to the Border (360 directions, 0.2 m inside it; %d holes%s)" % [size_name, holes.size(), "" if holes.is_empty() else ": " + ", ".join(holes.slice(0, 4))])
 	# Nothing else solid within 1.2 m of the ring: the motor's follow latch (MotorProbe.ray_hits mask)
 	# would end a border run on any other near-vertical face that close.
-	var follow_mask: int = Motor.MASK_FULL & ~Motor.L_PLAYER & ~Motor.L_SKY
+	var follow_mask: int = (Motor.MASK_FULL | Motor.L_BORDER) & ~Motor.L_PLAYER & ~Motor.L_SKY
 	var ring_hits: int = 0
 	var ring_rays: int = 0
 	var intruders: Array[String] = []

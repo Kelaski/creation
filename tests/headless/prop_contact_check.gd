@@ -14,15 +14,14 @@ const RENDER_FPS: int = 240
 const RUN_TICKS: int = 70
 const SPRINT: float = 7.4
 const MATCH: float = 0.01
-const TOUCH: float = 0.02  ## this close (metres) to the face is touching it
+const TOUCH: float = 0.02 + 0.001  ## this close (metres) to the face is touching it: 2 cm plus the body's safe margin
 const SLIDE_KEEP: float = 0.9
-## Known and bounded, not fixed: the look-ahead drops the whole into-face push the tick before
-## contact, so head-on you stop up to one tick's move (12 cm at a sprint) short and step in over
-## a few stop-go ticks (3 at most, about 0.15 s), and glancing the speed blips once (under 0.6 m/s).
-## Keeping the part that only reaches the face brings back the border ring's crease-stop
-## (border_smooth_check), so these limits pin today's behaviour rather than ask for none.
+## Speed reversals over this (m/s) on the way in or along the face are a sawtooth.
 const WOBBLE: float = 0.6
-const STOP_GO: int = 3
+## Head-on, you run up to the face and stop there: no stop-go at all. (The old wall look-ahead
+## dropped the whole push the tick before contact, leaving you up to 12 cm short and stepping in
+## over up to 3 stop-go cycles; with the border held round by the motor it is gone.)
+const STOP_GO: int = 0
 const ANGLES: Array[float] = [0.0, 30.0, 60.0, 80.0]
 const PROPS: PackedStringArray = ["res://props/street/car_a.tscn", "res://props/street/bench.tscn", "res://props/street/news_box.tscn", "res://props/street/planter.tscn", "res://props/street/bus_stop.tscn", "res://props/buildings/signs/monument.tscn"]
 
@@ -151,6 +150,10 @@ func _check_run(pname: String, body: Array[StaticBody3D], a: float) -> void:
 				elif stopped:
 					go += 1
 					stopped = false
+			var seq: PackedStringArray = []
+			for i: int in range(maxi(0, reach - 4), mini(speeds.size(), reach + 8)):
+				seq.append("%.1f" % speeds[i])
+			print("INFO head-on %s, %s: speeds round contact %s, rest gap %.3f m" % [pname_of(label), mode, ", ".join(seq), gaps[gaps.size() - 1]])
 			_check(reach >= 0 and go <= STOP_GO, "(b) %s, %s: reaches the face (tick %d, closest %.3f m), %d stop-go cycles (at most %d)" % [label, mode, reach, _min(gaps), go, STOP_GO])
 		else:
 			var expect: float = SPRINT * sin(deg_to_rad(a))
@@ -174,6 +177,10 @@ func _check_run(pname: String, body: Array[StaticBody3D], a: float) -> void:
 					if gaps[i] <= TOUCH:
 						along_min = minf(along_min, speeds[i])
 			_check(first >= 0 and along_min < 999.0 and along_min >= expect * SLIDE_KEEP and wob == 0, "(c) %s, %s: along the face %.2f m/s at least (geometry %.2f), %d speed reversals over %.1f m/s (worst %.2f)" % [label, mode, along_min if along_min < 999.0 else -1.0, expect, wob, WOBBLE, worst])
+
+
+func pname_of(label: String) -> String:
+	return label.get_slice(",", 0)
 
 
 func _min(v: PackedFloat32Array) -> float:

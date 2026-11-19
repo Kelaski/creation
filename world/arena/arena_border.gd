@@ -1,8 +1,13 @@
 @tool
 class_name ArenaBorder
 extends Node3D
-## The arena's edge: one smooth wall-rideable collision ring, on Motor.L_SOLID, from below the
-## Floor up to the sky ceiling, its inner face exactly at the Floor radius. Built at _ready
+## The arena's edge: one wall-rideable collision ring, on Motor.L_BORDER, from below the Floor up
+## to the sky ceiling, its inner face exactly at the Floor radius. Players' movement doesn't
+## collide with the ring (their mask leaves L_BORDER out): Motor keeps them inside the true circle
+## of `radius` round this node instead (Motor._border_clip / _border_hold), so running along the
+## edge never catches on a facet seam. Everything else (shots, grenades, hooks, warps, the wall-run
+## rays) still hits the ring. Once built, the border registers itself (ArenaBorder.for_world) so
+## each Motor finds it without searching the tree. Built at _ready
 ## (editor and game) from the sibling `Floor` (CSGCylinder3D: radius, bottom) and
 ## `SkyBarrier/Ceiling` (CollisionShape3D with a CylinderShape3D: top); everything built lives
 ## under one owner-less "Generated" child, so it is never saved into the scene. Deterministic: the
@@ -57,9 +62,43 @@ var _posts: Array[Node3D] = []
 var _panels: Array[Node3D] = []
 var _gates: Array[Node3D] = []
 
+## Built borders in the tree (game only, not the editor), in the order they registered; `serial`
+## changes whenever one joins or leaves, so a Motor re-resolves its cached border only then.
+static var _live: Array[ArenaBorder] = []
+static var serial: int = 0
+
 
 func _ready() -> void:
 	rebuild()
+
+
+func _enter_tree() -> void:
+	if radius > 0.0:
+		_register()  # back in the tree after a build (reparented)
+
+
+func _exit_tree() -> void:
+	if _live.has(self):
+		_live.erase(self)
+		serial += 1
+
+
+## The border that keeps players in, in world `w`: the latest built one there, or null (test
+## scenes without an arena).
+static func for_world(w: World3D) -> ArenaBorder:
+	for i: int in range(_live.size() - 1, -1, -1):
+		var b: ArenaBorder = _live[i]
+		if is_instance_valid(b) and b.is_inside_tree() and b.get_world_3d() == w:
+			return b
+	return null
+
+
+func _register() -> void:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return
+	if not _live.has(self):
+		_live.append(self)
+	serial += 1  # also on a rebuild: the radius may have changed
 
 
 ## Frees the generated children and builds them again from the Floor and the ceiling.
@@ -82,6 +121,7 @@ func rebuild() -> void:
 	_build_collision()
 	_build_skirt()
 	_build_fence()
+	_register()
 	border_built.emit()
 
 
@@ -210,7 +250,7 @@ func _ceiling_top(floor_top: float) -> float:
 func _build_collision() -> void:
 	_body = StaticBody3D.new()
 	_body.name = "Collision"
-	_body.collision_layer = Motor.L_SOLID
+	_body.collision_layer = Motor.L_BORDER  # not in players' movement mask: Motor holds them to the circle
 	_body.collision_mask = 0
 	_gen.add_child(_body)
 	var step: float = TAU / float(segments)

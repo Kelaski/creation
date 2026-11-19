@@ -362,7 +362,7 @@ func _check_ring_closed() -> void:
 		for i: int in 360:
 			var a: float = deg_to_rad(float(i) + 0.5)
 			var d: Vector3 = Vector3(cos(a), 0, sin(a))
-			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(0, h, 0) + d * (_r - 1.0), Vector3(0, h, 0) + d * (_r + 3.0), Motor.MASK_FULL)
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(0, h, 0) + d * (_r - 1.0), Vector3(0, h, 0) + d * (_r + 3.0), Motor.MASK_FULL | Motor.L_BORDER)
 			var hit: Dictionary = space.intersect_ray(q)
 			var hr: float = _xz_len(hit["position"]) if not hit.is_empty() else -1.0
 			if hit.is_empty() or hit["collider"] != body or hr < _r - 0.01 or hr > vertex_r + 0.01:

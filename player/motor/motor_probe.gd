@@ -7,12 +7,16 @@ var _body: CharacterBody3D
 var _shape: CollisionShape3D
 var _t: MoveTuning
 var _probe_shape: CapsuleShape3D
+var _border_fn: Callable  ## () -> ArenaBorder (Motor.arena_border), or empty
 
 
-func _init(body: CharacterBody3D, shape: CollisionShape3D, tuning: MoveTuning) -> void:
+## `border_fn` returns the arena border keeping the body in (or null): a wall ray that meets its
+## ring reads the true circle's normal (see _hit_normal).
+func _init(body: CharacterBody3D, shape: CollisionShape3D, tuning: MoveTuning, border_fn: Callable = Callable()) -> void:
 	_body = body
 	_shape = shape
 	_t = tuning
+	_border_fn = border_fn
 	_probe_shape = CapsuleShape3D.new()
 	_probe_shape.radius = tuning.radius - 0.06
 	_probe_shape.height = tuning.stand_h - 0.25
@@ -26,11 +30,26 @@ func _space() -> PhysicsDirectSpaceState3D:
 func side_wall(right: Vector3) -> Vector3:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
 	for side: float in [1.0, -1.0]:
-		var q := PhysicsRayQueryParameters3D.create(from, from + right * side * (_t.radius + 0.45), Motor.L_WALL | Motor.L_SOLID, [_body.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + right * side * (_t.radius + 0.45), Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()])
 		var r: Dictionary = _space().intersect_ray(q)
 		if not r.is_empty() and absf((r.normal as Vector3).y) < 0.3:
-			return r.normal
+			return _hit_normal(r)
 	return Vector3.ZERO
+
+
+## A ray hit's normal; on the arena border's ring, the inward radial of the true circle there (the
+## one Motor holds you to) rather than the flat facet's, which is up to 1.9 degrees off it. A wall
+## run along the border then pushes straight out at the circle, and its speed never drifts with
+## the facets.
+func _hit_normal(r: Dictionary) -> Vector3:
+	if _border_fn.is_valid():
+		var b: ArenaBorder = _border_fn.call() as ArenaBorder
+		if b != null and r.collider == b.body():
+			var p: Vector3 = r.position
+			var d: Vector3 = Vector3(b.global_position.x - p.x, 0.0, b.global_position.z - p.z)
+			if d.length_squared() > 0.0:
+				return d.normalized()
+	return r.normal
 
 
 ## Meta set (at import) on the collision body of objects too small to wall-run on: fountains,
@@ -44,7 +63,7 @@ func wall_runnable(n: Vector3) -> bool:
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
 	for h: float in [0.3, 1.0, 1.6]:
 		var from: Vector3 = _body.global_position + Vector3(0, h, 0)
-		var q := PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID, [_body.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()])
 		var r: Dictionary = _space().intersect_ray(q)
 		if not r.is_empty():
 			var c: Object = r.collider
@@ -57,7 +76,7 @@ func wall_runnable(n: Vector3) -> bool:
 ## (a flat top mantle_min..max_h up, with room to stand), or -1. It looks inside the wall's
 ## thickness and just past it, and takes the highest top with room.
 func mantle_height(dir: Vector3, max_h: float) -> float:
-	var mask: int = Motor.MASK_FULL & ~Motor.L_PLAYER & ~Motor.L_SKY
+	var mask: int = (Motor.MASK_FULL | Motor.L_BORDER) & ~Motor.L_PLAYER & ~Motor.L_SKY  # the ring too: no mantling onto a gate behind it
 	var best: float = -1.0
 	var pos: Vector3 = _body.global_position
 	for reach: float in _t.mantle_reach:
@@ -87,11 +106,11 @@ func ray_hits(from: Vector3, offset: Vector3) -> bool:
 ## Normal of what a ray from `from` along `offset` hits first (ray_hits' layers), or ZERO.
 func ray_normal(from: Vector3, offset: Vector3) -> Vector3:
 	var r: Dictionary = _ray(from, offset)
-	return Vector3.ZERO if r.is_empty() else r.normal as Vector3
+	return Vector3.ZERO if r.is_empty() else _hit_normal(r)
 
 
 func _ray(from: Vector3, offset: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, from + offset, Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR, [_body.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, from + offset, Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR | Motor.L_BORDER, [_body.get_rid()])
 	return _space().intersect_ray(q)
 
 

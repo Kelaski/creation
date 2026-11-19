@@ -4,6 +4,11 @@ extends MoveTestBase
 ## stop you dead there (both faces blocked the move, leaving only the vertical crease). Each arena,
 ## both directions: sprint round hugging the ring, steering a little into it; no tick may lose more
 ## than DROP while the ring is all you touch. (Buildings set into the edge stop you, as any wall.)
+## Then, in each arena, sprinting straight into the border (0 degrees, at a facet seam, and 30
+## degrees off it): you stop at the circle the motor holds you to (Motor.border_limit, the inner
+## face less your radius and safe margin) and no further, touching a wall that faces the centre,
+## without jitter: over PUSH_TICKS of pushing the radial position varies by under PUSH_JITTER; and a
+## rollback replay of REPLAY_TICKS ticks there, from a snapshot, moves exactly as the first run.
 ##   godot --headless --path . res://tests/headless/border_smooth_check.tscn
 
 const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
@@ -13,6 +18,13 @@ const MAX_TICKS: int = 60 * 12
 const STARTS: int = 8  ## runs per direction, from evenly spaced points (the other direction's sit halfway between)
 const RUN_ANGLE: float = TAU / 24.0  ## each run covers this much of the ring (or less: a building set into the edge ends it)
 const NEAR_OTHER_TICKS: int = 10  ## a stop this close (in ticks) before touching a building or prop is that corner's
+const PUSH_ANGLES: Array[float] = [0.0, 30.0]  ## sprinting into the border, degrees off straight at it
+const PUSH_TICKS: int = 30
+const PUSH_JITTER: float = 0.001  ## m: the radial position may vary by less than this while pushing
+const PUSH_REACH: float = 0.001  ## m: how close to the circle counts as at it
+const PUSH_NORMAL_DEG: float = 0.5  ## the wall you touch there faces the centre within this
+const PUSH_START_IN: float = 3.0  ## m inside the circle the sprint starts
+const REPLAY_TICKS: int = 20  ## ticks on the circle replayed from a snapshot (netfox rollback)
 
 
 func _ready() -> void:
@@ -38,9 +50,108 @@ func _ready() -> void:
 				if first.is_empty():
 					first = String(r[2])
 			_check(caught == 0, "%s, %s: running along the ring from %d starts (%.0f m of it), caught by it %d times%s" % [path.get_file().get_basename(), "anticlockwise" if dir > 0.0 else "clockwise", STARTS, covered, caught, first])
+		for a: float in PUSH_ANGLES:
+			await _push_run(border, path.get_file().get_basename(), a)
 		arena.queue_free()
 		await get_tree().physics_frame
 	_finish()
+
+
+## Sprints straight at the border (`deg` off the inward normal, held relative to it), from a facet
+## seam (where the flat ring bulges out furthest), in a clear stretch of it.
+func _push_run(border: ArenaBorder, arena_name: String, deg: float) -> void:
+	var c: Vector3 = border.global_position
+	var lim: float = border.radius - _p.motor.tuning.radius - _p.safe_margin
+	var start: float = _clear_seam(border)
+	await _place(c + Vector3(cos(start), 0.0, sin(start)) * (lim - PUSH_START_IN) + Vector3(0, 0.2, 0))
+	var ar: float = deg_to_rad(deg)
+	var radial: PackedFloat32Array = []
+	var bad_contact: int = 0
+	var max_r: float = 0.0
+	var at: int = -1
+	for t: int in 120:
+		var pos: Vector3 = _p.global_position - c
+		var a: float = atan2(pos.z, pos.x)
+		var outn: Vector3 = Vector3(cos(a), 0.0, sin(a))
+		var want: Vector3 = (outn * cos(ar) + Vector3(-sin(a), 0.0, cos(a)) * sin(ar)).normalized()
+		_set_input(Vector2(0, -1), atan2(-want.x, -want.z))
+		await _step()
+		var np: Vector3 = _p.global_position - c
+		var r: float = Vector2(np.x, np.z).length()
+		max_r = maxf(max_r, r)
+		if at < 0 and r >= lim - PUSH_REACH:
+			at = t
+		if at >= 0 and t > at + 2 and radial.size() < PUSH_TICKS:
+			radial.append(r)
+			var inward: Vector3 = -Vector3(np.x, 0.0, np.z).normalized()
+			var m: Motor = _p.motor
+			if not m.contact_wall or rad_to_deg(m.contact_wall_normal.angle_to(inward)) > PUSH_NORMAL_DEG:
+				bad_contact += 1
+		if radial.size() >= PUSH_TICKS:
+			break
+	var lo: float = INF
+	var hi: float = -INF
+	for r: float in radial:
+		lo = minf(lo, r)
+		hi = maxf(hi, r)
+	var tag: String = "%s: sprinting into the border %.0f deg off head-on at %.1f deg (a seam)" % [arena_name, deg, rad_to_deg(start)]
+	_check(at >= 0 and max_r <= lim + PUSH_REACH, "%s stops at the circle r=%.3f, no further (reached it at tick %d, max r %.4f)" % [tag, lim, at, max_r])
+	_check(radial.size() == PUSH_TICKS and hi - lo < PUSH_JITTER, "%s: no jitter, radial position over %d ticks of pushing varies %.5f m (under %.3f)" % [tag, radial.size(), (hi - lo) if radial.size() > 0 else -1.0, PUSH_JITTER])
+	_check(radial.size() == PUSH_TICKS and bad_contact == 0, "%s: against a wall facing the centre (within %.1f deg) every tick there (%d ticks not)" % [tag, PUSH_NORMAL_DEG, bad_contact])
+	# A rollback replay of ticks spent pushing on the circle moves exactly as the first run.
+	var snap: Dictionary = _snapshot()
+	var first: PackedVector3Array = await _push_ticks(c, ar, REPLAY_TICKS)
+	_restore(snap)
+	var again: PackedVector3Array = await _push_ticks(c, ar, REPLAY_TICKS)
+	var apart: float = 0.0
+	for i: int in mini(first.size(), again.size()):
+		apart = maxf(apart, first[i].distance_to(again[i]))
+	_check(first.size() == REPLAY_TICKS and again.size() == REPLAY_TICKS and apart == 0.0, "%s: a replay of %d ticks pushing on the circle from a snapshot moves exactly the same (%.6f m apart at most)" % [tag, REPLAY_TICKS, apart])
+
+
+## `n` ticks sprinting into the border `ar` off its inward normal; the positions after each.
+func _push_ticks(c: Vector3, ar: float, n: int) -> PackedVector3Array:
+	var out: PackedVector3Array = []
+	for t: int in n:
+		var pos: Vector3 = _p.global_position - c
+		var a: float = atan2(pos.z, pos.x)
+		var want: Vector3 = (Vector3(cos(a), 0.0, sin(a)) * cos(ar) + Vector3(-sin(a), 0.0, cos(a)) * sin(ar)).normalized()
+		_set_input(Vector2(0, -1), atan2(-want.x, -want.z))
+		await _step()
+		out.append(_p.global_position)
+	return out
+
+
+## A ring seam angle whose stretch of ring (a few metres either side, and the way in) is clear of
+## buildings and props: a player-sized sphere, every half metre from inside the start out to just
+## short of the ring, across the arc, overlaps nothing but the ground (shape queries, not rays: a
+## ray starting inside a solid CSG dome finds no face, and a run started in there is no run).
+func _clear_seam(border: ArenaBorder) -> float:
+	var space: PhysicsDirectSpaceState3D = _p.get_world_3d().direct_space_state
+	var c: Vector3 = border.global_position
+	var step: float = TAU / float(border.segments)
+	var ball: SphereShape3D = SphereShape3D.new()
+	ball.radius = 0.45
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 0xFFFFFFFF ^ Motor.L_PLAYER
+	q.exclude = [_p.get_rid()]
+	for k: int in border.segments:
+		var seam: float = step * (float(k) + 0.5)
+		var clear: bool = true
+		for off: float in [-4.0, -2.0, 0.0, 2.0, 4.0, 6.0]:
+			var a: float = seam + off / border.radius
+			var d: Vector3 = Vector3(cos(a), 0.0, sin(a))
+			var r: float = border.radius - PUSH_START_IN - 2.0
+			while clear and r <= border.radius - 0.5:
+				for h: float in [0.8, 1.5]:
+					q.transform = Transform3D(Basis.IDENTITY, c + d * r + Vector3(0, h, 0))
+					if not space.intersect_shape(q, 1).is_empty():
+						clear = false
+				r += 0.5
+		if clear:
+			return seam
+	return step * 0.5
 
 
 ## One run along the ring from `start` (radians): [catches, metres along the ring, first catch].
@@ -91,9 +202,11 @@ func _touches_other(border: ArenaBorder) -> bool:
 	return false
 
 
-## This tick's move touched walls, and every one was the ring.
+## This tick's move touched walls, and every one was the ring: either as a slide collision with
+## the ring's body, or (the motor holding you to the border circle, with the ring out of the
+## movement mask) a wall contact with no slide collision against any wall at all.
 func _only_ring(border: ArenaBorder) -> bool:
-	var any: bool = false
+	var any: bool = _p.motor.contact_wall
 	for k: int in _p.get_slide_collision_count():
 		var col: KinematicCollision3D = _p.get_slide_collision(k)
 		if absf(col.get_normal().y) >= 0.7:

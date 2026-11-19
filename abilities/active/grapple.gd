@@ -6,7 +6,7 @@ extends Ability
 ## The hook also latches onto players (it follows them, and lets go if they die), and the host
 ## yanks a hooked enemy towards you (Combat, through AbilitySlots.host_request), as in TagRush.
 
-const MASK_AIM: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID | Motor.L_BOUNCE  ## hooks pass the sky barrier
+const MASK_AIM: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID | Motor.L_BORDER | Motor.L_BOUNCE  ## hooks pass the sky barrier
 const MASK_HOOK: int = MASK_AIM | Motor.L_PLAYER  ## the flying hook catches players too
 
 @export var reach: float = 27.0

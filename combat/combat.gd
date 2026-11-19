@@ -41,7 +41,7 @@ const THROWN_WINDOW: float = 4.0  ## s after a bat kill that its thrown gun can 
 const THROWN_HITS: int = 2
 const WALL_PIERCE_DEPTH: float = 1.0  ## a wall the sniper goes through is at most this thick
 ## Shots stop at these (Motor's world layers).
-const MASK_WALLS: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID
+const MASK_WALLS: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID | Motor.L_BORDER
 ## Healing is told to everyone at most this often (TagRush synced hp every 0.1 s), and at once
 ## when it reaches max health.
 const HEAL_SEND_TICKS: int = 6

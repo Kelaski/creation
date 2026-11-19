@@ -21,7 +21,7 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 	if motor.on_floor_now() and dir.y < 0.0:
 		dir = Vector3(dir.x, 0.0, dir.z).normalized()  # aiming down on the ground: along it
 	var mask: int = body.collision_mask
-	body.collision_mask = Motor.MASK_FULL
+	body.collision_mask = Motor.MASK_FULL | Motor.L_BORDER  # a blink stops at the border ring too (the motor only holds walking to its circle)
 	var hit: KinematicCollision3D = body.move_and_collide(dir * dist, true, 0.05)
 	body.collision_mask = mask
 	var travel: Vector3 = dir * dist if hit == null else hit.get_travel()
