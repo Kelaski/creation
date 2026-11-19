@@ -1,0 +1,746 @@
+# Interior furniture kit (small-arena buildings, Task 4): twelve chunky, hand-painted, decayed TF2-style
+# pieces, each saved as assets/source/interior/<name>.blend and exported to
+# assets/models/interior/<name>.glb (imported with assets/models/interior/interior_post_import.gd).
+# Frame: Godot coordinates (x right, y up), origin at the base centre, front towards -Z.
+# Materials named city_<name> are the shared res://assets/materials/city/<name>.tres (swapped in at
+# import; here they get the same texture box-projected so the Blender render matches); the .glb
+# carries no images. Everything else is a flat painted colour (lib.py COLORS) or an emissive.
+# Collision: invisible <Name>-convcolonly boxes (Godot drops the mesh, keeps the StaticBody3D).
+# The visible pieces are joined into one mesh per piece (one draw call per material).
+# Run: exec(open(".../kit.py").read()); build_all()   (or build("sofa"))
+exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+import os
+
+KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
+       "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter"]
+
+# Shared city materials: texture, uv scale (tiles per metre), tint -- kept equal to the .tres files.
+CITY = {
+    "brick": ("brick", 0.5, (1, 1, 1)), "plaster": ("plaster", 0.5, (1, 1, 1)),
+    "boards": ("boards", 0.5, (1, 1, 1)), "concrete": ("concrete", 0.5, (1, 1, 1)),
+    "wood": ("boards", 0.45, (1.0, 0.95, 0.9)), "wood_dark": ("boards", 0.45, (0.55, 0.45, 0.4)),
+    "metal_paint": ("concrete", 1.5, (0.55, 0.78, 0.70)), "enamel": ("plaster", 1.5, (1.0, 0.98, 0.92)),
+    "fabric": ("plaster", 2.0, (0.88, 0.58, 0.24)),
+}
+COLORS.update({
+    "chrome": (0.78, 0.79, 0.80), "rubber": (0.12, 0.12, 0.12), "formica": (0.86, 0.80, 0.55),
+    "red": (0.80, 0.16, 0.12), "orange": (0.92, 0.46, 0.12), "purple": (0.40, 0.20, 0.55),
+    "pink": (0.95, 0.40, 0.65), "yellow": (0.95, 0.80, 0.20), "blue": (0.20, 0.40, 0.78),
+    "green": (0.25, 0.60, 0.30), "beige": (0.80, 0.74, 0.60), "cream": (0.93, 0.89, 0.77),
+    "tile": (0.80, 0.88, 0.85), "paper": (0.95, 0.94, 0.88), "brass": (0.78, 0.62, 0.26),
+    "book_r": (0.62, 0.14, 0.12), "book_b": (0.16, 0.26, 0.52), "book_g": (0.20, 0.42, 0.24),
+    "book_y": (0.85, 0.66, 0.22), "book_br": (0.45, 0.28, 0.16), "cardboard": (0.66, 0.50, 0.30),
+    "mould": (0.40, 0.48, 0.20), "glass": (0.55, 0.70, 0.68), "denim": (0.25, 0.33, 0.50),
+})
+EMIT.update({
+    "screen": (0.35, 0.95, 0.65), "marquee": (1.0, 0.72, 0.30), "coin": (1.0, 0.22, 0.15),
+    "fridge_light": (0.85, 0.95, 1.0), "register": (0.40, 1.0, 0.40),
+})
+
+
+def _city_mat(key):
+    name = key  # "city_<name>"
+    tex, sc, tint = CITY[key[5:]]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (sc, sc, sc)
+    im = nt.nodes.new("ShaderNodeTexImage")
+    im.image = bpy.data.images.load(ROOT + "assets/textures/city/%s.png" % tex, check_existing=True)
+    im.projection = "BOX"
+    im.projection_blend = 0.25
+    mul = nt.nodes.new("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs[0].default_value = 1.0
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
+    nt.links.new(im.outputs["Color"], mul.inputs[6])
+    mul.inputs[7].default_value = (tint[0], tint[1], tint[2], 1.0)
+    nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.85
+    m.diffuse_color = (tint[0] * 0.7, tint[1] * 0.6, tint[2] * 0.5, 1.0)
+    return m
+
+
+_lib_mat = mat
+
+
+def mat(key):
+    if key.startswith("city_"):
+        if key not in S["mats"]:
+            S["mats"][key] = _city_mat(key)
+        return S["mats"][key]
+    return _lib_mat(key)
+
+
+def ob(base, c, h, mkey, **kw):
+    """obox, plus `spin`: the piece's own (yaw, pitch, roll) about its centre, applied before the
+    yaw/pitch/roll about `pivot` (a sticker turned on a door that then swings on its hinge)."""
+    spin = kw.pop("spin", None)
+    if spin is None:
+        return obox(base, c, h, mkey, **kw)
+    R1 = _rot(*spin)
+    R2 = _rot(kw.get("yaw", 0.0), kw.get("pitch", 0.0), kw.get("roll", 0.0))
+    pv = Vector(kw["pivot"]) if kw.get("pivot") is not None else Vector(c)
+    cv = Vector(c)
+    pts = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                q = cv + R1 @ Vector((sx * h[0], sy * h[1], sz * h[2]))
+                pts.append(tuple(pv + R2 @ (q - pv)))
+    return _hull(base, pts, mkey, kw.get("collide", False))
+
+
+def cyl(base, x, y0, y1, z, r, mkey, sides=10):
+    return tube(base, (x, y0, z), (x, y1, z), r, mkey, sides)
+
+
+def colbox(i, x0, x1, y0, y1, z0, z1):
+    """Invisible collision box: Collision<i>-convcolonly."""
+    bm = bmesh.new()
+    for p in [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]:
+        bm.verts.new(g2b(p))
+    bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    me = bpy.data.meshes.new("Collision%d" % i)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("Collision%s-convcolonly" % ("" if i == 0 else str(i)), me)
+    S["coll"].objects.link(o)
+    return o
+
+
+def rng(seed):
+    return random.Random(seed)
+
+
+# ------------------------------------------------------------------------------------------------
+def lockers():
+    """A bank of four school lockers: vents, lift handles, number plates, one door kicked ajar
+    with a jacket inside, one buckled; rust at the feet, a ball and a box left on top."""
+    W, H, D = 1.2, 1.9, 0.25
+    ob("Plinth", (0, 0.05, 0.02), (1.17, 0.05, 0.22), "black")
+    for s in (-1, 1):
+        ob("Side", (s * 1.185, 1.0, 0), (0.015, 0.9, 0.25), "city_metal_paint")
+    ob("Top", (0, 1.885, 0), (1.21, 0.015, 0.26), "city_metal_paint")
+    ob("TopLip", (0, 1.86, -0.255), (1.2, 0.025, 0.008), "steel_dk")
+    ob("Back", (0, 1.0, 0.235), (1.17, 0.9, 0.012), "city_metal_paint")
+    for x in (-0.6, 0.0, 0.6):
+        ob("Divider", (x, 1.0, 0.0), (0.012, 0.88, 0.23), "steel_dk")
+    r = rng(3)
+    for i in range(4):
+        cx = -0.9 + 0.6 * i
+        hinge = (cx - 0.285, 1.0, -0.24)
+        yaw = 9.0 if i == 2 else 0.0
+        pitch = -2.5 if i == 3 else 0.0
+        kw = dict(yaw=yaw, pitch=pitch, pivot=hinge if i == 2 else (cx, 0.12, -0.24))
+        ob("Door", (cx, 1.0, -0.24), (0.282, 0.88, 0.012), "city_metal_paint", **kw)
+        ob("DoorPanel", (cx, 0.75, -0.256), (0.22, 0.42, 0.004), "city_metal_paint", **kw)
+        for k in range(4):
+            ob("Vent", (cx, 1.58 + k * 0.055, -0.256), (0.17, 0.009, 0.006), "black", **kw)
+        ob("Handle", (cx + 0.21, 1.02, -0.268), (0.022, 0.075, 0.014), "chrome", **kw)
+        ob("HandlePlate", (cx + 0.21, 1.02, -0.256), (0.032, 0.11, 0.004), "steel_dk", **kw)
+        ob("Number", (cx, 1.48, -0.257), (0.055, 0.03, 0.003), "white", **kw)
+        ob("NumberInk", (cx, 1.48, -0.262), (0.03, 0.012, 0.002), "black", **kw)
+        ob("Rust", (cx + r.uniform(-0.12, 0.12), 0.24, -0.258), (r.uniform(0.06, 0.14), r.uniform(0.04, 0.08), 0.003), "rust", spin=(0, 0, r.uniform(-10, 10)), **kw)
+        for hy in (0.35, 1.65):
+            cyl("Hinge", cx - 0.283, hy - 0.05, hy + 0.05, -0.252, 0.012, "steel_dk", 6)
+    # The open locker: dark inside, a hat shelf, a jacket on the hook, a sneaker.
+    ob("Inside", (0.3, 1.0, 0.215), (0.28, 0.86, 0.005), "dark")
+    ob("Shelf", (0.3, 1.62, 0.0), (0.28, 0.01, 0.22), "steel")
+    _hull("Jacket", [(0.18, 1.5, 0.0), (0.42, 1.5, 0.02), (0.15, 0.95, -0.08), (0.45, 0.95, -0.05), (0.3, 1.55, 0.1), (0.3, 0.9, 0.1), (0.22, 1.2, -0.12)], "denim", False)
+    ob("Sneaker", (0.32, 0.17, -0.05), (0.06, 0.05, 0.13), "white", yaw=20)
+    ob("Sole", (0.32, 0.125, -0.05), (0.065, 0.015, 0.135), "red", yaw=20)
+    # Graffiti tag and a taped notice on the first doors; a dent on the buckled one.
+    for k in range(5):
+        ob("Tag", (-0.95 + k * 0.05, 1.15 + (k % 2) * 0.05, -0.258), (0.035, 0.008, 0.002), "pink", roll=40 - k * 22)
+    ob("Notice", (-0.3, 1.25, -0.257), (0.1, 0.13, 0.002), "paper", roll=7)
+    ob("Tape", (-0.31, 1.385, -0.26), (0.04, 0.012, 0.002), "beige", roll=7)
+    ball("Dent", (0.9, 0.7, -0.24), 0.07, "steel_dk")
+    # On top: a scuffed basketball and a box of lost property.
+    ball("Ball", (0.75, 2.02, 0.0), 0.12, "orange", 5, 12)
+    ob("Box", (-0.6, 2.0, 0.02), (0.22, 0.1, 0.16), "cardboard", yaw=8)
+    ob("BoxFlap", (-0.6, 2.11, -0.17), (0.2, 0.005, 0.08), "cardboard", pitch=-60, pivot=(-0.6, 2.1, -0.14), yaw=8)
+    colbox(0, -1.2, 1.2, 0.0, 1.9, -0.25, 0.25)
+
+
+def bleachers():
+    """A 4 m section of gym bleachers: three wooden tiers with plank seats and footboards on a
+    rusty steel frame; one seat plank fallen, gum, a dropped foam finger and cups."""
+    tiers = 3
+    run = 2.2 / tiers
+    rise = 0.72
+    r = rng(5)
+    for k in range(tiers):
+        z0 = -1.1 + run * k
+        top = rise * (k + 1) + 0.04
+        # riser: the closed front of each tier, painted, scuffed
+        ob("Riser", (0, (top - 0.08) * 0.5, z0 + 0.02), (1.98, (top - 0.08) * 0.5, 0.02), "city_wood_dark")
+        ob("Deck", (0, top - 0.06, z0 + run * 0.5), (1.98, 0.02, run * 0.5), "city_wood_dark")
+        # seat: two planks at the back of the tier; footboard at the front
+        for p in range(2):
+            zz = z0 + run - 0.08 - p * 0.13
+            if k == tiers - 1 and p == 0:
+                # broken: one half missing, it lies tilted on the tier below
+                ob("Seat", (-1.0, top + 0.02, zz), (0.98, 0.025, 0.06), "city_wood")
+                ob("SeatFallen", (0.9, top - rise + 0.06, z0 - run + 0.3), (0.95, 0.025, 0.06), "city_wood", yaw=6, roll=-4)
+            else:
+                ob("Seat", (0, top + 0.02, zz), (1.98, 0.025, 0.06), "city_wood")
+        ob("Foot", (0, top - 0.02, z0 + 0.12), (1.98, 0.02, 0.1), "city_wood")
+        ob("SeatEdge", (0, top + 0.02, z0 + run - 0.015), (1.99, 0.03, 0.015), "steel_dk")
+        # gum and scuffs on the seats
+        for g in range(4):
+            ball("Gum", (r.uniform(-1.8, 1.8), top + 0.05, z0 + run - 0.1), 0.015, r.choice(["pink", "blue", "green"]), 2, 6)
+        # frame: steel brackets under each seat at the ends and middle
+        for x in (-1.95, -0.65, 0.65, 1.95):
+            ob("Bracket", (x, top - 0.02, z0 + run * 0.5), (0.025, 0.04, run * 0.5), "steel", pitch=0)
+            if k == 0:
+                ob("Foot", (x, 0.02, 0.0), (0.06, 0.02, 1.08), "steel_dk")
+    for x in (-1.97, -0.65, 0.65, 1.97):
+        tube("Stringer", (x, 0.05, -1.08), (x, rise * tiers, 1.05), 0.03, "steel", 6)
+        ob("RustBand", (x, 0.25, -0.9), (0.035, 0.08, 0.04), "rust", pitch=-45)
+    # end guard: a low steel rail on both sides
+    for s in (-1, 1):
+        tube("EndRail", (s * 1.99, rise + 0.3, -1.05), (s * 1.99, rise * tiers + 0.3, 0.85), 0.025, "chrome", 6)
+        for k in range(tiers):
+            cyl("EndPost", s * 1.99, rise * (k + 1), rise * (k + 1) + 0.3, -1.05 + run * k + 0.1, 0.025, "chrome", 6)
+    # litter: foam finger, cups, a programme
+    _hull("FoamFinger", [(-0.5, 0.82, -0.9), (-0.2, 0.82, -0.85), (-0.5, 0.86, -0.75), (-0.2, 0.86, -0.7), (-0.15, 0.84, -0.92), (-0.08, 0.84, -0.92)], "yellow", False)
+    for (x, k) in ((1.2, 1), (-1.4, 0), (0.3, 2)):
+        cyl("Cup", x, rise * (k + 1) + 0.04, rise * (k + 1) + 0.18, -1.1 + run * k + 0.12, 0.04, "red", 8)
+    ob("Programme", (-0.9, rise * 2 + 0.065, -1.1 + run + 0.4), (0.12, 0.004, 0.16), "paper", yaw=25)
+    for k in range(tiers):
+        z0 = -1.1 + run * k
+        colbox(k, -2.0, 2.0, 0.0, rise * (k + 1) + 0.06, z0, 1.1)
+
+
+def teacher_desk():
+    """A heavy wooden teacher's desk: overhanging top with an edge band, drawer pedestals (one
+    drawer pulled out), modesty panel, brass pulls; an apple, papers, a mug of pencils, a bell."""
+    ob("Top", (0, 0.76, 0), (0.8, 0.03, 0.4), "city_wood")
+    ob("TopBand", (0, 0.725, -0.395), (0.79, 0.015, 0.01), "city_wood_dark")
+    ob("Blotter", (0.05, 0.795, 0.02), (0.32, 0.003, 0.2), "green")
+    for s in (-1, 1):
+        cx = s * 0.55
+        ob("Pedestal", (cx, 0.37, 0.02), (0.22, 0.35, 0.36), "city_wood_dark")
+        ob("Kick", (cx, 0.03, 0.0), (0.2, 0.03, 0.34), "black")
+    # drawers face +Z (the teacher's side); the class sees the modesty panel at -Z
+    ob("Modesty", (0, 0.42, -0.33), (0.36, 0.3, 0.015), "city_wood_dark")
+    ob("ModestyTrim", (0, 0.42, -0.35), (0.3, 0.24, 0.006), "city_wood")
+    for s in (-1, 1):
+        cx = s * 0.55
+        for k, (y, h) in enumerate(((0.58, 0.1), (0.36, 0.1), (0.13, 0.1))):
+            out = 0.08 if (s == 1 and k == 0) else 0.0
+            ob("Drawer", (cx, y, 0.385 + out), (0.2, h, 0.012), "city_wood")
+            ob("Pull", (cx, y + 0.02, 0.41 + out), (0.06, 0.012, 0.012), "brass")
+            if out:
+                ob("DrawerSide", (cx - 0.19, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
+                ob("DrawerSide", (cx + 0.19, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
+                ob("Papers", (cx, y + 0.04, 0.4 + out * 0.4), (0.15, 0.02, 0.1), "paper", yaw=8)
+    # on top
+    ball("Apple", (-0.55, 0.84, -0.15), 0.045, "red", 4, 8)
+    cyl("Stalk", -0.55, 0.88, 0.9, -0.15, 0.005, "wood_dk", 4)
+    for k in range(4):
+        ob("Paper", (0.15, 0.795 + k * 0.006, 0.0), (0.105, 0.003, 0.148), "paper", yaw=-6 + k * 5)
+    cyl("Mug", 0.6, 0.79, 0.9, 0.2, 0.045, "white", 10)
+    for k in range(3):
+        tube("Pencil", (0.6 + (k - 1) * 0.015, 0.82, 0.2), (0.6 + (k - 1) * 0.04, 0.98, 0.2 + (k - 1) * 0.02), 0.006, "yellow", 6)
+    cyl("BellBase", -0.25, 0.79, 0.8, 0.25, 0.04, "steel_dk", 10)
+    ball("Bell", (-0.25, 0.8, 0.25), 0.035, "chrome", 3, 10)
+    for k, c in enumerate(("book_r", "book_b", "book_g")):
+        ob("Book", (-0.55, 0.81 + k * 0.035, 0.18), (0.11, 0.016, 0.08), c, yaw=k * 9)
+    ob("Scratch", (0.4, 0.792, -0.25), (0.15, 0.002, 0.004), "wood_dk", yaw=20)
+    colbox(0, -0.8, 0.8, 0.0, 0.79, -0.4, 0.4)
+
+
+def school_desk():
+    """A classic combo school desk: a scarred wooden top over a wire book tray, joined by a bent
+    steel tube to an orange plastic chair; gum underneath, carved initials, a pencil."""
+    # desk top towards -Z, chair towards +Z
+    ob("Top", (0, 0.72, -0.3), (0.33, 0.018, 0.23), "city_wood", pitch=-4)
+    ob("TopEdge", (0, 0.702, -0.3), (0.335, 0.008, 0.235), "black", pitch=-4)
+    ob("Tray", (0, 0.6, -0.3), (0.3, 0.008, 0.2), "steel_dk")
+    for s in (-1, 1):
+        ob("TrayLip", (s * 0.3, 0.63, -0.3), (0.008, 0.03, 0.2), "steel_dk")
+    # legs: tubes, splayed
+    for s in (-1, 1):
+        tube("Leg", (s * 0.28, 0.0, -0.48), (s * 0.27, 0.6, -0.42), 0.016, "chrome", 6)
+        tube("Leg", (s * 0.28, 0.0, 0.5), (s * 0.27, 0.42, 0.42), 0.016, "chrome", 6)
+        tube("Runner", (s * 0.28, 0.02, -0.48), (s * 0.28, 0.02, 0.5), 0.016, "chrome", 6)
+        ball("Glide", (s * 0.28, 0.012, -0.48), 0.02, "rubber", 2, 6)
+        ball("Glide", (s * 0.28, 0.012, 0.5), 0.02, "rubber", 2, 6)
+    tube("Spine", (0.27, 0.42, 0.42), (0.27, 0.6, -0.15), 0.018, "chrome", 6)
+    # chair: seat, back on two uprights
+    ob("Seat", (0, 0.44, 0.3), (0.21, 0.02, 0.2), "orange", pitch=3)
+    ob("SeatLip", (0, 0.425, 0.11), (0.2, 0.015, 0.012), "orange")
+    for s in (-1, 1):
+        tube("Upright", (s * 0.17, 0.44, 0.48), (s * 0.17, 0.82, 0.54), 0.012, "chrome", 6)
+    ob("Back", (0, 0.76, 0.535), (0.2, 0.08, 0.015), "orange", pitch=-9)
+    ob("BackCrack", (0.06, 0.76, 0.52), (0.003, 0.05, 0.004), "black", roll=20, pitch=-9)
+    # graffiti carved in the top, gum under it, a pencil and a notebook
+    for k in range(3):
+        ob("Carve", (-0.15 + k * 0.05, 0.739, -0.38), (0.018, 0.0015, 0.004), "wood_dk", yaw=30 + k * 40, pitch=-4)
+    for k in range(3):
+        ball("Gum", (-0.2 + k * 0.17, 0.69, -0.2 - k * 0.05), 0.014, ["pink", "green", "blue"][k], 2, 6)
+    tube("Pencil", (0.05, 0.745, -0.2), (0.22, 0.75, -0.26), 0.006, "yellow", 6)
+    ob("Notebook", (-0.12, 0.742, -0.28), (0.1, 0.006, 0.13), "blue", yaw=-12, pitch=-4)
+    ob("NotebookPage", (-0.12, 0.749, -0.28), (0.095, 0.002, 0.125), "paper", yaw=-12, pitch=-4)
+
+
+def arcade_cabinet():
+    """An upright arcade cabinet: chunky wooden carcass with pink/purple side art and black
+    T-moulding, a glowing marquee, a cracked green-glowing screen, joystick and buttons, a coin door
+    with lit slots; scratched, stickered and kicked in at the foot."""
+    w = 0.38  # half width of the carcass
+    # body pieces (each convex): base, control-panel wedge, screen box, marquee hood
+    base = [(x, y, z) for x in (-w, w) for (y, z) in ((0, -0.3), (0, 0.4), (0.82, -0.3), (0.82, 0.4))]
+    _hull("Base", base, "city_wood_dark", False)
+    cp = [(x, y, z) for x in (-w, w) for (y, z) in ((0.82, -0.3), (0.82, 0.25), (0.88, -0.4), (0.98, -0.4), (1.04, -0.18), (1.04, 0.25))]
+    _hull("Panel", cp, "black", False)
+    up = [(x, y, z) for x in (-w, w) for (y, z) in ((1.04, -0.18), (1.04, 0.4), (1.56, -0.06), (1.56, 0.4))]
+    _hull("Upper", up, "city_wood_dark", False)
+    hood = [(x, y, z) for x in (-w, w) for (y, z) in ((1.56, -0.06), (1.56, 0.4), (1.62, -0.24), (1.88, -0.24), (1.9, 0.4), (1.9, -0.2))]
+    _hull("Hood", hood, "city_wood_dark", False)
+    # side art: big flat colour shapes on both sides, T-moulding strips
+    for s in (-1, 1):
+        x = s * (w + 0.004)
+        _hull("SideArt", [(x, 0.1, 0.35), (x, 0.1, -0.25), (x, 0.7, -0.25), (x, 1.4, 0.35), (x + s * 0.003, 0.4, 0.1)], "purple", False)
+        _hull("SideArt2", [(x + s * 0.003, 0.45, 0.35), (x + s * 0.003, 1.1, -0.1), (x + s * 0.003, 1.5, 0.0), (x + s * 0.003, 1.5, 0.35), (x + s * 0.006, 1.0, 0.2)], "pink", False)
+        ball("Star", (x + s * 0.005, 1.25, 0.18), 0.06, "yellow", 2, 5)
+        ob("Scratch", (x + s * 0.007, 0.55, 0.0), (0.002, 0.004, 0.12), "wood", roll=0, pitch=25)
+        ob("TMold", (s * (w + 0.006), 0.41, -0.3), (0.012, 0.41, 0.012), "black")
+        ob("TMoldTop", (s * (w + 0.006), 1.9, 0.08), (0.012, 0.012, 0.3), "black")
+    # screen: black bezel, the glowing tube behind glass, a crack
+    _hull("Bezel", [(x, y, z) for x in (-w + 0.02, w - 0.02) for (y, z) in ((1.06, -0.2), (1.54, -0.08), (1.06, -0.17), (1.54, -0.05))], "black", False)
+    _hull("Screen", [(x, y, z) for x in (-0.28, 0.28) for (y, z) in ((1.12, -0.205), (1.49, -0.115))], "screen", False)
+    for a in (30, -50, 110):
+        ob("Crack", (0.08, 1.33, -0.17), (0.09, 0.003, 0.003), "white", roll=a, pitch=-14)
+    # marquee: lit panel under the hood lip, with title stripes
+    _hull("Marquee", [(x, y, z) for x in (-0.34, 0.34) for (y, z) in ((1.65, -0.245), (1.86, -0.245))], "marquee", False)
+    for k in range(3):
+        ob("MarqueeArt", (-0.18 + k * 0.18, 1.755, -0.252), (0.07, 0.05, 0.003), ["pink", "purple", "red"][k], roll=k * 10 - 10)
+    # controls: joystick, buttons, start buttons
+    tube("Stick", (-0.15, 0.99, -0.3), (-0.15, 1.09, -0.31), 0.012, "chrome", 6)
+    ball("Knob", (-0.15, 1.1, -0.31), 0.035, "red", 3, 8)
+    ob("StickPlate", (-0.15, 0.99, -0.3), (0.05, 0.004, 0.05), "steel_dk", pitch=-24)
+    for k, c in enumerate(("yellow", "blue", "green")):
+        cyl("Button", 0.04 + k * 0.08, 0.985 - k * 0.0, 1.01, -0.3 + k * 0.02, 0.022, c, 8)
+    cyl("Start", 0.25, 1.0, 1.02, -0.2, 0.015, "white", 8)
+    # coin door: plate, two lit slots, return buttons, lock
+    ob("CoinDoor", (0, 0.5, -0.305), (0.17, 0.2, 0.008), "steel")
+    for s in (-1, 1):
+        ob("CoinSlot", (s * 0.07, 0.58, -0.316), (0.03, 0.04, 0.006), "coin")
+        ob("SlotSlit", (s * 0.07, 0.58, -0.322), (0.004, 0.025, 0.002), "black")
+        ob("Return", (s * 0.07, 0.45, -0.316), (0.025, 0.02, 0.005), "steel_dk")
+    ball("Lock", (0, 0.36, -0.315), 0.018, "chrome", 2, 8)
+    ob("Kick", (0, 0.1, -0.304), (0.36, 0.1, 0.005), "black")
+    ball("KickDent", (0.15, 0.12, -0.3), 0.06, "wood_dk")
+    ob("Sticker", (-0.2, 0.75, -0.306), (0.06, 0.04, 0.002), "yellow", roll=-12)
+    ob("OutOfOrder", (0.0, 1.3, -0.215), (0.12, 0.05, 0.002), "paper", roll=6, pitch=-14)
+    for s in (-1, 1):
+        cyl("Leveler", s * 0.33, 0.0, 0.02, -0.26, 0.025, "rubber", 6)
+    ob("Vent", (0, 0.25, 0.405), (0.2, 0.06, 0.004), "black")
+    colbox(0, -0.38, 0.38, 0.0, 1.9, -0.4, 0.4)
+
+
+def _can(x, y, z, c, r=0.035, h=0.11):
+    cyl("Can", x, y, y + h, z, r, c, 8)
+    cyl("CanLabel", x, y + h * 0.3, y + h * 0.75, z, r + 0.002, "paper" if c != "paper" else "red", 8)
+
+
+def shelf():
+    """A double-sided store gondola: kick plates, a pegboard spine, four sagging shelves a side
+    with price strips; cans, cereal boxes and bottles, picked over -- gaps, a toppled box, one
+    shelf collapsed at an angle."""
+    W, H = 0.85, 1.8
+    ob("Spine", (0, 0.95, 0), (W - 0.02, 0.85, 0.02), "city_metal_paint")
+    for k in range(10):
+        for j in range(6):
+            ob("Peg", (-0.7 + k * 0.155, 0.4 + j * 0.25, -0.022), (0.006, 0.006, 0.002), "black")
+    for s in (-1, 1):
+        ob("Upright", (s * (W - 0.02), 0.9, 0), (0.02, 0.9, 0.03), "steel_dk")
+        ob("EndPanel", (s * (W - 0.005), 0.9, 0), (0.005, 0.88, 0.28), "city_metal_paint")
+    ob("Header", (0, 1.82, 0), (W, 0.025, 0.06), "red")
+    ob("HeaderSign", (0, 1.88, 0), (0.4, 0.05, 0.01), "yellow")
+    r = rng(17)
+    for side in (-1, 1):
+        ob("Kick", (0, 0.07, side * 0.27), (W - 0.02, 0.07, 0.01), "black")
+        ob("Base", (0, 0.13, side * 0.15), (W - 0.04, 0.01, 0.13), "steel")
+        for k, y in enumerate((0.13, 0.55, 0.95, 1.35)):
+            collapsed = side == -1 and k == 2
+            kw = dict(roll=-12, pivot=(-W, y, 0)) if collapsed else {}
+            if k:
+                ob("Shelf", (0, y, side * 0.15), (W - 0.04, 0.012, 0.13), "steel", **kw)
+            ob("Price", (0, y - 0.02, side * 0.285), (W - 0.06, 0.02, 0.004), "white", **kw)
+            for t in range(6):
+                ob("Tag", (-0.7 + t * 0.28, y - 0.02, side * 0.29), (0.03, 0.012, 0.002), "yellow", **kw)
+            # products, picked over
+            x = -W + 0.1
+            while x < W - 0.12:
+                kind = r.random()
+                if kind < 0.18:
+                    x += r.uniform(0.12, 0.3)  # gap
+                    continue
+                if collapsed:
+                    break  # its products slid off into the heap on the floor
+                if kind < 0.55:
+                    for row in range(2):
+                        _can(x, y + 0.012, side * (0.08 + row * 0.12), r.choice(["red", "green", "blue", "yellow"]))
+                    x += 0.08
+                elif kind < 0.85:
+                    c = r.choice(["yellow", "orange", "blue", "pink"])
+                    ob("Cereal", (x + 0.05, y + 0.012 + 0.15, side * 0.15), (0.05, 0.15, 0.1), c, **(kw if collapsed else {"roll": r.choice([0, 0, 0, 8])}))
+                    ob("CerealFace", (x + 0.05, y + 0.18, side * 0.252), (0.035, 0.05, 0.002), "white")
+                    x += 0.11
+                else:
+                    cyl("Bottle", x, y + 0.012, y + 0.2, side * 0.12, 0.04, "glass", 8)
+                    cyl("Neck", x, y + 0.2, y + 0.27, side * 0.12, 0.015, "glass", 6)
+                    cyl("Cap", x, y + 0.27, y + 0.29, side * 0.12, 0.018, "red", 6)
+                    x += 0.09
+    # the heap at the foot of the collapsed shelf, a toppled box on the floor
+    for k in range(5):
+        _can(0.5 + k * 0.06, 0.14, -0.2 + (k % 2) * 0.05, ["red", "green", "blue"][k % 3])
+    ob("Toppled", (0.55, 0.19, 0.2), (0.15, 0.05, 0.1), "cardboard", yaw=20)
+    colbox(0, -0.85, 0.85, 0.0, 1.8, -0.3, 0.3)
+
+
+def counter():
+    """A corner-store counter: wood panelled customer front, a worn formica top, a cash register
+    with a green display and the drawer hanging open, a candy rack, a newspaper and a bell."""
+    ob("Body", (0, 0.45, 0.02), (0.98, 0.45, 0.36), "city_wood")
+    for k in range(4):
+        ob("Panel", (-0.735 + k * 0.49, 0.47, -0.345), (0.2, 0.32, 0.008), "city_wood_dark")
+        ob("PanelInner", (-0.735 + k * 0.49, 0.47, -0.355), (0.16, 0.28, 0.004), "city_wood")
+    ob("Kick", (0, 0.05, -0.33), (0.97, 0.05, 0.02), "black")
+    ob("TopSlab", (0, 0.915, 0), (1.0, 0.025, 0.4), "formica")
+    ob("TopEdge", (0, 0.915, -0.402), (1.0, 0.027, 0.006), "chrome")
+    ob("Worn", (0.3, 0.941, -0.05), (0.25, 0.002, 0.15), "beige")
+    ob("Burn", (-0.6, 0.941, 0.1), (0.04, 0.002, 0.03), "black")
+    # register (cashier side +Z, display facing the customer)
+    _hull("Register", [(x, y, z) for x in (-0.2, 0.2) for (y, z) in ((0.94, -0.18), (0.94, 0.22), (1.06, -0.18), (1.1, 0.22))], "beige", False)
+    _hull("Keys", [(x, y, z) for x in (-0.17, 0.17) for (y, z) in ((1.1, 0.2), (1.07, 0.0), (1.13, 0.2), (1.1, 0.0))], "steel_dk", False)
+    for i in range(4):
+        for j in range(3):
+            ob("Key", (-0.12 + i * 0.08, 1.11 - j * 0.0, 0.05 + j * 0.05), (0.022, 0.012, 0.018), "cream")
+    ob("Tower", (0, 1.13, -0.12), (0.09, 0.07, 0.03), "beige")
+    ob("Display", (0, 1.14, -0.152), (0.07, 0.025, 0.003), "register")
+    ob("Drawer", (0, 0.97, 0.36), (0.18, 0.03, 0.16), "steel")
+    ob("Bills", (0, 1.0, 0.36), (0.15, 0.003, 0.1), "green")
+    # candy rack at the customer edge
+    ob("Rack", (-0.6, 1.0, -0.3), (0.22, 0.06, 0.07), "red")
+    r = rng(29)
+    for i in range(8):
+        ob("Candy", (-0.76 + i * 0.045, 1.07, -0.3), (0.018, 0.02, 0.05), r.choice(["yellow", "pink", "blue", "orange", "green"]), roll=r.uniform(-8, 8))
+    ob("Newspaper", (0.6, 0.95, -0.1), (0.18, 0.012, 0.12), "paper", yaw=-15)
+    ob("Headline", (0.6, 0.963, -0.1), (0.14, 0.002, 0.025), "black", yaw=-15)
+    cyl("BellBase", 0.75, 0.94, 0.95, -0.3, 0.04, "steel_dk", 10)
+    ball("Bell", (0.75, 0.95, -0.3), 0.035, "chrome", 3, 10)
+    cyl("Jar", -0.25, 0.94, 1.12, -0.25, 0.07, "glass", 10)
+    for k in range(5):
+        tube("Lolly", (-0.25 + (k - 2) * 0.02, 1.0, -0.25), (-0.25 + (k - 2) * 0.05, 1.18, -0.25 + (k % 2) * 0.03), 0.004, "white", 4)
+        ball("LollyTop", (-0.25 + (k - 2) * 0.05, 1.19, -0.25 + (k % 2) * 0.03), 0.02, ["red", "yellow", "green", "pink", "orange"][k], 2, 6)
+    colbox(0, -1.0, 1.0, 0.0, 0.94, -0.4, 0.4)
+
+
+def _cushion(base, c, h, mkey, sag=0.03, **kw):
+    """A chunky cushion: a box with the top middle sagging and the corners rounded off."""
+    x, y, z = c
+    a, b, d = h
+    pts = []
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            pts.append((x + sx * a, y - b, z + sz * d))
+            pts.append((x + sx * (a - 0.03), y + b, z + sz * (d - 0.03)))
+            pts.append((x + sx * a, y + b - 0.03, z + sz * d))
+    pts.append((x, y + b - sag, z))
+    o = _hull(base, pts, mkey, False)
+    if kw:
+        R = _rot(kw.get("yaw", 0), kw.get("pitch", 0), kw.get("roll", 0))
+        pv = Vector(kw.get("pivot", c))
+        for v in o.data.vertices:
+            g = Vector((v.co.x, v.co.z, -v.co.y))
+            g = pv + R @ (g - pv)
+            v.co = Vector((g.x, -g.z, g.y))
+    return o
+
+
+def sofa():
+    """A sagging three-seat sofa in mustard fabric: rolled arms, slumped back cushions, one seat
+    cushion torn with stuffing and a spring poking out; wooden feet, a stain, a lost remote."""
+    ob("Base", (0, 0.23, 0.02), (0.96, 0.13, 0.42), "city_fabric")
+    ob("Skirt", (0, 0.13, -0.405), (0.94, 0.05, 0.01), "city_fabric")
+    ob("BackFrame", (0, 0.58, 0.34), (0.96, 0.3, 0.1), "city_fabric")
+    for s in (-1, 1):
+        ob("Arm", (s * 0.88, 0.42, 0.0), (0.1, 0.2, 0.44), "city_fabric")
+        tube("ArmRoll", (s * 0.88, 0.63, -0.44), (s * 0.88, 0.63, 0.42), 0.11, "city_fabric", 10)
+        ob("ArmPatch", (s * 0.98, 0.42, -0.1), (0.003, 0.08, 0.1), "beige")
+    for i in range(3):
+        cx = -0.52 + i * 0.52
+        torn = i == 2
+        _cushion("Seat", (cx, 0.41, -0.06), (0.255, 0.06, 0.33), "city_fabric", sag=0.06 if i == 1 else 0.03)
+        _cushion("BackCushion", (cx, 0.66, 0.22), (0.25, 0.2, 0.08), "city_fabric", pitch=-12 - i * 4, pivot=(cx, 0.46, 0.22), roll=(3 if i == 0 else -2))
+        if torn:
+            blob("Stuffing", (cx + 0.05, 0.47, -0.1), 0.11, "fabric", 7, squash=0.6)
+            tube("Spring", (cx - 0.05, 0.42, -0.12), (cx - 0.08, 0.56, -0.16), 0.012, "steel", 5)
+            ob("Rip", (cx + 0.05, 0.472, -0.1), (0.13, 0.002, 0.08), "dark", yaw=20)
+    ob("Stain", (-0.5, 0.473, -0.15), (0.1, 0.002, 0.07), "wood_dk", yaw=-10)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cyl("Foot", sx * 0.88, 0.0, 0.1, sz * 0.36, 0.03, "wood_dk", 6)
+    ob("Remote", (0.1, 0.475, 0.05), (0.025, 0.012, 0.08), "black", yaw=30)
+    for k in range(3):
+        ob("RemoteBtn", (0.1, 0.489, 0.03 + k * 0.03), (0.008, 0.003, 0.006), "red", yaw=30)
+    colbox(0, -0.98, 0.98, 0.0, 0.88, -0.44, 0.44)
+
+
+def fridge():
+    """A rounded 1950s fridge in chipped cream enamel: freezer and main doors with chrome lever
+    handles, the main door hanging ajar on a lit interior (bottles, a mouldy tub), magnets and a
+    child's drawing, a vent grille, rust creeping up from the floor."""
+    w, d = 0.4, 0.33
+    pts = []
+    for (y, k) in ((0.08, 0.0), (1.66, 0.0), (1.74, 0.05), (1.8, 0.12)):
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                pts.append((sx * (w - k), y, sz * (d - k * 0.6)))
+    # body: shell walls only around a lit interior (front open); the doors cover it
+    _hull("Top", [p for p in pts if p[1] > 1.6], "city_enamel", False)
+    ob("Side", (-w + 0.02, 0.9, 0.02), (0.02, 0.82, d), "city_enamel")
+    ob("Side", (w - 0.02, 0.9, 0.02), (0.02, 0.82, d), "city_enamel")
+    ob("BackWall", (0, 0.9, d - 0.02), (w, 0.82, 0.02), "city_enamel")
+    ob("Floor", (0, 0.12, 0.02), (w, 0.04, d), "city_enamel")
+    ob("Divider", (0, 1.3, 0.0), (w - 0.04, 0.02, d - 0.02), "city_enamel")
+    ob("Liner", (0, 0.72, 0.28), (w - 0.05, 0.56, 0.005), "white")
+    ob("Kick", (0, 0.045, 0.0), (w - 0.03, 0.045, d - 0.03), "black")
+    for k in range(5):
+        ob("Grille", (0, 0.03 + k * 0.016, -d + 0.02), (w - 0.06, 0.004, 0.004), "chrome")
+    # interior: shelves, a bulb (lit), bottles, a mouldy tub
+    for y in (0.5, 0.88):
+        ob("Shelf", (0, y, 0.02), (w - 0.05, 0.006, d - 0.05), "glass")
+    ball("Bulb", (0.25, 1.2, 0.2), 0.035, "fridge_light", 3, 8)
+    for k in range(3):
+        cyl("Bottle", -0.25 + k * 0.1, 0.89, 1.12, 0.15, 0.035, ["glass", "green", "glass"][k], 8)
+    cyl("Tub", 0.15, 0.51, 0.6, 0.0, 0.08, "white", 10)
+    blob("Mould", (0.15, 0.6, 0.0), 0.07, "mould", 3, squash=0.3)
+    ob("Milk", (-0.2, 0.62, -0.05), (0.05, 0.11, 0.05), "white")
+    ob("MilkCap", (-0.2, 0.74, -0.05), (0.02, 0.012, 0.02), "blue")
+    # doors: freezer (closed) and main (ajar, hinged on +X so it swings towards -Z)
+    ob("Freezer", (0, 1.52, -d - 0.02), (w, 0.2, 0.025), "city_enamel")
+    ob("FreezerHandle", (-0.3, 1.45, -d - 0.07), (0.05, 0.015, 0.02), "chrome")
+    hinge = (w, 0.0, -d - 0.02)
+    dk = dict(yaw=-5, pivot=hinge)
+    ob("Door", (0, 0.78, -d - 0.025), (w, 0.52, 0.03), "city_enamel", **dk)
+    ob("DoorGasket", (0, 0.78, -d + 0.01), (w - 0.03, 0.5, 0.006), "rubber", **dk)
+    ob("HandleBar", (-0.33, 1.05, -d - 0.075), (0.018, 0.12, 0.015), "chrome", **dk)
+    ob("HandleFoot", (-0.33, 1.15, -d - 0.065), (0.02, 0.02, 0.012), "chrome", **dk)
+    ob("Badge", (0.0, 1.22, -d - 0.057), (0.09, 0.018, 0.003), "chrome", **dk)
+    ob("Drawing", (0.05, 0.85, -d - 0.057), (0.12, 0.15, 0.002), "paper", spin=(0, 0, 5), **dk)
+    for k, c in enumerate(("red", "blue", "yellow", "green")):
+        ob("Scribble", (0.0 + k * 0.03, 0.82 + k * 0.03, -d - 0.06), (0.04, 0.006, 0.002), c, spin=(0, 0, k * 35), **dk)
+    for k, c in enumerate(("red", "yellow", "blue")):
+        ball("Magnet", (-0.2 + k * 0.07, 0.55 + k * 0.05, -d - 0.06), 0.02, c, 2, 6)
+    for k in range(4):
+        ob("Chip", (-0.3 + k * 0.17, 0.35 + (k % 2) * 0.4, -d - 0.057), (0.02, 0.015, 0.002), "black", spin=(0, 0, k * 30), **dk)
+    for s in (-1, 1):
+        ob("Rust", (s * (w + 0.002), 0.15, -0.1), (0.002, 0.07, 0.2), "rust")
+    ob("RustFront", (0, 0.32, -d - 0.057), (0.25, 0.04, 0.002), "rust", **dk)
+    colbox(0, -0.4, 0.4, 0.0, 1.8, -0.35, 0.35)
+
+
+def wardrobe():
+    """A tall dark-wood wardrobe: crown moulding, two raised-panel doors (one ajar on hanging
+    clothes), keyhole plates, a bottom drawer, bun feet, a suitcase on top, peeling veneer."""
+    ob("Carcass", (0, 1.04, 0.0), (0.78, 0.94, 0.28), "city_wood_dark")
+    ob("Crown", (0, 1.99, 0.0), (0.8, 0.03, 0.3), "city_wood_dark")
+    ob("CrownLip", (0, 1.955, -0.295), (0.79, 0.02, 0.012), "city_wood")
+    ob("Plinth", (0, 0.13, 0.0), (0.8, 0.04, 0.3), "city_wood_dark")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            ball("Bun", (sx * 0.7, 0.05, sz * 0.22), 0.06, "wood_dk", 3, 8)
+    ob("Drawer", (0, 0.3, -0.285), (0.74, 0.11, 0.012), "city_wood")
+    for s in (-1, 1):
+        ob("DrawerPull", (s * 0.35, 0.3, -0.305), (0.06, 0.012, 0.012), "brass")
+    # doors: left closed, right ajar (hinged on +X)
+    for s in (-1, 1):
+        cx = s * 0.385
+        kw = dict(yaw=-10, pivot=(0.77, 1.15, -0.285)) if s == 1 else {}
+        ob("Door", (cx, 1.15, -0.285), (0.375, 0.72, 0.014), "city_wood", **kw)
+        for y in (0.82, 1.48):
+            ob("Raised", (cx, y, -0.302), (0.28, 0.26, 0.006), "city_wood_dark", **kw)
+            ob("RaisedFace", (cx, y, -0.31), (0.24, 0.22, 0.004), "city_wood", **kw)
+        ob("Escutcheon", (cx - s * 0.33, 1.15, -0.305), (0.018, 0.035, 0.004), "brass", **kw)
+        ob("Keyhole", (cx - s * 0.33, 1.15, -0.31), (0.004, 0.012, 0.002), "black", **kw)
+    ob("Peel", (-0.5, 1.65, -0.315), (0.08, 0.05, 0.002), "beige", roll=12)
+    ob("Peel", (0.6, 0.5, -0.29), (0.04, 0.07, 0.002), "beige", roll=-8)
+    # inside behind the ajar door: rail, hangers and clothes
+    ob("Inside", (0.4, 1.15, 0.25), (0.36, 0.7, 0.005), "dark")
+    tube("Rail", (0.05, 1.7, 0.0), (0.75, 1.7, 0.0), 0.012, "chrome", 6)
+    for k, c in enumerate(("red", "denim", "green")):
+        x = 0.25 + k * 0.17
+        _hull("Coat", [(x - 0.05, 1.66, -0.2), (x + 0.05, 1.66, 0.2), (x - 0.06, 1.0, -0.18), (x + 0.06, 1.0, 0.18), (x, 1.68, 0.0)], c, False)
+    # suitcase on top
+    ob("Suitcase", (-0.2, 2.13, 0.02), (0.36, 0.11, 0.22), "book_br", yaw=-6)
+    ob("Strap", (-0.2, 2.13, 0.02), (0.37, 0.115, 0.03), "wood_dk", yaw=-6)
+    ob("SuitHandle", (-0.2, 2.26, 0.02), (0.07, 0.02, 0.015), "black", yaw=-6)
+    colbox(0, -0.8, 0.8, 0.0, 2.0, -0.3, 0.3)
+
+
+def bookcase():
+    """A double-sided library stack: end panels with a call-number card, a centre divider, five
+    shelves a side packed with books of mixed heights and colours, some leaning, gaps, a couple
+    fallen open on the floor."""
+    W = 0.75
+    for s in (-1, 1):
+        ob("End", (s * (W - 0.02), 0.91, 0), (0.02, 0.89, 0.3), "city_wood")
+        ob("EndCap", (s * (W - 0.02), 1.81, 0), (0.025, 0.012, 0.3), "city_wood_dark")
+        ob("Card", (s * (W + 0.001), 1.5, 0), (0.002, 0.06, 0.09), "paper")
+        ob("CardHolder", (s * (W - 0.002), 1.5, 0), (0.002, 0.07, 0.1), "brass")
+    ob("Top", (0, 1.79, 0), (W, 0.015, 0.3), "city_wood_dark")
+    ob("Divider", (0, 0.92, 0), (W - 0.04, 0.86, 0.01), "city_wood_dark")
+    ob("Kick", (0, 0.05, 0), (W - 0.04, 0.05, 0.28), "black")
+    r = rng(41)
+    cols = ["book_r", "book_b", "book_g", "book_y", "book_br"]
+    for side in (-1, 1):
+        for k, y in enumerate((0.1, 0.44, 0.78, 1.12, 1.46)):
+            ob("Shelf", (0, y, side * 0.15), (W - 0.04, 0.012, 0.14), "city_wood")
+            x = -W + 0.06
+            lean = 0.0
+            while x < W - 0.08:
+                if r.random() < 0.08:
+                    x += r.uniform(0.06, 0.15)
+                    lean = r.choice([0, 12, -12])
+                    continue
+                t = r.uniform(0.022, 0.045)
+                h = r.uniform(0.2, 0.3)
+                c = r.choice(cols)
+                dpt = r.uniform(0.09, 0.12)
+                zc = side * (0.03 + dpt)
+                if lean:
+                    ob("Book", (x + t, y + 0.012 + h / 2, zc), (t, h / 2, dpt), c, roll=lean, pivot=(x, y + 0.012, zc))
+                    lean = 0.0
+                    x += t * 2 + h * 0.2
+                else:
+                    ob("Book", (x + t, y + 0.012 + h / 2, zc), (t, h / 2, dpt), c)
+                    if r.random() < 0.4:
+                        ob("Band", (x + t, y + 0.012 + h * 0.8, side * (0.03 + dpt * 2) + side * 0.001), (t * 0.9, 0.008, 0.001), "yellow")
+                    x += t * 2 + 0.003
+    # books fallen open on the floor at the -Z face
+    for k in range(2):
+        x = -0.3 + k * 0.45
+        ob("OpenPage", (x - 0.06, 0.015, -0.24), (0.06, 0.004, 0.09), "paper", roll=8, yaw=20 + k * 50)
+        ob("OpenPage", (x + 0.06, 0.015, -0.24), (0.06, 0.004, 0.09), "paper", roll=-8, yaw=20 + k * 50)
+        ob("Cover", (x, 0.006, -0.24), (0.13, 0.004, 0.1), cols[k], yaw=20 + k * 50)
+    colbox(0, -0.75, 0.75, 0.0, 1.8, -0.3, 0.3)
+
+
+def kitchen_counter():
+    """A run of kitchen base units: painted doors and drawers (one door gone, pipes inside), a
+    chipped formica worktop, a steel sink full of dirty dishes, a chrome tap, a tiled upstand,
+    a dented toaster and a kettle."""
+    L = 1.3
+    ob("Carcass", (0, 0.47, 0.03), (L - 0.02, 0.4, 0.32), "city_wood")
+    ob("Toe", (0, 0.045, 0.0), (L - 0.04, 0.045, 0.28), "black")
+    ob("Top", (0, 0.91, 0.0), (L, 0.025, 0.35), "formica")
+    ob("TopEdge", (0, 0.905, -0.352), (L, 0.03, 0.004), "chrome")
+    for k in range(5):
+        ob("Chip", (-1.0 + k * 0.45, 0.936, -0.3 + (k % 2) * 0.1), (0.03, 0.002, 0.02), "wood")
+    ob("Upstand", (0, 1.0, 0.335), (L, 0.07, 0.015), "tile")
+    for k in range(17):
+        ob("Grout", (-L + 0.15 * k + 0.07, 1.0, 0.318), (0.004, 0.068, 0.002), "beige")
+    # units: 4 bays; bay 1 door missing
+    for i in range(4):
+        cx = -0.975 + i * 0.65
+        ob("DrawerFront", (cx, 0.78, -0.3), (0.3, 0.07, 0.012), "city_wood_dark")
+        ob("DrawerPull", (cx, 0.78, -0.318), (0.08, 0.01, 0.012), "chrome")
+        if i == 1:
+            ob("Void", (cx, 0.39, 0.0), (0.29, 0.29, 0.28), "dark")
+            ob("ShelfIn", (cx, 0.36, -0.05), (0.28, 0.01, 0.22), "city_wood")
+            tube("Pipe", (cx - 0.1, 0.1, 0.25), (cx - 0.1, 0.65, 0.25), 0.025, "chrome", 6)
+            tube("Trap", (cx - 0.1, 0.65, 0.25), (cx + 0.05, 0.6, 0.1), 0.03, "steel", 6)
+            cyl("Bucket", cx + 0.1, 0.1, 0.3, -0.08, 0.1, "red", 10)
+            ob("Hinge", (cx - 0.3, 0.55, -0.31), (0.01, 0.03, 0.01), "steel_dk")
+            continue
+        ob("Door", (cx, 0.39, -0.305), (0.3, 0.3, 0.014), "city_wood_dark", roll=(3 if i == 3 else 0))
+        ob("DoorPanel", (cx, 0.39, -0.322), (0.24, 0.24, 0.004), "city_wood", roll=(3 if i == 3 else 0))
+        ob("Knob", (cx + 0.22, 0.6, -0.33), (0.015, 0.015, 0.012), "chrome")
+    # sink over bay 1, with tap and dishes
+    sx = -0.325
+    ob("SinkRim", (sx, 0.94, 0.0), (0.32, 0.006, 0.24), "chrome")
+    ob("Basin", (sx, 0.86, 0.0), (0.28, 0.07, 0.2), "steel_dk")
+    tube("Tap", (sx, 0.94, 0.27), (sx, 1.12, 0.27), 0.015, "chrome", 6)
+    tube("Spout", (sx, 1.12, 0.27), (sx, 1.1, 0.12), 0.014, "chrome", 6)
+    for s in (-1, 1):
+        cyl("TapHead", sx + s * 0.1, 0.94, 0.99, 0.27, 0.02, "chrome", 6)
+    for k in range(4):
+        cyl("Plate", sx - 0.05, 0.93 + k * 0.012, 0.938 + k * 0.012, 0.0 + k * 0.01, 0.1, "white", 10)
+    cyl("Cup", sx + 0.15, 0.93, 1.0, -0.08, 0.035, "blue", 8)
+    # toaster and kettle
+    ob("Toaster", (0.55, 1.02, 0.1), (0.13, 0.085, 0.08), "chrome", yaw=-10)
+    ob("Slots", (0.55, 1.107, 0.1), (0.09, 0.003, 0.05), "black", yaw=-10)
+    ball("ToasterDent", (0.62, 1.03, 0.02), 0.04, "steel_dk")
+    cyl("Kettle", 1.0, 0.935, 1.1, 0.15, 0.09, "red", 10)
+    ball("KettleLid", (1.0, 1.1, 0.15), 0.06, "red", 2, 10)
+    tube("KettleSpout", (0.92, 1.0, 0.15), (0.84, 1.08, 0.15), 0.015, "red", 6)
+    colbox(0, -1.3, 1.3, 0.0, 0.94, -0.35, 0.35)
+
+
+# ------------------------------------------------------------------------------------------------
+def _box_uvs(o):
+    """Per-face box projection UVs (1 UV = 1 m): the glb has UVs for tangents; Godot's city
+    materials are object-space triplanar and do not read them."""
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [i for i in range(3) if i != ax]
+        for l in f.loops:
+            l[uv].uv = (l.vert.co[a], l.vert.co[b])
+    bm.to_mesh(me)
+    bm.free()
+
+
+def finish_interior(name):
+    pushed = zf_clean()
+    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    win = bpy.context.window_manager.windows[0]
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
+    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=vis[0],
+                                   selected_editable_objects=vis, selected_objects=vis):
+        bpy.ops.object.join()
+    o = vis[0]
+    o.name = "SM_" + name
+    o.data.name = "SM_" + name
+    _box_uvs(o)
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    os.makedirs(ROOT + "assets/source/interior", exist_ok=True)
+    blend = ROOT + "assets/source/interior/%s.blend" % name
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    if os.path.exists(blend + "1"):
+        os.remove(blend + "1")
+    import logging
+    logging.disable(logging.WARNING)
+    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
+        bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/interior/%s.glb" % name, export_format="GLB",
+                                  use_selection=False, export_yup=True, export_apply=True, export_extras=True,
+                                  export_image_format="NONE")
+    cols = [x for x in bpy.data.objects if x.name.endswith("colonly")]
+    mats = len(o.data.materials)
+    print("%s: %d tris, %d materials, %d collision boxes, %d z-fight pushes" % (name, tris, mats, len(cols), pushed))
+    return tris
+
+
+def build(name):
+    start((0.0, 0.0, 0.0))
+    globals()[name]()
+    return finish_interior(name)
+
+
+def build_all():
+    return {n: build(n) for n in KIT}

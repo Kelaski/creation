@@ -1,0 +1,141 @@
+[gd_scene format=3 uid="uid://dl7s0uful66d6"]
+
+[ext_resource type="PackedScene" path="res://props/interior/bleachers.tscn" id="1_p"]
+[ext_resource type="PackedScene" path="res://props/interior/lockers.tscn" id="2_p"]
+[ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="3_p"]
+[ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="4_p"]
+[ext_resource type="PackedScene" path="res://props/interior/shelf.tscn" id="5_p"]
+[ext_resource type="PackedScene" path="res://props/interior/arcade_cabinet.tscn" id="6_p"]
+[ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="7_p"]
+[ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="8_p"]
+[ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="9_p"]
+[ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="10_p"]
+[ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="11_p"]
+[ext_resource type="PackedScene" path="res://props/interior/school_desk.tscn" id="12_p"]
+[ext_resource type="Material" path="res://assets/materials/city/boards.tres" id="m_boards"]
+[ext_resource type="Material" path="res://assets/materials/city/brick.tres" id="m_brick"]
+[ext_resource type="Material" path="res://assets/materials/city/concrete.tres" id="m_concrete"]
+[ext_resource type="Material" path="res://assets/materials/city/cracks.tres" id="m_cracks"]
+[ext_resource type="Material" path="res://assets/materials/city/grime.tres" id="m_grime"]
+[ext_resource type="Material" path="res://assets/materials/city/plaster.tres" id="m_plaster"]
+
+[sub_resource type="ProceduralSkyMaterial" id="skym"]
+sky_top_color = Color(0.45, 0.6, 0.8, 1)
+sky_horizon_color = Color(0.8, 0.78, 0.72, 1)
+ground_horizon_color = Color(0.8, 0.78, 0.72, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skym")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.8
+tonemap_mode = 2
+ssao_enabled = true
+glow_enabled = true
+
+[sub_resource type="PlaneMesh" id="floor"]
+size = Vector2(30, 16)
+
+[sub_resource type="BoxMesh" id="wall"]
+size = Vector3(5, 3.5, 0.2)
+
+[sub_resource type="QuadMesh" id="decal"]
+size = Vector2(4.6, 3.2)
+
+[node name="kit_lineup" type="Node3D" unique_id=1709290254]
+
+[node name="Env" type="WorldEnvironment" parent="." unique_id=1412713201]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=524077171]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 8, 0)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=829741982]
+mesh = SubResource("floor")
+surface_material_override/0 = ExtResource("m_concrete")
+
+[node name="Wall_brick" type="MeshInstance3D" parent="." unique_id=1496627864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 1.75, 5.2)
+mesh = SubResource("wall")
+surface_material_override/0 = ExtResource("m_brick")
+
+[node name="Wall_plaster" type="MeshInstance3D" parent="." unique_id=669823798]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.75, 5.2)
+mesh = SubResource("wall")
+surface_material_override/0 = ExtResource("m_plaster")
+
+[node name="Wall_boards" type="MeshInstance3D" parent="." unique_id=996387810]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 1.75, 5.2)
+mesh = SubResource("wall")
+surface_material_override/0 = ExtResource("m_boards")
+
+[node name="Wall_concrete" type="MeshInstance3D" parent="." unique_id=531008407]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.7, 1.75, 5.2)
+mesh = SubResource("wall")
+surface_material_override/0 = ExtResource("m_concrete")
+
+[node name="Overlay_grime_a" type="MeshInstance3D" parent="." unique_id=647126312]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.5, 1.75, 5.09)
+mesh = SubResource("decal")
+surface_material_override/0 = ExtResource("m_grime")
+
+[node name="Overlay_cracks_a" type="MeshInstance3D" parent="." unique_id=822637070]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.5, 1.75, 5.08)
+mesh = SubResource("decal")
+surface_material_override/0 = ExtResource("m_cracks")
+
+[node name="Overlay_grime_b" type="MeshInstance3D" parent="." unique_id=1645020063]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.7, 1.75, 5.09)
+mesh = SubResource("decal")
+surface_material_override/0 = ExtResource("m_grime")
+
+[node name="Overlay_cracks_b" type="MeshInstance3D" parent="." unique_id=2036850699]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -7.6, 1.75, 5.09)
+mesh = SubResource("decal")
+surface_material_override/0 = ExtResource("m_cracks")
+
+[node name="bleachers" parent="." unique_id=744648369 instance=ExtResource("1_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 0, 2.6)
+
+[node name="lockers" parent="." unique_id=1477821039 instance=ExtResource("2_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.85, 0, 2.6)
+
+[node name="wardrobe" parent="." unique_id=1590332215 instance=ExtResource("3_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 0, 2.6)
+
+[node name="bookcase" parent="." unique_id=1183837858 instance=ExtResource("4_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 0, 2.6)
+
+[node name="shelf" parent="." unique_id=1436297666 instance=ExtResource("5_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0, 2.6)
+
+[node name="arcade_cabinet" parent="." unique_id=1653686512 instance=ExtResource("6_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.35, 0, 2.6)
+
+[node name="kitchen_counter" parent="." unique_id=343649251 instance=ExtResource("7_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0, -0.4)
+
+[node name="fridge" parent="." unique_id=701889044 instance=ExtResource("8_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0, -0.4)
+
+[node name="sofa" parent="." unique_id=1225400539 instance=ExtResource("9_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0, -0.4)
+
+[node name="counter" parent="." unique_id=1593444895 instance=ExtResource("10_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0, -0.4)
+
+[node name="teacher_desk" parent="." unique_id=1400440610 instance=ExtResource("11_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0, -0.4)
+
+[node name="school_desk" parent="." unique_id=1268952929 instance=ExtResource("12_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 0, -0.4)
+
+[node name="Camera" type="Camera3D" parent="." unique_id=940391307]
+transform = Transform3D(-1, -5.9593924e-07, 2.464016e-06, 0, 0.9719288, 0.23506767, -2.5351817e-06, 0.23506767, -0.9719288, 0, 3.4, -8.5)
+current = true
+fov = 62.0
