@@ -236,7 +236,11 @@ func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 func finish_tick(delta: float) -> void:
 	if hvel.length() > _speed_cap():
 		hvel = hvel.normalized() * _speed_cap()
-	hvel = _off_wall_ahead(hvel, delta * NetworkTime.physics_factor)
+	# This tick's move is hvel * delta at any frame rate (physics_factor below only undoes
+	# move_and_slide's own frame delta): scaling the look-ahead by it made it reach walls 2-4 ticks
+	# away at 144-240 fps, stopping you short of props and stop-going along them, and made ticks
+	# replay differently at another frame rate.
+	hvel = _off_wall_ahead(hvel, delta)
 	_body.velocity.x = hvel.x
 	_body.velocity.z = hvel.z
 	# TODO(doors): TagRush slams doors open here when moving faster than tuning.door_slam_speed.
