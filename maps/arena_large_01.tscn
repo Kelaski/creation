@@ -1437,13 +1437,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43, 0, 1)
 size = Vector3(34, 0.02, 34)
 material = ExtResource("4_4u6ss")
 
-[node name="PathEW" type="CSGBox3D" parent="Park" unique_id=1811960973]
+[node name="Paths" type="CSGCombiner3D" parent="Park" unique_id=1785584291]
+
+[node name="PathEW" type="CSGBox3D" parent="Park/Paths" unique_id=1811960973]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0175, 0)
 size = Vector3(34, 0.015, 2.5)
 material = ExtResource("5_a5klx")
 
-[node name="PathNS" type="CSGBox3D" parent="Park" unique_id=1821359219]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0275, 0)
+[node name="PathNS" type="CSGBox3D" parent="Park/Paths" unique_id=1821359219]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0175, 0)
 size = Vector3(2.5, 0.015, 34)
 material = ExtResource("5_a5klx")
 

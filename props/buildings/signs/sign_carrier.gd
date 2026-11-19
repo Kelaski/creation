@@ -56,6 +56,12 @@ func paint(c: Color) -> void:
 ## Gap between neighbouring tiles, and the tile's margin around its glyph.
 @export var tile_gap: float = 0.04
 @export var tile_margin: float = 0.04
+## Glyph faces (ruling R19): cream, lit a little from within (the lamps on them) so the name reads
+## from the street against the dark tiles whatever the sun does; each glyph a touch grimier or
+## cleaner than the last, up to glyph_grime darker.
+@export var glyph_color: Color = Color(1.0, 0.95, 0.82)
+@export_range(0.0, 2.0, 0.05) var glyph_glow: float = 0.45
+@export_range(0.0, 0.5, 0.01) var glyph_grime: float = 0.12
 
 const LETTERS_NAME: StringName = &"Letters"
 const LETTER_FONT_PX: int = 64
@@ -76,7 +82,7 @@ func letters() -> Array[Node3D]:
 ## Builds one tile per non-space glyph of text across the face, bottoms on the face's bottom edge,
 ## readable towards the face's -Z: a tile in tile_color, its glyph extruded in glyph_color. Old
 ## tiles are replaced; nothing is saved (no owner).
-func build_letters(text: String, tile_color: Color, glyph_color: Color, font: Font) -> void:
+func build_letters(text: String, tile_color: Color, font: Font) -> void:
 	var f: Node3D = face()
 	if f == null:
 		return
@@ -103,9 +109,6 @@ func build_letters(text: String, tile_color: Color, glyph_color: Color, font: Fo
 	var tile_mat: StandardMaterial3D = StandardMaterial3D.new()
 	tile_mat.albedo_color = tile_color
 	tile_mat.roughness = 0.85
-	var glyph_mat: StandardMaterial3D = StandardMaterial3D.new()
-	glyph_mat.albedo_color = glyph_color
-	glyph_mat.roughness = 0.6
 	# Read from the face's -Z, its local +X runs to the reader's left: lay the text from +X to -X.
 	var total: float = sum_adv * px + fixed
 	var x: float = total * 0.5
@@ -142,6 +145,15 @@ func build_letters(text: String, tile_color: Color, glyph_color: Color, font: Fo
 		tm.pixel_size = px
 		tm.depth = glyph_depth
 		glyph.mesh = tm
+		# Grime varies per glyph (a fixed pattern, so every build looks the same).
+		var dirt: float = glyph_grime * float((i * 7) % 5) / 4.0
+		var gc: Color = glyph_color.darkened(dirt)
+		var glyph_mat: StandardMaterial3D = StandardMaterial3D.new()
+		glyph_mat.albedo_color = gc
+		glyph_mat.roughness = 0.6
+		glyph_mat.emission_enabled = glyph_glow > 0.0
+		glyph_mat.emission = gc
+		glyph_mat.emission_energy_multiplier = glyph_glow
 		glyph.material_override = glyph_mat
 		tile.add_child(glyph)
 		# TextMesh reads towards +Z: turn it to the face's -Z, centre it on the tile, its front

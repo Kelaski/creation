@@ -264,6 +264,8 @@ func _sign_carrier(b: Building, scene_name: String) -> void:
 ## its character standing proud of the tile towards the reader. Nothing of the carrier model sits
 ## in front of the face over its rect: the frame and lamps are behind or around the letters.
 const LETTER_TILT_TOL: float = 0.25
+const GLYPH_LUMA_MIN: float = 0.8
+const GLYPH_CONTRAST_MIN: float = 0.3
 
 
 func _letter_tiles(b: Building, carrier: SignCarrier, l: Label3D, scene_name: String) -> void:
@@ -300,6 +302,11 @@ func _letter_tiles(b: Building, carrier: SignCarrier, l: Label3D, scene_name: St
 		_check(gb.position.z < tb.position.z - 0.01 and gb.end.z > tb.position.z, "%s: glyph %s stands proud of its tile towards the reader, its back in the tile" % [scene_name, t.name])
 		in_order = in_order and tb.get_center().x < prev_x
 		prev_x = tb.get_center().x
+		# Ruling R19: light glyph faces, lit a little, so the word reads from the street.
+		var gm: StandardMaterial3D = glyph.material_override as StandardMaterial3D
+		var tmat: StandardMaterial3D = tile.material_override as StandardMaterial3D
+		var lit: bool = gm != null and tmat != null and gm.albedo_color.get_luminance() >= GLYPH_LUMA_MIN and gm.emission_enabled and gm.albedo_color.get_luminance() - tmat.albedo_color.get_luminance() >= GLYPH_CONTRAST_MIN
+		_check(lit, "%s: glyph %s is light and lit against its tile (luma %.2f vs tile %.2f)" % [scene_name, t.name, gm.albedo_color.get_luminance() if gm != null else -1.0, tmat.albedo_color.get_luminance() if tmat != null else -1.0])
 		lo_x = minf(lo_x, tb.position.x)
 		hi_x = maxf(hi_x, tb.end.x)
 	_check(not tiles.is_empty() and (hi_x - lo_x) / size.x >= FACE_FILL_MIN, "%s: the tiles span the face (%.0f%% >= %.0f%%)" % [scene_name, (hi_x - lo_x) / size.x * 100.0, FACE_FILL_MIN * 100.0])

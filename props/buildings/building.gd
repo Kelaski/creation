@@ -204,7 +204,7 @@ func _apply_sign() -> Label3D:
 	# Roof letters spell the name in tiles (ruling R18); the label stays, hidden, as the name's record.
 	l.visible = carrier == null or not carrier.letter_tiles
 	if carrier != null and carrier.letter_tiles:
-		carrier.build_letters(sign_text, sign_color, text_color, l.font if l.font != null else ThemeDB.fallback_font)
+		carrier.build_letters(sign_text, sign_color, l.font if l.font != null else ThemeDB.fallback_font)
 	return l
 
 
