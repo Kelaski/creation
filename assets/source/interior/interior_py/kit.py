@@ -142,8 +142,8 @@ def lockers():
         ob("DoorPanel", (cx, 0.75, -0.256), (0.22, 0.42, 0.004), "city_metal_paint", **kw)
         for k in range(4):
             ob("Vent", (cx, 1.58 + k * 0.055, -0.256), (0.17, 0.009, 0.006), "black", **kw)
-        ob("Handle", (cx + 0.21, 1.02, -0.268), (0.022, 0.075, 0.014), "chrome", **kw)
-        ob("HandlePlate", (cx + 0.21, 1.02, -0.256), (0.032, 0.11, 0.004), "steel_dk", **kw)
+        ob("Handle", (cx + 0.21, 1.02, -0.284), (0.022, 0.075, 0.014), "chrome", **kw)
+        ob("HandlePlate", (cx + 0.21, 1.02, -0.264), (0.032, 0.11, 0.004), "steel_dk", **kw)
         ob("Number", (cx, 1.48, -0.257), (0.055, 0.03, 0.003), "white", **kw)
         ob("NumberInk", (cx, 1.48, -0.262), (0.03, 0.012, 0.002), "black", **kw)
         ob("Rust", (cx + r.uniform(-0.12, 0.12), 0.24, -0.258), (r.uniform(0.06, 0.14), r.uniform(0.04, 0.08), 0.003), "rust", spin=(0, 0, r.uniform(-10, 10)), **kw)
@@ -191,13 +191,13 @@ def bleachers():
             else:
                 ob("Seat", (0, top + 0.02, zz), (1.98, 0.025, 0.06), "city_wood")
         ob("Foot", (0, top - 0.02, z0 + 0.12), (1.98, 0.02, 0.1), "city_wood")
-        ob("SeatEdge", (0, top + 0.02, z0 + run - 0.015), (1.99, 0.03, 0.015), "steel_dk")
+        ob("SeatEdge", (0, top + 0.02, z0 + run - 0.022), (1.99, 0.04, 0.012), "steel_dk")
         # gum and scuffs on the seats
         for g in range(4):
             ball("Gum", (r.uniform(-1.8, 1.8), top + 0.05, z0 + run - 0.1), 0.015, r.choice(["pink", "blue", "green"]), 2, 6)
         # frame: steel brackets under each seat at the ends and middle
-        for x in (-1.95, -0.65, 0.65, 1.95):
-            ob("Bracket", (x, top - 0.02, z0 + run * 0.5), (0.025, 0.04, run * 0.5), "steel", pitch=0)
+        for x in (-1.9, -0.65, 0.65, 1.9):
+            ob("Bracket", (x, top - 0.1, z0 + run * 0.5), (0.025, 0.02, run * 0.5 - 0.03), "steel")
             if k == 0:
                 ob("Foot", (x, 0.02, 0.0), (0.06, 0.02, 1.08), "steel_dk")
     for x in (-1.97, -0.65, 0.65, 1.97):
@@ -207,7 +207,7 @@ def bleachers():
     for s in (-1, 1):
         tube("EndRail", (s * 1.99, rise + 0.3, -1.05), (s * 1.99, rise * tiers + 0.3, 0.85), 0.025, "chrome", 6)
         for k in range(tiers):
-            cyl("EndPost", s * 1.99, rise * (k + 1), rise * (k + 1) + 0.3, -1.05 + run * k + 0.1, 0.025, "chrome", 6)
+            cyl("EndPost", s * 1.99, rise * (k + 1) + 0.03, rise * (k + 1) + 0.3, -1.05 + run * k + 0.1, 0.025, "chrome", 6)
     # litter: foam finger, cups, a programme
     _hull("FoamFinger", [(-0.5, 0.82, -0.9), (-0.2, 0.82, -0.85), (-0.5, 0.86, -0.75), (-0.2, 0.86, -0.7), (-0.15, 0.84, -0.92), (-0.08, 0.84, -0.92)], "yellow", False)
     for (x, k) in ((1.2, 1), (-1.4, 0), (0.3, 2)):
@@ -222,15 +222,15 @@ def teacher_desk():
     """A heavy wooden teacher's desk: overhanging top with an edge band, drawer pedestals (one
     drawer pulled out), modesty panel, brass pulls; an apple, papers, a mug of pencils, a bell."""
     ob("Top", (0, 0.76, 0), (0.8, 0.03, 0.4), "city_wood")
-    ob("TopBand", (0, 0.725, -0.395), (0.79, 0.015, 0.01), "city_wood_dark")
+    ob("TopBand", (0, 0.725, -0.41), (0.79, 0.015, 0.008), "city_wood_dark")
     ob("Blotter", (0.05, 0.795, 0.02), (0.32, 0.003, 0.2), "green")
     for s in (-1, 1):
         cx = s * 0.55
         ob("Pedestal", (cx, 0.37, 0.02), (0.22, 0.35, 0.36), "city_wood_dark")
-        ob("Kick", (cx, 0.03, 0.0), (0.2, 0.03, 0.34), "black")
+        ob("Kick", (cx, 0.03, 0.02), (0.2, 0.03, 0.33), "black")
     # drawers face +Z (the teacher's side); the class sees the modesty panel at -Z
-    ob("Modesty", (0, 0.42, -0.33), (0.36, 0.3, 0.015), "city_wood_dark")
-    ob("ModestyTrim", (0, 0.42, -0.35), (0.3, 0.24, 0.006), "city_wood")
+    ob("Modesty", (0, 0.42, -0.3), (0.32, 0.29, 0.015), "city_wood_dark")
+    ob("ModestyTrim", (0, 0.42, -0.322), (0.27, 0.24, 0.006), "city_wood")
     for s in (-1, 1):
         cx = s * 0.55
         for k, (y, h) in enumerate(((0.58, 0.1), (0.36, 0.1), (0.13, 0.1))):
@@ -238,19 +238,19 @@ def teacher_desk():
             ob("Drawer", (cx, y, 0.385 + out), (0.2, h, 0.012), "city_wood")
             ob("Pull", (cx, y + 0.02, 0.41 + out), (0.06, 0.012, 0.012), "brass")
             if out:
-                ob("DrawerSide", (cx - 0.19, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
-                ob("DrawerSide", (cx + 0.19, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
+                ob("DrawerSide", (cx - 0.18, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
+                ob("DrawerSide", (cx + 0.18, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
                 ob("Papers", (cx, y + 0.04, 0.4 + out * 0.4), (0.15, 0.02, 0.1), "paper", yaw=8)
     # on top
     ball("Apple", (-0.55, 0.84, -0.15), 0.045, "red", 4, 8)
     cyl("Stalk", -0.55, 0.88, 0.9, -0.15, 0.005, "wood_dk", 4)
     for k in range(4):
-        ob("Paper", (0.15, 0.795 + k * 0.006, 0.0), (0.105, 0.003, 0.148), "paper", yaw=-6 + k * 5)
+        ob("Paper", (0.15, 0.802 + k * 0.009, 0.0), (0.105, 0.003, 0.148), "paper", yaw=-6 + k * 5)
     cyl("Mug", 0.6, 0.79, 0.9, 0.2, 0.045, "white", 10)
     for k in range(3):
         tube("Pencil", (0.6 + (k - 1) * 0.015, 0.82, 0.2), (0.6 + (k - 1) * 0.04, 0.98, 0.2 + (k - 1) * 0.02), 0.006, "yellow", 6)
-    cyl("BellBase", -0.25, 0.79, 0.8, 0.25, 0.04, "steel_dk", 10)
-    ball("Bell", (-0.25, 0.8, 0.25), 0.035, "chrome", 3, 10)
+    cyl("BellBase", 0.5, 0.79, 0.8, -0.22, 0.04, "steel_dk", 10)
+    ball("Bell", (0.5, 0.8, -0.22), 0.035, "chrome", 3, 10)
     for k, c in enumerate(("book_r", "book_b", "book_g")):
         ob("Book", (-0.55, 0.81 + k * 0.035, 0.18), (0.11, 0.016, 0.08), c, yaw=k * 9)
     ob("Scratch", (0.4, 0.792, -0.25), (0.15, 0.002, 0.004), "wood_dk", yaw=20)
@@ -645,42 +645,42 @@ def kitchen_counter():
     ob("Carcass", (0, 0.47, 0.03), (L - 0.02, 0.4, 0.32), "city_wood")
     ob("Toe", (0, 0.045, 0.0), (L - 0.04, 0.045, 0.28), "black")
     ob("Top", (0, 0.91, 0.0), (L, 0.025, 0.35), "formica")
-    ob("TopEdge", (0, 0.905, -0.352), (L, 0.03, 0.004), "chrome")
-    for k in range(5):
-        ob("Chip", (-1.0 + k * 0.45, 0.936, -0.3 + (k % 2) * 0.1), (0.03, 0.002, 0.02), "wood")
-    ob("Upstand", (0, 1.0, 0.335), (L, 0.07, 0.015), "tile")
+    ob("TopEdge", (0, 0.905, -0.356), (L, 0.025, 0.004), "chrome")
+    for k, x in enumerate((-1.15, 0.2, 0.45, 0.8, 1.15)):
+        ob("Chip", (x, 0.94, -0.3 + (k % 2) * 0.1), (0.03, 0.002, 0.02), "wood")
+    ob("Upstand", (0, 1.0, 0.325), (L - 0.01, 0.07, 0.015), "tile")
     for k in range(17):
-        ob("Grout", (-L + 0.15 * k + 0.07, 1.0, 0.318), (0.004, 0.068, 0.002), "beige")
+        ob("Grout", (-L + 0.15 * k + 0.07, 1.0, 0.304), (0.004, 0.068, 0.002), "beige")
     # units: 4 bays; bay 1 door missing
     for i in range(4):
         cx = -0.975 + i * 0.65
-        ob("DrawerFront", (cx, 0.78, -0.3), (0.3, 0.07, 0.012), "city_wood_dark")
+        ob("DrawerFront", (cx, 0.78, -0.3), (0.29, 0.07, 0.012), "city_wood_dark")
         ob("DrawerPull", (cx, 0.78, -0.318), (0.08, 0.01, 0.012), "chrome")
         if i == 1:
-            ob("Void", (cx, 0.39, 0.0), (0.29, 0.29, 0.28), "dark")
+            ob("Void", (cx, 0.39, 0.0), (0.29, 0.3, 0.28), "dark")
             ob("ShelfIn", (cx, 0.36, -0.05), (0.28, 0.01, 0.22), "city_wood")
             tube("Pipe", (cx - 0.1, 0.1, 0.25), (cx - 0.1, 0.65, 0.25), 0.025, "chrome", 6)
             tube("Trap", (cx - 0.1, 0.65, 0.25), (cx + 0.05, 0.6, 0.1), 0.03, "steel", 6)
             cyl("Bucket", cx + 0.1, 0.1, 0.3, -0.08, 0.1, "red", 10)
             ob("Hinge", (cx - 0.3, 0.55, -0.31), (0.01, 0.03, 0.01), "steel_dk")
             continue
-        ob("Door", (cx, 0.39, -0.305), (0.3, 0.3, 0.014), "city_wood_dark", roll=(3 if i == 3 else 0))
+        ob("Door", (cx, 0.39, -0.305), (0.29, 0.29, 0.014), "city_wood_dark", roll=(3 if i == 3 else 0))
         ob("DoorPanel", (cx, 0.39, -0.322), (0.24, 0.24, 0.004), "city_wood", roll=(3 if i == 3 else 0))
-        ob("Knob", (cx + 0.22, 0.6, -0.33), (0.015, 0.015, 0.012), "chrome")
+        ob("Knob", (cx + 0.2, 0.6, -0.338), (0.015, 0.015, 0.012), "chrome")
     # sink over bay 1, with tap and dishes
     sx = -0.325
     ob("SinkRim", (sx, 0.94, 0.0), (0.32, 0.006, 0.24), "chrome")
-    ob("Basin", (sx, 0.86, 0.0), (0.28, 0.07, 0.2), "steel_dk")
+    ob("Basin", (sx, 0.85, 0.0), (0.28, 0.07, 0.2), "steel_dk")
     tube("Tap", (sx, 0.94, 0.27), (sx, 1.12, 0.27), 0.015, "chrome", 6)
     tube("Spout", (sx, 1.12, 0.27), (sx, 1.1, 0.12), 0.014, "chrome", 6)
     for s in (-1, 1):
         cyl("TapHead", sx + s * 0.1, 0.94, 0.99, 0.27, 0.02, "chrome", 6)
     for k in range(4):
-        cyl("Plate", sx - 0.05, 0.93 + k * 0.012, 0.938 + k * 0.012, 0.0 + k * 0.01, 0.1, "white", 10)
-    cyl("Cup", sx + 0.15, 0.93, 1.0, -0.08, 0.035, "blue", 8)
+        cyl("Plate", sx - 0.05, 0.952 + k * 0.012, 0.96 + k * 0.012, 0.0 + k * 0.01, 0.1, "white", 10)
+    cyl("Cup", sx + 0.15, 0.952, 1.02, -0.08, 0.035, "blue", 8)
     # toaster and kettle
     ob("Toaster", (0.55, 1.02, 0.1), (0.13, 0.085, 0.08), "chrome", yaw=-10)
-    ob("Slots", (0.55, 1.107, 0.1), (0.09, 0.003, 0.05), "black", yaw=-10)
+    ob("Slots", (0.55, 1.109, 0.1), (0.09, 0.003, 0.05), "black", yaw=-10)
     ball("ToasterDent", (0.62, 1.03, 0.02), 0.04, "steel_dk")
     cyl("Kettle", 1.0, 0.935, 1.1, 0.15, 0.09, "red", 10)
     ball("KettleLid", (1.0, 1.1, 0.15), 0.06, "red", 2, 10)
@@ -715,6 +715,9 @@ def finish_interior(name):
                                    selected_editable_objects=vis, selected_objects=vis):
         bpy.ops.object.join()
     o = vis[0]
+    # Joined, the pieces are per-material parts of one mesh (Godot surfaces): settle any flush
+    # faces left between different materials (zfight_check compares surfaces).
+    pushed += zf_resolve([o], passes=20, split_materials=True)
     o.name = "SM_" + name
     o.data.name = "SM_" + name
     _box_uvs(o)

@@ -16,6 +16,8 @@ const ARENAS: Array[Array] = [
 	["small", "res://maps/arena_small_01.tscn", true],
 	["medium", "res://maps/arena_medium_01.tscn", false],
 	["large", "res://maps/arena_large_01.tscn", false],
+	# The interior furniture kit and the shared city materials, laid out side by side (gated).
+	["interior_kit", "res://props/interior/kit_lineup.tscn", true],
 ]
 const ANGLE_DEG: float = 2.0
 const PLANE_EPS: float = 0.005
