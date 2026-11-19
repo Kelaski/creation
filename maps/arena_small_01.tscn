@@ -129,13 +129,13 @@ size = Vector3(20, 0.02, 20)
 material = ExtResource("4_xmk6v")
 
 [node name="PathEW" type="CSGBox3D" parent="Park" unique_id=1716533143]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
-size = Vector3(20, 0.01, 2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0175, 0)
+size = Vector3(20, 0.015, 2)
 material = ExtResource("5_oh1yd")
 
 [node name="PathNS" type="CSGBox3D" parent="Park" unique_id=190792750]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
-size = Vector3(2, 0.01, 20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0275, 0)
+size = Vector3(2, 0.015, 20)
 material = ExtResource("5_oh1yd")
 
 [node name="Fountain" parent="Park" unique_id=647054241 instance=ExtResource("6_8et7h")]

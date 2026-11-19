@@ -30,7 +30,7 @@ const PROPS: Dictionary = {
 	"shrub": {"solid": false, "size": Vector3(1.0, 0.8, 1.0)},
 	# Border fence kit: see-through, no collision of their own (the ArenaBorder ring is the collision).
 	# Origin at base centre, facing -Z; panel/gate depth is the rail thickness.
-	"fence_panel": {"solid": false, "size": Vector3(4.0, 6.0, 0.2), "see_through": true},
+	"fence_panel": {"solid": false, "size": Vector3(3.8, 6.0, 0.2), "see_through": true},  # 3.8 m on ArenaBorder's 4 m post pitch: ends inside the posts, never flush with the next panel's (R17)
 	"fence_post": {"solid": false, "size": Vector3(0.4, 6.4, 0.4)},
 	"gate": {"solid": false, "size": Vector3(12.0, 6.0, 0.5), "see_through": true},
 	# Rim billboards: base centre origin, board faces -Z, width export (default 10 m) scales X.

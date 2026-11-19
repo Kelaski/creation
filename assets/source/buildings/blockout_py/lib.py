@@ -299,11 +299,211 @@ def face(p, gx, gy, gz, w, h):
     return ob
 
 
+# --- Z-fighting cleanup (ruling R17; tests/headless/zfight_check.gd uses the same thresholds) ---
+# Two visible faces fight when they are coplanar (normals within ZF_ANGLE, each centroid within
+# ZF_PLANE of the other's plane), face the same way and overlap by more than ZF_AREA. Where two
+# pieces were built flush (wall corners, a slab ending on a wall face, a decal on a panel), the
+# smaller face moves ZF_PUSH away from the other one (all its piece's vertices on that plane move,
+# so a box just gets 1 cm shorter or longer; truly flush, it sinks into its own piece); a piece
+# thinner than ZF_THIN along the normal (a decal, a mortar line) shifts whole instead. Downward faces lying on the ground (y = 0) are
+# hidden and deleted (a convex collision hull keeps every vertex, so collision is unchanged).
+# Objects named *-colonly / *-convcolonly are invisible collision and left alone.
+ZF_ANGLE = 2.0
+ZF_PLANE = 0.006  # a hair over the Godot check's 5 mm, so a 5 mm offset gets pushed too
+ZF_AREA = 0.0001
+ZF_PUSH = 0.01
+ZF_THIN = 0.03
+
+
+def _zf_visible(ob):
+    return ob.type == "MESH" and not ob.name.endswith("colonly")
+
+
+def _zf_clip(poly, a, b):
+    """Sutherland-Hodgman: keep the part of convex 2D poly left of a->b."""
+    out = []
+    def side(p):
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    for i in range(len(poly)):
+        p, q = poly[i], poly[(i + 1) % len(poly)]
+        sp, sq = side(p), side(q)
+        if sp >= 0:
+            out.append(p)
+        if (sp >= 0) != (sq >= 0):
+            t = sp / (sp - sq)
+            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    return out
+
+
+def _zf_area2(poly):
+    s = 0.0
+    for i in range(len(poly)):
+        s += poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1]
+    return s * 0.5
+
+
+def _zf_overlap(pa, pb):
+    if _zf_area2(pa) < 0:
+        pa = pa[::-1]
+    if _zf_area2(pb) < 0:
+        pb = pb[::-1]
+    out = pb
+    for i in range(len(pa)):
+        if not out:
+            return 0.0
+        out = _zf_clip(out, pa[i], pa[(i + 1) % len(pa)])
+    return abs(_zf_area2(out)) if len(out) >= 3 else 0.0
+
+
+def zf_delete_ground_faces(objs):
+    for ob in objs:
+        if not _zf_visible(ob):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        mw = ob.matrix_world
+        rot = mw.to_3x3()
+        dead = [f for f in bm.faces if (rot @ f.normal).normalized().z < -0.99 and all((mw @ v.co).z <= 0.002 for v in f.verts)]
+        if dead:
+            bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+            bm.to_mesh(ob.data)
+        bm.free()
+
+
+def _zf_pieces(ob, split):
+    """Vertex index lists per piece of ob: the whole object, or (split) one per material (an
+    imported prop keeps each material's primitive as a vertex-disjoint part of one mesh)."""
+    if not split or len(ob.data.materials) < 2:
+        return {0: list(range(len(ob.data.vertices)))}
+    out = {}
+    for f in ob.data.polygons:
+        out.setdefault(f.material_index, set()).update(f.vertices)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _zf_extent(ob, vids, n):
+    mw = ob.matrix_world
+    ds = [n.dot(mw @ ob.data.vertices[i].co) for i in vids]
+    return max(ds) - min(ds)
+
+
+def _zf_sign(f, other, thin):
+    """Which way f's face moves (+1 along its normal, -1 against): away from the other face, so
+    the gap only grows; truly flush, a thin piece steps out and a solid's face sinks in."""
+    gap = f[1].dot(f[5] - other[5])
+    if abs(gap) > 1e-4:
+        return 1.0 if gap > 0 else -1.0
+    return 1.0 if thin else -1.0
+
+
+def zf_resolve(objs, passes=12, log=None, split_materials=False):
+    """Pushes flush coplanar faces apart (see above); returns how many pushes it made. A piece is
+    one object, or with split_materials one material's part of it."""
+    import math as _m
+    cos_max = _m.cos(_m.radians(ZF_ANGLE))
+    total = 0
+    vis = [ob for ob in objs if _zf_visible(ob)]
+    moved = {}  # thin piece -> the directions it was shifted
+    for _p in range(passes):
+        faces = []  # (ob, n, d, poly3, area, centroid, piece key, piece vertex ids)
+        for ob in vis:
+            mw = ob.matrix_world
+            pieces = _zf_pieces(ob, split_materials)
+            one = len(pieces) == 1
+            for f in ob.data.polygons:
+                pts = [mw @ ob.data.vertices[i].co for i in f.vertices]
+                n = (mw.to_3x3() @ f.normal)
+                if n.length < 1e-9:
+                    continue
+                n = n.normalized()
+                c = sum(pts, Vector()) / len(pts)
+                pk = 0 if one else f.material_index
+                faces.append((ob, n, n.dot(c), pts, f.area, c, (ob.name, pk), pieces[pk]))
+        buckets = {}
+        for i, f in enumerate(faces):
+            n, d = f[1], f[2]
+            k = (round(n.x * 4), round(n.y * 4), round(n.z * 4), _m.floor(d / ZF_PLANE))
+            buckets.setdefault(k, []).append(i)
+        thin_cache = {}
+
+        def thin(f):
+            key = (f[6], round(f[1].x, 3), round(f[1].y, 3), round(f[1].z, 3))
+            if key not in thin_cache:
+                thin_cache[key] = _zf_extent(f[0], f[7], f[1]) < ZF_THIN
+            return thin_cache[key]
+
+        def may_move(f, sgn):
+            # A thin piece already shifted one way never goes back another (that oscillates).
+            return not thin(f) or all((f[1] * sgn).dot(m) > 0.99 for m in moved.get(f[6], []))
+
+        actions = {}
+        for k, own in buckets.items():
+            nxt = buckets.get((k[0], k[1], k[2], k[3] + 1), [])
+            cand = own + nxt
+            for x in range(len(own)):
+                for y in range(x + 1, len(cand)):
+                    A, B = faces[cand[x]], faces[cand[y]]
+                    if A[6] == B[6]:
+                        continue
+                    if A[1].dot(B[1]) < cos_max:
+                        continue
+                    if abs(A[1].dot(B[5]) - A[2]) >= ZF_PLANE or abs(B[1].dot(A[5]) - B[2]) >= ZF_PLANE:
+                        continue
+                    ax = max(range(3), key=lambda q: abs(A[1][q]))
+                    u, w = [q for q in range(3) if q != ax]
+                    pa = [(p[u], p[w]) for p in A[3]]
+                    pb = [(p[u], p[w]) for p in B[3]]
+                    if _zf_overlap(pa, pb) / max(abs(A[1][ax]), 1e-6) <= ZF_AREA:
+                        continue
+                    tgt, other = (A, B) if A[4] <= B[4] else (B, A)
+                    sgn = _zf_sign(tgt, other, thin(tgt))
+                    if not may_move(tgt, sgn):
+                        tgt, other = other, tgt
+                        sgn = _zf_sign(tgt, other, thin(tgt))
+                    if not may_move(tgt, sgn):
+                        continue
+                    key = (tgt[6], round(tgt[2], 4), tuple(round(q, 2) for q in tgt[1]))
+                    actions[key] = (tgt, sgn, thin(tgt))
+        if not actions:
+            break
+        shifted = set()
+        for key, (f, sgn, is_thin) in actions.items():
+            ob, n, d, vids = f[0], f[1], f[2], f[7]
+            mw = ob.matrix_world
+            inv = mw.inverted()
+            vs = ob.data.vertices
+            if is_thin:
+                if f[6] in shifted:
+                    continue  # one whole-piece shift per pass; the next pass re-checks
+                shifted.add(f[6])
+                moved.setdefault(f[6], []).append(n * sgn)
+                for i in vids:
+                    vs[i].co = inv @ (mw @ vs[i].co + n * (sgn * ZF_PUSH))
+            else:
+                for i in vids:
+                    p = mw @ vs[i].co
+                    if abs(n.dot(p) - d) < 1e-4:
+                        vs[i].co = inv @ (p + n * (sgn * ZF_PUSH))
+            ob.data.update()
+            total += 1
+            if log is not None:
+                log.append("%s %s#%s" % ("out" if is_thin else "in", ob.name, f[6][1]))
+    return total
+
+
+def zf_clean(log=None):
+    """The cleanup over every object in the scene (generators call it from finish())."""
+    objs = list(bpy.data.objects)
+    zf_delete_ground_faces(objs)
+    return zf_resolve(objs, log=log)
+
+
 def finish(name, sub=""):
     """Saves assets/source/buildings/<sub><name>.blend and exports
     assets/models/buildings/<sub><name>.glb (sub: "" or a folder such as "signs/"); custom
     properties (a sign Face's face_size) go out as glTF extras."""
     blend = ROOT + "assets/source/buildings/%s%s.blend" % (sub, name)
+    pushed = zf_clean()
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):
@@ -316,4 +516,4 @@ def finish(name, sub=""):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s%s.glb" % (sub, name), export_format="GLB",
                               use_selection=False, export_yup=True, export_apply=True, export_extras=True)
     cols = [o for o in bpy.data.objects if o.name.endswith("-convcol")]
-    print("%s: %d collision bodies, %d objects" % (name, len(cols), len(bpy.data.objects)))
+    print("%s: %d collision bodies, %d objects, %d z-fight pushes" % (name, len(cols), len(bpy.data.objects), pushed))

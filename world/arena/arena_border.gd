@@ -19,7 +19,7 @@ signal border_built
 const PANEL_SCENE: PackedScene = preload("res://props/street/fence_panel.tscn")
 const POST_SCENE: PackedScene = preload("res://props/street/fence_post.tscn")
 const GATE_SCENE: PackedScene = preload("res://props/street/gate.tscn")
-const PANEL_WIDTH: float = 4.0  ## fence_panel's width (local X), scaled per panel to its post-to-post chord
+const PANEL_WIDTH: float = 4.0  ## post pitch fence_panel is made for (scaled per panel to its post-to-post chord); the mesh is 3.8 m, its ends inside the posts
 const PANEL_DEPTH: float = 0.2
 const POST_SIZE: float = 0.4
 const GATE_WIDTH: float = 12.0  ## gate's width (local X), scaled per gate to its road's chord

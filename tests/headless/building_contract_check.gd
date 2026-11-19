@@ -221,7 +221,9 @@ func _sign_carrier(b: Building, scene_name: String) -> void:
 	var face: Node3D = carrier.face()
 	var size: Vector2 = carrier.face_size()
 	_check(face != null and size.x > 0.0 and size.y > 0.0, "%s: the carrier has a Face with a size (%s)" % [scene_name, size])
-	if l != null and face != null:
+	if carrier.letter_tiles and face != null:
+		_letter_tiles(b, carrier, l, scene_name)
+	elif l != null and face != null:
 		var box: AABB = l.get_aabb()
 		var inv: Transform3D = face.global_transform.affine_inverse()
 		var lo: Vector3 = Vector3(INF, INF, INF)
@@ -253,6 +255,77 @@ func _sign_carrier(b: Building, scene_name: String) -> void:
 		_check(ok, "%s: the %s is solid, L_WALL / mask 0, no wall runs (%d bodies)" % [scene_name, want, bodies.size()])
 	else:
 		_check(bodies.is_empty(), "%s: the %s has no collision (%d bodies)" % [scene_name, want, bodies.size()])
+
+
+## Roof letters (ruling R18): the name as one tile per glyph, the Label3D kept (still saying
+## sign_text) but hidden. Every glyph but a missing one has its tile, the tiles stand on the face
+## (an upright one within FACE_TOL of its rect, a tilted one within LETTER_TILT_TOL), between the
+## face plane and the tile depth, span at least FACE_FILL_MIN of its width, and each tile's glyph is
+## its character standing proud of the tile towards the reader. Nothing of the carrier model sits
+## in front of the face over its rect: the frame and lamps are behind or around the letters.
+const LETTER_TILT_TOL: float = 0.25
+
+
+func _letter_tiles(b: Building, carrier: SignCarrier, l: Label3D, scene_name: String) -> void:
+	_check(l != null and not l.visible, "%s: the letter tiles replace the label (hidden)" % scene_name)
+	var face: Node3D = carrier.face()
+	var size: Vector2 = carrier.face_size()
+	var h: Vector2 = size * 0.5
+	var inv: Transform3D = face.global_transform.affine_inverse()
+	var tiles: Array[Node3D] = carrier.letters()
+	var want: int = 0
+	for i: int in b.sign_text.length():
+		if b.sign_text[i] != " " and not carrier.missing_letters.has(i):
+			want += 1
+	_check(tiles.size() == want, "%s: one tile per glyph, less the missing (%d == %d)" % [scene_name, tiles.size(), want])
+	var lo_x: float = INF
+	var hi_x: float = -INF
+	# Read from the face's -Z its local +X is the reader's left: the text runs +X to -X.
+	var prev_x: float = INF
+	var in_order: bool = true
+	for t: Node3D in tiles:
+		var i: int = String(t.name).trim_prefix("Letter").to_int()
+		var tile: MeshInstance3D = t.get_node_or_null(^"Tile") as MeshInstance3D
+		var glyph: MeshInstance3D = t.get_node_or_null(^"Glyph") as MeshInstance3D
+		if tile == null or glyph == null:
+			_check(false, "%s: %s has a Tile and a Glyph" % [scene_name, t.name])
+			continue
+		var tb: AABB = _face_box(inv, tile)
+		var gb: AABB = _face_box(inv, glyph)
+		var tol: float = LETTER_TILT_TOL if carrier.tilted_letters.has(i) else FACE_TOL
+		var fits: bool = tb.position.x >= -h.x - tol and tb.end.x <= h.x + tol and tb.position.y >= -h.y - tol and tb.end.y <= h.y + tol and tb.position.z >= -FACE_TOL and tb.end.z <= carrier.tile_depth + FACE_TOL
+		_check(fits, "%s: tile %s stands on the %.2f x %.2f face (face space %s)" % [scene_name, t.name, size.x, size.y, tb])
+		var tm: TextMesh = glyph.mesh as TextMesh
+		_check(tm != null and i < b.sign_text.length() and tm.text == b.sign_text[i], "%s: tile %s carries its glyph (%s)" % [scene_name, t.name, tm.text if tm != null else "none"])
+		_check(gb.position.z < tb.position.z - 0.01 and gb.end.z > tb.position.z, "%s: glyph %s stands proud of its tile towards the reader, its back in the tile" % [scene_name, t.name])
+		in_order = in_order and tb.get_center().x < prev_x
+		prev_x = tb.get_center().x
+		lo_x = minf(lo_x, tb.position.x)
+		hi_x = maxf(hi_x, tb.end.x)
+	_check(not tiles.is_empty() and (hi_x - lo_x) / size.x >= FACE_FILL_MIN, "%s: the tiles span the face (%.0f%% >= %.0f%%)" % [scene_name, (hi_x - lo_x) / size.x * 100.0, FACE_FILL_MIN * 100.0])
+	_check(in_order, "%s: the tiles read left to right from the street (local +X to -X)" % scene_name)
+	var model: Node = carrier.get_node_or_null(^"Model")
+	var blocking: PackedStringArray = PackedStringArray()
+	for n: Node in model.find_children("*", "MeshInstance3D", true, false) if model != null else []:
+		if face.is_ancestor_of(n) and String(n.get_path()).contains("/" + String(SignCarrier.LETTERS_NAME) + "/"):
+			continue  # the tiles themselves
+		var mb: AABB = _face_box(inv, n as MeshInstance3D)
+		var over: bool = mb.end.x > -h.x + FACE_TOL and mb.position.x < h.x - FACE_TOL and mb.end.y > -h.y + FACE_TOL and mb.position.y < h.y - FACE_TOL
+		if over and mb.position.z < -FACE_TOL:
+			blocking.append(n.name)
+	_check(blocking.is_empty(), "%s: no frame, lamp or brace in front of the letters (%s)" % [scene_name, ", ".join(blocking)])
+
+
+## n's mesh bounds in the space of the transform whose inverse is inv.
+func _face_box(inv: Transform3D, n: MeshInstance3D) -> AABB:
+	var box: AABB = n.get_aabb()
+	var lo: Vector3 = Vector3(INF, INF, INF)
+	var hi: Vector3 = -lo
+	for k: int in 8:
+		var p: Vector3 = inv * (n.global_transform * box.get_endpoint(k))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return AABB(lo, hi - lo)
 
 
 ## World bounds of every mesh under n.

@@ -5,5 +5,8 @@
 
 [node name="roof_letters" type="Node3D" unique_id=1869186645]
 script = ExtResource("1_mcmvp")
+letter_tiles = true
+tilted_letters = PackedInt32Array(3)
+missing_letters = PackedInt32Array(8)
 
 [node name="Model" parent="." unique_id=1094736842 instance=ExtResource("2_aeu0j")]

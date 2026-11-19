@@ -326,6 +326,8 @@ def awning():
             pts.append((xm + (x1 - x0) * 0.5 * math.cos(t), -0.62 - 0.12 * math.sin(t), -0.07))
         pts += [(x0, -0.38, -0.07), (x1, -0.38, -0.07)]
         pts = pts + [(p[0], p[1], p[2] - 0.02) for p in pts]
+        if i % 2 == 0:
+            pts = [(p[0], p[1], p[2] + 0.01) for p in pts]  # stripes alternate depth: no flush faces
         if i == 16:
             # One scallop hangs by a corner.
             R = _rot(roll=-30.0)
@@ -342,44 +344,50 @@ def awning():
 
 # ------------------------------------------------------------------------------------------------
 def roof_letters():
-    """Big letters on a roof edge: a steel truss catwalk standing on the edge, footings and back
-    stays into the roof, lamps on arms lighting the letters (one hanging broken), rust, a nest.
-    Origin at the roof edge, the letters face -Z."""
+    """Big letters on a roof edge (ruling R18): Godot builds one chunky tile per glyph on the Face
+    (SignCarrier.build_letters); this is what they stand on. A painted base beam under the tiles,
+    a steel frame and back stays into the roof all BEHIND the tiles (nothing between the street
+    and the text), bolt struts from the frame to the tile backs, gooseneck lamps reaching over the
+    top and aiming down at the letters (the end one hanging broken past the last letter), rust,
+    droppings, a nest. Origin at the roof edge, the letters face -Z."""
     W = 2.15
-    for y in (0.18, 1.5):
-        tube("Rail", (-W, y, -0.08), (W, y, -0.08), 0.05, "steel", 8)
-        tube("Rail", (-W, y, 0.18), (W, y, 0.18), 0.04, "steel", 8)
+    FZ = 0.42  # frame plane, behind the 0.14 m tiles
+    # Base beam: a channel the tiles stand on, its fascia in the sign colour.
+    box("PaintBeam", -W - 0.05, W + 0.05, 0.0, 0.25, -0.06, 0.3, "paint", collide=False)
     n = 8
     for i in range(n + 1):
         x = -W + i * (2 * W / n)
-        tube("Upright", (x, 0.0, -0.08), (x, 1.55, -0.08), 0.035, "steel", 6)
-        tube("Upright", (x, 0.0, 0.18), (x, 1.55, 0.18), 0.03, "steel", 6)
-        box("FootPlate", x - 0.09, x + 0.09, 0.0, 0.03, -0.17, 0.27, "steel_dk", collide=False)
+        tube("Upright", (x, 0.25, FZ), (x, 1.32, FZ), 0.035, "steel", 6)
+        box("FootPlate", x - 0.09, x + 0.09, 0.0, 0.03, FZ - 0.09, FZ + 0.12, "steel_dk", collide=False)
+        tube("Upright", (x, 0.03, FZ), (x, 0.25, FZ), 0.035, "steel", 6)
         if i < n:
             xb = x + 2 * W / n
-            tube("Diagonal", (x, 0.18, -0.08), (xb, 1.5, -0.08), 0.022, "steel", 6)
-        tube("Stay", (x, 1.5, 0.18), (x, 0.0, 0.9), 0.025, "steel", 6)
-    # Backing boards behind the letters, in sections, one sagged.
-    for i in range(4):
-        x0 = -W + 0.05 + i * (2 * W - 0.1) / 4
-        x1 = x0 + (2 * W - 0.1) / 4 - 0.03
-        obox("PaintBacking", ((x0 + x1) * 0.5, 0.86, -0.02), ((x1 - x0) * 0.5, 0.6, 0.02), "paint", roll=-4.0 if i == 2 else 0.0)
-    # Rust patches on the rails, a nest on an upright.
+            tube("Diagonal", (x, 0.4, FZ + 0.04), (xb, 1.1, FZ + 0.04), 0.022, "steel", 6)
+        tube("Stay", (x, 1.15, FZ + 0.03), (x, 0.0, 1.1), 0.025, "steel", 6)
+        # Bolt struts from the frame to the tile backs.
+        for y in (0.5, 0.95):
+            tube("Strut", (x, y, FZ), (x, y, 0.12), 0.018, "steel_dk", 5)
+    for y in (0.4, 1.1):
+        tube("Rail", (-W, y, FZ + 0.04), (W, y, FZ + 0.04), 0.04, "steel", 8)
+    # Rust on the beam fascia and rails, a nest on the end upright, droppings on the beam.
     for x in (-1.3, 0.2, 1.6):
-        hull("Rust", [(x + dx, 0.18 + dy, -0.08 + dz) for dx in (-0.12, 0.12) for dy in (-0.055, 0.055) for dz in (-0.055, 0.055)], "rust", collide=False)
-    blob("Nest", (W - 0.05, 1.62, 0.05), 0.16, "wood_dk", 16, squash=0.35)
-    # Lamps on arms in front, aimed up at the letters; the middle one hangs by its cable.
-    for (x, broken) in ((-1.4, False), (0.0, True), (1.4, False)):
-        tube("LampArm", (x, 0.18, -0.08), (x, 0.08, -0.75), 0.025, "steel_dk", 6)
-        if broken:
-            tube("Cable", (x, 0.08, -0.75), (x + 0.05, -0.45, -0.8), 0.01, "black", 5)
-            obox("Lamp", (x + 0.05, -0.55, -0.8), (0.1, 0.12, 0.1), "steel_dk", pitch=70.0)
-            continue
-        obox("Lamp", (x, 0.18, -0.8), (0.11, 0.1, 0.12), "steel_dk", pitch=-35.0)
-        obox("LampGlass", (x, 0.27, -0.85), (0.08, 0.01, 0.08), "bulb", pitch=-35.0)
+        hull("Rust", [(x + dx, 0.11 + dy, -0.07 + dz) for dx in (-0.14, 0.14) for dy in (-0.06, 0.06) for dz in (-0.012, 0.012)], "rust", collide=False)
+    hull("Rust", [(-0.6 + dx, 1.1 + dy, FZ + 0.04 + dz) for dx in (-0.12, 0.12) for dy in (-0.05, 0.05) for dz in (-0.05, 0.05)], "rust", collide=False)
+    blob("Nest", (W, 1.42, FZ), 0.16, "wood_dk", 16, squash=0.35)
     for x in (-0.8, 0.9):
-        box("Dropping", x - 0.04, x + 0.04, 1.55, 1.56, -0.13, -0.03, "dropping", collide=False)
-    face((0.0, 0.86, -0.045), *FRONT, 4.1, 1.15)
+        box("Dropping", x - 0.04, x + 0.04, 0.25, 0.265, -0.05, -0.01, "dropping", collide=False)
+    # Gooseneck lamps over the top, aimed down at the letters; the end one hangs by its cable.
+    for (x, broken) in ((-1.45, False), (0.0, False), (1.45, False), (W + 0.25, True)):
+        xf = W if broken else x
+        tube("LampArm", (xf, 1.32, FZ), (x, 1.72, FZ - 0.1), 0.025, "steel_dk", 6)
+        if broken:
+            tube("Cable", (x, 1.72, FZ - 0.1), (x + 0.04, 0.95, -0.15), 0.01, "black", 5)
+            obox("Lamp", (x + 0.04, 0.85, -0.15), (0.1, 0.12, 0.1), "steel_dk", pitch=70.0)
+            continue
+        tube("LampArm", (x, 1.72, FZ - 0.1), (x, 1.69, -0.42), 0.025, "steel_dk", 6)
+        obox("Lamp", (x, 1.63, -0.48), (0.11, 0.1, 0.12), "steel_dk", pitch=35.0)
+        obox("LampGlass", (x, 1.54, -0.5), (0.08, 0.01, 0.08), "bulb", pitch=35.0)
+    face((0.0, 0.75, 0.0), *FRONT, 4.1, 1.0)
 
 
 STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, "wall": wall,

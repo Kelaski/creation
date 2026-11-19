@@ -21,8 +21,11 @@ for (xa, xb, nm) in ((18.0, 22.5, "RoofW"), (22.5, 27.0, "RoofE")):
     pts = []
     for z in (-25.3, -14.7):
         for x in (xa, xb):
+            # The eave edge stands 2 cm proud of the wall face (never flush with it: z-fighting,
+            # ruling R17), far too little to hit your head on.
+            xo = x - 0.02 if x == 18.0 else (x + 0.02 if x == 27.0 else x)
             top = RIDGE - abs(x - 22.5) * k
-            pts += [(x, top, z), (x, top - 0.25, z)]
+            pts += [(xo, top, z), (xo, top - 0.25, z)]
     hull(nm, pts, "roof")
 # Partitions: living room north; bedroom (west) and kitchen (east) south.
 wall_x("WallPart", -20.8, -20.5, 18.0 + T, 27.0 - T, 0.0, EAVE, [(19.5, 20.7, 0.0, 2.2), (23.5, 24.7, 0.0, 2.2)], mkey="inner")

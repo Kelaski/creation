@@ -36,3 +36,117 @@ func paint(c: Color) -> void:
 		m.albedo_color = c
 		m.roughness = 0.85
 		(n as MeshInstance3D).material_override = m
+
+
+# --- Letter tiles (ruling R18) ------------------------------------------------------------------
+## Roof letters: the name is built as one chunky 3D tile per glyph standing on the face (the
+## Label3D stays, hidden, so sign_label().text still follows sign_text).
+@export var letter_tiles: bool = false
+## Characters of the name (indices into sign_text) whose tile leans over on a sheared bolt.
+@export var tilted_letters: PackedInt32Array = PackedInt32Array()
+## Characters of the name whose tile has fallen off: no tile, the bare frame shows through.
+@export var missing_letters: PackedInt32Array = PackedInt32Array()
+## How far a tilted tile leans, about its bottom corner.
+@export var tilt_degrees: float = 7.0
+## Tile thickness behind the face plane, and the glyph's extrusion (it sinks into the tile and
+## stands this proud of it).
+@export var tile_depth: float = 0.14
+@export var glyph_depth: float = 0.1
+@export var glyph_proud: float = 0.05
+## Gap between neighbouring tiles, and the tile's margin around its glyph.
+@export var tile_gap: float = 0.04
+@export var tile_margin: float = 0.04
+
+const LETTERS_NAME: StringName = &"Letters"
+const LETTER_FONT_PX: int = 64
+
+
+## The built letter tiles (Letter<i> Node3Ds under the face), in reading order.
+func letters() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var f: Node3D = face()
+	var root: Node3D = f.get_node_or_null(NodePath(LETTERS_NAME)) as Node3D if f != null else null
+	if root == null:
+		return out
+	for c: Node in root.get_children():
+		out.append(c as Node3D)
+	return out
+
+
+## Builds one tile per non-space glyph of text across the face, bottoms on the face's bottom edge,
+## readable towards the face's -Z: a tile in tile_color, its glyph extruded in glyph_color. Old
+## tiles are replaced; nothing is saved (no owner).
+func build_letters(text: String, tile_color: Color, glyph_color: Color, font: Font) -> void:
+	var f: Node3D = face()
+	if f == null:
+		return
+	var old: Node = f.get_node_or_null(NodePath(LETTERS_NAME))
+	if old != null:
+		f.remove_child(old)
+		old.free()
+	var size: Vector2 = face_size()
+	var root: Node3D = Node3D.new()
+	root.name = LETTERS_NAME
+	f.add_child(root)
+	var font_h: float = font.get_height(LETTER_FONT_PX)
+	var adv: PackedFloat32Array = PackedFloat32Array()
+	var sum_adv: float = 0.0
+	for i: int in text.length():
+		var a: float = font.get_string_size(text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, LETTER_FONT_PX).x
+		adv.append(a)
+		sum_adv += a
+	var n: int = text.length()
+	var fixed: float = float(n) * 2.0 * tile_margin + float(maxi(n - 1, 0)) * tile_gap
+	# Metres per font pixel: the tallest tiles the face height allows, narrowed to fit its width.
+	var px: float = minf((size.y - 2.0 * tile_margin) / font_h, (size.x - fixed) / maxf(sum_adv, 1.0))
+	var tile_h: float = font_h * px + 2.0 * tile_margin
+	var tile_mat: StandardMaterial3D = StandardMaterial3D.new()
+	tile_mat.albedo_color = tile_color
+	tile_mat.roughness = 0.85
+	var glyph_mat: StandardMaterial3D = StandardMaterial3D.new()
+	glyph_mat.albedo_color = glyph_color
+	glyph_mat.roughness = 0.6
+	# Read from the face's -Z, its local +X runs to the reader's left: lay the text from +X to -X.
+	var total: float = sum_adv * px + fixed
+	var x: float = total * 0.5
+	for i: int in n:
+		var w: float = adv[i] * px + 2.0 * tile_margin
+		var cx: float = x - w * 0.5
+		x -= w + tile_gap
+		if text[i] == " " or missing_letters.has(i):
+			continue
+		var tile: Node3D = Node3D.new()
+		tile.name = "Letter%d" % i
+		root.add_child(tile)
+		# The pivot is the tile's bottom front corner on the reader's right (local -X); a tilted tile
+		# turns about it, its top leaning right (towards the next gap: tilt a word's last letter).
+		var bottom: float = -size.y * 0.5
+		var lean: float = -1.0
+		tile.position = Vector3(cx + lean * w * 0.5, bottom, 0.0)
+		if tilted_letters.has(i):
+			tile.rotation.z = deg_to_rad(tilt_degrees)
+		var body: MeshInstance3D = MeshInstance3D.new()
+		body.name = "Tile"
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = Vector3(w, tile_h, tile_depth)
+		body.mesh = bm
+		body.material_override = tile_mat
+		body.position = Vector3(-lean * w * 0.5, tile_h * 0.5, tile_depth * 0.5)
+		tile.add_child(body)
+		var glyph: MeshInstance3D = MeshInstance3D.new()
+		glyph.name = "Glyph"
+		var tm: TextMesh = TextMesh.new()
+		tm.text = text[i]
+		tm.font = font
+		tm.font_size = LETTER_FONT_PX
+		tm.pixel_size = px
+		tm.depth = glyph_depth
+		glyph.mesh = tm
+		glyph.material_override = glyph_mat
+		tile.add_child(glyph)
+		# TextMesh reads towards +Z: turn it to the face's -Z, centre it on the tile, its front
+		# glyph_proud in front of the tile's front and its back buried in the tile.
+		var gb: AABB = tm.get_aabb()
+		glyph.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		var c: Vector3 = gb.get_center()
+		glyph.position = Vector3(-lean * w * 0.5 + c.x, tile_h * 0.5 - c.y, -glyph_proud + gb.end.z)

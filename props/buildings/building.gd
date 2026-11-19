@@ -18,6 +18,9 @@ const SIGN_FONT_PX: int = 96
 const SIGN_FILL: float = 0.9
 ## Without a carrier (an unknown style), the label gets a face this big on the bare marker.
 const SIGN_FALLBACK_FACE: Vector2 = Vector2(8.0, 1.5)
+## The label floats this far in front of the face: clear of the carrier's peel, crack and dropping
+## decals, which stand up to ~1.5 cm proud of it (no z-fighting, ruling R17).
+const SIGN_PROUD: float = 0.025
 
 @export var building_type: StringName = &"test_block"
 ## Which carrier holds the name: one of SIGN_STYLES.
@@ -195,9 +198,13 @@ func _apply_sign() -> Label3D:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_fit_label(l, size)
-	# Label3D's readable side is +Z; turn it to face the face's (or marker's) -Z, a hair proud of it.
+	# Label3D's readable side is +Z; turn it to face the face's (or marker's) -Z, SIGN_PROUD in front of it
 	l.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-	l.position = Vector3(0.0, 0.0, -0.01)
+	l.position = Vector3(0.0, 0.0, -SIGN_PROUD)
+	# Roof letters spell the name in tiles (ruling R18); the label stays, hidden, as the name's record.
+	l.visible = carrier == null or not carrier.letter_tiles
+	if carrier != null and carrier.letter_tiles:
+		carrier.build_letters(sign_text, sign_color, text_color, l.font if l.font != null else ThemeDB.fallback_font)
 	return l
 
 
