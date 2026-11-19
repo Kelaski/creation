@@ -5,8 +5,10 @@ extends EditorScenePostImport
 ## is under WALLRUN_MIN_HEIGHT tall or WALLRUN_MIN_WIDTH wide (fountain, planter, cars, bus stop,
 ## lamp posts, benches...) is flagged no-wallrun: wall runs never start off it.
 
-## Preloaded rather than the global class name: a fresh clone can import before the class cache exists.
-const MOTOR: Script = preload("res://player/motor/motor.gd")
+## Motor's layer, copied rather than preloaded: player/motor/motor.gd does not compile in --script /
+## headless import mode (no NetworkTime autoload), and a failed preload once left an import cache
+## without the no_wallrun meta. tests/headless/interior_props_check.gd asserts it still matches Motor.
+const L_WALL: int = 2  ## Motor.L_WALL
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
@@ -20,7 +22,7 @@ func _post_import(scene: Node) -> Object:
 func _fix(n: Node) -> void:
 	if n is StaticBody3D:
 		var body: StaticBody3D = n as StaticBody3D
-		body.collision_layer = MOTOR.L_WALL
+		body.collision_layer = L_WALL
 		body.collision_mask = 0
 		body.name = "Collision"
 		var box: AABB = _shape_aabb(body)
