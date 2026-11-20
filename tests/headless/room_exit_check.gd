@@ -6,19 +6,21 @@ extends "res://tests/headless/building_route_check.gd"
 ## round it), rays down find every surface a player could stand on (floors, stairs, the street,
 ## furniture tops) -- a spot when the surface is flat enough and a player capsule (lifted LIFT, so
 ## a low lip is stepped over) fits on it. Neighbouring spots connect when within STEP of height
-## (walking, both ways; diagonals only round clear corners) or by a drop (one way, down, when the
-## capsule fits over the lower spot at the upper spot's height). No climbing: no jumps, mantles or
-## abilities. A surface with another body flush on top (a wall top under a slab) is no spot. The
-## graph is flooded backwards from the building's street marker (Stair0), cheapest first (a drop
-## costs DROP_COST spots, so the path out takes stairs where there are some; the school's floor-3
-## corridor and classrooms have none down, as Task 3 built them: a drop through a stair hole or the
-## collapsed floor, or the windows onto the gym roof); every
-## spot of every room (ROOMS: a storey and a rect) must be reached -- one that is not is boxed in --
-## then a real player (the movement code, building_route_check's test player) walks from the
+## (walking, both ways; diagonals only round clear corners). No climbing: no jumps, mantles or
+## abilities. A surface with another body flush on top (a wall top under a slab) is no spot.
+## Strict by default: the graph is flooded backwards from the building's street marker (Stair0)
+## by walking only, and every spot of every room (ROOMS: a storey and a rect) must be reached
+## that way -- 0 drops; one that is not is boxed in. A room may accept drops only when it is listed
+## with a drop cap (ROOMS' 4th field): then its spots are flooded with drops too (one way, down,
+## when the capsule fits over the lower spot at the upper spot's height; a drop costs DROP_COST
+## spots, so stairs win where there are some), every drop on the way out must be at most the cap,
+## and the room must really have no walk out (a listed room that walks out fails: stale list).
+## Then a real player (the movement code, building_route_check's test player) walks from the
 ## room's middle along the flood's path, spot by spot, out to the street.
-## The negative: a bank of lockers pushed against classroom A0's only door must leave that room
-## reported boxed in.
-##   tests/tools/run_headless.sh room_exit_check
+## The negatives: a bank of lockers pushed against classroom A0's only door must leave that room
+## reported boxed in, and a fallen shelf across the foot of the school's first flight must leave
+## the first floor's corridor with no walk out.
+##   tests/tools/run_headless.sh room_exit_check  (ROOM_EXIT_ONLY=School|Library: one building)
 
 const CELL: float = 0.25
 const STEP: float = 0.35
@@ -32,8 +34,8 @@ const SEAM_DODGE: float = 0.013
 ## A drop costs as much as walking this many spots: stairs win wherever there are some.
 const DROP_COST: int = 60
 ## The walk out follows the flood's path spot by spot at FOLLOW_STICK (a walk, so it never
-## overshoots a doorway), aiming FOLLOW_AHEAD spots on (walking off a drop's edge the path's way); a spot counts as
-## passed within PASS_NEAR; no progress for STUCK_SECONDS fails it.
+## overshoots a doorway), aiming FOLLOW_AHEAD spots on (walking off a drop's edge the path's way);
+## a spot counts as passed within PASS_NEAR; no progress for STUCK_SECONDS fails it.
 const FOLLOW_AHEAD: int = 2
 const FOLLOW_STICK: float = 0.6
 const PASS_NEAR: float = 0.45
@@ -45,8 +47,13 @@ const MASK_GROUND: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID
 const MASK_BODY: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID
 const LOCKERS: PackedScene = preload("res://props/interior/lockers.tscn")
 
+## The highest drop a drop-only room may need on its way out: one storey (4 m floor to floor, plus
+## the slack of a spot on a stair's slope). The game has no fall damage; anything more is a layout
+## bug (a room left two storeys up with no stair), and the drop must still be one a capsule falls
+## straight down (see _drop_clear).
+const DROP_STOREY: float = 4.2
 ## Building name -> {bounds: Rect2 (local x, z), top: highest storey + 1 m, rooms: [[name, storey y,
-## Rect2 (local x, z)], ...]}. Local = the building's own frame (school origin (9, 0, 10), library
+## Rect2 (local x, z)(, drop cap in m: only for a room the layout gives no walk out)], ...]}. Local = the building's own frame (school origin (9, 0, 10), library
 ## (7, 0, -27.2), as in school.py / library.py).
 const ROOMS: Dictionary = {
 	"School": {
@@ -56,9 +63,15 @@ const ROOMS: Dictionary = {
 			["ClassA0", 0.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB0", 0.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC0", 0.0, Rect2(4.9, -9.7, 4.8, 6.7)],
 			["Corridor0", 0.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell0", 0.0, Rect2(-9.7, -9.7, 4.0, 9.4)], ["Gym", 0.0, Rect2(0.3, 0.0, 9.4, 9.7)],
 			["ClassA1", 4.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB1", 4.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC1", 4.0, Rect2(4.9, -9.7, 4.8, 6.7)],
-			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -9.7, 4.0, 9.4)],
-			["ClassA2", 8.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB2", 8.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC2", 8.0, Rect2(4.9, -9.7, 4.8, 6.7)],
-			["Corridor2", 8.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell2", 8.0, Rect2(-9.7, -9.7, 4.0, 9.4)],
+			# Drop-only rooms (Task 3's layout, school.py): flight 2 tops out in a pocket at the south end
+			# of the stairwell (x -9.7..-5.7, z < -7.7) walled off from the floor-3 corridor by the stair
+			# hole, flight 3 and WallStair, so floor 3's corridor, classrooms and the stairwell's north
+			# half have no walk out, and the first floor's pocket under that top landing (south of both
+			# flights) has none either. Each leaves by one storey's drop (a stair hole, the collapsed
+			# floor, the gym-roof windows), capped at DROP_STOREY.
+			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -9.7, 4.0, 9.4), DROP_STOREY],
+			["ClassA2", 8.0, Rect2(-5.4, -9.7, 5.0, 6.7), DROP_STOREY], ["ClassB2", 8.0, Rect2(-0.1, -9.7, 4.7, 6.7), DROP_STOREY], ["ClassC2", 8.0, Rect2(4.9, -9.7, 4.8, 6.7), DROP_STOREY],
+			["Corridor2", 8.0, Rect2(-5.7, -2.7, 15.4, 2.4), DROP_STOREY], ["Stairwell2", 8.0, Rect2(-9.7, -9.7, 4.0, 9.4), DROP_STOREY],
 		],
 	},
 	"Library": {
@@ -70,6 +83,12 @@ const ROOMS: Dictionary = {
 const EXIT_MARKER: String = "Stair0"
 ## The negative: lockers flat against classroom A0's door (school frame), facing into the room.
 const BLOCK_AT: Vector3 = Vector3(-2.9, 0.0, -3.27)
+## The stair negative: a fallen shelf (a box this size, centred here in the school frame) over the
+## foot of flight 1 (lane A, x -9.7..-7.7 local, rising from z -7.7): the first-floor corridor it
+## serves (ROOMS index STAIR_ROOM, all of it walkable out without the shelf) must lose its walk out.
+const SHELF_SIZE: Vector3 = Vector3(2.0, 2.0, 1.3)
+const SHELF_AT: Vector3 = Vector3(-8.7, 1.0, -7.25)
+const STAIR_ROOM: int = 9
 
 var _capsule: CapsuleShape3D
 
@@ -95,14 +114,30 @@ func _ready() -> void:
 		if b == null:
 			continue
 		var spec: Dictionary = ROOMS[bname]
-		var g: Dictionary = _graph(b, spec)
-		_check(int(g.get("exit", -1)) >= 0, "%s: its street marker %s is a standing spot (%d spots)" % [bname, EXIT_MARKER, (g.get("pos", []) as Array).size()])
-		if int(g.get("exit", -1)) < 0:
+		var gw: Dictionary = _graph(b, spec, false)
+		_check(int(gw.get("exit", -1)) >= 0, "%s: its street marker %s is a standing spot (%d spots)" % [bname, EXIT_MARKER, (gw.get("pos", []) as Array).size()])
+		if int(gw.get("exit", -1)) < 0:
 			continue
+		var gd: Dictionary = {}
 		for room: Array in spec["rooms"]:
-			var res: Dictionary = _room(b, g, float(room[1]), room[2] as Rect2)
-			_check(res["cells"] >= MIN_CELLS and (res["boxed"] as Array).is_empty(),
-				"%s %s: every standing spot reaches the street (%d spots, boxed in: %s)" % [bname, room[0], res["cells"], _first(res["boxed"] as Array)])
+			if room.size() > 3 and gd.is_empty():
+				gd = _graph(b, spec, true)
+		for room: Array in spec["rooms"]:
+			var rect: Rect2 = room[2] as Rect2
+			var res: Dictionary = _room(b, gw, float(room[1]), rect)
+			var g: Dictionary = gw
+			if room.size() <= 3:
+				_check(res["cells"] >= MIN_CELLS and (res["boxed"] as Array).is_empty(),
+					"%s %s: every standing spot walks out to the street, 0 drops (%d spots, boxed in: %s)" % [bname, room[0], res["cells"], _first(res["boxed"] as Array)])
+			else:
+				var cap: float = float(room[3])
+				_check((res["boxed"] as Array).size() >= MIN_CELLS,
+					"%s %s: listed as drop-only, and it has no walk out (%d of %d spots cut off walking)" % [bname, room[0], (res["boxed"] as Array).size(), res["cells"]])
+				g = gd
+				res = _room(b, gd, float(room[1]), rect)
+				var worst: float = _worst_drop(b, gd, float(room[1]), rect)
+				_check(res["cells"] >= MIN_CELLS and (res["boxed"] as Array).is_empty() and worst <= cap,
+					"%s %s: every standing spot reaches the street, drops at most %.1f m (worst %.2f m, %d spots, boxed in: %s)" % [bname, room[0], cap, worst, res["cells"], _first(res["boxed"] as Array)])
 			if int(res["start"]) >= 0:
 				var walk: String = await _walk_out(g, int(res["start"]))
 				_check(walk == "", "%s %s: a player walks from the room's middle out to the street (%s)" % [bname, room[0], walk])
@@ -116,11 +151,30 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var spec_s: Dictionary = ROOMS["School"]
-	var gs: Dictionary = _graph(school, spec_s)
+	var gs: Dictionary = _graph(school, spec_s, false)
 	var room0: Array = spec_s["rooms"][0] as Array
 	var bad: Dictionary = _room(school, gs, float(room0[1]), room0[2] as Rect2)
 	_check((bad["boxed"] as Array).size() >= MIN_CELLS, "lockers against %s's door: the room is reported boxed in (%d of %d spots cut off)" % [room0[0], (bad["boxed"] as Array).size(), bad["cells"]])
 	block.queue_free()
+	await get_tree().physics_frame
+	# The stair negative: a fallen shelf over the foot of flight 1 cuts the first floor off.
+	var shelf: StaticBody3D = StaticBody3D.new()
+	shelf.collision_layer = Motor.L_WALL
+	shelf.collision_mask = 0
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = SHELF_SIZE
+	shape.shape = box
+	shelf.add_child(shape)
+	shelf.position = SHELF_AT
+	school.add_child(shelf)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var gb: Dictionary = _graph(school, spec_s, false)
+	var sroom: Array = spec_s["rooms"][STAIR_ROOM] as Array
+	var cut: Dictionary = _room(school, gb, float(sroom[1]), sroom[2] as Rect2)
+	_check((cut["boxed"] as Array).size() >= MIN_CELLS, "a fallen shelf on flight 1's foot: %s is reported with no walk out (%d of %d spots cut off)" % [sroom[0], (cut["boxed"] as Array).size(), cut["cells"]])
+	shelf.queue_free()  # the negative done
 	arena.queue_free()
 	_finish()
 
@@ -137,10 +191,11 @@ func _first(cells: Array) -> String:
 	return "%d within %s..%s, e.g. %s" % [cells.size(), box.position.snappedf(0.01), box.end.snappedf(0.01), ", ".join(out)]
 
 
-## The building's standing-spot graph, flooded backwards from its street marker:
+## The building's standing-spot graph, flooded backwards from its street marker (by walking only,
+## or with drops too):
 ## {pos: [world points], col: [Vector2i column of each spot], next: [spot index one move closer to
 ## the street, -1 when not reached], exit: the street spot (-1 without one), origin: Vector2}.
-func _graph(b: Building, spec: Dictionary) -> Dictionary:
+func _graph(b: Building, spec: Dictionary, drops: bool) -> Dictionary:
 	var bounds: Rect2 = (spec["bounds"] as Rect2).grow(OUTSIDE)
 	# Off the round numbers: a ray exactly on the seam between two slab pieces can miss both.
 	bounds.position += Vector2(SEAM_DODGE, SEAM_DODGE)
@@ -186,8 +241,8 @@ func _graph(b: Building, spec: Dictionary) -> Dictionary:
 	if exit < 0:
 		g["next"] = nxt
 		return g
-	# Cheapest way out (Dial's bucket queue): a walk costs 1 a spot, a drop DROP_COST, so the path
-	# takes the stairs wherever there are some and drops only where it must.
+	# Cheapest way out (Dial's bucket queue): a walk costs 1 a spot, a drop (when drops count at
+	# all) DROP_COST, so the path takes the stairs wherever there are some and drops only where it must.
 	nxt[exit] = exit
 	var dist: Array[int] = []
 	dist.resize(pos.size())
@@ -204,15 +259,15 @@ func _graph(b: Building, spec: Dictionary) -> Dictionary:
 		for sv: Variant in bucket:
 			var s: int = int(sv)
 			if dist[s] == d:  # not already reached cheaper
-				_relax(s, space, pos, col, by_col, nxt, dist, buckets)
+				_relax(s, space, pos, col, by_col, nxt, dist, buckets, drops)
 		d += 1
 	g["next"] = nxt
 	return g
 
 
-## One step of the flood: every spot n next to s that can move onto s (a walk within STEP, or a
-## drop down onto s) takes s as its way out when that makes n's way out cheaper.
-func _relax(s: int, space: PhysicsDirectSpaceState3D, pos: Array[Vector3], col: Array[Vector2i], by_col: Dictionary, nxt: Array[int], dist: Array[int], buckets: Dictionary) -> void:
+## One step of the flood: every spot n next to s that can move onto s (a walk within STEP, or with
+## drops a drop down onto s) takes s as its way out when that makes n's way out cheaper.
+func _relax(s: int, space: PhysicsDirectSpaceState3D, pos: Array[Vector3], col: Array[Vector2i], by_col: Dictionary, nxt: Array[int], dist: Array[int], buckets: Dictionary, drops: bool) -> void:
 	var c: Vector2i = col[s]
 	for dx: int in [-1, 0, 1]:
 		for dz: int in [-1, 0, 1]:
@@ -223,7 +278,7 @@ func _relax(s: int, space: PhysicsDirectSpaceState3D, pos: Array[Vector3], col: 
 				continue
 			for n: int in by_col[nc] as Array[int]:
 				var dh: float = pos[n].y - pos[s].y
-				if dh < -STEP:
+				if dh < -STEP or (dh > STEP and not drops):
 					continue
 				var cost: int = dist[s] + (DROP_COST if dh > STEP else 1)
 				if dist[n] >= 0 and dist[n] <= cost:
@@ -307,8 +362,28 @@ func _room(b: Building, g: Dictionary, y: float, rect: Rect2) -> Dictionary:
 	return {"cells": count, "boxed": boxed, "start": start}
 
 
-## Walks from spot `from` to the street along the flood's path: every LEG_EVERY-th spot, every drop
-## (both its ends) and the street spot as legs. "" or the failing leg.
+## The highest drop on the way out from any reached spot of a room (inside rect, within BAND of
+## storey y).
+func _worst_drop(b: Building, g: Dictionary, y: float, rect: Rect2) -> float:
+	var pos: Array[Vector3] = g["pos"]
+	var nxt: Array[int] = g["next"]
+	var storey: float = b.global_position.y + y
+	var worst: float = 0.0
+	for s0: int in pos.size():
+		if nxt[s0] < 0 or absf(pos[s0].y - storey) > BAND:
+			continue
+		var l: Vector3 = b.to_local(pos[s0])
+		if not rect.has_point(Vector2(l.x, l.z)):
+			continue
+		var s: int = s0
+		while nxt[s] != s:
+			worst = maxf(worst, pos[s].y - pos[nxt[s]].y)
+			s = nxt[s]
+	return worst
+
+
+## Walks from spot `from` to the street along the flood's path, spot by spot (see FOLLOW_AHEAD).
+## "" or where it got stuck.
 func _walk_out(g: Dictionary, from: int) -> String:
 	var pos: Array[Vector3] = g["pos"]
 	var nxt: Array[int] = g["next"]
