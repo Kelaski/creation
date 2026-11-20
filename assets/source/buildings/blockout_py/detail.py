@@ -187,6 +187,11 @@ class WF:
     def inner(self, t):
         return WF(self.axis, self.plane - self.out * t, -self.out)
 
+    def proud(self, kind, a0, a1, y0, y1, d):
+        """Records a frame, sill, lintel or architrave front that must stand d proud of this face
+        (finish_detail writes them out for building_contract_check's frame check)."""
+        S.setdefault("proud", []).append([kind, self.axis, self.plane, self.out, a0, a1, y0, y1, d])
+
     def box(self, base, a0, a1, y0, y1, d0, d1, mk):
         p, q = self.P(a0, y0, d0), self.P(a1, y1, d1)
         o = box(base, min(p[0], q[0]), max(p[0], q[0]), y0, y1, min(p[2], q[2]), max(p[2], q[2]), mk, collide=False)
@@ -260,9 +265,11 @@ def cornice(W, a0, a1, top, t, mk="city_concrete", grow=0.0):
 def sill_lintel(W, a0, a1, y0, y1, mk="city_concrete", sill=True, lintel=True):
     if sill:
         W.box("Sill", a0 - 0.07, a1 + 0.07, y0 - 0.09, y0, 0.0, 0.075, mk)
+        W.proud("sill", a0 - 0.07, a1 + 0.07, y0 - 0.09, y0, 0.075)
         W.box("Sill", a0 - 0.07, a1 + 0.07, y0 - 0.13, y0 - 0.09, 0.0, 0.04, mk)
     if lintel:
         W.box("Lintel", a0 - 0.13, a1 + 0.13, y1, y1 + 0.24, 0.0, 0.045, mk)
+        W.proud("lintel", a0 - 0.13, a1 + 0.13, y1, y1 + 0.24, 0.045)
         W.box("Keystone", (a0 + a1) / 2 - 0.08, (a0 + a1) / 2 + 0.08, y1 - 0.02, y1 + 0.27, 0.0, 0.07, mk)
 
 
@@ -321,8 +328,11 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
     fw = 0.07
     W.box("Frame", a0 - fw, a0, y0, y1, 0.0, 0.035, frame)
     W.box("Frame", a1, a1 + fw, y0, y1, 0.0, 0.035, frame)
+    W.proud("frame", a0 - fw, a0, y0, y1, 0.035)
+    W.proud("frame", a1, a1 + fw, y0, y1, 0.035)
     W.box("Recess", a0, a1, y0, y1, 0.0, 0.012, "lit" if lit else "dark")
     n = planks if planks is not None else (2 if lit else r.randint(3, 5))
+    laid = []  # (a, y, depth, half length, half height, direction along the plank in (a, y))
     for i in range(n):
         yc = y0 + (y1 - y0) * (i + 0.5) / n + r.uniform(-0.06, 0.06)
         if lit:
@@ -333,18 +343,32 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         half = (a1 - a0) / 2 + 0.16 + r.uniform(0, 0.08)
         if max_half is not None:
             half = min(half, max_half)
-        # Plank faces clear (by 7 mm or more) of the frame (3.5 cm), sill (4 / 7.5 cm), lintel (4.5 cm)
-        # and keystone (7 cm) fronts they cross, then 14 mm steps: a nail head stays 8 mm short of
-        # the next plank's face.
-        d = 0.0325 if i == 0 else 0.0625 + 0.014 * (i - 1)
+        # Depths: plank i spans d..d + 2.5 cm and its nail heads d + 2.5..d + 3.3 cm (8 mm tall:
+        # at 6 mm a head's front sat on the zf plane threshold off its own plank's). Every face
+        # that looks the same way as another (plank and nail backs, plank and nail fronts) stays
+        # 8 mm or more off it, and off the frame (3.5 cm), sill (4 / 7.5 cm), lintel (4.5 cm) and
+        # keystone (7 cm) fronts: d = 3.25 cm, then 6.65 cm in 17 mm steps. (The old 14 mm steps
+        # put plank i + 2's back 3 mm off the nail heads on plank i; zf_resolve then pushed nail
+        # and plank in turn, each push landing one's far face on the other's plane, and the pair
+        # marched 10 cm into the arcade's west wall, dragging the frame and sill with them.)
+        d = 0.0325 if i == 0 else 0.0665 + 0.017 * (i - 1)
         ac = (a0 + a1) / 2 + r.uniform(-0.06, 0.06)
-        W.obox("Plank", ac, yc, d + 0.0125, half, r.uniform(0.08, 0.11), 0.0125, "city_boards", tilt=tilt)
+        hh = r.uniform(0.08, 0.11)
+        W.obox("Plank", ac, yc, d + 0.0125, half, hh, 0.0125, "city_boards", tilt=tilt)
+        # WF.obox turns by roll (x walls) or pitch (z walls) of tilt * out: follow the plank.
         rad = math.radians(tilt)
+        u = (math.cos(rad), math.sin(rad) * (W.out if W.axis == "x" else -W.out))
+        laid.append((ac, yc, d, half, hh, u))
+    # Nail heads, two per plank, except where a prouder plank crossing over buries them: a buried
+    # head is never seen, and inside the other plank its faces lie among that plank's.
+    for i, (ac, yc, d, half, hh, u) in enumerate(laid):
         for s in (-1, 1):
-            na = ac + s * (half - 0.08) * math.cos(rad)
-            # WF.obox turns by roll (x walls) or pitch (z walls) of tilt * out: follow the plank.
-            ny = yc + s * (half - 0.08) * math.sin(rad) * (W.out if W.axis == "x" else -W.out)
-            W.box("Nail", na - 0.012, na + 0.012, ny - 0.012, ny + 0.012, d + 0.025, d + 0.031, "steel_dk")
+            na, ny = ac + s * (half - 0.08) * u[0], yc + s * (half - 0.08) * u[1]
+            if any(abs((na - c2) * u2[0] + (ny - y2) * u2[1]) <= h2 + 0.02
+                   and abs(-(na - c2) * u2[1] + (ny - y2) * u2[0]) <= hh2 + 0.02
+                   for (c2, y2, _d2, h2, hh2, u2) in laid[i + 1:]):
+                continue
+            W.box("Nail", na - 0.012, na + 0.012, ny - 0.012, ny + 0.012, d + 0.025, d + 0.033, "steel_dk")
     if inside:
         Wi = W.inner(t)
         Wi.box("WinFrame", a0 - 0.06, a0, y0, y1, 0.0, 0.03, frame)
@@ -368,6 +392,9 @@ def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0
         V.box("Architrave", a0 - aw, a0, y, y + h, 0.0, 0.03, mk)
         V.box("Architrave", a1, a1 + aw, y, y + h, 0.0, 0.03, mk)
         V.box("Architrave", a0 - aw - 0.02, a1 + aw + 0.02, y + h, y + h + 0.13, 0.0, 0.04, mk)
+        V.proud("architrave", a0 - aw, a0, y, y + h, 0.03)
+        V.proud("architrave", a1, a1 + aw, y, y + h, 0.03)
+        V.proud("architrave", a0 - aw - 0.02, a1 + aw + 0.02, y + h, y + h + 0.13, 0.04)
     if step > 0:
         W.box("Step", a0 - 0.3, a1 + 0.3, y, y + 0.06, 0.0, step, "city_concrete")
 
@@ -417,6 +444,78 @@ def weeds_along(W, a0, a1, seed, n=None, y=0.0):
     for k in range(n if n is not None else int(abs(a1 - a0) / 1.6) + 1):
         a = r.uniform(a0, a1)
         tuft("Weeds", W.P(a, y, r.uniform(0.04, 0.18)), r.uniform(0.18, 0.45), r.randint(0, 99999))
+
+
+def ragged_rects(holes, seed, ch=0.075, unit=0.11, ext=(0.1, 0.45), top_rows=(3, 6), y_from=0.45):
+    """The torn-away margin round a blown-out wall hole, course by course: (a0, a1, y0, y1, left
+    end outer, right end outer) strips
+    of height ch, beside the hole on every course from y_from up, then a few courses over it, each
+    ending a random walk of whole `unit`s (half bricks) further out, so the edge steps like
+    broken brickwork. Nothing lies inside the hole (the collision opening stays as it was)."""
+    r = rnd(seed)
+    out = []
+    eL, eR = r.uniform(*ext), r.uniform(*ext)
+    top = max(h[3] for h in holes)
+    y = y_from
+    span = None
+    while y + ch <= top + 1e-6:
+        yc = y + ch / 2
+        sp = [(h[0], h[1]) for h in holes if h[2] <= yc <= h[3]]
+        if sp:
+            span = (min(q[0] for q in sp), max(q[1] for q in sp))
+            out.append((span[0] - eL, span[0], y, y + ch, True, False))
+            out.append((span[1], span[1] + eR, y, y + ch, False, True))
+        eL = min(max(eL + r.choice((-1, 0, 0, 1)) * unit, ext[0]), ext[1])
+        eR = min(max(eR + r.choice((-1, 0, 0, 1)) * unit, ext[0]), ext[1])
+        y += ch
+    if span is None:
+        return out
+    # Over the hole: courses still hanging on, shrinking upwards; the top one in two broken pieces.
+    a0, a1 = span[0] - eL, span[1] + eR
+    n = r.randint(*top_rows)
+    for k in range(n):
+        if k == n - 1 and a1 - a0 > 4 * unit:
+            m = (a0 + a1) / 2 + r.uniform(-unit, unit)
+            out.append((a0, m - unit * r.randint(1, 2), y, y + ch, True, True))
+            out.append((m + unit * r.randint(0, 1), a1, y, y + ch, True, True))
+        else:
+            out.append((a0, a1, y, y + ch, True, True))
+        a0 += unit * r.randint(0, 2)
+        a1 -= unit * r.randint(0, 2)
+        if a1 - a0 < 2 * unit:
+            break
+        y += ch
+    return out
+
+
+def ragged_breach(W, rects, seed, kind, lip_mk, d=0.016):
+    """Draws ragged_rects on face W: exposed brick courses ("brick") or lath on a dark backing
+    ("lath"), a broken lip of the face's own finish along each strip's outer end, and loose
+    bricks / split lath ends sticking out there. All of it on the wall face, d proud or less (the
+    lips 3 cm), none in the hole."""
+    r = rnd(seed)
+    for (a0, a1, y0, y1, _ol, _or) in rects:
+        if kind == "brick":
+            W.box("ExposedBrick", a0, a1, y0, y1, 0.0, d, "city_brick")
+        else:
+            W.box("LathGap", a0, a1, y0, y1, 0.0, 0.008, "pipe_dk")  # 8 mm: at 6 mm it sat on the zf plane off the face
+            W.box("Lath", a0, a1, y0 + (y1 - y0) * 0.2, y1 - (y1 - y0) * 0.2, 0.008, d, "city_wood")
+    # The outer ends (an end on the hole's edge is the opening itself: nothing goes there).
+    for (a0, a1, y0, y1, ol, orr) in rects:
+        for (end, sgn, outer) in ((a0, -1, ol), (a1, 1, orr)):
+            if not outer:
+                continue
+            # A lip of the finish torn up along the edge, just outside the strip, on the bare face.
+            l0, l1 = (end, end + 0.05) if sgn > 0 else (end - 0.05, end)
+            W.box("BrokenLip", l0, l1, y0 - 0.005, y1 + 0.005, 0.0, 0.03, lip_mk)
+            if r.random() < 0.35:
+                if kind == "brick":
+                    W.obox("LooseBrick", end - sgn * 0.08, (y0 + y1) / 2, d + 0.03, 0.1, 0.032, 0.03,
+                           r.choice(("brick", "brick_dk")), tilt=r.uniform(-14, 14))
+                else:
+                    W.obox("SplitLath", end + sgn * 0.02, (y0 + y1) / 2 + r.uniform(-0.01, 0.01), d + 0.012, 0.09, 0.012, 0.006,
+                           "city_wood", tilt=sgn * r.uniform(8, 25))
+    return rects
 
 
 def rubble(c, rad, seed, n=8, h=0.3, mk="rubble", bricks=6):
@@ -640,7 +739,11 @@ def finish_detail(name):
                 bpy.data.objects.remove(ob)
         vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
     if left:
-        print("WARNING %s: %d flush face pairs left after the z-fight passes (%s)" % (name, left, ", ".join(log)))
+        # Never export a model that still fights (or whose pass gave up): fix the generator.
+        msg = "%s: %d flush face pairs left after the z-fight passes (%s)" % (name, left, ", ".join(log))
+        if not globals().get("ZF_UNGUARDED"):
+            raise ZFError(msg)
+        print("WARNING (unguarded) " + msg)
     if globals().get("ZF_DEBUG"):
         return 0  # leave the pieces unjoined for inspection
     for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and not len(o.data.polygons)]:
@@ -667,6 +770,14 @@ def finish_detail(name):
         tris += ct
         S["clutter_report"].append((c.name, round(d.x, 2), round(d.z, 2), round(d.y, 2), ct))
         print("CLUTTER %s %.2f x %.2f x %.2f m (x, y, z), %d tris, centre %s" % (c.name, d.x, d.z, d.y, ct, tuple(round(q, 2) for q in b2g(sum((c.matrix_world @ Vector(b) for b in c.bound_box), Vector()) / 8))))
+    # The frame, sill, lintel and architrave fronts, for building_contract_check (Godot world
+    # coordinates as built, origin S["O"]; the .glb's local space is these minus the origin).
+    import json
+    pdir = ROOT + "assets/source/buildings/proud/"
+    os.makedirs(pdir, exist_ok=True)
+    with open(pdir + name + ".json", "w", encoding="utf-8") as fh:
+        json.dump({"origin": list(S["O"]), "faces": [[q if isinstance(q, str) else round(q, 4) for q in e]
+                                                     for e in S.get("proud", [])]}, fh, indent=0)
     blend = ROOT + "assets/source/buildings/%s.blend" % name
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     if os.path.exists(blend + "1"):

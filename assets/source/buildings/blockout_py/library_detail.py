@@ -127,7 +127,7 @@ def rusticated(W, a0, a1, holes, grow):
     """A stone base 0..1 m: four courses, each its own slab with a 2 cm groove under it."""
     for k in range(4):
         y0 = 0.0 + 0.25 * k
-        band(W, a0 - grow, a1 + grow, y0 + (0.02 if k else 0.0), y0 + 0.25, 0.05 + (0.01 if k % 2 else 0.0), "city_stone", _g(holes, 0.12))
+        band(W, a0 - grow, a1 + grow, y0 + (0.02 if k else 0.0), y0 + 0.25, 0.05 + (0.025 if k % 2 else 0.0), "city_stone", _g(holes, 0.12))  # 5 / 7.5 cm: a 6 cm course sat 2.5 mm off the planks' fronts (5.75 cm)
 
 
 def lib_cornice(W, a0, a1, grow):
@@ -297,10 +297,12 @@ for (W, a, y, w, h) in ((WF("x", -33.9, 1), 1.0, 1.9, 0.7, 0.9), (WF("x", -33.9,
     W.box("PortraitFace", a - 0.1, a + 0.1, y - 0.05, y + 0.2, 0.045, 0.05, "beige")
 clock(WF("x", -20.5, -1), 3.6, 3.0, r=0.24)
 Wq = WF("z", -0.7, 1)
-Wq.box("ShhhPlaque", -26.8, -24.4, 5.4, 6.2, 0.0, 0.04, "city_wood_dark")
-Wq.box("ShhhFace", -26.7, -24.5, 5.48, 6.12, 0.04, 0.05, "cream")
+# The plaque hangs over a boarded window's inside: 5.5 cm deep, clear of its mullion (3.5 cm) and
+# pane grime (4.4 cm) fronts (at 4 / 5 cm the grime and the face kept pushing each other).
+Wq.box("ShhhPlaque", -26.8, -24.4, 5.4, 6.2, 0.0, 0.055, "city_wood_dark")
+Wq.box("ShhhFace", -26.7, -24.5, 5.48, 6.12, 0.055, 0.065, "cream")
 for k, a in enumerate((-26.4, -26.0, -25.6, -25.2, -24.85)):  # "SHHH!" as chunky letter blocks
-    Wq.box("ShhhLetter", a, a + 0.25 if k < 4 else a + 0.08, 5.6, 6.0, 0.05, 0.065, "black")
+    Wq.box("ShhhLetter", a, a + 0.25 if k < 4 else a + 0.08, 5.6, 6.0, 0.065, 0.08, "black")
 Wn = WF("x", -20.5, -1)
 Wn.box("NoticeBoard", 9.0, 10.4, 1.3, 2.2, 0.0, 0.025, "cork")
 for p in range(4):

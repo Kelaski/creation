@@ -156,12 +156,21 @@ for (a0, a1) in ((26.6, 27.0), (29.0, 29.4)):
 WS.box("Panel", 27.0, 29.0, 4.35, 7.2, 0.0, 0.03, "purple")
 WS.box("PanelFrame", 26.98, 29.02, 7.2, 7.28, 0.0, 0.05, "chrome")
 WS.box("PanelFrame", 26.98, 29.02, 4.27, 4.35, 0.0, 0.05, "chrome")
-for (p, q, mk) in (((27.6, 5.0), (28.4, 5.0), "neon_yellow"), ((28.0, 5.0), (28.0, 6.1), "neon_yellow"),
-                   ((27.5, 5.0), (27.5, 4.75), "neon_yellow"), ((28.5, 5.0), (28.5, 4.75), "neon_yellow")):
-    WS.tube("PanelNeon", (p[0], p[1], 0.07), (q[0], q[1], 0.07), 0.03, mk, 6)
-ball("PanelBall", WS.P(28.0, 6.3, 0.12), 0.2, "neon_pink", rings=4, sides=10)
-WS.box("PanelButton", 27.35, 27.6, 5.55, 5.8, 0.03, 0.07, "neon_cyan")
-WS.box("PanelButton", 28.4, 28.65, 5.55, 5.8, 0.03, 0.07, "neon_pink")
+# The FARTCADE emblem: a big arcade joystick (black base with a chrome cap, a fat chrome stick
+# leaning over, a glowing pink ball with a highlight), two round fire buttons, green stink puffs
+# from under the base, all in a cyan neon border. (Thin yellow neon lines read as a crosshair.)
+WS.box("EmblemBase", 27.45, 28.55, 4.75, 5.05, 0.03, 0.14, "black")
+WS.box("EmblemBaseCap", 27.4, 28.6, 5.05, 5.11, 0.03, 0.16, "chrome")
+WS.tube("EmblemStick", (28.0, 5.11, 0.1), (28.24, 5.95, 0.1), 0.055, "chrome", 8)
+ball("EmblemBall", WS.P(28.3, 6.18, 0.16), 0.26, "red", rings=5, sides=12)  # flat red: emissive pink washes out by day
+ball("EmblemShine", WS.P(28.2, 6.3, 0.38), 0.06, "white", rings=3, sides=8)
+for (a, mk) in ((27.38, "blue"), (28.7, "yellow")):
+    WS.tube("EmblemButton", (a, 5.5, 0.03), (a, 5.5, 0.1), 0.12, "black", 10)
+    WS.tube("EmblemButtonTop", (a, 5.5, 0.1), (a, 5.5, 0.14), 0.1, mk, 10)
+for k, (a, y, rr) in enumerate(((27.25, 4.66, 0.17), (27.08, 4.95, 0.12), (28.75, 4.68, 0.16), (28.9, 4.98, 0.11))):
+    blob("StinkPuff", WS.P(a, y, 0.08), rr, "leaf2", 640 + k, squash=0.8)
+for (p, q) in (((27.1, 4.45), (28.9, 4.45)), ((28.9, 4.45), (28.9, 7.1)), ((28.9, 7.1), (27.1, 7.1)), ((27.1, 7.1), (27.1, 4.45))):
+    WS.tube("EmblemNeon", (p[0], p[1], 0.06), (q[0], q[1], 0.06), 0.022, "neon_cyan", 6)
 crown = [(26.4, H - 0.05), (29.6, H - 0.05), (29.6, H + 0.45), (29.2, H + 0.45), (29.2, H + 0.85), (26.8, H + 0.85), (26.8, H + 0.45), (26.4, H + 0.45)]
 for (a0, a1, y0, y1) in ((26.4, 29.6, H - 0.05, H + 0.45), (26.8, 29.2, H + 0.45, H + 0.85)):
     WS.box("Crown", a0, a1, y0, y1, 0.0, 0.16, "city_plaster_purple")
@@ -179,7 +188,7 @@ for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     board = not (ax == "z" and face == 34.0)  # the prize counter and the east cabinets stand there
     # The blade sign's wall plate stands at x 22.45..22.95, beside the upper street window.
     mh = (a1 - a0) / 2 - 0.08 if (ax == "x" and abs(a0 - 23.0) < 0.01) else None
-    window_boarded(W, a0, a1, y0, y1, T, 630 + i, frame="arc_trim", board=board, max_half=mh)
+    window_boarded(W, a0, a1, y0, y1, T, 620 + i, frame="arc_trim", board=board, max_half=mh)
 # Downpipes, a vine on the west, weeds, a little grime.
 downpipe(WW, 12.4, H - 0.55)
 downpipe(WE, -0.4, H - 0.55)

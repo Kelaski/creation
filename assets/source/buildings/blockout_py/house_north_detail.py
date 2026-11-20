@@ -59,6 +59,8 @@ def _rule(shell, base, c, n):
             return "city_shingle_red"
         return "city_wood_dark"
     if shell == "rubble":
+        if base == "FloorRubble":  # the slumped garage roof slab: shingles up, its broken deck below
+            return "city_shingle_red" if n.y > 0.5 else "city_wood_dark"
         return "rubble"
     return "city_concrete"
 
@@ -245,6 +247,61 @@ with clutter("YardCan"):
 r = rnd(846)
 for k in range(8):
     obox("Trash", (r.uniform(8.6, 9.5), 0.012, r.uniform(22.6, 23.6)), (r.uniform(0.04, 0.1), 0.004, r.uniform(0.04, 0.1)), r.choice(("paper", "cardboard", "white")), yaw=r.uniform(0, 180))
+# ---------------------------------------------------------------- the garage roof slab (the ramp)
+# The route ramp is the garage roof that slumped off the house: shingle courses on it (some torn
+# off down to the sheathing boards), shingles curling at the edges, snapped rafters jutting from
+# its sides, bricks and plaster from the house wall lying on it, tar paper hanging off the foot.
+# All of it a few cm proud of the walk surface (visual only; the collision is the Task 3P ramp).
+# The blockout's stand-in slab (a 14 cm grey box over the ramp, its grey shingle bars and torn
+# edge pieces) goes: this layer replaces it, on the ramp's own surface where the feet are.
+for _o in [o for o in bpy.data.objects if o.name.split(".")[0].split("_")[0] in ("Slab", "Shingles", "SlabBroken")]:
+    bpy.data.objects.remove(_o)
+SL_TH = math.atan2(F2, TOPX - FOOT)
+SL_DEG = math.degrees(SL_TH)
+
+
+def on_slab(x, z, h):
+    """A point on the slab's walk surface at x (along the slope) and z, h out along its normal."""
+    return (x - h * math.sin(SL_TH), F2 * (x - FOOT) / (TOPX - FOOT) + h * math.cos(SL_TH), z)
+
+
+r = rnd(850)
+run = (TOPX - FOOT) / math.cos(SL_TH)
+row = 0.3  # shingle course, along the slope
+k = 0
+s_ = 0.15
+while s_ < run - 0.25:
+    x = FOOT + (s_ + row / 2) * math.cos(SL_TH)
+    z = LANE0 + 0.02 + (0.2 if k % 2 else 0.0) * r.random()
+    while z < LANE1 - 0.1:
+        w = r.uniform(0.3, 0.9)
+        z1 = min(z + w, LANE1 - 0.02)
+        if r.random() < 0.18:  # torn off: the sheathing boards show
+            obox("Sheathing", on_slab(x, (z + z1) / 2, 0.01), (row / 2, 0.002, (z1 - z) / 2), "city_boards", roll=SL_DEG)
+        else:
+            obox("ShingleRow", on_slab(x, (z + z1) / 2, 0.022), (row / 2 - 0.01, 0.008, (z1 - z) / 2 - 0.01), "city_shingle_red", roll=SL_DEG)
+        z = z1 + 0.02
+    s_ += row
+    k += 1
+for (zc, sgn) in ((LANE0 - 0.03, -1), (LANE1 + 0.03, 1)):  # curled shingles hanging over the side edges
+    for i in range(7):
+        x = FOOT + r.uniform(0.3, run - 0.4) * math.cos(SL_TH)
+        obox("ShingleCurl", on_slab(x, zc, 0.015), (0.14, 0.006, 0.09), "city_shingle_red", roll=SL_DEG, pitch=sgn * r.uniform(14, 30))
+for (zc, sgn) in ((LANE0 - 0.07, -1), (LANE1 + 0.07, 1)):  # snapped rafters jutting from the slab's sides
+    for i in range(3):
+        x = FOOT + (0.8 + i * r.uniform(1.4, 1.9)) * math.cos(SL_TH)
+        p0 = on_slab(x, zc, -0.06)
+        tube("RafterStub", p0, (p0[0] + r.uniform(-0.2, 0.2), p0[1] + r.uniform(0.25, 0.5), p0[2] + sgn * r.uniform(0.15, 0.35)), 0.04, "city_wood_dark", 4)
+for i in range(9):  # bricks and plaster lumps from the house wall, along the slab's edges
+    x = FOOT + r.uniform(0.4, run - 0.5) * math.cos(SL_TH)
+    z = r.choice((LANE0 + r.uniform(0.08, 0.3), LANE1 - r.uniform(0.08, 0.3)))
+    if r.random() < 0.6:
+        obox("SlabBrick", on_slab(x, z, 0.065), (0.11, 0.032, 0.055), r.choice(("brick", "brick_dk")), roll=SL_DEG, yaw=r.uniform(-40, 40))
+    else:
+        blob("SlabLump", on_slab(x, z, 0.03), r.uniform(0.07, 0.12), r.choice(("plaster_scar", "rubble")), 860 + i, squash=0.5)
+# Tar paper torn loose at the foot, draped over the slab's broken lip.
+obox("TarPaper", on_slab(FOOT + 0.15, (LANE0 + LANE1) / 2 + 0.4, 0.036), (0.25, 0.003, 0.5), "black", roll=SL_DEG - 25,
+     pivot=on_slab(FOOT + 0.35, (LANE0 + LANE1) / 2, 0.036))
 # The garage heap gets more chunks, weeds and a lost bicycle wheel (low, outside the route lane).
 rubble((3.0, 0.0, 33.0), 0.6, 847, n=6, h=0.25, bricks=4)
 tube("BikeWheel", (6.2, 0.06, 33.4), (6.2, 0.1, 33.4), 0.32, "steel_dk", 14)

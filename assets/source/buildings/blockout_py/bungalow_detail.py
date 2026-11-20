@@ -69,6 +69,9 @@ DOOR = (21.0, 22.4, 0.0, 2.3)
 OPEN_N = [(24.0, 25.4, 1.0, 2.4)]
 OPEN_W = [(-20.0, -18.6, 1.0, 2.4)]
 HOLE_S = [(23.0, 26.0, 0.0, 2.6), (23.6, 25.4, 2.6, 2.85)]
+# The torn margin round the back wall's hole (siding and plaster gone, lath showing), drawn
+# further down; the clapboard below is cut to it, so its broken edge steps with the lath.
+RAG_S = ragged_rects(HOLE_S, 924, ch=0.06, unit=0.1, ext=(0.08, 0.4), top_rows=(1, 2))  # under the 3 m eave
 
 
 def _grow(rects, m=0.12):
@@ -81,11 +84,13 @@ def _boarded_rects(ax, face):
 
 # ---------------------------------------------------------------- clapboard, trim
 for (W, a0, a1, holes) in ((WN, 18.0, 27.0, [DOOR] + OPEN_N + _boarded_rects("x", -15.0)),
-                           (WS, 18.0, 27.0, HOLE_S), (WW, -25.0, -15.0, OPEN_W + _boarded_rects("z", 18.0)),
+                           (WS, 18.0, 27.0, None), (WW, -25.0, -15.0, OPEN_W + _boarded_rects("z", 18.0)),
                            (WE, -25.0, -15.0, _boarded_rects("z", 27.0))):
     y = 0.52
     while y < EAVE - 0.25:
-        band(W, a0 + 0.1, a1 - 0.1, y, y + 0.045, 0.022, "city_plaster_lime", _grow(holes, 0.22))
+        band(W, a0 + 0.1, a1 - 0.1, y, y + 0.045, 0.022, "city_plaster_lime",
+             _grow(holes, 0.22) if holes is not None else
+             _grow(HOLE_S, 0.03) + [(q[0] - 0.005, q[1] + 0.005, q[2] - 0.01, q[3] + 0.01) for q in RAG_S])
         y += 0.25
     W.box("Foundation", a0 - 0.03, a1 + 0.03, 0.0, 0.4, 0.0, 0.035, "city_concrete") if W is not WS else \
         band(W, a0 - 0.03, a1 + 0.03, 0.0, 0.4, 0.035, "city_concrete", HOLE_S)
@@ -183,16 +188,20 @@ for z in (-23.7, -18.3, -16.5):
     box("Tie", IX0, IX1, EAVE - 0.06, EAVE + 0.06, z - 0.05, z + 0.05, "city_wood_dark", collide=False)
 
 # ---------------------------------------------------------------- the blown-out back wall
+# Outside: the lath margin (clapboard cut to it above); inside: the plaster torn back to the lath.
+ragged_breach(WS, RAG_S, 925, "lath", "city_plaster_lime")
+ragged_breach(WS.inner(T), ragged_rects(HOLE_S, 926, ch=0.06, unit=0.1, ext=(0.08, 0.4), top_rows=(1, 2)), 927, "lath",
+              "city_plaster_cream")
 r = rnd(920)
-for kk in range(20):
+for kk in range(20):  # splintered boards and plaster chunks jutting from the rim (on the wall, not in the hole)
     side = r.choice(("l", "r", "t"))
     if side == "t":
-        a, y = r.uniform(23.6, 25.4), 2.85 + r.uniform(-0.03, 0.05)
+        a, y = r.uniform(23.6, 25.4), 2.85 + r.uniform(0.04, 0.1)
     elif side == "l":
-        a, y = 23.0 + r.uniform(-0.05, 0.08), r.uniform(0.3, 2.5)
+        a, y = 23.0 - r.uniform(0.04, 0.12), r.uniform(0.3, 2.5)
     else:
-        a, y = 26.0 - r.uniform(-0.05, 0.08), r.uniform(0.3, 2.5)
-    WS.obox("BrokenBoard", a, y, r.uniform(-0.3, 0.02), r.uniform(0.06, 0.12), r.uniform(0.03, 0.05), r.uniform(0.04, 0.06),
+        a, y = 26.0 + r.uniform(0.04, 0.12), r.uniform(0.3, 2.5)
+    WS.obox("BrokenBoard", a, y, r.uniform(-0.12, 0.02), r.uniform(0.06, 0.12), r.uniform(0.03, 0.05), r.uniform(0.04, 0.06),
             r.choice(("city_wood", "city_plaster_lime", "brick_dk")), tilt=r.uniform(-30, 30))
 for kk in range(4):
     a = r.uniform(23.7, 25.3)
@@ -200,8 +209,8 @@ for kk in range(4):
 with clutter("RubbleYard"):
     rubble((24.5, 0.0, -25.9), 1.0, 921, n=10, h=0.26)
 rubble((24.4, 0.015, -24.2), 0.6, 922, n=6, h=0.2, bricks=3)
-WS.decal("Cracks", 21.0, 22.6, 0.8, 2.4, "city_cracks")
-WS.inner(T).decal("Cracks", 21.0, 22.6, 0.8, 2.4, "city_cracks")
+WS.decal("Cracks", 20.5, 22.1, 0.8, 2.4, "city_cracks")  # clear of the torn margin
+WS.inner(T).decal("Cracks", 20.5, 22.1, 0.8, 2.4, "city_cracks")
 
 # ---------------------------------------------------------------- front garden and yard
 r = rnd(930)

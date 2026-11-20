@@ -43,6 +43,8 @@ const PIECES: Dictionary = {
 	"school_desk": {"solid": false, "size": Vector3(0.7, 0.85, 1.1)},
 	"arcade_cabinet": {"solid": true, "size": Vector3(0.8, 1.9, 0.8), "lights": 1},
 	"shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.6)},
+	# The looted variant (Task 6 fix round 1): the same frame and collision, stripped of stock.
+	"shelf_looted": {"solid": true, "size": Vector3(1.7, 1.8, 0.6), "max_tris": 2000, "collision_as": "shelf"},
 	"counter": {"solid": true, "size": Vector3(2.0, 1.0, 0.8)},
 	"sofa": {"solid": true, "size": Vector3(2.0, 0.9, 0.9)},
 	"fridge": {"solid": true, "size": Vector3(0.8, 1.8, 0.7), "lights": 1},
@@ -52,6 +54,7 @@ const PIECES: Dictionary = {
 }
 
 var _failed: int = 0
+var _col_boxes: Dictionary = {}  ## piece -> its collision AABB (for "collision_as")
 
 
 func _ready() -> void:
@@ -210,6 +213,8 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 		root.queue_free()
 		return
 	_check(city >= 1, "%s: wears a shared city material (%d surfaces)" % [pname, city])
+	if spec.has("max_tris"):
+		_check(tris <= int(spec["max_tris"]), "%s: %d triangles <= %d" % [pname, tris, int(spec["max_tris"])])
 	_check(absf(box.position.y) <= 0.02, "%s: base on y=0 (%.3f)" % [pname, box.position.y])
 	var c: Vector3 = box.get_center()
 	_check(absf(c.x) <= 0.1 and absf(c.z) <= 0.1, "%s: centred in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
@@ -235,6 +240,10 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 			var expect: bool = cb.size.y < WALLRUN_MIN_HEIGHT or maxf(cb.size.x, cb.size.z) < WALLRUN_MIN_WIDTH
 			_check(body.has_meta(NO_WALLRUN_META) == expect, "%s: body %d no_wallrun == %s (%.2f x %.2f x %.2f)" % [pname, bi, expect, cb.size.x, cb.size.y, cb.size.z])
 		if not bodies.is_empty():
+			_col_boxes[pname] = all_box
+			if spec.has("collision_as") and _col_boxes.has(String(spec["collision_as"])):
+				var other: AABB = _col_boxes[String(spec["collision_as"])]
+				_check(other.position.is_equal_approx(all_box.position) and other.size.is_equal_approx(all_box.size), "%s: the same collision as %s (%s vs %s)" % [pname, spec["collision_as"], all_box, other])
 			_check(box.grow(0.1).encloses(all_box), "%s: collision sits inside the visual bounds" % pname)
 			for i: int in 3:
 				_check(all_box.size[i] >= box.size[i] * 0.6, "%s: collision axis %d covers the piece (%.2f vs %.2f)" % [pname, i, all_box.size[i], box.size[i]])

@@ -97,16 +97,20 @@ obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "glass", yaw=
 obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
 # Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
 WS.box("Ghost", -25.8, -17.7, 2.6, 3.6, 0.0, 0.008, "ghost")
-WS.box("GhostBand", -25.6, -17.9, 2.95, 3.25, 0.008, 0.012, "white")
-WS.decal("GhostPeel", -22.4, -20.6, 2.6, 3.4, "city_grime", d=0.016)
+# Fronts 8 mm apart (panel 0.8, band 1.6, peel 2.6 cm): 4 mm steps were inside the zf plane.
+WS.box("GhostBand", -25.6, -17.9, 2.95, 3.25, 0.008, 0.016, "white")
+WS.decal("GhostPeel", -22.4, -20.6, 2.6, 3.4, "city_grime", d=0.024)
 r = rnd(701)
-for (W, a0, a1, y0, y1) in ((WS, -26.0, -17.5, 0.7, 2.3), (WW, -26.0, -21.0, 0.6, 2.5), (WN, -21.5, -21.0, 0.7, 2.3),
+# One colour per wall, in one 2 to 2.3 cm band: two colours' strokes crossing at the same depth
+# fight, and stacked per tag they climbed into the door architraves (3 cm). The band clears the
+# flyers (8 mm), the ghost sign (kept below its 2.6 m foot) and the architraves by 7 mm or more.
+for (W, a0, a1, y0, y1) in ((WS, -26.0, -17.5, 0.7, 2.2), (WW, -26.0, -22.0, 0.6, 2.5), (WN, -21.5, -21.0, 0.7, 2.3),
                             (WE, -26.4, -26.0, 0.7, 2.3)):
-    for k in range(r.randint(2, 4)):  # spray-paint tags: a few fat strokes in one colour
-        mk = r.choice(("tag_pink", "tag_blue", "tag_black"))
+    mk = r.choice(("tag_pink", "tag_blue", "tag_black"))
+    for k in range(r.randint(2, 4)):  # spray-paint tags: a few fat strokes
         a, y = r.uniform(a0, a1), r.uniform(y0, y1)
         for s in range(4):
-            W.obox("Tag", a + s * 0.12, y + r.uniform(-0.12, 0.12), 0.009 + 0.002 * s, r.uniform(0.08, 0.2), 0.02, 0.001, mk, tilt=r.uniform(-70, 70))
+            W.obox("Tag", a + s * 0.12, y + r.uniform(-0.12, 0.12), 0.02 + 0.001 * s, r.uniform(0.08, 0.2), 0.02, 0.001, mk, tilt=r.uniform(-70, 70))
 for (W, a, mk) in ((WN, -21.3, "poster3"), (WE, -23.4, "poster1"), (WE, -21.6, "poster2")):
     W.box("Flyer", a - 0.1, a + 0.1, 1.2, 1.5, 0.006, 0.008, mk)
 # Boarded back windows.
@@ -171,16 +175,22 @@ for k in range(26):
     obox("Glass", (x, 0.012, z), (r.uniform(0.03, 0.09), 0.003, r.uniform(0.02, 0.06)), "glass", yaw=r.uniform(0, 180))
 
 # ---------------------------------------------------------------- the blown-out stockroom wall
+# A ragged margin of exposed brick round the hole on both faces (the plaster torn off course by
+# course, a broken lip of it along the edge, loose bricks), then broken bricks jutting from the rim
+# -- all on the wall round the opening, none in it (the collision opening is unchanged).
+for (V, lip, sd) in ((WW, "city_plaster_yellow", 714), (WW.inner(T), "city_plaster_cream", 715)):
+    ragged_breach(V, ragged_rects(HOLE, sd), sd + 10, "brick", lip)
 r = rnd(711)
 for k in range(22):
     side = r.choice(("l", "r", "t"))
     if side == "t":
-        a, y = r.uniform(-19.9, -18.2), 3.3 + r.uniform(-0.05, 0.08)
+        a, y = r.uniform(-19.9, -18.2), 3.3 + r.uniform(0.05, 0.12)
     elif side == "l":
-        a, y = -20.5 + r.uniform(-0.05, 0.08), r.uniform(0.3, 2.7)
+        a, y = -20.5 - r.uniform(0.04, 0.12), r.uniform(0.3, 2.7)
     else:
-        a, y = -17.6 - r.uniform(-0.05, 0.08), r.uniform(0.3, 2.7)
-    WW.obox("BrokenBrick", a, y, r.uniform(-0.3, 0.02), r.uniform(0.08, 0.13), r.uniform(0.03, 0.05), r.uniform(0.05, 0.07),
+        a, y = -17.6 + r.uniform(0.04, 0.12), r.uniform(0.3, 2.7)
+    # (In the outer half: reaching through to the inner face they shoved its plaster off.)
+    WW.obox("BrokenBrick", a, y, r.uniform(-0.12, 0.02), r.uniform(0.08, 0.13), r.uniform(0.03, 0.05), r.uniform(0.05, 0.07),
             r.choice(("brick", "brick_dk")), tilt=r.uniform(-20, 20))
 for k in range(5):
     a = r.uniform(-19.8, -18.3)
@@ -188,7 +198,7 @@ for k in range(5):
 with clutter("RubbleLot"):
     rubble((-27.4, 0.0, -19.0), 1.1, 712, n=12, h=0.28)
 rubble((-25.6, 0.015, -18.9), 0.7, 713, n=7, h=0.22)
-for (a, y, w, h) in ((-21.3, 1.4, 1.2, 1.6), (-19.0, 3.7, 1.4, 0.6)):
+for (a, y, w, h) in ((-22.2, 1.4, 1.2, 1.6), (-19.0, 4.15, 1.4, 0.5)):  # clear of the ragged margin
     WW.decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
     WW.inner(T).decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
 

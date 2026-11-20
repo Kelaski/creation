@@ -74,7 +74,9 @@ box("RailCoping", 1.22, 1.38, 13.0, 13.04, S0 - 0.03, S1 + 0.03, "city_concrete"
 for y in (5.0, 9.0):  # handrail caps on the balustrades
     box("Handrail", 1.21, 1.39, y, y + 0.05, S0 - 0.02, S1 + 0.02, "city_wood_dark", collide=False)
     for z in (S0 + 0.1, S1 - 0.1):
-        box("Newel", 1.2, 1.4, y - 1.0, y + 0.12, z - 0.1, z + 0.1, "city_wood_dark", collide=False)
+        # Foot 1 cm into the floor slab: flush, its hidden bottom shared the plane of the steps' and
+        # the balustrade's bottoms, and the z-fight pass lifted it 3 cm off the floor.
+        box("Newel", 1.2, 1.4, y - 1.01, y + 0.12, z - 0.1, z + 0.1, "city_wood_dark", collide=False)
 # Roof hatch: a low curb round the stair hole's open sides, a hatch lid flung open on the roof.
 box("HatchCurb", -0.7, 1.21, 12.0, 12.14, S0 - 0.14, S0, "city_concrete", collide=False)
 obox("HatchLid", (-0.2, 12.06, S0 - 0.75), (0.6, 0.03, 0.5), "rust", yaw=8)

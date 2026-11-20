@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="10_p"]
 [ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="11_p"]
 [ext_resource type="PackedScene" path="res://props/interior/school_desk.tscn" id="12_p"]
+[ext_resource type="PackedScene" path="res://props/interior/shelf_looted.tscn" id="19_mvqma"]
 [ext_resource type="Material" path="res://assets/materials/city/boards.tres" id="m_boards"]
 [ext_resource type="Material" path="res://assets/materials/city/brick.tres" id="m_brick"]
 [ext_resource type="Material" path="res://assets/materials/city/concrete.tres" id="m_concrete"]
@@ -139,3 +140,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 0, -0.4)
 transform = Transform3D(-1, -5.9593924e-07, 2.464016e-06, 0, 0.9719288, 0.23506767, -2.5351817e-06, 0.23506767, -0.9719288, 0, 3.4, -8.5)
 current = true
 fov = 62.0
+
+[node name="shelf_looted" parent="." unique_id=1170666346 instance=ExtResource("19_mvqma")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.8, 0, -0.4)

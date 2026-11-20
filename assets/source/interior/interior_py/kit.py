@@ -12,7 +12,7 @@ exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").rea
 import os
 
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
-       "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter"]
+       "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted"]
 
 # Shared city materials: texture, uv scale (tiles per metre), tint -- kept equal to the .tres files.
 CITY = {
@@ -344,6 +344,29 @@ def arcade_cabinet():
     for s in (-1, 1):
         cyl("Leveler", s * 0.33, 0.0, 0.02, -0.26, 0.025, "rubber", 6)
     ob("Vent", (0, 0.25, 0.405), (0.2, 0.06, 0.004), "black")
+    # The finished back (Task 6 fix round 1: rows stand with their backs to an aisle): a painted
+    # panel in a black T-moulded frame, a service door with lock and hinges, a vent grille, the
+    # serial plate and warning stickers, and the power cord dropping to its plug on the floor.
+    ob("BackPanel", (0, 1.1, 0.41), (0.33, 0.7, 0.004), "purple")
+    for (cy, hy, hx) in ((0.4, 0.012, 0.35), (1.8, 0.012, 0.35)):
+        ob("BackFrame", (0, cy, 0.42), (hx, hy, 0.006), "black")
+    for sx in (-1, 1):
+        ob("BackFrame", (sx * 0.338, 1.1, 0.42), (0.012, 0.69, 0.006), "black")
+    ob("BackStripe", (0, 1.25, 0.418), (0.31, 0.03, 0.002), "pink")
+    ob("ServiceDoor", (-0.08, 0.75, 0.43), (0.15, 0.22, 0.004), "steel")
+    ball("ServiceLock", (0.03, 0.75, 0.436), 0.015, "chrome", 2, 6)
+    for hy in (0.6, 0.9):
+        ob("Hinge", (-0.235, hy, 0.438), (0.01, 0.025, 0.004), "steel_dk")
+    for k in range(5):
+        ob("Grille", (0, 1.55 + k * 0.045, 0.432), (0.22, 0.01, 0.004), "black")
+    ob("SerialPlate", (0.2, 1.05, 0.43), (0.06, 0.03, 0.004), "chrome")
+    ob("Warning", (0.2, 0.75, 0.43), (0.07, 0.05, 0.004), "yellow", roll=4)
+    ob("WarningBolt", (0.2, 0.75, 0.436), (0.01, 0.035, 0.002), "black", roll=24)
+    ob("NoMoney", (-0.12, 1.4, 0.43), (0.1, 0.035, 0.004), "paper", roll=-3)
+    # (Kept within 7 cm of the back: rows stand 6 cm off a wall.)
+    tube("Cord", (0.25, 0.45, 0.42), (0.27, 0.05, 0.45), 0.008, "rubber", 6)
+    tube("Cord", (0.27, 0.05, 0.45), (0.19, 0.012, 0.455), 0.008, "rubber", 6)
+    ob("Plug", (0.16, 0.02, 0.455), (0.03, 0.02, 0.015), "rubber")
     colbox(0, -0.38, 0.38, 0.0, 1.9, -0.4, 0.4)
 
 
@@ -405,6 +428,82 @@ def shelf():
     for k in range(5):
         _can(0.5 + k * 0.06, 0.14, -0.2 + (k % 2) * 0.05, ["red", "green", "blue"][k % 3])
     ob("Toppled", (0.55, 0.19, 0.2), (0.15, 0.05, 0.1), "cardboard", yaw=20)
+    colbox(0, -0.85, 0.85, 0.0, 1.8, -0.3, 0.3)
+
+
+def _can3(base, a, b, r, c):
+    """A can from a to b in three bands -- tin, label, tin -- of one radius: the stocked shelf's
+    label sleeve (2 mm proud) lies inside the z-fight plane of the can it wraps."""
+    seg = lambda t: tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+    tube(base, a, seg(0.3), r, c, 8)
+    tube(base + "Label", seg(0.3), seg(0.75), r, "paper" if c != "paper" else "red", 8)
+    tube(base, seg(0.75), b, r, c, 8)
+
+
+def _can_up(x, y, z, c, r=0.035, h=0.11):
+    _can3("Can", (x, y, z), (x, y + h, z), r, c)
+
+
+def _can_lying(x, y, z, c, yaw=0.0, r=0.035, h=0.11):
+    """A can knocked over, lying on its side along yaw (degrees about y) at height y."""
+    a = math.radians(yaw)
+    dx, dz = math.cos(a) * h / 2, -math.sin(a) * h / 2
+    _can3("CanDown", (x - dx, y + r, z - dz), (x + dx, y + r, z + dz), r, c)
+
+
+def shelf_looted():
+    """The store gondola after the looting (Task 6 fix round 1): the same frame and collision as
+    shelf(), but stripped -- bare shelves with the price strips left, a few cans standing or knocked
+    over, a torn cereal box, a shelf board snapped in the middle, tags hanging off, a little heap on
+    the floor. About a fifth of the stocked shelf's triangles."""
+    W, H = 0.85, 1.8
+    ob("Spine", (0, 0.95, 0), (W - 0.02, 0.85, 0.02), "city_metal_paint")
+    for k in range(6):
+        for j in range(2):
+            ob("Peg", (-0.62 + k * 0.25, 0.75 + j * 0.4, -0.022), (0.006, 0.006, 0.002), "black")
+    for s in (-1, 1):
+        ob("Upright", (s * (W - 0.02), 0.9, 0), (0.02, 0.9, 0.03), "steel_dk")
+        ob("EndPanel", (s * (W - 0.005), 0.9, 0), (0.005, 0.88, 0.28), "city_metal_paint")
+    ob("Header", (0, 1.82, 0), (W, 0.025, 0.06), "red")
+    ob("HeaderSign", (0, 1.88, 0), (0.4, 0.05, 0.01), "yellow", roll=-9, pivot=(-0.4, 1.88, 0))  # one screw gone
+    r = rng(23)
+    for side in (-1, 1):
+        ob("Kick", (0, 0.07, side * 0.27), (W - 0.02, 0.07, 0.01), "black")
+        ob("Base", (0, 0.13, side * 0.15), (W - 0.04, 0.01, 0.13), "steel")
+        for k, y in enumerate((0.13, 0.55, 0.95, 1.35)):
+            snapped = side == 1 and k == 2
+            if k and not snapped:
+                ob("Shelf", (0, y, side * 0.15), (W - 0.04, 0.012, 0.13), "steel")
+            if snapped:
+                # Snapped in the middle: both halves hang from their uprights in a V.
+                ob("Shelf", (-W / 2 + 0.01, y, side * 0.15), (W / 2 - 0.03, 0.012, 0.13), "steel", roll=-14, pivot=(-W + 0.04, y, 0))
+                ob("Shelf", (W / 2 - 0.01, y, side * 0.15), (W / 2 - 0.03, 0.012, 0.13), "steel", roll=17, pivot=(W - 0.04, y, 0))
+                continue
+            ob("Price", (0, y - 0.02, side * 0.285), (W - 0.06, 0.02, 0.004), "white")
+            for t in range(3):
+                if r.random() < 0.35:  # torn off, hanging by a corner
+                    ob("Tag", (-0.55 + t * 0.55, y - 0.05, side * 0.292), (0.03, 0.012, 0.002), "yellow", roll=r.choice((-1, 1)) * r.uniform(35, 70))
+                else:
+                    ob("Tag", (-0.55 + t * 0.55, y - 0.02, side * 0.29), (0.03, 0.012, 0.002), "yellow")
+            # What the looters left: one or two things per shelf, often knocked over.
+            for _q in range(r.choice((0, 1, 1, 2))):
+                x = r.uniform(-W + 0.15, W - 0.15)
+                kind = r.random()
+                c = r.choice(["red", "green", "blue", "yellow"])
+                if kind < 0.35:
+                    _can_up(x, y + 0.012, side * r.uniform(0.08, 0.22), c)
+                elif kind < 0.7:
+                    _can_lying(x, y + 0.012, side * r.uniform(0.1, 0.2), c, yaw=r.uniform(-60, 60))
+                else:
+                    cc = r.choice(["yellow", "orange", "pink"])
+                    # A cereal box knocked flat on its back, torn open.
+                    ob("Cereal", (x, y + 0.012 + 0.05, side * 0.15), (0.15, 0.05, 0.1), cc, yaw=r.uniform(-20, 20))
+                    ob("CerealFlap", (x + 0.12, y + 0.075, side * 0.15), (0.03, 0.004, 0.09), cc, roll=-40, pivot=(x + 0.15, y + 0.112, 0))
+    # On the floor: a couple of cans that rolled off the snapped board and a flattened box.
+    # (Kept within 15 cm of the kick plate: the piece keeps the stocked shelf's footprint.)
+    _can_lying(0.45, 0.0, 0.36, "red", yaw=20)
+    _can_lying(0.2, 0.0, 0.38, "green", yaw=-10)
+    ob("Flattened", (-0.4, 0.008, 0.35), (0.18, 0.008, 0.07), "cardboard", yaw=8)
     colbox(0, -0.85, 0.85, 0.0, 1.8, -0.3, 0.3)
 
 
