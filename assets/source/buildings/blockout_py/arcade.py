@@ -1,5 +1,9 @@
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
-start((28.0, 0.0, 6.0))
+# DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 6) keeps the
+# same collision as invisible -convcolonly bodies and dresses it (arcade_detail.py).
+DETAIL = globals().get("DETAIL", True)
+PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
+start((28.0, 0.0, 6.0), detail=DETAIL)
 T = 0.3
 H = 8.6  # roof 8 + parapet
 # Front (south, street): shattered glass either side of the door; the upper front boarded.
@@ -34,4 +38,8 @@ empty("Stair2", (30.1, 0.0, 4.2))
 empty("Stair3", (30.1, 4.0, 11.2))
 # Sign carrier: a neon blade on the front (south-west) corner, reading towards the intersection.
 empty("Sign", (22.7, 5.4, -1.0), 0.0)
-finish("arcade")
+if DETAIL:
+    exec(open(PY + "arcade_detail.py").read())
+    finish_detail("arcade")
+else:
+    finish("arcade")

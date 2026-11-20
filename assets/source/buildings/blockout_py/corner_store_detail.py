@@ -1,0 +1,287 @@
+# STINKY'S CORNER MART, detail pass (Task 6). Run from corner_store.py after the blockout pieces
+# exist (start(..., detail=True)): the collision is final; this paints the shells and adds
+# visual-only detail. Godot world coordinates (lib.py). Looted: storefront glass smashed, shelves
+# picked over and one knocked down (corner_store.tscn: a kit shelf on its face, its collision
+# with it), stock strewn over the floor, the stockroom's back wall blown out to the lot.
+# Names from corner_store.py: T, H.
+CITY.update({
+    "plaster_yellow": ("plaster", 0.5, (1.0, 0.90, 0.58)),
+    "tile_cream": ("plaster", 1.0, (1.0, 0.96, 0.86)),
+})
+COLORS.update({
+    "store_ceiling": (0.84, 0.83, 0.77), "tbar": (0.70, 0.70, 0.68), "awning_green": (0.16, 0.45, 0.22),
+    "awning_under": (0.10, 0.28, 0.14), "tile_green": (0.22, 0.45, 0.33), "tile_white": (0.92, 0.92, 0.88),
+    "tag_pink": (0.95, 0.30, 0.65), "tag_blue": (0.20, 0.50, 0.95), "tag_black": (0.08, 0.08, 0.09),
+    "ghost": (0.82, 0.30, 0.22), "basket": (0.85, 0.15, 0.12), "cereal": (0.92, 0.70, 0.25),
+})
+
+IX0, IX1, IZ0, IZ1 = -26.5 + T, -17.0 - T, -26.5 + T, -17.0 - T
+CEIL = 3.7
+PART = (-24.3, -24.0)
+
+
+def _inside(p):
+    return IX0 < p.x < IX1 and IZ0 < p.z < IZ1 and p.y < 4.0
+
+
+def _rule(shell, base, c, n):
+    if n.y < -0.9 and c.y < 0.01:
+        return None
+    if base.startswith("WallPost"):
+        return "green_paint"
+    if shell == "awning":
+        if n.y > 0.9:
+            return "awning_green"
+        return "awning_under" if n.y < -0.9 else "white"
+    if shell in ("wall6", "inner"):
+        if n.y > 0.9:
+            return "city_concrete"
+        if shell == "inner" or _inside(c + n * 0.05):
+            return "tile_white" if c.y < 1.2 else "city_plaster_cream"
+        return "city_brick" if c.y < 0.6 else "city_plaster_yellow"
+    if shell == "roof":
+        if n.y > 0.9:
+            return "city_roof_tar"
+        return "store_ceiling" if n.y < -0.9 else "city_concrete"
+    return "city_concrete"
+
+
+_walls = [o for o in shells() if o["shell"] in ("wall6", "inner")]
+cut_levels(_walls, (0.6, 1.2, 4.0))
+paint_shells(_rule)
+settle_shells()
+SPOTS = furniture_spots("corner_store")
+
+WN = WF("x", -17.0, 1)
+WE = WF("z", -17.0, 1)
+WW = WF("z", -26.5, -1)
+WS = WF("x", -26.5, -1)
+DOOR_N = (-21.0, -19.4, 0.0, 2.5)
+DOOR_E = (-23.2, -21.8, 0.0, 2.5)
+GLASS_N = [(-25.9, -21.6, 0.7, 2.6), (-19.0, -17.6, 0.7, 2.6)]
+GLASS_E = [(-25.9, -23.6, 0.7, 2.6), (-21.4, -17.6, 0.7, 2.6)]
+HOLE = [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3)]
+
+
+def _grow(rects, m=0.14):
+    return [(a - m, b + m, c - m, d + m) for (a, b, c, d) in rects]
+
+
+SPOTS_T = [(x, y, z, r + 0.5) for (x, y, z, r) in SPOTS]
+# ---------------------------------------------------------------- floor: cream tiles, a green checker
+box("FloorPlate", IX0, IX1, 0.0, 0.015, IZ0, IZ1, "city_tile_cream", collide=False)
+for i in range(int((IX1 - PART[1]) / 0.5)):
+    for k in range(int((IZ1 - IZ0) / 0.5)):
+        if (i + k) % 2:
+            continue
+        x0, z0 = PART[1] + i * 0.5, IZ0 + k * 0.5
+        if not clear_of(SPOTS_T, x0 + 0.25, 0.0, z0 + 0.25):
+            continue  # none under the kit pieces' feet (they stand on the plate)
+        box("Tile", x0 + 0.01, x0 + 0.49, 0.015, 0.019, z0 + 0.01, z0 + 0.49, "tile_green", collide=False)
+
+# ---------------------------------------------------------------- storefronts
+for (W, a0, a1, door, glass) in ((WN, -26.5, -17.0, DOOR_N, GLASS_N), (WE, -26.5, -17.0, DOOR_E, GLASS_E)):
+    band(W, a0, a1, 0.0, 0.5, 0.04, "city_brick", _grow([door]))
+    band(W, a0, a1, 0.5, 0.58, 0.06, "city_concrete", _grow([door] + glass))
+    cornice(W, a0, a1, H, T, "city_concrete", grow=0.05)
+    for i, (g0, g1, y0, y1) in enumerate(glass):
+        window_open(W, g0, g1, y0, y1, T, 700 + i + (10 if W is WE else 0), frame="green_paint")
+    doorway(W, door[0], door[1], 2.5, T, mk="green_paint", step=0.5)
+    # A transom bar across the door head and the push bar of the leaf hanging off one hinge.
+    W.box("Transom", door[0], door[1], 2.2, 2.28, -T * 0.6, -T * 0.4, "green_paint")
+cornice(WW, -26.5, -17.0, H, T, "city_concrete")
+cornice(WS, -26.5, -17.0, H, T, "city_concrete")
+# The door leaves: the north one hanging off its top hinge, the east one flat on the sidewalk.
+obox("DoorHanging", (-19.5, 1.1, -16.78), (0.72, 1.1, 0.025), "green_paint", yaw=-35, roll=6)
+obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "glass", yaw=-35, roll=6)
+obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
+# Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
+WS.box("Ghost", -25.8, -17.7, 2.6, 3.6, 0.0, 0.008, "ghost")
+WS.box("GhostBand", -25.6, -17.9, 2.95, 3.25, 0.008, 0.012, "white")
+WS.decal("GhostPeel", -22.4, -20.6, 2.6, 3.4, "city_grime", d=0.016)
+r = rnd(701)
+for (W, a0, a1, y0, y1) in ((WS, -26.0, -17.5, 0.7, 2.3), (WW, -26.0, -21.0, 0.6, 2.5), (WN, -21.5, -21.0, 0.7, 2.3),
+                            (WE, -26.4, -26.0, 0.7, 2.3)):
+    for k in range(r.randint(2, 4)):  # spray-paint tags: a few fat strokes in one colour
+        mk = r.choice(("tag_pink", "tag_blue", "tag_black"))
+        a, y = r.uniform(a0, a1), r.uniform(y0, y1)
+        for s in range(4):
+            W.obox("Tag", a + s * 0.12, y + r.uniform(-0.12, 0.12), 0.009 + 0.002 * s, r.uniform(0.08, 0.2), 0.02, 0.001, mk, tilt=r.uniform(-70, 70))
+for (W, a, mk) in ((WN, -21.3, "poster3"), (WE, -23.4, "poster1"), (WE, -21.6, "poster2")):
+    W.box("Flyer", a - 0.1, a + 0.1, 1.2, 1.5, 0.006, 0.008, mk)
+# Boarded back windows.
+for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
+    W = WF(ax, face, out)
+    window_boarded(W, a0, a1, y0, y1, T, 720 + i, frame="green_paint", board=False)
+# Downpipes, vines, weeds, streaks.
+downpipe(WS, -17.4, H - 0.55)
+downpipe(WW, -26.1, H - 0.55)
+vine(WS, -22.0, 0.1, 3.5, 702, spread=1.0)
+vine(WW, -23.5, 0.1, 3.0, 703, spread=0.8)
+for (W, a0, a1, s) in ((WS, -26.5, -17.0, 704), (WW, -26.5, -21.0, 705), (WN, -26.5, -17.0, 706), (WE, -26.5, -17.0, 707)):
+    weeds_along(W, a0, a1, s)
+r = rnd(708)
+for (W, a0, a1) in ((WS, -26.5, -17.0), (WW, -26.5, -21.0)):
+    a = a0 + 0.4
+    while a < a1 - 0.6:
+        w = r.uniform(0.3, 0.8)
+        streak(W, a, a + w, H - 0.55 - r.uniform(0.8, 2.0), H - 0.56, 0.07)
+        a += w + r.uniform(0.8, 2.0)
+
+# ---------------------------------------------------------------- awnings
+# Canvas stripes over the green (7 mm proud: walked on to mantle the roof), a scalloped valance
+# along the east awning's front (the north one carries the sign fascia), a torn flap, post caps.
+for (x0, x1, z0, z1, along) in ((-26.5, -14.4, -17.0, -14.4, "x"), (-17.0, -14.4, -26.5, -17.0, "z")):
+    if along == "x":
+        a = x0 + 0.2
+        while a < x1 - 0.2:
+            box("AwningStripe", a, a + 0.3, 2.8, 2.807, z0 + 0.02, z1 - 0.02, "white", collide=False)
+            a += 0.6
+    else:
+        a = z0 + 0.2
+        while a < z1 - 0.2:
+            box("AwningStripe", x0 + 0.02, x1 - 0.02, 2.8, 2.807, a, a + 0.3, "white", collide=False)
+            a += 0.6
+WV = WF("z", -14.4, 1)
+r = rnd(709)
+a = -26.4
+k = 0
+while a < -17.2:
+    if k not in (5, 9):
+        pts = []
+        for j in range(7):
+            t = math.pi * j / 6
+            pts.append((a + 0.3 + 0.3 * math.cos(t), 2.45 - 0.12 * math.sin(t), 0.02 + 0.01 * (k % 2)))
+        pts += [(a, 2.6, 0.02 + 0.01 * (k % 2)), (a + 0.6, 2.6, 0.02 + 0.01 * (k % 2))]
+        pts += [(p[0], p[1], p[2] + 0.015) for p in pts]
+        WV.pts("Valance", pts, "awning_green" if k % 2 else "white")
+    a += 0.6
+    k += 1
+WV.obox("ValanceTorn", -21.9, 2.25, 0.04, 0.28, 0.3, 0.008, "awning_green", tilt=25)
+for (x, z) in ((-14.6, -14.6), (-14.6, -20.0), (-14.6, -26.3), (-22.4, -14.6), (-26.3, -14.6)):
+    box("PostBase", x - 0.15, x + 0.15, 0.0, 0.12, z - 0.15, z + 0.15, "city_concrete", collide=False)
+    box("PostCap", x - 0.13, x + 0.13, 2.5, 2.6, z - 0.13, z + 0.13, "steel_dk", collide=False)
+# Glass on the sidewalk under the smashed fronts.
+r = rnd(710)
+for k in range(26):
+    if r.random() < 0.5:
+        x, z = r.uniform(-25.8, -17.3), r.uniform(-16.9, -15.8)
+    else:
+        x, z = r.uniform(-16.9, -15.8), r.uniform(-25.8, -17.4)
+    obox("Glass", (x, 0.012, z), (r.uniform(0.03, 0.09), 0.003, r.uniform(0.02, 0.06)), "glass", yaw=r.uniform(0, 180))
+
+# ---------------------------------------------------------------- the blown-out stockroom wall
+r = rnd(711)
+for k in range(22):
+    side = r.choice(("l", "r", "t"))
+    if side == "t":
+        a, y = r.uniform(-19.9, -18.2), 3.3 + r.uniform(-0.05, 0.08)
+    elif side == "l":
+        a, y = -20.5 + r.uniform(-0.05, 0.08), r.uniform(0.3, 2.7)
+    else:
+        a, y = -17.6 - r.uniform(-0.05, 0.08), r.uniform(0.3, 2.7)
+    WW.obox("BrokenBrick", a, y, r.uniform(-0.3, 0.02), r.uniform(0.08, 0.13), r.uniform(0.03, 0.05), r.uniform(0.05, 0.07),
+            r.choice(("brick", "brick_dk")), tilt=r.uniform(-20, 20))
+for k in range(5):
+    a = r.uniform(-19.8, -18.3)
+    WW.tube("Rebar", (a, 3.3, -0.15), (a + r.uniform(-0.1, 0.1), 3.3 - r.uniform(0.2, 0.4), -0.15 + r.uniform(-0.1, 0.1)), 0.012, "rust", sides=4)
+with clutter("RubbleLot"):
+    rubble((-27.4, 0.0, -19.0), 1.1, 712, n=12, h=0.28)
+rubble((-25.6, 0.015, -18.9), 0.7, 713, n=7, h=0.22)
+for (a, y, w, h) in ((-21.3, 1.4, 1.2, 1.6), (-19.0, 3.7, 1.4, 0.6)):
+    WW.decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
+    WW.inner(T).decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
+
+# ---------------------------------------------------------------- roof
+for (x, z) in ((-26.0, -26.0), (-17.5, -17.5)):
+    box("Drain", x - 0.15, x + 0.15, 4.0, 4.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
+box("Puddle", -23.5, -21.6, 4.008, 4.01, -24.5, -23.2, "city_grime", collide=False)
+with clutter("RoofAC"):
+    box("RoofAC", -25.4, -24.0, 4.0, 4.85, -25.6, -24.6, "ac", collide=False)
+    box("RoofACGrille", -25.25, -24.15, 4.12, 4.72, -24.6, -24.58, "steel_dk", collide=False)
+    tube("RoofACFan", (-24.7, 4.85, -25.1), (-24.7, 4.88, -25.1), 0.38, "steel_dk", 12)
+    tube("RoofACPipe", (-24.0, 4.3, -25.4), (-23.4, 4.3, -25.4), 0.03, "steel_dk", 5)
+for (x, z) in ((-20.0, -24.5), (-22.5, -19.5)):
+    with clutter("RoofVent"):
+        tube("Vent", (x, 4.0, z), (x, 4.32, z), 0.09, "steel", 8)
+        obox("VentCap", (x, 4.36, z), (0.18, 0.045, 0.18), "steel", yaw=15)
+with clutter("RoofDish"):
+    tube("DishPole", (-18.2, 4.0, -25.6), (-18.2, 4.7, -25.6), 0.03, "steel", 6)
+    obox("DishBase", (-18.2, 4.03, -25.6), (0.2, 0.03, 0.2), "steel_dk")
+    obox("Dish", (-18.05, 4.85, -25.45), (0.38, 0.38, 0.03), "white", yaw=-45, pitch=35)
+    tube("DishArm", (-18.05, 4.85, -25.45), (-17.85, 4.95, -25.25), 0.012, "steel", 4)
+
+# ---------------------------------------------------------------- inside: ceiling
+# A drop ceiling: T-bar grid under the slab, tiles missing (dark holes), one hanging down, the
+# tube fittings (one flickers: corner_store.tscn), wiring dangling.
+for x in [IX0 + 0.6 * i for i in range(1, int((IX1 - IX0) / 0.6) + 1)]:
+    if x < IX1 - 0.05:
+        box("TBar", x - 0.012, x + 0.012, CEIL - 0.03, CEIL - 0.005, IZ0, IZ1, "tbar", collide=False)
+r = rnd(714)
+for (x0, z0) in ((-22.2, -21.0), (-19.8, -24.6), (-23.4, -18.6), (-18.6, -19.8)):
+    box("TileHole", x0 + 0.02, x0 + 0.58, CEIL - 0.004, CEIL - 0.002, z0 + 0.02, z0 + 0.58, "dark", collide=False)
+obox("TileHanging", (-21.9, CEIL - 0.35, -20.7), (0.29, 0.008, 0.29), "store_ceiling", roll=60, pivot=(-21.6, CEIL - 0.03, -20.7))
+for (x, z, dead, hang) in ((-21.0, -21.5, False, 0), (-21.0, -24.5, True, 0), (-19.0, -18.8, False, 20), (-25.2, -21.5, True, 0)):
+    tube_light((x, CEIL - 0.03, z), 1.2, "z", int(abs(x * z)), dead=dead, hang=hang)
+tube("Wire", (-19.0, CEIL - 0.03, -19.4), (-18.8, 2.9, -19.6), 0.01, "black", 4)
+# Walls inside: price signs, a security mirror, a camera with its cable cut, cigarette rack.
+Wsi = WF("x", IZ0, 1)
+Wei = WF("z", IX1, -1)
+Wni = WF("x", IZ1, -1)
+Wpi = WF("z", PART[1], 1)
+for (a, mk) in ((-22.6, "sign_red"), (-20.6, "yellow"), (-18.7, "sign_red")):
+    Wsi.box("PriceSign", a - 0.35, a + 0.35, 2.5, 2.9, 0.0, 0.015, mk)
+    Wsi.box("PriceText", a - 0.25, a + 0.25, 2.62, 2.75, 0.015, 0.02, "white")
+ball("Mirror", Wei.P(-26.0, 3.2, 0.25), 0.22, "chrome", rings=3, sides=10)
+Wei.box("MirrorArm", -26.05, -25.95, 3.15, 3.25, 0.0, 0.2, "steel_dk")
+Wpi.box("CamMount", -26.0, -25.8, 3.2, 3.4, 0.0, 0.08, "steel_dk")
+obox("Camera", Wpi.P(-25.9, 3.15, 0.2), (0.07, 0.07, 0.15), "white", yaw=-30, pitch=-25)
+tube("CamCable", Wpi.P(-25.9, 3.1, 0.12), Wpi.P(-25.7, 2.7, 0.15), 0.008, "black", 4)
+Wsi.box("CigRack", -18.3, -17.4, 1.5, 2.3, 0.0, 0.18, "city_wood_dark")
+for k in range(3):
+    Wsi.box("CigShelf", -18.25, -17.45, 1.6 + k * 0.25, 1.62 + k * 0.25, 0.0, 0.17, "steel_dk")
+    for j in range(r.randint(1, 4)):
+        a = r.uniform(-18.2, -17.55)
+        Wsi.box("CigPack", a - 0.03, a + 0.03, 1.62 + k * 0.25, 1.72 + k * 0.25, 0.04, 0.09, r.choice(("red", "white", "yellow")))
+Wni.box("HoursSign", -24.0, -23.4, 2.75, 3.05, 0.0, 0.012, "white")
+# Stockroom: a doorway frame, a strip curtain torn back to its ends, boxes, a mop bucket.
+doorway(WF("z", PART[1], 1), -21.0, -19.8, 2.2, PART[1] - PART[0], mk="city_wood_dark")
+for z in (-20.95, -20.85, -19.95, -19.85):
+    box("Strip", PART[1] + 0.02, PART[1] + 0.025, 0.6, 2.18, z - 0.04, z + 0.04, "glass", collide=False)
+r = rnd(715)
+for (x, z, s) in ((-25.75, -25.75, 0.22), (-25.25, -25.8, 0.2), (-25.6, -25.25, 0.18), (-24.8, -17.75, 0.2)):
+    obox("Box", (x, 0.015 + s, z), (s * 1.2, s, s), "cardboard", yaw=r.uniform(-20, 20))
+obox("BoxTop", (-25.55, 0.015 + 0.44 + 0.17, -25.7), (0.2, 0.17, 0.19), "cardboard", yaw=8)
+tube("Bucket", (-24.65, 0.015, -24.6), (-24.65, 0.32, -24.6), 0.16, "yellow", 10)
+tube("MopHandle", (-24.65, 0.2, -24.6), (-24.55, 1.5, -24.3), 0.015, "city_wood", 5)
+
+# ---------------------------------------------------------------- looted shop floor
+# Stock strewn round the aisles: cans, cereal boxes, a basket, a tipped cart, spilt cereal.
+r = rnd(716)
+n = 0
+while n < 60:
+    x, z = r.uniform(PART[1] + 0.3, IX1 - 0.3), r.uniform(IZ0 + 0.3, IZ1 - 0.3)
+    if not clear_of(SPOTS, x, 0.0, z):
+        continue
+    n += 1
+    k = r.random()
+    if k < 0.4:
+        cyl("Can", x, 0.02, 0.02 + 0.07, z, 0.035, r.choice(("red", "green", "blue", "orange")), 8) if r.random() < 0.5 else \
+            obox("Can", (x, 0.055, z), (0.055, 0.035, 0.035), r.choice(("red", "green", "blue")), yaw=r.uniform(0, 180))
+    elif k < 0.7:
+        obox("Cereal", (x, 0.04, z), (0.12, 0.025, 0.17), r.choice(("cereal", "red", "blue")), yaw=r.uniform(0, 180))
+    elif k < 0.9:
+        blob("Spill", (x, 0.019, z), r.uniform(0.08, 0.16), r.choice(("cereal", "cream")), r.randint(0, 9999), squash=0.15)
+    else:
+        obox("Wrapper", (x, 0.03, z), (0.06, 0.002, 0.09), r.choice(("paper", "yellow", "pink")), yaw=r.uniform(0, 180))
+# The basket and a cart on its side by the door.
+for (x, z) in ((-20.0, -18.3),):
+    box("Basket", x - 0.22, x + 0.22, 0.02, 0.26, z - 0.15, z + 0.15, "basket", collide=False)
+    tube("BasketHandle", (x - 0.15, 0.26, z), (x + 0.15, 0.38, z), 0.01, "black", 4)
+cx, cz = -22.6, -18.4
+obox("CartBasket", (cx, 0.32, cz), (0.45, 0.28, 0.27), "chrome", yaw=25, roll=88)
+for (dx, dz) in ((-0.35, -0.2), (0.35, -0.2)):
+    tube("CartWheelArm", (cx + dx, 0.08, cz + dz), (cx + dx, 0.08, cz + dz - 0.45), 0.015, "steel_dk", 4)
+    ball("CartWheel", (cx + dx, 0.08, cz + dz - 0.5), 0.06, "rubber", rings=3, sides=8)
+# Exit sign over the north door.
+WN.inner(T).box("ExitSign", -20.5, -19.9, 2.6, 2.82, 0.0, 0.08, "exit")

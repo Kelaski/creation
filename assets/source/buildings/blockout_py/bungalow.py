@@ -1,5 +1,9 @@
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
-start((22.5, 0.0, -20.0))
+# DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 6) keeps the
+# same collision as invisible -convcolonly bodies and dresses it (bungalow_detail.py).
+DETAIL = globals().get("DETAIL", True)
+PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
+start((22.5, 0.0, -20.0), detail=DETAIL)
 T = 0.3
 EAVE = 3.0  # wall top = eave: mantle-reachable from a jump (apex ~1.28 + mantle_max 1.9 = 3.18)
 RIDGE = EAVE + 4.5 * 0.4663  # 25 deg
@@ -34,4 +38,8 @@ empty("Stair0", (21.7, 0.0, -14.5))
 empty("Stair1", (21.7, 0.0, -16.5))
 # Sign carrier: a realtor yard sign on the front lawn, east of the path.
 empty("Sign", (24.6, 0.0, -14.5), 180.0)
-finish("bungalow")
+if DETAIL:
+    exec(open(PY + "bungalow_detail.py").read())
+    finish_detail("bungalow")
+else:
+    finish("bungalow")

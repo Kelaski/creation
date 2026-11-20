@@ -2,7 +2,9 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_ggymn"]
 [ext_resource type="PackedScene" uid="uid://0yh2qae4rb7v" path="res://assets/models/buildings/arcade.glb" id="2_arw3d"]
-[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_ws4vj"]
+[ext_resource type="PackedScene" path="res://props/interior/arcade_cabinet.tscn" id="3_arw3d"]
+[ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="4_ws4vj"]
+[ext_resource type="Script" uid="uid://1fwwa0pjbhml" path="res://props/buildings/flicker_light.gd" id="5_ws4vj"]
 
 [node name="arcade" type="Node3D" unique_id=684483939]
 script = ExtResource("1_ggymn")
@@ -11,39 +13,190 @@ sign_style = &"blade"
 sign_text = "FARTCADE"
 sign_color = Color(0.7607843, 0.2, 0.56078434, 1)
 text_color = Color(1, 0.9490196, 0.47843137, 1)
+furniture_view_end = 66.0
 
 [node name="Model" parent="." unique_id=597557728 instance=ExtResource("2_arw3d")]
 
 [node name="Furniture" type="Node3D" parent="." unique_id=688752564]
 
-[node name="CabinetRow1" type="Node3D" parent="Furniture" unique_id=41582950]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -2)
-script = ExtResource("3_ws4vj")
-size = Vector3(0.8, 1.9, 4)
+[node name="CabinetW0" parent="Furniture" unique_id=1665848371 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.4, 0.015, -3.68)
 
-[node name="CabinetRow2" type="Node3D" parent="Furniture" unique_id=727133974]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0, -2)
-script = ExtResource("3_ws4vj")
-size = Vector3(0.8, 1.9, 4)
+[node name="ScreenGlow" parent="Furniture/CabinetW0" index="1"]
+visible = false
 
-[node name="PrizeCounter" type="Node3D" parent="Furniture" unique_id=1283875028]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 3)
-script = ExtResource("3_ws4vj")
-size = Vector3(0.8, 1.1, 3)
+[node name="CabinetE0" parent="Furniture" unique_id=868855254 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.8, 0.015, -3.68)
 
-[node name="CabinetsBalconyN" type="Node3D" parent="Furniture" unique_id=523996368]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 4, 5.9)
-script = ExtResource("3_ws4vj")
-size = Vector3(4, 1.9, 0.8)
+[node name="ScreenGlow" parent="Furniture/CabinetE0" index="1"]
+visible = false
 
-[node name="CabinetsBalconyE" type="Node3D" parent="Furniture" unique_id=546869490]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.1, 4, 0)
-script = ExtResource("3_ws4vj")
-size = Vector3(0.8, 1.9, 3)
+[node name="CabinetBalN0" parent="Furniture" unique_id=2026747468 instance=ExtResource("3_arw3d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 4, 6.28)
 
-[node name="Stools" type="Node3D" parent="Furniture" unique_id=2035346497]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
-script = ExtResource("3_ws4vj")
-size = Vector3(1.2, 0.7, 2)
-solid = false
-color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+[node name="ScreenGlow" parent="Furniture/CabinetBalN0" index="1"]
+visible = false
+
+[node name="CabinetW1" parent="Furniture" unique_id=1429966776 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.4, 0.015, -2.84)
+
+[node name="ScreenGlow" parent="Furniture/CabinetW1" index="1"]
+visible = false
+
+[node name="CabinetE1" parent="Furniture" unique_id=1645142320 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.8, 0.015, -2.84)
+
+[node name="ScreenGlow" parent="Furniture/CabinetE1" index="1"]
+visible = false
+
+[node name="CabinetBalN1" parent="Furniture" unique_id=1793137181 instance=ExtResource("3_arw3d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.16, 4, 6.28)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalN1" index="1"]
+visible = false
+
+[node name="CabinetW2" parent="Furniture" unique_id=1618237211 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.4, 0.015, -2)
+
+[node name="ScreenGlow" parent="Furniture/CabinetW2" index="1"]
+visible = false
+
+[node name="CabinetE2" parent="Furniture" unique_id=1480860180 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.8, 0.015, -2)
+
+[node name="ScreenGlow" parent="Furniture/CabinetE2" index="1"]
+visible = false
+
+[node name="CabinetBalN2" parent="Furniture" unique_id=659051803 instance=ExtResource("3_arw3d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.32, 4, 6.28)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalN2" index="1"]
+visible = false
+
+[node name="CabinetW3" parent="Furniture" unique_id=942180773 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.4, 0.015, -1.16)
+
+[node name="ScreenGlow" parent="Furniture/CabinetW3" index="1"]
+visible = false
+
+[node name="CabinetE3" parent="Furniture" unique_id=135015797 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.8, 0.015, -1.16)
+
+[node name="ScreenGlow" parent="Furniture/CabinetE3" index="1"]
+visible = false
+
+[node name="CabinetBalN3" parent="Furniture" unique_id=277463804 instance=ExtResource("3_arw3d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, 4, 6.28)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalN3" index="1"]
+visible = false
+
+[node name="CabinetW4" parent="Furniture" unique_id=1442953902 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.4, 0.015, -0.32)
+
+[node name="ScreenGlow" parent="Furniture/CabinetW4" index="1"]
+visible = false
+
+[node name="CabinetE4" parent="Furniture" unique_id=1193088213 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.8, 0.015, -0.32)
+
+[node name="ScreenGlow" parent="Furniture/CabinetE4" index="1"]
+visible = false
+
+[node name="CabinetBalN4" parent="Furniture" unique_id=1638786664 instance=ExtResource("3_arw3d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 4, 6.28)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalN4" index="1"]
+visible = false
+
+[node name="CabinetBalE0" parent="Furniture" unique_id=1886467723 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 5.28, 4, -1.26)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalE0" index="1"]
+visible = false
+
+[node name="CabinetBalE1" parent="Furniture" unique_id=1160621847 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 5.28, 4, -0.42)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalE1" index="1"]
+visible = false
+
+[node name="CabinetBalE2" parent="Furniture" unique_id=1191305209 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 5.28, 4, 0.42)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalE2" index="1"]
+visible = false
+
+[node name="CabinetBalE3" parent="Furniture" unique_id=887354519 instance=ExtResource("3_arw3d")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 5.28, 4, 1.26)
+
+[node name="ScreenGlow" parent="Furniture/CabinetBalE3" index="1"]
+visible = false
+
+[node name="PrizeDesk" parent="Furniture" unique_id=741936077 instance=ExtResource("4_ws4vj")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 5.28, 0.015, 2)
+
+[node name="Lights" type="Node3D" parent="." unique_id=2102576551]
+
+[node name="RowGlowW" type="OmniLight3D" parent="Lights" unique_id=1569578340]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.3, 1.5, -2)
+light_color = Color(0.45, 1, 0.75, 1)
+light_energy = 1.2
+omni_range = 3.5
+
+[node name="RowGlowE" type="OmniLight3D" parent="Lights" unique_id=1851973262]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.5, -2)
+light_color = Color(1, 0.45, 0.85, 1)
+light_energy = 1.2
+omni_range = 3.5
+
+[node name="RowGlowBalN" type="OmniLight3D" parent="Lights" unique_id=2912283]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3, 5.5, 5.5)
+light_color = Color(0.45, 1, 0.75, 1)
+light_energy = 1.2
+omni_range = 3.5
+
+[node name="RowGlowBalE" type="OmniLight3D" parent="Lights" unique_id=449776189]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 5.5, 0)
+light_color = Color(1, 0.45, 0.85, 1)
+light_energy = 1.2
+omni_range = 3.5
+
+[node name="MarqueeLight" type="SpotLight3D" parent="Lights" unique_id=425331809]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 2.9, -7.6)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 1.5
+spot_range = 4.0
+spot_angle = 50.0
+
+[node name="BladeNeon" type="OmniLight3D" parent="Lights" unique_id=384355144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 5.4, -7.9)
+light_color = Color(1, 0.3, 0.75, 1)
+omni_range = 3.0
+
+[node name="PrizeNeon" type="OmniLight3D" parent="Lights" unique_id=1003025186]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 3, 2)
+light_color = Color(1, 0.85, 0.3, 1)
+light_energy = 0.8
+omni_range = 2.5
+script = ExtResource("5_ws4vj")
+
+[editable path="Furniture/CabinetW0"]
+[editable path="Furniture/CabinetE0"]
+[editable path="Furniture/CabinetBalN0"]
+[editable path="Furniture/CabinetW1"]
+[editable path="Furniture/CabinetE1"]
+[editable path="Furniture/CabinetBalN1"]
+[editable path="Furniture/CabinetW2"]
+[editable path="Furniture/CabinetE2"]
+[editable path="Furniture/CabinetBalN2"]
+[editable path="Furniture/CabinetW3"]
+[editable path="Furniture/CabinetE3"]
+[editable path="Furniture/CabinetBalN3"]
+[editable path="Furniture/CabinetW4"]
+[editable path="Furniture/CabinetE4"]
+[editable path="Furniture/CabinetBalN4"]
+[editable path="Furniture/CabinetBalE0"]
+[editable path="Furniture/CabinetBalE1"]
+[editable path="Furniture/CabinetBalE2"]
+[editable path="Furniture/CabinetBalE3"]

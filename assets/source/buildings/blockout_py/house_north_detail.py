@@ -1,0 +1,307 @@
+# THE STINKERSONS, detail pass (Task 6). Run from house_north.py after the blockout pieces (and its
+# Task 3P garage remnants) exist (start(..., detail=True)): the collision is final; this paints the
+# shells and adds visual-only detail. Godot world coordinates (lib.py). Run down: rust-red
+# clapboard gone patchy, shingles missing, a tarp on the roof, a porch with a dim flickering light
+# (house_north.tscn), one lit upstairs window, the yard gone to weeds. Names from house_north.py:
+# T, EAVE, k (roof pitch), FOOT, TOPX, F2.
+CITY.update({
+    "plaster_rust": ("plaster", 0.5, (0.86, 0.56, 0.46)),
+    "shingle_red": ("boards", 1.0, (0.62, 0.40, 0.38)),
+    "plaster_rose": ("plaster", 0.5, (1.0, 0.84, 0.80)),
+    "plaster_blue": ("plaster", 0.5, (0.80, 0.88, 1.0)),
+})
+COLORS.update({
+    "trim_white": (0.90, 0.88, 0.80), "tarp": (0.20, 0.38, 0.75), "bed": (0.62, 0.52, 0.72),
+    "sheet": (0.90, 0.88, 0.82), "rug": (0.62, 0.30, 0.22), "tv": (0.18, 0.17, 0.16), "tire": (0.10, 0.10, 0.10),
+})
+K = 0.4663  # tan 25 deg
+RIDGE_Y = 9.55
+IX0, IX1, IZ0, IZ1 = T, 8.0 - T, 24.0 + T, 30.0 - T
+
+
+def roof_y(z):
+    return RIDGE_Y - abs(z - 27.0) * K
+
+
+def _inside(p):
+    return IX0 < p.x < IX1 and IZ0 < p.z < IZ1 and p.y < 9.4
+
+
+def _inside_wall(y):
+    if y < 4.0:
+        return "city_wood" if y < 0.9 else "city_plaster_rose"
+    return "city_wood" if y < 4.9 else "city_plaster_blue"
+
+
+def _rule(shell, base, c, n):
+    if n.y < -0.9 and c.y < 0.01:
+        return None
+    if shell == "ramp":
+        return None  # the visible steps replace the smooth flight
+    if base == "WallRail":
+        return "city_wood_dark"
+    if base.startswith("WallPost"):
+        return "trim_white"
+    if shell == "wall3":
+        if n.y > 0.9:
+            return "city_wood_dark"
+        if _inside(c + n * 0.05):
+            return _inside_wall(c.y)
+        return "city_concrete" if c.y < 0.5 else "city_plaster_rust"
+    if shell == "inner":
+        return "city_wood_dark" if n.y > 0.9 else _inside_wall(c.y)
+    if shell == "floor":
+        if n.y > 0.9:
+            return "city_wood"
+        return "city_plaster" if n.y < -0.9 else "city_wood_dark"
+    if shell == "roof":
+        if n.y > 0.3:
+            return "city_shingle_red"
+        return "city_wood_dark"
+    if shell == "rubble":
+        return "rubble"
+    return "city_concrete"
+
+
+_walls = [o for o in shells() if o["shell"] in ("wall3", "inner")]
+cut_levels(_walls, (0.5, 0.9, 4.0, 4.9))
+paint_shells(_rule)
+settle_shells()
+SPOTS = furniture_spots("house_north")
+
+WW = WF("z", 0.0, -1)
+WE = WF("z", 8.0, 1)
+WS = WF("x", 24.0, -1)
+WN = WF("x", 30.0, 1)
+DOOR = (28.0, 29.4, 0.0, 2.3)
+OPEN_W = [(25.0, 26.4, 1.0, 2.4), (28.2, 29.4, 5.0, 6.4)]
+OPEN_S = [(5.0, 6.4, 5.0, 6.4)]
+HOLE_N = (6.0, 7.5, 4.0, 6.4)
+GARAGE = (0.0, 5.2)  # the garage's stubs cover the north wall's foot between these x
+
+
+def _grow(rects, m=0.12):
+    return [(a - m, b + m, c - m, d + m) for (a, b, c, d) in rects]
+
+
+def _boarded_rects(ax, face):
+    return [(a0, a1, y0, y1) for (x_, f, o, a0, a1, y0, y1) in S["boarded"] if x_ == ax and f == face]
+
+
+# ---------------------------------------------------------------- clapboard, trim, foundation
+# Horizontal clapboard lips every 0.3 m (2.5 cm proud), broken round every opening; a few boards
+# gone (gaps in the rows); corner boards; the foundation band.
+r = rnd(801)
+for (W, a0, a1, holes) in ((WW, 24.0, 30.0, [DOOR] + OPEN_W + _boarded_rects("z", 0.0)),
+                           (WE, 24.0, 30.0, _boarded_rects("z", 8.0)),
+                           (WS, 0.0, 8.0, OPEN_S + _boarded_rects("x", 24.0)),
+                           (WN, 0.0, 8.0, [HOLE_N])):
+    y = 0.62
+    while y < EAVE - 0.2:
+        hs = _grow(holes, 0.1)
+        if W is WN and y < 4.6:
+            hs = hs + [(GARAGE[0] - 0.1, 7.75, 0.0, 4.6)]  # the garage remnants and its torn roof line
+        if r.random() < 0.25:
+            g = r.uniform(a0 + 0.5, a1 - 1.5)
+            hs = hs + [(g, g + r.uniform(0.5, 1.4), y - 0.05, y + 0.1)]
+        band(W, a0 + 0.1, a1 - 0.1, y, y + 0.045, 0.022, "city_plaster_rust", hs)
+        y += 0.3
+    if W is not WN:
+        W.box("Foundation", a0 - 0.03, a1 + 0.03, 0.0, 0.5, 0.0, 0.035, "city_concrete")
+for (W, a0, a1) in ((WW, 24.0, 30.0), (WE, 24.0, 30.0)):
+    W.box("CornerBoard", a0 - 0.04, a0 + 0.12, 0.5, EAVE - 0.05, 0.0, 0.045, "trim_white")
+    W.box("CornerBoard", a1 - 0.12, a1 + 0.04, 0.5, EAVE - 0.05, 0.0, 0.045, "trim_white")
+for (W, a0, a1, top) in ((WS, 0.0, 8.0, EAVE), (WN, 0.0, 8.0, EAVE)):
+    W.box("EaveBoard", a0 - 0.04, a1 + 0.04, top - 0.22, top - 0.05, 0.0, 0.05, "trim_white")
+# Gables: clapboard narrowing up the triangle, a louvred vent.
+for (W, out) in ((WW, -1), (WE, 1)):
+    y = 8.0
+    while y < 9.1:
+        half = 3.0 * (9.3 - y - 0.045) / 1.4 - 0.15
+        if half > 0.2:
+            W.box("GableBoard", 27.0 - half, 27.0 + half, y, y + 0.045, 0.0, 0.022, "city_plaster_rust")
+        y += 0.3
+    W.box("GableVent", 26.7, 27.3, 8.45, 8.85, 0.0, 0.03, "trim_white")
+    for j in range(4):
+        W.box("GableLouvre", 26.75, 27.25, 8.5 + j * 0.09, 8.53 + j * 0.09, 0.03, 0.05, "city_wood_dark")
+
+# ---------------------------------------------------------------- windows and the front door
+for i, (a0, a1, y0, y1) in enumerate(OPEN_W):
+    window_open(WW, a0, a1, y0, y1, T, 810 + i, frame="trim_white")
+    WW.obox("Shutter", a0 - 0.32, (y0 + y1) / 2, 0.06, 0.28, (y1 - y0) / 2 + 0.05, 0.02, "green_paint", tilt=0 if i else 9)
+for i, (a0, a1, y0, y1) in enumerate(OPEN_S):
+    window_open(WS, a0, a1, y0, y1, T, 815 + i, frame="trim_white")
+    WS.obox("Shutter", a1 + 0.32, (y0 + y1) / 2, 0.06, 0.28, (y1 - y0) / 2 + 0.05, 0.02, "green_paint")
+LIT = ("z", 8.0, 25.0, 5.0)
+for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
+    W = WF(ax, face, out)
+    lit = (ax, face, round(a0, 2), round(y0, 2)) == LIT
+    board = not (ax == "z" and face == 8.0 and y0 < 4.0)  # the sofa stands under the east window
+    window_boarded(W, a0, a1, y0, y1, T, 820 + i, lit=lit, frame="trim_white", board=board)
+# Curtains inside the open windows, drawn to the sides (never across the opening).
+for (W, a0, a1, y0, y1, mk) in ((WW.inner(T), 25.0, 26.4, 1.0, 2.4, "pink"), (WW.inner(T), 28.2, 29.4, 5.0, 6.4, "bed"),
+                                (WS.inner(T), 5.0, 6.4, 5.0, 6.4, "bed")):
+    W.box("CurtainRod", a0 - 0.3, a1 + 0.3, y1 + 0.12, y1 + 0.15, 0.06, 0.09, "brass")
+    W.box("Curtain", a0 - 0.28, a0 - 0.02, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
+    W.obox("Curtain", a1 + 0.15, (y0 + y1) / 2, 0.085, 0.13, (y1 - y0) / 2 + 0.15, 0.015, mk, tilt=-6)
+doorway(WW, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.0)
+obox("FrontDoor", (0.55, 1.13, 29.72), (0.5, 1.12, 0.025), "door_red", yaw=-75)
+obox("ScreenDoor", (-0.45, 1.1, 28.3), (0.6, 1.08, 0.012), "trim_white", yaw=-65, roll=5)
+obox("ScreenMesh", (-0.45, 1.25, 28.3), (0.48, 0.7, 0.004), "steel_dk", yaw=-65, roll=5)
+WW.box("HouseNo", 29.55, 29.85, 1.7, 1.9, 0.0, 0.015, "brass")
+# Porch: plank deck (5 cm), white posts with capitals, a fallen rail, the lamp, a rocking chair.
+box("PorchDeck", -1.2, 0.0, 0.0, 0.05, 24.5, 29.5, "city_wood", collide=False)
+for (z0, z1) in ((24.6, 24.8), (29.2, 29.4)):
+    box("PostCap", -1.15, -0.85, 2.45, 2.6, z0 - 0.05, z1 + 0.05, "trim_white", collide=False)
+    box("PostFoot", -1.13, -0.87, 0.05, 0.2, z0 - 0.03, z1 + 0.03, "trim_white", collide=False)
+obox("FallenRail", (-0.85, 0.09, 26.3), (0.04, 0.04, 1.2), "trim_white", yaw=8)
+for k in range(5):
+    obox("FallenBaluster", (-0.95 + 0.06 * k, 0.07, 25.6 + 0.35 * k), (0.02, 0.02, 0.3), "trim_white", yaw=60 + 20 * k)
+box("PorchFascia", -1.25, 0.0, 2.55, 2.8, 24.45, 24.5, "trim_white", collide=False)
+box("PorchFascia", -1.25, 0.0, 2.55, 2.8, 29.5, 29.55, "trim_white", collide=False)
+box("PorchFascia", -1.25, -1.2, 2.55, 2.8, 24.5, 29.5, "trim_white", collide=False)
+box("PorchGutter", -1.37, -1.25, 2.62, 2.74, 24.45, 29.55, "pipe", collide=False)
+WW.box("PorchLamp", 27.45, 27.75, 1.95, 2.3, 0.0, 0.12, "brass")
+WW.box("PorchLampGlass", 27.5, 27.7, 2.0, 2.22, 0.12, 0.17, "bulb")
+obox("RockerSeat", (-0.6, 0.45, 25.2), (0.25, 0.03, 0.25), "city_wood_dark", yaw=20)
+obox("RockerBack", (-0.4, 0.75, 25.12), (0.03, 0.3, 0.25), "city_wood_dark", yaw=20, roll=-10)
+for dz in (-0.22, 0.22):
+    obox("Rocker", (-0.6, 0.1, 25.2 + dz), (0.32, 0.03, 0.02), "city_wood_dark", yaw=20)
+    obox("RockerLeg", (-0.6, 0.27, 25.2 + dz), (0.02, 0.18, 0.02), "city_wood_dark", yaw=20)
+# Mail slot, wind chime, dropped boots: the people who lived here.
+obox("Boot", (-0.25, 0.12, 27.6), (0.13, 0.07, 0.05), "city_wood_dark", yaw=15)
+obox("Boot", (-0.3, 0.05, 27.85), (0.13, 0.05, 0.05), "city_wood_dark", yaw=80, roll=90)
+
+# ---------------------------------------------------------------- roof
+# Ridge cap, eave gutters, downpipes, missing shingles, a blue tarp over a hole, moss.
+box("RidgeCap", -0.32, 8.32, RIDGE_Y - 0.03, RIDGE_Y + 0.06, 26.88, 27.12, "city_wood_dark", collide=False)
+for (z, s) in ((23.7, -1), (30.3, 1)):
+    yz = roof_y(z) - 0.25
+    box("Gutter", -0.35, 8.35, yz - 0.12, yz + 0.02, z + s * 0.0 - (0.12 if s < 0 else 0.0), z + (0.12 if s > 0 else 0.0), "pipe", collide=False)
+for (W, a) in ((WS, 0.25), (WS, 7.75), (WN, 7.75)):
+    W.tube("Pipe", (a, EAVE, 0.3), (a, 0.25, 0.12), 0.05, "pipe")
+    W.tube("Pipe", (a, 0.25, 0.12), (a, 0.06, 0.3), 0.05, "pipe")
+ang = math.degrees(math.atan(K))
+
+
+def on_roof(base, x, z, hx, hz, mk, lift=0.008, yaw=0.0):
+    """A thin patch on the roof slope at (x, z): its half sizes along the ridge (x) and down the
+    slope (z), `lift` over the shingles along the slope's normal."""
+    s = 1.0 if z > 27.0 else -1.0
+    n = Vector((0.0, math.cos(math.radians(ang)), s * math.sin(math.radians(ang))))
+    c = Vector((x, roof_y(z), z)) + n * (lift + 0.004)
+    obox(base, tuple(c), (hx, 0.004, hz / math.cos(math.radians(ang))), mk, pitch=s * ang, yaw=yaw)
+
+
+r = rnd(830)
+for k in range(9):
+    on_roof("ShingleGap", r.uniform(0.3, 7.7), r.choice((r.uniform(24.2, 26.5), r.uniform(27.5, 29.8))), r.uniform(0.15, 0.35), r.uniform(0.1, 0.2), "city_wood_dark")
+for k in range(6):
+    on_roof("Moss", r.uniform(0.3, 7.7), r.uniform(24.0, 24.9) if k % 2 else r.uniform(29.1, 30.0), r.uniform(0.2, 0.5), r.uniform(0.15, 0.3), "moss", lift=0.016)
+on_roof("Tarp", 2.6, 25.6, 0.9, 0.7, "tarp", lift=0.03)
+for (x, z) in ((1.75, 26.25), (3.45, 26.25), (1.75, 24.95), (3.45, 24.95)):
+    on_roof("TarpBrick", x, z, 0.11, 0.06, "brick", lift=0.05)
+# Clutter (R23): the chimney stack, the vent stack, the TV antenna, yard junk.
+with clutter("Chimney"):
+    x0, x1, z0, z1 = 6.5, 7.3, 25.4, 26.2
+    yb = roof_y(z0) - 0.3
+    box("Chimney", x0, x1, yb, 10.7, z0, z1, "city_brick", collide=False)
+    box("ChimneyBand", x0 - 0.05, x1 + 0.05, 10.25, 10.4, z0 - 0.05, z1 + 0.05, "city_concrete", collide=False)
+    box("ChimneyCap", x0 - 0.08, x1 + 0.08, 10.7, 10.82, z0 - 0.08, z1 + 0.08, "city_concrete", collide=False)
+    tube("ChimneyPot", (6.9, 10.82, 25.8), (6.9, 11.1, 25.8), 0.12, "terracotta" if "terracotta" in COLORS else "rust", 8)
+with clutter("VentStack"):
+    tube("VentStack", (2.0, roof_y(28.6) - 0.1, 28.6), (2.0, roof_y(28.6) + 0.55, 28.6), 0.06, "steel_dk", 8)
+    box("VentFlashing", 1.85, 2.15, roof_y(28.6) - 0.02, roof_y(28.6) + 0.04, 28.45, 28.75, "rust", collide=False)
+with clutter("Antenna"):
+    tube("AntennaMast", (0.6, RIDGE_Y, 27.0), (0.6, RIDGE_Y + 1.6, 27.0), 0.025, "steel", 6)
+    for (y, L) in ((RIDGE_Y + 1.5, 0.9), (RIDGE_Y + 1.25, 0.7), (RIDGE_Y + 1.0, 0.5)):
+        obox("AntennaRod", (0.6, y, 27.0), (0.015, 0.015, L), "steel", yaw=12, roll=4)
+    obox("AntennaBent", (0.75, RIDGE_Y + 0.75, 27.3), (0.012, 0.012, 0.4), "steel", yaw=40, pitch=30)
+
+tube("AntennaWire", (0.6, RIDGE_Y + 0.4, 27.0), (0.1, EAVE - 0.3, 24.0), 0.006, "black", 3)
+obox("ChimneyBrickLoose", (7.25, roof_y(26.5) + 0.06, 26.5), (0.11, 0.035, 0.055), "brick", yaw=30, pitch=-ang)
+
+# ---------------------------------------------------------------- yard: weeds, a tire, a trash can
+r = rnd(840)
+for k in range(28):
+    side = r.random()
+    if side < 0.35:
+        x, z = r.uniform(-1.0, 8.4), r.uniform(22.8, 23.9)
+    elif side < 0.7:
+        x, z = r.uniform(8.1, 9.0), r.uniform(23.0, 33.0)
+    else:
+        x, z = r.uniform(-1.4, -0.1), r.choice((r.uniform(22.8, 24.4), r.uniform(29.6, 30.2)))
+    tuft("Grass", (x, 0.0, z), r.uniform(0.3, 0.7), r.randint(0, 99999))
+for (W, a0, a1, s) in ((WS, 0.0, 8.0, 841), (WE, 24.0, 30.0, 842), (WW, 24.0, 24.5, 843)):
+    weeds_along(W, a0, a1, s, n=6)
+vine(WE, 29.4, 0.1, 6.5, 844, spread=0.9)
+vine(WS, 0.5, 0.1, 5.0, 845, spread=0.8)
+with clutter("YardTire"):
+    tube("Tire", (8.6, 0.0, 24.6), (8.6, 0.22, 24.6), 0.34, "tire", 12)
+    tube("TireHole", (8.6, 0.221, 24.6), (8.6, 0.225, 24.6), 0.18, "dirt", 10)
+with clutter("YardCan"):
+    obox("TrashCan", (8.55, 0.3, 23.4), (0.24, 0.3, 0.24), "steel", roll=88, yaw=30)
+    obox("TrashLid", (9.0, 0.045, 22.95), (0.26, 0.02, 0.26), "steel", yaw=10)
+r = rnd(846)
+for k in range(8):
+    obox("Trash", (r.uniform(8.6, 9.5), 0.012, r.uniform(22.6, 23.6)), (r.uniform(0.04, 0.1), 0.004, r.uniform(0.04, 0.1)), r.choice(("paper", "cardboard", "white")), yaw=r.uniform(0, 180))
+# The garage heap gets more chunks, weeds and a lost bicycle wheel (low, outside the route lane).
+rubble((3.0, 0.0, 33.0), 0.6, 847, n=6, h=0.25, bricks=4)
+tube("BikeWheel", (6.2, 0.06, 33.4), (6.2, 0.1, 33.4), 0.32, "steel_dk", 14)
+
+# ---------------------------------------------------------------- inside
+box("FloorPlate", IX0, IX1, 0.0, 0.015, IZ0, IZ1, "city_wood", collide=False)
+stairs("x", 27.7, 30.0 - T, 1.3, 6.3, 0.0, 4.0, mk="city_wood", nose="city_wood_dark")
+n_bal = 10
+for j in range(n_bal + 1):  # handrail and balusters along the open (south) side of the flight
+    x = 1.4 + j * (4.8 / n_bal)
+    yt = 4.0 * (x - 1.3) / 5.0
+    tube("Baluster", (x, yt + 0.12, 27.76), (x, yt + 0.9, 27.76), 0.016, "trim_white", 5)
+tube("StairRail", (1.4, 0.95, 27.76), (6.2, 0.95 + 4.0 * 4.8 / 5.0, 27.76), 0.03, "city_wood_dark", 6)
+box("RailCap", 1.25, 6.35, 5.0, 5.05, 27.57, 27.73, "city_wood_dark", collide=False)
+# Skirting in every room (both storeys), broken at the doors and openings.
+for y in (0.015, 4.0):
+    for (W, a0, a1, holes) in ((WF("z", IX0, 1), IZ0, IZ1, [(DOOR[0], DOOR[1], 0, 1)] if y < 1 else []),
+                               (WF("z", IX1, -1), IZ0, IZ1, []), (WF("x", IZ0, 1), IX0, IX1, []),
+                               (WF("x", IZ1, -1), IX0, IX1, [(1.2, 6.4, 0, 9)] + ([(5.9, 7.6, 0, 9)] if y > 1 else []))):
+        band(W, a0 + 0.02, a1 - 0.02, y, y + 0.12, 0.02, "city_wood_dark", [(h[0], h[1], -1, 99) for h in holes])
+# Ceiling lights: a dead bowl fitting per room downstairs, bare bulbs upstairs.
+for (x, z) in ((1.75, 25.45), (5.6, 25.45), (4.0, 28.6)):
+    box("CeilRose", x - 0.08, x + 0.08, 3.66, 3.7, z - 0.08, z + 0.08, "trim_white", collide=False)
+    ball("Bowl", (x, 3.55, z), 0.17, "bulb_dead", rings=3, sides=10)
+for (x, z) in ((1.75, 25.45), (5.6, 25.45)):
+    tube("Flex", (x, 7.8, z), (x, 7.0, z), 0.008, "black", 4)
+    ball("Bulb", (x, 6.95, z), 0.05, "bulb_dead", rings=3, sides=8)
+for x in (0.9, 2.5, 4.1, 5.7, 7.3):  # collar ties under the roof
+    box("Collar", x - 0.05, x + 0.05, 7.75, 7.9, IZ0, IZ1, "city_wood_dark", collide=False)
+# Kitchen: wall cabinets over the counter, a calendar; living: the TV on its stand, a rug,
+# pictures; upstairs: the bed, a peeling wall.
+Wks = WF("x", IZ0, 1)
+Wks.box("WallCab", 0.4, 2.85, 1.55, 2.25, 0.0, 0.34, "city_wood")
+for a in (0.4, 1.0, 1.65, 2.25):
+    Wks.box("CabDoor", a + 0.03, a + 0.57, 1.6, 2.2, 0.34, 0.36, "cream")
+Wks.obox("CabDoorOpen", 2.6, 1.9, 0.6, 0.27, 0.3, 0.012, "cream", tilt=0)
+WF("z", 3.2, -1).box("Calendar", 24.45, 24.8, 1.3, 1.75, 0.0, 0.008, "paper")
+Wtv = WF("z", 3.5, 1)
+box("TVStand", 3.55, 3.95, 0.015, 0.5, 25.0, 25.9, "city_wood_dark", collide=False)
+box("TV", 3.6, 3.95, 0.5, 0.95, 25.05, 25.85, "tv", collide=False)
+box("TVScreen", 3.95, 3.96, 0.56, 0.9, 25.12, 25.78, "glass_dirty", collide=False)
+box("Rug", 4.4, 6.5, 0.015, 0.022, 25.05, 26.3, "rug", collide=False)
+for (W, a, y, mk, tilt) in ((WF("z", 3.5, 1), 24.7, 1.7, "poster2", 0), (WF("x", IZ0, 1), 6.6, 1.8, "poster1", 7),
+                            (WF("z", 3.2, -1), 24.8, 5.8, "poster3", -9), (WF("x", IZ0, 1), 0.75, 5.9, "poster2", 4)):
+    W.obox("PicFrame", a, y, 0.015, 0.3, 0.24, 0.015, "city_wood_dark", tilt=tilt)
+    W.obox("Picture", a, y, 0.032, 0.25, 0.19, 0.003, mk, tilt=tilt)
+box("BedFrame", 3.55, 5.6, 4.0, 4.32, 24.85, 26.3, "city_wood_dark", collide=False)
+box("Mattress", 3.6, 5.55, 4.32, 4.52, 24.9, 26.25, "sheet", collide=False)
+obox("Blanket", (4.85, 4.545, 25.55), (0.75, 0.03, 0.75), "bed", yaw=6)
+box("Pillow", 3.65, 4.05, 4.52, 4.64, 25.05, 26.1, "white", collide=False)
+box("Headboard", 3.5, 3.6, 4.0, 5.1, 24.85, 26.3, "city_wood_dark", collide=False)
+for (W, a0, a1, y0, y1) in ((WF("z", 3.5, 1), 24.3, 24.8, 5.2, 6.4), (WF("x", IZ1, -1), 0.6, 1.2, 4.9, 5.6), (WF("z", IX1, -1), 27.5, 28.5, 1.2, 2.0)):
+    W.decal("Peel", a0, a1, y0, y1, "city_cracks")
+# Litter: clothes, papers, a pizza box.
+r = rnd(850)
+for (y, n) in ((0.015, 10), (4.0, 7)):
+    for k in range(n):
+        x, z = r.uniform(IX0 + 0.3, IX1 - 0.3), r.uniform(IZ0 + 0.3, 27.5)
+        if clear_of(SPOTS, x, y, z) and not (3.5 < x < 6.6 and 24.6 < z < 26.35):
+            obox("Litter", (x, y + 0.012 if y < 1 else y + 0.006, z), (r.uniform(0.1, 0.2), 0.003, r.uniform(0.08, 0.16)), r.choice(("paper", "denim", "pink", "cardboard")), yaw=r.uniform(0, 180))

@@ -1,5 +1,9 @@
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
-start((-22.0, 0.0, -22.0))
+# DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 6) keeps the
+# same collision as invisible -convcolonly bodies and dresses it (corner_store_detail.py).
+DETAIL = globals().get("DETAIL", True)
+PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
+start((-22.0, 0.0, -22.0), detail=DETAIL)
 T = 0.3
 H = 4.4  # roof 4 + parapet
 # Storefront (north and east road faces) shattered; the back stockroom wall (west) blown out
@@ -24,4 +28,8 @@ empty("Stair0", (-20.2, 0.0, -16.0))
 empty("Stair1", (-20.2, 0.0, -18.5))
 # Sign carrier: the fascia on the north awning's front edge (its underside, y 2.6).
 empty("Sign", (-20.45, 2.6, -14.4), 180.0)
-finish("corner_store")
+if DETAIL:
+    exec(open(PY + "corner_store_detail.py").read())
+    finish_detail("corner_store")
+else:
+    finish("corner_store")

@@ -308,10 +308,13 @@ def window_open(W, a0, a1, y0, y1, t, seed, frame="frame", sill=True, glass=True
         W.obox("Mullion", a, y1 - fw - 0.22, (m0 + m1) / 2, 0.025, 0.24, 0.03, frame, tilt=r.uniform(-25, 25))
 
 
-def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=None, frame="frame"):
+def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=None, frame="frame", board=True,
+                   max_half=None):
     """A boarded window on a solid wall: sill, lintel, a proud frame round a dark (or lit) recess,
     planks nailed across at odd angles (each one a little prouder, so none share a plane), nail
-    heads; inside, the frame round a dirty pane and a window board."""
+    heads; inside, the frame round a dirty pane and (board) a window board -- left off where
+    furniture stands against the wall under it. max_half caps how far a plank reaches from the
+    window's middle (a sign carrier's wall plate beside the window)."""
     r = rnd(seed)
     S.setdefault("windows", []).append((W, a0, a1, y0, y1))
     sill_lintel(W, a0, a1, y0, y1)
@@ -328,6 +331,8 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         if r.random() < 0.12:
             tilt = r.choice((-1, 1)) * r.uniform(28, 40)  # one hangs off a single nail
         half = (a1 - a0) / 2 + 0.16 + r.uniform(0, 0.08)
+        if max_half is not None:
+            half = min(half, max_half)
         # Plank faces clear (by 7 mm or more) of the frame (3.5 cm), sill (4 / 7.5 cm), lintel (4.5 cm)
         # and keystone (7 cm) fronts they cross, then 14 mm steps: a nail head stays 8 mm short of
         # the next plank's face.
@@ -348,7 +353,8 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "glass_dirty")
         Wi.box("Transom", a0, a1, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, 0.01, 0.035, frame)
         Wi.box("Mullion", (a0 + a1) / 2 - 0.025, (a0 + a1) / 2 + 0.025, y0, y1, 0.01, 0.035, frame)
-        Wi.box("WinBoard", a0 - 0.1, a1 + 0.1, y0 - 0.04, y0, 0.0, 0.12, "city_wood")
+        if board:
+            Wi.box("WinBoard", a0 - 0.1, a1 + 0.1, y0 - 0.04, y0, 0.0, 0.12, "city_wood")
         Wi.decal("PaneGrime", a0 + 0.02, a1 - 0.02, y0 + 0.02, y0 + (y1 - y0) * 0.4, "city_grime", d=0.042)
 
 
@@ -511,6 +517,55 @@ def stairs(axis, l0, l1, s0, s1, y0, y1, mk="city_concrete", nose="steel_dk", ri
             box("Nosing", e0, e1, top - 0.025, top + 0.008, l0 + 0.03, l1 - 0.03, nose, collide=False)
 
 
+# ---------------------------------------------------------------------------- roof / yard clutter
+class clutter:
+    """Groups what is built inside `with clutter("ACUnit"):` into one object, Clutter_<name>_<n>
+    (ruling R23): roof and yard clutter (AC units, vents, chimneys, tanks, rubble heaps) has no
+    collision for now, and each piece stays its own named mesh so simple box collision can be
+    added later in one pass. finish_detail() joins each group apart from the building mesh."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __enter__(self):
+        self.before = set(bpy.data.objects.keys())
+        return self
+
+    def __exit__(self, *exc):
+        S.setdefault("clutter", []).append((self.name, [n for n in bpy.data.objects.keys() if n not in self.before]))
+        return False
+
+
+def _join(objs, name):
+    if len(objs) > 1:
+        win = bpy.context.window_manager.windows[0]
+        area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
+        with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=objs[0],
+                                       selected_editable_objects=objs, selected_objects=objs):
+            bpy.ops.object.join()
+    o = objs[0]
+    o.name = name
+    o.data.name = name
+    for k in ("shell", "base"):
+        if k in o.keys():
+            del o[k]
+    return o
+
+
+def _clutter_groups():
+    """[(Clutter_<name>_<n>, [live objects])] from S["clutter"] (pieces the z-fight pass dropped
+    are skipped)."""
+    out, count = [], {}
+    for (nm, names) in S.get("clutter", []):
+        objs = [bpy.data.objects[n] for n in names if n in bpy.data.objects and bpy.data.objects[n].type == "MESH"
+                and len(bpy.data.objects[n].data.polygons)]
+        if not objs:
+            continue
+        count[nm] = count.get(nm, 0) + 1
+        out.append(("Clutter_%s_%d" % (nm, count[nm]), objs))
+    return out
+
+
 # ---------------------------------------------------------------------------- finish
 def flatten_colors(o):
     """The flat painted colours (bk_* materials, emissives aside) become vertex colours on one
@@ -585,26 +640,33 @@ def finish_detail(name):
                 bpy.data.objects.remove(ob)
         vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
     if left:
-        print("WARNING %s: %d flush face pairs left after the z-fight passes" % (name, left))
+        print("WARNING %s: %d flush face pairs left after the z-fight passes (%s)" % (name, left, ", ".join(log)))
     if globals().get("ZF_DEBUG"):
         return 0  # leave the pieces unjoined for inspection
-    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and len(o.data.polygons)]
     for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and not len(o.data.polygons)]:
         bpy.data.objects.remove(o)
-    win = bpy.context.window_manager.windows[0]
-    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
-    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=vis[0],
-                                   selected_editable_objects=vis, selected_objects=vis):
-        bpy.ops.object.join()
-    o = vis[0]
+    groups = _clutter_groups()
+    in_clutter = {x.name for (_n, objs) in groups for x in objs}
+    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and o.name not in in_clutter]
+    clutter_objs = []
+    for (cn, objs) in groups:
+        c = _join(objs, cn)
+        flatten_colors(c)
+        _box_uvs(c)
+        clutter_objs.append(c)
+    o = _join(vis, "SM_" + name)
     flatten_colors(o)
-    o.name = "SM_" + name
-    o.data.name = "SM_" + name
-    for k in ("shell", "base"):
-        if k in o.keys():
-            del o[k]
     _box_uvs(o)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    win = bpy.context.window_manager.windows[0]
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
+    S["clutter_report"] = []
+    for c in clutter_objs:
+        d = c.dimensions
+        ct = sum(len(p.vertices) - 2 for p in c.data.polygons)
+        tris += ct
+        S["clutter_report"].append((c.name, round(d.x, 2), round(d.z, 2), round(d.y, 2), ct))
+        print("CLUTTER %s %.2f x %.2f x %.2f m (x, y, z), %d tris, centre %s" % (c.name, d.x, d.z, d.y, ct, tuple(round(q, 2) for q in b2g(sum((c.matrix_world @ Vector(b) for b in c.bound_box), Vector()) / 8))))
     blend = ROOT + "assets/source/buildings/%s.blend" % name
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     if os.path.exists(blend + "1"):

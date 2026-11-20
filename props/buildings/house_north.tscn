@@ -2,7 +2,12 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_0xrpt"]
 [ext_resource type="PackedScene" uid="uid://uc23g5uwyftf" path="res://assets/models/buildings/house_north.glb" id="2_1euxd"]
-[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_xhd1m"]
+[ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="3_8kvxw"]
+[ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="4_epq58"]
+[ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="5_rvw34"]
+[ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="6_3mib2"]
+[ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="7_37ht6"]
+[ext_resource type="Script" uid="uid://1fwwa0pjbhml" path="res://props/buildings/flicker_light.gd" id="8_epq58"]
 
 [node name="house_north" type="Node3D" unique_id=737575490]
 script = ExtResource("1_0xrpt")
@@ -11,36 +16,38 @@ sign_style = &"mailbox"
 sign_text = "THE STINKERSONS"
 sign_color = Color(0.41960785, 0.2901961, 0.16470589, 1)
 text_color = Color(0.9529412, 0.9019608, 0.78431374, 1)
+furniture_view_end = 45.0
 
 [node name="Model" parent="." unique_id=1379967059 instance=ExtResource("2_1euxd")]
 
 [node name="Furniture" type="Node3D" parent="." unique_id=2041992240]
 
-[node name="Sofa" type="Node3D" parent="Furniture" unique_id=1923113840]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -3.8)
-script = ExtResource("3_xhd1m")
-size = Vector3(2, 0.9, 0.9)
+[node name="KitchenUnit" parent="Furniture" unique_id=237279150 instance=ExtResource("3_8kvxw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.38, 0.015, -4.32)
 
-[node name="Fridge" type="Node3D" parent="Furniture" unique_id=1391018051]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0, -3)
-script = ExtResource("3_xhd1m")
-size = Vector3(0.8, 1.8, 0.7)
+[node name="FridgeK" parent="Furniture" unique_id=1081758272 instance=ExtResource("4_epq58")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.17, 0.015, -3.05)
 
-[node name="Wardrobe" type="Node3D" parent="Furniture" unique_id=587822840]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 4, -4.3)
-script = ExtResource("3_xhd1m")
-size = Vector3(1.6, 2, 0.6)
+[node name="SofaL" parent="Furniture" unique_id=2074565245 instance=ExtResource("5_rvw34")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.25, 0.015, -3.6)
 
-[node name="Bed" type="Node3D" parent="Furniture" unique_id=183098789]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 4, -3.5)
-script = ExtResource("3_xhd1m")
-size = Vector3(1.6, 0.6, 2)
-solid = false
-color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+[node name="BookcaseL" parent="Furniture" unique_id=1245259793 instance=ExtResource("6_3mib2")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.35, 0.015, -4.38)
 
-[node name="Table" type="Node3D" parent="Furniture" unique_id=1956957061]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3, 0, -3.5)
-script = ExtResource("3_xhd1m")
-size = Vector3(1.2, 0.75, 0.8)
-solid = false
-color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+[node name="WardrobeB" parent="Furniture" unique_id=1202339468 instance=ExtResource("7_37ht6")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2, 4, -4.38)
+
+[node name="Lights" type="Node3D" parent="." unique_id=1486593364]
+
+[node name="PorchLight" type="OmniLight3D" parent="Lights" unique_id=1119215212]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 2.15, -1.4)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 0.8
+omni_range = 3.0
+script = ExtResource("8_epq58")
+
+[node name="LitWindow" type="OmniLight3D" parent="Lights" unique_id=94998406]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 5.7, -3.3)
+light_color = Color(1, 0.7, 0.4, 1)
+light_energy = 0.8
+omni_range = 2.2

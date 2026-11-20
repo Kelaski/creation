@@ -1,5 +1,9 @@
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
-start((4.0, 0.0, 29.0))
+# DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 6) keeps the
+# same collision as invisible -convcolonly bodies and dresses it (house_north_detail.py).
+DETAIL = globals().get("DETAIL", True)
+PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
+start((4.0, 0.0, 29.0), detail=DETAIL)
 T = 0.3
 EAVE = 8.0
 # House x 0..8, z 24..30, two floors; gable roof, ridge along x at z 27 (25 deg).
@@ -110,4 +114,8 @@ empty("Sign", (-2.15, 0.0, 27.3), -90.0)
 empty("Rubble0", (-3.0, 0.15, 31.2))
 empty("Rubble1", (6.6, 4.0, 31.0))
 empty("Rubble2", (6.9, 4.0, 28.4))
-finish("house_north")
+if DETAIL:
+    exec(open(PY + "house_north_detail.py").read())
+    finish_detail("house_north")
+else:
+    finish("house_north")
