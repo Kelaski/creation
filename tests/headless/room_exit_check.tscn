@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/room_exit_check.gd" id="1"]
+
+[node name="RoomExitCheck" type="Node"]
+script = ExtResource("1")
