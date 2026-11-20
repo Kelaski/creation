@@ -64,15 +64,18 @@ const ROOMS: Dictionary = {
 			["ClassA0", 0.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB0", 0.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC0", 0.0, Rect2(4.9, -9.7, 4.8, 6.7)],
 			["Corridor0", 0.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell0", 0.0, Rect2(-9.7, -9.7, 4.0, 9.4)], ["Gym", 0.0, Rect2(0.3, 0.0, 9.4, 9.7)],
 			["ClassA1", 4.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB1", 4.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC1", 4.0, Rect2(4.9, -9.7, 4.8, 6.7)],
-			# Drop-only rooms (Task 3's layout, school.py): flight 2 tops out in a pocket at the south end
+			# Floor 3 walks out (task CC): the stair link, a door gap in WallStair (school.py LINK), opens
+			# flight 2's top pocket into ClassA2 and through its door into the corridor, so floor 3's
+			# corridor, classrooms and stairwell walk out with 0 drops (they were drop-only rooms).
+			# Task 3's layout before it: flight 2 tops out in a pocket at the south end
 			# of the stairwell (x -9.7..-5.7, z < -7.7) walled off from the floor-3 corridor by the stair
-			# hole, flight 3 and WallStair, so floor 3's corridor, classrooms and the stairwell's north
-			# half have no walk out, and the first floor's pocket under that top landing (south of both
-			# flights) has none either. Each leaves by one storey's drop (a stair hole, the collapsed
-			# floor, the gym-roof windows), capped at DROP_STOREY.
+			# hole, flight 3 and WallStair, so floor 3 had no walk out. Still drop-only: the first floor's
+			# pocket under that top landing (south of both flights, walled in by WallStair, flight 2's
+			# wedge and flight 1's stair hole): it leaves by one storey's drop (into the hole),
+			# capped at DROP_STOREY.
 			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -9.7, 4.0, 9.4), DROP_STOREY],
-			["ClassA2", 8.0, Rect2(-5.4, -9.7, 5.0, 6.7), DROP_STOREY], ["ClassB2", 8.0, Rect2(-0.1, -9.7, 4.7, 6.7), DROP_STOREY], ["ClassC2", 8.0, Rect2(4.9, -9.7, 4.8, 6.7), DROP_STOREY],
-			["Corridor2", 8.0, Rect2(-5.7, -2.7, 15.4, 2.4), DROP_STOREY], ["Stairwell2", 8.0, Rect2(-9.7, -9.7, 4.0, 9.4), DROP_STOREY],
+			["ClassA2", 8.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB2", 8.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC2", 8.0, Rect2(4.9, -9.7, 4.8, 6.7)],
+			["Corridor2", 8.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell2", 8.0, Rect2(-9.7, -9.7, 4.0, 9.4)],
 		],
 	},
 	"Library": {

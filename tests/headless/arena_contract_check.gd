@@ -1491,6 +1491,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_bus_stops_face_roads(arena, streets, size_name)
 	_check_board_perches(arena, size_name)
 	_check_carrier_perches(arena, size_name)
+	_check_clutter_perches(arena, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
@@ -2123,6 +2124,101 @@ func _check_carrier_perches(arena: Node, size_name: String) -> void:
 						seen_from = p
 						break
 			_check(seen == INF, "%s: no perch on %s (%d standable points) sees %s within %.0f m (%s)" % [size_name, tag, points.size(), s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen == INF else "clear line from %s, %.1f m" % [seen_from, seen]])
+
+
+## Solid roof and yard clutter (task CC: bodies named *ClutterCol_* under the Buildings) is held to
+## the same perch rule: from a standing eye (PERCH_EYE) over every standable point of its top
+## (rays straight down every CARRIER_PERCH_SAMPLE m: the first hit is the piece, normal.y >=
+## CARRIER_STAND_NORMAL, standing headroom) that stands more than CLUTTER_PERCH_RISE over the surface
+## under it (the roof, ground or floor, the piece itself left out: the carriers' and boards' "more
+## than 1 m up"), no line to a Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over it) on
+## Combat.MASK_WALLS is clear. Each piece with a standable top prints an INFO line: its top over the
+## surface under it and its nearest spawn (horizontal), for the task report. Rubble mounds, the yard
+## can and tire, the trash bags and the roof vents stay under 1 m: no perch.
+const CLUTTER_PERCH_RISE: float = 1.0
+
+
+func _check_clutter_perches(arena: Node, size_name: String) -> void:
+	var spawns: Node = arena.get_node_or_null(^"Spawns")
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if spawns == null or group == null:
+		return
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var pieces: int = 0
+	for n: Node in group.find_children("*ClutterCol_*", "StaticBody3D", true, false):
+		var body: StaticBody3D = n as StaticBody3D
+		var owner_b: Node = body.get_parent()
+		while owner_b != null and not (owner_b is Building):
+			owner_b = owner_b.get_parent()
+		var tag: String = "%s/%s" % [owner_b.name if owner_b != null else "?", body.name]
+		pieces += 1
+		var points: Array[Vector3] = []
+		var rise: float = -INF
+		for p: Vector3 in _body_top_points(body, space):
+			var under: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p - Vector3(0, 40.0, 0), Motor.MASK_FULL, [body.get_rid()]))
+			var r: float = p.y - ((under["position"] as Vector3).y if not under.is_empty() else -INF)
+			rise = maxf(rise, r)
+			if r >= CLUTTER_PERCH_RISE:
+				points.append(p)
+		if points.is_empty():
+			continue
+		var nearest: float = INF
+		var nearest_name: String = ""
+		for s: Node in spawns.get_children():
+			if s is Marker3D:
+				var sp: Vector3 = (s as Marker3D).global_position
+				for p: Vector3 in points:
+					var d: float = Vector2(p.x - sp.x, p.z - sp.z).length()
+					if d < nearest:
+						nearest = d
+						nearest_name = s.name
+		var top: float = -INF
+		for p: Vector3 in points:
+			top = maxf(top, p.y)
+		print("INFO %s: clutter top %s stands %.2f m over the surface under it (top y %.2f), %d standable points, nearest spawn %s at %.1f m" % [size_name, tag, rise, top - 0.02, points.size(), nearest_name, nearest])
+		for s: Node in spawns.get_children():
+			if not (s is Marker3D):
+				continue
+			var sp: Vector3 = (s as Marker3D).global_position
+			var seen_from: Vector3 = Vector3.INF
+			for p: Vector3 in points:
+				if Vector2(p.x - sp.x, p.z - sp.z).length() > PERCH_SPAWN_RADIUS:
+					continue
+				for h: float in [0.9, 1.6]:
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, PERCH_EYE, 0), sp + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
+						seen_from = p
+						break
+				if seen_from != Vector3.INF:
+					break
+			_check(seen_from == Vector3.INF, "%s: no perch on clutter %s sees %s within %.0f m (%s)" % [size_name, tag, s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen_from == Vector3.INF else "clear line from %s" % seen_from])
+	if size_name == "small":
+		_check(pieces >= 40, "%s: solid clutter pieces found under Buildings (%d)" % [size_name, pieces])
+
+
+## Standable points on one body's top (see _check_clutter_perches).
+func _body_top_points(body: CollisionObject3D, space: PhysicsDirectSpaceState3D) -> Array[Vector3]:
+	var box: AABB = AABB()
+	var first: bool = true
+	for c: Node in body.find_children("*", "CollisionShape3D", false, false):
+		var cs: CollisionShape3D = c as CollisionShape3D
+		var bb: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	var out: Array[Vector3] = []
+	if first:
+		return out
+	var x: float = box.position.x + CARRIER_PERCH_SAMPLE * 0.5
+	while x <= box.end.x:
+		var z: float = box.position.z + CARRIER_PERCH_SAMPLE * 0.5
+		while z <= box.end.z:
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, box.end.y + 1.0, z), Vector3(x, box.position.y - 0.1, z), Motor.MASK_FULL))
+			if not hit.is_empty() and hit["collider"] == body and (hit["normal"] as Vector3).y >= CARRIER_STAND_NORMAL:
+				var p: Vector3 = (hit["position"] as Vector3) + Vector3(0, 0.02, 0)
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, 1.8, 0), Combat.MASK_WALLS)).is_empty():
+					out.append(p)
+			z += CARRIER_PERCH_SAMPLE
+		x += CARRIER_PERCH_SAMPLE
+	return out
 
 
 ## Standable points on a carrier's collision: see _check_carrier_perches.

@@ -50,7 +50,100 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await _sign_carriers()
 	await _proud_frames()
+	await _clutter_bodies()
 	_finish()
+
+
+## Solid clutter (task CC): every roster building's roof and yard pieces that are 0.5 m or more in
+## their largest dimension, or that a player expects to block, carry one convex collision body
+## each, named ClutterCol_<piece>_<n> (L_WALL) or FloorClutterCol_<piece>_<n> (a rubble mound's
+## walkable top, L_FLOOR), mask 0, flagged no_wallrun by the street props' size rule (under
+## WALLRUN_MIN_HEIGHT tall or under WALLRUN_MIN_WIDTH wide). The set per building is exactly
+## CLUTTER_BODIES: a piece that loses or gains collision fails.
+const BUILDING_IMPORT: String = "res://assets/models/buildings/building_post_import.gd"
+const WALLRUN_MIN_HEIGHT: float = 3.0
+const WALLRUN_MIN_WIDTH: float = 2.0
+const CLUTTER_BODIES: Dictionary[String, Array] = {
+	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_WindowAC_3", "ClutterCol_Chimney_1",
+		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1", "ClutterCol_WaterTank_1",
+		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4",
+		"FloorClutterCol_Rubble_5"],
+	"library": ["ClutterCol_Urn_1", "ClutterCol_Urn_2", "ClutterCol_RoofAC_1", "FloorClutterCol_Rubble_1"],
+	"arcade": ["ClutterCol_TrashBags_1", "ClutterCol_WallAC_1", "ClutterCol_WallAC_2", "ClutterCol_RoofAC_1",
+		"ClutterCol_RoofDuct_1", "ClutterCol_RoofVent_1", "ClutterCol_RoofVent_2", "ClutterCol_RoofVent_3",
+		"FloorClutterCol_Rubble_1"],
+	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "ClutterCol_RoofAC_1", "ClutterCol_RoofDish_1"],
+	"house_north": ["ClutterCol_Chimney_1", "ClutterCol_VentStack_1", "ClutterCol_Antenna_1", "ClutterCol_YardTire_1",
+		"ClutterCol_YardCan_1", "FloorClutterCol_Rubble_1"],
+	"bungalow": ["ClutterCol_Chimney_1", "ClutterCol_RoofDish_1", "ClutterCol_VentStack_1", "FloorClutterCol_RubbleYard_1",
+		"FloorClutterCol_Rubble_1", "ClutterCol_HoseReel_1"],
+}
+
+
+func _clutter_bodies() -> void:
+	var total: int = 0
+	for nm: String in CLUTTER_BODIES:
+		var b: Building = (load("res://props/buildings/%s.tscn" % nm) as PackedScene).instantiate() as Building
+		add_child(b)
+		await get_tree().physics_frame
+		var found: Dictionary[String, StaticBody3D] = {}
+		for n: Node in b.find_children("*ClutterCol_*", "StaticBody3D", true, false):
+			found[String(n.name)] = n as StaticBody3D
+		var want: Array = CLUTTER_BODIES[nm]
+		var missing: Array[String] = []
+		for w: Variant in want:
+			if not found.has(String(w)):
+				missing.append(String(w))
+		var extra: Array[String] = []
+		for f: String in found:
+			if not want.has(f):
+				extra.append(f)
+		_check(missing.is_empty() and extra.is_empty(), "%s: its solid clutter bodies are exactly the %d listed (missing %s, unlisted %s)" % [nm, want.size(), missing, extra])
+		for f: String in found:
+			var body: StaticBody3D = found[f]
+			var layer: int = Motor.L_FLOOR if f.begins_with("Floor") else Motor.L_WALL
+			var box: AABB = _bodies_aabb(body)
+			var shapes: Array[Node] = body.find_children("*", "CollisionShape3D", false, false)
+			var convex: bool = shapes.size() == 1 and (shapes[0] as CollisionShape3D).shape is ConvexPolygonShape3D
+			var expect_nwr: bool = box.size.y < WALLRUN_MIN_HEIGHT or maxf(box.size.x, box.size.z) < WALLRUN_MIN_WIDTH
+			_check(convex and body.collision_layer == layer and body.collision_mask == 0 and body.has_meta(NO_WALLRUN_META) == expect_nwr,
+				"%s: %s is one convex shape on layer %d, mask 0, no_wallrun == %s (layer %d, mask %d, no_wallrun %s, %.2f x %.2f x %.2f m)" % [nm, f, layer, expect_nwr, body.collision_layer, body.collision_mask, body.has_meta(NO_WALLRUN_META), box.size.x, box.size.y, box.size.z])
+			total += 1
+		b.queue_free()
+		await get_tree().physics_frame
+	_check(total >= 40, "solid clutter bodies checked on the six roster buildings (%d)" % total)
+	# Every piece above is short or narrow, so the importer's rule is also checked both ways, and
+	# the building's own walls and floors must keep wall runs (the rule is for clutter only).
+	var imp: Script = load(BUILDING_IMPORT) as Script
+	for c: Array in [[Vector3(0.7, 8.3, 1.5), true], [Vector3(2.5, 3.2, 0.6), false], [Vector3(1.9, 4.0, 1.9), true], [Vector3(3.0, 2.99, 3.0), true], [Vector3(0.5, 3.0, 2.0), false]]:
+		var got: bool = imp.call("needs_no_wallrun", AABB(Vector3.ZERO, c[0] as Vector3))
+		_check(got == bool(c[1]), "building_post_import no_wallrun rule: %s -> %s (got %s)" % [c[0], c[1], got])
+	var school: Building = (load("res://props/buildings/school.tscn") as PackedScene).instantiate() as Building
+	add_child(school)
+	await get_tree().physics_frame
+	var flagged: Array[String] = []
+	for n: Node in school.find_children("*", "StaticBody3D", true, false):
+		# The glb's own bodies (owned by the imported scene), not the furniture kit or the sign.
+		var from_glb: bool = n.owner != null and n.owner.scene_file_path == "res://assets/models/buildings/school.glb"
+		if from_glb and not String(n.name).contains("ClutterCol_") and n.has_meta(NO_WALLRUN_META):
+			flagged.append(String(n.name))
+	_check(flagged.is_empty(), "school: no building wall or floor body is flagged no_wallrun (%s)" % [flagged])
+	school.queue_free()
+	await get_tree().physics_frame
+
+
+## A body's collision shapes' bounds in its parent's space (building_post_import's rule).
+func _bodies_aabb(body: StaticBody3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	for c: Node in body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		if cs == null or cs.shape == null:
+			continue
+		var bb: AABB = body.transform * cs.transform * cs.shape.get_debug_mesh().get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
 
 
 func _finish() -> void:

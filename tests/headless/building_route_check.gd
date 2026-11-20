@@ -6,7 +6,10 @@ extends MoveTestBase
 ## needs it (never on a timer). Every walk runs from each START_OFFSETS start (the nominal one and
 ## +-0.2 m in X and Z). Run on every roster building of the real small arena, on the test block
 ## (and turned copies), plus a sabotaged copy (its upper floor removed) whose walk must fail from
-## every start.
+## every start. Task CC adds the school's floor-3 stair link walk (floor 2 up flight 2, through the
+## door gap in WallStair and ClassA2, into the floor-3 corridor and back down) and the solid
+## clutter walks (a player walking at the school's water tank, the arcade's roof AC and the north
+## house's chimney is stopped in front of each).
 ##   tests/tools/run_headless.sh building_route_check
 
 ## Physics frames per second while walking: every walk from five starts is a lot of ticks. A tick
@@ -155,8 +158,105 @@ func _walk_small_arena() -> void:
 			var inside: bool = _in_parts(Vector2(_p.global_position.x, _p.global_position.z), house.footprint_parts())
 			_check(r == "" and on_floor2 and inside, "small arena HouseNorth from start %s: the garage rubble ramp walks from the street through the floor-2 window onto floor 2 (%s; player at %s, on floor %s, inside %s)" % [off, r, _p.global_position, _p.is_on_floor(), inside])
 		_check_rubble_perches(arena, house)
+	await _walk_school_floor3(arena)
+	await _check_clutter_blocks(arena)
 	arena.queue_free()
 	await get_tree().physics_frame
+
+
+## The school's floor-3 stair link (task CC): flight 2 tops out in the stairwell's south pocket,
+## and a door gap in WallStair opens it into ClassA2, whose corridor door leads on. A player walks
+## from floor 2 (the foot of flight 2, Stair3) up the flight, through the gap and the classroom, to
+## the floor-3 corridor, and back down the same way to floor 2. Points in the arena's own frame
+## (school.py world coordinates).
+const FLOOR3_UP: Array[Vector3] = [
+	Vector3(2.3, 8.0, 1.6), Vector3(3.0, 8.0, 1.15), Vector3(4.4, 8.0, 1.15), Vector3(6.1, 8.0, 6.2), Vector3(6.1, 8.0, 8.5),
+]
+const FLOOR3_DOWN: Array[Vector3] = [
+	Vector3(6.1, 8.0, 6.2), Vector3(4.4, 8.0, 1.15), Vector3(3.0, 8.0, 1.15), Vector3(2.3, 8.0, 1.6), Vector3(2.3, 4.0, 8.8),
+]
+## The floor-3 corridor (x, z, in the arena frame) and floor 3's height.
+const FLOOR3_CORRIDOR: Rect2 = Rect2(3.3, 7.3, 15.4, 2.4)
+const FLOOR3_Y: float = 8.0
+const FLOOR2_Y: float = 4.0
+
+
+func _walk_school_floor3(arena: Node3D) -> void:
+	var school: Building = arena.get_node_or_null(^"Buildings/School") as Building
+	_check(school != null, "small arena has Buildings/School")
+	if school == null:
+		return
+	var foot: Node3D = school.find_child("Stair3", true, false) as Node3D
+	for off: Vector3 in START_OFFSETS:
+		await _place(foot.global_position + off + Vector3(0.0, 0.05, 0.0))
+		var up: Array[Vector3] = []
+		for p: Vector3 in FLOOR3_UP:
+			up.append(arena.to_global(p))
+		var r: String = await walk_legs(up, up.size(), "Floor3Up")
+		var here: Vector3 = arena.to_local(_p.global_position)
+		var in_corridor: bool = FLOOR3_CORRIDOR.has_point(Vector2(here.x, here.z)) and absf(here.y - FLOOR3_Y) <= 0.2
+		_check(r == "" and in_corridor, "small arena School from start %s: walks from floor 2 up flight 2, through the stair link and ClassA2 into the floor-3 corridor (%s; at %s)" % [off, r, here])
+		var down: Array[Vector3] = []
+		for p: Vector3 in FLOOR3_DOWN:
+			down.append(arena.to_global(p))
+		var r2: String = await walk_legs(down, down.size(), "Floor3Down")
+		for t: int in int(SETTLE_SECONDS / DT):
+			_set_input(Vector2.ZERO, 0.0, false, false)
+			await _step()
+		var back: Vector3 = arena.to_local(_p.global_position)
+		_check(r2 == "" and absf(back.y - FLOOR2_Y) <= 0.2, "small arena School from start %s: walks back from the floor-3 corridor down to floor 2 (%s; at %s)" % [off, r2, back])
+
+
+## Solid clutter (task CC): a player walking straight at a roof piece is stopped in front of it.
+## Each case: building, start and piece centre (arena frame; the start's y is found by a ray down),
+## walk direction, and the piece's half depth along it. Stopped = the player's furthest progress
+## past the centre along the walk stays short of the near face (-half_depth) over CLUTTER_WALK s.
+const CLUTTER_WALK: float = 3.0
+const CLUTTER_CASES: Array[Array] = [
+	["School water tank (gym roof)", Vector3(14.6, 0.0, 11.3), Vector3(17.9, 0.0, 11.3), Vector3(1, 0, 0), 0.62],
+	["Arcade roof AC", Vector3(24.0, 0.0, 7.6), Vector3(24.0, 0.0, 11.0), Vector3(0, 0, 1), 0.6],
+	["HouseNorth chimney (pitched roof)", Vector3(6.6, 0.0, 29.0), Vector3(4.0, 0.0, 29.0), Vector3(-1, 0, 0), 0.48],
+]
+
+
+func _check_clutter_blocks(arena: Node3D) -> void:
+	# The negative first: with the clutter bodies' collision off (as before task CC), each walk
+	# must go through the piece; then with it on, each must be stopped.
+	var bodies: Array[Node] = arena.find_children("*ClutterCol_*", "StaticBody3D", true, false)
+	var layers: Array[int] = []
+	for n: Node in bodies:
+		layers.append((n as StaticBody3D).collision_layer)
+		(n as StaticBody3D).collision_layer = 0
+	await get_tree().physics_frame
+	await _walk_clutter_cases(arena, false)
+	for i: int in bodies.size():
+		(bodies[i] as StaticBody3D).collision_layer = layers[i]
+	await get_tree().physics_frame
+	await _walk_clutter_cases(arena, true)
+
+
+func _walk_clutter_cases(arena: Node3D, solid: bool) -> void:
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	for c: Array in CLUTTER_CASES:
+		var start: Vector3 = arena.to_global(c[1] as Vector3)
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start + Vector3(0, 30.0, 0), start - Vector3(0, 1.0, 0), Motor.MASK_FULL))
+		_check(not hit.is_empty(), "%s: the start has a roof under it" % c[0])
+		if hit.is_empty():
+			continue
+		await _place((hit["position"] as Vector3) + Vector3(0, 0.05, 0))
+		var centre: Vector3 = arena.to_global(c[2] as Vector3)
+		var dir: Vector3 = c[3] as Vector3
+		var yaw: float = atan2(-dir.x, -dir.z)
+		var best: float = -INF
+		for t: int in int(CLUTTER_WALK / DT):
+			_set_input(Vector2(0, -1), yaw)
+			await _step()
+			best = maxf(best, (_p.global_position - centre).dot(dir))
+		var half: float = float(c[4])
+		if solid:
+			_check(best < -half, "%s: walking into it stops the player (furthest %.2f m past its centre, near face at -%.2f)" % [c[0], best, half])
+		else:
+			_check(best > -half + 0.3, "%s, its collision off (the negative): the player walks into it (furthest %.2f m past its centre, near face at -%.2f)" % [c[0], best, half])
 
 
 ## The garage's walkable rubble (bodies named FloorRubble*) is a new perch: from a standing eye
