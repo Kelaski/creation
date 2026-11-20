@@ -1,11 +1,18 @@
 extends Node
 ## The Building contract on the test block: collision layers by name prefix, stair route, roof
 ## exit, footprint, roof height, sign label, and the open vs boarded window; then every building
-## scene's sign carrier (_sign_carriers).
+## scene's sign carrier (_sign_carriers); then the frame check on every detailed building of the
+## small arena (_proud_frames: no frame, sill, lintel or architrave sunk into its wall).
 ##   tests/tools/run_headless.sh building_contract_check
 
 const BLOCK_SCENE: String = "res://props/buildings/test_block.tscn"
 const TOL: float = 0.1
+const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
+const PROUD_DIR: String = "res://assets/source/buildings/proud/"
+const PROUD_MIN: float = 0.01  ## a frame, sill, lintel or architrave front stands at least this proud
+const PROUD_STEP: float = 0.05  ## ray spacing over each recorded front
+const PROUD_INSET: float = 0.012  ## rays kept this far inside the front's edges
+const PROUD_RAY_FROM: float = 0.4  ## rays start this far out from the wall face
 
 var _failed: int = 0
 
@@ -42,6 +49,7 @@ func _ready() -> void:
 	b.queue_free()
 	await get_tree().physics_frame
 	await _sign_carriers()
+	await _proud_frames()
 	_finish()
 
 
@@ -200,6 +208,97 @@ func _sign_carriers() -> void:
 		_sign_carrier(b, scene_name)
 		b.queue_free()
 		await get_tree().physics_frame
+
+
+## Frame check (Task 6 fix round 1): on every detailed building in the small arena (its .glb has an
+## SM_<name> mesh), each window frame, sill, lintel and door architrave front the generator
+## recorded (assets/source/buildings/proud/<name>.json) must still stand PROUD_MIN proud of its
+## wall face: a grid of rays shot straight at it must all stop that far out (on the piece, or on
+## something prouder in front of it). A piece the z-fight pass sank into the wall fails here.
+func _proud_frames() -> void:
+	var arena: Node = (load(SMALL_ARENA) as PackedScene).instantiate()
+	var names: Array[String] = []
+	for n: Node in arena.find_children("*", "Building", true, false):
+		var nm: String = n.scene_file_path.get_file().get_basename()
+		if nm != "" and not names.has(nm):
+			names.append(nm)
+	arena.free()
+	var detailed: int = 0
+	for nm: String in names:
+		var b: Building = (load("res://props/buildings/%s.tscn" % nm) as PackedScene).instantiate() as Building
+		add_child(b)
+		await get_tree().physics_frame
+		var sm: MeshInstance3D = b.find_child("SM_" + nm, true, false) as MeshInstance3D
+		if sm != null:
+			detailed += 1
+			_proud_building(b, nm, sm)
+		b.queue_free()
+		await get_tree().physics_frame
+	_check(detailed >= 6, "frame check ran on %d detailed buildings of the small arena (%s)" % [detailed, ", ".join(names)])
+
+
+func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
+	var path: String = PROUD_DIR + nm + ".json"
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_check(data is Dictionary, "%s: %s reads" % [nm, path])
+	if not data is Dictionary:
+		return
+	var faces: Array = (data as Dictionary).get("faces", []) as Array
+	var o: Array = (data as Dictionary).get("origin", [0.0, 0.0, 0.0]) as Array
+	var origin: Vector3 = Vector3(float(o[0]), float(o[1]), float(o[2]))
+	_check(faces.size() > 0, "%s: frame records present (%d)" % [nm, faces.size()])
+	# Every mesh of the building's model (SM_<name> and its Clutter_* pieces), in world space.
+	var glb: Node3D = sm.get_parent() as Node3D
+	var tris: PackedVector3Array = PackedVector3Array()
+	for n: Node in glb.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var xf: Transform3D = mi.global_transform
+		for v: Vector3 in mi.mesh.get_faces():
+			tris.append(xf * v)
+	var tm: TriangleMesh = TriangleMesh.new()
+	if not tm.create_from_faces(tris):
+		_check(false, "%s: triangle mesh builds" % nm)
+		return
+	var to_world: Transform3D = glb.global_transform
+	var bad: int = 0
+	var samples: int = 0
+	var worst: float = INF
+	var worst_what: String = ""
+	for e: Variant in faces:
+		var r: Array = e as Array
+		var kind: String = String(r[0])
+		var axis: String = String(r[1])
+		var plane: float = float(r[2])
+		var out: float = float(r[3])
+		var a0: float = float(r[4])
+		var a1: float = float(r[5])
+		var y0: float = float(r[6])
+		var y1: float = float(r[7])
+		var na: int = maxi(2, ceili((a1 - a0) / PROUD_STEP))
+		var ny: int = maxi(2, ceili((y1 - y0) / PROUD_STEP))
+		var nrm: Vector3 = (Vector3(0.0, 0.0, out) if axis == "x" else Vector3(out, 0.0, 0.0))
+		var dir: Vector3 = to_world.basis * -nrm
+		var low: float = INF
+		for i: int in na:
+			for j: int in ny:
+				var a: float = lerpf(a0 + PROUD_INSET, a1 - PROUD_INSET, float(i) / float(na - 1))
+				var y: float = lerpf(y0 + PROUD_INSET, y1 - PROUD_INSET, float(j) / float(ny - 1))
+				var p: Vector3 = (Vector3(a, y, plane) if axis == "x" else Vector3(plane, y, a)) - origin
+				var start: Vector3 = to_world * (p + nrm * PROUD_RAY_FROM)
+				var hit: Dictionary = tm.intersect_ray(start, dir)
+				samples += 1
+				var depth: float = -1.0
+				if not hit.is_empty():
+					depth = (to_world.affine_inverse() * (hit["position"] as Vector3) - p).dot(nrm)
+				low = minf(low, depth)
+				if depth < PROUD_MIN:
+					bad += 1
+		if low < worst:
+			worst = low
+			worst_what = "%s %s %.2f..%.2f y %.2f..%.2f on %s = %.2f" % [kind, "x" if axis == "x" else "z", a0, a1, y0, y1, "z" if axis == "x" else "x", plane]
+	_check(bad == 0, "%s: every frame, sill, lintel and architrave stands %.0f cm proud of its wall (%d records, %d rays, %d short; lowest %.3f m: %s)" % [nm, PROUD_MIN * 100.0, faces.size(), samples, bad, worst, worst_what])
 
 
 func _sign_carrier(b: Building, scene_name: String) -> void:

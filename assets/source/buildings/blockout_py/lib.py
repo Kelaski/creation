@@ -28,6 +28,9 @@ def start(origin, detail=False):
     S["count"] = {}
     S["mats"] = {}
     S["coll"] = bpy.context.scene.collection
+    S["zf_moves"] = {}  # zf_resolve: (piece, direction) -> net push in metres, over the build
+    S["zf_hist"] = []
+    S["zf_pairs"] = {}
 
 
 def mat(key):
@@ -333,6 +336,15 @@ ZF_PLANE = 0.006  # a hair over the Godot check's 5 mm, so a 5 mm offset gets pu
 ZF_AREA = 0.0001
 ZF_PUSH = 0.01
 ZF_THIN = 0.03
+# ZF_UNGUARDED = True (a global set before running a generator) brings back the pre-fix pass: no
+# landing look-ahead, and the three guards (chase, net move, pairs left) only warn. Only to
+# reproduce a failure (the RED for building_contract_check's frame check), never to ship.
+ZF_PAIR_MAX = 3  # pushes between the same two pieces over a build before it counts as a chase
+ZF_MAX_MOVE = 0.025  # net push per piece face (or whole thin piece) over a whole build
+
+
+class ZFError(RuntimeError):
+    """The z-fight cleanup could not finish cleanly; the generator must not export."""
 
 
 def _zf_visible(ob):
@@ -452,6 +464,36 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
             k = (round(n.x * 4), round(n.y * 4), round(n.z * 4), _m.floor(d / ZF_PLANE))
             buckets.setdefault(k, []).append(i)
         thin_cache = {}
+        piece_faces = {}
+        for i, f in enumerate(faces):
+            piece_faces.setdefault(f[6], []).append(i)
+
+        def lands_clean(tgt, sgn, k):
+            """Would shifting tgt's whole piece k pushes along sgn * normal leave every one of its
+            faces off every other piece's same-facing plane? (Without this look-ahead a piece
+            pushed off one partner lands its far face on the next one's, and the two then push
+            each other in turn: a chase.)"""
+            sh = tgt[1] * (sgn * ZF_PUSH * k)
+            for gi in piece_faces[tgt[6]]:
+                g = faces[gi]
+                c2 = g[5] + sh
+                d2 = g[1].dot(c2)
+                nk = (round(g[1].x * 4), round(g[1].y * 4), round(g[1].z * 4))
+                ax = max(range(3), key=lambda q: abs(g[1][q]))
+                u, w = [q for q in range(3) if q != ax]
+                pg = None
+                for off in (-1, 0, 1):
+                    for hi in buckets.get(nk + (_m.floor(d2 / ZF_PLANE) + off,), []):
+                        h = faces[hi]
+                        if h[6] == tgt[6] or (joined and h[8] == g[8]) or g[1].dot(h[1]) < cos_max:
+                            continue
+                        if abs(h[2] - d2) >= ZF_PLANE or abs(h[1].dot(c2) - h[2]) >= ZF_PLANE:
+                            continue
+                        if pg is None:
+                            pg = [((p + sh)[u], (p + sh)[w]) for p in g[3]]
+                        if _zf_overlap(pg, [(p[u], p[w]) for p in h[3]]) / max(abs(g[1][ax]), 1e-6) > ZF_AREA:
+                            return False
+            return True
 
         def thin(f):
             key = (f[6], round(f[1].x, 3), round(f[1].y, 3), round(f[1].z, 3))
@@ -464,6 +506,7 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
             return not thin(f) or all((f[1] * sgn).dot(m) > 0.99 for m in moved.get(f[6], []))
 
         actions = {}
+        other_of = {}  # action key -> the face it was pushed away from (for the history)
         # A flush pair's partner holds still this pass: otherwise both faces of a pair (each the
         # smaller face of some other pair) sink the same way together and stay flush forever.
         held_faces, held_pieces, moving_pieces = set(), set(), set()
@@ -504,7 +547,11 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
                     if (key in held_faces or okey in actions or (thin(tgt) and tgt[6] in held_pieces)
                             or (thin(other) and other[6] in moving_pieces)):
                         continue
-                    actions[key] = (tgt, sgn, thin(tgt))
+                    steps = 1
+                    if thin(tgt) and not globals().get("ZF_UNGUARDED"):
+                        steps = next((k for k in (1, 2) if lands_clean(tgt, sgn, k)), 1)
+                    actions[key] = (tgt, sgn, thin(tgt), steps)
+                    other_of[key] = other
                     held_faces.add(okey)
                     held_pieces.add(other[6])
                     if thin(tgt):
@@ -512,7 +559,7 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
         if not actions:
             break
         shifted = set()
-        for key, (f, sgn, is_thin) in actions.items():
+        for key, (f, sgn, is_thin, steps) in actions.items():
             ob, n, d, vids = f[0], f[1], f[2], f[7]
             mw = ob.matrix_world
             inv = mw.inverted()
@@ -523,12 +570,33 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
                 shifted.add(f[6])
                 moved.setdefault(f[6], []).append(n * sgn)
                 for i in vids:
-                    vs[i].co = inv @ (mw @ vs[i].co + n * (sgn * ZF_PUSH))
+                    vs[i].co = inv @ (mw @ vs[i].co + n * (sgn * ZF_PUSH * steps))
             else:
                 for i in vids:
                     p = mw @ vs[i].co
                     if abs(n.dot(p) - d) < 1e-4:
                         vs[i].co = inv @ (p + n * (sgn * ZF_PUSH))
+            # Net movement per piece face (solid) or per piece (thin), along the world axis the
+            # face normal is closest to: a piece pushed again and again is sinking, not separating.
+            ax = max(range(3), key=lambda q: abs(n[q]))
+            mk = (f[6], "whole" if is_thin else "face%+d" % (ax + 1 if n[ax] > 0 else -(ax + 1)), ax)
+            zm = S.setdefault("zf_moves", {})
+            zm[mk] = zm.get(mk, 0.0) + sgn * ZF_PUSH * steps * (1.0 if n[ax] > 0 else -1.0)
+            # A pair pushed apart is solved by one push. Pushed again and again, the two pieces are
+            # chasing each other (each push leaves the mover's far face on the partner's plane):
+            # the ratchet that once marched an arcade window's planks, frame and sill into the wall.
+            pk2 = tuple(sorted((f[6], other_of[key][6])))
+            zp = S.setdefault("zf_pairs", {})
+            zp[pk2] = zp.get(pk2, 0) + 1
+            if zp[pk2] > ZF_PAIR_MAX and not globals().get("ZF_UNGUARDED"):
+                raise ZFError("zf_resolve: %s#%s and %s#%s pushed apart %d times: they chase each other "
+                              "(a piece's far face lands on its partner's plane); re-space them in the generator"
+                              % (pk2[0][0], pk2[0][1], pk2[1][0], pk2[1][1], zp[pk2]))
+            S.setdefault("zf_hist", []).append((ob.name, f[6][1], mk[1], round(zm[mk], 3), round(d, 4), fkey(other_of[key])))
+            if abs(zm[mk]) > ZF_MAX_MOVE + 1e-6 and not globals().get("ZF_UNGUARDED"):
+                raise ZFError("zf_resolve: %s#%s %s moved %.3f m net along Blender %s (cap %.3f m): its "
+                              "partners keep pushing it; space the pieces apart in the generator"
+                              % (ob.name, f[6][1], mk[1], zm[mk], "xyz"[ax], ZF_MAX_MOVE))
             ob.data.update()
             total += 1
             if log is not None:
