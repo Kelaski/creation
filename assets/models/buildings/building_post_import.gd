@@ -3,8 +3,9 @@ extends EditorScenePostImport
 ## Buildings: the importer-generated StaticBody3Ds (from the -col / -convcol meshes) get a layer by
 ## name prefix -- Floor* / Roof* = Motor.L_FLOOR, Ground* = Motor.L_SOLID, anything else = Motor.L_WALL
 ## -- and collide with nothing (mask 0). Solid roof and yard clutter bodies (ClutterCol_* /
-## FloorClutterCol_*, task CC) also get the street props' no_wallrun size rule. Blender empties (Stair0..N, RoofAccess, Sign) come in as
-## plain Node3Ds and become Marker3Ds with the same name and transform. The detailed models' city_*
+## FloorClutterCol_*, task CC) also get the street props' no_wallrun size rule. Blender empties
+## (Stair0..N, RoofAccess, Sign) come in as plain Node3Ds and become Marker3Ds with the same name
+## and transform. The detailed models' city_*
 ## materials (Blender placeholders) are swapped for the shared res://assets/materials/city/*.tres,
 ## named the way the furniture kit's import names them (InteriorImport.city_key).
 

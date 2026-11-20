@@ -1492,6 +1492,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_board_perches(arena, size_name)
 	_check_carrier_perches(arena, size_name)
 	_check_clutter_perches(arena, size_name)
+	_check_ground_clutter_clear(arena, streets, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
 
@@ -2129,13 +2130,17 @@ func _check_carrier_perches(arena: Node, size_name: String) -> void:
 ## Solid roof and yard clutter (task CC: bodies named *ClutterCol_* under the Buildings) is held to
 ## the same perch rule: from a standing eye (PERCH_EYE) over every standable point of its top
 ## (rays straight down every CARRIER_PERCH_SAMPLE m: the first hit is the piece, normal.y >=
-## CARRIER_STAND_NORMAL, standing headroom) that stands more than CLUTTER_PERCH_RISE over the surface
-## under it (the roof, ground or floor, the piece itself left out: the carriers' and boards' "more
-## than 1 m up"), no line to a Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over it) on
-## Combat.MASK_WALLS is clear. Each piece with a standable top prints an INFO line: its top over the
-## surface under it and its nearest spawn (horizontal), for the task report. Rubble mounds, the yard
-## can and tire, the trash bags and the roof vents stay under 1 m: no perch.
-const CLUTTER_PERCH_RISE: float = 1.0
+## CARRIER_STAND_NORMAL, standing headroom) that stands CLUTTER_PERCH_RISE or more over the piece's
+## own base (the bottom of its collision: the surface a player steps up from, as carriers and boards
+## measure from their own base), no line to a Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and
+## 1.6 m over it) on Combat.MASK_WALLS is clear. Every such piece prints an INFO line (its top over
+## its base, over the ground, and its nearest spawn), and the count of pieces tested per building
+## must equal CLUTTER_PERCH_PIECES: a piece that drifts under the rise (or loses its standable top)
+## fails loudly instead of leaving the check.
+const CLUTTER_PERCH_RISE: float = 0.4
+const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
+	"School": 7, "Arcade": 7, "HouseNorth": 3, "CornerStore": 1, "Library": 1, "Bungalow": 3,
+}
 
 
 func _check_clutter_perches(arena: Node, size_name: String) -> void:
@@ -2145,6 +2150,7 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 		return
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var pieces: int = 0
+	var tested: Dictionary[String, int] = {}
 	for n: Node in group.find_children("*ClutterCol_*", "StaticBody3D", true, false):
 		var body: StaticBody3D = n as StaticBody3D
 		var owner_b: Node = body.get_parent()
@@ -2152,16 +2158,19 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 			owner_b = owner_b.get_parent()
 		var tag: String = "%s/%s" % [owner_b.name if owner_b != null else "?", body.name]
 		pieces += 1
+		var base: float = _body_bottom(body)
 		var points: Array[Vector3] = []
 		var rise: float = -INF
 		for p: Vector3 in _body_top_points(body, space):
-			var under: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p - Vector3(0, 40.0, 0), Motor.MASK_FULL, [body.get_rid()]))
-			var r: float = p.y - ((under["position"] as Vector3).y if not under.is_empty() else -INF)
+			var r: float = p.y - 0.02 - base
 			rise = maxf(rise, r)
 			if r >= CLUTTER_PERCH_RISE:
 				points.append(p)
 		if points.is_empty():
 			continue
+		var bname: String = String(owner_b.name) if owner_b != null else "?"
+		tested[bname] = int(tested.get(bname, 0)) + 1
+		var ground: float = (owner_b as Node3D).global_position.y if owner_b != null else 0.0
 		var nearest: float = INF
 		var nearest_name: String = ""
 		for s: Node in spawns.get_children():
@@ -2175,7 +2184,7 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 		var top: float = -INF
 		for p: Vector3 in points:
 			top = maxf(top, p.y)
-		print("INFO %s: clutter top %s stands %.2f m over the surface under it (top y %.2f), %d standable points, nearest spawn %s at %.1f m" % [size_name, tag, rise, top - 0.02, points.size(), nearest_name, nearest])
+		print("INFO %s: clutter top %s stands %.2f m over its base (base y %.2f, top y %.2f, %.2f m over the ground), %d standable points, nearest spawn %s at %.1f m" % [size_name, tag, rise, base, top - 0.02, top - 0.02 - ground, points.size(), nearest_name, nearest])
 		for s: Node in spawns.get_children():
 			if not (s is Marker3D):
 				continue
@@ -2193,6 +2202,88 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 			_check(seen_from == Vector3.INF, "%s: no perch on clutter %s sees %s within %.0f m (%s)" % [size_name, tag, s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen_from == Vector3.INF else "clear line from %s" % seen_from])
 	if size_name == "small":
 		_check(pieces >= 40, "%s: solid clutter pieces found under Buildings (%d)" % [size_name, pieces])
+		var names: Array[String] = []
+		for k: String in CLUTTER_PERCH_PIECES:
+			names.append(k)
+		for k: String in tested:
+			if not names.has(k):
+				names.append(k)
+		for k: String in names:
+			var want: int = int(CLUTTER_PERCH_PIECES.get(k, 0))
+			_check(int(tested.get(k, 0)) == want, "%s: %s has exactly %d clutter tops %.1f m or more over their base under the perch test (%d)" % [size_name, k, want, CLUTTER_PERCH_RISE, int(tested.get(k, 0))])
+
+
+## Ground-level solid clutter (task CC fix round 1: every *ClutterCol_* body a Building does not
+## call overhead, Building.is_overhead_clutter) stays off every road and sidewalk rect and clear of
+## every street prop's collision (Props, the street builder's lamps and poles under Streets, and
+## the prop instances in Park and Rim): its x/z box, shrunk CLUTTER_CLEAR_EPS, overlaps none.
+const CLUTTER_CLEAR_EPS: float = 0.01
+
+
+func _check_ground_clutter_clear(arena: Node, streets: CityStreets, size_name: String) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	var pavement: Array[Rect2] = streets.road_rects() + streets.sidewalk_rects()
+	var props: Array[Dictionary] = []
+	var holders: Array[Node] = []
+	var prop_root: Node = arena.get_node_or_null(^"Props")
+	if prop_root != null:
+		holders.append_array(prop_root.get_children())
+	var street_root: Node = arena.get_node_or_null(^"Streets")
+	if street_root != null:  # the builder's lamps and poles: every body but the road and sidewalk
+		holders.append_array(street_root.find_children("*", "StaticBody3D", true, false))
+	for path: NodePath in [^"Park", ^"Rim"]:
+		var h: Node = arena.get_node_or_null(path)
+		if h != null:
+			for n: Node in h.find_children("*", "Node3D", true, false):
+				if String(n.scene_file_path).begins_with(PROP_DIR):
+					holders.append(n)
+	var surfaces: Array = streets.surface_bodies()
+	for p: Node in holders:
+		if surfaces.has(p):
+			continue  # the road and sidewalk bodies themselves: the pavement rects cover them
+		var r: Rect2 = _collision_rect(p)
+		if r.has_area():
+			props.append({"name": String(arena.get_path_to(p)), "rect": r})
+	var ground: int = 0
+	for b: Node in group.get_children():
+		if not (b is Building):
+			continue
+		for n: Node in b.find_children("*ClutterCol_*", "StaticBody3D", true, false):
+			if (b as Building).is_overhead_clutter(n as StaticBody3D):
+				continue
+			ground += 1
+			var r: Rect2 = _collision_rect(n).grow(-CLUTTER_CLEAR_EPS)
+			var hits: Array[String] = []
+			for w: Rect2 in pavement:
+				if r.intersects(w):
+					hits.append("pavement %s" % w)
+			for pr: Dictionary in props:
+				if r.intersects(pr["rect"] as Rect2):
+					hits.append(String(pr["name"]))
+			_check(hits.is_empty(), "%s: ground clutter %s/%s stays off the roads, sidewalks and street props (%s)" % [size_name, b.name, n.name, ", ".join(hits)])
+	if size_name == "small":
+		_check(ground >= 15, "%s: ground-level clutter pieces checked against the streets (%d)" % [size_name, ground])
+		# The negative: a 0.6 m piece set on a road's middle, and one on a street prop, are caught.
+		var on_road: Rect2 = Rect2(pavement[0].get_center() - Vector2(0.3, 0.3), Vector2(0.6, 0.6)).grow(-CLUTTER_CLEAR_EPS)
+		var on_prop: Rect2 = Rect2((props[0]["rect"] as Rect2).get_center() - Vector2(0.3, 0.3), Vector2(0.6, 0.6)).grow(-CLUTTER_CLEAR_EPS) if not props.is_empty() else Rect2()
+		var road_hit: bool = false
+		for w: Rect2 in pavement:
+			road_hit = road_hit or on_road.intersects(w)
+		var prop_hit: bool = false
+		for pr: Dictionary in props:
+			prop_hit = prop_hit or on_prop.intersects(pr["rect"] as Rect2)
+		_check(road_hit and prop_hit, "%s: the ground clutter test catches a piece on a road and one on a street prop (the negative; %d props)" % [size_name, props.size()])
+
+
+## The bottom of a body's collision, world y.
+func _body_bottom(body: CollisionObject3D) -> float:
+	var lo: float = INF
+	for c: Node in body.find_children("*", "CollisionShape3D", false, false):
+		var cs: CollisionShape3D = c as CollisionShape3D
+		lo = minf(lo, (cs.global_transform * cs.shape.get_debug_mesh().get_aabb()).position.y)
+	return lo
 
 
 ## Standable points on one body's top (see _check_clutter_perches).

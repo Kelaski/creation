@@ -12,6 +12,9 @@ extends Node3D
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_SOLID: int = 16  ## Motor.L_SOLID
 const CLUTTER_COL: String = "ClutterCol_"  ## building_post_import.CLUTTER_COL
+## A clutter piece this far or more over the surface under it is overhead (player height 1.8 m plus
+## headroom): out of the footprint.
+const OVERHEAD_CLEAR: float = 2.2
 const SIGN_NAME: StringName = &"SignLabel"
 ## Sign carrier scenes, one per style: SIGN_DIR + "<style>.tscn" (a SignCarrier).
 const SIGN_DIR: String = "res://props/buildings/signs/"
@@ -160,11 +163,88 @@ func _shapes() -> Array[CollisionShape3D]:
 	return out
 
 
-## True for a solid roof or yard clutter piece's shape (task CC: ClutterCol_* / FloorClutterCol_*,
-## building_post_import): a wall AC, a chimney stack or a trash can by the wall is not the
-## building's outline, so footprint() and footprint_parts() (spacing, "inside") leave them out.
+## True for an overhead clutter piece's shape (task CC fix round 1): footprint() and
+## footprint_parts() (spacing, "on the roads", "inside") leave it out. Ground-level clutter (bags,
+## a tyre, a can, a hose reel, rubble, the parapet urns) counts like any other collision.
 func _is_clutter(s: CollisionShape3D) -> bool:
-	return String(s.get_parent().name).contains(CLUTTER_COL)
+	return is_overhead_clutter(s.get_parent() as StaticBody3D)
+
+
+## True for a solid clutter body (ClutterCol_* / FloorClutterCol_*, building_post_import) hung
+## overhead: its lowest point OVERHEAD_CLEAR or more over the surface under it (the highest top of
+## this building's other collision under its x/z box and no higher than its bottom, else the
+## building's ground). A wall AC or a chimney stack on a wall face is over the street, above a
+## player's head: it is not the building's outline.
+func is_overhead_clutter(body: StaticBody3D) -> bool:
+	if body == null or not String(body.name).contains(CLUTTER_COL):
+		return false
+	var box: AABB = _body_box(body)
+	return box.position.y - _surface_under(box, body) >= OVERHEAD_CLEAR
+
+
+## World bounds of a body's shapes.
+func _body_box(body: StaticBody3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	for c: Node in body.get_children():
+		var s: CollisionShape3D = c as CollisionShape3D
+		if s == null or s.shape == null:
+			continue
+		var sb: AABB = _shape_box(s)
+		out = sb if first else out.merge(sb)
+		first = false
+	return out
+
+
+## The surface under a piece: its foot is the x/z bounds of its collision points within 5 cm of its
+## bottom (shrunk 1 cm: a face flush on a wall is not over it). Any of this building's other
+## (non-clutter) collision whose bounds reach under that foot (their bottom no higher than the
+## piece's) carries it, at its top or at the piece's bottom, whichever is lower: a chimney sunk
+## into a pitched roof stands on the roof, a wall AC on brackets stands on nothing. Else the ground.
+func _surface_under(box: AABB, piece: StaticBody3D) -> float:
+	var lo: float = box.position.y
+	var foot: Rect2 = Rect2()
+	var any: bool = false
+	for c: Node in piece.get_children():
+		var ps: CollisionShape3D = c as CollisionShape3D
+		if ps == null or ps.shape == null:
+			continue
+		for v: Vector3 in _shape_points(ps.shape):
+			var w: Vector3 = ps.global_transform * v
+			if w.y <= lo + 0.05:
+				var r: Rect2 = Rect2(w.x, w.z, 0.0, 0.0)
+				foot = r if not any else foot.expand(Vector2(w.x, w.z))
+				any = true
+	foot = foot.grow(-0.01)
+	var best: float = global_position.y
+	for s: CollisionShape3D in _shapes():
+		var body: StaticBody3D = s.get_parent() as StaticBody3D
+		if body == piece or String(body.name).contains(CLUTTER_COL):
+			continue
+		var sb: AABB = _shape_box(s)
+		var sr: Rect2 = Rect2(sb.position.x, sb.position.z, sb.size.x, sb.size.z)
+		if foot.size.x > 0.0 and foot.size.y > 0.0:
+			if not sr.intersects(foot):
+				continue
+		elif not sr.has_point(foot.get_center()):
+			continue
+		if sb.position.y <= lo + 0.05:
+			best = maxf(best, minf(sb.end.y, lo))
+	return best
+
+
+func _shape_box(s: CollisionShape3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	var xf: Transform3D = s.global_transform
+	for v: Vector3 in _shape_points(s.shape):
+		var w: Vector3 = xf * v
+		if first:
+			out = AABB(w, Vector3.ZERO)
+			first = false
+		else:
+			out = out.expand(w)
+	return out
 
 
 ## True under a sign carrier: a monument or pole sign is street furniture, not the building.

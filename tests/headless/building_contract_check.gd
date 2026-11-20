@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _sign_carriers()
 	await _proud_frames()
 	await _clutter_bodies()
+	_placeholder_negative()
 	_finish()
 
 
@@ -61,6 +62,14 @@ func _ready() -> void:
 ## WALLRUN_MIN_HEIGHT tall or under WALLRUN_MIN_WIDTH wide). The set per building is exactly
 ## CLUTTER_BODIES: a piece that loses or gains collision fails.
 const BUILDING_IMPORT: String = "res://assets/models/buildings/building_post_import.gd"
+## The clutter hung overhead (bottom 2.2 m or more over the surface under it): out of the footprint.
+const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
+	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_WindowAC_3", "ClutterCol_Chimney_1",
+		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1"],
+	"library": ["ClutterCol_RoofAC_1"],
+	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
+	"corner_store": [], "house_north": [], "bungalow": [],
+}
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
 const CLUTTER_BODIES: Dictionary[String, Array] = {
@@ -89,6 +98,23 @@ func _clutter_bodies() -> void:
 		var found: Dictionary[String, StaticBody3D] = {}
 		for n: Node in b.find_children("*ClutterCol_*", "StaticBody3D", true, false):
 			found[String(n.name)] = n as StaticBody3D
+		# Fix round 1 (I1): only the overhead pieces (Building.is_overhead_clutter) leave the
+		# footprint; every ground-level piece is one of footprint_parts()' outlines.
+		var overhead: Array[String] = []
+		var counted: int = 0
+		for n: Node in b.find_children("*", "StaticBody3D", true, false):
+			var sb: StaticBody3D = n as StaticBody3D
+			if sb.collision_layer & Motor.L_SOLID != 0 or n.find_children("*", "CollisionShape3D", false, false).is_empty():
+				continue
+			if b.is_overhead_clutter(sb):
+				overhead.append(String(n.name))
+			elif not b._in_carrier(n.get_child(0)):
+				counted += 1
+		overhead.sort()
+		var want_over: Array = (CLUTTER_OVERHEAD.get(nm, []) as Array).duplicate()
+		want_over.sort()
+		_check(overhead == want_over, "%s: the overhead clutter (out of the footprint) is exactly %s (%s)" % [nm, want_over, overhead])
+		_check(b.footprint_parts().size() == counted, "%s: footprint_parts() has one outline per body but the overhead clutter, ground clutter included (%d of %d)" % [nm, b.footprint_parts().size(), counted])
 		var want: Array = CLUTTER_BODIES[nm]
 		var missing: Array[String] = []
 		for w: Variant in want:
@@ -99,6 +125,11 @@ func _clutter_bodies() -> void:
 			if not want.has(f):
 				extra.append(f)
 		_check(missing.is_empty() and extra.is_empty(), "%s: its solid clutter bodies are exactly the %d listed (missing %s, unlisted %s)" % [nm, want.size(), missing, extra])
+		# No surface keeps a Blender city_* placeholder: building_post_import swaps every one for the
+		# shared res://assets/materials/city/<name>.tres (a reimport that misses it leaves it here).
+		var left: Array[String] = []
+		var surfaces: int = _placeholders(b, left)
+		_check(surfaces > 0 and left.is_empty(), "%s: no surface keeps a city_* placeholder material (%d surfaces; left %s)" % [nm, surfaces, left])
 		for f: String in found:
 			var body: StaticBody3D = found[f]
 			var layer: int = Motor.L_FLOOR if f.begins_with("Floor") else Motor.L_WALL
@@ -130,6 +161,38 @@ func _clutter_bodies() -> void:
 	_check(flagged.is_empty(), "school: no building wall or floor body is flagged no_wallrun (%s)" % [flagged])
 	school.queue_free()
 	await get_tree().physics_frame
+
+
+## Counts root's mesh surfaces; appends to `left` each one whose material is a Blender city_*
+## placeholder (named city_..., not one of the shared res://assets/materials/ files).
+func _placeholders(root: Node, left: Array[String]) -> int:
+	var surfaces: int = 0
+	for mn: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mn as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for i: int in mesh.get_surface_count():
+			surfaces += 1
+			var m: Material = mesh.surface_get_material(i)
+			if m != null and m.resource_name.begins_with("city_") and not m.resource_path.begins_with("res://assets/materials/"):
+				left.append("%s#%d %s" % [mn.name, i, m.resource_name])
+	return surfaces
+
+
+## The placeholder test's negative: a mesh wearing an unswapped city_brick must be reported.
+func _placeholder_negative() -> void:
+	var holder: Node3D = Node3D.new()
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.resource_name = "city_brick"
+	box.material = m
+	mi.mesh = box
+	holder.add_child(mi)
+	var left: Array[String] = []
+	_placeholders(holder, left)
+	_check(left.size() == 1, "an unswapped city_brick placeholder is reported (the negative: %s)" % [left])
+	holder.free()
 
 
 ## A body's collision shapes' bounds in its parent's space (building_post_import's rule).

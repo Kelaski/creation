@@ -187,6 +187,9 @@ func _walk_school_floor3(arena: Node3D) -> void:
 	if school == null:
 		return
 	var foot: Node3D = school.find_child("Stair3", true, false) as Node3D
+	_check(foot != null, "small arena School has its Stair3 marker (the foot of flight 2)")
+	if foot == null:
+		return
 	for off: Vector3 in START_OFFSETS:
 		await _place(foot.global_position + off + Vector3(0.0, 0.05, 0.0))
 		var up: Array[Vector3] = []

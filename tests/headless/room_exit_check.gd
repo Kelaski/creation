@@ -73,7 +73,8 @@ const ROOMS: Dictionary = {
 			# pocket under that top landing (south of both flights, walled in by WallStair, flight 2's
 			# wedge and flight 1's stair hole): it leaves by one storey's drop (into the hole),
 			# capped at DROP_STOREY.
-			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -9.7, 4.0, 9.4), DROP_STOREY],
+			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -7.7, 4.0, 7.4)],
+			["Stairwell1Pocket", 4.0, Rect2(-9.7, -9.7, 4.0, 2.0), DROP_STOREY],
 			["ClassA2", 8.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB2", 8.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC2", 8.0, Rect2(4.9, -9.7, 4.8, 6.7)],
 			["Corridor2", 8.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell2", 8.0, Rect2(-9.7, -9.7, 4.0, 9.4)],
 		],

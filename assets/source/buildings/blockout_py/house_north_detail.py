@@ -213,9 +213,12 @@ with clutter("Chimney", col=("hull", ("Chimney", "ChimneyBand", "ChimneyCap"))):
     box("ChimneyBand", x0 - 0.05, x1 + 0.05, 10.25, 10.4, z0 - 0.05, z1 + 0.05, "city_concrete", collide=False)
     box("ChimneyCap", x0 - 0.08, x1 + 0.08, 10.7, 10.82, z0 - 0.08, z1 + 0.08, "city_concrete", collide=False)
     tube("ChimneyPot", (4.0, 10.82, 29.0), (4.0, 11.1, 29.0), 0.12, "terracotta" if "terracotta" in COLORS else "rust", 8)
+# The vent stack stands at the north slope's east end (task CC fix round 1: at x 2 its solid top saw
+# SpawnD 18 m off past the west gable; here the house hides SpawnA and SpawnD is over 20 m away).
+VSX = 6.5
 with clutter("VentStack", col=("hull", ("VentStack",))):
-    tube("VentStack", (2.0, roof_y(28.6) - 0.1, 28.6), (2.0, roof_y(28.6) + 0.55, 28.6), 0.06, "steel_dk", 8)
-    box("VentFlashing", 1.85, 2.15, roof_y(28.6) - 0.02, roof_y(28.6) + 0.04, 28.45, 28.75, "rust", collide=False)
+    tube("VentStack", (VSX, roof_y(28.6) - 0.1, 28.6), (VSX, roof_y(28.6) + 0.55, 28.6), 0.06, "steel_dk", 8)
+    box("VentFlashing", VSX - 0.15, VSX + 0.15, roof_y(28.6) - 0.02, roof_y(28.6) + 0.04, 28.45, 28.75, "rust", collide=False)
 with clutter("Antenna", col=("hull", ("AntennaMast",))):  # the mast only: the rods are cable-thin
     tube("AntennaMast", (0.6, RIDGE_Y, 27.0), (0.6, RIDGE_Y + 1.6, 27.0), 0.025, "steel", 6)
     for (y, L) in ((RIDGE_Y + 1.5, 0.9), (RIDGE_Y + 1.25, 0.7), (RIDGE_Y + 1.0, 0.5)):
@@ -243,9 +246,11 @@ vine(WS, 0.5, 0.1, 5.0, 845, spread=0.8)
 with clutter("YardTire", col=("hull", ("Tire",))):
     tube("Tire", (8.6, 0.0, 24.6), (8.6, 0.22, 24.6), 0.34, "tire", 12)
     tube("TireHole", (8.6, 0.221, 24.6), (8.6, 0.225, 24.6), 0.18, "dirt", 10)
+# The tipped can lies in the front yard against the south wall (task CC fix round 1: by the SE corner
+# its 0.5 m top saw SpawnA 3.5 m off; here the house hides SpawnA and SpawnD is over 20 m away).
 with clutter("YardCan", col=("hull", ("TrashCan",))):  # the can; its lid lies flat (walk-through)
-    obox("TrashCan", (8.55, 0.3, 23.4), (0.24, 0.3, 0.24), "steel", roll=88, yaw=30)
-    obox("TrashLid", (9.0, 0.045, 22.95), (0.26, 0.02, 0.26), "steel", yaw=10)
+    obox("TrashCan", (4.5, 0.3, 23.55), (0.24, 0.3, 0.24), "steel", roll=88, yaw=30)
+    obox("TrashLid", (4.95, 0.045, 23.1), (0.26, 0.02, 0.26), "steel", yaw=10)
 r = rnd(846)
 for k in range(8):
     obox("Trash", (r.uniform(8.6, 9.5), 0.012, r.uniform(22.6, 23.6)), (r.uniform(0.04, 0.1), 0.004, r.uniform(0.04, 0.1)), r.choice(("paper", "cardboard", "white")), yaw=r.uniform(0, 180))

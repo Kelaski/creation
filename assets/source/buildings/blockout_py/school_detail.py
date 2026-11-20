@@ -292,9 +292,38 @@ for k in range(5):
     obox("AntennaRod", (7.6 + 0.2 * k, 12.04, 4.5 + 0.12 * k), (0.02, 0.02, 0.4), "steel", yaw=30)
 # A satellite dish on the west parapet's outer face (street side), pointing up at the sky (task CC:
 # moved off the south parapet, where its solid top saw SpawnE within 20 m).
-with clutter("Dish", col=("hull", ("Dish",)), separate=False):  # the dish; its arm is a thin bracket
-    WW.box("DishArm", 2.95, 3.05, 12.0, 12.1, 0.0, 0.5, "steel")
-    WW.obox("Dish", 3.0, 12.35, 0.55, 0.4, 0.4, 0.03, "white", lean=-35)
+# (Fix round 1: a real dish -- a faceted bowl of eight petals round a hub, a feed arm with the LNB at
+# its focus, a pivot and a mount arm down to a bolted wall plate under the cornice.)
+def sat_dish(c, n, R=0.4, depth=0.08, petals=8):
+    n = Vector(n).normalized()
+    u = Vector((0.0, 0.0, 1.0))
+    v = n.cross(u).normalized()
+    c = Vector(c)
+
+    def at(r, t, off=0.0):
+        return tuple(c + (u * math.cos(t) + v * math.sin(t)) * r + n * (depth * (r / R) ** 2 + off))
+    for k in range(petals):
+        t0, t1 = 2 * math.pi * k / petals, 2 * math.pi * (k + 1) / petals
+        pts = []
+        for r in (0.07, R):
+            for t in (t0, t1):
+                pts += [at(r, t), at(r, t, -0.018)]
+        _hull("DishPetal", pts, "white", False)
+    tube("DishHub", tuple(c - n * 0.03), tuple(c + n * 0.004), 0.085, "white", 10)
+    foot = at(R * 0.95, -math.pi / 2)
+    focus = c + n * 0.3
+    tube("DishFeedArm", foot, tuple(focus - n * 0.02), 0.012, "steel", 5)
+    tube("DishLNB", tuple(focus - n * 0.04), tuple(focus + n * 0.05), 0.035, "dark", 8)
+    return c - n * 0.13
+
+
+with clutter("Dish", col=("hull", ("DishPetal", "DishHub")), separate=False):  # the bowl; arms are thin
+    pivot = sat_dish((-1.55, 12.35, 3.0), (-math.sin(math.radians(35)), math.cos(math.radians(35)), 0.0))
+    tube("DishPivot", tuple(pivot + Vector((-0.574, 0.819, 0.0)) * 0.1), tuple(pivot), 0.035, "steel", 8)
+    WW.box("DishPlate", 2.85, 3.15, 11.6, 11.95, 0.0, 0.025, "steel_dk")
+    for (a, y) in ((2.9, 11.65), (3.1, 11.65), (2.9, 11.9), (3.1, 11.9)):
+        WW.box("DishBolt", a - 0.015, a + 0.015, y - 0.015, y + 0.015, 0.025, 0.04, "steel")
+    tube("DishMountArm", (-1.02, 11.78, 3.0), tuple(pivot), 0.025, "steel", 6)
 # Gym roof (8 m): drains, a vent run, a water tank high on steel legs against the wing wall (the tank
 # is above head height; it stands by the east parapet, clear of the floor-3 windows).
 for (x, z) in ((10.0, 19.3), (18.3, 19.3)):
