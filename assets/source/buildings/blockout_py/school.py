@@ -1,5 +1,9 @@
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
-start((9.0, 0.0, 10.0))
+# DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 5) keeps the
+# same collision as invisible -convcolonly bodies and dresses it (school_detail.py).
+DETAIL = globals().get("DETAIL", True)
+PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
+start((9.0, 0.0, 10.0), detail=DETAIL)
 T = 0.3
 # ---------------- Classroom wing: x -1..19, z 0..10, 3 floors (4/8), roof 12 ----------------
 TOP = 12.6  # parapet 0.6 over the roof
@@ -79,4 +83,8 @@ empty("Stair5", (0.3, 8.0, 1.3))
 empty("RoofAccess", (0.3, 12.0, 8.3))
 # Sign carrier: a brick monument on the street-side lawn by the main entrance.
 empty("Sign", (5.0, 0.0, -1.55), 0.0)
-finish("school")
+if DETAIL:
+    exec(open(PY + "school_detail.py").read())
+    finish_detail("school")
+else:
+    finish("school")

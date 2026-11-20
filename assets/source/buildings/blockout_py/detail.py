@@ -1,0 +1,575 @@
+# Detail layer for the small-arena building models (Tasks 5-7, ruling R14 detail bar).
+# A building script runs start(origin, detail=True) and builds its blockout exactly as before: every
+# collision piece becomes an invisible <Name>-convcolonly body (the proven Task 3 collision, never
+# touched again) plus a visible copy V_<Name>. This module then cuts and paints those visible shells
+# per face (brick outside, plaster inside, floors, ceilings, coping) and adds visual-only detail:
+# window frames, sills and lintels, planks over boarded windows, broken glass, door frames and
+# steps, bands and cornices, pilasters, downpipes, vines, weeds, rubble, interior fittings.
+# finish_detail() joins everything visible into one mesh (one draw call per material), writes
+# box UVs, saves the .blend and exports the .glb without images: materials named city_<name> are
+# swapped for res://assets/materials/city/<name>.tres at import (building_post_import.gd).
+# Everything is given in Godot world coordinates (x east, y up, z north), as in lib.py.
+# Detail never adds collision: anything a player can reach stays thin (a few cm proud of a face)
+# or low (rubble and steps under ~0.3 m), or sits above head height.
+exec(open("~/Documents/creation/assets/source/interior/interior_py/kit.py").read())
+
+CITY.update({
+    "plaster_green": ("plaster", 0.5, (0.70, 0.84, 0.68)),
+    "plaster_cream": ("plaster", 0.5, (1.0, 0.92, 0.76)),
+    "stone": ("concrete", 0.5, (0.98, 0.88, 0.70)),
+    "roof_tar": ("concrete", 0.5, (0.42, 0.40, 0.40)),
+    "lino": ("plaster", 1.0, (0.58, 0.66, 0.74)),
+    "grime": ("grime", 0.5, (1, 1, 1)),
+    "cracks": ("cracks", 0.5, (1, 1, 1)),
+})
+COLORS.update({
+    "frame": (0.86, 0.83, 0.72), "frame_green": (0.24, 0.40, 0.31), "glass_dirty": (0.30, 0.36, 0.35),
+    "pipe": (0.34, 0.40, 0.38), "pipe_dk": (0.22, 0.25, 0.25), "chalk": (0.15, 0.25, 0.20),
+    "leaf": (0.28, 0.46, 0.17), "leaf2": (0.40, 0.55, 0.20), "stem": (0.34, 0.25, 0.15),
+    "court": (0.95, 0.85, 0.30), "court_w": (0.92, 0.92, 0.88), "pad_blue": (0.20, 0.34, 0.68),
+    "ac": (0.78, 0.78, 0.73), "door_red": (0.58, 0.17, 0.13), "door_blue": (0.21, 0.35, 0.52),
+    "tank": (0.52, 0.50, 0.46), "cork": (0.62, 0.46, 0.28), "poster1": (0.95, 0.70, 0.25),
+    "poster2": (0.40, 0.70, 0.85), "poster3": (0.90, 0.45, 0.55), "bulb_dead": (0.62, 0.60, 0.52),
+    "fixture": (0.85, 0.85, 0.82), "hoop": (0.90, 0.38, 0.12), "net": (0.88, 0.88, 0.84),
+    "gold": (0.85, 0.66, 0.22), "green_paint": (0.30, 0.50, 0.36), "sign_red": (0.75, 0.12, 0.10),
+})
+EMIT.update({
+    "lit": (1.0, 0.72, 0.38), "exit": (0.25, 1.0, 0.45), "tube": (0.88, 0.95, 1.0),
+    "sec_light": (1.0, 0.86, 0.60), "score": (1.0, 0.30, 0.15),
+})
+
+_kit_city_mat = _city_mat
+
+
+def _city_mat(key):
+    m = _kit_city_mat(key)
+    if key in ("city_grime", "city_cracks"):  # alpha overlays: preview the alpha in Blender too
+        nt = m.node_tree
+        im = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        nt.links.new(im.outputs["Alpha"], bsdf.inputs["Alpha"])
+    return m
+
+
+# ---------------------------------------------------------------------------- coordinates
+def b2g(v):
+    ox, oy, oz = S["O"]
+    return Vector((v.x + ox, v.z + oy, -v.y + oz))
+
+
+def gn(n):
+    return Vector((n.x, n.z, -n.y))
+
+
+def rnd(seed):
+    return random.Random(seed)
+
+
+# ---------------------------------------------------------------------------- shells
+def shells(base=None):
+    out = [o for o in bpy.data.objects if o.type == "MESH" and "shell" in o.keys()]
+    if base is not None:
+        out = [o for o in out if o["base"] == base or o["base"] in base]
+    return out
+
+
+def cut_shells(objs, point, normal):
+    """Bisects the shells by the plane through Godot `point` with Godot `normal` (both halves kept,
+    faces split), so one face can be painted two ways (a dado line, a roof line, a room edge)."""
+    co = g2b(point)
+    no = Vector((normal[0], -normal[2], normal[1]))
+    for o in objs:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no,
+                               clear_inner=False, clear_outer=False)
+        bm.to_mesh(o.data)
+        bm.free()
+
+
+def cut_levels(objs, ys):
+    for y in ys:
+        cut_shells(objs, (0.0, y, 0.0), (0.0, 1.0, 0.0))
+
+
+def paint_shells(rule, objs=None):
+    """rule(shell_key, base, centre, normal) -> material key, or None to drop the face (hidden)."""
+    for o in objs if objs is not None else shells():
+        me = o.data
+        res = [rule(o["shell"], o["base"], b2g(p.center), gn(p.normal)) for p in me.polygons]
+        keys = sorted(set(k for k in res if k))
+        me.materials.clear()
+        for k in keys:
+            me.materials.append(mat(k))
+        for p, k in zip(me.polygons, res):
+            if k:
+                p.material_index = keys.index(k)
+        dead = [i for i, k in enumerate(res) if k is None]
+        if dead:
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.faces[i] for i in dead], context="FACES_ONLY")
+            bm.to_mesh(me)
+            bm.free()
+
+
+def settle_shells():
+    """The z-fight cleanup over the painted shells alone, before any detail is added, so detail
+    is laid against the shells' final faces (a later push would leave it flush with a wrong one)."""
+    objs = shells()
+    triangulate(objs)
+    zf_delete_ground_faces(objs)
+    return zf_resolve(objs, split_materials=True, joined=True)
+
+
+def triangulate(objs):
+    """Ready pieces for zf_resolve(split_materials=True). Triangulate: the overlap test clips
+    convex polygons, and the bisected wall n-gons are not convex (a concave pair slips through);
+    Godot's check works on the triangles anyway. Split the edges between materials: a split
+    piece must be vertex-disjoint (as an imported prop's primitives are), or pushing one
+    material's face drags the shared vertices and tilts its neighbour's."""
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        seams = [e for e in bm.edges if len(set(f.material_index for f in e.link_faces)) > 1]
+        if seams:
+            bmesh.ops.split_edges(bm, edges=seams)
+        bm.to_mesh(o.data)
+        bm.free()
+
+
+def furniture_spots(name):
+    """World (x, y, z, r) of each Furniture child of props/buildings/<name>.tscn (scene-local is
+    world minus the origin, unrotated). Floor litter keeps clear of them: a kit piece's feet sit
+    within 5 mm of a sheet's faces, and the two would z-fight."""
+    import re
+    txt = open(ROOT + "props/buildings/%s.tscn" % name, encoding="utf-8").read()
+    ox, oy, oz = S["O"]
+    out = []
+    pat = r'\[node name="(\w+)" parent="Furniture"[^\]]*\]\n(?:[^\[]*?)transform = Transform3D\(([^)]*)\)'
+    for m in re.finditer(pat, txt):
+        v = [float(x) for x in m.group(2).split(",")]
+        n = m.group(1)
+        if n.startswith("Bleachers"):
+            r = 3.2
+        elif n.startswith("Lockers"):
+            r = 2.0
+        elif n.startswith(("Stack", "Counter", "TeacherDesk", "ReadingTable", "Sofa", "RefDesk")):
+            r = 1.3
+        else:
+            r = 0.85
+        out.append((v[9] + ox, v[10] + oy, v[11] + oz, r))
+    return out
+
+
+def clear_of(spots, x, y, z):
+    return all(abs(y - sy) > 1.0 or math.hypot(x - sx, z - sz) > r for (sx, sy, sz, r) in spots)
+
+
+# ---------------------------------------------------------------------------- wall frames
+class WF:
+    """A wall face: axis "x" (the wall runs along x, its face is the plane z = plane) or "z"
+    (runs along z, face x = plane); out = +1 / -1, the face's outward normal along that plane's
+    axis. Local coordinates: a along the wall (world x or z), y up, d out of the face (metres)."""
+
+    def __init__(self, axis, plane, out):
+        self.axis, self.plane, self.out = axis, plane, out
+
+    def P(self, a, y, d):
+        if self.axis == "x":
+            return (a, y, self.plane + self.out * d)
+        return (self.plane + self.out * d, y, a)
+
+    def inner(self, t):
+        return WF(self.axis, self.plane - self.out * t, -self.out)
+
+    def box(self, base, a0, a1, y0, y1, d0, d1, mk):
+        p, q = self.P(a0, y0, d0), self.P(a1, y1, d1)
+        o = box(base, min(p[0], q[0]), max(p[0], q[0]), y0, y1, min(p[2], q[2]), max(p[2], q[2]), mk, collide=False)
+        if o is not None and abs(d0) < 1e-6 and base not in ("Step", "Landing"):  # those front doorways
+            self.drop_back(o)
+        return o
+
+    def drop_back(self, o):
+        """Delete o's face lying on the wall face and looking into it: never seen, and two
+        pieces' backs there (a keystone on a recess, a band over a frame) would count as flush."""
+        ox, _oy, oz = S["O"]
+        if self.axis == "x":
+            nb, k, c = Vector((0.0, self.out, 0.0)), 1, -(self.plane - oz)
+        else:
+            nb, k, c = Vector((-self.out, 0.0, 0.0)), 0, self.plane - ox
+        me = o.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        dead = [f for f in bm.faces if f.normal.dot(nb) > 0.99 and all(abs(v.co[k] - c) < 1e-4 for v in f.verts)]
+        if dead:
+            bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+            bm.to_mesh(me)
+        bm.free()
+
+    def obox(self, base, a, y, d, ha, hy, hd, mk, tilt=0.0, lean=0.0):
+        """A box turned `tilt` degrees in the wall's plane (about its normal); `lean` tips its top
+        out of the face (degrees about the along-wall axis)."""
+        c = self.P(a, y, d)
+        if self.axis == "x":
+            return obox(base, c, (ha, hy, hd), mk, roll=tilt * self.out, pitch=-lean * self.out)
+        return obox(base, c, (hd, hy, ha), mk, pitch=tilt * self.out, roll=lean * self.out)
+
+    def pts(self, base, pts, mk):
+        return _hull(base, [self.P(*p) for p in pts], mk, False)
+
+    def decal(self, base, a0, a1, y0, y1, mk="city_grime", d=0.008):
+        """An overlay quad (grime, cracks, paint): a 2 mm card d off the face (>= 6 mm, R17)."""
+        return self.box(base, a0, a1, y0, y1, d, d + 0.002, mk)
+
+    def tube(self, base, a, b, r, mk, sides=8):
+        return tube(base, self.P(*a), self.P(*b), r, mk, sides)
+
+
+def streak(W, a0, a1, ylo, yhi, d, mk="city_grime"):
+    """A rain streak running down face W from yhi, stopped short of the first window under it
+    (the frames, planks and nails stand out through every depth a streak could take)."""
+    for (V, h0, h1, hy0, hy1) in S.get("windows", []):
+        if V.axis != W.axis or V.out != W.out or abs(V.plane - W.plane) > 0.05:
+            continue
+        if a0 < h1 + 0.15 and a1 > h0 - 0.15 and hy0 < yhi:
+            ylo = max(ylo, hy1 + 0.3)
+    if yhi - ylo > 0.25:
+        W.decal("Streak", a0, a1, ylo, yhi, mk, d=d)
+
+
+def band(W, a0, a1, ya, yb, d, mk, holes=(), d0=0.0):
+    """A string course / plinth / frieze along the face, broken round openings (a0, a1, y0, y1)."""
+    for (x0, x1, y0, y1) in rect_minus(a0, a1, ya, yb, holes):
+        W.box("Band", x0, x1, y0, y1, d0, d, mk)
+
+
+def cornice(W, a0, a1, top, t, mk="city_concrete", grow=0.0):
+    """Stepped cornice and coping on a parapet / wall top at `top` (wall thickness t). `grow`
+    extends the bands past a0/a1 (the walls along x own the corners)."""
+    W.box("Cornice", a0 - grow, a1 + grow, top - 0.55, top - 0.42, 0.0, 0.05, mk)
+    W.box("Cornice", a0 - grow - 0.06, a1 + grow + 0.06, top - 0.42, top - 0.22, 0.0, 0.11, mk)
+    W.box("Cornice", a0 - grow - 0.1, a1 + grow + 0.1, top - 0.22, top - 0.07, 0.0, 0.17, mk)
+    W.box("Coping", a0 - grow - 0.12, a1 + grow + 0.12, top - 0.07, top + 0.012, -t - 0.03, 0.19, mk)
+
+
+def sill_lintel(W, a0, a1, y0, y1, mk="city_concrete", sill=True, lintel=True):
+    if sill:
+        W.box("Sill", a0 - 0.07, a1 + 0.07, y0 - 0.09, y0, 0.0, 0.075, mk)
+        W.box("Sill", a0 - 0.07, a1 + 0.07, y0 - 0.13, y0 - 0.09, 0.0, 0.04, mk)
+    if lintel:
+        W.box("Lintel", a0 - 0.13, a1 + 0.13, y1, y1 + 0.24, 0.0, 0.045, mk)
+        W.box("Keystone", (a0 + a1) / 2 - 0.08, (a0 + a1) / 2 + 0.08, y1 - 0.02, y1 + 0.27, 0.0, 0.07, mk)
+
+
+def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="glass"):
+    """Broken glass teeth round the inside of an empty frame at depth dg (along the 4 edges)."""
+    r = rnd(seed)
+    edges = [("b", a0, a1), ("t", a0, a1), ("l", y0, y1), ("r", y0, y1)]
+    for (e, u0, u1) in edges:
+        for k in range(n if n is not None else r.randint(1, 3)):
+            u = r.uniform(u0 + 0.05, u1 - 0.2)
+            w = r.uniform(0.08, 0.26)
+            L = r.uniform(0.05, 0.22)
+            tip = u + r.uniform(0.0, w)
+            dd = dg + r.uniform(-0.012, 0.012)
+            if e == "b":
+                tri = [(u, y0, dd), (u + w, y0, dd), (tip, y0 + L, dd)]
+            elif e == "t":
+                tri = [(u, y1, dd), (u + w, y1, dd), (tip, y1 - L, dd)]
+            elif e == "l":
+                tri = [(a0, u, dd), (a0, u + w, dd), (a0 + L, tip, dd)]
+            else:
+                tri = [(a1, u, dd), (a1, u + w, dd), (a1 - L, tip, dd)]
+            pts = [(p[0], p[1], p[2] - 0.003) for p in tri] + [(p[0], p[1], p[2] + 0.003) for p in tri]
+            W.pts("Shard", pts, mk)
+
+
+def window_open(W, a0, a1, y0, y1, t, seed, frame="frame", sill=True, glass=True, stub=True):
+    """A broken (open) window: sill, lintel, an empty frame set mid-wall, glass teeth, maybe a
+    mullion stub hanging from the head. The opening stays clear (collision has a hole there)."""
+    S.setdefault("windows", []).append((W, a0, a1, y0, y1))
+    r = rnd(seed)
+    sill_lintel(W, a0, a1, y0, y1, sill=sill)
+    m0, m1 = -t * 0.62, -t * 0.38
+    fw = 0.06
+    W.box("Frame", a0, a0 + fw, y0 + 0.05, y1 - fw, m0, m1, frame)
+    W.box("Frame", a1 - fw, a1, y0 + 0.05, y1 - fw, m0, m1, frame)
+    W.box("Frame", a0, a1, y1 - fw, y1, m0, m1, frame)
+    W.box("Frame", a0, a1, y0, y0 + 0.05, m0 - 0.03, m1, frame)
+    if glass:
+        shards(W, a0 + fw, a1 - fw, y0 + 0.05, y1 - fw, (m0 + m1) / 2, seed)
+    if stub and r.random() < 0.6:
+        a = (a0 + a1) / 2 + r.uniform(-0.1, 0.1)
+        W.obox("Mullion", a, y1 - fw - 0.22, (m0 + m1) / 2, 0.025, 0.24, 0.03, frame, tilt=r.uniform(-25, 25))
+
+
+def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=None, frame="frame"):
+    """A boarded window on a solid wall: sill, lintel, a proud frame round a dark (or lit) recess,
+    planks nailed across at odd angles (each one a little prouder, so none share a plane), nail
+    heads; inside, the frame round a dirty pane and a window board."""
+    r = rnd(seed)
+    S.setdefault("windows", []).append((W, a0, a1, y0, y1))
+    sill_lintel(W, a0, a1, y0, y1)
+    fw = 0.07
+    W.box("Frame", a0 - fw, a0, y0, y1, 0.0, 0.035, frame)
+    W.box("Frame", a1, a1 + fw, y0, y1, 0.0, 0.035, frame)
+    W.box("Recess", a0, a1, y0, y1, 0.0, 0.012, "lit" if lit else "dark")
+    n = planks if planks is not None else (2 if lit else r.randint(3, 5))
+    for i in range(n):
+        yc = y0 + (y1 - y0) * (i + 0.5) / n + r.uniform(-0.06, 0.06)
+        if lit:
+            yc = y0 + (y1 - y0) * (0.3 + 0.4 * i) + r.uniform(-0.05, 0.05)
+        tilt = r.uniform(-11, 11)
+        if r.random() < 0.12:
+            tilt = r.choice((-1, 1)) * r.uniform(28, 40)  # one hangs off a single nail
+        half = (a1 - a0) / 2 + 0.16 + r.uniform(0, 0.08)
+        # Plank faces clear (by 7 mm or more) of the frame (3.5 cm), sill (4 / 7.5 cm), lintel (4.5 cm)
+        # and keystone (7 cm) fronts they cross, then 14 mm steps: a nail head stays 8 mm short of
+        # the next plank's face.
+        d = 0.0325 if i == 0 else 0.0625 + 0.014 * (i - 1)
+        ac = (a0 + a1) / 2 + r.uniform(-0.06, 0.06)
+        W.obox("Plank", ac, yc, d + 0.0125, half, r.uniform(0.08, 0.11), 0.0125, "city_boards", tilt=tilt)
+        rad = math.radians(tilt)
+        for s in (-1, 1):
+            na = ac + s * (half - 0.08) * math.cos(rad)
+            # WF.obox turns by roll (x walls) or pitch (z walls) of tilt * out: follow the plank.
+            ny = yc + s * (half - 0.08) * math.sin(rad) * (W.out if W.axis == "x" else -W.out)
+            W.box("Nail", na - 0.012, na + 0.012, ny - 0.012, ny + 0.012, d + 0.025, d + 0.031, "steel_dk")
+    if inside:
+        Wi = W.inner(t)
+        Wi.box("WinFrame", a0 - 0.06, a0, y0, y1, 0.0, 0.03, frame)
+        Wi.box("WinFrame", a1, a1 + 0.06, y0, y1, 0.0, 0.03, frame)
+        Wi.box("WinFrame", a0 - 0.06, a1 + 0.06, y1, y1 + 0.06, 0.0, 0.03, frame)
+        Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "glass_dirty")
+        Wi.box("Transom", a0, a1, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, 0.01, 0.035, frame)
+        Wi.box("Mullion", (a0 + a1) / 2 - 0.025, (a0 + a1) / 2 + 0.025, y0, y1, 0.01, 0.035, frame)
+        Wi.box("WinBoard", a0 - 0.1, a1 + 0.1, y0 - 0.04, y0, 0.0, 0.12, "city_wood")
+        Wi.decal("PaneGrime", a0 + 0.02, a1 - 0.02, y0 + 0.02, y0 + (y1 - y0) * 0.4, "city_grime", d=0.042)
+
+
+def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0):
+    """Architraves round a door opening on both faces; a low concrete step outside (step = its
+    depth out from the face; 6 cm tall, never a ledge)."""
+    aw = 0.11
+    for (V, on) in ((W, outer), (W.inner(t), inner)):
+        if not on:
+            continue
+        V.box("Architrave", a0 - aw, a0, y, y + h, 0.0, 0.03, mk)
+        V.box("Architrave", a1, a1 + aw, y, y + h, 0.0, 0.03, mk)
+        V.box("Architrave", a0 - aw - 0.02, a1 + aw + 0.02, y + h, y + h + 0.13, 0.0, 0.04, mk)
+    if step > 0:
+        W.box("Step", a0 - 0.3, a1 + 0.3, y, y + 0.06, 0.0, step, "city_concrete")
+
+
+def door_leaf(W, a_from, a_to, h, mk, y=0.0, d=0.015, ajar=False, seed=0):
+    """A door leaf standing open flat against face W (between a_from and a_to), 1.5 cm off it."""
+    a0, a1 = min(a_from, a_to), max(a_from, a_to)
+    W.box("Door", a0, a1, y + 0.02, y + h - 0.04, d, d + 0.045, mk)
+    W.box("DoorPanel", a0 + 0.1, a1 - 0.1, y + 0.15, y + h * 0.45, d + 0.045, d + 0.055, mk)
+    W.box("DoorPanel", a0 + 0.1, a1 - 0.1, y + h * 0.55, y + h - 0.2, d + 0.045, d + 0.055, mk)
+    kn = a1 - 0.1 if a_to > a_from else a0 + 0.1
+    W.box("Knob", kn - 0.03, kn + 0.03, y + 0.98, y + 1.04, d + 0.045, d + 0.11, "brass")
+
+
+def downpipe(W, a, ytop, r=0.055, d=0.12, mk="pipe"):
+    W.box("Hopper", a - 0.15, a + 0.15, ytop - 0.32, ytop - 0.08, 0.02, d + 0.12, mk)
+    W.tube("Pipe", (a, ytop - 0.32, d), (a, 0.25, d), r, mk)
+    W.tube("Pipe", (a, 0.25, d), (a, 0.06, d + 0.16), r, mk)
+    y = ytop - 1.0
+    while y > 0.6:
+        W.box("Clip", a - 0.08, a + 0.08, y, y + 0.04, 0.0, d + 0.02, "pipe_dk")
+        y -= 2.0
+
+
+def vine(W, a, y0, height, seed, spread=0.9, leaves=3):
+    """A climbing vine: a few wandering stems up the face (just off it) with leaf clusters."""
+    r = rnd(seed)
+    for s in range(r.randint(2, 3)):
+        pa, py = a + r.uniform(-0.2, 0.2), y0
+        top = y0 + height * r.uniform(0.6, 1.0)
+        while py < top:
+            na = pa + r.uniform(-0.3, 0.3)
+            na = max(a - spread, min(a + spread, na))
+            ny = py + r.uniform(0.25, 0.45)
+            W.tube("Stem", (pa, py, 0.03), (na, ny, 0.03), 0.016, "stem", sides=5)
+            for k in range(leaves):
+                la, ly = na + r.uniform(-0.18, 0.18), ny + r.uniform(-0.2, 0.1)
+                ld, lw, lh = r.uniform(0.04, 0.11), r.uniform(0.05, 0.08), r.uniform(0.04, 0.07)
+                lk, lt, ln = r.choice(("leaf", "leaf2")), r.uniform(0, 90), r.uniform(-30, 30)
+                ln = ln if abs(ln) >= 8.0 else math.copysign(8.0, ln)  # never near flat to a face it crosses
+                W.obox("Leaf", la, ly, ld, lw, lh, 0.005, lk, tilt=lt, lean=ln)
+            pa, py = na, ny
+
+
+def weeds_along(W, a0, a1, seed, n=None, y=0.0):
+    r = rnd(seed)
+    for k in range(n if n is not None else int(abs(a1 - a0) / 1.6) + 1):
+        a = r.uniform(a0, a1)
+        tuft("Weeds", W.P(a, y, r.uniform(0.04, 0.18)), r.uniform(0.18, 0.45), r.randint(0, 99999))
+
+
+def rubble(c, rad, seed, n=8, h=0.3, mk="rubble", bricks=6):
+    """A low heap of chunks and loose bricks round c (Godot), never taller than h."""
+    r = rnd(seed)
+    for k in range(n):
+        ang, dist = r.uniform(0, 2 * math.pi), rad * math.sqrt(r.random())
+        p = (c[0] + dist * math.cos(ang), c[1], c[2] + dist * math.sin(ang))
+        s = r.uniform(0.12, 0.3) * (1.0 - 0.5 * dist / max(rad, 0.01))
+        blob("Rubble", p, s, r.choice((mk, "concrete", "brick_dk")), r.randint(0, 99999), squash=min(0.9, h / max(s, 0.01)))
+    for k in range(bricks):
+        ang, dist = r.uniform(0, 2 * math.pi), rad * 1.2 * math.sqrt(r.random())
+        p = (c[0] + dist * math.cos(ang), c[1] + 0.04, c[2] + dist * math.sin(ang))
+        obox("Brick", p, (0.11, 0.035, 0.055), r.choice(("brick", "brick_dk")), yaw=r.uniform(0, 180), roll=r.uniform(-15, 15))
+
+
+def tube_light(c, length, axis, seed, dead=False, hang=0.0):
+    """A surface fluorescent fitting under a ceiling (c = centre of its top, Godot), along axis
+    "x" or "z"; `hang` drops one end (a fitting come loose, degrees)."""
+    hx, hz = (length / 2, 0.14) if axis == "x" else (0.14, length / 2)
+    piv = (c[0] - hx, c[1], c[2]) if axis == "x" else (c[0], c[1], c[2] - hz)
+    kw = dict(roll=-hang) if axis == "x" else dict(pitch=hang)
+    obox("Fixture", (c[0], c[1] - 0.045, c[2]), (hx, 0.045, hz), "fixture", pivot=piv, **kw)
+    obox("Tube", (c[0], c[1] - 0.1, c[2]), (hx * 0.92, 0.012, hz * 0.6), "bulb_dead" if dead else "tube", pivot=piv, **kw)
+
+
+def ac_unit(W, a, y, seed, d0=0.0):
+    """A window / wall air conditioner sticking out of the face: casing, louvres, rusty drip."""
+    r = rnd(seed)
+    W.box("AC", a - 0.36, a + 0.36, y, y + 0.46, d0, d0 + 0.5, "ac")
+    for k in range(5):
+        yy = y + 0.07 + k * 0.075
+        W.box("ACFin", a - 0.3, a + 0.3, yy, yy + 0.025, d0 + 0.5, d0 + 0.52, "steel_dk")
+    W.box("ACBracket", a - 0.32, a - 0.28, y - 0.25, y, 0.0, d0 + 0.42, "rust")
+    W.box("ACBracket", a + 0.28, a + 0.32, y - 0.25, y, 0.0, d0 + 0.42, "rust")
+    W.decal("ACDrip", a - 0.12, a + 0.12, y - 1.4 - r.uniform(0, 0.6), y - 0.02, "city_grime")
+
+
+def plaque(W, a, y, w, h, mk="gold", d=0.0):
+    W.box("Plaque", a - w / 2, a + w / 2, y - h / 2, y + h / 2, d, d + 0.02, mk)
+
+
+def clock(W, a, y, r=0.32, d=0.0):
+    pts = []
+    for i in range(16):
+        t = 2 * math.pi * i / 16
+        pts += [(a + r * math.cos(t), y + r * math.sin(t), d), (a + r * math.cos(t), y + r * math.sin(t), d + 0.06)]
+    W.pts("Clock", pts, "white")
+    pts = []
+    for i in range(16):
+        t = 2 * math.pi * i / 16
+        pts += [(a + (r + 0.04) * math.cos(t), y + (r + 0.04) * math.sin(t), d), (a + (r + 0.04) * math.cos(t), y + (r + 0.04) * math.sin(t), d + 0.045)]
+    W.pts("ClockRim", pts, "black")
+    W.obox("Hand", a + 0.08, y + 0.06, d + 0.07, 0.11, 0.012, 0.004, "black", tilt=30)
+    W.obox("Hand", a - 0.02, y - 0.1, d + 0.078, 0.012, 0.15, 0.004, "black", tilt=12)
+
+
+def ring(base, c, r0, r1, y0, y1, mk, n=24):
+    """A flat ring (a painted circle) on the ground: one mesh of n quads plus its rims (not a hull:
+    the ring is concave)."""
+    bm = bmesh.new()
+    vs = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        vs.append([bm.verts.new(g2b((c[0] + r * math.cos(t), y, c[1] + r * math.sin(t)))) for (r, y) in ((r0, y0), (r1, y0), (r1, y1), (r0, y1))])
+    for i in range(n):
+        a, b = vs[i], vs[(i + 1) % n]
+        for k in range(4):
+            bm.faces.new((a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(base)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat(mk))
+    ob = bpy.data.objects.new(base, me)
+    S["coll"].objects.link(ob)
+    return ob
+
+
+def stairs(axis, l0, l1, s0, s1, y0, y1, mk="city_concrete", nose="steel_dk", rise=0.2):
+    """Visible steps over a walkable ramp (collision stays the smooth ramp): runs along axis from
+    s0 (height y0) to s1 (y1), lane l0..l1 across. Each tread sits at the ramp's height at its
+    middle, so feet stay within half a riser of the steps; a steel nosing on each front edge."""
+    n = max(1, int(round(abs(y1 - y0) / rise)))
+    lo = min(y0, y1)
+    sg = 1.0 if s1 > s0 else -1.0
+    for i in range(n):
+        ta, tb = i / n, (i + 1) / n
+        sa, sb = s0 + (s1 - s0) * ta, s0 + (s1 - s0) * tb
+        top = y0 + (y1 - y0) * (ta + tb) / 2
+        e0, e1 = sorted((sa - 0.012 * sg, sa + 0.04 * sg))
+        a, b = min(sa, sb), max(sa, sb)
+        if axis == "z":
+            box("Step", l0, l1, lo, top, a, b, mk, collide=False)
+            box("Nosing", l0 + 0.03, l1 - 0.03, top - 0.025, top + 0.008, e0, e1, nose, collide=False)
+        else:
+            box("Step", a, b, lo, top, l0, l1, mk, collide=False)
+            box("Nosing", e0, e1, top - 0.025, top + 0.008, l0 + 0.03, l1 - 0.03, nose, collide=False)
+
+
+# ---------------------------------------------------------------------------- finish
+def finish_detail(name):
+    """zf cleanup over the visible pieces, join them into SM_<name>, box UVs, save the .blend and
+    export the .glb (no images). Returns the triangle count."""
+    for o in bpy.data.objects:
+        if o.name.endswith("colonly"):
+            o.display_type = "WIRE"
+            o.hide_render = True
+    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    triangulate(vis)
+    zf_delete_ground_faces(vis)
+    if globals().get("ZF_DEBUG") == 2:
+        return 0  # stop before the passes, to inspect what the generator laid flush
+    # Per object, and per material within an object: Godot draws each material of the joined
+    # mesh as its own surface, so two materials' flush faces fight too. (Not after the join: there
+    # one material's piece spans the building, and sinking one face drags every coplanar face.)
+    pushed = zf_resolve(vis, passes=20, split_materials=True, joined=True)
+    for _round in range(6):
+        log = []
+        left = zf_resolve(vis, passes=1, log=log, split_materials=True, joined=True)
+        if not left:
+            break
+        pushed += left
+        # A nail head caught between two planks' faces 6 mm apart can move neither way: drop it.
+        for nm in sorted({e.split()[1].rsplit("#", 1)[0] for e in log}):
+            ob = bpy.data.objects.get(nm)
+            if ob is not None and max(ob.dimensions) < 0.05:
+                bpy.data.objects.remove(ob)
+        vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    if left:
+        print("WARNING %s: %d flush face pairs left after the z-fight passes" % (name, left))
+    if globals().get("ZF_DEBUG"):
+        return 0  # leave the pieces unjoined for inspection
+    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and len(o.data.polygons)]
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and not len(o.data.polygons)]:
+        bpy.data.objects.remove(o)
+    win = bpy.context.window_manager.windows[0]
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
+    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=vis[0],
+                                   selected_editable_objects=vis, selected_objects=vis):
+        bpy.ops.object.join()
+    o = vis[0]
+    o.name = "SM_" + name
+    o.data.name = "SM_" + name
+    for k in ("shell", "base"):
+        if k in o.keys():
+            del o[k]
+    _box_uvs(o)
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    blend = ROOT + "assets/source/buildings/%s.blend" % name
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    if os.path.exists(blend + "1"):
+        os.remove(blend + "1")
+    import logging
+    logging.disable(logging.WARNING)
+    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
+        bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s.glb" % name, export_format="GLB",
+                                  use_selection=False, export_yup=True, export_apply=True, export_extras=True,
+                                  export_image_format="NONE")
+    cols = [x for x in bpy.data.objects if x.name.endswith("colonly")]
+    print("%s: %d tris, %d materials, %d collision bodies, %d z-fight pushes" % (name, tris, len(o.data.materials), len(cols), pushed))
+    return tris

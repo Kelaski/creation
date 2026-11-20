@@ -16,9 +16,15 @@ COLORS = {
 }
 
 
-def start(origin):
+def start(origin, detail=False):
+    """detail=True (Tasks 5-7, the detailed models): every collision piece becomes an invisible
+    <Name>-convcolonly body plus a visible copy V_<Name> (custom props "shell" = its material key,
+    "base" = its name) that detail.py paints, cuts and joins; boards_x / boards_z only record the
+    boarded window (S["boarded"]) for detail.py to dress."""
     bpy.ops.wm.read_homefile(use_empty=True)
     S["O"] = origin
+    S["detail"] = detail
+    S["boarded"] = []
     S["count"] = {}
     S["mats"] = {}
     S["coll"] = bpy.context.scene.collection
@@ -62,6 +68,14 @@ def hull(base, pts, mkey, collide=True):
     bm.to_mesh(me)
     bm.free()
     me.materials.append(mat(mkey))
+    if collide and S.get("detail"):
+        ob = bpy.data.objects.new(name + "-convcolonly", me)
+        S["coll"].objects.link(ob)
+        vis = bpy.data.objects.new("V_" + name, me.copy())
+        vis["shell"] = mkey
+        vis["base"] = base
+        S["coll"].objects.link(vis)
+        return ob
     ob = bpy.data.objects.new(name + ("-convcol" if collide else ""), me)
     S["coll"].objects.link(ob)
     return ob
@@ -132,11 +146,17 @@ def wall_z(base, x0, x1, z0, z1, y0, y1, openings=(), mkey="wall"):
 
 def boards_x(z_face, xa, xb, ya, yb, out):
     """Planks over a boarded window in a wall along x; out = +1/-1 the side they sit on."""
+    if S.get("detail"):
+        S["boarded"].append(("x", z_face, out, xa, xb, ya, yb))
+        return
     z = z_face + out * 0.04
     box("Boards", xa - 0.1, xb + 0.1, ya, yb, min(z, z + out * 0.06), max(z, z + out * 0.06), "boards", collide=False)
 
 
 def boards_z(x_face, za, zb, ya, yb, out):
+    if S.get("detail"):
+        S["boarded"].append(("z", x_face, out, za, zb, ya, yb))
+        return
     x = x_face + out * 0.04
     box("Boards", min(x, x + out * 0.06), max(x, x + out * 0.06), ya, yb, za - 0.1, zb + 0.1, "boards", collide=False)
 
@@ -396,16 +416,18 @@ def _zf_sign(f, other, thin):
     return 1.0 if thin else -1.0
 
 
-def zf_resolve(objs, passes=12, log=None, split_materials=False):
+def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
     """Pushes flush coplanar faces apart (see above); returns how many pushes it made. A piece is
-    one object, or with split_materials one material's part of it."""
+    one object, or with split_materials one material's part of it. joined: the objects become
+    one mesh (the detailed buildings), drawn one surface per material, so two pieces of the same
+    material never fight and are left alone (pushing them only starts chains of pushes)."""
     import math as _m
     cos_max = _m.cos(_m.radians(ZF_ANGLE))
     total = 0
     vis = [ob for ob in objs if _zf_visible(ob)]
     moved = {}  # thin piece -> the directions it was shifted
     for _p in range(passes):
-        faces = []  # (ob, n, d, poly3, area, centroid, piece key, piece vertex ids)
+        faces = []  # (ob, n, d, poly3, area, centroid, piece key, piece vertex ids, material name)
         for ob in vis:
             mw = ob.matrix_world
             pieces = _zf_pieces(ob, split_materials)
@@ -418,7 +440,8 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False):
                 n = n.normalized()
                 c = sum(pts, Vector()) / len(pts)
                 pk = 0 if one else f.material_index
-                faces.append((ob, n, n.dot(c), pts, f.area, c, (ob.name, pk), pieces[pk]))
+                mname = ob.data.materials[f.material_index].name if ob.data.materials else ""
+                faces.append((ob, n, n.dot(c), pts, f.area, c, (ob.name, pk), pieces[pk], mname))
         buckets = {}
         for i, f in enumerate(faces):
             n, d = f[1], f[2]
@@ -437,13 +460,19 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False):
             return not thin(f) or all((f[1] * sgn).dot(m) > 0.99 for m in moved.get(f[6], []))
 
         actions = {}
+        # A flush pair's partner holds still this pass: otherwise both faces of a pair (each the
+        # smaller face of some other pair) sink the same way together and stay flush forever.
+        held_faces, held_pieces, moving_pieces = set(), set(), set()
+
+        def fkey(f):
+            return (f[6], round(f[2], 4), tuple(round(q, 2) for q in f[1]))
         for k, own in buckets.items():
             nxt = buckets.get((k[0], k[1], k[2], k[3] + 1), [])
             cand = own + nxt
             for x in range(len(own)):
                 for y in range(x + 1, len(cand)):
                     A, B = faces[cand[x]], faces[cand[y]]
-                    if A[6] == B[6]:
+                    if A[6] == B[6] or (joined and A[8] == B[8]):
                         continue
                     if A[1].dot(B[1]) < cos_max:
                         continue
@@ -455,15 +484,26 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False):
                     pb = [(p[u], p[w]) for p in B[3]]
                     if _zf_overlap(pa, pb) / max(abs(A[1][ax]), 1e-6) <= ZF_AREA:
                         continue
-                    tgt, other = (A, B) if A[4] <= B[4] else (B, A)
+                    # A thin piece moves before a solid's face: sinking a solid face into a stack
+                    # of thin pieces at 1 cm steps would only meet the next one, pass after pass.
+                    if thin(A) != thin(B):
+                        tgt, other = (A, B) if thin(A) else (B, A)
+                    else:
+                        tgt, other = (A, B) if A[4] <= B[4] else (B, A)
                     sgn = _zf_sign(tgt, other, thin(tgt))
                     if not may_move(tgt, sgn):
                         tgt, other = other, tgt
                         sgn = _zf_sign(tgt, other, thin(tgt))
                     if not may_move(tgt, sgn):
                         continue
-                    key = (tgt[6], round(tgt[2], 4), tuple(round(q, 2) for q in tgt[1]))
+                    key, okey = fkey(tgt), fkey(other)
+                    if key in held_faces or okey in actions or (thin(tgt) and tgt[6] in held_pieces)                             or (thin(other) and other[6] in moving_pieces):
+                        continue
                     actions[key] = (tgt, sgn, thin(tgt))
+                    held_faces.add(okey)
+                    held_pieces.add(other[6])
+                    if thin(tgt):
+                        moving_pieces.add(tgt[6])
         if not actions:
             break
         shifted = set()

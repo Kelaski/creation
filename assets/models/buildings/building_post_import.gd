@@ -3,7 +3,9 @@ extends EditorScenePostImport
 ## Buildings: the importer-generated StaticBody3Ds (from the -col / -convcol meshes) get a layer by
 ## name prefix -- Floor* / Roof* = Motor.L_FLOOR, Ground* = Motor.L_SOLID, anything else = Motor.L_WALL
 ## -- and collide with nothing (mask 0). Blender empties (Stair0..N, RoofAccess, Sign) come in as
-## plain Node3Ds and become Marker3Ds with the same name and transform.
+## plain Node3Ds and become Marker3Ds with the same name and transform. The detailed models' city_*
+## materials (Blender placeholders) are swapped for the shared res://assets/materials/city/*.tres,
+## named the way the furniture kit's import names them (InteriorImport.city_key).
 
 ## Motor's layers, copied rather than preloaded: player/motor/motor.gd does not compile in --script /
 ## headless import mode (no NetworkTime autoload), and a failed preload once left an import cache
@@ -11,6 +13,10 @@ extends EditorScenePostImport
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_WALL: int = 2  ## Motor.L_WALL
 const L_SOLID: int = 16  ## Motor.L_SOLID
+const CITY_PREFIX: String = "city_"
+const CITY_DIR: String = "res://assets/materials/city/"
+## The furniture kit's import script: its static city_key() names the shared material.
+const InteriorImport: GDScript = preload("res://assets/models/interior/interior_post_import.gd")
 
 
 func _post_import(scene: Node) -> Object:
@@ -19,6 +25,8 @@ func _post_import(scene: Node) -> Object:
 
 
 func _fix(n: Node, root: Node) -> void:
+	if n is MeshInstance3D:
+		_city_materials(n as MeshInstance3D)
 	if n is StaticBody3D:
 		var body: StaticBody3D = n as StaticBody3D
 		# The importer leaves the -col mesh as the visible mesh and hangs a body named "StaticBody3D"
@@ -51,6 +59,23 @@ func _to_marker(old: Node, parent: Node, root: Node) -> void:
 	parent.add_child(m)
 	parent.move_child(m, idx)
 	m.owner = root
+
+
+## Detailed models (Tasks 5-7): surfaces whose glTF material is named city_<name> get the shared
+## res://assets/materials/city/<name>.tres (the .glb carries no images), the furniture kit's rule.
+func _city_materials(mi: MeshInstance3D) -> void:
+	var mesh: Mesh = mi.mesh
+	if mesh == null:
+		return
+	for i: int in mesh.get_surface_count():
+		var cur: Material = mesh.surface_get_material(i)
+		if cur == null or not cur.resource_name.begins_with(CITY_PREFIX):
+			continue
+		var path: String = CITY_DIR + InteriorImport.city_key(cur.resource_name) + ".tres"
+		if ResourceLoader.exists(path):
+			mesh.surface_set_material(i, load(path) as Material)
+		else:
+			push_warning("building_post_import: %s has no shared material %s" % [mi.name, path])
 
 
 static func _layer_for(body_name: String) -> int:

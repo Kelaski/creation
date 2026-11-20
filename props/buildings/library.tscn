@@ -2,7 +2,12 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bkvck"]
 [ext_resource type="PackedScene" uid="uid://21stvon0vxlt" path="res://assets/models/buildings/library.glb" id="2_7y4oi"]
-[ext_resource type="Script" uid="uid://orgis14w52ty" path="res://props/buildings/blockout_box.gd" id="3_ym6x7"]
+[ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="3_dixsh"]
+[ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="4_df1hj"]
+[ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="5_qi3kf"]
+[ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="6_qhesy"]
+[ext_resource type="PackedScene" path="res://props/interior/school_desk.tscn" id="7_bgphp"]
+[ext_resource type="Script" uid="uid://1fwwa0pjbhml" path="res://props/buildings/flicker_light.gd" id="8_aidp5"]
 
 [node name="library" type="Node3D" unique_id=145161856]
 script = ExtResource("1_bkvck")
@@ -14,48 +19,111 @@ roof_access = true
 
 [node name="Model" parent="." unique_id=1515824004 instance=ExtResource("2_7y4oi")]
 
-[node name="Furniture" type="Node3D" parent="." unique_id=1295733215]
+[node name="Furniture" type="Node3D" parent="." unique_id=331122209]
 
-[node name="BookStacks1" type="Node3D" parent="Furniture" unique_id=1034283769]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, 1)
-script = ExtResource("3_ym6x7")
-size = Vector3(3, 1.8, 0.6)
+[node name="Counter" parent="Furniture" unique_id=346901809 instance=ExtResource("3_dixsh")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 4.6, 0.015, 4.8)
 
-[node name="BookStacks2" type="Node3D" parent="Furniture" unique_id=251429482]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -2)
-script = ExtResource("3_ym6x7")
-size = Vector3(3, 1.8, 0.6)
+[node name="StackA0" parent="Furniture" unique_id=6289402 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.57, 0.015, 1)
 
-[node name="BookStacks3" type="Node3D" parent="Furniture" unique_id=1273748360]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -5)
-script = ExtResource("3_ym6x7")
-size = Vector3(3, 1.8, 0.6)
+[node name="StackA1" parent="Furniture" unique_id=617848382 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.23, 0.015, 1)
 
-[node name="BookStacksB1" type="Node3D" parent="Furniture" unique_id=979928960]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 4, -1)
-script = ExtResource("3_ym6x7")
-size = Vector3(3, 1.8, 0.6)
+[node name="StackB0" parent="Furniture" unique_id=1138840361 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.57, 0.015, -2)
 
-[node name="BookStacksB2" type="Node3D" parent="Furniture" unique_id=323020192]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 4, -4)
-script = ExtResource("3_ym6x7")
-size = Vector3(3, 1.8, 0.6)
+[node name="StackB1" parent="Furniture" unique_id=1265522448 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.23, 0.015, -2)
 
-[node name="BookStacksB3" type="Node3D" parent="Furniture" unique_id=704147617]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 4, -5.8)
-script = ExtResource("3_ym6x7")
-size = Vector3(3, 1.8, 0.6)
+[node name="StackS0" parent="Furniture" unique_id=677089019 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 0.015, -6.38)
 
-[node name="Desk" type="Node3D" parent="Furniture" unique_id=1924962084]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 4.5)
-script = ExtResource("3_ym6x7")
-size = Vector3(1.6, 0.8, 0.8)
-solid = false
-color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+[node name="StackS1" parent="Furniture" unique_id=1451551588 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.75, 0.015, -6.38)
 
-[node name="ReadingTable" type="Node3D" parent="Furniture" unique_id=2041881000]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -4.5)
-script = ExtResource("3_ym6x7")
-size = Vector3(2, 0.75, 1)
-solid = false
-color = Color(0.72156864, 0.6117647, 0.45490196, 1)
+[node name="ReadingTable0" parent="Furniture" unique_id=1557124287 instance=ExtResource("5_qi3kf")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0.015, -3.4)
+
+[node name="ReadingTable1" parent="Furniture" unique_id=624829442 instance=ExtResource("5_qi3kf")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.2, 0.015, -4.8)
+
+[node name="Sofa" parent="Furniture" unique_id=315684903 instance=ExtResource("6_qhesy")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -6.65, 0.015, -6.23)
+
+[node name="Carrel0" parent="Furniture" unique_id=1903225382 instance=ExtResource("7_bgphp")]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, -1, 0.015, 0.8)
+
+[node name="Carrel1" parent="Furniture" unique_id=1587732123 instance=ExtResource("7_bgphp")]
+transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, 0.6, 0.015, 1)
+
+[node name="Carrel2" parent="Furniture" unique_id=811384142 instance=ExtResource("7_bgphp")]
+transform = Transform3D(-0.9396926, 0, 0.3420202, 0, 1, 0, -0.3420202, 0, -0.9396926, -0.6, 0.015, -1)
+
+[node name="Carrel3" parent="Furniture" unique_id=366788906 instance=ExtResource("7_bgphp")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -4.8, 0.015, -2.2)
+
+[node name="Carrel4" parent="Furniture" unique_id=585762558 instance=ExtResource("7_bgphp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.015, -3.7)
+
+[node name="StackC0" parent="Furniture" unique_id=517476838 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.57, 4, 1.8)
+
+[node name="StackC1" parent="Furniture" unique_id=1593009091 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.23, 4, 1.8)
+
+[node name="StackS2" parent="Furniture" unique_id=1390626197 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 4, -6.38)
+
+[node name="StackS3" parent="Furniture" unique_id=1201510179 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.75, 4, -6.38)
+
+[node name="StackD0" parent="Furniture" unique_id=1430126509 instance=ExtResource("4_df1hj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.15, 4, -5.4)
+
+[node name="RefDesk" parent="Furniture" unique_id=2143709847 instance=ExtResource("5_qi3kf")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.5, 4, 5.6)
+
+[node name="Carrel5" parent="Furniture" unique_id=1785428115 instance=ExtResource("7_bgphp")]
+transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, -1.8, 4, 5)
+
+[node name="Carrel6" parent="Furniture" unique_id=329754523 instance=ExtResource("7_bgphp")]
+transform = Transform3D(-0.08715577, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, -0.08715577, 5.3, 4, 5.2)
+
+[node name="Lights" type="Node3D" parent="." unique_id=552415241]
+
+[node name="ExitSign" type="OmniLight3D" parent="Lights" unique_id=1359840021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.06, 6.5)
+light_color = Color(0.3, 1, 0.5, 1)
+light_energy = 0.6
+omni_range = 2.5
+
+[node name="LitWindow" type="OmniLight3D" parent="Lights" unique_id=943145671]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 5.7, -7.45)
+light_color = Color(1, 0.7, 0.4, 1)
+light_energy = 0.8
+omni_range = 2.2
+
+[node name="Pendant" type="OmniLight3D" parent="Lights" unique_id=1978500730]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 5.2, 1.6)
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 0.8
+omni_range = 4.0
+script = ExtResource("8_aidp5")
+calm_min = 4.0
+calm_max = 11.0
+flicker_seed = 7
+
+[node name="SignLightL" type="SpotLight3D" parent="Lights" unique_id=325931143]
+transform = Transform3D(0.7738402, 0.5244776, 0.35509804, 0, 0.560639, -0.8280603, -0.6333809, 0.64078635, 0.433845, -1.55, 2.55, 7.8)
+light_color = Color(1, 0.9, 0.7, 1)
+light_energy = 2.0
+spot_range = 3.0
+spot_angle = 40.0
+
+[node name="SignLightR" type="SpotLight3D" parent="Lights" unique_id=1284449192]
+transform = Transform3D(0.7738402, -0.5244776, -0.35509804, 0, 0.560639, -0.8280603, 0.6333809, 0.64078635, 0.433845, 1.55, 2.55, 7.8)
+light_color = Color(1, 0.9, 0.7, 1)
+light_energy = 2.0
+spot_range = 3.0
+spot_angle = 40.0

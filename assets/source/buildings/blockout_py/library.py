@@ -1,6 +1,10 @@
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+# DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 5) keeps the
+# same collision as invisible -convcolonly bodies and dresses it (library_detail.py).
+DETAIL = globals().get("DETAIL", True)
+PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
 # World frame: the library stands at (7, 0, -27.2) in maps/arena_small_01.tscn (x -1..15, z -34.2..-20.2).
-start((7.0, 0.0, -27.2))
+start((7.0, 0.0, -27.2), detail=DETAIL)
 T = 0.3
 H = 8.6
 wall_x("WallN", -20.2 - T, -20.2, -1.0, 15.0, 0.0, H,
@@ -44,4 +48,8 @@ empty("Stair4", (2.8, 4.0, -30.4))
 empty("RoofAccess", (2.3, 8.0, -22.2))
 # Sign carrier: a carved stone panel on the facade over the main entrance.
 empty("Sign", (7.0, 3.6, -20.2), 180.0)
-finish("library")
+if DETAIL:
+    exec(open(PY + "library_detail.py").read())
+    finish_detail("library")
+else:
+    finish("library")
