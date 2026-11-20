@@ -16,6 +16,7 @@ sign_text = "POOPVILLE PUBLIC LIBRARY – SHHH!"
 sign_color = Color(0.84705883, 0.8156863, 0.7529412, 1)
 text_color = Color(0.22745098, 0.2, 0.17254902, 1)
 roof_access = true
+furniture_view_end = 74.0
 
 [node name="Model" parent="." unique_id=1515824004 instance=ExtResource("2_7y4oi")]
 

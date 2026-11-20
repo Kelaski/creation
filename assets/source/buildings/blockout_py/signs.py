@@ -140,9 +140,9 @@ def monument():
     # The coping over the panel is pitched (solid, ~52 deg, no perch), cracked across with a step.
     hull("Coping", [(x, 1.55, dz) for x in (-1.05, 0.02) for dz in (-0.18, 0.18)] + [(x, 1.78, 0.0) for x in (-1.05, 0.02)], "stone", collide=True)
     hull("Coping", [(x, 1.53, dz) for x in (0.02, 1.05) for dz in (-0.18, 0.18)] + [(x, 1.76, 0.0) for x in (0.02, 1.05)], "stone", collide=True)
-    obox("Peel", (0.6, 0.9, -0.125), (0.18, 0.08, 0.003), "peel", roll=12.0)
-    # Bird droppings down the panel (a pigeon's favourite), a vine up the left pillar, weeds.
-    for (x, l) in ((-0.3, 0.25), (0.15, 0.4), (0.7, 0.18)):
+    # Bird droppings down the panel's frame (a pigeon's favourite: short, they stop above the text
+    # box -- a peel patch and longer streaks crossed the letters), a vine up the left pillar, weeds.
+    for (x, l) in ((-0.3, 0.06), (0.15, 0.08), (0.7, 0.05)):
         box("Dropping", x - 0.02, x + 0.02, 1.47 - l, 1.47, -0.165, -0.16, "dropping", collide=False)
     for i in range(7):
         y = 0.2 + i * 0.24

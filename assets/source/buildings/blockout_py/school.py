@@ -81,8 +81,10 @@ empty("Stair3", (2.3, 4.0, 8.3))
 empty("Stair4", (2.3, 8.0, 1.3))
 empty("Stair5", (0.3, 8.0, 1.3))
 empty("RoofAccess", (0.3, 12.0, 8.3))
-# Sign carrier: a brick monument on the street-side lawn by the main entrance.
-empty("Sign", (5.0, 0.0, -1.55), 0.0)
+# Sign carrier: a brick monument on the street-side lawn by the main entrance, at x 7.6 so the
+# street lamp at x 6 (z -4.2) stands clear of the line from the street to the text
+# (sign_legibility_check).
+empty("Sign", (7.6, 0.0, -1.55), 0.0)
 if DETAIL:
     exec(open(PY + "school_detail.py").read())
     finish_detail("school")

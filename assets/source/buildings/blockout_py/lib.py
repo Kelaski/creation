@@ -420,7 +420,10 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
     """Pushes flush coplanar faces apart (see above); returns how many pushes it made. A piece is
     one object, or with split_materials one material's part of it. joined: the objects become
     one mesh (the detailed buildings), drawn one surface per material, so two pieces of the same
-    material never fight and are left alone (pushing them only starts chains of pushes)."""
+    material never fight and are left alone (pushing them only starts chains of pushes).
+    Since Task 5 every caller gets two more rules: a flush pair's partner holds still for the pass,
+    and a thin piece moves before a solid face. Glbs generated before then were not regenerated;
+    after regenerating one, re-run zfight_check."""
     import math as _m
     cos_max = _m.cos(_m.radians(ZF_ANGLE))
     total = 0
@@ -440,7 +443,8 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
                 n = n.normalized()
                 c = sum(pts, Vector()) / len(pts)
                 pk = 0 if one else f.material_index
-                mname = ob.data.materials[f.material_index].name if ob.data.materials else ""
+                mats = ob.data.materials
+                mname = mats[f.material_index].name if f.material_index < len(mats) and mats[f.material_index] else ""
                 faces.append((ob, n, n.dot(c), pts, f.area, c, (ob.name, pk), pieces[pk], mname))
         buckets = {}
         for i, f in enumerate(faces):
@@ -497,7 +501,8 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
                     if not may_move(tgt, sgn):
                         continue
                     key, okey = fkey(tgt), fkey(other)
-                    if key in held_faces or okey in actions or (thin(tgt) and tgt[6] in held_pieces)                             or (thin(other) and other[6] in moving_pieces):
+                    if (key in held_faces or okey in actions or (thin(tgt) and tgt[6] in held_pieces)
+                            or (thin(other) and other[6] in moving_pieces)):
                         continue
                     actions[key] = (tgt, sgn, thin(tgt))
                     held_faces.add(okey)

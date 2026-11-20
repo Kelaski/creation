@@ -102,8 +102,10 @@ for i, (x, z) in enumerate(((-0.9, 31.6), (-0.4, 33.3), (2.0, 33.55), (5.0, 33.5
 empty("Stair0", (-1.6, 0.0, 28.7))
 empty("Stair1", (0.9, 0.0, 28.7))
 empty("Stair2", (7.0, 4.0, 28.7))
-# Sign carrier: a mailbox on a post at the front path by the sidewalk.
-empty("Sign", (-1.85, 0.0, 27.3), 90.0)
+# Sign carrier: a mailbox on a post at the front path by the sidewalk, its name plate towards the
+# street (+Z; at 90 it faced the porch: sign_legibility_check), 0.3 m further from the porch so
+# the turned box stays outside the footprint.
+empty("Sign", (-2.15, 0.0, 27.3), -90.0)
 # Decay route (building_route_check): sidewalk at the ramp foot -> rubble top -> floor 2.
 empty("Rubble0", (-3.0, 0.15, 31.2))
 empty("Rubble1", (6.6, 4.0, 31.0))

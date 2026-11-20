@@ -15,6 +15,10 @@ const L_WALL: int = 2  ## Motor.L_WALL
 const L_SOLID: int = 16  ## Motor.L_SOLID
 const CITY_PREFIX: String = "city_"
 const CITY_DIR: String = "res://assets/materials/city/"
+## The detailed models' flat painted colours, merged in Blender into one material carrying them as
+## vertex colours (detail.py flatten_colors): it becomes this shared vertex-colour material.
+const FLAT_NAME: String = "vcol_flat"
+const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 ## The furniture kit's import script: its static city_key() names the shared material.
 const InteriorImport: GDScript = preload("res://assets/models/interior/interior_post_import.gd")
 
@@ -69,6 +73,9 @@ func _city_materials(mi: MeshInstance3D) -> void:
 		return
 	for i: int in mesh.get_surface_count():
 		var cur: Material = mesh.surface_get_material(i)
+		if cur != null and cur.resource_name.begins_with(FLAT_NAME):
+			mesh.surface_set_material(i, load(FLAT_MATERIAL) as Material)
+			continue
 		if cur == null or not cur.resource_name.begins_with(CITY_PREFIX):
 			continue
 		var path: String = CITY_DIR + InteriorImport.city_key(cur.resource_name) + ".tres"

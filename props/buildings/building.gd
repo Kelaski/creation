@@ -46,10 +46,30 @@ const SIGN_PROUD: float = 0.025
 		_apply_sign()
 @export var floors: int = 2
 @export var roof_access: bool = false
+## Interior furniture (every GeometryInstance3D under the Furniture node) is drawn out to this
+## distance (m); 0 = always. Set it past the furthest spot the furniture can be seen from through
+## a window or doorway (tests/headless/furniture_view_check measures it), so it never pops out in
+## sight: then no fade is needed, and a fade would cost (a fading instance leaves the batched
+## opaque pass). furniture_view_margin is the hysteresis past the end, so it doesn't flicker.
+@export var furniture_view_end: float = 0.0
+@export var furniture_view_margin: float = 8.0
 
 
 func _ready() -> void:
 	_apply_sign()
+	_apply_furniture_range()
+
+
+## Sets furniture_view_end / furniture_view_margin (hysteresis, no fade) on every furniture mesh.
+func _apply_furniture_range() -> void:
+	var furniture: Node = get_node_or_null(^"Furniture")
+	if furniture == null or furniture_view_end <= 0.0 or Engine.is_editor_hint():
+		return  # the editor keeps every piece drawn
+	for n: Node in furniture.find_children("*", "GeometryInstance3D", true, false):
+		var g: GeometryInstance3D = n as GeometryInstance3D
+		g.visibility_range_end = furniture_view_end
+		g.visibility_range_end_margin = furniture_view_margin
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 
 ## The sign's Label3D (built on first use); null when the model has no Sign marker.

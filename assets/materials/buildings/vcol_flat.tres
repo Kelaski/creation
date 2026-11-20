@@ -1,0 +1,6 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "vcol_flat"
+vertex_color_use_as_albedo = true
+roughness = 0.9
