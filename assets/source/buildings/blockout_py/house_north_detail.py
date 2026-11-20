@@ -203,25 +203,27 @@ for k in range(6):
 on_roof("Tarp", 2.6, 25.6, 0.9, 0.7, "tarp", lift=0.03)
 for (x, z) in ((1.75, 26.25), (3.45, 26.25), (1.75, 24.95), (3.45, 24.95)):
     on_roof("TarpBrick", x, z, 0.11, 0.06, "brick", lift=0.05)
-# Clutter (R23): the chimney stack, the vent stack, the TV antenna, yard junk.
-with clutter("Chimney"):
-    x0, x1, z0, z1 = 6.5, 7.3, 25.4, 26.2
-    yb = roof_y(z0) - 0.3
+# Clutter (R23): the chimney stack, the vent stack, the TV antenna, yard junk. The chimney stands on
+# the north slope (task CC: on the south slope its solid top saw SpawnA, 5 m off the east gable,
+# over the roof; here the house hides it and SpawnD is over 20 m away).
+with clutter("Chimney", col=("hull", ("Chimney", "ChimneyBand", "ChimneyCap"))):  # solid (task CC); the pot is small
+    x0, x1, z0, z1 = 3.6, 4.4, 28.6, 29.4
+    yb = roof_y(z1) - 0.3  # the slope's low side
     box("Chimney", x0, x1, yb, 10.7, z0, z1, "city_brick", collide=False)
     box("ChimneyBand", x0 - 0.05, x1 + 0.05, 10.25, 10.4, z0 - 0.05, z1 + 0.05, "city_concrete", collide=False)
     box("ChimneyCap", x0 - 0.08, x1 + 0.08, 10.7, 10.82, z0 - 0.08, z1 + 0.08, "city_concrete", collide=False)
-    tube("ChimneyPot", (6.9, 10.82, 25.8), (6.9, 11.1, 25.8), 0.12, "terracotta" if "terracotta" in COLORS else "rust", 8)
-with clutter("VentStack"):
+    tube("ChimneyPot", (4.0, 10.82, 29.0), (4.0, 11.1, 29.0), 0.12, "terracotta" if "terracotta" in COLORS else "rust", 8)
+with clutter("VentStack", col=("hull", ("VentStack",))):
     tube("VentStack", (2.0, roof_y(28.6) - 0.1, 28.6), (2.0, roof_y(28.6) + 0.55, 28.6), 0.06, "steel_dk", 8)
     box("VentFlashing", 1.85, 2.15, roof_y(28.6) - 0.02, roof_y(28.6) + 0.04, 28.45, 28.75, "rust", collide=False)
-with clutter("Antenna"):
+with clutter("Antenna", col=("hull", ("AntennaMast",))):  # the mast only: the rods are cable-thin
     tube("AntennaMast", (0.6, RIDGE_Y, 27.0), (0.6, RIDGE_Y + 1.6, 27.0), 0.025, "steel", 6)
     for (y, L) in ((RIDGE_Y + 1.5, 0.9), (RIDGE_Y + 1.25, 0.7), (RIDGE_Y + 1.0, 0.5)):
         obox("AntennaRod", (0.6, y, 27.0), (0.015, 0.015, L), "steel", yaw=12, roll=4)
     obox("AntennaBent", (0.75, RIDGE_Y + 0.75, 27.3), (0.012, 0.012, 0.4), "steel", yaw=40, pitch=30)
 
 tube("AntennaWire", (0.6, RIDGE_Y + 0.4, 27.0), (0.1, EAVE - 0.3, 24.0), 0.006, "black", 3)
-obox("ChimneyBrickLoose", (7.25, roof_y(26.5) + 0.06, 26.5), (0.11, 0.035, 0.055), "brick", yaw=30, pitch=-ang)
+obox("ChimneyBrickLoose", (4.35, roof_y(28.3) + 0.06, 28.3), (0.11, 0.035, 0.055), "brick", yaw=30, pitch=ang)
 
 # ---------------------------------------------------------------- yard: weeds, a tire, a trash can
 r = rnd(840)
@@ -238,10 +240,10 @@ for (W, a0, a1, s) in ((WS, 0.0, 8.0, 841), (WE, 24.0, 30.0, 842), (WW, 24.0, 24
     weeds_along(W, a0, a1, s, n=6)
 vine(WE, 29.4, 0.1, 6.5, 844, spread=0.9)
 vine(WS, 0.5, 0.1, 5.0, 845, spread=0.8)
-with clutter("YardTire"):
+with clutter("YardTire", col=("hull", ("Tire",))):
     tube("Tire", (8.6, 0.0, 24.6), (8.6, 0.22, 24.6), 0.34, "tire", 12)
     tube("TireHole", (8.6, 0.221, 24.6), (8.6, 0.225, 24.6), 0.18, "dirt", 10)
-with clutter("YardCan"):
+with clutter("YardCan", col=("hull", ("TrashCan",))):  # the can; its lid lies flat (walk-through)
     obox("TrashCan", (8.55, 0.3, 23.4), (0.24, 0.3, 0.24), "steel", roll=88, yaw=30)
     obox("TrashLid", (9.0, 0.045, 22.95), (0.26, 0.02, 0.26), "steel", yaw=10)
 r = rnd(846)

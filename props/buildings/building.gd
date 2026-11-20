@@ -11,6 +11,7 @@ extends Node3D
 ## compile (no NetworkTime autoload). tests/headless/interior_props_check.gd asserts they match.
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_SOLID: int = 16  ## Motor.L_SOLID
+const CLUTTER_COL: String = "ClutterCol_"  ## building_post_import.CLUTTER_COL
 const SIGN_NAME: StringName = &"SignLabel"
 ## Sign carrier scenes, one per style: SIGN_DIR + "<style>.tscn" (a SignCarrier).
 const SIGN_DIR: String = "res://props/buildings/signs/"
@@ -82,7 +83,7 @@ func sign_label() -> Label3D:
 func footprint() -> PackedVector2Array:
 	var pts: PackedVector2Array = PackedVector2Array()
 	for s: CollisionShape3D in _shapes():
-		if (s.get_parent() as StaticBody3D).collision_layer & L_SOLID != 0:
+		if (s.get_parent() as StaticBody3D).collision_layer & L_SOLID != 0 or _is_clutter(s):
 			continue
 		var xf: Transform3D = s.global_transform
 		for v: Vector3 in _shape_points(s.shape):
@@ -98,7 +99,7 @@ func footprint_parts() -> Array[PackedVector2Array]:
 	var by_body: Dictionary = {}
 	for s: CollisionShape3D in _shapes():
 		var body: StaticBody3D = s.get_parent() as StaticBody3D
-		if body.collision_layer & L_SOLID != 0:
+		if body.collision_layer & L_SOLID != 0 or _is_clutter(s):
 			continue
 		var pts: PackedVector2Array = by_body.get(body, PackedVector2Array()) as PackedVector2Array
 		var xf: Transform3D = s.global_transform
@@ -157,6 +158,13 @@ func _shapes() -> Array[CollisionShape3D]:
 		if s.shape != null and s.get_parent() is StaticBody3D and not _in_carrier(s):
 			out.append(s)
 	return out
+
+
+## True for a solid roof or yard clutter piece's shape (task CC: ClutterCol_* / FloorClutterCol_*,
+## building_post_import): a wall AC, a chimney stack or a trash can by the wall is not the
+## building's outline, so footprint() and footprint_parts() (spacing, "inside") leave them out.
+func _is_clutter(s: CollisionShape3D) -> bool:
+	return String(s.get_parent().name).contains(CLUTTER_COL)
 
 
 ## True under a sign carrier: a monument or pole sign is street furniture, not the building.

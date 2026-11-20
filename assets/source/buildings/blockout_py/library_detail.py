@@ -209,8 +209,9 @@ for (W, a, y, w, h) in ((FW, -31.0, 3.2, 1.6, 1.2), (FS, 5.0, 6.0, 1.4, 1.0), (F
     W.decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks", d=0.012)
 # Urns on the parapet corners (the coping is the parapet's top; low, so no perch shelf).
 for (x, z) in ((-0.85, -20.35), (14.85, -20.35)):
-    tube("Urn", (x, H + 0.012, z), (x, H + 0.4, z), 0.16, "city_stone", 8)
-    ball("UrnTop", (x, H + 0.45, z), 0.12, "city_stone")
+    with clutter("Urn", col=("hull", None), separate=False):  # 0.57 m tall: solid (task CC)
+        tube("Urn", (x, H + 0.012, z), (x, H + 0.4, z), 0.16, "city_stone", 8)
+        ball("UrnTop", (x, H + 0.45, z), 0.12, "city_stone")
 
 # ---------------------------------------------------------------- roof
 # The caved-in patch over the east balcony (10.5..13 x, -32.7..-30.2 z): splintered joists across
@@ -255,8 +256,9 @@ for (x, z) in ((-0.3, -33.5), (14.3, -20.9)):
     box("Drain", x - 0.15, x + 0.15, 8.0, 8.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
 box("HatchCurb", LB[0], LB[1], 8.0, 8.14, SZ0 - 0.14, SZ0, "city_concrete", collide=False)
 # The AC unit hangs off the south parapet (outside: nothing to walk into on the roof).
-FS.box("RoofAC", 3.0, 4.6, 7.5, 8.55, 0.05, 0.95, "ac")
-FS.box("RoofACGrille", 3.15, 4.45, 7.62, 8.4, 0.95, 0.97, "steel_dk")
+with clutter("RoofAC", col=("box", ("RoofAC", "RoofACGrille")), separate=False):  # solid (task CC)
+    FS.box("RoofAC", 3.0, 4.6, 7.5, 8.55, 0.05, 0.95, "ac")
+    FS.box("RoofACGrille", 3.15, 4.45, 7.62, 8.4, 0.95, 0.97, "steel_dk")
 for a in (3.2, 4.4):
     FS.box("RoofACBracket", a - 0.04, a + 0.04, 7.2, 7.5, 0.0, 0.9, "rust")
 FS.tube("RoofACDuct", (3.8, 8.55, 0.4), (3.8, 8.75, 0.4), 0.09, "steel")

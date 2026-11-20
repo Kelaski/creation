@@ -165,7 +165,9 @@ GN.obox("DoorFallen", 17.4, 0.05, 1.15, 0.45, 0.025, 1.05, "door_blue")
 # Boarded (recorded by boards_x / boards_z): some get window air conditioners (upper floors, out
 # of reach), one glows from inside (the lit window, school.tscn adds its light).
 LIT = ("x", 0.0, 10.4, 1.0)
-AC_ON = {("x", 0.0, 5.3, 5.0), ("x", 0.0, 15.5, 9.0), ("z", 19.0, 3.5, 5.0)}
+# (Task CC: the floor-2 unit moved from the street front, x 5.3, to the west street window: its
+# solid top saw SpawnE within 20 m.)
+AC_ON = {("z", -1.0, 3.8, 5.0), ("x", 0.0, 15.5, 9.0), ("z", 19.0, 3.5, 5.0)}
 for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     W = WF(ax, face, out)
     key = (ax, face, round(a0, 2), round(y0, 2))
@@ -224,22 +226,30 @@ downpipe(WW, 6.0, TOP - 0.55)
 downpipe(GN, 9.6, GT - 0.55)
 downpipe(GW, 10.6, GT - 0.55)
 # Boiler chimney corbelled out of the gym's east wall (above head height), past the wing roof.
-for k in range(4):
-    GE.box("Corbel", 13.15 - 0.05 * k, 14.35 + 0.05 * k, 2.5 + 0.15 * k, 2.65 + 0.15 * k, 0.0, 0.15 + 0.13 * k, "city_brick")
-GE.box("Chimney", 13.15, 14.35, 3.1, 10.6, 0.0, 0.62, "city_brick")
-GE.box("ChimneyBand", 13.1, 14.4, 9.9, 10.1, 0.0, 0.67, "city_concrete")
-GE.box("ChimneyCap", 13.05, 14.45, 10.6, 10.75, -0.05, 0.72, "city_concrete")
-GE.box("Flue", 13.5, 14.0, 10.75, 11.1, 0.15, 0.47, "dark")
+# Solid pieces (task CC): the chimney, the condenser, the parapet AC, the dish, the water tank
+# and the rubble heaps; the thin bits on them (brackets, pipes, ducts, the flue) stay walk-through.
+with clutter("Chimney", col=("hull", ("Chimney", "ChimneyCap")), separate=False):  # the stack and its cap
+    for k in range(4):
+        GE.box("Corbel", 13.15 - 0.05 * k, 14.35 + 0.05 * k, 2.5 + 0.15 * k, 2.65 + 0.15 * k, 0.0, 0.15 + 0.13 * k, "city_brick")
+    # Above the gym parapet (8.6) nothing stands behind the stack: there it reaches back 0.25 m
+    # over the parapet so its back face is built (a box flush on the wall loses its back face).
+    GE.box("Chimney", 13.15, 14.35, 3.1, GT, 0.0, 0.62, "city_brick")
+    GE.box("Chimney", 13.15, 14.35, GT, 10.6, -0.25, 0.62, "city_brick")
+    GE.box("ChimneyBand", 13.1, 14.4, 9.9, 10.1, 0.0, 0.67, "city_concrete")
+    GE.box("ChimneyCap", 13.05, 14.45, 10.6, 10.75, -0.05, 0.72, "city_concrete")
+    GE.box("Flue", 13.5, 14.0, 10.75, 11.1, 0.15, 0.47, "dark")
 GE.decal("Soot", 13.2, 14.3, 8.6, 10.55, "city_grime", d=0.63)
 # Window and wall AC condensers on the alley and on the parapet (hung outside: no roof clutter to
 # walk through).
-GE.box("Condenser", 16.6, 17.6, 3.3, 4.1, 0.05, 0.75, "ac")
-GE.box("CondenserFan", 16.75, 17.45, 3.42, 3.98, 0.75, 0.77, "steel_dk")
+with clutter("Condenser", col=("box", ("Condenser", "CondenserFan")), separate=False):
+    GE.box("Condenser", 16.6, 17.6, 3.3, 4.1, 0.05, 0.75, "ac")
+    GE.box("CondenserFan", 16.75, 17.45, 3.42, 3.98, 0.75, 0.77, "steel_dk")
 for a in (16.7, 17.5):
     GE.box("CondenserBracket", a - 0.03, a + 0.03, 3.0, 3.3, 0.0, 0.7, "rust")
 GE.tube("CondenserPipe", (17.1, 4.1, 0.2), (17.1, 7.6, 0.08), 0.025, "steel_dk", sides=5)
-WE.box("RoofAC", 6.0, 7.6, 11.5, 12.55, 0.05, 0.95, "ac")
-WE.box("RoofACGrille", 6.15, 7.45, 11.62, 12.4, 0.95, 0.97, "steel_dk")
+with clutter("RoofAC", col=("box", ("RoofAC", "RoofACGrille")), separate=False):
+    WE.box("RoofAC", 6.0, 7.6, 11.5, 12.55, 0.05, 0.95, "ac")
+    WE.box("RoofACGrille", 6.15, 7.45, 11.62, 12.4, 0.95, 0.97, "steel_dk")
 for a in (6.2, 7.4):
     WE.box("RoofACBracket", a - 0.04, a + 0.04, 11.2, 11.5, 0.0, 0.9, "rust")
 WE.tube("RoofACDuct", (6.8, 12.55, 0.4), (6.8, 12.75, 0.4), 0.09, "steel")
@@ -280,24 +290,30 @@ for (x0, x1, z0, z1) in ((5.0, 7.5, 5.5, 7.0), (14.5, 16.0, 6.5, 8.5), (2.5, 3.6
 obox("Antenna", (8.0, 12.06, 4.5), (1.2, 0.03, 0.03), "steel", yaw=30)
 for k in range(5):
     obox("AntennaRod", (7.6 + 0.2 * k, 12.04, 4.5 + 0.12 * k), (0.02, 0.02, 0.4), "steel", yaw=30)
-# A satellite dish on the south parapet's outer face (street side), pointing up at the sky.
-WS.box("DishArm", 9.6, 9.7, 12.0, 12.1, 0.0, 0.5, "steel")
-WS.obox("Dish", 9.65, 12.35, 0.55, 0.4, 0.4, 0.03, "white", lean=-35)
-# Gym roof (8 m): drains, a vent run, a water tank high on steel legs in the NE corner (the tank
-# is above head height; its thin legs stand in the parapet corner).
-for (x, z) in ((10.0, 19.3), (18.3, 10.7)):
+# A satellite dish on the west parapet's outer face (street side), pointing up at the sky (task CC:
+# moved off the south parapet, where its solid top saw SpawnE within 20 m).
+with clutter("Dish", col=("hull", ("Dish",)), separate=False):  # the dish; its arm is a thin bracket
+    WW.box("DishArm", 2.95, 3.05, 12.0, 12.1, 0.0, 0.5, "steel")
+    WW.obox("Dish", 3.0, 12.35, 0.55, 0.4, 0.4, 0.03, "white", lean=-35)
+# Gym roof (8 m): drains, a vent run, a water tank high on steel legs against the wing wall (the tank
+# is above head height; it stands by the east parapet, clear of the floor-3 windows).
+for (x, z) in ((10.0, 19.3), (18.3, 19.3)):
     box("Drain", x - 0.15, x + 0.15, 8.0, 8.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
 for (x, z) in ((12.0, 15.0), (15.0, 12.5)):
     tube("Vent", (x, 8.0, z), (x, 8.35, z), 0.1, "steel", 8)
     obox("VentCap", (x, 8.4, z), (0.2, 0.05, 0.2), "steel")
-TX, TZ = 17.9, 18.9
-for (dx, dz) in ((-0.65, -0.65), (0.65, -0.65), (-0.65, 0.65), (0.65, 0.65)):
-    tube("TankLeg", (TX + dx * 0.9, 8.0, TZ + dz * 0.9), (TX + dx * 0.7, 10.7, TZ + dz * 0.7), 0.04, "rust", 6)
-tube("Tank", (TX, 10.7, TZ), (TX, 12.2, TZ), 0.75, "tank", 12)
-cyl_cap = [(TX + 0.8 * math.cos(2 * math.pi * i / 12), 12.2, TZ + 0.8 * math.sin(2 * math.pi * i / 12)) for i in range(12)] + [(TX, 12.55, TZ)]
-_hull("TankRoof", cyl_cap, "rust", False)
-for y in (11.1, 11.7):
-    tube("TankHoop", (TX, y, TZ), (TX, y + 0.05, TZ), 0.77, "steel_dk", 12)
+# (Task CC: the tank stands against the classroom wing, not in the NE corner: there its solid top
+# saw SpawnA 8 m off over the north parapet; here that parapet hides it.)
+TX, TZ = 17.9, 11.3
+# One convex hull round the tank and its legs (a player walks into the tank, not under it).
+with clutter("WaterTank", col=("hull", ("TankLeg", "Tank", "TankRoof", "TankHoop")), separate=False):
+    for (dx, dz) in ((-0.65, -0.65), (0.65, -0.65), (-0.65, 0.65), (0.65, 0.65)):
+        tube("TankLeg", (TX + dx * 0.9, 8.0, TZ + dz * 0.9), (TX + dx * 0.7, 10.7, TZ + dz * 0.7), 0.04, "rust", 6)
+    tube("Tank", (TX, 10.7, TZ), (TX, 12.2, TZ), 0.75, "tank", 12)
+    cyl_cap = [(TX + 0.8 * math.cos(2 * math.pi * i / 12), 12.2, TZ + 0.8 * math.sin(2 * math.pi * i / 12)) for i in range(12)] + [(TX, 12.55, TZ)]
+    _hull("TankRoof", cyl_cap, "rust", False)
+    for y in (11.1, 11.7):
+        tube("TankHoop", (TX, y, TZ), (TX, y + 0.05, TZ), 0.77, "steel_dk", 12)
 tube("TankPipe", (TX - 0.3, 10.7, TZ), (TX - 0.3, 8.0, TZ), 0.04, "pipe", 6)
 
 # ---------------------------------------------------------------- interiors: classrooms
@@ -314,7 +330,8 @@ for f in range(3):
         Wb.box("ChalkTray", 2.06, 5.14, y0 + 0.9, y0 + 0.94, 0.035, 0.1, "city_wood_dark")
         for s in range(rr.randint(3, 6)):  # scribbles
             Wb.obox("Chalk", rr.uniform(2.4, 4.8), rr.uniform(y0 + 1.15, y0 + 2.0), 0.052, rr.uniform(0.1, 0.4), 0.008, 0.002, "white", tilt=rr.uniform(-15, 15))
-        Wb.box("Map", 0.8, 1.7, y0 + 1.3, y0 + 2.3, 0.008, 0.012, "poster2")
+        if not (f == 2 and k == 0):  # ClassA2: the stair link's door gap is there (task CC)
+            Wb.box("Map", 0.8, 1.7, y0 + 1.3, y0 + 2.3, 0.008, 0.012, "poster2")
         Wc = WF("x", 7.0, -1)  # the corridor wall, inside the room
         clock(Wc, (x0 + x1) / 2 + 0.6, y0 + 2.9, r=0.18)
         Wc.box("Corkboard", x0 + 0.3, x0 + 1.5, y0 + 1.1, y0 + 2.0, 0.0, 0.025, "cork")
@@ -347,6 +364,10 @@ for f in range(3):
         # Classroom doors: frames both sides, the leaf open flat in the room.
         da = {0: (5.5, 6.7), 1: (10.6, 11.8), 2: (15.6, 16.8)}[k]
         doorway(WF("x", 7.3, 1), da[0], da[1], 2.2, T, mk="city_wood_dark", y=y0)
+        if f == 2 and k == 0:
+            # The floor-3 stair link (task CC): flight 2's top pocket opens east through WallStair
+            # into ClassA2 (school.py LINK), frames on both faces, no leaf (the door is gone).
+            doorway(WF("z", 3.6, 1), LINK[0], LINK[1], LINK[3] - LINK[2], T, mk="city_wood_dark", y=y0)
         if rr.random() < 0.7:
             door_leaf(WF("x", 7.0, -1), da[1] + 0.03, da[1] + 1.23, 2.2, "city_wood", y=y0)
         else:

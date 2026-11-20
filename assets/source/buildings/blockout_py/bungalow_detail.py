@@ -163,16 +163,16 @@ for (z0, z1) in ((-25.35, -25.3), (-14.7, -14.65)):  # bargeboards along the gab
         L = math.hypot(4.52, 4.52 * k)
         c = (22.5 + s * 2.26, RIDGE - 2.26 * k + 0.02, (z0 + z1) / 2)
         obox("Barge", c, (L / 2, 0.11, (z1 - z0) / 2), "trim_white", roll=-s * math.degrees(math.atan(k)))
-with clutter("Chimney"):
+with clutter("Chimney", col=("hull", ("Chimney", "ChimneyCap"))):  # solid (task CC); the flue is small
     x0c, x1c, z0c, z1c = 24.4, 25.1, -22.3, -21.6
     box("Chimney", x0c, x1c, RIDGE - (x1c - 22.5) * k - 0.2, RIDGE + 0.9, z0c, z1c, "city_brick", collide=False)
     box("ChimneyCap", x0c - 0.07, x1c + 0.07, RIDGE + 0.9, RIDGE + 1.0, z0c - 0.07, z1c + 0.07, "city_concrete", collide=False)
     box("ChimneyFlue", x0c + 0.2, x1c - 0.2, RIDGE + 1.0, RIDGE + 1.15, z0c + 0.2, z1c - 0.2, "dark", collide=False)
-with clutter("RoofDish"):
+with clutter("RoofDish", col=("hull", ("Dish",))):  # the dish solid, its thin pole not
     yb = RIDGE - abs(20.6 - 22.5) * k
     tube("DishPole", (20.6, yb, -17.0), (20.6, yb + 0.55, -17.0), 0.025, "steel", 6)
     obox("Dish", (20.45, yb + 0.6, -16.85), (0.3, 0.3, 0.025), "white", yaw=-40, pitch=30)
-with clutter("VentStack"):
+with clutter("VentStack", col=("hull", ("VentStack",))):
     yv = RIDGE - abs(24.0 - 22.5) * k
     tube("VentStack", (24.0, yv - 0.1, -18.0), (24.0, yv + 0.45, -18.0), 0.05, "steel_dk", 8)
 # Interior roof: rafters under both slopes, a ridge beam, ceiling ties.
@@ -206,8 +206,7 @@ for kk in range(20):  # splintered boards and plaster chunks jutting from the ri
 for kk in range(4):
     a = r.uniform(23.7, 25.3)
     WS.tube("Lath", (a, 2.85, -0.15), (a + r.uniform(-0.2, 0.2), 2.85 - r.uniform(0.3, 0.6), -0.15 + r.uniform(-0.15, 0.15)), 0.015, "city_wood", sides=4)
-with clutter("RubbleYard"):
-    rubble((24.5, 0.0, -25.9), 1.0, 921, n=10, h=0.26)
+rubble((24.5, 0.0, -25.9), 1.0, 921, n=10, h=0.26, name="RubbleYard", separate=True)
 rubble((24.4, 0.015, -24.2), 0.6, 922, n=6, h=0.2, bricks=3)
 WS.decal("Cracks", 20.5, 22.1, 0.8, 2.4, "city_cracks")  # clear of the torn margin
 WS.inner(T).decal("Cracks", 20.5, 22.1, 0.8, 2.4, "city_cracks")
@@ -225,7 +224,7 @@ with clutter("Gnome"):
     obox("GnomeBody", (26.3, 0.16, -14.6), (0.08, 0.13, 0.07), "blue")
     ball("GnomeHead", (26.3, 0.33, -14.6), 0.06, "cream", rings=3, sides=8)
     tube("GnomeHat", (26.3, 0.37, -14.6), (26.3, 0.52, -14.6), 0.055, "gnome", 6)
-with clutter("HoseReel"):
+with clutter("HoseReel", col=("box", ("Reel", "ReelFrame"))):
     tube("Reel", (27.2, 0.35, -17.0), (27.38, 0.35, -17.0), 0.25, "hose", 10)
     box("ReelFrame", 27.15, 27.43, 0.0, 0.6, -17.3, -16.7, "steel_dk", collide=False)
 for (W, a0, a1, s) in ((WS, 18.0, 23.0, 931), (WS, 26.0, 27.0, 932), (WE, -25.0, -15.0, 933), (WW, -25.0, -15.0, 934)):

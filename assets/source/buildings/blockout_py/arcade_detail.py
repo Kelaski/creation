@@ -212,14 +212,14 @@ WN.box("BackStep", BACK[0] - 0.3, BACK[1] + 0.3, 0.0, 0.06, -0.02, 0.6, "city_co
 obox("BackDoor", (32.05, 1.22, 13.61), (0.7, 1.18, 0.025), "steel", yaw=-120)
 WN.box("CageLight", 31.5, 31.9, 2.65, 2.9, 0.0, 0.15, "steel_dk")
 WN.box("CageLens", 31.55, 31.85, 2.67, 2.72, 0.15, 0.165, "bulb_dead")
-with clutter("TrashBags"):
+with clutter("TrashBags", col=("hull", None)):  # solid (task CC)
     for i, (x, z, s) in enumerate(((29.6, 13.55, 0.32), (30.2, 13.7, 0.28), (29.9, 14.1, 0.25))):
         blob("Bag", (x, 0.0, z), s, "black", 640 + i, squash=0.9)
 # Wall AC units on the alley sides (hung above head height).
 def wall_ac(W, a, y, seed):
     """ac_unit() with its drip stain left on the wall: the unit alone is the Clutter_* piece."""
     r = rnd(seed)
-    with clutter("WallAC"):
+    with clutter("WallAC", col=("box", ("AC", "ACFin"))):  # solid (task CC); the brackets not
         W.box("AC", a - 0.36, a + 0.36, y, y + 0.46, 0.0, 0.5, "ac")
         for k in range(5):
             yy = y + 0.07 + k * 0.075
@@ -229,7 +229,9 @@ def wall_ac(W, a, y, seed):
     W.decal("ACDrip", a - 0.12, a + 0.12, y - 1.4 - r.uniform(0, 0.6), y - 0.02, "city_grime")
 
 
-for (W, a, s) in ((WW, 8.0, 609), (WE, 3.9, 610)):
+# The second unit hangs on the back wall by the corner (task CC: on the east wall its solid top was
+# a perch 1.5 m over SpawnC).
+for (W, a, s) in ((WW, 8.0, 609), (WN, 33.0, 610)):
     wall_ac(W, a, 3.1, s)
 
 # ---------------------------------------------------------------- roof
@@ -261,19 +263,19 @@ for (x, z) in ((23.0, 0.0), (33.0, 12.0), (23.0, 12.0)):
 for (x0p, x1p, z0p, z1p) in ((31.0, 33.0, 1.0, 2.6), (23.2, 24.4, 6.0, 7.5)):
     box("Puddle", x0p, x1p, ROOF_Y + 0.008, ROOF_Y + 0.01, z0p, z1p, "city_grime", collide=False)
 # Roof clutter (ruling R23: no collision yet, one Clutter_* mesh each).
-with clutter("RoofAC"):
+with clutter("RoofAC", col=("box", ("RoofAC", "RoofACGrille", "RoofACFan", "RoofACFoot"))):
     box("RoofAC", 23.2, 24.8, ROOF_Y, ROOF_Y + 1.0, 10.4, 11.6, "ac", collide=False)
     box("RoofACGrille", 23.35, 24.65, ROOF_Y + 0.15, ROOF_Y + 0.85, 10.38, 10.4, "steel_dk", collide=False)
     tube("RoofACFan", (24.0, ROOF_Y + 1.0, 11.0), (24.0, ROOF_Y + 1.04, 11.0), 0.45, "steel_dk", 12)
     for (x, z) in ((23.25, 10.45), (24.75, 10.45), (23.25, 11.55), (24.75, 11.55)):
         box("RoofACFoot", x - 0.08, x + 0.08, ROOF_Y - 0.002, ROOF_Y + 0.06, z - 0.08, z + 0.08, "rust", collide=False)
-with clutter("RoofDuct"):
+with clutter("RoofDuct", col=("hull", ("Duct", "DuctElbow"))):  # (the stands under it walk-through)
     box("Duct", 24.8, 32.0, ROOF_Y + 0.25, ROOF_Y + 0.65, 10.8, 11.2, "steel", collide=False)
     box("DuctElbow", 32.0, 32.4, ROOF_Y, ROOF_Y + 0.65, 10.8, 11.2, "steel", collide=False)
     for x in (26.0, 28.0, 30.0):
         box("DuctStand", x - 0.04, x + 0.04, ROOF_Y, ROOF_Y + 0.25, 10.85, 11.15, "steel_dk", collide=False)
 for (x, z) in ((25.0, 1.5), (31.5, 5.0), (32.5, 9.0)):
-    with clutter("RoofVent"):
+    with clutter("RoofVent", col=("hull", None)):  # 0.51 m across its cap: solid
         tube("Vent", (x, ROOF_Y, z), (x, ROOF_Y + 0.35, z), 0.1, "steel", 8)
         obox("VentCap", (x, ROOF_Y + 0.4, z), (0.2, 0.05, 0.2), "steel", yaw=20)
 

@@ -48,9 +48,14 @@ box("WallRail", 1.25, 1.35, 4.0, 5.0, S0, S1, "inner")
 box("WallRail", 1.25, 1.35, 8.0, 9.0, S0, S1, "inner")
 box("WallRail", 1.25, 1.35, 12.0, 13.0, S0, S1, "inner")
 # Interior walls per floor: stairwell east wall, corridor wall with classroom doors, partitions.
+# The floor-3 stair link (task CC): flight 2 tops out in the stairwell's south pocket (lane B,
+# z < S0); a door gap in WallStair (z, y) opens it into ClassA2 and on through its corridor door, so
+# floor 3 is walked to, not dropped from. 2.3 m clear (headroom >= 2.2), 1.2 m wide; the pocket
+# (z 0.3..2.3) is its landing.
+LINK = (0.55, 1.75, 8.0, 10.3)
 for f in range(3):
     y0, y1 = 4 * f, 4 * f + 3.7
-    wall_z("WallStair", 3.3, 3.6, 0.3, 7.0, y0, y1, mkey="inner")
+    wall_z("WallStair", 3.3, 3.6, 0.3, 7.0, y0, y1, [LINK] if f == 2 else (), mkey="inner")
     wall_x("WallCorridor", 7.0, 7.3, 3.3, 18.7, y0, y1,
            [(5.5, 6.7, y0, y0 + 2.2), (10.6, 11.8, y0, y0 + 2.2), (15.6, 16.8, y0, y0 + 2.2)], mkey="inner")
     wall_z("WallClass", 8.6, 8.9, 0.3, 7.0, y0, y1, mkey="inner")

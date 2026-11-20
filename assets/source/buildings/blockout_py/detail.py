@@ -518,8 +518,16 @@ def ragged_breach(W, rects, seed, kind, lip_mk, d=0.016):
     return rects
 
 
-def rubble(c, rad, seed, n=8, h=0.3, mk="rubble", bricks=6):
-    """A low heap of chunks and loose bricks round c (Godot), never taller than h."""
+def rubble(c, rad, seed, n=8, h=0.3, mk="rubble", bricks=6, name="Rubble", separate=False):
+    """A low heap of chunks and loose bricks round c (Godot), never taller than h. It is a solid
+    clutter piece (task CC): a walkable low mound over its chunks (FloorClutterCol_<name>_<n>, on
+    L_FLOOR); the loose bricks round it stay walk-through. separate=True keeps it its own
+    Clutter_<name>_<n> mesh (the Task 6 yard and lot heaps); otherwise it joins SM_<name>."""
+    with clutter(name, col=("mound", ("Rubble",), c[1]), separate=separate):
+        _rubble(c, rad, seed, n, h, mk, bricks)
+
+
+def _rubble(c, rad, seed, n, h, mk, bricks):
     r = rnd(seed)
     for k in range(n):
         ang, dist = r.uniform(0, 2 * math.pi), rad * math.sqrt(r.random())
@@ -545,10 +553,11 @@ def tube_light(c, length, axis, seed, dead=False, hang=0.0):
 def ac_unit(W, a, y, seed, d0=0.0):
     """A window / wall air conditioner sticking out of the face: casing, louvres, rusty drip."""
     r = rnd(seed)
-    W.box("AC", a - 0.36, a + 0.36, y, y + 0.46, d0, d0 + 0.5, "ac")
-    for k in range(5):
-        yy = y + 0.07 + k * 0.075
-        W.box("ACFin", a - 0.3, a + 0.3, yy, yy + 0.025, d0 + 0.5, d0 + 0.52, "steel_dk")
+    with clutter("WindowAC", col=("box", ("AC", "ACFin")), separate=False):  # solid (task CC)
+        W.box("AC", a - 0.36, a + 0.36, y, y + 0.46, d0, d0 + 0.5, "ac")
+        for k in range(5):
+            yy = y + 0.07 + k * 0.075
+            W.box("ACFin", a - 0.3, a + 0.3, yy, yy + 0.025, d0 + 0.5, d0 + 0.52, "steel_dk")
     W.box("ACBracket", a - 0.32, a - 0.28, y - 0.25, y, 0.0, d0 + 0.42, "rust")
     W.box("ACBracket", a + 0.28, a + 0.32, y - 0.25, y, 0.0, d0 + 0.42, "rust")
     W.decal("ACDrip", a - 0.12, a + 0.12, y - 1.4 - r.uniform(0, 0.6), y - 0.02, "city_grime")
@@ -618,21 +627,93 @@ def stairs(axis, l0, l1, s0, s1, y0, y1, mk="city_concrete", nose="steel_dk", ri
 
 # ---------------------------------------------------------------------------- roof / yard clutter
 class clutter:
-    """Groups what is built inside `with clutter("ACUnit"):` into one object, Clutter_<name>_<n>
-    (ruling R23): roof and yard clutter (AC units, vents, chimneys, tanks, rubble heaps) has no
-    collision for now, and each piece stays its own named mesh so simple box collision can be
-    added later in one pass. finish_detail() joins each group apart from the building mesh."""
+    """Groups what is built inside `with clutter("ACUnit", col=...):` (ruling R23, task CC).
+    separate=True (the Task 6 buildings) joins the group into its own Clutter_<name>_<n> mesh
+    apart from SM_<name>; separate=False leaves it in SM_<name> (the school's and library's pieces,
+    so their draw calls do not change). col gives the piece collision, one convex body per piece
+    built from the group's finished vertices (after the z-fight pass): (kind, bases), kind "box"
+    (the axis-aligned box round them), "hull" (their convex hull) or "mound" (a rubble heap: the
+    hull of its chunks above the ground plus their footprint at the ground, a walkable low top on
+    L_FLOOR; col = ("mound", bases, ground y)); bases = the piece base names (Chimney, ChimneyCap...) the shape is made of, or None
+    for all (thin bits such as pipes, brackets, arms and loose bricks are left out by naming the
+    rest). The body is ClutterCol_<name>_<n>-convcolonly (L_WALL by building_post_import's name
+    rule, no_wallrun by the street props' size rule) or FloorClutterCol_<name>_<n>-convcolonly for a
+    mound. col=None: walk-through (smaller than CLUTTER_SOLID_MIN and nothing a player expects to
+    block)."""
 
-    def __init__(self, name):
+    def __init__(self, name, col=None, separate=True):
         self.name = name
+        self.col = col
+        self.separate = separate
 
     def __enter__(self):
         self.before = set(bpy.data.objects.keys())
         return self
 
     def __exit__(self, *exc):
-        S.setdefault("clutter", []).append((self.name, [n for n in bpy.data.objects.keys() if n not in self.before]))
+        S.setdefault("clutter", []).append((self.name, [n for n in bpy.data.objects.keys() if n not in self.before],
+                                             self.col, self.separate))
         return False
+
+
+CLUTTER_SOLID_MIN = 0.5  # m, a piece's largest dimension from which it is solid (task CC)
+
+
+def _base_of(nm):
+    """Rubble_12 / Rubble_12.001 / V_Tank -> Rubble / Tank (the name lib._name() was given)."""
+    import re
+    return re.sub(r"(_\d+)?(\.\d+)?$", "", nm)
+
+
+def _group_points(objs, bases):
+    pts = []
+    for o in objs:
+        if bases is not None and _base_of(o.name) not in bases:
+            continue
+        for v in o.data.vertices:
+            pts.append(tuple(b2g(o.matrix_world @ v.co)))
+    return pts
+
+
+def _clutter_collision():
+    """One collision body per solid clutter piece (see clutter). Returns [(body name, kind,
+    size (x, y, z), centre)] for the report."""
+    out, count = [], {}
+    for (nm, names, col, _sep) in S.get("clutter", []):
+        objs = [bpy.data.objects[n] for n in names if n in bpy.data.objects and bpy.data.objects[n].type == "MESH"
+                and len(bpy.data.objects[n].data.polygons)]
+        if not objs:
+            continue
+        count[nm] = count.get(nm, 0) + 1
+        if col is None:
+            continue
+        kind, bases = col[0], col[1]
+        pts = _group_points(objs, bases)
+        if len(pts) < 4:
+            raise ValueError("clutter %s_%d: no vertices for its collision (bases %s)" % (nm, count[nm], bases))
+        if kind == "box":
+            lo = [min(p[i] for p in pts) for i in range(3)]
+            hi = [max(p[i] for p in pts) for i in range(3)]
+            pts = [(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
+        elif kind == "mound":
+            # Its chunks' points above the ground, plus their footprint at the ground: a low hull
+            # that rises from the floor (no lip to catch a foot) to the chunk tops.
+            ground = col[2]
+            pts = [p for p in pts if p[1] >= ground] + [(p[0], ground, p[2]) for p in pts]
+        elif kind != "hull":
+            raise ValueError("clutter %s: unknown collision kind %s" % (nm, kind))
+        body = ("FloorClutterCol_%s_%d" if kind == "mound" else "ClutterCol_%s_%d") % (nm, count[nm])
+        ob = hull("ClutterColTmp", pts, "ac", collide=False)
+        ob.data.materials.clear()
+        ob.name = body + "-convcolonly"
+        ob.data.name = body
+        ob.display_type = "WIRE"
+        ob.hide_render = True
+        xs, ys, zs = [p[0] for p in pts], [p[1] for p in pts], [p[2] for p in pts]
+        size = (max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))
+        ctr = ((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, (max(zs) + min(zs)) / 2)
+        out.append((body, kind, tuple(round(q, 2) for q in size), tuple(round(q, 2) for q in ctr)))
+    return out
 
 
 def _join(objs, name):
@@ -655,13 +736,14 @@ def _clutter_groups():
     """[(Clutter_<name>_<n>, [live objects])] from S["clutter"] (pieces the z-fight pass dropped
     are skipped)."""
     out, count = [], {}
-    for (nm, names) in S.get("clutter", []):
+    for (nm, names, _col, separate) in S.get("clutter", []):
         objs = [bpy.data.objects[n] for n in names if n in bpy.data.objects and bpy.data.objects[n].type == "MESH"
                 and len(bpy.data.objects[n].data.polygons)]
         if not objs:
             continue
         count[nm] = count.get(nm, 0) + 1
-        out.append(("Clutter_%s_%d" % (nm, count[nm]), objs))
+        if separate:
+            out.append(("Clutter_%s_%d" % (nm, count[nm]), objs))
     return out
 
 
@@ -748,6 +830,10 @@ def finish_detail(name):
         return 0  # leave the pieces unjoined for inspection
     for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and not len(o.data.polygons)]:
         bpy.data.objects.remove(o)
+    # Solid clutter (task CC): one convex body per piece, from its finished vertices.
+    S["clutter_cols"] = _clutter_collision()
+    for (bn, kind, size, ctr) in S["clutter_cols"]:
+        print("CLUTTERCOL %s %s %.2f x %.2f x %.2f m (x, y, z), centre %s" % (bn, kind, size[0], size[1], size[2], ctr))
     groups = _clutter_groups()
     in_clutter = {x.name for (_n, objs) in groups for x in objs}
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and o.name not in in_clutter]

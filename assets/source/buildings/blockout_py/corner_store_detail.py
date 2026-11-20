@@ -195,8 +195,7 @@ for k in range(22):
 for k in range(5):
     a = r.uniform(-19.8, -18.3)
     WW.tube("Rebar", (a, 3.3, -0.15), (a + r.uniform(-0.1, 0.1), 3.3 - r.uniform(0.2, 0.4), -0.15 + r.uniform(-0.1, 0.1)), 0.012, "rust", sides=4)
-with clutter("RubbleLot"):
-    rubble((-27.4, 0.0, -19.0), 1.1, 712, n=12, h=0.28)
+rubble((-27.4, 0.0, -19.0), 1.1, 712, n=12, h=0.28, name="RubbleLot", separate=True)
 rubble((-25.6, 0.015, -18.9), 0.7, 713, n=7, h=0.22)
 for (a, y, w, h) in ((-22.2, 1.4, 1.2, 1.6), (-19.0, 4.15, 1.4, 0.5)):  # clear of the ragged margin
     WW.decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
@@ -206,7 +205,7 @@ for (a, y, w, h) in ((-22.2, 1.4, 1.2, 1.6), (-19.0, 4.15, 1.4, 0.5)):  # clear 
 for (x, z) in ((-26.0, -26.0), (-17.5, -17.5)):
     box("Drain", x - 0.15, x + 0.15, 4.0, 4.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
 box("Puddle", -23.5, -21.6, 4.008, 4.01, -24.5, -23.2, "city_grime", collide=False)
-with clutter("RoofAC"):
+with clutter("RoofAC", col=("box", ("RoofAC", "RoofACGrille", "RoofACFan"))):  # solid (task CC); the pipe not
     box("RoofAC", -25.4, -24.0, 4.0, 4.85, -25.6, -24.6, "ac", collide=False)
     box("RoofACGrille", -25.25, -24.15, 4.12, 4.72, -24.6, -24.58, "steel_dk", collide=False)
     tube("RoofACFan", (-24.7, 4.85, -25.1), (-24.7, 4.88, -25.1), 0.38, "steel_dk", 12)
@@ -215,7 +214,7 @@ for (x, z) in ((-20.0, -24.5), (-22.5, -19.5)):
     with clutter("RoofVent"):
         tube("Vent", (x, 4.0, z), (x, 4.32, z), 0.09, "steel", 8)
         obox("VentCap", (x, 4.36, z), (0.18, 0.045, 0.18), "steel", yaw=15)
-with clutter("RoofDish"):
+with clutter("RoofDish", col=("hull", ("Dish", "DishArm"))):  # the dish solid, its thin pole not
     tube("DishPole", (-18.2, 4.0, -25.6), (-18.2, 4.7, -25.6), 0.03, "steel", 6)
     obox("DishBase", (-18.2, 4.03, -25.6), (0.2, 0.03, 0.2), "steel_dk")
     obox("Dish", (-18.05, 4.85, -25.45), (0.38, 0.38, 0.03), "white", yaw=-45, pitch=35)
