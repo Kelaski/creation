@@ -13,6 +13,14 @@ const VIEWS: Array = [
 	["school classroom", "School", Vector3(8.0, 2.2, 0.8), Vector3(4.5, 0.6, 5.5)],
 	["library street", "Library", Vector3(7.0, 1.7, -11.0), Vector3(7.0, 4.0, -24.0)],
 	["library hall", "Library", Vector3(0.4, 2.2, -21.3), Vector3(10.0, 0.8, -30.0)],
+	["arcade street", "Arcade", Vector3(28.0, 1.7, -9.0), Vector3(28.0, 4.0, 6.0)],
+	["arcade hall", "Arcade", Vector3(30.4, 1.7, 1.0), Vector3(26.0, 1.0, 8.0)],
+	["store street", "CornerStore", Vector3(-20.0, 1.7, -10.5), Vector3(-22.0, 2.0, -22.0)],
+	["store shop", "CornerStore", Vector3(-18.0, 1.7, -18.0), Vector3(-23.0, 0.8, -24.0)],
+	["house north street", "HouseNorth", Vector3(-6.0, 1.7, 27.0), Vector3(4.0, 4.0, 27.0)],
+	["house north living", "HouseNorth", Vector3(4.2, 1.7, 28.8), Vector3(5.5, 0.8, 25.0)],
+	["bungalow street", "Bungalow", Vector3(22.5, 1.7, -9.0), Vector3(22.5, 2.0, -20.0)],
+	["bungalow living", "Bungalow", Vector3(25.5, 1.7, -16.0), Vector3(20.0, 0.8, -18.0)],
 ]
 
 var _cam: Camera3D

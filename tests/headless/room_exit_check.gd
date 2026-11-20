@@ -19,8 +19,9 @@ extends "res://tests/headless/building_route_check.gd"
 ## room's middle along the flood's path, spot by spot, out to the street.
 ## The negatives: a bank of lockers pushed against classroom A0's only door must leave that room
 ## reported boxed in, and a fallen shelf across the foot of the school's first flight must leave
-## the first floor's corridor with no walk out.
-##   tests/tools/run_headless.sh room_exit_check  (ROOM_EXIT_ONLY=School|Library: one building)
+## the first floor's corridor with no walk out, and the same box on the foot of the arcade's ramp
+## must leave its balcony with no walk out (Task 6 added the arcade, corner store and both houses).
+##   tests/tools/run_headless.sh room_exit_check  (ROOM_EXIT_ONLY=School|Library|Arcade|...: one building)
 
 const CELL: float = 0.25
 const STEP: float = 0.35
@@ -78,6 +79,33 @@ const ROOMS: Dictionary = {
 		"bounds": Rect2(-8.0, -7.0, 16.0, 14.0),
 		"top": 9.5,
 		"rooms": [["Hall", 0.0, Rect2(-7.7, -6.7, 15.4, 13.4)], ["Gallery", 4.0, Rect2(-7.7, -6.7, 15.4, 13.4)]],
+    },
+    # Task 6. Arcade (28, 0, 6): the hall round the cabinet rows and the balcony ring (the ramp up the
+    # void's east side). Corner store (-22, 0, -22): the shop floor and the stockroom behind the
+    # partition. North house (4, 0, 29): kitchen, living room and stair hall, and the three rooms over
+    # them. Bungalow (22.5, 0, -20): living room, bedroom, kitchen.
+    "Arcade": {
+        "bounds": Rect2(-6.0, -7.0, 12.0, 14.0),
+        "top": 9.0,
+        "rooms": [["Hall", 0.0, Rect2(-5.7, -6.7, 11.4, 13.4)], ["Balcony", 4.0, Rect2(-5.7, -6.7, 11.4, 13.4)]],
+    },
+    "CornerStore": {
+        "bounds": Rect2(-4.5, -4.5, 9.5, 9.5),
+        "top": 5.0,
+        "rooms": [["Shop", 0.0, Rect2(-2.0, -4.2, 6.7, 8.9)], ["Stockroom", 0.0, Rect2(-4.2, -4.2, 1.9, 8.9)]],
+    },
+    "HouseNorth": {
+        "bounds": Rect2(-4.0, -5.0, 8.0, 10.0),
+        "top": 10.5,
+        "rooms": [
+            ["Kitchen", 0.0, Rect2(-3.7, -4.7, 2.9, 2.3)], ["Living", 0.0, Rect2(-0.5, -4.7, 4.2, 2.3)], ["Hall", 0.0, Rect2(-3.7, -2.4, 7.4, 3.1)],
+            ["Bedroom1", 4.0, Rect2(-3.7, -4.7, 2.9, 2.3)], ["Bedroom2", 4.0, Rect2(-0.5, -4.7, 4.2, 2.3)], ["Landing", 4.0, Rect2(-3.7, -2.4, 7.4, 3.1)],
+        ],
+    },
+    "Bungalow": {
+        "bounds": Rect2(-4.5, -5.0, 9.0, 10.0),
+        "top": 6.0,
+        "rooms": [["Living", 0.0, Rect2(-4.2, -0.5, 8.4, 4.8)], ["Bedroom", 0.0, Rect2(-4.2, -4.7, 3.7, 3.9)], ["Kitchen", 0.0, Rect2(-0.2, -4.7, 4.4, 3.9)]],
 	},
 }
 const EXIT_MARKER: String = "Stair0"
@@ -89,6 +117,9 @@ const BLOCK_AT: Vector3 = Vector3(-2.9, 0.0, -3.27)
 const SHELF_SIZE: Vector3 = Vector3(2.0, 2.0, 1.3)
 const SHELF_AT: Vector3 = Vector3(-8.7, 1.0, -7.25)
 const STAIR_ROOM: int = 9
+## Task 6's negative: the shelf box (SHELF_SIZE) centred here in the arcade's frame sits across the
+## foot of its ramp (lane x 1..3.2 local, rising north from z -0.8): the balcony loses its walk out.
+const RAMP_BLOCK_AT: Vector3 = Vector3(2.1, 1.0, -1.1)
 
 var _capsule: CapsuleShape3D
 
@@ -142,7 +173,11 @@ func _ready() -> void:
 				var walk: String = await _walk_out(g, int(res["start"]))
 				_check(walk == "", "%s %s: a player walks from the room's middle out to the street (%s)" % [bname, room[0], walk])
 			rooms_checked += 1
-	_check(rooms_checked == 18, "checked all 18 rooms (%d)" % rooms_checked)
+	var rooms_listed: int = 0
+	for bname: String in ROOMS:
+		if only == "" or bname == only:
+			rooms_listed += ((ROOMS[bname] as Dictionary)["rooms"] as Array).size()
+	_check(rooms_checked == rooms_listed, "checked all %d rooms (%d)" % [rooms_listed, rooms_checked])
 	# The negative: lockers against classroom A0's only door box the room in.
 	var school: Building = arena.get_node(^"Buildings/School") as Building
 	var block: Node3D = LOCKERS.instantiate() as Node3D
@@ -175,6 +210,20 @@ func _ready() -> void:
 	var cut: Dictionary = _room(school, gb, float(sroom[1]), sroom[2] as Rect2)
 	_check((cut["boxed"] as Array).size() >= MIN_CELLS, "a fallen shelf on flight 1's foot: %s is reported with no walk out (%d of %d spots cut off)" % [sroom[0], (cut["boxed"] as Array).size(), cut["cells"]])
 	shelf.queue_free()  # the negative done
+	# Task 6's negative: the same box over the foot of the arcade's ramp (the balcony's only way
+	# up) leaves the balcony with no walk out.
+	var arcade: Building = arena.get_node(^"Buildings/Arcade") as Building
+	var ramp_block: StaticBody3D = shelf.duplicate() as StaticBody3D
+	ramp_block.position = RAMP_BLOCK_AT
+	arcade.add_child(ramp_block)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var spec_a: Dictionary = ROOMS["Arcade"]
+	var ga: Dictionary = _graph(arcade, spec_a, false)
+	var aroom: Array = spec_a["rooms"][1] as Array
+	var cut_a: Dictionary = _room(arcade, ga, float(aroom[1]), aroom[2] as Rect2)
+	_check((cut_a["boxed"] as Array).size() >= MIN_CELLS, "a fallen shelf on the arcade ramp's foot: the %s is reported with no walk out (%d of %d spots cut off)" % [aroom[0], (cut_a["boxed"] as Array).size(), cut_a["cells"]])
+	ramp_block.queue_free()
 	arena.queue_free()
 	_finish()
 
