@@ -20,6 +20,8 @@ func _post_import(scene: Node) -> Object:
 
 
 func _fix(n: Node) -> void:
+	if n is MeshInstance3D:
+		_flat_material(n as MeshInstance3D)
 	if n is StaticBody3D:
 		var body: StaticBody3D = n as StaticBody3D
 		body.collision_layer = L_WALL
@@ -30,6 +32,23 @@ func _fix(n: Node) -> void:
 			body.set_meta(NO_WALLRUN_META, true)
 	for c: Node in n.get_children():
 		_fix(c)
+
+
+## Flat painted colours merged in Blender into one material carrying them as vertex colours (the
+## redone cars, assets/source/street/street_py/cars.py): it becomes the buildings' shared
+## vertex-colour material, so a car draws its paint, chrome, glass and rubber in one call.
+const FLAT_NAME: String = "vcol_flat"
+const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
+
+
+func _flat_material(mi: MeshInstance3D) -> void:
+	var mesh: Mesh = mi.mesh
+	if mesh == null:
+		return
+	for i: int in mesh.get_surface_count():
+		var cur: Material = mesh.surface_get_material(i)
+		if cur != null and cur.resource_name.begins_with(FLAT_NAME):
+			mesh.surface_set_material(i, load(FLAT_MATERIAL) as Material)
 
 
 ## The body's collision shapes' bounds, in the body's parent space.

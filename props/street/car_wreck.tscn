@@ -20,3 +20,4 @@ light_color = Color(1, 0.54901963, 0.101960786, 1)
 light_energy = 1.4
 omni_range = 2.5
 script = ExtResource("2_yxygn")
+phase = 0.5

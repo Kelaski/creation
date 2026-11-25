@@ -18,13 +18,15 @@ floors = 0
 [node name="Lights" type="Node3D" parent="." unique_id=1588641305]
 
 [node name="WindowGlowW" type="OmniLight3D" parent="Lights" unique_id=1071488634]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.793, 1.7, -1.933)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.15, 1.7, -2.114)
 light_color = Color(1, 0.78039217, 0.47843137, 1)
+light_energy = 0.35
 omni_range = 3.0
 
 [node name="WindowGlowS" type="OmniLight3D" parent="Lights" unique_id=983062169]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.666, 1.7, -4.205)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.729, 1.7, -4.6)
 light_color = Color(1, 0.78039217, 0.47843137, 1)
+light_energy = 0.35
 omni_range = 3.0
 
 [node name="OpenNeon" type="OmniLight3D" parent="Lights" unique_id=1062077392]

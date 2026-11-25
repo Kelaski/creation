@@ -3,8 +3,8 @@
 # The old cars were twelve-face boxes. Each car keeps the old collision exactly: one box
 # x -0.95..0.95, y 0.25..1.25, z -2.2..2.2 (Hull-convcolonly; street_post_import.gd puts it on
 # L_WALL, mask 0, no_wallrun). Godot frame: origin at the base centre, front towards -Z, +Y up.
-# Flat painted colours (lib.py COLORS) and a few emissives; the pieces are joined into one mesh
-# (one draw call per material) after the z-fight pass, saved as assets/source/street/<name>.blend
+# Flat painted colours (lib.py COLORS) merged into vertex colour on one material (vcol_flat) and a
+# few emissives; the pieces are joined into one mesh (one draw call per material) after the z-fight pass, saved as assets/source/street/<name>.blend
 # and exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../cars.py").read()); build_all()   (or build("car_wreck"))
 exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
@@ -291,6 +291,53 @@ def build(name):
     return finish_car(name)
 
 
+# The buildings' flat-colour merge (detail.py, copied: cars.py runs on lib.py alone). Fix round 1:
+# a car drew 12 to 19 materials; now vcol_flat (swapped at import by street_post_import.gd for
+# res://assets/materials/buildings/vcol_flat.tres) plus its emissives.
+def flatten_colors(o):
+    """The flat painted colours (bk_* materials, emissives aside) become vertex colours on one
+    material, vcol_flat (swapped at import for res://assets/materials/buildings/vcol_flat.tres):
+    one draw call for all of them instead of one each. Returns how many materials it merged."""
+    me = o.data
+    flat = {}
+    for i, m in enumerate(me.materials):
+        if m is not None and m.name.startswith("bk_") and m.name[3:] not in EMIT:
+            bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            flat[i] = tuple(bsdf.inputs["Base Color"].default_value)
+    if not flat:
+        return 0
+    vm = bpy.data.materials.get("vcol_flat") or bpy.data.materials.new("vcol_flat")
+    vm.use_nodes = True
+    nt = vm.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    vc = next((n for n in nt.nodes if n.type == "VERTEX_COLOR"), None) or nt.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.9
+    col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    me.color_attributes.active_color = col
+    me.materials.append(vm)
+    vi = len(me.materials) - 1
+    white = (1.0, 1.0, 1.0, 1.0)
+    for p in me.polygons:
+        c = flat.get(p.material_index, white)
+        for li in p.loop_indices:
+            col.data[li].color = c
+        if p.material_index in flat:
+            p.material_index = vi
+    # Drop the emptied slots (remap the faces onto the kept ones).
+    used = sorted(set(p.material_index for p in me.polygons))
+    keep = [me.materials[i] for i in used]
+    remap = {old: new for new, old in enumerate(used)}
+    idx = [remap[p.material_index] for p in me.polygons]
+    me.materials.clear()
+    for m in keep:
+        me.materials.append(m)
+    for p, i in zip(me.polygons, idx):
+        p.material_index = i
+    return len(flat)
+
+
 def finish_car(name):
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
     for o in vis:
@@ -309,6 +356,7 @@ def finish_car(name):
         bpy.ops.object.join()
     o = vis[0]
     o.name = o.data.name = "SM_" + name
+    flatten_colors(o)
     col = bpy.data.objects["Hull-convcolonly"]
     col.display_type = "WIRE"
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -321,7 +369,7 @@ def finish_car(name):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/street/%s.glb" % name, export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
-                                  export_image_format="NONE")
+                                  export_image_format="NONE", export_vertex_color="ACTIVE")
     print("%s: %d tris, %d materials, %d z-fight pushes" % (name, tris, len(o.data.materials), pushed))
     return tris
 
