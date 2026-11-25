@@ -1,0 +1,73 @@
+extends Node
+## Long-sightline probe (small arena, Q3 damage pass): lists every clear line, LONG m or longer,
+## from a standing eye anywhere a player can stand to a Spawns, TeamZones or TagSpots marker.
+## Eye points: every GRID m inside the border, each surface found straight down (streets, lawns,
+## every storey, roofs; normal.y >= STAND_NORMAL, with standing headroom) plus EYE. A line counts
+## when a ray from the eye to the marker at 0.9 m or 1.6 m is clear of Combat.MASK_WALLS. Each line
+## is written as "marker|x,y,z" (eye snapped to the grid) to OUT, so two runs (before and after a
+## collision change) can be diffed: a line only in the second run is a new long sightline.
+##   godot --headless --path . res://tests/tools/sightline_probe.tscn -- out=<file>
+
+const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
+const GRID: float = 1.0
+const EYE: float = 1.6
+const SKY: float = 40.0
+const LONG: float = 20.0
+const STAND_NORMAL: float = 0.7
+const HEADROOM: float = 1.8
+const LAYERS: int = 8
+
+
+func _ready() -> void:
+	var out_path: String = "user://sightlines.txt"
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out_path = a.substr(4)
+	var arena: Node3D = (load(SMALL_ARENA) as PackedScene).instantiate() as Node3D
+	add_child(arena)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var border: ArenaBorder = arena.find_children("*", "ArenaBorder", true, false).front() as ArenaBorder
+	var radius: float = border.radius if border != null else 39.0
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var targets: Array[Array] = []
+	for g: String in ["Spawns", "TeamZones", "TagSpots"]:
+		for m: Node in arena.get_node(NodePath(g)).get_children():
+			targets.append([m.name, (m as Node3D).global_position])
+	var eyes: PackedVector3Array = PackedVector3Array()
+	var n: int = ceili(radius / GRID)
+	for i: int in range(-n, n + 1):
+		for k: int in range(-n, n + 1):
+			var p: Vector2 = Vector2(i * GRID, k * GRID)
+			if p.length() > radius - 0.5:
+				continue
+			var top: float = SKY
+			for _l: int in LAYERS:
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, top, p.y), Vector3(p.x, -1.0, p.y), Combat.MASK_WALLS))
+				if hit.is_empty():
+					break
+				var at: Vector3 = hit["position"] as Vector3
+				if (hit["normal"] as Vector3).y >= STAND_NORMAL:
+					var up: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.05, 0), at + Vector3(0, HEADROOM, 0), Combat.MASK_WALLS))
+					if up.is_empty():
+						eyes.append(at + Vector3(0.0, EYE, 0.0))
+				top = at.y - 0.1
+				if top < 0.0:
+					break
+	var lines: PackedStringArray = PackedStringArray()
+	for t: Array in targets:
+		var tp: Vector3 = t[1] as Vector3
+		for e: Vector3 in eyes:
+			if Vector2(e.x - tp.x, e.z - tp.z).length() < LONG:
+				continue
+			for h: float in [0.9, 1.6]:
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(e, tp + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
+					lines.append("%s|%.0f,%.1f,%.0f" % [t[0], e.x, e.y, e.z])
+					break
+	lines.sort()
+	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string("\n".join(lines) + "\n")
+	f.close()
+	print("INFO %d eye points, %d targets, %d long lines -> %s" % [eyes.size(), targets.size(), lines.size(), out_path])
+	print("TEST PASS")
+	get_tree().quit(0)

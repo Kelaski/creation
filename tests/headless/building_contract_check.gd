@@ -69,6 +69,8 @@ const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
 	"library": ["ClutterCol_RoofAC_1"],
 	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
 	"corner_store": [], "house_north": [], "bungalow": [],
+	"dome_depot": ["ClutterCol_Canopy_1", "ClutterCol_Canopy_2", "ClutterCol_Canopy_3"],
+	"planetarium_dome": ["ClutterCol_Hood_1", "ClutterCol_Hood_2"], "round_bun": ["ClutterCol_DoorHood_1"],
 }
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
@@ -80,17 +82,25 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"library": ["ClutterCol_Urn_1", "ClutterCol_Urn_2", "ClutterCol_RoofAC_1", "FloorClutterCol_Rubble_1"],
 	"arcade": ["ClutterCol_TrashBags_1", "ClutterCol_WallAC_1", "ClutterCol_WallAC_2", "ClutterCol_RoofAC_1",
 		"ClutterCol_RoofDuct_1", "ClutterCol_RoofVent_1", "ClutterCol_RoofVent_2", "ClutterCol_RoofVent_3",
-		"FloorClutterCol_Rubble_1", "ClutterCol_GlassDoor_1", "ClutterCol_BackDoor_1"],
-	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "ClutterCol_RoofAC_1", "ClutterCol_RoofDish_1",
-		"ClutterCol_DoorHanging_1"],
+		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "ClutterCol_GlassDoor_1", "ClutterCol_BackDoor_1"],
+	# Q3 damage: the wreck of the fallen corner by the till (Rubble_2) and under the caved stockroom
+	# roof (Rubble_3).
+	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
+		"ClutterCol_RoofAC_1", "ClutterCol_RoofDish_1", "ClutterCol_DoorHanging_1"],
 	# Q1 solid_look: doors standing open or hanging, and the furniture built in the generators
-	# (wall cabinets, beds, TVs, the rocker, the kitchen table) are solid.
+	# (wall cabinets, beds, TVs, the rocker, the kitchen table) are solid. Q3: the fallen north-east
+	# corner's wreck on floor 2 (Rubble_1) and in the yard (Rubble_2); the garage heap is Rubble_3.
 	"house_north": ["ClutterCol_Chimney_1", "ClutterCol_VentStack_1", "ClutterCol_Antenna_1", "ClutterCol_YardTire_1",
-		"ClutterCol_YardCan_1", "FloorClutterCol_Rubble_1", "ClutterCol_FrontDoor_1",
-		"ClutterCol_Rocker_1", "ClutterCol_WallCab_1", "ClutterCol_TV_1", "ClutterCol_Bed_1"],
+		"ClutterCol_YardCan_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
+		"ClutterCol_FrontDoor_1", "ClutterCol_Rocker_1", "ClutterCol_WallCab_1", "ClutterCol_TV_1", "ClutterCol_Bed_1"],
+	# Q3: the heap under the caved roof chunk (Rubble_1; the back wall's is Rubble_2 now).
 	"bungalow": ["ClutterCol_Chimney_1", "ClutterCol_RoofDish_1", "ClutterCol_VentStack_1", "FloorClutterCol_RubbleYard_1",
-		"FloorClutterCol_Rubble_1", "ClutterCol_HoseReel_1", "ClutterCol_TV_1", "ClutterCol_Bed_1", "ClutterCol_WallCab_1",
-		"ClutterCol_KTable_1"],
+		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "ClutterCol_HoseReel_1", "ClutterCol_TV_1", "ClutterCol_Bed_1",
+		"ClutterCol_WallCab_1", "ClutterCol_KTable_1"],
+	# Q3 (ruling R29): the rim overhangs are solid, one thin hull per canopy bay or hood half.
+	"dome_depot": ["ClutterCol_Canopy_1", "ClutterCol_Canopy_2", "ClutterCol_Canopy_3"],
+	"planetarium_dome": ["ClutterCol_Hood_1", "ClutterCol_Hood_2"],
+	"round_bun": ["ClutterCol_DoorHood_1"],
 }
 
 

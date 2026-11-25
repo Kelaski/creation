@@ -2141,7 +2141,12 @@ const CLUTTER_PERCH_RISE: float = 0.4
 const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
 	# Q1 solid_look added the open doors (Arcade +2) and the generator-built furniture (HouseNorth
 	# bed and TV, Bungalow bed, TV and kitchen table): all under the spawn sight test.
-	"School": 7, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
+	# Q3: an overhead piece is now measured from the surface under it, which brings in the school's
+	# wall dish (12.5 m over the street, nearest spawn 24 m: not a new top, newly tested). The rim
+	# overhangs got collision (ruling R29): Dome Depot's three canopy bays (3.2 m; SpawnD stands
+	# under them, the slab hides it); the Planetarium and Round Bun door hoods fall 52 degrees and
+	# have no standable top. The damage pass added no clutter top over the rise (its heaps are low).
+	"School": 8, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6, "DomeDepot": 3,
 }
 
 
@@ -2153,7 +2158,12 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var pieces: int = 0
 	var tested: Dictionary[String, int] = {}
-	for n: Node in group.find_children("*ClutterCol_*", "StaticBody3D", true, false):
+	# Q3 (ruling R29): the rim pieces' solid overhangs (canopy, hoods) are held to the rule too.
+	var bodies: Array[Node] = group.find_children("*ClutterCol_*", "StaticBody3D", true, false)
+	var rim: Node = arena.get_node_or_null(^"Rim")
+	if rim != null:
+		bodies.append_array(rim.find_children("*ClutterCol_*", "StaticBody3D", true, false))
+	for n: Node in bodies:
 		var body: StaticBody3D = n as StaticBody3D
 		var owner_b: Node = body.get_parent()
 		while owner_b != null and not (owner_b is Building):
@@ -2161,6 +2171,12 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 		var tag: String = "%s/%s" % [owner_b.name if owner_b != null else "?", body.name]
 		pieces += 1
 		var base: float = _body_bottom(body)
+		# An overhead piece (Building.is_overhead_clutter: a canopy, a wall AC) is a perch at its
+		# full height over the surface under it, not just over its own thin bottom (Q3: a 28 cm
+		# canopy slab 3 m up never reached the rise and so was never tested).
+		var bld: Building = owner_b as Building
+		if bld != null and bld.is_overhead_clutter(body):
+			base = bld._surface_under(bld._body_box(body), body)
 		var points: Array[Vector3] = []
 		var rise: float = -INF
 		for p: Vector3 in _body_top_points(body, space):

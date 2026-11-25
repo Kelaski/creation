@@ -262,7 +262,9 @@ const CLUTTER_WALK: float = 3.0
 const CLUTTER_CASES: Array[Array] = [
 	["School water tank (gym roof)", Vector3(14.6, 0.0, 11.3), Vector3(17.9, 0.0, 11.3), Vector3(1, 0, 0), 0.62],
 	["Arcade roof AC", Vector3(24.0, 0.0, 7.6), Vector3(24.0, 0.0, 11.0), Vector3(0, 0, 1), 0.6],
-	["HouseNorth chimney (pitched roof)", Vector3(6.6, 0.0, 29.0), Vector3(4.0, 0.0, 29.0), Vector3(-1, 0, 0), 0.48],
+	# (Q3: from x 5.3, z 29.3: x 6.6 is in the fallen corner's roof hole, and the vent stack stands at
+	# z 28.45.)
+	["HouseNorth chimney (pitched roof)", Vector3(5.3, 0.0, 29.3), Vector3(4.0, 0.0, 29.3), Vector3(-1, 0, 0), 0.48],
 ]
 
 

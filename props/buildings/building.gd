@@ -204,6 +204,7 @@ func _body_box(body: StaticBody3D) -> AABB:
 func _surface_under(box: AABB, piece: StaticBody3D) -> float:
 	var lo: float = box.position.y
 	var foot: Rect2 = Rect2()
+	var foot_pts: PackedVector2Array = PackedVector2Array()
 	var any: bool = false
 	for c: Node in piece.get_children():
 		var ps: CollisionShape3D = c as CollisionShape3D
@@ -214,8 +215,17 @@ func _surface_under(box: AABB, piece: StaticBody3D) -> float:
 			if w.y <= lo + 0.05:
 				var r: Rect2 = Rect2(w.x, w.z, 0.0, 0.0)
 				foot = r if not any else foot.expand(Vector2(w.x, w.z))
+				foot_pts.append(Vector2(w.x, w.z))
 				any = true
 	foot = foot.grow(-0.01)
+	# The foot's own outline, shrunk 1 cm (Q3: a rim canopy hung on a round drum is a diagonal strip
+	# whose bounds reach well inside the drum's; its outline only touches the drum's wall).
+	var foot_poly: PackedVector2Array = PackedVector2Array()
+	var hull: PackedVector2Array = Geometry2D.convex_hull(foot_pts)
+	if hull.size() >= 4:
+		var shrunk: Array[PackedVector2Array] = Geometry2D.offset_polygon(hull, -0.01)
+		if not shrunk.is_empty():
+			foot_poly = shrunk[0]
 	var best: float = global_position.y
 	for s: CollisionShape3D in _shapes():
 		var body: StaticBody3D = s.get_parent() as StaticBody3D
@@ -226,11 +236,27 @@ func _surface_under(box: AABB, piece: StaticBody3D) -> float:
 		if foot.size.x > 0.0 and foot.size.y > 0.0:
 			if not sr.intersects(foot):
 				continue
+			if not foot_poly.is_empty() and s.shape is ConvexPolygonShape3D and not _convex_reaches(s, foot_poly):
+				continue
 		elif not sr.has_point(foot.get_center()):
 			continue
 		if sb.position.y <= lo + 0.05:
 			best = maxf(best, minf(sb.end.y, lo))
 	return best
+
+
+## True when a convex shape's outline seen from above overlaps the polygon (x, z) (Q3: its bounds
+## alone call a canopy on a drum "over" the drum).
+func _convex_reaches(s: CollisionShape3D, poly: PackedVector2Array) -> bool:
+	var pts: PackedVector2Array = PackedVector2Array()
+	var xf: Transform3D = s.global_transform
+	for v: Vector3 in _shape_points(s.shape):
+		var w: Vector3 = xf * v
+		pts.append(Vector2(w.x, w.z))
+	var outline: PackedVector2Array = Geometry2D.convex_hull(pts)
+	if outline.size() < 4:
+		return true
+	return not Geometry2D.intersect_polygons(outline, poly).is_empty()
 
 
 func _shape_box(s: CollisionShape3D) -> AABB:
