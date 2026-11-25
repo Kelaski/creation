@@ -35,6 +35,8 @@ const CELL: float = 2.0
 const PAINT_EPS: float = 0.03
 ## A spot's axis must land on a surface at most this far off the surface's normal.
 const SPOT_GRAZE: float = 60.0
+## The cone's rim may meet a surface more obliquely than its axis, but not nearly edge-on.
+const SPOT_EDGE_GRAZE: float = 75.0
 const NORMAL_QUANT: float = 4.0
 ## Groups printed per arena (by hit count); the rest are summarised in one line (ZFIGHT_ALL=1 in the
 ## environment prints every group).
@@ -271,28 +273,45 @@ func _spots(arena: Node, size_name: String) -> void:
 		n += 1
 		var o: Vector3 = l.global_position
 		var dir: Vector3 = -l.global_basis.z.normalized()
-		var best: float = l.spot_range
-		var hit_n: Vector3 = Vector3.ZERO
-		var box: AABB = AABB(o, Vector3.ZERO).expand(o + dir * l.spot_range).grow(0.01)
-		for t: int in _a.size():
-			var tb: AABB = AABB(_a[t], Vector3.ZERO).expand(_b[t]).expand(_c[t])
-			if not tb.intersects(box):
-				continue
-			var hit: Variant = Geometry3D.ray_intersects_triangle(o, dir, _a[t], _b[t], _c[t])
-			if hit == null:
-				hit = Geometry3D.ray_intersects_triangle(o, dir, _a[t], _c[t], _b[t])
-			if hit != null:
-				var d: float = o.distance_to(hit as Vector3)
-				if d < best:
-					best = d
-					hit_n = _n[t]
-		if hit_n == Vector3.ZERO:
+		var axis: Array = _cast(o, dir, l.spot_range)
+		if axis.is_empty():
 			continue
-		var ang: float = rad_to_deg(acos(clampf(absf(hit_n.dot(dir)), 0.0, 1.0)))
-		print("INFO %s: spot %s lands %.2f m out at %.0f deg off the surface normal" % [size_name, arena.get_path_to(l), best, ang])
-		if ang > SPOT_GRAZE:
-			bad.append("%s (%.0f deg)" % [arena.get_path_to(l), ang])
-	_check(bad.is_empty(), "%s: every spot (%d) lands within %.0f deg of its surface's normal (grazing: %s)" % [size_name, n, SPOT_GRAZE, ", ".join(bad)])
+		var ang: float = rad_to_deg(acos(clampf(absf((axis[1] as Vector3).dot(dir)), 0.0, 1.0)))
+		# The cone's edge too (Q1 review I6): the banding showed where the cone's rim swept a
+		# surface it met nearly edge-on. Eight rays round the rim at spot_angle; one that lands
+		# must meet its surface within SPOT_EDGE_GRAZE.
+		var edge: float = 0.0
+		var side: Vector3 = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+		for k: int in 8:
+			var rim: Vector3 = dir.rotated(side.rotated(dir, TAU * k / 8.0), deg_to_rad(l.spot_angle))
+			var r: Array = _cast(o, rim, l.spot_range)
+			if not r.is_empty():
+				edge = maxf(edge, rad_to_deg(acos(clampf(absf((r[1] as Vector3).dot(rim)), 0.0, 1.0))))
+		print("INFO %s: spot %s lands %.2f m out at %.0f deg off the surface normal, its rim at up to %.0f deg" % [size_name, arena.get_path_to(l), axis[0], ang, edge])
+		if ang > SPOT_GRAZE or edge > SPOT_EDGE_GRAZE:
+			bad.append("%s (axis %.0f deg, rim %.0f deg)" % [arena.get_path_to(l), ang, edge])
+	_check(bad.is_empty(), "%s: every spot (%d) lands within %.0f deg of its surface's normal, its rim within %.0f deg (grazing: %s)" % [size_name, n, SPOT_GRAZE, SPOT_EDGE_GRAZE, ", ".join(bad)])
+
+
+## The first triangle of the soup a ray from o along dir meets within reach: [distance, normal],
+## or [] when it meets none.
+func _cast(o: Vector3, dir: Vector3, reach: float) -> Array:
+	var best: float = reach
+	var hit_n: Vector3 = Vector3.ZERO
+	var box: AABB = AABB(o, Vector3.ZERO).expand(o + dir * reach).grow(0.01)
+	for t: int in _a.size():
+		var tb: AABB = AABB(_a[t], Vector3.ZERO).expand(_b[t]).expand(_c[t])
+		if not tb.intersects(box):
+			continue
+		var hit: Variant = Geometry3D.ray_intersects_triangle(o, dir, _a[t], _b[t], _c[t])
+		if hit == null:
+			hit = Geometry3D.ray_intersects_triangle(o, dir, _a[t], _c[t], _b[t])
+		if hit != null:
+			var d: float = o.distance_to(hit as Vector3)
+			if d < best:
+				best = d
+				hit_n = _n[t]
+	return [] if hit_n == Vector3.ZERO else [best, hit_n]
 
 
 ## True when two triangles' paint (vertex colour) differs visibly.
