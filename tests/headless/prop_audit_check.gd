@@ -677,7 +677,7 @@ func _is_panel(i: int) -> bool:
 ## Each scene maps to the pieces ruled walk-through in it, as "mesh node:material": any other
 ## unbacked panel in those scenes fails like one anywhere else (Q1 review I3).
 const WALK_THROUGH: Dictionary = {
-	"res://props/interior/school_desk.tscn": ["SM_school_desk:school_desk.glb::StandardMaterial3D_d0jrr", "SM_school_desk:school_desk.glb::StandardMaterial3D_r42nv", "SM_school_desk:wood.tres"],
+	"res://props/interior/school_desk.tscn": ["SM_school_desk:school_desk.glb::StandardMaterial3D_d0jrr", "SM_school_desk:school_desk.glb::StandardMaterial3D_r42nv", "SM_school_desk:oak.tres"],
 	"res://props/street/trash_can.tscn": ["Band:trash_can.glb::StandardMaterial3D_knpwq", "Lid:trash_can.glb::StandardMaterial3D_knpwq"],
 	"res://props/street/street_sign.tscn": ["Plate:street_sign.glb::StandardMaterial3D_qlomv"],
 	"res://props/buildings/signs/mailbox.tscn": ["PaintBody:", "Plank:mailbox.glb::StandardMaterial3D_vsup6"],

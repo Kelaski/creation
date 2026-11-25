@@ -12,7 +12,8 @@ extends Node
 const DIR: String = "res://props/interior/"
 const TEX_DIR: String = "res://assets/textures/city/"
 const MAT_DIR: String = "res://assets/materials/city/"
-const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks"]
+## Q2 adds the furniture woods: oak and walnut grain, painted-and-chipped boards, plywood.
+const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks", "oak", "walnut", "paintwood", "plywood"]
 ## Scripts that run at import or in the editor (@tool) and copy Motor's layer constants instead of
 ## preloading motor.gd: each copied constant must still equal Motor's.
 const LAYER_SCRIPTS: Array[String] = [
