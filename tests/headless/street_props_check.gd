@@ -6,6 +6,7 @@ extends Node
 ##   godot --headless --path . res://tests/headless/street_props_check.tscn
 
 const DIR: String = "res://props/street/"
+const STREET_IMPORT: String = "res://assets/models/street/street_post_import.gd"
 
 ## name -> {solid, size (W x H x D, metres, X/Y/Z), pole_origin (optional)}
 ## pole_origin: the prop is placed by its pole, so the pole collision is centred, not the arm.
@@ -98,6 +99,11 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 	var root: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 	add_child(root)
 	_check(root.name == pname, "%s: root named after the prop (%s)" % [pname, root.name])
+	# Every prop glb imports with the street script (Q2 fix round: shrub and the fence kit had
+	# none, so their vertex-colour material was never swapped in and they drew grey-white).
+	var cfg: ConfigFile = ConfigFile.new()
+	var cfg_ok: bool = cfg.load("res://assets/models/street/%s.glb.import" % pname) == OK
+	_check(cfg_ok and String(cfg.get_value("params", "import_script/path", "")) == STREET_IMPORT, "%s.glb imports with street_post_import.gd" % pname)
 
 	var bodies: Array[CollisionObject3D] = []
 	_bodies(root, bodies)
