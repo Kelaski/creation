@@ -435,6 +435,23 @@ func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
 		var na: int = maxi(2, ceili((a1 - a0) / PROUD_STEP))
 		var ny: int = maxi(2, ceili((y1 - y0) / PROUD_STEP))
 		var nrm: Vector3 = (Vector3(0.0, 0.0, out) if axis == "x" else Vector3(out, 0.0, 0.0))
+		# A chord record (Task 7, the round rim pieces): [kind, "c", plane distance from the drum's
+		# axis, the chord normal's angle (radians, x/z), a0, a1, y0, y1, d, axis x, axis z]; a runs
+		# along the chord towards the higher angle.
+		var chord: bool = axis == "c"
+		var tan_c: Vector3 = Vector3.ZERO
+		var axis_c: Vector3 = Vector3.ZERO
+		if chord:
+			var ang: float = float(r[3])
+			nrm = Vector3(cos(ang), 0.0, sin(ang))
+			tan_c = Vector3(-sin(ang), 0.0, cos(ang))
+			axis_c = Vector3(float(r[9]), 0.0, float(r[10]))
+			a0 = float(r[4])
+			a1 = float(r[5])
+			y0 = float(r[6])
+			y1 = float(r[7])
+			na = maxi(2, ceili((a1 - a0) / PROUD_STEP))
+			ny = maxi(2, ceili((y1 - y0) / PROUD_STEP))
 		var dir: Vector3 = to_world.basis * -nrm
 		var low: float = INF
 		for i: int in na:
@@ -442,6 +459,8 @@ func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
 				var a: float = lerpf(a0 + PROUD_INSET, a1 - PROUD_INSET, float(i) / float(na - 1))
 				var y: float = lerpf(y0 + PROUD_INSET, y1 - PROUD_INSET, float(j) / float(ny - 1))
 				var p: Vector3 = (Vector3(a, y, plane) if axis == "x" else Vector3(plane, y, a)) - origin
+				if chord:
+					p = axis_c + nrm * plane + tan_c * a + Vector3(0.0, y, 0.0) - origin
 				var start: Vector3 = to_world * (p + nrm * PROUD_RAY_FROM)
 				var hit: Dictionary = tm.intersect_ray(start, dir)
 				samples += 1
@@ -454,6 +473,8 @@ func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
 		if low < worst:
 			worst = low
 			worst_what = "%s %s %.2f..%.2f y %.2f..%.2f on %s = %.2f" % [kind, "x" if axis == "x" else "z", a0, a1, y0, y1, "z" if axis == "x" else "x", plane]
+			if chord:
+				worst_what = "%s on the chord at %.1f deg, a %.2f..%.2f y %.2f..%.2f" % [kind, rad_to_deg(float(r[3])), a0, a1, y0, y1]
 	_check(bad == 0, "%s: every frame, sill, lintel and architrave stands %.0f cm proud of its wall (%d records, %d rays, %d short; lowest %.3f m: %s)" % [nm, PROUD_MIN * 100.0, faces.size(), samples, bad, worst, worst_what])
 
 

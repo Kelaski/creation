@@ -21,6 +21,11 @@ const VIEWS: Array = [
 	["house north living", "HouseNorth", Vector3(4.2, 1.7, 28.8), Vector3(5.5, 0.8, 25.0)],
 	["bungalow street", "Bungalow", Vector3(22.5, 1.7, -9.0), Vector3(22.5, 2.0, -20.0)],
 	["bungalow living", "Bungalow", Vector3(25.5, 1.7, -16.0), Vector3(20.0, 0.8, -18.0)],
+	# Task 7: the rim pieces and the lot (a path with a "/" is taken from the arena root).
+	["planetarium street", "Rim/Planetarium", Vector3(13.0, 1.7, 21.0), Vector3(23.5, 5.0, 23.5)],
+	["dome depot street", "Rim/DomeDepot", Vector3(-11.4, 1.7, 16.1), Vector3(-19.5, 5.0, 27.5)],
+	["round bun street", "Rim/RoundBun", Vector3(10.0, 1.7, 21.5), Vector3(14.0, 6.0, 30.5)],
+	["lot", "Rim/LotW", Vector3(-25.0, 3.5, -12.0), Vector3(-29.5, 0.3, -17.0)],
 ]
 
 var _cam: Camera3D
@@ -34,7 +39,8 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam.current = true
 	for v: Array in VIEWS:
-		var b: Node3D = arena.get_node(NodePath("Buildings/" + String(v[1]))) as Node3D
+		var where: String = String(v[1])
+		var b: Node3D = arena.get_node(NodePath(where if where.contains("/") else "Buildings/" + where)) as Node3D
 		var furniture: Node3D = b.get_node_or_null(^"Furniture") as Node3D
 		_cam.global_position = v[2] as Vector3
 		_cam.look_at(v[3] as Vector3)

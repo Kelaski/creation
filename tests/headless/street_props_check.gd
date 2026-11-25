@@ -14,6 +14,8 @@ const PROPS: Dictionary = {
 	"car_a": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"car_b": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"car_c": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
+	# The lot's wreck (Task 7): the sedan on flat tyres and bricks, the same collision box.
+	"car_wreck": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"hydrant": {"solid": false, "size": Vector3(0.4, 0.8, 0.4)},
 	"news_box": {"solid": true, "size": Vector3(0.5, 1.1, 0.45)},
 	"bus_stop": {"solid": true, "size": Vector3(3.5, 2.6, 1.6)},

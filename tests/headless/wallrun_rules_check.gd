@@ -14,7 +14,7 @@ const START_SPEED: float = 8.0
 const TICKS: int = 40
 ## [prop, expect a run]
 const PROPS: Array[Array] = [
-	["planter", false], ["fountain", false], ["car_a", false], ["car_b", false], ["car_c", false],
+	["planter", false], ["fountain", false], ["car_a", false], ["car_b", false], ["car_c", false], ["car_wreck", false],
 	["bus_stop", false], ["street_lamp", false], ["traffic_signal", false], ["bench", false],
 	["tree", false], ["rock", false], ["news_box", false],
 	["billboard", true], ["welcome_sign", true],
