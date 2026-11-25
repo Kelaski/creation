@@ -21,6 +21,11 @@ CITY = {
     "wood": ("boards", 0.45, (1.0, 0.95, 0.9)), "wood_dark": ("boards", 0.45, (0.55, 0.45, 0.4)),
     "metal_paint": ("concrete", 1.5, (0.55, 0.78, 0.70)), "enamel": ("plaster", 1.5, (1.0, 0.98, 0.92)),
     "fabric": ("plaster", 2.0, (0.88, 0.58, 0.24)),
+    # Q2 wood family (furniture is not floor planks): grain for desks, counters, bookcases and
+    # wardrobes, painted and chipped boards for cabinets and benches, plywood for backs and boarding.
+    "oak": ("oak", 1.0, (1, 1, 1)), "walnut": ("walnut", 1.0, (1, 1, 1)),
+    "paintwood": ("paintwood", 1.0, (1.0, 0.97, 0.9)), "paintwood_green": ("paintwood", 1.0, (0.42, 0.62, 0.45)),
+    "paintwood_red": ("paintwood", 1.0, (0.85, 0.36, 0.28)), "plywood": ("plywood", 0.8, (1, 1, 1)),
 }
 COLORS.update({
     "chrome": (0.78, 0.79, 0.80), "rubber": (0.12, 0.12, 0.12), "formica": (0.86, 0.80, 0.55),
@@ -155,8 +160,10 @@ def lockers():
     ob("Inside", (0.3, 1.0, 0.215), (0.28, 0.86, 0.005), "dark")
     ob("Shelf", (0.3, 1.62, 0.0), (0.28, 0.01, 0.22), "steel")
     _hull("Jacket", [(0.18, 1.5, 0.0), (0.42, 1.5, 0.02), (0.15, 0.95, -0.08), (0.45, 0.95, -0.05), (0.3, 1.55, 0.1), (0.3, 0.9, 0.1), (0.22, 1.2, -0.12)], "denim", False)
+    tube("CoatHook", (0.3, 1.5, 0.21), (0.3, 1.56, 0.09), 0.008, "chrome", 6)  # the jacket's loop hangs on it (Q2)
     ob("Sneaker", (0.32, 0.17, -0.05), (0.06, 0.05, 0.13), "white", yaw=20)
-    ob("Sole", (0.32, 0.125, -0.05), (0.065, 0.015, 0.135), "red", yaw=20)
+    ob("Sole", (0.32, 0.125, -0.05), (0.072, 0.015, 0.145), "red", yaw=20)  # 1 cm proud all round (Q2: was a 5 mm chase)
+    ob("Laces", (0.32, 0.225, -0.1), (0.035, 0.006, 0.05), "white", yaw=20)
     # Graffiti tag and a taped notice on the first doors; a dent on the buckled one.
     for k in range(5):
         ob("Tag", (-0.95 + k * 0.05, 1.15 + (k % 2) * 0.05, -0.258), (0.035, 0.008, 0.002), "pink", roll=40 - k * 22)
@@ -165,6 +172,13 @@ def lockers():
     ball("Dent", (0.9, 0.7, -0.24), 0.07, "steel_dk")
     # On top: a scuffed basketball and a box of lost property.
     ball("Ball", (0.75, 2.02, 0.0), 0.12, "orange", 5, 12)
+    # Q2 detail: padlocks on two latches, a scuffed kick line, stickers on the top lip.
+    for cx in (-0.9, 0.9):
+        kw = dict(pitch=-2.5, pivot=(cx, 0.12, -0.24)) if cx > 0 else {}
+        ob("LockHasp", (cx + 0.21, 0.92, -0.3), (0.012, 0.02, 0.014), "chrome", **kw)
+        ob("Padlock", (cx + 0.21, 0.86, -0.305), (0.028, 0.035, 0.012), "brass", **kw)
+    for k, c in enumerate(("yellow", "blue", "pink")):
+        ob("Sticker", (-0.7 + k * 0.55, 1.86, -0.2725), (0.05, 0.015, 0.002), c, roll=(k - 1) * 6)  # 7 mm off the lip
     ob("Box", (-0.6, 2.0, 0.02), (0.22, 0.1, 0.16), "cardboard", yaw=8)
     ob("BoxFlap", (-0.6, 2.11, -0.17), (0.2, 0.005, 0.08), "cardboard", pitch=-60, pivot=(-0.6, 2.1, -0.14), yaw=8)
     colbox(0, -1.2, 1.2, 0.0, 1.9, -0.25, 0.25)
@@ -225,25 +239,25 @@ def bleachers():
 def teacher_desk():
     """A heavy wooden teacher's desk: overhanging top with an edge band, drawer pedestals (one
     drawer pulled out), modesty panel, brass pulls; an apple, papers, a mug of pencils, a bell."""
-    ob("Top", (0, 0.76, 0), (0.8, 0.03, 0.4), "city_wood")
-    ob("TopBand", (0, 0.725, -0.41), (0.79, 0.015, 0.008), "city_wood_dark")
+    ob("Top", (0, 0.76, 0), (0.8, 0.03, 0.4), "city_oak")
+    ob("TopBand", (0, 0.725, -0.41), (0.79, 0.015, 0.008), "city_walnut")
     ob("Blotter", (0.05, 0.795, 0.02), (0.32, 0.003, 0.2), "green")
     for s in (-1, 1):
         cx = s * 0.55
-        ob("Pedestal", (cx, 0.37, 0.02), (0.22, 0.35, 0.36), "city_wood_dark")
+        ob("Pedestal", (cx, 0.37, 0.02), (0.22, 0.35, 0.36), "city_walnut")
         ob("Kick", (cx, 0.03, 0.02), (0.2, 0.03, 0.33), "black")
     # drawers face +Z (the teacher's side); the class sees the modesty panel at -Z
-    ob("Modesty", (0, 0.42, -0.3), (0.32, 0.29, 0.015), "city_wood_dark")
-    ob("ModestyTrim", (0, 0.42, -0.322), (0.27, 0.24, 0.006), "city_wood")
+    ob("Modesty", (0, 0.42, -0.3), (0.32, 0.29, 0.015), "city_walnut")
+    ob("ModestyTrim", (0, 0.42, -0.322), (0.27, 0.24, 0.006), "city_oak")
     for s in (-1, 1):
         cx = s * 0.55
         for k, (y, h) in enumerate(((0.58, 0.1), (0.36, 0.1), (0.13, 0.1))):
             out = 0.08 if (s == 1 and k == 0) else 0.0
-            ob("Drawer", (cx, y, 0.385 + out), (0.2, h, 0.012), "city_wood")
+            ob("Drawer", (cx, y, 0.385 + out), (0.2, h, 0.012), "city_oak")
             ob("Pull", (cx, y + 0.02, 0.41 + out), (0.06, 0.012, 0.012), "brass")
             if out:
-                ob("DrawerSide", (cx - 0.18, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
-                ob("DrawerSide", (cx + 0.18, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_wood")
+                ob("DrawerSide", (cx - 0.18, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_oak")
+                ob("DrawerSide", (cx + 0.18, y, 0.385 + out * 0.5), (0.01, h * 0.8, out * 0.5), "city_oak")
                 ob("Papers", (cx, y + 0.04, 0.4 + out * 0.4), (0.15, 0.02, 0.1), "paper", yaw=8)
     # on top
     ball("Apple", (-0.55, 0.84, -0.15), 0.045, "red", 4, 8)
@@ -265,7 +279,7 @@ def school_desk():
     """A classic combo school desk: a scarred wooden top over a wire book tray, joined by a bent
     steel tube to an orange plastic chair; gum underneath, carved initials, a pencil."""
     # desk top towards -Z, chair towards +Z
-    ob("Top", (0, 0.72, -0.3), (0.33, 0.018, 0.23), "city_wood", pitch=-4)
+    ob("Top", (0, 0.72, -0.3), (0.33, 0.018, 0.23), "city_oak", pitch=-4)
     ob("TopEdge", (0, 0.702, -0.3), (0.335, 0.008, 0.235), "black", pitch=-4)
     ob("Tray", (0, 0.6, -0.3), (0.3, 0.008, 0.2), "steel_dk")
     for s in (-1, 1):
@@ -311,15 +325,15 @@ def arcade_cabinet():
     w = 0.38  # half width of the carcass
     # body pieces (each convex): base, control-panel wedge, screen box, marquee hood
     base = [(x, y, z) for x in (-w, w) for (y, z) in ((0, -0.3), (0, 0.4), (0.82, -0.3), (0.82, 0.4))]
-    _hull("Base", base, "city_wood_dark", False)
+    _hull("Base", base, "city_walnut", False)
     # (The panel block runs to the back, z 0.4: at 0.25 it left a slot right through the cabinet
     # between the base and the screen box, the user's "gap in the body".)
     cp = [(x, y, z) for x in (-w, w) for (y, z) in ((0.82, -0.3), (0.82, 0.4), (0.88, -0.4), (0.98, -0.4), (1.04, -0.18), (1.04, 0.4))]
     _hull("Panel", cp, "black", False)
     up = [(x, y, z) for x in (-w, w) for (y, z) in ((1.04, -0.18), (1.04, 0.4), (1.56, -0.06), (1.56, 0.4))]
-    _hull("Upper", up, "city_wood_dark", False)
+    _hull("Upper", up, "city_walnut", False)
     hood = [(x, y, z) for x in (-w, w) for (y, z) in ((1.56, -0.06), (1.56, 0.4), (1.62, -0.24), (1.88, -0.24), (1.9, 0.4), (1.9, -0.2))]
-    _hull("Hood", hood, "city_wood_dark", False)
+    _hull("Hood", hood, "city_walnut", False)
     # Side panels: one 2 cm plank per side cut to the cabinet's whole profile (Q1: the side was
     # the body blocks' own faces, stepped where they met, with the side art as loose slabs on
     # them), in three convex parts: foot to control panel, the screen box, the marquee hood.
@@ -332,7 +346,7 @@ def arcade_cabinet():
     for s in (-1, 1):
         # Foot and screen-box parts painted purple: the side art's ground (the hood stays wood).
         for (pi, part) in enumerate(prof):
-            _hull("SidePanel", [(s * x, y, z) for x in (w, w + sw) for (y, z) in part], "purple" if pi < 2 else "city_wood_dark", False)
+            _hull("SidePanel", [(s * x, y, z) for x in (w, w + sw) for (y, z) in part], "purple" if pi < 2 else "city_walnut", False)
         # T-moulding capping the panel's front edges (black), side art painted on its face.
         xo = s * (w + sw)
         edge = [(0.0, -0.31), (0.7, -0.31), (0.88, -0.42), (0.99, -0.42), (1.04, -0.2), (1.56, -0.08), (1.62, -0.26), (1.91, -0.26), (1.91, 0.42)]
@@ -358,7 +372,10 @@ def arcade_cabinet():
         for k in range(4):
             z0 = -0.03 + k * 0.09
             card("ArtLetter", [(1.22, z0), (1.22, z0 + 0.06), (1.36, z0 + 0.06), (1.36, z0)], ["yellow", "pink", "yellow", "pink"][k])
-        ob("Scratch", (x + s * 0.003, 0.3, 0.2), (0.002, 0.004, 0.08), "wood", roll=0, pitch=25)
+        # A key scratch through the paint to the wood: a card in the art's own layer (Q2: it was a
+        # loose sliver a centimetre off the plank).
+        ca, sa = math.cos(math.radians(25)), math.sin(math.radians(25))
+        card("Scratch", [(0.3 + dy * ca - dz * sa, 0.2 + dy * sa + dz * ca) for (dy, dz) in ((-0.004, -0.08), (0.004, -0.08), (0.004, 0.08), (-0.004, 0.08))], "wood")
     # screen: black bezel, the glowing tube behind glass, a crack
     _hull("Bezel", [(x, y, z) for x in (-w + 0.02, w - 0.02) for (y, z) in ((1.06, -0.2), (1.54, -0.08), (1.06, -0.17), (1.54, -0.05))], "black", False)
     _hull("Screen", [(x, y, z) for x in (-0.28, 0.28) for (y, z) in ((1.12, -0.205), (1.49, -0.115))], "screen", False)
@@ -479,9 +496,11 @@ def shelf():
                     continue
                 if collapsed:
                     break  # its products slid off into the heap on the floor
+                if side == -1 and k == 0 and x > 0.35:
+                    break  # the heap from the collapsed shelf lies here (Q2: stock stood inside it)
                 if kind < 0.55:
                     for row in range(2):
-                        _can(x, y + 0.012, side * (0.08 + row * 0.12), r.choice(["red", "green", "blue", "yellow"]))
+                        _can_up(x, y + 0.012, side * (0.08 + row * 0.12), r.choice(["red", "green", "blue", "yellow"]))
                     x += 0.08
                 elif kind < 0.85:
                     c = r.choice(["yellow", "orange", "blue", "pink"])
@@ -495,7 +514,7 @@ def shelf():
                     x += 0.09
     # the heap at the foot of the collapsed shelf, a toppled box on the floor
     for k in range(5):
-        _can(0.5 + k * 0.06, 0.14, -0.2 + (k % 2) * 0.05, ["red", "green", "blue"][k % 3])
+        _can_up(0.5 + k * 0.065, 0.14, -0.2 + (k % 2) * 0.05, ["red", "green", "blue"][k % 3])
     ob("Toppled", (0.55, 0.19, 0.2), (0.15, 0.05, 0.1), "cardboard", yaw=20)
     colbox(0, -0.85, 0.85, 0.0, 1.8, -0.3, 0.3)
 
@@ -579,13 +598,13 @@ def shelf_looted():
 def counter():
     """A corner-store counter: wood panelled customer front, a worn formica top, a cash register
     with a green display and the drawer hanging open, a candy rack, a newspaper and a bell."""
-    ob("Body", (0, 0.45, 0.02), (0.98, 0.45, 0.36), "city_wood")
+    ob("Body", (0, 0.45, 0.02), (0.98, 0.45, 0.36), "city_oak")
     for k in range(4):
-        ob("Panel", (-0.735 + k * 0.49, 0.47, -0.345), (0.2, 0.32, 0.008), "city_wood_dark")
-        ob("PanelInner", (-0.735 + k * 0.49, 0.47, -0.355), (0.16, 0.28, 0.004), "city_wood")
+        ob("Panel", (-0.735 + k * 0.49, 0.47, -0.345), (0.2, 0.32, 0.008), "city_walnut")
+        ob("PanelInner", (-0.735 + k * 0.49, 0.47, -0.355), (0.16, 0.28, 0.004), "city_oak")
     ob("Kick", (0, 0.05, -0.33), (0.97, 0.05, 0.02), "black")
     ob("TopSlab", (0, 0.915, 0), (1.0, 0.025, 0.4), "formica")
-    ob("TopEdge", (0, 0.915, -0.402), (1.0, 0.027, 0.006), "chrome")
+    ob("TopEdge", (0, 0.915, -0.404), (1.012, 0.035, 0.006), "chrome")  # 1 cm proud of the slab every way (Q2: was a 2 mm chase)
     ob("Worn", (0.3, 0.941, -0.05), (0.25, 0.002, 0.15), "beige")
     ob("Burn", (-0.6, 0.941, 0.1), (0.04, 0.002, 0.03), "black")
     # register (cashier side +Z, display facing the customer)
@@ -679,8 +698,8 @@ def fridge():
     _hull("Top", [p for p in pts if p[1] > 1.6], "city_enamel", False)
     ob("Side", (-w + 0.02, 0.9, 0.02), (0.02, 0.82, d), "city_enamel")
     ob("Side", (w - 0.02, 0.9, 0.02), (0.02, 0.82, d), "city_enamel")
-    ob("BackWall", (0, 0.9, d - 0.02), (w, 0.82, 0.02), "city_enamel")
-    ob("Floor", (0, 0.12, 0.02), (w, 0.04, d), "city_enamel")
+    ob("BackWall", (0, 0.9, d - 0.02), (w - 0.04, 0.82, 0.02), "city_enamel")  # between the sides (Q2)
+    ob("Floor", (0, 0.12, 0.0), (w - 0.04, 0.04, d - 0.04), "city_enamel")
     ob("Divider", (0, 1.3, 0.0), (w - 0.04, 0.02, d - 0.02), "city_enamel")
     ob("Liner", (0, 0.72, 0.28), (w - 0.05, 0.56, 0.005), "white")
     ob("Kick", (0, 0.045, 0.0), (w - 0.03, 0.045, d - 0.03), "black")
@@ -690,6 +709,7 @@ def fridge():
     for y in (0.5, 0.88):
         ob("Shelf", (0, y, 0.02), (w - 0.05, 0.006, d - 0.05), "glass")
     ball("Bulb", (0.25, 1.2, 0.2), 0.035, "fridge_light", 3, 8)
+    tube("BulbSocket", (0.25, 1.2, 0.276), (0.25, 1.2, 0.225), 0.022, "steel", 8)  # bulb in its socket on the liner (Q2)
     for k in range(3):
         cyl("Bottle", -0.25 + k * 0.1, 0.89, 1.12, 0.15, 0.035, ["glass", "green", "glass"][k], 8)
     cyl("Tub", 0.15, 0.51, 0.6, 0.0, 0.08, "white", 10)
@@ -708,13 +728,13 @@ def fridge():
     ob("Badge", (0.0, 1.22, -d - 0.057), (0.09, 0.018, 0.003), "chrome", **dk)
     ob("Drawing", (0.05, 0.85, -d - 0.057), (0.12, 0.15, 0.002), "paper", spin=(0, 0, 5), **dk)
     for k, c in enumerate(("red", "blue", "yellow", "green")):
-        ob("Scribble", (0.0 + k * 0.03, 0.82 + k * 0.03, -d - 0.06), (0.04, 0.006, 0.002), c, spin=(0, 0, k * 35), **dk)
+        # one stroke per row, never overlapping (Q2: crossed strokes on one plane chased each other)
+        ob("Scribble", (0.05 + (k % 2) * 0.02, 0.76 + k * 0.045, -d - 0.0635), (0.045, 0.006, 0.002), c, spin=(0, 0, (k % 2) * 14 - 7), **dk)
     for k, c in enumerate(("red", "yellow", "blue")):
         ball("Magnet", (-0.2 + k * 0.07, 0.55 + k * 0.05, -d - 0.06), 0.02, c, 2, 6)
     for k in range(4):
         ob("Chip", (-0.3 + k * 0.17, 0.35 + (k % 2) * 0.4, -d - 0.057), (0.02, 0.015, 0.002), "black", spin=(0, 0, k * 30), **dk)
-    for s in (-1, 1):
-        ob("Rust", (s * (w + 0.002), 0.15, -0.1), (0.002, 0.07, 0.2), "rust")
+    # (Q2: the rust patches on the sides met the next fridge's in a row of them; RustFront stays)
     ob("RustFront", (0, 0.32, -d - 0.057), (0.25, 0.04, 0.002), "rust", **dk)
     colbox(0, -0.4, 0.4, 0.0, 1.8, -0.35, 0.35)
 
@@ -722,24 +742,24 @@ def fridge():
 def wardrobe():
     """A tall dark-wood wardrobe: crown moulding, two raised-panel doors (one ajar on hanging
     clothes), keyhole plates, a bottom drawer, bun feet, a suitcase on top, peeling veneer."""
-    ob("Carcass", (0, 1.04, 0.0), (0.78, 0.94, 0.28), "city_wood_dark")
-    ob("Crown", (0, 1.99, 0.0), (0.8, 0.03, 0.3), "city_wood_dark")
-    ob("CrownLip", (0, 1.955, -0.295), (0.79, 0.02, 0.012), "city_wood")
-    ob("Plinth", (0, 0.13, 0.0), (0.8, 0.04, 0.3), "city_wood_dark")
+    ob("Carcass", (0, 1.04, 0.0), (0.78, 0.94, 0.28), "city_walnut")
+    ob("Crown", (0, 1.99, 0.0), (0.8, 0.03, 0.3), "city_walnut")
+    ob("CrownLip", (0, 1.955, -0.295), (0.79, 0.02, 0.012), "city_oak")
+    ob("Plinth", (0, 0.13, 0.0), (0.8, 0.04, 0.3), "city_walnut")
     for sx in (-1, 1):
         for sz in (-1, 1):
             ball("Bun", (sx * 0.7, 0.05, sz * 0.22), 0.06, "wood_dk", 3, 8)
-    ob("Drawer", (0, 0.3, -0.285), (0.74, 0.11, 0.012), "city_wood")
+    ob("Drawer", (0, 0.3, -0.285), (0.74, 0.11, 0.012), "city_oak")
     for s in (-1, 1):
         ob("DrawerPull", (s * 0.35, 0.3, -0.305), (0.06, 0.012, 0.012), "brass")
     # doors: left closed, right ajar (hinged on +X)
     for s in (-1, 1):
         cx = s * 0.385
         kw = dict(yaw=-10, pivot=(0.77, 1.15, -0.285)) if s == 1 else {}
-        ob("Door", (cx, 1.15, -0.285), (0.375, 0.72, 0.014), "city_wood", **kw)
+        ob("Door", (cx, 1.15, -0.285), (0.375, 0.72, 0.014), "city_oak", **kw)
         for y in (0.82, 1.48):
-            ob("Raised", (cx, y, -0.302), (0.28, 0.26, 0.006), "city_wood_dark", **kw)
-            ob("RaisedFace", (cx, y, -0.31), (0.24, 0.22, 0.004), "city_wood", **kw)
+            ob("Raised", (cx, y, -0.302), (0.28, 0.26, 0.006), "city_walnut", **kw)
+            ob("RaisedFace", (cx, y, -0.31), (0.24, 0.22, 0.004), "city_oak", **kw)
         ob("Escutcheon", (cx - s * 0.33, 1.15, -0.305), (0.018, 0.035, 0.004), "brass", **kw)
         ob("Keyhole", (cx - s * 0.33, 1.15, -0.31), (0.004, 0.012, 0.002), "black", **kw)
     ob("Peel", (-0.5, 1.65, -0.315), (0.08, 0.05, 0.002), "beige", roll=12)
@@ -763,18 +783,23 @@ def bookcase():
     fallen open on the floor."""
     W = 0.75
     for s in (-1, 1):
-        ob("End", (s * (W - 0.02), 0.91, 0), (0.02, 0.89, 0.3), "city_wood")
-        ob("EndCap", (s * (W - 0.02), 1.81, 0), (0.025, 0.012, 0.3), "city_wood_dark")
-        ob("Card", (s * (W + 0.001), 1.5, 0), (0.002, 0.06, 0.09), "paper")
-        ob("CardHolder", (s * (W - 0.002), 1.5, 0), (0.002, 0.07, 0.1), "brass")
-    ob("Top", (0, 1.79, 0), (W, 0.015, 0.3), "city_wood_dark")
-    ob("Divider", (0, 0.92, 0), (W - 0.04, 0.86, 0.01), "city_wood_dark")
+        ob("End", (s * (W - 0.02), 0.9, 0), (0.02, 0.88, 0.3), "city_oak")
+        ob("CardHolder", (s * (W + 0.004), 1.5, 0), (0.004, 0.07, 0.1), "brass")
+        ob("Card", (s * (W + 0.012), 1.5, 0), (0.004, 0.055, 0.085), "paper")
+        for y in (0.3, 1.0, 1.6):
+            ob("Scuff", (s * (W + 0.003), y, -0.2), (0.003, 0.04, 0.05), "beige")
+    # Q2: the top overhangs ends and back 1.5 cm (it was flush with both: a chase), a crown on it.
+    ob("Top", (0, 1.795, -0.0125), (W + 0.015, 0.015, 0.3025), "city_walnut")  # 1 cm short of the back: bookcases stand against walls
+    # The crown steps back 1 cm from the top's front edge: nothing passes z -0.315, where the
+    # library's stacks meet the wall (a bead out at -0.338 had its back face on the wall's).
+    ob("Crown", (0, 1.83, -0.293), (W + 0.005, 0.02, 0.012), "city_walnut")
+    ob("Divider", (0, 0.92, 0), (W - 0.04, 0.86, 0.01), "city_walnut")
     ob("Kick", (0, 0.05, 0), (W - 0.04, 0.05, 0.28), "black")
     r = rng(41)
     cols = ["book_r", "book_b", "book_g", "book_y", "book_br"]
     for side in (-1, 1):
         for k, y in enumerate((0.1, 0.44, 0.78, 1.12, 1.46)):
-            ob("Shelf", (0, y, side * 0.15), (W - 0.04, 0.012, 0.14), "city_wood")
+            ob("Shelf", (0, y, side * 0.15), (W - 0.04, 0.012, 0.14), "city_oak")
             x = -W + 0.06
             lean = 0.0
             while x < W - 0.08:
@@ -810,7 +835,7 @@ def kitchen_counter():
     chipped formica worktop, a steel sink full of dirty dishes, a chrome tap, a tiled upstand,
     a dented toaster and a kettle."""
     L = 1.3
-    ob("Carcass", (0, 0.47, 0.03), (L - 0.02, 0.4, 0.32), "city_wood")
+    ob("Carcass", (0, 0.47, 0.03), (L - 0.02, 0.4, 0.32), "city_paintwood")
     ob("Toe", (0, 0.045, 0.0), (L - 0.04, 0.045, 0.28), "black")
     ob("Top", (0, 0.91, 0.0), (L, 0.025, 0.35), "formica")
     ob("TopEdge", (0, 0.905, -0.356), (L, 0.025, 0.004), "chrome")
@@ -822,18 +847,18 @@ def kitchen_counter():
     # units: 4 bays; bay 1 door missing
     for i in range(4):
         cx = -0.975 + i * 0.65
-        ob("DrawerFront", (cx, 0.78, -0.3), (0.29, 0.07, 0.012), "city_wood_dark")
+        ob("DrawerFront", (cx, 0.78, -0.3), (0.29, 0.07, 0.012), "city_paintwood_green")
         ob("DrawerPull", (cx, 0.78, -0.318), (0.08, 0.01, 0.012), "chrome")
         if i == 1:
             ob("Void", (cx, 0.39, 0.0), (0.29, 0.3, 0.28), "dark")
-            ob("ShelfIn", (cx, 0.36, -0.05), (0.28, 0.01, 0.22), "city_wood")
+            ob("ShelfIn", (cx, 0.36, -0.05), (0.28, 0.01, 0.22), "city_plywood")
             tube("Pipe", (cx - 0.1, 0.1, 0.25), (cx - 0.1, 0.65, 0.25), 0.025, "chrome", 6)
             tube("Trap", (cx - 0.1, 0.65, 0.25), (cx + 0.05, 0.6, 0.1), 0.03, "steel", 6)
             cyl("Bucket", cx + 0.1, 0.1, 0.3, -0.08, 0.1, "red", 10)
             ob("Hinge", (cx - 0.3, 0.55, -0.31), (0.01, 0.03, 0.01), "steel_dk")
             continue
-        ob("Door", (cx, 0.39, -0.305), (0.29, 0.29, 0.014), "city_wood_dark", roll=(3 if i == 3 else 0))
-        ob("DoorPanel", (cx, 0.39, -0.322), (0.24, 0.24, 0.004), "city_wood", roll=(3 if i == 3 else 0))
+        ob("Door", (cx, 0.39, -0.305), (0.29, 0.29, 0.014), "city_paintwood_green", roll=(3 if i == 3 else 0))
+        ob("DoorPanel", (cx, 0.39, -0.322), (0.24, 0.24, 0.004), "city_paintwood", roll=(3 if i == 3 else 0))
         ob("Knob", (cx + 0.2, 0.6, -0.338), (0.015, 0.015, 0.012), "chrome")
     # sink over bay 1, with tap and dishes
     sx = -0.325

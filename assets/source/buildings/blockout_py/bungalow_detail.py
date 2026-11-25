@@ -126,7 +126,7 @@ for (W, a0, a1, y0, shut) in ((WN, 24.0, 25.4, 1.0, True), (WN, 19.0, 20.4, 1.0,
     for (a, s) in (((a0 - 0.3, -1), (a1 + 0.3, 1)) if shut else ()):  # the boarded one lost its shutters
         W.box("Shutter", a - 0.22, a + 0.22, y0 - 0.02, y0 + 1.42, 0.05, 0.075, "green_paint")
         for j in range(6):
-            W.box("ShutterSlat", a - 0.18, a + 0.18, y0 + 0.08 + j * 0.22, y0 + 0.11 + j * 0.22, 0.075, 0.085, "city_wood_dark")
+            W.box("ShutterSlat", a - 0.18, a + 0.18, y0 + 0.08 + j * 0.22, y0 + 0.11 + j * 0.22, 0.075, 0.085, "city_paintwood_green")
     W.box("WindowBox", a0 - 0.05, a1 + 0.05, y0 - 0.45, y0 - 0.16, 0.08, 0.32, "trim_white")
     for a in (a0 + 0.08, a1 - 0.11):  # (Q1 grounding: the box hung 8 cm off the wall on nothing)
         W.box("BoxBracket", a, a + 0.03, y0 - 0.55, y0 - 0.45, 0.0, 0.3, "city_wood_dark")
@@ -248,7 +248,7 @@ for (W, a0, a1) in ((WF("x", PZ[1], 1), 19.5, 20.7), (WF("x", PZ[1], 1), 23.5, 2
 # cabinets, a table and chairs, a clock.
 # Solid (Q1 solid_look: furniture built here, not from the kit, had no collision): one box each.
 with clutter("TV", col=("box", ("TVStand", "TV")), separate=False):
-    box("TVStand", 23.4, 24.6, 0.015, 0.45, -16.2, -15.75, "city_wood_dark", collide=False)
+    box("TVStand", 23.4, 24.6, 0.015, 0.45, -16.2, -15.75, "city_walnut", collide=False)
     box("TV", 23.5, 24.5, 0.45, 1.0, -16.15, -15.8, "tv", collide=False)
     box("TVScreen", 23.58, 24.42, 0.52, 0.94, -16.16, -16.15, "glass_dirty", collide=False)
 box("Rug", 19.6, 21.6, 0.015, 0.022, -17.0, -15.9, "rug", collide=False)
@@ -258,7 +258,7 @@ for (x, z) in ((21.0, -17.8), (20.2, -22.8), (24.5, -22.8)):
     ball("PendantBulb", (x, 2.42, z), 0.05, "bulb_dead", rings=3, sides=8)
 for (W, a, y, mk, tilt) in ((WF("z", IX1, -1), -16.3, 1.7, "poster2", 0), (WF("x", PZ[1], 1), 21.9, 1.6, "poster1", 3),
                             (WF("z", IX0, 1), -24.1, 1.6, "poster3", -4), (WF("x", PZ[0], -1), 25.6, 1.7, "white", 0)):
-    W.obox("PicFrame", a, y, 0.015, 0.3, 0.24, 0.015, "city_wood_dark", tilt=tilt)
+    W.obox("PicFrame", a, y, 0.015, 0.3, 0.24, 0.015, "city_walnut", tilt=tilt)
     W.obox("Picture", a, y, 0.032, 0.25, 0.19, 0.003, mk, tilt=tilt)
 for (W, a0, a1, y0, y1, mk) in ((WN.inner(T), 24.0, 25.4, 1.0, 2.4, "bed"), (WW.inner(T), -20.0, -18.6, 1.0, 2.4, "pink")):
     W.box("CurtainRod", a0 - 0.3, a1 + 0.3, y1 + 0.12, y1 + 0.15, 0.06, 0.09, "brass")
@@ -267,15 +267,15 @@ for (W, a0, a1, y0, y1, mk) in ((WN.inner(T), 24.0, 25.4, 1.0, 2.4, "bed"), (WW.
     W.box("Curtain", a0 - 0.28, a0 - 0.02, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
     W.box("Curtain", a1 + 0.02, a1 + 0.28, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
 with clutter("Bed", col=("box", ("BedFrame", "Mattress")), separate=False):
-    box("BedFrame", 18.35, 19.45, 0.015, 0.35, -22.8, -20.85, "city_wood_dark", collide=False)
+    box("BedFrame", 18.35, 19.45, 0.015, 0.35, -22.8, -20.85, "city_oak", collide=False)
     box("Mattress", 18.4, 19.4, 0.35, 0.55, -22.75, -20.9, "sheet", collide=False)
     obox("Blanket", (18.92, 0.575, -22.1), (0.52, 0.03, 0.62), "bed", yaw=3)
     box("Pillow", 18.5, 19.3, 0.55, 0.66, -21.3, -20.95, "white", collide=False)
-box("Nightstand", 19.55, 19.95, 0.015, 0.5, -21.3, -20.9, "city_wood", collide=False)
+box("Nightstand", 19.55, 19.95, 0.015, 0.5, -21.3, -20.9, "city_oak", collide=False)
 ball("BedLamp", (19.75, 0.6, -21.1), 0.09, "cream", rings=3, sides=8)
 Wk = WF("z", IX1, -1)
 with clutter("WallCab", col=("box", ("WallCab",)), separate=False):  # head height (Q1 solid_look)
-    Wk.box("WallCab", -24.6, -23.15, 1.55, 2.25, 0.0, 0.34, "city_wood")
+    Wk.box("WallCab", -24.6, -23.15, 1.55, 2.25, 0.0, 0.34, "city_paintwood")
 for a in (-24.55, -23.9):
     Wk.box("CabDoor", a + 0.03, a + 0.62, 1.6, 2.2, 0.34, 0.36, "cream")
 clock(WF("x", PZ[0], -1), 25.8, 2.2, r=0.15)

@@ -322,7 +322,7 @@ for (p, q) in (((7.2, 2.7, 0.06), (8.8, 2.7, 0.06)), ((8.8, 2.7, 0.06), (8.8, 3.
 neon_clips(Wei, [(7.2, 2.7), (8.8, 2.7), (8.8, 3.3), (7.2, 3.3)])
 Wei.box("PrizeBoard", 7.3, 8.7, 2.8, 3.2, 0.0, 0.03, "black")
 for (y, mk) in ((1.3, "plush_g"), (1.75, "pink"), (2.2, "confetti_c")):
-    Wei.box("PrizeShelf", 7.1, 8.9, y - 0.03, y, 0.0, 0.22, "city_wood_dark")
+    Wei.box("PrizeShelf", 7.1, 8.9, y - 0.03, y, 0.0, 0.22, "city_plywood")
     r = rnd(int(y * 100))
     for k in range(5):
         a = 7.3 + k * 0.35 + r.uniform(-0.05, 0.05)

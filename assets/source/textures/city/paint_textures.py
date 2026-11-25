@@ -2,7 +2,8 @@
 # TF2-style -- broad soft value patches, painted edge highlights and shadows, little fine noise --
 # with an abandoned-city wear pass (soot, stains, chips). Everything is periodic (noise on wrapped
 # grids, blurs in the frequency domain, shapes drawn modulo the size) so each texture tiles.
-# Writes res://assets/textures/city/{brick,plaster,boards,concrete,grime,cracks}.png.
+# Writes res://assets/textures/city/{brick,plaster,boards,concrete,grime,cracks}.png and (Q2) the
+# furniture woods {oak,walnut,paintwood,plywood}.png; paint_all(["oak"]) paints just the named ones.
 # Run in Blender (numpy ships with it) or any Python with numpy:
 #   exec(open("~/Documents/creation/assets/source/textures/city/paint_textures.py").read()); paint_all()
 import numpy as np
@@ -320,11 +321,149 @@ def cracks(seed=89):
     return np.concatenate([rgb, a[..., None]], -1)
 
 
-def paint_all():
+# --- wood family (Q2): furniture grain, kept apart from the plank boards of floors and windows ---
+def _grain(rng, cycles, warp, wx=3, wy=2, fine=0.0):
+    """A periodic grain field along X: phase in turns, `cycles` growth rings down the tile, bent by
+    a long low-frequency warp (cathedral arches and drift) plus optional fine wobble."""
+    y, x = np.mgrid[0:N, 0:N].astype(float)
+    w = fbm(rng, wx, 3, sy=wy / wx) * warp + vnoise(rng, wx * 2, wy * 4) * warp * 0.35
+    if fine:
+        w = w + vnoise(rng, 6, 96) * fine
+    return cycles * y / N + w
+
+
+def _rings(phase, sharp=6.0):
+    """Ring lines from a phase field: soft early wood, a darker late-wood line each turn."""
+    f = phase % 1.0
+    return np.clip(1 - np.abs(f - 0.8) * sharp, 0, 1) ** 1.5
+
+
+def oak(seed=101):
+    """1 m tile: honey oak furniture grain, four wide glued boards down the tile, long flowing
+    lines with cathedral arches, ray flecks, broad painted value patches; worn lighter on top."""
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:N, 0:N].astype(float)
+    boards = 4
+    bh = N / boards
+    r = (y // bh).astype(int)
+    img = np.zeros((N, N, 3))
+    tone = rng.uniform(0.9, 1.08, boards)
+    ph = _grain(rng, 26, 2.2, 2, 2, fine=0.08) + r * 0.37
+    lines = _rings(ph, 5.0)
+    wide = _rings(ph * 0.25 + 0.3, 3.0)
+    base = col((0.74, 0.52, 0.30)) * tone[r][..., None]
+    img = base * (1 - 0.30 * lines[..., None]) * (1 - 0.12 * wide[..., None])
+    # ray flecks: short light dashes across the grain
+    fl = smooth(0.55, 0.75, fbm(rng, 48, 2, sy=0.25)) * smooth(0.2, 0.6, fbm(rng, 4, 2))
+    img = mix(img, np.array((0.88, 0.68, 0.44))[None, None, :], fl * 0.35)
+    v = posterize(0.5 + 0.5 * fbm(rng, 3, 3), 5, 0.4) - 0.5
+    img = img * (1 + v[..., None] * 0.18)
+    # glue joints: a thin dark line and a light lip on each board edge
+    ly = y - r * bh
+    img = img * (1 - 0.35 * (1 - smooth(0.5, 2.5, np.minimum(ly, bh - ly)))[..., None])
+    img = img * (1 + 0.10 * (1 - smooth(2.5, 7.0, ly))[..., None])
+    img = blur(img, 0.7)
+    return wear(rng, img, soot=0.10, stain=0.06)
+
+
+def walnut(seed=113):
+    """1 m tile: dark walnut, chocolate with plum and gold streaks, tighter wavy grain, a few
+    burl knots, high-gloss highlight patches painted in (old varnish), scuffs lighter."""
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:N, 0:N].astype(float)
+    ph = _grain(rng, 40, 1.6, 3, 2, fine=0.12)
+    lines = _rings(ph, 6.0)
+    streak = smooth(-0.2, 0.6, fbm(rng, 2, 3, sy=6.0))
+    base = mix(col((0.30, 0.18, 0.11)), col((0.40, 0.26, 0.15)), streak)
+    base = mix(base, col((0.27, 0.15, 0.14)), smooth(0.2, 0.7, fbm(rng, 3, 2, sy=4.0)) * 0.6)  # plum
+    img = base * (1 - 0.38 * lines[..., None])
+    gold = smooth(0.6, 0.8, fbm(rng, 2, 2, sy=10.0))
+    img = mix(img, np.array((0.55, 0.38, 0.20))[None, None, :], gold * 0.35)
+    for _ in range(4):
+        kx, ky = rng.uniform(0, N), rng.uniform(0, N)
+        dx = (x - kx + N / 2) % N - N / 2
+        dy = (y - ky + N / 2) % N - N / 2
+        d = np.sqrt((dx / 2.0) ** 2 + dy ** 2)
+        ring = np.sin(d * 0.9) * 0.5 + 0.5
+        k = 1 - smooth(6, 26, d)
+        img = img * (1 - k * (0.25 + 0.25 * ring))[..., None]
+    gloss = smooth(0.35, 0.75, fbm(rng, 3, 3, sy=0.5))
+    img = img * (1 + gloss[..., None] * 0.22)
+    scuff = smooth(0.66, 0.72, fbm(rng, 12, 2, sy=4.0))
+    img = mix(img, np.array((0.52, 0.40, 0.30))[None, None, :], scuff * 0.4)
+    img = blur(img, 0.7)
+    return wear(rng, img, soot=0.08, stain=0.05)
+
+
+def paintwood(seed=127):
+    """1 m tile: painted tongue-and-groove planks (light cream paint: tint it per use with
+    albedo_color), brush strokes along the grain, the paint chipped and flaking at the plank
+    edges and in patches, grey weathered wood under the chips, dirt in the grooves."""
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:N, 0:N].astype(float)
+    rows = 6
+    ph = N / rows
+    r = (y // ph).astype(int)
+    ly = y - r * ph
+    paint = col((0.92, 0.90, 0.84)) * (1 + 0.05 * rng.uniform(-1, 1, rows)[r][..., None])
+    brush = fbm(rng, 3, 2, sy=40.0)
+    paint = paint * (1 + brush[..., None] * 0.06)
+    pv = posterize(0.5 + 0.5 * fbm(rng, 4, 3), 5, 0.4) - 0.5
+    paint = paint * (1 + pv[..., None] * 0.1)
+    gph = _grain(rng, 30, 1.2, 3, 2) + r * 0.5
+    bare = col((0.52, 0.48, 0.42)) * (1 - 0.25 * _rings(gph, 5)[..., None])
+    edge = 1 - smooth(3, 22, np.minimum(ly, ph - ly))
+    chipn = fbm(rng, 18, 3) + edge * 0.55 + smooth(0.3, 0.7, fbm(rng, 3, 2)) * 0.25
+    chip = smooth(0.48, 0.52, chipn)
+    lip = smooth(0.42, 0.48, chipn) - chip
+    img = mix(paint, bare, chip)
+    img = img * (1 - lip[..., None] * 0.18)  # the flake's shadowed lip
+    img = mix(img, np.array((0.98, 0.97, 0.93))[None, None, :], (smooth(0.36, 0.42, chipn) - smooth(0.42, 0.46, chipn)) * 0.4)
+    groove = 1 - smooth(0.5, 3.5, np.minimum(ly, ph - ly))
+    img = mix(img, np.array((0.16, 0.13, 0.10))[None, None, :], groove * 0.85)
+    img = img * (1 + 0.12 * (1 - smooth(3.5, 8, ly))[..., None])
+    img = blur(img, 0.6)
+    return wear(rng, img, soot=0.14, stain=0.2)
+
+
+def plywood(seed=139):
+    """1 m tile: pale birch plywood sheet -- broad rotary-cut figure in soft blotches, faint
+    patch plugs (football-shaped repairs), water tide marks, screw holes on a 0.5 m grid."""
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:N, 0:N].astype(float)
+    ph = _grain(rng, 14, 1.4, 2, 2) + fbm(rng, 4, 2) * 0.25
+    fig = _rings(ph, 2.5)
+    base = col((0.80, 0.66, 0.46)) * (1 - 0.16 * fig[..., None])
+    v = posterize(0.5 + 0.5 * fbm(rng, 5, 3), 6, 0.45) - 0.5
+    img = base * (1 + v[..., None] * 0.14)
+    for _ in range(6):
+        cx, cy = rng.uniform(0, N), rng.uniform(0, N)
+        dx = (x - cx + N / 2) % N - N / 2
+        dy = (y - cy + N / 2) % N - N / 2
+        d = np.sqrt((dx / 3.0) ** 2 + dy ** 2)
+        plug = 1 - smooth(10, 12, d)
+        img = mix(img, np.array((0.84, 0.70, 0.50))[None, None, :], plug * 0.8)
+        img = img * (1 - 0.3 * (smooth(10, 11.5, d) - smooth(12, 13.5, d)))[..., None]
+    st = fbm(rng, 3, 3)
+    tide = smooth(0.30, 0.34, st) - smooth(0.36, 0.42, st)
+    img = mix(img, np.array((0.48, 0.36, 0.24))[None, None, :], np.clip(tide * 0.6 + smooth(0.34, 0.7, st) * 0.2, 0, 1))
+    holes = np.zeros((N, N))
+    for gy in range(2):
+        for gx in range(8):
+            stamp(holes, gx * N / 8 + N / 16, gy * N / 2 + 24, 3.2, 1.0, 1.0)
+    img = mix(img, np.array((0.20, 0.17, 0.14))[None, None, :], holes)
+    img = blur(img, 0.7)
+    return wear(rng, img, soot=0.12, stain=0.14)
+
+
+def paint_all(names=None):
     import os
     os.makedirs(OUT, exist_ok=True)
     for name, fn in (("brick", brick), ("plaster", plaster), ("boards", boards), ("concrete", concrete),
-                     ("grime", grime), ("cracks", cracks)):
+                     ("grime", grime), ("cracks", cracks), ("oak", oak), ("walnut", walnut),
+                     ("paintwood", paintwood), ("plywood", plywood)):
+        if names and name not in names:
+            continue
         img = fn()
         write_png(OUT + name + ".png", img)
         print(name, img.shape)

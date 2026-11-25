@@ -22,6 +22,7 @@ func _post_import(scene: Node) -> Object:
 func _fix(n: Node) -> void:
 	if n is MeshInstance3D:
 		_flat_material(n as MeshInstance3D)
+		_city_material(n as MeshInstance3D)
 	if n is StaticBody3D:
 		var body: StaticBody3D = n as StaticBody3D
 		body.collision_layer = L_WALL
@@ -49,6 +50,38 @@ func _flat_material(mi: MeshInstance3D) -> void:
 		var cur: Material = mesh.surface_get_material(i)
 		if cur != null and cur.resource_name.begins_with(FLAT_NAME):
 			mesh.surface_set_material(i, load(FLAT_MATERIAL) as Material)
+
+
+## Shared city materials (Q2: the redone props wear the furniture woods, brick and concrete):
+## surfaces whose glTF material is named city_<name> get res://assets/materials/city/<name>.tres,
+## as the interior and building imports do (the .glb carries no images).
+const CITY_PREFIX: String = "city_"
+const CITY_DIR: String = "res://assets/materials/city/"
+
+
+func _city_material(mi: MeshInstance3D) -> void:
+	var mesh: Mesh = mi.mesh
+	if mesh == null:
+		return
+	for i: int in mesh.get_surface_count():
+		var cur: Material = mesh.surface_get_material(i)
+		if cur == null or not cur.resource_name.begins_with(CITY_PREFIX):
+			continue
+		var path: String = CITY_DIR + _city_key(cur.resource_name) + ".tres"
+		if ResourceLoader.exists(path):
+			mesh.surface_set_material(i, load(path) as Material)
+		else:
+			push_warning("street_post_import: %s has no shared material %s" % [mi.name, path])
+
+
+## city_wood, city_wood.001 and city_wood_001 all mean "wood" (InteriorImport.city_key's rule,
+## copied: an import script must not load another import script's class in --script mode).
+static func _city_key(material_name: String) -> String:
+	var key: String = material_name.trim_prefix(CITY_PREFIX).get_slice(".", 0)
+	var tail: String = key.get_slice("_", key.get_slice_count("_") - 1)
+	if key.get_slice_count("_") > 1 and tail.length() == 3 and tail.is_valid_int():
+		key = key.trim_suffix("_" + tail)
+	return key
 
 
 ## The body's collision shapes' bounds, in the body's parent space.

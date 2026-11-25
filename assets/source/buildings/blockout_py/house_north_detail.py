@@ -176,10 +176,10 @@ box("PorchGutter", -1.37, -1.25, 2.62, 2.74, 24.45, 29.55, "pipe", collide=False
 WW.box("PorchLamp", 27.45, 27.75, 1.95, 2.3, 0.0, 0.12, "brass")
 WW.box("PorchLampGlass", 27.5, 27.7, 2.0, 2.22, 0.12, 0.17, "bulb")
 with clutter("Rocker", col=("hull", None), separate=False):  # solid (Q1 solid_look)
-    obox("RockerSeat", (-0.6, 0.45, 25.2), (0.25, 0.03, 0.25), "city_wood_dark", yaw=20)
-    obox("RockerBack", (-0.4, 0.75, 25.12), (0.03, 0.3, 0.25), "city_wood_dark", yaw=20, roll=-10)
+    obox("RockerSeat", (-0.6, 0.45, 25.2), (0.25, 0.03, 0.25), "city_paintwood_red", yaw=20)
+    obox("RockerBack", (-0.4, 0.75, 25.12), (0.03, 0.3, 0.25), "city_paintwood_red", yaw=20, roll=-10)
     for dz in (-0.22, 0.22):
-        obox("Rocker", (-0.6, 0.1, 25.2 + dz), (0.32, 0.03, 0.02), "city_wood_dark", yaw=20)
+        obox("Rocker", (-0.6, 0.1, 25.2 + dz), (0.32, 0.03, 0.02), "city_paintwood_red", yaw=20)
         obox("RockerLeg", (-0.6, 0.27, 25.2 + dz), (0.02, 0.18, 0.02), "city_wood_dark", yaw=20)
 # Mail slot, wind chime, dropped boots: the people who lived here.
 obox("Boot", (-0.25, 0.12, 27.6), (0.13, 0.07, 0.05), "city_wood_dark", yaw=15)

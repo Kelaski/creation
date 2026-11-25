@@ -11,6 +11,34 @@ exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").rea
 FRONT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))  # a face reading towards -Z
 
 
+def ribbon(base, pts, z, w, mkey):
+    """A flat strip of width w along the polyline pts (x, y) in the plane z, facing -Z: one piece,
+    so its joints never overlap themselves (a chain of boxes does, and the z-fight pass then
+    pushes the boxes apart)."""
+    name = _name(base)
+    bm = bmesh.new()
+    left, right = [], []
+    for i, (x, y) in enumerate(pts):
+        a = pts[max(i - 1, 0)]
+        b = pts[min(i + 1, len(pts) - 1)]
+        d = Vector((b[0] - a[0], b[1] - a[1], 0.0)).normalized()
+        n = Vector((-d.y, d.x, 0.0)) * (w * 0.5 * (1.0 - 0.5 * i / max(len(pts) - 1, 1)))  # tapering
+        left.append(bm.verts.new(g2b((x + n.x, y + n.y, z))))
+        right.append(bm.verts.new(g2b((x - n.x, y - n.y, z))))
+    faces = [bm.faces.new((left[i], right[i], right[i + 1], left[i + 1])) for i in range(len(pts) - 1)]
+    bm.normal_update()
+    if faces and faces[0].normal.y < 0:  # Godot -Z is Blender +Y
+        for f in faces:
+            f.normal_flip()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat(mkey))
+    o = bpy.data.objects.new(name, me)
+    S["coll"].objects.link(o)
+    return o
+
+
 # ------------------------------------------------------------------------------------------------
 def mailbox():
     """A chunky rural mailbox on a bent wooden post at the front path; the name on its -X side."""
@@ -73,7 +101,7 @@ def yard():
     blob("Dirt", (0.0, 0.0, 0.0), 0.2, "dirt", 4, squash=0.25)
     obox("Post", (0.0, 0.95, 0.0), (0.05, 0.95, 0.05), "white", roll=-lean, pivot=pv)
     obox("PostCap", (0.0, 1.93, 0.0), (0.07, 0.03, 0.07), "white", roll=-lean, pivot=pv)
-    obox("PostDirt", (0.0, 0.12, 0.0), (0.052, 0.12, 0.052), "dirt", roll=-lean, pivot=pv)
+    obox("PostDirt", (0.0, 0.12, 0.0), (0.062, 0.12, 0.062), "dirt", roll=-lean, pivot=pv)  # 1.2 cm proud (Q2: 2 mm chased the post)
     obox("PeelPost", (0.051, 1.2, 0.0), (0.003, 0.15, 0.03), "wood", roll=-lean, pivot=pv)
     # Crossbar out along +X, its end a little lower (sagging), a brace in the corner.
     obox("Crossbar", (0.62, 1.8, 0.0), (0.62, 0.035, 0.035), "white", roll=-lean - 2.0, pivot=pv)
@@ -112,17 +140,17 @@ def monument():
     # Brick courses on the plinth and pillars (thin mortar lines, staggered head joints).
     for i in range(1, 5):
         y = i * 0.1
-        box("Mortar", -1.61, 1.61, y - 0.008, y + 0.008, -0.305, 0.305, "mortar", collide=False)
+        box("Mortar", -1.61, 1.61, y - 0.008, y + 0.008, -0.31, 0.31, "mortar", collide=False)  # 1 cm proud (Q2: 5 mm chased)
     for s in (-1, 1):
         x0, x1 = (1.05, 1.6) if s > 0 else (-1.6, -1.05)
         for i in range(14):
             y = 0.45 + (i + 1) * 0.1
-            box("Mortar", x0 - 0.005, x1 + 0.005, y - 0.008, y + 0.008, -0.305, 0.305, "mortar", collide=False)
+            box("Mortar", x0 - 0.01, x1 + 0.01, y - 0.008, y + 0.008, -0.31, 0.31, "mortar", collide=False)
             jx = (x0 + x1) * 0.5 + (0.1 if i % 2 else -0.1)
-            box("Mortar", jx - 0.008, jx + 0.008, y - 0.1, y, -0.306, -0.29, "mortar", collide=False)
+            box("Mortar", jx - 0.008, jx + 0.008, y - 0.092, y - 0.008, -0.31, -0.29, "mortar", collide=False)
     # A few bricks gone dark or missing, mortar crumbling.
     for (x, y) in ((1.3, 0.85), (-1.4, 1.35), (0.6, 0.25), (-0.4, 0.15)):
-        box("BrickDark", x - 0.1, x + 0.1, y - 0.045, y + 0.045, -0.31, -0.29, "brick_dk", collide=False)
+        box("BrickDark", x - 0.1, x + 0.1, y - 0.045, y + 0.045, -0.317, -0.29, "brick_dk", collide=False)
     blob("Rubble", (1.75, 0.0, -0.2), 0.12, "brick", 7, squash=0.6)
     blob("Rubble", (1.62, 0.0, -0.42), 0.07, "brick_dk", 8, squash=0.6)
     # Pyramid stone caps (solid, ~54 deg: too steep to stand on, so no perch: ruling R16); the left
@@ -134,10 +162,12 @@ def monument():
     obox("FinialStub", (1.325, 2.35, 0.0), (0.06, 0.04, 0.06), "stone_dk")
     ball("FinialFallen", (1.95, 0.12, -0.55), 0.12, "stone")
     # The panel's frame (raised moulding) and a coping stone over it, cracked in two.
-    box("Frame", -1.05, 1.05, 1.47, 1.55, -0.16, 0.12, "stone", collide=False)
-    box("Frame", -1.05, 1.05, 0.55, 0.63, -0.16, 0.12, "stone", collide=False)
-    box("Frame", -1.05, -0.97, 0.63, 1.47, -0.16, 0.12, "stone", collide=False)
-    box("Frame", 0.97, 1.05, 0.63, 1.47, -0.16, 0.12, "stone", collide=False)
+    # (Q2: the frame was flush with the panel's back, top, bottom and ends -- four chases; it now
+    # runs 1 cm past back, top and bottom, and stops 1.5 cm short of its ends.)
+    box("Frame", -1.035, 1.035, 1.47, 1.56, -0.16, 0.13, "stone", collide=False)
+    box("Frame", -1.035, 1.035, 0.54, 0.63, -0.16, 0.13, "stone", collide=False)
+    box("Frame", -1.035, -0.97, 0.63, 1.47, -0.16, 0.13, "stone", collide=False)
+    box("Frame", 0.97, 1.035, 0.63, 1.47, -0.16, 0.13, "stone", collide=False)
     # The coping over the panel is pitched (solid, ~52 deg, no perch), cracked across with a step.
     hull("Coping", [(x, 1.55, dz) for x in (-1.05, 0.02) for dz in (-0.18, 0.18)] + [(x, 1.78, 0.0) for x in (-1.05, 0.02)], "stone", collide=True)
     hull("Coping", [(x, 1.53, dz) for x in (0.02, 1.05) for dz in (-0.18, 0.18)] + [(x, 1.76, 0.0) for x in (0.02, 1.05)], "stone", collide=True)
@@ -237,8 +267,13 @@ def wall():
         x = s * (W - 0.25)
         hull("Corbel", [(x + dx, y, z) for dx in (-0.16, 0.16) for (y, z) in ((-H, 0.0), (-H, -D - 0.16), (-H - 0.45, 0.0), (-H - 0.12, -D - 0.12))], "stone_dk", collide=False)
     # Crack across the face, moss from the cornice, pigeon streaks.
-    for (x, y, r) in ((1.6, 0.25, -35.0), (1.85, -0.05, -60.0), (2.0, -0.32, -30.0)):
-        obox("Crack", (x, y, -D - 0.002), (0.17, 0.012, 0.003), "dark", roll=r)
+    # (Q2: the crack was three loose dashes out in the field, next to the name, which read as a
+    # stray diagonal line; it is now one jagged crack running from the chipped corner down the
+    # field's edge, a dark core on a pale broken lip.)
+    crack = [(W - 0.12, H - 0.33), (W - 0.24, H - 0.45), (W - 0.2, H - 0.58), (W - 0.33, H - 0.72),
+             (W - 0.3, H - 0.88), (W - 0.42, H - 1.02), (W - 0.38, H - 1.16), (W - 0.5, -H + t)]
+    ribbon("CrackLip", [(x + 0.006, y - 0.006) for (x, y) in crack], -D - 0.008, 0.03, "stone")
+    ribbon("Crack", crack, -D - 0.015, 0.013, "dark")
     for i in range(6):
         x = -W + 0.15 + i * 0.13
         obox("Moss", (x, H - 0.1 - 0.06 * (i % 3), -D - 0.075), (0.07, 0.12 + 0.05 * (i % 2), 0.01), "moss", roll=8.0 * (i - 3))

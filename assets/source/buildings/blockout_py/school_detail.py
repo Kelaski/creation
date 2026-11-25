@@ -369,9 +369,9 @@ for f in range(3):
         seed = 1000 + 10 * f + k
         rr = rnd(seed)
         Wb = WF("z", x0, 1)  # the room's west wall: the chalkboard wall
-        Wb.box("BoardFrame", 2.0, 5.2, y0 + 0.9, y0 + 2.2, 0.0, 0.035, "city_wood_dark")
+        Wb.box("BoardFrame", 2.0, 5.2, y0 + 0.9, y0 + 2.2, 0.0, 0.035, "city_oak")
         Wb.box("Chalkboard", 2.06, 5.14, y0 + 0.96, y0 + 2.14, 0.035, 0.045, "chalk")
-        Wb.box("ChalkTray", 2.06, 5.14, y0 + 0.9, y0 + 0.94, 0.035, 0.1, "city_wood_dark")
+        Wb.box("ChalkTray", 2.06, 5.14, y0 + 0.9, y0 + 0.94, 0.035, 0.1, "city_oak")
         for s in range(rr.randint(3, 6)):  # scribbles
             Wb.obox("Chalk", rr.uniform(2.4, 4.8), rr.uniform(y0 + 1.15, y0 + 2.0), 0.052, rr.uniform(0.1, 0.4), 0.008, 0.002, "white", tilt=rr.uniform(-15, 15))
         if not (f >= 1 and k == 0):  # ClassA1/A2: the stair links' door gaps are there
@@ -419,9 +419,9 @@ for f in range(3):
             L = LINK if f == 2 else LINK2
             doorway(WF("z", 3.6, 1), L[0], L[1], L[3] - L[2], T, mk="city_wood_dark", y=y0)
         if rr.random() < 0.7:
-            door_leaf(WF("x", 7.0, -1), da[1] + 0.03, da[1] + 1.23, 2.2, "city_wood", y=y0)
+            door_leaf(WF("x", 7.0, -1), da[1] + 0.03, da[1] + 1.23, 2.2, "city_paintwood", y=y0)
         else:
-            obox("DoorFallen", ((da[0] + da[1]) / 2, y0 + 0.04, 6.3), (0.6, 0.025, 1.05), "city_wood", yaw=80)
+            obox("DoorFallen", ((da[0] + da[1]) / 2, y0 + 0.04, 6.3), (0.6, 0.025, 1.05), "city_paintwood", yaw=80)
 
 # ---------------------------------------------------------------- the collapsed floor (3 -> 2)
 HX0, HX1, HZ0, HZ1 = HOLE

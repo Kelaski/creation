@@ -251,7 +251,7 @@ Wei.box("MirrorArm", -26.05, -25.95, 3.15, 3.25, 0.0, 0.2, "steel_dk")
 Wpi.box("CamMount", -26.0, -25.8, 3.2, 3.4, 0.0, 0.08, "steel_dk")
 obox("Camera", Wpi.P(-25.9, 3.15, 0.2), (0.07, 0.07, 0.15), "white", yaw=-30, pitch=-25)
 tube("CamCable", Wpi.P(-25.9, 3.1, 0.12), Wpi.P(-25.7, 2.7, 0.15), 0.008, "black", 4)
-Wsi.box("CigRack", -18.3, -17.4, 1.5, 2.3, 0.0, 0.18, "city_wood_dark")
+Wsi.box("CigRack", -18.3, -17.4, 1.5, 2.3, 0.0, 0.18, "city_walnut")
 for k in range(3):
     Wsi.box("CigShelf", -18.25, -17.45, 1.6 + k * 0.25, 1.62 + k * 0.25, 0.0, 0.17, "steel_dk")
     for j in range(r.randint(1, 4)):

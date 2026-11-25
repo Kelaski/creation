@@ -62,10 +62,10 @@ def rail_panels(x0, x1, z0, z1, y, out):
     while k + 0.5 < L1:
         if along_x:
             zf = z1 if out > 0 else z0
-            box("RailPanel", k, k + 0.45, y + 0.2, y + 0.8, min(zf, zf + out * 0.02), max(zf, zf + out * 0.02), "city_wood", collide=False)
+            box("RailPanel", k, k + 0.45, y + 0.2, y + 0.8, min(zf, zf + out * 0.02), max(zf, zf + out * 0.02), "city_oak", collide=False)
         else:
             xf = x1 if out > 0 else x0
-            box("RailPanel", min(xf, xf + out * 0.02), max(xf, xf + out * 0.02), y + 0.2, y + 0.8, k, k + 0.45, "city_wood", collide=False)
+            box("RailPanel", min(xf, xf + out * 0.02), max(xf, xf + out * 0.02), y + 0.2, y + 0.8, k, k + 0.45, "city_oak", collide=False)
         k += 0.55
 
 
@@ -124,18 +124,18 @@ def _lay_book(x, z, mk, yaw=0.0, roll=0.0, pitch=0.0, floor=0.015):
 L = math.hypot(AZ1 - AZ0, 4.0)
 ang = math.degrees(math.atan2(4.0, AZ1 - AZ0))
 for (x0, x1) in ((8.44, 8.5), (9.7, 9.76)):
-    _hull("CaseSide", [(x, y, z) for x in (x0, x1) for (y, z) in ((0.0, AZ0), (4.0, AZ1), (3.65, AZ1), (0.0, AZ0 + 0.55))], "city_wood_dark", False)
+    _hull("CaseSide", [(x, y, z) for x in (x0, x1) for (y, z) in ((0.0, AZ0), (4.0, AZ1), (3.65, AZ1), (0.0, AZ0 + 0.55))], "city_walnut", False)
 for k in range(1, 8):
     t = k / 8.0
     zc, yc = AZ0 + (AZ1 - AZ0) * t, 4.0 * t
     for x in (8.42, 9.78):
-        obox("ShelfEdge", (x, yc - 0.18, zc), (0.02, 0.02, 0.36), "city_wood", pitch=-ang)
+        obox("ShelfEdge", (x, yc - 0.18, zc), (0.02, 0.02, 0.36), "city_oak", pitch=-ang)
     if r.random() < 0.8:
         for b in range(r.randint(2, 4)):
             side = r.choice((8.3, 9.9))
             bx, _yy, bz = side + r.uniform(-0.08, 0.08), r.uniform(-0.1, 0.1), zc + r.uniform(-0.3, 0.3)
             _lay_book(bx, bz, r.choice(("book_r", "book_b", "book_g", "book_y", "book_br")), yaw=r.uniform(0, 180), roll=r.uniform(-40, 40))
-box("CaseTop", 8.44, 9.76, 0.0, 0.55, AZ0 - 0.08, AZ0, "city_wood_dark", collide=False)
+box("CaseTop", 8.44, 9.76, 0.0, 0.55, AZ0 - 0.08, AZ0, "city_walnut", collide=False)
 for b in range(28):  # books heaped at the foot, below shin height
     p = (r.uniform(7.9, 10.3), 0.0, r.uniform(AZ0 - 1.3, AZ0 - 0.15))
     _h = r.uniform(0.02, 0.2)  # (kept: the random stream stays as it was)
@@ -197,7 +197,7 @@ for xc in (5.45, 8.55):
     FN.box("Capital", xc - 0.3, xc + 0.3, 2.3, 2.45, 0.0, 0.3, "city_stone")
 doorway(FN, 6.0, 8.0, 2.6, T, mk="city_wood_dark", step=1.4)
 FN.box("Landing", 5.3, 8.7, 0.06, 0.1, 0.0, 0.9, "city_stone")
-FN.inner(T).box("Door", 8.03, 9.0, 0.02, 2.56, 0.015, 0.075, "city_wood_dark")
+FN.inner(T).box("Door", 8.03, 9.0, 0.02, 2.56, 0.015, 0.075, "city_walnut")
 FN.inner(T).box("DoorGlass", 8.2, 8.83, 1.3, 2.3, 0.075, 0.085, "glass_dirty")
 FN.box("BookReturn", 9.3, 9.9, 1.0, 1.25, 0.0, 0.06, "brass")
 FN.box("BookSlot", 9.4, 9.8, 1.08, 1.14, 0.06, 0.065, "black")
@@ -345,7 +345,7 @@ clock(WF("x", -20.5, -1), 3.6, 3.0, r=0.24)
 Wq = WF("z", -0.7, 1)
 # The plaque hangs over a boarded window's inside: 5.5 cm deep, clear of its mullion (3.5 cm) and
 # pane grime (4.4 cm) fronts (at 4 / 5 cm the grime and the face kept pushing each other).
-Wq.box("ShhhPlaque", -26.8, -24.4, 5.4, 6.2, 0.0, 0.055, "city_wood_dark")
+Wq.box("ShhhPlaque", -26.8, -24.4, 5.4, 6.2, 0.0, 0.055, "city_walnut")
 Wq.box("ShhhFace", -26.7, -24.5, 5.48, 6.12, 0.055, 0.065, "cream")
 for k, a in enumerate((-26.4, -26.0, -25.6, -25.2, -24.85)):  # "SHHH!" as chunky letter blocks
     Wq.box("ShhhLetter", a, a + 0.25 if k < 4 else a + 0.08, 5.6, 6.0, 0.065, 0.08, "black")
