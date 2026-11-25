@@ -37,6 +37,11 @@ EMIT.update({
     "lit": (1.0, 0.72, 0.38), "exit": (0.25, 1.0, 0.45), "tube": (0.88, 0.95, 1.0),
     "sec_light": (1.0, 0.86, 0.60), "score": (1.0, 0.30, 0.15),
 })
+# Q3 (ruling R33): the building glow keys tuned one by one, like the kit's (0.9-1.4), so no fixture
+# burns out to pure white (they all glowed at 3).
+EMIT_STRENGTH.update({"lit": 1.2, "exit": 1.3, "tube": 1.1, "sec_light": 1.4, "score": 1.2,
+                      "neon_pink": 1.4, "neon_cyan": 1.3, "bulb": 1.4,
+                      "neon_yellow": 1.3, "neon_red": 1.4, "slit_glow": 1.2, "uplight": 1.4})
 
 _kit_city_mat = _city_mat
 

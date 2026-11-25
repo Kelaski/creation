@@ -138,8 +138,10 @@ for i in WIN:
         a, y = r.uniform(a0 + 0.2, a1 - 0.2), r.uniform(1.2, 2.3)
         Wd.obox("GlassCrack", a, y, 0.038, r.uniform(0.1, 0.3), 0.004, 0.002, "white", tilt=r.uniform(-80, 80))
 for i in FRONT:
-    ringseg("Canopy", CX, CZ, R, N, i, 0.0, 0.7, 3.0, 3.12, "orange")
-    ringseg("CanopyFascia", CX, CZ, R, N, i, 0.7, 0.76, 2.92, 3.2, "white")
+    # Q3 (ruling R29): each canopy bay is solid, a thin convex body round the slab and its fascia.
+    with clutter("Canopy", col=("hull", ("Canopy", "CanopyFascia")), separate=False):
+        ringseg("Canopy", CX, CZ, R, N, i, 0.0, 0.7, 3.0, 3.12, "orange")
+        ringseg("CanopyFascia", CX, CZ, R, N, i, 0.7, 0.76, 2.92, 3.2, "white")
     W(i).box("CanopyTube", -0.4, 0.4, 2.94, 3.0, 0.38, 0.46, "fixture")
     W(i).box("CanopyTubeLit", -0.36, 0.36, 2.93, 2.94, 0.39, 0.45, "tube" if i != 21 else "bulb_dead")
 # The cart-return plate and a NO PARKING plate.

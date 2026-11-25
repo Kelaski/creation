@@ -66,8 +66,8 @@ WS = WF("x", -25.0, -1)
 WW = WF("z", 18.0, -1)
 WE = WF("z", 27.0, 1)
 DOOR = (21.0, 22.4, 0.0, 2.3)
-OPEN_N = [(24.0, 25.4, 1.0, 2.4)]
-OPEN_W = [(-20.0, -18.6, 1.0, 2.4)]
+# (OPEN_N comes from bungalow.py.)
+# (OPEN_W too: Q3 broke the bedroom's west window open.)
 HOLE_S = [(23.0, 26.0, 0.0, 2.6), (23.6, 25.4, 2.6, 2.85)]
 # The torn margin round the back wall's hole (siding and plaster gone, lath showing), drawn
 # further down; the clapboard below is cut to it, so its broken edge steps with the lath.
@@ -122,7 +122,7 @@ for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     board = not (ax == "z" and face == 27.0 and a0 < -20.0)  # the kitchen counter stands there
     window_boarded(W, a0, a1, y0, y1, T, 910 + i, lit=lit, frame="trim_white", planks=2 if lit else 2, board=board)
 # Shutters and window boxes with flowers on the front and west windows.
-for (W, a0, a1, y0, shut) in ((WN, 24.0, 25.4, 1.0, True), (WN, 19.0, 20.4, 1.0, False), (WW, -20.0, -18.6, 1.0, True)):
+for (W, a0, a1, y0, shut) in ((WN, 24.0, 25.4, 1.0, True), (WN, 19.0, 20.4, 1.0, False), (WW, -20.0, -18.6, 1.0, True)):  # (the west front one lost its shutters)
     for (a, s) in (((a0 - 0.3, -1), (a1 + 0.3, 1)) if shut else ()):  # the boarded one lost its shutters
         W.box("Shutter", a - 0.22, a + 0.22, y0 - 0.02, y0 + 1.42, 0.05, 0.075, "green_paint")
         for j in range(6):
@@ -182,6 +182,8 @@ with clutter("VentStack", col=("hull", ("VentStack",))):
 z = -24.6
 while z < -15.2:
     for s in (-1, 1):
+        if s > 0 and ROOF_CAVE[2] - 0.1 < z < ROOF_CAVE[3] + 0.1:
+            continue  # (Q3: snapped off at the caved chunk: their stubs below)
         L = math.hypot(4.2, 4.2 * k)
         cx = 22.5 + s * 2.2
         obox("Rafter", (cx, roof_under(cx) - 0.07, z), (L / 2, 0.07, 0.04), "city_wood_dark", roll=-s * math.degrees(math.atan(k)))
@@ -189,6 +191,34 @@ while z < -15.2:
 box("RidgeBeam", 22.42, 22.58, RIDGE - 0.6, RIDGE - 0.25, IZ0, IZ1, "city_wood_dark", collide=False)
 for z in (-23.7, -18.3, -16.5):
     box("Tie", IX0, IX1, EAVE - 0.06, EAVE + 0.06, z - 0.05, z + 0.05, "city_wood_dark", collide=False)
+
+# ---------------------------------------------------------------- the caved roof chunk (Q3)
+# The east slope over the living room has caved in: the shingles torn back round the hole, rafters
+# snapped off into it (their stubs on the slab's underside), the boards and shingles that fell in a
+# low heap on the floor under it, and the sky over the sofa.
+x0, x1, z0, z1 = ROOF_CAVE
+ang_b = math.degrees(math.atan(k))
+for (zc, za, zb) in ((-20.1, x0 - 0.9, x0 + 0.5), (-19.2, x0 - 0.9, x0 + 0.85), (-19.2, x1 + 0.05, x1 - 0.45)):
+    L = abs(zb - za)
+    cx = (za + zb) / 2  # along x, under the slope
+    obox("RafterBroken", (cx, roof_under(cx) - 0.07, zc), (L / 2 / math.cos(math.radians(ang_b)), 0.07, 0.04), "city_wood_dark",
+         roll=-math.degrees(math.atan(k)))
+r = rnd(940)
+for kk in range(9):  # torn shingle courses along the hole's edges, lifted at their free ends
+    e = kk % 3
+    if e == 0:
+        x, z = r.uniform(x0 + 0.1, x1 - 0.1), z0 - 0.05
+    elif e == 1:
+        x, z = r.uniform(x0 + 0.1, x1 - 0.1), z1 + 0.05
+    else:
+        x, z = x0 - 0.06, r.uniform(z0 + 0.1, z1 - 0.1)
+    c = Vector((x, RIDGE - (x - 22.5) * k + 0.012, z))
+    obox("ShingleTorn", tuple(c), (0.16, 0.005, 0.1), "city_shingle_blue",
+         roll=-ang_b - r.uniform(4, 12), yaw=r.uniform(-15, 15))
+rubble((25.4, 0.015, -19.4), 0.5, 941, n=7, h=0.25, mk="city_wood_dark", bricks=0)
+for kk in range(4):
+    obox("FallenBoard", (r.uniform(24.6, 26.2), 0.03 + 0.004 * kk, r.uniform(-20.3, -18.6)), (r.uniform(0.35, 0.6), 0.011, 0.06),
+         r.choice(("city_wood_dark", "city_boards")), yaw=r.uniform(0, 180))
 
 # ---------------------------------------------------------------- the blown-out back wall
 # Outside: the lath margin (clapboard cut to it above); inside: the plaster torn back to the lath.

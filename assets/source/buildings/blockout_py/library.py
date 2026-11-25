@@ -15,10 +15,14 @@ wall_z("WallW", -1.0, -1.0 + T, -34.2, -20.2, 0.0, H, mkey="wall2")
 for y in (1.0, 5.0):
     boards_z(-1.0, -26.2, -24.7, y, y + 1.4, -1)
     boards_z(-1.0, -31.2, -29.7, y, y + 1.4, -1)
-wall_x("WallS", -34.2, -34.2 + T, -1.0, 15.0, 0.0, H, mkey="wall2")
+# Q3: the two outer upper windows on the back are broken open (boards gone, frames empty); every
+# reading-room spot they show is within 19 m of TeamZoneC, the one marker out there.
+S_OPEN = [(2.0, 3.5, 5.0, 6.4), (12.0, 13.5, 5.0, 6.4)]
+wall_x("WallS", -34.2, -34.2 + T, -1.0, 15.0, 0.0, H, S_OPEN, mkey="wall2")
 for a in (2.0, 7.0, 12.0):
     boards_x(-34.2, a, a + 1.5, 1.0, 2.4, -1)
-    boards_x(-34.2, a, a + 1.5, 5.0, 6.4, -1)
+    if a == 7.0:
+        boards_x(-34.2, a, a + 1.5, 5.0, 6.4, -1)
 wall_z("WallE", 15.0 - T, 15.0, -34.2, -20.2, 0.0, H, [(-29.2, -27.7, 5.0, 6.4)], mkey="wall2")
 boards_z(15.0, -23.2, -21.7, 1.0, 2.4, 1)
 boards_z(15.0, -32.2, -30.7, 1.0, 2.4, 1)

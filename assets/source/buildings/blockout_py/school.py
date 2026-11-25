@@ -7,11 +7,16 @@ start((9.0, 0.0, 10.0), detail=DETAIL)
 T = 0.3
 # ---------------- Classroom wing: x -1..19, z 0..10, 3 floors (4/8), roof 12 ----------------
 TOP = 12.6  # parapet 0.6 over the roof
-# South wall (street, boarded) with the main door at the stairwell.
-wall_x("WallS", 0.0, T, -1.0, 19.0, 0.0, TOP, [(-0.5, 1.1, 0.0, 2.4)])
+# South wall (street, boarded) with the main door at the stairwell. Q3: the east alley windows on
+# floors 1 and 3 are broken open (boards gone, frames empty); the arcade's blank wall faces them.
+# (Street windows were tried: their rooms then saw TagSpotB past the library's corner, 36 m.)
+S_OPEN = []
+E_OPEN = [(3.5, 5.0, 1.0, 2.4), (3.5, 5.0, 9.0, 10.4)]
+wall_x("WallS", 0.0, T, -1.0, 19.0, 0.0, TOP, [(-0.5, 1.1, 0.0, 2.4)] + S_OPEN)
 for f in range(3):
     for xc in (6.1, 11.2, 16.3):
-        boards_x(0.0, xc - 0.8, xc + 0.8, 4 * f + 1.0, 4 * f + 2.4, -1)
+        if (round(xc - 0.8, 2), 4 * f + 1.0) not in [(round(o[0], 2), o[2]) for o in S_OPEN]:
+            boards_x(0.0, xc - 0.8, xc + 0.8, 4 * f + 1.0, 4 * f + 2.4, -1)
 # North wall: yard side (x < 9) broken windows open; gym side (x > 9) a door, an overlook, and
 # floor-3 windows out onto the gym roof.
 north_open = [(5.0, 6.5, 0.0, 2.4), (12.0, 13.5, 0.0, 2.4)]
@@ -30,9 +35,8 @@ wall_z("WallW", -1.0, -1.0 + T, 0.0, 10.0, 0.0, TOP, [(7.6, 9.2, 0.0, 2.4)])
 for f in range(3):
     boards_z(-1.0, 3.8, 5.4, 4 * f + 1.0, 4 * f + 2.4, -1)
 # East wall (boarded).
-wall_z("WallE", 19.0 - T, 19.0, 0.0, 10.0, 0.0, TOP)
-for f in range(3):
-    boards_z(19.0, 3.5, 5.0, 4 * f + 1.0, 4 * f + 2.4, 1)
+wall_z("WallE", 19.0 - T, 19.0, 0.0, 10.0, 0.0, TOP, E_OPEN)
+boards_z(19.0, 3.5, 5.0, 5.0, 6.4, 1)  # floor 2 keeps its boards (and its air conditioner)
 # Slabs. Stairwell lanes: A x -0.7..1.3 (flights 1 and 3, north), B x 1.3..3.3 (flight 2, south).
 LA = (-0.7, 1.3)
 LB = (1.3, 3.3)

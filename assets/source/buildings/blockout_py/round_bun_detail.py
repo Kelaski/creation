@@ -131,8 +131,12 @@ for a in (-0.3, 0.3):
 for (a0, a1, y0, y1) in ((-0.52, -0.4, 0.06, 2.3), (0.4, 0.52, 0.06, 2.3), (-0.52, 0.52, 2.2, 2.32)):
     D.box("DoorFrame", a0, a1, y0, y1, 0.0, 0.04, "chrome")
     D.proud("architrave", a0, a1, y0, y1, 0.04)
-ringseg("DoorHood", CX, CZ, R, N, DOOR, 0.0, 0.5, 2.4, 2.48, "diner_red")
-ringseg("DoorHoodLip", CX, CZ, R, N, DOOR, 0.5, 0.54, 2.36, 2.5, "chrome")
+# Q3 (ruling R29): the door hood is solid, a pent hood falling 52 degrees from 3.04 m at the wall to
+# 2.4 m at its lip, so it is no perch (flat at 2.5 m its top saw SpawnA 2 m off).
+_ht = math.tan(math.radians(52.0))
+with clutter("DoorHood", col=("hull", ("DoorHood", "DoorHoodLip")), separate=False):
+    ringseg_pent("DoorHood", CX, CZ, R, N, DOOR, 0.0, 0.5, 2.4 + 0.5 * _ht, 2.4, 0.08, "diner_red")
+    ringseg("DoorHoodLip", CX, CZ, R, N, DOOR, 0.5, 0.54, 2.3, 2.43, "chrome")
 M = W(MENU)
 M.box("Menu", -0.4, 0.4, 1.0, 2.1, 0.0, 0.04, "menu")
 M.box("MenuFrame", -0.44, 0.44, 2.1, 2.16, 0.0, 0.05, "chrome")

@@ -11,14 +11,21 @@ wall_x("WallS", -1.0, -1.0 + T, 22.0, 34.0, 0.0, H,
        [(27.0, 29.0, 0.0, 2.6), (22.6, 26.6, 0.8, 2.6), (29.4, 33.4, 0.8, 2.6)], mkey="wall5")
 for (a, b) in ((23.0, 26.0), (30.0, 33.0)):
     boards_x(-1.0, a, b, 5.0, 6.5, -1)
-# Sides and back boarded, a back door to the north.
-wall_z("WallW", 22.0, 22.0 + T, -1.0, 13.0, 0.0, H, mkey="wall5")
-wall_z("WallE", 34.0 - T, 34.0, -1.0, 13.0, 0.0, H, mkey="wall5")
-wall_x("WallN", 13.0 - T, 13.0, 22.0, 34.0, 0.0, H, [(31.0, 32.4, 0.0, 2.4)], mkey="wall5")
+# Sides and back boarded, a back door to the north. Q3: two of the west windows are broken open,
+# the parapet's north-east corner has crumbled off (stepped down to the roof) and a chunk of the
+# roof over the east balcony has caved in.
+W_OPEN = [(5.0, 7.0, 1.0, 2.5), (9.0, 11.0, 5.0, 6.5)]
+PARAPET_N = [(32.6, 34.0, 8.0, H), (31.6, 32.6, 8.3, H)]
+PARAPET_E = [(11.4, 13.0, 8.0, H), (10.4, 11.4, 8.3, H)]
+wall_z("WallW", 22.0, 22.0 + T, -1.0, 13.0, 0.0, H, W_OPEN, mkey="wall5")
+wall_z("WallE", 34.0 - T, 34.0, -1.0, 13.0, 0.0, H, PARAPET_E, mkey="wall5")
+wall_x("WallN", 13.0 - T, 13.0, 22.0, 34.0, 0.0, H, [(31.0, 32.4, 0.0, 2.4)] + PARAPET_N, mkey="wall5")
 for (za, zb) in ((1.0, 3.0), (5.0, 7.0), (9.0, 11.0)):
-    boards_z(22.0, za, zb, 1.0, 2.5, -1)
+    if za != 5.0:
+        boards_z(22.0, za, zb, 1.0, 2.5, -1)
     boards_z(34.0, za, zb, 1.0, 2.5, 1)
-    boards_z(22.0, za, zb, 5.0, 6.5, -1)
+    if za != 9.0:
+        boards_z(22.0, za, zb, 5.0, 6.5, -1)
     boards_z(34.0, za, zb, 5.0, 6.5, 1)
 # Balcony ring at 4 m round the hall's void, a ramp up to its west side, rails on the void edge.
 VX0, VX1, VZ0, VZ1 = 24.8, 31.2, 1.8, 10.2
@@ -31,7 +38,8 @@ box("WallRail", VX1, VX1 + 0.1, 4.0, 5.0, VZ0, VZ1, "inner")
 box("WallRail", VX0, RX0 - 0.1, 4.0, 5.0, VZ1, VZ1 + 0.1, "inner")
 box("WallRail", VX0 - 0.1, VX0, 4.0, 5.0, VZ0, VZ1, "inner")
 # Roof with the caved-in skylight over the hall.
-slab("Roof", 22.0 + T, 34.0 - T, -1.0 + T, 13.0 - T, 8.0, [(26.0, 30.0, 4.0, 8.0)], mkey="roof")
+ROOF_CAVE = (30.8, 33.4, 2.8, 4.6)
+slab("Roof", 22.0 + T, 34.0 - T, -1.0 + T, 13.0 - T, 8.0, [(26.0, 30.0, 4.0, 8.0), ROOF_CAVE], mkey="roof")
 empty("Stair0", (28.0, 0.0, -1.6))
 empty("Stair1", (28.0, 0.0, 0.8))
 empty("Stair2", (30.1, 0.0, 4.2))

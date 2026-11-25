@@ -16,7 +16,7 @@ sign_text = "FOR SALE – CHEAP!"
 sign_color = Color(0.6901961, 0.16470589, 0.16470589, 1)
 text_color = Color(1, 1, 1, 1)
 floors = 1
-furniture_view_end = 33.0
+furniture_view_end = 37.0
 
 [node name="Model" parent="." unique_id=924866600 instance=ExtResource("2_0qnuo")]
 

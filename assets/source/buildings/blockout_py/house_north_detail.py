@@ -95,9 +95,9 @@ def _boarded_rects(ax, face):
 # gone (gaps in the rows); corner boards; the foundation band.
 r = rnd(801)
 for (W, a0, a1, holes) in ((WW, 24.0, 30.0, [DOOR] + OPEN_W + _boarded_rects("z", 0.0)),
-                           (WE, 24.0, 30.0, _boarded_rects("z", 8.0)),
+                           (WE, 24.0, 30.0, _boarded_rects("z", 8.0) + _grow(BREACH_E, 0.38)),
                            (WS, 0.0, 8.0, OPEN_S + _boarded_rects("x", 24.0)),
-                           (WN, 0.0, 8.0, [HOLE_N])):
+                           (WN, 0.0, 8.0, [HOLE_N] + _grow(BREACH_N, 0.38))):
     y = 0.62
     while y < EAVE - 0.2:
         hs = _grow(holes, 0.1)
@@ -111,21 +111,25 @@ for (W, a0, a1, holes) in ((WW, 24.0, 30.0, [DOOR] + OPEN_W + _boarded_rects("z"
     if W is not WN:
         W.box("Foundation", a0 - 0.03, a1 + 0.03, 0.0, 0.5, 0.0, 0.035, "city_concrete")
 for (W, a0, a1) in ((WW, 24.0, 30.0), (WE, 24.0, 30.0)):
+    # (Q3: the east wall's north corner board stops at the fallen corner's foot.)
     W.box("CornerBoard", a0 - 0.04, a0 + 0.12, 0.5, EAVE - 0.05, 0.0, 0.045, "trim_white")
-    W.box("CornerBoard", a1 - 0.12, a1 + 0.04, 0.5, EAVE - 0.05, 0.0, 0.045, "trim_white")
-for (W, a0, a1, top) in ((WS, 0.0, 8.0, EAVE), (WN, 0.0, 8.0, EAVE)):
-    W.box("EaveBoard", a0 - 0.04, a1 + 0.04, top - 0.22, top - 0.05, 0.0, 0.05, "trim_white")
-# Gables: clapboard narrowing up the triangle, a louvred vent.
+    W.box("CornerBoard", a1 - 0.12, a1 + 0.04, 0.5, (4.45 if W is WE else EAVE - 0.05), 0.0, 0.045, "trim_white")
+WS.box("EaveBoard", -0.04, 8.04, EAVE - 0.22, EAVE - 0.05, 0.0, 0.05, "trim_white")
+band(WN, -0.04, 8.04, EAVE - 0.22, EAVE - 0.05, 0.05, "trim_white", _grow(BREACH_N, 0.05))
+# Gables: clapboard narrowing up the triangle, a louvred vent (the east gable only south of the
+# break, Q3).
 for (W, out) in ((WW, -1), (WE, 1)):
     y = 8.0
     while y < 9.1:
         half = 3.0 * (9.3 - y - 0.045) / 1.4 - 0.15
-        if half > 0.2:
-            W.box("GableBoard", 27.0 - half, 27.0 + half, y, y + 0.045, 0.0, 0.022, "city_plaster_rust")
+        hi = 27.0 + half if W is WW else min(27.0 + half, 26.65)
+        if half > 0.2 and hi - (27.0 - half) > 0.2:
+            W.box("GableBoard", 27.0 - half, hi, y, y + 0.045, 0.0, 0.022, "city_plaster_rust")
         y += 0.3
-    W.box("GableVent", 26.7, 27.3, 8.45, 8.85, 0.0, 0.03, "trim_white")
-    for j in range(4):
-        W.box("GableLouvre", 26.75, 27.25, 8.5 + j * 0.09, 8.53 + j * 0.09, 0.03, 0.05, "city_wood_dark")
+    if W is WW:
+        W.box("GableVent", 26.7, 27.3, 8.45, 8.85, 0.0, 0.03, "trim_white")
+        for j in range(4):
+            W.box("GableLouvre", 26.75, 27.25, 8.5 + j * 0.09, 8.53 + j * 0.09, 0.03, 0.05, "city_wood_dark")
 
 # ---------------------------------------------------------------- windows and the front door
 for i, (a0, a1, y0, y1) in enumerate(OPEN_W):
@@ -190,11 +194,18 @@ obox("Boot", (-0.3, 0.05, 27.85), (0.13, 0.05, 0.05), "city_wood_dark", yaw=80, 
 box("RidgeCap", -0.32, 8.32, RIDGE_Y - 0.03, RIDGE_Y + 0.06, 26.88, 27.12, "city_wood_dark", collide=False)
 for (z, s) in ((23.7, -1), (30.3, 1)):
     yz = roof_y(z) - 0.25
-    box("Gutter", -0.35, 8.35, yz - 0.12, yz + 0.02, z + s * 0.0 - (0.12 if s < 0 else 0.0), z + (0.12 if s > 0 else 0.0), "pipe", collide=False)
-for (W, a) in ((WS, 0.25), (WS, 7.75), (WN, 7.75)):
+    # (Q3: the north gutter ends at the fallen corner; its torn length hangs from the last bracket.)
+    box("Gutter", -0.35, 8.35 if s < 0 else 5.6, yz - 0.12, yz + 0.02, z + s * 0.0 - (0.12 if s < 0 else 0.0), z + (0.12 if s > 0 else 0.0), "pipe", collide=False)
+_gy = roof_y(30.3) - 0.25
+tube("GutterTorn", (5.5, _gy - 0.05, 30.36), (6.2, _gy - 1.7, 30.5), 0.06, "pipe", 6)
+for (W, a) in ((WS, 0.25), (WS, 7.75)):
     W.tube("Pipe", (a, EAVE, 0.3), (a, 0.25, 0.12), 0.05, "pipe")
     W.tube("Pipe", (a, 0.25, 0.12), (a, 0.06, 0.3), 0.05, "pipe")
 ang = math.degrees(math.atan(K))
+
+
+def in_roof_hole(x, z, m=0.4):
+    return any(h[0] - m < x < h[1] + m and h[2] - m < z < h[3] + m for hs in ROOF_HOLES.values() for h in hs)
 
 
 def on_roof(base, x, z, hx, hz, mk, lift=0.008, yaw=0.0):
@@ -208,9 +219,15 @@ def on_roof(base, x, z, hx, hz, mk, lift=0.008, yaw=0.0):
 
 r = rnd(830)
 for k in range(9):
-    on_roof("ShingleGap", r.uniform(0.3, 7.7), r.choice((r.uniform(24.2, 26.5), r.uniform(27.5, 29.8))), r.uniform(0.15, 0.35), r.uniform(0.1, 0.2), "city_wood_dark")
+    x, z = r.uniform(0.3, 7.7), r.choice((r.uniform(24.2, 26.5), r.uniform(27.5, 29.8)))
+    hx, hz = r.uniform(0.15, 0.35), r.uniform(0.1, 0.2)
+    if not in_roof_hole(x, z):
+        on_roof("ShingleGap", x, z, hx, hz, "city_wood_dark")
 for k in range(6):
-    on_roof("Moss", r.uniform(0.3, 7.7), r.uniform(24.0, 24.9) if k % 2 else r.uniform(29.1, 30.0), r.uniform(0.2, 0.5), r.uniform(0.15, 0.3), "moss", lift=0.016)
+    x, z = r.uniform(0.3, 7.7), r.uniform(24.0, 24.9) if k % 2 else r.uniform(29.1, 30.0)
+    hx, hz = r.uniform(0.2, 0.5), r.uniform(0.15, 0.3)
+    if not in_roof_hole(x, z, 0.6):
+        on_roof("Moss", x, z, hx, hz, "moss", lift=0.016)
 on_roof("Tarp", 2.6, 25.6, 0.9, 0.7, "tarp", lift=0.03)
 for (x, z) in ((1.75, 26.25), (3.45, 26.25), (1.75, 24.95), (3.45, 24.95)):
     on_roof("TarpBrick", x, z, 0.11, 0.06, "brick", lift=0.05)
@@ -226,10 +243,10 @@ with clutter("Chimney", col=("hull", ("Chimney", "ChimneyBand", "ChimneyCap"))):
     tube("ChimneyPot", (4.0, 10.82, 29.0), (4.0, 11.1, 29.0), 0.12, "terracotta" if "terracotta" in COLORS else "rust", 8)
 # The vent stack stands at the north slope's east end (task CC fix round 1: at x 2 its solid top saw
 # SpawnD 18 m off past the west gable; here the house hides SpawnA and SpawnD is over 20 m away).
-VSX = 6.5
+VSX, VSZ = 5.0, 28.45  # (Q3: x 6.5 is in the fallen corner's roof hole; here the house still hides SpawnA)
 with clutter("VentStack", col=("hull", ("VentStack",))):
-    tube("VentStack", (VSX, roof_y(28.6) - 0.1, 28.6), (VSX, roof_y(28.6) + 0.55, 28.6), 0.06, "steel_dk", 8)
-    box("VentFlashing", VSX - 0.15, VSX + 0.15, roof_y(28.6) - 0.02, roof_y(28.6) + 0.04, 28.45, 28.75, "rust", collide=False)
+    tube("VentStack", (VSX, roof_y(VSZ) - 0.1, VSZ), (VSX, roof_y(VSZ) + 0.55, VSZ), 0.06, "steel_dk", 8)
+    box("VentFlashing", VSX - 0.15, VSX + 0.15, roof_y(VSZ) - 0.02, roof_y(VSZ) + 0.04, VSZ - 0.15, VSZ + 0.15, "rust", collide=False)
 with clutter("Antenna", col=("hull", ("AntennaMast",))):  # the mast only: the rods are cable-thin
     tube("AntennaMast", (0.6, RIDGE_Y, 27.0), (0.6, RIDGE_Y + 1.6, 27.0), 0.025, "steel", 6)
     for (y, L) in ((RIDGE_Y + 1.5, 0.9), (RIDGE_Y + 1.25, 0.7), (RIDGE_Y + 1.0, 0.5)):
@@ -239,6 +256,88 @@ with clutter("Antenna", col=("hull", ("AntennaMast",))):  # the mast only: the r
 
 tube("AntennaWire", (0.6, RIDGE_Y + 0.4, 27.0), (0.1, EAVE - 0.3, 24.0), 0.006, "black", 3)
 obox("ChimneyBrickLoose", (4.35, roof_y(28.3) + 0.06, 28.3), (0.11, 0.035, 0.055), "brick", yaw=30, pitch=ang)
+
+# ---------------------------------------------------------------- the fallen corner (Q3)
+# The upper storey's north-east corner has come down onto the garage wreck: both walls stepped down
+# to 4.6 m, the north slope and the east gable's north half gone over it. Round the break the
+# clapboard is torn back to the lath (outside) and the plaster to the lath (inside), studs stand
+# snapped in the gap, broken lumps lie on the stub tops, rafters jut from the roof's torn edges, and
+# the wreck lies on floor 2 and in the yard under it. Two more chunks have caved: over the
+# stairwell and on the south slope by the tarp, rafters broken across them.
+
+
+def _clip(rects, lo, hi):
+    out = []
+    for (a0, a1, y0, y1, ol, orr) in rects:
+        b0, b1 = max(a0, lo), min(a1, hi)
+        if b1 - b0 > 0.03:
+            out.append((b0, b1, y0, y1, ol and b0 == a0, orr and b1 == a1))
+    return out
+
+
+for (W, br, lo, hi, sd, yf) in ((WE, BREACH_E, 24.05, 29.98, 870, 4.25), (WN, BREACH_N, 0.05, 7.98, 875, 4.85)):
+    ragged_breach(W, _clip(ragged_rects(br, sd, ext=(0.15, 0.38), top_rows=(0, 0), y_from=yf), lo, hi), sd, "lath", "city_plaster_rust")
+    ragged_breach(W.inner(T), _clip(ragged_rects(br, sd + 1, ext=(0.1, 0.3), top_rows=(0, 0), y_from=yf - 0.1), lo + T, hi - T),
+                  sd + 1, "lath", "city_plaster_blue")
+# Snapped studs standing in the gap on the stub tops, broken lumps along the stubs.
+r = rnd(880)
+for (x, z, h, yw, y0) in ((7.85, 28.7, 0.75, 90, 5.2), (7.85, 29.3, 1.0, 90, 5.2), (7.78, 29.85, 0.6, 0, 4.6)):
+    obox("Stud", (x, y0 + h / 2, z), (0.025, h / 2, 0.045), "city_wood", yaw=yw, roll=r.uniform(-4, 4))
+    obox("StudSnap", (x, y0 + h + 0.04, z), (0.022, 0.05, 0.04), "city_wood", yaw=yw, roll=r.uniform(20, 40))
+for i, (x, z, y) in enumerate(((7.85, 28.6, 5.2), (7.85, 29.1, 5.2), (7.85, 29.55, 5.2), (7.75, 29.85, 4.6))):
+    blob("BrokenTop", (x, y, z), 0.16, "plaster_scar", 881 + i, squash=0.45)
+for i, (x, z) in enumerate(((5.4, 29.85), (5.85, 29.85))):
+    blob("BrokenTop", (x, 6.0, z), 0.15, "plaster_scar", 888 + i, squash=0.45)
+
+
+def under_roof(base, x, za, zb, hx, hy, mk):
+    """A rafter (or batten) under the roof slope along z from za to zb at x, its top on the slab's
+    underside."""
+    zm = (za + zb) / 2
+    s_ = 1.0 if zm > 27.0 else -1.0
+    n = Vector((0.0, math.cos(math.radians(ang)), s_ * math.sin(math.radians(ang))))
+    c = Vector((x, roof_y(zm) - 0.25, zm)) - n * (hy + 0.002)
+    hz = abs(zb - za) / 2 / math.cos(math.radians(ang))
+    return obox(base, tuple(c), (hx, hy, hz), mk, pitch=s_ * ang)
+
+
+# Rafters jutting from the torn edges into the holes (each one under the slab it hangs from).
+for (x, L) in ((5.95, 0.8), (6.55, 0.4), (7.75, 0.3)):
+    under_roof("RafterBroken", x, 27.6, 28.2 + L, 0.03, 0.06, "city_wood_dark")
+_hi = (7.15, roof_y(27.5) - 0.25 - 0.045, 27.5)  # one snapped and sagging into the room
+tube("RafterBroken", _hi, (7.15, _hi[1] - 1.0, 28.9), 0.04, "city_wood_dark", 4)
+for (z0, z1) in ((28.4, 29.0), (29.4, 30.0)):  # batten ends along the side edge at x 5.6
+    under_roof("RafterBroken", 5.45, z0, z1, 0.03, 0.05, "city_wood_dark")
+for (x, za, zb) in ((1.55, 27.45, 28.2), (2.2, 27.45, 27.95), (1.55, 29.4, 28.75), (2.2, 29.4, 28.4),
+                    (5.7, 25.8, 25.1), (6.3, 25.8, 25.35), (5.7, 23.95, 24.7)):
+    under_roof("RafterBroken", x, za, zb, 0.03, 0.06, "city_wood_dark")
+r = rnd(890)
+for k in range(8):  # torn shingles curling over the holes' edges
+    if k < 3:
+        x, z = 5.52, r.uniform(28.4, 30.1)
+    elif k < 6:
+        x, z = r.uniform(1.3, 2.5), 27.72 if k % 2 else 29.08
+    else:
+        x, z = r.uniform(5.5, 6.5), 25.48 if k % 2 else 24.22
+    on_roof("ShingleTorn", x, z, 0.14, 0.09, "city_shingle_red", lift=0.012, yaw=r.uniform(-25, 25))
+# The wreck: a low heap on floor 2 in the corner (clear of the garage route's walk in) and one in the
+# yard under it, broken clapboard, lath and studs, a slab of shingled roof face down in the yard
+# (flat: under 6 cm, walk-over).
+rubble((7.3, 4.0, 27.3), 0.32, 891, n=6, h=0.24, bricks=0, mk="plaster_scar")
+rubble((8.85, 0.0, 29.0), 0.55, 892, n=8, h=0.28, bricks=3, mk="plaster_scar")
+r = rnd(893)
+for k in range(5):
+    obox("FallenBoard", (r.uniform(4.8, 5.6), 4.0 + 0.012 + 0.003 * (k % 3), r.uniform(28.0, 29.3)), (r.uniform(0.3, 0.6), 0.011, 0.06),
+         r.choice(("city_plaster_rust", "city_wood_dark", "city_wood")), yaw=r.uniform(0, 180))
+for k in range(7):
+    obox("FallenBoard", (r.uniform(8.35, 9.5), 0.012 + 0.003 * (k % 3), r.uniform(27.3, 30.0)), (r.uniform(0.4, 0.9), 0.011, 0.06),
+         r.choice(("city_plaster_rust", "city_wood_dark", "trim_white")), yaw=r.uniform(0, 180))
+obox("RoofChunk", (9.5, 0.03, 31.2), (0.55, 0.025, 0.75), "city_wood_dark", yaw=-14)
+for i in range(4):
+    q = Vector((9.5, 0.058, 31.2)) + _rot(-14.0) @ Vector((0.0, 0.0, -0.45 + i * 0.3))
+    obox("RoofChunkShingle", tuple(q), (0.5, 0.003, 0.13), "city_shingle_red", yaw=-14)
+WE.decal("Cracks", 26.0, 27.4, 3.0, 4.4, "city_cracks", d=0.03)
+WN.decal("Cracks", 4.0, 5.6, 4.8, 5.8, "city_cracks", d=0.03)
 
 # ---------------------------------------------------------------- yard: weeds, a tire, a trash can
 r = rnd(840)
@@ -353,7 +452,13 @@ for (x, z) in ((2.5, 25.45), (5.7, 25.45)):
     tube("Flex", (x, 7.76, z), (x, 7.0, z), 0.008, "black", 4)
     ball("Bulb", (x, 6.95, z), 0.05, "bulb_dead", rings=3, sides=8)
 for x in (0.9, 2.5, 4.1, 5.7, 7.3):  # collar ties under the roof
-    box("Collar", x - 0.05, x + 0.05, 7.75, 7.9, IZ0, IZ1, "city_wood_dark", collide=False)
+    # (Q3: the two under the fallen corner are snapped off where the roof went, their ends sagging;
+    # the one under the caved chunk over the stairwell is broken there too.)
+    z1 = 27.95 if x > 5.0 else (27.75 if x == 2.5 else IZ1)
+    box("Collar", x - 0.05, x + 0.05, 7.75, 7.9, IZ0, z1, "city_wood_dark", collide=False)
+    if z1 < IZ1:
+        obox("CollarSnap", (x, 7.7, z1 + 0.22), (0.045, 0.07, 0.25), "city_wood_dark", pitch=20, pivot=(x, 7.82, z1))
+box("Collar", 2.45, 2.55, 7.75, 7.9, 29.05, IZ1, "city_wood_dark", collide=False)
 # Kitchen: wall cabinets over the counter, a calendar; living: the TV on its stand, a rug,
 # pictures; upstairs: the bed, a peeling wall.
 Wks = WF("x", IZ0, 1)

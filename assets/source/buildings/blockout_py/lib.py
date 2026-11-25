@@ -315,15 +315,31 @@ def blob(base, c, r, mkey, seed, squash=0.6):
 
 
 def tuft(base, c, h, seed):
-    """Weeds: a few thin leaning blades."""
+    """Weeds: seven thin leaning blades, spread round (Q3: the street props' finer 1 x 3 cm blades;
+    the old 3 x 8 cm ones read as chunky crystals). The foot sits on c, sunk 4 mm."""
     rnd = random.Random(seed)
-    for i in range(5):
-        a = rnd.uniform(0, 360)
-        # The blade's foot sits on c, sunk 1 cm (Q1 grounding: the middle used to be at h / 2
-        # whatever the blade's length, so a short blade hung up to 0.15 h off the ground).
-        hb = h * rnd.uniform(0.35, 0.55)
-        obox(base, (c[0], c[1] + hb - 0.01, c[2]), (0.015, hb, 0.04), "weeds",
-             yaw=a, roll=rnd.uniform(-25, 25), pivot=(c[0], c[1], c[2]))
+    for i in range(7):
+        a = i * 51.4 + rnd.uniform(-12, 12)  # spread round: two blades turned alike share a plane
+        hb = h * rnd.uniform(0.3, 0.55)
+        # Never quite upright (6-20 degrees of lean, 4-10 of twist): a blade face standing square
+        # beside a wall face could lie in its plane (Q3: one did at the school's portal).
+        obox(base, (c[0], c[1] + hb - 0.004, c[2]), (0.005, hb, 0.015), "weeds",
+             yaw=a, pitch=rnd.choice((-1, 1)) * rnd.uniform(4, 10), roll=rnd.choice((-1, 1)) * rnd.uniform(6, 20),
+             pivot=(c[0], c[1], c[2]))
+
+
+def roof_pieces(base, x0, x1, z0, z1, holes, top, th, mkey):
+    """A planar roof slab over x0..x1, z0..z1 (its top y = top(x, z), th thick) minus hole rects
+    (hx0, hx1, hz0, hz1): one convex hull per solid rect (Q3 missing roof chunks)."""
+    out = []
+    for (a0, a1, b0, b1) in rect_minus(x0, x1, z0, z1, holes):
+        pts = []
+        for x in (a0, a1):
+            for z in (b0, b1):
+                t = top(x, z)
+                pts += [(x, t, z), (x, t - th, z)]
+        out.append(hull(base, pts, mkey))
+    return out
 
 
 def face(p, gx, gy, gz, w, h):

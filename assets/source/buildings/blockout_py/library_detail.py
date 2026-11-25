@@ -216,6 +216,9 @@ for i, (a0, a1, y0, y1) in enumerate(N_OPEN):
     window_open(FN, a0, a1, y0, y1, T, 650 + i, frame="frame_green")
 for i, (a0, a1, y0, y1) in enumerate(E_OPEN):
     window_open(FE, a0, a1, y0, y1, T, 660 + i, frame="frame_green")
+for i, (a0, a1, y0, y1) in enumerate(S_OPEN):  # (Q3)
+    window_open(FS, a0, a1, y0, y1, T, 665 + i, frame="frame_green")
+    FS.decal("Streak", a0 + 0.05, a0 + 0.4, max(1.0, y0 - 1.5), y0 - 0.13, "city_grime")
 # A dead security light over the alley (the lens dark, a wire hanging), a camera bracket by it.
 FE.box("SecLight", -25.2, -24.8, 2.9, 3.15, 0.0, 0.16, "steel_dk")
 FE.box("SecLens", -25.16, -24.84, 2.92, 2.98, 0.16, 0.175, "bulb_dead")
@@ -314,6 +317,8 @@ for (W, a0, a1, y) in ((WF("z", -0.7, 1), -33.9, -20.5, 0.0), (WF("z", 14.7, -1)
         holes = [(5.9, 8.1, 0.0, 2.7)] + [(a - 0.1, b + 0.1, c - 0.15, d) for (a, b, c, d) in N_OPEN]
     if W.axis == "z" and W.plane == 14.7 and y == 4.0:
         holes = [(a - 0.1, b + 0.1, c - 0.15, d) for (a, b, c, d) in E_OPEN]
+    if W.axis == "x" and W.plane == -33.9 and y == 4.0:  # (Q3: the open back windows)
+        holes = [(a - 0.1, b + 0.1, c - 0.15, d) for (a, b, c, d) in S_OPEN]
     # No rail or skirting behind a bookcase backed onto the wall (its back panel sits in them).
     for (sx, sy, sz, sr) in SPOTS:
         sa, sd = (sx, sz) if W.axis == "x" else (sz, sx)

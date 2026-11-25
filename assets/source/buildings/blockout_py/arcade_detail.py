@@ -91,9 +91,9 @@ for k in range(170):  # the carpet's confetti pattern, 5 mm proud, no two touchi
 band(WS, 22.0, 34.0, 0.55, 0.62, 0.045, "black", _grow([DOOR]))
 band(WS, 22.0, 34.0, 3.85, 4.05, 0.05, "city_concrete")
 cornice(WS, 22.0, 34.0, H, T, "city_concrete", grow=0.05)
-cornice(WN, 22.0, 34.0, H, T, "city_concrete", grow=0.05)
+cornice(WN, 22.0, 31.3, H, T, "city_concrete", grow=0.05)  # (Q3: the north-east corner crumbled off)
 cornice(WW, -1.0, 13.0, H, T, "city_concrete")
-cornice(WE, -1.0, 13.0, H, T, "city_concrete")
+cornice(WE, -1.0, 10.1, H, T, "city_concrete")
 for (W, a0, a1) in ((WW, -1.0, 13.0), (WE, -1.0, 13.0), (WN, 22.0, 34.0)):
     band(W, a0, a1, 3.85, 4.05, 0.05, "city_concrete")
 for (W, a0, a1) in ((WS, 22.0, 34.0), (WN, 22.0, 34.0), (WW, -1.0, 13.0), (WE, -1.0, 13.0)):
@@ -203,7 +203,11 @@ for (W, a0, a1) in ((WW, -1.0, 13.0), (WE, -1.0, 13.0), (WN, 22.0, 34.0)):
     a = a0 + 0.6
     while a < a1 - 0.8:
         w = r.uniform(0.3, 0.7)
-        streak(W, a, a + w, H - 0.55 - r.uniform(0.8, 2.0), H - 0.56, 0.07)
+        lo = H - 0.55 - r.uniform(0.8, 2.0)
+        # (Q3: under the crumbled north-east corner they run from its stepped-down top, on the wall:
+        # 7 cm out they hung from the cornice, which is gone there.)
+        broken = (W is WN and a + w > 31.3) or (W is WE and a + w > 10.1)
+        streak(W, a, a + w, lo, 7.9 if broken else H - 0.56, 0.008 if broken else 0.07)
         a += w + r.uniform(1.5, 3.0)
 # Back door: steel door ajar, a dead caged light over it, trash bags.
 doorway(WN, BACK[0], BACK[1], 2.4, T, mk="arc_trim")
@@ -282,6 +286,31 @@ for (x, z) in ((25.0, 1.5), (31.5, 5.0), (32.5, 9.0)):
     with clutter("RoofVent", col=("hull", None)):  # 0.51 m across its cap: solid
         tube("Vent", (x, ROOF_Y, z), (x, ROOF_Y + 0.35, z), 0.1, "steel", 8)
         obox("VentCap", (x, ROOF_Y + 0.4, z), (0.2, 0.05, 0.2), "steel", yaw=20)
+
+# ---------------------------------------------------------------- Q3 damage
+# Two west windows broken open; the parapet's north-east corner crumbled off down to the roof, its
+# lumps on the roof; a chunk of the roof over the east balcony caved in: its broken edge, rebar, the
+# slab lumps and a low heap on the balcony under it.
+for i, (a0, a1, y0, y1) in enumerate(W_OPEN):
+    window_open(WW, a0, a1, y0, y1, T, 640 + i, frame="arc_trim")
+    WW.decal("Streak", a0 + 0.1, a0 + 0.45, max(0.5, y0 - 1.5), y0 - 0.13, "city_grime")
+r = rnd(645)
+for (W, steps) in ((WN, [(32.6, 34.0, 8.0), (31.6, 32.6, 8.3)]), (WE, [(11.4, 13.0, 8.0), (10.4, 11.4, 8.3)])):
+    for (a0, a1, y) in steps:
+        for k in range(max(1, int((a1 - a0) / 0.45))):
+            a = a0 + (k + 0.5) * (a1 - a0) / max(1, int((a1 - a0) / 0.45)) + r.uniform(-0.06, 0.06)
+            blob("BrokenTop", W.P(a, y, -T / 2), 0.16, r.choice(("brick", "concrete", "brick_dk")), 646 + k + int(a), squash=0.5)
+for (x, z) in ((32.9, 11.6), (33.4, 12.2), (32.2, 12.4)):  # fallen parapet lumps on the roof
+    blob("ParapetLump", (x, ROOF_Y, z), 0.17, "concrete", int(x * 10 + z), squash=0.55)
+x0, x1, z0, z1 = ROOF_CAVE
+for k in range(5):  # lumps along the cave's edge, rebar bent down into it
+    x = x0 + (k + 0.5) * (x1 - x0) / 5
+    blob("BrokenEdge", (x, ROOF_Y, z1 if k % 2 else z0), 0.15, "concrete", 660 + k, squash=0.5)
+    zz = z0 if k % 2 else z1
+    tube("Rebar", (x + 0.1, ROOF_Y - 0.15, zz), (x + r.uniform(-0.1, 0.1), ROOF_Y - 0.15 - r.uniform(0.3, 0.55), zz + (0.15 if zz == z0 else -0.15)), 0.012, "rust", 4)
+for z in (3.2, 4.1):
+    tube("Rebar", (x0, ROOF_Y - 0.15, z), (x0 + 0.15, ROOF_Y - 0.15 - r.uniform(0.3, 0.5), z + r.uniform(-0.1, 0.1)), 0.012, "rust", 4)
+rubble((32.5, 4.0, 3.7), 0.42, 665, n=6, h=0.24, mk="concrete", bricks=2)
 
 # ---------------------------------------------------------------- the hall and balcony
 # Balcony fascia neon round the void and chrome handrails on the rails.

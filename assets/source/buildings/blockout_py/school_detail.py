@@ -187,6 +187,12 @@ for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     W.decal("Streak", a0 + 0.05, a0 + 0.35, max(0.5, y0 - 1.6), y0 - 0.13, "city_grime")
 # Open (broken) windows: the yard side and the floor-3 windows out onto the gym roof; inside the
 # gym the overlook and the corridor door get frames on both faces.
+# Q3: the street and alley windows broken open, the empty blind boxes left over them.
+for i, (W, (a0, a1, y0, y1)) in enumerate([(WS, o) for o in S_OPEN] + [(WE, o) for o in E_OPEN]):
+    window_open(W, a0, a1, y0, y1, T, 340 + i)
+    W.decal("Streak", a0 + 0.05, a0 + 0.35, max(0.5, y0 - 1.6), y0 - 0.13, "city_grime")
+    Wi = W.inner(T)
+    Wi.box("BlindBox", a0 - 0.05, a1 + 0.05, y1 + 0.02, y1 + 0.12, 0.0, 0.08, "frame")
 for i, (a0, a1, y0, y1) in enumerate(north_open):
     if (a0, a1) in ((DOOR_YARD[0], DOOR_YARD[1]),):
         continue
@@ -382,7 +388,10 @@ for f in range(3):
         We = WF("z", x1, -1)  # the room's east wall: posters
         for p in range(3):
             a = 1.4 + p * 1.6 + rr.uniform(-0.2, 0.2)
-            We.obox("Poster", a, y0 + 1.7 + rr.uniform(-0.15, 0.15), 0.009 + 0.004 * p, 0.25, 0.33, 0.001, rr.choice(("poster1", "poster2", "poster3", "paper")), tilt=rr.uniform(-6, 6))
+            py, pk, pt = y0 + 1.7 + rr.uniform(-0.15, 0.15), rr.choice(("poster1", "poster2", "poster3", "paper")), rr.uniform(-6, 6)
+            if x1 > 18.0 and any(o[0] - 0.4 < a < o[1] + 0.4 and o[2] - 0.5 < py < o[3] + 0.5 for o in E_OPEN):
+                continue  # (Q3: not over the broken-open alley window)
+            We.obox("Poster", a, py, 0.009 + 0.004 * p, 0.25, 0.33, 0.001, pk, tilt=pt)
         # Radiators under the south windows.
         Wr = WF("x", 0.3, 1)
         for (ax, face, out, a0, a1, wy0, wy1) in S["boarded"]:

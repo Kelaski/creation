@@ -59,7 +59,7 @@ WS = WF("x", -26.5, -1)
 DOOR_N = (-21.0, -19.4, 0.0, 2.5)
 DOOR_E = (-23.2, -21.8, 0.0, 2.5)
 GLASS_N = [(-25.9, -21.6, 0.7, 2.6), (-19.0, -17.6, 0.7, 2.6)]
-GLASS_E = [(-25.9, -23.6, 0.7, 2.6), (-21.4, -17.6, 0.7, 2.6)]
+GLASS_E = [(-21.4, -17.6, 0.7, 2.6)]  # (Q3: the south pane went with the fallen corner)
 HOLE = [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3)]
 
 
@@ -81,32 +81,41 @@ for i in range(int((IX1 - PART[1]) / 0.5)):
 
 # ---------------------------------------------------------------- storefronts
 for (W, a0, a1, door, glass) in ((WN, -26.5, -17.0, DOOR_N, GLASS_N), (WE, -26.5, -17.0, DOOR_E, GLASS_E)):
-    band(W, a0, a1, 0.0, 0.5, 0.04, "city_brick", _grow([door]))
-    band(W, a0, a1, 0.5, 0.58, 0.06, "city_concrete", _grow([door] + glass))
-    cornice(W, a0, a1, H, T, "city_concrete", grow=0.05)
+    brk = _grow(BREACH_E, 0.4) if W is WE else []
+    band(W, a0, a1, 0.0, 0.5, 0.04, "city_brick", _grow([door]) + brk)
+    band(W, a0, a1, 0.5, 0.58, 0.06, "city_concrete", _grow([door] + glass) + brk)
+    cornice(W, a0 if W is WN else -22.15, a1, H, T, "city_concrete", grow=0.05)
     for i, (g0, g1, y0, y1) in enumerate(glass):
         window_open(W, g0, g1, y0, y1, T, 700 + i + (10 if W is WE else 0), frame="green_paint")
     doorway(W, door[0], door[1], 2.5, T, mk="green_paint", step=0.5)
     # A transom bar across the door head and the push bar of the leaf hanging off one hinge.
     W.box("Transom", door[0], door[1], 2.2, 2.28, -T * 0.6, -T * 0.4, "green_paint")
-cornice(WW, -26.5, -17.0, H, T, "city_concrete")
-cornice(WS, -26.5, -17.0, H, T, "city_concrete")
+# (Q3: broken off at the fallen corner and where the parapet crumbled away.)
+cornice(WW, -26.5, PARAPET_W[0] - 0.15, H, T, "city_concrete")
+cornice(WW, PARAPET_W[1] + 0.15, -17.0, H, T, "city_concrete")
+cornice(WS, -26.5, PARAPET_S[0] - 0.15, H, T, "city_concrete")
+cornice(WS, PARAPET_S[1] + 0.15, -21.75, H, T, "city_concrete")
+r = rnd(749)
+for (W, (g0, g1, _y0, _y1)) in ((WW, PARAPET_W), (WS, PARAPET_S)):  # lumps of it on the roof's edge
+    for k in range(3):
+        blob("ParapetLump", W.P(g0 + (k + 0.5) * (g1 - g0) / 3 + r.uniform(-0.08, 0.08), 4.0, -T / 2), 0.15,
+             r.choice(("brick", "concrete", "plaster_scar")), 749 + k + int(abs(g0) * 10), squash=0.5)
+    blob("ParapetLump", W.P((g0 + g1) / 2, 4.0, -T - 0.5), 0.17, "concrete", 748 + int(abs(g1) * 10), squash=0.5)
 # The door leaves: the north one hanging off its top hinge, the east one flat on the sidewalk.
 with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
     obox("DoorHanging", (-19.5, 1.1, -16.78), (0.72, 1.1, 0.025), "green_paint", yaw=-35, roll=6)
     obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "glass", yaw=-35, roll=6)
 obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
 # Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
-WS.box("Ghost", -25.8, -17.7, 2.6, 3.6, 0.0, 0.008, "ghost")
+WS.box("Ghost", -25.8, -21.75, 2.6, 3.6, 0.0, 0.008, "ghost")  # (Q3: its east end came down with the corner)
 # Fronts 8 mm apart (panel 0.8, band 1.6, peel 2.6 cm): 4 mm steps were inside the zf plane.
-WS.box("GhostBand", -25.6, -17.9, 2.95, 3.25, 0.008, 0.016, "white")
-WS.decal("GhostPeel", -22.4, -20.6, 2.6, 3.4, "city_grime", d=0.024)
+WS.box("GhostBand", -25.6, -21.95, 2.95, 3.25, 0.008, 0.016, "white")
+WS.decal("GhostPeel", -23.9, -22.3, 2.6, 3.4, "city_grime", d=0.024)
 r = rnd(701)
 # One colour per wall, in one 2 to 2.3 cm band: two colours' strokes crossing at the same depth
 # fight, and stacked per tag they climbed into the door architraves (3 cm). The band clears the
 # flyers (8 mm), the ghost sign (kept below its 2.6 m foot) and the architraves by 7 mm or more.
-for (W, a0, a1, y0, y1) in ((WS, -26.0, -17.5, 0.7, 2.2), (WW, -26.0, -22.0, 0.6, 2.5), (WN, -21.5, -21.0, 0.7, 2.3),
-                            (WE, -26.4, -26.0, 0.7, 2.3)):
+for (W, a0, a1, y0, y1) in ((WS, -26.0, -22.2, 0.7, 2.2), (WW, -26.0, -22.0, 0.6, 2.5), (WN, -21.5, -21.0, 0.7, 2.3)):
     mk = r.choice(("tag_pink", "tag_blue", "tag_black"))
     for k in range(r.randint(2, 4)):  # spray-paint tags: a few fat strokes
         a, y = r.uniform(a0, a1), r.uniform(y0, y1)
@@ -119,18 +128,23 @@ for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     W = WF(ax, face, out)
     window_boarded(W, a0, a1, y0, y1, T, 720 + i, frame="green_paint", board=False)
 # Downpipes, vines, weeds, streaks.
-downpipe(WS, -17.4, H - 0.55)
+downpipe(WS, -22.0, H - 0.55)  # (Q3: moved off the fallen corner)
 downpipe(WW, -26.1, H - 0.55)
 vine(WS, -22.0, 0.1, 3.5, 702, spread=1.0)
 vine(WW, -23.5, 0.1, 3.0, 703, spread=0.8)
 for (W, a0, a1, s) in ((WS, -26.5, -17.0, 704), (WW, -26.5, -21.0, 705), (WN, -26.5, -17.0, 706), (WE, -26.5, -17.0, 707)):
     weeds_along(W, a0, a1, s)
 r = rnd(708)
-for (W, a0, a1) in ((WS, -26.5, -17.0), (WW, -26.5, -21.0)):
+for (W, a0, a1) in ((WS, -26.5, -22.4), (WW, -26.5, -21.0)):
     a = a0 + 0.4
     while a < a1 - 0.6:
         w = r.uniform(0.3, 0.8)
-        streak(W, a, a + w, H - 0.55 - r.uniform(0.8, 2.0), H - 0.56, 0.07)
+        lo = H - 0.55 - r.uniform(0.8, 2.0)
+        g = PARAPET_W if W is WW else PARAPET_S
+        # (Q3: under a crumbled parapet gap the streak runs on the wall from its broken top: 7 cm
+        # out it hung from the cornice, which is gone there.)
+        broken = a < g[1] + 0.2 and a + w > g[0] - 0.2
+        streak(W, a, a + w, lo, 3.9 if broken else H - 0.56, 0.008 if broken else 0.07)
         a += w + r.uniform(0.8, 2.0)
 
 # ---------------------------------------------------------------- awnings
@@ -202,9 +216,77 @@ for (a, y, w, h) in ((-22.2, 1.4, 1.2, 1.6), (-19.0, 4.15, 1.4, 0.5)):  # clear 
     WW.decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
     WW.inner(T).decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
 
+# ---------------------------------------------------------------- the fallen corner (Q3)
+# The south-east corner has come down: both walls stepped down to 1.2 m at the corner, the roof
+# slab over it broken off and lying in the shop by the till, the east glass and the south window
+# gone with it. The stockroom roof has caved as well. Round the breaks the plaster is torn back to
+# the brick course by course, bricks jut from the edges, rebar from the slab's broken edges, and the
+# wreck lies inside (low walkable heaps) and spills out onto the pavement (loose, walk-through).
+
+
+def _clip(rects, lo, hi, skip_y=None):
+    out = []
+    for (a0, a1, y0, y1, ol, orr) in rects:
+        if skip_y and y0 < skip_y[1] and y1 > skip_y[0]:
+            continue  # the awning's edge on the face (its stripes' ends sat 4 mm off the strips)
+        b0, b1 = max(a0, lo), min(a1, hi)
+        if b1 - b0 > 0.03:
+            out.append((b0, b1, y0, y1, ol and b0 == a0, orr and b1 == a1))
+    return out
+
+
+for (W, br, lo, hi, sd) in ((WE, BREACH_E + [(-25.9, -23.6, 0.7, 2.6)], -26.48, -17.02, 740), (WS, BREACH_S, -26.48, -17.02, 745)):
+    ragged_breach(W, _clip(ragged_rects(br, sd, ext=(0.12, 0.4), top_rows=(0, 0), y_from=0.85), lo, hi,
+                           (2.5, 2.9) if W is WE else None), sd, "brick", "city_plaster_yellow")
+    ragged_breach(W.inner(T), _clip(ragged_rects(br, sd + 1, ext=(0.1, 0.3), top_rows=(0, 0), y_from=0.85), lo + T, hi - T), sd + 1,
+                  "brick", "city_plaster_cream")
+r = rnd(750)
+for (W, steps) in ((WE, [(-26.5, -25.9, 1.2), (-25.9, -23.6, 0.7), (-23.6, -22.6, 3.4)]),  # the stub tops (the
+                   (WS, [(-18.6, -17.0, 1.2), (-20.5, -18.6, 0.9), (-21.2, -20.5, 3.5)])):  # old glass/window sills)
+    for (a0, a1, y) in steps:  # broken brick lumps along each stepped top
+        n = max(1, int((a1 - a0) / 0.4))
+        for k in range(n):
+            a = a0 + (k + 0.5) * (a1 - a0) / n + r.uniform(-0.08, 0.08)
+            blob("BrokenTop", W.P(a, y, -T / 2), 0.17, r.choice(("brick", "brick_dk", "plaster_scar")), 751 + k + int(y * 10), squash=0.5)
+# The slab's broken edges round both holes: rebar bent down, chunks hanging on by the steel.
+for (hx0, hx1, hz0, hz1) in ROOF_HOLES:
+    for k in range(6):
+        if k % 2:
+            x, z = r.uniform(hx0 + 0.1, hx1 - 0.1), (hz1 if r.random() < 0.6 else hz0)
+            if z == hz0 and hz0 < IZ0 + 0.01:
+                z = hz1
+            tube("Rebar", (x, 3.85, z), (x + r.uniform(-0.1, 0.1), 3.85 - r.uniform(0.25, 0.5), z + (-0.15 if z == hz1 else 0.15)), 0.012, "rust", 4)
+        else:
+            x, z = (hx0 if hx0 > IX0 + 0.01 else hx1), r.uniform(hz0 + 0.1, hz1 - 0.1)
+            if x > IX1 - 0.01:
+                x = hx0
+            tube("Rebar", (x, 3.85, z), (x + (0.15 if x == hx0 else -0.15), 3.85 - r.uniform(0.25, 0.5), z + r.uniform(-0.1, 0.1)), 0.012, "rust", 4)
+    for k in range(3):  # lumps along the hole's edge on the roof
+        x, z = r.uniform(hx0, hx1), (hz1 if hz1 < IZ1 - 0.01 else hz0)
+        blob("BrokenEdge", (x, 4.0, z), 0.16, "concrete", 760 + k + int(abs(hx0)), squash=0.5)
+# A chunk of the corner slab hanging off its rebar into the shop (its foot 3 m up: overhead).
+obox("SlabHang", (-19.85, 3.35, -25.3), (0.4, 0.1, 0.7), "concrete", roll=-48, pivot=(-19.45, 3.85, -25.3))
+# The wreck in the shop by the till and in the stockroom: low heaps of slab chunks and brick (solid,
+# walkable), fallen T-bars and ceiling tiles round them (flat, walk-through).
+with clutter("Rubble", col=("mound", ("Rubble",), 0.015), separate=False):
+    _rubble((-17.95, 0.015, -25.3), 0.5, 752, 7, 0.28, "concrete", 4)
+    obox("Rubble", (-18.1, 0.13, -25.6), (0.35, 0.06, 0.28), "concrete", yaw=20, roll=12)
+rubble((-25.25, 0.015, -21.65), 0.45, 753, n=7, h=0.26, mk="concrete", bricks=3)
+for (x, z) in ((-19.0, -23.3), (-18.1, -23.9), (-17.75, -22.95)):  # 0.9 m apart: none lies on another
+    obox("TileFallen", (x, 0.022, z), (0.29, 0.006, 0.29), "store_ceiling", yaw=r.uniform(0, 90))
+for k in range(3):
+    x = r.uniform(-19.2, -17.6)
+    obox("TBarFallen", (x, 0.03 + 0.012 * k, -24.5 + r.uniform(-0.6, 0.6)), (0.012, 0.012, r.uniform(0.6, 1.0)), "tbar", yaw=r.uniform(-60, 60))
+# Spilt out onto the pavement: loose bricks and plaster lumps (walk-through, no heap).
+_rubble((-16.6, 0.0, -25.6), 0.7, 754, 6, 0.14, "brick_dk", 8)
+_rubble((-18.0, 0.0, -27.0), 0.6, 755, 5, 0.12, "brick_dk", 6)
+WS.decal("Cracks", -23.6, -22.0, 1.0, 2.3, "city_cracks", d=0.03)
+WE.decal("Cracks", -22.4, -21.5, 2.8, 3.7, "city_cracks", d=0.03)
+
 # ---------------------------------------------------------------- roof
 for (x, z) in ((-26.0, -26.0), (-17.5, -17.5)):
     box("Drain", x - 0.15, x + 0.15, 4.0, 4.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
+# (Q3: the dish stood on the corner that fell in; it is on the roof's middle now.)
 box("Puddle", -23.5, -21.6, 4.008, 4.01, -24.5, -23.2, "city_grime", collide=False)
 with clutter("RoofAC", col=("box", ("RoofAC", "RoofACGrille", "RoofACFan"))):  # solid (task CC); the pipe not
     box("RoofAC", -25.4, -24.0, 4.0, 4.85, -25.6, -24.6, "ac", collide=False)
@@ -216,46 +298,55 @@ for (x, z) in ((-20.0, -24.5), (-22.5, -19.5)):
         tube("Vent", (x, 4.0, z), (x, 4.32, z), 0.09, "steel", 8)
         obox("VentCap", (x, 4.36, z), (0.18, 0.045, 0.18), "steel", yaw=15)
 with clutter("RoofDish", col=("hull", ("Dish", "DishArm"))):  # the dish solid, its thin pole not
-    tube("DishPole", (-18.2, 4.0, -25.6), (-18.2, 4.7, -25.6), 0.03, "steel", 6)
-    obox("DishBase", (-18.2, 4.03, -25.6), (0.2, 0.03, 0.2), "steel_dk")
-    obox("Dish", (-18.05, 4.85, -25.45), (0.38, 0.38, 0.03), "white", yaw=-45, pitch=35)
-    tube("DishArm", (-18.05, 4.85, -25.45), (-17.85, 4.95, -25.25), 0.012, "steel", 4)
+    DX, DZ = -21.4, -25.6
+    tube("DishPole", (DX, 4.0, DZ), (DX, 4.7, DZ), 0.03, "steel", 6)
+    obox("DishBase", (DX, 4.03, DZ), (0.2, 0.03, 0.2), "steel_dk")
+    obox("Dish", (DX + 0.15, 4.85, DZ + 0.15), (0.38, 0.38, 0.03), "white", yaw=-45, pitch=35)
+    tube("DishArm", (DX + 0.15, 4.85, DZ + 0.15), (DX + 0.35, 4.95, DZ + 0.35), 0.012, "steel", 4)
     # The mount from the pole top into the dish's back (Q1 grounding: the dish hung 23 cm off it).
-    tube("DishMount", (-18.2, 4.66, -25.6), (-18.05, 4.85, -25.45), 0.025, "steel", 6)
+    tube("DishMount", (DX, 4.66, DZ), (DX + 0.15, 4.85, DZ + 0.15), 0.025, "steel", 6)
 
 # ---------------------------------------------------------------- inside: ceiling
 # A drop ceiling: T-bar grid under the slab, tiles missing (dark holes), one hanging down, the
 # tube fittings (one flickers: corner_store.tscn), wiring dangling.
 for x in [IX0 + 0.6 * i for i in range(1, int((IX1 - IX0) / 0.6) + 1)]:
     if x < IX1 - 0.05:
-        box("TBar", x - 0.012, x + 0.012, CEIL - 0.03, CEIL - 0.005, IZ0, IZ1, "tbar", collide=False)
+        # (Q3: broken off round the roof holes, the grid came down with them.)
+        z0 = -24.25 if x > ROOF_HOLES[0][0] - 0.15 else IZ0
+        spans = [(z0, IZ1)]
+        if ROOF_HOLES[1][0] - 0.15 < x < ROOF_HOLES[1][1] + 0.15:
+            spans = [(z0, ROOF_HOLES[1][2] - 0.15), (ROOF_HOLES[1][3] + 0.15, IZ1)]
+        for (za, zb) in spans:
+            box("TBar", x - 0.012, x + 0.012, CEIL - 0.03, CEIL - 0.005, za, zb, "tbar", collide=False)
 r = rnd(714)
 for (x0, z0) in ((-22.2, -21.0), (-19.8, -24.6), (-23.4, -18.6), (-18.6, -19.8)):
     box("TileHole", x0 + 0.02, x0 + 0.58, CEIL - 0.004, CEIL - 0.002, z0 + 0.02, z0 + 0.58, "dark", collide=False)
 # Hanging by its east edge off the T-bar (Q1 grounding: the old centre, 32 cm under the pivot,
 # swung it 17 cm clear of the bar).
 obox("TileHanging", (-21.89, CEIL - 0.02, -20.7), (0.29, 0.008, 0.29), "store_ceiling", roll=60, pivot=(-21.6, CEIL - 0.02, -20.7))
-for (x, z, dead, hang) in ((-21.0, -21.5, False, 0), (-21.0, -24.5, True, 0), (-19.0, -18.8, False, 20), (-25.2, -21.5, True, 0)):
-    tube_light((x, CEIL - 0.03, z), 1.2, "z", int(abs(x * z)), dead=dead, hang=hang)
+for (x, z, dead, hang) in ((-21.0, -21.5, False, 0), (-21.0, -24.5, True, 0), (-19.0, -18.8, False, 20), (-25.2, -19.2, True, 0)):
+    # (Q3: their tops 1.2 cm under the slab: at 3 cm, the grounding check's margin, two came out
+    # "floating" on a rebuild.)
+    tube_light((x, CEIL - 0.012, z), 1.2, "z", int(abs(x * z)), dead=dead, hang=hang)
 tube("Wire", (-19.0, CEIL - 0.03, -19.4), (-18.8, 2.9, -19.6), 0.01, "black", 4)
 # Walls inside: price signs, a security mirror, a camera with its cable cut, cigarette rack.
 Wsi = WF("x", IZ0, 1)
 Wei = WF("z", IX1, -1)
 Wni = WF("x", IZ1, -1)
 Wpi = WF("z", PART[1], 1)
-for (a, mk) in ((-22.6, "sign_red"), (-20.6, "yellow"), (-18.7, "sign_red")):
+for (a, mk) in ((-22.6, "sign_red"), (-21.55, "yellow")):  # (Q3: the third came down with the corner)
     Wsi.box("PriceSign", a - 0.35, a + 0.35, 2.5, 2.9, 0.0, 0.015, mk)
     Wsi.box("PriceText", a - 0.25, a + 0.25, 2.62, 2.75, 0.015, 0.02, "white")
-ball("Mirror", Wei.P(-26.0, 3.2, 0.25), 0.22, "chrome", rings=3, sides=10)
-Wei.box("MirrorArm", -26.05, -25.95, 3.15, 3.25, 0.0, 0.2, "steel_dk")
+ball("Mirror", Wni.P(-18.0, 3.2, 0.25), 0.22, "chrome", rings=3, sides=10)  # (Q3: off the fallen corner, on the north wall)
+Wni.box("MirrorArm", -18.05, -17.95, 3.15, 3.25, 0.0, 0.2, "steel_dk")
 Wpi.box("CamMount", -26.0, -25.8, 3.2, 3.4, 0.0, 0.08, "steel_dk")
 obox("Camera", Wpi.P(-25.9, 3.15, 0.2), (0.07, 0.07, 0.15), "white", yaw=-30, pitch=-25)
 tube("CamCable", Wpi.P(-25.9, 3.1, 0.12), Wpi.P(-25.7, 2.7, 0.15), 0.008, "black", 4)
-Wsi.box("CigRack", -18.3, -17.4, 1.5, 2.3, 0.0, 0.18, "city_walnut")
+Wsi.box("CigRack", -23.6, -22.7, 1.5, 2.3, 0.0, 0.18, "city_walnut")  # (Q3: off the fallen corner)
 for k in range(3):
-    Wsi.box("CigShelf", -18.25, -17.45, 1.6 + k * 0.25, 1.62 + k * 0.25, 0.0, 0.17, "steel_dk")
+    Wsi.box("CigShelf", -23.55, -22.75, 1.6 + k * 0.25, 1.62 + k * 0.25, 0.0, 0.17, "steel_dk")
     for j in range(r.randint(1, 4)):
-        a = r.uniform(-18.2, -17.55)
+        a = r.uniform(-23.5, -22.85)
         Wsi.box("CigPack", a - 0.03, a + 0.03, 1.62 + k * 0.25, 1.72 + k * 0.25, 0.04, 0.09, r.choice(("red", "white", "yellow")))
 Wni.box("HoursSign", -24.0, -23.4, 2.75, 3.05, 0.0, 0.012, "white")
 # Stockroom: a doorway frame, a strip curtain torn back to its ends, boxes, a mop bucket.

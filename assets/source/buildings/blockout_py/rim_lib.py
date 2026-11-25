@@ -123,6 +123,24 @@ def ringseg(base, cx, cz, R, n, i, d0, d1, y0, y1, mk, top_in=None):
     return o
 
 
+def ringseg_pent(base, cx, cz, R, n, i, d0, d1, yt0, yt1, th, mk):
+    """A pent (shed) hood segment on side i: its top falls from yt0 at d0 to yt1 at d1, th thick
+    (Q3: a door hood steeper than 45 degrees is solid yet no perch). Its face against the drum
+    (d0 == 0) is dropped."""
+    k = 1.0 / math.cos(math.pi / n)
+    plane = R * math.cos(math.pi / n)
+    pts = []
+    for a in (2 * math.pi * i / n, 2 * math.pi * (i + 1) / n):
+        for (d, yt) in ((d0, yt0), (d1, yt1)):
+            for y in (yt, yt - th):
+                r = (plane + d) * k
+                pts.append((cx + r * math.cos(a), y, cz + r * math.sin(a)))
+    o = _hull(base, pts, mk, False)
+    if abs(d0) < 1e-6:
+        CF(cx, cz, R, n, i).drop_back(o)
+    return o
+
+
 def ring(base, cx, cz, R, n, d0, d1, y0, y1, mk, skip=()):
     for i in range(n):
         if i not in skip:

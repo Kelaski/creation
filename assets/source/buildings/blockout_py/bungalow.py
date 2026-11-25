@@ -7,10 +7,15 @@ start((22.5, 0.0, -20.0), detail=DETAIL)
 T = 0.3
 EAVE = 3.0  # wall top = eave: mantle-reachable from a jump (apex ~1.28 + mantle_max 1.9 = 3.18)
 RIDGE = EAVE + 4.5 * 0.4663  # 25 deg
-wall_x("WallN", -15.0 - T, -15.0, 18.0, 27.0, 0.0, EAVE, [(21.0, 22.4, 0.0, 2.3), (24.0, 25.4, 1.0, 2.4)], mkey="wall4")
+# Q3: the bedroom's west window, boarded till now, is broken open. (The front one west of the door
+# was tried: the living room then saw TagSpotA and TeamZoneA through it, 50 m.)
+OPEN_N = [(24.0, 25.4, 1.0, 2.4)]
+OPEN_W = [(-20.0, -18.6, 1.0, 2.4), (-23.5, -22.1, 1.0, 2.4)]
+wall_x("WallN", -15.0 - T, -15.0, 18.0, 27.0, 0.0, EAVE, [(21.0, 22.4, 0.0, 2.3)] + OPEN_N, mkey="wall4")
 boards_x(-15.0, 19.0, 20.4, 1.0, 2.4, 1)
-wall_z("WallW", 18.0, 18.0 + T, -25.0, -15.0, 0.0, EAVE, [(-20.0, -18.6, 1.0, 2.4)], mkey="wall4")
-boards_z(18.0, -23.5, -22.1, 1.0, 2.4, -1)
+wall_z("WallW", 18.0, 18.0 + T, -25.0, -15.0, 0.0, EAVE, OPEN_W, mkey="wall4")
+# Q3: a chunk of the east slope has caved in over the living room. (The kitchen window was tried
+# open: through it and the blown-out back the alley east of the arcade saw TagSpotB, 25 m.)
 wall_z("WallE", 27.0 - T, 27.0, -25.0, -15.0, 0.0, EAVE, mkey="wall4")
 boards_z(27.0, -19.0, -17.6, 1.0, 2.4, 1)
 boards_z(27.0, -23.0, -21.6, 1.0, 2.4, 1)
@@ -21,7 +26,9 @@ wall_x("WallS", -25.0, -25.0 + T, 18.0, 27.0, 0.0, EAVE, [(23.0, 26.0, 0.0, 2.6)
 for (z0, z1) in ((-15.0 - T, -15.0), (-25.0, -25.0 + T)):
     hull("WallGable", [(x, y, z) for z in (z0, z1) for (x, y) in ((18.0, EAVE - 0.1), (27.0, EAVE - 0.1), (22.5, RIDGE - 0.3))], "wall4")
 k = 0.4663
-for (xa, xb, nm) in ((18.0, 22.5, "RoofW"), (22.5, 27.0, "RoofE")):
+ROOF_CAVE = (24.4, 26.6, -20.4, -18.5)
+roof_pieces("RoofE", 22.5, 27.02, -25.3, -14.7, [ROOF_CAVE], lambda x, z: RIDGE - (min(x, 27.0) - 22.5) * k, 0.25, "roof")
+for (xa, xb, nm) in ((18.0, 22.5, "RoofW"),):
     pts = []
     for z in (-25.3, -14.7):
         for x in (xa, xb):

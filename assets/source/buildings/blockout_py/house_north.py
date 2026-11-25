@@ -10,25 +10,31 @@ EAVE = 8.0
 wall_z("WallW", 0.0, T, 24.0, 30.0, 0.0, EAVE,
        [(28.0, 29.4, 0.0, 2.3), (25.0, 26.4, 1.0, 2.4), (28.2, 29.4, 5.0, 6.4)], mkey="wall3")
 boards_z(0.0, 25.0, 26.4, 5.0, 6.4, -1)
-wall_z("WallE", 8.0 - T, 8.0, 24.0, 30.0, 0.0, EAVE, mkey="wall3")
+# Q3 damage: the north-east corner of the upper storey has fallen in over the garage wreck (both
+# walls stepped down to 4.6-5.2 m, over floor 2, the north slope over it and the east gable's
+# north half gone with it); the blown-out route window stays the gap's floor-level part. The
+# planetarium and the arcade hide every far marker east of it; SpawnA (5 m) is the only one it sees.
+# (The east stub stands to 5.2 m: at 4.6 the garage heap's top saw SpawnA through the gap.)
+BREACH_E = [(28.4, 30.0, 5.2, EAVE), (27.6, 28.4, 6.2, EAVE), (26.8, 27.6, 7.3, EAVE)]
+BREACH_N = [(6.0, 8.0, 4.6, EAVE), (5.2, 6.0, 6.0, EAVE)]
+wall_z("WallE", 8.0 - T, 8.0, 24.0, 30.0, 0.0, EAVE, BREACH_E, mkey="wall3")
 boards_z(8.0, 25.0, 26.4, 1.0, 2.4, 1)
 boards_z(8.0, 25.0, 26.4, 5.0, 6.4, 1)
 wall_x("WallS", 24.0, 24.0 + T, 0.0, 8.0, 0.0, EAVE, [(5.0, 6.4, 5.0, 6.4)], mkey="wall3")
 boards_x(24.0, 3.0, 4.4, 1.0, 2.4, -1)
 # North: the floor-2 window the garage rubble route walks in through, blown out down to the floor.
-wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.0, 7.5, 4.0, 6.4)], mkey="wall3")
-# Gable ends (triangles under the roof).
-for (x0, x1) in ((0.0, T), (8.0 - T, 8.0)):
-    hull("WallGable", [(x, y, z) for x in (x0, x1) for (y, z) in ((EAVE - 0.1, 24.0), (EAVE - 0.1, 30.0), (9.3, 27.0))], "wall3")
-# Roof slabs: top surface y = 9.55 - |z - 27| * tan(25 deg), 0.25 thick, 0.3 overhang.
+wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.0, 7.5, 4.0, 6.4)] + BREACH_N, mkey="wall3")
+# Gable ends (triangles under the roof); the east one lost its north half with the corner (Q3).
+hull("WallGable", [(x, y, z) for x in (0.0, T) for (y, z) in ((EAVE - 0.1, 24.0), (EAVE - 0.1, 30.0), (9.3, 27.0))], "wall3")
+hull("WallGable", [(x, y, z) for x in (8.0 - T, 8.0) for (y, z) in ((EAVE - 0.1, 24.0), (EAVE - 0.1, 26.8), (9.3, 27.0),
+                                                                   (9.3 - 0.2 * 1.4 / 3.0, 26.8))], "wall3")
+# Roof slabs: top surface y = 9.55 - |z - 27| * tan(25 deg), 0.25 thick, 0.3 overhang. Q3: the north
+# slope is gone over the fallen corner, a chunk of it over the stairwell has caved in, and one of
+# the south slope by the tarp.
 k = 0.4663
+ROOF_HOLES = {"RoofS": [(5.4, 6.6, 24.3, 25.4)], "RoofN": [(5.6, 8.3, 28.2, 30.3), (1.2, 2.6, 27.8, 29.0)]}
 for (za, zb, nm) in ((23.7, 27.0, "RoofS"), (27.0, 30.3, "RoofN")):
-    pts = []
-    for x in (-0.3, 8.3):
-        for z in (za, zb):
-            top = 9.55 - abs(z - 27.0) * k
-            pts += [(x, top, z), (x, top - 0.25, z)]
-    hull(nm, pts, "roof")
+    roof_pieces(nm, -0.3, 8.3, za, zb, ROOF_HOLES[nm], lambda x, z: 9.55 - abs(z - 27.0) * k, 0.25, "roof")
 # Floor 2 with the stairwell along the north wall; flight x 1.3 -> 6.3; a rail beside its hole.
 slab("Floor2", T, 8.0 - T, 24.0 + T, 30.0 - T, 4.0, [(1.3, 6.3, 27.7, 30.0 - T)])
 ramp("FloorStairs", "x", 27.7, 30.0 - T, 1.3, 6.3, 0.0, 4.0)
@@ -81,16 +87,8 @@ tube("Gutter", (TOPX + 0.2, F2 + 0.05, LANE1 + 0.5), (TOPX + 0.6, 1.2, 33.3), 0.
 # The scar on the house wall where the garage roof was: a torn ledger board, raw plaster.
 obox("Ledger", (2.9, 4.35, 30.06), (2.9, 0.1, 0.05), "boards", roll=2.0)
 hull("Scar", [(x, y, 30.01) for (x, y) in ((0.0, 3.2), (0.0, 4.7), (5.8, 4.8), (5.8, 4.1))] + [(x, y, 30.03) for (x, y) in ((0.0, 3.2), (5.8, 4.1))], "plaster_scar", collide=False)
-# What is left of the window: split jambs, a sagging header, glass teeth along it.
-obox("WindowJamb", (5.95, 5.2, 30.06), (0.06, 1.2, 0.06), "boards", roll=3.0)
-obox("WindowJamb", (7.56, 5.0, 30.06), (0.06, 1.0, 0.06), "boards", roll=-6.0)
-obox("WindowHeader", (6.75, 6.45, 30.06), (0.85, 0.07, 0.07), "boards", roll=-4.0)
-for i in range(6):  # each tooth's top in the header (Q1: one hung 8 cm under it)
-    x = 6.15 + i * 0.24
-    hy = 0.08 + 0.05 * (i % 2)
-    hb = 6.38 - (x - 6.75) * math.tan(math.radians(4.0))
-    yc = hb - (0.05 * math.sin(math.radians(18.0)) + hy * math.cos(math.radians(18.0))) + 0.015
-    obox("Glass", (x, yc, 30.02), (0.05, hy, 0.005), "glass", roll=18.0 * (1 if i % 2 else -1))
+# (Q3: what was left of the window, its split jambs, sagging header and glass teeth, came down with
+# the north-east corner; house_north_detail.py dresses the break.)
 # The garage door: crushed, both halves flat in the dirt north of the ramp lane, ribs up; its
 # broken header hangs off the north jamb. (Q1: the half leaning on the north stub read as solid
 # with no collision, and with collision its top was a perch that saw SpawnD.)

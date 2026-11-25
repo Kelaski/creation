@@ -137,14 +137,24 @@ pts = [A.P(H - 0.3, 1.05, 0.13), A.P(H - 0.12, 0.98, 0.16), B.P(-H + 0.12, 0.98,
 polyline("Chain", pts, 0.012, "steel_dk", 5)
 obox("Padlock", tuple((Vector(pts[1]) + Vector(pts[2])) / 2 + Vector((0, -0.09, 0))), (0.04, 0.05, 0.02), "brass",
      yaw=-math.degrees(A.ang + math.radians(7.5)) + 90)
-# A hood over the doors on brackets, a lamp under it, a star emblem over it.
+# A hood over the doors on brackets, a lamp under it, a star emblem over it. Q3 (ruling R29): solid,
+# a convex body round each half of the hood and its fascia; a pent hood falling 52 degrees (from
+# 3.3 m at the wall to 2.6 m at its front), so it is no perch (flat at 2.8 m its top saw SpawnA).
+HOOD_TAN = math.tan(math.radians(52.0))
+
+
+def hood_under(d):
+    return 3.3 - d * HOOD_TAN - 0.1
+
+
 for Wd in (A, B):
-    ringseg("Hood", CX, CZ, R, N, Wd.i, 0.0, 0.55, 2.66, 2.76, "copper")
-    ringseg("HoodFascia", CX, CZ, R, N, Wd.i, 0.55, 0.6, 2.58, 2.8, "copper")
+    with clutter("Hood", col=("hull", ("Hood", "HoodFascia")), separate=False):
+        ringseg_pent("Hood", CX, CZ, R, N, Wd.i, 0.0, 0.55, 3.3, 3.3 - 0.55 * HOOD_TAN, 0.1, "copper")
+        ringseg("HoodFascia", CX, CZ, R, N, Wd.i, 0.55, 0.6, hood_under(0.55) - 0.06, 3.3 - 0.55 * HOOD_TAN + 0.03, "copper")
 for (Wd, a) in ((A, H - 0.85), (B, -H + 0.85)):
-    Wd.obox("HoodBracket", a, 2.45, 0.28, 0.025, 0.04, 0.3, "steel_dk", lean=-35)
+    Wd.tube("HoodBracket", (a, 2.32, 0.02), (a, hood_under(0.45) - 0.02, 0.45), 0.025, "steel_dk")
     Wd.box("HoodBracketPlate", a - 0.06, a + 0.06, 2.1, 2.4, 0.0, 0.02, "steel_dk")
-lamp = Vector(A.P(H, 2.59, 0.3))  # its top on the hood's underside (Q1 grounding: 3 cm under it)
+lamp = Vector(A.P(H, hood_under(0.3) - 0.07, 0.3))  # its top on the hood's underside (Q1 grounding: 3 cm under it)
 obox("DoorLampCan", tuple(lamp), (0.09, 0.07, 0.09), "steel_dk")
 ball("DoorLampBulb", tuple(lamp + Vector((0, -0.1, 0))), 0.055, "bulb", 3, 8)
 for k in range(5):
@@ -155,7 +165,7 @@ emb = (Vector(A.P(H, 3.25, 0.0)) + Vector(B.P(-H, 3.25, 0.0))) / 2
 for k in range(5):
     t = 90 + 72 * k
     # Rays of a gold star, laid on chord A (its far tip may cross the vertex: 3 cm proud, never seen).
-    A.obox("Emblem", H - 0.02 + 0.13 * math.cos(math.radians(t)), 3.25 + 0.13 * math.sin(math.radians(t)), 0.03,
+    A.obox("Emblem", H - 0.02 + 0.13 * math.cos(math.radians(t)), 3.7 + 0.13 * math.sin(math.radians(t)), 0.03,  # over the raised hood (Q3)
            0.14, 0.035, 0.012, "gold", tilt=-t)
 
 # Show-time poster case (chord 13) and the boarded ticket window (chord 16).
