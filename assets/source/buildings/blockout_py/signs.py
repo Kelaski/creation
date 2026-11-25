@@ -7,8 +7,21 @@
 # its local +Y, size in its face_size custom property (glTF extras). Meshes named Paint* take the
 # building's sign colour in Godot. Only monument and pole carry collision (-convcol).
 # Run each style with: exec(open(".../signs.py").read()); build_all()  (or one: build("pole")).
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+# (Q2 fix round: through kit.py, which runs lib.py, so the carriers reach the shared city
+# materials -- the posts are real wood now. street_post_import.gd swaps city_* for the .tres.)
+exec(open("~/Documents/creation/assets/source/interior/interior_py/kit.py").read())
 FRONT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))  # a face reading towards -Z
+
+
+def tuft(base, c, h, seed):
+    """Weeds, finer than lib.tuft's (Q2 fix round: its 3 x 8 cm blades read as chunky crystals):
+    seven 1 x 3 cm blades spread round, the foot sunk 4 mm."""
+    rnd = random.Random(seed)
+    for i in range(7):
+        a = i * 51.4 + rnd.uniform(-12, 12)
+        hb = h * rnd.uniform(0.3, 0.55)
+        obox(base, (c[0], c[1] + hb - 0.004, c[2]), (0.005, hb, 0.015), "weeds",
+             yaw=a, roll=rnd.uniform(-22, 22), pivot=(c[0], c[1], c[2]))
 
 
 def ribbon(base, pts, z, w, mkey):
@@ -44,14 +57,19 @@ def mailbox():
     """A chunky rural mailbox on a bent wooden post at the front path; the name on its -X side."""
     # Post: a sunk footing, the lower post plumb, the upper post bent over a few degrees.
     blob("Footing", (0.0, 0.0, 0.0), 0.22, "concrete", 1, squash=0.3)
-    obox("Post", (0.0, 0.32, 0.0), (0.065, 0.32, 0.065), "wood")
-    obox("Post", (0.0, 0.8, 0.0), (0.065, 0.18, 0.065), "wood", roll=-5.0, pitch=3.0, pivot=(0.0, 0.62, 0.0))
+    obox("Post", (0.0, 0.32, 0.0), (0.065, 0.32, 0.065), "city_oak")
+    obox("Post", (0.0, 0.8, 0.0), (0.065, 0.18, 0.065), "city_oak", roll=-5.0, pitch=3.0, pivot=(0.0, 0.62, 0.0))
+    # house number tiles nailed down the post's front, a reflector disc above them
+    for k, c in enumerate(("brass", "brass", "brass")):
+        obox("NumberTile", (0.0, 0.55 - k * 0.09, -0.072), (0.03, 0.038, 0.006), c)
+        obox("NumberInk", (0.0, 0.55 - k * 0.09, -0.0855), (0.012, 0.025, 0.0015), "dark")
+    tube("Reflector", (0.0, 0.7, -0.066), (0.0, 0.7, -0.08), 0.03, "flag", 8)
     obox("PostCrack", (0.068, 0.45, 0.0), (0.004, 0.12, 0.02), "wood_dk")
     # Support plank and two diagonal braces under the box.
     top = 0.98
-    obox("Plank", (0.03, top - 0.03, 0.0), (0.16, 0.03, 0.5), "wood", roll=-5.0, pivot=(0.0, top, 0.0))
+    obox("Plank", (0.03, top - 0.03, 0.0), (0.16, 0.03, 0.5), "city_oak", roll=-5.0, pivot=(0.0, top, 0.0))
     for s in (-1, 1):
-        tube("Brace", (0.0, 0.72, 0.0), (0.04, top - 0.06, s * 0.34), 0.022, "wood_dk", 6)
+        tube("Brace", (0.0, 0.72, 0.0), (0.04, top - 0.06, s * 0.34), 0.022, "city_walnut", 6)
     # The box: a flat-sided body with an arched top, its door at -Z, slightly sagging (roll).
     L, W, HW = 0.5, 0.21, 0.30  # half length (z), half width (x), straight side height
     pts = []
@@ -99,13 +117,13 @@ def yard():
     lean = 5.0  # the post was knocked: everything above ground leans
     pv = (0.0, 0.0, 0.0)
     blob("Dirt", (0.0, 0.0, 0.0), 0.2, "dirt", 4, squash=0.25)
-    obox("Post", (0.0, 0.95, 0.0), (0.05, 0.95, 0.05), "white", roll=-lean, pivot=pv)
-    obox("PostCap", (0.0, 1.93, 0.0), (0.07, 0.03, 0.07), "white", roll=-lean, pivot=pv)
+    obox("Post", (0.0, 0.95, 0.0), (0.05, 0.95, 0.05), "city_paintwood", roll=-lean, pivot=pv)
+    obox("PostCap", (0.0, 1.93, 0.0), (0.07, 0.03, 0.07), "city_paintwood", roll=-lean, pivot=pv)
     obox("PostDirt", (0.0, 0.12, 0.0), (0.062, 0.12, 0.062), "dirt", roll=-lean, pivot=pv)  # 1.2 cm proud (Q2: 2 mm chased the post)
-    obox("PeelPost", (0.051, 1.2, 0.0), (0.003, 0.15, 0.03), "wood", roll=-lean, pivot=pv)
+    obox("PeelPost", (0.051, 1.2, 0.0), (0.003, 0.15, 0.03), "city_oak", roll=-lean, pivot=pv)
     # Crossbar out along +X, its end a little lower (sagging), a brace in the corner.
-    obox("Crossbar", (0.62, 1.8, 0.0), (0.62, 0.035, 0.035), "white", roll=-lean - 2.0, pivot=pv)
-    tube("Brace", tuple(_rot(roll=-lean) @ Vector((0.0, 1.5, 0.0))), tuple(_rot(roll=-lean) @ Vector((0.3, 1.78, 0.0))), 0.018, "white", 6)
+    obox("Crossbar", (0.62, 1.8, 0.0), (0.62, 0.035, 0.035), "city_paintwood", roll=-lean - 2.0, pivot=pv)
+    tube("Brace", tuple(_rot(roll=-lean) @ Vector((0.0, 1.5, 0.0))), tuple(_rot(roll=-lean) @ Vector((0.3, 1.78, 0.0))), 0.018, "city_paintwood", 6)
     end = _rot(roll=-lean - 2.0) @ Vector((1.2, 1.8, 0.0))
     ball("Finial", tuple(end), 0.045, "white")
     # Two hooks: the inner one holds, the outer one has slipped, so the board hangs crooked.
@@ -236,6 +254,19 @@ def pole():
             continue
         y = 4.16 if i % 2 else 3.89
         box("Tile", x - 0.09, x + 0.09, y - 0.11, y + 0.11, -0.06, -0.045, "black", collide=False)
+    # Q2 fix round: the cable conduit up the pole into the cabinet, a handhole, a ballast box
+    # under the cabinet, bolts round the footing, a flyer stapled on.
+    tube("Conduit", (0.0, 0.35, 0.165), (0.0, 4.5, 0.165), 0.025, "steel_dk", 6)
+    for y in (1.0, 2.0, 3.0, 4.0):
+        obox("ConduitStrap", (0.0, y, 0.15), (0.05, 0.015, 0.035), "steel")
+    obox("Handhole", (0.0, 1.1, -0.15), (0.06, 0.1, 0.012), "steel_dk")
+    for y in (1.02, 1.18):
+        obox("HandholeScrew", (0.0, y, -0.165), (0.012, 0.012, 0.004), "steel")
+    obox("Ballast", (0.0, 4.38, 0.15), (0.16, 0.1, 0.08), "steel_dk")
+    for i in range(6):
+        a = 2 * math.pi * (i + 0.5) / 6
+        tube("FootBolt", (0.3 * math.cos(a), 0.34, 0.3 * math.sin(a)), (0.3 * math.cos(a), 0.375, 0.3 * math.sin(a)), 0.018, "steel_dk", 6)
+    obox("Flyer", (0.0, 1.6, -0.152), (0.08, 0.11, 0.003), "paper", roll=4.0)
     tuft("Weeds", (0.3, 0.35, 0.2), 0.3, 14)
     tuft("Weeds", (-0.4, 0.0, -0.3), 0.35, 15)
     face((0.0, 5.275, -0.262), *FRONT, 2.6, 1.25)
@@ -277,6 +308,13 @@ def wall():
     for i in range(6):
         x = -W + 0.15 + i * 0.13
         obox("Moss", (x, H - 0.1 - 0.06 * (i % 3), -D - 0.075), (0.07, 0.12 + 0.05 * (i % 2), 0.01), "moss", roll=8.0 * (i - 3))
+    # Q2 fix round: iron anchor rosettes pinning the panel to the facade, lime stains under the
+    # cornice ends.
+    for (ax, ay) in ((-W + 0.07, H - 0.07), (-W + 0.07, -H + 0.07), (W - 0.07, -H + 0.07)):
+        tube("Anchor", (ax, ay, -D - 0.07), (ax, ay, -D - 0.1), 0.035, "rust", 8)
+        ball("AnchorNut", (ax, ay, -D - 0.105), 0.018, "steel_dk", 2, 6)
+    for x in (-W - 0.1, W + 0.1):
+        box("LimeStain", x - 0.05, x + 0.05, -H - 0.3, H, -0.0095, -0.0065, "dropping", collide=False)
     for x in (-1.4, -0.3, 0.9, 2.3):
         box("Dropping", x - 0.025, x + 0.025, H - 0.5, H - 0.14, -D - 0.075, -D - 0.07, "dropping", collide=False)
         box("Dropping", x - 0.06, x + 0.06, H + 0.2, H + 0.21, -D - 0.2, -D - 0.08, "dropping", collide=False)
@@ -335,6 +373,11 @@ def blade():
     for i in range(5):
         t = i / 4.0
         ball("Bulb", (-0.15, Y1 + 0.12 + 0.55 * t, Z0 - 0.25 + 0.8 * t), 0.05, "dark" if i in (1, 4) else "bulb")
+    # Q2 fix round: the neon transformer in a box on the wall plate, its conduit to the blade.
+    box("Transformer", -0.2, 0.2, -0.45, 0.05, -0.2, -0.06, "steel_dk", collide=False)
+    box("TransformerLid", -0.21, 0.21, 0.05, 0.08, -0.21, -0.06, "steel", collide=False)
+    box("Vent", -0.12, 0.12, -0.3, -0.1, -0.207, -0.2, "black", collide=False)
+    tube("Conduit", (0.0, -0.45, -0.13), (0.0, -0.45, Z1), 0.02, "steel", 6)
     # Grime streaks and wires dangling from the underside.
     for z in (-0.6, -1.1):
         box("Grime", X0 - 0.004, X0, Y0, Y0 + 0.7, z - 0.03, z + 0.03, "dark", collide=False)
@@ -380,6 +423,15 @@ def awning():
             pv = Vector((x0, -0.38, -0.08))
             pts = [tuple(pv + R @ (Vector(p) - pv)) for p in pts]
         _hull(name, pts, key, False)
+    # Q2 fix round: screws along the trim, the valance laced to a bar, two tie ropes back to the
+    # brackets.
+    for i in range(15):
+        x = -W + 0.25 + i * (2 * W - 0.5) / 14
+        for y in (0.585, -0.35):
+            box("Screw", x - 0.012, x + 0.012, y - 0.012, y + 0.012, -0.137, -0.13, "steel", collide=False)
+    tube("ValanceBar", (-W, -0.4, -0.03), (W, -0.4, -0.03), 0.012, "steel_dk", 6)
+    for sx in (-1, 1):
+        tube("TieRope", (sx * (W - 0.4), 0.05, 0.45), (sx * (W - 0.2), 0.5, -0.03), 0.01, "fabric", 5)
     # Peeled patch and a rust stain on the board, a pigeon on the trim's work.
     obox("Peel", (-2.9, 0.35, -0.103), (0.35, 0.12, 0.002), "peel", roll=-6.0)
     obox("Peel", (3.3, -0.15, -0.103), (0.2, 0.1, 0.002), "peel", roll=10.0)
@@ -436,6 +488,12 @@ def roof_letters():
         # the glass on the mouth. dome_depot.tscn's LetterLamps sit 8 cm under it.
         obox("Lamp", (x, 1.63, -0.48), (0.11, 0.1, 0.12), "steel_dk", pitch=-35.0)
         obox("LampGlass", (x, 1.54, -0.417), (0.08, 0.01, 0.08), "bulb", pitch=-35.0)
+    # Q2 fix round: a junction box on the end upright feeding the lamps, guy wires to the roof.
+    box("JunctionBox", -W - 0.12, -W + 0.12, 0.6, 0.85, FZ + 0.04, FZ + 0.16, "steel_dk", collide=False)
+    tube("Conduit", (-W, 0.85, FZ + 0.1), (-W, 1.32, FZ + 0.06), 0.015, "steel", 5)
+    for x in (-W, W):
+        tube("GuyWire", (x, 1.3, FZ), (x * 1.2, 0.0, 1.6), 0.006, "steel", 4)
+        box("GuyAnchor", x * 1.2 - 0.05, x * 1.2 + 0.05, 0.0, 0.03, 1.55, 1.65, "steel_dk", collide=False)
     face((0.0, 0.75, 0.0), *FRONT, 4.1, 1.0)
 
 

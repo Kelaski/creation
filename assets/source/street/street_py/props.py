@@ -28,19 +28,21 @@ COLORS.update({
     "pole_hi": (0.09, 0.11, 0.10), "sig_yellow": (0.92, 0.62, 0.04), "sig_body": (0.04, 0.045, 0.04),
     "leaf_dk": (0.20, 0.38, 0.14), "leaf": (0.30, 0.52, 0.18), "leaf_lt": (0.46, 0.66, 0.24),
     "bark": (0.36, 0.26, 0.18), "bark_dk": (0.24, 0.17, 0.12), "soil": (0.28, 0.20, 0.14),
-    "rock": (0.56, 0.54, 0.50), "rock_dk": (0.42, 0.40, 0.37), "rock_lt": (0.68, 0.66, 0.60),
+    "rock": (0.22, 0.21, 0.19), "rock_dk": (0.12, 0.115, 0.10), "rock_lt": (0.36, 0.34, 0.30),
     "lichen": (0.70, 0.72, 0.40), "water_dk": (0.16, 0.34, 0.36), "algae": (0.30, 0.42, 0.20),
     "coin_c": (0.72, 0.50, 0.24), "news_blue": (0.18, 0.36, 0.66), "news_red": (0.78, 0.18, 0.14),
     "shelter": (0.10, 0.12, 0.13), "shelter_hi": (0.22, 0.25, 0.27), "glass_sh": (0.52, 0.66, 0.68),
     "sign_blue": (0.14, 0.32, 0.62), "board_white": (0.92, 0.90, 0.84), "bb_steel": (0.38, 0.40, 0.40),
-    "fence_bar": (0.10, 0.12, 0.14), "fence_frame": (0.30, 0.34, 0.38), "fence_accent": (0.85, 0.42, 0.08),
+    "fence_bar": (0.018, 0.022, 0.026), "fence_frame": (0.05, 0.06, 0.07), "fence_accent": (0.85, 0.42, 0.08),
     "fence_sign": (0.95, 0.75, 0.10), "flower_r": (0.86, 0.22, 0.24), "flower_y": (0.98, 0.84, 0.26),
     "flower_w": (0.95, 0.93, 0.86), "gum": (0.90, 0.50, 0.66), "graffiti": (0.95, 0.30, 0.65),
     "graffiti2": (0.25, 0.80, 0.95), "can_red": (0.80, 0.14, 0.12), "wrapper": (0.95, 0.78, 0.18),
     "cig": (0.92, 0.90, 0.84), "chain": (0.46, 0.46, 0.44), "water": (0.55, 0.78, 0.82),
 })
-EMIT.update({"lamp_glow": (1.0, 0.84, 0.52), "ad_glow": (0.92, 0.96, 1.0), "flood": (1.0, 0.92, 0.70)})
-EMIT_STRENGTH.update({"lamp_glow": 2.2, "ad_glow": 1.0, "flood": 2.0})
+EMIT.update({"lamp_glow": (1.0, 0.84, 0.52), "ad_glow": (0.92, 0.96, 1.0), "flood": (1.0, 0.92, 0.70),
+             "water_sheen": (0.55, 0.82, 0.95)})
+# water_sheen: falling water catches the sky; lit faintly it never goes dark on a shaded side.
+EMIT_STRENGTH.update({"lamp_glow": 2.2, "ad_glow": 1.0, "flood": 2.0, "water_sheen": 0.45})
 
 # Pieces whose base name starts with one of these go to the soft groups (see the header).
 FOLIAGE = ("Leaf", "Foliage", "Moss", "Bush", "Hedge")
@@ -101,9 +103,26 @@ def bolt(base, c, r=0.012, axis="y", mkey="steel_dk"):
     tube(base, tuple(a - d * 0.004), tuple(a + d * 0.008), r, mkey, 6)
 
 
-def leaves(c, r, seed, n=7, squash=0.75, tones=("leaf_dk", "leaf", "leaf_lt"), spread=1.0):
-    """A clump of foliage: overlapping lumps, darker underneath, lighter on top (TF2 style)."""
+def clump(base, c, r, mkey, seed, squash=0.75):
+    """A rounded leaf lump (Q2 fix round: the 14-point blob read as a few flat facets): a
+    jittered 5 x 9 sphere, squashed, its points pushed in and out a little so the silhouette
+    stays soft and bumpy."""
     rnd = random.Random(seed)
+    pts = []
+    for k in range(6):
+        ph = math.pi * k / 5 - math.pi / 2
+        for i in range(9):
+            t = 2 * math.pi * (i + 0.5 * (k % 2)) / 9
+            rr = r * rnd.uniform(0.86, 1.08)
+            pts.append((c[0] + rr * math.cos(ph) * math.cos(t), c[1] + rr * math.sin(ph) * squash, c[2] + rr * math.cos(ph) * math.sin(t)))
+    return _hull(base, pts, mkey, False)
+
+
+def leaves(c, r, seed, n=7, squash=0.75, tones=("leaf_dk", "leaf", "leaf_lt"), spread=1.0):
+    """A clump of foliage: overlapping rounded lumps, darker underneath, lighter on top (TF2
+    style)."""
+    rnd = random.Random(seed)
+    blob = lambda base, cc, rr, mk, sd, squash=0.75: clump(base, cc, rr, mk, sd, squash)
     blob("Foliage", (c[0], c[1], c[2]), r, tones[0], seed, squash=squash)
     for i in range(n):
         a = rnd.uniform(0, 2 * math.pi)
@@ -125,10 +144,11 @@ def tuft(base, c, h, seed):
     """lib.tuft with the foot sunk 4 mm (not 1 cm) and the lean held to 20 degrees: a prop's
     visual box must start within 2 cm of y 0 (street_props_check)."""
     rnd = random.Random(seed)
-    for i in range(5):
-        a = i * 72 + rnd.uniform(-15, 15)  # spread round: two blades turned alike share a plane
-        hb = h * rnd.uniform(0.35, 0.55)
-        obox(base, (c[0], c[1] + hb - 0.004, c[2]), (0.012, hb, 0.035), "weeds",
+    for i in range(7):
+        a = i * 51.4 + rnd.uniform(-12, 12)  # spread round: two blades turned alike share a plane
+        hb = h * rnd.uniform(0.3, 0.55)
+        # 1 x 3 cm blades (Q2 fix round: 2.4 x 7 cm read as chunky crystals)
+        obox(base, (c[0], c[1] + hb - 0.004, c[2]), (0.005, hb, 0.015), "weeds",
              yaw=a, roll=rnd.uniform(-20, 20), pivot=(c[0], c[1], c[2]))
 
 
@@ -362,15 +382,19 @@ def fountain():
     lathe("Water", [(1.0, 1.64), (1.0, 1.66)], "water_dk", 24)
     lathe("Column", [(0.22, 1.58), (0.16, 1.7), (0.14, 2.1), (0.2, 2.18), (0.2, 2.24)], "stone", 12)
     lathe("Finial", [(0.14, 2.24), (0.13, 2.3), (0.09, 2.38), (0.0, 2.42)], "stone", 12)
-    lathe("Jet", [(0.05, 2.36), (0.03, 2.5)], "water", 8)
+    lathe("Jet", [(0.05, 2.36), (0.03, 2.5)], "water_sheen", 8)
     # spill sheets off the bowl rim at four lips, splashing into the basin
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         x, z = math.cos(a), math.sin(a)
         _hull("Water", [(1.1 * x + dx, 1.66, 1.1 * z + dz) for (dx, dz) in ((-0.12 * z, 0.12 * x), (0.12 * z, -0.12 * x))]
               + [(1.3 * x + dx, 0.5, 1.3 * z + dz) for (dx, dz) in ((-0.15 * z, 0.15 * x), (0.15 * z, -0.15 * x))]
-              + [(1.12 * x, 1.66, 1.12 * z), (1.33 * x, 0.5, 1.33 * z)], "water", False)
-        blob("Splash", (1.3 * x, 0.5, 1.3 * z), 0.16, "water", 40 + i, squash=0.35)
+              + [(1.12 * x, 1.66, 1.12 * z), (1.33 * x, 0.5, 1.33 * z)], "water_sheen", False)
+        # foam streaks down the sheet and a white splash ring where it lands
+        for k in (-1, 0, 1):
+            ox, oz = -0.07 * k * z, 0.07 * k * x
+            tube("WaterStreak", (1.135 * x + ox, 1.62, 1.135 * z + oz), (1.345 * x + ox * 1.2, 0.56, 1.345 * z + oz * 1.2), 0.008, "flower_w", 4)
+        blob("Splash", (1.3 * x, 0.5, 1.3 * z), 0.16, "flower_w", 40 + i, squash=0.35)
     for k in range(6):  # clear of the plinth, evenly round (the visual box stays centred)
         tuft("Weeds", (3.12 * math.cos(k * math.pi / 3), 0.0, 3.12 * math.sin(k * math.pi / 3)), 0.22, 50 + k)
 
@@ -423,7 +447,7 @@ def bus_stop():
         tube("BenchStay", (x, 0.42, -0.62), (x, 0.2, -0.66), 0.018, "steel_dk", 6)
         ob("BenchLeg", (x, 0.205, -0.25), (0.02, 0.205, 0.02), "steel_dk")
     for i in range(4):
-        ob("BenchSlat", (0.0, 0.465, -0.6 + i * 0.11), (1.1, 0.015, 0.045), "steel")
+        ob("BenchSlat", (0.0, 0.465, -0.6 + i * 0.11), (1.1, 0.015, 0.045), "city_oak")  # varnished hardwood slats
     for (x, z) in ((-0.5, -0.4), (0.3, -0.3)):
         ball("Gum", (x, 0.445, z), 0.012, "gum", 2, 6)
     # route sign on the front right post (+Z side), on its old plane, with a timetable below
@@ -432,8 +456,14 @@ def bus_stop():
     ob("RouteNumber", (1.15, 2.0, 0.742), (0.12, 0.12, 0.003), "yellow")
     ob("RouteBar", (1.45, 2.05, 0.742), (0.12, 0.02, 0.003), "white")
     ob("RouteBar", (1.45, 1.95, 0.742), (0.1, 0.02, 0.003), "white")
-    ob("SignClamp", (1.62, 2.12, 0.72), (0.03, 0.02, 0.03), "steel_dk")
-    ob("SignClamp", (1.62, 1.88, 0.72), (0.03, 0.02, 0.03), "steel_dk")
+    # (Q2 fix round: it read as floating) hung from the roof on two drop rods with a top rail, and
+    # clamped to the front post at its end.
+    ob("SignRail", (1.3, 2.235, 0.72), (0.37, 0.015, 0.02), "steel_dk")
+    for x in (1.02, 1.58):
+        tube("SignRod", (x, 2.25, 0.72), (x, 2.47, 0.72), 0.012, "steel_dk", 6)
+        ob("RodPlate", (x, 2.465, 0.72), (0.035, 0.005, 0.035), "steel_dk")
+    ob("SignClamp", (1.64, 2.12, 0.72), (0.04, 0.02, 0.035), "steel_dk")
+    ob("SignClamp", (1.64, 1.88, 0.72), (0.04, 0.02, 0.035), "steel_dk")
     ob("Timetable", (1.3, 1.45, -0.66), (0.22, 0.3, 0.012), "shelter")
     ob("TimetablePaper", (1.3, 1.45, -0.647), (0.19, 0.27, 0.002), "paper")
     for k in range(6):
@@ -478,15 +508,15 @@ def tree():
     ob("StubEnd", (0.45, 2.3, -0.2), (0.05, 0.05, 0.05), "wood", yaw=24, roll=-34)
     tube("Top", (0.0, 3.2, 0.0), (0.0, 4.6, 0.1), 0.08, "bark", 7)
     # crown: one big core, a ring of clumps round it, a top cluster
-    DZ = 0.07  # the crown's clumps fall a little to -Z: shift them so the tree stays centred
-    leaves((0.0, 3.85, DZ), 1.35, 71, n=6, squash=0.85)
+    DX, DZ = 0.06, 0.03  # shift the crown so the tree's visual box stays centred
+    leaves((DX, 3.85, DZ), 1.35, 71, n=6, squash=0.85)
     for i in range(8):
         a = 2 * math.pi * i / 8 + 0.2
         r = 1.15  # overlapping the core: every clump holds on (Q2 grounding)
-        leaves((r * math.cos(a), 3.45 + (i % 3) * 0.2, r * math.sin(a) + DZ), 0.7, 80 + i, n=4, squash=0.8)
+        leaves((r * math.cos(a) + DX, 3.45 + (i % 3) * 0.2, r * math.sin(a) + DZ), 0.7, 80 + i, n=4, squash=0.8)
     for i in range(4):
         a = 2 * math.pi * i / 4 + 0.9
-        leaves((0.6 * math.cos(a), 4.75, 0.6 * math.sin(a) + DZ), 0.55, 90 + i, n=3, squash=0.75)
+        leaves((0.6 * math.cos(a) + DX, 4.75, 0.6 * math.sin(a) + DZ), 0.55, 90 + i, n=3, squash=0.75)
     # mushrooms and fallen leaves at the foot
     for (x, z) in ((0.32, 0.18), (0.36, 0.1)):
         tube("Mushroom", (x, 0.0, z), (x, 0.06, z), 0.012, "cream", 6)
@@ -506,18 +536,22 @@ def rock():
     cx = sum(p[0] for p in gp) / len(gp)
     cz = sum(p[2] for p in gp) / len(gp)
     rnd = random.Random(99)
-    _hull("Rock", [(p[0], max(p[1], 0.0), p[2]) for p in gp], "rock", False)
-    # chipped facets: small hulls just proud of the surface, lighter on the top, darker low
-    for p in gp:
-        if p[1] < 0.15:
-            continue
-        d = Vector((p[0] - cx, 0.0, p[2] - cz))
-        out = Vector((d.x, p[1] * 0.6, d.z)).normalized()
-        c = Vector(p) - out * 0.06
-        pts = [tuple(c + Vector((rnd.uniform(-0.12, 0.12), rnd.uniform(-0.1, 0.1), rnd.uniform(-0.12, 0.12)))) for _ in range(7)]
-        pts = [(q[0], max(q[1], 0.005), q[2]) for q in pts]
-        pts.append(tuple(Vector(p) + out * 0.015))
-        _hull("Facet", pts, "rock_lt" if p[1] > 0.8 else "rock_dk", False)
+    ctr = Vector((cx, sum(p[1] for p in gp) / len(gp), cz))
+    # (Q2 fix round: the hull with small spikes read as one smooth pebble with crystals on it.)
+    # The body, 2 % inside the hull, and over it chunks: each a hull of one corner's nearest
+    # corners and a point inside, pushed 2-4 cm out -- ledges and strata, the tones varying.
+    _hull("Rock", [tuple(ctr + (Vector((p[0], max(p[1], 0.0), p[2])) - ctr) * 0.98) for p in gp], "rock", False)
+    gv = [Vector((p[0], max(p[1], 0.0), p[2])) for p in gp]
+    tones = ("rock", "rock_dk", "rock_lt", "rock")
+    for k in range(10):
+        p = gv[rnd.randrange(len(gv))]
+        near = sorted(gv, key=lambda q: (q - p).length)[:5]
+        mid = sum(near, Vector()) / len(near)
+        inner = mid + (ctr - mid) * 0.35
+        push = 1.0 + rnd.uniform(0.02, 0.04) / max((mid - ctr).length, 0.1)
+        pts = [tuple(ctr + (q - ctr) * push) for q in near] + [tuple(inner)]
+        pts = [(q[0], max(q[1], 0.004), q[2]) for q in pts]
+        _hull("Chunk", pts, "rock_lt" if p.y > 0.9 else tones[k % 4], False)
     ob("Split", (0.1, 0.75, -0.62), (0.006, 0.35, 0.03), "dark", roll=14, yaw=10)
     ob("Split", (0.25, 0.5, -0.6), (0.005, 0.18, 0.025), "dark", roll=-30, yaw=10)
     top = max(p[1] for p in gp)
