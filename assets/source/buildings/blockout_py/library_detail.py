@@ -329,8 +329,12 @@ for (x, z) in ((6.0, -27.2), (9.0, -27.2), (7.5, -25.6), (7.5, -28.8)):
           [(x + 0.08 * math.cos(2 * math.pi * i / 10), 5.65, z + 0.08 * math.sin(2 * math.pi * i / 10)) for i in range(10)], "green_paint", False)
     obox("PendantBulb", (x, 5.43, z), (0.08, 0.03, 0.08), "bulb_dead" if (x, z) != (7.5, -25.6) else "lit")
 for (W, a, y) in ((WF("z", -0.7, 1), -31.5, 2.2), (WF("z", -0.7, 1), -31.5, 6.2), (WF("z", 14.7, -1), -23.5, 6.2), (WF("x", -33.9, 1), 5.6, 2.2), (WF("x", -33.9, 1), 10.4, 6.2)):
+    # (Q1 fix round: the shade was a box hung 2 cm off its plate, the staircase shot's "floating
+    # teal rectangle"; it now sits on a brass arm out of the plate, and tapers like a shade.)
     W.box("SconcePlate", a - 0.08, a + 0.08, y - 0.12, y + 0.12, 0.0, 0.03, "brass")
-    W.box("SconceShade", a - 0.13, a + 0.13, y + 0.02, y + 0.22, 0.05, 0.25, "green_paint")
+    W.box("SconceArm", a - 0.015, a + 0.015, y - 0.02, y + 0.02, 0.03, 0.1, "brass")
+    W.box("SconceShade", a - 0.11, a + 0.11, y + 0.03, y + 0.19, 0.06, 0.22, "green_paint")
+    W.box("SconceRim", a - 0.13, a + 0.13, y + 0.01, y + 0.03, 0.04, 0.24, "brass")
 r = rnd(740)
 for (W, a, y, w, h) in ((WF("x", -33.9, 1), 1.0, 1.9, 0.7, 0.9), (WF("x", -33.9, 1), 11.0, 1.9, 0.7, 0.9), (WF("z", -0.7, 1), -32.6, 5.9, 0.8, 1.0),
                         (WF("x", -20.5, -1), 10.0, 5.9, 0.9, 0.7)):

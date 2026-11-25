@@ -37,7 +37,7 @@ EMIT.update({
     "fridge_light": (0.85, 0.95, 1.0), "register": (0.40, 1.0, 0.40),
 })
 # Per fixture (Q1 fix round, I5): at 3 the screen and marquee burnt out to white and hid their art.
-EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.8, "fridge_light": 1.2, "register": 1.4})
+EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.0, "fridge_light": 1.2, "register": 1.4})
 
 
 def _city_mat(key):
@@ -330,47 +330,35 @@ def arcade_cabinet():
         [(1.56, -0.08), (1.62, -0.26), (1.91, -0.26), (1.91, 0.42), (1.56, 0.42)],
     ]
     for s in (-1, 1):
-        for part in prof:
-            _hull("SidePanel", [(s * x, y, z) for x in (w, w + sw) for (y, z) in part], "city_wood_dark", False)
+        # Foot and screen-box parts painted purple: the side art's ground (the hood stays wood).
+        for (pi, part) in enumerate(prof):
+            _hull("SidePanel", [(s * x, y, z) for x in (w, w + sw) for (y, z) in part], "purple" if pi < 2 else "city_wood_dark", False)
         # T-moulding capping the panel's front edges (black), side art painted on its face.
         xo = s * (w + sw)
         edge = [(0.0, -0.31), (0.7, -0.31), (0.88, -0.42), (0.99, -0.42), (1.04, -0.2), (1.56, -0.08), (1.62, -0.26), (1.91, -0.26), (1.91, 0.42)]
         for (p0, p1) in zip(edge, edge[1:]):
             tube("TMold", (s * (w + sw * 0.5), p0[0], p0[1]), (s * (w + sw * 0.5), p1[0], p1[1]), 0.013, "black", 6)
-        # Side art (Q1 fix round, I5): a painted purple card inset 4 cm in the panel's profile, a
-        # pink stripe down its front edge, a ringed yellow planet, sparkles, and the game's title
-        # on a black band up the screen box. Each layer a 1 mm card 7 mm over the one under it
-        # (the z-fight guard's plane tolerance is 6 mm); no two cards of a layer overlap.
-        x = xo + s * 0.004
+        # Side art (Q1 fix round, I5), painted on the purple plank: a pink stripe down its front
+        # edge, a ringed yellow planet, sparkles, and the game's title in block letters up the
+        # screen box. One layer of 1 mm cards 7 mm off the plank (the z-fight guard's plane
+        # tolerance is 6 mm), none overlapping: rows stand 4 cm apart, so the art keeps within
+        # 1.8 cm of each side and never meets the neighbour's.
+        x = xo + s * 0.007
 
-        def card(base, yz, k, mk):
-            xx = x + s * 0.007 * k
-            _hull(base, [(xx + s * dx, y, z) for (y, z) in yz for dx in (0.0, 0.001)], mk, False)
+        def card(base, yz, mk):
+            _hull(base, [(x + s * dx, y, z) for (y, z) in yz for dx in (0.0, 0.001)], mk, False)
 
-        def shrink(part, d):
-            cy = sum(p[0] for p in part) / len(part)
-            cz = sum(p[1] for p in part) / len(part)
-            out = []
-            for (y, z) in part:
-                vy, vz = cy - y, cz - z
-                ln = math.hypot(vy, vz)
-                out.append((y + vy / ln * d, z + vz / ln * d))
-            return out
-
-        for part in prof[:2]:
-            card("SideArt", shrink(part, 0.04), 0, "purple")
-        card("ArtStripe", [(0.1, -0.25), (0.1, -0.19), (0.66, -0.19), (0.66, -0.25)], 1, "pink")
-        ring = [(0.6 + 0.07 * math.sin(math.radians(a)) + 0.012 * math.cos(math.radians(a)), 0.1 + 0.27 * math.cos(math.radians(a))) for a in range(0, 360, 30)]
-        card("ArtRing", ring, 1, "orange")
+        card("ArtStripe", [(0.1, -0.25), (0.1, -0.19), (0.66, -0.19), (0.66, -0.25)], "pink")
         disc = [(0.6 + 0.15 * math.sin(math.radians(a)), 0.1 + 0.15 * math.cos(math.radians(a))) for a in range(0, 360, 30)]
-        card("ArtPlanet", disc, 2, "yellow")
+        card("ArtPlanet", disc, "yellow")
+        for e in (-1, 1):  # the ring's two ends out past the planet's rim
+            card("ArtRing", [(0.6 + e * 0.012, 0.1 + e * 0.16), (0.6 + e * 0.04, 0.1 + e * 0.16), (0.6 + e * 0.045, 0.1 + e * 0.29), (0.6 + e * 0.03, 0.1 + e * 0.29)], "orange")
         for (sy, sz, r) in ((0.3, -0.1, 0.05), (1.0, 0.25, 0.04), (0.95, -0.12, 0.03)):
-            card("ArtSparkle", [(sy + r, sz), (sy, sz + r * 0.4), (sy - r, sz), (sy, sz - r * 0.4)], 1, "yellow")
-        card("ArtTitleBand", [(1.18, -0.08), (1.18, 0.34), (1.4, 0.34), (1.4, -0.03)], 1, "black")
+            card("ArtSparkle", [(sy + r, sz), (sy, sz + r * 0.4), (sy - r, sz), (sy, sz - r * 0.4)], "yellow")
         for k in range(4):
             z0 = -0.03 + k * 0.09
-            card("ArtLetter", [(1.22, z0), (1.22, z0 + 0.06), (1.36, z0 + 0.06), (1.36, z0)], 2, ["yellow", "pink", "yellow", "pink"][k])
-        ob("Scratch", (x + s * 0.008, 0.3, 0.2), (0.002, 0.004, 0.08), "wood", roll=0, pitch=25)
+            card("ArtLetter", [(1.22, z0), (1.22, z0 + 0.06), (1.36, z0 + 0.06), (1.36, z0)], ["yellow", "pink", "yellow", "pink"][k])
+        ob("Scratch", (x + s * 0.003, 0.3, 0.2), (0.002, 0.004, 0.08), "wood", roll=0, pitch=25)
     # screen: black bezel, the glowing tube behind glass, a crack
     _hull("Bezel", [(x, y, z) for x in (-w + 0.02, w - 0.02) for (y, z) in ((1.06, -0.2), (1.54, -0.08), (1.06, -0.17), (1.54, -0.05))], "black", False)
     _hull("Screen", [(x, y, z) for x in (-0.28, 0.28) for (y, z) in ((1.12, -0.205), (1.49, -0.115))], "screen", False)
@@ -401,9 +389,9 @@ def arcade_cabinet():
     for a in (30, -50, 110):
         on_screen("Crack", 0.08, 0.22, 0.09, 0.003, 0.007, 0.01, "white", roll=a)
     # marquee: lit panel under the hood lip, with title stripes
-    _hull("Marquee", [(x, y, z) for x in (-0.34, 0.34) for (y, z) in ((1.65, -0.245), (1.86, -0.245))], "marquee", False)
+    _hull("Marquee", [(x, y, z) for x in (-0.34, 0.34) for (y, z) in ((1.65, -0.25), (1.86, -0.25))], "marquee", False)
     for k in range(3):
-        ob("MarqueeArt", (-0.18 + k * 0.18, 1.755, -0.252), (0.07, 0.05, 0.003), ["pink", "purple", "red"][k], roll=k * 10 - 10)
+        ob("MarqueeArt", (-0.18 + k * 0.18, 1.755, -0.258), (0.07, 0.05, 0.0005), ["pink", "purple", "red"][k], roll=k * 10 - 10)
     # controls: joystick, buttons, start buttons
     tube("Stick", (-0.15, 0.99, -0.3), (-0.15, 1.09, -0.31), 0.012, "chrome", 6)
     ball("Knob", (-0.15, 1.1, -0.31), 0.035, "red", 3, 8)
