@@ -7,6 +7,13 @@ extends Node
 ## a same-facing mesh face lies within LABEL_EPS of its plane under it (overlap > AREA_MIN).
 ## Triangles are bucketed by a coarse normal and a PLANE_EPS plane offset, then by a CELL m grid
 ## in their plane, so only near neighbours are compared.
+## Spot bands (Q1): the library sign's "z-fighting" was not geometry. Its two sign spots sat 0.6 m
+## below the panel and lit it at 64 degrees off its normal: the clustered renderer culls a spot by
+## a coarse cone, and a surface grazed near the cone's edge is lit in stepped screen-tile bands
+## that crawl as the camera moves. A triangle test cannot see that, so every SpotLight3D's axis is
+## cast against the same triangle soup: the surface it lands on must face it within SPOT_GRAZE
+## (gated on small and the kit). One surface's own coincident faces in different paint (a joined
+## SM_<name>) are compared too.
 ## Small is gated (no hit allowed). Medium and large are listed as INFO only: their CSG greybox
 ## buildings are pre-existing and out of scope (the known-issues allowance there is "any", see the
 ## Task 3Q report).
@@ -24,6 +31,10 @@ const PLANE_EPS: float = 0.005
 const AREA_MIN: float = 0.0001  ## 1 cm^2
 const LABEL_EPS: float = 0.005
 const CELL: float = 2.0
+## Summed RGB difference above which two coincident faces of one surface show as a fight.
+const PAINT_EPS: float = 0.03
+## A spot's axis must land on a surface at most this far off the surface's normal.
+const SPOT_GRAZE: float = 60.0
 const NORMAL_QUANT: float = 4.0
 ## Groups printed per arena (by hit count); the rest are summarised in one line (ZFIGHT_ALL=1 in the
 ## environment prints every group).
@@ -37,6 +48,9 @@ var _c: PackedVector3Array
 var _n: PackedVector3Array
 var _d: PackedFloat32Array
 var _owner: PackedInt32Array
+## Per triangle: its mean vertex colour (white without a colour array). Two triangles of one surface
+## share its material, so they only show a fight where their colours differ (vcol_flat paint).
+var _col: PackedColorArray
 var _owners: Array[String] = []
 var _buckets: Dictionary = {}
 
@@ -92,6 +106,7 @@ func _check_arena(size_name: String, path: String, gated: bool) -> void:
 		print("%s %s: ... and %d more groups (ZFIGHT_ALL=1 lists them all)" % ["HIT" if gated else "INFO", size_name, keys.size() - cap])
 	if gated:
 		_check(groups.is_empty(), "%s: no z-fighting (%d groups, %d triangle pairs)" % [size_name, groups.size(), total])
+		_spots(arena, size_name)
 	else:
 		print("INFO %s: %d z-fight groups, %d triangle pairs (listed, not gated)" % [size_name, groups.size(), total])
 	arena.queue_free()
@@ -105,6 +120,7 @@ func _reset() -> void:
 	_n = PackedVector3Array()
 	_d = PackedFloat32Array()
 	_owner = PackedInt32Array()
+	_col = PackedColorArray()
 	_owners = []
 	_buckets = {}
 
@@ -118,30 +134,41 @@ func _add_mesh(mesh: Mesh, xf: Transform3D, label: String) -> void:
 		var idx: PackedInt32Array = PackedInt32Array()
 		if arrays[Mesh.ARRAY_INDEX] != null:
 			idx = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var cols: PackedColorArray = PackedColorArray()
+		if arrays[Mesh.ARRAY_COLOR] != null:
+			cols = arrays[Mesh.ARRAY_COLOR] as PackedColorArray
 		var oid: int = _owners.size()
 		_owners.append("%s#%d" % [label, s] if mesh.get_surface_count() > 1 else label)
 		var count: int = idx.size() if not idx.is_empty() else verts.size()
 		for t: int in range(0, count - 2, 3):
-			var p0: Vector3 = xf * verts[idx[t] if not idx.is_empty() else t]
-			var p1: Vector3 = xf * verts[idx[t + 1] if not idx.is_empty() else t + 1]
-			var p2: Vector3 = xf * verts[idx[t + 2] if not idx.is_empty() else t + 2]
+			var k0: int = idx[t] if not idx.is_empty() else t
+			var k1: int = idx[t + 1] if not idx.is_empty() else t + 1
+			var k2: int = idx[t + 2] if not idx.is_empty() else t + 2
+			var p0: Vector3 = xf * verts[k0]
+			var p1: Vector3 = xf * verts[k1]
+			var p2: Vector3 = xf * verts[k2]
 			var cr: Vector3 = (p1 - p0).cross(p2 - p0)
 			if cr.length_squared() < 1e-12:
 				continue
-			var nrm: Vector3 = cr.normalized()
-			var i: int = _a.size()
-			_a.append(p0)
-			_b.append(p1)
-			_c.append(p2)
-			_n.append(nrm)
-			_d.append(nrm.dot(p0))
-			_owner.append(oid)
-			var key: Vector4i = _key(nrm, nrm.dot(p0))
-			if not _buckets.has(key):
-				_buckets[key] = PackedInt32Array()
-			var arr: PackedInt32Array = _buckets[key]
-			arr.append(i)
-			_buckets[key] = arr
+			var c: Color = (cols[k0] + cols[k1] + cols[k2]) / 3.0 if not cols.is_empty() else Color.WHITE
+			_add_tri(p0, p1, p2, cr.normalized(), oid, c)
+
+
+func _add_tri(p0: Vector3, p1: Vector3, p2: Vector3, nrm: Vector3, oid: int, c: Color) -> void:
+	var i: int = _a.size()
+	_a.append(p0)
+	_b.append(p1)
+	_c.append(p2)
+	_n.append(nrm)
+	_d.append(nrm.dot(p0))
+	_owner.append(oid)
+	_col.append(c)
+	var key: Vector4i = _key(nrm, nrm.dot(p0))
+	if not _buckets.has(key):
+		_buckets[key] = PackedInt32Array()
+	var arr: PackedInt32Array = _buckets[key]
+	arr.append(i)
+	_buckets[key] = arr
 
 
 func _key(nrm: Vector3, d: float) -> Vector4i:
@@ -184,7 +211,11 @@ func _coplanar(groups: Dictionary) -> void:
 						continue
 					var i: int = all[li]
 					var j: int = all[lj]
-					if _owner[i] == _owner[j]:
+					# One surface (a building's joined SM_<name>: every detail piece of a material in
+					# one mesh) fights with itself where two of its pieces' faces coincide in
+					# different paint (vertex colour); same paint on one material draws the same.
+					# These pairs used to be skipped outright (Q1).
+					if _owner[i] == _owner[j] and not _paint_differs(i, j):
 						continue
 					var pk: int = mini(i, j) * 4194304 + maxi(i, j)
 					if seen.has(pk):
@@ -226,6 +257,49 @@ func _labels(arena: Node, groups: Dictionary) -> void:
 				var area: float = _poly_area(Geometry2D.intersect_polygons(rect, _tri2(t, axis))) / maxf(absf(nrm[axis]), 1e-6)
 				if area > AREA_MIN:
 					_group(groups, String(arena.get_path_to(l)) + " (Label3D)", _owners[_owner[t]], ct, area)
+
+
+## Every visible SpotLight3D's axis, cast against the soup: the first surface it lands on within
+## its range must face it within SPOT_GRAZE.
+func _spots(arena: Node, size_name: String) -> void:
+	var bad: PackedStringArray = []
+	var n: int = 0
+	for node: Node in arena.find_children("*", "SpotLight3D", true, false):
+		var l: SpotLight3D = node as SpotLight3D
+		if not l.is_visible_in_tree():
+			continue
+		n += 1
+		var o: Vector3 = l.global_position
+		var dir: Vector3 = -l.global_basis.z.normalized()
+		var best: float = l.spot_range
+		var hit_n: Vector3 = Vector3.ZERO
+		var box: AABB = AABB(o, Vector3.ZERO).expand(o + dir * l.spot_range).grow(0.01)
+		for t: int in _a.size():
+			var tb: AABB = AABB(_a[t], Vector3.ZERO).expand(_b[t]).expand(_c[t])
+			if not tb.intersects(box):
+				continue
+			var hit: Variant = Geometry3D.ray_intersects_triangle(o, dir, _a[t], _b[t], _c[t])
+			if hit == null:
+				hit = Geometry3D.ray_intersects_triangle(o, dir, _a[t], _c[t], _b[t])
+			if hit != null:
+				var d: float = o.distance_to(hit as Vector3)
+				if d < best:
+					best = d
+					hit_n = _n[t]
+		if hit_n == Vector3.ZERO:
+			continue
+		var ang: float = rad_to_deg(acos(clampf(absf(hit_n.dot(dir)), 0.0, 1.0)))
+		print("INFO %s: spot %s lands %.2f m out at %.0f deg off the surface normal" % [size_name, arena.get_path_to(l), best, ang])
+		if ang > SPOT_GRAZE:
+			bad.append("%s (%.0f deg)" % [arena.get_path_to(l), ang])
+	_check(bad.is_empty(), "%s: every spot (%d) lands within %.0f deg of its surface's normal (grazing: %s)" % [size_name, n, SPOT_GRAZE, ", ".join(bad)])
+
+
+## True when two triangles' paint (vertex colour) differs visibly.
+func _paint_differs(i: int, j: int) -> bool:
+	var a: Color = _col[i]
+	var b: Color = _col[j]
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > PAINT_EPS
 
 
 func _group(groups: Dictionary, a: String, b: String, pos: Vector3, area: float) -> void:
