@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_rejtu"]
 [ext_resource type="PackedScene" uid="uid://6qf7svb50ojk" path="res://assets/models/buildings/dome_depot.glb" id="2_kpc51"]
+[ext_resource type="Script" uid="uid://1fwwa0pjbhml" path="res://props/buildings/flicker_light.gd" id="3_kpc51"]
 
 [node name="dome_depot" type="Node3D" unique_id=1912274936]
 script = ExtResource("1_rejtu")
@@ -13,3 +14,24 @@ text_color = Color(1, 1, 1, 1)
 floors = 0
 
 [node name="Model" parent="." unique_id=2040175118 instance=ExtResource("2_kpc51")]
+
+[node name="Lights" type="Node3D" parent="." unique_id=1097490133]
+
+[node name="LetterLampE" type="OmniLight3D" parent="Lights" unique_id=1777530290]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.969, 7.25, -3.868)
+light_color = Color(1, 0.9019608, 0.7019608, 1)
+light_energy = 1.6
+omni_range = 2.5
+
+[node name="LetterLampW" type="OmniLight3D" parent="Lights" unique_id=1446435369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.337, 7.25, -5.025)
+light_color = Color(1, 0.9019608, 0.7019608, 1)
+light_energy = 1.6
+omni_range = 2.5
+
+[node name="CanopyTube" type="OmniLight3D" parent="Lights" unique_id=2021440076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.972, 2.8, -3.873)
+light_color = Color(0.8509804, 0.9490196, 1, 1)
+light_energy = 1.2
+omni_range = 3.5
+script = ExtResource("3_kpc51")

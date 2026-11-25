@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_07qhr"]
 [ext_resource type="PackedScene" uid="uid://dmnolcsojmtny" path="res://assets/models/buildings/planetarium_dome.glb" id="2_3jf2c"]
+[ext_resource type="Script" uid="uid://1fwwa0pjbhml" path="res://props/buildings/flicker_light.gd" id="3_3jf2c"]
 
 [node name="planetarium_dome" type="Node3D" unique_id=269653771]
 script = ExtResource("1_07qhr")
@@ -13,3 +14,38 @@ text_color = Color(0.9098039, 0.9411765, 1, 1)
 floors = 0
 
 [node name="Model" parent="." unique_id=2133857928 instance=ExtResource("2_3jf2c")]
+
+[node name="Lights" type="Node3D" parent="." unique_id=1061097094]
+
+[node name="DoorLamp" type="OmniLight3D" parent="Lights" unique_id=1979547083]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.42, 2.42, -3.365)
+light_color = Color(1, 0.8509804, 0.627451, 1)
+light_energy = 1.2
+omni_range = 3.0
+script = ExtResource("3_3jf2c")
+
+[node name="DomeUplightW" type="SpotLight3D" parent="Lights" unique_id=2140790089]
+transform = Transform3D(-0.42261833, -0.8516507, -0.3099755, 0, 0.34202015, -0.9396926, 0.90630776, -0.39713132, -0.14454399, -4.151, 6.45, -1.936)
+light_color = Color(1, 0.9411765, 0.8, 1)
+light_energy = 2.0
+spot_range = 6.0
+spot_angle = 38.0
+
+[node name="DomeUplightS" type="SpotLight3D" parent="Lights" unique_id=172310784]
+transform = Transform3D(-0.90630776, -0.39713132, -0.14454399, 0, 0.34202015, -0.9396926, 0.42261833, -0.8516507, -0.3099755, -1.936, 6.45, -4.151)
+light_color = Color(1, 0.9411765, 0.8, 1)
+light_energy = 2.0
+spot_range = 6.0
+spot_angle = 38.0
+
+[node name="ProjectorGlow" type="OmniLight3D" parent="Lights" unique_id=1230447805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.137, 9.15, -1.811)
+light_color = Color(0.54901963, 0.7019608, 1, 1)
+light_energy = 1.5
+omni_range = 3.0
+
+[node name="PoleSignGlow" type="OmniLight3D" parent="Lights" unique_id=306337147]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4, 5.3, -1.2)
+light_color = Color(0.7019608, 0.8, 1, 1)
+light_energy = 1.2
+omni_range = 3.0

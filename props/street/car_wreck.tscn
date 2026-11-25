@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://c3v52tx3ly3h"]
+
+[ext_resource type="PackedScene" uid="uid://d2bx5fbypfp50" path="res://assets/models/street/car_wreck.glb" id="1_wreck"]
+[ext_resource type="Script" uid="uid://c46i0thjgnsia" path="res://props/buildings/blink_light.gd" id="2_yxygn"]
+
+[node name="car_wreck" type="Node3D" unique_id=461312918]
+
+[node name="Model" parent="." unique_id=905353309 instance=ExtResource("1_wreck")]
+
+[node name="HazardFront" type="OmniLight3D" parent="." unique_id=1320068561]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -2.45)
+light_color = Color(1, 0.54901963, 0.101960786, 1)
+light_energy = 1.4
+omni_range = 2.5
+script = ExtResource("2_yxygn")
+
+[node name="HazardRear" type="OmniLight3D" parent="." unique_id=568247655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 2.45)
+light_color = Color(1, 0.54901963, 0.101960786, 1)
+light_energy = 1.4
+omni_range = 2.5
+script = ExtResource("2_yxygn")
