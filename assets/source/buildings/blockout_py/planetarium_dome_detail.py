@@ -144,7 +144,7 @@ for Wd in (A, B):
 for (Wd, a) in ((A, H - 0.85), (B, -H + 0.85)):
     Wd.obox("HoodBracket", a, 2.45, 0.28, 0.025, 0.04, 0.3, "steel_dk", lean=-35)
     Wd.box("HoodBracketPlate", a - 0.06, a + 0.06, 2.1, 2.4, 0.0, 0.02, "steel_dk")
-lamp = Vector(A.P(H, 2.56, 0.3))
+lamp = Vector(A.P(H, 2.59, 0.3))  # its top on the hood's underside (Q1 grounding: 3 cm under it)
 obox("DoorLampCan", tuple(lamp), (0.09, 0.07, 0.09), "steel_dk")
 ball("DoorLampBulb", tuple(lamp + Vector((0, -0.1, 0))), 0.055, "bulb", 3, 8)
 for k in range(5):
@@ -190,7 +190,7 @@ for (k, a, y) in ((3, 0.1, 1.6), (11, -0.2, 2.6), (17, 0.0, 1.2), (19, 0.15, 3.0
     W(k).decal("Crack", a - 0.35, a + 0.35, y - 0.4, y + 0.45, "city_cracks", d=0.008)
 for (k, a, y) in ((12, 0.0, 3.2), (1, 0.1, 2.0)):
     W(k).decal("Peel", a - 0.3, a + 0.3, y - 0.2, y + 0.25, "city_grime", d=0.008)
-ground_litter(A.P(H, 0.0, 1.3), 0.9, 960, n=7)
+ground_litter(A.P(H, 0.0, 1.3), 0.9, 960, n=6)  # (Q1 grounding: the 7th lay 3.2 cm up, on nothing)
 
 # ---------------------------------------------------------------- the dome
 SLIT = 210.0  # the observation slit's meridian (front left, seen from the street to the south-west)
@@ -265,7 +265,7 @@ for (k, seed) in ((2, 985), (7, 986)):
     for p in pts[1:]:
         for s in range(3):
             q, n = on_dome(az0 + r.uniform(-6, 6), r.uniform(1, 22), 0.0)
-            skin("DomeLeaf", q, n, 0.06, 0.04, 0.035, 0.045, r.choice(("leaf", "leaf2")), spin=r.uniform(0, 180), seed=seed * 10 + s)
+            skin("DomeLeaf", q, n, 0.06, 0.04, 0.02, 0.026, r.choice(("leaf", "leaf2")), spin=r.uniform(0, 180), seed=seed * 10 + s)
 # The sapling in the gutter (north side), the uplights on the band (two dead).
 sp = pol(CX, CZ, math.radians(60.0), 4.58, 6.25)
 tube("Sapling", sp, (sp[0] + 0.05, 7.0, sp[2] + 0.04), 0.02, "stem", 5)

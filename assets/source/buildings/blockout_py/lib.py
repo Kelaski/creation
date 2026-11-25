@@ -30,12 +30,22 @@ def start(origin, detail=False):
     S["coll"] = bpy.context.scene.collection
     S["zf_moves"] = {}  # zf_resolve: (piece, direction) -> net push in metres, over the build
     S["zf_hist"] = []
+    # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
+    # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
+    # Dome Depot's and The Round Bun's proud/*.json (Q1).
+    for k in ("proud", "windows", "clutter", "floats"):
+        S.pop(k, None)
     S["zf_pairs"] = {}
 
 
 def mat(key):
     if key in S["mats"]:
         return S["mats"][key]
+    if key in EMIT:
+        # (Q1: both share the S["mats"] cache, so an emissive key first used by a box() came out
+        # flat paint, and every later obox of it too: the lit windows, exit signs and security
+        # lenses never glowed, and their lights stood at no fixture.)
+        return emat(key)
     m = bpy.data.materials.new("bk_" + key)
     m.use_nodes = True
     bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
@@ -306,7 +316,10 @@ def tuft(base, c, h, seed):
     rnd = random.Random(seed)
     for i in range(5):
         a = rnd.uniform(0, 360)
-        obox(base, (c[0], c[1] + h * 0.5, c[2]), (0.015, h * rnd.uniform(0.35, 0.55), 0.04), "weeds",
+        # The blade's foot sits on c, sunk 1 cm (Q1 grounding: the middle used to be at h / 2
+        # whatever the blade's length, so a short blade hung up to 0.15 h off the ground).
+        hb = h * rnd.uniform(0.35, 0.55)
+        obox(base, (c[0], c[1] + hb - 0.01, c[2]), (0.015, hb, 0.04), "weeds",
              yaw=a, roll=rnd.uniform(-25, 25), pivot=(c[0], c[1], c[2]))
 
 

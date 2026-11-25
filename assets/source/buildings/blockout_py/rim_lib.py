@@ -202,7 +202,7 @@ def ground_litter(c, rad, seed, n=6, kinds=("paper", "cardboard", "glass")):
         ang, dist = r.uniform(0, 2 * math.pi), rad * math.sqrt(r.random())
         p = (c[0] + dist * math.cos(ang), c[1], c[2] + dist * math.sin(ang))
         kind = r.choice(kinds)
-        y = 0.008 + 0.004 * k
+        y = 0.008 + 0.004 * k  # (n <= 6 on bare ground: the top piece's bottom 2.8 cm up, inside the 3 cm contact)
         if kind == "glass":
             for g in range(4):
                 obox("Grit", (p[0] + r.uniform(-0.2, 0.2), y + 0.002, p[2] + r.uniform(-0.2, 0.2)), (0.03, 0.002, 0.02),

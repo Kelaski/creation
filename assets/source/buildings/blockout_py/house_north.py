@@ -85,16 +85,21 @@ hull("Scar", [(x, y, 30.01) for (x, y) in ((0.0, 3.2), (0.0, 4.7), (5.8, 4.8), (
 obox("WindowJamb", (5.95, 5.2, 30.06), (0.06, 1.2, 0.06), "boards", roll=3.0)
 obox("WindowJamb", (7.56, 5.0, 30.06), (0.06, 1.0, 0.06), "boards", roll=-6.0)
 obox("WindowHeader", (6.75, 6.45, 30.06), (0.85, 0.07, 0.07), "boards", roll=-4.0)
-for i in range(6):
+for i in range(6):  # each tooth's top in the header (Q1: one hung 8 cm under it)
     x = 6.15 + i * 0.24
-    obox("Glass", (x, 6.3 - 0.04 * (i % 3), 30.02), (0.05, 0.08 + 0.05 * (i % 2), 0.005), "glass", roll=18.0 * (1 if i % 2 else -1))
-# The garage door: crushed, one half folded against the north stub, the other flat in the dirt;
-# its broken header hangs off the north jamb.
-obox("Door", (1.3, 1.05, 33.35), (1.25, 1.0, 0.03), "door", pitch=-18.0, roll=4.0)
+    hy = 0.08 + 0.05 * (i % 2)
+    hb = 6.38 - (x - 6.75) * math.tan(math.radians(4.0))
+    yc = hb - (0.05 * math.sin(math.radians(18.0)) + hy * math.cos(math.radians(18.0))) + 0.015
+    obox("Glass", (x, yc, 30.02), (0.05, hy, 0.005), "glass", roll=18.0 * (1 if i % 2 else -1))
+# The garage door: crushed, both halves flat in the dirt north of the ramp lane, ribs up; its
+# broken header hangs off the north jamb. (Q1: the half leaning on the north stub read as solid
+# with no collision, and with collision its top was a perch that saw SpawnD.)
+obox("Door", (4.3, 0.06, 33.1), (1.0, 0.55, 0.03), "door", yaw=-6.0, pitch=90.0)
 obox("Door", (2.6, 0.06, 32.95), (0.9, 0.04, 0.6), "door", yaw=15.0, roll=3.0)
-for i in range(4):
-    obox("DoorRib", (1.3, 0.35 + i * 0.5, 33.31 - 0.16 * i), (1.2, 0.03, 0.02), "peel", pitch=-18.0, roll=4.0)
-obox("DoorHeader", (0.15, 2.0, 32.4), (0.12, 0.12, 0.95), "boards", pitch=24.0, pivot=(0.15, 2.4, 33.3))
+_R = _rot(-6.0, 90.0, 0.0)
+for s in (-0.4, -0.13, 0.13, 0.4):  # on the door's upturned face, in its own frame
+    obox("DoorRib", tuple(Vector((4.3, 0.06, 33.1)) + _R @ Vector((0.0, s, -0.05))), (0.95, 0.03, 0.02), "peel", yaw=-6.0, pitch=90.0)
+obox("DoorHeader", (0.15, 2.28, 32.4), (0.12, 0.12, 0.95), "boards", pitch=24.0, pivot=(0.15, 2.4, 33.3))  # its end in the jamb's top (Q1)
 # Rubble, bricks and weeds round the foot of the heap and the ramp.
 for i, (x, z, r) in enumerate(((4.9, 33.1, 0.35), (5.6, 33.5, 0.25), (6.9, 33.3, 0.4), (-0.9, 32.7, 0.25),
                                (0.4, 33.0, 0.3), (-1.0, 30.2, 0.2), (3.8, 33.2, 0.22), (7.3, 32.6, 0.3))):
@@ -106,10 +111,10 @@ for i, (x, z) in enumerate(((-0.9, 31.6), (-0.4, 33.3), (2.0, 33.55), (5.0, 33.5
 empty("Stair0", (-1.6, 0.0, 28.7))
 empty("Stair1", (0.9, 0.0, 28.7))
 empty("Stair2", (7.0, 4.0, 28.7))
-# Sign carrier: a mailbox on a post at the front path by the sidewalk, its name plate towards the
-# street (+Z; at 90 it faced the porch: sign_legibility_check), 0.3 m further from the porch so
+# Sign carrier: a mailbox on a post at the front path by the sidewalk, its door (local -Z) to the
+# street at -X (Q1 named bug: at -90 the door faced the porch), 0.3 m further from the porch so
 # the turned box stays outside the footprint.
-empty("Sign", (-2.15, 0.0, 27.3), -90.0)
+empty("Sign", (-2.15, 0.0, 27.3), 90.0)
 # Decay route (building_route_check): sidewalk at the ramp foot -> rubble top -> floor 2.
 empty("Rubble0", (-3.0, 0.15, 31.2))
 empty("Rubble1", (6.6, 4.0, 31.0))

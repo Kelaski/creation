@@ -206,7 +206,7 @@ for i in range(N):
     pa = pol(CX, CZ, 2 * math.pi * i / N, (Wi.plane + 0.09) * k, 7.68)
     pb = pol(CX, CZ, 2 * math.pi * (i + 1) / N, (Wi.plane + 0.09) * k, 7.68)
     tube("NeonRing", pa, pb, 0.018, "dark" if i in DEAD else "neon_pink", 5)
-    Wi.box("NeonBracket", -0.02, 0.02, 7.66, 7.7, 0.04, 0.08, "steel_dk")
+    Wi.box("NeonBracket", -0.02, 0.02, 7.66, 7.7, 0.0, 0.08, "steel_dk")  # from the wall (Q1: it started 4 cm off it)
 # Bulbs under the roof's lip (two per chord; some dark, some gone).
 for i in range(N):
     for s in (-0.5, 0.5):
@@ -265,7 +265,7 @@ for k in range(4):
         a2 = az + s * math.radians(r.uniform(4, 7))
         p, n = surf(PATTY, (CX, 9.3, CZ), (math.cos(a2), 0.0, math.sin(a2)))
         if p is not None:
-            skin("CheeseDrip", p + Vector((0, 0.08, 0)), n, 0.05, r.uniform(0.12, 0.2), 0.03, 0.04, "cheese", spin=90, seed=1240 + k * 2 + s)
+            skin("CheeseDrip", p + Vector((0, 0.08, 0)), n, 0.05, r.uniform(0.12, 0.2), 0.025, 0.035, "cheese", spin=90, seed=1240 + k * 2 + s)
 for k in range(5):  # tomato slices poking out under the bun
     az = math.radians(65 + 72 * k + r.uniform(-8, 8))
     c = pol(CX, CZ, az, 2.38, 9.56)
@@ -282,7 +282,7 @@ for k in range(3):
     az, el = r.uniform(0, 360), r.uniform(20, 60)
     d = (math.cos(math.radians(el)) * math.cos(math.radians(az)), math.sin(math.radians(el)), math.cos(math.radians(el)) * math.sin(math.radians(az)))
     p, n = surf(BUN, TOP, d)
-    skin("Peel", p, n, r.uniform(0.25, 0.4), r.uniform(0.15, 0.3), 0.036, 0.042, "foam", spin=r.uniform(0, 90), jag=0.35, seed=1400 + k)
+    skin("Peel", p, n, r.uniform(0.25, 0.4), r.uniform(0.15, 0.3), 0.004, 0.01, "foam", spin=r.uniform(0, 90), jag=0.35, seed=1400 + k)
 pts = []
 for j in range(7):
     el = 25 + j * 6
@@ -295,7 +295,7 @@ for k in range(9):
     az, el = r.uniform(0, 360), r.uniform(30, 85)
     d = (math.cos(math.radians(el)) * math.cos(math.radians(az)), math.sin(math.radians(el)), math.cos(math.radians(el)) * math.sin(math.radians(az)))
     p, n = surf(BUN, TOP, d)
-    skin("Dropping", p, n, 0.035, 0.05, 0.05, 0.054, "dropping", spin=r.uniform(0, 180), seed=1420 + k)
+    skin("Dropping", p, n, 0.035, 0.05, 0.018, 0.021, "dropping", spin=r.uniform(0, 180), seed=1420 + k)
 apex, _n = surf(BUN, TOP, (0.0, 1.0, 0.0))
 blob("Nest", (apex.x + 0.5, apex.y - 0.12, apex.z - 0.3), 0.22, "wood_dk", 1430, squash=0.35)
 tube("Toothpick", tuple(apex + Vector((0, -0.1, 0))), tuple(apex + Vector((0.08, 1.05, 0.02))), 0.018, "wood", 6)

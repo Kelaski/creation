@@ -227,20 +227,20 @@ spot_angle = 55.0
 script = ExtResource("7_vwjsk")
 
 [node name="LitWindow" type="OmniLight3D" parent="Lights" unique_id=314221823]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 1.7, -10.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 1.7, -10.25)
 light_color = Color(1, 0.7, 0.4, 1)
 light_energy = 0.8
 omni_range = 2.2
 
 [node name="SignUplightL" type="SpotLight3D" parent="Lights" unique_id=1990959573]
-transform = Transform3D(-0.889815, -0.3320984, -0.31295368, 0, 0.6858183, -0.7277728, 0.45632154, -0.6475831, -0.6102514, -2.2, 0.12, -12.5)
+transform = Transform3D(-0.889815, -0.3320984, -0.31295368, 0, 0.6858183, -0.7277728, 0.45632154, -0.6475831, -0.6102514, -2.2, 0.27, -12.5)
 light_color = Color(1, 0.9, 0.7, 1)
 light_energy = 2.0
 spot_range = 3.0
 spot_angle = 35.0
 
 [node name="SignUplightR" type="SpotLight3D" parent="Lights" unique_id=1719272037]
-transform = Transform3D(-0.889815, 0.3320984, 0.31295368, 0, 0.6858183, -0.7277728, -0.45632154, -0.6475831, -0.6102514, -0.6, 0.12, -12.5)
+transform = Transform3D(-0.889815, 0.3320984, 0.31295368, 0, 0.6858183, -0.7277728, -0.45632154, -0.6475831, -0.6102514, -0.6, 0.27, -12.5)
 light_color = Color(1, 0.9, 0.7, 1)
 light_energy = 2.0
 spot_range = 3.0

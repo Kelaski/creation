@@ -315,6 +315,22 @@ def window_open(W, a0, a1, y0, y1, t, seed, frame="frame", sill=True, glass=True
         W.obox("Mullion", a, y1 - fw - 0.22, (m0 + m1) / 2, 0.025, 0.24, 0.03, frame, tilt=r.uniform(-25, 25))
 
 
+def _planks_cross(p, q):
+    """True when two planks' rectangles (a, y, half length, half height, direction) overlap in the
+    wall's plane (separating axis test on their two pairs of edges)."""
+    def corners(c, y, h, hh, u):
+        v = (-u[1], u[0])
+        return [(c + sx * h * u[0] + sy * hh * v[0], y + sx * h * u[1] + sy * hh * v[1]) for sx in (-1, 1) for sy in (-1, 1)]
+    ca, cb = corners(*p), corners(*q)
+    for (_c, _y, _h, _hh, u) in (p, q):
+        for ax in (u, (-u[1], u[0])):
+            pa = [x * ax[0] + y * ax[1] for (x, y) in ca]
+            pb = [x * ax[0] + y * ax[1] for (x, y) in cb]
+            if max(pa) < min(pb) or max(pb) < min(pa):
+                return False
+    return True
+
+
 def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=None, frame="frame", board=True,
                    max_half=None):
     """A boarded window on a solid wall: sill, lintel, a proud frame round a dark (or lit) recess,
@@ -351,13 +367,20 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         # put plank i + 2's back 3 mm off the nail heads on plank i; zf_resolve then pushed nail
         # and plank in turn, each push landing one's far face on the other's plane, and the pair
         # marched 10 cm into the arcade's west wall, dragging the frame and sill with them.)
-        d = 0.0325 if i == 0 else 0.0665 + 0.017 * (i - 1)
         ac = (a0 + a1) / 2 + r.uniform(-0.06, 0.06)
         hh = r.uniform(0.08, 0.11)
-        W.obox("Plank", ac, yc, d + 0.0125, half, hh, 0.0125, "city_boards", tilt=tilt)
         # WF.obox turns by roll (x walls) or pitch (z walls) of tilt * out: follow the plank.
         rad = math.radians(tilt)
         u = (math.cos(rad), math.sin(rad) * (W.out if W.axis == "x" else -W.out))
+        # Every plank is nailed onto what it crosses (Q1 grounding: a plank laid 6.65 cm out over
+        # a bare opening, crossing no plank under it, floated 3 cm off the frame): on the frame at
+        # 3.25 cm when it crosses no earlier plank, else on the proudest one it crosses, its back
+        # 4 mm off that one's front (between the nail heads, which a crossing plank buries).
+        d = 0.0325
+        for (c2, y2, d2, h2, hh2, u2) in laid:
+            if _planks_cross((ac, yc, half, hh, u), (c2, y2, h2, hh2, u2)):
+                d = max(d, d2 + 0.029)
+        W.obox("Plank", ac, yc, d + 0.0125, half, hh, 0.0125, "city_boards", tilt=tilt)
         laid.append((ac, yc, d, half, hh, u))
     # Nail heads, two per plank, except where a prouder plank crossing over buries them: a buried
     # head is never seen, and inside the other plank its faces lie among that plank's.
@@ -431,8 +454,16 @@ def vine(W, a, y0, height, seed, spread=0.9, leaves=3):
             ny = py + r.uniform(0.25, 0.45)
             W.tube("Stem", (pa, py, 0.03), (na, ny, 0.03), 0.016, "stem", sides=5)
             for k in range(leaves):
-                la, ly = na + r.uniform(-0.18, 0.18), ny + r.uniform(-0.2, 0.1)
-                ld, lw, lh = r.uniform(0.04, 0.11), r.uniform(0.05, 0.08), r.uniform(0.04, 0.07)
+                # Each leaf grows on its stem (Q1 grounding: leaves scattered up to 18 cm off the
+                # stem and 11 cm off the wall floated): its middle within its own half size of a
+                # point on the segment, its plane in front of the stem (front 4.6 cm).
+                f = r.uniform(0.15, 1.0)
+                # Depths 9 mm apart leaf to leaf on a segment (random in 4.5..6 cm, two leaves of
+                # one colour crossing at a near equal lean fought in Godot).
+                _ld, lw, lh = r.uniform(0.045, 0.06), r.uniform(0.05, 0.08), r.uniform(0.04, 0.07)
+                ld = 0.045 + 0.009 * (k % 3) + 0.003 * (s % 2)
+                la = pa + (na - pa) * f + r.uniform(-0.6, 0.6) * lw
+                ly = py + (ny - py) * f + r.uniform(-0.6, 0.6) * lh
                 lk, lt, ln = r.choice(("leaf", "leaf2")), r.uniform(0, 90), r.uniform(-30, 30)
                 ln = ln if abs(ln) >= 8.0 else math.copysign(8.0, ln)  # never near flat to a face it crosses
                 W.obox("Leaf", la, ly, ld, lw, lh, 0.005, lk, tilt=lt, lean=ln)
@@ -830,6 +861,7 @@ def finish_detail(name):
         return 0  # leave the pieces unjoined for inspection
     for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and not len(o.data.polygons)]:
         bpy.data.objects.remove(o)
+    S["floats"] = float_report(name)
     # Solid clutter (task CC): one convex body per piece, from its finished vertices.
     S["clutter_cols"] = _clutter_collision()
     for (bn, kind, size, ctr) in S["clutter_cols"]:

@@ -92,8 +92,9 @@ for (W, a0, a1, door, glass) in ((WN, -26.5, -17.0, DOOR_N, GLASS_N), (WE, -26.5
 cornice(WW, -26.5, -17.0, H, T, "city_concrete")
 cornice(WS, -26.5, -17.0, H, T, "city_concrete")
 # The door leaves: the north one hanging off its top hinge, the east one flat on the sidewalk.
-obox("DoorHanging", (-19.5, 1.1, -16.78), (0.72, 1.1, 0.025), "green_paint", yaw=-35, roll=6)
-obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "glass", yaw=-35, roll=6)
+with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
+    obox("DoorHanging", (-19.5, 1.1, -16.78), (0.72, 1.1, 0.025), "green_paint", yaw=-35, roll=6)
+    obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "glass", yaw=-35, roll=6)
 obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
 # Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
 WS.box("Ghost", -25.8, -17.7, 2.6, 3.6, 0.0, 0.008, "ghost")
@@ -161,7 +162,7 @@ while a < -17.2:
         WV.pts("Valance", pts, "awning_green" if k % 2 else "white")
     a += 0.6
     k += 1
-WV.obox("ValanceTorn", -21.9, 2.25, 0.04, 0.28, 0.3, 0.008, "awning_green", tilt=25)
+WV.obox("ValanceTorn", -21.9, 2.3, 0.04, 0.28, 0.3, 0.008, "awning_green", tilt=25)  # its tip over head height (Q1)
 for (x, z) in ((-14.6, -14.6), (-14.6, -20.0), (-14.6, -26.3), (-22.4, -14.6), (-26.3, -14.6)):
     box("PostBase", x - 0.15, x + 0.15, 0.0, 0.12, z - 0.15, z + 0.15, "city_concrete", collide=False)
     box("PostCap", x - 0.13, x + 0.13, 2.5, 2.6, z - 0.13, z + 0.13, "steel_dk", collide=False)
@@ -219,6 +220,8 @@ with clutter("RoofDish", col=("hull", ("Dish", "DishArm"))):  # the dish solid, 
     obox("DishBase", (-18.2, 4.03, -25.6), (0.2, 0.03, 0.2), "steel_dk")
     obox("Dish", (-18.05, 4.85, -25.45), (0.38, 0.38, 0.03), "white", yaw=-45, pitch=35)
     tube("DishArm", (-18.05, 4.85, -25.45), (-17.85, 4.95, -25.25), 0.012, "steel", 4)
+    # The mount from the pole top into the dish's back (Q1 grounding: the dish hung 23 cm off it).
+    tube("DishMount", (-18.2, 4.66, -25.6), (-18.05, 4.85, -25.45), 0.025, "steel", 6)
 
 # ---------------------------------------------------------------- inside: ceiling
 # A drop ceiling: T-bar grid under the slab, tiles missing (dark holes), one hanging down, the
@@ -229,7 +232,9 @@ for x in [IX0 + 0.6 * i for i in range(1, int((IX1 - IX0) / 0.6) + 1)]:
 r = rnd(714)
 for (x0, z0) in ((-22.2, -21.0), (-19.8, -24.6), (-23.4, -18.6), (-18.6, -19.8)):
     box("TileHole", x0 + 0.02, x0 + 0.58, CEIL - 0.004, CEIL - 0.002, z0 + 0.02, z0 + 0.58, "dark", collide=False)
-obox("TileHanging", (-21.9, CEIL - 0.35, -20.7), (0.29, 0.008, 0.29), "store_ceiling", roll=60, pivot=(-21.6, CEIL - 0.03, -20.7))
+# Hanging by its east edge off the T-bar (Q1 grounding: the old centre, 32 cm under the pivot,
+# swung it 17 cm clear of the bar).
+obox("TileHanging", (-21.89, CEIL - 0.02, -20.7), (0.29, 0.008, 0.29), "store_ceiling", roll=60, pivot=(-21.6, CEIL - 0.02, -20.7))
 for (x, z, dead, hang) in ((-21.0, -21.5, False, 0), (-21.0, -24.5, True, 0), (-19.0, -18.8, False, 20), (-25.2, -21.5, True, 0)):
     tube_light((x, CEIL - 0.03, z), 1.2, "z", int(abs(x * z)), dead=dead, hang=hang)
 tube("Wire", (-19.0, CEIL - 0.03, -19.4), (-18.8, 2.9, -19.6), 0.01, "black", 4)

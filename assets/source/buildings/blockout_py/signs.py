@@ -13,7 +13,7 @@ FRONT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))  # a face reading towards -Z
 
 # ------------------------------------------------------------------------------------------------
 def mailbox():
-    """A chunky rural mailbox on a bent wooden post at the front path; the name on its +X side."""
+    """A chunky rural mailbox on a bent wooden post at the front path; the name on its -X side."""
     # Post: a sunk footing, the lower post plumb, the upper post bent over a few degrees.
     blob("Footing", (0.0, 0.0, 0.0), 0.22, "concrete", 1, squash=0.3)
     obox("Post", (0.0, 0.32, 0.0), (0.065, 0.32, 0.065), "wood")
@@ -38,27 +38,28 @@ def mailbox():
     _hull("PaintBody", body, "paint", False)
     # Rust and peeled paint on the body, a dent on the arch.
     obox("Rust", (0.11, top + 0.08, 0.40), (0.105, 0.05, 0.085), "rust", roll=-4.0, pivot=(0.0, top, 0.0))
-    obox("Peel", (-0.214, top + 0.14, -0.25), (0.004, 0.06, 0.12), "peel", roll=-4.0, pivot=(0.0, top, 0.0))
-    obox("Peel", (-0.214, top + 0.08, 0.30), (0.004, 0.04, 0.07), "peel", roll=-4.0, pivot=(0.0, top, 0.0))
+    obox("Peel", (0.214, top + 0.14, -0.25), (0.004, 0.06, 0.12), "peel", roll=-4.0, pivot=(0.0, top, 0.0))
+    obox("Peel", (0.214, top + 0.08, 0.0), (0.004, 0.04, 0.07), "peel", roll=-4.0, pivot=(0.0, top, 0.0))
     ball("Dent", (0.06, top + HW + 0.2, 0.1), 0.05, "rust")
     # The door: hinged at the bottom, hanging open, with a latch tab; the dark inside.
     obox("Inside", (0.0, top + 0.25, -L + 0.01), (W - 0.02, 0.22, 0.01), "dark", roll=-4.0, pivot=(0.0, top, 0.0))
     obox("PaintDoor", (0.0, top + 0.24, -L - 0.02), (W + 0.01, 0.24, 0.012), "paint", pitch=-38.0, pivot=(0.0, top + 0.01, -L - 0.01))
     obox("Latch", (0.0, top + 0.47, -L - 0.04), (0.04, 0.03, 0.012), "steel", pitch=-38.0, pivot=(0.0, top + 0.01, -L - 0.01))
-    # The red flag on the -X side (raised), on a pivot bolt.
-    ball("FlagBolt", (-W - 0.02, top + 0.2, 0.25), 0.025, "steel")
-    obox("FlagArm", (-W - 0.035, top + 0.38, 0.25), (0.012, 0.2, 0.025), "flag", roll=8.0, pivot=(-W - 0.035, top + 0.2, 0.25))
-    obox("Flag", (-W - 0.035, top + 0.56, 0.18), (0.012, 0.07, 0.09), "flag", roll=8.0, pivot=(-W - 0.035, top + 0.2, 0.25))
+    # The red flag on the +X side (raised), on a pivot bolt.
+    ball("FlagBolt", (W + 0.02, top + 0.2, 0.25), 0.025, "steel")
+    obox("FlagArm", (W + 0.035, top + 0.38, 0.25), (0.012, 0.2, 0.025), "flag", roll=-8.0, pivot=(W + 0.035, top + 0.2, 0.25))
+    obox("Flag", (W + 0.035, top + 0.56, 0.18), (0.012, 0.07, 0.09), "flag", roll=-8.0, pivot=(W + 0.035, top + 0.2, 0.25))
     # Weeds round the foot, a newspaper nobody picked up.
     tuft("Weeds", (0.12, 0.0, 0.1), 0.35, 2)
     tuft("Weeds", (-0.15, 0.0, -0.12), 0.28, 3)
     obox("Newspaper", (0.25, 0.03, -0.3), (0.12, 0.03, 0.06), "white", yaw=30.0)
-    # The name: on the +X side of the body, readable from +X, text running towards the street (-Z).
-    fx = W + 0.004
+    # The name: on the -X side of the body, readable from -X (Q1: the door, local -Z, faces the
+    # road now, so the side that faced the street before, house_north's +Z, is local -X).
+    fx = -W - 0.004
     cR = _rot(roll=-4.0)
     c = Vector((fx, top + 0.15, 0.0))
     c = tuple(pv + cR @ (c - pv))
-    gz = tuple(cR @ Vector((-1, 0, 0)))
+    gz = tuple(cR @ Vector((1, 0, 0)))
     gy = tuple(cR @ Vector((0, 1, 0)))
     gx = tuple(Vector(gy).cross(Vector(gz)))
     face(c, gx, gy, gz, 0.9, 0.24)
@@ -192,7 +193,7 @@ def pole():
     for x in (-0.9, -0.2, 0.5, 1.2):
         obox("Dropping", (x + 0.12, 6.17, -0.26), (0.05, 0.005, 0.05), "dropping", pitch=-49.0)
         box("Dropping", x - 0.015, x + 0.015, 5.9, 6.1, -0.285, -0.28, "dropping", collide=False)
-    blob("Nest", (0.12, 6.82, 0.02), 0.18, "wood_dk", 13, squash=0.35)
+    blob("Nest", (0.12, 6.79, 0.02), 0.18, "wood_dk", 13, squash=0.35)  # in the cap (Q1: 3.5 cm over it)
     # The letter board under the cabinet: a frame of rails with blank tiles, one slot empty and its
     # tile dangling by a corner.
     box("BoardBack", -1.2, 1.2, 3.75, 4.3, -0.04, 0.04, "white", collide=False)
@@ -244,6 +245,16 @@ def wall():
     for x in (-1.4, -0.3, 0.9, 2.3):
         box("Dropping", x - 0.025, x + 0.025, H - 0.5, H - 0.14, -D - 0.075, -D - 0.07, "dropping", collide=False)
         box("Dropping", x - 0.06, x + 0.06, H + 0.2, H + 0.21, -D - 0.2, -D - 0.08, "dropping", collide=False)
+    # Two gooseneck lamps off the cornice top, reaching 1.4 m out and aiming back down at the face
+    # (Q1: the building's sign spots stood 0.6 m under the panel on nothing and grazed it at 64 deg,
+    # which the clustered renderer draws as stepped bands). A spot set in each LampGlass, aimed at
+    # (x, -0.1, -D), meets the face at 46 deg.
+    for x in (-1.65, 1.65):
+        box("LampPlate", x - 0.08, x + 0.08, H + 0.2, H + 0.23, -0.35, -0.15, "steel_dk", collide=False)
+        tube("LampArm", (x, H + 0.23, -0.25), (x, H + 0.45, -0.7), 0.025, "steel_dk", 6)
+        tube("LampArm", (x, H + 0.45, -0.7), (x, H + 0.42, -1.3), 0.025, "steel_dk", 6)
+        obox("Lamp", (x, H + 0.36, -1.36), (0.11, 0.1, 0.12), "steel_dk", pitch=-45.0)
+        obox("LampGlass", (x, H + 0.282, -1.282), (0.08, 0.01, 0.08), "bulb", pitch=-45.0)  # on the head's mouth
     face((0.0, 0.0, -D - 0.002), *FRONT, 2 * (W - t) - 0.1, 2 * (H - t) - 0.06)
 
 
@@ -376,8 +387,9 @@ def roof_letters():
     blob("Nest", (W, 1.42, FZ), 0.16, "wood_dk", 16, squash=0.35)
     for x in (-0.8, 0.9):
         box("Dropping", x - 0.04, x + 0.04, 0.25, 0.265, -0.05, -0.01, "dropping", collide=False)
-    # Gooseneck lamps over the top, aimed down at the letters; the end one hangs by its cable.
-    for (x, broken) in ((-1.45, False), (0.0, False), (1.45, False), (W + 0.25, True)):
+    # Gooseneck lamps over the top, aimed down at the letters; the end one hangs by its cable. Each
+    # rises from an upright's top (Q1 grounding: at x +-1.45 they stood between uprights, on nothing).
+    for (x, broken) in ((-3 * W / 4, False), (0.0, False), (3 * W / 4, False), (W + 0.25, True)):
         xf = W if broken else x
         tube("LampArm", (xf, 1.32, FZ), (x, 1.72, FZ - 0.1), 0.025, "steel_dk", 6)
         if broken:
@@ -385,8 +397,10 @@ def roof_letters():
             obox("Lamp", (x + 0.04, 0.85, -0.15), (0.1, 0.12, 0.1), "steel_dk", pitch=70.0)
             continue
         tube("LampArm", (x, 1.72, FZ - 0.1), (x, 1.69, -0.42), 0.025, "steel_dk", 6)
-        obox("Lamp", (x, 1.63, -0.48), (0.11, 0.1, 0.12), "steel_dk", pitch=35.0)
-        obox("LampGlass", (x, 1.54, -0.5), (0.08, 0.01, 0.08), "bulb", pitch=35.0)
+        # Its mouth turned back down at the letters (Q1: pitched +35 it looked out at the street);
+        # the glass on the mouth. dome_depot.tscn's LetterLamps sit 8 cm under it.
+        obox("Lamp", (x, 1.63, -0.48), (0.11, 0.1, 0.12), "steel_dk", pitch=-35.0)
+        obox("LampGlass", (x, 1.54, -0.417), (0.08, 0.01, 0.08), "bulb", pitch=-35.0)
     face((0.0, 0.75, 0.0), *FRONT, 4.1, 1.0)
 
 

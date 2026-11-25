@@ -116,7 +116,8 @@ def glass_door(hinge, yaw, w, h, frame="chrome"):
     obox("DoorPane", P(w / 2, 1.5), (w / 2 - 0.07, h / 2 - 0.25, 0.005), "glass", yaw=yaw)
 
 
-glass_door((27.03, 0.02, -1.02), 70.0, 0.94, 2.5)
+with clutter("GlassDoor", col=("hull", ("DoorFrame",)), separate=False):  # solid (Q1 solid_look)
+    glass_door((27.03, 0.02, -1.02), 70.0, 0.94, 2.5)
 obox("DoorFallen", (28.5, 0.05, 0.1), (0.47, 0.02, 1.2), "chrome", yaw=8)
 obox("DoorFallenPane", (28.5, 0.073, 0.1), (0.38, 0.004, 0.95), "glass", yaw=8)
 # Marquee canopy over the door: a black box ringed with bulbs (a few dead), a sign fascia.
@@ -209,7 +210,8 @@ doorway(WN, BACK[0], BACK[1], 2.4, T, mk="arc_trim")
 # The back step starts 2 cm inside the wall: its back face would lie on the plane of the rim
 # lawn's edge there (z 13), which is a z-fight.
 WN.box("BackStep", BACK[0] - 0.3, BACK[1] + 0.3, 0.0, 0.06, -0.02, 0.6, "city_concrete")
-obox("BackDoor", (32.05, 1.22, 13.61), (0.7, 1.18, 0.025), "steel", yaw=-120)
+with clutter("BackDoor", col=("hull", ("BackDoor",)), separate=False):  # solid (Q1 solid_look)
+    obox("BackDoor", (32.05, 1.22, 13.61), (0.7, 1.18, 0.025), "steel", yaw=-120)
 WN.box("CageLight", 31.5, 31.9, 2.65, 2.9, 0.0, 0.15, "steel_dk")
 WN.box("CageLens", 31.55, 31.85, 2.67, 2.72, 0.15, 0.165, "bulb_dead")
 with clutter("TrashBags", col=("hull", None)):  # solid (task CC)
@@ -251,8 +253,10 @@ for k in range(14):
     else:
         x = x0 if e == "w" else x1
         obox("SkyShard", (x + (0.03 if e == "w" else -0.03), ROOF_Y + 0.2, z0 + u), (0.004, r.uniform(0.04, 0.1), r.uniform(0.05, 0.14)), "glass", pitch=r.uniform(-30, 30))
-obox("SkyBar", (28.0, ROOF_Y - 0.6, z0 + 0.4), (0.03, 0.75, 0.03), "chrome", pitch=35, pivot=(28.0, ROOF_Y + 0.12, z0 + 0.05))
-obox("SkyBar", (x1 - 0.5, ROOF_Y - 0.4, 6.0), (0.03, 0.5, 0.03), "chrome", roll=-40, pivot=(x1 - 0.05, ROOF_Y + 0.12, 6.0))
+# Each bar's top end is its pivot, on the curb's inner face (Q1 grounding: their centres sat 35
+# and 45 cm off the pivots, so the bars swung clear of the curb and hung in the air).
+obox("SkyBar", (28.0, ROOF_Y - 0.6, z0 + 0.02), (0.03, 0.75, 0.03), "chrome", pitch=-35, pivot=(28.0, ROOF_Y + 0.12, z0 + 0.02))
+obox("SkyBar", (x1 - 0.02, ROOF_Y - 0.35, 6.0), (0.03, 0.5, 0.03), "chrome", roll=-40, pivot=(x1 - 0.02, ROOF_Y + 0.12, 6.0))
 for k in range(18):
     x, z = r.uniform(x0 + 0.3, x1 - 0.3), r.uniform(z0 + 0.3, z1 - 0.3)
     if clear_of(SPOTS, x, 0.0, z) and not (RX0 - 0.1 < x < RX1 and z > 5.2):
@@ -299,14 +303,23 @@ while z < VZ1 - 0.3:
     c = Vector(((RX0 + RX1) / 2, y, z)) + nrm * 0.01
     obox("RampStrip", tuple(c), ((RX1 - RX0) / 2 - 0.08, 0.004, 0.035), "yellow", pitch=-math.degrees(ang))
     z += 0.7
+def neon_clips(W, pts):
+    """Stand-off clips holding a neon tube (centre 6 cm out) to the wall (Q1 grounding: the tubes
+    hung 3.5 cm off the wall on nothing)."""
+    for (a, y) in pts:
+        W.box("NeonClip", a - 0.015, a + 0.015, y - 0.015, y + 0.015, 0.0, 0.05, "steel_dk")
+
+
 # Wall neon and signs inside: a pink arrow pointing up the ramp, a PRIZES frame over the counter,
 # a high-score board over the north balcony cabinets, posters round the hall.
 Wwi = WF("z", IX0, 1)
 for (p, q) in (((2.0, 7.05, 0.06), (6.0, 7.05, 0.06)), ((6.0, 7.05, 0.06), (5.65, 7.3, 0.06)), ((6.0, 7.05, 0.06), (5.65, 6.8, 0.06))):
     Wwi.tube("WallNeon", p, q, 0.025, "neon_pink", 6)
+neon_clips(Wwi, [(2.0, 7.05), (4.0, 7.05), (5.82, 7.18), (5.82, 6.92)])
 Wei = WF("z", IX1, -1)
 for (p, q) in (((7.2, 2.7, 0.06), (8.8, 2.7, 0.06)), ((8.8, 2.7, 0.06), (8.8, 3.3, 0.06)), ((8.8, 3.3, 0.06), (7.2, 3.3, 0.06)), ((7.2, 3.3, 0.06), (7.2, 2.7, 0.06))):
     Wei.tube("PrizeNeon", p, q, 0.025, "neon_yellow", 6)
+neon_clips(Wei, [(7.2, 2.7), (8.8, 2.7), (8.8, 3.3), (7.2, 3.3)])
 Wei.box("PrizeBoard", 7.3, 8.7, 2.8, 3.2, 0.0, 0.03, "black")
 for (y, mk) in ((1.3, "plush_g"), (1.75, "pink"), (2.2, "confetti_c")):
     Wei.box("PrizeShelf", 7.1, 8.9, y - 0.03, y, 0.0, 0.22, "city_wood_dark")

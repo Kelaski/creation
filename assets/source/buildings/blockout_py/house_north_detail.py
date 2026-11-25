@@ -144,12 +144,22 @@ for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
 for (W, a0, a1, y0, y1, mk) in ((WW.inner(T), 25.0, 26.4, 1.0, 2.4, "pink"), (WW.inner(T), 28.2, 29.4, 5.0, 6.4, "bed"),
                                 (WS.inner(T), 5.0, 6.4, 5.0, 6.4, "bed")):
     W.box("CurtainRod", a0 - 0.3, a1 + 0.3, y1 + 0.12, y1 + 0.15, 0.06, 0.09, "brass")
+    for a in (a0 - 0.26, a1 + 0.24):  # brackets: the rod is held off the wall (Q1 grounding)
+        W.box("RodBracket", a, a + 0.02, y1 + 0.11, y1 + 0.16, 0.0, 0.065, "brass")
     W.box("Curtain", a0 - 0.28, a0 - 0.02, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
     W.obox("Curtain", a1 + 0.15, (y0 + y1) / 2, 0.085, 0.13, (y1 - y0) / 2 + 0.15, 0.015, mk, tilt=-6)
 doorway(WW, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.0)
-obox("FrontDoor", (0.55, 1.13, 29.72), (0.5, 1.12, 0.025), "door_red", yaw=-75)
-obox("ScreenDoor", (-0.45, 1.1, 28.3), (0.6, 1.08, 0.012), "trim_white", yaw=-65, roll=5)
-obox("ScreenMesh", (-0.45, 1.25, 28.3), (0.48, 0.7, 0.004), "steel_dk", yaw=-65, roll=5)
+# The doors (Q1 named bug: both stood free in front of the opening, held by nothing and with no
+# collision). The front door hangs open inside on its north jamb, square to the wall along the
+# hall's north edge (solid: it has collision); the screen door is swung right round on its south
+# jamb, flat against the facade, hinges to the architrave.
+with clutter("FrontDoor", col=("box", ("FrontDoor",)), separate=False):
+    box("FrontDoor", T, T + 1.0, 0.015, 2.25, 29.4, 29.45, "door_red", collide=False)
+for y in (0.35, 1.85):
+    box("DoorHinge", T - 0.01, T + 0.03, y, y + 0.1, 29.36, 29.47, "brass", collide=False)
+    WW.box("ScreenHinge", 27.84, 27.99, y, y + 0.08, 0.02, 0.056, "steel_dk")  # into the architrave (front 3 cm), 9 mm over the door's
+WW.box("ScreenDoor", 26.66, 27.86, 0.02, 2.18, 0.035, 0.047, "trim_white")
+WW.box("ScreenMesh", 26.78, 27.74, 0.25, 1.95, 0.047, 0.055, "steel_dk")
 WW.box("HouseNo", 29.55, 29.85, 1.7, 1.9, 0.0, 0.015, "brass")
 # Porch: plank deck (5 cm), white posts with capitals, a fallen rail, the lamp, a rocking chair.
 box("PorchDeck", -1.2, 0.0, 0.0, 0.05, 24.5, 29.5, "city_wood", collide=False)
@@ -165,11 +175,12 @@ box("PorchFascia", -1.25, -1.2, 2.55, 2.8, 24.5, 29.5, "trim_white", collide=Fal
 box("PorchGutter", -1.37, -1.25, 2.62, 2.74, 24.45, 29.55, "pipe", collide=False)
 WW.box("PorchLamp", 27.45, 27.75, 1.95, 2.3, 0.0, 0.12, "brass")
 WW.box("PorchLampGlass", 27.5, 27.7, 2.0, 2.22, 0.12, 0.17, "bulb")
-obox("RockerSeat", (-0.6, 0.45, 25.2), (0.25, 0.03, 0.25), "city_wood_dark", yaw=20)
-obox("RockerBack", (-0.4, 0.75, 25.12), (0.03, 0.3, 0.25), "city_wood_dark", yaw=20, roll=-10)
-for dz in (-0.22, 0.22):
-    obox("Rocker", (-0.6, 0.1, 25.2 + dz), (0.32, 0.03, 0.02), "city_wood_dark", yaw=20)
-    obox("RockerLeg", (-0.6, 0.27, 25.2 + dz), (0.02, 0.18, 0.02), "city_wood_dark", yaw=20)
+with clutter("Rocker", col=("hull", None), separate=False):  # solid (Q1 solid_look)
+    obox("RockerSeat", (-0.6, 0.45, 25.2), (0.25, 0.03, 0.25), "city_wood_dark", yaw=20)
+    obox("RockerBack", (-0.4, 0.75, 25.12), (0.03, 0.3, 0.25), "city_wood_dark", yaw=20, roll=-10)
+    for dz in (-0.22, 0.22):
+        obox("Rocker", (-0.6, 0.1, 25.2 + dz), (0.32, 0.03, 0.02), "city_wood_dark", yaw=20)
+        obox("RockerLeg", (-0.6, 0.27, 25.2 + dz), (0.02, 0.18, 0.02), "city_wood_dark", yaw=20)
 # Mail slot, wind chime, dropped boots: the people who lived here.
 obox("Boot", (-0.25, 0.12, 27.6), (0.13, 0.07, 0.05), "city_wood_dark", yaw=15)
 obox("Boot", (-0.3, 0.05, 27.85), (0.13, 0.05, 0.05), "city_wood_dark", yaw=80, roll=90)
@@ -223,7 +234,8 @@ with clutter("Antenna", col=("hull", ("AntennaMast",))):  # the mast only: the r
     tube("AntennaMast", (0.6, RIDGE_Y, 27.0), (0.6, RIDGE_Y + 1.6, 27.0), 0.025, "steel", 6)
     for (y, L) in ((RIDGE_Y + 1.5, 0.9), (RIDGE_Y + 1.25, 0.7), (RIDGE_Y + 1.0, 0.5)):
         obox("AntennaRod", (0.6, y, 27.0), (0.015, 0.015, L), "steel", yaw=12, roll=4)
-    obox("AntennaBent", (0.75, RIDGE_Y + 0.75, 27.3), (0.012, 0.012, 0.4), "steel", yaw=40, pitch=30)
+    # Bent down from the mast at RIDGE_Y + 0.95 (Q1 grounding: it hung 6 cm off the mast).
+    obox("AntennaBent", (0.823, RIDGE_Y + 0.75, 27.265), (0.012, 0.012, 0.4), "steel", yaw=40, pitch=30)
 
 tube("AntennaWire", (0.6, RIDGE_Y + 0.4, 27.0), (0.1, EAVE - 0.3, 24.0), 0.006, "black", 3)
 obox("ChimneyBrickLoose", (4.35, roof_y(28.3) + 0.06, 28.3), (0.11, 0.035, 0.055), "brick", yaw=30, pitch=ang)
@@ -260,8 +272,10 @@ for k in range(8):
 # its sides, bricks and plaster from the house wall lying on it, tar paper hanging off the foot.
 # All of it a few cm proud of the walk surface (visual only; the collision is the Task 3P ramp).
 # The blockout's stand-in slab (a 14 cm grey box over the ramp, its grey shingle bars and torn
-# edge pieces) goes: this layer replaces it, on the ramp's own surface where the feet are.
-for _o in [o for o in bpy.data.objects if o.name.split(".")[0].split("_")[0] in ("Slab", "Shingles", "SlabBroken")]:
+# edge pieces) goes: this layer replaces it, on the ramp's own surface where the feet are. Its
+# rafters go too (Q1 grounding: set under the removed slab, they hung in the air off its north
+# edge); the RafterStubs below are this layer's.
+for _o in [o for o in bpy.data.objects if o.name.split(".")[0].split("_")[0] in ("Slab", "Shingles", "SlabBroken", "Rafter")]:
     bpy.data.objects.remove(_o)
 SL_TH = math.atan2(F2, TOPX - FOOT)
 SL_DEG = math.degrees(SL_TH)
@@ -294,7 +308,7 @@ for (zc, sgn) in ((LANE0 - 0.03, -1), (LANE1 + 0.03, 1)):  # curled shingles han
     for i in range(7):
         x = FOOT + r.uniform(0.3, run - 0.4) * math.cos(SL_TH)
         obox("ShingleCurl", on_slab(x, zc, 0.015), (0.14, 0.006, 0.09), "city_shingle_red", roll=SL_DEG, pitch=sgn * r.uniform(14, 30))
-for (zc, sgn) in ((LANE0 - 0.07, -1), (LANE1 + 0.07, 1)):  # snapped rafters jutting from the slab's sides
+for (zc, sgn) in ((LANE0 - 0.03, -1), (LANE1 + 0.03, 1)):  # snapped rafters jutting from the slab's sides (1 cm in)
     for i in range(3):
         x = FOOT + (0.8 + i * r.uniform(1.4, 1.9)) * math.cos(SL_TH)
         p0 = on_slab(x, zc, -0.06)
@@ -330,35 +344,43 @@ for y in (0.015, 4.0):
                                (WF("x", IZ1, -1), IX0, IX1, [(1.2, 6.4, 0, 9)] + ([(5.9, 7.6, 0, 9)] if y > 1 else []))):
         band(W, a0 + 0.02, a1 - 0.02, y, y + 0.12, 0.02, "city_wood_dark", [(h[0], h[1], -1, 99) for h in holes])
 # Ceiling lights: a dead bowl fitting per room downstairs, bare bulbs upstairs.
-for (x, z) in ((1.75, 25.45), (5.6, 25.45), (4.0, 28.6)):
+# (Q1 grounding: the third hung over the stairwell, under no ceiling; the bulbs hung clear of the
+# collar ties: each one's flex now drops from a tie.)
+for (x, z) in ((1.75, 25.45), (5.6, 25.45), (7.0, 28.85)):
     box("CeilRose", x - 0.08, x + 0.08, 3.66, 3.7, z - 0.08, z + 0.08, "trim_white", collide=False)
     ball("Bowl", (x, 3.55, z), 0.17, "bulb_dead", rings=3, sides=10)
-for (x, z) in ((1.75, 25.45), (5.6, 25.45)):
-    tube("Flex", (x, 7.8, z), (x, 7.0, z), 0.008, "black", 4)
+for (x, z) in ((2.5, 25.45), (5.7, 25.45)):
+    tube("Flex", (x, 7.76, z), (x, 7.0, z), 0.008, "black", 4)
     ball("Bulb", (x, 6.95, z), 0.05, "bulb_dead", rings=3, sides=8)
 for x in (0.9, 2.5, 4.1, 5.7, 7.3):  # collar ties under the roof
     box("Collar", x - 0.05, x + 0.05, 7.75, 7.9, IZ0, IZ1, "city_wood_dark", collide=False)
 # Kitchen: wall cabinets over the counter, a calendar; living: the TV on its stand, a rug,
 # pictures; upstairs: the bed, a peeling wall.
 Wks = WF("x", IZ0, 1)
-Wks.box("WallCab", 0.4, 2.85, 1.55, 2.25, 0.0, 0.34, "city_wood")
-for a in (0.4, 1.0, 1.65, 2.25):
+# Solid at head height over the counter (Q1 solid_look): the carcass has collision. The end
+# door is gone (it floated inside the carcass): its dark inside shows.
+with clutter("WallCab", col=("box", ("WallCab",)), separate=False):
+    Wks.box("WallCab", 0.4, 2.85, 1.55, 2.25, 0.0, 0.34, "city_wood")
+for a in (0.4, 1.0, 1.65):
     Wks.box("CabDoor", a + 0.03, a + 0.57, 1.6, 2.2, 0.34, 0.36, "cream")
-Wks.obox("CabDoorOpen", 2.6, 1.9, 0.6, 0.27, 0.3, 0.012, "cream", tilt=0)
+Wks.box("CabInside", 2.28, 2.82, 1.63, 2.17, 0.34, 0.346, "dark")  # the end door is gone
 WF("z", 3.2, -1).box("Calendar", 24.45, 24.8, 1.3, 1.75, 0.0, 0.008, "paper")
 Wtv = WF("z", 3.5, 1)
-box("TVStand", 3.55, 3.95, 0.015, 0.5, 25.0, 25.9, "city_wood_dark", collide=False)
-box("TV", 3.6, 3.95, 0.5, 0.95, 25.05, 25.85, "tv", collide=False)
-box("TVScreen", 3.95, 3.96, 0.56, 0.9, 25.12, 25.78, "glass_dirty", collide=False)
+# Solid (Q1 solid_look: furniture built here, not from the kit, had no collision): one box each.
+with clutter("TV", col=("box", ("TVStand", "TV")), separate=False):
+    box("TVStand", 3.55, 3.95, 0.015, 0.5, 25.0, 25.9, "city_wood_dark", collide=False)
+    box("TV", 3.6, 3.95, 0.5, 0.95, 25.05, 25.85, "tv", collide=False)
+    box("TVScreen", 3.95, 3.96, 0.56, 0.9, 25.12, 25.78, "glass_dirty", collide=False)
 box("Rug", 4.4, 6.5, 0.015, 0.022, 25.05, 26.3, "rug", collide=False)
 for (W, a, y, mk, tilt) in ((WF("z", 3.5, 1), 24.7, 1.7, "poster2", 0), (WF("x", IZ0, 1), 6.6, 1.8, "poster1", 7),
                             (WF("z", 3.2, -1), 24.8, 5.8, "poster3", -9), (WF("x", IZ0, 1), 0.75, 5.9, "poster2", 4)):
     W.obox("PicFrame", a, y, 0.015, 0.3, 0.24, 0.015, "city_wood_dark", tilt=tilt)
     W.obox("Picture", a, y, 0.032, 0.25, 0.19, 0.003, mk, tilt=tilt)
-box("BedFrame", 3.55, 5.6, 4.0, 4.32, 24.85, 26.3, "city_wood_dark", collide=False)
-box("Mattress", 3.6, 5.55, 4.32, 4.52, 24.9, 26.25, "sheet", collide=False)
-obox("Blanket", (4.85, 4.545, 25.55), (0.75, 0.03, 0.75), "bed", yaw=6)
-box("Pillow", 3.65, 4.05, 4.52, 4.64, 25.05, 26.1, "white", collide=False)
+with clutter("Bed", col=("box", ("BedFrame", "Mattress")), separate=False):
+    box("BedFrame", 3.55, 5.6, 4.0, 4.32, 24.85, 26.3, "city_wood_dark", collide=False)
+    box("Mattress", 3.6, 5.55, 4.32, 4.52, 24.9, 26.25, "sheet", collide=False)
+    obox("Blanket", (4.85, 4.545, 25.55), (0.75, 0.03, 0.75), "bed", yaw=6)
+    box("Pillow", 3.65, 4.05, 4.52, 4.64, 25.05, 26.1, "white", collide=False)
 box("Headboard", 3.5, 3.6, 4.0, 5.1, 24.85, 26.3, "city_wood_dark", collide=False)
 for (W, a0, a1, y0, y1) in ((WF("z", 3.5, 1), 24.3, 24.8, 5.2, 6.4), (WF("x", IZ1, -1), 0.6, 1.2, 4.9, 5.6), (WF("z", IX1, -1), 27.5, 28.5, 1.2, 2.0)):
     W.decal("Peel", a0, a1, y0, y1, "city_cracks")

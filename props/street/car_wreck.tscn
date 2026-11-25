@@ -8,7 +8,7 @@
 [node name="Model" parent="." unique_id=905353309 instance=ExtResource("1_wreck")]
 
 [node name="HazardFront" type="OmniLight3D" parent="." unique_id=1320068561]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -2.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.64, 0.445, -2.3)
 light_color = Color(1, 0.54901963, 0.101960786, 1)
 light_energy = 1.4
 omni_range = 2.5

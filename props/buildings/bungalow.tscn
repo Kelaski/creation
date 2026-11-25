@@ -46,7 +46,7 @@ light_energy = 0.9
 omni_range = 3.0
 
 [node name="LitWindow" type="OmniLight3D" parent="Lights" unique_id=1664716965]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 1.7, 1.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 1.7, 1.7)
 light_color = Color(1, 0.7, 0.4, 1)
 light_energy = 0.8
 omni_range = 2.2

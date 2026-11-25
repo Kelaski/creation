@@ -143,7 +143,8 @@ clock(WS, 0.3, 6.2, d=0.0)
 doorway(WS, *DOOR_S[:2], 2.4, T, mk="frame_green", outer=False, step=1.1)
 # Double doors: one leaf open flat against the wall, the other hanging off its top hinge.
 door_leaf(WS.inner(T), 1.13, 1.93, 2.4, "door_red")
-obox("DoorHanging", (-0.47, 1.15, 0.75), (0.025, 1.15, 0.4), "door_red", yaw=-6, roll=4)
+with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
+    obox("DoorHanging", (-0.47, 1.15, 0.75), (0.025, 1.15, 0.4), "door_red", yaw=-6, roll=4)
 WS.box("Doormat", -0.3, 0.9, 0.06, 0.075, 0.2, 0.75, "cardboard")
 # Flagpole on brackets over the entrance, a torn flag hanging limp.
 WS.tube("Flagpole", (2.2, 4.6, 0.05), (2.2, 6.0, 1.45), 0.03, "steel", sides=6)
@@ -151,9 +152,16 @@ WS.box("FlagBracket", 2.12, 2.28, 4.5, 4.75, 0.0, 0.12, "steel_dk")
 WS.obox("Flag", 2.2, 5.15, 1.3, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
 # Side doors: frames, a step, a leaf flat against the wall; a security light over each.
 doorway(WW, *DOOR_W[:2], 2.4, T, mk="frame_green", step=0.6)
-WW.obox("DoorLeaning", 6.95, 1.18, 0.16, 0.5, 1.15, 0.025, "door_blue", lean=-5)
+with clutter("DoorLeaning", col=("hull", ("DoorLeaning",)), separate=False):  # solid (Q1 solid_look)
+    WW.obox("DoorLeaning", 6.95, 1.18, 0.16, 0.5, 1.15, 0.025, "door_blue", lean=-5)
 WW.box("SecLight", 8.2, 8.6, 2.75, 3.0, 0.0, 0.16, "steel_dk")
 WW.box("SecLens", 8.24, 8.56, 2.77, 2.83, 0.16, 0.175, "sec_light")
+# Uplights on the sidewalk (top y 0.15) in front of the monument sign: school.tscn's SignUplightL
+# / R sit 2 cm over their lenses (Q1 light_source: the spots stood inside the sidewalk's
+# collision with no lamp at all).
+for x in (6.8, 8.4):
+    tube("UplightCan", (x, 0.15, -2.5), (x, 0.24, -2.5), 0.075, "steel_dk", 8)
+    tube("UplightLens", (x, 0.24, -2.5), (x, 0.25, -2.5), 0.06, "sec_light", 8)
 doorway(WN, *DOOR_YARD[:2], 2.4, T, mk="frame_green", step=0.6)
 door_leaf(WN.inner(T), DOOR_YARD[0] - 0.03, DOOR_YARD[0] - 1.03, 2.4, "door_blue")
 doorway(GN, *DOOR_GYM_N[:2], 2.6, T, mk="frame_green", step=0.6)
@@ -281,10 +289,10 @@ for (x, z) in ((18.2, 0.8), (-0.2, 9.2), (9.0, 9.2)):
     box("Drain", x - 0.15, x + 0.15, 12.0, 12.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
 for x in range(4, 18, 2):
     box("Sleeper", x - 0.1, x + 0.1, 12.0, 12.08, 1.0, 1.4, "city_wood_dark", collide=False)
-tube("RoofPipe", (3.6, 12.18, 1.2), (18.0, 12.18, 1.2), 0.07, "pipe", 8)
-tube("RoofPipe", (18.0, 12.18, 1.2), (18.35, 12.18, 1.2), 0.07, "pipe", 8)
-box("SkyCurb", 11.0, 13.0, 12.0, 12.18, 3.0, 5.0, "city_concrete", collide=False)
-box("SkyGlass", 11.08, 12.92, 12.18, 12.2, 3.08, 4.92, "glass_dirty", collide=False)
+tube("RoofPipe", (3.6, 12.15, 1.2), (18.0, 12.15, 1.2), 0.07, "pipe", 8)  # on the sleepers (Q1: 3.5 cm over them)
+tube("RoofPipe", (18.0, 12.15, 1.2), (18.35, 12.15, 1.2), 0.07, "pipe", 8)
+box("SkyCurb", 11.0, 13.0, 12.0, 12.06, 3.0, 5.0, "city_concrete", collide=False)  # 6 cm (Q1, as the library's)
+box("SkyGlass", 11.08, 12.92, 12.06, 12.08, 3.08, 4.92, "glass_dirty", collide=False)
 for (x0, x1, z0, z1) in ((5.0, 7.5, 5.5, 7.0), (14.5, 16.0, 6.5, 8.5), (2.5, 3.6, 8.0, 9.4)):
     box("Puddle", x0, x1, 12.008, 12.01, z0, z1, "city_grime", collide=False)
 obox("Antenna", (8.0, 12.06, 4.5), (1.2, 0.03, 0.03), "steel", yaw=30)
@@ -347,6 +355,13 @@ tube("TankPipe", (TX - 0.3, 10.7, TZ), (TX - 0.3, 8.0, TZ), 0.04, "pipe", 6)
 
 # ---------------------------------------------------------------- interiors: classrooms
 ROOMS = ((3.6, 8.6), (8.9, 13.6), (13.9, 18.7))
+HOLE = (14.6, 17.8, 1.2, 5.6)  # the floor-3 slab's collapsed hole (x0, x1, z0, z1)
+
+
+def _in_hole(x, z, m=0.0):
+    return HOLE[0] - m < x < HOLE[1] + m and HOLE[2] - m < z < HOLE[3] + m
+
+
 for f in range(3):
     y0 = 4.0 * f
     ceil = y0 + 3.7 if f < 2 else 11.7
@@ -384,11 +399,14 @@ for f in range(3):
                 if j == 0:
                     tube_light((15.7, ceil - 0.005, 6.3), 1.0, "x", seed, dead=True, hang=25)
                 continue
-            tube_light((cx, ceil - 0.005, z), 1.4, "x", seed + j, dead=rr.random() < 0.35, hang=rr.choice((0, 0, 0, 18)))
+            dead, hang = rr.random() < 0.35, rr.choice((0, 0, 0, 18))
+            if f == 1 and _in_hole(cx, z):  # (Q1 grounding: two hung under the hole, on no ceiling)
+                continue
+            tube_light((cx, ceil - 0.005, z), 1.4, "x", seed + j, dead=dead, hang=hang)
         # Paper litter on the floor.
         for p in range(5):
             px, pz, yaw = rr.uniform(x0 + 0.5, x1 - 0.5), rr.uniform(0.8, 6.5), rr.uniform(0, 180)
-            if clear_of(SPOTS, px, y0, pz):
+            if clear_of(SPOTS, px, y0, pz) and not (f == 2 and _in_hole(px, pz, 0.25)):  # (Q1: three lay over the hole)
                 obox("Paper", (px, y0 + (0.023 if y0 == 0.0 else 0.008), pz), (0.11, 0.002, 0.15), "paper", yaw=yaw)
         # Classroom doors: frames both sides, the leaf open flat in the room.
         da = {0: (5.5, 6.7), 1: (10.6, 11.8), 2: (15.6, 16.8)}[k]
@@ -405,7 +423,7 @@ for f in range(3):
             obox("DoorFallen", ((da[0] + da[1]) / 2, y0 + 0.04, 6.3), (0.6, 0.025, 1.05), "city_wood", yaw=80)
 
 # ---------------------------------------------------------------- the collapsed floor (3 -> 2)
-HX0, HX1, HZ0, HZ1 = 14.6, 17.8, 1.2, 5.6
+HX0, HX1, HZ0, HZ1 = HOLE
 r = rnd(77)
 edges = [("x", HZ0, HX0, HX1, -1), ("x", HZ1, HX0, HX1, 1), ("z", HX0, HZ0, HZ1, -1), ("z", HX1, HZ0, HZ1, 1)]
 for (ax, e, u0, u1, s) in edges:
@@ -472,8 +490,8 @@ for (W, a) in ((WF("x", 19.7, -1), 12.0), (WF("x", 10.0, 1), 16.6)):
     rim = [(a + 0.23 * math.cos(2 * math.pi * i / 12), 3.05, 1.16 + 0.23 * math.sin(2 * math.pi * i / 12)) for i in range(12)]
     for i in range(12):
         W.tube("Rim", rim[i], rim[(i + 1) % 12], 0.012, "hoop", 4)
-    W.tube("Net", (a - 0.15, 3.03, 1.1), (a + 0.05, 2.7, 1.2), 0.006, "net", 3)
-    W.tube("Net", (a + 0.15, 3.03, 1.2), (a - 0.03, 2.72, 1.15), 0.006, "net", 3)
+    W.tube("Net", rim[7], (a + 0.05, 2.7, 1.2), 0.006, "net", 3)  # tied to the rim (Q1: 7 cm inside it)
+    W.tube("Net", rim[11], (a - 0.03, 2.72, 1.15), 0.006, "net", 3)
 for z in (12.0, 14.5, 17.0):
     box("Beam", 9.3, 18.7, 7.62, 7.69, z - 0.12, z + 0.12, "steel_dk", collide=False)
     box("Beam", 9.3, 18.7, 7.31, 7.62, z - 0.025, z + 0.025, "steel_dk", collide=False)

@@ -1,7 +1,8 @@
 # Street cars (Task 7 redo, ruling R14 detail bar): car_a (red sedan), car_b (blue wagon), car_c
 # (yellow pickup) and car_wreck (the parking lot's wreck: a faded sedan on flat tyres and bricks).
-# The old cars were twelve-face boxes. Each car keeps the old collision exactly: one box
-# x -0.95..0.95, y 0.25..1.25, z -2.2..2.2 (Hull-convcolonly; street_post_import.gd puts it on
+# The old cars were twelve-face boxes. Each car keeps the old collision's footprint: one convex
+# body, the box x -0.95..0.95, y 0.25..1.25, z -2.2..2.2 with the cabin's roof on it (Q1: up to
+# 1.47, where the roof is drawn) (Hull-convcolonly; street_post_import.gd puts it on
 # L_WALL, mask 0, no_wallrun). Godot frame: origin at the base centre, front towards -Z, +Y up.
 # Flat painted colours (lib.py COLORS) merged into vertex colour on one material (vcol_flat) and a
 # few emissives; the pieces are joined into one mesh (one draw call per material) after the z-fight pass, saved as assets/source/street/<name>.blend
@@ -150,6 +151,8 @@ def body(paint, style, rnd_seed, wreck=False):
     # Seats seen through the glass: dark headrests just inside.
     for sx in (-0.38, 0.38):
         slab("Headrest", sx - 0.15, sx + 0.15, 1.0, 1.22, (t0 + t1) / 2 + 0.1, (t0 + t1) / 2 + 0.18, "seat")
+        # On a seat back down to the cabin floor (Q1 grounding: the headrests hung in the cabin).
+        slab("SeatBack", sx - 0.2, sx + 0.2, 0.84, 1.0, (t0 + t1) / 2 + 0.09, (t0 + t1) / 2 + 0.19, "seat")
     # Nose: grille, headlights, indicators, bumper, plate; tail: lights, bumper, plate, exhaust.
     slab("Grille", -0.46, 0.46, 0.46, 0.7, -2.2, -2.15, "trim")
     for k in range(5):
@@ -200,11 +203,22 @@ def build(name):
     paint = {"car_a": "car_red", "car_b": "car_blue", "car_c": "car_yellow", "car_wreck": "wreck_paint"}[name]
     wreck = name == "car_wreck"
     seed = sum(map(ord, name))
-    # The proven collision, unchanged.
+    # The proven collision box (its roof raised to the cabin's below).
     ob = box("Hull", -0.95, 0.95, 0.25, 1.25, -2.2, 2.2, "trim")
     ob.name = "Hull-convcolonly"
     ob.data.materials.clear()
     panes = body(paint, style, seed, wreck)
+    # The box stops at 1.25, under the cabin's roof (1.42..1.47): you stood 22 cm deep in a roof
+    # that reads as solid (Q1 solid_look). The one convex body now takes the roof's top too: the
+    # box's corners plus the Roof piece's vertices (same footprint, no new bodies).
+    roof = [o for o in bpy.data.objects if o.type == "MESH" and o.name.split(".")[0] == "Roof"]
+    pts = [(x, y, z) for x in (-0.95, 0.95) for y in (0.25, 1.25) for z in (-2.2, 2.2)]
+    for o in roof:
+        pts += [(w.x, w.z, -w.y) for w in (o.matrix_world @ v.co for v in o.data.vertices)]
+    bpy.data.objects.remove(ob)
+    ob = hull("Hull", pts, "trim", collide=False)
+    ob.name = "Hull-convcolonly"
+    ob.data.materials.clear()
     bumper(-2.2)
     bumper(2.2, droop=0.22 if wreck else 0.0)
     plate(-2.2, -1)
@@ -227,9 +241,10 @@ def build(name):
                 slab("RailFoot", sx - 0.03, sx + 0.03, 1.44, 1.5, z - 0.04, z + 0.04, "trim")
         for z in (0.35, 1.25):
             tube("RoofBar", (-0.6, 1.53, z), (0.6, 1.53, z), 0.018, "trim", 5)
-        # A suitcase strapped on the rack.
-        slab("Suitcase", -0.3, 0.25, 1.53, 1.75, 0.5, 1.05, "seat")
-        tube("Strap", (-0.35, 1.76, 0.78), (0.3, 1.76, 0.78), 0.012, "rubber", 4)
+        # A suitcase strapped on the rack, resting on the front bar (Q1 grounding: it spanned the
+        # gap between the bars, on nothing).
+        slab("Suitcase", -0.3, 0.25, 1.548, 1.768, 0.3, 0.85, "seat")
+        tube("Strap", (-0.35, 1.778, 0.58), (0.3, 1.778, 0.58), 0.012, "rubber", 4)
     if style == "pickup":
         # The bed: low walls round an open box, a tailgate, a spare tyre and a tarp-wrapped load.
         slab("BedFloor", -0.82, 0.82, 0.84, 0.86, 0.4, 2.12, "trim")

@@ -47,7 +47,7 @@ omni_range = 3.0
 script = ExtResource("8_epq58")
 
 [node name="LitWindow" type="OmniLight3D" parent="Lights" unique_id=94998406]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 5.7, -3.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 5.7, -3.3)
 light_color = Color(1, 0.7, 0.4, 1)
 light_energy = 0.8
 omni_range = 2.2

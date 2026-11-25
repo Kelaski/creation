@@ -209,7 +209,8 @@ def bleachers():
         for k in range(tiers):
             cyl("EndPost", s * 1.99, rise * (k + 1) + 0.03, rise * (k + 1) + 0.3, -1.05 + run * k + 0.1, 0.025, "chrome", 6)
     # litter: foam finger, cups, a programme
-    _hull("FoamFinger", [(-0.5, 0.82, -0.9), (-0.2, 0.82, -0.85), (-0.5, 0.86, -0.75), (-0.2, 0.86, -0.7), (-0.15, 0.84, -0.92), (-0.08, 0.84, -0.92)], "yellow", False)
+    # Lying on the lowest footboard (its top 0.78; the finger hung 4 cm over it: Q1 grounding).
+    _hull("FoamFinger", [(-0.5, 0.78, -0.9), (-0.2, 0.78, -0.85), (-0.5, 0.82, -0.75), (-0.2, 0.82, -0.7), (-0.15, 0.8, -0.92), (-0.08, 0.8, -0.92)], "yellow", False)
     for (x, k) in ((1.2, 1), (-1.4, 0), (0.3, 2)):
         cyl("Cup", x, rise * (k + 1) + 0.04, rise * (k + 1) + 0.18, -1.1 + run * k + 0.12, 0.04, "red", 8)
     ob("Programme", (-0.9, rise * 2 + 0.065, -1.1 + run + 0.4), (0.12, 0.004, 0.16), "paper", yaw=25)
@@ -267,13 +268,19 @@ def school_desk():
     for s in (-1, 1):
         ob("TrayLip", (s * 0.3, 0.63, -0.3), (0.008, 0.03, 0.2), "steel_dk")
     # legs: tubes, splayed
+    # The front legs run up under the top (Q1 grounding: they stopped at the tray, 10 cm short,
+    # and the top floated), a cross bar under the seat joins the chair legs (the seat, 6 cm
+    # inside them, touched nothing).
     for s in (-1, 1):
-        tube("Leg", (s * 0.28, 0.0, -0.48), (s * 0.27, 0.6, -0.42), 0.016, "chrome", 6)
+        tube("Leg", (s * 0.28, 0.0, -0.48), (s * 0.27, 0.684, -0.42), 0.016, "chrome", 6)  # its cap 1 cm under the bracket's top
+        # Under the edge band (its bottom 4 mm under the band's was a z-fight): top on the band.
+        ob("TopBracket", (s * 0.27, 0.687, -0.33), (0.012, 0.007, 0.12), "chrome", pitch=-4)
         tube("Leg", (s * 0.28, 0.0, 0.5), (s * 0.27, 0.42, 0.42), 0.016, "chrome", 6)
         tube("Runner", (s * 0.28, 0.02, -0.48), (s * 0.28, 0.02, 0.5), 0.016, "chrome", 6)
         ball("Glide", (s * 0.28, 0.012, -0.48), 0.02, "rubber", 2, 6)
         ball("Glide", (s * 0.28, 0.012, 0.5), 0.02, "rubber", 2, 6)
     tube("Spine", (0.27, 0.42, 0.42), (0.27, 0.6, -0.15), 0.018, "chrome", 6)
+    tube("SeatBar", (-0.27, 0.41, 0.42), (0.27, 0.41, 0.42), 0.014, "chrome", 6)
     # chair: seat, back on two uprights
     ob("Seat", (0, 0.44, 0.3), (0.21, 0.02, 0.2), "orange", pitch=3)
     ob("SeatLip", (0, 0.425, 0.11), (0.2, 0.015, 0.012), "orange")
@@ -288,7 +295,10 @@ def school_desk():
         ball("Gum", (-0.2 + k * 0.17, 0.69, -0.2 - k * 0.05), 0.014, ["pink", "green", "blue"][k], 2, 6)
     tube("Pencil", (0.05, 0.745, -0.2), (0.22, 0.75, -0.26), 0.006, "yellow", 6)
     ob("Notebook", (-0.12, 0.742, -0.28), (0.1, 0.006, 0.13), "blue", yaw=-12, pitch=-4)
-    ob("NotebookPage", (-0.12, 0.749, -0.28), (0.095, 0.002, 0.125), "paper", yaw=-12, pitch=-4)
+    # The open page lies on the cover, its top 8 mm over the cover's (zf_resolve's chase guard
+    # rejected a 1 mm sheet half inside it).
+    # (Inset 1.5 cm: at 5 mm its edges stood near the cover's edges, which fought on tilted desks.)
+    ob("NotebookPage", (-0.12, 0.752, -0.28), (0.085, 0.004, 0.115), "paper", yaw=-12, pitch=-4)
 
 
 def arcade_cabinet():
@@ -299,26 +309,58 @@ def arcade_cabinet():
     # body pieces (each convex): base, control-panel wedge, screen box, marquee hood
     base = [(x, y, z) for x in (-w, w) for (y, z) in ((0, -0.3), (0, 0.4), (0.82, -0.3), (0.82, 0.4))]
     _hull("Base", base, "city_wood_dark", False)
-    cp = [(x, y, z) for x in (-w, w) for (y, z) in ((0.82, -0.3), (0.82, 0.25), (0.88, -0.4), (0.98, -0.4), (1.04, -0.18), (1.04, 0.25))]
+    # (The panel block runs to the back, z 0.4: at 0.25 it left a slot right through the cabinet
+    # between the base and the screen box, the user's "gap in the body".)
+    cp = [(x, y, z) for x in (-w, w) for (y, z) in ((0.82, -0.3), (0.82, 0.4), (0.88, -0.4), (0.98, -0.4), (1.04, -0.18), (1.04, 0.4))]
     _hull("Panel", cp, "black", False)
     up = [(x, y, z) for x in (-w, w) for (y, z) in ((1.04, -0.18), (1.04, 0.4), (1.56, -0.06), (1.56, 0.4))]
     _hull("Upper", up, "city_wood_dark", False)
     hood = [(x, y, z) for x in (-w, w) for (y, z) in ((1.56, -0.06), (1.56, 0.4), (1.62, -0.24), (1.88, -0.24), (1.9, 0.4), (1.9, -0.2))]
     _hull("Hood", hood, "city_wood_dark", False)
-    # side art: big flat colour shapes on both sides, T-moulding strips
+    # Side panels: one 2 cm plank per side cut to the cabinet's whole profile (Q1: the side was
+    # the body blocks' own faces, stepped where they met, with the side art as loose slabs on
+    # them), in three convex parts: foot to control panel, the screen box, the marquee hood.
+    sw = 0.02
+    prof = [
+        [(0.0, -0.31), (0.7, -0.31), (0.88, -0.42), (0.99, -0.42), (1.04, -0.2), (1.04, 0.42), (0.0, 0.42)],
+        [(1.04, -0.2), (1.56, -0.08), (1.56, 0.42), (1.04, 0.42)],
+        [(1.56, -0.08), (1.62, -0.26), (1.91, -0.26), (1.91, 0.42), (1.56, 0.42)],
+    ]
     for s in (-1, 1):
-        x = s * (w + 0.004)
+        for part in prof:
+            _hull("SidePanel", [(s * x, y, z) for x in (w, w + sw) for (y, z) in part], "city_wood_dark", False)
+        # T-moulding capping the panel's front edges (black), side art painted on its face.
+        xo = s * (w + sw)
+        edge = [(0.0, -0.31), (0.7, -0.31), (0.88, -0.42), (0.99, -0.42), (1.04, -0.2), (1.56, -0.08), (1.62, -0.26), (1.91, -0.26), (1.91, 0.42)]
+        for (p0, p1) in zip(edge, edge[1:]):
+            tube("TMold", (s * (w + sw * 0.5), p0[0], p0[1]), (s * (w + sw * 0.5), p1[0], p1[1]), 0.013, "black", 6)
+        x = xo + s * 0.004
         _hull("SideArt", [(x, 0.1, 0.35), (x, 0.1, -0.25), (x, 0.7, -0.25), (x, 1.4, 0.35), (x + s * 0.003, 0.4, 0.1)], "purple", False)
         _hull("SideArt2", [(x + s * 0.003, 0.45, 0.35), (x + s * 0.003, 1.1, -0.1), (x + s * 0.003, 1.5, 0.0), (x + s * 0.003, 1.5, 0.35), (x + s * 0.006, 1.0, 0.2)], "pink", False)
         ball("Star", (x + s * 0.005, 1.25, 0.18), 0.06, "yellow", 2, 5)
         ob("Scratch", (x + s * 0.007, 0.55, 0.0), (0.002, 0.004, 0.12), "wood", roll=0, pitch=25)
-        ob("TMold", (s * (w + 0.006), 0.41, -0.3), (0.012, 0.41, 0.012), "black")
-        ob("TMoldTop", (s * (w + 0.006), 1.9, 0.08), (0.012, 0.012, 0.3), "black")
     # screen: black bezel, the glowing tube behind glass, a crack
     _hull("Bezel", [(x, y, z) for x in (-w + 0.02, w - 0.02) for (y, z) in ((1.06, -0.2), (1.54, -0.08), (1.06, -0.17), (1.54, -0.05))], "black", False)
     _hull("Screen", [(x, y, z) for x in (-0.28, 0.28) for (y, z) in ((1.12, -0.205), (1.49, -0.115))], "screen", False)
+    # Stickers and cracks lie on the screen's own sloped plane (Q1: built with pitch -14 they
+    # tipped the other way and stood through the glass at 28 degrees, the "rotated image").
+    s0, s1 = Vector((0.0, 1.12, -0.205)), Vector((0.0, 1.49, -0.115))
+    st = (s1 - s0).normalized()
+    sn = Vector((0.0, st.z, -st.y))  # out of the glass (towards -Z, a little up)
+
+    def on_screen(base, cx, ct, hx, ht, d0, d1, mk, roll=0.0):
+        c = s0 + st * ct
+        ca, sa = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+        pts = []
+        for (px, pt) in ((-hx, -ht), (hx, -ht), (hx, ht), (-hx, ht)):
+            rx, rt = px * ca - pt * sa, px * sa + pt * ca
+            for d in (d0, d1):
+                q = c + st * rt + sn * d
+                pts.append((cx + rx, q.y, q.z))
+        return _hull(base, pts, mk, False)
+
     for a in (30, -50, 110):
-        ob("Crack", (0.08, 1.33, -0.17), (0.09, 0.003, 0.003), "white", roll=a, pitch=-14)
+        on_screen("Crack", 0.08, 0.22, 0.09, 0.003, 0.007, 0.01, "white", roll=a)
     # marquee: lit panel under the hood lip, with title stripes
     _hull("Marquee", [(x, y, z) for x in (-0.34, 0.34) for (y, z) in ((1.65, -0.245), (1.86, -0.245))], "marquee", False)
     for k in range(3):
@@ -340,7 +382,7 @@ def arcade_cabinet():
     ob("Kick", (0, 0.1, -0.304), (0.36, 0.1, 0.005), "black")
     ball("KickDent", (0.15, 0.12, -0.3), 0.06, "wood_dk")
     ob("Sticker", (-0.2, 0.75, -0.306), (0.06, 0.04, 0.002), "yellow", roll=-12)
-    ob("OutOfOrder", (0.0, 1.3, -0.215), (0.12, 0.05, 0.002), "paper", roll=6, pitch=-14)
+    on_screen("OutOfOrder", 0.0, 0.18, 0.12, 0.05, 0.017, 0.02, "paper", roll=6)
     for s in (-1, 1):
         cyl("Leveler", s * 0.33, 0.0, 0.02, -0.26, 0.025, "rubber", 6)
     ob("Vent", (0, 0.25, 0.405), (0.2, 0.06, 0.004), "black")
@@ -805,8 +847,111 @@ def _box_uvs(o):
     bm.free()
 
 
+def float_report(label="", ground=0.03, gap=0.03):
+    """Q1 grounding, at build time: every visible piece must touch (within `gap`) a piece that is
+    held up -- by the ground (its bottom within `ground` of y 0, the check's 3 cm contact) or a collision body
+    (-convcolonly / -convcol) -- the same support graph as tests/headless/prop_audit_check.gd.
+    Prints the floating pieces by name (with where they are) and returns their names; the
+    generators are fixed until it is empty."""
+    from mathutils.bvhtree import BVHTree
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.polygons)]
+    verts, polys, owner = [], [], []
+    per = {}
+    for k, o in enumerate(objs):
+        mw = o.matrix_world
+        base = len(verts)
+        vs = [mw @ v.co for v in o.data.vertices]
+        verts.extend(vs)
+        per[k] = vs
+        for p in o.data.polygons:
+            polys.append([base + i for i in p.vertices])
+            owner.append(k)
+    tree = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+    adj = {k: set() for k in range(len(objs))}
+    for (a, b) in tree.overlap(tree):
+        ka, kb = owner[a], owner[b]
+        if ka != kb:
+            adj[ka].add(kb)
+            adj[kb].add(ka)
+    for k, vs in per.items():
+        for co in vs:
+            for (_loc, _n, fi, _d) in tree.find_nearest_range(co, gap):
+                j = owner[fi]
+                if j != k:
+                    adj[k].add(j)
+                    adj[j].add(k)
+    held = set()
+    queue = []
+    oy = S["O"][1] if "O" in S else 0.0
+    for k, o in enumerate(objs):
+        low = min(v.z for v in per[k]) + oy
+        if o.name.endswith("colonly") or o.name.endswith("-convcol") or low <= ground:
+            held.add(k)
+            queue.append(k)
+
+    def spread():
+        while queue:
+            k = queue.pop()
+            for j in adj[k]:
+                if j not in held:
+                    held.add(j)
+                    queue.append(j)
+
+    spread()
+    # Vertices alone miss two flat pieces lying face on face whose corners all clear the other
+    # (a plank nailed across the middle of another), or a long piece lying along others (a pipe
+    # on sleepers): the pieces still floating are sampled along their edges (every 5 cm) and over
+    # their faces (a grid of up to 8 x 8), and the graph spread again.
+    for k, o in enumerate(objs):
+        if k in held:
+            continue
+        mw = o.matrix_world
+        for e in o.data.edges:
+            a, b = mw @ o.data.vertices[e.vertices[0]].co, mw @ o.data.vertices[e.vertices[1]].co
+            n = min(400, int((b - a).length / 0.05) + 1)
+            for i in range(1, n):
+                for (_loc, _n, fi, _d) in tree.find_nearest_range(a + (b - a) * (i / n), gap):
+                    m = owner[fi]
+                    if m != k:
+                        adj[k].add(m)
+                        adj[m].add(k)
+        for p in o.data.polygons:
+            vs = [mw @ o.data.vertices[i].co for i in p.vertices]
+            for t in range(1, len(vs) - 1):
+                a, b, c = vs[0], vs[t], vs[t + 1]
+                n = min(8, max(1, int(max((b - a).length, (c - a).length) / 0.08) + 1))
+                for i in range(n + 1):
+                    for j in range(n + 1 - i):
+                        co = a + (b - a) * (i / n) + (c - a) * (j / n)
+                        for (_loc, _n, fi, _d) in tree.find_nearest_range(co, gap):
+                            m = owner[fi]
+                            if m != k:
+                                adj[k].add(m)
+                                adj[m].add(k)
+    for k in list(held):
+        queue.append(k)
+    spread()
+    out = []
+    for k, o in enumerate(objs):
+        if k in held:
+            continue
+        c = sum(per[k], Vector()) / len(per[k])
+        ox, oy2, oz = S["O"] if "O" in S else (0.0, 0.0, 0.0)
+        out.append(o.name)
+        best, near = 9.9, "-"
+        for co in per[k]:
+            for (_loc, _n, fi, dd) in tree.find_nearest_range(co, 0.5):
+                j = owner[fi]
+                if j in held and dd < best:
+                    best, near = dd, objs[j].name
+        print("FLOAT %s %s at (%.2f, %.2f, %.2f) size %.2f x %.2f x %.2f, %.3f m from %s" % (label, o.name, c.x + ox, c.z + oy2, -c.y + oz, o.dimensions.x, o.dimensions.z, o.dimensions.y, best, near))
+    print("FLOATS %s: %d of %d pieces" % (label, len(out), len(objs)))
+    return out
+
+
 def finish_interior(name):
     pushed = zf_clean()
+    float_report(name)
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])

@@ -85,6 +85,42 @@ for (x0, x1, z0, z1) in ((AX0, AX1, AZ0 - 0.04, AZ0), (AX0, AX1, AZ1, AZ1 + 0.04
 # The ramp wedge (x 8.5..9.7, z -30.2 -> -24.2 rising 0 -> 4) is a huge stack lying on its back:
 # end boards on its two long sides, shelf edges and spilled books along them, a heap at the foot.
 r = rnd(501)
+_pile = []  # every spilt book laid so far
+
+
+def _lay_book(x, z, mk, yaw=0.0, roll=0.0, pitch=0.0, floor=0.015):
+    """A spilled book lying on the floor or on the books under it (Q1 grounding: the heap's books
+    were set at random heights up to 23 cm, and the ones along the case's sides hung beside the
+    ramp at its slope's height)."""
+    from mathutils.bvhtree import BVHTree
+    R = _rot(yaw, pitch, roll)
+    he = sum(abs(R[1][k]) * hk for k, hk in enumerate((0.11, 0.025, 0.08)))
+    o = obox("SpiltBook", (x, floor + he + 0.6, z), (0.11, 0.025, 0.08), mk, yaw=yaw, roll=roll, pitch=pitch)
+    # Dropped straight down onto the floor or the books already lying there: each vertex's fall
+    # to whatever is under it (Blender z is Godot y), the book lowered by the shortest one and
+    # sunk 3 mm, so one corner or face at least rests on what holds it.
+    vs, ps = [], []
+    for b in _pile:
+        k = len(vs)
+        vs.extend(b.matrix_world @ v.co for v in b.data.vertices)
+        ps.extend([k + i for i in p.vertices] for p in b.data.polygons)
+    tree = BVHTree.FromPolygons(vs, ps) if ps else None
+    oz = S["O"][1] if "O" in S else 0.0
+    drop = 9.9
+    for v in o.data.vertices:
+        w = o.matrix_world @ v.co
+        fall = w.z - (floor - oz)
+        if tree is not None:
+            hit = tree.ray_cast(w, Vector((0.0, 0.0, -1.0)))
+            if hit[0] is not None:
+                fall = min(fall, hit[3])
+        drop = min(drop, fall)
+    for v in o.data.vertices:  # (the hull's points are in world space; its matrix is identity)
+        v.co.z -= drop + 0.003
+    o.data.update()
+    _pile.append(o)
+
+
 L = math.hypot(AZ1 - AZ0, 4.0)
 ang = math.degrees(math.atan2(4.0, AZ1 - AZ0))
 for (x0, x1) in ((8.44, 8.5), (9.7, 9.76)):
@@ -97,14 +133,14 @@ for k in range(1, 8):
     if r.random() < 0.8:
         for b in range(r.randint(2, 4)):
             side = r.choice((8.3, 9.9))
-            obox("SpiltBook", (side + r.uniform(-0.08, 0.08), max(0.04, yc - 0.3 + r.uniform(-0.1, 0.1)), zc + r.uniform(-0.3, 0.3)),
-                 (0.11, 0.025, 0.08), r.choice(("book_r", "book_b", "book_g", "book_y", "book_br")), yaw=r.uniform(0, 180), roll=r.uniform(-40, 40))
+            bx, _yy, bz = side + r.uniform(-0.08, 0.08), r.uniform(-0.1, 0.1), zc + r.uniform(-0.3, 0.3)
+            _lay_book(bx, bz, r.choice(("book_r", "book_b", "book_g", "book_y", "book_br")), yaw=r.uniform(0, 180), roll=r.uniform(-40, 40))
 box("CaseTop", 8.44, 9.76, 0.0, 0.55, AZ0 - 0.08, AZ0, "city_wood_dark", collide=False)
 for b in range(28):  # books heaped at the foot, below shin height
     p = (r.uniform(7.9, 10.3), 0.0, r.uniform(AZ0 - 1.3, AZ0 - 0.15))
-    h = r.uniform(0.02, 0.2)
-    obox("SpiltBook", (p[0], 0.03 + h, p[2]), (0.11, 0.025, 0.08), r.choice(("book_r", "book_b", "book_g", "book_y", "book_br", "paper")),
-         yaw=r.uniform(0, 180), roll=r.uniform(-50, 50), pitch=r.uniform(-30, 30))
+    _h = r.uniform(0.02, 0.2)  # (kept: the random stream stays as it was)
+    _lay_book(p[0], p[2], r.choice(("book_r", "book_b", "book_g", "book_y", "book_br", "paper")),
+              yaw=r.uniform(0, 180), roll=r.uniform(-50, 50), pitch=r.uniform(-30, 30))
 for b in range(10):  # pages and books on the back panel's foot end and the balcony edge it hit
     obox("Page", (r.uniform(7.0, 10.6), 4.022, r.uniform(-24.0, -22.5)), (0.1, 0.002, 0.14), "paper", yaw=r.uniform(0, 180))
 
@@ -169,7 +205,7 @@ for xr in (12.6, 13.4, 14.2):
     pts = [(xr, 0.0, 0.6), (xr, 0.75, 0.6), (xr, 0.75, 1.3), (xr, 0.0, 1.3)]
     for i in range(3):
         FN.tube("BikeRack", pts[i], pts[i + 1], 0.025, "steel", 6)
-FN.tube("Bike", (12.6, 0.35, 1.0), (13.6, 0.08, 1.6), 0.02, "red", 5)
+FN.tube("Bike", (12.6, 0.73, 1.0), (13.6, 0.02, 1.6), 0.02, "red", 5)  # leaning on the rack's rail, its foot on the ground (it hung 6 cm up: Q1)
 # Windows.
 for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     W = WF(ax, face, out)
@@ -221,7 +257,9 @@ r = rnd(730)
 for k in range(5):
     z = CZ0 + 0.25 + k * 0.5
     if k == 2:
-        obox("Joist", (11.0, 7.3, z), (0.6, 0.09, 0.05), "city_wood_dark", roll=-38, pivot=(10.5, 7.8, z))
+        # Snapped at the hole's west edge and hanging into it from there (Q1: its end hung 20 cm
+        # clear of the edge).
+        obox("Joist", (11.1, 7.66, z), (0.6, 0.09, 0.05), "city_wood_dark", roll=-38, pivot=(10.5, 7.75, z))
         continue
     stub = r.uniform(0.15, 0.7)
     box("Joist", CX0, CX0 + stub, 7.55, 7.75, z - 0.05, z + 0.05, "city_wood_dark", collide=False)
@@ -242,13 +280,15 @@ for b in range(6):
     obox("Plank", (r.uniform(10.8, 12.8), 4.06, r.uniform(-32.4, -30.4)), (0.6, 0.03, 0.06), "city_wood_dark", yaw=r.uniform(0, 180), roll=r.uniform(-8, 8))
 box("Puddle", 10.6, 11.9, 4.016, 4.018, -32.0, -30.3, "city_grime", collide=False)
 # Skylight over the atrium (a low curb with grimy panes, one smashed), vents, drains, a hatch curb.
-box("SkyCurb", AX0, AX1, 8.0, 8.16, AZ0, AZ1, "city_concrete", collide=False)
+# 6 cm, never a ledge (Q1 solid_look: at 16 cm, the panes on it read as a solid slab you walked
+# through ankle-deep; there is no step-up, so it stays walk-through and low).
+box("SkyCurb", AX0, AX1, 8.0, 8.06, AZ0, AZ1, "city_concrete", collide=False)
 for i in range(4):
     for j in range(3):
         x0, z0 = AX0 + 0.1 + i * 1.2, AZ0 + 0.1 + j * 1.95
         if (i, j) == (2, 1):
             continue
-        box("SkyPane", x0, x0 + 1.12, 8.16, 8.175, z0, z0 + 1.87, "glass_dirty", collide=False)
+        box("SkyPane", x0, x0 + 1.12, 8.06, 8.075, z0, z0 + 1.87, "glass_dirty", collide=False)
 for (x, z) in ((4.0, -32.5), (13.5, -22.0), (7.0, -21.5)):
     tube("Vent", (x, 8.0, z), (x, 8.32, z), 0.09, "steel", 8)
     obox("VentCap", (x, 8.36, z), (0.17, 0.045, 0.17), "steel", yaw=15)

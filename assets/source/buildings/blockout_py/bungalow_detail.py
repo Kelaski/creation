@@ -128,11 +128,14 @@ for (W, a0, a1, y0, shut) in ((WN, 24.0, 25.4, 1.0, True), (WN, 19.0, 20.4, 1.0,
         for j in range(6):
             W.box("ShutterSlat", a - 0.18, a + 0.18, y0 + 0.08 + j * 0.22, y0 + 0.11 + j * 0.22, 0.075, 0.085, "city_wood_dark")
     W.box("WindowBox", a0 - 0.05, a1 + 0.05, y0 - 0.45, y0 - 0.16, 0.08, 0.32, "trim_white")
+    for a in (a0 + 0.08, a1 - 0.11):  # (Q1 grounding: the box hung 8 cm off the wall on nothing)
+        W.box("BoxBracket", a, a + 0.03, y0 - 0.55, y0 - 0.45, 0.0, 0.3, "city_wood_dark")
     W.box("WindowBoxSoil", a0, a1, y0 - 0.16, y0 - 0.14, 0.11, 0.29, "soil")
     r = rnd(int(a0 * 10))
     for j in range(6):
         a = r.uniform(a0 + 0.08, a1 - 0.08)
         tuft("Flowers", W.P(a, y0 - 0.14, 0.2), 0.22, r.randint(0, 9999))
+        W.tube("FlowerStem", (a + 0.02, y0 - 0.15, 0.2), (a + 0.02, y0 + 0.03, 0.2), 0.006, "weeds", 4)
         ball("Flower", W.P(a + 0.02, y0 + 0.06, 0.2), 0.035, r.choice(("flower_r", "flower_y", "white")), rings=2, sides=6)
 doorway(WN, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.55)
 door_leaf(WN.inner(T), DOOR[0] - 0.03, DOOR[0] - 1.13, 2.3, "door_yellow")
@@ -141,7 +144,7 @@ WN.box("DoorStep2", DOOR[0] - 0.15, DOOR[1] + 0.15, 0.0, 0.03, 0.55, 0.85, "city
 WN.box("HoodBeam", DOOR[0] - 0.3, DOOR[1] + 0.3, 2.45, 2.55, 0.0, 0.75, "trim_white")
 for s in (-1, 1):
     a = DOOR[0] - 0.25 if s < 0 else DOOR[1] + 0.25
-    WN.pts("HoodBracket", [(a - 0.04, 2.45, 0.0), (a + 0.04, 2.45, 0.0), (a - 0.04, 2.45, 0.6), (a + 0.04, 2.45, 0.6), (a - 0.04, 1.95, 0.0), (a + 0.04, 1.95, 0.0)], "trim_white")
+    WN.pts("HoodBracket", [(a - 0.04, 2.45, 0.0), (a + 0.04, 2.45, 0.0), (a - 0.04, 2.45, 0.6), (a + 0.04, 2.45, 0.6), (a - 0.04, 2.05, 0.0), (a + 0.04, 2.05, 0.0)], "trim_white")  # over head height (Q1)
 hc = (DOOR[0] + DOOR[1]) / 2
 for s in (-1, 1):
     WN.pts("HoodRoof", [(hc, 2.95, 0.0), (hc, 2.95, 0.82), (hc + s * 1.05, 2.5, 0.0), (hc + s * 1.05, 2.5, 0.82),
@@ -243,9 +246,11 @@ for (W, a0, a1) in ((WF("x", PZ[1], 1), 19.5, 20.7), (WF("x", PZ[1], 1), 23.5, 2
     doorway(W, a0, a1, 2.2, 0.3, mk="trim_white")
 # Living room: TV, rug, a pendant lamp, pictures, curtains; bedroom: bed, lamp; kitchen: wall
 # cabinets, a table and chairs, a clock.
-box("TVStand", 23.4, 24.6, 0.015, 0.45, -16.2, -15.75, "city_wood_dark", collide=False)
-box("TV", 23.5, 24.5, 0.45, 1.0, -16.15, -15.8, "tv", collide=False)
-box("TVScreen", 23.58, 24.42, 0.52, 0.94, -16.16, -16.15, "glass_dirty", collide=False)
+# Solid (Q1 solid_look: furniture built here, not from the kit, had no collision): one box each.
+with clutter("TV", col=("box", ("TVStand", "TV")), separate=False):
+    box("TVStand", 23.4, 24.6, 0.015, 0.45, -16.2, -15.75, "city_wood_dark", collide=False)
+    box("TV", 23.5, 24.5, 0.45, 1.0, -16.15, -15.8, "tv", collide=False)
+    box("TVScreen", 23.58, 24.42, 0.52, 0.94, -16.16, -16.15, "glass_dirty", collide=False)
 box("Rug", 19.6, 21.6, 0.015, 0.022, -17.0, -15.9, "rug", collide=False)
 for (x, z) in ((21.0, -17.8), (20.2, -22.8), (24.5, -22.8)):
     tube("Flex", (x, roof_under(x), z), (x, 2.6, z), 0.008, "black", 4)
@@ -257,25 +262,36 @@ for (W, a, y, mk, tilt) in ((WF("z", IX1, -1), -16.3, 1.7, "poster2", 0), (WF("x
     W.obox("Picture", a, y, 0.032, 0.25, 0.19, 0.003, mk, tilt=tilt)
 for (W, a0, a1, y0, y1, mk) in ((WN.inner(T), 24.0, 25.4, 1.0, 2.4, "bed"), (WW.inner(T), -20.0, -18.6, 1.0, 2.4, "pink")):
     W.box("CurtainRod", a0 - 0.3, a1 + 0.3, y1 + 0.12, y1 + 0.15, 0.06, 0.09, "brass")
+    for a in (a0 - 0.26, a1 + 0.24):  # brackets: the rod is held off the wall (Q1 grounding)
+        W.box("RodBracket", a, a + 0.02, y1 + 0.11, y1 + 0.16, 0.0, 0.065, "brass")
     W.box("Curtain", a0 - 0.28, a0 - 0.02, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
     W.box("Curtain", a1 + 0.02, a1 + 0.28, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
-box("BedFrame", 18.35, 19.45, 0.015, 0.35, -22.8, -20.85, "city_wood_dark", collide=False)
-box("Mattress", 18.4, 19.4, 0.35, 0.55, -22.75, -20.9, "sheet", collide=False)
-obox("Blanket", (18.92, 0.575, -22.1), (0.52, 0.03, 0.62), "bed", yaw=3)
-box("Pillow", 18.5, 19.3, 0.55, 0.66, -21.3, -20.95, "white", collide=False)
+with clutter("Bed", col=("box", ("BedFrame", "Mattress")), separate=False):
+    box("BedFrame", 18.35, 19.45, 0.015, 0.35, -22.8, -20.85, "city_wood_dark", collide=False)
+    box("Mattress", 18.4, 19.4, 0.35, 0.55, -22.75, -20.9, "sheet", collide=False)
+    obox("Blanket", (18.92, 0.575, -22.1), (0.52, 0.03, 0.62), "bed", yaw=3)
+    box("Pillow", 18.5, 19.3, 0.55, 0.66, -21.3, -20.95, "white", collide=False)
 box("Nightstand", 19.55, 19.95, 0.015, 0.5, -21.3, -20.9, "city_wood", collide=False)
 ball("BedLamp", (19.75, 0.6, -21.1), 0.09, "cream", rings=3, sides=8)
 Wk = WF("z", IX1, -1)
-Wk.box("WallCab", -24.6, -23.15, 1.55, 2.25, 0.0, 0.34, "city_wood")
+with clutter("WallCab", col=("box", ("WallCab",)), separate=False):  # head height (Q1 solid_look)
+    Wk.box("WallCab", -24.6, -23.15, 1.55, 2.25, 0.0, 0.34, "city_wood")
 for a in (-24.55, -23.9):
     Wk.box("CabDoor", a + 0.03, a + 0.62, 1.6, 2.2, 0.34, 0.36, "cream")
 clock(WF("x", PZ[0], -1), 25.8, 2.2, r=0.15)
-box("KTable", 23.5, 24.5, 0.68, 0.72, -22.3, -21.5, "formica", collide=False)
-for (x, z) in ((23.6, -22.2), (24.4, -22.2), (23.6, -21.6), (24.4, -21.6)):
-    tube("KTableLeg", (x, 0.015, z), (x, 0.68, z), 0.02, "chrome", 5)
+with clutter("KTable", col=("box", ("KTable", "KTableLeg")), separate=False):
+    box("KTable", 23.5, 24.5, 0.68, 0.72, -22.3, -21.5, "formica", collide=False)
+    for (x, z) in ((23.6, -22.2), (24.4, -22.2), (23.6, -21.6), (24.4, -21.6)):
+        tube("KTableLeg", (x, 0.015, z), (x, 0.68, z), 0.02, "chrome", 5)
 for (x, z, yaw, fall) in ((23.2, -21.9, 90, 0), (24.9, -22.0, -90, 80)):
     obox("ChairSeat", (x, 0.45 if not fall else 0.22, z), (0.2, 0.025, 0.2), "red", yaw=yaw, roll=fall)
     obox("ChairBack", (x + (0.18 if yaw > 0 else -0.18) * (0 if fall else 1), 0.7 if not fall else 0.22, z), (0.025, 0.22, 0.2), "red", yaw=0, roll=fall)
+    # Its legs, in the seat's frame (Q1 grounding: the standing chair had none, its seat hung
+    # 42 cm up on nothing).
+    _R = _rot(yaw, 0.0, fall)
+    _c = Vector((x, 0.45 if not fall else 0.22, z))
+    for (sx, sz) in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        tube("ChairLeg", tuple(_c + _R @ Vector((sx * 0.17, -0.02, sz * 0.17))), tuple(_c + _R @ Vector((sx * 0.17, -0.44, sz * 0.17))), 0.013, "chrome", 5)
 # Litter, the realtor's flyers on the hall floor (kept from the sale).
 r = rnd(940)
 for kk in range(10):
