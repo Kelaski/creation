@@ -30,18 +30,21 @@ const COLLISION: int = L_FLOOR | L_WALL | L_SOLID
 const L_PIECE: int = 1 << 19
 const WELD: float = 1000.0  ## vertices within 1 mm are one
 const CONTACT: float = 0.03
+## Panels (doors, boards, table tops) are up to PANEL_THICK; blocks (counters, crates, beds) up to
+## BLOCK_THICK are held to the same test (Q1 review I4); thicker is building mass, left to grounding.
 const PANEL_THICK: float = 0.15
+const BLOCK_THICK: float = 1.0
 const PANEL_LONG: float = 0.5
 const PANEL_WIDE: float = 0.3
-## A panel whose bottom is this high over the surface under it is overhead (listed, not gated).
+## A panel or slab whose bottom is this high over the floor under it is overhead (listed, not gated).
 const PANEL_REACH: float = 2.0
-## A sample point within this of collision is backed by it; a panel needs BACKED_SHARE of its
-## points backed.
-const BACKED_NEAR: float = 0.15
+## A sample point is backed by collision met along the panel's normal within this past either of
+## its faces (coplanar with it or flat behind it); a panel needs BACKED_SHARE of its points backed.
+const BACKED_NEAR: float = 0.05
 const BACKED_SHARE: float = 0.6
 const FIXTURE_NEAR: float = 0.3
 const FACING_DEG: float = 60.0
-const FIXTURE_WORDS: PackedStringArray = ["lamp", "bulb", "light", "neon", "tube", "glow", "fixture", "sconce", "lantern", "screen", "exit", "globe", "shade", "marquee", "sign", "window", "lit", "flame", "candle", "led", "lens", "fridge", "tv"]
+const FIXTURE_WORDS: PackedStringArray = ["lamp", "bulb", "light", "neon", "tube", "glow", "fixture", "sconce", "lantern", "screen", "exit", "globe", "shade", "marquee", "lit", "flame", "candle", "led", "lens", "fridge", "tv"]
 ## Props with a front, by scene: the local axis their front looks along (the bus stop's open side
 ## is +Z; the others' fronts, the carriers' readable sides and the mailbox's door, are -Z).
 const FRONTED: Dictionary = {
@@ -351,17 +354,25 @@ func _grounding() -> void:
 	var links: Array[PackedInt32Array] = []
 	links.resize(n)
 	var queue: PackedInt32Array = PackedInt32Array()
+	var roots: int = 0
 	for i: int in n:
 		var lk: PackedInt32Array = PackedInt32Array()
+		var on_col: bool = false
 		for r: Dictionary in _touching(i, CONTACT, L_PIECE | COLLISION):
 			var j: int = _hit_piece(r)
 			if j >= 0:
 				if j != i:
 					lk.append(j)
-			elif grounded[i] == 0:
-				grounded[i] = 1
-				queue.append(i)
+			else:
+				on_col = true
 		links[i] = lk
+		# A root is a piece that IS the visible face of collision (a floor, a wall shell, a prop
+		# drawn over its own hull), not one that merely touches some: invisible collision (a
+		# clutter box, a hull bigger than its mesh) holds nothing up by itself (Q1 review I2).
+		if on_col and _hugs(i):
+			grounded[i] = 1
+			queue.append(i)
+			roots += 1
 	# Contact is symmetric: join both ways, then spread from the roots.
 	var back: Array[PackedInt32Array] = []
 	back.resize(n)
@@ -383,9 +394,38 @@ func _grounding() -> void:
 	for i: int in n:
 		if grounded[i] == 0:
 			floating.append(i)
-	print("INFO grounding: %d pieces, %d held up (%d ms)" % [n, n - floating.size(), Time.get_ticks_msec() - t0])
+	_grounded = grounded
+	print("INFO grounding: %d pieces, %d roots on collision, %d held up (%d ms)" % [n, roots, n - floating.size(), Time.get_ticks_msec() - t0])
 	_report("grounding", floating, func(i: int) -> String:
 		return "%s piece at %s (%s, %s) floats: touches nothing held up within %.0f cm (nearest held-up thing %s)" % [_owner[i], _box[i].get_center().snapped(Vector3(0.01, 0.01, 0.01)), _box[i].size.snapped(Vector3(0.01, 0.01, 0.01)), _mat_name(i), CONTACT * 100.0, _gap(i, grounded)])
+
+
+## Per piece, 1 when _grounding found it held up.
+var _grounded: PackedByteArray = PackedByteArray()
+## Up to this many of a piece's vertices are sampled by _hugs.
+const HUG_SAMPLES: int = 24
+## Share of the sampled vertices that must lie on (within CONTACT of) collision.
+const HUG_SHARE: float = 0.9
+
+
+## True when piece i lies on collision all over (its sampled vertices within CONTACT of it): the
+## visible surface of that collision.
+func _hugs(i: int) -> bool:
+	var vs: PackedVector3Array = _verts[i]
+	var step: int = maxi(1, vs.size() / HUG_SAMPLES)
+	var sphere: SphereShape3D = SphereShape3D.new()
+	sphere.radius = CONTACT
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	q.shape = sphere
+	q.collision_mask = COLLISION
+	var on: int = 0
+	var all: int = 0
+	for k: int in range(0, vs.size(), step):
+		all += 1
+		q.transform = Transform3D(Basis.IDENTITY, vs[k])
+		if not _space.intersect_shape(q, 1).is_empty():
+			on += 1
+	return all > 0 and float(on) >= HUG_SHARE * float(all)
 
 
 func _mat_name(i: int) -> String:
@@ -423,30 +463,53 @@ func _report(section: String, bad: Array[int], line: Callable) -> void:
 	_check(bad.is_empty(), "%s: %d failing pieces on %d meshes" % [section, bad.size(), by_owner.size()])
 
 
-## Negative: a crate hung in mid-air over the park and a sign plank 10 cm off a wall must float;
-## the same crate on the ground must not.
+## Negative: a crate hung in mid-air over the park must float; the same crate on the ground must
+## not; a crate 2 m up resting against invisible collision (a box body with no mesh) is no root
+## and floats too (Q1 review I2).
 func _grounding_negative() -> void:
 	var start: int = _tris.size()
 	var probe: Node3D = Node3D.new()
 	probe.name = "AuditNegative"
 	_arena.add_child(probe)
-	for p: Vector3 in [Vector3(-20.0, 3.0, 4.0), Vector3(-20.0, 0.25, 4.0)]:
+	var wall: StaticBody3D = StaticBody3D.new()
+	wall.collision_layer = L_SOLID
+	var ws: CollisionShape3D = CollisionShape3D.new()
+	var wb: BoxShape3D = BoxShape3D.new()
+	wb.size = Vector3(0.2, 3.0, 2.0)
+	ws.shape = wb
+	wall.add_child(ws)
+	probe.add_child(wall)
+	wall.global_position = Vector3(-20.0, 1.5, 8.0)
+	for p: Vector3 in [Vector3(-20.0, 3.0, 4.0), Vector3(-20.0, 0.25, 4.0), Vector3(-19.65, 2.0, 8.0)]:
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		var bm: BoxMesh = BoxMesh.new()
 		bm.size = Vector3(0.5, 0.5, 0.5)
 		mi.mesh = bm
 		probe.add_child(mi)
 		mi.global_position = p
-	for k: int in probe.get_child_count():
-		var mi: MeshInstance3D = probe.get_child(k) as MeshInstance3D
-		_add_mesh(mi.mesh, mi.global_transform, mi, [] as Array[Material])
+	for c: Node in probe.get_children():
+		if c is MeshInstance3D:
+			var mi: MeshInstance3D = c as MeshInstance3D
+			_add_mesh(mi.mesh, mi.global_transform, mi, [] as Array[Material])
 	_make_bodies(start)
 	await get_tree().physics_frame
 	var air: bool = true
 	for r: Dictionary in _touching(start, CONTACT, COLLISION | L_PIECE):
 		air = air and _hit_piece(r) == start
-	var ground: bool = not _touching(start + 1, CONTACT, COLLISION).is_empty()
-	_check(air and ground, "grounding negative: a crate 3 m up touches nothing (%s), the same crate on the ground touches it (%s)" % [air, ground])
+	# On the ground: touches a held-up piece (the visible ground), so it is held up in turn.
+	var ground: bool = false
+	for r: Dictionary in _touching(start + 1, CONTACT, L_PIECE):
+		var j: int = _hit_piece(r)
+		ground = ground or (j >= 0 and j < _grounded.size() and _grounded[j] == 1)
+	# Beside the bare collision: touches it, but does not hug it and touches no piece.
+	var col: bool = false
+	var pieces: bool = false
+	for r: Dictionary in _touching(start + 2, CONTACT, L_PIECE | COLLISION):
+		var j: int = _hit_piece(r)
+		col = col or j < 0
+		pieces = pieces or (j >= 0 and j != start + 2)
+	var masked: bool = col and not pieces and not _hugs(start + 2)
+	_check(air and ground and masked, "grounding negative: a crate 3 m up touches nothing (%s), the same crate on the ground rests on held-up ground (%s), a crate against bare collision is no root (%s)" % [air, ground, masked])
 	_drop_from(start)
 	probe.queue_free()
 
@@ -512,31 +575,57 @@ func _dims(i: int) -> Array:
 
 ## Share of a panel's sample points (a 5 x 5 grid over its face, on its mid-plane) with collision
 ## within BACKED_NEAR.
-func _backed_share(i: int) -> float:
+func _backed_share(i: int, via_pieces: bool = true) -> float:
 	var pts: PackedVector3Array = _panel_grid(i)
-	var sphere: SphereShape3D = SphereShape3D.new()
-	sphere.radius = BACKED_NEAR
-	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
-	q.shape = sphere
-	q.collision_mask = COLLISION
-	# A sphere query (and a ray from inside) misses a one-sided trimesh (-colonly, no backface
-	# collision) round a point inside its slab (the bus stop's glass inside its wall): rays through
-	# the point along the panel's normal, from BACKED_NEAR out on either side, also count.
-	var n: Vector3 = _frame(i)[0]
+	# Backing is collision in the panel's own plane or flat behind it: a ray along the normal
+	# through each sample point, from BACKED_NEAR past one face to BACKED_NEAR past the other, must
+	# meet it. No sphere round the point: that let a door hovering 10-15 cm off a wall pass (Q1
+	# review I4). Rays both ways, from inside too: a one-sided trimesh (-colonly) is met only by a
+	# ray crossing its front, and a hull round the panel only from inside.
+	var d: Array = _dims(i)
+	var n: Vector3 = d[3]
+	var reach: float = float(d[0]) * 0.5 + BACKED_NEAR
 	var hit: int = 0
+	var open: PackedVector3Array = PackedVector3Array()
 	for p: Vector3 in pts:
-		q.transform = Transform3D(Basis.IDENTITY, p)
-		var backed: bool = not _space.intersect_shape(q, 1).is_empty()
+		var backed: bool = false
 		for s: float in [1.0, -1.0]:
 			if backed:
 				break
-			var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + n * s * BACKED_NEAR, p - n * s * BACKED_NEAR, COLLISION)
+			var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + n * s * reach, p - n * s * reach, COLLISION)
 			rq.hit_back_faces = true
 			rq.hit_from_inside = true
 			backed = not _space.intersect_ray(rq).is_empty()
 		if backed:
 			hit += 1
+		else:
+			open.append(p)
+	if not via_pieces or float(hit) / float(pts.size()) >= BACKED_SHARE:
+		return float(hit) / float(pts.size())
+	# A card laid flush on a piece that is itself backed (a poster on its board, grime on a pane)
+	# is backed through it, one level deep.
+	var reach_box: AABB = _box[i].grow(reach)
+	var under: Array[int] = []
+	for j: int in _tris.size():
+		if j != i and _box[j].intersects(reach_box) and _box[j].get_volume() > 0.0 and _backed_share(j, false) >= BACKED_SHARE:
+			under.append(j)
+	for p: Vector3 in open:
+		for j: int in under:
+			if _segment_hits(j, p + n * reach, p - n * reach):
+				hit += 1
+				break
 	return float(hit) / float(pts.size())
+
+
+## True when the segment a-b crosses one of piece j's triangles.
+func _segment_hits(j: int, a: Vector3, b: Vector3) -> bool:
+	if not _box[j].grow(0.001).intersects(AABB(a, Vector3.ZERO).expand(b)):
+		return false
+	var t: PackedVector3Array = _tris[j]
+	for k: int in range(0, t.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, t[k], t[k + 1], t[k + 2]) != null:
+			return true
+	return false
 
 
 ## Height of a point over the floor under it, where a player stands (INF over nothing). Floors
@@ -579,26 +668,38 @@ func _is_panel(i: int) -> bool:
 		if words.contains(w):
 			return false
 	var d: Array = _dims(i)
-	return float(d[0]) <= PANEL_THICK and float(d[1]) > PANEL_LONG and float(d[2]) > PANEL_WIDE
+	return float(d[0]) <= BLOCK_THICK and float(d[1]) > PANEL_LONG and float(d[2]) > PANEL_WIDE
 
 
 ## Scenes ruled walk-through (no collision by design): the school desk is clutter (interior kit
 ## spec, "solid": false); the trash can and street sign likewise (street_props_check spec,
 ## "solid": false); the sign carriers other than monument and pole (ruling R15).
-const WALK_THROUGH: PackedStringArray = ["res://props/interior/school_desk.tscn", "res://props/street/trash_can.tscn", "res://props/street/street_sign.tscn", "res://props/buildings/signs/mailbox.tscn", "res://props/buildings/signs/yard.tscn", "res://props/buildings/signs/wall.tscn", "res://props/buildings/signs/blade.tscn", "res://props/buildings/signs/awning.tscn", "res://props/buildings/signs/roof_letters.tscn"]
-## A horizontal slab is read as something to stand on, or bump into, up to this over the surface
-## under it (a table top, a bench, a fallen door propped up).
-const SLAB_REACH: float = 1.2
+## Each scene maps to the pieces ruled walk-through in it, as "mesh node:material": any other
+## unbacked panel in those scenes fails like one anywhere else (Q1 review I3).
+const WALK_THROUGH: Dictionary = {
+	"res://props/interior/school_desk.tscn": ["SM_school_desk:school_desk.glb::StandardMaterial3D_d0jrr", "SM_school_desk:school_desk.glb::StandardMaterial3D_r42nv", "SM_school_desk:wood.tres"],
+	"res://props/street/trash_can.tscn": ["Band:trash_can.glb::StandardMaterial3D_knpwq", "Lid:trash_can.glb::StandardMaterial3D_knpwq"],
+	"res://props/street/street_sign.tscn": ["Plate:street_sign.glb::StandardMaterial3D_qlomv"],
+	"res://props/buildings/signs/mailbox.tscn": ["PaintBody:", "Plank:mailbox.glb::StandardMaterial3D_vsup6"],
+	"res://props/buildings/signs/yard.tscn": ["BoardTrim:yard.glb::StandardMaterial3D_fhtyx", "PaintBoard:"],
+	"res://props/buildings/signs/wall.tscn": ["Cornice:wall.glb::StandardMaterial3D_m26jb", "Cornice_1:wall.glb::StandardMaterial3D_m26jb"],
+	"res://props/buildings/signs/blade.tscn": ["PaintBlade:", "PaintChevron:", "Trim:blade.glb::StandardMaterial3D_22ly4", "Trim_1:blade.glb::StandardMaterial3D_22ly4", "Trim_2:blade.glb::StandardMaterial3D_22ly4"],
+	"res://props/buildings/signs/awning.tscn": ["PaintBoard:"],
+	"res://props/buildings/signs/roof_letters.tscn": ["PaintBeam:", "Tile:"],
+}
 ## A panel whose top is no higher than this (over the arena's ground plane, y 0) is ground dressing.
 const GROUND_DRESSING: float = 0.06
 
 
-## The ruled walk-through scene a piece belongs to, or "".
+## The scene of the walk-through ruling piece i falls under, or "" (with "?" + key when it is in a
+## ruled scene but not on its list).
 func _walk_through(i: int) -> String:
 	var n: Node = _node[i]
+	var key: String = "%s:%s" % [_node[i].name, _mat_name(i)]
 	while n != null and n != _arena:
 		if WALK_THROUGH.has(n.scene_file_path):
-			return n.scene_file_path.get_file()
+			var ok: bool = (WALK_THROUGH[n.scene_file_path] as Array).has(key)
+			return n.scene_file_path.get_file() if ok else "?" + n.scene_file_path.get_file() + " " + key
 		n = n.get_parent()
 	return ""
 
@@ -617,14 +718,16 @@ func _solid_look() -> void:
 		if _backed_share(i) >= BACKED_SHARE:
 			continue
 		var wt: String = _walk_through(i)
-		if wt != "":
+		if wt != "" and not wt.begins_with("?"):
 			ruled[wt] = int(ruled.get(wt, 0)) + 1
 			continue
+		if wt != "":
+			print("INFO solid_look: unlisted panel in ruled scene %s" % wt.substr(1))
 		var low: Vector3 = _box[i].get_center()
 		low.y = _box[i].position.y + 0.01
-		var flat: bool = absf((_dims(i)[3] as Vector3).y) > 0.7
-		var h: float = _over_ground(low)
-		if (flat and h + _box[i].size.y > SLAB_REACH) or (not flat and h > PANEL_REACH):
+		# Overhead, flat or upright alike, is out of reach from the floor under it: a shelf or
+		# awning slab at 1.5 m is not (Q1 review I4).
+		if _over_ground(low) > PANEL_REACH:
 			over.append(i)
 		else:
 			bad.append(i)
@@ -645,7 +748,17 @@ func _solid_negative() -> void:
 	var start: int = _tris.size()
 	var probe: Node3D = Node3D.new()
 	_arena.add_child(probe)
-	for xf: Transform3D in [Transform3D(Basis.IDENTITY, Vector3(-20.0, 1.05, 4.0)), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-20.0, 0.03, 6.0))]:
+	# A bare wall (collision only, faces z 9.9) with a door 10 cm off it and one 2 cm off it.
+	var wall: StaticBody3D = StaticBody3D.new()
+	wall.collision_layer = L_WALL
+	var ws: CollisionShape3D = CollisionShape3D.new()
+	var wb: BoxShape3D = BoxShape3D.new()
+	wb.size = Vector3(4.0, 3.0, 0.2)
+	ws.shape = wb
+	wall.add_child(ws)
+	probe.add_child(wall)
+	wall.global_position = Vector3(-20.0, 1.5, 10.0)
+	for xf: Transform3D in [Transform3D(Basis.IDENTITY, Vector3(-20.0, 1.05, 4.0)), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-20.0, 0.03, 6.0)), Transform3D(Basis.IDENTITY, Vector3(-21.0, 1.05, 9.775)), Transform3D(Basis.IDENTITY, Vector3(-19.0, 1.05, 9.855))]:
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		var bm: BoxMesh = BoxMesh.new()
 		bm.size = Vector3(1.0, 2.0, 0.05)
@@ -657,22 +770,40 @@ func _solid_negative() -> void:
 	await get_tree().physics_frame
 	var standing: bool = _is_panel(start) and _backed_share(start) < BACKED_SHARE
 	var laid: bool = _is_panel(start + 1) and _backed_share(start + 1) >= BACKED_SHARE
-	_check(standing and laid, "solid_look negative: a door standing alone is unbacked (%s), the same door flat on the ground is backed (%s)" % [standing, laid])
+	var off10: bool = _is_panel(start + 2) and _backed_share(start + 2) < BACKED_SHARE
+	var off2: bool = _is_panel(start + 3) and _backed_share(start + 3) >= BACKED_SHARE
+	_check(standing and laid and off10 and off2, "solid_look negative: a door standing alone is unbacked (%s), the same door flat on the ground is backed (%s), 10 cm off a wall unbacked (%s), 2 cm off it backed (%s)" % [standing, laid, off10, off2])
 	_drop_from(start)
 	probe.queue_free()
 
 
 # --- light_source ------------------------------------------------------------------------------
 
+## A piece a light may come from: it glows (emissive material), or its own mesh node or material
+## is named as a fixture, by whole word ("SignLamp" is sign + lamp; "grid_ledge" is no "led").
+## The node's parents are not read: every piece under a Sign carrier is not a lamp (Q1 review I1).
 func _is_fixture(i: int) -> bool:
 	var m: Material = _mat[i]
 	if m is BaseMaterial3D and (m as BaseMaterial3D).emission_enabled:
 		return true
-	var words: String = (_owner[i] + " " + (m.resource_name + " " + m.resource_path.get_file() if m != null else "")).to_lower()
-	for w: String in FIXTURE_WORDS:
-		if words.contains(w):
+	var text: String = String(_node[i].name)
+	if m != null:
+		text += " " + m.resource_name + " " + m.resource_path.get_file().get_basename()
+	for w: String in _tokens(text):
+		if FIXTURE_WORDS.has(w):
 			return true
 	return false
+
+
+static var _word_re: RegEx = RegEx.create_from_string("[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+
+
+## The lower-case words of a name: split on case changes, digits and punctuation.
+static func _tokens(text: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for r: RegExMatch in _word_re.search_all(text):
+		out.append(r.get_string().to_lower())
+	return out
 
 
 ## Closest point of piece i to p, and that triangle's front normal: [distance, point, normal].
@@ -799,6 +930,25 @@ func _light_negative() -> void:
 	await get_tree().physics_frame
 	var f: String = _light_fault(l)
 	_check(f != "", "light_source negative: a light in open air is caught (%s)" % f)
+	# A light 5 cm off the foot of a sign carrier's pole: the carrier is under a node named Sign,
+	# its pole is no fixture (Q1 review I1).
+	var pole: int = -1
+	for i: int in _tris.size():
+		if _owner[i].contains("/Sign/") and not _is_fixture(i) and (pole < 0 or _box[i].position.y < _box[pole].position.y):
+			pole = i
+	var g: String = "no sign carrier piece found"
+	if pole >= 0:
+		var foot: Vector3 = _verts[pole][0]
+		for v: Vector3 in _verts[pole]:
+			if v.y < foot.y:
+				foot = v
+		var out: Vector3 = foot - _box[pole].get_center()
+		out.y = 0.0
+		l.global_position = foot + Vector3(0.0, 0.3, 0.0) + out.normalized() * 0.05
+		await get_tree().physics_frame
+		g = _light_fault(l)
+		print("INFO light_source negative: light at %s beside %s (%s)" % [l.global_position.snapped(Vector3(0.01, 0.01, 0.01)), _owner[pole], _mat_name(pole)])
+	_check(g != "" and pole >= 0, "light_source negative: a light on a sign carrier's pole is caught (%s)" % g)
 	l.queue_free()
 
 
