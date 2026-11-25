@@ -2139,7 +2139,9 @@ func _check_carrier_perches(arena: Node, size_name: String) -> void:
 ## fails loudly instead of leaving the check.
 const CLUTTER_PERCH_RISE: float = 0.4
 const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
-	"School": 7, "Arcade": 7, "HouseNorth": 3, "CornerStore": 1, "Library": 1, "Bungalow": 3,
+	# Q1 solid_look added the open doors (Arcade +2) and the generator-built furniture (HouseNorth
+	# bed and TV, Bungalow bed, TV and kitchen table): all under the spawn sight test.
+	"School": 7, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
 }
 
 

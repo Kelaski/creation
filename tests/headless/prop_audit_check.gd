@@ -17,7 +17,8 @@ extends Node
 ##  facing:      props and carriers with a front (mailbox, yard sign, monument, bus stop, bench,
 ##               news box; local -Z) face the nearest road, sidewalk or park path.
 ## Each section carries a negative (a planted fault it must catch). AUDIT_ONLY=<section> in the
-## environment runs one section; AUDIT_ALL=1 prints every failure line.
+## environment runs one section; AUDIT_ALL=1 prints every failure line; AUDIT_AT=x,y,z prints the
+## pieces whose bounds hold that point and what each touches (a debugging aid).
 ##   tests/tools/run_headless.sh prop_audit_check
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
@@ -95,6 +96,15 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	_space = _arena.get_world_3d().direct_space_state
 	print("INFO bodies ready (%d ms)" % (Time.get_ticks_msec() - t0))
+	if OS.get_environment("AUDIT_AT") != "":
+		var f: PackedFloat64Array = OS.get_environment("AUDIT_AT").split_floats(",")
+		var at: Vector3 = Vector3(f[0], f[1], f[2])
+		for i: int in _tris.size():
+			if _box[i].grow(0.01).has_point(at):
+				var hits: Array = []
+				for r: Dictionary in _touching(i, 0.05, L_PIECE | COLLISION):
+					hits.append(_hit_piece(r))
+				print("AT %d %s box %s verts %d tris %d hits %s" % [i, _owner[i], _box[i], _verts[i].size(), _tris[i].size() / 3, hits])
 	if _only == "" or _only == "grounding":
 		_grounding()
 		await _grounding_negative()
@@ -195,6 +205,11 @@ func _add_mesh(mesh: Mesh, xf: Transform3D, node: Node, mats: Array[Material]) -
 			_box.append(AABB(pos[tri_v[t]], Vector3.ZERO))
 			var s: int = tri_s[t / 3]
 			_mat.append(mats[s] if s < mats.size() else null)
+		# An island can mix materials (a lit recess welded to its frame): an emissive one names
+		# the piece, so the light behind it finds its fixture.
+		var ms: int = tri_s[t / 3]
+		if ms < mats.size() and mats[ms] is BaseMaterial3D and (mats[ms] as BaseMaterial3D).emission_enabled:
+			_mat[pi] = mats[ms]
 		var tl: PackedVector3Array = _tris[pi]
 		for k: int in 3:
 			var p: Vector3 = pos[tri_v[t + k]]
@@ -307,11 +322,22 @@ func _touching(i: int, gap: float, mask: int) -> Array:
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = _query_shape(i)
 	q.margin = gap
-	q.collision_mask = mask
 	q.collide_with_areas = false
+	# Jolt reports a hit per triangle of a trimesh: one big neighbouring piece can fill any result
+	# cap. Real collision is asked apart (never starved by the pieces), and the pieces with a cap
+	# far over any piece's triangle count, then one hit kept per piece.
 	var out: Array = []
-	for r: Dictionary in _space.intersect_shape(q, 128):
-		out.append(r)
+	if mask & COLLISION:
+		q.collision_mask = mask & COLLISION
+		out.append_array(_space.intersect_shape(q, 64))
+	if mask & L_PIECE:
+		q.collision_mask = L_PIECE
+		var seen: Dictionary = {}
+		for r: Dictionary in _space.intersect_shape(q, 8192):
+			var j: int = _hit_piece(r)
+			if not seen.has(j):
+				seen[j] = true
+				out.append(r)
 	return out
 
 
@@ -446,9 +472,10 @@ func _drop_from(start: int) -> void:
 
 # --- solid_look --------------------------------------------------------------------------------
 
-## [thickness, length, width, normal] of a piece: thickness along its largest face's normal, the
-## other two along that face's longest edge and across it.
-func _dims(i: int) -> Array:
+## [normal, u, v] of a piece's largest triangle: u along its shortest edge (a box face's triangle
+## is half a quad, so its longest edge is the quad's diagonal and its short legs are the face's
+## own edges: framing by the diagonal set the sample grid off the panel), v across it.
+func _frame(i: int) -> Array:
 	var t: PackedVector3Array = _tris[i]
 	var best: float = -1.0
 	var n: Vector3 = Vector3.UP
@@ -460,10 +487,19 @@ func _dims(i: int) -> Array:
 			n = cr.normalized()
 			var e: Vector3 = t[k + 1] - t[k]
 			for f: Vector3 in [t[k + 2] - t[k + 1], t[k] - t[k + 2]]:
-				if f.length() > e.length():
+				if f.length() < e.length():
 					e = f
 			u = e.normalized()
-	var v: Vector3 = n.cross(u).normalized()
+	return [n, u, n.cross(u).normalized()]
+
+
+## [thickness, length, width, normal] of a piece: thickness along its largest face's normal, the
+## other two along that face's edges (see _frame).
+func _dims(i: int) -> Array:
+	var fr: Array = _frame(i)
+	var n: Vector3 = fr[0]
+	var u: Vector3 = fr[1]
+	var v: Vector3 = fr[2]
 	var lo: Vector3 = Vector3(INF, INF, INF)
 	var hi: Vector3 = -lo
 	for p: Vector3 in _verts[i]:
@@ -483,38 +519,40 @@ func _backed_share(i: int) -> float:
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = sphere
 	q.collision_mask = COLLISION
+	# A sphere query (and a ray from inside) misses a one-sided trimesh (-colonly, no backface
+	# collision) round a point inside its slab (the bus stop's glass inside its wall): rays through
+	# the point along the panel's normal, from BACKED_NEAR out on either side, also count.
+	var n: Vector3 = _frame(i)[0]
 	var hit: int = 0
 	for p: Vector3 in pts:
 		q.transform = Transform3D(Basis.IDENTITY, p)
-		if not _space.intersect_shape(q, 1).is_empty():
+		var backed: bool = not _space.intersect_shape(q, 1).is_empty()
+		for s: float in [1.0, -1.0]:
+			if backed:
+				break
+			var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p + n * s * BACKED_NEAR, p - n * s * BACKED_NEAR, COLLISION)
+			rq.hit_back_faces = true
+			rq.hit_from_inside = true
+			backed = not _space.intersect_ray(rq).is_empty()
+		if backed:
 			hit += 1
 	return float(hit) / float(pts.size())
 
 
-## Height of a point over the collision under it (INF over nothing).
+## Height of a point over the floor under it, where a player stands (INF over nothing). Floors
+## only: a shelf top under a store's ceiling grid does not bring the ceiling within reach.
 func _over_ground(p: Vector3) -> float:
-	var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p, p - Vector3(0, 60, 0), COLLISION)
+	var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p, p - Vector3(0, 60, 0), L_FLOOR)
 	var r: Dictionary = _space.intersect_ray(rq)
 	return p.y - (r["position"] as Vector3).y if not r.is_empty() else INF
 
 
 ## A 5 x 5 grid of points over a piece's face, inset 10%, on its mid-plane (see _dims).
 func _panel_grid(i: int) -> PackedVector3Array:
-	var t: PackedVector3Array = _tris[i]
-	var best: float = -1.0
-	var n: Vector3 = Vector3.UP
-	var u: Vector3 = Vector3.RIGHT
-	for k: int in range(0, t.size(), 3):
-		var cr: Vector3 = (t[k + 1] - t[k]).cross(t[k + 2] - t[k])
-		if cr.length() > best:
-			best = cr.length()
-			n = cr.normalized()
-			var e: Vector3 = t[k + 1] - t[k]
-			for f: Vector3 in [t[k + 2] - t[k + 1], t[k] - t[k + 2]]:
-				if f.length() > e.length():
-					e = f
-			u = e.normalized()
-	var v: Vector3 = n.cross(u).normalized()
+	var fr: Array = _frame(i)
+	var n: Vector3 = fr[0]
+	var u: Vector3 = fr[1]
+	var v: Vector3 = fr[2]
 	var lo: Vector3 = Vector3(INF, INF, INF)
 	var hi: Vector3 = -lo
 	for p: Vector3 in _verts[i]:
@@ -545,11 +583,14 @@ func _is_panel(i: int) -> bool:
 
 
 ## Scenes ruled walk-through (no collision by design): the school desk is clutter (interior kit
-## spec, "solid": false); the sign carriers other than monument and pole (ruling R15).
-const WALK_THROUGH: PackedStringArray = ["res://props/interior/school_desk.tscn", "res://props/buildings/signs/mailbox.tscn", "res://props/buildings/signs/yard.tscn", "res://props/buildings/signs/wall.tscn", "res://props/buildings/signs/blade.tscn", "res://props/buildings/signs/awning.tscn", "res://props/buildings/signs/roof_letters.tscn"]
+## spec, "solid": false); the trash can and street sign likewise (street_props_check spec,
+## "solid": false); the sign carriers other than monument and pole (ruling R15).
+const WALK_THROUGH: PackedStringArray = ["res://props/interior/school_desk.tscn", "res://props/street/trash_can.tscn", "res://props/street/street_sign.tscn", "res://props/buildings/signs/mailbox.tscn", "res://props/buildings/signs/yard.tscn", "res://props/buildings/signs/wall.tscn", "res://props/buildings/signs/blade.tscn", "res://props/buildings/signs/awning.tscn", "res://props/buildings/signs/roof_letters.tscn"]
 ## A horizontal slab is read as something to stand on, or bump into, up to this over the surface
 ## under it (a table top, a bench, a fallen door propped up).
 const SLAB_REACH: float = 1.2
+## A panel whose top is no higher than this (over the arena's ground plane, y 0) is ground dressing.
+const GROUND_DRESSING: float = 0.06
 
 
 ## The ruled walk-through scene a piece belongs to, or "".
@@ -570,6 +611,8 @@ func _solid_look() -> void:
 	for i: int in _tris.size():
 		if not _is_panel(i):
 			continue
+		if _box[i].end.y <= GROUND_DRESSING:
+			continue  # lies on the ground (road paint, mats, litter): nothing to walk into
 		panels += 1
 		if _backed_share(i) >= BACKED_SHARE:
 			continue
@@ -712,6 +755,16 @@ func _light_fault(l: Light3D) -> String:
 			best = float(c[0])
 			why = "behind its nearest fixture %s (%.2f m, on the side it does not face)" % [_owner[i], best]
 	if not ok:
+		if best == INF:  # name the nearest fixture within 2 m, to move the light to
+			var far: float = 2.0
+			var at: String = ""
+			for i: int in _tris.size():
+				if _box[i].intersects(AABB(p, Vector3.ZERO).grow(far)) and _is_fixture(i):
+					var c: Array = _closest(i, p)
+					if float(c[0]) < far:
+						far = float(c[0])
+						at = "; nearest fixture %s %.2f m off, at %s facing %s" % [_mat_name(i), far, (c[1] as Vector3).snapped(Vector3(0.01, 0.01, 0.01)), (c[2] as Vector3).snapped(Vector3(0.1, 0.1, 0.1))]
+			why += at
 		return why
 	var pq: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
 	pq.position = p

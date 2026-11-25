@@ -76,16 +76,21 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_WindowAC_3", "ClutterCol_Chimney_1",
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1", "ClutterCol_WaterTank_1",
 		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4",
-		"FloorClutterCol_Rubble_5"],
+		"FloorClutterCol_Rubble_5", "ClutterCol_DoorHanging_1", "ClutterCol_DoorLeaning_1"],
 	"library": ["ClutterCol_Urn_1", "ClutterCol_Urn_2", "ClutterCol_RoofAC_1", "FloorClutterCol_Rubble_1"],
 	"arcade": ["ClutterCol_TrashBags_1", "ClutterCol_WallAC_1", "ClutterCol_WallAC_2", "ClutterCol_RoofAC_1",
 		"ClutterCol_RoofDuct_1", "ClutterCol_RoofVent_1", "ClutterCol_RoofVent_2", "ClutterCol_RoofVent_3",
-		"FloorClutterCol_Rubble_1"],
-	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "ClutterCol_RoofAC_1", "ClutterCol_RoofDish_1"],
+		"FloorClutterCol_Rubble_1", "ClutterCol_GlassDoor_1", "ClutterCol_BackDoor_1"],
+	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "ClutterCol_RoofAC_1", "ClutterCol_RoofDish_1",
+		"ClutterCol_DoorHanging_1"],
+	# Q1 solid_look: doors standing open or hanging, and the furniture built in the generators
+	# (wall cabinets, beds, TVs, the rocker, the kitchen table) are solid.
 	"house_north": ["ClutterCol_Chimney_1", "ClutterCol_VentStack_1", "ClutterCol_Antenna_1", "ClutterCol_YardTire_1",
-		"ClutterCol_YardCan_1", "FloorClutterCol_Rubble_1"],
+		"ClutterCol_YardCan_1", "FloorClutterCol_Rubble_1", "ClutterCol_FrontDoor_1",
+		"ClutterCol_Rocker_1", "ClutterCol_WallCab_1", "ClutterCol_TV_1", "ClutterCol_Bed_1"],
 	"bungalow": ["ClutterCol_Chimney_1", "ClutterCol_RoofDish_1", "ClutterCol_VentStack_1", "FloorClutterCol_RubbleYard_1",
-		"FloorClutterCol_Rubble_1", "ClutterCol_HoseReel_1"],
+		"FloorClutterCol_Rubble_1", "ClutterCol_HoseReel_1", "ClutterCol_TV_1", "ClutterCol_Bed_1", "ClutterCol_WallCab_1",
+		"ClutterCol_KTable_1"],
 }
 
 
