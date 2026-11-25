@@ -31,7 +31,7 @@ light_energy = 1.5
 omni_range = 3.0
 
 [node name="PoleSignGlow" type="OmniLight3D" parent="Lights" unique_id=306337147]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 5.3, -1.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.675, 6.185, -1.19)
 light_color = Color(0.7019608, 0.8, 1, 1)
 light_energy = 1.2
 omni_range = 3.0

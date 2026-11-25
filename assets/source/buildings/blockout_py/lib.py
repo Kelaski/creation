@@ -229,6 +229,9 @@ COLORS.update({
     "dirt": (0.40, 0.31, 0.22), "fabric": (0.90, 0.88, 0.80), "black": (0.06, 0.06, 0.07),
 })
 EMIT = {"bulb": (1.0, 0.86, 0.55), "neon_pink": (1.0, 0.25, 0.70), "neon_cyan": (0.25, 0.95, 1.0)}
+# Emission strength per key (Q1 fix round: one global 3 burnt the arcade screen and marquee out
+# to white); a key not listed glows at 3.
+EMIT_STRENGTH = {}
 
 
 def emat(key):
@@ -240,7 +243,7 @@ def emat(key):
     c = EMIT[key]
     bsdf.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1.0)
     bsdf.inputs["Emission Color"].default_value = (c[0], c[1], c[2], 1.0)
-    bsdf.inputs["Emission Strength"].default_value = 3.0
+    bsdf.inputs["Emission Strength"].default_value = EMIT_STRENGTH.get(key, 3.0)
     m.diffuse_color = (c[0], c[1], c[2], 1.0)
     S["mats"][key] = m
     return m

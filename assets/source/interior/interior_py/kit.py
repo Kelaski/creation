@@ -36,6 +36,8 @@ EMIT.update({
     "screen": (0.35, 0.95, 0.65), "marquee": (1.0, 0.72, 0.30), "coin": (1.0, 0.22, 0.15),
     "fridge_light": (0.85, 0.95, 1.0), "register": (0.40, 1.0, 0.40),
 })
+# Per fixture (Q1 fix round, I5): at 3 the screen and marquee burnt out to white and hid their art.
+EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.8, "fridge_light": 1.2, "register": 1.4})
 
 
 def _city_mat(key):
@@ -194,7 +196,8 @@ def bleachers():
         ob("SeatEdge", (0, top + 0.02, z0 + run - 0.022), (1.99, 0.04, 0.012), "steel_dk")
         # gum and scuffs on the seats
         for g in range(4):
-            ball("Gum", (r.uniform(-1.8, 1.8), top + 0.05, z0 + run - 0.1), 0.015, r.choice(["pink", "blue", "green"]), 2, 6)
+            # (on the top tier only over the seat half still there)
+            ball("Gum", (r.uniform(-1.8, 1.8 if k < tiers - 1 else -0.1), top + 0.05, z0 + run - 0.1), 0.015, r.choice(["pink", "blue", "green"]), 2, 6)
         # frame: steel brackets under each seat at the ends and middle
         for x in (-1.9, -0.65, 0.65, 1.9):
             ob("Bracket", (x, top - 0.1, z0 + run * 0.5), (0.025, 0.02, run * 0.5 - 0.03), "steel")
@@ -334,11 +337,40 @@ def arcade_cabinet():
         edge = [(0.0, -0.31), (0.7, -0.31), (0.88, -0.42), (0.99, -0.42), (1.04, -0.2), (1.56, -0.08), (1.62, -0.26), (1.91, -0.26), (1.91, 0.42)]
         for (p0, p1) in zip(edge, edge[1:]):
             tube("TMold", (s * (w + sw * 0.5), p0[0], p0[1]), (s * (w + sw * 0.5), p1[0], p1[1]), 0.013, "black", 6)
+        # Side art (Q1 fix round, I5): a painted purple card inset 4 cm in the panel's profile, a
+        # pink stripe down its front edge, a ringed yellow planet, sparkles, and the game's title
+        # on a black band up the screen box. Each layer a 1 mm card 7 mm over the one under it
+        # (the z-fight guard's plane tolerance is 6 mm); no two cards of a layer overlap.
         x = xo + s * 0.004
-        _hull("SideArt", [(x, 0.1, 0.35), (x, 0.1, -0.25), (x, 0.7, -0.25), (x, 1.4, 0.35), (x + s * 0.003, 0.4, 0.1)], "purple", False)
-        _hull("SideArt2", [(x + s * 0.003, 0.45, 0.35), (x + s * 0.003, 1.1, -0.1), (x + s * 0.003, 1.5, 0.0), (x + s * 0.003, 1.5, 0.35), (x + s * 0.006, 1.0, 0.2)], "pink", False)
-        ball("Star", (x + s * 0.005, 1.25, 0.18), 0.06, "yellow", 2, 5)
-        ob("Scratch", (x + s * 0.007, 0.55, 0.0), (0.002, 0.004, 0.12), "wood", roll=0, pitch=25)
+
+        def card(base, yz, k, mk):
+            xx = x + s * 0.007 * k
+            _hull(base, [(xx + s * dx, y, z) for (y, z) in yz for dx in (0.0, 0.001)], mk, False)
+
+        def shrink(part, d):
+            cy = sum(p[0] for p in part) / len(part)
+            cz = sum(p[1] for p in part) / len(part)
+            out = []
+            for (y, z) in part:
+                vy, vz = cy - y, cz - z
+                ln = math.hypot(vy, vz)
+                out.append((y + vy / ln * d, z + vz / ln * d))
+            return out
+
+        for part in prof[:2]:
+            card("SideArt", shrink(part, 0.04), 0, "purple")
+        card("ArtStripe", [(0.1, -0.25), (0.1, -0.19), (0.66, -0.19), (0.66, -0.25)], 1, "pink")
+        ring = [(0.6 + 0.07 * math.sin(math.radians(a)) + 0.012 * math.cos(math.radians(a)), 0.1 + 0.27 * math.cos(math.radians(a))) for a in range(0, 360, 30)]
+        card("ArtRing", ring, 1, "orange")
+        disc = [(0.6 + 0.15 * math.sin(math.radians(a)), 0.1 + 0.15 * math.cos(math.radians(a))) for a in range(0, 360, 30)]
+        card("ArtPlanet", disc, 2, "yellow")
+        for (sy, sz, r) in ((0.3, -0.1, 0.05), (1.0, 0.25, 0.04), (0.95, -0.12, 0.03)):
+            card("ArtSparkle", [(sy + r, sz), (sy, sz + r * 0.4), (sy - r, sz), (sy, sz - r * 0.4)], 1, "yellow")
+        card("ArtTitleBand", [(1.18, -0.08), (1.18, 0.34), (1.4, 0.34), (1.4, -0.03)], 1, "black")
+        for k in range(4):
+            z0 = -0.03 + k * 0.09
+            card("ArtLetter", [(1.22, z0), (1.22, z0 + 0.06), (1.36, z0 + 0.06), (1.36, z0)], 2, ["yellow", "pink", "yellow", "pink"][k])
+        ob("Scratch", (x + s * 0.008, 0.3, 0.2), (0.002, 0.004, 0.08), "wood", roll=0, pitch=25)
     # screen: black bezel, the glowing tube behind glass, a crack
     _hull("Bezel", [(x, y, z) for x in (-w + 0.02, w - 0.02) for (y, z) in ((1.06, -0.2), (1.54, -0.08), (1.06, -0.17), (1.54, -0.05))], "black", False)
     _hull("Screen", [(x, y, z) for x in (-0.28, 0.28) for (y, z) in ((1.12, -0.205), (1.49, -0.115))], "screen", False)
@@ -359,6 +391,13 @@ def arcade_cabinet():
                 pts.append((cx + rx, q.y, q.z))
         return _hull(base, pts, mk, False)
 
+    # The game on the screen, dark on the glow, so its way up reads: a score bar along the top, a
+    # row of invaders, the player's ship at the bottom (Q1 fix round, I5).
+    on_screen("ScreenScore", -0.15, 0.345, 0.08, 0.008, 0.003, 0.005, "black")
+    for k in range(4):
+        on_screen("ScreenInvader", -0.18 + k * 0.12, 0.29, 0.025, 0.015, 0.003, 0.005, "black")
+    on_screen("ScreenShip", 0.05, 0.06, 0.03, 0.01, 0.003, 0.005, "black")
+    on_screen("ScreenGun", 0.05, 0.078, 0.008, 0.01, 0.003, 0.005, "black")
     for a in (30, -50, 110):
         on_screen("Crack", 0.08, 0.22, 0.09, 0.003, 0.007, 0.01, "white", roll=a)
     # marquee: lit panel under the hood lip, with title stripes

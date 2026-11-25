@@ -36,8 +36,8 @@ omni_range = 2.0
 script = ExtResource("3_os421")
 
 [node name="PoleNeon" type="OmniLight3D" parent="Lights" unique_id=1210374733]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.06, 5.3, -2.14)
-light_color = Color(1, 0.34901962, 0.6, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.135, 6.185, -1.86)
+light_color = Color(1, 0.62, 0.62, 1)
 light_energy = 1.5
 omni_range = 3.0
 script = ExtResource("3_os421")

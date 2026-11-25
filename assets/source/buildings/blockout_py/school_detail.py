@@ -387,11 +387,12 @@ for f in range(3):
         Wr = WF("x", 0.3, 1)
         for (ax, face, out, a0, a1, wy0, wy1) in S["boarded"]:
             if ax == "x" and face == 0.0 and x0 < a0 < x1 and abs(wy0 - (y0 + 1.0)) < 0.01:
-                Wr.box("Radiator", a0 - 0.1, a1 + 0.1, y0 + 0.15, y0 + 0.75, 0.05, 0.15, "city_plaster")
+                # 3 cm off the wall (backed by it within the prop audit's reach; no clutter body).
+                Wr.box("Radiator", a0 - 0.1, a1 + 0.1, y0 + 0.15, y0 + 0.75, 0.03, 0.13, "city_plaster")
                 for q in range(int((a1 - a0 + 0.2) / 0.08)):
                     a = a0 - 0.08 + q * 0.08
-                    Wr.box("RadFin", a, a + 0.03, y0 + 0.12, y0 + 0.78, 0.04, 0.16, "fixture")
-                Wr.tube("RadPipe", (a1 + 0.12, y0 + 0.25, 0.1), (a1 + 0.12, y0 + 0.015, 0.1), 0.02, "steel_dk", 5)
+                    Wr.box("RadFin", a, a + 0.03, y0 + 0.12, y0 + 0.78, 0.02, 0.14, "fixture")
+                Wr.tube("RadPipe", (a1 + 0.12, y0 + 0.25, 0.08), (a1 + 0.12, y0 + 0.015, 0.08), 0.02, "steel_dk", 5)
         # Ceiling lights (one dead, one come loose in some rooms); none over the collapsed hole.
         for j, z in enumerate((2.2, 5.0)):
             cx = (x0 + x1) / 2
