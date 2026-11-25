@@ -69,12 +69,11 @@ const ROOMS: Dictionary = {
 			# corridor, classrooms and stairwell walk out with 0 drops (they were drop-only rooms).
 			# Task 3's layout before it: flight 2 tops out in a pocket at the south end
 			# of the stairwell (x -9.7..-5.7, z < -7.7) walled off from the floor-3 corridor by the stair
-			# hole, flight 3 and WallStair, so floor 3 had no walk out. Still drop-only: the first floor's
-			# pocket under that top landing (south of both flights, walled in by WallStair, flight 2's
-			# wedge and flight 1's stair hole): it leaves by one storey's drop (into the hole),
-			# capped at DROP_STOREY.
-			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -7.7, 4.0, 7.4)],
-			["Stairwell1Pocket", 4.0, Rect2(-9.7, -9.7, 4.0, 2.0), DROP_STOREY],
+			# hole, flight 3 and WallStair, so floor 3 had no walk out. Floor 2's pocket under that top
+			# landing (z < -7.7, walled in by WallStair, flight 2's wedge and flight 1's stair hole) was
+			# drop-only until the floor-2 link: the same door gap in WallStair one storey down (school.py
+			# LINK2) opens it into ClassA1, so all of Stairwell1 walks out with 0 drops.
+			["Corridor1", 4.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell1", 4.0, Rect2(-9.7, -9.7, 4.0, 9.4)],
 			["ClassA2", 8.0, Rect2(-5.4, -9.7, 5.0, 6.7)], ["ClassB2", 8.0, Rect2(-0.1, -9.7, 4.7, 6.7)], ["ClassC2", 8.0, Rect2(4.9, -9.7, 4.8, 6.7)],
 			["Corridor2", 8.0, Rect2(-5.7, -2.7, 15.4, 2.4)], ["Stairwell2", 8.0, Rect2(-9.7, -9.7, 4.0, 9.4)],
 		],

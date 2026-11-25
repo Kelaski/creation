@@ -53,9 +53,12 @@ box("WallRail", 1.25, 1.35, 12.0, 13.0, S0, S1, "inner")
 # floor 3 is walked to, not dropped from. 2.3 m clear (headroom >= 2.2), 1.2 m wide; the pocket
 # (z 0.3..2.3) is its landing.
 LINK = (0.55, 1.75, 8.0, 10.3)
+# The floor-2 link: the same gap one storey down opens floor 2's pocket (under the floor-3 landing,
+# walled in by WallStair, flight 2's wedge and flight 1's hole) into ClassA1, level on Floor2.
+LINK2 = (0.55, 1.75, 4.0, 6.3)
 for f in range(3):
     y0, y1 = 4 * f, 4 * f + 3.7
-    wall_z("WallStair", 3.3, 3.6, 0.3, 7.0, y0, y1, [LINK] if f == 2 else (), mkey="inner")
+    wall_z("WallStair", 3.3, 3.6, 0.3, 7.0, y0, y1, {1: [LINK2], 2: [LINK]}.get(f, ()), mkey="inner")
     wall_x("WallCorridor", 7.0, 7.3, 3.3, 18.7, y0, y1,
            [(5.5, 6.7, y0, y0 + 2.2), (10.6, 11.8, y0, y0 + 2.2), (15.6, 16.8, y0, y0 + 2.2)], mkey="inner")
     wall_z("WallClass", 8.6, 8.9, 0.3, 7.0, y0, y1, mkey="inner")

@@ -359,7 +359,7 @@ for f in range(3):
         Wb.box("ChalkTray", 2.06, 5.14, y0 + 0.9, y0 + 0.94, 0.035, 0.1, "city_wood_dark")
         for s in range(rr.randint(3, 6)):  # scribbles
             Wb.obox("Chalk", rr.uniform(2.4, 4.8), rr.uniform(y0 + 1.15, y0 + 2.0), 0.052, rr.uniform(0.1, 0.4), 0.008, 0.002, "white", tilt=rr.uniform(-15, 15))
-        if not (f == 2 and k == 0):  # ClassA2: the stair link's door gap is there (task CC)
+        if not (f >= 1 and k == 0):  # ClassA1/A2: the stair links' door gaps are there
             Wb.box("Map", 0.8, 1.7, y0 + 1.3, y0 + 2.3, 0.008, 0.012, "poster2")
         Wc = WF("x", 7.0, -1)  # the corridor wall, inside the room
         clock(Wc, (x0 + x1) / 2 + 0.6, y0 + 2.9, r=0.18)
@@ -393,10 +393,12 @@ for f in range(3):
         # Classroom doors: frames both sides, the leaf open flat in the room.
         da = {0: (5.5, 6.7), 1: (10.6, 11.8), 2: (15.6, 16.8)}[k]
         doorway(WF("x", 7.3, 1), da[0], da[1], 2.2, T, mk="city_wood_dark", y=y0)
-        if f == 2 and k == 0:
-            # The floor-3 stair link (task CC): flight 2's top pocket opens east through WallStair
-            # into ClassA2 (school.py LINK), frames on both faces, no leaf (the door is gone).
-            doorway(WF("z", 3.6, 1), LINK[0], LINK[1], LINK[3] - LINK[2], T, mk="city_wood_dark", y=y0)
+        if f >= 1 and k == 0:
+            # The stair links: flight 2's top pocket (floor 3, school.py LINK) and the pocket under
+            # it (floor 2, LINK2) open east through WallStair into ClassA2 / ClassA1, frames on both
+            # faces, no leaf (the door is gone).
+            L = LINK if f == 2 else LINK2
+            doorway(WF("z", 3.6, 1), L[0], L[1], L[3] - L[2], T, mk="city_wood_dark", y=y0)
         if rr.random() < 0.7:
             door_leaf(WF("x", 7.0, -1), da[1] + 0.03, da[1] + 1.23, 2.2, "city_wood", y=y0)
         else:

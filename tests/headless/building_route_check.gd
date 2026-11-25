@@ -159,6 +159,7 @@ func _walk_small_arena() -> void:
 			_check(r == "" and on_floor2 and inside, "small arena HouseNorth from start %s: the garage rubble ramp walks from the street through the floor-2 window onto floor 2 (%s; player at %s, on floor %s, inside %s)" % [off, r, _p.global_position, _p.is_on_floor(), inside])
 		_check_rubble_perches(arena, house)
 	await _walk_school_floor3(arena)
+	await _walk_school_floor2_pocket(arena)
 	await _check_clutter_blocks(arena)
 	arena.queue_free()
 	await get_tree().physics_frame
@@ -208,6 +209,49 @@ func _walk_school_floor3(arena: Node3D) -> void:
 			await _step()
 		var back: Vector3 = arena.to_local(_p.global_position)
 		_check(r2 == "" and absf(back.y - FLOOR2_Y) <= 0.2, "small arena School from start %s: walks back from the floor-3 corridor down to floor 2 (%s; at %s)" % [off, r2, back])
+
+
+## The school's floor-2 link: the pocket under flight 2's top landing (stairwell south end, walled in
+## by WallStair, flight 2's wedge and flight 1's hole) opens east through the same door gap in
+## WallStair one storey down (school.py LINK2) into ClassA1. A player walks from the foot of flight 2
+## (Stair3) along the floor-2 corridor, through ClassA1's door and the gap into the pocket, and back
+## out the same way to the corridor. Points in the arena's own frame (school.py world coordinates).
+const POCKET2_IN: Array[Vector3] = [
+	Vector3(4.0, 4.0, 8.5), Vector3(6.1, 4.0, 8.5), Vector3(6.1, 4.0, 6.2), Vector3(4.4, 4.0, 1.15), Vector3(3.0, 4.0, 1.15), Vector3(1.0, 4.0, 1.15),
+]
+const POCKET2_OUT: Array[Vector3] = [
+	Vector3(3.0, 4.0, 1.15), Vector3(4.4, 4.0, 1.15), Vector3(6.1, 4.0, 6.2), Vector3(6.1, 4.0, 8.5),
+]
+## Floor 2's pocket (x, z, in the arena frame: south of flight 1's hole, west of WallStair).
+const POCKET2: Rect2 = Rect2(-0.7, 0.3, 4.0, 2.0)
+
+
+func _walk_school_floor2_pocket(arena: Node3D) -> void:
+	var school: Building = arena.get_node_or_null(^"Buildings/School") as Building
+	if school == null:
+		return
+	var foot: Node3D = school.find_child("Stair3", true, false) as Node3D
+	if foot == null:
+		return
+	for off: Vector3 in START_OFFSETS:
+		await _place(foot.global_position + off + Vector3(0.0, 0.05, 0.0))
+		var legs_in: Array[Vector3] = []
+		for p: Vector3 in POCKET2_IN:
+			legs_in.append(arena.to_global(p))
+		var r: String = await walk_legs(legs_in, legs_in.size(), "Pocket2In")
+		var here: Vector3 = arena.to_local(_p.global_position)
+		var in_pocket: bool = POCKET2.has_point(Vector2(here.x, here.z)) and absf(here.y - FLOOR2_Y) <= 0.2
+		_check(r == "" and in_pocket, "small arena School from start %s: walks from the floor-2 corridor through ClassA1 and the floor-2 link into the stairwell pocket (%s; at %s)" % [off, r, here])
+		var legs_out: Array[Vector3] = []
+		for p: Vector3 in POCKET2_OUT:
+			legs_out.append(arena.to_global(p))
+		var r2: String = await walk_legs(legs_out, legs_out.size(), "Pocket2Out")
+		for t: int in int(SETTLE_SECONDS / DT):
+			_set_input(Vector2.ZERO, 0.0, false, false)
+			await _step()
+		var back: Vector3 = arena.to_local(_p.global_position)
+		var in_corridor: bool = FLOOR3_CORRIDOR.has_point(Vector2(back.x, back.z)) and absf(back.y - FLOOR2_Y) <= 0.2
+		_check(r2 == "" and in_corridor, "small arena School from start %s: walks back out of the floor-2 pocket to the floor-2 corridor (%s; at %s)" % [off, r2, back])
 
 
 ## Solid clutter (task CC): a player walking straight at a roof piece is stopped in front of it.
