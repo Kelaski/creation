@@ -16,8 +16,9 @@ extends Node
 ## --map=<small|medium|large> (every role; default small, the lobby's default): the host picks that
 ## map size from the room before the first Start, and every game checks both matches load that arena.
 ## Time of day: the host picks FFA_TOD from the room for the free-for-all (host and A light it), and
-## Random for the tag match: the host writes the preset it rolled into the marker, and A and the late
-## joiner B check their arena plays it.
+## TAG_TOD (a different preset, so a stale one can't pass) for the tag match: the host writes the
+## round's preset into the marker, and A and the late joiner B check their arena plays it. (Random's
+## roll itself is time_of_day_check's.)
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const WATCHDOG_S: float = 110.0  ## any role: gives up (FAIL) after this long
@@ -30,6 +31,7 @@ const CHEST: float = 1.0  ## m above the target's feet that a aims at
 const HOST_LINGER_S: float = 3.0  ## host: seconds it stays after B's player spawned (B and A see it)
 const LOBBY_PAUSE_S: float = 1.0  ## host: seconds in the lobby before the tag match (as a person would)
 const FFA_TOD: String = "dusk"  ## host: the time of day it picks for the free-for-all
+const TAG_TOD: String = "night"  ## host: the one it picks for the tag match (not FFA_TOD)
 const MARKER_PREFIX: String = "tag running "  ## the marker's line: this, then the tag match's preset
 
 var _role: String = ""
@@ -278,8 +280,8 @@ func _run_host() -> void:
 
 	(_room().get_node(^"%Tag") as Button).button_pressed = true
 	_check(Lobby.settings["mode"] == "tag", "5. host: mode switched to tag from the room")
-	_pick_tod(Lobby.TOD_RANDOM)
-	_check(Lobby.settings["time_of_day"] == Lobby.TOD_RANDOM, "5. host: time of day set back to Random from the room")
+	_pick_tod(TAG_TOD)
+	_check(Lobby.settings["time_of_day"] == TAG_TOD, "5. host: time of day set to %s from the room" % TAG_TOD)
 	(_room().get_node(^"%Start") as Button).pressed.emit()
 	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
 	_check(ok, "5. host: tag Start loads Match and both players spawn")
@@ -289,7 +291,7 @@ func _run_host() -> void:
 			"5. host: opposite teams, the host 0 and the joiner 1 (host %d, joiner %d)" % [_player(1).team, _player(a).team])
 	_check(_arena_ok(), "5. host: the tag match plays the %s arena (%s)" % [_map, _arena_name()])
 	var rolled: String = str(Lobby.settings.get("tod", ""))
-	_check(rolled in TimeOfDay.NAMES and _arena_tod() == rolled, "5. host: Random rolled %s and the tag match is lit so (%s)" % [rolled, _arena_tod()])
+	_check(rolled == TAG_TOD and _arena_tod() == TAG_TOD, "5. host: the tag match is lit %s, not the last match's %s (settings %s, arena %s)" % [TAG_TOD, FFA_TOD, rolled, _arena_tod()])
 	var marker := FileAccess.open(_marker, FileAccess.WRITE)  # the runner starts joiner B now
 	if marker != null:
 		marker.store_line(MARKER_PREFIX + rolled)
@@ -360,7 +362,7 @@ func _run_a() -> void:
 	_check(_player(1).team == 0 and _player(_me()).team == 1, "5. a: opposite teams, the host 0 and us 1 (host %d, us %d)" % [_player(1).team, _player(_me()).team])
 	_check(_arena_ok(), "5. a: the tag match plays the %s arena (%s)" % [_map, _arena_name()])
 	ok = await _until(func() -> bool: return _marker_tod() != "", 30.0)
-	_check(ok and _arena_tod() == _marker_tod(), "5. a: the tag match is lit as the host rolled, %s (%s)" % [_marker_tod(), _arena_tod()])
+	_check(ok and _marker_tod() == TAG_TOD and _arena_tod() == TAG_TOD, "5. a: the tag match is lit as the host's, %s, not %s (marker %s, arena %s)" % [TAG_TOD, FFA_TOD, _marker_tod(), _arena_tod()])
 
 	ok = await _until(func() -> bool: return _player_count() == 3, 60.0)
 	_check(ok, "6. a: joiner B's player shows up here (%d players)" % _player_count())
@@ -494,7 +496,7 @@ func _run_b() -> void:
 	var join := _room().get_node(^"%JoinMatch") as Button
 	_check(join.visible, "6. b: Join match is on offer")
 	_check(_arena_ok(), "6. b: the running match plays the %s arena (%s)" % [_map, _arena_name()])
-	_check(_marker_tod() != "" and _arena_tod() == _marker_tod(), "6. b: joining late, the match is lit as the host rolled, %s (%s)" % [_marker_tod(), _arena_tod()])
+	_check(_marker_tod() == TAG_TOD and _arena_tod() == TAG_TOD, "6. b: joining late, the match is lit as the host's, %s (marker %s, arena %s)" % [TAG_TOD, _marker_tod(), _arena_tod()])
 	var teams: Array[int] = []
 	for p: Node in _match().get_node(^"Players").get_children():
 		teams.append((p as Player).team)

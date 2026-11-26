@@ -1,7 +1,8 @@
 shader_type sky;
 // A stylised, TF2-like painted sky: a two-colour gradient, banded clouds with hard painted edges,
 // the sun or moon disk at the light's direction, stars at night and a distant city skyline on the
-// horizon. No TIME, so the radiance map is only redrawn when a preset changes the uniforms.
+// horizon. No TIME and no LIGHT0 built-ins (the light's direction is the light_dir uniform), and
+// the Sky runs in PROCESS_MODE_QUALITY, so radiance is only redrawn when a preset changes uniforms.
 
 uniform vec3 sky_top : source_color = vec3(0.25, 0.5, 0.85);
 uniform vec3 sky_horizon : source_color = vec3(0.75, 0.85, 0.95);
@@ -13,6 +14,8 @@ uniform vec3 cloud_shade : source_color = vec3(0.72, 0.78, 0.88);
 uniform sampler2D cloud_noise : repeat_enable, filter_linear_mipmap;
 uniform float stars = 0.0;
 uniform vec3 disk_color : source_color = vec3(1.0, 0.97, 0.85);
+// Unit direction toward the sun or moon (ArenaTimeOfDay sets it from the preset).
+uniform vec3 light_dir = vec3(0.0, 0.8, -0.6);
 uniform float disk_size = 0.035;
 uniform float disk_glow = 0.35;
 uniform bool is_moon = false;
@@ -70,8 +73,8 @@ void sky() {
 	}
 
 	// Sun or moon disk and its glow.
-	if (LIGHT0_ENABLED) {
-		vec3 L = normalize(LIGHT0_DIRECTION);
+	{
+		vec3 L = normalize(light_dir);
 		float cs = dot(d, L);
 		float ang = acos(clamp(cs, -1.0, 1.0));
 		float disk = smoothstep(disk_size, disk_size * 0.85, ang);
@@ -94,9 +97,7 @@ void sky() {
 		float body = smoothstep(edge, edge + 0.035, n);
 		float top = smoothstep(edge + 0.08, edge + 0.12, n);
 		vec3 cc = mix(cloud_shade, cloud_light, top);
-		if (LIGHT0_ENABLED) {
-			cc += disk_color * pow(max(dot(d, normalize(LIGHT0_DIRECTION)), 0.0), 6.0) * 0.25;
-		}
+		cc += disk_color * pow(max(dot(d, normalize(light_dir)), 0.0), 6.0) * 0.25;
 		float fade = smoothstep(0.0, 0.18, y);
 		col = mix(col, cc, body * fade);
 	}

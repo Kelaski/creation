@@ -18,6 +18,13 @@ const ARENAS: Array[Array] = [
 ## wreck's hazard blinkers (BlinkLight: always flashing, day or night).
 const EXEMPT_SCRIPTS: Array[String] = ["res://props/buildings/blink_light.gd"]
 const EPS: float = 0.001
+## Groups an arena has no lights in, on purpose: medium and large have greybox buildings with no
+## windows, rooms or signs yet (street lamps only). Every other arena-group pair must have lights,
+## and a listed pair must stay empty, so this list is updated when those buildings get lights.
+const EXPECTED_EMPTY: Dictionary[String, Array] = {
+	"medium": [TimeOfDay.GROUP_INTERIOR, TimeOfDay.GROUP_NEON],
+	"large": [TimeOfDay.GROUP_INTERIOR, TimeOfDay.GROUP_NEON],
+}
 
 var _failed: int = 0
 
@@ -64,6 +71,18 @@ func _check_arena(size: String, path: String) -> void:
 	_check(suns.size() == 1 and tod.is_ancestor_of(suns[0]), "%s: one DirectionalLight3D, the TimeOfDay's (%d)" % [size, suns.size()])
 	var sun := tod.get_node(^"Sun") as DirectionalLight3D
 	_check(sun.shadow_enabled, "%s: the sun casts shadows" % size)
+	var sky: Sky = (tod.get_node(^"WorldEnvironment") as WorldEnvironment).environment.sky
+	_check(sky.process_mode == Sky.PROCESS_MODE_QUALITY, "%s: the sky's radiance is redrawn only on change (quality mode, %d)" % [size, sky.process_mode])
+	_check(not (sky.sky_material as ShaderMaterial).shader.code.contains("LIGHT0_"), "%s: the sky shader reads no LIGHT0 built-ins" % size)
+	var small: int = 0
+	for node: Node in arena.find_children("*", "GeometryInstance3D", true, false):
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		if tod.is_ancestor_of(gi):
+			continue
+		var diag: float = (gi.global_transform * gi.get_aabb()).size.length()
+		if diag < tod.small_caster_size and gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			small += 1
+	_check(small == 0, "%s: no piece under %.1f m casts a sun shadow (%d do)" % [size, tod.small_caster_size, small])
 	_check(tod.preset_name == ArenaTimeOfDay.DEFAULT_PRESET, "%s: plays %s unless told otherwise (%s)" % [size, ArenaTimeOfDay.DEFAULT_PRESET, tod.preset_name])
 	_check_ground(size, arena, tod)
 	_check_groups(size, arena, tod)
@@ -91,6 +110,8 @@ func _check_arena(size: String, path: String) -> void:
 		# The light shines along its -Z.
 		if (-sun.global_basis.z).normalized().dot(p.light_direction()) < 0.999:
 			bad.append("sun direction %s, want %s" % [-sun.global_basis.z, p.light_direction()])
+		if (sky_mat.get_shader_parameter(&"light_dir") as Vector3).dot(-p.light_direction()) < 0.999:
+			bad.append("sky light_dir")
 		bad.append_array(_level_faults(arena, p))
 		var what: String = ", ".join(bad) if not bad.is_empty() else "(sky, sun, ambient, fog, glow, light levels)"
 		_check(bad.is_empty(), "%s: %s applies %s" % [size, id, what])
@@ -148,9 +169,13 @@ func _check_groups(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
 	for u: String in untagged:
 		print("HIT untagged light: %s" % u)
 	_check(untagged.is_empty(), "%s: every Light3D is in one tod_* group or exempt (%d off; groups %s, %d exempt)" % [size, untagged.size(), counts, exempt])
-	_check(counts.get(TimeOfDay.GROUP_STREET, 0) > 0, "%s: street lamps are lit by tod_street lights (%d)" % [size, counts.get(TimeOfDay.GROUP_STREET, 0)])
-	if size == "small":
-		_check(counts.get(TimeOfDay.GROUP_INTERIOR, 0) > 0 and counts.get(TimeOfDay.GROUP_NEON, 0) > 0, "small: building lights in tod_interior and tod_neon")
+	var empty: Array = EXPECTED_EMPTY.get(size, [])
+	for g: StringName in TimeOfDay.GROUPS:
+		var c: int = counts.get(g, 0)
+		if g in empty:
+			_check(c == 0, "%s: %s is expected empty (no such lights there yet): %d" % [size, g, c])
+		else:
+			_check(c > 0, "%s: %s has lights (%d)" % [size, g, c])
 
 
 ## The horizon ground: under the TimeOfDay node, out to the horizon, casting no shadow, with no

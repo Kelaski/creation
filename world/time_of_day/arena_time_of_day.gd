@@ -29,6 +29,10 @@ const OFF_LEVEL: float = 0.01
 ## Shadows reach this far from the camera (m): the playable arena, no further.
 @export var shadow_distance: float = 80.0
 @export var sky_radiance_size: Sky.RadianceSize = Sky.RADIANCE_SIZE_128
+## Arena pieces smaller than this (world bounding-box diagonal, m) cast no sun shadow: bolts,
+## lenses, brick lumps and other clutter whose few-centimetre shadows nobody sees, but which cost
+## a shadow draw call per split (small street at dusk: 2062 -> about 1500 draw calls). 0 = off.
+@export var small_caster_size: float = 0.6
 
 @onready var _world_env: WorldEnvironment = $WorldEnvironment
 @onready var _sun: DirectionalLight3D = $Sun
@@ -55,7 +59,25 @@ func use_preset(preset_id: String) -> void:
 
 func _ready() -> void:
 	_build_environment()
+	_drop_small_casters()
 	apply(preset)
+
+
+## Turns off sun-shadow casting on the arena's pieces under small_caster_size. Render-only:
+## players and anything spawned later keep their shadows. Returns how many it turned off.
+func _drop_small_casters() -> int:
+	var arena: Node = get_parent()
+	if arena == null or small_caster_size <= 0.0:
+		return 0
+	var n: int = 0
+	for node: Node in arena.find_children("*", "GeometryInstance3D", true, false):
+		var g: GeometryInstance3D = node as GeometryInstance3D
+		if is_ancestor_of(g) or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF 				or g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		if (g.global_transform * g.get_aabb()).size.length() < small_caster_size:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n += 1
+	return n
 
 
 func _build_environment() -> void:
@@ -65,7 +87,9 @@ func _build_environment() -> void:
 	var sky: Sky = Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = sky_radiance_size
-	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	# Quality: the radiance map is redrawn only when a uniform changes (a preset applies). Automatic
+	# picks incremental for a shader with custom uniforms, which updates it every frame.
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -112,6 +136,7 @@ func apply(p: TimeOfDay) -> void:
 	env.glow_intensity = p.glow_intensity
 	env.tonemap_exposure = p.exposure
 	var dir: Vector3 = p.light_direction()
+	_sky_mat.set_shader_parameter(&"light_dir", -dir)  # toward the light: the disk, glow, cloud rim
 	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD
 	_sun.global_basis = Basis.looking_at(dir, up)
 	_sun.light_color = p.light_color
