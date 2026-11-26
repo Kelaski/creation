@@ -18,10 +18,15 @@ const ARENAS: Array[Array] = [
 	["medium", "res://maps/arena_medium_01.tscn"],
 	["large", "res://maps/arena_large_01.tscn"],
 ]
-## Lights the time of day must not drive (besides the TimeOfDay node's own sun or moon): the lot
-## wreck's hazard blinkers (BlinkLight in no tod_* group: always flashing, day or night). A
-## BlinkLight in tod_interior (a dying tube, V2) is driven like any other.
-const EXEMPT_SCRIPTS: Array[String] = ["res://props/buildings/blink_light.gd"]
+## Lights the time of day must not drive (besides the TimeOfDay node's own sun or moon), by path
+## under the arena: the lot wreck's two hazard blinkers (BlinkLight, flashing day and night). The
+## list is exact (V2 fix round 1: a script rule let any ungrouped BlinkLight through, so a
+## forgotten interior blinker would have passed); a grouped BlinkLight is driven like any light.
+const EXEMPT: Dictionary[String, PackedStringArray] = {
+	"small": ["Rim/LotW/Wreck/HazardFront", "Rim/LotW/Wreck/HazardRear"],
+	"medium": [],
+	"large": [],
+}
 ## V2: the small arena's enterable buildings (Building.building_type), each with room lights.
 const LIT_BUILDINGS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 const EPS: float = 0.001
@@ -165,14 +170,18 @@ func _check_groups(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
 	var untagged: PackedStringArray = []
 	var counts: Dictionary[StringName, int] = {}
 	var exempt: int = 0
+	var listed: PackedStringArray = EXEMPT.get(size, PackedStringArray()) as PackedStringArray
+	var found: PackedStringArray = []
 	for n: Node in arena.find_children("*", "Light3D", true, false):
 		var l: Light3D = n as Light3D
 		var gs: Array[StringName] = []
 		for g: StringName in TimeOfDay.GROUPS:
 			if l.is_in_group(g):
 				gs.append(g)
-		var scr: Script = l.get_script() as Script
-		var is_exempt: bool = tod.is_ancestor_of(l) or (scr != null and scr.resource_path in EXEMPT_SCRIPTS and gs.is_empty())
+		var path: String = String(arena.get_path_to(l))
+		var is_exempt: bool = tod.is_ancestor_of(l) or path in listed
+		if path in listed:
+			found.append(path)
 		if is_exempt:
 			exempt += 1
 			if not gs.is_empty():
@@ -185,6 +194,10 @@ func _check_groups(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
 	for u: String in untagged:
 		print("HIT untagged light: %s" % u)
 	_check(untagged.is_empty(), "%s: every Light3D is in one tod_* group or exempt (%d off; groups %s, %d exempt)" % [size, untagged.size(), counts, exempt])
+	found.sort()
+	var want: PackedStringArray = listed.duplicate()
+	want.sort()
+	_check(found == want, "%s: exactly the %d listed hazard blinkers are exempt (%s)" % [size, want.size(), found])
 	var empty: Array = EXPECTED_EMPTY.get(size, [])
 	for g: StringName in TimeOfDay.GROUPS:
 		var c: int = counts.get(g, 0)

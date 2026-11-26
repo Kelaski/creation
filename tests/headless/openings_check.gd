@@ -2,9 +2,15 @@ extends Node
 ## Openings and glass (visual pass V2), small arena. The generator records every opening it made
 ## (assets/source/buildings/proud/<model>.json "openings": kind, axis, plane, out, a0, a1, y0, y1,
 ## wall thickness; detail.py glass_record):
-## - "hole" (a damage hole) and "open" (a broken window) are real: across the opening, at least one
-##   ray straight through the wall is clear of collision AND of the model's visible mesh -- no
-##   black void card, no fake depth, the room shows behind it;
+## - "hole" (a damage hole) and "open" (a broken window) are real: of a GRID x GRID lattice of
+##   rays straight in through the opening's rect, at least MIN_CLEAR of them get through the wall
+##   AND on into the room -- their first hit, collision or any visible mesh of the building (its
+##   model, furniture and glass), lies REACH or more past the inner face, or nothing is hit for
+##   ROOM_DEPTH; or what it first meets is solid (collision there) and past the inner face (a
+##   floor's edge, a partition's end, furniture, the far wall); a visual-only piece first (trim, a
+##   picture, a card) counts only REACH into the room, or as furniture. A hole is recorded as its collision rects (the ragged
+##   rows), not their bounding rect. (Fix round 1: one clear ray of 25, through the wall thickness
+##   only, passed a hole that a picture hung across.)
 ## - "glass" (a pane): see-through and solid -- the wall's visible mesh is cut there (a ray through
 ##   the pane's middle meets none of it), the Glass_<model> mesh has the pane there, its material is
 ##   transparent, the Glass_ mesh casts no shadow, and the ray meets collision inside the wall.
@@ -20,6 +26,18 @@ const MUST_HOLE: PackedStringArray = ["house_north"]
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005
 const GRID: int = 5
+## Share of an opening's rays that must reach the room. A hole's record is its bounding rect: its
+## ragged rows step in at the corners, and its studs stand in it (5 cm every 0.4 m).
+const MIN_CLEAR: float = 0.6
+## A ray reaches the room when its first hit is this far past the inner face (a floor, furniture,
+## the far wall), or it hits nothing for ROOM_DEPTH.
+const REACH: float = 0.25
+const ROOM_DEPTH: float = 3.0
+## A solid hit (collision, and seen there) at or past the inner face (this tolerance) is in the
+## room: the floor, a partition's end, furniture, the far wall. Not the hole's own wall or a stud
+## standing in the hole (both inside the wall's thickness).
+const INSIDE: float = -0.01
+const L_FLOOR: int = 1  ## Motor.L_FLOOR (building floors and stairs)
 const MASK: int = 0xFFFF
 
 var _failed: int = 0
@@ -49,12 +67,13 @@ func _ready() -> void:
 		var data: Dictionary = JSON.parse_string(f.get_as_text()) as Dictionary
 		var openings: Array = data.get("openings", []) as Array
 		var tris: Array[Array] = _meshes(b)  # [[TriangleMesh, Transform3D inverse, is_glass, MeshInstance3D]]
+		var all_tris: Array[Array] = _meshes(b, true)
 		var counts: Dictionary[String, int] = {"hole": 0, "open": 0, "glass": 0}
 		var bad: PackedStringArray = []
 		for o: Array in openings:
 			var kind: String = o[0] as String
 			counts[kind] = counts.get(kind, 0) + 1
-			var why: String = _check_glass(space, tris, o) if kind == "glass" else _check_open(space, tris, o)
+			var why: String = _check_glass(space, tris, o) if kind == "glass" else _check_open(space, all_tris, o)
 			if why != "":
 				bad.append("%s %s a %.2f..%.2f y %.2f..%.2f: %s" % [kind, _face(o), o[4], o[5], o[6], o[7], why])
 		for s: String in bad:
@@ -67,7 +86,23 @@ func _ready() -> void:
 			# Negatives: a patch of the solid south wall (clapboard over studs, no opening) read as a
 			# hole or a pane is caught.
 			var solid: Array = ["hole", "x", 24.0, -1, 0.5, 1.0, 0.6, 0.95, 0.3]
-			_check(_check_open(space, tris, solid) != "", "selftest: a solid wall patch read as a hole is caught")
+			_check(_check_open(space, all_tris, solid) != "", "selftest: a solid wall patch read as a hole is caught")
+			# A picture hung across a real hole (the fix round's bug): a card 3 cm inside the inner face.
+			var hole: Array = []
+			for o: Array in openings:
+				if o[0] == "hole" and o[1] == "x":
+					hole = o
+					break
+			if not hole.is_empty():
+				var card: MeshInstance3D = MeshInstance3D.new()
+				var bm: BoxMesh = BoxMesh.new()
+				bm.size = Vector3(float(hole[5]) - float(hole[4]), float(hole[7]) - float(hole[6]), 0.02)
+				card.mesh = bm
+				b.add_child(card)
+				card.global_position = _p(hole, (float(hole[4]) + float(hole[5])) * 0.5, (float(hole[6]) + float(hole[7])) * 0.5, -float(hole[8]) - 0.04)
+				var with_card: Array[Array] = _meshes(b, true)
+				_check(_check_open(space, with_card, hole) != "", "selftest: a card hung across a real hole, inside the room, is caught")
+				card.free()
 			_check(_check_glass(space, tris, solid) != "", "selftest: a solid wall patch read as glass is caught")
 		var glass: MeshInstance3D = b.find_child("Glass_" + name, true, false) as MeshInstance3D
 		_check(glass != null and glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and _all_transparent(glass),
@@ -89,18 +124,46 @@ static func _p(o: Array, a: float, y: float, d: float) -> Vector3:
 func _check_open(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array) -> String:
 	var t: float = float(o[8])
 	var clear: int = 0
+	var blockers: Dictionary[String, int] = {}
 	for i: int in GRID:
 		for k: int in GRID:
 			var a: float = lerpf(float(o[4]), float(o[5]), (i + 0.5) / GRID)
 			var y: float = lerpf(float(o[6]), float(o[7]), (k + 0.5) / GRID)
 			var from: Vector3 = _p(o, a, y, FACE_CLEAR)
-			var to: Vector3 = _p(o, a, y, -t + FACE_CLEAR)
+			var to: Vector3 = _p(o, a, y, -t - ROOM_DEPTH)
 			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, MASK)
 			q.hit_back_faces = true
 			q.hit_from_inside = true
-			if space.intersect_ray(q).is_empty() and not _hits(tris, from, to, false):
-				clear += 1
-	return "" if clear > 0 else "no clear line through it (collision or a visible card in all %d)" % (GRID * GRID)
+			var length: float = from.distance_to(to)
+			var hit: Dictionary = space.intersect_ray(q)
+			var solid_at: float = length if hit.is_empty() else from.distance_to(hit["position"] as Vector3)
+			var seen: Array = _first_hit_owner(tris, from, to)
+			var seen_at: float = seen[0] as float
+			var inner: float = t + FACE_CLEAR
+			if seen_at >= length - 0.001 and solid_at >= length - 0.001:
+				clear += 1  # nothing for ROOM_DEPTH: open room
+			elif seen_at < solid_at - 0.03:
+				# A visible piece with no collision of its own first (trim, a picture, a card): the
+				# room only when it lies well inside it, or it is furniture.
+				if seen_at >= inner + REACH or _is_furniture(seen[1] as Node):
+					clear += 1
+				else:
+					var key: String = "seen %s at %.2f" % [(seen[1] as Node).name, seen_at]
+					blockers[key] = blockers.get(key, 0) + 1
+			else:
+				# Solid first: the room when it is past the inner face (the far wall, a partition's
+				# end), or it is a floor (a storey's slab edge where the hole spans it) or furniture.
+				var body: Node = hit.get("collider", null) as Node
+				var floor_hit: bool = body is CollisionObject3D and ((body as CollisionObject3D).collision_layer & L_FLOOR) != 0
+				if solid_at >= inner + INSIDE or floor_hit or _is_furniture(body):
+					clear += 1
+				else:
+					var key2: String = "solid %s at %.2f" % [body.name if body != null else "?", solid_at]
+					blockers[key2] = blockers.get(key2, 0) + 1
+	var share: float = float(clear) / float(GRID * GRID)
+	if share >= MIN_CLEAR:
+		return ""
+	return "only %d of %d rays reach the room (%.0f%%, want %.0f%%; stopped by %s)" % [clear, GRID * GRID, share * 100.0, MIN_CLEAR * 100.0, blockers]
 
 
 func _check_glass(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array) -> String:
@@ -130,11 +193,12 @@ func _check_glass(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array
 	return ", ".join(why)
 
 
-## Every MeshInstance3D of the building's model (the furniture apart) as a TriangleMesh.
-func _meshes(b: Node3D) -> Array[Array]:
+## Every MeshInstance3D of the building's model (the furniture apart; everything with `all`) as a
+## TriangleMesh.
+func _meshes(b: Node3D, all: bool = false) -> Array[Array]:
 	var out: Array[Array] = []
 	var model: Node = b.get_node_or_null(^"Model")
-	for n: Node in (model if model != null else b).find_children("*", "MeshInstance3D", true, false):
+	for n: Node in (b if all or model == null else model).find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n as MeshInstance3D
 		if mi.mesh == null:
 			continue
@@ -151,6 +215,30 @@ static func _hits(tris: Array[Array], from: Vector3, to: Vector3, glass: bool) -
 		var r: Dictionary = (e[0] as TriangleMesh).intersect_segment(inv * from, inv * to)
 		if not r.is_empty():
 			return true
+	return false
+
+
+## [distance, MeshInstance3D] of the first visible triangle along from -> to ([length, null] if none).
+static func _first_hit_owner(tris: Array[Array], from: Vector3, to: Vector3) -> Array:
+	var best: float = from.distance_to(to)
+	var who: Node = null
+	for e: Array in tris:
+		var inv: Transform3D = e[1] as Transform3D
+		var mi: MeshInstance3D = e[3] as MeshInstance3D
+		var r: Dictionary = (e[0] as TriangleMesh).intersect_segment(inv * from, inv * to)
+		if not r.is_empty():
+			var d: float = from.distance_to(mi.global_transform * (r["position"] as Vector3))
+			if d < best:
+				best = d
+				who = mi
+	return [best, who]
+
+
+static func _is_furniture(n: Node) -> bool:
+	while n != null:
+		if n.name == &"Furniture":
+			return true
+		n = n.get_parent()
 	return false
 
 

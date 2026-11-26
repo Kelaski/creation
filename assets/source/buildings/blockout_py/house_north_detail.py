@@ -381,7 +381,8 @@ def missing_run(W, a0, a1, y, sd):
 for (W, holes, cavs, runs, sd) in ((WS, HOLES_S, CAV_S, RUNS_S, 1900), (WW, HOLES_W, CAV_W, RUNS_W, 1910)):
     for j, rows in enumerate(cavs):
         cavity(W, rows, sd + j)
-        glass_record(W, *holes[j], T, "hole")
+        for q in merged(rows):  # the collision opening's own rects (fix round 1: not the bounding rect)
+            glass_record(W, *q, T, "hole")
     for j, (a0, a1, y) in enumerate(runs):
         missing_run(W, a0, a1, y, sd + 5 + j)
     W.decal("Cracks", holes[0][1] + 0.1, holes[0][1] + 0.7, holes[0][2] + 0.2, holes[0][3] + 0.5, "city_cracks", d=0.03)
@@ -554,7 +555,9 @@ for y in (0.015, 4.0):
     for (W, a0, a1, holes) in ((WF("z", IX0, 1), IZ0, IZ1, [(DOOR[0], DOOR[1], 0, 1)] if y < 1 else []),
                                (WF("z", IX1, -1), IZ0, IZ1, []), (WF("x", IZ0, 1), IX0, IX1, []),
                                (WF("x", IZ1, -1), IX0, IX1, [(1.2, 6.4, 0, 9)] + ([(5.9, 7.6, 0, 9)] if y > 1 else []))):
-        band(W, a0 + 0.02, a1 - 0.02, y, y + 0.12, 0.02, "city_wood_dark", [(h[0], h[1], -1, 99) for h in holes])
+        # (V2 fix round 1: broken at the street holes too -- it ran across them inside the room.)
+        cut = CUT_W if (W.axis, W.plane) == ("z", IX0) else (CUT_S if (W.axis, W.plane) == ("x", IZ0) else [])
+        band(W, a0 + 0.02, a1 - 0.02, y, y + 0.12, 0.02, "city_wood_dark", [(h[0], h[1], -1, 99) for h in holes] + _grow(cut, 0.02))
 # Ceiling lights: a dead bowl fitting per room downstairs, bare bulbs upstairs.
 # (Q1 grounding: the third hung over the stairwell, under no ceiling; the bulbs hung clear of the
 # collar ties: each one's flex now drops from a tie.)
@@ -595,7 +598,9 @@ with clutter("TV", col=("box", ("TVStand", "TV")), separate=False):
     box("TV", 3.6, 3.95, 0.5, 0.95, 25.05, 25.85, "tv", collide=False)
     box("TVScreen", 3.95, 3.96, 0.56, 0.9, 25.12, 25.78, "glass_dirty", collide=False)
 box("Rug", 4.4, 6.5, 0.015, 0.022, 25.05, 26.3, "rug", collide=False)
-for (W, a, y, mk, tilt) in ((WF("z", 3.5, 1), 24.7, 1.7, "poster2", 0), (WF("x", IZ0, 1), 6.6, 1.8, "poster1", 7),
+# (V2 fix round 1: the east room's picture hung at a 6.6, over what is now the street hole: it
+# floated in the opening, its dark back to the street. It hangs beside the hole.)
+for (W, a, y, mk, tilt) in ((WF("z", 3.5, 1), 24.7, 1.7, "poster2", 0), (WF("x", IZ0, 1), 5.3, 1.8, "poster1", 7),
                             (WF("z", 3.2, -1), 24.8, 5.8, "poster3", -9), (WF("x", IZ0, 1), 0.75, 5.9, "poster2", 4)):
     W.obox("PicFrame", a, y, 0.015, 0.3, 0.24, 0.015, "city_wood_dark", tilt=tilt)
     W.obox("Picture", a, y, 0.032, 0.25, 0.19, 0.003, mk, tilt=tilt)
