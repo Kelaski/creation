@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://cvhud7dsijhyb"]
+
+[ext_resource type="PackedScene" uid="uid://dojkp6bq06vfb" path="res://assets/models/street/gazebo.glb" id="1_33qaf"]
+
+[node name="gazebo" type="Node3D" unique_id=1728596993]
+
+[node name="Model" parent="." unique_id=856650542 instance=ExtResource("1_33qaf")]
+
+[node name="LampLight" type="OmniLight3D" parent="." unique_id=949054425 groups=["tod_street"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 2.2, 0.03)
+light_color = Color(1, 0.8392157, 0.6, 1)
+light_energy = 0.9
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 20.0
+omni_range = 6.0
+omni_attenuation = 0.8

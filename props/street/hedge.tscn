@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://bp5xi06dkxmc1"]
+
+[ext_resource type="PackedScene" uid="uid://b0eo8jq1lq7ba" path="res://assets/models/street/hedge.glb" id="1_8j61q"]
+
+[node name="hedge" type="Node3D" unique_id=1262884619]
+
+[node name="Model" parent="." unique_id=1828101327 instance=ExtResource("1_8j61q")]

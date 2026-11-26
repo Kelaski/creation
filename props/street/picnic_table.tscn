@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://dugi2vw5q5sf3"]
+
+[ext_resource type="PackedScene" uid="uid://dfvvqxi05lx7e" path="res://assets/models/street/picnic_table.glb" id="1_x054k"]
+
+[node name="picnic_table" type="Node3D" unique_id=995537876]
+
+[node name="Model" parent="." unique_id=716197040 instance=ExtResource("1_x054k")]

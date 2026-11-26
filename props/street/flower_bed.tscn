@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://bxm4xdrcfgpkb"]
+
+[ext_resource type="PackedScene" uid="uid://cqdbvejg12sbb" path="res://assets/models/street/flower_bed.glb" id="1_l3mry"]
+
+[node name="flower_bed" type="Node3D" unique_id=1857794648]
+
+[node name="Model" parent="." unique_id=1293918163 instance=ExtResource("1_l3mry")]

@@ -1,6 +1,7 @@
 # Street props, redone to the detail bar (quality pass Q2, ruling R14): bench, street_lamp,
 # traffic_signal, planter, fountain, bus_stop, tree, rock, shrub, news_box, billboard,
-# welcome_sign, fence_panel, fence_post and gate. Until Q2 these were hand-built twelve-face
+# welcome_sign, fence_panel, fence_post and gate; the park kit (GPF): park_lamp, flower_bed, hedge,
+# picnic_table, statue, gazebo, park_bin and bush. Until Q2 these were hand-built twelve-face
 # blockouts with no generator.
 # Collision is kept exactly: each build first loads the prop's *-colonly / *-convcolonly objects
 # from its current .blend (street_post_import.gd puts them on L_WALL, mask 0, no_wallrun by size).
@@ -20,7 +21,8 @@ _cars = open(ROOT + "assets/source/street/street_py/cars.py").read()
 exec(_cars[_cars.index("def flatten_colors"):_cars.index("def finish_car")])
 
 PROPS = ["bench", "street_lamp", "traffic_signal", "planter", "fountain", "bus_stop", "tree", "rock",
-         "shrub", "news_box", "billboard", "welcome_sign", "fence_panel", "fence_post", "gate"]
+         "shrub", "news_box", "billboard", "welcome_sign", "fence_panel", "fence_post", "gate",
+         "park_lamp", "flower_bed", "hedge", "picnic_table", "statue", "gazebo", "park_bin", "bush"]
 
 COLORS.update({
     # (Base Color values are linear: 0.14 shows as sRGB 0.41, a mid grey. Cast iron and painted
@@ -48,6 +50,7 @@ EMIT_STRENGTH.update({"lamp_glow": 2.2, "ad_glow": 1.0, "flood": 2.0, "water_she
 # Pieces whose base name starts with one of these go to the soft groups (see the header).
 FOLIAGE = ("Leaf", "Foliage", "Moss", "Bush", "Hedge")
 WATER = ("Water", "Jet", "Splash")
+PARK = ("park_lamp", "flower_bed", "hedge", "picnic_table", "statue", "gazebo", "park_bin", "bush")
 KEEP = ("Base", "Board", "LampGreen", "LampAmber", "LampRed", "DressA", "DressB", "DressC")
 
 
@@ -803,7 +806,7 @@ def _wall_dress_common(W, rnd):
     and a few chipped bricks; the dirty-wall shader does the grime."""
     for k in range(3):
         x = -W + 0.7 + k * (2 * W - 1.4) / 2 + rnd.uniform(-0.2, 0.2)
-        ob("MossFoot", (x, 0.08, -0.111), (rnd.uniform(0.2, 0.4), 0.06, 0.002), "moss")
+        ob("MossFoot", (x, 0.085, -0.111), (rnd.uniform(0.2, 0.4), 0.06, 0.002), "moss")
     # (Placed clear of every dressing: a chip under a poster or the sign would share its plane.)
     for (x, y) in ((-1.7, 4.9), (1.7, 1.2), (-0.2, 5.2), (0.3, 3.4)):
         ob("BrickChip", (x + rnd.uniform(-0.05, 0.05), y, -0.083), (0.1, 0.03, 0.0015), "rust")
@@ -872,7 +875,7 @@ def fence_post():
     stays outside the ring like the old post's."""
     ob("PierBase", (0.0, 0.3, 0.0), (0.2, 0.3, 0.2), "city_concrete")
     ob("Pier", (0.0, 3.275, 0.0), (0.18, 2.675, 0.18), "city_brick")
-    ob("PierBand", (0.0, 2.975, 0.0), (0.195, 0.075, 0.195), "city_concrete")
+    ob("PierBand", (0.0, 2.975, 0.0), (0.195, 0.095, 0.195), "city_concrete")  # 2 cm past the wall's string course both ways: no shared top or bottom plane
     ob("PierCap", (0.0, 6.025, 0.0), (0.21, 0.075, 0.21), "city_concrete")
     _hull("PierTop", [(dx, 6.1, dz) for dx in (-0.19, 0.19) for dz in (-0.19, 0.19)] + [(0.0, 6.3, 0.0)], "city_concrete", False)
     ball("Finial", (0.0, 6.33, 0.0), 0.05, "stone", 3, 8)
@@ -887,8 +890,8 @@ def gate():
     a ground rail, brick end piers with concrete caps (the wall's), rust runs and a tag."""
     for s in (-1, 1):
         x = s * 5.85
-        ob("EndBase", (x, 0.3, 0.0), (0.15, 0.3, 0.25), "city_concrete")
-        ob("EndPier", (x, 3.25, 0.0), (0.14, 2.65, 0.23), "city_brick")
+        ob("EndBase", (x, 0.32, 0.0), (0.15, 0.32, 0.235), "city_concrete")  # off the border post base's top and front planes where they meet
+        ob("EndPier", (x, 3.26, 0.0), (0.14, 2.64, 0.23), "city_brick")  # its hidden foot off the border pier's (0.6)
         ob("EndCap", (x, 5.975, 0.0), (0.15, 0.075, 0.25), "city_concrete")
         x0, x1 = (0.03, 5.72) if s > 0 else (-5.72, -0.03)  # the outer stile runs into the pier: no slit
         xc, hw = (x0 + x1) / 2, (x1 - x0) / 2
@@ -936,6 +939,346 @@ def gate():
     for k, c in enumerate(("graffiti2", "graffiti")):
         for j in range(5):
             ob("Tag", (1.4 + j * 0.16 + k * 0.05, 1.5 + 0.06 * math.sin(j * 1.9 + k) + k * 0.1, -0.0395 - 0.002 * k), (0.08, 0.025, 0.0015), c, roll=25 * math.sin(j * 2.1 + k))
+
+
+# ------------------------------------------------------------------------------------------------
+# GPF: park decoration. New props (no earlier .blend): their collision is built here, as one
+# Collision-colonly mesh (every part's convex hull in one trimesh: one StaticBody3D, the street
+# kit's rule), or none for the low, walk-through ones (flower bed, hedge).
+COLORS.update({
+    "bronze": (0.22, 0.42, 0.36), "bronze_dk": (0.12, 0.24, 0.20), "bronze_hi": (0.42, 0.62, 0.52),
+    "paint_white": (0.88, 0.87, 0.82), "flower_p": (0.55, 0.25, 0.75), "flower_o": (0.98, 0.52, 0.15),
+    "dropping": (0.93, 0.93, 0.88), "pigeon": (0.42, 0.44, 0.50), "lantern": (0.06, 0.08, 0.07), "shingle": (0.42, 0.13, 0.10), "shingle_dk": (0.26, 0.08, 0.07),
+    "bin_green": (0.10, 0.26, 0.14), "bag_black": (0.03, 0.03, 0.035), "flower_pk": (0.92, 0.45, 0.62),
+})
+
+
+def col_parts(parts):
+    """One collision-only trimesh (Collision-colonly) from convex parts, each a list of Godot points."""
+    bm = bmesh.new()
+    for pts in parts:
+        b2 = bmesh.new()
+        for p in pts:
+            b2.verts.new(g2b(p))
+        bmesh.ops.convex_hull(b2, input=b2.verts[:])
+        for v in [v for v in b2.verts if not v.link_faces]:
+            b2.verts.remove(v)
+        me2 = bpy.data.meshes.new("tmp")
+        b2.to_mesh(me2)
+        b2.free()
+        bm.from_mesh(me2)
+        bpy.data.meshes.remove(me2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("Collision")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("Collision-colonly", me)
+    S["coll"].objects.link(o)
+    o.display_type = "WIRE"
+    return o
+
+
+def box_pts(x0, x1, y0, y1, z0, z1):
+    return [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+
+
+def park_lamp():
+    """A park lantern post (3.6 m): a fluted cast-iron foot with bolts, a slim post with collars and
+    a ladder bar, a four-pane lantern glowing warm in a cage, a pointed hood, a finial; a lost-cat
+    flyer, a sticker and rust from the foot. Solid (the pole). LampLight in the scene (tod_street)."""
+    lathe("Foot", [(0.16, 0.0), (0.16, 0.04), (0.13, 0.07), (0.12, 0.35), (0.09, 0.42), (0.075, 0.48)], "pole", 12)
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        ob("Flute", (0.122 * math.cos(a), 0.21, 0.122 * math.sin(a)), (0.01, 0.12, 0.01), "pole_hi", yaw=-math.degrees(a))
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        bolt("AnchorBolt", (0.145 * math.cos(a), 0.04, 0.145 * math.sin(a)), 0.01)
+    lathe("Post", [(0.07, 0.46), (0.055, 1.6), (0.045, 3.0), (0.045, 3.05)], "pole", 10)
+    for y in (0.5, 1.4, 2.9):
+        lathe("Collar", [(0.07 - y * 0.008, y - 0.025), (0.08 - y * 0.008, y), (0.07 - y * 0.008, y + 0.025)], "pole_hi", 10)
+    tube("LadderBar", (-0.14, 2.75, 0.0), (0.14, 2.75, 0.0), 0.012, "pole", 6)
+    for s in (-1, 1):
+        ball("BarEnd", (s * 0.14, 2.75, 0.0), 0.02, "pole_hi", 2, 6)
+    lathe("Spider", [(0.045, 3.03), (0.1, 3.12), (0.1, 3.15)], "pole_hi", 10)
+    lathe("Tray", [(0.13, 3.15), (0.15, 3.18), (0.15, 3.2)], "lantern", 4, twist=45)
+    lathe("LampGlass", [(0.11, 3.2), (0.15, 3.48)], "lamp_glow", 4, twist=45)
+    for i in range(4):
+        a = i * math.pi / 2
+        tube("Cage", (0.115 * math.cos(a), 3.2, 0.115 * math.sin(a)), (0.155 * math.cos(a), 3.48, 0.155 * math.sin(a)), 0.01, "lantern", 6)
+    tube("Mantle", (0.0, 3.22, 0.0), (0.0, 3.3, 0.0), 0.025, "lamp_glow", 8)
+    lathe("Hood", [(0.17, 3.48), (0.17, 3.5), (0.05, 3.62), (0.0, 3.64)], "lantern", 4, twist=45)
+    ball("Finial", (0.0, 3.66, 0.0), 0.025, "pole_hi", 2, 6)
+    ob("Flyer", (0.0, 1.45, -0.06), (0.06, 0.08, 0.002), "paper")
+    ob("FlyerInk", (0.0, 1.49, -0.0635), (0.04, 0.012, 0.0015), "dark")
+    ob("FlyerPhoto", (0.0, 1.42, -0.0635), (0.03, 0.025, 0.0015), "orange")
+    ob("Sticker", (0.052, 2.1, 0.0), (0.002, 0.025, 0.025), "graffiti2")
+    ob("RustRun", (0.124, 0.22, 0.0), (0.003, 0.1, 0.012), "rust")
+    tuft("Weeds", (0.17, 0.0, 0.08), 0.2, 41)
+    tuft("Weeds", (-0.16, 0.0, -0.09), 0.17, 42)
+    col_parts([box_pts(-0.12, 0.12, 0.0, 3.6, -0.12, 0.12)])
+
+
+def flower_bed():
+    """A raised flower bed (2.4 x 1.2 m, knee-low, walk-through): dressed stone kerbs, dark soil,
+    rows of tulips (red, yellow, white) and marigolds over leafy clumps, a little KEEP OFF stake,
+    a trodden corner with a footprint and weeds."""
+    W, D = 1.2, 0.6
+    for (cx, cz, hx, hz) in ((0.0, -D + 0.06, W, 0.06), (0.0, D - 0.06, W, 0.06), (-W + 0.06, 0.0, 0.06, D - 0.12), (W - 0.06, 0.0, 0.06, D - 0.12)):
+        ob("Kerb", (cx, 0.11, cz), (hx, 0.11, hz), "city_stone")
+    for k in range(5):
+        ob("KerbJoint", (-W + 0.4 * (k + 1), 0.222, -D + 0.06), (0.006, 0.0025, 0.06), "stone_dk")
+    ob("Soil", (0.0, 0.1, 0.0), (W - 0.12, 0.1, D - 0.12), "soil")  # down to the ground: it lies on the floor (prop_audit solid_look)
+    rnd = random.Random(611)
+    for i in range(7):
+        for j in range(3):
+            x = -W + 0.3 + i * 0.3 + rnd.uniform(-0.04, 0.04)
+            z = -D + 0.25 + j * 0.35 + rnd.uniform(-0.04, 0.04)
+            if i == 6 and j == 0:
+                continue  # the trodden corner
+            blob("Leaf", (x, 0.2, z), 0.09, "leaf_dk" if (i + j) % 2 else "leaf", 620 + i * 3 + j, squash=0.6)
+            h = rnd.uniform(0.3, 0.42)
+            tube("FlowerStem", (x, 0.2, z), (x, h, z), 0.006, "leaf", 4)
+            c = ("flower_r", "flower_y", "flower_w", "flower_p")[(i + 2 * j) % 4]
+            lathe("Tulip", [(0.0, h - 0.01), (0.03, h + 0.02), (0.028, h + 0.07), (0.0, h + 0.06)], c, 6, c=(x, z))
+    for k in range(6):
+        x = -W + 0.25 + k * 0.38
+        ball("Marigold", (x, 0.24, -D + 0.17), 0.035, "flower_o", 2, 6)
+    # KEEP OFF stake and the trodden corner
+    tube("Stake", (W - 0.3, 0.18, D - 0.25), (W - 0.3, 0.55, D - 0.25), 0.012, "city_wood", 5)
+    ob("StakeSign", (W - 0.3, 0.52, D - 0.262), (0.12, 0.06, 0.006), "white")
+    ob("StakeInk", (W - 0.3, 0.52, D - 0.2715), (0.09, 0.015, 0.0015), "red")
+    ob("Footprint", (W - 0.32, 0.201, -D + 0.25), (0.05, 0.002, 0.1), "dark", yaw=20)
+    for (x, z, sd) in ((-W - 0.03, -D + 0.2, 631), (W + 0.03, D - 0.2, 632), (0.4, -D - 0.03, 633), (-0.4, D + 0.03, 634)):
+        tuft("Weeds", (x, 0.0, z), 0.18, sd)
+
+
+def hedge():
+    """A clipped box hedge (3 x 0.95 x 0.8 m, walk-through foliage): woody stems at the foot, the
+    hedge built of overlapping leaf lumps trimmed square, darker low down and lighter on top, a
+    bald gap, a crisp packet and a can caught in it, dead leaves underneath."""
+    rnd = random.Random(651)
+    for k in range(7):
+        x = -1.3 + k * 0.43
+        tube("Stem", (x, 0.0, 0.0), (x + rnd.uniform(-0.05, 0.05), 0.25, rnd.uniform(-0.05, 0.05)), 0.025, "bark", 5)
+    for i in range(9):
+        for (y, tone, r) in ((0.32, "leaf_dk", 0.3), (0.62, "leaf", 0.28), (0.82, "leaf_lt", 0.2)):
+            x = -1.25 + i * 0.31 + rnd.uniform(-0.03, 0.03)
+            if i == 5 and y > 0.7:
+                continue  # a bald gap on top
+            for z in (-0.14, 0.14):
+                clump("Hedge", (x, y, z + rnd.uniform(-0.02, 0.02)), r, tone, 660 + i * 7 + int(y * 10) + (1 if z > 0 else 0), squash=0.8)
+    ob("CrispPacket", (0.6, 0.55, -0.4), (0.05, 0.07, 0.01), "wrapper", yaw=15, roll=60)
+    tube("CanStuck", (-0.8, 0.4, -0.38), (-0.75, 0.48, -0.42), 0.033, "can_red", 8)
+    for k in range(8):
+        a = k * 0.8
+        ob("FallenLeaf", (-1.2 + k * 0.34, 0.022, -0.45 if k % 2 else 0.45), (0.03, 0.003, 0.02), "orange" if k % 2 else "bark", yaw=a * 70)
+
+
+def picnic_table():
+    """A picnic table (1.8 x 0.78 x 1.6 m, solid): A-frame legs and cross braces, a plank top with
+    gaps and bolt heads, the bench planks either side, carved initials, a paper cup, a ketchup smear,
+    a bird dropping; weeds at the feet."""
+    L = 0.9
+    for s in (-1, 1):
+        x = s * 0.68
+        for zs in (-1, 1):
+            tube("Leg", (x, 0.02, zs * 0.61), (x, 0.74, zs * 0.12), 0.045, "city_wood_dark", 6)  # a slanted tube dips its rim 2 cm
+        ob("SeatBearer", (x, 0.42, 0.0), (0.04, 0.035, 0.8), "city_wood_dark")
+        ob("TopBearer", (x, 0.715, 0.0), (0.04, 0.03, 0.4), "city_wood_dark")
+        tube("Brace", (x * 0.98, 0.43, 0.0), (0.0, 0.7, 0.0), 0.03, "city_wood_dark", 6)
+    for k in range(5):
+        z = -0.32 + k * 0.16
+        ob("TopPlank", (0.0, 0.765, z), (L, 0.02, 0.07), "city_oak")
+        for s in (-1, 1):
+            bolt("Bolt", (s * 0.68, 0.785, z), 0.008)
+    for zs in (-1, 1):
+        for k in range(2):
+            z = zs * (0.62 + k * 0.15 - 0.075)
+            ob("SeatPlank", (0.0, 0.47, z), (L, 0.02, 0.065), "city_oak")
+    for k in range(4):
+        ob("Carving", (-0.3 + k * 0.05, 0.786, 0.05), (0.018, 0.002, 0.004), "dark", yaw=30 + k * 35)
+    lathe("Cup", [(0.0, 0.785), (0.03, 0.785), (0.04, 0.88), (0.0, 0.88)], "white", 10, c=(0.4, -0.2))
+    ob("Ketchup", (-0.5, 0.786, -0.2), (0.06, 0.002, 0.03), "red", yaw=40)
+    ob("Dropping", (0.2, 0.491, 0.62), (0.025, 0.002, 0.02), "dropping")
+    for (x, z, sd) in ((-0.7, 0.68, 671), (0.7, -0.68, 672)):
+        tuft("Weeds", (x, 0.0, z), 0.2, sd)
+    col_parts([box_pts(-0.9, 0.9, 0.0, 0.785, -0.4, 0.4), box_pts(-0.9, 0.9, 0.0, 0.49, -0.76, 0.76)])
+
+
+def statue():
+    """The town founder on a stone plinth (3.6 m, solid): a stepped base, a column with a brass
+    plaque and a carved band, the bronze (verdigris) figure -- a portly man in a frock coat, one
+    hand on his lapel, the other pointing a rolled scroll, a top hat -- streaked green where the
+    rain runs, pigeon droppings and a pigeon on the hat, a spray tag on the plinth. The collision
+    tops out in points (the figure, the hat): nothing up there to stand on."""
+    ob("Step", (0.0, 0.1, 0.0), (0.7, 0.1, 0.7), "city_stone")
+    ob("Step", (0.0, 0.28, 0.0), (0.58, 0.08, 0.58), "city_stone")
+    ob("Column", (0.0, 1.0, 0.0), (0.45, 0.64, 0.45), "city_stone")
+    ob("Band", (0.0, 1.55, 0.0), (0.48, 0.05, 0.48), "stone_dk")
+    ob("Cap", (0.0, 1.68, 0.0), (0.47, 0.08, 0.47), "city_stone")
+    ob("Plaque", (0.0, 1.05, -0.456), (0.26, 0.16, 0.006), "brass")
+    for k in range(3):
+        ob("PlaqueInk", (0.0, 1.13 - k * 0.07, -0.4635), (0.2 - k * 0.04, 0.012, 0.0015), "dark")
+    for j in range(4):
+        ob("Tag", (-0.25 + j * 0.13, 0.55 + 0.04 * math.sin(j * 2.0), -0.457), (0.065, 0.025, 0.002), "graffiti", roll=25 * math.sin(j * 1.7))
+    # the figure (bronze): legs, frock coat, waistcoat, head and hat, arms
+    y0 = 1.76
+    for s in (-1, 1):
+        tube("Leg", (s * 0.12, y0, 0.02), (s * 0.11, y0 + 0.62, 0.0), 0.085, "bronze", 8)
+        ob("Shoe", (s * 0.12, y0 + 0.04, -0.06), (0.07, 0.04, 0.13), "bronze_dk")
+    lathe("Coat", [(0.0, y0 + 0.45), (0.3, y0 + 0.45), (0.3, y0 + 0.75), (0.32, y0 + 1.05), (0.27, y0 + 1.3), (0.15, y0 + 1.4), (0.0, y0 + 1.42)], "bronze", 12)
+    ob("Waistcoat", (0.0, y0 + 1.05, -0.27), (0.13, 0.22, 0.03), "bronze_hi")
+    for k in range(4):
+        ball("Button", (0.0, y0 + 0.9 + k * 0.08, -0.305), 0.015, "bronze_dk", 2, 6)
+    tube("Neck", (0.0, y0 + 1.38, 0.0), (0.0, y0 + 1.5, 0.0), 0.07, "bronze", 8)
+    ball("Head", (0.0, y0 + 1.6, -0.02), 0.13, "bronze", 4, 10)
+    ball("Nose", (0.0, y0 + 1.6, -0.15), 0.03, "bronze_hi", 2, 6)
+    ob("Moustache", (0.0, y0 + 1.55, -0.14), (0.07, 0.015, 0.02), "bronze_dk")
+    lathe("HatBrim", [(0.0, y0 + 1.68), (0.2, y0 + 1.68), (0.2, y0 + 1.71), (0.0, y0 + 1.71)], "bronze_dk", 12)
+    lathe("Hat", [(0.12, y0 + 1.7), (0.13, y0 + 1.95), (0.0, y0 + 1.95)], "bronze_dk", 12)
+    tube("ArmL", (-0.3, y0 + 1.25, 0.0), (-0.18, y0 + 1.0, -0.25), 0.065, "bronze", 8)  # hand on the lapel
+    ball("HandL", (-0.12, y0 + 1.05, -0.3), 0.05, "bronze_hi", 2, 6)
+    tube("ArmR", (0.3, y0 + 1.25, 0.0), (0.55, y0 + 1.35, -0.38), 0.065, "bronze", 8)  # pointing the scroll
+    ball("HandR", (0.58, y0 + 1.36, -0.42), 0.05, "bronze_hi", 2, 6)
+    tube("Scroll", (0.55, y0 + 1.36, -0.45), (0.72, y0 + 1.4, -0.56), 0.03, "bronze_hi", 8)
+    # verdigris rain streaks, droppings, a pigeon on the hat
+    for k in range(5):
+        a = k * 1.3
+        ob("Streak", (0.31 * math.cos(a), y0 + 0.75, 0.31 * math.sin(a)), (0.012, 0.18, 0.004), "bronze_hi", yaw=-math.degrees(a) + 90)
+    for (x, y, z) in ((0.08, y0 + 1.955, 0.03), (-0.2, y0 + 1.36, 0.05), (0.25, y0 + 1.36, 0.06)):
+        ob("Dropping", (x, y, z), (0.03, 0.004, 0.025), "dropping")
+    blob("Pigeon", (0.0, y0 + 1.97, 0.0), 0.08, "pigeon", 690, squash=0.8)  # sat into the crown
+    ball("PigeonHead", (0.0, y0 + 2.03, -0.07), 0.035, "pigeon", 2, 6)
+    tuft("Weeds", (0.72, 0.0, 0.3), 0.2, 691)
+    tuft("Weeds", (-0.3, 0.0, 0.72), 0.18, 692)
+    # collision: the plinth (its top under the figure's feet), the figure to a point at the hat
+    col_parts([box_pts(-0.7, 0.7, 0.0, 0.2, -0.7, 0.7), box_pts(-0.47, 0.47, 0.2, 1.76, -0.47, 0.47),
+               box_pts(-0.42, 0.42, 1.76, 1.8, -0.42, 0.42) + [(0.0, y0 + 2.1, 0.0)]])
+
+
+def gazebo():
+    """A hexagonal bandstand gazebo (5.6 m across): a low deck with a bevelled edge, six turned posts
+    in white paint with fretwork brackets, lattice rails on four sides (two entrances, low and
+    walk-through), a steep shingled roof (60 degrees: nothing to stand on) with a fascia, a finial
+    and a weather vane, a hanging lantern (LampLight in the scene), a wasp nest, tags on a post,
+    leaves on the deck."""
+    R = 2.1
+    P = [(R * math.cos(math.pi / 6 + k * math.pi / 3), R * math.sin(math.pi / 6 + k * math.pi / 3)) for k in range(6)]
+    # deck: concrete footing and a plank top, bevelled edge (walkable)
+    deck = [(x * 1.06, z * 1.06) for (x, z) in P]
+    _hull("Deck", [(x, 0.0, z) for (x, z) in deck] + [(x * 0.97, 0.12, z * 0.97) for (x, z) in deck], "city_concrete", False)
+    _hull("DeckTop", [(x * 0.95, 0.1, z * 0.95) for (x, z) in deck] + [(x * 0.93, 0.14, z * 0.93) for (x, z) in deck], "city_wood", False)
+    for k in range(8):
+        a = k * 0.9
+        ob("DeckLeaf", (1.2 * math.cos(a), 0.142, 1.1 * math.sin(a)), (0.03, 0.002, 0.02), "orange" if k % 2 else "bark", yaw=a * 70)
+    EAVE = 2.7
+    for k, (x, z) in enumerate(P):
+        lathe("Post", [(0.09, 0.12), (0.09, 0.3), (0.06, 0.4), (0.06, 2.4), (0.08, 2.5), (0.08, EAVE + 0.03)], "paint_white", 8, c=(x, z))  # into the deck and the roof: no shared plane
+        # fretwork brackets towards the neighbours
+        for j in (-1, 1):
+            (nx, nz) = P[(k + j) % 6]
+            dx, dz = (nx - x), (nz - z)
+            L = math.hypot(dx, dz)
+            ux, uz = dx / L, dz / L
+            tube("Bracket", (x, 2.3, z), (x + ux * 0.45, EAVE - 0.05, z + uz * 0.45), 0.025, "paint_white", 5)
+    for k in range(6):
+        (x0, z0), (x1, z1) = P[k], P[(k + 1) % 6]
+        mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+        yaw = -math.degrees(math.atan2(z1 - z0, x1 - x0))
+        L = math.hypot(x1 - x0, z1 - z0) / 2 - 0.08
+        ob("Beam", (mx, EAVE - 0.09, mz), (L + 0.08, 0.075, 0.06), "paint_white", yaw=yaw)
+        ob("Fascia", (mx * 1.2, EAVE - 0.04, mz * 1.2), (L + 0.3, 0.08, 0.02), "city_paintwood_red", yaw=yaw)
+        if k in (1, 4):
+            continue  # the entrances (south and north)
+        ob("RailTop", (mx, 0.95, mz), (L, 0.03, 0.04), "paint_white", yaw=yaw)
+        ob("RailFoot", (mx, 0.2, mz), (L, 0.03, 0.04), "paint_white", yaw=yaw)
+        n = 7
+        for i in range(n):
+            t = -L + (i + 0.5) * 2 * L / n
+            px, pz = mx + t * math.cos(math.radians(-yaw)), mz + t * math.sin(math.radians(-yaw))
+            ob("Lattice", (px, 0.575, pz), (0.02, 0.34, 0.012), "paint_white", yaw=yaw, roll=35)
+            ob("Lattice", (px, 0.575, pz), (0.02, 0.34, 0.012), "paint_white", yaw=yaw, roll=-35)
+    # roof: a steep hex pyramid (60 degrees), shingled, with a finial and a weather vane
+    RO = R * 1.2
+    ro = [(RO * math.cos(math.pi / 6 + k * math.pi / 3), RO * math.sin(math.pi / 6 + k * math.pi / 3)) for k in range(6)]
+    apex = EAVE + RO * 0.866 * math.tan(math.radians(60))  # 60 degrees over the flats: lib.CREST's fall
+    _hull("RoofDeck", [(x, EAVE, z) for (x, z) in ro] + [(x, EAVE + 0.06, z) for (x, z) in ro] + [(0.0, apex, 0.0)], "shingle", False)
+    for k in range(1, 6):  # shingle courses: thin bands round the cone
+        f = k / 6.0
+        y = EAVE + 0.06 + (apex - EAVE - 0.06) * f
+        fb = f - 0.06 / (apex - EAVE - 0.06)
+        lathe("Course", [(RO * (1 - fb) + 0.02, y - 0.06), (RO * (1 - f) + 0.004, y)], "shingle_dk", 6)  # a shingle row's lip
+    for k in range(6):
+        (x0, z0), (x1, z1) = ro[k], ro[(k + 1) % 6]
+        tube("Hip", (x0, EAVE + 0.06, z0), (0.0, apex, 0.0), 0.04, "city_paintwood_red", 5)
+    lathe("Finial", [(0.08, apex - 0.1), (0.08, apex + 0.05), (0.03, apex + 0.25), (0.0, apex + 0.3)], "brass", 8)
+    tube("VaneRod", (0.0, apex + 0.25, 0.0), (0.0, apex + 0.75, 0.0), 0.012, "steel_dk", 5)
+    ob("VaneArrow", (0.05, apex + 0.6, 0.0), (0.28, 0.008, 0.008), "steel_dk")
+    ob("VaneTail", (-0.2, apex + 0.6, 0.0), (0.06, 0.07, 0.004), "steel_dk")
+    _hull("VaneCock", [(0.08, apex + 0.6, -0.004), (0.08, apex + 0.6, 0.004), (0.2, apex + 0.75, 0.0), (0.25, apex + 0.6, 0.0)], "steel_dk", False)
+    # lantern hung under the apex, a wasp nest in a bracket, tags on a post
+    tube("LanternChain", (0.0, EAVE + 0.8, 0.0), (0.0, 2.35, 0.0), 0.008, "chain", 4)
+    ob("LanternBody", (0.0, 2.2, 0.0), (0.1, 0.13, 0.1), "lantern")
+    ob("LanternGlow", (0.0, 2.2, 0.0), (0.085, 0.1, 0.105), "lamp_glow")
+    ob("LanternGlow", (0.0, 2.2, 0.0), (0.105, 0.1, 0.085), "lamp_glow")
+    blob("WaspNest", ((P[2][0] + P[3][0]) / 2, EAVE - 0.22, (P[2][1] + P[3][1]) / 2), 0.1, "beige", 701, squash=1.2)
+    for j in range(4):
+        x, z = P[5]
+        ob("Tag", (x + 0.057, 1.3 + j * 0.06, z), (0.002, 0.025, 0.04), "graffiti2" if j % 2 else "graffiti")
+    for k in range(6):
+        tuft("Weeds", (deck[k][0] * 1.03, 0.0, deck[k][1] * 1.03), 0.22, 710 + k)
+    # collision: the deck (a bevelled, walkable slab), the six posts, the steep roof
+    parts = [[(x, 0.0, z) for (x, z) in deck] + [(x * 0.97, 0.12, z * 0.97) for (x, z) in deck]]
+    for (x, z) in P:
+        parts.append(box_pts(x - 0.08, x + 0.08, 0.0, EAVE, z - 0.08, z + 0.08))
+    parts.append([(x, EAVE - 0.16, z) for (x, z) in ro] + [(0.0, apex, 0.0)])
+    col_parts(parts)
+
+
+def park_bin():
+    """A park litter bin (0.6 x 0.95 m, clutter, walk-through like trash_can): a green-painted
+    post-mounted basket of wooden slats in iron hoops, a black liner bag spilling over, a domed
+    rain hood with a slot, a LITTER plate, a wasp on a lolly stick, a crushed can at the foot."""
+    tube("Post", (0.0, 0.0, 0.0), (0.0, 0.3, 0.0), 0.04, "bin_green", 8)
+    lathe("Basket", [(0.0, 0.3), (0.22, 0.3), (0.25, 0.78), (0.0, 0.78)], "bag_black", 10)
+    for i in range(14):
+        a = 2 * math.pi * i / 14
+        x, z = math.cos(a), math.sin(a)
+        tube("Slat", (0.225 * x, 0.3, 0.225 * z), (0.258 * x, 0.78, 0.258 * z), 0.022, "city_wood", 4)
+    for y in (0.36, 0.72):
+        r = 0.27 + (y - 0.3) * 0.06
+        lathe("Hoop", [(r, y - 0.02), (r, y + 0.02)], "bin_green", 14)
+    lathe("Hood", [(0.29, 0.8), (0.29, 0.84), (0.2, 0.92), (0.0, 0.95)], "bin_green", 14)
+    ob("Slot", (0.0, 0.86, -0.255), (0.12, 0.035, 0.012), "dark", pitch=-30)
+    ob("Plate", (0.0, 0.55, -0.285), (0.08, 0.035, 0.003), "white")
+    ob("PlateInk", (0.0, 0.55, -0.2885), (0.06, 0.01, 0.0015), "dark")
+    blob("BagLip", (0.12, 0.8, 0.2), 0.08, "bag_black", 731, squash=0.6)
+    tube("LollyStick", (-0.12, 0.95, 0.1), (-0.18, 1.0, 0.16), 0.004, "beige", 4)
+    lathe("Can", [(0.033, 0.0), (0.04, 0.03), (0.033, 0.06)], "can_red", 8, c=(0.22, -0.2))
+    tuft("Weeds", (-0.1, 0.0, 0.15), 0.22, 732)
+
+
+def bush():
+    """A flowering park bush (1.6 x 1.3 m, soft foliage, walk-through): a few woody stems, a
+    rounded mass of leaf lumps, pink and white blossom clusters picked out on the sunny side,
+    fallen petals and a lost tennis ball under it."""
+    for k in range(5):
+        a = k * 1.25
+        tube("Stem", (0.1 * math.cos(a), 0.0, 0.1 * math.sin(a)), (0.35 * math.cos(a), 0.45, 0.35 * math.sin(a)), 0.03, "bark", 5)
+    leaves((0.0, 0.7, 0.0), 0.62, 741, n=9, squash=0.85)
+    leaves((0.3, 0.55, -0.25), 0.42, 742, n=5, squash=0.85)
+    leaves((-0.35, 0.5, 0.2), 0.4, 743, n=5, squash=0.85)
+    rnd = random.Random(744)
+    for i in range(16):
+        a = rnd.uniform(0, 2 * math.pi)
+        ph = rnd.uniform(0.1, 1.0)
+        r = 0.6
+        c = (r * math.cos(a) * math.cos(ph), 0.72 + r * 0.8 * math.sin(ph), r * math.sin(a) * math.cos(ph))
+        ball("BushBlossom", c, 0.05, "flower_pk" if i % 3 else "flower_w", 2, 6)
+    for k in range(7):
+        a = k * 0.9
+        ob("Petal", (0.75 * math.cos(a), 0.017, 0.75 * math.sin(a)), (0.02, 0.003, 0.015), "flower_pk", yaw=a * 50)
+    ball("TennisBall", (-0.6, 0.033, -0.45), 0.033, "flower_y", 3, 8)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -1020,7 +1363,8 @@ def finish_prop(name):
 
 def build(name):
     start((0.0, 0.0, 0.0))
-    keep_collision(name)
+    if name not in PARK:  # the park kit (GPF) builds its own collision
+        keep_collision(name)
     globals()[name]()
     return finish_prop(name)
 

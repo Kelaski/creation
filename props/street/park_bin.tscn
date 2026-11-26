@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://bfaltdi2jffi"]
+
+[ext_resource type="PackedScene" uid="uid://b5fnlpw11r1dk" path="res://assets/models/street/park_bin.glb" id="1_bw75y"]
+
+[node name="park_bin" type="Node3D" unique_id=38818936]
+
+[node name="Model" parent="." unique_id=1325769717 instance=ExtResource("1_bw75y")]
