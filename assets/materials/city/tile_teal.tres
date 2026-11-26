@@ -1,11 +1,12 @@
 [gd_resource type="StandardMaterial3D" format=3 uid="uid://dtq02s1sd4jx2"]
 
-[ext_resource type="Texture2D" uid="uid://bn7rdbk0iaqsw" path="res://assets/textures/city/plaster.png" id="1_8hqn3"]
+[ext_resource type="Texture2D" path="res://assets/textures/city/tile.png" id="1_tex"]
 
 [resource]
 resource_name = "city_tile_teal"
-albedo_color = Color(0.5, 0.78, 0.78, 1)
-albedo_texture = ExtResource("1_8hqn3")
-roughness = 0.6
+albedo_color = Color(0.52, 0.82, 0.82, 1)
+albedo_texture = ExtResource("1_tex")
+roughness = 0.35
+uv1_scale = Vector3(1, 1, 1)
 uv1_triplanar = true
 texture_filter = 5

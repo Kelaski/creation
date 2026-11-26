@@ -4,8 +4,9 @@ extends Node
 ## with real shapes, flagged no_wallrun by the street-prop size rule (under 3 m tall or under 2 m
 ## wide); clutter (school_desk) has no collision; the model sits on y=0, centred in XZ, at the brief's
 ## size; each piece wears at least one shared city material; glowing pieces carry a cheap light
-## (shadows off, small range). The six city textures are tiling squares <= 1024 px with a matching
-## StandardMaterial3D; the import scripts never preload motor.gd (it fails in --script / headless
+## (shadows off, small range). The city textures are tiling squares <= 1024 px with a matching
+## StandardMaterial3D, or (V3) a dirty-wall ShaderMaterial that mixes the dirt_walls variants over
+## them; the V3 textures by object type are worn by their materials; the import scripts never preload motor.gd (it fails in --script / headless
 ## import mode, which once dropped the no_wallrun meta from the import cache).
 ##   godot --headless --path . res://tests/headless/interior_props_check.tscn
 
@@ -14,6 +15,19 @@ const TEX_DIR: String = "res://assets/textures/city/"
 const MAT_DIR: String = "res://assets/materials/city/"
 ## Q2 adds the furniture woods: oak and walnut grain, painted-and-chipped boards, plywood.
 const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks", "oak", "walnut", "paintwood", "plywood"]
+## V3 (visual pass): textures by object type, each with the city material(s) that wear it.
+const V3_TEXTURES: Dictionary = {
+	"siding": ["plaster_rust", "plaster_lime"], "stone": ["stone"], "stucco": ["stucco"],
+	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
+	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino"],
+	"carpet": ["carpet_purple"], "fabric": ["fabric"], "asphalt": ["asphalt"], "paving": ["paving"],
+	"grass": [], "dirt": ["dirt"], "gravel": [],
+}
+## V3: walls wear the dirty-wall shader: the city texture plus one of the hand-painted dirt variants
+## picked per wall (a Texture2DArray of at least four 1024 px or smaller slices).
+const WALL_SHADER: String = "res://assets/materials/city/city_wall.gdshader"
+const DIRT_WALLS: String = "res://assets/textures/city/dirt_walls.png"
+const DIRT_VARIANTS_MIN: int = 4
 ## Scripts that run at import or in the editor (@tool) and copy Motor's layer constants instead of
 ## preloading motor.gd: each copied constant must still equal Motor's.
 const LAYER_SCRIPTS: Array[String] = [
@@ -86,10 +100,47 @@ func _check_textures() -> void:
 			var h: int = tex.get_height()
 			_check(w == h and w <= 1024 and w >= 256 and (w & (w - 1)) == 0, "texture %s is a power-of-two square <= 1024 (%dx%d)" % [t, w, h])
 		var mp: String = MAT_DIR + t + ".tres"
-		var m: StandardMaterial3D = load(mp) as StandardMaterial3D if ResourceLoader.exists(mp) else null
-		_check(m != null, "material %s is a StandardMaterial3D" % t)
-		if m != null and tex != null:
-			_check(m.albedo_texture != null and m.albedo_texture.resource_path == tp, "material %s samples %s" % [t, tp])
+		var mat: Material = load(mp) as Material if ResourceLoader.exists(mp) else null
+		_check(mat is StandardMaterial3D or _is_wall(mat), "material %s is a StandardMaterial3D or a dirty wall" % t)
+		if mat != null and tex != null:
+			_check(_albedo_path(mat) == tp, "material %s samples %s" % [t, tp])
+	for t: String in V3_TEXTURES:
+		var tp: String = TEX_DIR + t + ".png"
+		var tex: Texture2D = load(tp) as Texture2D if ResourceLoader.exists(tp) else null
+		_check(tex != null and tex.get_width() == tex.get_height() and tex.get_width() <= 1024 and tex.get_width() >= 256, "V3 texture %s is a square <= 1024 px" % t)
+		for mn: String in V3_TEXTURES[t] as Array:
+			var mat: Material = load(MAT_DIR + mn + ".tres") as Material
+			_check(mat != null and _albedo_path(mat) == tp, "material %s samples %s (%s)" % [mn, t, _albedo_path(mat)])
+	# The arenas' own ground patches (maps/streets): lawns, park paths, the rim lot.
+	for c: Array in [["res://maps/streets/grass.tres", "grass"], ["res://maps/streets/park_path.tres", "gravel"], ["res://maps/streets/lot_asphalt.tres", "asphalt"]]:
+		var gm: Material = load(String(c[0])) as Material
+		_check(gm != null and _albedo_path(gm) == TEX_DIR + String(c[1]) + ".png", "%s samples %s" % [String(c[0]).get_file(), c[1]])
+	var arr: TextureLayered = load(DIRT_WALLS) as TextureLayered if ResourceLoader.exists(DIRT_WALLS) else null
+	_check(arr != null and arr.get_layers() >= DIRT_VARIANTS_MIN and arr.get_width() == arr.get_height() and arr.get_width() <= 1024, "dirt_walls: >= %d square variants <= 1024 px (%s)" % [DIRT_VARIANTS_MIN, "%d x %dpx" % [arr.get_layers(), arr.get_width()] if arr else "missing"])
+	# Every wall material picks its dirt from that array.
+	var walls: int = 0
+	for f: String in DirAccess.get_files_at(MAT_DIR):
+		var mat: Material = load(MAT_DIR + f) as Material if f.ends_with(".tres") else null
+		if _is_wall(mat):
+			walls += 1
+			var sm: ShaderMaterial = mat as ShaderMaterial
+			var dl: TextureLayered = sm.get_shader_parameter(&"dirt_layers") as TextureLayered
+			_check(dl != null and dl.resource_path == DIRT_WALLS and float(sm.get_shader_parameter(&"dirt_strength")) > 0.0, "wall %s: dirt from dirt_walls" % f)
+	_check(walls >= 13, "the brick, concrete, plaster, stucco and siding walls wear the dirty-wall shader (%d)" % walls)
+
+
+func _is_wall(m: Material) -> bool:
+	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path == WALL_SHADER
+
+
+## The city texture a material samples: a StandardMaterial3D's albedo, a wall's texture_albedo.
+func _albedo_path(m: Material) -> String:
+	var t: Texture2D = null
+	if m is StandardMaterial3D:
+		t = (m as StandardMaterial3D).albedo_texture
+	elif _is_wall(m):
+		t = (m as ShaderMaterial).get_shader_parameter(&"texture_albedo") as Texture2D
+	return t.resource_path if t != null else ""
 
 
 func _check_import_scripts() -> void:
@@ -139,6 +190,11 @@ func _check_import_scripts() -> void:
 	# except the untextured transparent ones (V2: glass and water, kit.py PLAIN), which tile nothing.
 	for f: String in DirAccess.get_files_at(MAT_DIR):
 		if f.ends_with(".tres"):
+			var wall: Material = load(MAT_DIR + f) as Material
+			if _is_wall(wall):
+				# The wall shader is object-space triplanar by construction (VERTEX, not world).
+				_check(_albedo_path(wall).begins_with(TEX_DIR), "material %s: dirty wall on a city texture" % f)
+				continue
 			var m: StandardMaterial3D = load(MAT_DIR + f) as StandardMaterial3D
 			if m != null and m.albedo_texture == null and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				_check(true, "material %s: untextured and transparent (glass or water)" % f)

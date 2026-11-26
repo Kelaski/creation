@@ -31,6 +31,11 @@ const BORDER_LAMP_CLEAR: float = 2.0  ## no lamp within this of the border, eith
 const OUTER_GROUND_MARGIN: float = 10.0  ## the outer ground runs this far past the roads' ends
 const OUTER_GROUND_Y: float = -0.02  ## just under the Floor top (y = 0)
 const OUTER_GROUND_COLOR: Color = Color(0.42, 0.45, 0.36)
+## V3: the road and sidewalk surfaces wear the shared city ground textures (worn asphalt, concrete
+## slabs; object-space triplanar, and Generated sits at the arena origin so it lines up with world).
+## The paint markings stay flat colours.
+const ROAD_MATERIAL: Material = preload("res://assets/materials/city/asphalt.tres")
+const WALK_MATERIAL: Material = preload("res://assets/materials/city/paving.tres")
 
 @export var spec: CityStreetSpec:
 	set(v):
@@ -243,7 +248,7 @@ func _surface_body(body_name: String) -> StaticBody3D:
 func _build_roads(l: StreetLayout) -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "RoadMesh"
-	mi.mesh = StreetMeshes.road_mesh(l, _material(ROAD_COLOR))
+	mi.mesh = StreetMeshes.road_mesh(l, ROAD_MATERIAL)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_gen.add_child(mi)
 	_roads_body = _surface_body("Roads")
@@ -286,7 +291,7 @@ func _build_sidewalks(l: StreetLayout) -> void:
 		return
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "SidewalkMesh"
-	mi.mesh = StreetMeshes.faces_mesh(faces, _material(WALK_COLOR))
+	mi.mesh = StreetMeshes.faces_mesh(faces, WALK_MATERIAL)
 	_gen.add_child(mi)
 	# The mesh runs on past the border; the collision stops at it.
 	var solid: PackedVector3Array = StreetMeshes.faces_inside_border(faces, l)

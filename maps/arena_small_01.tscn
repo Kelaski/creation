@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dfbs5rawyje81"]
 
 [ext_resource type="Script" uid="uid://c8w1uoh8a65mt" path="res://maps/arena.gd" id="1_t60ws"]
-[ext_resource type="Material" path="res://maps/grid_floor.tres" id="2_45y54"]
+[ext_resource type="Material" path="res://assets/materials/city/dirt.tres" id="2_1kwn4"]
 [ext_resource type="PackedScene" uid="uid://vumnqre65w2c" path="res://props/buildings/school.tscn" id="3_hwf0m"]
 [ext_resource type="PackedScene" uid="uid://cqq45va0wxkg6" path="res://props/buildings/arcade.tscn" id="4_0t38y"]
 [ext_resource type="Material" uid="uid://csmdv325x4wdc" path="res://maps/streets/grass.tres" id="4_xmk6v"]
@@ -53,7 +53,7 @@ collision_layer = 16
 radius = 39.0
 height = 1.0
 sides = 24
-material = ExtResource("2_45y54")
+material = ExtResource("2_1kwn4")
 
 [node name="SkyBarrier" type="StaticBody3D" parent="." unique_id=165107947]
 collision_layer = 64

@@ -1,12 +1,12 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dqrkm55cg5apl"]
 
-[ext_resource type="Texture2D" path="res://assets/textures/city/concrete.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/city/roof_felt.png" id="1_tex"]
 
 [resource]
 resource_name = "city_roof_tar"
-albedo_color = Color(0.42, 0.4, 0.4, 1)
+albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("1_tex")
-roughness = 0.95
+roughness = 0.92
 uv1_scale = Vector3(0.5, 0.5, 0.5)
 uv1_triplanar = true
 texture_filter = 5

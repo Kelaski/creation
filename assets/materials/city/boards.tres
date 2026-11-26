@@ -1,6 +1,6 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://102hh41clxqv"]
 
-[ext_resource type="Texture2D" path="res://assets/textures/city/boards.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://bu1ecge7mcocd" path="res://assets/textures/city/boards.png" id="1_tex"]
 
 [resource]
 resource_name = "city_boards"

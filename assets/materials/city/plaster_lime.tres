@@ -1,12 +1,17 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://clmjcl03obarr"]
 
-[ext_resource type="Texture2D" path="res://assets/textures/city/plaster.png" id="1_tex"]
+[ext_resource type="Shader" path="res://assets/materials/city/city_wall.gdshader" id="1_sh"]
+[ext_resource type="Texture2D" path="res://assets/textures/city/siding.png" id="2_tex"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/textures/city/dirt_walls.png" id="3_dirt"]
 
 [resource]
 resource_name = "city_plaster_lime"
-albedo_color = Color(0.76, 0.88, 0.6, 1)
-albedo_texture = ExtResource("1_tex")
-roughness = 0.95
-uv1_scale = Vector3(0.5, 0.5, 0.5)
-uv1_triplanar = true
-texture_filter = 5
+shader = ExtResource("1_sh")
+shader_parameter/albedo = Color(0.76, 0.9, 0.58, 1)
+shader_parameter/texture_albedo = ExtResource("2_tex")
+shader_parameter/roughness = 0.88
+shader_parameter/uv1_scale = Vector3(0.833333, 0.833333, 0.833333)
+shader_parameter/uv1_offset = Vector3(0, -0.516667, 0)
+shader_parameter/dirt_layers = ExtResource("3_dirt")
+shader_parameter/dirt_strength = 1.0
+shader_parameter/foot_strength = 0.6

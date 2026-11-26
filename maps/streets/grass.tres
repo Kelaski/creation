@@ -1,4 +1,13 @@
 [gd_resource type="StandardMaterial3D" format=3 uid="uid://csmdv325x4wdc"]
 
+[ext_resource type="Texture2D" path="res://assets/textures/city/grass.png" id="1_tex"]
+
 [resource]
-albedo_color = Color(0.36, 0.62, 0.3, 1)
+resource_name = "grass"
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = ExtResource("1_tex")
+roughness = 1.0
+uv1_scale = Vector3(0.25, 0.25, 0.25)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

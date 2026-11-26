@@ -1,10 +1,9 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://wdt8l3err43u"]
 
 [ext_resource type="Texture2D" uid="uid://jauh7ow0mynb" path="res://assets/textures/city/plywood.png" id="1_tex"]
 
 [resource]
 resource_name = "city_plywood"
-albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("1_tex")
 roughness = 0.85
 uv1_scale = Vector3(0.8, 0.8, 0.8)

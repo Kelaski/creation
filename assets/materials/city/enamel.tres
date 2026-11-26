@@ -1,12 +1,12 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://cy1u51v4811lb"]
 
-[ext_resource type="Texture2D" path="res://assets/textures/city/plaster.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/city/enamel.png" id="1_tex"]
 
 [resource]
 resource_name = "city_enamel"
-albedo_color = Color(1, 0.98, 0.92, 1)
+albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("1_tex")
-roughness = 0.45
-uv1_scale = Vector3(1.5, 1.5, 1.5)
+roughness = 0.35
+uv1_scale = Vector3(1, 1, 1)
 uv1_triplanar = true
 texture_filter = 5

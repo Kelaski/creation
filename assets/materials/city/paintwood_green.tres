@@ -1,4 +1,4 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://curxa603r12t8"]
 
 [ext_resource type="Texture2D" uid="uid://vgi66edriw3o" path="res://assets/textures/city/paintwood.png" id="1_tex"]
 
@@ -7,6 +7,5 @@ resource_name = "city_paintwood_green"
 albedo_color = Color(0.42, 0.62, 0.45, 1)
 albedo_texture = ExtResource("1_tex")
 roughness = 0.85
-uv1_scale = Vector3(1.0, 1.0, 1.0)
 uv1_triplanar = true
 texture_filter = 5

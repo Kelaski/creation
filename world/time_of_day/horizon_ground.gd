@@ -5,6 +5,9 @@ extends MeshInstance3D
 ## at _ready as one mesh (one draw call, no shadow casting, no collision: visual only).
 
 const GROUND_SHADER: Shader = preload("res://world/time_of_day/horizon_ground.gdshader")
+## V3: the near ground's textures (the outer ground's earth, then the lawn).
+const GRASS_TEX: Texture2D = preload("res://assets/textures/city/grass.png")
+const DIRT_TEX: Texture2D = preload("res://assets/textures/city/dirt.png")
 const STREETS_OUTER_MARGIN: float = 10.0  ## CityStreets.OUTER_GROUND_MARGIN: its outer ground's overshoot
 
 ## Where the ground starts (m from the arena centre); 0 = just inside the arena's outer ground
@@ -31,6 +34,9 @@ func _ready() -> void:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
 	mat.set_shader_parameter(&"apron_radius", r_in + underlap + hill_start * 0.5)
+	mat.set_shader_parameter(&"ground_edge", r_in + underlap)
+	mat.set_shader_parameter(&"grass_tex", GRASS_TEX)
+	mat.set_shader_parameter(&"dirt_tex", DIRT_TEX)
 	material_override = mat
 
 

@@ -635,7 +635,9 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 ## Boundary ring is gone: the Border builds the fence).
 func _check_materials(arena: Node, cover: Array[CSGBox3D], size_name: String) -> void:
 	var floor_node: CSGShape3D = arena.get_node_or_null(^"Floor") as CSGShape3D
-	_check(floor_node != null and _material_path(floor_node) == "res://maps/grid_floor.tres", "%s: Floor uses grid_floor.tres" % size_name)
+	# V3 (visual pass): the small arena's detailed ground is packed earth; medium and large stay greybox.
+	var want: String = "res://assets/materials/city/dirt.tres" if size_name == "small" else "res://maps/grid_floor.tres"
+	_check(floor_node != null and _material_path(floor_node) == want, "%s: Floor uses %s" % [size_name, want.get_file()])
 	for box: CSGBox3D in cover:
 		_check(_material_path(box) == "res://maps/grid_wall.tres", "%s: Cover %s uses grid_wall.tres" % [size_name, box.name])
 

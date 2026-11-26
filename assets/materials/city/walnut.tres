@@ -1,12 +1,10 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bagr62njajoeb"]
 
 [ext_resource type="Texture2D" uid="uid://c03hkw3go3k1q" path="res://assets/textures/city/walnut.png" id="1_tex"]
 
 [resource]
 resource_name = "city_walnut"
-albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("1_tex")
 roughness = 0.7
-uv1_scale = Vector3(1.0, 1.0, 1.0)
 uv1_triplanar = true
 texture_filter = 5

@@ -1,12 +1,13 @@
 [gd_resource type="StandardMaterial3D" format=3 uid="uid://dvhjl8pdp6kpl"]
 
-[ext_resource type="Texture2D" path="res://assets/textures/city/concrete.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/city/asphalt.png" id="1_tex"]
 
 [resource]
 resource_name = "lot_asphalt"
-albedo_color = Color(0.36, 0.36, 0.4, 1)
+albedo_color = Color(0.92, 0.92, 0.96, 1)
 albedo_texture = ExtResource("1_tex")
-roughness = 0.95
-uv1_scale = Vector3(0.7, 0.7, 0.7)
+roughness = 1.0
+uv1_scale = Vector3(0.3, 0.3, 0.3)
 uv1_triplanar = true
+uv1_world_triplanar = true
 texture_filter = 5
