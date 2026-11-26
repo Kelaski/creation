@@ -2233,37 +2233,39 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 			_check(int(tested.get(k, 0)) == want, "%s: %s has exactly %d clutter tops %.1f m or more over their base under the perch test (%d)" % [size_name, k, want, CLUTTER_PERCH_RISE, int(tested.get(k, 0))])
 
 
-## Broken wall tops (Q3 fix round 1): the damage pass steps walls and parapets down, and every
-## stepped top a player can stand on is a new eye. Inside each WALL_DAMAGE rect (world x/z: the
-## Q3 breaches and parapet gaps across their wall's thickness, from the generators' BREACH_* and
-## PARAPET_* lists) every wall-layer body under a Building (not clutter, not Floor/Roof) is sampled
-## like a clutter top (_body_top_points: rays straight down, the first hit is the body, normal.y >=
-## CARRIER_STAND_NORMAL, standing headroom on Combat.MASK_WALLS) and every point WALL_TOP_RISE or
-## more over the building's ground is held to the perch rule: no line from a standing eye to a
-## Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over it). Each body with points prints
-## an INFO line and the damage rects must hold no standable point at all (the generators crest every
-## broken top, lib.CREST: 60 degree faces). The negative: a point 3 m up 10 m from SpawnA is caught.
+## Wall tops (Q3 fix round 1, widened in the final fix wave, user ruling "ridge them"): every
+## wall-layer body under a small-arena Building (not clutter, not Floor/Roof, not the furnished
+## interiors' "Collision*" prop scenes) is sampled like a clutter top (_body_top_points: rays straight
+## down, the first hit is the body, normal.y >= CARRIER_STAND_NORMAL, standing headroom on
+## Combat.MASK_WALLS; _foothold: its 6 cm square stands too), and every point WALL_TOP_RISE or more
+## over the building's ground is held to the perch rule: no line from a standing eye to a Spawns
+## marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over it). A top that saw one is crested in its
+## generator (lib.CREST: 60 degree faces, never raised). Each body with points prints an INFO line.
+## Inside each WALL_DAMAGE rect (world x/z: the Q3 breaches and parapet gaps across their wall's
+## thickness, from the generators' BREACH_* and PARAPET_* lists) no standable point may remain at
+## all. Negatives: a point 3 m up 10 m from SpawnA is caught, and the sampler still finds standable
+## wall tops (the parapets of roofs no spawn sees), so the body filter cannot pass vacuously.
 const WALL_DAMAGE: Dictionary[String, Array] = {
 	"HouseNorth": [Rect2(7.35, 26.8, 1.0, 3.2), Rect2(5.2, 29.35, 3.15, 0.65)],
 	"CornerStore": [Rect2(-17.65, -26.85, 1.0, 4.25), Rect2(-21.2, -26.85, 4.55, 1.0), Rect2(-26.85, -24.4, 1.0, 1.6), Rect2(-25.4, -26.85, 1.2, 1.0)],
 	"Arcade": [Rect2(33.35, 10.4, 1.0, 2.6), Rect2(31.6, 12.35, 2.4, 1.0)],
 }
 const WALL_TOP_RISE: float = 0.4
+const WALL_TOPS_MIN: int = 5  ## standable wall tops the sampler must still find (filter negative)
 
 
 func _check_wall_top_perches(arena: Node, size_name: String) -> void:
 	var spawns: Node = arena.get_node_or_null(^"Spawns")
 	var group: Node = arena.get_node_or_null(^"Buildings")
-	if spawns == null or group == null:
+	if spawns == null or group == null or size_name != "small":
 		return
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
-	var bodies: int = 0  # wall bodies with standable broken tops
+	var bodies: int = 0  # wall bodies with standable tops
+	var broken: int = 0  # of those, with points in a WALL_DAMAGE rect
 	for b: Node in group.get_children():
 		if not (b is Building):
 			continue
 		var rects: Array = WALL_DAMAGE.get(String(b.name), [])
-		if rects.is_empty() or size_name != "small":
-			continue
 		var ground: float = (b as Node3D).global_position.y
 		for n: Node in b.find_children("*", "StaticBody3D", true, false):
 			var body: StaticBody3D = n as StaticBody3D
@@ -2272,28 +2274,30 @@ func _check_wall_top_perches(arena: Node, size_name: String) -> void:
 			if nm.contains(Building.CLUTTER_COL) or body.collision_layer & Building.L_FLOOR != 0 or nm.begins_with("Floor") or nm.begins_with("Roof") or nm.begins_with("Collision"):
 				continue
 			var points: Array[Vector3] = []
+			var in_damage: bool = false
 			for p: Vector3 in _body_top_points(body, space):
-				var inside: bool = false
-				for r: Rect2 in rects:
-					inside = inside or r.has_point(Vector2(p.x, p.z))
-				if inside and p.y - 0.02 - ground >= WALL_TOP_RISE and _foothold(body, p, space):
+				if p.y - 0.02 - ground >= WALL_TOP_RISE and _foothold(body, p, space):
 					points.append(p)
+					for r: Rect2 in rects:
+						in_damage = in_damage or r.has_point(Vector2(p.x, p.z))
 			if points.is_empty():
 				continue
 			bodies += 1
+			if in_damage:
+				broken += 1
 			var top: float = -INF
 			for p: Vector3 in points:
 				top = maxf(top, p.y - 0.02)
 			var tag: String = "%s/%s" % [b.name, nm]
-			print("INFO %s: wall top %s stands %.2f m over the ground, %d standable points (first %s)" % [size_name, tag, top - ground, points.size(), points[0]])
+			print("INFO %s: wall top %s stands %.2f m over the ground, %d standable points (first %s)%s" % [size_name, tag, top - ground, points.size(), points[0], " IN A Q3 BREACH" if in_damage else ""])
 			for s: Node in spawns.get_children():
 				if not (s is Marker3D):
 					continue
 				var seen_from: Vector3 = _perch_sees(points, (s as Marker3D).global_position, space)
-				_check(seen_from == Vector3.INF, "%s: no broken wall top %s sees %s within %.0f m (%s)" % [size_name, tag, s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen_from == Vector3.INF else "clear line from %s" % seen_from])
-	print("INFO %s: %d wall bodies with standable broken tops under the wall-top perch test" % [size_name, bodies])
-	if size_name == "small":
-		_check(bodies == 0, "%s: the Q3 breaches and parapet gaps leave no standable broken wall top (%d bodies with points)" % [size_name, bodies])
+				_check(seen_from == Vector3.INF, "%s: no wall top %s sees %s within %.0f m (%s)" % [size_name, tag, s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen_from == Vector3.INF else "clear line from %s" % seen_from])
+	print("INFO %s: %d wall bodies with standable tops under the wall-top perch test" % [size_name, bodies])
+	_check(broken == 0, "%s: the Q3 breaches and parapet gaps leave no standable broken wall top (%d bodies with points)" % [size_name, broken])
+	_check(bodies >= WALL_TOPS_MIN, "%s: the wall-top sampler still finds standable wall tops (%d >= %d: the negative for its body filter)" % [size_name, bodies, WALL_TOPS_MIN])
 	var sa: Node = spawns.get_node_or_null(^"SpawnA")
 	if sa is Marker3D:
 		var sp: Vector3 = (sa as Marker3D).global_position

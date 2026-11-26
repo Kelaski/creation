@@ -28,7 +28,7 @@ def _rule(shell, base, c, n):
     if base == "WallRail":  # on the roof the stair-hole rail reads as a little concrete parapet
         return "city_concrete" if c.y > 11.9 else "city_wood"
     if base == "YardShed":
-        return "rust" if n.y > 0.9 else "city_boards"
+        return "rust" if n.y > 0.5 else "city_boards"
     if shell in ("wall", "yard"):
         if n.y > 0.9:
             return "city_concrete"
@@ -103,21 +103,21 @@ def _grow(rects, m=0.14):
     return [(a - m, b + m, c - m, d + m) for (a, b, c, d) in rects]
 
 
-def facade(W, a0, a1, top, holes, grow, plinth=True, courses=(4.0, 8.0), mk="city_concrete"):
+def facade(W, a0, a1, top, holes, grow, plinth=True, courses=(4.0, 8.0), mk="city_concrete", ridge=True):
     if plinth:
         band(W, a0 - grow, a1 + grow, 0.0, 0.5, 0.045, mk, _grow(holes))
     for y in courses:
         if y < top - 1.0:
             band(W, a0 - grow, a1 + grow, y - 0.15, y + 0.05, 0.05, mk, _grow(holes))
-    cornice(W, a0, a1, top, T, mk, grow=grow)
+    cornice(W, a0, a1, top, T, mk, grow=grow, ridge=ridge)
 
 
 facade(WS, -1.0, 19.0, TOP, [DOOR_S], 0.05)
 facade(WN, -1.0, 9.0, TOP, [o for o in north_open if o[0] < 9.0], 0.05)
-cornice(WN, 9.0, 19.0, TOP, T, grow=0.0)
+cornice(WN, 9.0, 19.0, TOP, T, grow=0.0, ridge=True)
 band(WN, 9.0, 19.05, 8.6, 8.8, 0.05, "city_concrete", _grow([o for o in north_open if o[2] > 8.0]))
 facade(WW, 0.0, 10.0, TOP, [DOOR_W], 0.0)
-facade(WE, 0.0, 10.0, TOP, [], 0.0)
+facade(WE, 0.0, 10.0, TOP, [], 0.0, ridge=False)
 facade(GE, 10.0, 20.0, GT, [], 0.0, courses=(4.0,))
 facade(GN, 9.0, 19.0, GT, [DOOR_GYM_N], 0.05, courses=(4.0,))
 facade(GW, 10.0, 20.0, GT, GYM_HOLE, 0.0, courses=(4.0,))
@@ -525,7 +525,10 @@ box("Dust", 9.4, 12.2, 0.022, 0.03, 11.0, 17.5, "city_grime", collide=False)
 # Brick yard walls with a concrete cap and pier caps by the gaps, hopscotch on the ground, a
 # tetherball pole, the cover dressed as a planter, the shed as a lean-to bike shed.
 for (W, a0, a1) in ((YW, 10.0, 13.0), (YW, 16.0, 20.0), (YN, -1.0, 3.0), (YN, 6.0, 9.0)):
-    W.box("WallCap", a0 - (0.06 if W is YN else 0.0), a1 + (0.06 if W is YN else 0.0), YH - 0.02, YH + 0.08, -T - 0.05, 0.06, "city_concrete")
+    # (Final fix wave: the yard walls are crests now (ground on both sides: a symmetric ridge keeps
+    # both edges highest); the cap is a saddleback over the ridge.)
+    a0c, a1c = a0 - (0.06 if W is YN else 0.0), a1 + (0.06 if W is YN else 0.0)
+    hull("WallCap", [W.P(a, YH - 0.28, d) for a in (a0c, a1c) for d in (-T - 0.05, 0.06)] + [W.P(a, YH + 0.01, -T / 2) for a in (a0c, a1c)], "city_concrete", collide=False)
 for (W, a) in ((YW, 13.0), (YW, 16.0), (YN, 3.0), (YN, 6.0)):
     s = 1 if a in (13.0, 3.0) else -1  # the pier stands on the wall's end, beside the gap
     W.box("Pier", min(a, a - s * 0.4), max(a, a - s * 0.4), 0.0, YH + 0.3, -T - 0.06, 0.06, "city_brick")
@@ -545,16 +548,21 @@ box("PlanterCap", 1.44, 4.56, 1.2, 1.27, 12.94, 13.66, "city_concrete", collide=
 box("PlanterSoil", 1.6, 4.4, 1.27, 1.29, 13.1, 13.5, "dirt", collide=False)
 for (x, sd) in ((2.1, 81), (3.2, 82), (4.0, 83)):
     tuft("Shrub", (x, 1.29, 13.3), 0.35, sd)
-# Shed (5.6..7.6, 16.4..18.4, 2.5 m): boards, corner posts, a corrugated roof lip, a door.
+# Shed (5.6..7.6, 16.4..18.4): an A-frame (final fix wave: ridge 2.5 m along z, eaves 1.3 m),
+# boards, corner posts, corrugated roof sheets with an overhang, eave gutters, a narrow door.
 for (x, z) in ((5.6, 16.4), (7.6, 16.4), (5.6, 18.4), (7.6, 18.4)):
-    box("ShedPost", x - 0.06, x + 0.06, 0.0, 2.5, z - 0.06, z + 0.06, "city_wood_dark", collide=False)
-box("ShedRoof", 5.45, 7.75, 2.5, 2.54, 16.25, 18.55, "rust", collide=False)
-for k in range(9):
-    x = 5.5 + k * 0.27
-    box("ShedRib", x, x + 0.05, 2.54, 2.565, 16.25, 18.55, "rust", collide=False)
-box("ShedGutter", 5.45, 7.75, 2.38, 2.48, 16.15, 16.25, "pipe", collide=False)
-box("ShedDoor", 6.1, 7.1, 0.05, 2.1, 16.36, 16.4, "door_blue", collide=False)
-box("ShedHasp", 6.95, 7.05, 1.0, 1.15, 16.33, 16.36, "rust", collide=False)
+    box("ShedPost", x - 0.06, x + 0.06, 0.0, SHED_EAVE, z - 0.06, z + 0.06, "city_wood_dark", collide=False)
+_sk = (2.5 - SHED_EAVE) / 1.0
+for s_ in (-1, 1):
+    pts = []
+    for (dx, yy) in ((0.0, 2.5 + 0.03), (1.15, 2.5 + 0.03 - _sk * 1.15)):
+        for dy in (0.0, -0.025):
+            for z in (16.25, 18.55):
+                pts.append((6.6 + s_ * dx, yy + dy, z))
+    hull("ShedRoof", pts, "rust", collide=False)
+    box("ShedGutter", *((7.75, 7.87) if s_ > 0 else (5.33, 5.45)), 2.5 + 0.03 - _sk * 1.15 - 0.12, 2.5 + 0.03 - _sk * 1.15 - 0.02, 16.25, 18.55, "pipe", collide=False)
+box("ShedDoor", 6.3, 6.9, 0.05, 2.1, 16.36, 16.4, "door_blue", collide=False)
+box("ShedHasp", 6.8, 6.86, 1.0, 1.15, 16.33, 16.36, "rust", collide=False)
 rubble((2.5, 0.0, 11.0), 0.6, 85, n=5, h=0.18, bricks=3)
 for (x, z, sd) in ((0.0, 19.0, 86), (8.4, 11.0, 87), (4.8, 15.0, 88), (2.0, 19.4, 89), (8.6, 19.0, 90)):
     tuft("Weeds", (x, 0.0, z), 0.35, sd)

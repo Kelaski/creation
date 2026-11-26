@@ -64,10 +64,13 @@ ramp("FloorRubble", "x", LANE0, LANE1, FOOT, TOPX, 0.0, F2, mkey="rubble")
 box("FloorRubbleTop", TOPX, 7.7, F2 - 0.4, F2, 30.0, 32.2, "rubble")
 hull("WallRubble", [(x, 0.0, z) for x in (5.2, 7.7) for z in (30.0, 33.4)] + [(x, F2 - 0.4, z) for x in (TOPX, 7.7) for z in (30.0, 32.2)], "rubble")
 # Walls: the tall east stub, the jagged north stub, the street-side door jamb.
-hull("WallGarageE", [(x, y, z) for x in (7.7, 8.0) for (y, z) in ((0.0, 30.0), (0.0, 33.7), (7.6, 30.0), (7.6, 32.2), (2.8, 33.7))], "wall3")
+# (Final fix wave: the stubs' tops saw SpawnA and SpawnD; each is a crest, lib.CREST.)
+_gf = 0.3 * PENT_TAN  # a pent: full height on the east face, 60 degrees down to the west face
+hull("WallGarageE", [(x, y, z) for x in (7.7, 8.0) for (y, z) in ((0.0, 30.0), (0.0, 33.7), (7.6 - _gf, 30.0), (7.6 - _gf, 32.2), (2.8, 33.7))]
+     + [(8.0, 7.6, z) for z in (30.0, 32.2)], "wall3")
 for (x0, x1, h) in ((0.0, 1.5, 0.7), (1.5, 3.2, 1.5), (3.2, 5.2, 2.2), (5.2, 7.7, 2.8)):
-    box("WallGarageN", x0, x1, 0.0, h, 33.7, 34.0, "wall3")
-box("WallGarageJamb", 0.0, 0.3, 0.0, 2.4, 33.3, 33.7, "wall3")
+    crest_box("WallGarageN", x0, x1, 0.0, h, 33.7, 34.0, "wall3", 34.0)
+crest_box("WallGarageJamb", 0.0, 0.3, 0.0, 2.4, 33.3, 33.7, "wall3", 0.0)
 # The slumped slab on the ramp (a hair above it), its shingles, its torn north edge, rafters.
 run = math.hypot(TOPX - FOOT, F2)
 pitch = math.degrees(math.atan2(F2, TOPX - FOOT))
@@ -106,7 +109,7 @@ obox("DoorHeader", (0.15, 2.28, 32.4), (0.12, 0.12, 0.95), "boards", pitch=24.0,
 for i, (x, z, r) in enumerate(((4.9, 33.1, 0.35), (5.6, 33.5, 0.25), (6.9, 33.3, 0.4), (-0.9, 32.7, 0.25),
                                (0.4, 33.0, 0.3), (-1.0, 30.2, 0.2), (3.8, 33.2, 0.22), (7.3, 32.6, 0.3))):
     blob("Rubble", (x, 0.0, z), r, "rubble", 30 + i)
-for i, (x, y, z) in enumerate(((1.2, 0.7, 33.85), (2.8, 1.5, 33.85), (4.6, 2.2, 33.85), (6.1, 2.8, 33.85))):
+for i, (x, y, z) in enumerate(((1.2, 0.7, 33.93), (2.8, 1.5, 33.93), (4.6, 2.2, 33.93), (6.1, 2.8, 33.93))):  # on the pent tops' high (north) edge
     blob("BrokenTop", (x, y, z), 0.25, "wall3", 40 + i, squash=0.5)
 for i, (x, z) in enumerate(((-0.9, 31.6), (-0.4, 33.3), (2.0, 33.55), (5.0, 33.5), (7.4, 33.5), (-1.1, 30.4))):
     tuft("Weeds", (x, 0.0, z), 0.4, 50 + i)

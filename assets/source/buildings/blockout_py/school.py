@@ -12,7 +12,7 @@ TOP = 12.6  # parapet 0.6 over the roof
 # (Street windows were tried: their rooms then saw TagSpotB past the library's corner, 36 m.)
 S_OPEN = []
 E_OPEN = [(3.5, 5.0, 1.0, 2.4), (3.5, 5.0, 9.0, 10.4)]
-wall_x("WallS", 0.0, T, -1.0, 19.0, 0.0, TOP, [(-0.5, 1.1, 0.0, 2.4)] + S_OPEN)
+wall_x("WallS", 0.0, T, -1.0, 19.0, 0.0, TOP, [(-0.5, 1.1, 0.0, 2.4)] + S_OPEN, top_crest=True, high=0.0)  # (final fix wave: tops that saw a spawn are crests)
 for f in range(3):
     for xc in (6.1, 11.2, 16.3):
         if (round(xc - 0.8, 2), 4 * f + 1.0) not in [(round(o[0], 2), o[2]) for o in S_OPEN]:
@@ -29,9 +29,9 @@ for f in range(3):
 north_open.append((14.0, 15.5, 5.0, 6.4))  # floor 2 overlook into the gym hall
 north_open.append((10.5, 12.0, 8.6, 10.4))  # floor 3 -> gym roof
 north_open.append((15.0, 16.5, 8.6, 10.4))
-wall_x("WallN", 10.0 - T, 10.0, -1.0, 19.0, 0.0, TOP, north_open)
+wall_x("WallN", 10.0 - T, 10.0, -1.0, 19.0, 0.0, TOP, north_open, top_crest=True, high=10.0)
 # West wall (street, boarded) with a side door into the corridor end.
-wall_z("WallW", -1.0, -1.0 + T, 0.0, 10.0, 0.0, TOP, [(7.6, 9.2, 0.0, 2.4)])
+wall_z("WallW", -1.0, -1.0 + T, 0.0, 10.0, 0.0, TOP, [(7.6, 9.2, 0.0, 2.4)], top_crest=True, high=-1.0)
 for f in range(3):
     boards_z(-1.0, 3.8, 5.4, 4 * f + 1.0, 4 * f + 2.4, -1)
 # East wall (boarded).
@@ -69,10 +69,10 @@ for f in range(3):
     wall_z("WallClass", 13.6, 13.9, 0.3, 7.0, y0, y1, mkey="inner")
 # ---------------- Gym wing: x 9..19, z 10..20, one 8 m hall ----------------
 GT = 8.6
-wall_z("WallGymE", 19.0 - T, 19.0, 10.0, 20.0, 0.0, GT)
-wall_x("WallGymN", 20.0 - T, 20.0, 9.0, 19.0, 0.0, GT, [(15.0, 16.6, 0.0, 2.6)])
+wall_z("WallGymE", 19.0 - T, 19.0, 10.0, 20.0, 0.0, GT, top_crest=True, high=19.0)
+wall_x("WallGymN", 20.0 - T, 20.0, 9.0, 19.0, 0.0, GT, [(15.0, 16.6, 0.0, 2.6)], top_crest=True, high=20.0)
 # West wall onto the yard, blown out (a stepped hole).
-wall_z("WallGymW", 9.0, 9.0 + T, 10.0, 20.0, 0.0, GT, [(12.0, 16.0, 0.0, 2.8), (12.8, 15.2, 2.8, 3.6)])
+wall_z("WallGymW", 9.0, 9.0 + T, 10.0, 20.0, 0.0, GT, [(12.0, 16.0, 0.0, 2.8), (12.8, 15.2, 2.8, 3.6)], top_crest=True, high=9.0)
 for (za, zb) in ((11.0, 13.0), (14.5, 16.5), (17.5, 19.5)):
     boards_z(19.0, za, zb, 5.0, 6.5, 1)
 for (xa, xb) in ((10.5, 12.5), (13.5, 15.5), (16.8, 18.5)):
@@ -81,10 +81,13 @@ boards_z(9.0, 17.0, 19.0, 5.0, 6.5, -1)
 slab("RoofGym", 9.0 + T, 19.0 - T, 10.0, 20.0 - T, 8.0, mkey="roof")
 # ---------------- Schoolyard: x -1..9, z 10..20, walled court ----------------
 YH = 2.2
-wall_z("WallYardW", -1.0, -1.0 + T, 10.0, 20.0, 0.0, YH, [(13.0, 16.0, 0.0, YH)], mkey="yard")
-wall_x("WallYardN", 20.0 - T, 20.0, -1.0, 9.0, 0.0, YH, [(3.0, 6.0, 0.0, YH)], mkey="yard")
+wall_z("WallYardW", -1.0, -1.0 + T, 10.0, 20.0, 0.0, YH, [(13.0, 16.0, 0.0, YH)], mkey="yard", top_crest=True)
+wall_x("WallYardN", 20.0 - T, 20.0, -1.0, 9.0, 0.0, YH, [(3.0, 6.0, 0.0, YH)], mkey="yard", top_crest=True)
 box("YardCover", 1.5, 4.5, 0.0, 1.2, 13.0, 13.6, "yard")
-box("YardShed", 5.6, 7.6, 0.0, 2.5, 16.4, 18.4, "yard")
+# (Final fix wave: its flat 2.5 m top saw SpawnA. It is an A-frame now, the ridge along z at the
+# old top, the eaves 1.3 m: 50-degree slopes, no stand.)
+SHED_EAVE = 1.3
+hull("YardShed", [(x, y, z) for x in (5.6, 7.6) for y in (0.0, SHED_EAVE) for z in (16.4, 18.4)] + [(6.6, 2.5, z) for z in (16.4, 18.4)], "yard")
 # ---------------- Markers ----------------
 empty("Stair0", (0.3, 0.0, -1.0))
 empty("Stair1", (0.3, 0.0, 1.3))

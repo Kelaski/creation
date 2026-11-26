@@ -84,17 +84,17 @@ for (W, a0, a1, door, glass) in ((WN, -26.5, -17.0, DOOR_N, GLASS_N), (WE, -26.5
     brk = _grow(BREACH_E, 0.4) if W is WE else []
     band(W, a0, a1, 0.0, 0.5, 0.04, "city_brick", _grow([door]) + brk)
     band(W, a0, a1, 0.5, 0.58, 0.06, "city_concrete", _grow([door] + glass) + brk)
-    cornice(W, a0 if W is WN else -22.15, a1, H, T, "city_concrete", grow=0.05)
+    cornice(W, a0 if W is WN else -22.15, a1, H, T, "city_concrete", grow=0.05, ridge=W is WN)
     for i, (g0, g1, y0, y1) in enumerate(glass):
         window_open(W, g0, g1, y0, y1, T, 700 + i + (10 if W is WE else 0), frame="green_paint")
     doorway(W, door[0], door[1], 2.5, T, mk="green_paint", step=0.5)
     # A transom bar across the door head and the push bar of the leaf hanging off one hinge.
     W.box("Transom", door[0], door[1], 2.2, 2.28, -T * 0.6, -T * 0.4, "green_paint")
 # (Q3: broken off at the fallen corner and where the parapet crumbled away.)
-cornice(WW, -26.5, PARAPET_W[0] - 0.15, H, T, "city_concrete")
-cornice(WW, PARAPET_W[1] + 0.15, -17.0, H, T, "city_concrete")
-cornice(WS, -26.5, PARAPET_S[0] - 0.15, H, T, "city_concrete")
-cornice(WS, PARAPET_S[1] + 0.15, -21.75, H, T, "city_concrete")
+cornice(WW, -26.5, PARAPET_W[0] - 0.15, H, T, "city_concrete", ridge=True)
+cornice(WW, PARAPET_W[1] + 0.15, -17.0, H, T, "city_concrete", ridge=True)
+cornice(WS, -26.5, PARAPET_S[0] - 0.15, H, T, "city_concrete", ridge=True)
+cornice(WS, PARAPET_S[1] + 0.15, -21.75, H, T, "city_concrete", ridge=True)
 r = rnd(749)
 for (W, (g0, g1, _y0, _y1)) in ((WW, PARAPET_W), (WS, PARAPET_S)):  # lumps of it on the roof's edge
     for k in range(3):

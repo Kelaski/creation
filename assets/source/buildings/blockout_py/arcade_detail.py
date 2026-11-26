@@ -90,10 +90,10 @@ for k in range(170):  # the carpet's confetti pattern, 5 mm proud, no two touchi
 # ---------------------------------------------------------------- street front (south)
 band(WS, 22.0, 34.0, 0.55, 0.62, 0.045, "black", _grow([DOOR]))
 band(WS, 22.0, 34.0, 3.85, 4.05, 0.05, "city_concrete")
-cornice(WS, 22.0, 34.0, H, T, "city_concrete", grow=0.05)
+cornice(WS, 22.0, 34.0, H, T, "city_concrete", grow=0.05, ridge=True)
 cornice(WN, 22.0, 31.3, H, T, "city_concrete", grow=0.05)  # (Q3: the north-east corner crumbled off)
 cornice(WW, -1.0, 13.0, H, T, "city_concrete")
-cornice(WE, -1.0, 10.1, H, T, "city_concrete")
+cornice(WE, -1.0, 10.1, H, T, "city_concrete", ridge=True)
 for (W, a0, a1) in ((WW, -1.0, 13.0), (WE, -1.0, 13.0), (WN, 22.0, 34.0)):
     band(W, a0, a1, 3.85, 4.05, 0.05, "city_concrete")
 for (W, a0, a1) in ((WS, 22.0, 34.0), (WN, 22.0, 34.0), (WW, -1.0, 13.0), (WE, -1.0, 13.0)):

@@ -9,7 +9,7 @@ H = 4.4  # roof 4 + parapet
 # Storefront (north and east road faces) shattered; the back stockroom wall (west) blown out
 # where it faces the parking lot (LotW, z -20..-14).
 wall_x("WallN", -17.0 - T, -17.0, -26.5, -17.0, 0.0, H,
-       [(-21.0, -19.4, 0.0, 2.5), (-25.9, -21.6, 0.7, 2.6), (-19.0, -17.6, 0.7, 2.6)], mkey="wall6")
+       [(-21.0, -19.4, 0.0, 2.5), (-25.9, -21.6, 0.7, 2.6), (-19.0, -17.6, 0.7, 2.6)], mkey="wall6", top_crest=True, high=-17.0)
 # Q3 damage: the south-east corner has come down (both walls stepped down to 1.2 m at the corner,
 # the roof over it fallen in), taking in the east glass and the south shop window; the roof over
 # the stockroom has caved too. The stockroom partition still blocks every line west through them.
@@ -20,8 +20,8 @@ wall_z("WallE", -17.0 - T, -17.0, -26.5, -17.0, 0.0, H,
 # The parapet has crumbled away in two places (down to the roof).
 PARAPET_W = (-24.4, -22.8, 4.0, H)
 PARAPET_S = (-25.4, -24.2, 4.0, H)
-wall_z("WallW", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3), PARAPET_W], mkey="wall6", crested=[PARAPET_W])
-wall_x("WallS", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, BREACH_S + [PARAPET_S], mkey="wall6", crested=BREACH_S + [PARAPET_S])
+wall_z("WallW", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3), PARAPET_W], mkey="wall6", crested=[PARAPET_W], top_crest=True, high=-26.5)
+wall_x("WallS", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, BREACH_S + [PARAPET_S], mkey="wall6", crested=BREACH_S + [PARAPET_S], top_crest=True, high=-26.5)
 boards_x(-26.5, -25.5, -23.5, 0.9, 2.3, -1)
 # Stockroom partition with a doorway.
 wall_z("WallStock", -24.3, -24.0, -26.5 + T, -17.0 - T, 0.0, 3.7, [(-21.0, -19.8, 0.0, 2.2)], mkey="inner")

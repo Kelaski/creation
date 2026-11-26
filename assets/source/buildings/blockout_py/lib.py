@@ -167,9 +167,14 @@ def _crested_top(a, b1, y1, openings, crested):
     return False
 
 
-def _wall_pieces(base, a0w, a1w, y0, y1, openings, crested, mkey, mk_box, mk_crest):
+PENT_TAN = 1.7321  # tan 60 degrees: a pent top's fall per metre of wall thickness
+
+
+def _wall_pieces(base, a0w, a1w, y0, y1, openings, crested, mkey, mk_box, mk_crest, top_crest=False, mk_pent=None):
     for (a0, a1, b0, b1) in rect_minus(a0w, a1w, y0, y1, openings):
-        if crested and b1 < y1 - 1e-4 and _crested_top((a0 + a1) * 0.5, b1, y1, openings, crested):
+        if top_crest and mk_pent is not None and b1 >= y1 - 1e-4:
+            mk_pent(a0, a1, b0, b1)
+        elif (top_crest and b1 >= y1 - 1e-4) or (crested and b1 < y1 - 1e-4 and _crested_top((a0 + a1) * 0.5, b1, y1, openings, crested)):
             lo = max(b0, b1 - CREST)
             mk_box(a0, a1, b0, lo)
             mk_crest(a0, a1, lo, b1)
@@ -177,21 +182,53 @@ def _wall_pieces(base, a0w, a1w, y0, y1, openings, crested, mkey, mk_box, mk_cre
             mk_box(a0, a1, b0, b1)
 
 
-def wall_x(base, z0, z1, x0, x1, y0, y1, openings=(), mkey="wall", crested=()):
+def wall_x(base, z0, z1, x0, x1, y0, y1, openings=(), mkey="wall", crested=(), top_crest=False, high=None):
     """Wall running along x (thickness z0..z1); openings (xa, xb, ya, yb). An opening also in
-    crested is a breach: the tops under it are crests (CREST)."""
+    crested is a breach: the tops under it are crests (CREST). top_crest crests the wall's own top
+    too (final fix wave: a wall or parapet top that saw a spawn). With high (z0 or z1, the side that
+    faces out) that top is a pent instead: full height on that face, falling 60 degrees across the
+    thickness, so every line over the wall's outer edge is blocked exactly as before."""
     zm = (z0 + z1) * 0.5
+    pent = None
+    if high is not None:
+        fall = abs(z1 - z0) * PENT_TAN
+
+        def pent(a0, a1, b0, b1):
+            box(base, a0, a1, b0, max(b0, b1 - fall), z0, z1, mkey)
+            hull("Crest", [(x, b1 - fall, z) for x in (a0, a1) for z in (z0, z1)] + [(x, b1, high) for x in (a0, a1)], mkey)
     _wall_pieces(base, x0, x1, y0, y1, openings, crested, mkey,
                  lambda a0, a1, b0, b1: box(base, a0, a1, b0, b1, z0, z1, mkey),
-                 lambda a0, a1, lo, hi: hull("Crest", [(x, lo, z) for x in (a0, a1) for z in (z0, z1)] + [(x, hi, zm) for x in (a0, a1)], mkey))
+                 lambda a0, a1, lo, hi: hull("Crest", [(x, lo, z) for x in (a0, a1) for z in (z0, z1)] + [(x, hi, zm) for x in (a0, a1)], mkey),
+                 top_crest, pent)
 
 
-def wall_z(base, x0, x1, z0, z1, y0, y1, openings=(), mkey="wall", crested=()):
-    """Wall running along z (thickness x0..x1); openings (za, zb, ya, yb); crested as wall_x."""
+def wall_z(base, x0, x1, z0, z1, y0, y1, openings=(), mkey="wall", crested=(), top_crest=False, high=None):
+    """Wall running along z (thickness x0..x1); openings (za, zb, ya, yb); crested, top_crest and
+    high (x0 or x1) as wall_x."""
     xm = (x0 + x1) * 0.5
+    pent = None
+    if high is not None:
+        fall = abs(x1 - x0) * PENT_TAN
+
+        def pent(a0, a1, b0, b1):
+            box(base, x0, x1, b0, max(b0, b1 - fall), a0, a1, mkey)
+            hull("Crest", [(x, b1 - fall, z) for z in (a0, a1) for x in (x0, x1)] + [(high, b1, z) for z in (a0, a1)], mkey)
     _wall_pieces(base, z0, z1, y0, y1, openings, crested, mkey,
                  lambda a0, a1, b0, b1: box(base, x0, x1, b0, b1, a0, a1, mkey),
-                 lambda a0, a1, lo, hi: hull("Crest", [(x, lo, z) for z in (a0, a1) for x in (x0, x1)] + [(xm, hi, z) for z in (a0, a1)], mkey))
+                 lambda a0, a1, lo, hi: hull("Crest", [(x, lo, z) for z in (a0, a1) for x in (x0, x1)] + [(xm, hi, z) for z in (a0, a1)], mkey),
+                 top_crest, pent)
+
+
+def crest_box(base, x0, x1, y0, y1, z0, z1, mkey, high):
+    """A wall-like box whose top is a pent (as wall_x's high): full height along its outer side
+    `high` (a z for a box long in x, an x for one long in z), falling 60 degrees across it."""
+    if x1 - x0 >= z1 - z0:
+        lo = max(y0, y1 - (z1 - z0) * PENT_TAN)
+        box(base, x0, x1, y0, lo, z0, z1, mkey)
+        return hull("Crest", [(x, lo, z) for x in (x0, x1) for z in (z0, z1)] + [(x, y1, high) for x in (x0, x1)], mkey)
+    lo = max(y0, y1 - (x1 - x0) * PENT_TAN)
+    box(base, x0, x1, y0, lo, z0, z1, mkey)
+    return hull("Crest", [(x, lo, z) for z in (z0, z1) for x in (x0, x1)] + [(high, y1, z) for z in (z0, z1)], mkey)
 
 
 def boards_x(z_face, xa, xb, ya, yb, out):

@@ -258,13 +258,27 @@ def band(W, a0, a1, ya, yb, d, mk, holes=(), d0=0.0):
         W.box("Band", x0, x1, y0, y1, d0, d, mk)
 
 
-def cornice(W, a0, a1, top, t, mk="city_concrete", grow=0.0):
+def cornice(W, a0, a1, top, t, mk="city_concrete", grow=0.0, ridge=False):
     """Stepped cornice and coping on a parapet / wall top at `top` (wall thickness t). `grow`
-    extends the bands past a0/a1 (the walls along x own the corners)."""
+    extends the bands past a0/a1 (the walls along x own the corners). ridge: the wall's top is a
+    pent (lib.wall_x high), so the coping is a pent over it, high on the face, not a flat cap."""
     W.box("Cornice", a0 - grow, a1 + grow, top - 0.55, top - 0.42, 0.0, 0.05, mk)
     W.box("Cornice", a0 - grow - 0.06, a1 + grow + 0.06, top - 0.42, top - 0.22, 0.0, 0.11, mk)
     W.box("Cornice", a0 - grow - 0.1, a1 + grow + 0.1, top - 0.22, top - 0.07, 0.0, 0.17, mk)
-    W.box("Coping", a0 - grow - 0.12, a1 + grow + 0.12, top - 0.07, top + 0.012, -t - 0.03, 0.19, mk)
+    if ridge:
+        saddle(W, a0 - grow - 0.12, a1 + grow + 0.12, top, -t - 0.03, 0.19, -t / 2, mk)
+    else:
+        W.box("Coping", a0 - grow - 0.12, a1 + grow + 0.12, top - 0.07, top + 0.012, -t - 0.03, 0.19, mk)
+
+
+def saddle(W, a0, a1, top, d0, d1, dm, mk, drop=0.3, base="Coping"):
+    """A pent coping along face W from a0 to a1 over a pent wall top (lib.wall_x high: full height
+    on the outer face, falling 60 degrees inward): its high edge 1 cm over `top` on the face (d 0),
+    a short drip lip out to d1, the slope down to d0 inside (visual only; dm and drop are unused,
+    kept for the call sites)."""
+    yin = top + 0.01 + d0 * PENT_TAN
+    pts = [W.P(a, y, d) for a in (a0, a1) for (y, d) in ((top + 0.01, 0.0), (top - 0.05, d1), (top - 0.12, d1), (yin, d0), (yin - 0.05, d0))]
+    return hull(base, pts, mk, collide=False)
 
 
 def sill_lintel(W, a0, a1, y0, y1, mk="city_concrete", sill=True, lintel=True):
