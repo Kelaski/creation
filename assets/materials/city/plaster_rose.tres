@@ -14,4 +14,4 @@ shader_parameter/uv1_scale = Vector3(0.5, 0.5, 0.5)
 shader_parameter/uv1_offset = Vector3(0, 0, 0)
 shader_parameter/dirt_layers = ExtResource("3_dirt")
 shader_parameter/dirt_strength = 0.55
-shader_parameter/foot_strength = 0.3
+shader_parameter/foot_strength = 0.1
