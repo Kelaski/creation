@@ -13,11 +13,14 @@ extends Node3D
 ## under one owner-less "Generated" child, so it is never saved into the scene. Deterministic: the
 ## same arena always builds the same ring (net prediction runs wall runs against it). A flush
 ## floor skirt fills the strip between the Floor polygon's edges and the ring (see _build_skirt).
-## The visible fence is built here too (visual only, no collision of its own): fence_post /
-## fence_panel instances round the ring, with a closed gate wherever a sibling `Streets`
-## (CityStreets) road runs through the border (CityStreets.gates()). Every part of it stays at or
-## outside the ring's inner face (FENCE_CLEAR beyond it), so nothing visual pokes into the
-## playable area -- a near-vertical face just inside the ring would end wall-runs along it.
+## The visible border is built here too (visual only, no collision of its own): GPF, a solid
+## brick wall at the old fence's height -- fence_post (brick piers) / fence_panel (wall panels)
+## instances round the ring, each panel showing one of its three dressings (DRESSINGS, picked by
+## a fixed hash of its index, so the same arena always dresses alike), with a closed solid gate
+## wherever a sibling `Streets` (CityStreets) road runs through the border (CityStreets.gates()).
+## Every part of it stays at or outside the ring's inner face (FENCE_CLEAR beyond it), so nothing
+## visual pokes into the playable area -- a near-vertical face just inside the ring would end
+## wall-runs along it.
 
 signal border_built
 
@@ -26,6 +29,8 @@ const POST_SCENE: PackedScene = preload("res://props/street/fence_post.tscn")
 const GATE_SCENE: PackedScene = preload("res://props/street/gate.tscn")
 const PANEL_WIDTH: float = 4.0  ## post pitch fence_panel is made for (scaled per panel to its post-to-post chord); the mesh is 3.8 m, its ends inside the posts
 const PANEL_DEPTH: float = 0.2
+## fence_panel's alternative dressings (meshes of its model): one is shown per panel.
+const DRESSINGS: Array[StringName] = [&"DressA", &"DressB", &"DressC"]
 const POST_SIZE: float = 0.4
 const GATE_WIDTH: float = 12.0  ## gate's width (local X), scaled per gate to its road's chord
 const GATE_DEPTH: float = 0.5
@@ -227,7 +232,17 @@ func _add_panel(holder: Node3D, p: Vector2, q: Vector2) -> void:
 	panel.name = "Panel%d" % _panels.size()
 	panel.transform = Transform3D(Basis(x, Vector3.UP, Vector3(out.x, 0.0, out.y)), Vector3(mid.x, floor_top_y, mid.y))
 	holder.add_child(panel)
+	_dress(panel, _panels.size())
 	_panels.append(panel)
+
+
+## Shows one of the panel's dressings, by a fixed hash of its index (neighbours rarely match).
+func _dress(panel: Node3D, index: int) -> void:
+	var pick: int = (index * 7 + (index * index) % 5 + 1) % DRESSINGS.size()
+	for k: int in DRESSINGS.size():
+		var d: Node3D = panel.find_child(String(DRESSINGS[k]), true, false) as Node3D
+		if d != null:
+			d.visible = k == pick
 
 
 ## The collision ring of the last build (null before one).

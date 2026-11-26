@@ -631,12 +631,12 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 	_check(old_walls == 0, "%s: no SkyBarrier side walls left (%d)" % [size_name, old_walls])
 
 
-## Greybox style, like TestArena: grid_floor on the Floor, grid_wall on any Cover (the old
+## The patchy-grass ground on the Floor (GPF), grid_wall on any Cover (the old
 ## Boundary ring is gone: the Border builds the fence).
 func _check_materials(arena: Node, cover: Array[CSGBox3D], size_name: String) -> void:
 	var floor_node: CSGShape3D = arena.get_node_or_null(^"Floor") as CSGShape3D
-	# V3 (visual pass): the small arena's detailed ground is packed earth; medium and large stay greybox.
-	var want: String = "res://assets/materials/city/dirt.tres" if size_name == "small" else "res://maps/grid_floor.tres"
+	# GPF: every arena's floor is the patchy-grass ground, with its own baked wear mask.
+	var want: String = "res://maps/ground/%s_ground.tres" % String(arena.scene_file_path.get_file().get_basename())
 	_check(floor_node != null and _material_path(floor_node) == want, "%s: Floor uses %s" % [size_name, want.get_file()])
 	for box: CSGBox3D in cover:
 		_check(_material_path(box) == "res://maps/grid_wall.tres", "%s: Cover %s uses grid_wall.tres" % [size_name, box.name])

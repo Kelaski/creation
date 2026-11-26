@@ -11,7 +11,8 @@
 #   Foliage     leaves and moss (prop_audit_check reads them as soft: no collision needed);
 #   Water       fountain water (soft likewise);
 #   Base/Board  the billboard and welcome sign parts BoardKit scales and paints by name;
-#   LampGreen/LampAmber/LampRed  the traffic signal lenses TrafficSignal lights by name.
+#   LampGreen/LampAmber/LampRed  the traffic signal lenses TrafficSignal lights by name;
+#   DressA/B/C  the border wall panel's three dressings (ArenaBorder shows one per panel).
 # Saved as assets/source/street/<name>.blend, exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../props.py").read()); build_all()   (or build("bench"))
 exec(open("~/Documents/creation/assets/source/interior/interior_py/kit.py").read())
@@ -47,7 +48,7 @@ EMIT_STRENGTH.update({"lamp_glow": 2.2, "ad_glow": 1.0, "flood": 2.0, "water_she
 # Pieces whose base name starts with one of these go to the soft groups (see the header).
 FOLIAGE = ("Leaf", "Foliage", "Moss", "Bush", "Hedge")
 WATER = ("Water", "Jet", "Splash")
-KEEP = ("Base", "Board", "LampGreen", "LampAmber", "LampRed")
+KEEP = ("Base", "Board", "LampGreen", "LampAmber", "LampRed", "DressA", "DressB", "DressC")
 
 
 def lathe(base, prof, mkey, sides=16, c=(0.0, 0.0), y_ofs=0.0, twist=0.0):
@@ -797,99 +798,144 @@ def welcome_sign():
         blob("Leaf", (x, 0.03, 0.58), 0.12, "leaf_dk", 400 + i, squash=0.6)
 
 
+def _wall_dress_common(W, rnd):
+    """Shared inner-face wear on a border wall panel (-Z faces the arena): moss along the footing
+    and a few chipped bricks; the dirty-wall shader does the grime."""
+    for k in range(3):
+        x = -W + 0.7 + k * (2 * W - 1.4) / 2 + rnd.uniform(-0.2, 0.2)
+        ob("MossFoot", (x, 0.08, -0.111), (rnd.uniform(0.2, 0.4), 0.06, 0.002), "moss")
+    # (Placed clear of every dressing: a chip under a poster or the sign would share its plane.)
+    for (x, y) in ((-1.7, 4.9), (1.7, 1.2), (-0.2, 5.2), (0.3, 3.4)):
+        ob("BrickChip", (x + rnd.uniform(-0.05, 0.05), y, -0.083), (0.1, 0.03, 0.0015), "rust")
+
+
 def fence_panel():
-    """A border fence panel, 3.8 m between posts: three rails, 2.2 cm bars at 15 cm with spear
-    tops, two bars bent, a diagonal brace, a warning plate, rust runs; see-through by design."""
+    """GPF: a border wall panel, 3.8 m between piers -- opaque, at the old fence's height: a
+    concrete footing, a 16 cm brick wall with a concrete string course at 3 m and a saddleback
+    concrete coping (5.9 m), weep holes, moss and chipped bricks on the inner face. Three
+    dressings, one shown per panel by ArenaBorder (DressA ivy, DressB posters and tags, DressC a
+    warning sign, a crack and a rendered patch), all flat on the inner face (no more than 1 cm
+    proud: nothing pokes into the arena). Origin at the base centre, the inner face towards -Z."""
     W = 1.9
-    for (y, h) in ((0.35, 0.05), (3.0, 0.04), (5.55, 0.05)):
-        ob("Rail", (0.0, y, 0.0), (W, h, 0.035), "fence_frame")
-    ob("Rail", (0.0, 0.08, 0.0), (W, 0.08, 0.025), "fence_frame")
-    n = 25
-    for i in range(n):
-        x = -W + 0.075 + i * (2 * W - 0.15) / (n - 1)
-        bent = i in (7, 8)
-        if bent:
-            tube("Bar", (x, 0.16, 0.0), (x, 2.2, 0.0), 0.011, "fence_bar", 6)
-            tube("Bar", (x, 2.2, 0.0), (x + (0.05 if i == 7 else -0.05), 3.0, -0.1), 0.011, "fence_bar", 6)
-            tube("Bar", (x + (0.05 if i == 7 else -0.05), 3.0, -0.1), (x, 3.8, 0.0), 0.011, "fence_bar", 6)
-            tube("Bar", (x, 3.8, 0.0), (x, 5.75, 0.0), 0.011, "fence_bar", 6)
-        else:
-            tube("Bar", (x, 0.16, 0.0), (x, 5.75, 0.0), 0.011, "fence_bar", 6)
-        _hull("Spear", [(x + dx, 5.75, dz) for dx in (-0.03, 0.03) for dz in (-0.012, 0.012)] + [(x, 5.95, 0.0)], "fence_bar", False)
-        ball("Collar", (x, 5.75, 0.0), 0.018, "fence_frame", 2, 6)
-    tube("Brace", (-W + 0.1, 0.4, 0.045), (W - 0.1, 2.95, 0.045), 0.018, "fence_frame", 6)
-    ob("WarnPlate", (0.6, 1.6, -0.045), (0.2, 0.14, 0.006), "fence_sign")
-    ob("WarnBorder", (0.6, 1.6, -0.052), (0.17, 0.11, 0.002), "fence_bar")
-    ob("WarnMark", (0.6, 1.6, -0.055), (0.03, 0.07, 0.002), "fence_sign")
+    rnd = random.Random(801)
+    ob("Footing", (0.0, 0.25, 0.0), (W, 0.25, 0.1), "city_concrete")
+    ob("Wall", (0.0, 3.075, 0.0), (W, 2.575, 0.08), "city_brick")
+    ob("Course", (0.0, 2.975, 0.0), (W - 0.01, 0.075, 0.095), "city_concrete")  # ends 1 cm in: never on the wall end's plane
+    ob("Coping", (0.0, 5.7, 0.0), (W, 0.05, 0.1), "city_concrete")
+    _hull("CopingRidge", [(x, 5.75, z) for x in (-W, W) for z in (-0.1, 0.1)] + [(x, 5.9, 0.0) for x in (-W, W)], "city_concrete", False)
     for k in range(4):
-        ob("PlateBolt", (0.6 + (-0.17 if k % 2 else 0.17), 1.6 + (-0.1 if k < 2 else 0.1), -0.054), (0.01, 0.01, 0.003), "steel_dk")
-    for (x, y) in ((-1.2, 3.0), (0.4, 5.55), (1.5, 0.35)):
-        ob("RustRun", (x, y - 0.12, -0.036), (0.025, 0.1, 0.002), "rust")
+        x = -W + 0.45 + k * (2 * W - 0.9) / 3
+        ob("WeepHole", (x, 0.33, -0.104), (0.04, 0.03, 0.002), "dark")
+        ob("WeepStain", (x, 0.235, -0.106), (0.03, 0.055, 0.001), "rust")
+    _wall_dress_common(W, rnd)
+    # DressA: ivy climbing from the footing, flat leaf cards on the face.
+    for (x0, h, sd) in ((-1.2, 3.6, 11), (0.9, 2.4, 12)):
+        r = random.Random(sd)
+        x = x0
+        for k in range(int(h / 0.35)):
+            y = 0.5 + k * 0.35
+            nx = x + r.uniform(-0.12, 0.12)
+            if y < 3.08 and y + 0.38 > 2.88:
+                x = nx  # behind the string course (its face is proud of the wall's)
+                continue
+            ob("DressA", ((x + nx) / 2, y + 0.175, -0.086 - 0.006 * (k % 2)), (0.012, 0.19, 0.003), "moss", roll=math.degrees(math.atan2(nx - x, 0.35)))
+            for s in (-1, 1):
+                ob("DressA", (nx + s * r.uniform(0.06, 0.16), y + r.uniform(0.0, 0.3), -0.1 - 0.007 * ((k + s) % 2)),
+                   (r.uniform(0.06, 0.1), r.uniform(0.04, 0.07), 0.002), ("leaf_dk", "leaf", "leaf_lt")[(k + s) % 3], roll=r.uniform(-40, 40))
+            x = nx
+    # DressB: posters pasted over each other, a torn one, and spray tags.
+    for (x, y, w, h, c, rr) in ((-0.9, 1.7, 0.32, 0.45, "paper", -3), (-0.25, 1.85, 0.3, 0.42, "yellow", 4), (0.75, 1.6, 0.34, 0.24, "sign_blue", 1)):
+        ob("DressB", (x, y, -0.091), (w, h, 0.002), c, roll=rr)
+        ob("DressB", (x, y + h * 0.55, -0.098), (w * 0.8, 0.05, 0.001), "dark", roll=rr)
+        ob("DressB", (x - w * 0.2, y - h * 0.3, -0.098), (w * 0.5, 0.025, 0.001), "red", roll=rr)
+    ob("DressB", (-0.15, 1.6, -0.1), (0.12, 0.09, 0.001), "rust", roll=20)  # torn back to the brick
+    for k, (x, y, c) in enumerate(((1.0, 3.7, "graffiti"), (1.1, 3.55, "graffiti2"), (-1.5, 0.95, "graffiti"))):
+        for j in range(4):
+            ob("DressB", (x + j * 0.14, y + 0.05 * math.sin(j * 1.7), -0.091 - 0.006 * (k % 2)), (0.07, 0.022, 0.002), c, roll=30 * math.sin(j * 2.3 + k))
+    # DressC: a NO ENTRY enamel sign on bolts with a rust run, a stepped crack, a rendered patch.
+    ob("DressC", (0.2, 2.2, -0.09), (0.3, 0.2, 0.006), "white")
+    ob("DressC", (0.2, 2.2, -0.102), (0.26, 0.16, 0.0015), "red")
+    ob("DressC", (0.2, 2.2, -0.109), (0.18, 0.035, 0.0015), "white")
+    for (bx, by) in ((-0.085, 0.15), (0.485, 0.15), (-0.085, -0.15), (0.485, -0.15)):
+        ob("DressC", (bx, 2.2 + by, -0.102), (0.012, 0.012, 0.002), "steel_dk")
+    ob("DressC", (0.485, 1.72, -0.089), (0.015, 0.28, 0.002), "rust")
+    cx, cy = -1.1, 4.6
+    for k in range(6):
+        ob("DressC", (cx + k * 0.09, cy - k * 0.13, -0.09), (0.05, 0.006, 0.002), "dark")
+        ob("DressC", (cx + k * 0.09 + 0.045, cy - k * 0.13 - 0.065, -0.096), (0.006, 0.07, 0.002), "dark")
+    ob("DressC", (1.1, 4.1, -0.088), (0.35, 0.3, 0.003), "city_concrete")  # rendered over a hole
 
 
 def fence_post():
-    """A fence post: a square steel post on a bolted base plate, an orange accent band at the
-    rail heights, a pyramid cap with a finial, a rust run."""
-    ob("BasePlate", (0.0, 0.012, 0.0), (0.2, 0.012, 0.2), "steel_dk")
-    for (x, z) in ((-0.15, -0.15), (0.15, -0.15), (-0.15, 0.15), (0.15, 0.15)):
-        bolt("Bolt", (x, 0.024, z), 0.014)
-    ob("Post", (0.0, 3.1, 0.0), (0.12, 3.08, 0.12), "fence_frame")
-    ob("Gusset", (0.0, 0.12, -0.15), (0.008, 0.1, 0.03), "fence_frame")
-    ob("Gusset", (0.0, 0.12, 0.15), (0.008, 0.1, 0.03), "fence_frame")
-    ob("Gusset", (-0.15, 0.12, 0.0), (0.03, 0.1, 0.008), "fence_frame")
-    ob("Gusset", (0.15, 0.12, 0.0), (0.03, 0.1, 0.008), "fence_frame")
-    for y in (0.35, 3.0, 5.55):
-        ob("Band", (0.0, y, 0.0), (0.135, 0.06, 0.135), "fence_accent")
-    ob("CapPlate", (0.0, 6.19, 0.0), (0.16, 0.02, 0.16), "fence_frame")
-    _hull("Cap", [(dx, 6.21, dz) for dx in (-0.15, 0.15) for dz in (-0.15, 0.15)] + [(0.0, 6.34, 0.0)], "fence_accent", False)
-    ball("Finial", (0.0, 6.37, 0.0), 0.035, "fence_frame", 2, 8)
-    ob("RustRun", (0.08, 2.75, -0.121), (0.02, 0.18, 0.002), "rust")
+    """GPF: a border wall pier: a concrete plinth, a brick shaft, a concrete band at the string
+    course, a cap with a pyramid top and a ball finial (6.4 m). Footprint 0.42 m: its inner face
+    stays outside the ring like the old post's."""
+    ob("PierBase", (0.0, 0.3, 0.0), (0.2, 0.3, 0.2), "city_concrete")
+    ob("Pier", (0.0, 3.275, 0.0), (0.18, 2.675, 0.18), "city_brick")
+    ob("PierBand", (0.0, 2.975, 0.0), (0.195, 0.075, 0.195), "city_concrete")
+    ob("PierCap", (0.0, 6.025, 0.0), (0.21, 0.075, 0.21), "city_concrete")
+    _hull("PierTop", [(dx, 6.1, dz) for dx in (-0.19, 0.19) for dz in (-0.19, 0.19)] + [(0.0, 6.3, 0.0)], "city_concrete", False)
+    ball("Finial", (0.0, 6.33, 0.0), 0.05, "stone", 3, 8)
+    ob("Moss", (0.0, 0.66, -0.186), (0.12, 0.05, 0.002), "moss")
+    ob("RustRun", (0.08, 2.4, -0.186), (0.015, 0.3, 0.002), "rust")
 
 
 def gate():
-    """The closed road gate (12 m): two rolling leaves of framed bars with diagonal braces, the
-    left leaf's wheels on the ground, a centre latch with a padlocked chain, a yellow sign plate
-    and a 'road closed' plate, end posts with orange caps."""
+    """GPF: the closed road gate (12 m), solid: two sliding leaves of painted corrugated steel in
+    dark frames (ribs on both faces), a hazard-striped kick plate, a ROAD CLOSED plate and a NO
+    ENTRY disc, a centre latch with a padlocked chain, barbed wire coiled along the top, wheels on
+    a ground rail, brick end piers with concrete caps (the wall's), rust runs and a tag."""
     for s in (-1, 1):
-        # end post
         x = s * 5.85
-        ob("EndPost", (x, 3.0, 0.0), (0.15, 3.0, 0.15), "fence_frame")
-        ob("EndCap", (x, 5.95, 0.0), (0.17, 0.05, 0.17), "fence_accent")
-        ob("EndCap", (x, 0.05, 0.0), (0.17, 0.05, 0.17), "fence_accent")
-        # leaf: frame, rails, bars, brace
-        x0, x1 = (0.03, 5.7) if s > 0 else (-5.7, -0.03)
-        xc = (x0 + x1) / 2
-        hw = (x1 - x0) / 2
-        for (y, h) in ((0.3, 0.07), (5.65, 0.07), (1.2, 0.04), (4.9, 0.04)):
+        ob("EndBase", (x, 0.3, 0.0), (0.15, 0.3, 0.25), "city_concrete")
+        ob("EndPier", (x, 3.25, 0.0), (0.14, 2.65, 0.23), "city_brick")
+        ob("EndCap", (x, 5.975, 0.0), (0.15, 0.075, 0.25), "city_concrete")
+        x0, x1 = (0.03, 5.72) if s > 0 else (-5.72, -0.03)  # the outer stile runs into the pier: no slit
+        xc, hw = (x0 + x1) / 2, (x1 - x0) / 2
+        for (y, h) in ((0.3, 0.07), (5.6, 0.07), (2.95, 0.05)):
             ob("LeafRail", (xc, y, 0.0), (hw, h, 0.05), "fence_frame")
         for xx in (x0 + 0.05, x1 - 0.05):
-            ob("LeafStile", (xx, 2.97, 0.0), (0.05, 2.62, 0.05), "fence_frame")
-        nb = 34
-        for i in range(nb):
-            bx = x0 + 0.15 + i * (x1 - x0 - 0.3) / (nb - 1)
-            tube("Bar", (bx, 0.37, 0.0), (bx, 5.58, 0.0), 0.014, "fence_bar", 6)
-        tube("Brace", (x0 + 0.1, 0.4, 0.06), (x1 - 0.1, 5.55, 0.06), 0.03, "fence_frame", 6)
-        tube("Brace", (x1 - 0.1, 0.4, 0.06), (x0 + 0.1, 5.55, 0.06), 0.03, "fence_frame", 6)
+            ob("LeafStile", (xx, 2.95, 0.0), (0.05, 2.65, 0.05), "fence_frame")
+        ob("Sheet", (xc, 2.95, 0.0), (hw - 0.1, 2.58, 0.02), "city_metal_paint")
+        n = int((x1 - x0 - 0.3) / 0.16)
+        for i in range(n):
+            bx = x0 + 0.2 + i * (x1 - x0 - 0.4) / (n - 1)
+            for z in (-0.028, 0.028):
+                ob("Rib", (bx, 2.95, z), (0.025, 2.56, 0.008), "city_metal_paint")
+        ob("KickPlate", (xc, 0.62, -0.042), (hw - 0.1, 0.22, 0.006), "black")
+        for i in range(int((x1 - x0 - 0.3) / 0.4)):
+            ob("Hazard", (x0 + 0.35 + i * 0.4, 0.62, -0.0495), (0.1, 0.2, 0.0015), "sig_yellow")
         for xx in (x0 + 0.6, x1 - 0.6):
             ob("WheelFork", (xx, 0.18, 0.0), (0.04, 0.06, 0.06), "steel_dk")
             tube("Wheel", (xx - 0.03, 0.12, 0.0), (xx + 0.03, 0.12, 0.0), 0.12, "black", 12)
-        # rust runs and a kick dent
-        ob("RustRun", (xc + s * 1.2, 1.0, -0.052), (0.04, 0.15, 0.002), "rust")
-    # centre latch, chain, padlock
-    ob("Latch", (0.0, 2.9, -0.07), (0.16, 0.05, 0.02), "steel")
-    # the chain hangs in a U from the latch, the padlock at its bottom
-    path = [(-0.11 + 0.22 * t / 8, 2.86 - 0.19 * math.sin(math.pi * t / 8), -0.085) for t in range(9)]
+        ob("RustRun", (xc + s * 1.3, 4.2, -0.039), (0.04, 0.6, 0.002), "rust")
+        ob("RustRun", (xc - s * 1.9, 1.6, -0.039), (0.03, 0.35, 0.002), "rust")
+    ob("GroundRail", (0.0, 0.015, 0.0), (5.7, 0.015, 0.06), "steel_dk")
+    # barbed wire: a coil of loops along the top rail, on arms
+    for k in range(60):
+        x = -5.6 + k * 11.2 / 59
+        a0, a1 = k * 1.3, k * 1.3 + 1.3
+        tube("Barb", (x, 5.85 + 0.15 * math.sin(a0), 0.12 * math.cos(a0)), (x + 0.19, 5.85 + 0.15 * math.sin(a1), 0.12 * math.cos(a1)), 0.006, "chain", 4)
+    for x in (-5.6, -1.5, 1.5, 5.6):
+        tube("BarbArm", (x, 5.67, 0.0), (x, 5.85, 0.0), 0.012, "steel_dk", 4)
+    # the meeting stile over the seam between the leaves, then the latch, chain and padlock
+    ob("MeetStile", (0.0, 2.95, -0.062), (0.07, 2.62, 0.008), "fence_frame")
+    ob("Latch", (0.0, 2.9, -0.085), (0.16, 0.05, 0.015), "steel")
+    path = [(-0.11 + 0.22 * t / 8, 2.86 - 0.19 * math.sin(math.pi * t / 8), -0.105) for t in range(9)]
     for k in range(8):
         tube("ChainLink", path[k], path[k + 1], 0.008, "chain", 4)
-    tube("Shackle", (0.0, 2.67, -0.085), (0.0, 2.63, -0.085), 0.008, "chrome", 4)
-    ob("Padlock", (0.0, 2.59, -0.085), (0.04, 0.05, 0.015), "brass")
-    # the yellow sign plate (on the left leaf) and a road-closed plate (right)
-    ob("SignPlate", (-3.2, 5.0, -0.06), (0.28, 0.12, 0.008), "fence_sign")
-    ob("SignText", (-3.2, 5.0, -0.0755), (0.22, 0.04, 0.0015), "fence_bar")
-    ob("ClosedPlate", (3.0, 3.2, -0.024), (0.28, 0.14, 0.008), "white")  # wired on to the bars
-    ob("ClosedBar", (3.0, 3.2, -0.0395), (0.24, 0.05, 0.0015), "red")
-    for k in range(8):
-        tuft("Weeds", (-5.4 + k * 1.55, 0.0, 0.1 * (1 if k % 2 else -1)), 0.4, 80 + k)
+    tube("Shackle", (0.0, 2.67, -0.105), (0.0, 2.63, -0.105), 0.008, "chrome", 4)
+    ob("Padlock", (0.0, 2.59, -0.105), (0.04, 0.05, 0.015), "brass")
+    # ROAD CLOSED plate (left leaf) and a NO ENTRY disc (right leaf), on the ribs
+    ob("ClosedPlate", (-3.0, 3.6, -0.042), (0.55, 0.22, 0.006), "white")
+    ob("ClosedBar", (-3.0, 3.6, -0.0495), (0.48, 0.07, 0.0015), "red")
+    for y in (3.85, 3.35):
+        ob("ClosedBorder", (-3.0, y, -0.0495), (0.53, 0.015, 0.0015), "red")
+    tube("NoEntry", (3.0, 3.6, -0.036), (3.0, 3.6, -0.046), 0.32, "red", 20)
+    ob("NoEntryBar", (3.0, 3.6, -0.0475), (0.22, 0.05, 0.0015), "white")
+    for k, c in enumerate(("graffiti2", "graffiti")):
+        for j in range(5):
+            ob("Tag", (1.4 + j * 0.16 + k * 0.05, 1.5 + 0.06 * math.sin(j * 1.9 + k) + k * 0.1, -0.0395 - 0.002 * k), (0.08, 0.025, 0.0015), c, roll=25 * math.sin(j * 2.1 + k))
 
 
 # ------------------------------------------------------------------------------------------------
@@ -904,6 +950,19 @@ def _group(o):
     return None
 
 
+def _zf_by_dress(objs, group_of, **kw):
+    """zf_resolve, except that the alternative dressings (DressA/B/C: only one is ever shown) are
+    never set against each other: the rest with each dressing in turn."""
+    dress = {}
+    rest = []
+    for o in objs:
+        g = group_of(o) or ""
+        (dress.setdefault(g, []) if g.startswith("Dress") else rest).append(o)
+    if not dress:
+        return zf_resolve(objs, passes=20, **kw)
+    return sum(zf_resolve(rest + d, passes=20, **kw) for d in dress.values())
+
+
 def finish_prop(name):
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
     for o in vis:
@@ -913,7 +972,7 @@ def finish_prop(name):
         bm.to_mesh(o.data)
         bm.free()
     zf_delete_ground_faces(vis)
-    pushed = zf_resolve(vis, passes=20)
+    pushed = _zf_by_dress(vis, lambda o: _group(o))
     floats = float_report(name)
     groups = {}
     for o in vis:
@@ -928,10 +987,10 @@ def finish_prop(name):
         o = objs[0]
         o.name = o.data.name = g
         joined.append(o)
-    pushed += zf_resolve(joined, passes=20, split_materials=True)
+    pushed += _zf_by_dress(joined, lambda o: o.name, split_materials=True)
     tris = 0
     for o in joined:
-        if o.name not in KEEP:
+        if o.name not in KEEP or o.name.startswith("Dress"):  # BoardKit / TrafficSignal paint theirs
             flatten_colors(o)
         _box_uvs(o)
         tris += sum(len(p.vertices) - 2 for p in o.data.polygons)

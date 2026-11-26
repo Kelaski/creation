@@ -31,11 +31,11 @@ const PROPS: Dictionary = {
 	"fountain": {"solid": true, "size": Vector3(6.0, 2.5, 6.0)},
 	"rock": {"solid": true, "size": Vector3(1.5, 1.2, 1.5)},
 	"shrub": {"solid": false, "size": Vector3(1.0, 0.8, 1.0)},
-	# Border fence kit: see-through, no collision of their own (the ArenaBorder ring is the collision).
-	# Origin at base centre, facing -Z; panel/gate depth is the rail thickness.
-	"fence_panel": {"solid": false, "size": Vector3(3.8, 6.0, 0.2), "see_through": true},  # 3.8 m on ArenaBorder's 4 m post pitch: ends inside the posts, never flush with the next panel's (R17)
+	# Border wall kit (GPF: solid, was a see-through fence): no collision of their own (the
+	# ArenaBorder ring is the collision). Origin at base centre, facing -Z; depth is the wall's.
+	"fence_panel": {"solid": false, "size": Vector3(3.8, 6.0, 0.2), "opaque": true},  # 3.8 m on ArenaBorder's 4 m post pitch: ends inside the posts, never flush with the next panel's (R17)
 	"fence_post": {"solid": false, "size": Vector3(0.4, 6.4, 0.4)},
-	"gate": {"solid": false, "size": Vector3(12.0, 6.0, 0.5), "see_through": true},
+	"gate": {"solid": false, "size": Vector3(12.0, 6.0, 0.5), "opaque": true},
 	# Rim billboards: base centre origin, board faces -Z, width export (default 10 m) scales X.
 	"billboard": {"solid": true, "size": Vector3(10.0, 7.0, 1.0)},
 	"welcome_sign": {"solid": true, "size": Vector3(10.0, 7.7, 1.2)},
@@ -148,6 +148,10 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 			tol = want[i] * 0.02  # ArenaBorder tiles these by width: a wrong width leaves gaps
 		_check(absf(box.size[i] - want[i]) <= tol, "%s: size axis %d %.2f vs %.2f" % [pname, i, box.size[i], want[i]])
 
+	if spec.get("opaque", false):
+		var shut: float = _open_fraction(meshes, box)
+		_check(shut == 0.0, "%s: opaque, %.0f%% of mid-height sight lines get through (want none)" % [pname, shut * 100.0])
+		_check(box.size.y >= 5.0, "%s: visible height >= 5 m (%.2f)" % [pname, box.size.y])
 	if spec.get("see_through", false):
 		var frac: float = _open_fraction(meshes, box)
 		_check(frac >= 0.3, "%s: see-through, %.0f%% of mid-height sight lines are open" % [pname, frac * 100.0])
