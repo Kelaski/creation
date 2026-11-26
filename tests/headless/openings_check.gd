@@ -72,6 +72,8 @@ func _ready() -> void:
 		var bad: PackedStringArray = []
 		for o: Array in openings:
 			var kind: String = o[0] as String
+			if kind == "door":
+				continue  # GPF: doors are door_clearance_check's (a player sweep, not rays)
 			counts[kind] = counts.get(kind, 0) + 1
 			var why: String = _check_glass(space, tris, o) if kind == "glass" else _check_open(space, all_tris, o)
 			if why != "":

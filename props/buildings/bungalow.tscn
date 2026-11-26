@@ -16,14 +16,14 @@ sign_text = "FOR SALE – CHEAP!"
 sign_color = Color(0.6901961, 0.16470589, 0.16470589, 1)
 text_color = Color(1, 1, 1, 1)
 floors = 1
-furniture_view_end = 37.0
+furniture_view_end = 46.0
 
 [node name="Model" parent="." unique_id=924866600 instance=ExtResource("2_0qnuo")]
 
 [node name="Furniture" type="Node3D" parent="." unique_id=215186580]
 
 [node name="SofaL" parent="Furniture" unique_id=579298525 instance=ExtResource("3_d8fp8")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2, 0.015, 2.5)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.6, 0.015, 2.5)
 
 [node name="BookcaseL" parent="Furniture" unique_id=1327855304 instance=ExtResource("4_hmvqo")]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -3.88, 0.015, 3.7)

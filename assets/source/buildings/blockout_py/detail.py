@@ -163,7 +163,9 @@ def furniture_spots(name):
             r = 3.2
         elif n.startswith("Lockers"):
             r = 2.0
-        elif n.startswith(("Stack", "Counter", "TeacherDesk", "ReadingTable", "Sofa", "RefDesk")):
+        elif n.startswith(("Stack", "Counter", "TeacherDesk", "ReadingTable", "Sofa", "RefDesk")) or n.endswith("Toppled"):
+            # (GPF: a toppled shelf lies at its full length: its 0.85 m spot let a checker tile
+            # under its end, which the z-fight pass then lifted into it.)
             r = 1.3
         else:
             r = 0.85
@@ -469,9 +471,13 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         Wi.decal("PaneGrime", a0 + 0.02, a1 - 0.02, y0 + 0.02, y0 + (y1 - y0) * 0.4, "city_grime", d=0.042)
 
 
-def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0):
+def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0, door=True):
     """Architraves round a door opening on both faces; a low concrete step outside (step = its
-    depth out from the face; 6 cm tall, never a ledge)."""
+    depth out from the face; 6 cm tall, never a ledge). GPF: records the door ("door": face W, a0..a1,
+    y..y + h, wall thickness t) for tests/headless/door_clearance_check, which sweeps a player
+    through it; door=False for a frame round an opening that is not a door: the gym overlook)."""
+    if door:
+        glass_record(W, a0, a1, y, y + h, t, "door")
     aw = 0.11
     for (V, on) in ((W, outer), (W.inner(t), inner)):
         if not on:

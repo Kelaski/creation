@@ -201,7 +201,7 @@ for i, (a0, a1, y0, y1) in enumerate(north_open):
             doorway(WN, a0, a1, y1, T, mk="frame_green")
         else:
             WN.box("Overlook", a0 - 0.08, a1 + 0.08, y0 - 0.06, y0, 0.0, 0.1, "city_wood")
-            doorway(WN, a0, a1, y1 - y0, T, mk="frame", y=y0)
+            doorway(WN, a0, a1, y1 - y0, T, mk="frame", y=y0, door=False)  # GPF: a window frame, not a door
         continue
     window_open(WN, a0, a1, y0, y1, T, 300 + i)
     WN.decal("Streak", a0 + 0.1, a0 + 0.45, max(0.5, y0 - 1.3), y0 - 0.13, "city_grime")
@@ -462,7 +462,7 @@ for (ax, e, u0, u1, s) in edges:
 obox("HangingSlab", (16.2, 7.85, HZ1 - 0.33), (0.6, 0.1, 0.33), "city_concrete", pitch=-50, pivot=(16.2, 7.85, HZ1))
 rubble((16.2, 4.0, 3.4), 1.5, 78, n=16, h=0.35)
 rubble((15.2, 4.0, 2.1), 0.8, 79, n=8, h=0.25)
-WF("x", 7.0, -1).decal("Cracks", 14.2, 18.2, 6.6, 8.6, "city_cracks")
+WF("x", 7.0, -1).decal("Cracks", 14.2, 18.2, 6.4, 7.75, "city_cracks")  # GPF: under the floor-3 slab (it hung across ClassC2's doorway)
 
 # ---------------------------------------------------------------- corridor and stairwell
 for f in range(3):

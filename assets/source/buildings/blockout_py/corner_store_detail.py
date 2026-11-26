@@ -103,8 +103,10 @@ for (W, (g0, g1, _y0, _y1)) in ((WW, PARAPET_W), (WS, PARAPET_S)):  # lumps of i
     blob("ParapetLump", W.P((g0 + g1) / 2, 4.0, -T - 0.5), 0.17, "concrete", 748 + int(abs(g1) * 10), squash=0.5)
 # The door leaves: the north one hanging off its top hinge, the east one flat on the sidewalk.
 with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
-    obox("DoorHanging", (-19.5, 1.1, -16.78), (0.72, 1.1, 0.025), "green_paint", yaw=-35, roll=6)
-    obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "city_glass", yaw=-35, roll=6)
+    # GPF: swung right back against the shop window east of the door (it hung across the doorway:
+    # door_clearance_check), still dropped off its lower hinge.
+    obox("DoorHanging", (-18.66, 1.1, -16.86), (0.72, 1.1, 0.025), "green_paint", yaw=-8, roll=6)
+    obox("DoorHangingPane", (-18.66, 1.25, -16.86), (0.6, 0.85, 0.008), "city_glass", yaw=-8, roll=6)
 obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
 # Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
 WS.box("Ghost", -25.8, -21.75, 2.6, 3.6, 0.0, 0.008, "ghost")  # (Q3: its east end came down with the corner)
@@ -383,8 +385,9 @@ while n < 60:
         blob("Spill", (x, 0.019, z), r.uniform(0.08, 0.16), r.choice(("cereal", "cream")), r.randint(0, 9999), squash=0.15)
     else:
         obox("Wrapper", (x, 0.03, z), (0.06, 0.002, 0.09), r.choice(("paper", "yellow", "pink")), yaw=r.uniform(0, 180))
-# The basket and a cart on its side by the door.
-for (x, z) in ((-20.0, -18.3),):
+# The basket and a cart on its side by the door. (GPF: the basket off the door's walk line, west of
+# it: door_clearance_check.)
+for (x, z) in ((-21.45, -18.2),):
     box("Basket", x - 0.22, x + 0.22, 0.02, 0.26, z - 0.15, z + 0.15, "basket", collide=False)
     tube("BasketHandle", (x - 0.15, 0.26, z), (x + 0.15, 0.38, z), 0.01, "black", 4)
 cx, cz = -22.6, -18.4

@@ -92,8 +92,8 @@ for (W, a0, a1, holes) in ((WN, 18.0, 27.0, [DOOR] + OPEN_N + _boarded_rects("x"
              _grow(holes, 0.22) if holes is not None else
              _grow(HOLE_S, 0.03) + [(q[0] - 0.005, q[1] + 0.005, q[2] - 0.01, q[3] + 0.01) for q in RAG_S])
         y += 0.25
-    W.box("Foundation", a0 - 0.03, a1 + 0.03, 0.0, 0.4, 0.0, 0.035, "city_concrete") if W is not WS else \
-        band(W, a0 - 0.03, a1 + 0.03, 0.0, 0.4, 0.035, "city_concrete", HOLE_S)
+    # GPF: broken at the front door too (a 40 cm strip ran across the doorway: door_clearance_check).
+    band(W, a0 - 0.03, a1 + 0.03, 0.0, 0.4, 0.035, "city_concrete", HOLE_S if W is WS else ([DOOR] if W is WN else []))
     W.box("CornerBoard", a0 - 0.04, a0 + 0.12, 0.4, EAVE - 0.04, 0.0, 0.045, "trim_white")
     W.box("CornerBoard", a1 - 0.12, a1 + 0.04, 0.4, EAVE - 0.04, 0.0, 0.045, "trim_white")
 for W in (WW, WE):
@@ -304,24 +304,27 @@ with clutter("Bed", col=("box", ("BedFrame", "Mattress")), separate=False):
     box("Mattress", 18.4, 19.4, 0.35, 0.55, -22.75, -20.9, "sheet", collide=False)
     obox("Blanket", (18.92, 0.575, -22.1), (0.52, 0.03, 0.62), "bed", yaw=3)
     box("Pillow", 18.5, 19.3, 0.55, 0.66, -21.3, -20.95, "white", collide=False)
-box("Nightstand", 19.55, 19.95, 0.015, 0.5, -21.3, -20.9, "city_oak", collide=False)
-ball("BedLamp", (19.75, 0.6, -21.1), 0.09, "cream", rings=3, sides=8)
+# GPF: a slim bedside cabinet tucked against the bed (the 40 cm nightstand stood in the bedroom
+# doorway's way: door_clearance_check).
+box("Nightstand", 19.47, 19.71, 0.015, 0.5, -21.3, -20.9, "city_oak", collide=False)
+ball("BedLamp", (19.59, 0.6, -21.1), 0.09, "cream", rings=3, sides=8)
 # V2: the bedside lamp, lit: a shade on the base, its bulb in it.
-tube("BedLampStem", (19.75, 0.66, -21.1), (19.75, 0.76, -21.1), 0.012, "brass", 6)
-tube("BedLampShade", (19.75, 0.8, -21.1), (19.75, 0.93, -21.1), 0.1, "cream", 10)
-ball("BedLampBulb", (19.75, 0.78, -21.1), 0.035, "bulb", rings=3, sides=8)
-fixture_light("lamp", (19.75, 0.78, -21.1), "on", rng=2.5)
+tube("BedLampStem", (19.59, 0.66, -21.1), (19.59, 0.76, -21.1), 0.012, "brass", 6)
+tube("BedLampShade", (19.59, 0.8, -21.1), (19.59, 0.93, -21.1), 0.1, "cream", 10)
+ball("BedLampBulb", (19.59, 0.78, -21.1), 0.035, "bulb", rings=3, sides=8)
+fixture_light("lamp", (19.59, 0.78, -21.1), "on", rng=2.5)
 Wk = WF("z", IX1, -1)
 with clutter("WallCab", col=("box", ("WallCab",)), separate=False):  # head height (Q1 solid_look)
     Wk.box("WallCab", -24.6, -23.15, 1.55, 2.25, 0.0, 0.34, "city_paintwood")
 for a in (-24.55, -23.9):
     Wk.box("CabDoor", a + 0.03, a + 0.62, 1.6, 2.2, 0.34, 0.36, "cream")
 clock(WF("x", PZ[0], -1), 25.8, 2.2, r=0.15)
+# GPF: table and chairs east of the kitchen doorway (the table stood in it: door_clearance_check).
 with clutter("KTable", col=("box", ("KTable", "KTableLeg")), separate=False):
-    box("KTable", 23.5, 24.5, 0.68, 0.72, -22.3, -21.5, "formica", collide=False)
-    for (x, z) in ((23.6, -22.2), (24.4, -22.2), (23.6, -21.6), (24.4, -21.6)):
+    box("KTable", 24.75, 25.55, 0.68, 0.72, -22.3, -21.5, "formica", collide=False)
+    for (x, z) in ((24.85, -22.2), (25.45, -22.2), (24.85, -21.6), (25.45, -21.6)):
         tube("KTableLeg", (x, 0.015, z), (x, 0.68, z), 0.02, "chrome", 5)
-for (x, z, yaw, fall) in ((23.2, -21.9, 90, 0), (24.9, -22.0, -90, 80)):
+for (x, z, yaw, fall) in ((25.15, -22.75, 90, 0), (25.0, -23.45, -90, 80)):
     obox("ChairSeat", (x, 0.45 if not fall else 0.22, z), (0.2, 0.025, 0.2), "red", yaw=yaw, roll=fall)
     obox("ChairBack", (x + (0.18 if yaw > 0 else -0.18) * (0 if fall else 1), 0.7 if not fall else 0.22, z), (0.025, 0.22, 0.2), "red", yaw=0, roll=fall)
     # Its legs, in the seat's frame (Q1 grounding: the standing chair had none, its seat hung
@@ -335,5 +338,5 @@ r = rnd(940)
 for kk in range(10):
     x, z = r.uniform(IX0 + 0.3, IX1 - 0.3), r.uniform(IZ0 + 0.3, IZ1 - 0.3)
     if clear_of(SPOTS, x, 0.0, z) and not (19.6 < x < 21.6 and -17.0 < z < -15.9) and not (18.3 < x < 20.0 and -22.9 < z < -20.8) \
-            and not (23.4 < x < 24.6 and -22.4 < z < -21.4):
+            and not (24.6 < x < 25.7 and -23.9 < z < -21.4):
         obox("Flyer", (x, 0.027, z), (0.1, 0.002, 0.14), r.choice(("paper", "white", "sign_red")), yaw=r.uniform(0, 180))

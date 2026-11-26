@@ -215,7 +215,9 @@ doorway(WN, BACK[0], BACK[1], 2.4, T, mk="arc_trim")
 # lawn's edge there (z 13), which is a z-fight.
 WN.box("BackStep", BACK[0] - 0.3, BACK[1] + 0.3, 0.0, 0.06, -0.02, 0.6, "city_concrete")
 with clutter("BackDoor", col=("hull", ("BackDoor",)), separate=False):  # solid (Q1 solid_look)
-    obox("BackDoor", (32.05, 1.22, 13.61), (0.7, 1.18, 0.025), "steel", yaw=-120)
+    # GPF: swung right back against the wall east of the frame (it stood ajar across the alley
+    # doorway: door_clearance_check), its foot clear of the step.
+    obox("BackDoor", (33.08, 1.25, 13.21), (0.7, 1.18, 0.025), "steel", yaw=-15)
 WN.box("CageLight", 31.5, 31.9, 2.65, 2.9, 0.0, 0.15, "steel_dk")
 WN.box("CageLens", 31.55, 31.85, 2.67, 2.72, 0.15, 0.165, "bulb_dead")
 with clutter("TrashBags", col=("hull", None)):  # solid (task CC)
