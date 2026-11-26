@@ -137,13 +137,20 @@ for i in WIN:
     for k in range(5):  # cracks across the pane
         a, y = r.uniform(a0 + 0.2, a1 - 0.2), r.uniform(1.2, 2.3)
         Wd.obox("GlassCrack", a, y, 0.038, r.uniform(0.1, 0.3), 0.004, 0.002, "white", tilt=r.uniform(-80, 80))
+CANOPY_TOP = 3.26
+CANOPY_TAN = math.tan(math.radians(52.0))
 for i in FRONT:
     # Q3 (ruling R29): each canopy bay is solid, a thin convex body round the slab and its fascia.
+    # Q3 fix round 1: the flat slab topped out at 3.2 m, 2 cm over the 3.18 m jump-plus-mantle
+    # reach; it is now a pent canopy like the Planetarium hood, falling 52 degrees from 3.26 m at the
+    # wall to 2.36 m at the fascia (its underside stays over the 2.2 m overhead clearance), so no
+    # tuning change can make it a perch.
     with clutter("Canopy", col=("hull", ("Canopy", "CanopyFascia")), separate=False):
-        ringseg("Canopy", CX, CZ, R, N, i, 0.0, 0.7, 3.0, 3.12, "orange")
-        ringseg("CanopyFascia", CX, CZ, R, N, i, 0.7, 0.76, 2.92, 3.2, "white")
-    W(i).box("CanopyTube", -0.4, 0.4, 2.94, 3.0, 0.38, 0.46, "fixture")
-    W(i).box("CanopyTubeLit", -0.36, 0.36, 2.93, 2.94, 0.39, 0.45, "tube" if i != 21 else "bulb_dead")
+        ringseg_pent("Canopy", CX, CZ, R, N, i, 0.0, 0.7, CANOPY_TOP, CANOPY_TOP - 0.7 * CANOPY_TAN, 0.1, "orange")
+        ringseg("CanopyFascia", CX, CZ, R, N, i, 0.7, 0.76, CANOPY_TOP - 0.7 * CANOPY_TAN - 0.14, CANOPY_TOP - 0.7 * CANOPY_TAN + 0.03, "white")
+    # The tube now sits on the wall under the hood's high end (its underside is 3.0 m there).
+    W(i).box("CanopyTube", -0.4, 0.4, 2.86, 2.94, 0.0, 0.08, "fixture")
+    W(i).box("CanopyTubeLit", -0.36, 0.36, 2.85, 2.86, 0.01, 0.07, "tube" if i != 21 else "bulb_dead")
 # The cart-return plate and a NO PARKING plate.
 W(22).box("CartPlate", -0.3, 0.3, 1.5, 2.1, 0.03, 0.045, "white")
 for (a0, a1, y0, y1) in ((-0.2, 0.15, 1.75, 1.95), (-0.2, -0.16, 1.95, 2.02), (-0.15, -0.09, 1.65, 1.71), (0.04, 0.1, 1.65, 1.71)):

@@ -17,13 +17,13 @@ boards_z(0.0, 25.0, 26.4, 5.0, 6.4, -1)
 # (The east stub stands to 5.2 m: at 4.6 the garage heap's top saw SpawnA through the gap.)
 BREACH_E = [(28.4, 30.0, 5.2, EAVE), (27.6, 28.4, 6.2, EAVE), (26.8, 27.6, 7.3, EAVE)]
 BREACH_N = [(6.0, 8.0, 4.6, EAVE), (5.2, 6.0, 6.0, EAVE)]
-wall_z("WallE", 8.0 - T, 8.0, 24.0, 30.0, 0.0, EAVE, BREACH_E, mkey="wall3")
+wall_z("WallE", 8.0 - T, 8.0, 24.0, 30.0, 0.0, EAVE, BREACH_E, mkey="wall3", crested=BREACH_E)
 boards_z(8.0, 25.0, 26.4, 1.0, 2.4, 1)
 boards_z(8.0, 25.0, 26.4, 5.0, 6.4, 1)
 wall_x("WallS", 24.0, 24.0 + T, 0.0, 8.0, 0.0, EAVE, [(5.0, 6.4, 5.0, 6.4)], mkey="wall3")
 boards_x(24.0, 3.0, 4.4, 1.0, 2.4, -1)
 # North: the floor-2 window the garage rubble route walks in through, blown out down to the floor.
-wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.0, 7.5, 4.0, 6.4)] + BREACH_N, mkey="wall3")
+wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.0, 7.5, 4.0, 6.4)] + BREACH_N, mkey="wall3", crested=BREACH_N)
 # Gable ends (triangles under the roof); the east one lost its north half with the corner (Q3).
 hull("WallGable", [(x, y, z) for x in (0.0, T) for (y, z) in ((EAVE - 0.1, 24.0), (EAVE - 0.1, 30.0), (9.3, 27.0))], "wall3")
 hull("WallGable", [(x, y, z) for x in (8.0 - T, 8.0) for (y, z) in ((EAVE - 0.1, 24.0), (EAVE - 0.1, 26.8), (9.3, 27.0),

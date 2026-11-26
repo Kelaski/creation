@@ -145,16 +145,53 @@ def slab(base, x0, x1, z0, z1, ytop, holes=(), mkey="floor", t=0.3):
         box(base, a0, a1, ytop - t, ytop, b0, b1, mkey)
 
 
-def wall_x(base, z0, z1, x0, x1, y0, y1, openings=(), mkey="wall"):
-    """Wall running along x (thickness z0..z1); openings (xa, xb, ya, yb)."""
-    for (a0, a1, b0, b1) in rect_minus(x0, x1, y0, y1, openings):
-        box(base, a0, a1, b0, b1, z0, z1, mkey)
+# Q3 fix round 1: a broken wall top (the top of a solid piece under a breach) is a crest, not a
+# ledge: the piece stops CREST lower and a ridge across the thickness rises back to the old top.
+# Its faces fall atan(CREST / (T/2)) = 60 degrees on a 0.3 m wall (normal.y 0.5, under the
+# 0.7 stand limit), so the stub is no new place to stand or mantle onto.
+CREST = 0.26
 
 
-def wall_z(base, x0, x1, z0, z1, y0, y1, openings=(), mkey="wall"):
-    """Wall running along z (thickness x0..x1); openings (za, zb, ya, yb)."""
-    for (a0, a1, b0, b1) in rect_minus(z0, z1, y0, y1, openings):
-        box(base, x0, x1, b0, b1, a0, a1, mkey)
+def _crested_top(a, b1, y1, openings, crested):
+    """True when the hole over a solid piece's top b1 (at a) is, or runs up into, a crested breach."""
+    y = b1
+    for _ in range(8):
+        up = [h for h in openings if h[0] < a < h[1] and h[2] - 1e-4 <= y + 0.01 < h[3]]
+        if not up:
+            return False
+        if any(h in crested for h in up):
+            return True
+        y = max(h[3] for h in up)
+        if y >= y1 - 1e-4:
+            return False
+    return False
+
+
+def _wall_pieces(base, a0w, a1w, y0, y1, openings, crested, mkey, mk_box, mk_crest):
+    for (a0, a1, b0, b1) in rect_minus(a0w, a1w, y0, y1, openings):
+        if crested and b1 < y1 - 1e-4 and _crested_top((a0 + a1) * 0.5, b1, y1, openings, crested):
+            lo = max(b0, b1 - CREST)
+            mk_box(a0, a1, b0, lo)
+            mk_crest(a0, a1, lo, b1)
+        else:
+            mk_box(a0, a1, b0, b1)
+
+
+def wall_x(base, z0, z1, x0, x1, y0, y1, openings=(), mkey="wall", crested=()):
+    """Wall running along x (thickness z0..z1); openings (xa, xb, ya, yb). An opening also in
+    crested is a breach: the tops under it are crests (CREST)."""
+    zm = (z0 + z1) * 0.5
+    _wall_pieces(base, x0, x1, y0, y1, openings, crested, mkey,
+                 lambda a0, a1, b0, b1: box(base, a0, a1, b0, b1, z0, z1, mkey),
+                 lambda a0, a1, lo, hi: hull("Crest", [(x, lo, z) for x in (a0, a1) for z in (z0, z1)] + [(x, hi, zm) for x in (a0, a1)], mkey))
+
+
+def wall_z(base, x0, x1, z0, z1, y0, y1, openings=(), mkey="wall", crested=()):
+    """Wall running along z (thickness x0..x1); openings (za, zb, ya, yb); crested as wall_x."""
+    xm = (x0 + x1) * 0.5
+    _wall_pieces(base, z0, z1, y0, y1, openings, crested, mkey,
+                 lambda a0, a1, b0, b1: box(base, x0, x1, b0, b1, a0, a1, mkey),
+                 lambda a0, a1, lo, hi: hull("Crest", [(x, lo, z) for z in (a0, a1) for x in (x0, x1)] + [(xm, hi, z) for z in (a0, a1)], mkey))
 
 
 def boards_x(z_face, xa, xb, ya, yb, out):

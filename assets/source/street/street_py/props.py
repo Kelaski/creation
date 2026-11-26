@@ -441,13 +441,17 @@ def bus_stop():
     ob("AdArt", (-1.586, 1.65, -0.1), (0.002, 0.08, 0.12), "white")
     ob("FrameRail", (1.65, 0.3, 0.0), (0.03, 0.025, 0.62), "shelter")
     ob("FrameRail", (1.65, 2.3, 0.0), (0.03, 0.025, 0.62), "shelter")
-    # bench: slats on two cantilever brackets from the back frame
-    for x in (-0.9, 0.9):
+    # bench: slats on two cantilever brackets from the back frame. (Q3 fix round 1: it stops 0.85 m
+    # short of the right side glass, bench and collision both. SpawnE's marker sits 0.28 m inside
+    # that glass, so a player spawning there is pushed out to x 1.22 local; with the bench out to
+    # 1.1 that push lifted him onto the bench's end, and running on he dropped off its front edge,
+    # a landing floor_contact_check caught. Now the push lands him on the pavement.)
+    for x in (-0.9, 0.55):
         ob("BenchArm", (x, 0.43, -0.42), (0.025, 0.02, 0.24), "steel_dk")
         tube("BenchStay", (x, 0.42, -0.62), (x, 0.2, -0.66), 0.018, "steel_dk", 6)
         ob("BenchLeg", (x, 0.205, -0.25), (0.02, 0.205, 0.02), "steel_dk")
     for i in range(4):
-        ob("BenchSlat", (0.0, 0.465, -0.6 + i * 0.11), (1.1, 0.015, 0.045), "city_oak")  # varnished hardwood slats
+        ob("BenchSlat", (-0.175, 0.465, -0.6 + i * 0.11), (0.925, 0.015, 0.045), "city_oak")  # varnished hardwood slats
     for (x, z) in ((-0.5, -0.4), (0.3, -0.3)):
         ball("Gum", (x, 0.445, z), 0.012, "gum", 2, 6)
     # route sign on the front right post (+Z side), on its old plane, with a timetable below

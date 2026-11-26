@@ -1492,6 +1492,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_board_perches(arena, size_name)
 	_check_carrier_perches(arena, size_name)
 	_check_clutter_perches(arena, size_name)
+	_check_wall_top_perches(arena, size_name)
 	_check_ground_clutter_clear(arena, streets, size_name)
 	_check_outer_streets(arena, streets, floor_radius, size_name)
 	await _check_fairness_without_props(arena, streets, tag_spots, team_zones, spawn_points, min_zone_dist, blocked_opposites, rooftop_group, size_name)
@@ -2143,10 +2144,11 @@ const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
 	# bed and TV, Bungalow bed, TV and kitchen table): all under the spawn sight test.
 	# Q3: an overhead piece is now measured from the surface under it, which brings in the school's
 	# wall dish (12.5 m over the street, nearest spawn 24 m: not a new top, newly tested). The rim
-	# overhangs got collision (ruling R29): Dome Depot's three canopy bays (3.2 m; SpawnD stands
-	# under them, the slab hides it); the Planetarium and Round Bun door hoods fall 52 degrees and
-	# have no standable top. The damage pass added no clutter top over the rise (its heaps are low).
-	"School": 8, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6, "DomeDepot": 3,
+	# overhangs got collision (ruling R29): Dome Depot's three canopy bays, the Planetarium and Round
+	# Bun door hoods all fall 52 degrees and have no standable top (Q3 fix round 1: the canopy was a
+	# flat slab at 3.2 m, 2 cm over the jump-plus-mantle reach, and saw TeamZoneA). The damage pass
+	# added no clutter top over the rise (its heaps are low).
+	"School": 8, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
 }
 
 
@@ -2229,6 +2231,97 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 		for k: String in names:
 			var want: int = int(CLUTTER_PERCH_PIECES.get(k, 0))
 			_check(int(tested.get(k, 0)) == want, "%s: %s has exactly %d clutter tops %.1f m or more over their base under the perch test (%d)" % [size_name, k, want, CLUTTER_PERCH_RISE, int(tested.get(k, 0))])
+
+
+## Broken wall tops (Q3 fix round 1): the damage pass steps walls and parapets down, and every
+## stepped top a player can stand on is a new eye. Inside each WALL_DAMAGE rect (world x/z: the
+## Q3 breaches and parapet gaps across their wall's thickness, from the generators' BREACH_* and
+## PARAPET_* lists) every wall-layer body under a Building (not clutter, not Floor/Roof) is sampled
+## like a clutter top (_body_top_points: rays straight down, the first hit is the body, normal.y >=
+## CARRIER_STAND_NORMAL, standing headroom on Combat.MASK_WALLS) and every point WALL_TOP_RISE or
+## more over the building's ground is held to the perch rule: no line from a standing eye to a
+## Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over it). Each body with points prints
+## an INFO line and the damage rects must hold no standable point at all (the generators crest every
+## broken top, lib.CREST: 60 degree faces). The negative: a point 3 m up 10 m from SpawnA is caught.
+const WALL_DAMAGE: Dictionary[String, Array] = {
+	"HouseNorth": [Rect2(7.35, 26.8, 1.0, 3.2), Rect2(5.2, 29.35, 3.15, 0.65)],
+	"CornerStore": [Rect2(-17.65, -26.85, 1.0, 4.25), Rect2(-21.2, -26.85, 4.55, 1.0), Rect2(-26.85, -24.4, 1.0, 1.6), Rect2(-25.4, -26.85, 1.2, 1.0)],
+	"Arcade": [Rect2(33.35, 10.4, 1.0, 2.6), Rect2(31.6, 12.35, 2.4, 1.0)],
+}
+const WALL_TOP_RISE: float = 0.4
+
+
+func _check_wall_top_perches(arena: Node, size_name: String) -> void:
+	var spawns: Node = arena.get_node_or_null(^"Spawns")
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if spawns == null or group == null:
+		return
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var bodies: int = 0  # wall bodies with standable broken tops
+	for b: Node in group.get_children():
+		if not (b is Building):
+			continue
+		var rects: Array = WALL_DAMAGE.get(String(b.name), [])
+		if rects.is_empty() or size_name != "small":
+			continue
+		var ground: float = (b as Node3D).global_position.y
+		for n: Node in b.find_children("*", "StaticBody3D", true, false):
+			var body: StaticBody3D = n as StaticBody3D
+			var nm: String = String(body.name)
+			# "Collision*" bodies are the furnished interiors' prop scenes (interior_props_check).
+			if nm.contains(Building.CLUTTER_COL) or body.collision_layer & Building.L_FLOOR != 0 or nm.begins_with("Floor") or nm.begins_with("Roof") or nm.begins_with("Collision"):
+				continue
+			var points: Array[Vector3] = []
+			for p: Vector3 in _body_top_points(body, space):
+				var inside: bool = false
+				for r: Rect2 in rects:
+					inside = inside or r.has_point(Vector2(p.x, p.z))
+				if inside and p.y - 0.02 - ground >= WALL_TOP_RISE and _foothold(body, p, space):
+					points.append(p)
+			if points.is_empty():
+				continue
+			bodies += 1
+			var top: float = -INF
+			for p: Vector3 in points:
+				top = maxf(top, p.y - 0.02)
+			var tag: String = "%s/%s" % [b.name, nm]
+			print("INFO %s: wall top %s stands %.2f m over the ground, %d standable points (first %s)" % [size_name, tag, top - ground, points.size(), points[0]])
+			for s: Node in spawns.get_children():
+				if not (s is Marker3D):
+					continue
+				var seen_from: Vector3 = _perch_sees(points, (s as Marker3D).global_position, space)
+				_check(seen_from == Vector3.INF, "%s: no broken wall top %s sees %s within %.0f m (%s)" % [size_name, tag, s.name, PERCH_SPAWN_RADIUS, "no clear line" if seen_from == Vector3.INF else "clear line from %s" % seen_from])
+	print("INFO %s: %d wall bodies with standable broken tops under the wall-top perch test" % [size_name, bodies])
+	if size_name == "small":
+		_check(bodies == 0, "%s: the Q3 breaches and parapet gaps leave no standable broken wall top (%d bodies with points)" % [size_name, bodies])
+	var sa: Node = spawns.get_node_or_null(^"SpawnA")
+	if sa is Marker3D:
+		var sp: Vector3 = (sa as Marker3D).global_position
+		_check(_perch_sees([sp + Vector3(10, 3, 0)] as Array[Vector3], sp, space) != Vector3.INF or _perch_sees([sp + Vector3(-10, 3, 0)] as Array[Vector3], sp, space) != Vector3.INF or _perch_sees([sp + Vector3(0, 3, 10)] as Array[Vector3], sp, space) != Vector3.INF or _perch_sees([sp + Vector3(0, 3, -10)] as Array[Vector3], sp, space) != Vector3.INF, "%s: the wall-top perch test catches a point 3 m up 10 m from SpawnA (the negative)" % size_name)
+
+
+## True when the 6 cm square round standing point p (from _body_top_points) stands on body too:
+## the rays straight down at its four corners hit body with normal.y >= CARRIER_STAND_NORMAL. A
+## single ray grazing a crest's edge (the face plane of the wall) is not a foothold.
+func _foothold(body: CollisionObject3D, p: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	for o: Vector2 in [Vector2(0.03, 0.03), Vector2(-0.03, 0.03), Vector2(0.03, -0.03), Vector2(-0.03, -0.03)]:
+		var q: Vector3 = p + Vector3(o.x, 0, o.y)
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.0, 0), q - Vector3(0, 0.5, 0), Motor.MASK_FULL))
+		if hit.is_empty() or hit["collider"] != body or (hit["normal"] as Vector3).y < CARRIER_STAND_NORMAL:
+			return false
+	return true
+
+
+## The first of points (standing spots) within PERCH_SPAWN_RADIUS of spawn sp with a clear line from
+## a standing eye to sp (0.9 m or 1.6 m over it), or Vector3.INF.
+func _perch_sees(points: Array[Vector3], sp: Vector3, space: PhysicsDirectSpaceState3D) -> Vector3:
+	for p: Vector3 in points:
+		if Vector2(p.x - sp.x, p.z - sp.z).length() > PERCH_SPAWN_RADIUS:
+			continue
+		for h: float in [0.9, 1.6]:
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, PERCH_EYE, 0), sp + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
+				return p
+	return Vector3.INF
 
 
 ## Ground-level solid clutter (task CC fix round 1: every *ClutterCol_* body a Building does not

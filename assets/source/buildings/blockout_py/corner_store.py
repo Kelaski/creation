@@ -16,12 +16,12 @@ wall_x("WallN", -17.0 - T, -17.0, -26.5, -17.0, 0.0, H,
 BREACH_E = [(-26.5, -25.2, 1.2, H), (-25.2, -23.6, 2.6, H), (-23.6, -22.6, 3.4, H)]
 BREACH_S = [(-18.6, -17.0, 1.2, H), (-20.5, -18.6, 2.3, H), (-21.2, -20.5, 3.5, H), (-20.5, -18.5, 0.9, 2.3)]
 wall_z("WallE", -17.0 - T, -17.0, -26.5, -17.0, 0.0, H,
-       [(-23.2, -21.8, 0.0, 2.5), (-25.9, -23.6, 0.7, 2.6), (-21.4, -17.6, 0.7, 2.6)] + BREACH_E, mkey="wall6")
+       [(-23.2, -21.8, 0.0, 2.5), (-25.9, -23.6, 0.7, 2.6), (-21.4, -17.6, 0.7, 2.6)] + BREACH_E, mkey="wall6", crested=BREACH_E)
 # The parapet has crumbled away in two places (down to the roof).
 PARAPET_W = (-24.4, -22.8, 4.0, H)
 PARAPET_S = (-25.4, -24.2, 4.0, H)
-wall_z("WallW", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3), PARAPET_W], mkey="wall6")
-wall_x("WallS", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, BREACH_S + [PARAPET_S], mkey="wall6")
+wall_z("WallW", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, [(-20.5, -17.6, 0.0, 2.8), (-19.9, -18.2, 2.8, 3.3), PARAPET_W], mkey="wall6", crested=[PARAPET_W])
+wall_x("WallS", -26.5, -26.5 + T, -26.5, -17.0, 0.0, H, BREACH_S + [PARAPET_S], mkey="wall6", crested=BREACH_S + [PARAPET_S])
 boards_x(-26.5, -25.5, -23.5, 0.9, 2.3, -1)
 # Stockroom partition with a doorway.
 wall_z("WallStock", -24.3, -24.0, -26.5 + T, -17.0 - T, 0.0, 3.7, [(-21.0, -19.8, 0.0, 2.2)], mkey="inner")

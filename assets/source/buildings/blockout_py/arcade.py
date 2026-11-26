@@ -18,8 +18,8 @@ W_OPEN = [(5.0, 7.0, 1.0, 2.5), (9.0, 11.0, 5.0, 6.5)]
 PARAPET_N = [(32.6, 34.0, 8.0, H), (31.6, 32.6, 8.3, H)]
 PARAPET_E = [(11.4, 13.0, 8.0, H), (10.4, 11.4, 8.3, H)]
 wall_z("WallW", 22.0, 22.0 + T, -1.0, 13.0, 0.0, H, W_OPEN, mkey="wall5")
-wall_z("WallE", 34.0 - T, 34.0, -1.0, 13.0, 0.0, H, PARAPET_E, mkey="wall5")
-wall_x("WallN", 13.0 - T, 13.0, 22.0, 34.0, 0.0, H, [(31.0, 32.4, 0.0, 2.4)] + PARAPET_N, mkey="wall5")
+wall_z("WallE", 34.0 - T, 34.0, -1.0, 13.0, 0.0, H, PARAPET_E, mkey="wall5", crested=PARAPET_E)
+wall_x("WallN", 13.0 - T, 13.0, 22.0, 34.0, 0.0, H, [(31.0, 32.4, 0.0, 2.4)] + PARAPET_N, mkey="wall5", crested=PARAPET_N)
 for (za, zb) in ((1.0, 3.0), (5.0, 7.0), (9.0, 11.0)):
     if za != 5.0:
         boards_z(22.0, za, zb, 1.0, 2.5, -1)

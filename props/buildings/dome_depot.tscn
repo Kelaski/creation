@@ -30,7 +30,7 @@ light_energy = 1.6
 omni_range = 2.5
 
 [node name="CanopyTube" type="OmniLight3D" parent="Lights" unique_id=2021440076]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.972, 2.8, -3.873)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.789, 2.72, -3.635)
 light_color = Color(0.8509804, 0.9490196, 1, 1)
 light_energy = 1.2
 omni_range = 3.5

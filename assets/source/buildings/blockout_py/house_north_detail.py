@@ -80,6 +80,11 @@ OPEN_W = [(25.0, 26.4, 1.0, 2.4), (28.2, 29.4, 5.0, 6.4)]
 OPEN_S = [(5.0, 6.4, 5.0, 6.4)]
 HOLE_N = (6.0, 7.5, 4.0, 6.4)
 GARAGE = (0.0, 5.2)  # the garage's stubs cover the north wall's foot between these x
+# Q3 fix round 1: the street (south) and west faces show the rot too, without a new opening: the
+# clapboard torn off in patches down to the lath, the south gutter broken and sagging, the eave
+# board snapped, shingles stripped along the south eave, cracks.
+PATCH_S = [(1.7, 2.9, 2.9, 4.0), (6.4, 7.35, 1.0, 2.2), (2.6, 3.9, 6.3, 7.3)]
+PATCH_W = [(24.5, 25.7, 3.2, 4.3), (28.9, 29.75, 3.0, 4.1), (25.6, 26.8, 6.8, 7.6)]
 
 
 def _grow(rects, m=0.12):
@@ -94,9 +99,9 @@ def _boarded_rects(ax, face):
 # Horizontal clapboard lips every 0.3 m (2.5 cm proud), broken round every opening; a few boards
 # gone (gaps in the rows); corner boards; the foundation band.
 r = rnd(801)
-for (W, a0, a1, holes) in ((WW, 24.0, 30.0, [DOOR] + OPEN_W + _boarded_rects("z", 0.0)),
+for (W, a0, a1, holes) in ((WW, 24.0, 30.0, [DOOR] + OPEN_W + _boarded_rects("z", 0.0) + PATCH_W),
                            (WE, 24.0, 30.0, _boarded_rects("z", 8.0) + _grow(BREACH_E, 0.38)),
-                           (WS, 0.0, 8.0, OPEN_S + _boarded_rects("x", 24.0)),
+                           (WS, 0.0, 8.0, OPEN_S + _boarded_rects("x", 24.0) + PATCH_S),
                            (WN, 0.0, 8.0, [HOLE_N] + _grow(BREACH_N, 0.38))):
     y = 0.62
     while y < EAVE - 0.2:
@@ -114,7 +119,9 @@ for (W, a0, a1) in ((WW, 24.0, 30.0), (WE, 24.0, 30.0)):
     # (Q3: the east wall's north corner board stops at the fallen corner's foot.)
     W.box("CornerBoard", a0 - 0.04, a0 + 0.12, 0.5, EAVE - 0.05, 0.0, 0.045, "trim_white")
     W.box("CornerBoard", a1 - 0.12, a1 + 0.04, 0.5, (4.45 if W is WE else EAVE - 0.05), 0.0, 0.045, "trim_white")
-WS.box("EaveBoard", -0.04, 8.04, EAVE - 0.22, EAVE - 0.05, 0.0, 0.05, "trim_white")
+WS.box("EaveBoard", -0.04, 3.3, EAVE - 0.22, EAVE - 0.05, 0.0, 0.05, "trim_white")
+WS.box("EaveBoard", 4.35, 8.04, EAVE - 0.22, EAVE - 0.05, 0.0, 0.05, "trim_white")
+WS.obox("EaveBoardSnapped", 3.62, EAVE - 0.3, 0.03, 0.34, 0.085, 0.025, "trim_white", tilt=-24)  # hangs from its nail at 3.3
 band(WN, -0.04, 8.04, EAVE - 0.22, EAVE - 0.05, 0.05, "trim_white", _grow(BREACH_N, 0.05))
 # Gables: clapboard narrowing up the triangle, a louvred vent (the east gable only south of the
 # break, Q3).
@@ -195,6 +202,12 @@ box("RidgeCap", -0.32, 8.32, RIDGE_Y - 0.03, RIDGE_Y + 0.06, 26.88, 27.12, "city
 for (z, s) in ((23.7, -1), (30.3, 1)):
     yz = roof_y(z) - 0.25
     # (Q3: the north gutter ends at the fallen corner; its torn length hangs from the last bracket.)
+    if s < 0:  # (Q3 fix round 1: the south gutter is broken, its middle sagging off the brackets.)
+        box("Gutter", -0.35, 3.0, yz - 0.12, yz + 0.02, z - 0.12, z, "pipe", collide=False)
+        box("Gutter", 4.7, 8.35, yz - 0.12, yz + 0.02, z - 0.12, z, "pipe", collide=False)
+        tube("GutterSag", (2.98, yz - 0.05, z - 0.06), (3.85, yz - 0.75, z - 0.14), 0.06, "pipe", 6)
+        tube("GutterSag", (3.85, yz - 0.75, z - 0.14), (4.72, yz - 0.05, z - 0.06), 0.06, "pipe", 6)
+        continue
     box("Gutter", -0.35, 8.35 if s < 0 else 5.6, yz - 0.12, yz + 0.02, z + s * 0.0 - (0.12 if s < 0 else 0.0), z + (0.12 if s > 0 else 0.0), "pipe", collide=False)
 _gy = roof_y(30.3) - 0.25
 tube("GutterTorn", (5.5, _gy - 0.05, 30.36), (6.2, _gy - 1.7, 30.5), 0.06, "pipe", 6)
@@ -217,6 +230,9 @@ def on_roof(base, x, z, hx, hz, mk, lift=0.008, yaw=0.0):
     obox(base, tuple(c), (hx, 0.004, hz / math.cos(math.radians(ang))), mk, pitch=s * ang, yaw=yaw)
 
 
+# Q3 fix round 1: shingles stripped off along the south eave over the broken gutter.
+for (x, z, hx, hz) in ((3.2, 24.25, 0.4, 0.22), (4.05, 24.4, 0.3, 0.3), (4.6, 24.2, 0.2, 0.16)):
+    on_roof("ShingleGap", x, z, hx, hz, "city_wood_dark", lift=0.016)
 r = rnd(830)
 for k in range(9):
     x, z = r.uniform(0.3, 7.7), r.choice((r.uniform(24.2, 26.5), r.uniform(27.5, 29.8)))
@@ -288,6 +304,39 @@ for i, (x, z, y) in enumerate(((7.85, 28.6, 5.2), (7.85, 29.1, 5.2), (7.85, 29.5
     blob("BrokenTop", (x, y, z), 0.16, "plaster_scar", 881 + i, squash=0.45)
 for i, (x, z) in enumerate(((5.4, 29.85), (5.85, 29.85))):
     blob("BrokenTop", (x, 6.0, z), 0.15, "plaster_scar", 888 + i, squash=0.45)
+# Q3 fix round 1: every stub top is a crest (lib.CREST, no foothold); along each one the wall's
+# brick nogging lies broken open in lumps, and bent steel strapping rods stick up out of it.
+r = rnd(1880)
+for (ax, c, crests) in (("z", 7.85, [(28.4, 30.0, 5.2), (27.6, 28.4, 6.2), (26.8, 27.6, 7.3)]),
+                        ("x", 29.85, [(7.5, 8.0, 4.6), (5.2, 6.0, 6.0)])):
+    for (a0, a1, top) in crests:
+        a = a0 + 0.1
+        while a < a1 - 0.08:
+            p = (c + r.uniform(-0.04, 0.04), top - 0.05, a) if ax == "z" else (a, top - 0.05, c + r.uniform(-0.04, 0.04))
+            blob("CrestBrick", p, r.uniform(0.07, 0.1), r.choice(("brick", "brick_dk", "plaster_scar")), r.randint(0, 99999), squash=0.7)
+            a += r.uniform(0.18, 0.26)
+        for k in range(2 if a1 - a0 > 1.0 else 1):
+            a = a0 + (a1 - a0) * (0.3 + 0.4 * k) + r.uniform(-0.08, 0.08)
+            h, bend, side = r.uniform(0.25, 0.4), r.uniform(0.12, 0.22), r.choice((-1, 1))
+            if ax == "z":
+                p0, p1 = (c, top - 0.18, a), (c + r.uniform(-0.03, 0.03), top + h, a + side * 0.04)
+                p2 = (p1[0] + r.uniform(-0.08, 0.08), p1[1] + 0.03, p1[2] + side * bend)
+            else:
+                p0, p1 = (a, top - 0.18, c), (a + side * 0.04, top + h, c + r.uniform(-0.03, 0.03))
+                p2 = (p1[0] + side * bend, p1[1] + 0.03, p1[2] + r.uniform(-0.08, 0.08))
+            tube("Rebar", p0, p1, 0.014, "steel_dk", 5)
+            tube("Rebar", p1, p2, 0.014, "steel_dk", 5)
+# The street and west faces: clapboard torn off to the lath in patches (ragged course ends), cracks.
+for (W, patches, sd) in ((WS, PATCH_S, 1900), (WW, PATCH_W, 1910)):
+    for j, (a0, a1, y0, y1) in enumerate(patches):
+        rr = rnd(sd + j)
+        rows = []
+        y = y0
+        while y + 0.075 <= y1 + 1e-6:
+            rows.append((a0 + rr.choice((0.0, 0.0, 0.11)), a1 - rr.choice((0.0, 0.0, 0.11)), y, y + 0.075, True, True))
+            y += 0.075
+        ragged_breach(W, rows, sd + j, "lath", "city_plaster_rust")
+    W.decal("Cracks", patches[0][1] + 0.05, patches[0][1] + 0.6, patches[0][2] + 0.2, patches[0][3] + 0.5, "city_cracks", d=0.03)
 
 
 def under_roof(base, x, za, zb, hx, hy, mk):
