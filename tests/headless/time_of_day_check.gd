@@ -259,6 +259,10 @@ func _check_ground(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
 	_check(aabb.size.x > 5000.0, "%s: the ground reaches the horizon (%.0f m across)" % [size, aabb.size.x])
 	_check(g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: the horizon ground casts no shadow" % size)
 	_check(g.find_children("*", "CollisionObject3D", true, false).is_empty(), "%s: the horizon ground has no collision body" % size)
+	# V3 final fix: the earth band at the apron's edge only where the arena floor is earth (small).
+	var gm: ShaderMaterial = g.material_override as ShaderMaterial
+	var want_earth: float = 1.0 if size == "small" else 0.0
+	_check(gm != null and is_equal_approx(float(gm.get_shader_parameter(&"earth_edge")), want_earth), "%s: horizon earth band %s" % [size, "on (earth floor)" if want_earth > 0.0 else "off (straight to lawn)"])
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var hits: int = 0
 	for i: int in 16:

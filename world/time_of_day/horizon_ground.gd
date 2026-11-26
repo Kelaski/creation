@@ -5,7 +5,7 @@ extends MeshInstance3D
 ## at _ready as one mesh (one draw call, no shadow casting, no collision: visual only).
 
 const GROUND_SHADER: Shader = preload("res://world/time_of_day/horizon_ground.gdshader")
-## V3: the near ground's textures (the outer ground's earth, then the lawn).
+## V3: the near ground's textures (the outer ground's earth where the floor is earth, then the lawn).
 const GRASS_TEX: Texture2D = preload("res://assets/textures/city/grass.png")
 const DIRT_TEX: Texture2D = preload("res://assets/textures/city/dirt.png")
 const STREETS_OUTER_MARGIN: float = 10.0  ## CityStreets.OUTER_GROUND_MARGIN: its outer ground's overshoot
@@ -37,7 +37,18 @@ func _ready() -> void:
 	mat.set_shader_parameter(&"ground_edge", r_in + underlap)
 	mat.set_shader_parameter(&"grass_tex", GRASS_TEX)
 	mat.set_shader_parameter(&"dirt_tex", DIRT_TEX)
+	mat.set_shader_parameter(&"earth_edge", 1.0 if _earth_floor() else 0.0)
 	material_override = mat
+
+
+## True when the arena's Floor (whose material CityStreets also lays on the outer ground) is packed
+## earth (dirt.png, the small arena): the apron then starts with an earth band that continues it.
+## A greybox floor (medium, large) blends straight to the lawn.
+func _earth_floor() -> bool:
+	var arena: Node = get_parent().get_parent() if get_parent() != null else null
+	var floor_csg: CSGShape3D = arena.get_node_or_null(^"Floor") as CSGShape3D if arena != null else null
+	var m: BaseMaterial3D = floor_csg.get(&"material") as BaseMaterial3D if floor_csg != null else null
+	return m != null and m.albedo_texture == DIRT_TEX
 
 
 ## The arena's outer ground radius from the sibling Streets (CityStreets) spec, or inner_radius.

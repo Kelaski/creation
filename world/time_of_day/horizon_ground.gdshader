@@ -18,6 +18,9 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ground_edge = 0.0; // where the arena's outer ground ends (m from the centre)
 uniform float edge_blend = 24.0; // m of earth giving way to grass past it
+// 1 when the arena's floor is packed earth (small): the earth band continues it; 0 (medium, large:
+// greybox floor) blends straight to the lawn.
+uniform float earth_edge : hint_range(0.0, 1.0) = 0.0;
 uniform float tex_tile = 4.0; // m per texture tile
 
 varying vec3 world_pos;
@@ -51,7 +54,7 @@ void fragment() {
 	vec2 tp = world_pos.xz / tex_tile;
 	vec3 lawn = texture(grass_tex, tp).rgb * (apron / vec3(0.38, 0.55, 0.24));
 	vec3 earth = texture(dirt_tex, tp).rgb;
-	vec3 near = mix(earth, lawn, smoothstep(ground_edge, ground_edge + edge_blend, r + 5.0 * sin(world_pos.x * 0.21) * sin(world_pos.z * 0.17)));
+	vec3 near = mix(earth, lawn, 1.0 - earth_edge + earth_edge * smoothstep(ground_edge, ground_edge + edge_blend, r + 5.0 * sin(world_pos.x * 0.21) * sin(world_pos.z * 0.17)));
 	float clump = dot(texture(grass_tex, p / (tex_tile * 6.0)).rgb, vec3(0.3, 0.59, 0.11));
 	f *= 0.78 + 0.5 * clump;
 	ALBEDO = mix(near, f, smoothstep(apron_radius, apron_radius + apron_blend, r));
