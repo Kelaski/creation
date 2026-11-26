@@ -198,7 +198,7 @@ for xc in (5.45, 8.55):
 doorway(FN, 6.0, 8.0, 2.6, T, mk="city_wood_dark", step=1.4)
 FN.box("Landing", 5.3, 8.7, 0.06, 0.1, 0.0, 0.9, "city_stone")
 FN.inner(T).box("Door", 8.03, 9.0, 0.02, 2.56, 0.015, 0.075, "city_walnut")
-FN.inner(T).box("DoorGlass", 8.2, 8.83, 1.3, 2.3, 0.075, 0.085, "glass_dirty")
+FN.inner(T).box("DoorGlass", 8.2, 8.83, 1.3, 2.3, 0.075, 0.085, "city_glass_dirty")
 FN.box("BookReturn", 9.3, 9.9, 1.0, 1.25, 0.0, 0.06, "brass")
 FN.box("BookSlot", 9.4, 9.8, 1.08, 1.14, 0.06, 0.065, "black")
 for xr in (12.6, 13.4, 14.2):
@@ -369,3 +369,8 @@ for p in range(14):
         obox("Paper", (xp, yl + (0.023 if yl == 0.0 else 0.008), zp), (0.1, 0.002, 0.14), "paper", yaw=yaw)
 for (x, z) in ((2.5, -32.0), (12.0, -21.5), (4.0, -25.5)):
     tube_light((x, 3.695, z), 1.2, "x", int(x * 10), dead=x > 3.0)
+# V2: the live tube lit (the atrium's live pendant has its light in library.tscn); green-shaded
+# desk lamps on the reading tables, one failing.
+fixture_light("tube", (2.5, 3.45, -32.0), "flicker", rng=5.0)
+desk_lamp(furniture_xf("library", "ReadingTable0"), -0.35, -0.3)
+desk_lamp(furniture_xf("library", "ReadingTable1"), -0.35, -0.3, state="blink")

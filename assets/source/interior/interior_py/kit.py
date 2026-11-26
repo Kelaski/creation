@@ -26,6 +26,8 @@ CITY = {
     "oak": ("oak", 1.0, (1, 1, 1)), "walnut": ("walnut", 1.0, (1, 1, 1)),
     "paintwood": ("paintwood", 1.0, (1.0, 0.97, 0.9)), "paintwood_green": ("paintwood", 1.0, (0.42, 0.62, 0.45)),
     "paintwood_red": ("paintwood", 1.0, (0.85, 0.36, 0.28)), "plywood": ("plywood", 0.8, (1, 1, 1)),
+    "stone": ("concrete", 0.5, (0.98, 0.88, 0.70)),
+    "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }
 COLORS.update({
     "chrome": (0.78, 0.79, 0.80), "rubber": (0.12, 0.12, 0.12), "formica": (0.86, 0.80, 0.55),
@@ -45,8 +47,26 @@ EMIT.update({
 EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.0, "fridge_light": 1.2, "register": 1.4})
 
 
+# Untextured shared materials (V2): city_<name> placeholders whose .tres is transparent or glossy
+# (glass, water) -- here a flat preview colour, alpha and roughness; swapped at import as any city_*.
+PLAIN = {
+    "glass": ((0.62, 0.78, 0.80), 0.25, 0.05), "glass_dirty": ((0.48, 0.56, 0.50), 0.45, 0.3),
+    "glass_lit": ((1.0, 0.78, 0.45), 0.55, 0.1), "water": ((0.20, 0.42, 0.45), 0.8, 0.05),
+}
+
+
 def _city_mat(key):
     name = key  # "city_<name>"
+    if key[5:] in PLAIN:
+        c, alpha, rough = PLAIN[key[5:]]
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1.0)
+        bsdf.inputs["Alpha"].default_value = alpha
+        bsdf.inputs["Roughness"].default_value = rough
+        m.diffuse_color = (c[0], c[1], c[2], alpha)
+        return m
     tex, sc, tint = CITY[key[5:]]
     m = bpy.data.materials.new(name)
     m.use_nodes = True

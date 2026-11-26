@@ -6,9 +6,78 @@ exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
 start((4.0, 0.0, 29.0), detail=DETAIL)
 T = 0.3
 EAVE = 8.0
+# V2: the rot holes on the street (south) and west faces go right through the wall: no more dark
+# void 4 cm behind the cladding, you see (and shoot) into the rooms. Each hole is a ragged stack of
+# 24 cm rows of two boards (whole-board steps); the collision opening is exactly those rows
+# (crested: no stub top or step in them is a foothold), and the studs left standing in the hole are
+# solid (5 x 10 cm, at most 0.4 m apart: nobody fits through, crouched or not -- crouch is 0.76 m wide).
+# (The west face's south holes moved, as the sightline probe asked: at z 24.4-25.9 the stairs saw
+# TeamZoneA through one, and the round bun's roof TagSpotA in through the fallen corner and out of
+# the other; at z 27-27.9 the upper hall saw SpawnD. One went up over the north window, one round
+# to the south face.)
+HOLES_S = [(1.3, 3.1, 2.6, 4.4), (6.2, 7.45, 0.8, 2.4), (2.3, 4.2, 5.9, 7.4), (4.7, 5.9, 2.75, 3.8)]
+HOLES_W = [(28.6, 29.8, 3.0, 4.5), (28.0, 29.6, 6.85, 7.7)]
+STUD_W, STUD_D, STUD_GAP = 0.05, 0.1, 0.4
+
+
+def cavity_rows(a0, a1, y0, y1, seed):
+    """The hole's board rows (l, r, ya, yb), bottom up: a ragged, not an oval, outline."""
+    r = random.Random(seed)
+    rows = []
+    y = y0
+    k = 0
+    jl = jr = 0.0
+    while y < y1 - 0.06:
+        h = min(0.24, y1 - y)  # two 12 cm boards a step (half the collision pieces of one)
+        t = abs((y + h / 2 - (y0 + y1) / 2) / ((y1 - y0) / 2))
+        ins = round((a1 - a0) * 0.2 * t ** 1.5 / 0.1) * 0.1  # whole-board (10 cm) steps
+        jl, jr = r.choice((0.0, 0.1, 0.1, 0.2, 0.3)), r.choice((0.0, 0.1, 0.1, 0.2, 0.3))
+        if a1 - ins - jr - (a0 + ins + jl) > 0.3:
+            rows.append((round(a0 + ins + jl, 3), round(a1 - ins - jr, 3), round(y, 3), round(y + h, 3)))
+        y += h
+        k += 1
+    return rows
+
+
+def merged(rows):
+    """Consecutive rows of the same span as one opening rect (fewer collision pieces)."""
+    out = []
+    for (l, rr, ya, yb) in rows:
+        if out and out[-1][0] == l and out[-1][1] == rr and abs(out[-1][3] - ya) < 1e-6:
+            out[-1] = (l, rr, out[-1][2], yb)
+        else:
+            out.append((l, rr, ya, yb))
+    return out
+
+
+def stud_runs(rows):
+    """Studs every STUD_GAP along the wall standing in the hole: [(a, ya, yb)], one per run of
+    consecutive rows that each reach past the stud (5 cm clear of their ends)."""
+    out = []
+    if not rows:
+        return out
+    lo, hi = min(q[0] for q in rows), max(q[1] for q in rows)
+    for k in range(int(math.ceil(lo / STUD_GAP)), int(hi / STUD_GAP) + 1):
+        a = k * STUD_GAP
+        cur = None
+        for (l, rr, ya, yb) in rows:
+            if l < a - STUD_W / 2 - 0.05 and rr > a + STUD_W / 2 + 0.05:
+                cur = (a, cur[1] if cur else ya, yb)
+            elif cur:
+                out.append(cur)
+                cur = None
+        if cur:
+            out.append(cur)
+    return out
+
+
+CAV_S = [cavity_rows(*h, 1900 + j) for j, h in enumerate(HOLES_S)]
+CAV_W = [cavity_rows(*h, 1910 + j) for j, h in enumerate(HOLES_W)]
+CUT_S = [q for rows in CAV_S for q in merged(rows)]
+CUT_W = [q for rows in CAV_W for q in merged(rows)]
 # House x 0..8, z 24..30, two floors; gable roof, ridge along x at z 27 (25 deg).
 wall_z("WallW", 0.0, T, 24.0, 30.0, 0.0, EAVE,
-       [(28.0, 29.4, 0.0, 2.3), (25.0, 26.4, 1.0, 2.4), (28.2, 29.4, 5.0, 6.4)], mkey="wall3")
+       [(28.0, 29.4, 0.0, 2.3), (25.0, 26.4, 1.0, 2.4), (28.2, 29.4, 5.0, 6.4)] + CUT_W, mkey="wall3", crested=CUT_W)
 boards_z(0.0, 25.0, 26.4, 5.0, 6.4, -1)
 # Q3 damage: the north-east corner of the upper storey has fallen in over the garage wreck (both
 # walls stepped down to 4.6-5.2 m, over floor 2, the north slope over it and the east gable's
@@ -20,7 +89,14 @@ BREACH_N = [(6.0, 8.0, 4.6, EAVE), (5.2, 6.0, 6.0, EAVE)]
 wall_z("WallE", 8.0 - T, 8.0, 24.0, 30.0, 0.0, EAVE, BREACH_E, mkey="wall3", crested=BREACH_E)
 boards_z(8.0, 25.0, 26.4, 1.0, 2.4, 1)
 boards_z(8.0, 25.0, 26.4, 5.0, 6.4, 1)
-wall_x("WallS", 24.0, 24.0 + T, 0.0, 8.0, 0.0, EAVE, [(5.0, 6.4, 5.0, 6.4)], mkey="wall3")
+wall_x("WallS", 24.0, 24.0 + T, 0.0, 8.0, 0.0, EAVE, [(5.0, 6.4, 5.0, 6.4)] + CUT_S, mkey="wall3", crested=CUT_S)
+# The studs standing in the holes (V2), mid-wall.
+for rows in CAV_S:
+    for (a, ya, yb) in stud_runs(rows):
+        box("WallStud", a - STUD_W / 2, a + STUD_W / 2, ya, yb, 24.0 + (T - STUD_D) / 2, 24.0 + (T + STUD_D) / 2, "stud")
+for rows in CAV_W:
+    for (a, ya, yb) in stud_runs(rows):
+        box("WallStud", (T - STUD_D) / 2, (T + STUD_D) / 2, ya, yb, a - STUD_W / 2, a + STUD_W / 2, "stud")
 boards_x(24.0, 3.0, 4.4, 1.0, 2.4, -1)
 # North: the floor-2 window the garage rubble route walks in through, blown out down to the floor.
 wall_x("WallN", 30.0 - T, 30.0, 0.0, 8.0, 0.0, EAVE, [(6.0, 7.5, 4.0, 6.4)] + BREACH_N, mkey="wall3", crested=BREACH_N)

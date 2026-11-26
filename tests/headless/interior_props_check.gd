@@ -135,10 +135,14 @@ func _check_import_scripts() -> void:
 	for c: Array in [["FloorDeck", Motor.L_FLOOR], ["RoofA", Motor.L_FLOOR], ["GroundSlab", Motor.L_SOLID], ["Collision", Motor.L_WALL]]:
 		var layer: int = imp.call("layer_for", String(c[0]))
 		_check(layer == int(c[1]), "layer by prefix: %s -> %d (got %d)" % [c[0], c[1], layer])
-	# Every shared city material is object-space triplanar (it must tile on any mesh, UVs or not).
+	# Every shared city material is object-space triplanar (it must tile on any mesh, UVs or not),
+	# except the untextured transparent ones (V2: glass and water, kit.py PLAIN), which tile nothing.
 	for f: String in DirAccess.get_files_at(MAT_DIR):
 		if f.ends_with(".tres"):
 			var m: StandardMaterial3D = load(MAT_DIR + f) as StandardMaterial3D
+			if m != null and m.albedo_texture == null and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				_check(true, "material %s: untextured and transparent (glass or water)" % f)
+				continue
 			_check(m != null and m.uv1_triplanar and not m.uv1_world_triplanar and m.albedo_texture != null and m.albedo_texture.resource_path.begins_with(TEX_DIR), "material %s: object-space triplanar on a city texture" % f)
 
 

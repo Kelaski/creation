@@ -13,7 +13,7 @@ CITY.update({
 COLORS.update({
     "trim_white": (0.90, 0.88, 0.80), "tarp": (0.20, 0.38, 0.75), "bed": (0.62, 0.52, 0.72),
     "sheet": (0.90, 0.88, 0.82), "rug": (0.62, 0.30, 0.22), "tv": (0.18, 0.17, 0.16), "tire": (0.10, 0.10, 0.10),
-    "void": (0.035, 0.03, 0.03), "stud_raw": (0.86, 0.72, 0.50), "plaster_raw": (0.93, 0.90, 0.84),
+    "stud_raw": (0.86, 0.72, 0.50), "plaster_raw": (0.93, 0.90, 0.84),
 })
 K = 0.4663  # tan 25 deg
 RIDGE_Y = 9.55
@@ -41,6 +41,8 @@ def _rule(shell, base, c, n):
         return None  # the visible steps replace the smooth flight
     if base == "WallRail":
         return "city_wood_dark"
+    if base == "WallStud":
+        return "stud_raw"
     if base.startswith("WallPost"):
         return "trim_white"
     if shell == "wall3":
@@ -86,10 +88,9 @@ GARAGE = (0.0, 5.2)  # the garage's stubs cover the north wall's foot between th
 # board snapped, shingles stripped along the south eave, cracks.
 # (Q3 fix round 2: the patches are holes through the cladding: dark cavities with the studs
 # standing in them, jagged board ends round them, and missing board runs.)
-HOLES_S = [(1.3, 3.1, 2.6, 4.4), (6.2, 7.45, 0.8, 2.4), (2.3, 4.2, 5.9, 7.4)]
-HOLES_W = [(24.4, 25.9, 3.0, 4.6), (28.6, 29.8, 3.0, 4.5), (25.4, 27.1, 6.5, 7.6)]
-RUNS_S = [(0.6, 1.9, 5.2), (4.4, 5.9, 3.4), (5.3, 7.0, 7.1)]
-RUNS_W = [(26.8, 28.3, 4.65), (24.3, 25.3, 5.6), (27.2, 29.6, 2.95)]
+# (V2: HOLES_S / HOLES_W and their rows, CAV_S / CAV_W, are in house_north.py: real openings.)
+RUNS_S = [(0.6, 1.9, 5.2), (4.5, 6.0, 4.7), (5.3, 7.0, 7.1)]
+RUNS_W = [(26.8, 28.3, 4.65), (24.3, 25.3, 5.6), (24.6, 26.6, 2.95)]
 PATCH_S = HOLES_S + [(a0, a1, y, y + 0.12) for (a0, a1, y) in RUNS_S]
 PATCH_W = HOLES_W + [(a0, a1, y, y + 0.12) for (a0, a1, y) in RUNS_W]
 
@@ -121,7 +122,8 @@ for (W, a0, a1, holes) in ((WW, 24.0, 30.0, [DOOR] + OPEN_W + _boarded_rects("z"
         band(W, a0 + 0.1, a1 - 0.1, y, y + 0.045, 0.022, "city_plaster_rust", hs)
         y += 0.3
     if W is not WN:
-        W.box("Foundation", a0 - 0.03, a1 + 0.03, 0.0, 0.5, 0.0, 0.035, "city_concrete")
+        # (V2 named bug: it ran straight across the front doorway and covered the door's foot.)
+        band(W, a0 - 0.03, a1 + 0.03, 0.0, 0.5, 0.035, "city_concrete", [DOOR] if W is WW else [])
 for (W, a0, a1) in ((WW, 24.0, 30.0), (WE, 24.0, 30.0)):
     # (Q3: the east wall's north corner board stops at the fallen corner's foot.)
     W.box("CornerBoard", a0 - 0.04, a0 + 0.12, 0.5, EAVE - 0.05, 0.0, 0.045, "trim_white")
@@ -175,9 +177,10 @@ with clutter("FrontDoor", col=("box", ("FrontDoor",)), separate=False):
     box("FrontDoor", T, T + 1.0, 0.015, 2.25, 29.4, 29.45, "door_red", collide=False)
 for y in (0.35, 1.85):
     box("DoorHinge", T - 0.01, T + 0.03, y, y + 0.1, 29.36, 29.47, "brass", collide=False)
-    WW.box("ScreenHinge", 27.84, 27.99, y, y + 0.08, 0.02, 0.056, "steel_dk")  # into the architrave (front 3 cm), 9 mm over the door's
-WW.box("ScreenDoor", 26.66, 27.86, 0.02, 2.18, 0.035, 0.047, "trim_white")
-WW.box("ScreenMesh", 26.78, 27.74, 0.25, 1.95, 0.047, 0.055, "steel_dk")
+# (V2 named bug, two doorways: the screen door swung flat against the facade beside the real one
+# read as a second, closed door. It has come off and lies in the front yard by the porch step.)
+obox("ScreenDoorFallen", (-1.9, 0.012, 25.3), (0.4, 0.012, 0.6), "trim_white", yaw=85)
+obox("ScreenMeshFallen", (-1.9, 0.027, 25.3), (0.33, 0.003, 0.52), "steel_dk", yaw=85)
 WW.box("HouseNo", 29.55, 29.85, 1.7, 1.9, 0.0, 0.015, "brass")
 # Porch: plank deck (5 cm), white posts with capitals, a fallen rail, the lamp, a rocking chair.
 box("PorchDeck", -1.2, 0.0, 0.0, 0.05, 24.5, 29.5, "city_wood", collide=False)
@@ -338,66 +341,34 @@ for (ax, c, crests) in (("z", 7.85, [(28.4, 30.0, 5.2), (27.6, 28.4, 6.2), (26.8
                 p2 = (p1[0] + side * bend, p1[1] + 0.03, p1[2] + r.uniform(-0.08, 0.08))
             tube("Rebar", p0, p1, 0.014, "steel_dk", 5)
             tube("Rebar", p1, p2, 0.014, "steel_dk", 5)
-# The street and west faces (Q3 fix round 2): holes through the cladding into the dark wall void,
-# the studs and a noggin standing in them (some snapped), jagged board ends round each hole, torn
-# pale plaster at its lip; missing board runs with a board hanging off one nail; cracks.
+# The street and west faces (Q3 fix round 2; V2: real holes, house_north.py CAV_S / CAV_W): the
+# clapboard and the plaster gone right through to the room, the studs left standing in them (solid,
+# from the blockout), jagged board ends round each hole, torn pale plaster at its lip on both faces;
+# missing board runs with a board hanging off one nail; cracks.
 
 
-def cavity(W, a0, a1, y0, y1, sd):
+def cavity(W, rows, sd):
     r = rnd(sd)
-    rows = []
-    y = y0
-    while y < y1 - 0.06:
-        h = min(0.12, y1 - y)
-        t = abs((y + h / 2 - (y0 + y1) / 2) / ((y1 - y0) / 2))
-        ins = (a1 - a0) * 0.2 * t ** 1.5  # a ragged, not an oval, outline: whole-board steps
-        jl, jr = r.choice((0.0, 0.1, 0.1, 0.2, 0.35)), r.choice((0.0, 0.1, 0.1, 0.2, 0.35))
-        if a1 - ins - jr - (a0 + ins + jl) > 0.3:
-            rows.append((a0 + ins + jl, a1 - ins - jr, y, y + h))
-        y += h
-    clear = []  # per row, the span between its board ends (studs and noggin stay inside it)
+    Wi = W.inner(T)
     for (l, rr, ya, yb) in rows:
-        W.box("Void", l, rr, ya, yb, 0.0, 0.004, "void")
-        juts = []
         W.box("PlasterTorn", l - 0.07, l, ya, yb, 0.0, 0.006, "plaster_raw")
         W.box("PlasterTorn", rr, rr + 0.07, ya, yb, 0.0, 0.006, "plaster_raw")
-        for (end, sgn) in ((l, 1), (rr, -1)):  # a board end, broken off at its own length
-            jut = min(r.uniform(0.02, 0.2), (rr - l) / 2 - 0.03)
-            juts.append(jut)
-            q0, q1 = (end - 0.12, end + jut) if sgn > 0 else (end - jut, end + 0.12)
-            W.box("BoardEnd", q0, q1, ya + 0.008, yb - 0.008, 0.009, 0.038, r.choice(("trim_white", "city_plaster_rust")))
-            if r.random() < 0.0:  # (splinters dropped: they chased the studs in the zf pass)
-                W.obox("BoardSplinter", end + sgn * (jut + 0.04), (ya + yb) / 2, 0.024, 0.06, 0.012, 0.008, "stud_raw", tilt=r.uniform(-30, 30))
-        clear.append((l + juts[0] + 0.12, rr - juts[1] - 0.12, ya, yb))
-    # Studs every 0.4 m along the wall, standing in the hole over the rows wide enough for them.
-    k0 = int(math.ceil(a0 / 0.4))
-    for k in range(k0, int(a1 / 0.4) + 1):
-        a = k * 0.4
-        runs, cur = [], []
-        for (l, rr, ya, yb) in clear:  # the longest run of consecutive rows clear at a
-            if l < a - 0.04 and rr > a + 0.04:
-                cur.append((ya, yb))
-            elif cur:
-                runs.append(cur)
-                cur = []
-        if cur:
-            runs.append(cur)
-        if not runs:
-            continue
-        span = max(runs, key=len)
-        ya, yb = span[0][0], span[-1][1]
-        if r.random() < 0.35 and yb - ya > 0.5:  # snapped: a short stub and its broken end
-            yb = ya + (yb - ya) * r.uniform(0.4, 0.7)
-            W.obox("StudSnap", a, yb + 0.03, 0.03, 0.025, 0.05, 0.022, "stud_raw", tilt=r.uniform(15, 35))
-        W.box("Stud", a - 0.025, a + 0.025, ya, yb, 0.0055, 0.06, "stud_raw")
-    mid = clear[len(clear) // 2]
-    if mid[1] - mid[0] > 0.6:
-        W.box("Noggin", mid[0] + 0.05, mid[1] - 0.05, mid[2] + 0.02, mid[2] + 0.07, 0.008, 0.045, "stud_raw")
+        for (end, sgn) in ((l, 1), (rr, -1)):  # each board's end, broken off at its own length
+            for (ba, bb) in ((ya, (ya + yb) / 2), ((ya + yb) / 2, yb)):
+                jut = min(r.uniform(0.02, 0.12), (rr - l) / 2 - 0.03)
+                q0, q1 = (end - 0.12, end + jut) if sgn > 0 else (end - jut, end + 0.12)
+                W.box("BoardEnd", q0, q1, ba + 0.008, bb - 0.008, 0.009, 0.038, r.choice(("trim_white", "city_plaster_rust")))
+            # Inside, the room's plaster broken back from the hole, the lath showing at its edge.
+            w = r.uniform(0.04, 0.12)
+            p0, p1 = (end - w, end) if sgn > 0 else (end, end + w)
+            Wi.box("LathEdge", p0, p1, ya + 0.01, yb - 0.01, 0.0, 0.008, "city_wood")
+            Wi.box("PlasterTorn", p0 - 0.06 if sgn > 0 else p1, p0 if sgn > 0 else p1 + 0.06, ya, yb, 0.0, 0.006, "plaster_raw")
 
 
 def missing_run(W, a0, a1, y, sd):
     r = rnd(sd)
-    W.box("Void", a0, a1, y, y + 0.12, 0.0, 0.004, "void")
+    # (V2: no void -- the run shows the sheathing boards the clapboard was nailed to.)
+    W.box("Sheathing", a0, a1, y, y + 0.12, 0.0, 0.006, "city_wood_dark")
     for (q0, q1) in ((a0 - 0.1, a0 + r.uniform(0.02, 0.12)), (a1 - r.uniform(0.02, 0.12), a1 + 0.1)):
         W.box("BoardEnd", q0, q1, y + 0.008, y + 0.112, 0.009, 0.038, "city_plaster_rust")
     # the board that was there, hanging off one nail at its end, its far end down the wall
@@ -407,9 +378,10 @@ def missing_run(W, a0, a1, y, sd):
     W.obox("BoardHanging", c, y + 0.06 - L / 2 * math.sin(math.radians(ang)), 0.058, L / 2, 0.055, 0.014, "trim_white", tilt=-ang)
 
 
-for (W, holes, runs, sd) in ((WS, HOLES_S, RUNS_S, 1900), (WW, HOLES_W, RUNS_W, 1910)):
-    for j, h in enumerate(holes):
-        cavity(W, *h, sd + j)
+for (W, holes, cavs, runs, sd) in ((WS, HOLES_S, CAV_S, RUNS_S, 1900), (WW, HOLES_W, CAV_W, RUNS_W, 1910)):
+    for j, rows in enumerate(cavs):
+        cavity(W, rows, sd + j)
+        glass_record(W, *holes[j], T, "hole")
     for j, (a0, a1, y) in enumerate(runs):
         missing_run(W, a0, a1, y, sd + 5 + j)
     W.decal("Cracks", holes[0][1] + 0.1, holes[0][1] + 0.7, holes[0][2] + 0.2, holes[0][3] + 0.5, "city_cracks", d=0.03)
@@ -586,12 +558,17 @@ for y in (0.015, 4.0):
 # Ceiling lights: a dead bowl fitting per room downstairs, bare bulbs upstairs.
 # (Q1 grounding: the third hung over the stairwell, under no ceiling; the bulbs hung clear of the
 # collar ties: each one's flex now drops from a tie.)
+# V2: the east room's bowl still works, and one bare bulb upstairs, flickering.
 for (x, z) in ((1.75, 25.45), (5.6, 25.45), (7.0, 28.85)):
     box("CeilRose", x - 0.08, x + 0.08, 3.66, 3.7, z - 0.08, z + 0.08, "trim_white", collide=False)
-    ball("Bowl", (x, 3.55, z), 0.17, "bulb_dead", rings=3, sides=10)
+    ball("Bowl", (x, 3.55, z), 0.17, "bulb" if x == 5.6 else "bulb_dead", rings=3, sides=10)
+    if x == 5.6:
+        fixture_light("bulb", (x, 3.3, z), "on", rng=4.5, shadow=True)
 for (x, z) in ((2.5, 25.45), (5.7, 25.45)):
     tube("Flex", (x, 7.76, z), (x, 7.0, z), 0.008, "black", 4)
-    ball("Bulb", (x, 6.95, z), 0.05, "bulb_dead", rings=3, sides=8)
+    ball("Bulb", (x, 6.95, z), 0.05, "bulb" if x == 2.5 else "bulb_dead", rings=3, sides=8)
+    if x == 2.5:
+        fixture_light("bulb", (x, 6.8, z), "flicker", rng=4.5)
 for x in (0.9, 2.5, 4.1, 5.7, 7.3):  # collar ties under the roof
     # (Q3: the two under the fallen corner are snapped off where the roof went, their ends sagging;
     # the one under the caved chunk over the stairwell is broken there too.)

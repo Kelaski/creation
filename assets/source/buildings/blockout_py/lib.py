@@ -33,7 +33,7 @@ def start(origin, detail=False):
     # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
     # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
     # Dome Depot's and The Round Bun's proud/*.json (Q1).
-    for k in ("proud", "windows", "clutter", "floats"):
+    for k in ("proud", "windows", "clutter", "floats", "openings", "lights"):
         S.pop(k, None)
     S["zf_pairs"] = {}
 
@@ -710,19 +710,23 @@ def zf_resolve(objs, passes=12, log=None, split_materials=False, joined=False):
     return total
 
 
-def zf_clean(log=None):
-    """The cleanup over every object in the scene (generators call it from finish())."""
+def zf_clean(log=None, ground=True):
+    """The cleanup over every object in the scene (generators call it from finish()). ground=False
+    keeps the faces looking down from under the origin: a piece mounted off the ground (a wall sign,
+    a blade, an awning fascia; V2: the library sign's bottom frame and panel lost their undersides
+    to the ground cull, and read from the street as a panel with no bottom border)."""
     objs = list(bpy.data.objects)
-    zf_delete_ground_faces(objs)
+    if ground:
+        zf_delete_ground_faces(objs)
     return zf_resolve(objs, log=log)
 
 
-def finish(name, sub=""):
+def finish(name, sub="", ground=True):
     """Saves assets/source/buildings/<sub><name>.blend and exports
     assets/models/buildings/<sub><name>.glb (sub: "" or a folder such as "signs/"); custom
     properties (a sign Face's face_size) go out as glTF extras."""
     blend = ROOT + "assets/source/buildings/%s%s.blend" % (sub, name)
-    pushed = zf_clean()
+    pushed = zf_clean(ground=ground)
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):

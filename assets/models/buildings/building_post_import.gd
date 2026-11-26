@@ -25,6 +25,24 @@ const CITY_DIR: String = "res://assets/materials/city/"
 ## The detailed models' flat painted colours, merged in Blender into one material carrying them as
 ## vertex colours (detail.py flatten_colors): it becomes this shared vertex-colour material.
 const FLAT_NAME: String = "vcol_flat"
+## The detailed models' glass mesh (panes and shards, detail.py finish_detail): Glass_<model>.
+const GLASS_PREFIX: String = "Glass_"
+## V2 interior lights (detail.py fixture_light): Light_<kind>_<n> empties become OmniLight3Ds.
+const LIGHT_PREFIX: String = "Light_"
+## Per kind: colour, energy, range (m). Warm: a fluorescent's warm white, a bulb's and a desk
+## lamp's tungsten.
+const LIGHT_KINDS: Dictionary = {
+	"tube": [Color(1.0, 0.92, 0.8), 1.1, 5.5],
+	"bulb": [Color(1.0, 0.72, 0.42), 1.0, 4.5],
+	"lamp": [Color(1.0, 0.75, 0.46), 0.7, 2.2],
+}
+const LIGHT_FADE_BEGIN: float = 45.0
+const LIGHT_FADE_LENGTH: float = 10.0
+## TimeOfDay.GROUP_INTERIOR / GROUP_SHOP, copied (this runs at import, TimeOfDay need not load).
+const GROUP_INTERIOR: StringName = &"tod_interior"
+const GROUP_SHOP: StringName = &"tod_shop"
+const FLICKER_SCRIPT: String = "res://props/buildings/flicker_light.gd"
+const BLINK_SCRIPT: String = "res://props/buildings/blink_light.gd"
 const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 ## The furniture kit's import script: its static city_key() names the shared material.
 const InteriorImport: GDScript = preload("res://assets/models/interior/interior_post_import.gd")
@@ -38,6 +56,10 @@ func _post_import(scene: Node) -> Object:
 func _fix(n: Node, root: Node) -> void:
 	if n is MeshInstance3D:
 		_city_materials(n as MeshInstance3D)
+		# V2: a building's glass (detail.py finish_detail) casts no shadow: the sun and the
+		# interior lights come through the panes.
+		if String(n.name).begins_with(GLASS_PREFIX):
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if n is StaticBody3D:
 		var body: StaticBody3D = n as StaticBody3D
 		# The importer leaves the -col mesh as the visible mesh and hangs a body named "StaticBody3D"
@@ -55,7 +77,54 @@ func _fix(n: Node, root: Node) -> void:
 		_fix(c, root)
 	for c: Node in n.get_children():
 		if _is_empty(c):
-			_to_marker(c, n, root)
+			if String(c.name).begins_with(LIGHT_PREFIX):
+				_to_light(c, n, root)
+			else:
+				_to_marker(c, n, root)
+
+
+## V2 interior lights: a Light_<kind>_<n> empty (detail.py fixture_light, in a fixture) becomes an
+## OmniLight3D in tod_interior (and tod_shop for a shop's fluorescents), set up by its kind, with
+## FlickerLight or BlinkLight for a failing one. Its extras: kind, state, shop, shadow, and an
+## optional energy and range.
+func _to_light(old: Node, parent: Node, root: Node) -> void:
+	var ex: Dictionary = old.get_meta(&"extras", {}) as Dictionary
+	var kind: String = String(ex.get("kind", "bulb"))
+	var spec: Array = LIGHT_KINDS.get(kind, LIGHT_KINDS["bulb"]) as Array
+	var l: OmniLight3D = OmniLight3D.new()
+	var state: String = String(ex.get("state", "on"))
+	if state == "flicker":
+		l.set_script(load(FLICKER_SCRIPT))
+	elif state == "blink":
+		l.set_script(load(BLINK_SCRIPT))
+	l.transform = (old as Node3D).transform
+	l.light_color = spec[0] as Color
+	l.light_energy = float(ex.get("energy", spec[1]))
+	l.omni_range = float(ex.get("range", spec[2]))
+	l.omni_attenuation = 1.2
+	l.shadow_enabled = int(ex.get("shadow", 0)) == 1
+	# Seen through a window from far off it fades out (no cost there); never in a room you are in.
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = LIGHT_FADE_BEGIN
+	l.distance_fade_length = LIGHT_FADE_LENGTH
+	var old_name: String = String(old.name)
+	var idx: int = old.get_index()
+	parent.remove_child(old)
+	old.free()
+	l.name = old_name
+	parent.add_child(l)
+	parent.move_child(l, idx)
+	l.owner = root
+	if state == "flicker":
+		l.set(&"flicker_seed", old_name.hash() & 0xffff)
+	elif state == "blink":
+		var h: int = old_name.hash() & 0xffff
+		l.set(&"on_time", 0.6 + float(h % 7) * 0.35)
+		l.set(&"off_time", 0.08 + float(h % 5) * 0.05)
+		l.set(&"phase", float(h % 11) * 0.1)
+	l.add_to_group(GROUP_INTERIOR, true)
+	if int(ex.get("shop", 0)) == 1:
+		l.add_to_group(GROUP_SHOP, true)
 
 
 ## A plain Node3D with no children, no script: what the glTF importer makes of a Blender empty.

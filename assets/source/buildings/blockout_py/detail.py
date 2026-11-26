@@ -292,7 +292,7 @@ def sill_lintel(W, a0, a1, y0, y1, mk="city_concrete", sill=True, lintel=True):
         W.box("Keystone", (a0 + a1) / 2 - 0.08, (a0 + a1) / 2 + 0.08, y1 - 0.02, y1 + 0.27, 0.0, 0.07, mk)
 
 
-def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="glass"):
+def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="city_glass"):
     """Broken glass teeth round the inside of an empty frame at depth dg (along the 4 edges)."""
     r = rnd(seed)
     edges = [("b", a0, a1), ("t", a0, a1), ("l", y0, y1), ("r", y0, y1)]
@@ -315,10 +315,46 @@ def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="glass"):
             W.pts("Shard", pts, mk)
 
 
+def open_shells(W, a0, a1, y0, y1, t, mk):
+    """V2 glass: cuts the window (a0..a1, y0..y1) clean through the painted wall shells of face W
+    (thickness t) -- visual only, the collision body stays whole, so the pane keeps its collision.
+    An exact boolean per shell it reaches; the reveals it leaves take material mk (a timber
+    lining). Returns how many shells it cut."""
+    pad = 0.012
+    p, q = W.P(a0, y0, pad), W.P(a1, y1, -t - pad)
+    lo = (min(p[0], q[0]), y0, min(p[2], q[2]))
+    hi = (max(p[0], q[0]), y1, max(p[2], q[2]))
+    cutter = box("Cutter", lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], mk, collide=False)
+    win = bpy.context.window_manager.windows[0]
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
+    n = 0
+    for o in shells():
+        pts = [b2g(o.matrix_world @ Vector(c)) for c in o.bound_box]
+        if any(min(v[i] for v in pts) > hi[i] - 1e-4 or max(v[i] for v in pts) < lo[i] + 1e-4 for i in range(3)):
+            continue
+        mod = o.modifiers.new("Glass", "BOOLEAN")
+        mod.operation = "DIFFERENCE"
+        mod.solver = "EXACT"
+        mod.object = cutter
+        mod.material_mode = "TRANSFER"
+        with bpy.context.temp_override(window=win, area=area, object=o, active_object=o, selected_objects=[o]):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        n += 1
+    bpy.data.objects.remove(cutter)
+    return n
+
+
+def glass_record(W, a0, a1, y0, y1, t, kind):
+    """For tests/headless/openings_check: a real opening (kind "hole": open in collision too) or a
+    pane (kind "glass": see-through, collision whole) on face W, thickness t."""
+    S.setdefault("openings", []).append([kind, W.axis, W.plane, W.out, a0, a1, y0, y1, t])
+
+
 def window_open(W, a0, a1, y0, y1, t, seed, frame="frame", sill=True, glass=True, stub=True):
     """A broken (open) window: sill, lintel, an empty frame set mid-wall, glass teeth, maybe a
     mullion stub hanging from the head. The opening stays clear (collision has a hole there)."""
     S.setdefault("windows", []).append((W, a0, a1, y0, y1))
+    glass_record(W, a0, a1, y0, y1, t, "open")
     r = rnd(seed)
     sill_lintel(W, a0, a1, y0, y1, sill=sill)
     m0, m1 = -t * 0.62, -t * 0.38
@@ -360,12 +396,21 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
     r = rnd(seed)
     S.setdefault("windows", []).append((W, a0, a1, y0, y1))
     sill_lintel(W, a0, a1, y0, y1)
+    # V2: with an inside (an enterable room) the window is glass you see the room through: the
+    # shells are cut through (the collision stays whole: the pane is solid) and the pane is clear
+    # (lit: a warm pane whose glow follows the tod_interior level, glass_lit.tres). The rim pieces'
+    # windows (inside=False) are on solid drums: they keep the dark (or lit) recess.
+    see = inside
+    if see:
+        open_shells(W, a0, a1, y0, y1, t, frame if not frame.startswith("city_") else "city_wood")
+        glass_record(W, a0, a1, y0, y1, t, "glass")
     fw = 0.07
     W.box("Frame", a0 - fw, a0, y0, y1, 0.0, 0.035, frame)
     W.box("Frame", a1, a1 + fw, y0, y1, 0.0, 0.035, frame)
     W.proud("frame", a0 - fw, a0, y0, y1, 0.035)
     W.proud("frame", a1, a1 + fw, y0, y1, 0.035)
-    W.box("Recess", a0, a1, y0, y1, 0.0, 0.012, "lit" if lit else "dark")
+    if not see:
+        W.box("Recess", a0, a1, y0, y1, 0.0, 0.012, "lit" if lit else "dark")
     n = planks if planks is not None else (2 if lit else r.randint(3, 5))
     laid = []  # (a, y, depth, half length, half height, direction along the plank in (a, y))
     for i in range(n):
@@ -416,7 +461,7 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         Wi.box("WinFrame", a0 - 0.06, a0, y0, y1, 0.0, 0.03, frame)
         Wi.box("WinFrame", a1, a1 + 0.06, y0, y1, 0.0, 0.03, frame)
         Wi.box("WinFrame", a0 - 0.06, a1 + 0.06, y1, y1 + 0.06, 0.0, 0.03, frame)
-        Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "glass_dirty")
+        Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "city_glass_lit" if lit else "city_glass_dirty")
         Wi.box("Transom", a0, a1, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, 0.01, 0.035, frame)
         Wi.box("Mullion", (a0 + a1) / 2 - 0.025, (a0 + a1) / 2 + 0.025, y0, y1, 0.01, 0.035, frame)
         if board:
@@ -588,6 +633,69 @@ def _rubble(c, rad, seed, n, h, mk, bricks):
         ang, dist = r.uniform(0, 2 * math.pi), rad * 1.2 * math.sqrt(r.random())
         p = (c[0] + dist * math.cos(ang), c[1] + 0.04, c[2] + dist * math.sin(ang))
         obox("Brick", p, (0.11, 0.035, 0.055), r.choice(("brick", "brick_dk")), yaw=r.uniform(0, 180), roll=r.uniform(-15, 15))
+
+
+# ---------------------------------------------------------------------------- interior lights (V2)
+def fixture_light(kind, c, state="on", shop=False, shadow=False, energy=None, rng=None):
+    """An empty Light_<kind>_<n> at Godot c, in a fixture: building_post_import turns it into an
+    OmniLight3D in tod_interior (kind "tube" a fluorescent, "bulb" a ceiling bulb or pendant,
+    "lamp" a desk lamp; state "on", "flicker" (FlickerLight) or "blink" (BlinkLight, a dying
+    tube); shop: also tod_shop, on by day; shadow: one of the few that cast one). A dead fixture
+    gets none."""
+    o = empty(_name("Light_" + kind), c)
+    o["kind"], o["state"], o["shop"], o["shadow"] = kind, state, 1 if shop else 0, 1 if shadow else 0
+    if energy is not None:
+        o["energy"] = energy
+    if rng is not None:
+        o["range"] = rng
+    S.setdefault("lights", []).append([kind, state, round(c[0], 3), round(c[1], 3), round(c[2], 3)])
+    return o
+
+
+def light_over(kind, pts, state="on", drop=0.25, **kw):
+    """One light for a room's live fittings pts (Godot centres of their tops): in the fitting
+    nearest their middle, `drop` under its top (in it: prop_audit's light_source wants a light
+    within 0.3 m of its fixture), its range covering the room. None when pts is empty (every
+    fitting dead: a dark room)."""
+    if not pts:
+        return None
+    n = len(pts)
+    m = (sum(p[0] for p in pts) / n, sum(p[2] for p in pts) / n)
+    q = min(pts, key=lambda p: (p[0] - m[0]) ** 2 + (p[2] - m[1]) ** 2)
+    return fixture_light(kind, (q[0], q[1] - drop, q[2]), state, **kw)
+
+
+def furniture_xf(name, node):
+    """The scene-local -> world map of props/buildings/<name>.tscn's Furniture child `node`
+    (Godot serialises a basis by rows): a function of a point in that piece's own frame."""
+    import re
+    txt = open(ROOT + "props/buildings/%s.tscn" % name, encoding="utf-8").read()
+    m = re.search(r'\[node name="%s" parent="Furniture"[^\]]*\]\n(?:[^\[]*?)transform = Transform3D\(([^)]*)\)' % node, txt)
+    v = [float(x) for x in m.group(1).split(",")]
+    ox, oy, oz = S["O"]
+
+    def f(p):
+        return (v[0] * p[0] + v[1] * p[1] + v[2] * p[2] + v[9] + ox,
+                v[3] * p[0] + v[4] * p[1] + v[5] * p[2] + v[10] + oy,
+                v[6] * p[0] + v[7] * p[1] + v[8] * p[2] + v[11] + oz)
+    return f
+
+
+def desk_lamp(xf, lx, lz, top=0.79, shade="green_paint", state="on", reach=0.2):
+    """An angled desk lamp standing on a furniture top at (lx, top, lz) in that piece's frame xf
+    (furniture_xf), its arm reaching +z (the kit desks' sitting side): a round base, a post, the
+    arm, a conical shade with the bulb in its mouth. Visual only, under 0.5 m. Its light sits in
+    the shade's mouth."""
+    def P(x, y, z):
+        return xf((lx + x, top + y, lz + z))
+    ring = lambda r, y, z=0.0, n=10: [P(r * math.cos(2 * math.pi * i / n), y, z + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    _hull("LampBase", ring(0.075, 0.0) + ring(0.07, 0.022), "steel_dk", False)
+    tube("LampPost", P(0.0, 0.02, 0.0), P(0.0, 0.34, 0.03), 0.009, "steel_dk", 6)
+    tube("LampArm", P(0.0, 0.34, 0.03), P(0.0, 0.31, reach), 0.008, "steel_dk", 6)
+    _hull("LampShade", ring(0.03, 0.33, reach, 8) + ring(0.085, 0.23, reach, 10), shade, False)
+    ball("LampBulb", P(0.0, 0.255, reach), 0.028, "bulb_dead" if state == "dead" else "bulb", rings=3, sides=8)
+    if state != "dead":
+        fixture_light("lamp", P(0.0, 0.2, reach), state)
 
 
 def tube_light(c, length, axis, seed, dead=False, hang=0.0):
@@ -894,10 +1002,19 @@ def finish_detail(name):
         flatten_colors(c)
         _box_uvs(c)
         clutter_objs.append(c)
+    # V2: the glass (panes, shards) is its own mesh, Glass_<name>: building_post_import turns its
+    # shadow off (light comes in through the panes) and the transparent pass sorts it apart.
+    glass = [g for g in vis if len(g.data.materials) and all(m is not None and m.name.startswith("city_glass") for m in g.data.materials)]
+    vis = [g for g in vis if g not in glass]
+    glass_tris = 0
+    if glass:
+        go = _join(glass, "Glass_" + name)
+        _box_uvs(go)
+        glass_tris = sum(len(p.vertices) - 2 for p in go.data.polygons)
     o = _join(vis, "SM_" + name)
     flatten_colors(o)
     _box_uvs(o)
-    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons) + glass_tris
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     S["clutter_report"] = []
@@ -914,7 +1031,10 @@ def finish_detail(name):
     os.makedirs(pdir, exist_ok=True)
     with open(pdir + name + ".json", "w", encoding="utf-8") as fh:
         json.dump({"origin": list(S["O"]), "faces": [[q if isinstance(q, str) else round(q, 4) for q in e]
-                                                     for e in S.get("proud", [])]}, fh, indent=0)
+                                                     for e in S.get("proud", [])],
+                   "openings": [[q if isinstance(q, str) else round(q, 4) for q in e] for e in S.get("openings", [])],
+                   "lights": S.get("lights", [])},
+                  fh, indent=0)
     blend = ROOT + "assets/source/buildings/%s.blend" % name
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     if os.path.exists(blend + "1"):

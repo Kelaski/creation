@@ -104,7 +104,7 @@ for (W, (g0, g1, _y0, _y1)) in ((WW, PARAPET_W), (WS, PARAPET_S)):  # lumps of i
 # The door leaves: the north one hanging off its top hinge, the east one flat on the sidewalk.
 with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
     obox("DoorHanging", (-19.5, 1.1, -16.78), (0.72, 1.1, 0.025), "green_paint", yaw=-35, roll=6)
-    obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "glass", yaw=-35, roll=6)
+    obox("DoorHangingPane", (-19.5, 1.25, -16.78), (0.6, 0.85, 0.008), "city_glass", yaw=-35, roll=6)
 obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
 # Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
 WS.box("Ghost", -25.8, -21.75, 2.6, 3.6, 0.0, 0.008, "ghost")  # (Q3: its east end came down with the corner)
@@ -320,7 +320,8 @@ for x in [IX0 + 0.6 * i for i in range(1, int((IX1 - IX0) / 0.6) + 1)]:
             box("TBar", x - 0.012, x + 0.012, CEIL - 0.03, CEIL - 0.005, za, zb, "tbar", collide=False)
 r = rnd(714)
 for (x0, z0) in ((-22.2, -21.0), (-19.8, -24.6), (-23.4, -18.6), (-18.6, -19.8)):
-    box("TileHole", x0 + 0.02, x0 + 0.58, CEIL - 0.004, CEIL - 0.002, z0 + 0.02, z0 + 0.58, "dark", collide=False)
+    # (V2: no black void: the bare slab shows through the missing tiles.)
+    box("TileHole", x0 + 0.02, x0 + 0.58, CEIL - 0.004, CEIL - 0.002, z0 + 0.02, z0 + 0.58, "city_concrete", collide=False)
 # Hanging by its east edge off the T-bar (Q1 grounding: the old centre, 32 cm under the pivot,
 # swung it 17 cm clear of the bar).
 obox("TileHanging", (-21.89, CEIL - 0.02, -20.7), (0.29, 0.008, 0.29), "store_ceiling", roll=60, pivot=(-21.6, CEIL - 0.02, -20.7))
@@ -328,6 +329,9 @@ for (x, z, dead, hang) in ((-21.0, -21.5, False, 0), (-21.0, -24.5, True, 0), (-
     # (Q3: their tops 1.2 cm under the slab: at 3 cm, the grounding check's margin, two came out
     # "floating" on a rebuild.)
     tube_light((x, CEIL - 0.012, z), 1.2, "z", int(abs(x * z)), dead=dead, hang=hang)
+# V2: the loose tube by the door blinks, on by day too (the shop's; the till's tube is FlickerTube
+# in corner_store.tscn).
+fixture_light("tube", (-19.0, CEIL - 0.3, -18.8), "blink", shop=True, rng=5.0)
 tube("Wire", (-19.0, CEIL - 0.03, -19.4), (-18.8, 2.9, -19.6), 0.01, "black", 4)
 # Walls inside: price signs, a security mirror, a camera with its cable cut, cigarette rack.
 Wsi = WF("x", IZ0, 1)

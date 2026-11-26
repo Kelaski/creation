@@ -285,7 +285,10 @@ box("Rug", 19.6, 21.6, 0.015, 0.022, -17.0, -15.9, "rug", collide=False)
 for (x, z) in ((21.0, -17.8), (20.2, -22.8), (24.5, -22.8)):
     tube("Flex", (x, roof_under(x), z), (x, 2.6, z), 0.008, "black", 4)
     tube("Shade", (x, 2.45, z), (x, 2.6, z), 0.16, "cream", 10)
-    ball("PendantBulb", (x, 2.42, z), 0.05, "bulb_dead", rings=3, sides=8)
+    live = (x, z) == (21.0, -17.8)  # V2: the living room's, failing; the others dead
+    ball("PendantBulb", (x, 2.42, z), 0.05, "bulb" if live else "bulb_dead", rings=3, sides=8)
+    if live:
+        fixture_light("bulb", (x, 2.3, z), "blink", rng=4.5)
 for (W, a, y, mk, tilt) in ((WF("z", IX1, -1), -16.3, 1.7, "poster2", 0), (WF("x", PZ[1], 1), 21.9, 1.6, "poster1", 3),
                             (WF("z", IX0, 1), -24.1, 1.6, "poster3", -4), (WF("x", PZ[0], -1), 25.6, 1.7, "white", 0)):
     W.obox("PicFrame", a, y, 0.015, 0.3, 0.24, 0.015, "city_walnut", tilt=tilt)
@@ -303,6 +306,11 @@ with clutter("Bed", col=("box", ("BedFrame", "Mattress")), separate=False):
     box("Pillow", 18.5, 19.3, 0.55, 0.66, -21.3, -20.95, "white", collide=False)
 box("Nightstand", 19.55, 19.95, 0.015, 0.5, -21.3, -20.9, "city_oak", collide=False)
 ball("BedLamp", (19.75, 0.6, -21.1), 0.09, "cream", rings=3, sides=8)
+# V2: the bedside lamp, lit: a shade on the base, its bulb in it.
+tube("BedLampStem", (19.75, 0.66, -21.1), (19.75, 0.76, -21.1), 0.012, "brass", 6)
+tube("BedLampShade", (19.75, 0.8, -21.1), (19.75, 0.93, -21.1), 0.1, "cream", 10)
+ball("BedLampBulb", (19.75, 0.78, -21.1), 0.035, "bulb", rings=3, sides=8)
+fixture_light("lamp", (19.75, 0.78, -21.1), "on", rng=2.5)
 Wk = WF("z", IX1, -1)
 with clutter("WallCab", col=("box", ("WallCab",)), separate=False):  # head height (Q1 solid_look)
     Wk.box("WallCab", -24.6, -23.15, 1.55, 2.25, 0.0, 0.34, "city_paintwood")

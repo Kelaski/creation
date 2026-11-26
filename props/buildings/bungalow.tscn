@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="3_d8fp8"]
 [ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="4_hmvqo"]
 [ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="5_1w8cp"]
-[ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="6_jlyxp"]
+[ext_resource type="PackedScene" uid="uid://yth562j6my5e" path="res://props/interior/fridge.tscn" id="6_jlyxp"]
 [ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="7_a2iao"]
 
 [node name="bungalow" type="Node3D" unique_id=917158478]
@@ -46,7 +46,7 @@ light_energy = 0.9
 omni_range = 3.0
 
 [node name="LitWindow" type="OmniLight3D" parent="Lights" unique_id=1664716965 groups=["tod_interior"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 1.7, 1.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.05, 1.7, 1.7)
 light_color = Color(1, 0.7, 0.4, 1)
 light_energy = 0.8
 omni_range = 2.2

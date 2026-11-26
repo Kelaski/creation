@@ -403,6 +403,9 @@ for f in range(3):
                     Wr.box("RadFin", a, a + 0.03, y0 + 0.12, y0 + 0.78, 0.02, 0.14, "fixture")
                 Wr.tube("RadPipe", (a1 + 0.12, y0 + 0.25, 0.08), (a1 + 0.12, y0 + 0.015, 0.08), 0.02, "steel_dk", 5)
         # Ceiling lights (one dead, one come loose in some rooms); none over the collapsed hole.
+        # V2: one light per room over its live tubes; a room with a dead tube flickers, one with a
+        # tube come loose blinks; the ground floor's middle room casts shadows (out through the glass).
+        live, loose = [], False
         for j, z in enumerate((2.2, 5.0)):
             cx = (x0 + x1) / 2
             if f == 2 and k == 2:
@@ -413,6 +416,11 @@ for f in range(3):
             if f == 1 and _in_hole(cx, z):  # (Q1 grounding: two hung under the hole, on no ceiling)
                 continue
             tube_light((cx, ceil - 0.005, z), 1.4, "x", seed + j, dead=dead, hang=hang)
+            if not dead:
+                live.append((cx, ceil, z))
+                loose = loose or hang > 0
+        light_over("tube", live, "blink" if loose else ("flicker" if len(live) == 1 else "on"), rng=6.0,
+                   shadow=(f, k) == (0, 1))
         # Paper litter on the floor.
         for p in range(5):
             px, pz, yaw = rr.uniform(x0 + 0.5, x1 - 0.5), rr.uniform(0.8, 6.5), rr.uniform(0, 180)
@@ -461,9 +469,18 @@ for f in range(3):
     y0 = 4.0 * f
     ceil = y0 + 3.7 if f < 2 else 11.7
     rr = rnd(2000 + f)
+    live = []
     for x in (5.0, 9.5, 14.0, 17.5):
-        tube_light((x, ceil - 0.005, 8.5), 1.2, "x", 2000 + f * 10 + int(x), dead=rr.random() < 0.4)
+        dead = rr.random() < 0.4
+        tube_light((x, ceil - 0.005, 8.5), 1.2, "x", 2000 + f * 10 + int(x), dead=dead)
+        if not dead:
+            live.append((x, ceil, 8.5))
     tube_light((1.3, ceil - 0.005, 8.6), 1.2, "z", 2100 + f, dead=f == 1)
+    if f != 1:
+        live.append((1.3, ceil, 8.6))
+    # V2: the corridor lit in two halves over its live tubes.
+    light_over("tube", [p for p in live if p[0] < 10.0], "on" if f != 1 else "flicker", rng=6.0)
+    light_over("tube", [p for p in live if p[0] >= 10.0], "on", rng=6.0)
     Wn = WF("x", 9.7, -1)  # the corridor's north wall (lockers stand on the south side)
     Wn.box("NoticeBoard", 16.9, 18.4, y0 + 1.2, y0 + 2.1, 0.0, 0.025, "cork")
     for p in range(4):
@@ -502,6 +519,7 @@ for (W, a) in ((WF("x", 19.7, -1), 12.0), (WF("x", 10.0, 1), 16.6)):
         W.tube("Rim", rim[i], rim[(i + 1) % 12], 0.012, "hoop", 4)
     W.tube("Net", rim[7], (a + 0.05, 2.7, 1.2), 0.006, "net", 3)  # tied to the rim (Q1: 7 cm inside it)
     W.tube("Net", rim[11], (a - 0.03, 2.72, 1.15), 0.006, "net", 3)
+GYM_LIVE = []
 for z in (12.0, 14.5, 17.0):
     box("Beam", 9.3, 18.7, 7.62, 7.69, z - 0.12, z + 0.12, "steel_dk", collide=False)
     box("Beam", 9.3, 18.7, 7.31, 7.62, z - 0.025, z + 0.025, "steel_dk", collide=False)
@@ -511,6 +529,13 @@ for z in (12.0, 14.5, 17.0):
         tube("LampRod", (x, 7.24, z), (x, 6.4, z), 0.012, "steel_dk", 4)
         obox("LampCage", (x, 6.25, z), (0.22, 0.15, 0.22), "steel_dk")
         obox("LampBulb", (x, 6.2, z), (0.15, 0.08, 0.15), "bulb_dead" if dead else "tube")
+        if not dead:
+            GYM_LIVE.append((x, 6.2, z))
+# V2: the gym's caged lamps lit in two banks; desk lamps on two teachers' desks.
+light_over("tube", [p for p in GYM_LIVE if p[0] < 13.0], "on", drop=0.3, rng=9.0, energy=1.5)
+light_over("tube", [p for p in GYM_LIVE if p[0] >= 13.0], "flicker", drop=0.3, rng=9.0, energy=1.5)
+desk_lamp(furniture_xf("school", "TeacherDeskB0"), -0.35, -0.3)
+desk_lamp(furniture_xf("school", "TeacherDeskC1"), -0.35, -0.3, shade="sign_red", state="flicker")
 GNi = WF("x", 19.7, -1)
 for a0 in (9.6, 11.1, 12.6, 17.0):
     GNi.box("WallPad", a0, a0 + 1.4, 0.3, 2.0, 0.0, 0.06, "pad_blue")

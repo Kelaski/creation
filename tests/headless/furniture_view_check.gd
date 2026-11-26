@@ -6,6 +6,8 @@ extends Node
 ## longest clear ray (no collision in between: walls, boards and closed panels block it, open
 ## windows and doorways do not) is the furthest anyone sees it from. furniture_view_end must be
 ## at least that plus MARGIN. (Buildings left at 0, always drawn, are only listed.)
+## V2: glass panes are see-through but solid (collision whole): a ray that hits inside a pane
+## (assets/source/buildings/proud/<model>.json "openings", kind "glass") goes on past it.
 ##   tests/tools/run_headless.sh furniture_view_check
 
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
@@ -14,6 +16,11 @@ const EYE: float = 1.6
 const SKY: float = 30.0
 const MARGIN: float = 1.0
 const MASK_LOS: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID | Motor.L_DOOR
+const PROUD_DIR: String = "res://assets/source/buildings/proud/"
+## Past a pane: on through the wall this far along the ray (a 0.3 m wall at up to ~50 degrees).
+const PANE_STEP: float = 0.5
+
+var _panes: Array[Array] = []  ## [axis, plane, out, a0, a1, y0, y1, t] of every glass pane
 
 var _failed: int = 0
 
@@ -35,6 +42,12 @@ func _ready() -> void:
 	var border: ArenaBorder = arena.find_children("*", "ArenaBorder", true, false).front() as ArenaBorder
 	var radius: float = border.radius if border != null else 39.0
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	for f: String in DirAccess.get_files_at(PROUD_DIR):
+		if f.ends_with(".json"):
+			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PROUD_DIR + f)) as Dictionary
+			for o: Array in data.get("openings", []) as Array:
+				if o[0] == "glass":
+					_panes.append(o.slice(1))
 	var eyes: PackedVector3Array = PackedVector3Array()
 	var n: int = ceili(radius / GRID)
 	for i: int in range(-n, n + 1):
@@ -64,8 +77,7 @@ func _ready() -> void:
 					var d: float = e.distance_to(target)
 					if d <= far:
 						continue
-					var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e, target, MASK_LOS)
-					var hit: Dictionary = space.intersect_ray(q)
+					var hit: Dictionary = _ray_past_glass(space, e, target)
 					# Clear, or the first thing hit is the piece itself (its own collision box).
 					if hit.is_empty() or _owned(hit["collider"] as Node, p3):
 						far = d
@@ -78,6 +90,32 @@ func _ready() -> void:
 	_check(checked >= 2, "checked every building with a furniture draw distance (%d)" % checked)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
+
+
+## The first hit from e to target that is not a glass pane (empty: clear).
+func _ray_past_glass(space: PhysicsDirectSpaceState3D, e: Vector3, target: Vector3) -> Dictionary:
+	var from: Vector3 = e
+	var dir: Vector3 = (target - e).normalized()
+	for i: int in 6:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, target, MASK_LOS))
+		if hit.is_empty() or not _in_pane(hit["position"] as Vector3):
+			return hit
+		from = (hit["position"] as Vector3) + dir * PANE_STEP
+		if (target - from).dot(dir) <= 0.0:
+			return {}
+	return {}
+
+
+func _in_pane(p: Vector3) -> bool:
+	for g: Array in _panes:
+		var along: float = p.x if g[0] == "x" else p.z
+		var across: float = p.z if g[0] == "x" else p.x
+		var plane: float = float(g[1])
+		var lo: float = minf(plane, plane - float(g[2]) * float(g[7])) - 0.02
+		var hi: float = maxf(plane, plane - float(g[2]) * float(g[7])) + 0.02
+		if across >= lo and across <= hi and along >= float(g[3]) and along <= float(g[4]) and p.y >= float(g[5]) and p.y <= float(g[6]):
+			return true
+	return false
 
 
 func _box(n: Node3D) -> AABB:

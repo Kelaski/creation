@@ -14,6 +14,9 @@ const GROUP_INTERIOR: StringName = &"tod_interior"
 const GROUP_STREET: StringName = &"tod_street"
 const GROUP_NEON: StringName = &"tod_neon"
 const GROUPS: Array[StringName] = [GROUP_INTERIOR, GROUP_STREET, GROUP_NEON]
+## V2: a shop's fluorescents, in tod_interior and this too: never under SHOP_LEVEL (on by day).
+const GROUP_SHOP: StringName = &"tod_shop"
+const SHOP_LEVEL: float = 1.0
 ## Readable night: the ambient light's luminance (colour luminance x energy) is at least this
 ## in every preset, so a player standing in shadow still reads against a wall.
 const MIN_AMBIENT_LUMINANCE: float = 0.22

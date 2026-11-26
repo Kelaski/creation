@@ -80,6 +80,31 @@ def lathe(base, prof, mkey, sides=16, c=(0.0, 0.0), y_ofs=0.0, twist=0.0):
     return o
 
 
+def ring_lathe(base, loop, mkey, sides=32):
+    """A ring solid about the vertical: loop is a closed (radius, y) outline (all radii > 0), swept
+    round with no end caps (V2: the fountain's coping and tile lining, which a capped lathe would
+    have closed over the water)."""
+    name = _name(base)
+    bm = bmesh.new()
+    rings = []
+    for (r, y) in loop:
+        rings.append([bm.verts.new(g2b((r * math.cos(2 * math.pi * (i + 0.5) / sides), y, r * math.sin(2 * math.pi * (i + 0.5) / sides))))
+                      for i in range(sides)])
+    for k in range(len(rings)):
+        a, b = rings[k], rings[(k + 1) % len(rings)]
+        for i in range(sides):
+            j = (i + 1) % sides
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat(mkey))
+    o = bpy.data.objects.new(name, me)
+    S["coll"].objects.link(o)
+    return o
+
+
 def keep_collision(name):
     """Links the prop's collision objects from its current .blend (unchanged since Task 3 / Q1)."""
     path = ROOT + "assets/source/street/%s.blend" % name
@@ -352,9 +377,14 @@ def planter():
 def fountain():
     """A park fountain: a round stone basin with a moulded rim (one chunk broken out), green water
     with algae and coins, a fluted pedestal carrying a scalloped bowl, a column with a pine-cone
-    finial; water spills from the bowl and a jet rises from the top."""
-    lathe("Basin", [(3.0, 0.0), (3.0, 0.6), (2.95, 0.7), (2.75, 0.7), (2.7, 0.62), (2.7, 0.3)], "city_concrete", 32)
-    lathe("Plinth", [(3.08, 0.0), (3.08, 0.12), (3.0, 0.16)], "stone_dk", 32)
+    finial; water spills from the bowl and a jet rises from the top.
+    (V2: no longer concrete -- a brick basin wall under a dressed-stone coping, the inside lined in
+    teal tile, carved stone pedestal and bowl, a verdigris-painted metal finial, glossy water.)"""
+    lathe("Basin", [(3.0, 0.0), (3.0, 0.58), (2.7, 0.58), (2.7, 0.3)], "city_brick", 32)
+    ring_lathe("Coping", [(3.06, 0.555), (3.06, 0.64), (2.95, 0.7), (2.75, 0.7), (2.665, 0.64), (2.665, 0.555)], "city_stone", 32)
+    ring_lathe("Lining", [(2.685, 0.3), (2.685, 0.545), (2.7, 0.545), (2.7, 0.3)], "city_tile_teal", 32)
+    lathe("Lining", [(2.685, 0.3), (2.685, 0.315)], "city_tile_teal", 32)  # the tiled floor under the water
+    lathe("Plinth", [(3.08, 0.0), (3.08, 0.12), (3.0, 0.16)], "city_stone", 32)
     ob("RimChip", (2.85, 0.696, 0.4), (0.1, 0.012, 0.12), "stone_dk", yaw=-8)
     blob("Rubble", (2.6, 0.5, 0.2), 0.07, "stone", 21, squash=0.6)  # the chip's piece, fallen in the water
     for i in range(16):
@@ -362,7 +392,7 @@ def fountain():
         if abs(a - math.atan2(0.4, 2.85)) < 0.2:
             continue  # the joint there broke away with the chip
         ob("RimJoint", (2.86 * math.cos(a), 0.701, 2.86 * math.sin(a)), (0.008, 0.003, 0.13), "stone_dk", yaw=-math.degrees(a))
-    lathe("Water", [(2.71, 0.48), (2.71, 0.5)], "water_dk", 32)
+    lathe("Water", [(2.68, 0.48), (2.68, 0.5)], "city_water", 32)
     for k in range(6):
         a = k * 1.1
         blob("Moss", (2.69 * math.cos(a), 0.5, 2.69 * math.sin(a)), 0.12, "algae", 30 + k, squash=0.25)
@@ -371,17 +401,17 @@ def fountain():
         a, d = rnd.uniform(0, 6.28), rnd.uniform(0.8, 2.3)
         ob("Coin", (d * math.cos(a), 0.503, d * math.sin(a)), (0.012, 0.002, 0.012), "coin_c" if k % 2 else "brass", yaw=a * 50)
     # pedestal, bowl, column, finial
-    lathe("Pedestal", [(0.62, 0.3), (0.62, 0.55), (0.48, 0.62), (0.42, 1.2), (0.52, 1.3), (0.52, 1.42)], "stone", 16)
+    lathe("Pedestal", [(0.62, 0.3), (0.62, 0.55), (0.48, 0.62), (0.42, 1.2), (0.52, 1.3), (0.52, 1.42)], "city_stone", 16)
     for i in range(12):
         a = 2 * math.pi * (i + 0.5) / 12
         ob("Flute", (0.44 * math.cos(a), 0.9, 0.44 * math.sin(a)), (0.014, 0.25, 0.014), "stone_dk", yaw=-math.degrees(a))
-    lathe("Bowl", [(0.3, 1.38), (0.75, 1.48), (1.05, 1.62), (1.1, 1.7), (1.02, 1.7), (0.6, 1.58)], "stone", 24)
+    lathe("Bowl", [(0.3, 1.38), (0.75, 1.48), (1.05, 1.62), (1.1, 1.7), (1.02, 1.7), (0.6, 1.58)], "city_stone", 24)
     for i in range(12):
         a = 2 * math.pi * i / 12
         ball("Scallop", (1.07 * math.cos(a), 1.66, 1.07 * math.sin(a)), 0.07, "stone", 2, 8)
-    lathe("Water", [(1.0, 1.64), (1.0, 1.66)], "water_dk", 24)
-    lathe("Column", [(0.22, 1.58), (0.16, 1.7), (0.14, 2.1), (0.2, 2.18), (0.2, 2.24)], "stone", 12)
-    lathe("Finial", [(0.14, 2.24), (0.13, 2.3), (0.09, 2.38), (0.0, 2.42)], "stone", 12)
+    lathe("Water", [(1.0, 1.64), (1.0, 1.66)], "city_water", 24)
+    lathe("Column", [(0.22, 1.58), (0.16, 1.7), (0.14, 2.1), (0.2, 2.18), (0.2, 2.24)], "city_stone", 12)
+    lathe("Finial", [(0.14, 2.24), (0.13, 2.3), (0.09, 2.38), (0.0, 2.42)], "city_metal_paint", 12)
     lathe("Jet", [(0.05, 2.36), (0.03, 2.5)], "water_sheen", 8)
     # spill sheets off the bowl rim at four lips, splashing into the basin
     for i in range(4):

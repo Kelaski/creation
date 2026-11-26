@@ -6,7 +6,11 @@ extends Node
 ## when a ray from the eye to the marker at 0.9 m or 1.6 m is clear of Combat.MASK_WALLS. Each line
 ## is written as "marker|x,y,z" (eye snapped to the grid) to OUT, so two runs (before and after a
 ## collision change) can be diffed: a line only in the second run is a new long sightline.
-##   godot --headless --path . res://tests/tools/sightline_probe.tscn -- out=<file>
+## V2 (glass and holes): the rays test collision only, so a glass pane (see-through, collision
+## whole) is opaque and a damage hole (open in collision too) is open, as players meet them. An eye
+## counts only where a player's standing capsule fits (STAND_RADIUS, free of MASK_WALLS): a grid point
+## on a wall's face plane, where a ray down grazes an edge of the wall's top, is no place to stand.
+##   godot --headless --path . res://tests/tools/sightline_probe.tscn -- out=<file> [stand=1]
 
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const GRID: float = 1.0
@@ -16,13 +20,21 @@ const LONG: float = 20.0
 const STAND_NORMAL: float = 0.7
 const HEADROOM: float = 1.8
 const LAYERS: int = 8
+## The player's capsule (MoveTuning.radius 0.38, a hair under it), the stand test's shape.
+const STAND_RADIUS: float = 0.36
+## The capsule's foot this far over the surface: its bottom sphere then clears a STAND_NORMAL slope
+## (0.36 / 0.7 = 0.51 m from the sphere's centre down to the point stood on).
+const STAND_LIFT: float = 0.16
 
 
 func _ready() -> void:
 	var out_path: String = "user://sightlines.txt"
+	var stand: bool = false
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out_path = a.substr(4)
+		elif a == "stand=1":
+			stand = true
 	var arena: Node3D = (load(SMALL_ARENA) as PackedScene).instantiate() as Node3D
 	add_child(arena)
 	await get_tree().physics_frame
@@ -35,6 +47,12 @@ func _ready() -> void:
 		for m: Node in arena.get_node(NodePath(g)).get_children():
 			targets.append([m.name, (m as Node3D).global_position])
 	var eyes: PackedVector3Array = PackedVector3Array()
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
+	cap.radius = STAND_RADIUS
+	cap.height = HEADROOM - STAND_LIFT
+	var fit: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	fit.shape = cap
+	fit.collision_mask = Combat.MASK_WALLS
 	var n: int = ceili(radius / GRID)
 	for i: int in range(-n, n + 1):
 		for k: int in range(-n, n + 1):
@@ -49,7 +67,8 @@ func _ready() -> void:
 				var at: Vector3 = hit["position"] as Vector3
 				if (hit["normal"] as Vector3).y >= STAND_NORMAL:
 					var up: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.05, 0), at + Vector3(0, HEADROOM, 0), Combat.MASK_WALLS))
-					if up.is_empty():
+					fit.transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, STAND_LIFT + cap.height * 0.5, 0.0))
+					if up.is_empty() and (not stand or space.intersect_shape(fit, 1).is_empty()):
 						eyes.append(at + Vector3(0.0, EYE, 0.0))
 				top = at.y - 0.1
 				if top < 0.0:

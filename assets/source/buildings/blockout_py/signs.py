@@ -281,9 +281,11 @@ def wall():
     # Raised frame round the recessed field (the face).
     t = 0.14
     for (x0, x1, y0, y1) in ((-W, W, H - t, H), (-W, W, -H, -H + t), (-W, -W + t, -H + t, H - t), (W - t, W - 0.5, -H + t, H - t)):
-        box("Frame", x0, x1, y0, y1, -D - 0.07, -D, "stone", collide=False)
+        # (V2: in the panel's own flat stone, lit face-on like the field, the border never read --
+        # the bottom one least, whose underside the ground cull had taken too: a darker stone.)
+        box("Frame", x0, x1, y0, y1, -D - 0.07, -D, "stone_dk", collide=False)
     # The top-right corner chipped off: the frame stops short there, a chunk lies on the corbel.
-    box("Frame", W - t, W, -H + t, H - 0.45, -D - 0.07, -D, "stone", collide=False)
+    box("Frame", W - t, W, -H + t, H - 0.45, -D - 0.07, -D, "stone_dk", collide=False)
     obox("Chip", (W - 0.1, H - 0.18, -D - 0.04), (0.1, 0.16, 0.05), "stone_dk", roll=25.0)
     # Cornice: two stepped courses wider than the panel, dentils under the lower one.
     box("Cornice", -W - 0.12, W + 0.12, H, H + 0.1, -D - 0.12, 0.0, "stone", collide=False)
@@ -501,10 +503,15 @@ STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, 
           "blade": blade, "awning": awning, "roof_letters": roof_letters}
 
 
+# Carriers whose origin is a wall or awning edge, not the ground: everything under it hangs in the
+# air, so the ground-face cull must not run (V2: it took the wall panel's bottom border).
+OFF_GROUND = ("wall", "blade", "awning")
+
+
 def build(style):
     start((0.0, 0.0, 0.0))
     STYLES[style]()
-    finish(style, "signs/")
+    finish(style, "signs/", ground=style not in OFF_GROUND)
 
 
 def build_all():

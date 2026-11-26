@@ -23,6 +23,12 @@ const CLOUD_NOISE: Texture2D = preload("res://world/time_of_day/cloud_noise.tres
 const BASE_ENERGY_META: StringName = &"tod_base_energy"
 ## Levels under this switch the light off (hidden).
 const OFF_LEVEL: float = 0.01
+## V2: the lit windows' warm glass (detail.py window_boarded, lit): its glow follows the
+## tod_interior level, LIT_GLASS_GLOW x the level (dark by day).
+## (Loaded, not a preloaded constant: a constant's resource read back as a copy, and the windows
+## share the cached one.)
+const LIT_GLASS_PATH: String = "res://assets/materials/city/glass_lit.tres"
+const LIT_GLASS_GLOW: float = 0.5
 
 ## The preset applied at _ready (and by use_preset once in the tree).
 @export var preset: TimeOfDay = PRESETS[DEFAULT_PRESET]
@@ -154,10 +160,20 @@ func apply_light_levels(p: TimeOfDay) -> void:
 		var lv: float = p.level(group)
 		for n: Node in get_tree().get_nodes_in_group(group):
 			if n is Light3D and arena.is_ancestor_of(n):
-				set_light_level(n as Light3D, lv)
+				set_light_level(n as Light3D, light_level(n, lv))
+	# The material is shared by every lit window (render-only, so a shared resource is fine).
+	var glass: StandardMaterial3D = load(LIT_GLASS_PATH) as StandardMaterial3D
+	glass.emission_energy_multiplier = LIT_GLASS_GLOW * p.level(TimeOfDay.GROUP_INTERIOR)
 
 
-## One light at `level` x its own energy; hidden below OFF_LEVEL.
+## A light's level from its group's: a shop's fluorescents (tod_shop) never under SHOP_LEVEL.
+static func light_level(n: Node, group_level: float) -> float:
+	if n.is_in_group(TimeOfDay.GROUP_SHOP):
+		return maxf(group_level, TimeOfDay.SHOP_LEVEL)
+	return group_level
+
+
+## One light at `level` x its own energy; hidden below OFF_LEVEL (a BlinkLight held dark).
 static func set_light_level(l: Light3D, level: float) -> void:
 	if not l.has_meta(BASE_ENERGY_META):
 		var own: float = l.light_energy
@@ -169,4 +185,9 @@ static func set_light_level(l: Light3D, level: float) -> void:
 		(l as FlickerLight).set_steady_energy(e)
 	else:
 		l.light_energy = e
-	l.visible = level >= OFF_LEVEL
+	if l is BlinkLight:
+		(l as BlinkLight).lit = level >= OFF_LEVEL
+		if not (l as BlinkLight).lit:
+			l.visible = false
+	else:
+		l.visible = level >= OFF_LEVEL

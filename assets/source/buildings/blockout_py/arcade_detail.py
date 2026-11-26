@@ -113,13 +113,13 @@ def glass_door(hinge, yaw, w, h, frame="chrome"):
     for (u0, u1, v0, v1) in ((0.0, 0.07, 0.0, h), (w - 0.07, w, 0.0, h), (0.07, w - 0.07, h - 0.08, h),
                              (0.07, w - 0.07, 0.0, 0.22), (0.07, w - 0.07, 0.98, 1.05)):
         obox("DoorFrame", P((u0 + u1) / 2, (v0 + v1) / 2), ((u1 - u0) / 2, (v1 - v0) / 2, 0.02), frame, yaw=yaw)
-    obox("DoorPane", P(w / 2, 1.5), (w / 2 - 0.07, h / 2 - 0.25, 0.005), "glass", yaw=yaw)
+    obox("DoorPane", P(w / 2, 1.5), (w / 2 - 0.07, h / 2 - 0.25, 0.005), "city_glass", yaw=yaw)
 
 
 with clutter("GlassDoor", col=("hull", ("DoorFrame",)), separate=False):  # solid (Q1 solid_look)
     glass_door((27.03, 0.02, -1.02), 70.0, 0.94, 2.5)
 obox("DoorFallen", (28.5, 0.05, 0.1), (0.47, 0.02, 1.2), "chrome", yaw=8)
-obox("DoorFallenPane", (28.5, 0.073, 0.1), (0.38, 0.004, 0.95), "glass", yaw=8)
+obox("DoorFallenPane", (28.5, 0.073, 0.1), (0.38, 0.004, 0.95), "city_glass", yaw=8)
 # Marquee canopy over the door: a black box ringed with bulbs (a few dead), a sign fascia.
 WS.box("Marquee", 26.4, 29.6, 2.95, 3.2, 0.0, 1.1, "black")
 WS.box("MarqueeFascia", 26.4, 29.6, 3.2, 3.7, 0.95, 1.1, "purple")
@@ -376,6 +376,8 @@ for (x, z) in ((23.5, 1.0), (23.5, 6.0), (23.5, 11.0), (28.0, 11.5), (32.5, 1.0)
     box("CanLens", x - 0.08, x + 0.08, 3.615, 3.62, z - 0.08, z + 0.08, "tube" if (x + z) % 2 < 1 else "bulb_dead", collide=False)
 for (x, z) in ((24.0, 2.5), (24.0, 9.5), (32.0, 2.5), (32.0, 9.5)):
     tube_light((x, ROOF_Y - 0.305, z), 1.2, "z", int(x * z), dead=(x, z) == (32.0, 9.5))
+    if (x, z) != (32.0, 9.5):  # V2: the hall's live tubes, on by day (a shop's)
+        fixture_light("tube", (x, ROOF_Y - 0.55, z), "flicker" if (x, z) == (24.0, 9.5) else "on", shop=True, rng=7.0)
 tube("BallChain", (27.0, ROOF_Y - 0.3, 9.2), (27.0, 6.95, 9.2), 0.008, "steel", 4)
 ball("MirrorBall", (27.0, 6.65, 9.2), 0.3, "chrome", rings=6, sides=12)
 # Litter: cups, tickets, popcorn.
