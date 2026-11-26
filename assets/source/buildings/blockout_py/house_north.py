@@ -43,7 +43,11 @@ box("WallRail", 1.3, 6.3, 4.0, 5.0, 27.6, 27.7, "inner")
 wall_z("WallPart", 3.2, 3.5, 24.0 + T, 26.6, 0.0, 3.7, mkey="inner")
 wall_z("WallPart", 3.2, 3.5, 24.0 + T, 26.6, 4.0, EAVE, mkey="inner")
 # Porch on the west (street) side: a roof on two posts.
-box("RoofPorch", -1.2, 0.0, 2.6, 2.8, 24.5, 29.5, "roof")
+# (Q3 fix round 2: the porch roof has broken over the screen door and sags into a V, its south
+# half 2.8 m at the post down to 2.45 m at the break, the north half stepped 5 cm up from there.)
+PORCH_SAG = ((24.5, 2.8, 27.0, 2.45), (27.0, 2.5, 29.5, 2.8))
+for (za, ya, zb, yb) in PORCH_SAG:
+    hull("RoofPorch", [(x, y, z) for x in (-1.2, 0.0) for (z, yt) in ((za, ya), (zb, yb)) for y in (yt, yt - 0.2)], "roof")
 box("WallPost", -1.1, -0.9, 0.0, 2.6, 24.6, 24.8, "wall3")
 box("WallPost", -1.1, -0.9, 0.0, 2.6, 29.2, 29.4, "wall3")
 # ---------------- Collapsed garage north of the house (x 0..8, z 30..34) ----------------
