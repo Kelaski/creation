@@ -1,0 +1,28 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://b0vam44mhx51e"]
+
+[ext_resource type="Shader" uid="uid://bmpxnhpkh3ntk" path="res://assets/materials/city/arena_ground.gdshader" id="1_shd"]
+[ext_resource type="CompressedTexture2DArray" uid="uid://cxj0pdx770r1y" path="res://assets/textures/city/ground_layers.png" id="2_lay"]
+[ext_resource type="Texture2D" uid="uid://cl5fycsp1ad6v" path="res://maps/ground/arena_large_01_wear.png" id="3_wear"]
+
+[resource]
+resource_name = "arena_ground_large"
+render_priority = 0
+shader = ExtResource("1_shd")
+shader_parameter/ground_layers = ExtResource("2_lay")
+shader_parameter/lawn_layers = 3.0
+shader_parameter/worn_layer = 3.0
+shader_parameter/earth_layer = 4.0
+shader_parameter/tex_tile = 4.0
+shader_parameter/lawn_cell = 6.0
+shader_parameter/lawn_seam = 2.0
+shader_parameter/wear_mask = ExtResource("3_wear")
+shader_parameter/wear_rect = Vector4(-76.05, -76.05, 152.1, 152.1)
+shader_parameter/wear_strength = 1.0
+shader_parameter/worn_at = 0.22
+shader_parameter/earth_at = 0.55
+shader_parameter/edge_noise = 0.32
+shader_parameter/dry_tint = Color(0.72, 0.68, 0.38, 1)
+shader_parameter/tone_scale = 23.0
+shader_parameter/tone_strength = 0.22
+shader_parameter/roughness = 1.0
+shader_parameter/specular = 0.12

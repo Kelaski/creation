@@ -1000,6 +1000,86 @@ def paint_dirt_walls():
     print("dirt_walls", len(layers))
 
 
+# --- GPF: the arena ground (patchy grass) -------------------------------------------------------
+def lawn_lush(seed=461):
+    """Ground variant 1, 4 m tile: thicker lawn -- deeper greens in painted clumps, clover drifts,
+    a scatter of daisies and buttercups."""
+    rng = np.random.default_rng(seed)
+    clump = posterize(0.5 + 0.5 * fbm(rng, 8, 3), 3, 0.35)
+    img = mix(col((0.22, 0.42, 0.17)), col((0.38, 0.62, 0.24)), clump)
+    blades = smooth(0.3, 0.7, fbm(rng, 72, 2, sy=3.0))
+    img = img * (0.88 + 0.24 * blades)[..., None]
+    clov = smooth(0.4, 0.58, fbm(rng, 20, 2)) * smooth(-0.1, 0.4, fbm(rng, 3, 2))
+    img = mix(img, col((0.17, 0.33, 0.14)), clov * 0.7)
+    fl = np.zeros((N, N))
+    fy = np.zeros((N, N))
+    for k in range(260):
+        x, y = rng.uniform(0, N), rng.uniform(0, N)
+        stamp(fl if k % 3 else fy, x, y, rng.uniform(1.6, 2.6), 1.0, 0.8)
+    img = mix(img, col((0.95, 0.94, 0.86)), fl * 0.9)
+    img = mix(img, col((0.98, 0.84, 0.22)), fy * 0.9)
+    return blur(img, 0.7)
+
+
+def lawn_dry(seed=467):
+    """Ground variant 2, 4 m tile: sun-scorched lawn -- yellowed straw patches over tired green,
+    seed heads, a few dandelion rosettes."""
+    rng = np.random.default_rng(seed)
+    clump = posterize(0.5 + 0.5 * fbm(rng, 10, 3), 3, 0.35)
+    img = mix(col((0.32, 0.46, 0.2)), col((0.5, 0.64, 0.3)), clump)
+    straw = smooth(0.05, 0.45, fbm(rng, 4, 3))
+    img = mix(img, col((0.66, 0.62, 0.34)), straw * 0.7)
+    blades = smooth(0.3, 0.7, fbm(rng, 64, 2, sy=3.0))
+    img = img * (0.9 + 0.2 * blades)[..., None]
+    ros = np.zeros((N, N))
+    for k in range(40):
+        stamp(ros, rng.uniform(0, N), rng.uniform(0, N), rng.uniform(5, 9), 1.0, 2.0)
+    img = mix(img, col((0.24, 0.4, 0.16)), ros * 0.8)
+    return blur(img, 0.8)
+
+
+def lawn_worn(seed=479):
+    """Ground variant 3, 4 m tile: trampled grass -- thin, flattened, yellow-green, earth showing
+    through in scuffed bald spots and along trodden lines."""
+    rng = np.random.default_rng(seed)
+    clump = posterize(0.5 + 0.5 * fbm(rng, 9, 3), 3, 0.4)
+    img = mix(col((0.38, 0.47, 0.22)), col((0.55, 0.6, 0.32)), clump)
+    earth = mix(col((0.42, 0.34, 0.24)), col((0.52, 0.44, 0.32)), 0.5 + 0.5 * fbm(rng, 6, 3))
+    bald = smooth(0.0, 0.25, fbm(rng, 6, 4)) * 0.85
+    scuff = smooth(0.35, 0.6, fbm(rng, 18, 2, sy=0.4)) * 0.5
+    img = mix(img, earth, np.clip(posterize(np.clip(bald + scuff, 0, 1), 4, 0.5), 0, 1))
+    blades = smooth(0.3, 0.7, fbm(rng, 48, 2, sy=2.0))
+    img = img * (0.9 + 0.16 * blades)[..., None]
+    return blur(img, 0.8)
+
+
+def earth_trodden(seed=487):
+    """Ground variant 4, 4 m tile: bare trodden earth -- packed brown in painted steps, worn
+    smooth and lighter, grit and small stones, damp dark dips, odd tufts hanging on."""
+    rng = np.random.default_rng(seed)
+    v = posterize(0.5 + 0.5 * fbm(rng, 5, 4), 5, 0.4)
+    img = mix(col((0.42, 0.34, 0.25)), col((0.58, 0.49, 0.37)), v)
+    m, lit, tone = pebbles(rng, 48, 0.3)
+    m = m * smooth(0.0, 0.5, fbm(rng, 4, 2))
+    stones = col((0.6, 0.56, 0.5)) * (1 + tone[..., None] * 0.15) * (0.85 + 0.3 * lit[..., None])
+    img = mix(img, stones, m * 0.6)
+    img = img * (1 - smooth(0.25, 0.6, fbm(rng, 3, 3))[..., None] * 0.22)
+    tuft = smooth(0.58, 0.78, fbm(rng, 36, 2)) * smooth(0.2, 0.6, fbm(rng, 4, 2))
+    img = mix(img, col((0.42, 0.52, 0.24)), tuft * 0.8)
+    return blur(img, 0.7)
+
+
+GROUND_LAYERS = (grass, lawn_lush, lawn_dry, lawn_worn, earth_trodden)
+
+
+def paint_ground():
+    """The arena ground's five layers stacked top to bottom (1024 x 5120 RGB; imported as a
+    Texture2DArray, ground_layers.png.import): three lawns, trampled grass, bare trodden earth."""
+    layers = [fn() for fn in GROUND_LAYERS]
+    write_png(OUT + "ground_layers.png", np.concatenate(layers, 0))
+    print("ground_layers", len(layers))
+
+
 def paint_all(names=None):
     import os
     os.makedirs(OUT, exist_ok=True)
@@ -1013,3 +1093,5 @@ def paint_all(names=None):
         print(name, img.shape)
     if not names or "dirt_walls" in names:
         paint_dirt_walls()
+    if not names or "ground_layers" in names:
+        paint_ground()

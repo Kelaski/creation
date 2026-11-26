@@ -18,6 +18,7 @@ const ARENAS: Array[Array] = [
 	["medium", "res://maps/arena_medium_01.tscn"],
 	["large", "res://maps/arena_large_01.tscn"],
 ]
+const GROUND_SHADER: String = "res://assets/materials/city/arena_ground.gdshader"
 ## Lights the time of day must not drive (besides the TimeOfDay node's own sun or moon), by path
 ## under the arena: the lot wreck's two hazard blinkers (BlinkLight, flashing day and night). The
 ## list is exact (V2 fix round 1: a script rule let any ungrouped BlinkLight through, so a
@@ -248,6 +249,27 @@ func _check_buildings(arena: Node3D) -> void:
 	tod.use_preset(ArenaTimeOfDay.DEFAULT_PRESET)
 
 
+## GPF: the arena ground. The Floor wears the patchy-grass ShaderMaterial (arena_ground.gdshader)
+## with this arena's baked wear mask covering the whole floor; the park lawn and the outer ground
+## past the border wear the same material (one continuous ground); no dirt or grey grid left.
+func _check_floor(size: String, arena: Node3D) -> void:
+	var floor_cyl: CSGCylinder3D = arena.get_node_or_null(^"Floor") as CSGCylinder3D
+	var m: ShaderMaterial = floor_cyl.material as ShaderMaterial if floor_cyl != null else null
+	_check(m != null and m.shader != null and m.shader.resource_path == GROUND_SHADER, "%s: the floor is the patchy-grass ground (%s)" % [size, m.shader.resource_path if m != null and m.shader != null else "none"])
+	if m == null:
+		return
+	var mask: Texture2D = m.get_shader_parameter(&"wear_mask") as Texture2D
+	var rect: Vector4 = m.get_shader_parameter(&"wear_rect") as Vector4
+	var r: float = floor_cyl.radius
+	_check(mask != null and rect.x <= -r and rect.y <= -r and rect.x + rect.z >= r and rect.y + rect.w >= r, "%s: the floor's wear mask covers it (rect %s, radius %.0f)" % [size, rect, r])
+	_check(mask != null and absf(rect.z / float(mask.get_width()) - 0.15) < 0.002, "%s: the wear rect matches its baked mask (tests/tools/ground_wear_bake: %.3f m a pixel)" % [size, rect.z / float(maxi(mask.get_width(), 1)) if mask != null else 0.0])
+	var lawn: CSGBox3D = arena.get_node_or_null(^"Park/Lawn") as CSGBox3D
+	_check(lawn != null and lawn.material == m, "%s: the park lawn is the same ground" % size)
+	var outer: MeshInstance3D = arena.get_node_or_null(^"Streets/Generated/OuterGround") as MeshInstance3D
+	var om: Material = outer.mesh.surface_get_material(0) if outer != null and outer.mesh != null else null
+	_check(outer != null and (om == m or outer.material_override == m), "%s: the outer ground past the border is the same ground" % size)
+
+
 ## The horizon ground: under the TimeOfDay node, out to the horizon, casting no shadow, with no
 ## collision anywhere along it (rays down from above, past the outer ground, hit nothing).
 func _check_ground(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
@@ -259,10 +281,11 @@ func _check_ground(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
 	_check(aabb.size.x > 5000.0, "%s: the ground reaches the horizon (%.0f m across)" % [size, aabb.size.x])
 	_check(g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: the horizon ground casts no shadow" % size)
 	_check(g.find_children("*", "CollisionObject3D", true, false).is_empty(), "%s: the horizon ground has no collision body" % size)
-	# V3 final fix: the earth band at the apron's edge only where the arena floor is earth (small).
+	# GPF: every arena's floor is the patchy-grass ground now, so the horizon apron runs on from it
+	# as lawn (its earth band, for an earth floor, is off everywhere).
 	var gm: ShaderMaterial = g.material_override as ShaderMaterial
-	var want_earth: float = 1.0 if size == "small" else 0.0
-	_check(gm != null and is_equal_approx(float(gm.get_shader_parameter(&"earth_edge")), want_earth), "%s: horizon earth band %s" % [size, "on (earth floor)" if want_earth > 0.0 else "off (straight to lawn)"])
+	_check(gm != null and is_equal_approx(float(gm.get_shader_parameter(&"earth_edge")), 0.0), "%s: horizon earth band off (the floor is grass: straight to lawn)" % size)
+	_check_floor(size, arena)
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var hits: int = 0
 	for i: int in 16:

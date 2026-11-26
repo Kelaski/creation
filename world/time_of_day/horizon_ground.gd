@@ -42,8 +42,10 @@ func _ready() -> void:
 
 
 ## True when the arena's Floor (whose material CityStreets also lays on the outer ground) is packed
-## earth (dirt.png, the small arena): the apron then starts with an earth band that continues it.
-## A greybox floor (medium, large) blends straight to the lawn.
+## earth (dirt.png): the apron then starts with an earth band that continues it. Any other floor
+## blends straight to the lawn -- since GPF every arena's floor is the patchy-grass ground
+## (arena_ground.gdshader, whose first lawn is grass.png's own recipe), so the apron's lawn runs on
+## from the outer ground.
 func _earth_floor() -> bool:
 	var arena: Node = get_parent().get_parent() if get_parent() != null else null
 	var floor_csg: CSGShape3D = arena.get_node_or_null(^"Floor") as CSGShape3D if arena != null else null
