@@ -85,6 +85,10 @@ func _ready() -> void:
 		get_tree().quit(1))
 	_arena = (load(ARENA) as PackedScene).instantiate() as Node3D
 	add_child(_arena)
+	# Night: every tod_* light on (day hides street lamps and windows), so every light is checked.
+	var tod := _arena.get_node_or_null(^"TimeOfDay") as ArenaTimeOfDay
+	if tod != null:
+		tod.use_preset("night")
 	for i: int in 4:
 		await get_tree().process_frame
 		await get_tree().physics_frame
@@ -130,7 +134,12 @@ func _ready() -> void:
 
 ## Every visible mesh (MeshInstance3D, root CSG shape) under root, split into pieces.
 func _collect(root: Node) -> void:
+	# The horizon ground (ArenaTimeOfDay) is scenery out to the horizon, under the outer ground's
+	# edge, with nothing on it: not a prop.
+	var tod: Node = root.get_node_or_null(^"TimeOfDay")
 	for n: Node in root.find_children("*", "", true, false):
+		if tod != null and tod.is_ancestor_of(n):
+			continue
 		if n is MeshInstance3D:
 			var mi: MeshInstance3D = n as MeshInstance3D
 			if mi.mesh != null and mi.is_visible_in_tree():

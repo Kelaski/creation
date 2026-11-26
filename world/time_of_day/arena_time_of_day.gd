@@ -1,0 +1,147 @@
+class_name ArenaTimeOfDay
+extends Node3D
+## The arena's sky and light (one per arena, instanced as "TimeOfDay"): owns the WorldEnvironment,
+## the sun-or-moon DirectionalLight3D and the horizon ground, and applies a TimeOfDay preset to
+## them and to the arena's tod_* light groups (each light's own energy x the preset's level; a
+## zero level hides the light, so it costs nothing).
+##
+## NetTestMap picks the preset by name (use_preset) from the lobby's settings before the arena
+## enters the tree; _ready applies it. Render-only and local to each peer: never in rollback state.
+
+## The presets by name, in TimeOfDay.NAMES order (time_of_day_check keeps the two equal).
+const PRESETS: Dictionary[String, TimeOfDay] = {
+	"day": preload("res://world/time_of_day/presets/day.tres"),
+	"golden_hour": preload("res://world/time_of_day/presets/golden_hour.tres"),
+	"overcast": preload("res://world/time_of_day/presets/overcast.tres"),
+	"dusk": preload("res://world/time_of_day/presets/dusk.tres"),
+	"night": preload("res://world/time_of_day/presets/night.tres"),
+}
+const DEFAULT_PRESET: String = "day"
+const SKY_SHADER: Shader = preload("res://world/time_of_day/painted_sky.gdshader")
+const CLOUD_NOISE: Texture2D = preload("res://world/time_of_day/cloud_noise.tres")
+## Where a light's own (scene) energy is kept, so levels never compound.
+const BASE_ENERGY_META: StringName = &"tod_base_energy"
+## Levels under this switch the light off (hidden).
+const OFF_LEVEL: float = 0.01
+
+## The preset applied at _ready (and by use_preset once in the tree).
+@export var preset: TimeOfDay = PRESETS[DEFAULT_PRESET]
+## Shadows reach this far from the camera (m): the playable arena, no further.
+@export var shadow_distance: float = 80.0
+@export var sky_radiance_size: Sky.RadianceSize = Sky.RADIANCE_SIZE_128
+
+@onready var _world_env: WorldEnvironment = $WorldEnvironment
+@onready var _sun: DirectionalLight3D = $Sun
+
+var _sky_mat: ShaderMaterial
+
+
+## The name of the preset applied (or about to be), "" for an unnamed one.
+var preset_name: String:
+	get:
+		return preset.id if preset != null else ""
+
+
+## Picks a preset by name (an unknown one: DEFAULT_PRESET, with a warning). Applied now when in
+## the tree, else at _ready.
+func use_preset(preset_id: String) -> void:
+	if not PRESETS.has(preset_id):
+		push_warning("ArenaTimeOfDay: no preset called '%s' (one of %s); using %s" % [preset_id, TimeOfDay.NAMES, DEFAULT_PRESET])
+		preset_id = DEFAULT_PRESET
+	preset = PRESETS[preset_id]
+	if is_node_ready():
+		apply(preset)
+
+
+func _ready() -> void:
+	_build_environment()
+	apply(preset)
+
+
+func _build_environment() -> void:
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = SKY_SHADER
+	_sky_mat.set_shader_parameter(&"cloud_noise", CLOUD_NOISE)
+	var sky: Sky = Sky.new()
+	sky.sky_material = _sky_mat
+	sky.radiance_size = sky_radiance_size
+	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	var env: Environment = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 1.0
+	env.fog_sky_affect = 0.0
+	env.fog_aerial_perspective = 0.0
+	env.glow_enabled = true
+	env.glow_hdr_threshold = 1.0
+	env.glow_bloom = 0.0
+	_world_env.environment = env
+	_sun.shadow_enabled = true
+	# Two cascades, not four: a low (dusk) sun's four splits tripled the street view's draw calls.
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = shadow_distance
+	_sun.shadow_normal_bias = 1.5
+	_sun.shadow_blur = 1.5
+
+
+## Applies p to the sky, sun or moon, ambient, fog, glow and the arena's tod_* lights.
+func apply(p: TimeOfDay) -> void:
+	if p == null:
+		return
+	preset = p
+	if not is_node_ready():
+		return
+	for key: String in ["sky_top", "sky_horizon", "sky_ground", "sky_curve", "cloud_cover", "cloud_light",
+			"cloud_shade", "stars", "disk_color", "disk_size", "disk_glow", "is_moon", "skyline_color",
+			"skyline_windows"]:
+		var v: Variant = p.get(key)
+		_sky_mat.set_shader_parameter(StringName(key), v)
+	var env: Environment = _world_env.environment
+	env.ambient_light_color = p.ambient_color
+	env.ambient_light_energy = p.ambient_energy
+	env.fog_light_color = p.fog_color
+	env.fog_depth_begin = p.fog_begin
+	env.fog_depth_end = p.fog_end
+	env.fog_depth_curve = p.fog_curve
+	env.glow_intensity = p.glow_intensity
+	env.tonemap_exposure = p.exposure
+	var dir: Vector3 = p.light_direction()
+	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD
+	_sun.global_basis = Basis.looking_at(dir, up)
+	_sun.light_color = p.light_color
+	_sun.light_energy = p.light_energy
+	_sun.shadow_opacity = p.shadow_opacity
+	apply_light_levels(p)
+
+
+## Scales every tod_* light under the arena (this node's parent) by p's level for its group.
+func apply_light_levels(p: TimeOfDay) -> void:
+	var arena: Node = get_parent()
+	if arena == null:
+		return
+	for group: StringName in TimeOfDay.GROUPS:
+		var lv: float = p.level(group)
+		for n: Node in get_tree().get_nodes_in_group(group):
+			if n is Light3D and arena.is_ancestor_of(n):
+				set_light_level(n as Light3D, lv)
+
+
+## One light at `level` x its own energy; hidden below OFF_LEVEL.
+static func set_light_level(l: Light3D, level: float) -> void:
+	if not l.has_meta(BASE_ENERGY_META):
+		var own: float = l.light_energy
+		if l is FlickerLight:
+			own = (l as FlickerLight).steady_energy()
+		l.set_meta(BASE_ENERGY_META, own)
+	var e: float = (l.get_meta(BASE_ENERGY_META) as float) * level
+	if l is FlickerLight:
+		(l as FlickerLight).set_steady_energy(e)
+	else:
+		l.light_energy = e
+	l.visible = level >= OFF_LEVEL

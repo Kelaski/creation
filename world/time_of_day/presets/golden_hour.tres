@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TimeOfDay" format=3 uid="uid://dc56866ma40d5"]
+
+[ext_resource type="Script" uid="uid://ckej8gbm8leaf" path="res://world/time_of_day/time_of_day.gd" id="1_bdm7k"]
+
+[resource]
+script = ExtResource("1_bdm7k")
+id = "golden_hour"
+sky_top = Color(0.33, 0.45, 0.72, 1)
+sky_horizon = Color(1, 0.78, 0.52, 1)
+sky_ground = Color(0.5, 0.42, 0.35, 1)
+cloud_cover = 0.4
+cloud_light = Color(1, 0.86, 0.68, 1)
+cloud_shade = Color(0.78, 0.6, 0.6, 1)
+disk_color = Color(1, 0.8, 0.5, 1)
+disk_size = 0.045
+disk_glow = 0.8
+skyline_color = Color(0.62, 0.5, 0.52, 1)
+light_elevation = 14.0
+light_azimuth = 250.0
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.25
+ambient_color = Color(0.75, 0.62, 0.6, 1)
+ambient_energy = 0.5
+fog_color = Color(0.98, 0.78, 0.58, 1)
+fog_begin = 80.0
+fog_end = 1500.0
+glow_intensity = 0.35
+interior_level = 0.3
+neon_level = 0.6

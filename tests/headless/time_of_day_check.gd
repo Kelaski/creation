@@ -1,0 +1,196 @@
+extends Node
+## Time of day (visual pass V1). For each arena: one TimeOfDay node (ArenaTimeOfDay) owning the
+## arena's only WorldEnvironment and DirectionalLight3D, and a visual-only HorizonGround (no
+## collision under it, no shadow casting); every preset applies (sky uniforms, sun or moon
+## direction and energy, ambient, fog, glow, and each tod_* light at its own energy x the group's
+## level, hidden at zero); every Light3D is in exactly one tod_* group or exempt; and every
+## preset's ambient meets TimeOfDay.MIN_AMBIENT_LUMINANCE (readable night). Also: PRESETS keys
+## equal TimeOfDay.NAMES, the Lobby's time-of-day setting and roll, and NetTestMap.configure
+## handing settings["tod"] to the arena.
+##   tests/tools/run_headless.sh time_of_day_check
+
+const ARENAS: Array[Array] = [
+	["small", "res://maps/arena_small_01.tscn"],
+	["medium", "res://maps/arena_medium_01.tscn"],
+	["large", "res://maps/arena_large_01.tscn"],
+]
+## Lights the time of day must not drive (besides the TimeOfDay node's own sun or moon): the lot
+## wreck's hazard blinkers (BlinkLight: always flashing, day or night).
+const EXEMPT_SCRIPTS: Array[String] = ["res://props/buildings/blink_light.gd"]
+const EPS: float = 0.001
+
+var _failed: int = 0
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+func _ready() -> void:
+	_check(ArenaTimeOfDay.PRESETS.keys() == Array(TimeOfDay.NAMES), "PRESETS keys are TimeOfDay.NAMES in order (%s)" % [ArenaTimeOfDay.PRESETS.keys()])
+	for id: String in ArenaTimeOfDay.PRESETS:
+		var p: TimeOfDay = ArenaTimeOfDay.PRESETS[id]
+		_check(p.id == id, "preset %s: its id matches its key (%s)" % [id, p.id])
+		_check(p.ambient_luminance() >= TimeOfDay.MIN_AMBIENT_LUMINANCE,
+				"preset %s: ambient luminance %.3f >= %.2f (readable in shadow)" % [id, p.ambient_luminance(), TimeOfDay.MIN_AMBIENT_LUMINANCE])
+	var night: TimeOfDay = ArenaTimeOfDay.PRESETS["night"]
+	var day: TimeOfDay = ArenaTimeOfDay.PRESETS["day"]
+	_check(night.is_moon and night.stars > 0.0, "night: a moon and stars")
+	_check(night.street_level > 0.0 and night.interior_level > 0.0 and night.neon_level > 0.0, "night: lamps, windows and signs are on")
+	_check(day.street_level == 0.0 and day.interior_level == 0.0, "day: street lamps and windows are off")
+	for a: Array in ARENAS:
+		await _check_arena(a[0] as String, a[1] as String)
+	_check_lobby()
+	_check_configure()
+	print("TEST %s" % ("PASS" if _failed == 0 else "FAIL (%d)" % _failed))
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _check_arena(size: String, path: String) -> void:
+	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
+	add_child(arena)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var tod := arena.get_node_or_null(^"TimeOfDay") as ArenaTimeOfDay
+	_check(tod != null, "%s: has a TimeOfDay (ArenaTimeOfDay) node" % size)
+	if tod == null:
+		arena.queue_free()
+		return
+	var envs: Array[Node] = arena.find_children("*", "WorldEnvironment", true, false)
+	_check(envs.size() == 1 and tod.is_ancestor_of(envs[0]), "%s: one WorldEnvironment, the TimeOfDay's (%d)" % [size, envs.size()])
+	var suns: Array[Node] = arena.find_children("*", "DirectionalLight3D", true, false)
+	_check(suns.size() == 1 and tod.is_ancestor_of(suns[0]), "%s: one DirectionalLight3D, the TimeOfDay's (%d)" % [size, suns.size()])
+	var sun := tod.get_node(^"Sun") as DirectionalLight3D
+	_check(sun.shadow_enabled, "%s: the sun casts shadows" % size)
+	_check(tod.preset_name == ArenaTimeOfDay.DEFAULT_PRESET, "%s: plays %s unless told otherwise (%s)" % [size, ArenaTimeOfDay.DEFAULT_PRESET, tod.preset_name])
+	_check_ground(size, arena, tod)
+	_check_groups(size, arena, tod)
+	var env: Environment = (tod.get_node(^"WorldEnvironment") as WorldEnvironment).environment
+	var sky_mat := env.sky.sky_material as ShaderMaterial
+	for id: String in TimeOfDay.NAMES:
+		var p: TimeOfDay = ArenaTimeOfDay.PRESETS[id]
+		tod.use_preset(id)
+		var bad: PackedStringArray = []
+		if tod.preset_name != id:
+			bad.append("preset_name %s" % tod.preset_name)
+		if not (sky_mat.get_shader_parameter(&"sky_top") as Color).is_equal_approx(p.sky_top) \
+				or not (sky_mat.get_shader_parameter(&"skyline_color") as Color).is_equal_approx(p.skyline_color) \
+				or absf(float(sky_mat.get_shader_parameter(&"stars")) - p.stars) > EPS \
+				or bool(sky_mat.get_shader_parameter(&"is_moon")) != p.is_moon:
+			bad.append("sky uniforms")
+		if not env.ambient_light_color.is_equal_approx(p.ambient_color) or absf(env.ambient_light_energy - p.ambient_energy) > EPS:
+			bad.append("ambient")
+		if not env.fog_enabled or absf(env.fog_depth_begin - p.fog_begin) > EPS or not env.fog_light_color.is_equal_approx(p.fog_color):
+			bad.append("fog")
+		if not env.glow_enabled or absf(env.glow_intensity - p.glow_intensity) > EPS:
+			bad.append("glow")
+		if absf(sun.light_energy - p.light_energy) > EPS or not sun.light_color.is_equal_approx(p.light_color):
+			bad.append("sun colour / energy")
+		# The light shines along its -Z.
+		if (-sun.global_basis.z).normalized().dot(p.light_direction()) < 0.999:
+			bad.append("sun direction %s, want %s" % [-sun.global_basis.z, p.light_direction()])
+		bad.append_array(_level_faults(arena, p))
+		var what: String = ", ".join(bad) if not bad.is_empty() else "(sky, sun, ambient, fog, glow, light levels)"
+		_check(bad.is_empty(), "%s: %s applies %s" % [size, id, what])
+	# Back and forth: levels never compound (each light keeps its own base energy).
+	tod.use_preset("night")
+	tod.use_preset("day")
+	tod.use_preset("night")
+	var again: PackedStringArray = _level_faults(arena, ArenaTimeOfDay.PRESETS["night"])
+	_check(again.is_empty(), "%s: night after day after night, levels do not compound %s" % [size, again])
+	arena.queue_free()
+	await get_tree().process_frame
+
+
+## Every tod_* light at its base energy x level (FlickerLight: its steady energy), hidden at zero.
+func _level_faults(arena: Node, p: TimeOfDay) -> PackedStringArray:
+	var bad: PackedStringArray = []
+	for group: StringName in TimeOfDay.GROUPS:
+		var lv: float = p.level(group)
+		for n: Node in get_tree().get_nodes_in_group(group):
+			if not arena.is_ancestor_of(n) or not n is Light3D:
+				continue
+			var l: Light3D = n as Light3D
+			var base: float = l.get_meta(ArenaTimeOfDay.BASE_ENERGY_META, -1.0) as float
+			var e: float = (l as FlickerLight).steady_energy() if l is FlickerLight else l.light_energy
+			if base < 0.0 or absf(e - base * lv) > EPS or l.visible != (lv >= ArenaTimeOfDay.OFF_LEVEL):
+				bad.append("%s (%s: energy %.2f, base %.2f, level %.2f, visible %s)" % [arena.get_path_to(l), group, e, base, lv, l.visible])
+	if bad.size() > 4:
+		bad.resize(4)
+	return bad
+
+
+## Every Light3D in the arena is in exactly one tod_* group, or exempt; street lamps carry
+## tod_street lights in every arena, and small (the detailed arena) has interior and neon ones.
+func _check_groups(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
+	var untagged: PackedStringArray = []
+	var counts: Dictionary[StringName, int] = {}
+	var exempt: int = 0
+	for n: Node in arena.find_children("*", "Light3D", true, false):
+		var l: Light3D = n as Light3D
+		var gs: Array[StringName] = []
+		for g: StringName in TimeOfDay.GROUPS:
+			if l.is_in_group(g):
+				gs.append(g)
+		var scr: Script = l.get_script() as Script
+		var is_exempt: bool = tod.is_ancestor_of(l) or (scr != null and scr.resource_path in EXEMPT_SCRIPTS)
+		if is_exempt:
+			exempt += 1
+			if not gs.is_empty():
+				untagged.append("%s (exempt but in %s)" % [arena.get_path_to(l), gs])
+			continue
+		if gs.size() != 1:
+			untagged.append("%s (%s)" % [arena.get_path_to(l), gs])
+			continue
+		counts[gs[0]] = counts.get(gs[0], 0) + 1
+	for u: String in untagged:
+		print("HIT untagged light: %s" % u)
+	_check(untagged.is_empty(), "%s: every Light3D is in one tod_* group or exempt (%d off; groups %s, %d exempt)" % [size, untagged.size(), counts, exempt])
+	_check(counts.get(TimeOfDay.GROUP_STREET, 0) > 0, "%s: street lamps are lit by tod_street lights (%d)" % [size, counts.get(TimeOfDay.GROUP_STREET, 0)])
+	if size == "small":
+		_check(counts.get(TimeOfDay.GROUP_INTERIOR, 0) > 0 and counts.get(TimeOfDay.GROUP_NEON, 0) > 0, "small: building lights in tod_interior and tod_neon")
+
+
+## The horizon ground: under the TimeOfDay node, out to the horizon, casting no shadow, with no
+## collision anywhere along it (rays down from above, past the outer ground, hit nothing).
+func _check_ground(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
+	var g := tod.get_node_or_null(^"HorizonGround") as HorizonGround
+	_check(g != null and g.mesh != null, "%s: a built HorizonGround" % size)
+	if g == null or g.mesh == null:
+		return
+	var aabb: AABB = g.global_transform * g.get_aabb()
+	_check(aabb.size.x > 5000.0, "%s: the ground reaches the horizon (%.0f m across)" % [size, aabb.size.x])
+	_check(g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: the horizon ground casts no shadow" % size)
+	_check(g.find_children("*", "CollisionObject3D", true, false).is_empty(), "%s: the horizon ground has no collision body" % size)
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var hits: int = 0
+	for i: int in 16:
+		var a: float = TAU * i / 16.0
+		for r: float in [g._inner() + 20.0, 400.0, 1500.0]:
+			var p: Vector3 = Vector3(cos(a) * r, 200.0, sin(a) * r)
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 400.0)).is_empty():
+				hits += 1
+	_check(hits == 0, "%s: nothing to stand on past the outer ground (%d rays hit)" % [size, hits])
+
+
+func _check_lobby() -> void:
+	_check(Lobby.settings.get("time_of_day") == Lobby.TOD_RANDOM, "Lobby: time of day defaults to Random")
+	var seen: Dictionary[String, bool] = {}
+	for i: int in 200:
+		seen[Lobby.roll_time_of_day(Lobby.TOD_RANDOM)] = true
+	var only: bool = seen.keys().all(func(k: String) -> bool: return k in TimeOfDay.NAMES)
+	_check(seen.size() == TimeOfDay.NAMES.size() and only, "Lobby: Random rolls every preset and only presets (%s)" % [seen.keys()])
+	_check(Lobby.roll_time_of_day("dusk") == "dusk", "Lobby: a picked preset is the round's preset")
+
+
+## NetTestMap.configure puts settings["tod"] on the arena's TimeOfDay; an unknown one plays day.
+func _check_configure() -> void:
+	for want: Array in [["night", "night"], ["golden_hour", "golden_hour"], ["bogus", ArenaTimeOfDay.DEFAULT_PRESET]]:
+		var m: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
+		var roster: Dictionary[int, Dictionary] = {}
+		m.configure({"mode": "ffa", "kill_target": 5, "map": "medium", "tod": want[0]}, roster)
+		var tod := m.get_node(^"Arena/TimeOfDay") as ArenaTimeOfDay
+		_check(tod.preset_name == want[1], "configure: settings tod '%s' -> the arena plays %s (%s)" % [want[0], want[1], tod.preset_name])
+		m.free()

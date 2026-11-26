@@ -1,16 +1,15 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b18oyic2cqdli"]
 
-[ext_resource type="PackedScene" path="res://assets/models/interior/arcade_cabinet.glb" id="1_model"]
+[ext_resource type="PackedScene" uid="uid://dllcg2gthw7yv" path="res://assets/models/interior/arcade_cabinet.glb" id="1_model"]
 
-[node name="arcade_cabinet" type="Node3D"]
+[node name="arcade_cabinet" type="Node3D" unique_id=408728938]
 
-[node name="Model" parent="." instance=ExtResource("1_model")]
+[node name="Model" parent="." unique_id=1464209184 instance=ExtResource("1_model")]
 
-[node name="ScreenGlow" type="OmniLight3D" parent="."]
+[node name="ScreenGlow" type="OmniLight3D" parent="." unique_id=1185523910 groups=["tod_interior"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -0.45)
 light_color = Color(0.45, 1, 0.75, 1)
 light_energy = 0.8
-shadow_enabled = false
 distance_fade_enabled = true
 distance_fade_begin = 25.0
 distance_fade_length = 5.0

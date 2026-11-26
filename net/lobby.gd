@@ -23,6 +23,12 @@ const DEFAULT_LOADOUT: String = "ar"
 const HOST_ID: int = 1
 const DEFAULT_NAME: String = "Player"  ## NetSession's default player_name
 const MAX_RESULT: int = 64  ## a match result from the host is shown sanitized, at most this long
+## The time-of-day choice that rolls a preset per round (the default); else a TimeOfDay.NAMES name.
+const TOD_RANDOM: String = "random"
+const DEFAULT_SETTINGS: Dictionary = {
+	"mode": "ffa", "kill_target": 20, "privacy": 1, "map": "small",
+	"time_of_day": TOD_RANDOM, "tod": "day",
+}
 
 ## Seconds the host waits for every peer's req_map_ready before starting without the stragglers.
 @export var start_timeout: float = 10.0
@@ -36,8 +42,12 @@ var session: Node
 var phase: Phase = Phase.LOBBY
 ## peer id -> {"name", "weapon", "active", "passive", "in_match", "ready"}
 var roster: Dictionary[int, Dictionary] = {}
-## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int, "map": "small"|"medium"|"large"}
-var settings: Dictionary = {"mode": "ffa", "kill_target": 20, "privacy": 1, "map": "small"}
+## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int, "map": "small"|"medium"|"large",
+##  "time_of_day": TOD_RANDOM or a TimeOfDay.NAMES preset (the host's pick),
+##  "tod": the round's preset, rolled or picked by the host at start_match}
+## "tod" travels in every snapshot and the handshake, so a joiner and a late joiner light the
+## round as the host does. Render-only: it never enters rollback state.
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 ## The finished match's result text while ENDING (in the snapshot, so a late spectator sees it).
 var result: String = ""
 
@@ -92,6 +102,21 @@ func set_map(size: String) -> void:
 	_broadcast()
 
 
+## TOD_RANDOM or a TimeOfDay.NAMES preset (TimeOfDay names no preloads, like Arena).
+func set_time_of_day(choice: String) -> void:
+	if not is_host() or phase != Phase.LOBBY or not (choice == TOD_RANDOM or choice in TimeOfDay.NAMES):
+		return
+	settings["time_of_day"] = choice
+	_broadcast()
+
+
+## The preset a round with this choice plays: the choice itself, or a random one for TOD_RANDOM.
+static func roll_time_of_day(choice: String) -> String:
+	if choice in TimeOfDay.NAMES:
+		return choice
+	return TimeOfDay.NAMES[randi() % TimeOfDay.NAMES.size()]
+
+
 func set_kill_target(n: int) -> void:
 	if not is_host() or phase != Phase.LOBBY:
 		return
@@ -122,6 +147,7 @@ func start_match() -> void:
 	if not is_host() or phase != Phase.LOBBY or not roster.has(HOST_ID):
 		return
 	phase = Phase.STARTING
+	settings["tod"] = roll_time_of_day(str(settings.get("time_of_day", TOD_RANDOM)))
 	for id: int in roster:
 		roster[id]["in_match"] = true
 		roster[id]["ready"] = id == HOST_ID
@@ -267,7 +293,7 @@ func reset() -> void:
 	phase = Phase.LOBBY
 	result = ""
 	roster.clear()
-	settings = {"mode": "ffa", "kill_target": 20, "privacy": 1, "map": "small"}
+	settings = DEFAULT_SETTINGS.duplicate()
 	_load_privacy()
 
 

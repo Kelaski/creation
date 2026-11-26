@@ -17,39 +17,39 @@ floors = 0
 
 [node name="Lights" type="Node3D" parent="." unique_id=1588641305]
 
-[node name="WindowGlowW" type="OmniLight3D" parent="Lights" unique_id=1071488634]
+[node name="WindowGlowW" type="OmniLight3D" parent="Lights" unique_id=1071488634 groups=["tod_interior"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.27, 2, -1.68)
 light_color = Color(1, 0.78039217, 0.47843137, 1)
 light_energy = 0.35
 omni_range = 3.0
 
-[node name="WindowGlowS" type="OmniLight3D" parent="Lights" unique_id=983062169]
+[node name="WindowGlowS" type="OmniLight3D" parent="Lights" unique_id=983062169 groups=["tod_interior"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.54, 1.95, -3.63)
 light_color = Color(1, 0.78039217, 0.47843137, 1)
 light_energy = 0.35
 omni_range = 3.0
 
-[node name="OpenNeon" type="OmniLight3D" parent="Lights" unique_id=1062077392]
+[node name="OpenNeon" type="OmniLight3D" parent="Lights" unique_id=1062077392 groups=["tod_neon"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.53, 1.82, -3.62)
 light_color = Color(1, 0.2509804, 0.7019608, 1)
 omni_range = 2.0
 script = ExtResource("3_os421")
 
-[node name="PoleNeon" type="OmniLight3D" parent="Lights" unique_id=1210374733]
+[node name="PoleNeon" type="OmniLight3D" parent="Lights" unique_id=1210374733 groups=["tod_neon"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.135, 6.185, -1.86)
 light_color = Color(1, 0.62, 0.62, 1)
 light_energy = 1.5
 omni_range = 3.0
 script = ExtResource("3_os421")
 
-[node name="BurgerFloodS" type="SpotLight3D" parent="Lights" unique_id=1976263873]
+[node name="BurgerFloodS" type="SpotLight3D" parent="Lights" unique_id=1976263873 groups=["tod_neon"]]
 transform = Transform3D(-0.89100647, -0.2603983, -0.37188733, 0, 0.81915206, -0.57357645, 0.45399058, -0.51106036, -0.7298698, -1.612, 8.65, -3.163)
 light_color = Color(1, 0.9411765, 0.8, 1)
 light_energy = 2.5
 spot_range = 6.0
 spot_angle = 35.0
 
-[node name="BurgerFloodN" type="SpotLight3D" parent="Lights" unique_id=1101991494]
+[node name="BurgerFloodN" type="SpotLight3D" parent="Lights" unique_id=1101991494 groups=["tod_neon"]]
 transform = Transform3D(0.8910065, 0.26039824, 0.37188724, 0, 0.81915206, -0.57357645, -0.4539905, 0.51106036, 0.72986984, 1.612, 8.65, 3.163)
 light_color = Color(1, 0.9411765, 0.8, 1)
 light_energy = 2.5

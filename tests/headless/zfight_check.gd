@@ -76,6 +76,10 @@ func _ready() -> void:
 func _check_arena(size_name: String, path: String, gated: bool) -> void:
 	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 	add_child(arena)
+	# Night: every tod_* light on (day hides street lamps and windows), so every light is checked.
+	var tod := arena.get_node_or_null(^"TimeOfDay") as ArenaTimeOfDay
+	if tod != null:
+		tod.use_preset("night")
 	for i: int in 4:
 		await get_tree().process_frame
 		await get_tree().physics_frame

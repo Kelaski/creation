@@ -15,6 +15,9 @@ const INVITE_FALLBACK: String = "Steam overlay is off: invite from your Steam fr
 @onready var _kill_target: SpinBox = %KillTarget
 @onready var _privacy_buttons: Array[Button] = [%InviteOnly, %FriendsOnly, %Public]
 @onready var _map_buttons: Dictionary[String, Button] = {"small": %Small, "medium": %Medium, "large": %Large}
+@onready var _time_of_day: OptionButton = %TimeOfDay
+## The Time of day menu's choices in its order: Random, then TimeOfDay.NAMES.
+var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + TimeOfDay.NAMES
 @onready var _picker: LoadoutPicker = %LoadoutPicker
 @onready var _start: Button = %Start
 @onready var _join_match: Button = %JoinMatch
@@ -44,6 +47,10 @@ func _ready() -> void:
 		_map_buttons[size].toggle_mode = true
 		_map_buttons[size].button_group = map_group
 		_map_buttons[size].toggled.connect(_on_map_toggled.bind(size))
+	_time_of_day.clear()
+	for i: int in _tod_choices.size():
+		_time_of_day.add_item(_tod_choices[i].capitalize(), i)
+	_time_of_day.item_selected.connect(_on_time_of_day_selected)
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
 	_join_match.pressed.connect(_on_join_match_pressed)
@@ -82,6 +89,8 @@ func refresh() -> void:
 		_privacy_buttons[i].set_pressed_no_signal(i == Lobby.settings["privacy"] as int)
 	for size: String in _map_buttons:
 		_map_buttons[size].set_pressed_no_signal(size == Lobby.settings["map"])
+	_time_of_day.select(maxi(_tod_choices.find(str(Lobby.settings.get("time_of_day", Lobby.TOD_RANDOM))), 0))
+	_time_of_day.disabled = not in_lobby
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
 	# while we are out of the match: lock what would do nothing.
 	for b: Button in [_ffa, _tag] + _privacy_buttons + _map_buttons.values():
@@ -140,6 +149,10 @@ func _on_privacy_toggled(pressed: bool, level: int) -> void:
 func _on_map_toggled(pressed: bool, size: String) -> void:
 	if pressed:
 		Lobby.set_map(size)
+
+
+func _on_time_of_day_selected(index: int) -> void:
+	Lobby.set_time_of_day(_tod_choices[index])
 
 
 func _on_loadout_changed(weapon: String, active: String, passive: String) -> void:

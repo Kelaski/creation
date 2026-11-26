@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://dmkmmnu8ymvtj"]
+
+[ext_resource type="Script" uid="uid://u1qprdqm1dko" path="res://world/time_of_day/arena_time_of_day.gd" id="1_b8pn4"]
+[ext_resource type="Script" uid="uid://q3ceqnkf3eh" path="res://world/time_of_day/horizon_ground.gd" id="2_1prwi"]
+
+[node name="TimeOfDay" type="Node3D" unique_id=598201287]
+script = ExtResource("1_b8pn4")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1550619467]
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=662880360]
+
+[node name="HorizonGround" type="MeshInstance3D" parent="." unique_id=1493979080]
+script = ExtResource("2_1prwi")

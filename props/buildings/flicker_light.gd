@@ -13,7 +13,7 @@ extends Light3D
 @export_range(0.0, 1.0) var dim_floor: float = 0.05
 @export var flicker_seed: int = 1
 
-var _full: float = 1.0
+var _full: float = -1.0  ## the steady energy (the editor's, until set_steady_energy)
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _calm_left: float = 0.0
 var _burst_left: float = 0.0
@@ -21,9 +21,22 @@ var _step_left: float = 0.0
 
 
 func _ready() -> void:
-	_full = light_energy
+	if _full < 0.0:
+		_full = light_energy
 	_rng.seed = flicker_seed
 	_calm_left = _rng.randf_range(calm_min, calm_max)
+
+
+## The energy it holds between stutters.
+func steady_energy() -> float:
+	return light_energy if _full < 0.0 else _full
+
+
+## Sets the energy it holds between stutters (ArenaTimeOfDay's group levels); a stutter dims
+## from it.
+func set_steady_energy(e: float) -> void:
+	_full = e
+	light_energy = e
 
 
 func _process(delta: float) -> void:

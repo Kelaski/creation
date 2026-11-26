@@ -125,6 +125,18 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Large"
 
+[node name="TimeRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=99878933]
+layout_mode = 2
+
+[node name="TimeLabel" type="Label" parent="Margin/Box/HostSettings/TimeRow" unique_id=1032634175]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Time of day"
+
+[node name="TimeOfDay" type="OptionButton" parent="Margin/Box/HostSettings/TimeRow" unique_id=161019790]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="LoadoutPicker" parent="Margin/Box" unique_id=730806240 instance=ExtResource("2_e53ls")]
 unique_name_in_owner = true
 layout_mode = 2

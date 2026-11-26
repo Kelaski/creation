@@ -28,6 +28,7 @@
 [ext_resource type="PackedScene" uid="uid://c7j23qsl67e3x" path="res://props/street/hydrant.tscn" id="26_jgpu6"]
 [ext_resource type="PackedScene" uid="uid://by8in8jw5mruc" path="res://props/street/planter.tscn" id="27_ydj5y"]
 [ext_resource type="PackedScene" uid="uid://c8rkwtwu7a4fr" path="res://props/street/street_sign.tscn" id="28_jtjqo"]
+[ext_resource type="PackedScene" uid="uid://dmkmmnu8ymvtj" path="res://world/time_of_day/arena_time_of_day.tscn" id="29_w3q6c"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_6juuj"]
 height = 1.0
@@ -93,9 +94,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.05, 36)
 
 [node name="SpawnF" type="Marker3D" parent="Spawns" unique_id=1580051319]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.05, -44)
-
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=838120357]
-transform = Transform3D(0.8253356, -0.44229966, 0.3509874, 0, 0.62161, 0.7833269, -0.5646425, -0.6465076, 0.51303685, 0, 0, 0)
 
 [node name="SkyBarrier" type="StaticBody3D" parent="." unique_id=1892024427]
 collision_layer = 64
@@ -1335,3 +1333,5 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.6, 0.15, 0.6)
 
 [node name="Border" type="Node3D" parent="." unique_id=1302748991]
 script = ExtResource("26_2j0xk")
+
+[node name="TimeOfDay" parent="." unique_id=598201287 instance=ExtResource("29_w3q6c")]

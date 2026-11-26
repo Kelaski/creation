@@ -77,6 +77,17 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
 	_ffa.kill_target = settings.get("kill_target", 0) as int
 	_use_arena(str(settings.get("map", DEFAULT_MAP)))
+	_use_time_of_day(str(settings.get("tod", ArenaTimeOfDay.DEFAULT_PRESET)))
+
+
+## Configured: the round's time-of-day preset (the host's roll, from settings["tod"]) on the
+## arena's TimeOfDay node, before it enters the tree. Render-only: each peer lights its own copy.
+func _use_time_of_day(preset_id: String) -> void:
+	var tod := get_node(^"Arena").get_node_or_null(^"TimeOfDay") as ArenaTimeOfDay
+	if tod == null:
+		push_warning("NetTestMap: the arena has no TimeOfDay node")
+		return
+	tod.use_preset(preset_id)
 
 
 ## Configured: swaps TestArena for the chosen arena and points Combat and TagMatch at its spawns,
