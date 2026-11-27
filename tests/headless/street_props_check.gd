@@ -44,7 +44,7 @@ const PROPS: Dictionary = {
 	"park_lamp": {"solid": true, "size": Vector3(0.4, 3.7, 0.34)},
 	"picnic_table": {"solid": true, "size": Vector3(1.8, 0.9, 1.6)},
 	"statue": {"solid": true, "size": Vector3(1.44, 3.83, 1.44)},
-	"gazebo": {"solid": true, "size": Vector3(4.4, 7.2, 5.1)},
+	"gazebo": {"solid": true, "size": Vector3(4.22, 7.06, 4.86)},
 	"flower_bed": {"solid": false, "size": Vector3(2.6, 0.6, 1.3)},
 	"hedge": {"solid": false, "size": Vector3(3.1, 1.0, 1.0)},
 	"park_bin": {"solid": false, "size": Vector3(0.6, 1.0, 0.6)},

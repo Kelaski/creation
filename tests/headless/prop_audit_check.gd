@@ -18,7 +18,8 @@ extends Node
 ##               news box; local -Z) face the nearest road, sidewalk or park path.
 ## Each section carries a negative (a planted fault it must catch). AUDIT_ONLY=<section> in the
 ## environment runs one section; AUDIT_ALL=1 prints every failure line; AUDIT_AT=x,y,z prints the
-## pieces whose bounds hold that point and what each touches (a debugging aid).
+## pieces whose bounds hold that point and what each touches (a debugging aid). AUDIT_ARENA=<res
+## path> audits another copy of the small arena (an earlier commit's scene, to bisect a change).
 ##   tests/tools/run_headless.sh prop_audit_check
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
@@ -83,7 +84,7 @@ func _ready() -> void:
 	get_tree().create_timer(600.0).timeout.connect(func() -> void:
 		print("TEST FAIL: timed out")
 		get_tree().quit(1))
-	_arena = (load(ARENA) as PackedScene).instantiate() as Node3D
+	_arena = (load(OS.get_environment("AUDIT_ARENA") if OS.get_environment("AUDIT_ARENA") != "" else ARENA) as PackedScene).instantiate() as Node3D
 	add_child(_arena)
 	# Night: every tod_* light on (day hides street lamps and windows), so every light is checked.
 	var tod := _arena.get_node_or_null(^"TimeOfDay") as ArenaTimeOfDay
@@ -345,7 +346,9 @@ func _touching(i: int, gap: float, mask: int) -> Array:
 	if mask & L_PIECE:
 		q.collision_mask = L_PIECE
 		var seen: Dictionary = {}
-		for r: Dictionary in _space.intersect_shape(q, 8192):
+		# (GPF fix round 1: 8192 starved the arcade's window boards -- three joined neighbours of
+		# about 3000 triangles each -- once the broadphase order shifted.)
+		for r: Dictionary in _space.intersect_shape(q, 32768):
 			var j: int = _hit_piece(r)
 			if not seen.has(j):
 				seen[j] = true

@@ -1157,23 +1157,27 @@ def statue():
 
 
 def gazebo():
-    """A hexagonal bandstand gazebo (5.6 m across): a low deck with a bevelled edge, six turned posts
-    in white paint with fretwork brackets, lattice rails on four sides (two entrances, low and
-    walk-through), a steep shingled roof (60 degrees: nothing to stand on) with a fascia, a finial
-    and a weather vane, a hanging lantern (LampLight in the scene), a wasp nest, tags on a post,
-    leaves on the deck."""
-    R = 2.1
+    """A hexagonal bandstand gazebo (4.8 m across): a deck flush with the lawn (5.5 cm: the floor
+    under it is the collision, so standing on it raises no eye), six turned posts in white paint with
+    fretwork brackets, a central king post with a gig poster and a lantern on an iron arm (LampLight
+    in the scene), lattice rails on four sides (two entrances, low and walk-through), a steep
+    shingled roof (60 degrees: nothing to stand on) with a fascia, a finial and a weather vane, a
+    wasp nest, tags on a post, leaves on the deck.
+    GPF fix round 1: the king post (inradius 0.33) stands where a park tree's trunk (r 0.25) stood,
+    so a gazebo placed on that tree's spot blocks every line the trunk blocked; R 2.0 keeps the
+    posts out of park_path_walk's lanes with the gazebo there."""
+    R = 2.0
     P = [(R * math.cos(math.pi / 6 + k * math.pi / 3), R * math.sin(math.pi / 6 + k * math.pi / 3)) for k in range(6)]
-    # deck: concrete footing and a plank top, bevelled edge (walkable)
+    # deck: a concrete footing and a plank top, flush with the lawn (no collision of its own)
     deck = [(x * 1.06, z * 1.06) for (x, z) in P]
-    _hull("Deck", [(x, 0.0, z) for (x, z) in deck] + [(x * 0.97, 0.12, z * 0.97) for (x, z) in deck], "city_concrete", False)
-    _hull("DeckTop", [(x * 0.95, 0.1, z * 0.95) for (x, z) in deck] + [(x * 0.93, 0.14, z * 0.93) for (x, z) in deck], "city_wood", False)
+    _hull("Deck", [(x, 0.0, z) for (x, z) in deck] + [(x * 0.98, 0.035, z * 0.98) for (x, z) in deck], "city_concrete", False)
+    _hull("DeckTop", [(x * 0.95, 0.03, z * 0.95) for (x, z) in deck] + [(x * 0.93, 0.055, z * 0.93) for (x, z) in deck], "city_wood", False)
     for k in range(8):
         a = k * 0.9
-        ob("DeckLeaf", (1.2 * math.cos(a), 0.142, 1.1 * math.sin(a)), (0.03, 0.002, 0.02), "orange" if k % 2 else "bark", yaw=a * 70)
+        ob("DeckLeaf", (1.25 * math.cos(a), 0.057, 1.15 * math.sin(a)), (0.03, 0.002, 0.02), "orange" if k % 2 else "bark", yaw=a * 70)
     EAVE = 2.7
     for k, (x, z) in enumerate(P):
-        lathe("Post", [(0.09, 0.12), (0.09, 0.3), (0.06, 0.4), (0.06, 2.4), (0.08, 2.5), (0.08, EAVE + 0.03)], "paint_white", 8, c=(x, z))  # into the deck and the roof: no shared plane
+        lathe("Post", [(0.09, 0.04), (0.09, 0.3), (0.06, 0.4), (0.06, 2.4), (0.08, 2.5), (0.08, EAVE + 0.03)], "paint_white", 8, c=(x, z))  # into the deck and the roof: no shared plane
         # fretwork brackets towards the neighbours
         for j in (-1, 1):
             (nx, nz) = P[(k + j) % 6]
@@ -1196,8 +1200,9 @@ def gazebo():
         for i in range(n):
             t = -L + (i + 0.5) * 2 * L / n
             px, pz = mx + t * math.cos(math.radians(-yaw)), mz + t * math.sin(math.radians(-yaw))
-            ob("Lattice", (px, 0.575, pz), (0.02, 0.34, 0.012), "paint_white", yaw=yaw, roll=35)
-            ob("Lattice", (px, 0.575, pz), (0.02, 0.34, 0.012), "paint_white", yaw=yaw, roll=-35)
+            nx, nz = -math.sin(math.radians(-yaw)), math.cos(math.radians(-yaw))  # the rail's normal
+            ob("Lattice", (px + nx * 0.009, 0.575, pz + nz * 0.009), (0.02, 0.34, 0.008), "paint_white", yaw=yaw, roll=35)  # the two slat sets a layer apart
+            ob("Lattice", (px - nx * 0.009, 0.575, pz - nz * 0.009), (0.02, 0.34, 0.008), "paint_white", yaw=yaw, roll=-35)
     # roof: a steep hex pyramid (60 degrees), shingled, with a finial and a weather vane
     RO = R * 1.2
     ro = [(RO * math.cos(math.pi / 6 + k * math.pi / 3), RO * math.sin(math.pi / 6 + k * math.pi / 3)) for k in range(6)]
@@ -1216,19 +1221,30 @@ def gazebo():
     ob("VaneArrow", (0.05, apex + 0.6, 0.0), (0.28, 0.008, 0.008), "steel_dk")
     ob("VaneTail", (-0.2, apex + 0.6, 0.0), (0.06, 0.07, 0.004), "steel_dk")
     _hull("VaneCock", [(0.08, apex + 0.6, -0.004), (0.08, apex + 0.6, 0.004), (0.2, apex + 0.75, 0.0), (0.25, apex + 0.6, 0.0)], "steel_dk", False)
-    # lantern hung under the apex, a wasp nest in a bracket, tags on a post
-    tube("LanternChain", (0.0, EAVE + 0.8, 0.0), (0.0, 2.35, 0.0), 0.008, "chain", 4)
-    ob("LanternBody", (0.0, 2.2, 0.0), (0.1, 0.13, 0.1), "lantern")
-    ob("LanternGlow", (0.0, 2.2, 0.0), (0.085, 0.1, 0.105), "lamp_glow")
-    ob("LanternGlow", (0.0, 2.2, 0.0), (0.105, 0.1, 0.085), "lamp_glow")
+    # the king post: an octagonal column (vertex radius 0.36) with a base moulding and a capital,
+    # a gig poster, and a lantern on an iron arm off its +X face
+    KP = 0.36
+    lathe("KingPost", [(KP + 0.06, 0.04), (KP + 0.06, 0.2), (KP, 0.26), (KP, 2.45), (KP + 0.05, 2.5), (KP + 0.05, EAVE + 0.03)], "paint_white", 8)  # flats face the axes
+    ob("Poster", (0.0, 1.45, -KP * 0.924 - 0.003), (0.17, 0.24, 0.002), "paper")
+    ob("PosterInk", (0.0, 1.58, -KP * 0.924 - 0.0055), (0.13, 0.045, 0.0015), "red")
+    ob("PosterInk", (0.0, 1.38, -KP * 0.924 - 0.0055), (0.1, 0.02, 0.0015), "dark")
+    for k in range(4):
+        bolt("PosterTack", (-0.15 + 0.3 * (k % 2), 1.23 + 0.44 * (k // 2), -KP * 0.924 - 0.004), 0.006, "-z", "brass")
+    tube("LanternArm", (KP * 0.924 - 0.02, 2.42, 0.0), (0.55, 2.42, 0.0), 0.014, "lantern", 6)
+    tube("LanternStay", (KP * 0.924 - 0.02, 2.2, 0.0), (0.45, 2.42, 0.0), 0.01, "lantern", 6)
+    tube("LanternChain", (0.55, 2.43, 0.0), (0.55, 2.33, 0.0), 0.008, "chain", 4)
+    ob("LanternBody", (0.55, 2.2, 0.0), (0.1, 0.13, 0.1), "lantern")
+    ob("LanternGlow", (0.55, 2.2, 0.0), (0.085, 0.1, 0.105), "lamp_glow")
+    ob("LanternGlow", (0.55, 2.2, 0.0), (0.105, 0.1, 0.085), "lamp_glow")
     blob("WaspNest", ((P[2][0] + P[3][0]) / 2, EAVE - 0.22, (P[2][1] + P[3][1]) / 2), 0.1, "beige", 701, squash=1.2)
     for j in range(4):
         x, z = P[5]
         ob("Tag", (x + 0.057, 1.3 + j * 0.06, z), (0.002, 0.025, 0.04), "graffiti2" if j % 2 else "graffiti")
     for k in range(6):
         tuft("Weeds", (deck[k][0] * 1.03, 0.0, deck[k][1] * 1.03), 0.22, 710 + k)
-    # collision: the deck (a bevelled, walkable slab), the six posts, the steep roof
-    parts = [[(x, 0.0, z) for (x, z) in deck] + [(x * 0.97, 0.12, z * 0.97) for (x, z) in deck]]
+    # collision: the six posts, the king post, the steep roof (the deck is the floor's)
+    kp = [(KP * math.cos(math.radians(22.5 + 45 * i)), KP * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]  # the lathe's vertices
+    parts = [[(x, 0.0, z) for (x, z) in kp] + [(x, EAVE, z) for (x, z) in kp]]
     for (x, z) in P:
         parts.append(box_pts(x - 0.08, x + 0.08, 0.0, EAVE, z - 0.08, z + 0.08))
     parts.append([(x, EAVE - 0.16, z) for (x, z) in ro] + [(0.0, apex, 0.0)])

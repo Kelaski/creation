@@ -1583,6 +1583,45 @@ transform = Transform3D(-0.34202012, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, -0.34
 [node name="Bush4" parent="Park" unique_id=636947012 instance=ExtResource("18_65bal")]
 transform = Transform3D(-0.9396926, 0, -0.34202015, 0, 1, 0, 0.34202015, 0, -0.9396926, 4.5, 0, 14.5)
 
+[node name="FlowerBed5" parent="Park" unique_id=1733417695 instance=ExtResource("15_r8qeg")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -3.2, 0, 10.5)
+
+[node name="FlowerBed6" parent="Park" unique_id=2010212107 instance=ExtResource("15_r8qeg")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.2, 0, 10.5)
+
+[node name="PicnicTable3" parent="Park" unique_id=1966955476 instance=ExtResource("14_1mbbm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, 13)
+
+[node name="Bench5" parent="Park" unique_id=688498921 instance=ExtResource("7_c2cx1")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -2.2, 0, 15)
+
+[node name="Bench6" parent="Park" unique_id=2074828384 instance=ExtResource("7_c2cx1")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 2.2, 0, 15)
+
+[node name="ParkBin3" parent="Park" unique_id=1302778223 instance=ExtResource("16_o8yab")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0, 13.5)
+
+[node name="Bush5" parent="Park" unique_id=1282853059 instance=ExtResource("18_65bal")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 14.5)
+
+[node name="Bush6" parent="Park" unique_id=366614975 instance=ExtResource("18_65bal")]
+transform = Transform3D(0.34202015, 0, 0.9396926, 0, 1, 0, -0.9396926, 0, 0.34202015, 12, 0, 15.5)
+
+[node name="FlowerBed7" parent="Park" unique_id=1939528787 instance=ExtResource("15_r8qeg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5, 0, -4.5)
+
+[node name="PicnicTable4" parent="Park" unique_id=1859397065 instance=ExtResource("14_1mbbm")]
+transform = Transform3D(0.9781476, 0, -0.2079117, 0, 1, 0, 0.2079117, 0, 0.9781476, -13, 0, -8.5)
+
+[node name="Hedge5" parent="Park" unique_id=323806862 instance=ExtResource("17_uoeu3")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.2, 0, -6)
+
+[node name="Bush7" parent="Park" unique_id=98412582 instance=ExtResource("18_65bal")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 4)
+
+[node name="ParkBin4" parent="Park" unique_id=125371081 instance=ExtResource("16_o8yab")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 0, -2.2)
+
 [node name="Streets" type="Node3D" parent="." unique_id=576401236]
 script = ExtResource("11_nt17f")
 spec = ExtResource("12_0tigp")

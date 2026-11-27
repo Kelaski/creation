@@ -27,10 +27,16 @@ const SHRINK: float = 0.02  ## the seen box is this much inside the capsule's sw
 const ANKLE: float = 0.15  ## the seen slab's foot is this much over the walked capsule's (0.35 m over a flat floor)
 const WALKABLE: int = 1 | 16  ## Motor.L_FLOOR | L_SOLID: floors, stairs, ramps and the ground
 const WALK_NORMAL_Y: float = 0.7  ## a contact this steep or flatter is walked up (Motor's 45 degree floor)
-const CLIMB: float = 1.0  ## the most a start pose is lifted out of a floor it stands in
+## GPF fix round 1: a walkable surface is climbed only like a stair. No single riser (the rise
+## gained before the capsule moves on) may exceed MoveTuning.slide_step_max, and the whole sweep
+## (and the lift of a start pose out of a floor) may rise at most RISE_CAP over the sill: a leaned
+## slab, a rubble heap or a ramp in a doorway fails, a stair foot 1 m in passes.
+const RISE_CAP: float = 0.6
+const TUNING: String = "res://player/motor/move_tuning.tres"
 
 var _failed: int = 0
 var _list: bool = false
+var _step_max: float = 0.65  ## MoveTuning.slide_step_max, read in _ready
 ## Per MeshInstance3D: its faces (PackedVector3Array), cached across doors.
 var _faces: Dictionary = {}
 var _last_tri: Array = []  ## the last triangle _mesh_in_box found (world), for the "list" report
@@ -44,6 +50,10 @@ func _check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	_list = OS.get_cmdline_user_args().has("list")
+	var tuning: Resource = load(TUNING)
+	if tuning != null and tuning.get("slide_step_max") != null:
+		_step_max = float(tuning.get("slide_step_max"))
+	_check(_step_max > 0.0, "riser cap from %s: slide_step_max %.2f m" % [TUNING, _step_max])
 	for path: String in ARENAS:
 		await _check_arena(path)
 	if _list:
@@ -112,6 +122,47 @@ func _selftest(arena: Node3D, space: PhysicsDirectSpaceState3D, meshes: Array[Me
 	var why2: PackedStringArray = door_blockers(space, [card] as Array[MeshInstance3D], d)
 	_check(why2.size() == 1 and why2[0].begins_with("seen"), "selftest: a visual-only card in %s is caught (%s)" % [d["name"], "; ".join(why2)])
 	card.free()
+	# GPF fix round 1: walkable junk is no stair. A slab leaned across the doorway (a 35-degree
+	# ramp up to 1.2 m) and a rubble heap (0.8 m, 42-degree sides), both on L_FLOOR, must fail.
+	var n: Vector3 = d["out"] as Vector3
+	var across: Vector3 = d["across"] as Vector3
+	var sill: Vector3 = Vector3((d["centre"] as Vector3).x, d["y0"] as float, (d["centre"] as Vector3).z) + n * ((d["t"] as float) * 0.5 + 0.9)
+	var slab: StaticBody3D = _junk(arena, ConvexPolygonShape3D.new())
+	var slab_pts: PackedVector3Array = PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		for e: Array in [[-0.85, 0.0], [0.85, 1.2], [0.85, 1.1], [-0.85, -0.1]]:
+			slab_pts.append(across * (s * 1.1) + n * (e[0] as float) + Vector3.UP * (e[1] as float))
+	((slab.get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D).points = slab_pts
+	slab.global_position = sill
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var why3: PackedStringArray = door_blockers(space, [] as Array[MeshInstance3D], d)
+	_check(not why3.is_empty(), "selftest: a slab leaned across %s is caught (%s)" % [d["name"], "; ".join(why3)])
+	slab.free()
+	var heap: StaticBody3D = _junk(arena, ConvexPolygonShape3D.new())
+	var heap_pts: PackedVector3Array = PackedVector3Array()
+	for k: int in 8:
+		var ang: float = TAU * k / 8.0
+		heap_pts.append(Vector3(cos(ang) * 1.2, 0.0, sin(ang) * 1.2))
+		heap_pts.append(Vector3(cos(ang) * 0.3, 0.8, sin(ang) * 0.3))
+	((heap.get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D).points = heap_pts
+	heap.global_position = sill
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var why4: PackedStringArray = door_blockers(space, [] as Array[MeshInstance3D], d)
+	_check(not why4.is_empty(), "selftest: a rubble heap in %s is caught (%s)" % [d["name"], "; ".join(why4)])
+	heap.free()
+
+
+## A walkable (L_FLOOR) static body carrying `shape`, added to the arena.
+func _junk(arena: Node3D, shape: Shape3D) -> StaticBody3D:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.collision_layer = 1
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	arena.add_child(body)
+	return body
 
 
 ## Every door in the arena: {name, centre (world, mid-wall at the sill), out (unit, horizontal,
@@ -226,7 +277,7 @@ func _walk(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, base_y:
 	q.collision_mask = MASK
 	var poses: PackedVector3Array = PackedVector3Array()
 	var pos: Vector3 = from
-	# Stand: lifted out of a floor it starts in (on a ramp), at most CLIMB.
+	# Stand: lifted out of a floor it starts in (on a ramp), at most RISE_CAP.
 	var lifted: float = 0.0
 	while true:
 		q.transform = Transform3D(Basis.IDENTITY, pos)
@@ -238,8 +289,8 @@ func _walk(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, base_y:
 		for h: Dictionary in hits:
 			var co: CollisionObject3D = h["collider"] as CollisionObject3D
 			only_floor = only_floor and co != null and (co.collision_layer & WALKABLE) != 0
-		if not only_floor or lifted >= CLIMB:
-			return ["%s at the start" % _path(hits[0]["collider"] as Node), poses]
+		if not only_floor or lifted >= RISE_CAP:
+			return ["%s at the start%s" % [_path(hits[0]["collider"] as Node), "" if not only_floor else " (stands over %.2f m up)" % RISE_CAP], poses]
 		pos.y += 0.05
 		lifted += 0.05
 	var dir: Vector3 = Vector3(to.x - from.x, 0.0, to.z - from.z)
@@ -247,6 +298,7 @@ func _walk(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, base_y:
 	dir /= total
 	var done: float = 0.0
 	var last_pose: float = -1.0
+	var riser: float = 0.0  # rise gained since the capsule last moved on
 	for it: int in 400:
 		if done - last_pose >= 0.2 or last_pose < 0.0:
 			poses.append(pos)
@@ -259,6 +311,8 @@ func _walk(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, base_y:
 		var f: PackedFloat32Array = space.cast_motion(q)
 		pos += dir * step * f[0]
 		done += step * f[0]
+		if step * f[0] > 0.001:
+			riser = 0.0
 		if f[1] < 1.0:
 			q.transform = Transform3D(Basis.IDENTITY, pos + dir * step * f[1])
 			q.motion = Vector3.ZERO
@@ -266,7 +320,12 @@ func _walk(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, base_y:
 			var co: CollisionObject3D = instance_from_id(int(info.get("collider_id", 0))) as CollisionObject3D if not info.is_empty() else null
 			var nrm: Vector3 = info.get("normal", Vector3.ZERO) as Vector3
 			if co != null and (co.collision_layer & WALKABLE) != 0 and nrm.y >= WALK_NORMAL_Y:
+				if riser + 0.05 > _step_max + 0.001:
+					return ["%s at %.2f m (a riser over slide_step_max %.2f)" % [_path(co), done, _step_max], poses]
+				if pos.y + 0.05 - base_y > RISE_CAP + 0.001:
+					return ["%s at %.2f m (climbs over %.2f m)" % [_path(co), done, RISE_CAP], poses]
 				pos.y += 0.05  # up the slope
+				riser += 0.05
 				continue
 			return ["%s at %.2f m" % [_path(co), done], poses]
 		# Back down onto the ground (never below base_y).
