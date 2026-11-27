@@ -72,6 +72,12 @@ var _mat: Array[Material] = []
 var _bodies: Array[RID] = []  # one per batch of pieces (Jolt caps the body count)
 var _shapes: Array[RID] = []  # one per piece
 var _piece_of: Dictionary = {}  # body RID -> first piece index in that body (shape k = piece first + k)
+## Contact queries (_touching) whose piece result filled its cap (GPF fix round 2): a truncated result can drop a
+## real neighbour and report a false float, so any is a failure, never a silent miss.
+var _capped: int = 0
+const COLLISION_CAP: int = 64
+const PIECE_CAP: int = 32768
+const PIECE_CAP_MAX: int = 1 << 21  ## a full query is retried at 4x up to this
 
 
 func _check(ok: bool, what: String) -> void:
@@ -126,6 +132,7 @@ func _ready() -> void:
 		_facing()
 		_facing_negative()
 	print("INFO done (%d ms)" % (Time.get_ticks_msec() - t0))
+	_check(_capped == 0, "no contact query hit its result cap (%d did)" % _capped)
 	_free_bodies()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -342,13 +349,22 @@ func _touching(i: int, gap: float, mask: int) -> Array:
 	var out: Array = []
 	if mask & COLLISION:
 		q.collision_mask = mask & COLLISION
-		out.append_array(_space.intersect_shape(q, 64))
+		# (Truncation is harmless here: any one collision hit is all a caller reads.)
+		out.append_array(_space.intersect_shape(q, COLLISION_CAP))
 	if mask & L_PIECE:
 		q.collision_mask = L_PIECE
 		var seen: Dictionary = {}
 		# (GPF fix round 1: 8192 starved the arcade's window boards -- three joined neighbours of
 		# about 3000 triangles each -- once the broadphase order shifted.)
-		for r: Dictionary in _space.intersect_shape(q, 32768):
+		var cap: int = PIECE_CAP
+		var hits: Array[Dictionary] = _space.intersect_shape(q, cap)
+		while hits.size() >= cap and cap < PIECE_CAP_MAX:  # a full result may be truncated: ask again, wider
+			cap *= 4
+			hits = _space.intersect_shape(q, cap)
+		if hits.size() >= cap and gap <= 0.05:  # a contact query (_gap's wider report brackets only word the report)
+			_capped += 1
+			print("FAIL contact query for piece %d (%s) filled its piece cap %d: result truncated" % [i, _owner[i], cap])
+		for r: Dictionary in hits:
 			var j: int = _hit_piece(r)
 			if not seen.has(j):
 				seen[j] = true

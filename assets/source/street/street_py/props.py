@@ -969,6 +969,11 @@ def col_parts(parts):
         bm.from_mesh(me2)
         bpy.data.meshes.remove(me2)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    # GPF fix round 2: every face twice, once turned inward. Jolt ignores the back faces of a
+    # concave (trimesh) shape, so a part's inside is hollow to rays and shape queries: an eye or a
+    # stand test inside a solid part (the gazebo's king post under its roof) saw out through it.
+    for f in list(bm.faces):
+        bm.faces.new([bm.verts.new(v.co) for v in reversed(f.verts)])  # fresh verts: bmesh refuses a face over existing ones
     me = bpy.data.meshes.new("Collision")
     bm.to_mesh(me)
     bm.free()
@@ -1015,7 +1020,9 @@ def park_lamp():
     ob("RustRun", (0.124, 0.22, 0.0), (0.003, 0.1, 0.012), "rust")
     tuft("Weeds", (0.17, 0.0, 0.08), 0.2, 41)
     tuft("Weeds", (-0.16, 0.0, -0.09), 0.17, 42)
-    col_parts([box_pts(-0.12, 0.12, 0.0, 3.6, -0.12, 0.12)])
+    # the pole's collision tops out in a point (GPF fix round 2): a flat 24 cm cap was a perch the
+    # sightline probe could stand on, 3.6 m up over the park
+    col_parts([box_pts(-0.12, 0.12, 0.0, 3.15, -0.12, 0.12) + [(0.0, 3.66, 0.0)]])
 
 
 def flower_bed():
