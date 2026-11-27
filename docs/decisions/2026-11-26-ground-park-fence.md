@@ -10,3 +10,4 @@
 
 ## Accepted exceptions
 - house_north front door: the stair foot sits about 1 m inside the wall, which is a normal stair hall. Stairs up to a door are not a blocker, as long as each step is within slide_step_max (door_clearance_check).
+- Small park has no picnic table. From all 7 spots tried, its top or seats saw a spawn, so it would add a new spawn sightline. The medium and large parks keep theirs.
