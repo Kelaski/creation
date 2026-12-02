@@ -17,3 +17,18 @@ From the 2026-12-01 playtest. The user answered "go with recommendations".
 ## Facts decided (not asked)
 - Door state is host-authoritative and rewound with the tick by netfox, so replays match. Doors are on `Motor.L_DOOR`.
 - Doors are placed from each building's recorded doorway openings (`proud/<model>.json`, kind "door").
+
+## As built (2026-12-01)
+- **Interact is F**, not E: E is already Ability. PlayerInput adds the `interact` action at runtime
+  when the project's input map has none.
+- **Doors:** 27 doorways came out 15 working (16 leaves: the library's are double), 9 broken, 3 empty.
+  Joiners predict their own Interact and slam (netfox `enable_prediction` plus `NetworkRollback.mutate`).
+  `net_check door` and `door-lag` show zero corrections.
+- **Windows:** done on the school only so far: 11 of 23 open. Its street sides face SpawnD, SpawnE
+  and TagSpotB, so only the two upper south windows at x 16.3 could open there. The library,
+  arcade and bungalow already mix open and boarded windows per side. Open question: give them the
+  same per-window roll?
+- **Smaller player, open fairness item:** after filtering out grid noise, 12 long sightlines from 6 newly
+  standable spots: the Welcome Sign top (SpawnD), the corner store roof edge (SpawnD), the
+  Planetarium dome at 40 degrees (TagSpotA), and the house's porch roof (TeamZoneA). The thinner
+  capsule fits closer to edges, and the lower eye sees under edges that used to block the line. Not fixed yet.
