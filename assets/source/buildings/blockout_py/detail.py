@@ -471,13 +471,28 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         Wi.decal("PaneGrime", a0 + 0.02, a1 - 0.02, y0 + 0.02, y0 + (y1 - y0) * 0.4, "city_grime", d=0.042)
 
 
-def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0, door=True):
+DOOR_WORKING_SHARE = 0.8  ## a doorway with no state given: this share get a working door, the rest none
+DOOR_DOUBLE_MIN = 1.6  ## a working doorway this wide or wider gets double doors
+
+
+def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0, door=True, state=None,
+            paint="paintwood"):
     """Architraves round a door opening on both faces; a low concrete step outside (step = its
     depth out from the face; 6 cm tall, never a ledge). GPF: records the door ("door": face W, a0..a1,
-    y..y + h, wall thickness t) for tests/headless/door_clearance_check, which sweeps a player
-    through it; door=False for a frame round an opening that is not a door: the gym overlook)."""
+    y..y + h, wall thickness t, state) for tests/headless/door_clearance_check, which sweeps a player
+    through it; door=False for a frame round an opening that is not a door: the gym overlook).
+    Doors (2026-12-01): state "working" (an openable door, built in Godot from DoorSlot empties),
+    "broken" (the generator dresses a hanging / fallen / leaning leaf) or "empty" (no door at all);
+    None rolls working (DOOR_WORKING_SHARE) or empty from the doorway's place, so it is fixed per
+    build. paint: the working leaf's city material (paintwood, paintwood_red, paintwood_green)."""
     if door:
         glass_record(W, a0, a1, y, y + h, t, "door")
+        if state is None:
+            seed = int(round(abs(W.plane) * 1000.0 + abs(a0) * 100.0 + y * 10.0)) + (7 if W.axis == "x" else 13)
+            state = "working" if rnd(seed).random() < DOOR_WORKING_SHARE else "empty"
+        S["openings"][-1].append(state)
+        if state == "working":
+            _door_slots(W, a0, a1, h, t, y, paint)
     aw = 0.11
     for (V, on) in ((W, outer), (W.inner(t), inner)):
         if not on:
@@ -490,6 +505,24 @@ def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0
         V.proud("architrave", a0 - aw - 0.02, a1 + aw + 0.02, y + h, y + h + 0.13, 0.04)
     if step > 0:
         W.box("Step", a0 - 0.3, a1 + 0.3, y, y + 0.06, 0.0, step, "city_concrete")
+
+
+def _door_slots(W, a0, a1, h, t, y, paint):
+    """DoorSlot empties for a working doorway: one per leaf at its hinge, mid-wall at the sill, yawed
+    so the leaf runs along +x from the hinge (custom props w, h, paint: the leaf's size and city
+    material). building_post_import keeps them as Marker3Ds with their extras; DoorSystem builds a
+    Door at each. Double doors past DOOR_DOUBLE_MIN: a leaf from each jamb, meeting in the middle."""
+    mid = W.plane - W.out * t * 0.5
+    leaves = [(a0, a1 - a0, 1.0)]
+    if a1 - a0 >= DOOR_DOUBLE_MIN:
+        leaves = [(a0, (a1 - a0) * 0.5, 1.0), (a1, (a1 - a0) * 0.5, -1.0)]
+    for (hinge, w, sgn) in leaves:
+        if W.axis == "x":
+            c, yaw = (hinge, y, mid), (0.0 if sgn > 0 else 180.0)
+        else:
+            c, yaw = (mid, y, hinge), (-90.0 if sgn > 0 else 90.0)
+        o = empty(_name("DoorSlot"), c, yaw)
+        o["w"], o["h"], o["paint"] = round(w - 0.02, 3), round(h - 0.02, 3), paint
 
 
 def door_leaf(W, a_from, a_to, h, mk, y=0.0, d=0.015, ajar=False, seed=0):

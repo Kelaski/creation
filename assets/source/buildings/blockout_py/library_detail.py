@@ -195,10 +195,8 @@ for xc in (5.45, 8.55):
     FN.pts("Column", pts, "city_stone")
     FN.box("ColumnBase", xc - 0.28, xc + 0.28, 0.0, 1.0, 0.0, 0.28, "city_stone")
     FN.box("Capital", xc - 0.3, xc + 0.3, 2.3, 2.45, 0.0, 0.3, "city_stone")
-doorway(FN, 6.0, 8.0, 2.6, T, mk="city_wood_dark", step=1.4)
+doorway(FN, 6.0, 8.0, 2.6, T, mk="city_wood_dark", step=1.4, state="working")
 FN.box("Landing", 5.3, 8.7, 0.06, 0.1, 0.0, 0.9, "city_stone")
-FN.inner(T).box("Door", 8.03, 9.0, 0.02, 2.56, 0.015, 0.075, "city_walnut")
-FN.inner(T).box("DoorGlass", 8.2, 8.83, 1.3, 2.3, 0.075, 0.085, "city_glass_dirty")
 FN.box("BookReturn", 9.3, 9.9, 1.0, 1.25, 0.0, 0.06, "brass")
 FN.box("BookSlot", 9.4, 9.8, 1.08, 1.14, 0.06, 0.065, "black")
 for xr in (12.6, 13.4, 14.2):

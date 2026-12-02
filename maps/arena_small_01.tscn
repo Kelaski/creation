@@ -43,6 +43,7 @@
 [ext_resource type="Script" uid="uid://d3ss11wwjuc4t" path="res://world/arena/arena_border.gd" id="26_i8cje"]
 [ext_resource type="PackedScene" uid="uid://crxf4lumbuuxv" path="res://assets/models/buildings/rim_greens.glb" id="27_2qepg"]
 [ext_resource type="PackedScene" uid="uid://dmkmmnu8ymvtj" path="res://world/time_of_day/arena_time_of_day.tscn" id="37_1kwn4"]
+[ext_resource type="Script" uid="uid://dds5cu2xt6iys" path="res://world/doors/door_system.gd" id="44_8ce7y"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_3amjx"]
 height = 1.0
@@ -387,3 +388,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.15, -2.6)
 script = ExtResource("26_i8cje")
 
 [node name="TimeOfDay" parent="." unique_id=598201287 instance=ExtResource("37_1kwn4")]
+
+[node name="Doors" type="Node" parent="." unique_id=1985512292]
+script = ExtResource("44_8ce7y")

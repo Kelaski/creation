@@ -901,6 +901,41 @@ def kitchen_counter():
     colbox(0, -1.3, 1.3, 0.0, 0.94, -0.35, 0.35)
 
 
+def door():
+    """A working door's leaf (2026-12-01 doors): 1.0 x 2.2 m, 4.5 cm thick, hinge edge on x = 0 and
+    the leaf along +x, centred on z = 0. Godot scales it to each doorway and swings it (no collision
+    here: props/doors/door.gd builds its body). Four raised panels each face, a brass knob and
+    rose both sides, three chrome hinges, a scuffed kick plate, chipped paint and grime round the
+    knob where hands go."""
+    W, H, T = 1.0, 2.2, 0.0225
+    ob("Leaf", (W / 2, H / 2, 0), (W / 2, H / 2, T), "city_paintwood")
+    for s in (-1, 1):
+        # Stiles and rails stand proud, panels sit back between them: four panels a face.
+        for (x0, x1, y0, y1) in ((0.12, 0.46, 1.18, 2.02), (0.54, 0.88, 1.18, 2.02),
+                                 (0.12, 0.46, 0.3, 1.0), (0.54, 0.88, 0.3, 1.0)):
+            ob("Panel", ((x0 + x1) / 2, (y0 + y1) / 2, s * (T + 0.004)), ((x1 - x0) / 2, (y1 - y0) / 2, 0.004), "city_paintwood")
+            # Beads over and under each panel, 3 mm clear of it (no shared faces).
+            ob("PanelBead", ((x0 + x1) / 2, y1 + 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_paintwood")
+            ob("PanelBead", ((x0 + x1) / 2, y0 - 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_paintwood")
+        ob("KickPlate", (W / 2, 0.11, s * (T + 0.003)), (W / 2 - 0.04, 0.09, 0.003), "chrome")
+        ob("KickScuff", (0.32, 0.12, s * (T + 0.0065)), (0.09, 0.03, 0.0005), "rubber", roll=8)
+        ob("KickScuff", (0.66, 0.07, s * (T + 0.0065)), (0.06, 0.02, 0.0005), "rubber", roll=-5)
+        # Knob: a rose on the face, a neck, a fat round-ish knob (TF2 chunky).
+        tube("Rose", (0.9, 1.0, s * (T - 0.003)), (0.9, 1.0, s * (T + 0.01)), 0.035, "brass", 12)
+        tube("KnobNeck", (0.9, 1.0, s * (T + 0.006)), (0.9, 1.0, s * (T + 0.05)), 0.012, "brass", 8)
+        tube("Knob", (0.9, 1.0, s * (T + 0.044)), (0.9, 1.0, s * (T + 0.075)), 0.03, "brass", 12)
+        ob("Keyhole", (0.9, 0.9, s * (T + 0.0035)), (0.006, 0.012, 0.0035), "black")
+        ob("Grime", (0.84, 1.16, s * (T + 0.0005)), (0.07, 0.07, 0.0005), "mould")
+        # Chipped paint showing bare wood.
+        r = rng(77 if s > 0 else 78)
+        for k in range(5):
+            cx, cy = r.uniform(0.08, 0.92), r.uniform(0.25, 2.05)
+            ob("Chip", (cx, cy, s * (T + 0.0005)), (r.uniform(0.015, 0.04), r.uniform(0.01, 0.03), 0.0005), "city_oak", roll=r.uniform(-30, 30))
+    for y in (0.25, 1.1, 1.95):
+        ob("Hinge", (0.0, y, 0.0), (0.012, 0.05, T + 0.004), "chrome")
+        tube("HingePin", (0.0, y - 0.055, 0.0), (0.0, y + 0.055, 0.0), 0.008, "chrome", 8)
+
+
 # ------------------------------------------------------------------------------------------------
 def _box_uvs(o):
     """Per-face box projection UVs (1 UV = 1 m): the glb has UVs for tangents; Godot's city

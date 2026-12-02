@@ -254,7 +254,6 @@ func finish_tick(delta: float) -> void:
 	hvel = _border_clip(hvel, delta)
 	_body.velocity.x = hvel.x
 	_body.velocity.z = hvel.z
-	# TODO(doors): TagRush slams doors open here when moving faster than tuning.door_slam_speed.
 	_body.collision_mask = slots.collision_mask_now() if slots else MASK_FULL
 	bounce_cooldown -= delta
 	_check_bounce_pad(delta)
@@ -267,6 +266,7 @@ func finish_tick(delta: float) -> void:
 	_body.velocity /= f
 	_border_hold(start)
 	_record_contacts()
+	_slam_doors()
 	if wallrunning and _hit_ahead():
 		# Ran into something on the wall (a sign, an AC unit, a corner): stop dead and drop beside
 		# the wall, rather than being turned away from it.
@@ -282,6 +282,19 @@ func finish_tick(delta: float) -> void:
 	if wallrunning:
 		var right: Vector3 = Basis(Vector3.UP, _yaw).x
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
+
+
+## Running into a shut door at door_slam_speed or faster slams it open, away from you (TagRush).
+## DoorSystem.slam (the host decides, a joiner predicts its own); only this move's collisions and speed count.
+func _slam_doors() -> void:
+	if hvel.length() < tuning.door_slam_speed:
+		return
+	for i: int in _body.get_slide_collision_count():
+		var c: Object = _body.get_slide_collision(i).get_collider()
+		if c != null and c.has_meta(&"door"):
+			var doors: DoorSystem = DoorSystem.find(get_tree())
+			if doors != null:
+				doors.slam(c.get_meta(&"door") as Door, _body.global_position)
 
 
 ## This tick's move ran into something facing back against the run (more than RUN_HIT_DOT):

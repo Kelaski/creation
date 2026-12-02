@@ -15,6 +15,8 @@ extends Node
 ## near_holes=<m> keeps only eyes within that distance (in plan) of a recorded hole or broken window
 ## (assets/source/buildings/proud/*.json "openings"). Offset runs write eyes to 0.1 m.
 ##   godot --headless --path . res://tests/tools/sightline_probe.tscn -- out=<file> [stand=0] [offset=0.5] [near_holes=3]
+## doors=0 takes the working doors out (every doorway open: the most a round can show; by default
+## they stand shut, as a round starts).
 ## arena=<res path> probes another copy of the small arena (an earlier commit's scene, for a diff).
 
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
@@ -39,6 +41,7 @@ func _ready() -> void:
 	var offset: float = 0.0
 	var near: float = -1.0
 	var arena_path: String = SMALL_ARENA
+	var doors: bool = true
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("arena="):
 			arena_path = a.substr(6)
@@ -50,8 +53,12 @@ func _ready() -> void:
 			offset = float(a.substr(7))
 		elif a.begins_with("near_holes="):
 			near = float(a.substr(11))
+		elif a == "doors=0":
+			doors = false
 	var holes: PackedVector2Array = _hole_centres() if near > 0.0 else PackedVector2Array()
 	var arena: Node3D = (load(arena_path) as PackedScene).instantiate() as Node3D
+	if not doors:
+		DoorSystem.strip(arena)
 	add_child(arena)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

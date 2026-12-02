@@ -7,6 +7,9 @@ extends Node
 ## With --tag (on both; the host also gets --mode=tag) the host plays tag mode with a 12 s countdown, so the
 ## other game joins inside it. Once its clock has settled the joiner holds forward, aimed at the tag: it is
 ## frozen until the countdown ends, then walks to the tag and takes it. Both log the tag state as they have it.
+## With --door (on both) a working door stands across the joiner's path, 1.4 m ahead of its spawn:
+## the joiner presses Interact at DOOR_INTERACT_AT (predicted in its game, decided by the host),
+## then walks through the open doorway. Both log the door's state (DOOR tick frac target).
 ##   host:   godot --headless --path . res://tests/headless/net_check.tscn -- --host --port=27205 --log=host.log
 ##   player: godot --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=27205 --log=client.log
 
@@ -27,6 +30,10 @@ const TAG_SPEED: float = 10.0  ## --tag: walking speed (m/s; a zone can be 90 m 
 const TAG_LOG_EVERY: int = 60  ## --tag: ticks between samples of the tag state
 const TAG_HELD_TICKS: int = 240  ## --tag: the joiner stops this long after it sees the tag held
 const TAG_TIMEOUT: float = 40.0  ## --tag: ...or this long (s) after its track started (compare_net then fails it)
+const DOOR_SLOT_AT: Vector3 = Vector3(4.7, 0.0, 3.6)  ## --door: the hinge (the joiner spawns at 5.4, 5)
+const DOOR_W: float = 1.4
+const DOOR_INTERACT_AT: float = 0.5  ## --door: s into the track the joiner presses Interact
+const DOOR_WALK: Array[float] = [1.2, 3.0]  ## --door: s into the track it walks forward
 const SETTLE_TIMEOUT: float = 15.0  ## s after spawning it starts anyway (compare_net then reports the clock never settled)
 
 var _log: FileAccess
@@ -52,6 +59,8 @@ var _tag: TagMatch
 var _joiner: Player  ## --tag: the joining player's character (on both games)
 var _join_logged: bool = false
 var _held_since: int = -1  ## --tag, joiner: the tick it first saw the tag held
+var _door_mode: bool = false  ## --door: a door in the joiner's path (see above)
+var _doors: DoorSystem
 var _settle_from: int = -1  ## joiner: tick since which its clock has been within a tick of the host's
 
 
@@ -70,6 +79,8 @@ func _ready() -> void:
 			_dead_join = true
 		elif arg == "--tag":
 			_tag_mode = true
+		elif arg == "--door":
+			_door_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	var map: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
 	map.player_spawned.connect(_on_player_spawned)
@@ -79,6 +90,18 @@ func _ready() -> void:
 		var tuning: TagTuning = (load(TagMatch.TUNING_PATH) as TagTuning).duplicate() as TagTuning
 		tuning.preround_time = TAG_PREROUND
 		_tag.tuning = tuning  # before its _ready, which builds the round from it
+	if _door_mode:
+		var slot := Marker3D.new()
+		slot.name = "DoorSlot"
+		slot.position = DOOR_SLOT_AT
+		slot.set_meta(&"extras", {"w": DOOR_W, "h": 2.2, "paint": "paintwood"})
+		map.add_child(slot)
+		_doors = DoorSystem.new()
+		_doors.name = "Doors"
+		map.add_child(_doors)  # after the slot: it builds its doors from the map's slots on ready
+		NetworkTime.after_tick.connect(func(_dt: float, tick: int) -> void:
+			if not _doors.doors.is_empty():
+				_lines.append("DOOR %d %.4f %d" % [tick, _doors.door_frac[0], _doors.door_target[0]]))
 	add_child(map)
 	if _tag_mode:
 		NetworkTime.after_tick.connect(_log_tag)  # connected after TagMatch's: the state once it has moved on
@@ -202,6 +225,12 @@ func _process(delta: float) -> void:
 	if t >= TRACK_SECONDS:
 		_flush_lines()
 		get_tree().quit(0)
+		return
+	if _door_mode:
+		_me.input.yaw = 0.0
+		_me.input.latch_interact(t >= DOOR_INTERACT_AT and t < DOOR_INTERACT_AT + 0.1)
+		var walk: bool = t >= DOOR_WALK[0] and t < DOOR_WALK[1]
+		_me.input._latch(false, false, false, false, Vector2(0, -1) if walk else Vector2.ZERO)
 		return
 	var move := Vector2(0, -1)
 	if t >= 8.0:

@@ -140,7 +140,7 @@ for a in (-0.8, 1.4):
 WS.box("CanopyGutter", -1.0, 1.6, 3.42, 3.52, 0.75, 0.83, "pipe")
 WS.tube("CanopyPipe", (1.55, 3.45, 0.79), (1.55, 0.06, 0.79), 0.035, "pipe")
 clock(WS, 0.3, 6.2, d=0.0)
-doorway(WS, *DOOR_S[:2], 2.4, T, mk="frame_green", outer=False, step=1.1)
+doorway(WS, *DOOR_S[:2], 2.4, T, mk="frame_green", outer=False, step=1.1, state="broken")
 # Double doors: one leaf open flat against the wall, the other hanging off its top hinge.
 door_leaf(WS.inner(T), 1.13, 1.93, 2.4, "door_red")
 with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
@@ -151,7 +151,7 @@ WS.tube("Flagpole", (2.2, 4.6, 0.05), (2.2, 6.0, 1.45), 0.03, "steel", sides=6)
 WS.box("FlagBracket", 2.12, 2.28, 4.5, 4.75, 0.0, 0.12, "steel_dk")
 WS.obox("Flag", 2.2, 5.15, 1.3, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
 # Side doors: frames, a step, a leaf flat against the wall; a security light over each.
-doorway(WW, *DOOR_W[:2], 2.4, T, mk="frame_green", step=0.6)
+doorway(WW, *DOOR_W[:2], 2.4, T, mk="frame_green", step=0.6, state="broken")
 with clutter("DoorLeaning", col=("hull", ("DoorLeaning",)), separate=False):  # solid (Q1 solid_look)
     WW.obox("DoorLeaning", 6.95, 1.18, 0.16, 0.5, 1.15, 0.025, "door_blue", lean=-5)
 WW.box("SecLight", 8.2, 8.6, 2.75, 3.0, 0.0, 0.16, "steel_dk")
@@ -162,9 +162,8 @@ WW.box("SecLens", 8.24, 8.56, 2.77, 2.83, 0.16, 0.175, "sec_light")
 for x in (6.8, 8.4):
     tube("UplightCan", (x, 0.15, -2.5), (x, 0.24, -2.5), 0.075, "steel_dk", 8)
     tube("UplightLens", (x, 0.24, -2.5), (x, 0.25, -2.5), 0.06, "sec_light", 8)
-doorway(WN, *DOOR_YARD[:2], 2.4, T, mk="frame_green", step=0.6)
-door_leaf(WN.inner(T), DOOR_YARD[0] - 0.03, DOOR_YARD[0] - 1.03, 2.4, "door_blue")
-doorway(GN, *DOOR_GYM_N[:2], 2.6, T, mk="frame_green", step=0.6)
+doorway(WN, *DOOR_YARD[:2], 2.4, T, mk="frame_green", step=0.6, state="working", paint="paintwood_green")
+doorway(GN, *DOOR_GYM_N[:2], 2.6, T, mk="frame_green", step=0.6, state="broken")
 GN.box("SecLight", 15.6, 16.0, 2.95, 3.2, 0.0, 0.16, "steel_dk")
 GN.box("SecLens", 15.64, 15.96, 2.97, 3.03, 0.16, 0.175, "bulb_dead")
 GN.obox("DoorFallen", 17.4, 0.05, 1.15, 0.45, 0.025, 1.05, "door_blue")
@@ -426,18 +425,19 @@ for f in range(3):
             px, pz, yaw = rr.uniform(x0 + 0.5, x1 - 0.5), rr.uniform(0.8, 6.5), rr.uniform(0, 180)
             if clear_of(SPOTS, px, y0, pz) and not (f == 2 and _in_hole(px, pz, 0.25)):  # (Q1: three lay over the hole)
                 obox("Paper", (px, y0 + (0.023 if y0 == 0.0 else 0.008), pz), (0.11, 0.002, 0.15), "paper", yaw=yaw)
-        # Classroom doors: frames both sides, the leaf open flat in the room.
+        # Classroom doors: frames both sides; most hold a working door (2026-12-01), the rest lie
+        # fallen in the room. (Drawn here, before the doorway: the same draw that once chose
+        # leaf open flat / fallen, so the room's later rolls are unchanged.)
         da = {0: (5.5, 6.7), 1: (10.6, 11.8), 2: (15.6, 16.8)}[k]
-        doorway(WF("x", 7.3, 1), da[0], da[1], 2.2, T, mk="city_wood_dark", y=y0)
+        working = rr.random() < 0.85
+        doorway(WF("x", 7.3, 1), da[0], da[1], 2.2, T, mk="city_wood_dark", y=y0, state="working" if working else "broken")
         if f >= 1 and k == 0:
             # The stair links: flight 2's top pocket (floor 3, school.py LINK) and the pocket under
             # it (floor 2, LINK2) open east through WallStair into ClassA2 / ClassA1, frames on both
             # faces, no leaf (the door is gone).
             L = LINK if f == 2 else LINK2
-            doorway(WF("z", 3.6, 1), L[0], L[1], L[3] - L[2], T, mk="city_wood_dark", y=y0)
-        if rr.random() < 0.7:
-            door_leaf(WF("x", 7.0, -1), da[1] + 0.03, da[1] + 1.23, 2.2, "city_paintwood", y=y0)
-        else:
+            doorway(WF("z", 3.6, 1), L[0], L[1], L[3] - L[2], T, mk="city_wood_dark", y=y0, state="empty")
+        if not working:
             obox("DoorFallen", ((da[0] + da[1]) / 2, y0 + 0.04, 6.3), (0.6, 0.025, 1.05), "city_paintwood", yaw=80)
 
 # ---------------------------------------------------------------- the collapsed floor (3 -> 2)

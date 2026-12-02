@@ -135,6 +135,9 @@ func _is_empty(n: Node) -> bool:
 func _to_marker(old: Node, parent: Node, root: Node) -> void:
 	var m: Marker3D = Marker3D.new()
 	m.transform = (old as Node3D).transform
+	# Its custom properties (a DoorSlot's leaf size and paint) stay with it.
+	if old.has_meta(&"extras"):
+		m.set_meta(&"extras", old.get_meta(&"extras"))
 	var old_name: String = String(old.name)
 	var idx: int = old.get_index()
 	parent.remove_child(old)

@@ -168,15 +168,8 @@ for (W, a0, a1, y0, y1, mk) in ((WW.inner(T), 25.0, 26.4, 1.0, 2.4, "pink"), (WW
         W.box("RodBracket", a, a + 0.02, y1 + 0.11, y1 + 0.16, 0.0, 0.065, "brass")
     W.box("Curtain", a0 - 0.28, a0 - 0.02, y0 - 0.25, y1 + 0.12, 0.07, 0.1, mk)
     W.obox("Curtain", a1 + 0.15, (y0 + y1) / 2, 0.085, 0.13, (y1 - y0) / 2 + 0.15, 0.015, mk, tilt=-6)
-doorway(WW, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.0)
-# The doors (Q1 named bug: both stood free in front of the opening, held by nothing and with no
-# collision). The front door hangs open inside on its north jamb, square to the wall along the
-# hall's north edge (solid: it has collision); the screen door is swung right round on its south
-# jamb, flat against the facade, hinges to the architrave.
-with clutter("FrontDoor", col=("box", ("FrontDoor",)), separate=False):
-    box("FrontDoor", T, T + 1.0, 0.015, 2.25, 29.4, 29.45, "door_red", collide=False)
-for y in (0.35, 1.85):
-    box("DoorHinge", T - 0.01, T + 0.03, y, y + 0.1, 29.36, 29.47, "brass", collide=False)
+doorway(WW, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.0, state="working", paint="paintwood_red")
+# The front door is a working door (2026-12-01: DoorSlot, built in Godot).
 # (V2 named bug, two doorways: the screen door swung flat against the facade beside the real one
 # read as a second, closed door. It has come off and lies in the front yard by the porch step.)
 obox("ScreenDoorFallen", (-1.9, 0.012, 25.3), (0.4, 0.012, 0.6), "trim_white", yaw=85)

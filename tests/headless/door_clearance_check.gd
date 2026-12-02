@@ -66,6 +66,7 @@ func _ready() -> void:
 
 func _check_arena(path: String) -> void:
 	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
+	DoorSystem.strip(arena)  # a working door's leaf is not a blocker: players open it (door_check)
 	add_child(arena)
 	for i: int in 3:
 		await get_tree().physics_frame

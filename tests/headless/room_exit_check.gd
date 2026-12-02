@@ -135,6 +135,7 @@ func _ready() -> void:
 	_capsule.height = _p.motor.tuning.stand_h - LIFT
 	var arena: Node3D = (load(SMALL_ARENA) as PackedScene).instantiate() as Node3D
 	arena.position = ARENA_OFFSET
+	DoorSystem.strip(arena)  # doors open for players (door_check); these walks test the rest
 	add_child(arena)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

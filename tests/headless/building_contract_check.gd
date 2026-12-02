@@ -92,7 +92,7 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	# corner's wreck on floor 2 (Rubble_1) and in the yard (Rubble_2); the garage heap is Rubble_3.
 	"house_north": ["ClutterCol_Chimney_1", "ClutterCol_VentStack_1", "ClutterCol_Antenna_1", "ClutterCol_YardTire_1",
 		"ClutterCol_YardCan_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
-		"ClutterCol_FrontDoor_1", "ClutterCol_Rocker_1", "ClutterCol_WallCab_1", "ClutterCol_TV_1", "ClutterCol_Bed_1"],
+		"ClutterCol_Rocker_1", "ClutterCol_WallCab_1", "ClutterCol_TV_1", "ClutterCol_Bed_1"],
 	# Q3: the heap under the caved roof chunk (Rubble_1; the back wall's is Rubble_2 now).
 	"bungalow": ["ClutterCol_Chimney_1", "ClutterCol_RoofDish_1", "ClutterCol_VentStack_1", "FloorClutterCol_RubbleYard_1",
 		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "ClutterCol_HoseReel_1", "ClutterCol_TV_1", "ClutterCol_Bed_1",

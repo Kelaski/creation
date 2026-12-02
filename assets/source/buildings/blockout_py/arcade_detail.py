@@ -101,7 +101,7 @@ for (W, a0, a1) in ((WS, 22.0, 34.0), (WN, 22.0, 34.0), (WW, -1.0, 13.0), (WE, -
 for (a0, a1, y0, y1) in GLASS:
     window_open(WS, a0, a1, y0, y1, T, 610 + int(a0), frame="chrome")
     WS.box("KickPlate", a0, a1, 0.62, y0 - 0.13, 0.0, 0.02, "chrome")
-doorway(WS, DOOR[0], DOOR[1], 2.6, T, mk="chrome", step=0.0)
+doorway(WS, DOOR[0], DOOR[1], 2.6, T, mk="chrome", step=0.0, state="broken")
 
 
 def glass_door(hinge, yaw, w, h, frame="chrome"):
@@ -210,7 +210,7 @@ for (W, a0, a1) in ((WW, -1.0, 13.0), (WE, -1.0, 13.0), (WN, 22.0, 34.0)):
         streak(W, a, a + w, lo, 7.9 if broken else H - 0.56, 0.008 if broken else 0.07)
         a += w + r.uniform(1.5, 3.0)
 # Back door: steel door ajar, a dead caged light over it, trash bags.
-doorway(WN, BACK[0], BACK[1], 2.4, T, mk="arc_trim")
+doorway(WN, BACK[0], BACK[1], 2.4, T, mk="arc_trim", state="broken")
 # The back step starts 2 cm inside the wall: its back face would lie on the plane of the rim
 # lawn's edge there (z 13), which is a z-fight.
 WN.box("BackStep", BACK[0] - 0.3, BACK[1] + 0.3, 0.0, 0.06, -0.02, 0.6, "city_concrete")

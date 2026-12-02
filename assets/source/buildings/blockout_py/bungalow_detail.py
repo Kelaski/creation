@@ -137,8 +137,7 @@ for (W, a0, a1, y0, shut) in ((WN, 24.0, 25.4, 1.0, True), (WN, 19.0, 20.4, 1.0,
         tuft("Flowers", W.P(a, y0 - 0.14, 0.2), 0.22, r.randint(0, 9999))
         W.tube("FlowerStem", (a + 0.02, y0 - 0.15, 0.2), (a + 0.02, y0 + 0.03, 0.2), 0.006, "weeds", 4)
         ball("Flower", W.P(a + 0.02, y0 + 0.06, 0.2), 0.035, r.choice(("flower_r", "flower_y", "white")), rings=2, sides=6)
-doorway(WN, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.55)
-door_leaf(WN.inner(T), DOOR[0] - 0.03, DOOR[0] - 1.13, 2.3, "door_yellow")
+doorway(WN, DOOR[0], DOOR[1], 2.3, T, mk="trim_white", step=0.55, state="working")
 WN.box("DoorStep2", DOOR[0] - 0.15, DOOR[1] + 0.15, 0.0, 0.03, 0.55, 0.85, "city_concrete")
 # The door hood: a little gable on brackets over the step (above head height).
 WN.box("HoodBeam", DOOR[0] - 0.3, DOOR[1] + 0.3, 2.45, 2.55, 0.0, 0.75, "trim_white")

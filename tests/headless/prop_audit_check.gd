@@ -26,7 +26,8 @@ const ARENA: String = "res://maps/arena_small_01.tscn"
 const L_FLOOR: int = 1
 const L_WALL: int = 2
 const L_SOLID: int = 16
-const COLLISION: int = L_FLOOR | L_WALL | L_SOLID
+const L_DOOR: int = 8  ## working doors (DoorSystem): solid leaves
+const COLLISION: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID
 ## Private layer for the audit's own per-piece bodies.
 const L_PIECE: int = 1 << 19
 const WELD: float = 1000.0  ## vertices within 1 mm are one

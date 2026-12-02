@@ -11,8 +11,12 @@ const INPUT_PROPS: PackedStringArray = [
 	"crouch_held", "crouch_pressed", "crouch_only_pressed",
 	"ability_pressed", "ability_held",
 	"fire_held", "fire_pressed", "ads_held", "reload_pressed", "view_tick",
-	"strafe_turn",
+	"strafe_turn", "interact_pressed",
 ]
+## Interact (open / shut doors): F by default, added at runtime when the project has no such action
+## (E is Ability).
+const INTERACT_ACTION: StringName = &"interact"
+const INTERACT_KEY: Key = KEY_F
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
@@ -41,6 +45,7 @@ var fire_held: bool = false
 var fire_pressed: bool = false
 var ads_held: bool = false
 var reload_pressed: bool = false
+var interact_pressed: bool = false
 ## The tick of the other players' state this game is showing (for lag compensation): the tick
 ## being gathered on the host; on a joiner, the host tick of the other players' state that was on
 ## screen when the input was latched (see note_shown and shown_view).
@@ -70,6 +75,8 @@ var _reload_now: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
 var _crouch_toggle: bool = false
+var _interact_now: bool = false
+var _interact_latch: bool = false
 var _last_yaw: float = 0.0
 var _have_last_yaw: bool = false
 var _fire_swallow: bool = false  ## fire held since the mouse was free: not read until let go
@@ -80,6 +87,7 @@ var _ads_swallow: bool = false
 ## on until the end of the frame, and a tick run meanwhile must not reach it (it can't ask for its
 ## authority there).
 func _enter_tree() -> void:
+	ensure_interact_action()
 	# Before every tick, not once per frame: below 60 fps netfox runs several ticks in a frame and
 	# records input after each, so a press must be handed to the first of them only.
 	NetworkTime.before_tick.connect(_on_before_tick)
@@ -107,6 +115,23 @@ func _process(_delta: float) -> void:
 		mouse[0],
 		mouse[1],
 		Input.is_action_pressed(&"reload"))
+	latch_interact(Input.is_action_pressed(INTERACT_ACTION))
+
+
+## Adds the Interact action (INTERACT_KEY) when the project's input map has none.
+static func ensure_interact_action() -> void:
+	if InputMap.has_action(INTERACT_ACTION):
+		return
+	InputMap.add_action(INTERACT_ACTION)
+	var ev := InputEventKey.new()
+	ev.keycode = INTERACT_KEY
+	InputMap.action_add_event(INTERACT_ACTION, ev)
+
+
+## Interact as it is now; a press since the last tick stays pressed until then.
+func latch_interact(down: bool) -> void:
+	_interact_latch = _interact_latch or (down and not _interact_now)
+	_interact_now = down
 
 
 ## Fire and ADS as the tick should see them: up while the mouse is free (a click to refocus the
@@ -165,8 +190,10 @@ func gather(tick: int = 0) -> void:
 	fire_pressed = _fire_latch
 	ads_held = _ads_now
 	reload_pressed = _reload_latch
+	interact_pressed = _interact_latch
 	_fire_latch = false
 	_reload_latch = false
+	_interact_latch = false
 	move = _move_now
 	strafe_turn = turn_dir(angle_difference(_last_yaw, yaw), NetworkTime.ticktime) if mouse_strafe and _have_last_yaw else 0
 	_last_yaw = yaw
@@ -203,8 +230,10 @@ func turn_dir(dyaw: float, dt: float) -> int:
 func clear_presses() -> void:
 	_fire_latch = false
 	_reload_latch = false
+	_interact_latch = false
 	fire_pressed = false
 	reload_pressed = false
+	interact_pressed = false
 	_jump_latch = false
 	_crouch_latch = false
 	_crouch_only_latch = false

@@ -87,7 +87,7 @@ for (W, a0, a1, door, glass) in ((WN, -26.5, -17.0, DOOR_N, GLASS_N), (WE, -26.5
     cornice(W, a0 if W is WN else -22.15, a1, H, T, "city_concrete", grow=0.05, ridge=W is WN)
     for i, (g0, g1, y0, y1) in enumerate(glass):
         window_open(W, g0, g1, y0, y1, T, 700 + i + (10 if W is WE else 0), frame="green_paint")
-    doorway(W, door[0], door[1], 2.5, T, mk="green_paint", step=0.5)
+    doorway(W, door[0], door[1], 2.5, T, mk="green_paint", step=0.5, state="broken")
     # A transom bar across the door head and the push bar of the leaf hanging off one hinge.
     W.box("Transom", door[0], door[1], 2.2, 2.28, -T * 0.6, -T * 0.4, "green_paint")
 # (Q3: broken off at the fallen corner and where the parapet crumbled away.)

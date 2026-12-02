@@ -58,6 +58,7 @@ func _set_input(move: Vector2, yaw: float, jump_pressed: bool = false, jump_held
 	i.crouch_only_pressed = false
 	i.ability_pressed = false
 	i.ability_held = false
+	i.interact_pressed = false
 	i.strafe_turn = 0
 
 

@@ -58,6 +58,7 @@ def read(path):
     extra["AMMO"], extra["VT"], extra["TPOS"], extra["HSHOT_INFO"] = {}, {}, {}, {}
     extra["CLK"] = {}
     extra["TAG"], extra["TAGEV"], extra["TEAM"] = {}, [], {}
+    extra["DOOR"] = {}
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             parts = line.split()
@@ -89,6 +90,8 @@ def read(path):
                 extra["TAGEV"].append((int(parts[1]), int(parts[2])))
             elif parts[0] == "TAGJOIN" and len(parts) == 7:
                 extra.setdefault("TAGJOIN", tuple(int(v) for v in parts[1:]))
+            elif parts[0] == "DOOR" and len(parts) == 4:
+                extra["DOOR"][int(parts[1])] = (float(parts[2]), int(parts[3]))
             elif parts[0] == "TEAM" and len(parts) == 3:
                 extra["TEAM"][int(parts[1])] = int(parts[2])
             elif parts[0] in ("ME", "TRACK") and len(parts) == 2:
@@ -198,6 +201,23 @@ def check_combat(a, hx, cx, check, settle, skipped, rtt):
     check(peak >= 9.0, "target strafed at %.1f m/s peak (at least 9)" % peak)
 
 
+def check_door(hx, cx, client_pos, check):
+    """--door: the host opened the door from the joiner's Interact, the joiner's game shows it open
+    too and agrees with the host at the end, and the joiner walked through the doorway."""
+    h, c = hx["DOOR"], cx["DOOR"]
+    check(len(h) > 60 and len(c) > 60, "door state logged: host %d ticks, client %d" % (len(h), len(c)))
+    if not h or not c:
+        return
+    check(any(tg == -1 for _, tg in h.values()), "host: the joiner's Interact opened the door away from it (target -1)")
+    check(any(f <= -0.99 for f, _ in c.values()), "joiner: its game shows the door fully open")
+    common = sorted(set(h) & set(c))
+    last = common[-1] if common else None
+    check(last is not None and abs(h[last][0] - c[last][0]) < 1e-3 and h[last][1] == c[last][1],
+          "door state agrees at the end (tick %s: host %s, client %s)" % (last, h.get(last), c.get(last)))
+    reached = min(p[2] for p in client_pos.values())
+    check(reached < 3.6 - 1.0, "joiner walked through the doorway (reached z %.2f, door at z 3.6)" % reached)
+
+
 def check_dead_join(hx, cx, check):
     seen, mine = cx["HPH"], hx["HPH"]
     check(len(seen) >= 6 and len(mine) >= 6, "health logged: client %d lines, host %d" % (len(seen), len(mine)))
@@ -278,6 +298,7 @@ def main():
     ap.add_argument("--combat", action="store_true", help="also check the shots (see above)")
     ap.add_argument("--dead-join", action="store_true", help="check the joiner's view of the dead-then-respawned host player's health")
     ap.add_argument("--tag", action="store_true", help="check the joiner's copy of the tag state (see above)")
+    ap.add_argument("--door", action="store_true", help="check a door opened by the joiner (net_check --door)")
     ap.add_argument("--min-hit", type=float, default=1.0, help="with --combat: share of aimed shots that must hit")
     ap.add_argument("--max-view-lag", type=int, default=6, help="with --combat: most ticks view_tick may trail the current tick")
     a = ap.parse_args()
@@ -328,6 +349,8 @@ def main():
         check_dead_join(hx, cx, check)
     elif a.tag:
         check_tag(hx, cx, client, check, settle)
+    elif a.door:
+        check_door(hx, cx, client, check)
     elif len(hp) == 6:
         moved = math.dist((hp[0], hp[2]), (hp[3], hp[5]))  # along the ground: it settles onto the floor from its spawn height
         check(moved < 0.01 and passed < hp[5] - 1.0, "players_pass_through (host player moved %.3f m; client reached z %.2f)" % (moved, passed))

@@ -5,6 +5,8 @@
 #   tests/tools/run_net_check.sh combat      # the player shoots the host's strafing player, direct
 #   tests/tools/run_net_check.sh combat-lag  # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
+#   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
+#   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
@@ -89,9 +91,10 @@ case "$MODE" in
 	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 24" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
+	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
 esac
 LAGGED=0
-case "$MODE" in lag|combat-lag) LAGGED=1 ;; esac
+case "$MODE" in lag|combat-lag|door-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27206
 	MAX_CORR=0.25

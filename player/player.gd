@@ -122,10 +122,19 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 			motor.begin_tick(input, delta)
 			slots.tick(input, motor, delta)
 			weapon.tick(input, motor, slots, delta)
+			if input.interact_pressed:
+				_interact()
 			motor.finish_tick(delta)
 		life.protection_tick(self, before, delta)  # counts down; doing anything ends it
 	_last_good = global_transform
 	ticked.emit(tick, is_fresh)
+
+
+## Interact: opens or shuts the door this player looks at (DoorSystem; the host decides, a joiner predicts its own).
+func _interact() -> void:
+	var doors: DoorSystem = DoorSystem.find(get_tree())
+	if doors != null:
+		doors.interact(motor.eye_position(), motor.aim_dir(), global_position, [get_rid()])
 
 
 ## Puts the player at `pos` with no speed, and makes that the last good place (respawning: an
