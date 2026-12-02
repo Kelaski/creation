@@ -1199,6 +1199,16 @@ def gazebo():
         L = math.hypot(x1 - x0, z1 - z0) / 2 - 0.08
         ob("Beam", (mx, EAVE - 0.09, mz), (L + 0.08, 0.075, 0.06), "paint_white", yaw=yaw)
         ob("Fascia", (mx * 1.2, EAVE - 0.04, mz * 1.2), (L + 0.3, 0.08, 0.02), "city_paintwood_red", yaw=yaw)
+        # A scalloped fretwork valance hung under the fascia (2026-12-01: the smaller player's low
+        # sightlines slipped under the old eave onto SpawnD, TagSpotA and TeamZoneA from 25-40 m).
+        # Hung 5 mm behind the fascia and up behind it (it holds the valance up).
+        vf = 1.1785
+        ob("Valance", (mx * vf, EAVE - 0.25, mz * vf), (L + 0.24, 0.19, 0.012), "paint_white", yaw=yaw)
+        ux, uz = math.cos(math.radians(-yaw)), math.sin(math.radians(-yaw))
+        for i in range(7):
+            t = -L - 0.12 + (i + 0.5) * (2 * L + 0.24) / 7
+            ob("Scallop", (mx * vf + ux * t, EAVE - 0.44, mz * vf + uz * t), (0.07, 0.025, 0.011), "paint_white", yaw=yaw)
+            ob("Fret", (mx * vf + ux * t, EAVE - 0.29, mz * vf + uz * t), (0.035, 0.06, 0.014), "city_paintwood_red", yaw=yaw, roll=45)
         if k in (1, 4):
             continue  # the entrances (south and north)
         ob("RailTop", (mx, 0.95, mz), (L, 0.03, 0.04), "paint_white", yaw=yaw)
@@ -1249,12 +1259,13 @@ def gazebo():
         ob("Tag", (x + 0.057, 1.3 + j * 0.06, z), (0.002, 0.025, 0.04), "graffiti2" if j % 2 else "graffiti")
     for k in range(6):
         tuft("Weeds", (deck[k][0] * 1.03, 0.0, deck[k][1] * 1.03), 0.22, 710 + k)
-    # collision: the six posts, the king post, the steep roof (the deck is the floor's)
+    # collision: the six posts, the king post, the steep roof down to the valance's foot (the deck
+    # is the floor's)
     kp = [(KP * math.cos(math.radians(22.5 + 45 * i)), KP * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]  # the lathe's vertices
     parts = [[(x, 0.0, z) for (x, z) in kp] + [(x, EAVE, z) for (x, z) in kp]]
     for (x, z) in P:
         parts.append(box_pts(x - 0.08, x + 0.08, 0.0, EAVE, z - 0.08, z + 0.08))
-    parts.append([(x, EAVE - 0.16, z) for (x, z) in ro] + [(0.0, apex, 0.0)])
+    parts.append([(x, EAVE - 0.16, z) for (x, z) in ro] + [(x * 0.99, EAVE - 0.45, z * 0.99) for (x, z) in ro] + [(0.0, apex, 0.0)])
     col_parts(parts)
 
 

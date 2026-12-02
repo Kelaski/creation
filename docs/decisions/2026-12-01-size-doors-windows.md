@@ -28,7 +28,11 @@ From the 2026-12-01 playtest. The user answered "go with recommendations".
   and TagSpotB, so only the two upper south windows at x 16.3 could open there. The library,
   arcade and bungalow already mix open and boarded windows per side. Open question: give them the
   same per-window roll?
-- **Smaller player, open fairness item:** after filtering out grid noise, 12 long sightlines from 6 newly
-  standable spots: the Welcome Sign top (SpawnD), the corner store roof edge (SpawnD), the
-  Planetarium dome at 40 degrees (TagSpotA), and the house's porch roof (TeamZoneA). The thinner
-  capsule fits closer to edges, and the lower eye sees under edges that used to block the line. Not fixed yet.
+- **Smaller player sightlines, fixed:** after filtering out grid noise, 12 long sightlines appeared from 6 spots
+  that were already standable: the Welcome Sign top, the corner store roof edge, the Planetarium dome
+  flank and the house porch roof. All 12 slipped under the park Gazebo's eave, because the smaller body's
+  lower aim points (0.79 / 1.41 m, not 0.9 / 1.6 m) cleared its 2.54 m roof rim. Fix: a fretwork
+  valance hung under the eave, with the roof collision down to 2.25 m at the rim. Real-eye probe
+  against the original map: 0 genuinely new lines on both grids (5542 / 6326 long lines, against 6027 /
+  6851). The 29 / 17 remaining exact-position differences each sit within one 1 m cell, at the same
+  level, of a spot that already saw that marker: a capsule fitting closer to walls, not a new view.

@@ -197,7 +197,7 @@ func _run(body: Array[StaticBody3D], a: float, process_ticks: bool) -> Array:
 	var face: Vector3 = Vector3(-1, 0, 0)
 	var tangent: Vector3 = Vector3(0, 0, 1)
 	var c: Vector3 = box.get_center()
-	var hit_pt: Vector3 = Vector3(box.position.x - 0.4, 0.0, c.z)
+	var hit_pt: Vector3 = Vector3(box.position.x - (_p.motor.tuning.radius + 0.02), 0.0, c.z)  # the capsule aimed 2 cm into the face
 	var ar: float = deg_to_rad(a)
 	var dir: Vector3 = (-face * cos(ar) + tangent * sin(ar)).normalized()
 	var yaw: float = atan2(-dir.x, -dir.z)
