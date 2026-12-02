@@ -22,6 +22,7 @@ func _ready() -> void:
 		test_model(id)
 	test_grenade()
 	test_poses()
+	test_drum_clear()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -141,6 +142,8 @@ func test_poses() -> void:
 	for k: int in 23:
 		peak = maxf(peak, WeaponModel.drum_shot_turn(WeaponModel.DRUM_TURN_TIME * k / 22.0))
 	_check(peak > step * 1.02 and peak < step * 1.25, "the turn snaps a little past the chamber and settles (peak %.0f%%)" % (100.0 * peak / step))
+	_check(WeaponModel.DRUM_TURN_TIME <= 0.12 and is_equal_approx(WeaponModel.drum_shot_turn(0.12), step) and is_equal_approx(WeaponModel.drum_shot_turn(0.5), step), "the snap is one chamber (60 deg), done within 0.12 s (%.2f s)" % WeaponModel.DRUM_TURN_TIME)
+	_check(WeaponModel.drum_shot_turn(1.0 / 60.0) > step * 0.3, "the snap starts at the shot (%.0f deg one frame in)" % rad_to_deg(WeaponModel.drum_shot_turn(1.0 / 60.0)))
 	var base: float = 0.0
 	var since: float = 10.0
 	for n: int in 4:  # four shots, 2 s apart (the launcher fires every 2 s)
@@ -171,8 +174,6 @@ func test_poses() -> void:
 	var bat_m: Node3D = WeaponModel.build("bat")
 	_check(WeaponModel.ads_position(bat_m, Vector3(1, 2, 3)) == Vector3(1, 2, 3), "the bat has no sights: it keeps the shared aim position")
 	bat_m.free()
-	var want: float = rad_to_deg(2.0 * atan((WeaponModel.SCOPE_LENS_R / WeaponModel.SCOPE_RELIEF) / 2.5))
-	_check(is_equal_approx(WeaponModel.scope_fov(2.5), want) and WeaponModel.scope_fov(2.5) < WeaponModel.scope_fov(1.0), "the scope camera magnifies by the zoom (%.1f deg at 2.5)" % want)
 	# The bat twirls on Reload and ends where it started.
 	var bat: Node3D = WeaponModel.build("bat")
 	var tw: Array = WeaponModel.pose(bat, "bat", {"flourish": 0.5})
@@ -181,3 +182,39 @@ func test_poses() -> void:
 	_check((tw[1] as Vector3).length() > 1.0, "the bat twirls on Reload")
 	_check((done[0] as Vector3).length() < 0.001 and (is_equal_approx(fposmod(r.z, TAU), 0.0) or is_equal_approx(fposmod(r.z, TAU), TAU)), "the twirl ends a whole turn round, where it started")
 	bat.free()
+
+
+## The launcher's frame stays out of its drum: at rest no vertex of the Body sits inside the
+## cylinder the drum's chambers fill (the axle, a Drum part, runs through it on its own).
+func test_drum_clear() -> void:
+	var gl: Node3D = WeaponModel.build("gl")
+	var drum := gl.get_node(^"Drum") as MeshInstance3D
+	var body := gl.get_node(^"Body") as MeshInstance3D
+	var c: Vector3 = drum.position
+	# The cylinder from the drum's own mesh: its widest reach and the length of everything off the axle.
+	var r: float = 0.0
+	var z0: float = INF
+	var z1: float = -INF
+	for v: Vector3 in _verts(drum.mesh):
+		var d: float = Vector2(v.x, v.y).length()
+		r = maxf(r, d)
+		if d > 0.02:
+			z0 = minf(z0, v.z)
+			z1 = maxf(z1, v.z)
+	var inside: int = 0
+	var worst: Vector3 = Vector3.ZERO
+	for v: Vector3 in _verts(body.mesh):
+		var p: Vector3 = body.transform * v - c
+		if Vector2(p.x, p.y).length() < r and p.z > z0 and p.z < z1:
+			inside += 1
+			worst = p + c
+	_check(r > 0.06 and z1 - z0 > 0.12, "gl: the drum is a cylinder (radius %.3f, length %.3f)" % [r, z1 - z0])
+	_check(inside == 0, "gl: no Body geometry sits inside the drum (%d vertices, e.g. %s)" % [inside, worst])
+	gl.free()
+
+
+func _verts(mesh: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i: int in mesh.get_surface_count():
+		out.append_array(mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out

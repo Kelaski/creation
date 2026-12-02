@@ -1,7 +1,8 @@
 extends MoveTestBase
 ## Your camera's field of view matches TagRush: 100 degrees, 106 while sprinting or sliding, and
-## aiming zooms by the weapon's `zoom` as a true zoom (tan of the half-angle), easing there; the
-## sniper's scope magnifies in its eyepiece instead, with the view round it unzoomed.
+## aiming zooms by the weapon's `zoom` as a true zoom (tan of the half-angle), easing there. The
+## sniper aimed in zooms the whole view (as Counter-Strike's AWP): its gun hides and the HUD's
+## full-screen scope comes up.
 ##   godot --headless --path . res://tests/headless/camera_fov_check.tscn
 
 
@@ -29,11 +30,23 @@ func _ready() -> void:
 	_near(vm.target_fov(), want, "aimed rifle (zoom 1.5): %.1f deg" % want)
 	w.weapon_id = "sniper"
 	await get_tree().process_frame
-	_near(vm.target_fov(), 100.0, "aimed sniper: the view stays at 100 deg (the scope's eyepiece magnifies)")
-	_check(vm.scope_active(), "aimed sniper: the scope's live view is on")
+	var zoom: float = w.stats().zoom
+	var want_s: float = rad_to_deg(2.0 * atan(tan(deg_to_rad(50.0)) / zoom))
+	_near(vm.target_fov(), want_s, "aimed sniper (zoom %.1f): %.1f deg" % [zoom, want_s])
+	_check(vm.scope_active(), "aimed sniper: the scope is up")
+	var model := vm.get_node_or_null(^"Model_sniper") as Node3D
+	_check(model != null and not model.visible, "aimed sniper: the gun is hidden behind the scope")
+	var hud: PlayerHud = (load("res://ui/player_hud.tscn") as PackedScene).instantiate() as PlayerHud
+	add_child(hud)
+	hud.bind(_p)
+	await get_tree().process_frame
+	_check(hud.scope.visible, "aimed sniper: the HUD draws the full-screen scope")
 	w.ads_t = 0.0
 	await get_tree().process_frame
-	_check(not vm.scope_active(), "not aiming: the scope's live view is off")
+	await get_tree().process_frame
+	_check(not vm.scope_active() and model.visible, "not aiming: no scope, the gun shows")
+	_check(not hud.scope.visible, "not aiming: the HUD's scope is gone")
+	hud.queue_free()
 	w.weapon_id = "ar"
 	m.sprinting = true
 	for i: int in 60:

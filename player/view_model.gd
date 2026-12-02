@@ -1,24 +1,27 @@
 class_name ViewModel
 extends Node3D
 ## Your own gun in first person (WeaponModel), under Head so it follows the view. Shown
-## only for the local, living player. Aiming (PlayerWeapon.ads_t) slides it to the centre and zooms
-## the camera by the weapon's `zoom`; a shot kicks it back, a bat swing sweeps it across. Reloads,
-## the pump and bolt between shots, the launcher drum's spin and the bat twirl are WeaponModel's
-## keyframed tracks, fed here from the weapon's state. Aiming lines the gun's sights up on the
-## middle of the screen (WeaponModel.ads_position; the HUD hides the crosshair then). The sniper's
-## scope shows a live, magnified view in its eyepiece while aiming: a SubViewport camera at the eye,
-## its picture on a lens quad at the model's ScopeLens, which the scope camera does not see (the
-## view model is on VIEW_LAYER). Purely visual: it reads rewound state and changes none.
+## only for the local, living player. At the hip it sits close, low and right with the muzzle
+## turned in towards the crosshair (as Counter-Strike); aiming (PlayerWeapon.ads_t) slides it to the
+## centre, its sights on the middle of the screen (WeaponModel.ads_position; the HUD hides the
+## crosshair then), and zooms the camera by the weapon's `zoom`. A shot kicks it back, a bat swing
+## sweeps it across. Reloads, the pump and bolt between shots, the launcher drum's snap and the bat
+## twirl are WeaponModel's keyframed tracks, fed here from the weapon's state. No pose ever reaches
+## the camera's near plane: each frame the gun moves out along the view as far as
+## WeaponModel.eye_push says. A scoped gun (the sniper) hides itself once aimed and the HUD draws
+## the full-screen scope (scope_active) over the zoomed view. Purely visual: it reads rewound state
+## and changes none.
 
-## Render layer the view model is drawn on (20), so the scope camera can leave it out.
+## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
-## Scope view resolution (px, square).
-const SCOPE_PX: int = 512
-## ads_t above which the scope's live view is on.
+## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
-const LENS_SHADER: Shader = preload("res://player/scope_lens.gdshader")
 
-@export var hip_position: Vector3 = Vector3(0.22, -0.2, -0.4)
+## The hip hold (WeaponModel.HIP adds each gun's own offset); its z is only where it starts: the gun
+## sits as close as it can without reaching the near plane.
+@export var hip_position: Vector3 = Vector3(0.2, -0.19, -0.05)
+## The hip hold's turn (degrees): the muzzle in towards the crosshair.
+@export var hip_rotation: Vector3 = Vector3(3.0, 2.5, 0.0)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
 ## Metres the gun is thrown back per point of the weapon's `kick`.
 @export var kick_back: float = 0.12
@@ -52,9 +55,9 @@ var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
 var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
 var _reload_w: float = 0.0  ## 0..1: a reload eases the gun out of the aimed position
 var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
-var _scope_vp: SubViewport
-var _scope_cam: Camera3D
-var _lens: MeshInstance3D
+var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position (hip_position, its offset, clear of the eye)
+var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
+var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
 
 
 func setup(player: Player, local: bool) -> void:
@@ -94,9 +97,9 @@ func _process(delta: float) -> void:
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var kick: float = w.kick if w != null else 0.0
-	var pos: Vector3 = hip_position.lerp(_ads_target, ads)
+	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
 	pos.z += _kick * kick * kick_back * lerpf(1.0, 0.5, ads)
-	var rot: Vector3 = Vector3(_kick * kick * kick_pitch, 0.0, 0.0)
+	var rot: Vector3 = _hip_rot * (1.0 - ads) + Vector3(_kick * kick * kick_pitch, 0.0, 0.0)
 	if _built == "bat":
 		rot.y = -deg_to_rad(swing_deg) * _weapon.swing_t
 		rot.x -= 0.5 * _weapon.swing_t
@@ -104,7 +107,10 @@ func _process(delta: float) -> void:
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0)
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0)
-	_update_scope()
+	_keep_clear()
+	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
+	if _model != null:
+		_model.visible = not _scoped
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
 
 
@@ -151,8 +157,6 @@ func target_fov() -> float:
 	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
 	var w: WeaponStats = _weapon.stats() if _weapon != null else null
 	var zoom: float = w.zoom if w != null else 1.0
-	if _model != null and WeaponModel.has_scope(_model):
-		zoom = 1.0  # the scope's eyepiece magnifies; the view round it stays as it is
 	var zf: float = lerpf(1.0, maxf(zoom, 0.01), _weapon.ads_t if _weapon != null else 0.0)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
 
@@ -165,8 +169,14 @@ func _rebuild() -> void:
 	_model = WeaponModel.build(_built)
 	add_child(_model)
 	_set_layer(_model)
-	_ads_target = WeaponModel.ads_position(_model, ads_position)
-	_build_scope()
+	var near: float = _camera.near if _camera != null else 0.05
+	_ads_target = WeaponModel.ads_position(_model, ads_position, near)
+	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
+	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
+	_hip_target = hip_position + (hip[0] as Vector3)
+	# As close as the gun at rest can sit: its stock just clear of the near plane.
+	WeaponModel.pose(_model, _built, {})
+	_hip_target.z -= WeaponModel.eye_push(_model, Transform3D(Basis.from_euler(_hip_rot), _hip_target), near)
 
 
 ## Your gun on VIEW_LAYER only.
@@ -177,54 +187,17 @@ func _set_layer(n: Node) -> void:
 		_set_layer(c)
 
 
-## The scope's live view, for a gun with a ScopeLens: a SubViewport (sharing the world) whose camera
-## leaves out VIEW_LAYER, shown on a round lens quad facing the eye. Off until you aim.
-func _build_scope() -> void:
-	if _scope_vp != null:
-		_scope_vp.queue_free()
-		_scope_vp = null
-		_scope_cam = null
-		_lens = null
-	var at := _model.get_node_or_null(^"ScopeLens") as Node3D
-	if at == null:
+## Moves the gun out along the view until no part of it, as posed this frame, reaches the camera's
+## near plane (a kick, a reload's swing, the bolt pulled back, the bat twirl).
+func _keep_clear() -> void:
+	if _model == null or _camera == null:
 		return
-	_scope_vp = SubViewport.new()
-	_scope_vp.name = "ScopeView"
-	_scope_vp.size = Vector2i(SCOPE_PX, SCOPE_PX)
-	_scope_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_scope_vp)
-	_scope_cam = Camera3D.new()
-	_scope_cam.cull_mask = 0xFFFFF & ~VIEW_LAYER
-	_scope_cam.near = 0.1
-	_scope_vp.add_child(_scope_cam)
-	_scope_cam.current = true
-	_lens = MeshInstance3D.new()
-	_lens.name = "Lens"
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * WeaponModel.SCOPE_LENS_R * 2.0
-	_lens.mesh = quad
-	var mat := ShaderMaterial.new()
-	mat.shader = LENS_SHADER
-	mat.set_shader_parameter(&"view", _scope_vp.get_texture())
-	_lens.material_override = mat
-	_lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_lens.layers = VIEW_LAYER
-	_lens.visible = false
-	at.add_child(_lens)
+	var to_cam: Transform3D = _camera.transform.affine_inverse() * transform * _model.transform
+	var push: float = WeaponModel.eye_push(_model, to_cam, _camera.near)
+	if push > 0.0:
+		position -= _camera.transform.basis.z * push
 
 
-## While aiming a scoped gun: the scope camera sits at your eye, magnified by the weapon's zoom.
-func _update_scope() -> void:
-	if _scope_vp == null or _camera == null:
-		return
-	var on: bool = _weapon.ads_t * (1.0 - _reload_w) > SCOPE_ON and _player.life.alive and visible
-	_scope_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-	_lens.visible = on
-	if on:
-		var w: WeaponStats = _weapon.stats()
-		_scope_cam.global_transform = _camera.global_transform
-		_scope_cam.fov = WeaponModel.scope_fov(w.zoom if w != null else 1.0)
-
-
+## Aimed in with a scoped gun: the gun is hidden and the HUD draws the scope.
 func scope_active() -> bool:
-	return _lens != null and _lens.visible
+	return _scoped

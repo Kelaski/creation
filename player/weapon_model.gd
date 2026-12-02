@@ -19,20 +19,29 @@ extends RefCounted
 ## Reload twirls it.
 ##
 ## Aiming: the empties "SightRear" and "SightFront" mark each gun's sight line; `ads_position` puts
-## it on the camera axis, through the middle of the screen. The sniper's "ScopeLens" marks where
-## ViewModel shows the scope's live view.
+## it on the camera axis, through the middle of the screen, far enough out that no part of the gun
+## reaches the camera's near plane (`eye_push` keeps every pose clear of it too). A "ScopeLens"
+## empty marks a scoped gun: ViewModel hides it and the HUD draws the full-screen scope instead.
 
 const PATH: String = "res://assets/models/weapons/%s.glb"
 ## Parts that only show while a reload uses them.
 const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round"]
 const DRUM_STEP: float = TAU / 6.0
-const DRUM_TURN_TIME: float = 0.22  ## s: the launcher's drum turns one chamber per shot, overshooting
+const DRUM_TURN_TIME: float = 0.1  ## s: the launcher's drum snaps one chamber per shot, overshooting
 const DRUM_SWING: float = PI * 0.5  ## the drum swings this far out on its hinge to reload
 const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
 const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
-const IRON_RELIEF: float = 0.16  ## m from the eye to the rear sight when aiming
-const SCOPE_RELIEF: float = 0.045  ## m from the eye to the scope's eyepiece
-const SCOPE_LENS_R: float = 0.024  ## m: the eyepiece lens's radius
+const IRON_RELIEF: float = 0.16  ## m from the eye to the rear sight when aiming, at the least
+## m every part of the gun keeps in front of the camera's near plane (the check wants 1 cm).
+const EYE_CLEAR: float = 0.015
+## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
+const HIP: Dictionary = {
+	"ar": [Vector3.ZERO, Vector3.ZERO],
+	"shotgun": [Vector3(0.0, 0.005, 0.0), Vector3.ZERO],
+	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
+	"gl": [Vector3(0.01, -0.02, 0.0), Vector3.ZERO],
+	"bat": [Vector3(0.0, -0.02, 0.0), Vector3(20, 0, -10)],
+}
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
@@ -221,24 +230,53 @@ static func _load_round(centre: Vector3, t: float) -> Vector3:
 
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
-## axis, the rear sight IRON_RELIEF (the scope's eyepiece SCOPE_RELIEF) in front of the eye. A gun
-## without sights keeps `fallback`.
-static func ads_position(model: Node3D, fallback: Vector3) -> Vector3:
+## axis, the rear sight at least IRON_RELIEF in front of the eye and far enough out that the whole
+## gun at rest (its stock, the scope's eyecup) stays EYE_CLEAR beyond a `near` plane. A gun without
+## sights keeps `fallback`.
+static func ads_position(model: Node3D, fallback: Vector3, near: float = 0.05) -> Vector3:
 	var rear := model.get_node_or_null(^"SightRear") as Node3D if model != null else null
 	if rear == null:
 		return fallback
-	var relief: float = SCOPE_RELIEF if has_scope(model) else IRON_RELIEF
+	var back: float = rest_aabb(model).end.z  # the gun's rearmost point, model space
+	var relief: float = maxf(IRON_RELIEF, back - rear.position.z + near + EYE_CLEAR)
 	return Vector3(-rear.position.x, -rear.position.y, -relief - rear.position.z)
+
+
+## The gun's bounds at rest in its own space (every visible part, reload-only ones left out).
+static func rest_aabb(model: Node3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+	for part: Node in model.get_children():
+		var mi := part as MeshInstance3D
+		if mi == null or mi.mesh == null or StringName(mi.name) in RELOAD_ONLY:
+			continue
+		var at: Transform3D = Transform3D(Basis.from_euler(mi.get_meta(&"rest_rot", mi.rotation) as Vector3),
+			mi.get_meta(&"rest", mi.position) as Vector3)
+		var b: AABB = at * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+## How far (m, 0 or more) the gun must move along the view (-z) so every corner of every shown
+## part's bounds, posed as it is now and placed by `gun` (the model's transform in camera space),
+## stays EYE_CLEAR beyond the camera's `near` plane. ViewModel moves it that far each frame.
+static func eye_push(model: Node3D, gun: Transform3D, near: float) -> float:
+	var limit: float = -(near + EYE_CLEAR)
+	var worst: float = -INF
+	for part: Node in model.get_children():
+		var mi := part as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.visible:
+			continue
+		var b: AABB = mi.mesh.get_aabb()
+		var to_cam: Transform3D = gun * mi.transform
+		for i: int in 8:
+			worst = maxf(worst, (to_cam * b.get_endpoint(i)).z)
+	return maxf(worst - limit, 0.0)
 
 
 static func has_scope(model: Node3D) -> bool:
 	return model != null and model.get_node_or_null(^"ScopeLens") != null
-
-
-## The scope camera's vertical field of view (degrees) for a lens showing `zoom` times what the eye
-## sees: the eyepiece covers atan(SCOPE_LENS_R / SCOPE_RELIEF) each side of the axis, magnified.
-static func scope_fov(zoom: float) -> float:
-	return rad_to_deg(2.0 * atan((SCOPE_LENS_R / SCOPE_RELIEF) / maxf(zoom, 0.01)))
 
 
 ## How far the launcher's drum has turned for the round being loaded (`frac` into it): one chamber,
@@ -247,7 +285,8 @@ static func drum_load_turn(frac: float) -> float:
 	return DRUM_STEP * smoothstep(0.55, 0.72, frac) if frac >= 0.0 else 0.0
 
 
-## The drum's turn `since` seconds after a shot: one chamber, snapping past and settling back.
+## The drum's turn `since` seconds after a shot: one chamber in DRUM_TURN_TIME, from the shot on,
+## snapping a little past and settling back.
 static func drum_shot_turn(since: float) -> float:
 	var x: float = clampf(since / DRUM_TURN_TIME, 0.0, 1.0)
 	var c1: float = 1.70158

@@ -25,7 +25,7 @@ COLORS.update({
     "acc_ar": (0.22, 0.42, 0.85), "acc_shotgun": (0.95, 0.52, 0.12), "acc_sniper": (0.28, 0.66, 0.32),
     "acc_gl": (0.82, 0.17, 0.14), "hazard": (0.95, 0.78, 0.10), "sticker": (0.96, 0.92, 0.55),
     "sticker_pink": (0.95, 0.45, 0.65), "lens": (0.30, 0.55, 0.75), "shell_red": (0.75, 0.14, 0.10),
-    "nail": (0.62, 0.63, 0.64),
+    "nail": (0.62, 0.63, 0.64), "stripe": (0.95, 0.95, 0.92),
 })
 
 S["parts"] = {}
@@ -119,17 +119,14 @@ def ar():
     bx((-0.029, -0.03, -0.02), (0.003, 0.01, 0.006), "gun_dk")               # mag release
     for z in (-0.12, 0.08):
         screws_lr(0.0, z, 0.029)
-    # Top rail with teeth, the rear sight and a front sight post with ears.
+    # Top rail with teeth and a front sight post with ears (no rear sight: the post alone aims).
     bx((0.0, 0.05, -0.04), (0.018, 0.008, 0.15), "gun_dk")
     for k in range(9):
         bx((0.0, 0.06, -0.17 + k * 0.032), (0.017, 0.003, 0.008), "gun_lt")
-    bx((0.0, 0.07, 0.07), (0.016, 0.012, 0.014), "gun_dk")                   # rear sight, top 0.082
     bx((0.0, 0.055, -0.335), (0.008, 0.02, 0.008), "gun_dk")                 # front sight base
     bx((0.0, 0.08, -0.335), (0.0025, 0.008, 0.003), "gun_lt")                # post, tip at 0.088
     for x in (-0.011, 0.011):
         bx((x, 0.084, -0.335), (0.002, 0.012, 0.006), "gun_dk")              # ears
-    for x in (-0.01, 0.01):
-        bx((x, 0.09, 0.07), (0.004, 0.008, 0.006), "gun_dk")                 # notch walls, gap 0.012
     # Handguard: accent shell with vents, side rails, screws, tape with a torn tail.
     bx((0.0, 0.004, -0.27), (0.034, 0.04, 0.11), acc)
     for side in (-1, 1):
@@ -207,10 +204,6 @@ def shotgun():
     tb((0.0, -0.06, -0.56), (0.0, -0.06, -0.545), 0.008, "gun_lt", sides=8)  # sling loop
     bx((0.0, 0.05, -0.64), (0.004, 0.01, 0.006), "gun_dk")                   # bead post
     bl((0.0, 0.062, -0.64), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.068
-    for x in (-0.011, 0.011):
-        bx((x, 0.066, 0.06), (0.004, 0.012, 0.008), "gun_dk")                # ghost ring sides
-    bx((0.0, 0.08, 0.06), (0.015, 0.003, 0.008), "gun_dk")                   # ghost ring top
-    bx((0.0, 0.056, 0.06), (0.015, 0.003, 0.008), "gun_dk")                  # ghost ring base
     tape_band(-0.47, -0.44, 0.02, 0.05, -0.008)                              # taped-up clamp
     bx((0.0, -0.045, -0.43), (0.014, 0.02, 0.002), "tape", pitch=-30)
     for k in range(4):                                                        # side-saddle shells
@@ -319,15 +312,17 @@ def sniper():
 
 def gl():
     acc = "acc_gl"
-    bx((0.0, 0.0, 0.03), (0.04, 0.05, 0.1), "gun")                           # frame
+    # Frame: ends behind the drum's rear face (z 0.003); the top strap and the hinge bridge forward
+    # to the barrel round the drum, so no Body piece sits inside it.
+    bx((0.0, 0.0, 0.0675), (0.04, 0.05, 0.0625), "gun")                      # frame, front face z 0.005
     for side in (-1, 1):
-        bx((side * 0.041, 0.0, 0.03), (0.0012, 0.035, 0.075), "gun_lt")
-        for z in (-0.03, 0.09):
+        bx((side * 0.041, 0.0, 0.07), (0.0012, 0.035, 0.05), "gun_lt")
+        for z in (0.035, 0.105):
             screw((side * 0.041, 0.03, z), "x")
             screw((side * 0.041, -0.03, z), "x")
-    tb((-0.045, 0.04, -0.07), (0.045, 0.04, -0.07), 0.008, "gun_lt", sides=10)  # hinge pin
-    bx((0.0, -0.055, -0.07), (0.016, 0.01, 0.02), "gun_dk")                  # latch
-    bx((0.0, -0.064, -0.07), (0.008, 0.004, 0.026), "acc_gl")
+    tb((-0.045, 0.04, 0.014), (0.045, 0.04, 0.014), 0.007, "gun_lt", sides=10)  # cross pin
+    bx((0.0, -0.045, 0.014), (0.016, 0.01, 0.008), "gun_dk")                 # latch, on the face
+    bx((0.0, -0.058, 0.016), (0.008, 0.004, 0.01), "acc_gl")
     # Barrel: heavy tube, heat holes, hazard stripes, a flared muzzle with bolts.
     tb((0.0, 0.02, -0.15), (0.0, 0.02, -0.48), 0.045, "gun_dk", sides=14)
     for k in range(3):
@@ -339,16 +334,14 @@ def gl():
         t = 2 * math.pi * k / 6
         screw((0.055 * math.cos(t), 0.02 + 0.055 * math.sin(t), -0.52), "z", 0.004)
     # Top strap with a rail and a flip-up ladder sight.
-    bx((0.0, 0.07, -0.08), (0.009, 0.02, 0.1), "gun_dk")
+    bx((0.0, 0.077, -0.08), (0.009, 0.013, 0.1), "gun_dk")                   # strap, clear of the drum
     ribs((0.0, 0.092, -0.08), (0.01, 0.002, 0.005), 6, 0.025, "gun_lt")
     bx((0.0, 0.1, -0.13), (0.022, 0.016, 0.003), "gun_dk")                   # ladder sight, top 0.116
-    for x in (-0.012, 0.012):
-        bx((x, 0.127, -0.13), (0.006, 0.007, 0.0035), "hazard")              # notch, bottom 0.12
-    bx((0.0, 0.09, -0.49), (0.006, 0.026, 0.006), "gun_dk")                  # front blade base
-    bx((0.0, 0.117, -0.49), (0.0025, 0.003, 0.004), "hazard")                # blade tip at 0.12
-    tb((-0.07, -0.06, -0.0), (-0.07, -0.06, -0.14), 0.011, "gun_lt", sides=10)  # drum hinge pin
-    for z in (-0.02, -0.12):
-        bx((-0.055, -0.06, z), (0.016, 0.008, 0.01), "gun")                  # hinge knuckles
+    bx((0.0, 0.088, -0.49), (0.006, 0.024, 0.006), "gun_dk")                 # front blade base
+    bx((0.0, 0.113, -0.49), (0.0025, 0.003, 0.004), "hazard")                # blade tip at 0.116
+    tb((-0.07, -0.06, 0.016), (-0.07, -0.06, -0.162), 0.011, "gun_lt", sides=10)  # drum hinge pin
+    bx((-0.055, -0.06, 0.012), (0.016, 0.008, 0.007), "gun")                 # rear knuckle, on the frame
+    bx((-0.045, -0.042, -0.156), (0.027, 0.022, 0.006), "gun")               # front knuckle, to the barrel
     # Grips, trigger, folding stock.
     bx((0.0, -0.04, -0.3), (0.016, 0.052, 0.02), "grip", pitch=8)
     for k in range(3):
@@ -364,9 +357,10 @@ def gl():
     bx((0.0, -0.02, 0.25), (0.03, 0.062, 0.02), acc)
     ribs((0.0, -0.02, 0.271), (0.03, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
     bx((0.0415, 0.02, 0.06), (0.0015, 0.02, 0.025), "sticker_pink")
-    bx((-0.0415, -0.02, 0.0), (0.0015, 0.014, 0.018), "sticker")
+    bx((-0.0415, -0.02, 0.07), (0.0015, 0.014, 0.018), "sticker")
     # Drum (spins on each shot, turns a chamber per round loaded): six chambers round the z axis,
-    # each with a grenade nose showing (one painted, so the spin reads), origin at its centre.
+    # each with a grenade nose showing, a bright stripe along the outside and a tick on the rear face
+    # (chamber 0's painted yellow, so each step reads from first person), origin at its centre.
     c = (0.0, -0.01, -0.07)
     tb((c[0], c[1], c[2] + 0.07), (c[0], c[1], c[2] - 0.07), 0.068, acc, sides=16, p="Drum")
     for zz in (0.055, -0.055):
@@ -379,6 +373,11 @@ def gl():
         t2 = t + math.pi / 6
         x2, y2 = c[0] + 0.069 * math.cos(t2), c[1] + 0.069 * math.sin(t2)
         tb((x2, y2, c[2] + 0.05), (x2, y2, c[2] - 0.05), 0.0045, "gun_dk", sides=6, p="Drum")  # flutes
+        mark = "hazard" if k == 0 else "stripe"
+        xs, ys = c[0] + 0.0695 * math.cos(t), c[1] + 0.0695 * math.sin(t)
+        bx((xs, ys, c[2]), (0.0025, 0.0065, 0.047), mark, roll=math.degrees(t), p="Drum")      # stripe
+        xr, yr = c[0] + 0.064 * math.cos(t), c[1] + 0.064 * math.sin(t)
+        bx((xr, yr, c[2] + 0.0705), (0.004, 0.004, 0.002), mark, roll=math.degrees(t), p="Drum")  # rear tick
     for k in range(6):                                                        # rear chamber mouths
         t = 2 * math.pi * k / 6
         x, y = c[0] + 0.042 * math.cos(t), c[1] + 0.042 * math.sin(t)
@@ -388,7 +387,7 @@ def gl():
     tb((0.0, 0.0, 0.03), (0.0, 0.0, -0.03), 0.017, "gun_dk", sides=12, p="Round")
     bl((0.0, 0.0, -0.03), 0.017, "brass", rings=4, sides=12, p="Round")
     tb((0.0, 0.0, 0.005), (0.0, 0.0, -0.005), 0.0175, "acc_gl", sides=12, p="Round")
-    sights((0.0, 0.12, -0.13), (0.0, 0.12, -0.49))
+    sights((0.0, 0.116, -0.13), (0.0, 0.116, -0.49))
     empty("DrumHinge", (-0.07, -0.06, -0.07))
     muzzle(-0.52, 0.02)
     return {"Drum": c, "Round": (0.0, 0.0, 0.0)}
