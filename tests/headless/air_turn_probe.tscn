@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://cvscxdao43fkr"]
-
-[ext_resource type="Script" path="res://tests/headless/air_turn_probe.gd" id="1_fyy01"]
-
-[node name="AirTurnProbe" type="Node" unique_id=1371773700]
-script = ExtResource("1_fyy01")
