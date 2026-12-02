@@ -102,12 +102,12 @@ for (W, (g0, g1, _y0, _y1)) in ((WW, PARAPET_W), (WS, PARAPET_S)):  # lumps of i
              r.choice(("brick", "concrete", "plaster_scar")), 749 + k + int(abs(g0) * 10), squash=0.5)
     blob("ParapetLump", W.P((g0 + g1) / 2, 4.0, -T - 0.5), 0.17, "concrete", 748 + int(abs(g1) * 10), squash=0.5)
 # The door leaves: the north one hanging off its top hinge, the east one flat on the sidewalk.
-with clutter("DoorHanging", col=("hull", ("DoorHanging",)), separate=False):  # solid (Q1 solid_look)
+with clutter("DoorHanging", col=("hull", ("DoorFrame",)), separate=False):  # solid (Q1 solid_look)
     # GPF: swung right back against the shop window east of the door (it hung across the doorway:
     # door_clearance_check), still dropped off its lower hinge.
-    obox("DoorHanging", (-18.66, 1.1, -16.86), (0.72, 1.1, 0.025), "green_paint", yaw=-8, roll=6)
-    obox("DoorHangingPane", (-18.66, 1.25, -16.86), (0.6, 0.85, 0.008), "city_glass", yaw=-8, roll=6)
-obox("DoorFlat", (-16.3, 0.045, -22.4), (0.7, 0.025, 1.2), "green_paint", yaw=12)
+    # The shop's glass door (detail.py glass_door, green frame), as the arcade's.
+    glass_door(None, 1.44, 2.2, "green_paint", yaw=-8, roll=6, centre=(-18.66, 1.1, -16.86))
+glass_door(None, 1.44, 2.2, "green_paint", yaw=12, pitch=90, centre=(-16.3, 0.045, -22.4))
 # Ghost sign on the south wall (a faded cola panel), tags and posters on the walls.
 WS.box("Ghost", -25.8, -21.75, 2.6, 3.6, 0.0, 0.008, "ghost")  # (Q3: its east end came down with the corner)
 # Fronts 8 mm apart (panel 0.8, band 1.6, peel 2.6 cm): 4 mm steps were inside the zf plane.

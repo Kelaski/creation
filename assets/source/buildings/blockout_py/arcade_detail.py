@@ -104,22 +104,9 @@ for (a0, a1, y0, y1) in GLASS:
 doorway(WS, DOOR[0], DOOR[1], 2.6, T, mk="chrome", step=0.0, state="broken")
 
 
-def glass_door(hinge, yaw, w, h, frame="chrome"):
-    """A glass shop door hung at `hinge` (Godot, its bottom corner), swung to `yaw` degrees: two
-    stiles, three rails and a pane between them (the pane thinner than the frame, set mid-depth)."""
-    R = _rot(yaw)
-    hv = Vector(hinge)
-    P = lambda u, v: tuple(hv + R @ Vector((u, v, 0.0)))
-    for (u0, u1, v0, v1) in ((0.0, 0.07, 0.0, h), (w - 0.07, w, 0.0, h), (0.07, w - 0.07, h - 0.08, h),
-                             (0.07, w - 0.07, 0.0, 0.22), (0.07, w - 0.07, 0.98, 1.05)):
-        obox("DoorFrame", P((u0 + u1) / 2, (v0 + v1) / 2), ((u1 - u0) / 2, (v1 - v0) / 2, 0.02), frame, yaw=yaw)
-    obox("DoorPane", P(w / 2, 1.5), (w / 2 - 0.07, h / 2 - 0.25, 0.005), "city_glass", yaw=yaw)
-
-
 with clutter("GlassDoor", col=("hull", ("DoorFrame",)), separate=False):  # solid (Q1 solid_look)
-    glass_door((27.03, 0.02, -1.02), 70.0, 0.94, 2.5)
-obox("DoorFallen", (28.5, 0.05, 0.1), (0.47, 0.02, 1.2), "chrome", yaw=8)
-obox("DoorFallenPane", (28.5, 0.073, 0.1), (0.38, 0.004, 0.95), "city_glass", yaw=8)
+    glass_door((27.03, 0.02, -1.02), 0.94, 2.5, yaw=70.0)
+glass_door(None, 0.94, 2.4, yaw=8, pitch=90, centre=(28.5, 0.05, 0.1))  # its partner, fallen flat
 # Marquee canopy over the door: a black box ringed with bulbs (a few dead), a sign fascia.
 WS.box("Marquee", 26.4, 29.6, 2.95, 3.2, 0.0, 1.1, "black")
 WS.box("MarqueeFascia", 26.4, 29.6, 3.2, 3.7, 0.95, 1.1, "purple")

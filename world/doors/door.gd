@@ -40,9 +40,9 @@ func build(w: float, h: float, paint: String) -> void:
 	_pivot.add_child(leaf)
 	# The slot's paint names the plank family (paintwood, _red, _green); a leaf wears the smooth
 	# door paint of the same tint (doorpaint*.tres: no plank seams across the door).
-	var door_paint: String = paint.replace("paintwood", "doorpaint")
-	if door_paint != "doorpaint" and ResourceLoader.exists(PAINT_DIR + door_paint + ".tres"):
-		_repaint(leaf, load(PAINT_DIR + door_paint + ".tres") as Material)
+	var tint: Material = paint_material(paint.replace("paintwood", "doorpaint"))
+	if tint != null:
+		_repaint(leaf, tint)
 	body = StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = L_DOOR
@@ -73,7 +73,42 @@ func side_of(p: Vector3) -> int:
 	return 1 if (global_transform.affine_inverse() * p).z >= 0.0 else -1
 
 
-func _repaint(n: Node, m: Material) -> void:
+## The door paint `paint` (doorpaint, doorpaint_red, doorpaint_green) a leaf wears over the model's
+## own, or null for the model's own (plain doorpaint, or a name with no material).
+static func paint_material(paint: String) -> Material:
+	if paint == "doorpaint" or not ResourceLoader.exists(PAINT_DIR + paint + ".tres"):
+		return null
+	return load(PAINT_DIR + paint + ".tres") as Material
+
+
+## The leaf as plain meshes, no Door and no body: a door that is only dressing (open flat,
+## hanging, leaning, fallen), which building_post_import puts in a building model at a DecoDoor
+## empty (detail.py deco_door). The same model, scale and paint as a working leaf w x h, its hinge
+## at the origin and the leaf along +X.
+static func dressing(w: float, h: float, paint: String) -> Array[MeshInstance3D]:
+	var src: Node3D = LEAF_SCENE.instantiate() as Node3D
+	var scale: Transform3D = Transform3D(Basis.from_scale(Vector3(w / LEAF_W, h / LEAF_H, 1.0)), Vector3.ZERO)
+	var tint: Material = paint_material(paint)
+	var out: Array[MeshInstance3D] = []
+	for n: Node in src.find_children("*", "MeshInstance3D", true, false):
+		var s: MeshInstance3D = n as MeshInstance3D
+		var xf: Transform3D = s.transform
+		var p: Node = s.get_parent()
+		while p != null:
+			xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = s.name
+		mi.mesh = s.mesh
+		mi.transform = scale * xf
+		if tint != null:
+			_repaint(mi, tint)
+		out.append(mi)
+	src.free()
+	return out
+
+
+static func _repaint(n: Node, m: Material) -> void:
 	var mi := n as MeshInstance3D
 	if mi != null and mi.mesh != null:
 		for i: int in mi.mesh.get_surface_count():

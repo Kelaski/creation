@@ -79,7 +79,7 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_Chimney_1",
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1", "ClutterCol_WaterTank_1",
 		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4",
-		"FloorClutterCol_Rubble_5", "ClutterCol_DoorHanging_1", "ClutterCol_DoorLeaning_1"],
+		"FloorClutterCol_Rubble_5", "ClutterCol_DecoDoor_1", "ClutterCol_DecoDoor_2"],  # the hanging and leaning dressing doors
 	"library": ["ClutterCol_Urn_1", "ClutterCol_Urn_2", "ClutterCol_RoofAC_1", "FloorClutterCol_Rubble_1"],
 	"arcade": ["ClutterCol_TrashBags_1", "ClutterCol_WallAC_1", "ClutterCol_WallAC_2", "ClutterCol_RoofAC_1",
 		"ClutterCol_RoofDuct_1", "ClutterCol_RoofVent_1", "ClutterCol_RoofVent_2", "ClutterCol_RoofVent_3",

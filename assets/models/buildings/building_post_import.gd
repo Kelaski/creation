@@ -29,6 +29,9 @@ const FLAT_NAME: String = "vcol_flat"
 const GLASS_PREFIX: String = "Glass_"
 ## V2 interior lights (detail.py fixture_light): Light_<kind>_<n> empties become OmniLight3Ds.
 const LIGHT_PREFIX: String = "Light_"
+## Dressing doors (detail.py deco_door): DecoDoor<n> empties become the working door's leaf (Door.dressing).
+const DECO_DOOR_PREFIX: String = "DecoDoor"
+const DoorScript: GDScript = preload("res://world/doors/door.gd")
 ## Per kind: colour, energy, range (m). Warm: a fluorescent's warm white, a bulb's and a desk
 ## lamp's tungsten.
 const LIGHT_KINDS: Dictionary = {
@@ -79,6 +82,8 @@ func _fix(n: Node, root: Node) -> void:
 		if _is_empty(c):
 			if String(c.name).begins_with(LIGHT_PREFIX):
 				_to_light(c, n, root)
+			elif String(c.name).begins_with(DECO_DOOR_PREFIX):
+				_to_deco_door(c, n, root)
 			else:
 				_to_marker(c, n, root)
 
@@ -125,6 +130,52 @@ func _to_light(old: Node, parent: Node, root: Node) -> void:
 	l.add_to_group(GROUP_INTERIOR, true)
 	if int(ex.get("shop", 0)) == 1:
 		l.add_to_group(GROUP_SHOP, true)
+
+
+## A DecoDoor<n> empty (detail.py deco_door): a door that is only dressing, the working door's own
+## leaf (Door.dressing) at the empty's hinge, w x h in its paint. Never opened: no Door, no
+## DoorSystem slot. A solid one (extras solid 1: leaning, hanging) gets a box body round the leaf,
+## ClutterCol_<name> on L_WALL like the other solid clutter (no "door" meta: Interact and slams
+## pass it by).
+func _to_deco_door(old: Node, parent: Node, root: Node) -> void:
+	var ex: Dictionary = old.get_meta(&"extras", {}) as Dictionary
+	var w: float = float(ex.get("w", 1.0))
+	var h: float = float(ex.get("h", 2.1))
+	var d: Node3D = Node3D.new()
+	d.transform = (old as Node3D).transform
+	var old_name: String = String(old.name)
+	var idx: int = old.get_index()
+	parent.remove_child(old)
+	old.free()
+	d.name = old_name
+	parent.add_child(d)
+	parent.move_child(d, idx)
+	d.owner = root
+	for mi: MeshInstance3D in DoorScript.dressing(w, h, String(ex.get("paint", "doorpaint"))):
+		d.add_child(mi)
+		mi.owner = root
+	if int(ex.get("solid", 0)) == 1:
+		var body: StaticBody3D = StaticBody3D.new()
+		body.name = CLUTTER_COL + old_name
+		body.collision_layer = L_WALL
+		body.collision_mask = 0
+		# One convex hull round the leaf, as the generator's clutter bodies are (building_contract_check).
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+		var t: float = DoorScript.THICK * 0.5
+		var pts: PackedVector3Array = PackedVector3Array()
+		for x: float in [0.0, w]:
+			for y: float in [0.0, h]:
+				for z: float in [-t, t]:
+					pts.append(Vector3(x, y, z))
+		hull.points = pts
+		cs.shape = hull
+		body.add_child(cs)
+		d.add_child(body)
+		body.owner = root
+		cs.owner = root
+		if needs_no_wallrun(_shape_aabb(body)):
+			body.set_meta(NO_WALLRUN_META, true)
 
 
 ## A plain Node3D with no children, no script: what the glTF importer makes of a Blender empty.

@@ -525,14 +525,57 @@ def _door_slots(W, a0, a1, h, t, y, paint):
         o["w"], o["h"], o["paint"] = round(w - 0.02, 3), round(h - 0.02, 3), paint
 
 
-def door_leaf(W, a_from, a_to, h, mk, y=0.0, d=0.015, ajar=False, seed=0):
-    """A door leaf standing open flat against face W (between a_from and a_to), 1.5 cm off it."""
-    a0, a1 = min(a_from, a_to), max(a_from, a_to)
-    W.box("Door", a0, a1, y + 0.02, y + h - 0.04, d, d + 0.045, mk)
-    W.box("DoorPanel", a0 + 0.1, a1 - 0.1, y + 0.15, y + h * 0.45, d + 0.045, d + 0.055, mk)
-    W.box("DoorPanel", a0 + 0.1, a1 - 0.1, y + h * 0.55, y + h - 0.2, d + 0.045, d + 0.055, mk)
-    kn = a1 - 0.1 if a_to > a_from else a0 + 0.1
-    W.box("Knob", kn - 0.03, kn + 0.03, y + 0.98, y + 1.04, d + 0.045, d + 0.11, "brass")
+def deco_door(hinge, w, h, paint="doorpaint", yaw=0.0, pitch=0.0, roll=0.0, solid=False, centre=None):
+    """A door that is only dressing (open flat, hanging, leaning, fallen): the working door's own
+    leaf, never opened. Writes a DecoDoor empty (custom props w, h, paint, solid) that
+    building_post_import fills with that leaf (Door.dressing: kit.py door(), scaled to w x h as a
+    working leaf is), so it is the same model as the doors players use. Frame: hinge (Godot) at the
+    leaf's bottom hinge corner, mid-thickness; the leaf along local +x, turned by yaw / pitch / roll
+    (lib._rot); centre (instead of hinge): where the leaf's middle goes. paint: doorpaint,
+    doorpaint_red or doorpaint_green (the working doors' paints). solid: a box body round the leaf
+    (ClutterCol_, as solid clutter), for one standing up where players walk. A leaf lying flat
+    rests on its knob, its middle DOOR_DEPTH + over ZF_PLANE above the floor's top face."""
+    R = _rot(yaw, pitch, roll)
+    if centre is not None:
+        hinge = Vector(centre) - R @ Vector((w * 0.5, h * 0.5, 0.0))
+    C = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))  # Godot -> Blender axes (g2b)
+    o = empty(_name("DecoDoor"), tuple(hinge))
+    o.matrix_world = Matrix.Translation(g2b(tuple(hinge))) @ (C @ R @ C.transposed()).to_4x4()
+    o["w"], o["h"], o["paint"], o["solid"] = round(w, 3), round(h, 3), paint, 1 if solid else 0
+    return o
+
+
+def glass_door(hinge, w, h, frame="chrome", yaw=0.0, pitch=0.0, roll=0.0, centre=None):
+    """A glass shop door (the arcade's and corner store's kind): two stiles, three rails and a pane
+    between them (the pane thinner than the frame, set mid-depth). Its frame as deco_door's: hinge
+    (Godot) at its bottom hinge corner, the leaf along local +x, turned by yaw / pitch / roll;
+    centre (instead of hinge) where its middle goes. A solid one: build it inside
+    clutter(..., col=("hull", ("DoorFrame",)))."""
+    R = _rot(yaw, pitch, roll)
+    hv = Vector(centre) - R @ Vector((w * 0.5, h * 0.5, 0.0)) if centre is not None else Vector(hinge)
+    P = lambda u, v: tuple(hv + R @ Vector((u, v, 0.0)))
+    for (u0, u1, v0, v1) in ((0.0, 0.07, 0.0, h), (w - 0.07, w, 0.0, h), (0.07, w - 0.07, h - 0.08, h),
+                             (0.07, w - 0.07, 0.0, 0.22), (0.07, w - 0.07, 0.98, 1.05)):
+        obox("DoorFrame", P((u0 + u1) / 2, (v0 + v1) / 2), ((u1 - u0) / 2, (v1 - v0) / 2, 0.02), frame,
+             yaw=yaw, pitch=pitch, roll=roll)
+    # The pane runs into the stiles and the top and bottom rails by 1 cm (no face on a rail's plane).
+    v0, v1 = 0.21, h - 0.07
+    obox("DoorPane", P(w / 2, (v0 + v1) / 2), (w / 2 - 0.06, (v1 - v0) / 2, 0.005), "city_glass", yaw=yaw, pitch=pitch, roll=roll)
+
+
+def door_leaf(W, a_from, a_to, h, paint="doorpaint", y=0.0, gap=0.0125):
+    """A door leaf (deco_door) standing flat against face W between a_from and a_to (hinge end at
+    a_from), its deepest face decal `gap` off the face (door.glb reaches DOOR_DEPTH either side of
+    its middle; its knobs go into the wall)."""
+    p = Vector(W.P(a_from, y + 0.01, gap + DOOR_DEPTH))
+    t = Vector(W.P(a_to, y + 0.01, gap + DOOR_DEPTH)) - p
+    yaw = math.degrees(math.atan2(-t.z, t.x))
+    deco_door(tuple(p), abs(a_to - a_from), h - 0.03, paint, yaw=yaw)
+
+
+## How far door.glb's flat face decals (kick plate, scuffs) reach from the leaf's middle plane,
+## either side (its knobs reach further). A dressing door keeps them over ZF_PLANE off any surface.
+DOOR_DEPTH = 0.0395
 
 
 def downpipe(W, a, ytop, r=0.055, d=0.12, mk="pipe"):
