@@ -33,7 +33,7 @@ def start(origin, detail=False):
     # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
     # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
     # Dome Depot's and The Round Bun's proud/*.json (Q1).
-    for k in ("proud", "windows", "clutter", "floats", "openings", "lights"):
+    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves"):
         S.pop(k, None)
     S["zf_pairs"] = {}
 

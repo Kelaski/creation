@@ -507,6 +507,13 @@ def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0
         W.box("Step", a0 - 0.3, a1 + 0.3, y, y + 0.06, 0.0, step, "city_concrete")
 
 
+## Door.HINGE_GAP / LATCH_GAP (3 mm at the hinge, 2 mm at the latch: a double door's leaves meet
+## 4 mm apart) and the 5 mm under the head: the leaf door.glb builds for a slot (kit.py door_set).
+DOOR_HINGE_GAP = 0.003
+DOOR_LATCH_GAP = 0.002
+DOOR_HEAD_GAP = 0.005
+
+
 def _door_slots(W, a0, a1, h, t, y, paint):
     """DoorSlot empties for a working doorway: one per leaf at its hinge, mid-wall at the sill, yawed
     so the leaf runs along +x from the hinge (custom props w, h, paint: the leaf's size and city
@@ -522,10 +529,13 @@ def _door_slots(W, a0, a1, h, t, y, paint):
         else:
             c, yaw = (mid, y, hinge), (-90.0 if sgn > 0 else 90.0)
         o = empty(_name("DoorSlot"), c, yaw)
-        o["w"], o["h"], o["paint"] = round(w - 0.02, 3), round(h - 0.02, 3), paint
+        # The slot spans its share of the opening (no gap left round the door): Godot's Door leaves
+        # DOOR_HINGE_GAP at the hinge and DOOR_LATCH_GAP at the latch, and the head DOOR_HEAD_GAP.
+        o["w"], o["h"], o["paint"] = round(w, 3), round(h - DOOR_HEAD_GAP, 3), paint
+        S.setdefault("door_leaves", []).append([round(o["w"] - DOOR_HINGE_GAP - DOOR_LATCH_GAP, 4), o["h"], 0])
 
 
-def deco_door(hinge, w, h, paint="doorpaint", yaw=0.0, pitch=0.0, roll=0.0, solid=False, centre=None):
+def deco_door(hinge, w, h, paint="doorpaint", yaw=0.0, pitch=0.0, roll=0.0, solid=False, centre=None, damage=1):
     """A door that is only dressing (open flat, hanging, leaning, fallen): the working door's own
     leaf, never opened. Writes a DecoDoor empty (custom props w, h, paint, solid) that
     building_post_import fills with that leaf (Door.dressing: kit.py door(), scaled to w x h as a
@@ -533,7 +543,9 @@ def deco_door(hinge, w, h, paint="doorpaint", yaw=0.0, pitch=0.0, roll=0.0, soli
     leaf's bottom hinge corner, mid-thickness; the leaf along local +x, turned by yaw / pitch / roll
     (lib._rot); centre (instead of hinge): where the leaf's middle goes. paint: doorpaint,
     doorpaint_red or doorpaint_green (the working doors' paints). solid: a box body round the leaf
-    (ClutterCol_, as solid clutter), for one standing up where players walk. A leaf lying flat
+    (ClutterCol_, as solid clutter), for one standing up where players walk. damage: the leaf's
+    damage seed (kit.py door(): kicked-out panels, a torn-off knob...); w x h: its doorway's own
+    leaf size (a double doorway's half), so it matches the frame it came off. A leaf lying flat
     rests on its knob, its middle DOOR_DEPTH + over ZF_PLANE above the floor's top face."""
     R = _rot(yaw, pitch, roll)
     if centre is not None:
@@ -541,7 +553,8 @@ def deco_door(hinge, w, h, paint="doorpaint", yaw=0.0, pitch=0.0, roll=0.0, soli
     C = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))  # Godot -> Blender axes (g2b)
     o = empty(_name("DecoDoor"), tuple(hinge))
     o.matrix_world = Matrix.Translation(g2b(tuple(hinge))) @ (C @ R @ C.transposed()).to_4x4()
-    o["w"], o["h"], o["paint"], o["solid"] = round(w, 3), round(h, 3), paint, 1 if solid else 0
+    o["w"], o["h"], o["paint"], o["solid"], o["damage"] = round(w, 3), round(h, 3), paint, 1 if solid else 0, damage
+    S.setdefault("door_leaves", []).append([o["w"], o["h"], damage])
     return o
 
 
@@ -563,14 +576,14 @@ def glass_door(hinge, w, h, frame="chrome", yaw=0.0, pitch=0.0, roll=0.0, centre
     obox("DoorPane", P(w / 2, (v0 + v1) / 2), (w / 2 - 0.06, (v1 - v0) / 2, 0.005), "city_glass", yaw=yaw, pitch=pitch, roll=roll)
 
 
-def door_leaf(W, a_from, a_to, h, paint="doorpaint", y=0.0, gap=0.0125):
+def door_leaf(W, a_from, a_to, h, paint="doorpaint", y=0.0, gap=0.0125, damage=1):
     """A door leaf (deco_door) standing flat against face W between a_from and a_to (hinge end at
     a_from), its deepest face decal `gap` off the face (door.glb reaches DOOR_DEPTH either side of
     its middle; its knobs go into the wall)."""
     p = Vector(W.P(a_from, y + 0.01, gap + DOOR_DEPTH))
     t = Vector(W.P(a_to, y + 0.01, gap + DOOR_DEPTH)) - p
     yaw = math.degrees(math.atan2(-t.z, t.x))
-    deco_door(tuple(p), abs(a_to - a_from), h - 0.03, paint, yaw=yaw)
+    deco_door(tuple(p), abs(a_to - a_from), h - DOOR_HEAD_GAP, paint, yaw=yaw, damage=damage)
 
 
 ## How far door.glb's flat face decals (kick plate, scuffs) reach from the leaf's middle plane,
@@ -1115,7 +1128,8 @@ def finish_detail(name):
         json.dump({"origin": list(S["O"]), "faces": [[q if isinstance(q, str) else round(q, 4) for q in e]
                                                      for e in S.get("proud", [])],
                    "openings": [[q if isinstance(q, str) else round(q, 4) for q in e] for e in S.get("openings", [])],
-                   "lights": S.get("lights", [])},
+                   "lights": S.get("lights", []),
+                   "door_leaves": S.get("door_leaves", [])},
                   fh, indent=0)
     blend = ROOT + "assets/source/buildings/%s.blend" % name
     bpy.ops.wm.save_as_mainfile(filepath=blend)

@@ -13,9 +13,15 @@ extends MoveTestBase
 ##     whole leaf, so none stops part open against stairs or furniture.
 ## (g) No door can shut anyone in: at every door, for each side it can open to, a player standing in
 ##     the shutting leaf's path makes it swing back open; the player is never moved, and walks away.
+## (h) Every leaf, working or dressing (DecoDoor), is door.glb's mesh built for its own size, never
+##     the default leaf stretched to fit (kit.py door_set).
+## (i) No gap through a shut doorway: rays straight through it every GAP_STEP across its width, at
+##     knee, waist and head height, all meet the leaf or its frame (a double door's leaves meet).
 
 const ARENA: PackedScene = preload("res://maps/arena_small_01.tscn")
 const WORKING_LEAVES: int = 16  ## 15 working doorways in the proud records, the library's double
+const GAP_STEP: float = 0.01
+const MASK_THROUGH: int = 1 | 2 | 8 | 16  ## floor, wall, door, solid: what closes a doorway
 
 var _doors: DoorSystem
 
@@ -35,6 +41,8 @@ func _ready() -> void:
 		_finish()
 		return
 	_built()
+	_exact_leaves()
+	_no_gaps()
 	var d: Door = _pick_door()
 	await _interact_opens(d)
 	await _player_blocks(d)
@@ -70,7 +78,7 @@ func _pick_door() -> Door:
 
 
 func _front_of(d: Door, side: int, dist: float) -> Vector3:
-	var mid: Vector3 = d.global_transform * Vector3(d.width * 0.5 + Door.HINGE_IN, 0.0, 0.0)
+	var mid: Vector3 = d.global_transform * Vector3(d.width * 0.5 + Door.HINGE_GAP, 0.0, 0.0)
 	return mid + d.global_basis.z * float(side) * dist + Vector3(0, 0.05, 0)
 
 
@@ -114,7 +122,7 @@ func _interact_opens(d: Door) -> void:
 
 func _player_blocks(d: Door) -> void:
 	# Stand where the leaf swings to on the -Z side, then open it from +Z (it swings onto -Z).
-	var in_swing: Vector3 = d.global_transform * Vector3(Door.HINGE_IN + d.width * 0.6, 0.05, -d.width * 0.5)
+	var in_swing: Vector3 = d.global_transform * Vector3(Door.HINGE_GAP + d.width * 0.6, 0.05, -d.width * 0.5)
 	await _place(in_swing)
 	_doors._set_target(d.index, -1)
 	await _tick_all(30)
@@ -175,7 +183,7 @@ func _no_trap() -> void:
 			_doors.door_target = _with(_doors.door_target, d.index, side)
 			_doors.door_frac = _with_f(_doors.door_frac, d.index, float(side) * m)
 			# In the path the leaf sweeps as it shuts, half a leaf out from the wall.
-			var spot: Vector3 = d.global_transform * Vector3(Door.HINGE_IN + d.width * 0.55, 0.05, float(side) * d.width * 0.45)
+			var spot: Vector3 = d.global_transform * Vector3(Door.HINGE_GAP + d.width * 0.55, 0.05, float(side) * d.width * 0.45)
 			await _place(spot)
 			_doors._set_target(d.index, 0)
 			await _tick_all(40)
@@ -191,6 +199,38 @@ func _no_trap() -> void:
 			_doors.door_target = _with(_doors.door_target, d.index, 0)
 			_doors.door_frac = _with_f(_doors.door_frac, d.index, 0.0)
 	_check(bad.is_empty(), "(g) no door shuts anyone in (%s)" % ("all %d doors" % _doors.doors.size() if bad.is_empty() else ", ".join(bad)))
+
+
+func _exact_leaves() -> void:
+	var stretched: PackedStringArray = []
+	for d: Door in _doors.doors:
+		var leaf: MeshInstance3D = d.find_child("Leaf", true, false) as MeshInstance3D
+		if leaf == null or not leaf.scale.is_equal_approx(Vector3.ONE) or not Door.has_leaf(d.width, d.height, 0):
+			stretched.append("door %d (%s)" % [d.index, Door.leaf_key(d.width, d.height, 0)])
+	var deco: int = 0
+	for n: Node in get_tree().root.find_children("DecoDoor*", "Node3D", true, false):
+		deco += 1
+		var leaf: MeshInstance3D = n.find_child("Leaf", true, false) as MeshInstance3D
+		if leaf == null or not leaf.scale.is_equal_approx(Vector3.ONE):
+			stretched.append(String(n.get_path()))
+	_check(deco > 0 and stretched.is_empty(), "(h) every leaf is built to its size, %d working and %d dressing (stretched: %s)" % [_doors.doors.size(), deco, ", ".join(stretched)])
+
+
+func _no_gaps() -> void:
+	var space: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
+	var open: PackedStringArray = []
+	for d: Door in _doors.doors:
+		var span: float = d.width + Door.HINGE_GAP + Door.LATCH_GAP
+		# Each GAP_STEP strip at its middle (the 3 mm and 2 mm clearances are the leaf's own).
+		var x: float = GAP_STEP * 0.5
+		while x < span:
+			for y: float in [0.4, 1.0, d.height - 0.2]:
+				var a: Vector3 = d.global_transform * Vector3(x, y, -0.4)
+				var b: Vector3 = d.global_transform * Vector3(x, y, 0.4)
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, MASK_THROUGH)).is_empty():
+					open.append("door %d at %.2f m, %.1f m up" % [d.index, x, y])
+			x += GAP_STEP
+	_check(open.is_empty(), "(i) no gap through any shut doorway (%s)" % ("rays every %.0f cm" % (GAP_STEP * 100.0) if open.is_empty() else ", ".join(open.slice(0, 8))))
 
 
 func _with(a: PackedInt32Array, i: int, v: int) -> PackedInt32Array:

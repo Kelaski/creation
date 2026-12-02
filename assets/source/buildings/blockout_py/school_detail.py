@@ -143,8 +143,8 @@ clock(WS, 0.3, 6.2, d=0.0)
 doorway(WS, *DOOR_S[:2], 2.4, T, mk="frame_green", outer=False, step=1.1, state="broken")
 # Double doors (the working door's leaf, 0.8 m each, red): one off its hinges flat on the wall, the
 # other swung in off the west jamb and hanging off its top hinge, its free end lifted.
-door_leaf(WS.inner(T), 1.24, 2.04, 2.4, "doorpaint_red")  # flat on the wall past the inner architrave (1.1-1.21)
-deco_door((-0.47, 0.02, 0.36), 0.8, 2.37, "doorpaint_red", yaw=-96, roll=3, solid=True)  # solid (Q1 solid_look)
+door_leaf(WS.inner(T), 1.24, 2.04, 2.4, "doorpaint_red", damage=1)  # flat on the wall past the inner architrave (1.1-1.21)
+deco_door((-0.47, 0.02, 0.36), 0.8, 2.395, "doorpaint_red", yaw=-96, roll=3, solid=True, damage=3)  # solid (Q1 solid_look)
 WS.box("Doormat", -0.3, 0.9, 0.06, 0.075, 0.2, 0.75, "cardboard")
 # Flagpole on brackets over the entrance, a torn flag hanging limp.
 WS.tube("Flagpole", (2.2, 4.6, 0.05), (2.2, 6.0, 1.45), 0.03, "steel", sides=6)
@@ -154,7 +154,7 @@ WS.obox("Flag", 2.2, 5.15, 1.3, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
 doorway(WW, *DOOR_W[:2], 2.4, T, mk="frame_green", step=0.6, state="broken")
 # One leaf of the double door (the working door's, 0.8 m, the school's green) leans on the wall
 # beside it, its top against the brick.
-deco_door(WW.P(6.55, 0.03, 0.36), 0.8, 2.37, "doorpaint_green", yaw=-90, pitch=-8, solid=True)  # solid (Q1 solid_look)
+deco_door(WW.P(6.55, 0.03, 0.36), 0.8, 2.395, "doorpaint_green", yaw=-90, pitch=-8, solid=True, damage=5)  # solid (Q1 solid_look)
 WW.box("SecLight", 8.2, 8.6, 2.75, 3.0, 0.0, 0.16, "steel_dk")
 WW.box("SecLens", 8.24, 8.56, 2.77, 2.83, 0.16, 0.175, "sec_light")
 # Uplights on the sidewalk (top y 0.15) in front of the monument sign: school.tscn's SignUplightL
@@ -167,7 +167,7 @@ doorway(WN, *DOOR_YARD[:2], 2.4, T, mk="frame_green", step=0.6, state="working",
 doorway(GN, *DOOR_GYM_N[:2], 2.6, T, mk="frame_green", step=0.6, state="broken")
 GN.box("SecLight", 15.6, 16.0, 2.95, 3.2, 0.0, 0.16, "steel_dk")
 GN.box("SecLens", 15.64, 15.96, 2.97, 3.03, 0.16, 0.175, "bulb_dead")
-deco_door(None, 0.8, 2.57, "doorpaint_green", yaw=5, pitch=90, centre=GN.P(17.4, 0.057, 1.4))  # a leaf of the double door, flat in the dirt
+deco_door(None, 0.8, 2.595, "doorpaint_green", yaw=5, pitch=90, centre=GN.P(17.4, 0.057, 1.4), damage=2)  # a leaf of the double door, flat in the dirt
 
 # ---------------------------------------------------------------- windows
 # Boarded (recorded by boards_x / boards_z): some get window air conditioners (upper floors, out
@@ -439,7 +439,7 @@ for f in range(3):
             L = LINK if f == 2 else LINK2
             doorway(WF("z", 3.6, 1), L[0], L[1], L[3] - L[2], T, mk="city_wood_dark", y=y0, state="empty")
         if not working:
-            deco_door(None, da[1] - da[0] - 0.02, 2.18, "doorpaint", yaw=80, pitch=90,
+            deco_door(None, da[1] - da[0], 2.2 - DOOR_HEAD_GAP, "doorpaint", yaw=80, pitch=90, damage=4,
                       centre=((da[0] + da[1]) / 2, y0 + 0.105, 6.3))  # the classroom's own door, fallen: on its knob, every face 7 mm+ off the lino and paper
 
 # ---------------------------------------------------------------- the collapsed floor (3 -> 2)

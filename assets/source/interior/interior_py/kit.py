@@ -902,39 +902,180 @@ def kitchen_counter():
     colbox(0, -1.3, 1.3, 0.0, 0.94, -0.35, 0.35)
 
 
-def door():
-    """A working door's leaf (2026-12-01 doors): 1.0 x 2.2 m, 4.5 cm thick, hinge edge on x = 0 and
-    the leaf along +x, centred on z = 0. Godot scales it to each doorway and swings it (no collision
-    here: props/doors/door.gd builds its body). Four raised panels each face, a brass knob and
-    rose both sides, three chrome hinges, a scuffed kick plate, chipped paint and grime round the
-    knob where hands go."""
-    W, H, T = 1.0, 2.2, 0.0225
-    ob("Leaf", (W / 2, H / 2, 0), (W / 2, H / 2, T), "city_doorpaint")
+DOOR_STILE = 0.12  # stile width: the same on every leaf, whatever its size (no stretching)
+DOOR_T = 0.0225  # half the leaf's thickness (4.5 cm)
+
+
+def _door_panels(w, h):
+    """The four panels (x0, x1, y0, y1) of a w x h leaf: stiles DOOR_STILE wide, an 8 cm middle
+    stile, a 30 cm bottom rail, the lock rail at 1.0-1.18 m, an 18 cm top rail."""
+    m = w * 0.5
+    return [(DOOR_STILE, m - 0.04, 1.18, h - 0.18), (m + 0.04, w - DOOR_STILE, 1.18, h - 0.18),
+            (DOOR_STILE, m - 0.04, 0.3, 1.0), (m + 0.04, w - DOOR_STILE, 0.3, 1.0)]
+
+
+def _door_chips(w, h, rc, n, big):
+    """n paint chips (cx, cy, half x, half y, roll) on a w x h leaf's face, on its stiles and rails
+    only (where paint chips on a panel door): each inside one strip, clear of the hinges, the knob's
+    grime and rose, the kick plate and the panel beads, and of each other (a chip on a panel, or on
+    another chip, shares its plane: z-fighting)."""
+    m = w * 0.5
+    zones = [(0.02, DOOR_STILE - 0.005, 0.22, h - 0.01),  # hinge stile
+             (w - DOOR_STILE + 0.005, w - 0.02, 0.22, 0.84), (w - DOOR_STILE + 0.005, w - 0.02, 1.28, h - 0.01),  # latch stile
+             (m - 0.035, m + 0.035, 0.3, 1.0), (m - 0.035, m + 0.035, 1.18, h - 0.18),  # middle stile
+             (DOOR_STILE, w - DOOR_STILE, 0.21, 0.27),  # bottom rail, over the kick plate
+             (DOOR_STILE, w - 0.24, 1.03, 1.15),  # lock rail, short of the grime
+             (DOOR_STILE, w - DOOR_STILE, h - 0.15, h - 0.01)]  # top rail
+    areas = [(z[1] - z[0]) * (z[3] - z[2]) for z in zones]
+    out = []
+    for _try in range(n * 30):
+        if len(out) == n:
+            break
+        z = rc.choices(zones, weights=areas)[0]
+        hx = min(rc.uniform(0.015, 0.04) * big, (z[1] - z[0]) * 0.5 - 0.003)
+        hy = min(rc.uniform(0.01, 0.03) * big, (z[3] - z[2]) * 0.5 - 0.003)
+        rl = rc.uniform(-8, 8)
+        # Its turned extent, kept inside the strip.
+        ex = hx * abs(math.cos(math.radians(rl))) + hy * abs(math.sin(math.radians(rl)))
+        ey = hx * abs(math.sin(math.radians(rl))) + hy * abs(math.cos(math.radians(rl)))
+        if z[1] - z[0] < 2 * ex + 0.002 or z[3] - z[2] < 2 * ey + 0.002:
+            continue
+        cx, cy = rc.uniform(z[0] + ex, z[1] - ex), rc.uniform(z[2] + ey, z[3] - ey)
+        if any(abs(cx - o[0]) < ex + o[5] + 0.01 and abs(cy - o[1]) < ey + o[6] + 0.01 for o in out):
+            continue
+        out.append((cx, cy, hx, hy, rl, ex, ey))
+    return [o[:5] for o in out]
+
+
+def door(w=1.0, h=2.2, damage=0, x0=0.0, paint="city_doorpaint", leaf="Leaf"):
+    """A door leaf (2026-12-01 doors) built to its real size, w x h, 4.5 cm thick: hinge edge on
+    x = x0, the leaf along +x, centred on z = 0. Four raised panels each face, a brass knob and rose
+    both sides, three chrome hinges, a scuffed kick plate, chipped paint and grime round the knob.
+    Stiles, rails, knob and hinges keep their real sizes on every leaf (door_set builds one per
+    doorway size; nothing is scaled in Godot). No collision (Godot's Door builds the body).
+    damage (a seed, dressing doors only): one or two panels kicked out with splinters round the
+    hole, the knob torn off (rose left: odd seeds only), a hinge torn away, heavy chipping and a
+    boot print."""
+    T = DOOR_T
+    X = lambda x: x + x0
+    r = rng(1000 + damage) if damage else None
+    panels = _door_panels(w, h)
+    kicked, knob, hinges = [], True, [0.25, h * 0.5, h - 0.25]
+    if damage:
+        kicked = [r.choice((2, 3))]
+        if r.random() < 0.35:
+            kicked.append(r.choice((0, 1)))
+        knob = damage % 2 == 0  # odd seeds lose the knob; a leaf lying flat rests on it (even)
+        if r.random() < 0.6:
+            torn = r.choice((0, 2))
+            hinges = [y for k, y in enumerate(hinges) if k != torn]
+    # The slab, with a hole where a panel was kicked out.
+    for (a0, a1, b0, b1) in rect_minus(0.0, w, 0.0, h, [panels[k] for k in kicked]):
+        ob(leaf, (X((a0 + a1) / 2), (b0 + b1) / 2, 0), ((a1 - a0) / 2, (b1 - b0) / 2, T), paint)
+    for k in kicked:
+        x0p, x1p, y0p, y1p = panels[k]
+        # Splinters: slivers of bare wood standing into the hole from its edges.
+        for (ex, ey, inx, iny) in ((x0p, None, 1, 0), (x1p, None, -1, 0), (None, y0p, 0, 1), (None, y1p, 0, -1)):
+            for _s in range(r.randint(1, 3)):
+                t = r.uniform(0.15, 0.85)
+                px = ex if ex is not None else x0p + t * (x1p - x0p)
+                py = ey if ey is not None else y0p + t * (y1p - y0p)
+                ang = (0.0 if inx else 90.0) + r.uniform(-25, 25)
+                ln_s = r.uniform(0.03, 0.07)
+                ob("Splinter", (X(px + inx * ln_s * 0.5), py + iny * ln_s * 0.5, r.uniform(-T * 0.5, T * 0.5)),
+                   (ln_s * 0.5 + 0.01, 0.007, 0.005), "city_oak", roll=ang)
     for s in (-1, 1):
         # Stiles and rails stand proud, panels sit back between them: four panels a face.
-        for (x0, x1, y0, y1) in ((0.12, 0.46, 1.18, 2.02), (0.54, 0.88, 1.18, 2.02),
-                                 (0.12, 0.46, 0.3, 1.0), (0.54, 0.88, 0.3, 1.0)):
-            ob("Panel", ((x0 + x1) / 2, (y0 + y1) / 2, s * (T + 0.004)), ((x1 - x0) / 2, (y1 - y0) / 2, 0.004), "city_doorpaint")
+        for k, (x0p, x1p, y0p, y1p) in enumerate(panels):
+            if k in kicked:
+                continue
+            ob("Panel", (X((x0p + x1p) / 2), (y0p + y1p) / 2, s * (T + 0.004)), ((x1p - x0p) / 2, (y1p - y0p) / 2, 0.004), paint)
             # Beads over and under each panel, 3 mm clear of it (no shared faces).
-            ob("PanelBead", ((x0 + x1) / 2, y1 + 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_doorpaint")
-            ob("PanelBead", ((x0 + x1) / 2, y0 - 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_doorpaint")
-        ob("KickPlate", (W / 2, 0.11, s * (T + 0.003)), (W / 2 - 0.04, 0.09, 0.003), "chrome")
-        ob("KickScuff", (0.32, 0.12, s * (T + 0.0065)), (0.09, 0.03, 0.0005), "rubber", roll=8)
-        ob("KickScuff", (0.66, 0.07, s * (T + 0.0065)), (0.06, 0.02, 0.0005), "rubber", roll=-5)
-        # Knob: a rose on the face, a neck, a fat round-ish knob (TF2 chunky).
-        tube("Rose", (0.9, 1.0, s * (T - 0.003)), (0.9, 1.0, s * (T + 0.01)), 0.035, "brass", 12)
-        tube("KnobNeck", (0.9, 1.0, s * (T + 0.006)), (0.9, 1.0, s * (T + 0.05)), 0.012, "brass", 8)
-        tube("Knob", (0.9, 1.0, s * (T + 0.044)), (0.9, 1.0, s * (T + 0.075)), 0.03, "brass", 12)
-        ob("Keyhole", (0.9, 0.9, s * (T + 0.0035)), (0.006, 0.012, 0.0035), "black")
-        ob("Grime", (0.84, 1.16, s * (T + 0.0005)), (0.07, 0.07, 0.0005), "beige")
-        # Chipped paint showing bare wood.
-        r = rng(77 if s > 0 else 78)
-        for k in range(5):
-            cx, cy = r.uniform(0.08, 0.92), r.uniform(0.25, 2.05)
-            ob("Chip", (cx, cy, s * (T + 0.0005)), (r.uniform(0.015, 0.04), r.uniform(0.01, 0.03), 0.0005), "city_oak", roll=r.uniform(-30, 30))
-    for y in (0.25, 1.1, 1.95):
-        ob("Hinge", (0.0, y, 0.0), (0.012, 0.05, T + 0.004), "chrome")
-        tube("HingePin", (0.0, y - 0.055, 0.0), (0.0, y + 0.055, 0.0), 0.008, "chrome", 8)
+            ob("PanelBead", (X((x0p + x1p) / 2), y1p + 0.015, s * (T + 0.006)), ((x1p - x0p) / 2, 0.012, 0.006), paint)
+            ob("PanelBead", (X((x0p + x1p) / 2), y0p - 0.015, s * (T + 0.006)), ((x1p - x0p) / 2, 0.012, 0.006), paint)
+        ob("KickPlate", (X(w / 2), 0.11, s * (T + 0.003)), (w / 2 - 0.04, 0.09, 0.003), "chrome")
+        ob("KickScuff", (X(w * 0.32), 0.12, s * (T + 0.0065)), (0.09, 0.03, 0.0005), "rubber", roll=8)
+        ob("KickScuff", (X(w * 0.66), 0.07, s * (T + 0.0065)), (0.06, 0.02, 0.0005), "rubber", roll=-5)
+        # Knob: a rose on the face, a neck, a fat round-ish knob (TF2 chunky), 10 cm from the edge.
+        kx = w - 0.1
+        tube("Rose", (X(kx), 1.0, s * (T - 0.003)), (X(kx), 1.0, s * (T + 0.01)), 0.035, "brass", 12)
+        if knob:
+            tube("KnobNeck", (X(kx), 1.0, s * (T + 0.006)), (X(kx), 1.0, s * (T + 0.05)), 0.012, "brass", 8)
+            tube("Knob", (X(kx), 1.0, s * (T + 0.044)), (X(kx), 1.0, s * (T + 0.075)), 0.03, "brass", 12)
+        ob("Keyhole", (X(kx), 0.9, s * (T + 0.0035)), (0.006, 0.012, 0.0035), "black")
+        ob("Grime", (X(kx - 0.06), 1.16, s * (T + 0.0005)), (0.07, 0.07, 0.0005), "beige")
+        # Chipped paint showing bare wood (a battered dressing door: many more, and bigger).
+        rc = rng((77 if s > 0 else 78) + 31 * damage)
+        for (cx, cy, hx, hy, rl) in _door_chips(w, h, rc, 14 if damage else 5, 2.0 if damage else 1.0):
+            ob("Chip", (X(cx), cy, s * (T + 0.0005)), (hx, hy, 0.0005), "city_oak", roll=rl)
+        if damage and s == 1:
+            # A boot print on a panel that is still there.
+            k = next((k for k in (3, 2, 1, 0) if k not in kicked), None)
+            if k is not None:
+                x0p, x1p, y0p, y1p = panels[k]
+                ob("BootPrint", (X((x0p + x1p) / 2), (y0p + y1p) / 2, T + 0.0085), (0.05, 0.12, 0.0005), "rubber",
+                   roll=r.uniform(-20, 20))
+    for y in hinges:
+        ob("Hinge", (X(0.0), y, 0.0), (0.012, 0.05, T + 0.004), "chrome")
+        tube("HingePin", (X(0.0), y - 0.055, 0.0), (X(0.0), y + 0.055, 0.0), 0.008, "chrome", 8)
+
+
+def door_key(wmm, hmm, damage=0):
+    """The node name of a leaf in door.glb: its size in millimetres, and its damage seed."""
+    return "Door_w%04d_h%04d" % (wmm, hmm) + ("_d%d" % damage if damage else "")
+
+
+def _door_variants():
+    """Every leaf the buildings use, from their records (detail.py: working DoorSlots and DecoDoor
+    dressing, assets/source/buildings/proud/<building>.json "door_leaves": [w, h, damage]), plus
+    the 1.0 x 2.2 m default. Build the buildings first, then door_set()."""
+    import glob, json
+    keys = {(1000, 2200, 0)}
+    for f in sorted(glob.glob(ROOT + "assets/source/buildings/proud/*.json")):
+        with open(f, encoding="utf-8") as fh:
+            for (w, h, d) in json.load(fh).get("door_leaves", []):
+                keys.add((int(round(w * 1000)), int(round(h * 1000)), int(d)))
+    return sorted(keys)
+
+
+def door_set():
+    """door.glb: one mesh per leaf size and damage (door_key), each with its origin on its hinge
+    (built 3 m apart, then each mesh moved back to its own origin)."""
+    start((0.0, 0.0, 0.0))
+    groups = []
+    for k, (wmm, hmm, d) in enumerate(_door_variants()):
+        before = set(bpy.data.objects)
+        door(wmm / 1000.0, hmm / 1000.0, d, x0=3.0 * k)
+        groups.append((door_key(wmm, hmm, d), 3.0 * k, [o for o in bpy.data.objects if o not in before]))
+    pushed = zf_clean()
+    float_report("door")
+    win = bpy.context.window_manager.windows[0]
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
+    for (name, xo, objs) in groups:
+        objs = [o for o in objs if o.name in bpy.data.objects]
+        with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=objs[0],
+                                       selected_editable_objects=objs, selected_objects=objs):
+            bpy.ops.object.join()
+        o = objs[0]
+        pushed += zf_resolve([o], passes=20, split_materials=True)
+        o.data.transform(o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(Matrix.Translation((-xo, 0.0, 0.0)))
+        o.location = (xo, 0.0, 0.0)
+        o.name = name
+        o.data.name = name
+        _box_uvs(o)
+    blend = ROOT + "assets/source/interior/door.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    if os.path.exists(blend + "1"):
+        os.remove(blend + "1")
+    import logging
+    logging.disable(logging.WARNING)
+    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
+        bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/interior/door.glb", export_format="GLB",
+                                  use_selection=False, export_yup=True, export_apply=True, export_extras=True,
+                                  export_image_format="NONE")
+    print("door: %d leaves %s, %d z-fight pushes" % (len(groups), [g[0] for g in groups], pushed))
 
 
 # ------------------------------------------------------------------------------------------------

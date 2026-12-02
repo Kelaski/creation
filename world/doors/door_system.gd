@@ -213,6 +213,6 @@ func _with_partner(i: int) -> Array[int]:
 		var b: Door = doors[j]
 		var gap: float = a.global_position.distance_to(b.global_position)
 		var along: float = a.global_basis.x.dot(b.global_basis.x)
-		if along < -0.99 and absf(gap - (a.width + b.width + Door.HINGE_IN * 2.0)) < 0.15 and absf(a.global_position.y - b.global_position.y) < 0.05:
+		if along < -0.99 and absf(gap - (a.width + b.width + (Door.HINGE_GAP + Door.LATCH_GAP) * 2.0)) < 0.15 and absf(a.global_position.y - b.global_position.y) < 0.05:
 			out.append(j)
 	return out

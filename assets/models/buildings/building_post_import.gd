@@ -133,7 +133,8 @@ func _to_light(old: Node, parent: Node, root: Node) -> void:
 
 
 ## A DecoDoor<n> empty (detail.py deco_door): a door that is only dressing, the working door's own
-## leaf (Door.dressing) at the empty's hinge, w x h in its paint. Never opened: no Door, no
+## leaf (Door.dressing: door.glb's mesh built for its w x h and damage seed) at the empty's hinge,
+## in its paint. Never opened: no Door, no
 ## DoorSystem slot. A solid one (extras solid 1: leaning, hanging) gets a box body round the leaf,
 ## ClutterCol_<name> on L_WALL like the other solid clutter (no "door" meta: Interact and slams
 ## pass it by).
@@ -151,9 +152,9 @@ func _to_deco_door(old: Node, parent: Node, root: Node) -> void:
 	parent.add_child(d)
 	parent.move_child(d, idx)
 	d.owner = root
-	for mi: MeshInstance3D in DoorScript.dressing(w, h, String(ex.get("paint", "doorpaint"))):
-		d.add_child(mi)
-		mi.owner = root
+	var leaf: MeshInstance3D = DoorScript.dressing(w, h, String(ex.get("paint", "doorpaint")), int(ex.get("damage", 0)))
+	d.add_child(leaf)
+	leaf.owner = root
 	if int(ex.get("solid", 0)) == 1:
 		var body: StaticBody3D = StaticBody3D.new()
 		body.name = CLUTTER_COL + old_name
