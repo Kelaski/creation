@@ -25,6 +25,9 @@ const L_BORDER: int = 128
 const MASK_FULL: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | L_SKY  ## players never collide with players (nor the border ring: see L_BORDER)
 const BORDER_EPS: float = 0.0001  ## a move ending this close outside the border circle is held on it without counting as contact
 const OOB_Y: float = -25.0
+## A wall run stops dead on hitting a face turned back against the run by more than this (dot of
+## its flat normal with the run direction): about 15 degrees off the wall's own plane.
+const RUN_HIT_DOT: float = -0.25
 const OOB_RESET_Y: float = 2.0
 
 const STATE_PROPS: PackedStringArray = [
@@ -121,6 +124,7 @@ var contact_wall_normal: Vector3 = Vector3.ZERO
 # --- Worked out at the start of each tick, used by the steps after it (not state)
 var hvel: Vector3 = Vector3.ZERO
 var _input: PlayerInput
+var _mouse_side: Vector3 = Vector3.ZERO  ## mouse strafe's A / D stand-in this tick (ZERO: none)
 var _frozen: bool = false  ## the pre-round freeze is on this tick (Player says so)
 var _move_in: Vector2 = Vector2.ZERO
 var _wish: Vector3 = Vector3.ZERO
@@ -263,6 +267,13 @@ func finish_tick(delta: float) -> void:
 	_body.velocity /= f
 	_border_hold(start)
 	_record_contacts()
+	if wallrunning and _hit_ahead():
+		# Ran into something on the wall (a sign, an AC unit, a corner): stop dead and drop beside
+		# the wall, rather than being turned away from it.
+		_body.velocity.x = 0.0
+		_body.velocity.z = 0.0
+		hvel = Vector3.ZERO
+		end_wallrun()
 	if _body.global_position.y < OOB_Y:
 		_body.global_position = Vector3(_body.global_position.x, OOB_RESET_Y, _body.global_position.z)
 		_body.velocity = Vector3.ZERO
@@ -271,6 +282,20 @@ func finish_tick(delta: float) -> void:
 	if wallrunning:
 		var right: Vector3 = Basis(Vector3.UP, _yaw).x
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
+
+
+## This tick's move ran into something facing back against the run (more than RUN_HIT_DOT):
+## an object on the wall, or a wall across your path. Only this move's collisions decide it.
+func _hit_ahead() -> bool:
+	var run: Vector3 = Vector3(hvel.x, 0.0, hvel.z)
+	if run.length_squared() < 0.0001:
+		return false
+	run = run.normalized()
+	for i: int in _body.get_slide_collision_count():
+		var n: Vector3 = _body.get_slide_collision(i).get_normal()
+		if absf(n.y) < 0.7 and Vector3(n.x, 0.0, n.z).normalized().dot(run) < RUN_HIT_DOT:
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ the arena border
@@ -541,6 +566,8 @@ func _read_input(delta: float) -> void:
 	var basis := Basis(Vector3.UP, _yaw)
 	_wish = basis * Vector3(_move_in.x, 0.0, _move_in.y)
 	_air_side = basis * Vector3(_move_in.x, 0.0, 0.0)
+	# Mouse strafe: the view's turn stands in for A / D, only while neither is held.
+	_mouse_side = basis * Vector3(float(_input.strafe_turn), 0.0, 0.0) if absf(_move_in.x) < 0.1 else Vector3.ZERO
 	if _wish.length() > 1.0:
 		_wish = _wish.normalized()
 	# Crouch / Slide (crouch_pressed) also starts slides; Crouch (crouch_only) only ever crouches.
@@ -555,6 +582,7 @@ func _read_input(delta: float) -> void:
 		_move_in = Vector2.ZERO
 		_wish = Vector3.ZERO
 		_air_side = Vector3.ZERO
+		_mouse_side = Vector3.ZERO
 		_crouch_tap = false
 		_any_crouch_tap = false
 		_want_crouch = false
@@ -637,7 +665,8 @@ func _try_start_mantle() -> void:
 
 ## Airborne, moving along a wall, and either holding forward, holding a movement key into the
 ## wall, or hugging it. A run starts at least at wallrun_start, lifts you a little, and can't go
-## straight back onto the wall you just left (another wall, or the floor, resets that).
+## straight back onto the wall you just left (another wall, or the floor, resets that). Never
+## inside a building: a building floor or roof overhead (within wallrun_roof_check) rules it out.
 func _try_start_wallrun() -> void:
 	var phasing: bool = slots != null and slots.collision_mask_now() != MASK_FULL
 	if not _on_floor and not wallrunning and not phasing and wallrun_cooldown <= 0.0 and wall_touch_t > 0.0:
@@ -650,7 +679,7 @@ func _try_start_wallrun() -> void:
 		# The wall must be at your side: its normal within wallrun_side_max_deg of your left/right.
 		var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 		var beside: bool = absf(facing.dot(n_flat)) <= sin(deg_to_rad(tuning.wallrun_side_max_deg)) + 0.0001
-		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat):
+		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.under_roof(n_flat, tuning.wallrun_roof_check):
 			wallrunning = true
 			wall_normal = n_flat
 			# As if the wall had run straight long enough for any turn under the per-step cap: a run
@@ -825,7 +854,15 @@ func _walk_or_steer(delta: float) -> void:
 func _air_strafe(base: float, delta: float) -> Vector3:
 	var am: float = slots.air_accel_mult() if slots else 1.0
 	var sm: float = slots.air_strafe_mult() if slots else 1.0
-	return MoveMath.air_strafe(hvel, _wish, _air_side, base, _speed_mult(), am, sm, tuning, delta)
+	var wish: Vector3 = _wish
+	var side: Vector3 = _air_side
+	# Mouse strafe: airborne at run speed or faster, turning counts as A / D toward the turn (the
+	# same gain). Slower than that, looking round in the air never pushes you sideways.
+	if not _on_floor and _mouse_side != Vector3.ZERO and _speed_now >= base:
+		side = _mouse_side
+		if wish == Vector3.ZERO:
+			wish = _mouse_side
+	return MoveMath.air_strafe(hvel, wish, side, base, _speed_mult(), am, sm, tuning, delta)
 
 
 ## Rise up the face until your feet clear the ledge, then carry over the top (so it works even on

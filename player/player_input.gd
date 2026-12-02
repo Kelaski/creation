@@ -11,10 +11,16 @@ const INPUT_PROPS: PackedStringArray = [
 	"crouch_held", "crouch_pressed", "crouch_only_pressed",
 	"ability_pressed", "ability_held",
 	"fire_held", "fire_pressed", "ads_held", "reload_pressed", "view_tick",
+	"strafe_turn",
 ]
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
+## Mouse strafe: while airborne, turning the mouse counts as holding A or D toward the turn
+## (when neither is held), so you can air-strafe with the mouse alone. Off by default.
+@export var mouse_strafe: bool = false
+## Mouse strafe ignores turns slower than this (degrees per second), so a steady aim never strafes.
+@export var mouse_strafe_deadzone: float = 30.0
 ## Degrees of turn per pixel of mouse movement (TagRush's "sensitivity" setting, default 0.10).
 @export var mouse_sensitivity: float = 0.10
 ## Furthest you can look up or down, in degrees (as TagRush).
@@ -39,6 +45,9 @@ var reload_pressed: bool = false
 ## being gathered on the host; on a joiner, the host tick of the other players' state that was on
 ## screen when the input was latched (see note_shown and shown_view).
 var view_tick: int = 0
+## Mouse strafe: which way the view turned since the last tick, past the deadzone: +1 right,
+## -1 left, 0 neither (always 0 with mouse_strafe off). Sent, so replays strafe the same.
+var strafe_turn: int = 0
 
 # --- What a joiner shows of the other players (TickInterpolator blends from one to the other)
 var _shown_from: int = -1
@@ -61,6 +70,8 @@ var _reload_now: bool = false
 var _fire_latch: bool = false
 var _reload_latch: bool = false
 var _crouch_toggle: bool = false
+var _last_yaw: float = 0.0
+var _have_last_yaw: bool = false
 var _fire_swallow: bool = false  ## fire held since the mouse was free: not read until let go
 var _ads_swallow: bool = false
 
@@ -157,6 +168,9 @@ func gather(tick: int = 0) -> void:
 	_fire_latch = false
 	_reload_latch = false
 	move = _move_now
+	strafe_turn = turn_dir(angle_difference(_last_yaw, yaw), NetworkTime.ticktime) if mouse_strafe and _have_last_yaw else 0
+	_last_yaw = yaw
+	_have_last_yaw = true
 	jump_held = _jump_now
 	jump_pressed = _jump_latch
 	crouch_pressed = _crouch_latch
@@ -175,6 +189,14 @@ func gather(tick: int = 0) -> void:
 		crouch_held = _crouch_toggle
 	else:
 		crouch_held = _crouch_now or _crouch_only_now
+
+
+## Mouse strafe's turn for a yaw change of `dyaw` radians over `dt` seconds: +1 turning right
+## (yaw falling), -1 turning left, 0 under the deadzone.
+func turn_dir(dyaw: float, dt: float) -> int:
+	if dt <= 0.0 or absf(rad_to_deg(dyaw)) / dt < mouse_strafe_deadzone:
+		return 0
+	return 1 if dyaw < 0.0 else -1
 
 
 ## After the tick loop: presses have been used.

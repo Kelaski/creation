@@ -18,6 +18,7 @@ func _ready() -> void:
 	await _sprint_top_speed()
 	await _bhop_keeps_speed()
 	await _air_strafe_gains()
+	await _mouse_strafe_gains()
 	await _slide_boost_once()
 	await _wallrun_starts_and_sinks()
 	await _wall_jump_fatigue()
@@ -65,6 +66,34 @@ func _air_strafe_gains() -> void:
 		peak = maxf(peak, _hspeed())
 	_check(_hspeed() > 9.2, "air_strafe_gains (%.3f)" % _hspeed())
 	_check(peak <= 17.0001, "air strafing stays under 17 m/s (%.3f)" % peak)
+
+
+## Mouse strafe: turning right with no keys held gains speed like strafing right with D; with
+## no turn sent, nothing; slower than run speed, turning never pushes you sideways.
+func _mouse_strafe_gains() -> void:
+	await _place(Vector3(-60, 40, 70), Vector3(0, 0, -9))
+	var yaw: float = 0.0
+	for i: int in 60:
+		yaw -= 2.0 * DT
+		_set_input(Vector2.ZERO, yaw)
+		_p.input.strafe_turn = 1
+		await _step()
+	_check(_hspeed() > 9.2, "mouse_strafe_gains (%.3f)" % _hspeed())
+	await _place(Vector3(-60, 40, 70), Vector3(0, 0, -9))
+	yaw = 0.0
+	for i: int in 60:
+		yaw -= 2.0 * DT
+		_set_input(Vector2.ZERO, yaw)
+		await _step()
+	_check(absf(_hspeed() - 9.0) < 0.01, "no keys, no mouse strafe: speed kept (%.3f)" % _hspeed())
+	await _place(Vector3(-60, 40, 70), Vector3(0, 0, -3))
+	yaw = 0.0
+	for i: int in 30:
+		yaw -= 2.0 * DT
+		_set_input(Vector2.ZERO, yaw)
+		_p.input.strafe_turn = 1
+		await _step()
+	_check(absf(_hspeed() - 3.0) < 0.01, "mouse strafe below run speed doesn't push (%.3f)" % _hspeed())
 
 
 func _slide_boost_once() -> void:

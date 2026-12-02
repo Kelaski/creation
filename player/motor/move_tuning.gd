@@ -70,6 +70,8 @@ extends Resource
 @export var wallrun_speed: float = 10.5  ## and speeds you up towards this
 @export var wallrun_accel: float = 4.0
 @export var wallrun_lift: float = 1.4  ## a little upward pop when a run starts
+## No wall run starts with a building floor or roof this close above your waist: indoors.
+@export var wallrun_roof_check: float = 6.0
 ## A run only starts off a wall at your side: its normal may be at most this far off your left or
 ## right (your facing), so a wall in front of you or behind you never starts one.
 @export_range(0.0, 90.0, 0.5) var wallrun_side_max_deg: float = 45.0

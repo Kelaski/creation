@@ -39,6 +39,7 @@ func _ready() -> void:
 	test_shown_view_interpolates()
 	test_joiner_view_is_shown_view()
 	test_ticks_only_in_the_tree()
+	test_mouse_strafe_turn()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -267,4 +268,25 @@ func test_ticks_only_in_the_tree() -> void:
 	add_child(p)
 	_check(NetworkTime.before_tick.is_connected(p._on_before_tick) and NetworkTime.after_tick_loop.is_connected(p._on_after_tick_loop),
 			"back in the tree: on them again")
+	p.queue_free()
+
+
+## Mouse strafe: off sends no turn; on, a turn past the deadzone sends its side (right +1, left
+## -1), and a slow turn none.
+func test_mouse_strafe_turn() -> void:
+	var p := _fresh()
+	var dt: float = 1.0 / 60.0
+	p.yaw = 0.0
+	p.gather()
+	p.yaw = -0.05
+	p.gather()
+	_check(p.strafe_turn == 0, "mouse strafe off: no turn sent")
+	p.mouse_strafe = true
+	_check(p.turn_dir(-0.05, dt) == 1, "turning right strafes right")
+	_check(p.turn_dir(0.05, dt) == -1, "turning left strafes left")
+	_check(p.turn_dir(deg_to_rad(0.2), dt) == 0, "a turn under the deadzone (12 deg/s) strafes neither way")
+	_check(p.turn_dir(angle_difference(PI - 0.01, -PI + 0.01), dt) == -1, "a turn across the yaw wrap keeps its side")
+	p.yaw = -0.10
+	p.gather()
+	_check(p.strafe_turn == 1, "mouse strafe on: gather sends the turn")
 	p.queue_free()

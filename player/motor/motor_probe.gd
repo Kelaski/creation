@@ -54,6 +54,8 @@ func _hit_normal(r: Dictionary) -> Vector3:
 
 ## Meta set (at import) on the collision body of objects too small to wall-run on: fountains,
 ## planters, cars, bus stops, lamp posts, benches...
+## How far out from the wall under_roof looks up: past the deepest eave or porch roof (1.2 m).
+const ROOF_OUT: float = 1.5
 const NO_WALLRUN_META: StringName = &"no_wallrun"
 
 
@@ -70,6 +72,16 @@ func wall_runnable(n: Vector3) -> bool:
 			if c != null and c.has_meta(NO_WALLRUN_META):
 				return false
 	return true
+
+
+## A building floor or roof (Motor.L_FLOOR) within `h` metres above a point ROOF_OUT metres out
+## from the wall with normal n beside you: you're inside a building. Looking out from the wall, not
+## straight up, so an eave or porch roof over an outside wall doesn't count, while a room's
+## ceiling still does.
+func under_roof(n: Vector3, h: float) -> bool:
+	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0) + Vector3(n.x, 0.0, n.z).normalized() * ROOF_OUT
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, h, 0), Motor.L_FLOOR, [_body.get_rid()])
+	return not _space().intersect_ray(q).is_empty()
 
 
 ## How high (above your feet) the top of a ledge just ahead in dir is, if you can mantle onto it

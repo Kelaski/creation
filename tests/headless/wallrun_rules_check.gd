@@ -8,6 +8,10 @@ extends MoveTestBase
 ## (b) Small objects: the same side-on run past each small street prop never starts a run (the
 ##     props under 3 m tall or 2 m wide carry the no-wallrun flag); the billboard and welcome sign
 ##     (tall, wide) still start one.
+## (c) Indoors: the same run under a building floor / roof (L_FLOOR) 3 m above never starts;
+##     under a 1.2 m eave outside it still does.
+## (d) Head-on: a run into a box sticking out of the wall stops dead and drops beside the wall,
+##     never turned away from it.
 
 const WALL_FACE_X: float = -10.0  ## the wall's face; its normal is +X
 const START_SPEED: float = 8.0
@@ -30,6 +34,11 @@ func _ready() -> void:
 	var ground: CSGBox3D = _box("Ground", Vector3(0, -0.5, 0), Vector3(400, 1, 400), Motor.L_SOLID)
 	add_child(ground)
 	add_child(_box("Wall", Vector3(WALL_FACE_X - 0.5, 15, 0), Vector3(1, 30, 80), Motor.L_WALL))
+	add_child(_box("IndoorWall", Vector3(WALL_FACE_X - 0.5, 15, 100), Vector3(1, 30, 80), Motor.L_WALL))
+	add_child(_box("IndoorCeiling", Vector3(WALL_FACE_X + 5.0, 6.0, 100), Vector3(10, 0.5, 80), Motor.L_FLOOR))
+	add_child(_box("HitWall", Vector3(WALL_FACE_X - 0.5, 15, -100), Vector3(1, 30, 80), Motor.L_WALL))
+	add_child(_box("Eave", Vector3(WALL_FACE_X + 0.6, 5.0, -125), Vector3(1.2, 0.3, 30), Motor.L_FLOOR))
+	add_child(_box("HitBox", Vector3(WALL_FACE_X + 0.5, 2.5, -90), Vector3(1, 3, 1), Motor.L_WALL))
 	var props: Array[Node3D] = []
 	for i: int in PROPS.size():
 		var scene: PackedScene = load("res://props/street/%s.tscn" % PROPS[i][0]) as PackedScene
@@ -44,6 +53,13 @@ func _ready() -> void:
 	await _side_rule()
 	for i: int in PROPS.size():
 		await _prop_run(props[i], PROPS[i][0], PROPS[i][1])
+	var indoors: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, 80.0), Vector3.BACK, Vector3.BACK)
+	_check(not indoors, "(c) under a building floor: no run")
+	var eave: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, -130.0), Vector3.BACK, Vector3.BACK)
+	_check(eave, "(c) under a 1.2 m eave outside: run starts")
+	var outdoors: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, -30.0), Vector3.BACK, Vector3.BACK)
+	_check(outdoors, "(c) same run in the open: run starts")
+	await _head_on()
 	_finish()
 
 
@@ -115,6 +131,25 @@ func _world_aabb(body: StaticBody3D) -> AABB:
 		out = bb if first else out.merge(bb)
 		first = false
 	return out
+
+
+# --- (d) head-on ---------------------------------------------------------------------------------
+
+func _head_on() -> void:
+	var started: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, -97.0), Vector3.BACK, Vector3.BACK)
+	_check(started, "(d) run starts before the box")
+	var stopped: bool = false
+	var away: float = 0.0
+	for i: int in 60:
+		_set_input(Vector2(0, -1), PI)  # facing and running along +Z
+		await _step()
+		away = maxf(away, _p.velocity.x)
+		if not _p.motor.wallrunning:
+			stopped = _hspeed() < 0.01
+			break
+	_check(stopped, "(d) hitting the box ends the run at zero speed (%.3f m/s)" % _hspeed())
+	_check(away < 0.5, "(d) never turned away from the wall (%.3f m/s out)" % away)
+	_check(_p.global_position.z < -90.5, "(d) stopped short of the box (z %.2f)" % _p.global_position.z)
 
 
 # --- helpers -------------------------------------------------------------------------------------
