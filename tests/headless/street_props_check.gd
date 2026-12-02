@@ -68,7 +68,8 @@ func _ready() -> void:
 
 
 func _check(ok: bool, what: String) -> void:
-	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print("%s %s" % ["PASS" if ok else "FAIL", what])
 	if not ok:
 		_failed += 1
 

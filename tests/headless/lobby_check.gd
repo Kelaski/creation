@@ -297,5 +297,6 @@ func _clean(s: String) -> bool:
 
 
 func _check(ok: bool, what: String) -> void:
-	print(("PASS " if ok else "FAIL ") + what)
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print(("PASS " if ok else "FAIL ") + what)
 	_failed += 0 if ok else 1

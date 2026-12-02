@@ -7,7 +7,7 @@ These notes were checked against `addons/netfox` source. Where the plan's text d
 - Autoloads added by the plugin: `NetworkTime`, `NetworkTimeSynchronizer`, `NetworkRollback`, `NetworkEvents`, `NetworkPerformance`.
 - `netfox/time/tickrate = 60` (set through MCP **after** enabling the plugin, because enabling it reset the value to 30).
 - `netfox/time/sync_to_physics` = false (default): ticks run from `_process`.
-- Offline (no peer): `NetworkTime.start()` still ticks and logs a warning ("offline peer"). Verified by `tests/headless/netfox_smoke.tscn`: 121 ticks in 2 s.
+- Offline (no peer): `NetworkTime.start()` still ticks and logs a warning ("offline peer"). Verified once by a netfox_smoke check (121 ticks in 2 s), since removed: every rollback check exercises it.
 - The **editor** must be restarted once after enabling the plugin before scripts that reference `NetworkTime` parse inside the editor ("Identifier not found: NetworkTime"). Headless runs are unaffected.
 
 ## NetworkTime (`network-time.gd`)

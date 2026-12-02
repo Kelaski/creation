@@ -43,7 +43,8 @@ var _last_tri: Array = []  ## the last triangle _mesh_in_box found (world), for 
 
 
 func _check(ok: bool, what: String) -> void:
-	print(("PASS " if ok else "FAIL ") + what)
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print(("PASS " if ok else "FAIL ") + what)
 	if not ok:
 		_failed += 1
 

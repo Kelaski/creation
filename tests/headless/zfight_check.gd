@@ -55,10 +55,15 @@ var _owner: PackedInt32Array
 var _col: PackedColorArray
 var _owners: Array[String] = []
 var _buckets: Dictionary = {}
+## Per triangle: its group (surface + exact paint), and surface -> rgba64 -> group id.
+var _gid: PackedInt32Array
+var _gids: Dictionary = {}
+var _gid_count: int = 0
 
 
 func _check(ok: bool, what: String) -> void:
-	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print("%s %s" % ["PASS" if ok else "FAIL", what])
 	if not ok:
 		_failed += 1
 
@@ -84,6 +89,7 @@ func _check_arena(size_name: String, path: String, gated: bool) -> void:
 		await get_tree().process_frame
 		await get_tree().physics_frame
 	_reset()
+	var t0: int = Time.get_ticks_msec()
 	for n: Node in arena.find_children("*", "", true, false):
 		if n is MeshInstance3D:
 			var mi: MeshInstance3D = n as MeshInstance3D
@@ -96,9 +102,12 @@ func _check_arena(size_name: String, path: String, gated: bool) -> void:
 				if parts.size() >= 2 and parts[1] is Mesh:
 					_add_mesh(parts[1] as Mesh, csg.global_transform * (parts[0] as Transform3D), String(arena.get_path_to(csg)))
 	print("INFO %s: %d triangles from %d mesh surfaces" % [size_name, _a.size(), _owners.size()])
+	var t1: int = Time.get_ticks_msec()
 	var groups: Dictionary = {}
 	_coplanar(groups)
+	var t2: int = Time.get_ticks_msec()
 	_labels(arena, groups)
+	var t3: int = Time.get_ticks_msec()
 	var total: int = 0
 	for k: String in groups:
 		total += int((groups[k] as Dictionary)["count"])
@@ -115,6 +124,7 @@ func _check_arena(size_name: String, path: String, gated: bool) -> void:
 		_spots(arena, size_name)
 	else:
 		print("INFO %s: %d z-fight groups, %d triangle pairs (listed, not gated)" % [size_name, groups.size(), total])
+	print("INFO %s: soup %d ms, coplanar %d ms, labels %d ms, spots %d ms" % [size_name, t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3])
 	arena.queue_free()
 	await get_tree().process_frame
 
@@ -129,6 +139,9 @@ func _reset() -> void:
 	_col = PackedColorArray()
 	_owners = []
 	_buckets = {}
+	_gid = PackedInt32Array()
+	_gids = {}
+	_gid_count = 0
 
 
 func _add_mesh(mesh: Mesh, xf: Transform3D, label: String) -> void:
@@ -169,6 +182,14 @@ func _add_tri(p0: Vector3, p1: Vector3, p2: Vector3, nrm: Vector3, oid: int, c: 
 	_d.append(nrm.dot(p0))
 	_owner.append(oid)
 	_col.append(c)
+	if not _gids.has(oid):
+		_gids[oid] = {}
+	var by_paint: Dictionary = _gids[oid]
+	var pk: int = c.to_rgba64()
+	if not by_paint.has(pk):
+		by_paint[pk] = _gid_count
+		_gid_count += 1
+	_gid.append(by_paint[pk])
 	var key: Vector4i = _key(nrm, nrm.dot(p0))
 	if not _buckets.has(key):
 		_buckets[key] = PackedInt32Array()
@@ -182,6 +203,10 @@ func _key(nrm: Vector3, d: float) -> Vector4i:
 
 
 ## Coplanar same-facing overlapping pairs: each bucket against itself and its next plane offset.
+## Within a CELL of the plane a bucket's triangles are grouped by surface and exact paint, and only
+## triangles of different groups are compared: one surface in one paint draws the same and never
+## fights itself, and whether two groups' paint differs is decided once for the pair of groups.
+## A pair is handled in one cell only, the first both triangles' bounds reach (no seen-set).
 func _coplanar(groups: Dictionary) -> void:
 	var cos_max: float = cos(deg_to_rad(ANGLE_DEG))
 	for key: Vector4i in _buckets:
@@ -193,49 +218,71 @@ func _coplanar(groups: Dictionary) -> void:
 		all.append_array(nxt)
 		var first_next: int = own.size()
 		var axis: int = _dominant(_n[own[0]])
+		# cell -> group id -> local indices
 		var cells: Dictionary = {}
+		var lo_cell: Array[Vector2i] = []
+		lo_cell.resize(all.size())
+		var single: bool = true
+		var g0: int = _gid[all[0]]
+		for li: int in all.size():
+			var t: int = all[li]
+			if _gid[t] != g0:
+				single = false
+				break
+		if single:
+			continue  # one surface in one paint: nothing here can fight
 		for li: int in all.size():
 			var t: int = all[li]
 			var lo: Vector2 = _proj(_a[t], axis).min(_proj(_b[t], axis)).min(_proj(_c[t], axis))
 			var hi: Vector2 = _proj(_a[t], axis).max(_proj(_b[t], axis)).max(_proj(_c[t], axis))
-			for cx: int in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
-				for cy: int in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
+			var c0: Vector2i = Vector2i(floori(lo.x / CELL), floori(lo.y / CELL))
+			lo_cell[li] = c0
+			var g: int = _gid[t]
+			for cx: int in range(c0.x, floori(hi.x / CELL) + 1):
+				for cy: int in range(c0.y, floori(hi.y / CELL) + 1):
 					var ck: Vector2i = Vector2i(cx, cy)
 					if not cells.has(ck):
-						cells[ck] = PackedInt32Array()
-					var arr: PackedInt32Array = cells[ck]
+						cells[ck] = {}
+					var byg: Dictionary = cells[ck]
+					if not byg.has(g):
+						byg[g] = PackedInt32Array()
+					var arr: PackedInt32Array = byg[g]
 					arr.append(li)
-					cells[ck] = arr
-		var seen: Dictionary = {}
+					byg[g] = arr
 		for ck: Vector2i in cells:
-			var list: PackedInt32Array = cells[ck]
-			for x: int in list.size():
-				for y: int in range(x + 1, list.size()):
-					var li: int = list[x]
-					var lj: int = list[y]
-					if li >= first_next and lj >= first_next:
-						continue
-					var i: int = all[li]
-					var j: int = all[lj]
+			var byg: Dictionary = cells[ck]
+			if byg.size() < 2:
+				continue
+			var gl: Array = byg.keys()
+			for ga: int in gl.size():
+				var la: PackedInt32Array = byg[gl[ga]]
+				for gb: int in range(ga + 1, gl.size()):
+					var lb: PackedInt32Array = byg[gl[gb]]
+					var ia: int = all[la[0]]
+					var ib: int = all[lb[0]]
 					# One surface (a building's joined SM_<name>: every detail piece of a material in
-					# one mesh) fights with itself where two of its pieces' faces coincide in
+					# one mesh) fights with itself only where two of its pieces' faces coincide in
 					# different paint (vertex colour); same paint on one material draws the same.
-					# These pairs used to be skipped outright (Q1).
-					if _owner[i] == _owner[j] and not _paint_differs(i, j):
+					if _owner[ia] == _owner[ib] and not _paint_differs(ia, ib):
 						continue
-					var pk: int = mini(i, j) * 4194304 + maxi(i, j)
-					if seen.has(pk):
-						continue
-					seen[pk] = true
-					if _n[i].dot(_n[j]) < cos_max:
-						continue
-					var ci: Vector3 = (_a[i] + _b[i] + _c[i]) / 3.0
-					var cj: Vector3 = (_a[j] + _b[j] + _c[j]) / 3.0
-					if absf(_n[i].dot(cj) - _d[i]) >= PLANE_EPS or absf(_n[j].dot(ci) - _d[j]) >= PLANE_EPS:
-						continue
-					var area: float = _overlap(i, _tri2(j, _dominant(_n[i])))
-					if area > AREA_MIN:
-						_group(groups, _owners[_owner[i]], _owners[_owner[j]], (ci + cj) * 0.5, area)
+					for li: int in la:
+						for lj: int in lb:
+							if li >= first_next and lj >= first_next:
+								continue
+							var ref: Vector2i = lo_cell[li].max(lo_cell[lj])
+							if ref != ck:
+								continue  # this pair is handled in the cell its bounds first share
+							var i: int = all[li]
+							var j: int = all[lj]
+							if _n[i].dot(_n[j]) < cos_max:
+								continue
+							var ci: Vector3 = (_a[i] + _b[i] + _c[i]) / 3.0
+							var cj: Vector3 = (_a[j] + _b[j] + _c[j]) / 3.0
+							if absf(_n[i].dot(cj) - _d[i]) >= PLANE_EPS or absf(_n[j].dot(ci) - _d[j]) >= PLANE_EPS:
+								continue
+							var area: float = _overlap(i, _tri2(j, _dominant(_n[i])))
+							if area > AREA_MIN:
+								_group(groups, _owners[_owner[i]], _owners[_owner[j]], (ci + cj) * 0.5, area)
 
 
 ## Labels sitting on (within LABEL_EPS of) a same-facing face they lie over.

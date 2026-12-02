@@ -29,7 +29,7 @@
 - Never kill Godot processes: the user's editor runs the same binary.
 
 ## Testing
-- Headless checks: `tests/tools/run_headless.sh <name>` (checks live in `tests/headless/`). Editor suite: MCP `test_run`.
+- Headless checks: `tests/tools/run_headless.sh <name>` (checks live in `tests/headless/`). Editor suite: MCP `test_run`. Checks print only FAIL lines; `CHECK_VERBOSE=1` prints every PASS too.
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`). Never run net_check or lobby_net_check standalone, because that overwrites the user's `lobby_net_check.log`.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at both `offset=0` and `offset=0.5`.
 - Run only the checks a change touches. Leave no background scripts running.

@@ -77,12 +77,15 @@ var _piece_of: Dictionary = {}  # body RID -> first piece index in that body (sh
 ## real neighbour and report a false float, so any is a failure, never a silent miss.
 var _capped: int = 0
 const COLLISION_CAP: int = 64
-const PIECE_CAP: int = 32768
+## The first ask is small: Godot sizes a result buffer to the cap on every query, so a big first
+## cap cost most of the audit's time; a full result is retried at 4x (same hits, found complete).
+const PIECE_CAP: int = 256
 const PIECE_CAP_MAX: int = 1 << 21  ## a full query is retried at 4x up to this
 
 
 func _check(ok: bool, what: String) -> void:
-	print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print("%s %s" % ["PASS" if ok else "FAIL", what])
 	if not ok:
 		_failed += 1
 
@@ -274,6 +277,7 @@ const PIECES_PER_BODY: int = 64
 
 
 func _make_bodies(from: int) -> void:
+	_forget_pieces()
 	var space: RID = _arena.get_world_3d().space
 	var body: RID = RID()
 	for i: int in range(from, _tris.size()):
@@ -545,6 +549,7 @@ func _grounding_negative() -> void:
 
 ## Drops the pieces from `start` on (a negative's), with their bodies (made in their own batch).
 func _drop_from(start: int) -> void:
+	_forget_pieces()
 	for k: int in range(_bodies.size() - 1, -1, -1):
 		if int(_piece_of[_bodies[k]]) < start:
 			break
@@ -602,6 +607,47 @@ func _dims(i: int) -> Array:
 	return [s.x, maxf(s.y, s.z), minf(s.y, s.z), n]
 
 
+## Caches over the pieces, dropped whenever pieces are added or dropped: a 2 m cell grid of piece
+## boxes (cell -> piece indices) and each piece's own backing (_backed_share(j, false)).
+const GRID_CELL: float = 2.0
+var _grid: Dictionary = {}
+var _direct_backed: Dictionary = {}
+
+
+func _forget_pieces() -> void:
+	_grid = {}
+	_direct_backed = {}
+
+
+func _cells(b: AABB) -> Array[Vector3i]:
+	var lo: Vector3i = Vector3i((b.position / GRID_CELL).floor())
+	var hi: Vector3i = Vector3i((b.end / GRID_CELL).floor())
+	var out: Array[Vector3i] = []
+	for x: int in range(lo.x, hi.x + 1):
+		for y: int in range(lo.y, hi.y + 1):
+			for z: int in range(lo.z, hi.z + 1):
+				out.append(Vector3i(x, y, z))
+	return out
+
+
+## Pieces whose boxes meet `b`, ascending.
+func _pieces_near(b: AABB) -> PackedInt32Array:
+	if _grid.is_empty():
+		for j: int in _tris.size():
+			for c: Vector3i in _cells(_box[j]):
+				if not _grid.has(c):
+					_grid[c] = []  # an Array, not a packed one: a packed array read out of the Dictionary is a copy
+				(_grid[c] as Array).append(j)
+	var seen: Dictionary = {}
+	for c: Vector3i in _cells(b):
+		for j: int in _grid.get(c, []) as Array:
+			if _box[j].intersects(b):
+				seen[j] = true
+	var out: PackedInt32Array = PackedInt32Array(seen.keys())
+	out.sort()
+	return out
+
+
 ## Share of a panel's sample points (a 5 x 5 grid over its face, on its mid-plane) with collision
 ## within BACKED_NEAR.
 func _backed_share(i: int, via_pieces: bool = true) -> float:
@@ -635,8 +681,12 @@ func _backed_share(i: int, via_pieces: bool = true) -> float:
 	# is backed through it, one level deep.
 	var reach_box: AABB = _box[i].grow(reach)
 	var under: Array[int] = []
-	for j: int in _tris.size():
-		if j != i and _box[j].intersects(reach_box) and _box[j].get_volume() > 0.0 and _backed_share(j, false) >= BACKED_SHARE:
+	for j: int in _pieces_near(reach_box):
+		if j == i or _box[j].get_volume() <= 0.0:
+			continue
+		if not _direct_backed.has(j):
+			_direct_backed[j] = _backed_share(j, false)
+		if float(_direct_backed[j]) >= BACKED_SHARE:
 			under.append(j)
 	for p: Vector3 in open:
 		for j: int in under:
@@ -763,7 +813,8 @@ func _solid_look() -> void:
 	for k: String in ruled:
 		print("INFO solid_look: %d unbacked panels in %s, ruled walk-through" % [ruled[k], k])
 	print("INFO solid_look: %d panels checked" % panels)
-	for i: int in over:
+	print("INFO solid_look: %d overhead panels without collision, out of reach (CHECK_VERBOSE=1 lists them)" % over.size())
+	for i: int in over if OS.has_environment("CHECK_VERBOSE") else [] as Array[int]:
 		var d: Array = _dims(i)
 		print("INFO solid_look: overhead panel %s at %s (%.2f x %.2f x %.2f) has no collision" % [_owner[i], _box[i].get_center().snapped(Vector3(0.01, 0.01, 0.01)), d[1], d[2], d[0]])
 	_report("solid_look", bad, func(i: int) -> String:

@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 # Runs one headless check scene; fails if it doesn't print TEST PASS or any script error appears.
 #   tests/tools/run_headless.sh movement_check
+# Checks print only FAIL lines (printing is slow on Windows); CHECK_VERBOSE=1 prints every PASS too.
+# net_check and lobby_net_check run only through run_net_check.sh.
 set -u
 cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe}"
-out=$(timeout 180 "$GODOT" --headless --path . "res://tests/headless/$1.tscn" 2>&1)
+# Frames run as fast as the machine allows with a fixed step (--fixed-fps): the same ticks and
+# results as real time, many times faster. Checks of frame-rate behaviour get their own simulated
+# rate; the two that talk over real ENet run in real time (game-time timeouts would beat packets).
+FPS="--fixed-fps 60"
+case "$1" in
+	prop_contact_check) FPS="--fixed-fps 240" ;;  # netfox ticking from a 240 fps process loop
+	camera_follow_probe) FPS="--fixed-fps 144" ;;
+	main_check|net_session_check) FPS="" ;;
+esac
+out=$(timeout 180 "$GODOT" --headless $FPS --path . "res://tests/headless/$1.tscn" 2>&1)
 code=$?
 echo "$out" | grep -E "^(PASS|FAIL|TEST)|SCRIPT ERROR"
 if [ $code -ne 0 ] || ! echo "$out" | grep -q "^TEST PASS" || echo "$out" | grep -q "SCRIPT ERROR"; then
