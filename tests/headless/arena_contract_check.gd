@@ -2152,7 +2152,7 @@ const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
 	# Bun door hoods all fall 52 degrees and have no standable top (Q3 fix round 1: the canopy was a
 	# flat slab at 3.2 m, 2 cm over the jump-plus-mantle reach, and saw TeamZoneA). The damage pass
 	# added no clutter top over the rise (its heaps are low).
-	"School": 8, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
+	"School": 7, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
 }
 
 

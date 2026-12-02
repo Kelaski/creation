@@ -188,7 +188,7 @@ for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
 # Open (broken) windows: the yard side and the floor-3 windows out onto the gym roof; inside the
 # gym the overlook and the corridor door get frames on both faces.
 # Q3: the street and alley windows broken open, the empty blind boxes left over them.
-for i, (W, (a0, a1, y0, y1)) in enumerate([(WS, o) for o in S_OPEN] + [(WE, o) for o in E_OPEN]):
+for i, (W, (a0, a1, y0, y1)) in enumerate([(WS, o) for o in S_OPEN] + [(WE, o) for o in E_OPEN] + [(WW, o) for o in W_OPEN]):
     window_open(W, a0, a1, y0, y1, T, 340 + i)
     W.decal("Streak", a0 + 0.05, a0 + 0.35, max(0.5, y0 - 1.6), y0 - 0.13, "city_grime")
     Wi = W.inner(T)

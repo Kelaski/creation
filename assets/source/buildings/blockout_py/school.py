@@ -7,15 +7,34 @@ start((9.0, 0.0, 10.0), detail=DETAIL)
 T = 0.3
 # ---------------- Classroom wing: x -1..19, z 0..10, 3 floors (4/8), roof 12 ----------------
 TOP = 12.6  # parapet 0.6 over the roof
+# Windows (2026-12-01): every classroom window rolls open (broken, a hole into the room) or boarded
+# on its own, about half open, so the sides mix (window_mix.py). WIN_CLOSED holds windows forced
+# boarded by the sightline rule (no new long line onto a spawn or zone).
+exec(open(PY + "window_mix.py").read())
+WIN_SEED = 14
+# Forced boarded: each opened a long line onto a spawn or zone (sightline probe, both grids). The
+# street sides (south, west) face SpawnD / SpawnE / TagSpotB, so only the two upper south windows at
+# x 16.3 stay open there.
+WIN_CLOSED = {("S", 0, 6.1), ("S", 1, 6.1), ("S", 2, 6.1), ("S", 1, 11.2), ("S", 2, 11.2), ("S", 0, 16.3),
+              ("W", 0), ("W", 2), ("N", 1, 0.6)}
+# Forced open (after the roll, towards half open): yard and alley windows that pass the probe.
+WIN_OPENED = {("E", 0), ("N", 0, 0.6), ("N", 2, 0.6)}
+WIN_SLOTS = ([("S", f, xc) for f in range(3) for xc in (6.1, 11.2, 16.3)]
+             + [("N", f, a) for f in range(3) for a in (0.6, 3.6, 6.8) if not (f == 0 and a == 3.6)]
+             + [("W", f) for f in range(3)] + [("E", f) for f in range(3)])
+WIN_OPEN = set(mix_windows(WIN_SLOTS, WIN_SEED, closed=WIN_CLOSED, opened=WIN_OPENED))
+YARD_W = {0.6: 2.0, 3.6: 4.7, 6.8: 8.3}
 # South wall (street, boarded) with the main door at the stairwell. Q3: the east alley windows on
 # floors 1 and 3 are broken open (boards gone, frames empty); the arcade's blank wall faces them.
-# (Street windows were tried: their rooms then saw TagSpotB past the library's corner, 36 m.)
-S_OPEN = []
-E_OPEN = [(3.5, 5.0, 1.0, 2.4), (3.5, 5.0, 9.0, 10.4)]
+# (Street windows were tried: their rooms then saw TagSpotB past the library's corner, 36 m;
+# 2026-12-01 the probe kept all but the two upper ones at x 16.3 boarded, see WIN_CLOSED.)
+S_OPEN = [(xc - 0.8, xc + 0.8, 4 * f + 1.0, 4 * f + 2.4) for (_, f, xc) in [k for k in WIN_SLOTS if k[0] == "S" and k in WIN_OPEN]]
+E_OPEN = [(3.5, 5.0, 4 * k[1] + 1.0, 4 * k[1] + 2.4) for k in WIN_SLOTS if k[0] == "E" and k in WIN_OPEN]
+W_OPEN = [(3.8, 5.4, 4 * k[1] + 1.0, 4 * k[1] + 2.4) for k in WIN_SLOTS if k[0] == "W" and k in WIN_OPEN]
 wall_x("WallS", 0.0, T, -1.0, 19.0, 0.0, TOP, [(-0.5, 1.1, 0.0, 2.4)] + S_OPEN, top_crest=True, high=0.0)  # (final fix wave: tops that saw a spawn are crests)
 for f in range(3):
     for xc in (6.1, 11.2, 16.3):
-        if (round(xc - 0.8, 2), 4 * f + 1.0) not in [(round(o[0], 2), o[2]) for o in S_OPEN]:
+        if ("S", f, xc) not in WIN_OPEN:
             boards_x(0.0, xc - 0.8, xc + 0.8, 4 * f + 1.0, 4 * f + 2.4, -1)
 # North wall: yard side (x < 9) broken windows open; gym side (x > 9) a door, an overlook, and
 # floor-3 windows out onto the gym roof.
@@ -25,18 +44,24 @@ for f in range(3):
     for (a, b) in ((0.6, 2.0), (3.6, 4.7), (6.8, 8.3)):
         if f == 0 and a == 3.6:
             continue
-        north_open.append((a, b, y + 1.0, y + 2.4))
+        if ("N", f, a) in WIN_OPEN:
+            north_open.append((a, b, y + 1.0, y + 2.4))
+        else:
+            boards_x(10.0, a, b, y + 1.0, y + 2.4, 1)
 north_open.append((14.0, 15.5, 5.0, 6.4))  # floor 2 overlook into the gym hall
 north_open.append((10.5, 12.0, 8.6, 10.4))  # floor 3 -> gym roof
 north_open.append((15.0, 16.5, 8.6, 10.4))
 wall_x("WallN", 10.0 - T, 10.0, -1.0, 19.0, 0.0, TOP, north_open, top_crest=True, high=10.0)
 # West wall (street, boarded) with a side door into the corridor end.
-wall_z("WallW", -1.0, -1.0 + T, 0.0, 10.0, 0.0, TOP, [(7.6, 9.2, 0.0, 2.4)], top_crest=True, high=-1.0)
+wall_z("WallW", -1.0, -1.0 + T, 0.0, 10.0, 0.0, TOP, [(7.6, 9.2, 0.0, 2.4)] + W_OPEN, top_crest=True, high=-1.0)
 for f in range(3):
-    boards_z(-1.0, 3.8, 5.4, 4 * f + 1.0, 4 * f + 2.4, -1)
+    if ("W", f) not in WIN_OPEN:
+        boards_z(-1.0, 3.8, 5.4, 4 * f + 1.0, 4 * f + 2.4, -1)
 # East wall (boarded).
 wall_z("WallE", 19.0 - T, 19.0, 0.0, 10.0, 0.0, TOP, E_OPEN)
-boards_z(19.0, 3.5, 5.0, 5.0, 6.4, 1)  # floor 2 keeps its boards (and its air conditioner)
+for f in range(3):
+    if ("E", f) not in WIN_OPEN:
+        boards_z(19.0, 3.5, 5.0, 4 * f + 1.0, 4 * f + 2.4, 1)
 # Slabs. Stairwell lanes: A x -0.7..1.3 (flights 1 and 3, north), B x 1.3..3.3 (flight 2, south).
 LA = (-0.7, 1.3)
 LB = (1.3, 3.3)

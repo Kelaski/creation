@@ -32,7 +32,7 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.1
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 3.25, 0.015, -3.6)
 
 [node name="BookcaseL" parent="Furniture" unique_id=1245259793 instance=ExtResource("6_3mib2")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.35, 0.015, -4.38)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.25, 0.015, -4.38)
 
 [node name="WardrobeB" parent="Furniture" unique_id=1202339468 instance=ExtResource("7_37ht6")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2, 4, -4.38)

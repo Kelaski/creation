@@ -64,7 +64,7 @@ func _ready() -> void:
 const BUILDING_IMPORT: String = "res://assets/models/buildings/building_post_import.gd"
 ## The clutter hung overhead (bottom 2.2 m or more over the surface under it): out of the footprint.
 const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
-	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_WindowAC_3", "ClutterCol_Chimney_1",
+	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_Chimney_1",
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1"],
 	"library": ["ClutterCol_RoofAC_1"],
 	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
@@ -75,7 +75,7 @@ const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
 const CLUTTER_BODIES: Dictionary[String, Array] = {
-	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_WindowAC_3", "ClutterCol_Chimney_1",
+	"school": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "ClutterCol_Chimney_1",
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1", "ClutterCol_WaterTank_1",
 		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4",
 		"FloorClutterCol_Rubble_5", "ClutterCol_DoorHanging_1", "ClutterCol_DoorLeaning_1"],
