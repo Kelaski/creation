@@ -11,6 +11,14 @@ extends Node
 ##               PANEL_LONG long and PANEL_WIDE wide, low enough to walk into) has collision under
 ##               it, or lies flat against collision (an open door swung back to its wall, a fallen
 ##               one on the floor). Panels overhead are listed (INFO).
+##  resting:     no thin piece lies flat in mid-air (a board, a book, a page with its big face level):
+##               grounding joins pieces touching in any direction, so a heap of boards laid over a
+##               stairwell passed, held by the stair rail they brushed sideways. Collision holds a
+##               flat piece when it is within CONTACT straight under or over it, touches it (a part
+##               built into a wall), or is under RESTING_DROP below (a door leaf on its knob). Else
+##               pieces must hold it (under, over, or through it, not brushing its edge) about its
+##               middle (_balanced: a long board on one end of a stringer tips off), and those
+##               pieces must stand themselves: boards stacked on a floating board fall with it.
 ##  light_source: every Omni/Spot light sits within FIXTURE_NEAR of a fixture piece (emissive, or
 ##               a lamp, bulb, neon, tube, screen or sign mesh), inside it or on the side it faces,
 ##               not inside collision (spots grazing their surface: zfight_check).
@@ -126,6 +134,9 @@ func _ready() -> void:
 	if _only == "" or _only == "grounding":
 		_grounding()
 		await _grounding_negative()
+	if _only == "" or _only == "resting":
+		_resting()
+		await _resting_negative()
 	if _only == "" or _only == "solid_look":
 		_solid_look()
 		await _solid_negative()
@@ -494,6 +505,263 @@ func _report(section: String, bad: Array[int], line: Callable) -> void:
 		else:
 			print("HIT %s: %s%s" % [section, line.call(int(lst[0])), "" if lst.size() == 1 else " (+%d more on this mesh)" % (lst.size() - 1)])
 	_check(bad.is_empty(), "%s: %d failing pieces on %d meshes" % [section, bad.size(), by_owner.size()])
+
+
+## A piece this thin, at least this long, its big face within RESTING_LEVEL of level, lies flat.
+const RESTING_THICK: float = 0.06
+const RESTING_LONG: float = 0.15
+const RESTING_WIDE: float = 0.1  ## narrower is a bar or rail (fixed at its ends), not a board laid down
+const RESTING_LEVEL: float = 0.95
+## A flat piece with nothing under it fails only this far over the collision below it.
+const RESTING_DROP: float = 0.25
+## A holding piece's vertex must lie at least this far inside the flat piece's footprint.
+const RESTING_RIM: float = 0.02
+## Holds must reach a flat piece's middle, or both sides of it, within this share of its half size.
+const RESTING_BALANCE: float = 0.25
+## A flat piece this many times longer than wide must be held about its middle along its length.
+const RESTING_LONGISH: float = 1.5
+
+
+func _resting() -> void:
+	var ids: Array[int] = []
+	for i: int in _tris.size():
+		if _lies_flat(i):
+			ids.append(i)
+	var air: Dictionary = _in_air(ids)
+	var bad: Array[int] = []
+	for i: int in air:
+		bad.append(i)
+	bad.sort()
+	print("INFO resting: %d flat pieces checked" % ids.size())
+	_report("resting", bad, func(i: int) -> String:
+		return "%s piece at %s (%s, %s) lies flat in mid-air: no collision under, over or touching it, and what holds it holds one side only or is itself in mid-air, %.2f m over the collision below" % [_owner[i], _box[i].get_center().snapped(Vector3(0.01, 0.01, 0.01)), _box[i].size.snapped(Vector3(0.01, 0.01, 0.01)), _mat_name(i), _drop_below(i)])
+
+
+func _lies_flat(i: int) -> bool:
+	var d: Array = _dims(i)
+	return absf((d[3] as Vector3).y) >= RESTING_LEVEL and float(d[0]) <= RESTING_THICK and float(d[1]) >= RESTING_LONG and float(d[2]) >= RESTING_WIDE
+
+
+## Which of the flat pieces ids lie in mid-air. Collision holds a piece outright (see _supports);
+## a piece that is not flat (a desk's legs, a bracket, a stair stringer) counts as standing. From
+## those, a flat piece stands when the holds of standing pieces balance it (_balanced), and so on
+## until nothing changes: boards stacked on a floating board, or holding each other up, all fall.
+func _in_air(ids: Array[int]) -> Dictionary:
+	var flat: Dictionary = {}
+	for i: int in ids:
+		flat[i] = true
+	var held: Dictionary = {}
+	var sup: Dictionary = {}
+	for i: int in ids:
+		var s: Dictionary = _supports(i)
+		if s.has(-1):
+			held[i] = true
+		else:
+			sup[i] = s
+	var changed: bool = true
+	while changed:
+		changed = false
+		for i: int in sup:
+			if held.has(i):
+				continue
+			var spots: PackedVector2Array = PackedVector2Array()
+			for j: int in sup[i] as Dictionary:
+				if not flat.has(j) or held.has(j):
+					spots.append_array((sup[i] as Dictionary)[j] as PackedVector2Array)
+			if _balanced(i, spots):
+				held[i] = true
+				changed = true
+	var air: Dictionary = {}
+	for i: int in ids:
+		if not held.has(i):
+			air[i] = true
+	return air
+
+
+## True when holds at spots (in piece i's frame, see _footprint) keep it up: they reach its middle,
+## or lie on both sides of it, within RESTING_BALANCE of its half size, along its length when it is
+## long (RESTING_LONGISH times its width: a board on a post at one end, or across a stair stringer
+## at one end, tips off; a catwalk held along its back edge does not), else along either axis (a
+## seat on its frame, a nest on a sign).
+func _balanced(i: int, spots: PackedVector2Array) -> bool:
+	if spots.is_empty():
+		return false
+	var fp: Array = _footprint(i)
+	var lo: Vector2 = fp[2]
+	var hi: Vector2 = fp[3]
+	var mid: Vector2 = (lo + hi) * 0.5
+	var tol: Vector2 = (hi - lo) * 0.5 * RESTING_BALANCE
+	var a: Vector2 = Vector2(INF, INF)
+	var b: Vector2 = -a
+	for q: Vector2 in spots:
+		a = a.min(q - mid)
+		b = b.max(q - mid)
+	var on_x: bool = a.x <= tol.x and b.x >= -tol.x
+	var on_y: bool = a.y <= tol.y and b.y >= -tol.y
+	var size: Vector2 = hi - lo
+	if size.x >= size.y * RESTING_LONGISH:
+		return on_x
+	if size.y >= size.x * RESTING_LONGISH:
+		return on_y
+	return on_x or on_y
+
+
+## [u, v, lo, hi]: flat piece i's two face axes and the corners of its footprint along them.
+func _footprint(i: int) -> Array:
+	var fr: Array = _frame(i)
+	var u: Vector3 = fr[1]
+	var v: Vector3 = fr[2]
+	var lo: Vector2 = Vector2(INF, INF)
+	var hi: Vector2 = -lo
+	for w: Vector3 in _verts[i]:
+		var q: Vector2 = Vector2(w.dot(u), w.dot(v))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	return [u, v, lo, hi]
+
+
+## What holds flat piece i up: {-1: []} when collision does (it lies within CONTACT over or under
+## it, touches it, or is under RESTING_DROP below it), else {piece: the spots (in i's frame, see
+## _footprint) where it holds i}: the pieces met within CONTACT straight down or up from i's
+## underside or top, and the pieces _holds says hold it. Empty: nothing does.
+func _supports(i: int) -> Dictionary:
+	var out: Dictionary = {}
+	var fp: Array = _footprint(i)
+	var u: Vector3 = fp[0]
+	var v: Vector3 = fp[1]
+	for dir: float in [-1.0, 1.0]:
+		var met: Dictionary = _rays_meet(i, dir)
+		if met.has(-1):
+			return {-1: PackedVector2Array()}
+		for j: int in met:
+			var got: PackedVector2Array = out.get(j, PackedVector2Array())
+			for p: Vector3 in met[j] as PackedVector3Array:
+				got.append(Vector2(p.dot(u), p.dot(v)))
+			out[j] = got
+	if _drop_below(i) <= RESTING_DROP:
+		return {-1: PackedVector2Array()}
+	for r: Dictionary in _touching(i, CONTACT, COLLISION):
+		if _hit_piece(r) < 0:
+			return {-1: PackedVector2Array()}
+	var lo: Vector2 = fp[2]
+	var hi: Vector2 = fp[3]
+	var rim: Vector2 = Vector2(minf(RESTING_RIM, (hi.x - lo.x) * 0.25), minf(RESTING_RIM, (hi.y - lo.y) * 0.25))
+	var bot: float = _box[i].position.y
+	var top: float = _box[i].end.y
+	var mid: Vector3 = _box[i].get_center()
+	var a: Vector2 = lo + rim
+	var b: Vector2 = hi - rim
+	var spots: Array[Vector2] = [(lo + hi) * 0.5, a, b, Vector2(a.x, b.y), Vector2(b.x, a.y)]
+	var n: Vector3 = u.cross(v).normalized()
+	for r: Dictionary in _touching(i, CONTACT, L_PIECE):
+		var j: int = _hit_piece(r)
+		if j < 0 or j == i:
+			continue
+		var at: PackedVector2Array = _holds(j, u, v, n, lo, hi, rim, spots, bot, top, mid)
+		if at.is_empty():
+			continue
+		var got: PackedVector2Array = out.get(j, PackedVector2Array())
+		got.append_array(at)
+		out[j] = got
+	return out
+
+
+## Where piece j, touching flat piece i, holds it from under or over (in i's frame): its vertices
+## within CONTACT of i's underside or top and inside i's footprint, RESTING_RIM in from its rim (a
+## desk top's legs, a light's hanging rods); the spots, i's middle and four inset corners, where a
+## vertical segment through i crosses j within CONTACT (a tube pressed into its fitting, a board
+## lying across another); and j's middle when it passes through i (spans it top to bottom with its
+## middle inside i's footprint: a bin inside its band, a pole through a bracket). A piece brushing
+## i's edge (a stair rail past a board's end) holds nowhere.
+func _holds(j: int, u: Vector3, v: Vector3, n: Vector3, lo: Vector2, hi: Vector2, rim: Vector2, spots: Array[Vector2], bot: float, top: float, mid: Vector3) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	var jb: AABB = _box[j]
+	var jc: Vector2 = Vector2(jb.get_center().dot(u), jb.get_center().dot(v))
+	if jb.position.y < bot - CONTACT and jb.end.y > top + CONTACT and jc.x > lo.x and jc.x < hi.x and jc.y > lo.y and jc.y < hi.y:
+		out.append(jc)
+	for q: Vector2 in spots:
+		var pt: Vector3 = u * q.x + v * q.y + n * mid.dot(n)
+		if _segment_hits(j, Vector3(pt.x, top + CONTACT, pt.z), Vector3(pt.x, bot - CONTACT, pt.z)):
+			out.append(q)
+	for w: Vector3 in _verts[j]:
+		if absf(w.y - bot) > CONTACT and absf(w.y - top) > CONTACT:
+			continue
+		var q: Vector2 = Vector2(w.dot(u), w.dot(v))
+		if q.x > lo.x + rim.x and q.x < hi.x - rim.x and q.y > lo.y + rim.y and q.y < hi.y - rim.y:
+			out.append(q)
+	return out
+
+
+## What rays from piece i's underside (dir -1: its lowest vertices and its middle) or top (dir 1),
+## straight down (up) within CONTACT, meet: {piece (-1 for collision): the ray starts that met it}.
+func _rays_meet(i: int, dir: float) -> Dictionary:
+	var out: Dictionary = {}
+	var b: AABB = _box[i]
+	var face: float = b.position.y if dir < 0.0 else b.end.y
+	var pts: PackedVector3Array = PackedVector3Array([Vector3(b.get_center().x, face, b.get_center().z)])
+	for v: Vector3 in _verts[i]:
+		if absf(v.y - face) < 0.003:
+			pts.append(v)
+	for p: Vector3 in pts:
+		var from: Vector3 = p + Vector3(0.0, dir * 0.001, 0.0)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3(0.0, dir * CONTACT, 0.0), COLLISION | L_PIECE)
+		q.hit_back_faces = true
+		var r: Dictionary = _space.intersect_ray(q)
+		if r.is_empty():
+			continue
+		var j: int = _hit_piece(r)
+		if j == i:
+			continue
+		var got: PackedVector3Array = out.get(j, PackedVector3Array())
+		got.append(p)
+		out[j] = got
+	return out
+
+
+## How far below piece i's middle underside the first collision is (INF over nothing).
+func _drop_below(i: int) -> float:
+	var b: AABB = _box[i]
+	var p: Vector3 = Vector3(b.get_center().x, b.position.y - 0.001, b.get_center().z)
+	var r: Dictionary = _space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p - Vector3(0.0, 60.0, 0.0), COLLISION))
+	return p.y - (r["position"] as Vector3).y if not r.is_empty() else INF
+
+
+## Negative: a 1 m board held level 1 m up by brushing a post's side (the stairwell boards' fault)
+## lies in mid-air; the same board on the ground does not; nor does one 5 cm up on a 5 cm block.
+func _resting_negative() -> void:
+	var start: int = _tris.size()
+	var probe: Node3D = Node3D.new()
+	probe.name = "AuditRestingNegative"
+	_arena.add_child(probe)
+	var board: Vector3 = Vector3(1.0, 0.02, 0.2)
+	var post: Vector3 = Vector3(0.1, 1.0, 0.1)
+	# 0 brushing a post, 1 on the ground, 2 on a 5 cm block, 3 on a post at one end, 4 on posts at
+	# both ends, 5 stacked on board 0; then the post, block and posts they need.
+	for spec: Array in [[Vector3(-21.44, 1.0, 4.0), board], [Vector3(-22.0, 0.012, 6.0), board], [Vector3(-22.0, 0.061, 7.0), board],
+			[Vector3(-23.55, 1.01, 4.0), board], [Vector3(-25.55, 1.01, 4.0), board], [Vector3(-21.44, 1.02, 4.0), board],
+			[Vector3(-22.0, 1.0, 4.0), Vector3(0.1, 2.0, 0.1)], [Vector3(-22.0, 0.025, 7.0), Vector3(0.1, 0.05, 0.1)],
+			[Vector3(-24.0, 0.5, 4.0), post], [Vector3(-26.0, 0.5, 4.0), post], [Vector3(-25.1, 0.5, 4.0), post]]:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = spec[1]
+		mi.mesh = bm
+		probe.add_child(mi)
+		mi.global_position = spec[0]
+		_add_mesh(bm, mi.global_transform, mi, [] as Array[Material])
+	_make_bodies(start)
+	await get_tree().physics_frame
+	var ids: Array[int] = []
+	for k: int in 6:
+		if _lies_flat(start + k):
+			ids.append(start + k)
+	var air: Dictionary = _in_air(ids)
+	var got: Array[bool] = []
+	for k: int in 6:
+		got.append(ids.has(start + k) and air.has(start + k))
+	var want: Array[bool] = [true, false, false, true, false, true]
+	_check(got == want, "resting negative: in mid-air (want %s, got %s) for a board 1 m up brushing a post, on the ground, on a 5 cm block, on a post at one end, on posts at both ends, stacked on the first" % [want, got])
+	_drop_from(start)
+	probe.queue_free()
 
 
 ## Negative: a crate hung in mid-air over the park must float; the same crate on the ground must
