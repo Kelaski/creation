@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://siv56v4jbwqn"]
+
+[ext_resource type="Script" uid="uid://hk15jj7kstll" path="res://tests/headless/weapon_model_check.gd" id="1_5mwmm"]
+
+[node name="WeaponModelCheck" type="Node" unique_id=595984283]
+script = ExtResource("1_5mwmm")

@@ -1,6 +1,6 @@
 class_name WorldModel
 extends Node3D
-## The gun other players see you holding (placeholder boxes), under Visuals so it is hidden
+## The gun other players see you holding (WeaponModel), under Visuals so it is hidden
 ## with the body for your own player. Rebuilt when the player's weapon changes. The bat rests
 ## on the shoulder; guns are held at the hip and tilt up while the player aims.
 
@@ -34,7 +34,7 @@ func _rebuild() -> void:
 		remove_child(_model)
 		_model.free()
 	_built = _weapon.weapon_id
-	_model = WeaponPlaceholder.build(_built)
+	_model = WeaponModel.build(_built)
 	_model.position = hold_position
 	if _built == "bat":
 		_model.rotation_degrees = bat_rotation_deg

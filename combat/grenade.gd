@@ -28,13 +28,9 @@ func setup(id: int, from_shooter: int, start: Vector3, start_vel: Vector3, tick:
 
 
 func _ready() -> void:
-	var mesh := MeshInstance3D.new()  # placeholder (Task 9 makes effects)
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.12
-	sphere.height = 0.24
-	mesh.mesh = sphere
-	add_child(mesh)
+	add_child(WeaponModel.build("grenade"))
 	global_position = pos
+	_face(vel)
 
 
 ## One tick: gravity, then a ray along the move. True if it touched something (it stops just off
@@ -54,4 +50,13 @@ func step(space: PhysicsDirectSpaceState3D, delta: float) -> bool:
 	pos = nxt
 	if is_inside_tree():
 		global_position = nxt
+		_face(vel)
 	return not hit.is_empty()
+
+
+## Nose (-z) along the flight.
+func _face(dir: Vector3) -> void:
+	if dir.length_squared() < 0.0001:
+		return
+	var up: Vector3 = Vector3.UP if absf(dir.normalized().y) < 0.99 else Vector3.RIGHT
+	look_at(global_position + dir, up)

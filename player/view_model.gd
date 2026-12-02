@@ -1,9 +1,9 @@
 class_name ViewModel
 extends Node3D
-## Your own gun in first person (placeholder boxes), under Head so it follows the view. Shown
+## Your own gun in first person (WeaponModel), under Head so it follows the view. Shown
 ## only for the local, living player. Aiming (PlayerWeapon.ads_t) slides it to the centre and zooms
 ## the camera by the weapon's `zoom`; a shot kicks it back, a bat swing sweeps it across, a reload
-## dips it. Purely visual: it reads rewound state and changes none.
+## dips it; its moving parts (pump, bolt, magazine, drum) work. Purely visual: it reads rewound state and changes none.
 
 @export var hip_position: Vector3 = Vector3(0.22, -0.2, -0.4)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
@@ -28,6 +28,11 @@ var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
+var _since_fire: float = 10.0  ## seconds since your last shot (the pump and bolt cycle)
+var _drum_target: float = 0.0  ## launcher drum: one chamber (60 degrees) further per shot
+var _drum_angle: float = 0.0
+## How fast the launcher's drum turns to the next chamber (radians per second).
+const DRUM_SPEED: float = 9.0
 
 
 func setup(player: Player, local: bool) -> void:
@@ -52,6 +57,8 @@ func muzzle() -> Node3D:
 ## PlayerEvents.fired on your own player.
 func on_fired() -> void:
 	_kick = 1.0
+	_since_fire = 0.0
+	_drum_target += TAU / 6.0
 
 
 func _process(delta: float) -> void:
@@ -75,6 +82,11 @@ func _process(delta: float) -> void:
 		rot.x -= 0.5 * _weapon.swing_t
 	position = pos
 	rotation = rot
+	_since_fire += delta
+	_drum_angle = move_toward(_drum_angle, _drum_target, DRUM_SPEED * delta)
+	var rt: float = _weapon.reload_time() if _weapon.reloading > 0.0 else 0.0
+	var reload_frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
+	WeaponModel.pose(_model, _built, _since_fire, reload_frac, _drum_angle)
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
 
 
@@ -93,5 +105,5 @@ func _rebuild() -> void:
 		remove_child(_model)
 		_model.free()
 	_built = _weapon.weapon_id
-	_model = WeaponPlaceholder.build(_built)
+	_model = WeaponModel.build(_built)
 	add_child(_model)
