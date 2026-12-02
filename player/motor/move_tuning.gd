@@ -5,11 +5,13 @@ extends Resource
 ## Speeds in m/s, times in seconds, distances in metres.
 
 @export_group("Body")
-@export var stand_h: float = 1.8
-@export var crouch_h: float = 1.15
-@export var radius: float = 0.38
-@export var eye_stand: float = 1.62
-@export var eye_crouch: float = 1.02
+# 12% smaller than TagRush's body (1.8 / 1.15 / 0.38 / 1.62 / 1.02), decision 2026-12-01; the
+# movement numbers below are unchanged.
+@export var stand_h: float = 1.584
+@export var crouch_h: float = 1.012
+@export var radius: float = 0.334
+@export var eye_stand: float = 1.426
+@export var eye_crouch: float = 0.898
 
 @export_group("Ground")
 @export var walk: float = 5.0

@@ -5,12 +5,12 @@ extends Node
 ##   "openings", kind "door", written by detail.doorway: face axis, plane, out, a0, a1, y0, y1,
 ##   wall thickness), placed by the Building's transform; and the greybox buildings' DoorCutout
 ##   CSG boxes (medium, large).
-## - Solid: a player capsule (radius 0.38, height 1.8, Motor's movement mask less the sky) swept
+## - Solid: a player capsule (radius 0.334, height 1.584, Motor's movement mask less the sky) swept
 ##   straight through the middle of the opening, from DEPTH out of one face to DEPTH past the
 ##   other, its foot LIFT over the door's sill (a 6 cm step or a kerb rides under it). Any
 ##   collision in the way fails: furniture, clutter, props, ramps, walls.
 ## - Seen: no visible mesh (with or without collision) inside the same corridor -- a player-wide
-##   box, LIFT .. LIFT + 1.8 m over the sill, DEPTH either side of the wall -- since a visual-only
+##   box, LIFT .. LIFT + 1.584 m over the sill, DEPTH either side of the wall -- since a visual-only
 ##   piece standing in a doorway still reads as a blocked door.
 ## Selftests: a crate (collision) and a visual-only card dropped in a door are both caught.
 ##   tests/tools/run_headless.sh door_clearance_check
@@ -18,8 +18,8 @@ extends Node
 
 const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
-const RADIUS: float = 0.38  ## player.tscn capsule
-const HEIGHT: float = 1.8
+const RADIUS: float = 0.334  ## player.tscn capsule
+const HEIGHT: float = 1.584
 const DEPTH: float = 1.5  ## clear corridor each side of the wall
 const LIFT: float = 0.2  ## the capsule's foot over the sill: steps (6 cm) and kerbs (15 cm) pass
 const MASK: int = 1 | 2 | 8 | 16  ## Motor.MASK_FULL less L_SKY: floors, walls, doors, solid ground

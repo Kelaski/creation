@@ -10,8 +10,8 @@ const MAX_REWIND_TICKS: int = 12  ## 200 ms at 60 Hz
 ## rewound more than 300 ms behind the host's current tick; past that it misses (not clamped forward).
 const MAX_LATE_TICKS: int = 18
 const HISTORY_TICKS: int = 64
-const HEAD_STAND: float = 1.4  ## a hit above feet + this is a head shot, standing (as TagRush)
-const HEAD_CROUCH: float = 0.82  ## and crouched
+const HEAD_STAND: float = 1.232  ## a hit above feet + this is a head shot, standing (TagRush's 1.4, 12% smaller body)
+const HEAD_CROUCH: float = 0.722  ## and crouched (TagRush's 0.82)
 
 ## tick -> { player instance id -> { "player": Player, "pos": Vector3, "crouched": bool, "alive": bool } }
 var _history: Dictionary = {}

@@ -92,7 +92,7 @@ func _side_rule() -> void:
 	for c: Array in cases:
 		var a: float = deg_to_rad(c[1])
 		var facing: Vector3 = Vector3(-sin(a), 0, cos(a))  # +Z turned toward -X by a
-		var ran: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, -30.0), Vector3.BACK, facing)
+		var ran: bool = await _run_along(Vector3(WALL_FACE_X + _p.motor.tuning.radius + 0.22, 2.0, -30.0), Vector3.BACK, facing)
 		_check(ran == c[2], "(a) %s: %s" % [c[0], "run starts" if c[2] else "no run"])
 
 

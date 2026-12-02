@@ -16,20 +16,20 @@
 [ext_resource type="Script" uid="uid://c0irhw3e66by6" path="res://player/life.gd" id="12_yllr7"]
 [ext_resource type="Script" uid="uid://cj75snh787b3y" path="res://player/health.gd" id="13_kb6p2"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_8t03j"]
-radius = 0.38
-height = 1.8
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_wodsf"]
+radius = 0.334
+height = 1.584
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_2ieo8"]
-radius = 0.38
-height = 1.8
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_32hag"]
+radius = 0.334
+height = 1.584
 
 [node name="Player" type="CharacterBody3D" unique_id=1423341557]
 script = ExtResource("1_qjkh3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1810459727]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-shape = SubResource("CapsuleShape3D_8t03j")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.792, 0)
+shape = SubResource("CapsuleShape3D_wodsf")
 
 [node name="PlayerInput" type="Node" parent="." unique_id=1947611430]
 script = ExtResource("2_g6k8r")
@@ -42,7 +42,7 @@ tuning = ExtResource("4_rgyib")
 script = ExtResource("5_hg6s5")
 
 [node name="Head" type="Node3D" parent="." unique_id=645284223]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.426, 0)
 script = ExtResource("6_8t03j")
 
 [node name="Camera3D" type="Camera3D" parent="Head" unique_id=1579247343]
@@ -54,11 +54,12 @@ script = ExtResource("7_wodsf")
 script = ExtResource("7_2ieo8")
 
 [node name="Body" type="MeshInstance3D" parent="Visuals" unique_id=1018339616]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_2ieo8")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.792, 0)
+mesh = SubResource("CapsuleMesh_32hag")
 
 [node name="WorldModel" type="Node3D" parent="Visuals" unique_id=8566807]
 script = ExtResource("9_32hag")
+hold_position = Vector3(0.246, 1.012, -0.088)
 
 [node name="RollbackSynchronizer" type="Node" parent="." unique_id=1646067781 node_paths=PackedStringArray("root")]
 script = ExtResource("6_boad6")

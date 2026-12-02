@@ -18,7 +18,7 @@ var _player: Player
 var _local: bool = false
 var _tilt: float = 0.0
 var _dip: float = 0.0
-var _eye: float = 1.62  ## eased eye height (standing to start)
+var _eye: float = 1.426  ## eased eye height (standing to start)
 
 @onready var camera: Camera3D = $Camera3D
 

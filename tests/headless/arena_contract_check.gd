@@ -300,10 +300,12 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 ## No Cover block leaves a snag gap beside a building: the horizontal gap between each Cover
 ## block's footprint and each Buildings/Building<N>/Shell footprint (both in their own rotated
 ## frames) is either closed (<= COVER_GAP_CLOSED, flush or overlapping) or wide enough for a
-## player to pass (>= PLAYER_PASS_WIDTH: the 0.38 m-radius capsule plus margin). A gap in between
+## player to pass (>= PLAYER_PASS_WIDTH: the 0.334 m-radius capsule plus margin). A gap in between
 ## catches a player instead of letting them through.
 const COVER_GAP_CLOSED: float = 0.05
 const PLAYER_PASS_WIDTH: float = 1.0
+## A standing player's height (MoveTuning.stand_h): a spot with this much headroom can be stood on.
+const PLAYER_HEADROOM: float = 1.584
 
 
 func _check_cover_building_gaps(arena: Node, cover: Array[CSGBox3D], size_name: String) -> void:
@@ -2422,7 +2424,7 @@ func _body_top_points(body: CollisionObject3D, space: PhysicsDirectSpaceState3D)
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, box.end.y + 1.0, z), Vector3(x, box.position.y - 0.1, z), Motor.MASK_FULL))
 			if not hit.is_empty() and hit["collider"] == body and (hit["normal"] as Vector3).y >= CARRIER_STAND_NORMAL:
 				var p: Vector3 = (hit["position"] as Vector3) + Vector3(0, 0.02, 0)
-				if space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, 1.8, 0), Combat.MASK_WALLS)).is_empty():
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, PLAYER_HEADROOM, 0), Combat.MASK_WALLS)).is_empty():
 					out.append(p)
 			z += CARRIER_PERCH_SAMPLE
 		x += CARRIER_PERCH_SAMPLE
@@ -2449,7 +2451,7 @@ func _carrier_perch_points(carrier: SignCarrier, space: PhysicsDirectSpaceState3
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top, Vector3(x, box.position.y - 0.1, z), Motor.MASK_FULL))
 			if not hit.is_empty() and carrier.is_ancestor_of(hit["collider"] as Node) and (hit["normal"] as Vector3).y >= CARRIER_STAND_NORMAL:
 				var p: Vector3 = (hit["position"] as Vector3) + Vector3(0, 0.02, 0)
-				if p.y - carrier.global_position.y > 1.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, 1.8, 0), Combat.MASK_WALLS)).is_empty():
+				if p.y - carrier.global_position.y > 1.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, PLAYER_HEADROOM, 0), Combat.MASK_WALLS)).is_empty():
 					out.append(p)
 			z += CARRIER_PERCH_SAMPLE
 		x += CARRIER_PERCH_SAMPLE
@@ -2457,7 +2459,7 @@ func _carrier_perch_points(carrier: SignCarrier, space: PhysicsDirectSpaceState3
 
 
 ## Points on every upward face (|normal.y| >= 0.7, above 1 m) of a prop's trimesh collision,
-## every PERCH_SAMPLE m, where a 1.8 m standing player has headroom.
+## every PERCH_SAMPLE m, where a standing player (PLAYER_HEADROOM) has headroom.
 func _perch_points(prop: Node3D, space: PhysicsDirectSpaceState3D) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for n: Node in prop.find_children("*", "CollisionShape3D", true, false):
@@ -2478,7 +2480,7 @@ func _perch_points(prop: Node3D, space: PhysicsDirectSpaceState3D) -> Array[Vect
 			for u: int in steps + 1:
 				for v: int in steps + 1 - u:
 					var p: Vector3 = a + (b - a) * (float(u) / steps) + (c - a) * (float(v) / steps) + Vector3(0, 0.02, 0)
-					if space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, 1.8, 0), Combat.MASK_WALLS)).is_empty():
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, PLAYER_HEADROOM, 0), Combat.MASK_WALLS)).is_empty():
 						out.append(p)
 	return out
 

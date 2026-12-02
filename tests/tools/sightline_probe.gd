@@ -23,12 +23,12 @@ const EYE: float = 1.6
 const SKY: float = 40.0
 const LONG: float = 20.0
 const STAND_NORMAL: float = 0.7
-const HEADROOM: float = 1.8
+const HEADROOM: float = 1.584
 const LAYERS: int = 8
-## The player's capsule (MoveTuning.radius 0.38, a hair under it), the stand test's shape.
-const STAND_RADIUS: float = 0.36
+## The player's capsule (MoveTuning.radius 0.334, a hair under it), the stand test's shape.
+const STAND_RADIUS: float = 0.32
 ## The capsule's foot this far over the surface: its bottom sphere then clears a STAND_NORMAL slope
-## (0.36 / 0.7 = 0.51 m from the sphere's centre down to the point stood on).
+## (0.32 / 0.7 = 0.46 m from the sphere's centre down to the point stood on).
 const STAND_LIFT: float = 0.16
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 
