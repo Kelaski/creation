@@ -29,6 +29,9 @@ const INTERACT_KEY: Key = KEY_F
 @export var mouse_sensitivity: float = 0.10
 ## Furthest you can look up or down, in degrees (as TagRush).
 const PITCH_LIMIT_DEG: float = 89.0
+## A menu (pause, settings) is open over the match: the local player takes no input and stands
+## still. Main sets it.
+static var menu_open: bool = false
 
 # --- Sent each tick
 var move: Vector2 = Vector2.ZERO
@@ -102,6 +105,12 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
+	sync_settings()
+	if menu_open:
+		_mouse_buttons(false, false, false)
+		_latch(false, false, false, false, Vector2.ZERO)
+		latch_interact(false)
+		return
 	var mouse: Array[bool] = _mouse_buttons(
 		Input.is_action_pressed(&"fire"),
 		Input.is_action_pressed(&"ads"),
@@ -155,11 +164,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		add_look(motion.screen_relative)  # real pixels, whatever the window's stretch (as TagRush)
 
 
-## Turns the view now (not on the next tick), so the camera follows the mouse every frame.
+## The player's settings (GameSettings) when the game loaded them: sensitivity, toggle crouch and
+## mouse strafe. Without them (headless checks) the exported values stand.
+func sync_settings() -> void:
+	if not GameSettings.loaded:
+		return
+	mouse_sensitivity = GameSettings.sensitivity
+	toggle_crouch = GameSettings.toggle_crouch
+	mouse_strafe = GameSettings.mouse_strafe
+
+
+## Turns the view now (not on the next tick), so the camera follows the mouse every frame. With
+## the settings loaded: their sensitivity, times the aim multiplier while aiming, Y inverted if set.
 func add_look(rel: Vector2) -> void:
 	var limit: float = deg_to_rad(PITCH_LIMIT_DEG)
-	yaw -= deg_to_rad(rel.x * mouse_sensitivity)
-	pitch = clampf(pitch - deg_to_rad(rel.y * mouse_sensitivity), -limit, limit)
+	var sens: float = mouse_sensitivity
+	var dy: float = rel.y
+	if GameSettings.loaded:
+		sens = GameSettings.sensitivity * (GameSettings.ads_sensitivity if _ads_now else 1.0)
+		if GameSettings.invert_y:
+			dy = -dy
+	yaw -= deg_to_rad(rel.x * sens)
+	pitch = clampf(pitch - deg_to_rad(dy * sens), -limit, limit)
 
 
 ## Records the keys as they are now; a key that went down since the last tick stays pressed until then.

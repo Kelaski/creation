@@ -37,17 +37,24 @@ func _ready() -> void:
 	streams["warp"] = _chirp(1600.0, 260.0, 0.22, 0.45)  # TagRush's Warp sound: used for respawning
 	for i: int in 8:
 		var p := AudioStreamPlayer.new()
-		p.bus = &"Master"
+		p.bus = bus_name()
 		add_child(p)
 		_players.append(p)
 	for i: int in 24:
 		var p3 := AudioStreamPlayer3D.new()
-		p3.bus = &"Master"
+		p3.bus = bus_name()
 		p3.unit_size = 8.0
 		p3.max_distance = 120.0
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		add_child(p3)
 		_players3d.append(p3)
+
+
+## The bus every sound plays on (made here if the settings have not made it yet): the effects
+## volume slider.
+func bus_name() -> StringName:
+	GameSettings.ensure_buses()
+	return &"SFX"
 
 
 ## A sound heard as if inside your head (your own gun, hit markers).

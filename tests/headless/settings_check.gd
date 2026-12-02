@@ -1,0 +1,221 @@
+extends Node
+## GameSettings (save, load, apply), PlayerInput reading them, and the pause and settings screens.
+## Exits 0 on a pass:
+##   godot --headless --path . res://tests/headless/settings_check.tscn
+
+const PATH: String = "user://settings_check.cfg"
+const PAUSE_SCENE: PackedScene = preload("res://ui/main/pause_menu.tscn")
+const SETTINGS_SCENE: PackedScene = preload("res://ui/settings/settings_screen.tscn")
+
+var _failed: int = 0
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+func _ready() -> void:
+	GameSettings.path = PATH
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	test_defaults_without_load()
+	test_save_and_load_round_trip()
+	test_rebind_and_reset()
+	test_audio_buses()
+	test_input_reads_settings()
+	test_menu_blocks_input()
+	await test_pause_menu()
+	await test_settings_screen()
+	GameSettings.reset()
+	GameSettings.loaded = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(1 if _failed else 0)
+
+
+func test_defaults_without_load() -> void:
+	_check(not GameSettings.loaded, "nothing loads the settings file unless the game does")
+	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
+	_check(is_equal_approx(GameSettings.fov, 100.0) and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 100, vsync, no cap, full scale, medium shadows")
+	var p := PlayerInput.new()
+	add_child(p)
+	p.add_look(Vector2(10.0, 0.0))
+	_check(is_equal_approx(p.yaw, -deg_to_rad(1.0)), "without loaded settings PlayerInput uses its own sensitivity (0.10)")
+	p.free()
+
+
+func test_save_and_load_round_trip() -> void:
+	GameSettings.reset()
+	GameSettings.sensitivity = 0.25
+	GameSettings.ads_sensitivity = 0.6
+	GameSettings.invert_y = true
+	GameSettings.toggle_crouch = true
+	GameSettings.mouse_strafe = true
+	GameSettings.fov = 110.0
+	GameSettings.fullscreen = true
+	GameSettings.vsync = false
+	GameSettings.max_fps = 144
+	GameSettings.render_scale = 0.75
+	GameSettings.shadows = 2
+	GameSettings.volume_master = 0.8
+	GameSettings.volume_sfx = 0.5
+	GameSettings.volume_music = 0.3
+	GameSettings.save()
+	GameSettings.reset()
+	_check(is_equal_approx(GameSettings.sensitivity, 0.10), "reset puts the defaults back")
+	GameSettings.load_file()
+	var ok: bool = is_equal_approx(GameSettings.sensitivity, 0.25) and is_equal_approx(GameSettings.ads_sensitivity, 0.6) and GameSettings.invert_y \
+			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.fullscreen \
+			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
+			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
+	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
+	GameSettings.max_fps = 999
+	GameSettings.render_scale = 5.0
+	GameSettings.shadows = 7
+	GameSettings.fov = 10.0
+	GameSettings.clamp_values()
+	_check(GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 2 and is_equal_approx(GameSettings.fov, GameSettings.FOV_MIN), "out-of-range values from a hand-edited file are clamped")
+	GameSettings.reset()
+
+
+func test_rebind_and_reset() -> void:
+	GameSettings.reset()
+	var before: Array[InputEvent] = InputMap.action_get_events(&"jump")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_K
+	GameSettings.rebind(&"jump", key)
+	var events: Array[InputEvent] = InputMap.action_get_events(&"jump")
+	_check(events.size() == 1 and events[0] is InputEventKey and (events[0] as InputEventKey).physical_keycode == KEY_K, "rebinding Jump to K leaves K as its only binding")
+	_check(GameSettings.binding_text(&"jump") == "K", "the binding reads as \"K\" (%s)" % GameSettings.binding_text(&"jump"))
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_XBUTTON1
+	GameSettings.rebind(&"ability", mouse)
+	GameSettings.save()
+	GameSettings.reset()
+	_check(InputMap.action_get_events(&"jump").size() == before.size(), "reset gives Jump its project bindings back")
+	GameSettings.load_file()
+	GameSettings.apply_bindings()
+	var j: Array[InputEvent] = InputMap.action_get_events(&"jump")
+	var a: Array[InputEvent] = InputMap.action_get_events(&"ability")
+	_check(j.size() == 1 and (j[0] as InputEventKey) != null and (j[0] as InputEventKey).physical_keycode == KEY_K, "a key binding survives a save and a load")
+	_check(a.size() == 1 and (a[0] as InputEventMouseButton) != null and (a[0] as InputEventMouseButton).button_index == MOUSE_BUTTON_XBUTTON1, "a mouse-button binding survives a save and a load")
+	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.size() == 12, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
+	GameSettings.reset()
+
+
+func test_audio_buses() -> void:
+	GameSettings.reset()
+	GameSettings.ensure_buses()
+	var sfx: int = AudioServer.get_bus_index(&"SFX")
+	var music: int = AudioServer.get_bus_index(&"Music")
+	_check(sfx > 0 and music > 0 and AudioServer.get_bus_send(sfx) == &"Master" and AudioServer.get_bus_send(music) == &"Master", "SFX and Music buses exist and send to Master")
+	GameSettings.volume_sfx = 0.5
+	GameSettings.volume_master = 0.0
+	GameSettings.apply_audio()
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(sfx), linear_to_db(0.5)), "the effects slider sets the SFX bus volume in dB")
+	_check(AudioServer.is_bus_mute(0), "master at zero mutes the Master bus")
+	_check(Sfx.bus_name() == &"SFX", "the synth sounds play on the SFX bus")
+	GameSettings.reset()
+	GameSettings.apply_audio()
+	_check(not AudioServer.is_bus_mute(0), "back to full volume unmutes Master")
+
+
+func test_input_reads_settings() -> void:
+	GameSettings.reset()
+	GameSettings.loaded = true
+	GameSettings.sensitivity = 0.2
+	var p := PlayerInput.new()
+	add_child(p)
+	p.add_look(Vector2(10.0, 0.0))
+	_check(is_equal_approx(p.yaw, -deg_to_rad(2.0)), "loaded settings: sensitivity 0.2 turns 2 degrees for 10 px")
+	GameSettings.invert_y = true
+	p.add_look(Vector2(0.0, 10.0))
+	_check(is_equal_approx(p.pitch, deg_to_rad(2.0)), "invert Y: moving the mouse down looks up")
+	GameSettings.invert_y = false
+	GameSettings.ads_sensitivity = 0.5
+	p.pitch = 0.0
+	p._ads_now = true
+	p.add_look(Vector2(0.0, 10.0))
+	_check(is_equal_approx(p.pitch, -deg_to_rad(1.0)), "while aiming the aim multiplier scales the turn (x0.5)")
+	p._ads_now = false
+	GameSettings.toggle_crouch = true
+	GameSettings.mouse_strafe = true
+	p.sync_settings()
+	_check(p.toggle_crouch and p.mouse_strafe and is_equal_approx(p.mouse_sensitivity, 0.2), "PlayerInput takes toggle crouch, mouse strafe and sensitivity from the settings")
+	p.free()
+	GameSettings.reset()
+	GameSettings.loaded = false
+
+
+func test_menu_blocks_input() -> void:
+	var p := PlayerInput.new()
+	add_child(p)
+	PlayerInput.menu_open = true
+	Input.action_press(&"jump")
+	Input.action_press(&"move_forward")
+	p._process(0.0)
+	p.gather()
+	_check(not p.jump_pressed and not p.jump_held and p.move == Vector2.ZERO, "with a menu open the player takes no input (stands still)")
+	PlayerInput.menu_open = false
+	p._process(0.0)
+	p.gather()
+	_check(p.jump_pressed and p.move != Vector2.ZERO, "menu closed: input works again")
+	Input.action_release(&"jump")
+	Input.action_release(&"move_forward")
+	p.free()
+
+
+func test_pause_menu() -> void:
+	var m := PAUSE_SCENE.instantiate() as PauseMenu
+	add_child(m)
+	await get_tree().process_frame
+	var got: Array[String] = []
+	m.resume_pressed.connect(func() -> void: got.append("resume"))
+	m.settings_pressed.connect(func() -> void: got.append("settings"))
+	m.leave_confirmed.connect(func() -> void: got.append("leave"))
+	m.quit_confirmed.connect(func() -> void: got.append("quit"))
+	m.is_host = false
+	(m.get_node(^"%Resume") as Button).pressed.emit()
+	(m.get_node(^"%Settings") as Button).pressed.emit()
+	(m.get_node(^"%Leave") as Button).pressed.emit()
+	_check(got == ["resume", "settings", "leave"], "client: Resume, Settings and Leave act at once (%s)" % [got])
+	got.clear()
+	m.is_host = true
+	(m.get_node(^"%Leave") as Button).pressed.emit()
+	var confirm := m.get_node(^"%Confirm") as ConfirmationDialog
+	_check(got.is_empty() and confirm.visible and confirm.dialog_text.contains("everyone"), "host: Leave asks first, saying it ends the match for everyone")
+	confirm.confirmed.emit()
+	_check(got == ["leave"], "host: confirming leaves (%s)" % [got])
+	got.clear()
+	(m.get_node(^"%Quit") as Button).pressed.emit()
+	confirm.confirmed.emit()
+	_check(got == ["quit"], "host: Quit asks first too, then quits (%s)" % [got])
+	m.free()
+
+
+func test_settings_screen() -> void:
+	GameSettings.reset()
+	var s := SETTINGS_SCENE.instantiate() as SettingsScreen
+	add_child(s)
+	await get_tree().process_frame
+	var tabs := s.get_node(^"%Tabs") as TabContainer
+	var names: Array[String] = []
+	for i: int in tabs.get_tab_count():
+		names.append(tabs.get_tab_title(i))
+	_check(names == ["Controls", "Video", "Audio", "Key bindings"], "four tabs (%s)" % [names])
+	var sens := s.control(&"sensitivity") as Range
+	sens.value = 0.3
+	_check(is_equal_approx(GameSettings.sensitivity, 0.3), "moving the sensitivity slider changes the setting at once")
+	var shadows := s.control(&"shadows") as OptionButton
+	shadows.select(0)
+	shadows.item_selected.emit(0)
+	_check(GameSettings.shadows == 0, "picking Low shadows changes the setting")
+	_check(s.binding_button(&"jump") != null and s.binding_button(&"interact") != null, "every action has a binding button")
+	var back: Array[bool] = []
+	s.back_pressed.connect(func() -> void: back.append(true))
+	(s.get_node(^"%Back") as Button).pressed.emit()
+	_check(back == [true] and FileAccess.file_exists(PATH), "Back closes the screen and the settings are saved")
+	s.free()
+	GameSettings.reset()

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://b7l5rimvhxfy4"]
+
+[ext_resource type="Script" path="res://tests/headless/settings_check.gd" id="1_lno3j"]
+
+[node name="SettingsCheck" type="Node" unique_id=2124239133]
+script = ExtResource("1_lno3j")

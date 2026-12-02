@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://06451vdcw5be"]
+
+[ext_resource type="Script" path="res://ui/main/pause_menu.gd" id="1_xw3ms"]
+
+[node name="PauseMenu" type="Control" unique_id=466722925]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_xw3ms")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=2096533884]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="." unique_id=2106790367]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Box" type="VBoxContainer" parent="Center" unique_id=1562627264]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Center/Box" unique_id=1309811115]
+layout_mode = 2
+text = "Paused"
+horizontal_alignment = 1
+
+[node name="Resume" type="Button" parent="Center/Box" unique_id=1621039500]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Resume"
+
+[node name="Settings" type="Button" parent="Center/Box" unique_id=51120133]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Settings"
+
+[node name="Leave" type="Button" parent="Center/Box" unique_id=1848821708]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Leave match"
+
+[node name="Quit" type="Button" parent="Center/Box" unique_id=1702887419]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Quit game"
+
+[node name="Confirm" type="ConfirmationDialog" parent="." unique_id=1284979889]
+unique_name_in_owner = true

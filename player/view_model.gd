@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 ## or sliding, then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
 func target_fov() -> float:
 	var m: Motor = _player.motor
-	var fov: float = base_fov + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
+	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
 	var w: WeaponStats = _weapon.stats() if _weapon != null else null
 	var zf: float = lerpf(1.0, maxf(w.zoom if w != null else 1.0, 0.01), _weapon.ads_t if _weapon != null else 0.0)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))

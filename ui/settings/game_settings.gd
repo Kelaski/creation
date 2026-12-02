@@ -1,0 +1,344 @@
+class_name GameSettings
+extends RefCounted
+## The player's settings: controls, video, audio and key bindings. Static, so any script reads them
+## without a lookup. Main loads them from `path` at startup (load_and_apply) and the settings screen
+## saves on Back. Nothing else loads the file, so headless checks always see the defaults, and
+## `loaded` stays false there: PlayerInput and ViewModel then keep their own exported values.
+## Keyboard and mouse only. Only bindings that differ from the project's input map are stored.
+
+const ACTIONS: Array[StringName] = [
+	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
+	&"ability", &"fire", &"ads", &"reload", &"interact",
+]
+const ACTION_LABELS: Dictionary = {
+	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
+	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
+	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
+}
+const MOUSE_NAMES: Dictionary = {
+	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
+	MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down",
+	MOUSE_BUTTON_XBUTTON1: "Mouse 4", MOUSE_BUTTON_XBUTTON2: "Mouse 5",
+}
+const SENS_MIN: float = 0.01
+const SENS_MAX: float = 1.0
+const ADS_MIN: float = 0.1
+const ADS_MAX: float = 2.0
+const FOV_MIN: float = 80.0
+const FOV_MAX: float = 120.0
+const FPS_CAPS: Array[int] = [0, 60, 120, 144, 165, 240]  ## 0: no cap
+const SCALE_MIN: float = 0.5
+## Shadow quality presets (low, medium, high): shadow atlas size and soft-shadow filter. Medium is
+## Godot's default, what the game looked like before this setting existed.
+const SHADOW_SIZES: Array[int] = [2048, 4096, 8192]
+const SHADOW_FILTERS: Array[int] = [
+	RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
+]
+
+const DEFAULT_PATH: String = "user://settings.cfg"
+
+static var path: String = DEFAULT_PATH
+## True once load_file ran (the real game). False in headless checks.
+static var loaded: bool = false
+
+static var sensitivity: float = 0.10  ## degrees of turn per pixel (as PlayerInput)
+static var ads_sensitivity: float = 1.0  ## multiplier while aiming
+static var invert_y: bool = false
+static var toggle_crouch: bool = false
+static var mouse_strafe: bool = false
+static var fov: float = 100.0
+static var fullscreen: bool = false
+static var vsync: bool = true
+static var max_fps: int = 0
+static var render_scale: float = 1.0
+static var shadows: int = 1  ## 0 low, 1 medium, 2 high
+static var volume_master: float = 1.0  ## linear 0..1
+static var volume_sfx: float = 1.0
+static var volume_music: float = 1.0
+
+## Rebound actions: action -> InputEvent (the one binding it has now).
+static var _bindings: Dictionary = {}
+## The project's own bindings, captured before the first change: action -> Array[InputEvent].
+static var _defaults: Dictionary = {}
+
+
+## A setting by name (the settings screen's rows).
+static func value(setting: StringName) -> Variant:
+	match setting:
+		&"sensitivity": return sensitivity
+		&"ads_sensitivity": return ads_sensitivity
+		&"invert_y": return invert_y
+		&"toggle_crouch": return toggle_crouch
+		&"mouse_strafe": return mouse_strafe
+		&"fov": return fov
+		&"fullscreen": return fullscreen
+		&"vsync": return vsync
+		&"max_fps": return max_fps
+		&"render_scale": return render_scale
+		&"shadows": return shadows
+		&"volume_master": return volume_master
+		&"volume_sfx": return volume_sfx
+		&"volume_music": return volume_music
+	push_error("GameSettings: no setting %s" % setting)
+	return null
+
+
+static func set_value(setting: StringName, v: Variant) -> void:
+	match setting:
+		&"sensitivity": sensitivity = float(v)
+		&"ads_sensitivity": ads_sensitivity = float(v)
+		&"invert_y": invert_y = bool(v)
+		&"toggle_crouch": toggle_crouch = bool(v)
+		&"mouse_strafe": mouse_strafe = bool(v)
+		&"fov": fov = float(v)
+		&"fullscreen": fullscreen = bool(v)
+		&"vsync": vsync = bool(v)
+		&"max_fps": max_fps = int(v)
+		&"render_scale": render_scale = float(v)
+		&"shadows": shadows = int(v)
+		&"volume_master": volume_master = float(v)
+		&"volume_sfx": volume_sfx = float(v)
+		&"volume_music": volume_music = float(v)
+		_: push_error("GameSettings: no setting %s" % setting)
+
+
+## Every value back to its default and every action back to the project's bindings.
+static func reset() -> void:
+	sensitivity = 0.10
+	ads_sensitivity = 1.0
+	invert_y = false
+	toggle_crouch = false
+	mouse_strafe = false
+	fov = 100.0
+	fullscreen = false
+	vsync = true
+	max_fps = 0
+	render_scale = 1.0
+	shadows = 1
+	volume_master = 1.0
+	volume_sfx = 1.0
+	volume_music = 1.0
+	reset_bindings()
+
+
+## The game's start: read the file (a missing one leaves the defaults) and apply everything.
+static func load_and_apply() -> void:
+	load_file()
+	apply()
+
+
+static func load_file() -> void:
+	reset()
+	loaded = true
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	sensitivity = float(cfg.get_value("controls", "sensitivity", sensitivity))
+	ads_sensitivity = float(cfg.get_value("controls", "ads_sensitivity", ads_sensitivity))
+	invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
+	toggle_crouch = bool(cfg.get_value("controls", "toggle_crouch", toggle_crouch))
+	mouse_strafe = bool(cfg.get_value("controls", "mouse_strafe", mouse_strafe))
+	fov = float(cfg.get_value("video", "fov", fov))
+	fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
+	vsync = bool(cfg.get_value("video", "vsync", vsync))
+	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
+	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
+	shadows = int(cfg.get_value("video", "shadows", shadows))
+	volume_master = float(cfg.get_value("audio", "master", volume_master))
+	volume_sfx = float(cfg.get_value("audio", "sfx", volume_sfx))
+	volume_music = float(cfg.get_value("audio", "music", volume_music))
+	clamp_values()
+	if cfg.has_section("bindings"):
+		for key: String in cfg.get_section_keys("bindings"):
+			var action := StringName(key)
+			var ev: InputEvent = _parse_event(str(cfg.get_value("bindings", key, "")))
+			if ACTIONS.has(action) and ev != null:
+				_bindings[action] = ev
+
+
+## Writes the settings. The player's own file is written only once it was loaded (the real game),
+## so a headless run with the defaults never overwrites it.
+static func save() -> void:
+	if path == DEFAULT_PATH and not loaded:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("controls", "sensitivity", sensitivity)
+	cfg.set_value("controls", "ads_sensitivity", ads_sensitivity)
+	cfg.set_value("controls", "invert_y", invert_y)
+	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
+	cfg.set_value("controls", "mouse_strafe", mouse_strafe)
+	cfg.set_value("video", "fov", fov)
+	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("video", "vsync", vsync)
+	cfg.set_value("video", "max_fps", max_fps)
+	cfg.set_value("video", "render_scale", render_scale)
+	cfg.set_value("video", "shadows", shadows)
+	cfg.set_value("audio", "master", volume_master)
+	cfg.set_value("audio", "sfx", volume_sfx)
+	cfg.set_value("audio", "music", volume_music)
+	for action: StringName in _bindings:
+		cfg.set_value("bindings", String(action), _event_string(_bindings[action] as InputEvent))
+	cfg.save(path)
+
+
+## Keeps values a hand-edited file may hold inside what the screen offers.
+static func clamp_values() -> void:
+	sensitivity = clampf(sensitivity, SENS_MIN, SENS_MAX)
+	ads_sensitivity = clampf(ads_sensitivity, ADS_MIN, ADS_MAX)
+	fov = clampf(fov, FOV_MIN, FOV_MAX)
+	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
+	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
+	if not FPS_CAPS.has(max_fps):
+		max_fps = 0
+	volume_master = clampf(volume_master, 0.0, 1.0)
+	volume_sfx = clampf(volume_sfx, 0.0, 1.0)
+	volume_music = clampf(volume_music, 0.0, 1.0)
+
+
+static func apply() -> void:
+	apply_video()
+	apply_audio()
+	apply_bindings()
+
+
+static func apply_video() -> void:
+	if DisplayServer.get_name() != "headless":
+		var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != mode:
+			DisplayServer.window_set_mode(mode)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = max_fps
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	root.scaling_3d_scale = render_scale
+	root.positional_shadow_atlas_size = SHADOW_SIZES[shadows]
+	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[shadows], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
+	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
+
+
+## The SFX and Music buses, both into Master, made at runtime when missing.
+static func ensure_buses() -> void:
+	for bus: StringName in [&"SFX", &"Music"]:
+		if AudioServer.get_bus_index(bus) >= 0:
+			continue
+		AudioServer.add_bus()
+		var i: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus)
+		AudioServer.set_bus_send(i, &"Master")
+
+
+static func apply_audio() -> void:
+	ensure_buses()
+	_set_volume(0, volume_master)
+	_set_volume(AudioServer.get_bus_index(&"SFX"), volume_sfx)
+	_set_volume(AudioServer.get_bus_index(&"Music"), volume_music)
+
+
+static func _set_volume(bus: int, linear: float) -> void:
+	AudioServer.set_bus_mute(bus, linear <= 0.0)
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(linear, 0.0001)))
+
+
+## Puts the stored bindings into the InputMap (the rest keep the project's).
+static func apply_bindings() -> void:
+	_capture_defaults()
+	for action: StringName in _bindings:
+		_set_events(action, [_bindings[action] as InputEvent])
+
+
+## Binds `action` to `event` alone. An action that had this event already takes `action`'s old
+## binding instead (a swap), so no action is ever left unbound.
+static func rebind(action: StringName, event: InputEvent) -> void:
+	_capture_defaults()
+	var old: Array[InputEvent] = InputMap.action_get_events(action)
+	for other: StringName in ACTIONS:
+		if other == action:
+			continue
+		for e: InputEvent in InputMap.action_get_events(other):
+			if _same(e, event) and not old.is_empty():
+				_bindings[other] = old[0]
+				_set_events(other, [old[0]])
+				break
+	_bindings[action] = event
+	_set_events(action, [event])
+
+
+static func reset_bindings() -> void:
+	_capture_defaults()
+	_bindings.clear()
+	for action: StringName in _defaults:
+		_set_events(action, _defaults[action] as Array)
+
+
+## What the action is bound to now, as the screen shows it ("Space", "Mouse 4", "K / C").
+static func binding_text(action: StringName) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for e: InputEvent in InputMap.action_get_events(action):
+		var t: String = event_text(e)
+		if t != "":
+			parts.append(t)
+	return " / ".join(parts) if not parts.is_empty() else "(none)"
+
+
+static func event_text(e: InputEvent) -> String:
+	var k := e as InputEventKey
+	if k != null:
+		var code: Key = k.keycode
+		if k.physical_keycode != KEY_NONE:
+			code = DisplayServer.keyboard_get_keycode_from_physical(k.physical_keycode)
+			if code == KEY_NONE:
+				code = k.physical_keycode
+		return OS.get_keycode_string(code)
+	var m := e as InputEventMouseButton
+	if m != null:
+		return str(MOUSE_NAMES.get(m.button_index, "Mouse %d" % m.button_index))
+	return ""
+
+
+static func _capture_defaults() -> void:
+	if not _defaults.is_empty():
+		return
+	PlayerInput.ensure_interact_action()
+	for action: StringName in ACTIONS:
+		var evs: Array[InputEvent] = []
+		for e: InputEvent in InputMap.action_get_events(action):
+			evs.append(e.duplicate() as InputEvent)
+		_defaults[action] = evs
+
+
+static func _set_events(action: StringName, events: Array) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	InputMap.action_erase_events(action)
+	for e: InputEvent in events:
+		InputMap.action_add_event(action, e)
+
+
+static func _same(a: InputEvent, b: InputEvent) -> bool:
+	return _event_string(a) != "" and _event_string(a) == _event_string(b)
+
+
+## "key:<physical or plain keycode>" or "mouse:<button>"; "" for anything else.
+static func _event_string(e: InputEvent) -> String:
+	var k := e as InputEventKey
+	if k != null:
+		return "key:%d" % (k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode)
+	var m := e as InputEventMouseButton
+	if m != null:
+		return "mouse:%d" % m.button_index
+	return ""
+
+
+static func _parse_event(s: String) -> InputEvent:
+	var parts: PackedStringArray = s.split(":")
+	if parts.size() != 2 or not parts[1].is_valid_int():
+		return null
+	if parts[0] == "key":
+		var k := InputEventKey.new()
+		k.physical_keycode = parts[1].to_int() as Key
+		return k
+	if parts[0] == "mouse":
+		var m := InputEventMouseButton.new()
+		m.button_index = parts[1].to_int() as MouseButton
+		return m
+	return null

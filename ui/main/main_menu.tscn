@@ -37,6 +37,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Browse"
 
+[node name="Settings" type="Button" parent="Center/Box" unique_id=498474795]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Settings"
+
 [node name="Quit" type="Button" parent="Center/Box" unique_id=744170864]
 unique_name_in_owner = true
 layout_mode = 2

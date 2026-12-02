@@ -42,9 +42,11 @@ func setup(player: Player, local: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _local:
 		return
-	if event.is_action_pressed(&"ui_cancel"):
+	# Under Main, Esc opens its pause menu; a map run on its own (the editor, the test arena) just
+	# frees the mouse. A click back into the window captures it again, unless a menu is open.
+	if event.is_action_pressed(&"ui_cancel") and not Main.running:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and not PlayerInput.menu_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

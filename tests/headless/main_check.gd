@@ -70,6 +70,37 @@ func _has_player() -> bool:
 	return m != null and m.get_node(^"Players").get_node_or_null(^"1") != null
 
 
+## Esc over the running match: the pause menu, its Settings, Esc back out of each; the match runs on.
+func _check_pause() -> void:
+	_esc()
+	await get_tree().process_frame
+	var pause: PauseMenu = _main.pause_menu()
+	_check(pause != null and PlayerInput.menu_open and _match() != null, "Esc in a match opens the pause menu over the running match and stops the player")
+	_check(pause != null and pause.is_host, "the host's pause menu knows it is the host (Leave and Quit ask first)")
+	if pause == null:
+		return
+	(pause.get_node(^"%Settings") as Button).pressed.emit()
+	await get_tree().process_frame
+	_check(_main.settings_screen() != null and _main.pause_menu() != null, "Settings opens the settings screen over the pause menu")
+	_esc()
+	await get_tree().process_frame
+	_check(_main.settings_screen() == null and _main.pause_menu() != null and PlayerInput.menu_open, "Esc closes the settings, back to the pause menu")
+	_esc()
+	await get_tree().process_frame
+	_check(_main.pause_menu() == null and not PlayerInput.menu_open and _has_player(), "Esc again closes the pause menu: the player takes input, the match still runs")
+	_main.open_pause()
+	(_main.pause_menu().get_node(^"%Leave") as Button).pressed.emit()
+	_check(_match() != null and (_main.pause_menu().get_node(^"%Confirm") as ConfirmationDialog).visible, "the host's Leave asks first and leaves nothing yet")
+	_main.close_pause()
+
+
+func _esc() -> void:
+	var ev := InputEventAction.new()
+	ev.action = &"ui_cancel"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+
+
 func _run() -> void:
 	Lobby.end_seconds = 0.4
 	_main = MAIN_SCENE.instantiate() as Main
@@ -119,6 +150,7 @@ func _run() -> void:
 	(_main.current_screen().get_node(^"%Start") as Button).pressed.emit()
 	await _until(_has_player)
 	_check(_has_player(), "a second Start works")
+	await _check_pause()
 	var old: Node = _match()
 	_main.free_match()
 	_check(not is_instance_valid(old), "free_match frees the Match at once (nothing of it hears another tick out of the tree)")

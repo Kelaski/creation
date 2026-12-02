@@ -6,6 +6,10 @@ extends Node
 ## the whole STARTING / IN_MATCH / ENDING span (the host's spawner and RPCs reach all of them); a
 ## peer that is not in the match watches from the lobby room.
 ##
+## Overlays over the screen or the match: the pause menu (Esc in a match: the match runs on) and
+## the settings screen (from the pause menu or the main menu). While either is up over a match the
+## local player takes no input (PlayerInput.menu_open). The player's settings load at startup.
+##
 ## Command line (after `--`): --host, or --join=<address>, with --port=<n>: straight into the lobby
 ## over ENet. With neither the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
 ## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
@@ -16,15 +20,25 @@ const BROWSER_SCENE: PackedScene = preload("res://ui/main/browser.tscn")
 const CONNECTING_SCENE: PackedScene = preload("res://ui/main/connecting.tscn")
 const LOBBY_ROOM_SCENE: PackedScene = preload("res://ui/main/lobby_room.tscn")
 const END_SCENE: PackedScene = preload("res://ui/main/end_screen.tscn")
+const PAUSE_SCENE: PackedScene = preload("res://ui/main/pause_menu.tscn")
+const SETTINGS_SCENE: PackedScene = preload("res://ui/settings/settings_screen.tscn")
 const HOST_NAME: String = "Player 1"
 
 @onready var _ui: CanvasLayer = $Ui
 
+## True while a Main is in the tree: Esc is its (the pause menu), not the camera's.
+static var running: bool = false
+
 var _screen: Control
 var _match: NetTestMap
+var _pause: PauseMenu
+var _settings: SettingsScreen
 
 
 func _ready() -> void:
+	running = true
+	if DisplayServer.get_name() != "headless":  # headless runs (the checks) keep the defaults
+		GameSettings.load_and_apply()
 	NetSession.auto_finish = false  # a join is finished once the map (if any) is loaded
 	Lobby.changed.connect(_on_lobby_changed)
 	Lobby.match_started.connect(_on_match_started)
@@ -40,6 +54,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	running = false
+	PlayerInput.menu_open = false
 	NetSession.auto_finish = true
 	NetSession.hosted.disconnect(_on_hosted)
 	NetSession.steam.join_requested.disconnect(join_steam)
@@ -57,6 +73,84 @@ func show_main_menu(message: String = "") -> void:
 	menu.show_message(message if message != "" or steam_ok else NetSession.steam.error())
 	menu.host_pressed.connect(host_steam)
 	menu.browse_pressed.connect(_show_browser)
+	menu.settings_pressed.connect(open_settings)
+
+
+## Esc: closes what is open (settings close themselves), or opens the pause menu over a match.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"ui_cancel"):
+		return
+	if _pause != null and _settings == null:
+		close_pause()
+		get_viewport().set_input_as_handled()
+	elif _pause == null and _settings == null and _screen == null and _match != null:
+		open_pause()
+		get_viewport().set_input_as_handled()
+
+
+func pause_menu() -> PauseMenu:
+	return _pause
+
+
+func settings_screen() -> SettingsScreen:
+	return _settings
+
+
+## The pause menu over the running match. The match goes on; the local player stops.
+func open_pause() -> void:
+	if _pause != null or _match == null:
+		return
+	_pause = PAUSE_SCENE.instantiate() as PauseMenu
+	_pause.is_host = Lobby.is_host()
+	_ui.add_child(_pause)
+	_pause.resume_pressed.connect(close_pause)
+	_pause.settings_pressed.connect(open_settings)
+	_pause.leave_confirmed.connect(leave)
+	_pause.quit_confirmed.connect(_quit_game)
+	_update_menu_state()
+
+
+func close_pause() -> void:
+	close_settings()
+	if _pause != null:
+		_pause.queue_free()
+		_ui.remove_child(_pause)
+		_pause = null
+	_update_menu_state()
+
+
+func open_settings() -> void:
+	if _settings != null:
+		return
+	_settings = SETTINGS_SCENE.instantiate() as SettingsScreen
+	_ui.add_child(_settings)
+	_settings.back_pressed.connect(close_settings)
+	_update_menu_state()
+
+
+func close_settings() -> void:
+	if _settings == null:
+		return
+	_settings.queue_free()
+	_ui.remove_child(_settings)
+	_settings = null
+	_update_menu_state()
+
+
+## The player stops while a menu is over the match; the mouse is free while any menu or screen is
+## up and captured over a bare match.
+func _update_menu_state() -> void:
+	var menu: bool = _pause != null or _settings != null
+	PlayerInput.menu_open = menu and _match != null
+	if menu or _screen != null:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif _match != null and DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _quit_game() -> void:
+	_drop_connection()
+	get_tree().quit()
 
 
 func show_connecting() -> void:
@@ -123,10 +217,12 @@ func load_match() -> void:
 ## netfox's ticks while in the tree.) Nothing in the Match calls this (the lobby, a screen or a
 ## disconnect does); an in-match caller would have to defer it.
 func free_match() -> void:
+	close_pause()
 	if _match == null:
 		return
 	_match.free()
 	_match = null
+	_update_menu_state()
 
 
 ## Back to a menu with no lobby: drops the connection and the lobby's state.
@@ -188,10 +284,10 @@ func _set_screen(screen: Control) -> void:
 		_screen.queue_free()
 	_screen = screen
 	if screen != null:
+		close_pause()  # the match ended under it, or we left
 		_ui.add_child(screen)
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif _match != null:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_ui.move_child(screen, 0)  # under any settings overlay
+	_update_menu_state()
 
 
 func _on_lobby_changed() -> void:
