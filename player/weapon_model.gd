@@ -13,13 +13,26 @@ extends RefCounted
 ## Call of Duty: a round still chambered needs no rack), the sniper works its bolt round a fresh
 ## round, the shotgun and launcher stay tilted while they load round by round (as THE FINALS'
 ## launcher, grenade by grenade into the drum). The pump and the bolt cycle on the time between
-## shots, so they are home exactly when the next shot can go. The bat never reloads: Reload twirls it.
+## shots, so they are home exactly when the next shot can go. The launcher's drum turns one chamber
+## per shot (as THE FINALS' MGL32); to reload it swings out on its hinge, a grenade goes into the top
+## chamber's rear each round, the drum clicks round, and it swings back in. The bat never reloads:
+## Reload twirls it.
+##
+## Aiming: the empties "SightRear" and "SightFront" mark each gun's sight line; `ads_position` puts
+## it on the camera axis, through the middle of the screen. The sniper's "ScopeLens" marks where
+## ViewModel shows the scope's live view.
 
 const PATH: String = "res://assets/models/weapons/%s.glb"
 ## Parts that only show while a reload uses them.
 const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round"]
 const DRUM_STEP: float = TAU / 6.0
-const DRUM_SPIN_TIME: float = 0.6  ## s: the launcher's drum spins one turn and a chamber per shot
+const DRUM_TURN_TIME: float = 0.22  ## s: the launcher's drum turns one chamber per shot, overshooting
+const DRUM_SWING: float = PI * 0.5  ## the drum swings this far out on its hinge to reload
+const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
+const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
+const IRON_RELIEF: float = 0.16  ## m from the eye to the rear sight when aiming
+const SCOPE_RELIEF: float = 0.045  ## m from the eye to the scope's eyepiece
+const SCOPE_LENS_R: float = 0.024  ## m: the eyepiece lens's radius
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
@@ -69,9 +82,7 @@ const ROUND: Dictionary = {
 	},
 	"gl": {
 		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
-		"Round": [[0.0, Vector3(-0.2, -0.1, -0.04), Vector3(0, -90, -30)], [0.25, Vector3(-0.12, -0.03, -0.07), Vector3(0, -90, 0)],
-			[0.42, Vector3(-0.05, -0.01, -0.07), Vector3(0, -90, 0)]],
-		"show": {&"Round": [0.0, 0.44]},
+		"show": {&"Round": [0.0, 0.44]},  # its path follows the swung-out drum (_load_round)
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
@@ -131,8 +142,8 @@ static func build(id: String) -> Node3D:
 ## ViewModel to add. `s`: "cycle" (time since the last shot over the time between shots; 1 or more:
 ## done), "reload" (progress through the reload, or through the round being loaded on the shotgun
 ## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
-## how far into a round-by-round reload's held tilt), "drum" (the launcher drum's angle, radians),
-## "flourish" (the bat twirl's progress; -1: none).
+## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "drum"
+## (the launcher drum's angle, radians), "flourish" (the bat twirl's progress; -1: none).
 static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var pos: Vector3 = Vector3.ZERO
 	var rot: Vector3 = Vector3.ZERO
@@ -173,11 +184,61 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			vis = false
 		p.visible = vis
 	if id == "gl":
+		var swing: float = DRUM_SWING * clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
 		var drum := model.get_node_or_null(^"Drum") as Node3D
+		var hinge := model.get_node_or_null(^"DrumHinge") as Node3D
 		if drum != null:
-			drum.rotation.z = float(s.get("drum", 0.0))
+			var centre: Vector3 = _swung(drum, hinge, swing)
+			drum.position = centre
+			drum.rotation.z = swing + float(s.get("drum", 0.0))
+			var round_node := model.get_node_or_null(^"Round") as Node3D
+			if round_node != null and round_node.visible:
+				round_node.position = _load_round(centre, t)
+				round_node.rotation = Vector3.ZERO
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
 	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0)]
+
+
+## Where the drum's centre is, swung `angle` out about its hinge (both axes run along z).
+static func _swung(drum: Node3D, hinge: Node3D, angle: float) -> Vector3:
+	var rest: Vector3 = drum.get_meta(&"rest", drum.position) as Vector3
+	if hinge == null:
+		return rest
+	var h: Vector3 = hinge.position
+	var d: Vector2 = Vector2(rest.x - h.x, rest.y - h.y).rotated(angle)
+	return Vector3(h.x + d.x, h.y + d.y, rest.z)
+
+
+## A grenade `t` into its round: in from behind and above, nose first into the top chamber's rear
+## (the drum swung out puts a chamber on top), gone once it is in.
+static func _load_round(centre: Vector3, t: float) -> Vector3:
+	var mouth: Vector3 = centre + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05)
+	var start: Vector3 = mouth + Vector3(-0.06, 0.08, 0.16)
+	var inside: Vector3 = mouth + Vector3(0.0, 0.0, -0.09)
+	if t < 0.25:
+		return start.lerp(mouth, smoothstep(0.0, 0.25, t))
+	return mouth.lerp(inside, smoothstep(0.25, 0.42, t))
+
+
+## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
+## axis, the rear sight IRON_RELIEF (the scope's eyepiece SCOPE_RELIEF) in front of the eye. A gun
+## without sights keeps `fallback`.
+static func ads_position(model: Node3D, fallback: Vector3) -> Vector3:
+	var rear := model.get_node_or_null(^"SightRear") as Node3D if model != null else null
+	if rear == null:
+		return fallback
+	var relief: float = SCOPE_RELIEF if has_scope(model) else IRON_RELIEF
+	return Vector3(-rear.position.x, -rear.position.y, -relief - rear.position.z)
+
+
+static func has_scope(model: Node3D) -> bool:
+	return model != null and model.get_node_or_null(^"ScopeLens") != null
+
+
+## The scope camera's vertical field of view (degrees) for a lens showing `zoom` times what the eye
+## sees: the eyepiece covers atan(SCOPE_LENS_R / SCOPE_RELIEF) each side of the axis, magnified.
+static func scope_fov(zoom: float) -> float:
+	return rad_to_deg(2.0 * atan((SCOPE_LENS_R / SCOPE_RELIEF) / maxf(zoom, 0.01)))
 
 
 ## How far the launcher's drum has turned for the round being loaded (`frac` into it): one chamber,
@@ -186,10 +247,11 @@ static func drum_load_turn(frac: float) -> float:
 	return DRUM_STEP * smoothstep(0.55, 0.72, frac) if frac >= 0.0 else 0.0
 
 
-## The drum's turn `since` seconds into a shot's spin: one full turn and a chamber, fast then easing.
+## The drum's turn `since` seconds after a shot: one chamber, snapping past and settling back.
 static func drum_shot_turn(since: float) -> float:
-	var x: float = clampf(since / DRUM_SPIN_TIME, 0.0, 1.0)
-	return (TAU + DRUM_STEP) * (1.0 - pow(1.0 - x, 3.0))
+	var x: float = clampf(since / DRUM_TURN_TIME, 0.0, 1.0)
+	var c1: float = 1.70158
+	return DRUM_STEP * (1.0 + (c1 + 1.0) * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0))
 
 
 ## [position, rotation degrees] of a track at `t`, eased between keys and held at the first and last

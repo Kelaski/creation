@@ -1,6 +1,7 @@
 extends MoveTestBase
 ## Your camera's field of view matches TagRush: 100 degrees, 106 while sprinting or sliding, and
-## aiming zooms by the weapon's `zoom` as a true zoom (tan of the half-angle), easing there.
+## aiming zooms by the weapon's `zoom` as a true zoom (tan of the half-angle), easing there; the
+## sniper's scope magnifies in its eyepiece instead, with the view round it unzoomed.
 ##   godot --headless --path . res://tests/headless/camera_fov_check.tscn
 
 
@@ -21,11 +22,18 @@ func _ready() -> void:
 	m.sliding = true
 	_near(vm.target_fov(), 106.0, "sliding: 106 deg")
 	m.sliding = false
-	w.weapon_id = "sniper"
+	w.weapon_id = "ar"
 	w.ads_t = 1.0
-	var want: float = rad_to_deg(2.0 * atan(tan(deg_to_rad(50.0)) / 2.5))
-	_near(vm.target_fov(), want, "aimed sniper (zoom 2.5): %.1f deg" % want)
+	await get_tree().process_frame  # the view model rebuilds for the weapon
+	var want: float = rad_to_deg(2.0 * atan(tan(deg_to_rad(50.0)) / 1.5))
+	_near(vm.target_fov(), want, "aimed rifle (zoom 1.5): %.1f deg" % want)
+	w.weapon_id = "sniper"
+	await get_tree().process_frame
+	_near(vm.target_fov(), 100.0, "aimed sniper: the view stays at 100 deg (the scope's eyepiece magnifies)")
+	_check(vm.scope_active(), "aimed sniper: the scope's live view is on")
 	w.ads_t = 0.0
+	await get_tree().process_frame
+	_check(not vm.scope_active(), "not aiming: the scope's live view is off")
 	w.weapon_id = "ar"
 	m.sprinting = true
 	for i: int in 60:

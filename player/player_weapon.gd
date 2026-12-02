@@ -167,9 +167,9 @@ func _try_fire(input: PlayerInput, tick: int) -> void:
 		return
 	var w: WeaponStats = stats()
 	if reloading > 0.0:
-		if w.reload_per_round <= 0.0 or ammo <= 0:
+		if ammo <= 0:
 			return
-		reloading = 0.0  # firing cancels a round-by-round reload
+		reloading = 0.0  # firing cancels a reload with rounds left (the magazine stays as it was)
 	if weapon_id != "bat" and ammo <= 0:
 		_start_reload()
 		return

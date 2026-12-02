@@ -11,6 +11,7 @@ func _ready() -> void:
 	_p.weapon.shot.connect(_on_shot)
 	await _ar_empties_and_reloads()
 	await _shotgun_reload_cancelled_by_firing()
+	await _ar_reload_cancelled_by_firing()
 	await _bat_uses_no_ammo()
 	await _ads_moves_towards_one()
 	await _replay_repeats_shots()
@@ -81,6 +82,30 @@ func _ar_empties_and_reloads() -> void:
 		full_at = since_last
 	_check(full_at == 127, "auto-reload fills it 127 ticks after the last shot (%d)" % full_at)
 	_check(w.reloading == 0.0, "reload finished")
+
+
+## A magazine reload with rounds left is cancelled by firing too (the magazine stays as it was).
+func _ar_reload_cancelled_by_firing() -> void:
+	_equip("ar")
+	await _place(Vector3(0, 0.05, 64))
+	var w: PlayerWeapon = _p.weapon
+	_weapon_input(true, true)
+	await _step()
+	_check(w.ammo == 19, "rifle shot (%d)" % w.ammo)
+	for n: int in 10:
+		_weapon_input(false)
+		await _step()
+	_weapon_input(false, false, false, true)
+	await _step()
+	_check(w.reloading > 0.0, "rifle reloading with 19 left")
+	for n: int in 20:
+		_weapon_input(false)
+		await _step()
+	_weapon_input(true, true)
+	await _step()
+	_check(w.reloading == 0.0 and w.ammo == 18, "firing cancels the rifle reload and fires (reloading %.3f, ammo %d)" % [w.reloading, w.ammo])
+	_weapon_input(false)
+	await _step()
 
 
 func _shotgun_reload_cancelled_by_firing() -> void:

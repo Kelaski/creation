@@ -63,6 +63,13 @@ def muzzle(z, y=0.0):
     empty("Muzzle", (0.0, y, z))
 
 
+def sights(rear, front):
+    """The sight line: rear aperture and front post tip, level, on the gun's centre line. ViewModel
+    puts this line on the camera axis when aiming (docs/decisions/2026-12-02-weapon-models.md)."""
+    empty("SightRear", rear)
+    empty("SightFront", front)
+
+
 def tape_band(z0, z1, half_w, half_h, y=0.0):
     """Duct tape wrapped round a part: a slightly larger grey box."""
     bx((0.0, y, (z0 + z1) * 0.5), (half_w + 0.003, half_h + 0.003, abs(z1 - z0) * 0.5), "tape")
@@ -116,11 +123,13 @@ def ar():
     bx((0.0, 0.05, -0.04), (0.018, 0.008, 0.15), "gun_dk")
     for k in range(9):
         bx((0.0, 0.06, -0.17 + k * 0.032), (0.017, 0.003, 0.008), "gun_lt")
-    bx((0.0, 0.072, 0.07), (0.016, 0.016, 0.014), "gun_dk")
-    bx((0.0, 0.086, 0.07), (0.005, 0.005, 0.006), "gun_lt")
-    bx((0.0, 0.055, -0.335), (0.008, 0.02, 0.008), "gun_dk")
+    bx((0.0, 0.07, 0.07), (0.016, 0.012, 0.014), "gun_dk")                   # rear sight, top 0.082
+    bx((0.0, 0.055, -0.335), (0.008, 0.02, 0.008), "gun_dk")                 # front sight base
+    bx((0.0, 0.08, -0.335), (0.0025, 0.008, 0.003), "gun_lt")                # post, tip at 0.088
+    for x in (-0.011, 0.011):
+        bx((x, 0.084, -0.335), (0.002, 0.012, 0.006), "gun_dk")              # ears
     for x in (-0.01, 0.01):
-        bx((x, 0.082, -0.335), (0.002, 0.012, 0.006), "gun_dk")
+        bx((x, 0.09, 0.07), (0.004, 0.008, 0.006), "gun_dk")                 # notch walls, gap 0.012
     # Handguard: accent shell with vents, side rails, screws, tape with a torn tail.
     bx((0.0, 0.004, -0.27), (0.034, 0.04, 0.11), acc)
     for side in (-1, 1):
@@ -168,6 +177,7 @@ def ar():
     # Charging handle (racked on an empty reload): a T at the back of the upper.
     bx((0.0, 0.048, 0.13), (0.03, 0.006, 0.008), "gun_dk", p="Charge")
     bx((0.0, 0.048, 0.11), (0.006, 0.005, 0.02), "gun_dk", p="Charge")
+    sights((0.0, 0.088, 0.07), (0.0, 0.088, -0.335))
     muzzle(-0.56, 0.01)
     return {"Mag": (0.0, -0.04, -0.075), "Charge": (0.0, 0.048, 0.12)}
 
@@ -195,8 +205,12 @@ def shotgun():
     knurl((0.0, -0.035, -0.578), (0.0, -0.035, -0.6), 0.021, 3)
     bx((0.0, 0.005, -0.56), (0.012, 0.026, 0.012), "gun_dk")                 # barrel clamp
     tb((0.0, -0.06, -0.56), (0.0, -0.06, -0.545), 0.008, "gun_lt", sides=8)  # sling loop
-    bl((0.0, 0.047, -0.64), 0.008, "brass", rings=4, sides=8)                # bead sight
-    bx((0.0, 0.065, 0.06), (0.012, 0.012, 0.01), "gun_dk")                   # ghost ring
+    bx((0.0, 0.05, -0.64), (0.004, 0.01, 0.006), "gun_dk")                   # bead post
+    bl((0.0, 0.062, -0.64), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.068
+    for x in (-0.011, 0.011):
+        bx((x, 0.066, 0.06), (0.004, 0.012, 0.008), "gun_dk")                # ghost ring sides
+    bx((0.0, 0.08, 0.06), (0.015, 0.003, 0.008), "gun_dk")                   # ghost ring top
+    bx((0.0, 0.056, 0.06), (0.015, 0.003, 0.008), "gun_dk")                  # ghost ring base
     tape_band(-0.47, -0.44, 0.02, 0.05, -0.008)                              # taped-up clamp
     bx((0.0, -0.045, -0.43), (0.014, 0.02, 0.002), "tape", pitch=-30)
     for k in range(4):                                                        # side-saddle shells
@@ -224,6 +238,7 @@ def shotgun():
     # A shell pushed into the loading port on reload (hidden at rest).
     tb((0.0, -0.1, 0.03), (0.0, -0.1, -0.03), 0.011, "shell_red", sides=8, p="Shell")
     tb((0.0, -0.1, 0.03), (0.0, -0.1, 0.038), 0.0115, "brass", sides=8, p="Shell")
+    sights((0.0, 0.068, 0.06), (0.0, 0.068, -0.64))
     muzzle(-0.68, 0.018)
     return {"Pump": (0.0, -0.038, -0.33), "Shell": (0.0, -0.1, 0.0)}
 
@@ -296,6 +311,8 @@ def sniper():
     # A round pushed into the port on reload (hidden at rest).
     tb((0.0, 0.035, 0.03), (0.0, 0.035, -0.03), 0.0075, "brass", sides=8, p="Round")
     cone((0.0, 0.035, -0.03), (0.0, 0.035, -0.05), 0.0075, 0.003, "gun_lt", sides=8, p="Round")
+    sights((0.0, 0.085, 0.098), (0.0, 0.085, -0.253))
+    empty("ScopeLens", (0.0, 0.085, 0.1))
     muzzle(-0.905, 0.012)
     return {"Bolt": (0.0, 0.03, 0.06), "Round": (0.0, 0.035, 0.0)}
 
@@ -312,20 +329,26 @@ def gl():
     bx((0.0, -0.055, -0.07), (0.016, 0.01, 0.02), "gun_dk")                  # latch
     bx((0.0, -0.064, -0.07), (0.008, 0.004, 0.026), "acc_gl")
     # Barrel: heavy tube, heat holes, hazard stripes, a flared muzzle with bolts.
-    tb((0.0, 0.02, -0.15), (0.0, 0.02, -0.48), 0.045, "gun_dk", sides=18)
+    tb((0.0, 0.02, -0.15), (0.0, 0.02, -0.48), 0.045, "gun_dk", sides=14)
     for k in range(3):
-        tb((0.0, 0.02, -0.24 - k * 0.05), (0.0, 0.02, -0.26 - k * 0.05), 0.047, "hazard", sides=18)
+        tb((0.0, 0.02, -0.24 - k * 0.05), (0.0, 0.02, -0.26 - k * 0.05), 0.047, "hazard", sides=14)
     for k in range(4):
         tb((0.0, 0.064, -0.18 - k * 0.022), (0.0, 0.0675, -0.18 - k * 0.022), 0.006, "black", sides=8)
-    cone((0.0, 0.02, -0.46), (0.0, 0.02, -0.52), 0.05, 0.058, acc, sides=18)
+    cone((0.0, 0.02, -0.46), (0.0, 0.02, -0.52), 0.05, 0.058, acc, sides=14)
     for k in range(6):
         t = 2 * math.pi * k / 6
         screw((0.055 * math.cos(t), 0.02 + 0.055 * math.sin(t), -0.52), "z", 0.004)
     # Top strap with a rail and a flip-up ladder sight.
     bx((0.0, 0.07, -0.08), (0.009, 0.02, 0.1), "gun_dk")
     ribs((0.0, 0.092, -0.08), (0.01, 0.002, 0.005), 6, 0.025, "gun_lt")
-    bx((0.0, 0.11, -0.13), (0.022, 0.02, 0.003), "gun_dk", pitch=-15)
-    bx((0.0, 0.118, -0.13), (0.012, 0.006, 0.0035), "hazard", pitch=-15)
+    bx((0.0, 0.1, -0.13), (0.022, 0.016, 0.003), "gun_dk")                   # ladder sight, top 0.116
+    for x in (-0.012, 0.012):
+        bx((x, 0.127, -0.13), (0.006, 0.007, 0.0035), "hazard")              # notch, bottom 0.12
+    bx((0.0, 0.09, -0.49), (0.006, 0.026, 0.006), "gun_dk")                  # front blade base
+    bx((0.0, 0.117, -0.49), (0.0025, 0.003, 0.004), "hazard")                # blade tip at 0.12
+    tb((-0.07, -0.06, -0.0), (-0.07, -0.06, -0.14), 0.011, "gun_lt", sides=10)  # drum hinge pin
+    for z in (-0.02, -0.12):
+        bx((-0.055, -0.06, z), (0.016, 0.008, 0.01), "gun")                  # hinge knuckles
     # Grips, trigger, folding stock.
     bx((0.0, -0.04, -0.3), (0.016, 0.052, 0.02), "grip", pitch=8)
     for k in range(3):
@@ -345,22 +368,28 @@ def gl():
     # Drum (spins on each shot, turns a chamber per round loaded): six chambers round the z axis,
     # each with a grenade nose showing (one painted, so the spin reads), origin at its centre.
     c = (0.0, -0.01, -0.07)
-    tb((c[0], c[1], c[2] + 0.07), (c[0], c[1], c[2] - 0.07), 0.068, acc, sides=24, p="Drum")
+    tb((c[0], c[1], c[2] + 0.07), (c[0], c[1], c[2] - 0.07), 0.068, acc, sides=16, p="Drum")
     for zz in (0.055, -0.055):
-        tb((c[0], c[1], c[2] + zz + 0.006), (c[0], c[1], c[2] + zz - 0.006), 0.071, "gun_dk", sides=24, p="Drum")
+        tb((c[0], c[1], c[2] + zz + 0.006), (c[0], c[1], c[2] + zz - 0.006), 0.071, "gun_dk", sides=16, p="Drum")
     for k in range(6):
         t = 2 * math.pi * k / 6
         x, y = c[0] + 0.042 * math.cos(t), c[1] + 0.042 * math.sin(t)
-        tb((x, y, c[2] - 0.069), (x, y, c[2] - 0.073), 0.019, "gun_dk", sides=12, p="Drum")     # chamber mouth
-        tb((x, y, c[2] - 0.072), (x, y, c[2] - 0.076), 0.014, "hazard" if k == 0 else "brass", sides=12, p="Drum")
+        tb((x, y, c[2] - 0.069), (x, y, c[2] - 0.073), 0.019, "gun_dk", sides=8, p="Drum")      # chamber mouth
+        tb((x, y, c[2] - 0.072), (x, y, c[2] - 0.076), 0.014, "hazard" if k == 0 else "brass", sides=8, p="Drum")
         t2 = t + math.pi / 6
         x2, y2 = c[0] + 0.069 * math.cos(t2), c[1] + 0.069 * math.sin(t2)
         tb((x2, y2, c[2] + 0.05), (x2, y2, c[2] - 0.05), 0.0045, "gun_dk", sides=6, p="Drum")  # flutes
+    for k in range(6):                                                        # rear chamber mouths
+        t = 2 * math.pi * k / 6
+        x, y = c[0] + 0.042 * math.cos(t), c[1] + 0.042 * math.sin(t)
+        tb((x, y, c[2] + 0.069), (x, y, c[2] + 0.073), 0.018, "black", sides=8, p="Drum")
     tb((c[0], c[1], c[2] + 0.08), (c[0], c[1], c[2] - 0.08), 0.014, "gun_lt", sides=12, p="Drum")  # axle
     # A grenade pushed into a chamber on reload (hidden at rest), pointing along -z.
     tb((0.0, 0.0, 0.03), (0.0, 0.0, -0.03), 0.017, "gun_dk", sides=12, p="Round")
     bl((0.0, 0.0, -0.03), 0.017, "brass", rings=4, sides=12, p="Round")
     tb((0.0, 0.0, 0.005), (0.0, 0.0, -0.005), 0.0175, "acc_gl", sides=12, p="Round")
+    sights((0.0, 0.12, -0.13), (0.0, 0.12, -0.49))
+    empty("DrumHinge", (-0.07, -0.06, -0.07))
     muzzle(-0.52, 0.02)
     return {"Drum": c, "Round": (0.0, 0.0, 0.0)}
 

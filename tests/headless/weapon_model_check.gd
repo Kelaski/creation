@@ -132,15 +132,47 @@ func test_poses() -> void:
 		_check((mid[1] as Vector3).length() > 0.3 and (mid[0] as Vector3).length() > 0.02, "%s: the reload tilts and lifts the gun" % id)
 		_check((end[0] as Vector3).length() < 0.001 and (end[1] as Vector3).length() < 0.001 and (start[1] as Vector3).length() < 0.001, "%s: the reload starts and ends at rest" % id)
 		m.free()
-	# The launcher: a grenade into the drum each round; the drum spins a turn and a chamber per shot.
+	# The launcher (as THE FINALS' MGL32): one chamber per shot; to reload the drum swings out on its
+	# hinge and each grenade goes into the top chamber's rear.
 	var gl: Node3D = WeaponModel.build("gl")
-	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0})
-	_check(_part(gl, "Round").visible, "a grenade shows while it goes into the drum")
-	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), TAU / 6.0) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
-	_check(is_equal_approx(WeaponModel.drum_shot_turn(WeaponModel.DRUM_SPIN_TIME), TAU + TAU / 6.0) and WeaponModel.drum_shot_turn(0.1) > 1.0, "a shot spins the drum a full turn and a chamber, fast at first")
-	WeaponModel.pose(gl, "gl", {"drum": 1.0})
-	_check(is_equal_approx(_part(gl, "Drum").rotation.z, 1.0), "the drum takes the given angle")
+	var step: float = TAU / 6.0
+	_check(is_zero_approx(WeaponModel.drum_shot_turn(0.0)) and is_equal_approx(WeaponModel.drum_shot_turn(WeaponModel.DRUM_TURN_TIME), step), "a shot turns the drum exactly one chamber")
+	var peak: float = 0.0
+	for k: int in 23:
+		peak = maxf(peak, WeaponModel.drum_shot_turn(WeaponModel.DRUM_TURN_TIME * k / 22.0))
+	_check(peak > step * 1.02 and peak < step * 1.25, "the turn snaps a little past the chamber and settles (peak %.0f%%)" % (100.0 * peak / step))
+	var base: float = 0.0
+	var since: float = 10.0
+	for n: int in 4:  # four shots, 2 s apart (the launcher fires every 2 s)
+		base += WeaponModel.drum_shot_turn(since)
+		since = 2.0
+	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(since) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: four chambers on (ViewModel's running angle)")
+	var drum: Node3D = _part(gl, "Drum")
+	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
+	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
+	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0, "drum": 0.0})
+	_check(drum.position.x < -0.08 and is_equal_approx(drum.rotation.z, PI * 0.5), "reloading: the drum swings out on its hinge (x %.3f)" % drum.position.x)
+	var rnd: Node3D = _part(gl, "Round")
+	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.07, "a grenade comes in behind the swung-out drum")
+	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
+	var mouth: Vector3 = drum.position + Vector3(0.0, WeaponModel.CHAMBER_R, 0.0)
+	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the top chamber")
+	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), step) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
 	gl.free()
+	# Aiming: the sight line lies on the camera axis (the screen's middle), in front of the eye.
+	for id: String in ["ar", "shotgun", "sniper", "gl"]:
+		var m: Node3D = WeaponModel.build(id)
+		var at: Vector3 = WeaponModel.ads_position(m, Vector3(9, 9, 9))
+		var rear: Vector3 = at + (m.get_node(^"SightRear") as Node3D).position
+		var front: Vector3 = at + (m.get_node(^"SightFront") as Node3D).position
+		_check(Vector2(rear.x, rear.y).length() < 0.001 and Vector2(front.x, front.y).length() < 0.001 and rear.z < -0.03 and front.z < rear.z, "%s: aimed, rear and front sights sit on the screen's middle (rear %s, front %s)" % [id, rear, front])
+		_check(WeaponModel.has_scope(m) == (id == "sniper"), "%s: %s" % [id, "has a scope" if id == "sniper" else "iron sights"])
+		m.free()
+	var bat_m: Node3D = WeaponModel.build("bat")
+	_check(WeaponModel.ads_position(bat_m, Vector3(1, 2, 3)) == Vector3(1, 2, 3), "the bat has no sights: it keeps the shared aim position")
+	bat_m.free()
+	var want: float = rad_to_deg(2.0 * atan((WeaponModel.SCOPE_LENS_R / WeaponModel.SCOPE_RELIEF) / 2.5))
+	_check(is_equal_approx(WeaponModel.scope_fov(2.5), want) and WeaponModel.scope_fov(2.5) < WeaponModel.scope_fov(1.0), "the scope camera magnifies by the zoom (%.1f deg at 2.5)" % want)
 	# The bat twirls on Reload and ends where it started.
 	var bat: Node3D = WeaponModel.build("bat")
 	var tw: Array = WeaponModel.pose(bat, "bat", {"flourish": 0.5})

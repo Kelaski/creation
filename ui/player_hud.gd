@@ -19,6 +19,9 @@ var _peak: float = 0.0
 
 @onready var _speed: Label = %Speed
 @onready var _peak_label: Label = %Peak
+## ads_t past which the sights replace the crosshair.
+const ADS_HIDES_CROSSHAIR: float = 0.5
+
 @onready var crosshair: Crosshair = %Crosshair
 @onready var hit_marker: HitMarker = %HitMarker
 @onready var health_ammo: HealthAmmo = %HealthAmmo
@@ -77,3 +80,6 @@ func _process(_delta: float) -> void:
 	_speed.modulate = fast_color if speed >= fast_speed else normal_color
 	_peak_label.text = "top %.1f" % _peak
 	crosshair.set_spread(_player.weapon.spread_deg())
+	# Aiming down a gun's sights (or scope) replaces the crosshair; the bat has none.
+	var w: PlayerWeapon = _player.weapon
+	crosshair.visible = not (w.ads_t > ADS_HIDES_CROSSHAIR and w.weapon_id != "bat" and w.reloading <= 0.0)
