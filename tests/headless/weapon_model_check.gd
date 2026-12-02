@@ -73,32 +73,79 @@ func test_grenade() -> void:
 	none.free()
 
 
+func _part(m: Node3D, name: String) -> Node3D:
+	return m.get_node(NodePath(name)) as Node3D
+
+
+func _moved(p: Node3D) -> float:
+	return p.position.distance_to(p.get_meta(&"rest") as Vector3) + (p.rotation - (p.get_meta(&"rest_rot") as Vector3)).length()
+
+
 func test_poses() -> void:
+	# The pump racks between shots and is home before the next shot can go.
 	var sg: Node3D = WeaponModel.build("shotgun")
-	var pump := sg.get_node(^"Pump") as Node3D
-	var rest: Vector3 = pump.position
-	WeaponModel.pose(sg, "shotgun", 0.0, -1.0, 0.0)
-	_check(pump.position.is_equal_approx(rest), "pump at rest right at the shot")
-	WeaponModel.pose(sg, "shotgun", WeaponModel.PUMP_DELAY + WeaponModel.PUMP_TIME * 0.5, -1.0, 0.0)
-	_check(pump.position.z > rest.z + 0.03, "pump racked back mid-cycle (%.3f)" % (pump.position.z - rest.z))
-	WeaponModel.pose(sg, "shotgun", 5.0, -1.0, 0.0)
-	_check(pump.position.is_equal_approx(rest), "pump forward again after the cycle")
+	var pump: Node3D = _part(sg, "Pump")
+	WeaponModel.pose(sg, "shotgun", {"cycle": 0.0})
+	_check(_moved(pump) < 0.001, "pump at rest right at the shot")
+	WeaponModel.pose(sg, "shotgun", {"cycle": 0.52})
+	_check(pump.position.z > (pump.get_meta(&"rest") as Vector3).z + 0.06, "pump racked back halfway to the next shot")
+	WeaponModel.pose(sg, "shotgun", {"cycle": 0.95})
+	_check(_moved(pump) < 0.001, "pump home before the next shot can go")
+	var shell: Node3D = _part(sg, "Shell")
+	_check(not shell.visible, "the loading shell is hidden at rest")
+	WeaponModel.pose(sg, "shotgun", {"reload": 0.25, "hold": 1.0})
+	_check(shell.visible, "a shell shows while it goes into the loading port")
+	var held: Array = WeaponModel.pose(sg, "shotgun", {"reload": 0.9, "hold": 1.0})
+	_check(not shell.visible and (held[1] as Vector3).length() > 0.3, "between shells the shell is gone and the gun stays tilted")
 	sg.free()
+	# The sniper's bolt lifts and cycles between shots; its reload works the bolt round a new round.
 	var sn: Node3D = WeaponModel.build("sniper")
-	var bolt := sn.get_node(^"Bolt") as Node3D
-	var brest: Vector3 = bolt.position
-	WeaponModel.pose(sn, "sniper", WeaponModel.BOLT_DELAY + WeaponModel.BOLT_TIME * 0.5, -1.0, 0.0)
-	_check(bolt.position.z > brest.z + 0.03, "bolt cycles back after a shot")
+	var bolt: Node3D = _part(sn, "Bolt")
+	WeaponModel.pose(sn, "sniper", {"cycle": 0.44})
+	_check(bolt.position.z > (bolt.get_meta(&"rest") as Vector3).z + 0.05 and bolt.rotation.z > 0.8, "bolt lifted and back mid-cycle")
+	WeaponModel.pose(sn, "sniper", {"cycle": 0.9})
+	_check(_moved(bolt) < 0.001, "bolt home before the next shot")
+	WeaponModel.pose(sn, "sniper", {"reload": 0.5})
+	_check(_part(sn, "Round").visible and _moved(bolt) > 0.05, "sniper reload: bolt open, a round going in")
 	sn.free()
+	# The rifle: magazine out and in; the charging handle only on an empty reload.
 	var ar: Node3D = WeaponModel.build("ar")
-	var mag := ar.get_node(^"Mag") as Node3D
-	var mrest: Vector3 = mag.position
-	WeaponModel.pose(ar, "ar", 5.0, 0.5, 0.0)
-	_check(mag.position.y < mrest.y - 0.1, "magazine out mid-reload")
-	WeaponModel.pose(ar, "ar", 5.0, -1.0, 0.0)
-	_check(mag.position.is_equal_approx(mrest), "magazine back in when not reloading")
+	var mag: Node3D = _part(ar, "Mag")
+	var charge: Node3D = _part(ar, "Charge")
+	WeaponModel.pose(ar, "ar", {"reload": 0.25, "empty": true})
+	_check(mag.position.y < (mag.get_meta(&"rest") as Vector3).y - 0.1, "magazine coming out")
+	WeaponModel.pose(ar, "ar", {"reload": 0.37, "empty": true})
+	_check(not mag.visible, "the old magazine is gone before the new one comes")
+	WeaponModel.pose(ar, "ar", {"reload": 0.8, "empty": true})
+	_check(charge.position.z > (charge.get_meta(&"rest") as Vector3).z + 0.05, "empty reload racks the charging handle")
+	WeaponModel.pose(ar, "ar", {"reload": 0.8, "empty": false})
+	_check(_moved(charge) < 0.001, "a reload with a round chambered does not rack it")
+	WeaponModel.pose(ar, "ar", {"reload": -1.0})
+	_check(_moved(mag) < 0.001 and mag.visible, "magazine home when not reloading")
 	ar.free()
+	# Every gun that reloads moves as a whole mid-reload and is back at rest at its ends.
+	for id: String in ["ar", "sniper"]:
+		var m: Node3D = WeaponModel.build(id)
+		var mid: Array = WeaponModel.pose(m, id, {"reload": 0.4, "empty": true})
+		var end: Array = WeaponModel.pose(m, id, {"reload": 1.0, "empty": true})
+		var start: Array = WeaponModel.pose(m, id, {"reload": 0.0, "empty": true})
+		_check((mid[1] as Vector3).length() > 0.3 and (mid[0] as Vector3).length() > 0.02, "%s: the reload tilts and lifts the gun" % id)
+		_check((end[0] as Vector3).length() < 0.001 and (end[1] as Vector3).length() < 0.001 and (start[1] as Vector3).length() < 0.001, "%s: the reload starts and ends at rest" % id)
+		m.free()
+	# The launcher: a grenade into the drum each round; the drum spins a turn and a chamber per shot.
 	var gl: Node3D = WeaponModel.build("gl")
-	WeaponModel.pose(gl, "gl", 5.0, -1.0, TAU / 6.0)
-	_check(is_equal_approx((gl.get_node(^"Drum") as Node3D).rotation.z, TAU / 6.0), "the drum turns to the given angle")
+	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0})
+	_check(_part(gl, "Round").visible, "a grenade shows while it goes into the drum")
+	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), TAU / 6.0) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
+	_check(is_equal_approx(WeaponModel.drum_shot_turn(WeaponModel.DRUM_SPIN_TIME), TAU + TAU / 6.0) and WeaponModel.drum_shot_turn(0.1) > 1.0, "a shot spins the drum a full turn and a chamber, fast at first")
+	WeaponModel.pose(gl, "gl", {"drum": 1.0})
+	_check(is_equal_approx(_part(gl, "Drum").rotation.z, 1.0), "the drum takes the given angle")
 	gl.free()
+	# The bat twirls on Reload and ends where it started.
+	var bat: Node3D = WeaponModel.build("bat")
+	var tw: Array = WeaponModel.pose(bat, "bat", {"flourish": 0.5})
+	var done: Array = WeaponModel.pose(bat, "bat", {"flourish": 1.0})
+	var r: Vector3 = done[1] as Vector3
+	_check((tw[1] as Vector3).length() > 1.0, "the bat twirls on Reload")
+	_check((done[0] as Vector3).length() < 0.001 and (is_equal_approx(fposmod(r.z, TAU), 0.0) or is_equal_approx(fposmod(r.z, TAU), TAU)), "the twirl ends a whole turn round, where it started")
+	bat.free()

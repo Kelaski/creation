@@ -4,17 +4,100 @@ extends RefCounted
 ## weapons.py). The same model is the first-person view model and the gun other players hold. A
 ## node called "Muzzle" marks the barrel tip (shots and the muzzle flash come from there). Guns
 ## point along -z, their origin at the grip. Moving parts are their own nodes: "Pump" (shotgun),
-## "Mag" (rifle), "Bolt" (sniper), "Drum" (launcher); `pose` moves them. Purely visual.
+## "Mag" and "Charge" (rifle), "Bolt" (sniper), "Drum" (launcher); "Shell" and "Round" only show
+## while a reload loads them. Purely visual.
+##
+## The animations are keyframed tracks (`pose`): the whole gun's offset (returned for ViewModel to
+## add) and each part's offset from where it rests, eased between keys. Reloads run on the reload's
+## progress: the rifle swaps its magazine and racks the charging handle only when it was empty (as
+## Call of Duty: a round still chambered needs no rack), the sniper works its bolt round a fresh
+## round, the shotgun and launcher stay tilted while they load round by round (as THE FINALS'
+## launcher, grenade by grenade into the drum). The pump and the bolt cycle on the time between
+## shots, so they are home exactly when the next shot can go. The bat never reloads: Reload twirls it.
 
 const PATH: String = "res://assets/models/weapons/%s.glb"
-const PUMP_DELAY: float = 0.12  ## s after the shot before the pump racks
-const PUMP_TIME: float = 0.35
-const PUMP_TRAVEL: float = 0.08  ## m back
-const BOLT_DELAY: float = 0.2
-const BOLT_TIME: float = 0.5
-const BOLT_TRAVEL: float = 0.07
-const MAG_DROP: float = 0.3  ## m down while out
-const MAG_OUT: float = 0.3  ## share of the reload spent pulling it out (and putting it back)
+## Parts that only show while a reload uses them.
+const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round"]
+const DRUM_STEP: float = TAU / 6.0
+const DRUM_SPIN_TIME: float = 0.6  ## s: the launcher's drum spins one turn and a chamber per shot
+const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
+
+## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
+## after the last. "gun" moves the whole model.
+const RELOAD: Dictionary = {
+	"ar": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)],
+			[0.56, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)], [0.6, Vector3(-0.06, 0.065, 0.0), Vector3(10, 6, -38)],
+			[0.66, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -32)], [0.72, Vector3(-0.04, 0.03, 0.03), Vector3(2, -10, 14)],
+			[0.8, Vector3(-0.04, 0.03, 0.06), Vector3(0, -10, 16)], [0.84, Vector3(-0.04, 0.03, 0.02), Vector3(3, -8, 12)],
+			[1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Mag": [[0.14, Vector3.ZERO, Vector3.ZERO], [0.32, Vector3(0.0, -0.34, 0.14), Vector3(35, 0, 0)],
+			[0.42, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.56, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
+			[0.6, Vector3.ZERO, Vector3.ZERO]],
+		"Charge": [[0.74, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
+			[0.83, Vector3.ZERO, Vector3.ZERO]],
+		"hide": {&"Mag": [0.32, 0.42]},
+	},
+	"ar_tac": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)],
+			[0.66, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)], [0.7, Vector3(-0.06, 0.065, 0.0), Vector3(10, 6, -38)],
+			[0.76, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -32)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Mag": [[0.16, Vector3.ZERO, Vector3.ZERO], [0.36, Vector3(0.0, -0.34, 0.14), Vector3(35, 0, 0)],
+			[0.48, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.66, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
+			[0.7, Vector3.ZERO, Vector3.ZERO]],
+		"hide": {&"Mag": [0.36, 0.48]},
+	},
+	"sniper": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 26)],
+			[0.7, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 26)], [0.74, Vector3(-0.05, 0.05, 0.0), Vector3(8, 8, 28)],
+			[0.8, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 24)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Bolt": [[0.12, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(0, 0, 65)],
+			[0.3, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)],
+			[0.68, Vector3.ZERO, Vector3(0, 0, 65)], [0.74, Vector3.ZERO, Vector3.ZERO]],
+		"Round": [[0.3, Vector3(-0.09, 0.09, 0.06), Vector3(0, 0, -40)], [0.46, Vector3(-0.02, 0.03, 0.03), Vector3(0, 0, -10)],
+			[0.58, Vector3(0.0, 0.0, 0.0), Vector3.ZERO], [0.68, Vector3(0.0, 0.0, -0.06), Vector3.ZERO]],
+		"show": {&"Round": [0.3, 0.68]},
+	},
+}
+## Per round of a round-by-round reload (shotgun shells, launcher grenades).
+const ROUND: Dictionary = {
+	"shotgun": {
+		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(0.0, 0.012, 0.0), Vector3(5, 0, -3)], [0.65, Vector3.ZERO, Vector3.ZERO]],
+		"Shell": [[0.0, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.3, Vector3(0.0, 0.0, 0.02), Vector3.ZERO],
+			[0.48, Vector3(0.0, 0.055, -0.07), Vector3.ZERO]],
+		"show": {&"Shell": [0.0, 0.5]},
+	},
+	"gl": {
+		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
+		"Round": [[0.0, Vector3(-0.2, -0.1, -0.04), Vector3(0, -90, -30)], [0.25, Vector3(-0.12, -0.03, -0.07), Vector3(0, -90, 0)],
+			[0.42, Vector3(-0.05, -0.01, -0.07), Vector3(0, -90, 0)]],
+		"show": {&"Round": [0.0, 0.44]},
+	},
+}
+## Held while a round-by-round reload goes on (blended in and out by ViewModel).
+const HOLD: Dictionary = {
+	"shotgun": [Vector3(-0.05, 0.05, 0.02), Vector3(4, 8, -40)],
+	"gl": [Vector3(-0.08, 0.06, 0.02), Vector3(4, 25, -10)],
+}
+## Between shots, on the share of the time until the next shot can go.
+const CYCLE: Dictionary = {
+	"shotgun": {
+		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.5, Vector3(0.0, -0.01, 0.02), Vector3(-3, 0, -8)], [0.78, Vector3.ZERO, Vector3.ZERO]],
+		"Pump": [[0.32, Vector3.ZERO, Vector3.ZERO], [0.52, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.76, Vector3.ZERO, Vector3.ZERO]],
+	},
+	"sniper": {
+		"gun": [[0.25, Vector3.ZERO, Vector3.ZERO], [0.42, Vector3(-0.01, 0.0, 0.01), Vector3(-2, 4, 10)], [0.66, Vector3.ZERO, Vector3.ZERO]],
+		"Bolt": [[0.26, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.ZERO, Vector3(0, 0, 65)],
+			[0.44, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.54, Vector3.ZERO, Vector3(0, 0, 65)],
+			[0.62, Vector3.ZERO, Vector3.ZERO]],
+	},
+}
+const FLOURISH: Dictionary = {
+	"bat": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.08, 0.1, 0.05), Vector3(35, 20, -30)],
+			[0.75, Vector3(-0.08, 0.1, 0.05), Vector3(35, 20, -390)], [1.0, Vector3.ZERO, Vector3(0, 0, -360)]],
+	},
+}
 
 static var _scenes: Dictionary = {}
 
@@ -38,49 +121,96 @@ static func build(id: String) -> Node3D:
 	for part: Node in root.get_children():
 		if part is Node3D:
 			part.set_meta(&"rest", (part as Node3D).position)
+			part.set_meta(&"rest_rot", (part as Node3D).rotation)
+			if StringName(part.name) in RELOAD_ONLY:
+				(part as Node3D).visible = false
 	return root
 
 
-## Puts the moving parts where they are `since_fire` seconds after the last shot, `reload_frac`
-## (0..1) into a reload (-1: not reloading), with the drum turned to `drum_angle` radians.
-static func pose(model: Node3D, id: String, since_fire: float, reload_frac: float, drum_angle: float) -> void:
-	match id:
-		"shotgun":
-			_slide(model, ^"Pump", Vector3(0.0, 0.0, PUMP_TRAVEL * _rack(since_fire, PUMP_DELAY, PUMP_TIME)))
-		"sniper":
-			_slide(model, ^"Bolt", Vector3(0.0, 0.0, BOLT_TRAVEL * _rack(since_fire, BOLT_DELAY, BOLT_TIME)))
-		"ar":
-			_slide(model, ^"Mag", Vector3(0.0, -MAG_DROP * _mag_out(reload_frac), 0.0))
-		"gl":
-			var drum := model.get_node_or_null(^"Drum") as Node3D
-			if drum != null:
-				drum.rotation.z = drum_angle
+## Poses the moving parts and returns the whole gun's offset [position, rotation (radians)] for
+## ViewModel to add. `s`: "cycle" (time since the last shot over the time between shots; 1 or more:
+## done), "reload" (progress through the reload, or through the round being loaded on the shotgun
+## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
+## how far into a round-by-round reload's held tilt), "drum" (the launcher drum's angle, radians),
+## "flourish" (the bat twirl's progress; -1: none).
+static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
+	var pos: Vector3 = Vector3.ZERO
+	var rot: Vector3 = Vector3.ZERO
+	var tracks: Dictionary = {}
+	var t: float = -1.0
+	var reload: float = float(s.get("reload", -1.0))
+	var flourish: float = float(s.get("flourish", -1.0))
+	if reload >= 0.0 and ROUND.has(id):
+		tracks = ROUND[id]
+		t = reload
+	elif reload >= 0.0 and RELOAD.has(id):
+		tracks = RELOAD[id + ("" if bool(s.get("empty", true)) or not RELOAD.has(id + "_tac") else "_tac")]
+		t = reload
+	elif flourish >= 0.0 and FLOURISH.has(id):
+		tracks = FLOURISH[id]
+		t = flourish
+	elif CYCLE.has(id):
+		tracks = CYCLE[id]
+		t = float(s.get("cycle", 1.0))
+	if HOLD.has(id):
+		var w: float = clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
+		pos += (HOLD[id][0] as Vector3) * w
+		rot += (HOLD[id][1] as Vector3) * w
+	for part: Node in model.get_children():
+		var p := part as Node3D
+		if p == null or not p.has_meta(&"rest"):
+			continue
+		var name: StringName = StringName(p.name)
+		var off: Array = _sample(tracks.get(String(name), []) as Array, t)
+		p.position = (p.get_meta(&"rest") as Vector3) + (off[0] as Vector3)
+		p.rotation = (p.get_meta(&"rest_rot") as Vector3) + (off[1] as Vector3) * (PI / 180.0)
+		var vis: bool = not name in RELOAD_ONLY
+		var show: Dictionary = tracks.get("show", {}) as Dictionary
+		var hide: Dictionary = tracks.get("hide", {}) as Dictionary
+		if show.has(name):
+			vis = t >= float(show[name][0]) and t < float(show[name][1])
+		if hide.has(name) and t >= float(hide[name][0]) and t < float(hide[name][1]):
+			vis = false
+		p.visible = vis
+	if id == "gl":
+		var drum := model.get_node_or_null(^"Drum") as Node3D
+		if drum != null:
+			drum.rotation.z = float(s.get("drum", 0.0))
+	var g: Array = _sample(tracks.get("gun", []) as Array, t)
+	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0)]
 
 
-static func _slide(model: Node3D, part_path: NodePath, offset: Vector3) -> void:
-	var p := model.get_node_or_null(part_path) as Node3D
-	if p != null:
-		p.position = (p.get_meta(&"rest", p.position) as Vector3) + offset
+## How far the launcher's drum has turned for the round being loaded (`frac` into it): one chamber,
+## clicked round once the grenade is in.
+static func drum_load_turn(frac: float) -> float:
+	return DRUM_STEP * smoothstep(0.55, 0.72, frac) if frac >= 0.0 else 0.0
 
 
-## 0 at rest, up to 1 and back over `dur` seconds starting `delay` after the shot.
-static func _rack(t: float, delay: float, dur: float) -> float:
-	var x: float = (t - delay) / dur
-	if x <= 0.0 or x >= 1.0:
-		return 0.0
-	return sin(PI * x)
+## The drum's turn `since` seconds into a shot's spin: one full turn and a chamber, fast then easing.
+static func drum_shot_turn(since: float) -> float:
+	var x: float = clampf(since / DRUM_SPIN_TIME, 0.0, 1.0)
+	return (TAU + DRUM_STEP) * (1.0 - pow(1.0 - x, 3.0))
 
 
-## How far out the magazine is `r` into a reload: out over the first MAG_OUT, held, back in over
-## the last MAG_OUT.
-static func _mag_out(r: float) -> float:
-	if r < 0.0:
-		return 0.0
-	if r < MAG_OUT:
-		return smoothstep(0.0, MAG_OUT, r)
-	if r > 1.0 - MAG_OUT:
-		return 1.0 - smoothstep(1.0 - MAG_OUT, 1.0, r)
-	return 1.0
+## [position, rotation degrees] of a track at `t`, eased between keys and held at the first and last
+## keys (every track starts and ends at rest, or on a reload-only part that is hidden there). No
+## track, or t < 0: rest.
+static func _sample(keys: Array, t: float) -> Array:
+	if keys.is_empty() or t < 0.0:
+		return [Vector3.ZERO, Vector3.ZERO]
+	var first: Array = keys[0]
+	var last: Array = keys[keys.size() - 1]
+	if t <= float(first[0]):
+		return [first[1], first[2]]
+	if t >= float(last[0]):
+		return [last[1], last[2]]
+	for i: int in range(1, keys.size()):
+		var b: Array = keys[i]
+		if t <= float(b[0]):
+			var a: Array = keys[i - 1]
+			var x: float = smoothstep(float(a[0]), float(b[0]), t)
+			return [(a[1] as Vector3).lerp(b[1] as Vector3, x), (a[2] as Vector3).lerp(b[2] as Vector3, x)]
+	return [Vector3.ZERO, Vector3.ZERO]
 
 
 static func _scene(id: String) -> PackedScene:

@@ -32,7 +32,7 @@ static var running: bool = false
 var _screen: Control
 var _match: NetTestMap
 var _pause: PauseMenu
-var _settings: SettingsScreen
+var _settings_ui: SettingsScreen
 
 
 func _ready() -> void:
@@ -80,10 +80,10 @@ func show_main_menu(message: String = "") -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"ui_cancel"):
 		return
-	if _pause != null and _settings == null:
+	if _pause != null and _settings_ui == null:
 		close_pause()
 		get_viewport().set_input_as_handled()
-	elif _pause == null and _settings == null and _screen == null and _match != null:
+	elif _pause == null and _settings_ui == null and _screen == null and _match != null:
 		open_pause()
 		get_viewport().set_input_as_handled()
 
@@ -93,7 +93,7 @@ func pause_menu() -> PauseMenu:
 
 
 func settings_screen() -> SettingsScreen:
-	return _settings
+	return _settings_ui
 
 
 ## The pause menu over the running match. The match goes on; the local player stops.
@@ -120,27 +120,27 @@ func close_pause() -> void:
 
 
 func open_settings() -> void:
-	if _settings != null:
+	if _settings_ui != null:
 		return
-	_settings = SETTINGS_SCENE.instantiate() as SettingsScreen
-	_ui.add_child(_settings)
-	_settings.back_pressed.connect(close_settings)
+	_settings_ui = SETTINGS_SCENE.instantiate() as SettingsScreen
+	_ui.add_child(_settings_ui)
+	_settings_ui.back_pressed.connect(close_settings)
 	_update_menu_state()
 
 
 func close_settings() -> void:
-	if _settings == null:
+	if _settings_ui == null:
 		return
-	_settings.queue_free()
-	_ui.remove_child(_settings)
-	_settings = null
+	_settings_ui.queue_free()
+	_ui.remove_child(_settings_ui)
+	_settings_ui = null
 	_update_menu_state()
 
 
 ## The player stops while a menu is over the match; the mouse is free while any menu or screen is
 ## up and captured over a bare match.
 func _update_menu_state() -> void:
-	var menu: bool = _pause != null or _settings != null
+	var menu: bool = _pause != null or _settings_ui != null
 	PlayerInput.menu_open = menu and _match != null
 	if menu or _screen != null:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

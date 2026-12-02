@@ -2,8 +2,10 @@ class_name ViewModel
 extends Node3D
 ## Your own gun in first person (WeaponModel), under Head so it follows the view. Shown
 ## only for the local, living player. Aiming (PlayerWeapon.ads_t) slides it to the centre and zooms
-## the camera by the weapon's `zoom`; a shot kicks it back, a bat swing sweeps it across, a reload
-## dips it; its moving parts (pump, bolt, magazine, drum) work. Purely visual: it reads rewound state and changes none.
+## the camera by the weapon's `zoom`; a shot kicks it back, a bat swing sweeps it across. Reloads,
+## the pump and bolt between shots, the launcher drum's spin and the bat twirl are WeaponModel's
+## keyframed tracks, fed here from the weapon's state. Purely visual: it reads rewound state and
+## changes none.
 
 @export var hip_position: Vector3 = Vector3(0.22, -0.2, -0.4)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
@@ -12,7 +14,8 @@ extends Node3D
 ## Radians the muzzle flips up per point of `kick`.
 @export var kick_pitch: float = 0.35
 @export var kick_recover: float = 10.0
-@export var reload_dip: float = 0.15
+## How fast a round-by-round reload's held tilt blends in and out (per second).
+@export var hold_speed: float = 4.0
 @export var swing_deg: float = 70.0
 ## Camera field of view (degrees, vertical), as TagRush's default.
 @export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
@@ -28,11 +31,13 @@ var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
-var _since_fire: float = 10.0  ## seconds since your last shot (the pump and bolt cycle)
-var _drum_target: float = 0.0  ## launcher drum: one chamber (60 degrees) further per shot
-var _drum_angle: float = 0.0
-## How fast the launcher's drum turns to the next chamber (radians per second).
-const DRUM_SPEED: float = 9.0
+var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
+var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
+var _reloading: bool = false
+var _empty: bool = true  ## the reload started with the gun empty (the rifle racks its handle)
+var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-round reload wraps)
+var _hold: float = 0.0  ## round-by-round reloads' held tilt, 0..1
+var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
 
 
 func setup(player: Player, local: bool) -> void:
@@ -57,8 +62,8 @@ func muzzle() -> Node3D:
 ## PlayerEvents.fired on your own player.
 func on_fired() -> void:
 	_kick = 1.0
+	_drum_base += WeaponModel.drum_shot_turn(_since_fire)  # keep where the last spin got to
 	_since_fire = 0.0
-	_drum_target += TAU / 6.0
 
 
 func _process(delta: float) -> void:
@@ -74,20 +79,46 @@ func _process(delta: float) -> void:
 	var pos: Vector3 = hip_position.lerp(ads_position, ads)
 	pos.z += _kick * kick * kick_back * lerpf(1.0, 0.5, ads)
 	var rot: Vector3 = Vector3(_kick * kick * kick_pitch, 0.0, 0.0)
-	if _weapon.reloading > 0.0:
-		pos.y -= reload_dip
-		rot.x -= 0.4
 	if _built == "bat":
 		rot.y = -deg_to_rad(swing_deg) * _weapon.swing_t
 		rot.x -= 0.5 * _weapon.swing_t
-	position = pos
-	rotation = rot
-	_since_fire += delta
-	_drum_angle = move_toward(_drum_angle, _drum_target, DRUM_SPEED * delta)
-	var rt: float = _weapon.reload_time() if _weapon.reloading > 0.0 else 0.0
-	var reload_frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
-	WeaponModel.pose(_model, _built, _since_fire, reload_frac, _drum_angle)
+	var off: Array = _animate(delta)
+	position = pos + (off[0] as Vector3)
+	rotation = rot + (off[1] as Vector3)
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
+
+
+## Runs the weapon's animations one frame on: returns the gun's offset [position, rotation].
+func _animate(delta: float) -> Array:
+	_since_fire += delta
+	var reloading: bool = _weapon.reloading > 0.0
+	if reloading and not _reloading:
+		_empty = _weapon.ammo == 0
+	var rt: float = _weapon.reload_time() if reloading else 0.0
+	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
+	# A launcher round that went in (its reload wrapped to the next round, or ended) leaves its
+	# chamber turn behind.
+	if _built == "gl" and _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5):
+		_drum_base += WeaponModel.DRUM_STEP
+	_reloading = reloading
+	_last_frac = frac
+	_hold = move_toward(_hold, 1.0 if reloading else 0.0, hold_speed * delta)
+	# The bat never reloads: Reload twirls it (this script only shows; nothing is sent).
+	if _built == "bat" and _flourish < 0.0 and _player.life.alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED 			and not PlayerInput.menu_open and Input.is_action_just_pressed(&"reload"):
+		_flourish = 0.0
+	if _flourish >= 0.0:
+		_flourish += delta / WeaponModel.FLOURISH_TIME
+		if _flourish >= 1.0 or _built != "bat":
+			_flourish = -1.0
+	var interval: float = _weapon.shot_interval() if _weapon.stats() != null else 1.0
+	return WeaponModel.pose(_model, _built, {
+		"cycle": _since_fire / maxf(interval, 0.01),
+		"reload": frac,
+		"empty": _empty,
+		"hold": _hold,
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_since_fire) + WeaponModel.drum_load_turn(frac),
+		"flourish": _flourish,
+	})
 
 
 ## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
