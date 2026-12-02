@@ -135,7 +135,8 @@ for k in range(1, 8):
             side = r.choice((8.3, 9.9))
             bx, _yy, bz = side + r.uniform(-0.08, 0.08), r.uniform(-0.1, 0.1), zc + r.uniform(-0.3, 0.3)
             _lay_book(bx, bz, r.choice(("book_r", "book_b", "book_g", "book_y", "book_br")), yaw=r.uniform(0, 180), roll=r.uniform(-40, 40))
-box("CaseTop", 8.44, 9.76, 0.0, 0.55, AZ0 - 0.08, AZ0, "city_walnut", collide=False)
+# (No end board standing at the foot: the case lies on its back with its foot on the floor, and a
+# 55 cm board upright there read as a stray slab in front of the ramp.)
 for b in range(28):  # books heaped at the foot, below shin height
     p = (r.uniform(7.9, 10.3), 0.0, r.uniform(AZ0 - 1.3, AZ0 - 0.15))
     _h = r.uniform(0.02, 0.2)  # (kept: the random stream stays as it was)

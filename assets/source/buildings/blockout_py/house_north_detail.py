@@ -433,8 +433,8 @@ for k in range(8):  # torn shingles curling over the holes' edges
 rubble((7.3, 4.0, 27.3), 0.32, 891, n=6, h=0.24, bricks=0, mk="plaster_scar")
 rubble((8.85, 0.0, 29.0), 0.55, 892, n=8, h=0.28, bricks=3, mk="plaster_scar")
 r = rnd(893)
-for k in range(5):
-    obox("FallenBoard", (r.uniform(4.8, 5.6), 4.0 + 0.012 + 0.003 * (k % 3), r.uniform(28.0, 29.3)), (r.uniform(0.3, 0.6), 0.011, 0.06),
+for k in range(5):  # on the landing at the stairs' top (x 6.3-7.7): x 4.8-5.6 was over the stairwell, in the air
+    obox("FallenBoard", (r.uniform(6.75, 7.2), 4.0 + 0.012 + 0.003 * (k % 3), r.uniform(28.0, 29.2)), (r.uniform(0.25, 0.4), 0.011, 0.06),
          r.choice(("city_plaster_rust", "city_wood_dark", "city_wood")), yaw=r.uniform(0, 180))
 for k in range(7):
     obox("FallenBoard", (r.uniform(8.35, 9.5), 0.012 + 0.003 * (k % 3), r.uniform(27.3, 30.0)), (r.uniform(0.4, 0.9), 0.011, 0.06),

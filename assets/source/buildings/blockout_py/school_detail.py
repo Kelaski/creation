@@ -152,9 +152,10 @@ WS.box("FlagBracket", 2.12, 2.28, 4.5, 4.75, 0.0, 0.12, "steel_dk")
 WS.obox("Flag", 2.2, 5.15, 1.3, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
 # Side doors: frames, a step, a leaf flat against the wall; a security light over each.
 doorway(WW, *DOOR_W[:2], 2.4, T, mk="frame_green", step=0.6, state="broken")
-# One leaf of the double door (the working door's, 0.8 m, the school's green) leans on the wall
-# beside it, its top against the brick.
+# Both leaves of the double door (0.8 m each, the school's green) lean on the wall beside it, one
+# against the other, their tops on the brick (knobless seeds: no knob between them).
 deco_door(WW.P(6.55, 0.03, 0.36), 0.8, 2.395, "doorpaint_green", yaw=-90, pitch=-8, solid=True, damage=5)  # solid (Q1 solid_look)
+deco_door(WW.P(6.67, 0.03, 0.45), 0.8, 2.395, "doorpaint_green", yaw=-90, pitch=-8, solid=True, damage=7)
 WW.box("SecLight", 8.2, 8.6, 2.75, 3.0, 0.0, 0.16, "steel_dk")
 WW.box("SecLens", 8.24, 8.56, 2.77, 2.83, 0.16, 0.175, "sec_light")
 # Uplights on the sidewalk (top y 0.15) in front of the monument sign: school.tscn's SignUplightL
@@ -167,7 +168,9 @@ doorway(WN, *DOOR_YARD[:2], 2.4, T, mk="frame_green", step=0.6, state="working",
 doorway(GN, *DOOR_GYM_N[:2], 2.6, T, mk="frame_green", step=0.6, state="broken")
 GN.box("SecLight", 15.6, 16.0, 2.95, 3.2, 0.0, 0.16, "steel_dk")
 GN.box("SecLens", 15.64, 15.96, 2.97, 3.03, 0.16, 0.175, "bulb_dead")
-deco_door(None, 0.8, 2.595, "doorpaint_green", yaw=5, pitch=90, centre=GN.P(17.4, 0.057, 1.4), damage=2)  # a leaf of the double door, flat in the dirt
+# Both leaves of the double door, flat in the dirt side by side (one alone read too narrow for it).
+deco_door(None, 0.8, 2.595, "doorpaint_green", yaw=5, pitch=90, centre=GN.P(17.4, 0.057, 1.4), damage=2)
+deco_door(None, 0.8, 2.595, "doorpaint_green", yaw=-8, pitch=90, centre=GN.P(16.2, 0.057, 2.1), damage=6)
 
 # ---------------------------------------------------------------- windows
 # Boarded (recorded by boards_x / boards_z): some get window air conditioners (upper floors, out
