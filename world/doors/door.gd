@@ -38,8 +38,11 @@ func build(w: float, h: float, paint: String) -> void:
 	leaf.name = "Leaf"
 	leaf.scale = Vector3(width / LEAF_W, height / LEAF_H, 1.0)
 	_pivot.add_child(leaf)
-	if paint != "paintwood":
-		_repaint(leaf, load(PAINT_DIR + paint + ".tres") as Material)
+	# The slot's paint names the plank family (paintwood, _red, _green); a leaf wears the smooth
+	# door paint of the same tint (doorpaint*.tres: no plank seams across the door).
+	var door_paint: String = paint.replace("paintwood", "doorpaint")
+	if door_paint != "doorpaint" and ResourceLoader.exists(PAINT_DIR + door_paint + ".tres"):
+		_repaint(leaf, load(PAINT_DIR + door_paint + ".tres") as Material)
 	body = StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = L_DOOR
@@ -75,7 +78,7 @@ func _repaint(n: Node, m: Material) -> void:
 	if mi != null and mi.mesh != null:
 		for i: int in mi.mesh.get_surface_count():
 			var cur: Material = mi.mesh.surface_get_material(i)
-			if cur != null and cur.resource_path.get_file() == "paintwood.tres":
+			if cur != null and cur.resource_path.get_file() == "doorpaint.tres":
 				mi.set_surface_override_material(i, m)
 	for c: Node in n.get_children():
 		_repaint(c, m)

@@ -9,6 +9,10 @@ extends MoveTestBase
 ## (c) A player standing in the swing stops the leaf (never shoved); stepping away lets it finish.
 ## (d) Sprinting into a shut door slams it open; walking into one does not.
 ## (e) Rewinding door_frac / door_target (as netfox does) puts the leaves back.
+## (f) Every door has a full swing (DoorSystem.FULL_SWING) to at least one side, measured with the
+##     whole leaf, so none stops part open against stairs or furniture.
+## (g) No door can shut anyone in: at every door, for each side it can open to, a player standing in
+##     the shutting leaf's path makes it swing back open; the player is never moved, and walks away.
 
 const ARENA: PackedScene = preload("res://maps/arena_small_01.tscn")
 const WORKING_LEAVES: int = 16  ## 15 working doorways in the proud records, the library's double
@@ -36,6 +40,8 @@ func _ready() -> void:
 	await _player_blocks(d)
 	await _slam(d)
 	_rewind(d)
+	_full_swing()
+	await _no_trap()
 	_finish()
 
 
@@ -148,3 +154,52 @@ func _rewind(d: Door) -> void:
 	_doors.door_frac = f0
 	_doors.door_target = t0
 	_check(is_equal_approx((d.get_node(^"Hinge") as Node3D).rotation.y, rot0), "(e) rewinding door_frac puts it back")
+
+
+func _full_swing() -> void:
+	var short: PackedStringArray = []
+	for d: Door in _doors.doors:
+		if maxf(d.max_open[0], d.max_open[1]) < DoorSystem.FULL_SWING:
+			short.append("%d at %s (%.2f / %.2f)" % [d.index, d.global_position, d.max_open[0], d.max_open[1]])
+	_check(short.is_empty(), "(f) every door swings fully open to one side (short: %s)" % ", ".join(short))
+
+
+func _no_trap() -> void:
+	var bad: PackedStringArray = []
+	for d: Door in _doors.doors:
+		for k: int in 2:
+			var side: int = -1 if k == 0 else 1
+			var m: float = d.max_open[k]
+			if m < DoorSystem.FULL_SWING:
+				continue  # never opened to that side
+			_doors.door_target = _with(_doors.door_target, d.index, side)
+			_doors.door_frac = _with_f(_doors.door_frac, d.index, float(side) * m)
+			# In the path the leaf sweeps as it shuts, half a leaf out from the wall.
+			var spot: Vector3 = d.global_transform * Vector3(Door.HINGE_IN + d.width * 0.55, 0.05, float(side) * d.width * 0.45)
+			await _place(spot)
+			_doors._set_target(d.index, 0)
+			await _tick_all(40)
+			var moved: float = Vector2(_p.global_position.x - spot.x, _p.global_position.z - spot.z).length()
+			var reopened: bool = _doors.door_target[d.index] == side
+			# ...and walk out, away from the wall.
+			var out: Vector3 = d.global_basis.z * float(side)
+			var from: Vector3 = _p.global_position
+			await _tick_all(30, Vector2(0, -1), atan2(-out.x, -out.z))
+			var walked: float = Vector2(_p.global_position.x - from.x, _p.global_position.z - from.z).length()
+			if moved > 0.01 or not reopened or walked < 1.0:
+				bad.append("door %d side %d (moved %.3f, reopened %s, walked %.2f)" % [d.index, side, moved, reopened, walked])
+			_doors.door_target = _with(_doors.door_target, d.index, 0)
+			_doors.door_frac = _with_f(_doors.door_frac, d.index, 0.0)
+	_check(bad.is_empty(), "(g) no door shuts anyone in (%s)" % ("all %d doors" % _doors.doors.size() if bad.is_empty() else ", ".join(bad)))
+
+
+func _with(a: PackedInt32Array, i: int, v: int) -> PackedInt32Array:
+	var b: PackedInt32Array = a.duplicate()
+	b[i] = v
+	return b
+
+
+func _with_f(a: PackedFloat32Array, i: int, v: float) -> PackedFloat32Array:
+	var b: PackedFloat32Array = a.duplicate()
+	b[i] = v
+	return b

@@ -27,6 +27,7 @@ CITY = {
     "paintwood": ("paintwood", 1.0, (1.0, 0.97, 0.9)), "paintwood_green": ("paintwood", 1.0, (0.42, 0.62, 0.45)),
     "paintwood_red": ("paintwood", 1.0, (0.85, 0.36, 0.28)), "plywood": ("plywood", 0.8, (1, 1, 1)),
     "stone": ("concrete", 0.5, (0.98, 0.88, 0.70)),
+    "doorpaint": ("doorpaint", 1.0, (1.0, 0.97, 0.9)),  # a working door's leaf: smooth paint, no plank seams
     "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }
 COLORS.update({
@@ -908,15 +909,15 @@ def door():
     rose both sides, three chrome hinges, a scuffed kick plate, chipped paint and grime round the
     knob where hands go."""
     W, H, T = 1.0, 2.2, 0.0225
-    ob("Leaf", (W / 2, H / 2, 0), (W / 2, H / 2, T), "city_paintwood")
+    ob("Leaf", (W / 2, H / 2, 0), (W / 2, H / 2, T), "city_doorpaint")
     for s in (-1, 1):
         # Stiles and rails stand proud, panels sit back between them: four panels a face.
         for (x0, x1, y0, y1) in ((0.12, 0.46, 1.18, 2.02), (0.54, 0.88, 1.18, 2.02),
                                  (0.12, 0.46, 0.3, 1.0), (0.54, 0.88, 0.3, 1.0)):
-            ob("Panel", ((x0 + x1) / 2, (y0 + y1) / 2, s * (T + 0.004)), ((x1 - x0) / 2, (y1 - y0) / 2, 0.004), "city_paintwood")
+            ob("Panel", ((x0 + x1) / 2, (y0 + y1) / 2, s * (T + 0.004)), ((x1 - x0) / 2, (y1 - y0) / 2, 0.004), "city_doorpaint")
             # Beads over and under each panel, 3 mm clear of it (no shared faces).
-            ob("PanelBead", ((x0 + x1) / 2, y1 + 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_paintwood")
-            ob("PanelBead", ((x0 + x1) / 2, y0 - 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_paintwood")
+            ob("PanelBead", ((x0 + x1) / 2, y1 + 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_doorpaint")
+            ob("PanelBead", ((x0 + x1) / 2, y0 - 0.015, s * (T + 0.006)), ((x1 - x0) / 2, 0.012, 0.006), "city_doorpaint")
         ob("KickPlate", (W / 2, 0.11, s * (T + 0.003)), (W / 2 - 0.04, 0.09, 0.003), "chrome")
         ob("KickScuff", (0.32, 0.12, s * (T + 0.0065)), (0.09, 0.03, 0.0005), "rubber", roll=8)
         ob("KickScuff", (0.66, 0.07, s * (T + 0.0065)), (0.06, 0.02, 0.0005), "rubber", roll=-5)
@@ -925,7 +926,7 @@ def door():
         tube("KnobNeck", (0.9, 1.0, s * (T + 0.006)), (0.9, 1.0, s * (T + 0.05)), 0.012, "brass", 8)
         tube("Knob", (0.9, 1.0, s * (T + 0.044)), (0.9, 1.0, s * (T + 0.075)), 0.03, "brass", 12)
         ob("Keyhole", (0.9, 0.9, s * (T + 0.0035)), (0.006, 0.012, 0.0035), "black")
-        ob("Grime", (0.84, 1.16, s * (T + 0.0005)), (0.07, 0.07, 0.0005), "mould")
+        ob("Grime", (0.84, 1.16, s * (T + 0.0005)), (0.07, 0.07, 0.0005), "beige")
         # Chipped paint showing bare wood.
         r = rng(77 if s > 0 else 78)
         for k in range(5):

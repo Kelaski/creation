@@ -426,6 +426,29 @@ def paintwood(seed=127):
     return wear(rng, img, soot=0.14, stain=0.2)
 
 
+def doorpaint(seed=149):
+    """1 m tile (2026-12-01 doors): a painted door leaf -- one smooth coat in soft TF2 value patches,
+    long vertical brush strokes, no plank seams (paintwood's grooves read as lines across a whole
+    door), a few small chips down to grey wood with a lighter flake rim, faint grime. Cream: tint
+    it per door with albedo_color."""
+    rng = np.random.default_rng(seed)
+    paint = col((0.93, 0.91, 0.85))
+    pv = posterize(0.5 + 0.5 * fbm(rng, 3, 3), 5, 0.45) - 0.5
+    paint = paint * (1 + pv[..., None] * 0.08)
+    brush = fbm(rng, 24, 2, sy=1.0 / 30.0)  # strokes run down the door (Y)
+    paint = paint * (1 + brush[..., None] * 0.045)
+    gph = _grain(rng, 24, 0.8, 3, 2).T  # the wood under the paint, grain vertical too
+    bare = col((0.55, 0.50, 0.43)) * (1 - 0.22 * _rings(gph, 5)[..., None])
+    chipn = fbm(rng, 14, 3) + smooth(0.55, 0.85, fbm(rng, 2, 2)) * 0.2
+    chip = smooth(0.66, 0.69, chipn)
+    lip = smooth(0.61, 0.66, chipn) - chip
+    img = mix(paint, bare, chip)
+    img = img * (1 - lip[..., None] * 0.15)
+    img = mix(img, np.array((0.98, 0.97, 0.94))[None, None, :], (smooth(0.57, 0.61, chipn) - smooth(0.61, 0.64, chipn)) * 0.35)
+    img = blur(img, 0.7)
+    return wear(rng, img, soot=0.08, stain=0.12)
+
+
 def plywood(seed=139):
     """1 m tile: pale birch plywood sheet -- broad rotary-cut figure in soft blotches, faint
     patch plugs (football-shaped repairs), water tide marks, screw holes on a 0.5 m grid."""
@@ -1085,7 +1108,7 @@ def paint_all(names=None):
     os.makedirs(OUT, exist_ok=True)
     for name, fn in (("brick", brick), ("plaster", plaster), ("boards", boards), ("concrete", concrete),
                      ("grime", grime), ("cracks", cracks), ("oak", oak), ("walnut", walnut),
-                     ("paintwood", paintwood), ("plywood", plywood)) + V3_TEXTURES:
+                     ("paintwood", paintwood), ("plywood", plywood), ("doorpaint", doorpaint)) + V3_TEXTURES:
         if names and name not in names:
             continue
         img = fn()

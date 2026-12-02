@@ -10,18 +10,22 @@ extends Node
 ## state. A change marks the system mutated (NetworkRollback.mutate), so a replay from an earlier
 ## tick (a late input on the host, a correction on a joiner) swings the leaves again from there.
 ## All doors start closed.
-## A leaf swings SWING_TIME from shut to open and stops while a player is in its way, never
-## shoving anyone. It opens away from whoever opens it, unless a wall or furniture leaves that side
-## less than SIDE_MIN of the swing (max_open, measured once from the static world).
+## A leaf swings SWING_TIME from shut to open and never shoves anyone or pins them. Shutting onto a
+## player (within PLAYER_MARGIN) it swings back open; opening onto one it waits until they step
+## back. It opens away from whoever opens it, unless that side has no full swing (FULL_SWING of
+## max_open, measured once from the static world with the whole leaf: stairs, furniture, walls)
+## and the other side has more: then it always opens that other way.
 
 const GROUP: StringName = &"door_system"
 const SLOT_PREFIX: String = "DoorSlot"
 const L_PLAYER: int = 4  ## Motor.L_PLAYER
 const MASK_SWING: int = 1 | 2 | 16  ## Motor.L_FLOOR | L_WALL | L_SOLID: what a leaf can't swing through
 const MASK_REACH: int = 1 | 2 | 8 | 16  ## ...and L_DOOR: what an interact ray stops at
-const SWING_STEPS: int = 18  ## 5-degree steps when measuring max_open
-const SIDE_MIN: float = 0.5  ## a side opening less than this is used only when the other is worse
-const SHRINK: float = 0.05  ## swing tests use the leaf less this all round (jambs, floor)
+const SWING_STEPS: int = 90  ## 1-degree steps when measuring max_open
+const FULL_SWING: float = 0.95  ## a side opening less than this is used only when the other is worse
+const HINGE_CLEAR: float = 0.06  ## swing tests leave this off the leaf's hinge end (the jamb)
+const FLOOR_CLEAR: float = 0.03  ## ...and lift it this much off the sill (the floor it stands on)
+const PLAYER_MARGIN: float = 0.06  ## a player this close to a moving leaf's face is in its way
 
 @export var swing_time: float = 0.3
 @export var interact_reach: float = 2.0  ## from the eye, metres
@@ -93,14 +97,14 @@ func measure_swing() -> void:
 	for d: Door in doors:
 		var q := PhysicsShapeQueryParameters3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(maxf(0.1, d.width - SHRINK * 2.0), maxf(0.1, d.height - SHRINK * 2.0), Door.THICK * 0.6)
+		box.size = Vector3(maxf(0.1, d.width - HINGE_CLEAR), maxf(0.1, d.height - FLOOR_CLEAR * 2.0), Door.THICK)
 		q.shape = box
 		q.collision_mask = MASK_SWING
 		var m := PackedFloat32Array([1.0, 1.0])
 		for k: int in 2:
 			var side: float = -1.0 if k == 0 else 1.0
 			for step: int in range(1, SWING_STEPS + 1):
-				q.transform = d.box_transform_at(side * float(step) / SWING_STEPS)
+				q.transform = d.box_transform_at(side * float(step) / SWING_STEPS) * Transform3D(Basis.IDENTITY, Vector3(HINGE_CLEAR * 0.5, 0.0, 0.0))
 				if not space.intersect_shape(q, 1).is_empty():
 					m[k] = float(step - 1) / SWING_STEPS
 					break
@@ -119,14 +123,21 @@ func _rollback_tick(delta: float, _tick: int, _is_fresh: bool) -> void:
 			goal = float(t) * doors[i].max_open[0 if t < 0 else 1]
 		var nf: float = move_toward(f[i], goal, step)
 		if not is_equal_approx(nf, f[i]) and _player_in_way(doors[i], nf):
-			continue  # a player is in the way: the leaf waits
+			if t == 0 and not is_zero_approx(f[i]):
+				# Shutting onto someone: swing back open, so nobody is ever shut in a corner.
+				var back: PackedInt32Array = door_target.duplicate()
+				back[i] = 1 if f[i] > 0.0 else -1
+				door_target = back
+			continue  # opening onto someone: the leaf waits for them to step back
 		f[i] = nf
 	door_frac = f
 
 
 func _player_in_way(d: Door, frac: float) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = d.shape
+	var box := BoxShape3D.new()
+	box.size = d.shape.size + Vector3(PLAYER_MARGIN, 0.0, PLAYER_MARGIN * 2.0)
+	q.shape = box
 	q.transform = d.box_transform_at(frac)
 	q.collision_mask = L_PLAYER
 	return not get_viewport().world_3d.direct_space_state.intersect_shape(q, 1).is_empty()
@@ -180,13 +191,13 @@ func _set_target(i: int, v: int) -> void:
 	NetworkRollback.mutate(self)
 
 
-## The side door i opens onto, away from `from`, unless that side is blocked (SIDE_MIN).
+## The side door i opens onto, away from `from`, unless that side has no full swing and the other has more (FULL_SWING).
 func _away(i: int, from: Vector3) -> int:
 	var d: Door = doors[i]
 	var side: int = -d.side_of(from)
 	var here: float = d.max_open[0 if side < 0 else 1]
 	var there: float = d.max_open[1 if side < 0 else 0]
-	if here < SIDE_MIN and there > here:
+	if here < FULL_SWING and there > here:
 		side = -side
 	return side
 
