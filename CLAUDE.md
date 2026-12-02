@@ -3,8 +3,10 @@
 ## Project Context
 - **Engine:** Godot 4.7.2. Use modern 4.x APIs and Jolt Physics defaults.
 - **Genre:** 3D movement shooter.
+- **Networking:** netfox rollback (`addons/netfox`) plus GodotSteam. Anything render-only (sky, time of day, lights, decals) must stay out of rollback state.
 - **Art Style:** Cartoony and stylized, similar to Team Fortress 2.
 - **Gameplay Architecture:** Player abilities are divided into two distinct categories: "active" and "passive".
+- **Decisions:** the user's recorded design decisions are in `docs/decisions/*.md`. Read the relevant ones before asking a design question, and never re-ask a decided one.
 
 ## Code Style (GDScript)
 - Use strict static typing on all variables, parameters, arrays, and return types (`var speed: float = 5.0`).
@@ -15,17 +17,35 @@
 
 ## 3D Asset Pipeline (Blender MCP)
 - Model assets using the `blender-modeler` and `environment-artist` skills.
-- Maintain a stylized, low-noise topology matching the TF2 art style.
-- Append `-col` or `-convcol` to collision meshes in Blender before exporting.
+- Maintain a stylized, low-noise topology matching the TF2 art style. Use rich detail rather than plain boxes, and put real lights in fixtures that need them (in the `tod_interior` / `tod_street` / `tod_neon` groups).
+- Buildings and street props come from Python generators (`assets/source/buildings/blockout_py/`, `assets/source/street/street_py/`). Edit the generator and regenerate in Blender; never hand-edit the exported `.glb`.
+- Append `-col` or `-convcol` to collision meshes in Blender before exporting. The `*_post_import.gd` scripts map mesh-name prefixes to collision layers.
 - Export assets as `.glb` files into `res://assets/models/`.
 
 ## Godot AI (MCP) Workflow
 - Check the Godot editor output/debugger for GDScript parse errors after modifying any `.gd` file.
 - Always save modified `.tscn` and `.tres` resources via MCP after editing the SceneTree.
 - Never edit `project.godot` directly. Use MCP project setting tools or ask the user to change it.
+- Never kill Godot processes: the user's editor runs the same binary.
+
+## Testing
+- Headless checks: `tests/tools/run_headless.sh <name>` (checks live in `tests/headless/`). Editor suite: MCP `test_run`.
+- Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`). Never run net_check or lobby_net_check standalone, because that overwrites the user's `lobby_net_check.log`.
+- Sightlines: diff `tests/tools/sightline_probe` against the base commit at both `offset=0` and `offset=0.5`.
+- Run only the checks a change touches. Leave no background scripts running.
+
+## Map Fairness Rules
+- No new long sightline onto a spawn or zone, and no new perch.
+- Hide things with `lib.CREST` (pent or ridge tops); never raise a top, because that creates perches.
+- Holes in buildings must be real openings into a lit interior, never black voids (`openings` check).
+- `prop_audit` and `zfight` must stay at 0. The small arena has exactly 2 roof accesses (school and library).
+
+## Git
+- Work on a feature branch with conventional commit messages. The user picks how to merge each time.
+- Never push without the user's explicit word.
 
 ## GodotPrompter
-- Before implementing any Godot system (movement, cameras, abilities, UI, physics, shaders, etc.), check for a matching `godot-prompter:*` skill and invoke it. This applies to subagents too.
+- Before implementing any Godot system (movement, cameras, abilities, UI, physics, shaders, etc.), check for a matching `godot-prompter:*` skill and invoke it.
 - For new systems or unclear requirements, start with `godot-prompter:godot-grill`; for known changes or bug fixes, go straight to the domain skill (e.g. `player-controller`, `ability-system`, `camera-system`).
 - Before building, state the pattern chosen, the alternative rejected, and why. Design decisions are the user's call.
 - Full index: `godot-prompter:using-godot-prompter`.
