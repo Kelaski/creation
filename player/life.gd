@@ -14,6 +14,14 @@ extends Node
 const STATE_PROPS: PackedStringArray = [
 	"alive", "protect_left", "death_count", "respawn_count", "life_key", "life_tick", "look_yaw", "look_pitch",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		_NET.unpack(self, v)
+
 const MAX_REQUESTS: int = 8  ## requests kept (far more than a 12-tick rewind can reach back over)
 ## Looking around more than this in a tick ends spawn protection: TagRush's half a pixel of mouse
 ## at its default sensitivity (0.10 degrees a pixel).

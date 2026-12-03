@@ -21,6 +21,14 @@ const STATE_PROPS: PackedStringArray = [
 	"invis_t", "uav_left", "uav_next", "uav_pulse_count", "link_on", "link_break_key",
 	"grapple_target", "grapple_offset",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		_NET.unpack(self, v)
+
 const MAX_KILL_REQUESTS: int = 8  ## kill bonuses kept (far more than a 12-tick rewind can reach back over)
 
 @export var active: Ability

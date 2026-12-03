@@ -17,6 +17,14 @@ const STATE_PROPS: PackedStringArray = [
 	"ammo", "reloading", "fire_cd", "ads_t", "swing_t", "shot_count", "last_shot_tick", "reload_count",
 	"fresh_click", "reload_full",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		_NET.unpack(self, v)
+
 const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
 const SWING_RATE: float = 5.0  ## swing_t falls this much per second (TagRush _local_visuals)
 const AIR_SPREAD: float = 1.6  ## AR spread multiplier while sliding or in the air

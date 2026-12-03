@@ -62,6 +62,13 @@ var _held_since: int = -1  ## --tag, joiner: the tick it first saw the tag held
 var _door_mode: bool = false  ## --door: a door in the joiner's path (see above)
 var _doors: DoorSystem
 var _settle_from: int = -1  ## joiner: tick since which its clock has been within a tick of the host's
+var _remote: Player  ## the other game's player as this game shows it (host: the joiner's; joiner: the host's)
+var _loop_start_us: int = -1  ## this frame's netfox tick loop began (usec), -1: no tick this frame
+var _rb_ticks: int = 0  ## rollback ticks simulated this frame
+var _stage_us: PackedInt64Array = [0, 0, 0]  ## this frame's rollback time in prepare, simulate, record (usec)
+var _stage_at: int = 0  ## when the current rollback stage began (usec)
+var _tick_loop_us: int = 0  ## this frame's tick loop before the rollback (usec)
+var _rb_end_us: int = -1  ## when this frame's rollback loop ended (usec)
 
 
 func _ready() -> void:
@@ -82,6 +89,30 @@ func _ready() -> void:
 		elif arg == "--door":
 			_door_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
+	# FRM lines (every mode): the frame's cost and the other player's shown position, for
+	# tests/tools/net_smooth.py. The time runs from netfox's tick loop to this node's _process
+	# (process_priority 100: after the tick loop, the rollback and every TickInterpolator).
+	NetworkTime.before_tick_loop.connect(func() -> void:
+		_loop_start_us = Time.get_ticks_usec()
+		_rb_ticks = 0)
+	# Connected before any synchronizer's: each "on_" handler here runs first in its stage, each
+	# "after_" one first after the stage (record ends at the next prepare, or after_loop).
+	NetworkRollback.before_loop.connect(func() -> void:
+		_stage_at = -1
+		if _loop_start_us >= 0:
+			_tick_loop_us = Time.get_ticks_usec() - _loop_start_us)
+	NetworkRollback.on_prepare_tick.connect(func(_t: int) -> void:
+		_stage_end(2)
+		_stage_at = Time.get_ticks_usec())
+	NetworkRollback.after_prepare_tick.connect(func(_t: int) -> void: _stage_end(0))
+	NetworkRollback.on_process_tick.connect(func(_t: int) -> void:
+		_rb_ticks += 1
+		_stage_at = Time.get_ticks_usec())
+	NetworkRollback.after_process_tick.connect(func(_t: int) -> void: _stage_end(1))
+	NetworkRollback.on_record_tick.connect(func(_t: int) -> void: _stage_at = Time.get_ticks_usec())
+	NetworkRollback.after_loop.connect(func() -> void:
+		_stage_end(2)
+		_rb_end_us = Time.get_ticks_usec())
 	var map: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
 	map.player_spawned.connect(_on_player_spawned)
 	_combat = map.get_node(^"Combat") as Combat
@@ -120,6 +151,8 @@ func _on_player_spawned(peer_id: int, p: Player) -> void:
 		_lines.append("TEAM %d %d" % [peer_id, p.team])
 		if peer_id != 1:
 			_joiner = p
+	if (peer_id == 1) != multiplayer.is_server():
+		_remote = p
 	if peer_id == 1:
 		_host_player = p
 		_host_spawn = p.global_position
@@ -204,6 +237,7 @@ func _process_dead_join() -> void:
 
 
 func _process(delta: float) -> void:
+	_log_frame(delta)
 	if _dead_join:
 		_process_dead_join()
 		return
@@ -298,6 +332,32 @@ func _log_tag(_delta: float, tick: int) -> void:
 		_lines.append("TAGJOIN %d %d %d %d %d %d" % [tick, s.phase, s.freeze_from_tick, s.freeze_until_tick, _joiner.frozen_from_tick, _joiner.frozen_until_tick])
 	if tick % TAG_LOG_EVERY == 0:
 		_lines.append("TAG %d %d %d %d %d %d" % [tick, s.phase, s.time_left_ticks(tick), s.holder, s.freeze_from_tick, s.freeze_until_tick])
+
+
+## FRM <tick> <frame_ms> <netfox_us> <rollback_ticks> <x> <z> <prepare_us> <simulate_us> <record_us> <tickloop_us> <tail_us>:
+## this frame's length, what netfox's tick loop and rollback took (-1: no tick ran), where the other
+## player is shown, the rollback's time in each stage, the tick loop's before the rollback, and the
+## time from the rollback's end to here (display state, interpolators, other nodes' _process).
+func _log_frame(delta: float) -> void:
+	if _remote == null or not is_instance_valid(_remote):
+		return
+	var us: int = Time.get_ticks_usec() - _loop_start_us if _loop_start_us >= 0 else -1
+	var pos: Vector3 = _remote.global_position
+	var tail: int = Time.get_ticks_usec() - _rb_end_us if _rb_end_us >= 0 and us >= 0 else 0
+	_lines.append("FRM %d %.3f %d %d %.4f %.4f %d %d %d %d %d" % [NetworkTime.tick, delta * 1000.0, us, _rb_ticks, pos.x, pos.z,
+			_stage_us[0], _stage_us[1], _stage_us[2], _tick_loop_us if us >= 0 else 0, tail])
+	_tick_loop_us = 0
+	_rb_end_us = -1
+	_loop_start_us = -1
+	_rb_ticks = 0
+	_stage_us = [0, 0, 0]
+
+
+## Ends rollback stage `i` (0 prepare, 1 simulate, 2 record) if one is running.
+func _stage_end(i: int) -> void:
+	if _stage_at >= 0:
+		_stage_us[i] += Time.get_ticks_usec() - _stage_at
+	_stage_at = -1
 
 
 ## Joiner: whether its clock has been within one tick of the host's for SETTLE_TICKS ticks.

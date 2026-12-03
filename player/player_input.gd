@@ -205,7 +205,7 @@ func _latch(jump: bool, crouch: bool, crouch_only: bool, ability: bool, move_now
 	_crouch_only_now = crouch_only
 	_ability_now = ability
 	_move_now = move_now
-	_view_now = shown_view(NetworkTime.tick_factor)
+	_view_now = _current_view()
 
 
 ## Copies what happened since the last tick into the fields the tick reads. The presses are
@@ -300,6 +300,15 @@ func note_shown(state_tick: int, now: int) -> void:
 	var shown: int = mini(state_tick, now)
 	_shown_from = _shown_to if _shown_to >= 0 else shown
 	_shown_to = shown
+
+
+## The host tick of the other players on screen this frame: RemoteView's clock once it runs (a
+## joiner), otherwise the blend between the last two states shown (TickInterpolator's).
+func _current_view() -> int:
+	RemoteView.update_clock()
+	if RemoteView.shown_tick >= 0.0:
+		return roundi(RemoteView.shown_tick)
+	return shown_view(NetworkTime.tick_factor)
 
 
 ## The tick on screen at the frame's tick fraction `f` (as TickInterpolator draws it).

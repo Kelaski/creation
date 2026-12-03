@@ -35,6 +35,10 @@ var frozen_until_tick: int = -1
 @onready var world_model: WorldModel = $Visuals/WorldModel
 @onready var events: PlayerEvents = $PlayerEvents
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
+@onready var tick_interpolator: TickInterpolator = $TickInterpolator
+
+## How this player is drawn on a joiner when it is someone else's (see RemoteView).
+var remote_view: RemoteView = RemoteView.new(self)
 
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
@@ -58,6 +62,7 @@ func _ready() -> void:
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
 	events.bubble_changed.connect(visuals.set_bubble)
+	add_child(remote_view)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
 	refresh_owner()
@@ -74,6 +79,9 @@ func _on_after_rollback_loop() -> void:
 ## changing PlayerInput's authority.
 func refresh_owner() -> void:
 	var local: bool = input.is_multiplayer_authority()
+	# A joiner draws everyone else through RemoteView's buffer instead of TickInterpolator's blend.
+	remote_view.active = not local and not multiplayer.is_server()
+	tick_interpolator.enabled = not remote_view.active
 	head.setup(self, local)
 	visuals.setup(local)
 	view_model.setup(self, local)
@@ -81,18 +89,12 @@ func refresh_owner() -> void:
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own
-## lists (so a new state field only has to be added in one place). Call again after
+## lists (so a new state field only has to be added to its STATE_PROPS). Call again after
 ## changing authority.
 func configure_rollback() -> void:
-	var state: Array[String] = [":transform", ":velocity"]
-	for prop: String in Motor.STATE_PROPS:
-		state.append("Motor:" + prop)
-	for prop: String in AbilitySlots.STATE_PROPS:
-		state.append("AbilitySlots:" + prop)
-	for prop: String in PlayerWeapon.STATE_PROPS:
-		state.append("PlayerWeapon:" + prop)
-	for prop: String in Life.STATE_PROPS:
-		state.append("Life:" + prop)
+	# Each component's STATE_PROPS go as one packed value (PackedState): netfox's cost is per property.
+	var state: Array[String] = [":transform", ":velocity",
+		"Motor:net_state", "AbilitySlots:net_state", "PlayerWeapon:net_state", "Life:net_state"]
 	var inputs: Array[String] = []
 	for prop: String in PlayerInput.INPUT_PROPS:
 		inputs.append("PlayerInput:" + prop)

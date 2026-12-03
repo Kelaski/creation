@@ -42,6 +42,15 @@ const STATE_PROPS: PackedStringArray = [
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
 	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		if not _NET.unpack(self, v):
+			valid = false  # an empty netfox state: Player keeps the last good place
+
 const FOLLOW_SAME_DEG: float = 0.01  ## a re-sampled wall normal this close is the same wall (float noise)
 const FOLLOW_OFF: float = -1.0  ## wall_follow_dist once a run has met a curve too tight to follow
 const MAX_PUSHES: int = 16  ## push requests kept (far more than a 12-tick rewind can reach back over)
