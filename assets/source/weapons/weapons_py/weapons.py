@@ -94,9 +94,52 @@ def ring(cx, cy, z0, z1, r0, r1, m, gaps=(), step=20.0, p="Body"):
         part(p, hull("P", pts, m, collide=False))
 
 
-def tape_band(z0, z1, half_w, half_h, y=0.0):
-    """Duct tape wrapped round a part: a slightly larger grey box."""
-    bx((0.0, y, (z0 + z1) * 0.5), (half_w + 0.003, half_h + 0.003, abs(z1 - z0) * 0.5), "tape")
+def tape_band(z0, z1, half_w, half_h, y=0.0, pad=0.003):
+    """Duct tape wrapped round a part: a slightly larger grey box (pad past every face under it)."""
+    bx((0.0, y, (z0 + z1) * 0.5), (half_w + pad, half_h + pad, abs(z1 - z0) * 0.5), "tape")
+
+
+def carve(ob, cutters, bevel=0.0015):
+    """Cuts every cutter out of `ob` in one clean surface (an exact Boolean, evaluated through the
+    depsgraph, no operators): the cut walls take each cutter's material. The result is one
+    non-convex piece (custom prop "nonconvex" for audit.py) with its own smaller bevel."""
+    coll = bpy.data.collections.new("Cutters")
+    for c in cutters:
+        coll.objects.link(c)
+    m = ob.modifiers.new("Carve", "BOOLEAN")
+    m.operation = "DIFFERENCE"
+    m.operand_type = "COLLECTION"
+    m.collection = coll
+    for k, v in (("solver", "EXACT"), ("material_mode", "TRANSFER"), ("use_self", False)):
+        try:
+            setattr(m, k, v)
+        except (TypeError, AttributeError):
+            pass
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.remove(m)
+    old = ob.data
+    ob.data = me
+    bpy.data.meshes.remove(old)
+    for c in cutters:
+        bpy.data.objects.remove(c, do_unlink=True)
+    bpy.data.collections.remove(coll)
+    ob["nonconvex"] = 1
+    ob["bevel"] = bevel
+    return ob
+
+
+def sector(cx, cy, z0, z1, a0, a1, r, m):
+    """A pie-slice prism from the axis out to radius r between angles a0..a1 (deg, under 180)."""
+    pts = []
+    n = max(2, int((a1 - a0) / 10.0) + 1)
+    for z in (z0, z1):
+        pts.append((cx, cy, z))
+        for i in range(n + 1):
+            t = math.radians(a0 + (a1 - a0) * i / n)
+            pts.append((cx + r * math.cos(t), cy + r * math.sin(t), z))
+    return hull("Cut", pts, m, collide=False)
 
 
 def screw(c, axis="x", r=0.0045, m="gun_lt"):
@@ -132,7 +175,7 @@ def knurl(a, b, r, n, m="gun_lt", p="Body"):
 def ar():
     acc = "acc_ar"
     # Upper and lower receiver, the lower a shade lighter, with the magwell flaring out.
-    bx((0.0, 0.022, -0.02), (0.028, 0.022, 0.16), "gun")
+    bx((0.0, 0.022, -0.01), (0.028, 0.022, 0.15), "gun")                     # upper, up to the handguard
     bx((0.0, -0.022, 0.0), (0.027, 0.022, 0.12), "gun_lt")
     bx((0.0, -0.05, -0.075), (0.026, 0.018, 0.036), "gun_lt")                # magwell
     bx((0.0, -0.066, -0.075), (0.029, 0.004, 0.04), "gun")                   # magwell lip
@@ -144,8 +187,8 @@ def ar():
     for z in (-0.12, 0.08):
         screws_lr(0.0, z, 0.029)
     # Top rail with teeth and a front sight post with ears (no rear sight: the post alone aims).
-    bx((0.0, 0.05, -0.04), (0.018, 0.008, 0.15), "gun_dk")
-    for k in range(9):
+    bx((0.0, 0.05, -0.0525), (0.018, 0.008, 0.1375), "gun_dk")               # ends ahead of the charging handle
+    for k in range(8):
         bx((0.0, 0.06, -0.17 + k * 0.032), (0.017, 0.003, 0.008), "gun_lt")
     bx((0.0, 0.055, -0.335), (0.008, 0.02, 0.008), "gun_dk")                 # front sight base
     bx((0.0, 0.08, -0.335), (0.0025, 0.008, 0.003), "gun_lt")                # post, tip at 0.088
@@ -160,8 +203,8 @@ def ar():
         screw((side * 0.035, -0.008, -0.2), "x")
         screw((side * 0.035, -0.008, -0.36), "x")
     bx((0.0, -0.038, -0.27), (0.012, 0.004, 0.09), "gun_dk")                 # bottom rail
-    tape_band(-0.21, -0.18, 0.034, 0.04, 0.004)
-    bx((0.0, -0.06, -0.195), (0.012, 0.022, 0.002), "tape", pitch=25)         # torn tape tail
+    tape_band(-0.215, -0.185, 0.034, 0.04, 0.004, pad=0.007)                  # over the side and bottom rails
+    bx((0.0, -0.062, -0.2), (0.0105, 0.022, 0.002), "tape", pitch=25)         # torn tape tail
     # Barrel, gas block and a slotted flash hider.
     tb((0.0, 0.01, -0.38), (0.0, 0.01, -0.50), 0.016, "gun_dk")
     bx((0.0, 0.02, -0.4), (0.014, 0.018, 0.014), "gun")
@@ -213,7 +256,7 @@ def shotgun():
         for z in (-0.08, 0.08):
             screw((side * 0.035, 0.03, z), "x")
             screw((side * 0.035, -0.03, z), "x")
-    bx((0.035, 0.012, -0.03), (0.002, 0.016, 0.04), "gun_dk")                # ejection port
+    bx((0.036, 0.012, -0.03), (0.0025, 0.016, 0.04), "gun_dk")               # ejection port, proud of the panel
     bx((0.0, -0.051, -0.03), (0.022, 0.002, 0.05), "gun_dk")                 # loading port
     tb((0.0, 0.018, -0.12), (0.0, 0.018, -0.66), 0.022, "gun_dk", sides=14)  # barrel
     # Heat shield over the barrel, with holes.
@@ -237,7 +280,7 @@ def shotgun():
         tb((-0.065, 0.0, z), (-0.071, 0.0, z), 0.0115, "brass", sides=8)
     bx((0.0, -0.08, 0.1), (0.021, 0.052, 0.028), "grip", pitch=-18)          # grip
     for k in range(3):
-        bx((0.0, -0.068 - k * 0.022, 0.073 - k * 0.007), (0.022, 0.004, 0.006), "gun_dk", pitch=-18)
+        bx((0.0, -0.068 - k * 0.022, 0.073 - k * 0.007), (0.022, 0.004, 0.0075), "gun_dk", pitch=-18)
     bx((0.0, -0.06, 0.055), (0.004, 0.004, 0.032), "gun_dk")                 # trigger guard
     bx((0.0, -0.052, 0.05), (0.003, 0.013, 0.004), "gun_lt", pitch=-20)      # trigger
     tb((-0.022, 0.03, 0.09), (0.022, 0.03, 0.09), 0.005, "acc_gl", sides=8)  # safety button
@@ -245,13 +288,12 @@ def shotgun():
     bx((0.0, 0.03, 0.22), (0.026, 0.008, 0.05), acc, pitch=-10)              # comb
     ribs((0.031, -0.02, 0.25), (0.0015, 0.035, 0.004), 4, 0.02, "wood_gun_dk")
     bx((0.0, -0.035, 0.335), (0.033, 0.062, 0.01), "grip", pitch=-10)        # recoil pad
-    ribs((0.0, -0.035, 0.346), (0.033, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
+    ribs((0.0, -0.035, 0.346), (0.031, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
     bx((-0.031, -0.02, 0.22), (0.002, 0.02, 0.025), "sticker_pink")
     # Pump (racks between shots): ribbed, origin at its centre.
     bx((0.0, -0.038, -0.33), (0.034, 0.034, 0.085), acc, p="Pump")
     for k in range(5):
         bx((0.0, -0.038, -0.4 + k * 0.035), (0.036, 0.036, 0.005), "wood_gun_dk", p="Pump")
-    bx((0.0, -0.01, -0.29), (0.01, 0.006, 0.03), "gun_dk", p="Pump")         # action bar
     # A shell pushed into the loading port on reload (hidden at rest).
     tb((0.0, -0.1, 0.03), (0.0, -0.1, -0.03), 0.011, "shell_red", sides=8, p="Shell")
     tb((0.0, -0.1, 0.03), (0.0, -0.1, 0.038), 0.0115, "brass", sides=8, p="Shell")
@@ -264,17 +306,20 @@ def sniper():
     acc = "acc_sniper"
     # Receiver: solid ahead of the port; behind it only the lower half and the left cheek, so the bolt
     # housing above is a real tube with the ejection port and the handle's J-slot cut in its right side.
-    bx((0.0, 0.0, -0.07), (0.03, 0.04, 0.1), "gun")                          # receiver, front
+    bx((0.0, 0.0, -0.0725), (0.03, 0.04, 0.0975), "gun")                     # receiver, front (ends under the housing)
     bx((0.0, -0.016, 0.08), (0.03, 0.024, 0.05), "gun")                      # receiver, rear lower half
     bx((-0.024, 0.024, 0.08), (0.006, 0.016, 0.05), "gun")                   # receiver, rear left cheek
-    tb((0.0, 0.03, -0.12), (0.0, 0.03, 0.03), 0.022, "gun_lt", sides=14)     # housing, ahead of the port
-    # Housing behind: the port (top right, z 0.03..0.11, ahead of the bolt face when it is back), the
-    # slot the handle lifts through (-33..66 deg at z 0.071..0.089) and the slot it slides back along.
-    ring(0.0, 0.03, 0.03, 0.071, 0.013, 0.022, "gun_lt", gaps=[(20.0, 110.0)])
-    ring(0.0, 0.03, 0.071, 0.089, 0.013, 0.022, "gun_lt", gaps=[(-33.0, 110.0)])
-    ring(0.0, 0.03, 0.089, 0.11, 0.013, 0.022, "gun_lt", gaps=[(20.0, 110.0)])
-    ring(0.0, 0.03, 0.11, 0.19, 0.013, 0.022, "gun_lt", gaps=[(30.0, 66.0)])
-    ring(0.0, 0.03, 0.03, 0.11, 0.0124, 0.0131, "black", gaps=[(0.0, 180.0)])  # dark chamber floor
+    # Bolt housing: one tube carved in one go, so the port and slots are clean cuts in one surface:
+    # the bore behind the chamber (dark), the port (top right, z 0.03..0.11, ahead of the bolt face
+    # when it is back), the slot the handle lifts through (-33..20 deg at z 0.071..0.089) and the slot
+    # it slides back along (30..66 deg, z 0.11..0.19).
+    housing = part("Body", tube("P", (0.0, 0.03, -0.12), (0.0, 0.03, 0.19), 0.022, "gun_lt", sides=16))
+    carve(housing, [
+        tube("Cut", (0.0, 0.03, 0.03), (0.0, 0.03, 0.2), 0.013, "black", sides=16),
+        sector(0.0, 0.03, 0.03, 0.11, 20.0, 110.0, 0.03, "gun_dk"),
+        sector(0.0, 0.03, 0.071, 0.089, -33.0, 21.0, 0.03, "gun_dk"),
+        sector(0.0, 0.03, 0.109, 0.2, 30.0, 66.0, 0.03, "gun_dk"),
+    ])
     for z in (-0.1, 0.1):
         screws_lr(-0.01, z, 0.03)
     bx((0.0, -0.01, -0.3), (0.034, 0.04, 0.16), acc)                         # forestock
@@ -327,15 +372,15 @@ def sniper():
     bx((0.0, 0.042, 0.27), (0.02, 0.012, 0.05), "grip")                      # cheek rest, behind the bolt
     tb((0.022, 0.03, 0.27), (0.034, 0.03, 0.27), 0.008, "gun_lt", sides=10)  # cheek knob
     bx((0.0, -0.02, 0.333), (0.031, 0.056, 0.01), "grip", pitch=-5)          # butt pad
-    ribs((0.0, -0.02, 0.344), (0.031, 0.004, 0.002), 5, 0.02, "gun_dk", axis="y")
-    bx((0.035, -0.01, -0.3), (0.002, 0.015, 0.03), "sticker")
-    bx((-0.0355, -0.01, -0.22), (0.0015, 0.012, 0.02), "sticker_pink")
+    ribs((0.0, -0.02, 0.344), (0.029, 0.004, 0.002), 5, 0.02, "gun_dk", axis="y")
+    bx((0.0352, -0.01, -0.175), (0.0015, 0.015, 0.022), "sticker")            # behind the vents
+    bx((-0.0352, -0.012, -0.175), (0.0015, 0.012, 0.018), "sticker_pink")
     # Bolt (lifts and cycles after each shot and on reload): handle out to the right, origin at its
     # root on the bore line.
     tb((0.0, 0.03, 0.03), (0.0, 0.03, 0.1), 0.012, "gun_lt", sides=10, p="Bolt")
     tb((0.0, 0.03, 0.08), (0.06, 0.012, 0.08), 0.006, "gun_lt", sides=8, p="Bolt")
     bl((0.064, 0.01, 0.08), 0.013, "gun_dk", rings=4, sides=10, p="Bolt")
-    bx((0.0, 0.03, 0.103), (0.012, 0.012, 0.004), "gun_dk", p="Bolt")
+    tb((0.0, 0.03, 0.099), (0.0, 0.03, 0.107), 0.0115, "gun_dk", sides=10, p="Bolt")  # bolt shroud
     # A round pushed into the port on reload (hidden at rest).
     tb((0.0, 0.03, 0.03), (0.0, 0.03, -0.03), 0.0075, "brass", sides=8, p="Round")
     cone((0.0, 0.03, -0.03), (0.0, 0.03, -0.05), 0.0075, 0.003, "gun_lt", sides=8, p="Round")
@@ -357,7 +402,7 @@ def gl():
             screw((side * 0.041, -0.03, z), "x")
     tb((-0.045, 0.04, 0.014), (0.045, 0.04, 0.014), 0.007, "gun_lt", sides=10)  # cross pin
     bx((0.0, -0.045, 0.014), (0.016, 0.01, 0.008), "gun_dk")                 # latch, on the face
-    bx((0.0, -0.058, 0.016), (0.008, 0.004, 0.01), "acc_gl")
+    bx((0.0, -0.058, 0.017), (0.008, 0.004, 0.0095), "acc_gl")               # latch tab
     # Barrel: heavy tube, heat holes, hazard stripes, a flared muzzle with bolts.
     tb((0.0, 0.02, -0.15), (0.0, 0.02, -0.48), 0.045, "gun_dk", sides=14)
     for k in range(3):
@@ -371,12 +416,13 @@ def gl():
     # Top strap with a rail and a flip-up ladder sight.
     bx((0.0, 0.077, -0.08), (0.009, 0.013, 0.1), "gun_dk")                   # strap, clear of the drum
     ribs((0.0, 0.092, -0.08), (0.01, 0.002, 0.005), 6, 0.025, "gun_lt")
-    bx((0.0, 0.095, -0.13), (0.022, 0.011, 0.003), "gun_dk")                 # ladder sight, notch floor 0.106
+    # Sights stand tall over the strap so the strap stays well below the eye when aiming.
+    bx((0.0, 0.1015, -0.13), (0.022, 0.0175, 0.003), "gun_dk")               # ladder sight, notch floor 0.119
     for x in (-0.0155, 0.0155):
-        bx((x, 0.111, -0.13), (0.0065, 0.005, 0.003), "gun_dk")              # its ears, top 0.116
-    bx((0.0, 0.088, -0.49), (0.006, 0.024, 0.006), "gun_dk")                 # front blade base
-    bx((0.0, 0.113, -0.49), (0.0025, 0.003, 0.004), "hazard")                # blade tip at 0.116
-    tb((-0.07, -0.075, 0.016), (-0.07, -0.075, -0.162), 0.011, "gun_lt", sides=10)  # drum hinge pin
+        bx((x, 0.1245, -0.13), (0.0065, 0.0055, 0.003), "gun_dk")            # its ears, top 0.13
+    bx((0.0, 0.095, -0.49), (0.006, 0.0295, 0.006), "gun_dk")                # front blade base
+    bx((0.0, 0.127, -0.49), (0.0025, 0.003, 0.004), "hazard")                # blade tip at 0.13
+    tb((-0.07, -0.075, 0.016), (-0.07, -0.075, -0.165), 0.011, "gun_lt", sides=10)  # drum hinge pin
     bx((-0.05, -0.068, 0.012), (0.024, 0.01, 0.007), "gun")                  # rear knuckle, on the frame
     bx((-0.045, -0.052, -0.156), (0.027, 0.03, 0.006), "gun")                # front knuckle, to the barrel
     # Grips, trigger, folding stock.
@@ -392,7 +438,7 @@ def gl():
     for x in (-0.018, 0.018):
         bx((x, 0.0, 0.18), (0.005, 0.02, 0.06), "gun")                       # stock struts
     bx((0.0, -0.02, 0.25), (0.03, 0.062, 0.02), acc)
-    ribs((0.0, -0.02, 0.271), (0.03, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
+    ribs((0.0, -0.02, 0.271), (0.028, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
     bx((0.0415, 0.02, 0.06), (0.0015, 0.02, 0.025), "sticker_pink")
     bx((-0.0415, -0.02, 0.07), (0.0015, 0.014, 0.018), "sticker")
     # Drum (spins on each shot, turns a chamber per round loaded): six chambers round the z axis,
@@ -419,12 +465,12 @@ def gl():
         t = 2 * math.pi * k / 6 + math.pi / 6
         x, y = c[0] + 0.042 * math.cos(t), c[1] + 0.042 * math.sin(t)
         tb((x, y, c[2] + 0.069), (x, y, c[2] + 0.073), 0.018, "black", sides=8, p="Drum")
-    tb((c[0], c[1], c[2] + 0.08), (c[0], c[1], c[2] - 0.08), 0.014, "gun_lt", sides=12, p="Drum")  # axle
+    tb((c[0], c[1], c[2] + 0.072), (c[0], c[1], c[2] - 0.078), 0.014, "gun_lt", sides=12, p="Drum")  # axle, clear of the frame
     # A grenade pushed into a chamber on reload (hidden at rest), pointing along -z.
     tb((0.0, 0.0, 0.03), (0.0, 0.0, -0.03), 0.017, "gun_dk", sides=12, p="Round")
     bl((0.0, 0.0, -0.03), 0.017, "brass", rings=4, sides=12, p="Round")
     tb((0.0, 0.0, 0.005), (0.0, 0.0, -0.005), 0.0175, "acc_gl", sides=12, p="Round")
-    sights((0.0, 0.116, -0.13), (0.0, 0.116, -0.49))
+    sights((0.0, 0.13, -0.13), (0.0, 0.13, -0.49))
     empty("DrumHinge", (-0.07, -0.075, -0.07))
     muzzle(-0.52, 0.02)
     return {"Drum": c, "Round": (0.0, 0.0, 0.0)}
@@ -442,7 +488,7 @@ def bat():
     for k, a in enumerate((20, 110, 200, 290)):                               # grain streaks
         t = math.radians(a)
         r0, r1 = 0.03, 0.047
-        bx((0.98 * r1 * math.cos(t), 0.98 * r1 * math.sin(t), -0.62 + k * 0.02), (0.002, 0.002, 0.07), "wood_gun", roll=a)
+        bx((0.98 * r1 * math.cos(t), 0.98 * r1 * math.sin(t), -0.625 + k * 0.02), (0.002, 0.002, 0.07), "wood_gun", roll=a)
     tb((0.0, 0.0, -0.55), (0.0, 0.0, -0.59), 0.046, "tape", sides=16)        # duct tape band
     bx((0.0, 0.035, -0.57), (0.012, 0.012, 0.002), "tape", pitch=60)
     bx((0.04, 0.012, -0.67), (0.002, 0.003, 0.05), "wood_gun_dk", yaw=8)      # crack
@@ -479,7 +525,7 @@ def _join(name, objs, pivot):
     `name` with one material slot per material, its origin at `pivot` (Godot coords) or 0."""
     for o in objs:
         m = o.modifiers.new("Bevel", "BEVEL")
-        m.width = BEVEL
+        m.width = o.get("bevel", BEVEL)
         m.segments = 1
         m.limit_method = "ANGLE"
     dg = bpy.context.evaluated_depsgraph_get()

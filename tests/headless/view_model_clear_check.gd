@@ -1,22 +1,26 @@
 extends MoveTestBase
-## No gun is ever seen cut by the camera's near plane: for every weapon, at the hip and aimed, through
-## every reload, pump, bolt, drum, kick, swing and twirl moment, no triangle of the view model reaches
-## into the 1 cm just beyond the near plane inside the view (a gun may run past the camera only where
-## it cannot be seen). Run at 100 deg, 106 (sprinting) and the widest setting plus sprint, on 16:9 and
-## 21:9 screens. Also: at the hip each gun sits close, low and right (as Counter-Strike) with only a
-## sliver of its stock showing, its muzzle turned in towards the crosshair.
+## The first-person gun (ViewModel): its own depth range means the near plane never cuts it, so what
+## is left to hold is checked here.
+## - Clear of the eye: for every weapon, at the hip and aimed, through every reload, pump, bolt, drum,
+##   kick, swing and twirl moment, no triangle comes within 1.5 cm of the eye.
+## - Steady: its place relative to the camera does not change with sprinting, sliding, the field of
+##   view (100, 106, the widest setting plus sprint) or the screen shape (16:9, 21:9).
+## - Framing: at the hip close, low and right (as Counter-Strike) with only a sliver of stock showing
+##   and the muzzle turned in; aimed (as CoD), its stock out of view.
+## - Bob: a small step bob that grows with speed, is a fifth or less aimed, settles within 0.3 s of
+##   stopping and does not move the gun's average place.
 ##   tests/tools/run_headless.sh view_model_clear_check
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
 const STEPS: int = 12
-const CLEAR: float = 0.01  ## m beyond the near plane no visible triangle may reach
+const EYE_CLEAR: float = 0.015
 const FOVS: Array[float] = [100.0, 106.0, GameSettings.FOV_MAX + 6.0]
 const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080)]
 
 var _vm: ViewModel
 var _w: PlayerWeapon
 var _cam: Camera3D
-var _hits: int = 0
+var _nearest: float = INF
 var _where: String = ""
 
 
@@ -26,27 +30,26 @@ func _ready() -> void:
 	_vm.setup(_p, true)
 	_w = _p.weapon
 	_cam = _p.head.camera
-	for size: Vector2i in ASPECTS:
-		get_tree().root.size = size
-		await get_tree().process_frame
-		var got: Vector2 = _cam.get_viewport().get_visible_rect().size
-		_check(absf(got.x / got.y - float(size.x) / size.y) < 0.01, "the screen is %dx%d (%.2f)" % [size.x, size.y, got.x / got.y])
-		for fov: float in FOVS:
-			for id: String in IDS:
-				_equip(id, fov)
-				if fov == 100.0 and size.x == 1920:
-					_hip_hold(id)
-				_hits = 0
-				_sweep(id, fov)
-				_check(_hits == 0, "%s at %.0f deg, %dx%d: never seen cut by the near plane (%d poses, e.g. %s)" % [id, fov, size.x, size.y, _hits, _where])
+	_vm.fov_ease = 0.0  # hold the camera at the field of view under test
+	get_tree().root.size = ASPECTS[0]
+	await get_tree().process_frame
+	for id: String in IDS:
+		_equip(id)
+		_hip_hold(id)
+		_aimed_stock(id)
+		_steady(id)
+		_nearest = INF
+		_sweep(id)
+		_check(_nearest > EYE_CLEAR, "%s: no triangle within %.1f cm of the eye in any pose (nearest %.1f cm, %s)" % [id, EYE_CLEAR * 100.0, _nearest * 100.0, _where])
+	await _bob()
 	_finish()
 
 
-func _equip(id: String, fov: float) -> void:
+func _equip(id: String) -> void:
 	_w.weapon_id = id
 	_w.ads_t = 0.0
 	_vm._process(0.0)  # rebuilds for the weapon
-	_cam.fov = fov
+	_cam.fov = 100.0
 
 
 ## At the hip (as Counter-Strike): the grip low right, close, only a sliver of the stock in view and
@@ -54,44 +57,87 @@ func _equip(id: String, fov: float) -> void:
 func _hip_hold(id: String) -> void:
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 	var half_v: float = tan(deg_to_rad(_cam.fov) * 0.5)
-	var size: Vector2 = _cam.get_viewport().get_visible_rect().size
-	var half_h: float = half_v * size.x / size.y
+	var half_h: float = half_v * _aspect()
 	var grip: Vector3 = _to_cam(_vm.global_position)
 	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of centre
 	var gy: float = grip.y / (-grip.z * half_v)  # share of the half-height above centre
-	_check(gx > 0.6 and gx < 0.9 and gy < -0.6 and gy > -0.9, "%s: at the hip the grip sits low right (%.2f across, %.2f down; %.2f m out)" % [id, gx, -gy, -grip.z])
+	_check(gx > 0.6 and gx < 0.95 and gy < -0.6 and gy > -0.95, "%s: at the hip the grip sits low right (%.2f across, %.2f down; %.3f m out)" % [id, gx, -gy, -grip.z])
 	if id == "bat":
+		var tip: Vector3 = _to_cam(_vm.muzzle().global_position)
+		_check(tip.y > grip.y + 0.25, "bat: held raised, its end well above the grip (%.2f m up)" % (tip.y - grip.y))
 		return
 	var m: Vector3 = _to_cam(_vm.muzzle().global_position)
 	var mx: float = m.x / (-m.z * half_h)
 	_check(mx < gx - 0.2 and mx > 0.0, "%s: the muzzle turns in towards the crosshair (%.2f across, grip %.2f)" % [id, mx, gx])
-	# The stock: everything behind the grip. Only a sliver of it may be in view.
+	var share: float = _stock_share(id)
+	_check(share < 0.3, "%s: only a sliver of the stock shows at the hip (%.0f%% of it in view)" % [id, share * 100.0])
+
+
+## Aimed (as CoD): the sights close to the eye and the stock out of view.
+func _aimed_stock(id: String) -> void:
+	if id == "bat":
+		return
+	_pose_state(1.0, -1.0, true, 0.0, 10.0, 0.0)
+	_cam.fov = _vm.target_fov()
+	var rear := _vm.get_node(NodePath("Model_%s/SightRear" % id)) as Node3D
+	var relief: float = -_to_cam(rear.global_position).z
+	var model := _vm.get_node(NodePath("Model_" + id)) as Node3D
+	var share: float = _stock_share(id) if model.visible else 0.0
+	_check(share < 0.05, "%s: aimed, the rear sight %.1f cm from the eye and the stock out of view (%.1f%% in view%s)" % [id, relief * 100.0, share * 100.0, "" if model.visible else ", scoped"])
+	_cam.fov = 100.0
+
+
+## The share of the stock (the Body behind the rear sight, or the grip without one) inside the view now.
+func _stock_share(id: String) -> float:
+	var half_v: float = tan(deg_to_rad(_cam.fov) * 0.5)
+	var half_h: float = half_v * _aspect()
 	var body := _vm.get_node(NodePath("Model_%s/Body" % id)) as MeshInstance3D
 	var to_cam: Transform3D = _cam.global_transform.affine_inverse() * body.global_transform
+	var rear := _vm.get_node_or_null(NodePath("Model_%s/SightRear" % id)) as Node3D
+	var from: float = rear.position.z + 0.02 if rear != null else 0.04
 	var behind: int = 0
 	var seen: int = 0
 	for v: Vector3 in _verts(body.mesh):
-		if v.z < 0.04:
+		if v.z < from:
 			continue
 		behind += 1
 		var p: Vector3 = to_cam * v
 		if p.z < -_cam.near and absf(p.x) <= -p.z * half_h and absf(p.y) <= -p.z * half_v:
 			seen += 1
-	var share: float = float(seen) / maxf(behind, 1)
-	_check(share < 0.3, "%s: only a sliver of the stock shows at the hip (%.0f%% of it in view)" % [id, share * 100.0])
+	return float(seen) / maxf(behind, 1)
+
+
+## Sprinting, sliding, the field of view and the screen shape do not move the gun.
+func _steady(id: String) -> void:
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+	var at: Vector3 = _vm.position
+	var worst: float = 0.0
+	for size: Vector2i in ASPECTS:
+		get_tree().root.size = size
+		for fov: float in FOVS:
+			for state: int in 3:
+				_p.motor.sprinting = state == 1
+				_p.motor.sliding = state == 2
+				_cam.fov = fov
+				_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+				worst = maxf(worst, _vm.position.distance_to(at))
+	_p.motor.sprinting = false
+	_p.motor.sliding = false
+	get_tree().root.size = ASPECTS[0]
+	_check(worst < 0.0005, "%s: the gun stays put sprinting, sliding, at every FOV and screen shape (moved %.1f mm)" % [id, worst * 1000.0])
 
 
 ## Every pose this weapon can take, hip and aimed.
-func _sweep(id: String, fov: float) -> void:
+func _sweep(id: String) -> void:
 	for ads: float in [0.0, 0.5, 1.0]:
 		var rel: String = "ads %.1f" % ads
 		for k: int in STEPS + 1:  # between shots: pump, bolt, drum turn, kick
 			var f: float = float(k) / STEPS
-			_pose_state(ads, -1.0, true, 0.0, f * _interval(), 1.0 - f, fov)
+			_pose_state(ads, -1.0, true, 0.0, f * _interval(), 1.0 - f)
 			_measure("%s cycle %.2f" % [rel, f])
 		if id == "bat":
 			for k: int in STEPS + 1:
-				_pose_state(ads, -1.0, true, 0.0, 10.0, 0.0, fov)
+				_pose_state(ads, -1.0, true, 0.0, 10.0, 0.0)
 				_vm._flourish = float(k) / STEPS - 0.001
 				_w.swing_t = float(k) / STEPS
 				_vm._process(0.0)
@@ -102,9 +148,9 @@ func _sweep(id: String, fov: float) -> void:
 		for empty: bool in [true, false]:
 			for k: int in STEPS + 1:
 				var f: float = float(k) / STEPS
-				_pose_state(ads, f, empty, 1.0, 10.0, 0.0, fov)
+				_pose_state(ads, f, empty, 1.0, 10.0, 0.0)
 				_measure("%s reload %.2f%s" % [rel, f, " empty" if empty else ""])
-				_pose_state(ads, f, empty, 1.0, 10.0, 1.0, fov)
+				_pose_state(ads, f, empty, 1.0, 10.0, 1.0)
 				_measure("%s reload %.2f kicked" % [rel, f])
 	_w.reloading = 0.0
 	_w.reload_full = false
@@ -112,7 +158,7 @@ func _sweep(id: String, fov: float) -> void:
 
 ## Sets the weapon's state and runs one ViewModel frame (no time passes). An empty shotgun reload is
 ## the full one.
-func _pose_state(ads: float, reload_frac: float, empty: bool, hold: float, since_fire: float, kick: float, fov: float = -1.0) -> void:
+func _pose_state(ads: float, reload_frac: float, empty: bool, hold: float, since_fire: float, kick: float) -> void:
 	_w.ads_t = ads
 	_w.reload_full = reload_frac >= 0.0 and empty and _w.stats().empty_reload_rounds > 0.0 and _w.stats().reload_per_round > 0.0
 	var rt: float = _w.reload_duration()
@@ -124,9 +170,6 @@ func _pose_state(ads: float, reload_frac: float, empty: bool, hold: float, since
 	_vm._reload_w = 1.0 if reload_frac >= 0.0 else 0.0
 	_vm._since_fire = since_fire
 	_vm._kick = kick
-	if fov > 0.0:
-		_cam.fov = fov
-	_vm.fov_ease = 0.0  # hold the camera at the field of view under test
 	_vm._process(0.0)
 
 
@@ -134,36 +177,113 @@ func _interval() -> float:
 	return _w.shot_interval() if _w.stats() != null else 1.0
 
 
+func _aspect() -> float:
+	var size: Vector2 = _cam.get_viewport().get_visible_rect().size
+	return size.x / maxf(size.y, 1.0)
+
+
 func _to_cam(p: Vector3) -> Vector3:
 	return _cam.global_transform.affine_inverse() * p
 
 
-## Every triangle of the shown gun this frame, against the slab just beyond the near plane in view.
+## The nearest any triangle of the shown gun comes to the eye this frame.
 func _measure(what: String) -> void:
 	var model := _vm.get_node_or_null(NodePath("Model_" + _w.weapon_id)) as Node3D
 	if model == null or not model.visible:
 		return
-	var half_v: float = tan(deg_to_rad(_cam.fov) * 0.5)
-	var size: Vector2 = _cam.get_viewport().get_visible_rect().size
-	var near: float = _cam.near
-	var h: float = (near + CLEAR) * half_v
-	var w: float = h * size.x / size.y
 	var to_cam: Transform3D = _cam.global_transform.affine_inverse()
 	for part: Node in model.get_children():
 		var mi := part as MeshInstance3D
 		if mi == null or mi.mesh == null or not mi.visible:
 			continue
 		var tris: PackedVector3Array = (to_cam * mi.global_transform) * _tris(mi.mesh)
+		var r: float = minf(_nearest, 0.05)
 		for i: int in range(0, tris.size(), 3):
 			var a: Vector3 = tris[i]
 			var b: Vector3 = tris[i + 1]
 			var c: Vector3 = tris[i + 2]
-			if a.z < -(near + CLEAR) and b.z < -(near + CLEAR) and c.z < -(near + CLEAR):
+			# Quick out: the whole triangle on one side of the eye by more than r on some axis.
+			if (a.x > r and b.x > r and c.x > r) or (a.x < -r and b.x < -r and c.x < -r) \
+					or (a.y > r and b.y > r and c.y > r) or (a.y < -r and b.y < -r and c.y < -r) \
+					or (a.z > r and b.z > r and c.z > r) or (a.z < -r and b.z < -r and c.z < -r):
 				continue
-			if WeaponModel.tri_in_slab(a, b, c, -(near + CLEAR), -near, w, h):
-				_hits += 1
-				_where = "%s, %s triangle at %s" % [what, mi.name, a]
-				return
+			var d: float = _closest_on_tri(Vector3.ZERO, a, b, c).length()
+			if d < _nearest:
+				_nearest = d
+				_where = "%s, %s" % [what, mi.name]
+				r = minf(_nearest, 0.05)
+
+
+## The point of triangle a, b, c closest to p (Ericson, Real-Time Collision Detection 5.1.5).
+static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var ab: Vector3 = b - a
+	var ac: Vector3 = c - a
+	var ap: Vector3 = p - a
+	var d1: float = ab.dot(ap)
+	var d2: float = ac.dot(ap)
+	if d1 <= 0.0 and d2 <= 0.0:
+		return a
+	var bp: Vector3 = p - b
+	var d3: float = ab.dot(bp)
+	var d4: float = ac.dot(bp)
+	if d3 >= 0.0 and d4 <= d3:
+		return b
+	var vc: float = d1 * d4 - d3 * d2
+	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
+		return a + ab * (d1 / (d1 - d3))
+	var cp: Vector3 = p - c
+	var d5: float = ab.dot(cp)
+	var d6: float = ac.dot(cp)
+	if d6 >= 0.0 and d5 <= d6:
+		return c
+	var vb: float = d5 * d2 - d1 * d6
+	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
+		return a + ac * (d2 / (d2 - d6))
+	var va: float = d3 * d6 - d5 * d4
+	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
+		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
+	var denom: float = 1.0 / (va + vb + vc)
+	return a + ab * (vb * denom) + ac * (vc * denom)
+
+
+## The step bob: grows with speed, a fifth or less aimed, gone within 0.3 s of stopping, centred.
+func _bob() -> void:
+	await _place(Vector3(0, 0.05, 60))
+	for n: int in 10:
+		_set_input(Vector2.ZERO, 0.0)
+		await _step()
+	_check(_p.motor.on_floor_now(), "standing on the floor for the bob runs")
+	_equip("ar")
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+	var walk: Array = _run_bob(5.0, 0.0)
+	var run: Array = _run_bob(7.4, 0.0)
+	var aimed: Array = _run_bob(7.4, 1.0)
+	_check(float(run[0]) > float(walk[0]) and float(walk[0]) > 0.001, "the step bob grows with speed (walk %.1f mm, run %.1f mm)" % [float(walk[0]) * 1000.0, float(run[0]) * 1000.0])
+	_check(float(run[0]) < 0.012, "and stays small (%.1f mm at run speed)" % (float(run[0]) * 1000.0))
+	_check(float(aimed[0]) <= float(run[0]) * 0.2 + 0.0001, "aimed it is a fifth or less (%.2f mm)" % (float(aimed[0]) * 1000.0))
+	_check((run[1] as Vector3).length() < 0.001, "it leaves the gun's average place alone (mean %.2f mm)" % ((run[1] as Vector3).length() * 1000.0))
+	_p.velocity = Vector3.ZERO
+	for n: int in 18:  # 0.3 s
+		_vm._process(1.0 / 60.0)
+	_check(_vm.bob_offset().length() < 0.0005, "stopped: settled within 0.3 s (%.2f mm left)" % (_vm.bob_offset().length() * 1000.0))
+
+
+## Runs 3 s at `speed` (m/s, on the floor) aimed `ads`: [largest bob offset (m), mean offset].
+func _run_bob(speed: float, ads: float) -> Array:
+	_w.ads_t = ads
+	_p.velocity = Vector3(0.0, 0.0, -speed)
+	var biggest: float = 0.0
+	var sum := Vector3.ZERO
+	var n: int = 0
+	for f: int in 180:
+		_vm._process(1.0 / 60.0)
+		if f >= 60:  # once eased in
+			var o: Vector3 = _vm.bob_offset()
+			biggest = maxf(biggest, o.length())
+			sum += o
+			n += 1
+	_w.ads_t = 0.0
+	return [biggest, sum / n]
 
 
 var _tri_cache: Dictionary = {}

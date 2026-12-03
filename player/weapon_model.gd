@@ -22,9 +22,8 @@ extends RefCounted
 ## it on the camera axis, through the middle of the screen. A "ScopeLens" empty marks a scoped gun:
 ## ViewModel hides it and the HUD draws the full-screen scope instead.
 ##
-## Clipping: a gun held this close may reach past the camera, but never where the player can see it
-## cut: `clips` is true when any triangle crosses the 1 cm slab just beyond the near plane inside the
-## view (camera space), and `eye_push` is how far along the view the gun must move so none does.
+## Clipping: ViewModel draws the gun with its own depth range (view_model.gdshader), so the near
+## plane never cuts it and it never sinks into walls; the gun just has to keep clear of the eye.
 
 const PATH: String = "res://assets/models/weapons/%s.glb"
 ## Parts that only show while a reload uses them.
@@ -39,18 +38,15 @@ const DRUM_TURN_HOME: float = 0.85
 const DRUM_SWING: float = PI / 3.0  ## the drum swings this far out on its hinge to reload (a chamber stays on top)
 const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
 const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
-const IRON_RELIEF: float = 0.1  ## m from the eye to the rear sight when aiming
-## m beyond the near plane no visible triangle may reach (the check wants 1 cm).
-const EYE_CLEAR: float = 0.012
-## Triangles per chunk for `clips`' quick rejection.
-const CHUNK: int = 48
+const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming (close, as CoD)
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	"ar": [Vector3.ZERO, Vector3.ZERO],
 	"shotgun": [Vector3(0.0, 0.005, 0.0), Vector3.ZERO],
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
 	"gl": [Vector3(0.0, 0.01, 0.0), Vector3.ZERO],
-	"bat": [Vector3(0.0, 0.01, 0.0), Vector3(20, 0, -10)],
+	# The bat raised, near upright, tilted back and out to the right, ready to swing.
+	"bat": [Vector3(0.16, -0.065, -0.12), Vector3(100, 56, 0)],
 }
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 
@@ -126,7 +122,7 @@ const FULL: Dictionary = {
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
 	"shotgun": [Vector3(-0.05, 0.05, 0.02), Vector3(4, 8, -40)],
-	"gl": [Vector3(-0.08, 0.06, 0.02), Vector3(4, 25, -10)],
+	"gl": [Vector3(-0.03, 0.04, -0.06), Vector3(4, 18, -10)],
 }
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
@@ -143,8 +139,9 @@ const CYCLE: Dictionary = {
 }
 const FLOURISH: Dictionary = {
 	"bat": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.08, 0.1, 0.05), Vector3(35, 20, -30)],
-			[0.75, Vector3(-0.08, 0.1, 0.05), Vector3(35, 20, -390)], [1.0, Vector3.ZERO, Vector3(0, 0, -360)]],
+		# From the raised pose: brought in a little and spun a full turn about its own length.
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.03, 0.03, 0.0), Vector3(-15, 0, -30)],
+			[0.75, Vector3(-0.03, 0.03, 0.0), Vector3(-15, 0, -390)], [1.0, Vector3.ZERO, Vector3(0, 0, -360)]],
 	},
 }
 
@@ -266,142 +263,12 @@ static func _load_round(centre: Vector3, t: float) -> Vector3:
 
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
-## axis, the rear sight IRON_RELIEF in front of the eye (ViewModel moves it on if that would clip). A
-## gun without sights keeps `fallback`.
+## axis, the rear sight IRON_RELIEF in front of the eye. A gun without sights keeps `fallback`.
 static func ads_position(model: Node3D, fallback: Vector3) -> Vector3:
 	var rear := model.get_node_or_null(^"SightRear") as Node3D if model != null else null
 	if rear == null:
 		return fallback
 	return Vector3(-rear.position.x, -rear.position.y, -IRON_RELIEF - rear.position.z)
-
-
-## Whether the gun, its shown parts posed as they are and placed by `gun` (the model's transform in
-## camera space), is cut by the near plane where it shows: any triangle inside the slab from `near` to
-## near + `clear` and inside a view of vertical half-angle tangent `tan_v` and `aspect` (width/height).
-static func clips(model: Node3D, gun: Transform3D, near: float, tan_v: float, aspect: float, clear: float = EYE_CLEAR) -> bool:
-	var z_far: float = -(near + clear)
-	var z_near: float = -near
-	var h: float = (near + clear) * tan_v
-	var w: float = h * aspect
-	for part: Node in model.get_children():
-		var mi := part as MeshInstance3D
-		if mi == null or mi.mesh == null or not mi.visible:
-			continue
-		var xf: Transform3D = gun * mi.transform
-		var data: Array = _tri_chunks(mi.mesh)
-		var corners: PackedVector3Array = xf * (data[1] as PackedVector3Array)
-		var tris: PackedVector3Array = data[0]
-		for c: int in corners.size() / 8:
-			var lo: Vector3 = corners[c * 8]
-			var hi: Vector3 = lo
-			for k: int in range(1, 8):
-				lo = lo.min(corners[c * 8 + k])
-				hi = hi.max(corners[c * 8 + k])
-			if hi.z < z_far or lo.z > z_near or lo.x > w or hi.x < -w or lo.y > h or hi.y < -h:
-				continue
-			var t0: int = c * CHUNK * 3
-			var t1: int = mini(t0 + CHUNK * 3, tris.size())
-			for i: int in range(t0, t1, 3):
-				if tri_in_slab(xf * tris[i], xf * tris[i + 1], xf * tris[i + 2], z_far, z_near, w, h):
-					return true
-	return false
-
-
-## How far (m, 0 or more) along the view (-z) the gun must move so it no longer `clips`.
-static func eye_push(model: Node3D, gun: Transform3D, near: float, tan_v: float, aspect: float) -> float:
-	if not clips(model, gun, near, tan_v, aspect):
-		return 0.0
-	var lo: float = 0.0
-	var hi: float = 0.6
-	for i: int in 9:
-		var mid: float = (lo + hi) * 0.5
-		var at: Transform3D = Transform3D(gun.basis, gun.origin + Vector3(0.0, 0.0, -mid))
-		if clips(model, at, near, tan_v, aspect):
-			lo = mid
-		else:
-			hi = mid
-	return hi
-
-
-## Whether triangle a, b, c (camera space) has any part with z_far <= z <= z_near inside the
-## rectangle |x| <= w, |y| <= h (the view's cross-section at the slab's far side, which holds it).
-static func tri_in_slab(a: Vector3, b: Vector3, c: Vector3, z_far: float, z_near: float, w: float, h: float) -> bool:
-	if maxf(a.z, maxf(b.z, c.z)) < z_far or minf(a.z, minf(b.z, c.z)) > z_near:
-		return false
-	var poly: PackedVector3Array = _clip_z(PackedVector3Array([a, b, c]), z_far, true)
-	poly = _clip_z(poly, z_near, false)
-	if poly.is_empty():
-		return false
-	# Separating axes in xy: the rectangle's two, then each polygon edge's normal.
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for p: Vector3 in poly:
-		lo = lo.min(Vector2(p.x, p.y))
-		hi = hi.max(Vector2(p.x, p.y))
-	if lo.x > w or hi.x < -w or lo.y > h or hi.y < -h:
-		return false
-	var n: int = poly.size()
-	for i: int in n:
-		var e: Vector2 = Vector2(poly[(i + 1) % n].x - poly[i].x, poly[(i + 1) % n].y - poly[i].y)
-		var axis := Vector2(-e.y, e.x)
-		if axis.length_squared() < 1e-12:
-			continue
-		var pmin: float = INF
-		var pmax: float = -INF
-		for p: Vector3 in poly:
-			var d: float = axis.dot(Vector2(p.x, p.y))
-			pmin = minf(pmin, d)
-			pmax = maxf(pmax, d)
-		var r: float = absf(axis.x) * w + absf(axis.y) * h
-		if pmin > r or pmax < -r:
-			return false
-	return true
-
-
-## The polygon's part on one side of the plane z = `z` (`keep_above`: z >= it).
-static func _clip_z(poly: PackedVector3Array, z: float, keep_above: bool) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var n: int = poly.size()
-	for i: int in n:
-		var p: Vector3 = poly[i]
-		var q: Vector3 = poly[(i + 1) % n]
-		var p_in: bool = p.z >= z if keep_above else p.z <= z
-		var q_in: bool = q.z >= z if keep_above else q.z <= z
-		if p_in:
-			out.append(p)
-		if p_in != q_in:
-			out.append(p.lerp(q, (z - p.z) / (q.z - p.z)))
-	return out
-
-
-static var _chunk_cache: Dictionary = {}
-
-
-## A mesh's triangles (three corners each) and, per CHUNK of them, the 8 corners of their bounds.
-static func _tri_chunks(mesh: Mesh) -> Array:
-	var key: int = mesh.get_instance_id()
-	if _chunk_cache.has(key):
-		return _chunk_cache[key] as Array
-	var tris := PackedVector3Array()
-	for s: int in mesh.get_surface_count():
-		var arr: Array = mesh.surface_get_arrays(s)
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if idx.is_empty():
-			tris.append_array(v)
-		else:
-			for i: int in idx:
-				tris.append(v[i])
-	var corners := PackedVector3Array()
-	for t0: int in range(0, tris.size(), CHUNK * 3):
-		var box := AABB(tris[t0], Vector3.ZERO)
-		for i: int in range(t0, mini(t0 + CHUNK * 3, tris.size())):
-			box = box.expand(tris[i])
-		for k: int in 8:
-			corners.append(box.get_endpoint(k))
-	var data: Array = [tris, corners]
-	_chunk_cache[key] = data
-	return data
 
 
 static func has_scope(model: Node3D) -> bool:
