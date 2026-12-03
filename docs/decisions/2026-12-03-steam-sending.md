@@ -47,10 +47,31 @@ Checks (ENet standing in for Steam; the friend side of `combat-dual` and `server
 unreliable, as Steam will): `dual_peer_check`, `net_session_check`, `run_net_check.sh combat-dual`
 (no corrections) and `server` pass. The Steam calls themselves (flush, status) run only with Steam.
 
+## Other players' states every second tick
+
+User, 2026-12-03 ("Yes, build it").
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| How often a player's state goes out | **To its own game every tick; to everyone else every second tick** (`RollbackSynchronizer.other_peers_state_interval = 2` on the player, a `[creation patch]` in netfox's synchronizer and transmitter) | Others see a player only through states, drawn a little in the past and blended between ticks that have one (RemoteView); the own game's prediction checks keep every tick | others look less smooth in playtests (back to 1) |
+| Full-state ticks that fall on an off tick | Go to the input's owner only; the next even tick broadcasts | No extra traffic | — |
+| Other synchronizers (props, projectiles) | Unchanged (1) | Players are most of the traffic | — |
+
+Measured with the crowd runs (ENet, same PC, one match each):
+
+| players | every tick | every second tick to others |
+|---|---|---|
+| 4 | 326 KB/s | 209 KB/s (−36%) |
+| 6 | 722 KB/s (same-day rerun; 744 before) | 422–436 KB/s (−41%) |
+
+Others' movement stayed smooth (stalls at most 0.1% of moving frames). Checks: `combat`,
+`combat-dual`, `server` pass with no corrections.
+
+Seen in passing, not caused by this (it shows with the interval at 1 too): in a 6-player crowd run
+the host logs `get_remote_sender_id on a null value` in netfox's `_ack_full_state` twice while a
+joiner connects (an ack for a player node no longer in the tree).
+
 ## Not done yet (next candidates)
 
-1. Send other players' states less often than every tick (for example every second tick); the
-   joiner's own player stays every tick. Roughly halves the upload; RemoteView already blends over
-   gaps. A design call: other players are then drawn from 64 Hz updates.
-2. Smaller states: position and yaw instead of a full `Transform3D`.
-3. Raise Steam's send rate limit above 256 KB/s if the overlay's send queue grows in a full match.
+1. Smaller states: position and yaw instead of a full `Transform3D`.
+2. Raise Steam's send rate limit above 256 KB/s if the overlay's send queue grows in a full match.

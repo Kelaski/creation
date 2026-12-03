@@ -33,6 +33,8 @@ var _latest_state_tick: int
 ## arrived late (out of order, as Steam's unreliable messages may) and is dropped, as ENet's
 ## unreliable ordered mode would.
 var _received_state_tick: Dictionary[int, int] = {}
+## [creation patch] See RollbackSynchronizer.other_peers_state_interval.
+var other_peers_state_interval: int = 1
 
 var _is_predicted_tick: bool
 var _is_initialized: bool
@@ -197,6 +199,16 @@ func transmit_state(tick: int) -> void:
 	var is_sending_diffs := NetworkRollback.enable_diff_states
 	var is_full_state_tick := not is_sending_diffs or (full_state_interval > 0 and tick > _next_full_state_tick)
 
+	# [creation patch] Off ticks go only to the input's owner (other_peers_state_interval)
+	var off_tick := other_peers_state_interval > 1 and posmod(tick, other_peers_state_interval) != 0
+	if off_tick:
+		var owner := _input_owner()
+		if owner <= 0 or not owner in _visibility_filter.get_visible_peers():
+			return
+		if is_full_state_tick or not _send_diff_state(tick, owner):
+			_send_full_state(tick, owner)
+		return
+
 	if is_full_state_tick:
 		# Broadcast new full state
 		for peer in _visibility_filter.get_rpc_target_peers():
@@ -208,26 +220,39 @@ func transmit_state(tick: int) -> void:
 	else:
 		# Send diffs to each peer
 		for peer in _visibility_filter.get_visible_peers():
-			var reference_tick := _ackd_state.get(peer, -1) as int
-			if reference_tick < 0 or not _state_history.has(reference_tick):
-				# Peer hasn't ack'd any tick, or we don't have the ack'd tick
-				# Send full state
+			if not _send_diff_state(tick, peer):
 				_send_full_state(tick, peer)
-				continue
 
-			# Prepare diff
-			var diff_state_data := _diff_state_encoder.encode(tick, reference_tick, _get_owned_state_props())
-			
-			if _diff_state_encoder.get_full_snapshot().size() == _diff_state_encoder.get_encoded_snapshot().size():
-				# State is completely different, send full state
-				_send_full_state(tick, peer)
-			else:
-				# Send only diff
-				_submit_diff_state.rpc_id(peer, diff_state_data, tick, reference_tick)
+## [creation patch] (moved out of transmit_state) Sends `peer` the diff from the state it last
+## acknowledged; false when a full state is needed instead (nothing acknowledged, or all changed).
+func _send_diff_state(tick: int, peer: int) -> bool:
+	var reference_tick := _ackd_state.get(peer, -1) as int
+	if reference_tick < 0 or not _state_history.has(reference_tick):
+		# Peer hasn't ack'd any tick, or we don't have the ack'd tick
+		return false
 
-				# Push metrics
-				NetworkPerformance.push_full_state(_diff_state_encoder.get_full_snapshot())
-				NetworkPerformance.push_sent_state(_diff_state_encoder.get_encoded_snapshot())
+	# Prepare diff
+	var diff_state_data := _diff_state_encoder.encode(tick, reference_tick, _get_owned_state_props())
+
+	if _diff_state_encoder.get_full_snapshot().size() == _diff_state_encoder.get_encoded_snapshot().size():
+		# State is completely different, send full state
+		return false
+
+	# Send only diff
+	_submit_diff_state.rpc_id(peer, diff_state_data, tick, reference_tick)
+
+	# Push metrics
+	NetworkPerformance.push_full_state(_diff_state_encoder.get_full_snapshot())
+	NetworkPerformance.push_sent_state(_diff_state_encoder.get_encoded_snapshot())
+	return true
+
+## [creation patch] The peer that owns this node's input (0: none, or it is ours).
+func _input_owner() -> int:
+	for property in _input_property_config.get_properties():
+		var owner: int = property.node.get_multiplayer_authority()
+		if owner != multiplayer.get_unique_id():
+			return owner
+	return 0
 
 func _should_broadcast(property: PropertyEntry, tick: int) -> bool:
 	# Only broadcast if we've simulated the node

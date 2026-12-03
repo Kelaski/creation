@@ -59,6 +59,13 @@ var full_state_interval: int = 24
 @export_range(0, 128, 1, "or_greater")
 var diff_ack_interval: int = 0
 
+## [creation patch] Send this node's state to peers that do not own its input only every this many
+## ticks (1: every tick). The input's owner still gets every tick's state. For players: others see
+## them through states only, blended over the ticks between (see RemoteView), so most of the upload
+## can go (docs/decisions/2026-12-03-steam-sending.md).
+@export_range(1, 8, 1)
+var other_peers_state_interval: int = 1
+
 @export_group("Inputs")
 ## Properties that define the input for the game simulation.
 ## [br][br]
@@ -124,6 +131,7 @@ func process_settings() -> void:
 	_nodes.erase(self)
 
 	_history_transmitter.sync_settings(root, enable_input_broadcast, full_state_interval, diff_ack_interval)
+	_history_transmitter.other_peers_state_interval = other_peers_state_interval
 	_history_transmitter.configure(_states, _inputs, _state_property_config, _input_property_config, visibility_filter, _property_cache, _skipset)
 	_history_recorder.configure(_states, _inputs, _state_property_config, _input_property_config, _property_cache, _skipset)
 
