@@ -66,6 +66,32 @@ var life_state: Variant:
 	set(v):
 		life.net_state = v
 
+## What other players' games get of this player instead of the six states above, every second tick
+## (docs/decisions/2026-12-03-steam-sending.md): the velocity and each component's VIEW_PROPS (what
+## drawing, events and abilities read of someone else), as bytes: velocity (3 floats), then per
+## component a u16 length and its view_state. netfox sends it, with the transform, to everyone but
+## this player's own game (RollbackSynchronizer.view_state_properties); they do not simulate it.
+var view_state: Variant:
+	get:
+		var b := StreamPeerBuffer.new()
+		b.put_float(velocity.x)
+		b.put_float(velocity.y)
+		b.put_float(velocity.z)
+		for part: Variant in [motor.view_state, slots.view_state, weapon.view_state, life.view_state]:
+			var bytes: PackedByteArray = part
+			b.put_u16(bytes.size())
+			b.put_data(bytes)
+		return b.data_array
+	set(v):
+		if not v is PackedByteArray or (v as PackedByteArray).size() < 12:
+			return
+		var b := StreamPeerBuffer.new()
+		b.data_array = v
+		velocity = Vector3(b.get_float(), b.get_float(), b.get_float())
+		for c: Node in [motor, slots, weapon, life]:
+			var n: int = b.get_u16()
+			c.set(&"view_state", b.get_data(n)[1])
+
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
 var _last_good: Transform3D  ## where this player last was in a valid state
@@ -128,6 +154,7 @@ func configure_rollback() -> void:
 		inputs.append("PlayerInput:" + prop)
 	rollback.state_properties = state
 	rollback.input_properties = inputs
+	rollback.view_state_properties = [":transform", ":view_state"]  # for everyone else (view_state)
 	# A joiner replays its own player only when the host's state differs from its prediction (a
 	# netfox patch): it used to replay its whole ping's worth of ticks every frame.
 	rollback.replay_only_on_mismatch = true

@@ -15,6 +15,18 @@ const STATE_PROPS: PackedStringArray = [
 	"alive", "protect_left", "death_count", "respawn_count", "life_key", "life_tick", "look_yaw", "look_pitch",
 ]
 static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## What other players' games get instead (see Player.view_state): the fields anything outside this
+## component reads (events, visuals, abilities, combat). The rest only drives this player's own
+## simulation, which only its own game and the host run.
+const VIEW_PROPS: PackedStringArray = [
+	"alive", "protect_left", "death_count", "respawn_count",
+]
+static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
+var view_state: Variant:
+	get:
+		return _VIEW.pack(self)
+	set(v):
+		_VIEW.unpack(self, v)
 ## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
 var net_state: Variant:
 	get:

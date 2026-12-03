@@ -98,13 +98,37 @@ else.
   them from states, RemoteView); they need only what is drawn: position, look angles, a few
   movement flags (crouch, slide, wall run), the grapple hook, alive, and weapon effects.
 
+## A view state for other players
+
+User, 2026-12-03 ("Yes, build it").
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| What other players' games get of a player | **`:transform` and `Player.view_state`** (every second tick, `RollbackSynchronizer.view_state_properties`, a `[creation patch]` RPC `_submit_view_state`): velocity, then each component's `VIEW_PROPS` packed like its full state. No diffs and no acks. The player's own game still gets the full or diff state every tick | Others only draw the player | — |
+| Which fields are in VIEW_PROPS | **Every field read anywhere outside its component** (an audit of all scripts: events, visuals, abilities, combat, HUD), plus `protect_left` (combat and hazards check spawn protection) and velocity (Hider's opacity) | Conservative: nothing another game reads is left out; what is left out (timers, cooldowns, wall and mantle vectors, contacts, request keys) only drives the player's own simulation | a new field read from outside a component: add it to VIEW_PROPS |
+| History of a player a game only draws | **Only the view states received**: netfox records no copies of it (`_is_view_only`) | Copies of a body the drawing had moved put stray places between the real states: other players hitched (measured below). Copies also cost every joiner a pack of every other player per tick | — |
+| A state for the same tick again | Taken (`_take_state_tick` drops only older ticks) | The host re-sends a tick it re-simulated after a late input | — |
+
+Measured with the crowd runs (ENet, same PC):
+
+| players | before view states | with view states |
+|---|---|---|
+| 4 | 209 KB/s | 153 KB/s (−27%) |
+| 6 | ~430 KB/s | ~307 KB/s (−29%) |
+
+Against the start of the day (every tick, full states): 326 → 153 KB/s at 4 players, 744 → 307 KB/s
+at 6 (about −55% and −59%).
+
+Smoothness at 6 players: without the copy fix, other players showed 13–27 single-frame hitches
+(0.15–0.3 m) per run against 4–7 before; RemoteView found no next state 34–115 times per 12,000
+frames and blended over odd-tick copies. With it: 2–5 hitches, no next state 2–15 times, states
+exactly 2 ticks apart. Joiners' netfox time per frame also fell from ~3.2 ms to ~1.8 ms (median).
+
+Checks: `combat`, `combat-dual`, `server`, `local`, `lobby small`, `movement_check` pass; no
+script errors in the crowd runs.
+
 ## Not done yet (next candidates)
 
-0. **A small "view state" for other players** (biggest, a design change): the owner keeps the full
-   state every tick; everyone else gets only what is drawn (see above), a few dozen bytes instead
-   of ~250. An estimate, not measured: roughly half of today's upload again, more with more players.
-   Needs a check of what other players' fields a game reads besides drawing (collisions with
-   others, grapple targets, links).
-
-1. Smaller states: position and yaw instead of a full `Transform3D`.
+1. Smaller states: position and yaw instead of a full `Transform3D` (now about a third of a view
+   state).
 2. Raise Steam's send rate limit above 256 KB/s if the overlay's send queue grows in a full match.

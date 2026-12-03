@@ -66,6 +66,12 @@ var diff_ack_interval: int = 0
 @export_range(1, 8, 1)
 var other_peers_state_interval: int = 1
 
+## [creation patch] When set: what peers that do not own this node's input get instead of the
+## state properties (every other_peers_state_interval ticks, read from the node as it stands after
+## the tick, with no diffs and no acks). For nodes those peers only draw and never simulate. The
+## input's owner keeps getting the full state every tick.
+var view_state_properties: Array[String] = []
+
 @export_group("Inputs")
 ## Properties that define the input for the game simulation.
 ## [br][br]
@@ -132,6 +138,7 @@ func process_settings() -> void:
 
 	_history_transmitter.sync_settings(root, enable_input_broadcast, full_state_interval, diff_ack_interval)
 	_history_transmitter.other_peers_state_interval = other_peers_state_interval
+	_history_transmitter.view_state_paths = view_state_properties
 	_history_transmitter.configure(_states, _inputs, _state_property_config, _input_property_config, visibility_filter, _property_cache, _skipset)
 	_history_recorder.configure(_states, _inputs, _state_property_config, _input_property_config, _property_cache, _skipset)
 
@@ -295,8 +302,18 @@ func _process_tick(tick: int) -> void:
 	_push_simset_metrics()
 
 func _on_record_tick(tick: int) -> void:
-	_history_recorder.record_state(tick)
+	# [creation patch] A node this peer only draws from view states (view_state_properties) keeps
+	# no copies of its own: its history is the view states received. Copies of its whole state
+	# cost a pack per tick and, made from a body the drawing moved, put stray places between them.
+	if not _is_view_only():
+		_history_recorder.record_state(tick)
 	_history_transmitter.transmit_state(tick)
+
+## [creation patch] Whether this peer gets only view states for this node (see above).
+func _is_view_only() -> bool:
+	if view_state_properties.is_empty() or multiplayer.is_server():
+		return false
+	return _get_owned_input_props().is_empty()
 
 func _after_rollback_loop() -> void:
 	_next_unsimulated_tick = NetworkTime.tick

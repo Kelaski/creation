@@ -35,6 +35,8 @@ var _latest_state_tick: int
 var _received_state_tick: Dictionary[int, int] = {}
 ## [creation patch] See RollbackSynchronizer.other_peers_state_interval.
 var other_peers_state_interval: int = 1
+## [creation patch] See RollbackSynchronizer.view_state_properties.
+var view_state_paths: Array[String] = []
 
 var _is_predicted_tick: bool
 var _is_initialized: bool
@@ -92,8 +94,9 @@ func _carry_forward(tick: int, before: _PropertySnapshot, actual: _PropertySnaps
 		t += 1
 
 ## [creation patch] See _received_state_tick: false for a state older than one already received.
+## The same tick again is taken: the host re-sends a tick it re-simulated (a late input).
 func _take_state_tick(sender: int, tick: int) -> bool:
-	if tick <= _received_state_tick.get(sender, -1):
+	if tick < _received_state_tick.get(sender, -1):
 		return false
 	_received_state_tick[sender] = tick
 	return true
@@ -199,8 +202,32 @@ func transmit_state(tick: int) -> void:
 	var is_sending_diffs := NetworkRollback.enable_diff_states
 	var is_full_state_tick := not is_sending_diffs or (full_state_interval > 0 and tick > _next_full_state_tick)
 
-	# [creation patch] Off ticks go only to the input's owner (other_peers_state_interval)
 	var off_tick := other_peers_state_interval > 1 and posmod(tick, other_peers_state_interval) != 0
+
+	# [creation patch] View states: everyone but the input's owner gets view_state_paths only (on
+	# on ticks); the owner gets the full or diff state, every tick.
+	if not view_state_paths.is_empty():
+		var input_owner := _input_owner()
+		if not off_tick:
+			# The recorded state where there is one (what the owner gets too), else the node's
+			var view_data: Array = []
+			var recorded := _state_history.get_snapshot(tick)
+			for path in view_state_paths:
+				if recorded.has(path):
+					view_data.append(recorded.get_value(path))
+				else:
+					view_data.append(_property_cache.get_entry(path).get_value())
+			for peer in _visibility_filter.get_visible_peers():
+				if peer != input_owner:
+					_submit_view_state.rpc_id(peer, view_data, tick)
+		if input_owner > 0 and input_owner in _visibility_filter.get_visible_peers():
+			if is_full_state_tick or not _send_diff_state(tick, input_owner):
+				_send_full_state(tick, input_owner)
+		if is_full_state_tick and is_sending_diffs:
+			_next_full_state_tick = tick + full_state_interval
+		return
+
+	# [creation patch] Off ticks go only to the input's owner (other_peers_state_interval)
 	if off_tick:
 		var owner := _input_owner()
 		if owner <= 0 or not owner in _visibility_filter.get_visible_peers():
@@ -360,6 +387,31 @@ func _submit_diff_state(data: PackedByteArray, tick: int, reference_tick: int) -
 		if diff_ack_interval > 0 and tick > _next_diff_ack_tick:
 			_ack_diff_state.rpc_id(sender, tick)
 			_next_diff_ack_tick = tick + diff_ack_interval
+
+## [creation patch] A view state (see view_state_paths): the values of view_state_paths for `tick`,
+## in that order. It becomes this tick's whole history snapshot: only those properties are set on
+## the node (this game draws it and does not simulate it).
+@rpc("any_peer", "unreliable_ordered", "call_remote")
+func _submit_view_state(data: Array, tick: int) -> void:
+	if not is_inside_tree():
+		return
+	if not _is_initialized or data.size() != view_state_paths.size():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not _take_state_tick(sender, tick):
+		return
+	if tick < NetworkRollback.history_start:
+		return
+	var snapshot := _PropertySnapshot.new()
+	for i in range(data.size()):
+		snapshot.set_value(view_state_paths[i], data[i])
+	snapshot.sanitize(sender, _property_cache)
+	if snapshot.is_empty():
+		return
+	var predicted: _PropertySnapshot = _state_history.get_snapshot(tick) if _state_history.has(tick) else null
+	_state_history.set_snapshot(tick, snapshot)
+	_latest_state_tick = tick
+	_refresh_copies(tick, predicted, snapshot)
 
 @rpc("any_peer", "reliable", "call_remote")
 func _ack_full_state(tick: int) -> void:
