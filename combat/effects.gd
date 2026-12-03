@@ -16,7 +16,8 @@ const SOUNDS_USED: Array[String] = [
 ]
 const TRACER_SPEED: float = 320.0  ## TagRush world.gd
 const TRACER_LENGTH: float = 7.0
-const FLASH_TIME: float = 0.06
+const FLASH_TIME: float = 0.04
+const FLASH_RADIUS: float = 0.02  ## m: a small pop at the muzzle, not a ball over the view
 const BLAST_GROW_TIME: float = 0.08  ## TagRush grenade_blast
 const BLAST_FADE_TIME: float = 0.25
 const MAX_TRACER_RANGE: float = 300.0
@@ -154,8 +155,8 @@ func _on_damaged_me(_amount: float, _from_pos: Vector3) -> void:
 func _flash(p: Player) -> void:
 	var mi := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
-	mesh.radius = 0.07
-	mesh.height = 0.14
+	mesh.radius = FLASH_RADIUS
+	mesh.height = FLASH_RADIUS * 2.0
 	mi.mesh = mesh
 	mi.material_override = _unshaded(Color(1.0, 0.85, 0.3))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
