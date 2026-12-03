@@ -5,23 +5,22 @@ extends Node3D
 ## turned in towards the crosshair (as Counter-Strike); aiming (PlayerWeapon.ads_t) slides it to the
 ## centre, its sights on the middle of the screen (WeaponModel.ads_position; the HUD hides the
 ## crosshair then), and zooms the camera by the weapon's `zoom`. A shot kicks it back, a bat swing
-## sweeps it across. Reloads, the pump and bolt between shots, the launcher drum's snap and the bat
-## twirl are WeaponModel's keyframed tracks, fed here from the weapon's state. No pose ever reaches
-## the camera's near plane: each frame the gun moves out along the view as far as
-## WeaponModel.eye_push says. A scoped gun (the sniper) hides itself once aimed and the HUD draws
-## the full-screen scope (scope_active) over the zoomed view. Purely visual: it reads rewound state
-## and changes none.
+## sweeps it across. Reloads, the pump and bolt between shots, the launcher drum's turn and the bat
+## twirl are WeaponModel's keyframed tracks, fed here from the weapon's state. The gun sits so close
+## its stock runs past the camera, but the player never sees it cut by the near plane: each frame it
+## moves out along the view as far as WeaponModel.eye_push says. A scoped gun (the sniper) hides
+## itself once aimed and the HUD draws the full-screen scope (scope_active) over the zoomed view.
+## Purely visual: it reads rewound state and changes none.
 
 ## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
 
-## The hip hold (WeaponModel.HIP adds each gun's own offset); its z is only where it starts: the gun
-## sits as close as it can without reaching the near plane.
-@export var hip_position: Vector3 = Vector3(0.2, -0.19, -0.05)
+## The hip hold, grip position (WeaponModel.HIP adds each gun's own offset).
+@export var hip_position: Vector3 = Vector3(0.2, -0.15, -0.15)
 ## The hip hold's turn (degrees): the muzzle in towards the crosshair.
-@export var hip_rotation: Vector3 = Vector3(3.0, 2.5, 0.0)
+@export var hip_rotation: Vector3 = Vector3(3.0, 4.0, 0.0)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
 ## Metres the gun is thrown back per point of the weapon's `kick`.
 @export var kick_back: float = 0.12
@@ -82,7 +81,7 @@ func muzzle() -> Node3D:
 ## PlayerEvents.fired on your own player.
 func on_fired() -> void:
 	_kick = 1.0
-	_drum_base += WeaponModel.drum_shot_turn(_since_fire)  # keep where the last spin got to
+	_drum_base += WeaponModel.drum_shot_turn(_cycle())  # keep where the last turn got to
 	_since_fire = 0.0
 
 
@@ -107,10 +106,10 @@ func _process(delta: float) -> void:
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0)
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0)
-	_keep_clear()
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
 	if _model != null:
 		_model.visible = not _scoped
+	_keep_clear()  # after the scope hides or shows the gun, so the frame it comes back is checked too
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
 
 
@@ -120,7 +119,7 @@ func _animate(delta: float) -> Array:
 	var reloading: bool = _weapon.reloading > 0.0
 	if reloading and not _reloading:
 		_empty = _weapon.ammo == 0
-	var rt: float = _weapon.reload_time() if reloading else 0.0
+	var rt: float = _weapon.reload_duration() if reloading else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
 	# A launcher round that went in (its reload wrapped to the next round, or ended) leaves its
 	# chamber turn behind.
@@ -139,15 +138,21 @@ func _animate(delta: float) -> Array:
 		_flourish += delta / WeaponModel.FLOURISH_TIME
 		if _flourish >= 1.0 or _built != "bat":
 			_flourish = -1.0
-	var interval: float = _weapon.shot_interval() if _weapon.stats() != null else 1.0
 	return WeaponModel.pose(_model, _built, {
-		"cycle": _since_fire / maxf(interval, 0.01),
+		"cycle": _cycle(),
 		"reload": frac,
 		"empty": _empty,
+		"full": _weapon.reload_full,
 		"hold": _hold,
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_since_fire) + WeaponModel.drum_load_turn(frac),
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
 		"flourish": _flourish,
 	})
+
+
+## Time since your last shot over the time between shots (1 or more: ready again).
+func _cycle() -> float:
+	var interval: float = _weapon.shot_interval() if _weapon.stats() != null else 1.0
+	return _since_fire / maxf(interval, 0.01)
 
 
 ## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
@@ -169,14 +174,10 @@ func _rebuild() -> void:
 	_model = WeaponModel.build(_built)
 	add_child(_model)
 	_set_layer(_model)
-	var near: float = _camera.near if _camera != null else 0.05
-	_ads_target = WeaponModel.ads_position(_model, ads_position, near)
+	_ads_target = WeaponModel.ads_position(_model, ads_position)
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)
-	# As close as the gun at rest can sit: its stock just clear of the near plane.
-	WeaponModel.pose(_model, _built, {})
-	_hip_target.z -= WeaponModel.eye_push(_model, Transform3D(Basis.from_euler(_hip_rot), _hip_target), near)
 
 
 ## Your gun on VIEW_LAYER only.
@@ -187,13 +188,15 @@ func _set_layer(n: Node) -> void:
 		_set_layer(c)
 
 
-## Moves the gun out along the view until no part of it, as posed this frame, reaches the camera's
-## near plane (a kick, a reload's swing, the bolt pulled back, the bat twirl).
+## Moves the gun out along the view until no part of it, as posed this frame, shows cut by the
+## camera's near plane (a kick, a reload's swing, the bolt pulled back, the bat twirl).
 func _keep_clear() -> void:
-	if _model == null or _camera == null:
+	if _model == null or _camera == null or not _model.visible:
 		return
+	var size: Vector2 = _camera.get_viewport().get_visible_rect().size
+	var aspect: float = size.x / maxf(size.y, 1.0)
 	var to_cam: Transform3D = _camera.transform.affine_inverse() * transform * _model.transform
-	var push: float = WeaponModel.eye_push(_model, to_cam, _camera.near)
+	var push: float = WeaponModel.eye_push(_model, to_cam, _camera.near, tan(deg_to_rad(_camera.fov) * 0.5), aspect)
 	if push > 0.0:
 		position -= _camera.transform.basis.z * push
 

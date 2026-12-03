@@ -23,6 +23,9 @@ func _ready() -> void:
 	test_grenade()
 	test_poses()
 	test_drum_clear()
+	test_chamber_on_bore()
+	test_bolt_slot()
+	test_round_seat()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -98,6 +101,19 @@ func test_poses() -> void:
 	_check(shell.visible, "a shell shows while it goes into the loading port")
 	var held: Array = WeaponModel.pose(sg, "shotgun", {"reload": 0.9, "hold": 1.0})
 	_check(not shell.visible and (held[1] as Vector3).length() > 0.3, "between shells the shell is gone and the gun stays tilted")
+	# From empty: one quick reload feeds shell after shell, then racks the pump.
+	var fed: int = 0
+	var was: bool = false
+	for k: int in 201:
+		WeaponModel.pose(sg, "shotgun", {"reload": k / 200.0, "full": true, "hold": 1.0})
+		if shell.visible and not was:
+			fed += 1
+		was = shell.visible
+	_check(fed >= 4, "empty shotgun reload: shells go in one after another (%d)" % fed)
+	WeaponModel.pose(sg, "shotgun", {"reload": 0.89, "full": true, "hold": 1.0})
+	_check(pump.position.z > (pump.get_meta(&"rest") as Vector3).z + 0.06 and not shell.visible, "empty shotgun reload: the pump is racked at the end")
+	WeaponModel.pose(sg, "shotgun", {"reload": 1.0, "full": true, "hold": 0.0})
+	_check(_moved(pump) < 0.001, "empty shotgun reload: the pump is home when it ends")
 	sg.free()
 	# The sniper's bolt lifts and cycles between shots; its reload works the bolt round a new round.
 	var sn: Node3D = WeaponModel.build("sniper")
@@ -137,24 +153,25 @@ func test_poses() -> void:
 	# hinge and each grenade goes into the top chamber's rear.
 	var gl: Node3D = WeaponModel.build("gl")
 	var step: float = TAU / 6.0
-	_check(is_zero_approx(WeaponModel.drum_shot_turn(0.0)) and is_equal_approx(WeaponModel.drum_shot_turn(WeaponModel.DRUM_TURN_TIME), step), "a shot turns the drum exactly one chamber")
+	# The turn plays over the downtime between shots: visibly under way, then home before the next.
+	_check(is_zero_approx(WeaponModel.drum_shot_turn(0.0)) and is_equal_approx(WeaponModel.drum_shot_turn(1.0), step), "a shot turns the drum exactly one chamber (60 deg)")
+	_check(WeaponModel.drum_shot_turn(0.3) <= step * 0.6 and WeaponModel.drum_shot_turn(0.3) > 0.0, "at 30%% of the downtime the turn is under way with 40%%+ to go (%.0f deg)" % rad_to_deg(WeaponModel.drum_shot_turn(0.3)))
+	_check(is_equal_approx(WeaponModel.drum_shot_turn(0.85), step) and is_equal_approx(WeaponModel.drum_shot_turn(0.9), step), "home by 85%% of the downtime")
 	var peak: float = 0.0
-	for k: int in 23:
-		peak = maxf(peak, WeaponModel.drum_shot_turn(WeaponModel.DRUM_TURN_TIME * k / 22.0))
-	_check(peak > step * 1.02 and peak < step * 1.25, "the turn snaps a little past the chamber and settles (peak %.0f%%)" % (100.0 * peak / step))
-	_check(WeaponModel.DRUM_TURN_TIME <= 0.12 and is_equal_approx(WeaponModel.drum_shot_turn(0.12), step) and is_equal_approx(WeaponModel.drum_shot_turn(0.5), step), "the snap is one chamber (60 deg), done within 0.12 s (%.2f s)" % WeaponModel.DRUM_TURN_TIME)
-	_check(WeaponModel.drum_shot_turn(1.0 / 60.0) > step * 0.3, "the snap starts at the shot (%.0f deg one frame in)" % rad_to_deg(WeaponModel.drum_shot_turn(1.0 / 60.0)))
+	for k: int in 101:
+		peak = maxf(peak, WeaponModel.drum_shot_turn(k / 100.0))
+	_check(peak > step * 1.01 and peak < step * 1.1, "it turns a touch past and settles (peak %.0f%%)" % (100.0 * peak / step))
 	var base: float = 0.0
-	var since: float = 10.0
-	for n: int in 4:  # four shots, 2 s apart (the launcher fires every 2 s)
-		base += WeaponModel.drum_shot_turn(since)
-		since = 2.0
-	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(since) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: four chambers on (ViewModel's running angle)")
+	var cyc: float = 10.0
+	for n: int in 4:  # four shots, each once the last could go again (ViewModel's running angle)
+		base += WeaponModel.drum_shot_turn(cyc)
+		cyc = 1.0
+	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(cyc) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: exactly 240 deg on")
 	var drum: Node3D = _part(gl, "Drum")
 	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
 	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0, "drum": 0.0})
-	_check(drum.position.x < -0.08 and is_equal_approx(drum.rotation.z, PI * 0.5), "reloading: the drum swings out on its hinge (x %.3f)" % drum.position.x)
+	_check(drum.position.x < -0.075 and is_equal_approx(drum.rotation.z, WeaponModel.DRUM_SWING), "reloading: the drum swings out on its hinge (x %.3f)" % drum.position.x)
 	var rnd: Node3D = _part(gl, "Round")
 	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.07, "a grenade comes in behind the swung-out drum")
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
@@ -218,3 +235,100 @@ func _verts(mesh: Mesh) -> PackedVector3Array:
 	for i: int in mesh.get_surface_count():
 		out.append_array(mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	return out
+
+
+## The launcher's top chamber lies on the barrel's bore, at rest and after every shot's turn.
+func test_chamber_on_bore() -> void:
+	var gl: Node3D = WeaponModel.build("gl")
+	var drum := gl.get_node(^"Drum") as Node3D
+	var muzzle := gl.get_node(^"Muzzle") as Node3D
+	var bore := Vector2(muzzle.position.x, muzzle.position.y)
+	var worst: float = 0.0
+	for shots: int in 7:
+		WeaponModel.pose(gl, "gl", {"drum": WeaponModel.DRUM_STEP * shots, "hold": 0.0})
+		var nearest: float = INF
+		for k: int in 6:  # the chamber nearest the bore must sit on it
+			var a: float = drum.rotation.z + TAU * k / 6.0 + PI / 6.0
+			var ch := Vector2(drum.position.x, drum.position.y) + Vector2(cos(a), sin(a)) * WeaponModel.CHAMBER_R
+			nearest = minf(nearest, ch.distance_to(bore))
+		worst = maxf(worst, nearest)
+	_check(worst < 0.001, "gl: a chamber sits on the bore at rest and after 1-6 shots (off by %.2f mm)" % (worst * 1000.0))
+	gl.free()
+
+
+## The sniper's bolt handle never passes through the solid bolt housing: at every bolt pose of the
+## cycle and the reload, no handle vertex sits in the housing's wall outside the cut slot and port.
+func test_bolt_slot() -> void:
+	var sn: Node3D = WeaponModel.build("sniper")
+	var bolt := sn.get_node(^"Bolt") as MeshInstance3D
+	var axis := Vector2(0.0, 0.03)  # the bolt's axis (weapons.py)
+	var handle := PackedVector3Array()
+	for v: Vector3 in _verts(bolt.mesh):
+		if Vector2(v.x, v.y).length() > 0.0125:  # off the bolt body: the handle and knob
+			handle.append(v)
+	var hits: int = 0
+	var where: String = ""
+	var clear: float = INF
+	for track: String in ["cycle", "reload"]:
+		for k: int in 101:
+			WeaponModel.pose(sn, "sniper", {track: k / 100.0, "empty": true})
+			for v: Vector3 in handle:
+				var p: Vector3 = bolt.transform * v
+				var d: float = Vector2(p.x, p.y).distance_to(axis)
+				var ang: float = fposmod(rad_to_deg(atan2(p.y - axis.y, p.x)), 360.0)
+				if d < 0.013 or d > 0.022:
+					continue
+				var open: bool = _in_slot(p.z, ang)
+				if not open:
+					hits += 1
+					where = "%s %.2f z %.3f at %.0f deg" % [track, k / 100.0, p.z, ang]
+				elif p.z < 0.19 and p.z > 0.03:
+					clear = minf(clear, _slot_margin(p.z, ang))
+	_check(hits == 0, "sniper: the bolt handle runs in its slot, never through the housing (%d hits %s)" % [hits, where])
+	if hits == 0 and OS.has_environment("CHECK_VERBOSE"):
+		print("INFO sniper bolt: nearest handle vertex to a slot edge %.1f deg" % clear)
+	sn.free()
+
+
+## weapons.py's housing behind the port: which angles are open at depth z.
+func _in_slot(z: float, ang: float) -> bool:
+	if z < 0.03 or z > 0.19:
+		return z > 0.19  # ahead of the port the housing is solid; behind 0.19 it is open
+	var gaps: Array = []
+	if z < 0.071 or (z > 0.089 and z < 0.11):
+		gaps = [[20.0, 110.0]]
+	elif z <= 0.089:
+		gaps = [[-33.0, 110.0]]
+	else:
+		gaps = [[30.0, 66.0]]
+	for g: Array in gaps:
+		var a: float = ang if ang <= 180.0 else ang - 360.0
+		if a >= float(g[0]) and a <= float(g[1]):
+			return true
+	return false
+
+
+func _slot_margin(z: float, ang: float) -> float:
+	var a: float = ang if ang <= 180.0 else ang - 360.0
+	if z < 0.071 or (z > 0.089 and z < 0.11):
+		return minf(a - 20.0, 110.0 - a)
+	elif z <= 0.089:
+		return minf(a + 33.0, 110.0 - a)
+	return minf(a - 30.0, 66.0 - a)
+
+
+## The sniper's reload round seats on the bolt's axis inside the open port, ahead of the bolt face
+## pulled back, before the bolt pushes it home.
+func test_round_seat() -> void:
+	var sn: Node3D = WeaponModel.build("sniper")
+	var rnd := sn.get_node(^"Round") as MeshInstance3D
+	var bolt := sn.get_node(^"Bolt") as MeshInstance3D
+	WeaponModel.pose(sn, "sniper", {"reload": 0.56, "empty": true})
+	var c: Vector3 = rnd.transform * rnd.mesh.get_aabb().get_center()
+	var back: float = (rnd.transform * rnd.mesh.get_aabb().end).z
+	var face: float = bolt.position.z + (0.03 - 0.06)  # the bolt body's front: z 0.03 at rest, origin 0.06
+	var off: float = Vector2(c.x, c.y).distance_to(Vector2(0.0, 0.03))
+	_check(rnd.visible and off < 0.003, "sniper reload: the round seats on the bolt's axis (off %.1f mm)" % (off * 1000.0))
+	_check(c.z > 0.03 and c.z < 0.11 and back < face, "sniper reload: it sits in the open port (z %.3f) ahead of the bolt face (%.3f, round back %.3f)" % [c.z, face, back])
+	_check(bolt.position.z > (bolt.get_meta(&"rest") as Vector3).z + 0.07, "sniper reload: the bolt is back while the round goes in")
+	sn.free()

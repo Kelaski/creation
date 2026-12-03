@@ -12,6 +12,8 @@ func _ready() -> void:
 	await _ar_empties_and_reloads()
 	await _shotgun_reload_cancelled_by_firing()
 	await _ar_reload_cancelled_by_firing()
+	await _shotgun_empty_full_reload()
+	await _sniper_unscopes_and_rescopes()
 	await _bat_uses_no_ammo()
 	await _ads_moves_towards_one()
 	await _replay_repeats_shots()
@@ -269,3 +271,78 @@ func _events_fire_once() -> void:
 	_check(fired.size() == 2 and reloads[0] == 1, "after counters go back, the next shot fires once more (%d, %d)" % [fired.size(), reloads[0]])
 	ev.fired.disconnect(on_fired)
 	ev.reloaded.disconnect(on_reloaded)
+
+
+## From empty the shotgun reloads all 6 shells at once, in 4.5 shells' time, and cannot fire or be
+## cancelled until it ends; from 1-5 shells it still loads shell by shell.
+func _shotgun_empty_full_reload() -> void:
+	_equip("shotgun")
+	await _place(Vector3(0, 0.05, 56))
+	var w: PlayerWeapon = _p.weapon
+	for shot_n: int in 6:
+		for n: int in 61:
+			_weapon_input(false)
+			await _step()
+		_weapon_input(true, true)
+		await _step()
+	_check(w.ammo == 0, "shotgun emptied (%d)" % w.ammo)
+	var per: float = w.reload_time()
+	_check(w.reload_full and is_equal_approx(w.reload_duration(), per * 4.5), "from empty: one full reload of 4.5 shells' time (%.2f s vs %.2f s shell by shell)" % [w.reload_duration(), per * 6.0])
+	_check(w.reloading > per * 4.4, "the full reload runs its whole time (%.3f)" % w.reloading)
+	var before: int = w.shot_count
+	var ticks: int = 0
+	while w.reloading > 0.0 and ticks < 400:
+		var hammer: bool = w.reloading > 0.05  # hammering the trigger till the very end
+		_weapon_input(hammer, hammer and ticks % 2 == 0)
+		await _step()
+		ticks += 1
+	_check(w.shot_count == before, "no shot goes off during the full reload (%d)" % (w.shot_count - before))
+	_check(absf(ticks / 60.0 - per * 4.5) < 0.05, "firing does not cancel it: it lasts %.2f s" % (ticks / 60.0))
+	_check(w.ammo == 6 and not w.reload_full, "it ends with all 6 shells (%d)" % w.ammo)
+	_weapon_input(false)
+	await _step()
+
+
+## The sniper drops its scope while the bolt cycles after a shot and while it reloads, and goes back to
+## it by itself if aim is still held; let go of aim and it stays at the hip.
+func _sniper_unscopes_and_rescopes() -> void:
+	_equip("sniper")
+	await _place(Vector3(0, 0.05, 52))
+	var w: PlayerWeapon = _p.weapon
+	for n: int in 20:
+		_weapon_input(false, false, true)
+		await _step()
+	_check(w.ads_t == 1.0, "sniper scoped in (%.2f)" % w.ads_t)
+	_weapon_input(true, true, true)
+	await _step()
+	_check(w.shot_count > 0 and (w.fire_cd > 0.0 or w.reloading > 0.0), "sniper shot: the bolt cycles and it reloads")
+	for n: int in 20:
+		_weapon_input(false, false, true)
+		await _step()
+	_check(w.ads_t == 0.0, "aim held, but the scope drops while it cycles and reloads (%.2f)" % w.ads_t)
+	var ticks: int = 0
+	while (w.fire_cd > 0.0 or w.reloading > 0.0) and ticks < 400:
+		_weapon_input(false, false, true)
+		await _step()
+		ticks += 1
+	_check(w.ads_t < 0.2, "still out of the scope until the cycle and reload end (%.2f)" % w.ads_t)
+	for n: int in 12:
+		_weapon_input(false, false, true)
+		await _step()
+	_check(w.ads_t == 1.0, "aim still held: back in the scope by itself (%.2f)" % w.ads_t)
+	_weapon_input(true, true, true)
+	await _step()
+	for n: int in 200:
+		_weapon_input(false)
+		await _step()
+	_check(w.ads_t == 0.0, "aim let go: it stays at the hip after the reload (%.2f)" % w.ads_t)
+	# Other guns keep aiming through their shots.
+	_equip("ar")
+	for n: int in 20:
+		_weapon_input(false, false, true)
+		await _step()
+	_weapon_input(true, true, true)
+	await _step()
+	_check(w.ads_t == 1.0, "the rifle stays aimed through a shot (%.2f)" % w.ads_t)
+	_weapon_input(false)
+	await _step()

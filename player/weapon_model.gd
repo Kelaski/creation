@@ -19,28 +19,38 @@ extends RefCounted
 ## Reload twirls it.
 ##
 ## Aiming: the empties "SightRear" and "SightFront" mark each gun's sight line; `ads_position` puts
-## it on the camera axis, through the middle of the screen, far enough out that no part of the gun
-## reaches the camera's near plane (`eye_push` keeps every pose clear of it too). A "ScopeLens"
-## empty marks a scoped gun: ViewModel hides it and the HUD draws the full-screen scope instead.
+## it on the camera axis, through the middle of the screen. A "ScopeLens" empty marks a scoped gun:
+## ViewModel hides it and the HUD draws the full-screen scope instead.
+##
+## Clipping: a gun held this close may reach past the camera, but never where the player can see it
+## cut: `clips` is true when any triangle crosses the 1 cm slab just beyond the near plane inside the
+## view (camera space), and `eye_push` is how far along the view the gun must move so none does.
 
 const PATH: String = "res://assets/models/weapons/%s.glb"
 ## Parts that only show while a reload uses them.
 const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round"]
 const DRUM_STEP: float = TAU / 6.0
-const DRUM_TURN_TIME: float = 0.1  ## s: the launcher's drum snaps one chamber per shot, overshooting
-const DRUM_SWING: float = PI * 0.5  ## the drum swings this far out on its hinge to reload
+## The launcher's drum turns one chamber per shot over the time between shots: from DRUM_TURN_FROM
+## of the interval, a touch past by DRUM_TURN_PAST, settled home by DRUM_TURN_HOME (before the next
+## shot can go).
+const DRUM_TURN_FROM: float = 0.1
+const DRUM_TURN_PAST: float = 0.72
+const DRUM_TURN_HOME: float = 0.85
+const DRUM_SWING: float = PI / 3.0  ## the drum swings this far out on its hinge to reload (a chamber stays on top)
 const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
 const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
-const IRON_RELIEF: float = 0.16  ## m from the eye to the rear sight when aiming, at the least
-## m every part of the gun keeps in front of the camera's near plane (the check wants 1 cm).
-const EYE_CLEAR: float = 0.015
+const IRON_RELIEF: float = 0.1  ## m from the eye to the rear sight when aiming
+## m beyond the near plane no visible triangle may reach (the check wants 1 cm).
+const EYE_CLEAR: float = 0.012
+## Triangles per chunk for `clips`' quick rejection.
+const CHUNK: int = 48
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	"ar": [Vector3.ZERO, Vector3.ZERO],
 	"shotgun": [Vector3(0.0, 0.005, 0.0), Vector3.ZERO],
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
-	"gl": [Vector3(0.01, -0.02, 0.0), Vector3.ZERO],
-	"bat": [Vector3(0.0, -0.02, 0.0), Vector3(20, 0, -10)],
+	"gl": [Vector3(0.0, 0.01, 0.0), Vector3.ZERO],
+	"bat": [Vector3(0.0, 0.01, 0.0), Vector3(20, 0, -10)],
 }
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 
@@ -76,8 +86,11 @@ const RELOAD: Dictionary = {
 		"Bolt": [[0.12, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.3, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)],
 			[0.68, Vector3.ZERO, Vector3(0, 0, 65)], [0.74, Vector3.ZERO, Vector3.ZERO]],
-		"Round": [[0.3, Vector3(-0.09, 0.09, 0.06), Vector3(0, 0, -40)], [0.46, Vector3(-0.02, 0.03, 0.03), Vector3(0, 0, -10)],
-			[0.58, Vector3(0.0, 0.0, 0.0), Vector3.ZERO], [0.68, Vector3(0.0, 0.0, -0.06), Vector3.ZERO]],
+		# In from the right, down through the open port ahead of the pulled-back bolt face, seated on the
+		# bolt's axis, then pushed forward into the chamber as the bolt closes.
+		"Round": [[0.3, Vector3(0.08, 0.02, 0.075), Vector3(0, 0, -20)], [0.44, Vector3(0.02, 0.012, 0.075), Vector3(0, 0, -5)],
+			[0.52, Vector3(0.0, 0.0, 0.075), Vector3.ZERO], [0.62, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
+			[0.68, Vector3(0.0, 0.0, 0.0), Vector3.ZERO]],
 		"show": {&"Round": [0.3, 0.68]},
 	},
 }
@@ -92,6 +105,22 @@ const ROUND: Dictionary = {
 	"gl": {
 		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Round": [0.0, 0.44]},  # its path follows the swung-out drum (_load_round)
+	},
+}
+## A full reload from empty (PlayerWeapon.reload_full), on its whole progress: shells fed in quick
+## succession, then the pump racked. "show" may list several [from, to] windows.
+const FULL: Dictionary = {
+	"shotgun": {
+		"gun": [[0.85, Vector3.ZERO, Vector3.ZERO], [0.9, Vector3(0.0, 0.02, 0.03), Vector3(-6, 0, -12)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Shell": [
+			[0.04, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.1, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.15, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.19, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.25, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.3, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.34, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.4, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.45, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.49, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.55, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.6, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.64, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.7, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.75, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.79, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)]],
+		"Pump": [[0.82, Vector3.ZERO, Vector3.ZERO], [0.89, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.96, Vector3.ZERO, Vector3.ZERO]],
+		"show": {&"Shell": [[0.04, 0.155], [0.19, 0.305], [0.34, 0.455], [0.49, 0.605], [0.64, 0.755]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
@@ -151,7 +180,8 @@ static func build(id: String) -> Node3D:
 ## ViewModel to add. `s`: "cycle" (time since the last shot over the time between shots; 1 or more:
 ## done), "reload" (progress through the reload, or through the round being loaded on the shotgun
 ## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
-## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "drum"
+## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "full"
+## (a full reload from empty: "reload" is its whole progress), "drum"
 ## (the launcher drum's angle, radians), "flourish" (the bat twirl's progress; -1: none).
 static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var pos: Vector3 = Vector3.ZERO
@@ -160,7 +190,10 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var t: float = -1.0
 	var reload: float = float(s.get("reload", -1.0))
 	var flourish: float = float(s.get("flourish", -1.0))
-	if reload >= 0.0 and ROUND.has(id):
+	if reload >= 0.0 and bool(s.get("full", false)) and FULL.has(id):
+		tracks = FULL[id]
+		t = reload
+	elif reload >= 0.0 and ROUND.has(id):
 		tracks = ROUND[id]
 		t = reload
 	elif reload >= 0.0 and RELOAD.has(id):
@@ -188,7 +221,10 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		var show: Dictionary = tracks.get("show", {}) as Dictionary
 		var hide: Dictionary = tracks.get("hide", {}) as Dictionary
 		if show.has(name):
-			vis = t >= float(show[name][0]) and t < float(show[name][1])
+			var windows: Array = show[name] if show[name][0] is Array else [show[name]]
+			vis = false
+			for win: Array in windows:
+				vis = vis or (t >= float(win[0]) and t < float(win[1]))
 		if hide.has(name) and t >= float(hide[name][0]) and t < float(hide[name][1]):
 			vis = false
 		p.visible = vis
@@ -230,49 +266,142 @@ static func _load_round(centre: Vector3, t: float) -> Vector3:
 
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
-## axis, the rear sight at least IRON_RELIEF in front of the eye and far enough out that the whole
-## gun at rest (its stock, the scope's eyecup) stays EYE_CLEAR beyond a `near` plane. A gun without
-## sights keeps `fallback`.
-static func ads_position(model: Node3D, fallback: Vector3, near: float = 0.05) -> Vector3:
+## axis, the rear sight IRON_RELIEF in front of the eye (ViewModel moves it on if that would clip). A
+## gun without sights keeps `fallback`.
+static func ads_position(model: Node3D, fallback: Vector3) -> Vector3:
 	var rear := model.get_node_or_null(^"SightRear") as Node3D if model != null else null
 	if rear == null:
 		return fallback
-	var back: float = rest_aabb(model).end.z  # the gun's rearmost point, model space
-	var relief: float = maxf(IRON_RELIEF, back - rear.position.z + near + EYE_CLEAR)
-	return Vector3(-rear.position.x, -rear.position.y, -relief - rear.position.z)
+	return Vector3(-rear.position.x, -rear.position.y, -IRON_RELIEF - rear.position.z)
 
 
-## The gun's bounds at rest in its own space (every visible part, reload-only ones left out).
-static func rest_aabb(model: Node3D) -> AABB:
-	var box: AABB = AABB()
-	var first: bool = true
-	for part: Node in model.get_children():
-		var mi := part as MeshInstance3D
-		if mi == null or mi.mesh == null or StringName(mi.name) in RELOAD_ONLY:
-			continue
-		var at: Transform3D = Transform3D(Basis.from_euler(mi.get_meta(&"rest_rot", mi.rotation) as Vector3),
-			mi.get_meta(&"rest", mi.position) as Vector3)
-		var b: AABB = at * mi.mesh.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	return box
-
-
-## How far (m, 0 or more) the gun must move along the view (-z) so every corner of every shown
-## part's bounds, posed as it is now and placed by `gun` (the model's transform in camera space),
-## stays EYE_CLEAR beyond the camera's `near` plane. ViewModel moves it that far each frame.
-static func eye_push(model: Node3D, gun: Transform3D, near: float) -> float:
-	var limit: float = -(near + EYE_CLEAR)
-	var worst: float = -INF
+## Whether the gun, its shown parts posed as they are and placed by `gun` (the model's transform in
+## camera space), is cut by the near plane where it shows: any triangle inside the slab from `near` to
+## near + `clear` and inside a view of vertical half-angle tangent `tan_v` and `aspect` (width/height).
+static func clips(model: Node3D, gun: Transform3D, near: float, tan_v: float, aspect: float, clear: float = EYE_CLEAR) -> bool:
+	var z_far: float = -(near + clear)
+	var z_near: float = -near
+	var h: float = (near + clear) * tan_v
+	var w: float = h * aspect
 	for part: Node in model.get_children():
 		var mi := part as MeshInstance3D
 		if mi == null or mi.mesh == null or not mi.visible:
 			continue
-		var b: AABB = mi.mesh.get_aabb()
-		var to_cam: Transform3D = gun * mi.transform
-		for i: int in 8:
-			worst = maxf(worst, (to_cam * b.get_endpoint(i)).z)
-	return maxf(worst - limit, 0.0)
+		var xf: Transform3D = gun * mi.transform
+		var data: Array = _tri_chunks(mi.mesh)
+		var corners: PackedVector3Array = xf * (data[1] as PackedVector3Array)
+		var tris: PackedVector3Array = data[0]
+		for c: int in corners.size() / 8:
+			var lo: Vector3 = corners[c * 8]
+			var hi: Vector3 = lo
+			for k: int in range(1, 8):
+				lo = lo.min(corners[c * 8 + k])
+				hi = hi.max(corners[c * 8 + k])
+			if hi.z < z_far or lo.z > z_near or lo.x > w or hi.x < -w or lo.y > h or hi.y < -h:
+				continue
+			var t0: int = c * CHUNK * 3
+			var t1: int = mini(t0 + CHUNK * 3, tris.size())
+			for i: int in range(t0, t1, 3):
+				if tri_in_slab(xf * tris[i], xf * tris[i + 1], xf * tris[i + 2], z_far, z_near, w, h):
+					return true
+	return false
+
+
+## How far (m, 0 or more) along the view (-z) the gun must move so it no longer `clips`.
+static func eye_push(model: Node3D, gun: Transform3D, near: float, tan_v: float, aspect: float) -> float:
+	if not clips(model, gun, near, tan_v, aspect):
+		return 0.0
+	var lo: float = 0.0
+	var hi: float = 0.6
+	for i: int in 9:
+		var mid: float = (lo + hi) * 0.5
+		var at: Transform3D = Transform3D(gun.basis, gun.origin + Vector3(0.0, 0.0, -mid))
+		if clips(model, at, near, tan_v, aspect):
+			lo = mid
+		else:
+			hi = mid
+	return hi
+
+
+## Whether triangle a, b, c (camera space) has any part with z_far <= z <= z_near inside the
+## rectangle |x| <= w, |y| <= h (the view's cross-section at the slab's far side, which holds it).
+static func tri_in_slab(a: Vector3, b: Vector3, c: Vector3, z_far: float, z_near: float, w: float, h: float) -> bool:
+	if maxf(a.z, maxf(b.z, c.z)) < z_far or minf(a.z, minf(b.z, c.z)) > z_near:
+		return false
+	var poly: PackedVector3Array = _clip_z(PackedVector3Array([a, b, c]), z_far, true)
+	poly = _clip_z(poly, z_near, false)
+	if poly.is_empty():
+		return false
+	# Separating axes in xy: the rectangle's two, then each polygon edge's normal.
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p: Vector3 in poly:
+		lo = lo.min(Vector2(p.x, p.y))
+		hi = hi.max(Vector2(p.x, p.y))
+	if lo.x > w or hi.x < -w or lo.y > h or hi.y < -h:
+		return false
+	var n: int = poly.size()
+	for i: int in n:
+		var e: Vector2 = Vector2(poly[(i + 1) % n].x - poly[i].x, poly[(i + 1) % n].y - poly[i].y)
+		var axis := Vector2(-e.y, e.x)
+		if axis.length_squared() < 1e-12:
+			continue
+		var pmin: float = INF
+		var pmax: float = -INF
+		for p: Vector3 in poly:
+			var d: float = axis.dot(Vector2(p.x, p.y))
+			pmin = minf(pmin, d)
+			pmax = maxf(pmax, d)
+		var r: float = absf(axis.x) * w + absf(axis.y) * h
+		if pmin > r or pmax < -r:
+			return false
+	return true
+
+
+## The polygon's part on one side of the plane z = `z` (`keep_above`: z >= it).
+static func _clip_z(poly: PackedVector3Array, z: float, keep_above: bool) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var n: int = poly.size()
+	for i: int in n:
+		var p: Vector3 = poly[i]
+		var q: Vector3 = poly[(i + 1) % n]
+		var p_in: bool = p.z >= z if keep_above else p.z <= z
+		var q_in: bool = q.z >= z if keep_above else q.z <= z
+		if p_in:
+			out.append(p)
+		if p_in != q_in:
+			out.append(p.lerp(q, (z - p.z) / (q.z - p.z)))
+	return out
+
+
+static var _chunk_cache: Dictionary = {}
+
+
+## A mesh's triangles (three corners each) and, per CHUNK of them, the 8 corners of their bounds.
+static func _tri_chunks(mesh: Mesh) -> Array:
+	var key: int = mesh.get_instance_id()
+	if _chunk_cache.has(key):
+		return _chunk_cache[key] as Array
+	var tris := PackedVector3Array()
+	for s: int in mesh.get_surface_count():
+		var arr: Array = mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			tris.append_array(v)
+		else:
+			for i: int in idx:
+				tris.append(v[i])
+	var corners := PackedVector3Array()
+	for t0: int in range(0, tris.size(), CHUNK * 3):
+		var box := AABB(tris[t0], Vector3.ZERO)
+		for i: int in range(t0, mini(t0 + CHUNK * 3, tris.size())):
+			box = box.expand(tris[i])
+		for k: int in 8:
+			corners.append(box.get_endpoint(k))
+	var data: Array = [tris, corners]
+	_chunk_cache[key] = data
+	return data
 
 
 static func has_scope(model: Node3D) -> bool:
@@ -285,12 +414,16 @@ static func drum_load_turn(frac: float) -> float:
 	return DRUM_STEP * smoothstep(0.55, 0.72, frac) if frac >= 0.0 else 0.0
 
 
-## The drum's turn `since` seconds after a shot: one chamber in DRUM_TURN_TIME, from the shot on,
-## snapping a little past and settling back.
-static func drum_shot_turn(since: float) -> float:
-	var x: float = clampf(since / DRUM_TURN_TIME, 0.0, 1.0)
-	var c1: float = 1.70158
-	return DRUM_STEP * (1.0 + (c1 + 1.0) * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0))
+## The drum's turn `cycle` (time since the shot over the time between shots) after a shot: one
+## chamber, eased in and out over the downtime so the player sees it go round, a touch past and
+## settled home before the next shot can go.
+static func drum_shot_turn(cycle: float) -> float:
+	if cycle >= DRUM_TURN_HOME:
+		return DRUM_STEP
+	var over: float = 1.04
+	if cycle <= DRUM_TURN_PAST:
+		return DRUM_STEP * over * smoothstep(DRUM_TURN_FROM, DRUM_TURN_PAST, cycle)
+	return DRUM_STEP * lerpf(over, 1.0, smoothstep(DRUM_TURN_PAST, DRUM_TURN_HOME, cycle))
 
 
 ## [position, rotation degrees] of a track at `t`, eased between keys and held at the first and last

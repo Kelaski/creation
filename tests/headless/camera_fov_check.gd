@@ -46,6 +46,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check(not vm.scope_active() and model.visible, "not aiming: no scope, the gun shows")
 	_check(not hud.scope.visible, "not aiming: the HUD's scope is gone")
+	await _sniper_shot_unscopes(vm, hud, want_s)
 	hud.queue_free()
 	w.weapon_id = "ar"
 	m.sprinting = true
@@ -57,3 +58,43 @@ func _ready() -> void:
 
 func _near(got: float, want: float, what: String) -> void:
 	_check(absf(got - want) < 0.05, "%s (got %.2f)" % [what, got])
+
+
+## A sniper shot with aim held: the view goes back to the normal FOV with no scope while the bolt
+## cycles and it reloads, then zooms back into the scope by itself; with aim let go it stays out.
+func _sniper_shot_unscopes(vm: ViewModel, hud: PlayerHud, zoomed: float) -> void:
+	var w: PlayerWeapon = _p.weapon
+	w.refill()
+	for n: int in 20:
+		await _tick_input(false, true)
+	_near(vm.target_fov(), zoomed, "sniper scoped before the shot")
+	await _tick_input(true, true)
+	for n: int in 20:
+		await _tick_input(false, true)
+	_near(vm.target_fov(), 100.0, "after the shot, aim held: back to the normal 100 deg while it cycles and reloads")
+	_check(not vm.scope_active() and not hud.scope.visible, "after the shot: no scope")
+	var ticks: int = 0
+	while (w.fire_cd > 0.0 or w.reloading > 0.0) and ticks < 400:
+		await _tick_input(false, true)
+		ticks += 1
+	for n: int in 12:
+		await _tick_input(false, true)
+	_near(vm.target_fov(), zoomed, "cycle and reload done, aim still held: zoomed back in")
+	_check(vm.scope_active() and hud.scope.visible, "and the scope is back up by itself")
+	await _tick_input(true, true)
+	for n: int in 200:
+		await _tick_input(false, false)
+	_near(vm.target_fov(), 100.0, "aim let go during the reload: it stays at 100 deg after")
+	_check(not vm.scope_active(), "and no scope")
+
+
+## One weapon tick with the trigger and aim as given, then a frame for the view model and the HUD.
+func _tick_input(fire: bool, ads: bool) -> void:
+	_set_input(Vector2.ZERO, 0.0)
+	var i: PlayerInput = _p.input
+	i.fire_held = fire
+	i.fire_pressed = fire
+	i.ads_held = ads
+	i.reload_pressed = false
+	await _step()
+	await get_tree().process_frame
