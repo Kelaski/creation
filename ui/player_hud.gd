@@ -13,6 +13,10 @@ extends CanvasLayer
 @export var combat: Combat
 ## The map's TagMatch (tag mode's HUD follows it). Optional: without it the tag HUD stays hidden.
 @export var tag_match: TagMatch
+## The map's FfaMatch and MatchScores (free-for-all's top bar follows them). Optional: without
+## them the bar stays hidden.
+@export var ffa_match: FfaMatch
+@export var scores: MatchScores
 
 var _player: Player
 var _peak: float = 0.0
@@ -30,6 +34,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var damage_numbers: DamageNumbers = %DamageNumbers
 @onready var damage_indicator: DamageIndicator = %DamageIndicator
 @onready var tag_hud: TagHud = %TagHud
+@onready var ffa_bar: FfaBar = %FfaBar
 
 
 func bind(player: Player) -> void:
@@ -39,6 +44,9 @@ func bind(player: Player) -> void:
 	health_ammo.bind(player.health, player.weapon)
 	damage_indicator.bind(player)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
+	if ffa_bar.avatars == null:
+		ffa_bar.avatars = Avatars.for_steam(NetSession.get("steam") as SteamLobbies)
+	ffa_bar.bind(ffa_match, scores, combat, combat.id_of(player) if combat != null else multiplayer.get_unique_id())
 	if combat != null:
 		_connect(combat.hit_confirmed, _on_hit_confirmed)
 		_connect(combat.kill_feed, _on_kill_feed)

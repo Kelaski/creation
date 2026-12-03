@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _crosshair()
 	await _rebind_after_free()
 	await _tag_hud()
+	await _ffa_bar()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -144,6 +145,80 @@ func _collect_bad(n: Node, out: Array[String]) -> void:
 		out.append(String(n.name))
 	for c: Node in n.get_children():
 		_collect_bad(c, out)
+
+
+# ---- Free-for-all top bar
+
+func _ffa_state(m: FfaMatch, phase: FfaRound.Phase, extra: Dictionary = {}) -> void:
+	var d: Dictionary = m.state.to_dict()
+	d["phase"] = phase
+	for k: String in extra:
+		d[k] = extra[k]
+	m.state.apply_dict(d)
+	m.state_changed.emit()
+
+
+## The CS2-style bar: a clock, "First to N", and a tile per player sorted by kills, yours
+## underlined, the dead dimmed; hidden in tag mode and before the match starts.
+func _ffa_bar() -> void:
+	var bar: FfaBar = _hud.ffa_bar
+	_check(bar != null and not bar.visible, "the FfaBar is there, hidden with no match")
+	if bar == null:
+		return
+	var sc := MatchScores.new()
+	add_child(sc)
+	var m := FfaMatch.new()
+	m.combat = _combat
+	m.scores = sc
+	add_child(m)
+	m.now_tick = func() -> int: return 1000
+	bar.tickrate = 60
+	_hud.ffa_match = m
+	_hud.scores = sc
+	_hud.bind(_p)
+	_check(not bar.visible, "still hidden while the match is IDLE (tag mode, or before it starts)")
+	var me: int = _combat.id_of(_p)
+	_combat.register(_p)
+	for id: int in [me, 7, 8]:
+		sc.add_player(id)
+	sc.note_kill(7, 8)
+	sc.note_kill(7, me)
+	sc.note_kill(7, 8)
+	sc.note_kill(me, 8)
+	_ffa_state(m, FfaRound.Phase.COUNTDOWN, {"kill_target": 20, "limit_ticks": 600 * 60, "freeze_from_tick": 1000, "freeze_until_tick": 1000 + 150, "end_tick": 1150 + 600 * 60})
+	_check(bar.visible, "the bar shows once the match's state arrives")
+	_check(bar.status.text == "3", "countdown: 3 seconds left (%s)" % bar.status.text)
+	_check(bar.clock.text == "10:00", "countdown: the clock shows the whole limit (%s)" % bar.clock.text)
+	_check(bar.target.text == "First to 20" and bar.target.visible, "the kill target under the clock (%s)" % bar.target.text)
+	var order: Array = bar.tiles().map(func(t: PlayerTile) -> int: return t.peer_id)
+	_check(order == [7, me, 8], "one tile per player, most kills first (%s)" % [order])
+	var kills: Array = bar.tiles().map(func(t: PlayerTile) -> String: return t.kills_label.text)
+	_check(kills == ["3", "1", "0"], "each tile shows its kills (%s)" % [kills])
+	var underlined: Array = bar.tiles().map(func(t: PlayerTile) -> bool: return t.underline.visible)
+	_check(underlined == [false, true, false], "your own tile is underlined (%s)" % [underlined])
+	bar.refresh()
+	var dead: Array = bar.tiles().map(func(t: PlayerTile) -> bool: return t.dead)
+	_check(dead == [true, false, true], "players with no living player are dimmed (%s)" % [dead])
+	_check(bar.tiles()[2].modulate.a < 0.8 and bar.tiles()[1].modulate.a > 0.99, "a dimmed tile is see-through")
+	_check(bar.tiles()[0].letter.text == "P" and bar.tiles()[0].letter.visible, "no Steam picture: the name's letter on a coloured tile (%s)" % bar.tiles()[0].letter.text)
+	_ffa_state(m, FfaRound.Phase.LIVE, {"end_tick": 1000 + 5400})
+	_check(bar.clock.text == "1:30" and bar.status.text == "", "live: the time left (%s / %s)" % [bar.clock.text, bar.status.text])
+	_ffa_state(m, FfaRound.Phase.OVERTIME, {"end_tick": 900, "leaders": [7, me]})
+	_check(bar.clock.text == "0:00" and bar.status.text == "OVERTIME", "overtime (%s / %s)" % [bar.clock.text, bar.status.text])
+	_ffa_state(m, FfaRound.Phase.LIVE, {"end_tick": 0, "kill_target": 0})
+	_check(not bar.clock.visible and not bar.target.visible, "no limit and no target: no clock, no target line")
+	sc.note_kill(8, 7)
+	sc.note_kill(8, 7)
+	sc.note_kill(8, 7)
+	sc.note_kill(8, 7)
+	order = bar.tiles().map(func(t: PlayerTile) -> int: return t.peer_id)
+	_check(order == [8, 7, me], "the tiles reorder when the scores change (%s)" % [order])
+	_hud.ffa_match = null
+	_hud.bind(_p)
+	_check(not bar.visible, "no match: hidden again")
+	m.queue_free()
+	sc.queue_free()
+	await get_tree().process_frame
 
 
 # ---- Tag mode HUD

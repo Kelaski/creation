@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://dluf11vh7rdwg" path="res://ui/hud/kill_feed.gd" id="6_3ex3u"]
 [ext_resource type="Script" uid="uid://b0crbaavtd0ab" path="res://ui/hud/health_ammo.gd" id="7_e6y5o"]
 [ext_resource type="Script" uid="uid://dkolaycpyp1db" path="res://ui/hud/tag_hud.gd" id="8_f87sx"]
+[ext_resource type="Script" uid="uid://cnvvvyxpr6bmc" path="res://ui/hud/ffa_bar.gd" id="10_cyl0x"]
 
 [node name="PlayerHud" type="CanvasLayer" unique_id=2097589225]
 script = ExtResource("1_1m6my")
@@ -20,6 +21,8 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_7fmvv")
 
@@ -253,3 +256,15 @@ visible = false
 custom_minimum_size = Vector2(28, 28)
 anchors_preset = 0
 mouse_filter = 2
+
+[node name="FfaBar" type="VBoxContainer" parent="." unique_id=1655847263]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -400.0
+offset_top = 8.0
+offset_right = 400.0
+grow_horizontal = 2
+mouse_filter = 2
+script = ExtResource("10_cyl0x")
