@@ -1,6 +1,7 @@
 extends Node
 ## Free-for-all's match rules (FfaRound): the frozen countdown, the time limit, overtime on a tied
-## lead, the kill target, and the state a joiner is sent.
+## lead, the kill target, and the state a joiner is sent. MatchScores (both modes): kills, deaths,
+## ping and the scoreboard's order.
 ##   tests/tools/run_headless.sh ffa_check
 ## Exits 0 on a pass.
 
@@ -23,6 +24,7 @@ func _run() -> void:
 	_no_limit()
 	_leaver_in_overtime()
 	_round_trip()
+	_scores()
 
 
 func _round(target: int = 20, minutes: float = 10.0) -> FfaRound:
@@ -117,6 +119,50 @@ func _round_trip() -> void:
 	c.apply_dict(r.to_dict())
 	_check(c.to_dict() == r.to_dict(), "to_dict / apply_dict round-trip")
 	_check(c.phase == FfaRound.Phase.OVERTIME and Array(c.leaders) == [1, 2] and c.kill_target == 20 and c.end_tick == r.end_tick, "the copy has the phase, leaders, target and clock")
+
+
+## MatchScores on its own (an offline game is the host): kills, deaths, ping, leavers, the rows'
+## order and a joiner's copy.
+func _scores() -> void:
+	var sc := MatchScores.new()
+	add_child(sc)
+	var told: Array[int] = [0]
+	var counted: Array = []
+	sc.changed.connect(func() -> void: told[0] += 1)
+	sc.kill_counted.connect(func(k: int, v: int) -> void: counted.append([k, v]))
+	sc.add_player(1)
+	sc.add_player(2)
+	sc.add_player(3)
+	_check(sc.kills_of(1) == 0 and sc.deaths_of(1) == 0 and told[0] == 3, "added players start at 0 / 0, and each add is told (%d)" % told[0])
+	sc.note_kill(1, 2)
+	_check(sc.kills_of(1) == 1 and sc.deaths_of(2) == 1 and sc.deaths_of(1) == 0, "a kill: +1 kill for the killer, +1 death for the victim")
+	_check(counted == [[1, 2]], "kill_counted after the count (%s)" % [counted])
+	sc.note_kill(3, 3)
+	_check(sc.kills_of(3) == 0 and sc.deaths_of(3) == 1, "a self-kill: a death, no kill")
+	sc.note_kill(0, 1)
+	_check(sc.kills_of(0) == 0 and sc.deaths_of(1) == 1 and not 0 in sc.ids(), "no killer (0): a death only, no entry for 0")
+	sc.note_kill(3, 2)
+	sc.note_kill(3, 1)
+	sc.set_ping(2, 87)
+	sc.set_ping(3, 99999)
+	_check(sc.ping_of(2) == 87 and sc.ping_of(3) == MatchScores.MAX_PING, "ping is kept per player, capped (%d)" % sc.ping_of(3))
+	_check(sc.kills() == {1: 1, 2: 0, 3: 2}, "kills() by id (%s)" % [sc.kills()])
+	var name_of := func(id: int) -> String: return "P%d" % id
+	var team_of := func(id: int) -> int: return id
+	var rows: Array[Dictionary] = sc.rows(team_of, name_of)
+	var order: Array = rows.map(func(r: Dictionary) -> int: return r["id"])
+	_check(order == [3, 1, 2], "rows: most kills first, then fewer deaths (%s)" % [order])
+	_check(rows[0] == {"id": 3, "name": "P3", "team": 3, "kills": 2, "deaths": 1, "ping": MatchScores.MAX_PING}, "a row has id, name, team, kills, deaths, ping (%s)" % rows[0])
+	var copy := MatchScores.new()
+	add_child(copy)
+	copy.apply_state(sc.state())
+	_check(copy.state() == sc.state() and copy.kills_of(3) == 2 and copy.ping_of(2) == 87, "a joiner's copy has the same scores")
+	copy.apply_state({5: ["x", -2, null]})
+	_check(copy.kills_of(5) == 0 and copy.deaths_of(5) == 0 and copy.ping_of(5) == 0, "a bad state entry becomes zeros")
+	sc.forget(2)
+	_check(not 2 in sc.ids() and sc.kills().size() == 2, "a player who leaves drops off")
+	sc.queue_free()
+	copy.queue_free()
 
 
 func _check(ok: bool, what: String) -> void:

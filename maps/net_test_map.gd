@@ -58,6 +58,7 @@ var lobby: Node
 @onready var _hud: PlayerHud = $PlayerHud
 @onready var _combat: Combat = $Combat
 @onready var _tag_match: TagMatch = $TagMatch
+@onready var _scores: MatchScores = $MatchScores
 
 var _ffa: FfaRules = FfaRules.new()
 var _rules: MatchRules = _ffa
@@ -117,6 +118,11 @@ func local_player() -> Player:
 
 func combat() -> Combat:
 	return _combat
+
+
+## Kills, deaths and ping for every player (both modes).
+func scores() -> MatchScores:
+	return _scores
 
 
 func is_configured() -> bool:
@@ -336,6 +342,7 @@ func _join(id: int) -> void:
 		if not _still_wanted(id):
 			return  # left (or was taken out of the match) meanwhile
 	_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
+	_scores.send_snapshot_to(id)
 	_spawner.spawn(_spawn_data(id))
 
 

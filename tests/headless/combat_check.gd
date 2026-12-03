@@ -23,6 +23,7 @@ var _next_id: int = 2
 var _confirms: Array[Array] = []  ## hit_confirmed: [victim, amount, head, kill]
 var _feed: Array[Array] = []  ## kill_feed: [killer, victim, weapon, head]
 var _walls: Array[Node] = []
+var _scores: MatchScores  ## counts Combat's kills (every mode's scoreboard)
 var _now_late: int = 0  ## ticks the host is ahead of the shot when it resolves it (late-shot test)
 
 
@@ -31,6 +32,9 @@ func _ready() -> void:
 	_combat = Combat.new()
 	_combat.name = "Combat"
 	add_child(_combat)
+	_scores = MatchScores.new()
+	_scores.combat = _combat
+	add_child(_scores)
 	_combat.now_tick = func() -> int: return _tick + 1 + _now_late  # as NetworkTime.tick during netfox's rollback
 	_combat.spawn_points = [NEAR_SPAWN, FAR_SPAWN]
 	_combat.hit_confirmed.connect(func(v: int, a: float, h: bool, k: bool) -> void: _confirms.append([v, a, h, k]))
@@ -378,6 +382,7 @@ func _kill_respawn_heal_regen() -> void:
 	var v: Player = await _new_victim(20.0)
 	_combat.hurt(1, _id(v), 60.0, false, "ar")  # the shooter is hurt: 40 left
 	var hurt_tick: int = _tick
+	var kills_before: int = _scores.kills_of(1)
 	_check(is_equal_approx(_hp(_p), 40.0), "shooter hurt to 40 (%.1f)" % _hp(_p))
 	await _frames(3)
 	_equip("sniper")
@@ -387,6 +392,8 @@ func _kill_respawn_heal_regen() -> void:
 	await _frame()
 	_p.input.fire_held = false
 	var kill_tick: int = _tick
+	_check(_scores.kills_of(1) == kills_before + 1 and _scores.deaths_of(_id(v)) == 1, "MatchScores counts Combat's kill (%d kills, %d deaths)" % [_scores.kills_of(1), _scores.deaths_of(_id(v))])
+	_check(_scores.ids().has(1), "MatchScores lists a registered player")
 	# respawn
 	var dead_at: int = -1
 	var alive_at: int = -1
