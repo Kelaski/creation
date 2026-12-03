@@ -9,7 +9,7 @@
 # Run each style with: exec(open(".../signs.py").read()); build_all()  (or one: build("pole")).
 # (Q2 fix round: through kit.py, which runs lib.py, so the carriers reach the shared city
 # materials -- the posts are real wood now. street_post_import.gd swaps city_* for the .tres.)
-exec(open("~/Documents/creation/assets/source/interior/interior_py/kit.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/interior/interior_py/kit.py")).read())
 FRONT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))  # a face reading towards -Z
 
 

@@ -4,7 +4,7 @@
 import bpy, bmesh, math
 from mathutils import Vector
 
-ROOT = "~/Documents/creation/"
+ROOT = __import__("os").path.expanduser("~/Documents/creation/")
 S = {"O": (0.0, 0.0, 0.0), "count": {}, "coll": None, "mats": {}}
 
 COLORS = {

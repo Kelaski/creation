@@ -16,7 +16,7 @@
 #   DressA/B/C  the border wall panel's three dressings (ArenaBorder shows one per panel).
 # Saved as assets/source/street/<name>.blend, exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../props.py").read()); build_all()   (or build("bench"))
-exec(open("~/Documents/creation/assets/source/interior/interior_py/kit.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/interior/interior_py/kit.py")).read())
 _cars = open(ROOT + "assets/source/street/street_py/cars.py").read()
 exec(_cars[_cars.index("def flatten_colors"):_cars.index("def finish_car")])
 

@@ -8,7 +8,7 @@
 # apart and scales each panel to its post-to-post chord, so a 4 m panel's ends met its
 # neighbour's at the post centre, flush rail tops overlapping inside the post.
 # Run: exec(open(".../street_zfix.py").read()); fix_all()   (or one: fix("bench"))
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
 STREET = ROOT + "assets/models/street/"

@@ -11,7 +11,7 @@ import math
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
-exec(open("~/Documents/creation/assets/source/weapons/weapons_py/weapons.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/weapons/weapons_py/weapons.py")).read())
 
 ZF_GAP = 0.0003
 ZF_AREA = 2e-6

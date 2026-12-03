@@ -1,7 +1,7 @@
 # DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 6) keeps the
 # same collision as invisible -convcolonly bodies and dresses it (house_north_detail.py).
 DETAIL = globals().get("DETAIL", True)
-PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
 start((4.0, 0.0, 29.0), detail=DETAIL)
 T = 0.3

@@ -4,7 +4,7 @@
 # ONLY = "round_bun" (a global set before running) builds just that piece.
 DETAIL = globals().get("DETAIL", True)
 ONLY = globals().get("ONLY", None)
-PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
 if DETAIL:
     exec(open(PY + "rim_lib.py").read())

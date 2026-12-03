@@ -1,7 +1,7 @@
 # DETAIL = False rebuilds the Task 3 blockout (visible -convcol boxes); True (Task 5) keeps the
 # same collision as invisible -convcolonly bodies and dresses it (library_detail.py).
 DETAIL = globals().get("DETAIL", True)
-PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
 # World frame: the library stands at (7, 0, -27.2) in maps/arena_small_01.tscn (x -1..15, z -34.2..-20.2).
 start((7.0, 0.0, -27.2), detail=DETAIL)

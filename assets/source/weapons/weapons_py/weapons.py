@@ -11,7 +11,7 @@
 # reload-only "Shell" and "Round" are hidden in Godot until a reload shows them), and the "Muzzle"
 # empty at the barrel tip.
 # Run: exec(open(".../weapons.py").read()); build_all()   (or build("ar"))
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
 OUT = ROOT + "assets/models/weapons/"

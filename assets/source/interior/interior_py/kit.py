@@ -8,7 +8,7 @@
 # Collision: invisible <Name>-convcolonly boxes (Godot drops the mesh, keeps the StaticBody3D).
 # The visible pieces are joined into one mesh per piece (one draw call per material).
 # Run: exec(open(".../kit.py").read()); build_all()   (or build("sofa"))
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",

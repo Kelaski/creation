@@ -5,12 +5,12 @@
 # Writes res://assets/textures/city/{brick,plaster,boards,concrete,grime,cracks}.png and (Q2) the
 # furniture woods {oak,walnut,paintwood,plywood}.png; paint_all(["oak"]) paints just the named ones.
 # Run in Blender (numpy ships with it) or any Python with numpy:
-#   exec(open("~/Documents/creation/assets/source/textures/city/paint_textures.py").read()); paint_all()
+#   exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/textures/city/paint_textures.py")).read()); paint_all()
 import numpy as np
 import struct
 import zlib
 
-OUT = "~/Documents/creation/assets/textures/city/"
+OUT = __import__("os").path.expanduser("~/Documents/creation/assets/textures/city/")
 N = 1024
 
 

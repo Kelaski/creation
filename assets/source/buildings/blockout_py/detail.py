@@ -11,7 +11,7 @@
 # Everything is given in Godot world coordinates (x east, y up, z north), as in lib.py.
 # Detail never adds collision: anything a player can reach stays thin (a few cm proud of a face)
 # or low (rubble and steps under ~0.3 m), or sits above head height.
-exec(open("~/Documents/creation/assets/source/interior/interior_py/kit.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/interior/interior_py/kit.py")).read())
 
 CITY.update({
     "plaster_green": ("plaster", 0.5, (0.70, 0.84, 0.68)),

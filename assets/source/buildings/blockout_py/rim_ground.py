@@ -8,7 +8,7 @@
 # 0.017; bay paint 0.025; cracks 0.033; clover and leaves on the grass 0.017 / 0.025.
 # Run: exec(open(".../rim_ground.py").read())   (ONLY = "lot" / "greens" to build one)
 ONLY = globals().get("ONLY", None)
-PY = "~/Documents/creation/assets/source/buildings/blockout_py/"
+PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + "detail.py").read())
 exec(open(PY + "rim_lib.py").read())
 COLORS.update({

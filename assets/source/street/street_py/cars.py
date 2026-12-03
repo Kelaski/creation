@@ -8,7 +8,7 @@
 # few emissives; the pieces are joined into one mesh (one draw call per material) after the z-fight pass, saved as assets/source/street/<name>.blend
 # and exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../cars.py").read()); build_all()   (or build("car_wreck"))
-exec(open("~/Documents/creation/assets/source/buildings/blockout_py/lib.py").read())
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
 COLORS.update({
