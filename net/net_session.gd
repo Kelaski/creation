@@ -71,6 +71,11 @@ const STEAM_NO_NAGLE: bool = true
 ## messages wait for the end of each frame's tick loop, then go out together (_flush_steam), so
 ## nothing waits on the Nagle timer.
 const STEAM_SERVER_NAGLE: bool = true
+## The server process's Steam send rate per joiner, bytes/s (Steam's SendRateMin and SendRateMax,
+## which Valve says to set to the same value for now; Steam's default is 256 KB/s). Measured in the
+## 6-player crowd run: ~60 KB/s per joiner. This leaves room for bursts (a join's full states,
+## busy fights) and bigger lobbies without Steam holding messages back (the F3 send queue).
+const STEAM_SERVER_SEND_RATE: int = 512 * 1024
 
 ## Host: returns [phase: int, settings: Dictionary] for a joiner's handshake reply. Unset, the
 ## reply is phase 0 with no settings. Lobby sets it.
@@ -241,6 +246,9 @@ func host_local_steam(port: int) -> Error:
 	if err != OK:
 		failed.emit.call_deferred("the server couldn't listen on port %d (%s)" % [port, error_string(err)])
 		return err
+	for config: int in [Steam.NETWORKING_CONFIG_SEND_RATE_MIN, Steam.NETWORKING_CONFIG_SEND_RATE_MAX]:
+		if not Steam.setGlobalConfigValueInt32(config, STEAM_SERVER_SEND_RATE):
+			push_warning("Steam send rate not set (config %d): Steam's default (256 KB/s) applies" % config)
 	var b := SteamMultiplayerPeer.new()
 	b.no_nagle = not STEAM_SERVER_NAGLE
 	var serr: int = b.create_host(0)

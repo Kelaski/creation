@@ -139,10 +139,20 @@ func _xf_at(tick: int) -> Variant:
 	var h: _PropertyHistoryBuffer = _player.rollback._states
 	if not h.has(tick):
 		return null
-	var xf: Variant = h.get_snapshot(tick).get_value(":transform")
-	if xf == null or (h.has(tick - 1) and h.get_snapshot(tick - 1).get_value(":transform") == xf):
+	var xf: Variant = _place_in(h.get_snapshot(tick))
+	if xf == null or (h.has(tick - 1) and _place_in(h.get_snapshot(tick - 1)) == xf):
 		return null
 	return xf
+
+
+## The body's transform a netfox state holds: `:transform` (the host, and your own player), or a
+## view state's `:view_place` (someone you only draw, see Player.view_place). Null for neither.
+static func _place_in(snapshot: _PropertySnapshot) -> Variant:
+	var xf: Variant = snapshot.get_value(":transform")
+	if xf != null:
+		return xf
+	var p: Variant = snapshot.get_value(":view_place")
+	return Player.place_transform(p) if p is Vector4 else null
 
 
 ## The host: this frame's lateness sample, and every LAG_SEND_S the target from the last second's.

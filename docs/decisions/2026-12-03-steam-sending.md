@@ -127,8 +127,24 @@ exactly 2 ticks apart. Joiners' netfox time per frame also fell from ~3.2 ms to 
 Checks: `combat`, `combat-dual`, `server`, `local`, `lobby small`, `movement_check` pass; no
 script errors in the crowd runs.
 
-## Not done yet (next candidates)
+## Position and yaw, and Steam's send rate
 
-1. Smaller states: position and yaw instead of a full `Transform3D` (now about a third of a view
-   state).
-2. Raise Steam's send rate limit above 256 KB/s if the overlay's send queue grows in a full match.
+User, 2026-12-03: "Lets do the last 2".
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Where a player is, in a view state | **`Player.view_place`: a Vector4 of position and yaw** (20 bytes on the wire against 52 for `Transform3D`); RemoteView reads it from netfox's history (`_place_in`) | The body only ever turns about the up axis (Motor sets `rotation.y`, nothing else rotates or scales it) | the body tilts (then send the basis) |
+| The full state (the player's own game, the host's history) | Unchanged: `:transform` | Prediction checks compare it exactly | — |
+| The server's Steam send rate | **512 KB/s per joiner** (`NetSession.STEAM_SERVER_SEND_RATE`: SendRateMin and SendRateMax both, set globally in the server process before it listens) | Valve's header: the two should be set to the same value for now (a fixed rate; default 256 KB/s). Measured need is ~50–60 KB/s per joiner at 6 players; the rest is room for bursts and bigger lobbies | the F3 send queue grows anyway |
+
+Measured with the crowd runs (ENet, same PC; the send rate only applies over Steam):
+
+| players | before | position and yaw |
+|---|---|---|
+| 4 | 153 KB/s | 139 KB/s (−9%) |
+| 6 | ~307 KB/s | 265 KB/s (−14%) |
+
+From the start of the day: 326 → 139 KB/s at 4 players (−57%), 744 → 265 KB/s at 6 (−64%).
+Others' movement stayed smooth (jumps at most 1 per game, stalls at most 5 in ~2,400 moving
+frames). Checks: `combat`, `combat-dual`, `server`, `local`, `lobby small`, `net_session_check`,
+`life_check` pass. The send-rate call runs only with Steam (untested here).

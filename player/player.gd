@@ -69,7 +69,7 @@ var life_state: Variant:
 ## What other players' games get of this player instead of the six states above, every second tick
 ## (docs/decisions/2026-12-03-steam-sending.md): the velocity and each component's VIEW_PROPS (what
 ## drawing, events and abilities read of someone else), as bytes: velocity (3 floats), then per
-## component a u16 length and its view_state. netfox sends it, with the transform, to everyone but
+## component a u16 length and its view_state. netfox sends it, with view_place, to everyone but
 ## this player's own game (RollbackSynchronizer.view_state_properties); they do not simulate it.
 var view_state: Variant:
 	get:
@@ -91,6 +91,19 @@ var view_state: Variant:
 		for c: Node in [motor, slots, weapon, life]:
 			var n: int = b.get_u16()
 			c.set(&"view_state", b.get_data(n)[1])
+
+## Where this player is, for other players' games (with view_state): position and yaw, 20 bytes
+## sent instead of a 52-byte Transform3D. The body only ever turns about the up axis (Motor).
+var view_place: Vector4:
+	get:
+		return Vector4(position.x, position.y, position.z, rotation.y)
+	set(v):
+		transform = place_transform(v)
+
+
+## The transform a view_place stands for.
+static func place_transform(place: Vector4) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, place.w), Vector3(place.x, place.y, place.z))
 
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
@@ -154,7 +167,7 @@ func configure_rollback() -> void:
 		inputs.append("PlayerInput:" + prop)
 	rollback.state_properties = state
 	rollback.input_properties = inputs
-	rollback.view_state_properties = [":transform", ":view_state"]  # for everyone else (view_state)
+	rollback.view_state_properties = [":view_place", ":view_state"]  # for everyone else (view_state)
 	# A joiner replays its own player only when the host's state differs from its prediction (a
 	# netfox patch): it used to replay its whole ping's worth of ticks every frame.
 	rollback.replay_only_on_mismatch = true
