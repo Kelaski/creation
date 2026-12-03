@@ -1,7 +1,7 @@
 extends Node
 ## Free-for-all's match rules (FfaRound): the frozen countdown, the time limit, overtime on a tied
 ## lead, the kill target, and the state a joiner is sent. MatchScores (both modes): kills, deaths,
-## ping and the scoreboard's order.
+## ping and the scoreboard's order. Avatars: the Steam picture cache behind the top bar's tiles.
 ##   tests/tools/run_headless.sh ffa_check
 ## Exits 0 on a pass.
 
@@ -25,6 +25,7 @@ func _run() -> void:
 	_leaver_in_overtime()
 	_round_trip()
 	_scores()
+	_avatars()
 
 
 func _round(target: int = 20, minutes: float = 10.0) -> FfaRound:
@@ -163,6 +164,31 @@ func _scores() -> void:
 	_check(not 2 in sc.ids() and sc.kills().size() == 2, "a player who leaves drops off")
 	sc.queue_free()
 	copy.queue_free()
+
+
+## Avatars with a stand-in for Steam: one request per id, the picture once it arrives, nothing
+## for id 0 or without Steam, and the fallback tile's colour and letter.
+func _avatars() -> void:
+	var asked: Array[int] = []
+	var av := Avatars.new(func(sid: int) -> void: asked.append(sid))
+	var got: Array[int] = []
+	av.loaded.connect(func(sid: int) -> void: got.append(sid))
+	_check(av.texture_for(0) == null and asked.is_empty(), "no Steam id (0): no picture, nothing asked")
+	_check(av.texture_for(76561) == null and asked == [76561], "first ask: no picture yet, one request")
+	av.texture_for(76561)
+	_check(asked == [76561], "asking again doesn't request again")
+	var px := PackedByteArray()
+	px.resize(2 * 2 * 4)
+	px.fill(200)
+	av.on_avatar_loaded(76561, 2, px)
+	var tex: Texture2D = av.texture_for(76561)
+	_check(tex != null and tex.get_width() == 2 and tex.get_height() == 2 and got == [76561], "the picture arrives: a 2x2 texture, loaded(id) told")
+	av.on_avatar_loaded(999, 4, PackedByteArray([1, 2, 3]))
+	_check(av.texture_for(999) == null and got == [76561], "a picture whose data doesn't fit its size is ignored")
+	var off := Avatars.new(Callable())
+	_check(off.texture_for(76561) == null, "without Steam: never a picture")
+	_check(Avatars.fallback_color(3) == Avatars.fallback_color(3) and Avatars.fallback_color(3) != Avatars.fallback_color(4), "fallback colour: the same per id, different between ids")
+	_check(Avatars.initial("bob") == "B" and Avatars.initial("  ") == "?", "fallback letter: the name's first letter, upper case; ? for none")
 
 
 func _check(ok: bool, what: String) -> void:
