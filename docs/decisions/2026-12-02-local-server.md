@@ -94,8 +94,8 @@ steam." → "Yes, build it".
 | Who takes friends' Steam connections | **The server process** (`--server --steam`, `NetSession.host_local_steam`): it starts Steam (allowed headless only here) and listens on this account's Steam id. Friends connect to the lobby owner as with Host, and land on the server as the only copy listening | One Steam account cannot connect to itself; the host's game joins over local ENet | the real test says otherwise (below) |
 | Lobby membership | **The host's game sends the server the lobby's member ids** every 0.25 s when they change (`_net_members`, accepted from the owner only). The server admits Steam joiners on that list (with the same 3 s wait for lag) | The server is not in the lobby, so it cannot ask Steam who is | — |
 | The local side | **Bound to 127.0.0.1, and admits only the owner's token** ("Join this game through Steam." otherwise) | Nobody may skip the lobby by connecting to the port | — |
-| Menu | **"Host with separate server"** under Host (experimental tooltip). Host is unchanged and stays the fallback | Friends test it without a command line | the split proves itself (it may become Host) |
-| A server that cannot start | Its reason goes to its log. The host's game shows "Hosting with a separate server didn't work: <reason>. Use Host instead." | — | — |
+| Menu | ~~"Host with separate server" under Host~~ superseded the same day: Host is the separate server (below) | — | — |
+| A server that cannot start | Its reason goes to its log. The host's game shows "Hosting didn't work: <reason>." | — | — |
 
 Checks: `run_net_check.sh server` now also has an intruder (the local port, no token): turned away.
 Over ENet, `local`, `server`, `lobby small`, `combat-dual` and `net_session_check` pass.
@@ -105,6 +105,19 @@ Over ENet, `local`, `server`, `lobby small`, `combat-dual` and `net_session_chec
 - Whether friends' connections reach it rather than the host's game.
 - The member relay end to end.
 - Steam's names in the server.
+
+## Steam only, always a separate server
+
+User, 2026-12-02: "I want the networking to be as optimized and seamless as possible, where a player
+can only join over steam with a separate dedicated server running on the host's computer as to not
+impact their game performance."
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| The menu's Host | **Always the separate server** (`host_steam_local`); the "Host with separate server" button is gone | User | — |
+| In-process Steam host (`host_steam`) | Off the menu; the code stays as the fallback should the real Steam test fail | Keeps a way back without a rewrite | the Steam test passes (then remove it) |
+| ENet in a player's build | **None**: a release build ignores `--host`, `--join`, `--local-server` and `--dual-port`, and `--server` needs `--steam`. The server's local side is this PC only and its owner's token only. Debug builds (the editor, every headless check) keep ENet | User: joinable through Steam only | — |
+| The server's frame rate | **Uncapped** (Godot's default) | Measured mid-match with 2 players: 0.53 cores uncapped, 0.62 at `--max-fps 256`, 0.42 at 128 (run-to-run noise; headless does not spin). The cost is the simulation, which the host's game no longer runs | servers with 8+ players show up hot |
 
 ## Not done (needed before players can use it)
 

@@ -28,7 +28,7 @@ const WATCHDOG_S: float = 90.0
 const START_TIMEOUT: float = 5.0  ## the server's Lobby.start_timeout
 const KILL_TARGET: int = 3  ## the owner sets it from the room
 const FORGED_KILL_TARGET: int = 50  ## the friend asks for it, as if it were the owner
-const PLAY_S: float = 3.0  ## owner: seconds in the match before it leaves
+const PLAY_S: float = 3.0  ## owner: seconds in the match before it leaves (--play-s=<s> overrides)
 const SERVER_QUIT_S: float = 5.0  ## server: how long after its owner left it may still be up
 ## launcher: how long after leaving its server may still be up (under Main.LOCAL_STOP_S: it must
 ## close itself, not be ended)
@@ -39,6 +39,7 @@ var _log: FileAccess
 var _failed: int = 0
 var _done: bool = false
 var _main: Main
+var _play_s: float = PLAY_S
 
 
 func _ready() -> void:
@@ -48,6 +49,8 @@ func _ready() -> void:
 			_role = arg.substr(7)
 		elif arg.begins_with("--log="):
 			path = arg.substr(6)
+		elif arg.begins_with("--play-s="):
+			_play_s = arg.substr(9).to_float()
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	get_tree().create_timer(WATCHDOG_S).timeout.connect(func() -> void:
 		_check(false, "finished within %d s" % int(WATCHDOG_S))
@@ -191,8 +194,8 @@ func _run_owner() -> void:
 	ok = await _until(func() -> bool: return _player(me) != null and _player_count() == 2, 30.0)
 	_check(ok, "Start: the match loads with its own and the friend's players")
 	_check(_player(1) == null, "the server has no player")
-	await _wait(PLAY_S)
-	_check(_player(me) != null and _player(me).life.alive, "still playing after %.0f s" % PLAY_S)
+	await _wait(_play_s)
+	_check(_player(me) != null and _player(me).life.alive, "still playing after %.0f s" % _play_s)
 	if _role != "launcher":
 		_main.leave()
 		return

@@ -10,13 +10,17 @@ extends Node
 ## the settings screen (from the pause menu or the main menu). While either is up over a match the
 ## local player takes no input (PlayerInput.menu_open). The player's settings load at startup.
 ##
-## Command line (after `--`): --host, or --join=<address>, with --port=<n>: straight into the lobby
-## over ENet. --server: a server with no player of its own (docs/decisions/2026-12-02-local-server.md),
+## Hosting (the menu's Host) always runs the game on a separate server process on this PC, which
+## friends join over Steam (host_steam_local; docs/decisions/2026-12-02-local-server.md). Joining is
+## over Steam only.
+##
+## Command line (after `--`), debug builds only (the editor, the headless checks): --host, or
+## --join=<address>, with --port=<n>: straight into the lobby over ENet. --server: a server with no player of its own (docs/decisions/2026-12-02-local-server.md),
 ## headless, no screens: hosts on --port (and --dual-port=<n> too, the stand-in for Steam), gives the
 ## host's controls to the joiner with the same --owner-token=<secret>, and quits when that joiner
 ## leaves. A joiner's --owner-token sends it. --host --local-server: this game starts such a server
-## itself (on --port and the port after it) and joins it as its owner; leaving closes it. The menu's
-## "Host with separate server" does the same over Steam (host_steam_local). With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
+## itself (on --port and the port after it) and joins it as its owner; leaving closes it. In a
+## release build only --server --steam (what Host starts) is accepted: nobody joins over ENet. With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
 ## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
 
 const MATCH_SCENE: PackedScene = preload("res://maps/net_test.tscn")
@@ -35,7 +39,7 @@ const LOCAL_TRIES: int = 20
 const LOCAL_STOP_S: float = 3.0  ## after leaving, the server gets this long to close itself
 const OWNER_WAIT_S: float = 30.0  ## --server with an owner token: quits if the owner is not in by then
 const LOCAL_FAILED: String = "The server stopped (see %s)."
-const LOCAL_START_FAILED: String = "Hosting with a separate server didn't work: %s. Use Host instead."
+const LOCAL_START_FAILED: String = "Hosting didn't work: %s."
 const SERVER_FAIL_MARK: String = "the server could not start: "  ## in the server's log, before why
 
 @onready var _ui: CanvasLayer = $Ui
@@ -90,8 +94,7 @@ func show_main_menu(message: String = "") -> void:
 	var steam_ok: bool = NetSession.steam.available()
 	menu.set_steam_available(steam_ok)
 	menu.show_message(message if message != "" or steam_ok else NetSession.steam.error())
-	menu.host_pressed.connect(host_steam)
-	menu.host_server_pressed.connect(host_steam_local)
+	menu.host_pressed.connect(host_steam_local)
 	menu.browse_pressed.connect(_show_browser)
 	menu.settings_pressed.connect(open_settings)
 
@@ -242,7 +245,9 @@ func join_enet(address: String, port: int) -> void:
 	NetSession.join(address, port)
 
 
-## Hosts a Steam lobby with the remembered privacy. The lobby opens on NetSession.hosted.
+## Hosts a Steam lobby with the remembered privacy, the game running inside this one (a listen
+## server). Not on the menu (Host is host_steam_local); kept as the fallback should a server process
+## not work over Steam. The lobby opens on NetSession.hosted.
 func host_steam() -> void:
 	_drop_connection()
 	show_connecting()
@@ -318,7 +323,7 @@ func host_local(port: int) -> void:
 	_start_local(port, port + 1)
 
 
-## Hosting with a separate server over Steam (the menu): this game makes the Steam lobby (invites,
+## Host (the menu): this game makes the Steam lobby (invites,
 ## the browser, "Join Game"), then starts the server, which takes the friends' Steam connections,
 ## and joins it on this PC as its owner.
 func host_steam_local() -> void:
@@ -399,6 +404,14 @@ func _start_from_args() -> void:
 			address = arg.substr(7)
 		elif arg.begins_with("--port="):
 			port = arg.substr(7).to_int()
+	if not OS.is_debug_build():  # a player's build: Steam only
+		address = ""
+		hosting = false
+		dual_port = 0
+		if _server and not steam_side:
+			push_error("Main: " + SERVER_FAIL_MARK + "a release build serves over Steam only (--steam)")
+			_quit_game.call_deferred()
+			return
 	if address != "":
 		join_enet(address, port)
 	elif _server:
