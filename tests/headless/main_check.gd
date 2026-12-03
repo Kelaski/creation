@@ -49,6 +49,8 @@ func _host_controls_enabled(room: LobbyRoom, enabled: bool) -> bool:
 	for n: String in ["%Ffa", "%Tag", "%InviteOnly", "%FriendsOnly", "%Public", "%Small", "%Medium", "%Large"]:
 		if (room.get_node(NodePath(n)) as Button).disabled == enabled:
 			return false
+	if (room.get_node(^"%NoLimit") as Button).disabled == enabled:
+		return false
 	return (room.get_node(^"%KillTarget") as SpinBox).editable == enabled
 
 
@@ -165,6 +167,22 @@ func _run() -> void:
 	_check(room.row_count() == 1, "the lobby room has one player row (%d)" % room.row_count())
 	room._on_invite_pressed()  # no Steam overlay here
 	_check((room.get_node(^"%InviteNote") as Label).text == "Steam overlay is off: invite from your Steam friends list.", "Invite with the overlay off says how to invite instead")
+
+	# Free-for-all time limit: a minutes SpinBox and a No limit box next to the kill target
+	var limit := room.get_node_or_null(^"%TimeLimit") as SpinBox
+	var no_limit := room.get_node_or_null(^"%NoLimit") as CheckBox
+	_check(limit != null and no_limit != null, "the lobby room has a time limit and a No limit box")
+	if limit != null and no_limit != null:
+		_check(limit.value == 10 and not no_limit.button_pressed and limit.editable, "time limit shows 10 min, limit on")
+		limit.value = 4
+		_check(Lobby.settings["time_limit"] == 4, "the time limit SpinBox sets the setting (%s)" % Lobby.settings["time_limit"])
+		no_limit.button_pressed = true
+		await get_tree().process_frame
+		_check(Lobby.settings["time_limit"] == 0 and not limit.editable, "No limit sets 0 and locks the minutes (%s)" % Lobby.settings["time_limit"])
+		no_limit.button_pressed = false
+		await get_tree().process_frame
+		_check(Lobby.settings["time_limit"] == 4 and limit.editable, "unticking No limit brings back the minutes shown (%s)" % Lobby.settings["time_limit"])
+		Lobby.set_time_limit(10)
 
 	var picker: LoadoutPicker = room.picker()
 	var weapons: Array[Button] = picker.buttons("weapon")

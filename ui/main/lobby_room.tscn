@@ -79,6 +79,19 @@ text = "Kill target"
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="LimitLabel" type="Label" parent="Margin/Box/HostSettings/KillRow" unique_id=2017428654]
+layout_mode = 2
+text = "   Time limit (min)"
+
+[node name="TimeLimit" type="SpinBox" parent="Margin/Box/HostSettings/KillRow" unique_id=2058079004]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NoLimit" type="CheckBox" parent="Margin/Box/HostSettings/KillRow" unique_id=713117014]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No limit"
+
 [node name="PrivacyRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=89792438]
 layout_mode = 2
 

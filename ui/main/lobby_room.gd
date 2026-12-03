@@ -13,6 +13,9 @@ const INVITE_FALLBACK: String = "Steam overlay is off: invite from your Steam fr
 @onready var _tag: Button = %Tag
 @onready var _kill_row: HBoxContainer = %KillRow
 @onready var _kill_target: SpinBox = %KillTarget
+## Free-for-all time limit in minutes; No limit sends 0 and keeps the minutes shown for unticking.
+@onready var _time_limit: SpinBox = %TimeLimit
+@onready var _no_limit: CheckBox = %NoLimit
 @onready var _privacy_buttons: Array[Button] = [%InviteOnly, %FriendsOnly, %Public]
 @onready var _map_buttons: Dictionary[String, Button] = {"small": %Small, "medium": %Medium, "large": %Large}
 @onready var _time_of_day: OptionButton = %TimeOfDay
@@ -41,6 +44,11 @@ func _ready() -> void:
 	_ffa.toggled.connect(_on_mode_toggled.bind("ffa"))
 	_tag.toggled.connect(_on_mode_toggled.bind("tag"))
 	_kill_target.value_changed.connect(_on_kill_target_changed)
+	_time_limit.min_value = Lobby.TIME_LIMIT_MIN
+	_time_limit.max_value = Lobby.TIME_LIMIT_MAX
+	_time_limit.step = 1
+	_time_limit.value_changed.connect(_on_time_limit_changed)
+	_no_limit.toggled.connect(_on_no_limit_toggled)
 	var privacy_group := ButtonGroup.new()
 	for i: int in _privacy_buttons.size():
 		_privacy_buttons[i].toggle_mode = true
@@ -89,6 +97,10 @@ func refresh() -> void:
 	_tag.set_pressed_no_signal(Lobby.settings["mode"] == "tag")
 	_kill_row.visible = Lobby.settings["mode"] == "ffa"
 	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
+	var limit: int = int(Lobby.settings.get("time_limit", 0))
+	if limit > 0:
+		_time_limit.set_value_no_signal(limit)
+	_no_limit.set_pressed_no_signal(limit == 0)
 	for i: int in _privacy_buttons.size():
 		_privacy_buttons[i].set_pressed_no_signal(i == Lobby.settings["privacy"] as int)
 	for size: String in _map_buttons:
@@ -100,6 +112,8 @@ func refresh() -> void:
 	for b: Button in [_ffa, _tag] + _privacy_buttons + _map_buttons.values():
 		b.disabled = not in_lobby
 	_kill_target.editable = in_lobby
+	_no_limit.disabled = not in_lobby
+	_time_limit.editable = in_lobby and limit > 0
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
 	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
@@ -155,6 +169,14 @@ func _on_mode_toggled(pressed: bool, mode: String) -> void:
 
 func _on_kill_target_changed(value: float) -> void:
 	Lobby.set_kill_target(int(value))
+
+
+func _on_time_limit_changed(value: float) -> void:
+	Lobby.set_time_limit(int(value))
+
+
+func _on_no_limit_toggled(pressed: bool) -> void:
+	Lobby.set_time_limit(0 if pressed else int(_time_limit.value))
 
 
 func _on_privacy_toggled(pressed: bool, level: int) -> void:

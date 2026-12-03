@@ -7,6 +7,7 @@ extends Node
 const PORT: int = 27331
 const CFG: String = "user://lobby_check.cfg"
 const TIMEOUT_MS: int = 5000
+const STEAM_BASE: int = 76561190000000000
 
 var _failed: int = 0
 
@@ -36,6 +37,8 @@ func _run() -> void:
 	var j: Node = jb.get_node(^"Lobby")
 	_check(h.settings["map"] == "small", "a fresh Lobby defaults to the small map")
 	h.set("end_seconds", 0.2)
+	# Steam ids come from the host's own lookup (the Steam peer), never from what a client says
+	h.set("steam_id_of", func(id: int) -> int: return STEAM_BASE + id)
 	var h_started: Array[int] = [0]
 	var j_started: Array[int] = [0]
 	var h_over: Array[String] = []
@@ -58,6 +61,8 @@ func _run() -> void:
 	_check(h.roster.size() == 2 and h.roster.has(jid) and h.roster[jid]["name"] == "Bob", "join: the host's roster has the joiner by its handshake name")
 	_check(j.roster.size() == 2 and j.roster[1]["name"] == "Hosty" and j.roster[jid]["name"] == "Bob", "join: the joiner's roster matches")
 	_check(h.roster[jid]["weapon"] == "ar" and h.roster[jid]["active"] == "" and h.roster[jid]["passive"] == "", "join: default loadout ar / none / none")
+	_check(h.roster[1].get("steam_id") == STEAM_BASE + 1 and h.roster[jid].get("steam_id") == STEAM_BASE + jid, "join: roster entries carry the host-looked-up steam_id (%s / %s)" % [h.roster[1].get("steam_id"), h.roster[jid].get("steam_id")])
+	_check(j.roster[jid].get("steam_id") == STEAM_BASE + jid, "join: steam_id replicates to the joiner")
 	_check(j.get("phase") == 0 and h.get("phase") == 0, "join: both in LOBBY")
 	await _until(func() -> bool: return j_back[0] == 1)
 	_check(j_back[0] == 1 and h_back[0] == 0, "join into LOBBY: the joiner gets one back_to_lobby (a no-op with no Match), the host none")
@@ -90,6 +95,16 @@ func _run() -> void:
 	h.set_kill_target(0)
 	_check(h.settings["kill_target"] == 1, "kill target clamps to 1")
 	h.set_kill_target(30)
+	_check(h.settings.get("time_limit") == 10, "time limit defaults to 10 min (got %s)" % h.settings.get("time_limit"))
+	h.set_time_limit(99)
+	_check(h.settings["time_limit"] == 30, "time limit clamps to 30")
+	h.set_time_limit(-4)
+	_check(h.settings["time_limit"] == 1, "time limit clamps to 1 (below 0)")
+	h.set_time_limit(0)
+	_check(h.settings["time_limit"] == 0, "time limit 0 means no limit")
+	j.set_time_limit(5)
+	_check(h.settings["time_limit"] == 0, "a joiner without controls can't set the time limit")
+	h.set_time_limit(7)
 	h.set_mode("tag")
 	h.set_mode("bogus")
 	_check(h.settings["mode"] == "tag", "set_mode takes ffa / tag only")
@@ -98,6 +113,7 @@ func _run() -> void:
 	h.set_privacy(0)
 	await _until(func() -> bool: return j.settings["privacy"] == 0)
 	_check(j.settings["mode"] == "tag" and j.settings["kill_target"] == 30 and j.settings["privacy"] == 0, "settings replicate to the joiner")
+	_check(j.settings["time_limit"] == 7, "the time limit replicates to the joiner")
 	var fresh: Node = _branch("Fresh").get_node(^"Lobby")
 	_check(fresh.settings["privacy"] == 0, "privacy is remembered by a fresh Lobby (got %s)" % fresh.settings["privacy"])
 	h.set_mode("ffa")
@@ -251,6 +267,10 @@ func _run() -> void:
 	j._apply_snapshot({"phase": 0, "settings": j.settings.duplicate(), "roster": {7: {"name": hostile, "weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}}, "result": ""})
 	var applied: String = str(j.roster.get(7, {}).get("name", ""))
 	_check(applied.begins_with("Evil z") and applied.length() <= 24, "snapshot: a hostile roster name is sanitized to <= 24 (%d: %s)" % [applied.length(), applied])
+
+	# A steam_id in a snapshot is untrusted too: anything but a positive int becomes 0
+	j._apply_snapshot({"phase": 0, "settings": j.settings.duplicate(), "roster": {7: {"name": "a", "steam_id": "x"}, 8: {"name": "b", "steam_id": -5}, 9: {"name": "c"}}, "result": ""})
+	_check(j.roster[7]["steam_id"] == 0 and j.roster[8]["steam_id"] == 0 and j.roster[9]["steam_id"] == 0, "snapshot: a bad or missing steam_id becomes 0")
 
 	# The match result is the host's untrusted text too: sanitized and capped at 64 on a client
 	var bad_result: String = "Red\u0001\u202E\u200B\nwins " + "w".repeat(500)

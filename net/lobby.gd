@@ -24,6 +24,9 @@ signal back_to_lobby
 const MODES: Array[String] = ["ffa", "tag"]
 const KILL_TARGET_MIN: int = 1
 const KILL_TARGET_MAX: int = 100
+## Free-for-all time limit in minutes; 0 is no limit (docs/decisions/2026-12-03-ffa-match-flow.md).
+const TIME_LIMIT_MIN: int = 1
+const TIME_LIMIT_MAX: int = 30
 const PRIVACY_MAX: int = 2  ## 0 invite only, 1 friends only, 2 public
 const DEFAULT_LOADOUT: String = "ar"
 const HOST_ID: int = 1
@@ -32,7 +35,7 @@ const MAX_RESULT: int = 64  ## a match result from the host is shown sanitized, 
 ## The time-of-day choice that rolls a preset per round (the default); else a TimeOfDay.NAMES name.
 const TOD_RANDOM: String = "random"
 const DEFAULT_SETTINGS: Dictionary = {
-	"mode": "ffa", "kill_target": 20, "privacy": 1, "map": "small",
+	"mode": "ffa", "kill_target": 20, "time_limit": 10, "privacy": 1, "map": "small",
 	"time_of_day": TOD_RANDOM, "tod": "day",
 }
 
@@ -46,9 +49,10 @@ const DEFAULT_SETTINGS: Dictionary = {
 ## The NetSession to use; the autoload when unset (tests inject their own).
 var session: Node
 var phase: Phase = Phase.LOBBY
-## peer id -> {"name", "weapon", "active", "passive", "in_match", "ready"}
+## peer id -> {"name", "steam_id", "weapon", "active", "passive", "in_match", "ready"}
+## steam_id: the host's lookup through the Steam peer (0 off Steam), for avatars.
 var roster: Dictionary[int, Dictionary] = {}
-## {"mode": "ffa"|"tag", "kill_target": int, "privacy": int, "map": "small"|"medium"|"large",
+## {"mode": "ffa"|"tag", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
 ##  "time_of_day": TOD_RANDOM or a TimeOfDay.NAMES preset (the host's pick),
 ##  "tod": the round's preset, rolled or picked by the host at start_match}
 ## "tod" travels in every snapshot and the handshake, so a joiner and a late joiner light the
@@ -64,6 +68,9 @@ var dedicated: bool = false
 ## Host, during a match: whether a player in it may change their loadout now (the match sets it:
 ## only while dead, docs/decisions/2026-12-03-loadout-screen.md). Unset: nobody in the match may.
 var loadout_gate: Callable = Callable()
+## Host: a peer's Steam id (0 when not on Steam). Reads it from the Steam peer, never from what a
+## client claims; tests replace it.
+var steam_id_of: Callable = _steam_id_from_peer
 
 var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
@@ -103,7 +110,7 @@ func host_init(host_name: String, plays: bool = true) -> void:
 	owner_id = HOST_ID if plays else 0
 	_owner_name = host_name
 	if plays:
-		roster[HOST_ID] = _new_entry(host_name)
+		roster[HOST_ID] = _new_entry(host_name, HOST_ID)
 	if session != null:
 		session.set("phase_provider", _provide_phase)
 	_mirror()
@@ -157,6 +164,16 @@ func set_kill_target(n: int) -> void:
 	if not is_host() or phase != Phase.LOBBY:
 		return
 	settings["kill_target"] = clampi(n, KILL_TARGET_MIN, KILL_TARGET_MAX)
+	_broadcast()
+
+
+## Minutes, clamped to TIME_LIMIT_MIN..MAX; 0 is no limit.
+func set_time_limit(n: int) -> void:
+	if _to_owner_request("set_time_limit", n):
+		return
+	if not is_host() or phase != Phase.LOBBY:
+		return
+	settings["time_limit"] = 0 if n == 0 else clampi(n, TIME_LIMIT_MIN, TIME_LIMIT_MAX)
 	_broadcast()
 
 
@@ -240,6 +257,9 @@ func _req_owner(action: String, value: Variant) -> void:
 		"set_kill_target":
 			if value is int:
 				set_kill_target(n)
+		"set_time_limit":
+			if value is int:
+				set_time_limit(n)
 		"set_privacy":
 			if value is int:
 				set_privacy(n)
@@ -305,6 +325,8 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		var e: Dictionary = r[id] as Dictionary
 		# Names are shown as they come: the host's word for them is untrusted text.
 		e["name"] = SteamLobbies.sanitize(str(e.get("name", "")), SteamLobbies.MAX_NAME)
+		var sid: Variant = e.get("steam_id", 0)
+		e["steam_id"] = sid if sid is int and sid > 0 else 0
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
@@ -336,11 +358,23 @@ func _sender() -> int:
 	return HOST_ID if id == 0 else id
 
 
-func _new_entry(player_name: String) -> Dictionary:
+func _new_entry(player_name: String, id: int) -> Dictionary:
 	return {
-		"name": player_name, "weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
+		"name": player_name, "steam_id": int(steam_id_of.call(id)),
+		"weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
 		"in_match": false, "ready": false,
 	}
+
+
+## The Steam id behind peer `id`: this game's own when it is `id`, else the Steam peer's mapping. 0
+## off Steam (ENet).
+func _steam_id_from_peer(id: int) -> int:
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if peer == null or not peer.has_method("get_steam_id_for_peer_id"):
+		return 0
+	if id == multiplayer.get_unique_id():
+		return int(Steam.getSteamID())
+	return int(peer.call("get_steam_id_for_peer_id", id))
 
 
 func _provide_phase() -> Array:
@@ -449,7 +483,7 @@ func _on_peer_connected(id: int) -> void:
 	elif joiner_name == "" or joiner_name == DEFAULT_NAME:  # no name of their own (ENet): Player N
 		_join_counter += 1
 		joiner_name = "Player %d" % _join_counter
-	roster[id] = _new_entry(joiner_name)
+	roster[id] = _new_entry(joiner_name, id)
 	_broadcast()
 	# Its handshake may have said IN_MATCH / ENDING (so it loaded a Match) and the lobby came back
 	# while it was still getting ready: it missed that back_to_lobby. (No Match: a no-op there.)
