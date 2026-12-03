@@ -36,18 +36,20 @@ func _ready() -> void:
 	# (a shot fired at S is resolved at S+7 on the host; view_tick S-10 must not be clamped)
 	var shot: int = now - 7
 	_check(lc.rewind_tick(shot, shot - 10) == shot - 10, "rewind_tick passes view S-10 (resolved at S+7)")
-	_check(lc.rewind_tick(shot, shot - 15) == shot - 12, "rewind_tick caps 12 back from S")
+	var cap: int = LagCompensation.max_rewind_ticks()
+	_check(lc.rewind_tick(shot, shot - cap - 3) == shot - cap, "rewind_tick caps %d back from S (200 ms)" % cap)
 	_check(lc.rewind_tick(shot, shot + 5) == shot, "rewind_tick caps at S")
 	_check(lc.rewind_tick(shot, shot - 3) == shot - 3, "rewind_tick passes in-range")
-	# late-shot ceiling (user decision 2026-11-12): a shot never rewinds more than 18 ticks behind the
+	# late-shot ceiling (user decision 2026-11-12): a shot never rewinds more than 300 ms behind the
 	# host's current tick; past that it misses (is not clamped forward)
+	var late: int = LagCompensation.max_late_ticks()
+	_check(late == roundi(0.3 * NetworkTime.tickrate), "late ceiling is 300 ms (%d ticks)" % late)
 	var s2: int = 1000
-	_check(not lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 5), "resolved at S+5, view S-10 (15 back): rewinds")
-	_check(lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 12), "resolved at S+12, view S-10 (22 back): misses")
-	_check(not lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 8), "exactly 18 back: rewinds")
-	_check(lc.is_too_late(lc.rewind_tick(s2, s2 - 10), s2 + 9), "19 back: misses")
-	_check(LagCompensation.MAX_LATE_TICKS == 18, "late ceiling is 18 ticks (300 ms)")
-	_check(LagCompensation.HISTORY_TICKS >=LagCompensation.MAX_REWIND_TICKS + 40, "history window covers S-12 for a shot resolved 40 ticks late")
+	var back: int = mini(10, cap)
+	_check(not lc.is_too_late(lc.rewind_tick(s2, s2 - back), s2 + late - back - 3), "3 ticks inside the ceiling: rewinds")
+	_check(not lc.is_too_late(lc.rewind_tick(s2, s2 - back), s2 + late - back), "exactly at the ceiling: rewinds")
+	_check(lc.is_too_late(lc.rewind_tick(s2, s2 - back), s2 + late - back + 1), "one tick past it: misses")
+	_check(LagCompensation.history_ticks() >= cap + roundi(0.6 * NetworkTime.tickrate), "history covers S-200 ms for a shot resolved 0.6 s late")
 	# pierce: both a and b (b at z=-20 on the same line) when the ray runs along z through x of a at now
 	var ax: float = ORIGIN.x + 10.0 * 19.0 / 60.0
 	b.global_position = Vector3(ax, 0.05, 60 - 20)
@@ -96,6 +98,18 @@ func _ready() -> void:
 	add_child(lc2)
 	_check(_shot_at(lc2, a, Vector3(ax, 1.0, 70), now).get("player") == a, "no records: live position hit")
 	_check(_shot_at(lc2, a, Vector3(0, 1.0, 70), now).has("miss"), "no records: not the old position")
+	# a player who left (freed) while still in the history: a shot through where they stood hits the
+	# one behind, without a script error (a typed read of the freed instance aborted the whole shot)
+	var gone: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(gone)
+	await get_tree().physics_frame
+	gone.global_position = b.global_position + Vector3(0, 0, 10)  # between the shooter and b
+	var lc3 := LagCompensation.new()
+	add_child(lc3)
+	lc3.record(now, [gone, b] as Array[Player])
+	gone.free()
+	var through: Array[Dictionary] = lc3.ray_players(b.global_position + Vector3(0, 1.0, 20), Vector3(0, 0, -1), 40.0, now, none, false)
+	_check(through.size() == 1 and through[0].player == b, "a player who left is skipped; the shot goes on to the one behind")
 	_finish()
 
 

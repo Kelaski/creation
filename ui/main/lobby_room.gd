@@ -25,6 +25,10 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 @onready var _leave: Button = %Leave
 @onready var _invite_note: Label = %InviteNote
 
+## Where our loadout is remembered (Loadout.save_path(); tests set their own).
+var saved_path: String = Loadout.save_path()
+var _sent_saved: bool = false  ## the remembered loadout was asked for (or there was none)
+
 
 func _ready() -> void:
 	_kill_target.min_value = Lobby.KILL_TARGET_MIN
@@ -78,7 +82,7 @@ func refresh() -> void:
 	if not is_inside_tree():
 		return  # Main took this screen away while the same changed was still being delivered
 	_rebuild_rows()
-	var host: bool = Lobby.is_host()
+	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
 	_host_settings.visible = host
 	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
@@ -98,17 +102,29 @@ func refresh() -> void:
 	_kill_target.editable = in_lobby
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
-	_join_match.visible = not host and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
+	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	if not me.is_empty():
+		_send_saved(me)
 		_picker.select(me["weapon"] as String, me["active"] as String, me["passive"] as String)
+
+
+## Once, when our entry first shows up out of the match: ask for the loadout we used last time.
+func _send_saved(me: Dictionary) -> void:
+	if _sent_saved or Lobby.in_match():
+		return
+	_sent_saved = true
+	var saved: Dictionary = Loadout.load_saved(saved_path)
+	if saved.is_empty() or (saved["weapon"] == me["weapon"] and saved["active"] == me["active"] and saved["passive"] == me["passive"]):
+		return
+	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, saved["weapon"], saved["active"], saved["passive"])
 
 
 func _rebuild_rows() -> void:
 	for c: Node in _players.get_children():
 		_players.remove_child(c)
 		c.queue_free()
-	var host: bool = Lobby.is_host()
+	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	for id: int in Lobby.roster:
 		var e: Dictionary = Lobby.roster[id]
 		var row := HBoxContainer.new()
@@ -124,7 +140,7 @@ func _rebuild_rows() -> void:
 		]
 		loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(loadout)
-		if host and id != Lobby.HOST_ID:
+		if host and id != Lobby.owner_id:
 			var kick := Button.new()
 			kick.text = "Kick"
 			kick.pressed.connect(Lobby.kick.bind(id))
@@ -156,6 +172,7 @@ func _on_time_of_day_selected(index: int) -> void:
 
 
 func _on_loadout_changed(weapon: String, active: String, passive: String) -> void:
+	Loadout.save(weapon, active, passive, saved_path)
 	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
 
 

@@ -106,7 +106,10 @@ reload={
 
 [netfox]
 
-time/tickrate=60
+time/tickrate=128
+time/max_ticks_per_frame=16
+rollback/history_limit=128
+rollback/input_redundancy=6
 
 [physics]
 

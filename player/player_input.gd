@@ -17,6 +17,12 @@ const INPUT_PROPS: PackedStringArray = [
 ## (E is Ability).
 const INTERACT_ACTION: StringName = &"interact"
 const INTERACT_KEY: Key = KEY_F
+## Opens the loadout screen while dead (Main; docs/decisions/2026-12-03-loadout-screen.md).
+const LOADOUT_ACTION: StringName = &"loadout"
+const LOADOUT_KEY: Key = KEY_B
+## Kills yourself (Main asks the host; Combat.req_self_kill).
+const SELF_KILL_ACTION: StringName = &"self_kill"
+const SELF_KILL_KEY: Key = KEY_K
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
@@ -127,14 +133,16 @@ func _process(_delta: float) -> void:
 	latch_interact(Input.is_action_pressed(INTERACT_ACTION))
 
 
-## Adds the Interact action (INTERACT_KEY) when the project's input map has none.
+## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY) and Self-kill (SELF_KILL_KEY) actions
+## when the project's input map has none.
 static func ensure_interact_action() -> void:
-	if InputMap.has_action(INTERACT_ACTION):
-		return
-	InputMap.add_action(INTERACT_ACTION)
-	var ev := InputEventKey.new()
-	ev.keycode = INTERACT_KEY
-	InputMap.action_add_event(INTERACT_ACTION, ev)
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
+		if InputMap.has_action(pair[0]):
+			continue
+		InputMap.add_action(pair[0])
+		var ev := InputEventKey.new()
+		ev.keycode = pair[1]
+		InputMap.action_add_event(pair[0], ev)
 
 
 ## Interact as it is now; a press since the last tick stays pressed until then.
@@ -205,7 +213,7 @@ func _latch(jump: bool, crouch: bool, crouch_only: bool, ability: bool, move_now
 	_crouch_only_now = crouch_only
 	_ability_now = ability
 	_move_now = move_now
-	_view_now = shown_view(NetworkTime.tick_factor)
+	_view_now = _current_view()
 
 
 ## Copies what happened since the last tick into the fields the tick reads. The presses are
@@ -279,13 +287,12 @@ func _view_tick_for(tick: int) -> int:
 	return view_for(tick, multiplayer.is_server())
 
 
-## The host shows other players at the tick it simulates (and records them as shown then). A
-## joiner sends the view it latched with the input: the other players' state on screen that frame.
-## Not the joiner's OWN player's state tick: the host can only simulate that once the joiner's
-## input has reached it, so it trails the other players' state by that trip (~4 ticks at 150 ms).
+## The tick of the other players on screen when the input was latched: RemoteView's clock (the
+## host rewinds each victim a further RemoteView.lag_ticks). With nobody else drawn yet: the tick
+## itself on the host; on a joiner the newest state of its own player.
 func view_for(tick: int, is_host: bool) -> int:
 	if is_host:
-		return tick
+		return _view_now if RemoteView.shown_tick >= 0.0 and _view_now >= 0 else tick
 	if _shown_to >= 0:
 		return _view_now
 	var sync := get_parent().get_node_or_null(^"RollbackSynchronizer") as RollbackSynchronizer
@@ -300,6 +307,15 @@ func note_shown(state_tick: int, now: int) -> void:
 	var shown: int = mini(state_tick, now)
 	_shown_from = _shown_to if _shown_to >= 0 else shown
 	_shown_to = shown
+
+
+## The host tick of the other players on screen this frame: RemoteView's clock once it runs (a
+## joiner), otherwise the blend between the last two states shown (TickInterpolator's).
+func _current_view() -> int:
+	RemoteView.update_clock()
+	if RemoteView.shown_tick >= 0.0:
+		return roundi(RemoteView.shown_tick)
+	return shown_view(NetworkTime.tick_factor)
 
 
 ## The tick on screen at the frame's tick fraction `f` (as TickInterpolator draws it).

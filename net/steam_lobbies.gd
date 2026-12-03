@@ -41,11 +41,12 @@ var _type: int = -1  ## host: lobby type already set
 
 
 ## Connects to Steam. False (with error()) when Steam isn't running, or headless, where Steam
-## is never touched.
-func init() -> bool:
+## is never touched unless `headless_too` (a server process the host's game started, which takes
+## its friends' Steam connections: docs/decisions/2026-12-02-local-server.md).
+func init(headless_too: bool = false) -> bool:
 	if _ok:
 		return true
-	if DisplayServer.get_name() == "headless" or not Engine.has_singleton("Steam"):
+	if (DisplayServer.get_name() == "headless" and not headless_too) or not Engine.has_singleton("Steam"):
 		_error = NOT_RUNNING
 		return false
 	var r: Dictionary = Steam.steamInitEx(APP_ID, true)  # true: embedded callbacks
@@ -82,6 +83,16 @@ func name_of(steam_id: int) -> String:
 	if not _ok or steam_id == 0:
 		return ""
 	return known_name(Steam.getFriendPersonaName(steam_id), steam_id)
+
+
+## Our lobby's members' Steam ids (empty without Steam or a lobby).
+func member_ids() -> PackedInt64Array:
+	var out: PackedInt64Array = []
+	if not _ok or lobby_id == 0:
+		return out
+	for i: int in Steam.getNumLobbyMembers(lobby_id):
+		out.append(Steam.getLobbyMemberByIndex(lobby_id, i))
+	return out
 
 
 ## Host: whether this Steam account is in our lobby (only members may play: the lobby enforces

@@ -4,21 +4,115 @@
 #   tests/tools/run_net_check.sh lag    # through lag_proxy.py: 150 ms round trip, 5% loss each way
 #   tests/tools/run_net_check.sh combat      # the player shoots the host's strafing player, direct
 #   tests/tools/run_net_check.sh combat-lag  # the same through lag_proxy.py
+#   tests/tools/run_net_check.sh combat-dual # combat, the host listening on two ports at once (DualPeer, the server-process
+#                                            # prototype); the joiner comes through the second
+#   tests/tools/run_net_check.sh server      # a server with no player (Main --server), its owner's game and a friend
+#                                            # (tests/headless/server_net_check.gd)
+#   tests/tools/run_net_check.sh local       # the host's game starts its own server process and plays as its owner
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
+#   tests/tools/run_net_check.sh crowd [N]      # N joiners (default 3) play the combat track against the host, direct:
+#                                            # reports each game's frame cost and smoothness (net_smooth.py), no pass/fail
+#   tests/tools/run_net_check.sh crowd-lag [N]  # the same, each joiner through its own lag_proxy.py
 #   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
-# GODOT can point at the Godot executable; exits 0 on a pass.
+# Exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
-GODOT="${GODOT:-$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe}"
+# GODOT can point at the Godot 4.7.2 executable. Unset: the Windows build this project is made with,
+# or else `godot` on the PATH (Linux, macOS).
+WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe
+[ -x "$WIN_GODOT" ] && GODOT="${GODOT:-$WIN_GODOT}" || GODOT="${GODOT:-$(command -v godot4 || command -v godot)}"
+# Python 3: `python` (Windows), or `python3` where only that exists (most Linux distributions).
+PYTHON="${PYTHON:-$(command -v python || command -v python3)}"
 MODE="${1:-lan}"
 OUT=".superpowers/net_check"
 mkdir -p "$OUT"
 
+# server: a server with no player (Main --server, two ports), the owner's game on the first port with
+# the shared token, a friend on the second (tests/headless/server_net_check.gd). Each game's last
+# RESULT line counts; its output must be free of missing-node and script errors.
+if [ "$MODE" = server ]; then
+	PORT=27440
+	DUAL=27441
+	TOKEN="check-$$-$RANDOM"
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/server-*.log "$OUT"/server-*.out
+	game() {  # role, Main's connection flags...
+		local role=$1; shift
+		timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- "$@" --role=$role --log="$OUT/server-$role.log" > "$OUT/server-$role.out" 2>&1 &
+		PIDS="$PIDS $!"
+	}
+	game server --server --port=$PORT --dual-port=$DUAL --owner-token=$TOKEN
+	sleep 1
+	game owner --join=127.0.0.1 --port=$PORT --owner-token=$TOKEN
+	sleep 1
+	game friend --join=127.0.0.1 --port=$DUAL
+	sleep 1
+	game intruder --join=127.0.0.1 --port=$PORT
+	wait $PIDS
+	fail=0
+	for role in server owner friend intruder; do
+		log="$OUT/server-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if [ "$(grep "^RESULT" "$log" 2>/dev/null | tail -1)" != "RESULT PASS" ]; then
+			echo "FAIL $role: its last RESULT is not PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/server-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+	done
+	[ $fail = 0 ] && echo "RESULT: PASS (server)" || echo "RESULT: FAIL (server)"
+	exit $fail
+fi
+# local: the host's game starts its own server process (Main --host --local-server) and plays as its
+# owner; a friend joins the server's second port; another host's game ends its own server mid-lobby
+# (tests/headless/server_net_check.gd).
+if [ "$MODE" = local ]; then
+	PORT=27450
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/local-*.log "$OUT"/local-*.out
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$PORT --role=launcher --log="$OUT/local-launcher.log" > "$OUT/local-launcher.out" 2>&1 &
+	PIDS="$PIDS $!"
+	sleep 3
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --join=127.0.0.1 --port=$((PORT + 1)) --role=friend --log="$OUT/local-friend.log" > "$OUT/local-friend.out" 2>&1 &
+	PIDS="$PIDS $!"
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$((PORT + 10)) --role=crash --log="$OUT/local-crash.log" > "$OUT/local-crash.out" 2>&1 &
+	PIDS="$PIDS $!"
+	wait $PIDS
+	fail=0
+	for role in launcher friend crash; do
+		log="$OUT/local-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if [ "$(grep "^RESULT" "$log" 2>/dev/null | tail -1)" != "RESULT PASS" ]; then
+			echo "FAIL $role: its last RESULT is not PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/local-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+	done
+	[ $fail = 0 ] && echo "RESULT: PASS (local)" || echo "RESULT: FAIL (local)"
+	exit $fail
+fi
 # lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).
 # Each game logs PASS/FAIL lines and RESULT; every game's output must be free of missing-node and
 # script errors. Its own port, and every game started is killed on any way out.
@@ -78,6 +172,41 @@ if [ "$MODE" = lobby ]; then
 	[ $fail = 0 ] && echo "RESULT: PASS (lobby, $MAP)" || echo "RESULT: FAIL (lobby, $MAP)"
 	exit $fail
 fi
+# crowd: a host and N joiners in combat, everyone moving; each game's FRM lines go to net_smooth.py.
+if [ "$MODE" = crowd ] || [ "$MODE" = crowd-lag ]; then
+	N="${2:-3}"
+	PORT=27305
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/crowd-*.log "$OUT"/crowd-*.out
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --host --port=$PORT --combat --crowd --log="$OUT/crowd-host.log" > "$OUT/crowd-host.out" 2>&1 &
+	HOST=$!
+	PIDS="$PIDS $HOST"
+	sleep 2
+	JOINERS=""
+	for i in $(seq 1 "$N"); do
+		JP=$PORT
+		if [ "$MODE" = crowd-lag ]; then
+			JP=$((PORT + i))
+			"$PYTHON" -I tests/tools/lag_proxy.py --listen $JP --target $PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 100 &
+			PIDS="$PIDS $!"
+		fi
+		timeout 90 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=$JP --combat --log="$OUT/crowd-$i.log" > "$OUT/crowd-$i.out" 2>&1 &
+		JOINERS="$JOINERS $!"
+		PIDS="$PIDS $!"
+		sleep 1
+	done
+	wait $JOINERS
+	wait $HOST
+	errs=$(grep -h "SCRIPT ERROR" "$OUT"/crowd-*.out | sort | uniq -c)
+	[ -n "$errs" ] && echo "$errs"
+	logs="$OUT/crowd-host.log"
+	for i in $(seq 1 "$N"); do logs="$logs $OUT/crowd-$i.log"; done
+	"$PYTHON" -I tests/tools/net_smooth.py $logs
+	exit 0
+fi
 HOST_PORT=27205
 JOIN_PORT=$HOST_PORT
 MAX_CORR=0.05
@@ -87,8 +216,12 @@ HOST_ARGS=""
 COMPARE=""
 JOIN_AFTER=2
 case "$MODE" in
-	combat) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 6" ;;
-	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 24" ;;
+	combat) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13" ;;
+	combat-dual) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13"
+		# server-process prototype: the host listens on two ports at once (DualPeer); the joiner
+		# comes through the second, which stands in for Steam
+		JOIN_PORT=27207; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
+	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
@@ -99,7 +232,7 @@ if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27206
 	MAX_CORR=0.25
 	MAX_RATE=1.0
-	python -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &
+	"$PYTHON" -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &
 	PROXY=$!
 fi
 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --host --port=$HOST_PORT --log="$OUT/host-$MODE.log" $ARGS $HOST_ARGS > "$OUT/host-$MODE.out" 2>&1 &
@@ -108,4 +241,4 @@ sleep $JOIN_AFTER
 timeout 60 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=$JOIN_PORT --log="$OUT/client-$MODE.log" $ARGS > "$OUT/client-$MODE.out" 2>&1
 wait $HOST
 [ $LAGGED = 1 ] && kill $PROXY 2>/dev/null
-python -I tests/tools/compare_net.py "$OUT/host-$MODE.log" "$OUT/client-$MODE.log" --max-corr $MAX_CORR --max-rate $MAX_RATE $COMPARE
+"$PYTHON" -I tests/tools/compare_net.py "$OUT/host-$MODE.log" "$OUT/client-$MODE.log" --max-corr $MAX_CORR --max-rate $MAX_RATE $COMPARE

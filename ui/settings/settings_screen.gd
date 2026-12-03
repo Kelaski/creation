@@ -8,8 +8,10 @@ signal back_pressed
 
 const ROW_LABEL_WIDTH: float = 220.0
 const CONTROL_WIDTH: float = 260.0
+const NUMBER_WIDTH: float = 110.0  ## the number box beside a slider
 
 var _controls: Dictionary = {}  ## setting name -> its widget
+var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
 var _binds: Dictionary = {}  ## action -> its button
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 
@@ -28,33 +30,34 @@ func control(setting: StringName) -> Control:
 	return _controls.get(setting) as Control
 
 
+## The number box beside a slider setting (null for other settings), for checks.
+func number_box(setting: StringName) -> SpinBox:
+	return _boxes.get(setting) as SpinBox
+
+
 func binding_button(action: StringName) -> Button:
 	return _binds.get(action) as Button
 
 
 func _build() -> void:
 	var c: VBoxContainer = _tab("Controls")
-	_slider(c, &"sensitivity", "Mouse sensitivity", GameSettings.SENS_MIN, GameSettings.SENS_MAX, 0.01, "%.2f")
-	_slider(c, &"ads_sensitivity", "Aim sensitivity", GameSettings.ADS_MIN, GameSettings.ADS_MAX, 0.05, "x%.2f")
+	_slider(c, &"sensitivity", "Mouse sensitivity", GameSettings.SENS_MIN, GameSettings.SENS_MAX, 0.001)
+	_slider(c, &"ads_sensitivity", "Aim sensitivity", GameSettings.ADS_MIN, GameSettings.ADS_MAX, 0.01, "", 1.0, "x")
 	_check(c, &"invert_y", "Invert Y")
 	_check(c, &"toggle_crouch", "Toggle crouch")
 	_check(c, &"mouse_strafe", "Mouse-only air strafe")
 	var v: VBoxContainer = _tab("Video")
-	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0, "%d")
+	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
 	_check(v, &"fullscreen", "Fullscreen")
 	_check(v, &"vsync", "Vsync")
-	var caps: PackedStringArray = PackedStringArray()
-	for cap: int in GameSettings.FPS_CAPS:
-		caps.append("No cap" if cap == 0 else str(cap))
-	_choice(v, &"max_fps", "Frame-rate cap", caps, GameSettings.FPS_CAPS.find(GameSettings.max_fps),
-			func(i: int) -> void: GameSettings.max_fps = GameSettings.FPS_CAPS[i])
-	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.05, "%.0f%%", 100.0)
+	_slider(v, &"max_fps", "Frame-rate cap (0: none)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
+	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
 	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
 			func(i: int) -> void: GameSettings.shadows = i)
 	var a: VBoxContainer = _tab("Audio")
-	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%.0f%%", 100.0)
-	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%.0f%%", 100.0)
-	_slider(a, &"volume_music", "Music volume", 0.0, 1.0, 0.01, "%.0f%%", 100.0)
+	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
+	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
+	_slider(a, &"volume_music", "Music volume", 0.0, 1.0, 0.01, "%", 100.0)
 	var k: VBoxContainer = _tab("Key bindings")
 	for action: StringName in GameSettings.ACTIONS:
 		var b := Button.new()
@@ -93,28 +96,43 @@ func _row(box: VBoxContainer, text: String, widget: Control) -> void:
 	box.add_child(row)
 
 
-## A slider for a float setting, with its value shown beside it (times `show_scale`).
-func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, hi: float, step: float, fmt: String, show_scale: float = 1.0) -> void:
+## A slider for a number setting, with a number box beside it to type an exact value. Both show the
+## setting times `show_scale` (100 for a percentage); the box clamps to the slider's range, and
+## each follows the other. What the setting keeps (GameSettings may round or clamp it further) is
+## put back into both.
+func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, hi: float, step: float,
+		suffix: String = "", show_scale: float = 1.0, prefix: String = "") -> void:
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = step
 	s.custom_minimum_size.x = CONTROL_WIDTH
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.value = float(GameSettings.value(setting))
-	var shown := Label.new()
-	shown.custom_minimum_size.x = 60.0
-	var display: Callable = func(x: float) -> void: shown.text = fmt % (x * show_scale)
-	display.call(s.value)
-	s.value_changed.connect(func(x: float) -> void:
+	var n := SpinBox.new()
+	n.min_value = lo * show_scale
+	n.max_value = hi * show_scale
+	n.step = step * show_scale
+	n.prefix = prefix
+	n.suffix = suffix
+	n.select_all_on_focus = true
+	n.custom_minimum_size.x = NUMBER_WIDTH
+	var refresh: Callable = func() -> void:
+		var x: float = float(GameSettings.value(setting))
+		s.set_value_no_signal(x)
+		n.set_value_no_signal(x * show_scale)
+	refresh.call()
+	var take: Callable = func(x: float) -> void:
 		GameSettings.set_value(setting, x)
-		display.call(x)
-		_apply(setting))
+		refresh.call()
+		_apply(setting)
+	s.value_changed.connect(take)
+	n.value_changed.connect(func(shown: float) -> void: take.call(shown / show_scale))
 	var row := HBoxContainer.new()
 	row.add_child(s)
-	row.add_child(shown)
+	row.add_child(n)
 	_row(box, text, row)
 	_controls[setting] = s
+	_boxes[setting] = n
 
 
 func _check(box: VBoxContainer, setting: StringName, text: String) -> void:

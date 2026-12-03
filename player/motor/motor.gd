@@ -42,6 +42,29 @@ const STATE_PROPS: PackedStringArray = [
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
 	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## What other players' games get instead (see Player.view_state): the fields anything outside this
+## component reads (events, visuals, abilities, combat). The rest only drives this player's own
+## simulation, which only its own game and the host run.
+const VIEW_PROPS: PackedStringArray = [
+	"pitch", "crouching", "sliding", "sprinting", "wallrunning", "dj_ready",
+	"mantle_t", "jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count",
+	"mantle_count", "wall_side", "valid", "spawn_freeze_left",
+]
+static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
+var view_state: Variant:
+	get:
+		return _VIEW.pack(self)
+	set(v):
+		_VIEW.unpack(self, v)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		if not _NET.unpack(self, v):
+			valid = false  # an empty netfox state: Player keeps the last good place
+
 const FOLLOW_SAME_DEG: float = 0.01  ## a re-sampled wall normal this close is the same wall (float noise)
 const FOLLOW_OFF: float = -1.0  ## wall_follow_dist once a run has met a curve too tight to follow
 const MAX_PUSHES: int = 16  ## push requests kept (far more than a 12-tick rewind can reach back over)
@@ -259,11 +282,20 @@ func finish_tick(delta: float) -> void:
 	_check_bounce_pad(delta)
 	if sliding and _on_floor:
 		_probe.slide_step(hvel, delta)
-	var f: float = NetworkTime.physics_factor
+	# move_and_slide moves velocity * its own frame delta (the physics step inside a physics frame,
+	# else the process frame's): scale so it moves exactly one tick's worth. Not netfox's
+	# physics_factor, which divides integers in a physics frame (60 Hz physics / 128 Hz ticks = 0).
+	var frame_dt: float = _body.get_physics_process_delta_time() if Engine.is_in_physics_frame() else _body.get_process_delta_time()
+	var f: float = delta / frame_dt if frame_dt > 0.0 else 1.0
 	var start: Vector3 = _body.global_position
-	_body.velocity *= f
+	var v0: Vector3 = _body.velocity
+	var scaled: Vector3 = v0 * f
+	_body.velocity = scaled
 	_body.move_and_slide()
-	_body.velocity /= f
+	# f depends on this machine's frame time: dividing back would round differently on the host and
+	# on a joiner, and the joiner would take its own prediction for wrong (a replay). Unchanged by the
+	# move (nothing hit): keep the velocity exactly.
+	_body.velocity = v0 if _body.velocity == scaled else _body.velocity / f
 	_border_hold(start)
 	_record_contacts()
 	_slam_doors()

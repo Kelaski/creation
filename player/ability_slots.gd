@@ -21,6 +21,29 @@ const STATE_PROPS: PackedStringArray = [
 	"invis_t", "uav_left", "uav_next", "uav_pulse_count", "link_on", "link_break_key",
 	"grapple_target", "grapple_offset",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## What other players' games get instead (see Player.view_state): the fields anything outside this
+## component reads (events, visuals, abilities, combat). The rest only drives this player's own
+## simulation, which only its own game and the host run.
+const VIEW_PROPS: PackedStringArray = [
+	"active_cd", "active_use_count", "rocket_armed", "grapple_state", "grapple_point", "grapple_t",
+	"hook_pos", "hook_dir", "hook_dist", "rope_len", "phasing", "phase_stuck",
+	"pull_key", "bubble_t", "passive_cd", "streak", "invis_t", "uav_left",
+	"uav_next", "uav_pulse_count", "link_on", "grapple_target", "grapple_offset",
+]
+static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
+var view_state: Variant:
+	get:
+		return _VIEW.pack(self)
+	set(v):
+		_VIEW.unpack(self, v)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		_NET.unpack(self, v)
+
 const MAX_KILL_REQUESTS: int = 8  ## kill bonuses kept (far more than a 12-tick rewind can reach back over)
 
 @export var active: Ability

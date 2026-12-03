@@ -46,7 +46,7 @@ import argparse
 import math
 import sys
 
-TICKRATE = 60
+TICKRATE = 128
 SETTLE_RUN = TICKRATE  # ticks in a row with the clock within one tick of the host's: synced
 
 

@@ -14,6 +14,26 @@ extends Node
 const STATE_PROPS: PackedStringArray = [
 	"alive", "protect_left", "death_count", "respawn_count", "life_key", "life_tick", "look_yaw", "look_pitch",
 ]
+static var _NET: PackedState = PackedState.new(STATE_PROPS)
+## What other players' games get instead (see Player.view_state): the fields anything outside this
+## component reads (events, visuals, abilities, combat). The rest only drives this player's own
+## simulation, which only its own game and the host run.
+const VIEW_PROPS: PackedStringArray = [
+	"alive", "protect_left", "death_count", "respawn_count",
+]
+static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
+var view_state: Variant:
+	get:
+		return _VIEW.pack(self)
+	set(v):
+		_VIEW.unpack(self, v)
+## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
+var net_state: Variant:
+	get:
+		return _NET.pack(self)
+	set(v):
+		_NET.unpack(self, v)
+
 const MAX_REQUESTS: int = 8  ## requests kept (far more than a 12-tick rewind can reach back over)
 ## Looking around more than this in a tick ends spawn protection: TagRush's half a pixel of mouse
 ## at its default sensitivity (0.10 degrees a pixel).
@@ -32,20 +52,21 @@ var life_tick: int = -1  ## ...and its tick
 var look_yaw: float = 0.0  ## last tick's look (looking around ends protection)
 var look_pitch: float = 0.0
 
-## Requests from the host in (tick, key) order: {key, tick, respawn, pos, full}. Not rewound on purpose.
+## Requests from the host in (tick, key) order: {key, tick, respawn, pos, full, loadout}. Not rewound on purpose.
 var _requests: Array[Dictionary] = []
 
 
 ## Host (Combat): this player dies on `tick`. `key` names the request, so asking again changes nothing.
 func request_death(key: String, tick: int) -> void:
-	_add({"key": key, "tick": tick, "respawn": false, "pos": Vector3.ZERO, "full": false})
+	_add({"key": key, "tick": tick, "respawn": false, "pos": Vector3.ZERO, "full": false, "loadout": {}})
 
 
 ## Host (Combat): this player comes back at `pos` on `tick`. `full` is a round start (whether
 ## they were dead or not): a Support ability's cooldown is reset too, and there is no spawn
-## protection (TagRush respawn(pos, false)).
-func request_respawn(key: String, tick: int, pos: Vector3, full: bool = false) -> void:
-	_add({"key": key, "tick": tick, "respawn": true, "pos": pos, "full": full})
+## protection (TagRush respawn(pos, false)). `loadout` {weapon, active, passive} is the one the
+## new life starts with ({} keeps the current one): picked while dead on the loadout screen.
+func request_respawn(key: String, tick: int, pos: Vector3, full: bool = false, loadout: Dictionary = {}) -> void:
+	_add({"key": key, "tick": tick, "respawn": true, "pos": pos, "full": full, "loadout": loadout})
 
 
 func is_protected() -> bool:
@@ -64,7 +85,7 @@ func tick_requests(player: Player, tick: int) -> void:
 		life_tick = t
 		life_key = req["key"]
 		if req["respawn"]:
-			_respawn(player, req["pos"], tick, req["full"])
+			_respawn(player, req, tick)
 		elif alive:
 			alive = false
 			protect_left = 0.0
@@ -102,11 +123,21 @@ func protection_tick(player: Player, before: Array, delta: float) -> void:
 	look_pitch = i.pitch
 
 
-func _respawn(player: Player, pos: Vector3, tick: int, full: bool) -> void:
-	player.teleport(pos)
+## `req` is the respawn request; whether its loadout changed the active ability is kept on it the
+## first time, so a replay of this tick (the ability already swapped) resets the same way.
+func _respawn(player: Player, req: Dictionary, tick: int) -> void:
+	var full: bool = req["full"]
+	var loadout: Dictionary = req["loadout"]
+	if not loadout.is_empty():
+		var changed: bool = player.apply_loadout(str(loadout["weapon"]), str(loadout["active"]), str(loadout["passive"]))
+		if not req.has("new_active"):
+			req["new_active"] = changed
+	var new_active: bool = req.get("new_active", false)
+	player.teleport(req["pos"])
 	player.motor.reset_state()
 	player.motor.refresh_contacts()  # on the floor at the spawn from the first tick
-	player.slots.reset_state(not full)  # a Support ability's cooldown carries on, except into a new round
+	# A Support ability's cooldown carries on, except into a new round or onto a different ability.
+	player.slots.reset_state(not full and not new_active)
 	player.slots.skip_pulls_until(tick)  # nothing asked of the old life pulls the new one
 	player.slots.skip_kill_bonuses_until(tick)  # ...or rewards it for the old life's kills
 	player.slots.skip_link_breaks_until(tick)  # ...or starts a cooldown for the old life's link

@@ -16,6 +16,15 @@ const DATA: Dictionary = {
 	"bat": preload("res://weapons/bat.tres"),
 }
 
+## One line on each weapon for the loadout screen.
+const BLURBS: Dictionary = {
+	"ar": "Full-auto all-rounder.",
+	"shotgun": "Deadly up close, re-chambers between shots.",
+	"sniper": "Long-range scope, one heavy shot at a time.",
+	"gl": "Grenades that burst near players and knock them back.",
+	"bat": "Melee: more health and speed; hits harder the faster you move.",
+}
+
 const DEFAULT_MAX_HP: float = 100.0  # before a player has a weapon
 const DEFAULT_MAX_DAMAGE: float = 50.0
 
@@ -68,3 +77,13 @@ static func shotgun_pellet_damage(dist: float) -> float:
 static func grenade_speed(shooter_speed: float) -> float:
 	var gl: LauncherStats = DATA["gl"]
 	return gl.launch_speed + shooter_speed * gl.shooter_speed_scale
+
+
+## The loadout screen's text for a weapon: its line, then health, damage and fire rate.
+static func describe(id: String) -> String:
+	var w: WeaponStats = of(id)
+	if w == null:
+		return ""
+	return "%s
+%.0f health · %s damage · %s shots/s" % [
+		str(BLURBS.get(id, "")), w.max_hp, w.damage_text(), String.num(w.rps, 2).trim_suffix("0").trim_suffix(".")]

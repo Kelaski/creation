@@ -8,12 +8,13 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill",
 ]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
+	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
@@ -26,7 +27,9 @@ const ADS_MIN: float = 0.1
 const ADS_MAX: float = 2.0
 const FOV_MIN: float = 80.0
 const FOV_MAX: float = 120.0
-const FPS_CAPS: Array[int] = [0, 60, 120, 144, 165, 240]  ## 0: no cap
+## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
+const FPS_MIN: int = 30
+const FPS_MAX: int = 360
 const SCALE_MIN: float = 0.5
 ## Shadow quality presets (low, medium, high): shadow atlas size and soft-shadow filter. Medium is
 ## Godot's default, what the game looked like before this setting existed.
@@ -93,7 +96,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"fov": fov = float(v)
 		&"fullscreen": fullscreen = bool(v)
 		&"vsync": vsync = bool(v)
-		&"max_fps": max_fps = int(v)
+		&"max_fps": max_fps = clamp_fps(int(v))
 		&"render_scale": render_scale = float(v)
 		&"shadows": shadows = int(v)
 		&"volume_master": volume_master = float(v)
@@ -188,11 +191,16 @@ static func clamp_values() -> void:
 	fov = clampf(fov, FOV_MIN, FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
-	if not FPS_CAPS.has(max_fps):
-		max_fps = 0
+	max_fps = clamp_fps(max_fps)
 	volume_master = clampf(volume_master, 0.0, 1.0)
 	volume_sfx = clampf(volume_sfx, 0.0, 1.0)
 	volume_music = clampf(volume_music, 0.0, 1.0)
+
+
+## A frame-rate cap inside what the screen offers: 0 (or less) is no cap; anything else is held to
+## FPS_MIN..FPS_MAX.
+static func clamp_fps(v: int) -> int:
+	return 0 if v <= 0 else clampi(v, FPS_MIN, FPS_MAX)
 
 
 static func apply() -> void:

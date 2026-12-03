@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/dual_peer_check.gd" id="1_dpc"]
+
+[node name="DualPeerCheck" type="Node"]
+script = ExtResource("1_dpc")

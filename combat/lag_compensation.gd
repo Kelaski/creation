@@ -2,14 +2,15 @@ class_name LagCompensation
 extends Node
 ## Host-side lag compensation. The host records every player's position and crouch each netfox
 ## tick, and tests a shot's ray against where players were at the tick the shooter was seeing
-## (their view_tick, at most MAX_REWIND_TICKS back). Nothing is moved and no physics state is
+## (their view_tick, at most MAX_REWIND_S back). Nothing is moved and no physics state is
 ## touched: this is an analytic ray-versus-capsule test. Walls are checked separately by Combat.
 
-const MAX_REWIND_TICKS: int = 12  ## 200 ms at 60 Hz
+## Limits are in seconds and turned into ticks at the tick rate in use (128 Hz since 2026-12-02).
+const MAX_REWIND_S: float = 0.2  ## how stale a shooter's view may be
 ## Late-shot ceiling (user decision, 2026-11-12, docs/decisions/2026-11-11-combat.md): a shot is never
 ## rewound more than 300 ms behind the host's current tick; past that it misses (not clamped forward).
-const MAX_LATE_TICKS: int = 18
-const HISTORY_TICKS: int = 64
+const MAX_LATE_S: float = 0.3
+const HISTORY_S: float = 1.0  ## how long positions are kept
 const HEAD_STAND: float = 1.232  ## a hit above feet + this is a head shot, standing (TagRush's 1.4, 12% smaller body)
 const HEAD_CROUCH: float = 0.722  ## and crouched (TagRush's 0.82)
 
@@ -17,7 +18,21 @@ const HEAD_CROUCH: float = 0.722  ## and crouched (TagRush's 0.82)
 var _history: Dictionary = {}
 
 
-## Call on the host once per tick (NetworkTime.after_tick) with every player.
+static func max_rewind_ticks() -> int:
+	return roundi(MAX_REWIND_S * NetworkTime.tickrate)
+
+
+static func max_late_ticks() -> int:
+	return roundi(MAX_LATE_S * NetworkTime.tickrate)
+
+
+static func history_ticks() -> int:
+	return roundi(HISTORY_S * NetworkTime.tickrate)
+
+
+## Call on the host for every tick netfox prepares (NetworkRollback.after_prepare_tick), with every
+## player: a tick replayed because a joiner's input came late is recorded again, so the history ends
+## up holding where everyone really was, not where a late joiner had been left standing.
 func record(tick: int, players: Array[Player]) -> void:
 	var entries: Dictionary = {}
 	for p: Player in players:
@@ -28,28 +43,31 @@ func record(tick: int, players: Array[Player]) -> void:
 			"pos": p.global_position,
 			"crouched": p.motor.crouching,
 			"alive": p.life.alive,
+			"lag": p.remote_view.lag_ticks if p.remote_view.active else 0.0,
 		}
 	_history[tick] = entries
 	for t: int in _history.keys():
-		if t <= tick - HISTORY_TICKS:
+		if t <= tick - history_ticks():
 			_history.erase(t)
 
 
 ## The tick to rewind to for a shot fired on `shot_tick` by a shooter who was seeing `view_tick`.
 ## The cap bounds how stale the shooter's VIEW may be, so it is measured from the shot's own tick,
 ## not from the host's tick when the shot arrives: the shot's travel time must not eat the allowance.
-## HISTORY_TICKS covers shot_tick - MAX_REWIND_TICKS for a shot resolved up to ~50 ticks late.
+## HISTORY_S covers shot_tick - MAX_REWIND_S for a shot resolved up to 0.8 s late.
 func rewind_tick(shot_tick: int, view_tick: int) -> int:
-	return clampi(view_tick, shot_tick - MAX_REWIND_TICKS, shot_tick)
+	return clampi(view_tick, shot_tick - max_rewind_ticks(), shot_tick)
 
 
-## True when rewinding to `at_tick` would reach more than MAX_LATE_TICKS behind the host's `now_tick`:
-## the shot then misses (no damage, no hit). Exactly MAX_LATE_TICKS back is still allowed.
+## True when rewinding to `at_tick` would reach more than MAX_LATE_S behind the host's `now_tick`:
+## the shot then misses (no damage, no hit). Exactly MAX_LATE_S back is still allowed.
 func is_too_late(at_tick: int, now_tick: int) -> bool:
-	return now_tick - at_tick > MAX_LATE_TICKS
+	return now_tick - at_tick > max_late_ticks()
 
 
-## Players the ray passes through at `at_tick`, nearest first: {player, dist, point, head, low}.
+## Players the ray passes through as the shooter saw them, nearest first: {player, dist, point,
+## head, low}. `at_tick` is the shooter's view (RemoteView.shown_tick); each player is taken a further
+## `lag` ticks back, as RemoteView drew them (their own lateness, recorded at that tick).
 ## `skip(player) -> bool` excludes the shooter, teammates, the dead and the protected. Without
 ## `pierce` only the nearest is returned. A player recorded dead at that tick is never hit.
 func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, skip: Callable, pierce: bool) -> Array[Dictionary]:
@@ -58,8 +76,14 @@ func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, ski
 	var d: Vector3 = dir.normalized()
 	for id: int in entries:
 		var e: Dictionary = entries[id]
-		var p: Player = e.player
-		if not is_instance_valid(p) or not e.alive or skip.call(p):
+		var lag: int = roundi(float(e.get("lag", 0.0)))
+		if lag > 0:
+			e = _entries_at(at_tick - lag).get(id, e)
+		var who: Variant = e.player  # untyped first: a player who has left is a freed instance here
+		if not is_instance_valid(who) or not e.alive:
+			continue
+		var p: Player = who
+		if skip.call(p):
 			continue
 		var feet: Vector3 = e.pos
 		var h: float = _height(p, e.crouched)
@@ -101,7 +125,7 @@ func _height(p: Player, crouched: bool) -> float:
 func _entries_at(tick: int) -> Dictionary:
 	if _history.is_empty():
 		return _live_entries()
-	for t: int in range(tick, tick - HISTORY_TICKS, -1):
+	for t: int in range(tick, tick - history_ticks(), -1):
 		if _history.has(t):
 			return _history[t]
 	var oldest: int = _history.keys().min()

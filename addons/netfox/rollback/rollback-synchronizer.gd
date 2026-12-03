@@ -17,6 +17,13 @@ class_name RollbackSynchronizer
 ## [member root] even if there's no current input available for the tick.
 @export var enable_prediction: bool = false
 
+## [creation patch] For a peer that owns this node's input but not its state (a client's own
+## player): replay from the latest authoritative state only when a state arrived that differs from
+## what was predicted for its tick. Otherwise only the ticks not yet simulated are run. A state that
+## matches the prediction means every tick predicted after it still follows from it, so replaying
+## them changes nothing; a later state that does not match triggers the replay from there.
+@export var replay_only_on_mismatch: bool = false
+
 @export_group("State")
 ## Properties that define the game state.
 ## [br][br]
@@ -52,6 +59,26 @@ var full_state_interval: int = 24
 @export_range(0, 128, 1, "or_greater")
 var diff_ack_interval: int = 0
 
+## [creation patch] Send this node's state to peers that do not own its input only every this many
+## ticks (1: every tick). The input's owner still gets every tick's state. For players: others see
+## them through states only, blended over the ticks between (see RemoteView), so most of the upload
+## can go (docs/decisions/2026-12-03-steam-sending.md).
+@export_range(1, 8, 1)
+var other_peers_state_interval: int = 1
+
+## [creation patch] When set: what peers that do not own this node's input get instead of the
+## state properties (every other_peers_state_interval ticks, read from the node as it stands after
+## the tick, with no diffs and no acks). For nodes those peers only draw and never simulate. The
+## input's owner keeps getting the full state every tick.
+var view_state_properties: Array[String] = []
+
+## [creation patch] On the server: a tick in which none of this synchronizer's nodes was simulated
+## or mutated leaves their state as it was, so the previous tick's snapshot is recorded again (no
+## pack) and applying the same snapshot twice in a row is skipped. Most of the server's replayed
+## ticks re-simulate one late player and leave the rest idle. Only for nodes that other nodes change
+## through NetworkRollback.mutate or their own requests, never directly.
+var reuse_idle_states: bool = false
+
 @export_group("Inputs")
 ## Properties that define the input for the game simulation.
 ## [br][br]
@@ -85,6 +112,7 @@ var _inputs := _PropertyHistoryBuffer.new()
 var _last_simulated_tick: int
 
 var _has_input: bool
+var _next_unsimulated_tick: int = -1  # [creation patch] NetworkTime.tick at the end of the last rollback loop
 var _input_tick: int
 var _is_predicted_tick: bool
 
@@ -116,8 +144,12 @@ func process_settings() -> void:
 	_nodes.erase(self)
 
 	_history_transmitter.sync_settings(root, enable_input_broadcast, full_state_interval, diff_ack_interval)
+	_history_transmitter.other_peers_state_interval = other_peers_state_interval
+	_history_transmitter.view_state_paths = view_state_properties
 	_history_transmitter.configure(_states, _inputs, _state_property_config, _input_property_config, visibility_filter, _property_cache, _skipset)
 	_history_recorder.configure(_states, _inputs, _state_property_config, _input_property_config, _property_cache, _skipset)
+	_history_recorder.reuse_idle_states = reuse_idle_states
+	_history_recorder.invalidate()
 
 ## Process settings based on authority.
 ##
@@ -268,6 +300,7 @@ func _after_tick(_dt: float, tick: int) -> void:
 	_freshness_store.trim()
 
 func _before_rollback_loop() -> void:
+	_history_recorder.invalidate()  # [creation patch] anything may have changed since the last loop
 	_notify_resim()
 
 func _on_prepare_tick(tick: int) -> void:
@@ -279,10 +312,41 @@ func _process_tick(tick: int) -> void:
 	_push_simset_metrics()
 
 func _on_record_tick(tick: int) -> void:
-	_history_recorder.record_state(tick)
+	# [creation patch] A node this peer only draws from view states (view_state_properties) keeps
+	# no copies of its own: its history is the view states received. Copies of its whole state
+	# cost a pack per tick and, made from a body the drawing moved, put stray places between them.
+	if _is_view_only():
+		pass
+	elif _reuses_idle_state() and _is_idle(tick - 1):
+		_history_recorder.record_idle_state(tick)
+	else:
+		_history_recorder.invalidate()
+		_history_recorder.record_state(tick)
 	_history_transmitter.transmit_state(tick)
 
+## [creation patch] Whether idle ticks reuse the previous snapshot here (reuse_idle_states).
+func _reuses_idle_state() -> bool:
+	return reuse_idle_states and multiplayer.is_server()
+
+## [creation patch] Whether nothing changed this synchronizer's nodes in `tick`: none simulated, none
+## mutated.
+func _is_idle(tick: int) -> bool:
+	for node in _nodes:
+		if NetworkRollback.is_simulated(node):
+			return false
+	for pe in _get_recorded_state_props():
+		if NetworkRollback.is_mutated(pe.node, tick):
+			return false
+	return true
+
+## [creation patch] Whether this peer gets only view states for this node (see above).
+func _is_view_only() -> bool:
+	if view_state_properties.is_empty() or multiplayer.is_server():
+		return false
+	return _get_owned_input_props().is_empty()
+
 func _after_rollback_loop() -> void:
+	_next_unsimulated_tick = NetworkTime.tick
 	_history_recorder.apply_display_state()
 	_history_transmitter.conclude_tick_loop()
 
@@ -347,7 +411,12 @@ func _notify_resim() -> void:
 		NetworkRollback.notify_resimulation_start(_history_transmitter.get_earliest_input_tick())
 	else:
 		# We own inputs, simulate from latest authorative state
-		NetworkRollback.notify_resimulation_start(_history_transmitter.get_latest_state_tick())
+		# [creation patch] ...unless every state since the last loop matched the prediction
+		var mismatch := _history_transmitter.take_state_mismatch()
+		if replay_only_on_mismatch and not mismatch and _next_unsimulated_tick >= 0 				and not multiplayer.is_server():
+			NetworkRollback.notify_resimulation_start(_next_unsimulated_tick)
+		else:
+			NetworkRollback.notify_resimulation_start(_history_transmitter.get_latest_state_tick())
 
 func _prepare_tick_process(tick: int) -> void:
 	_history_recorder.set_latest_state_tick(_history_transmitter._latest_state_tick)

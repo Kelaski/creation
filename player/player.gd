@@ -35,6 +35,75 @@ var frozen_until_tick: int = -1
 @onready var world_model: WorldModel = $Visuals/WorldModel
 @onready var events: PlayerEvents = $PlayerEvents
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
+@onready var tick_interpolator: TickInterpolator = $TickInterpolator
+
+## How this player is drawn when it is someone else's (see RemoteView).
+var remote_view: RemoteView = RemoteView.new(self)
+
+## The components' packed rollback state (PackedState), as properties of this node. netfox decides
+## whether to send a property by its node: one without _rollback_tick (Motor, AbilitySlots...) was
+## sent on EVERY replayed tick. When one joiner's late input made the host replay, it re-sent every
+## other player's old states, and each joiner, taking the old tick as its newest state, replayed
+## from there: with 3+ players the replays fed each other up to netfox's 64-tick limit.
+var motor_state: Variant:
+	get:
+		return motor.net_state
+	set(v):
+		motor.net_state = v
+var slots_state: Variant:
+	get:
+		return slots.net_state
+	set(v):
+		slots.net_state = v
+var weapon_state: Variant:
+	get:
+		return weapon.net_state
+	set(v):
+		weapon.net_state = v
+var life_state: Variant:
+	get:
+		return life.net_state
+	set(v):
+		life.net_state = v
+
+## What other players' games get of this player instead of the six states above, every second tick
+## (docs/decisions/2026-12-03-steam-sending.md): the velocity and each component's VIEW_PROPS (what
+## drawing, events and abilities read of someone else), as bytes: velocity (3 floats), then per
+## component a u16 length and its view_state. netfox sends it, with view_place, to everyone but
+## this player's own game (RollbackSynchronizer.view_state_properties); they do not simulate it.
+var view_state: Variant:
+	get:
+		var b := StreamPeerBuffer.new()
+		b.put_float(velocity.x)
+		b.put_float(velocity.y)
+		b.put_float(velocity.z)
+		for part: Variant in [motor.view_state, slots.view_state, weapon.view_state, life.view_state]:
+			var bytes: PackedByteArray = part
+			b.put_u16(bytes.size())
+			b.put_data(bytes)
+		return b.data_array
+	set(v):
+		if not v is PackedByteArray or (v as PackedByteArray).size() < 12:
+			return
+		var b := StreamPeerBuffer.new()
+		b.data_array = v
+		velocity = Vector3(b.get_float(), b.get_float(), b.get_float())
+		for c: Node in [motor, slots, weapon, life]:
+			var n: int = b.get_u16()
+			c.set(&"view_state", b.get_data(n)[1])
+
+## Where this player is, for other players' games (with view_state): position and yaw, 20 bytes
+## sent instead of a 52-byte Transform3D. The body only ever turns about the up axis (Motor).
+var view_place: Vector4:
+	get:
+		return Vector4(position.x, position.y, position.z, rotation.y)
+	set(v):
+		transform = place_transform(v)
+
+
+## The transform a view_place stands for.
+static func place_transform(place: Vector4) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, place.w), Vector3(place.x, place.y, place.z))
 
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
@@ -58,6 +127,7 @@ func _ready() -> void:
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
 	events.bubble_changed.connect(visuals.set_bubble)
+	add_child(remote_view)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
 	refresh_owner()
@@ -74,6 +144,10 @@ func _on_after_rollback_loop() -> void:
 ## changing PlayerInput's authority.
 func refresh_owner() -> void:
 	var local: bool = input.is_multiplayer_authority()
+	# Everyone else is drawn through RemoteView's buffer instead of TickInterpolator's blend, on the
+	# host too (a joiner's late input there used to hold them still, then jump them).
+	remote_view.active = not local
+	tick_interpolator.enabled = not remote_view.active
 	head.setup(self, local)
 	visuals.setup(local)
 	view_model.setup(self, local)
@@ -81,23 +155,26 @@ func refresh_owner() -> void:
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own
-## lists (so a new state field only has to be added in one place). Call again after
+## lists (so a new state field only has to be added to its STATE_PROPS). Call again after
 ## changing authority.
 func configure_rollback() -> void:
-	var state: Array[String] = [":transform", ":velocity"]
-	for prop: String in Motor.STATE_PROPS:
-		state.append("Motor:" + prop)
-	for prop: String in AbilitySlots.STATE_PROPS:
-		state.append("AbilitySlots:" + prop)
-	for prop: String in PlayerWeapon.STATE_PROPS:
-		state.append("PlayerWeapon:" + prop)
-	for prop: String in Life.STATE_PROPS:
-		state.append("Life:" + prop)
+	# Each component's STATE_PROPS go as one packed value (PackedState): netfox's cost is per property.
+	# They sit on this node, not on the components: netfox only skips sending a player it did not
+	# re-simulate when the property's node has _rollback_tick (see the *_state properties).
+	var state: Array[String] = [":transform", ":velocity", ":motor_state", ":slots_state", ":weapon_state", ":life_state"]
 	var inputs: Array[String] = []
 	for prop: String in PlayerInput.INPUT_PROPS:
 		inputs.append("PlayerInput:" + prop)
 	rollback.state_properties = state
 	rollback.input_properties = inputs
+	rollback.view_state_properties = [":view_place", ":view_state"]  # for everyone else (view_state)
+	# The server skips a player nothing changed in a replayed tick (a netfox patch): other players
+	# change one only through requests and NetworkRollback.mutate (Combat, Magnet), never directly.
+	rollback.reuse_idle_states = true
+	# A joiner replays its own player only when the host's state differs from its prediction (a
+	# netfox patch): it used to replay its whole ping's worth of ticks every frame.
+	rollback.replay_only_on_mismatch = true
+	_RollbackHistoryTransmitter.refresh_predicted_copies = true  # ...which needs this (see there)
 	rollback.process_settings()
 	_setup_state_tick = rollback.get_last_known_state()
 
@@ -135,6 +212,18 @@ func _interact() -> void:
 	var doors: DoorSystem = DoorSystem.find(get_tree())
 	if doors != null:
 		doors.interact(motor.eye_position(), motor.aim_dir(), global_position, [get_rid()])
+
+
+## Changes this player's weapon and abilities (ability ids as Loadout lists them, "" for none).
+## Only while dead, as a respawn lands (Life): none of it is rollback state, and a dead player's
+## ticks never fire or use an ability. True if the active ability changed.
+func apply_loadout(weapon_id: String, active_id: String, passive_id: String) -> bool:
+	weapon.weapon_id = weapon_id
+	var a: Ability = load(Loadout.ACTIVE_DIR + active_id + ".tres") as Ability if active_id != "" else null
+	var changed: bool = a != slots.active
+	slots.active = a
+	slots.passive = load(Loadout.PASSIVE_DIR + passive_id + ".tres") as Ability if passive_id != "" else null
+	return changed
 
 
 ## Puts the player at `pos` with no speed, and makes that the last good place (respawning: an

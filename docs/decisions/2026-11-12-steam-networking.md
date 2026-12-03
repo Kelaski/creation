@@ -25,6 +25,7 @@ Source project: `~\Documents\TagRush\scripts\autoload\net.gd` (read-only).
 | Real-internet testing | The user's PC plus a friend on their own connection. Local two-window tests stay on ENet, since Steam allows one copy per account | User decision | — |
 | Free-for-all end | First player to the **kill target** wins (default 20; the host can change it in the lobby). Then a 10 s end screen showing the winner, then everyone returns to the lobby. Self-kills don't count | User decision, 2026-11-12. Settles the free-for-all win condition the combat record deferred | playtests |
 | Debug path (fact) | `--host` / `--join=<ip>` / `--port` keep running ENet locally, in debug builds and in every headless net check. Steam can't run in that harness | Steam's one copy per account; tests need two instances | — |
+| ↳ 2026-12-02 | Release builds now ignore the ENet flags, and Host runs a separate server process: `2026-12-02-local-server.md` | User: Steam only | — |
 
 ## Open / deferred
 - **Assumed:** the lobby's privacy choice is remembered for next time, defaulting to Friends only.
@@ -32,5 +33,5 @@ Source project: `~\Documents\TagRush\scripts\autoload\net.gd` (read-only).
 - **Assumed:** the lobby filter tag value is the project's name (`creation`).
 - Loadout changes while dead or mid-match: the later loadout-screen pass (as in the combat record).
 - Ban lists, parties, matchmaking beyond the browser: later.
-- The ENet throttle fix (`docs/notes/netfox-api.md`) must be rechecked for `SteamMultiplayerPeer`: netfox sends inputs and states unreliably.
+- The ENet throttle fix (`docs/notes/netfox-api.md`) must be rechecked for `SteamMultiplayerPeer`: netfox sends inputs and states unreliably. Steam peers now send without Nagle batching (`2026-12-02-lobby-stutter-linux-settings.md`).
 - **Assumed:** a tie on the kill target can't happen (kills land one at a time on the host), so the first to reach it wins.

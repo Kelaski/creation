@@ -6,6 +6,12 @@ extends Node
 ##
 ## Join flow: NetSession's handshake gives a joiner the host's phase and settings; once admitted
 ## the host adds its roster entry and sends everyone a snapshot.
+##
+## Server with no player (docs/decisions/2026-12-02-local-server.md): host_init(name, false) opens
+## a lobby the host (a separate server process) does not play in. The host's controls then belong
+## to `owner_id`: the joiner NetSession recognised by its owner token (the host's own game). Its
+## set_* / kick / start_match calls go to the server as _req_owner, checked against the sender.
+## has_controls() is who sees the host's buttons; is_host() is still who runs the lobby.
 
 enum Phase { LOBBY, STARTING, IN_MATCH, ENDING }
 
@@ -50,9 +56,19 @@ var roster: Dictionary[int, Dictionary] = {}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 ## The finished match's result text while ENDING (in the snapshot, so a late spectator sees it).
 var result: String = ""
+## The peer with the host's controls: the host itself (HOST_ID), or on a server with no player the
+## owner's game (0 until it arrives). In every snapshot.
+var owner_id: int = HOST_ID
+## Host: this lobby's host does not play (a server process).
+var dedicated: bool = false
+## Host, during a match: whether a player in it may change their loadout now (the match sets it:
+## only while dead, docs/decisions/2026-12-03-loadout-screen.md). Unset: nobody in the match may.
+var loadout_gate: Callable = Callable()
 
 var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
+var _open: bool = false  ## host: host_init ran (joiners get roster entries)
+var _owner_name: String = ""  ## host, server with no player: the name the owner's game gets
 
 
 func _ready() -> void:
@@ -69,13 +85,25 @@ func is_host() -> bool:
 	return multiplayer.is_server()
 
 
-## Host: opens the lobby with the host as its first member.
-func host_init(host_name: String) -> void:
+## Whether this game has the host's controls (settings, kick, Start): the host, or the owner's game
+## of a server with no player.
+func has_controls() -> bool:
+	return owner_id != 0 and multiplayer.get_unique_id() == owner_id
+
+
+## Host: opens the lobby, with the host as its first member unless `plays` is false (a server
+## process: the owner's game, when it joins, gets the host's controls and is named `host_name`).
+func host_init(host_name: String, plays: bool = true) -> void:
 	_timer_gen += 1
 	phase = Phase.LOBBY
 	roster.clear()
 	_join_counter = 1
-	roster[HOST_ID] = _new_entry(host_name)
+	_open = true
+	dedicated = not plays
+	owner_id = HOST_ID if plays else 0
+	_owner_name = host_name
+	if plays:
+		roster[HOST_ID] = _new_entry(host_name)
 	if session != null:
 		session.set("phase_provider", _provide_phase)
 	_mirror()
@@ -85,6 +113,8 @@ func host_init(host_name: String) -> void:
 # --- Host-local actions -------------------------------------------------------------------------
 
 func set_mode(m: String) -> void:
+	if _to_owner_request("set_mode", m):
+		return
 	if not is_host() or phase != Phase.LOBBY or not m in MODES:
 		return
 	settings["mode"] = m
@@ -96,6 +126,8 @@ func set_mode(m: String) -> void:
 ## size here would just mean that fallback, never a broken match. Lobby names no match-map class
 ## here on purpose: that would preload the player and every arena with this autoload.
 func set_map(size: String) -> void:
+	if _to_owner_request("set_map", size):
+		return
 	if not is_host() or phase != Phase.LOBBY or not size in Arena.MAP_SIZES:
 		return
 	settings["map"] = size
@@ -104,6 +136,8 @@ func set_map(size: String) -> void:
 
 ## TOD_RANDOM or a TimeOfDay.NAMES preset (TimeOfDay names no preloads, like Arena).
 func set_time_of_day(choice: String) -> void:
+	if _to_owner_request("set_time_of_day", choice):
+		return
 	if not is_host() or phase != Phase.LOBBY or not (choice == TOD_RANDOM or choice in TimeOfDay.NAMES):
 		return
 	settings["time_of_day"] = choice
@@ -118,6 +152,8 @@ static func roll_time_of_day(choice: String) -> String:
 
 
 func set_kill_target(n: int) -> void:
+	if _to_owner_request("set_kill_target", n):
+		return
 	if not is_host() or phase != Phase.LOBBY:
 		return
 	settings["kill_target"] = clampi(n, KILL_TARGET_MIN, KILL_TARGET_MAX)
@@ -125,6 +161,8 @@ func set_kill_target(n: int) -> void:
 
 
 func set_privacy(p: int) -> void:
+	if _to_owner_request("set_privacy", p):
+		return
 	if not is_host() or phase != Phase.LOBBY:
 		return
 	settings["privacy"] = clampi(p, 0, PRIVACY_MAX)
@@ -136,7 +174,9 @@ func set_privacy(p: int) -> void:
 
 
 func kick(id: int) -> void:
-	if not is_host() or id == HOST_ID or not roster.has(id):
+	if _to_owner_request("kick", id):
+		return
+	if not is_host() or id == HOST_ID or id == owner_id or not roster.has(id):
 		return
 	if session != null:
 		session.call("kick", id, "Kicked by the host")
@@ -144,7 +184,9 @@ func kick(id: int) -> void:
 
 ## Host: everyone in the lobby goes to the map; they ack with req_map_ready.
 func start_match() -> void:
-	if not is_host() or phase != Phase.LOBBY or not roster.has(HOST_ID):
+	if _to_owner_request("start_match", null):
+		return
+	if not is_host() or phase != Phase.LOBBY or not roster.has(owner_id):
 		return
 	phase = Phase.STARTING
 	settings["tod"] = roll_time_of_day(str(settings.get("time_of_day", TOD_RANDOM)))
@@ -172,10 +214,48 @@ func end_match(text: String) -> void:
 
 # --- Requests (any peer -> host) ----------------------------------------------------------------
 
+## The owner's game of a server with no player: sends a host action to the server instead (true:
+## sent, nothing to do here).
+func _to_owner_request(action: String, value: Variant) -> bool:
+	if is_host() or not has_controls():
+		return false
+	_req_owner.rpc_id(HOST_ID, action, value)
+	return true
+
+
+## Server with no player: a host action from the owner's game, done as if the host had done it.
+## Anyone else's is ignored.
+@rpc("any_peer", "call_remote", "reliable")
+func _req_owner(action: String, value: Variant) -> void:
+	if not is_host() or not dedicated or owner_id == 0 or _sender() != owner_id:
+		return
+	var n: int = value if value is int else 0
+	match action:
+		"set_mode":
+			set_mode(str(value))
+		"set_map":
+			set_map(str(value))
+		"set_time_of_day":
+			set_time_of_day(str(value))
+		"set_kill_target":
+			if value is int:
+				set_kill_target(n)
+		"set_privacy":
+			if value is int:
+				set_privacy(n)
+		"kick":
+			if value is int:
+				kick(n)
+		"start_match":
+			start_match()
+
+
 @rpc("any_peer", "call_local", "reliable")
 func req_loadout(weapon: String, active: String, passive: String) -> void:
 	var id: int = _sender()
-	if not is_host() or not roster.has(id) or roster[id]["in_match"]:
+	if not is_host() or not roster.has(id):
+		return
+	if roster[id]["in_match"] and not (loadout_gate.is_valid() and loadout_gate.call(id)):
 		return
 	if not Loadout.is_valid(weapon, active, passive):
 		return
@@ -212,6 +292,8 @@ func _ev_lobby(snapshot: Dictionary) -> void:
 		changed.emit()
 		return
 	_apply_snapshot(snapshot)
+	if has_controls():
+		_mirror()  # the owner's game of a server process holds the Steam lobby the browser shows
 	changed.emit()
 
 
@@ -226,6 +308,8 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
+	var owner: Variant = snapshot.get("owner", HOST_ID)
+	owner_id = owner if owner is int else HOST_ID
 	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)
 
 
@@ -264,7 +348,8 @@ func _provide_phase() -> Array:
 
 
 func _snapshot() -> Dictionary:
-	return {"phase": phase as int, "settings": settings, "roster": roster, "result": result}
+	return {"phase": phase as int, "settings": settings, "roster": roster, "result": result,
+			"owner": owner_id}
 
 
 ## Host: sends the state to everyone (and emits changed here, via call_local).
@@ -273,7 +358,8 @@ func _broadcast() -> void:
 	_ev_lobby.rpc(_snapshot())
 
 
-## Host: what the Steam lobby shows the browser (mode, "In lobby" / "In match") and who may join
+## Host (or the owner's game of a server process, which made the Steam lobby): what the Steam lobby
+## shows the browser (mode, "In lobby" / "In match") and who may join
 ## it (privacy). The session ignores it unless we host over Steam.
 func _mirror() -> void:
 	if session == null or not session.has_method("mirror_lobby"):
@@ -294,6 +380,9 @@ func reset() -> void:
 	result = ""
 	roster.clear()
 	settings = DEFAULT_SETTINGS.duplicate()
+	owner_id = HOST_ID
+	dedicated = false
+	_open = false
 	_load_privacy()
 
 
@@ -347,11 +436,17 @@ func _on_end_timeout(gen: int) -> void:
 
 
 func _on_peer_connected(id: int) -> void:
-	if not is_host() or not roster.has(HOST_ID):
+	if not is_host() or not _open:
 		return
 	var names: Dictionary = session.get("peer_names") if session != null else {}
 	var joiner_name: String = str(names.get(id, ""))
-	if joiner_name == "" or joiner_name == DEFAULT_NAME:  # no name of their own (ENet): Player N
+	var is_owner: bool = dedicated and owner_id == 0 and session != null \
+			and session.get("owner_peer") == id
+	if is_owner:
+		owner_id = id
+		if joiner_name == "" or joiner_name == DEFAULT_NAME:
+			joiner_name = _owner_name
+	elif joiner_name == "" or joiner_name == DEFAULT_NAME:  # no name of their own (ENet): Player N
 		_join_counter += 1
 		joiner_name = "Player %d" % _join_counter
 	roster[id] = _new_entry(joiner_name)
@@ -369,6 +464,7 @@ func _on_peer_connected(id: int) -> void:
 func _on_peer_disconnected(id: int) -> void:
 	if not is_host() or not roster.erase(id):
 		return
+	# owner_id stays: a server whose owner left takes no other (Main closes it)
 	_broadcast()
 	_check_all_ready()
 

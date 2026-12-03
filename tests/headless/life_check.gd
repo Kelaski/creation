@@ -33,6 +33,7 @@ func _ready() -> void:
 	await _full_respawn_no_protection()
 	await _frozen_no_ability_or_fire()
 	await _full_respawn_resets_support()
+	await _respawn_with_new_loadout()
 	await _health_mirror()
 	_finish()
 
@@ -498,3 +499,36 @@ func _full_respawn_resets_support() -> void:
 	_check(_p.global_position.distance_to(OPEN) < 0.1 and _p.slots.active_cd == 0.0, "full respawn: the Support cooldown is reset (%.3f)" % _p.slots.active_cd)
 	_p.slots.active = null
 	_p.slots.reset_state()
+
+
+## The loadout screen: a respawn that carries a loadout starts the new life with it (weapon,
+## abilities, a full magazine); a Support cooldown does not carry over onto a different ability,
+## and a replay of the respawn tick (the swap already made) resets the same way.
+func _respawn_with_new_loadout() -> void:
+	_p.slots.active = load("res://abilities/active/magnet.tres") as Ability
+	_p.slots.passive = null
+	await _ready_at_open()
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()
+	var d: int = _tick + 1
+	_p.life.request_death("death@%d" % d, d)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	_p.slots.active_cd = 10.0
+	var saved: Dictionary = _snapshot()
+	var r: int = _tick + 1
+	var lo: Dictionary = {"weapon": "sniper", "active": "grapple", "passive": "juggernaut"}
+	_p.life.request_respawn("respawn@%d" % r, r, SPAWN, false, lo)
+	_set_input(Vector2.ZERO, 0.0)
+	await _step()
+	var ok: bool = _p.life.alive and _p.weapon.weapon_id == "sniper" and _p.slots.active is GrappleAbility 		and _p.slots.passive != null and _p.slots.passive.resource_path.ends_with("juggernaut.tres")
+	_check(ok, "respawn with a new loadout: sniper, Grapple, Juggernaut (%s, %s)" % [_p.weapon.weapon_id, _p.slots.active])
+	_check(_p.weapon.ammo == _p.weapon.stats().mag, "...with a full magazine (%d)" % _p.weapon.ammo)
+	_check(_p.slots.active_cd == 0.0, "...and the old Support cooldown does not carry over (%.3f)" % _p.slots.active_cd)
+	_replay(saved, r, r, Vector2.ZERO)
+	_check(_p.weapon.weapon_id == "sniper" and _p.slots.active_cd == 0.0, "a replay of the respawn tick does the same (cd %.3f)" % _p.slots.active_cd)
+	_p.slots.active = null
+	_p.slots.passive = null
+	_p.slots.reset_state()
+	_p.weapon.weapon_id = "ar"
+	_p.weapon.refill()

@@ -10,3 +10,7 @@ extends WeaponStats
 @export var falloff: float = 0.0
 @export var body_far: float = 0.0
 @export var head_far: float = 0.0
+
+
+func damage_text() -> String:
+	return "%.0f body, %.0f head" % [body, head]

@@ -43,3 +43,8 @@ extends Resource
 @export var sound_far_db: float = 0.0
 ## Distance (m) over which the shot fades from near to far volume. 0 = normal sound falloff.
 @export var sound_fade_distance: float = 0.0
+
+
+## Damage per hit for the loadout screen, e.g. "20 body, 25 head".
+func damage_text() -> String:
+	return "%.0f" % max_damage

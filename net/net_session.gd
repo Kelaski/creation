@@ -26,6 +26,9 @@ signal handshake(phase: int, settings: Dictionary)
 signal disconnected(reason: String)
 ## Host: a joiner's clock has synced (NetworkTime.after_client_sync); see is_synced().
 signal peer_synced(id: int)
+## host_steam_lobby(): our Steam lobby exists, with no connection of ours on it yet (the server
+## process the host's game starts takes its friends' connections).
+signal lobby_ready
 
 const DEFAULT_PORT: int = 27205
 const MAX_CLIENTS: int = 9  ## 10 players including the host
@@ -39,6 +42,11 @@ const MAX_NAME_LENGTH: int = 32
 const LOST_HOST: String = "Lost connection to the host"
 const LOBBY_FULL: String = "The lobby is full."
 const NOT_A_MEMBER: String = "Join the host's lobby to play."
+## A server's local side (DualPeer) admits only its owner's game; everyone else comes through Steam.
+const LOCAL_SIDE_OWNER_ONLY: String = "Join this game through Steam."
+## The owner's game of a Steam server process: how often it sends the server its lobby's members.
+const MEMBER_RELAY_S: float = 0.25
+const LOCAL_ADDRESS: String = "127.0.0.1"
 ## Host, Steam: a joiner Steam doesn't list as a lobby member yet is checked again every
 ## MEMBER_RETRY_S, for up to MEMBER_WAIT_S (well inside AUTH_TIMEOUT), before it is turned away.
 const MEMBER_RETRY_S: float = 0.25
@@ -54,6 +62,20 @@ const MAX_REASON_LENGTH: int = 120
 const THROTTLE_INTERVAL_MS: int = 5000
 const THROTTLE_ACCELERATION: int = 2
 const THROTTLE_DECELERATION: int = 0
+## Steam: send every message at once. By default Steam holds small messages up to its Nagle time
+## (5 ms) to batch them, which delays and bunches netfox's per-tick input and state packets: the
+## other player's moves then arrive unevenly (see RemoteView).
+const STEAM_NO_NAGLE: bool = true
+## The server process's Steam side does batch (2026-12-03, docs/decisions/2026-12-03-steam-sending.md):
+## it sends a state per player per joiner every tick, and one packet each costs a header each. Its
+## messages wait for the end of each frame's tick loop, then go out together (_flush_steam), so
+## nothing waits on the Nagle timer.
+const STEAM_SERVER_NAGLE: bool = true
+## The server process's Steam send rate per joiner, bytes/s (Steam's SendRateMin and SendRateMax,
+## which Valve says to set to the same value for now; Steam's default is 256 KB/s). Measured in the
+## 6-player crowd run: ~60 KB/s per joiner. This leaves room for bursts (a join's full states,
+## busy fights) and bigger lobbies without Steam holding messages back (the F3 send queue).
+const STEAM_SERVER_SEND_RATE: int = 512 * 1024
 
 ## Host: returns [phase: int, settings: Dictionary] for a joiner's handshake reply. Unset, the
 ## reply is phase 0 with no settings. Lobby sets it.
@@ -71,6 +93,13 @@ var peer_names: Dictionary[int, String] = {}
 var max_clients: int = MAX_CLIENTS
 ## Steam: lobbies, names, invites. Unavailable headless or without Steam running.
 var steam: SteamLobbies = SteamLobbies.new()
+## A server with no player and the host's own game (docs/decisions/2026-12-02-local-server.md):
+## the same secret on both command lines (--owner-token=). The joiner sends it in its hello; the
+## host records the first joiner that matches as owner_peer (Lobby gives it the host's controls).
+## Empty: no owner.
+var owner_token: String = ""
+## Host: the joiner that sent owner_token (0: none yet, or it left).
+var owner_peer: int = 0
 
 var _synced: Dictionary[int, bool] = {}  ## host: joiners whose clocks have synced, this session
 var _greeted: Dictionary[int, bool] = {}  ## host: joiners that passed the version check
@@ -83,16 +112,53 @@ var _left: bool = true  ## joiner: disconnected already emitted for this join
 var _unreachable: String = ""  ## joiner: the failure message if the host can't be reached
 var _steam_transport: bool = false  ## the current connection is a Steam one
 var _steam_pending: bool = false  ## a host_steam / join_steam is waiting on Steam's lobby
+var _lobby_only: bool = false  ## the pending create is host_steam_lobby()'s: no peer of ours on it
+var _hosts_lobby: bool = false  ## we made the Steam lobby we are in (mirror_lobby writes to it)
+var _keep_lobby: bool = false  ## join_local(): a fresh connection, the same Steam lobby
+## Server process taking Steam connections for its owner's game (host_local_steam): who is in the
+## lobby comes from the owner's game (_net_members), as this process is not in it.
+var _relay_members: bool = false
+var _relayed_members: PackedInt64Array = []
+## The owner's game of such a server: sends it the lobby's members (every MEMBER_RELAY_S).
+var _sends_members: bool = false
+var _sent_members: PackedInt64Array = []
+var _relay_s: float = 0.0
+## Server process: its Steam side, flushed after every tick loop (STEAM_SERVER_NAGLE).
+var _steam_side: SteamMultiplayerPeer = null
 
 
 func _ready() -> void:
 	# Recorded here for the whole session: a joiner's clock syncs while the host may still be in
 	# the lobby, before any map exists to hear it.
 	NetworkTime.after_client_sync.connect(_on_client_synced)
+	NetworkTime.after_tick_loop.connect(_flush_steam)
 	if steam.init():
 		steam.created.connect(_on_steam_created)
 		steam.joined.connect(_on_steam_joined)
 		steam.failed.connect(_on_steam_failed)
+
+
+func _process(delta: float) -> void:
+	if not _sends_members:
+		return
+	_relay_s += delta
+	if _relay_s < MEMBER_RELAY_S or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
+	_relay_s = 0.0
+	if multiplayer.get_unique_id() == 1 or not 1 in multiplayer.get_peers():
+		return  # not in (yet): the handshake comes first
+	var ids: PackedInt64Array = steam.member_ids()
+	if ids != _sent_members:
+		_sent_members = ids
+		_net_members.rpc_id(1, ids)
+
+
+## Server process taking Steam connections: the lobby's members, from its owner's game only.
+@rpc("any_peer", "call_remote", "reliable")
+func _net_members(ids: PackedInt64Array) -> void:
+	if multiplayer.is_server() and _relay_members and owner_peer != 0 \
+			and multiplayer.get_remote_sender_id() == owner_peer:
+		_relayed_members = ids
 
 
 ## Whether the current connection runs over Steam (false over ENet or offline).
@@ -115,27 +181,122 @@ func _on_client_synced(id: int) -> void:
 func start_from_args() -> String:
 	var port: int = DEFAULT_PORT
 	var address: String = ""
+	var dual_port: int = 0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--port="):
 			port = arg.substr(7).to_int()
 		elif arg.begins_with("--join="):
 			address = arg.substr(7)
+		elif arg.begins_with("--dual-port="):
+			dual_port = arg.substr(12).to_int()
 	if address != "":
 		join(address, port)
 		return "join"
-	host(port)
+	if dual_port > 0:
+		host_dual(port, dual_port)
+	else:
+		host(port)
 	return "host"
 
 
 func host(port: int) -> Error:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
-	var err: Error = peer.create_server(port, MAX_CLIENTS)
+	# One slot past the most joiners (MAX_CLIENTS, or one more on a server with no player): the
+	# handshake turns the extra one away with a reason (max_clients).
+	var err: Error = peer.create_server(port, MAX_CLIENTS + 1)
 	if err != OK:
 		failed.emit("Couldn't host on port %d (%s)" % [port, error_string(err)])
 		return err
 	_start_host(peer)
 	return OK
+
+
+## Prototype of a server process's connection (docs/decisions/2026-12-02-local-server.md): one
+## DualPeer listening on two ENet ports, the second standing in for Steam. Joiners may come
+## through either. Run with --dual-port=<n> (net_check's "combat-dual" mode).
+func host_dual(port: int, dual_port: int) -> Error:
+	leave()
+	var a := ENetMultiplayerPeer.new()
+	a.set_bind_ip(LOCAL_ADDRESS)  # the local side: this PC only (its owner's game)
+	var b := ENetMultiplayerPeer.new()
+	for pair: Array in [[a, port], [b, dual_port]]:
+		var err: Error = (pair[0] as ENetMultiplayerPeer).create_server(pair[1] as int, MAX_CLIENTS + 1)
+		if err != OK:
+			a.close()
+			b.close()
+			failed.emit("Couldn't host on port %d (%s)" % [pair[1], error_string(err)])
+			return err
+	_start_host(DualPeer.new(a, b))
+	return OK
+
+
+## A server process the host's game started (Main --server --steam): its friends come through
+## Steam, to this account's Steam id (the host's game opens no Steam connection of its own), and
+## the host's game through ENet on this PC only. Who is in the Steam lobby comes from the owner's
+## game, which made the lobby. failed says why Steam could not be used.
+func host_local_steam(port: int) -> Error:
+	leave()
+	if not steam.init(true):
+		failed.emit.call_deferred("the server couldn't start Steam (%s)" % steam.error())
+		return ERR_UNAVAILABLE
+	var a := ENetMultiplayerPeer.new()
+	a.set_bind_ip(LOCAL_ADDRESS)
+	var err: Error = a.create_server(port, MAX_CLIENTS + 1)
+	if err != OK:
+		failed.emit.call_deferred("the server couldn't listen on port %d (%s)" % [port, error_string(err)])
+		return err
+	for config: int in [Steam.NETWORKING_CONFIG_SEND_RATE_MIN, Steam.NETWORKING_CONFIG_SEND_RATE_MAX]:
+		if not Steam.setGlobalConfigValueInt32(config, STEAM_SERVER_SEND_RATE):
+			push_warning("Steam send rate not set (config %d): Steam's default (256 KB/s) applies" % config)
+	var b := SteamMultiplayerPeer.new()
+	b.no_nagle = not STEAM_SERVER_NAGLE
+	var serr: int = b.create_host(0)
+	if serr != OK:
+		a.close()
+		failed.emit.call_deferred("the server couldn't take Steam connections (%s)" % error_string(serr))
+		return ERR_CANT_CREATE
+	_relay_members = true
+	_relayed_members = []
+	_start_host(DualPeer.new(a, b))
+	_steam_side = b if STEAM_SERVER_NAGLE else null
+	return OK
+
+
+## Server process: sends what this frame's ticks queued on the Steam side, one flush per joiner
+## (see STEAM_SERVER_NAGLE).
+func _flush_steam() -> void:
+	if _steam_side == null:
+		return
+	var dual := multiplayer.multiplayer_peer as DualPeer
+	if dual == null:
+		return
+	for id: int in multiplayer.get_peers():
+		if dual.owner_of(id) != _steam_side:
+			continue
+		var p: SteamPacketPeer = _steam_side.get_peer(id)
+		if p != null:
+			Steam.flushMessagesOnConnection(p.get_connection_handle())
+
+
+## The host's game, hosting with a separate server: creates the Steam lobby (privacy as in
+## host_steam) and holds it, with no connection of its own on it; lobby_ready or failed follows.
+## Then start the server and join_local() it.
+func host_steam_lobby(privacy: int) -> Error:
+	var err: Error = host_steam(privacy)
+	_lobby_only = err == OK
+	return err
+
+
+## Joins the server process on this PC (as its owner, with owner_token), staying in our Steam
+## lobby; while connected, sends the server the lobby's members.
+func join_local(port: int) -> Error:
+	_keep_lobby = true
+	var err: Error = join(LOCAL_ADDRESS, port)
+	_keep_lobby = false
+	_sends_members = err == OK and _hosts_lobby
+	_sent_members = []
+	return err
 
 
 ## Hosts over Steam: creates a Steam lobby with this privacy (Lobby's: 0 invite only, 1 friends
@@ -169,17 +330,27 @@ func leave() -> void:
 	_steam_transport = false
 	_left = true
 	_awaiting_finish = false
-	steam.leave()
+	_relay_members = false
+	_sends_members = false
+	_steam_side = null
+	if not _keep_lobby:
+		_lobby_only = false
+		_hosts_lobby = false
+		steam.leave()
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if peer != null and not peer is OfflineMultiplayerPeer:
 		peer.close()
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	# netfox stops its clock only when the server drops us, not when we leave: stop it here, or the
+	# next connection's NetworkTime.start() is refused ("already in use") and keeps this game's
+	# tick, so every snapshot from a new server is "older than 128 frames" (a grey screen).
+	NetworkTime.stop()
 
 
 ## Host, Steam: what the server browser shows about our lobby, and who may join it. Ignored
 ## unless we host over Steam.
 func mirror_lobby(mode: String, status: String, privacy: int) -> void:
-	if not _steam_transport or not multiplayer.is_server():
+	if not _hosts_lobby:
 		return
 	steam.set_lobby_data("mode", mode)
 	steam.set_lobby_data("status", status)
@@ -190,7 +361,12 @@ func _on_steam_created(_lobby_id: int) -> void:
 	if not _steam_pending:
 		return
 	_steam_pending = false
+	_hosts_lobby = true
+	if _lobby_only:
+		lobby_ready.emit()
+		return
 	var peer := SteamMultiplayerPeer.new()
+	peer.no_nagle = STEAM_NO_NAGLE
 	var err: int = peer.create_host(0)
 	if err != OK:
 		steam.leave()
@@ -205,6 +381,7 @@ func _on_steam_joined(_lobby_id: int, owner: int) -> void:
 		return
 	_steam_pending = false
 	var peer := SteamMultiplayerPeer.new()
+	peer.no_nagle = STEAM_NO_NAGLE
 	var err: int = peer.create_client(owner, 0)
 	if err != OK:
 		steam.leave()
@@ -229,6 +406,7 @@ func _start_host(peer: MultiplayerPeer) -> void:
 	_greeted.clear()
 	_checking.clear()
 	_turned_away.clear()
+	owner_peer = 0
 	var mp := _scene_multiplayer()
 	mp.auth_callback = _on_auth_host
 	mp.auth_timeout = AUTH_TIMEOUT
@@ -319,11 +497,18 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 			return
 		# Anyone who knows our Steam id can connect to the Steam peer; only lobby members (who got
 		# past its privacy and member limit) may play.
-		if _steam_transport and not _is_lobby_member(id):
+		var dual := multiplayer.multiplayer_peer as DualPeer
+		if dual != null and dual.owner_of(id) == dual.local_side() \
+				and (owner_token == "" or owner_peer != 0 or str(d.get("owner", "")) != owner_token):
+			_turn_away(id, LOCAL_SIDE_OWNER_ONLY)
+			return
+		if _over_steam(id) and not _is_lobby_member(id):
 			if not await _await_membership(id):
 				return  # turned away, or gone meanwhile
-		peer_names[id] = _steam_name(id, str(d.get("name", ""))) if _steam_transport \
+		peer_names[id] = _steam_name(id, str(d.get("name", ""))) if _over_steam(id) \
 				else str(d.get("name", "")).left(MAX_NAME_LENGTH)
+		if owner_token != "" and owner_peer == 0 and str(d.get("owner", "")) == owner_token:
+			owner_peer = id
 		_greeted[id] = true
 		var reply: Array = phase_provider.call() if phase_provider.is_valid() else [0, {}]
 		_send_auth(id, {"phase": reply[0] as int, "settings": reply[1] as Dictionary})
@@ -355,16 +540,37 @@ func _await_membership(id: int) -> bool:
 	return false
 
 
-## Host, Steam: whether peer `id`'s Steam account is in our Steam lobby.
+## Host: whether joiner `id` came over Steam (everyone does on a Steam host; on a server process,
+## those through its Steam side).
+func _over_steam(id: int) -> bool:
+	return _steam_transport or _steam_peer_for(id) != null
+
+
+## Host: the Steam peer joiner `id` came through (null: not over Steam).
+func _steam_peer_for(id: int) -> SteamMultiplayerPeer:
+	var p: MultiplayerPeer = multiplayer.multiplayer_peer
+	var dual := p as DualPeer
+	if dual != null:
+		p = dual.owner_of(id)
+	return p as SteamMultiplayerPeer
+
+
+## Host, Steam: whether peer `id`'s Steam account is in our Steam lobby (a server process: the
+## lobby its owner's game reported).
 func _is_lobby_member(id: int) -> bool:
-	var peer := multiplayer.multiplayer_peer as SteamMultiplayerPeer
-	return peer != null and steam.is_member(peer.get_steam_id_for_peer_id(id))
+	var peer: SteamMultiplayerPeer = _steam_peer_for(id)
+	if peer == null:
+		return false
+	var sid: int = peer.get_steam_id_for_peer_id(id)
+	if _relay_members:
+		return sid != 0 and sid in _relayed_members
+	return steam.is_member(sid)
 
 
 ## Host, Steam: a joiner's name is their Steam name as Steam tells us (sanitized). The name they
 ## sent themselves (sanitized too) only stands in while Steam doesn't know theirs yet.
 func _steam_name(id: int, given: String) -> String:
-	var peer := multiplayer.multiplayer_peer as SteamMultiplayerPeer
+	var peer: SteamMultiplayerPeer = _steam_peer_for(id)
 	var looked_up: String = steam.name_of(peer.get_steam_id_for_peer_id(id)) if peer != null else ""
 	return looked_up if looked_up != "" else SteamLobbies.sanitize(given)
 
@@ -396,6 +602,8 @@ func _drop(id: int) -> void:
 
 ## Host: a joiner left or never got through.
 func _forget(id: int) -> void:
+	if id == owner_peer:
+		owner_peer = 0
 	peer_names.erase(id)
 	_synced.erase(id)
 	_greeted.erase(id)
@@ -408,7 +616,10 @@ func _on_joiner_authenticating(id: int) -> void:
 	if not _joining:
 		return
 	_tune(id)
-	_send_auth(id, {"version": game_version, "name": player_name})
+	var hello: Dictionary = {"version": game_version, "name": player_name}
+	if owner_token != "":
+		hello["owner"] = owner_token
+	_send_auth(id, hello)
 
 
 ## Joiner: the host's reply.
@@ -477,6 +688,9 @@ func _connect_once(sig: Signal, callable: Callable) -> void:
 ## have no such throttle.
 func _tune(id: int) -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var dual := multiplayer.multiplayer_peer as DualPeer
+	if dual != null:
+		enet = dual.owner_of(id) as ENetMultiplayerPeer
 	if enet == null:
 		return
 	var p: ENetPacketPeer = enet.get_peer(id)

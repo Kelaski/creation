@@ -13,6 +13,13 @@ var _property_cache: PropertyCache
 var _latest_state_tick: int
 var _skipset: _Set
 
+# [creation patch] Reusing an idle node's state (RollbackSynchronizer.reuse_idle_states): the
+# snapshots last applied in this rollback loop. Applying the same snapshot again changes nothing
+# while nothing else touched the node, so apply_tick skips it; invalidate() forgets them.
+var reuse_idle_states: bool = false
+var _applied_state: _PropertySnapshot = null
+var _applied_input: _PropertySnapshot = null
+
 func configure(
 		p_state_history: _PropertyHistoryBuffer, p_input_history: _PropertyHistoryBuffer,
 		p_state_property_config: _PropertyConfig, p_input_property_config: _PropertyConfig,
@@ -33,6 +40,12 @@ func apply_state(tick: int) -> void:
 	# Apply state for tick
 	var state = _state_history.get_history(tick)
 	state.apply(_property_cache)
+	invalidate()
+
+## [creation patch] Forgets the snapshots last applied: the next apply_tick applies in full.
+func invalidate() -> void:
+	_applied_state = null
+	_applied_input = null
 
 func apply_display_state() -> void:
 	apply_state(NetworkRollback.display_tick)
@@ -41,8 +54,17 @@ func apply_tick(tick: int) -> void:
 	var state := _state_history.get_history(tick)
 	var input := _input_history.get_history(tick)
 
-	state.apply(_property_cache)
-	input.apply(_property_cache)
+	# [creation patch] see reuse_idle_states
+	if not reuse_idle_states:
+		state.apply(_property_cache)
+		input.apply(_property_cache)
+		return
+	if state != _applied_state:
+		state.apply(_property_cache)
+		_applied_state = state
+	if input != _applied_input:
+		input.apply(_property_cache)
+		_applied_input = input
 
 func trim_history() -> void:
 	# Trim history
@@ -66,6 +88,18 @@ func record_state(tick: int) -> void:
 	if record_state.size():
 		var merge_state := _state_history.get_history(tick - 1)
 		_state_history.set_snapshot(tick, merge_state.merge(record_state))
+
+## [creation patch] Records the state for `tick` of a node nothing changed in the tick before it (not
+## simulated, not mutated): its values are still the ones applied from the previous tick's history,
+## so that snapshot is kept for this tick too instead of packing the same values again.
+func record_idle_state(tick: int) -> void:
+	if not _should_record_tick(tick):
+		return
+	var previous := _state_history.get_history(tick - 1)
+	if previous.is_empty():
+		record_state(tick)
+		return
+	_state_history.set_snapshot(tick, previous)
 
 func _should_record_tick(tick: int) -> bool:
 	if _get_recorded_state_props().is_empty():

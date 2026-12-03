@@ -200,7 +200,7 @@ func _on_peer_disconnected(id: int) -> void:
 		_flush()
 
 
-## Starts the next round's countdown RESPAWN_LEAD ticks after `t`: picks the tag spot and the
+## Starts the next round's countdown respawn_lead() ticks after `t`: picks the tag spot and the
 ## zones, and respawns every player in their team's zone on that tick. Only from a phase that
 ## isn't live, so no kill can land between the announcement and the start.
 func _begin_round(t: int) -> void:
@@ -214,7 +214,7 @@ func _begin_round(t: int) -> void:
 	var zones: Array[int] = []
 	zones.assign(pick["zones"] as Array)
 	spot_pos = spot_points[spot]
-	var start_tick: int = t + Combat.RESPAWN_LEAD
+	var start_tick: int = t + Combat.respawn_lead()
 	var ids: Array[int] = combat.player_ids()
 	ids.sort()
 	var members: Array[Array] = [[], []]

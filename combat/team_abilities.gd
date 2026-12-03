@@ -10,7 +10,7 @@ const YANK_MIN_GAP: float = 2.0  ## s between grapple yanks of the same player (
 const YANK_UP: float = 3.0  ## upward speed added to a yank
 const YANK_RANGE_SLACK: float = 6.0  ## m past the grapple's reach a yank is still honoured
 const AIM_RANGE_SLACK: float = 4.0  ## m: the host's view of both players can lag a little (TagRush)
-const KEEP_TICKS: int = 128  ## how long a request key is remembered
+const KEEP_S: float = 2.0  ## how long a request key is remembered
 
 var _c: Combat
 var _links: Dictionary[int, int] = {}  ## id -> partner, both ways
@@ -139,7 +139,7 @@ func _link_ability(id: int) -> InterlinkAbility:
 ## Once per host tick: each new pulse in a UAV user's (host-simulated) state goes to their team.
 func tick(tick: int) -> void:
 	for key: String in _seen.keys():
-		if _seen[key] < tick - KEEP_TICKS:
+		if _seen[key] < tick - roundi(KEEP_S * NetworkTime.tickrate):
 			_seen.erase(key)
 	for id: int in _c.player_ids():
 		var p: Player = _c.player_of(id)

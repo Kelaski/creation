@@ -110,6 +110,15 @@ func _use_arena(map_id: String) -> void:
 	tm.min_zone_dist = arena.min_zone_dist
 
 
+## This game's own player, or null (not spawned, or a server with no player).
+func local_player() -> Player:
+	return _players.get_node_or_null(str(multiplayer.get_unique_id())) as Player
+
+
+func combat() -> Combat:
+	return _combat
+
+
 func is_configured() -> bool:
 	return _configured
 
@@ -178,6 +187,14 @@ func _load_ability(kind: String, ability_name: String) -> Ability:
 
 func _host_configured() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_left)
+	# The loadout screen: a player in the match may change their loadout only while dead, and the
+	# change starts their next life (docs/decisions/2026-12-03-loadout-screen.md).
+	_combat.loadout_of = func(id: int) -> Dictionary:
+		var e: Dictionary = _roster.get(id, {})
+		return {} if e.is_empty() else {"weapon": e["weapon"], "active": e["active"], "passive": e["passive"]}
+	if lobby != null:
+		lobby.set("loadout_gate", _combat.is_waiting_respawn)
+		tree_exiting.connect(func() -> void: lobby.set("loadout_gate", Callable()), CONNECT_ONE_SHOT)
 	if _tag_wanted:
 		_starting = true
 		await _start_tag()

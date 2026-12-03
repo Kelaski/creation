@@ -77,6 +77,7 @@ func _check_pause() -> void:
 	var pause: PauseMenu = _main.pause_menu()
 	_check(pause != null and PlayerInput.menu_open and _match() != null, "Esc in a match opens the pause menu over the running match and stops the player")
 	_check(pause != null and pause.is_host, "the host's pause menu knows it is the host (Leave and Quit ask first)")
+	_check(pause != null and (pause.get_node(^"%SelfKill") as Button).text == "Kill yourself", "the pause menu has Kill yourself")
 	if pause == null:
 		return
 	(pause.get_node(^"%Settings") as Button).pressed.emit()
@@ -92,6 +93,53 @@ func _check_pause() -> void:
 	(_main.pause_menu().get_node(^"%Leave") as Button).pressed.emit()
 	_check(_match() != null and (_main.pause_menu().get_node(^"%Confirm") as ConfirmationDialog).visible, "the host's Leave asks first and leaves nothing yet")
 	_main.close_pause()
+
+
+## The loadout screen (B): only while dead; open, it holds the respawn (Combat) and a pick reaches
+## the roster; B closes it and lets the respawn go. (No netfox ticks run here, so the death is set
+## by hand and the respawn itself is combat_check's.)
+func _check_loadout() -> void:
+	var m: NetTestMap = _match() as NetTestMap
+	var me: Player = m.local_player()
+	_press(PlayerInput.LOADOUT_ACTION)
+	await get_tree().process_frame
+	_check(_main.loadout_screen() == null, "B while alive opens nothing")
+	_press(PlayerInput.SELF_KILL_ACTION)  # K: the host kills us (a suicide)
+	await _until(func() -> bool: return m.combat().is_waiting_respawn(1))
+	_check(m.combat().is_waiting_respawn(1), "K kills yourself (the host has you waiting to respawn)")
+	me.life.alive = false  # what the death request does on its tick (no netfox ticks here)
+	_press(PlayerInput.LOADOUT_ACTION)
+	await get_tree().process_frame
+	var ls: LoadoutScreen = _main.loadout_screen()
+	_check(ls != null and PlayerInput.menu_open, "B while dead opens the loadout screen and stops the player")
+	if ls == null:
+		return
+	await _until(func() -> bool: return m.combat().is_held(1))
+	_check(m.combat().is_held(1), "...and holds the respawn")
+	_check(ls.picker().info_text("weapon") != "" and ls.picker().info_text("active") != "", "each row says what the pick does")
+	for b: Button in ls.picker().buttons("weapon"):
+		if b.get_meta(&"id") == "shotgun":
+			b.button_pressed = true
+	await _until(func() -> bool: return Lobby.roster[1]["weapon"] == "shotgun")
+	_check(Lobby.roster[1]["weapon"] == "shotgun", "a pick while dead reaches the roster")
+	_press(PlayerInput.LOADOUT_ACTION)
+	await get_tree().process_frame
+	_check(_main.loadout_screen() == null and not PlayerInput.menu_open, "B again closes it")
+	await _until(func() -> bool: return not m.combat().is_held(1))
+	_check(not m.combat().is_held(1), "...and lets the respawn go")
+	_press(PlayerInput.LOADOUT_ACTION)
+	await get_tree().process_frame
+	me.life.alive = true  # as a respawn: the screen closes itself
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(_main.loadout_screen() == null, "the screen closes itself once the player is alive")
+
+
+func _press(action: StringName) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
 
 
 func _esc() -> void:
@@ -151,6 +199,7 @@ func _run() -> void:
 	await _until(_has_player)
 	_check(_has_player(), "a second Start works")
 	await _check_pause()
+	await _check_loadout()
 	var old: Node = _match()
 	_main.free_match()
 	_check(not is_instance_valid(old), "free_match frees the Match at once (nothing of it hears another tick out of the tree)")
@@ -258,5 +307,9 @@ func _run() -> void:
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	_check(_main.current_screen() is LobbyRoom and Lobby.roster.size() == 2 and me.get("name") == "Player 2", "joined over ENet: lobby room with two players, we are Player 2 (%s)" % [me.get("name")])
 	_check(multiplayer.get_peers().has(1) and NetSession.get("_awaiting_finish") == false, "the handshake completed (connected to the host)")
+	await _until(func() -> bool: return NetworkTime._is_active())
 	_main.leave()
+	# Leaving stops netfox's clock (it only stops by itself when the server drops us): else the next
+	# join keeps this game's tick and rejects every snapshot from a new server (a grey screen).
+	_check(not NetworkTime._is_active(), "leaving as a joiner stops netfox's clock, so the next join starts it afresh")
 	_main.queue_free()

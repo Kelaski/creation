@@ -64,6 +64,7 @@ hold_position = Vector3(0.246, 1.012, -0.088)
 [node name="RollbackSynchronizer" type="Node" parent="." unique_id=1646067781 node_paths=PackedStringArray("root")]
 script = ExtResource("6_boad6")
 root = NodePath("..")
+other_peers_state_interval = 2
 enable_input_broadcast = false
 
 [node name="TickInterpolator" type="Node" parent="." unique_id=103745398 node_paths=PackedStringArray("root")]

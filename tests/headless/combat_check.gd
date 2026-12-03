@@ -62,6 +62,8 @@ func _ready() -> void:
 	await _no_damage_when_not_live()
 	await _respawn_pauses_when_not_live()
 	await _rules_spawn_point()
+	await _loadout_screen_holds_and_changes()
+	await _self_kill()
 	await _round_reset_over_pending_respawn()
 	await _round_reset_revives_and_heals()
 	await _round_reset_ends_links_and_stuck()
@@ -129,6 +131,7 @@ func _equip(id: String) -> void:
 func _frame() -> void:
 	await get_tree().physics_frame
 	_tick += 1
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	for p: Player in _players:
 		p.input.view_tick = _tick
@@ -428,6 +431,7 @@ func _replayed_shot_counts_once() -> void:
 	_p.input.ads_held = true
 	await get_tree().physics_frame
 	_tick += 1
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	var before: Dictionary = _snapshot(_p)
 	var shots: Array[int] = [0]
@@ -461,6 +465,7 @@ func _predicted_shot_claims_nothing() -> void:
 	_p.input.ads_held = true
 	await get_tree().physics_frame
 	_tick += 1
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	var before: Dictionary = _snapshot(_p)
 	_p.input.view_tick = _tick
@@ -964,6 +969,64 @@ func _rules_spawn_point() -> void:
 	await _park(v)
 
 
+## The loadout screen (docs/decisions/2026-12-03-loadout-screen.md): while a dead player has it
+## open their respawn waits past the timer, and closing it respawns them at once with the loadout
+## loadout_of gives (here sniper and Juggernaut: 100 + its bonus health).
+func _loadout_screen_holds_and_changes() -> void:
+	var v: Player = await _new_victim(20.0)
+	var vid: int = _id(v)
+	var lo: Dictionary = {"weapon": "sniper", "active": "", "passive": "juggernaut"}
+	_combat.loadout_of = func(id: int) -> Dictionary: return lo if id == vid else {}
+	_combat.set_hold(vid, true)
+	_check(not _combat.is_held(vid), "an alive player's respawn can't be held")
+	_combat.hurt(vid, 1, 500.0, false, "ar")
+	await _frame()
+	_check(not v.life.alive and _combat.is_waiting_respawn(vid), "dead and waiting to respawn")
+	_combat.set_hold(vid, true)
+	var dead_at: int = _tick
+	await _frames(480)
+	_check(not v.life.alive and _combat.is_held(vid), "held past the 6 s timer while the screen is open")
+	_combat.set_hold(vid, false)
+	var closed_at: int = _tick
+	var back_at: int = -1
+	for n: int in 60:
+		await _frame()
+		if v.life.alive:
+			back_at = _tick
+			break
+	var jug: float = (load("res://abilities/passive/juggernaut.tres") as Ability).bonus_hp()
+	_check(back_at > 0 and back_at - closed_at <= Combat.respawn_lead() + 2, "closing it respawns at once (%d ticks after closing, %d after dying)" % [back_at - closed_at, back_at - dead_at])
+	_check(v.weapon.weapon_id == "sniper" and v.slots.passive != null, "...with the new loadout (%s)" % v.weapon.weapon_id)
+	_check(is_equal_approx(_hp(v), 100.0 + jug) and is_equal_approx(v.health.hp, 100.0 + jug), "...and its max health (%.1f / %.1f)" % [_hp(v), v.health.hp])
+	_combat.loadout_of = func(_other: int) -> Dictionary: return {}
+	v.weapon.weapon_id = "ar"
+	v.slots.passive = null
+	await _park(v)
+
+
+## Self-kill (K): a suicide with no credit, only while alive and while combat is live.
+func _self_kill() -> void:
+	var v: Player = await _new_victim(20.0)
+	var vid: int = _id(v)
+	var r := TestPhase.new()
+	r.live = false
+	_combat.rules = r
+	_combat.self_kill(vid)
+	await _frame()
+	_check(v.life.alive and _combat.is_alive(v), "self-kill is refused while combat isn't live")
+	r.live = true
+	_feed.clear()
+	_combat.self_kill(vid)
+	await _frame()
+	_check(not _combat.is_alive(v) and _combat.is_waiting_respawn(vid), "self-kill: dead, waiting to respawn")
+	_check(_feed.size() == 1 and _feed[0] == [vid, vid, "suicide", false], "...a suicide in the kill feed (%s)" % [_feed])
+	_combat.self_kill(vid)
+	await _frame()
+	_check(_feed.size() == 1, "self-kill while dead does nothing")
+	_ffa()
+	await _park(v)
+
+
 # ---- round reset (tag mode)
 
 const ROUND_A: Vector3 = Vector3(0, 0.05, 60)
@@ -1020,7 +1083,7 @@ func _round_reset_revives_and_heals() -> void:
 	_check(not a.life.alive and is_equal_approx(_hp(a), 0.0), "one dead (hp %.1f)" % _hp(a))
 	_check(b.life.alive and is_equal_approx(_hp(b), 40.0) and is_equal_approx(b.health.hp, 40.0), "one hurt (hp %.1f)" % _hp(b))
 	var respawns: int = a.life.respawn_count
-	var start: int = _combat.now_tick.call() + Combat.RESPAWN_LEAD
+	var start: int = _combat.now_tick.call() + Combat.respawn_lead()
 	var spawns: Dictionary[int, Vector3] = {_id(a): ROUND_A, _id(b): ROUND_B, 1: ROUND_C}
 	_combat.round_reset(spawns, start, "round@2")
 	_check(is_equal_approx(_hp(a), 100.0) and is_equal_approx(_hp(b), 100.0), "the host has both at full health (%.1f, %.1f)" % [_hp(a), _hp(b)])
@@ -1059,7 +1122,7 @@ func _round_reset_ends_links_and_stuck() -> void:
 	await _press(_p)
 	_check(_combat.link_of(me) == m and _combat.link_of(m) == me and _p.slots.link_on, "linked before the round (%d)" % _combat.link_of(me))
 	_combat._hazards._stuck[e] = [1.5, 3.0]  # as if stuck in a wall for 1.5 s
-	var start: int = _combat.now_tick.call() + Combat.RESPAWN_LEAD
+	var start: int = _combat.now_tick.call() + Combat.respawn_lead()
 	var spawns: Dictionary[int, Vector3] = {me: ROUND_A, m: ROUND_B, e: ROUND_C}
 	_combat.round_reset(spawns, start, "round@3")
 	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0, "round reset: the link is over for both (%d, %d)" % [_combat.link_of(me), _combat.link_of(m)])
