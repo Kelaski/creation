@@ -62,6 +62,11 @@ func _own_shot_once() -> void:
 	_fire(5)
 	_check(_count(&"fx_flash") == 1, "one fired event shows exactly one muzzle flash (%d)" % _count(&"fx_flash"))
 	_check(_count(&"fx_tracer") == 1, "an AR shot shows one tracer (%d)" % _count(&"fx_tracer"))
+	var flash := get_tree().get_first_node_in_group(&"fx_flash") as MeshInstance3D
+	if flash != null:
+		var r: float = (flash.mesh as SphereMesh).radius
+		_check(r > Effects.MUZZLE_RADIUS["ar"] as float and r < (Effects.MUZZLE_RADIUS["ar"] as float) * 1.5, "the flash is a touch wider than the muzzle (%.1f cm, muzzle %.1f cm)" % [r * 100.0, (Effects.MUZZLE_RADIUS["ar"] as float) * 100.0])
+		_check(flash.material_override is ShaderMaterial and flash.layers == ViewModel.VIEW_LAYER, "your own flash draws like your gun, so the gun does not hide it")
 
 
 func _nothing_new_on_repoll() -> void:

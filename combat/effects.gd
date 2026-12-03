@@ -17,7 +17,10 @@ const SOUNDS_USED: Array[String] = [
 const TRACER_SPEED: float = 320.0  ## TagRush world.gd
 const TRACER_LENGTH: float = 7.0
 const FLASH_TIME: float = 0.04
-const FLASH_RADIUS: float = 0.02  ## m: a small pop at the muzzle, not a ball over the view
+## Each gun's muzzle radius (m, the flash hider / brake / ring at its tip, from weapons.py); the
+## flash is FLASH_OVER times that, just in front of the barrel: a small pop, not a ball over the view.
+const MUZZLE_RADIUS: Dictionary = {"ar": 0.025, "shotgun": 0.026, "sniper": 0.03, "gl": 0.058}
+const FLASH_OVER: float = 1.15
 const BLAST_GROW_TIME: float = 0.08  ## TagRush grenade_blast
 const BLAST_FADE_TIME: float = 0.25
 const MAX_TRACER_RANGE: float = 300.0
@@ -81,7 +84,7 @@ func _muzzle_pos(p: Player) -> Vector3:
 func _on_fired(weapon_id: String, p: Player) -> void:
 	var local: bool = _is_local(p)
 	if weapon_id != "bat":
-		_flash(p)
+		_flash(p, weapon_id)
 	if local:
 		Sfx.play(weapon_id)
 		if weapon_id in ["ar", "shotgun", "sniper"]:
@@ -152,13 +155,27 @@ func _on_damaged_me(_amount: float, _from_pos: Vector3) -> void:
 
 # ---- Drawing
 
-func _flash(p: Player) -> void:
+func _flash(p: Player, weapon_id: String) -> void:
+	var r: float = flash_radius(weapon_id)
 	var mi := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
-	mesh.radius = FLASH_RADIUS
-	mesh.height = FLASH_RADIUS * 2.0
+	mesh.radius = r
+	mesh.height = r * 2.0
 	mi.mesh = mesh
-	mi.material_override = _unshaded(Color(1.0, 0.85, 0.3))
+	mi.position = Vector3(0.0, 0.0, -r)  # just in front of the barrel (guns point along -z)
+	var col := Color(1.0, 0.85, 0.3)
+	if _is_local(p):
+		# Your own gun draws over the world with its own depth: the flash has to as well, or the gun
+		# hides it.
+		var base := StandardMaterial3D.new()
+		base.albedo_color = col
+		base.emission_enabled = true
+		base.emission = col
+		base.emission_energy_multiplier = 2.0
+		mi.material_override = ViewModel.view_material(base)
+		mi.layers = ViewModel.VIEW_LAYER
+	else:
+		mi.material_override = _unshaded(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_to_group(G_FLASH)
 	var m: Node3D = _muzzle_of(p)
@@ -258,6 +275,11 @@ func add_blast(pos: Vector3) -> void:
 	t.tween_property(mi, "scale", Vector3.ONE * size, BLAST_GROW_TIME).from(Vector3.ONE * size * 0.3)
 	t.tween_property(mat, "albedo_color:a", 0.0, BLAST_FADE_TIME)
 	t.tween_callback(mi.queue_free)
+
+
+## The muzzle flash's radius for a gun (m): a touch wider than its muzzle.
+static func flash_radius(weapon_id: String) -> float:
+	return float(MUZZLE_RADIUS.get(weapon_id, 0.025)) * FLASH_OVER
 
 
 func _unshaded(col: Color) -> StandardMaterial3D:
