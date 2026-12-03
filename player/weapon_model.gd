@@ -43,6 +43,8 @@ const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming
 ## IRON_RELIEF (its scope takes over) and the bat does not aim.
 const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0)}
 const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
+## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
+const VIEW_SCALE: Dictionary = {"gl": 0.85}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	"ar": [Vector3.ZERO, Vector3.ZERO],
@@ -126,7 +128,7 @@ const FULL: Dictionary = {
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
 	"shotgun": [Vector3(-0.05, 0.05, 0.02), Vector3(4, 8, -40)],
-	"gl": [Vector3(-0.03, 0.04, -0.06), Vector3(4, 18, -10)],
+	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
@@ -268,11 +270,18 @@ static func _load_round(centre: Vector3, t: float) -> Vector3:
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
 ## axis, the rear sight `relief` in front of the eye. A gun without sights keeps `fallback`.
-static func ads_position(model: Node3D, fallback: Vector3, relief: float = IRON_RELIEF) -> Vector3:
+## `scale`: the model's view scale (view_scale), which moves its sights.
+static func ads_position(model: Node3D, fallback: Vector3, relief: float = IRON_RELIEF, scale: float = 1.0) -> Vector3:
 	var rear := model.get_node_or_null(^"SightRear") as Node3D if model != null else null
 	if rear == null:
 		return fallback
-	return Vector3(-rear.position.x, -rear.position.y, -relief - rear.position.z)
+	var r: Vector3 = rear.position * scale
+	return Vector3(-r.x, -r.y, -relief - r.z)
+
+
+## How big your own gun `id` is drawn (1: its modelled size).
+static func view_scale(id: String) -> float:
+	return float(VIEW_SCALE.get(id, 1.0))
 
 
 ## How far from the eye this gun's rear sight sits when aimed (m).

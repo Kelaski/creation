@@ -304,11 +304,13 @@ func _rebuild() -> void:
 		_model.free()
 	_built = _weapon.weapon_id
 	_model = WeaponModel.build(_built)
+	var k: float = WeaponModel.view_scale(_built)
+	_model.scale = Vector3.ONE * k
 	add_child(_model)
 	_set_layer(_model)
-	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built))
+	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
 	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
-	_sight = rear.position if rear != null else Vector3.ZERO
+	_sight = rear.position * k if rear != null else Vector3.ZERO
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)

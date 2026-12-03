@@ -188,6 +188,18 @@ func test_poses() -> void:
 		_check(Vector2(rear.x, rear.y).length() < 0.001 and Vector2(front.x, front.y).length() < 0.001 and rear.z < -0.03 and front.z < rear.z, "%s: aimed, rear and front sights sit on the screen's middle (rear %s, front %s)" % [id, rear, front])
 		_check(WeaponModel.has_scope(m) == (id == "sniper"), "%s: %s" % [id, "has a scope" if id == "sniper" else "iron sights"])
 		m.free()
+	# Your launcher is drawn smaller (it filled the screen); aimed, its scaled sights still line up
+	_check(WeaponModel.view_scale("gl") <= 0.9 and WeaponModel.view_scale("ar") == 1.0, "the launcher is drawn smaller in first person, the others at full size (%s)" % WeaponModel.view_scale("gl"))
+	var glm: Node3D = WeaponModel.build("gl")
+	var k: float = WeaponModel.view_scale("gl")
+	var at_k: Vector3 = WeaponModel.ads_position(glm, Vector3(9, 9, 9), WeaponModel.IRON_RELIEF, k)
+	var rear_k: Vector3 = at_k + (glm.get_node(^"SightRear") as Node3D).position * k
+	var front_k: Vector3 = at_k + (glm.get_node(^"SightFront") as Node3D).position * k
+	_check(Vector2(rear_k.x, rear_k.y).length() < 0.001 and Vector2(front_k.x, front_k.y).length() < 0.001 and is_equal_approx(rear_k.z, -WeaponModel.IRON_RELIEF), "gl at its view scale: aimed, the sights sit on the screen's middle (rear %s, front %s)" % [rear_k, front_k])
+	glm.free()
+	# Its round-by-round reload tips the muzzle down, out of the way, not up into view
+	var hold: Array = WeaponModel.HOLD["gl"]
+	_check((hold[1] as Vector3).x < -10.0 and (hold[0] as Vector3).y <= 0.0, "the launcher's reload hold points down (%s)" % [hold])
 	var bat_m: Node3D = WeaponModel.build("bat")
 	_check(WeaponModel.ads_position(bat_m, Vector3(1, 2, 3)) == Vector3(1, 2, 3), "the bat has no sights: it keeps the shared aim position")
 	bat_m.free()
