@@ -4,7 +4,7 @@ extends VBoxContainer
 ## with their initial), their kills under it, an underline when it's you, and dimmed while dead.
 ## Built in code; FfaBar makes and reorders them.
 
-const SIZE: Vector2 = Vector2(44, 44)
+const SIZE: Vector2 = Vector2(30, 30)
 const DEAD_ALPHA: float = 0.4
 const ME_COLOR: Color = Color(1.0, 1.0, 1.0)
 
@@ -19,7 +19,7 @@ var underline: ColorRect
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 2)
+	add_theme_constant_override("separation", 1)
 	var frame := Control.new()
 	frame.custom_minimum_size = SIZE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -33,8 +33,8 @@ func _init() -> void:
 	letter.set_anchors_preset(Control.PRESET_FULL_RECT)
 	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	letter.add_theme_font_size_override("font_size", 24)
-	letter.add_theme_constant_override("outline_size", 6)
+	letter.add_theme_font_size_override("font_size", 16)
+	letter.add_theme_constant_override("outline_size", 4)
 	frame.add_child(letter)
 	picture = TextureRect.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -45,12 +45,12 @@ func _init() -> void:
 	kills_label = Label.new()
 	kills_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	kills_label.add_theme_font_size_override("font_size", 20)
-	kills_label.add_theme_constant_override("outline_size", 6)
+	kills_label.add_theme_font_size_override("font_size", 13)
+	kills_label.add_theme_constant_override("outline_size", 4)
 	add_child(kills_label)
 	underline = ColorRect.new()
 	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	underline.custom_minimum_size = Vector2(SIZE.x, 3)
+	underline.custom_minimum_size = Vector2(SIZE.x, 2)
 	underline.color = ME_COLOR
 	add_child(underline)
 

@@ -63,6 +63,9 @@ func _run() -> void:
 	_check(h.roster[jid]["weapon"] == "ar" and h.roster[jid]["active"] == "" and h.roster[jid]["passive"] == "", "join: default loadout ar / none / none")
 	_check(h.roster[1].get("steam_id") == STEAM_BASE + 1 and h.roster[jid].get("steam_id") == STEAM_BASE + jid, "join: roster entries carry the host-looked-up steam_id (%s / %s)" % [h.roster[1].get("steam_id"), h.roster[jid].get("steam_id")])
 	_check(j.roster[jid].get("steam_id") == STEAM_BASE + jid, "join: steam_id replicates to the joiner")
+	# Without a stand-in, a joiner's Steam id is the one the session recorded at its handshake
+	(hs.get("peer_steam_ids") as Dictionary)[4242] = 5555
+	_check(int(Callable(h, "_steam_id_from_peer").call(4242)) == 5555, "steam id: the default lookup reads the session's handshake record")
 	_check(j.get("phase") == 0 and h.get("phase") == 0, "join: both in LOBBY")
 	await _until(func() -> bool: return j_back[0] == 1)
 	_check(j_back[0] == 1 and h_back[0] == 0, "join into LOBBY: the joiner gets one back_to_lobby (a no-op with no Match), the host none")

@@ -26,6 +26,7 @@ const PORT_K: int = 27321
 const PORT_L: int = 27322
 const PORT_M: int = 27323
 const PORT_N: int = 27324
+const PORT_O: int = 27325
 ## NetSession with Steam's lobby membership stood in for (members / deny / allow_all), so the
 ## host's Steam membership check runs over ENet. Set _steam_transport after host().
 const MEMBER_SESSION: String = """extends "res://net/net_session.gd"
@@ -57,6 +58,7 @@ func _ready() -> void:
 	await _hostile_reason_sanitized()
 	await _member_list_lag()
 	await _member_slot_held()
+	await _steam_id_from_owner()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL")
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -388,6 +390,30 @@ func _member_slot_held() -> void:
 	await _until(func() -> bool: return mp.get_peers().size() == 2 or not waiting_reasons.is_empty())
 	_check(mp.get_peers().size() == 2 and waiting_reasons.is_empty(), "slot held: the waiting joiner gets in once listed (peers %d, reasons %s)" % [mp.get_peers().size(), waiting_reasons])
 	await _close(["HostN", "ClientN", "ClientN2", "ClientN3"])
+
+## Steam ids for the avatars: the owner's game (proven by the owner token) is trusted with the
+## Steam id its hello claims, since it joins a server process over ENet on this PC, where no Steam
+## peer can look it up. Anyone else's claim over ENet is ignored (0).
+func _steam_id_from_owner() -> void:
+	var host: Node = _branch("HostO").get_node(^"Session")
+	var owner: Node = _branch("OwnerO").get_node(^"Session")
+	var other: Node = _branch("OtherO").get_node(^"Session")
+	host.set("owner_token", "tok")
+	owner.set("owner_token", "tok")
+	owner.set("steam_self_id", 111)
+	other.set("steam_self_id", 222)
+	host.host(PORT_O)
+	owner.join("127.0.0.1", PORT_O)
+	await _until(func() -> bool: return host.multiplayer.get_peers().size() == 1)
+	other.join("127.0.0.1", PORT_O)
+	await _until(func() -> bool: return host.multiplayer.get_peers().size() == 2)
+	var ids: Dictionary = host.get("peer_steam_ids") if host.get("peer_steam_ids") != null else {}
+	var oid: int = owner.multiplayer.get_unique_id()
+	var xid: int = other.multiplayer.get_unique_id()
+	_check(int(ids.get(oid, 0)) == 111, "steam id: the owner's claimed Steam id is kept (got %s)" % [ids.get(oid)])
+	_check(int(ids.get(xid, -1)) == 0, "steam id: a non-owner's claim over ENet is ignored (got %s)" % [ids.get(xid)])
+	await _close(["HostO", "OwnerO", "OtherO"])
+
 
 
 ## A branch whose NetSession stands in for Steam's lobby membership (MEMBER_SESSION).

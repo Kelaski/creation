@@ -89,6 +89,12 @@ var game_version: String = GameVersion.CURRENT
 var auto_finish: bool = true
 ## Host: the name each joiner gave in its handshake, by peer id.
 var peer_names: Dictionary[int, String] = {}
+## Host: each joiner's Steam id, for its avatar (0: unknown). Over Steam, the Steam peer's lookup;
+## the owner's game (it joins a server process over ENet on this PC) is trusted with the one its
+## hello claims; anyone else's claim is ignored.
+var peer_steam_ids: Dictionary[int, int] = {}
+## Joiner: the Steam id our hello claims; -1: ours from Steam (0 without it). Tests set it.
+var steam_self_id: int = -1
 ## Host: joiners admitted at most (the handshake turns the next one away). Tests lower it.
 var max_clients: int = MAX_CLIENTS
 ## Steam: lobbies, names, invites. Unavailable headless or without Steam running.
@@ -402,6 +408,7 @@ func _on_steam_failed(reason: String) -> void:
 func _start_host(peer: MultiplayerPeer) -> void:
 	_joining = false
 	peer_names.clear()
+	peer_steam_ids.clear()
 	_synced.clear()
 	_greeted.clear()
 	_checking.clear()
@@ -509,6 +516,9 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 				else str(d.get("name", "")).left(MAX_NAME_LENGTH)
 		if owner_token != "" and owner_peer == 0 and str(d.get("owner", "")) == owner_token:
 			owner_peer = id
+		var looked_up: SteamMultiplayerPeer = _steam_peer_for(id)
+		peer_steam_ids[id] = steam_id_for(looked_up.get_steam_id_for_peer_id(id) if looked_up != null else 0,
+				owner_peer == id, d.get("steam_id", 0))
 		_greeted[id] = true
 		var reply: Array = phase_provider.call() if phase_provider.is_valid() else [0, {}]
 		_send_auth(id, {"phase": reply[0] as int, "settings": reply[1] as Dictionary})
@@ -575,6 +585,14 @@ func _steam_name(id: int, given: String) -> String:
 	return looked_up if looked_up != "" else SteamLobbies.sanitize(given)
 
 
+## Host: a joiner's Steam id: what its Steam peer says, else (only when `trusted`, the owner's own
+## game) what its hello claims, else 0.
+static func steam_id_for(from_peer: int, trusted: bool, claimed: Variant) -> int:
+	if from_peer > 0:
+		return from_peer
+	return claimed as int if trusted and claimed is int and claimed > 0 else 0
+
+
 ## Host: sends a reject, then drops the joiner once it has gone out.
 func _turn_away(id: int, reason: String) -> void:
 	_turned_away[id] = true
@@ -605,6 +623,7 @@ func _forget(id: int) -> void:
 	if id == owner_peer:
 		owner_peer = 0
 	peer_names.erase(id)
+	peer_steam_ids.erase(id)
 	_synced.erase(id)
 	_greeted.erase(id)
 	_checking.erase(id)
@@ -617,6 +636,9 @@ func _on_joiner_authenticating(id: int) -> void:
 		return
 	_tune(id)
 	var hello: Dictionary = {"version": game_version, "name": player_name}
+	var my_steam_id: int = steam_self_id if steam_self_id >= 0 			else (int(Steam.getSteamID()) if steam.available() else 0)
+	if my_steam_id > 0:
+		hello["steam_id"] = my_steam_id
 	if owner_token != "":
 		hello["owner"] = owner_token
 	_send_auth(id, hello)

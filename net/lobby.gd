@@ -51,7 +51,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 var session: Node
 var phase: Phase = Phase.LOBBY
 ## peer id -> {"name", "steam_id", "weapon", "active", "passive", "in_match", "ready"}
-## steam_id: the host's lookup through the Steam peer (0 off Steam), for avatars.
+## steam_id: for avatars, from the session's handshake record (NetSession.peer_steam_ids); 0 off Steam.
 var roster: Dictionary[int, Dictionary] = {}
 ## {"mode": "ffa"|"tag", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
 ##  "time_of_day": TOD_RANDOM or a TimeOfDay.NAMES preset (the host's pick),
@@ -381,12 +381,14 @@ func _new_entry(player_name: String, id: int) -> Dictionary:
 ## The Steam id behind peer `id`: this game's own when it is `id`, else the Steam peer's mapping. 0
 ## off Steam (ENet).
 func _steam_id_from_peer(id: int) -> int:
-	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
-	if peer == null or not peer.has_method("get_steam_id_for_peer_id"):
+	var s: Node = session if session != null else get_node_or_null(^"/root/NetSession")
+	if s == null:
 		return 0
 	if id == multiplayer.get_unique_id():
-		return int(Steam.getSteamID())
-	return int(peer.call("get_steam_id_for_peer_id", id))
+		var steam: SteamLobbies = s.get("steam") as SteamLobbies
+		return int(Steam.getSteamID()) if steam != null and steam.available() else 0
+	var ids: Dictionary = s.get("peer_steam_ids") if s.get("peer_steam_ids") is Dictionary else {}
+	return int(ids.get(id, 0))
 
 
 ## Final scoreboard rows as the host sent them, made safe to show: dictionaries only, names

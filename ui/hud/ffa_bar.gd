@@ -1,7 +1,7 @@
 class_name FfaBar
 extends VBoxContainer
 ## Free-for-all's top-of-screen bar (CS2 deathmatch style, docs/decisions/2026-12-03-ffa-match-flow.md):
-## the clock, "First to N" under it, the countdown or OVERTIME, then a tile per player sorted by
+## the clock with "First to N" beside it, the countdown or OVERTIME, then a tile per player sorted by
 ## kills, yours underlined and the dead dimmed. Shown only while a free-for-all match's state is
 ## past IDLE (so never in tag mode). Children are built in code.
 
@@ -26,14 +26,19 @@ var _tiles: HBoxContainer
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_BEGIN
-	add_theme_constant_override("separation", 2)
-	clock = _label(40)
-	target = _label(16)
-	status = _label(26)
+	add_theme_constant_override("separation", 0)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	add_child(row)
+	clock = _label(22, row)
+	target = _label(14, row)
+	status = _label(16, self)
 	_tiles = HBoxContainer.new()
 	_tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tiles.add_theme_constant_override("separation", 6)
+	_tiles.add_theme_constant_override("separation", 4)
 	add_child(_tiles)
 	visible = false
 
@@ -85,6 +90,7 @@ func refresh() -> void:
 		_:
 			clock.text = _clock_text(maxi(0, s.end_tick - t), rate)
 			status.text = ""
+	status.visible = status.text != ""  # an empty line would still take its height
 	target.visible = s.kill_target > 0
 	target.text = "First to %d" % s.kill_target
 	for tile: PlayerTile in tiles():
@@ -137,11 +143,12 @@ func _clock_text(ticks: int, rate: int) -> String:
 	return "%d:%02d" % [secs / 60, secs % 60]
 
 
-func _label(font_size: int) -> Label:
+func _label(font_size: int, parent: Control) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_constant_override("outline_size", 8)
-	add_child(l)
+	l.add_theme_constant_override("outline_size", 5)
+	parent.add_child(l)
 	return l
