@@ -8,6 +8,7 @@
 #                                            # prototype); the joiner comes through the second
 #   tests/tools/run_net_check.sh server      # a server with no player (Main --server), its owner's game and a friend
 #                                            # (tests/headless/server_net_check.gd)
+#   tests/tools/run_net_check.sh local       # the host's game starts its own server process and plays as its owner
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
@@ -71,6 +72,43 @@ if [ "$MODE" = server ]; then
 		fi
 	done
 	[ $fail = 0 ] && echo "RESULT: PASS (server)" || echo "RESULT: FAIL (server)"
+	exit $fail
+fi
+# local: the host's game starts its own server process (Main --host --local-server) and plays as its
+# owner; a friend joins the server's second port; another host's game ends its own server mid-lobby
+# (tests/headless/server_net_check.gd).
+if [ "$MODE" = local ]; then
+	PORT=27450
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/local-*.log "$OUT"/local-*.out
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$PORT --role=launcher --log="$OUT/local-launcher.log" > "$OUT/local-launcher.out" 2>&1 &
+	PIDS="$PIDS $!"
+	sleep 3
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --join=127.0.0.1 --port=$((PORT + 1)) --role=friend --log="$OUT/local-friend.log" > "$OUT/local-friend.out" 2>&1 &
+	PIDS="$PIDS $!"
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$((PORT + 10)) --role=crash --log="$OUT/local-crash.log" > "$OUT/local-crash.out" 2>&1 &
+	PIDS="$PIDS $!"
+	wait $PIDS
+	fail=0
+	for role in launcher friend crash; do
+		log="$OUT/local-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if [ "$(grep "^RESULT" "$log" 2>/dev/null | tail -1)" != "RESULT PASS" ]; then
+			echo "FAIL $role: its last RESULT is not PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/local-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+	done
+	[ $fail = 0 ] && echo "RESULT: PASS (local)" || echo "RESULT: FAIL (local)"
 	exit $fail
 fi
 # lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).

@@ -11,6 +11,13 @@ extends Node
 ##   friend (--role=friend, joins --dual-port, the stand-in for Steam, with no token): sees no
 ##     host controls, a forged host request is ignored, plays, and lands on the menu with "Lost
 ##     connection to the host" when the server closes.
+##   launcher (--role=launcher, Main --host --local-server --port=<n>, `run_net_check.sh local`): the
+##     owner, but its game starts the server itself (net/local_server.gd) and joins it; after it
+##     leaves, the server process must have closed itself, with no script errors in its log. The
+##     friend then joins the port after <n>.
+##   crash (--role=crash, Main --host --local-server --port=<n>, also `run_net_check.sh local`): once
+##     in the lobby it ends its own server's process (a crash), and lands on the menu saying the
+##     server stopped.
 ## Each game logs PASS / FAIL lines and ends with RESULT PASS or RESULT FAIL (the server's last
 ## RESULT line counts: it writes one when its owner leaves, and FAIL if it is still up after that).
 
@@ -21,6 +28,9 @@ const KILL_TARGET: int = 3  ## the owner sets it from the room
 const FORGED_KILL_TARGET: int = 50  ## the friend asks for it, as if it were the owner
 const PLAY_S: float = 3.0  ## owner: seconds in the match before it leaves
 const SERVER_QUIT_S: float = 5.0  ## server: how long after its owner left it may still be up
+## launcher: how long after leaving its server may still be up (under Main.LOCAL_STOP_S: it must
+## close itself, not be ended)
+const LOCAL_QUIT_S: float = 2.5
 
 var _role: String = ""
 var _log: FileAccess
@@ -42,14 +52,20 @@ func _ready() -> void:
 		_finish())
 	Lobby.start_timeout = START_TIMEOUT
 	_main = MAIN_SCENE.instantiate() as Main
-	add_child(_main)  # Main hosts or joins from the command line here
+	# At /root/Main, as when the game runs: a server this game starts (local) runs the real main
+	# scene, and the match's node paths must match on every game. Main hosts or joins from the
+	# command line here.
+	get_tree().root.add_child.call_deferred(_main)
+	await _main.ready
 	match _role:
 		"server":
 			await _run_server()
-		"owner":
+		"owner", "launcher":
 			await _run_owner()
 		"friend":
 			await _run_friend()
+		"crash":
+			await _run_crash()
 		_:
 			_check(false, "a known --role (server, owner or friend): '%s'" % _role)
 	_finish()
@@ -173,7 +189,20 @@ func _run_owner() -> void:
 	_check(_player(1) == null, "the server has no player")
 	await _wait(PLAY_S)
 	_check(_player(me) != null and _player(me).life.alive, "still playing after %.0f s" % PLAY_S)
+	if _role != "launcher":
+		_main.leave()
+		return
+	var server: RefCounted = _main.get("_local")
+	_check(server != null and server.call("running"), "its own server process is running")
+	if server == null:
+		return
+	var pid: int = server.get("pid")
 	_main.leave()
+	ok = await _until(func() -> bool: return not OS.is_process_running(pid), LOCAL_QUIT_S)
+	_check(ok, "its server closed itself within %.1f s of leaving" % LOCAL_QUIT_S)
+	var log_text: String = FileAccess.get_file_as_string("user://local_server.log")
+	_check(log_text.length() > 0, "the server wrote its log (%d bytes)" % log_text.length())
+	_check(not log_text.contains("SCRIPT ERROR"), "no script errors in the server's log")
 
 
 # ---- Friend
@@ -199,3 +228,19 @@ func _run_friend() -> void:
 		var menu := _main.current_screen() as MainMenu
 		return menu != null and (menu.get_node(^"%Status") as Label).text.contains(NetSession.LOST_HOST), 30.0)
 	_check(ok, "the server closed when the owner left: menu says '%s'" % NetSession.LOST_HOST)
+
+
+# ---- Crash
+
+func _run_crash() -> void:
+	var ok: bool = await _until(func() -> bool: return _in_room(1), 30.0)
+	_check(ok, "lobby room on its own server (roster %d)" % Lobby.roster.size())
+	if not ok:
+		return
+	var server: RefCounted = _main.get("_local")
+	server.call("stop")  # as if the server had crashed
+	ok = await _until(func() -> bool:
+		var menu := _main.current_screen() as MainMenu
+		return menu != null and (menu.get_node(^"%Status") as Label).text.begins_with("The server stopped"), 30.0)
+	var menu := _main.current_screen() as MainMenu
+	_check(ok, "the menu says the server stopped (%s)" % ((menu.get_node(^"%Status") as Label).text if menu != null else "no menu"))

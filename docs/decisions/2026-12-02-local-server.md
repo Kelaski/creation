@@ -61,6 +61,28 @@ Fixed along the way: netfox's `PeerVisibilityFilter` logged `get_peers on a null
 joiner left mid-match (the map takes the leaver's player out of the tree during the same signal).
 Its disconnect handler now skips a node outside the tree (`[creation patch]`).
 
+## Starting and closing the server process
+
+User, 2026-12-02 ("Yes, build it").
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| What starts it | **The host's game starts its own executable as a child process** (`net/local_server.gd`: `OS.create_process`, headless, `--server`, a fresh 16-byte random owner token; `--path` added when run from the editor), then joins it on 127.0.0.1 as its owner | One binary to ship; the server is always the same version as the game | — |
+| Rejected: a separate server build or launcher script | Not used | A second binary to export and keep in step | the server needs a stripped dedicated-server export |
+| How it is chosen | **`--host --local-server --port=<n>`** for now (the server listens on n and n+1, n+1 standing in for Steam). No menu button yet | The Steam half is untested; a button comes once it works | the real Steam test passes |
+| Joining while it starts up | First try 0.5 s after starting, then every 0.5 s, up to 20 tries | A headless game takes a second or two to listen | — |
+| Closing it | **It closes itself**: when its owner leaves, and when no owner arrives within 30 s (no orphans). The host's game ends the process only as a fallback: 3 s after leaving if still up, or at once when quitting the game | Ending it is the fallback, not the plan | — |
+| The server crashing | The host's game shows "The server stopped (see <path>/local_server.log)" instead of "Lost connection to the host". The server's output goes to `user://local_server.log` | The host needs a way to tell a crash from a network drop | — |
+
+Checks: `run_net_check.sh local` (`server_net_check.gd`):
+- launcher: a host's game starts its server, plays a match as owner with a friend on the second
+  port, and leaves. Its server closed itself within 2.5 s, and the server's log has no script errors.
+- crash: a host's game ends its own server mid-lobby and lands on the menu saying the server
+  stopped.
+
+Pass. `server_net_check` now puts Main at `/root/Main`, as when the game runs, because a started
+server runs the real main scene and node paths must match.
+
 ## Not done (needed before players can use it)
 
 1. **The real Steam test, on the user's PCs.** Two processes of the same game on one Steam account:
@@ -68,9 +90,8 @@ Its disconnect handler now skips a node outside the tree (`[creation patch]`).
    must start without Steam (`--no-steam`) and the server process owns the lobby, invites and
    friends' connections.
 2. ~~A server with no player of its own~~ done (above).
-3. **Starting and watching the process.** The host's game launches the headless server
-   (`OS.create_process` with the game's own executable and `--headless --server`), connects to it,
-   and closes it on leave or if either crashes.
+3. ~~Starting and watching the process~~ done (above). Not tried yet from an exported build.
+5. A menu button (or setting) for hosting with a separate server, once item 1 says how Steam fits.
 4. Kicking or refusing joiners per side (`DualPeer` passes them to the side that owns them; the
    Steam membership check in `NetSession._on_auth_host` must look up the Steam side only).
 

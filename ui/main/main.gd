@@ -14,7 +14,8 @@ extends Node
 ## over ENet. --server: a server with no player of its own (docs/decisions/2026-12-02-local-server.md),
 ## headless, no screens: hosts on --port (and --dual-port=<n> too, the stand-in for Steam), gives the
 ## host's controls to the joiner with the same --owner-token=<secret>, and quits when that joiner
-## leaves. A joiner's --owner-token sends it. With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
+## leaves. A joiner's --owner-token sends it. --host --local-server: this game starts such a server
+## itself (on --port and the port after it) and joins it as its owner; leaving closes it. With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
 ## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
 
 const MATCH_SCENE: PackedScene = preload("res://maps/net_test.tscn")
@@ -26,6 +27,13 @@ const END_SCENE: PackedScene = preload("res://ui/main/end_screen.tscn")
 const PAUSE_SCENE: PackedScene = preload("res://ui/main/pause_menu.tscn")
 const SETTINGS_SCENE: PackedScene = preload("res://ui/settings/settings_screen.tscn")
 const HOST_NAME: String = "Player 1"
+const LocalServer := preload("res://net/local_server.gd")
+const LOCAL_FIRST_TRY_S: float = 0.5  ## a started server's first join attempt waits this long
+const LOCAL_RETRY_S: float = 0.5  ## and each further one, while the server starts up
+const LOCAL_TRIES: int = 20
+const LOCAL_STOP_S: float = 3.0  ## after leaving, the server gets this long to close itself
+const OWNER_WAIT_S: float = 30.0  ## --server with an owner token: quits if the owner is not in by then
+const LOCAL_FAILED: String = "The server stopped (see %s)."
 
 @onready var _ui: CanvasLayer = $Ui
 
@@ -37,6 +45,10 @@ var _match: NetTestMap
 var _pause: PauseMenu
 var _settings_ui: SettingsScreen
 var _server: bool = false  ## --server: no player, no screens
+var _local: LocalServer  ## the server this game started (--local-server), while connected to it
+var _local_port: int = 0
+var _local_tries: int = 0
+var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_S to close themselves
 
 
 func _ready() -> void:
@@ -154,6 +166,9 @@ func _update_menu_state() -> void:
 
 func _quit_game() -> void:
 	_drop_connection()
+	for s: LocalServer in _closing:
+		s.stop()  # no time left to let it close itself
+	_closing.clear()
 	get_tree().quit()
 
 
@@ -201,6 +216,11 @@ func host_server(port: int, dual_port: int) -> void:
 		NetSession.host_dual(port, dual_port)
 	else:
 		NetSession.host(port)
+	if NetSession.owner_token != "":  # started for someone's game: no orphan left if it never comes
+		get_tree().create_timer(OWNER_WAIT_S).timeout.connect(func() -> void:
+			if Lobby.owner_id == 0:
+				push_warning("Main: no owner within %.0f s; closing the server" % OWNER_WAIT_S)
+				_quit_game())
 
 
 ## Server with no player: the owner's game left, so the match is over for everyone.
@@ -266,18 +286,75 @@ func _drop_connection() -> void:
 	free_match()
 	NetSession.leave()
 	Lobby.reset()
+	_leave_local()
+
+
+## The server this game started: it closes itself now that we have left; ended LOCAL_STOP_S later
+## if it has not.
+func _leave_local() -> void:
+	if _local == null:
+		return
+	var s: LocalServer = _local
+	_local = null
+	NetSession.owner_token = ""
+	_closing.append(s)
+	get_tree().create_timer(LOCAL_STOP_S).timeout.connect(func() -> void:
+		s.stop()
+		_closing.erase(s))
+
+
+## Starts a server with no player in its own process (this game's executable, headless) on `port`
+## and the port after it, and joins it as its owner. Its friends join `port` (ENet) for now.
+func host_local(port: int) -> void:
+	_drop_connection()
+	show_connecting()
+	var s := LocalServer.new()
+	if s.start(port, port + 1) != OK:
+		show_main_menu("Couldn't start the server")
+		return
+	_local = s
+	_local_port = port
+	_local_tries = 0
+	NetSession.owner_token = s.token
+	NetSession.player_name = ""  # the server names its owner "Player 1"
+	get_tree().create_timer(LOCAL_FIRST_TRY_S).timeout.connect(_join_local.bind(s))
+
+
+func _join_local(s: LocalServer) -> void:
+	if s != _local:
+		return  # left meanwhile
+	_local_tries += 1
+	NetSession.join("127.0.0.1", _local_port)
+
+
+## A join to our own server failed: it may still be starting up. True: trying again.
+func _retry_local() -> bool:
+	if _local == null or Lobby.roster.size() > 0 or not _local.running() or _local_tries >= LOCAL_TRIES:
+		return false
+	get_tree().create_timer(LOCAL_RETRY_S).timeout.connect(_join_local.bind(_local))
+	return true
+
+
+## Why we lost our own server: it stopped (crashed, or never started), else the reason given.
+func _local_reason(reason: String) -> String:
+	if _local != null and not _local.running():
+		return LOCAL_FAILED % ProjectSettings.globalize_path(LocalServer.LOG_PATH)
+	return reason
 
 
 func _start_from_args() -> void:
 	var port: int = NetSession.DEFAULT_PORT
 	var address: String = ""
 	var hosting: bool = false
+	var local: bool = false
 	var dual_port: int = 0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--host":
 			hosting = true
 		elif arg == "--server":
 			_server = true
+		elif arg == "--local-server":
+			local = true
 		elif arg.begins_with("--dual-port="):
 			dual_port = arg.substr(12).to_int()
 		elif arg.begins_with("--owner-token="):
@@ -290,6 +367,8 @@ func _start_from_args() -> void:
 		join_enet(address, port)
 	elif _server:
 		host_server(port, dual_port)
+	elif hosting and local:
+		host_local(port)
 	elif hosting:
 		host_enet(port)
 	else:
@@ -374,7 +453,9 @@ func _on_handshake(phase: int, _settings: Dictionary) -> void:
 
 
 func _on_disconnected(reason: String) -> void:
-	leave(reason)
+	if _retry_local():
+		return
+	leave(_local_reason(reason))
 
 
 func _on_failed(reason: String) -> void:
@@ -382,4 +463,6 @@ func _on_failed(reason: String) -> void:
 		push_error("Main: the server could not start: %s" % reason)
 		_quit_game.call_deferred()
 		return
-	leave(reason)
+	if _retry_local():
+		return
+	leave(_local_reason(reason))
