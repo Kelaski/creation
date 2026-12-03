@@ -12,6 +12,9 @@ extends MoveTestBase
 ##     under a 1.2 m eave outside it still does.
 ## (d) Head-on: a run into a box sticking out of the wall stops dead and drops beside the wall,
 ##     never turned away from it.
+## (e) Gap: a run along a wall that ends at a doorway-wide gap (the wall beside you is gone) carries
+##     on parallel to the wall, never drifting into the gap, so the next wall piece's edge never
+##     catches you and throws you away from the wall.
 
 const WALL_FACE_X: float = -10.0  ## the wall's face; its normal is +X
 const START_SPEED: float = 8.0
@@ -25,6 +28,8 @@ const PROPS: Array[Array] = [
 ]
 const PROP_ROW_X: float = 20.0
 const PROP_SPACING: float = 18.0
+const GAP_Z: float = 200.0  ## (e): the first wall piece ends here...
+const GAP_W: float = 1.2  ## ...and the next starts this far on (a doorway)
 
 
 func _ready() -> void:
@@ -39,6 +44,8 @@ func _ready() -> void:
 	add_child(_box("HitWall", Vector3(WALL_FACE_X - 0.5, 15, -100), Vector3(1, 30, 80), Motor.L_WALL))
 	add_child(_box("Eave", Vector3(WALL_FACE_X + 0.6, 5.0, -125), Vector3(1.2, 0.3, 30), Motor.L_FLOOR))
 	add_child(_box("HitBox", Vector3(WALL_FACE_X + 0.5, 2.5, -90), Vector3(1, 3, 1), Motor.L_WALL))
+	add_child(_box("GapWallA", Vector3(WALL_FACE_X - 0.5, 15, GAP_Z - 15.0), Vector3(1, 30, 30), Motor.L_WALL))
+	add_child(_box("GapWallB", Vector3(WALL_FACE_X - 0.5, 15, GAP_Z + GAP_W + 15.0), Vector3(1, 30, 30), Motor.L_WALL))
 	var props: Array[Node3D] = []
 	for i: int in PROPS.size():
 		var scene: PackedScene = load("res://props/street/%s.tscn" % PROPS[i][0]) as PackedScene
@@ -60,6 +67,7 @@ func _ready() -> void:
 	var outdoors: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, -30.0), Vector3.BACK, Vector3.BACK)
 	_check(outdoors, "(c) same run in the open: run starts")
 	await _head_on()
+	await _gap()
 	_finish()
 
 
@@ -150,6 +158,30 @@ func _head_on() -> void:
 	_check(stopped, "(d) hitting the box ends the run at zero speed (%.3f m/s)" % _hspeed())
 	_check(away < 0.5, "(d) never turned away from the wall (%.3f m/s out)" % away)
 	_check(_p.global_position.z < -90.5, "(d) stopped short of the box (z %.2f)" % _p.global_position.z)
+
+
+# --- (e) gap ------------------------------------------------------------------------------------
+
+func _gap() -> void:
+	var started: bool = await _run_along(Vector3(WALL_FACE_X + 0.6, 2.0, GAP_Z - 6.0), Vector3.BACK, Vector3.BACK)
+	_check(started, "(e) run starts before the gap")
+	var ended_at: float = INF
+	var away: float = 0.0
+	var nearest: float = INF
+	for i: int in 60:
+		_set_input(Vector2(0, -1), PI)  # facing and running along +Z
+		await _step()
+		if _p.motor.wallrunning:
+			continue
+		if ended_at == INF:
+			ended_at = _p.global_position.z
+		away = maxf(away, _p.velocity.x)
+		nearest = minf(nearest, _p.global_position.x - WALL_FACE_X)
+		if _p.global_position.z > GAP_Z + GAP_W + 3.0 or _p.motor.contact_floor:
+			break
+	_check(ended_at > GAP_Z - 0.5 and ended_at < GAP_Z + GAP_W, "(e) the run ends at the gap (z %.2f)" % ended_at)
+	_check(nearest > _p.motor.tuning.radius - 0.02, "(e) never drifted into the gap (%.3f m from the wall's plane)" % nearest)
+	_check(away < 0.5, "(e) the next wall piece never throws you off (%.3f m/s out)" % away)
 
 
 # --- helpers -------------------------------------------------------------------------------------

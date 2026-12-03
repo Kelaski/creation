@@ -790,6 +790,9 @@ func _run_on_wall(delta: float) -> void:
 	# A run lasts while you hold any movement key (forward, or along / into the wall).
 	if wallrun_t >= tuning.wallrun_time or not still_on_wall or _wish.length() < 0.3 or _any_crouch_tap:
 		end_wallrun()
+		# Off the wall: drop the push that held you to it. Kept, it drifts you sideways into a gap
+		# (a doorway, a window) and the next wall piece's edge turns your speed away from the wall.
+		hvel = tangent * run_speed
 	crouching = false
 
 
