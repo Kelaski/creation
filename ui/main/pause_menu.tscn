@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://06451vdcw5be"]
 
-[ext_resource type="Script" path="res://ui/main/pause_menu.gd" id="1_xw3ms"]
+[ext_resource type="Script" uid="uid://bw6kabaiiclrp" path="res://ui/main/pause_menu.gd" id="1_xw3ms"]
 
 [node name="PauseMenu" type="Control" unique_id=466722925]
 layout_mode = 3
@@ -40,6 +40,11 @@ text = "Resume"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Settings"
+
+[node name="SelfKill" type="Button" parent="Center/Box" unique_id=623635686]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Kill yourself"
 
 [node name="Leave" type="Button" parent="Center/Box" unique_id=1848821708]
 unique_name_in_owner = true

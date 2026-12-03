@@ -20,6 +20,9 @@ const INTERACT_KEY: Key = KEY_F
 ## Opens the loadout screen while dead (Main; docs/decisions/2026-12-03-loadout-screen.md).
 const LOADOUT_ACTION: StringName = &"loadout"
 const LOADOUT_KEY: Key = KEY_B
+## Kills yourself (Main asks the host; Combat.req_self_kill).
+const SELF_KILL_ACTION: StringName = &"self_kill"
+const SELF_KILL_KEY: Key = KEY_K
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
@@ -130,10 +133,10 @@ func _process(_delta: float) -> void:
 	latch_interact(Input.is_action_pressed(INTERACT_ACTION))
 
 
-## Adds the Interact (INTERACT_KEY) and Loadout (LOADOUT_KEY) actions when the project's input
-## map has none.
+## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY) and Self-kill (SELF_KILL_KEY) actions
+## when the project's input map has none.
 static func ensure_interact_action() -> void:
-	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY]]:
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
 		if InputMap.has_action(pair[0]):
 			continue
 		InputMap.add_action(pair[0])

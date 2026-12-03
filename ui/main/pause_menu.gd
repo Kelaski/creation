@@ -1,11 +1,12 @@
 class_name PauseMenu
 extends Control
-## Esc over a running match: Resume, Settings, Leave match, Quit game. The match never pauses (it
+## Esc over a running match: Resume, Settings, Kill yourself, Leave match, Quit game. The match never pauses (it
 ## is online); Main stops the local player's input while this is open. The host confirms Leave
 ## and Quit first, since either ends the match for everyone.
 
 signal resume_pressed
 signal settings_pressed
+signal self_kill_pressed
 signal leave_confirmed
 signal quit_confirmed
 
@@ -18,6 +19,7 @@ var _pending: Signal
 
 @onready var _resume: Button = %Resume
 @onready var _settings: Button = %Settings
+@onready var _self_kill: Button = %SelfKill
 @onready var _leave: Button = %Leave
 @onready var _quit: Button = %Quit
 @onready var _confirm: ConfirmationDialog = %Confirm
@@ -26,6 +28,7 @@ var _pending: Signal
 func _ready() -> void:
 	_resume.pressed.connect(resume_pressed.emit)
 	_settings.pressed.connect(settings_pressed.emit)
+	_self_kill.pressed.connect(self_kill_pressed.emit)
 	_leave.pressed.connect(_ask.bind(leave_confirmed, "Leave match"))
 	_quit.pressed.connect(_ask.bind(quit_confirmed, "Quit game"))
 	_confirm.confirmed.connect(_on_confirmed)
