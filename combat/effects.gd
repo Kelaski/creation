@@ -34,6 +34,10 @@ const G_BLAST: StringName = &"fx_blast"
 @export var tracer_color: Color = Color(1.0, 0.9, 0.4)
 
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
+## Meshes and materials made once and shared by every effect of a kind (a new mesh and material per
+## shot was a fresh resource for the renderer each time, and the local flash's view material cache
+## grew by one entry per shot). key -> Resource.
+var _shared: Dictionary = {}
 
 
 func _ready() -> void:
@@ -158,24 +162,15 @@ func _on_damaged_me(_amount: float, _from_pos: Vector3) -> void:
 func _flash(p: Player, weapon_id: String) -> void:
 	var r: float = flash_radius(weapon_id)
 	var mi := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = r
-	mesh.height = r * 2.0
-	mi.mesh = mesh
+	mi.mesh = _sphere(r)
 	mi.position = Vector3(0.0, 0.0, -r)  # just in front of the barrel (guns point along -z)
-	var col := Color(1.0, 0.85, 0.3)
 	if _is_local(p):
 		# Your own gun draws over the world with its own depth: the flash has to as well, or the gun
 		# hides it.
-		var base := StandardMaterial3D.new()
-		base.albedo_color = col
-		base.emission_enabled = true
-		base.emission = col
-		base.emission_energy_multiplier = 2.0
-		mi.material_override = ViewModel.view_material(base)
+		mi.material_override = _flash_material(true)
 		mi.layers = ViewModel.VIEW_LAYER
 	else:
-		mi.material_override = _unshaded(col)
+		mi.material_override = _flash_material(false)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_to_group(G_FLASH)
 	var m: Node3D = _muzzle_of(p)
@@ -206,10 +201,8 @@ func _own_tracers(p: Player, weapon_id: String) -> void:
 ## A streak that flies from `from` to `to`, then sparks. Only the look.
 func add_tracer(from: Vector3, to: Vector3) -> void:
 	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.03, 0.03, 1.0)
-	mi.mesh = mesh
-	mi.material_override = _unshaded(tracer_color)
+	mi.mesh = _box(Vector3(0.03, 0.03, 1.0))
+	mi.material_override = _shared_unshaded(tracer_color)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_to_group(G_TRACER)
 	add_child(mi)
@@ -244,10 +237,8 @@ func add_impact(pos: Vector3) -> void:
 	sparks.initial_velocity_min = 2.0
 	sparks.initial_velocity_max = 4.0
 	sparks.gravity = Vector3(0.0, -9.0, 0.0)
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.04, 0.04, 0.04)
-	sparks.mesh = mesh
-	sparks.material_override = _unshaded(Color(1.0, 0.8, 0.3))
+	sparks.mesh = _box(Vector3(0.04, 0.04, 0.04))
+	sparks.material_override = _shared_unshaded(Color(1.0, 0.8, 0.3))
 	sparks.add_to_group(G_IMPACT)
 	add_child(sparks)
 	sparks.global_position = pos
@@ -259,11 +250,8 @@ func add_impact(pos: Vector3) -> void:
 func add_blast(pos: Vector3) -> void:
 	Sfx.play_at("explosion", pos, 2.0, 160.0)
 	var mi := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mi.mesh = mesh
-	var mat: StandardMaterial3D = _unshaded(Color(1.0, 0.55, 0.15, 0.8))
+	mi.mesh = _sphere(1.0)
+	var mat: StandardMaterial3D = _unshaded(Color(1.0, 0.55, 0.15, 0.8))  # its own: each blast fades it
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -280,6 +268,49 @@ func add_blast(pos: Vector3) -> void:
 ## The muzzle flash's radius for a gun (m): a touch wider than its muzzle.
 static func flash_radius(weapon_id: String) -> float:
 	return float(MUZZLE_RADIUS.get(weapon_id, 0.025)) * FLASH_OVER
+
+
+func _sphere(r: float) -> SphereMesh:
+	var key: String = "sphere %f" % r
+	if not _shared.has(key):
+		var mesh := SphereMesh.new()
+		mesh.radius = r
+		mesh.height = r * 2.0
+		_shared[key] = mesh
+	return _shared[key] as SphereMesh
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var key: String = "box %s" % size
+	if not _shared.has(key):
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		_shared[key] = mesh
+	return _shared[key] as BoxMesh
+
+
+## The flash's material: drawn with the view-model shader over your own gun, or plain for others'.
+func _flash_material(own: bool) -> Material:
+	var col := Color(1.0, 0.85, 0.3)
+	var key: String = "flash own" if own else "flash"
+	if not _shared.has(key):
+		if own:
+			var base := StandardMaterial3D.new()
+			base.albedo_color = col
+			base.emission_enabled = true
+			base.emission = col
+			base.emission_energy_multiplier = 2.0
+			_shared[key] = ViewModel.view_material(base)
+		else:
+			_shared[key] = _unshaded(col)
+	return _shared[key] as Material
+
+
+func _shared_unshaded(col: Color) -> StandardMaterial3D:
+	var key: String = "unshaded %s" % col
+	if not _shared.has(key):
+		_shared[key] = _unshaded(col)
+	return _shared[key] as StandardMaterial3D
 
 
 func _unshaded(col: Color) -> StandardMaterial3D:

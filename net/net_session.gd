@@ -54,6 +54,10 @@ const MAX_REASON_LENGTH: int = 120
 const THROTTLE_INTERVAL_MS: int = 5000
 const THROTTLE_ACCELERATION: int = 2
 const THROTTLE_DECELERATION: int = 0
+## Steam: send every message at once. By default Steam holds small messages up to its Nagle time
+## (5 ms) to batch them, which delays and bunches netfox's per-tick input and state packets: the
+## other player's moves then arrive unevenly (see RemoteView).
+const STEAM_NO_NAGLE: bool = true
 
 ## Host: returns [phase: int, settings: Dictionary] for a joiner's handshake reply. Unset, the
 ## reply is phase 0 with no settings. Lobby sets it.
@@ -191,6 +195,7 @@ func _on_steam_created(_lobby_id: int) -> void:
 		return
 	_steam_pending = false
 	var peer := SteamMultiplayerPeer.new()
+	peer.no_nagle = STEAM_NO_NAGLE
 	var err: int = peer.create_host(0)
 	if err != OK:
 		steam.leave()
@@ -205,6 +210,7 @@ func _on_steam_joined(_lobby_id: int, owner: int) -> void:
 		return
 	_steam_pending = false
 	var peer := SteamMultiplayerPeer.new()
+	peer.no_nagle = STEAM_NO_NAGLE
 	var err: int = peer.create_client(owner, 0)
 	if err != OK:
 		steam.leave()
