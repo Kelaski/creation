@@ -71,7 +71,7 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 @export var sway_return: float = 9.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
-## Moving (on the ground or in the air) for chest_delay seconds carries the gun to your chest (as
+## Moving (on the ground, sliding or in the air) for chest_delay seconds carries the gun to your chest (as
 ## sprinting in Call of Duty), plus the gun's own WeaponModel.chest_offset: pulled in and
 ## down by chest_position and turned by chest_rotation (degrees: muzzle down, well across to the left,
 ## canted), fully at bob_full_speed. It eases in at chest_ease and snaps back to the hip (chest_drop
@@ -200,12 +200,11 @@ func _process(delta: float) -> void:
 func _chest(delta: float) -> float:
 	var v: Vector3 = _player.velocity
 	var speed: float = Vector2(v.x, v.z).length()
-	var m: Motor = _player.motor
 	var pi: PlayerInput = _player.input
 	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold
 	busy = busy or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
 	# The carry waits until you have kept moving (and not shooting) for chest_delay seconds.
-	var moving: bool = _built != "bat" and not busy and not m.sliding and speed > chest_min_speed
+	var moving: bool = _built != "bat" and not busy and speed > chest_min_speed  # sliding counts
 	_moving_for = _moving_for + delta if moving else 0.0
 	var want: float = 0.0
 	if moving and _moving_for >= chest_delay:
