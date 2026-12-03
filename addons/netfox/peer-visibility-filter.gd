@@ -180,6 +180,10 @@ func _handle_peer_connect(__) -> void:
 	update_visibility()
 
 func _handle_peer_disconnect(__) -> void:
+	# [creation patch] A node taken out of the tree by an earlier handler of the same disconnect (the
+	# leaver's own player) has no multiplayer left to ask.
+	if not is_inside_tree():
+		return
 	update_visibility()
 
 func _handle_tick(_dt, _t) -> void:

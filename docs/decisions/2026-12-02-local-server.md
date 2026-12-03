@@ -38,15 +38,36 @@ the host's own game cannot join its own server over Steam.
 
 The difference is run-to-run noise: DualPeer's own cost (one queue, one extra poll) does not show.
 
+## A server with no player of its own
+
+User, 2026-12-02 ("Yes, build it").
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Who runs the lobby and the match | **The server process** (`multiplayer.is_server()`, `Lobby.is_host()`), with no roster entry and no player (`Lobby.host_init(name, false)`, `Lobby.dedicated`) | It holds the authoritative game: the point of the split | — |
+| Who has the host's controls | **The owner: the joiner that sent the owner token** (`--owner-token=<secret>` on both command lines; `NetSession.owner_peer`, `Lobby.owner_id`, in every snapshot). `Lobby.has_controls()` decides who sees the settings, Kick and Start | The host's own game must keep starting matches, picking the map and kicking | — |
+| Rejected: the first joiner becomes the owner | Not used | A friend who connected first (or knew the port) would get the controls | — |
+| How the owner's controls reach the server | **Its `set_*` / `kick` / `start_match` calls go as `Lobby._req_owner` to the server**, which does them only when the sender is the owner (the owner itself cannot be kicked) | Same lobby code for both kinds of host; nobody else can forge them | — |
+| The owner's name | **"Player 1"** (or its own name) | Players see the same names as with a playing host | — |
+| When the owner leaves | **The server quits** (Main `--server`); everyone lands on the menu with "Lost connection to the host" | The host leaving ends the game today too | the host should hand over instead |
+| Main `--server` | Headless, no screens; `--port`, optional `--dual-port`, `--owner-token`; takes one more joiner than a playing host (10) | — | — |
+
+Checks: `run_net_check.sh server` (`tests/headless/server_net_check.gd`): the server, the owner's
+game on the first port and a friend on the second play a match. The owner sets the kill target from
+the room and Starts. The friend's forged requests (kill target, Start) change nothing. When the
+owner leaves, the server quits and the friend is told. Pass.
+
+Fixed along the way: netfox's `PeerVisibilityFilter` logged `get_peers on a null value` whenever a
+joiner left mid-match (the map takes the leaver's player out of the tree during the same signal).
+Its disconnect handler now skips a node outside the tree (`[creation patch]`).
+
 ## Not done (needed before players can use it)
 
 1. **The real Steam test, on the user's PCs.** Two processes of the same game on one Steam account:
    both start Steam; which one gets friends' P2P connections? If both would, the host's own game
    must start without Steam (`--no-steam`) and the server process owns the lobby, invites and
    friends' connections.
-2. **A server with no player of its own.** Lobby, combat and tag assume the host is player 1 and
-   plays. The server process must run the match with no local player, and the host's game must be
-   treated as an ordinary joiner that still has the host's powers (start the match, kick, map pick).
+2. ~~A server with no player of its own~~ done (above).
 3. **Starting and watching the process.** The host's game launches the headless server
    (`OS.create_process` with the game's own executable and `--headless --server`), connects to it,
    and closes it on leave or if either crashes.
@@ -54,5 +75,7 @@ The difference is run-to-run noise: DualPeer's own cost (one queue, one extra po
    Steam membership check in `NetSession._on_auth_host` must look up the Steam side only).
 
 ## Seen in passing
-- netfox's `PeerVisibilityFilter` logs `get_peers on a null value` when the joiner leaves at the end
-  of a net check. Happens with plain ENet too; not from DualPeer.
+- ~~netfox's `PeerVisibilityFilter` logs `get_peers on a null value` when a joiner leaves~~ fixed
+  (above).
+- Over Steam, the owner joins by local ENet and so skips the Steam lobby-membership check; the
+  server must still check friends coming through Steam (item 4).

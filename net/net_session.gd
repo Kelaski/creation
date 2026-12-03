@@ -75,6 +75,13 @@ var peer_names: Dictionary[int, String] = {}
 var max_clients: int = MAX_CLIENTS
 ## Steam: lobbies, names, invites. Unavailable headless or without Steam running.
 var steam: SteamLobbies = SteamLobbies.new()
+## A server with no player and the host's own game (docs/decisions/2026-12-02-local-server.md):
+## the same secret on both command lines (--owner-token=). The joiner sends it in its hello; the
+## host records the first joiner that matches as owner_peer (Lobby gives it the host's controls).
+## Empty: no owner.
+var owner_token: String = ""
+## Host: the joiner that sent owner_token (0: none yet, or it left).
+var owner_peer: int = 0
 
 var _synced: Dictionary[int, bool] = {}  ## host: joiners whose clocks have synced, this session
 var _greeted: Dictionary[int, bool] = {}  ## host: joiners that passed the version check
@@ -140,7 +147,9 @@ func start_from_args() -> String:
 func host(port: int) -> Error:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
-	var err: Error = peer.create_server(port, MAX_CLIENTS)
+	# One slot past the most joiners (MAX_CLIENTS, or one more on a server with no player): the
+	# handshake turns the extra one away with a reason (max_clients).
+	var err: Error = peer.create_server(port, MAX_CLIENTS + 1)
 	if err != OK:
 		failed.emit("Couldn't host on port %d (%s)" % [port, error_string(err)])
 		return err
@@ -156,7 +165,7 @@ func host_dual(port: int, dual_port: int) -> Error:
 	var a := ENetMultiplayerPeer.new()
 	var b := ENetMultiplayerPeer.new()
 	for pair: Array in [[a, port], [b, dual_port]]:
-		var err: Error = (pair[0] as ENetMultiplayerPeer).create_server(pair[1] as int, MAX_CLIENTS)
+		var err: Error = (pair[0] as ENetMultiplayerPeer).create_server(pair[1] as int, MAX_CLIENTS + 1)
 		if err != OK:
 			a.close()
 			b.close()
@@ -259,6 +268,7 @@ func _start_host(peer: MultiplayerPeer) -> void:
 	_greeted.clear()
 	_checking.clear()
 	_turned_away.clear()
+	owner_peer = 0
 	var mp := _scene_multiplayer()
 	mp.auth_callback = _on_auth_host
 	mp.auth_timeout = AUTH_TIMEOUT
@@ -354,6 +364,8 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 				return  # turned away, or gone meanwhile
 		peer_names[id] = _steam_name(id, str(d.get("name", ""))) if _steam_transport \
 				else str(d.get("name", "")).left(MAX_NAME_LENGTH)
+		if owner_token != "" and owner_peer == 0 and str(d.get("owner", "")) == owner_token:
+			owner_peer = id
 		_greeted[id] = true
 		var reply: Array = phase_provider.call() if phase_provider.is_valid() else [0, {}]
 		_send_auth(id, {"phase": reply[0] as int, "settings": reply[1] as Dictionary})
@@ -426,6 +438,8 @@ func _drop(id: int) -> void:
 
 ## Host: a joiner left or never got through.
 func _forget(id: int) -> void:
+	if id == owner_peer:
+		owner_peer = 0
 	peer_names.erase(id)
 	_synced.erase(id)
 	_greeted.erase(id)
@@ -438,7 +452,10 @@ func _on_joiner_authenticating(id: int) -> void:
 	if not _joining:
 		return
 	_tune(id)
-	_send_auth(id, {"version": game_version, "name": player_name})
+	var hello: Dictionary = {"version": game_version, "name": player_name}
+	if owner_token != "":
+		hello["owner"] = owner_token
+	_send_auth(id, hello)
 
 
 ## Joiner: the host's reply.

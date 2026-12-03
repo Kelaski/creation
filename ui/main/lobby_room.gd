@@ -78,7 +78,7 @@ func refresh() -> void:
 	if not is_inside_tree():
 		return  # Main took this screen away while the same changed was still being delivered
 	_rebuild_rows()
-	var host: bool = Lobby.is_host()
+	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
 	_host_settings.visible = host
 	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
@@ -98,7 +98,7 @@ func refresh() -> void:
 	_kill_target.editable = in_lobby
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
-	_join_match.visible = not host and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
+	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	if not me.is_empty():
 		_picker.select(me["weapon"] as String, me["active"] as String, me["passive"] as String)
@@ -108,7 +108,7 @@ func _rebuild_rows() -> void:
 	for c: Node in _players.get_children():
 		_players.remove_child(c)
 		c.queue_free()
-	var host: bool = Lobby.is_host()
+	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	for id: int in Lobby.roster:
 		var e: Dictionary = Lobby.roster[id]
 		var row := HBoxContainer.new()
@@ -124,7 +124,7 @@ func _rebuild_rows() -> void:
 		]
 		loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(loadout)
-		if host and id != Lobby.HOST_ID:
+		if host and id != Lobby.owner_id:
 			var kick := Button.new()
 			kick.text = "Kick"
 			kick.pressed.connect(Lobby.kick.bind(id))

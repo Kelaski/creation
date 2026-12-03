@@ -11,7 +11,10 @@ extends Node
 ## local player takes no input (PlayerInput.menu_open). The player's settings load at startup.
 ##
 ## Command line (after `--`): --host, or --join=<address>, with --port=<n>: straight into the lobby
-## over ENet. With neither the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
+## over ENet. --server: a server with no player of its own (docs/decisions/2026-12-02-local-server.md),
+## headless, no screens: hosts on --port (and --dual-port=<n> too, the stand-in for Steam), gives the
+## host's controls to the joiner with the same --owner-token=<secret>, and quits when that joiner
+## leaves. A joiner's --owner-token sends it. With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
 ## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
 
 const MATCH_SCENE: PackedScene = preload("res://maps/net_test.tscn")
@@ -33,6 +36,7 @@ var _screen: Control
 var _match: NetTestMap
 var _pause: PauseMenu
 var _settings_ui: SettingsScreen
+var _server: bool = false  ## --server: no player, no screens
 
 
 func _ready() -> void:
@@ -101,7 +105,7 @@ func open_pause() -> void:
 	if _pause != null or _match == null:
 		return
 	_pause = PAUSE_SCENE.instantiate() as PauseMenu
-	_pause.is_host = Lobby.is_host()
+	_pause.is_host = Lobby.has_controls()  # leaving ends the game for everyone
 	_ui.add_child(_pause)
 	_pause.resume_pressed.connect(close_pause)
 	_pause.settings_pressed.connect(open_settings)
@@ -160,6 +164,9 @@ func show_connecting() -> void:
 
 
 func show_lobby_room() -> void:
+	if _server:
+		_set_screen(null)
+		return
 	if _screen is LobbyRoom:
 		return
 	var room := LOBBY_ROOM_SCENE.instantiate() as LobbyRoom
@@ -168,6 +175,8 @@ func show_lobby_room() -> void:
 
 
 func show_end_screen(text: String) -> void:
+	if _server:
+		return
 	if not _screen is EndScreen:
 		_set_screen(END_SCENE.instantiate() as Control)
 	(_screen as EndScreen).show_result(text, Lobby.end_seconds)
@@ -177,6 +186,27 @@ func show_end_screen(text: String) -> void:
 func host_enet(port: int) -> void:
 	_drop_connection()
 	NetSession.host(port)
+
+
+## A server with no player (--server): one more joiner than a playing host takes, the host's
+## controls for the owner token's joiner. The lobby opens on NetSession.hosted.
+func host_server(port: int, dual_port: int) -> void:
+	_drop_connection()
+	_server = true
+	_set_screen(null)
+	NetSession.max_clients = NetSession.MAX_CLIENTS + 1
+	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
+		multiplayer.peer_disconnected.connect(_on_peer_left)
+	if dual_port > 0:
+		NetSession.host_dual(port, dual_port)
+	else:
+		NetSession.host(port)
+
+
+## Server with no player: the owner's game left, so the match is over for everyone.
+func _on_peer_left(id: int) -> void:
+	if _server and Lobby.dedicated and id == Lobby.owner_id:
+		_quit_game.call_deferred()
 
 
 func join_enet(address: String, port: int) -> void:
@@ -242,15 +272,24 @@ func _start_from_args() -> void:
 	var port: int = NetSession.DEFAULT_PORT
 	var address: String = ""
 	var hosting: bool = false
+	var dual_port: int = 0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--host":
 			hosting = true
+		elif arg == "--server":
+			_server = true
+		elif arg.begins_with("--dual-port="):
+			dual_port = arg.substr(12).to_int()
+		elif arg.begins_with("--owner-token="):
+			NetSession.owner_token = arg.substr(14)
 		elif arg.begins_with("--join="):
 			address = arg.substr(7)
 		elif arg.begins_with("--port="):
 			port = arg.substr(7).to_int()
 	if address != "":
 		join_enet(address, port)
+	elif _server:
+		host_server(port, dual_port)
 	elif hosting:
 		host_enet(port)
 	else:
@@ -270,7 +309,7 @@ func _show_browser() -> void:
 ## Host, any transport: the lobby opens with us in it, named by Steam (or "Player 1" over ENet).
 func _on_hosted() -> void:
 	var host_name: String = NetSession.steam.persona_name() if NetSession.is_steam() else ""
-	Lobby.host_init(host_name if host_name != "" else HOST_NAME)
+	Lobby.host_init(host_name if host_name != "" else HOST_NAME, not _server)
 
 
 ## Replaces the current screen (null: none, the match shows through). The screen already up is
@@ -339,4 +378,8 @@ func _on_disconnected(reason: String) -> void:
 
 
 func _on_failed(reason: String) -> void:
+	if _server:
+		push_error("Main: the server could not start: %s" % reason)
+		_quit_game.call_deferred()
+		return
 	leave(reason)

@@ -6,6 +6,8 @@
 #   tests/tools/run_net_check.sh combat-lag  # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh combat-dual # combat, the host listening on two ports at once (DualPeer, the server-process
 #                                            # prototype); the joiner comes through the second
+#   tests/tools/run_net_check.sh server      # a server with no player (Main --server), its owner's game and a friend
+#                                            # (tests/headless/server_net_check.gd)
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
@@ -29,6 +31,48 @@ MODE="${1:-lan}"
 OUT=".superpowers/net_check"
 mkdir -p "$OUT"
 
+# server: a server with no player (Main --server, two ports), the owner's game on the first port with
+# the shared token, a friend on the second (tests/headless/server_net_check.gd). Each game's last
+# RESULT line counts; its output must be free of missing-node and script errors.
+if [ "$MODE" = server ]; then
+	PORT=27440
+	DUAL=27441
+	TOKEN="check-$$-$RANDOM"
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/server-*.log "$OUT"/server-*.out
+	game() {  # role, Main's connection flags...
+		local role=$1; shift
+		timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- "$@" --role=$role --log="$OUT/server-$role.log" > "$OUT/server-$role.out" 2>&1 &
+		PIDS="$PIDS $!"
+	}
+	game server --server --port=$PORT --dual-port=$DUAL --owner-token=$TOKEN
+	sleep 1
+	game owner --join=127.0.0.1 --port=$PORT --owner-token=$TOKEN
+	sleep 1
+	game friend --join=127.0.0.1 --port=$DUAL
+	wait $PIDS
+	fail=0
+	for role in server owner friend; do
+		log="$OUT/server-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if [ "$(grep "^RESULT" "$log" 2>/dev/null | tail -1)" != "RESULT PASS" ]; then
+			echo "FAIL $role: its last RESULT is not PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/server-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+	done
+	[ $fail = 0 ] && echo "RESULT: PASS (server)" || echo "RESULT: FAIL (server)"
+	exit $fail
+fi
 # lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).
 # Each game logs PASS/FAIL lines and RESULT; every game's output must be free of missing-node and
 # script errors. Its own port, and every game started is killed on any way out.
