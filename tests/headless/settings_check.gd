@@ -76,7 +76,10 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.shadows = 7
 	GameSettings.fov = 10.0
 	GameSettings.clamp_values()
-	_check(GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 2 and is_equal_approx(GameSettings.fov, GameSettings.FOV_MIN), "out-of-range values from a hand-edited file are clamped")
+	_check(GameSettings.max_fps == GameSettings.FPS_MAX and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 2 and is_equal_approx(GameSettings.fov, GameSettings.FOV_MIN), "out-of-range values from a hand-edited file are clamped")
+	GameSettings.max_fps = 12
+	GameSettings.clamp_values()
+	_check(GameSettings.max_fps == GameSettings.FPS_MIN, "a cap below the lowest offered becomes the lowest (%d)" % GameSettings.max_fps)
 	GameSettings.reset()
 
 
@@ -208,6 +211,28 @@ func test_settings_screen() -> void:
 	var sens := s.control(&"sensitivity") as Range
 	sens.value = 0.3
 	_check(is_equal_approx(GameSettings.sensitivity, 0.3), "moving the sensitivity slider changes the setting at once")
+	var sens_box: SpinBox = s.number_box(&"sensitivity")
+	_check(sens_box != null and is_equal_approx(sens_box.value, 0.3), "the sensitivity box follows the slider (%s)" % (sens_box.value if sens_box != null else "none"))
+	sens_box.value = 0.137
+	_check(is_equal_approx(GameSettings.sensitivity, 0.137) and is_equal_approx(sens.value, 0.137), "typing 0.137 sets the sensitivity exactly and moves the slider (%.4f, %.4f)" % [GameSettings.sensitivity, sens.value])
+	sens_box.get_line_edit().text = "5"
+	sens_box.apply()
+	_check(is_equal_approx(GameSettings.sensitivity, GameSettings.SENS_MAX) and is_equal_approx(sens.value, GameSettings.SENS_MAX), "typing past the range is clamped to its end (%.3f)" % GameSettings.sensitivity)
+	var every_slider: bool = true
+	for setting: StringName in [&"sensitivity", &"ads_sensitivity", &"fov", &"max_fps", &"render_scale", &"volume_master", &"volume_sfx", &"volume_music"]:
+		every_slider = every_slider and s.control(setting) is HSlider and s.number_box(setting) != null
+	_check(every_slider, "every slider setting, the frame-rate cap included, has a number box")
+	var vol_box: SpinBox = s.number_box(&"volume_sfx")
+	vol_box.value = 40.0
+	_check(is_equal_approx(GameSettings.volume_sfx, 0.4) and is_equal_approx((s.control(&"volume_sfx") as Range).value, 0.4), "a volume box is in percent (40 -> 0.4)")
+	var fps := s.control(&"max_fps") as Range
+	var fps_box: SpinBox = s.number_box(&"max_fps")
+	fps_box.value = 144.0
+	_check(GameSettings.max_fps == 144 and is_equal_approx(fps.value, 144.0) and Engine.max_fps == 144, "typing 144 caps the frame rate at 144 at once")
+	fps.value = 10.0
+	_check(GameSettings.max_fps == GameSettings.FPS_MIN and is_equal_approx(fps.value, GameSettings.FPS_MIN) and is_equal_approx(fps_box.value, GameSettings.FPS_MIN), "a cap under %d snaps up to it on both" % GameSettings.FPS_MIN)
+	fps.value = 0.0
+	_check(GameSettings.max_fps == 0 and Engine.max_fps == 0 and is_equal_approx(fps_box.value, 0.0), "0 is no cap")
 	var shadows := s.control(&"shadows") as OptionButton
 	shadows.select(0)
 	shadows.item_selected.emit(0)
