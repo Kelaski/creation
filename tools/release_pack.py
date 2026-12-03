@@ -1,0 +1,88 @@
+"""Checks the two exported builds and packs them for a release (run by tools/release.sh).
+
+    python release_pack.py <stage dir> <out dir> <tag>
+
+stage/windows and stage/linux hold the raw exports. Writes out/creation-<tag>-windows.zip and
+out/creation-<tag>-linux.tar.gz, each with one top folder, the Linux binary marked executable.
+Fails if a build is missing the game, its embedded data, GodotSteam or the Steam API library.
+"""
+import io
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+NEEDED = {
+    "windows": {
+        "creation.exe": b"MZ",
+        "libgodotsteam.windows.template_release.x86_64.dll": b"MZ",
+        "steam_api64.dll": b"MZ",
+        "steam_appid.txt": None,
+    },
+    "linux": {
+        "creation.x86_64": b"\x7fELF",
+        "libgodotsteam.linux.template_release.x86_64.so": b"\x7fELF",
+        "libsteam_api.so": b"\x7fELF",
+        "steam_appid.txt": None,
+    },
+}
+GAME = {"windows": "creation.exe", "linux": "creation.x86_64"}
+EXECUTABLE = {"creation.x86_64"}
+
+
+def fail(msg: str) -> None:
+    sys.exit("release_pack: " + msg)
+
+
+def check(platform: str, folder: Path) -> list[Path]:
+    files = sorted(p for p in folder.iterdir() if p.is_file())
+    names = {p.name for p in files}
+    for name, magic in NEEDED[platform].items():
+        if name not in names:
+            fail(f"{platform}: {name} missing (have: {', '.join(sorted(names))})")
+        if magic and (folder / name).read_bytes()[: len(magic)] != magic:
+            fail(f"{platform}: {name} is not a {platform} binary")
+    game = (folder / GAME[platform]).read_bytes()
+    # An embedded PCK ends the binary with its size and the "GDPC" magic.
+    if game[-4:] != b"GDPC":
+        fail(f"{platform}: {GAME[platform]} has no embedded game data (embed_pck off?)")
+    if platform == "linux":
+        lib = (folder / "libgodotsteam.linux.template_release.x86_64.so").read_bytes()
+        if b"$ORIGIN" not in lib:
+            print("release_pack: warning: libgodotsteam.so has no $ORIGIN rpath; libsteam_api.so may not be found")
+    extra = names - set(NEEDED[platform])
+    if extra:
+        print(f"release_pack: {platform}: also shipping {', '.join(sorted(extra))}")
+    size = sum(p.stat().st_size for p in files) / 1e6
+    print(f"release_pack: {platform}: ok, {len(files)} files, {size:.0f} MB")
+    return files
+
+
+def main() -> None:
+    stage, out, tag = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    top = f"creation-{tag}"
+    win = check("windows", stage / "windows")
+    lin = check("linux", stage / "linux")
+
+    zpath = out / f"creation-{tag}-windows.zip"
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for p in win:
+            z.write(p, f"{top}/{p.name}")
+
+    tpath = out / f"creation-{tag}-linux.tar.gz"
+    with tarfile.open(tpath, "w:gz", compresslevel=9) as t:
+        for p in lin:
+            data = p.read_bytes()
+            info = tarfile.TarInfo(f"{top}/{p.name}")
+            info.size = len(data)
+            info.mtime = int(p.stat().st_mtime)
+            is_exec = p.name in EXECUTABLE or p.suffix == ".so"
+            info.mode = 0o755 if is_exec else 0o644
+            t.addfile(info, io.BytesIO(data))
+
+    for path in (zpath, tpath):
+        print(f"release_pack: {path.name} {path.stat().st_size / 1e6:.0f} MB")
+
+
+if __name__ == "__main__":
+    main()
