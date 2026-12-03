@@ -197,6 +197,7 @@ func test_poses() -> void:
 	var front_k: Vector3 = at_k + (glm.get_node(^"SightFront") as Node3D).position * k
 	_check(Vector2(rear_k.x, rear_k.y).length() < 0.001 and Vector2(front_k.x, front_k.y).length() < 0.001 and is_equal_approx(rear_k.z, -WeaponModel.IRON_RELIEF), "gl at its view scale: aimed, the sights sit on the screen's middle (rear %s, front %s)" % [rear_k, front_k])
 	glm.free()
+	_check((WeaponModel.HIP["gl"][0] as Vector3).z >= 0.02, "the launcher's hip hold is pulled back toward you (%s)" % [WeaponModel.HIP["gl"][0]])
 	# Its round-by-round reload tips the muzzle down, out of the way, not up into view
 	var hold: Array = WeaponModel.HOLD["gl"]
 	_check((hold[1] as Vector3).x < -10.0 and (hold[0] as Vector3).y <= 0.0, "the launcher's reload hold points down (%s)" % [hold])

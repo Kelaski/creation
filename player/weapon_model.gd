@@ -50,7 +50,7 @@ const HIP: Dictionary = {
 	"ar": [Vector3.ZERO, Vector3.ZERO],
 	"shotgun": [Vector3(0.0, 0.005, 0.0), Vector3.ZERO],
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
-	"gl": [Vector3(0.0, 0.01, 0.0), Vector3.ZERO],
+	"gl": [Vector3(0.0, 0.02, 0.025), Vector3.ZERO],  # pulled back: it sits further out than the rest
 	# The bat raised, near upright, tilted back and out to the right, ready to swing.
 	"bat": [Vector3(0.16, -0.115, -0.12), Vector3(100, 56, 0)],
 }
