@@ -122,7 +122,38 @@ func _summary() -> Dictionary:
 		"fps": _frames.size() / WINDOW_S, "frame": frame_sum / n, "frame_worst": frame_worst,
 		"netfox": nf_sum / n, "netfox_worst": nf_worst, "rollback": rb_sum / maxi(_ticks.size(), 1),
 		"players": _players().size(),
-	}
+	}.merged(_steam_server())
+
+
+## Server with a Steam side: Steam's own numbers over its joiners: upload (KB/s, all of them) and
+## the worst send queue (ms; above a few ms, Steam's send rate limit is holding messages back).
+## Empty without one.
+func _steam_server() -> Dictionary:
+	var dual := multiplayer.multiplayer_peer as DualPeer
+	var side := dual.remote_side() as SteamMultiplayerPeer if dual != null else null
+	if side == null:
+		return {}
+	var out_bps: float = 0.0
+	var queue_ms: float = 0.0
+	for id: int in multiplayer.get_peers():
+		if dual.owner_of(id) != side:
+			continue
+		var st: Dictionary = _steam_status(side, id)
+		out_bps += float(st.get("bytes_out_per_second", 0.0))
+		queue_ms = maxf(queue_ms, float(st.get("queue_time", 0)) / 1000.0)  # µs
+	return {"steam_out_kbs": out_bps / 1000.0, "steam_queue_ms": queue_ms}
+
+
+## Steam's real-time status of the connection to `id` through `peer` (GodotSteam's
+## getConnectionRealTimeStatus: ping, local_quality, bytes_out_per_second, queue_time, ...). Empty
+## if there is none.
+func _steam_status(peer: SteamMultiplayerPeer, id: int) -> Dictionary:
+	var p: SteamPacketPeer = peer.get_peer(id)
+	if p == null:
+		return {}
+	var r: Dictionary = Steam.getConnectionRealTimeStatus(p.get_connection_handle(), 0)
+	var st: Variant = r.get("connection_status", r)
+	return st if st is Dictionary else {}
 
 
 ## The server's numbers (see _summary), for everyone. Only the server's word counts.
@@ -167,13 +198,22 @@ func _text(now: float) -> String:
 			roundi(float(_server.get("fps", 0))), float(_server.get("frame", 0)), float(_server.get("frame_worst", 0)),
 			float(_server.get("netfox", 0)), float(_server.get("netfox_worst", 0)), float(_server.get("rollback", 0)),
 			int(_server.get("players", 0)), old])
+		if _server.has("steam_out_kbs"):
+			lines.append(_steam_server_line(_server))
 	elif _is_server():
 		lines.append("you are the server (%d players)" % me.players)
+		if me.has("steam_out_kbs"):
+			lines.append(_steam_server_line(me))
 	return "\n".join(lines)
 
 
-## How this game is connected: the transport, ping and jitter to the server, and loss where the
-## transport reports it (ENet; Steam does not through Godot's peer).
+func _steam_server_line(stats: Dictionary) -> String:
+	return "server Steam upload %d KB/s   send queue %.1f ms" % [
+		roundi(float(stats.get("steam_out_kbs", 0))), float(stats.get("steam_queue_ms", 0))]
+
+
+## How this game is connected: the transport, ping and jitter to the server, and loss (ENet) or the
+## share of packets delivered (Steam, as Steam measures it).
 func _connection_line() -> String:
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer if multiplayer.has_multiplayer_peer() else null
 	if peer == null or peer is OfflineMultiplayerPeer:
@@ -183,6 +223,11 @@ func _connection_line() -> String:
 		return "hosting (%s)   %d joiners" % [kind, multiplayer.get_peers().size()]
 	var kind: String = "Steam" if peer is SteamMultiplayerPeer else "local server (ENet)"
 	var line: String = "%s   ping %d ms ±%d" % [kind, roundi(NetworkTime.remote_rtt * 1000.0), roundi(NetworkTimeSynchronizer.rtt_jitter * 1000.0)]
+	var steam_peer := peer as SteamMultiplayerPeer
+	if steam_peer != null:
+		var st: Dictionary = _steam_status(steam_peer, 1)
+		if st.has("local_quality"):
+			line += "   delivered %d%%" % roundi(float(st.local_quality) * 100.0)
 	var enet := peer as ENetMultiplayerPeer
 	if enet != null:
 		var p: ENetPacketPeer = enet.get_peer(1)

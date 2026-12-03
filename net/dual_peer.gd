@@ -33,6 +33,11 @@ func local_side() -> MultiplayerPeer:
 	return _peers[0]
 
 
+## The second inner peer (`b`): friends' side (Steam).
+func remote_side() -> MultiplayerPeer:
+	return _peers[1]
+
+
 ## Which inner peer `id` came through (null: not connected).
 func owner_of(id: int) -> MultiplayerPeer:
 	return _owner_of.get(id)
@@ -102,9 +107,13 @@ func _put_packet_script(buffer: PackedByteArray) -> Error:
 	return err
 
 
+## The second side (Steam) gets "unreliable ordered" as plain unreliable: Steam has no such mode
+## and GodotSteam sends it reliable, so one lost netfox state would hold back every state after
+## it until resent (docs/decisions/2026-12-03-steam-sending.md). netfox drops a state that arrives
+## after a newer one. The local side keeps the mode (127.0.0.1 loses nothing).
 func _send(p: MultiplayerPeer, target: int, buffer: PackedByteArray) -> Error:
 	p.transfer_channel = _channel
-	p.transfer_mode = _mode
+	p.transfer_mode = TRANSFER_MODE_UNRELIABLE if _mode == TRANSFER_MODE_UNRELIABLE_ORDERED and p != _peers[0] 			else _mode
 	p.set_target_peer(target)
 	return p.put_packet(buffer)
 

@@ -29,6 +29,10 @@ var _next_diff_ack_tick: int
 
 var _earliest_input_tick: int
 var _latest_state_tick: int
+## [creation patch] The newest state tick received from each sender: a state for an older tick
+## arrived late (out of order, as Steam's unreliable messages may) and is dropped, as ENet's
+## unreliable ordered mode would.
+var _received_state_tick: Dictionary[int, int] = {}
 
 var _is_predicted_tick: bool
 var _is_initialized: bool
@@ -85,6 +89,13 @@ func _carry_forward(tick: int, before: _PropertySnapshot, actual: _PropertySnaps
 		_state_history.set_snapshot(t, actual)
 		t += 1
 
+## [creation patch] See _received_state_tick: false for a state older than one already received.
+func _take_state_tick(sender: int, tick: int) -> bool:
+	if tick <= _received_state_tick.get(sender, -1):
+		return false
+	_received_state_tick[sender] = tick
+	return true
+
 func set_predicted_tick(p_is_predicted_tick) -> void:
 	_is_predicted_tick = p_is_predicted_tick
 
@@ -119,6 +130,7 @@ func configure(
 
 func reset() -> void:
 	_ackd_state.clear()
+	_received_state_tick.clear()
 	_latest_state_tick = NetworkTime.tick - 1
 	_earliest_input_tick = NetworkTime.tick
 	_next_full_state_tick = NetworkTime.tick
@@ -269,6 +281,8 @@ func _submit_full_state(data: Array, tick: int) -> void:
 		return
 
 	var sender := multiplayer.get_remote_sender_id()
+	if not _take_state_tick(sender, tick):
+		return
 	var snapshot := _full_state_encoder.decode(data, _state_property_config.get_properties_owned_by(sender))
 	var predicted: _PropertySnapshot = _state_history.get_snapshot(tick) if _state_history.has(tick) else null
 	if not _full_state_encoder.apply(tick, snapshot, sender):
@@ -290,6 +304,8 @@ func _submit_diff_state(data: PackedByteArray, tick: int, reference_tick: int) -
 		return
 
 	var sender = multiplayer.get_remote_sender_id()
+	if not _take_state_tick(sender, tick):
+		return
 	var diff_snapshot := _diff_state_encoder.decode(data, _state_property_config.get_properties_owned_by(sender))
 	var predicted: _PropertySnapshot = _state_history.get_snapshot(tick) if _state_history.has(tick) else null
 	if not _diff_state_encoder.apply(tick, diff_snapshot, reference_tick, sender):

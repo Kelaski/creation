@@ -66,6 +66,11 @@ const THROTTLE_DECELERATION: int = 0
 ## (5 ms) to batch them, which delays and bunches netfox's per-tick input and state packets: the
 ## other player's moves then arrive unevenly (see RemoteView).
 const STEAM_NO_NAGLE: bool = true
+## The server process's Steam side does batch (2026-12-03, docs/decisions/2026-12-03-steam-sending.md):
+## it sends a state per player per joiner every tick, and one packet each costs a header each. Its
+## messages wait for the end of each frame's tick loop, then go out together (_flush_steam), so
+## nothing waits on the Nagle timer.
+const STEAM_SERVER_NAGLE: bool = true
 
 ## Host: returns [phase: int, settings: Dictionary] for a joiner's handshake reply. Unset, the
 ## reply is phase 0 with no settings. Lobby sets it.
@@ -113,12 +118,15 @@ var _relayed_members: PackedInt64Array = []
 var _sends_members: bool = false
 var _sent_members: PackedInt64Array = []
 var _relay_s: float = 0.0
+## Server process: its Steam side, flushed after every tick loop (STEAM_SERVER_NAGLE).
+var _steam_side: SteamMultiplayerPeer = null
 
 
 func _ready() -> void:
 	# Recorded here for the whole session: a joiner's clock syncs while the host may still be in
 	# the lobby, before any map exists to hear it.
 	NetworkTime.after_client_sync.connect(_on_client_synced)
+	NetworkTime.after_tick_loop.connect(_flush_steam)
 	if steam.init():
 		steam.created.connect(_on_steam_created)
 		steam.joined.connect(_on_steam_joined)
@@ -234,7 +242,7 @@ func host_local_steam(port: int) -> Error:
 		failed.emit.call_deferred("the server couldn't listen on port %d (%s)" % [port, error_string(err)])
 		return err
 	var b := SteamMultiplayerPeer.new()
-	b.no_nagle = STEAM_NO_NAGLE
+	b.no_nagle = not STEAM_SERVER_NAGLE
 	var serr: int = b.create_host(0)
 	if serr != OK:
 		a.close()
@@ -243,7 +251,24 @@ func host_local_steam(port: int) -> Error:
 	_relay_members = true
 	_relayed_members = []
 	_start_host(DualPeer.new(a, b))
+	_steam_side = b if STEAM_SERVER_NAGLE else null
 	return OK
+
+
+## Server process: sends what this frame's ticks queued on the Steam side, one flush per joiner
+## (see STEAM_SERVER_NAGLE).
+func _flush_steam() -> void:
+	if _steam_side == null:
+		return
+	var dual := multiplayer.multiplayer_peer as DualPeer
+	if dual == null:
+		return
+	for id: int in multiplayer.get_peers():
+		if dual.owner_of(id) != _steam_side:
+			continue
+		var p: SteamPacketPeer = _steam_side.get_peer(id)
+		if p != null:
+			Steam.flushMessagesOnConnection(p.get_connection_handle())
 
 
 ## The host's game, hosting with a separate server: creates the Steam lobby (privacy as in
@@ -299,6 +324,7 @@ func leave() -> void:
 	_awaiting_finish = false
 	_relay_members = false
 	_sends_members = false
+	_steam_side = null
 	if not _keep_lobby:
 		_lobby_only = false
 		_hosts_lobby = false
