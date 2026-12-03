@@ -73,7 +73,38 @@ joiner connected (an ack for a player node out of the tree). ~~Open~~ fixed (use
 the transmitter's input, state and ack handlers skip a node outside the tree (`[creation patch]`,
 as `PeerVisibilityFilter`'s). The 6-player crowd run is free of script errors.
 
+## Where a state's bytes go (measured)
+
+User, 2026-12-03: "Yes, measure first". Temporary counters in netfox's transmitter (removed again)
+over one 4-player crowd match (31.6 s, others every second tick). The host sent 6.60 MB in all; the
+player states' contents were 5.41 MB of it (82%), the rest RPC and packet headers and everything
+else.
+
+| property | what | bytes when sent | share of state bytes | changes |
+|---|---|---|---|---|
+| `motor_state` | 52 movement fields (timers, cooldowns, wall and mantle data, contacts) | 83 + header | 36% | almost every tick |
+| `transform` | `Transform3D` (only position and the yaw turn are used) | 52 | 21% | every tick while moving |
+| `slots_state` | 34 ability fields | 41 + header | 13% | almost every tick |
+| `life_state` | 8 fields, including look yaw and pitch | 13 + header | 9% | often (the look angles) |
+| `weapon_state` | 10 fields | 22 + header | 8% | when firing or reloading |
+| `velocity` | `Vector3` | 16 | 6% | every tick while moving |
+
+- 59% of state messages were full states, and 93% of those were netfox's fallback "every property
+  changed since the acknowledged state" (that state was only ~2 ticks old). A diff saves nothing
+  when every packed component changes each tick; each full state also costs a reliable ack from
+  the joiner.
+- About 60% of state messages go to players who do not own the player (others), and that part
+  grows with the square of the player count. Those games do not simulate other players (they draw
+  them from states, RemoteView); they need only what is drawn: position, look angles, a few
+  movement flags (crouch, slide, wall run), the grapple hook, alive, and weapon effects.
+
 ## Not done yet (next candidates)
+
+0. **A small "view state" for other players** (biggest, a design change): the owner keeps the full
+   state every tick; everyone else gets only what is drawn (see above), a few dozen bytes instead
+   of ~250. An estimate, not measured: roughly half of today's upload again, more with more players.
+   Needs a check of what other players' fields a game reads besides drawing (collisions with
+   others, grapple targets, links).
 
 1. Smaller states: position and yaw instead of a full `Transform3D`.
 2. Raise Steam's send rate limit above 256 KB/s if the overlay's send queue grows in a full match.
