@@ -245,7 +245,7 @@ func _round_start_and_freeze() -> void:
 	_match.start()
 	var s: TagRound = _match.state
 	_check(_match.active and s.phase == TagRound.Phase.PREROUND and s.round_num == 1, "start(): active, round 1's countdown (phase %d, round %d)" % [s.phase, s.round_num])
-	_check(s.freeze_from_tick == called_at + Combat.RESPAWN_LEAD and s.freeze_until_tick == s.freeze_from_tick + 180, "the round starts 12 ticks on and RUSH 180 after (%d, %d; now %d)" % [s.freeze_from_tick, s.freeze_until_tick, called_at])
+	_check(s.freeze_from_tick == called_at + Combat.respawn_lead() and s.freeze_until_tick == s.freeze_from_tick + 180, "the round starts 12 ticks on and RUSH 180 after (%d, %d; now %d)" % [s.freeze_from_tick, s.freeze_until_tick, called_at])
 	_check(s.spot == 0 and s.tag_pos.is_equal_approx(SPOTS[0]) and _match.spot_pos.is_equal_approx(SPOTS[0]), "the tag is on its spot (%s)" % s.tag_pos)
 	_check(_changes == 1, "one state event (%d)" % _changes)
 	var frozen: bool = true
@@ -385,7 +385,7 @@ func _round_end_holds_damage_and_respawns(enemy: Player) -> void:
 	while s.phase == TagRound.Phase.ROUND_END and _tick < s.phase_end_tick + 5:
 		await _frame()
 		early = early or enemy.life.alive
-	_check(s.phase == TagRound.Phase.PREROUND and s.round_num == 2 and _tick == s.freeze_from_tick - Combat.RESPAWN_LEAD, "after 6 s round 2's countdown is announced (phase %d, round %d)" % [s.phase, s.round_num])
+	_check(s.phase == TagRound.Phase.PREROUND and s.round_num == 2 and _tick == s.freeze_from_tick - Combat.respawn_lead(), "after 6 s round 2's countdown is announced (phase %d, round %d)" % [s.phase, s.round_num])
 	while _tick < s.freeze_from_tick - 1:
 		await _frame()
 		early = early or enemy.life.alive
