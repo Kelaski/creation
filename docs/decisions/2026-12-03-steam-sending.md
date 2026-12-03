@@ -148,3 +148,32 @@ From the start of the day: 326 → 139 KB/s at 4 players (−57%), 744 → 265 K
 Others' movement stayed smooth (jumps at most 1 per game, stalls at most 5 in ~2,400 moving
 frames). Checks: `combat`, `combat-dual`, `server`, `local`, `lobby small`, `net_session_check`,
 `life_check` pass. The send-rate call runs only with Steam (untested here).
+
+## Server CPU with 6 players (measured)
+
+User, 2026-12-03: "measure with 6 players". The crowd run's host process stands in for the separate
+server: headless, it holds the authoritative match for all 6 (it also plays one of them). CPU time
+sampled over 15 s mid-match on this PC (16 logical CPUs; 6 game processes running at once).
+
+| | no lag | 75 ms delay, 5% loss per joiner (`crowd-lag 5`) |
+|---|---|---|
+| server CPU | 0.88 cores | 1.02 cores (one core full: Godot runs the match on one thread) |
+| server memory | 261 MB | 257 MB |
+| server frames | ~108 fps (median 9.2 ms) | ~36 fps |
+| netfox per server frame | median 7.0 ms, p95 11.7 ms | median 13 ms, p95 56 ms, worst 164 ms |
+| ticks simulated per server frame | 3.2 (about 1.2 new, the rest replays) | 16 mean, 128 worst (netfox's whole history) |
+| upload | 270 KB/s | 231 KB/s |
+| other players on friends' screens | smooth | smooth (stalls at most 0.3%, a few small jumps) |
+
+What this says: bandwidth is no longer the limit; **the server's replays are**. Each joiner's input
+arrives a few ticks after the server simulated those ticks, so the server re-runs them, and the
+rollback loop applies and records every player on every replayed tick, not only the late one.
+With lag the server runs out of its one core: its frames stretch to 50–160 ms and its states go
+out in bursts, which the friends' drawing buffer hides for now. Fewer cores or more players would
+show it.
+
+Leads, not built:
+1. Make the server's rollback loop touch only the players being re-simulated (skip applying and
+   recording the others on replayed ticks).
+2. Have the server simulate each tick once, a little behind, when inputs are in (an input buffer)
+   instead of simulating ahead and replaying; costs a few ticks of delay on hits.
