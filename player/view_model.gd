@@ -71,11 +71,16 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 @export var sway_return: float = 9.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
-## Running pulls the gun in towards you (m back and down at bob_full_speed on the ground, sliding
-## too), easing in and out at run_pull_ease (share per second); none when aimed.
-@export var run_pull: float = 0.035
-@export var run_pull_down: float = 0.008
-@export var run_pull_ease: float = 6.0
+## Moving on the ground carries the gun to your chest (as sprinting in Call of Duty): pulled in and
+## down by chest_position and turned by chest_rotation (degrees: muzzle up, across to the left,
+## canted), fully at bob_full_speed. It eases in at chest_ease and drops straight back to the hip
+## (chest_drop per second) when you fire, aim or reload, staying down chest_fire_hold seconds after a
+## shot so a burst never bobs between chest and hip. Not the bat (it stays raised).
+@export var chest_position: Vector3 = Vector3(-0.05, -0.075, 0.04)
+@export var chest_rotation: Vector3 = Vector3(30.0, 42.0, 35.0)
+@export var chest_ease: float = 4.0
+@export var chest_drop: float = 14.0
+@export var chest_fire_hold: float = 0.45
 
 var _player: Player
 var _local: bool = false
@@ -100,8 +105,7 @@ var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
 var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
 # Bob and sway (visual state only).
 var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
-var _pull_w: float = 0.0  ## 0..1: how far the run pull has eased in
-var _pull: Vector3 = Vector3.ZERO  ## this frame's run pull offset
+var _chest_w: float = 0.0  ## 0..1: how far the chest carry has eased in
 var _bob_phase: float = 0.0
 var _sprint_w: float = 0.0
 var _was_floor: bool = true
@@ -144,9 +148,9 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
-## This frame's run pull (towards the camera while running).
-func pull_offset() -> Vector3:
-	return _pull
+## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
+func chest_weight() -> float:
+	return _chest_w * _chest_w * (3.0 - 2.0 * _chest_w)
 
 
 func _process(delta: float) -> void:
@@ -173,14 +177,31 @@ func _process(delta: float) -> void:
 		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
 		pos += swing_offset * s
 	var off: Array = _animate(delta)
+	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
+	var c: float = _chest(delta)
+	pos += chest_position * c
+	rot += chest_rotation * (PI / 180.0) * c
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
-	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob + _pull
+	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
 	if _model != null:
 		_model.visible = not _scoped
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
+
+
+## Eases the chest carry one frame on and returns its eased share (0..1).
+func _chest(delta: float) -> float:
+	var v: Vector3 = _player.velocity
+	var speed: float = Vector2(v.x, v.z).length()
+	var m: Motor = _player.motor
+	var busy: bool = _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
+	var want: float = 0.0
+	if _built != "bat" and not busy and m.on_floor_now() and not m.sliding:
+		want = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0)
+	_chest_w = move_toward(_chest_w, want, (chest_ease if want > _chest_w else chest_drop) * delta)
+	return chest_weight()
 
 
 ## Steps, landing, jumping and look: sets _bob (position) and returns the rotation to add.
@@ -191,10 +212,6 @@ func _bob_and_sway(delta: float, ads: float) -> Vector3:
 	var on_floor: bool = m.on_floor_now()
 	var want: float = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0) if on_floor and not m.sliding else 0.0
 	_bob_w = move_toward(_bob_w, want, bob_ease * delta)
-	var pull_want: float = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0) if on_floor else 0.0
-	_pull_w = move_toward(_pull_w, pull_want, run_pull_ease * delta)
-	var eased: float = _pull_w * _pull_w * (3.0 - 2.0 * _pull_w)
-	_pull = Vector3(0.0, -run_pull_down, run_pull) * eased * (1.0 - ads)
 	_sprint_w = move_toward(_sprint_w, 1.0 if m.sprinting and on_floor and not m.sliding else 0.0, bob_ease * delta)
 	_bob_phase = fmod(_bob_phase + TAU * (bob_rate + bob_rate_per_speed * speed) * delta * 0.5, TAU)
 	# Landing dips the gun by the fall speed; leaving the ground with an upward speed lifts it.

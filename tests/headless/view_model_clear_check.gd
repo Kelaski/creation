@@ -9,7 +9,8 @@ extends MoveTestBase
 ##   and the muzzle turned in; aimed (as CoD), its stock out of view.
 ## - Bob: a small step bob that grows with speed, is a fifth or less aimed, settles within 0.3 s of
 ##   stopping and does not move the gun's average place.
-## - Run pull: running pulls the gun in towards you (none aimed), gone within 0.3 s of stopping.
+## - Chest carry (as sprinting in CoD): running carries the gun to the chest, muzzle up and across;
+##   firing or aiming drops it straight back to the hip; gone within 0.3 s of stopping.
 ## - Aimed close: the rifle, shotgun and launcher come right up to the eye (rear sight at most 4 cm
 ##   away), the sniper stays at 6-9 cm; the bat cannot aim.
 ##   tests/tools/run_headless.sh view_model_clear_check
@@ -140,10 +141,18 @@ func _steady(id: String) -> void:
 
 ## Every pose this weapon can take, hip and aimed.
 func _sweep(id: String) -> void:
-	for pull: float in [0.0, 1.0]:
-		_vm._pull_w = pull  # held there: no time passes in these frames
-		_sweep_poses(id, " pulled in" if pull > 0.0 else "")
-	_vm._pull_w = 0.0
+	_sweep_poses(id, "")
+	# At the chest (running): only carried, half-way, and the moment a reload starts (firing, aiming
+	# and reloading drop it straight back, so it never meets a kick or a reload part-way through).
+	for chest: float in [0.5, 1.0]:
+		_vm._chest_w = chest  # held there: no time passes in these frames
+		_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+		_measure("at the chest %.1f" % chest)
+		if id != "bat":
+			_pose_state(0.0, 0.0, true, 1.0, 10.0, 0.0)
+			_measure("at the chest %.1f, reload starting" % chest)
+	_vm._chest_w = 0.0
+	_w.reloading = 0.0
 
 
 func _sweep_poses(id: String, tag: String) -> void:
@@ -280,20 +289,29 @@ func _bob() -> void:
 	_check(float(run[0]) < 0.012, "and stays small (%.1f mm at run speed)" % (float(run[0]) * 1000.0))
 	_check(float(aimed[0]) <= float(run[0]) * 0.2 + 0.0001, "aimed it is a fifth or less (%.2f mm)" % (float(aimed[0]) * 1000.0))
 	_check((run[1] as Vector3).length() < 0.001, "it leaves the gun's average place alone (mean %.2f mm)" % ((run[1] as Vector3).length() * 1000.0))
-	var pull_run: float = float(run[2])
-	var pull_aimed: float = float(aimed[2])
-	_check(pull_run > 0.02, "running pulls the gun in towards you (%.1f cm at run speed)" % (pull_run * 100.0))
-	_check(pull_aimed < 0.001, "but not when aimed (%.1f mm)" % (pull_aimed * 1000.0))
+	_check(float(run[2]) > 0.95, "running carries the gun to the chest (%.2f)" % float(run[2]))
+	_run_bob(7.4, 0.0)
+	var hip: Vector3 = _vm._hip_target
+	var muzzle: Vector3 = _to_cam(_vm.muzzle().global_position)
+	_check(muzzle.y > _to_cam(_vm.global_position).y + 0.1 and _vm.position.z > hip.z + 0.02, "at the chest: pulled in, muzzle up (%.1f cm in, muzzle %.1f cm over the grip)" % [(_vm.position.z - hip.z) * 100.0, (muzzle.y - _to_cam(_vm.global_position).y) * 100.0])
+	_check(float(aimed[2]) < 0.01, "but not when aimed (%.2f)" % float(aimed[2]))
+	_run_bob(7.4, 0.0)
+	_vm._since_fire = 0.0  # a shot while running
+	for n: int in 6:  # 0.1 s
+		_vm._process(1.0 / 60.0)
+		_vm._since_fire = 0.0
+	_check(_vm.chest_weight() < 0.05, "a shot drops it straight back to the hip (%.2f after 0.1 s)" % _vm.chest_weight())
+	_vm._since_fire = 10.0
 	_run_bob(7.4, 0.0)
 	_p.velocity = Vector3.ZERO
 	for n: int in 18:  # 0.3 s
 		_vm._process(1.0 / 60.0)
 	_check(_vm.bob_offset().length() < 0.0005, "stopped: settled within 0.3 s (%.2f mm left)" % (_vm.bob_offset().length() * 1000.0))
-	_check(_vm.pull_offset().length() < 0.0005, "and the pull let go within 0.3 s (%.2f mm left)" % (_vm.pull_offset().length() * 1000.0))
+	_check(_vm.chest_weight() < 0.02, "and the gun is back at the hip within 0.3 s (%.2f)" % _vm.chest_weight())
 
 
 ## Runs 3 s at `speed` (m/s, on the floor) aimed `ads`: [largest bob offset (m), mean offset,
-## run pull towards the camera at the end (m)].
+## chest carry at the end (0..1)].
 func _run_bob(speed: float, ads: float) -> Array:
 	_w.ads_t = ads
 	_p.velocity = Vector3(0.0, 0.0, -speed)
@@ -307,9 +325,9 @@ func _run_bob(speed: float, ads: float) -> Array:
 			biggest = maxf(biggest, o.length())
 			sum += o
 			n += 1
-	var pull: float = _vm.pull_offset().z
+	var chest: float = _vm.chest_weight()
 	_w.ads_t = 0.0
-	return [biggest, sum / n, pull]
+	return [biggest, sum / n, chest]
 
 
 var _tri_cache: Dictionary = {}
