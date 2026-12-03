@@ -91,10 +91,11 @@ func reload_duration() -> float:
 	return reload_time() * stats().empty_reload_rounds if reload_full else reload_time()
 
 
-## Whether aiming is held back now: the sniper drops its scope while its bolt cycles after a shot
-## and while it reloads (as Counter-Strike's AWP), and goes back to it if aim is still held.
+## Whether aiming is held back now: the bat never aims; the sniper drops its scope while its bolt
+## cycles after a shot and while it reloads (as Counter-Strike's AWP), and goes back to it if aim is
+## still held.
 func ads_blocked() -> bool:
-	return weapon_id == "sniper" and (fire_cd > 0.0 or reloading > 0.0)
+	return weapon_id == "bat" or (weapon_id == "sniper" and (fire_cd > 0.0 or reloading > 0.0))
 
 
 ## One tick: timers, aiming, then the reload key and the trigger (TagRush's order).

@@ -269,8 +269,8 @@ def shotgun():
     knurl((0.0, -0.035, -0.578), (0.0, -0.035, -0.6), 0.021, 3)
     bx((0.0, 0.005, -0.56), (0.012, 0.026, 0.012), "gun_dk")                 # barrel clamp
     tb((0.0, -0.06, -0.56), (0.0, -0.06, -0.545), 0.008, "gun_lt", sides=8)  # sling loop
-    bx((0.0, 0.05, -0.64), (0.004, 0.01, 0.006), "gun_dk")                   # bead post
-    bl((0.0, 0.062, -0.64), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.068
+    bx((0.0, 0.055, -0.64), (0.004, 0.015, 0.006), "gun_dk")                 # bead post
+    bl((0.0, 0.068, -0.64), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.074 (clear over the receiver)
     tape_band(-0.47, -0.44, 0.02, 0.05, -0.008)                              # taped-up clamp
     bx((0.0, -0.045, -0.43), (0.014, 0.02, 0.002), "tape", pitch=-30)
     for k in range(4):                                                        # side-saddle shells
@@ -297,7 +297,7 @@ def shotgun():
     # A shell pushed into the loading port on reload (hidden at rest).
     tb((0.0, -0.1, 0.03), (0.0, -0.1, -0.03), 0.011, "shell_red", sides=8, p="Shell")
     tb((0.0, -0.1, 0.03), (0.0, -0.1, 0.038), 0.0115, "brass", sides=8, p="Shell")
-    sights((0.0, 0.068, 0.06), (0.0, 0.068, -0.64))
+    sights((0.0, 0.074, 0.06), (0.0, 0.074, -0.64))
     muzzle(-0.68, 0.018)
     return {"Pump": (0.0, -0.038, -0.33), "Shell": (0.0, -0.1, 0.0)}
 
@@ -413,15 +413,23 @@ def gl():
     for k in range(6):
         t = 2 * math.pi * k / 6
         screw((0.055 * math.cos(t), 0.02 + 0.055 * math.sin(t), -0.52), "z", 0.004)
-    # Top strap with a rail and a flip-up ladder sight.
-    bx((0.0, 0.077, -0.08), (0.009, 0.013, 0.1), "gun_dk")                   # strap, clear of the drum
-    ribs((0.0, 0.092, -0.08), (0.01, 0.002, 0.005), 6, 0.025, "gun_lt")
-    # Sights stand tall over the strap so the strap stays well below the eye when aiming.
-    bx((0.0, 0.1015, -0.13), (0.022, 0.0175, 0.003), "gun_dk")               # ladder sight, notch floor 0.119
-    for x in (-0.0155, 0.0155):
-        bx((x, 0.1245, -0.13), (0.0065, 0.0055, 0.003), "gun_dk")            # its ears, top 0.13
-    bx((0.0, 0.095, -0.49), (0.006, 0.0295, 0.006), "gun_dk")                # front blade base
-    bx((0.0, 0.127, -0.49), (0.0025, 0.003, 0.004), "hazard")                # blade tip at 0.13
+    # Top strap: a solid bridge from the frame over the drum (just clear of it) onto the barrel, with
+    # a rail on top; both sights stand on real bases, so nothing floats.
+    bx((0.0, 0.0745, -0.07), (0.012, 0.0155, 0.13), "gun_dk")                # strap, z -0.2..0.06, clear of the drum swing
+    bx((0.0, 0.068, 0.035), (0.016, 0.019, 0.03), "gun")                     # its foot, on the frame top
+    screws_lr(0.068, 0.035, 0.016, 0.0035)
+    ribs((0.0, 0.092, -0.045), (0.01, 0.002, 0.005), 5, 0.025, "gun_lt")
+    # Rear sight: a block clamped on the strap with a notch between two ears (notch floor 0.119).
+    bx((0.0, 0.1045, -0.13), (0.016, 0.0145, 0.008), "gun")                  # base, on the strap top 0.09
+    for x in (-0.0105, 0.0105):
+        bx((x, 0.1245, -0.13), (0.005, 0.0055, 0.007), "gun_dk")             # its ears, top 0.13
+    # Front sight: a clamp band round the barrel, a post base standing on it and a guarded blade.
+    tb((0.0, 0.02, -0.425), (0.0, 0.02, -0.445), 0.0485, "gun", sides=14)    # clamp band
+    bx((0.0, 0.087, -0.435), (0.0075, 0.021, 0.008), "gun")                  # post base, from the band
+    bx((0.0, 0.1205, -0.435), (0.0025, 0.0095, 0.003), "hazard")             # blade, tip at 0.13
+    bx((0.0, 0.1, -0.435), (0.0125, 0.006, 0.0075), "gun_dk")               # guard bridge across the post
+    for x in (-0.0095, 0.0095):
+        bx((x, 0.114, -0.435), (0.003, 0.014, 0.0075), "gun_dk")             # guard ears, up from the bridge
     tb((-0.07, -0.075, 0.016), (-0.07, -0.075, -0.165), 0.011, "gun_lt", sides=10)  # drum hinge pin
     bx((-0.05, -0.068, 0.012), (0.024, 0.01, 0.007), "gun")                  # rear knuckle, on the frame
     bx((-0.045, -0.052, -0.156), (0.027, 0.03, 0.006), "gun")                # front knuckle, to the barrel
@@ -470,7 +478,7 @@ def gl():
     tb((0.0, 0.0, 0.03), (0.0, 0.0, -0.03), 0.017, "gun_dk", sides=12, p="Round")
     bl((0.0, 0.0, -0.03), 0.017, "brass", rings=4, sides=12, p="Round")
     tb((0.0, 0.0, 0.005), (0.0, 0.0, -0.005), 0.0175, "acc_gl", sides=12, p="Round")
-    sights((0.0, 0.13, -0.13), (0.0, 0.13, -0.49))
+    sights((0.0, 0.13, -0.13), (0.0, 0.13, -0.435))
     empty("DrumHinge", (-0.07, -0.075, -0.07))
     muzzle(-0.52, 0.02)
     return {"Drum": c, "Round": (0.0, 0.0, 0.0)}
@@ -525,7 +533,8 @@ def _join(name, objs, pivot):
     `name` with one material slot per material, its origin at `pivot` (Godot coords) or 0."""
     for o in objs:
         m = o.modifiers.new("Bevel", "BEVEL")
-        m.width = o.get("bevel", BEVEL)
+        # A small piece keeps its shape: the bevel is at most a quarter of its thinnest side.
+        m.width = min(o.get("bevel", BEVEL), 0.25 * min(o.dimensions))
         m.segments = 1
         m.limit_method = "ANGLE"
     dg = bpy.context.evaluated_depsgraph_get()

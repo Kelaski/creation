@@ -9,6 +9,9 @@ extends MoveTestBase
 ##   and the muzzle turned in; aimed (as CoD), its stock out of view.
 ## - Bob: a small step bob that grows with speed, is a fifth or less aimed, settles within 0.3 s of
 ##   stopping and does not move the gun's average place.
+## - Run pull: running pulls the gun in towards you (none aimed), gone within 0.3 s of stopping.
+## - Aimed close: the rifle, shotgun and launcher come right up to the eye (rear sight at most 4 cm
+##   away), the sniper stays at 6-9 cm; the bat cannot aim.
 ##   tests/tools/run_headless.sh view_model_clear_check
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
@@ -76,11 +79,19 @@ func _hip_hold(id: String) -> void:
 ## Aimed (as CoD): the sights close to the eye and the stock out of view.
 func _aimed_stock(id: String) -> void:
 	if id == "bat":
+		_w.ads_t = 0.0
+		_w.fire_cd = 0.0
+		_w.reloading = 0.0
+		_check(_w.ads_blocked(), "bat: aiming is blocked")
 		return
 	_pose_state(1.0, -1.0, true, 0.0, 10.0, 0.0)
 	_cam.fov = _vm.target_fov()
 	var rear := _vm.get_node(NodePath("Model_%s/SightRear" % id)) as Node3D
 	var relief: float = -_to_cam(rear.global_position).z
+	if id == "sniper":
+		_check(relief > 0.06 and relief < 0.09, "sniper: aimed, its eyepiece 6-9 cm from the eye (%.1f cm)" % (relief * 100.0))
+	else:
+		_check(relief > 0.02 and relief < 0.041, "%s: aimed, brought right up to the eye (rear sight %.1f cm away)" % [id, relief * 100.0])
 	var model := _vm.get_node(NodePath("Model_" + id)) as Node3D
 	var share: float = _stock_share(id) if model.visible else 0.0
 	_check(share < 0.05, "%s: aimed, the rear sight %.1f cm from the eye and the stock out of view (%.1f%% in view%s)" % [id, relief * 100.0, share * 100.0, "" if model.visible else ", scoped"])
@@ -129,8 +140,15 @@ func _steady(id: String) -> void:
 
 ## Every pose this weapon can take, hip and aimed.
 func _sweep(id: String) -> void:
+	for pull: float in [0.0, 1.0]:
+		_vm._pull_w = pull  # held there: no time passes in these frames
+		_sweep_poses(id, " pulled in" if pull > 0.0 else "")
+	_vm._pull_w = 0.0
+
+
+func _sweep_poses(id: String, tag: String) -> void:
 	for ads: float in [0.0, 0.5, 1.0]:
-		var rel: String = "ads %.1f" % ads
+		var rel: String = "ads %.1f%s" % [ads, tag]
 		for k: int in STEPS + 1:  # between shots: pump, bolt, drum turn, kick
 			var f: float = float(k) / STEPS
 			_pose_state(ads, -1.0, true, 0.0, f * _interval(), 1.0 - f)
@@ -262,13 +280,20 @@ func _bob() -> void:
 	_check(float(run[0]) < 0.012, "and stays small (%.1f mm at run speed)" % (float(run[0]) * 1000.0))
 	_check(float(aimed[0]) <= float(run[0]) * 0.2 + 0.0001, "aimed it is a fifth or less (%.2f mm)" % (float(aimed[0]) * 1000.0))
 	_check((run[1] as Vector3).length() < 0.001, "it leaves the gun's average place alone (mean %.2f mm)" % ((run[1] as Vector3).length() * 1000.0))
+	var pull_run: float = float(run[2])
+	var pull_aimed: float = float(aimed[2])
+	_check(pull_run > 0.02, "running pulls the gun in towards you (%.1f cm at run speed)" % (pull_run * 100.0))
+	_check(pull_aimed < 0.001, "but not when aimed (%.1f mm)" % (pull_aimed * 1000.0))
+	_run_bob(7.4, 0.0)
 	_p.velocity = Vector3.ZERO
 	for n: int in 18:  # 0.3 s
 		_vm._process(1.0 / 60.0)
 	_check(_vm.bob_offset().length() < 0.0005, "stopped: settled within 0.3 s (%.2f mm left)" % (_vm.bob_offset().length() * 1000.0))
+	_check(_vm.pull_offset().length() < 0.0005, "and the pull let go within 0.3 s (%.2f mm left)" % (_vm.pull_offset().length() * 1000.0))
 
 
-## Runs 3 s at `speed` (m/s, on the floor) aimed `ads`: [largest bob offset (m), mean offset].
+## Runs 3 s at `speed` (m/s, on the floor) aimed `ads`: [largest bob offset (m), mean offset,
+## run pull towards the camera at the end (m)].
 func _run_bob(speed: float, ads: float) -> Array:
 	_w.ads_t = ads
 	_p.velocity = Vector3(0.0, 0.0, -speed)
@@ -282,8 +307,9 @@ func _run_bob(speed: float, ads: float) -> Array:
 			biggest = maxf(biggest, o.length())
 			sum += o
 			n += 1
+	var pull: float = _vm.pull_offset().z
 	_w.ads_t = 0.0
-	return [biggest, sum / n]
+	return [biggest, sum / n, pull]
 
 
 var _tri_cache: Dictionary = {}

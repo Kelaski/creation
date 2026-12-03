@@ -38,7 +38,10 @@ const DRUM_TURN_HOME: float = 0.85
 const DRUM_SWING: float = PI / 3.0  ## the drum swings this far out on its hinge to reload (a chamber stays on top)
 const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
 const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
-const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming (close, as CoD)
+const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming, unless ADS_RELIEF says
+## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
+## IRON_RELIEF (its scope takes over) and the bat does not aim.
+const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	"ar": [Vector3.ZERO, Vector3.ZERO],
@@ -263,12 +266,17 @@ static func _load_round(centre: Vector3, t: float) -> Vector3:
 
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
-## axis, the rear sight IRON_RELIEF in front of the eye. A gun without sights keeps `fallback`.
-static func ads_position(model: Node3D, fallback: Vector3) -> Vector3:
+## axis, the rear sight `relief` in front of the eye. A gun without sights keeps `fallback`.
+static func ads_position(model: Node3D, fallback: Vector3, relief: float = IRON_RELIEF) -> Vector3:
 	var rear := model.get_node_or_null(^"SightRear") as Node3D if model != null else null
 	if rear == null:
 		return fallback
-	return Vector3(-rear.position.x, -rear.position.y, -IRON_RELIEF - rear.position.z)
+	return Vector3(-rear.position.x, -rear.position.y, -relief - rear.position.z)
+
+
+## How far from the eye this gun's rear sight sits when aimed (m).
+static func ads_relief(id: String) -> float:
+	return float(ADS_RELIEF.get(id, IRON_RELIEF))
 
 
 static func has_scope(model: Node3D) -> bool:

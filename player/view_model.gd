@@ -71,6 +71,11 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 @export var sway_return: float = 9.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
+## Running pulls the gun in towards you (m back and down at bob_full_speed on the ground, sliding
+## too), easing in and out at run_pull_ease (share per second); none when aimed.
+@export var run_pull: float = 0.035
+@export var run_pull_down: float = 0.008
+@export var run_pull_ease: float = 6.0
 
 var _player: Player
 var _local: bool = false
@@ -87,6 +92,7 @@ var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-roun
 var _hold: float = 0.0  ## round-by-round reloads' held tilt, 0..1
 var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
 var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
+var _sight: Vector3 = Vector3.ZERO  ## the rear sight in the gun's frame (aimed kick pivots on it)
 var _reload_w: float = 0.0  ## 0..1: a reload eases the gun out of the aimed position
 var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
 var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
@@ -94,6 +100,8 @@ var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
 var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
 # Bob and sway (visual state only).
 var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
+var _pull_w: float = 0.0  ## 0..1: how far the run pull has eased in
+var _pull: Vector3 = Vector3.ZERO  ## this frame's run pull offset
 var _bob_phase: float = 0.0
 var _sprint_w: float = 0.0
 var _was_floor: bool = true
@@ -136,6 +144,11 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
+## This frame's run pull (towards the camera while running).
+func pull_offset() -> Vector3:
+	return _pull
+
+
 func _process(delta: float) -> void:
 	if not _local or _weapon == null:
 		return
@@ -152,6 +165,9 @@ func _process(delta: float) -> void:
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
 	pos.z += minf(_kick * kick * kick_back, kick_back_max) * lerpf(1.0, 0.5, ads)
 	var rot: Vector3 = _hip_rot * (1.0 - ads) + Vector3(_kick * kick * kick_pitch * lerpf(1.0, 0.4, ads), 0.0, 0.0)
+	# Aimed, the kick turns the gun about its rear sight, so the muzzle climbs while the sight stays on
+	# the eye line (turning about the grip, behind the eye, would swing the sight into the eye).
+	pos += (_sight - Basis.from_euler(rot) * _sight) * ads
 	if _built == "bat":
 		var s: float = _weapon.swing_t
 		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
@@ -160,7 +176,7 @@ func _process(delta: float) -> void:
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
-	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
+	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob + _pull
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
 	if _model != null:
 		_model.visible = not _scoped
@@ -175,6 +191,10 @@ func _bob_and_sway(delta: float, ads: float) -> Vector3:
 	var on_floor: bool = m.on_floor_now()
 	var want: float = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0) if on_floor and not m.sliding else 0.0
 	_bob_w = move_toward(_bob_w, want, bob_ease * delta)
+	var pull_want: float = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0) if on_floor else 0.0
+	_pull_w = move_toward(_pull_w, pull_want, run_pull_ease * delta)
+	var eased: float = _pull_w * _pull_w * (3.0 - 2.0 * _pull_w)
+	_pull = Vector3(0.0, -run_pull_down, run_pull) * eased * (1.0 - ads)
 	_sprint_w = move_toward(_sprint_w, 1.0 if m.sprinting and on_floor and not m.sliding else 0.0, bob_ease * delta)
 	_bob_phase = fmod(_bob_phase + TAU * (bob_rate + bob_rate_per_speed * speed) * delta * 0.5, TAU)
 	# Landing dips the gun by the fall speed; leaving the ground with an upward speed lifts it.
@@ -260,7 +280,9 @@ func _rebuild() -> void:
 	_model = WeaponModel.build(_built)
 	add_child(_model)
 	_set_layer(_model)
-	_ads_target = WeaponModel.ads_position(_model, ads_position)
+	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built))
+	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
+	_sight = rear.position if rear != null else Vector3.ZERO
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)
