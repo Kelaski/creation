@@ -4,6 +4,8 @@
 #   tests/tools/run_net_check.sh lag    # through lag_proxy.py: 150 ms round trip, 5% loss each way
 #   tests/tools/run_net_check.sh combat      # the player shoots the host's strafing player, direct
 #   tests/tools/run_net_check.sh combat-lag  # the same through lag_proxy.py
+#   tests/tools/run_net_check.sh combat-dual # combat, the host listening on two ports at once (DualPeer, the server-process
+#                                            # prototype); the joiner comes through the second
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
@@ -131,6 +133,10 @@ COMPARE=""
 JOIN_AFTER=2
 case "$MODE" in
 	combat) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13" ;;
+	combat-dual) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13"
+		# server-process prototype: the host listens on two ports at once (DualPeer); the joiner
+		# comes through the second, which stands in for Steam
+		JOIN_PORT=27207; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
 	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;

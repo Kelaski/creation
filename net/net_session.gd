@@ -119,15 +119,21 @@ func _on_client_synced(id: int) -> void:
 func start_from_args() -> String:
 	var port: int = DEFAULT_PORT
 	var address: String = ""
+	var dual_port: int = 0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--port="):
 			port = arg.substr(7).to_int()
 		elif arg.begins_with("--join="):
 			address = arg.substr(7)
+		elif arg.begins_with("--dual-port="):
+			dual_port = arg.substr(12).to_int()
 	if address != "":
 		join(address, port)
 		return "join"
-	host(port)
+	if dual_port > 0:
+		host_dual(port, dual_port)
+	else:
+		host(port)
 	return "host"
 
 
@@ -139,6 +145,24 @@ func host(port: int) -> Error:
 		failed.emit("Couldn't host on port %d (%s)" % [port, error_string(err)])
 		return err
 	_start_host(peer)
+	return OK
+
+
+## Prototype of a server process's connection (docs/decisions/2026-12-02-local-server.md): one
+## DualPeer listening on two ENet ports, the second standing in for Steam. Joiners may come
+## through either. Run with --dual-port=<n> (net_check's "combat-dual" mode).
+func host_dual(port: int, dual_port: int) -> Error:
+	leave()
+	var a := ENetMultiplayerPeer.new()
+	var b := ENetMultiplayerPeer.new()
+	for pair: Array in [[a, port], [b, dual_port]]:
+		var err: Error = (pair[0] as ENetMultiplayerPeer).create_server(pair[1] as int, MAX_CLIENTS)
+		if err != OK:
+			a.close()
+			b.close()
+			failed.emit("Couldn't host on port %d (%s)" % [pair[1], error_string(err)])
+			return err
+	_start_host(DualPeer.new(a, b))
 	return OK
 
 
@@ -483,6 +507,9 @@ func _connect_once(sig: Signal, callable: Callable) -> void:
 ## have no such throttle.
 func _tune(id: int) -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var dual := multiplayer.multiplayer_peer as DualPeer
+	if dual != null:
+		enet = dual.owner_of(id) as ENetMultiplayerPeer
 	if enet == null:
 		return
 	var p: ENetPacketPeer = enet.get_peer(id)
