@@ -76,8 +76,8 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 ## canted), fully at bob_full_speed. It eases in at chest_ease and drops straight back to the hip
 ## (chest_drop per second) when you fire, aim or reload, staying down chest_fire_hold seconds after a
 ## shot so a burst never bobs between chest and hip. Not the bat (it stays raised).
-@export var chest_position: Vector3 = Vector3(-0.03, 0.025, 0.03)
-@export var chest_rotation: Vector3 = Vector3(-15.0, 58.0, 30.0)
+@export var chest_position: Vector3 = Vector3(-0.03, 0.0, 0.03)
+@export var chest_rotation: Vector3 = Vector3(-15.0, 58.0, 10.0)
 @export var chest_ease: float = 4.0
 @export var chest_drop: float = 14.0
 @export var chest_fire_hold: float = 0.45
