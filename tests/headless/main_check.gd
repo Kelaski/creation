@@ -213,9 +213,11 @@ func _run() -> void:
 	_check(_match() != null and _has_player(), "Start loads Match with a spawned player")
 	_check(_main.current_screen() == null, "no screen over the running match")
 
-	Lobby.end_match("X wins")
+	Lobby.end_match("X wins", [{"id": 1, "name": "Player 1", "team": 1, "kills": 2, "deaths": 0, "ping": 0}])
 	await get_tree().process_frame
 	_check(_main.current_screen() is EndScreen and (_main.current_screen() as EndScreen).text().contains("X wins"), "end_match shows the end screen with the winner")
+	var es := _main.current_screen() as EndScreen
+	_check(es != null and es.board().shown_ids() == [1], "the end screen shows the final scoreboard (%s)" % [es.board().shown_ids() if es else []])
 	await _until(func() -> bool: return _match() == null and _main.current_screen() is LobbyRoom)
 	_check(_match() == null and _main.current_screen() is LobbyRoom, "after end_seconds: Match gone, lobby room shown")
 

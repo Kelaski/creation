@@ -148,13 +148,19 @@ func _run() -> void:
 	_check(h.get("phase") == 2, "start_match mid-match does nothing")
 
 	# End and back
-	h.end_match("X wins")
+	var final_rows: Array[Dictionary] = [
+		{"id": jid, "name": "Bob", "team": jid, "kills": 3, "deaths": 1, "ping": 40},
+		{"id": 1, "name": "Hosty", "team": 1, "kills": 1, "deaths": 3, "ping": 0},
+	]
+	h.end_match("X wins", final_rows, [2, 1])
 	await _until(func() -> bool: return not h_over.is_empty() and not j_over.is_empty())
+	_check(j.get("result_rows") == final_rows and j.get("result_team_scores") == [2, 1], "end_match: the final rows and team scores reach the joiner (%s)" % [j.get("result_rows")])
 	_check(h_over == ["X wins"] and j_over == ["X wins"], "end_match: both get match_over(\"X wins\")")
 	_check(h.get("phase") == 3, "end_match: ENDING")
 	_check(h.get("result") == "X wins" and j.get("result") == "X wins", "end_match: the result is in the snapshot on both")
 	await _until(func() -> bool: return j_back[0] == 2 and h_back[0] == 1)
 	await _until(func() -> bool: return j.get("phase") == 0)
+	_check((j.get("result_rows") as Array).is_empty() and (h.get("result_rows") as Array).is_empty(), "back in the lobby: the final rows are cleared")
 	_check(h_back[0] == 1 and j_back[0] == 2, "back_to_lobby on both (the joiner's second: its first came with its join)")
 	_check(h.get("result") == "" and j.get("result") == "", "the result is cleared back in the lobby")
 	_check(h.get("phase") == 0 and j.get("phase") == 0, "back to LOBBY on both")
@@ -271,6 +277,16 @@ func _run() -> void:
 	# A steam_id in a snapshot is untrusted too: anything but a positive int becomes 0
 	j._apply_snapshot({"phase": 0, "settings": j.settings.duplicate(), "roster": {7: {"name": "a", "steam_id": "x"}, 8: {"name": "b", "steam_id": -5}, 9: {"name": "c"}}, "result": ""})
 	_check(j.roster[7]["steam_id"] == 0 and j.roster[8]["steam_id"] == 0 and j.roster[9]["steam_id"] == 0, "snapshot: a bad or missing steam_id becomes 0")
+
+	# The final rows are untrusted too: names sanitized, numbers non-negative ints, at most 16 rows
+	var bad_rows: Array = [{"id": "x", "name": hostile, "team": 1.5, "kills": -3, "deaths": "9", "ping": 12}, "junk"]
+	for i: int in 30:
+		bad_rows.append({"id": i, "name": "p", "team": 0, "kills": 0, "deaths": 0, "ping": 0})
+	j._apply_snapshot({"phase": 3, "settings": j.settings.duplicate(), "roster": {}, "result": "", "rows": bad_rows, "team_scores": ["a", -1, 4, 5]})
+	var got_rows: Array = j.get("result_rows")
+	var r0: Dictionary = got_rows[0] if not got_rows.is_empty() else {}
+	_check(got_rows.size() == 16 and r0.get("id") == 0 and str(r0.get("name")).length() <= 24 and r0.get("kills") == 0 and r0.get("deaths") == 0 and r0.get("team") == 0, "snapshot: hostile rows are sanitized and capped at 16 (%d: %s)" % [got_rows.size(), r0])
+	_check(j.get("result_team_scores") == [0, 0], "snapshot: team scores are two non-negative ints (%s)" % [j.get("result_team_scores")])
 
 	# The match result is the host's untrusted text too: sanitized and capped at 64 on a client
 	var bad_result: String = "Red\u0001\u202E\u200B\nwins " + "w".repeat(500)

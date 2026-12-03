@@ -180,6 +180,8 @@ func _free_for_all() -> void:
 	map.scores().note_kill(2, 1)  # Bob kills the host (Combat's kill feed does this): the kill target is 1
 	await _frames(2)
 	_check(_over == ["Bob wins"] and _lobby.get("phase") == 3, "one kill ends the match: Lobby.end_match(\"Bob wins\") (%s, phase %d)" % [_over, _lobby.get("phase")])
+	var final_rows: Array = _lobby.get("result_rows")
+	_check(final_rows.size() >= 2 and final_rows[0]["id"] == 2 and final_rows[0]["name"] == "Bob" and final_rows[0]["kills"] == 1, "the end carries the final scoreboard, the winner first (%s)" % [final_rows])
 	# Once it is over nobody sends the match's state any more, so none is still on the way to a
 	# peer (nor their acks back) when every game frees its Match after the end screen.
 	var hidden: bool = true

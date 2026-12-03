@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _rebind_after_free()
 	await _tag_hud()
 	await _ffa_bar()
+	await _scoreboard()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -217,6 +218,51 @@ func _ffa_bar() -> void:
 	_hud.bind(_p)
 	_check(not bar.visible, "no match: hidden again")
 	m.queue_free()
+	sc.queue_free()
+	await get_tree().process_frame
+
+
+# ---- Scoreboard (hold Tab)
+
+func _scoreboard() -> void:
+	var board: Scoreboard = _hud.scoreboard
+	_check(board != null and not board.visible, "the Scoreboard is there, hidden")
+	if board == null:
+		return
+	PlayerInput.ensure_interact_action()
+	_check(InputMap.has_action(PlayerInput.SCOREBOARD_ACTION) and InputMap.action_get_events(PlayerInput.SCOREBOARD_ACTION).any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).keycode == KEY_TAB), "the scoreboard action is on Tab")
+	var sc := MatchScores.new()
+	add_child(sc)
+	_hud.scores = sc
+	_hud.ffa_match = null
+	_hud.tag_match = null
+	_hud.bind(_p)
+	var me: int = _combat.id_of(_p)
+	for id: int in [me, 7, 8]:
+		sc.add_player(id)
+	sc.note_kill(7, 8)
+	sc.note_kill(7, 8)
+	sc.note_kill(me, 8)
+	sc.note_kill(8, me)
+	sc.set_ping(7, 55)
+	Input.action_press(PlayerInput.SCOREBOARD_ACTION)
+	await get_tree().process_frame
+	_check(board.visible, "holding Tab shows the scoreboard")
+	_check(board.shown_ids() == [7, me, 8], "free-for-all: most kills first, then fewer deaths (%s)" % [board.shown_ids()])
+	_check(board.headers().is_empty(), "free-for-all: no team headers")
+	_check(board.highlighted() == me, "your own row is highlighted")
+	_check(board.cells(7) == ["Player 7", "2", "0", "55"], "a row: name, kills, deaths, ping (%s)" % [board.cells(7)])
+	Input.action_release(PlayerInput.SCOREBOARD_ACTION)
+	await get_tree().process_frame
+	_check(not board.visible, "letting go of Tab hides it")
+	board.show_rows([
+		{"id": 4, "name": "A", "team": 1, "kills": 1, "deaths": 0, "ping": 0},
+		{"id": 5, "name": "B", "team": 0, "kills": 3, "deaths": 0, "ping": 0},
+		{"id": 6, "name": "C", "team": 1, "kills": 2, "deaths": 0, "ping": 0},
+	], [2, 1], 6)
+	_check(board.headers() == ["Red 2", "Blue 1"], "tag: a header per team with its round score (%s)" % [board.headers()])
+	_check(board.shown_ids() == [5, 6, 4], "tag: rows under their team, by kills within it (%s)" % [board.shown_ids()])
+	_hud.scores = null
 	sc.queue_free()
 	await get_tree().process_frame
 

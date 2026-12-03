@@ -284,7 +284,7 @@ func show_end_screen(text: String) -> void:
 		return
 	if not _screen is EndScreen:
 		_set_screen(END_SCENE.instantiate() as Control)
-	(_screen as EndScreen).show_result(text, Lobby.end_seconds)
+	(_screen as EndScreen).show_result(text, Lobby.end_seconds, Lobby.result_rows, Lobby.result_team_scores)
 
 
 ## Hosts a lobby over ENet (the flags, the net check). The lobby opens on NetSession.hosted.

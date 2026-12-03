@@ -287,8 +287,12 @@ func _on_match_over(winner: int) -> void:
 	var text: String = "%s team wins" % TagMatch.team_name(winner) if _rules is TagRules else "%s wins" % display_name(winner)
 	if winner == 0 and not _rules is TagRules:
 		text = "Nobody wins"  # everyone left before the clock ran out
+	var rows: Array[Dictionary] = _scores.rows(_rules.team_of, display_name)
+	var team_scores: Array[int] = []
+	if _rules is TagRules:
+		team_scores.assign(_tag_match.state.scores)
 	if lobby != null:
-		lobby.call("end_match", text)
+		lobby.call("end_match", text, rows, team_scores)
 
 
 # ---- Host, flag path

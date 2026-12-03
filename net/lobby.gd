@@ -32,6 +32,7 @@ const DEFAULT_LOADOUT: String = "ar"
 const HOST_ID: int = 1
 const DEFAULT_NAME: String = "Player"  ## NetSession's default player_name
 const MAX_RESULT: int = 64  ## a match result from the host is shown sanitized, at most this long
+const MAX_ROWS: int = 16  ## final scoreboard rows kept from the host
 ## The time-of-day choice that rolls a preset per round (the default); else a TimeOfDay.NAMES name.
 const TOD_RANDOM: String = "random"
 const DEFAULT_SETTINGS: Dictionary = {
@@ -60,6 +61,10 @@ var roster: Dictionary[int, Dictionary] = {}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 ## The finished match's result text while ENDING (in the snapshot, so a late spectator sees it).
 var result: String = ""
+## The finished match's final scoreboard while ENDING ({id, name, team, kills, deaths, ping} per
+## player, MatchScores.rows order), and tag's two team round scores ([] in free-for-all).
+var result_rows: Array[Dictionary] = []
+var result_team_scores: Array[int] = []
 ## The peer with the host's controls: the host itself (HOST_ID), or on a server with no player the
 ## owner's game (0 until it arrives). In every snapshot.
 var owner_id: int = HOST_ID
@@ -217,12 +222,15 @@ func start_match() -> void:
 	_check_all_ready()
 
 
-## Host: the map reports the result; the lobby returns after end_seconds.
-func end_match(text: String) -> void:
+## Host: the map reports the result and the final scoreboard (tag: and its team round scores); the
+## lobby returns after end_seconds.
+func end_match(text: String, rows: Array = [], team_scores: Array = []) -> void:
 	if not is_host() or phase != Phase.IN_MATCH:
 		return
 	phase = Phase.ENDING
 	result = text
+	result_rows = clean_rows(rows)
+	result_team_scores = clean_team_scores(team_scores)
 	_timer_gen += 1
 	_broadcast()
 	_ev_match_over.rpc(text)
@@ -330,6 +338,10 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
+	var rows: Variant = snapshot.get("rows", [])
+	result_rows = clean_rows(rows if rows is Array else [])
+	var ts: Variant = snapshot.get("team_scores", [])
+	result_team_scores = clean_team_scores(ts if ts is Array else [])
 	var owner: Variant = snapshot.get("owner", HOST_ID)
 	owner_id = owner if owner is int else HOST_ID
 	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)
@@ -377,12 +389,43 @@ func _steam_id_from_peer(id: int) -> int:
 	return int(peer.call("get_steam_id_for_peer_id", id))
 
 
+## Final scoreboard rows as the host sent them, made safe to show: dictionaries only, names
+## sanitized, numbers non-negative ints, at most MAX_ROWS.
+static func clean_rows(rows: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r: Variant in rows:
+		if out.size() >= MAX_ROWS:
+			break
+		if not r is Dictionary:
+			continue
+		var d: Dictionary = r
+		var row: Dictionary = {"name": SteamLobbies.sanitize(str(d.get("name", "")), SteamLobbies.MAX_NAME)}
+		for k: String in ["id", "team", "kills", "deaths", "ping"]:
+			var v: Variant = d.get(k, 0)
+			row[k] = v if v is int and v >= 0 else 0
+		out.append({"id": row["id"], "name": row["name"], "team": row["team"], "kills": row["kills"],
+				"deaths": row["deaths"], "ping": row["ping"]})
+	return out
+
+
+## Tag's team round scores: two non-negative ints, or [] (free-for-all).
+static func clean_team_scores(scores: Array) -> Array[int]:
+	if scores.is_empty():
+		return []
+	var out: Array[int] = []
+	for i: int in 2:
+		var v: Variant = scores[i] if i < scores.size() else 0
+		out.append(v if v is int and v >= 0 else 0)
+	return out
+
+
 func _provide_phase() -> Array:
 	return [phase as int, settings]
 
 
 func _snapshot() -> Dictionary:
 	return {"phase": phase as int, "settings": settings, "roster": roster, "result": result,
+			"rows": result_rows, "team_scores": result_team_scores,
 			"owner": owner_id}
 
 
@@ -412,6 +455,8 @@ func reset() -> void:
 	_timer_gen += 1
 	phase = Phase.LOBBY
 	result = ""
+	result_rows = []
+	result_team_scores = []
 	roster.clear()
 	settings = DEFAULT_SETTINGS.duplicate()
 	owner_id = HOST_ID
@@ -462,6 +507,8 @@ func _on_end_timeout(gen: int) -> void:
 		return
 	phase = Phase.LOBBY
 	result = ""
+	result_rows = []
+	result_team_scores = []
 	for id: int in roster:
 		roster[id]["in_match"] = false
 		roster[id]["ready"] = false

@@ -35,6 +35,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var damage_indicator: DamageIndicator = %DamageIndicator
 @onready var tag_hud: TagHud = %TagHud
 @onready var ffa_bar: FfaBar = %FfaBar
+@onready var scoreboard: Scoreboard = %Scoreboard
 
 
 func bind(player: Player) -> void:
@@ -47,6 +48,8 @@ func bind(player: Player) -> void:
 	if ffa_bar.avatars == null:
 		ffa_bar.avatars = Avatars.for_steam(NetSession.get("steam") as SteamLobbies)
 	ffa_bar.bind(ffa_match, scores, combat, combat.id_of(player) if combat != null else multiplayer.get_unique_id())
+	if scores != null and not scores.changed.is_connected(_on_scores_changed):
+		scores.changed.connect(_on_scores_changed)
 	if combat != null:
 		_connect(combat.hit_confirmed, _on_hit_confirmed)
 		_connect(combat.kill_feed, _on_kill_feed)
@@ -79,7 +82,29 @@ func _on_damaged_me(_amount: float, from_pos: Vector3) -> void:
 	damage_indicator.hit_from(from_pos)
 
 
+## Fills the scoreboard from the scores: your row highlighted, tag's teams with their round scores.
+func refresh_scoreboard() -> void:
+	if scores == null:
+		return
+	var team_of: Callable = combat.rules.team_of if combat != null else func(id: int) -> int: return id
+	var rows: Array[Dictionary] = scores.rows(team_of, func(id: int) -> String: return PlayerNames.display_name(id))
+	var team_scores: Array[int] = []
+	if tag_match != null and tag_match.state != null and tag_match.state.phase != TagRound.Phase.IDLE:
+		team_scores.assign(tag_match.state.scores)
+	var me: int = combat.id_of(_player) if combat != null and _player != null and is_instance_valid(_player) else multiplayer.get_unique_id()
+	scoreboard.show_rows(rows, team_scores, me)
+
+
+func _on_scores_changed() -> void:
+	if scoreboard.visible:
+		refresh_scoreboard()
+
+
 func _process(_delta: float) -> void:
+	var held: bool = scores != null and InputMap.has_action(PlayerInput.SCOREBOARD_ACTION) 			and Input.is_action_pressed(PlayerInput.SCOREBOARD_ACTION) and not PlayerInput.menu_open
+	if held and not scoreboard.visible:
+		refresh_scoreboard()
+	scoreboard.visible = held
 	if _player == null or not is_instance_valid(_player):
 		scope.visible = false
 		return
