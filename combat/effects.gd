@@ -75,7 +75,7 @@ func _is_local(p: Player) -> bool:
 
 ## The barrel tip to draw from: your view model for your own player, the held gun for others.
 func _muzzle_of(p: Player) -> Node3D:
-	return p.view_model.muzzle() if _is_local(p) else p.world_model.muzzle()
+	return p.shot_muzzle()
 
 
 func _muzzle_pos(p: Player) -> Vector3:

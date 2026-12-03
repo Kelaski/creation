@@ -101,6 +101,12 @@ var view_place: Vector4:
 		transform = place_transform(v)
 
 
+## The barrel tip this player's shots are drawn from: your view model's on your own game (what you
+## see), the held gun's on everyone else's. Purely visual: shots themselves start at the eye.
+func shot_muzzle() -> Node3D:
+	return view_model.muzzle() if input.is_multiplayer_authority() else world_model.muzzle()
+
+
 ## The transform a view_place stands for.
 static func place_transform(place: Vector4) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, place.w), Vector3(place.x, place.y, place.z))

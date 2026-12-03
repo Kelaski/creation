@@ -40,6 +40,7 @@ func _ready() -> void:
 	await _protected_not_pushed()
 	await _grenade_jump()
 	await _arc_same_everywhere()
+	await _drawn_from_muzzle()
 	await _push_survives_replay_once()
 	await _self_kills_give_nothing()
 	await _thrown_gun()
@@ -280,6 +281,24 @@ func _arc_same_everywhere() -> void:
 	_combat._ev_grenade_burst(900, live)
 	_combat._ev_grenade_burst(901, live)
 	_check(not _proj.has_grenade(900) and not _proj.has_grenade(901), "a burst removes the grenade")
+
+
+## A grenade's model leaves the shooter's barrel (your view model's muzzle for you), then eases onto
+## its true path, which starts on the aim line ahead of the eye and stays the same on every game.
+func _drawn_from_muzzle() -> void:
+	await _put(_p, SHOOTER_POS)
+	var start: Vector3 = _p.motor.eye_position() + Vector3(0, 0, -1.2)
+	_proj.spawn_grenade(910, _id(_p), start, Vector3(0, 2, -20))
+	var muzzle: Node3D = _p.shot_muzzle() if _p.has_method("shot_muzzle") else null
+	var g: Grenade = _proj.get_node_or_null(^"Grenade910") as Grenade
+	var drawn: Vector3 = g.model_position() if g != null and g.has_method("model_position") else Vector3.INF
+	_check(muzzle != null and muzzle == _p.view_model.muzzle(), "your own shots come from your view model's muzzle")
+	_check(muzzle != null and drawn.distance_to(muzzle.global_position) < 0.01, "the grenade is drawn leaving the muzzle (%s vs %s)" % [drawn, muzzle.global_position if muzzle != null else Vector3.ZERO])
+	_check(g != null and g.pos.distance_to(start) < 0.5, "its true path still starts on the aim line (%s)" % [g.pos if g != null else Vector3.ZERO])
+	if g != null and g.has_method("model_position"):
+		g._process(Grenade.FROM_MUZZLE_TIME + 0.01)
+		_check(g.model_position().distance_to(g.global_position) < 0.001, "then it is drawn on its true path (%s vs %s)" % [g.model_position(), g.global_position])
+	_combat._ev_grenade_burst(910, _proj.grenade_pos(910))
 
 
 func _push_survives_replay_once() -> void:

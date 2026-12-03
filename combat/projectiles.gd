@@ -39,6 +39,10 @@ func spawn_grenade(id: int, shooter: int, start: Vector3, vel: Vector3, spawn_ti
 	_grenades[id] = g
 	add_child(g)
 	_step_grenade(g, int(now_tick.call()))
+	var p: Player = combat.player_of(shooter) if combat != null else null
+	var muzzle: Node3D = p.shot_muzzle() if p != null else null
+	if muzzle != null and _grenades.has(id):
+		g.draw_from(muzzle.global_position)
 
 
 ## A thrown gun (after a bat kill) from `start` with speed `vel`.
