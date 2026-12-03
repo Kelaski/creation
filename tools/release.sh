@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds and publishes a release: a Windows and a Linux build of one commit, attached to a GitHub
-# Release under a date tag (v2026.12.03, then v2026.12.03.2 for a second one that day).
+# Release under a numbered date tag: v2026.12.03.1, then v2026.12.03.2, .3 ... the same day.
+# Each archive also carries version.txt (tag and commit) so a downloaded build says which it is.
 #
 #   tools/release.sh notes [ref]          commits since the last release (to write patch notes from)
 #   tools/release.sh build [ref]          export + package + check both builds, publish nothing
@@ -31,8 +32,7 @@ next_tag() {
 	local base n
 	base="v$(date +%Y.%m.%d)"
 	git fetch -q --tags origin || true
-	if ! git rev-parse -q --verify "refs/tags/$base" >/dev/null; then echo "$base"; return; fi
-	n=2
+	n=1
 	while git rev-parse -q --verify "refs/tags/$base.$n" >/dev/null; do n=$((n + 1)); done
 	echo "$base.$n"
 }
@@ -91,6 +91,9 @@ cmd_build() {
 	# Steam reads the app id from steam_appid.txt next to the binary when the game isn't started
 	# from the Steam client (Valve's shared test app 480 until the game has its own).
 	for p in windows linux; do cp "$WT/steam_appid.txt" "$stage/$p/" 2>/dev/null || echo 480 >"$stage/$p/steam_appid.txt"; done
+	for p in windows linux; do printf '%s
+%s
+' "$tag" "$sha" >"$stage/$p/version.txt"; done
 	cp "$stage"/*.log "$out/"
 
 	[ -n "$PY" ] || die "no Python found"
@@ -122,7 +125,7 @@ cmd_publish() {
 	cmd_build "$sha" "$tag"
 	out=$REPO/build/releases/$tag
 	echo "== publishing $tag"
-	gh release create "$tag" --target "$sha" --title "$tag" --notes-file "$notes" \
+	gh release create "$tag" --target "$sha" --title "$tag ($(date '+%b %-d, %H:%M'))" --notes-file "$notes" \
 		"$out/creation-$tag-windows.zip" "$out/creation-$tag-linux.tar.gz"
 	git fetch -q --tags origin
 }

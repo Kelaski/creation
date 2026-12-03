@@ -18,12 +18,14 @@ NEEDED = {
         "libgodotsteam.windows.template_release.x86_64.dll": b"MZ",
         "steam_api64.dll": b"MZ",
         "steam_appid.txt": None,
+        "version.txt": None,
     },
     "linux": {
         "creation.x86_64": b"\x7fELF",
         "libgodotsteam.linux.template_release.x86_64.so": b"\x7fELF",
         "libsteam_api.so": b"\x7fELF",
         "steam_appid.txt": None,
+        "version.txt": None,
     },
 }
 GAME = {"windows": "creation.exe", "linux": "creation.x86_64"}
