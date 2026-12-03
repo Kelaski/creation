@@ -11,10 +11,15 @@
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
 #   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
-# GODOT can point at the Godot executable; exits 0 on a pass.
+# Exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
-GODOT="${GODOT:-$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe}"
+# GODOT can point at the Godot 4.7.2 executable. Unset: the Windows build this project is made with,
+# or else `godot` on the PATH (Linux, macOS).
+WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe
+[ -x "$WIN_GODOT" ] && GODOT="${GODOT:-$WIN_GODOT}" || GODOT="${GODOT:-$(command -v godot4 || command -v godot)}"
+# Python 3: `python` (Windows), or `python3` where only that exists (most Linux distributions).
+PYTHON="${PYTHON:-$(command -v python || command -v python3)}"
 MODE="${1:-lan}"
 OUT=".superpowers/net_check"
 mkdir -p "$OUT"
@@ -99,7 +104,7 @@ if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27206
 	MAX_CORR=0.25
 	MAX_RATE=1.0
-	python -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &
+	"$PYTHON" -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &
 	PROXY=$!
 fi
 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --host --port=$HOST_PORT --log="$OUT/host-$MODE.log" $ARGS $HOST_ARGS > "$OUT/host-$MODE.out" 2>&1 &
@@ -108,4 +113,4 @@ sleep $JOIN_AFTER
 timeout 60 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=$JOIN_PORT --log="$OUT/client-$MODE.log" $ARGS > "$OUT/client-$MODE.out" 2>&1
 wait $HOST
 [ $LAGGED = 1 ] && kill $PROXY 2>/dev/null
-python -I tests/tools/compare_net.py "$OUT/host-$MODE.log" "$OUT/client-$MODE.log" --max-corr $MAX_CORR --max-rate $MAX_RATE $COMPARE
+"$PYTHON" -I tests/tools/compare_net.py "$OUT/host-$MODE.log" "$OUT/client-$MODE.log" --max-corr $MAX_CORR --max-rate $MAX_RATE $COMPARE
