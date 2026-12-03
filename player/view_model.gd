@@ -161,6 +161,8 @@ func chest_weight() -> float:
 func _process(delta: float) -> void:
 	if not _local or _weapon == null:
 		return
+	if GameSettings.weapon_fov != _view_fov:
+		set_view_fov(GameSettings.weapon_fov)
 	visible = _player.life.alive
 	if _weapon.weapon_id != _built:
 		_rebuild()
@@ -329,6 +331,26 @@ func _set_layer(n: Node) -> void:
 
 
 static var _materials: Dictionary = {}
+static var _view_fov: float = 100.0  ## the gun's vertical FOV every view material draws with
+
+
+## Draws every view-model surface (and your muzzle flash) at `degrees` vertical FOV.
+static func set_view_fov(degrees: float) -> void:
+	_view_fov = degrees
+	for m: ShaderMaterial in _materials.values():
+		m.set_shader_parameter(&"view_fov", degrees)
+
+
+## Where a point of your gun shows on screen, as a world point the camera draws in the same place:
+## the gun is drawn at the weapon FOV, the world at the camera's, so an off-centre point shows
+## further out (or in) than the gun's own transform says. Tracers and grenades start here.
+func apparent(world_point: Vector3) -> Vector3:
+	if _camera == null:
+		return world_point
+	var cam: Transform3D = _camera.global_transform
+	var p: Vector3 = cam.affine_inverse() * world_point
+	var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(_view_fov) * 0.5)
+	return cam * Vector3(p.x * k, p.y * k, p.z)
 
 
 ## The view-model shader material with `from`'s colour, roughness, metal and glow (one per source).
@@ -337,6 +359,7 @@ static func view_material(from: Material) -> ShaderMaterial:
 		return _materials[from] as ShaderMaterial
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
+	m.set_shader_parameter(&"view_fov", _view_fov)
 	var base := from as BaseMaterial3D
 	if base != null:
 		m.set_shader_parameter(&"albedo", base.albedo_color)

@@ -48,6 +48,7 @@ func _build() -> void:
 	_check(c, &"mouse_strafe", "Mouse-only air strafe")
 	var v: VBoxContainer = _tab("Video")
 	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
+	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
 	_check(v, &"fullscreen", "Fullscreen")
 	_check(v, &"vsync", "Vsync")
 	_slider(v, &"max_fps", "Frame-rate cap (0: none)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")

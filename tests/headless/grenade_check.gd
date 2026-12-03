@@ -290,10 +290,11 @@ func _drawn_from_muzzle() -> void:
 	var start: Vector3 = _p.motor.eye_position() + Vector3(0, 0, -1.2)
 	_proj.spawn_grenade(910, _id(_p), start, Vector3(0, 2, -20))
 	var muzzle: Node3D = _p.shot_muzzle() if _p.has_method("shot_muzzle") else null
+	var from: Vector3 = _p.shot_from() if _p.has_method("shot_from") else Vector3.INF
 	var g: Grenade = _proj.get_node_or_null(^"Grenade910") as Grenade
 	var drawn: Vector3 = g.model_position() if g != null and g.has_method("model_position") else Vector3.INF
 	_check(muzzle != null and muzzle == _p.view_model.muzzle(), "your own shots come from your view model's muzzle")
-	_check(muzzle != null and drawn.distance_to(muzzle.global_position) < 0.01, "the grenade is drawn leaving the muzzle (%s vs %s)" % [drawn, muzzle.global_position if muzzle != null else Vector3.ZERO])
+	_check(drawn.distance_to(from) < 0.01, "the grenade is drawn leaving the barrel where you see it (%s vs %s)" % [drawn, from])
 	_check(g != null and g.pos.distance_to(start) < 0.5, "its true path still starts on the aim line (%s)" % [g.pos if g != null else Vector3.ZERO])
 	if g != null and g.has_method("model_position"):
 		g._process(Grenade.FROM_MUZZLE_TIME + 0.01)

@@ -38,6 +38,7 @@ func _ready() -> void:
 func test_defaults_without_load() -> void:
 	_check(not GameSettings.loaded, "nothing loads the settings file unless the game does")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
+	_check(is_equal_approx(GameSettings.weapon_fov, 100.0) and GameSettings.WEAPON_FOV_MIN == 60.0 and GameSettings.WEAPON_FOV_MAX == 110.0, "weapon FOV: 60-110, default 100")
 	_check(is_equal_approx(GameSettings.fov, 100.0) and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 100, vsync, no cap, full scale, medium shadows")
 	var p := PlayerInput.new()
 	add_child(p)
@@ -59,6 +60,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.max_fps = 144
 	GameSettings.render_scale = 0.75
 	GameSettings.shadows = 2
+	GameSettings.weapon_fov = 75.0
 	GameSettings.volume_master = 0.8
 	GameSettings.volume_sfx = 0.5
 	GameSettings.volume_music = 0.3
@@ -71,11 +73,14 @@ func test_save_and_load_round_trip() -> void:
 			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
+	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
 	GameSettings.max_fps = 999
 	GameSettings.render_scale = 5.0
 	GameSettings.shadows = 7
 	GameSettings.fov = 10.0
+	GameSettings.weapon_fov = 500.0
 	GameSettings.clamp_values()
+	_check(is_equal_approx(GameSettings.weapon_fov, GameSettings.WEAPON_FOV_MAX), "an out-of-range weapon FOV is clamped")
 	_check(GameSettings.max_fps == GameSettings.FPS_MAX and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 2 and is_equal_approx(GameSettings.fov, GameSettings.FOV_MIN), "out-of-range values from a hand-edited file are clamped")
 	GameSettings.max_fps = 12
 	GameSettings.clamp_values()
@@ -219,7 +224,7 @@ func test_settings_screen() -> void:
 	sens_box.apply()
 	_check(is_equal_approx(GameSettings.sensitivity, GameSettings.SENS_MAX) and is_equal_approx(sens.value, GameSettings.SENS_MAX), "typing past the range is clamped to its end (%.3f)" % GameSettings.sensitivity)
 	var every_slider: bool = true
-	for setting: StringName in [&"sensitivity", &"ads_sensitivity", &"fov", &"max_fps", &"render_scale", &"volume_master", &"volume_sfx", &"volume_music"]:
+	for setting: StringName in [&"sensitivity", &"ads_sensitivity", &"fov", &"weapon_fov", &"max_fps", &"render_scale", &"volume_master", &"volume_sfx", &"volume_music"]:
 		every_slider = every_slider and s.control(setting) is HSlider and s.number_box(setting) != null
 	_check(every_slider, "every slider setting, the frame-rate cap included, has a number box")
 	var vol_box: SpinBox = s.number_box(&"volume_sfx")

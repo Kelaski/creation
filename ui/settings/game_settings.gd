@@ -27,6 +27,9 @@ const ADS_MIN: float = 0.1
 const ADS_MAX: float = 2.0
 const FOV_MIN: float = 80.0
 const FOV_MAX: float = 120.0
+## Weapon FOV: your gun's own vertical FOV, whatever the world's (docs/decisions/2026-12-03-fov.md).
+const WEAPON_FOV_MIN: float = 60.0
+const WEAPON_FOV_MAX: float = 110.0
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
@@ -50,6 +53,7 @@ static var invert_y: bool = false
 static var toggle_crouch: bool = false
 static var mouse_strafe: bool = false
 static var fov: float = 100.0
+static var weapon_fov: float = 100.0
 static var fullscreen: bool = false
 static var vsync: bool = true
 static var max_fps: int = 0
@@ -74,6 +78,7 @@ static func value(setting: StringName) -> Variant:
 		&"toggle_crouch": return toggle_crouch
 		&"mouse_strafe": return mouse_strafe
 		&"fov": return fov
+		&"weapon_fov": return weapon_fov
 		&"fullscreen": return fullscreen
 		&"vsync": return vsync
 		&"max_fps": return max_fps
@@ -94,6 +99,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"toggle_crouch": toggle_crouch = bool(v)
 		&"mouse_strafe": mouse_strafe = bool(v)
 		&"fov": fov = float(v)
+		&"weapon_fov": weapon_fov = float(v)
 		&"fullscreen": fullscreen = bool(v)
 		&"vsync": vsync = bool(v)
 		&"max_fps": max_fps = clamp_fps(int(v))
@@ -113,6 +119,7 @@ static func reset() -> void:
 	toggle_crouch = false
 	mouse_strafe = false
 	fov = 100.0
+	weapon_fov = 100.0
 	fullscreen = false
 	vsync = true
 	max_fps = 0
@@ -142,6 +149,7 @@ static func load_file() -> void:
 	toggle_crouch = bool(cfg.get_value("controls", "toggle_crouch", toggle_crouch))
 	mouse_strafe = bool(cfg.get_value("controls", "mouse_strafe", mouse_strafe))
 	fov = float(cfg.get_value("video", "fov", fov))
+	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
 	fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
 	vsync = bool(cfg.get_value("video", "vsync", vsync))
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
@@ -171,6 +179,7 @@ static func save() -> void:
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
 	cfg.set_value("controls", "mouse_strafe", mouse_strafe)
 	cfg.set_value("video", "fov", fov)
+	cfg.set_value("video", "weapon_fov", weapon_fov)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "vsync", vsync)
 	cfg.set_value("video", "max_fps", max_fps)
@@ -189,6 +198,7 @@ static func clamp_values() -> void:
 	sensitivity = clampf(sensitivity, SENS_MIN, SENS_MAX)
 	ads_sensitivity = clampf(ads_sensitivity, ADS_MIN, ADS_MAX)
 	fov = clampf(fov, FOV_MIN, FOV_MAX)
+	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
 	max_fps = clamp_fps(max_fps)

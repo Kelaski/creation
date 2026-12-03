@@ -79,8 +79,7 @@ func _muzzle_of(p: Player) -> Node3D:
 
 
 func _muzzle_pos(p: Player) -> Vector3:
-	var m: Node3D = _muzzle_of(p)
-	return m.global_position if m != null else p.motor.eye_position()
+	return p.shot_from()
 
 
 # ---- Player events

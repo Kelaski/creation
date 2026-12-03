@@ -60,7 +60,7 @@ func _equip(id: String) -> void:
 ## the muzzle turned in towards the crosshair.
 func _hip_hold(id: String) -> void:
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
-	var half_v: float = tan(deg_to_rad(_cam.fov) * 0.5)
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)  # the gun's own projection
 	var half_h: float = half_v * _aspect()
 	var grip: Vector3 = _to_cam(_vm.global_position)
 	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of centre
@@ -101,7 +101,7 @@ func _aimed_stock(id: String) -> void:
 
 ## The share of the stock (the Body behind the rear sight, or the grip without one) inside the view now.
 func _stock_share(id: String) -> float:
-	var half_v: float = tan(deg_to_rad(_cam.fov) * 0.5)
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)  # the gun's own projection
 	var half_h: float = half_v * _aspect()
 	var body := _vm.get_node(NodePath("Model_%s/Body" % id)) as MeshInstance3D
 	var to_cam: Transform3D = _cam.global_transform.affine_inverse() * body.global_transform

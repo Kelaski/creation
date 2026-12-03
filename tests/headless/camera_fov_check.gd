@@ -13,6 +13,18 @@ func _ready() -> void:
 	var m: Motor = _p.motor
 	var w: PlayerWeapon = _p.weapon
 	_near(_p.head.camera.fov, 100.0, "the camera starts at 100 deg")
+	# Weapon FOV: your gun is drawn with its own FOV, whatever the world's
+	var mat: ShaderMaterial = ViewModel.view_material(StandardMaterial3D.new())
+	var got: Variant = mat.get_shader_parameter(&"view_fov")
+	_check(got is float and is_equal_approx(got, 100.0), "the gun is drawn at the default weapon FOV, 100 deg (%s)" % [got])
+	GameSettings.weapon_fov = 70.0
+	await get_tree().process_frame
+	await get_tree().process_frame  # process_frame fires before this frame's _process
+	got = mat.get_shader_parameter(&"view_fov")
+	_check(got is float and is_equal_approx(got, 70.0), "weapon FOV 70: the gun is drawn at 70 deg (%s)" % [got])
+	GameSettings.weapon_fov = 100.0
+	await get_tree().process_frame
+	await get_tree().process_frame
 	m.sprinting = false
 	m.sliding = false
 	w.ads_t = 0.0

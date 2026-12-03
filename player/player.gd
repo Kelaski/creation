@@ -107,6 +107,15 @@ func shot_muzzle() -> Node3D:
 	return view_model.muzzle() if input.is_multiplayer_authority() else world_model.muzzle()
 
 
+## Where shots are drawn from: the barrel tip where it shows on screen (your gun is drawn at the
+## weapon FOV, so ViewModel.apparent places it in the world); the eye if there is no barrel.
+func shot_from() -> Vector3:
+	var m: Node3D = shot_muzzle()
+	if m == null:
+		return motor.eye_position()
+	return view_model.apparent(m.global_position) if input.is_multiplayer_authority() else m.global_position
+
+
 ## The transform a view_place stands for.
 static func place_transform(place: Vector4) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, place.w), Vector3(place.x, place.y, place.z))
