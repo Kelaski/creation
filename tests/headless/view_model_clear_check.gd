@@ -9,7 +9,7 @@ extends MoveTestBase
 ##   and the muzzle turned in; aimed (as CoD), its stock out of view.
 ## - Bob: a small step bob that grows with speed, is a fifth or less aimed, settles within 0.3 s of
 ##   stopping and does not move the gun's average place.
-## - Chest carry (as sprinting in CoD): running carries the gun to the chest, muzzle up and across;
+## - Chest carry (as sprinting in CoD): running carries the gun to the chest, muzzle down and across;
 ##   firing or aiming drops it straight back to the hip; gone within 0.3 s of stopping.
 ## - Aimed close: the rifle, shotgun and launcher come right up to the eye (rear sight at most 4 cm
 ##   away), the sniper stays at 6-9 cm; the bat cannot aim.
@@ -293,7 +293,8 @@ func _bob() -> void:
 	_run_bob(7.4, 0.0)
 	var hip: Vector3 = _vm._hip_target
 	var muzzle: Vector3 = _to_cam(_vm.muzzle().global_position)
-	_check(muzzle.y > _to_cam(_vm.global_position).y + 0.1 and _vm.position.z > hip.z + 0.02, "at the chest: pulled in, muzzle up (%.1f cm in, muzzle %.1f cm over the grip)" % [(_vm.position.z - hip.z) * 100.0, (muzzle.y - _to_cam(_vm.global_position).y) * 100.0])
+	var grip: Vector3 = _to_cam(_vm.global_position)
+	_check(muzzle.y < grip.y and muzzle.x < grip.x - 0.3 and _vm.position.z > hip.z + 0.02, "at the chest: pulled in, muzzle down and across (%.1f cm in; muzzle %.1f cm under, %.1f cm left of the grip)" % [(_vm.position.z - hip.z) * 100.0, (grip.y - muzzle.y) * 100.0, (grip.x - muzzle.x) * 100.0])
 	_check(float(aimed[2]) < 0.01, "but not when aimed (%.2f)" % float(aimed[2]))
 	_run_bob(7.4, 0.0)
 	_vm._since_fire = 0.0  # a shot while running
