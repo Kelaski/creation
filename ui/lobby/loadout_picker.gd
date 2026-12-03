@@ -1,7 +1,10 @@
 class_name LoadoutPicker
 extends VBoxContainer
 ## Pick a weapon, an active and a passive ability: three rows of toggle buttons, every option
-## visible. loadout_changed fires when the player clicks; select() sets the buttons silently.
+## visible, each row with a line under it describing the chosen option (weapon: what it is, health,
+## damage and fire rate; ability: what it does and its cooldown). The lobby room and the in-match
+## loadout screen both use it. loadout_changed fires when the player clicks; select() sets the
+## buttons silently.
 
 signal loadout_changed(weapon: String, active: String, passive: String)
 
@@ -9,6 +12,7 @@ var _weapon: String = Lobby.DEFAULT_LOADOUT
 var _active: String = ""
 var _passive: String = ""
 var _buttons: Dictionary = {"weapon": [] as Array[Button], "active": [] as Array[Button], "passive": [] as Array[Button]}
+var _info: Dictionary = {}  ## kind -> the Label under its row
 
 @onready var _weapon_row: HFlowContainer = $Weapons
 @onready var _active_row: HFlowContainer = $Actives
@@ -19,6 +23,15 @@ func _ready() -> void:
 	_fill("weapon", _weapon_row, Loadout.weapons())
 	_fill("active", _active_row, Loadout.actives())
 	_fill("passive", _passive_row, Loadout.passives())
+	for kind: String in ["weapon", "active", "passive"]:
+		var row: HFlowContainer = {"weapon": _weapon_row, "active": _active_row, "passive": _passive_row}[kind]
+		var info := Label.new()
+		info.name = kind.capitalize() + "Info"
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.modulate = Color(1, 1, 1, 0.75)
+		add_child(info)
+		move_child(info, row.get_index() + 1)
+		_info[kind] = info
 	select(_weapon, _active, _passive)
 
 
@@ -38,6 +51,21 @@ static func ability_label(dir: String, id: String) -> String:
 	return id.capitalize()
 
 
+## What an option does, for the line under its row and its tooltip ("" for no ability).
+static func describe(kind: String, id: String) -> String:
+	if kind == "weapon":
+		return Weapons.describe(id)
+	if id == "":
+		return "No ability."
+	var a: Ability = load("%s%s.tres" % [Loadout.ACTIVE_DIR if kind == "active" else Loadout.PASSIVE_DIR, id]) as Ability
+	return a.describe() if a != null else ""
+
+
+## The text under a row now ("weapon", "active" or "passive").
+func info_text(kind: String) -> String:
+	return (_info[kind] as Label).text if _info.has(kind) else ""
+
+
 ## The option buttons of one row ("weapon", "active" or "passive").
 func buttons(kind: String) -> Array[Button]:
 	var out: Array[Button] = []
@@ -53,6 +81,7 @@ func select(weapon: String, active: String, passive: String) -> void:
 	_mark("weapon", weapon)
 	_mark("active", active)
 	_mark("passive", passive)
+	_show_info()
 
 
 ## Greys out every option (true) or makes them clickable again (false).
@@ -73,6 +102,7 @@ func _fill(kind: String, row: HFlowContainer, ids: Array[String]) -> void:
 			b.text = weapon_label(id)
 		else:
 			b.text = ability_label(Loadout.ACTIVE_DIR if kind == "active" else Loadout.PASSIVE_DIR, id)
+		b.tooltip_text = describe(kind, id)
 		b.toggled.connect(_on_toggled.bind(kind, id))
 		row.add_child(b)
 		(_buttons[kind] as Array).append(b)
@@ -81,6 +111,14 @@ func _fill(kind: String, row: HFlowContainer, ids: Array[String]) -> void:
 func _mark(kind: String, id: String) -> void:
 	for b: Button in buttons(kind):
 		b.set_pressed_no_signal(b.get_meta(&"id") == id)
+
+
+func _show_info() -> void:
+	if _info.is_empty():
+		return
+	(_info["weapon"] as Label).text = describe("weapon", _weapon)
+	(_info["active"] as Label).text = describe("active", _active)
+	(_info["passive"] as Label).text = describe("passive", _passive)
 
 
 func _on_toggled(pressed: bool, kind: String, id: String) -> void:
@@ -93,4 +131,5 @@ func _on_toggled(pressed: bool, kind: String, id: String) -> void:
 			_active = id
 		"passive":
 			_passive = id
+	_show_info()
 	loadout_changed.emit(_weapon, _active, _passive)

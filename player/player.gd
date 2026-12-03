@@ -214,6 +214,18 @@ func _interact() -> void:
 		doors.interact(motor.eye_position(), motor.aim_dir(), global_position, [get_rid()])
 
 
+## Changes this player's weapon and abilities (ability ids as Loadout lists them, "" for none).
+## Only while dead, as a respawn lands (Life): none of it is rollback state, and a dead player's
+## ticks never fire or use an ability. True if the active ability changed.
+func apply_loadout(weapon_id: String, active_id: String, passive_id: String) -> bool:
+	weapon.weapon_id = weapon_id
+	var a: Ability = load(Loadout.ACTIVE_DIR + active_id + ".tres") as Ability if active_id != "" else null
+	var changed: bool = a != slots.active
+	slots.active = a
+	slots.passive = load(Loadout.PASSIVE_DIR + passive_id + ".tres") as Ability if passive_id != "" else null
+	return changed
+
+
 ## Puts the player at `pos` with no speed, and makes that the last good place (respawning: an
 ## empty netfox state right after must not put it back where it died).
 func teleport(pos: Vector3) -> void:

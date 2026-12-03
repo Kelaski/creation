@@ -62,6 +62,7 @@ func _ready() -> void:
 	await _no_damage_when_not_live()
 	await _respawn_pauses_when_not_live()
 	await _rules_spawn_point()
+	await _loadout_screen_holds_and_changes()
 	await _round_reset_over_pending_respawn()
 	await _round_reset_revives_and_heals()
 	await _round_reset_ends_links_and_stuck()
@@ -964,6 +965,41 @@ func _rules_spawn_point() -> void:
 	r.spawn = null
 	_check(_combat.find_spawn(_id(v)).is_equal_approx(FAR_SPAWN) or _combat.find_spawn(_id(v)).is_equal_approx(NEAR_SPAWN), "no rules spawn point: one of the map's (%s)" % _combat.find_spawn(_id(v)))
 	_ffa()
+	await _park(v)
+
+
+## The loadout screen (docs/decisions/2026-12-03-loadout-screen.md): while a dead player has it
+## open their respawn waits past the timer, and closing it respawns them at once with the loadout
+## loadout_of gives (here sniper and Juggernaut: 100 + its bonus health).
+func _loadout_screen_holds_and_changes() -> void:
+	var v: Player = await _new_victim(20.0)
+	var vid: int = _id(v)
+	var lo: Dictionary = {"weapon": "sniper", "active": "", "passive": "juggernaut"}
+	_combat.loadout_of = func(id: int) -> Dictionary: return lo if id == vid else {}
+	_combat.set_hold(vid, true)
+	_check(not _combat.is_held(vid), "an alive player's respawn can't be held")
+	_combat.hurt(vid, 1, 500.0, false, "ar")
+	await _frame()
+	_check(not v.life.alive and _combat.is_waiting_respawn(vid), "dead and waiting to respawn")
+	_combat.set_hold(vid, true)
+	var dead_at: int = _tick
+	await _frames(480)
+	_check(not v.life.alive and _combat.is_held(vid), "held past the 6 s timer while the screen is open")
+	_combat.set_hold(vid, false)
+	var closed_at: int = _tick
+	var back_at: int = -1
+	for n: int in 60:
+		await _frame()
+		if v.life.alive:
+			back_at = _tick
+			break
+	var jug: float = (load("res://abilities/passive/juggernaut.tres") as Ability).bonus_hp()
+	_check(back_at > 0 and back_at - closed_at <= Combat.respawn_lead() + 2, "closing it respawns at once (%d ticks after closing, %d after dying)" % [back_at - closed_at, back_at - dead_at])
+	_check(v.weapon.weapon_id == "sniper" and v.slots.passive != null, "...with the new loadout (%s)" % v.weapon.weapon_id)
+	_check(is_equal_approx(_hp(v), 100.0 + jug) and is_equal_approx(v.health.hp, 100.0 + jug), "...and its max health (%.1f / %.1f)" % [_hp(v), v.health.hp])
+	_combat.loadout_of = func(_other: int) -> Dictionary: return {}
+	v.weapon.weapon_id = "ar"
+	v.slots.passive = null
 	await _park(v)
 
 

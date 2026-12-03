@@ -104,7 +104,7 @@ func test_rebind_and_reset() -> void:
 	var a: Array[InputEvent] = InputMap.action_get_events(&"ability")
 	_check(j.size() == 1 and (j[0] as InputEventKey) != null and (j[0] as InputEventKey).physical_keycode == KEY_K, "a key binding survives a save and a load")
 	_check(a.size() == 1 and (a[0] as InputEventMouseButton) != null and (a[0] as InputEventMouseButton).button_index == MOUSE_BUTTON_XBUTTON1, "a mouse-button binding survives a save and a load")
-	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.size() == 12, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
+	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.size() == 13, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
 	GameSettings.reset()
 
 

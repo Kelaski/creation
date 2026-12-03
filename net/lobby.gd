@@ -61,6 +61,9 @@ var result: String = ""
 var owner_id: int = HOST_ID
 ## Host: this lobby's host does not play (a server process).
 var dedicated: bool = false
+## Host, during a match: whether a player in it may change their loadout now (the match sets it:
+## only while dead, docs/decisions/2026-12-03-loadout-screen.md). Unset: nobody in the match may.
+var loadout_gate: Callable = Callable()
 
 var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
@@ -250,7 +253,9 @@ func _req_owner(action: String, value: Variant) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func req_loadout(weapon: String, active: String, passive: String) -> void:
 	var id: int = _sender()
-	if not is_host() or not roster.has(id) or roster[id]["in_match"]:
+	if not is_host() or not roster.has(id):
+		return
+	if roster[id]["in_match"] and not (loadout_gate.is_valid() and loadout_gate.call(id)):
 		return
 	if not Loadout.is_valid(weapon, active, passive):
 		return

@@ -11,6 +11,8 @@ extends Node
 ## Overlays over the screen or the match: the pause menu (Esc in a match: the match runs on) and
 ## the settings screen (from the pause menu or the main menu). While either is up over a match the
 ## local player takes no input (PlayerInput.menu_open). The player's settings load at startup.
+## The loadout screen (B while dead) is an overlay too: it holds the player's respawn while open
+## (docs/decisions/2026-12-03-loadout-screen.md).
 ##
 ## Hosting (the menu's Host) always runs the game on a separate server process on this PC, which
 ## friends join over Steam (host_steam_local; docs/decisions/2026-12-02-local-server.md). Joining is
@@ -54,6 +56,7 @@ var _screen: Control
 var _match: NetTestMap
 var _pause: PauseMenu
 var _settings_ui: SettingsScreen
+var _loadout: LoadoutScreen
 var _server: bool = false  ## --server: no player, no screens
 var _local: LocalServer  ## the server this game started (--local-server), while connected to it
 var _local_port: int = 0
@@ -105,9 +108,19 @@ func show_main_menu(message: String = "") -> void:
 
 ## Esc: closes what is open (settings close themselves), or opens the pause menu over a match.
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(PlayerInput.LOADOUT_ACTION) and _settings_ui == null:
+		if _loadout != null:
+			close_loadout()
+			get_viewport().set_input_as_handled()
+		elif open_loadout():
+			get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed(&"ui_cancel"):
 		return
-	if _pause != null and _settings_ui == null:
+	if _loadout != null:
+		close_loadout()
+		get_viewport().set_input_as_handled()
+	elif _pause != null and _settings_ui == null:
 		close_pause()
 		get_viewport().set_input_as_handled()
 	elif _pause == null and _settings_ui == null and _screen == null and _match != null:
@@ -117,6 +130,53 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func pause_menu() -> PauseMenu:
 	return _pause
+
+
+func loadout_screen() -> LoadoutScreen:
+	return _loadout
+
+
+## The loadout screen over the match, only while our player is dead (and nothing else is open):
+## our respawn waits until it closes. False if it can't open now.
+func open_loadout() -> bool:
+	if _loadout != null or _match == null or _pause != null or _settings_ui != null or _screen != null:
+		return false
+	var me: Player = _match.local_player()
+	if me == null or me.life.alive:
+		return false
+	_loadout = LoadoutScreen.new()
+	_loadout.name = &"LoadoutScreen"
+	_ui.add_child(_loadout)
+	var e: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	if not e.is_empty():
+		_loadout.select(e["weapon"] as String, e["active"] as String, e["passive"] as String)
+	_loadout.loadout_changed.connect(_on_loadout_picked)
+	_loadout.done_pressed.connect(close_loadout)
+	_match.combat().req_respawn_hold.rpc_id(Lobby.HOST_ID, true)
+	_update_menu_state()
+	return true
+
+
+func close_loadout() -> void:
+	if _loadout == null:
+		return
+	_loadout.queue_free()
+	_ui.remove_child(_loadout)
+	_loadout = null
+	if _match != null and multiplayer.has_multiplayer_peer():
+		_match.combat().req_respawn_hold.rpc_id(Lobby.HOST_ID, false)
+	_update_menu_state()
+
+
+func _on_loadout_picked(weapon: String, active: String, passive: String) -> void:
+	Loadout.save(weapon, active, passive, Loadout.save_path())
+	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
+
+
+## The loadout screen closes itself once our player is alive again (a new round's respawn).
+func _process(_delta: float) -> void:
+	if _loadout != null and (_match == null or _match.local_player() == null or _match.local_player().life.alive):
+		close_loadout()
 
 
 func settings_screen() -> SettingsScreen:
@@ -167,7 +227,7 @@ func close_settings() -> void:
 ## The player stops while a menu is over the match; the mouse is free while any menu or screen is
 ## up and captured over a bare match.
 func _update_menu_state() -> void:
-	var menu: bool = _pause != null or _settings_ui != null
+	var menu: bool = _pause != null or _settings_ui != null or _loadout != null
 	PlayerInput.menu_open = menu and _match != null
 	if menu or _screen != null:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -283,6 +343,7 @@ func load_match() -> void:
 ## disconnect does); an in-match caller would have to defer it.
 func free_match() -> void:
 	close_pause()
+	close_loadout()
 	if _match == null:
 		return
 	_match.free()

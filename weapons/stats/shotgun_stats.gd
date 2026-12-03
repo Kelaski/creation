@@ -13,3 +13,7 @@ extends WeaponStats
 @export var pellet_far: float = 0.0
 @export var pellet_near_dist: float = 0.0
 @export var pellet_mid_dist: float = 0.0
+
+
+func damage_text() -> String:
+	return "%d pellets of %.0f up close" % [pellets, pellet_near]

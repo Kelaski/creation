@@ -12,3 +12,7 @@ extends WeaponStats
 @export var speed_slack: float = 0.0
 ## Damage of the gun launched by a bat kill.
 @export var thrown_damage: float = 0.0
+
+
+func damage_text() -> String:
+	return "%.0f, more the faster you go" % dmg

@@ -20,3 +20,7 @@ extends WeaponStats
 @export var knockback_lift: float = 0.0
 ## A grenade that hits nothing explodes after this many seconds.
 @export var max_life: float = 0.0
+
+
+func damage_text() -> String:
+	return "%.0f blast" % dmg

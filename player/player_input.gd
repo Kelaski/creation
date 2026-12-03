@@ -17,6 +17,9 @@ const INPUT_PROPS: PackedStringArray = [
 ## (E is Ability).
 const INTERACT_ACTION: StringName = &"interact"
 const INTERACT_KEY: Key = KEY_F
+## Opens the loadout screen while dead (Main; docs/decisions/2026-12-03-loadout-screen.md).
+const LOADOUT_ACTION: StringName = &"loadout"
+const LOADOUT_KEY: Key = KEY_B
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
@@ -127,14 +130,16 @@ func _process(_delta: float) -> void:
 	latch_interact(Input.is_action_pressed(INTERACT_ACTION))
 
 
-## Adds the Interact action (INTERACT_KEY) when the project's input map has none.
+## Adds the Interact (INTERACT_KEY) and Loadout (LOADOUT_KEY) actions when the project's input
+## map has none.
 static func ensure_interact_action() -> void:
-	if InputMap.has_action(INTERACT_ACTION):
-		return
-	InputMap.add_action(INTERACT_ACTION)
-	var ev := InputEventKey.new()
-	ev.keycode = INTERACT_KEY
-	InputMap.action_add_event(INTERACT_ACTION, ev)
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY]]:
+		if InputMap.has_action(pair[0]):
+			continue
+		InputMap.add_action(pair[0])
+		var ev := InputEventKey.new()
+		ev.keycode = pair[1]
+		InputMap.action_add_event(pair[0], ev)
 
 
 ## Interact as it is now; a press since the last tick stays pressed until then.

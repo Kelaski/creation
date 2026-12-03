@@ -62,6 +62,10 @@ var rules: MatchRules = FfaRules.new()
 var spawn_points: Array[Vector3] = []
 ## The host's current tick (NetworkTime.tick; replaceable for tests).
 var now_tick: Callable = func() -> int: return NetworkTime.tick
+## Host: the loadout a player's next life starts with, peer id -> {weapon, active, passive} (ability
+## ids, "" for none), or {} to keep theirs. The map reads it from the lobby roster, where the
+## loadout screen's picks land (docs/decisions/2026-12-03-loadout-screen.md).
+var loadout_of: Callable = func(_id: int) -> Dictionary: return {}
 
 var _lag: LagCompensation
 var _hazards: CombatHazards = CombatHazards.new(self)  ## blasts, Phantom stuck damage
@@ -77,6 +81,7 @@ var _kills: Dictionary[int, int] = {}  ## kills this life (regen_delay)
 var _kill_heals: Dictionary[int, Array] = {}  ## id -> [[start time, hp still to give], ...]
 var _thrown: Dictionary[int, Array] = {}  ## shooter -> [hits left, until]
 var _dead: Dictionary[int, Dictionary] = {}  ## id -> {"respawn_tick", "sent"}
+var _held: Dictionary[int, bool] = {}  ## dead players with the loadout screen open: their respawn waits
 var _bubble: Dictionary[int, Array] = {}  ## id -> [host time it ends, shield health left]
 var _bubble_uses: Dictionary[int, int] = {}  ## id -> Bubble uses seen so far (a rise is a new bubble)
 var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
@@ -152,7 +157,7 @@ func unregister(p: Player) -> void:
 	var id: int = id_of(p)
 	if _players.get(id) == p:
 		_players.erase(id)
-		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _heal_dirty, _heal_sent, _bubble, _bubble_uses]:
+		for d: Dictionary in [_hp, _last_hit, _kills, _kill_heals, _thrown, _dead, _held, _heal_dirty, _heal_sent, _bubble, _bubble_uses]:
 			d.erase(id)
 		_hazards.forget(id)
 		_team.forget(id)
@@ -195,6 +200,44 @@ func hp_of(id: int) -> float:
 func max_hp_of(p: Player) -> float:
 	var bonus: float = p.slots.passive.bonus_hp() if p.slots.passive != null else 0.0
 	return Weapons.max_hp(p.weapon.weapon_id) + bonus
+
+
+## Max health with a loadout from loadout_of ({} for the player's current one).
+func max_hp_with(p: Player, loadout: Dictionary) -> float:
+	if loadout.is_empty():
+		return max_hp_of(p)
+	var passive_id: String = str(loadout["passive"])
+	var passive: Ability = load(Loadout.PASSIVE_DIR + passive_id + ".tres") as Ability if passive_id != "" else null
+	return Weapons.max_hp(str(loadout["weapon"])) + (passive.bonus_hp() if passive != null else 0.0)
+
+
+## Host: whether this player is dead and waiting to respawn (the loadout screen may change their loadout).
+func is_waiting_respawn(id: int) -> bool:
+	return _dead.has(id) and not bool(_dead[id].sent)
+
+
+## A player opened (true) or closed (false) the loadout screen. While it is open and they are dead,
+## their respawn waits; the timer still counts, so closing it after the time is up respawns them
+## at once (TagRush set_respawn_hold).
+@rpc("any_peer", "call_local", "reliable")
+func req_respawn_hold(hold: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var id: int = multiplayer.get_remote_sender_id()
+	set_hold(id if id != 0 else multiplayer.get_unique_id(), hold)
+
+
+## Host: req_respawn_hold for `id` (only a dead player's respawn can be held).
+func set_hold(id: int, hold: bool) -> void:
+	if hold and is_waiting_respawn(id):
+		_held[id] = true
+	else:
+		_held.erase(id)
+
+
+## Whether this player's respawn is held by the loadout screen (host).
+func is_held(id: int) -> bool:
+	return _held.has(id)
 
 
 ## Bat momentum damage from the speed the host sees the swinger moving at.
@@ -549,14 +592,32 @@ func _tick_respawns(tick: int) -> void:
 			continue
 		if not live and not d.sent:
 			d.respawn_tick = int(d.respawn_tick) + 1
+		elif _held.has(id) and not d.sent and tick >= int(d.respawn_tick) - respawn_lead():
+			d.respawn_tick = tick + respawn_lead() + 1  # the loadout screen is open: due, but held
 		if not d.sent and tick >= int(d.respawn_tick) - respawn_lead():
 			d.sent = true
-			var m: float = max_hp_of(p)
+			_held.erase(id)
+			var lo: Dictionary = _loadout_change(p, id)
+			var m: float = max_hp_with(p, lo)
 			_hp[id] = m
 			_last_hit.erase(id)
-			_ev_respawned.rpc(id, find_spawn(id), int(d.respawn_tick), m)
+			_ev_respawned.rpc(id, find_spawn(id), int(d.respawn_tick), m, "", false, lo)
 		if tick >= int(d.respawn_tick):
 			_dead.erase(id)
+
+
+## Host: the loadout `p`'s next life starts with, if it differs from theirs ({} if not).
+func _loadout_change(p: Player, id: int) -> Dictionary:
+	var lo: Dictionary = loadout_of.call(id)
+	if lo.is_empty() or not Loadout.is_valid(str(lo.get("weapon", "")), str(lo.get("active", "")), str(lo.get("passive", ""))):
+		return {}
+	var now: Dictionary = {
+		"weapon": p.weapon.weapon_id,
+		"active": p.slots.active.resource_path.get_file().get_basename() if p.slots.active != null else "",
+		"passive": p.slots.passive.resource_path.get_file().get_basename() if p.slots.passive != null else "",
+	}
+	var want: Dictionary = {"weapon": str(lo["weapon"]), "active": str(lo["active"]), "passive": str(lo["passive"])}
+	return {} if want == now else want
 
 
 ## Host: a new round starts on `tick`. Nobody is dead or waiting to respawn any more, everyone is
@@ -568,13 +629,17 @@ func _tick_respawns(tick: int) -> void:
 func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> void:
 	if not multiplayer.is_server():
 		return
+	var was_dead: Dictionary[int, Dictionary] = _dead.duplicate()
 	_dead.clear()
+	_held.clear()
 	_kill_heals.clear()
 	_kills.clear()
 	_thrown.clear()
 	_bubble.clear()
 	for id: int in _players:
-		var m: float = max_hp_of(_players[id])
+		# Only the dead may have picked a new loadout (and not yet been sent their respawn).
+		var lo: Dictionary = _loadout_change(_players[id], id) 			if spawns.has(id) and was_dead.has(id) and not bool(was_dead[id].sent) else {}
+		var m: float = max_hp_with(_players[id], lo)
 		var changed: bool = _hp.get(id, m) != m
 		_hp[id] = m
 		if spawns.has(id):
@@ -585,7 +650,7 @@ func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> vo
 			_hazards.forget(id)  # ...and so does Phantom's stuck damage
 			_last_hit.erase(id)  # regen starts fresh
 			_heal_dirty.erase(id)  # the respawn event carries the health
-			_ev_respawned.rpc(id, spawns[id], tick, m, key, true)
+			_ev_respawned.rpc(id, spawns[id], tick, m, key, true, lo)
 		elif changed:
 			_heal_dirty[id] = true  # not respawned: everyone hears of the health the usual way
 
@@ -677,11 +742,15 @@ func _ev_died(victim: int, killer: int, weapon: String, head: bool, tick: int, _
 
 
 @rpc("authority", "call_local", "reliable")
-func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String = "", full: bool = false) -> void:
+func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String = "", full: bool = false,
+		loadout: Dictionary = {}) -> void:
 	var p: Player = _players.get(id)
 	if p != null:
 		p.health.apply(max_hp, max_hp)
-		p.life.request_respawn(key if key != "" else "respawn@%d" % tick, tick, pos, full)
+		# The host's loadout is checked against the lists before it is used here.
+		var lo: Dictionary = loadout if not loadout.is_empty() and Loadout.is_valid(
+			str(loadout.get("weapon", "")), str(loadout.get("active", "")), str(loadout.get("passive", ""))) else {}
+		p.life.request_respawn(key if key != "" else "respawn@%d" % tick, tick, pos, full, lo)
 
 
 ## Tracers and impacts for a shot (Effects draws them). Cosmetic, so unreliable.
