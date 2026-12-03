@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/replay_skip_check.gd" id="1_rsk"]
+
+[node name="ReplaySkipCheck" type="Node"]
+script = ExtResource("1_rsk")

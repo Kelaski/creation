@@ -17,6 +17,13 @@ class_name RollbackSynchronizer
 ## [member root] even if there's no current input available for the tick.
 @export var enable_prediction: bool = false
 
+## [creation patch] For a peer that owns this node's input but not its state (a client's own
+## player): replay from the latest authoritative state only when a state arrived that differs from
+## what was predicted for its tick. Otherwise only the ticks not yet simulated are run. A state that
+## matches the prediction means every tick predicted after it still follows from it, so replaying
+## them changes nothing; a later state that does not match triggers the replay from there.
+@export var replay_only_on_mismatch: bool = false
+
 @export_group("State")
 ## Properties that define the game state.
 ## [br][br]
@@ -85,6 +92,7 @@ var _inputs := _PropertyHistoryBuffer.new()
 var _last_simulated_tick: int
 
 var _has_input: bool
+var _next_unsimulated_tick: int = -1  # [creation patch] NetworkTime.tick at the end of the last rollback loop
 var _input_tick: int
 var _is_predicted_tick: bool
 
@@ -283,6 +291,7 @@ func _on_record_tick(tick: int) -> void:
 	_history_transmitter.transmit_state(tick)
 
 func _after_rollback_loop() -> void:
+	_next_unsimulated_tick = NetworkTime.tick
 	_history_recorder.apply_display_state()
 	_history_transmitter.conclude_tick_loop()
 
@@ -347,7 +356,12 @@ func _notify_resim() -> void:
 		NetworkRollback.notify_resimulation_start(_history_transmitter.get_earliest_input_tick())
 	else:
 		# We own inputs, simulate from latest authorative state
-		NetworkRollback.notify_resimulation_start(_history_transmitter.get_latest_state_tick())
+		# [creation patch] ...unless every state since the last loop matched the prediction
+		var mismatch := _history_transmitter.take_state_mismatch()
+		if replay_only_on_mismatch and not mismatch and _next_unsimulated_tick >= 0 				and not multiplayer.is_server():
+			NetworkRollback.notify_resimulation_start(_next_unsimulated_tick)
+		else:
+			NetworkRollback.notify_resimulation_start(_history_transmitter.get_latest_state_tick())
 
 func _prepare_tick_process(tick: int) -> void:
 	_history_recorder.set_latest_state_tick(_history_transmitter._latest_state_tick)

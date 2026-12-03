@@ -274,9 +274,14 @@ func finish_tick(delta: float) -> void:
 	var frame_dt: float = _body.get_physics_process_delta_time() if Engine.is_in_physics_frame() else _body.get_process_delta_time()
 	var f: float = delta / frame_dt if frame_dt > 0.0 else 1.0
 	var start: Vector3 = _body.global_position
-	_body.velocity *= f
+	var v0: Vector3 = _body.velocity
+	var scaled: Vector3 = v0 * f
+	_body.velocity = scaled
 	_body.move_and_slide()
-	_body.velocity /= f
+	# f depends on this machine's frame time: dividing back would round differently on the host and
+	# on a joiner, and the joiner would take its own prediction for wrong (a replay). Unchanged by the
+	# move (nothing hit): keep the velocity exactly.
+	_body.velocity = v0 if _body.velocity == scaled else _body.velocity / f
 	_border_hold(start)
 	_record_contacts()
 	_slam_doors()

@@ -16,21 +16,9 @@ extends RefCounted
 ##       get: return _NET.pack(self)
 ##       set(v): _NET.unpack(self, v)
 ## Setters on the fields still run on unpack, as they did when netfox set each field.
-##
-## Unpacking the bytes a node already holds is skipped: in a replay netfox puts back, before every
-## tick, the state it recorded from that same node just after the tick before (~45 us a player at
-## 128 Hz, most of a replayed tick). "Already holds" means the last bytes packed from or unpacked
-## into it during this rollback loop; anything may change a node between loops (the host's combat
-## does), so each loop starts with nothing remembered, and outside a loop nothing is skipped.
-
-static var _loop: int = 0  ## counts rollback loops (see _watch_loops)
-static var _in_loop: bool = false
-static var _watching: bool = false
 
 var _names: Array[StringName] = []
 var _types: PackedInt32Array = []  ## each field's Variant type, read from the first node packed
-var _held: Dictionary[int, PackedByteArray] = {}  ## node instance id -> the bytes it holds (this loop)
-var _held_loop: int = -1  ## the loop _held belongs to
 
 
 func _init(props: PackedStringArray) -> void:
@@ -40,12 +28,6 @@ func _init(props: PackedStringArray) -> void:
 
 ## The fields' values as bytes (see above).
 func pack(node: Object) -> PackedByteArray:
-	var out: PackedByteArray = _pack(node)
-	_hold(node, out)
-	return out
-
-
-func _pack(node: Object) -> PackedByteArray:
 	_learn_types(node)
 	var count: int = _names.size()
 	var mask := PackedByteArray()
@@ -94,18 +76,8 @@ func _pack(node: Object) -> PackedByteArray:
 func unpack(node: Object, data: Variant) -> bool:
 	if not data is PackedByteArray:
 		return false
-	var bytes: PackedByteArray = data
-	_watch_loops()
-	if _in_loop and _held_loop == _loop and _held.get(node.get_instance_id(), PackedByteArray()) == bytes and not bytes.is_empty():
-		return true  # it holds these already (see above)
-	if not _unpack(node, bytes):
-		return false
-	_hold(node, bytes)
-	return true
-
-
-func _unpack(node: Object, bytes: PackedByteArray) -> bool:
 	_learn_types(node)
+	var bytes: PackedByteArray = data
 	var count: int = _names.size()
 	var mask_len: int = (count + 7) >> 3
 	if bytes.size() < mask_len:
@@ -133,28 +105,6 @@ func _unpack(node: Object, bytes: PackedByteArray) -> bool:
 				v = body.get_var() if set_bit else type_convert(null, _types[i])
 		node.set(_names[i], v)
 	return true
-
-
-## Remembers the bytes `node` now holds, for this rollback loop only.
-func _hold(node: Object, bytes: PackedByteArray) -> void:
-	_watch_loops()
-	if not _in_loop:
-		return
-	if _held_loop != _loop:
-		_held.clear()
-		_held_loop = _loop
-	_held[node.get_instance_id()] = bytes
-
-
-## Starts counting rollback loops, once (NetworkRollback is an autoload: there in every game).
-static func _watch_loops() -> void:
-	if _watching:
-		return
-	_watching = true
-	NetworkRollback.before_loop.connect(func() -> void:
-		_loop += 1
-		_in_loop = true)
-	NetworkRollback.after_loop.connect(func() -> void: _in_loop = false)
 
 
 func _learn_types(node: Object) -> void:

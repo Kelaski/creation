@@ -19,14 +19,14 @@ extends Node
 ##
 ## Render-only: it moves the body between netfox's tick loops, like TickInterpolator (switched off
 ## for this player while this is on); netfox puts the body back to its state before each tick.
-## Nothing here is rolled back.
+## Nothing here is rolled back. The states are read from netfox's own history (a joiner no longer
+## replays old ticks every frame, so there is nothing to watch go by).
 
 const BUFFER_MIN_S: float = 0.02  ## the clock's smallest delay behind the newest final state
 const BUFFER_MAX_S: float = 0.15
 const BUFFER_STEP_S: float = 0.008  ## added each time the clock runs out of states
 const BUFFER_RELAX_S: float = 0.004  ## taken off per second once it has not run out for RELAX_AFTER_S
 const RELAX_AFTER_S: float = 2.0
-const KEEP_S: float = 1.5  ## states kept per player
 const SEARCH_S: float = 0.25  ## how far either side of the drawn tick a state is looked for
 const SNAP_S: float = 0.25  ## the clock jumps instead of easing when this far off
 const CATCH_UP: float = 4.0  ## per second: how fast the clock eases toward its target
@@ -50,7 +50,6 @@ var active: bool = false:
 		if v == active:
 			return
 		active = v
-		_states.clear()
 		_lag_samples.clear()
 		if v:
 			_views.append(self)
@@ -63,20 +62,12 @@ var _lag_target: float = 0.0
 var _lag_samples: PackedFloat32Array = []  ## host: lateness each frame, oldest first
 var _lag_sent_at: float = -1.0
 var _player: Player
-var _states: Dictionary[int, Transform3D] = {}  ## tick -> the body's transform in its final state
-var _prev_tick: int = -1  ## the tick sampled just before, in this rollback...
-var _prev_xf: Transform3D  ## ...and the body's transform then
 
 
 func _init(player: Player) -> void:
 	_player = player
 	name = "RemoteView"
 	process_priority = 50  # after other nodes' _process (PlayerVisuals reads the body's place)
-
-
-func _ready() -> void:
-	NetworkRollback.after_prepare_tick.connect(_on_after_prepare_tick)
-	NetworkRollback.before_loop.connect(func() -> void: _prev_tick = -1)
 
 
 func _exit_tree() -> void:
@@ -141,24 +132,17 @@ static func update_clock() -> void:
 			buffer_ticks = maxf(buffer_ticks - _ticks(BUFFER_RELAX_S) * dt, _ticks(BUFFER_MIN_S))
 
 
-## During netfox's rollback the body carries each tick's state (prepare). Only final states are
-## kept. A tick that repeats the tick before (lost, or standing still) is left out and blended over.
-func _on_after_prepare_tick(tick: int) -> void:
-	if not active or tick > final_tick():
-		return
-	var xf: Transform3D = _player.global_transform
-	var repeat: bool = _prev_tick == tick - 1 and xf == _prev_xf
-	_prev_tick = tick
-	_prev_xf = xf
-	if repeat:
-		return
-	_states[tick] = xf
-	var keep: int = roundi(_ticks(KEEP_S))
-	if _states.size() > keep:
-		var oldest: int = tick - keep
-		for t: int in _states.keys():
-			if t < oldest:
-				_states.erase(t)
+## The body's transform in netfox's history at `tick`, or null when there is none worth drawing: no
+## state, or the same as the tick before (a tick with no state of its own carries the one before;
+## it is left out and blended over, and standing still blends the same).
+func _xf_at(tick: int) -> Variant:
+	var h: _PropertyHistoryBuffer = _player.rollback._states
+	if not h.has(tick):
+		return null
+	var xf: Variant = h.get_snapshot(tick).get_value(":transform")
+	if xf == null or (h.has(tick - 1) and h.get_snapshot(tick - 1).get_value(":transform") == xf):
+		return null
+	return xf
 
 
 ## The host: this frame's lateness sample, and every LAG_SEND_S the target from the last second's.
@@ -202,18 +186,23 @@ func _process(delta: float) -> void:
 	var at: int = floori(draw)
 	var search: int = roundi(_ticks(SEARCH_S))
 	var a: int = -1
+	var xa: Variant = null
 	for t: int in range(at, at - search, -1):
-		if _states.has(t):
+		xa = _xf_at(t)
+		if xa != null:
 			a = t
 			break
 	if a < 0:
 		return  # nothing that old: leave netfox's (newest) state
 	var b: int = -1
-	for t: int in range(at + 1, at + 1 + search):
-		if _states.has(t):
+	var xb: Variant = null
+	var last: int = final_tick()
+	for t: int in range(at + 1, mini(at + 1 + search, last + 1)):
+		xb = _xf_at(t)
+		if xb != null:
 			b = t
 			break
-	var xf: Transform3D = _states[a]
+	var xf: Transform3D = xa
 	if b >= 0:
-		xf = xf.interpolate_with(_states[b], clampf((draw - a) / float(b - a), 0.0, 1.0))
+		xf = xf.interpolate_with(xb as Transform3D, clampf((draw - a) / float(b - a), 0.0, 1.0))
 	_player.global_transform = xf

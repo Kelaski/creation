@@ -33,6 +33,18 @@ var _latest_state_tick: int
 var _is_predicted_tick: bool
 var _is_initialized: bool
 
+# [creation patch] True once a state arrives that differs from what this peer had predicted for its
+# tick (or that it had no prediction for). Read and cleared by take_state_mismatch().
+var _state_mismatch: bool = true
+
+## [creation patch] On a client, carry each newest state received for a node it does not simulate
+## (no owned input) forward over the ticks after it that only hold copies of an older state: netfox
+## records such copies while the node waits for its next state, and used to refresh them by replaying
+## those ticks every loop, which RollbackSynchronizer.replay_only_on_mismatch no longer does. A tick
+## that differs from the one before (this client changed the node there, e.g. opened a door) and every
+## tick after it are left alone.
+static var refresh_predicted_copies: bool = false
+
 # Signals
 signal _on_transmit_state(state: Dictionary, tick: int)
 
@@ -43,6 +55,35 @@ func get_earliest_input_tick() -> int:
 
 func get_latest_state_tick() -> int:
 	return _latest_state_tick
+
+## [creation patch] Whether a state differing from this peer's prediction arrived since the last call.
+func take_state_mismatch() -> bool:
+	var m := _state_mismatch
+	_state_mismatch = false
+	return m
+
+## [creation patch] Notes whether the authoritative `actual` state for `tick` matches what this peer
+## had predicted (`predicted`, null if it had none).
+func _check_prediction(predicted: _PropertySnapshot, actual: _PropertySnapshot) -> void:
+	if predicted == null or not predicted.equals(actual):
+		_state_mismatch = true
+
+## [creation patch] See refresh_predicted_copies. `before` is what the history held at `tick`
+## before the state arrived; `actual` is the state.
+func _refresh_copies(tick: int, before: _PropertySnapshot, actual: _PropertySnapshot) -> void:
+	if not refresh_predicted_copies or before == null or tick != _latest_state_tick 			or not _get_owned_input_props().is_empty() or multiplayer.is_server():
+		return
+	_carry_forward(tick, before, actual, NetworkTime.tick)
+
+## [creation patch] Puts `actual` on each tick after `tick` (up to `until`) that holds `before`,
+## stopping at the first that does not.
+func _carry_forward(tick: int, before: _PropertySnapshot, actual: _PropertySnapshot, until: int) -> void:
+	var t := tick + 1
+	while t <= until and _state_history.has(t):
+		if not _state_history.get_snapshot(t).equals(before):
+			break
+		_state_history.set_snapshot(t, actual)
+		t += 1
 
 func set_predicted_tick(p_is_predicted_tick) -> void:
 	_is_predicted_tick = p_is_predicted_tick
@@ -229,11 +270,15 @@ func _submit_full_state(data: Array, tick: int) -> void:
 
 	var sender := multiplayer.get_remote_sender_id()
 	var snapshot := _full_state_encoder.decode(data, _state_property_config.get_properties_owned_by(sender))
+	var predicted: _PropertySnapshot = _state_history.get_snapshot(tick) if _state_history.has(tick) else null
 	if not _full_state_encoder.apply(tick, snapshot, sender):
 		# Invalid data
 		return
+	var actual: _PropertySnapshot = _state_history.get_snapshot(tick)
+	_check_prediction(predicted, actual)
 
 	_latest_state_tick = tick
+	_refresh_copies(tick, predicted, actual)
 	if NetworkRollback.enable_diff_states:
 		_ack_full_state.rpc_id(sender, tick)
 
@@ -246,11 +291,23 @@ func _submit_diff_state(data: PackedByteArray, tick: int, reference_tick: int) -
 
 	var sender = multiplayer.get_remote_sender_id()
 	var diff_snapshot := _diff_state_encoder.decode(data, _state_property_config.get_properties_owned_by(sender))
+	var predicted: _PropertySnapshot = _state_history.get_snapshot(tick) if _state_history.has(tick) else null
 	if not _diff_state_encoder.apply(tick, diff_snapshot, reference_tick, sender):
 		# Invalid data
 		return
+	# The state for `tick` is the reference's with the diff on top (an empty diff leaves the history
+	# at `tick` as it was, so read the reference, not the history)
+	var actual: _PropertySnapshot = null
+	if _state_history.has(reference_tick):
+		actual = _state_history.get_snapshot(reference_tick).merge(diff_snapshot)
+		_check_prediction(predicted, actual)
+		_state_history.set_snapshot(tick, actual)  # an empty diff left the tick's old (predicted) state
+	else:
+		_state_mismatch = true
 
 	_latest_state_tick = tick
+	if actual != null:
+		_refresh_copies(tick, predicted, actual)
 
 	if NetworkRollback.enable_diff_states:
 		if diff_ack_interval > 0 and tick > _next_diff_ack_tick:

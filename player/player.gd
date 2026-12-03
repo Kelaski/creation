@@ -128,6 +128,10 @@ func configure_rollback() -> void:
 		inputs.append("PlayerInput:" + prop)
 	rollback.state_properties = state
 	rollback.input_properties = inputs
+	# A joiner replays its own player only when the host's state differs from its prediction (a
+	# netfox patch): it used to replay its whole ping's worth of ticks every frame.
+	rollback.replay_only_on_mismatch = true
+	_RollbackHistoryTransmitter.refresh_predicted_copies = true  # ...which needs this (see there)
 	rollback.process_settings()
 	_setup_state_tick = rollback.get_last_known_state()
 
