@@ -68,8 +68,10 @@ Others' movement stayed smooth (stalls at most 0.1% of moving frames). Checks: `
 `combat-dual`, `server` pass with no corrections.
 
 Seen in passing, not caused by this (it shows with the interval at 1 too): in a 6-player crowd run
-the host logs `get_remote_sender_id on a null value` in netfox's `_ack_full_state` twice while a
-joiner connects (an ack for a player node no longer in the tree).
+the host logged `get_remote_sender_id on a null value` in netfox's `_ack_full_state` twice while a
+joiner connected (an ack for a player node out of the tree). ~~Open~~ fixed (user, "Yes, fix it"):
+the transmitter's input, state and ack handlers skip a node outside the tree (`[creation patch]`,
+as `PeerVisibilityFilter`'s). The 6-player crowd run is free of script errors.
 
 ## Not done yet (next candidates)
 

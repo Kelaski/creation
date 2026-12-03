@@ -287,6 +287,8 @@ func _notification(what):
 
 @rpc("any_peer", "unreliable", "call_remote")
 func _submit_input(tick: int, data: Array) -> void:
+	if not is_inside_tree():
+		return  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
 	if not _is_initialized:
 		# Settings not processed yet
 		return
@@ -301,6 +303,8 @@ func _submit_input(tick: int, data: Array) -> void:
 # `serialized_state` is a serialized _PropertySnapshot
 @rpc("any_peer", "unreliable_ordered", "call_remote")
 func _submit_full_state(data: Array, tick: int) -> void:
+	if not is_inside_tree():
+		return  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
 	if not _is_initialized:
 		# Settings not processed yet
 		return
@@ -324,6 +328,8 @@ func _submit_full_state(data: Array, tick: int) -> void:
 # State is a serialized _PropertySnapshot (Dictionary[String, Variant])
 @rpc("any_peer", "unreliable_ordered", "call_remote")
 func _submit_diff_state(data: PackedByteArray, tick: int, reference_tick: int) -> void:
+	if not is_inside_tree():
+		return  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
 	if not _is_initialized:
 		# Settings not processed yet
 		return
@@ -357,6 +363,8 @@ func _submit_diff_state(data: PackedByteArray, tick: int, reference_tick: int) -
 
 @rpc("any_peer", "reliable", "call_remote")
 func _ack_full_state(tick: int) -> void:
+	if not is_inside_tree():
+		return  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
 	var sender_id := multiplayer.get_remote_sender_id()
 	_ackd_state[sender_id] = tick
 
@@ -364,6 +372,8 @@ func _ack_full_state(tick: int) -> void:
 
 @rpc("any_peer", "unreliable_ordered", "call_remote")
 func _ack_diff_state(tick: int) -> void:
+	if not is_inside_tree():
+		return  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
 	var sender_id := multiplayer.get_remote_sender_id()
 	_ackd_state[sender_id] = tick
 
