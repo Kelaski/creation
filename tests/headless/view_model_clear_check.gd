@@ -298,11 +298,17 @@ func _bob() -> void:
 	_check(float(aimed[2]) < 0.01, "but not when aimed (%.2f)" % float(aimed[2]))
 	_run_bob(7.4, 0.0)
 	_vm._since_fire = 0.0  # a shot while running
-	for n: int in 6:  # 0.1 s
+	for n: int in 2:  # two frames
 		_vm._process(1.0 / 60.0)
 		_vm._since_fire = 0.0
-	_check(_vm.chest_weight() < 0.05, "a shot drops it straight back to the hip (%.2f after 0.1 s)" % _vm.chest_weight())
+	_check(_vm.chest_weight() < 0.05, "a shot snaps it back to the hip (%.2f after two frames)" % _vm.chest_weight())
 	_vm._since_fire = 10.0
+	_run_bob(7.4, 0.0)
+	_p.input.fire_held = true  # the trigger pressed, before any shot lands
+	for n: int in 2:
+		_vm._process(1.0 / 60.0)
+	_check(_vm.chest_weight() < 0.05, "pressing fire snaps it back at once (%.2f after two frames)" % _vm.chest_weight())
+	_p.input.fire_held = false
 	_run_bob(7.4, 0.0)
 	_p.velocity = Vector3.ZERO
 	for n: int in 18:  # 0.3 s

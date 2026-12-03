@@ -71,15 +71,15 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 @export var sway_return: float = 9.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
-## Moving on the ground carries the gun to your chest (as sprinting in Call of Duty): pulled in and
+## Moving (on the ground or in the air) carries the gun to your chest (as sprinting in Call of Duty): pulled in and
 ## down by chest_position and turned by chest_rotation (degrees: muzzle down, well across to the left,
-## canted), fully at bob_full_speed. It eases in at chest_ease and drops straight back to the hip
-## (chest_drop per second) when you fire, aim or reload, staying down chest_fire_hold seconds after a
+## canted), fully at bob_full_speed. It eases in at chest_ease and snaps back to the hip (chest_drop
+## per second) the moment you press fire or aim, or reload, staying down chest_fire_hold seconds after a
 ## shot so a burst never bobs between chest and hip. Not the bat (it stays raised).
 @export var chest_position: Vector3 = Vector3(-0.03, 0.0, 0.03)
 @export var chest_rotation: Vector3 = Vector3(-15.0, 58.0, 10.0)
 @export var chest_ease: float = 4.0
-@export var chest_drop: float = 14.0
+@export var chest_drop: float = 40.0
 @export var chest_fire_hold: float = 0.45
 
 var _player: Player
@@ -196,9 +196,10 @@ func _chest(delta: float) -> float:
 	var v: Vector3 = _player.velocity
 	var speed: float = Vector2(v.x, v.z).length()
 	var m: Motor = _player.motor
-	var busy: bool = _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
+	var pi: PlayerInput = _player.input
+	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 			or _weapon.reloading > 0.0
 	var want: float = 0.0
-	if _built != "bat" and not busy and m.on_floor_now() and not m.sliding:
+	if _built != "bat" and not busy and not m.sliding:
 		want = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0)
 	_chest_w = move_toward(_chest_w, want, (chest_ease if want > _chest_w else chest_drop) * delta)
 	return chest_weight()
