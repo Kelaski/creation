@@ -13,8 +13,10 @@ var pid: int = -1
 var token: String = ""
 
 
-## Starts the server on `port` (ENet: this game and LAN friends) and `dual_port` (the stand-in for
-## Steam). Returns OK, or an error when the process could not be started.
+## Starts the server: this game joins it on `port` (ENet, this PC only). Friends come through Steam
+## (`dual_port` 0: the server starts Steam and takes this account's Steam connections), or through
+## ENet on `dual_port` (the stand-in for Steam in the headless checks). Returns OK, or an error when
+## the process could not be started.
 func start(port: int, dual_port: int) -> Error:
 	stop()
 	token = Crypto.new().generate_random_bytes(TOKEN_BYTES).hex_encode()
@@ -22,7 +24,8 @@ func start(port: int, dual_port: int) -> Error:
 	if OS.has_feature("editor"):  # run from the editor binary: it must be told which project
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--headless", "--log-file", ProjectSettings.globalize_path(LOG_PATH), "--",
-			"--server", "--port=%d" % port, "--dual-port=%d" % dual_port, "--owner-token=" + token])
+			"--server", "--port=%d" % port, "--owner-token=" + token,
+			"--dual-port=%d" % dual_port if dual_port > 0 else "--steam"])
 	pid = OS.create_process(OS.get_executable_path(), args)
 	if pid <= 0:
 		pid = -1

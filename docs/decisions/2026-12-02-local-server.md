@@ -83,20 +83,40 @@ Checks: `run_net_check.sh local` (`server_net_check.gd`):
 Pass. `server_net_check` now puts Main at `/root/Main`, as when the game runs, because a started
 server runs the real main scene and node paths must match.
 
+## Over Steam: "Host with separate server"
+
+User, 2026-12-02: "I'll be using Steam friends to test, as the game will only be joinable through
+steam." → "Yes, build it".
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Who makes the Steam lobby | **The host's game** (`NetSession.host_steam_lobby`): invites, the browser, "Join Game" and the overlay work as with Host. It opens no Steam connection of its own and mirrors the lobby's browser data from the server's snapshots | It is the game the player sees; the server is headless | — |
+| Who takes friends' Steam connections | **The server process** (`--server --steam`, `NetSession.host_local_steam`): it starts Steam (allowed headless only here) and listens on this account's Steam id. Friends connect to the lobby owner as with Host, and land on the server as the only copy listening | One Steam account cannot connect to itself; the host's game joins over local ENet | the real test says otherwise (below) |
+| Lobby membership | **The host's game sends the server the lobby's member ids** every 0.25 s when they change (`_net_members`, accepted from the owner only). The server admits Steam joiners on that list (with the same 3 s wait for lag) | The server is not in the lobby, so it cannot ask Steam who is | — |
+| The local side | **Bound to 127.0.0.1, and admits only the owner's token** ("Join this game through Steam." otherwise) | Nobody may skip the lobby by connecting to the port | — |
+| Menu | **"Host with separate server"** under Host (experimental tooltip). Host is unchanged and stays the fallback | Friends test it without a command line | the split proves itself (it may become Host) |
+| A server that cannot start | Its reason goes to its log. The host's game shows "Hosting with a separate server didn't work: <reason>. Use Host instead." | — | — |
+
+Checks: `run_net_check.sh server` now also has an intruder (the local port, no token): turned away.
+Over ENet, `local`, `server`, `lobby small`, `combat-dual` and `net_session_check` pass.
+
+**Not testable here (needs Steam):**
+- Whether the second copy can start Steam on the same account.
+- Whether friends' connections reach it rather than the host's game.
+- The member relay end to end.
+- Steam's names in the server.
+
 ## Not done (needed before players can use it)
 
-1. **The real Steam test, on the user's PCs.** Two processes of the same game on one Steam account:
-   both start Steam; which one gets friends' P2P connections? If both would, the host's own game
-   must start without Steam (`--no-steam`) and the server process owns the lobby, invites and
-   friends' connections.
+1. **The real Steam test, on the user's PCs** with "Host with separate server" (built, above). If the
+   second copy cannot start Steam, or connections go to the host's game: fall back to the server
+   process owning the lobby too, with the host's game starting without Steam.
 2. ~~A server with no player of its own~~ done (above).
 3. ~~Starting and watching the process~~ done (above). Not tried yet from an exported build.
-5. A menu button (or setting) for hosting with a separate server, once item 1 says how Steam fits.
-4. Kicking or refusing joiners per side (`DualPeer` passes them to the side that owns them; the
-   Steam membership check in `NetSession._on_auth_host` must look up the Steam side only).
+5. ~~A menu button~~ done (above).
+4. ~~Refusing joiners per side~~ done: the Steam side checks membership, the local side admits only
+   the owner.
 
 ## Seen in passing
 - ~~netfox's `PeerVisibilityFilter` logs `get_peers on a null value` when a joiner leaves~~ fixed
   (above).
-- Over Steam, the owner joins by local ENet and so skips the Steam lobby-membership check; the
-  server must still check friends coming through Steam (item 4).

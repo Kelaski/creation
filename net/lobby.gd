@@ -287,6 +287,8 @@ func _ev_lobby(snapshot: Dictionary) -> void:
 		changed.emit()
 		return
 	_apply_snapshot(snapshot)
+	if has_controls():
+		_mirror()  # the owner's game of a server process holds the Steam lobby the browser shows
 	changed.emit()
 
 
@@ -351,7 +353,8 @@ func _broadcast() -> void:
 	_ev_lobby.rpc(_snapshot())
 
 
-## Host: what the Steam lobby shows the browser (mode, "In lobby" / "In match") and who may join
+## Host (or the owner's game of a server process, which made the Steam lobby): what the Steam lobby
+## shows the browser (mode, "In lobby" / "In match") and who may join
 ## it (privacy). The session ignores it unless we host over Steam.
 func _mirror() -> void:
 	if session == null or not session.has_method("mirror_lobby"):

@@ -15,7 +15,8 @@ extends Node
 ## headless, no screens: hosts on --port (and --dual-port=<n> too, the stand-in for Steam), gives the
 ## host's controls to the joiner with the same --owner-token=<secret>, and quits when that joiner
 ## leaves. A joiner's --owner-token sends it. --host --local-server: this game starts such a server
-## itself (on --port and the port after it) and joins it as its owner; leaving closes it. With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
+## itself (on --port and the port after it) and joins it as its owner; leaving closes it. The menu's
+## "Host with separate server" does the same over Steam (host_steam_local). With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
 ## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
 
 const MATCH_SCENE: PackedScene = preload("res://maps/net_test.tscn")
@@ -34,6 +35,8 @@ const LOCAL_TRIES: int = 20
 const LOCAL_STOP_S: float = 3.0  ## after leaving, the server gets this long to close itself
 const OWNER_WAIT_S: float = 30.0  ## --server with an owner token: quits if the owner is not in by then
 const LOCAL_FAILED: String = "The server stopped (see %s)."
+const LOCAL_START_FAILED: String = "Hosting with a separate server didn't work: %s. Use Host instead."
+const SERVER_FAIL_MARK: String = "the server could not start: "  ## in the server's log, before why
 
 @onready var _ui: CanvasLayer = $Ui
 
@@ -88,6 +91,7 @@ func show_main_menu(message: String = "") -> void:
 	menu.set_steam_available(steam_ok)
 	menu.show_message(message if message != "" or steam_ok else NetSession.steam.error())
 	menu.host_pressed.connect(host_steam)
+	menu.host_server_pressed.connect(host_steam_local)
 	menu.browse_pressed.connect(_show_browser)
 	menu.settings_pressed.connect(open_settings)
 
@@ -205,14 +209,16 @@ func host_enet(port: int) -> void:
 
 ## A server with no player (--server): one more joiner than a playing host takes, the host's
 ## controls for the owner token's joiner. The lobby opens on NetSession.hosted.
-func host_server(port: int, dual_port: int) -> void:
+func host_server(port: int, dual_port: int, steam_side: bool = false) -> void:
 	_drop_connection()
 	_server = true
 	_set_screen(null)
 	NetSession.max_clients = NetSession.MAX_CLIENTS + 1
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
-	if dual_port > 0:
+	if steam_side:
+		NetSession.host_local_steam(port)
+	elif dual_port > 0:
 		NetSession.host_dual(port, dual_port)
 	else:
 		NetSession.host(port)
@@ -303,20 +309,41 @@ func _leave_local() -> void:
 		_closing.erase(s))
 
 
-## Starts a server with no player in its own process (this game's executable, headless) on `port`
-## and the port after it, and joins it as its owner. Its friends join `port` (ENet) for now.
+## Starts a server with no player in its own process (this game's executable, headless) and joins
+## it as its owner on `port`. Its friends join the port after it (ENet: the headless checks).
 func host_local(port: int) -> void:
 	_drop_connection()
 	show_connecting()
+	NetSession.player_name = ""  # the server names its owner "Player 1"
+	_start_local(port, port + 1)
+
+
+## Hosting with a separate server over Steam (the menu): this game makes the Steam lobby (invites,
+## the browser, "Join Game"), then starts the server, which takes the friends' Steam connections,
+## and joins it on this PC as its owner.
+func host_steam_local() -> void:
+	_drop_connection()
+	show_connecting()
+	NetSession.player_name = NetSession.steam.persona_name()
+	if not NetSession.lobby_ready.is_connected(_on_lobby_ready):
+		NetSession.lobby_ready.connect(_on_lobby_ready, CONNECT_ONE_SHOT)
+	NetSession.host_steam_lobby(Lobby.settings["privacy"] as int)
+
+
+func _on_lobby_ready() -> void:
+	_start_local(NetSession.DEFAULT_PORT, 0)
+
+
+## Starts the server process and joins it shortly (it takes a moment to listen).
+func _start_local(port: int, dual_port: int) -> void:
 	var s := LocalServer.new()
-	if s.start(port, port + 1) != OK:
-		show_main_menu("Couldn't start the server")
+	if s.start(port, dual_port) != OK:
+		leave("Couldn't start the server")
 		return
 	_local = s
 	_local_port = port
 	_local_tries = 0
 	NetSession.owner_token = s.token
-	NetSession.player_name = ""  # the server names its owner "Player 1"
 	get_tree().create_timer(LOCAL_FIRST_TRY_S).timeout.connect(_join_local.bind(s))
 
 
@@ -324,7 +351,7 @@ func _join_local(s: LocalServer) -> void:
 	if s != _local:
 		return  # left meanwhile
 	_local_tries += 1
-	NetSession.join("127.0.0.1", _local_port)
+	NetSession.join_local(_local_port)
 
 
 ## A join to our own server failed: it may still be starting up. True: trying again.
@@ -335,11 +362,17 @@ func _retry_local() -> bool:
 	return true
 
 
-## Why we lost our own server: it stopped (crashed, or never started), else the reason given.
+## Why we lost our own server: it could not start (its reason, from its log), it stopped (a
+## crash), else the reason given.
 func _local_reason(reason: String) -> String:
-	if _local != null and not _local.running():
-		return LOCAL_FAILED % ProjectSettings.globalize_path(LocalServer.LOG_PATH)
-	return reason
+	if _local == null or _local.running():
+		return reason
+	var log_text: String = FileAccess.get_file_as_string(LocalServer.LOG_PATH)
+	var at: int = log_text.find(SERVER_FAIL_MARK)
+	if at >= 0:
+		var why: String = log_text.substr(at + SERVER_FAIL_MARK.length()).get_slice("\n", 0).strip_edges()
+		return LOCAL_START_FAILED % why
+	return LOCAL_FAILED % ProjectSettings.globalize_path(LocalServer.LOG_PATH)
 
 
 func _start_from_args() -> void:
@@ -347,6 +380,7 @@ func _start_from_args() -> void:
 	var address: String = ""
 	var hosting: bool = false
 	var local: bool = false
+	var steam_side: bool = false
 	var dual_port: int = 0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--host":
@@ -355,6 +389,8 @@ func _start_from_args() -> void:
 			_server = true
 		elif arg == "--local-server":
 			local = true
+		elif arg == "--steam":
+			steam_side = true
 		elif arg.begins_with("--dual-port="):
 			dual_port = arg.substr(12).to_int()
 		elif arg.begins_with("--owner-token="):
@@ -366,7 +402,7 @@ func _start_from_args() -> void:
 	if address != "":
 		join_enet(address, port)
 	elif _server:
-		host_server(port, dual_port)
+		host_server(port, dual_port, steam_side)
 	elif hosting and local:
 		host_local(port)
 	elif hosting:
@@ -460,7 +496,7 @@ func _on_disconnected(reason: String) -> void:
 
 func _on_failed(reason: String) -> void:
 	if _server:
-		push_error("Main: the server could not start: %s" % reason)
+		push_error("Main: " + SERVER_FAIL_MARK + reason)
 		_quit_game.call_deferred()
 		return
 	if _retry_local():

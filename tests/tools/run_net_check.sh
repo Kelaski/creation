@@ -54,9 +54,11 @@ if [ "$MODE" = server ]; then
 	game owner --join=127.0.0.1 --port=$PORT --owner-token=$TOKEN
 	sleep 1
 	game friend --join=127.0.0.1 --port=$DUAL
+	sleep 1
+	game intruder --join=127.0.0.1 --port=$PORT
 	wait $PIDS
 	fail=0
-	for role in server owner friend; do
+	for role in server owner friend intruder; do
 		log="$OUT/server-$role.log"
 		echo "== $role"
 		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"

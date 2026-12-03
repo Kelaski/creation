@@ -28,6 +28,11 @@ func _init(a: MultiplayerPeer, b: MultiplayerPeer) -> void:
 		p.peer_disconnected.connect(_on_inner_disconnected)
 
 
+## The first inner peer (`a`): on a server process, the local side its owner's game joins.
+func local_side() -> MultiplayerPeer:
+	return _peers[0]
+
+
 ## Which inner peer `id` came through (null: not connected).
 func owner_of(id: int) -> MultiplayerPeer:
 	return _owner_of.get(id)

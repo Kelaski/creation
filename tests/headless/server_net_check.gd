@@ -18,6 +18,8 @@ extends Node
 ##   crash (--role=crash, Main --host --local-server --port=<n>, also `run_net_check.sh local`): once
 ##     in the lobby it ends its own server's process (a crash), and lands on the menu saying the
 ##     server stopped.
+##   intruder (--role=intruder, joins --port with no token): the local side admits only the owner, so
+##     it lands on the menu with NetSession.LOCAL_SIDE_OWNER_ONLY.
 ## Each game logs PASS / FAIL lines and ends with RESULT PASS or RESULT FAIL (the server's last
 ## RESULT line counts: it writes one when its owner leaves, and FAIL if it is still up after that).
 
@@ -66,6 +68,8 @@ func _ready() -> void:
 			await _run_friend()
 		"crash":
 			await _run_crash()
+		"intruder":
+			await _run_intruder()
 		_:
 			_check(false, "a known --role (server, owner or friend): '%s'" % _role)
 	_finish()
@@ -244,3 +248,13 @@ func _run_crash() -> void:
 		return menu != null and (menu.get_node(^"%Status") as Label).text.begins_with("The server stopped"), 30.0)
 	var menu := _main.current_screen() as MainMenu
 	_check(ok, "the menu says the server stopped (%s)" % ((menu.get_node(^"%Status") as Label).text if menu != null else "no menu"))
+
+
+# ---- Intruder
+
+func _run_intruder() -> void:
+	var ok: bool = await _until(func() -> bool:
+		var menu := _main.current_screen() as MainMenu
+		return menu != null and (menu.get_node(^"%Status") as Label).text.contains(NetSession.LOCAL_SIDE_OWNER_ONLY), 30.0)
+	_check(ok, "turned away from the local side: '%s'" % NetSession.LOCAL_SIDE_OWNER_ONLY)
+	_check(Lobby.roster.is_empty(), "never in the lobby")
