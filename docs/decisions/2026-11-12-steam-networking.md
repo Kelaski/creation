@@ -32,5 +32,5 @@ Source project: `~\Documents\TagRush\scripts\autoload\net.gd` (read-only).
 - **Assumed:** the lobby filter tag value is the project's name (`creation`).
 - Loadout changes while dead or mid-match: the later loadout-screen pass (as in the combat record).
 - Ban lists, parties, matchmaking beyond the browser: later.
-- The ENet throttle fix (`docs/notes/netfox-api.md`) must be rechecked for `SteamMultiplayerPeer`: netfox sends inputs and states unreliably.
+- The ENet throttle fix (`docs/notes/netfox-api.md`) must be rechecked for `SteamMultiplayerPeer`: netfox sends inputs and states unreliably. Steam peers now send without Nagle batching (`2026-12-02-lobby-stutter-linux-settings.md`).
 - **Assumed:** a tie on the kill target can't happen (kills land one at a time on the host), so the first to reach it wins.
