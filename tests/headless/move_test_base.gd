@@ -22,6 +22,9 @@ func _check(ok: bool, what: String) -> void:
 
 ## Arena and player in the tree, with a time limit on the whole run.
 func _setup(limit_s: float = 120.0) -> void:
+	# These checks step the game by hand, one DT per tick, inside 60 Hz physics frames, and count
+	# ticks at that rate; the game's own tick rate (netfox/time/tickrate) is covered by the net checks.
+	NetworkTime._tickrate = roundi(1.0 / DT)
 	get_tree().create_timer(limit_s).timeout.connect(func() -> void:
 		print("TEST FAIL: timed out")
 		get_tree().quit(1))

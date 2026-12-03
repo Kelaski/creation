@@ -37,7 +37,7 @@ var frozen_until_tick: int = -1
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
 @onready var tick_interpolator: TickInterpolator = $TickInterpolator
 
-## How this player is drawn on a joiner when it is someone else's (see RemoteView).
+## How this player is drawn when it is someone else's (see RemoteView).
 var remote_view: RemoteView = RemoteView.new(self)
 
 ## The components' packed rollback state (PackedState), as properties of this node. netfox decides
@@ -105,8 +105,9 @@ func _on_after_rollback_loop() -> void:
 ## changing PlayerInput's authority.
 func refresh_owner() -> void:
 	var local: bool = input.is_multiplayer_authority()
-	# A joiner draws everyone else through RemoteView's buffer instead of TickInterpolator's blend.
-	remote_view.active = not local and not multiplayer.is_server()
+	# Everyone else is drawn through RemoteView's buffer instead of TickInterpolator's blend, on the
+	# host too (a joiner's late input there used to hold them still, then jump them).
+	remote_view.active = not local
 	tick_interpolator.enabled = not remote_view.active
 	head.setup(self, local)
 	visuals.setup(local)

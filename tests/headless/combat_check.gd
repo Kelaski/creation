@@ -129,6 +129,7 @@ func _equip(id: String) -> void:
 func _frame() -> void:
 	await get_tree().physics_frame
 	_tick += 1
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	for p: Player in _players:
 		p.input.view_tick = _tick
@@ -428,6 +429,7 @@ func _replayed_shot_counts_once() -> void:
 	_p.input.ads_held = true
 	await get_tree().physics_frame
 	_tick += 1
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	var before: Dictionary = _snapshot(_p)
 	var shots: Array[int] = [0]
@@ -461,6 +463,7 @@ func _predicted_shot_claims_nothing() -> void:
 	_p.input.ads_held = true
 	await get_tree().physics_frame
 	_tick += 1
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	var before: Dictionary = _snapshot(_p)
 	_p.input.view_tick = _tick
@@ -1020,7 +1023,7 @@ func _round_reset_revives_and_heals() -> void:
 	_check(not a.life.alive and is_equal_approx(_hp(a), 0.0), "one dead (hp %.1f)" % _hp(a))
 	_check(b.life.alive and is_equal_approx(_hp(b), 40.0) and is_equal_approx(b.health.hp, 40.0), "one hurt (hp %.1f)" % _hp(b))
 	var respawns: int = a.life.respawn_count
-	var start: int = _combat.now_tick.call() + Combat.RESPAWN_LEAD
+	var start: int = _combat.now_tick.call() + Combat.respawn_lead()
 	var spawns: Dictionary[int, Vector3] = {_id(a): ROUND_A, _id(b): ROUND_B, 1: ROUND_C}
 	_combat.round_reset(spawns, start, "round@2")
 	_check(is_equal_approx(_hp(a), 100.0) and is_equal_approx(_hp(b), 100.0), "the host has both at full health (%.1f, %.1f)" % [_hp(a), _hp(b)])
@@ -1059,7 +1062,7 @@ func _round_reset_ends_links_and_stuck() -> void:
 	await _press(_p)
 	_check(_combat.link_of(me) == m and _combat.link_of(m) == me and _p.slots.link_on, "linked before the round (%d)" % _combat.link_of(me))
 	_combat._hazards._stuck[e] = [1.5, 3.0]  # as if stuck in a wall for 1.5 s
-	var start: int = _combat.now_tick.call() + Combat.RESPAWN_LEAD
+	var start: int = _combat.now_tick.call() + Combat.respawn_lead()
 	var spawns: Dictionary[int, Vector3] = {me: ROUND_A, m: ROUND_B, e: ROUND_C}
 	_combat.round_reset(spawns, start, "round@3")
 	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0, "round reset: the link is over for both (%d, %d)" % [_combat.link_of(me), _combat.link_of(m)])

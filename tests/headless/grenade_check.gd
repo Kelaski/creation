@@ -105,6 +105,7 @@ func _frame(only: Array[Player] = []) -> void:
 	await get_tree().physics_frame
 	_tick += 1
 	_proj.step_to(_tick + 1)
+	_combat.record_history(_tick)
 	_combat.host_tick(DT, _tick)
 	for p: Player in (only if not only.is_empty() else _players):
 		p.input.view_tick = _tick

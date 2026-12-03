@@ -44,11 +44,11 @@ const WALL_PIERCE_DEPTH: float = 1.0  ## a wall the sniper goes through is at mo
 const MASK_WALLS: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID | Motor.L_BORDER
 ## Healing is told to everyone at most this often (TagRush synced hp every 0.1 s), and at once
 ## when it reaches max health.
-const HEAL_SEND_TICKS: int = 6
-## A respawn is announced this many ticks before it happens, so every game has the request
-## before its tick comes round.
-const RESPAWN_LEAD: int = 12
-const SEEN_KEEP_TICKS: int = 128  ## how long a (player, tick) shot key is remembered
+const HEAL_SEND_S: float = 0.1
+## A respawn is announced this long before it happens, so every game has the request before its
+## tick comes round (respawn_lead() in ticks).
+const RESPAWN_LEAD_S: float = 0.2
+const SEEN_KEEP_S: float = 2.0  ## how long a (player, tick) shot key is remembered
 const THROWN_START_UP: float = 1.3  ## a thrown gun leaves from this high above its victim's feet
 const BUBBLE_LATENCY: float = 0.1  ## s added to a Bubble on the host, for shots already on their way (TagRush)
 
@@ -90,10 +90,12 @@ var _pending_health: Dictionary[int, Array] = {}  ## id -> [hp, max_hp] from the
 ## multiplayer to ask.
 func _enter_tree() -> void:
 	NetworkTime.after_tick.connect(_on_after_tick)
+	NetworkRollback.after_prepare_tick.connect(_on_after_prepare_tick)
 
 
 func _exit_tree() -> void:
 	NetworkTime.after_tick.disconnect(_on_after_tick)
+	NetworkRollback.after_prepare_tick.disconnect(_on_after_prepare_tick)
 
 
 func _ready() -> void:
@@ -488,17 +490,30 @@ func _on_after_tick(delta: float, tick: int) -> void:
 	host_tick(delta, tick)
 
 
-## Once per tick on the host (NetworkTime.after_tick): history for lag compensation,
-## respawns, kill heals, regen.
+static func respawn_lead() -> int:
+	return roundi(RESPAWN_LEAD_S * NetworkTime.tickrate)
+
+
+## Every tick netfox prepares, on the host: lag compensation's history (see LagCompensation.record).
+func _on_after_prepare_tick(tick: int) -> void:
+	if multiplayer.is_server():
+		record_history(tick)
+
+
+func record_history(tick: int) -> void:
+	var list: Array[Player] = []
+	list.assign(_players.values())
+	_lag.record(tick, list)
+
+
+## Once per tick on the host (NetworkTime.after_tick): respawns, kill heals, regen.
 func host_tick(delta: float, tick: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_time += delta
-	var list: Array[Player] = []
-	list.assign(_players.values())
-	_lag.record(tick, list)
+	var keep: int = roundi(SEEN_KEEP_S * NetworkTime.tickrate)
 	for key: String in _seen.keys():
-		if _seen[key] < tick - SEEN_KEEP_TICKS:
+		if _seen[key] < tick - keep:
 			_seen.erase(key)
 	_start_bubbles()
 	_team.tick(tick)
@@ -516,7 +531,7 @@ func host_tick(delta: float, tick: int) -> void:
 		var p: Player = _players.get(id)
 		if p == null:
 			_heal_dirty.erase(id)
-		elif _hp[id] >= max_hp_of(p) or tick - _heal_sent.get(id, -HEAL_SEND_TICKS) >= HEAL_SEND_TICKS:
+		elif _hp[id] >= max_hp_of(p) or tick - _heal_sent.get(id, -1000000) >= roundi(HEAL_SEND_S * NetworkTime.tickrate):
 			_heal_dirty.erase(id)
 			_heal_sent[id] = tick
 			_ev_healed.rpc(id, _hp[id])
@@ -534,7 +549,7 @@ func _tick_respawns(tick: int) -> void:
 			continue
 		if not live and not d.sent:
 			d.respawn_tick = int(d.respawn_tick) + 1
-		if not d.sent and tick >= int(d.respawn_tick) - RESPAWN_LEAD:
+		if not d.sent and tick >= int(d.respawn_tick) - respawn_lead():
 			d.sent = true
 			var m: float = max_hp_of(p)
 			_hp[id] = m
@@ -549,7 +564,7 @@ func _tick_respawns(tick: int) -> void:
 ## (peer id -> position) gets a full respawn there on that tick, alive or dead, their Interlink
 ## link and Phantom stuck damage ended. `key` names the
 ## request ("round@3"): it sorts after a "respawn@..." already announced for the same tick, so the
-## round's position is the one that stands. Announce it Combat.RESPAWN_LEAD ticks ahead.
+## round's position is the one that stands. Announce it Combat.respawn_lead() ticks ahead.
 func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> void:
 	if not multiplayer.is_server():
 		return

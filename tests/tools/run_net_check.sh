@@ -130,8 +130,8 @@ HOST_ARGS=""
 COMPARE=""
 JOIN_AFTER=2
 case "$MODE" in
-	combat) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 6" ;;
-	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 24" ;;
+	combat) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13" ;;
+	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;

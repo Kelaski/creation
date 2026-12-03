@@ -45,9 +45,8 @@ const WEDGE_CREEP: float = 0.001
 ## depenetration or a teleport), with the stick held inward: back inside within RECOVER_TICKS.
 const RECOVER_OUT: Array[float] = [0.05, 0.15, 0.25]
 const RECOVER_TICKS: int = 15
-## Physics frames per second for this check (it runs many ticks). netfox's physics_factor
-## (physics rate / tick rate, an integer division) scales move_and_slide's shorter step back to
-## one tick's movement, so the rate must be a multiple of the tick rate (asserted in _ready).
+## Physics frames per second for this check (it runs many ticks). Motor scales move_and_slide's
+## shorter step back to one tick's movement (DT / physics step), at any rate.
 const PHYSICS_HZ: int = 240
 
 
@@ -55,10 +54,6 @@ func _ready() -> void:
 	get_tree().create_timer(175.0).timeout.connect(func() -> void:
 		print("TEST FAIL: timed out")
 		get_tree().quit(1))
-	if PHYSICS_HZ % NetworkTime.tickrate != 0:
-		print("TEST FAIL: PHYSICS_HZ %d is not a multiple of the tick rate %d" % [PHYSICS_HZ, NetworkTime.tickrate])
-		get_tree().quit(1)
-		return
 	Engine.physics_ticks_per_second = PHYSICS_HZ
 	_p = PLAYER_SCENE.instantiate() as Player
 	add_child(_p)

@@ -279,13 +279,12 @@ func _view_tick_for(tick: int) -> int:
 	return view_for(tick, multiplayer.is_server())
 
 
-## The host shows other players at the tick it simulates (and records them as shown then). A
-## joiner sends the view it latched with the input: the other players' state on screen that frame.
-## Not the joiner's OWN player's state tick: the host can only simulate that once the joiner's
-## input has reached it, so it trails the other players' state by that trip (~4 ticks at 150 ms).
+## The tick of the other players on screen when the input was latched: RemoteView's clock (the
+## host rewinds each victim a further RemoteView.lag_ticks). With nobody else drawn yet: the tick
+## itself on the host; on a joiner the newest state of its own player.
 func view_for(tick: int, is_host: bool) -> int:
 	if is_host:
-		return tick
+		return _view_now if RemoteView.shown_tick >= 0.0 and _view_now >= 0 else tick
 	if _shown_to >= 0:
 		return _view_now
 	var sync := get_parent().get_node_or_null(^"RollbackSynchronizer") as RollbackSynchronizer

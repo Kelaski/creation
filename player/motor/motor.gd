@@ -268,7 +268,11 @@ func finish_tick(delta: float) -> void:
 	_check_bounce_pad(delta)
 	if sliding and _on_floor:
 		_probe.slide_step(hvel, delta)
-	var f: float = NetworkTime.physics_factor
+	# move_and_slide moves velocity * its own frame delta (the physics step inside a physics frame,
+	# else the process frame's): scale so it moves exactly one tick's worth. Not netfox's
+	# physics_factor, which divides integers in a physics frame (60 Hz physics / 128 Hz ticks = 0).
+	var frame_dt: float = _body.get_physics_process_delta_time() if Engine.is_in_physics_frame() else _body.get_process_delta_time()
+	var f: float = delta / frame_dt if frame_dt > 0.0 else 1.0
 	var start: Vector3 = _body.global_position
 	_body.velocity *= f
 	_body.move_and_slide()

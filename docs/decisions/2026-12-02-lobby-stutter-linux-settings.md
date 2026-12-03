@@ -40,9 +40,9 @@ joiners against one host (report only; four games on one PC inflate the medians)
 | Frame-rate cap | **A slider from 0 to 360 with its own box**; 0 is no cap, 1-29 snap up to 30 (`GameSettings.FPS_MIN/FPS_MAX`). Replaces the fixed list (No cap, 60, 120, 144, 165, 240) of `2026-12-02-settings-pause.md` | User | — |
 
 ## Open / deferred
-- The host still draws joiners at their newest simulated state, so a joiner's lost input packet shows as
-  a one-tick hitch on the host (stalls ~10% at 5% loss). Fixing it needs the host's lag compensation to
-  rewind each joiner to what the host drew.
+- ~~The host still draws joiners at their newest simulated state, so a joiner's lost input packet shows as
+  a one-tick hitch on the host (stalls ~10% at 5% loss).~~ Done 2026-12-02: `2026-12-02-tickrate-128.md`
+  (the host draws joiners through RemoteView; stalls 0%). That file also replaces the tick counts above.
 - netfox prints `Cannot call method 'get_peers' on a null value` (`peer-visibility-filter.gd:89`) as the
   host shuts down after a peer leaves: an addon bug at teardown, harmless.
 - Steam itself (relay, `no_nagle`) can only be checked in a real two-PC test.

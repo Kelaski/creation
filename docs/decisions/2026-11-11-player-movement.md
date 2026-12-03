@@ -14,7 +14,7 @@ Source project for movement and ability code: `~\Documents\TagRush` (Godot 4.7, 
 | Players per match | 4–10 | User | matches grow past 10 |
 | Authority | Host decides movement; each player predicts their own movement, and the host corrects it | Strangers play together. **Changes TagRush's model**, where each player decided their own movement and the host only checked speeds | — |
 | Prediction framework | **netfox** addon (rollback, tick loop, input sync, interpolation) over the Steam peer | User picked it over writing our own step function and netcode, and over node states + `MultiplayerSynchronizer` | netfox falls behind Godot releases, or blocks grapple/teleport rollback |
-| Tick rate | 60 Hz fixed physics tick | Affordable for a home host at 4–10 players | bandwidth trouble at 10 players |
+| Tick rate | ~~60 Hz fixed physics tick~~ **128 Hz** since 2026-12-02 (user), see `2026-12-02-tickrate-128.md` | Affordable for a home host at 4–10 players | bandwidth trouble at 10 players |
 | Other players on screen | Shown slightly in the past, smoothed between snapshots | Standard method; hides jitter | — |
 | Transport | GodotSteam (GDExtension) + `SteamMultiplayerPeer` through Steam's relay; ENet on localhost in debug builds | Carried over from TagRush `net.gd` | — |
 | Feel | Same as TagRush: every tuning number kept as it was | User: "answered by Q4", the feel comes from the old code | after playtests in the new project |
