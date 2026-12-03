@@ -56,7 +56,7 @@ func _poll_weapon() -> void:
 	if _weapon.reloading > 0.0:
 		mag_label.text = "RELOADING  %.1fs" % _weapon.reloading
 		reload_bar.visible = true
-		reload_bar.value = clampf(1.0 - _weapon.reloading / _weapon.reload_time(), 0.0, 1.0)
+		reload_bar.value = clampf(1.0 - _weapon.reloading / _weapon.reload_duration(), 0.0, 1.0)
 	else:
 		mag_label.text = "/ %d" % w.mag
 		reload_bar.visible = false

@@ -27,6 +27,9 @@ extends Resource
 @export var reload: float = 0.0
 ## Seconds to load one round. Above 0, the weapon reloads round by round, and firing cancels the reload.
 @export var reload_per_round: float = 0.0
+## Round-by-round weapons only: reloading from empty loads the whole magazine at once, taking this
+## many rounds' time (fewer than `mag` makes it quicker), and firing cannot cancel it. 0 = off.
+@export var empty_reload_rounds: float = 0.0
 
 @export_group("Player")
 @export var max_hp: float = 100.0

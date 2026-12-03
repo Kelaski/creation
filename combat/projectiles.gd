@@ -49,6 +49,8 @@ func spawn_thrown(shooter: int, victim: int, start: Vector3, vel: Vector3, spawn
 		var p: Player = combat.player_of(id) if combat != null else null
 		if p != null:
 			t.exclude.append(p.get_rid())
+			if id == victim and p.weapon != null:
+				t.weapon_id = p.weapon.weapon_id
 	_thrown.append(t)
 	add_child(t)
 	Sfx.play_at("thrown", start, 0.0, 50.0)

@@ -1,25 +1,90 @@
 class_name ViewModel
 extends Node3D
-## Your own gun in first person (placeholder boxes), under Head so it follows the view. Shown
-## only for the local, living player. Aiming (PlayerWeapon.ads_t) slides it to the centre and zooms
-## the camera by the weapon's `zoom`; a shot kicks it back, a bat swing sweeps it across, a reload
-## dips it. Purely visual: it reads rewound state and changes none.
+## Your own gun in first person (WeaponModel), under Head so it follows the view. Shown
+## only for the local, living player. At the hip it sits right at the camera, low and right with the
+## muzzle turned in towards the crosshair (as Counter-Strike); aiming (PlayerWeapon.ads_t) brings
+## its sights up to the eye, on the middle of the screen (WeaponModel.ads_position; the HUD hides the
+## crosshair then), and zooms the camera by the weapon's `zoom`. A shot kicks it back, a bat swing
+## brings the raised bat down across. Reloads, the pump and bolt between shots, the launcher drum's
+## turn and the bat twirl are WeaponModel's keyframed tracks, fed here from the weapon's state. On
+## top: a small bob with your steps, a dip when you land and a lift when you jump, and a sway that
+## trails your look (all much smaller aimed, none scoped).
+##
+## The gun draws with its own depth range (view_model.gdshader on every surface): the near plane
+## never cuts it and it draws over the world, so it never sinks into a wall and never has to move
+## away from the eye; its distance from the eye stays the same whatever you do. A scoped gun (the
+## sniper) hides itself once aimed and the HUD draws the full-screen scope (scope_active) over the
+## zoomed view. Purely visual: it reads rewound state and changes none.
 
-@export var hip_position: Vector3 = Vector3(0.22, -0.2, -0.4)
+## Render layer the view model is drawn on (20).
+const VIEW_LAYER: int = 1 << 19
+## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
+const SCOPE_ON: float = 0.6
+const SHADER: Shader = preload("res://player/view_model.gdshader")
+
+## The hip hold, grip position (WeaponModel.HIP adds each gun's own offset).
+@export var hip_position: Vector3 = Vector3(0.146, -0.11, -0.11)
+## The hip hold's turn (degrees): the muzzle in towards the crosshair.
+@export var hip_rotation: Vector3 = Vector3(3.0, 4.0, 0.0)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
-## Metres the gun is thrown back per point of the weapon's `kick`.
-@export var kick_back: float = 0.12
+## Metres the gun is thrown back per point of the weapon's `kick`, and at most.
+@export var kick_back: float = 0.012
+@export var kick_back_max: float = 0.035
 ## Radians the muzzle flips up per point of `kick`.
-@export var kick_pitch: float = 0.35
+@export var kick_pitch: float = 0.12
 @export var kick_recover: float = 10.0
-@export var reload_dip: float = 0.15
-@export var swing_deg: float = 70.0
+## How fast a round-by-round reload's held tilt blends in and out (per second).
+@export var hold_speed: float = 4.0
+## The bat at the moment of its swing: where the raised bat comes down to (degrees), and its grip.
+@export var swing_rotation: Vector3 = Vector3(-5.0, 35.0, -25.0)
+@export var swing_offset: Vector3 = Vector3(-0.08, 0.04, -0.06)
 ## Camera field of view (degrees, vertical), as TagRush's default.
 @export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
 ## Extra degrees while sprinting or sliding, so speed reads on screen.
 @export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
 ## How fast the field of view eases to its target (per second).
 @export var fov_ease: float = 14.0
+
+@export_group("Bob and sway")
+## Ground speed (m/s) at which the step bob is full size (the sprint speed).
+@export var bob_full_speed: float = 7.4
+## Step bob at full speed (m): up and down, and side to side (a figure eight).
+@export var bob_up: float = 0.006
+@export var bob_side: float = 0.004
+## Steps per second at a standstill's edge, and more per m/s.
+@export var bob_rate: float = 1.0
+@export var bob_rate_per_speed: float = 0.16
+## How fast the bob eases in and out (share per second).
+@export var bob_ease: float = 4.0
+## The gun rolls this far (degrees) while sprinting.
+@export var sprint_tilt_deg: float = 4.0
+## Landing dip (m per m/s of fall, at most land_max) and jump lift (m), springing back.
+@export var land_per_speed: float = 0.003
+@export var land_max: float = 0.02
+@export var jump_lift: float = 0.008
+@export var spring_k: float = 140.0
+@export var spring_damp: float = 18.0
+## Look sway: degrees the gun trails per degree you turn in a frame, at most sway_max, and how fast it
+## comes back (per second).
+@export var sway_per_deg: float = 0.25
+@export var sway_max_deg: float = 3.0
+@export var sway_return: float = 9.0
+## Share of the bob and sway left when fully aimed.
+@export var ads_bob_share: float = 0.2
+## Moving (on the ground, sliding or in the air) for chest_delay seconds carries the gun to your chest (as
+## sprinting in Call of Duty), plus the gun's own WeaponModel.chest_offset: pulled in and
+## down by chest_position and turned by chest_rotation (degrees: muzzle down, well across to the left,
+## canted), fully at bob_full_speed. It eases in at chest_ease and snaps back to the hip (chest_drop
+## per second) the moment you press fire or aim, or reload, staying down chest_fire_hold seconds after a
+## shot so a burst never bobs between chest and hip. Not the bat (it stays raised).
+@export var chest_position: Vector3 = Vector3(-0.03, 0.0, 0.03)
+@export var chest_rotation: Vector3 = Vector3(-15.0, 58.0, 10.0)
+@export var chest_ease: float = 4.0
+@export var chest_drop: float = 40.0
+@export var chest_fire_hold: float = 0.45
+## Seconds of moving faster than chest_min_speed (m/s), without shooting, before the carry starts.
+@export var chest_delay: float = 1.5
+@export var chest_min_speed: float = 1.0
 
 var _player: Player
 var _local: bool = false
@@ -28,6 +93,32 @@ var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
+var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
+var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
+var _reloading: bool = false
+var _empty: bool = true  ## the reload started with the gun empty (the rifle racks its handle)
+var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-round reload wraps)
+var _hold: float = 0.0  ## round-by-round reloads' held tilt, 0..1
+var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
+var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
+var _sight: Vector3 = Vector3.ZERO  ## the rear sight in the gun's frame (aimed kick pivots on it)
+var _reload_w: float = 0.0  ## 0..1: a reload eases the gun out of the aimed position
+var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
+var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
+var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
+var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
+# Bob and sway (visual state only).
+var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
+var _chest_w: float = 0.0  ## 0..1: how far the chest carry has eased in
+var _moving_for: float = 0.0  ## seconds you have kept moving without shooting
+var _bob_phase: float = 0.0
+var _sprint_w: float = 0.0
+var _was_floor: bool = true
+var _spring: float = 0.0  ## landing dip / jump lift (m), springing back to 0
+var _spring_v: float = 0.0
+var _look: Vector2 = Vector2.ZERO  ## last frame's yaw and pitch (radians)
+var _sway: Vector2 = Vector2.ZERO  ## the gun trailing your look (radians: yaw, pitch)
+var _bob: Vector3 = Vector3.ZERO  ## this frame's bob and sway position offset
 
 
 func setup(player: Player, local: bool) -> void:
@@ -39,6 +130,7 @@ func setup(player: Player, local: bool) -> void:
 		_camera.fov = base_fov
 	visible = local
 	if local:
+		_look = Vector2(player.input.yaw, player.input.pitch)
 		_rebuild()
 
 
@@ -52,6 +144,18 @@ func muzzle() -> Node3D:
 ## PlayerEvents.fired on your own player.
 func on_fired() -> void:
 	_kick = 1.0
+	_drum_base += WeaponModel.drum_shot_turn(_cycle())  # keep where the last turn got to
+	_since_fire = 0.0
+
+
+## This frame's bob, landing spring and sway as a position offset (m).
+func bob_offset() -> Vector3:
+	return _bob
+
+
+## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
+func chest_weight() -> float:
+	return _chest_w * _chest_w * (3.0 - 2.0 * _chest_w)
 
 
 func _process(delta: float) -> void:
@@ -61,21 +165,126 @@ func _process(delta: float) -> void:
 	if _weapon.weapon_id != _built:
 		_rebuild()
 	var w: WeaponStats = _weapon.stats()
-	var ads: float = _weapon.ads_t
+	_reload_w = move_toward(_reload_w, 1.0 if _weapon.reloading > 0.0 else 0.0, 6.0 * delta)
+	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
+	if _built == "bat":
+		ads = 0.0  # the bat has no sights: it stays raised
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var kick: float = w.kick if w != null else 0.0
-	var pos: Vector3 = hip_position.lerp(ads_position, ads)
-	pos.z += _kick * kick * kick_back * lerpf(1.0, 0.5, ads)
-	var rot: Vector3 = Vector3(_kick * kick * kick_pitch, 0.0, 0.0)
-	if _weapon.reloading > 0.0:
-		pos.y -= reload_dip
-		rot.x -= 0.4
+	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
+	pos.z += minf(_kick * kick * kick_back, kick_back_max) * lerpf(1.0, 0.5, ads)
+	var rot: Vector3 = _hip_rot * (1.0 - ads) + Vector3(_kick * kick * kick_pitch * lerpf(1.0, 0.4, ads), 0.0, 0.0)
+	# Aimed, the kick turns the gun about its rear sight, so the muzzle climbs while the sight stays on
+	# the eye line (turning about the grip, behind the eye, would swing the sight into the eye).
+	pos += (_sight - Basis.from_euler(rot) * _sight) * ads
 	if _built == "bat":
-		rot.y = -deg_to_rad(swing_deg) * _weapon.swing_t
-		rot.x -= 0.5 * _weapon.swing_t
-	position = pos
-	rotation = rot
+		var s: float = _weapon.swing_t
+		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
+		pos += swing_offset * s
+	var off: Array = _animate(delta)
+	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
+	var c: float = _chest(delta)
+	pos += (chest_position + WeaponModel.chest_offset(_built)) * c
+	rot += chest_rotation * (PI / 180.0) * c
+	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
+	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
+	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
+	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
+	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
+	if _model != null:
+		_model.visible = not _scoped
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
+
+
+## Eases the chest carry one frame on and returns its eased share (0..1).
+func _chest(delta: float) -> float:
+	var v: Vector3 = _player.velocity
+	var speed: float = Vector2(v.x, v.z).length()
+	var pi: PlayerInput = _player.input
+	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold
+	busy = busy or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
+	# The carry waits until you have kept moving (and not shooting) for chest_delay seconds.
+	var moving: bool = _built != "bat" and not busy and speed > chest_min_speed  # sliding counts
+	_moving_for = _moving_for + delta if moving else 0.0
+	var want: float = 0.0
+	if moving and _moving_for >= chest_delay:
+		want = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0)
+	_chest_w = move_toward(_chest_w, want, (chest_ease if want > _chest_w else chest_drop) * delta)
+	return chest_weight()
+
+
+## Steps, landing, jumping and look: sets _bob (position) and returns the rotation to add.
+func _bob_and_sway(delta: float, ads: float) -> Vector3:
+	var m: Motor = _player.motor
+	var v: Vector3 = _player.velocity
+	var speed: float = Vector2(v.x, v.z).length()
+	var on_floor: bool = m.on_floor_now()
+	var want: float = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0) if on_floor and not m.sliding else 0.0
+	_bob_w = move_toward(_bob_w, want, bob_ease * delta)
+	_sprint_w = move_toward(_sprint_w, 1.0 if m.sprinting and on_floor and not m.sliding else 0.0, bob_ease * delta)
+	_bob_phase = fmod(_bob_phase + TAU * (bob_rate + bob_rate_per_speed * speed) * delta * 0.5, TAU)
+	# Landing dips the gun by the fall speed; leaving the ground with an upward speed lifts it.
+	if on_floor and not _was_floor:
+		_spring_v -= minf(absf(minf(v.y, 0.0)) * land_per_speed, land_max) * spring_k * 0.1
+	elif not on_floor and _was_floor and v.y > 1.0:
+		_spring_v += jump_lift * spring_k * 0.1
+	_was_floor = on_floor
+	_spring_v += (-_spring * spring_k - _spring_v * spring_damp) * delta
+	_spring += _spring_v * delta
+	# Look sway: the gun trails how far you turned this frame and springs back.
+	var look := Vector2(_player.input.yaw, _player.input.pitch)
+	var turn := Vector2(wrapf(look.x - _look.x, -PI, PI), look.y - _look.y)
+	_look = look
+	_sway -= turn * sway_per_deg  # the gun trails the turn
+	var cap: float = deg_to_rad(sway_max_deg)
+	_sway = _sway.limit_length(cap)
+	_sway = _sway.lerp(Vector2.ZERO, clampf(sway_return * delta, 0.0, 1.0))
+	var share: float = 0.0 if _scoped else lerpf(1.0, ads_bob_share, ads)
+	var bob := Vector3(sin(_bob_phase) * bob_side, sin(2.0 * _bob_phase) * bob_up, 0.0) * _bob_w
+	_bob = (bob + Vector3(0.0, _spring, 0.0)) * share
+	return Vector3(_sway.y, _sway.x, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share
+
+
+## Runs the weapon's animations one frame on: returns the gun's offset [position, rotation].
+func _animate(delta: float) -> Array:
+	_since_fire += delta
+	var reloading: bool = _weapon.reloading > 0.0
+	if reloading and not _reloading:
+		_empty = _weapon.ammo == 0
+	var rt: float = _weapon.reload_duration() if reloading else 0.0
+	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
+	# A launcher round that went in (its reload wrapped to the next round, or ended) leaves its
+	# chamber turn behind.
+	if _built == "gl" and _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5):
+		_drum_base += WeaponModel.DRUM_STEP
+	_reloading = reloading
+	_last_frac = frac
+	var was_held: float = _hold
+	_hold = move_toward(_hold, 1.0 if reloading else 0.0, hold_speed * delta)
+	if _built == "gl" and was_held > 0.0 and _hold == 0.0:
+		_jolt = 1.0  # the drum swung home and locks
+	# The bat never reloads: Reload twirls it (this script only shows; nothing is sent).
+	if _built == "bat" and _flourish < 0.0 and _player.life.alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED 			and not PlayerInput.menu_open and Input.is_action_just_pressed(&"reload"):
+		_flourish = 0.0
+	if _flourish >= 0.0:
+		_flourish += delta / WeaponModel.FLOURISH_TIME
+		if _flourish >= 1.0 or _built != "bat":
+			_flourish = -1.0
+	return WeaponModel.pose(_model, _built, {
+		"cycle": _cycle(),
+		"reload": frac,
+		"empty": _empty,
+		"full": _weapon.reload_full,
+		"hold": _hold,
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+		"flourish": _flourish,
+	})
+
+
+## Time since your last shot over the time between shots (1 or more: ready again).
+func _cycle() -> float:
+	var interval: float = _weapon.shot_interval() if _weapon.stats() != null else 1.0
+	return _since_fire / maxf(interval, 0.01)
 
 
 ## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
@@ -84,7 +293,8 @@ func target_fov() -> float:
 	var m: Motor = _player.motor
 	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
 	var w: WeaponStats = _weapon.stats() if _weapon != null else null
-	var zf: float = lerpf(1.0, maxf(w.zoom if w != null else 1.0, 0.01), _weapon.ads_t if _weapon != null else 0.0)
+	var zoom: float = w.zoom if w != null else 1.0
+	var zf: float = lerpf(1.0, maxf(zoom, 0.01), _weapon.ads_t if _weapon != null else 0.0)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
 
 
@@ -93,5 +303,50 @@ func _rebuild() -> void:
 		remove_child(_model)
 		_model.free()
 	_built = _weapon.weapon_id
-	_model = WeaponPlaceholder.build(_built)
+	_model = WeaponModel.build(_built)
 	add_child(_model)
+	_set_layer(_model)
+	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built))
+	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
+	_sight = rear.position if rear != null else Vector3.ZERO
+	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
+	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
+	_hip_target = hip_position + (hip[0] as Vector3)
+
+
+## Your gun on VIEW_LAYER only, every surface drawn with the view-model shader in its own colours.
+func _set_layer(n: Node) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = VIEW_LAYER
+	var mi := n as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		for s: int in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(s, view_material(mi.get_active_material(s)))
+	for c: Node in n.get_children():
+		_set_layer(c)
+
+
+static var _materials: Dictionary = {}
+
+
+## The view-model shader material with `from`'s colour, roughness, metal and glow (one per source).
+static func view_material(from: Material) -> ShaderMaterial:
+	if _materials.has(from):
+		return _materials[from] as ShaderMaterial
+	var m := ShaderMaterial.new()
+	m.shader = SHADER
+	var base := from as BaseMaterial3D
+	if base != null:
+		m.set_shader_parameter(&"albedo", base.albedo_color)
+		m.set_shader_parameter(&"roughness", base.roughness)
+		m.set_shader_parameter(&"metallic", base.metallic)
+		if base.emission_enabled:
+			m.set_shader_parameter(&"emission", base.emission)
+			m.set_shader_parameter(&"emission_energy", base.emission_energy_multiplier)
+	_materials[from] = m
+	return m
+
+
+## Aimed in with a scoped gun: the gun is hidden and the HUD draws the scope.
+func scope_active() -> bool:
+	return _scoped

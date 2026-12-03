@@ -17,6 +17,8 @@ var pos: Vector3 = Vector3.ZERO
 var vel: Vector3 = Vector3.ZERO
 var life: float = LIFE
 var exclude: Array[RID] = []  ## the thrower's and the victim's bodies
+## The victim's weapon: the model that flies (set before it enters the tree).
+var weapon_id: String = "ar"
 
 
 func setup(from_shooter: int, from_victim: int, start: Vector3, start_vel: Vector3, tick: int) -> void:
@@ -28,11 +30,7 @@ func setup(from_shooter: int, from_victim: int, start: Vector3, start_vel: Vecto
 
 
 func _ready() -> void:
-	var mesh := MeshInstance3D.new()  # placeholder (Task 9 makes effects)
-	var box := BoxMesh.new()
-	box.size = Vector3(0.1, 0.2, 0.6)
-	mesh.mesh = box
-	add_child(mesh)
+	add_child(WeaponModel.build(weapon_id))
 	global_position = pos
 
 

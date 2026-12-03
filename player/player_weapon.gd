@@ -15,7 +15,7 @@ signal shot(tick: int, dirs: PackedVector3Array)
 ## Weapon state netfox saves and rewinds (paths relative to this node).
 const STATE_PROPS: PackedStringArray = [
 	"ammo", "reloading", "fire_cd", "ads_t", "swing_t", "shot_count", "last_shot_tick", "reload_count",
-	"fresh_click",
+	"fresh_click", "reload_full",
 ]
 const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
 const SWING_RATE: float = 5.0  ## swing_t falls this much per second (TagRush _local_visuals)
@@ -35,6 +35,7 @@ var shot_count: int = 0  ## event counter: a shot (or swing) was fired
 var last_shot_tick: int = -1
 var reload_count: int = 0  ## event counter: a reload (or a round) was started
 var fresh_click: bool = false  ## Reloader refilled the gun with the trigger held: the next shot waits for a new click
+var reload_full: bool = false  ## this reload refills the whole magazine at once (the shotgun from empty)
 
 ## Worked out each tick, used by shot_dirs (not state).
 var _slots: AbilitySlots
@@ -55,6 +56,7 @@ func refill() -> void:
 	var w: WeaponStats = stats()
 	ammo = w.mag if w != null else 0
 	reloading = 0.0
+	reload_full = false
 	fire_cd = 0.0
 	fresh_click = false
 
@@ -83,6 +85,19 @@ func reload_time() -> float:
 	return t
 
 
+## How long the reload now running takes in all: reload_time(), or for a full reload from empty on
+## a round-by-round weapon, empty_reload_rounds rounds' worth.
+func reload_duration() -> float:
+	return reload_time() * stats().empty_reload_rounds if reload_full else reload_time()
+
+
+## Whether aiming is held back now: the bat never aims; the sniper drops its scope while its bolt
+## cycles after a shot and while it reloads (as Counter-Strike's AWP), and goes back to it if aim is
+## still held.
+func ads_blocked() -> bool:
+	return weapon_id == "bat" or (weapon_id == "sniper" and (fire_cd > 0.0 or reloading > 0.0))
+
+
 ## One tick: timers, aiming, then the reload key and the trigger (TagRush's order).
 func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -> void:
 	_slots = slots
@@ -95,10 +110,11 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 		if reloading <= 0.0:
 			reloading = 0.0
 			var w: WeaponStats = stats()
-			ammo = mini(ammo + 1, w.mag) if w.reload_per_round > 0.0 else w.mag
+			ammo = mini(ammo + 1, w.mag) if w.reload_per_round > 0.0 and not reload_full else w.mag
+			reload_full = false
 			if ammo < w.mag:
 				_start_reload()  # the next round
-	ads_t = move_toward(ads_t, 1.0 if input.ads_held else 0.0, delta * ADS_RATE)
+	ads_t = move_toward(ads_t, 1.0 if input.ads_held and not ads_blocked() else 0.0, delta * ADS_RATE)
 	if input.reload_pressed:
 		_start_reload()
 	if fresh_click and not input.fire_held:
@@ -158,7 +174,10 @@ func _start_reload() -> void:
 		return
 	if ammo >= stats().mag:
 		return
-	reloading = reload_time()
+	# From empty, a round-by-round weapon with empty_reload_rounds set loads the lot in one go,
+	# quicker than round by round, and cannot be cancelled (there is nothing to fire till it ends).
+	reload_full = ammo <= 0 and stats().reload_per_round > 0.0 and stats().empty_reload_rounds > 0.0
+	reloading = reload_duration()
 	reload_count += 1
 
 
@@ -167,9 +186,9 @@ func _try_fire(input: PlayerInput, tick: int) -> void:
 		return
 	var w: WeaponStats = stats()
 	if reloading > 0.0:
-		if w.reload_per_round <= 0.0 or ammo <= 0:
+		if ammo <= 0:
 			return
-		reloading = 0.0  # firing cancels a round-by-round reload
+		reloading = 0.0  # firing cancels a reload with rounds left (the magazine stays as it was)
 	if weapon_id != "bat" and ammo <= 0:
 		_start_reload()
 		return

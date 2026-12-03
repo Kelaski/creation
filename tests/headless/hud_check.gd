@@ -104,6 +104,21 @@ func _crosshair() -> void:
 	_check(x.gap > hip, "shotgun cone widens the gap more (%.1f)" % x.gap)
 	_check(is_equal_approx(w.spread_deg(), (w.stats() as ShotgunStats).cone * 0.5), "spread_deg is the shotgun's pellet cone")
 	w.weapon_id = "ar"
+	# Aiming down the sights replaces the crosshair; it is back at hip, mid-reload and on the bat.
+	w.ads_t = 1.0
+	await get_tree().process_frame
+	_check(not x.visible, "aimed: the sights replace the crosshair")
+	w.reloading = 1.0
+	await get_tree().process_frame
+	_check(x.visible, "aimed mid-reload: the crosshair is back")
+	w.reloading = 0.0
+	w.weapon_id = "bat"
+	await get_tree().process_frame
+	_check(x.visible, "the bat has no sights: crosshair stays")
+	w.weapon_id = "ar"
+	w.ads_t = 0.0
+	await get_tree().process_frame
+	_check(x.visible, "hip: crosshair shown")
 
 
 func _rebind_after_free() -> void:

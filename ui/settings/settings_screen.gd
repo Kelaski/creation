@@ -104,11 +104,11 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 	s.value = float(GameSettings.value(setting))
 	var shown := Label.new()
 	shown.custom_minimum_size.x = 60.0
-	var show: Callable = func(x: float) -> void: shown.text = fmt % (x * show_scale)
-	show.call(s.value)
+	var display: Callable = func(x: float) -> void: shown.text = fmt % (x * show_scale)
+	display.call(s.value)
 	s.value_changed.connect(func(x: float) -> void:
 		GameSettings.set_value(setting, x)
-		show.call(x)
+		display.call(x)
 		_apply(setting))
 	var row := HBoxContainer.new()
 	row.add_child(s)
