@@ -72,6 +72,13 @@ var other_peers_state_interval: int = 1
 ## input's owner keeps getting the full state every tick.
 var view_state_properties: Array[String] = []
 
+## [creation patch] On the server: a tick in which none of this synchronizer's nodes was simulated
+## or mutated leaves their state as it was, so the previous tick's snapshot is recorded again (no
+## pack) and applying the same snapshot twice in a row is skipped. Most of the server's replayed
+## ticks re-simulate one late player and leave the rest idle. Only for nodes that other nodes change
+## through NetworkRollback.mutate or their own requests, never directly.
+var reuse_idle_states: bool = false
+
 @export_group("Inputs")
 ## Properties that define the input for the game simulation.
 ## [br][br]
@@ -141,6 +148,8 @@ func process_settings() -> void:
 	_history_transmitter.view_state_paths = view_state_properties
 	_history_transmitter.configure(_states, _inputs, _state_property_config, _input_property_config, visibility_filter, _property_cache, _skipset)
 	_history_recorder.configure(_states, _inputs, _state_property_config, _input_property_config, _property_cache, _skipset)
+	_history_recorder.reuse_idle_states = reuse_idle_states
+	_history_recorder.invalidate()
 
 ## Process settings based on authority.
 ##
@@ -291,6 +300,7 @@ func _after_tick(_dt: float, tick: int) -> void:
 	_freshness_store.trim()
 
 func _before_rollback_loop() -> void:
+	_history_recorder.invalidate()  # [creation patch] anything may have changed since the last loop
 	_notify_resim()
 
 func _on_prepare_tick(tick: int) -> void:
@@ -305,9 +315,29 @@ func _on_record_tick(tick: int) -> void:
 	# [creation patch] A node this peer only draws from view states (view_state_properties) keeps
 	# no copies of its own: its history is the view states received. Copies of its whole state
 	# cost a pack per tick and, made from a body the drawing moved, put stray places between them.
-	if not _is_view_only():
+	if _is_view_only():
+		pass
+	elif _reuses_idle_state() and _is_idle(tick - 1):
+		_history_recorder.record_idle_state(tick)
+	else:
+		_history_recorder.invalidate()
 		_history_recorder.record_state(tick)
 	_history_transmitter.transmit_state(tick)
+
+## [creation patch] Whether idle ticks reuse the previous snapshot here (reuse_idle_states).
+func _reuses_idle_state() -> bool:
+	return reuse_idle_states and multiplayer.is_server()
+
+## [creation patch] Whether nothing changed this synchronizer's nodes in `tick`: none simulated, none
+## mutated.
+func _is_idle(tick: int) -> bool:
+	for node in _nodes:
+		if NetworkRollback.is_simulated(node):
+			return false
+	for pe in _get_recorded_state_props():
+		if NetworkRollback.is_mutated(pe.node, tick):
+			return false
+	return true
 
 ## [creation patch] Whether this peer gets only view states for this node (see above).
 func _is_view_only() -> bool:

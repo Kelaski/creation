@@ -177,3 +177,35 @@ Leads, not built:
    recording the others on replayed ticks).
 2. Have the server simulate each tick once, a little behind, when inputs are in (an input buffer)
    instead of simulating ahead and replaying; costs a few ticks of delay on hits.
+
+## The server skips players nothing changed in a replayed tick
+
+User, 2026-12-03 ("Yes, build it": lead 1 above). Temporary timers in netfox's synchronizer (removed
+again) over a `crowd-lag 5` run: in ~89% of the server's rollback ticks a given player is idle (not
+re-simulated: its inputs for that tick were already in), and an idle player still cost ~140 µs a
+tick: its state applied (~65 µs, every packed component unpacked) and packed again into a copy for
+the next tick (~70 µs).
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| An idle player's record on the server | **The previous tick's snapshot is kept for the next tick too** (no pack; `RollbackSynchronizer.reuse_idle_states`, a `[creation patch]` in the synchronizer and `rollback-history-recorder.gd`) | Not simulated and not mutated, its values are the ones just applied from that snapshot | — |
+| Applying an idle player's state | **Skipped when it is the same snapshot as the one last applied in this rollback loop** (forgotten at each loop's start, after any tick that simulated or mutated the player, and when the tick or display state is applied) | Applying it again changes nothing | — |
+| Which nodes | **Players only** (`Player.configure_rollback`) | Other players change a player only through requests (`request_push`, `request_death`, ...) and `NetworkRollback.mutate` (Magnet); a node changed directly from another node's tick would lose the change | something changes a player directly: mutate it |
+| Replaying only the late player's ticks (skipping the others' apply entirely) | Not done | The late player's replay collides with and shoots the others, so their bodies must stand where they stood in that tick | — |
+
+Measured with the crowd runs, 6 players (the host process standing in for the server as above):
+
+| | no lag, before | no lag, now | 75 ms / 5% loss, before | with lag, now |
+|---|---|---|---|---|
+| netfox per server frame (median / p95 / worst) | 7.0 / 11.7 / 19 ms | 5.0 / 6.8 / 11 ms | 13.2 / 55.9 / 164 ms | 9.1 / 20.8 / 92 ms |
+| rollback per ticking frame | 5.2 ms | 3.3 ms | 17.7 ms | 7.7 ms |
+| per rollback tick: prepare, record | 544, 739 µs | 412, 472 µs | 434, 473 µs | 239, 180 µs |
+| server frame median | 9.2 ms | 8.3 ms | 12.5 ms | 10.0 ms |
+| server CPU | 0.88 cores | 0.85 cores | 1.02 cores | 0.99 cores |
+
+The CPU share barely moves because the server spends the time it saves running more frames (the
+frame cap is 120 fps). With lag the one core is still full: the replays (16 ticks a frame) remain;
+lead 2 above (simulating each tick once, when inputs are in) is what would remove them. Upload
+unchanged (~265 KB/s without lag). Friends' view of other players stayed smooth (jumps at most 1 per
+game). The host's own view showed a 57 m "jump" in two runs: the check watches the last joiner to
+spawn and switches to it (and to 0,0 when it leaves), not a fault.

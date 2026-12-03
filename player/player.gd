@@ -168,6 +168,9 @@ func configure_rollback() -> void:
 	rollback.state_properties = state
 	rollback.input_properties = inputs
 	rollback.view_state_properties = [":view_place", ":view_state"]  # for everyone else (view_state)
+	# The server skips a player nothing changed in a replayed tick (a netfox patch): other players
+	# change one only through requests and NetworkRollback.mutate (Combat, Magnet), never directly.
+	rollback.reuse_idle_states = true
 	# A joiner replays its own player only when the host's state differs from its prediction (a
 	# netfox patch): it used to replay its whole ping's worth of ticks every frame.
 	rollback.replay_only_on_mismatch = true
