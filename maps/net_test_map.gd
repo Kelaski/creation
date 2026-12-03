@@ -59,6 +59,7 @@ var lobby: Node
 @onready var _combat: Combat = $Combat
 @onready var _tag_match: TagMatch = $TagMatch
 @onready var _scores: MatchScores = $MatchScores
+@onready var _ffa_match: FfaMatch = $FfaMatch
 
 var _ffa: FfaRules = FfaRules.new()
 var _rules: MatchRules = _ffa
@@ -68,6 +69,7 @@ var _waiting: Array[int] = []  ## host, flag path: peers whose clocks synced mea
 var _configured: bool = false  ## configure() was called
 var _roster: Dictionary[int, Dictionary] = {}  ## configured: the lobby's roster
 var _joining: Dictionary[int, bool] = {}  ## host, configured: spawns waiting for a tag round's start
+var _time_limit: int = 0  ## configured free-for-all: minutes (0: no clock)
 
 
 ## Main, before the map enters the tree: the lobby's settings ({mode, kill_target, ...}) and roster
@@ -77,6 +79,7 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_roster = roster
 	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
 	_ffa.kill_target = settings.get("kill_target", 0) as int
+	_time_limit = maxi(int(settings.get("time_limit", 0)), 0)
 	_use_arena(str(settings.get("map", DEFAULT_MAP)))
 	_use_time_of_day(str(settings.get("tod", ArenaTimeOfDay.DEFAULT_PRESET)))
 
@@ -146,6 +149,8 @@ func _ready() -> void:
 		if lobby == null:
 			lobby = get_node_or_null(^"/root/Lobby")
 		_tag_match.auto_restart = false  # the match ends once; the lobby takes over
+		_ffa.ffa_match = _ffa_match  # a lobby free-for-all: FfaMatch runs the countdown, clock and target
+		_ffa_match.rules = _ffa
 		if _tag_wanted and not multiplayer.is_server():
 			_use_tag_rules()
 		_combat.rules = _rules
@@ -205,6 +210,8 @@ func _host_configured() -> void:
 		_starting = true
 		await _start_tag()
 		_starting = false
+	if not _rules is TagRules:
+		_ffa_match.start(_ffa.kill_target, _time_limit)  # before anyone spawns: they spawn frozen
 	_rules.match_over.connect(_on_match_over)
 	if lobby != null:
 		lobby.connect("changed", _on_lobby_changed)
@@ -278,6 +285,8 @@ func _on_lobby_match_over(_text: String) -> void:
 ## Free-for-all: the winner's name. Tag: the winning team.
 func _on_match_over(winner: int) -> void:
 	var text: String = "%s team wins" % TagMatch.team_name(winner) if _rules is TagRules else "%s wins" % display_name(winner)
+	if winner == 0 and not _rules is TagRules:
+		text = "Nobody wins"  # everyone left before the clock ran out
 	if lobby != null:
 		lobby.call("end_match", text)
 
@@ -343,6 +352,7 @@ func _join(id: int) -> void:
 			return  # left (or was taken out of the match) meanwhile
 	_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
 	_scores.send_snapshot_to(id)
+	_ffa_match.send_snapshot_to(id)  # nothing unless a lobby free-for-all is on
 	_spawner.spawn(_spawn_data(id))
 
 

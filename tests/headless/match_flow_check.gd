@@ -35,6 +35,7 @@ func _ready() -> void:
 	add_child(_lobby)
 	_lobby.connect("match_over", func(t: String) -> void: _over.append(t))
 	await _free_for_all()
+	await _ffa_clock()
 	await _tag()
 	for size: String in ["small", "medium", "large"]:
 		await _ffa_starts_on_the_arenas_spawns(size)
@@ -169,8 +170,14 @@ func _free_for_all() -> void:
 	_check(map.display_name(2) == "Bob" and map.display_name(99) == "Player 99", "display_name: the roster name, else Player <id>")
 	_check(PlayerNames.display_name(2, _lobby) == "Bob" and PlayerNames.display_name(77, _lobby) == "Player 77", "PlayerNames.display_name reads the lobby's roster")
 	var combat: Combat = map.get_node(^"Combat")
-	_check(combat.rules is FfaRules and (combat.rules as FfaRules).kill_target == 1, "free-for-all: the rules get kill_target from the settings")
-	combat.rules.on_kill(1, 2)  # Bob kills the host: the kill target is 1
+	var fm: FfaMatch = map.get_node(^"FfaMatch")
+	_check(combat.rules is FfaRules and fm.active and fm.state.kill_target == 1, "free-for-all: an active FfaMatch gets kill_target from the settings")
+	_check(fm.state.phase == FfaRound.Phase.COUNTDOWN and h != null and h.frozen_until_tick == fm.state.freeze_until_tick and h.frozen_until_tick > h.frozen_from_tick, "free-for-all starts with a frozen countdown (%d..%d)" % [h.frozen_from_tick if h else -1, h.frozen_until_tick if h else -1])
+	_check(not combat.rules.combat_live(), "no damage during the countdown")
+	fm.host_tick(fm.state.freeze_until_tick)
+	_check(fm.state.phase == FfaRound.Phase.LIVE and combat.rules.combat_live(), "live once the countdown ends")
+	_check(fm.state.end_tick == 0, "no time_limit in the settings: no clock")
+	map.scores().note_kill(2, 1)  # Bob kills the host (Combat's kill feed does this): the kill target is 1
 	await _frames(2)
 	_check(_over == ["Bob wins"] and _lobby.get("phase") == 3, "one kill ends the match: Lobby.end_match(\"Bob wins\") (%s, phase %d)" % [_over, _lobby.get("phase")])
 	# Once it is over nobody sends the match's state any more, so none is still on the way to a
@@ -187,6 +194,40 @@ func _free_for_all() -> void:
 	NetSession.call("_forget", 3)
 	NetSession.call("_forget", UNSYNCED_ID)
 	_check(not NetSession.call("is_synced", 2), "NetSession forgets a peer's sync when it goes")
+
+
+## The clock: the most kills wins when it runs out, a tied lead goes to overtime, and only a tied
+## leader's kill ends that.
+func _ffa_clock() -> void:
+	_set_roster({1: _entry("Hosty", "ar", "", "", true), 2: _entry("Bob", "ar", "", "", true)})
+	NetSession.call("_on_client_synced", 2)
+	for tied: bool in [false, true]:
+		_lobby.set("phase", 2)
+		_over.clear()
+		var map := MAP_SCENE.instantiate() as NetTestMap
+		map.lobby = _lobby
+		map.configure({"mode": "ffa", "kill_target": 20, "time_limit": 1, "privacy": 1}, _lobby.get("roster"))
+		add_child(map)
+		await _frames(3)
+		var fm: FfaMatch = map.get_node(^"FfaMatch")
+		var rate: int = NetworkTime.tickrate
+		_check(fm.state.end_tick == fm.state.freeze_until_tick + 60 * rate, "time_limit 1: the clock runs out 1 min after the countdown")
+		fm.host_tick(fm.state.freeze_until_tick)
+		map.scores().note_kill(1, 2)
+		if tied:
+			map.scores().note_kill(2, 1)
+		fm.host_tick(fm.state.end_tick)
+		await _frames(2)
+		if not tied:
+			_check(_over == ["Hosty wins"], "clock out: the most kills wins (%s)" % [_over])
+		else:
+			_check(_over.is_empty() and fm.state.phase == FfaRound.Phase.OVERTIME and map.get_node(^"Combat").rules.combat_live(), "clock out on a tie: overtime, still live (%s)" % [_over])
+			map.scores().note_kill(2, 1)
+			await _frames(2)
+			_check(_over == ["Bob wins"], "overtime: a tied leader's kill wins (%s)" % [_over])
+		map.queue_free()
+		await _frames(2)
+	NetSession.call("_forget", 2)
 
 
 func _tag() -> void:

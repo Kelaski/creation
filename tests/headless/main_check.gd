@@ -106,6 +106,12 @@ func _check_loadout() -> void:
 	_press(PlayerInput.LOADOUT_ACTION)
 	await get_tree().process_frame
 	_check(_main.loadout_screen() == null, "B while alive opens nothing")
+	_press(PlayerInput.SELF_KILL_ACTION)  # K during the start countdown: nothing (no netfox ticks here end it)
+	for i: int in 5:
+		await get_tree().process_frame
+	_check(not m.combat().is_waiting_respawn(1), "K during the free-for-all countdown does nothing")
+	var fm: FfaMatch = m.get_node(^"FfaMatch")
+	fm.host_tick(fm.state.freeze_until_tick)  # the countdown's end, by hand
 	_press(PlayerInput.SELF_KILL_ACTION)  # K: the host kills us (a suicide)
 	await _until(func() -> bool: return m.combat().is_waiting_respawn(1))
 	_check(m.combat().is_waiting_respawn(1), "K kills yourself (the host has you waiting to respawn)")
