@@ -196,6 +196,14 @@ func _run_owner() -> void:
 	_check(_player(1) == null, "the server has no player")
 	await _wait(_play_s)
 	_check(_player(me) != null and _player(me).life.alive, "still playing after %.0f s" % _play_s)
+	var stats: Node = _main.get_node(^"DebugStats")
+	var server_stats: Dictionary = stats.get("_server")
+	_check(int(server_stats.get("players", 0)) == 2 and float(server_stats.get("fps", 0)) > 0.0,
+			"debug stats: the server's numbers arrive (%s)" % server_stats)
+	var text: String = stats.call("_text", Time.get_ticks_msec() / 1000.0)
+	_check(text.contains("ping") and text.contains("server:") and text.contains("inputs late"),
+			"debug stats: the overlay shows ping, the server and lateness")
+	_line(text)
 	if _role != "launcher":
 		_main.leave()
 		return

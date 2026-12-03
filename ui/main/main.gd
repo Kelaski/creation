@@ -6,6 +6,8 @@ extends Node
 ## the whole STARTING / IN_MATCH / ENDING span (the host's spawner and RPCs reach all of them); a
 ## peer that is not in the match watches from the lobby room.
 ##
+## Debug statistics (ui/debug_stats.gd, F3) over everything, the server's numbers included.
+##
 ## Overlays over the screen or the match: the pause menu (Esc in a match: the match runs on) and
 ## the settings screen (from the pause menu or the main menu). While either is up over a match the
 ## local player takes no input (PlayerInput.menu_open). The player's settings load at startup.
@@ -33,6 +35,7 @@ const PAUSE_SCENE: PackedScene = preload("res://ui/main/pause_menu.tscn")
 const SETTINGS_SCENE: PackedScene = preload("res://ui/settings/settings_screen.tscn")
 const HOST_NAME: String = "Player 1"
 const LocalServer := preload("res://net/local_server.gd")
+const DebugStats := preload("res://ui/debug_stats.gd")
 const LOCAL_FIRST_TRY_S: float = 0.5  ## a started server's first join attempt waits this long
 const LOCAL_RETRY_S: float = 0.5  ## and each further one, while the server starts up
 const LOCAL_TRIES: int = 20
@@ -60,6 +63,7 @@ var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_
 
 func _ready() -> void:
 	running = true
+	add_child(DebugStats.new())  # /root/Main/DebugStats in every game (the server's numbers come through it)
 	if DisplayServer.get_name() != "headless":  # headless runs (the checks) keep the defaults
 		GameSettings.load_and_apply()
 	NetSession.auto_finish = false  # a join is finished once the map (if any) is loaded
