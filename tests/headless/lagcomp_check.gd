@@ -96,6 +96,18 @@ func _ready() -> void:
 	add_child(lc2)
 	_check(_shot_at(lc2, a, Vector3(ax, 1.0, 70), now).get("player") == a, "no records: live position hit")
 	_check(_shot_at(lc2, a, Vector3(0, 1.0, 70), now).has("miss"), "no records: not the old position")
+	# a player who left (freed) while still in the history: a shot through where they stood hits the
+	# one behind, without a script error (a typed read of the freed instance aborted the whole shot)
+	var gone: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(gone)
+	await get_tree().physics_frame
+	gone.global_position = b.global_position + Vector3(0, 0, 10)  # between the shooter and b
+	var lc3 := LagCompensation.new()
+	add_child(lc3)
+	lc3.record(now, [gone, b] as Array[Player])
+	gone.free()
+	var through: Array[Dictionary] = lc3.ray_players(b.global_position + Vector3(0, 1.0, 20), Vector3(0, 0, -1), 40.0, now, none, false)
+	_check(through.size() == 1 and through[0].player == b, "a player who left is skipped; the shot goes on to the one behind")
 	_finish()
 
 

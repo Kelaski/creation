@@ -40,6 +40,32 @@ var frozen_until_tick: int = -1
 ## How this player is drawn on a joiner when it is someone else's (see RemoteView).
 var remote_view: RemoteView = RemoteView.new(self)
 
+## The components' packed rollback state (PackedState), as properties of this node. netfox decides
+## whether to send a property by its node: one without _rollback_tick (Motor, AbilitySlots...) was
+## sent on EVERY replayed tick. When one joiner's late input made the host replay, it re-sent every
+## other player's old states, and each joiner, taking the old tick as its newest state, replayed
+## from there: with 3+ players the replays fed each other up to netfox's 64-tick limit.
+var motor_state: Variant:
+	get:
+		return motor.net_state
+	set(v):
+		motor.net_state = v
+var slots_state: Variant:
+	get:
+		return slots.net_state
+	set(v):
+		slots.net_state = v
+var weapon_state: Variant:
+	get:
+		return weapon.net_state
+	set(v):
+		weapon.net_state = v
+var life_state: Variant:
+	get:
+		return life.net_state
+	set(v):
+		life.net_state = v
+
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
 var _last_good: Transform3D  ## where this player last was in a valid state
@@ -93,8 +119,9 @@ func refresh_owner() -> void:
 ## changing authority.
 func configure_rollback() -> void:
 	# Each component's STATE_PROPS go as one packed value (PackedState): netfox's cost is per property.
-	var state: Array[String] = [":transform", ":velocity",
-		"Motor:net_state", "AbilitySlots:net_state", "PlayerWeapon:net_state", "Life:net_state"]
+	# They sit on this node, not on the components: netfox only skips sending a player it did not
+	# re-simulate when the property's node has _rollback_tick (see the *_state properties).
+	var state: Array[String] = [":transform", ":velocity", ":motor_state", ":slots_state", ":weapon_state", ":life_state"]
 	var inputs: Array[String] = []
 	for prop: String in PlayerInput.INPUT_PROPS:
 		inputs.append("PlayerInput:" + prop)

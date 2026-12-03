@@ -58,8 +58,11 @@ func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, ski
 	var d: Vector3 = dir.normalized()
 	for id: int in entries:
 		var e: Dictionary = entries[id]
-		var p: Player = e.player
-		if not is_instance_valid(p) or not e.alive or skip.call(p):
+		var who: Variant = e.player  # untyped first: a player who has left is a freed instance here
+		if not is_instance_valid(who) or not e.alive:
+			continue
+		var p: Player = who
+		if skip.call(p):
 			continue
 		var feet: Vector3 = e.pos
 		var h: float = _height(p, e.crouched)

@@ -62,6 +62,7 @@ var _held_since: int = -1  ## --tag, joiner: the tick it first saw the tag held
 var _door_mode: bool = false  ## --door: a door in the joiner's path (see above)
 var _doors: DoorSystem
 var _settle_from: int = -1  ## joiner: tick since which its clock has been within a tick of the host's
+var _crowd: bool = false  ## --crowd (host): several joiners; the host stops once the last has left
 var _remote: Player  ## the other game's player as this game shows it (host: the joiner's; joiner: the host's)
 var _loop_start_us: int = -1  ## this frame's netfox tick loop began (usec), -1: no tick this frame
 var _rb_ticks: int = 0  ## rollback ticks simulated this frame
@@ -86,6 +87,8 @@ func _ready() -> void:
 			_dead_join = true
 		elif arg == "--tag":
 			_tag_mode = true
+		elif arg == "--crowd":
+			_crowd = true
 		elif arg == "--door":
 			_door_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
@@ -139,7 +142,9 @@ func _ready() -> void:
 		if multiplayer.is_server():
 			_tag.state_changed.connect(func() -> void: _lines.append("TAGEV %d %d" % [NetworkTime.tick, _tag.state.holder]))
 	if multiplayer.is_server():
-		multiplayer.peer_disconnected.connect(func(_id: int) -> void: _finish_host())
+		multiplayer.peer_disconnected.connect(func(_id: int) -> void:
+			if not _crowd or multiplayer.get_peers().is_empty():
+				_finish_host())
 		get_tree().create_timer(HOST_TIMEOUT).timeout.connect(_finish_host)
 
 

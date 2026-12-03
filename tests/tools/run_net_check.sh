@@ -10,6 +10,9 @@
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
+#   tests/tools/run_net_check.sh crowd [N]      # N joiners (default 3) play the combat track against the host, direct:
+#                                            # reports each game's frame cost and smoothness (net_smooth.py), no pass/fail
+#   tests/tools/run_net_check.sh crowd-lag [N]  # the same, each joiner through its own lag_proxy.py
 #   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
 # Exits 0 on a pass.
 set -u
@@ -82,6 +85,41 @@ if [ "$MODE" = lobby ]; then
 	done
 	[ $fail = 0 ] && echo "RESULT: PASS (lobby, $MAP)" || echo "RESULT: FAIL (lobby, $MAP)"
 	exit $fail
+fi
+# crowd: a host and N joiners in combat, everyone moving; each game's FRM lines go to net_smooth.py.
+if [ "$MODE" = crowd ] || [ "$MODE" = crowd-lag ]; then
+	N="${2:-3}"
+	PORT=27305
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/crowd-*.log "$OUT"/crowd-*.out
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --host --port=$PORT --combat --crowd --log="$OUT/crowd-host.log" > "$OUT/crowd-host.out" 2>&1 &
+	HOST=$!
+	PIDS="$PIDS $HOST"
+	sleep 2
+	JOINERS=""
+	for i in $(seq 1 "$N"); do
+		JP=$PORT
+		if [ "$MODE" = crowd-lag ]; then
+			JP=$((PORT + i))
+			"$PYTHON" -I tests/tools/lag_proxy.py --listen $JP --target $PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 100 &
+			PIDS="$PIDS $!"
+		fi
+		timeout 90 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --join=127.0.0.1 --port=$JP --combat --log="$OUT/crowd-$i.log" > "$OUT/crowd-$i.out" 2>&1 &
+		JOINERS="$JOINERS $!"
+		PIDS="$PIDS $!"
+		sleep 1
+	done
+	wait $JOINERS
+	wait $HOST
+	errs=$(grep -h "SCRIPT ERROR" "$OUT"/crowd-*.out | sort | uniq -c)
+	[ -n "$errs" ] && echo "$errs"
+	logs="$OUT/crowd-host.log"
+	for i in $(seq 1 "$N"); do logs="$logs $OUT/crowd-$i.log"; done
+	"$PYTHON" -I tests/tools/net_smooth.py $logs
+	exit 0
 fi
 HOST_PORT=27205
 JOIN_PORT=$HOST_PORT
