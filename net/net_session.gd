@@ -341,6 +341,10 @@ func leave() -> void:
 	if peer != null and not peer is OfflineMultiplayerPeer:
 		peer.close()
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	# netfox stops its clock only when the server drops us, not when we leave: stop it here, or the
+	# next connection's NetworkTime.start() is refused ("already in use") and keeps this game's
+	# tick, so every snapshot from a new server is "older than 128 frames" (a grey screen).
+	NetworkTime.stop()
 
 
 ## Host, Steam: what the server browser shows about our lobby, and who may join it. Ignored
