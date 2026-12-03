@@ -71,7 +71,8 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 @export var sway_return: float = 9.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
-## Moving (on the ground or in the air) carries the gun to your chest (as sprinting in Call of Duty): pulled in and
+## Moving (on the ground or in the air) for chest_delay seconds carries the gun to your chest (as
+## sprinting in Call of Duty), plus the gun's own WeaponModel.chest_offset: pulled in and
 ## down by chest_position and turned by chest_rotation (degrees: muzzle down, well across to the left,
 ## canted), fully at bob_full_speed. It eases in at chest_ease and snaps back to the hip (chest_drop
 ## per second) the moment you press fire or aim, or reload, staying down chest_fire_hold seconds after a
@@ -81,6 +82,9 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 @export var chest_ease: float = 4.0
 @export var chest_drop: float = 40.0
 @export var chest_fire_hold: float = 0.45
+## Seconds of moving faster than chest_min_speed (m/s), without shooting, before the carry starts.
+@export var chest_delay: float = 1.5
+@export var chest_min_speed: float = 1.0
 
 var _player: Player
 var _local: bool = false
@@ -106,6 +110,7 @@ var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HU
 # Bob and sway (visual state only).
 var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
 var _chest_w: float = 0.0  ## 0..1: how far the chest carry has eased in
+var _moving_for: float = 0.0  ## seconds you have kept moving without shooting
 var _bob_phase: float = 0.0
 var _sprint_w: float = 0.0
 var _was_floor: bool = true
@@ -179,7 +184,7 @@ func _process(delta: float) -> void:
 	var off: Array = _animate(delta)
 	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
-	pos += chest_position * c
+	pos += (chest_position + WeaponModel.chest_offset(_built)) * c
 	rot += chest_rotation * (PI / 180.0) * c
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
@@ -197,9 +202,13 @@ func _chest(delta: float) -> float:
 	var speed: float = Vector2(v.x, v.z).length()
 	var m: Motor = _player.motor
 	var pi: PlayerInput = _player.input
-	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 			or _weapon.reloading > 0.0
+	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold
+	busy = busy or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
+	# The carry waits until you have kept moving (and not shooting) for chest_delay seconds.
+	var moving: bool = _built != "bat" and not busy and not m.sliding and speed > chest_min_speed
+	_moving_for = _moving_for + delta if moving else 0.0
 	var want: float = 0.0
-	if _built != "bat" and not busy and not m.sliding:
+	if moving and _moving_for >= chest_delay:
 		want = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0)
 	_chest_w = move_toward(_chest_w, want, (chest_ease if want > _chest_w else chest_drop) * delta)
 	return chest_weight()

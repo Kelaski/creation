@@ -290,6 +290,13 @@ func _bob() -> void:
 	_check(float(aimed[0]) <= float(run[0]) * 0.2 + 0.0001, "aimed it is a fifth or less (%.2f mm)" % (float(aimed[0]) * 1000.0))
 	_check((run[1] as Vector3).length() < 0.001, "it leaves the gun's average place alone (mean %.2f mm)" % ((run[1] as Vector3).length() * 1000.0))
 	_check(float(run[2]) > 0.95, "running carries the gun to the chest (%.2f)" % float(run[2]))
+	_p.velocity = Vector3.ZERO
+	for n: int in 30:
+		_vm._process(1.0 / 60.0)
+	_p.velocity = Vector3(0.0, 0.0, -7.4)
+	for n: int in 72:  # 1.2 s
+		_vm._process(1.0 / 60.0)
+	_check(_vm.chest_weight() < 0.01, "but only after 1.5 s of moving (%.2f after 1.2 s)" % _vm.chest_weight())
 	_run_bob(7.4, 0.0)
 	var hip: Vector3 = _vm._hip_target
 	var muzzle: Vector3 = _to_cam(_vm.muzzle().global_position)

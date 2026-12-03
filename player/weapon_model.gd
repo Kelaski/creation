@@ -41,6 +41,7 @@ const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
 const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming, unless ADS_RELIEF says
 ## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
 ## IRON_RELIEF (its scope takes over) and the bat does not aim.
+const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0)}
 const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
@@ -49,7 +50,7 @@ const HIP: Dictionary = {
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
 	"gl": [Vector3(0.0, 0.01, 0.0), Vector3.ZERO],
 	# The bat raised, near upright, tilted back and out to the right, ready to swing.
-	"bat": [Vector3(0.16, -0.065, -0.12), Vector3(100, 56, 0)],
+	"bat": [Vector3(0.16, -0.115, -0.12), Vector3(100, 56, 0)],
 }
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 
@@ -277,6 +278,11 @@ static func ads_position(model: Node3D, fallback: Vector3, relief: float = IRON_
 ## How far from the eye this gun's rear sight sits when aimed (m).
 static func ads_relief(id: String) -> float:
 	return float(ADS_RELIEF.get(id, IRON_RELIEF))
+
+
+## Extra offset (m) for this gun when carried at the chest: the big launcher sits lower.
+static func chest_offset(id: String) -> Vector3:
+	return CHEST.get(id, Vector3.ZERO) as Vector3
 
 
 static func has_scope(model: Node3D) -> bool:
