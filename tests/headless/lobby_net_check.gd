@@ -140,6 +140,26 @@ func _player_count() -> int:
 	return 0 if m == null else m.get_node(^"Players").get_child_count()
 
 
+func _ffa() -> FfaMatch:
+	return _match().get_node_or_null(^"FfaMatch") as FfaMatch if _match() != null else null
+
+
+func _scores() -> MatchScores:
+	return _match().get_node_or_null(^"MatchScores") as MatchScores if _match() != null else null
+
+
+## This game's FfaMatch has the host's countdown, and `p` is frozen for it.
+func _frozen_for_countdown(p: Player) -> bool:
+	var fm: FfaMatch = _ffa()
+	return fm != null and p != null and fm.state.freeze_until_tick > fm.state.freeze_from_tick 			and p.frozen_from_tick == fm.state.freeze_from_tick and p.frozen_until_tick == fm.state.freeze_until_tick
+
+
+## The end screen's scoreboard, top row first (empty: no end screen).
+func _end_ids() -> Array[int]:
+	var es := _main.current_screen() as EndScreen
+	return es.board().shown_ids() if es != null else []
+
+
 func _room() -> LobbyRoom:
 	return _main.current_screen() as LobbyRoom
 
@@ -263,6 +283,8 @@ func _run_host() -> void:
 	_check(_loadout_ok(_player(a)), "3. host: the joiner's player has the sniper and grapple (%s)" % _player(a).weapon.weapon_id)
 	_check(_arena_ok(), "3. host: the match plays the %s arena (%s)" % [_map, _arena_name()])
 	_check(_arena_tod() == FFA_TOD, "3. host: the match is lit %s (%s)" % [FFA_TOD, _arena_tod()])
+	_check(_frozen_for_countdown(_player(a)) and _frozen_for_countdown(_player(1)), "3. host: free-for-all starts with the countdown freeze on both players")
+	_check(_ffa().state.end_tick > 0 and _ffa().state.kill_target == KILL_TARGET, "3. host: the match has the lobby's clock and kill target")
 	_player(1).input.set_process(false)  # stand still: the joiner's target
 
 	# 4. Ended by the joiner's scripted sniper kill (kill target 1), not by calling Lobby.end_match.
@@ -272,6 +294,9 @@ func _run_host() -> void:
 	_check(ok and end_text == "%s wins" % a_name, "4. host: the joiner's kill ends the match: end screen '%s'" % end_text)
 	if not ok:
 		return
+	var sc: MatchScores = _scores()
+	_check(sc != null and sc.kills_of(a) == 1 and sc.deaths_of(1) == 1, "4. host: MatchScores has the kill (%s)" % [sc.state() if sc else {}])
+	_check(_end_ids() == [a, 1], "4. host: the end screen's scoreboard, the winner first (%s)" % [_end_ids()])
 	ok = await _until(func() -> bool: return _back_in_lobby_seen, END_SECONDS + 10.0)
 	_check(ok, "4. host: back in the lobby room with no Match")
 	if not ok:
@@ -343,6 +368,7 @@ func _run_a() -> void:
 	_check(_loadout_ok(_player(_me())), "3. a: our player has the sniper and grapple (%s)" % _player(_me()).weapon.weapon_id)
 	_check(_arena_ok(), "3. a: the match plays the %s arena (%s)" % [_map, _arena_name()])
 	_check(_arena_tod() == FFA_TOD, "3. a: the match is lit %s, the host's pick (%s)" % [FFA_TOD, _arena_tod()])
+	_check(_frozen_for_countdown(_player(_me())), "3. a: our player is frozen for the host's countdown")
 	_back_in_lobby_seen = false  # a join into LOBBY brings its own (no-op) back_to_lobby: wait for the match's
 
 	ok = await _shoot_host()
@@ -350,6 +376,9 @@ func _run_a() -> void:
 	_check(ok and end_text == "Player 2 wins", "4. a: our sniper kill ends the match: end screen '%s'" % end_text)
 	if not ok:
 		return
+	var sc: MatchScores = _scores()
+	_check(sc != null and sc.kills_of(_me()) == 1 and sc.deaths_of(1) == 1, "4. a: the host's scores reached us (%s)" % [sc.state() if sc else {}])
+	_check(_end_ids() == [_me(), 1], "4. a: the end screen's scoreboard, us first (%s)" % [_end_ids()])
 	ok = await _until(func() -> bool: return _back_in_lobby_seen, END_SECONDS + 10.0)
 	_check(ok, "4. a: back in the lobby room with no Match")
 	if not ok:
@@ -509,6 +538,9 @@ func _run_b() -> void:
 	var want: int = _smaller_team(teams)
 	_check(mine == want, "6. b: on the smaller team, %d (team 0 has %d, team 1 has %d; we got %d)" % [want, teams.count(0), teams.count(1), mine])
 	_check(_main.current_screen() == null, "6. b: no screen over the match")
+	var sc: MatchScores = _scores()
+	ok = await _until(func() -> bool: return sc != null and sc.ids().size() == 3, 10.0)
+	_check(ok and sc.kills_of(_me()) == 0 and 1 in sc.ids(), "6. b: joining late, we have the scores of everyone, ours at 0 (%s)" % [sc.state() if sc else {}])
 
 	ok = await _until(_menu_says_lost, 30.0)
 	_check(ok, "7. b: host quit: main menu with '%s'" % NetSession.LOST_HOST)
