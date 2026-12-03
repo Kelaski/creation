@@ -165,18 +165,27 @@ sampled over 15 s mid-match on this PC (16 logical CPUs; 6 game processes runnin
 | upload | 270 KB/s | 231 KB/s |
 | other players on friends' screens | smooth | smooth (stalls at most 0.3%, a few small jumps) |
 
-What this says: bandwidth is no longer the limit; **the server's replays are**. Each joiner's input
-arrives a few ticks after the server simulated those ticks, so the server re-runs them, and the
-rollback loop applies and records every player on every replayed tick, not only the late one.
+What this says: bandwidth is no longer the limit; **the server's rollback loop is**. Each joiner's
+inputs arrive a few ticks late, so each frame the loop runs from the oldest new input to now (16
+ticks with lag), and applies and records every player on every one of those ticks.
 With lag the server runs out of its one core: its frames stretch to 50–160 ms and its states go
 out in bursts, which the friends' drawing buffer hides for now. Fewer cores or more players would
 show it.
 
+Correction (found while building lead 1): the server does **not** simulate a player ahead of its
+inputs and replay it. Players have netfox's `enable_prediction` off, so the server simulates a
+player only for ticks whose input has arrived, each tick once (measured: ~769 player simulations a
+second with 6 players, = 6 × 128). The cost was the loop placing everyone else on each of those
+ticks, which lead 1 cut.
+
 Leads, not built:
 1. Make the server's rollback loop touch only the players being re-simulated (skip applying and
    recording the others on replayed ticks).
-2. Have the server simulate each tick once, a little behind, when inputs are in (an input buffer)
-   instead of simulating ahead and replaying; costs a few ticks of delay on hits.
+2. Have the server run each tick once, a little behind, when every player's input for it is in,
+   instead of a loop over 16 ticks each frame. Not a saving on simulation (that already happens
+   once); it would save the loop placing every player on every tick. Costs: every player's state
+   goes out at the slowest joiner's delay, and a host that plays (listen server, the local and
+   combat checks) would need its own player predicted.
 
 ## The server skips players nothing changed in a replayed tick
 
@@ -205,7 +214,7 @@ Measured with the crowd runs, 6 players (the host process standing in for the se
 
 The CPU share barely moves because the server spends the time it saves running more frames (the
 frame cap is 120 fps). With lag the one core is still full: the replays (16 ticks a frame) remain;
-lead 2 above (simulating each tick once, when inputs are in) is what would remove them. Upload
+lead 2 above (one pass per tick, a little behind) is what would remove that loop. Upload
 unchanged (~265 KB/s without lag). Friends' view of other players stayed smooth (jumps at most 1 per
 game). The host's own view showed a 57 m "jump" in two runs: the check watches the last joiner to
 spawn and switches to it (and to 0,0 when it leaves), not a fault.
