@@ -22,6 +22,7 @@ var _players: Array[Player] = []
 var _next_id: int = 2
 var _confirms: Array[Array] = []  ## hit_confirmed: [victim, amount, head, kill]
 var _feed: Array[Array] = []  ## kill_feed: [killer, victim, weapon, head]
+var _deaths: Array[Dictionary] = []  ## died: the death screen's facts
 var _walls: Array[Node] = []
 var _scores: MatchScores  ## counts Combat's kills (every mode's scoreboard)
 var _now_late: int = 0  ## ticks the host is ahead of the shot when it resolves it (late-shot test)
@@ -39,6 +40,7 @@ func _ready() -> void:
 	_combat.spawn_points = [NEAR_SPAWN, FAR_SPAWN]
 	_combat.hit_confirmed.connect(func(v: int, a: float, h: bool, k: bool) -> void: _confirms.append([v, a, h, k]))
 	_combat.kill_feed.connect(func(k: int, v: int, w: String, h: bool) -> void: _feed.append([k, v, w, h]))
+	_combat.died.connect(func(d: Dictionary) -> void: _deaths.append(d))
 	_p.input.set_multiplayer_authority(1)
 	_players.append(_p)
 	_combat.register(_p)
@@ -265,10 +267,18 @@ func _sniper_head_kills_and_pierces_one_wall() -> void:
 	_equip("sniper")
 	var v: Player = await _new_victim(20.0)
 	_feed.clear()
+	_deaths.clear()
+	var shooter_hp: float = _hp(_p)
 	_aim(20.0, 1.6)
 	await _fire()
 	await _frame()
 	_check(not v.life.alive and _hp(v) <= 0.0, "sniper headshot kills from full health")
+	var d: Dictionary = _deaths[0] if _deaths.size() == 1 else {}
+	_check(d.get("victim", 0) == _id(v) and d.get("killer", 0) == 1 and d.get("weapon", "") == "sniper" and d.get("head", false),
+			"died: victim, killer, weapon, head for the death screen (%s)" % [d])
+	_check(is_equal_approx(float(d.get("killer_hp", -1.0)), shooter_hp) and is_equal_approx(float(d.get("killer_max", -1.0)), _combat.max_hp_of(_p)),
+			"died: the killer's health when they killed (%s of %s)" % [d.get("killer_hp"), d.get("killer_max")])
+	_check(float(d.get("respawn", 0.0)) > 0.0, "died: the respawn wait (%s s)" % d.get("respawn"))
 	_check(_feed.size() == 1 and _feed[0][0] == 1 and _feed[0][1] == _id(v) and _feed[0][2] == "sniper" and _feed[0][3], "kill_feed: shooter, victim, sniper, head (%s)" % [_feed])
 	await _park(v)
 	# one 0.5 m wall: pierced (body shot: 100 kills a 100 hp player)

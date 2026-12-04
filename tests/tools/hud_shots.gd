@@ -1,6 +1,6 @@
 extends MoveTestBase
 ## Screenshots of the HUD in the small arena: the minimap (a teammate, the tag, an enemy a UAV
-## showed), with its options (square, north up, whole arena; small and zoomed), Hider running (the slot filling, your gun see-through) and your Bubble's vignette. One PNG
+## showed), with its options (square, north up, whole arena; small and zoomed), your death screen, Hider running (the slot filling, your gun see-through) and your Bubble's vignette. One PNG
 ## per shot into --out=<dir> (default user://hud_shots). Needs a window (not --headless):
 ##   <godot> --path . res://tests/tools/hud_shots.tscn -- --out=<dir>
 
@@ -79,6 +79,12 @@ func _ready() -> void:
 	GameSettings.minimap_opacity = 0.4
 	await _shot("minimap_small_zoom")
 	GameSettings.reset_minimap()
+	# Your death: killed by the enemy with the shotgun, a headshot, at 63 of 150 health.
+	combat.died.emit({"victim": combat.id_of(_p), "killer": 3, "weapon": "shotgun", "head": true,
+			"respawn": 4.0, "killer_hp": 63.0, "killer_max": 150.0})
+	for i: int in 30:
+		await get_tree().process_frame
+	await _shot("death_screen")
 	mate.free()
 	_finish()
 

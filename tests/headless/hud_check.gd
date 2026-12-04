@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _scoreboard()
 	await _name_tags()
 	await _bubble_vignette()
+	await _death_screen()
 	await _minimap()
 	_mouse_filters(_hud)
 	_finish()
@@ -259,6 +260,35 @@ func _bubble_vignette() -> void:
 	for i: int in 60:
 		await get_tree().process_frame
 	_check(not v.visible, "bubble gone: the vignette fades away")
+
+
+## Your death: who killed you and with what, their health then, the respawn countdown, a red
+## vignette and the loadout key; gone once you're back.
+func _death_screen() -> void:
+	var ds: DeathScreen = _hud.death_screen
+	var me: int = _combat.id_of(_p)
+	_check(ds != null and not ds.visible, "no death screen while alive")
+	_combat.died.emit({"victim": me + 5, "killer": me, "weapon": "rifle", "head": false, "respawn": 3.0, "killer_hp": 50.0, "killer_max": 100.0})
+	await get_tree().process_frame
+	_check(not ds.visible, "someone else's death shows nothing")
+	_combat.died.emit({"victim": me, "killer": 7, "weapon": "shotgun", "head": true, "respawn": 0.6, "killer_hp": 41.6, "killer_max": 150.0})
+	await get_tree().process_frame
+	_check(ds.visible, "your death shows the death screen")
+	_check(ds.killer_text().contains(PlayerNames.display_name(7)) and ds.killer_text().contains(Weapons.display_name("shotgun")),
+			"who killed you and with what (%s)" % ds.killer_text())
+	_check(ds.killer_text().to_lower().contains("head"), "a headshot says so (%s)" % ds.killer_text())
+	_check(ds.health_text().contains("42") and ds.health_text().contains("150"), "the killer's health then (%s)" % ds.health_text())
+	_check(ds.timer_text().contains("0.6") or ds.timer_text().contains("0.5"), "the respawn countdown (%s)" % ds.timer_text())
+	_check(ds.hint_text().contains(GameSettings.binding_text(&"loadout")), "the loadout key, as bound (%s)" % ds.hint_text())
+	var red: Color = ds.vignette_color()
+	_check(red.r > 0.6 and red.g < 0.3 and red.b < 0.3, "a red vignette (%s)" % red)
+	await get_tree().create_timer(1.1).timeout  # the 0.6 s wait, then the fade
+	_check(not ds.visible, "back alive after the wait: the death screen goes")
+	_combat.died.emit({"victim": me, "killer": me, "weapon": "", "head": false, "respawn": 0.3, "killer_hp": -1.0, "killer_max": -1.0})
+	await get_tree().process_frame
+	_check(ds.visible and ds.killer_text().to_lower().contains("yourself") and ds.health_text() == "",
+			"killing yourself: no killer and no health (%s / %s)" % [ds.killer_text(), ds.health_text()])
+	await get_tree().create_timer(0.8).timeout
 
 
 ## The minimap, top left: the map turned so the way you face is up, your teammates, the tag, and
