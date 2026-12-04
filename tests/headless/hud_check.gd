@@ -171,8 +171,21 @@ func _ability_bar() -> void:
 	sl.active = load("res://abilities/active/uav.tres") as Ability
 	_check(not bar.uav_active(), "ability bar: no UAV waves before it's used")
 	sl.uav_left = 3
-	_check(bar.uav_active(), "ability bar: UAV waves while its pulses run")
+	_check(bar.uav_active(), "ability bar: UAV counts as going while its pulses run")
+	sl.uav_pulse_count += 1
+	await get_tree().process_frame
+	_check(bar.wave_count() == 1, "ability bar: a UAV pulse sends one wave out (%d)" % bar.wave_count())
+	bar.press_key()
+	await get_tree().process_frame
+	_check(is_zero_approx(bar.press_amount()) and is_zero_approx(bar.shake_left()), "ability bar: pressing while UAV is going neither pushes nor shakes")
 	sl.uav_left = 0
+	for i: int in 70:
+		await get_tree().process_frame
+	_check(bar.wave_count() == 0, "ability bar: the wave fades out")
+	sl.active_cd = 5.0
+	bar.press_key()
+	_check(bar.shake_left() > 0.0, "ability bar: pressing while cooling shakes the slot")
+	sl.active_cd = 0.0
 	sl.active = load("res://abilities/active/interlink.tres") as Ability
 	sl.link_on = true
 	_check(bar.tethered() and not bar.uav_active(), "ability bar: Interlink shows the tether while linked")
