@@ -82,6 +82,8 @@ func _ready() -> void:
 	running = true
 	GameTheme.install()
 	add_child(DebugStats.new())  # /root/Main/DebugStats in every game (the server's numbers come through it)
+	add_child(VersionLabel.new())  # this build's version, bottom left
+	add_child(Updater.new())  # asks GitHub for a newer release at launch (exported builds only)
 	if DisplayServer.get_name() != "headless":  # headless runs (the checks) keep the defaults
 		GameSettings.load_and_apply()
 	NetSession.auto_finish = false  # a join is finished once the map (if any) is loaded
