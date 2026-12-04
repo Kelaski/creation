@@ -40,6 +40,8 @@ func _ready() -> void:
 	_own = BuildVersion.current()
 	if _own.is_empty() or DisplayServer.get_name() == "headless":
 		return
+	for left: String in ["apply.cmd", "apply.sh"]:  # the last update's helper, done by now
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(WORK_DIR.path_join(left)))
 	_req = HTTPRequest.new()
 	_req.timeout = TIMEOUT_S
 	add_child(_req)
