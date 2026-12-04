@@ -44,6 +44,19 @@ text = "Lobby"
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="ColorRow" type="HBoxContainer" parent="Margin/Box" unique_id=267607624]
+layout_mode = 2
+
+[node name="ColorLabel" type="Label" parent="Margin/Box/ColorRow" unique_id=429061830]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Your colour"
+
+[node name="Swatches" type="HBoxContainer" parent="Margin/Box/ColorRow" unique_id=415700495]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
 [node name="HostSettings" type="VBoxContainer" parent="Margin/Box" unique_id=2078078895]
 unique_name_in_owner = true
 layout_mode = 2

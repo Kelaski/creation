@@ -36,6 +36,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var tag_hud: TagHud = %TagHud
 @onready var ffa_bar: FfaBar = %FfaBar
 @onready var scoreboard: Scoreboard = %Scoreboard
+var name_tags: NameTags  ## tags over other players (made in _ready)
 
 
 func bind(player: Player) -> void:
@@ -44,6 +45,7 @@ func bind(player: Player) -> void:
 	visible = true
 	health_ammo.bind(player.health, player.weapon)
 	damage_indicator.bind(player)
+	name_tags.bind(player, combat)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
 	if ffa_bar.avatars == null:
 		ffa_bar.avatars = Avatars.for_steam(NetSession.get("steam") as SteamLobbies)
@@ -63,6 +65,9 @@ func _connect(sig: Signal, handler: Callable) -> void:
 
 func _ready() -> void:
 	visible = false  # until bind()
+	name_tags = NameTags.new()
+	name_tags.name = &"NameTags"
+	add_child(name_tags)
 
 
 func _on_hit_confirmed(victim: int, amount: float, head: bool, kill: bool) -> void:
