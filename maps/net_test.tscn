@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://beghti74tfnc6" path="res://modes/tag/tag_view.gd" id="8_onlap"]
 [ext_resource type="Script" uid="uid://h103sdn1hyro" path="res://combat/match_scores.gd" id="9_onlap"]
 [ext_resource type="Script" uid="uid://bg85ymc032gk0" path="res://modes/ffa/ffa_match.gd" id="10_r1cje"]
+[ext_resource type="Script" uid="uid://ko5ufdlsot5b" path="res://sprays/spray_layer.gd" id="11_2cq4k"]
 
 [node name="NetTest" type="Node3D" unique_id=1038601213]
 script = ExtResource("1_c42go")
@@ -103,3 +104,7 @@ combat = NodePath("../Combat")
 script = ExtResource("10_r1cje")
 combat = NodePath("../Combat")
 scores = NodePath("../MatchScores")
+
+[node name="Sprays" type="Node3D" parent="." unique_id=449043871 node_paths=PackedStringArray("combat")]
+script = ExtResource("11_2cq4k")
+combat = NodePath("../Combat")

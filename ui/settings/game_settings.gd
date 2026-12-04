@@ -8,13 +8,13 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill", &"spray",
 ]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
-	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself",
+	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself", &"spray": "Spray",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
@@ -59,6 +59,7 @@ static var vsync: bool = true
 static var max_fps: int = 0
 static var render_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
+static var show_sprays: bool = true  ## other players' sprays (your own always shows)
 static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
@@ -84,6 +85,7 @@ static func value(setting: StringName) -> Variant:
 		&"max_fps": return max_fps
 		&"render_scale": return render_scale
 		&"shadows": return shadows
+		&"show_sprays": return show_sprays
 		&"volume_master": return volume_master
 		&"volume_sfx": return volume_sfx
 		&"volume_music": return volume_music
@@ -105,6 +107,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"max_fps": max_fps = clamp_fps(int(v))
 		&"render_scale": render_scale = float(v)
 		&"shadows": shadows = int(v)
+		&"show_sprays": show_sprays = bool(v)
 		&"volume_master": volume_master = float(v)
 		&"volume_sfx": volume_sfx = float(v)
 		&"volume_music": volume_music = float(v)
@@ -125,6 +128,7 @@ static func reset() -> void:
 	max_fps = 0
 	render_scale = 1.0
 	shadows = 1
+	show_sprays = true
 	volume_master = 1.0
 	volume_sfx = 1.0
 	volume_music = 1.0
@@ -155,6 +159,7 @@ static func load_file() -> void:
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
+	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
 	volume_master = float(cfg.get_value("audio", "master", volume_master))
 	volume_sfx = float(cfg.get_value("audio", "sfx", volume_sfx))
 	volume_music = float(cfg.get_value("audio", "music", volume_music))
@@ -185,6 +190,7 @@ static func save() -> void:
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "shadows", shadows)
+	cfg.set_value("video", "show_sprays", show_sprays)
 	cfg.set_value("audio", "master", volume_master)
 	cfg.set_value("audio", "sfx", volume_sfx)
 	cfg.set_value("audio", "music", volume_music)

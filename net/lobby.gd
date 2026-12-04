@@ -49,6 +49,8 @@ const DEFAULT_SETTINGS: Dictionary = {
 
 ## The NetSession to use; the autoload when unset (tests inject their own).
 var session: Node
+## Everyone's spray pictures (/root/Lobby/Sprays on every game; docs/decisions/2026-12-03-sprays.md).
+var sprays: SprayShare
 var phase: Phase = Phase.LOBBY
 ## peer id -> {"name", "steam_id", "weapon", "active", "passive", "in_match", "ready"}
 ## steam_id: for avatars, from the session's handshake record (NetSession.peer_steam_ids); 0 off Steam.
@@ -81,6 +83,12 @@ var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
 var _open: bool = false  ## host: host_init ran (joiners get roster entries)
 var _owner_name: String = ""  ## host, server with no player: the name the owner's game gets
+
+
+func _init() -> void:
+	sprays = SprayShare.new()
+	sprays.name = &"Sprays"
+	add_child(sprays)
 
 
 func _ready() -> void:
@@ -464,6 +472,7 @@ func reset() -> void:
 	owner_id = HOST_ID
 	dedicated = false
 	_open = false
+	sprays.clear()
 	_load_privacy()
 
 
