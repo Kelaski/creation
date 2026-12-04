@@ -214,6 +214,8 @@ func _run() -> void:
 	await _until(func() -> bool: return Lobby.roster[1]["weapon"] == "sniper")
 	_check(Lobby.roster[1]["weapon"] == "sniper", "the roster updates")
 
+	(room.get_node(^"%Ready") as Button).button_pressed = true  # everyone ready: Start starts at once
+	await _until(func() -> bool: return Lobby.ready_count() == Vector2i(1, 1))
 	(room.get_node(^"%Start") as Button).pressed.emit()
 	await _until(_has_player)
 	_check(_match() != null and _has_player(), "Start loads Match with a spawned player")
@@ -227,6 +229,8 @@ func _run() -> void:
 	await _until(func() -> bool: return _match() == null and _main.current_screen() is LobbyRoom)
 	_check(_match() == null and _main.current_screen() is LobbyRoom, "after end_seconds: Match gone, lobby room shown")
 
+	(_main.current_screen().get_node(^"%Ready") as Button).button_pressed = true  # ready cleared when the lobby came back
+	await _until(func() -> bool: return Lobby.ready_count() == Vector2i(1, 1))
 	(_main.current_screen().get_node(^"%Start") as Button).pressed.emit()
 	await _until(_has_player)
 	_check(_has_player(), "a second Start works")
