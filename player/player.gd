@@ -42,6 +42,7 @@ var frozen_until_tick: int = -1
 
 ## How this player is drawn when it is someone else's (see RemoteView).
 var remote_view: RemoteView = RemoteView.new(self)
+var sounds: PlayerSounds = PlayerSounds.new()  ## the sounds this player makes (made here, bound in _ready)
 
 ## The components' packed rollback state (PackedState), as properties of this node. netfox decides
 ## whether to send a property by its node: one without _rollback_tick (Motor, AbilitySlots...) was
@@ -148,6 +149,9 @@ func _ready() -> void:
 	health.struck.connect(visuals.on_struck)
 	ability_visuals.bind(self)
 	add_child(remote_view)
+	sounds.name = &"Sounds"
+	add_child(sounds)
+	sounds.bind(self)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
 	var lobby: Node = get_node_or_null(^"/root/Lobby")

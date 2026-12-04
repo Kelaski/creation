@@ -35,6 +35,12 @@ func tick(_slots: AbilitySlots, _motor: Motor, _input: PlayerInput, _delta: floa
 	pass
 
 
+## How far through its duration a running ability is (0 just used .. 1 about to end), or -1 when
+## it isn't running or has no duration. The HUD fills the slot with it; the cooldown starts after.
+func duration_fraction(_slots: AbilitySlots) -> float:
+	return -1.0
+
+
 ## Upward speed for a jump: v unless the ability changes it (Rocket Jump).
 func jump_speed(v: float, _slots: AbilitySlots, _motor: Motor) -> float:
 	return v

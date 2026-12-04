@@ -20,6 +20,10 @@ extends Node3D
 const VIEW_LAYER: int = 1 << 19
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
+## Hider on your own view (set_hidden_opacity): the gun's opacity is this plus HIDDEN_GAIN times
+## yours (0.05 still -> 0.35, 0.15 moving -> 0.55 with the shipped Hider).
+const HIDDEN_FLOOR: float = 0.25
+const HIDDEN_GAIN: float = 2.0
 const SHADER: Shader = preload("res://player/view_model.gdshader")
 ## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in your
 ## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
@@ -110,6 +114,8 @@ var _built: String = ""
 var _model: Node3D
 var _hands: ViewHands = ViewHands.new()
 var _left_hold: StringName = &""  ## see set_left_hold
+var _hidden_o: float = 1.0  ## Hider's opacity for your body now (1: not hidden); see set_hidden_opacity
+var _alpha_drawn: float = 1.0  ## how opaque the gun and hands are drawn now
 var _left_item: Node3D  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
@@ -192,6 +198,7 @@ func _process(delta: float) -> void:
 	visible = _player.life.alive
 	if _weapon.weapon_id != _built:
 		_rebuild()
+	_apply_alpha()
 	var w: WeaponStats = _weapon.stats()
 	_reload_w = move_toward(_reload_w, 1.0 if _weapon.reloading > 0.0 else 0.0, 6.0 * delta)
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
@@ -357,6 +364,27 @@ func _rebuild() -> void:
 
 ## What the left hand holds instead of the gun (a LEFT_HOLDS key, or "" for the gun's own grip).
 ## AbilityVisuals sets it from the ability state; the hand reaches over in ViewHands.REACH_TIME.
+## Hider: `o` is how opaque others see you (HiderAbility.opacity; 1 when not hidden). Your own gun
+## and hands go see-through with it, drawn at view_alpha(): solid enough to see, and changing as
+## your opacity does (moving or still), so you know it's on.
+func set_hidden_opacity(o: float) -> void:
+	_hidden_o = o
+
+
+## How opaque your gun and hands are drawn: 1, or while hidden HIDDEN_FLOOR + HIDDEN_GAIN * opacity.
+func view_alpha() -> float:
+	return 1.0 if _hidden_o >= 1.0 else clampf(HIDDEN_FLOOR + HIDDEN_GAIN * _hidden_o, 0.0, 1.0)
+
+
+func _apply_alpha() -> void:
+	var a: float = view_alpha()
+	if a >= 1.0 and _alpha_drawn >= 1.0:
+		return
+	_alpha_drawn = a  # every frame while hidden: the gun can be rebuilt or the magnet come out
+	for n: Node in find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).transparency = 1.0 - a
+
+
 func set_left_hold(id: StringName) -> void:
 	if id == _left_hold:
 		return

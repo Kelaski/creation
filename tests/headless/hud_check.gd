@@ -29,6 +29,8 @@ func _ready() -> void:
 	await _ffa_bar()
 	await _scoreboard()
 	await _name_tags()
+	await _bubble_vignette()
+	await _minimap()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -192,8 +194,119 @@ func _ability_bar() -> void:
 	await get_tree().process_frame  # draws the tether once
 	sl.link_on = false
 	_check(not bar.tethered(), "ability bar: no tether once the link breaks")
+	_duration_fill(bar, sl)
 	sl.active = old_a
 	sl.passive = old_p
+
+
+## Abilities with a duration fill the slot counter-clockwise from 12 o'clock while they run; the
+## cooldown sweep starts once it is up.
+func _duration_fill(bar: AbilityBar, sl: AbilitySlots) -> void:
+	var hider := load("res://abilities/active/hider.tres") as HiderAbility
+	sl.active = hider
+	sl.invis_t = 0.0
+	_check(bar.duration_fraction() < 0.0, "ability bar: no duration fill while Hider is off")
+	sl.invis_t = hider.time * 0.75
+	_check(is_equal_approx(bar.duration_fraction(), 0.25), "ability bar: a quarter through Hider fills a quarter (%.2f)" % bar.duration_fraction())
+	sl.invis_t = 0.0
+	var bubble := load("res://abilities/active/bubble.tres") as BubbleAbility
+	sl.active = bubble
+	sl.bubble_t = bubble.time * 0.5
+	_check(is_equal_approx(bar.duration_fraction(), 0.5), "ability bar: half through Bubble fills half (%.2f)" % bar.duration_fraction())
+	sl.bubble_t = 0.0
+	var phantom := load("res://abilities/active/phantom.tres") as PhantomAbility
+	sl.active = phantom
+	sl.phasing = phantom.time * 0.25
+	_check(is_equal_approx(bar.duration_fraction(), 0.75), "ability bar: Phantom fills as it runs (%.2f)" % bar.duration_fraction())
+	sl.phasing = 0.0
+	var uav := load("res://abilities/active/uav.tres") as UavAbility
+	sl.active = uav
+	sl.uav_left = uav.pulses
+	sl.uav_next = 0.0
+	_check(is_zero_approx(bar.duration_fraction()), "ability bar: UAV just used is empty (%.2f)" % bar.duration_fraction())
+	sl.uav_left = 1
+	sl.uav_next = uav.pulse_interval * 0.5
+	var want: float = 1.0 - 0.5 / float(uav.pulses - 1)
+	_check(is_equal_approx(bar.duration_fraction(), want), "ability bar: UAV half a pulse from its last is nearly full (%.2f vs %.2f)" % [bar.duration_fraction(), want])
+	sl.uav_left = 0
+	var grapple := load("res://abilities/active/grapple.tres") as GrappleAbility
+	sl.active = grapple
+	sl.grapple_state = AbilitySlots.GrappleState.ATTACHED
+	sl.grapple_t = grapple.max_time * 0.5
+	_check(is_equal_approx(bar.duration_fraction(), 0.5), "ability bar: Grapple fills as the rope time runs (%.2f)" % bar.duration_fraction())
+	sl.grapple_state = AbilitySlots.GrappleState.NONE
+	sl.active = load("res://abilities/active/interlink.tres") as Ability
+	sl.link_on = true
+	_check(is_equal_approx(bar.duration_fraction(), 1.0), "ability bar: a link (no time limit) shows full")
+	sl.link_on = false
+	var a: Vector2 = AbilityBar.fill_angles(0.25)
+	_check(is_equal_approx(a.x, -PI * 0.5) and is_equal_approx(a.y, -PI), "ability bar: the fill grows counter-clockwise from 12 o'clock (%s)" % a)
+
+
+## Your own Bubble up: a soft vignette round the screen in the bubble's colour, flashing on a hit.
+func _bubble_vignette() -> void:
+	var v: BubbleVignette = _hud.bubble_vignette
+	_p.slots.bubble_t = 0.0
+	await get_tree().process_frame
+	_check(not v.visible, "no bubble vignette without a bubble")
+	_p.slots.bubble_t = 2.0
+	for i: int in 30:
+		await get_tree().process_frame
+	_check(v.visible and v.strength() > 0.9, "your bubble up: the vignette shows (%.2f)" % v.strength())
+	var c: Color = v.color()
+	_check(Color(c, 1.0).is_equal_approx(Color(PlayerVisuals.BUBBLE_COLOR, 1.0)), "the vignette is the bubble's colour (%s)" % c)
+	_p.slots.bubble_t = 0.0
+	for i: int in 60:
+		await get_tree().process_frame
+	_check(not v.visible, "bubble gone: the vignette fades away")
+
+
+## The minimap, top left: the map turned so the way you face is up, your teammates, the tag, and
+## enemies only while your team's UAV shows them.
+func _minimap() -> void:
+	var mm: Minimap = _hud.minimap
+	_check(mm.visible, "the minimap shows")
+	var r: Rect2 = mm.get_global_rect()
+	_check(r.position.x < 40.0 and r.position.y < 40.0, "the minimap is in the top left (%s)" % r)
+	var me := Vector3(10, 0, 10)
+	var fwd := Vector3(0, 0, -1)
+	var ahead: Vector2 = Minimap.to_map(me, fwd, me + Vector3(0, 0, -5), 2.0)
+	_check(ahead.is_equal_approx(Vector2(0, -10)), "a point ahead of you is up on the minimap (%s)" % ahead)
+	var right: Vector2 = Minimap.to_map(me, fwd, me + Vector3(5, 0, 0), 2.0)
+	_check(right.is_equal_approx(Vector2(10, 0)), "a point on your right is right (%s)" % right)
+	var turned: Vector2 = Minimap.to_map(me, Vector3(1, 0, 0), me + Vector3(5, 0, 0), 2.0)
+	_check(turned.is_equal_approx(Vector2(0, -10)), "turned to face +x, that point is ahead (%s)" % turned)
+	await _place(Vector3(0, 0.05, 60))
+	var other: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(other)
+	other.global_position = Vector3(6, 0.05, 50)
+	other.input.set_multiplayer_authority(2)
+	other.refresh_owner()
+	other.team = _p.team
+	await get_tree().process_frame
+	_check(_kinds(mm).count("mate") == 1, "a teammate shows (%s)" % [_kinds(mm)])
+	other.team = _p.team + 1
+	_check(not "mate" in _kinds(mm) and not "enemy" in _kinds(mm), "an enemy doesn't show without a UAV (%s)" % [_kinds(mm)])
+	_combat.scan._reveal(other, 2, true)
+	_check("enemy" in _kinds(mm), "an enemy your UAV shows is on the minimap (%s)" % [_kinds(mm)])
+	_combat.scan.clear()
+	_check(not "enemy" in _kinds(mm), "and gone when the UAV's outline goes")
+	var m: TagMatch = TagMatch.new()
+	m.combat = _combat
+	add_child(m)
+	m.now_tick = func() -> int: return 1000
+	mm.tag_match = m
+	_check(not "tag" in _kinds(mm), "no tag before the round")
+	_tag_state(m, TagRound.Phase.RUSH, {"tag_pos": Vector3(0, 0, 40)})
+	var tag: Array = mm.markers().filter(func(k: Dictionary) -> bool: return k.kind == "tag")
+	_check(tag.size() == 1 and (tag[0].pos as Vector3).is_equal_approx(Vector3(0, 0, 40)), "the tag shows where it lies (%s)" % [tag])
+	mm.tag_match = null
+	m.free()
+	other.free()
+
+
+func _kinds(mm: Minimap) -> Array:
+	return mm.markers().map(func(k: Dictionary) -> String: return k.kind)
 
 
 func _rebind_after_free() -> void:

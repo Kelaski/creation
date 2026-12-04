@@ -47,6 +47,15 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 	return true
 
 
+## Latched: through the rope's max_time (a flying hook hasn't started it).
+func duration_fraction(slots: AbilitySlots) -> float:
+	if slots.grapple_state == AbilitySlots.GrappleState.NONE or max_time <= 0.0:
+		return -1.0
+	if slots.grapple_state != AbilitySlots.GrappleState.ATTACHED:
+		return 0.0
+	return clampf(1.0 - slots.grapple_t / max_time, 0.0, 1.0)
+
+
 func tick(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) -> void:
 	if slots.grapple_state != AbilitySlots.GrappleState.NONE and not input.ability_held:
 		slots.end_grapple()  # held, unlike TagRush: letting go ends it (a flying hook: the miss cooldown)

@@ -1,0 +1,86 @@
+extends MoveTestBase
+## Screenshots of the HUD in the small arena: the minimap (a teammate, the tag, an enemy a UAV
+## showed), Hider running (the slot filling, your gun see-through) and your Bubble's vignette. One PNG
+## per shot into --out=<dir> (default user://hud_shots). Needs a window (not --headless):
+##   <godot> --path . res://tests/tools/hud_shots.tscn -- --out=<dir>
+
+const ARENA: PackedScene = preload("res://maps/arena_small_01.tscn")
+
+var _out: String = "user://hud_shots"
+
+
+func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.trim_prefix("--out=")
+	DirAccess.make_dir_recursive_absolute(_out)
+	NetworkTime._tickrate = roundi(1.0 / DT)
+	get_tree().root.size = Vector2i(1600, 900)
+	var arena: Node3D = ARENA.instantiate() as Node3D
+	add_child(arena)
+	var combat := Combat.new()
+	combat.spawn_root = arena.get_node(^"Spawns")
+	add_child(combat)
+	_p = PLAYER_SCENE.instantiate() as Player
+	add_child(_p)
+	await get_tree().physics_frame
+	await _place(Vector3(12, 0.05, 25), Vector3.ZERO, PI)
+	_p.set_physics_process(false)
+	var mate: Player = _other(2, _p.team, Vector3(18, 0.05, 15))
+	var enemy: Player = _other(3, _p.team + 1, Vector3(4, 0.05, 2))
+	var hud := (load("res://ui/player_hud.tscn") as PackedScene).instantiate() as PlayerHud
+	hud.combat = combat
+	add_child(hud)
+	var tm := TagMatch.new()
+	tm.combat = combat
+	add_child(tm)
+	tm.now_tick = func() -> int: return 1000
+	hud.tag_match = tm
+	hud.bind(_p)
+	var d: Dictionary = tm.state.to_dict()
+	d["phase"] = TagRound.Phase.RUSH
+	d["round_num"] = 1
+	d["tag_pos"] = Vector3(-6, 0, 20)
+	tm.state.apply_dict(d)
+	tm.state_changed.emit()
+	combat.scan._reveal(enemy, 3, true)
+	for i: int in 20:
+		await get_tree().process_frame
+	var s: AbilitySlots = _p.slots
+	var hider := load("res://abilities/active/hider.tres") as HiderAbility
+	s.active = hider
+	s.invis_t = hider.time * 0.6
+	for i: int in 10:
+		await get_tree().process_frame
+	await _shot("hider_minimap")
+	s.invis_t = 0.0
+	s.active = load("res://abilities/active/bubble.tres") as Ability
+	s.bubble_t = 2.0
+	_p.events.bubble_changed.emit(true)
+	for i: int in 20:
+		await get_tree().process_frame
+	await _shot("bubble")
+	_p.health.strike()
+	await _shot("bubble_hit")
+	s.bubble_t = 0.0
+	mate.free()
+	_finish()
+
+
+func _other(id: int, team: int, at: Vector3) -> Player:
+	var o: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(o)
+	o.global_position = at
+	o.input.set_multiplayer_authority(id)
+	o.refresh_owner()
+	o.team = team
+	o.set_physics_process(false)
+	return o
+
+
+func _shot(label: String) -> void:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var path: String = "%s/%s.png" % [_out, label]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("shot ", path)

@@ -24,6 +24,7 @@ func _ready() -> void:
 	_as_local()
 	_left_hand_holds()
 	_left_side_every_weapon()
+	_hider_shows_on_view()
 	_finish()
 
 
@@ -141,6 +142,42 @@ func _left_side_every_weapon() -> void:
 		_av.update(DT)
 	_p.weapon.weapon_id = was
 	vm._process(DT)
+
+
+## Hidden by Hider, your own gun and hands turn see-through too (others see you at
+## HiderAbility.opacity), a bit more solid while moving than standing still, so you can tell it's on.
+func _hider_shows_on_view() -> void:
+	var vm: ViewModel = _p.view_model
+	var s: AbilitySlots = _p.slots
+	var was: Ability = s.active
+	var hider := load("res://abilities/active/hider.tres") as HiderAbility
+	s.active = hider
+	_p.velocity = Vector3.ZERO
+	_av.update(DT)
+	vm._process(DT)
+	_check(is_equal_approx(vm.view_alpha(), 1.0) and is_zero_approx(_gun_transparency(vm)), "not hidden: your gun is solid")
+	s.invis_t = hider.time
+	_av.update(DT)
+	vm._process(DT)
+	var still: float = vm.view_alpha()
+	_check(still < 0.6 and is_equal_approx(_gun_transparency(vm), 1.0 - still), "hidden standing still: your gun is see-through (%.2f)" % still)
+	_p.velocity = Vector3(6, 0, 0)
+	_av.update(DT)
+	vm._process(DT)
+	_check(vm.view_alpha() > still, "hidden and moving: a bit more solid (%.2f vs %.2f)" % [vm.view_alpha(), still])
+	s.invis_t = 0.0
+	_p.velocity = Vector3.ZERO
+	_av.update(DT)
+	vm._process(DT)
+	_check(is_zero_approx(_gun_transparency(vm)), "Hider over: your gun is solid again")
+	s.active = was
+
+
+## The see-through amount of the view model's first mesh.
+func _gun_transparency(vm: ViewModel) -> float:
+	for n: Node in vm.find_children("*", "GeometryInstance3D", true, false):
+		return (n as GeometryInstance3D).transparency
+	return -1.0
 
 
 func _bubble_flashes_on_hit() -> void:

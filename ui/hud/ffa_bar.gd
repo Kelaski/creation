@@ -20,6 +20,8 @@ var _match: FfaMatch
 var _scores: MatchScores
 var _combat: Combat
 var _me: int = 0
+var _count: int = 0  ## the countdown second last shown (0: no countdown): its beeps
+var _phase: int = FfaRound.Phase.IDLE
 var _tiles: HBoxContainer
 
 
@@ -80,6 +82,14 @@ func refresh() -> void:
 	var t: int = int(_match.now_tick.call())
 	var rate: int = tickrate if tickrate > 0 else NetworkTime.tickrate
 	clock.visible = s.end_tick > 0
+	var count: int = maxi(1, ceili(float(s.freeze_until_tick - t) / float(rate))) if s.phase == FfaRound.Phase.COUNTDOWN else 0
+	var cue: String = TagHud.countdown_cue(_count, count)
+	if cue != "":
+		Sfx.play(cue)
+	_count = count
+	if s.phase == FfaRound.Phase.OVER and _phase != FfaRound.Phase.OVER:
+		Sfx.play("match_end")
+	_phase = s.phase
 	match s.phase:
 		FfaRound.Phase.COUNTDOWN:
 			clock.text = _clock_text(s.limit_ticks, rate)

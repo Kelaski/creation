@@ -8,6 +8,9 @@ extends Control
 ## slot in (each use does too, so a quick tap shows); pressing it while cooling shakes the slot;
 ## pressing it while the ability is already going (UAV pulses, a link) does neither. Each UAV pulse
 ## sends a wave out of the slot as it goes out, and Interlink shows a tether while you're linked.
+## While an ability with a duration runs (UAV, Hider, Bubble, Phantom, a latched Grapple, a link) the
+## slot fills amber counter-clockwise from 12 o'clock (Ability.duration_fraction); the cooldown
+## sweep starts when the time is up.
 
 const ACTIVE_SIZE: float = 50.0
 const NAME_SIZE: int = 12
@@ -67,6 +70,18 @@ func active_text() -> String:
 	if not _bound() or slots.active == null or slots.active_cd <= 0.0:
 		return ""
 	return "%.1f" % slots.active_cd if slots.active_cd < 1.0 else str(ceili(slots.active_cd))
+
+
+## How far through its duration the running active ability is (0..1), or -1 (Ability.duration_fraction).
+func duration_fraction() -> float:
+	if not _bound() or slots.active == null:
+		return -1.0
+	return slots.active.duration_fraction(slots)
+
+
+## The duration fill's arc: from 12 o'clock (x) round counter-clockwise to y, for `frac` of a turn.
+static func fill_angles(frac: float) -> Vector2:
+	return Vector2(-PI * 0.5, -PI * 0.5 - TAU * clampf(frac, 0.0, 1.0))
 
 
 func is_running() -> bool:
@@ -161,6 +176,7 @@ func press_key() -> void:
 	_push_ok = slots.active_cd <= 0.0 and not in_use()
 	if slots.active_cd > 0.0 and not in_use():
 		_shake = SHAKE_TIME
+		Sfx.play("denied", -6.0)
 
 
 func _draw() -> void:
@@ -177,7 +193,7 @@ func _draw() -> void:
 			_tether(r)
 		var pushed: Rect2 = r.grow(-ACTIVE_SIZE * PRESS_IN * 0.5 * _press)
 		pushed.position.y += 2.0 * _press
-		_slot(pushed, _id(slots.active), active_fraction(), in_use(), _flash / FLASH_TIME, active_text(), 18)
+		_slot(pushed, _id(slots.active), active_fraction(), in_use(), _flash / FLASH_TIME, active_text(), 18, duration_fraction())
 		if _press > 0.0:
 			draw_rect(pushed, Color(0, 0, 0, 0.3 * _press))  # pushed in: a little darker
 		for age: float in _waves:  # a UAV pulse leaving: a quick amber flash of the slot
@@ -203,9 +219,18 @@ func _line(text: String, y: float, col: Color) -> void:
 
 
 ## One slot: glass box, icon, the cooldown sweep from 12 o'clock, a number and the border.
-func _slot(r: Rect2, id: String, frac: float, running: bool, flash: float, text: String, text_size: int) -> void:
+func _slot(r: Rect2, id: String, frac: float, running: bool, flash: float, text: String, text_size: int, filled: float = -1.0) -> void:
 	draw_rect(r, GameTheme.PANEL)
 	draw_rect(r.grow(-1), Color(1, 1, 1, 0.04))
+	if filled > 0.0:  # a running ability's duration, filling counter-clockwise from 12 o'clock
+		var c0: Vector2 = r.get_center()
+		var arc: Vector2 = fill_angles(filled)
+		var fill := PackedVector2Array([c0])
+		var n: int = maxi(2, ceili(160.0 * filled))
+		for i: int in n + 1:
+			var a0: float = lerpf(arc.x, arc.y, float(i) / float(n))
+			fill.append(_clip_to(r, c0, c0 + Vector2(cos(a0), sin(a0)) * r.size.x))
+		draw_colored_polygon(fill, Color(GameTheme.ACCENT, 0.5))
 	var ready: bool = frac <= 0.0
 	var icon_col: Color = GameTheme.ACCENT if running else (GameTheme.TEXT if ready else Color(GameTheme.TEXT, 0.35))
 	_glyph(id, r.grow(-r.size.x * 0.24), icon_col)

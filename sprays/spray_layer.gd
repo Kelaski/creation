@@ -120,6 +120,8 @@ func place(id: int, point: Vector3, normal: Vector3, yaw: float) -> void:
 	var z: Vector3 = -top  # a decal's picture has its top towards -Z
 	d.global_transform = Transform3D(Basis(y.cross(z), y, z), point)
 	d.visible = _visible_for(id)
+	if d.visible:
+		Sfx.play_at("spray", point, -4.0, 30.0)
 
 
 func _visible_for(id: int) -> bool:
