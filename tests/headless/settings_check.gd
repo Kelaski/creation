@@ -28,6 +28,8 @@ func _ready() -> void:
 	test_menu_blocks_input()
 	await test_pause_menu()
 	await test_settings_screen()
+	await test_wheel_scrolls_not_sliders()
+	await test_debug_stats_toggle()
 	GameSettings.reset()
 	GameSettings.loaded = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
@@ -37,6 +39,7 @@ func _ready() -> void:
 
 func test_defaults_without_load() -> void:
 	_check(not GameSettings.loaded, "nothing loads the settings file unless the game does")
+	_check(not GameSettings.show_debug_stats, "debug stats are off by default")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
 	_check(is_equal_approx(GameSettings.weapon_fov, 100.0) and GameSettings.WEAPON_FOV_MIN == 60.0 and GameSettings.WEAPON_FOV_MAX == 110.0, "weapon FOV: 60-110, default 100")
 	_check(is_equal_approx(GameSettings.fov, 100.0) and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 100, vsync, no cap, full scale, medium shadows")
@@ -61,6 +64,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.render_scale = 0.75
 	GameSettings.ui_scale = 0.85
 	GameSettings.show_speedometer = false
+	GameSettings.show_debug_stats = true
 	GameSettings.minimap_show = false
 	GameSettings.minimap_size = 1.4
 	GameSettings.minimap_zoom = 0.6
@@ -93,6 +97,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
 	_check(not GameSettings.show_speedometer, "the speedometer toggle survives a save and a load")
+	_check(GameSettings.show_debug_stats, "the debug stats toggle survives a save and a load")
 	_check(not GameSettings.minimap_show and is_equal_approx(GameSettings.minimap_size, 1.4) and is_equal_approx(GameSettings.minimap_zoom, 0.6)
 			and not GameSettings.minimap_rotate and not GameSettings.minimap_centered and is_equal_approx(GameSettings.minimap_icon_scale, 1.5)
 			and GameSettings.minimap_shape == 1 and is_equal_approx(GameSettings.minimap_opacity, 0.5), "every minimap setting survives a save and a load")
@@ -280,6 +285,7 @@ func test_settings_screen() -> void:
 		names.append(tabs.get_tab_title(i))
 	_check(names == ["Controls", "Video", "Interface", "Crosshair", "Audio", "Key bindings"], "six tabs (%s)" % [names])
 	_check(s.control(&"show_speedometer") is CheckBox, "Interface has the speedometer toggle")
+	_check(s.control(&"show_debug_stats") is CheckBox, "Interface has the debug stats toggle")
 	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
 			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:
 		_check(s.control(k) != null, "Interface has the minimap's %s" % k)
@@ -383,7 +389,90 @@ func _minimap_preview(s: SettingsScreen, tabs: TabContainer) -> void:
 	tabs.current_tab = 2
 	await get_tree().process_frame
 	_check(layer.visible and Minimap.previewing, "shown on the Interface tab")
-	_check(mm.view_center().is_equal_approx(Minimap.PREVIEW_ME), "centred on the made-up you (%s)" % mm.view_center())
+	_check(mm.view_center().is_equal_approx(Minimap.PREVIEW_ME), "centered on the made-up you (%s)" % mm.view_center())
 	tabs.current_tab = 0
 	await get_tree().process_frame
+
+
+## The mouse wheel over a slider, its number box or a choice scrolls the page; it never changes them.
+func test_wheel_scrolls_not_sliders() -> void:
+	GameSettings.reset()
+	get_tree().root.size = Vector2i(1280, 720)
+	var s := SETTINGS_SCENE.instantiate() as SettingsScreen
+	add_child(s)
+	s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for i: int in 3:
+		await get_tree().process_frame
+	var targets: Array[Control] = [s.control(&"sensitivity"), s.number_box(&"sensitivity"), s.control(&"render_scale") if s.control(&"render_scale") is OptionButton else null]
+	for ob: Control in s.find_children("*", "OptionButton", true, false):
+		if ob.is_visible_in_tree():
+			targets[2] = ob
+			break
+	var scroll := s.control(&"sensitivity").get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	var cases: Array[Array] = []
+	for t: Control in targets:
+		if t != null:
+			cases.append([t, false])
+			cases.append([t, true])  # after clicking into it (focused)
+	for c: Array in cases:
+		var t: Control = c[0]
+		if c[1]:
+			(t.get_line_edit() if t is SpinBox else t).grab_focus()
+		var before: Variant = (t as Range).value if t is Range else ((t as SpinBox).value if t is SpinBox else (t as OptionButton).selected)
+		for b: MouseButton in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var e := InputEventMouseButton.new()
+			e.button_index = b
+			e.pressed = true
+			e.factor = 1.0
+			e.position = t.get_global_rect().get_center()
+			e.global_position = e.position
+			get_viewport().push_input(e, true)  # viewport coordinates (the window is content-scaled)
+			await get_tree().process_frame
+		var after: Variant = (t as Range).value if t is Range else ((t as SpinBox).value if t is SpinBox else (t as OptionButton).selected)
+		_check(before == after, "the wheel over %s%s leaves it alone (%s -> %s)" % [t.get_class(), " (focused)" if c[1] else "", before, after])
+		get_viewport().gui_release_focus()
+	var tabs := s.get_node(^"%Tabs") as TabContainer
+	tabs.current_tab = 2
+	await get_tree().process_frame
+	var ui_slider: Control = s.control(&"minimap_zoom")
+	var page: ScrollContainer = null
+	var up: Node = ui_slider.get_parent()
+	while up != null and page == null:
+		page = up as ScrollContainer
+		up = up.get_parent()
+	var top: int = page.scroll_vertical
+	for i: int in 3:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		w.pressed = true
+		w.factor = 1.0
+		w.position = ui_slider.get_global_rect().get_center()
+		get_viewport().push_input(w, true)
+		await get_tree().process_frame
+	_check(page.scroll_vertical > top, "the wheel over a slider scrolls the page (%d -> %d)" % [top, page.scroll_vertical])
+	s.free()
+	GameSettings.load_file()
+
+
+## Debug stats follow their setting (off by default); F3 flips the same setting.
+func test_debug_stats_toggle() -> void:
+	GameSettings.reset()
+	_check(not GameSettings.show_debug_stats, "reset turns debug stats off")
+	var stats: CanvasLayer = (load("res://ui/debug_stats.gd") as GDScript).new()
+	add_child(stats)
+	await get_tree().process_frame
+	_check(not stats.visible, "debug stats are hidden while the setting is off")
+	GameSettings.show_debug_stats = true
+	await get_tree().process_frame
+	_check(stats.visible, "turning the setting on shows them")
+	var k := InputEventKey.new()
+	k.keycode = KEY_F3
+	k.pressed = true
+	get_viewport().push_input(k)
+	await get_tree().process_frame
+	_check(not GameSettings.show_debug_stats and not stats.visible, "F3 turns the setting off (and hides them)")
+	stats.free()
+	GameSettings.load_file()
 

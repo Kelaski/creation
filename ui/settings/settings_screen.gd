@@ -103,6 +103,7 @@ func _build() -> void:
 	_section(ui_tab, "HUD")
 	_slider(ui_tab, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
 	_check(ui_tab, &"show_speedometer", "Show speedometer")
+	_check(ui_tab, &"show_debug_stats", "Show debug stats (F3)")
 	_build_minimap(ui_tab)
 	_section(ui_tab, "Sprays")
 	_check(ui_tab, &"show_sprays", "Show other players' sprays")
@@ -157,7 +158,7 @@ func _build() -> void:
 
 
 ## The Interface tab's Minimap section, after Counter-Strike 2's radar options: size, zoom,
-## turning, centring, marker size, shape, opacity. While the tab is open the real minimap shows
+## turning, centering, marker size, shape, opacity. While the tab is open the real minimap shows
 ## where it sits in a match (top left, over the menu) on the small arena, so every change is seen
 ## as it will look; the HUD's own hides meanwhile.
 func _build_minimap(box: VBoxContainer) -> void:
@@ -175,7 +176,7 @@ func _build_minimap(box: VBoxContainer) -> void:
 	_slider(box, &"minimap_size", "Size", GameSettings.MINIMAP_SIZE_MIN, GameSettings.MINIMAP_SIZE_MAX, 0.05, "%", 100.0)
 	_slider(box, &"minimap_zoom", "Zoom", GameSettings.MINIMAP_ZOOM_MIN, GameSettings.MINIMAP_ZOOM_MAX, 0.05, "x")
 	_check(box, &"minimap_rotate", "Turn with you")
-	_check(box, &"minimap_centered", "Centre on you")
+	_check(box, &"minimap_centered", "Center on you")
 	_slider(box, &"minimap_icon_scale", "Marker size", GameSettings.MINIMAP_ICON_MIN, GameSettings.MINIMAP_ICON_MAX, 0.05, "%", 100.0)
 	_choice(box, &"minimap_shape", "Shape", GameSettings.MINIMAP_SHAPES, GameSettings.minimap_shape,
 		func(i: int) -> void: GameSettings.set_value(&"minimap_shape", i))
@@ -197,7 +198,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	var want: float = 0.0
 	if _minimap_layer != null and _minimap_layer.visible and GameSettings.minimap_show:
-		var free_left: float = (size.x - _panel.size.x) * 0.5  # the panel's left edge when centred
+		var free_left: float = (size.x - _panel.size.x) * 0.5  # the panel's left edge when centered
 		var clear: float = Minimap.MARGIN + minimap_preview.size.x + 16.0
 		want = clampf(clear - free_left, 0.0, maxf(free_left - 8.0, 0.0))
 	var x: float = lerpf(_center.offset_left, want, minf(1.0, delta * 14.0))
@@ -208,7 +209,7 @@ func _process(delta: float) -> void:
 
 
 ## The Crosshair tab, after Counter-Strike 2's editor: a live preview on a background you pick, a
-## share code to copy or paste, then style, size, colour (presets, R/G/B, opacity) and outline.
+## share code to copy or paste, then style, size, color (presets, R/G/B, opacity) and outline.
 func _build_crosshair() -> void:
 	var tab := HBoxContainer.new()
 	tab.name = "Crosshair"
@@ -281,13 +282,13 @@ func _build_crosshair() -> void:
 	_section(x, "Style")
 	_choice(x, &"crosshair_style", "Style", GameSettings.CROSSHAIR_STYLES, GameSettings.crosshair_style,
 			func(i: int) -> void: GameSettings.set_value(&"crosshair_style", i))
-	_check(x, &"crosshair_dot", "Centre dot")
+	_check(x, &"crosshair_dot", "Center dot")
 	_check(x, &"crosshair_t", "T style")
 	_section(x, "Size")
 	_slider(x, &"crosshair_length", "Length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
 	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
 	_slider(x, &"crosshair_gap", "Gap", GameSettings.CROSSHAIR_GAP_MIN, GameSettings.CROSSHAIR_GAP_MAX, 0.5, " px")
-	_section(x, "Colour")
+	_section(x, "Color")
 	var presets := HBoxContainer.new()
 	for c: Color in GameSettings.CROSSHAIR_PRESETS:
 		var sw := Button.new()
@@ -315,7 +316,7 @@ func _build_crosshair() -> void:
 	picker.color_changed.connect(func(c: Color) -> void:
 		GameSettings.set_value(&"crosshair_outline_color", c)
 		code_field.text = GameSettings.crosshair_code())
-	_row(x, "Outline colour", picker)
+	_row(x, "Outline color", picker)
 	_controls[&"crosshair_outline_color"] = picker
 	var reset := Button.new()
 	reset.text = "Reset crosshair"
@@ -397,6 +398,7 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 	s.step = step
 	s.custom_minimum_size.x = CONTROL_WIDTH
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.scrollable = false  # the wheel scrolls the page, never the value
 	var n := SpinBox.new()
 	n.min_value = lo * show_scale
 	n.max_value = hi * show_scale
@@ -405,6 +407,7 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 	n.suffix = suffix
 	n.select_all_on_focus = true
 	n.custom_minimum_size.x = NUMBER_WIDTH
+	n.gui_input.connect(_wheel_passes.bind(n))
 	var refresh: Callable = func() -> void:
 		var x: float = float(GameSettings.value(setting))
 		s.set_value_no_signal(x)
@@ -424,6 +427,14 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 	_row(box, text, row)
 	_controls[setting] = s
 	_boxes[setting] = n
+
+
+## A number box steps its value on the wheel while it has focus; dropping the focus first (this runs
+## before the box's own handling) lets the wheel go on to scroll the page instead.
+func _wheel_passes(e: InputEvent, n: SpinBox) -> void:
+	var mb := e as InputEventMouseButton
+	if mb != null and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		n.get_line_edit().release_focus()
 
 
 func _check(box: VBoxContainer, setting: StringName, text: String) -> void:
