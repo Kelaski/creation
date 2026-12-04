@@ -79,6 +79,10 @@ const SHADER: Shader = preload("res://player/view_model.gdshader")
 ## shot so a burst never bobs between chest and hip. Not the bat (it stays raised).
 @export var chest_position: Vector3 = Vector3(-0.03, 0.0, 0.03)
 @export var chest_rotation: Vector3 = Vector3(-15.0, 58.0, 10.0)
+## A lower Weapon FOV draws the gun bigger, which pushed the carried gun off the bottom of the screen
+## (the launcher entirely at 60): the carry rises by up to this much (m), from none at 100 to all at
+## GameSettings.WEAPON_FOV_MIN.
+@export var chest_low_fov_lift: float = 0.05
 @export var chest_ease: float = 4.0
 @export var chest_drop: float = 40.0
 @export var chest_fire_hold: float = 0.45
@@ -92,6 +96,7 @@ var _weapon: PlayerWeapon
 var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
+var _hands: ViewHands = ViewHands.new()  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
 var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
@@ -153,6 +158,12 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
+## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift; 0 at 100 and above).
+func chest_lift() -> float:
+	var t: float = clampf((100.0 - _view_fov) / (100.0 - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
+	return chest_low_fov_lift * t
+
+
 ## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
 func chest_weight() -> float:
 	return _chest_w * _chest_w * (3.0 - 2.0 * _chest_w)
@@ -184,9 +195,10 @@ func _process(delta: float) -> void:
 		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
 		pos += swing_offset * s
 	var off: Array = _animate(delta)
+	_hands.update(off[2] as Dictionary, delta)
 	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
-	pos += (chest_position + WeaponModel.chest_offset(_built)) * c
+	pos += (chest_position + WeaponModel.chest_offset(_built) + Vector3.UP * chest_lift()) * c
 	rot += chest_rotation * (PI / 180.0) * c
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
@@ -310,6 +322,7 @@ func _rebuild() -> void:
 	_model.scale = Vector3.ONE * k
 	add_child(_model)
 	_set_layer(_model)
+	_hands.attach(_model, k, view_material(ViewHands.base_material()))
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
 	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
 	_sight = rear.position * k if rear != null else Vector3.ZERO

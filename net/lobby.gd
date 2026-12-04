@@ -49,8 +49,13 @@ const DEFAULT_SETTINGS: Dictionary = {
 
 ## The NetSession to use; the autoload when unset (tests inject their own).
 var session: Node
+## Everyone's spray pictures (/root/Lobby/Sprays on every game; docs/decisions/2026-12-03-sprays.md).
+var sprays: SprayShare
 var phase: Phase = Phase.LOBBY
-## peer id -> {"name", "steam_id", "weapon", "active", "passive", "in_match", "ready"}
+## peer id -> {"name", "steam_id", "color", "team", "weapon", "active", "passive", "in_match", "ready", "lobby_ready"}
+## team: the player's tag team (0 red, 1 blue), kept in every mode so switching to tag needs no
+## new split; a joiner goes to the smaller team, shuffle_teams() splits everyone at random.
+## ready: loaded the map (match start); lobby_ready: the player marked themselves ready in the lobby.
 ## steam_id: for avatars, from the session's handshake record (NetSession.peer_steam_ids); 0 off Steam.
 var roster: Dictionary[int, Dictionary] = {}
 ## {"mode": "ffa"|"tag", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
@@ -81,6 +86,12 @@ var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
 var _open: bool = false  ## host: host_init ran (joiners get roster entries)
 var _owner_name: String = ""  ## host, server with no player: the name the owner's game gets
+
+
+func _init() -> void:
+	sprays = SprayShare.new()
+	sprays.name = &"Sprays"
+	add_child(sprays)
 
 
 func _ready() -> void:
@@ -195,6 +206,28 @@ func set_privacy(p: int) -> void:
 	_broadcast()
 
 
+## Host: splits everyone into the two tag teams at random, sizes at most one apart. Lobby only.
+func shuffle_teams() -> void:
+	if _to_owner_request("shuffle_teams", null):
+		return
+	if not is_host() or phase != Phase.LOBBY or settings["mode"] != "tag":
+		return
+	var ids: Array[int] = roster.keys()
+	ids.shuffle()
+	var first: int = randi() % 2  # which team takes the odd player
+	for i: int in ids.size():
+		roster[ids[i]]["team"] = (i + first) % 2
+	_broadcast()
+
+
+## [red players, blue players] in the roster.
+func team_sizes() -> Array[int]:
+	var sizes: Array[int] = [0, 0]
+	for id: int in roster:
+		sizes[clampi(int(roster[id].get("team", 0)), 0, 1)] += 1
+	return sizes
+
+
 func kick(id: int) -> void:
 	if _to_owner_request("kick", id):
 		return
@@ -276,6 +309,41 @@ func _req_owner(action: String, value: Variant) -> void:
 				kick(n)
 		"start_match":
 			start_match()
+		"shuffle_teams":
+			shuffle_teams()
+
+
+## Asks for body colour `index` (PlayerColors.PALETTE). The host grants it when nobody else has
+## it; otherwise the player keeps their colour.
+@rpc("any_peer", "call_local", "reliable")
+func req_color(index: int) -> void:
+	var id: int = _sender()
+	if not is_host() or not roster.has(id) or not PlayerColors.valid(index):
+		return
+	if PlayerColors.free_index(roster, index, id) != index or roster[id].get("color", -1) == index:
+		return
+	roster[id]["color"] = index
+	_broadcast()
+
+
+## Marks the sender ready (or not) for the next match (docs/decisions/2026-12-03-lobby-ready.md).
+## Only in the lobby; it tells the host who is set, it starts nothing.
+@rpc("any_peer", "call_local", "reliable")
+func req_lobby_ready(on: bool) -> void:
+	var id: int = _sender()
+	if not is_host() or phase != Phase.LOBBY or not roster.has(id) or roster[id].get("lobby_ready", false) == on:
+		return
+	roster[id]["lobby_ready"] = on
+	_broadcast()
+
+
+## [ready players, players] in the roster (lobby ready-up).
+func ready_count() -> Vector2i:
+	var n: int = 0
+	for id: int in roster:
+		if roster[id].get("lobby_ready", false):
+			n += 1
+	return Vector2i(n, roster.size())
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -335,6 +403,10 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		e["name"] = SteamLobbies.sanitize(str(e.get("name", "")), SteamLobbies.MAX_NAME)
 		var sid: Variant = e.get("steam_id", 0)
 		e["steam_id"] = sid if sid is int and sid > 0 else 0
+		var col: Variant = e.get("color", -1)
+		e["color"] = col if col is int and PlayerColors.valid(col) else -1
+		e["lobby_ready"] = e.get("lobby_ready", false) == true
+		e["team"] = 1 if e.get("team", 0) is int and e.get("team", 0) == 1 else 0
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
@@ -371,10 +443,13 @@ func _sender() -> int:
 
 
 func _new_entry(player_name: String, id: int) -> Dictionary:
+	var color: int = PlayerColors.free_index(roster, -1, id)
+	var sizes: Array[int] = team_sizes()
 	return {
-		"name": player_name, "steam_id": int(steam_id_of.call(id)),
+		"name": player_name, "steam_id": int(steam_id_of.call(id)), "color": color,
+		"team": 1 if sizes[1] < sizes[0] else 0,
 		"weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
-		"in_match": false, "ready": false,
+		"in_match": false, "ready": false, "lobby_ready": false,
 	}
 
 
@@ -464,6 +539,7 @@ func reset() -> void:
 	owner_id = HOST_ID
 	dedicated = false
 	_open = false
+	sprays.clear()
 	_load_privacy()
 
 
@@ -514,6 +590,7 @@ func _on_end_timeout(gen: int) -> void:
 	for id: int in roster:
 		roster[id]["in_match"] = false
 		roster[id]["ready"] = false
+		roster[id]["lobby_ready"] = false  # ready-up starts over for the next match
 	_broadcast()
 	_ev_back_to_lobby.rpc()
 

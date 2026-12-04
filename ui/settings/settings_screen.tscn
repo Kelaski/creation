@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dfteoei4630ul"]
 
-[ext_resource type="Script" path="res://ui/settings/settings_screen.gd" id="1_ohq4c"]
+[ext_resource type="Script" uid="uid://ccij6a2asoht1" path="res://ui/settings/settings_screen.gd" id="1_ohq4c"]
 
 [node name="SettingsScreen" type="Control" unique_id=265424671]
 layout_mode = 3
@@ -15,28 +15,38 @@ script = ExtResource("1_ohq4c")
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.08, 0.08, 0.1, 0.92)
+color = Color(0.02, 0.024, 0.03, 0.86)
 
 [node name="Center" type="CenterContainer" parent="." unique_id=595590671]
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="Box" type="VBoxContainer" parent="Center" unique_id=918475317]
-custom_minimum_size = Vector2(620, 460)
+[node name="Panel" type="PanelContainer" parent="Center" unique_id=1421400955]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Center/Box" unique_id=335599422]
+[node name="Box" type="VBoxContainer" parent="Center/Panel" unique_id=918475317]
+custom_minimum_size = Vector2(900, 560)
 layout_mode = 2
-text = "Settings"
-horizontal_alignment = 1
 
-[node name="Tabs" type="TabContainer" parent="Center/Box" unique_id=1280097458]
+[node name="Header" type="HBoxContainer" parent="Center/Panel/Box" unique_id=1862871503]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Center/Panel/Box/Header" unique_id=335599422]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HeaderLabel"
+text = "SETTINGS"
+
+[node name="Back" type="Button" parent="Center/Panel/Box/Header" unique_id=155919602]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 4
+text = "Back"
+
+[node name="Tabs" type="TabContainer" parent="Center/Panel/Box" unique_id=1280097458]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-
-[node name="Back" type="Button" parent="Center/Box" unique_id=155919602]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Back"

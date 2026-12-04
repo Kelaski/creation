@@ -1,19 +1,37 @@
 class_name SettingsScreen
 extends Control
-## The settings: Controls, Video, Audio and Key bindings tabs, opened from the main menu and the
+## The settings: Controls, Video, Interface, Crosshair, Audio and Key bindings tabs, opened from the main menu and the
 ## pause menu. Every change applies at once (GameSettings); Back saves and closes. The tab rows are
 ## built here from the settings, so adding one is one line in _build.
 
 signal back_pressed
 
-const ROW_LABEL_WIDTH: float = 220.0
+const ROW_LABEL_WIDTH: float = 190.0
 const CONTROL_WIDTH: float = 260.0
 const NUMBER_WIDTH: float = 110.0  ## the number box beside a slider
 
 var _controls: Dictionary = {}  ## setting name -> its widget
 var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
-var _binds: Dictionary = {}  ## action -> its button
+var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, secondary)
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
+var preview: Crosshair  ## the Crosshair tab's live preview
+
+const PREVIEW_SIZE: Vector2 = Vector2(280, 180)
+const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap on dynamic styles
+## The preview's backgrounds, like CS2's editor: dark, sky, grass, sand, a bright wall.
+const PREVIEW_BACKGROUNDS: Dictionary = {
+	"Dark": Color("1b1d20"), "Sky": Color("7f9fb8"), "Grass": Color("5d7240"),
+	"Sand": Color("b59d72"), "Wall": Color("d9d6cf"),
+}
+var code_field: LineEdit  ## the share code
+var _code_note: Label
+var _preview_bg: StyleBoxFlat
+var _refreshers: Dictionary = {}  ## slider setting -> Callable that shows its value again
+var _waiting_slot: int = 0  ## which of its slots
+var _bind_note: Label  ## names the last clash ("Space moved from Jump to Crouch")
+var _spray_preview: TextureRect
+var _spray_note: Label
+var _spray_dialog: FileDialog
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _back: Button = %Back
@@ -35,45 +53,258 @@ func number_box(setting: StringName) -> SpinBox:
 	return _boxes.get(setting) as SpinBox
 
 
-func binding_button(action: StringName) -> Button:
-	return _binds.get(action) as Button
+## The spray preview and its note, for checks.
+func spray_preview() -> TextureRect:
+	return _spray_preview
+
+
+func spray_note() -> Label:
+	return _spray_note
+
+
+## The action's slot button (0 primary, 1 secondary), for checks.
+func binding_button(action: StringName, slot: int = 0) -> Button:
+	var row: Array = _binds.get(action, []) as Array
+	return row[slot] as Button if slot < row.size() else null
+
+
+## The clash note under the bindings, for checks.
+func bind_note() -> Label:
+	return _bind_note
 
 
 func _build() -> void:
 	var c: VBoxContainer = _tab("Controls")
+	_section(c, "Mouse")
 	_slider(c, &"sensitivity", "Mouse sensitivity", GameSettings.SENS_MIN, GameSettings.SENS_MAX, 0.001)
 	_slider(c, &"ads_sensitivity", "Aim sensitivity", GameSettings.ADS_MIN, GameSettings.ADS_MAX, 0.01, "", 1.0, "x")
 	_check(c, &"invert_y", "Invert Y")
+	_section(c, "Movement")
 	_check(c, &"toggle_crouch", "Toggle crouch")
 	_check(c, &"mouse_strafe", "Mouse-only air strafe")
 	var v: VBoxContainer = _tab("Video")
-	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
-	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
+	_section(v, "Display")
 	_check(v, &"fullscreen", "Fullscreen")
 	_check(v, &"vsync", "Vsync")
 	_slider(v, &"max_fps", "Frame-rate cap (0: none)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
+	_section(v, "Quality")
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
 	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
 			func(i: int) -> void: GameSettings.shadows = i)
+	_section(v, "View")
+	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
+	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
+	var ui_tab: VBoxContainer = _tab("Interface")
+	_section(ui_tab, "HUD")
+	_slider(ui_tab, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
+	_check(ui_tab, &"show_speedometer", "Show speedometer")
+	_section(ui_tab, "Sprays")
+	_check(ui_tab, &"show_sprays", "Show other players' sprays")
+	_spray_row(ui_tab)
+	_build_crosshair()
 	var a: VBoxContainer = _tab("Audio")
+	_section(a, "Volume")
 	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_music", "Music volume", 0.0, 1.0, 0.01, "%", 100.0)
 	var k: VBoxContainer = _tab("Key bindings")
+	var help := Label.new()
+	help.text = "Click a slot, then press a key or mouse button. Right-click or Delete clears it."
+	k.add_child(help)
+	_bind_note = Label.new()
+	_bind_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bind_note.add_theme_color_override(&"font_color", GameTheme.RED)
+	k.add_child(_bind_note)
+	var head := HBoxContainer.new()
+	for t: String in ["", "Primary", "Secondary"]:
+		var h := Label.new()
+		h.text = t
+		h.custom_minimum_size.x = ROW_LABEL_WIDTH if t == "" else CONTROL_WIDTH
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if t == "" else HORIZONTAL_ALIGNMENT_CENTER
+		head.add_child(h)
+	k.add_child(head)
 	for action: StringName in GameSettings.ACTIONS:
-		var b := Button.new()
-		b.custom_minimum_size.x = CONTROL_WIDTH
-		b.pressed.connect(_listen.bind(action))
-		_row(k, str(GameSettings.ACTION_LABELS[action]), b)
-		_binds[action] = b
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = str(GameSettings.ACTION_LABELS[action])
+		label.custom_minimum_size.x = ROW_LABEL_WIDTH
+		row.add_child(label)
+		var buttons: Array = []
+		for slot: int in GameSettings.SLOTS:
+			var b := Button.new()
+			b.custom_minimum_size.x = CONTROL_WIDTH
+			b.pressed.connect(_listen.bind(action, slot))
+			b.gui_input.connect(_on_slot_input.bind(action, slot))
+			row.add_child(b)
+			buttons.append(b)
+		k.add_child(row)
+		_binds[action] = buttons
 	var reset := Button.new()
 	reset.text = "Reset bindings"
 	reset.pressed.connect(func() -> void:
 		_waiting = &""
+		_bind_note.text = ""
 		GameSettings.reset_bindings()
 		_refresh_binds())
 	k.add_child(reset)
 	_refresh_binds()
+
+
+## The Crosshair tab, after Counter-Strike 2's editor: a live preview on a background you pick, a
+## share code to copy or paste, then style, size, colour (presets, R/G/B, opacity) and outline.
+func _build_crosshair() -> void:
+	var tab := HBoxContainer.new()
+	tab.name = "Crosshair"
+	tab.add_theme_constant_override(&"separation", 16)
+	_tabs.add_child(tab)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = PREVIEW_SIZE.x
+	tab.add_child(left)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab.add_child(scroll)
+	var x := VBoxContainer.new()
+	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(x)
+	var frame := PanelContainer.new()
+	_preview_bg = StyleBoxFlat.new()
+	_preview_bg.bg_color = PREVIEW_BACKGROUNDS.values()[0]
+	_preview_bg.set_corner_radius_all(GameTheme.RADIUS)
+	frame.add_theme_stylebox_override(&"panel", _preview_bg)
+	frame.custom_minimum_size = PREVIEW_SIZE
+	preview = Crosshair.new()
+	preview.custom_minimum_size = PREVIEW_SIZE
+	frame.add_child(preview)
+	preview.set_spread.call_deferred(PREVIEW_SPREAD)
+	left.add_child(frame)
+	var bgs := HBoxContainer.new()
+	bgs.add_theme_constant_override(&"separation", 4)
+	var group := ButtonGroup.new()
+	for name: String in PREVIEW_BACKGROUNDS:
+		var b := Button.new()
+		b.text = name
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = name == PREVIEW_BACKGROUNDS.keys()[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override(&"font_size", 15)
+		b.pressed.connect(func() -> void: _preview_bg.bg_color = PREVIEW_BACKGROUNDS[name])
+		bgs.add_child(b)
+	left.add_child(bgs)
+	# Share code
+	var share := Label.new()
+	share.text = "SHARE CODE"
+	share.theme_type_variation = &"SectionLabel"
+	left.add_child(share)
+	code_field = LineEdit.new()
+	code_field.placeholder_text = "Paste a crosshair code"
+	code_field.select_all_on_focus = true
+	left.add_child(code_field)
+	var code_row := HBoxContainer.new()
+	var copy := Button.new()
+	copy.text = "Copy"
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.pressed.connect(func() -> void:
+		code_field.text = GameSettings.crosshair_code()
+		DisplayServer.clipboard_set(code_field.text)
+		_code_note.text = "Copied.")
+	code_row.add_child(copy)
+	var apply := Button.new()
+	apply.text = "Import"
+	apply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	apply.pressed.connect(func() -> void: import_crosshair_code(code_field.text))
+	code_row.add_child(apply)
+	left.add_child(code_row)
+	_code_note = Label.new()
+	_code_note.theme_type_variation = &"MutedLabel"
+	_code_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(_code_note)
+	code_field.text = GameSettings.crosshair_code()
+	_section(x, "Style")
+	_choice(x, &"crosshair_style", "Style", GameSettings.CROSSHAIR_STYLES, GameSettings.crosshair_style,
+			func(i: int) -> void: GameSettings.set_value(&"crosshair_style", i))
+	_check(x, &"crosshair_dot", "Centre dot")
+	_check(x, &"crosshair_t", "T style")
+	_section(x, "Size")
+	_slider(x, &"crosshair_length", "Length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
+	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
+	_slider(x, &"crosshair_gap", "Gap", GameSettings.CROSSHAIR_GAP_MIN, GameSettings.CROSSHAIR_GAP_MAX, 0.5, " px")
+	_section(x, "Colour")
+	var presets := HBoxContainer.new()
+	for c: Color in GameSettings.CROSSHAIR_PRESETS:
+		var sw := Button.new()
+		sw.custom_minimum_size = Vector2(32, 32)
+		sw.tooltip_text = "#" + c.to_html(false)
+		var st: StyleBoxFlat = GameTheme.box(c, Color(0, 0, 0, 0.6), 1, 0)
+		for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+			sw.add_theme_stylebox_override(state, st if state != &"hover" else GameTheme.box(c, GameTheme.ACCENT, 2, 0))
+		sw.pressed.connect(func() -> void:
+			GameSettings.set_value(&"crosshair_color", c)
+			refresh_crosshair())
+		presets.add_child(sw)
+	_row(x, "Presets", presets)
+	_slider(x, &"crosshair_r", "Red", 0.0, 255.0, 1.0)
+	_slider(x, &"crosshair_g", "Green", 0.0, 255.0, 1.0)
+	_slider(x, &"crosshair_b", "Blue", 0.0, 255.0, 1.0)
+	_slider(x, &"crosshair_opacity", "Opacity", GameSettings.CROSSHAIR_OPACITY_MIN, 1.0, 0.01, "%", 100.0)
+	_section(x, "Outline")
+	_choice(x, &"crosshair_outline", "Outline", GameSettings.CROSSHAIR_OUTLINES, GameSettings.crosshair_outline,
+			func(i: int) -> void: GameSettings.set_value(&"crosshair_outline", i))
+	var picker := ColorPickerButton.new()
+	picker.custom_minimum_size = Vector2(CONTROL_WIDTH, 32)
+	picker.edit_alpha = false
+	picker.color = GameSettings.crosshair_outline_color
+	picker.color_changed.connect(func(c: Color) -> void:
+		GameSettings.set_value(&"crosshair_outline_color", c)
+		code_field.text = GameSettings.crosshair_code())
+	_row(x, "Outline colour", picker)
+	_controls[&"crosshair_outline_color"] = picker
+	var reset := Button.new()
+	reset.text = "Reset crosshair"
+	reset.pressed.connect(_on_reset_crosshair)
+	left.add_child(reset)
+
+
+## Applies a pasted share code; says on screen whether it worked.
+func import_crosshair_code(code: String) -> bool:
+	var ok: bool = GameSettings.apply_crosshair_code(code)
+	_code_note.text = "Crosshair imported." if ok else "That isn't a crosshair code."
+	if ok:
+		refresh_crosshair()
+	return ok
+
+
+## Defaults back, and every crosshair widget shows them.
+func _on_reset_crosshair() -> void:
+	GameSettings.reset_crosshair()
+	_code_note.text = ""
+	refresh_crosshair()
+
+
+## Every crosshair widget shows the settings again (after a preset, an import or a reset).
+func refresh_crosshair() -> void:
+	for setting: StringName in _refreshers:
+		if String(setting).begins_with("crosshair_"):
+			(_refreshers[setting] as Callable).call()
+	(_controls[&"crosshair_style"] as OptionButton).select(GameSettings.crosshair_style)
+	(_controls[&"crosshair_outline"] as OptionButton).select(GameSettings.crosshair_outline)
+	(_controls[&"crosshair_outline_color"] as ColorPickerButton).color = GameSettings.crosshair_outline_color
+	for s: StringName in [&"crosshair_dot", &"crosshair_t"]:
+		(_controls[s] as CheckBox).set_pressed_no_signal(bool(GameSettings.value(s)))
+	code_field.text = GameSettings.crosshair_code()
+
+
+## A small amber heading between groups of rows.
+func _section(box: VBoxContainer, text: String) -> void:
+	if box.get_child_count() > 0:  # a gap above every group but the first
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 10
+		box.add_child(gap)
+	var l := Label.new()
+	l.text = text.to_upper()
+	l.theme_type_variation = &"SectionLabel"
+	box.add_child(l)
 
 
 func _tab(title: String) -> VBoxContainer:
@@ -122,10 +353,12 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 		s.set_value_no_signal(x)
 		n.set_value_no_signal(x * show_scale)
 	refresh.call()
+	_refreshers[setting] = refresh
 	var take: Callable = func(x: float) -> void:
 		GameSettings.set_value(setting, x)
 		refresh.call()
 		_apply(setting)
+		_changed(setting)
 	s.value_changed.connect(take)
 	n.value_changed.connect(func(shown: float) -> void: take.call(shown / show_scale))
 	var row := HBoxContainer.new()
@@ -141,7 +374,8 @@ func _check(box: VBoxContainer, setting: StringName, text: String) -> void:
 	cb.button_pressed = bool(GameSettings.value(setting))
 	cb.toggled.connect(func(on: bool) -> void:
 		GameSettings.set_value(setting, on)
-		_apply(setting))
+		_apply(setting)
+		_changed(setting))
 	_row(box, text, cb)
 	_controls[setting] = cb
 
@@ -154,21 +388,109 @@ func _choice(box: VBoxContainer, setting: StringName, text: String, items: Packe
 	ob.select(maxi(selected, 0))
 	ob.item_selected.connect(func(i: int) -> void:
 		pick.call(i)
-		_apply(setting))
+		_apply(setting)
+		_changed(setting))
 	_row(box, text, ob)
 	_controls[setting] = ob
+
+
+## Your spray: a button to pick an image file, a preview, and a note.
+func _spray_row(box: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	var pick := Button.new()
+	pick.text = "Choose image…"
+	pick.pressed.connect(_open_spray_dialog)
+	row.add_child(pick)
+	_spray_preview = TextureRect.new()
+	_spray_preview.custom_minimum_size = Vector2(64, 64)
+	_spray_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_spray_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(_spray_preview)
+	_spray_note = Label.new()
+	row.add_child(_spray_note)
+	_row(box, "Your spray (T)", row)
+	_refresh_spray()
+
+
+func _open_spray_dialog() -> void:
+	if _spray_dialog == null:
+		_spray_dialog = FileDialog.new()
+		_spray_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_spray_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_spray_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.tga ; Images"])
+		_spray_dialog.use_native_dialog = true
+		_spray_dialog.title = "Choose your spray"
+		_spray_dialog.file_selected.connect(pick_spray_file)
+		add_child(_spray_dialog)
+	_spray_dialog.popup_centered_ratio(0.7)
+
+
+## Makes the image at `path` your spray (cropped to a square, 256 x 256) and sends it to the lobby
+## when you are in one.
+func pick_spray_file(path: String) -> Error:
+	var err: Error = SprayImage.import_file(path)
+	if err != OK:
+		_spray_note.text = "Couldn't use that image."
+	else:
+		_spray_note.text = "Sent to the lobby." if Lobby.sprays.share() else "Saved."
+	_refresh_spray()
+	return err
+
+
+func _refresh_spray() -> void:
+	var bytes: PackedByteArray = SprayImage.load_saved()
+	var img: Image = SprayImage.decode(bytes) if not bytes.is_empty() else null
+	_spray_preview.texture = ImageTexture.create_from_image(img) if img != null else null
+	if img == null and _spray_note.text == "":
+		_spray_note.text = "No spray yet."
+
+
+## After a widget changes a setting: a crosshair change updates the share code.
+func _changed(setting: StringName) -> void:
+	if code_field != null and String(setting).begins_with("crosshair_"):
+		code_field.text = GameSettings.crosshair_code()
 
 
 ## Applies the group a setting belongs to (controls are read live, so they need nothing).
 func _apply(setting: StringName) -> void:
 	if String(setting).begins_with("volume_"):
 		GameSettings.apply_audio()
-	elif setting in [&"fullscreen", &"vsync", &"max_fps", &"render_scale", &"shadows"]:
+	elif setting in [&"fullscreen", &"vsync", &"max_fps", &"render_scale", &"shadows", &"ui_scale"]:
 		GameSettings.apply_video()
 
 
-func _listen(action: StringName) -> void:
+func _listen(action: StringName, slot: int) -> void:
 	_waiting = action
+	_waiting_slot = slot
+	_refresh_binds()
+
+
+## Right-click or Delete on a slot (while nothing waits) empties it.
+func _on_slot_input(event: InputEvent, action: StringName, slot: int) -> void:
+	if _waiting != &"" or not event.is_pressed() or event.is_echo():
+		return
+	var m := event as InputEventMouseButton
+	var k := event as InputEventKey
+	if (m != null and m.button_index == MOUSE_BUTTON_RIGHT) or (k != null and (k.keycode == KEY_DELETE or k.physical_keycode == KEY_DELETE)):
+		get_viewport().set_input_as_handled()
+		clear_slot(action, slot)
+
+
+## Empties a slot (right-click or Delete).
+func clear_slot(action: StringName, slot: int) -> void:
+	GameSettings.clear_slot(action, slot)
+	_bind_note.text = ""
+	_refresh_binds()
+
+
+## Binds a slot as a key press would, naming any action the event moved from.
+func bind(action: StringName, slot: int, ev: InputEvent) -> void:
+	var lost: Array[StringName] = GameSettings.bind_slot(action, slot, ev)
+	var names: PackedStringArray = PackedStringArray()
+	for other: StringName in lost:
+		names.append(str(GameSettings.ACTION_LABELS[other]))
+	_bind_note.text = "" if names.is_empty() else "%s moved from %s to %s." % [
+			GameSettings.event_text(ev), ", ".join(names), str(GameSettings.ACTION_LABELS[action])]
 	_refresh_binds()
 
 
@@ -185,6 +507,11 @@ func _input(event: InputEvent) -> void:
 		_waiting = &""
 		_refresh_binds()
 		return
+	if k != null and k.keycode == KEY_DELETE:
+		var a: StringName = _waiting
+		_waiting = &""
+		clear_slot(a, _waiting_slot)
+		return
 	var ev: InputEvent
 	if k != null:
 		var nk := InputEventKey.new()
@@ -194,14 +521,20 @@ func _input(event: InputEvent) -> void:
 		var nm := InputEventMouseButton.new()
 		nm.button_index = m.button_index
 		ev = nm
-	GameSettings.rebind(_waiting, ev)
+	var action: StringName = _waiting
 	_waiting = &""
-	_refresh_binds()
+	bind(action, _waiting_slot, ev)
 
 
 func _refresh_binds() -> void:
 	for action: StringName in _binds:
-		(_binds[action] as Button).text = "Press a key or button (Esc: cancel)" if action == _waiting else GameSettings.binding_text(action)
+		var cur: Array = GameSettings.slots(action)
+		var buttons: Array = _binds[action] as Array
+		for slot: int in buttons.size():
+			var t: String = "—" if cur[slot] == null else GameSettings.event_text(cur[slot] as InputEvent)
+			if action == _waiting and slot == _waiting_slot:
+				t = "Press a key… (Esc: cancel)"
+			(buttons[slot] as Button).text = t
 
 
 func _on_back() -> void:

@@ -84,6 +84,36 @@ func _run() -> void:
 	await _until(func() -> bool: return j.roster[1]["weapon"] == "shotgun")
 	_check(h.roster[1]["weapon"] == "shotgun" and j.roster[1]["weapon"] == "shotgun", "req_loadout: the host's own works too")
 
+	# Body colours
+	_check(h.roster[1]["color"] == 0 and h.roster[jid]["color"] == 1, "colours: each joiner gets the first free one (%s / %s)" % [h.roster[1]["color"], h.roster[jid]["color"]])
+	_check(j.roster[jid]["color"] == 1, "colours: replicated to the joiner")
+	j.req_color.rpc_id(1, 0)  # the host's
+	j.req_color.rpc_id(1, 42)  # not a colour
+	await _frames(20)
+	_check(h.roster[jid]["color"] == 1, "req_color: a taken or unknown colour is refused")
+	j.req_color.rpc_id(1, 6)
+	await _until(func() -> bool: return j.roster[jid]["color"] == 6)
+	_check(h.roster[jid]["color"] == 6 and j.roster[jid]["color"] == 6, "req_color: a free colour is granted and replicated")
+	_check(PlayerColors.color_of(jid, j) == PlayerColors.PALETTE[6], "PlayerColors.color_of reads the roster")
+	_check(PlayerColors.color_of(777, j) == PlayerColors.PALETTE[777 % PlayerColors.PALETTE.size()], "PlayerColors.color_of: someone not in the roster gets one from their id")
+	var full: Dictionary = {}
+	for i: int in PlayerColors.PALETTE.size():
+		full[100 + i] = {"color": i}
+	_check(PlayerColors.free_index(full) == -1 and PlayerColors.free_index(full, 3, 103) == 3, "PlayerColors.free_index: -1 when all are taken; your own counts as free")
+	# Lobby ready-up
+	_check(h.ready_count() == Vector2i(0, 2) and not h.roster[jid]["lobby_ready"], "ready-up: nobody is ready on arrival")
+	j.req_lobby_ready.rpc_id(1, true)
+	await _until(func() -> bool: return j.roster[jid].get("lobby_ready", false))
+	_check(h.roster[jid]["lobby_ready"] and h.ready_count() == Vector2i(1, 2) and j.ready_count() == Vector2i(1, 2), "ready-up: a joiner's Ready reaches the host and replicates")
+	h.req_lobby_ready(true)
+	await _until(func() -> bool: return j.roster[1].get("lobby_ready", false))
+	_check(j.ready_count() == Vector2i(2, 2), "ready-up: the host can ready too")
+	j.req_lobby_ready.rpc_id(1, false)
+	await _until(func() -> bool: return not j.roster[jid].get("lobby_ready", true))
+	_check(h.ready_count() == Vector2i(1, 2), "ready-up: un-ready works")
+	j.req_lobby_ready.rpc_id(1, true)
+	await _until(func() -> bool: return j.roster[jid].get("lobby_ready", false))
+
 	# Forged requests
 	j._ev_start_match.rpc_id(1)  # an authority-only event sent by a client: the host refuses it
 	j.req_join_match.rpc_id(1)  # not in a match
@@ -119,7 +149,28 @@ func _run() -> void:
 	_check(j.settings["time_limit"] == 7, "the time limit replicates to the joiner")
 	var fresh: Node = _branch("Fresh").get_node(^"Lobby")
 	_check(fresh.settings["privacy"] == 0, "privacy is remembered by a fresh Lobby (got %s)" % fresh.settings["privacy"])
+	# Tag teams: the joiner went to the smaller team; Shuffle keeps the sizes at most one apart
+	_check(h.roster[1]["team"] == 0 and h.roster[jid]["team"] == 1, "teams: a joiner goes to the smaller team (%s / %s)" % [h.roster[1]["team"], h.roster[jid]["team"]])
+	_check(j.roster[jid]["team"] == 1, "teams: replicated to the joiner")
+	j.shuffle_teams()
+	_check(h.roster[1]["team"] == 0 and h.roster[jid]["team"] == 1, "teams: a joiner without controls can't shuffle")
+	var split_ok: bool = true
+	var seen: Dictionary = {}
+	for n: int in 12:
+		h.shuffle_teams()
+		var sizes: Array[int] = h.team_sizes()
+		split_ok = split_ok and sizes[0] + sizes[1] == 2 and absi(sizes[0] - sizes[1]) <= 1
+		seen[h.roster[1]["team"]] = true
+	_check(split_ok and seen.size() == 2, "teams: shuffle splits evenly and really shuffles (%s)" % [seen.keys()])
+	h.shuffle_teams()
+	var host_team: int = h.roster[1]["team"]
+	await _until(func() -> bool: return j.roster[1]["team"] == host_team)
+	_check(j.roster[1]["team"] == host_team, "teams: a shuffle replicates")
 	h.set_mode("ffa")
+	var team_before: int = h.roster[1]["team"]
+	for n: int in 6:
+		h.shuffle_teams()
+	_check(h.roster[1]["team"] == team_before, "teams: no shuffle outside tag")
 
 	# Map
 	_check(Array(Arena.MAP_SIZES) == NetTestMap.ARENA_SCENES.keys(), "Arena.MAP_SIZES matches NetTestMap.ARENA_SCENES's keys (%s / %s)" % [Arena.MAP_SIZES, NetTestMap.ARENA_SCENES.keys()])
@@ -168,6 +219,7 @@ func _run() -> void:
 	_check(h.get("result") == "" and j.get("result") == "", "the result is cleared back in the lobby")
 	_check(h.get("phase") == 0 and j.get("phase") == 0, "back to LOBBY on both")
 	_check(not h.roster[1]["in_match"] and not h.roster[jid]["in_match"] and not j.roster[jid]["in_match"], "nobody in match after the lobby returns")
+	_check(h.ready_count().x == 0 and j.ready_count().x == 0, "ready-up starts over when the lobby returns (%s)" % j.ready_count())
 	_check(h.roster[jid]["weapon"] == "sniper" and h.roster[1]["weapon"] == "shotgun", "loadouts are kept")
 
 	# Start where the joiner never acks

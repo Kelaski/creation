@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dv1kyq0xcyldd" path="res://ui/main/lobby_room.gd" id="1_eah7e"]
 [ext_resource type="PackedScene" uid="uid://cidqs8kr50jek" path="res://ui/lobby/loadout_picker.tscn" id="2_e53ls"]
+[ext_resource type="Script" uid="uid://dlfebt2kfd7th" path="res://ui/theme/menu_backdrop.gd" id="2_nfrhs"]
 
 [node name="LobbyRoom" type="Control" unique_id=1376431182]
 layout_mode = 3
@@ -18,7 +19,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.10980392, 0.13725491, 0.1882353, 0.9019608)
+color = Color(0, 0, 0, 0)
+script = ExtResource("2_nfrhs")
 
 [node name="Margin" type="MarginContainer" parent="." unique_id=2000126514]
 layout_mode = 0
@@ -31,153 +33,246 @@ theme_override_constants/margin_top = 24
 theme_override_constants/margin_right = 32
 theme_override_constants/margin_bottom = 24
 
-[node name="Box" type="VBoxContainer" parent="Margin" unique_id=87737196]
+[node name="Root" type="VBoxContainer" parent="Margin" unique_id=1594072304]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="Margin/Box" unique_id=328253506]
+[node name="Header" type="HBoxContainer" parent="Margin/Root" unique_id=1477649092]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "Lobby"
 
-[node name="Players" type="VBoxContainer" parent="Margin/Box" unique_id=729461162]
+[node name="Title" type="Label" parent="Margin/Root/Header" unique_id=365460749]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+theme_override_font_sizes/font_size = 52
+text = "LOBBY"
+
+[node name="Spacer" type="Control" parent="Margin/Root/Header" unique_id=1633094955]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ReadyCount" type="Label" parent="Margin/Root/Header" unique_id=1279438346]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="HostSettings" type="VBoxContainer" parent="Margin/Box" unique_id=2078078895]
+[node name="Columns" type="HBoxContainer" parent="Margin/Root" unique_id=1915819047]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LeftPanel" type="PanelContainer" parent="Margin/Root/Columns" unique_id=1612134267]
+custom_minimum_size = Vector2(550, 0)
+layout_mode = 2
+
+[node name="LeftScroll" type="ScrollContainer" parent="Margin/Root/Columns/LeftPanel" unique_id=816131940]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="LeftBox" type="VBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll" unique_id=1832488115]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="PlayersHead" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=210617211]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "PLAYERS"
+
+[node name="Players" type="VBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=729461162]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ModeRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=1323174391]
+[node name="ColorHead" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=1200801340]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "YOUR COLOUR"
+
+[node name="Swatches" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=415700495]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MatchHead" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=205014186]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "MATCH"
+
+[node name="HostSettings" type="VBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=2078078895]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ModeLabel" type="Label" parent="Margin/Box/HostSettings/ModeRow" unique_id=1496350858]
+[node name="ModeRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=1323174391]
+layout_mode = 2
+
+[node name="ModeLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/ModeRow" unique_id=1496350858]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 text = "Mode"
 
-[node name="Ffa" type="Button" parent="Margin/Box/HostSettings/ModeRow" unique_id=535580062]
+[node name="Ffa" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/ModeRow" unique_id=535580062]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Free for all"
 
-[node name="Tag" type="Button" parent="Margin/Box/HostSettings/ModeRow" unique_id=1388375808]
+[node name="Tag" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/ModeRow" unique_id=1388375808]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Tag"
 
-[node name="KillRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=2024485753]
+[node name="KillRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=2024485753]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="KillLabel" type="Label" parent="Margin/Box/HostSettings/KillRow" unique_id=665795512]
+[node name="KillLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=665795512]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 text = "Kill target"
 
-[node name="KillTarget" type="SpinBox" parent="Margin/Box/HostSettings/KillRow" unique_id=455059716]
+[node name="KillTarget" type="SpinBox" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=455059716]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="LimitLabel" type="Label" parent="Margin/Box/HostSettings/KillRow" unique_id=2017428654]
+[node name="LimitLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=2017428654]
 layout_mode = 2
 text = "   Time limit (min)"
 
-[node name="TimeLimit" type="SpinBox" parent="Margin/Box/HostSettings/KillRow" unique_id=2058079004]
+[node name="TimeLimit" type="SpinBox" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=2058079004]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="NoLimit" type="CheckBox" parent="Margin/Box/HostSettings/KillRow" unique_id=713117014]
+[node name="NoLimit" type="CheckBox" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=713117014]
 unique_name_in_owner = true
 layout_mode = 2
 text = "No limit"
 
-[node name="PrivacyRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=89792438]
+[node name="PrivacyRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=89792438]
 layout_mode = 2
 
-[node name="PrivacyLabel" type="Label" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=1523636460]
+[node name="PrivacyLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=1523636460]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 text = "Privacy"
 
-[node name="InviteOnly" type="Button" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=1910274870]
+[node name="InviteOnly" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=1910274870]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Invite only"
 
-[node name="FriendsOnly" type="Button" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=1558100692]
+[node name="FriendsOnly" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=1558100692]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Friends only"
 
-[node name="Public" type="Button" parent="Margin/Box/HostSettings/PrivacyRow" unique_id=356168849]
+[node name="Public" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=356168849]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Public"
 
-[node name="MapRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=836080648]
+[node name="MapRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=836080648]
 layout_mode = 2
 
-[node name="MapLabel" type="Label" parent="Margin/Box/HostSettings/MapRow" unique_id=798297702]
+[node name="MapLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=798297702]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 text = "Map"
 
-[node name="Small" type="Button" parent="Margin/Box/HostSettings/MapRow" unique_id=1157375491]
+[node name="Small" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=1157375491]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Small"
 
-[node name="Medium" type="Button" parent="Margin/Box/HostSettings/MapRow" unique_id=26046515]
+[node name="Medium" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=26046515]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Medium"
 
-[node name="Large" type="Button" parent="Margin/Box/HostSettings/MapRow" unique_id=1156619712]
+[node name="Large" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=1156619712]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Large"
 
-[node name="TimeRow" type="HBoxContainer" parent="Margin/Box/HostSettings" unique_id=99878933]
+[node name="TimeRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=99878933]
 layout_mode = 2
 
-[node name="TimeLabel" type="Label" parent="Margin/Box/HostSettings/TimeRow" unique_id=1032634175]
+[node name="TimeLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/TimeRow" unique_id=1032634175]
 custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 text = "Time of day"
 
-[node name="TimeOfDay" type="OptionButton" parent="Margin/Box/HostSettings/TimeRow" unique_id=161019790]
+[node name="TimeOfDay" type="OptionButton" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/TimeRow" unique_id=161019790]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="LoadoutPicker" parent="Margin/Box" unique_id=730806240 instance=ExtResource("2_e53ls")]
+[node name="MatchSummary" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=2114489627]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
 
-[node name="Buttons" type="HBoxContainer" parent="Margin/Box" unique_id=788656291]
+[node name="LoadoutPanel" type="PanelContainer" parent="Margin/Root/Columns" unique_id=590534213]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LoadoutBox" type="VBoxContainer" parent="Margin/Root/Columns/LoadoutPanel" unique_id=2012725290]
 layout_mode = 2
 
-[node name="Start" type="Button" parent="Margin/Box/Buttons" unique_id=753833807]
+[node name="LoadoutHead" type="Label" parent="Margin/Root/Columns/LoadoutPanel/LoadoutBox" unique_id=2095248866]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "LOADOUT"
+
+[node name="LoadoutScroll" type="ScrollContainer" parent="Margin/Root/Columns/LoadoutPanel/LoadoutBox" unique_id=230085805]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="LoadoutPicker" parent="Margin/Root/Columns/LoadoutPanel/LoadoutBox/LoadoutScroll" unique_id=730806240 instance=ExtResource("2_e53ls")]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Start"
+size_flags_horizontal = 3
 
-[node name="JoinMatch" type="Button" parent="Margin/Box/Buttons" unique_id=1233639410]
+[node name="Bar" type="PanelContainer" parent="Margin/Root" unique_id=945215543]
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Root/Bar" unique_id=788656291]
+layout_mode = 2
+
+[node name="InviteNote" type="Label" parent="Margin/Root/Bar/Buttons" unique_id=2137537284]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Join match"
+size_flags_horizontal = 3
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
 
-[node name="Invite" type="Button" parent="Margin/Box/Buttons" unique_id=1288163823]
+[node name="Invite" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1288163823]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Invite friends"
 
-[node name="Leave" type="Button" parent="Margin/Box/Buttons" unique_id=849465381]
+[node name="Leave" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=849465381]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Leave"
 
-[node name="InviteNote" type="Label" parent="Margin/Box" unique_id=2137537284]
+[node name="JoinMatch" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1233639410]
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 3
+text = "Join match"
+
+[node name="Ready" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=67067566]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+toggle_mode = true
+text = "Ready"
+
+[node name="Start" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=753833807]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+theme_type_variation = &"AccentButton"
+text = "Start"
+
+[node name="StartConfirm" type="ConfirmationDialog" parent="." unique_id=1078696333]
+unique_name_in_owner = true
+title = "Start the match?"
+ok_button_text = "Start anyway"

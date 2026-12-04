@@ -35,6 +35,7 @@ const TAG_TOD: String = "night"  ## host: the one it picks for the tag match (no
 const MARKER_PREFIX: String = "tag running "  ## the marker's line: this, then the tag match's preset
 
 var _role: String = ""
+const SPRAY_A: String = "user://lobby_net_check_spray_a.webp"
 var _marker: String = ""
 var _map: String = NetTestMap.DEFAULT_MAP  ## --map: the map size the host picks (and every game expects)
 var _log: FileAccess
@@ -62,6 +63,11 @@ func _ready() -> void:
 		elif arg.begins_with("--map="):
 			_map = arg.substr(6)
 	_log = FileAccess.open(path, FileAccess.WRITE)
+	if _role == "a":  # joiner A has a spray (sent to the host when it joins; SprayShare)
+		SprayImage.path_override = SPRAY_A
+		var pic := Image.create(SprayImage.SIZE, SprayImage.SIZE, false, Image.FORMAT_RGBA8)
+		pic.fill(Color(0.9, 0.3, 0.2))
+		SprayImage.save_bytes(SprayImage.encode(pic))
 	get_tree().create_timer(WATCHDOG_S).timeout.connect(func() -> void:
 		_check(false, "finished within %d s" % int(WATCHDOG_S))
 		_finish())
@@ -126,6 +132,11 @@ func _finish() -> void:
 
 func _match() -> Node:
 	return _main.get_node_or_null(^"Match")
+
+
+func _sprays() -> SprayLayer:
+	var m: Node = _match()
+	return m.get_node_or_null(^"Sprays") as SprayLayer if m != null else null
 
 
 func _player(id: int) -> Player:
@@ -273,8 +284,15 @@ func _run_host() -> void:
 	_check(ok, "2. host: the joiner's roster entry is sniper / grapple (%s)" % [Lobby.roster.get(a)])
 	if not ok:
 		return
+	ok = await _until(func() -> bool: return Lobby.roster.get(a, {}).get("lobby_ready", false), 30.0)
+	_check(ok and (_room().get_node(^"%ReadyCount") as Label).text.begins_with("1/2"), "2. host: the joiner is ready: '%s'" % (_room().get_node(^"%ReadyCount") as Label).text)
+	(_room().get_node(^"%Ready") as Button).button_pressed = true
+	ok = await _until(func() -> bool: return Lobby.ready_count() == Vector2i(2, 2), 10.0)
+	_check(ok, "2. host: everyone ready (%s)" % Lobby.ready_count())
+	ok = await _until(func() -> bool: return Lobby.sprays.texture_of(a) != null, 15.0)
+	_check(ok, "2. host: the joiner's spray picture arrived")
 
-	(_room().get_node(^"%Start") as Button).pressed.emit()
+	(_room().get_node(^"%Start") as Button).pressed.emit()  # everyone ready: starts at once
 	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
 	_check(ok, "3. host: Start loads Match and both players spawn")
 	if not ok:
@@ -307,7 +325,11 @@ func _run_host() -> void:
 	_check(Lobby.settings["mode"] == "tag", "5. host: mode switched to tag from the room")
 	_pick_tod(TAG_TOD)
 	_check(Lobby.settings["time_of_day"] == TAG_TOD, "5. host: time of day set to %s from the room" % TAG_TOD)
+	_check(Lobby.ready_count().x == 0 and not (_room().get_node(^"%Ready") as Button).button_pressed, "5. host: ready-up starts over after a match (%s)" % Lobby.ready_count())
 	(_room().get_node(^"%Start") as Button).pressed.emit()
+	var confirm := _room().get_node(^"%StartConfirm") as ConfirmationDialog
+	_check(confirm.visible and Lobby.phase == Lobby.Phase.LOBBY, "5. host: Start with nobody ready asks first")
+	confirm.get_ok_button().pressed.emit()
 	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
 	_check(ok, "5. host: tag Start loads Match and both players spawn")
 	if not ok:
@@ -321,6 +343,9 @@ func _run_host() -> void:
 	if marker != null:
 		marker.store_line(MARKER_PREFIX + rolled)
 		marker.close()
+	ok = await _until(func() -> bool: return _sprays() != null and _sprays().decal_of(a) != null, 30.0)
+	var spray_at: Vector3 = _sprays().decal_of(a).global_position if ok else Vector3.INF
+	_check(ok and spray_at.distance_to(_player(a).global_position) < 5.0, "5. host: the joiner's spray is on the ground near them (%s, joiner at %s)" % [spray_at, _player(a).global_position])
 
 	ok = await _until(func() -> bool: return Lobby.roster.size() == 3, 45.0)
 	_check(ok, "6. host: joiner B is in the roster")
@@ -359,6 +384,9 @@ func _run_a() -> void:
 		var e: Dictionary = Lobby.roster.get(_me(), {})
 		return e.get("weapon") == "sniper" and e.get("active") == "grapple", 15.0)
 	_check(ok, "2. a: picked sniper / grapple; the host's snapshot has it")
+	(_room().get_node(^"%Ready") as Button).button_pressed = true
+	ok = await _until(func() -> bool: return Lobby.roster.get(_me(), {}).get("lobby_ready", false), 15.0)
+	_check(ok, "2. a: Ready marks us ready in the host's snapshot")
 
 	ok = await _until(func() -> bool: return _player(_me()) != null and _player(1) != null, 40.0)
 	_check(ok, "3. a: Match loaded and both players spawned")
@@ -392,6 +420,18 @@ func _run_a() -> void:
 	_check(_arena_ok(), "5. a: the tag match plays the %s arena (%s)" % [_map, _arena_name()])
 	ok = await _until(func() -> bool: return _marker_tod() != "", 30.0)
 	_check(ok and _marker_tod() == TAG_TOD and _arena_tod() == TAG_TOD, "5. a: the tag match is lit as the host's, %s, not %s (marker %s, arena %s)" % [TAG_TOD, FFA_TOD, _marker_tod(), _arena_tod()])
+
+	var me: Player = _player(_me())
+	me.input.pitch = -1.4  # look at our feet: the ground is in reach
+	var sprayed: Array[bool] = [false]  # _until asks once more after it holds: latch the one press
+	ok = await _until(func() -> bool:
+		sprayed[0] = sprayed[0] or _sprays().try_spray()
+		return sprayed[0], 15.0)
+	_check(ok, "5. a: T sprays the ground at our feet")
+	ok = ok and await _until(func() -> bool: return _sprays().decal_of(_me()) != null, 10.0)
+	_check(ok, "5. a: the host agreed: our spray shows here")
+	me.input.pitch = 0.0
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SPRAY_A))
 
 	ok = await _until(func() -> bool: return _player_count() == 3, 60.0)
 	_check(ok, "6. a: joiner B's player shows up here (%d players)" % _player_count())
@@ -524,6 +564,12 @@ func _run_b() -> void:
 	_check(_player(_me()) == null and _player_count() == 2, "6. b: spectating: the two players, none of ours (%d)" % _player_count())
 	var join := _room().get_node(^"%JoinMatch") as Button
 	_check(join.visible, "6. b: Join match is on offer")
+	var others: Array[int] = []
+	for id: int in Lobby.roster:
+		if id != _me() and id != 1:
+			others.append(id)
+	ok = await _until(func() -> bool: return others.size() == 1 and Lobby.sprays.texture_of(others[0]) != null, 15.0)
+	_check(ok, "6. b: joining late, the host relayed joiner A's spray picture to us")
 	_check(_arena_ok(), "6. b: the running match plays the %s arena (%s)" % [_map, _arena_name()])
 	_check(_marker_tod() == TAG_TOD and _arena_tod() == TAG_TOD, "6. b: joining late, the match is lit as the host's, %s (marker %s, arena %s)" % [TAG_TOD, _marker_tod(), _arena_tod()])
 	var teams: Array[int] = []

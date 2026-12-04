@@ -23,10 +23,12 @@ func _ready() -> void:
 	_kill_feed()
 	_indicator()
 	await _crosshair()
+	await _ability_bar()
 	await _rebind_after_free()
 	await _tag_hud()
 	await _ffa_bar()
 	await _scoreboard()
+	await _name_tags()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -121,6 +123,77 @@ func _crosshair() -> void:
 	w.ads_t = 0.0
 	await get_tree().process_frame
 	_check(x.visible, "hip: crosshair shown")
+	# The crosshair follows the settings at once; a static style ignores spread.
+	GameSettings.set_value(&"crosshair_gap", 10.0)
+	GameSettings.set_value(&"crosshair_style", Crosshair.Style.STATIC_CROSS)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_equal_approx(x.base_gap, 10.0) and is_equal_approx(x.gap, 10.0), "crosshair settings apply at once; a static style ignores spread (%.1f)" % x.gap)
+	GameSettings.reset_crosshair()
+	await get_tree().process_frame
+
+
+## The ability bar names both abilities, sweeps the active cooldown with the seconds left,
+## goes amber while the ability runs and flashes when it comes back.
+func _ability_bar() -> void:
+	var bar: AbilityBar = _hud.ability_bar
+	var sl: AbilitySlots = _p.slots
+	var old_a: Ability = sl.active
+	var old_p: Ability = sl.passive
+	sl.active = load("res://abilities/active/warp.tres") as Ability
+	sl.passive = load("res://abilities/passive/killstreak.tres") as Ability
+	sl.active_cd = 0.0
+	sl.active_time = 0.0
+	sl.streak = 0
+	await get_tree().process_frame
+	_check(bar.visible and bar.slots == sl and bar.active_text() == "" and is_zero_approx(bar.active_fraction()), "ability bar: bound to the player, active ability ready")
+	_check(AbilityBar._id(sl.active) == "warp" and bar.key_text() != "—", "ability bar: knows the ability (%s) and its key (%s)" % [AbilityBar._id(sl.active), bar.key_text()])
+	sl.active_cd = sl.active.cd * 0.5
+	await get_tree().process_frame
+	_check(is_equal_approx(bar.active_fraction(), 0.5) and bar.active_text() == str(ceili(sl.active.cd * 0.5)), "ability bar: half the cooldown left sweeps half (%s s)" % bar.active_text())
+	sl.active_cd = 0.4
+	_check(bar.active_text() == "0.4", "ability bar: under a second shows tenths (%s)" % bar.active_text())
+	sl.active_cd = 0.0
+	await get_tree().process_frame
+	_check(bar._flash > 0.0, "ability bar: flashes when the ability comes back")
+	sl.active_time = 1.0
+	_check(bar.is_running(), "ability bar: a running ability shows as running")
+	sl.active_time = 0.0
+	sl.streak = 3
+	_check(bar.passive_text() == "x3", "ability bar: Killstreak shows its stacks (%s)" % bar.passive_text())
+	sl.streak = 0
+	sl.active_use_count += 1
+	await get_tree().process_frame
+	_check(bar.press_amount() > 0.0, "ability bar: a use pushes the slot in")
+	for i: int in 10:
+		await get_tree().process_frame
+	_check(is_zero_approx(bar.press_amount()), "ability bar: the slot springs back")
+	sl.active = load("res://abilities/active/uav.tres") as Ability
+	_check(not bar.uav_active(), "ability bar: no UAV waves before it's used")
+	sl.uav_left = 3
+	_check(bar.uav_active(), "ability bar: UAV counts as going while its pulses run")
+	sl.uav_pulse_count += 1
+	await get_tree().process_frame
+	_check(bar.wave_count() == 1, "ability bar: a UAV pulse sends one wave out (%d)" % bar.wave_count())
+	bar.press_key()
+	await get_tree().process_frame
+	_check(is_zero_approx(bar.press_amount()) and is_zero_approx(bar.shake_left()), "ability bar: pressing while UAV is going neither pushes nor shakes")
+	sl.uav_left = 0
+	for i: int in 70:
+		await get_tree().process_frame
+	_check(bar.wave_count() == 0, "ability bar: the wave fades out")
+	sl.active_cd = 5.0
+	bar.press_key()
+	_check(bar.shake_left() > 0.0, "ability bar: pressing while cooling shakes the slot")
+	sl.active_cd = 0.0
+	sl.active = load("res://abilities/active/interlink.tres") as Ability
+	sl.link_on = true
+	_check(bar.tethered() and not bar.uav_active(), "ability bar: Interlink shows the tether while linked")
+	await get_tree().process_frame  # draws the tether once
+	sl.link_on = false
+	_check(not bar.tethered(), "ability bar: no tether once the link breaks")
+	sl.active = old_a
+	sl.passive = old_p
 
 
 func _rebind_after_free() -> void:
@@ -376,3 +449,27 @@ func _tag_hud() -> void:
 	_check(not th.marker.visible, "no marker between rounds")
 	m.queue_free()
 	_hud.tag_match = null
+
+
+## Another player straight ahead gets a name tag in their colour; looking away hides it after the
+## linger; the body wears the colour too.
+func _name_tags() -> void:
+	await _place(Vector3(0, 0.05, 60))
+	var other: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(other)
+	other.global_position = Vector3(0, 0.05, 54)
+	other.input.set_multiplayer_authority(2)
+	other.refresh_owner()
+	for i: int in 10:
+		await get_tree().process_frame
+	var tag := other.visuals.get_node_or_null(NodePath(NameTags.TAG_NAME)) as Label3D
+	_check(tag != null and tag.visible, "name tag: a player in the crosshair shows their tag")
+	_check(tag != null and "Player 2" in tag.text, "name tag: shows the name (%s)" % (tag.text if tag else ""))
+	var body := other.visuals.get_node(^"Body") as MeshInstance3D
+	var mat := body.material_override as StandardMaterial3D
+	_check(mat != null and mat.albedo_color == PlayerColors.color_of(2), "body colour: the player's colour")
+	_set_input(Vector2.ZERO, PI * 0.5)  # look away
+	for i: int in 40:
+		await get_tree().process_frame
+	_check(tag != null and not tag.visible, "name tag: hidden once the crosshair leaves")
+	other.free()

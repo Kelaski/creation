@@ -55,6 +55,19 @@ const HIP: Dictionary = {
 	"bat": [Vector3(0.16, -0.115, -0.12), Vector3(100, 56, 0)],
 }
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
+## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
+## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
+const HAND_REST: Dictionary = {
+	"ar": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.29)]},
+	"shotgun": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["Pump", Vector3(-0.025, -0.055, 0.0)]},
+	"sniper": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.3)]},
+	"gl": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(0.0, -0.06, -0.3)]},
+	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0)], &"L": ["", Vector3(0.0, 0.0, -0.09)]},
+}
+const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazine
+const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
+const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
+const _SHELL_HOLD: Vector3 = Vector3(0.0, -0.035, 0.03)  ## a shell pinched from below and behind
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
 ## after the last. "gun" moves the whole model.
@@ -71,6 +84,7 @@ const RELOAD: Dictionary = {
 		"Charge": [[0.74, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
 			[0.83, Vector3.ZERO, Vector3.ZERO]],
 		"hide": {&"Mag": [0.32, 0.42]},
+		"hands": {&"L": [[0.08, 0.6, "Mag", _MAG_HOLD], [0.68, 0.84, "Charge", _CHARGE_HOLD]]},
 	},
 	"ar_tac": {
 		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)],
@@ -80,6 +94,7 @@ const RELOAD: Dictionary = {
 			[0.48, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.66, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
 			[0.7, Vector3.ZERO, Vector3.ZERO]],
 		"hide": {&"Mag": [0.36, 0.48]},
+		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD]]},
 	},
 	"sniper": {
 		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 26)],
@@ -94,6 +109,9 @@ const RELOAD: Dictionary = {
 			[0.52, Vector3(0.0, 0.0, 0.075), Vector3.ZERO], [0.62, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
 			[0.68, Vector3(0.0, 0.0, 0.0), Vector3.ZERO]],
 		"show": {&"Round": [0.3, 0.68]},
+		# The right hand works the bolt, feeds the round in, closes the bolt.
+		"hands": {&"R": [[0.06, 0.3, "Bolt", _BOLT_HOLD], [0.3, 0.52, "Round", Vector3(0.04, 0.0, 0.03)],
+			[0.56, 0.76, "Bolt", _BOLT_HOLD]]},
 	},
 }
 ## Per round of a round-by-round reload (shotgun shells, launcher grenades).
@@ -103,10 +121,12 @@ const ROUND: Dictionary = {
 		"Shell": [[0.0, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.3, Vector3(0.0, 0.0, 0.02), Vector3.ZERO],
 			[0.48, Vector3(0.0, 0.055, -0.07), Vector3.ZERO]],
 		"show": {&"Shell": [0.0, 0.5]},
+		"hands": {&"L": [[0.0, 0.34, "Shell", _SHELL_HOLD]]},
 	},
 	"gl": {
 		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Round": [0.0, 0.44]},  # its path follows the swung-out drum (_load_round)
+		"hands": {&"L": [[0.12, 0.42, "Round", Vector3(0.0, -0.045, 0.01)]]},  # under it as it goes in
 	},
 }
 ## A full reload from empty (PlayerWeapon.reload_full), on its whole progress: shells fed in quick
@@ -123,6 +143,8 @@ const FULL: Dictionary = {
 			[0.79, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)]],
 		"Pump": [[0.82, Vector3.ZERO, Vector3.ZERO], [0.89, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.96, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Shell": [[0.04, 0.155], [0.19, 0.305], [0.34, 0.455], [0.49, 0.605], [0.64, 0.755]]},
+		"hands": {&"L": [[0.02, 0.12, "Shell", _SHELL_HOLD], [0.17, 0.27, "Shell", _SHELL_HOLD],
+			[0.32, 0.42, "Shell", _SHELL_HOLD], [0.47, 0.57, "Shell", _SHELL_HOLD], [0.62, 0.72, "Shell", _SHELL_HOLD]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
@@ -141,6 +163,7 @@ const CYCLE: Dictionary = {
 		"Bolt": [[0.26, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.44, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.54, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.62, Vector3.ZERO, Vector3.ZERO]],
+		"hands": {&"R": [[0.2, 0.62, "Bolt", _BOLT_HOLD]]},
 	},
 }
 const FLOURISH: Dictionary = {
@@ -244,7 +267,21 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 				round_node.position = _load_round(centre, t)
 				round_node.rotation = Vector3.ZERO
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
-	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0)]
+	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0), hand_holds(id, tracks, t)]
+
+
+## Each hand's hold now (ViewHands): the first of the tracks' "hands" windows `t` is in, else rest.
+static func hand_holds(id: String, tracks: Dictionary, t: float) -> Dictionary:
+	var rest: Dictionary = HAND_REST.get(id, {}) as Dictionary
+	var windows: Dictionary = tracks.get("hands", {}) as Dictionary
+	var out: Dictionary = {}
+	for h: StringName in [&"R", &"L"]:
+		out[h] = rest.get(h, ["", Vector3.ZERO])
+		for win: Array in windows.get(h, []) as Array:
+			if t >= float(win[0]) and t < float(win[1]):
+				out[h] = [win[2], win[3]]
+				break
+	return out
 
 
 ## Where the drum's centre is, swung `angle` out about its hinge (both axes run along z).

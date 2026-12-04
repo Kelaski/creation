@@ -4,17 +4,18 @@ extends RefCounted
 ## without a lookup. Main loads them from `path` at startup (load_and_apply) and the settings screen
 ## saves on Back. Nothing else loads the file, so headless checks always see the defaults, and
 ## `loaded` stays false there: PlayerInput and ViewModel then keep their own exported values.
-## Keyboard and mouse only. Only bindings that differ from the project's input map are stored.
+## Keyboard and mouse only. Each action has SLOTS bindings (docs/decisions/2026-12-03-multi-bind.md);
+## only actions whose bindings differ from the project's input map are stored.
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill", &"spray",
 ]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
-	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself",
+	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself", &"spray": "Spray",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
@@ -31,6 +32,27 @@ const FOV_MAX: float = 120.0
 const WEAPON_FOV_MIN: float = 60.0
 const WEAPON_FOV_MAX: float = 110.0
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
+## Crosshair (CS2's set: docs/decisions/2026-12-03-ui-modern.md), in Crosshair.Style order.
+const CROSSHAIR_STYLES: PackedStringArray = [
+	"Dynamic Cross", "Static Cross", "Dynamic Circle", "Static Circle", "Dot Only",
+	"Dynamic Quadrant", "Static Quadrant", "Static Square",
+]
+const CROSSHAIR_OUTLINES: PackedStringArray = ["Off", "Full", "Half"]
+## CS2's colour presets.
+const CROSSHAIR_PRESETS: Array[Color] = [
+	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
+]
+const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out for (project stretch size)
+const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
+const UI_SCALE_MIN: float = 0.75
+const UI_SCALE_MAX: float = 1.25
+const CROSSHAIR_LENGTH_MAX: float = 40.0
+const CROSSHAIR_THICKNESS_MIN: float = 0.5
+const CROSSHAIR_THICKNESS_MAX: float = 12.0
+const CROSSHAIR_GAP_MIN: float = -5.0
+const CROSSHAIR_GAP_MAX: float = 40.0
+const CROSSHAIR_OPACITY_MIN: float = 0.1
+const CROSSHAIR_CODE_PREFIX: String = "XH1-"
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
 const SCALE_MIN: float = 0.5
@@ -40,6 +62,9 @@ const SHADOW_SIZES: Array[int] = [2048, 4096, 8192]
 const SHADOW_FILTERS: Array[int] = [
 	RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 ]
+
+## Bindings per action (primary, secondary).
+const SLOTS: int = 2
 
 const DEFAULT_PATH: String = "user://settings.cfg"
 
@@ -58,12 +83,29 @@ static var fullscreen: bool = false
 static var vsync: bool = true
 static var max_fps: int = 0
 static var render_scale: float = 1.0
+## How big menus and the HUD are, on top of the size picked for the window (ui_scale_for).
+static var ui_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
+static var show_sprays: bool = true  ## other players' sprays (your own always shows)
+static var show_speedometer: bool = true  ## the speed readout above the health panel
 static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
+## Crosshair, CS2's defaults (green Dynamic Cross, length 8, gap 4, thickness 2, full outline).
+static var crosshair_style: int = 0
+static var crosshair_color: Color = Color(0, 1, 0)
+static var crosshair_opacity: float = 1.0
+static var crosshair_length: float = 8.0  ## px
+static var crosshair_thickness: float = 2.0  ## px
+static var crosshair_gap: float = 4.0  ## px with no spread
+static var crosshair_dot: bool = false
+static var crosshair_t: bool = false  ## no top arm
+static var crosshair_outline: int = 1  ## Crosshair.Outline: 0 off, 1 full, 2 half
+static var crosshair_outline_color: Color = Color(0, 0, 0)
+## Bumped on every change, so a crosshair on screen knows to redraw.
+static var revision: int = 0
 
-## Rebound actions: action -> InputEvent (the one binding it has now).
+## Rebound actions: action -> Array of SLOTS entries, each an InputEvent or null (an empty slot).
 static var _bindings: Dictionary = {}
 ## The project's own bindings, captured before the first change: action -> Array[InputEvent].
 static var _defaults: Dictionary = {}
@@ -83,15 +125,32 @@ static func value(setting: StringName) -> Variant:
 		&"vsync": return vsync
 		&"max_fps": return max_fps
 		&"render_scale": return render_scale
+		&"ui_scale": return ui_scale
 		&"shadows": return shadows
+		&"show_sprays": return show_sprays
+		&"show_speedometer": return show_speedometer
 		&"volume_master": return volume_master
 		&"volume_sfx": return volume_sfx
 		&"volume_music": return volume_music
+		&"crosshair_style": return crosshair_style
+		&"crosshair_color": return crosshair_color
+		&"crosshair_opacity": return crosshair_opacity
+		&"crosshair_length": return crosshair_length
+		&"crosshair_thickness": return crosshair_thickness
+		&"crosshair_gap": return crosshair_gap
+		&"crosshair_outline": return crosshair_outline
+		&"crosshair_outline_color": return crosshair_outline_color
+		&"crosshair_dot": return crosshair_dot
+		&"crosshair_t": return crosshair_t
+		&"crosshair_r": return crosshair_color.r8
+		&"crosshair_g": return crosshair_color.g8
+		&"crosshair_b": return crosshair_color.b8
 	push_error("GameSettings: no setting %s" % setting)
 	return null
 
 
 static func set_value(setting: StringName, v: Variant) -> void:
+	revision += 1
 	match setting:
 		&"sensitivity": sensitivity = float(v)
 		&"ads_sensitivity": ads_sensitivity = float(v)
@@ -104,10 +163,26 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"vsync": vsync = bool(v)
 		&"max_fps": max_fps = clamp_fps(int(v))
 		&"render_scale": render_scale = float(v)
+		&"ui_scale": ui_scale = clampf(float(v), UI_SCALE_MIN, UI_SCALE_MAX)
 		&"shadows": shadows = int(v)
+		&"show_sprays": show_sprays = bool(v)
+		&"show_speedometer": show_speedometer = bool(v)
 		&"volume_master": volume_master = float(v)
 		&"volume_sfx": volume_sfx = float(v)
 		&"volume_music": volume_music = float(v)
+		&"crosshair_style": crosshair_style = clampi(int(v), 0, CROSSHAIR_STYLES.size() - 1)
+		&"crosshair_color": crosshair_color = v as Color
+		&"crosshair_opacity": crosshair_opacity = clampf(float(v), CROSSHAIR_OPACITY_MIN, 1.0)
+		&"crosshair_length": crosshair_length = clampf(float(v), 0.0, CROSSHAIR_LENGTH_MAX)
+		&"crosshair_thickness": crosshair_thickness = clampf(float(v), CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
+		&"crosshair_gap": crosshair_gap = clampf(float(v), CROSSHAIR_GAP_MIN, CROSSHAIR_GAP_MAX)
+		&"crosshair_outline": crosshair_outline = clampi(int(v), 0, CROSSHAIR_OUTLINES.size() - 1)
+		&"crosshair_outline_color": crosshair_outline_color = v as Color
+		&"crosshair_dot": crosshair_dot = bool(v)
+		&"crosshair_t": crosshair_t = bool(v)
+		&"crosshair_r": crosshair_color.r8 = clampi(int(v), 0, 255)
+		&"crosshair_g": crosshair_color.g8 = clampi(int(v), 0, 255)
+		&"crosshair_b": crosshair_color.b8 = clampi(int(v), 0, 255)
 		_: push_error("GameSettings: no setting %s" % setting)
 
 
@@ -124,11 +199,62 @@ static func reset() -> void:
 	vsync = true
 	max_fps = 0
 	render_scale = 1.0
+	ui_scale = 1.0
 	shadows = 1
+	show_sprays = true
+	show_speedometer = true
 	volume_master = 1.0
 	volume_sfx = 1.0
 	volume_music = 1.0
+	reset_crosshair()
 	reset_bindings()
+
+
+static func reset_crosshair() -> void:
+	revision += 1
+	crosshair_style = 0
+	crosshair_color = Color(0, 1, 0)
+	crosshair_opacity = 1.0
+	crosshair_length = 8.0
+	crosshair_thickness = 2.0
+	crosshair_gap = 4.0
+	crosshair_dot = false
+	crosshair_t = false
+	crosshair_outline = 1
+	crosshair_outline_color = Color(0, 0, 0)
+
+
+## The crosshair as a share code ("XH1-" and base64), to paste to a friend.
+static func crosshair_code() -> String:
+	var parts: Array = [crosshair_style, snappedf(crosshair_length, 0.1), snappedf(crosshair_gap, 0.1),
+		snappedf(crosshair_thickness, 0.1), int(crosshair_dot), int(crosshair_t),
+		crosshair_color.to_html(false), snappedf(crosshair_opacity, 0.01), crosshair_outline,
+		crosshair_outline_color.to_html(true)]
+	return CROSSHAIR_CODE_PREFIX + Marshalls.utf8_to_base64(";".join(parts.map(func(x: Variant) -> String: return str(x))))
+
+
+## Applies a share code; false (nothing changes) when it isn't one.
+static func apply_crosshair_code(code: String) -> bool:
+	code = code.strip_edges()
+	if not code.begins_with(CROSSHAIR_CODE_PREFIX):
+		return false
+	var p: PackedStringArray = Marshalls.base64_to_utf8(code.substr(CROSSHAIR_CODE_PREFIX.length())).split(";")
+	if p.size() != 10 or not p[0].is_valid_int() or not Color.html_is_valid(p[6]) or not Color.html_is_valid(p[9]):
+		return false
+	for i: int in [1, 2, 3, 7]:
+		if not p[i].is_valid_float():
+			return false
+	set_value(&"crosshair_style", p[0].to_int())
+	set_value(&"crosshair_length", p[1].to_float())
+	set_value(&"crosshair_gap", p[2].to_float())
+	set_value(&"crosshair_thickness", p[3].to_float())
+	set_value(&"crosshair_dot", p[4] == "1")
+	set_value(&"crosshair_t", p[5] == "1")
+	set_value(&"crosshair_color", Color.html(p[6]))
+	set_value(&"crosshair_opacity", clampf(p[7].to_float(), CROSSHAIR_OPACITY_MIN, 1.0))
+	set_value(&"crosshair_outline", p[8].to_int())
+	set_value(&"crosshair_outline_color", Color.html(p[9]))
+	return true
 
 
 ## The game's start: read the file (a missing one leaves the defaults) and apply everything.
@@ -154,17 +280,36 @@ static func load_file() -> void:
 	vsync = bool(cfg.get_value("video", "vsync", vsync))
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
+	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
+	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
+	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
 	volume_master = float(cfg.get_value("audio", "master", volume_master))
 	volume_sfx = float(cfg.get_value("audio", "sfx", volume_sfx))
 	volume_music = float(cfg.get_value("audio", "music", volume_music))
+	crosshair_style = int(cfg.get_value("crosshair", "style", crosshair_style))
+	var col: Variant = cfg.get_value("crosshair", "color", crosshair_color)
+	crosshair_color = col if col is Color else crosshair_color
+	crosshair_opacity = float(cfg.get_value("crosshair", "opacity", crosshair_opacity))
+	crosshair_length = float(cfg.get_value("crosshair", "length", crosshair_length))
+	crosshair_thickness = float(cfg.get_value("crosshair", "thickness", crosshair_thickness))
+	crosshair_gap = float(cfg.get_value("crosshair", "gap", crosshair_gap))
+	crosshair_outline = int(cfg.get_value("crosshair", "outline", crosshair_outline))
+	var oc: Variant = cfg.get_value("crosshair", "outline_color", crosshair_outline_color)
+	crosshair_outline_color = oc if oc is Color else crosshair_outline_color
+	crosshair_dot = bool(cfg.get_value("crosshair", "dot", crosshair_dot))
+	crosshair_t = bool(cfg.get_value("crosshair", "t_style", crosshair_t))
 	clamp_values()
 	if cfg.has_section("bindings"):
 		for key: String in cfg.get_section_keys("bindings"):
 			var action := StringName(key)
-			var ev: InputEvent = _parse_event(str(cfg.get_value("bindings", key, "")))
-			if ACTIONS.has(action) and ev != null:
-				_bindings[action] = ev
+			if not ACTIONS.has(action):
+				continue
+			var parts: PackedStringArray = str(cfg.get_value("bindings", key, "")).split("|")
+			var slots: Array = []
+			for i: int in SLOTS:
+				slots.append(_parse_event(parts[i]) if i < parts.size() else null)
+			_bindings[action] = slots
 
 
 ## Writes the settings. The player's own file is written only once it was loaded (the real game),
@@ -184,12 +329,28 @@ static func save() -> void:
 	cfg.set_value("video", "vsync", vsync)
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
+	cfg.set_value("video", "ui_scale", ui_scale)
 	cfg.set_value("video", "shadows", shadows)
+	cfg.set_value("video", "show_sprays", show_sprays)
+	cfg.set_value("video", "show_speedometer", show_speedometer)
 	cfg.set_value("audio", "master", volume_master)
 	cfg.set_value("audio", "sfx", volume_sfx)
 	cfg.set_value("audio", "music", volume_music)
+	cfg.set_value("crosshair", "style", crosshair_style)
+	cfg.set_value("crosshair", "color", crosshair_color)
+	cfg.set_value("crosshair", "opacity", crosshair_opacity)
+	cfg.set_value("crosshair", "length", crosshair_length)
+	cfg.set_value("crosshair", "thickness", crosshair_thickness)
+	cfg.set_value("crosshair", "gap", crosshair_gap)
+	cfg.set_value("crosshair", "outline", crosshair_outline)
+	cfg.set_value("crosshair", "outline_color", crosshair_outline_color)
+	cfg.set_value("crosshair", "dot", crosshair_dot)
+	cfg.set_value("crosshair", "t_style", crosshair_t)
 	for action: StringName in _bindings:
-		cfg.set_value("bindings", String(action), _event_string(_bindings[action] as InputEvent))
+		var parts: PackedStringArray = PackedStringArray()
+		for e: Variant in _bindings[action] as Array:
+			parts.append(_event_string(e as InputEvent) if e != null else "")
+		cfg.set_value("bindings", String(action), "|".join(parts))
 	cfg.save(path)
 
 
@@ -200,11 +361,18 @@ static func clamp_values() -> void:
 	fov = clampf(fov, FOV_MIN, FOV_MAX)
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
+	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
 	max_fps = clamp_fps(max_fps)
 	volume_master = clampf(volume_master, 0.0, 1.0)
 	volume_sfx = clampf(volume_sfx, 0.0, 1.0)
 	volume_music = clampf(volume_music, 0.0, 1.0)
+	crosshair_style = clampi(crosshair_style, 0, CROSSHAIR_STYLES.size() - 1)
+	crosshair_opacity = clampf(crosshair_opacity, CROSSHAIR_OPACITY_MIN, 1.0)
+	crosshair_length = clampf(crosshair_length, 0.0, CROSSHAIR_LENGTH_MAX)
+	crosshair_thickness = clampf(crosshair_thickness, CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
+	crosshair_gap = clampf(crosshair_gap, CROSSHAIR_GAP_MIN, CROSSHAIR_GAP_MAX)
+	crosshair_outline = clampi(crosshair_outline, 0, CROSSHAIR_OUTLINES.size() - 1)
 
 
 ## A frame-rate cap inside what the screen offers: 0 (or less) is no cap; anything else is held to
@@ -228,10 +396,37 @@ static func apply_video() -> void:
 	Engine.max_fps = max_fps
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	root.scaling_3d_scale = render_scale
+	apply_ui_scale()
+	if not root.size_changed.is_connected(apply_ui_scale):
+		root.size_changed.connect(apply_ui_scale)
 	root.positional_shadow_atlas_size = SHADOW_SIZES[shadows]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[shadows], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
+
+
+## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items). Plain
+## stretching makes it a fixed share of the screen, so it looks huge on a big monitor; instead it
+## grows slower than the window (UI_GROWTH), times the player's UI scale, and never so big that
+## less than 1152 x 648 of canvas fits. Returns the canvas-to-window scale for a window size.
+static func ui_scale_for(window: Vector2, user: float) -> float:
+	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
+	if stretch <= 0.0:
+		return 1.0
+	var wanted: float = pow(window.y / UI_BASE.y, UI_GROWTH) * user
+	return clampf(wanted, stretch * 0.5, stretch)
+
+
+## Sets the root window's content scale factor so the UI ends up ui_scale_for() big.
+static func apply_ui_scale() -> void:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var window: Vector2 = Vector2(root.size)
+	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
+	if stretch <= 0.0:
+		return
+	var f: float = ui_scale_for(window, ui_scale) / stretch
+	if not is_equal_approx(root.content_scale_factor, f):
+		root.content_scale_factor = f
 
 
 ## The SFX and Music buses, both into Master, made at runtime when missing.
@@ -261,24 +456,68 @@ static func _set_volume(bus: int, linear: float) -> void:
 static func apply_bindings() -> void:
 	_capture_defaults()
 	for action: StringName in _bindings:
-		_set_events(action, [_bindings[action] as InputEvent])
+		_set_events(action, _filled(_bindings[action] as Array))
 
 
-## Binds `action` to `event` alone. An action that had this event already takes `action`'s old
-## binding instead (a swap), so no action is ever left unbound.
-static func rebind(action: StringName, event: InputEvent) -> void:
+## The action's SLOTS bindings as the screen shows them, null where a slot is empty: the stored
+## ones for a rebound action, else its first key or mouse events in the project's input map.
+static func slots(action: StringName) -> Array:
+	if _bindings.has(action):
+		return (_bindings[action] as Array).duplicate()
+	var out: Array = []
+	for e: InputEvent in InputMap.action_get_events(action):
+		if _event_string(e) != "" and out.size() < SLOTS:
+			out.append(e)
+	while out.size() < SLOTS:
+		out.append(null)
+	return out
+
+
+## Binds `event` to `action`'s slot. The event leaves every other action (and the action's other
+## slot) that had it; returns the other actions that lost it, so the screen can name the clash.
+static func bind_slot(action: StringName, slot: int, event: InputEvent) -> Array[StringName]:
 	_capture_defaults()
-	var old: Array[InputEvent] = InputMap.action_get_events(action)
+	var lost: Array[StringName] = []
+	if slot < 0 or slot >= SLOTS or _event_string(event) == "":
+		return lost
 	for other: StringName in ACTIONS:
+		var cur: Array = slots(other)
+		var changed: bool = false
+		for i: int in SLOTS:
+			if cur[i] != null and _same(cur[i] as InputEvent, event) and not (other == action and i == slot):
+				cur[i] = null
+				changed = true
 		if other == action:
-			continue
-		for e: InputEvent in InputMap.action_get_events(other):
-			if _same(e, event) and not old.is_empty():
-				_bindings[other] = old[0]
-				_set_events(other, [old[0]])
-				break
-	_bindings[action] = event
-	_set_events(action, [event])
+			cur[slot] = event
+			changed = true
+		elif changed:
+			lost.append(other)
+		if changed:
+			_store(other, cur)
+	return lost
+
+
+## Empties `action`'s slot.
+static func clear_slot(action: StringName, slot: int) -> void:
+	_capture_defaults()
+	if slot < 0 or slot >= SLOTS:
+		return
+	var cur: Array = slots(action)
+	cur[slot] = null
+	_store(action, cur)
+
+
+static func _store(action: StringName, cur: Array) -> void:
+	_bindings[action] = cur
+	_set_events(action, _filled(cur))
+
+
+static func _filled(cur: Array) -> Array:
+	var out: Array = []
+	for e: Variant in cur:
+		if e != null:
+			out.append(e)
+	return out
 
 
 static func reset_bindings() -> void:

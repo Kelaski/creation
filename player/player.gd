@@ -12,6 +12,8 @@ signal ticked(tick: int, is_fresh: bool)
 
 ## Team (Magnet only pulls teammates). Set when spawning; the team system comes later.
 @export var team: int = 0
+## Tag: the body is its team's red or blue instead of the player's lobby colour.
+var team_colors: bool = false
 ## Seconds after spawning in which movement keys do nothing: covers the moment the joining
 ## player's game is waiting for the host's first good state.
 @export var spawn_freeze: float = 0.5
@@ -145,7 +147,27 @@ func _ready() -> void:
 	add_child(remote_view)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
+	var lobby: Node = get_node_or_null(^"/root/Lobby")
+	if lobby != null:
+		lobby.connect(&"changed", apply_color)
 	refresh_owner()
+
+
+func _exit_tree() -> void:
+	var lobby: Node = get_node_or_null(^"/root/Lobby")
+	if lobby != null and lobby.is_connected(&"changed", apply_color):
+		lobby.disconnect(&"changed", apply_color)
+
+
+## The body takes this player's lobby colour, or in tag its team's (render-only, not rollback state).
+func apply_color() -> void:
+	visuals.set_color(body_color())
+
+
+func body_color() -> Color:
+	if team_colors:
+		return PlayerColors.TEAM[clampi(team, 0, 1)]
+	return PlayerColors.color_of(input.get_multiplayer_authority())
 
 
 ## After netfox's rollback loop has put the displayed state on this player: the first time that is
@@ -165,6 +187,7 @@ func refresh_owner() -> void:
 	tick_interpolator.enabled = not remote_view.active
 	head.setup(self, local)
 	visuals.setup(local)
+	apply_color()
 	view_model.setup(self, local)
 	world_model.setup(weapon)
 

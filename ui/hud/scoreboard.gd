@@ -8,7 +8,7 @@ extends PanelContainer
 const COLUMNS: Array[String] = ["Name", "Kills", "Deaths", "Ping"]
 const NAME_WIDTH: float = 220.0
 const NUM_WIDTH: float = 70.0
-const ME_COLOR: Color = Color(1.0, 0.85, 0.35)
+const ME_COLOR: Color = GameTheme.ACCENT
 
 var _list: VBoxContainer
 var _ids: Array[int] = []
@@ -19,11 +19,7 @@ var _me: int = 0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.6)
-	bg.set_content_margin_all(12)
-	bg.set_corner_radius_all(6)
-	add_theme_stylebox_override("panel", bg)
+	theme_type_variation = &"HudPanel"
 	_list = VBoxContainer.new()
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_list)
@@ -41,7 +37,7 @@ func show_rows(rows: Array[Dictionary], team_scores: Array[int], me: int) -> voi
 	_me = me
 	var sorted: Array[Dictionary] = rows.duplicate()
 	sorted.sort_custom(_before)
-	_add_line(COLUMNS, Color(0.8, 0.8, 0.8))
+	_add_line(COLUMNS, GameTheme.MUTED)
 	if team_scores.is_empty():
 		for r: Dictionary in sorted:
 			_add_row(r)
@@ -93,7 +89,6 @@ func _add_line(texts: Array, color: Color) -> void:
 		l.custom_minimum_size.x = NAME_WIDTH if i == 0 else NUM_WIDTH
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 		l.add_theme_color_override("font_color", color)
-		l.add_theme_constant_override("outline_size", 4)
 		line.add_child(l)
 	_list.add_child(line)
 

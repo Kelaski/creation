@@ -27,9 +27,26 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
 @onready var _invite_note: Label = %InviteNote
+@onready var _swatches: HBoxContainer = %Swatches
+@onready var _color_head: Label = $Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/ColorHead
+## What the host picked, in one line, for everyone without the host's controls.
+@onready var _match_summary: Label = %MatchSummary
+
+const SWATCH_SIZE: Vector2 = Vector2(30, 30)
+const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a colour strip down the row's left edge
+@onready var _ready_button: Button = %Ready
+@onready var _ready_count: Label = %ReadyCount
+@onready var _start_confirm: ConfirmationDialog = %StartConfirm
+
+const READY_MARK: String = "READY"
+const NOT_READY_MARK: String = "NOT READY"
+const READY_COLOR: Color = GameTheme.GREEN
+const NOT_READY_COLOR: Color = GameTheme.MUTED
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
+## Where our colour is remembered (PlayerColors.save_path(); tests set their own).
+var color_path: String = PlayerColors.save_path()
 var _sent_saved: bool = false  ## the remembered loadout was asked for (or there was none)
 
 
@@ -65,11 +82,18 @@ func _ready() -> void:
 	_time_of_day.item_selected.connect(_on_time_of_day_selected)
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
+	_ready_button.toggled.connect(_on_ready_toggled)
+	# Ready on: the button fills green. Same text and padding both ways, so its size never changes.
+	_ready_button.add_theme_stylebox_override(&"pressed", GameTheme.box(READY_COLOR, READY_COLOR, 1, 0, 18, 9))
+	_ready_button.add_theme_stylebox_override(&"hover_pressed", GameTheme.box(READY_COLOR.lightened(0.12), READY_COLOR, 1, 0, 18, 9))
+	_start_confirm.confirmed.connect(Lobby.start_match)
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
 	_invite.visible = NetSession.is_steam()  # Steam's invite window; nothing to invite to over ENet
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""
+	($Margin/Root/Bar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 10))
+	_build_swatches()
 	Lobby.changed.connect(refresh)
 	refresh()
 
@@ -78,8 +102,29 @@ func _exit_tree() -> void:
 	Lobby.changed.disconnect(refresh)  # a screen being freed must not hear the lobby any more
 
 
+## The host's settings in one line ("Free for all · First to 25 · 10 min · Small map · Random time").
+func match_summary() -> String:
+	var st: Dictionary = Lobby.settings
+	var parts: PackedStringArray = PackedStringArray()
+	if st["mode"] == "ffa":
+		parts.append("Free for all")
+		parts.append("First to %d" % int(st["kill_target"]))
+		var limit: int = int(st.get("time_limit", 0))
+		parts.append("%d min" % limit if limit > 0 else "No time limit")
+	else:
+		parts.append("Tag")
+	parts.append("%s map" % str(st["map"]).capitalize())
+	parts.append(str(st.get("time_of_day", Lobby.TOD_RANDOM)).capitalize() + " time")
+	return " · ".join(parts)
+
+
+## Player rows (tag's team headers not counted).
 func row_count() -> int:
-	return _players.get_child_count()
+	var n: int = 0
+	for c: Node in _players.get_children():
+		if c is PanelContainer:
+			n += 1
+	return n
 
 
 func picker() -> LoadoutPicker:
@@ -93,6 +138,8 @@ func refresh() -> void:
 	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
 	_host_settings.visible = host
+	_match_summary.visible = not host
+	_match_summary.text = match_summary()
 	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
 	_tag.set_pressed_no_signal(Lobby.settings["mode"] == "tag")
 	_kill_row.visible = Lobby.settings["mode"] == "ffa"
@@ -116,8 +163,21 @@ func refresh() -> void:
 	_time_limit.editable = in_lobby and limit > 0
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
+	var me_ready: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	_ready_button.visible = in_lobby and not me_ready.is_empty()
+	_ready_button.set_pressed_no_signal(me_ready.get("lobby_ready", false))
+	var count: Vector2i = Lobby.ready_count()
+	_ready_count.visible = in_lobby and count.y > 0
+	_ready_count.text = "%d/%d READY" % [count.x, count.y]
+	_ready_count.add_theme_color_override(&"font_color", READY_COLOR if count.x == count.y else GameTheme.MUTED)
+	if not (host and in_lobby):
+		_start_confirm.hide()
 	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	_refresh_swatches(me)
+	var tag: bool = Lobby.settings["mode"] == "tag"
+	_color_head.visible = not tag  # tag: everyone is their team's red or blue
+	_swatches.visible = not tag
 	if not me.is_empty():
 		_send_saved(me)
 		_picker.select(me["weapon"] as String, me["active"] as String, me["passive"] as String)
@@ -128,6 +188,9 @@ func _send_saved(me: Dictionary) -> void:
 	if _sent_saved or Lobby.in_match():
 		return
 	_sent_saved = true
+	var color: int = PlayerColors.load_saved(color_path)
+	if color >= 0 and color != me.get("color", -1):
+		Lobby.req_color.rpc_id(Lobby.HOST_ID, color)
 	var saved: Dictionary = Loadout.load_saved(saved_path)
 	if saved.is_empty() or (saved["weapon"] == me["weapon"] and saved["active"] == me["active"] and saved["passive"] == me["passive"]):
 		return
@@ -138,28 +201,140 @@ func _rebuild_rows() -> void:
 	for c: Node in _players.get_children():
 		_players.remove_child(c)
 		c.queue_free()
+	if Lobby.settings["mode"] != "tag":
+		for id: int in Lobby.roster:
+			_add_row(id, PlayerColors.color_of(id))
+		return
+	# Tag: the two teams, each under its own header; the host can shuffle them.
+	var sizes: Array[int] = Lobby.team_sizes()
+	for team: int in 2:
+		_players.add_child(_team_header(team, sizes[team]))
+		for id: int in Lobby.roster:
+			if clampi(int(Lobby.roster[id].get("team", 0)), 0, 1) == team:
+				_add_row(id, PlayerColors.TEAM[team])
+
+
+## "RED TEAM  2" in the team's colour; the red one carries the host's Shuffle button.
+func _team_header(team: int, count: int) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "TeamHeader%d" % team
+	var label := Label.new()
+	label.text = "%s TEAM  %d" % [PlayerColors.TEAM_NAMES[team], count]
+	label.theme_type_variation = &"SectionLabel"
+	label.add_theme_color_override(&"font_color", PlayerColors.TEAM[team])
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(label)
+	if team == 0 and Lobby.has_controls() and Lobby.phase == Lobby.Phase.LOBBY:
+		var shuffle := Button.new()
+		shuffle.name = "Shuffle"
+		shuffle.text = "Shuffle teams"
+		shuffle.tooltip_text = "Split everyone into two random teams"
+		shuffle.pressed.connect(Lobby.shuffle_teams)
+		row.add_child(shuffle)
+	return row
+
+
+func _add_row(id: int, chip: Color) -> void:
 	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
-	for id: int in Lobby.roster:
-		var e: Dictionary = Lobby.roster[id]
-		var row := HBoxContainer.new()
-		var name_label := Label.new()
-		name_label.text = e["name"] as String
-		name_label.custom_minimum_size.x = 160.0
-		row.add_child(name_label)
-		var loadout := Label.new()
-		loadout.text = "%s · %s · %s" % [
-			LoadoutPicker.weapon_label(e["weapon"] as String),
-			LoadoutPicker.ability_label(Loadout.ACTIVE_DIR, e["active"] as String),
-			LoadoutPicker.ability_label(Loadout.PASSIVE_DIR, e["passive"] as String),
-		]
-		loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(loadout)
-		if host and id != Lobby.owner_id:
-			var kick := Button.new()
-			kick.text = "Kick"
-			kick.pressed.connect(Lobby.kick.bind(id))
-			row.add_child(kick)
-		_players.add_child(row)
+	var e: Dictionary = Lobby.roster[id]
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.SURFACE, GameTheme.LINE, 0, 0, 0, 0))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 10)
+	card.add_child(row)
+	row.add_child(_chip(chip, CHIP_SIZE))
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override(&"separation", 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_label := Label.new()
+	name_label.text = (e["name"] as String) + ("  · HOST" if id == Lobby.owner_id else "")
+	name_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
+	name_label.add_theme_font_size_override(&"font_size", 18)
+	name_label.clip_text = true
+	text.add_child(name_label)
+	var loadout := Label.new()
+	loadout.text = "%s · %s · %s" % [
+		LoadoutPicker.weapon_label(e["weapon"] as String),
+		LoadoutPicker.ability_label(Loadout.ACTIVE_DIR, e["active"] as String),
+		LoadoutPicker.ability_label(Loadout.PASSIVE_DIR, e["passive"] as String),
+	]
+	loadout.theme_type_variation = &"MutedLabel"
+	loadout.add_theme_font_size_override(&"font_size", 14)
+	loadout.clip_text = true
+	text.add_child(loadout)
+	row.add_child(text)
+	var ready_label := Label.new()
+	var is_ready: bool = e.get("lobby_ready", false)
+	ready_label.text = READY_MARK if is_ready else NOT_READY_MARK
+	ready_label.add_theme_color_override(&"font_color", READY_COLOR if is_ready else NOT_READY_COLOR)
+	ready_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
+	ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ready_label.custom_minimum_size.x = 80.0
+	ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY
+	row.add_child(ready_label)
+	if host and id != Lobby.owner_id:
+		var kick := Button.new()
+		kick.text = "Kick"
+		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		kick.pressed.connect(Lobby.kick.bind(id))
+		row.add_child(kick)
+	var pad := Control.new()
+	pad.custom_minimum_size.x = 2
+	row.add_child(pad)
+	_players.add_child(card)
+
+
+## A swatch button per palette colour; pressing one asks the host for it.
+func _build_swatches() -> void:
+	for i: int in PlayerColors.PALETTE.size():
+		var b := Button.new()
+		b.custom_minimum_size = SWATCH_SIZE
+		b.tooltip_text = PlayerColors.NAMES[i]
+		b.focus_mode = Control.FOCUS_NONE
+		for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+			b.add_theme_stylebox_override(state, _swatch_box(PlayerColors.PALETTE[i], state, false))
+		b.pressed.connect(_on_swatch_pressed.bind(i))
+		_swatches.add_child(b)
+
+
+## Marks our colour and greys out the ones others have.
+func _refresh_swatches(me: Dictionary) -> void:
+	var mine: Variant = me.get("color", -1)
+	var my_id: int = multiplayer.get_unique_id()
+	for i: int in _swatches.get_child_count():
+		var b := _swatches.get_child(i) as Button
+		var taken: bool = PlayerColors.free_index(Lobby.roster, i, my_id) != i
+		b.disabled = taken or me.is_empty()
+		b.text = "x" if taken else ""
+		var selected: bool = mine is int and mine == i
+		for state: StringName in [&"normal", &"hover"]:
+			b.add_theme_stylebox_override(state, _swatch_box(PlayerColors.PALETTE[i], state, selected))
+
+
+static func _swatch_box(c: Color, state: StringName, selected: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c if state != &"disabled" else c.darkened(0.55)
+	s.set_corner_radius_all(8)
+	s.set_border_width_all(5 if selected else (3 if state == &"hover" else 2))
+	s.border_color = GameTheme.ACCENT if selected else Color(0, 0, 0, 0.6)
+	s.anti_aliasing = true
+	return s
+
+
+static func _chip(c: Color, chip_size: Vector2) -> Control:
+	var center := CenterContainer.new()
+	var r := ColorRect.new()
+	r.color = c
+	r.custom_minimum_size = chip_size
+	center.add_child(r)
+	return center
+
+
+func _on_swatch_pressed(index: int) -> void:
+	PlayerColors.save(index, color_path)
+	Lobby.req_color.rpc_id(Lobby.HOST_ID, index)
 
 
 func _on_mode_toggled(pressed: bool, mode: String) -> void:
@@ -198,8 +373,22 @@ func _on_loadout_changed(weapon: String, active: String, passive: String) -> voi
 	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
 
 
+## Everyone ready: start. Otherwise ask first, saying who isn't.
 func _on_start_pressed() -> void:
-	Lobby.start_match()
+	var count: Vector2i = Lobby.ready_count()
+	if count.x == count.y:
+		Lobby.start_match()
+		return
+	var waiting: PackedStringArray = PackedStringArray()
+	for id: int in Lobby.roster:
+		if not Lobby.roster[id].get("lobby_ready", false):
+			waiting.append(str(Lobby.roster[id]["name"]))
+	_start_confirm.dialog_text = "%d of %d ready. Not ready yet: %s." % [count.x, count.y, ", ".join(waiting)]
+	_start_confirm.popup_centered()
+
+
+func _on_ready_toggled(on: bool) -> void:
+	Lobby.req_lobby_ready.rpc_id(Lobby.HOST_ID, on)
 
 
 ## Steam's invite window, or (overlay off, e.g. a game Steam didn't launch) how to invite instead.
