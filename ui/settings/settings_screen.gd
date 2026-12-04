@@ -20,6 +20,9 @@ const PREVIEW_SIZE: Vector2 = Vector2(220, 120)
 const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap
 var _waiting_slot: int = 0  ## which of its slots
 var _bind_note: Label  ## names the last clash ("Space moved from Jump to Crouch")
+var _spray_preview: TextureRect
+var _spray_note: Label
+var _spray_dialog: FileDialog
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _back: Button = %Back
@@ -39,6 +42,15 @@ func control(setting: StringName) -> Control:
 ## The number box beside a slider setting (null for other settings), for checks.
 func number_box(setting: StringName) -> SpinBox:
 	return _boxes.get(setting) as SpinBox
+
+
+## The spray preview and its note, for checks.
+func spray_preview() -> TextureRect:
+	return _spray_preview
+
+
+func spray_note() -> Label:
+	return _spray_note
 
 
 ## The action's slot button (0 primary, 1 secondary), for checks.
@@ -68,6 +80,8 @@ func _build() -> void:
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
 	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
 			func(i: int) -> void: GameSettings.shadows = i)
+	_check(v, &"show_sprays", "Show other players' sprays")
+	_spray_row(v)
 	_build_crosshair(_tab("Crosshair"))
 	var a: VBoxContainer = _tab("Audio")
 	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
@@ -246,6 +260,57 @@ func _choice(box: VBoxContainer, setting: StringName, text: String, items: Packe
 		_apply(setting))
 	_row(box, text, ob)
 	_controls[setting] = ob
+
+
+## Your spray: a button to pick an image file, a preview, and a note.
+func _spray_row(box: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	var pick := Button.new()
+	pick.text = "Choose image…"
+	pick.pressed.connect(_open_spray_dialog)
+	row.add_child(pick)
+	_spray_preview = TextureRect.new()
+	_spray_preview.custom_minimum_size = Vector2(64, 64)
+	_spray_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_spray_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(_spray_preview)
+	_spray_note = Label.new()
+	row.add_child(_spray_note)
+	_row(box, "Your spray (T)", row)
+	_refresh_spray()
+
+
+func _open_spray_dialog() -> void:
+	if _spray_dialog == null:
+		_spray_dialog = FileDialog.new()
+		_spray_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_spray_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_spray_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.tga ; Images"])
+		_spray_dialog.use_native_dialog = true
+		_spray_dialog.title = "Choose your spray"
+		_spray_dialog.file_selected.connect(pick_spray_file)
+		add_child(_spray_dialog)
+	_spray_dialog.popup_centered_ratio(0.7)
+
+
+## Makes the image at `path` your spray (cropped to a square, 256 x 256) and sends it to the lobby
+## when you are in one.
+func pick_spray_file(path: String) -> Error:
+	var err: Error = SprayImage.import_file(path)
+	if err != OK:
+		_spray_note.text = "Couldn't use that image."
+	else:
+		_spray_note.text = "Sent to the lobby." if Lobby.sprays.share() else "Saved."
+	_refresh_spray()
+	return err
+
+
+func _refresh_spray() -> void:
+	var bytes: PackedByteArray = SprayImage.load_saved()
+	var img: Image = SprayImage.decode(bytes) if not bytes.is_empty() else null
+	_spray_preview.texture = ImageTexture.create_from_image(img) if img != null else null
+	if img == null and _spray_note.text == "":
+		_spray_note.text = "No spray yet."
 
 
 ## Applies the group a setting belongs to (controls are read live, so they need nothing).
