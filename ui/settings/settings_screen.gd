@@ -153,9 +153,14 @@ func _build() -> void:
 
 
 ## The Interface tab's Minimap section, after Counter-Strike 2's radar options: a live preview
-## (made-up teammate, enemy and tag) above size, zoom, turning, centring, marker size, shape, opacity.
-func _build_minimap(box: VBoxContainer) -> void:
-	_section(box, "Minimap")
+## (made-up teammate, enemy and tag) beside size, zoom, turning, centring, marker size, shape, opacity.
+func _build_minimap(tab: VBoxContainer) -> void:
+	_section(tab, "Minimap")
+	var split := HBoxContainer.new()  # the rows, with the preview beside them (not above: it hid them)
+	split.add_theme_constant_override(&"separation", 24)
+	tab.add_child(split)
+	var box := VBoxContainer.new()
+	split.add_child(box)
 	var holder := Control.new()
 	var most: float = Minimap.BASE_SIZE * GameSettings.MINIMAP_SIZE_MAX
 	holder.custom_minimum_size = Vector2(most, most)
@@ -163,7 +168,7 @@ func _build_minimap(box: VBoxContainer) -> void:
 	minimap_preview = Minimap.new()
 	minimap_preview.preview = true
 	holder.add_child(minimap_preview)
-	box.add_child(holder)
+	split.add_child(holder)
 	_check(box, &"minimap_show", "Show minimap")
 	_slider(box, &"minimap_size", "Size", GameSettings.MINIMAP_SIZE_MIN, GameSettings.MINIMAP_SIZE_MAX, 0.05, "%", 100.0)
 	_slider(box, &"minimap_zoom", "Zoom", GameSettings.MINIMAP_ZOOM_MIN, GameSettings.MINIMAP_ZOOM_MAX, 0.05, "x")
