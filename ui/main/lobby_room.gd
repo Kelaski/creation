@@ -27,9 +27,15 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
 @onready var _invite_note: Label = %InviteNote
+@onready var _swatches: HBoxContainer = %Swatches
+
+const SWATCH_SIZE: Vector2 = Vector2(34, 34)
+const CHIP_SIZE: Vector2 = Vector2(18, 18)
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
+## Where our colour is remembered (PlayerColors.save_path(); tests set their own).
+var color_path: String = PlayerColors.save_path()
 var _sent_saved: bool = false  ## the remembered loadout was asked for (or there was none)
 
 
@@ -70,6 +76,7 @@ func _ready() -> void:
 	_invite.visible = NetSession.is_steam()  # Steam's invite window; nothing to invite to over ENet
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""
+	_build_swatches()
 	Lobby.changed.connect(refresh)
 	refresh()
 
@@ -118,6 +125,7 @@ func refresh() -> void:
 	_start.visible = host and in_lobby
 	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	_refresh_swatches(me)
 	if not me.is_empty():
 		_send_saved(me)
 		_picker.select(me["weapon"] as String, me["active"] as String, me["passive"] as String)
@@ -128,6 +136,9 @@ func _send_saved(me: Dictionary) -> void:
 	if _sent_saved or Lobby.in_match():
 		return
 	_sent_saved = true
+	var color: int = PlayerColors.load_saved(color_path)
+	if color >= 0 and color != me.get("color", -1):
+		Lobby.req_color.rpc_id(Lobby.HOST_ID, color)
 	var saved: Dictionary = Loadout.load_saved(saved_path)
 	if saved.is_empty() or (saved["weapon"] == me["weapon"] and saved["active"] == me["active"] and saved["passive"] == me["passive"]):
 		return
@@ -142,6 +153,7 @@ func _rebuild_rows() -> void:
 	for id: int in Lobby.roster:
 		var e: Dictionary = Lobby.roster[id]
 		var row := HBoxContainer.new()
+		row.add_child(_chip(PlayerColors.color_of(id), CHIP_SIZE))
 		var name_label := Label.new()
 		name_label.text = e["name"] as String
 		name_label.custom_minimum_size.x = 160.0
@@ -160,6 +172,57 @@ func _rebuild_rows() -> void:
 			kick.pressed.connect(Lobby.kick.bind(id))
 			row.add_child(kick)
 		_players.add_child(row)
+
+
+## A swatch button per palette colour; pressing one asks the host for it.
+func _build_swatches() -> void:
+	for i: int in PlayerColors.PALETTE.size():
+		var b := Button.new()
+		b.custom_minimum_size = SWATCH_SIZE
+		b.tooltip_text = PlayerColors.NAMES[i]
+		b.focus_mode = Control.FOCUS_NONE
+		for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+			b.add_theme_stylebox_override(state, _swatch_box(PlayerColors.PALETTE[i], state, false))
+		b.pressed.connect(_on_swatch_pressed.bind(i))
+		_swatches.add_child(b)
+
+
+## Marks our colour and greys out the ones others have.
+func _refresh_swatches(me: Dictionary) -> void:
+	var mine: Variant = me.get("color", -1)
+	var my_id: int = multiplayer.get_unique_id()
+	for i: int in _swatches.get_child_count():
+		var b := _swatches.get_child(i) as Button
+		var taken: bool = PlayerColors.free_index(Lobby.roster, i, my_id) != i
+		b.disabled = taken or me.is_empty()
+		b.text = "x" if taken else ""
+		var selected: bool = mine is int and mine == i
+		for state: StringName in [&"normal", &"hover"]:
+			b.add_theme_stylebox_override(state, _swatch_box(PlayerColors.PALETTE[i], state, selected))
+
+
+static func _swatch_box(c: Color, state: StringName, selected: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c if state != &"disabled" else c.darkened(0.55)
+	s.set_corner_radius_all(8)
+	s.set_border_width_all(5 if selected else (3 if state == &"hover" else 2))
+	s.border_color = Color.WHITE if selected else Color("3b2a1f")
+	s.anti_aliasing = true
+	return s
+
+
+static func _chip(c: Color, chip_size: Vector2) -> Control:
+	var center := CenterContainer.new()
+	var r := ColorRect.new()
+	r.color = c
+	r.custom_minimum_size = chip_size
+	center.add_child(r)
+	return center
+
+
+func _on_swatch_pressed(index: int) -> void:
+	PlayerColors.save(index, color_path)
+	Lobby.req_color.rpc_id(Lobby.HOST_ID, index)
 
 
 func _on_mode_toggled(pressed: bool, mode: String) -> void:

@@ -62,6 +62,19 @@ func scan_copy() -> Node3D:
 	return root
 
 
+## The body's colour (the player's lobby colour). The mesh keeps its shape; only its material changes.
+func set_color(c: Color) -> void:
+	var body := get_node_or_null(^"Body") as MeshInstance3D
+	if body == null:
+		return
+	var mat := body.material_override as StandardMaterial3D
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		mat.roughness = 0.75
+		body.material_override = mat
+	mat.albedo_color = c
+
+
 func setup(local: bool) -> void:
 	_local = local
 	visible = not _local and not _dead

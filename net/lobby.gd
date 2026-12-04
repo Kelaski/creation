@@ -278,6 +278,19 @@ func _req_owner(action: String, value: Variant) -> void:
 			start_match()
 
 
+## Asks for body colour `index` (PlayerColors.PALETTE). The host grants it when nobody else has
+## it; otherwise the player keeps their colour.
+@rpc("any_peer", "call_local", "reliable")
+func req_color(index: int) -> void:
+	var id: int = _sender()
+	if not is_host() or not roster.has(id) or not PlayerColors.valid(index):
+		return
+	if PlayerColors.free_index(roster, index, id) != index or roster[id].get("color", -1) == index:
+		return
+	roster[id]["color"] = index
+	_broadcast()
+
+
 @rpc("any_peer", "call_local", "reliable")
 func req_loadout(weapon: String, active: String, passive: String) -> void:
 	var id: int = _sender()
@@ -335,6 +348,8 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		e["name"] = SteamLobbies.sanitize(str(e.get("name", "")), SteamLobbies.MAX_NAME)
 		var sid: Variant = e.get("steam_id", 0)
 		e["steam_id"] = sid if sid is int and sid > 0 else 0
+		var col: Variant = e.get("color", -1)
+		e["color"] = col if col is int and PlayerColors.valid(col) else -1
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
@@ -371,8 +386,9 @@ func _sender() -> int:
 
 
 func _new_entry(player_name: String, id: int) -> Dictionary:
+	var color: int = PlayerColors.free_index(roster, -1, id)
 	return {
-		"name": player_name, "steam_id": int(steam_id_of.call(id)),
+		"name": player_name, "steam_id": int(steam_id_of.call(id)), "color": color,
 		"weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
 		"in_match": false, "ready": false,
 	}

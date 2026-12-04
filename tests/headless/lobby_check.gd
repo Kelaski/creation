@@ -84,6 +84,23 @@ func _run() -> void:
 	await _until(func() -> bool: return j.roster[1]["weapon"] == "shotgun")
 	_check(h.roster[1]["weapon"] == "shotgun" and j.roster[1]["weapon"] == "shotgun", "req_loadout: the host's own works too")
 
+	# Body colours
+	_check(h.roster[1]["color"] == 0 and h.roster[jid]["color"] == 1, "colours: each joiner gets the first free one (%s / %s)" % [h.roster[1]["color"], h.roster[jid]["color"]])
+	_check(j.roster[jid]["color"] == 1, "colours: replicated to the joiner")
+	j.req_color.rpc_id(1, 0)  # the host's
+	j.req_color.rpc_id(1, 42)  # not a colour
+	await _frames(20)
+	_check(h.roster[jid]["color"] == 1, "req_color: a taken or unknown colour is refused")
+	j.req_color.rpc_id(1, 6)
+	await _until(func() -> bool: return j.roster[jid]["color"] == 6)
+	_check(h.roster[jid]["color"] == 6 and j.roster[jid]["color"] == 6, "req_color: a free colour is granted and replicated")
+	_check(PlayerColors.color_of(jid, j) == PlayerColors.PALETTE[6], "PlayerColors.color_of reads the roster")
+	_check(PlayerColors.color_of(777, j) == PlayerColors.PALETTE[777 % PlayerColors.PALETTE.size()], "PlayerColors.color_of: someone not in the roster gets one from their id")
+	var full: Dictionary = {}
+	for i: int in PlayerColors.PALETTE.size():
+		full[100 + i] = {"color": i}
+	_check(PlayerColors.free_index(full) == -1 and PlayerColors.free_index(full, 3, 103) == 3, "PlayerColors.free_index: -1 when all are taken; your own counts as free")
+
 	# Forged requests
 	j._ev_start_match.rpc_id(1)  # an authority-only event sent by a client: the host refuses it
 	j.req_join_match.rpc_id(1)  # not in a match

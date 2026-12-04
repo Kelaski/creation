@@ -27,6 +27,7 @@ func _ready() -> void:
 	await _tag_hud()
 	await _ffa_bar()
 	await _scoreboard()
+	await _name_tags()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -376,3 +377,27 @@ func _tag_hud() -> void:
 	_check(not th.marker.visible, "no marker between rounds")
 	m.queue_free()
 	_hud.tag_match = null
+
+
+## Another player straight ahead gets a name tag in their colour; looking away hides it after the
+## linger; the body wears the colour too.
+func _name_tags() -> void:
+	await _place(Vector3(0, 0.05, 60))
+	var other: Player = PLAYER_SCENE.instantiate() as Player
+	add_child(other)
+	other.global_position = Vector3(0, 0.05, 54)
+	other.input.set_multiplayer_authority(2)
+	other.refresh_owner()
+	for i: int in 10:
+		await get_tree().process_frame
+	var tag := other.visuals.get_node_or_null(NodePath(NameTags.TAG_NAME)) as Label3D
+	_check(tag != null and tag.visible, "name tag: a player in the crosshair shows their tag")
+	_check(tag != null and "Player 2" in tag.text, "name tag: shows the name (%s)" % (tag.text if tag else ""))
+	var body := other.visuals.get_node(^"Body") as MeshInstance3D
+	var mat := body.material_override as StandardMaterial3D
+	_check(mat != null and mat.albedo_color == PlayerColors.color_of(2), "body colour: the player's colour")
+	_set_input(Vector2.ZERO, PI * 0.5)  # look away
+	for i: int in 40:
+		await get_tree().process_frame
+	_check(tag != null and not tag.visible, "name tag: hidden once the crosshair leaves")
+	other.free()

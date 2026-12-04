@@ -38,6 +38,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var tag_hud: TagHud = %TagHud
 @onready var ffa_bar: FfaBar = %FfaBar
 @onready var scoreboard: Scoreboard = %Scoreboard
+var name_tags: NameTags  ## tags over other players (made in _ready)
 
 
 func bind(player: Player) -> void:
@@ -46,6 +47,7 @@ func bind(player: Player) -> void:
 	visible = true
 	health_ammo.bind(player.health, player.weapon)
 	damage_indicator.bind(player)
+	name_tags.bind(player, combat)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
 	if ffa_bar.avatars == null:
 		ffa_bar.avatars = Avatars.for_steam(NetSession.get("steam") as SteamLobbies)
@@ -69,6 +71,9 @@ func _ready() -> void:
 	for c: Node in get_children():  # a CanvasLayer stops theme inheritance: give each root the HUD text
 		if c is Control and (c as Control).theme == null:
 			(c as Control).theme = HUD_THEME
+	name_tags = NameTags.new()
+	name_tags.name = &"NameTags"
+	add_child(name_tags)
 
 
 func _on_hit_confirmed(victim: int, amount: float, head: bool, kill: bool) -> void:
