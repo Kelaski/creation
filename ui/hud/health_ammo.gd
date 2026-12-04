@@ -5,6 +5,11 @@ extends Control
 
 @export var low_ammo_color: Color = Color(1, 0.55, 0.45)
 
+@export var full_health_color: Color = Color("e9d36a")
+@export var low_health_color: Color = Color("c8443a")
+@export var low_health_text: Color = Color(1, 0.55, 0.45)
+
+var _fill: StyleBoxFlat  ## the bar's own fill, coloured by health
 var _health: Health
 var _weapon: PlayerWeapon
 
@@ -33,6 +38,13 @@ func _on_health_changed(hp: float, max_hp: float) -> void:
 	health_bar.max_value = max_hp
 	health_bar.value = hp
 	hp_label.text = str(ceili(hp))
+	var ratio: float = hp / maxf(max_hp, 1.0)
+	if _fill == null:
+		_fill = (health_bar.get_theme_stylebox(&"fill") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		health_bar.add_theme_stylebox_override(&"fill", _fill)
+	if _fill != null:
+		_fill.bg_color = low_health_color.lerp(full_health_color, clampf(ratio * 1.5 - 0.25, 0.0, 1.0))
+	hp_label.modulate = low_health_text if ratio <= 0.35 else Color.WHITE
 
 
 func _process(_delta: float) -> void:

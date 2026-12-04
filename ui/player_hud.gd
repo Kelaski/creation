@@ -21,6 +21,8 @@ extends CanvasLayer
 var _player: Player
 var _peak: float = 0.0
 
+const HUD_THEME: Theme = preload("res://ui/theme/hud_theme.tres")  ## outlined cream text over the world
+
 @onready var _speed: Label = %Speed
 @onready var _peak_label: Label = %Peak
 ## ads_t past which the sights replace the crosshair.
@@ -63,6 +65,10 @@ func _connect(sig: Signal, handler: Callable) -> void:
 
 func _ready() -> void:
 	visible = false  # until bind()
+	GameTheme.install()  # maps run on their own too (tests, the editor)
+	for c: Node in get_children():  # a CanvasLayer stops theme inheritance: give each root the HUD text
+		if c is Control and (c as Control).theme == null:
+			(c as Control).theme = HUD_THEME
 
 
 func _on_hit_confirmed(victim: int, amount: float, head: bool, kill: bool) -> void:
