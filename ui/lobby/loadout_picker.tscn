@@ -7,21 +7,24 @@ script = ExtResource("1_4lgwe")
 
 [node name="WeaponLabel" type="Label" parent="." unique_id=393538921]
 layout_mode = 2
-text = "Weapon"
+theme_type_variation = &"SectionLabel"
+text = "WEAPON"
 
 [node name="Weapons" type="HFlowContainer" parent="." unique_id=207013170]
 layout_mode = 2
 
 [node name="ActiveLabel" type="Label" parent="." unique_id=933307169]
 layout_mode = 2
-text = "Active ability"
+theme_type_variation = &"SectionLabel"
+text = "ACTIVE ABILITY"
 
 [node name="Actives" type="HFlowContainer" parent="." unique_id=229872217]
 layout_mode = 2
 
 [node name="PassiveLabel" type="Label" parent="." unique_id=268187173]
 layout_mode = 2
-text = "Passive ability"
+theme_type_variation = &"SectionLabel"
+text = "PASSIVE ABILITY"
 
 [node name="Passives" type="HFlowContainer" parent="." unique_id=723400270]
 layout_mode = 2

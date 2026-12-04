@@ -59,6 +59,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.vsync = false
 	GameSettings.max_fps = 144
 	GameSettings.render_scale = 0.75
+	GameSettings.ui_scale = 0.85
 	GameSettings.shadows = 2
 	GameSettings.weapon_fov = 75.0
 	GameSettings.volume_master = 0.8
@@ -81,6 +82,15 @@ func test_save_and_load_round_trip() -> void:
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
+	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
+	# The UI grows slower than the window, so a big monitor doesn't get a giant menu.
+	var base: float = GameSettings.ui_scale_for(Vector2(1152, 648), 1.0)
+	var hd: float = GameSettings.ui_scale_for(Vector2(1920, 1080), 1.0)
+	var qhd: float = GameSettings.ui_scale_for(Vector2(2560, 1440), 1.0)
+	_check(is_equal_approx(base, 1.0) and hd > 1.0 and hd < 1920.0 / 1152.0 and qhd > hd and qhd < 2560.0 / 1152.0,
+			"the UI grows with the window but less than it (1080p x%.2f, 1440p x%.2f)" % [hd, qhd])
+	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1152, 648), 1.25), 1.0), "the UI never outgrows the 1152 x 648 layout")
+	_check(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.75) < hd, "a smaller UI scale shrinks it")
 	_check(GameSettings.crosshair_style == 3 and GameSettings.crosshair_color == Color(1, 0, 1) and is_equal_approx(GameSettings.crosshair_gap, 7.5) 			and not GameSettings.crosshair_dot and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2 and GameSettings.crosshair_outline_color == Color(1, 1, 1), "the crosshair survives a save and a load")
 	GameSettings.max_fps = 999
 	GameSettings.render_scale = 5.0

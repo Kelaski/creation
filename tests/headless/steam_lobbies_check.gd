@@ -92,6 +92,6 @@ func _run() -> void:
 	for row: Node in browser.get_node(^"%Lobbies").get_children():
 		if row.is_queued_for_deletion():
 			continue
-		joins.append(row.get_child(row.get_child_count() - 1) as Button)
+		joins.append(row.find_children("*", "Button", true, false)[0] as Button)
 	_check(joins.size() == 2 and not joins[0].disabled and joins[1].disabled and joins[1].tooltip_text != "", "browser: Join is disabled (with a tooltip) for a full lobby")
 	browser.queue_free()
