@@ -14,6 +14,10 @@ var _controls: Dictionary = {}  ## setting name -> its widget
 var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
 var _binds: Dictionary = {}  ## action -> its button
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
+var preview: Crosshair  ## the Crosshair tab's live preview
+
+const PREVIEW_SIZE: Vector2 = Vector2(220, 120)
+const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _back: Button = %Back
@@ -55,6 +59,7 @@ func _build() -> void:
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
 	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
 			func(i: int) -> void: GameSettings.shadows = i)
+	_build_crosshair(_tab("Crosshair"))
 	var a: VBoxContainer = _tab("Audio")
 	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
@@ -74,6 +79,55 @@ func _build() -> void:
 		_refresh_binds())
 	k.add_child(reset)
 	_refresh_binds()
+
+
+## The Crosshair tab: a live preview on top, then every crosshair setting and a reset.
+func _build_crosshair(x: VBoxContainer) -> void:
+	var frame := PanelContainer.new()
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.35, 0.42, 0.5)
+	bg.set_corner_radius_all(8)
+	frame.add_theme_stylebox_override(&"panel", bg)
+	frame.custom_minimum_size = PREVIEW_SIZE
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	preview = Crosshair.new()
+	preview.custom_minimum_size = PREVIEW_SIZE
+	frame.add_child(preview)
+	preview.set_spread.call_deferred(PREVIEW_SPREAD)
+	x.add_child(frame)
+	_choice(x, &"crosshair_style", "Style", GameSettings.CROSSHAIR_STYLES, GameSettings.crosshair_style,
+			func(i: int) -> void: GameSettings.set_value(&"crosshair_style", i))
+	var picker := ColorPickerButton.new()
+	picker.custom_minimum_size = Vector2(CONTROL_WIDTH, 32)
+	picker.edit_alpha = false
+	picker.color = GameSettings.crosshair_color
+	picker.color_changed.connect(func(c: Color) -> void: GameSettings.set_value(&"crosshair_color", c))
+	_row(x, "Colour", picker)
+	_controls[&"crosshair_color"] = picker
+	_slider(x, &"crosshair_opacity", "Opacity", GameSettings.CROSSHAIR_OPACITY_MIN, 1.0, 0.01, "%", 100.0)
+	_slider(x, &"crosshair_length", "Arm length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
+	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
+	_slider(x, &"crosshair_gap", "Gap", 0.0, GameSettings.CROSSHAIR_GAP_MAX, 0.5, " px")
+	_check(x, &"crosshair_outline", "Outline")
+	_check(x, &"crosshair_dot", "Centre dot")
+	_check(x, &"crosshair_dynamic", "Gap follows weapon spread")
+	var reset := Button.new()
+	reset.text = "Reset crosshair"
+	reset.pressed.connect(_on_reset_crosshair)
+	x.add_child(reset)
+
+
+## Defaults back, and every crosshair widget shows them.
+func _on_reset_crosshair() -> void:
+	GameSettings.reset_crosshair()
+	(_controls[&"crosshair_style"] as OptionButton).select(GameSettings.crosshair_style)
+	(_controls[&"crosshair_color"] as ColorPickerButton).color = GameSettings.crosshair_color
+	for s: StringName in [&"crosshair_opacity", &"crosshair_length", &"crosshair_thickness", &"crosshair_gap"]:
+		(_controls[s] as Range).set_value_no_signal(float(GameSettings.value(s)))
+		var n: SpinBox = _boxes[s]
+		n.set_value_no_signal(float(GameSettings.value(s)) * (100.0 if s == &"crosshair_opacity" else 1.0))
+	for s: StringName in [&"crosshair_outline", &"crosshair_dot", &"crosshair_dynamic"]:
+		(_controls[s] as CheckBox).set_pressed_no_signal(bool(GameSettings.value(s)))
 
 
 func _tab(title: String) -> VBoxContainer:

@@ -122,6 +122,14 @@ func _crosshair() -> void:
 	w.ads_t = 0.0
 	await get_tree().process_frame
 	_check(x.visible, "hip: crosshair shown")
+	# The crosshair follows the settings at once; with the dynamic gap off, spread no longer moves it.
+	GameSettings.set_value(&"crosshair_gap", 10.0)
+	GameSettings.set_value(&"crosshair_dynamic", false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_equal_approx(x.base_gap, 10.0) and is_equal_approx(x.gap, 10.0), "crosshair settings apply at once; a fixed gap ignores spread (%.1f)" % x.gap)
+	GameSettings.reset_crosshair()
+	await get_tree().process_frame
 
 
 func _rebind_after_free() -> void:
