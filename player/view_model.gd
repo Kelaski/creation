@@ -92,6 +92,7 @@ var _weapon: PlayerWeapon
 var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
+var _hands: ViewHands = ViewHands.new()  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
 var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
@@ -184,6 +185,7 @@ func _process(delta: float) -> void:
 		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
 		pos += swing_offset * s
 	var off: Array = _animate(delta)
+	_hands.update(off[2] as Dictionary, delta)
 	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
 	pos += (chest_position + WeaponModel.chest_offset(_built)) * c
@@ -310,6 +312,7 @@ func _rebuild() -> void:
 	_model.scale = Vector3.ONE * k
 	add_child(_model)
 	_set_layer(_model)
+	_hands.attach(_model, k, view_material(ViewHands.base_material()))
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
 	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
 	_sight = rear.position * k if rear != null else Vector3.ZERO

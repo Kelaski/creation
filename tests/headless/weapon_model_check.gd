@@ -1,7 +1,9 @@
 extends Node
 ## WeaponModel: every weapon's .glb loads with its Muzzle at the barrel tip and its moving parts,
-## casts no shadow, and the part poses (pump, bolt, magazine, drum) move and come back. Exits 0 on a
-## pass:
+## casts no shadow, and the part poses (pump, bolt, magazine, drum) move and come back. Your ball
+## hands (ViewHands): every gun has two rest holds, the reloads and cycles move them to the part they
+## work (magazine, bolt, shell, grenade) and back, and a hand reaches its new hold within
+## REACH_TIME, riding the part as it moves. Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/weapon_model_check.tscn
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
@@ -26,6 +28,7 @@ func _ready() -> void:
 	test_chamber_on_bore()
 	test_bolt_slot()
 	test_round_seat()
+	test_hands()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -345,3 +348,50 @@ func test_round_seat() -> void:
 	_check(c.z > 0.03 and c.z < 0.11 and back < face, "sniper reload: it sits in the open port (z %.3f) ahead of the bolt face (%.3f, round back %.3f)" % [c.z, face, back])
 	_check(bolt.position.z > (bolt.get_meta(&"rest") as Vector3).z + 0.07, "sniper reload: the bolt is back while the round goes in")
 	sn.free()
+
+
+func test_hands() -> void:
+	for id: String in IDS:
+		var rest: Dictionary = WeaponModel.pose(WeaponModel.build(id), id, {})[2]
+		_check(rest.has(&"R") and rest.has(&"L"), "hands: %s has a hold for each hand" % id)
+	var ar: Node3D = WeaponModel.build("ar")
+	var holds: Dictionary = WeaponModel.pose(ar, "ar", {"reload": 0.3, "empty": true})[2]
+	_check(str(holds[&"L"][0]) == "Mag", "hands: mid-reload the rifle's left hand holds the magazine (%s)" % [holds[&"L"]])
+	holds = WeaponModel.pose(ar, "ar", {"reload": 0.78, "empty": true})[2]
+	_check(str(holds[&"L"][0]) == "Charge", "hands: an empty rifle's left hand racks the charging handle")
+	holds = WeaponModel.pose(ar, "ar", {"reload": -1.0})[2]
+	_check(str(holds[&"L"][0]) == "", "hands: after the reload the left hand is back under the gun")
+	var sn: Node3D = WeaponModel.build("sniper")
+	_check(str(WeaponModel.pose(sn, "sniper", {"reload": 0.2, "empty": true})[2][&"R"][0]) == "Bolt",
+			"hands: reloading, the sniper's right hand works the bolt")
+	_check(str(WeaponModel.pose(sn, "sniper", {"cycle": 0.4})[2][&"R"][0]) == "Bolt",
+			"hands: between shots the sniper's right hand works the bolt")
+	_check(str(WeaponModel.pose(sn, "sniper", {"cycle": 1.0})[2][&"R"][0]) == "",
+			"hands: ready to fire, the sniper's right hand is back on the grip")
+	var sg: Node3D = WeaponModel.build("shotgun")
+	_check(str(WeaponModel.pose(sg, "shotgun", {"reload": 0.2, "hold": 1.0})[2][&"L"][0]) == "Shell",
+			"hands: the shotgun's left hand feeds the shell")
+	_check(str(WeaponModel.pose(WeaponModel.build("gl"), "gl", {"reload": 0.3, "hold": 1.0})[2][&"L"][0]) == "Round",
+			"hands: the launcher's left hand loads the grenade")
+	# The reach: a changed hold is reached within REACH_TIME, and the hand rides its part.
+	add_child(sg)
+	var hands := ViewHands.new()
+	hands.attach(sg, 1.0, ViewHands.base_material())
+	hands.update(WeaponModel.pose(sg, "shotgun", {"cycle": 1.0})[2], 0.0)
+	var pump := sg.get_node(^"Pump") as Node3D
+	var on_pump: Vector3 = hands.position_of(&"L")
+	WeaponModel.pose(sg, "shotgun", {"cycle": 0.52})  # the pump racked back
+	hands.update(WeaponModel.pose(sg, "shotgun", {"cycle": 0.52})[2], 0.0)
+	var moved: Vector3 = hands.position_of(&"L") - on_pump
+	_check(absf(moved.z - 0.09) < 0.005, "hands: the left hand rides the shotgun's pump back (%.3f m)" % moved.z)
+	var shell: Dictionary = WeaponModel.pose(sg, "shotgun", {"reload": 0.2, "hold": 1.0})[2]
+	hands.update(shell, 0.0)
+	var start: Vector3 = hands.position_of(&"L")
+	hands.update(shell, ViewHands.REACH_TIME * 0.5)
+	var half: Vector3 = hands.position_of(&"L")
+	hands.update(shell, ViewHands.REACH_TIME * 0.6)
+	var shell_node := sg.get_node(^"Shell") as Node3D
+	var target: Vector3 = shell_node.transform * (shell[&"L"][1] as Vector3)
+	_check(half.distance_to(start) > 0.01 and half.distance_to(target) > 0.01, "hands: the hand travels to its new hold (not a jump)")
+	_check(hands.position_of(&"L").distance_to(target) < 0.001, "hands: it reaches the shell within REACH_TIME")
+	sg.queue_free()
