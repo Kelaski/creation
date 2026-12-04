@@ -283,7 +283,7 @@ func test_settings_screen() -> void:
 	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
 			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:
 		_check(s.control(k) != null, "Interface has the minimap's %s" % k)
-	_check(s.minimap_preview != null, "Interface shows a minimap preview")
+	await _minimap_preview(s, tabs)
 	var sens := s.control(&"sensitivity") as Range
 	sens.value = 0.3
 	_check(is_equal_approx(GameSettings.sensitivity, 0.3), "moving the sensitivity slider changes the setting at once")
@@ -358,5 +358,32 @@ func test_settings_screen() -> void:
 	s.back_pressed.connect(func() -> void: back.append(true))
 	(s.get_node(^"%Back") as Button).pressed.emit()
 	_check(back == [true] and FileAccess.file_exists(PATH), "Back closes the screen and the settings are saved")
+	var tabs2 := s.get_node(^"%Tabs") as TabContainer
+	tabs2.current_tab = 2
+	await get_tree().process_frame
 	s.free()
+	_check(not Minimap.previewing, "closing settings ends the preview")
 	GameSettings.reset()
+
+
+## The minimap preview is the real minimap, where the HUD's sits (its own layer over the menu),
+## only while the Interface tab is open; the HUD's own hides meanwhile.
+func _minimap_preview(s: SettingsScreen, tabs: TabContainer) -> void:
+	var mm: Minimap = s.minimap_preview
+	_check(mm != null, "Interface shows a minimap preview")
+	if mm == null:
+		return
+	_check(mm.preview and mm.get_parent() is CanvasLayer, "the preview sits on a layer of its own, not in the tab")
+	_check(not tabs.is_ancestor_of(mm), "the preview is not inside the settings panel")
+	_check(mm.position.is_equal_approx(Vector2(Minimap.MARGIN, Minimap.MARGIN)), "the preview is where the minimap is (%s)" % mm.position)
+	var layer := mm.get_parent() as CanvasLayer
+	tabs.current_tab = 0
+	await get_tree().process_frame
+	_check(not layer.visible and not Minimap.previewing, "hidden on the other tabs")
+	tabs.current_tab = 2
+	await get_tree().process_frame
+	_check(layer.visible and Minimap.previewing, "shown on the Interface tab")
+	_check(mm.view_center().is_equal_approx(Minimap.PREVIEW_ME), "centred on the made-up you (%s)" % mm.view_center())
+	tabs.current_tab = 0
+	await get_tree().process_frame
+

@@ -15,7 +15,9 @@ var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
 var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, secondary)
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
-var minimap_preview: Minimap  ## the Interface tab's live minimap, with made-up markers
+var minimap_preview: Minimap  ## the real minimap, in its place, while the Interface tab is open
+var _minimap_layer: CanvasLayer
+const MINIMAP_PREVIEW_LAYER: int = 11  ## over the menus (Main's Ui layer is 10)
 
 const PREVIEW_SIZE: Vector2 = Vector2(280, 180)
 const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap on dynamic styles
@@ -36,6 +38,8 @@ var _spray_dialog: FileDialog
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _back: Button = %Back
+@onready var _center: Control = $Center
+@onready var _panel: Control = $Center/Panel
 
 
 func _ready() -> void:
@@ -152,23 +156,21 @@ func _build() -> void:
 	_refresh_binds()
 
 
-## The Interface tab's Minimap section, after Counter-Strike 2's radar options: a live preview
-## (made-up teammate, enemy and tag) beside size, zoom, turning, centring, marker size, shape, opacity.
-func _build_minimap(tab: VBoxContainer) -> void:
-	_section(tab, "Minimap")
-	var split := HBoxContainer.new()  # the rows, with the preview beside them (not above: it hid them)
-	split.add_theme_constant_override(&"separation", 24)
-	tab.add_child(split)
-	var box := VBoxContainer.new()
-	split.add_child(box)
-	var holder := Control.new()
-	var most: float = Minimap.BASE_SIZE * GameSettings.MINIMAP_SIZE_MAX
-	holder.custom_minimum_size = Vector2(most, most)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+## The Interface tab's Minimap section, after Counter-Strike 2's radar options: size, zoom,
+## turning, centring, marker size, shape, opacity. While the tab is open the real minimap shows
+## where it sits in a match (top left, over the menu) on the small arena, so every change is seen
+## as it will look; the HUD's own hides meanwhile.
+func _build_minimap(box: VBoxContainer) -> void:
+	_section(box, "Minimap")
+	_minimap_layer = CanvasLayer.new()
+	_minimap_layer.layer = MINIMAP_PREVIEW_LAYER
+	_minimap_layer.visible = false
+	add_child(_minimap_layer)
 	minimap_preview = Minimap.new()
 	minimap_preview.preview = true
-	holder.add_child(minimap_preview)
-	split.add_child(holder)
+	_minimap_layer.add_child(minimap_preview)
+	_tabs.tab_changed.connect(_show_minimap_preview)
+	(func() -> void: _show_minimap_preview(_tabs.current_tab)).call_deferred()  # the tab when it runs
 	_check(box, &"minimap_show", "Show minimap")
 	_slider(box, &"minimap_size", "Size", GameSettings.MINIMAP_SIZE_MIN, GameSettings.MINIMAP_SIZE_MAX, 0.05, "%", 100.0)
 	_slider(box, &"minimap_zoom", "Zoom", GameSettings.MINIMAP_ZOOM_MIN, GameSettings.MINIMAP_ZOOM_MAX, 0.05, "x")
@@ -178,6 +180,31 @@ func _build_minimap(tab: VBoxContainer) -> void:
 	_choice(box, &"minimap_shape", "Shape", GameSettings.MINIMAP_SHAPES, GameSettings.minimap_shape,
 		func(i: int) -> void: GameSettings.set_value(&"minimap_shape", i))
 	_slider(box, &"minimap_opacity", "Opacity", GameSettings.MINIMAP_OPACITY_MIN, 1.0, 0.05, "%", 100.0)
+
+
+func _show_minimap_preview(tab: int) -> void:
+	var on: bool = _tabs.get_tab_title(tab) == "Interface"
+	_minimap_layer.visible = on
+	Minimap.previewing = on
+
+
+func _exit_tree() -> void:
+	Minimap.previewing = false
+
+
+## While the minimap shows, the panel slides right to clear it as far as the window allows (it
+## keeps 8 px from the right edge); back to the middle on the other tabs.
+func _process(delta: float) -> void:
+	var want: float = 0.0
+	if _minimap_layer != null and _minimap_layer.visible and GameSettings.minimap_show:
+		var free_left: float = (size.x - _panel.size.x) * 0.5  # the panel's left edge when centred
+		var clear: float = Minimap.MARGIN + minimap_preview.size.x + 16.0
+		want = clampf(clear - free_left, 0.0, maxf(free_left - 8.0, 0.0))
+	var x: float = lerpf(_center.offset_left, want, minf(1.0, delta * 14.0))
+	if absf(x - want) < 0.5:
+		x = want
+	_center.offset_left = x
+	_center.offset_right = x
 
 
 ## The Crosshair tab, after Counter-Strike 2's editor: a live preview on a background you pick, a

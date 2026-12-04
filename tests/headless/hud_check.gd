@@ -340,6 +340,22 @@ func _minimap_settings(mm: Minimap) -> void:
 	GameSettings.minimap_show = false
 	await get_tree().process_frame
 	_check(not mm.visible, "hidden when switched off")
+	GameSettings.minimap_show = true
+	Minimap.previewing = true
+	await get_tree().process_frame
+	_check(not mm.visible, "hidden while the settings show their own (the preview)")
+	Minimap.previewing = false
+	var arena: Node = (load(Minimap.PREVIEW_MAP) as PackedScene).instantiate()
+	Minimap._strip_net(arena)
+	var net: Array[String] = []
+	var walk: Array[Node] = [arena]
+	while not walk.is_empty():
+		var n: Node = walk.pop_back()
+		if n is DoorSystem or n is RollbackSynchronizer:
+			net.append(str(n.name))
+		walk.append_array(n.get_children())
+	_check(net.is_empty(), "the preview's arena keeps nothing that joins rollback (%s)" % [net])
+	arena.free()
 	GameSettings.reset()
 	await get_tree().process_frame
 
