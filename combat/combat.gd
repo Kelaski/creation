@@ -19,6 +19,10 @@ extends Node
 signal hit_confirmed(victim: int, amount: float, head: bool, kill: bool)
 ## Someone died (on every game).
 signal kill_feed(killer: int, victim: int, weapon: String, head: bool)
+## Someone died (on every game), for the death screen: {victim, killer, weapon, head, respawn (s),
+## killer_hp and killer_max (the killer's health as they killed, from the host; -1 without a
+## killer)}. Render-only facts: nothing reads them back into the simulation.
+signal died(info: Dictionary)
 ## You were hurt (on the victim's game only).
 signal damaged_me(amount: float, from_pos: Vector3)
 ## A player was added (on every game): Effects hooks up its events.
@@ -525,7 +529,12 @@ func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn:
 			if not _kill_heals.has(killer):
 				_kill_heals[killer] = []
 			_kill_heals[killer].append([_time + KILL_HEAL_DELAY, KILL_HEAL])
-	_ev_died.rpc(victim, killer, weapon, head, tick, respawn)
+	var killer_hp: float = -1.0
+	var killer_max: float = -1.0
+	if killer != victim and k != null:
+		killer_hp = _hp.get(killer, 0.0)  # before the kill's heal, which starts KILL_HEAL_DELAY later
+		killer_max = max_hp_of(k)
+	_ev_died.rpc(victim, killer, weapon, head, tick, respawn, killer_hp, killer_max)
 	var m: Player = _players.get(mate)
 	if m != null and is_alive(m):
 		_kill(mate, mate if killer == victim else killer, weapon, false, respawn)
@@ -753,12 +762,15 @@ func _ev_healed(id: int, hp: float) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _ev_died(victim: int, killer: int, weapon: String, head: bool, tick: int, _respawn: float) -> void:
+func _ev_died(victim: int, killer: int, weapon: String, head: bool, tick: int, respawn: float,
+		killer_hp: float = -1.0, killer_max: float = -1.0) -> void:
 	var v: Player = _players.get(victim)
 	if v != null:
 		v.health.apply(0.0, v.health.max_hp)
 		v.life.request_death("death@%d" % tick, tick)
 	kill_feed.emit(killer, victim, weapon, head)
+	died.emit({"victim": victim, "killer": killer, "weapon": weapon, "head": head, "respawn": respawn,
+			"killer_hp": killer_hp, "killer_max": killer_max})
 
 
 @rpc("authority", "call_local", "reliable")

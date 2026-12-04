@@ -41,6 +41,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 var name_tags: NameTags  ## tags over other players (made in _ready)
 var bubble_vignette: BubbleVignette  ## your own Bubble round the screen's edge (made in _ready)
 var minimap: Minimap  ## top left (made in _ready)
+var death_screen: DeathScreen  ## your death: killer, their health, respawn, loadout key (made in _ready)
 
 
 func bind(player: Player) -> void:
@@ -51,6 +52,7 @@ func bind(player: Player) -> void:
 	ability_bar.bind(player.slots)
 	damage_indicator.bind(player)
 	bubble_vignette.bind(player)
+	death_screen.bind(player, combat.id_of(player) if combat != null else multiplayer.get_unique_id(), combat)
 	minimap.bind(player, combat, tag_match, _arena())
 	name_tags.bind(player, combat)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
@@ -87,6 +89,10 @@ func _ready() -> void:
 	bubble_vignette.name = &"BubbleVignette"
 	add_child(bubble_vignette)
 	move_child(bubble_vignette, 0)  # under everything else
+	death_screen = DeathScreen.new()
+	death_screen.name = &"DeathScreen"
+	add_child(death_screen)
+	move_child(death_screen, 1)  # over the bubble's vignette, under the rest of the HUD
 	minimap = Minimap.new()
 	minimap.name = &"Minimap"
 	add_child(minimap)
