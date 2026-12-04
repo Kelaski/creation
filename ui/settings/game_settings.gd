@@ -31,6 +31,12 @@ const FOV_MAX: float = 120.0
 const WEAPON_FOV_MIN: float = 60.0
 const WEAPON_FOV_MAX: float = 110.0
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
+const CROSSHAIR_STYLES: PackedStringArray = ["Cross", "Dot", "Circle", "Cross and dot"]
+const CROSSHAIR_LENGTH_MAX: float = 30.0
+const CROSSHAIR_THICKNESS_MIN: float = 1.0
+const CROSSHAIR_THICKNESS_MAX: float = 8.0
+const CROSSHAIR_GAP_MAX: float = 30.0
+const CROSSHAIR_OPACITY_MIN: float = 0.1
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
 const SCALE_MIN: float = 0.5
@@ -62,6 +68,18 @@ static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
+## Crosshair (docs/decisions/2026-12-03-crosshair.md); Crosshair.Style order.
+static var crosshair_style: int = 0  ## 0 cross, 1 dot, 2 circle, 3 cross and dot
+static var crosshair_color: Color = Color(1, 1, 1)
+static var crosshair_opacity: float = 0.9
+static var crosshair_length: float = 9.0  ## px
+static var crosshair_thickness: float = 2.0  ## px
+static var crosshair_gap: float = 4.0  ## px with no spread
+static var crosshair_outline: bool = true
+static var crosshair_dot: bool = true
+static var crosshair_dynamic: bool = true  ## the gap follows the weapon's spread
+## Bumped on every change, so a crosshair on screen knows to redraw.
+static var revision: int = 0
 
 ## Rebound actions: action -> InputEvent (the one binding it has now).
 static var _bindings: Dictionary = {}
@@ -87,11 +105,21 @@ static func value(setting: StringName) -> Variant:
 		&"volume_master": return volume_master
 		&"volume_sfx": return volume_sfx
 		&"volume_music": return volume_music
+		&"crosshair_style": return crosshair_style
+		&"crosshair_color": return crosshair_color
+		&"crosshair_opacity": return crosshair_opacity
+		&"crosshair_length": return crosshair_length
+		&"crosshair_thickness": return crosshair_thickness
+		&"crosshair_gap": return crosshair_gap
+		&"crosshair_outline": return crosshair_outline
+		&"crosshair_dot": return crosshair_dot
+		&"crosshair_dynamic": return crosshair_dynamic
 	push_error("GameSettings: no setting %s" % setting)
 	return null
 
 
 static func set_value(setting: StringName, v: Variant) -> void:
+	revision += 1
 	match setting:
 		&"sensitivity": sensitivity = float(v)
 		&"ads_sensitivity": ads_sensitivity = float(v)
@@ -108,6 +136,15 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"volume_master": volume_master = float(v)
 		&"volume_sfx": volume_sfx = float(v)
 		&"volume_music": volume_music = float(v)
+		&"crosshair_style": crosshair_style = clampi(int(v), 0, CROSSHAIR_STYLES.size() - 1)
+		&"crosshair_color": crosshair_color = v as Color
+		&"crosshair_opacity": crosshair_opacity = clampf(float(v), CROSSHAIR_OPACITY_MIN, 1.0)
+		&"crosshair_length": crosshair_length = clampf(float(v), 0.0, CROSSHAIR_LENGTH_MAX)
+		&"crosshair_thickness": crosshair_thickness = clampf(float(v), CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
+		&"crosshair_gap": crosshair_gap = clampf(float(v), 0.0, CROSSHAIR_GAP_MAX)
+		&"crosshair_outline": crosshair_outline = bool(v)
+		&"crosshair_dot": crosshair_dot = bool(v)
+		&"crosshair_dynamic": crosshair_dynamic = bool(v)
 		_: push_error("GameSettings: no setting %s" % setting)
 
 
@@ -128,7 +165,21 @@ static func reset() -> void:
 	volume_master = 1.0
 	volume_sfx = 1.0
 	volume_music = 1.0
+	reset_crosshair()
 	reset_bindings()
+
+
+static func reset_crosshair() -> void:
+	revision += 1
+	crosshair_style = 0
+	crosshair_color = Color(1, 1, 1)
+	crosshair_opacity = 0.9
+	crosshair_length = 9.0
+	crosshair_thickness = 2.0
+	crosshair_gap = 4.0
+	crosshair_outline = true
+	crosshair_dot = true
+	crosshair_dynamic = true
 
 
 ## The game's start: read the file (a missing one leaves the defaults) and apply everything.
@@ -158,6 +209,16 @@ static func load_file() -> void:
 	volume_master = float(cfg.get_value("audio", "master", volume_master))
 	volume_sfx = float(cfg.get_value("audio", "sfx", volume_sfx))
 	volume_music = float(cfg.get_value("audio", "music", volume_music))
+	crosshair_style = int(cfg.get_value("crosshair", "style", crosshair_style))
+	var col: Variant = cfg.get_value("crosshair", "color", crosshair_color)
+	crosshair_color = col if col is Color else crosshair_color
+	crosshair_opacity = float(cfg.get_value("crosshair", "opacity", crosshair_opacity))
+	crosshair_length = float(cfg.get_value("crosshair", "length", crosshair_length))
+	crosshair_thickness = float(cfg.get_value("crosshair", "thickness", crosshair_thickness))
+	crosshair_gap = float(cfg.get_value("crosshair", "gap", crosshair_gap))
+	crosshair_outline = bool(cfg.get_value("crosshair", "outline", crosshair_outline))
+	crosshair_dot = bool(cfg.get_value("crosshair", "dot", crosshair_dot))
+	crosshair_dynamic = bool(cfg.get_value("crosshair", "dynamic", crosshair_dynamic))
 	clamp_values()
 	if cfg.has_section("bindings"):
 		for key: String in cfg.get_section_keys("bindings"):
@@ -188,6 +249,15 @@ static func save() -> void:
 	cfg.set_value("audio", "master", volume_master)
 	cfg.set_value("audio", "sfx", volume_sfx)
 	cfg.set_value("audio", "music", volume_music)
+	cfg.set_value("crosshair", "style", crosshair_style)
+	cfg.set_value("crosshair", "color", crosshair_color)
+	cfg.set_value("crosshair", "opacity", crosshair_opacity)
+	cfg.set_value("crosshair", "length", crosshair_length)
+	cfg.set_value("crosshair", "thickness", crosshair_thickness)
+	cfg.set_value("crosshair", "gap", crosshair_gap)
+	cfg.set_value("crosshair", "outline", crosshair_outline)
+	cfg.set_value("crosshair", "dot", crosshair_dot)
+	cfg.set_value("crosshair", "dynamic", crosshair_dynamic)
 	for action: StringName in _bindings:
 		cfg.set_value("bindings", String(action), _event_string(_bindings[action] as InputEvent))
 	cfg.save(path)
@@ -205,6 +275,11 @@ static func clamp_values() -> void:
 	volume_master = clampf(volume_master, 0.0, 1.0)
 	volume_sfx = clampf(volume_sfx, 0.0, 1.0)
 	volume_music = clampf(volume_music, 0.0, 1.0)
+	crosshair_style = clampi(crosshair_style, 0, CROSSHAIR_STYLES.size() - 1)
+	crosshair_opacity = clampf(crosshair_opacity, CROSSHAIR_OPACITY_MIN, 1.0)
+	crosshair_length = clampf(crosshair_length, 0.0, CROSSHAIR_LENGTH_MAX)
+	crosshair_thickness = clampf(crosshair_thickness, CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
+	crosshair_gap = clampf(crosshair_gap, 0.0, CROSSHAIR_GAP_MAX)
 
 
 ## A frame-rate cap inside what the screen offers: 0 (or less) is no cap; anything else is held to
