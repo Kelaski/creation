@@ -83,6 +83,9 @@ func _ready() -> void:
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
 	_ready_button.toggled.connect(_on_ready_toggled)
+	# Ready on: the button fills green. Same text and padding both ways, so its size never changes.
+	_ready_button.add_theme_stylebox_override(&"pressed", GameTheme.box(READY_COLOR, READY_COLOR, 1, 0, 18, 9))
+	_ready_button.add_theme_stylebox_override(&"hover_pressed", GameTheme.box(READY_COLOR.lightened(0.12), READY_COLOR, 1, 0, 18, 9))
 	_start_confirm.confirmed.connect(Lobby.start_match)
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
@@ -163,7 +166,6 @@ func refresh() -> void:
 	var me_ready: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	_ready_button.visible = in_lobby and not me_ready.is_empty()
 	_ready_button.set_pressed_no_signal(me_ready.get("lobby_ready", false))
-	_ready_button.text = "Ready ✓" if _ready_button.button_pressed else "Ready"
 	var count: Vector2i = Lobby.ready_count()
 	_ready_count.visible = in_lobby and count.y > 0
 	_ready_count.text = "%d/%d READY" % [count.x, count.y]
