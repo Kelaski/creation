@@ -28,6 +28,7 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 @onready var _leave: Button = %Leave
 @onready var _invite_note: Label = %InviteNote
 @onready var _swatches: HBoxContainer = %Swatches
+@onready var _color_head: Label = $Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/ColorHead
 ## What the host picked, in one line, for everyone without the host's controls.
 @onready var _match_summary: Label = %MatchSummary
 
@@ -114,8 +115,13 @@ func match_summary() -> String:
 	return " · ".join(parts)
 
 
+## Player rows (tag's team headers not counted).
 func row_count() -> int:
-	return _players.get_child_count()
+	var n: int = 0
+	for c: Node in _players.get_children():
+		if c is PanelContainer:
+			n += 1
+	return n
 
 
 func picker() -> LoadoutPicker:
@@ -167,6 +173,9 @@ func refresh() -> void:
 	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	_refresh_swatches(me)
+	var tag: bool = Lobby.settings["mode"] == "tag"
+	_color_head.visible = not tag  # tag: everyone is their team's red or blue
+	_swatches.visible = not tag
 	if not me.is_empty():
 		_send_saved(me)
 		_picker.select(me["weapon"] as String, me["active"] as String, me["passive"] as String)
@@ -190,55 +199,89 @@ func _rebuild_rows() -> void:
 	for c: Node in _players.get_children():
 		_players.remove_child(c)
 		c.queue_free()
+	if Lobby.settings["mode"] != "tag":
+		for id: int in Lobby.roster:
+			_add_row(id, PlayerColors.color_of(id))
+		return
+	# Tag: the two teams, each under its own header; the host can shuffle them.
+	var sizes: Array[int] = Lobby.team_sizes()
+	for team: int in 2:
+		_players.add_child(_team_header(team, sizes[team]))
+		for id: int in Lobby.roster:
+			if clampi(int(Lobby.roster[id].get("team", 0)), 0, 1) == team:
+				_add_row(id, PlayerColors.TEAM[team])
+
+
+## "RED TEAM  2" in the team's colour; the red one carries the host's Shuffle button.
+func _team_header(team: int, count: int) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "TeamHeader%d" % team
+	var label := Label.new()
+	label.text = "%s TEAM  %d" % [PlayerColors.TEAM_NAMES[team], count]
+	label.theme_type_variation = &"SectionLabel"
+	label.add_theme_color_override(&"font_color", PlayerColors.TEAM[team])
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(label)
+	if team == 0 and Lobby.has_controls() and Lobby.phase == Lobby.Phase.LOBBY:
+		var shuffle := Button.new()
+		shuffle.name = "Shuffle"
+		shuffle.text = "Shuffle teams"
+		shuffle.tooltip_text = "Split everyone into two random teams"
+		shuffle.pressed.connect(Lobby.shuffle_teams)
+		row.add_child(shuffle)
+	return row
+
+
+func _add_row(id: int, chip: Color) -> void:
 	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
-	for id: int in Lobby.roster:
-		var e: Dictionary = Lobby.roster[id]
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.SURFACE, GameTheme.LINE, 0, 0, 0, 0))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override(&"separation", 10)
-		card.add_child(row)
-		row.add_child(_chip(PlayerColors.color_of(id), CHIP_SIZE))
-		var text := VBoxContainer.new()
-		text.add_theme_constant_override(&"separation", 0)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var name_label := Label.new()
-		name_label.text = (e["name"] as String) + ("  · HOST" if id == Lobby.owner_id else "")
-		name_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
-		name_label.add_theme_font_size_override(&"font_size", 18)
-		name_label.clip_text = true
-		text.add_child(name_label)
-		var loadout := Label.new()
-		loadout.text = "%s · %s · %s" % [
-			LoadoutPicker.weapon_label(e["weapon"] as String),
-			LoadoutPicker.ability_label(Loadout.ACTIVE_DIR, e["active"] as String),
-			LoadoutPicker.ability_label(Loadout.PASSIVE_DIR, e["passive"] as String),
-		]
-		loadout.theme_type_variation = &"MutedLabel"
-		loadout.add_theme_font_size_override(&"font_size", 14)
-		loadout.clip_text = true
-		text.add_child(loadout)
-		row.add_child(text)
-		var ready_label := Label.new()
-		var is_ready: bool = e.get("lobby_ready", false)
-		ready_label.text = READY_MARK if is_ready else NOT_READY_MARK
-		ready_label.add_theme_color_override(&"font_color", READY_COLOR if is_ready else NOT_READY_COLOR)
-		ready_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
-		ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ready_label.custom_minimum_size.x = 80.0
-		ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY
-		row.add_child(ready_label)
-		if host and id != Lobby.owner_id:
-			var kick := Button.new()
-			kick.text = "Kick"
-			kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			kick.pressed.connect(Lobby.kick.bind(id))
-			row.add_child(kick)
-		var pad := Control.new()
-		pad.custom_minimum_size.x = 2
-		row.add_child(pad)
-		_players.add_child(card)
+	var e: Dictionary = Lobby.roster[id]
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.SURFACE, GameTheme.LINE, 0, 0, 0, 0))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 10)
+	card.add_child(row)
+	row.add_child(_chip(chip, CHIP_SIZE))
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override(&"separation", 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_label := Label.new()
+	name_label.text = (e["name"] as String) + ("  · HOST" if id == Lobby.owner_id else "")
+	name_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
+	name_label.add_theme_font_size_override(&"font_size", 18)
+	name_label.clip_text = true
+	text.add_child(name_label)
+	var loadout := Label.new()
+	loadout.text = "%s · %s · %s" % [
+		LoadoutPicker.weapon_label(e["weapon"] as String),
+		LoadoutPicker.ability_label(Loadout.ACTIVE_DIR, e["active"] as String),
+		LoadoutPicker.ability_label(Loadout.PASSIVE_DIR, e["passive"] as String),
+	]
+	loadout.theme_type_variation = &"MutedLabel"
+	loadout.add_theme_font_size_override(&"font_size", 14)
+	loadout.clip_text = true
+	text.add_child(loadout)
+	row.add_child(text)
+	var ready_label := Label.new()
+	var is_ready: bool = e.get("lobby_ready", false)
+	ready_label.text = READY_MARK if is_ready else NOT_READY_MARK
+	ready_label.add_theme_color_override(&"font_color", READY_COLOR if is_ready else NOT_READY_COLOR)
+	ready_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
+	ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ready_label.custom_minimum_size.x = 80.0
+	ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY
+	row.add_child(ready_label)
+	if host and id != Lobby.owner_id:
+		var kick := Button.new()
+		kick.text = "Kick"
+		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		kick.pressed.connect(Lobby.kick.bind(id))
+		row.add_child(kick)
+	var pad := Control.new()
+	pad.custom_minimum_size.x = 2
+	row.add_child(pad)
+	_players.add_child(card)
 
 
 ## A swatch button per palette colour; pressing one asks the host for it.

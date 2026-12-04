@@ -149,7 +149,28 @@ func _run() -> void:
 	_check(j.settings["time_limit"] == 7, "the time limit replicates to the joiner")
 	var fresh: Node = _branch("Fresh").get_node(^"Lobby")
 	_check(fresh.settings["privacy"] == 0, "privacy is remembered by a fresh Lobby (got %s)" % fresh.settings["privacy"])
+	# Tag teams: the joiner went to the smaller team; Shuffle keeps the sizes at most one apart
+	_check(h.roster[1]["team"] == 0 and h.roster[jid]["team"] == 1, "teams: a joiner goes to the smaller team (%s / %s)" % [h.roster[1]["team"], h.roster[jid]["team"]])
+	_check(j.roster[jid]["team"] == 1, "teams: replicated to the joiner")
+	j.shuffle_teams()
+	_check(h.roster[1]["team"] == 0 and h.roster[jid]["team"] == 1, "teams: a joiner without controls can't shuffle")
+	var split_ok: bool = true
+	var seen: Dictionary = {}
+	for n: int in 12:
+		h.shuffle_teams()
+		var sizes: Array[int] = h.team_sizes()
+		split_ok = split_ok and sizes[0] + sizes[1] == 2 and absi(sizes[0] - sizes[1]) <= 1
+		seen[h.roster[1]["team"]] = true
+	_check(split_ok and seen.size() == 2, "teams: shuffle splits evenly and really shuffles (%s)" % [seen.keys()])
+	h.shuffle_teams()
+	var host_team: int = h.roster[1]["team"]
+	await _until(func() -> bool: return j.roster[1]["team"] == host_team)
+	_check(j.roster[1]["team"] == host_team, "teams: a shuffle replicates")
 	h.set_mode("ffa")
+	var team_before: int = h.roster[1]["team"]
+	for n: int in 6:
+		h.shuffle_teams()
+	_check(h.roster[1]["team"] == team_before, "teams: no shuffle outside tag")
 
 	# Map
 	_check(Array(Arena.MAP_SIZES) == NetTestMap.ARENA_SCENES.keys(), "Arena.MAP_SIZES matches NetTestMap.ARENA_SCENES's keys (%s / %s)" % [Arena.MAP_SIZES, NetTestMap.ARENA_SCENES.keys()])
