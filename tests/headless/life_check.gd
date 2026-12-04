@@ -34,6 +34,7 @@ func _ready() -> void:
 	await _frozen_no_ability_or_fire()
 	await _full_respawn_resets_support()
 	await _respawn_with_new_loadout()
+	await _view_loadout_at_respawn()
 	await _health_mirror()
 	_finish()
 
@@ -499,6 +500,28 @@ func _full_respawn_resets_support() -> void:
 	_check(_p.global_position.distance_to(OPEN) < 0.1 and _p.slots.active_cd == 0.0, "full respawn: the Support cooldown is reset (%.3f)" % _p.slots.active_cd)
 	_p.slots.active = null
 	_p.slots.reset_state()
+
+
+## Someone else's player (a game that only draws it, never runs its ticks): the host's respawn
+## loadout waits until the respawn is seen, then swaps the gun and abilities (WorldModel rebuilds).
+func _view_loadout_at_respawn() -> void:
+	_p.weapon.weapon_id = "ar"
+	_p.life.alive = false
+	_p.events.poll()
+	await get_tree().process_frame
+	_p.set_view_loadout({"weapon": "sniper", "active": "grapple", "passive": "juggernaut"})
+	_check(_p.weapon.weapon_id == "ar", "view loadout: the dead player keeps the old gun until the respawn (%s)" % _p.weapon.weapon_id)
+	_p.life.alive = true
+	_p.life.respawn_count += 1
+	_p.events.poll()
+	await get_tree().process_frame
+	var ok: bool = _p.weapon.weapon_id == "sniper" and _p.slots.active is GrappleAbility
+	_check(ok, "view loadout: the respawn swaps to sniper and Grapple (%s, %s)" % [_p.weapon.weapon_id, _p.slots.active])
+	_check(_p.world_model._built == "sniper", "view loadout: the third-person gun is rebuilt (%s)" % _p.world_model._built)
+	_p.set_view_loadout({"weapon": "bat", "active": "", "passive": ""})
+	_check(_p.weapon.weapon_id == "bat", "view loadout: arriving after the respawn was seen, it applies at once (%s)" % _p.weapon.weapon_id)
+	_p.slots.active = null
+	_p.slots.passive = null
 
 
 ## The loadout screen: a respawn that carries a loadout starts the new life with it (weapon,

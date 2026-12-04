@@ -783,6 +783,8 @@ func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String 
 		var lo: Dictionary = loadout if not loadout.is_empty() and Loadout.is_valid(
 			str(loadout.get("weapon", "")), str(loadout.get("active", "")), str(loadout.get("passive", ""))) else {}
 		p.life.request_respawn(key if key != "" else "respawn@%d" % tick, tick, pos, full, lo)
+		if not lo.is_empty() and not p.simulated():
+			p.set_view_loadout(lo)  # Life's requests only run where the player is simulated
 
 
 ## Tracers and impacts for a shot (Effects draws them). Cosmetic, so unreliable.

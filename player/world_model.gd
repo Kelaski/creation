@@ -10,11 +10,22 @@ extends Node3D
 var _weapon: PlayerWeapon
 var _built: String = ""
 var _model: Node3D
+var _life: Life
+var _aim: Callable
+var _glint: ScopeGlint
 
 
-func setup(weapon: PlayerWeapon) -> void:
+## `life` and `aim` (() -> Vector3, where the player looks) drive a scoped gun's ScopeGlint.
+func setup(weapon: PlayerWeapon, life: Life = null, aim: Callable = Callable()) -> void:
 	_weapon = weapon
+	_life = life
+	_aim = aim
 	_rebuild()
+
+
+## The held gun's scope glint (null unless the gun has a scope).
+func glint() -> ScopeGlint:
+	return _glint
 
 
 ## The barrel tip of the held gun (null if there is none).
@@ -39,3 +50,10 @@ func _rebuild() -> void:
 	if _built == "bat":
 		_model.rotation_degrees = bat_rotation_deg
 	add_child(_model)
+	_glint = null
+	if WeaponModel.has_scope(_model):
+		_glint = ScopeGlint.new()
+		var front: Node3D = _model.get_node_or_null(^"SightFront") as Node3D
+		_glint.position = (front.position if front != null else Vector3(0, 0.08, -0.3)) + Vector3(0, 0, -0.03)
+		_glint.setup(_weapon, _life, _aim)
+		_model.add_child(_glint)
