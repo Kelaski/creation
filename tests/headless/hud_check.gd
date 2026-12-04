@@ -23,6 +23,7 @@ func _ready() -> void:
 	_kill_feed()
 	_indicator()
 	await _crosshair()
+	await _ability_bar()
 	await _rebind_after_free()
 	await _tag_hud()
 	await _ffa_bar()
@@ -122,14 +123,47 @@ func _crosshair() -> void:
 	w.ads_t = 0.0
 	await get_tree().process_frame
 	_check(x.visible, "hip: crosshair shown")
-	# The crosshair follows the settings at once; with the dynamic gap off, spread no longer moves it.
+	# The crosshair follows the settings at once; a static style ignores spread.
 	GameSettings.set_value(&"crosshair_gap", 10.0)
-	GameSettings.set_value(&"crosshair_dynamic", false)
+	GameSettings.set_value(&"crosshair_style", Crosshair.Style.STATIC_CROSS)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(is_equal_approx(x.base_gap, 10.0) and is_equal_approx(x.gap, 10.0), "crosshair settings apply at once; a fixed gap ignores spread (%.1f)" % x.gap)
+	_check(is_equal_approx(x.base_gap, 10.0) and is_equal_approx(x.gap, 10.0), "crosshair settings apply at once; a static style ignores spread (%.1f)" % x.gap)
 	GameSettings.reset_crosshair()
 	await get_tree().process_frame
+
+
+## The ability bar names both abilities, sweeps the active cooldown with the seconds left,
+## goes amber while the ability runs and flashes when it comes back.
+func _ability_bar() -> void:
+	var bar: AbilityBar = _hud.ability_bar
+	var sl: AbilitySlots = _p.slots
+	var old_a: Ability = sl.active
+	var old_p: Ability = sl.passive
+	sl.active = load("res://abilities/active/warp.tres") as Ability
+	sl.passive = load("res://abilities/passive/killstreak.tres") as Ability
+	sl.active_cd = 0.0
+	sl.active_time = 0.0
+	sl.streak = 0
+	await get_tree().process_frame
+	_check(bar.visible and bar.slots == sl and bar.active_text() == "" and is_zero_approx(bar.active_fraction()), "ability bar: bound to the player, active ability ready")
+	_check(AbilityBar._id(sl.active) == "warp" and bar.key_text() != "—", "ability bar: knows the ability (%s) and its key (%s)" % [AbilityBar._id(sl.active), bar.key_text()])
+	sl.active_cd = sl.active.cd * 0.5
+	await get_tree().process_frame
+	_check(is_equal_approx(bar.active_fraction(), 0.5) and bar.active_text() == str(ceili(sl.active.cd * 0.5)), "ability bar: half the cooldown left sweeps half (%s s)" % bar.active_text())
+	sl.active_cd = 0.4
+	_check(bar.active_text() == "0.4", "ability bar: under a second shows tenths (%s)" % bar.active_text())
+	sl.active_cd = 0.0
+	await get_tree().process_frame
+	_check(bar._flash > 0.0, "ability bar: flashes when the ability comes back")
+	sl.active_time = 1.0
+	_check(bar.is_running(), "ability bar: a running ability shows as running")
+	sl.active_time = 0.0
+	sl.streak = 3
+	_check(bar.passive_text() == "x3", "ability bar: Killstreak shows its stacks (%s)" % bar.passive_text())
+	sl.streak = 0
+	sl.active = old_a
+	sl.passive = old_p
 
 
 func _rebind_after_free() -> void:
