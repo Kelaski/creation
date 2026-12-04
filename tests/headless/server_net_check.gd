@@ -33,6 +33,7 @@ const SERVER_QUIT_S: float = 5.0  ## server: how long after its owner left it ma
 ## launcher: how long after leaving its server may still be up (under Main.LOCAL_STOP_S: it must
 ## close itself, not be ended)
 const LOCAL_QUIT_S: float = 2.5
+const LocalServer := preload("res://net/local_server.gd")
 
 var _role: String = ""
 var _log: FileAccess
@@ -40,6 +41,8 @@ var _failed: int = 0
 var _done: bool = false
 var _main: Main
 var _play_s: float = PLAY_S
+var _server_log: String = ""  ## --server-log: where this game's own server writes (local mode)
+var _user_log_time: int = 0  ## the player's user://local_server.log, as it was when this started
 
 
 func _ready() -> void:
@@ -51,6 +54,9 @@ func _ready() -> void:
 			path = arg.substr(6)
 		elif arg.begins_with("--play-s="):
 			_play_s = arg.substr(9).to_float()
+		elif arg.begins_with("--server-log="):
+			_server_log = arg.substr(13)
+	_user_log_time = FileAccess.get_modified_time(LocalServer.LOG_PATH)
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	get_tree().create_timer(WATCHDOG_S).timeout.connect(func() -> void:
 		_check(false, "finished within %d s" % int(WATCHDOG_S))
@@ -217,7 +223,9 @@ func _run_owner() -> void:
 	_main.leave()
 	ok = await _until(func() -> bool: return not OS.is_process_running(pid), LOCAL_QUIT_S)
 	_check(ok, "its server closed itself within %.1f s of leaving" % LOCAL_QUIT_S)
-	var log_text: String = FileAccess.get_file_as_string("user://local_server.log")
+	var log_text: String = FileAccess.get_file_as_string(_server_log)
+	_check(FileAccess.get_modified_time(LocalServer.LOG_PATH) == _user_log_time,
+			"the player's own %s is left alone (the server wrote %s)" % [LocalServer.LOG_PATH, _server_log])
 	_check(log_text.length() > 0, "the server wrote its log (%d bytes)" % log_text.length())
 	_check(not log_text.contains("SCRIPT ERROR"), "no script errors in the server's log")
 
@@ -261,6 +269,7 @@ func _run_crash() -> void:
 		return menu != null and (menu.get_node(^"%Status") as Label).text.begins_with("The server stopped"), 30.0)
 	var menu := _main.current_screen() as MainMenu
 	_check(ok, "the menu says the server stopped (%s)" % ((menu.get_node(^"%Status") as Label).text if menu != null else "no menu"))
+	_check(ok and (menu.get_node(^"%Status") as Label).text.contains(_server_log), "...and points at this game's own server log (%s)" % _server_log)
 
 
 # ---- Intruder

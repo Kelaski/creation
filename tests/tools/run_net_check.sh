@@ -86,12 +86,14 @@ if [ "$MODE" = local ]; then
 	trap cleanup EXIT
 	trap 'cleanup; exit 130' INT TERM
 	rm -f "$OUT"/local-*.log "$OUT"/local-*.out
-	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$PORT --role=launcher --log="$OUT/local-launcher.log" > "$OUT/local-launcher.out" 2>&1 &
+	# Each game's server writes its own log here, never the player's user://local_server.log.
+	ABS_OUT=$(cd "$OUT" && (pwd -W 2>/dev/null || pwd))
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$PORT --role=launcher --server-log="$ABS_OUT/local-launcher-server.log" --log="$OUT/local-launcher.log" > "$OUT/local-launcher.out" 2>&1 &
 	PIDS="$PIDS $!"
 	sleep 3
 	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --join=127.0.0.1 --port=$((PORT + 1)) --role=friend --log="$OUT/local-friend.log" > "$OUT/local-friend.out" 2>&1 &
 	PIDS="$PIDS $!"
-	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$((PORT + 10)) --role=crash --log="$OUT/local-crash.log" > "$OUT/local-crash.out" 2>&1 &
+	timeout 120 "$GODOT" --headless --path . res://tests/headless/server_net_check.tscn -- --host --local-server --port=$((PORT + 10)) --role=crash --server-log="$ABS_OUT/local-crash-server.log" --log="$OUT/local-crash.log" > "$OUT/local-crash.out" 2>&1 &
 	PIDS="$PIDS $!"
 	wait $PIDS
 	fail=0

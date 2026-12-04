@@ -23,7 +23,8 @@ extends Node
 ## headless, no screens: hosts on --port (and --dual-port=<n> too, the stand-in for Steam), gives the
 ## host's controls to the joiner with the same --owner-token=<secret>, and quits when that joiner
 ## leaves. A joiner's --owner-token sends it. --host --local-server: this game starts such a server
-## itself (on --port and the port after it) and joins it as its owner; leaving closes it. In a
+## itself (on --port and the port after it) and joins it as its owner; leaving closes it (its output
+## goes to user://local_server.log, or to --server-log=<path>: the checks' own, never the player's). In a
 ## release build only --server --steam (what Host starts) is accepted: nobody joins over ENet. With none of these the main menu shows; Steam's `+connect_lobby <id>` (a launch from an
 ## invite or the friends list) joins that Steam lobby, as does "Join Game" while running.
 
@@ -62,6 +63,7 @@ var _loadout: LoadoutScreen
 var _server: bool = false  ## --server: no player, no screens
 var _local: LocalServer  ## the server this game started (--local-server), while connected to it
 var _local_port: int = 0
+var _server_log: String = LocalServer.LOG_PATH  ## --server-log: where our server writes its output
 var _local_tries: int = 0
 var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_S to close themselves
 var _loading: Control  ## the Loading cover, while a joiner's map loads under it
@@ -509,6 +511,7 @@ func _on_lobby_ready() -> void:
 ## Starts the server process and joins it shortly (it takes a moment to listen).
 func _start_local(port: int, dual_port: int) -> void:
 	var s := LocalServer.new()
+	s.log_path = _server_log
 	if s.start(port, dual_port) != OK:
 		leave("Couldn't start the server")
 		return
@@ -539,12 +542,12 @@ func _retry_local() -> bool:
 func _local_reason(reason: String) -> String:
 	if _local == null or _local.running():
 		return reason
-	var log_text: String = FileAccess.get_file_as_string(LocalServer.LOG_PATH)
+	var log_text: String = FileAccess.get_file_as_string(_local.log_path)
 	var at: int = log_text.find(SERVER_FAIL_MARK)
 	if at >= 0:
 		var why: String = log_text.substr(at + SERVER_FAIL_MARK.length()).get_slice("\n", 0).strip_edges()
 		return LOCAL_START_FAILED % why
-	return LOCAL_FAILED % ProjectSettings.globalize_path(LocalServer.LOG_PATH)
+	return LOCAL_FAILED % ProjectSettings.globalize_path(_local.log_path)
 
 
 func _start_from_args() -> void:
@@ -571,6 +574,8 @@ func _start_from_args() -> void:
 			address = arg.substr(7)
 		elif arg.begins_with("--port="):
 			port = arg.substr(7).to_int()
+		elif arg.begins_with("--server-log="):
+			_server_log = arg.substr(13)
 	if not OS.is_debug_build():  # a player's build: Steam only
 		address = ""
 		hosting = false

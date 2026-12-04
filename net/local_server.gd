@@ -7,9 +7,12 @@ extends RefCounted
 ## stop() only makes sure, by ending the process if it is still up after that.
 
 const TOKEN_BYTES: int = 16
-const LOG_PATH: String = "user://local_server.log"  ## the server's own output
+const LOG_PATH: String = "user://local_server.log"  ## the server's own output, by default
 
 var pid: int = -1
+## Where the server writes its output (Main's --server-log; the checks give each game its own, so
+## they never overwrite the player's).
+var log_path: String = LOG_PATH
 var token: String = ""
 
 
@@ -23,7 +26,7 @@ func start(port: int, dual_port: int) -> Error:
 	var args: PackedStringArray = []
 	if OS.has_feature("editor"):  # run from the editor binary: it must be told which project
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
-	args.append_array(["--headless", "--log-file", ProjectSettings.globalize_path(LOG_PATH), "--",
+	args.append_array(["--headless", "--log-file", ProjectSettings.globalize_path(log_path), "--",
 			"--server", "--port=%d" % port, "--owner-token=" + token,
 			"--dual-port=%d" % dual_port if dual_port > 0 else "--steam"])
 	pid = OS.create_process(OS.get_executable_path(), args)
