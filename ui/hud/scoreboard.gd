@@ -19,11 +19,7 @@ var _me: int = 0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.6)
-	bg.set_content_margin_all(12)
-	bg.set_corner_radius_all(6)
-	add_theme_stylebox_override("panel", bg)
+	theme_type_variation = &"HudPanel"
 	_list = VBoxContainer.new()
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_list)

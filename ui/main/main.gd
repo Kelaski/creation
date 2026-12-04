@@ -80,6 +80,7 @@ signal _covered_load_done
 
 func _ready() -> void:
 	running = true
+	GameTheme.install()
 	add_child(DebugStats.new())  # /root/Main/DebugStats in every game (the server's numbers come through it)
 	if DisplayServer.get_name() != "headless":  # headless runs (the checks) keep the defaults
 		GameSettings.load_and_apply()
@@ -451,11 +452,12 @@ func _lift_cover_when_playing(cover: Control) -> void:
 func _show_loading() -> Control:
 	var cover := ColorRect.new()
 	cover.name = &"Loading"
-	cover.color = Color(0.06, 0.06, 0.08)
+	cover.color = GameTheme.BROWN
 	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(MenuBackdrop.new())
 	var label := Label.new()
 	label.text = "Loading…"
-	label.add_theme_font_size_override(&"font_size", 36)
+	label.theme_type_variation = &"TitleLabel"
 	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	label.grow_vertical = Control.GROW_DIRECTION_BOTH

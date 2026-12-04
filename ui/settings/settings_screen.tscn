@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dfteoei4630ul"]
 
-[ext_resource type="Script" path="res://ui/settings/settings_screen.gd" id="1_ohq4c"]
+[ext_resource type="Script" uid="uid://ccij6a2asoht1" path="res://ui/settings/settings_screen.gd" id="1_ohq4c"]
 
 [node name="SettingsScreen" type="Control" unique_id=265424671]
 layout_mode = 3
@@ -15,7 +15,7 @@ script = ExtResource("1_ohq4c")
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.08, 0.08, 0.1, 0.92)
+color = Color(0.17, 0.11, 0.08, 0.85)
 
 [node name="Center" type="CenterContainer" parent="." unique_id=595590671]
 layout_mode = 0
@@ -28,6 +28,7 @@ layout_mode = 2
 
 [node name="Title" type="Label" parent="Center/Box" unique_id=335599422]
 layout_mode = 2
+theme_type_variation = &"HeaderLabel"
 text = "Settings"
 horizontal_alignment = 1
 
