@@ -23,6 +23,7 @@ func _ready() -> void:
 	_bubble_flashes_on_hit()
 	_as_local()
 	_left_hand_holds()
+	_left_side_every_weapon()
 	_finish()
 
 
@@ -119,6 +120,27 @@ func _magnet_after_use() -> void:
 		_av.update(DT)
 	_check(not _av.magnet_node().visible, "then it is put away")
 	_p.slots.active = was
+
+
+## Whatever you hold, the left hand's ability holds sit on the left of the screen (they are placed in
+## your view, not in each weapon's own frame: the bat is held tilted and twisted).
+func _left_side_every_weapon() -> void:
+	var vm: ViewModel = _p.view_model
+	var s: AbilitySlots = _p.slots
+	var was: String = _p.weapon.weapon_id
+	for id: String in ["ar", "shotgun", "sniper", "gl", "bat"]:
+		_p.weapon.weapon_id = id
+		vm._process(DT)  # rebuilds for the weapon
+		s.grapple_state = AbilitySlots.GrappleState.FLYING
+		for i: int in 20:  # the hand reaches over in REACH_TIME
+			_av.update(DT)
+			vm._process(DT)
+		var hand: Vector3 = _p.head.camera.global_transform.affine_inverse() * vm._hands.node(&"L").global_position
+		_check(hand.x < -0.08 and hand.z < 0.0, "%s: holding the rope, the left hand is on the left of the view (%.2f m across; at %s)" % [id, hand.x, hand])
+		s.grapple_state = AbilitySlots.GrappleState.NONE
+		_av.update(DT)
+	_p.weapon.weapon_id = was
+	vm._process(DT)
 
 
 func _bubble_flashes_on_hit() -> void:

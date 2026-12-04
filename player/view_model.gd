@@ -21,15 +21,15 @@ const VIEW_LAYER: int = 1 << 19
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
-## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in the
-## gun's frame instead of its grip, and the AbilityModel prop it carries ("" none). The rope starts
-## at the hand (AbilityVisuals); the magnet hangs from it.
+## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in your
+## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
+## prop it carries ("" none). The rope starts at the hand (AbilityVisuals); the magnet hangs from it.
 const LEFT_HOLDS: Dictionary = {
-	&"rope": [Vector3(-0.33, 0.02, -0.18), ""],
-	&"magnet": [Vector3(-0.3, 0.0, -0.2), "magnet"],
+	&"rope": [Vector3(-0.2, -0.08, -0.265), ""],
+	&"magnet": [Vector3(-0.18, -0.085, -0.27), "magnet"],
 }
-## The held magnet: its scale, and how it sits on the hand (the bend in the palm, poles tipped up
-## and forward so the U shows).
+## The held magnet: its scale, and how it sits in your view (the bend in the palm, poles tipped up
+## and forward so the U shows), kept so whatever the gun is doing.
 const MAGNET_SCALE: float = 0.55
 const MAGNET_ON_HAND: Vector3 = Vector3(0.0, 0.02, -0.02)
 const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
@@ -172,10 +172,11 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
-## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift; 0 at 100 and above).
+## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift, or the gun's own
+## WeaponModel.CHEST_LOW_FOV_LIFT, at the lowest; 0 at 100 and above).
 func chest_lift() -> float:
 	var t: float = clampf((100.0 - _view_fov) / (100.0 - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
-	return chest_low_fov_lift * t
+	return WeaponModel.chest_low_fov_lift(_built, chest_low_fov_lift) * t
 
 
 ## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
@@ -212,8 +213,7 @@ func _process(delta: float) -> void:
 	var holds: Dictionary = off[2] as Dictionary
 	if _left_hold != &"":
 		holds = holds.duplicate()
-		holds[&"L"] = ["", (LEFT_HOLDS[_left_hold] as Array)[0]]
-	_hands.update(holds, delta)
+		holds[&"L"] = [ViewHands.VIEW, (LEFT_HOLDS[_left_hold] as Array)[0]]
 	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
 	pos += (chest_position + WeaponModel.chest_offset(_built) + Vector3.UP * chest_lift()) * c
@@ -223,6 +223,10 @@ func _process(delta: float) -> void:
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
+	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
+	_hands.update(holds, delta)
+	if _left_item != null:  # the magnet keeps its turn in your view, whatever the gun is doing
+		_left_item.global_basis = get_parent_node_3d().global_basis * Basis.from_euler(MAGNET_TURN_DEG * (PI / 180.0)).scaled(Vector3.ONE * MAGNET_SCALE)
 	if _model != null:
 		_model.visible = not _scoped
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))

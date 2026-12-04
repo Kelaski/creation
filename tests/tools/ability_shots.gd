@@ -90,6 +90,22 @@ func _ready() -> void:
 		p.ability_visuals.update(DT)
 		p.view_model._process(DT)
 	await _shot("fp_magnet")
+	# The same holds with the bat (held tilted: the holds are in your view, not on the weapon).
+	p.weapon.weapon_id = "bat"
+	p.view_model._process(0.0)
+	p.events.ability_used.emit(PlayerEvents.ACTIVE_SLOT, s.active)
+	for i: int in 12:
+		p.ability_visuals.update(DT)
+		p.view_model._process(DT)
+	await _shot("fp_bat_magnet")
+	for i: int in 60:
+		p.ability_visuals.update(DT)
+	s.grapple_state = AbilitySlots.GrappleState.ATTACHED
+	for i: int in 20:
+		p.view_model._process(DT)
+		p.ability_visuals.update(DT)
+	await _shot("fp_bat_grapple")
+	s.grapple_state = AbilitySlots.GrappleState.NONE
 	s.active = was
 	_finish()
 
