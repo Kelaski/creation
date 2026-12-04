@@ -590,7 +590,52 @@ func _warmup_probe() -> void:
 		var w0: int = Time.get_ticks_msec()
 		await MapWarmup.run(_match, _match.combat().spawn_points, true)
 		print("Probe: warm-up %d drawn in %d ms" % [i + 1, Time.get_ticks_msec() - w0])
+	await _probe_bench(_match.combat().spawn_points)
 	get_tree().quit()
+
+
+## Frame times with vsync and the FPS cap off: BENCH_FRAMES frames turning slowly at each of three
+## spawn points. Prints the average and 1% worst frame, and the renderer's own CPU / GPU times.
+func _probe_bench(spots: Array[Vector3]) -> void:
+	const BENCH_FRAMES: int = 200
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var vp: RID = get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var cam := Camera3D.new()
+	cam.fov = 100.0
+	_match.add_child(cam)
+	cam.make_current()
+	var frames: PackedFloat32Array = []
+	var gpu: float = 0.0
+	var cpu: float = 0.0
+	for s: int in mini(3, spots.size()):
+		var at: Vector3 = spots[floori(float(s * spots.size()) / mini(3, spots.size()))] + Vector3.UP * 1.4
+		for f: int in 30:  # settle at the new spot
+			cam.global_transform = Transform3D(Basis(Vector3.UP, 0.0), at)
+			await get_tree().process_frame
+		var t: int = Time.get_ticks_usec()
+		for f: int in BENCH_FRAMES:
+			cam.global_transform = Transform3D(Basis(Vector3.UP, TAU * f / BENCH_FRAMES), at)
+			await get_tree().process_frame
+			var now: int = Time.get_ticks_usec()
+			frames.append((now - t) / 1000.0)
+			t = now
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+	cam.free()
+	var n: int = frames.size()
+	var total: float = 0.0
+	for x: float in frames:
+		total += x
+	frames.sort()
+	var worst: float = 0.0
+	for i: int in range(n - maxi(1, n / 100), n):
+		worst += frames[i]
+	worst /= maxi(1, n / 100)
+	print("Probe bench (%s, %dx%d): %.2f ms a frame (%.0f fps), 1%% worst %.2f ms, render CPU %.2f ms, GPU %.2f ms" % [
+			RenderingServer.get_current_rendering_driver_name(), DisplayServer.window_get_size().x,
+			DisplayServer.window_get_size().y, total / n, 1000.0 * n / total, worst, cpu / n, gpu / n])
 
 
 func _start_from_args() -> void:
