@@ -87,6 +87,7 @@ static var render_scale: float = 1.0
 static var ui_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var show_sprays: bool = true  ## other players' sprays (your own always shows)
+static var show_speedometer: bool = true  ## the speed readout above the health panel
 static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
@@ -127,6 +128,7 @@ static func value(setting: StringName) -> Variant:
 		&"ui_scale": return ui_scale
 		&"shadows": return shadows
 		&"show_sprays": return show_sprays
+		&"show_speedometer": return show_speedometer
 		&"volume_master": return volume_master
 		&"volume_sfx": return volume_sfx
 		&"volume_music": return volume_music
@@ -164,6 +166,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"ui_scale": ui_scale = clampf(float(v), UI_SCALE_MIN, UI_SCALE_MAX)
 		&"shadows": shadows = int(v)
 		&"show_sprays": show_sprays = bool(v)
+		&"show_speedometer": show_speedometer = bool(v)
 		&"volume_master": volume_master = float(v)
 		&"volume_sfx": volume_sfx = float(v)
 		&"volume_music": volume_music = float(v)
@@ -199,6 +202,7 @@ static func reset() -> void:
 	ui_scale = 1.0
 	shadows = 1
 	show_sprays = true
+	show_speedometer = true
 	volume_master = 1.0
 	volume_sfx = 1.0
 	volume_music = 1.0
@@ -279,6 +283,7 @@ static func load_file() -> void:
 	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
+	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
 	volume_master = float(cfg.get_value("audio", "master", volume_master))
 	volume_sfx = float(cfg.get_value("audio", "sfx", volume_sfx))
 	volume_music = float(cfg.get_value("audio", "music", volume_music))
@@ -327,6 +332,7 @@ static func save() -> void:
 	cfg.set_value("video", "ui_scale", ui_scale)
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "show_sprays", show_sprays)
+	cfg.set_value("video", "show_speedometer", show_speedometer)
 	cfg.set_value("audio", "master", volume_master)
 	cfg.set_value("audio", "sfx", volume_sfx)
 	cfg.set_value("audio", "music", volume_music)

@@ -29,16 +29,13 @@ mouse_filter = 2
 script = ExtResource("2_7fmvv")
 
 [node name="Readout" type="VBoxContainer" parent="." unique_id=1921723617]
-anchors_preset = 7
-anchor_left = 0.5
+anchors_preset = 2
 anchor_top = 1.0
-anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -100.0
-offset_top = -152.0
-offset_right = 100.0
-offset_bottom = -110.0
-grow_horizontal = 2
+offset_left = 26.0
+offset_top = -130.0
+offset_right = 196.0
+offset_bottom = -88.0
 grow_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 0
@@ -50,7 +47,6 @@ theme_type_variation = &"HudLabel"
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 22
 text = "0.0 m/s"
-horizontal_alignment = 1
 
 [node name="Peak" type="Label" parent="Readout" unique_id=1662803784]
 unique_name_in_owner = true
@@ -58,7 +54,6 @@ layout_mode = 2
 theme_type_variation = &"HudLabel"
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 13
-horizontal_alignment = 1
 
 [node name="Crosshair" type="Control" parent="." unique_id=980354025]
 unique_name_in_owner = true
