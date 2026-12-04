@@ -21,6 +21,18 @@ const VIEW_LAYER: int = 1 << 19
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
+## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in the
+## gun's frame instead of its grip, and the AbilityModel prop it carries ("" none). The rope starts
+## at the hand (AbilityVisuals); the magnet hangs from it.
+const LEFT_HOLDS: Dictionary = {
+	&"rope": [Vector3(-0.33, 0.02, -0.18), ""],
+	&"magnet": [Vector3(-0.3, 0.0, -0.2), "magnet"],
+}
+## The held magnet: its scale, and how it sits on the hand (the bend in the palm, poles tipped up
+## and forward so the U shows).
+const MAGNET_SCALE: float = 0.55
+const MAGNET_ON_HAND: Vector3 = Vector3(0.0, 0.02, -0.02)
+const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 
 ## The hip hold, grip position (WeaponModel.HIP adds each gun's own offset).
 @export var hip_position: Vector3 = Vector3(0.146, -0.11, -0.11)
@@ -96,7 +108,9 @@ var _weapon: PlayerWeapon
 var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
-var _hands: ViewHands = ViewHands.new()  ## your two ball hands on the gun
+var _hands: ViewHands = ViewHands.new()
+var _left_hold: StringName = &""  ## see set_left_hold
+var _left_item: Node3D  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
 var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
@@ -195,7 +209,11 @@ func _process(delta: float) -> void:
 		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
 		pos += swing_offset * s
 	var off: Array = _animate(delta)
-	_hands.update(off[2] as Dictionary, delta)
+	var holds: Dictionary = off[2] as Dictionary
+	if _left_hold != &"":
+		holds = holds.duplicate()
+		holds[&"L"] = ["", (LEFT_HOLDS[_left_hold] as Array)[0]]
+	_hands.update(holds, delta)
 	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
 	pos += (chest_position + WeaponModel.chest_offset(_built) + Vector3.UP * chest_lift()) * c
@@ -323,12 +341,59 @@ func _rebuild() -> void:
 	add_child(_model)
 	_set_layer(_model)
 	_hands.attach(_model, k, view_material(ViewHands.base_material()))
+	_left_item = null  # it went with the old model
+	_place_left_item()
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
 	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
 	_sight = rear.position * k if rear != null else Vector3.ZERO
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)
+
+
+## What the left hand holds instead of the gun (a LEFT_HOLDS key, or "" for the gun's own grip).
+## AbilityVisuals sets it from the ability state; the hand reaches over in ViewHands.REACH_TIME.
+func set_left_hold(id: StringName) -> void:
+	if id == _left_hold:
+		return
+	_left_hold = id if LEFT_HOLDS.has(id) else &""
+	_place_left_item()
+
+
+func left_hold() -> StringName:
+	return _left_hold
+
+
+## The prop in the left hand now (null for none).
+func left_item() -> Node3D:
+	return _left_item
+
+
+## Where your left hand shows on screen, as a world point (see apparent): the rope starts here.
+func left_hand_point() -> Vector3:
+	var h: Node3D = _hands.node(&"L")
+	if h == null or not h.is_inside_tree():
+		return global_position
+	return apparent(h.global_position)
+
+
+## Puts the current hold's prop in the left hand (and drops any other).
+func _place_left_item() -> void:
+	if _left_item != null and is_instance_valid(_left_item):
+		_left_item.queue_free()
+	_left_item = null
+	var hand: Node3D = _hands.node(&"L")
+	if _left_hold == &"" or hand == null:
+		return
+	var prop: String = (LEFT_HOLDS[_left_hold] as Array)[1]
+	if prop == "":
+		return
+	_left_item = AbilityModel.build(prop)
+	_left_item.scale = Vector3.ONE * MAGNET_SCALE
+	_left_item.position = MAGNET_ON_HAND
+	_left_item.rotation_degrees = MAGNET_TURN_DEG
+	hand.add_child(_left_item)
+	_set_layer(_left_item)
 
 
 ## Your gun on VIEW_LAYER only, every surface drawn with the view-model shader in its own colours.

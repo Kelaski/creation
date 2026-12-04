@@ -69,6 +69,11 @@ func update(bindings: Dictionary, delta: float) -> void:
 		(_nodes[h] as Node3D).position = _at(_was[h] as Array).lerp(_at(_now[h] as Array), w)
 
 
+## Hand `h`'s ball (null before attach): what a held item hangs from.
+func node(h: StringName) -> Node3D:
+	return _nodes.get(h) as Node3D
+
+
 ## Where hand `h` is now, in the gun's frame (checks).
 func position_of(h: StringName) -> Vector3:
 	return (_nodes[h] as Node3D).position if _nodes.has(h) else Vector3.ZERO

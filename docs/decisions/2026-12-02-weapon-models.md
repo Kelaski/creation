@@ -27,4 +27,4 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 
 ## Open / deferred
 - First-person hands and arms: the player character pass.
-- Ability models (UAV, grapple, bubble...): not part of this pass.
+- ~~Ability models (UAV, grapple, bubble...): not part of this pass.~~ Done 2026-12-04: `2026-12-04-ability-models.md`.

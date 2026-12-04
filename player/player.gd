@@ -36,6 +36,7 @@ var frozen_until_tick: int = -1
 @onready var view_model: ViewModel = $Head/ViewModel
 @onready var world_model: WorldModel = $Visuals/WorldModel
 @onready var events: PlayerEvents = $PlayerEvents
+@onready var ability_visuals: AbilityVisuals = $AbilityVisuals
 @onready var rollback: RollbackSynchronizer = $RollbackSynchronizer
 @onready var tick_interpolator: TickInterpolator = $TickInterpolator
 
@@ -144,6 +145,8 @@ func _ready() -> void:
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
 	events.bubble_changed.connect(visuals.set_bubble)
+	health.struck.connect(visuals.on_struck)
+	ability_visuals.bind(self)
 	add_child(remote_view)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
