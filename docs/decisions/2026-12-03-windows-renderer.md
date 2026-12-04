@@ -8,3 +8,4 @@
 ## Notes
 - Shader baking (export presets `shader_baker/enabled`) did not shorten the stall: shaders were already cached; the time is pipeline creation in the driver.
 - Vulkan would keep Godot's own pipeline cache in `user://vulkan/` across folders and builds (tested across folders only).
+- OpenGL (Compatibility renderer) was measured too and rejected: 3.46 ms a frame (1% worst 7.30 ms) vs Direct3D 12's 1.78 ms, and a 15.9 s first map draw on a fresh launch (0.39 s after).
