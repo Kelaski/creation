@@ -61,6 +61,14 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.render_scale = 0.75
 	GameSettings.ui_scale = 0.85
 	GameSettings.show_speedometer = false
+	GameSettings.minimap_show = false
+	GameSettings.minimap_size = 1.4
+	GameSettings.minimap_zoom = 0.6
+	GameSettings.minimap_rotate = false
+	GameSettings.minimap_centered = false
+	GameSettings.minimap_icon_scale = 1.5
+	GameSettings.minimap_shape = 1
+	GameSettings.minimap_opacity = 0.5
 	GameSettings.shadows = 2
 	GameSettings.weapon_fov = 75.0
 	GameSettings.volume_master = 0.8
@@ -85,6 +93,13 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
 	_check(not GameSettings.show_speedometer, "the speedometer toggle survives a save and a load")
+	_check(not GameSettings.minimap_show and is_equal_approx(GameSettings.minimap_size, 1.4) and is_equal_approx(GameSettings.minimap_zoom, 0.6)
+			and not GameSettings.minimap_rotate and not GameSettings.minimap_centered and is_equal_approx(GameSettings.minimap_icon_scale, 1.5)
+			and GameSettings.minimap_shape == 1 and is_equal_approx(GameSettings.minimap_opacity, 0.5), "every minimap setting survives a save and a load")
+	GameSettings.reset()
+	_check(GameSettings.minimap_show and is_equal_approx(GameSettings.minimap_size, 1.0) and GameSettings.minimap_rotate and GameSettings.minimap_centered
+			and GameSettings.minimap_shape == 0, "reset puts the minimap back to its defaults")
+	GameSettings.load_file()
 	# The UI grows slower than the window, so a big monitor doesn't get a giant menu.
 	var base: float = GameSettings.ui_scale_for(Vector2(1152, 648), 1.0)
 	var hd: float = GameSettings.ui_scale_for(Vector2(1920, 1080), 1.0)
@@ -265,6 +280,10 @@ func test_settings_screen() -> void:
 		names.append(tabs.get_tab_title(i))
 	_check(names == ["Controls", "Video", "Interface", "Crosshair", "Audio", "Key bindings"], "six tabs (%s)" % [names])
 	_check(s.control(&"show_speedometer") is CheckBox, "Interface has the speedometer toggle")
+	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
+			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:
+		_check(s.control(k) != null, "Interface has the minimap's %s" % k)
+	_check(s.minimap_preview != null, "Interface shows a minimap preview")
 	var sens := s.control(&"sensitivity") as Range
 	sens.value = 0.3
 	_check(is_equal_approx(GameSettings.sensitivity, 0.3), "moving the sensitivity slider changes the setting at once")

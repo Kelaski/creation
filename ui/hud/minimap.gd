@@ -6,10 +6,14 @@ extends Control
 ## and enemies only while your team's UAV shows them (where the pulse saw them, UavScan). Whatever
 ## is past the edge sits on the rim. The map under it is one top-down picture of the arena taken
 ## when the HUD is bound (capture), so it costs nothing per frame. Drawn in code; reads only.
+## The Interface tab's options (GameSettings.minimap_*, after Counter-Strike 2's radar) set its
+## size, zoom, turning or north up, centred on you or the whole arena, marker size, shape, opacity,
+## or hide it. With `preview` it draws made-up markers for the settings screen.
 
-const SIZE: float = 180.0  ## px across
+const BASE_SIZE: float = 180.0  ## px across at size 100%
 const MARGIN: float = 16.0  ## px from the screen's corner
-const RANGE: float = 30.0  ## m from the middle to the rim
+const BASE_RANGE: float = 30.0  ## m from the middle to the rim at zoom 1x
+const MARKER_RADIUS: float = 4.0  ## px at marker size 100%
 const CAPTURE_PX: int = 1024  ## the map picture's size
 const CAPTURE_HEIGHT: float = 150.0  ## m above the map the picture is taken from
 const RIM_SEGMENTS: int = 64
@@ -17,17 +21,68 @@ const TAG_COLOR: Color = Color(1.0, 0.82, 0.25)
 const ENEMY_COLOR: Color = Color(1.0, 0.3, 0.3)
 
 var tag_match: TagMatch
+var preview: bool = false  ## the settings screen's: no player, made-up markers
 var _player: Player
 var _combat: Combat
 var _map: Texture2D  ## the top-down picture of the arena (null: a plain disc)
 var _map_half: float = 60.0  ## m from the picture's middle (the world origin) to its edge
 
 
+var _t: float = 0.0  ## preview: seconds, to turn the made-up view
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	position = Vector2(MARGIN, MARGIN)
-	size = Vector2(SIZE, SIZE)
-	custom_minimum_size = size
+	if not preview:
+		position = Vector2(MARGIN, MARGIN)
+	_fit()
+
+
+## How far down the screen the minimap reaches (px), for what sits under it (DebugStats).
+static func screen_bottom() -> float:
+	return MARGIN + (BASE_SIZE * GameSettings.minimap_size if GameSettings.minimap_show else 0.0)
+
+
+func _fit() -> void:
+	var px: float = BASE_SIZE * GameSettings.minimap_size
+	custom_minimum_size = Vector2(px, px)  # first: a smaller size is held up by the old minimum
+	size = custom_minimum_size
+
+
+## Metres from the middle to the rim: BASE_RANGE / zoom centred on you, else the whole arena.
+func view_range() -> float:
+	if not GameSettings.minimap_centered:
+		return _map_half
+	return BASE_RANGE / GameSettings.minimap_zoom
+
+
+## The world point at the middle: you, or the arena's middle.
+func view_center() -> Vector3:
+	if not GameSettings.minimap_centered or preview or not _bound():
+		return Vector3.ZERO
+	return _player.global_position
+
+
+## The way that is up on the minimap: the way you face (rotating), or north (-z).
+func view_forward() -> Vector3:
+	if not GameSettings.minimap_rotate:
+		return Vector3.FORWARD
+	if preview:
+		return Vector3(sin(_t * 0.4), 0.0, -cos(_t * 0.4))
+	return _forward() if _bound() else Vector3.FORWARD
+
+
+func marker_radius() -> float:
+	return MARKER_RADIUS * GameSettings.minimap_icon_scale
+
+
+## `at` (px from the middle) pulled in onto the rim if it is past it, for the shape in use.
+func to_edge(at: Vector2) -> Vector2:
+	var lim: float = size.x * 0.5 - marker_radius() - 2.0
+	if GameSettings.minimap_shape == 1:
+		var m: float = maxf(absf(at.x), absf(at.y))
+		return at * (lim / m) if m > lim else at
+	return at.normalized() * lim if at.length() > lim else at
 
 
 func bind(p: Player, c: Combat, tm: TagMatch, arena: Node3D) -> void:
@@ -90,6 +145,11 @@ static func to_map(me: Vector3, fwd: Vector3, p: Vector3, scale: float) -> Vecto
 ## What is on the minimap now: {kind ("mate", "enemy", "tag"), pos (world), color}.
 func markers() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if preview:
+		out.append({"kind": "mate", "pos": Vector3(6, 0, -12), "color": Color(0.3, 0.75, 1.0)})
+		out.append({"kind": "enemy", "pos": Vector3(-14, 0, -4), "color": ENEMY_COLOR})
+		out.append({"kind": "tag", "pos": Vector3(9, 0, 10), "color": TAG_COLOR})
+		return out
 	if not _bound():
 		return out
 	for n: Node in get_tree().get_nodes_in_group(Player.GROUP):
@@ -126,8 +186,10 @@ func _tag_pos() -> Variant:
 	return s.tag_pos
 
 
-func _process(_delta: float) -> void:
-	visible = _bound()
+func _process(delta: float) -> void:
+	_t += delta
+	visible = GameSettings.minimap_show and (preview or _bound())
+	_fit()
 	if visible:
 		queue_redraw()
 
@@ -137,52 +199,76 @@ func _forward() -> Vector3:
 	return -cam.global_basis.z if cam != null else -_player.global_basis.z
 
 
+## Your own facing, for the arrow.
+func _facing() -> Vector3:
+	if preview:
+		return Vector3(sin(_t * 0.4), 0.0, -cos(_t * 0.4))
+	return _forward()
+
+
 func _draw() -> void:
-	if not _bound():
+	if not preview and not _bound():
 		return
-	var c := Vector2(SIZE, SIZE) * 0.5
-	var rad: float = SIZE * 0.5
-	var scale: float = rad / RANGE
-	var me: Vector3 = _player.global_position
-	var fwd: Vector3 = _forward()
-	# The disc, with the map picture turned under it.
+	var c := size * 0.5
+	var rad: float = size.x * 0.5
+	var scale: float = rad / view_range()
+	var mid: Vector3 = view_center()
+	var fwd: Vector3 = view_forward()
+	var me: Vector3 = Vector3.ZERO if preview else _player.global_position
+	var alpha: float = GameSettings.minimap_opacity
+	var square: bool = GameSettings.minimap_shape == 1
+	# The outline (disc or square), with the map picture turned under it.
 	var pts := PackedVector2Array()
-	var uvs := PackedVector2Array()
+	if square:
+		for sp: Vector2 in [Vector2(-rad, -rad), Vector2(rad, -rad), Vector2(rad, rad), Vector2(-rad, rad)]:
+			pts.append(c + sp)
+	else:
+		for i: int in RIM_SEGMENTS:
+			var a: float = TAU * float(i) / float(RIM_SEGMENTS)
+			pts.append(c + Vector2(cos(a), sin(a)) * rad)
 	var f := Vector2(fwd.x, fwd.z).normalized() if Vector2(fwd.x, fwd.z).length() > 0.0001 else Vector2(0, -1)
 	var right := Vector2(-f.y, f.x)
-	for i: int in RIM_SEGMENTS:
-		var a: float = TAU * float(i) / float(RIM_SEGMENTS)
-		var sp := Vector2(cos(a), sin(a)) * rad
-		pts.append(c + sp)
-		var w: Vector2 = Vector2(me.x, me.z) + (right * sp.x - f * sp.y) / scale
+	var uvs := PackedVector2Array()
+	for pt: Vector2 in pts:
+		var sp: Vector2 = pt - c
+		var w: Vector2 = Vector2(mid.x, mid.z) + (right * sp.x - f * sp.y) / scale
 		uvs.append((w + Vector2(_map_half, _map_half)) / (_map_half * 2.0))
-	draw_colored_polygon(pts, Color(0.06, 0.07, 0.09, 0.85))
+	draw_colored_polygon(pts, Color(0.06, 0.07, 0.09, 0.85 * alpha))
 	if _map != null:
-		draw_polygon(pts, PackedColorArray([Color(0.75, 0.75, 0.8, 0.9)]), uvs, _map)
-	# Markers: teammates and the tag clamped to the rim, enemies too.
+		draw_polygon(pts, PackedColorArray([Color(0.75, 0.75, 0.8, alpha)]), uvs, _map)
+	elif preview:
+		for r: float in [10.0, 20.0, 30.0, 40.0, 50.0]:
+			if r * scale < rad:
+				draw_arc(c + to_map(mid, fwd, Vector3.ZERO, scale), r * scale, 0.0, TAU, RIM_SEGMENTS, Color(1, 1, 1, 0.12 * alpha), 1.0, true)
+	# Markers: anything past the rim sits on it.
+	var mr: float = marker_radius()
 	for k: Dictionary in markers():
-		var at: Vector2 = to_map(me, fwd, k.pos as Vector3, scale)
-		var edge: bool = at.length() > rad - 6.0
-		if edge:
-			at = at.normalized() * (rad - 6.0)
+		var at: Vector2 = to_edge(to_map(mid, fwd, k.pos as Vector3, scale))
 		var col: Color = k.color as Color
 		match k.kind as String:
 			"tag":
-				var s: float = 7.0
+				var s: float = mr * 1.75
 				var dia := PackedVector2Array([c + at + Vector2(0, -s), c + at + Vector2(s, 0), c + at + Vector2(0, s), c + at + Vector2(-s, 0)])
 				draw_colored_polygon(dia, col)
 				dia.append(dia[0])
 				draw_polyline(dia, Color(0, 0, 0, 0.8), 1.5)
-			"enemy":
-				draw_circle(c + at, 5.0, Color(0, 0, 0, 0.8))
-				draw_circle(c + at, 4.0, col)
 			_:
-				draw_circle(c + at, 5.0, Color(0, 0, 0, 0.8))
-				draw_circle(c + at, 4.0 if not edge else 3.0, col)
-	# You: an arrow pointing up.
-	var arrow := PackedVector2Array([c + Vector2(0, -8), c + Vector2(6, 6), c + Vector2(0, 3), c + Vector2(-6, 6)])
+				draw_circle(c + at, mr + 1.0, Color(0, 0, 0, 0.8))
+				draw_circle(c + at, mr, col)
+	# You: an arrow the way you face.
+	var you: Vector2 = c + to_edge(to_map(mid, fwd, me, scale))
+	var face: Vector2 = to_map(Vector3.ZERO, fwd, _facing(), 1.0)
+	var turn: float = Vector2(0, -1).angle_to(face) if face.length() > 0.0001 else 0.0
+	var k_px: float = mr / MARKER_RADIUS
+	var arrow := PackedVector2Array()
+	for v: Vector2 in [Vector2(0, -8), Vector2(6, 6), Vector2(0, 3), Vector2(-6, 6)]:
+		arrow.append(you + (v * k_px).rotated(turn))
 	draw_colored_polygon(arrow, GameTheme.ACCENT)
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color(0, 0, 0, 0.8), 1.5)
 	# The rim.
-	draw_arc(c, rad, 0.0, TAU, RIM_SEGMENTS, GameTheme.LINE, 2.0, true)
+	var line := Color(GameTheme.LINE, GameTheme.LINE.a * maxf(alpha, 0.5))
+	if square:
+		draw_rect(Rect2(Vector2.ZERO, size), line, false, 2.0)
+	else:
+		draw_arc(c, rad, 0.0, TAU, RIM_SEGMENTS, line, 2.0, true)

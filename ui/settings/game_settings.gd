@@ -46,6 +46,18 @@ const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out fo
 const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
 const UI_SCALE_MIN: float = 0.75
 const UI_SCALE_MAX: float = 1.25
+## The minimap's options (Interface tab), after Counter-Strike 2's radar: its size on screen
+## (cl_hud_radar_scale), map zoom (cl_radar_scale), turning with you or north up (cl_radar_rotate),
+## centred on you or the whole arena (cl_radar_always_centered), player marker size
+## (cl_radar_icon_scale_min), plus its shape and opacity.
+const MINIMAP_SIZE_MIN: float = 0.6
+const MINIMAP_SIZE_MAX: float = 1.6
+const MINIMAP_ZOOM_MIN: float = 0.5
+const MINIMAP_ZOOM_MAX: float = 2.0
+const MINIMAP_ICON_MIN: float = 0.5
+const MINIMAP_ICON_MAX: float = 2.0
+const MINIMAP_OPACITY_MIN: float = 0.2
+const MINIMAP_SHAPES: PackedStringArray = ["Round", "Square"]
 const CROSSHAIR_LENGTH_MAX: float = 40.0
 const CROSSHAIR_THICKNESS_MIN: float = 0.5
 const CROSSHAIR_THICKNESS_MAX: float = 12.0
@@ -88,6 +100,14 @@ static var ui_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var show_sprays: bool = true  ## other players' sprays (your own always shows)
 static var show_speedometer: bool = true  ## the speed readout above the health panel
+static var minimap_show: bool = true
+static var minimap_size: float = 1.0  ## times Minimap.BASE_SIZE
+static var minimap_zoom: float = 1.0  ## 2 shows half as far
+static var minimap_rotate: bool = true  ## turns with you (false: north up)
+static var minimap_centered: bool = true  ## on you (false: the whole arena)
+static var minimap_icon_scale: float = 1.0
+static var minimap_shape: int = 0  ## MINIMAP_SHAPES
+static var minimap_opacity: float = 0.9
 static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
@@ -129,6 +149,14 @@ static func value(setting: StringName) -> Variant:
 		&"shadows": return shadows
 		&"show_sprays": return show_sprays
 		&"show_speedometer": return show_speedometer
+		&"minimap_show": return minimap_show
+		&"minimap_size": return minimap_size
+		&"minimap_zoom": return minimap_zoom
+		&"minimap_rotate": return minimap_rotate
+		&"minimap_centered": return minimap_centered
+		&"minimap_icon_scale": return minimap_icon_scale
+		&"minimap_shape": return minimap_shape
+		&"minimap_opacity": return minimap_opacity
 		&"volume_master": return volume_master
 		&"volume_sfx": return volume_sfx
 		&"volume_music": return volume_music
@@ -167,6 +195,14 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"shadows": shadows = int(v)
 		&"show_sprays": show_sprays = bool(v)
 		&"show_speedometer": show_speedometer = bool(v)
+		&"minimap_show": minimap_show = bool(v)
+		&"minimap_size": minimap_size = clampf(float(v), MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
+		&"minimap_zoom": minimap_zoom = clampf(float(v), MINIMAP_ZOOM_MIN, MINIMAP_ZOOM_MAX)
+		&"minimap_rotate": minimap_rotate = bool(v)
+		&"minimap_centered": minimap_centered = bool(v)
+		&"minimap_icon_scale": minimap_icon_scale = clampf(float(v), MINIMAP_ICON_MIN, MINIMAP_ICON_MAX)
+		&"minimap_shape": minimap_shape = clampi(int(v), 0, MINIMAP_SHAPES.size() - 1)
+		&"minimap_opacity": minimap_opacity = clampf(float(v), MINIMAP_OPACITY_MIN, 1.0)
 		&"volume_master": volume_master = float(v)
 		&"volume_sfx": volume_sfx = float(v)
 		&"volume_music": volume_music = float(v)
@@ -203,11 +239,24 @@ static func reset() -> void:
 	shadows = 1
 	show_sprays = true
 	show_speedometer = true
+	reset_minimap()
 	volume_master = 1.0
 	volume_sfx = 1.0
 	volume_music = 1.0
 	reset_crosshair()
 	reset_bindings()
+
+
+static func reset_minimap() -> void:
+	revision += 1
+	minimap_show = true
+	minimap_size = 1.0
+	minimap_zoom = 1.0
+	minimap_rotate = true
+	minimap_centered = true
+	minimap_icon_scale = 1.0
+	minimap_shape = 0
+	minimap_opacity = 0.9
 
 
 static func reset_crosshair() -> void:
@@ -284,6 +333,14 @@ static func load_file() -> void:
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
 	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
+	minimap_show = bool(cfg.get_value("minimap", "show", minimap_show))
+	minimap_size = float(cfg.get_value("minimap", "size", minimap_size))
+	minimap_zoom = float(cfg.get_value("minimap", "zoom", minimap_zoom))
+	minimap_rotate = bool(cfg.get_value("minimap", "rotate", minimap_rotate))
+	minimap_centered = bool(cfg.get_value("minimap", "centered", minimap_centered))
+	minimap_icon_scale = float(cfg.get_value("minimap", "icon_scale", minimap_icon_scale))
+	minimap_shape = int(cfg.get_value("minimap", "shape", minimap_shape))
+	minimap_opacity = float(cfg.get_value("minimap", "opacity", minimap_opacity))
 	volume_master = float(cfg.get_value("audio", "master", volume_master))
 	volume_sfx = float(cfg.get_value("audio", "sfx", volume_sfx))
 	volume_music = float(cfg.get_value("audio", "music", volume_music))
@@ -333,6 +390,14 @@ static func save() -> void:
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "show_sprays", show_sprays)
 	cfg.set_value("video", "show_speedometer", show_speedometer)
+	cfg.set_value("minimap", "show", minimap_show)
+	cfg.set_value("minimap", "size", minimap_size)
+	cfg.set_value("minimap", "zoom", minimap_zoom)
+	cfg.set_value("minimap", "rotate", minimap_rotate)
+	cfg.set_value("minimap", "centered", minimap_centered)
+	cfg.set_value("minimap", "icon_scale", minimap_icon_scale)
+	cfg.set_value("minimap", "shape", minimap_shape)
+	cfg.set_value("minimap", "opacity", minimap_opacity)
 	cfg.set_value("audio", "master", volume_master)
 	cfg.set_value("audio", "sfx", volume_sfx)
 	cfg.set_value("audio", "music", volume_music)
@@ -362,6 +427,11 @@ static func clamp_values() -> void:
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
+	minimap_size = clampf(minimap_size, MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
+	minimap_zoom = clampf(minimap_zoom, MINIMAP_ZOOM_MIN, MINIMAP_ZOOM_MAX)
+	minimap_icon_scale = clampf(minimap_icon_scale, MINIMAP_ICON_MIN, MINIMAP_ICON_MAX)
+	minimap_shape = clampi(minimap_shape, 0, MINIMAP_SHAPES.size() - 1)
+	minimap_opacity = clampf(minimap_opacity, MINIMAP_OPACITY_MIN, 1.0)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
 	max_fps = clamp_fps(max_fps)
 	volume_master = clampf(volume_master, 0.0, 1.0)

@@ -303,6 +303,45 @@ func _minimap() -> void:
 	mm.tag_match = null
 	m.free()
 	other.free()
+	await _minimap_settings(mm)
+
+
+## The Interface tab's minimap options, after Counter-Strike 2's radar.
+func _minimap_settings(mm: Minimap) -> void:
+	GameSettings.minimap_size = 1.5
+	await get_tree().process_frame
+	_check(is_equal_approx(mm.size.x, Minimap.BASE_SIZE * 1.5), "size: 150%% draws it 1.5 times as big (%s)" % mm.size)
+	GameSettings.minimap_size = 0.7
+	await get_tree().process_frame
+	_check(is_equal_approx(mm.size.x, Minimap.BASE_SIZE * 0.7), "size: back down to 70%% shrinks it (%s)" % mm.size)
+	GameSettings.minimap_size = 1.5
+	await get_tree().process_frame
+	GameSettings.minimap_zoom = 2.0
+	_check(is_equal_approx(mm.view_range(), Minimap.BASE_RANGE / 2.0), "zoom 2x shows half as far (%.1f m)" % mm.view_range())
+	GameSettings.minimap_rotate = false
+	_set_input(Vector2.ZERO, PI * 0.5)
+	await get_tree().process_frame
+	_check(mm.view_forward().is_equal_approx(Vector3.FORWARD), "fixed: north stays up however you turn (%s)" % mm.view_forward())
+	GameSettings.minimap_rotate = true
+	_check(not mm.view_forward().is_equal_approx(Vector3.FORWARD), "rotating: the way you face is up (%s)" % mm.view_forward())
+	GameSettings.minimap_centered = false
+	_check(mm.view_center().is_equal_approx(Vector3.ZERO) and mm.view_range() >= 30.0, "not centred: the whole arena, centred on it (%s, %.0f m)" % [mm.view_center(), mm.view_range()])
+	GameSettings.minimap_centered = true
+	_check(mm.view_center().is_equal_approx(_p.global_position), "centred on you")
+	GameSettings.minimap_icon_scale = 2.0
+	_check(is_equal_approx(mm.marker_radius(), Minimap.MARKER_RADIUS * 2.0), "marker size 200%% doubles the dots")
+	GameSettings.minimap_shape = 1
+	var far: Vector2 = mm.to_edge(Vector2(1000, 5))
+	var half: float = mm.size.x * 0.5
+	_check(far.x <= half and far.x > half - 12.0 and absf(far.y) < 1.0, "square: a far marker sits on the square's side (%s)" % far)
+	GameSettings.minimap_shape = 0
+	var far2: Vector2 = mm.to_edge(Vector2(1000, 1000))
+	_check(far2.length() <= half and far2.length() > half - 12.0, "round: on the circle (%s)" % far2)
+	GameSettings.minimap_show = false
+	await get_tree().process_frame
+	_check(not mm.visible, "hidden when switched off")
+	GameSettings.reset()
+	await get_tree().process_frame
 
 
 func _kinds(mm: Minimap) -> Array:

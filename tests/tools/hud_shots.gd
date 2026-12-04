@@ -1,6 +1,6 @@
 extends MoveTestBase
 ## Screenshots of the HUD in the small arena: the minimap (a teammate, the tag, an enemy a UAV
-## showed), Hider running (the slot filling, your gun see-through) and your Bubble's vignette. One PNG
+## showed), with its options (square, north up, whole arena; small and zoomed), Hider running (the slot filling, your gun see-through) and your Bubble's vignette. One PNG
 ## per shot into --out=<dir> (default user://hud_shots). Needs a window (not --headless):
 ##   <godot> --path . res://tests/tools/hud_shots.tscn -- --out=<dir>
 
@@ -63,6 +63,22 @@ func _ready() -> void:
 	_p.health.strike()
 	await _shot("bubble_hit")
 	s.bubble_t = 0.0
+	_p.events.bubble_changed.emit(false)
+	# Minimap options: big, square, north up, the whole arena, big markers.
+	GameSettings.minimap_size = 1.5
+	GameSettings.minimap_shape = 1
+	GameSettings.minimap_rotate = false
+	GameSettings.minimap_centered = false
+	GameSettings.minimap_icon_scale = 1.6
+	await _shot("minimap_square_whole")
+	# Small, zoomed in, faint.
+	GameSettings.minimap_size = 0.7
+	GameSettings.minimap_shape = 0
+	GameSettings.minimap_centered = true
+	GameSettings.minimap_zoom = 2.0
+	GameSettings.minimap_opacity = 0.4
+	await _shot("minimap_small_zoom")
+	GameSettings.reset_minimap()
 	mate.free()
 	_finish()
 

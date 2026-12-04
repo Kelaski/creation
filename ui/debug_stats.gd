@@ -49,7 +49,7 @@ func _ready() -> void:
 		return
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.position = Vector2(12, Minimap.MARGIN + Minimap.SIZE + 12.0)  # under the minimap
+	panel.position = Vector2(12, Minimap.screen_bottom() + 12.0)  # under the minimap (follows its size)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0, 0, 0, 0.55)
 	bg.set_content_margin_all(8)
@@ -73,6 +73,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _label != null:
+		(_label.get_parent() as Control).position.y = Minimap.screen_bottom() + 12.0
 	var now: float = Time.get_ticks_msec() / 1000.0
 	_frames.append(Vector3(now, delta * 1000.0, _netfox_us / 1000.0))
 	_ticks.append(Vector2(now, maxi(0, _rb_ticks - _fwd_ticks)))

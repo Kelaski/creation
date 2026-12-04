@@ -15,6 +15,7 @@ var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
 var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, secondary)
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
+var minimap_preview: Minimap  ## the Interface tab's live minimap, with made-up markers
 
 const PREVIEW_SIZE: Vector2 = Vector2(280, 180)
 const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap on dynamic styles
@@ -98,6 +99,7 @@ func _build() -> void:
 	_section(ui_tab, "HUD")
 	_slider(ui_tab, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
 	_check(ui_tab, &"show_speedometer", "Show speedometer")
+	_build_minimap(ui_tab)
 	_section(ui_tab, "Sprays")
 	_check(ui_tab, &"show_sprays", "Show other players' sprays")
 	_spray_row(ui_tab)
@@ -148,6 +150,29 @@ func _build() -> void:
 		_refresh_binds())
 	k.add_child(reset)
 	_refresh_binds()
+
+
+## The Interface tab's Minimap section, after Counter-Strike 2's radar options: a live preview
+## (made-up teammate, enemy and tag) above size, zoom, turning, centring, marker size, shape, opacity.
+func _build_minimap(box: VBoxContainer) -> void:
+	_section(box, "Minimap")
+	var holder := Control.new()
+	var most: float = Minimap.BASE_SIZE * GameSettings.MINIMAP_SIZE_MAX
+	holder.custom_minimum_size = Vector2(most, most)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap_preview = Minimap.new()
+	minimap_preview.preview = true
+	holder.add_child(minimap_preview)
+	box.add_child(holder)
+	_check(box, &"minimap_show", "Show minimap")
+	_slider(box, &"minimap_size", "Size", GameSettings.MINIMAP_SIZE_MIN, GameSettings.MINIMAP_SIZE_MAX, 0.05, "%", 100.0)
+	_slider(box, &"minimap_zoom", "Zoom", GameSettings.MINIMAP_ZOOM_MIN, GameSettings.MINIMAP_ZOOM_MAX, 0.05, "x")
+	_check(box, &"minimap_rotate", "Turn with you")
+	_check(box, &"minimap_centered", "Centre on you")
+	_slider(box, &"minimap_icon_scale", "Marker size", GameSettings.MINIMAP_ICON_MIN, GameSettings.MINIMAP_ICON_MAX, 0.05, "%", 100.0)
+	_choice(box, &"minimap_shape", "Shape", GameSettings.MINIMAP_SHAPES, GameSettings.minimap_shape,
+		func(i: int) -> void: GameSettings.set_value(&"minimap_shape", i))
+	_slider(box, &"minimap_opacity", "Opacity", GameSettings.MINIMAP_OPACITY_MIN, 1.0, 0.05, "%", 100.0)
 
 
 ## The Crosshair tab, after Counter-Strike 2's editor: a live preview on a background you pick, a
