@@ -1,12 +1,12 @@
 class_name SettingsScreen
 extends Control
-## The settings: Controls, Video, Audio and Key bindings tabs, opened from the main menu and the
+## The settings: Controls, Video, Crosshair, Audio and Key bindings tabs, opened from the main menu and the
 ## pause menu. Every change applies at once (GameSettings); Back saves and closes. The tab rows are
 ## built here from the settings, so adding one is one line in _build.
 
 signal back_pressed
 
-const ROW_LABEL_WIDTH: float = 220.0
+const ROW_LABEL_WIDTH: float = 190.0
 const CONTROL_WIDTH: float = 260.0
 const NUMBER_WIDTH: float = 110.0  ## the number box beside a slider
 
@@ -16,8 +16,17 @@ var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, se
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
 
-const PREVIEW_SIZE: Vector2 = Vector2(220, 120)
-const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap
+const PREVIEW_SIZE: Vector2 = Vector2(280, 180)
+const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap on dynamic styles
+## The preview's backgrounds, like CS2's editor: dark, sky, grass, sand, a bright wall.
+const PREVIEW_BACKGROUNDS: Dictionary = {
+	"Dark": Color("1b1d20"), "Sky": Color("7f9fb8"), "Grass": Color("5d7240"),
+	"Sand": Color("b59d72"), "Wall": Color("d9d6cf"),
+}
+var code_field: LineEdit  ## the share code
+var _code_note: Label
+var _preview_bg: StyleBoxFlat
+var _refreshers: Dictionary = {}  ## slider setting -> Callable that shows its value again
 var _waiting_slot: int = 0  ## which of its slots
 var _bind_note: Label  ## names the last clash ("Space moved from Jump to Crouch")
 var _spray_preview: TextureRect
@@ -82,7 +91,7 @@ func _build() -> void:
 			func(i: int) -> void: GameSettings.shadows = i)
 	_check(v, &"show_sprays", "Show other players' sprays")
 	_spray_row(v)
-	_build_crosshair(_tab("Crosshair"))
+	_build_crosshair()
 	var a: VBoxContainer = _tab("Audio")
 	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
@@ -93,7 +102,7 @@ func _build() -> void:
 	k.add_child(help)
 	_bind_note = Label.new()
 	_bind_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bind_note.add_theme_color_override(&"font_color", Color("b8452c"))
+	_bind_note.add_theme_color_override(&"font_color", GameTheme.RED)
 	k.add_child(_bind_note)
 	var head := HBoxContainer.new()
 	for t: String in ["", "Primary", "Secondary"]:
@@ -130,53 +139,157 @@ func _build() -> void:
 	_refresh_binds()
 
 
-## The Crosshair tab: a live preview on top, then every crosshair setting and a reset.
-func _build_crosshair(x: VBoxContainer) -> void:
+## The Crosshair tab, after Counter-Strike 2's editor: a live preview on a background you pick, a
+## share code to copy or paste, then style, size, colour (presets, R/G/B, opacity) and outline.
+func _build_crosshair() -> void:
+	var tab := HBoxContainer.new()
+	tab.name = "Crosshair"
+	tab.add_theme_constant_override(&"separation", 16)
+	_tabs.add_child(tab)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = PREVIEW_SIZE.x
+	tab.add_child(left)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab.add_child(scroll)
+	var x := VBoxContainer.new()
+	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(x)
 	var frame := PanelContainer.new()
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.35, 0.42, 0.5)
-	bg.set_corner_radius_all(8)
-	frame.add_theme_stylebox_override(&"panel", bg)
+	_preview_bg = StyleBoxFlat.new()
+	_preview_bg.bg_color = PREVIEW_BACKGROUNDS.values()[0]
+	_preview_bg.set_corner_radius_all(GameTheme.RADIUS)
+	frame.add_theme_stylebox_override(&"panel", _preview_bg)
 	frame.custom_minimum_size = PREVIEW_SIZE
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	preview = Crosshair.new()
 	preview.custom_minimum_size = PREVIEW_SIZE
 	frame.add_child(preview)
 	preview.set_spread.call_deferred(PREVIEW_SPREAD)
-	x.add_child(frame)
+	left.add_child(frame)
+	var bgs := HBoxContainer.new()
+	bgs.add_theme_constant_override(&"separation", 4)
+	var group := ButtonGroup.new()
+	for name: String in PREVIEW_BACKGROUNDS:
+		var b := Button.new()
+		b.text = name
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = name == PREVIEW_BACKGROUNDS.keys()[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override(&"font_size", 15)
+		b.pressed.connect(func() -> void: _preview_bg.bg_color = PREVIEW_BACKGROUNDS[name])
+		bgs.add_child(b)
+	left.add_child(bgs)
+	# Share code
+	var share := Label.new()
+	share.text = "SHARE CODE"
+	share.theme_type_variation = &"SectionLabel"
+	left.add_child(share)
+	code_field = LineEdit.new()
+	code_field.placeholder_text = "Paste a crosshair code"
+	code_field.select_all_on_focus = true
+	left.add_child(code_field)
+	var code_row := HBoxContainer.new()
+	var copy := Button.new()
+	copy.text = "Copy"
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.pressed.connect(func() -> void:
+		code_field.text = GameSettings.crosshair_code()
+		DisplayServer.clipboard_set(code_field.text)
+		_code_note.text = "Copied.")
+	code_row.add_child(copy)
+	var apply := Button.new()
+	apply.text = "Import"
+	apply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	apply.pressed.connect(func() -> void: import_crosshair_code(code_field.text))
+	code_row.add_child(apply)
+	left.add_child(code_row)
+	_code_note = Label.new()
+	_code_note.theme_type_variation = &"MutedLabel"
+	_code_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(_code_note)
+	code_field.text = GameSettings.crosshair_code()
+	_section(x, "Style")
 	_choice(x, &"crosshair_style", "Style", GameSettings.CROSSHAIR_STYLES, GameSettings.crosshair_style,
 			func(i: int) -> void: GameSettings.set_value(&"crosshair_style", i))
+	_check(x, &"crosshair_dot", "Centre dot")
+	_check(x, &"crosshair_t", "T style")
+	_section(x, "Size")
+	_slider(x, &"crosshair_length", "Length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
+	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
+	_slider(x, &"crosshair_gap", "Gap", GameSettings.CROSSHAIR_GAP_MIN, GameSettings.CROSSHAIR_GAP_MAX, 0.5, " px")
+	_section(x, "Colour")
+	var presets := HBoxContainer.new()
+	for c: Color in GameSettings.CROSSHAIR_PRESETS:
+		var sw := Button.new()
+		sw.custom_minimum_size = Vector2(32, 32)
+		sw.tooltip_text = "#" + c.to_html(false)
+		var st: StyleBoxFlat = GameTheme.box(c, Color(0, 0, 0, 0.6), 1, 0)
+		for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+			sw.add_theme_stylebox_override(state, st if state != &"hover" else GameTheme.box(c, GameTheme.ACCENT, 2, 0))
+		sw.pressed.connect(func() -> void:
+			GameSettings.set_value(&"crosshair_color", c)
+			refresh_crosshair())
+		presets.add_child(sw)
+	_row(x, "Presets", presets)
+	_slider(x, &"crosshair_r", "Red", 0.0, 255.0, 1.0)
+	_slider(x, &"crosshair_g", "Green", 0.0, 255.0, 1.0)
+	_slider(x, &"crosshair_b", "Blue", 0.0, 255.0, 1.0)
+	_slider(x, &"crosshair_opacity", "Opacity", GameSettings.CROSSHAIR_OPACITY_MIN, 1.0, 0.01, "%", 100.0)
+	_section(x, "Outline")
+	_choice(x, &"crosshair_outline", "Outline", GameSettings.CROSSHAIR_OUTLINES, GameSettings.crosshair_outline,
+			func(i: int) -> void: GameSettings.set_value(&"crosshair_outline", i))
 	var picker := ColorPickerButton.new()
 	picker.custom_minimum_size = Vector2(CONTROL_WIDTH, 32)
 	picker.edit_alpha = false
-	picker.color = GameSettings.crosshair_color
-	picker.color_changed.connect(func(c: Color) -> void: GameSettings.set_value(&"crosshair_color", c))
-	_row(x, "Colour", picker)
-	_controls[&"crosshair_color"] = picker
-	_slider(x, &"crosshair_opacity", "Opacity", GameSettings.CROSSHAIR_OPACITY_MIN, 1.0, 0.01, "%", 100.0)
-	_slider(x, &"crosshair_length", "Arm length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
-	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
-	_slider(x, &"crosshair_gap", "Gap", 0.0, GameSettings.CROSSHAIR_GAP_MAX, 0.5, " px")
-	_check(x, &"crosshair_outline", "Outline")
-	_check(x, &"crosshair_dot", "Centre dot")
-	_check(x, &"crosshair_dynamic", "Gap follows weapon spread")
+	picker.color = GameSettings.crosshair_outline_color
+	picker.color_changed.connect(func(c: Color) -> void:
+		GameSettings.set_value(&"crosshair_outline_color", c)
+		code_field.text = GameSettings.crosshair_code())
+	_row(x, "Outline colour", picker)
+	_controls[&"crosshair_outline_color"] = picker
 	var reset := Button.new()
 	reset.text = "Reset crosshair"
 	reset.pressed.connect(_on_reset_crosshair)
-	x.add_child(reset)
+	left.add_child(reset)
+
+
+## Applies a pasted share code; says on screen whether it worked.
+func import_crosshair_code(code: String) -> bool:
+	var ok: bool = GameSettings.apply_crosshair_code(code)
+	_code_note.text = "Crosshair imported." if ok else "That isn't a crosshair code."
+	if ok:
+		refresh_crosshair()
+	return ok
 
 
 ## Defaults back, and every crosshair widget shows them.
 func _on_reset_crosshair() -> void:
 	GameSettings.reset_crosshair()
+	_code_note.text = ""
+	refresh_crosshair()
+
+
+## Every crosshair widget shows the settings again (after a preset, an import or a reset).
+func refresh_crosshair() -> void:
+	for setting: StringName in _refreshers:
+		if String(setting).begins_with("crosshair_"):
+			(_refreshers[setting] as Callable).call()
 	(_controls[&"crosshair_style"] as OptionButton).select(GameSettings.crosshair_style)
-	(_controls[&"crosshair_color"] as ColorPickerButton).color = GameSettings.crosshair_color
-	for s: StringName in [&"crosshair_opacity", &"crosshair_length", &"crosshair_thickness", &"crosshair_gap"]:
-		(_controls[s] as Range).set_value_no_signal(float(GameSettings.value(s)))
-		var n: SpinBox = _boxes[s]
-		n.set_value_no_signal(float(GameSettings.value(s)) * (100.0 if s == &"crosshair_opacity" else 1.0))
-	for s: StringName in [&"crosshair_outline", &"crosshair_dot", &"crosshair_dynamic"]:
+	(_controls[&"crosshair_outline"] as OptionButton).select(GameSettings.crosshair_outline)
+	(_controls[&"crosshair_outline_color"] as ColorPickerButton).color = GameSettings.crosshair_outline_color
+	for s: StringName in [&"crosshair_dot", &"crosshair_t"]:
 		(_controls[s] as CheckBox).set_pressed_no_signal(bool(GameSettings.value(s)))
+	code_field.text = GameSettings.crosshair_code()
+
+
+## A small amber heading between groups of rows.
+func _section(box: VBoxContainer, text: String) -> void:
+	var l := Label.new()
+	l.text = text.to_upper()
+	l.theme_type_variation = &"SectionLabel"
+	box.add_child(l)
 
 
 func _tab(title: String) -> VBoxContainer:
@@ -225,10 +338,12 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 		s.set_value_no_signal(x)
 		n.set_value_no_signal(x * show_scale)
 	refresh.call()
+	_refreshers[setting] = refresh
 	var take: Callable = func(x: float) -> void:
 		GameSettings.set_value(setting, x)
 		refresh.call()
 		_apply(setting)
+		_changed(setting)
 	s.value_changed.connect(take)
 	n.value_changed.connect(func(shown: float) -> void: take.call(shown / show_scale))
 	var row := HBoxContainer.new()
@@ -244,7 +359,8 @@ func _check(box: VBoxContainer, setting: StringName, text: String) -> void:
 	cb.button_pressed = bool(GameSettings.value(setting))
 	cb.toggled.connect(func(on: bool) -> void:
 		GameSettings.set_value(setting, on)
-		_apply(setting))
+		_apply(setting)
+		_changed(setting))
 	_row(box, text, cb)
 	_controls[setting] = cb
 
@@ -257,7 +373,8 @@ func _choice(box: VBoxContainer, setting: StringName, text: String, items: Packe
 	ob.select(maxi(selected, 0))
 	ob.item_selected.connect(func(i: int) -> void:
 		pick.call(i)
-		_apply(setting))
+		_apply(setting)
+		_changed(setting))
 	_row(box, text, ob)
 	_controls[setting] = ob
 
@@ -311,6 +428,12 @@ func _refresh_spray() -> void:
 	_spray_preview.texture = ImageTexture.create_from_image(img) if img != null else null
 	if img == null and _spray_note.text == "":
 		_spray_note.text = "No spray yet."
+
+
+## After a widget changes a setting: a crosshair change updates the share code.
+func _changed(setting: StringName) -> void:
+	if code_field != null and String(setting).begins_with("crosshair_"):
+		code_field.text = GameSettings.crosshair_code()
 
 
 ## Applies the group a setting belongs to (controls are read live, so they need nothing).

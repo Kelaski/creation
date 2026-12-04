@@ -11,6 +11,7 @@
 [ext_resource type="Script" uid="uid://dkolaycpyp1db" path="res://ui/hud/tag_hud.gd" id="8_f87sx"]
 [ext_resource type="Script" uid="uid://cnvvvyxpr6bmc" path="res://ui/hud/ffa_bar.gd" id="10_cyl0x"]
 [ext_resource type="Script" uid="uid://bh7rqj5uepyvc" path="res://ui/hud/scoreboard.gd" id="11_3ex3u"]
+[ext_resource type="Script" uid="uid://c16crbxvfbkf2" path="res://ui/hud/ability_bar.gd" id="12_e6y5o"]
 
 [node name="PlayerHud" type="CanvasLayer" unique_id=2097589225]
 script = ExtResource("1_1m6my")
@@ -34,9 +35,9 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -100.0
-offset_top = -110.0
+offset_top = -190.0
 offset_right = 100.0
-offset_bottom = -40.0
+offset_bottom = -124.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -45,8 +46,8 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 40
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 30
 text = "0.0 m/s"
 horizontal_alignment = 1
 
@@ -54,8 +55,8 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 20
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 16
 horizontal_alignment = 1
 
 [node name="Crosshair" type="Control" parent="." unique_id=980354025]
@@ -137,7 +138,7 @@ offset_top = 10.0
 offset_right = 150.0
 offset_bottom = 60.0
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 8
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 44
 horizontal_alignment = 1
 
@@ -151,7 +152,7 @@ offset_top = 60.0
 offset_right = 250.0
 offset_bottom = 96.0
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
 
@@ -172,7 +173,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 
@@ -181,7 +182,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 
@@ -196,7 +197,7 @@ offset_top = 150.0
 offset_right = 400.0
 offset_bottom = 196.0
 theme_type_variation = &"HudLabel"
-theme_override_constants/outline_size = 8
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
 
@@ -213,6 +214,8 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("7_e6y5o")
 
@@ -237,18 +240,11 @@ theme_override_constants/separation = 2
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Cross" type="Label" parent="HealthAmmo/HealthPanel/HealthBox/HpRow" unique_id=362953739]
-layout_mode = 2
-theme_type_variation = &"HudLabel"
-theme_override_colors/font_color = Color(0.78431374, 0.26666668, 0.22745098, 1)
-theme_override_font_sizes/font_size = 52
-text = "+"
-
 [node name="HpLabel" type="Label" parent="HealthAmmo/HealthPanel/HealthBox/HpRow" unique_id=1626146985]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_font_sizes/font_size = 52
+theme_override_font_sizes/font_size = 44
 text = "100"
 
 [node name="HealthBar" type="ProgressBar" parent="HealthAmmo/HealthPanel/HealthBox" unique_id=1311095809]
@@ -288,7 +284,7 @@ alignment = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_font_sizes/font_size = 52
+theme_override_font_sizes/font_size = 44
 text = "0"
 
 [node name="AmmoMax" type="Label" parent="HealthAmmo/AmmoPanel/AmmoBox/AmmoRow" unique_id=739105550]
@@ -334,3 +330,18 @@ grow_vertical = 2
 mouse_filter = 2
 theme_type_variation = &"HudPanel"
 script = ExtResource("11_3ex3u")
+
+[node name="AbilityBar" type="Control" parent="." unique_id=853635378]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -112.0
+offset_right = 100.0
+offset_bottom = -28.0
+mouse_filter = 2
+script = ExtResource("12_e6y5o")

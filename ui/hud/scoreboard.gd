@@ -8,7 +8,7 @@ extends PanelContainer
 const COLUMNS: Array[String] = ["Name", "Kills", "Deaths", "Ping"]
 const NAME_WIDTH: float = 220.0
 const NUM_WIDTH: float = 70.0
-const ME_COLOR: Color = Color(1.0, 0.85, 0.35)
+const ME_COLOR: Color = GameTheme.ACCENT
 
 var _list: VBoxContainer
 var _ids: Array[int] = []

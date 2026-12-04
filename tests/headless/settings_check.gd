@@ -68,6 +68,9 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.crosshair_color = Color(1, 0, 1)
 	GameSettings.crosshair_gap = 7.5
 	GameSettings.crosshair_dot = false
+	GameSettings.crosshair_t = true
+	GameSettings.crosshair_outline = 2
+	GameSettings.crosshair_outline_color = Color(1, 1, 1)
 	GameSettings.save()
 	GameSettings.reset()
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10), "reset puts the defaults back")
@@ -78,7 +81,7 @@ func test_save_and_load_round_trip() -> void:
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
-	_check(GameSettings.crosshair_style == 3 and GameSettings.crosshair_color == Color(1, 0, 1) and is_equal_approx(GameSettings.crosshair_gap, 7.5) 			and not GameSettings.crosshair_dot, "the crosshair survives a save and a load")
+	_check(GameSettings.crosshair_style == 3 and GameSettings.crosshair_color == Color(1, 0, 1) and is_equal_approx(GameSettings.crosshair_gap, 7.5) 			and not GameSettings.crosshair_dot and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2 and GameSettings.crosshair_outline_color == Color(1, 1, 1), "the crosshair survives a save and a load")
 	GameSettings.max_fps = 999
 	GameSettings.render_scale = 5.0
 	GameSettings.shadows = 7
@@ -285,15 +288,25 @@ func test_settings_screen() -> void:
 	var style := s.control(&"crosshair_style") as OptionButton
 	style.select(2)
 	style.item_selected.emit(2)
-	(s.control(&"crosshair_color") as ColorPickerButton).color_changed.emit(Color(0, 1, 0))
-	(s.control(&"crosshair_dynamic") as CheckBox).button_pressed = false
-	_check(GameSettings.revision > rev and is_equal_approx(GameSettings.crosshair_gap, 12.0) and is_equal_approx(GameSettings.crosshair_thickness, 4.0) 			and GameSettings.crosshair_style == 2 and GameSettings.crosshair_color == Color(0, 1, 0) and not GameSettings.crosshair_dynamic,
+	(s.control(&"crosshair_r") as Range).value = 255.0
+	(s.control(&"crosshair_t") as CheckBox).button_pressed = true
+	var outline := s.control(&"crosshair_outline") as OptionButton
+	outline.select(2)
+	outline.item_selected.emit(2)
+	_check(GameSettings.revision > rev and is_equal_approx(GameSettings.crosshair_gap, 12.0) and is_equal_approx(GameSettings.crosshair_thickness, 4.0) 			and GameSettings.crosshair_style == 2 and GameSettings.crosshair_color == Color(1, 1, 0) and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2,
 			"crosshair widgets change the settings at once")
 	await get_tree().process_frame
-	_check(s.preview != null and s.preview.style == Crosshair.Style.CIRCLE and is_equal_approx(s.preview.gap, 12.0) and s.preview.color.g == 1.0,
+	_check(s.preview != null and s.preview.style == Crosshair.Style.DYNAMIC_CIRCLE and is_equal_approx(s.preview.gap, 12.0 + 5.0) and s.preview.color.r == 1.0 			and s.preview.outline_mode == Crosshair.Outline.HALF,
 			"the preview follows the crosshair settings (gap %.1f)" % (s.preview.gap if s.preview else -1.0))
+	# Share code: copy it, change things, import it back.
+	var code: String = GameSettings.crosshair_code()
+	_check(s.code_field.text == code, "the share code on screen follows the settings")
+	GameSettings.reset_crosshair()
+	_check(s.import_crosshair_code(code) and GameSettings.crosshair_style == 2 and is_equal_approx(GameSettings.crosshair_gap, 12.0) 			and GameSettings.crosshair_color == Color(1, 1, 0) and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2 			and is_equal_approx((s.control(&"crosshair_gap") as Range).value, 12.0) and (s.control(&"crosshair_style") as OptionButton).selected == 2,
+			"importing a share code brings the crosshair back, on screen too")
+	_check(not s.import_crosshair_code("CSGO-abcde-12345") and GameSettings.crosshair_style == 2, "a bad code changes nothing")
 	(s.get_node(^"%Tabs") as TabContainer).get_node(^"Crosshair").find_children("*", "Button", true, false) 			.filter(func(b: Node) -> bool: return (b as Button).text == "Reset crosshair")[0].pressed.emit()
-	_check(GameSettings.crosshair_style == 0 and is_equal_approx(GameSettings.crosshair_gap, 4.0) and GameSettings.crosshair_dynamic 			and is_equal_approx((s.control(&"crosshair_gap") as Range).value, 4.0), "Reset crosshair puts the defaults back on screen too")
+	_check(GameSettings.crosshair_style == 0 and is_equal_approx(GameSettings.crosshair_gap, 4.0) and GameSettings.crosshair_color == Color(0, 1, 0) 			and not GameSettings.crosshair_t and is_equal_approx((s.control(&"crosshair_gap") as Range).value, 4.0) 			and is_equal_approx((s.control(&"crosshair_r") as Range).value, 0.0), "Reset crosshair puts the defaults back on screen too")
 	_check(s.binding_button(&"jump") != null and s.binding_button(&"interact", 1) != null, "every action has two binding buttons")
 	s.bind(&"reload", 0, _key(KEY_SPACE))
 	_check(_has_key(&"reload", KEY_SPACE) and not _has_key(&"jump", KEY_SPACE), "binding Space to Reload on the screen takes it from Jump")

@@ -5,8 +5,8 @@ extends Control
 
 @export var low_ammo_color: Color = Color(1, 0.55, 0.45)
 
-@export var full_health_color: Color = Color("e9d36a")
-@export var low_health_color: Color = Color("c8443a")
+@export var full_health_color: Color = GameTheme.TEXT
+@export var low_health_color: Color = GameTheme.RED
 @export var low_health_text: Color = Color(1, 0.55, 0.45)
 
 var _fill: StyleBoxFlat  ## the bar's own fill, coloured by health

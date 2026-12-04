@@ -1,30 +1,34 @@
 class_name Crosshair
 extends Control
-## The crosshair, drawn from the player's settings (docs/decisions/2026-12-03-crosshair.md): style
-## (cross, dot, circle, cross and dot), colour and opacity, arm length, thickness, gap, outline,
-## centre dot, and whether the gap follows the weapon's spread (TagRush crosshair.gd: gap = base gap +
-## spread degrees * 5). PlayerHud feeds it the spread each frame; the settings screen's preview is
-## another Crosshair.
+## The crosshair, drawn from the player's settings with Counter-Strike 2's set of options
+## (docs/decisions/2026-12-03-ui-modern.md): style (dynamic or static cross, circle and quad,
+## static square, dot only), arm length, gap and thickness in pixels, centre dot, T style, colour
+## and opacity, and an outline (off, full or half) with its own colour. Dynamic styles open the gap
+## with the weapon's spread (TagRush crosshair.gd: gap = base gap + spread degrees * 5). PlayerHud
+## feeds it the spread each frame; the settings screen's preview is another Crosshair.
 
-enum Style { CROSS, DOT, CIRCLE, CROSS_DOT }
+enum Style { DYNAMIC_CROSS, STATIC_CROSS, DYNAMIC_CIRCLE, STATIC_CIRCLE, DOT, DYNAMIC_QUAD, STATIC_QUAD, STATIC_SQUARE }
+enum Outline { OFF, FULL, HALF }
+
+const DYNAMIC_STYLES: Array[Style] = [Style.DYNAMIC_CROSS, Style.DYNAMIC_CIRCLE, Style.DYNAMIC_QUAD]
 
 @export var gap_per_degree: float = 5.0
 
 ## What it looks like (GameSettings' crosshair values unless `use_settings` is off).
 @export var use_settings: bool = true
-@export var style: Style = Style.CROSS
+@export var style: Style = Style.DYNAMIC_CROSS
 @export var base_gap: float = 4.0  ## px with no spread
-@export var arm_length: float = 9.0
+@export var arm_length: float = 8.0
 @export var thickness: float = 2.0
-@export var color: Color = Color(1, 1, 1, 0.9)
-@export var outline_on: bool = true
-@export var outline: Color = Color(0, 0, 0, 0.8)
-@export var center_dot: bool = true
-@export var dynamic: bool = true
+@export var color: Color = Color(0, 1, 0)
+@export var center_dot: bool = false
+@export var t_style: bool = false  ## no top arm
+@export var outline_mode: Outline = Outline.FULL
+@export var outline: Color = Color(0, 0, 0)
 
 var spread_deg: float = 0.0
 var gap: float = 4.0
-var _revision: int = -1  ## GameSettings.revision last read
+var _revision: int = -1
 
 
 func _ready() -> void:
@@ -33,11 +37,11 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if use_settings and GameSettings.revision != _revision:
+	if use_settings and _revision != GameSettings.revision:
 		refresh()
 
 
-## Reads the settings again (on its own whenever GameSettings changes).
+## Reads the settings again.
 func refresh() -> void:
 	if use_settings:
 		_revision = GameSettings.revision
@@ -46,38 +50,70 @@ func refresh() -> void:
 		arm_length = GameSettings.crosshair_length
 		thickness = GameSettings.crosshair_thickness
 		color = Color(GameSettings.crosshair_color, GameSettings.crosshair_opacity)
-		outline_on = GameSettings.crosshair_outline
-		outline = Color(0, 0, 0, 0.8 * GameSettings.crosshair_opacity)
 		center_dot = GameSettings.crosshair_dot
-		dynamic = GameSettings.crosshair_dynamic
+		t_style = GameSettings.crosshair_t
+		outline_mode = GameSettings.crosshair_outline as Outline
+		outline = Color(GameSettings.crosshair_outline_color, GameSettings.crosshair_outline_color.a * GameSettings.crosshair_opacity)
 	set_spread(spread_deg)
 
 
-## Sets the spread (degrees); the gap follows when dynamic.
+func is_dynamic() -> bool:
+	return style in DYNAMIC_STYLES
+
+
+## Sets the spread (degrees); the gap follows on dynamic styles.
 func set_spread(deg: float) -> void:
 	spread_deg = deg
-	gap = base_gap + (deg * gap_per_degree if dynamic else 0.0)
+	gap = base_gap + (deg * gap_per_degree if is_dynamic() else 0.0)
 	queue_redraw()
 
 
 func _draw() -> void:
 	var c: Vector2 = (size * 0.5).floor()
-	if style == Style.CROSS or style == Style.CROSS_DOT:
-		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
-			var a: Vector2 = c + d * gap
-			var b: Vector2 = c + d * (gap + arm_length)
-			if outline_on:
-				draw_line(a - d, b + d, outline, thickness + 2.0)
-			draw_line(a, b, color, thickness)
-	if style == Style.CIRCLE:
-		var r: float = gap + arm_length * 0.5
-		if outline_on:
-			draw_arc(c, r, 0.0, TAU, 48, outline, thickness + 2.0, true)
-		draw_arc(c, r, 0.0, TAU, 48, color, thickness, true)
-	var dot: bool = style == Style.DOT or style == Style.CROSS_DOT or (center_dot and style != Style.DOT)
+	var th: float = maxf(thickness, 0.5)
+	var rects: Array[Rect2] = []
+	match style:
+		Style.DYNAMIC_CROSS, Style.STATIC_CROSS:
+			var g: float = gap
+			rects.append(Rect2(c.x + g, c.y - th * 0.5, arm_length, th))  # right
+			rects.append(Rect2(c.x - g - arm_length, c.y - th * 0.5, arm_length, th))  # left
+			rects.append(Rect2(c.x - th * 0.5, c.y + g, th, arm_length))  # bottom
+			if not t_style:
+				rects.append(Rect2(c.x - th * 0.5, c.y - g - arm_length, th, arm_length))  # top
+		Style.DYNAMIC_QUAD, Style.STATIC_QUAD:
+			var r: float = maxf(gap, 0.0) + arm_length
+			var arm: float = maxf(arm_length * 0.6, th)
+			for s: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				if t_style and s.y < 0:
+					continue
+				var corner := c + s * r
+				rects.append(Rect2(Vector2(minf(corner.x, corner.x - s.x * arm), corner.y - (th if s.y > 0 else 0.0)), Vector2(arm, th)))
+				rects.append(Rect2(Vector2(corner.x - (th if s.x > 0 else 0.0), minf(corner.y, corner.y - s.y * arm)), Vector2(th, arm)))
+		Style.STATIC_SQUARE:
+			var h: float = maxf(gap, 0.0) + arm_length * 0.5
+			rects.append(Rect2(c.x - h, c.y - h, h * 2.0, th))
+			rects.append(Rect2(c.x - h, c.y + h - th, h * 2.0, th))
+			rects.append(Rect2(c.x - h, c.y - h, th, h * 2.0))
+			rects.append(Rect2(c.x + h - th, c.y - h, th, h * 2.0))
+	var dot: bool = style == Style.DOT or center_dot
 	if dot:
-		var s: float = maxf(thickness, 2.0) * (2.0 if style == Style.DOT else 1.0)
-		var rect := Rect2(c - Vector2.ONE * s * 0.5, Vector2.ONE * s)
-		if outline_on:
-			draw_rect(rect.grow(1.0), outline)
-		draw_rect(rect, color)
+		var s: float = th * (1.5 if style == Style.DOT else 1.0)
+		rects.append(Rect2(c - Vector2.ONE * s * 0.5, Vector2.ONE * s))
+	var circle: bool = style == Style.DYNAMIC_CIRCLE or style == Style.STATIC_CIRCLE
+	var radius: float = maxf(gap, 0.0) + arm_length * 0.5
+	if outline_mode != Outline.OFF:
+		for r: Rect2 in rects:
+			draw_rect(_outline_rect(r), outline)
+		if circle:
+			draw_arc(c, radius, 0.0, TAU, 64, outline, th + 2.0, true)
+	for r: Rect2 in rects:
+		draw_rect(r, color)
+	if circle:
+		draw_arc(c, radius, 0.0, TAU, 64, color, th, true)
+
+
+## The outline behind a part: one pixel all round (full), or only up and left (half).
+func _outline_rect(r: Rect2) -> Rect2:
+	if outline_mode == Outline.HALF:
+		return Rect2(r.position - Vector2.ONE, r.size + Vector2.ONE)
+	return r.grow(1.0)

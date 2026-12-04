@@ -21,8 +21,6 @@ extends CanvasLayer
 var _player: Player
 var _peak: float = 0.0
 
-const HUD_THEME: Theme = preload("res://ui/theme/hud_theme.tres")  ## outlined cream text over the world
-
 @onready var _speed: Label = %Speed
 @onready var _peak_label: Label = %Peak
 ## ads_t past which the sights replace the crosshair.
@@ -38,6 +36,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var tag_hud: TagHud = %TagHud
 @onready var ffa_bar: FfaBar = %FfaBar
 @onready var scoreboard: Scoreboard = %Scoreboard
+@onready var ability_bar: AbilityBar = %AbilityBar
 var name_tags: NameTags  ## tags over other players (made in _ready)
 
 
@@ -46,6 +45,7 @@ func bind(player: Player) -> void:
 	_peak = 0.0
 	visible = true
 	health_ammo.bind(player.health, player.weapon)
+	ability_bar.bind(player.slots)
 	damage_indicator.bind(player)
 	name_tags.bind(player, combat)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
@@ -68,9 +68,6 @@ func _connect(sig: Signal, handler: Callable) -> void:
 func _ready() -> void:
 	visible = false  # until bind()
 	GameTheme.install()  # maps run on their own too (tests, the editor)
-	for c: Node in get_children():  # a CanvasLayer stops theme inheritance: give each root the HUD text
-		if c is Control and (c as Control).theme == null:
-			(c as Control).theme = HUD_THEME
 	name_tags = NameTags.new()
 	name_tags.name = &"NameTags"
 	add_child(name_tags)
