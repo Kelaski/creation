@@ -32,12 +32,23 @@ const FOV_MAX: float = 120.0
 const WEAPON_FOV_MIN: float = 60.0
 const WEAPON_FOV_MAX: float = 110.0
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
-const CROSSHAIR_STYLES: PackedStringArray = ["Cross", "Dot", "Circle", "Cross and dot"]
-const CROSSHAIR_LENGTH_MAX: float = 30.0
-const CROSSHAIR_THICKNESS_MIN: float = 1.0
-const CROSSHAIR_THICKNESS_MAX: float = 8.0
-const CROSSHAIR_GAP_MAX: float = 30.0
+## Crosshair (CS2's set: docs/decisions/2026-12-03-ui-modern.md), in Crosshair.Style order.
+const CROSSHAIR_STYLES: PackedStringArray = [
+	"Dynamic Cross", "Static Cross", "Dynamic Circle", "Static Circle", "Dot Only",
+	"Dynamic Quadrant", "Static Quadrant", "Static Square",
+]
+const CROSSHAIR_OUTLINES: PackedStringArray = ["Off", "Full", "Half"]
+## CS2's colour presets.
+const CROSSHAIR_PRESETS: Array[Color] = [
+	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
+]
+const CROSSHAIR_LENGTH_MAX: float = 40.0
+const CROSSHAIR_THICKNESS_MIN: float = 0.5
+const CROSSHAIR_THICKNESS_MAX: float = 12.0
+const CROSSHAIR_GAP_MIN: float = -5.0
+const CROSSHAIR_GAP_MAX: float = 40.0
 const CROSSHAIR_OPACITY_MIN: float = 0.1
+const CROSSHAIR_CODE_PREFIX: String = "XH1-"
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
 const SCALE_MIN: float = 0.5
@@ -73,16 +84,17 @@ static var show_sprays: bool = true  ## other players' sprays (your own always s
 static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
-## Crosshair (docs/decisions/2026-12-03-crosshair.md); Crosshair.Style order.
-static var crosshair_style: int = 0  ## 0 cross, 1 dot, 2 circle, 3 cross and dot
-static var crosshair_color: Color = Color(1, 1, 1)
-static var crosshair_opacity: float = 0.9
-static var crosshair_length: float = 9.0  ## px
+## Crosshair, CS2's defaults (green Dynamic Cross, length 8, gap 4, thickness 2, full outline).
+static var crosshair_style: int = 0
+static var crosshair_color: Color = Color(0, 1, 0)
+static var crosshair_opacity: float = 1.0
+static var crosshair_length: float = 8.0  ## px
 static var crosshair_thickness: float = 2.0  ## px
 static var crosshair_gap: float = 4.0  ## px with no spread
-static var crosshair_outline: bool = true
-static var crosshair_dot: bool = true
-static var crosshair_dynamic: bool = true  ## the gap follows the weapon's spread
+static var crosshair_dot: bool = false
+static var crosshair_t: bool = false  ## no top arm
+static var crosshair_outline: int = 1  ## Crosshair.Outline: 0 off, 1 full, 2 half
+static var crosshair_outline_color: Color = Color(0, 0, 0)
 ## Bumped on every change, so a crosshair on screen knows to redraw.
 static var revision: int = 0
 
@@ -118,8 +130,12 @@ static func value(setting: StringName) -> Variant:
 		&"crosshair_thickness": return crosshair_thickness
 		&"crosshair_gap": return crosshair_gap
 		&"crosshair_outline": return crosshair_outline
+		&"crosshair_outline_color": return crosshair_outline_color
 		&"crosshair_dot": return crosshair_dot
-		&"crosshair_dynamic": return crosshair_dynamic
+		&"crosshair_t": return crosshair_t
+		&"crosshair_r": return crosshair_color.r8
+		&"crosshair_g": return crosshair_color.g8
+		&"crosshair_b": return crosshair_color.b8
 	push_error("GameSettings: no setting %s" % setting)
 	return null
 
@@ -148,10 +164,14 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"crosshair_opacity": crosshair_opacity = clampf(float(v), CROSSHAIR_OPACITY_MIN, 1.0)
 		&"crosshair_length": crosshair_length = clampf(float(v), 0.0, CROSSHAIR_LENGTH_MAX)
 		&"crosshair_thickness": crosshair_thickness = clampf(float(v), CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
-		&"crosshair_gap": crosshair_gap = clampf(float(v), 0.0, CROSSHAIR_GAP_MAX)
-		&"crosshair_outline": crosshair_outline = bool(v)
+		&"crosshair_gap": crosshair_gap = clampf(float(v), CROSSHAIR_GAP_MIN, CROSSHAIR_GAP_MAX)
+		&"crosshair_outline": crosshair_outline = clampi(int(v), 0, CROSSHAIR_OUTLINES.size() - 1)
+		&"crosshair_outline_color": crosshair_outline_color = v as Color
 		&"crosshair_dot": crosshair_dot = bool(v)
-		&"crosshair_dynamic": crosshair_dynamic = bool(v)
+		&"crosshair_t": crosshair_t = bool(v)
+		&"crosshair_r": crosshair_color.r8 = clampi(int(v), 0, 255)
+		&"crosshair_g": crosshair_color.g8 = clampi(int(v), 0, 255)
+		&"crosshair_b": crosshair_color.b8 = clampi(int(v), 0, 255)
 		_: push_error("GameSettings: no setting %s" % setting)
 
 
@@ -180,14 +200,48 @@ static func reset() -> void:
 static func reset_crosshair() -> void:
 	revision += 1
 	crosshair_style = 0
-	crosshair_color = Color(1, 1, 1)
-	crosshair_opacity = 0.9
-	crosshair_length = 9.0
+	crosshair_color = Color(0, 1, 0)
+	crosshair_opacity = 1.0
+	crosshair_length = 8.0
 	crosshair_thickness = 2.0
 	crosshair_gap = 4.0
-	crosshair_outline = true
-	crosshair_dot = true
-	crosshair_dynamic = true
+	crosshair_dot = false
+	crosshair_t = false
+	crosshair_outline = 1
+	crosshair_outline_color = Color(0, 0, 0)
+
+
+## The crosshair as a share code ("XH1-" and base64), to paste to a friend.
+static func crosshair_code() -> String:
+	var parts: Array = [crosshair_style, snappedf(crosshair_length, 0.1), snappedf(crosshair_gap, 0.1),
+		snappedf(crosshair_thickness, 0.1), int(crosshair_dot), int(crosshair_t),
+		crosshair_color.to_html(false), snappedf(crosshair_opacity, 0.01), crosshair_outline,
+		crosshair_outline_color.to_html(true)]
+	return CROSSHAIR_CODE_PREFIX + Marshalls.utf8_to_base64(";".join(parts.map(func(x: Variant) -> String: return str(x))))
+
+
+## Applies a share code; false (nothing changes) when it isn't one.
+static func apply_crosshair_code(code: String) -> bool:
+	code = code.strip_edges()
+	if not code.begins_with(CROSSHAIR_CODE_PREFIX):
+		return false
+	var p: PackedStringArray = Marshalls.base64_to_utf8(code.substr(CROSSHAIR_CODE_PREFIX.length())).split(";")
+	if p.size() != 10 or not p[0].is_valid_int() or not Color.html_is_valid(p[6]) or not Color.html_is_valid(p[9]):
+		return false
+	for i: int in [1, 2, 3, 7]:
+		if not p[i].is_valid_float():
+			return false
+	set_value(&"crosshair_style", p[0].to_int())
+	set_value(&"crosshair_length", p[1].to_float())
+	set_value(&"crosshair_gap", p[2].to_float())
+	set_value(&"crosshair_thickness", p[3].to_float())
+	set_value(&"crosshair_dot", p[4] == "1")
+	set_value(&"crosshair_t", p[5] == "1")
+	set_value(&"crosshair_color", Color.html(p[6]))
+	set_value(&"crosshair_opacity", clampf(p[7].to_float(), CROSSHAIR_OPACITY_MIN, 1.0))
+	set_value(&"crosshair_outline", p[8].to_int())
+	set_value(&"crosshair_outline_color", Color.html(p[9]))
+	return true
 
 
 ## The game's start: read the file (a missing one leaves the defaults) and apply everything.
@@ -225,9 +279,11 @@ static func load_file() -> void:
 	crosshair_length = float(cfg.get_value("crosshair", "length", crosshair_length))
 	crosshair_thickness = float(cfg.get_value("crosshair", "thickness", crosshair_thickness))
 	crosshair_gap = float(cfg.get_value("crosshair", "gap", crosshair_gap))
-	crosshair_outline = bool(cfg.get_value("crosshair", "outline", crosshair_outline))
+	crosshair_outline = int(cfg.get_value("crosshair", "outline", crosshair_outline))
+	var oc: Variant = cfg.get_value("crosshair", "outline_color", crosshair_outline_color)
+	crosshair_outline_color = oc if oc is Color else crosshair_outline_color
 	crosshair_dot = bool(cfg.get_value("crosshair", "dot", crosshair_dot))
-	crosshair_dynamic = bool(cfg.get_value("crosshair", "dynamic", crosshair_dynamic))
+	crosshair_t = bool(cfg.get_value("crosshair", "t_style", crosshair_t))
 	clamp_values()
 	if cfg.has_section("bindings"):
 		for key: String in cfg.get_section_keys("bindings"):
@@ -270,8 +326,9 @@ static func save() -> void:
 	cfg.set_value("crosshair", "thickness", crosshair_thickness)
 	cfg.set_value("crosshair", "gap", crosshair_gap)
 	cfg.set_value("crosshair", "outline", crosshair_outline)
+	cfg.set_value("crosshair", "outline_color", crosshair_outline_color)
 	cfg.set_value("crosshair", "dot", crosshair_dot)
-	cfg.set_value("crosshair", "dynamic", crosshair_dynamic)
+	cfg.set_value("crosshair", "t_style", crosshair_t)
 	for action: StringName in _bindings:
 		var parts: PackedStringArray = PackedStringArray()
 		for e: Variant in _bindings[action] as Array:
@@ -296,7 +353,8 @@ static func clamp_values() -> void:
 	crosshair_opacity = clampf(crosshair_opacity, CROSSHAIR_OPACITY_MIN, 1.0)
 	crosshair_length = clampf(crosshair_length, 0.0, CROSSHAIR_LENGTH_MAX)
 	crosshair_thickness = clampf(crosshair_thickness, CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
-	crosshair_gap = clampf(crosshair_gap, 0.0, CROSSHAIR_GAP_MAX)
+	crosshair_gap = clampf(crosshair_gap, CROSSHAIR_GAP_MIN, CROSSHAIR_GAP_MAX)
+	crosshair_outline = clampi(crosshair_outline, 0, CROSSHAIR_OUTLINES.size() - 1)
 
 
 ## A frame-rate cap inside what the screen offers: 0 (or less) is no cap; anything else is held to
