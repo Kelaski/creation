@@ -13,7 +13,7 @@ func _ready() -> void:
 	_board = Scoreboard.new()
 	_board.visible = false
 	_board.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var box: Node = get_node(^"Center/Box")
+	var box: Node = %Box
 	box.add_child(_board)
 	box.move_child(_board, _countdown.get_index())
 	_refresh_countdown()

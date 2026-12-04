@@ -37,7 +37,7 @@ func show_rows(rows: Array[Dictionary], team_scores: Array[int], me: int) -> voi
 	_me = me
 	var sorted: Array[Dictionary] = rows.duplicate()
 	sorted.sort_custom(_before)
-	_add_line(COLUMNS, Color(0.8, 0.8, 0.8))
+	_add_line(COLUMNS, GameTheme.MUTED)
 	if team_scores.is_empty():
 		for r: Dictionary in sorted:
 			_add_row(r)
@@ -89,7 +89,6 @@ func _add_line(texts: Array, color: Color) -> void:
 		l.custom_minimum_size.x = NAME_WIDTH if i == 0 else NUM_WIDTH
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 		l.add_theme_color_override("font_color", color)
-		l.add_theme_constant_override("outline_size", 4)
 		line.add_child(l)
 	_list.add_child(line)
 
