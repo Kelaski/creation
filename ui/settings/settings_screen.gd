@@ -12,12 +12,14 @@ const NUMBER_WIDTH: float = 110.0  ## the number box beside a slider
 
 var _controls: Dictionary = {}  ## setting name -> its widget
 var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
-var _binds: Dictionary = {}  ## action -> its button
+var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, secondary)
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
 
 const PREVIEW_SIZE: Vector2 = Vector2(220, 120)
 const PREVIEW_SPREAD: float = 1.0  ## degrees, so the preview shows the spread gap
+var _waiting_slot: int = 0  ## which of its slots
+var _bind_note: Label  ## names the last clash ("Space moved from Jump to Crouch")
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _back: Button = %Back
@@ -39,8 +41,15 @@ func number_box(setting: StringName) -> SpinBox:
 	return _boxes.get(setting) as SpinBox
 
 
-func binding_button(action: StringName) -> Button:
-	return _binds.get(action) as Button
+## The action's slot button (0 primary, 1 secondary), for checks.
+func binding_button(action: StringName, slot: int = 0) -> Button:
+	var row: Array = _binds.get(action, []) as Array
+	return row[slot] as Button if slot < row.size() else null
+
+
+## The clash note under the bindings, for checks.
+func bind_note() -> Label:
+	return _bind_note
 
 
 func _build() -> void:
@@ -65,16 +74,42 @@ func _build() -> void:
 	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_music", "Music volume", 0.0, 1.0, 0.01, "%", 100.0)
 	var k: VBoxContainer = _tab("Key bindings")
+	var help := Label.new()
+	help.text = "Click a slot, then press a key or mouse button. Right-click or Delete clears it."
+	k.add_child(help)
+	_bind_note = Label.new()
+	_bind_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bind_note.add_theme_color_override(&"font_color", Color("b8452c"))
+	k.add_child(_bind_note)
+	var head := HBoxContainer.new()
+	for t: String in ["", "Primary", "Secondary"]:
+		var h := Label.new()
+		h.text = t
+		h.custom_minimum_size.x = ROW_LABEL_WIDTH if t == "" else CONTROL_WIDTH
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if t == "" else HORIZONTAL_ALIGNMENT_CENTER
+		head.add_child(h)
+	k.add_child(head)
 	for action: StringName in GameSettings.ACTIONS:
-		var b := Button.new()
-		b.custom_minimum_size.x = CONTROL_WIDTH
-		b.pressed.connect(_listen.bind(action))
-		_row(k, str(GameSettings.ACTION_LABELS[action]), b)
-		_binds[action] = b
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = str(GameSettings.ACTION_LABELS[action])
+		label.custom_minimum_size.x = ROW_LABEL_WIDTH
+		row.add_child(label)
+		var buttons: Array = []
+		for slot: int in GameSettings.SLOTS:
+			var b := Button.new()
+			b.custom_minimum_size.x = CONTROL_WIDTH
+			b.pressed.connect(_listen.bind(action, slot))
+			b.gui_input.connect(_on_slot_input.bind(action, slot))
+			row.add_child(b)
+			buttons.append(b)
+		k.add_child(row)
+		_binds[action] = buttons
 	var reset := Button.new()
 	reset.text = "Reset bindings"
 	reset.pressed.connect(func() -> void:
 		_waiting = &""
+		_bind_note.text = ""
 		GameSettings.reset_bindings()
 		_refresh_binds())
 	k.add_child(reset)
@@ -221,8 +256,38 @@ func _apply(setting: StringName) -> void:
 		GameSettings.apply_video()
 
 
-func _listen(action: StringName) -> void:
+func _listen(action: StringName, slot: int) -> void:
 	_waiting = action
+	_waiting_slot = slot
+	_refresh_binds()
+
+
+## Right-click or Delete on a slot (while nothing waits) empties it.
+func _on_slot_input(event: InputEvent, action: StringName, slot: int) -> void:
+	if _waiting != &"" or not event.is_pressed() or event.is_echo():
+		return
+	var m := event as InputEventMouseButton
+	var k := event as InputEventKey
+	if (m != null and m.button_index == MOUSE_BUTTON_RIGHT) or (k != null and (k.keycode == KEY_DELETE or k.physical_keycode == KEY_DELETE)):
+		get_viewport().set_input_as_handled()
+		clear_slot(action, slot)
+
+
+## Empties a slot (right-click or Delete).
+func clear_slot(action: StringName, slot: int) -> void:
+	GameSettings.clear_slot(action, slot)
+	_bind_note.text = ""
+	_refresh_binds()
+
+
+## Binds a slot as a key press would, naming any action the event moved from.
+func bind(action: StringName, slot: int, ev: InputEvent) -> void:
+	var lost: Array[StringName] = GameSettings.bind_slot(action, slot, ev)
+	var names: PackedStringArray = PackedStringArray()
+	for other: StringName in lost:
+		names.append(str(GameSettings.ACTION_LABELS[other]))
+	_bind_note.text = "" if names.is_empty() else "%s moved from %s to %s." % [
+			GameSettings.event_text(ev), ", ".join(names), str(GameSettings.ACTION_LABELS[action])]
 	_refresh_binds()
 
 
@@ -239,6 +304,11 @@ func _input(event: InputEvent) -> void:
 		_waiting = &""
 		_refresh_binds()
 		return
+	if k != null and k.keycode == KEY_DELETE:
+		var a: StringName = _waiting
+		_waiting = &""
+		clear_slot(a, _waiting_slot)
+		return
 	var ev: InputEvent
 	if k != null:
 		var nk := InputEventKey.new()
@@ -248,14 +318,20 @@ func _input(event: InputEvent) -> void:
 		var nm := InputEventMouseButton.new()
 		nm.button_index = m.button_index
 		ev = nm
-	GameSettings.rebind(_waiting, ev)
+	var action: StringName = _waiting
 	_waiting = &""
-	_refresh_binds()
+	bind(action, _waiting_slot, ev)
 
 
 func _refresh_binds() -> void:
 	for action: StringName in _binds:
-		(_binds[action] as Button).text = "Press a key or button (Esc: cancel)" if action == _waiting else GameSettings.binding_text(action)
+		var cur: Array = GameSettings.slots(action)
+		var buttons: Array = _binds[action] as Array
+		for slot: int in buttons.size():
+			var t: String = "—" if cur[slot] == null else GameSettings.event_text(cur[slot] as InputEvent)
+			if action == _waiting and slot == _waiting_slot:
+				t = "Press a key… (Esc: cancel)"
+			(buttons[slot] as Button).text = t
 
 
 func _on_back() -> void:
