@@ -273,8 +273,13 @@ func _run_host() -> void:
 	_check(ok, "2. host: the joiner's roster entry is sniper / grapple (%s)" % [Lobby.roster.get(a)])
 	if not ok:
 		return
+	ok = await _until(func() -> bool: return Lobby.roster.get(a, {}).get("lobby_ready", false), 30.0)
+	_check(ok and (_room().get_node(^"%ReadyCount") as Label).text.begins_with("1/2"), "2. host: the joiner is ready: '%s'" % (_room().get_node(^"%ReadyCount") as Label).text)
+	(_room().get_node(^"%Ready") as Button).button_pressed = true
+	ok = await _until(func() -> bool: return Lobby.ready_count() == Vector2i(2, 2), 10.0)
+	_check(ok, "2. host: everyone ready (%s)" % Lobby.ready_count())
 
-	(_room().get_node(^"%Start") as Button).pressed.emit()
+	(_room().get_node(^"%Start") as Button).pressed.emit()  # everyone ready: starts at once
 	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
 	_check(ok, "3. host: Start loads Match and both players spawn")
 	if not ok:
@@ -307,7 +312,11 @@ func _run_host() -> void:
 	_check(Lobby.settings["mode"] == "tag", "5. host: mode switched to tag from the room")
 	_pick_tod(TAG_TOD)
 	_check(Lobby.settings["time_of_day"] == TAG_TOD, "5. host: time of day set to %s from the room" % TAG_TOD)
+	_check(Lobby.ready_count().x == 0 and not (_room().get_node(^"%Ready") as Button).button_pressed, "5. host: ready-up starts over after a match (%s)" % Lobby.ready_count())
 	(_room().get_node(^"%Start") as Button).pressed.emit()
+	var confirm := _room().get_node(^"%StartConfirm") as ConfirmationDialog
+	_check(confirm.visible and Lobby.phase == Lobby.Phase.LOBBY, "5. host: Start with nobody ready asks first")
+	confirm.get_ok_button().pressed.emit()
 	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
 	_check(ok, "5. host: tag Start loads Match and both players spawn")
 	if not ok:
@@ -359,6 +368,9 @@ func _run_a() -> void:
 		var e: Dictionary = Lobby.roster.get(_me(), {})
 		return e.get("weapon") == "sniper" and e.get("active") == "grapple", 15.0)
 	_check(ok, "2. a: picked sniper / grapple; the host's snapshot has it")
+	(_room().get_node(^"%Ready") as Button).button_pressed = true
+	ok = await _until(func() -> bool: return Lobby.roster.get(_me(), {}).get("lobby_ready", false), 15.0)
+	_check(ok, "2. a: Ready marks us ready in the host's snapshot")
 
 	ok = await _until(func() -> bool: return _player(_me()) != null and _player(1) != null, 40.0)
 	_check(ok, "3. a: Match loaded and both players spawned")

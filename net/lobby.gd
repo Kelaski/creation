@@ -50,7 +50,8 @@ const DEFAULT_SETTINGS: Dictionary = {
 ## The NetSession to use; the autoload when unset (tests inject their own).
 var session: Node
 var phase: Phase = Phase.LOBBY
-## peer id -> {"name", "steam_id", "weapon", "active", "passive", "in_match", "ready"}
+## peer id -> {"name", "steam_id", "weapon", "active", "passive", "in_match", "ready", "lobby_ready"}
+## ready: loaded the map (match start); lobby_ready: the player marked themselves ready in the lobby.
 ## steam_id: for avatars, from the session's handshake record (NetSession.peer_steam_ids); 0 off Steam.
 var roster: Dictionary[int, Dictionary] = {}
 ## {"mode": "ffa"|"tag", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
@@ -278,6 +279,26 @@ func _req_owner(action: String, value: Variant) -> void:
 			start_match()
 
 
+## Marks the sender ready (or not) for the next match (docs/decisions/2026-12-03-lobby-ready.md).
+## Only in the lobby; it tells the host who is set, it starts nothing.
+@rpc("any_peer", "call_local", "reliable")
+func req_lobby_ready(on: bool) -> void:
+	var id: int = _sender()
+	if not is_host() or phase != Phase.LOBBY or not roster.has(id) or roster[id].get("lobby_ready", false) == on:
+		return
+	roster[id]["lobby_ready"] = on
+	_broadcast()
+
+
+## [ready players, players] in the roster (lobby ready-up).
+func ready_count() -> Vector2i:
+	var n: int = 0
+	for id: int in roster:
+		if roster[id].get("lobby_ready", false):
+			n += 1
+	return Vector2i(n, roster.size())
+
+
 @rpc("any_peer", "call_local", "reliable")
 func req_loadout(weapon: String, active: String, passive: String) -> void:
 	var id: int = _sender()
@@ -335,6 +356,7 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 		e["name"] = SteamLobbies.sanitize(str(e.get("name", "")), SteamLobbies.MAX_NAME)
 		var sid: Variant = e.get("steam_id", 0)
 		e["steam_id"] = sid if sid is int and sid > 0 else 0
+		e["lobby_ready"] = e.get("lobby_ready", false) == true
 		roster[id] = e
 	settings = snapshot.get("settings", settings) as Dictionary
 	result = SteamLobbies.sanitize(str(snapshot.get("result", "")), MAX_RESULT)  # shown as it comes
@@ -374,7 +396,7 @@ func _new_entry(player_name: String, id: int) -> Dictionary:
 	return {
 		"name": player_name, "steam_id": int(steam_id_of.call(id)),
 		"weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
-		"in_match": false, "ready": false,
+		"in_match": false, "ready": false, "lobby_ready": false,
 	}
 
 
@@ -514,6 +536,7 @@ func _on_end_timeout(gen: int) -> void:
 	for id: int in roster:
 		roster[id]["in_match"] = false
 		roster[id]["ready"] = false
+		roster[id]["lobby_ready"] = false  # ready-up starts over for the next match
 	_broadcast()
 	_ev_back_to_lobby.rpc()
 

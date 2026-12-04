@@ -40,6 +40,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "Lobby"
 
+[node name="ReadyCount" type="Label" parent="Margin/Box" unique_id=1279438346]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="Players" type="VBoxContainer" parent="Margin/Box" unique_id=729461162]
 unique_name_in_owner = true
 layout_mode = 2
@@ -157,6 +161,13 @@ layout_mode = 2
 [node name="Buttons" type="HBoxContainer" parent="Margin/Box" unique_id=788656291]
 layout_mode = 2
 
+[node name="Ready" type="Button" parent="Margin/Box/Buttons" unique_id=67067566]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+toggle_mode = true
+text = "Ready"
+
 [node name="Start" type="Button" parent="Margin/Box/Buttons" unique_id=753833807]
 unique_name_in_owner = true
 layout_mode = 2
@@ -181,3 +192,8 @@ text = "Leave"
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
+
+[node name="StartConfirm" type="ConfirmationDialog" parent="." unique_id=1078696333]
+unique_name_in_owner = true
+title = "Start the match?"
+ok_button_text = "Start anyway"
