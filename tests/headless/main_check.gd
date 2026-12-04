@@ -7,6 +7,7 @@ const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const TIMEOUT_S: float = 6.0
 const JOIN_PORT: int = 27421
 const DebugStats := preload("res://ui/debug_stats.gd")
+const StartTrace := preload("res://net/start_trace.gd")
 
 var _failed: int = 0
 var _main: Main
@@ -345,6 +346,7 @@ func _run() -> void:
 	_check(_main.loading_shown() and _match() == null, "a joiner's match start shows Loading before it loads the map")
 	await _until(func() -> bool: return _match() != null and not _main.loading_shown())
 	_check(_match() != null and not _main.loading_shown(), "...then loads the map and takes the cover away")
+	_check(Array(StartTrace.lines).any(func(l: String) -> bool: return l.contains("map in")), "the start's steps go in the log with their times (%s)" % [StartTrace.lines])
 	_main.leave()
 	# Leaving stops netfox's clock (it only stops by itself when the server drops us): else the next
 	# join keeps this game's tick and rejects every snapshot from a new server (a grey screen).

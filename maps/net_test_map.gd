@@ -30,6 +30,7 @@ extends Node3D
 signal player_spawned(peer_id: int, player: Player)
 
 const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
+const StartTrace := preload("res://net/start_trace.gd")
 const HOST_SPAWN: Vector3 = Vector3(5.4, 0.05, -1.0)
 const PLAYER_SPAWN: Vector3 = Vector3(5.4, 0.05, 5.0)
 const MODE_FFA: String = "ffa"
@@ -413,6 +414,7 @@ func _on_peer_left(id: int) -> void:
 func _spawn_player(data: Variant) -> Node:
 	var d: Dictionary = data as Dictionary
 	var id: int = d["id"] as int
+	StartTrace.mark("spawning player %d (%s)" % [id, d["weapon"]])
 	if d["mode"] == MODE_TAG and not _rules is TagRules:
 		_use_tag_rules()  # a joined game: the host is playing tag
 	var p := PLAYER_SCENE.instantiate() as Player
@@ -425,11 +427,14 @@ func _spawn_player(data: Variant) -> Node:
 	p.team = d["team"] as int
 	_rules.note_team(id, p.team)
 	(p.get_node(^"PlayerWeapon") as PlayerWeapon).weapon_id = d["weapon"] as String  # refilled in its _ready
+	StartTrace.mark("player %d made" % id)
 	p.ready.connect(func() -> void: player_spawned.emit(id, p), CONNECT_ONE_SHOT)
 	return p
 
 
 func _on_player_spawned(id: int, p: Player) -> void:
 	_combat.register(p)  # on every peer: max health for its weapon, and its shots (host)
+	StartTrace.mark("player %d ready" % id)
 	if id == multiplayer.get_unique_id():
 		_hud.bind(p)
+		StartTrace.mark("HUD bound to our player")

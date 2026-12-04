@@ -8,6 +8,8 @@ extends RefCounted
 ## A picture arrived; texture_for(steam_id) has it now.
 signal loaded(steam_id: int)
 
+const StartTrace := preload("res://net/start_trace.gd")
+
 ## The palette fallback tiles pick from, by peer id.
 const FALLBACK_COLORS: Array[Color] = [
 	Color("#d9534f"), Color("#f0ad4e"), Color("#5cb85c"), Color("#5bc0de"),
@@ -41,7 +43,9 @@ func texture_for(steam_id: int) -> Texture2D:
 		return _textures[steam_id]
 	if _fetch.is_valid() and not _asked.has(steam_id):
 		_asked[steam_id] = true
+		StartTrace.mark("asking Steam for an avatar")
 		_fetch.call(steam_id)
+		StartTrace.mark("asked")
 	return null
 
 
@@ -51,6 +55,7 @@ func on_avatar_loaded(steam_id: int, size: int, data: PackedByteArray) -> void:
 		return
 	var img := Image.create_from_data(size, size, false, Image.FORMAT_RGBA8, data)
 	_textures[steam_id] = ImageTexture.create_from_image(img)
+	StartTrace.mark("an avatar arrived")
 	loaded.emit(steam_id)
 
 

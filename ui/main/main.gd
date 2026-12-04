@@ -38,11 +38,14 @@ const PAUSE_SCENE: PackedScene = preload("res://ui/main/pause_menu.tscn")
 const SETTINGS_SCENE: PackedScene = preload("res://ui/settings/settings_screen.tscn")
 const HOST_NAME: String = "Player 1"
 const LocalServer := preload("res://net/local_server.gd")
+const StartTrace := preload("res://net/start_trace.gd")
 const DebugStats := preload("res://ui/debug_stats.gd")
 const LOCAL_FIRST_TRY_S: float = 0.5  ## a started server's first join attempt waits this long
 const LOCAL_RETRY_S: float = 0.5  ## and each further one, while the server starts up
 const LOCAL_TRIES: int = 20
 const LOCAL_STOP_S: float = 3.0  ## after leaving, the server gets this long to close itself
+const LOADING_MAX_S: float = 15.0  ## the Loading cover waits this long at most for our player
+const LOADING_TAIL_FRAMES: int = 3  ## frames drawn under the cover once our player is in
 const LONG_FRAME_MS: float = 250.0  ## frames this long are logged (see _log_long_frame)
 const QUIT_WAIT_S: float = 1.5  ## quitting the game: the server gets this long to close itself
 const OWNER_WAIT_S: float = 30.0  ## --server with an owner token: quits if the owner is not in by then
@@ -68,6 +71,7 @@ var _local_tries: int = 0
 var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_S to close themselves
 var _loading: Control  ## the Loading cover, while a joiner's map loads under it
 var _last_frame_us: int = 0
+var _traced_phase: int = -1  ## the last phase StartTrace logged
 
 ## A covered map load has finished (or was given up when we left).
 signal _covered_load_done
@@ -214,6 +218,7 @@ func _log_long_frame() -> void:
 	if ms < LONG_FRAME_MS or Engine.get_process_frames() < 2:
 		return
 	var players: int = _match.get_node(^"Players").get_child_count() if _match != null else -1
+	StartTrace.mark("that was a %d ms frame" % roundi(ms))
 	print("Main: a %d ms frame at tick %d (phase %s, map %s, %d players)" % [
 		roundi(ms), NetworkTime.tick, Lobby.Phase.keys()[Lobby.phase], "in" if _match != null else "none", players])
 
@@ -404,19 +409,38 @@ func _load_match_covered() -> void:
 		await _covered_load_done
 		return
 	var cover := _show_loading()
+	StartTrace.begin("loading cover up (phase %s)" % Lobby.Phase.keys()[Lobby.phase])
 	await get_tree().process_frame
 	await get_tree().process_frame  # the cover is on screen before the long frame
 	if _loading == cover and _match == null:  # not left meanwhile
 		var t0: int = Time.get_ticks_msec()
 		load_match()
+		StartTrace.mark("map in the tree (tick %d)" % NetworkTime.tick)
 		await get_tree().process_frame
 		await get_tree().process_frame  # its first render, under the cover
 		print("Main: map loaded and drawn in %d ms (tick %d)" % [Time.get_ticks_msec() - t0, NetworkTime.tick])
+	if _loading == cover and _match != null:
+		_on_lobby_changed()  # the screens the phase wants, now that the map is in
+		_lift_cover_when_playing(cover)
+	elif _loading == cover:
+		_hide_loading()
+	_covered_load_done.emit()
+
+
+## The cover stays on until we play: our player is spawned (once the host starts the match) and its
+## first frames are drawn, which in a playtest stalled both games 1-2 s on a bare grey map. A peer
+## not in the match (it watches from the lobby) has none to wait for; LOADING_MAX_S at most.
+func _lift_cover_when_playing(cover: Control) -> void:
+	var end: int = Time.get_ticks_msec() + int(LOADING_MAX_S * 1000.0)
+	while _loading == cover and _match != null and Lobby.in_match() and _match.local_player() == null 			and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+	StartTrace.mark("our player is in (tick %d)" % NetworkTime.tick if _match != null and _match.local_player() != null else "no player to wait for")
+	for i: int in LOADING_TAIL_FRAMES:  # its first frames (camera, gun, the others) under the cover
+		await get_tree().process_frame
+		StartTrace.mark("frame %d after it drawn" % (i + 1))
 	if _loading == cover:
 		_hide_loading()
-		if _match != null:
-			_on_lobby_changed()  # the screens the phase wants, now that the map is in
-	_covered_load_done.emit()
+		StartTrace.mark("loading cover off")
 
 
 func _show_loading() -> Control:
@@ -636,6 +660,9 @@ func _on_lobby_changed() -> void:
 	# event. (Not the host: it loads its map last, on match_started, once everyone is ready.)
 	if not Lobby.is_host() and Lobby.phase != Lobby.Phase.LOBBY and _match == null:
 		_load_match_covered()
+	if Lobby.phase != _traced_phase:
+		_traced_phase = Lobby.phase
+		StartTrace.mark("phase %s (tick %d)" % [Lobby.Phase.keys()[Lobby.phase], NetworkTime.tick])
 	match Lobby.my_screen():
 		Lobby.Phase.LOBBY:
 			show_lobby_room()
