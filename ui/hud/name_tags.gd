@@ -110,7 +110,7 @@ func _tag_of(p: Player) -> Label3D:
 	tag.pixel_size = 0.0007
 	tag.font_size = 40
 	tag.outline_size = 12
-	tag.outline_modulate = Color("2b1d14")
+	tag.outline_modulate = GameTheme.BG
 	tag.position = Vector3.UP * tag_height
 	tag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tag.visible = false
