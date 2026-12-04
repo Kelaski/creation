@@ -11,7 +11,7 @@ const PIXEL_SIZE: float = 0.01
 const GLYPH_EM: float = 0.62
 ## Label plane sits just in front of the board face (board face is at z = -0.30).
 const LABEL_Z: float = -0.33
-const BOARD_CENTRE_Y: float = 5.0
+const BOARD_CENTER_Y: float = 5.0
 const SUB_Y: float = 3.9
 const HEAD_WITH_SUB_Y: float = 5.6
 const ONE_LINE_MAX_PX: int = 150
@@ -20,7 +20,7 @@ const SUB_MAX_PX: int = 70
 const MIN_PX: int = 40
 
 
-## text_margin: metres of board width not usable for text (frame, pillars).
+## text_margin: meters of board width not usable for text (frame, pillars).
 static func apply(root: Node3D, width: float, board_color: Color, text_color: Color,
 		headline: String, subline: String, text_margin: float) -> void:
 	var w: float = maxf(width, MIN_WIDTH)
@@ -35,7 +35,7 @@ static func apply(root: Node3D, width: float, board_color: Color, text_color: Co
 			board.material_override = mat
 	var avail: float = maxf(w - text_margin, 1.0)
 	var has_sub: bool = subline.strip_edges() != ""
-	var head_y: float = HEAD_WITH_SUB_Y if has_sub else BOARD_CENTRE_Y
+	var head_y: float = HEAD_WITH_SUB_Y if has_sub else BOARD_CENTER_Y
 	_label(root, "Headline", headline, _headline_px(headline, avail, has_sub), head_y, avail, board_color, text_color)
 	var sub: Label3D = _label(root, "Subline", subline, _sub_px(subline, avail), SUB_Y, avail, board_color, text_color)
 	sub.visible = has_sub

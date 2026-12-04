@@ -6,7 +6,7 @@ extends MoveTestBase
 ## than DROP while the ring is all you touch. (Buildings set into the edge stop you, as any wall.)
 ## Then, in each arena, sprinting straight into the border (0 degrees, at a facet seam, and 30
 ## degrees off it): you stop at the circle the motor holds you to (Motor.border_limit, the inner
-## face less your radius and safe margin) and no further, touching a wall that faces the centre,
+## face less your radius and safe margin) and no further, touching a wall that faces the center,
 ## without jitter: over PUSH_TICKS of pushing the radial position varies by under PUSH_JITTER; and a
 ## rollback replay of REPLAY_TICKS ticks there, from a snapshot, moves exactly as the first run.
 ##   godot --headless --path . res://tests/headless/border_smooth_check.tscn
@@ -22,7 +22,7 @@ const PUSH_ANGLES: Array[float] = [0.0, 30.0]  ## sprinting into the border, deg
 const PUSH_TICKS: int = 30
 const PUSH_JITTER: float = 0.001  ## m: the radial position may vary by less than this while pushing
 const PUSH_REACH: float = 0.001  ## m: how close to the circle counts as at it
-const PUSH_NORMAL_DEG: float = 0.5  ## the wall you touch there faces the centre within this
+const PUSH_NORMAL_DEG: float = 0.5  ## the wall you touch there faces the center within this
 const PUSH_START_IN: float = 3.0  ## m inside the circle the sprint starts
 const REPLAY_TICKS: int = 20  ## ticks on the circle replayed from a snapshot (netfox rollback)
 ## Rim-dome wedges: a dome whose back is closer to the ring than a player is wide, so running
@@ -33,7 +33,7 @@ const WEDGE_STOP_GO: int = 0  ## stop-go cycles allowed near it (prop_contact_ch
 const WEDGE_RUN_IN: float = 4.0  ## m of run-up along the ring
 const WEDGE_TICKS: int = 240
 ## In the crease, the body rests a safe margin off the dome, and Jolt's recovery (keeping that
-## margin) can leave it a couple of millimetres out along the dome's normal: this far past the
+## margin) can leave it a couple of millimeters out along the dome's normal: this far past the
 ## crease (along the ring) and outside the circle still counts as at it...
 const WEDGE_SQUEEZE: float = 0.01
 const WEDGE_OUT: float = 0.003
@@ -122,7 +122,7 @@ func _push_run(border: ArenaBorder, arena_name: String, deg: float) -> void:
 	var tag: String = "%s: sprinting into the border %.0f deg off head-on at %.1f deg (a seam)" % [arena_name, deg, rad_to_deg(start)]
 	_check(at >= 0 and max_r <= lim + PUSH_REACH, "%s stops at the circle r=%.3f, no further (reached it at tick %d, max r %.4f)" % [tag, lim, at, max_r])
 	_check(radial.size() == PUSH_TICKS and hi - lo < PUSH_JITTER, "%s: no jitter, radial position over %d ticks of pushing varies %.5f m (under %.3f)" % [tag, radial.size(), (hi - lo) if radial.size() > 0 else -1.0, PUSH_JITTER])
-	_check(radial.size() == PUSH_TICKS and bad_contact == 0, "%s: against a wall facing the centre (within %.1f deg) every tick there (%d ticks not)" % [tag, PUSH_NORMAL_DEG, bad_contact])
+	_check(radial.size() == PUSH_TICKS and bad_contact == 0, "%s: against a wall facing the center (within %.1f deg) every tick there (%d ticks not)" % [tag, PUSH_NORMAL_DEG, bad_contact])
 	# A rollback replay of ticks spent pushing on the circle moves exactly as the first run.
 	var snap: Dictionary = _snapshot()
 	var first: PackedVector3Array = await _push_ticks(c, ar, REPLAY_TICKS)
@@ -147,8 +147,8 @@ func _push_ticks(c: Vector3, ar: float, n: int) -> PackedVector3Array:
 	return out
 
 
-## A ring seam angle whose stretch of ring (a few metres either side, and the way in) is clear of
-## buildings and props: a player-sized sphere, every half metre from inside the start out to just
+## A ring seam angle whose stretch of ring (a few meters either side, and the way in) is clear of
+## buildings and props: a player-sized sphere, every half meter from inside the start out to just
 ## short of the ring, across the arc, overlaps nothing but the ground (shape queries, not rays: a
 ## ray starting inside a solid CSG dome finds no face, and a run started in there is no run).
 func _clear_seam(border: ArenaBorder) -> float:
@@ -180,7 +180,7 @@ func _clear_seam(border: ArenaBorder) -> float:
 	return step * 0.5
 
 
-## One run along the ring from `start` (radians): [catches, metres along the ring, first catch].
+## One run along the ring from `start` (radians): [catches, meters along the ring, first catch].
 func _run(border: ArenaBorder, start: float, dir: float) -> Array:
 	var c: Vector3 = border.global_position
 	await _place(c + Vector3(cos(start), 0.0, sin(start)) * (border.radius - 0.5) + Vector3(0, 0.2, 0))
@@ -282,7 +282,7 @@ func _on_circle(c: Vector3, ang: float, r: float) -> Vector3:
 	return c + Vector3(cos(ang), 0.0, sin(ang)) * r
 
 
-## Angle (radians round the border centre) of the last free spot at radius r, going from
+## Angle (radians round the border center) of the last free spot at radius r, going from
 ## `from_ang` towards `to_ang` (the dome): the crease. NAN if the way is never blocked.
 func _crease_angle(c: Vector3, from_ang: float, to_ang: float, r: float, y: float) -> float:
 	var steps: int = 400

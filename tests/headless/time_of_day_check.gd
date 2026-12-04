@@ -122,7 +122,7 @@ func _check_arena(size: String, path: String) -> void:
 		if not env.glow_enabled or absf(env.glow_intensity - p.glow_intensity) > EPS:
 			bad.append("glow")
 		if absf(sun.light_energy - p.light_energy) > EPS or not sun.light_color.is_equal_approx(p.light_color):
-			bad.append("sun colour / energy")
+			bad.append("sun color / energy")
 		# The light shines along its -Z.
 		if (-sun.global_basis.z).normalized().dot(p.light_direction()) < 0.999:
 			bad.append("sun direction %s, want %s" % [-sun.global_basis.z, p.light_direction()])
@@ -252,7 +252,7 @@ func _check_buildings(arena: Node3D) -> void:
 
 ## GPF: the arena ground. The Floor wears the patchy-grass ShaderMaterial (arena_ground.gdshader)
 ## with this arena's baked wear mask covering the whole floor; the park lawn and the outer ground
-## past the border wear the same material (one continuous ground); no dirt or grey grid left.
+## past the border wear the same material (one continuous ground); no dirt or gray grid left.
 func _check_floor(size: String, arena: Node3D) -> void:
 	var floor_cyl: CSGCylinder3D = arena.get_node_or_null(^"Floor") as CSGCylinder3D
 	var m: ShaderMaterial = floor_cyl.material as ShaderMaterial if floor_cyl != null else null

@@ -2,7 +2,7 @@ class_name Avatars
 extends RefCounted
 ## Players' Steam profile pictures for the top bar's tiles, by Steam id. texture_for() asks Steam
 ## once and returns null until the picture arrives (Steam.avatar_loaded), then emits `loaded`.
-## Off Steam (local ENet runs, the headless checks) nothing is ever asked: tiles show a coloured
+## Off Steam (local ENet runs, the headless checks) nothing is ever asked: tiles show a colored
 ## letter instead (fallback_color, initial). docs/decisions/2026-12-03-ffa-match-flow.md.
 
 ## A picture arrived; texture_for(steam_id) has it now.
@@ -59,7 +59,7 @@ func on_avatar_loaded(steam_id: int, size: int, data: PackedByteArray) -> void:
 	loaded.emit(steam_id)
 
 
-## A fallback tile's colour: the same for a peer id every time.
+## A fallback tile's color: the same for a peer id every time.
 static func fallback_color(id: int) -> Color:
 	return FALLBACK_COLORS[absi(id) % FALLBACK_COLORS.size()]
 

@@ -5,7 +5,7 @@ extends CanvasLayer
 ## marker, health and ammo, kill feed, damage numbers and the damage-direction indicator.
 ## bind(player) hooks up Health, PlayerWeapon and the map's Combat (set `combat` to it).
 
-## Speeds at or above this show in the "fast" colour (sprint is 7.4 m/s).
+## Speeds at or above this show in the "fast" color (sprint is 7.4 m/s).
 @export var fast_speed: float = 12.0
 @export var normal_color: Color = Color(1, 1, 1)
 @export var fast_color: Color = Color(1.0, 0.75, 0.3)

@@ -243,7 +243,7 @@ func _duration_fill(bar: AbilityBar, sl: AbilitySlots) -> void:
 	_check(is_equal_approx(a.x, -PI * 0.5) and is_equal_approx(a.y, -PI), "ability bar: the fill grows counter-clockwise from 12 o'clock (%s)" % a)
 
 
-## Your own Bubble up: a soft vignette round the screen in the bubble's colour, flashing on a hit.
+## Your own Bubble up: a soft vignette round the screen in the bubble's color, flashing on a hit.
 func _bubble_vignette() -> void:
 	var v: BubbleVignette = _hud.bubble_vignette
 	_p.slots.bubble_t = 0.0
@@ -254,7 +254,7 @@ func _bubble_vignette() -> void:
 		await get_tree().process_frame
 	_check(v.visible and v.strength() > 0.9, "your bubble up: the vignette shows (%.2f)" % v.strength())
 	var c: Color = v.color()
-	_check(Color(c, 1.0).is_equal_approx(Color(PlayerVisuals.BUBBLE_COLOR, 1.0)), "the vignette is the bubble's colour (%s)" % c)
+	_check(Color(c, 1.0).is_equal_approx(Color(PlayerVisuals.BUBBLE_COLOR, 1.0)), "the vignette is the bubble's color (%s)" % c)
 	_p.slots.bubble_t = 0.0
 	for i: int in 60:
 		await get_tree().process_frame
@@ -325,9 +325,9 @@ func _minimap_settings(mm: Minimap) -> void:
 	GameSettings.minimap_rotate = true
 	_check(not mm.view_forward().is_equal_approx(Vector3.FORWARD), "rotating: the way you face is up (%s)" % mm.view_forward())
 	GameSettings.minimap_centered = false
-	_check(mm.view_center().is_equal_approx(Vector3.ZERO) and mm.view_range() >= 30.0, "not centred: the whole arena, centred on it (%s, %.0f m)" % [mm.view_center(), mm.view_range()])
+	_check(mm.view_center().is_equal_approx(Vector3.ZERO) and mm.view_range() >= 30.0, "not centered: the whole arena, centered on it (%s, %.0f m)" % [mm.view_center(), mm.view_range()])
 	GameSettings.minimap_centered = true
-	_check(mm.view_center().is_equal_approx(_p.global_position), "centred on you")
+	_check(mm.view_center().is_equal_approx(_p.global_position), "centered on you")
 	GameSettings.minimap_icon_scale = 2.0
 	_check(is_equal_approx(mm.marker_radius(), Minimap.MARKER_RADIUS * 2.0), "marker size 200%% doubles the dots")
 	GameSettings.minimap_shape = 1
@@ -444,7 +444,7 @@ func _ffa_bar() -> void:
 	var dead: Array = bar.tiles().map(func(t: PlayerTile) -> bool: return t.dead)
 	_check(dead == [true, false, true], "players with no living player are dimmed (%s)" % [dead])
 	_check(bar.tiles()[2].modulate.a < 0.8 and bar.tiles()[1].modulate.a > 0.99, "a dimmed tile is see-through")
-	_check(bar.tiles()[0].letter.text == "P" and bar.tiles()[0].letter.visible, "no Steam picture: the name's letter on a coloured tile (%s)" % bar.tiles()[0].letter.text)
+	_check(bar.tiles()[0].letter.text == "P" and bar.tiles()[0].letter.visible, "no Steam picture: the name's letter on a colored tile (%s)" % bar.tiles()[0].letter.text)
 	_ffa_state(m, FfaRound.Phase.LIVE, {"end_tick": 1000 + 5400})
 	_check(bar.clock.text == "1:30" and bar.status.text == "", "live: the time left (%s / %s)" % [bar.clock.text, bar.status.text])
 	_ffa_state(m, FfaRound.Phase.OVERTIME, {"end_tick": 900, "leaders": [7, me]})
@@ -541,7 +541,7 @@ func _tag_hud() -> void:
 	_check(th.clock.text == "1:30", "clock with 5400 ticks left reads 1:30 (%s)" % th.clock.text)
 	_tag_state(m, TagRound.Phase.HELD, {"holder": 7, "holding_team": 1, "end_tick": 1000 + 5401})
 	_check(th.clock.text == "1:31", "clock rounds up (%s)" % th.clock.text)
-	_check(th.clock.modulate.is_equal_approx(TagHud.TEAM_COLORS[1]), "clock is tinted with the holding team's colour")
+	_check(th.clock.modulate.is_equal_approx(TagHud.TEAM_COLORS[1]), "clock is tinted with the holding team's color")
 	_tag_state(m, TagRound.Phase.DROPPED, {"holder": 0, "holding_team": 1, "end_tick": 900})
 	_check(th.clock.text == "OVERTIME", "clock reads OVERTIME in overtime (%s)" % th.clock.text)
 	_check(th.phase_text.text == "OVERTIME! GRAB THE TAG", "phase text in overtime (%s)" % th.phase_text.text)
@@ -619,8 +619,8 @@ func _tag_hud() -> void:
 	_hud.tag_match = null
 
 
-## Another player straight ahead gets a name tag in their colour; looking away hides it after the
-## linger; the body wears the colour too.
+## Another player straight ahead gets a name tag in their color; looking away hides it after the
+## linger; the body wears the color too.
 func _name_tags() -> void:
 	await _place(Vector3(0, 0.05, 60))
 	var other: Player = PLAYER_SCENE.instantiate() as Player
@@ -635,7 +635,7 @@ func _name_tags() -> void:
 	_check(tag != null and "Player 2" in tag.text, "name tag: shows the name (%s)" % (tag.text if tag else ""))
 	var body := other.visuals.get_node(^"Body") as MeshInstance3D
 	var mat := body.material_override as StandardMaterial3D
-	_check(mat != null and mat.albedo_color == PlayerColors.color_of(2), "body colour: the player's colour")
+	_check(mat != null and mat.albedo_color == PlayerColors.color_of(2), "body color: the player's color")
 	_set_input(Vector2.ZERO, PI * 0.5)  # look away
 	for i: int in 40:
 		await get_tree().process_frame

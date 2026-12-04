@@ -10,7 +10,7 @@ extends Node3D
 @export var tilt_speed: float = 8.0
 ## Eye height change per second when crouching / standing.
 @export var eye_speed: float = 6.0
-## Hardest landing dip (metres) and how fast it recovers.
+## Hardest landing dip (meters) and how fast it recovers.
 @export var land_dip_max: float = 0.25
 @export var land_dip_recover: float = 1.5
 

@@ -75,7 +75,7 @@ func leaf_transform(f: float) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3(HINGE_GAP, 0.0, 0.0) + q) * turn * Transform3D(Basis.IDENTITY, -q)
 
 
-## The body's box centre transform (world) at open fraction f, shrunk boxes use it for queries.
+## The body's box center transform (world) at open fraction f, shrunk boxes use it for queries.
 func box_transform_at(f: float) -> Transform3D:
 	return global_transform * leaf_transform(f) * Transform3D(Basis.IDENTITY, Vector3(width * 0.5, height * 0.5, 0.0))
 
@@ -98,7 +98,7 @@ static func has_leaf(w: float, h: float, damage: int) -> bool:
 	return ok
 
 
-## The w x h leaf (hinge edge on x = 0, the leaf along +X, centred on z = 0) as a MeshInstance3D in
+## The w x h leaf (hinge edge on x = 0, the leaf along +X, centered on z = 0) as a MeshInstance3D in
 ## door paint `paint` (doorpaint, doorpaint_red, doorpaint_green): door.glb's mesh of that size and
 ## damage, or the default leaf scaled to it when door.glb has none (rebuild it: kit.py door_set).
 static func leaf_instance(w: float, h: float, paint: String, damage: int) -> MeshInstance3D:

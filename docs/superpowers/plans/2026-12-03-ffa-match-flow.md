@@ -9,8 +9,8 @@
 **Architecture (approach A, approved 2026-12-03):** two host-run nodes in the map scene, built like `TagMatch`: host-owned state, one reliable full-state event when it changes, the same snapshot sent to a joiner before their player spawns, and the rules in a pure class that headless checks can test.
 - `FfaMatch` (`modes/ffa/ffa_match.gd`) + pure `FfaRound` (`modes/ffa/ffa_round.gd`): phases COUNTDOWN → LIVE → OVERTIME → OVER, the end tick, deciding the winner. Free-for-all only.
 - `MatchScores` (`combat/match_scores.gd`): kills, deaths and ping per peer. Both modes.
-- `Avatars` (`net/avatars.gd`): Steam id → `Texture2D` cache, with a coloured-initial fallback.
-- HUD: `FfaBar` + `PlayerTile.tscn` (top centre) and `Scoreboard` (hold Tab; the end screen reuses it).
+- `Avatars` (`net/avatars.gd`): Steam id → `Texture2D` cache, with a colored-initial fallback.
+- HUD: `FfaBar` + `PlayerTile.tscn` (top center) and `Scoreboard` (hold Tab; the end screen reuses it).
 
 Rejected: B (everything in `FfaRules`/`combat.gd`: `RefCounted` has no RPCs or tick, and `combat.gd` is already 845 lines) and C (each game counting kills from the kill feed: joiners miss history, nobody knows the other players' ping).
 
@@ -93,7 +93,7 @@ Skills: `godot-prompter:web-services` (async callbacks), `godot-prompter:godot-u
   - `texture_for(steam_id) -> Texture2D` returns null until loaded, then calls `getPlayerAvatar` once;
   - `avatar_loaded` builds an `ImageTexture` from the RGBA data and emits `loaded(steam_id)`;
   - no Steam (`SteamLobbies.available()` false) → never loaded.
-  - `static fallback_color(id) -> Color` returns a fixed colour per peer id.
+  - `static fallback_color(id) -> Color` returns a fixed color per peer id.
 - [ ] Commit `feat(ui): Steam avatar cache`.
 
 ### Task F6: Top bar (FfaBar and PlayerTile)
@@ -101,7 +101,7 @@ Skills: `godot-prompter:hud-system`, `godot-prompter:godot-ui`.
 
 - [ ] Write a failing `hud_check` case: with three scores the bar shows three tiles in kill order, your own tile is underlined, a dead player's tile is dimmed, the clock reads `m:ss` (and is hidden with no limit), and "First to 20" is shown. It is hidden in tag mode.
 - [ ] `ui/hud/player_tile.tscn/.gd` (MCP): a fixed-size `PanelContainer`, an avatar `TextureRect` (with a `ColorRect` + initial `Label` fallback), a kills `Label`, an underline `ColorRect`, and `set_dead(bool)` through `modulate`.
-- [ ] `ui/hud/ffa_bar.gd` + nodes in `ui/player_hud.tscn` (MCP), anchored top centre: `Clock`, `Target`, and `Tiles` (an `HBoxContainer`). It rebuilds the tiles on `MatchScores.changed`, refreshes the clock in `_process` from `FfaRound.end_tick` and `NetworkTime.tick`, and reads dead or alive from `combat.is_alive`. It shows COUNTDOWN's seconds and "Overtime".
+- [ ] `ui/hud/ffa_bar.gd` + nodes in `ui/player_hud.tscn` (MCP), anchored top center: `Clock`, `Target`, and `Tiles` (an `HBoxContainer`). It rebuilds the tiles on `MatchScores.changed`, refreshes the clock in `_process` from `FfaRound.end_tick` and `NetworkTime.tick`, and reads dead or alive from `combat.is_alive`. It shows COUNTDOWN's seconds and "Overtime".
 - [ ] `ui/player_hud.gd`: `bind` passes `FfaMatch`, `MatchScores` and `Avatars`, and shows `FfaBar` or `TagHud` by mode.
 - [ ] Run `hud_check`, then commit `feat(hud): free-for-all top bar of player tiles`.
 

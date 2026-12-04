@@ -12,7 +12,7 @@ extends MoveTestBase
 ## held on (wallrun_t and the fall reset each tick, "at wall-run speed"), same 5% rule, never
 ## losing the wall; (c) a run along a building face ends at its outside corner (no wrap), and at
 ## either bend exactly as with wall following off; towers' runs end exactly as with following off;
-## on the 7-degree wall at most the first turn is followed (the per-metre gate); (d) the ring
+## on the 7-degree wall at most the first turn is followed (the per-meter gate); (d) the ring
 ## closes the Floor: rays out at 360 directions x 3 heights hit the border's inner face at the
 ## Floor radius, the ground is flush right up to the ring, and sprinting out never passes it.
 
@@ -25,10 +25,10 @@ const CHAMFER_POS: Vector3 = Vector3(20, 5, 8)  ## 10 x 10 x 10 box: west face x
 const CHAMFER_LEN: float = 4.0  ## length of a bent building's bend face
 const BEND_POS: Vector3 = Vector3(0, 5, 25)  ## 10 x 10 x 10 box: west face x = -5 up to z = 30, then a BEND_DEG face
 const BEND_DEG: float = 20.0
-## Round 24-sided towers spanning the Rim domes' radii (3-4.5 m): [centre, radius, sides].
+## Round 24-sided towers spanning the Rim domes' radii (3-4.5 m): [center, radius, sides].
 const TOWERS: Array[Array] = [[Vector3(-25, 5, -15), 3.5, 24], [Vector3(-25, 5, 0), 3.0, 24], [Vector3(-25, 5, 15), 4.5, 24]]
 ## A round wall of 1 m facets turning ~7 degrees each (7 deg/m: under the per-step cap, over the
-## per-metre gate): 51 sides, corner radius 0.5 / sin(180/51 deg).
+## per-meter gate): 51 sides, corner radius 0.5 / sin(180/51 deg).
 const CURVE7_POS: Vector3 = Vector3(0, 5, -26)
 const CURVE7_SIDES: int = 51
 const CURVE7_R: float = 8.12
@@ -67,7 +67,7 @@ func _ready() -> void:
 			if h >= 12.0:
 				_check(float(b["end_t"]) >= _p.motor.tuning.wallrun_time - 0.0001, "(b) r=%.0f border run at %.0f m lasts its full wallrun_time (%.3f s)" % [r, h, b["end_t"]])
 		# Starting 0.1 m before a seam (the first turn comes at once: it must not wait on the
-		# per-metre gate with a stale normal).
+		# per-meter gate with a stale normal).
 		var seam_a: float = PI / float(_border.segments) - 0.1 / r
 		for h: float in [2.0, 12.0]:
 			var s: Dictionary = await _border_run(h, false, seam_a)
@@ -176,9 +176,9 @@ func _yaw_of(dir: Vector3) -> float:
 
 ## Steps until the run started and then ended (or max ticks). Records the horizontal speed of
 ## every tick spent wall-running. `follow` gives the direction to face each tick; `hold` keeps the
-## run on (wallrun_t and the fall reset each tick) for a long, level run. `centre`: the arc is
+## run on (wallrun_t and the fall reset each tick) for a long, level run. `center`: the arc is
 ## measured round this point.
-func _record(follow: Callable, max_ticks: int, hold: bool, stop_arc: float = -1.0, centre: Vector3 = Vector3.ZERO) -> Dictionary:
+func _record(follow: Callable, max_ticks: int, hold: bool, stop_arc: float = -1.0, center: Vector3 = Vector3.ZERO) -> Dictionary:
 	var speeds: PackedFloat32Array = []
 	var started: bool = false
 	var end_t: float = 0.0
@@ -193,7 +193,7 @@ func _record(follow: Callable, max_ticks: int, hold: bool, stop_arc: float = -1.
 			_p.motor.wallrun_t = 0.0
 			_p.velocity.y = 0.0
 		await _step()
-		var rel: Vector3 = _p.global_position - centre
+		var rel: Vector3 = _p.global_position - center
 		if _p.motor.wallrunning:
 			if not started:
 				started = true
@@ -215,9 +215,9 @@ func _flat_run(h: float = 2.0) -> Dictionary:
 	return await _record(func() -> Vector3: return Vector3.FORWARD, 200, false)
 
 
-## Counter-clockwise tangent round `centre` at the player (+Z first from angle 0).
-func _tangent_round(centre: Vector3) -> Vector3:
-	var a: float = atan2(_p.global_position.z - centre.z, _p.global_position.x - centre.x)
+## Counter-clockwise tangent round `center` at the player (+Z first from angle 0).
+func _tangent_round(center: Vector3) -> Vector3:
+	var a: float = atan2(_p.global_position.z - center.z, _p.global_position.x - center.x)
 	return Vector3(-sin(a), 0, cos(a))
 
 
@@ -263,7 +263,7 @@ func _corner_run() -> void:
 
 
 ## Along the west face (normal -X) of a bent building, into its bend: the 45-degree chamfer, and
-## a 20-degree bend after the straight 10 m wall (gentle enough per metre after that run that only
+## a 20-degree bend after the straight 10 m wall (gentle enough per meter after that run that only
 ## the wallrun_follow_deg cap stops it).
 func _chamfer_run() -> void:
 	for b: Array in [[CHAMFER_POS, 45.0], [BEND_POS, BEND_DEG]]:
@@ -308,9 +308,9 @@ func _face_run(face_x: float, z0: float) -> Dictionary:
 
 ## Round each tower, facing along it (a player trying to orbit it), from its west side heading
 ## -Z (counter-clockwise), with the shipped tuning and again with wall following off (the old
-## motor's behaviour). Towers whose facets turn more than wallrun_follow_deg must behave exactly
-## as with following off; a curve of small facets under the cap (7 degrees every metre) is the
-## per-metre gate's: at most the run's first turn (the start allowance) is followed, then it ends.
+## motor's behavior). Towers whose facets turn more than wallrun_follow_deg must behave exactly
+## as with following off; a curve of small facets under the cap (7 degrees every meter) is the
+## per-meter gate's: at most the run's first turn (the start allowance) is followed, then it ends.
 func _tower_runs() -> void:
 	for t: Array in TOWERS + [[CURVE7_POS, CURVE7_R, CURVE7_SIDES]]:
 		var pos: Vector3 = t[0]
@@ -333,11 +333,11 @@ func _tower_runs() -> void:
 		if facet_deg > shipped.wallrun_follow_deg:
 			_check(float(on["normal_turn"]) < 0.01, "%s: its seams are never followed (normal turned %.2f deg)" % [tag, on["normal_turn"]])
 			_check(on_s.size() == off_s.size(), "%s: a run round it lasts exactly as with wall following off (%d vs %d ticks)" % [tag, on_s.size(), off_s.size()])
-			# The arc is measured round the centre while the run carries on straight past the seam,
+			# The arc is measured round the center while the run carries on straight past the seam,
 			# so the old motor's run already reads a little over two facets: no further than that.
 			_check(float(on["arc"]) <= float(off["arc"]) + deg_to_rad(1.0) and float(on["end_t"]) < shipped.wallrun_time - 0.1, "%s: the run ends at its first seams, as with following off (%.1f vs %.1f deg round it, %.3f s)" % [tag, rad_to_deg(on["arc"]), rad_to_deg(off["arc"]), on["end_t"]])
 		else:
-			_check(float(on["normal_turn"]) <= facet_deg + 0.1, "%s: the per-metre gate follows at most the first seam (normal turned %.2f deg)" % [tag, on["normal_turn"]])
+			_check(float(on["normal_turn"]) <= facet_deg + 0.1, "%s: the per-meter gate follows at most the first seam (normal turned %.2f deg)" % [tag, on["normal_turn"]])
 			# One turn followed means the straight run past the next seams starts one facet later.
 			_check(float(on["arc"]) <= float(off["arc"]) + deg_to_rad(2.0 * facet_deg) and float(on["end_t"]) < shipped.wallrun_time - 0.5, "%s: the run ends about a facet past where it does with following off (%.1f vs %.1f deg round it, %.3f s)" % [tag, rad_to_deg(on["arc"]), rad_to_deg(off["arc"]), on["end_t"]])
 

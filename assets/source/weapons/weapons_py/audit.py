@@ -1,7 +1,7 @@
 # Weapon model audit (run in Blender after weapons.py is loaded):
 #   g = {}; exec(open(".../weapons_py/audit.py").read(), g); g["audit_all"]()
 # Builds each gun's pieces without joining them and reports, per gun:
-# - z-fight pairs: two pieces of different colours whose faces face the same way, within ZF_GAP of the
+# - z-fight pairs: two pieces of different colors whose faces face the same way, within ZF_GAP of the
 #   same plane and overlapping by more than ZF_AREA where it shows (not buried in a third piece), so
 #   the renderer can't tell which is in front; reload-only parts (hidden at rest) are left out;
 # - moving-part clips: a vertex of a moving part (pump, bolt, charging handle, drum) inside a solid
@@ -120,7 +120,7 @@ def zfights(pieces):
         for j in range(i + 1, len(pieces)):
             B = pieces[j]
             if A["mat"] == B["mat"]:
-                continue  # one colour: nothing to flicker between
+                continue  # one color: nothing to flicker between
             if any(A["lo"][k] > B["hi"][k] + 0.001 or B["lo"][k] > A["hi"][k] + 0.001 for k in range(3)):
                 continue
             for na, da, pa in A["faces"]:

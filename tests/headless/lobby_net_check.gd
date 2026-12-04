@@ -498,7 +498,7 @@ const PATH_HALF_WIDTH: float = 0.35  ## a: the player's half-width, for the segm
 
 
 ## Breadth-first search over a PATH_STEP grid from `start` for the nearest grid point whose eye
-## sees `chest`, walking only segments a player fits along (rays at PATH_PROBE_UP, centre and both
+## sees `chest`, walking only segments a player fits along (rays at PATH_PROBE_UP, center and both
 ## sides, on Combat.MASK_WALLS) with floor under every point. Returns the waypoints after the start
 ## (empty if none within PATH_REACH steps).
 func _path_to_sight(space: PhysicsDirectSpaceState3D, start: Vector3, eye_up: float, chest: Vector3, skip: Array[RID]) -> Array[Vector3]:
@@ -535,7 +535,7 @@ func _path_to_sight(space: PhysicsDirectSpaceState3D, start: Vector3, eye_up: fl
 	return []
 
 
-## A player fits along p -> q: rays at each PATH_PROBE_UP height, on the centre line and
+## A player fits along p -> q: rays at each PATH_PROBE_UP height, on the center line and
 ## PATH_HALF_WIDTH to either side, all clear.
 func _walkable(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, skip: Array[RID]) -> bool:
 	var side: Vector3 = Vector3(q.z - p.z, 0.0, p.x - q.x).normalized() * PATH_HALF_WIDTH

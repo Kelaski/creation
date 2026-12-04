@@ -434,7 +434,7 @@ func _load_match_covered() -> void:
 
 
 ## The cover stays on until we play: our player is spawned (once the host starts the match) and its
-## first frames are drawn, which in a playtest stalled both games 1-2 s on a bare grey map. A peer
+## first frames are drawn, which in a playtest stalled both games 1-2 s on a bare gray map. A peer
 ## not in the match (it watches from the lobby) has none to wait for; LOADING_MAX_S at most.
 func _lift_cover_when_playing(cover: Control) -> void:
 	var end: int = Time.get_ticks_msec() + int(LOADING_MAX_S * 1000.0)

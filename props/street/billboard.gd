@@ -1,7 +1,7 @@
 @tool
 class_name Billboard
 extends Node3D
-## Rim billboard: brick base, posts, framed board. Per-instance slogan, colours and width; the
+## Rim billboard: brick base, posts, framed board. Per-instance slogan, colors and width; the
 ## width scales the model (visuals and collision) along X. Text is Label3D on the -Z face.
 
 @export var headline: String = "BUY MORE STUFF":
@@ -20,7 +20,7 @@ extends Node3D
 	set(v):
 		text_color = v
 		_apply()
-## Total width in metres (model is 10 m wide).
+## Total width in meters (model is 10 m wide).
 @export_range(2.0, 30.0, 0.5, "or_greater") var width: float = 10.0:
 	set(v):
 		width = v

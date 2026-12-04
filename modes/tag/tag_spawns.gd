@@ -16,7 +16,7 @@ const EYE_HEIGHT: float = 1.6
 const TARGET_HEIGHT: float = 1.0
 ## An enemy this close counts as seeing a respawn point, walls or not (TagRush's _seen_by, 12 m).
 const SEEN_NEAR: float = 12.0
-## Distance between neighbouring ring points (m); a ring's radius is its number times this.
+## Distance between neighboring ring points (m); a ring's radius is its number times this.
 const RING_STEP: float = 1.5
 ## Points of each zone checked for line of sight (TagRush: at least 4 each).
 const PROBE_COUNT: int = 4
@@ -237,7 +237,7 @@ func _anchor(id: int, team: int, state: TagRound, positions: Dictionary[int, Vec
 	return [state.tag_pos, MIN_ANCHOR_DIST]
 
 
-## Ring number `r` round `center`: the centre itself for 0, else 6 * r points at r * step metres.
+## Ring number `r` round `center`: the center itself for 0, else 6 * r points at r * step meters.
 func _ring_points(center: Vector3, r: int, step: float) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var n: int = maxi(1, r * 6)

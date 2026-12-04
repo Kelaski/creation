@@ -36,7 +36,7 @@ const LIT_GLASS_GLOW: float = 0.5
 @export var shadow_distance: float = 80.0
 @export var sky_radiance_size: Sky.RadianceSize = Sky.RADIANCE_SIZE_128
 ## Arena pieces smaller than this (world bounding-box diagonal, m) cast no sun shadow: bolts,
-## lenses, brick lumps and other clutter whose few-centimetre shadows nobody sees, but which cost
+## lenses, brick lumps and other clutter whose few-centimeter shadows nobody sees, but which cost
 ## a shadow draw call per split (small street at dusk: 2062 -> about 1500 draw calls). 0 = off.
 @export var small_caster_size: float = 0.6
 

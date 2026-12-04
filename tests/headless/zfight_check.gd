@@ -6,7 +6,7 @@ extends Node
 ## PLANE_EPS of the other's plane) and overlap by more than AREA_MIN. A visible Label3D fights when
 ## a same-facing mesh face lies within LABEL_EPS of its plane under it (overlap > AREA_MIN).
 ## Triangles are bucketed by a coarse normal and a PLANE_EPS plane offset, then by a CELL m grid
-## in their plane, so only near neighbours are compared.
+## in their plane, so only near neighbors are compared.
 ## Spot bands (Q1): the library sign's "z-fighting" was not geometry. Its two sign spots sat 0.6 m
 ## below the panel and lit it at 64 degrees off its normal: the clustered renderer culls a spot by
 ## a coarse cone, and a surface grazed near the cone's edge is lit in stepped screen-tile bands
@@ -38,7 +38,7 @@ const SPOT_GRAZE: float = 60.0
 ## The cone's rim may meet a surface more obliquely than its axis, but not nearly edge-on.
 const SPOT_EDGE_GRAZE: float = 75.0
 const NORMAL_QUANT: float = 4.0
-## Groups printed per arena (by hit count); the rest are summarised in one line (ZFIGHT_ALL=1 in the
+## Groups printed per arena (by hit count); the rest are summarized in one line (ZFIGHT_ALL=1 in the
 ## environment prints every group).
 const MAX_GROUPS: int = 40
 
@@ -50,8 +50,8 @@ var _c: PackedVector3Array
 var _n: PackedVector3Array
 var _d: PackedFloat32Array
 var _owner: PackedInt32Array
-## Per triangle: its mean vertex colour (white without a colour array). Two triangles of one surface
-## share its material, so they only show a fight where their colours differ (vcol_flat paint).
+## Per triangle: its mean vertex color (white without a color array). Two triangles of one surface
+## share its material, so they only show a fight where their colors differ (vcol_flat paint).
 var _col: PackedColorArray
 var _owners: Array[String] = []
 var _buckets: Dictionary = {}
@@ -262,7 +262,7 @@ func _coplanar(groups: Dictionary) -> void:
 					var ib: int = all[lb[0]]
 					# One surface (a building's joined SM_<name>: every detail piece of a material in
 					# one mesh) fights with itself only where two of its pieces' faces coincide in
-					# different paint (vertex colour); same paint on one material draws the same.
+					# different paint (vertex color); same paint on one material draws the same.
 					if _owner[ia] == _owner[ib] and not _paint_differs(ia, ib):
 						continue
 					for li: int in la:
@@ -365,7 +365,7 @@ func _cast(o: Vector3, dir: Vector3, reach: float) -> Array:
 	return [] if hit_n == Vector3.ZERO else [best, hit_n]
 
 
-## True when two triangles' paint (vertex colour) differs visibly.
+## True when two triangles' paint (vertex color) differs visibly.
 func _paint_differs(i: int, j: int) -> bool:
 	var a: Color = _col[i]
 	var b: Color = _col[j]

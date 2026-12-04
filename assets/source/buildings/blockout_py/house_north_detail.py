@@ -477,7 +477,7 @@ for k in range(8):
 # off down to the sheathing boards), shingles curling at the edges, snapped rafters jutting from
 # its sides, bricks and plaster from the house wall lying on it, tar paper hanging off the foot.
 # All of it a few cm proud of the walk surface (visual only; the collision is the Task 3P ramp).
-# The blockout's stand-in slab (a 14 cm grey box over the ramp, its grey shingle bars and torn
+# The blockout's stand-in slab (a 14 cm gray box over the ramp, its gray shingle bars and torn
 # edge pieces) goes: this layer replaces it, on the ramp's own surface where the feet are. Its
 # rafters go too (Q1 grounding: set under the removed slab, they hung in the air off its north
 # edge); the RafterStubs below are this layer's.

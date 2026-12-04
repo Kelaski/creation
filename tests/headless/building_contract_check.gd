@@ -283,7 +283,7 @@ func _footprint(b: Building) -> void:
 	_check(absf((hi.x - lo.x) - 10.0) <= TOL and absf((hi.y - lo.y) - 10.0) <= TOL,
 		"footprint ~ 10 x 10 (got %.2f x %.2f)" % [hi.x - lo.x, hi.y - lo.y])
 	var c: Vector2 = (lo + hi) * 0.5
-	_check(absf(c.x - b.global_position.x) <= TOL and absf(c.y - b.global_position.z) <= TOL, "footprint centred on the building in world XZ")
+	_check(absf(c.x - b.global_position.x) <= TOL and absf(c.y - b.global_position.z) <= TOL, "footprint centered on the building in world XZ")
 	# A wider footing (a Ground body) must not widen the footprint.
 	var footing: StaticBody3D = StaticBody3D.new()
 	footing.name = "GroundWide"

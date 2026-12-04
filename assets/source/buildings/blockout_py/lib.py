@@ -28,7 +28,7 @@ def start(origin, detail=False):
     S["count"] = {}
     S["mats"] = {}
     S["coll"] = bpy.context.scene.collection
-    S["zf_moves"] = {}  # zf_resolve: (piece, direction) -> net push in metres, over the build
+    S["zf_moves"] = {}  # zf_resolve: (piece, direction) -> net push in meters, over the build
     S["zf_hist"] = []
     # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
     # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
@@ -167,7 +167,7 @@ def _crested_top(a, b1, y1, openings, crested):
     return False
 
 
-PENT_TAN = 1.7321  # tan 60 degrees: a pent top's fall per metre of wall thickness
+PENT_TAN = 1.7321  # tan 60 degrees: a pent top's fall per meter of wall thickness
 
 
 def _wall_pieces(base, a0w, a1w, y0, y1, openings, crested, mkey, mk_box, mk_crest, top_crest=False, mk_pent=None):

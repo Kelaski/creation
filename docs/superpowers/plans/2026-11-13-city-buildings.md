@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4.7.2, typed GDScript, Jolt, godot-ai MCP.
 
-**Spec:** `docs/decisions/2026-11-13-city-buildings.md` (decisions, including the reopened rows of `2026-11-13-set-maps.md`), plus the approved design in this conversation (the CSG recipe, the placement rule, summarised below).
+**Spec:** `docs/decisions/2026-11-13-city-buildings.md` (decisions, including the reopened rows of `2026-11-13-set-maps.md`), plus the approved design in this conversation (the CSG recipe, the placement rule, summarized below).
 
 ## Global Constraints
 - Strict static typing; `@onready`/`@export`/composition/signals-in-code (CLAUDE.md). Scripts/scenes via the godot-ai MCP, saved via MCP; filesystem scan after a new `class_name`, before any headless run.

@@ -51,7 +51,7 @@ first ~1.5 s after a player joins. Inputs match on both sides. It isn't caused b
 within 0.0003 m.
 
 **Cause found and fixed (Task 8d): ENet's packet throttle, not netfox.** Just after a connection
-starts, ordinary RTT jitter (a busy machine, frame-quantised RTT) looks like congestion to ENet's adaptive
+starts, ordinary RTT jitter (a busy machine, frame-quantized RTT) looks like congestion to ENet's adaptive
 throttle. It falls to 2-8 of 32 for a whole 5 s throttle epoch, and the sender drops 70-94% of
 unreliable packets (netfox's inputs and states), up to 13-31 in a row. netfox's input redundancy covers
 4 ticks, so the host never gets some of the joiner's inputs and never simulates those ticks. Seen on LAN

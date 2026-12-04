@@ -4,7 +4,7 @@ extends MoveTestBase
 ## says, at any frame rate. Each prop's -X face, sprinting head-on and 30 / 60 / 80 degrees off it,
 ## twice: ticks in physics frames, and ticks from the process loop at RENDER_FPS (as a match runs
 ## them: netfox's physics_factor is then tick time / frame time, not 1).
-##  (a) the same ticks move the same whatever the frame rate (MATCH metres apart at most);
+##  (a) the same ticks move the same whatever the frame rate (MATCH meters apart at most);
 ##  (b) head-on, you reach the face (not held off it) with at most STOP_GO stop-go cycles;
 ##  (c) glancing, along the face you keep sin(angle) x sprint speed (SLIDE_KEEP of it), with no
 ##      tick-to-tick speed sawtooth (reversals over WOBBLE m/s) on the way in or along it.
@@ -14,7 +14,7 @@ const RENDER_FPS: int = 240
 const RUN_TICKS: int = 70
 const SPRINT: float = 7.4
 const MATCH: float = 0.01
-const TOUCH: float = 0.02 + 0.001  ## this close (metres) to the face is touching it: 2 cm plus the body's safe margin
+const TOUCH: float = 0.02 + 0.001  ## this close (meters) to the face is touching it: 2 cm plus the body's safe margin
 const SLIDE_KEEP: float = 0.9
 ## Speed reversals over this (m/s) on the way in or along the face are a sawtooth.
 const WOBBLE: float = 0.6

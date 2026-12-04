@@ -30,7 +30,7 @@ const G_IMPACT: StringName = &"fx_impact"
 const G_BLAST: StringName = &"fx_blast"
 
 @export var combat: Combat
-## Tracer colour and the colour of the muzzle flash.
+## Tracer color and the color of the muzzle flash.
 @export var tracer_color: Color = Color(1.0, 0.9, 0.4)
 
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
@@ -206,9 +206,9 @@ func add_tracer(from: Vector3, to: Vector3) -> void:
 	mi.add_to_group(G_TRACER)
 	add_child(mi)
 	var total: float = from.distance_to(to)
-	var fly: Callable = func(travelled: float) -> void:
-		var tail: Vector3 = from.move_toward(to, maxf(travelled - TRACER_LENGTH, 0.0))
-		var head: Vector3 = from.move_toward(to, travelled)
+	var fly: Callable = func(traveled: float) -> void:
+		var tail: Vector3 = from.move_toward(to, maxf(traveled - TRACER_LENGTH, 0.0))
+		var head: Vector3 = from.move_toward(to, traveled)
 		var length: float = tail.distance_to(head)
 		mi.visible = length >= 0.05
 		if mi.visible:

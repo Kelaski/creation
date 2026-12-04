@@ -1,7 +1,7 @@
 extends Node
 ## Furniture draw distance (small arena): a building's furniture_view_end must reach past every
 ## spot a player could see that furniture from, so it never pops out while in sight. For each
-## furniture piece (its centre and its top), rays go to eye points (EYE m over the first surface
+## furniture piece (its center and its top), rays go to eye points (EYE m over the first surface
 ## found straight down -- streets, lawns, roofs) on a GRID m lattice inside the arena border; the
 ## longest clear ray (no collision in between: walls, boards and closed panels block it, open
 ## windows and doorways do not) is the furthest anyone sees it from. furniture_view_end must be

@@ -8,7 +8,7 @@ extends Control
 ## Everything is drawn from the TagMatch's state, each frame and on every state event, so the
 ## clock is the same on every game.
 
-## Team colours by team index (the names are TagMatch.TEAM_NAMES).
+## Team colors by team index (the names are TagMatch.TEAM_NAMES).
 const TEAM_COLORS: Array[Color] = PlayerColors.TEAM
 ## The marker floats this far above the tag lying on the ground (m).
 const MARKER_LIFT: float = 1.4
@@ -19,7 +19,7 @@ const MARKER_COLOR: Color = Color(1.0, 0.8, 0.15)
 
 ## Ticks a second. 0 = NetworkTime.tickrate (the checks set it).
 var tickrate: int = 0
-## Where the marker is, in screen pixels (its centre).
+## Where the marker is, in screen pixels (its center).
 var marker_screen_pos: Vector2 = Vector2.ZERO
 
 var _match: TagMatch
@@ -197,14 +197,14 @@ func _update_marker(s: TagRound) -> void:
 	var sp: Vector2 = cam.unproject_position(world)
 	if cam.is_position_behind(world) or not rect.has_point(sp):
 		# Off screen or behind you: on the edge, towards where it is (reversed when behind).
-		var centre: Vector2 = screen * 0.5
-		var dir: Vector2 = sp - centre
+		var center: Vector2 = screen * 0.5
+		var dir: Vector2 = sp - center
 		if cam.is_position_behind(world):
 			dir = -dir
 		dir = dir.normalized() if dir.length() >= 1.0 else Vector2(0.0, 1.0)
 		var half: Vector2 = rect.size * 0.5
 		var k: float = minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
-		sp = centre + dir * k
+		sp = center + dir * k
 	marker_screen_pos = sp
 	marker.position = sp - marker.size * 0.5
 	marker.visible = true

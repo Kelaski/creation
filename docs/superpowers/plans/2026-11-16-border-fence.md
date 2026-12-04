@@ -22,7 +22,7 @@ visual outer ground ring. Built at `_ready`, never saved, deterministic — same
 - Radii unchanged: small **39m**, medium **52m**, large **73m**. Sky ceiling height formula unchanged.
 - Border collision: one surface from y=0 to the ceiling, layer `Motor.L_SOLID` (16), mask 0, inner face at the Floor radius, at least **96 segments** around (≤3.75° per facet). The old `Boundary`/`BoundaryHole` collision and the 12 `SkyBarrier` side walls are removed; the `SkyBarrier` ceiling stays on `Motor.L_SKY`.
 - Wall-riding the border must keep speed like a flat wall: over a quarter lap at wall-run speed, horizontal speed never drops more than **5%** below a flat-wall run of the same length, and the run doesn't end early by losing the wall.
-- Flat-wall wall-run behaviour must not change (existing motor/ability/net tests stay green; net prediction stays deterministic — no new randomness, no frame-rate dependence beyond what exists).
+- Flat-wall wall-run behavior must not change (existing motor/ability/net tests stay green; net prediction stays deterministic — no new randomness, no frame-rate dependence beyond what exists).
 - Fence: see-through (bars/mesh with gaps), visible height **≥5m**, Blender `.glb` kit in `res://assets/models/street/` (`fence_panel`, `fence_post`, `gate`) wrapped in `res://props/street/*.tscn`, **no collision of their own** (the `ArenaBorder` ring is the collision). Gate opening spans road + both sidewalks (**12m**).
 - Roads: every road with a rim end continues with no cap through the rim band to the border (collision as today, inside the Floor) and **60m** past it (visual only, no collision) with sidewalks and lamps every 28m; outer ground ring is visual only. Roads without a rim end (T ends, short caps) are unchanged.
 - Rim band: nothing solid (Buildings/Rim/solid props) on a road or sidewalk through the rim band; rim pieces move out of road lines first, roster buildings only if unavoidable (document why).
@@ -42,7 +42,7 @@ visual outer ground ring. Built at `_ready`, never saved, deterministic — same
 ### Task 1: Border wall-ride fix and smooth border collision
 
 **Files:**
-- Modify: `player/motor/motor.gd` (`_run_on_wall`: while running, re-sample the wall with the side ray toward `-wall_normal`; adopt the hit normal when it is near-vertical (`|n.y| < 0.3`) and within **35°** of the current normal; keep the current behaviour otherwise)
+- Modify: `player/motor/motor.gd` (`_run_on_wall`: while running, re-sample the wall with the side ray toward `-wall_normal`; adopt the hit normal when it is near-vertical (`|n.y| < 0.3`) and within **35°** of the current normal; keep the current behavior otherwise)
 - Create: `world/arena/arena_border.gd` — `@tool class_name ArenaBorder extends Node3D`; `@export var segments: int = 96`; reads the arena's `Floor` radius and the `SkyBarrier/Ceiling` height; builds (owner-less, at `_ready`) a `StaticBody3D` on layer 16 with `segments` box shapes whose inner faces sit exactly at the Floor radius from y=0 to the ceiling. `signal border_built`.
 - Modify: the three arena scenes — add `Border` (`ArenaBorder`); remove `Boundary`'s collision (keep it as the visible fence until Task 3 replaces the visual) and remove `SkyBarrier/Wall0..11`.
 - Modify: `tests/headless/arena_contract_check.gd` — the existing boundary/sky-wall checks (`_check_wall_orientation` and whatever asserts on `Boundary`/`SkyBarrier` walls) switch to asserting the `Border` ring: segment count ≥ 96, inner face radius = Floor radius ±0.01 for every segment, spans y 0 → ceiling, layer 16.
@@ -62,7 +62,7 @@ Skills: `godot-prompter:player-controller`, `godot-prompter:physics-system`, `go
 - Create: `assets/models/street/{fence_panel,fence_post,gate}.glb` and `props/street/{fence_panel,fence_post,gate}.tscn` (no collision bodies).
 - Modify: `tests/headless/street_props_check.gd` — add the three (no collision, base at y=0, sizes).
 
-Sizes: panel 4.0m wide × 6.0m tall, see-through bars/mesh with a solid top rail; post 0.4×0.4×6.4m; gate 12.0m wide × 6.0m tall double gate, closed, same style. TF2 chunky, flat colours. Panel/gate origin at base centre, facing −Z.
+Sizes: panel 4.0m wide × 6.0m tall, see-through bars/mesh with a solid top rail; post 0.4×0.4×6.4m; gate 12.0m wide × 6.0m tall double gate, closed, same style. TF2 chunky, flat colors. Panel/gate origin at base center, facing −Z.
 
 Skills: `blender-director:blender-director`, `blender-modeler:blender-modeler`, `environment-artist:environment-artist`, `export-pipeline:export-pipeline`, `godot-prompter:assets-pipeline`
 

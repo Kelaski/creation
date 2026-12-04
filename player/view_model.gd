@@ -43,7 +43,7 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## The hip hold's turn (degrees): the muzzle in towards the crosshair.
 @export var hip_rotation: Vector3 = Vector3(3.0, 4.0, 0.0)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
-## Metres the gun is thrown back per point of the weapon's `kick`, and at most.
+## Meters the gun is thrown back per point of the weapon's `kick`, and at most.
 @export var kick_back: float = 0.012
 @export var kick_back_max: float = 0.035
 ## Radians the muzzle flips up per point of `kick`.
@@ -428,7 +428,7 @@ func _place_left_item() -> void:
 	_set_layer(_left_item)
 
 
-## Your gun on VIEW_LAYER only, every surface drawn with the view-model shader in its own colours.
+## Your gun on VIEW_LAYER only, every surface drawn with the view-model shader in its own colors.
 func _set_layer(n: Node) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = VIEW_LAYER
@@ -452,7 +452,7 @@ static func set_view_fov(degrees: float) -> void:
 
 
 ## Where a point of your gun shows on screen, as a world point the camera draws in the same place:
-## the gun is drawn at the weapon FOV, the world at the camera's, so an off-centre point shows
+## the gun is drawn at the weapon FOV, the world at the camera's, so an off-center point shows
 ## further out (or in) than the gun's own transform says. Tracers and grenades start here.
 func apparent(world_point: Vector3) -> Vector3:
 	if _camera == null:
@@ -463,7 +463,7 @@ func apparent(world_point: Vector3) -> Vector3:
 	return cam * Vector3(p.x * k, p.y * k, p.z)
 
 
-## The view-model shader material with `from`'s colour, roughness, metal and glow (one per source).
+## The view-model shader material with `from`'s color, roughness, metal and glow (one per source).
 static func view_material(from: Material) -> ShaderMaterial:
 	if _materials.has(from):
 		return _materials[from] as ShaderMaterial

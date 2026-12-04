@@ -16,7 +16,7 @@ extends Node3D
 	set(v):
 		text_color = v
 		_apply()
-## Total width in metres (model is 10 m wide).
+## Total width in meters (model is 10 m wide).
 @export_range(4.0, 30.0, 0.5, "or_greater") var width: float = 10.0:
 	set(v):
 		width = v

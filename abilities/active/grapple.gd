@@ -135,7 +135,7 @@ func _reel(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) 
 		v.y = 2.5  # unstick from the ground
 	v += n * pull * delta
 	v += motor.wish_dir() * steer * delta
-	# Rope constraint: it only gets shorter, so outward speed is cancelled (swing).
+	# Rope constraint: it only gets shorter, so outward speed is canceled (swing).
 	slots.rope_len = minf(slots.rope_len, d)
 	if d > slots.rope_len + 0.05:
 		var outward: float = -v.dot(n)

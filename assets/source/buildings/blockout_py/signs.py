@@ -3,9 +3,9 @@
 # (imported with assets/models/street/street_post_import.gd: collision on L_WALL, mask 0, no_wallrun).
 # Coordinates are the carrier's own Godot frame: origin at the mount point (ground for yard, mailbox,
 # monument and pole; the wall / awning edge / roof edge for the others), readable side towards -Z,
-# +Y up. The "Face" empty marks the printable face: its centre, readable side its local -Z, text up
+# +Y up. The "Face" empty marks the printable face: its center, readable side its local -Z, text up
 # its local +Y, size in its face_size custom property (glTF extras). Meshes named Paint* take the
-# building's sign colour in Godot. Only monument and pole carry collision (-convcol).
+# building's sign color in Godot. Only monument and pole carry collision (-convcol).
 # Run each style with: exec(open(".../signs.py").read()); build_all()  (or one: build("pole")).
 # (Q2 fix round: through kit.py, which runs lib.py, so the carriers reach the shared city
 # materials -- the posts are real wood now. street_post_import.gd swaps city_* for the .tres.)
@@ -189,7 +189,7 @@ def monument():
     # The coping over the panel is pitched (solid, ~52 deg, no perch), cracked across with a step.
     hull("Coping", [(x, 1.55, dz) for x in (-1.05, 0.02) for dz in (-0.18, 0.18)] + [(x, 1.78, 0.0) for x in (-1.05, 0.02)], "stone", collide=True)
     hull("Coping", [(x, 1.53, dz) for x in (0.02, 1.05) for dz in (-0.18, 0.18)] + [(x, 1.76, 0.0) for x in (0.02, 1.05)], "stone", collide=True)
-    # Bird droppings down the panel's frame (a pigeon's favourite: short, they stop above the text
+    # Bird droppings down the panel's frame (a pigeon's favorite: short, they stop above the text
     # box -- a peel patch and longer streaks crossed the letters), a vine up the left pillar, weeds.
     for (x, l) in ((-0.3, 0.06), (0.15, 0.08), (0.7, 0.05)):
         box("Dropping", x - 0.02, x + 0.02, 1.47 - l, 1.47, -0.165, -0.16, "dropping", collide=False)
@@ -452,7 +452,7 @@ def roof_letters():
     droppings, a nest. Origin at the roof edge, the letters face -Z."""
     W = 2.15
     FZ = 0.42  # frame plane, behind the 0.14 m tiles
-    # Base beam: a channel the tiles stand on, its fascia in the sign colour.
+    # Base beam: a channel the tiles stand on, its fascia in the sign color.
     box("PaintBeam", -W - 0.05, W + 0.05, 0.0, 0.25, -0.06, 0.3, "paint", collide=False)
     n = 8
     for i in range(n + 1):

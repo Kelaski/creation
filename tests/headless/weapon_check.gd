@@ -10,8 +10,8 @@ func _ready() -> void:
 	await _setup()
 	_p.weapon.shot.connect(_on_shot)
 	await _ar_empties_and_reloads()
-	await _shotgun_reload_cancelled_by_firing()
-	await _ar_reload_cancelled_by_firing()
+	await _shotgun_reload_canceled_by_firing()
+	await _ar_reload_canceled_by_firing()
 	await _shotgun_empty_full_reload()
 	await _sniper_unscopes_and_rescopes()
 	await _bat_uses_no_ammo()
@@ -86,8 +86,8 @@ func _ar_empties_and_reloads() -> void:
 	_check(w.reloading == 0.0, "reload finished")
 
 
-## A magazine reload with rounds left is cancelled by firing too (the magazine stays as it was).
-func _ar_reload_cancelled_by_firing() -> void:
+## A magazine reload with rounds left is canceled by firing too (the magazine stays as it was).
+func _ar_reload_canceled_by_firing() -> void:
 	_equip("ar")
 	await _place(Vector3(0, 0.05, 64))
 	var w: PlayerWeapon = _p.weapon
@@ -110,7 +110,7 @@ func _ar_reload_cancelled_by_firing() -> void:
 	await _step()
 
 
-func _shotgun_reload_cancelled_by_firing() -> void:
+func _shotgun_reload_canceled_by_firing() -> void:
 	_equip("shotgun")
 	await _place(Vector3(0, 0.05, 60))
 	var w: PlayerWeapon = _p.weapon
@@ -274,7 +274,7 @@ func _events_fire_once() -> void:
 
 
 ## From empty the shotgun reloads all 6 shells at once, in 4.5 shells' time, and cannot fire or be
-## cancelled until it ends; from 1-5 shells it still loads shell by shell.
+## canceled until it ends; from 1-5 shells it still loads shell by shell.
 func _shotgun_empty_full_reload() -> void:
 	_equip("shotgun")
 	await _place(Vector3(0, 0.05, 56))

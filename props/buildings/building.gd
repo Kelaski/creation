@@ -1,7 +1,7 @@
 @tool
 class_name Building
 extends Node3D
-## A modelled building (a .glb instance with collision bodies and Stair / RoofAccess / Sign markers,
+## A modeled building (a .glb instance with collision bodies and Stair / RoofAccess / Sign markers,
 ## see assets/models/buildings/building_post_import.gd). Places the sign carrier for sign_style at
 ## the Sign marker and the name Label3D on the carrier's face (both built at runtime, never saved
 ## into the scene) and answers the arena tests: footprint, roof height, stair route.
@@ -165,7 +165,7 @@ func _shapes() -> Array[CollisionShape3D]:
 
 ## True for an overhead clutter piece's shape (task CC fix round 1): footprint() and
 ## footprint_parts() (spacing, "on the roads", "inside") leave it out. Ground-level clutter (bags,
-## a tyre, a can, a hose reel, rubble, the parapet urns) counts like any other collision.
+## a tire, a can, a hose reel, rubble, the parapet urns) counts like any other collision.
 func _is_clutter(s: CollisionShape3D) -> bool:
 	return is_overhead_clutter(s.get_parent() as StaticBody3D)
 
@@ -368,7 +368,7 @@ func _sign_carrier(marker: Node3D) -> SignCarrier:
 	return c
 
 
-## Sizes the label to fill SIGN_FILL of a face `size` metres big: on one line, or on two (wrapped
+## Sizes the label to fill SIGN_FILL of a face `size` meters big: on one line, or on two (wrapped
 ## at the space nearest the middle) when that reads bigger.
 func _fit_label(l: Label3D, size: Vector2) -> void:
 	var font: Font = l.font if l.font != null else ThemeDB.fallback_font

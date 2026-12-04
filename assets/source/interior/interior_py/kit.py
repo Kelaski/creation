@@ -1,10 +1,10 @@
 # Interior furniture kit (small-arena buildings, Task 4): twelve chunky, hand-painted, decayed TF2-style
 # pieces, each saved as assets/source/interior/<name>.blend and exported to
 # assets/models/interior/<name>.glb (imported with assets/models/interior/interior_post_import.gd).
-# Frame: Godot coordinates (x right, y up), origin at the base centre, front towards -Z.
+# Frame: Godot coordinates (x right, y up), origin at the base center, front towards -Z.
 # Materials named city_<name> are the shared res://assets/materials/city/<name>.tres (swapped in at
 # import; here they get the same texture box-projected so the Blender render matches); the .glb
-# carries no images. Everything else is a flat painted colour (lib.py COLORS) or an emissive.
+# carries no images. Everything else is a flat painted color (lib.py COLORS) or an emissive.
 # Collision: invisible <Name>-convcolonly boxes (Godot drops the mesh, keeps the StaticBody3D).
 # The visible pieces are joined into one mesh per piece (one draw call per material).
 # Run: exec(open(".../kit.py").read()); build_all()   (or build("sofa"))
@@ -14,7 +14,7 @@ import os
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
        "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted"]
 
-# Shared city materials: texture, uv scale (tiles per metre), tint -- kept equal to the .tres files.
+# Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
     "brick": ("brick", 0.5, (1, 1, 1)), "plaster": ("plaster", 0.5, (1, 1, 1)),
     "boards": ("boards", 0.5, (1, 1, 1)), "concrete": ("concrete", 0.5, (1, 1, 1)),
@@ -49,7 +49,7 @@ EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.0, "fridge_light"
 
 
 # Untextured shared materials (V2): city_<name> placeholders whose .tres is transparent or glossy
-# (glass, water) -- here a flat preview colour, alpha and roughness; swapped at import as any city_*.
+# (glass, water) -- here a flat preview color, alpha and roughness; swapped at import as any city_*.
 PLAIN = {
     "glass": ((0.62, 0.78, 0.80), 0.25, 0.05), "glass_dirty": ((0.48, 0.56, 0.50), 0.45, 0.3),
     "glass_lit": ((1.0, 0.78, 0.45), 0.55, 0.1), "water": ((0.20, 0.42, 0.45), 0.8, 0.05),
@@ -377,7 +377,7 @@ def arcade_cabinet():
         # edge, a ringed yellow planet, sparkles, and the game's title in block letters up the
         # screen box. One layer of 1 mm cards 7 mm off the plank (the z-fight guard's plane
         # tolerance is 6 mm), none overlapping: rows stand 4 cm apart, so the art keeps within
-        # 1.8 cm of each side and never meets the neighbour's.
+        # 1.8 cm of each side and never meets the neighbor's.
         x = xo + s * 0.007
 
         def card(base, yz, mk):
@@ -394,7 +394,7 @@ def arcade_cabinet():
             z0 = -0.03 + k * 0.09
             card("ArtLetter", [(1.22, z0), (1.22, z0 + 0.06), (1.36, z0 + 0.06), (1.36, z0)], ["yellow", "pink", "yellow", "pink"][k])
         # A key scratch through the paint to the wood: a card in the art's own layer (Q2: it was a
-        # loose sliver a centimetre off the plank).
+        # loose sliver a centimeter off the plank).
         ca, sa = math.cos(math.radians(25)), math.sin(math.radians(25))
         card("Scratch", [(0.3 + dy * ca - dz * sa, 0.2 + dy * sa + dz * ca) for (dy, dz) in ((-0.004, -0.08), (0.004, -0.08), (0.004, 0.08), (-0.004, 0.08))], "wood")
     # screen: black bezel, the glowing tube behind glass, a crack

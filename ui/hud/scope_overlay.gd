@@ -1,6 +1,6 @@
 class_name ScopeOverlay
 extends Control
-## The full-screen sniper scope (as Counter-Strike's AWP): black outside a centred circle, a dark
+## The full-screen sniper scope (as Counter-Strike's AWP): black outside a centered circle, a dark
 ## edge just inside it (the tube's shadow) and thin crosshair lines across the lens. Shown while
 ## ViewModel.scope_active(); PlayerHud sets `visible`. Purely visual.
 

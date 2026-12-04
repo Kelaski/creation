@@ -2,12 +2,12 @@ class_name Minimap
 extends Control
 ## The minimap, top left (docs/decisions/2026-12-04-hud-sounds-minimap.md): a round window on the
 ## map around you, turned so the way you face is up. It shows you (an arrow in the middle), your
-## living teammates (dots in their colour), the tag in tag mode (where it lies, or on its runner),
+## living teammates (dots in their color), the tag in tag mode (where it lies, or on its runner),
 ## and enemies only while your team's UAV shows them (where the pulse saw them, UavScan). Whatever
 ## is past the edge sits on the rim. The map under it is one top-down picture of the arena taken
 ## when the HUD is bound (capture), so it costs nothing per frame. Drawn in code; reads only.
 ## The Interface tab's options (GameSettings.minimap_*, after Counter-Strike 2's radar) set its
-## size, zoom, turning or north up, centred on you or the whole arena, marker size, shape, opacity,
+## size, zoom, turning or north up, centered on you or the whole arena, marker size, shape, opacity,
 ## or hide it. With `preview` it is the settings screen's: in the same spot over the menu, over a
 ## picture of the small arena (loaded once in the background, in a world of its own, then kept),
 ## with a made-up you, teammate, enemy and tag; the HUD's own hides meanwhile (`previewing`).
@@ -60,7 +60,7 @@ func _fit() -> void:
 	size = custom_minimum_size
 
 
-## Metres from the middle to the rim: BASE_RANGE / zoom centred on you, else the whole arena.
+## Meters from the middle to the rim: BASE_RANGE / zoom centered on you, else the whole arena.
 func view_range() -> float:
 	if not GameSettings.minimap_centered:
 		return _map_half
@@ -108,7 +108,7 @@ func bind(p: Player, c: Combat, tm: TagMatch, arena: Node3D) -> void:
 
 
 ## Takes the top-down picture of the map: an orthographic camera straight down over the origin,
-## `half` metres to each edge, under a flat light of its own (no fog or night). Players are hidden
+## `half` meters to each edge, under a flat light of its own (no fog or night). Players are hidden
 ## for the one frame it is drawn in.
 func capture(half: float) -> void:
 	_map_half = half
@@ -168,7 +168,7 @@ static func _strip_net(n: Node) -> void:
 			_strip_net(c)
 
 
-## Draws `vp`'s world once from straight above the origin, `half` metres to each edge, under a
+## Draws `vp`'s world once from straight above the origin, `half` meters to each edge, under a
 ## flat light of its own (no fog or night), and gives the picture; `vp` is freed.
 func _shoot(vp: SubViewport, half: float) -> Texture2D:
 	vp.size = Vector2i(CAPTURE_PX, CAPTURE_PX)
@@ -195,7 +195,7 @@ func _shoot(vp: SubViewport, half: float) -> Texture2D:
 
 
 ## Where world point `p` is on the minimap, in px from its middle, for you at `me` facing `fwd`
-## (up on the minimap), at `scale` px a metre.
+## (up on the minimap), at `scale` px a meter.
 static func to_map(me: Vector3, fwd: Vector3, p: Vector3, scale: float) -> Vector2:
 	var f := Vector2(fwd.x, fwd.z)
 	f = f.normalized() if f.length() > 0.0001 else Vector2(0, -1)

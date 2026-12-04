@@ -9,7 +9,7 @@ extends Control
 @export var low_health_color: Color = GameTheme.RED
 @export var low_health_text: Color = Color(1, 0.55, 0.45)
 
-var _fill: StyleBoxFlat  ## the bar's own fill, coloured by health
+var _fill: StyleBoxFlat  ## the bar's own fill, colored by health
 var _health: Health
 var _weapon: PlayerWeapon
 

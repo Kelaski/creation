@@ -1,10 +1,10 @@
 # Street cars (Task 7 redo, ruling R14 detail bar): car_a (red sedan), car_b (blue wagon), car_c
-# (yellow pickup) and car_wreck (the parking lot's wreck: a faded sedan on flat tyres and bricks).
+# (yellow pickup) and car_wreck (the parking lot's wreck: a faded sedan on flat tires and bricks).
 # The old cars were twelve-face boxes. Each car keeps the old collision's footprint: one convex
 # body, the box x -0.95..0.95, y 0.25..1.25, z -2.2..2.2 with the cabin's roof on it (Q1: up to
 # 1.47, where the roof is drawn) (Hull-convcolonly; street_post_import.gd puts it on
-# L_WALL, mask 0, no_wallrun). Godot frame: origin at the base centre, front towards -Z, +Y up.
-# Flat painted colours (lib.py COLORS) merged into vertex colour on one material (vcol_flat) and a
+# L_WALL, mask 0, no_wallrun). Godot frame: origin at the base center, front towards -Z, +Y up.
+# Flat painted colors (lib.py COLORS) merged into vertex color on one material (vcol_flat) and a
 # few emissives; the pieces are joined into one mesh (one draw call per material) after the z-fight pass, saved as assets/source/street/<name>.blend
 # and exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../cars.py").read()); build_all()   (or build("car_wreck"))
@@ -22,7 +22,7 @@ COLORS.update({
 })
 EMIT.update({"hazard": (1.0, 0.55, 0.10)})
 
-WX, WY, WZ, WR = 0.8, 0.34, 1.4, 0.34  # wheel centre x, y, z and radius
+WX, WY, WZ, WR = 0.8, 0.34, 1.4, 0.34  # wheel center x, y, z and radius
 
 
 def rr_pts(hx, hz, y, rad, segs=3):
@@ -67,7 +67,7 @@ def wheel(x, z, flat=False, gone=False):
             slab("Cinder", x - 0.14 - 0.02 * k, x + 0.12, y, y + 0.19, z - 0.2 + 0.03 * k, z + 0.2, "cinder")
         tube("Hub", (x - sx * 0.06, 0.48, z), (x + sx * 0.04, 0.48, z), 0.13, "rust", 10)
         return
-    # A flat tyre: the hub drops 10 cm, the tyre's lower half squashed onto the ground and bulging.
+    # A flat tire: the hub drops 10 cm, the tire's lower half squashed onto the ground and bulging.
     r, y = WR, (WY - 0.1 if flat else WY)
     pts = []
     for e in (x - 0.11, x + 0.11):
@@ -127,7 +127,7 @@ def body(paint, style, rnd_seed, wreck=False):
         side("SideStrip", 0.94, 0.945, 0.55, 0.59, -0.92, 0.92, "chrome")
         side("Sill", 0.86, 0.92, 0.28, 0.34, -0.92, 0.92, "trim")
     slab("HoodSeam", -0.66, 0.66, 0.84, 0.846, -1.42, -1.4, "trim")
-    # Cabin: the glasshouse in body colour, the panes laid on its faces.
+    # Cabin: the glasshouse in body color, the panes laid on its faces.
     if style == "pickup":
         z0, z1, t0, t1 = -0.9, 0.35, -0.4, 0.3
     elif style == "wagon":
@@ -246,7 +246,7 @@ def build(name):
         slab("Suitcase", -0.3, 0.25, 1.548, 1.768, 0.3, 0.85, "seat")
         tube("Strap", (-0.35, 1.778, 0.58), (0.3, 1.778, 0.58), 0.012, "rubber", 4)
     if style == "pickup":
-        # The bed: low walls round an open box, a tailgate, a spare tyre and a tarp-wrapped load.
+        # The bed: low walls round an open box, a tailgate, a spare tire and a tarp-wrapped load.
         slab("BedFloor", -0.82, 0.82, 0.84, 0.86, 0.4, 2.12, "trim")
         for sx in (-1, 1):
             slab("BedWall", sx * 0.9 - 0.04, sx * 0.9 + 0.04, 0.84, 1.12, 0.4, 2.12, paint)
@@ -306,7 +306,7 @@ def build(name):
     return finish_car(name)
 
 
-# The buildings' flat-colour merge (detail.py, copied: cars.py runs on lib.py alone). Fix round 1:
+# The buildings' flat-color merge (detail.py, copied: cars.py runs on lib.py alone). Fix round 1:
 # a car drew 12 to 19 materials; now vcol_flat (swapped at import by street_post_import.gd for
 # res://assets/materials/buildings/vcol_flat.tres) plus its emissives.
 def flatten_colors(o):

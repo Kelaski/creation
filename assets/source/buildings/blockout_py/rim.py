@@ -12,7 +12,7 @@ import math
 
 
 def sign_at(cx, cz, r, y):
-    # On the side facing the arena centre, the marker's -Z pointing out at it.
+    # On the side facing the arena center, the marker's -Z pointing out at it.
     d = math.hypot(cx, cz)
     ux, uz = -cx / d, -cz / d
     yaw = math.degrees(math.atan2(-ux, -uz))

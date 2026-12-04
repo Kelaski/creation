@@ -1,6 +1,6 @@
 class_name SprayImage
 extends RefCounted
-## A spray picture (docs/decisions/2026-12-03-sprays.md): any image the player picks, centre-cropped
+## A spray picture (docs/decisions/2026-12-03-sprays.md): any image the player picks, center-cropped
 ## to a square, scaled to SIZE x SIZE and kept as lossy WebP under MAX_BYTES, in `save_path()`.
 ## Everything that arrives over the network goes through `decode`, which refuses anything else.
 
@@ -20,7 +20,7 @@ static func save_path() -> String:
 	return "" if DisplayServer.get_name() == "headless" else SAVE_PATH
 
 
-## `src` centre-cropped to a square and scaled to SIZE x SIZE, RGBA8.
+## `src` center-cropped to a square and scaled to SIZE x SIZE, RGBA8.
 static func prepare(src: Image) -> Image:
 	var img: Image = src.duplicate() as Image
 	if img.is_compressed():

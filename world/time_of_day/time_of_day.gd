@@ -17,7 +17,7 @@ const GROUPS: Array[StringName] = [GROUP_INTERIOR, GROUP_STREET, GROUP_NEON]
 ## V2: a shop's fluorescents, in tod_interior and this too: never under SHOP_LEVEL (on by day).
 const GROUP_SHOP: StringName = &"tod_shop"
 const SHOP_LEVEL: float = 1.0
-## Readable night: the ambient light's luminance (colour luminance x energy) is at least this
+## Readable night: the ambient light's luminance (color luminance x energy) is at least this
 ## in every preset, so a player standing in shadow still reads against a wall.
 const MIN_AMBIENT_LUMINANCE: float = 0.22
 
@@ -28,7 +28,7 @@ const MIN_AMBIENT_LUMINANCE: float = 0.22
 @export var sky_horizon: Color = Color(0.75, 0.85, 0.95)
 ## Below the horizon (mostly hidden by the horizon ground).
 @export var sky_ground: Color = Color(0.45, 0.5, 0.45)
-## Gradient exponent: under 1 the top colour reaches down toward the horizon sooner.
+## Gradient exponent: under 1 the top color reaches down toward the horizon sooner.
 @export_range(0.1, 2.0) var sky_curve: float = 0.5
 @export_range(0.0, 1.0) var cloud_cover: float = 0.35
 @export var cloud_light: Color = Color(1.0, 1.0, 1.0)
@@ -81,7 +81,7 @@ func level(group: StringName) -> float:
 	return 1.0
 
 
-## Ambient light luminance (Rec. 709 weights of the colour, times its energy).
+## Ambient light luminance (Rec. 709 weights of the color, times its energy).
 func ambient_luminance() -> float:
 	return (0.2126 * ambient_color.r + 0.7152 * ambient_color.g + 0.0722 * ambient_color.b) * ambient_energy
 

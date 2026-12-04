@@ -7,11 +7,11 @@
 # half-dead OPEN sign; the kitchen door and grease round the back. On the roof: the burger -- crust,
 # lettuce, a charred patty, a melting cheese slice, tomato, a sesame bun with a toothpick flag.
 R, N = 3.5, 20
-DOOR, MENU, OPEN_SIGN = 13, 12, 14  # chord 13's normal (243 deg) faces the arena centre
+DOOR, MENU, OPEN_SIGN = 13, 12, 14  # chord 13's normal (243 deg) faces the arena center
 KITCHEN = (3, 4)
 BOARDED = (6, 9, 16)
 WINDOWS = [i for i in range(N) if i not in (DOOR, MENU) + KITCHEN]
-TOP = (CX, 9.5, CZ)  # the top bun's centre
+TOP = (CX, 9.5, CZ)  # the top bun's center
 
 
 def W(i):

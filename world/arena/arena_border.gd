@@ -143,23 +143,23 @@ func gates() -> Array[Node3D]:
 	return _gates.duplicate()
 
 
-## A gate (centred on its road's chord, tangent, scaled to span it) at each CityStreets.gates()
+## A gate (centered on its road's chord, tangent, scaled to span it) at each CityStreets.gates()
 ## entry of the sibling Streets, a post on each side of it, and between gates (or all the way
 ## round, with none) arcs of posts no more than about PANEL_WIDTH apart -- the count rounded per
 ## arc, every panel scaled along X to its actual post-to-post chord, posts yawed radially, panels
-## and gates facing inward (local -Z towards the centre).
+## and gates facing inward (local -Z towards the center).
 func _build_fence() -> void:
 	var holder: Node3D = Node3D.new()
 	holder.name = "Fence"
 	_gen.add_child(holder)
 	var streets: CityStreets = get_parent().get_node_or_null(^"Streets") as CityStreets
-	var spans: Array[Vector2] = []  # (centre angle, half angle) per gate
+	var spans: Array[Vector2] = []  # (center angle, half angle) per gate
 	if streets != null:
 		for g: Dictionary in streets.gates():
 			var half: float = asin(clampf((g["width"] as float) * 0.5 / radius, 0.0, 1.0))
 			spans.append(Vector2(fposmod(g["angle"] as float, TAU), half))
 	spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-	var gate_r: float = radius + GATE_DEPTH * 0.5 + FENCE_CLEAR  # gate centre: inner face at radius + clear
+	var gate_r: float = radius + GATE_DEPTH * 0.5 + FENCE_CLEAR  # gate center: inner face at radius + clear
 	var post_r: float = radius + POST_SIZE * 0.5 + FENCE_CLEAR
 	for s: Vector2 in spans:
 		var gate: Node3D = GATE_SCENE.instantiate() as Node3D
@@ -196,7 +196,7 @@ func _build_fence() -> void:
 			_add_panel(holder, pts[k], pts[k + 1])
 
 
-## Y up, local +Z pointing outward along `angle` (so -Z faces the centre), local +X tangent.
+## Y up, local +Z pointing outward along `angle` (so -Z faces the center), local +X tangent.
 func _radial_basis(angle: float) -> Basis:
 	var z: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
 	return Basis(Vector3.UP.cross(z), Vector3.UP, z)
@@ -214,8 +214,8 @@ func _add_post(holder: Node3D, p: Vector2) -> void:
 	_posts.append(post)
 
 
-## A panel from post p to post q: centred between them, X along the chord and scaled to its
-## length, -Z facing the centre, pushed outward if its inner face would cross radius + clear.
+## A panel from post p to post q: centered between them, X along the chord and scaled to its
+## length, -Z facing the center, pushed outward if its inner face would cross radius + clear.
 func _add_panel(holder: Node3D, p: Vector2, q: Vector2) -> void:
 	var chord: float = p.distance_to(q)
 	if chord < 0.01:
@@ -236,7 +236,7 @@ func _add_panel(holder: Node3D, p: Vector2, q: Vector2) -> void:
 	_panels.append(panel)
 
 
-## Shows one of the panel's dressings, by a fixed hash of its index (neighbours rarely match).
+## Shows one of the panel's dressings, by a fixed hash of its index (neighbors rarely match).
 func _dress(panel: Node3D, index: int) -> void:
 	var pick: int = (index * 7 + (index * index) % 5 + 1) % DRESSINGS.size()
 	for k: int in DRESSINGS.size():

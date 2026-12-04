@@ -5,7 +5,7 @@ extends "res://tests/headless/building_route_check.gd"
 ## Each building gets a graph of standing spots: every CELL m over its footprint (and OUTSIDE m
 ## round it), rays down find every surface a player could stand on (floors, stairs, the street,
 ## furniture tops) -- a spot when the surface is flat enough and a player capsule (lifted LIFT, so
-## a low lip is stepped over) fits on it. Neighbouring spots connect when within STEP of height
+## a low lip is stepped over) fits on it. Neighboring spots connect when within STEP of height
 ## (walking, both ways; diagonals only round clear corners). No climbing: no jumps, mantles or
 ## abilities. A surface with another body flush on top (a wall top under a slab) is no spot.
 ## Strict by default: the graph is flooded backwards from the building's street marker (Stair0)
@@ -114,13 +114,13 @@ const ROOMS: Dictionary = {
 const EXIT_MARKER: String = "Stair0"
 ## The negative: lockers flat against classroom A0's door (school frame), facing into the room.
 const BLOCK_AT: Vector3 = Vector3(-2.9, 0.0, -3.27)
-## The stair negative: a fallen shelf (a box this size, centred here in the school frame) over the
+## The stair negative: a fallen shelf (a box this size, centered here in the school frame) over the
 ## foot of flight 1 (lane A, x -9.7..-7.7 local, rising from z -7.7): the first-floor corridor it
 ## serves (ROOMS index STAIR_ROOM, all of it walkable out without the shelf) must lose its walk out.
 const SHELF_SIZE: Vector3 = Vector3(2.0, 2.0, 1.3)
 const SHELF_AT: Vector3 = Vector3(-8.7, 1.0, -7.25)
 const STAIR_ROOM: int = 9
-## Task 6's negative: the shelf box (SHELF_SIZE) centred here in the arcade's frame sits across the
+## Task 6's negative: the shelf box (SHELF_SIZE) centered here in the arcade's frame sits across the
 ## foot of its ramp (lane x 1..3.2 local, rising north from z -0.8): the balcony loses its walk out.
 const RAMP_BLOCK_AT: Vector3 = Vector3(2.1, 1.0, -1.1)
 

@@ -510,7 +510,7 @@ def _line(x0, x1, z0, z1, mk="court"):
 _line(9.8, 18.2, 10.5, 10.56); _line(9.8, 18.2, 19.14, 19.2)
 _line(9.8, 9.86, 10.56, 19.14); _line(18.14, 18.2, 10.56, 19.14)
 _line(9.86, 18.14, 14.82, 14.88)
-ring("CourtCircle", (14.0, 14.85), 1.27, 1.33, LY0, 0.029, "court")  # 7 mm over the centre line
+ring("CourtCircle", (14.0, 14.85), 1.27, 1.33, LY0, 0.029, "court")  # 7 mm over the center line
 for (zk0, zk1) in ((10.56, 13.0), (16.7, 19.14)):
     _line(12.9, 12.96, zk0, zk1); _line(15.04, 15.1, zk0, zk1)
     zz = zk1 if zk0 < 12 else zk0

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the small arena's greybox buildings and rim pieces with Blender-modelled, type-shaped, decayed buildings (enterable, signed, dressed), proven first as collision-final blockouts.
+**Goal:** Replace the small arena's greybox buildings and rim pieces with Blender-modeled, type-shaped, decayed buildings (enterable, signed, dressed), proven first as collision-final blockouts.
 
 **Architecture:** Each building is one Blender `.glb` (visible mesh, `-col`/`-convcol` collision, named empties) wrapped in a `props/buildings/<name>.tscn` scene with a shared `Building` script. Blockouts come first and pass the fairness suite plus a user playtest; detailed models then replace only the visible mesh. The arena contract check learns to read `Building` nodes; medium and large keep their CSG greybox and checks.
 
@@ -90,7 +90,7 @@ Skills: `texture-workflow:texture-workflow`, `blender-modeler:blender-modeler`, 
 ### Task 5: Detail models — school and library
 
 **Files:**
-- Modify: `assets/models/buildings/{school,library}.glb` (visible mesh only; collision unchanged from Task 3 unless a fix is approved), their scenes (real furniture, sign colours)
+- Modify: `assets/models/buildings/{school,library}.glb` (visible mesh only; collision unchanged from Task 3 unless a fix is approved), their scenes (real furniture, sign colors)
 
 Skills: `blender-director:blender-director`, `environment-artist:environment-artist`, `texture-workflow:texture-workflow`, `asset-optimization:asset-optimization`, `export-pipeline:export-pipeline`, `godot-prompter:3d-essentials`
 

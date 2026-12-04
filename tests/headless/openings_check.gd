@@ -172,7 +172,7 @@ func _check_open(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array)
 func _check_glass(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array) -> String:
 	var t: float = float(o[8])
 	var a: float = (float(o[4]) + float(o[5])) * 0.5
-	# Off the middle by a quarter: clear of a centre mullion and transom.
+	# Off the middle by a quarter: clear of a center mullion and transom.
 	var pts: Array[Vector2] = [Vector2(lerpf(o[4], o[5], 0.27), lerpf(o[6], o[7], 0.27)), Vector2(lerpf(o[4], o[5], 0.73), lerpf(o[6], o[7], 0.73))]
 	var seen: int = 0
 	var paned: int = 0

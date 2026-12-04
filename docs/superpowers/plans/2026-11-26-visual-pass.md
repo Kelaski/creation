@@ -44,7 +44,7 @@ Skills: `godot-prompter:3d-essentials`, `godot-prompter:rendering-pipeline`, `go
 
 - [ ] **Presets:** add `TimeOfDay` Resources for day, golden_hour, overcast, dusk and night. Each sets:
   - the sky (a stylised TF2-like painted sky: gradient plus clouds, with stars and a moon at night);
-  - the sun or moon DirectionalLight3D angle, colour and energy, with shadows;
+  - the sun or moon DirectionalLight3D angle, color and energy, with shadows;
   - ambient light, fog and glow;
   - levels for the light groups `tod_interior`, `tod_street` and `tod_neon`.
 - [ ] **Environment node:** add one per arena. It applies a preset and replaces the current WorldEnvironment and sun in small, medium and large.
@@ -57,7 +57,7 @@ Skills: `godot-prompter:3d-essentials`, `godot-prompter:rendering-pipeline`, `go
   - every Light3D in the arenas is in a `tod_*` group, or is on an exempt list;
   - the night preset meets a minimum ambient level for readability.
 - [ ] **Net check:** extend `lobby_net_check` (through the script only) so the joiner and a late joiner see the host's preset.
-- [ ] **Shots:** every preset from the street centre and the school roof, in small, medium and large.
+- [ ] **Shots:** every preset from the street center and the school roof, in small, medium and large.
 
 ### Task V2: Small-arena buildings: glass, see-through holes, interior lights, named fixes
 Skills: `blender-modeler`, `environment-artist`, `godot-prompter:3d-essentials`, `godot-prompter:physics-system`, `godot-prompter:shader-basics`.
@@ -85,4 +85,4 @@ Skills: `texture-workflow`, `environment-artist`, `godot-prompter:shader-basics`
 - [ ] **Dirt-wall variants:** at least four hand-painted dirty-wall variants at 1024 px or less, mixed per wall at random. Use a world-position random pick or a blend in the triplanar shader, plus large-scale grime and edge-dirt masks, so no repeat is visible across a facade.
 - [ ] **Texture audit:** go through every material in the small arena (buildings, kit, street props, carriers, ground) and check its texture fits the object type: brick for brick, plaster, concrete, metal, wood types (Q2), fabric, tile, asphalt and so on. Add new textures where needed. You may redo anything.
 - [ ] **Report:** a table of each material, its object, and whether it was kept, changed or new.
-- [ ] **Final testing:** the editor suite via MCP `test_run`; `run_net_check.sh lan` and `lobby small` (plus `lobby medium` and `lobby large` if V1 touched them); the frame time at the street centre, school roof and lot, for day and night.
+- [ ] **Final testing:** the editor suite via MCP `test_run`; `run_net_check.sh lan` and `lobby small` (plus `lobby medium` and `lobby large` if V1 touched them); the frame time at the street center, school roof and lot, for day and night.

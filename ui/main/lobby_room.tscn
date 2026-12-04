@@ -84,7 +84,7 @@ layout_mode = 2
 [node name="ColorHead" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=1200801340]
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
-text = "YOUR COLOUR"
+text = "YOUR COLOR"
 
 [node name="Swatches" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=415700495]
 unique_name_in_owner = true

@@ -199,7 +199,7 @@ func _run_owner() -> void:
 	var me: int = multiplayer.get_unique_id()
 	ok = await _until(func() -> bool: return _player(me) != null, 30.0)
 	# The Loading cover stays until our player is in and drawn (its first frames can stall: they
-	# showed a bare grey map in a playtest)
+	# showed a bare gray map in a playtest)
 	_check(ok and _main.loading_shown(), "Start: the Loading cover is still up when our player appears")
 	ok = await _until(func() -> bool: return _player(me) != null and _player_count() == 2, 30.0)
 	_check(ok, "Start: the match loads with its own and the friend's players")

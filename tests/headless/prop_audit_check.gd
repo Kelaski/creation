@@ -82,7 +82,7 @@ var _bodies: Array[RID] = []  # one per batch of pieces (Jolt caps the body coun
 var _shapes: Array[RID] = []  # one per piece
 var _piece_of: Dictionary = {}  # body RID -> first piece index in that body (shape k = piece first + k)
 ## Contact queries (_touching) whose piece result filled its cap (GPF fix round 2): a truncated result can drop a
-## real neighbour and report a false float, so any is a failure, never a silent miss.
+## real neighbor and report a false float, so any is a failure, never a silent miss.
 var _capped: int = 0
 const COLLISION_CAP: int = 64
 ## The first ask is small: Godot sizes a result buffer to the cap on every query, so a big first
@@ -359,7 +359,7 @@ func _touching(i: int, gap: float, mask: int) -> Array:
 	q.shape = _query_shape(i)
 	q.margin = gap
 	q.collide_with_areas = false
-	# Jolt reports a hit per triangle of a trimesh: one big neighbouring piece can fill any result
+	# Jolt reports a hit per triangle of a trimesh: one big neighboring piece can fill any result
 	# cap. Real collision is asked apart (never starved by the pieces), and the pieces with a cap
 	# far over any piece's triangle count, then one hit kept per piece.
 	var out: Array = []
@@ -370,7 +370,7 @@ func _touching(i: int, gap: float, mask: int) -> Array:
 	if mask & L_PIECE:
 		q.collision_mask = L_PIECE
 		var seen: Dictionary = {}
-		# (GPF fix round 1: 8192 starved the arcade's window boards -- three joined neighbours of
+		# (GPF fix round 1: 8192 starved the arcade's window boards -- three joined neighbors of
 		# about 3000 triangles each -- once the broadphase order shifted.)
 		var cap: int = PIECE_CAP
 		var hits: Array[Dictionary] = _space.intersect_shape(q, cap)
