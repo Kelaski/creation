@@ -579,6 +579,20 @@ func _local_reason(reason: String) -> String:
 	return LOCAL_FAILED % ProjectSettings.globalize_path(_local.log_path)
 
 
+## `-- --warmup-probe`: loads the map offline, times its warm-up twice (each view's frame and the
+## pipelines compiled for it), prints it all and quits. For measuring the first-draw stall in a build.
+func _warmup_probe() -> void:
+	await get_tree().process_frame
+	var t0: int = Time.get_ticks_msec()
+	load_match()
+	print("Probe: map loaded in %d ms" % (Time.get_ticks_msec() - t0))
+	for i: int in 2:
+		var w0: int = Time.get_ticks_msec()
+		await MapWarmup.run(_match, _match.combat().spawn_points, true)
+		print("Probe: warm-up %d drawn in %d ms" % [i + 1, Time.get_ticks_msec() - w0])
+	get_tree().quit()
+
+
 func _start_from_args() -> void:
 	var port: int = NetSession.DEFAULT_PORT
 	var address: String = ""
@@ -586,6 +600,9 @@ func _start_from_args() -> void:
 	var local: bool = false
 	var steam_side: bool = false
 	var dual_port: int = 0
+	if "--warmup-probe" in OS.get_cmdline_user_args():
+		_warmup_probe()
+		return
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--host":
 			hosting = true

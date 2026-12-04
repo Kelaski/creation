@@ -14,7 +14,8 @@ const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
 
 
 ## Looks around `map` from `spots` (none: from above its middle). Returns once every view is drawn.
-static func run(map: Node3D, spots: Array[Vector3]) -> void:
+## `trace` prints each view's frame time and the pipelines Godot compiled for it (Main --warmup-probe).
+static func run(map: Node3D, spots: Array[Vector3], trace: bool = false) -> void:
 	var tree: SceneTree = map.get_tree()
 	var rig := Node3D.new()
 	rig.name = "Warmup"
@@ -32,12 +33,23 @@ static func run(map: Node3D, spots: Array[Vector3]) -> void:
 	var from: Array[Vector3] = _spread(spots)
 	if from.is_empty():
 		from = [Vector3(0.0, 25.0, 0.0)]
+	var step: int = 0
+	var t: int = Time.get_ticks_usec()
+	var pipes: PackedInt32Array = _pipelines()
 	for p: Vector3 in from:
 		for k: int in DIRECTIONS:
 			rig.global_transform = Transform3D(Basis(Vector3.UP, TAU * k / DIRECTIONS), p + Vector3.UP * EYE)
 			await tree.process_frame
 			if not is_instance_valid(rig):
 				return  # the map went (we left)
+			if trace:
+				var now_pipes: PackedInt32Array = _pipelines()
+				print("Warmup view %d: %d ms, pipelines compiled: mesh +%d surface +%d draw +%d specialization +%d" % [
+						step, (Time.get_ticks_usec() - t) / 1000, now_pipes[0] - pipes[0], now_pipes[1] - pipes[1],
+						now_pipes[2] - pipes[2], now_pipes[3] - pipes[3]])
+				pipes = now_pipes
+				t = Time.get_ticks_usec()
+			step += 1
 	await tree.process_frame
 	if not is_instance_valid(rig):
 		return
@@ -45,6 +57,15 @@ static func run(map: Node3D, spots: Array[Vector3]) -> void:
 		was.make_current()
 	map.remove_child(rig)
 	rig.free()
+
+
+## Godot's running counts of pipelines compiled (mesh, surface, draw, specialization).
+static func _pipelines() -> PackedInt32Array:
+	return PackedInt32Array([
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))])
 
 
 ## Up to MAX_SPOTS of `spots`, spread evenly over the list.
