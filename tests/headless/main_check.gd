@@ -334,6 +334,12 @@ func _run() -> void:
 	_check(_main.current_screen() is LobbyRoom and Lobby.roster.size() == 2 and me.get("name") == "Player 2", "joined over ENet: lobby room with two players, we are Player 2 (%s)" % [me.get("name")])
 	_check(multiplayer.get_peers().has(1) and NetSession.get("_awaiting_finish") == false, "the handshake completed (connected to the host)")
 	await _until(func() -> bool: return NetworkTime._is_active())
+	# A joiner's match start: the map's first render can take a second or two, so a Loading cover
+	# is drawn first and the map loads under it.
+	Lobby.match_started.emit()
+	_check(_main.loading_shown() and _match() == null, "a joiner's match start shows Loading before it loads the map")
+	await _until(func() -> bool: return _match() != null and not _main.loading_shown())
+	_check(_match() != null and not _main.loading_shown(), "...then loads the map and takes the cover away")
 	_main.leave()
 	# Leaving stops netfox's clock (it only stops by itself when the server drops us): else the next
 	# join keeps this game's tick and rejects every snapshot from a new server (a grey screen).

@@ -42,6 +42,7 @@ const LOCAL_FIRST_TRY_S: float = 0.5  ## a started server's first join attempt w
 const LOCAL_RETRY_S: float = 0.5  ## and each further one, while the server starts up
 const LOCAL_TRIES: int = 20
 const LOCAL_STOP_S: float = 3.0  ## after leaving, the server gets this long to close itself
+const QUIT_WAIT_S: float = 1.5  ## quitting the game: the server gets this long to close itself
 const OWNER_WAIT_S: float = 30.0  ## --server with an owner token: quits if the owner is not in by then
 const LOCAL_FAILED: String = "The server stopped (see %s)."
 const LOCAL_START_FAILED: String = "Hosting didn't work: %s."
@@ -62,6 +63,10 @@ var _local: LocalServer  ## the server this game started (--local-server), while
 var _local_port: int = 0
 var _local_tries: int = 0
 var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_S to close themselves
+var _loading: Control  ## the Loading cover, while a joiner's map loads under it
+
+## A covered map load has finished (or was given up when we left).
+signal _covered_load_done
 
 
 func _ready() -> void:
@@ -256,6 +261,11 @@ func _update_menu_state() -> void:
 
 func _quit_game() -> void:
 	_drop_connection()
+	# Our server closes itself once we have left (its log is only written out when it exits: killed,
+	# it was left empty). It gets a moment for that before it is ended.
+	var deadline: int = Time.get_ticks_msec() + int(QUIT_WAIT_S * 1000.0)
+	while _closing.any(func(s: LocalServer) -> bool: return s.running()) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
 	for s: LocalServer in _closing:
 		s.stop()  # no time left to let it close itself
 	_closing.clear()
@@ -360,6 +370,62 @@ func load_match() -> void:
 ## (Either way is safe now: Combat, TagMatch, Projectiles and the players' input only hear
 ## netfox's ticks while in the tree.) Nothing in the Match calls this (the lobby, a screen or a
 ## disconnect does); an in-match caller would have to defer it.
+## Whether the Loading cover is up (a joiner's map is loading under it).
+func loading_shown() -> bool:
+	return _loading != null
+
+
+## A joiner's map load, under a Loading cover: the map's first render can stall the game for a second
+## or two (its shaders and meshes go to the GPU), which looked like the lobby freezing. The cover is
+## drawn first, the map loads, and the cover stays through its first frames. A second call while one
+## runs waits for it.
+func _load_match_covered() -> void:
+	if _match != null:
+		return
+	if _loading != null:
+		await _covered_load_done
+		return
+	var cover := _show_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame  # the cover is on screen before the long frame
+	if _loading == cover and _match == null:  # not left meanwhile
+		var t0: int = Time.get_ticks_msec()
+		load_match()
+		await get_tree().process_frame
+		await get_tree().process_frame  # its first render, under the cover
+		print("Main: map loaded and drawn in %d ms" % (Time.get_ticks_msec() - t0))
+	if _loading == cover:
+		_hide_loading()
+		if _match != null:
+			_on_lobby_changed()  # the screens the phase wants, now that the map is in
+	_covered_load_done.emit()
+
+
+func _show_loading() -> Control:
+	var cover := ColorRect.new()
+	cover.name = &"Loading"
+	cover.color = Color(0.06, 0.06, 0.08)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var label := Label.new()
+	label.text = "Loading…"
+	label.add_theme_font_size_override(&"font_size", 36)
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	cover.add_child(label)
+	_ui.add_child(cover)  # on top of every screen
+	_loading = cover
+	return cover
+
+
+func _hide_loading() -> void:
+	if _loading == null:
+		return
+	_loading.queue_free()
+	_ui.remove_child(_loading)
+	_loading = null
+
+
 func free_match() -> void:
 	close_pause()
 	close_loadout()
@@ -378,6 +444,7 @@ func leave(message: String = "") -> void:
 
 ## No match, no connection (nor Steam lobby), a fresh Lobby.
 func _drop_connection() -> void:
+	_hide_loading()
 	free_match()
 	NetSession.leave()
 	Lobby.reset()
@@ -547,7 +614,7 @@ func _on_lobby_changed() -> void:
 	# A client the host started a match for between its handshake and its ready never got the start
 	# event. (Not the host: it loads its map last, on match_started, once everyone is ready.)
 	if not Lobby.is_host() and Lobby.phase != Lobby.Phase.LOBBY and _match == null:
-		load_match()
+		_load_match_covered()
 	match Lobby.my_screen():
 		Lobby.Phase.LOBBY:
 			show_lobby_room()
@@ -560,8 +627,12 @@ func _on_lobby_changed() -> void:
 
 
 func _on_match_started() -> void:
-	load_match()
-	if not Lobby.is_host():
+	if Lobby.is_host():
+		load_match()
+	else:
+		await _load_match_covered()
+		if _match == null or not multiplayer.has_multiplayer_peer():
+			return  # left while it loaded
 		Lobby.req_map_ready.rpc_id(Lobby.HOST_ID)
 	if Lobby.in_match():
 		_set_screen(null)
