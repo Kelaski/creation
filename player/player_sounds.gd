@@ -24,9 +24,6 @@ const USE: Dictionary = {
 }
 const STEP_LEN: float = 2.2  ## m run between two steps
 const STEP_MIN_SPEED: float = 1.5  ## m/s: slower than this makes no steps
-const STEP_RANGE: float = 35.0  ## m a step carries
-const MOVE_RANGE: float = 50.0  ## m jumps, landings and slides carry
-const ABILITY_RANGE: float = 70.0
 
 ## A sound went out: `own` when it played in your head (your own player). For the checks.
 signal played(key: String, own: bool)
@@ -75,7 +72,7 @@ func update(delta: float) -> void:
 		_walked += Vector2(moved.x, moved.z).length()
 		if _walked >= STEP_LEN:
 			_walked = 0.0
-			_play("step", -8.0, STEP_RANGE, randf_range(0.9, 1.1))
+			_play("step", 0.0, randf_range(0.9, 1.1))
 	var s: AbilitySlots = _p.slots
 	var hidden: bool = s.invis_t > 0.0
 	if _hidden and not hidden:
@@ -90,7 +87,7 @@ func update(delta: float) -> void:
 	_linked = s.link_on
 	var cooling: bool = s.active_cd > 0.0
 	if _cooling and not cooling and _local() and _p.life.alive:
-		_play("ability_ready", -4.0)
+		_play("ability_ready")
 	_cooling = cooling
 
 
@@ -101,7 +98,7 @@ func _local() -> bool:
 ## A movement sound: never your own.
 func _move(key: String, vol_db: float = 0.0) -> void:
 	if not _local():
-		_play(key, vol_db, MOVE_RANGE)
+		_play(key, vol_db)
 
 
 func _on_jumped(kind: int) -> void:
@@ -113,11 +110,11 @@ func _on_jumped(kind: int) -> void:
 		Motor.JumpKind.DOUBLE:
 			_move("double_jump")
 		_:
-			_move("jump", -4.0)
+			_move("jump")
 
 
 func _on_landed(fall_speed: float) -> void:
-	_move("land", clampf(-14.0 + fall_speed, -14.0, 0.0))
+	_move("land", clampf(-8.0 + fall_speed * 0.5, -8.0, 0.0))  # a hard landing a bit louder
 
 
 func _on_ability_used(_slot: int, ability: Ability) -> void:
@@ -130,7 +127,7 @@ func _on_grapple_changed(state: int) -> void:
 	if state == AbilitySlots.GrappleState.ATTACHED:
 		_play("grapple_hit")
 	elif state == AbilitySlots.GrappleState.NONE:
-		_play("grapple_release", -4.0)
+		_play("grapple_release")
 
 
 func _on_bubble_changed(up: bool) -> void:
@@ -143,11 +140,12 @@ func _on_struck() -> void:
 		_play("bubble_hit")
 
 
-## Plays `key`: in your head for your own player, else at this player.
-func _play(key: String, vol_db: float = 0.0, reach: float = ABILITY_RANGE, pitch: float = 1.0) -> void:
+## Plays `key`: in your head for your own player, else at this player (how loud and how far is
+## Sfx's mix).
+func _play(key: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 	var own: bool = _local()
 	played.emit(key, own)
 	if own:
 		Sfx.play(key, vol_db, pitch)
 	else:
-		Sfx.play_at(key, _p.global_position + Vector3.UP, vol_db, reach, pitch)
+		Sfx.play_at(key, _p.global_position + Vector3.UP, vol_db, -1.0, pitch)

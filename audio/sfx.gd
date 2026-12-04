@@ -5,11 +5,47 @@ extends Node
 ## into AudioStreamWAV buffers. Real sounds replace these later. Autoload name: Sfx.
 
 const RATE: int = 22050
-## Per-sound volume boosts. The guns get their loudness from GUN_DRIVE in the synthesis.
-const GAIN_DB: Dictionary = {}
 const GUN_DRIVE: float = 2.2
 
+## The mix (docs/decisions/2026-12-04-audio-balance.md). Each sound is in a group; at startup it is
+## levelled so its loudest 50 ms (LOUD_WINDOW) plays at its group's loudness, in dB below full
+## scale, measured as the ear hears it (K-weighting, as loudness meters: highs count for more,
+## rumble for less). So a sharp click and a long bell of the same group sound as loud as each other, and the
+## groups set what stands out: guns and blasts, then hits and the match, abilities, gun handling,
+## movement and quiet cues, the interface quietest.
+const MIX: Dictionary = {
+	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0,
+	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0,
+}
+## How far each group's sounds carry from another player: x = metres heard at full loudness
+## (unit size), y = metres before silence. Others' steps die out well before their abilities,
+## their abilities before their guns.
+const REACH: Dictionary = {
+	"gun": Vector2(8.0, 120.0), "hit": Vector2(6.0, 60.0), "match": Vector2(6.0, 80.0),
+	"ability": Vector2(4.0, 70.0), "handling": Vector2(2.5, 35.0), "movement": Vector2(2.5, 40.0),
+	"cue": Vector2(3.0, 30.0), "step": Vector2(2.0, 28.0), "ui": Vector2(3.0, 30.0), "ui_soft": Vector2(3.0, 30.0),
+}
+const GROUP_OF: Dictionary = {
+	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
+	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
+	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
+	"warp": "ability", "grapple_throw": "ability", "grapple_hit": "ability", "grapple_release": "cue",
+	"bubble_up": "ability", "bubble_hit": "ability", "bubble_down": "ability", "hider_on": "ability",
+	"hider_off": "ability", "uav_launch": "ability", "uav_ping": "ability", "magnet": "ability",
+	"phantom_on": "ability", "phantom_off": "ability", "interlink": "ability", "unlink": "ability",
+	"rocket_arm": "cue", "ability_ready": "cue", "denied": "cue",
+	"step": "step", "land": "movement", "jump": "movement", "wall_jump": "movement",
+	"double_jump": "movement", "slide": "movement", "mantle": "movement", "bounce": "movement",
+	"ui_click": "ui", "ui_hover": "ui_soft",
+	"beep": "match", "go": "match", "match_end": "match", "tag_pickup": "match", "tag_drop": "match",
+	"round_won": "match",
+}
+const LOUD_WINDOW: float = 0.05  ## s: the window a sound's loudness is measured over
+const MAX_BOOST: float = 12.0  ## dB: the most a quiet synth is raised
+const LIMIT_CEILING: float = -1.0  ## dB: the effects bus's limiter, for many sounds at once
+
 var streams: Dictionary = {}
+var _gain: Dictionary = {}  ## key -> dB that levels it to its group (MIX)
 var _players: Array[AudioStreamPlayer] = []
 var _players3d: Array[AudioStreamPlayer3D] = []
 var _i2: int = 0
@@ -74,6 +110,9 @@ func _ready() -> void:
 	streams["tag_drop"] = _chirp(1400.0, 500.0, 0.3, 0.4)
 	streams["round_won"] = _bell(660.0, 1.0, 0.45)
 	streams["spray"] = _whoosh(rng, 0.35)
+	for k: String in streams:
+		_gain[k] = clampf(float(MIX.get(GROUP_OF.get(k, "ability"), -21.0)) - _raw_loudness(streams[k]), -60.0, MAX_BOOST)
+	_add_limiter()
 	get_tree().node_added.connect(_on_node_added)
 	for i: int in 8:
 		var p := AudioStreamPlayer.new()
@@ -97,6 +136,89 @@ func bus_name() -> StringName:
 	return &"SFX"
 
 
+## How loud `sound` plays: its loudest LOUD_WINDOW, in dB below full scale, after its gain.
+func loudness_db(sound: String) -> float:
+	return _raw_loudness(streams[sound]) + float(_gain.get(sound, 0.0))
+
+
+## `sound`'s group distances: x = unit size, y = max distance (REACH).
+func reach(sound: String) -> Vector2:
+	return REACH.get(GROUP_OF.get(sound, "ability"), Vector2(4.0, 70.0)) as Vector2
+
+
+## The loudest LOUD_WINDOW of `w` as heard: K-weighted (a +4 dB shelf above 1.5 kHz and a cut
+## below 38 Hz, ITU-R BS.1770's pre-filter), then the window's RMS, in dB.
+func _raw_loudness(w: AudioStreamWAV) -> float:
+	var data: PackedByteArray = w.data
+	var n: int = data.size() / 2
+	var x := PackedFloat32Array()
+	x.resize(n)
+	for i: int in n:
+		x[i] = float(data.decode_s16(i * 2)) / 32767.0
+	x = _biquad(x, _shelf(1500.0, 4.0))
+	x = _biquad(x, _highpass(38.0))
+	var win: int = maxi(1, int(LOUD_WINDOW * RATE))
+	var best: float = 0.0
+	var sum: float = 0.0
+	for i: int in n:
+		sum += x[i] * x[i]
+		if i >= win:
+			sum -= x[i - win] * x[i - win]
+		best = maxf(best, sum / float(mini(i + 1, win)))
+	return linear_to_db(sqrt(maxf(best, 1e-12)))
+
+
+## RBJ cookbook high shelf (Q 0.707): [b0, b1, b2, a1, a2], normalised.
+func _shelf(f0: float, gain_db: float) -> PackedFloat32Array:
+	var a: float = pow(10.0, gain_db / 40.0)
+	var w0: float = TAU * f0 / RATE
+	var alpha: float = sin(w0) / 2.0 * sqrt(2.0)
+	var c: float = cos(w0)
+	var sa: float = 2.0 * sqrt(a) * alpha
+	var a0: float = (a + 1.0) - (a - 1.0) * c + sa
+	return PackedFloat32Array([
+		a * ((a + 1.0) + (a - 1.0) * c + sa) / a0, -2.0 * a * ((a - 1.0) + (a + 1.0) * c) / a0,
+		a * ((a + 1.0) + (a - 1.0) * c - sa) / a0, 2.0 * ((a - 1.0) - (a + 1.0) * c) / a0,
+		((a + 1.0) - (a - 1.0) * c - sa) / a0])
+
+
+## RBJ cookbook high-pass (Q 0.5).
+func _highpass(f0: float) -> PackedFloat32Array:
+	var w0: float = TAU * f0 / RATE
+	var alpha: float = sin(w0) / (2.0 * 0.5)
+	var c: float = cos(w0)
+	var a0: float = 1.0 + alpha
+	return PackedFloat32Array([(1.0 + c) / 2.0 / a0, -(1.0 + c) / a0, (1.0 + c) / 2.0 / a0, -2.0 * c / a0, (1.0 - alpha) / a0])
+
+
+func _biquad(x: PackedFloat32Array, k: PackedFloat32Array) -> PackedFloat32Array:
+	var y := PackedFloat32Array()
+	y.resize(x.size())
+	var x1: float = 0.0
+	var x2: float = 0.0
+	var y1: float = 0.0
+	var y2: float = 0.0
+	for i: int in x.size():
+		var v: float = k[0] * x[i] + k[1] * x1 + k[2] * x2 - k[3] * y1 - k[4] * y2
+		x2 = x1
+		x1 = x[i]
+		y2 = y1
+		y1 = v
+		y[i] = v
+	return y
+
+
+## A hard limiter on the effects bus, so a pile of sounds at once never clips.
+func _add_limiter() -> void:
+	var bus: int = AudioServer.get_bus_index(bus_name())
+	for i: int in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectHardLimiter:
+			return
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = LIMIT_CEILING
+	AudioServer.add_bus_effect(bus, lim)
+
+
 ## A sound heard as if inside your head (your own gun, hit markers).
 func play(sound: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 	if not streams.has(sound):
@@ -104,20 +226,23 @@ func play(sound: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 	var p: AudioStreamPlayer = _players[_i2]
 	_i2 = (_i2 + 1) % _players.size()
 	p.stream = streams[sound]
-	p.volume_db = vol_db + float(GAIN_DB.get(sound, 0.0))
+	p.volume_db = vol_db + float(_gain.get(sound, 0.0))
 	p.pitch_scale = pitch
 	p.play()
 
 
-## A sound from a place in the world (other players' guns, blasts).
-func play_at(sound: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = 120.0, pitch: float = 1.0) -> void:
+## A sound from a place in the world (other players' guns, blasts), carrying its group's REACH
+## (max_dist > 0 overrides how far).
+func play_at(sound: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = -1.0, pitch: float = 1.0) -> void:
 	if not streams.has(sound):
 		return
 	var p: AudioStreamPlayer3D = _players3d[_i3]
 	_i3 = (_i3 + 1) % _players3d.size()
 	p.stream = streams[sound]
-	p.volume_db = vol_db + float(GAIN_DB.get(sound, 0.0))
-	p.max_distance = max_dist
+	p.volume_db = vol_db + float(_gain.get(sound, 0.0))
+	var r: Vector2 = reach(sound)
+	p.unit_size = r.x
+	p.max_distance = max_dist if max_dist > 0.0 else r.y
 	p.pitch_scale = pitch
 	p.global_position = pos
 	p.play()
@@ -128,10 +253,10 @@ func _on_node_added(n: Node) -> void:
 	var b := n as BaseButton
 	if b == null:
 		return
-	b.pressed.connect(play.bind("ui_click", -4.0, 1.0))
+	b.pressed.connect(play.bind("ui_click", 0.0, 1.0))
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled:
-			play("ui_hover", -10.0))
+			play("ui_hover"))
 
 
 # --------------------------------------------------------------- synthesis

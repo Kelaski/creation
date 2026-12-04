@@ -102,15 +102,15 @@ func _on_reloaded(p: Player) -> void:
 	if _is_local(p):
 		Sfx.play("reload")
 	else:
-		Sfx.play_at("reload", _muzzle_pos(p), -6.0, 40.0)
+		Sfx.play_at("reload", _muzzle_pos(p))
 
 
 func _on_died(p: Player) -> void:
-	Sfx.play_at("hurt", p.global_position + Vector3.UP, 3.0, 60.0, 0.6)
+	Sfx.play_at("hurt", p.global_position + Vector3.UP, 0.0, -1.0, 0.6)
 
 
 func _on_respawned(p: Player) -> void:
-	Sfx.play_at("warp", p.global_position + Vector3.UP, 0.0, 60.0)
+	Sfx.play_at("warp", p.global_position + Vector3.UP)
 
 
 ## TagRush player_weapons.gd: every shot lifts the look by kick * 0.35 degrees. Applied to the look
@@ -153,7 +153,7 @@ func _on_hit_confirmed(_victim: int, _amount: float, head: bool, kill: bool) -> 
 
 
 func _on_damaged_me(_amount: float, _from_pos: Vector3) -> void:
-	Sfx.play("hurt", -3.0)
+	Sfx.play("hurt")
 
 
 # ---- Drawing
