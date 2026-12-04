@@ -42,6 +42,7 @@ const LOCAL_FIRST_TRY_S: float = 0.5  ## a started server's first join attempt w
 const LOCAL_RETRY_S: float = 0.5  ## and each further one, while the server starts up
 const LOCAL_TRIES: int = 20
 const LOCAL_STOP_S: float = 3.0  ## after leaving, the server gets this long to close itself
+const LONG_FRAME_MS: float = 250.0  ## frames this long are logged (see _log_long_frame)
 const QUIT_WAIT_S: float = 1.5  ## quitting the game: the server gets this long to close itself
 const OWNER_WAIT_S: float = 30.0  ## --server with an owner token: quits if the owner is not in by then
 const LOCAL_FAILED: String = "The server stopped (see %s)."
@@ -64,6 +65,7 @@ var _local_port: int = 0
 var _local_tries: int = 0
 var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_S to close themselves
 var _loading: Control  ## the Loading cover, while a joiner's map loads under it
+var _last_frame_us: int = 0
 
 ## A covered map load has finished (or was given up when we left).
 signal _covered_load_done
@@ -196,8 +198,22 @@ func _on_loadout_picked(weapon: String, active: String, passive: String) -> void
 
 ## The loadout screen closes itself once our player is alive again (a new round's respawn).
 func _process(_delta: float) -> void:
+	_log_long_frame()
 	if _loadout != null and (_match == null or _match.local_player() == null or _match.local_player().life.alive):
 		close_loadout()
+
+
+## A frame longer than LONG_FRAME_MS goes in godot.log with what was going on (a playtest's
+## stall at match start: when, and in which phase).
+func _log_long_frame() -> void:
+	var now: int = Time.get_ticks_usec()
+	var ms: float = (now - _last_frame_us) / 1000.0
+	_last_frame_us = now
+	if ms < LONG_FRAME_MS or Engine.get_process_frames() < 2:
+		return
+	var players: int = _match.get_node(^"Players").get_child_count() if _match != null else -1
+	print("Main: a %d ms frame at tick %d (phase %s, map %s, %d players)" % [
+		roundi(ms), NetworkTime.tick, Lobby.Phase.keys()[Lobby.phase], "in" if _match != null else "none", players])
 
 
 func settings_screen() -> SettingsScreen:
@@ -393,7 +409,7 @@ func _load_match_covered() -> void:
 		load_match()
 		await get_tree().process_frame
 		await get_tree().process_frame  # its first render, under the cover
-		print("Main: map loaded and drawn in %d ms" % (Time.get_ticks_msec() - t0))
+		print("Main: map loaded and drawn in %d ms (tick %d)" % [Time.get_ticks_msec() - t0, NetworkTime.tick])
 	if _loading == cover:
 		_hide_loading()
 		if _match != null:

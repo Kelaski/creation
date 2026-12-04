@@ -548,7 +548,11 @@ func _loop() -> void:
 	# Handle pause
 	if _was_paused:
 		_was_paused = false
-		_next_tick_time += clock_step
+		# Re-anchor everything to the reference clock, as start() does. (Upstream moved only the
+		# tick: the stepping clock kept the stall times its stretch, e.g. +92 ms for 1.85 s at x1.05,
+		# and as it eased back to the reference the ticks fell that far behind it for good.)
+		_clock.set_time(NetworkTimeSynchronizer.get_time())
+		_next_tick_time = _clock.get_time()
 		_tick = seconds_to_ticks(NetworkTimeSynchronizer.get_time())
 	
 	# Run tick loop if needed
