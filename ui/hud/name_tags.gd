@@ -121,5 +121,5 @@ func _tag_of(p: Player) -> Label3D:
 func _style(tag: Label3D, p: Player) -> void:
 	var id: int = p.input.get_multiplayer_authority()
 	tag.text = PlayerNames.display_name(id)
-	var c: Color = PlayerColors.color_of(id)
+	var c: Color = p.body_color()
 	tag.modulate = Color(c.lightened(0.35), tag.modulate.a)

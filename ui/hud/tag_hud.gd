@@ -9,7 +9,7 @@ extends Control
 ## clock is the same on every game.
 
 ## Team colours by team index (the names are TagMatch.TEAM_NAMES).
-const TEAM_COLORS: Array[Color] = [Color(0.92, 0.28, 0.22), Color(0.28, 0.52, 0.95)]
+const TEAM_COLORS: Array[Color] = PlayerColors.TEAM
 ## The marker floats this far above the tag lying on the ground (m).
 const MARKER_LIFT: float = 1.4
 const EDGE_MARGIN: float = 56.0

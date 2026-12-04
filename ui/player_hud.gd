@@ -22,6 +22,7 @@ var _player: Player
 var _peak: float = 0.0
 
 @onready var _speed: Label = %Speed
+@onready var _readout: Control = $Readout  ## hidden by the Show speedometer setting
 @onready var _peak_label: Label = %Peak
 ## ads_t past which the sights replace the crosshair.
 const ADS_HIDES_CROSSHAIR: float = 0.5
@@ -113,6 +114,7 @@ func _process(_delta: float) -> void:
 	if held and not scoreboard.visible:
 		refresh_scoreboard()
 	scoreboard.visible = held
+	_readout.visible = GameSettings.show_speedometer
 	if _player == null or not is_instance_valid(_player):
 		scope.visible = false
 		return

@@ -374,6 +374,8 @@ func _still_wanted(id: int) -> bool:
 ## team); else, configured, the arena's spawn farthest from everyone else (Combat.find_spawn, as a
 ## respawn); else the test's fixed spots (TestArena's).
 func _spawn_data(id: int) -> Dictionary:
+	if _configured and _rules is TagRules and _roster.has(id):
+		_rules.note_team(id, clampi(int(_roster[id].get("team", 0)), 0, 1))  # the lobby's split
 	var team: int = _rules.assign_team(id)
 	var at: Variant = _rules.spawn_point(id)
 	if not at is Vector3 and _configured and not _combat.spawn_points.is_empty():
@@ -425,6 +427,7 @@ func _spawn_player(data: Variant) -> Node:
 	slots.active = load(d["active"]) as Ability if d["active"] != "" else null
 	slots.passive = load(d["passive"]) as Ability if d["passive"] != "" else null
 	p.team = d["team"] as int
+	p.team_colors = d["mode"] == MODE_TAG
 	_rules.note_team(id, p.team)
 	(p.get_node(^"PlayerWeapon") as PlayerWeapon).weapon_id = d["weapon"] as String  # refilled in its _ready
 	StartTrace.mark("player %d made" % id)

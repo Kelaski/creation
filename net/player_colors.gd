@@ -21,6 +21,10 @@ const NAMES: Array[String] = [
 ]
 
 
+## Tag mode's team colours (0 red, 1 blue): bodies, lobby rows and the tag HUD.
+const TEAM: Array[Color] = [Color(0.92, 0.28, 0.22), Color(0.28, 0.52, 0.95)]
+const TEAM_NAMES: Array[String] = ["RED", "BLUE"]
+
 ## Where this player's own colour choice is remembered.
 const SAVE_PATH: String = "user://player.cfg"
 

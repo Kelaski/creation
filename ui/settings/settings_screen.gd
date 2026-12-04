@@ -1,6 +1,6 @@
 class_name SettingsScreen
 extends Control
-## The settings: Controls, Video, Crosshair, Audio and Key bindings tabs, opened from the main menu and the
+## The settings: Controls, Video, Interface, Crosshair, Audio and Key bindings tabs, opened from the main menu and the
 ## pause menu. Every change applies at once (GameSettings); Back saves and closes. The tab rows are
 ## built here from the settings, so adding one is one line in _build.
 
@@ -75,25 +75,35 @@ func bind_note() -> Label:
 
 func _build() -> void:
 	var c: VBoxContainer = _tab("Controls")
+	_section(c, "Mouse")
 	_slider(c, &"sensitivity", "Mouse sensitivity", GameSettings.SENS_MIN, GameSettings.SENS_MAX, 0.001)
 	_slider(c, &"ads_sensitivity", "Aim sensitivity", GameSettings.ADS_MIN, GameSettings.ADS_MAX, 0.01, "", 1.0, "x")
 	_check(c, &"invert_y", "Invert Y")
+	_section(c, "Movement")
 	_check(c, &"toggle_crouch", "Toggle crouch")
 	_check(c, &"mouse_strafe", "Mouse-only air strafe")
 	var v: VBoxContainer = _tab("Video")
-	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
-	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
+	_section(v, "Display")
 	_check(v, &"fullscreen", "Fullscreen")
 	_check(v, &"vsync", "Vsync")
 	_slider(v, &"max_fps", "Frame-rate cap (0: none)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
+	_section(v, "Quality")
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
-	_slider(v, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
 	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
 			func(i: int) -> void: GameSettings.shadows = i)
-	_check(v, &"show_sprays", "Show other players' sprays")
-	_spray_row(v)
+	_section(v, "View")
+	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
+	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
+	var ui_tab: VBoxContainer = _tab("Interface")
+	_section(ui_tab, "HUD")
+	_slider(ui_tab, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
+	_check(ui_tab, &"show_speedometer", "Show speedometer")
+	_section(ui_tab, "Sprays")
+	_check(ui_tab, &"show_sprays", "Show other players' sprays")
+	_spray_row(ui_tab)
 	_build_crosshair()
 	var a: VBoxContainer = _tab("Audio")
+	_section(a, "Volume")
 	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_music", "Music volume", 0.0, 1.0, 0.01, "%", 100.0)
@@ -287,6 +297,10 @@ func refresh_crosshair() -> void:
 
 ## A small amber heading between groups of rows.
 func _section(box: VBoxContainer, text: String) -> void:
+	if box.get_child_count() > 0:  # a gap above every group but the first
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 10
+		box.add_child(gap)
 	var l := Label.new()
 	l.text = text.to_upper()
 	l.theme_type_variation = &"SectionLabel"
