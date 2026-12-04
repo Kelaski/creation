@@ -162,6 +162,23 @@ func _ability_bar() -> void:
 	sl.streak = 3
 	_check(bar.passive_text() == "x3", "ability bar: Killstreak shows its stacks (%s)" % bar.passive_text())
 	sl.streak = 0
+	sl.active_use_count += 1
+	await get_tree().process_frame
+	_check(bar.press_amount() > 0.0, "ability bar: a use pushes the slot in")
+	for i: int in 10:
+		await get_tree().process_frame
+	_check(is_zero_approx(bar.press_amount()), "ability bar: the slot springs back")
+	sl.active = load("res://abilities/active/uav.tres") as Ability
+	_check(not bar.uav_active(), "ability bar: no UAV waves before it's used")
+	sl.uav_left = 3
+	_check(bar.uav_active(), "ability bar: UAV waves while its pulses run")
+	sl.uav_left = 0
+	sl.active = load("res://abilities/active/interlink.tres") as Ability
+	sl.link_on = true
+	_check(bar.tethered() and not bar.uav_active(), "ability bar: Interlink shows the tether while linked")
+	await get_tree().process_frame  # draws the tether once
+	sl.link_on = false
+	_check(not bar.tethered(), "ability bar: no tether once the link breaks")
 	sl.active = old_a
 	sl.passive = old_p
 
