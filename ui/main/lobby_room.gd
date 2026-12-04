@@ -31,6 +31,14 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 
 const SWATCH_SIZE: Vector2 = Vector2(34, 34)
 const CHIP_SIZE: Vector2 = Vector2(18, 18)
+@onready var _ready_button: Button = %Ready
+@onready var _ready_count: Label = %ReadyCount
+@onready var _start_confirm: ConfirmationDialog = %StartConfirm
+
+const READY_MARK: String = "Ready"
+const NOT_READY_MARK: String = "Not ready"
+const READY_COLOR: Color = Color("2f7d32")  ## readable on the cream panel
+const NOT_READY_COLOR: Color = Color("3b2a1f", 0.55)
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
@@ -71,6 +79,8 @@ func _ready() -> void:
 	_time_of_day.item_selected.connect(_on_time_of_day_selected)
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
+	_ready_button.toggled.connect(_on_ready_toggled)
+	_start_confirm.confirmed.connect(Lobby.start_match)
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
 	_invite.visible = NetSession.is_steam()  # Steam's invite window; nothing to invite to over ENet
@@ -123,6 +133,15 @@ func refresh() -> void:
 	_time_limit.editable = in_lobby and limit > 0
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
+	var me_ready: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
+	_ready_button.visible = in_lobby and not me_ready.is_empty()
+	_ready_button.set_pressed_no_signal(me_ready.get("lobby_ready", false))
+	_ready_button.text = "Ready ✓" if _ready_button.button_pressed else "Ready"
+	var count: Vector2i = Lobby.ready_count()
+	_ready_count.visible = in_lobby and count.y > 0
+	_ready_count.text = "%d/%d ready" % [count.x, count.y] + (" — everyone's set!" if count.x == count.y else "")
+	if not (host and in_lobby):
+		_start_confirm.hide()
 	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
 	var me: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
 	_refresh_swatches(me)
@@ -166,6 +185,13 @@ func _rebuild_rows() -> void:
 		]
 		loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(loadout)
+		var ready_label := Label.new()
+		var is_ready: bool = e.get("lobby_ready", false)
+		ready_label.text = READY_MARK if is_ready else NOT_READY_MARK
+		ready_label.add_theme_color_override(&"font_color", READY_COLOR if is_ready else NOT_READY_COLOR)
+		ready_label.custom_minimum_size.x = 90.0
+		ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY
+		row.add_child(ready_label)
 		if host and id != Lobby.owner_id:
 			var kick := Button.new()
 			kick.text = "Kick"
@@ -261,8 +287,22 @@ func _on_loadout_changed(weapon: String, active: String, passive: String) -> voi
 	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
 
 
+## Everyone ready: start. Otherwise ask first, saying who isn't.
 func _on_start_pressed() -> void:
-	Lobby.start_match()
+	var count: Vector2i = Lobby.ready_count()
+	if count.x == count.y:
+		Lobby.start_match()
+		return
+	var waiting: PackedStringArray = PackedStringArray()
+	for id: int in Lobby.roster:
+		if not Lobby.roster[id].get("lobby_ready", false):
+			waiting.append(str(Lobby.roster[id]["name"]))
+	_start_confirm.dialog_text = "%d of %d ready. Not ready yet: %s." % [count.x, count.y, ", ".join(waiting)]
+	_start_confirm.popup_centered()
+
+
+func _on_ready_toggled(on: bool) -> void:
+	Lobby.req_lobby_ready.rpc_id(Lobby.HOST_ID, on)
 
 
 ## Steam's invite window, or (overlay off, e.g. a game Steam didn't launch) how to invite instead.

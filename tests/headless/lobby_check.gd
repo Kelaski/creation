@@ -100,6 +100,19 @@ func _run() -> void:
 	for i: int in PlayerColors.PALETTE.size():
 		full[100 + i] = {"color": i}
 	_check(PlayerColors.free_index(full) == -1 and PlayerColors.free_index(full, 3, 103) == 3, "PlayerColors.free_index: -1 when all are taken; your own counts as free")
+	# Lobby ready-up
+	_check(h.ready_count() == Vector2i(0, 2) and not h.roster[jid]["lobby_ready"], "ready-up: nobody is ready on arrival")
+	j.req_lobby_ready.rpc_id(1, true)
+	await _until(func() -> bool: return j.roster[jid].get("lobby_ready", false))
+	_check(h.roster[jid]["lobby_ready"] and h.ready_count() == Vector2i(1, 2) and j.ready_count() == Vector2i(1, 2), "ready-up: a joiner's Ready reaches the host and replicates")
+	h.req_lobby_ready(true)
+	await _until(func() -> bool: return j.roster[1].get("lobby_ready", false))
+	_check(j.ready_count() == Vector2i(2, 2), "ready-up: the host can ready too")
+	j.req_lobby_ready.rpc_id(1, false)
+	await _until(func() -> bool: return not j.roster[jid].get("lobby_ready", true))
+	_check(h.ready_count() == Vector2i(1, 2), "ready-up: un-ready works")
+	j.req_lobby_ready.rpc_id(1, true)
+	await _until(func() -> bool: return j.roster[jid].get("lobby_ready", false))
 
 	# Forged requests
 	j._ev_start_match.rpc_id(1)  # an authority-only event sent by a client: the host refuses it
@@ -185,6 +198,7 @@ func _run() -> void:
 	_check(h.get("result") == "" and j.get("result") == "", "the result is cleared back in the lobby")
 	_check(h.get("phase") == 0 and j.get("phase") == 0, "back to LOBBY on both")
 	_check(not h.roster[1]["in_match"] and not h.roster[jid]["in_match"] and not j.roster[jid]["in_match"], "nobody in match after the lobby returns")
+	_check(h.ready_count().x == 0 and j.ready_count().x == 0, "ready-up starts over when the lobby returns (%s)" % j.ready_count())
 	_check(h.roster[jid]["weapon"] == "sniper" and h.roster[1]["weapon"] == "shotgun", "loadouts are kept")
 
 	# Start where the joiner never acks
