@@ -174,6 +174,11 @@ func _measure_lag() -> void:
 	_net_lag.rpc(_lag_target)
 
 
+## The lateness the host last reported for this player, in ticks (its own game shows it: F3).
+func reported_lag_ticks() -> float:
+	return _lag_target
+
+
 ## The host tells everyone how late this player's inputs reach it (see above). "any_peer": this node
 ## belongs to the player's own game; only the host's word counts.
 @rpc("any_peer", "call_remote", "unreliable_ordered")

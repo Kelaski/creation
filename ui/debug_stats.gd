@@ -12,6 +12,7 @@ extends CanvasLayer
 const WINDOW_S: float = 1.0  ## numbers cover the last second
 const REFRESH_S: float = 0.25  ## how often the text is rebuilt
 const SEND_S: float = 0.5  ## server: how often it sends its numbers
+const QUEUE_MAX_US: int = 60_000_000  ## a send queue time above a minute is a sentinel, not a time
 const TOGGLE_KEY: Key = KEY_F3
 const SERVER_STALE_S: float = 2.0  ## the server's numbers are shown as old after this long
 
@@ -134,14 +135,14 @@ func _steam_server() -> Dictionary:
 	if side == null:
 		return {}
 	var out_bps: float = 0.0
-	var queue_ms: float = 0.0
+	var worst_ms: float = -1.0  # none valid yet
 	for id: int in multiplayer.get_peers():
 		if dual.owner_of(id) != side:
 			continue
 		var st: Dictionary = _steam_status(side, id)
 		out_bps += float(st.get("bytes_out_per_second", 0.0))
-		queue_ms = maxf(queue_ms, float(st.get("queue_time", 0)) / 1000.0)  # µs
-	return {"steam_out_kbs": out_bps / 1000.0, "steam_queue_ms": queue_ms}
+		worst_ms = maxf(worst_ms, queue_ms(int(st.get("queue_time", -1))))
+	return {"steam_out_kbs": out_bps / 1000.0, "steam_queue_ms": worst_ms}
 
 
 ## Steam's real-time status of the connection to `id` through `peer` (GodotSteam's
@@ -176,6 +177,16 @@ func _players() -> Array[Player]:
 	return out
 
 
+## This game's own player, on a joiner (none on the server or before it spawns).
+func _own_player() -> Player:
+	if not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
+		return null
+	for p: Player in _players():
+		if p.name.to_int() == multiplayer.get_unique_id():
+			return p
+	return null
+
+
 func _text(now: float) -> String:
 	var me: Dictionary = _summary()
 	var lines: PackedStringArray = []
@@ -192,6 +203,13 @@ func _text(now: float) -> String:
 			late.append("%s %d ms" % [who, roundi(p.remote_view.lag_ticks / NetworkTime.tickrate * 1000.0)])
 	if not late.is_empty():
 		lines.append("inputs late: " + ", ".join(late))
+	var own: Player = _own_player()
+	if own != null and own.remote_view != null:
+		# This game's own numbers: how late the server says our inputs reach it, and how far our tick
+		# runs from netfox's estimate of the server's clock (negative: behind, so inputs arrive late).
+		lines.append("your inputs %d ms late   clock %+d ms vs the server's" % [
+			roundi(own.remote_view.reported_lag_ticks() / NetworkTime.tickrate * 1000.0),
+			roundi((NetworkTime.time - NetworkTimeSynchronizer.get_time()) * 1000.0)])
 	if not _server.is_empty() and not _is_server():
 		var old: String = "  (old)" if now - _server_at > SERVER_STALE_S else ""
 		lines.append("server: %d fps   frame %.1f ms (worst %.1f)   netfox %.2f ms (worst %.1f)   replayed %.1f ticks/frame   %d players%s" % [
@@ -199,17 +217,26 @@ func _text(now: float) -> String:
 			float(_server.get("netfox", 0)), float(_server.get("netfox_worst", 0)), float(_server.get("rollback", 0)),
 			int(_server.get("players", 0)), old])
 		if _server.has("steam_out_kbs"):
-			lines.append(_steam_server_line(_server))
+			lines.append(steam_server_line(_server))
 	elif _is_server():
 		lines.append("you are the server (%d players)" % me.players)
 		if me.has("steam_out_kbs"):
-			lines.append(_steam_server_line(me))
+			lines.append(steam_server_line(me))
 	return "\n".join(lines)
 
 
-func _steam_server_line(stats: Dictionary) -> String:
-	return "server Steam upload %d KB/s   send queue %.1f ms" % [
-		roundi(float(stats.get("steam_out_kbs", 0))), float(stats.get("steam_queue_ms", 0))]
+## Steam's send queue time (µs) in ms; -1 when it is not a real time. Steam fills it only when a
+## connection uses one lane (with several, each lane has its own), else it reads INT64_MAX.
+static func queue_ms(usec: int) -> float:
+	if usec < 0 or usec > QUEUE_MAX_US:
+		return -1.0
+	return usec / 1000.0
+
+
+static func steam_server_line(stats: Dictionary) -> String:
+	var q: float = float(stats.get("steam_queue_ms", -1.0))
+	return "server Steam upload %d KB/s   send queue %s" % [
+		roundi(float(stats.get("steam_out_kbs", 0))), "%.1f ms" % q if q >= 0.0 else "n/a"]
 
 
 ## How this game is connected: the transport, ping and jitter to the server, and loss (ENet) or the

@@ -6,6 +6,7 @@ extends Node
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const TIMEOUT_S: float = 6.0
 const JOIN_PORT: int = 27421
+const DebugStats := preload("res://ui/debug_stats.gd")
 
 var _failed: int = 0
 var _main: Main
@@ -163,6 +164,10 @@ func _run() -> void:
 	add_child(_main)
 	await get_tree().process_frame
 	_check(_main.current_screen() is MainMenu, "Main starts on the main menu")
+	# Steam's send queue time is only valid on one lane; else it reads INT64_MAX µs (shown as n/a)
+	_check(DebugStats.queue_ms(9223372036854775807) < 0.0 and DebugStats.queue_ms(-1) < 0.0 and is_equal_approx(DebugStats.queue_ms(2500), 2.5), "Steam's queue time: µs to ms, its sentinels invalid")
+	_check(DebugStats.steam_server_line({"steam_out_kbs": 61.0, "steam_queue_ms": -1.0}).contains("send queue n/a"), "an invalid send queue shows n/a")
+	_check(DebugStats.steam_server_line({"steam_out_kbs": 61.0, "steam_queue_ms": 2.5}).contains("send queue 2.5 ms"), "a valid send queue shows its ms")
 	var menu := _main.current_screen() as MainMenu
 	_check((menu.get_node(^"%Host") as Button).disabled and (menu.get_node(^"%Browse") as Button).disabled, "Host and Browse are disabled without Steam")
 

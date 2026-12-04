@@ -73,6 +73,9 @@ func _host_side() -> void:
 	var server := host.multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	var id: int = await _wait_for_peer(host)
 	_check(err == OK and id > 0, "host: a peer joined (err %d, id %d)" % [err, id])
+	# Joiners talk only to the server: no relaying between them (a Steam joiner can't, and got
+	# "add peer" errors for the others)
+	_check(not (host.multiplayer as SceneMultiplayer).server_relay, "host: server relay is off")
 	if id > 0:
 		var dec: int = int(server.get_peer(id).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_DECELERATION))
 		_check(dec == 0, "host: throttle deceleration toward the joiner is 0 (got %d)" % dec)

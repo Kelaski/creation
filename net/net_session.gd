@@ -420,6 +420,12 @@ func _start_host(peer: MultiplayerPeer) -> void:
 	_connect_once(mp.peer_authenticating, _tune)
 	_connect_once(mp.peer_authentication_failed, _forget)
 	_connect_once(mp.peer_disconnected, _forget)
+	# Joiners talk only to the server (inputs go to it alone), so it relays nothing between them nor
+	# announces them to each other: a Steam joiner can't take that ("add peer" errors on joining).
+	# It can only change with no live peer (the offline one counts as live).
+	if mp.server_relay:
+		mp.multiplayer_peer = null
+		mp.server_relay = false
 	multiplayer.multiplayer_peer = peer  # netfox's NetworkEvents starts NetworkTime from here
 	hosted.emit()
 

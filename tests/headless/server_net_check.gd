@@ -204,6 +204,8 @@ func _run_owner() -> void:
 	_check(text.contains("ping") and text.contains("server:") and text.contains("inputs late"),
 			"debug stats: the overlay shows ping, the server and lateness")
 	_line(text)
+	_check(text.contains("your inputs") and text.contains("clock"),
+			"debug stats: the overlay shows this game's own lateness and its clock against the server's")
 	if _role != "launcher":
 		_main.leave()
 		return
