@@ -17,6 +17,8 @@ extends MoveTestBase
 ##     the default leaf stretched to fit (kit.py door_set).
 ## (i) No gap through a shut doorway: rays straight through it every GAP_STEP across its width, at
 ##     knee, waist and head height, all meet the leaf or its frame (a double door's leaves meet).
+## (j) Once the match ends (Lobby ENDING) the host sends no more door state, so no peer's receipt for
+##     one is still on its way when the host frees the map at back-to-lobby.
 
 const ARENA: PackedScene = preload("res://maps/arena_small_01.tscn")
 const WORKING_LEAVES: int = 16  ## 15 working doorways in the proud records, the library's double
@@ -50,7 +52,18 @@ func _ready() -> void:
 	_rewind(d)
 	_full_swing()
 	await _no_trap()
+	_quiet_at_end()
 	_finish()
+
+
+func _quiet_at_end() -> void:
+	var f: PeerVisibilityFilter = _doors.rollback.visibility_filter
+	_check(f.default_visibility, "(j) door state goes out during the match")
+	Lobby.phase = Lobby.Phase.ENDING
+	Lobby.changed.emit()
+	_check(not f.default_visibility and f.get_visible_peers().is_empty(),
+			"(j) no door state goes out once the match ends")
+	Lobby.phase = Lobby.Phase.LOBBY
 
 
 func _built() -> void:

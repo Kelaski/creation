@@ -9,7 +9,9 @@ extends Node
 ## host's state, from the same input, confirms it; other players' doors arrive with the host's
 ## state. A change marks the system mutated (NetworkRollback.mutate), so a replay from an earlier
 ## tick (a late input on the host, a correction on a joiner) swings the leaves again from there.
-## All doors start closed.
+## All doors start closed. Once the match ends (Lobby ENDING) the host stops sending door state: a
+## peer acks each full state, and an ack still on its way when the host frees its map at back-to-
+## lobby fails there ("Node not found ... Doors/RollbackSynchronizer/Node").
 ## A leaf swings SWING_TIME from shut to open and never shoves anyone or pins them. Shutting onto a
 ## player (within PLAYER_MARGIN) it swings back open; opening onto one it waits until they step
 ## back. It opens away from whoever opens it, unless that side has no full swing (FULL_SWING of
@@ -78,8 +80,19 @@ func _ready() -> void:
 	rollback.state_properties = [":door_frac", ":door_target"] as Array[String]
 	rollback.enable_prediction = true
 	rollback.process_settings()
+	Lobby.changed.connect(_on_lobby_changed)
 	await get_tree().physics_frame
 	measure_swing()
+
+
+## Host: no more door state once the match is over (the results screen; nobody plays then).
+func _on_lobby_changed() -> void:
+	if Lobby.phase != Lobby.Phase.ENDING or not multiplayer.is_server():
+		return
+	var f: PeerVisibilityFilter = rollback.visibility_filter
+	if f.default_visibility:
+		f.default_visibility = false
+		f.update_visibility()
 
 
 func _find_slots(n: Node, out: Array[Marker3D]) -> void:
