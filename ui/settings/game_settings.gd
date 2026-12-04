@@ -4,7 +4,8 @@ extends RefCounted
 ## without a lookup. Main loads them from `path` at startup (load_and_apply) and the settings screen
 ## saves on Back. Nothing else loads the file, so headless checks always see the defaults, and
 ## `loaded` stays false there: PlayerInput and ViewModel then keep their own exported values.
-## Keyboard and mouse only. Only bindings that differ from the project's input map are stored.
+## Keyboard and mouse only. Each action has SLOTS bindings (docs/decisions/2026-12-03-multi-bind.md);
+## only actions whose bindings differ from the project's input map are stored.
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
@@ -41,6 +42,9 @@ const SHADOW_FILTERS: Array[int] = [
 	RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 ]
 
+## Bindings per action (primary, secondary).
+const SLOTS: int = 2
+
 const DEFAULT_PATH: String = "user://settings.cfg"
 
 static var path: String = DEFAULT_PATH
@@ -63,7 +67,7 @@ static var volume_master: float = 1.0  ## linear 0..1
 static var volume_sfx: float = 1.0
 static var volume_music: float = 1.0
 
-## Rebound actions: action -> InputEvent (the one binding it has now).
+## Rebound actions: action -> Array of SLOTS entries, each an InputEvent or null (an empty slot).
 static var _bindings: Dictionary = {}
 ## The project's own bindings, captured before the first change: action -> Array[InputEvent].
 static var _defaults: Dictionary = {}
@@ -162,9 +166,13 @@ static func load_file() -> void:
 	if cfg.has_section("bindings"):
 		for key: String in cfg.get_section_keys("bindings"):
 			var action := StringName(key)
-			var ev: InputEvent = _parse_event(str(cfg.get_value("bindings", key, "")))
-			if ACTIONS.has(action) and ev != null:
-				_bindings[action] = ev
+			if not ACTIONS.has(action):
+				continue
+			var parts: PackedStringArray = str(cfg.get_value("bindings", key, "")).split("|")
+			var slots: Array = []
+			for i: int in SLOTS:
+				slots.append(_parse_event(parts[i]) if i < parts.size() else null)
+			_bindings[action] = slots
 
 
 ## Writes the settings. The player's own file is written only once it was loaded (the real game),
@@ -189,7 +197,10 @@ static func save() -> void:
 	cfg.set_value("audio", "sfx", volume_sfx)
 	cfg.set_value("audio", "music", volume_music)
 	for action: StringName in _bindings:
-		cfg.set_value("bindings", String(action), _event_string(_bindings[action] as InputEvent))
+		var parts: PackedStringArray = PackedStringArray()
+		for e: Variant in _bindings[action] as Array:
+			parts.append(_event_string(e as InputEvent) if e != null else "")
+		cfg.set_value("bindings", String(action), "|".join(parts))
 	cfg.save(path)
 
 
@@ -261,24 +272,68 @@ static func _set_volume(bus: int, linear: float) -> void:
 static func apply_bindings() -> void:
 	_capture_defaults()
 	for action: StringName in _bindings:
-		_set_events(action, [_bindings[action] as InputEvent])
+		_set_events(action, _filled(_bindings[action] as Array))
 
 
-## Binds `action` to `event` alone. An action that had this event already takes `action`'s old
-## binding instead (a swap), so no action is ever left unbound.
-static func rebind(action: StringName, event: InputEvent) -> void:
+## The action's SLOTS bindings as the screen shows them, null where a slot is empty: the stored
+## ones for a rebound action, else its first key or mouse events in the project's input map.
+static func slots(action: StringName) -> Array:
+	if _bindings.has(action):
+		return (_bindings[action] as Array).duplicate()
+	var out: Array = []
+	for e: InputEvent in InputMap.action_get_events(action):
+		if _event_string(e) != "" and out.size() < SLOTS:
+			out.append(e)
+	while out.size() < SLOTS:
+		out.append(null)
+	return out
+
+
+## Binds `event` to `action`'s slot. The event leaves every other action (and the action's other
+## slot) that had it; returns the other actions that lost it, so the screen can name the clash.
+static func bind_slot(action: StringName, slot: int, event: InputEvent) -> Array[StringName]:
 	_capture_defaults()
-	var old: Array[InputEvent] = InputMap.action_get_events(action)
+	var lost: Array[StringName] = []
+	if slot < 0 or slot >= SLOTS or _event_string(event) == "":
+		return lost
 	for other: StringName in ACTIONS:
+		var cur: Array = slots(other)
+		var changed: bool = false
+		for i: int in SLOTS:
+			if cur[i] != null and _same(cur[i] as InputEvent, event) and not (other == action and i == slot):
+				cur[i] = null
+				changed = true
 		if other == action:
-			continue
-		for e: InputEvent in InputMap.action_get_events(other):
-			if _same(e, event) and not old.is_empty():
-				_bindings[other] = old[0]
-				_set_events(other, [old[0]])
-				break
-	_bindings[action] = event
-	_set_events(action, [event])
+			cur[slot] = event
+			changed = true
+		elif changed:
+			lost.append(other)
+		if changed:
+			_store(other, cur)
+	return lost
+
+
+## Empties `action`'s slot.
+static func clear_slot(action: StringName, slot: int) -> void:
+	_capture_defaults()
+	if slot < 0 or slot >= SLOTS:
+		return
+	var cur: Array = slots(action)
+	cur[slot] = null
+	_store(action, cur)
+
+
+static func _store(action: StringName, cur: Array) -> void:
+	_bindings[action] = cur
+	_set_events(action, _filled(cur))
+
+
+static func _filled(cur: Array) -> Array:
+	var out: Array = []
+	for e: Variant in cur:
+		if e != null:
+			out.append(e)
+	return out
 
 
 static func reset_bindings() -> void:

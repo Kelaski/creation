@@ -88,28 +88,59 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.reset()
 
 
+func _key(code: Key) -> InputEventKey:
+	var k := InputEventKey.new()
+	k.physical_keycode = code
+	return k
+
+
+func _has_key(action: StringName, code: Key) -> bool:
+	for e: InputEvent in InputMap.action_get_events(action):
+		if e is InputEventKey and (e as InputEventKey).physical_keycode == code:
+			return true
+	return false
+
+
 func test_rebind_and_reset() -> void:
 	GameSettings.reset()
 	var before: Array[InputEvent] = InputMap.action_get_events(&"jump")
-	var key := InputEventKey.new()
-	key.physical_keycode = KEY_K
-	GameSettings.rebind(&"jump", key)
-	var events: Array[InputEvent] = InputMap.action_get_events(&"jump")
-	_check(events.size() == 1 and events[0] is InputEventKey and (events[0] as InputEventKey).physical_keycode == KEY_K, "rebinding Jump to K leaves K as its only binding")
-	_check(GameSettings.binding_text(&"jump") == "K", "the binding reads as \"K\" (%s)" % GameSettings.binding_text(&"jump"))
+	GameSettings.bind_slot(&"jump", 0, _key(KEY_K))
+	GameSettings.bind_slot(&"jump", 1, _key(KEY_L))
+	var s: Array = GameSettings.slots(&"jump")
+	_check(s.size() == 2 and (s[0] as InputEventKey).physical_keycode == KEY_K and (s[1] as InputEventKey).physical_keycode == KEY_L, "Jump holds two keys, K and L")
+	_check(_has_key(&"jump", KEY_K) and _has_key(&"jump", KEY_L) and InputMap.action_get_events(&"jump").size() == 2, "both are in the input map")
+	_check(GameSettings.binding_text(&"jump") == "K / L", "the binding reads as \"K / L\" (%s)" % GameSettings.binding_text(&"jump"))
+	var lost: Array[StringName] = GameSettings.bind_slot(&"reload", 1, _key(KEY_K))
+	_check(lost == [&"jump"] and _has_key(&"reload", KEY_K) and not _has_key(&"jump", KEY_K), "binding K to Reload takes it from Jump and names Jump (%s)" % [lost])
+	_check(GameSettings.slots(&"jump")[0] == null and _has_key(&"jump", KEY_L), "Jump keeps L, its first slot now empty")
+	GameSettings.bind_slot(&"jump", 0, _key(KEY_L))
+	s = GameSettings.slots(&"jump")
+	_check((s[0] as InputEventKey).physical_keycode == KEY_L and s[1] == null, "a key moved to the other slot of the same action leaves its old slot")
+	GameSettings.clear_slot(&"jump", 0)
+	_check(InputMap.action_get_events(&"jump").is_empty() and GameSettings.binding_text(&"jump") == "(none)", "clearing the last slot leaves Jump unbound")
+	GameSettings.bind_slot(&"jump", 0, _key(KEY_K))
+	GameSettings.bind_slot(&"jump", 1, _key(KEY_L))
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_XBUTTON1
-	GameSettings.rebind(&"ability", mouse)
+	GameSettings.bind_slot(&"ability", 1, mouse)
+	var ability_first: InputEvent = GameSettings.slots(&"ability")[0] as InputEvent
 	GameSettings.save()
 	GameSettings.reset()
 	_check(InputMap.action_get_events(&"jump").size() == before.size(), "reset gives Jump its project bindings back")
 	GameSettings.load_file()
 	GameSettings.apply_bindings()
-	var j: Array[InputEvent] = InputMap.action_get_events(&"jump")
-	var a: Array[InputEvent] = InputMap.action_get_events(&"ability")
-	_check(j.size() == 1 and (j[0] as InputEventKey) != null and (j[0] as InputEventKey).physical_keycode == KEY_K, "a key binding survives a save and a load")
-	_check(a.size() == 1 and (a[0] as InputEventMouseButton) != null and (a[0] as InputEventMouseButton).button_index == MOUSE_BUTTON_XBUTTON1, "a mouse-button binding survives a save and a load")
+	s = GameSettings.slots(&"jump")
+	var a: Array = GameSettings.slots(&"ability")
+	_check(s[0] != null and s[1] != null and (s[0] as InputEventKey).physical_keycode == KEY_K and (s[1] as InputEventKey).physical_keycode == KEY_L, "both key slots survive a save and a load")
+	_check(a[1] is InputEventMouseButton and (a[1] as InputEventMouseButton).button_index == MOUSE_BUTTON_XBUTTON1, "a mouse-button binding survives a save and a load")
+	_check((a[0] == null) == (ability_first == null) and (a[0] == null or GameSettings.event_text(a[0] as InputEvent) == GameSettings.event_text(ability_first)), "the untouched primary slot survives too")
 	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and GameSettings.ACTIONS.has(&"self_kill") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.size() == 14, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
+	var cfg := ConfigFile.new()
+	cfg.set_value("bindings", "reload", "key:%d" % KEY_P)
+	cfg.save(PATH)
+	GameSettings.load_file()
+	GameSettings.apply_bindings()
+	_check(_has_key(&"reload", KEY_P) and GameSettings.slots(&"reload")[1] == null, "an old one-binding file still loads (P in the first slot)")
 	GameSettings.reset()
 
 
@@ -242,7 +273,21 @@ func test_settings_screen() -> void:
 	shadows.select(0)
 	shadows.item_selected.emit(0)
 	_check(GameSettings.shadows == 0, "picking Low shadows changes the setting")
-	_check(s.binding_button(&"jump") != null and s.binding_button(&"interact") != null, "every action has a binding button")
+	_check(s.binding_button(&"jump") != null and s.binding_button(&"interact", 1) != null, "every action has two binding buttons")
+	s.bind(&"reload", 0, _key(KEY_SPACE))
+	_check(_has_key(&"reload", KEY_SPACE) and not _has_key(&"jump", KEY_SPACE), "binding Space to Reload on the screen takes it from Jump")
+	_check(s.bind_note().text.contains("Jump") and s.bind_note().text.contains("Reload"), "the clash is named on screen (%s)" % s.bind_note().text)
+	_check(s.binding_button(&"reload", 0).text == "Space", "the slot shows Space (%s)" % s.binding_button(&"reload", 0).text)
+	var rc := InputEventMouseButton.new()
+	rc.button_index = MOUSE_BUTTON_RIGHT
+	rc.pressed = true
+	s.binding_button(&"reload", 0).gui_input.emit(rc)
+	_check(not _has_key(&"reload", KEY_SPACE) and s.binding_button(&"reload", 0).text == "—", "right-clicking a slot clears it")
+	var del := _key(KEY_DELETE)
+	del.keycode = KEY_DELETE
+	del.pressed = true
+	s.binding_button(&"jump", 0).gui_input.emit(del)
+	_check(GameSettings.slots(&"jump")[0] == null, "Delete on a slot clears it")
 	var back: Array[bool] = []
 	s.back_pressed.connect(func() -> void: back.append(true))
 	(s.get_node(^"%Back") as Button).pressed.emit()
