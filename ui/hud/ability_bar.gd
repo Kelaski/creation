@@ -176,7 +176,7 @@ func press_key() -> void:
 	_push_ok = slots.active_cd <= 0.0 and not in_use()
 	if slots.active_cd > 0.0 and not in_use():
 		_shake = SHAKE_TIME
-		Sfx.play("denied", -6.0)
+		Sfx.play("denied")
 
 
 func _draw() -> void:

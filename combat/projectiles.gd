@@ -56,7 +56,7 @@ func spawn_thrown(shooter: int, victim: int, start: Vector3, vel: Vector3, spawn
 				t.weapon_id = p.weapon.weapon_id
 	_thrown.append(t)
 	add_child(t)
-	Sfx.play_at("thrown", start, 0.0, 50.0)
+	Sfx.play_at("thrown", start)
 	if not _step_thrown(t, int(now_tick.call())):
 		_drop_thrown(t)
 
