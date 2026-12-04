@@ -43,6 +43,7 @@ var frozen_until_tick: int = -1
 ## How this player is drawn when it is someone else's (see RemoteView).
 var remote_view: RemoteView = RemoteView.new(self)
 var sounds: PlayerSounds = PlayerSounds.new()  ## the sounds this player makes (made here, bound in _ready)
+var _view_loadout: Dictionary = {}  ## a game that only draws this player: the respawn's loadout, until it is seen
 
 ## The components' packed rollback state (PackedState), as properties of this node. netfox decides
 ## whether to send a property by its node: one without _rollback_tick (Motor, AbilitySlots...) was
@@ -145,6 +146,7 @@ func _ready() -> void:
 	events.landed.connect(head.on_landed)
 	events.landed.connect(visuals.on_landed)
 	events.crouch_changed.connect(visuals.set_crouched)
+	events.respawned.connect(_on_view_respawned)
 	events.bubble_changed.connect(visuals.set_bubble)
 	health.struck.connect(visuals.on_struck)
 	ability_visuals.bind(self)
@@ -196,7 +198,7 @@ func refresh_owner() -> void:
 	visuals.setup(local)
 	apply_color()
 	view_model.setup(self, local)
-	world_model.setup(weapon)
+	world_model.setup(weapon, life, motor.aim_dir)
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own
@@ -225,7 +227,7 @@ func configure_rollback() -> void:
 
 
 func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
-	if not multiplayer.is_server() and not input.is_multiplayer_authority():
+	if not simulated():
 		return  # someone else's player: their state comes from the host (we have no inputs for them)
 	if _before_host_history(tick):
 		return
@@ -269,6 +271,29 @@ func apply_loadout(weapon_id: String, active_id: String, passive_id: String) -> 
 	slots.active = a
 	slots.passive = load(Loadout.PASSIVE_DIR + passive_id + ".tres") as Ability if passive_id != "" else null
 	return changed
+
+
+## True if this game runs this player's ticks (the host, or the player's own game). Elsewhere it
+## is only drawn from the host's view state, so Life never applies its respawn requests here.
+func simulated() -> bool:
+	return multiplayer.is_server() or input.is_multiplayer_authority()
+
+
+## A game that only draws this player: the loadout the host's respawn carries ({"weapon",
+## "active", "passive"}). It is swapped in when the respawn is seen (the drawn gun changes with
+## the new life), or at once if the respawn already showed. Render-side only, never rollback state.
+func set_view_loadout(loadout: Dictionary) -> void:
+	_view_loadout = loadout
+	if life.alive:
+		_on_view_respawned()
+
+
+func _on_view_respawned() -> void:
+	if _view_loadout.is_empty():
+		return
+	var lo: Dictionary = _view_loadout
+	_view_loadout = {}
+	apply_loadout(str(lo.get("weapon", "")), str(lo.get("active", "")), str(lo.get("passive", "")))
 
 
 ## Puts the player at `pos` with no speed, and makes that the last good place (respawning: an
