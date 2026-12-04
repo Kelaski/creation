@@ -1,15 +1,14 @@
 class_name AbilityBar
 extends Control
-## The in-match ability indicator, bottom centre (docs/decisions/2026-12-03-ui-modern.md): a big
-## slot for the active ability (icon, its key, name, a cooldown sweep with the seconds left, amber
-## while it runs, a flash when it comes back) and a smaller one beside it for the passive (its own
-## cooldown, Reloader, or the stack count, Killstreak). Drawn in code from AbilitySlots, which it
-## only reads: nothing here is in rollback state.
+## The in-match ability indicator, bottom centre (docs/decisions/2026-12-03-ui-modern.md): a slot
+## for the active ability (icon, its key, name, a cooldown sweep with the seconds left, amber while
+## it runs, a flash when it comes back), with the passive listed by name under it (plus its own
+## cooldown, Reloader, or stack count, Killstreak). Drawn in code from AbilitySlots, which it only
+## reads: nothing here is in rollback state.
 
-const ACTIVE_SIZE: float = 64.0
-const PASSIVE_SIZE: float = 44.0
-const GAP: float = 12.0
-const NAME_HEIGHT: float = 20.0
+const ACTIVE_SIZE: float = 50.0
+const NAME_SIZE: int = 12
+const LINE: float = 14.0  ## one line of text under the slot
 const FLASH_TIME: float = 0.35
 
 var slots: AbilitySlots
@@ -17,21 +16,17 @@ var _font: Font = GameTheme.FONT_SEMIBOLD
 var _bold: Font = GameTheme.FONT_BOLD
 var _was_cooling: bool = false
 var _flash: float = 0.0
-var _passive_was_cooling: bool = false
-var _passive_flash: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(ACTIVE_SIZE + GAP + PASSIVE_SIZE, ACTIVE_SIZE + NAME_HEIGHT)
+	custom_minimum_size = Vector2(ACTIVE_SIZE * 3.0, ACTIVE_SIZE + LINE * 2.0 + 4.0)
 
 
 func bind(s: AbilitySlots) -> void:
 	slots = s
 	_was_cooling = false
-	_passive_was_cooling = false
 	_flash = 0.0
-	_passive_flash = 0.0
 	queue_redraw()
 
 
@@ -85,33 +80,34 @@ func _process(delta: float) -> void:
 	if _was_cooling and not cooling:
 		_flash = FLASH_TIME
 	_was_cooling = cooling
-	var pc: bool = slots.passive_cd > 0.0
-	if _passive_was_cooling and not pc:
-		_passive_flash = FLASH_TIME
-	_passive_was_cooling = pc
 	_flash = maxf(_flash - delta, 0.0)
-	_passive_flash = maxf(_passive_flash - delta, 0.0)
 	queue_redraw()
 
 
 func _draw() -> void:
 	if not _bound():
 		return
-	var total: float = ACTIVE_SIZE + (GAP + PASSIVE_SIZE if slots.passive != null else 0.0)
-	var x: float = (size.x - total) * 0.5
+	var y: float = 0.0
 	if slots.active != null:
-		var r := Rect2(x, 0, ACTIVE_SIZE, ACTIVE_SIZE)
-		var frac: float = active_fraction()
-		var accent: bool = is_running()
-		_slot(r, _id(slots.active), frac, accent, _flash / FLASH_TIME, active_text(), 22)
+		var r := Rect2((size.x - ACTIVE_SIZE) * 0.5, 0, ACTIVE_SIZE, ACTIVE_SIZE)
+		_slot(r, _id(slots.active), active_fraction(), is_running(), _flash / FLASH_TIME, active_text(), 18)
 		_key_tag(r, key_text())
-		_name(r, slots.active.display_name)
-		x += ACTIVE_SIZE + GAP
+		y = ACTIVE_SIZE + LINE
+		_line(slots.active.display_name.to_upper(), y, GameTheme.TEXT)
 	if slots.passive != null:
-		var r := Rect2(x, ACTIVE_SIZE - PASSIVE_SIZE, PASSIVE_SIZE, PASSIVE_SIZE)
-		var frac: float = clampf(slots.passive_cd / slots.passive.cd, 0.0, 1.0) if slots.passive.cd > 0.0 else 0.0
-		_slot(r, _id(slots.passive), frac, false, _passive_flash / FLASH_TIME, passive_text(), 15)
-		_name(r, slots.passive.display_name)
+		y += LINE
+		var badge: String = passive_text()
+		var cooling: bool = slots.passive_cd > 0.0
+		_line("+ " + slots.passive.display_name.to_upper() + ("  " + badge if badge != "" else ""), y,
+				GameTheme.MUTED if cooling else Color(GameTheme.ACCENT, 0.9))
+
+
+## A centred line of small caps under the slot, its baseline at y.
+func _line(text: String, y: float, col: Color) -> void:
+	var w: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
+	var p := Vector2((size.x - w) * 0.5, y)
+	draw_string(_font, p + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, Color(0, 0, 0, 0.7))
+	draw_string(_font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, col)
 
 
 ## One slot: glass box, icon, the cooldown sweep from 12 o'clock, a number and the border.
@@ -155,21 +151,12 @@ func _clip_to(r: Rect2, c: Vector2, p: Vector2) -> Vector2:
 
 
 func _key_tag(r: Rect2, key: String) -> void:
-	var fs: int = 13
-	var w: float = maxf(_font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0, 18.0)
-	var tag := Rect2(r.position + Vector2(-4, -6), Vector2(w, 17))
+	var fs: int = 11
+	var w: float = maxf(_font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0, 15.0)
+	var tag := Rect2(r.position + Vector2(-4, -5), Vector2(w, 14))
 	draw_rect(tag, GameTheme.ACCENT)
-	draw_string(_font, tag.position + Vector2((w - _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) * 0.5, 13),
+	draw_string(_font, tag.position + Vector2((w - _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) * 0.5, 11),
 			key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GameTheme.ON_ACCENT)
-
-
-func _name(r: Rect2, text: String) -> void:
-	var t: String = text.to_upper()
-	var fs: int = 13
-	var w: float = _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var p := Vector2(r.get_center().x - w * 0.5, ACTIVE_SIZE + 15)
-	draw_string(_font, p + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
-	draw_string(_font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GameTheme.MUTED)
 
 
 ## The ability's id: its .tres file name ("warp", "double_jump").

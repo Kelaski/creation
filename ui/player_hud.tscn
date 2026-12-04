@@ -35,19 +35,20 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -100.0
-offset_top = -190.0
+offset_top = -152.0
 offset_right = 100.0
-offset_bottom = -124.0
+offset_bottom = -110.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
+theme_override_constants/separation = 0
 
 [node name="Speed" type="Label" parent="Readout" unique_id=822773072]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 22
 text = "0.0 m/s"
 horizontal_alignment = 1
 
@@ -56,7 +57,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 13
 horizontal_alignment = 1
 
 [node name="Crosshair" type="Control" parent="." unique_id=980354025]
@@ -223,10 +224,10 @@ script = ExtResource("7_e6y5o")
 layout_mode = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 30.0
-offset_top = -110.0
-offset_right = 290.0
-offset_bottom = -30.0
+offset_left = 24.0
+offset_top = -82.0
+offset_right = 194.0
+offset_bottom = -22.0
 grow_vertical = 0
 mouse_filter = 2
 theme_type_variation = &"HudPanel"
@@ -244,12 +245,12 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 32
 text = "100"
 
 [node name="HealthBar" type="ProgressBar" parent="HealthAmmo/HealthPanel/HealthBox" unique_id=1311095809]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 16)
+custom_minimum_size = Vector2(140, 6)
 layout_mode = 2
 mouse_filter = 2
 value = 100.0
@@ -261,10 +262,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -270.0
-offset_top = -110.0
-offset_right = -30.0
-offset_bottom = -30.0
+offset_left = -184.0
+offset_top = -82.0
+offset_right = -24.0
+offset_bottom = -22.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -284,7 +285,7 @@ alignment = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 32
 text = "0"
 
 [node name="AmmoMax" type="Label" parent="HealthAmmo/AmmoPanel/AmmoBox/AmmoRow" unique_id=739105550]
@@ -292,13 +293,13 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
 theme_type_variation = &"HudLabel"
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 17
 vertical_alignment = 2
 
 [node name="ReloadBar" type="ProgressBar" parent="HealthAmmo/AmmoPanel/AmmoBox" unique_id=988536177]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(200, 10)
+custom_minimum_size = Vector2(130, 6)
 layout_mode = 2
 mouse_filter = 2
 max_value = 1.0
@@ -339,9 +340,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -100.0
-offset_top = -112.0
-offset_right = 100.0
-offset_bottom = -28.0
+offset_left = -110.0
+offset_top = -104.0
+offset_right = 110.0
+offset_bottom = -22.0
 mouse_filter = 2
 script = ExtResource("12_e6y5o")
