@@ -35,6 +35,10 @@ func tick(slots: AbilitySlots, _motor: Motor, _input: PlayerInput, delta: float)
 		slots.invis_t -= delta
 
 
+func duration_fraction(slots: AbilitySlots) -> float:
+	return 1.0 - slots.invis_t / time if slots.invis_t > 0.0 and time > 0.0 else -1.0
+
+
 ## How opaque a hidden player is drawn: moving_opacity while moving (TagRush F_MOVING), still_opacity
 ## standing still, crouching or sliding.
 func opacity(motor: Motor) -> float:

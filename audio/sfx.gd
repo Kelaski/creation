@@ -1,7 +1,7 @@
 extends Node
 ## Procedurally generated placeholder sounds (no audio asset files). A port of TagRush's Sfx
-## synth (scripts/autoload/sfx.gd): the generators and numbers are unchanged; music, steps and
-## the other sounds this game does not play yet are left out. Streams are built once at startup
+## synth (scripts/autoload/sfx.gd), plus placeholders for every other sound the game makes
+## (movement, abilities, the interface, the match). Music is left out. Streams are built once at startup
 ## into AudioStreamWAV buffers. Real sounds replace these later. Autoload name: Sfx.
 
 const RATE: int = 22050
@@ -35,6 +35,46 @@ func _ready() -> void:
 	streams["kill"] = _bell(1250.0, 1.1, 0.5)
 	streams["hurt"] = _thud(rng, 0.15, 60.0)
 	streams["warp"] = _chirp(1600.0, 260.0, 0.22, 0.45)  # TagRush's Warp sound: used for respawning
+	# Movement (others only: you never hear your own steps, slides or jumps; PlayerSounds).
+	streams["step"] = _thud(rng, 0.07, 110.0)
+	streams["land"] = _thud(rng, 0.14, 70.0)
+	streams["jump"] = _whoosh(rng, 0.14)
+	streams["wall_jump"] = _thud(rng, 0.09, 150.0)
+	streams["double_jump"] = _chirp(400.0, 900.0, 0.14, 0.35)
+	streams["slide"] = _whoosh(rng, 0.45)
+	streams["mantle"] = _whoosh(rng, 0.2)
+	streams["bounce"] = _chirp(200.0, 700.0, 0.25, 0.5)
+	# Abilities.
+	streams["grapple_throw"] = _whoosh(rng, 0.2)
+	streams["grapple_hit"] = _tap(rng, 2200.0, 0.08, 0.5)
+	streams["grapple_release"] = _tap(rng, 900.0, 0.06, 0.4)
+	streams["bubble_up"] = _chirp(300.0, 1200.0, 0.3, 0.4)
+	streams["bubble_hit"] = _tap(rng, 1500.0, 0.06, 0.4)
+	streams["bubble_down"] = _chirp(1200.0, 300.0, 0.25, 0.4)
+	streams["hider_on"] = _chirp(900.0, 200.0, 0.35, 0.3)
+	streams["hider_off"] = _chirp(200.0, 900.0, 0.25, 0.3)
+	streams["uav_launch"] = _chirp(500.0, 1500.0, 0.3, 0.3)
+	streams["uav_ping"] = _bell(880.0, 0.6, 0.35)
+	streams["magnet"] = _chirp(150.0, 450.0, 0.4, 0.45)
+	streams["phantom_on"] = _chirp(600.0, 150.0, 0.4, 0.35)
+	streams["phantom_off"] = _chirp(150.0, 600.0, 0.3, 0.3)
+	streams["interlink"] = _bell(660.0, 0.5, 0.35)
+	streams["unlink"] = _chirp(660.0, 330.0, 0.2, 0.3)
+	streams["rocket_arm"] = _tap(rng, 700.0, 0.06, 0.5)
+	streams["rocket_jump"] = _gunshot(rng, 0.5, 0.25, 70.0, 0.9, GUN_DRIVE)
+	streams["ability_ready"] = _bell(1500.0, 0.35, 0.25)
+	streams["denied"] = _tap(rng, 250.0, 0.08, 0.4)
+	# Interface and match.
+	streams["ui_click"] = _tap(rng, 1800.0, 0.03, 0.3)
+	streams["ui_hover"] = _tap(rng, 2600.0, 0.02, 0.12)
+	streams["beep"] = _bell(880.0, 0.25, 0.35)
+	streams["go"] = _bell(1320.0, 0.6, 0.45)
+	streams["match_end"] = _bell(523.0, 1.4, 0.5)
+	streams["tag_pickup"] = _chirp(600.0, 1400.0, 0.25, 0.4)
+	streams["tag_drop"] = _chirp(1400.0, 500.0, 0.3, 0.4)
+	streams["round_won"] = _bell(660.0, 1.0, 0.45)
+	streams["spray"] = _whoosh(rng, 0.35)
+	get_tree().node_added.connect(_on_node_added)
 	for i: int in 8:
 		var p := AudioStreamPlayer.new()
 		p.bus = bus_name()
@@ -81,6 +121,17 @@ func play_at(sound: String, pos: Vector3, vol_db: float = 0.0, max_dist: float =
 	p.pitch_scale = pitch
 	p.global_position = pos
 	p.play()
+
+
+## Every button anywhere clicks when pressed and ticks softly under the mouse.
+func _on_node_added(n: Node) -> void:
+	var b := n as BaseButton
+	if b == null:
+		return
+	b.pressed.connect(play.bind("ui_click", -4.0, 1.0))
+	b.mouse_entered.connect(func() -> void:
+		if not b.disabled:
+			play("ui_hover", -10.0))
 
 
 # --------------------------------------------------------------- synthesis

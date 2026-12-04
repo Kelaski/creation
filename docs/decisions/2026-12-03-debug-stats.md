@@ -4,7 +4,7 @@ User, 2026-12-03: "Can you add some debug statistics for now such as fps and net
 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
-| Where | **Top-left overlay** (`ui/debug_stats.gd`), over the HUD. Main makes it at `/root/Main/DebugStats` in every game | That corner was free (kill feed top-right, health and speed at the bottom) | the HUD/UI pass |
+| Where | **Top-left overlay** (`ui/debug_stats.gd`), over the HUD, under the minimap since 2026-12-04 (`docs/decisions/2026-12-04-hud-sounds-minimap.md`). Main makes it at `/root/Main/DebugStats` in every game | That corner was free (kill feed top-right, health and speed at the bottom) | the HUD/UI pass |
 | Shown | **On by default; F3 hides or shows it** (a raw key, not an input action) | "for now": playtests. An input action would mean editing `project.godot` | release |
 | This game | FPS, frame time (mean and worst over 1 s), netfox's time per frame, ticks re-simulated per frame (rollback ticks minus new ticks) | Measured by hooking netfox's own signals, which works in release builds; netfox's built-in monitors are off there | — |
 | Connection | Transport, ping and jitter to the server (netfox's clock sync), and packet loss over ENet. Steam's loss isn't available through Godot's peer | — | Steam's connection status is wanted |

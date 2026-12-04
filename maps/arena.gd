@@ -11,3 +11,9 @@ const MAP_SIZES: PackedStringArray = ["small", "medium", "large"]
 
 ## Zones this far apart at least (m): TagMatch.min_zone_dist, set from here per map.
 @export var min_zone_dist: float = 10.0
+
+
+## How far the round floor reaches from the origin (m): the minimap's picture covers it.
+func map_radius() -> float:
+	var floor_node := get_node_or_null(^"Floor") as CSGCylinder3D
+	return floor_node.radius if floor_node != null else 0.0

@@ -21,6 +21,10 @@ func use(slots: AbilitySlots, _motor: Motor) -> bool:
 	return true
 
 
+func duration_fraction(slots: AbilitySlots) -> float:
+	return 1.0 - slots.bubble_t / time if slots.bubble_t > 0.0 and time > 0.0 else -1.0
+
+
 func tick(slots: AbilitySlots, _motor: Motor, _input: PlayerInput, delta: float) -> void:
 	if slots.bubble_t <= 0.0:
 		return

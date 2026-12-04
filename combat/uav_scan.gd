@@ -31,6 +31,7 @@ func add_pulse(origin: Vector3, last: bool, team: int) -> void:
 	if not origin.is_finite():
 		return
 	clear()  # outlines last until the next pulse is sent
+	Sfx.play("uav_ping", -6.0)  # your team's pulse (placeholder)
 	_ending = last
 	_last_pulse_at = _now
 	_pulses.append({"origin": origin, "r": 0.0, "last": last, "team": team, "done": {}})

@@ -34,6 +34,15 @@ var _announce_left: float = 0.0
 @onready var marker: Control = %TagMarker
 
 
+## The sound of each announcement (placeholders).
+const ANNOUNCE_SOUND: Dictionary = {
+	TagRound.Announce.PICKUP: "tag_pickup", TagRound.Announce.DROP: "tag_drop",
+	TagRound.Announce.RUNNER_KILL: "beep", TagRound.Announce.OVERTIME: "go",
+	TagRound.Announce.ROUND_WON: "round_won", TagRound.Announce.MATCH_WON: "match_end",
+}
+var _count: int = 0  ## the countdown second last shown (0: no countdown)
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	marker.draw.connect(_draw_marker)
@@ -80,9 +89,23 @@ func refresh() -> void:
 	var held: bool = s.phase == TagRound.Phase.HELD and s.holding_team >= 0
 	clock.modulate = TEAM_COLORS[s.holding_team] if held and s.holding_team < TEAM_COLORS.size() else Color.WHITE
 	phase_text.text = _phase_text(s, t, rate)
+	var count: int = maxi(1, ceili(float(s.phase_end_tick - t) / float(rate))) if s.phase == TagRound.Phase.PREROUND else 0
+	var cue: String = countdown_cue(_count, count)
+	if cue != "":
+		Sfx.play(cue)
+	_count = count
 	for i: int in score_labels.size():
 		score_labels[i].text = str(s.scores[i])
 	_update_marker(s)
+
+
+## The countdown's beeps: one per second shown, then "go" as it ends (placeholder sounds).
+static func countdown_cue(was: int, now: int) -> String:
+	if now == was:
+		return ""
+	if now > 0:
+		return "beep"
+	return "go" if was > 0 else ""
 
 
 func _rate() -> int:
@@ -138,6 +161,9 @@ func _on_announced(kind: TagRound.Announce, a: int, _b: int) -> void:
 		TagRound.Announce.MATCH_WON:
 			text = "%s TEAM WINS THE MATCH!" % _team_name(a).to_upper()
 	announce.text = text
+	var sound: String = ANNOUNCE_SOUND.get(kind, "")
+	if sound != "":
+		Sfx.play(sound)
 	announce.modulate.a = 1.0
 	announce.visible = true
 	_announce_left = ANNOUNCE_TIME

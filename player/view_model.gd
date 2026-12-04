@@ -20,7 +20,23 @@ extends Node3D
 const VIEW_LAYER: int = 1 << 19
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
+## Hider on your own view (set_hidden_opacity): the gun's opacity is this plus HIDDEN_GAIN times
+## yours (0.05 still -> 0.35, 0.15 moving -> 0.55 with the shipped Hider).
+const HIDDEN_FLOOR: float = 0.25
+const HIDDEN_GAIN: float = 2.0
 const SHADER: Shader = preload("res://player/view_model.gdshader")
+## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in your
+## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
+## prop it carries ("" none). The rope starts at the hand (AbilityVisuals); the magnet hangs from it.
+const LEFT_HOLDS: Dictionary = {
+	&"rope": [Vector3(-0.2, -0.08, -0.265), ""],
+	&"magnet": [Vector3(-0.18, -0.085, -0.27), "magnet"],
+}
+## The held magnet: its scale, and how it sits in your view (the bend in the palm, poles tipped up
+## and forward so the U shows), kept so whatever the gun is doing.
+const MAGNET_SCALE: float = 0.55
+const MAGNET_ON_HAND: Vector3 = Vector3(0.0, 0.02, -0.02)
+const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 
 ## The hip hold, grip position (WeaponModel.HIP adds each gun's own offset).
 @export var hip_position: Vector3 = Vector3(0.146, -0.11, -0.11)
@@ -96,7 +112,11 @@ var _weapon: PlayerWeapon
 var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
-var _hands: ViewHands = ViewHands.new()  ## your two ball hands on the gun
+var _hands: ViewHands = ViewHands.new()
+var _left_hold: StringName = &""  ## see set_left_hold
+var _hidden_o: float = 1.0  ## Hider's opacity for your body now (1: not hidden); see set_hidden_opacity
+var _alpha_drawn: float = 1.0  ## how opaque the gun and hands are drawn now
+var _left_item: Node3D  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
 var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
@@ -158,10 +178,11 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
-## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift; 0 at 100 and above).
+## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift, or the gun's own
+## WeaponModel.CHEST_LOW_FOV_LIFT, at the lowest; 0 at 100 and above).
 func chest_lift() -> float:
 	var t: float = clampf((100.0 - _view_fov) / (100.0 - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
-	return chest_low_fov_lift * t
+	return WeaponModel.chest_low_fov_lift(_built, chest_low_fov_lift) * t
 
 
 ## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
@@ -177,6 +198,7 @@ func _process(delta: float) -> void:
 	visible = _player.life.alive
 	if _weapon.weapon_id != _built:
 		_rebuild()
+	_apply_alpha()
 	var w: WeaponStats = _weapon.stats()
 	_reload_w = move_toward(_reload_w, 1.0 if _weapon.reloading > 0.0 else 0.0, 6.0 * delta)
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
@@ -195,7 +217,10 @@ func _process(delta: float) -> void:
 		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
 		pos += swing_offset * s
 	var off: Array = _animate(delta)
-	_hands.update(off[2] as Dictionary, delta)
+	var holds: Dictionary = off[2] as Dictionary
+	if _left_hold != &"":
+		holds = holds.duplicate()
+		holds[&"L"] = [ViewHands.VIEW, (LEFT_HOLDS[_left_hold] as Array)[0]]
 	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
 	pos += (chest_position + WeaponModel.chest_offset(_built) + Vector3.UP * chest_lift()) * c
@@ -205,6 +230,10 @@ func _process(delta: float) -> void:
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
+	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
+	_hands.update(holds, delta)
+	if _left_item != null:  # the magnet keeps its turn in your view, whatever the gun is doing
+		_left_item.global_basis = get_parent_node_3d().global_basis * Basis.from_euler(MAGNET_TURN_DEG * (PI / 180.0)).scaled(Vector3.ONE * MAGNET_SCALE)
 	if _model != null:
 		_model.visible = not _scoped
 	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
@@ -323,12 +352,80 @@ func _rebuild() -> void:
 	add_child(_model)
 	_set_layer(_model)
 	_hands.attach(_model, k, view_material(ViewHands.base_material()))
+	_left_item = null  # it went with the old model
+	_place_left_item()
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
 	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
 	_sight = rear.position * k if rear != null else Vector3.ZERO
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)
+
+
+## What the left hand holds instead of the gun (a LEFT_HOLDS key, or "" for the gun's own grip).
+## AbilityVisuals sets it from the ability state; the hand reaches over in ViewHands.REACH_TIME.
+## Hider: `o` is how opaque others see you (HiderAbility.opacity; 1 when not hidden). Your own gun
+## and hands go see-through with it, drawn at view_alpha(): solid enough to see, and changing as
+## your opacity does (moving or still), so you know it's on.
+func set_hidden_opacity(o: float) -> void:
+	_hidden_o = o
+
+
+## How opaque your gun and hands are drawn: 1, or while hidden HIDDEN_FLOOR + HIDDEN_GAIN * opacity.
+func view_alpha() -> float:
+	return 1.0 if _hidden_o >= 1.0 else clampf(HIDDEN_FLOOR + HIDDEN_GAIN * _hidden_o, 0.0, 1.0)
+
+
+func _apply_alpha() -> void:
+	var a: float = view_alpha()
+	if a >= 1.0 and _alpha_drawn >= 1.0:
+		return
+	_alpha_drawn = a  # every frame while hidden: the gun can be rebuilt or the magnet come out
+	for n: Node in find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).transparency = 1.0 - a
+
+
+func set_left_hold(id: StringName) -> void:
+	if id == _left_hold:
+		return
+	_left_hold = id if LEFT_HOLDS.has(id) else &""
+	_place_left_item()
+
+
+func left_hold() -> StringName:
+	return _left_hold
+
+
+## The prop in the left hand now (null for none).
+func left_item() -> Node3D:
+	return _left_item
+
+
+## Where your left hand shows on screen, as a world point (see apparent): the rope starts here.
+func left_hand_point() -> Vector3:
+	var h: Node3D = _hands.node(&"L")
+	if h == null or not h.is_inside_tree():
+		return global_position
+	return apparent(h.global_position)
+
+
+## Puts the current hold's prop in the left hand (and drops any other).
+func _place_left_item() -> void:
+	if _left_item != null and is_instance_valid(_left_item):
+		_left_item.queue_free()
+	_left_item = null
+	var hand: Node3D = _hands.node(&"L")
+	if _left_hold == &"" or hand == null:
+		return
+	var prop: String = (LEFT_HOLDS[_left_hold] as Array)[1]
+	if prop == "":
+		return
+	_left_item = AbilityModel.build(prop)
+	_left_item.scale = Vector3.ONE * MAGNET_SCALE
+	_left_item.position = MAGNET_ON_HAND
+	_left_item.rotation_degrees = MAGNET_TURN_DEG
+	hand.add_child(_left_item)
+	_set_layer(_left_item)
 
 
 ## Your gun on VIEW_LAYER only, every surface drawn with the view-model shader in its own colours.

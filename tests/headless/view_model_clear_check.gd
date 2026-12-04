@@ -22,6 +22,10 @@ const FOVS: Array[float] = [100.0, 106.0, GameSettings.FOV_MAX + 6.0]
 const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080)]
 
 var _vm: ViewModel
+## Where a gun's top edge may sit on screen while carried at the chest, as shares of the half-height
+## above centre: high enough that some of it shows, low enough that it stays in the lower half.
+const CHEST_TOP_BAND: Vector2 = Vector2(-0.65, 0.05)
+
 var _w: PlayerWeapon
 var _cam: Camera3D
 var _nearest: float = INF
@@ -42,6 +46,7 @@ func _ready() -> void:
 		_hip_hold(id)
 		_aimed_stock(id)
 		_steady(id)
+		_chest_low_fov(id)
 		_nearest = INF
 		_sweep(id)
 		_check(_nearest > EYE_CLEAR, "%s: no triangle within %.1f cm of the eye in any pose (nearest %.1f cm, %s)" % [id, EYE_CLEAR * 100.0, _nearest * 100.0, _where])
@@ -117,6 +122,45 @@ func _stock_share(id: String) -> float:
 		if p.z < -_cam.near and absf(p.x) <= -p.z * half_h and absf(p.y) <= -p.z * half_v:
 			seen += 1
 	return float(seen) / maxf(behind, 1)
+
+
+## Carried at the chest, at every Weapon FOV, each gun shows a bit and stays in the lower half of
+## the screen (CHEST_TOP_BAND). A narrow FOV draws the gun bigger, so a high gun (the sniper's
+## scope) would fill the screen and a low one (the launcher) drop out of it without its own lift.
+func _chest_low_fov(id: String) -> void:
+	if id == "bat":
+		return  # not carried at the chest
+	var was: float = GameSettings.weapon_fov
+	for fov: float in [100.0, 80.0, GameSettings.WEAPON_FOV_MIN]:
+		GameSettings.weapon_fov = fov
+		_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+		_vm._chest_w = 1.0
+		_vm._process(0.0)
+		var top: float = _top_edge(id)
+		_check(top > CHEST_TOP_BAND.x and top < CHEST_TOP_BAND.y,
+			"%s: at the chest at Weapon FOV %d some of it shows and it stays low (top edge %.2f of the half-height)" % [id, int(fov), top])
+	_vm._chest_w = 0.0
+	GameSettings.weapon_fov = was
+	_vm._process(0.0)
+
+
+## How high the gun's top edge is on screen now, as a share of the half-height above centre (-1:
+## the bottom edge), in the gun's own projection.
+func _top_edge(id: String) -> float:
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
+	var top: float = -INF
+	for n: Node in _vm.get_node(NodePath("Model_%s" % id)).find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var to_cam: Transform3D = _cam.global_transform.affine_inverse() * mi.global_transform
+		for v: Vector3 in _verts(mi.mesh):
+			var q: Vector3 = to_cam * v
+			var x: float = q.x / (-q.z * half_v * _aspect())
+			var y: float = q.y / (-q.z * half_v)
+			if q.z < -_cam.near and absf(x) <= 1.0 and y >= -1.0:  # only what is on screen
+				top = maxf(top, minf(y, 1.0))
+	return top
 
 
 ## Sprinting, sliding, the field of view and the screen shape do not move the gun.

@@ -39,6 +39,8 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var scoreboard: Scoreboard = %Scoreboard
 @onready var ability_bar: AbilityBar = %AbilityBar
 var name_tags: NameTags  ## tags over other players (made in _ready)
+var bubble_vignette: BubbleVignette  ## your own Bubble round the screen's edge (made in _ready)
+var minimap: Minimap  ## top left (made in _ready)
 
 
 func bind(player: Player) -> void:
@@ -48,6 +50,8 @@ func bind(player: Player) -> void:
 	health_ammo.bind(player.health, player.weapon)
 	ability_bar.bind(player.slots)
 	damage_indicator.bind(player)
+	bubble_vignette.bind(player)
+	minimap.bind(player, combat, tag_match, _arena())
 	name_tags.bind(player, combat)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
 	if ffa_bar.avatars == null:
@@ -61,6 +65,13 @@ func bind(player: Player) -> void:
 		_connect(combat.damaged_me, _on_damaged_me)
 
 
+## The map's Arena (whose floor sizes the minimap's picture), found from Combat's spawns.
+func _arena() -> Node3D:
+	if combat == null or combat.spawn_root == null:
+		return null
+	return combat.spawn_root.get_parent() as Node3D
+
+
 func _connect(sig: Signal, handler: Callable) -> void:
 	if not sig.is_connected(handler):
 		sig.connect(handler)
@@ -72,6 +83,13 @@ func _ready() -> void:
 	name_tags = NameTags.new()
 	name_tags.name = &"NameTags"
 	add_child(name_tags)
+	bubble_vignette = BubbleVignette.new()
+	bubble_vignette.name = &"BubbleVignette"
+	add_child(bubble_vignette)
+	move_child(bubble_vignette, 0)  # under everything else
+	minimap = Minimap.new()
+	minimap.name = &"Minimap"
+	add_child(minimap)
 
 
 func _on_hit_confirmed(victim: int, amount: float, head: bool, kill: bool) -> void:

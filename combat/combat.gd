@@ -726,6 +726,7 @@ func _ev_damaged(victim: int, attacker: int, hp: float, amount: float, head: boo
 	var v: Player = _players.get(victim)
 	if v != null:
 		v.health.apply(hp, v.health.max_hp)
+		v.health.strike()
 	var me: int = multiplayer.get_unique_id()
 	if attacker == me and victim != me:
 		hit_confirmed.emit(victim, amount, head, hp <= 0.0)

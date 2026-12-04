@@ -3,6 +3,12 @@ extends Node3D
 ## Placeholder body until the real model and animations exist: hidden for your own player
 ## (first person) and while dead, squashed while crouching, a quick squash on landing.
 
+const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
+## The Bubble's colour (bubble.gdshader's tint; your own screen's vignette matches it).
+const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
+## How fast the bubble's hit flash fades (per second).
+const FLASH_FADE: float = 5.0
+
 @export var crouch_scale: float = 0.66
 @export var land_squash: float = 0.15
 @export var squash_recover: float = 4.0
@@ -12,6 +18,7 @@ var _squash: float = 0.0
 var _local: bool = false
 var _dead: bool = false
 var _bubble: MeshInstance3D
+var _flash: float = 0.0  ## the bubble's hit flash, 1 on a hit fading to 0
 var _slots: AbilitySlots
 var _motor: Motor
 var _life: Life  ## the body is hidden while this says dead (whatever events fired)
@@ -51,7 +58,7 @@ func scan_copy() -> Node3D:
 	root.name = "ScanCopy"
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var src := n as MeshInstance3D
-		if src == _bubble or src.mesh == null:
+		if src == _bubble or src.mesh == null or not src.is_visible_in_tree():  # not a stowed ability prop
 			continue
 		var m := MeshInstance3D.new()
 		m.mesh = src.mesh
@@ -86,22 +93,38 @@ func set_dead(dead: bool) -> void:
 	visible = not _local and not _dead
 
 
-## PlayerEvents bubble_changed: a translucent sphere round the body (placeholder).
+## PlayerEvents bubble_changed: the Bubble shield round the body (bubble.gdshader).
 func set_bubble(up: bool) -> void:
 	if _bubble == null:
 		_bubble = MeshInstance3D.new()
+		_bubble.name = "Bubble"
 		var mesh := SphereMesh.new()
 		mesh.radius = 1.1
 		mesh.height = 2.2
+		mesh.radial_segments = 48
+		mesh.rings = 24
 		_bubble.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.4, 0.75, 1.0, 0.3)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var mat := ShaderMaterial.new()
+		mat.shader = BUBBLE_SHADER
+		mat.set_shader_parameter(&"tint", BUBBLE_COLOR)
 		_bubble.material_override = mat
+		_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_bubble.position = Vector3(0, 0.9, 0)
 		add_child(_bubble)
 	_bubble.visible = up
+	if not up:
+		_flash = 0.0
+
+
+## Health struck: a hit landed, so an up bubble flashes white.
+func on_struck() -> void:
+	if _bubble != null and _bubble.visible:
+		_flash = 1.0
+
+
+## How white the bubble's hit flash is now (1 just hit, 0 none).
+func bubble_flash() -> float:
+	return _flash
 
 
 func set_crouched(crouching: bool) -> void:
@@ -117,6 +140,9 @@ func _process(delta: float) -> void:
 		set_dead(not _life.alive)
 	_squash = move_toward(_squash, 0.0, squash_recover * land_squash * delta)
 	scale.y = (crouch_scale if _crouched else 1.0) - _squash
+	if _flash > 0.0:
+		_flash = move_toward(_flash, 0.0, FLASH_FADE * delta)
+		(_bubble.material_override as ShaderMaterial).set_shader_parameter(&"flash", _flash)
 	var o: float = opacity()
 	if o < 1.0 or _drawn_opacity < 1.0:  # every frame while hidden: the held gun can be rebuilt
 		_drawn_opacity = o

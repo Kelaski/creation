@@ -28,6 +28,13 @@ func switch_off(slots: AbilitySlots, _motor: Motor) -> bool:
 	return true
 
 
+## Stuck inside something after the time: full until you're out.
+func duration_fraction(slots: AbilitySlots) -> float:
+	if slots.phasing <= 0.0 or time <= 0.0:
+		return -1.0
+	return 1.0 if slots.phase_stuck else clampf(1.0 - slots.phasing / time, 0.0, 1.0)
+
+
 func tick(slots: AbilitySlots, motor: Motor, _input: PlayerInput, delta: float) -> void:
 	if slots.phasing <= 0.0:
 		return

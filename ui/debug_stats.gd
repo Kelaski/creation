@@ -49,7 +49,7 @@ func _ready() -> void:
 		return
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.position = Vector2(12, 12)
+	panel.position = Vector2(12, Minimap.MARGIN + Minimap.SIZE + 12.0)  # under the minimap
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0, 0, 0, 0.55)
 	bg.set_content_margin_all(8)

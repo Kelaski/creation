@@ -1,10 +1,11 @@
 class_name ViewHands
 extends RefCounted
 ## Your two hands in first person: floating cartoon balls, no arms (decision 2026-12-03-view-hands).
-## Each hand holds a spot on the gun, a binding [part, offset]: part "" is the gun itself, else one of
-## its moving parts ("Mag", "Pump", "Bolt", "Round"...), so the hand rides that part as WeaponModel's
-## tracks move it. WeaponModel.pose says which binding each hand has now (its "hands" windows in the
-## reload / cycle tables, else the gun's rest grip); when a binding changes, the hand travels from the
+## Each hand holds a spot on the gun, a binding [part, offset]: part "" is the gun itself, VIEW a
+## point in your view (off the gun), else one of its moving parts ("Mag", "Pump", "Bolt", "Round"...),
+## so the hand rides that part as WeaponModel's tracks move it. WeaponModel.pose says which binding
+## each hand has now (its "hands" windows in the reload / cycle tables, else the gun's rest grip;
+## ViewModel's left-hand ability holds over that); when a binding changes, the hand travels from the
 ## old one to the new over REACH_TIME, both followed live, so it reaches for the magazine, works the
 ## bolt and comes back. Children of the gun model, so every kick, bob and chest carry moves them too;
 ## drawn like the gun (ViewModel's layer and shader). Only your own view: others see no hands.
@@ -13,6 +14,9 @@ const RADIUS: float = 0.045  ## m: a 9 cm ball, a bit bigger than a fist
 const COLOR: Color = Color(0.93, 0.91, 0.86)  ## off-white cartoon glove
 const REACH_TIME: float = 0.12  ## s from one hold to the next
 const HANDS: Array[StringName] = [&"R", &"L"]
+## A binding's part naming a point in your view (the head's frame) instead of on the gun: the left
+## hand's ability holds, so they sit in the same place whatever you hold.
+const VIEW: StringName = &"@view"
 
 var _model: Node3D
 var _nodes: Dictionary = {}  ## hand -> MeshInstance3D
@@ -69,6 +73,11 @@ func update(bindings: Dictionary, delta: float) -> void:
 		(_nodes[h] as Node3D).position = _at(_was[h] as Array).lerp(_at(_now[h] as Array), w)
 
 
+## Hand `h`'s ball (null before attach): what a held item hangs from.
+func node(h: StringName) -> Node3D:
+	return _nodes.get(h) as Node3D
+
+
 ## Where hand `h` is now, in the gun's frame (checks).
 func position_of(h: StringName) -> Vector3:
 	return (_nodes[h] as Node3D).position if _nodes.has(h) else Vector3.ZERO
@@ -80,6 +89,9 @@ func _at(b: Array) -> Vector3:
 	var off: Vector3 = b[1] as Vector3
 	if part == &"":
 		return off
+	if part == VIEW:  # a point in your view (ViewModel's parent, the head), wherever the gun is
+		var vm := _model.get_parent() as Node3D
+		return (vm.transform * _model.transform).affine_inverse() * off if vm != null else off
 	var p := _model.get_node_or_null(NodePath(String(part))) as Node3D
 	return p.transform * off if p != null else off
 

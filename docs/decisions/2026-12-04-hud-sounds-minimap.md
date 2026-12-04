@@ -1,0 +1,18 @@
+# Duration fill, placeholder sounds, Hider and Bubble on your own screen, minimap — decisions
+
+Asked by the user, 2026-12-04: "Activating an ability that has duration should fill up the button counter clockwise ... once the duration is up it will start the cooldown. Let's give everything a placeholder sound ... make sure that a player can't hear their own footsteps, slides, or jumps. Have Hider show the opacity changes on the players side ... give bubble a slight vignette ... create a minimap on the top left that shows teammate positions, tag position, and enemy positions when using UAV."
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Duration fill | While an ability with a duration runs, its slot fills amber **counter-clockwise from 12 o'clock** (`Ability.duration_fraction`, drawn by `AbilityBar`); the cooldown sweep starts when it's up (the abilities already started their cooldown at the end, so no rules changed). UAV fills over its pulses, Hider, Bubble and Phantom over their time, Grapple over the rope's time once latched; Interlink has no time limit, so a link shows **full** | User | a duration ability is added (give it `duration_fraction`) |
+| Placeholder sounds | Synthesised in `Sfx` like the existing ones (no files): steps, jumps, wall and double jumps, landings, slides, mantles, bounce pads; each ability's use plus the grapple latching and letting go, the bubble going up, taking a hit and going down, Hider and Phantom ending, a link breaking, the rocket blast, your ability coming off cooldown, pressing it while cooling; UAV pulses; every button (click, soft hover tick); match countdown beeps and "go", tag pickup and drop, round and match won; sprays. Real sounds (ElevenLabs) another day | User | the ElevenLabs pass |
+| Your own movement | **Never heard**: steps, slides, jumps (ground, wall, double), landings, mantles and bounces play only for other players, at their place (`PlayerSounds`). The Rocket Jump's blast is the ability, so you hear your own | User; **assumed** the blast counts as the ability | the user wants it silent too |
+| Footsteps | Others only, every 2.2 m they run on the ground or along a wall (from how far their body moved, so no new state) | **Assumed** | real step sounds arrive |
+| Hider on your screen | Your gun and hands go see-through while hidden, at 0.25 + 2 x your opacity (0.35 standing still, 0.55 moving with the shipped Hider), so you see it on and see it change (`ViewModel.set_hidden_opacity`) | User; numbers **assumed** | it reads too faint or too strong |
+| Bubble on your screen | A soft vignette round the screen's edge in the bubble's own cyan (`PlayerVisuals.BUBBLE_COLOR`), fading in and out over 0.2 s, brightening on each hit (`BubbleVignette`) | User | — |
+| Minimap | **Top left**, a 180 px disc, 30 m from the middle to the rim, **turned so the way you face is up**, you as an arrow in the middle. Teammates are dots in their colour, the tag a gold diamond (on its runner, or where it lies), enemies red dots only while your team's UAV shows them (where the pulse saw them). Anything past the rim sits on it. Under them is a top-down picture of the arena taken once when the HUD is bound (players hidden for that frame), so it costs nothing per frame | User (place and contents); rotation, size, range and map picture **assumed** | it should be north-up, bigger, or show more |
+| Debug stats | Moved down under the minimap (`docs/decisions/2026-12-03-debug-stats.md`) | The minimap took its corner | — |
+
+## Open / deferred
+- Real sounds (ElevenLabs): deferred by the user.
+- Sound occlusion (muffled through walls), per-surface footsteps: not done.

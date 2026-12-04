@@ -40,6 +40,11 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 	return true
 
 
+## A link has no time limit: full while it holds.
+func duration_fraction(slots: AbilitySlots) -> float:
+	return 1.0 if slots.link_on else -1.0
+
+
 func switch_off(slots: AbilitySlots, motor: Motor) -> bool:
 	if not slots.link_on:
 		return false

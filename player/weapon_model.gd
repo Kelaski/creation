@@ -42,6 +42,10 @@ const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming
 ## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
 ## IRON_RELIEF (its scope takes over) and the bat does not aim.
 const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0)}
+## Each gun's chest-carry rise at the lowest Weapon FOV (m), where ViewModel.chest_low_fov_lift does not
+## suit it: the narrow FOV draws the gun bigger, so the sniper (high scope) carries a little lower or
+## it fills the screen (view_model_clear_check keeps every gun's top edge in the lower half at every FOV).
+const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02}
 const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"gl": 0.85}
@@ -329,6 +333,11 @@ static func ads_relief(id: String) -> float:
 ## Extra offset (m) for this gun when carried at the chest: the big launcher sits lower.
 static func chest_offset(id: String) -> Vector3:
 	return CHEST.get(id, Vector3.ZERO) as Vector3
+
+
+## The chest carry's rise at the lowest Weapon FOV for gun `id` (`fallback` when it has none of its own).
+static func chest_low_fov_lift(id: String, fallback: float) -> float:
+	return float(CHEST_LOW_FOV_LIFT.get(id, fallback))
 
 
 static func has_scope(model: Node3D) -> bool:
