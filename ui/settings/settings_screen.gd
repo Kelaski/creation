@@ -87,6 +87,7 @@ func _build() -> void:
 	_check(v, &"vsync", "Vsync")
 	_slider(v, &"max_fps", "Frame-rate cap (0: none)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
+	_slider(v, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
 	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
 			func(i: int) -> void: GameSettings.shadows = i)
 	_check(v, &"show_sprays", "Show other players' sprays")
@@ -440,7 +441,7 @@ func _changed(setting: StringName) -> void:
 func _apply(setting: StringName) -> void:
 	if String(setting).begins_with("volume_"):
 		GameSettings.apply_audio()
-	elif setting in [&"fullscreen", &"vsync", &"max_fps", &"render_scale", &"shadows"]:
+	elif setting in [&"fullscreen", &"vsync", &"max_fps", &"render_scale", &"shadows", &"ui_scale"]:
 		GameSettings.apply_video()
 
 

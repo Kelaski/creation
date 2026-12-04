@@ -42,6 +42,10 @@ const CROSSHAIR_OUTLINES: PackedStringArray = ["Off", "Full", "Half"]
 const CROSSHAIR_PRESETS: Array[Color] = [
 	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
 ]
+const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out for (project stretch size)
+const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
+const UI_SCALE_MIN: float = 0.75
+const UI_SCALE_MAX: float = 1.25
 const CROSSHAIR_LENGTH_MAX: float = 40.0
 const CROSSHAIR_THICKNESS_MIN: float = 0.5
 const CROSSHAIR_THICKNESS_MAX: float = 12.0
@@ -79,6 +83,8 @@ static var fullscreen: bool = false
 static var vsync: bool = true
 static var max_fps: int = 0
 static var render_scale: float = 1.0
+## How big menus and the HUD are, on top of the size picked for the window (ui_scale_for).
+static var ui_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var show_sprays: bool = true  ## other players' sprays (your own always shows)
 static var volume_master: float = 1.0  ## linear 0..1
@@ -118,6 +124,7 @@ static func value(setting: StringName) -> Variant:
 		&"vsync": return vsync
 		&"max_fps": return max_fps
 		&"render_scale": return render_scale
+		&"ui_scale": return ui_scale
 		&"shadows": return shadows
 		&"show_sprays": return show_sprays
 		&"volume_master": return volume_master
@@ -154,6 +161,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"vsync": vsync = bool(v)
 		&"max_fps": max_fps = clamp_fps(int(v))
 		&"render_scale": render_scale = float(v)
+		&"ui_scale": ui_scale = clampf(float(v), UI_SCALE_MIN, UI_SCALE_MAX)
 		&"shadows": shadows = int(v)
 		&"show_sprays": show_sprays = bool(v)
 		&"volume_master": volume_master = float(v)
@@ -188,6 +196,7 @@ static func reset() -> void:
 	vsync = true
 	max_fps = 0
 	render_scale = 1.0
+	ui_scale = 1.0
 	shadows = 1
 	show_sprays = true
 	volume_master = 1.0
@@ -267,6 +276,7 @@ static func load_file() -> void:
 	vsync = bool(cfg.get_value("video", "vsync", vsync))
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
+	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
 	volume_master = float(cfg.get_value("audio", "master", volume_master))
@@ -314,6 +324,7 @@ static func save() -> void:
 	cfg.set_value("video", "vsync", vsync)
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
+	cfg.set_value("video", "ui_scale", ui_scale)
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "show_sprays", show_sprays)
 	cfg.set_value("audio", "master", volume_master)
@@ -344,6 +355,7 @@ static func clamp_values() -> void:
 	fov = clampf(fov, FOV_MIN, FOV_MAX)
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
+	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
 	max_fps = clamp_fps(max_fps)
 	volume_master = clampf(volume_master, 0.0, 1.0)
@@ -378,10 +390,37 @@ static func apply_video() -> void:
 	Engine.max_fps = max_fps
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	root.scaling_3d_scale = render_scale
+	apply_ui_scale()
+	if not root.size_changed.is_connected(apply_ui_scale):
+		root.size_changed.connect(apply_ui_scale)
 	root.positional_shadow_atlas_size = SHADOW_SIZES[shadows]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[shadows], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
+
+
+## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items). Plain
+## stretching makes it a fixed share of the screen, so it looks huge on a big monitor; instead it
+## grows slower than the window (UI_GROWTH), times the player's UI scale, and never so big that
+## less than 1152 x 648 of canvas fits. Returns the canvas-to-window scale for a window size.
+static func ui_scale_for(window: Vector2, user: float) -> float:
+	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
+	if stretch <= 0.0:
+		return 1.0
+	var wanted: float = pow(window.y / UI_BASE.y, UI_GROWTH) * user
+	return clampf(wanted, stretch * 0.5, stretch)
+
+
+## Sets the root window's content scale factor so the UI ends up ui_scale_for() big.
+static func apply_ui_scale() -> void:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var window: Vector2 = Vector2(root.size)
+	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
+	if stretch <= 0.0:
+		return
+	var f: float = ui_scale_for(window, ui_scale) / stretch
+	if not is_equal_approx(root.content_scale_factor, f):
+		root.content_scale_factor = f
 
 
 ## The SFX and Music buses, both into Master, made at runtime when missing.
