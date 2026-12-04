@@ -39,6 +39,7 @@ const SETTINGS_SCENE: PackedScene = preload("res://ui/settings/settings_screen.t
 const HOST_NAME: String = "Player 1"
 const LocalServer := preload("res://net/local_server.gd")
 const StartTrace := preload("res://net/start_trace.gd")
+const MapWarmup := preload("res://maps/map_warmup.gd")
 const DebugStats := preload("res://ui/debug_stats.gd")
 const LOCAL_FIRST_TRY_S: float = 0.5  ## a started server's first join attempt waits this long
 const LOCAL_RETRY_S: float = 0.5  ## and each further one, while the server starts up
@@ -416,9 +417,13 @@ func _load_match_covered() -> void:
 		var t0: int = Time.get_ticks_msec()
 		load_match()
 		StartTrace.mark("map in the tree (tick %d)" % NetworkTime.tick)
-		await get_tree().process_frame
-		await get_tree().process_frame  # its first render, under the cover
-		print("Main: map loaded and drawn in %d ms (tick %d)" % [Time.get_ticks_msec() - t0, NetworkTime.tick])
+		print("Main: map loaded in %d ms (tick %d)" % [Time.get_ticks_msec() - t0, NetworkTime.tick])
+		# The map has no camera until our player spawns: draw it (and every gun) now, under the cover
+		var w0: int = Time.get_ticks_msec()
+		await MapWarmup.run(_match, _match.combat().spawn_points)
+		if _match != null:
+			StartTrace.mark("warm-up drawn in %d ms (tick %d)" % [Time.get_ticks_msec() - w0, NetworkTime.tick])
+			print("Main: map warm-up drawn in %d ms" % (Time.get_ticks_msec() - w0))
 	if _loading == cover and _match != null:
 		_on_lobby_changed()  # the screens the phase wants, now that the map is in
 		_lift_cover_when_playing(cover)

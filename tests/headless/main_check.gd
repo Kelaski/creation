@@ -347,6 +347,10 @@ func _run() -> void:
 	await _until(func() -> bool: return _match() != null and not _main.loading_shown())
 	_check(_match() != null and not _main.loading_shown(), "...then loads the map and takes the cover away")
 	_check(Array(StartTrace.lines).any(func(l: String) -> bool: return l.contains("map in")), "the start's steps go in the log with their times (%s)" % [StartTrace.lines])
+	# The map has no camera until our player spawns, so its first draw (1-2 s in a playtest) came then:
+	# a warm-up camera draws it, and every gun, under the cover first, and is gone after.
+	_check(Array(StartTrace.lines).any(func(l: String) -> bool: return l.contains("warm-up drawn")), "the map and the guns are drawn once under the cover (%s)" % [StartTrace.lines])
+	_check(_match().find_children("", "Camera3D", true, false).is_empty() and _match().find_child("Warmup", true, false) == null, "...and the warm-up camera and guns are gone")
 	_main.leave()
 	# Leaving stops netfox's clock (it only stops by itself when the server drops us): else the next
 	# join keeps this game's tick and rejects every snapshot from a new server (a grey screen).
