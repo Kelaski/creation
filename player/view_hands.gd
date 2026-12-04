@@ -54,7 +54,7 @@ static func base_material() -> StandardMaterial3D:
 	return m
 
 
-## Moves the hands to `bindings` (WeaponModel.pose's third element), travelling on a change.
+## Moves the hands to `bindings` (WeaponModel.pose's third element), traveling on a change.
 func update(bindings: Dictionary, delta: float) -> void:
 	if _model == null or not is_instance_valid(_model):
 		return

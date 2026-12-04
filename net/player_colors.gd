@@ -1,6 +1,6 @@
 class_name PlayerColors
 extends RefCounted
-## Each player's body colour (docs/decisions/2026-12-03-player-colors.md): one of PALETTE, picked in
+## Each player's body color (docs/decisions/2026-12-03-player-colors.md): one of PALETTE, picked in
 ## the lobby, no two players the same. The roster entry's "color" is the palette index; the host
 ## hands out a free one on a clash. Render-only: never part of rollback state.
 
@@ -21,11 +21,11 @@ const NAMES: Array[String] = [
 ]
 
 
-## Tag mode's team colours (0 red, 1 blue): bodies, lobby rows and the tag HUD.
+## Tag mode's team colors (0 red, 1 blue): bodies, lobby rows and the tag HUD.
 const TEAM: Array[Color] = [Color(0.92, 0.28, 0.22), Color(0.28, 0.52, 0.95)]
 const TEAM_NAMES: Array[String] = ["RED", "BLUE"]
 
-## Where this player's own colour choice is remembered.
+## Where this player's own color choice is remembered.
 const SAVE_PATH: String = "user://player.cfg"
 
 
@@ -34,7 +34,7 @@ static func save_path() -> String:
 	return "" if DisplayServer.get_name() == "headless" else SAVE_PATH
 
 
-## The remembered colour index, or -1.
+## The remembered color index, or -1.
 static func load_saved(path: String) -> int:
 	var cfg := ConfigFile.new()
 	if path == "" or cfg.load(path) != OK:
@@ -75,7 +75,7 @@ static func color_of(id: int, lobby: Node = null) -> Color:
 
 
 ## The first index nobody in `roster` has other than `except` (or `preferred` when it is free).
-## -1 only when every colour is taken (more players than colours: then colours repeat).
+## -1 only when every color is taken (more players than colors: then colors repeat).
 static func free_index(roster: Dictionary, preferred: int = -1, except: int = 0) -> int:
 	var taken: Dictionary[int, bool] = {}
 	for id: int in roster:

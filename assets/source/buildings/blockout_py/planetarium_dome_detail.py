@@ -5,8 +5,8 @@
 # a patinated copper dome on ribs, its observation slit shuttered but one shutter slid open on the
 # projector's glow; moss, cracks and a tarp over a leak; the double doors chained shut under a hood.
 R, N = 4.5, 24
-DOOR = (14, 15)  # the two chords either side of the vertex at 225 deg: the side facing the centre
-C3 = (CX, 6.0, CZ)  # the dome's centre
+DOOR = (14, 15)  # the two chords either side of the vertex at 225 deg: the side facing the center
+C3 = (CX, 6.0, CZ)  # the dome's center
 
 
 def W(i):
@@ -34,7 +34,7 @@ def _rule(shell, base, c, n):
     if shell == "dome":
         if n.y < -0.9:
             return None
-        # One colour per dome panel (the quad between two ribs and two rings), not per triangle.
+        # One color per dome panel (the quad between two ribs and two rings), not per triangle.
         az = math.atan2(c.z - CZ, c.x - CX)
         el = math.asin(max(-1.0, min(1.0, (c.y - 6.0) / max((c - Vector((CX, 6.0, CZ))).length, 1e-6))))
         h = _hash(Vector((math.floor(az / math.radians(15.0)), math.floor(el / math.radians(11.25)), 3.0)))
@@ -79,7 +79,7 @@ ring("Cornice", CX, CZ, R, N, 0.0, 0.11, 5.52, 5.75, "copper")
 ring("FriezeBase", CX, CZ, R, N, 0.0, 0.03, 4.42, 4.5, "city_concrete")
 for k in range(0, N, 2):
     if k in (14, 16):
-        continue  # the doors' vertex neighbours: the architraves and posters stand there
+        continue  # the doors' vertex neighbors: the architraves and posters stand there
     pilaster(k, 0.56, 4.42, 0.2, 0.07, "city_plaster_cream")
     pilaster(k, 0.56, 0.78, 0.25, 0.1, "city_concrete", "PilasterBase")
     pilaster(k, 4.5, 5.4, 0.26, 0.09, "city_concrete", "Capital")

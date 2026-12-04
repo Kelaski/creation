@@ -6,7 +6,7 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | Style | **Chunky cartoon guns, TF2-like**: exaggerated, readable shapes, with a few silly decayed-Poopville touches (duct tape, stickers, dents). Not joke props, not realistic | User (Q1 A): matches the art direction and keeps each gun readable | — |
-| Identity colours | Each weapon keeps its colour (rifle blue, shotgun orange, sniper green, launcher red, bat tan) as a **painted accent part** | User (Q2 A): what an enemy holds reads at a glance | — |
+| Identity colors | Each weapon keeps its color (rifle blue, shotgun orange, sniper green, launcher red, bat tan) as a **painted accent part** | User (Q2 A): what an enemy holds reads at a glance | — |
 | Moving parts | **Separate named parts moved in code**: shotgun pump racks, rifle magazine drops on reload, sniper bolt cycles, launcher drum turns. No rigs or animation files | User (Q3 B) | real animation is wanted |
 | First-person hands | ~~None for now~~ Replaced 2026-12-03: floating ball hands, `2026-12-03-view-hands.md` | User (Q4 A) | the player character pass |
 | Grenade round | **A real model** replaces the sphere | User (Q5) | — |
@@ -22,7 +22,7 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 | Clean model build | **No z-fighting and no moving part through the body**, checked by `assets/source/weapons/weapons_py/audit.py` (0 for every gun). Cut-outs are one carved surface (exact Boolean through the depsgraph, `carve`), not piled pieces: the sniper's bolt housing, port and J-slot | User, 2026-12-02 ("make it flush and clean") | — |
 | Sniper scope | **Full-screen scope as Counter-Strike's AWP**: aimed in, the gun hides, the camera zooms by `zoom` and the HUD draws the scope. After a shot and through the reload the scope drops (`PlayerWeapon.ads_blocked`, so the shot spread is the hip one then) and comes back by itself if aim is still held | User, 2026-12-02 | — |
 | Launcher drum | One chamber per shot, turned visibly over the time between shots (from 10% of it, a touch past at 72%, home by 85%); a chamber sits at 12 o'clock on the bore; one yellow and five white stripes show each step | User, 2026-12-02 | — |
-| Empty shotgun reload | From 0 shells the shotgun reloads all 6 at once in 4.5 shells' time (`WeaponStats.empty_reload_rounds`), and cannot fire or be cancelled until it ends; with 1-5 shells it still loads shell by shell and firing cancels it | User, 2026-12-02 | — |
+| Empty shotgun reload | From 0 shells the shotgun reloads all 6 at once in 4.5 shells' time (`WeaponStats.empty_reload_rounds`), and cannot fire or be canceled until it ends; with 1-5 shells it still loads shell by shell and firing cancels it | User, 2026-12-02 | — |
 | Sights | Front post, bead or blade tip only (no rear frames); the launcher keeps its ladder with a notch cut in its own plate | User, 2026-12-02 | — |
 
 ## Open / deferred

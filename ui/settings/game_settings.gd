@@ -38,7 +38,7 @@ const CROSSHAIR_STYLES: PackedStringArray = [
 	"Dynamic Quadrant", "Static Quadrant", "Static Square",
 ]
 const CROSSHAIR_OUTLINES: PackedStringArray = ["Off", "Full", "Half"]
-## CS2's colour presets.
+## CS2's color presets.
 const CROSSHAIR_PRESETS: Array[Color] = [
 	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
 ]
@@ -48,7 +48,7 @@ const UI_SCALE_MIN: float = 0.75
 const UI_SCALE_MAX: float = 1.25
 ## The minimap's options (Interface tab), after Counter-Strike 2's radar: its size on screen
 ## (cl_hud_radar_scale), map zoom (cl_radar_scale), turning with you or north up (cl_radar_rotate),
-## centred on you or the whole arena (cl_radar_always_centered), player marker size
+## centered on you or the whole arena (cl_radar_always_centered), player marker size
 ## (cl_radar_icon_scale_min), plus its shape and opacity.
 const MINIMAP_SIZE_MIN: float = 0.6
 const MINIMAP_SIZE_MAX: float = 1.6
@@ -100,6 +100,7 @@ static var ui_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var show_sprays: bool = true  ## other players' sprays (your own always shows)
 static var show_speedometer: bool = true  ## the speed readout above the health panel
+static var show_debug_stats: bool = false  ## the debug statistics overlay (F3 flips it too)
 static var minimap_show: bool = true
 static var minimap_size: float = 1.0  ## times Minimap.BASE_SIZE
 static var minimap_zoom: float = 1.0  ## 2 shows half as far
@@ -149,6 +150,7 @@ static func value(setting: StringName) -> Variant:
 		&"shadows": return shadows
 		&"show_sprays": return show_sprays
 		&"show_speedometer": return show_speedometer
+		&"show_debug_stats": return show_debug_stats
 		&"minimap_show": return minimap_show
 		&"minimap_size": return minimap_size
 		&"minimap_zoom": return minimap_zoom
@@ -195,6 +197,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"shadows": shadows = int(v)
 		&"show_sprays": show_sprays = bool(v)
 		&"show_speedometer": show_speedometer = bool(v)
+		&"show_debug_stats": show_debug_stats = bool(v)
 		&"minimap_show": minimap_show = bool(v)
 		&"minimap_size": minimap_size = clampf(float(v), MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
 		&"minimap_zoom": minimap_zoom = clampf(float(v), MINIMAP_ZOOM_MIN, MINIMAP_ZOOM_MAX)
@@ -239,6 +242,7 @@ static func reset() -> void:
 	shadows = 1
 	show_sprays = true
 	show_speedometer = true
+	show_debug_stats = false
 	reset_minimap()
 	volume_master = 1.0
 	volume_sfx = 1.0
@@ -333,6 +337,7 @@ static func load_file() -> void:
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
 	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
+	show_debug_stats = bool(cfg.get_value("video", "show_debug_stats", show_debug_stats))
 	minimap_show = bool(cfg.get_value("minimap", "show", minimap_show))
 	minimap_size = float(cfg.get_value("minimap", "size", minimap_size))
 	minimap_zoom = float(cfg.get_value("minimap", "zoom", minimap_zoom))
@@ -390,6 +395,7 @@ static func save() -> void:
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "show_sprays", show_sprays)
 	cfg.set_value("video", "show_speedometer", show_speedometer)
+	cfg.set_value("video", "show_debug_stats", show_debug_stats)
 	cfg.set_value("minimap", "show", minimap_show)
 	cfg.set_value("minimap", "size", minimap_size)
 	cfg.set_value("minimap", "zoom", minimap_zoom)

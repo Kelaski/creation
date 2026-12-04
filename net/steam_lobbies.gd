@@ -248,7 +248,7 @@ static func sanitize(s: String, max_len: int = MAX_NAME) -> String:
 func _on_lobby_created(result: int, id: int) -> void:
 	if not _hosting:
 		if result == Steam.RESULT_OK:
-			Steam.leaveLobby(id)  # cancelled before Steam answered
+			Steam.leaveLobby(id)  # canceled before Steam answered
 		return
 	_hosting = false
 	if result != Steam.RESULT_OK:
@@ -266,7 +266,7 @@ func _on_lobby_created(result: int, id: int) -> void:
 
 func _on_lobby_joined(lobby: int, _permissions: int, _locked: bool, response: int) -> void:
 	if lobby != _joining:
-		# Cancelled before Steam answered (or our own new lobby): don't stay in it as a ghost.
+		# Canceled before Steam answered (or our own new lobby): don't stay in it as a ghost.
 		if response == Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS and not _hosting and lobby != lobby_id:
 			Steam.leaveLobby(lobby)
 		return

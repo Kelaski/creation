@@ -11,10 +11,10 @@ extends MoveTestBase
 
 const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
 const DROP: float = 1.0
-const RUN_UP: float = 3.0  ## metres of lawn before the path edge (perpendicular runs)
-const RUN_OUT: float = 3.0  ## metres of lawn past the far edge
-const ARM: float = 4.0  ## perpendicular runs cross a path this far either side of the park centre
-const ALONG_STOP: float = 4.5  ## along runs end this far from the centre (the fountain)
+const RUN_UP: float = 3.0  ## meters of lawn before the path edge (perpendicular runs)
+const RUN_OUT: float = 3.0  ## meters of lawn past the far edge
+const ARM: float = 4.0  ## perpendicular runs cross a path this far either side of the park center
+const ALONG_STOP: float = 4.5  ## along runs end this far from the center (the fountain)
 const STOPPED: float = 0.5
 const STOP_TICKS: int = 10
 const MAX_TICKS: int = 60 * 8
@@ -67,7 +67,7 @@ func _ready() -> void:
 	_finish()
 
 
-## A run from `from` (park frame, on the ground) along `dir` for `dist` metres, already at speed
+## A run from `from` (park frame, on the ground) along `dir` for `dist` meters, already at speed
 ## (a run-up of RUN_UP first, off to the side); "" when no tick lost more than DROP with only floor
 ## touched and the player never stopped, else what happened.
 func _run(park: Node3D, from: Vector3, dir: Vector3, dist: float, sprint: bool) -> String:

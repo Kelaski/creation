@@ -2,7 +2,7 @@
 # Magnet's horseshoe magnet and the Rocket Jump pack, each saved as assets/source/abilities/<id>.blend
 # and exported to assets/models/abilities/<id>.glb. The Bubble is a shader sphere made in Godot.
 # Same frame, helpers and look as the guns (weapons_py/weapons.py): Godot coordinates (x right, y up),
-# flat painted colours, convex pieces with a small bevel, each model with its accent colour (grapple
+# flat painted colors, convex pieces with a small bevel, each model with its accent color (grapple
 # teal, UAV purple, magnet red, rocket pack yellow).
 #   hook:        origin at the rope eye, the claws pointing along -Z.
 #   uav:         origin at the drone's middle; parts "Rotor0".."Rotor3" (origin at each hub, spun in

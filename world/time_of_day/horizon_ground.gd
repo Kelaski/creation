@@ -10,7 +10,7 @@ const GRASS_TEX: Texture2D = preload("res://assets/textures/city/grass.png")
 const DIRT_TEX: Texture2D = preload("res://assets/textures/city/dirt.png")
 const STREETS_OUTER_MARGIN: float = 10.0  ## CityStreets.OUTER_GROUND_MARGIN: its outer ground's overshoot
 
-## Where the ground starts (m from the arena centre); 0 = just inside the arena's outer ground
+## Where the ground starts (m from the arena center); 0 = just inside the arena's outer ground
 ## (read from the sibling Streets' spec: border_radius + outer_length + its margin).
 @export var inner_radius: float = 0.0
 ## How far under the outer ground's edge the ring starts (m), so there is never a gap.
@@ -66,7 +66,7 @@ func _inner() -> float:
 	return 120.0
 
 
-## Height of the ground at (x, z), r = its distance from the centre (r0 = the ring's start).
+## Height of the ground at (x, z), r = its distance from the center (r0 = the ring's start).
 func height_at(x: float, z: float, r0: float) -> float:
 	var r: float = Vector2(x, z).length()
 	var ramp: float = smoothstep(r0 + hill_start, r0 + hill_start + hill_ramp, r)

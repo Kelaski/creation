@@ -114,7 +114,7 @@ WS.box("Ghost", -25.8, -21.75, 2.6, 3.6, 0.0, 0.008, "ghost")  # (Q3: its east e
 WS.box("GhostBand", -25.6, -21.95, 2.95, 3.25, 0.008, 0.016, "white")
 WS.decal("GhostPeel", -23.9, -22.3, 2.6, 3.4, "city_grime", d=0.024)
 r = rnd(701)
-# One colour per wall, in one 2 to 2.3 cm band: two colours' strokes crossing at the same depth
+# One color per wall, in one 2 to 2.3 cm band: two colors' strokes crossing at the same depth
 # fight, and stacked per tag they climbed into the door architraves (3 cm). The band clears the
 # flyers (8 mm), the ghost sign (kept below its 2.6 m foot) and the architraves by 7 mm or more.
 for (W, a0, a1, y0, y1) in ((WS, -26.0, -22.2, 0.7, 2.2), (WW, -26.0, -22.0, 0.6, 2.5), (WN, -21.5, -21.0, 0.7, 2.3)):
@@ -324,7 +324,7 @@ r = rnd(714)
 for (x0, z0) in ((-22.2, -21.0), (-19.8, -24.6), (-23.4, -18.6), (-18.6, -19.8)):
     # (V2: no black void: the bare slab shows through the missing tiles.)
     box("TileHole", x0 + 0.02, x0 + 0.58, CEIL - 0.004, CEIL - 0.002, z0 + 0.02, z0 + 0.58, "city_concrete", collide=False)
-# Hanging by its east edge off the T-bar (Q1 grounding: the old centre, 32 cm under the pivot,
+# Hanging by its east edge off the T-bar (Q1 grounding: the old center, 32 cm under the pivot,
 # swung it 17 cm clear of the bar).
 obox("TileHanging", (-21.89, CEIL - 0.02, -20.7), (0.29, 0.008, 0.29), "store_ceiling", roll=60, pivot=(-21.6, CEIL - 0.02, -20.7))
 for (x, z, dead, hang) in ((-21.0, -21.5, False, 0), (-21.0, -24.5, True, 0), (-19.0, -18.8, False, 20), (-25.2, -19.2, True, 0)):

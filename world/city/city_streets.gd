@@ -33,7 +33,7 @@ const OUTER_GROUND_Y: float = -0.02  ## just under the Floor top (y = 0)
 const OUTER_GROUND_COLOR: Color = Color(0.42, 0.45, 0.36)
 ## V3: the road and sidewalk surfaces wear the shared city ground textures (worn asphalt, concrete
 ## slabs; object-space triplanar, and Generated sits at the arena origin so it lines up with world).
-## The paint markings stay flat colours.
+## The paint markings stay flat colors.
 const ROAD_MATERIAL: Material = preload("res://assets/materials/city/asphalt.tres")
 const WALK_MATERIAL: Material = preload("res://assets/materials/city/paving.tres")
 
@@ -113,7 +113,7 @@ func block_rects() -> Array[Rect2]:
 
 ## The lot (inside the sidewalks) of the block containing index cell (column, row). Index cells
 ## sit between consecutive sorted x_roads (columns) and z_roads (rows); column 0, row 0 and the
-## last ones reach the street_radius bounding square. Neighbouring cells are one block unless a
+## last ones reach the street_radius bounding square. Neighboring cells are one block unless a
 ## surviving road runs along their shared side: a road dropped by clipping splits nothing, and a
 ## road ending in a T splits only the cells it reaches. A road reaching the rim also splits the
 ## rim cells beyond its cap. Where a side is separating, the lot is inset by that road's band
@@ -367,7 +367,7 @@ func _build_lamps(l: StreetLayout) -> void:
 		push_warning("CityStreetSpec: lamp_spacing %.1f m is under the %.1f m a junction needs; using %.1f m" % [spacing, min_spacing, min_spacing])
 		spacing = min_spacing
 	var margin: float = clampf((spacing - 2.0 * l.band()) * 0.5, MIN_LAMP_MARGIN, spacing * 0.5)
-	for run_data: PackedFloat32Array in l.centre_runs:
+	for run_data: PackedFloat32Array in l.center_runs:
 		var r: StreetLayout.Road = l.roads[int(run_data[0])]
 		var t0: float = run_data[1]
 		var run: float = run_data[2] - t0

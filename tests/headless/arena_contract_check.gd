@@ -14,7 +14,7 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
 ## Buildings/Building<i+1>. Index 0 is each arena's anchor and its tallest building (School small, Mall medium,
 ## Office large), so the tallest roof grows with arena size: 12 m, 16 m, 28 m.
-## Small is modelled (Building nodes, the contract path): entries {type, floors, roof_access} in
+## Small is modeled (Building nodes, the contract path): entries {type, floors, roof_access} in
 ## Buildings child order; the school (anchor) and the library carry the two roof routes.
 const SMALL_ROSTER: Array[Dictionary] = [
 	{"type": &"school", "floors": 3, "roof_access": true}, # anchor
@@ -438,7 +438,7 @@ func _check_sky_barrier(arena: Node, floor_radius: float, size_name: String) -> 
 ## The visible fence (ArenaBorder, plan Task 3): posts and panels round the whole ring and a gate
 ## at every Streets.gates() entry, all visual (no CollisionObject3D under the fence); every part's
 ## inner face at or outside the ring's (Floor radius) -- nothing pokes into the playable area,
-## where a near-vertical face by the ring would end wall-runs; gates centred on their road's chord
+## where a near-vertical face by the ring would end wall-runs; gates centered on their road's chord
 ## and spanning it, with no post or panel standing in a road's band; no stretch of the ring
 ## without fence wider than FENCE_MAX_GAP; and the Boundary visual is gone.
 const FENCE_MAX_GAP: float = 4.6
@@ -454,7 +454,7 @@ func _check_border_fence(arena: Node, border: ArenaBorder, floor_radius: float, 
 	_check(not panels.is_empty() and posts.size() == panels.size() + gate_nodes.size(), "%s: the fence has posts and panels all round (%d posts == %d panels + %d gates)" % [size_name, posts.size(), panels.size(), gate_nodes.size()])
 	var fence: Node = border.get_node_or_null(^"Generated/Fence")
 	_check(fence != null and fence.find_children("*", "CollisionObject3D", true, false).is_empty(), "%s: the fence has no collision of its own" % size_name)
-	# Inner faces: the footprint polygon of each part's mesh bounds, nearest point to the centre.
+	# Inner faces: the footprint polygon of each part's mesh bounds, nearest point to the center.
 	var worst: float = INF
 	var worst_name: String = ""
 	for part: Node3D in posts + panels + gate_nodes:
@@ -501,7 +501,7 @@ func _check_border_fence(arena: Node, border: ArenaBorder, floor_radius: float, 
 		if absf(vis_half - half) > FENCE_ANGLE_TOL or tangent < 0.9999:
 			line_ok = false
 			print("  %s: gate at %.1f deg spans %.3f rad (road %.3f), radial dot %.5f" % [size_name, rad_to_deg(ang), vis_half, half, tangent])
-	_check(line_ok, "%s: every gate is centred on, tangent to and spans its road's chord through the border" % size_name)
+	_check(line_ok, "%s: every gate is centered on, tangent to and spans its road's chord through the border" % size_name)
 	# No post or panel inside a gate's span (posts flank it); fence everywhere else.
 	var in_gate: int = 0
 	var marks: Array[float] = []
@@ -532,7 +532,7 @@ func _check_border_fence(arena: Node, border: ArenaBorder, floor_radius: float, 
 	_check(widest <= FENCE_MAX_GAP, "%s: fence posts at most %.1f m apart round the ring outside the gates (widest %.2f m)" % [size_name, FENCE_MAX_GAP, widest])
 
 
-## Nearest distance (x/z) from the arena centre to a prop's footprint: the x/z box of its mesh
+## Nearest distance (x/z) from the arena center to a prop's footprint: the x/z box of its mesh
 ## bounds (local), transformed by its global transform.
 func _footprint_min_radius(part: Node3D) -> float:
 	var box: AABB = AABB()
@@ -735,7 +735,7 @@ const ROOF_RAY_UP: float = 0.5
 ## Runs every city-buildings check on an instanced arena. tag_spots are the TagSpots global
 ## positions (_check_markers' result).
 func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictionary], anchor_index: int, rooftop_group: String, expect_park: bool, size_name: String) -> void:
-	# Modelled Building nodes take the contract path (roster entries {type, floors, roof_access});
+	# Modeled Building nodes take the contract path (roster entries {type, floors, roof_access});
 	# the CSG greybox arenas (medium, large, and small until it is converted) keep the checks below.
 	if _is_building_arena(arena):
 		_check_building_contract(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
@@ -814,7 +814,7 @@ func _check_rooftop_launch(arena: Node, nodes: Array[Node], anchor: Node, size_n
 
 
 ## The middle of a building's roof top: a CSG building's Roof slab top face, or a Building node's
-## footprint centre at its roof_height(). Vector3.INF without a roof.
+## footprint center at its roof_height(). Vector3.INF without a roof.
 func _roof_top(b: Node) -> Vector3:
 	if b is Building:
 		var fp: PackedVector2Array = (b as Building).footprint()
@@ -1109,12 +1109,12 @@ func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: 
 	var valid: bool = rooftop_group == "TagSpots" or rooftop_group == "TeamZones"
 	_check(valid, "%s: rooftop_group is TagSpots or TeamZones (\"%s\")" % [size_name, rooftop_group])
 	var group: Node = arena.get_node_or_null(NodePath(rooftop_group)) if valid else null
-	var modelled: bool = anchor_building is Building
-	var roof: CSGBox3D = anchor_building.get_node_or_null(^"Roof") as CSGBox3D if anchor_building != null and not modelled else null
-	_check(roof != null or modelled, "%s: the anchor building has a Roof for the %s rooftop marker" % [size_name, rooftop_group])
-	if group == null or (roof == null and not modelled):
+	var modeled: bool = anchor_building is Building
+	var roof: CSGBox3D = anchor_building.get_node_or_null(^"Roof") as CSGBox3D if anchor_building != null and not modeled else null
+	_check(roof != null or modeled, "%s: the anchor building has a Roof for the %s rooftop marker" % [size_name, rooftop_group])
+	if group == null or (roof == null and not modeled):
 		return
-	var want: float = (anchor_building as Building).roof_height() + ROOF_MARKER_ABOVE if modelled else roof.global_position.y + ROOF_MARKER_ABOVE
+	var want: float = (anchor_building as Building).roof_height() + ROOF_MARKER_ABOVE if modeled else roof.global_position.y + ROOF_MARKER_ABOVE
 	var low: float = want - MARKER_Y_TOL
 	var high: float = want + MARKER_Y_TOL
 	var on_roof: Array[Marker3D] = []
@@ -1136,7 +1136,7 @@ func _check_rooftop_marker(arena: Node, rooftop_group: String, anchor_building: 
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pos + Vector3(0, ROOF_RAY_UP, 0), pos - Vector3(0, 1.0, 0), Combat.MASK_WALLS)
 	var hit: Dictionary = space.intersect_ray(q)
-	if modelled:
+	if modeled:
 		var within: bool = Geometry2D.is_point_in_polygon(_xz(pos), (anchor_building as Building).footprint())
 		_check(within, "%s: rooftop marker %s is within the anchor's footprint" % [size_name, on_roof[0].name])
 		var on_anchor: bool = not hit.is_empty() and hit["collider"] is Node and anchor_building.is_ancestor_of(hit["collider"] as Node)
@@ -1200,13 +1200,13 @@ func _hit_name(hit: Dictionary) -> String:
 	return String((c as Node).name) if c is Node else str(c)
 
 
-# --- Modelled buildings (docs/superpowers/specs/2026-11-18-small-arena-buildings-design.md) -----
+# --- Modeled buildings (docs/superpowers/specs/2026-11-18-small-arena-buildings-design.md) -----
 # An arena whose Buildings children are Building nodes (small, once converted; medium and large stay
 # CSG greybox) is checked here instead of by the Shell/Roof/Stairs recipe above.
 
 ## The sky ceiling clears the tallest roof by this much (the old 12 m roof + 41 = 53 m small arena).
 const SKY_ABOVE_TALLEST: float = 41.0
-## Buildings that carry a roof exit: exactly two per modelled arena.
+## Buildings that carry a roof exit: exactly two per modeled arena.
 const ROOF_ACCESS_COUNT: int = 2
 ## A roof exit stands on the roof, within this of roof_height().
 const ROOF_EXIT_TOL: float = 0.5
@@ -1253,10 +1253,10 @@ func _check_building_contract(arena: Node, tag_spots: Array[Vector3], roster: Ar
 		var fp: PackedVector2Array = b.footprint()
 		_check(fp.size() >= 3, "%s has a footprint (%d points)" % [tag, fp.size()])
 		if floor_disc != null:
-			var centre: Vector2 = _xz(floor_disc.global_position)
+			var center: Vector2 = _xz(floor_disc.global_position)
 			var far: float = 0.0
 			for p: Vector2 in fp:
-				far = maxf(far, p.distance_to(centre))
+				far = maxf(far, p.distance_to(center))
 			_check(far <= floor_disc.radius, "%s footprint stays inside the Floor (%.1f <= %.1f)" % [tag, far, floor_disc.radius])
 		var roof_y: float = b.roof_height()
 		tallest = maxf(tallest, roof_y)
@@ -1592,7 +1592,7 @@ const CIRCLE_SIDES: int = 16
 
 func _piece_polys(n: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	# A modelled rim building (ruling R3: a Building under Rim): one outline per collision body.
+	# A modeled rim building (ruling R3: a Building under Rim): one outline per collision body.
 	if n is Building:
 		var parts: Array[PackedVector2Array] = (n as Building).footprint_parts()
 		for i: int in parts.size():
@@ -1610,9 +1610,9 @@ func _piece_polys(n: Node) -> Array[Dictionary]:
 			poly = _footprint_corners(csg as CSGBox3D)
 		elif csg is CSGCylinder3D or csg is CSGSphere3D:
 			var rad: float = (csg as CSGCylinder3D).radius if csg is CSGCylinder3D else (csg as CSGSphere3D).radius
-			var centre: Vector2 = _xz(csg.global_position)
+			var center: Vector2 = _xz(csg.global_position)
 			for i: int in CIRCLE_SIDES:
-				poly.append(centre + Vector2.from_angle(TAU * i / CIRCLE_SIDES) * rad)
+				poly.append(center + Vector2.from_angle(TAU * i / CIRCLE_SIDES) * rad)
 		if not poly.is_empty():
 			out.append({"name": String(n.get_path_to(csg)), "poly": poly})
 	# The piece itself may be a prop instance (a rim billboard or welcome sign), not only a group
@@ -1926,7 +1926,7 @@ func _check_rim_filled(arena: Node, streets: CityStreets, floor_radius: float, s
 ## Rim facades became billboards (decision 2026-11-16-edge-billboards): no Rim/Facade* piece is
 ## left, exactly one WelcomeSign stands under Rim, there is at least one Billboard, every
 ## Billboard headline in the arena is different, and every board's face (local -Z, where its
-## text reads) turns toward the arena centre, not the fence.
+## text reads) turns toward the arena center, not the fence.
 const BOARD_FACING_MIN_DOT: float = 0.8
 
 
@@ -1958,7 +1958,7 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 		var face: Vector3 = -b.global_basis.z
 		var inward: Vector3 = -Vector3(b.global_position.x, 0.0, b.global_position.z).normalized()
 		var d: float = face.dot(inward)
-		_check(d >= BOARD_FACING_MIN_DOT, "%s: Rim/%s faces the centre (face . inward = %.2f >= %.1f)" % [size_name, b.name, d, BOARD_FACING_MIN_DOT])
+		_check(d >= BOARD_FACING_MIN_DOT, "%s: Rim/%s faces the center (face . inward = %.2f >= %.1f)" % [size_name, b.name, d, BOARD_FACING_MIN_DOT])
 
 
 ## No Rim Billboard or WelcomeSign comes within RIM_BOARD_BUILDING_CLEARANCE (x/z) of any part
@@ -1996,7 +1996,7 @@ func _check_rim_boards_clear_buildings(arena: Node, size_name: String) -> void:
 
 ## Every Props/BusStop* shelter opens onto its road (ruling R12): the shelter's open side -- the
 ## bus_stop.glb's local +Z, the back glass and the bench's back being on its -Z -- points at the
-## closest point of the nearest live road's centreline (dot > BUS_STOP_FACING_MIN_DOT).
+## closest point of the nearest live road's centerline (dot > BUS_STOP_FACING_MIN_DOT).
 const BUS_STOP_FACING_MIN_DOT: float = 0.7
 const BUS_STOP_SCENE: String = "res://props/street/bus_stop.tscn"
 
@@ -2028,7 +2028,7 @@ func _check_bus_stops_face_roads(arena: Node, streets: CityStreets, size_name: S
 		var open: Vector2 = _xz(stop.global_basis.z).normalized()
 		var to_road: Vector2 = (target - p).normalized()
 		var d: float = open.dot(to_road)
-		_check(best < INF and d > BUS_STOP_FACING_MIN_DOT, "%s: Props/%s opens onto its road (open side . to road centreline %s = %.2f > %.1f)" % [size_name, stop.name, target, d, BUS_STOP_FACING_MIN_DOT])
+		_check(best < INF and d > BUS_STOP_FACING_MIN_DOT, "%s: Props/%s opens onto its road (open side . to road centerline %s = %.2f > %.1f)" % [size_name, stop.name, target, d, BUS_STOP_FACING_MIN_DOT])
 	_check(count >= 1, "%s: has a bus stop under Props (%d)" % [size_name, count])
 
 
@@ -2441,7 +2441,7 @@ func _carrier_perch_points(carrier: SignCarrier, space: PhysicsDirectSpaceState3
 		box = bb if first else box.merge(bb)
 		first = false
 	var out: Array[Vector3] = []
-	# Cell centres (half a step in from the bounds): a ray grazing a shape's very rim reports an
+	# Cell centers (half a step in from the bounds): a ray grazing a shape's very rim reports an
 	# arbitrary normal, and nothing stands on a zero-width rim.
 	var x: float = box.position.x + CARRIER_PERCH_SAMPLE * 0.5
 	while x <= box.end.x:

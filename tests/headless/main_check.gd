@@ -357,6 +357,6 @@ func _run() -> void:
 	_check(_match().find_children("", "Camera3D", true, false).is_empty() and _match().find_child("Warmup", true, false) == null, "...and the warm-up camera and guns are gone")
 	_main.leave()
 	# Leaving stops netfox's clock (it only stops by itself when the server drops us): else the next
-	# join keeps this game's tick and rejects every snapshot from a new server (a grey screen).
+	# join keeps this game's tick and rejects every snapshot from a new server (a gray screen).
 	_check(not NetworkTime._is_active(), "leaving as a joiner stops netfox's clock, so the next join starts it afresh")
 	_main.queue_free()

@@ -1,7 +1,7 @@
 @tool
 class_name RocketJumpAbility
 extends Ability
-## Arm it with the ability key; your next jump launches you `height` metres up, and the cooldown starts.
+## Arm it with the ability key; your next jump launches you `height` meters up, and the cooldown starts.
 
 @export var height: float = 8.0
 

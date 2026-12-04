@@ -9,7 +9,7 @@ extends Node
 ##
 ## Server with no player (docs/decisions/2026-12-02-local-server.md): host_init(name, false) opens
 ## a lobby the host (a separate server process) does not play in. The host's controls then belong
-## to `owner_id`: the joiner NetSession recognised by its owner token (the host's own game). Its
+## to `owner_id`: the joiner NetSession recognized by its owner token (the host's own game). Its
 ## set_* / kick / start_match calls go to the server as _req_owner, checked against the sender.
 ## has_controls() is who sees the host's buttons; is_host() is still who runs the lobby.
 
@@ -313,8 +313,8 @@ func _req_owner(action: String, value: Variant) -> void:
 			shuffle_teams()
 
 
-## Asks for body colour `index` (PlayerColors.PALETTE). The host grants it when nobody else has
-## it; otherwise the player keeps their colour.
+## Asks for body color `index` (PlayerColors.PALETTE). The host grants it when nobody else has
+## it; otherwise the player keeps their color.
 @rpc("any_peer", "call_local", "reliable")
 func req_color(index: int) -> void:
 	var id: int = _sender()

@@ -1,6 +1,6 @@
 extends Node3D
 ## Frame-time probe (run in a window, from the editor: it needs a real renderer): the small arena
-## from the street centre, the school roof and the lot, reporting per view the measured CPU and GPU
+## from the street center, the school roof and the lot, reporting per view the measured CPU and GPU
 ## render time of the frame (RenderingServer's viewport measure, vsync-independent), the frame's
 ## wall time, draw calls and primitives, averaged over SAMPLES frames after SETTLE frames.
 ##   godot --path . res://tests/tools/frame_time_probe.tscn
@@ -11,8 +11,8 @@ const SETTLE: int = 60
 const SAMPLES: int = 240
 ## [label, eye, look-at] in world space.
 const VIEWS: Array = [
-	["street centre", Vector3(0.0, 1.7, 0.0), Vector3(10.0, 2.0, 14.0)],
-	["street centre (north)", Vector3(0.0, 1.7, 0.0), Vector3(-6.0, 2.0, 30.0)],
+	["street center", Vector3(0.0, 1.7, 0.0), Vector3(10.0, 2.0, 14.0)],
+	["street center (north)", Vector3(0.0, 1.7, 0.0), Vector3(-6.0, 2.0, 30.0)],
 	["school roof", Vector3(7.0, 13.8, 7.8), Vector3(-10.0, 2.0, -20.0)],
 	["school roof (north-east)", Vector3(7.0, 13.8, 7.8), Vector3(25.0, 2.0, 25.0)],
 	["lot", Vector3(-25.0, 3.5, -12.0), Vector3(10.0, 1.0, 5.0)],

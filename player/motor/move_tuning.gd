@@ -2,7 +2,7 @@
 class_name MoveTuning
 extends Resource
 ## Every movement number, ported unchanged from TagRush (player_movement.gd and player_state.gd).
-## Speeds in m/s, times in seconds, distances in metres.
+## Speeds in m/s, times in seconds, distances in meters.
 
 @export_group("Body")
 # 12% smaller than TagRush's body (1.8 / 1.15 / 0.38 / 1.62 / 1.02), decision 2026-12-01; the
@@ -81,10 +81,10 @@ extends Resource
 ## angle of the one you're running on; a sharper turn (a corner, a bend) ends the run instead.
 ## The border's facets turn 3.75 degrees (96 segments, every radius): 8 leaves margin.
 @export_range(0.0, 89.0, 0.5) var wallrun_follow_deg: float = 8.0
-## ...and only a gentle curve: the wall may turn at most this much per metre run along it since it
+## ...and only a gentle curve: the wall may turn at most this much per meter run along it since it
 ## last turned (the border turns ~0.8-1.5 deg/m). Round towers' 15-degree facets already fail the
-## cap above; this catches tight curves of small facets (7-degree facets every metre = 7 deg/m).
-## A run starts as if wallrun_follow_deg / this many metres had passed, so its first turn is
+## cap above; this catches tight curves of small facets (7-degree facets every meter = 7 deg/m).
+## A run starts as if wallrun_follow_deg / this many meters had passed, so its first turn is
 ## gated by the cap alone.
 @export_range(0.0, 45.0, 0.1) var wallrun_follow_max_deg_per_m: float = 4.0
 

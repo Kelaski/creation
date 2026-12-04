@@ -7,7 +7,7 @@
 # the band (signs/roof_letters, placed by Building).
 CITY.update({"plaster_orange": ("plaster", 0.5, (1.0, 0.66, 0.36))})
 R, N = 4.5, 24
-FRONT = (19, 20, 21)  # chord 20's normal (307.5 deg) faces the arena centre
+FRONT = (19, 20, 21)  # chord 20's normal (307.5 deg) faces the arena center
 SHUT, WIN = 20, (19, 21)
 BACK, EXIT = 8, 3
 C3 = (CX, 6.0, CZ)
@@ -95,7 +95,7 @@ for i in range(N):
         continue
     for k in range(4):  # safety stripes on the base's top edge, yellow and black
         a = -H + (k + 0.5) * (2 * H / 4)
-        # Neighbouring stripes overlap when tilted: yellow 5.0..5.8 cm, black 5.8..6.6 (fronts 8 mm apart).
+        # Neighboring stripes overlap when tilted: yellow 5.0..5.8 cm, black 5.8..6.6 (fronts 8 mm apart).
         W(i).obox("Hazard", a, 0.72, 0.054 if k % 2 == 0 else 0.062, 0.11, 0.08, 0.004, "sale_yel" if k % 2 == 0 else "black", tilt=35)
 ring("BaseCap", CX, CZ, R, N, 0.0, 0.07, 0.85, 0.95, "city_concrete", skip=DOORS)
 ring("Stripe", CX, CZ, R, N, 0.0, 0.035, 4.75, 5.05, "white")

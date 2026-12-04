@@ -1,27 +1,27 @@
 extends Node
 ## Street prop kit: every res://props/street/<name>.tscn loads, solid props carry exactly one
 ## StaticBody3D on layer L_WALL / mask 0 with real collision shapes, clutter has no collision,
-## the model sits on y=0 and is centred in XZ, sizes match the brief, and TrafficSignal steps
+## the model sits on y=0 and is centered in XZ, sizes match the brief, and TrafficSignal steps
 ## green -> amber -> red -> green on its lamps.
 ##   godot --headless --path . res://tests/headless/street_props_check.tscn
 
 const DIR: String = "res://props/street/"
 const STREET_IMPORT: String = "res://assets/models/street/street_post_import.gd"
 
-## name -> {solid, size (W x H x D, metres, X/Y/Z), pole_origin (optional)}
-## pole_origin: the prop is placed by its pole, so the pole collision is centred, not the arm.
+## name -> {solid, size (W x H x D, meters, X/Y/Z), pole_origin (optional)}
+## pole_origin: the prop is placed by its pole, so the pole collision is centered, not the arm.
 ## Sizes are the brief's rough sizes; the street sign, shrub and tree height are our own.
 const PROPS: Dictionary = {
 	"car_a": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"car_b": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"car_c": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
-	# The lot's wreck (Task 7): the sedan on flat tyres and bricks, the same collision box.
+	# The lot's wreck (Task 7): the sedan on flat tires and bricks, the same collision box.
 	"car_wreck": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"hydrant": {"solid": false, "size": Vector3(0.4, 0.8, 0.4)},
 	"news_box": {"solid": true, "size": Vector3(0.5, 1.1, 0.45)},
 	"bus_stop": {"solid": true, "size": Vector3(3.5, 2.6, 1.6)},
 	"trash_can": {"solid": false, "size": Vector3(0.6, 1.0, 0.6)},
-	# Pole at the origin, 3 m arm along +X: the arm is not centred, the pole is.
+	# Pole at the origin, 3 m arm along +X: the arm is not centered, the pole is.
 	"traffic_signal": {"solid": true, "size": Vector3(3.3, 5.0, 0.3), "pole_origin": true},
 	"street_sign": {"solid": false, "size": Vector3(0.6, 2.4, 0.1)},
 	"street_lamp": {"solid": true, "size": Vector3(0.3, 6.0, 0.3)},
@@ -32,14 +32,14 @@ const PROPS: Dictionary = {
 	"rock": {"solid": true, "size": Vector3(1.5, 1.2, 1.5)},
 	"shrub": {"solid": false, "size": Vector3(1.0, 0.8, 1.0)},
 	# Border wall kit (GPF: solid, was a see-through fence): no collision of their own (the
-	# ArenaBorder ring is the collision). Origin at base centre, facing -Z; depth is the wall's.
+	# ArenaBorder ring is the collision). Origin at base center, facing -Z; depth is the wall's.
 	"fence_panel": {"solid": false, "size": Vector3(3.8, 6.0, 0.2), "opaque": true},  # 3.8 m on ArenaBorder's 4 m post pitch: ends inside the posts, never flush with the next panel's (R17)
 	"fence_post": {"solid": false, "size": Vector3(0.4, 6.4, 0.4)},
 	"gate": {"solid": false, "size": Vector3(12.0, 6.0, 0.5), "opaque": true},
-	# Rim billboards: base centre origin, board faces -Z, width export (default 10 m) scales X.
+	# Rim billboards: base center origin, board faces -Z, width export (default 10 m) scales X.
 	"billboard": {"solid": true, "size": Vector3(10.0, 7.0, 1.0)},
 	"welcome_sign": {"solid": true, "size": Vector3(10.0, 7.7, 1.2)},
-	# Park kit (GPF): base centre origin. The lamp, table, statue and gazebo are solid; the bed,
+	# Park kit (GPF): base center origin. The lamp, table, statue and gazebo are solid; the bed,
 	# hedge, bin and bush are low or soft and stay walk-through.
 	"park_lamp": {"solid": true, "size": Vector3(0.4, 3.7, 0.34)},
 	"picnic_table": {"solid": true, "size": Vector3(1.8, 0.9, 1.6)},
@@ -111,7 +111,7 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 	add_child(root)
 	_check(root.name == pname, "%s: root named after the prop (%s)" % [pname, root.name])
 	# Every prop glb imports with the street script (Q2 fix round: shrub and the fence kit had
-	# none, so their vertex-colour material was never swapped in and they drew grey-white).
+	# none, so their vertex-color material was never swapped in and they drew gray-white).
 	var cfg: ConfigFile = ConfigFile.new()
 	var cfg_ok: bool = cfg.load("res://assets/models/street/%s.glb.import" % pname) == OK
 	_check(cfg_ok and String(cfg.get_value("params", "import_script/path", "")) == STREET_IMPORT, "%s.glb imports with street_post_import.gd" % pname)
@@ -144,14 +144,14 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 	_check(absf(box.position.y) <= 0.02, "%s: base on y=0 (%.3f)" % [pname, box.position.y])
 	var c: Vector3 = box.get_center()
 	if spec.get("pole_origin", false):
-		# Centred on the pole: the collision body (the pole) is centred, the arm is not.
+		# Centered on the pole: the collision body (the pole) is centered, the arm is not.
 		var ok: bool = int(col["shapes"]) >= 1
-		_check(ok, "%s: pole collision exists to centre-check" % pname)
+		_check(ok, "%s: pole collision exists to center-check" % pname)
 		if ok:
 			var cc: Vector3 = (col["aabb"] as AABB).get_center()
-			_check(absf(cc.x) <= 0.05 and absf(cc.z) <= 0.05, "%s: pole centred on origin (%s)" % [pname, cc])
+			_check(absf(cc.x) <= 0.05 and absf(cc.z) <= 0.05, "%s: pole centered on origin (%s)" % [pname, cc])
 	else:
-		_check(absf(c.x) <= 0.05 and absf(c.z) <= 0.05, "%s: centred in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
+		_check(absf(c.x) <= 0.05 and absf(c.z) <= 0.05, "%s: centered in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
 	var want: Vector3 = spec["size"]
 	for i: int in 3:
 		var tol: float = maxf(want[i] * 0.3, 0.15)

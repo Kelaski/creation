@@ -17,7 +17,7 @@ markers never inside a room, sky barrier = tallest standable surface + 41m, the 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | Scope and order | **Small arena first** (School, 2 Houses, Corner store, Arcade, Library, plus its rim pieces), playtested, then medium, then large | User, 2026-11-18 (Q1 C, small first): prove the look and the workflow on one map before 31 buildings | the small pass plays badly |
-| Modelling approach | **A unique Blender model per building**, not a shared modular kit; origins need not sit on a grid | User (Q2 B): each building should look like its own type | building count makes unique models too slow |
+| Modeling approach | **A unique Blender model per building**, not a shared modular kit; origins need not sit on a grid | User (Q2 B): each building should look like its own type | building count makes unique models too slow |
 | Building shape | **Shaped by its type**: footprint outline, wings, height, roofline and entrances follow what it is (an L-shaped school with a gym wing, a pitched-roof house). Storeys stay ~4m (mantle reach) | User (Q3 B) | — |
 | Theme | **A newly abandoned city in the silly Poopville tone**: most buildings decayed and run down (boarded and broken windows, cracks, grime, rubble, overgrowth), a few still fairly intact; parody signs and ads stay | User (Q4 C): replaces the plain post-apocalyptic theme | — |
 | Layout freedom | **Roads, blocks, lots, building positions, the park and markers can all move.** Fixed: the arena (small radius 39m), the border ring and fence; gates stay wherever a road meets the fence (they already follow the roads). Roads still come from the shared street builder's per-arena spec | User (Q5 B, Q11 B) | — |
@@ -26,9 +26,9 @@ markers never inside a room, sky barrier = tallest standable surface + 41m, the 
 | Windows | **Broken-out windows are open gaps** (shoot and jump through); **boarded-up ones are solid** | User (Q7 B): sells the decay and gives each building deliberate sightlines | — |
 | Playable decay | **A few real routes per building**: a blown-out wall section to walk through, a floor hole to drop down, a rubble ramp up to a window. Each must pass the spawn and sightline fairness checks | User (Q13 A): movement is the core of the game | — |
 | Indoor dressing | **Furniture and debris for the room type**, by the street props' rule: car-sized and larger pieces solid (cover), small clutter no collision | User (Q8 B) | props start blocking routes in playtests |
-| Surface look | **Flat colours plus a small shared set of hand-painted textures** (brick, plaster, wood boards, grime, cracks) reused by every building | User (Q9 B): decay needs grime and cracks; one shared set keeps 31 buildings consistent and cheap | — |
+| Surface look | **Flat colors plus a small shared set of hand-painted textures** (brick, plaster, wood boards, grime, cracks) reused by every building | User (Q9 B): decay needs grime and cracks; one shared set keeps 31 buildings consistent and cheap | — |
 | Building signs | **A silly name sign per building** in the Poopville tone ("Poopville Elementary", "Stinky's Corner Mart"...), editable `Label3D` text like the billboards, faded and missing letters to match the decay | User (Q14) | — |
-| Rim pieces | **Modelled in the same pass** for each arena (small: two domes, the round building, the parking lot; grass patches dressed with the existing nature props) | User (Q10) | — |
+| Rim pieces | **Modeled in the same pass** for each arena (small: two domes, the round building, the parking lot; grass patches dressed with the existing nature props) | User (Q10) | — |
 
 ## Open / deferred
 - The small arena's new block and lot layout, each building's floor plan, its decay routes, and

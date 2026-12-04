@@ -7,7 +7,7 @@ Approved with the user on 2026-11-18. Decisions: `docs/decisions/2026-11-18-buil
 - **Layout first, models second.** Each building is first a plain-box Blender blockout `.glb`
   that already follows the building contract below, final collision included. Fairness checks and
   the user's playtest run on it. The detailed model then replaces the visible mesh and keeps the
-  proven collision. Rejected: modelling first (layout problems would rework finished models).
+  proven collision. Rejected: modeling first (layout problems would rework finished models).
 - **One `.glb` per building, collision inside it, wrapped in a building scene.** Rejected: Blender
   visuals with hand-placed Godot collision (two copies that drift); one `.glb` for the whole arena
   (no per-building iteration; tests can't find parts).
@@ -56,7 +56,7 @@ clutter (desks, books) no collision. Signs are `Label3D`, faded with missing let
 ## Detail bar
 
 Raised by the user at the blockout playtest (ruling R14): the detail models (Tasks 5–7) must not
-look basic. Every detail model is richly modelled — window frames, sills and lintels; trim and
+look basic. Every detail model is richly modeled — window frames, sills and lintels; trim and
 cornices; door frames and steps; gutters and downpipes; chimneys; roof clutter (AC units, vents,
 water tanks); facade setbacks; broken glass edges; planks nailed over boarded windows; rubble
 piles; vines and weeds; interior detail. Collision stays the blockout's. The triangle count is
@@ -82,7 +82,7 @@ collision.
   the street to the top floor, in order), `RoofAccess` (school and library only: the roof exit),
   `Sign` (where the sign carrier stands or hangs, facing its local −Z).
 - `res://props/buildings/<name>.tscn`: the `.glb` instance plus `props/buildings/building.gd`
-  (`@tool class_name Building extends Node3D`) — exports the sign text and colours, type, floor
+  (`@tool class_name Building extends Node3D`) — exports the sign text and colors, type, floor
   count, roof access; builds the sign `Label3D`; answers the tests (footprint, roof height, stair
   route).
 - Furniture kit: `res://props/interior/*.tscn` from `.glb`s with the street props' collision rule.

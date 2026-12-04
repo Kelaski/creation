@@ -74,7 +74,7 @@ func wall_runnable(n: Vector3) -> bool:
 	return true
 
 
-## A building floor or roof (Motor.L_FLOOR) within `h` metres above a point ROOF_OUT metres out
+## A building floor or roof (Motor.L_FLOOR) within `h` meters above a point ROOF_OUT meters out
 ## from the wall with normal n beside you: you're inside a building. Looking out from the wall, not
 ## straight up, so an eave or porch roof over an outside wall doesn't count, while a room's
 ## ceiling still does.

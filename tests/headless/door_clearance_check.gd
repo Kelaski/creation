@@ -7,7 +7,7 @@ extends Node
 ##   CSG boxes (medium, large).
 ## - Solid: a player capsule (radius 0.334, height 1.584, Motor's movement mask less the sky) swept
 ##   straight through the middle of the opening, from DEPTH out of one face to DEPTH past the
-##   other, its foot LIFT over the door's sill (a 6 cm step or a kerb rides under it). Any
+##   other, its foot LIFT over the door's sill (a 6 cm step or a curb rides under it). Any
 ##   collision in the way fails: furniture, clutter, props, ramps, walls.
 ## - Seen: no visible mesh (with or without collision) inside the same corridor -- a player-wide
 ##   box, LIFT .. LIFT + 1.584 m over the sill, DEPTH either side of the wall -- since a visual-only
@@ -21,7 +21,7 @@ const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 const RADIUS: float = 0.334  ## player.tscn capsule
 const HEIGHT: float = 1.584
 const DEPTH: float = 1.5  ## clear corridor each side of the wall
-const LIFT: float = 0.2  ## the capsule's foot over the sill: steps (6 cm) and kerbs (15 cm) pass
+const LIFT: float = 0.2  ## the capsule's foot over the sill: steps (6 cm) and curbs (15 cm) pass
 const MASK: int = 1 | 2 | 8 | 16  ## Motor.MASK_FULL less L_SKY: floors, walls, doors, solid ground
 const SHRINK: float = 0.02  ## the seen box is this much inside the capsule's sweep each way
 const ANKLE: float = 0.15  ## the seen slab's foot is this much over the walked capsule's (0.35 m over a flat floor)
@@ -99,7 +99,7 @@ func _check_arena(path: String) -> void:
 
 ## The selftests, on the first door: a solid crate and a visual-only card standing in it.
 func _selftest(arena: Node3D, space: PhysicsDirectSpaceState3D, meshes: Array[MeshInstance3D], d: Dictionary) -> void:
-	var at: Vector3 = (d["centre"] as Vector3) + (d["out"] as Vector3) * ((d["t"] as float) * 0.5 + 0.8) + Vector3(0.0, (d["y0"] as float) + 0.5, 0.0)
+	var at: Vector3 = (d["center"] as Vector3) + (d["out"] as Vector3) * ((d["t"] as float) * 0.5 + 0.8) + Vector3(0.0, (d["y0"] as float) + 0.5, 0.0)
 	var crate: StaticBody3D = StaticBody3D.new()
 	crate.collision_layer = 2
 	var cs: CollisionShape3D = CollisionShape3D.new()
@@ -128,7 +128,7 @@ func _selftest(arena: Node3D, space: PhysicsDirectSpaceState3D, meshes: Array[Me
 	# ramp up to 1.2 m) and a rubble heap (0.8 m, 42-degree sides), both on L_FLOOR, must fail.
 	var n: Vector3 = d["out"] as Vector3
 	var across: Vector3 = d["across"] as Vector3
-	var sill: Vector3 = Vector3((d["centre"] as Vector3).x, d["y0"] as float, (d["centre"] as Vector3).z) + n * ((d["t"] as float) * 0.5 + 0.9)
+	var sill: Vector3 = Vector3((d["center"] as Vector3).x, d["y0"] as float, (d["center"] as Vector3).z) + n * ((d["t"] as float) * 0.5 + 0.9)
 	var slab: StaticBody3D = _junk(arena, ConvexPolygonShape3D.new())
 	var slab_pts: PackedVector3Array = PackedVector3Array()
 	for s: float in [-1.0, 1.0]:
@@ -167,7 +167,7 @@ func _junk(arena: Node3D, shape: Shape3D) -> StaticBody3D:
 	return body
 
 
-## Every door in the arena: {name, centre (world, mid-wall at the sill), out (unit, horizontal,
+## Every door in the arena: {name, center (world, mid-wall at the sill), out (unit, horizontal,
 ## the record's outward face), across (unit, along the wall), half (half width), y0 (sill, world),
 ## h (opening height), t (wall thickness)}.
 static func doors_of(arena: Node3D) -> Array[Dictionary]:
@@ -203,7 +203,7 @@ static func doors_of(arena: Node3D) -> Array[Dictionary]:
 				along = Vector3(0.0, 0.0, 1.0)
 			var xf: Transform3D = b.global_transform
 			out.append({"name": "%s door %d (%s %.2f, %.2f..%.2f, y %.1f)" % [model, k, o[1], float(o[2]), float(o[4]), float(o[5]), y0],
-				"centre": xf * (local - o3), "out": (xf.basis * nrm).normalized(), "across": (xf.basis * along).normalized(),
+				"center": xf * (local - o3), "out": (xf.basis * nrm).normalized(), "across": (xf.basis * along).normalized(),
 				"half": (float(o[5]) - float(o[4])) * 0.5, "y0": (xf * (local - o3)).y, "h": float(o[7]) - y0, "t": t})
 			k += 1
 	# Greybox buildings: a DoorCutout CSG box (subtracting) cuts the door through the shell; its
@@ -218,7 +218,7 @@ static func doors_of(arena: Node3D) -> Array[Dictionary]:
 		var across2: Vector3 = Vector3(sz.x, 0.0, sz.z).normalized() if thin_x else Vector3(sx.x, 0.0, sx.z).normalized()
 		var bottom: float = xf2.origin.y - c.size.y * 0.5
 		var parent: Node = c.get_parent().get_parent()
-		out.append({"name": "%s DoorCutout" % parent.name, "centre": Vector3(xf2.origin.x, maxf(bottom, 0.0), xf2.origin.z),
+		out.append({"name": "%s DoorCutout" % parent.name, "center": Vector3(xf2.origin.x, maxf(bottom, 0.0), xf2.origin.z),
 			"out": nrm2, "across": across2, "half": (c.size.z if thin_x else c.size.x) * 0.5,
 			"y0": maxf(bottom, 0.0), "h": c.size.y - maxf(0.0, -bottom), "t": minf(c.size.x, c.size.z)})
 	return out
@@ -229,7 +229,7 @@ static func doors_of(arena: Node3D) -> Array[Dictionary]:
 ## Empty when clear.
 func door_blockers(space: PhysicsDirectSpaceState3D, meshes: Array[MeshInstance3D], d: Dictionary) -> PackedStringArray:
 	var why: PackedStringArray = []
-	var c: Vector3 = d["centre"] as Vector3
+	var c: Vector3 = d["center"] as Vector3
 	var n: Vector3 = d["out"] as Vector3
 	var reach: float = (d["t"] as float) * 0.5 + DEPTH
 	var y: float = (d["y0"] as float) + LIFT + HEIGHT * 0.5
@@ -266,7 +266,7 @@ func door_blockers(space: PhysicsDirectSpaceState3D, meshes: Array[MeshInstance3
 	return why
 
 
-## Walks the player capsule from `from` to `to` (centres; `base_y` the lowest centre height, LIFT
+## Walks the player capsule from `from` to `to` (centers; `base_y` the lowest center height, LIFT
 ## over the sill): straight on, up any walkable floor it meets (a ramp, a flight of stairs: floors
 ## and ground with an up-facing contact) and down again to base_y after it. Returns [blocker
 ## ("" when it got through), the poses passed (every ~0.2 m)].
@@ -339,8 +339,8 @@ func _walk(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, base_y:
 	return ["(walk did not finish)", poses]
 
 
-## The world centre of the first triangle of mi lying (partly) inside the box of half extents
-## `half` centred at the origin of the frame `inv` maps world points into; Vector3.INF if none.
+## The world center of the first triangle of mi lying (partly) inside the box of half extents
+## `half` centered at the origin of the frame `inv` maps world points into; Vector3.INF if none.
 func _mesh_in_box(mi: MeshInstance3D, inv: Transform3D, half: Vector3) -> Vector3:
 	var faces: PackedVector3Array
 	if _faces.has(mi):

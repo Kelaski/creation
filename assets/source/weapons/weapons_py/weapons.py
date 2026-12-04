@@ -3,7 +3,7 @@
 # assets/models/weapons/<id>.glb.
 # Frame: Godot coordinates (x right, y up), the gun pointing along -Z, origin in the receiver at the
 # grip (where the placeholder boxes sat, so ViewModel / WorldModel hold positions still fit).
-# Flat painted colours, no textures. Each gun's identity colour is a painted part (rifle blue,
+# Flat painted colors, no textures. Each gun's identity color is a painted part (rifle blue,
 # shotgun orange, sniper green, launcher red, bat tan). Parts are convex hulls with a small bevel
 # (applied on export) for the soft cartoon edge.
 # Objects in each .glb: "Body" (everything that does not move), the moving parts the view model
@@ -290,7 +290,7 @@ def shotgun():
     bx((0.0, -0.035, 0.335), (0.033, 0.062, 0.01), "grip", pitch=-10)        # recoil pad
     ribs((0.0, -0.035, 0.346), (0.031, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
     bx((-0.031, -0.02, 0.22), (0.002, 0.02, 0.025), "sticker_pink")
-    # Pump (racks between shots): ribbed, origin at its centre.
+    # Pump (racks between shots): ribbed, origin at its center.
     bx((0.0, -0.038, -0.33), (0.034, 0.034, 0.085), acc, p="Pump")
     for k in range(5):
         bx((0.0, -0.038, -0.4 + k * 0.035), (0.036, 0.036, 0.005), "wood_gun_dk", p="Pump")
@@ -451,7 +451,7 @@ def gl():
     bx((-0.0415, -0.02, 0.07), (0.0015, 0.014, 0.018), "sticker")
     # Drum (spins on each shot, turns a chamber per round loaded): six chambers round the z axis,
     # each with a grenade nose showing, a bright stripe along the outside and a tick on the rear face
-    # (chamber 0's painted yellow, so each step reads from first person), origin at its centre.
+    # (chamber 0's painted yellow, so each step reads from first person), origin at its center.
     c = (0.0, 0.02 - 0.042, -0.07)  # the top chamber on the bore (y 0.02)
     tb((c[0], c[1], c[2] + 0.07), (c[0], c[1], c[2] - 0.07), 0.068, acc, sides=16, p="Drum")
     for zz in (0.055, -0.055):

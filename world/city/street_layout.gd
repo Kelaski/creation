@@ -33,7 +33,7 @@ const BORDER_SIDES: int = 96  ## ArenaBorder's default segment count: border_pol
 enum Cell { GROUND, ROAD, SIDEWALK }
 
 
-## One road: across is its centre line (x for a north-south road, z for an east-west one), and
+## One road: across is its center line (x for a north-south road, z for an east-west one), and
 ## [lo, hi] is its pavement extent along the way it runs. A rim end has a sidewalk cap beyond
 ## it; a junction end stops at a through road's pavement edge.
 class Road:
@@ -125,7 +125,7 @@ var junctions: Array[Junction] = []  ## sorted by x then z
 var intersections: PackedVector2Array = PackedVector2Array()  ## every junction point, crossings and Ts
 ## Pavement runs between junctions (crosswalk zones excluded): [road index, t0, t1]. Lane dashes
 ## and street lamps follow these.
-var centre_runs: Array[PackedFloat32Array] = []
+var center_runs: Array[PackedFloat32Array] = []
 
 ## Cell grid over every road and sidewalk edge (plus a ground border); see cell().
 var xs: Array[float] = []
@@ -234,7 +234,7 @@ func _build_roads(spec: CityStreetSpec) -> void:
 
 
 ## With a border, every rim end of a surviving road opens: no cap, its pavement runs on to where
-## its centre line is border_radius + outer_length from the centre. Runs after the network has
+## its center line is border_radius + outer_length from the center. Runs after the network has
 ## settled (junctions are judged on the settled extents), so opening changes no topology.
 func _open_rim_ends() -> void:
 	if border_radius <= 0.0:
@@ -426,7 +426,7 @@ func _find_terms(raw: Array[Vector2]) -> Dictionary:
 	return out
 
 
-## Road r's pavement runs fully across a band centred at t (corner squares included).
+## Road r's pavement runs fully across a band centered at t (corner squares included).
 func _covers(r: Road, t: float) -> bool:
 	return r.lo <= t - band() + EPS and t + band() <= r.hi + EPS
 
@@ -474,7 +474,7 @@ func _build_sidewalks() -> void:
 				else:
 					full_sidewalk_rects.append(_span_rect(r, seg.x, seg.y, r.across - bb, r.across - hw))
 		for seg: Vector2 in _runs(t0, t1, all_cuts):
-			centre_runs.append(PackedFloat32Array([ri, seg.x, seg.y]))
+			center_runs.append(PackedFloat32Array([ri, seg.x, seg.y]))
 		# Caps at rim ends and short ends; an open end runs on past the border with no cap.
 		if not r.hi_junction and not r.hi_open:
 			full_sidewalk_rects.append(_span_rect(r, r.hi, r.hi + s, r.across - bb, r.across + bb))
@@ -615,7 +615,7 @@ func sidewalk_height(p: Vector2) -> float:
 # --- blocks ------------------------------------------------------------------------------------
 # Blocks are indexed (column, row) on the grid of spec lines: column i lies between sorted
 # x_roads[i - 1] and x_roads[i] (column 0 and the last column reach the street_radius bounding
-# square), rows likewise for z_roads. Two neighbouring index cells belong to the same block unless
+# square), rows likewise for z_roads. Two neighboring index cells belong to the same block unless
 # a surviving road runs along their shared side, so a dropped road splits nothing and a terminated
 # road splits only the cells it actually reaches. A block's rect is the bounding rect of its
 # cells' lots: inside the sidewalks of the roads around it, straight across lines with no road,
@@ -654,7 +654,7 @@ func _cell_rect(i: int, j: int) -> Rect2:
 
 
 ## The lot part of index cell (i, j): a side on a separating road stops at that road's sidewalk,
-## a side on a non-separating line runs to the line itself (so the neighbour across continues
+## a side on a non-separating line runs to the line itself (so the neighbor across continues
 ## it), and everything is clamped to the street_radius bounding square. Empty when the cell lies
 ## outside the square.
 func _lot_rect(i: int, j: int, sep_x: PackedByteArray, sep_z: PackedByteArray) -> Rect2:
@@ -674,7 +674,7 @@ func _lot_rect(i: int, j: int, sep_x: PackedByteArray, sep_z: PackedByteArray) -
 	return Rect2(x0, z0, x1 - x0, z1 - z0)
 
 
-## Whether a surviving road with this centre line (along_x as given) separates the cells along
+## Whether a surviving road with this center line (along_x as given) separates the cells along
 ## [t0, t1] of its run: it overlaps that span, or the span lies beyond one of its rim ends (out
 ## there is rim ground, and lots on either side of the line don't join round the cap). A T end
 ## or a short cap separates nothing beyond it.

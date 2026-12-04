@@ -1,6 +1,6 @@
 class_name AbilityBar
 extends Control
-## The in-match ability indicator, bottom centre (docs/decisions/2026-12-03-ui-modern.md): a slot
+## The in-match ability indicator, bottom center (docs/decisions/2026-12-03-ui-modern.md): a slot
 ## for the active ability (icon, its key, name, a cooldown sweep with the seconds left, amber while
 ## it runs, a flash when it comes back), with the passive listed by name under it (plus its own
 ## cooldown, Reloader, or stack count, Killstreak). Drawn in code from AbilitySlots, which it only
@@ -210,7 +210,7 @@ func _draw() -> void:
 				GameTheme.MUTED if cooling else Color(GameTheme.ACCENT, 0.9))
 
 
-## A centred line of small caps under the slot, its baseline at y.
+## A centered line of small caps under the slot, its baseline at y.
 func _line(text: String, y: float, col: Color) -> void:
 	var w: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
 	var p := Vector2((size.x - w) * 0.5, y)

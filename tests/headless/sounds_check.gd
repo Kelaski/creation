@@ -34,7 +34,7 @@ func _ready() -> void:
 	_finish()
 
 
-## A jump, a landing, a slide and a few metres of running on the ground.
+## A jump, a landing, a slide and a few meters of running on the ground.
 func _movement(s: PlayerSounds) -> void:
 	_p.events.jumped.emit(Motor.JumpKind.GROUND)
 	_p.events.landed.emit(8.0)

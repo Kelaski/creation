@@ -30,7 +30,7 @@ const LAYERS: int = 8
 ## The player's capsule (MoveTuning.radius 0.334, a hair under it), the stand test's shape.
 const STAND_RADIUS: float = 0.32
 ## The capsule's foot this far over the surface: its bottom sphere then clears a STAND_NORMAL slope
-## (0.32 / 0.7 = 0.46 m from the sphere's centre down to the point stood on).
+## (0.32 / 0.7 = 0.46 m from the sphere's center down to the point stood on).
 const STAND_LIFT: float = 0.16
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 
@@ -55,7 +55,7 @@ func _ready() -> void:
 			near = float(a.substr(11))
 		elif a == "doors=0":
 			doors = false
-	var holes: PackedVector2Array = _hole_centres() if near > 0.0 else PackedVector2Array()
+	var holes: PackedVector2Array = _hole_centers() if near > 0.0 else PackedVector2Array()
 	var arena: Node3D = (load(arena_path) as PackedScene).instantiate() as Node3D
 	if not doors:
 		DoorSystem.strip(arena)
@@ -117,8 +117,8 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
-## Plan centres along every recorded hole and broken window (each opening's ends and middle).
-static func _hole_centres() -> PackedVector2Array:
+## Plan centers along every recorded hole and broken window (each opening's ends and middle).
+static func _hole_centers() -> PackedVector2Array:
 	var out: PackedVector2Array = PackedVector2Array()
 	for f: String in DirAccess.get_files_at(PROUD_DIR):
 		if not f.ends_with(".json"):

@@ -1,6 +1,6 @@
 class_name PlayerTile
 extends VBoxContainer
-## One player in the free-for-all top bar: their picture (their Steam avatar, or a coloured tile
+## One player in the free-for-all top bar: their picture (their Steam avatar, or a colored tile
 ## with their initial), their kills under it, an underline when it's you, and dimmed while dead.
 ## Built in code; FfaBar makes and reorders them.
 
@@ -55,7 +55,7 @@ func _init() -> void:
 	add_child(underline)
 
 
-## Fills the tile. `texture` null: the coloured tile with the name's initial.
+## Fills the tile. `texture` null: the colored tile with the name's initial.
 func show_player(id: int, player_name: String, kills: int, is_me: bool, texture: Texture2D) -> void:
 	peer_id = id
 	kills_label.text = str(kills)

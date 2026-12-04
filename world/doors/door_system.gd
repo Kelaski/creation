@@ -30,7 +30,7 @@ const FLOOR_CLEAR: float = 0.03  ## ...and lift it this much off the sill (the f
 const PLAYER_MARGIN: float = 0.06  ## a player this close to a moving leaf's face is in its way
 
 @export var swing_time: float = 0.3
-@export var interact_reach: float = 2.0  ## from the eye, metres
+@export var interact_reach: float = 2.0  ## from the eye, meters
 
 var doors: Array[Door] = []
 var door_frac: PackedFloat32Array = PackedFloat32Array():

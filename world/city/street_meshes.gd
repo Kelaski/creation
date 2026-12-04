@@ -214,7 +214,7 @@ static func faces_mesh(faces: PackedVector3Array, mat: Material) -> ArrayMesh:
 
 
 ## Crosswalk stripes on every leg of every junction that has pavement (a T has three), and dashed
-## centre lines along each pavement run. Paint only: no collision.
+## center lines along each pavement run. Paint only: no collision.
 static func markings_mesh(l: StreetLayout, white: Material, yellow: Material) -> ArrayMesh:
 	var hw: float = l.road_width * 0.5
 	var s: float = l.sidewalk_width
@@ -241,7 +241,7 @@ static func markings_mesh(l: StreetLayout, white: Material, yellow: Material) ->
 	var dash: SurfaceTool = SurfaceTool.new()
 	dash.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dashes: int = 0
-	for run: PackedFloat32Array in l.centre_runs:
+	for run: PackedFloat32Array in l.center_runs:
 		var r: StreetLayout.Road = l.roads[int(run[0])]
 		var t: float = run[1] + DASH_GAP * 0.5
 		while t + DASH_LEN <= run[2] - DASH_GAP * 0.5 + StreetLayout.EPS:

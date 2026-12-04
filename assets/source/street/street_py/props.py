@@ -5,9 +5,9 @@
 # blockouts with no generator.
 # Collision is kept exactly: each build first loads the prop's *-colonly / *-convcolonly objects
 # from its current .blend (street_post_import.gd puts them on L_WALL, mask 0, no_wallrun by size).
-# Godot frame: origin at the base centre, front towards -Z (the bus stop's open side is +Z),
+# Godot frame: origin at the base center, front towards -Z (the bus stop's open side is +Z),
 # +Y up. Pieces are built apart, run through the z-fight pass, then joined per group:
-#   SM_<name>   everything else (flat colours merged into vertex colour, vcol_flat, plus the
+#   SM_<name>   everything else (flat colors merged into vertex color, vcol_flat, plus the
 #               shared city materials -- brick, concrete, the Q2 woods -- and the emissives);
 #   Foliage     leaves and moss (prop_audit_check reads them as soft: no collision needed);
 #   Water       fountain water (soft likewise);
@@ -25,7 +25,7 @@ PROPS = ["bench", "street_lamp", "traffic_signal", "planter", "fountain", "bus_s
          "park_lamp", "flower_bed", "hedge", "picnic_table", "statue", "gazebo", "park_bin", "bush"]
 
 COLORS.update({
-    # (Base Color values are linear: 0.14 shows as sRGB 0.41, a mid grey. Cast iron and painted
+    # (Base Color values are linear: 0.14 shows as sRGB 0.41, a mid gray. Cast iron and painted
     # poles want to read dark, so they sit low.)
     "iron": (0.035, 0.06, 0.045), "iron_hi": (0.07, 0.11, 0.085), "pole": (0.045, 0.06, 0.055),
     "pole_hi": (0.09, 0.11, 0.10), "sig_yellow": (0.92, 0.62, 0.04), "sig_body": (0.04, 0.045, 0.04),
@@ -213,12 +213,12 @@ def bench():
     ob("FootPad", (0.0, 0.012, -0.12), (0.04, 0.012, 0.04), "iron_hi")
     ob("FootPad", (0.0, 0.012, 0.1), (0.04, 0.012, 0.04), "iron_hi")
     ob("CentreRail", (0.0, 0.415, -0.02), (0.025, 0.02, 0.2), "iron", pitch=-4)
-    # seat slats: five, chipped green paint over grey wood, 1.5 cm gaps, bolted at the ends
+    # seat slats: five, chipped green paint over gray wood, 1.5 cm gaps, bolted at the ends
     for i in range(5):
         z = -0.21 + i * 0.085
         y = 0.455 - i * 0.004
         if i == 2:
-            # cracked through left of centre: the short end sags onto the rail below it
+            # cracked through left of center: the short end sags onto the rail below it
             ob("Slat", (0.45, y, z), (0.43, 0.017, 0.034), "city_paintwood_green")
             ob("Slat", (-0.44, y - 0.01, z), (0.42, 0.017, 0.034), "city_paintwood_green", roll=1.5, pivot=(-0.86, y, z))
             ob("Splinter", (0.01, y + 0.005, z + 0.02), (0.012, 0.006, 0.012), "wood", yaw=30)
@@ -429,7 +429,7 @@ def fountain():
             ox, oz = -0.07 * k * z, 0.07 * k * x
             tube("WaterStreak", (1.135 * x + ox, 1.62, 1.135 * z + oz), (1.345 * x + ox * 1.2, 0.56, 1.345 * z + oz * 1.2), 0.008, "flower_w", 4)
         blob("Splash", (1.3 * x, 0.5, 1.3 * z), 0.16, "flower_w", 40 + i, squash=0.35)
-    for k in range(6):  # clear of the plinth, evenly round (the visual box stays centred)
+    for k in range(6):  # clear of the plinth, evenly round (the visual box stays centered)
         tuft("Weeds", (3.12 * math.cos(k * math.pi / 3), 0.0, 3.12 * math.sin(k * math.pi / 3)), 0.22, 50 + k)
 
 
@@ -546,7 +546,7 @@ def tree():
     ob("StubEnd", (0.45, 2.3, -0.2), (0.05, 0.05, 0.05), "wood", yaw=24, roll=-34)
     tube("Top", (0.0, 3.2, 0.0), (0.0, 4.6, 0.1), 0.08, "bark", 7)
     # crown: one big core, a ring of clumps round it, a top cluster
-    DX, DZ = 0.06, 0.03  # shift the crown so the tree's visual box stays centred
+    DX, DZ = 0.06, 0.03  # shift the crown so the tree's visual box stays centered
     leaves((DX, 3.85, DZ), 1.35, 71, n=6, squash=0.85)
     for i in range(8):
         a = 2 * math.pi * i / 8 + 0.2
@@ -1185,7 +1185,7 @@ def gazebo():
     EAVE = 2.7
     for k, (x, z) in enumerate(P):
         lathe("Post", [(0.09, 0.04), (0.09, 0.3), (0.06, 0.4), (0.06, 2.4), (0.08, 2.5), (0.08, EAVE + 0.03)], "paint_white", 8, c=(x, z))  # into the deck and the roof: no shared plane
-        # fretwork brackets towards the neighbours
+        # fretwork brackets towards the neighbors
         for j in (-1, 1):
             (nx, nz) = P[(k + j) % 6]
             dx, dz = (nx - x), (nz - z)
@@ -1371,7 +1371,7 @@ def finish_prop(name):
             flatten_colors(o)
         _box_uvs(o)
         tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
-    # report the visual bounds (street_props_check: base on y 0, centred in XZ)
+    # report the visual bounds (street_props_check: base on y 0, centered in XZ)
     pts = [o.matrix_world @ v.co for o in joined for v in o.data.vertices]
     lo = [min(p[i] for p in pts) for i in range(3)]
     hi = [max(p[i] for p in pts) for i in range(3)]

@@ -33,7 +33,7 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 @onready var _match_summary: Label = %MatchSummary
 
 const SWATCH_SIZE: Vector2 = Vector2(30, 30)
-const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a colour strip down the row's left edge
+const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a color strip down the row's left edge
 @onready var _ready_button: Button = %Ready
 @onready var _ready_count: Label = %ReadyCount
 @onready var _start_confirm: ConfirmationDialog = %StartConfirm
@@ -45,7 +45,7 @@ const NOT_READY_COLOR: Color = GameTheme.MUTED
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
-## Where our colour is remembered (PlayerColors.save_path(); tests set their own).
+## Where our color is remembered (PlayerColors.save_path(); tests set their own).
 var color_path: String = PlayerColors.save_path()
 var _sent_saved: bool = false  ## the remembered loadout was asked for (or there was none)
 
@@ -214,7 +214,7 @@ func _rebuild_rows() -> void:
 				_add_row(id, PlayerColors.TEAM[team])
 
 
-## "RED TEAM  2" in the team's colour; the red one carries the host's Shuffle button.
+## "RED TEAM  2" in the team's color; the red one carries the host's Shuffle button.
 func _team_header(team: int, count: int) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "TeamHeader%d" % team
@@ -286,7 +286,7 @@ func _add_row(id: int, chip: Color) -> void:
 	_players.add_child(card)
 
 
-## A swatch button per palette colour; pressing one asks the host for it.
+## A swatch button per palette color; pressing one asks the host for it.
 func _build_swatches() -> void:
 	for i: int in PlayerColors.PALETTE.size():
 		var b := Button.new()
@@ -299,7 +299,7 @@ func _build_swatches() -> void:
 		_swatches.add_child(b)
 
 
-## Marks our colour and greys out the ones others have.
+## Marks our color and grays out the ones others have.
 func _refresh_swatches(me: Dictionary) -> void:
 	var mine: Variant = me.get("color", -1)
 	var my_id: int = multiplayer.get_unique_id()

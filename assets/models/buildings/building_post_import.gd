@@ -22,8 +22,8 @@ const WALLRUN_MIN_WIDTH: float = 2.0
 const CLUTTER_COL: String = "ClutterCol_"
 const CITY_PREFIX: String = "city_"
 const CITY_DIR: String = "res://assets/materials/city/"
-## The detailed models' flat painted colours, merged in Blender into one material carrying them as
-## vertex colours (detail.py flatten_colors): it becomes this shared vertex-colour material.
+## The detailed models' flat painted colors, merged in Blender into one material carrying them as
+## vertex colors (detail.py flatten_colors): it becomes this shared vertex-color material.
 const FLAT_NAME: String = "vcol_flat"
 ## The detailed models' glass mesh (panes and shards, detail.py finish_detail): Glass_<model>.
 const GLASS_PREFIX: String = "Glass_"
@@ -32,7 +32,7 @@ const LIGHT_PREFIX: String = "Light_"
 ## Dressing doors (detail.py deco_door): DecoDoor<n> empties become the working door's leaf (Door.dressing).
 const DECO_DOOR_PREFIX: String = "DecoDoor"
 const DoorScript: GDScript = preload("res://world/doors/door.gd")
-## Per kind: colour, energy, range (m). Warm: a fluorescent's warm white, a bulb's and a desk
+## Per kind: color, energy, range (m). Warm: a fluorescent's warm white, a bulb's and a desk
 ## lamp's tungsten.
 const LIGHT_KINDS: Dictionary = {
 	"tube": [Color(1.0, 0.92, 0.8), 1.1, 5.5],

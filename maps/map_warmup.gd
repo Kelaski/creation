@@ -8,7 +8,7 @@ extends RefCounted
 
 const DIRECTIONS: int = 4  ## looks per spot, around the compass
 const MAX_SPOTS: int = 3  ## spawn points looked from (spread over the list)
-const EYE: float = 1.4  ## metres above a spawn point
+const EYE: float = 1.4  ## meters above a spawn point
 const FOV: float = 100.0  ## the game's default (vertical)
 const PLAYER_SCENE: PackedScene = preload("res://player/player.tscn")
 

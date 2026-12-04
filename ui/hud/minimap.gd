@@ -2,13 +2,15 @@ class_name Minimap
 extends Control
 ## The minimap, top left (docs/decisions/2026-12-04-hud-sounds-minimap.md): a round window on the
 ## map around you, turned so the way you face is up. It shows you (an arrow in the middle), your
-## living teammates (dots in their colour), the tag in tag mode (where it lies, or on its runner),
+## living teammates (dots in their color), the tag in tag mode (where it lies, or on its runner),
 ## and enemies only while your team's UAV shows them (where the pulse saw them, UavScan). Whatever
 ## is past the edge sits on the rim. The map under it is one top-down picture of the arena taken
 ## when the HUD is bound (capture), so it costs nothing per frame. Drawn in code; reads only.
 ## The Interface tab's options (GameSettings.minimap_*, after Counter-Strike 2's radar) set its
-## size, zoom, turning or north up, centred on you or the whole arena, marker size, shape, opacity,
-## or hide it. With `preview` it draws made-up markers for the settings screen.
+## size, zoom, turning or north up, centered on you or the whole arena, marker size, shape, opacity,
+## or hide it. With `preview` it is the settings screen's: in the same spot over the menu, over a
+## picture of the small arena (loaded once in the background, in a world of its own, then kept),
+## with a made-up you, teammate, enemy and tag; the HUD's own hides meanwhile (`previewing`).
 
 const BASE_SIZE: float = 180.0  ## px across at size 100%
 const MARGIN: float = 16.0  ## px from the screen's corner
@@ -19,6 +21,14 @@ const CAPTURE_HEIGHT: float = 150.0  ## m above the map the picture is taken fro
 const RIM_SEGMENTS: int = 64
 const TAG_COLOR: Color = Color(1.0, 0.82, 0.25)
 const ENEMY_COLOR: Color = Color(1.0, 0.3, 0.3)
+
+const PREVIEW_MAP: String = "res://maps/arena_small_01.tscn"
+const PREVIEW_ME := Vector3(6, 0, 16)  ## the made-up you, in the small arena
+
+static var previewing: bool = false  ## the settings show their preview: the HUD's minimap hides
+static var _preview_map: Texture2D  ## the small arena's picture, taken once
+static var _preview_half: float = 0.0
+static var _preview_loading: bool = false
 
 var tag_match: TagMatch
 var preview: bool = false  ## the settings screen's: no player, made-up markers
@@ -33,9 +43,10 @@ var _t: float = 0.0  ## preview: seconds, to turn the made-up view
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if not preview:
-		position = Vector2(MARGIN, MARGIN)
+	position = Vector2(MARGIN, MARGIN)
 	_fit()
+	if preview:
+		_use_preview_map()
 
 
 ## How far down the screen the minimap reaches (px), for what sits under it (DebugStats).
@@ -49,7 +60,7 @@ func _fit() -> void:
 	size = custom_minimum_size
 
 
-## Metres from the middle to the rim: BASE_RANGE / zoom centred on you, else the whole arena.
+## Meters from the middle to the rim: BASE_RANGE / zoom centered on you, else the whole arena.
 func view_range() -> float:
 	if not GameSettings.minimap_centered:
 		return _map_half
@@ -58,9 +69,11 @@ func view_range() -> float:
 
 ## The world point at the middle: you, or the arena's middle.
 func view_center() -> Vector3:
-	if not GameSettings.minimap_centered or preview or not _bound():
+	if not GameSettings.minimap_centered:
 		return Vector3.ZERO
-	return _player.global_position
+	if preview:
+		return PREVIEW_ME
+	return _player.global_position if _bound() else Vector3.ZERO
 
 
 ## The way that is up on the minimap: the way you face (rotating), or north (-z).
@@ -95,14 +108,71 @@ func bind(p: Player, c: Combat, tm: TagMatch, arena: Node3D) -> void:
 
 
 ## Takes the top-down picture of the map: an orthographic camera straight down over the origin,
-## `half` metres to each edge, under a flat light of its own (no fog or night). Players are hidden
+## `half` meters to each edge, under a flat light of its own (no fog or night). Players are hidden
 ## for the one frame it is drawn in.
 func capture(half: float) -> void:
 	_map_half = half
 	var vp := SubViewport.new()
+	vp.world_3d = get_viewport().world_3d
+	var hidden: Array[Node3D] = []
+	for n: Node in get_tree().get_nodes_in_group(Player.GROUP):
+		var p := n as Node3D
+		if p.visible:
+			p.visible = false
+			hidden.append(p)
+	_map = await _shoot(vp, half)
+	for p: Node3D in hidden:
+		if is_instance_valid(p):
+			p.visible = true
+
+
+## The preview's picture: the small arena's, taken once (the arena loaded in the background and
+## put in a world of its own for one frame), then kept for every later preview.
+func _use_preview_map() -> void:
+	if _preview_map != null:
+		_map = _preview_map
+		_map_half = _preview_half
+		return
+	if _preview_loading or DisplayServer.get_name() == "headless":
+		return
+	_preview_loading = true
+	ResourceLoader.load_threaded_request(PREVIEW_MAP)
+	while ResourceLoader.load_threaded_get_status(PREVIEW_MAP) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var scene := ResourceLoader.load_threaded_get(PREVIEW_MAP) as PackedScene
+	if scene == null or not is_inside_tree():
+		_preview_loading = false
+		return
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	var arena: Node = scene.instantiate()
+	_strip_net(arena)
+	vp.add_child(arena)
+	var radius: float = arena.call(&"map_radius") if arena.has_method(&"map_radius") else 39.0
+	_preview_half = radius + 4.0
+	_preview_map = await _shoot(vp, _preview_half)
+	_preview_loading = false
+	if is_inside_tree():
+		_map = _preview_map
+		_map_half = _preview_half
+
+
+## Takes out of the preview's arena everything that would join the match's rollback (the doors
+## make a RollbackSynchronizer): the preview must stay render-only, even opened mid-match.
+static func _strip_net(n: Node) -> void:
+	for c: Node in n.get_children():
+		if c is DoorSystem or c is RollbackSynchronizer:
+			n.remove_child(c)
+			c.free()
+		else:
+			_strip_net(c)
+
+
+## Draws `vp`'s world once from straight above the origin, `half` meters to each edge, under a
+## flat light of its own (no fog or night), and gives the picture; `vp` is freed.
+func _shoot(vp: SubViewport, half: float) -> Texture2D:
 	vp.size = Vector2i(CAPTURE_PX, CAPTURE_PX)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	vp.world_3d = get_viewport().world_3d
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = half * 2.0
@@ -118,22 +188,14 @@ func capture(half: float) -> void:
 	vp.add_child(cam)
 	add_child(vp)
 	cam.global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), Vector3(0, CAPTURE_HEIGHT, 0))
-	var hidden: Array[Node3D] = []
-	for n: Node in get_tree().get_nodes_in_group(Player.GROUP):
-		var p := n as Node3D
-		if p.visible:
-			p.visible = false
-			hidden.append(p)
 	await RenderingServer.frame_post_draw
-	for p: Node3D in hidden:
-		if is_instance_valid(p):
-			p.visible = true
-	_map = ImageTexture.create_from_image(vp.get_texture().get_image())
+	var tex := ImageTexture.create_from_image(vp.get_texture().get_image())
 	vp.queue_free()
+	return tex
 
 
 ## Where world point `p` is on the minimap, in px from its middle, for you at `me` facing `fwd`
-## (up on the minimap), at `scale` px a metre.
+## (up on the minimap), at `scale` px a meter.
 static func to_map(me: Vector3, fwd: Vector3, p: Vector3, scale: float) -> Vector2:
 	var f := Vector2(fwd.x, fwd.z)
 	f = f.normalized() if f.length() > 0.0001 else Vector2(0, -1)
@@ -146,9 +208,9 @@ static func to_map(me: Vector3, fwd: Vector3, p: Vector3, scale: float) -> Vecto
 func markers() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if preview:
-		out.append({"kind": "mate", "pos": Vector3(6, 0, -12), "color": Color(0.3, 0.75, 1.0)})
-		out.append({"kind": "enemy", "pos": Vector3(-14, 0, -4), "color": ENEMY_COLOR})
-		out.append({"kind": "tag", "pos": Vector3(9, 0, 10), "color": TAG_COLOR})
+		out.append({"kind": "mate", "pos": PREVIEW_ME + Vector3(8, 0, -14), "color": Color(0.3, 0.75, 1.0)})
+		out.append({"kind": "enemy", "pos": PREVIEW_ME + Vector3(-16, 0, -6), "color": ENEMY_COLOR})
+		out.append({"kind": "tag", "pos": PREVIEW_ME + Vector3(-12, 0, 6), "color": TAG_COLOR})
 		return out
 	if not _bound():
 		return out
@@ -188,7 +250,7 @@ func _tag_pos() -> Variant:
 
 func _process(delta: float) -> void:
 	_t += delta
-	visible = GameSettings.minimap_show and (preview or _bound())
+	visible = GameSettings.minimap_show and (preview or (_bound() and not previewing))
 	_fit()
 	if visible:
 		queue_redraw()
@@ -214,7 +276,7 @@ func _draw() -> void:
 	var scale: float = rad / view_range()
 	var mid: Vector3 = view_center()
 	var fwd: Vector3 = view_forward()
-	var me: Vector3 = Vector3.ZERO if preview else _player.global_position
+	var me: Vector3 = PREVIEW_ME if preview else _player.global_position
 	var alpha: float = GameSettings.minimap_opacity
 	var square: bool = GameSettings.minimap_shape == 1
 	# The outline (disc or square), with the map picture turned under it.

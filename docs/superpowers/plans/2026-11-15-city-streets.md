@@ -33,7 +33,7 @@ Blender MCP for the prop kit (`.glb` export).
 - Fairness (blocked spawn pairs, zone sightlines, every marker played) must pass **with all prop collision disabled** — props are bonus cover, never load-bearing. No abstract Cover boxes, under any name.
 - Buildings keep their roster footprints and floor counts; they move onto blocks and rotate only in 90° steps. Rim pieces (`Rim/*`) are not in building rosters and not counted in roster/anchor checks.
 - Park: one full block, lawn at least **20×20m** small, **26×26m** medium, **34×34m** large, with paths, trees, benches and a central fountain or statue.
-- Props: `.glb` in `res://assets/models/street/`, collision meshes suffixed `-col`/`-convcol`, origins grid-aligned at the base centre, TF2-style low-noise topology; each wrapped in `res://props/street/<name>.tscn`.
+- Props: `.glb` in `res://assets/models/street/`, collision meshes suffixed `-col`/`-convcol`, origins grid-aligned at the base center, TF2-style low-noise topology; each wrapped in `res://props/street/<name>.tscn`.
 - Never hand-edit `.tscn`/`.gd`; use godot-ai MCP. Never edit `project.godot`.
 
 ## Review Focus
@@ -56,9 +56,9 @@ Blender MCP for the prop kit (`.glb` export).
 
 Skills: `blender-director:blender-director`, `blender-modeler:blender-modeler`, `environment-artist:environment-artist`, `asset-optimization:asset-optimization`, `export-pipeline:export-pipeline`, `godot-prompter:assets-pipeline`, `godot-prompter:physics-system`
 
-Rough sizes (metres, W×D×H): car 1.9×4.4×1.5, bus stop 3.5×1.6×2.6, news box 0.5×0.45×1.1, hydrant 0.4×0.4×0.8, trash can 0.6×0.6×1.0, signal pole 0.3 dia × 5.0 with a 3m arm, lamp 0.3 dia × 6.0, bench 1.8×0.6×0.85, tree trunk 0.5 dia (canopy 4m dia, canopy has no collision), planter 1.2×1.2×0.6, fountain 6 dia × 2.5, rock 1–2m.
+Rough sizes (meters, W×D×H): car 1.9×4.4×1.5, bus stop 3.5×1.6×2.6, news box 0.5×0.45×1.1, hydrant 0.4×0.4×0.8, trash can 0.6×0.6×1.0, signal pole 0.3 dia × 5.0 with a 3m arm, lamp 0.3 dia × 6.0, bench 1.8×0.6×0.85, tree trunk 0.5 dia (canopy 4m dia, canopy has no collision), planter 1.2×1.2×0.6, fountain 6 dia × 2.5, rock 1–2m.
 
-- [ ] **Step 1: Write `street_props_check`**: for every prop scene, instantiate and assert: solid props have exactly one `StaticBody3D` with `collision_layer == 2` and `collision_mask == 0`; clutter props have no `CollisionObject3D`; the AABB base sits at y=0 (±0.02) and is centred on the origin in XZ (±0.05); the AABB size matches the rough size above within ±30%; `TrafficSignal` cycles colour after `cycle_s`.
+- [ ] **Step 1: Write `street_props_check`**: for every prop scene, instantiate and assert: solid props have exactly one `StaticBody3D` with `collision_layer == 2` and `collision_mask == 0`; clutter props have no `CollisionObject3D`; the AABB base sits at y=0 (±0.02) and is centered on the origin in XZ (±0.05); the AABB size matches the rough size above within ±30%; `TrafficSignal` cycles color after `cycle_s`.
 - [ ] **Step 2: Run** `tests/tools/run_headless.sh street_props_check` → FAIL (scenes missing).
 - [ ] **Step 3: Model, collide and export each prop**; build the wrapper scenes and `traffic_signal.gd` via MCP.
 - [ ] **Step 4: Run the check** → `TEST PASS`; take one editor screenshot of all props lined up and attach it to the report.
@@ -68,7 +68,7 @@ Rough sizes (metres, W×D×H): car 1.9×4.4×1.5, bus stop 3.5×1.6×2.6, news b
 
 **Files:**
 - Create: `world/city/city_street_spec.gd` — `class_name CityStreetSpec extends Resource` with
-  `@export var x_roads: PackedFloat32Array` (road centre-line x positions, north–south roads),
+  `@export var x_roads: PackedFloat32Array` (road center-line x positions, north–south roads),
   `@export var z_roads: PackedFloat32Array` (east–west roads), `@export var road_width: float = 6.0`,
   `@export var sidewalk_width: float = 3.0`, `@export var curb_height: float = 0.15`,
   `@export var bevel_run: float = 0.45`, `@export var street_radius: float` (roads clipped to this circle; the band from here to the Floor radius is the rim, at least 10m deep),
@@ -85,7 +85,7 @@ Rough sizes (metres, W×D×H): car 1.9×4.4×1.5, bus stop 3.5×1.6×2.6, news b
 
 Skills: `godot-prompter:procedural-generation`, `godot-prompter:addon-development` (`@tool` lifecycle), `godot-prompter:physics-system`, `godot-prompter:3d-essentials`, `godot-prompter:resource-pattern`, `godot-prompter:godot-testing`
 
-- [ ] **Step 1: Write `city_streets_check`** asserting: `streets_built` emitted; every road rect width == 6.0; sidewalks 3.0 wide either side of every road; no road rect extends past `street_radius`; `intersections()` count matches the expected crossings for the test spec; a downward ray grid (0.1m steps) across every sidewalk edge **and every corner** finds no height change steeper than 20° between neighbouring samples; a player capsule (`player.tscn`) walked straight across a sidewalk at walk speed is not stopped (horizontal speed stays > 80%); two `CityStreets` built from the same spec produce identical collider transforms; road/sidewalk bodies are on layer 16; the scene file saved after a build contains no generated nodes.
+- [ ] **Step 1: Write `city_streets_check`** asserting: `streets_built` emitted; every road rect width == 6.0; sidewalks 3.0 wide either side of every road; no road rect extends past `street_radius`; `intersections()` count matches the expected crossings for the test spec; a downward ray grid (0.1m steps) across every sidewalk edge **and every corner** finds no height change steeper than 20° between neighboring samples; a player capsule (`player.tscn`) walked straight across a sidewalk at walk speed is not stopped (horizontal speed stays > 80%); two `CityStreets` built from the same spec produce identical collider transforms; road/sidewalk bodies are on layer 16; the scene file saved after a build contains no generated nodes.
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement the spec Resource and the builder** via MCP.
 - [ ] **Step 4: Run** → `TEST PASS`; editor screenshot of the scratch scene.

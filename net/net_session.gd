@@ -330,7 +330,7 @@ func join_steam(lobby_id: int) -> Error:
 
 
 ## Drops the connection (ENet or Steam) and leaves the Steam lobby; a create or join still
-## waiting on Steam is cancelled. Nothing is emitted.
+## waiting on Steam is canceled. Nothing is emitted.
 func leave() -> void:
 	_steam_pending = false
 	_steam_transport = false
@@ -349,7 +349,7 @@ func leave() -> void:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	# netfox stops its clock only when the server drops us, not when we leave: stop it here, or the
 	# next connection's NetworkTime.start() is refused ("already in use") and keeps this game's
-	# tick, so every snapshot from a new server is "older than 128 frames" (a grey screen).
+	# tick, so every snapshot from a new server is "older than 128 frames" (a gray screen).
 	NetworkTime.stop()
 
 

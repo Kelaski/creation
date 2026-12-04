@@ -2,7 +2,7 @@
 class_name BlockoutBox
 extends Node3D
 ## Placeholder furniture for a building blockout: a plain box of `size` standing on its origin
-## (bottom centre). A solid piece gets a StaticBody3D on Motor.L_WALL with mask 0, flagged
+## (bottom center). A solid piece gets a StaticBody3D on Motor.L_WALL with mask 0, flagged
 ## no_wallrun when under WALLRUN_MIN_HEIGHT tall or WALLRUN_MIN_WIDTH wide (the street props'
 ## rule, assets/models/street/street_post_import.gd); clutter has no collision. The mesh and body
 ## are built at load and never saved. The real interior kit replaces these.

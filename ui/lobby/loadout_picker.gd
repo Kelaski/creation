@@ -84,7 +84,7 @@ func select(weapon: String, active: String, passive: String) -> void:
 	_show_info()
 
 
-## Greys out every option (true) or makes them clickable again (false).
+## Grays out every option (true) or makes them clickable again (false).
 func set_locked(locked: bool) -> void:
 	for kind: String in _buttons:
 		for b: Button in buttons(kind):

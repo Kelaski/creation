@@ -14,7 +14,7 @@ const SLACK: float = 0.75  ## extra reach the host allows: its copy of the playe
 @export var combat: Combat
 @export var reach: float = 4.0
 @export var cooldown: float = 10.0
-@export var spray_size: float = 1.1  ## metres across
+@export var spray_size: float = 1.1  ## meters across
 
 var _decals: Dictionary[int, Decal] = {}
 var _host_last: Dictionary[int, int] = {}  ## host: peer id -> msec of their last spray

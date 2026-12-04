@@ -4,7 +4,7 @@ extends Node3D
 ## (first person) and while dead, squashed while crouching, a quick squash on landing.
 
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
-## The Bubble's colour (bubble.gdshader's tint; your own screen's vignette matches it).
+## The Bubble's color (bubble.gdshader's tint; your own screen's vignette matches it).
 const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
 ## How fast the bubble's hit flash fades (per second).
 const FLASH_FADE: float = 5.0
@@ -69,7 +69,7 @@ func scan_copy() -> Node3D:
 	return root
 
 
-## The body's colour (the player's lobby colour). The mesh keeps its shape; only its material changes.
+## The body's color (the player's lobby color). The mesh keeps its shape; only its material changes.
 func set_color(c: Color) -> void:
 	var body := get_node_or_null(^"Body") as MeshInstance3D
 	if body == null:

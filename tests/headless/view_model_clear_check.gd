@@ -23,7 +23,7 @@ const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080)]
 
 var _vm: ViewModel
 ## Where a gun's top edge may sit on screen while carried at the chest, as shares of the half-height
-## above centre: high enough that some of it shows, low enough that it stays in the lower half.
+## above center: high enough that some of it shows, low enough that it stays in the lower half.
 const CHEST_TOP_BAND: Vector2 = Vector2(-0.65, 0.05)
 
 var _w: PlayerWeapon
@@ -68,8 +68,8 @@ func _hip_hold(id: String) -> void:
 	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)  # the gun's own projection
 	var half_h: float = half_v * _aspect()
 	var grip: Vector3 = _to_cam(_vm.global_position)
-	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of centre
-	var gy: float = grip.y / (-grip.z * half_v)  # share of the half-height above centre
+	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of center
+	var gy: float = grip.y / (-grip.z * half_v)  # share of the half-height above center
 	_check(gx > 0.6 and gx < 0.95 and gy < -0.6 and gy > -0.95, "%s: at the hip the grip sits low right (%.2f across, %.2f down; %.3f m out)" % [id, gx, -gy, -grip.z])
 	if id == "bat":
 		var tip: Vector3 = _to_cam(_vm.muzzle().global_position)
@@ -144,7 +144,7 @@ func _chest_low_fov(id: String) -> void:
 	_vm._process(0.0)
 
 
-## How high the gun's top edge is on screen now, as a share of the half-height above centre (-1:
+## How high the gun's top edge is on screen now, as a share of the half-height above center (-1:
 ## the bottom edge), in the gun's own projection.
 func _top_edge(id: String) -> float:
 	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
@@ -317,7 +317,7 @@ static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> V
 	return a + ab * (vb * denom) + ac * (vc * denom)
 
 
-## The step bob: grows with speed, a fifth or less aimed, gone within 0.3 s of stopping, centred.
+## The step bob: grows with speed, a fifth or less aimed, gone within 0.3 s of stopping, centered.
 func _bob() -> void:
 	await _place(Vector3(0, 0.05, 60))
 	for n: int in 10:

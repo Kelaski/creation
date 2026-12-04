@@ -1,15 +1,15 @@
 @tool
 class_name CityStreetSpec
 extends Resource
-## One arena's street grid, read by CityStreets. Positions are XZ metres from the arena centre.
+## One arena's street grid, read by CityStreets. Positions are XZ meters from the arena center.
 ## Every setter emits `changed`, so an edited spec rebuilds its streets in the editor.
 
-## Centre-line x of each north-south road (runs along z).
+## Center-line x of each north-south road (runs along z).
 @export var x_roads: PackedFloat32Array = PackedFloat32Array():
 	set(v):
 		x_roads = v
 		emit_changed()
-## Centre-line z of each east-west road (runs along x).
+## Center-line z of each east-west road (runs along x).
 @export var z_roads: PackedFloat32Array = PackedFloat32Array():
 	set(v):
 		z_roads = v
@@ -55,7 +55,7 @@ extends Resource
 		border_radius = v
 		emit_changed()
 ## How far past the border a rim road runs on (visual only, no collision), measured from the
-## centre outward along the road's centre line.
+## center outward along the road's center line.
 @export var outer_length: float = 60.0:
 	set(v):
 		outer_length = v

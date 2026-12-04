@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4.7.2 (Forward+, Jolt), typed GDScript, netfox (core addon), ENet for local testing, godot-ai MCP for all editor work.
 
-**Spec:** `docs/decisions/2026-11-11-player-movement.md`, plus the approved design (scene tree, signal map, tick flow) summarised below. Source code being ported: `~\Documents\TagRush` (read only).
+**Spec:** `docs/decisions/2026-11-11-player-movement.md`, plus the approved design (scene tree, signal map, tick flow) summarized below. Source code being ported: `~\Documents\TagRush` (read only).
 
 ## Global Constraints
 
@@ -106,7 +106,7 @@ Skills: `godot-prompter:resource-pattern`, `godot-prompter:math-essentials`, `go
 - Produces `const INPUT_PROPS: PackedStringArray` listing those field names.
 - Produces `@export var toggle_crouch: bool = false`. Toggle crouch is resolved here, so `crouch_held` already reflects the toggle and Motor never sees settings.
 - Produces `func add_look(rel: Vector2, sens: float) -> void`, which updates `yaw` and `pitch` immediately (pitch clamped to ±PI/2) so the camera reads them every frame.
-- Behaviour: `_unhandled_input` and `_process` latch presses (true if pressed since the last tick). The gather hook (netfox's before-tick signal, named in `docs/notes/netfox-api.md`) copies the latches into the fields. The after-tick hook clears the `*_pressed` fields. Only the owning player's game gathers (`is_multiplayer_authority()`).
+- Behavior: `_unhandled_input` and `_process` latch presses (true if pressed since the last tick). The gather hook (netfox's before-tick signal, named in `docs/notes/netfox-api.md`) copies the latches into the fields. The after-tick hook clears the `*_pressed` fields. Only the owning player's game gathers (`is_multiplayer_authority()`).
 
 - [ ] **Step 1:** Write failing tests that call the latch, gather and clear methods directly with fake key states:
   - `test_press_latched_once`: press then release before a gather → `jump_pressed` is true for exactly one gather and false on the next.

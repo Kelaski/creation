@@ -1,13 +1,13 @@
 extends Node
-## Bakes each arena's ground wear mask (task GPF): res://maps/ground/<arena>_wear.png, a grey mask
-## over the square round the Floor (WEAR_PX metres a pixel) that arena_ground.gdshader reads as
+## Bakes each arena's ground wear mask (task GPF): res://maps/ground/<arena>_wear.png, a gray mask
+## over the square round the Floor (WEAR_PX meters a pixel) that arena_ground.gdshader reads as
 ## "where people walk" -- 0 lawn, ~0.3 trampled grass, 0.6+ bare earth. Rerun it whenever streets,
 ## buildings, doors or props move:
 ##   Godot --headless --path . res://tests/tools/ground_wear_bake.tscn
 ## It prints each mask's wear_rect (x, z, width, depth), which the arena's ground material
 ## (maps/ground/<arena>_ground.tres) must carry; time_of_day_check asserts they match.
 ## Sources, each a soft stamp (max-combined), then two box-blur passes:
-## - kerbs: a band along every sidewalk's edge on the lawn side;
+## - curbs: a band along every sidewalk's edge on the lawn side;
 ## - park paths: a band along both edges;
 ## - doors (door_clearance_check.doors_of): a fan of bare earth outside each ground-floor door and a
 ##   desire line from it to the nearest pavement;
@@ -18,7 +18,7 @@ extends Node
 
 const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
 const OUT_DIR: String = "res://maps/ground/"
-const WEAR_PX: float = 0.15  ## metres per mask pixel
+const WEAR_PX: float = 0.15  ## meters per mask pixel
 const MARGIN: float = 3.0  ## the mask runs this far past the Floor's radius
 const DOORS: Script = preload("res://tests/headless/door_clearance_check.gd")
 
@@ -53,7 +53,7 @@ func _bake(path: String) -> void:
 	if streets != null:
 		pave.append_array(streets.sidewalk_rects())
 		pave.append_array(streets.road_rects())
-		# Kerbs: people step off the pavement onto the lawn all along it.
+		# Curbs: people step off the pavement onto the lawn all along it.
 		for r: Rect2 in streets.sidewalk_rects():
 			_rect(r, 1.7, func(d: float) -> float: return 0.4 * (1.0 - smoothstep(0.25, 1.7, d)))
 		for lamp: Node3D in streets.lamps():
@@ -76,7 +76,7 @@ func _bake(path: String) -> void:
 			continue
 		var at: Vector2 = Vector2.INF
 		for side: float in [1.0, -1.0]:
-			var c: Vector3 = (d["centre"] as Vector3) + (d["out"] as Vector3) * side * ((d["t"] as float) * 0.5 + 0.9)
+			var c: Vector3 = (d["center"] as Vector3) + (d["out"] as Vector3) * side * ((d["t"] as float) * 0.5 + 0.9)
 			var p0: Vector2 = Vector2(c.x, c.z)
 			var free: bool = true
 			for part: PackedVector2Array in parts:

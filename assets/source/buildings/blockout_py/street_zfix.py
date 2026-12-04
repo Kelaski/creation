@@ -1,4 +1,4 @@
-# Z-fighting cleanup for the street prop kit (ruling R17). The street .glbs were modelled without a
+# Z-fighting cleanup for the street prop kit (ruling R17). The street .glbs were modeled without a
 # generator script, so this round-trips each one: import assets/models/street/<name>.glb, clean
 # it with lib.py's zf_* helpers (hidden ground faces deleted, flush coplanar faces pushed apart,
 # a multi-material mesh treated as one piece per material), save the result as
@@ -6,13 +6,13 @@
 # so the import script and uid, stay as they are).
 # The fence panel is also narrowed to PANEL_MESH_WIDTH: ArenaBorder spaces posts PANEL_WIDTH (4 m)
 # apart and scales each panel to its post-to-post chord, so a 4 m panel's ends met its
-# neighbour's at the post centre, flush rail tops overlapping inside the post.
+# neighbor's at the post center, flush rail tops overlapping inside the post.
 # Run: exec(open(".../street_zfix.py").read()); fix_all()   (or one: fix("bench"))
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
 STREET = ROOT + "assets/models/street/"
-PANEL_MESH_WIDTH = 3.8  # of a 4.0 m pitch: ends 0.1 m short of the post centre, inside the 0.4 m post
+PANEL_MESH_WIDTH = 3.8  # of a 4.0 m pitch: ends 0.1 m short of the post center, inside the 0.4 m post
 
 
 def _load(name):

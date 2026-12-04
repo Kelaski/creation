@@ -7,7 +7,7 @@ enum Phase { GREEN, AMBER, RED }
 
 ## Seconds for one full green -> amber -> red loop (clamped to MIN_CYCLE_S).
 @export var cycle_s: float = 6.0
-## Seconds into the loop this signal starts at, so neighbouring signals can be out of step.
+## Seconds into the loop this signal starts at, so neighboring signals can be out of step.
 @export var phase_offset: float = 0.0
 
 ## Share of the loop each phase lasts (green, amber, red); sums to 1.

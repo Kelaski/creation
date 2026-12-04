@@ -167,7 +167,7 @@ func _scores() -> void:
 
 
 ## Avatars with a stand-in for Steam: one request per id, the picture once it arrives, nothing
-## for id 0 or without Steam, and the fallback tile's colour and letter.
+## for id 0 or without Steam, and the fallback tile's color and letter.
 func _avatars() -> void:
 	var asked: Array[int] = []
 	var av := Avatars.new(func(sid: int) -> void: asked.append(sid))
@@ -187,7 +187,7 @@ func _avatars() -> void:
 	_check(av.texture_for(999) == null and got == [76561], "a picture whose data doesn't fit its size is ignored")
 	var off := Avatars.new(Callable())
 	_check(off.texture_for(76561) == null, "without Steam: never a picture")
-	_check(Avatars.fallback_color(3) == Avatars.fallback_color(3) and Avatars.fallback_color(3) != Avatars.fallback_color(4), "fallback colour: the same per id, different between ids")
+	_check(Avatars.fallback_color(3) == Avatars.fallback_color(3) and Avatars.fallback_color(3) != Avatars.fallback_color(4), "fallback color: the same per id, different between ids")
 	_check(Avatars.initial("bob") == "B" and Avatars.initial("  ") == "?", "fallback letter: the name's first letter, upper case; ? for none")
 
 

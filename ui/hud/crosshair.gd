@@ -2,8 +2,8 @@ class_name Crosshair
 extends Control
 ## The crosshair, drawn from the player's settings with Counter-Strike 2's set of options
 ## (docs/decisions/2026-12-03-ui-modern.md): style (dynamic or static cross, circle and quad,
-## static square, dot only), arm length, gap and thickness in pixels, centre dot, T style, colour
-## and opacity, and an outline (off, full or half) with its own colour. Dynamic styles open the gap
+## static square, dot only), arm length, gap and thickness in pixels, center dot, T style, color
+## and opacity, and an outline (off, full or half) with its own color. Dynamic styles open the gap
 ## with the weapon's spread (TagRush crosshair.gd: gap = base gap + spread degrees * 5). PlayerHud
 ## feeds it the spread each frame; the settings screen's preview is another Crosshair.
 

@@ -16,7 +16,7 @@ extends Resource
 @export var hip: float = 0.0
 ## Spread half-angle when aiming, in degrees.
 @export var ads: float = 0.0
-## How far shots reach, in metres.
+## How far shots reach, in meters.
 @export var max_range: float = 100.0
 ## Recoil.
 @export var kick: float = 0.0

@@ -12,7 +12,7 @@ signal ticked(tick: int, is_fresh: bool)
 
 ## Team (Magnet only pulls teammates). Set when spawning; the team system comes later.
 @export var team: int = 0
-## Tag: the body is its team's red or blue instead of the player's lobby colour.
+## Tag: the body is its team's red or blue instead of the player's lobby color.
 var team_colors: bool = false
 ## Seconds after spawning in which movement keys do nothing: covers the moment the joining
 ## player's game is waiting for the host's first good state.
@@ -166,7 +166,7 @@ func _exit_tree() -> void:
 		lobby.disconnect(&"changed", apply_color)
 
 
-## The body takes this player's lobby colour, or in tag its team's (render-only, not rollback state).
+## The body takes this player's lobby color, or in tag its team's (render-only, not rollback state).
 func apply_color() -> void:
 	visuals.set_color(body_color())
 

@@ -182,7 +182,7 @@ static var _scenes: Dictionary = {}
 
 
 ## A new model for weapon `id` ("grenade": the launcher's round). An id with no model gets an
-## empty node with a Muzzle half a metre out.
+## empty node with a Muzzle half a meter out.
 static func build(id: String) -> Node3D:
 	var root: Node3D
 	var scene: PackedScene = _scene(id)
@@ -263,12 +263,12 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		var drum := model.get_node_or_null(^"Drum") as Node3D
 		var hinge := model.get_node_or_null(^"DrumHinge") as Node3D
 		if drum != null:
-			var centre: Vector3 = _swung(drum, hinge, swing)
-			drum.position = centre
+			var center: Vector3 = _swung(drum, hinge, swing)
+			drum.position = center
 			drum.rotation.z = swing + float(s.get("drum", 0.0))
 			var round_node := model.get_node_or_null(^"Round") as Node3D
 			if round_node != null and round_node.visible:
-				round_node.position = _load_round(centre, t)
+				round_node.position = _load_round(center, t)
 				round_node.rotation = Vector3.ZERO
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
 	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0), hand_holds(id, tracks, t)]
@@ -288,7 +288,7 @@ static func hand_holds(id: String, tracks: Dictionary, t: float) -> Dictionary:
 	return out
 
 
-## Where the drum's centre is, swung `angle` out about its hinge (both axes run along z).
+## Where the drum's center is, swung `angle` out about its hinge (both axes run along z).
 static func _swung(drum: Node3D, hinge: Node3D, angle: float) -> Vector3:
 	var rest: Vector3 = drum.get_meta(&"rest", drum.position) as Vector3
 	if hinge == null:
@@ -300,8 +300,8 @@ static func _swung(drum: Node3D, hinge: Node3D, angle: float) -> Vector3:
 
 ## A grenade `t` into its round: in from behind and above, nose first into the top chamber's rear
 ## (the drum swung out puts a chamber on top), gone once it is in.
-static func _load_round(centre: Vector3, t: float) -> Vector3:
-	var mouth: Vector3 = centre + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05)
+static func _load_round(center: Vector3, t: float) -> Vector3:
+	var mouth: Vector3 = center + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05)
 	var start: Vector3 = mouth + Vector3(-0.06, 0.08, 0.16)
 	var inside: Vector3 = mouth + Vector3(0.0, 0.0, -0.09)
 	if t < 0.25:
@@ -320,7 +320,7 @@ static func ads_position(model: Node3D, fallback: Vector3, relief: float = IRON_
 	return Vector3(-r.x, -r.y, -relief - r.z)
 
 
-## How big your own gun `id` is drawn (1: its modelled size).
+## How big your own gun `id` is drawn (1: its modeled size).
 static func view_scale(id: String) -> float:
 	return float(VIEW_SCALE.get(id, 1.0))
 

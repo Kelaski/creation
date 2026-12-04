@@ -455,11 +455,11 @@ untouched).
 - **Streets.** `maps/streets/large_streets.tres`: a full 2x2 grid, north-south roads at x=-20 and x=20, east-west roads
   at z=-22 and z=24, street_radius 63 (a 10 m rim). Four 4-way junctions, 16 signals. The Task 3 fit search (exact lot
   rule, central grids at a 2 m step) found 307 fitting grids; this one is the near-symmetric pick whose blocks also give
-  every roster building a sidewalk-facing door. A centred park (x and z roads at +-23) does not fit: only one of the
+  every roster building a sidewalk-facing door. A centered park (x and z roads at +-23) does not fit: only one of the
   School/Theater fits an edge block, and neither fits a corner block under the Floor rule.
 - **Blocks** (x..z ranges are footprints; rotations in 90 deg steps; every door faces a sidewalk or a road-end
   sidewalk cap):
-  - Centre: Mall (x -14..14, z -16..16, door onto the x=-20 sidewalk).
+  - Center: Mall (x -14..14, z -16..16, door onto the x=-20 sidewalk).
   - East: Office (anchor, x 26..56, z -16..18, door onto the x=20 sidewalk). Rooftop TagSpot on its roof.
   - South: Casino (x -14..14, z -60..-28, door onto the x=20 sidewalk).
   - North: two Arcades (2-story door onto the z=24 sidewalk; 1-story door onto the x=-20 road-end cap) and two
@@ -484,7 +484,7 @@ untouched).
     (41, 48) NE behind the Library, Spawn90 (8, 62) N behind the Houses, Spawn135 (-38, 58) behind the School,
     Spawn180 (-66, 0) behind the park, Spawn225 (-40, -57) behind the Theater, Spawn270 (0, -65) behind the Casino,
     Spawn315 (46, -50) SE behind the Store.
-  - TagSpots: roof of the Office (41, 28.2, 1); sidewalks round the centre block (0, -18), (-15.5, -6), (8, 19.5);
+  - TagSpots: roof of the Office (41, 28.2, 1); sidewalks round the center block (0, -18), (-15.5, -6), (8, 19.5);
     Casino's east sidewalk (15.5, -50).
   - TeamZones, one per sector near the rim: (48, 47), (-6, 66), (-54, 38), (-56, -34), (-8, -66), (50, -46).
 
@@ -628,11 +628,11 @@ check passes there without moving them).
   junction; the sign went on the replaced piece nearest any gate: small FacadeSW (12.8 m from the south gate),
   medium FacadeS (12.4 m from the south gate; superseded: the medium sign now stands at the west gate, see the fix round below). Large has four equal junctions; the busiest road is x=20 (between
   the Mall and the Office anchor, with the Casino's TagSpot on it), and FacadeS is 11.0 m from its south gate.
-- **Medium BillboardN** is turned 6.75 deg (yaw 0 -> 6.75, tangent to the rim at its centre): an 18.6 m straight
+- **Medium BillboardN** is turned 6.75 deg (yaw 0 -> 6.75, tangent to the rim at its center): an 18.6 m straight
   board at yaw 0 only crosses the r=47 mid-radius over half its span, and the rim check failed (13.1 m open arc).
   Turned, the whole board crosses it; it stays inside the old FacadeN footprint.
 - **Contract check** (`arena_contract_check.gd`): new `_check_rim_boards` (no Facade* left, one WelcomeSign, distinct
-  headlines, every board's -Z face turned toward the centre). Generic fix in `_piece_polys`: a rim piece that is
+  headlines, every board's -Z face turned toward the center). Generic fix in `_piece_polys`: a rim piece that is
   itself a prop instance was never counted (only props *inside* a group were), and a yawed prop counted its larger
   axis-aligned box; now the piece itself counts, by its collision box turned with the prop. Rim open arcs are
   back to the pre-swap values: 11.9 / 11.5 / 11.9 m (limit 12.6).
@@ -674,7 +674,7 @@ the baseline.
   wide and standable.
 
 ### Readability
-Every board faces the centre (face . inward >= 0.83). Medium's boards stand behind roster buildings that reach
+Every board faces the center (face . inward >= 0.83). Medium's boards stand behind roster buildings that reach
 into the rim band (Mall, School, Theater, Nightclub), so from the street they read only at a slant (best clear
 street view ~70 deg off-axis); medium's welcome sign was in the alley behind the Mall (superseded: it now stands at the west gate and reads
 head-on from the z=-6 road, see the fix round below). Small and large boards read face-on.
@@ -765,7 +765,7 @@ Plan: `docs/superpowers/plans/2026-11-18-small-arena-buildings.md`, Task 3. Spec
 - **Sky ceiling** underside 52.5 -> 53.6 m (the school parapet top 12.6 + 41).
 
 ### Markers moved
-- TagSpot0 (rooftop) (7, 12.2, 9) -> (7, 12.2, 7.8): on the classroom-wing roof, on the anchor's bearing from the centre
+- TagSpot0 (rooftop) (7, 12.2, 9) -> (7, 12.2, 7.8): on the classroom-wing roof, on the anchor's bearing from the center
   (0.1 deg off).
 - SpawnB (-27, -22) -> (-27.1, -26): the old spot is now the store's west wall; the blown-out stockroom wall
   faces the lot (z -20.5..-17.6) and no indoor spot of any building sees SpawnB. Searched for: off the lot, hidden from

@@ -2,7 +2,8 @@ extends CanvasLayer
 ## Debug statistics in the top-left corner (for playtests, 2026-12-03): this game's frame rate and
 ## frame times, netfox's cost per frame and how many ticks it re-simulates, the connection (ping,
 ## jitter, loss where the transport reports it), how far behind other players are drawn and how late
-## each player's inputs reach the server, and the server's own numbers. F3 shows or hides it.
+## each player's inputs reach the server, and the server's own numbers. Shown by the Interface
+## setting "Show debug stats" (GameSettings.show_debug_stats, off by default); F3 flips that setting.
 ##
 ## Main makes one at /root/Main/DebugStats in every game, the server process too: the server
 ## measures itself the same way and sends its numbers to everyone every SEND_S (_net_server, the
@@ -68,11 +69,15 @@ func _ready() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k != null and k.pressed and not k.echo and k.keycode == TOGGLE_KEY:
-		visible = not visible
+		GameSettings.show_debug_stats = not GameSettings.show_debug_stats
+		visible = GameSettings.show_debug_stats
+		if GameSettings.loaded:  # the game's own settings file (never a test's run)
+			GameSettings.save()
 		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
+	visible = GameSettings.show_debug_stats
 	if _label != null:
 		(_label.get_parent() as Control).position.y = Minimap.screen_bottom() + 12.0
 	var now: float = Time.get_ticks_msec() / 1000.0

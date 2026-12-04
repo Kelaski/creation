@@ -3,7 +3,7 @@
 # ground (the arena's CSG asphalt and grass, tops at y 0.011) or is lower than a step (wheel stops,
 # a curb, pebbles: no step-up in the motor, the curb rule of task CC), or is thin (weeds, stems).
 # Each set is exported as assets/models/buildings/rim_<name>.glb (building_post_import: shared city
-# materials, flat colours as vertex colour) and instanced under its Rim node, origin = the node's.
+# materials, flat colors as vertex color) and instanced under its Rim node, origin = the node's.
 # Ground layers, 8 mm apart where they overlap (zfight_check, R17): CSG top 0.011; patches and oil
 # 0.017; bay paint 0.025; cracks 0.033; clover and leaves on the grass 0.017 / 0.025.
 # Run: exec(open(".../rim_ground.py").read())   (ONLY = "lot" / "greens" to build one)
@@ -94,7 +94,7 @@ def lot():
 def greens():
     start((0.0, 0.0, 0.0), detail=True)
     r = rnd(1600)
-    # (centre x, z, half x, half z, keep-outs: (x, z, r) of the props standing there)
+    # (center x, z, half x, half z, keep-outs: (x, z, r) of the props standing there)
     for (cx, cz, hx, hz, keep, seed) in ((29.5, 16.0, 4.5, 3.0, ((31.0, 16.5, 0.9), (27.0, 14.5, 0.9), (26.5, 17.5, 0.7), (33.0, 14.0, 0.7)), 1600),
                                          (-27.0, 20.75, 3.0, 2.25, ((-27.5, 21.25, 0.9), (-25.0, 19.55, 0.7), (-29.3, 22.4, 0.7)), 1700)):
         rr = rnd(seed)

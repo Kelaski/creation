@@ -1,7 +1,7 @@
 class_name BubbleVignette
 extends ColorRect
 ## Your own Bubble on your screen (docs/decisions/2026-12-04-hud-sounds-minimap.md): while it's up,
-## a soft vignette round the edges in the bubble's colour (PlayerVisuals.BUBBLE_COLOR), brightening
+## a soft vignette round the edges in the bubble's color (PlayerVisuals.BUBBLE_COLOR), brightening
 ## for a moment on each hit (PlayerVisuals.bubble_flash). Fades in and out over FADE_TIME. Reads
 ## the player's rewound Bubble time only: nothing here is state.
 

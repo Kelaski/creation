@@ -131,7 +131,7 @@ for (a0, a1) in ((23.3, 26.2), (29.8, 33.6)):
         a, up = b, not up
     for a in (a0 + 0.2, (a0 + a1) / 2, a1 - 0.2):
         WS.box("NeonClip", a - 0.02, a + 0.02, 3.44, 3.5, 0.0, 0.07, "steel_dk")
-# Pilasters: the corners full height; two framing the centre bay over the marquee, where a panel
+# Pilasters: the corners full height; two framing the center bay over the marquee, where a panel
 # carries a neon joystick; a stepped crown over the parapet (on the street face, out of the roof).
 for (a0, a1) in ((21.95, 22.45), (33.55, 34.05)):
     WS.box("Pilaster", a0, a1, 0.62, H - 0.55, 0.0, 0.07, "city_plaster_purple")
@@ -246,7 +246,7 @@ for k in range(14):
     else:
         x = x0 if e == "w" else x1
         obox("SkyShard", (x + (0.03 if e == "w" else -0.03), ROOF_Y + 0.2, z0 + u), (0.004, r.uniform(0.04, 0.1), r.uniform(0.05, 0.14)), "glass", pitch=r.uniform(-30, 30))
-# Each bar's top end is its pivot, on the curb's inner face (Q1 grounding: their centres sat 35
+# Each bar's top end is its pivot, on the curb's inner face (Q1 grounding: their centers sat 35
 # and 45 cm off the pivots, so the bars swung clear of the curb and hung in the air).
 obox("SkyBar", (28.0, ROOF_Y - 0.6, z0 + 0.02), (0.03, 0.75, 0.03), "chrome", pitch=-35, pivot=(28.0, ROOF_Y + 0.12, z0 + 0.02))
 obox("SkyBar", (x1 - 0.02, ROOF_Y - 0.35, 6.0), (0.03, 0.5, 0.03), "chrome", roll=-40, pivot=(x1 - 0.02, ROOF_Y + 0.12, 6.0))

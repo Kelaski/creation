@@ -2,7 +2,7 @@ extends Node
 ## Interior furniture kit + shared city textures (Task 4 of the small-arena buildings pass).
 ## Every res://props/interior/<name>.tscn loads; solid pieces carry StaticBody3Ds on L_WALL / mask 0
 ## with real shapes, flagged no_wallrun by the street-prop size rule (under 3 m tall or under 2 m
-## wide); clutter (school_desk) has no collision; the model sits on y=0, centred in XZ, at the brief's
+## wide); clutter (school_desk) has no collision; the model sits on y=0, centered in XZ, at the brief's
 ## size; each piece wears at least one shared city material; glowing pieces carry a cheap light
 ## (shadows off, small range). The city textures are tiling squares <= 1024 px with a matching
 ## StandardMaterial3D, or (V3) a dirty-wall ShaderMaterial that mixes the dirt_walls variants over
@@ -49,8 +49,8 @@ const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
 const LIGHT_MAX_RANGE: float = 3.0
 
-## name -> {solid, size (W x H x D, metres), lights (minimum OmniLight3D count)}.
-## Origin at the base centre, front towards -Z. Sizes follow the blockout's BlockoutBoxes.
+## name -> {solid, size (W x H x D, meters), lights (minimum OmniLight3D count)}.
+## Origin at the base center, front towards -Z. Sizes follow the blockout's BlockoutBoxes.
 const PIECES: Dictionary = {
 	"lockers": {"solid": true, "size": Vector3(2.4, 1.9, 0.5)},
 	"bleachers": {"solid": true, "size": Vector3(4.0, 2.2, 2.2)},
@@ -279,7 +279,7 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 		_check(tris <= int(spec["max_tris"]), "%s: %d triangles <= %d" % [pname, tris, int(spec["max_tris"])])
 	_check(absf(box.position.y) <= 0.02, "%s: base on y=0 (%.3f)" % [pname, box.position.y])
 	var c: Vector3 = box.get_center()
-	_check(absf(c.x) <= 0.1 and absf(c.z) <= 0.1, "%s: centred in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
+	_check(absf(c.x) <= 0.1 and absf(c.z) <= 0.1, "%s: centered in XZ (%.3f, %.3f)" % [pname, c.x, c.z])
 	var want: Vector3 = spec["size"]
 	for i: int in 3:
 		var tol: float = maxf(want[i] * 0.3, 0.15)

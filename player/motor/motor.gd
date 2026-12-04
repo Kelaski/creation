@@ -86,7 +86,7 @@ var coyote: float = 0.0
 var bounce_cooldown: float = 0.0  ## stops a bounce pad firing again while you leave it
 var dj_ready: bool = true  ## Double Jump is ready (resets on landing)
 var wall_normal: Vector3 = Vector3.ZERO
-var wall_follow_dist: float = 0.0  ## metres run along the wall since wall_normal last turned; FOLLOW_OFF: not following (see _follow_wall)
+var wall_follow_dist: float = 0.0  ## meters run along the wall since wall_normal last turned; FOLLOW_OFF: not following (see _follow_wall)
 var wallrun_t: float = 0.0
 var wallrun_cooldown: float = 0.0
 var last_wall_normal: Vector3 = Vector3.ZERO
@@ -347,9 +347,9 @@ func _hit_ahead() -> bool:
 # The ring (ArenaBorder) is 96 flat facets, and pushing into the seam between two of them stopped
 # you dead: move_and_slide left only their vertical crease. So the ring is on L_BORDER, out of the
 # movement mask, and the motor holds you inside its true circle instead: the inner face `radius`
-# round the border's XZ centre, less the capsule radius and safe margin (border_limit). At the
+# round the border's XZ center, less the capsule radius and safe margin (border_limit). At the
 # circle you are against a wall whose normal is the inward radial (_record_contacts), so wall runs,
-# wall jumps and the side rule see it as any wall. Only the border's centre and radius and the
+# wall jumps and the side rule see it as any wall. Only the border's center and radius and the
 # body's (rewound) transform decide it, never the frame rate: replays match.
 
 ## The border keeping this body in (cached; looked up again only when ArenaBorder.serial
@@ -361,7 +361,7 @@ func arena_border() -> ArenaBorder:
 	return _border
 
 
-## Farthest the body's centre may be from the border's centre (XZ), or -1 with no border.
+## Farthest the body's center may be from the border's center (XZ), or -1 with no border.
 func border_limit() -> float:
 	var b: ArenaBorder = arena_border()
 	if b == null or b.radius <= 0.0:
@@ -369,7 +369,7 @@ func border_limit() -> float:
 	return b.radius - (_shape.shape as CapsuleShape3D).radius - _body.safe_margin
 
 
-## The body's XZ offset from the border's centre (y = 0). Only call with a border.
+## The body's XZ offset from the border's center (y = 0). Only call with a border.
 func _border_offset() -> Vector3:
 	var c: Vector3 = _border.global_position
 	return Vector3(_body.global_position.x - c.x, 0.0, _body.global_position.z - c.z)
@@ -398,7 +398,7 @@ func _border_clip(v: Vector3, dt: float) -> Vector3:
 ## After the move (which began at `start`): a body that ended outside the border circle (the
 ## curve under a move along it, or a slide off something else) goes back onto it radially, and its
 ## outward speed goes. Nothing else keeps you in (the ring is out of your mask), so the circle is
-## never left, beyond the couple of millimetres Jolt's recovery (keeping safe_margin off a wall)
+## never left, beyond the couple of millimeters Jolt's recovery (keeping safe_margin off a wall)
 ## can push a body resting in a crease (2.3 mm measured). When a wall blocks that step back:
 ## - the tick began inside the circle: you were pushed out along the back of something set close
 ##   to the ring (a Rim dome: a gap narrower than you), wedged between it and the border. You stop
@@ -451,7 +451,7 @@ func _stop_at_crease(start: Vector3, lim: float) -> void:
 		_body.move_and_collide(rise, false, _body.safe_margin)
 
 
-## The tick began `r_start` out from the border's centre, beyond the circle: step along `back`
+## The tick began `r_start` out from the border's center, beyond the circle: step along `back`
 ## (towards the circle) as far as walls allow, and if the body still ended further out than it
 ## started, put it back where the tick began (X and Z), which was free.
 func _step_in(back: Vector3, r_start: float, start: Vector3) -> void:
@@ -520,7 +520,7 @@ func _record_contacts() -> void:
 	contact_floor_normal = _body.get_floor_normal() if contact_floor else Vector3.UP
 	contact_wall_normal = _body.get_wall_normal() if contact_wall else Vector3.ZERO
 	if _border_touch and not contact_wall:
-		# Against the border circle: a wall facing the centre (a real wall met in the same move wins).
+		# Against the border circle: a wall facing the center (a real wall met in the same move wins).
 		contact_wall = true
 		contact_wall_normal = -_border_offset().normalized()
 
@@ -799,10 +799,10 @@ func _run_on_wall(delta: float) -> void:
 ## A run follows a gently curving wall (the arena border): the wall beside you is sampled again
 ## along -wall_normal (the reach still_on_wall uses) and its normal adopted when it is still a wall
 ## (near-vertical), within wallrun_follow_deg of the current one, and the turn is gentle: at most
-## wallrun_follow_max_deg_per_m for each metre run since the normal last turned (wall_follow_dist).
+## wallrun_follow_max_deg_per_m for each meter run since the normal last turned (wall_follow_dist).
 ## Otherwise wall_normal stays and the run ends as before once the wall is out of reach: past an
 ## outside corner, a chamfer, or a seam of a small round tower. A turn refused for being too fast
-## per metre stops following for the rest of the run (wall_follow_dist = FOLLOW_OFF). A run
+## per meter stops following for the rest of the run (wall_follow_dist = FOLLOW_OFF). A run
 ## starts with wall_follow_dist = wallrun_follow_deg / wallrun_follow_max_deg_per_m, so its first
 ## turn is gated by the cap alone. Only the world and rewound state (wall_normal,
 ## wall_follow_dist) decide it, so replays match.
@@ -818,9 +818,9 @@ func _follow_wall(delta: float) -> void:
 	if turn < FOLLOW_SAME_DEG or turn > tuning.wallrun_follow_deg:
 		return  # the same wall (keep counting), or a corner / bend (the run ends where it would)
 	if turn > tuning.wallrun_follow_max_deg_per_m * wall_follow_dist:
-		# Turning too fast for the metres run: a tight curve (small facets round a tower). Stop
+		# Turning too fast for the meters run: a tight curve (small facets round a tower). Stop
 		# following for the rest of the run; else the stale normal would carry on straight until
-		# enough metres passed and the same curve got followed anyway, only slower.
+		# enough meters passed and the same curve got followed anyway, only slower.
 		wall_follow_dist = FOLLOW_OFF
 		return
 	wall_normal = n_flat

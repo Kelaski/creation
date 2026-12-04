@@ -34,7 +34,7 @@ const PASS_XZ: float = 0.6
 const PASS_Y: float = 1.2
 const CARROT: int = 2
 ## Into a turn sharper than TURN_DEG at a leg's end, the last TURN_SLOW_XZ m are walked with the
-## stick at TURN_INPUT (about 3 m/s): a sprint would carry you metres past a stair's foot. The
+## stick at TURN_INPUT (about 3 m/s): a sprint would carry you meters past a stair's foot. The
 ## stick also eases to TURN_INPUT while you run faster than STEER_SLOW_SPEED more than
 ## STEER_SLOW_DEG off the way to the carrot (a sprint turns wide).
 const TURN_DEG: float = 20.0
@@ -256,9 +256,9 @@ func _walk_school_floor2_pocket(arena: Node3D) -> void:
 
 
 ## Solid clutter (task CC): a player walking straight at a roof piece is stopped in front of it.
-## Each case: building, start and piece centre (arena frame; the start's y is found by a ray down),
+## Each case: building, start and piece center (arena frame; the start's y is found by a ray down),
 ## walk direction, and the piece's half depth along it. Stopped = the player's furthest progress
-## past the centre along the walk stays short of the near face (-half_depth) over CLUTTER_WALK s.
+## past the center along the walk stays short of the near face (-half_depth) over CLUTTER_WALK s.
 const CLUTTER_WALK: float = 3.0
 const CLUTTER_CASES: Array[Array] = [
 	["School water tank (gym roof)", Vector3(14.6, 0.0, 11.3), Vector3(17.9, 0.0, 11.3), Vector3(1, 0, 0), 0.62],
@@ -294,19 +294,19 @@ func _walk_clutter_cases(arena: Node3D, solid: bool) -> void:
 		if hit.is_empty():
 			continue
 		await _place((hit["position"] as Vector3) + Vector3(0, 0.05, 0))
-		var centre: Vector3 = arena.to_global(c[2] as Vector3)
+		var center: Vector3 = arena.to_global(c[2] as Vector3)
 		var dir: Vector3 = c[3] as Vector3
 		var yaw: float = atan2(-dir.x, -dir.z)
 		var best: float = -INF
 		for t: int in int(CLUTTER_WALK / DT):
 			_set_input(Vector2(0, -1), yaw)
 			await _step()
-			best = maxf(best, (_p.global_position - centre).dot(dir))
+			best = maxf(best, (_p.global_position - center).dot(dir))
 		var half: float = float(c[4])
 		if solid:
-			_check(best < -half, "%s: walking into it stops the player (furthest %.2f m past its centre, near face at -%.2f)" % [c[0], best, half])
+			_check(best < -half, "%s: walking into it stops the player (furthest %.2f m past its center, near face at -%.2f)" % [c[0], best, half])
 		else:
-			_check(best > -half + 0.3, "%s, its collision off (the negative): the player walks into it (furthest %.2f m past its centre, near face at -%.2f)" % [c[0], best, half])
+			_check(best > -half + 0.3, "%s, its collision off (the negative): the player walks into it (furthest %.2f m past its center, near face at -%.2f)" % [c[0], best, half])
 
 
 ## The garage's walkable rubble (bodies named FloorRubble*) is a new perch: from a standing eye

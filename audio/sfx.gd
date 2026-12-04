@@ -8,7 +8,7 @@ const RATE: int = 22050
 const GUN_DRIVE: float = 2.2
 
 ## The mix (docs/decisions/2026-12-04-audio-balance.md). Each sound is in a group; at startup it is
-## levelled so its loudest 50 ms (LOUD_WINDOW) plays at its group's loudness, in dB below full
+## leveled so its loudest 50 ms (LOUD_WINDOW) plays at its group's loudness, in dB below full
 ## scale, measured as the ear hears it (K-weighting, as loudness meters: highs count for more,
 ## rumble for less). So a sharp click and a long bell of the same group sound as loud as each other, and the
 ## groups set what stands out: guns and blasts, then hits and the match, abilities, gun handling,
@@ -17,8 +17,8 @@ const MIX: Dictionary = {
 	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0,
 	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0,
 }
-## How far each group's sounds carry from another player: x = metres heard at full loudness
-## (unit size), y = metres before silence. Others' steps die out well before their abilities,
+## How far each group's sounds carry from another player: x = meters heard at full loudness
+## (unit size), y = meters before silence. Others' steps die out well before their abilities,
 ## their abilities before their guns.
 const REACH: Dictionary = {
 	"gun": Vector2(8.0, 120.0), "hit": Vector2(6.0, 60.0), "match": Vector2(6.0, 80.0),
@@ -168,7 +168,7 @@ func _raw_loudness(w: AudioStreamWAV) -> float:
 	return linear_to_db(sqrt(maxf(best, 1e-12)))
 
 
-## RBJ cookbook high shelf (Q 0.707): [b0, b1, b2, a1, a2], normalised.
+## RBJ cookbook high shelf (Q 0.707): [b0, b1, b2, a1, a2], normalized.
 func _shelf(f0: float, gain_db: float) -> PackedFloat32Array:
 	var a: float = pow(10.0, gain_db / 40.0)
 	var w0: float = TAU * f0 / RATE

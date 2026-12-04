@@ -4,7 +4,7 @@
 
 **Goal:** Replace the 12 rim facade pieces with solid-based billboards carrying parody ads, and put one "Welcome to Poopville" sign on each map.
 
-**Architecture:** A Blender billboard/sign kit (posts, frame, board, solid base) wrapped in two prop scenes, each with a small typed script that exposes the text and colours and builds `Label3D` text on the board. Arenas swap each `Rim/Facade*` node for an instance at the same spot.
+**Architecture:** A Blender billboard/sign kit (posts, frame, board, solid base) wrapped in two prop scenes, each with a small typed script that exposes the text and colors and builds `Label3D` text on the board. Arenas swap each `Rim/Facade*` node for an instance at the same spot.
 
 **Tech Stack:** Godot 4.7.2, GDScript (strict typing), godot-ai MCP, Blender MCP.
 
@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- All 12 `Rim/Facade*` nodes replaced (small 2, medium 4, large 6); one per map is the welcome sign (nearest the most-used gate — the gate on the road through the arena centre or busiest junction; state which), the rest are billboards.
+- All 12 `Rim/Facade*` nodes replaced (small 2, medium 4, large 6); one per map is the welcome sign (nearest the most-used gate — the gate on the road through the arena center or busiest junction; state which), the rest are billboards.
 - Sign text: `"WELCOME TO POOPVILLE"` from one `@export var city_name: String = "Poopville"` (text built as `"WELCOME TO %s" % city_name.to_upper()`).
-- Billboards: short parody ads (≤ ~24 characters headline, optional ≤ ~32 character sub-line), flat TF2 colours, as `Label3D` on the board, readable from the street; slogans are `@export` per instance, every billboard in a map different. Keep the tone silly, not crude beyond the city name.
+- Billboards: short parody ads (≤ ~24 characters headline, optional ≤ ~32 character sub-line), flat TF2 colors, as `Label3D` on the board, readable from the street; slogans are `@export` per instance, every billboard in a map different. Keep the tone silly, not crude beyond the city name.
 - Shape: a solid base **≥2.0m tall** spanning the board's width (blocks 0.9m and 1.6m sightlines like the old facade), posts, and a board ~4m tall mounted above the base; board width an `@export` (default 10m; each instance sized to roughly the facade footprint it replaces, ±2m).
 - Collision: base, posts and board on `Motor.L_WALL` (2), mask 0 — wall-rideable and mantleable. No collision on text/decor.
 - Placement: same rim-band spot and yaw as the facade it replaces (board faces inward toward the city); nothing within 1.2m of the border ring (existing contract check), nothing on roads/sidewalks/gate lines.
@@ -33,7 +33,7 @@
 ### Task 1: Billboard and welcome-sign kit
 
 **Files:**
-- Create: `assets/models/street/{billboard,welcome_sign}.glb` (base + posts + frame + board; `-col`/`-convcol` collision, base centre origin, board facing −Z), `props/street/{billboard,welcome_sign}.tscn`, `props/street/billboard.gd` (`@tool class_name Billboard extends Node3D`: `@export var headline: String`, `@export var subline: String`, `@export var board_color: Color`, `@export var text_color: Color`, `@export var width: float = 10.0` scaling X of the model and collision; builds `Label3D`s on the board), `props/street/welcome_sign.gd` (`@tool class_name WelcomeSign extends Node3D`, `@export var city_name: String = "Poopville"`, same colour/width exports).
+- Create: `assets/models/street/{billboard,welcome_sign}.glb` (base + posts + frame + board; `-col`/`-convcol` collision, base center origin, board facing −Z), `props/street/{billboard,welcome_sign}.tscn`, `props/street/billboard.gd` (`@tool class_name Billboard extends Node3D`: `@export var headline: String`, `@export var subline: String`, `@export var board_color: Color`, `@export var text_color: Color`, `@export var width: float = 10.0` scaling X of the model and collision; builds `Label3D`s on the board), `props/street/welcome_sign.gd` (`@tool class_name WelcomeSign extends Node3D`, `@export var city_name: String = "Poopville"`, same color/width exports).
 - Modify: `tests/headless/street_props_check.gd` — the two props: solid on layer 2 mask 0, base ≥2.0m tall across the width, board above it, text present and facing −Z, width export scales collision, `WelcomeSign` text == "WELCOME TO POOPVILLE".
 
 Skills: `blender-director:blender-director`, `blender-modeler:blender-modeler`, `environment-artist:environment-artist`, `export-pipeline:export-pipeline`, `godot-prompter:assets-pipeline`, `godot-prompter:3d-essentials`

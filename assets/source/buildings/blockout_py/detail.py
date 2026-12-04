@@ -618,7 +618,7 @@ def vine(W, a, y0, height, seed, spread=0.9, leaves=3):
                 # point on the segment, its plane in front of the stem (front 4.6 cm).
                 f = r.uniform(0.15, 1.0)
                 # Depths 9 mm apart leaf to leaf on a segment (random in 4.5..6 cm, two leaves of
-                # one colour crossing at a near equal lean fought in Godot).
+                # one color crossing at a near equal lean fought in Godot).
                 _ld, lw, lh = r.uniform(0.045, 0.06), r.uniform(0.05, 0.08), r.uniform(0.04, 0.07)
                 ld = 0.045 + 0.009 * (k % 3) + 0.003 * (s % 2)
                 la = pa + (na - pa) * f + r.uniform(-0.6, 0.6) * lw
@@ -1140,7 +1140,7 @@ def finish_detail(name):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s.glb" % name, export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
-                                  export_image_format="NONE", export_vertex_color="ACTIVE")  # vcol_flat's colours
+                                  export_image_format="NONE", export_vertex_color="ACTIVE")  # vcol_flat's colors
                                   # ("MATERIAL" wrote them all white)
     cols = [x for x in bpy.data.objects if x.name.endswith("colonly")]
     print("%s: %d tris, %d materials, %d collision bodies, %d z-fight pushes" % (name, tris, len(o.data.materials), len(cols), pushed))

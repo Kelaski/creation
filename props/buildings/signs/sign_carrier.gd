@@ -1,12 +1,12 @@
 @tool
 class_name SignCarrier
 extends Node3D
-## A building's modelled sign carrier (ruling R15): a mailbox, yard sign, monument, pole sign...
+## A building's modeled sign carrier (ruling R15): a mailbox, yard sign, monument, pole sign...
 ## from assets/models/buildings/signs/<style>.glb. Building places one at its Sign marker and puts
 ## its name Label3D on the carrier's printable face.
-## The model's "Face" empty marks that face: its centre, the readable side towards its local -Z,
-## text up along its local +Y; its glTF extras carry face_size = [width, height] in metres (width
-## along local X). Meshes named "Paint..." take the building's sign colour (paint()).
+## The model's "Face" empty marks that face: its center, the readable side towards its local -Z,
+## text up along its local +Y; its glTF extras carry face_size = [width, height] in meters (width
+## along local X). Meshes named "Paint..." take the building's sign color (paint()).
 
 const FACE_NAME: String = "Face"
 const PAINT_PREFIX: String = "Paint"
@@ -53,7 +53,7 @@ func paint(c: Color) -> void:
 @export var tile_depth: float = 0.14
 @export var glyph_depth: float = 0.1
 @export var glyph_proud: float = 0.05
-## Gap between neighbouring tiles, and the tile's margin around its glyph.
+## Gap between neighboring tiles, and the tile's margin around its glyph.
 @export var tile_gap: float = 0.04
 @export var tile_margin: float = 0.04
 ## Glyph faces (ruling R19): cream, lit a little from within (the lamps on them) so the name reads
@@ -103,7 +103,7 @@ func build_letters(text: String, tile_color: Color, font: Font) -> void:
 		sum_adv += a
 	var n: int = text.length()
 	var fixed: float = float(n) * 2.0 * tile_margin + float(maxi(n - 1, 0)) * tile_gap
-	# Metres per font pixel: the tallest tiles the face height allows, narrowed to fit its width.
+	# Meters per font pixel: the tallest tiles the face height allows, narrowed to fit its width.
 	var px: float = minf((size.y - 2.0 * tile_margin) / font_h, (size.x - fixed) / maxf(sum_adv, 1.0))
 	var tile_h: float = font_h * px + 2.0 * tile_margin
 	var tile_mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -156,7 +156,7 @@ func build_letters(text: String, tile_color: Color, font: Font) -> void:
 		glyph_mat.emission_energy_multiplier = glyph_glow
 		glyph.material_override = glyph_mat
 		tile.add_child(glyph)
-		# TextMesh reads towards +Z: turn it to the face's -Z, centre it on the tile, its front
+		# TextMesh reads towards +Z: turn it to the face's -Z, center it on the tile, its front
 		# glyph_proud in front of the tile's front and its back buried in the tile.
 		var gb: AABB = tm.get_aabb()
 		glyph.rotation_degrees = Vector3(0.0, 180.0, 0.0)

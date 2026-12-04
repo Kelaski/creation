@@ -196,7 +196,7 @@ func _start_reload() -> void:
 	if ammo >= stats().mag:
 		return
 	# From empty, a round-by-round weapon with empty_reload_rounds set loads the lot in one go,
-	# quicker than round by round, and cannot be cancelled (there is nothing to fire till it ends).
+	# quicker than round by round, and cannot be canceled (there is nothing to fire till it ends).
 	reload_full = ammo <= 0 and stats().reload_per_round > 0.0 and stats().empty_reload_rounds > 0.0
 	reloading = reload_duration()
 	reload_count += 1

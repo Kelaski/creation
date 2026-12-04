@@ -14,7 +14,7 @@ extends WeaponStats
 @export var proximity_radius: float = 0.0
 ## Players within this distance (m) of the blast are hit and launched.
 @export var blast_radius: float = 0.0
-## Speed (m/s) a blast launches a player away from its centre.
+## Speed (m/s) a blast launches a player away from its center.
 @export var knockback_speed: float = 0.0
 ## Extra upward speed (m/s) from a blast.
 @export var knockback_lift: float = 0.0

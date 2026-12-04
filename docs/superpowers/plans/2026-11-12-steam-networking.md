@@ -13,7 +13,7 @@
 
 **Tech Stack:** Godot 4.7.2, typed GDScript, netfox v1.35.3 (patched), GodotSteam GDExtension (`addons/godotsteam`), godot-ai MCP.
 
-**Spec:** `docs/decisions/2026-11-12-steam-networking.md` (decisions), plus the approved design: section 1 scene tree and files, section 2 signals, RPCs and handshake, section 3 data flow (summarised in the tasks). It builds on `docs/decisions/2026-11-11-player-movement.md` and reopens one row of `docs/decisions/2026-11-12-tag-mode.md` (after MATCH_END → lobby).
+**Spec:** `docs/decisions/2026-11-12-steam-networking.md` (decisions), plus the approved design: section 1 scene tree and files, section 2 signals, RPCs and handshake, section 3 data flow (summarized in the tasks). It builds on `docs/decisions/2026-11-11-player-movement.md` and reopens one row of `docs/decisions/2026-11-12-tag-mode.md` (after MATCH_END → lobby).
 
 **Source:** `~\Documents\TagRush` (read-only):
 - `scripts/autoload/net.gd`: Steam init, lobby create/join/browse, privacy, invites, `join_requested`, `+connect_lobby`, `SteamMultiplayerPeer` host/client, persona names, `_rejected`, kick.

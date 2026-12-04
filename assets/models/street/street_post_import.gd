@@ -35,9 +35,9 @@ func _fix(n: Node) -> void:
 		_fix(c)
 
 
-## Flat painted colours merged in Blender into one material carrying them as vertex colours (the
+## Flat painted colors merged in Blender into one material carrying them as vertex colors (the
 ## redone cars, assets/source/street/street_py/cars.py): it becomes the buildings' shared
-## vertex-colour material, so a car draws its paint, chrome, glass and rubber in one call.
+## vertex-color material, so a car draws its paint, chrome, glass and rubber in one call.
 const FLAT_NAME: String = "vcol_flat"
 const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 

@@ -17,7 +17,7 @@ const STEP: float = 0.1
 const SAVE_PATH: String = "user://city_streets_check_saved.tscn"
 const EPS: float = 0.001
 const RAY_NUDGE: Vector2 = Vector2(0.0031, 0.0047)
-const POLE_LINE: float = 3.8  ## lamp / signal poles stand road_width / 2 + 0.8 from the centre line
+const POLE_LINE: float = 3.8  ## lamp / signal poles stand road_width / 2 + 0.8 from the center line
 const B_OFFSET: Vector3 = Vector3(300.0, 0.0, 0.0)
 const C_OFFSET: Vector3 = Vector3(-300.0, 0.0, 0.0)
 const D_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
@@ -142,7 +142,7 @@ func _check_border_streets(st: CityStreets, twin: CityStreets, label: String) ->
 			if rim:
 				ends += 1
 				var want_reach: float = sqrt(pow(R + l.outer_length, 2.0) - a.across * a.across)
-				# Just inside / 1 m past the border, on the centre line and down the middle of the
+				# Just inside / 1 m past the border, on the center line and down the middle of the
 				# outer sidewalk (x = across + 4.5): road / sidewalk inside, nothing playable past.
 				var w: float = l.half_w() + s * 0.5
 				var c_w: float = a.across + (w if absf(a.across + w) > absf(a.across - w) else -w)
@@ -452,7 +452,7 @@ func _check_topology(st: CityStreets, expected_tee_ends: int, expected_short_cap
 						print("  void beside road %s at %s" % [r, p])
 				off += 0.5
 			t += 0.5
-	_check(voids == 0, "no void within road_width of any road centre line (%d)" % voids)
+	_check(voids == 0, "no void within road_width of any road center line (%d)" % voids)
 	# Beyond a rim cap the road's band runs on to the circle as rim ground, not a lot: skip it.
 	var shadows: Array[Rect2] = []
 	for r: Rect2 in st.road_rects():
@@ -594,8 +594,8 @@ func _check_blocks_a(spec: CityStreetSpec) -> void:
 				clear = false
 				print("  block %s point %s is on a road or sidewalk" % [b, p])
 	_check(clear, "block rects stay off roads and sidewalks")
-	var centre: Rect2 = _streets.block_rect(Vector2i(1, 1))
-	_check(centre.position.is_equal_approx(Vector2(-16.0, -16.0)) and centre.size.is_equal_approx(Vector2(10.0, 10.0)), "block_rect(1,1) is the lot inside the sidewalks (%s)" % centre)
+	var center: Rect2 = _streets.block_rect(Vector2i(1, 1))
+	_check(center.position.is_equal_approx(Vector2(-16.0, -16.0)) and center.size.is_equal_approx(Vector2(10.0, 10.0)), "block_rect(1,1) is the lot inside the sidewalks (%s)" % center)
 	var corner: Rect2 = _streets.block_rect(Vector2i(0, 0))
 	_check(is_equal_approx(corner.position.x, -spec.street_radius) and is_equal_approx(corner.end.x, -28.0), "outer block_rect(0,0) reaches the street_radius square (%s)" % corner)
 
@@ -607,7 +607,7 @@ func _check_tees(st: CityStreets) -> void:
 	_check(tees.size() == 4 and st.intersections().size() == 6, "fixture B: 2 crossings + 4 T-junctions (%d Ts, %d total)" % [tees.size(), st.intersections().size()])
 	var ok: bool = true
 	for t: Vector2 in tees:
-		var side: float = -signf(t.x)  # the z road arrives from the centre side
+		var side: float = -signf(t.x)  # the z road arrives from the center side
 		var probes: Dictionary = {
 			"terminator pavement up to the through road": st.is_on_road(t + Vector2(side * 3.05, 0.0)),
 			"through road's T-side sidewalk opened": st.is_on_road(t + Vector2(side * 4.5, 0.0)),
@@ -741,7 +741,7 @@ func _check_layers() -> void:
 
 # --- physics: rays and a walking player (fixture A) --------------------------------------------
 
-## Ground height under p. The sample is nudged a few millimetres (RAY_NUDGE) because the grids
+## Ground height under p. The sample is nudged a few millimeters (RAY_NUDGE) because the grids
 ## below land exactly on mesh edges, where a Jolt ray can slip between two triangles that share
 ## the edge and report the Floor underneath; a capsule never does.
 func _height(p: Vector2) -> float:
@@ -751,8 +751,8 @@ func _height(p: Vector2) -> float:
 	return NAN if hit.is_empty() else (hit["position"] as Vector3).y
 
 
-## 0.1 m ray grids across every sidewalk edge (a section every metre) and over every corner
-## (a 1.6 m patch): the collider really is raised curb_height and no neighbouring pair of
+## 0.1 m ray grids across every sidewalk edge (a section every meter) and over every corner
+## (a 1.6 m patch): the collider really is raised curb_height and no neighboring pair of
 ## samples differs by more than a 20 degree step.
 func _check_bevels(spec: CityStreetSpec) -> void:
 	var worst: float = 0.0
@@ -820,7 +820,7 @@ func _check_walks(spec: CityStreetSpec) -> void:
 	await get_tree().physics_frame
 	var hw: float = spec.road_width * 0.5
 	var outer: float = hw + spec.sidewalk_width
-	# Centre north-south road (x = 0), between the z = 0 and z = 22 crossings.
+	# Center north-south road (x = 0), between the z = 0 and z = 22 crossings.
 	var z: float = 8.0
 	for cand: float in [8.0, 7.0, 9.0, 13.0, 14.0]:
 		var clear: bool = true
