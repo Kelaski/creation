@@ -277,6 +277,15 @@ func apply_loadout(weapon_id: String, active_id: String, passive_id: String) -> 
 	return changed
 
 
+## The loadout this player has now ({weapon, active, passive}, ability ids as Loadout lists them).
+func current_loadout() -> Dictionary:
+	return {
+		"weapon": weapon.weapon_id,
+		"active": slots.active.resource_path.get_file().get_basename() if slots.active != null else "",
+		"passive": slots.passive.resource_path.get_file().get_basename() if slots.passive != null else "",
+	}
+
+
 ## True if this game runs this player's ticks (the host, or the player's own game). Elsewhere it
 ## is only drawn from the host's view state, so Life never applies its respawn requests here.
 func simulated() -> bool:

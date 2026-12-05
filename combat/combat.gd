@@ -99,6 +99,7 @@ var _heal_dirty: Dictionary[int, bool] = {}
 var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
 # --- joiners
 var _pending_health: Dictionary[int, Array] = {}  ## id -> [hp, max_hp] from the host, before that player spawned
+var _pending_loadout: Dictionary[int, Dictionary] = {}  ## id -> loadout from the host, before that player spawned
 
 
 ## On NetworkTime's tick only while in the tree: out of it (a Match being freed) there is no
@@ -150,9 +151,18 @@ func register(p: Player) -> void:
 		var s: Array = _pending_health[id]
 		_pending_health.erase(id)
 		p.health.apply(s[0], s[1])
+	if _pending_loadout.has(id):  # the host told us this player's loadout before it spawned here
+		_apply_view_loadout(p, _pending_loadout[id])
+		_pending_loadout.erase(id)
 	if multiplayer.is_server() and id in multiplayer.get_peers():
 		for entry: Array in health_snapshot():  # a joiner: everyone's health as it is now
 			_ev_health_sync.rpc_id(id, entry[0], entry[1], entry[2])
+		# ...and everyone's loadout as it is now: the spawner replays each player's spawn data,
+		# which is the loadout they first spawned with, not one picked since (a Hider picked on the
+		# loadout screen was drawn as the old ability, so never hidden, on a mid-match joiner's game).
+		for other: int in _players:
+			if other != id:
+				_ev_loadout_sync.rpc_id(id, other, _players[other].current_loadout())
 
 
 ## Every registered player's [id, hp, max_hp] as the host has them (sent to a joiner).
@@ -646,11 +656,7 @@ func _loadout_change(p: Player, id: int) -> Dictionary:
 	var lo: Dictionary = loadout_of.call(id)
 	if lo.is_empty() or not Loadout.is_valid(str(lo.get("weapon", "")), str(lo.get("active", "")), str(lo.get("passive", ""))):
 		return {}
-	var now: Dictionary = {
-		"weapon": p.weapon.weapon_id,
-		"active": p.slots.active.resource_path.get_file().get_basename() if p.slots.active != null else "",
-		"passive": p.slots.passive.resource_path.get_file().get_basename() if p.slots.passive != null else "",
-	}
+	var now: Dictionary = p.current_loadout()
 	var want: Dictionary = {"weapon": str(lo["weapon"]), "active": str(lo["active"]), "passive": str(lo["passive"])}
 	return {} if want == now else want
 
@@ -748,6 +754,25 @@ func _ev_damaged(victim: int, attacker: int, hp: float, amount: float, head: boo
 		hit_confirmed.emit(victim, amount, head, hp <= 0.0)
 	if victim == me and amount > 0.0:
 		damaged_me.emit(amount, from_pos)
+
+
+## Host -> a joining peer: a player's current loadout ({weapon, active, passive}, as Loadout lists
+## them). Kept until that player spawns there if it hasn't yet. Render-side only on this game.
+@rpc("authority", "call_remote", "reliable")
+func _ev_loadout_sync(id: int, loadout: Dictionary) -> void:
+	if not Loadout.is_valid(str(loadout.get("weapon", "")), str(loadout.get("active", "")), str(loadout.get("passive", ""))):
+		return
+	var p: Player = _players.get(id)
+	if p != null:
+		_apply_view_loadout(p, loadout)
+	else:
+		_pending_loadout[id] = loadout
+
+
+## A joiner's game, which only draws `p` (the host never sends a joiner its own player's):
+## swaps in the host's loadout for it.
+func _apply_view_loadout(p: Player, loadout: Dictionary) -> void:
+	p.apply_loadout(str(loadout["weapon"]), str(loadout["active"]), str(loadout["passive"]))
 
 
 ## Host -> a joining peer: a player's current health. Kept until that player spawns there if

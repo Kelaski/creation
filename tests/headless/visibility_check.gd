@@ -69,7 +69,18 @@ func _hider_opacity() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(is_equal_approx(_p.visuals.opacity(), 1.0) and is_zero_approx(body.transparency), "visible again when it ends (%.2f)" % body.transparency)
+	_check(body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "...and casts its shadow again")
+	# Hidden is the rewound time left alone: a game drawing this player with a stale ability (a
+	# mid-match join) still hides them, at Hider's numbers.
 	_p.slots.active = null
+	_p.slots.invis_t = 5.0
+	_check(is_equal_approx(_p.visuals.opacity(), h.still_opacity), "hidden with a stale ability drawn: still hidden (%.2f)" % _p.visuals.opacity())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a hidden body casts no shadow")
+	_p.slots.invis_t = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 ## Team mode: a pulse from the user's team grows from where the user was; each enemy it reaches is
