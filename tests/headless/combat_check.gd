@@ -407,6 +407,7 @@ func _kill_respawn_heal_regen() -> void:
 	# respawn
 	var dead_at: int = -1
 	var alive_at: int = -1
+	var protected_at_respawn: bool = false
 	var hp_at: Dictionary = {}
 	for n: int in 600:
 		await _frame()
@@ -414,13 +415,14 @@ func _kill_respawn_heal_regen() -> void:
 			dead_at = _tick
 		if dead_at >= 0 and alive_at < 0 and v.life.alive:
 			alive_at = _tick
+			protected_at_respawn = v.life.is_protected()
 		hp_at[_tick] = _hp(_p)
 		if alive_at >= 0 and _tick - hurt_tick > 8 * 60 + 30:
 			break
 	_check(dead_at >= 0 and alive_at >= 0 and absi(alive_at - dead_at - 180) <= 2, "victim respawns after 3.0 s (%d ticks)" % (alive_at - dead_at))
 	_check(is_equal_approx(_hp(v), 100.0) and is_equal_approx(v.health.hp, 100.0), "victim back at full health (%.1f / %.1f)" % [_hp(v), v.health.hp])
 	_check(v.global_position.distance_to(FAR_SPAWN) < 0.5, "respawned at the spawn farthest from enemies (%s)" % v.global_position)
-	_check(v.life.is_protected(), "respawned with spawn protection")
+	_check(protected_at_respawn, "respawned with spawn protection")
 	# kill heal: 30 over 2.5 s, starting 0.3 s after the kill
 	var at_start: float = hp_at.get(kill_tick + 15, -1.0)
 	var mid: float = hp_at.get(kill_tick + 18 + 75, -1.0)
