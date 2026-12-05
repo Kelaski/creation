@@ -231,7 +231,7 @@ func markers() -> Array[Dictionary]:
 
 
 func _bound() -> bool:
-	return _player != null and is_instance_valid(_player)
+	return _player != null and is_instance_valid(_player) and _player.is_inside_tree()
 
 
 ## The tag's place while a round is on: on its runner, or where it lies.
