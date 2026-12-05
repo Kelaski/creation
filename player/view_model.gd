@@ -18,6 +18,12 @@ extends Node3D
 
 ## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
+## Meters every view-model surface's culling box is grown by. The gun is drawn at the Weapon FOV
+## and past the near plane (view_model.gdshader), but Godot culls it against the camera's own FOV
+## and near plane, so a narrow world FOV with a wide Weapon FOV (or a part nearer than the near
+## plane) left pieces culled that should show. Grown this far, every box holds the eye, so nothing
+## of the gun is ever culled; it is only a handful of small meshes.
+const CULL_MARGIN: float = 16.0
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
 ## Hider on your own view (set_hidden_opacity): the gun's opacity is this plus HIDDEN_GAIN times
@@ -432,6 +438,8 @@ func _place_left_item() -> void:
 func _set_layer(n: Node) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = VIEW_LAYER
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).extra_cull_margin = CULL_MARGIN
 	var mi := n as MeshInstance3D
 	if mi != null and mi.mesh != null:
 		for s: int in mi.mesh.get_surface_count():

@@ -40,6 +40,7 @@ func attach(model: Node3D, scale: float, material: Material) -> void:
 		mi.material_override = material
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.layers = ViewModel.VIEW_LAYER
+		mi.extra_cull_margin = ViewModel.CULL_MARGIN  # never culled at any FOV pairing
 		mi.scale = Vector3.ONE / maxf(scale, 0.01)
 		model.add_child(mi)
 		_nodes[h] = mi
