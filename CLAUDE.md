@@ -46,6 +46,7 @@
 - Work on a feature branch with conventional commit messages.
 - You may push and open PRs without asking. When the work is wrapping up and its checks pass, report that it's ready for testing and wait for the user's go-ahead before merging to main: they may want to add more.
 - Never publish a release (Windows and Linux builds with patch notes) without the user's explicit word.
+- Every player-facing change adds one short line to `docs/release-notes/unreleased.md` (under **New**, **Changed** or **Fixed**) in the same PR: written for players, US English, no internal names. Skip internal-only changes (tests, CI, tooling, docs). The in-game updater shows only the first 700 characters, so keep lines brief. `tools/release.sh publish` ships that file and starts it over.
 
 ## GodotPrompter
 - Before implementing any Godot system (movement, cameras, abilities, UI, physics, shaders, etc.), check for a matching `godot-prompter:*` skill and invoke it.
