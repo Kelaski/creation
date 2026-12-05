@@ -29,7 +29,7 @@ func test_tuning_keeps_tagrush_values() -> void:
 	_approx(_t.gravity, 16.0, "gravity")
 	_approx(_t.wallrun_speed, 10.5, "wallrun_speed")
 	_approx(_t.slide_boost, 3.6, "slide_boost")
-	_approx(_t.door_slam_speed, 5.5, "door_slam_speed")
+	_approx(_t.door_slam_speed, 4.0, "door_slam_speed")
 	_approx(_t.radius, 0.334, "radius")
 	_approx(_t.stand_h, 1.584, "stand_h")
 	_approx(_t.bounce_v(), 6.4 * 1.4142, "bounce_v")

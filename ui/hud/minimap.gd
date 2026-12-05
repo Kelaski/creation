@@ -194,6 +194,32 @@ func _shoot(vp: SubViewport, half: float) -> Texture2D:
 	return tex
 
 
+## The part of the outline `pts` (px, middle at `c`) the map picture covers: the outline clipped to
+## the picture's square, so the picture is never drawn past its own edge (that clamped its edge
+## pixels into stretched streaks of grass near the arena's rim); past it is the plain disc.
+func map_polygons(pts: PackedVector2Array, c: Vector2, mid: Vector3, fwd: Vector3, scale: float) -> Array[PackedVector2Array]:
+	var sq := PackedVector2Array()
+	for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		sq.append(c + to_map(mid, fwd, Vector3(k.x * _map_half, 0.0, k.y * _map_half), scale))
+	var out: Array[PackedVector2Array] = []
+	for part: PackedVector2Array in Geometry2D.intersect_polygons(pts, sq):
+		if part.size() >= 3:  # both are convex: one piece, no holes
+			out.append(part)
+	return out
+
+
+## The map picture's UVs for the minimap points `pts` (px, middle at `c`).
+func _map_uvs(pts: PackedVector2Array, c: Vector2, mid: Vector3, fwd: Vector3, scale: float) -> PackedVector2Array:
+	var f := Vector2(fwd.x, fwd.z).normalized() if Vector2(fwd.x, fwd.z).length() > 0.0001 else Vector2(0, -1)
+	var right := Vector2(-f.y, f.x)
+	var uvs := PackedVector2Array()
+	for pt: Vector2 in pts:
+		var sp: Vector2 = pt - c
+		var w: Vector2 = Vector2(mid.x, mid.z) + (right * sp.x - f * sp.y) / scale
+		uvs.append((w + Vector2(_map_half, _map_half)) / (_map_half * 2.0))
+	return uvs
+
+
 ## Where world point `p` is on the minimap, in px from its middle, for you at `me` facing `fwd`
 ## (up on the minimap), at `scale` px a meter.
 static func to_map(me: Vector3, fwd: Vector3, p: Vector3, scale: float) -> Vector2:
@@ -288,16 +314,10 @@ func _draw() -> void:
 		for i: int in RIM_SEGMENTS:
 			var a: float = TAU * float(i) / float(RIM_SEGMENTS)
 			pts.append(c + Vector2(cos(a), sin(a)) * rad)
-	var f := Vector2(fwd.x, fwd.z).normalized() if Vector2(fwd.x, fwd.z).length() > 0.0001 else Vector2(0, -1)
-	var right := Vector2(-f.y, f.x)
-	var uvs := PackedVector2Array()
-	for pt: Vector2 in pts:
-		var sp: Vector2 = pt - c
-		var w: Vector2 = Vector2(mid.x, mid.z) + (right * sp.x - f * sp.y) / scale
-		uvs.append((w + Vector2(_map_half, _map_half)) / (_map_half * 2.0))
 	draw_colored_polygon(pts, Color(0.06, 0.07, 0.09, 0.85 * alpha))
 	if _map != null:
-		draw_polygon(pts, PackedColorArray([Color(0.75, 0.75, 0.8, alpha)]), uvs, _map)
+		for part: PackedVector2Array in map_polygons(pts, c, mid, fwd, scale):
+			draw_polygon(part, PackedColorArray([Color(0.75, 0.75, 0.8, alpha)]), _map_uvs(part, c, mid, fwd, scale), _map)
 	elif preview:
 		for r: float in [10.0, 20.0, 30.0, 40.0, 50.0]:
 			if r * scale < rad:
