@@ -164,13 +164,28 @@ func bounce_pad_hit(velocity: Vector3, delta: float) -> bool:
 	return not space.intersect_shape(q2, 1).is_empty()
 
 
-## A slide rides up over anything up to slide_step_max high in its way (a planter box).
+## A slide rides up over anything up to slide_step_max high in its way (a planter box). Only a
+## wall-like face counts: a walkable slope (a stair flight's ramp) is left to move_and_slide, so the
+## slide stays on it and slows going up like on any slope, instead of popping up the flight in hops.
 func slide_step(hvel: Vector3, delta: float) -> void:
 	if hvel.length() < 1.0:
 		return
 	var dir: Vector3 = hvel.normalized()
-	if not _body.test_move(_body.global_transform, hvel * delta + dir * 0.15):
+	if not _wall_ahead(hvel * delta + dir * 0.15):
 		return
 	var h: float = mantle_height(dir, _t.slide_step_max)
 	if h > 0.05:
 		_body.global_position.y += h + 0.02
+
+
+## A face too steep to walk on, turned against `motion`, in the way of moving the body by it.
+func _wall_ahead(motion: Vector3) -> bool:
+	var hit: KinematicCollision3D = _body.move_and_collide(motion, true, _body.safe_margin, false, 4)
+	if hit == null:
+		return false
+	var walkable_y: float = cos(_body.floor_max_angle) - 0.01
+	for i: int in hit.get_collision_count():
+		var n: Vector3 = hit.get_normal(i)
+		if n.y < walkable_y and n.dot(motion) < 0.0:
+			return true
+	return false
