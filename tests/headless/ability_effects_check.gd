@@ -2,7 +2,7 @@ extends MoveTestBase
 ## Ability effects (docs/decisions/2026-12-05-ability-effects.md), drawn from the rewound ability
 ## state: another player's Warp leaves an afterimage, a streak and a ring (a jump without a Warp use,
 ## or a respawn, leaves nothing); Phantom glows over the body with wisps, red while stuck, and the
-## glow comes off after; Hider puffs smoke going on and off (not for your own player); your own
+## glow comes off after; Hider shows others nothing new (no puff); your own
 ## screen shows Warp's burst, Phantom's edge (red when stuck) and Hider's smoke; Interlink's tether
 ## runs between the two linked players' chests, bright within reach and dim past it, and goes when
 ## the link breaks; the new sounds exist and play. Exits 0 on a pass:
@@ -29,9 +29,8 @@ func _ready() -> void:
 	_as(2)
 	_warp_leaves_a_trail()
 	_phantom_glows()
-	_hider_puffs()
+	_hider_no_puff()
 	_as(1)
-	_own_hider_no_puff()
 	_screen_fx()
 	_passive_sounds()
 	await _link_tether()
@@ -113,37 +112,15 @@ func _phantom_glows() -> void:
 	_check(not _fx.wisps_node().emitting, "and the wisps stop")
 
 
-func _hider_puffs() -> void:
+func _hider_no_puff() -> void:
 	var s: AbilitySlots = _p.slots
 	s.active = HIDER
 	_spawned.clear()
 	s.invis_t = 5.0
 	_fx.update(DT)
-	_check(_spawned == ["puff"], "going hidden puffs smoke (%s)" % [_spawned])
-	_fx.update(DT)
 	s.invis_t = 0.0
 	_fx.update(DT)
-	_check(_spawned == ["puff", "puff"], "coming back puffs again (%s)" % [_spawned])
-	_spawned.clear()
-	s.invis_t = 5.0
-	_fx.update(DT)
-	_spawned.clear()
-	_p.life.alive = false
-	_fx.update(DT)
-	_p.life.alive = true
-	s.invis_t = 0.0
-	_fx.update(DT)
-	_check(_spawned.is_empty(), "dying hidden makes no puff (%s)" % [_spawned])
-
-
-func _own_hider_no_puff() -> void:
-	var s: AbilitySlots = _p.slots
-	_spawned.clear()
-	s.invis_t = 5.0
-	_fx.update(DT)
-	s.invis_t = 0.0
-	_fx.update(DT)
-	_check(_spawned.is_empty(), "your own Hider puffs nothing in your face (%s)" % [_spawned])
+	_check(_spawned.is_empty(), "Hider going on and off shows others nothing (%s)" % [_spawned])
 
 
 func _screen_fx() -> void:

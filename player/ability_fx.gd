@@ -9,11 +9,12 @@ extends Node3D
 ##   along it, lingering about a second; a ring bursting out where you land.
 ## - Phantom: a ghostly mint glow over the body (phantom.gdshader) and wisps trailing off it while
 ##   phasing; red and throbbing while stuck inside something.
-## - Hider: a puff of cartoon smoke where you vanish and where you come back.
-## The afterimage, streak, ring and puffs are world effects (top level); the glow and the wisps are
+## - Hider: nothing others can see (no puff: docs/decisions/2026-12-05-ability-effects.md); your own
+##   screen's smoky edge is AbilityScreenFx's. HIDER_COLOR is its color.
+## The afterimage, streak, sparkles and ring are world effects (top level); the glow and the wisps are
 ## on the body, so they hide with it (your own in first person, the dead). Made and bound by Player.
 
-## An effect went out (for the checks): "afterimage", "streak", "sparks", "ring" or "puff".
+## An effect went out (for the checks): "afterimage", "streak", "sparks", or "ring".
 signal spawned(kind: String, node: Node3D)
 
 const WARP_COLOR: Color = Color(0.78, 0.4, 1.0)
@@ -33,14 +34,12 @@ const STREAK_RADIUS: float = 0.22
 const RING_TIME: float = 0.35
 const RING_SIZE: float = 2.2  ## m across when it's done
 const PHANTOM_FADE: float = 0.15  ## s the glow takes to come and go
-const PUFF_TIME: float = 0.7  ## s a smoke puff lasts
 
 var _p: Player
 var _last_pos: Vector3
 var _was_alive: bool = false
 var _use_count: int = 0
 var _warp_left: float = 0.0  ## s left of WARP_WINDOW
-var _hidden: bool = false
 var _phantom_mat: ShaderMaterial
 var _phantom_strength: float = 0.0
 var _stuck: float = 0.0
@@ -83,10 +82,6 @@ func update(delta: float) -> void:
 		if alive and _was_alive and jump >= WARP_MIN_JUMP and jump <= reach:
 			_warp_left = 0.0
 			warp_fx(_last_pos, pos)
-	var hidden: bool = s.invis_t > 0.0 and alive
-	if hidden != _hidden and alive and _was_alive and not _local():
-		puff(pos)  # not a death or a respawn: Hider going on or off
-	_hidden = hidden
 	_last_pos = pos
 	_was_alive = alive
 	_update_phantom(delta, alive)
@@ -118,43 +113,6 @@ func warp_fx(from: Vector3, to: Vector3) -> void:
 	_streak(from + Vector3.UP * 0.9, to + Vector3.UP * 0.9)
 	_sparks(from + Vector3.UP * 0.9, to + Vector3.UP * 0.9)
 	_ring(to + Vector3.UP * 0.9, (to - from).normalized())
-
-
-## A puff of smoke at `at` (feet): Hider going on or off.
-func puff(at: Vector3) -> void:
-	var c := CPUParticles3D.new()
-	c.name = "HiderPuff"
-	c.top_level = true
-	c.emitting = false
-	c.one_shot = true
-	c.amount = 14
-	c.lifetime = PUFF_TIME
-	c.explosiveness = 0.95
-	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	c.emission_sphere_radius = 0.45
-	c.direction = Vector3.UP
-	c.spread = 180.0
-	c.initial_velocity_min = 0.6
-	c.initial_velocity_max = 1.6
-	c.gravity = Vector3(0.0, 0.6, 0.0)
-	c.damping_min = 1.5
-	c.damping_max = 2.5
-	c.scale_amount_min = 0.7
-	c.scale_amount_max = 1.3
-	var curve := Curve.new()
-	curve.add_point(Vector2(0.0, 0.5))
-	curve.add_point(Vector2(0.3, 1.0))
-	curve.add_point(Vector2(1.0, 0.0))
-	c.scale_amount_curve = curve
-	c.color_ramp = _fade_out()
-	c.mesh = _ball(0.22)
-	c.material_override = _soft(HIDER_COLOR, 0.75, "puff")
-	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(c)
-	c.global_position = at + Vector3.UP * 0.9
-	c.finished.connect(c.queue_free)
-	c.emitting = true
-	spawned.emit("puff", c)
 
 
 func _local() -> bool:
@@ -361,18 +319,6 @@ func _ball(r: float) -> SphereMesh:
 		m.rings = 4
 		_shared[key] = m
 	return _shared[key] as SphereMesh
-
-
-## A soft, flat-lit cartoon material (the smoke).
-func _soft(col: Color, alpha: float, key: String) -> StandardMaterial3D:
-	if not _shared.has(key):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.vertex_color_use_as_albedo = true  # the particles fade it out
-		m.albedo_color = Color(col, alpha)
-		_shared[key] = m
-	return _shared[key] as StandardMaterial3D
 
 
 ## A glowing material that takes the particles' color (the wisps).

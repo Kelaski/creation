@@ -44,7 +44,7 @@
 
 ## Git
 - Work on a feature branch with conventional commit messages.
-- You may push, open PRs and merge to main without asking, once the checks the change touches pass.
+- You may push and open PRs without asking. When the work is wrapping up and its checks pass, report that it's ready for testing and wait for the user's go-ahead before merging to main: they may want to add more.
 - Never publish a release (Windows and Linux builds with patch notes) without the user's explicit word.
 
 ## GodotPrompter
