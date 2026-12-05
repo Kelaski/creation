@@ -13,6 +13,9 @@ extends MoveTestBase
 ##   firing or aiming drops it straight back to the hip; gone within 0.3 s of stopping.
 ## - Aimed close: the rifle, shotgun and launcher come right up to the eye (rear sight at most 4 cm
 ##   away), the sniper stays at 6-9 cm; the bat cannot aim.
+## - Never culled: at every pairing of world FOV and Weapon FOV (and aimed, zoomed in), at the hip,
+##   aimed and at the chest, no part of the gun or hands is left out by the camera's frustum culling
+##   (the gun is drawn at the Weapon FOV, but Godot culls it against the camera's own).
 ##   tests/tools/run_headless.sh view_model_clear_check
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
@@ -47,6 +50,7 @@ func _ready() -> void:
 		_aimed_stock(id)
 		_steady(id)
 		_chest_low_fov(id)
+		_never_culled(id)
 		_nearest = INF
 		_sweep(id)
 		_check(_nearest > EYE_CLEAR, "%s: no triangle within %.1f cm of the eye in any pose (nearest %.1f cm, %s)" % [id, EYE_CLEAR * 100.0, _nearest * 100.0, _where])
@@ -181,6 +185,60 @@ func _steady(id: String) -> void:
 	_p.motor.sliding = false
 	get_tree().root.size = ASPECTS[0]
 	_check(worst < 0.0005, "%s: the gun stays put sprinting, sliding, at every FOV and screen shape (moved %.1f mm)" % [id, worst * 1000.0])
+
+
+## Every part of the shown gun (and hands) survives the camera's frustum culling at every pairing of
+## world FOV and Weapon FOV, on both screen shapes, at the hip, aimed (zoomed in) and at the chest.
+func _never_culled(id: String) -> void:
+	var culled: Array[String] = []
+	var poses: Array[String] = ["hip", "chest"]
+	if id != "bat" and id != "sniper":  # the bat cannot aim; the aimed sniper hides behind its scope
+		poses.append("aimed")
+	for size: Vector2i in ASPECTS:
+		get_tree().root.size = size
+		for world: float in [GameSettings.FOV_MIN, 100.0, GameSettings.FOV_MAX]:
+			for gun: float in [GameSettings.WEAPON_FOV_MIN, 100.0, GameSettings.WEAPON_FOV_MAX]:
+				GameSettings.fov = world
+				GameSettings.weapon_fov = gun
+				ViewModel.set_view_fov(gun)
+				for pose: String in poses:
+					_vm._chest_w = 1.0 if pose == "chest" else 0.0
+					_pose_state(1.0 if pose == "aimed" else 0.0, -1.0, true, 0.0, 10.0, 0.0)
+					_cam.fov = _vm.target_fov()
+					var part: String = _culled_part(id)
+					if part != "":
+						culled.append("%s at world %d / weapon %d, %dx%d: %s" % [pose, world, gun, size.x, size.y, part])
+	_vm._chest_w = 0.0
+	GameSettings.fov = 100.0
+	GameSettings.weapon_fov = 100.0
+	ViewModel.set_view_fov(100.0)
+	_cam.fov = 100.0
+	get_tree().root.size = ASPECTS[0]
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+	_check(culled.is_empty(), "%s: never culled at any world / Weapon FOV pairing (%d culled: %s)" % [id, culled.size(), ", ".join(culled.slice(0, 3))])
+
+
+## The first shown part of the gun the camera's frustum would cull now ("" none): its box (grown by
+## its extra cull margin) lies wholly outside one of the frustum's planes.
+func _culled_part(id: String) -> String:
+	var model := _vm.get_node_or_null(NodePath("Model_" + id)) as Node3D
+	if model == null or not model.visible:
+		return ""
+	var planes: Array[Plane] = _cam.get_frustum()
+	for n: Node in model.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if not gi.is_visible_in_tree():
+			continue
+		var box: AABB = gi.global_transform * gi.get_aabb().grow(gi.extra_cull_margin)
+		for pl: Plane in planes:
+			var out: bool = true
+			for i: int in 8:
+				if not pl.is_point_over(box.get_endpoint(i)):
+					out = false
+					break
+			if out:
+				return String(gi.name)
+	return ""
 
 
 ## Every pose this weapon can take, hip and aimed.

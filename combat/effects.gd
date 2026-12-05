@@ -175,6 +175,7 @@ func _flash(p: Player, weapon_id: String) -> void:
 		# hides it.
 		mi.material_override = _flash_material(true)
 		mi.layers = ViewModel.VIEW_LAYER
+		mi.extra_cull_margin = ViewModel.CULL_MARGIN  # drawn at the Weapon FOV like the gun
 	else:
 		mi.material_override = _flash_material(false)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
