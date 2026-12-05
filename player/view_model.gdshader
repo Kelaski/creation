@@ -14,6 +14,9 @@ uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 uniform float view_fov = 100.0;  // degrees, vertical (ViewModel sets it from GameSettings.weapon_fov)
+// How far the whole gun slides on screen, in tangent units (x and y over the distance ahead), so it
+// stays on screen at every Weapon FOV and screen shape (ViewModel._update_shift).
+uniform vec2 view_shift = vec2(0.0);
 // Depth the gun takes up: DEPTH_TOP for a point at the eye, falling DEPTH_PER_M per metre away
 // (so it still hides its own far side), all above any world surface past ~5 cm.
 const float DEPTH_TOP = 0.9995;
@@ -27,6 +30,8 @@ void vertex() {
 	proj[0][0] *= s;
 	proj[1][1] *= s;
 	vec4 clip = proj * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	// A perspective clip w is the distance ahead, and clip x is proj[0][0] times x (sign included).
+	clip.xy += vec2(proj[0][0], proj[1][1]) * view_shift * clip.w;
 	clip.z = clip.w * 0.5;  // inside 0..w: no near (or far) clipping of the gun
 	POSITION = clip;
 }

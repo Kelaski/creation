@@ -152,6 +152,7 @@ func _chest_low_fov(id: String) -> void:
 ## the bottom edge), in the gun's own projection.
 func _top_edge(id: String) -> float:
 	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
+	var shift: Vector2 = ViewModel.view_shift()  # the drawing's slide on screen
 	var top: float = -INF
 	for n: Node in _vm.get_node(NodePath("Model_%s" % id)).find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -160,8 +161,8 @@ func _top_edge(id: String) -> float:
 		var to_cam: Transform3D = _cam.global_transform.affine_inverse() * mi.global_transform
 		for v: Vector3 in _verts(mi.mesh):
 			var q: Vector3 = to_cam * v
-			var x: float = q.x / (-q.z * half_v * _aspect())
-			var y: float = q.y / (-q.z * half_v)
+			var x: float = (q.x / -q.z + shift.x) / (half_v * _aspect())
+			var y: float = (q.y / -q.z + shift.y) / half_v
 			if q.z < -_cam.near and absf(x) <= 1.0 and y >= -1.0:  # only what is on screen
 				top = maxf(top, minf(y, 1.0))
 	return top

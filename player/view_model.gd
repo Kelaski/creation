@@ -18,6 +18,9 @@ extends Node3D
 
 ## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
+## How far out (share of the half-screen) the gun's middle may show before the whole drawing slides
+## in (_update_shift): 1, the screen's edge.
+const FRAMING_LIMIT: float = 1.0
 ## Meters every view-model surface's culling box is grown by. The gun is drawn at the Weapon FOV
 ## and past the near plane (view_model.gdshader), but Godot culls it against the camera's own FOV
 ## and near plane, so a narrow world FOV with a wide Weapon FOV (or a part nearer than the near
@@ -137,6 +140,7 @@ var _reload_w: float = 0.0  ## 0..1: a reload eases the gun out of the aimed pos
 var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
 var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
 var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
+var _hip_anchor: Vector3 = Vector3.ZERO  ## the gun's middle as held at the hip (_update_shift)
 var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
 # Bob and sway (visual state only).
 var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
@@ -191,6 +195,29 @@ func chest_lift() -> float:
 	return WeaponModel.chest_low_fov_lift(_built, chest_low_fov_lift) * t
 
 
+## Keeps the gun on screen at every Weapon FOV and screen shape. The gun is drawn at the Weapon FOV
+## around the middle of the screen, so a low Weapon FOV pushed a gun held to the side out past the
+## edge (the raised bat all but gone at 60), and so did a screen narrower than 16:9. When the gun's
+## middle, as held at the hip, would show past the screen's edge (FRAMING_LIMIT), the whole drawing
+## (gun, hands, held prop, your muzzle flash) slides in on screen until it is at the edge
+## (view_shift): nothing moves nearer the eye and the gun keeps its size. Where it already shows
+## (every gun at the default Weapon FOV on 16:9) nothing changes. Aimed (`ads` 1) there is no
+## slide: the sights stay on the crosshair.
+func _update_shift(ads: float) -> void:
+	# The anchor is the gun's middle as held at the hip, not where it is now: the same slide in every
+	# pose (a carry pulls the gun near the eye, where its angle on screen would swing wildly).
+	var a: Vector3 = _camera.transform.affine_inverse() * _hip_anchor
+	var shift := Vector2.ZERO
+	if a.z < -0.001:
+		var half_v: float = tan(deg_to_rad(_view_fov) * 0.5)
+		var size: Vector2 = _camera.get_viewport().get_visible_rect().size
+		var half := Vector2(half_v * size.x / maxf(size.y, 1.0), half_v)  # the screen's half size, in tangents
+		var at := Vector2(a.x, a.y) / -a.z
+		var lim: Vector2 = half * FRAMING_LIMIT
+		shift = (at.clamp(-lim, lim) - at) * (1.0 - ads)
+	set_view_shift(shift)
+
+
 ## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
 func chest_weight() -> float:
 	return _chest_w * _chest_w * (3.0 - 2.0 * _chest_w)
@@ -235,6 +262,7 @@ func _process(delta: float) -> void:
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
+	_update_shift(ads)
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
 	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
 	_hands.update(holds, delta)
@@ -366,6 +394,21 @@ func _rebuild() -> void:
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)
+	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
+
+
+## The middle of `model`'s gun meshes, in its own frame (unscaled).
+static func _middle(model: Node3D) -> Vector3:
+	var box := AABB()
+	var first: bool = true
+	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or String(mi.name).begins_with("Hand"):  # the gun, not your hands
+			continue
+		var b: AABB = (model.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb() if mi.is_inside_tree() else mi.transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box.get_center()
 
 
 ## What the left hand holds instead of the gun (a LEFT_HOLDS key, or "" for the gun's own grip).
@@ -450,6 +493,7 @@ func _set_layer(n: Node) -> void:
 
 static var _materials: Dictionary = {}
 static var _view_fov: float = 100.0  ## the gun's vertical FOV every view material draws with
+static var _view_shift: Vector2 = Vector2.ZERO  ## how far the drawing slides on screen (_update_shift)
 
 
 ## Draws every view-model surface (and your muzzle flash) at `degrees` vertical FOV.
@@ -457,6 +501,20 @@ static func set_view_fov(degrees: float) -> void:
 	_view_fov = degrees
 	for m: ShaderMaterial in _materials.values():
 		m.set_shader_parameter(&"view_fov", degrees)
+
+
+## Slides every view-model surface on screen by `shift`, in tangent units of the gun's own view
+## (x and y over the distance ahead), so its place holds whatever the Weapon FOV (_update_shift).
+static func set_view_shift(shift: Vector2) -> void:
+	if shift.is_equal_approx(_view_shift):
+		return
+	_view_shift = shift
+	for m: ShaderMaterial in _materials.values():
+		m.set_shader_parameter(&"view_shift", shift)
+
+
+static func view_shift() -> Vector2:
+	return _view_shift
 
 
 ## Where a point of your gun shows on screen, as a world point the camera draws in the same place:
@@ -468,7 +526,8 @@ func apparent(world_point: Vector3) -> Vector3:
 	var cam: Transform3D = _camera.global_transform
 	var p: Vector3 = cam.affine_inverse() * world_point
 	var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(_view_fov) * 0.5)
-	return cam * Vector3(p.x * k, p.y * k, p.z)
+	var d: float = -p.z  # the slide (view_shift) is in tangent units: times the distance ahead
+	return cam * Vector3((p.x + _view_shift.x * d) * k, (p.y + _view_shift.y * d) * k, p.z)
 
 
 ## The view-model shader material with `from`'s color, roughness, metal and glow (one per source).
@@ -478,6 +537,7 @@ static func view_material(from: Material) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter(&"view_fov", _view_fov)
+	m.set_shader_parameter(&"view_shift", _view_shift)
 	var base := from as BaseMaterial3D
 	if base != null:
 		m.set_shader_parameter(&"albedo", base.albedo_color)
