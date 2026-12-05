@@ -1,7 +1,8 @@
 class_name TagView
 extends Node3D
 ## The tag as it looks in the world, on every game (a placeholder until it has a model): a
-## glowing gem, a tall beam of light over it while it lies on the ground, and a light.
+## glowing gem, a tall beam of light over it while it lies on the ground, and a light. It also
+## carries the runner's heartbeat (TagHeartbeat, sound only).
 ##
 ## What it shows comes from the TagMatch's state, read every frame:
 ## * countdown, before the first pickup, and dropped: the gem turns and bobs over the tag's
@@ -48,6 +49,7 @@ extends Node3D
 var gem: MeshInstance3D
 var beacon: MeshInstance3D
 var light: OmniLight3D
+var heartbeat: TagHeartbeat  ## the runner's heartbeat (sound only)
 
 var _time: float = 0.0
 
@@ -65,6 +67,10 @@ func _ready() -> void:
 	light.omni_range = light_range
 	light.shadow_enabled = false
 	gem.add_child(light)
+	heartbeat = TagHeartbeat.new()
+	heartbeat.name = "Heartbeat"
+	heartbeat.tag_match = tag_match
+	add_child(heartbeat)
 	refresh(0.0)
 
 
@@ -75,6 +81,7 @@ func _process(delta: float) -> void:
 ## Puts the gem, beacon and light where the match's state says, `delta` seconds on.
 func refresh(delta: float) -> void:
 	_time += delta
+	heartbeat.tag_match = tag_match
 	var shown: bool = false
 	var on_ground: bool = false
 	var opacity: float = 1.0
