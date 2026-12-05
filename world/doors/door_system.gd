@@ -29,7 +29,7 @@ const HINGE_CLEAR: float = 0.06  ## swing tests leave this off the leaf's hinge 
 const FLOOR_CLEAR: float = 0.03  ## ...and lift it this much off the sill (the floor it stands on)
 const PLAYER_MARGIN: float = 0.06  ## a player this close to a moving leaf's face is in its way
 
-@export var swing_time: float = 0.3
+@export var swing_time: float = 0.12  ## shut to fully open (was 0.3; keter 2026-12-05: a lot faster)
 @export var interact_reach: float = 2.0  ## from the eye, meters
 
 var doors: Array[Door] = []

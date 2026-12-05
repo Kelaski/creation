@@ -7,7 +7,8 @@ extends MoveTestBase
 ## (b) Interact (F) on a shut door opens it away from you, fully in about swing_time; a capsule then
 ##     walks through; Interact again shuts it.
 ## (c) A player standing in the swing stops the leaf (never shoved); stepping away lets it finish.
-## (d) Sprinting into a shut door slams it open; walking into one does not.
+## (d) Running into a shut door (walk speed or faster) flings it open before you touch it, and you
+##     run on through; creeping into one does not.
 ## (e) Rewinding door_frac / door_target (as netfox does) puts the leaves back.
 ## (f) Every door has a full swing (DoorSystem.FULL_SWING) to at least one side, measured with the
 ##     whole leaf, so none stops part open against stairs or furniture.
@@ -154,12 +155,24 @@ func _slam(d: Door) -> void:
 	var start: Vector3 = _front_of(d, 1, 3.0)
 	var mid: Vector3 = _front_of(d, 0, 0.0)
 	var yaw: float = _yaw_to(start, mid)
-	await _place(start, (mid - start).normalized() * 3.0, yaw)
-	await _tick_all(60, Vector2(0, -0.4), yaw)  # a walk (well under door_slam_speed)
-	_check(_doors.door_target[d.index] == 0, "(d) walking into a shut door leaves it shut")
-	await _place(start, (mid - start).normalized() * 8.0, yaw)
-	await _tick_all(40, Vector2(0, -1), yaw)
-	_check(_doors.door_target[d.index] == -1, "(d) sprinting into it slams it open away from you (%d)" % _doors.door_target[d.index])
+	await _place(start, (mid - start).normalized() * 2.0, yaw)
+	await _tick_all(60, Vector2(0, -0.4), yaw)  # a creep (well under door_slam_speed)
+	_check(_doors.door_target[d.index] == 0, "(d) creeping into a shut door leaves it shut")
+	# A plain run (walk speed, no sprint): it flings open before you reach it and you run on through.
+	await _place(start, (mid - start).normalized() * _p.motor.tuning.walk, yaw)
+	var opened_at: float = -1.0
+	var slowest: float = INF
+	for i: int in 60:
+		await _tick_all(1, Vector2(0, -1), yaw)
+		var gap: float = absf((d.global_transform.affine_inverse() * _p.global_position).z)
+		if opened_at < 0.0 and _doors.door_target[d.index] != 0:
+			opened_at = gap
+		if gap < 1.5:
+			slowest = minf(slowest, Vector2(_p.velocity.x, _p.velocity.z).length())
+	_check(_doors.door_target[d.index] == -1, "(d) running into it flings it open away from you (%d)" % _doors.door_target[d.index])
+	_check(opened_at > _p.motor.tuning.radius + 0.1, "(d) it flings open before you touch it (%.2f m out)" % opened_at)
+	_check(slowest > 4.0, "(d) you run on through without being stopped (slowest %.2f m/s)" % slowest)
+	_check(d.side_of(_p.global_position) < 0, "(d) ...and come out the other side (at %s)" % _p.global_position)
 	_doors._set_target(d.index, 0)
 	await _tick_all(30)
 

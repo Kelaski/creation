@@ -98,7 +98,11 @@ extends Resource
 @export var fatigue_gravity_max: float = 6.0  ## up to 600%
 
 @export_group("World")
-@export var door_slam_speed: float = 5.5
+## Moving this fast or faster into a shut door flings it open: any run (walk 5.0, sprint 7.4), but not
+## a crouch (2.8) or an aimed walk (3.1), so you can still creep up to a door. Was 5.5 (sprint only).
+@export var door_slam_speed: float = 4.0
+## ...and a door this many seconds ahead at your speed flings open before you reach it.
+@export var door_fling_ahead: float = 0.15
 @export var rocket_flame_time: float = 0.6
 
 
