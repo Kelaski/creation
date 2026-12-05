@@ -14,5 +14,5 @@ part of this pass"). User, 2026-12-04: all recommended answers.
 | Pipeline | As the guns: a Python generator (`assets/source/abilities/abilities_py/abilities.py`, reusing the weapons helpers) builds each model in Blender and exports `.glb` into `res://assets/models/abilities/`; never hand-edit the export. The bubble is a shader sphere made in Godot, not a model. Everything is drawn from state that is already rewound (`AbilitySlots` view state) or from the host's hit events, so nothing new enters rollback | Decided from the answers, CLAUDE.md's asset pipeline and rule "render-only stays out of rollback" | — |
 
 ## Open / deferred
-- Warp, Phantom, Hider and Interlink visuals: the effects pass.
+- ~~Warp, Phantom, Hider and Interlink visuals: the effects pass.~~ Done: `2026-12-05-ability-effects.md`.
 - Ability sounds: the sound pass.

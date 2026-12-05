@@ -54,15 +54,22 @@ func scan_copy() -> Node3D:
 		_scan_mat.albedo_color = Color(1, 0.22, 0.18, 0.6)
 		_scan_mat.grow = true
 		_scan_mat.grow_amount = 0.035
-	var root := Node3D.new()
+	var root: Node3D = copy_with(_scan_mat)
 	root.name = "ScanCopy"
+	return root
+
+
+## A copy of the body as it stands now, every visible mesh drawn with `mat` (UAV's scan outline,
+## Warp's afterimage). The caller adds it to the scene, at this node's global transform.
+func copy_with(mat: Material) -> Node3D:
+	var root := Node3D.new()
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var src := n as MeshInstance3D
 		if src == _bubble or src.mesh == null or not src.is_visible_in_tree():  # not a stowed ability prop
 			continue
 		var m := MeshInstance3D.new()
 		m.mesh = src.mesh
-		m.material_override = _scan_mat
+		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.transform = global_transform.affine_inverse() * src.global_transform
 		root.add_child(m)

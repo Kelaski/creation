@@ -77,6 +77,7 @@ func _request_link(p: Player, id: int, target: Player, tick: int) -> void:
 	_links[id] = mid
 	_links[mid] = id
 	_link_owner[id] = mid
+	_c._ev_link_view.rpc(id, mid)  # the tether everyone sees (render-only)
 
 
 ## TagRush request_link: neither already linked, a living teammate within pick_reach, in sight.
@@ -103,6 +104,7 @@ func unlink(id: int, notify: bool = true) -> void:
 	_links.erase(mate)
 	var user: int = id if _link_owner.has(id) else mate
 	_link_owner.erase(user)
+	_c._ev_link_view.rpc(user, 0)
 	if notify and _c.player_of(user) != null:
 		_seq += 1
 		_c._ev_link_broke.rpc(user, _c.now_tick.call(), "unlink@%d@%d" % [user, _seq], true)
