@@ -1,0 +1,61 @@
+# Runs the headless Godot checks on Linux (tools/setup_godot_linux.sh installs Godot 4.7.2).
+# Net checks use real ENet over localhost, so they run here too; Steam is not running, so only the
+# ENet paths are covered (steam_lobbies_check exercises the Steam-free logic).
+name: Headless checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-4.7.2
+          key: godot-4.7.2-linux
+      - name: Set up Godot
+        run: bash tools/setup_godot_linux.sh
+      - name: Headless checks
+        env:
+          GODOT: /home/runner/.local/bin/godot
+        run: bash tests/tools/run_all_headless.sh
+
+  net:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-4.7.2
+          key: godot-4.7.2-linux
+      - name: Set up Godot
+        run: bash tools/setup_godot_linux.sh
+      - name: Net checks
+        env:
+          GODOT: /home/runner/.local/bin/godot
+        run: |
+          fail=0
+          for mode in lan lag combat door tag dead-join server local "lobby small"; do
+            echo "::group::net check $mode"
+            bash tests/tools/run_net_check.sh $mode || { echo "::error::net check $mode failed"; fail=1; }
+            echo "::endgroup::"
+          done
+          exit $fail
+      - name: Keep the net logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: net-check-logs
+          path: .superpowers/net_check/
+          include-hidden-files: true

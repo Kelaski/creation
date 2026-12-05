@@ -33,6 +33,8 @@
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`). Never run net_check or lobby_net_check standalone, because that overwrites the user's `lobby_net_check.log`.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at both `offset=0` and `offset=0.5`.
 - Run only the checks a change touches. Leave no background scripts running.
+- Cloud sessions (no Godot on the machine): run `bash tools/setup_godot_linux.sh` once (installs Godot 4.7.2 to `~/.local/godot-4.7.2`, links `~/.local/bin/godot`, imports the project twice; the first import's netfox autoload errors are expected). Then every headless check and the ENet net checks run there; `tests/tools/run_all_headless.sh [filter...]` runs the whole headless set. Steam, the editor suite (MCP `test_run`) and anything needing a GPU or screenshots still need the user's PC.
+- GitHub Actions (`.github/workflows/headless-checks.yml`) runs the headless set and the main net checks on pushes to `main` and on PRs.
 
 ## Map Fairness Rules
 - No new long sightline onto a spawn or zone, and no new perch.
