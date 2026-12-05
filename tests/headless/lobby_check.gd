@@ -156,6 +156,7 @@ func _run() -> void:
 	_check(h.roster[1]["team"] == 0 and h.roster[jid]["team"] == 1, "teams: a joiner without controls can't shuffle")
 	var split_ok: bool = true
 	var seen: Dictionary = {}
+	seed(12)  # shuffle_teams uses the global RNG: a fixed seed, so the run can't land on one team 12 times (1 in 4096)
 	for n: int in 12:
 		h.shuffle_teams()
 		var sizes: Array[int] = h.team_sizes()
