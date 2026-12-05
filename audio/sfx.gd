@@ -33,7 +33,9 @@ const GROUP_OF: Dictionary = {
 	"bubble_up": "ability", "bubble_hit": "ability", "bubble_down": "ability", "hider_on": "ability",
 	"hider_off": "ability", "uav_launch": "ability", "uav_ping": "ability", "magnet": "ability",
 	"phantom_on": "ability", "phantom_off": "ability", "interlink": "ability", "unlink": "ability",
+	"blink": "ability", "phantom_stuck": "ability", "link_made": "ability",
 	"rocket_arm": "cue", "ability_ready": "cue", "denied": "cue",
+	"reloader": "cue", "cooldown_kill": "cue", "killstreak": "cue",
 	"step": "step", "land": "movement", "jump": "movement", "wall_jump": "movement",
 	"double_jump": "movement", "slide": "movement", "mantle": "movement", "bounce": "movement",
 	"ui_click": "ui", "ui_hover": "ui_soft",
@@ -100,6 +102,14 @@ func _ready() -> void:
 	streams["rocket_jump"] = _gunshot(rng, 0.5, 0.25, 70.0, 0.9, GUN_DRIVE)
 	streams["ability_ready"] = _bell(1500.0, 0.35, 0.25)
 	streams["denied"] = _tap(rng, 250.0, 0.08, 0.4)
+	# The effects pass (docs/decisions/2026-12-05-ability-effects.md).
+	streams["blink"] = _layer(_whoosh(rng, 0.2), _chirp(2200.0, 300.0, 0.18, 0.4))  # Warp: a zap (respawning keeps "warp")
+	streams["phantom_stuck"] = _buzz(70.0, 0.45, 0.5)  # stuck in a wall: a low warning buzz
+	streams["link_made"] = _layer(_bell(660.0, 0.6, 0.35), _bell(990.0, 0.6, 0.25), 0.08)  # the host made the link
+	# Passives that do something you can't otherwise tell (your own only).
+	streams["reloader"] = _layer(_clicks(rng), _bell(1760.0, 0.3, 0.2), 0.05)  # a kill refilled the gun
+	streams["cooldown_kill"] = _chirp(700.0, 1800.0, 0.18, 0.35)  # a kill cut your cooldown
+	streams["killstreak"] = _bell(990.0, 0.3, 0.3)  # a stack (pitched up per stack)
 	# Interface and match.
 	streams["ui_click"] = _tap(rng, 1800.0, 0.03, 0.3)
 	streams["ui_hover"] = _tap(rng, 2600.0, 0.02, 0.12)
@@ -356,6 +366,34 @@ func _bell(hz: float, length: float, vol: float) -> AudioStreamWAV:
 			v += sin(TAU * hz * float(p[0]) * t) * float(p[1]) * exp(-t * float(p[2]))
 		var attack: float = minf(1.0, t * 400.0)
 		s[i] = v * vol * 0.45 * attack
+	return _wav(s)
+
+
+## Two sounds at once, `b` starting `delay` s after `a`.
+func _layer(a: AudioStreamWAV, b: AudioStreamWAV, delay: float = 0.0) -> AudioStreamWAV:
+	var off: int = int(delay * RATE)
+	var na: int = a.data.size() / 2
+	var nb: int = b.data.size() / 2
+	var s := PackedFloat32Array()
+	s.resize(maxi(na, nb + off))
+	for i: int in na:
+		s[i] += a.data.decode_s16(i * 2) / 32767.0
+	for i: int in nb:
+		s[i + off] += b.data.decode_s16(i * 2) / 32767.0
+	return _wav(s)
+
+
+## A low, rough buzz throbbing a few times: a warning.
+func _buzz(hz: float, length: float, vol: float) -> AudioStreamWAV:
+	var n: int = int(length * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var saw: float = fmod(hz * t, 1.0) * 2.0 - 1.0
+		var throb: float = 0.6 + 0.4 * sin(TAU * 9.0 * t)
+		var env: float = minf(1.0, t * 80.0) * minf(1.0, (length - t) * 20.0)
+		s[i] = saw * throb * env * vol
 	return _wav(s)
 
 

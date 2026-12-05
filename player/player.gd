@@ -43,6 +43,7 @@ var frozen_until_tick: int = -1
 ## How this player is drawn when it is someone else's (see RemoteView).
 var remote_view: RemoteView = RemoteView.new(self)
 var sounds: PlayerSounds = PlayerSounds.new()  ## the sounds this player makes (made here, bound in _ready)
+var ability_fx: AbilityFx = AbilityFx.new()  ## Warp, Phantom and Hider effects (made here, bound in _ready)
 var _view_loadout: Dictionary = {}  ## a game that only draws this player: the respawn's loadout, until it is seen
 
 ## The components' packed rollback state (PackedState), as properties of this node. netfox decides
@@ -154,6 +155,9 @@ func _ready() -> void:
 	sounds.name = &"Sounds"
 	add_child(sounds)
 	sounds.bind(self)
+	ability_fx.name = &"AbilityFx"
+	add_child(ability_fx)
+	ability_fx.bind(self)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
 	var lobby: Node = get_node_or_null(^"/root/Lobby")
