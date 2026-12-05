@@ -316,17 +316,48 @@ func finish_tick(delta: float) -> void:
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
 
 
-## Running into a shut door at door_slam_speed or faster slams it open, away from you (TagRush).
-## DoorSystem.slam (the host decides, a joiner predicts its own); only this move's collisions and speed count.
+## Running at door_slam_speed or faster into a shut door flings it open, away from you (TagRush;
+## faster doors, keter 2026-12-05): the doors this move hit, and the first one your capsule would
+## reach within door_fling_ahead seconds at this speed, so it is swinging clear before you get there.
+## DoorSystem.slam (the host decides, a joiner predicts its own). Phasing (Phantom) leaves doors alone.
 func _slam_doors() -> void:
-	if hvel.length() < tuning.door_slam_speed:
+	if hvel.length() < tuning.door_slam_speed or (_body.collision_mask & L_DOOR) == 0:
+		return
+	var doors: DoorSystem = DoorSystem.find(get_tree())
+	if doors == null:
 		return
 	for i: int in _body.get_slide_collision_count():
 		var c: Object = _body.get_slide_collision(i).get_collider()
 		if c != null and c.has_meta(&"door"):
-			var doors: DoorSystem = DoorSystem.find(get_tree())
-			if doors != null:
-				doors.slam(c.get_meta(&"door") as Door, _body.global_position)
+			doors.slam(c.get_meta(&"door") as Door, _body.global_position)
+	var ahead: Door = _door_ahead()
+	if ahead != null:
+		doors.slam(ahead, _body.global_position)
+
+
+## The first door (any leaf on L_DOOR) the capsule would meet moving door_fling_ahead seconds along
+## hvel, or null. Doors only: a wall in between doesn't hide one (the reach is about a meter).
+func _door_ahead() -> Door:
+	var motion: Vector3 = Vector3(hvel.x, 0.0, hvel.z) * tuning.door_fling_ahead
+	if motion.is_zero_approx():
+		return null
+	var space: PhysicsDirectSpaceState3D = _body.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _shape.shape
+	q.transform = _shape.global_transform
+	q.motion = motion
+	q.collision_mask = L_DOOR
+	q.exclude = [_body.get_rid()]
+	var hit: PackedFloat32Array = space.cast_motion(q)
+	if hit.size() < 2 or hit[1] >= 1.0:
+		return null
+	q.transform.origin += motion * hit[1]
+	q.motion = Vector3.ZERO
+	for r: Dictionary in space.intersect_shape(q, 4):
+		var c: Object = r.get("collider") as Object
+		if c != null and c.has_meta(&"door"):
+			return c.get_meta(&"door") as Door
+	return null
 
 
 ## This tick's move ran into something facing back against the run (more than RUN_HIT_DOT):
