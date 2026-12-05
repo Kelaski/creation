@@ -12,8 +12,9 @@ kill no matter what". Where the ask could be read more than one way, the most li
 | Not overridden | Players a shot can't hit at all stay safe: spawn protection, Phantom phasing, teammates, the dead. These aren't buffs on health; the shot passes through them. |
 
 ## Side effects to watch in playtests
-- Bat momentum damage grows with speed above sprint (×1.1 per m/s, capped at 300). At 20 m/s it tops out
-  near 115 (about 300 at 30 m/s before); with Unstoppable, about 300 again. Bat tuning is unchanged.
+- Bat momentum damage grows with speed above the bat's sprint (8.1 m/s; ×1.1 per m/s, capped at 300). At
+  20 m/s it now tops out near 108 (about 281 at the old 30 m/s cap); with Unstoppable (30 m/s), about 281.
+  Bat tuning is unchanged.
 - Long wall-jump chains now level off at 20 m/s total, so later kicks lose some of their push out.
 
 ## Open / deferred
