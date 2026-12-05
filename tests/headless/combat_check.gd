@@ -59,6 +59,7 @@ func _ready() -> void:
 	await _sharpshooter_headshot()
 	await _bubble_soaks_then_breaks()
 	await _bubble_times_out()
+	await _sniper_head_kills_through_buffs()
 	await _kill_reaches_the_killers_state()
 	await _interlink_shares_and_dies_together()
 	await _interlink_not_in_ffa()
@@ -594,6 +595,28 @@ func _bubble_soaks_then_breaks() -> void:
 	var uses: int = v.slots.active_use_count
 	await _use_bubble(v)
 	_check(v.slots.active_use_count == uses and is_equal_approx(v.slots.bubble_t, 0.0), "can't use it again during the cooldown")
+	_give(v, "", "")
+	await _park(v)
+
+
+## A sniper headshot kills whatever the victim has: here a bat (150) with Juggernaut (+25) behind a
+## fresh Bubble, which a 150 headshot would not get through otherwise.
+func _sniper_head_kills_through_buffs() -> void:
+	var v: Player = await _new_victim(20.0)
+	v.weapon.weapon_id = "bat"
+	_give(v, BUBBLE, JUGGERNAUT)
+	await _use_bubble(v)
+	_check(v.slots.bubble_t > 0.0 and _hp(v) > 150.0, "victim: Bubble up, %.0f health" % _hp(v))
+	_deaths.clear()
+	_confirms.clear()
+	_equip("sniper")
+	_aim(20.0, 1.6)
+	await _fire()
+	await _frame()
+	_check(not v.life.alive and _hp(v) <= 0.0, "sniper headshot kills through Bubble and Juggernaut (hp %.1f)" % _hp(v))
+	_check(_deaths.size() == 1 and _deaths[0].get("head", false), "...as a headshot death (%s)" % [_deaths])
+	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 175.0), "...dealing the health it had left (%s)" % [_confirms])
+	v.weapon.weapon_id = "ar"
 	_give(v, "", "")
 	await _park(v)
 

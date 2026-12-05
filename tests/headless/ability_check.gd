@@ -298,6 +298,9 @@ func _kick_outs(count: int) -> Array[float]:
 	for i: int in 400:
 		_set_input(Vector2(1, -1), 0.0, _p.motor.wallrunning, true)
 		_p.velocity.y = maxf(_p.velocity.y, -4.0)
+		# Keep the speed along the wall down so the 20 m/s speed cap never trims a kick's push out.
+		_p.velocity.z = clampf(_p.velocity.z, -8.0, 8.0)
+		_p.motor.hvel.z = clampf(_p.motor.hvel.z, -8.0, 8.0)
 		await _step()
 		if _p.motor.wall_jumps > last:
 			last = _p.motor.wall_jumps
@@ -321,12 +324,12 @@ func _unstoppable_raises_cap() -> void:
 	await _place(Vector3(-60, 40, 70), Vector3(0, 0, -50))
 	_set_input(Vector2.ZERO, 0.0)
 	await _step()
-	_check(absf(_hspeed() - 30.0) < 0.01, "speed cap 30 without it (%.2f)" % _hspeed())
+	_check(absf(_hspeed() - 20.0) < 0.01, "speed cap 20 without it (%.2f)" % _hspeed())
 	_equip("", UNSTOPPABLE)
 	await _place(Vector3(-60, 40, 70), Vector3(0, 0, -50))
 	_set_input(Vector2.ZERO, 0.0)
 	await _step()
-	_check(absf(_hspeed() - 40.0) < 0.01, "speed cap 40 with Unstoppable (%.2f)" % _hspeed())
+	_check(absf(_hspeed() - 30.0) < 0.01, "speed cap 30 with Unstoppable (%.2f)" % _hspeed())
 
 
 func _moonwalker_gravity() -> void:

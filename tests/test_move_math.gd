@@ -24,7 +24,7 @@ func test_tuning_keeps_tagrush_values() -> void:
 	_approx(_t.sprint, 7.4, "sprint")
 	_approx(_t.air_accel, 19.2, "air_accel")
 	_approx(_t.air_strafe_accel, 40.0, "air_strafe_accel")
-	_approx(_t.speed_cap, 30.0, "speed_cap")
+	_approx(_t.speed_cap, 20.0, "speed_cap")
 	_approx(_t.jump_v, 6.4, "jump_v")
 	_approx(_t.gravity, 16.0, "gravity")
 	_approx(_t.wallrun_speed, 10.5, "wallrun_speed")
