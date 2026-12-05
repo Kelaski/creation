@@ -518,8 +518,24 @@ func _joiner_health_sync() -> void:
 	_combat._ev_health_sync(late_id, 12.0, 100.0)
 	var late: Player = await _new_victim(40.0)
 	_check(_id(late) == late_id and is_equal_approx(late.health.hp, 12.0), "health sync before spawning applies on register (%.1f)" % late.health.hp)
+	# ...and their loadout: the spawner replays the one they first spawned with, so a joiner drew a
+	# Hider picked since as the old ability (never hidden there).
+	var lo: Dictionary = {"weapon": "sniper", "active": "hider", "passive": ""}
+	var v_was: Dictionary = v.current_loadout()
+	_combat._ev_loadout_sync(_id(v), lo)
+	_check(v.weapon.weapon_id == "sniper" and v.slots.active is HiderAbility, "loadout sync swaps in the host's loadout (%s, %s)" % [v.weapon.weapon_id, v.slots.active])
+	_check(v.current_loadout() == lo, "current_loadout reads it back (%s)" % [v.current_loadout()])
+	var late_lo_id: int = _next_id
+	_combat._ev_loadout_sync(late_lo_id, lo)
+	var late2: Player = await _new_victim(50.0)
+	_check(_id(late2) == late_lo_id and late2.slots.active is HiderAbility, "loadout sync before spawning applies on register (%s)" % late2.slots.active)
+	_combat._ev_loadout_sync(_id(v), {"weapon": "nope", "active": "hider", "passive": ""})
+	_check(v.weapon.weapon_id == "sniper", "an invalid loadout sync is ignored (%s)" % v.weapon.weapon_id)
+	v.apply_loadout(str(v_was["weapon"]), str(v_was["active"]), str(v_was["passive"]))
+	late2.apply_loadout(str(v_was["weapon"]), str(v_was["active"]), str(v_was["passive"]))
 	await _park(v)
 	await _park(late)
+	await _park(late2)
 
 
 

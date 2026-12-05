@@ -4,6 +4,7 @@ extends Node3D
 ## (first person) and while dead, squashed while crouching, a quick squash on landing.
 
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
+const DEFAULT_HIDER: HiderAbility = preload("res://abilities/active/hider.tres")
 ## The Bubble's color (bubble.gdshader's tint; your own screen's vignette matches it).
 const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
 ## How fast the bubble's hit flash fades (per second).
@@ -34,11 +35,15 @@ func bind(slots: AbilitySlots, motor: Motor, life: Life = null) -> void:
 
 
 ## How opaque the body is drawn: 1, or Hider's opacity while hidden (the same on every game, as
-## the time left, speed and stance are rewound state).
+## the time left, speed and stance are rewound state). Hidden is the time left alone: a game that
+## draws someone else with a stale ability (a mid-match join) still hides them, at Hider's numbers.
 func opacity() -> float:
-	if _slots == null or _slots.invis_t <= 0.0 or not (_slots.active is HiderAbility):
+	if _slots == null or _slots.invis_t <= 0.0 or _motor == null:
 		return 1.0
-	return (_slots.active as HiderAbility).opacity(_motor)
+	var h: HiderAbility = _slots.active as HiderAbility
+	if h == null:
+		h = DEFAULT_HIDER
+	return h.opacity(_motor)
 
 
 ## UAV (placeholder): a copy of the body as it stands now, drawn only as an outline that shows
@@ -156,3 +161,9 @@ func _process(delta: float) -> void:
 		for n: Node in find_children("*", "GeometryInstance3D", true, false):
 			if n != _bubble:
 				(n as GeometryInstance3D).transparency = 1.0 - o
+		# A see-through body still casts a full shadow (GeometryInstance3D.transparency leaves
+		# shadows on), which gave a hidden player away: none while hidden.
+		var body := get_node_or_null(^"Body") as GeometryInstance3D
+		if body != null:
+			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if o < 1.0 \
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
