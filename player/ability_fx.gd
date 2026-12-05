@@ -4,15 +4,16 @@ extends Node3D
 ## as others see them, drawn every frame from the player's rewound ability state (AbilitySlots view
 ## state), so every game shows the same thing and nothing here is state. Your own screen's side of
 ## them is AbilityScreenFx (the HUD); Interlink's tether is LinkBeams (it needs both players).
-## - Warp: where you blinked from, a violet afterimage of you that fades; a streak from there to
-##   where you landed; a ring bursting out where you land.
+## - Warp: a trail others can follow: where you blinked from, a violet afterimage of you, with
+##   fainter echoes along the way; a streak from there to where you landed and sparkles hanging
+##   along it, lingering about a second; a ring bursting out where you land.
 ## - Phantom: a ghostly mint glow over the body (phantom.gdshader) and wisps trailing off it while
 ##   phasing; red and throbbing while stuck inside something.
 ## - Hider: a puff of cartoon smoke where you vanish and where you come back.
 ## The afterimage, streak, ring and puffs are world effects (top level); the glow and the wisps are
 ## on the body, so they hide with it (your own in first person, the dead). Made and bound by Player.
 
-## An effect went out (for the checks): "afterimage", "streak", "ring" or "puff".
+## An effect went out (for the checks): "afterimage", "streak", "sparks", "ring" or "puff".
 signal spawned(kind: String, node: Node3D)
 
 const WARP_COLOR: Color = Color(0.78, 0.4, 1.0)
@@ -23,8 +24,11 @@ const PHANTOM_SHADER: Shader = preload("res://player/phantom.gdshader")
 
 const WARP_WINDOW: float = 0.5  ## s after a Warp use in which a jump of the drawn body is the blink
 const WARP_MIN_JUMP: float = 1.5  ## m in one frame that counts as the blink (running is far less)
-const AFTERIMAGE_TIME: float = 0.45  ## s the afterimage takes to fade
-const STREAK_TIME: float = 0.3
+const AFTERIMAGE_TIME: float = 1.0  ## s the afterimage takes to fade
+const ECHOES: int = 2  ## fainter afterimages spaced along the path between start and end
+const STREAK_TIME: float = 1.2  ## s the streak lingers, so others can follow where they went
+const SPARKS_PER_M: float = 4.0  ## sparkles left hanging along the path
+const SPARK_TIME: float = 1.4
 const STREAK_RADIUS: float = 0.22
 const RING_TIME: float = 0.35
 const RING_SIZE: float = 2.2  ## m across when it's done
@@ -107,8 +111,12 @@ func wisps_node() -> CPUParticles3D:
 func warp_fx(from: Vector3, to: Vector3) -> void:
 	if _local():
 		return
-	_afterimage(from - to)
+	_afterimage(from - to, 0.55, AFTERIMAGE_TIME)
+	for k: int in ECHOES:  # fainter and shorter-lived toward where they landed
+		var f: float = float(k + 1) / float(ECHOES + 1)
+		_afterimage((from - to) * (1.0 - f), 0.55 * (1.0 - f * 0.6), AFTERIMAGE_TIME * (1.0 - f * 0.5))
 	_streak(from + Vector3.UP * 0.9, to + Vector3.UP * 0.9)
+	_sparks(from + Vector3.UP * 0.9, to + Vector3.UP * 0.9)
 	_ring(to + Vector3.UP * 0.9, (to - from).normalized())
 
 
@@ -207,12 +215,13 @@ func _make_wisps() -> CPUParticles3D:
 	return c
 
 
-## Where you blinked from: a copy of your body, `offset` back from where it is now, fading.
-func _afterimage(offset: Vector3) -> void:
+## A copy of your body `offset` from where it is now (where you blinked from, or an echo along the
+## way), starting `alpha` opaque and fading over `time`.
+func _afterimage(offset: Vector3, alpha: float, time: float) -> void:
 	var mat := StandardMaterial3D.new()  # its own: it fades
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(WARP_COLOR, 0.55)
+	mat.albedo_color = Color(WARP_COLOR, alpha)
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	var copy: Node3D = _p.visuals.copy_with(mat)
 	copy.name = "WarpAfterimage"
@@ -220,8 +229,8 @@ func _afterimage(offset: Vector3) -> void:
 	add_child(copy)
 	copy.global_transform = _p.visuals.global_transform.translated(offset)
 	var t: Tween = copy.create_tween().set_parallel()
-	t.tween_property(mat, "albedo_color:a", 0.0, AFTERIMAGE_TIME)
-	t.tween_property(copy, "scale", Vector3(0.6, 1.25, 0.6), AFTERIMAGE_TIME).set_ease(Tween.EASE_IN)
+	t.tween_property(mat, "albedo_color:a", 0.0, time).set_ease(Tween.EASE_IN)
+	t.tween_property(copy, "scale", Vector3(0.6, 1.25, 0.6), time).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(copy.queue_free)
 	spawned.emit("afterimage", copy)
 
@@ -258,10 +267,48 @@ func _streak(from: Vector3, to: Vector3) -> void:
 	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
 	root.global_transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1.0, 1.0, dist)), from)
 	var t: Tween = root.create_tween().set_parallel()
-	t.tween_property(mat, "albedo_color:a", 0.0, STREAK_TIME)
-	t.tween_property(mi, "scale", Vector3(0.2, 1.0, 0.2), STREAK_TIME)
+	t.tween_property(mat, "albedo_color:a", 0.0, STREAK_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(mi, "scale", Vector3(0.3, 1.0, 0.3), STREAK_TIME).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(root.queue_free)
 	spawned.emit("streak", root)
+
+
+## Sparkles hanging along the path from `from` to `to`, drifting and fading.
+func _sparks(from: Vector3, to: Vector3) -> void:
+	var d: Vector3 = to - from
+	var dist: float = d.length()
+	if dist < 0.01:
+		return
+	var c := CPUParticles3D.new()
+	c.name = "WarpSparks"
+	c.top_level = true
+	c.emitting = false
+	c.one_shot = true
+	c.amount = maxi(4, roundi(dist * SPARKS_PER_M))
+	c.lifetime = SPARK_TIME
+	c.explosiveness = 1.0
+	c.local_coords = false
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	c.emission_box_extents = Vector3(0.25, 0.5, dist * 0.5)  # along the node's z: the path
+	c.direction = Vector3.UP
+	c.spread = 180.0
+	c.initial_velocity_min = 0.1
+	c.initial_velocity_max = 0.5
+	c.gravity = Vector3(0.0, -0.4, 0.0)
+	c.scale_amount_min = 0.7
+	c.scale_amount_max = 1.4
+	c.color = WARP_COLOR
+	c.color_ramp = _fade_out()
+	c.mesh = _ball(0.05)
+	c.material_override = _glow_vertex_color("spark")
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(c)
+	var dir: Vector3 = d / dist
+	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
+	c.global_transform = Transform3D(Basis.looking_at(dir, up), from + d * 0.5)
+	c.finished.connect(c.queue_free)
+	c.emitting = true
+	spawned.emit("sparks", c)
 
 
 ## A ring bursting out where you landed, facing the way you blinked.
