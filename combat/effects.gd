@@ -33,6 +33,8 @@ const G_BLAST: StringName = &"fx_blast"
 ## Tracer color and the color of the muzzle flash.
 @export var tracer_color: Color = Color(1.0, 0.9, 0.4)
 
+## Interlink's tethers (made in attach).
+var link_beams: LinkBeams
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
 ## Meshes and materials made once and shared by every effect of a kind (a new mesh and material per
 ## shot was a fresh resource for the renderer each time, and the local flash's view material cache
@@ -48,6 +50,11 @@ func _ready() -> void:
 ## Starts listening to Combat and to every player it knows now or registers later.
 func attach(c: Combat) -> void:
 	combat = c
+	if link_beams == null:
+		link_beams = LinkBeams.new()
+		link_beams.name = &"LinkBeams"
+		add_child(link_beams)
+	link_beams.attach(c)
 	if not combat.registered.is_connected(_bind_player):
 		combat.registered.connect(_bind_player)
 		combat.shot_fx.connect(_on_shot_fx)

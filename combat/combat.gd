@@ -33,6 +33,8 @@ signal shot_fx(shooter: int, ends: PackedVector3Array, weapon: String)
 signal grenade_burst(gid: int, pos: Vector3)
 ## A UAV pulse from someone on this game's team (on the games it's sent to): UavScan shows it.
 signal uav_pulse(origin: Vector3, last: bool, team: int)
+## Interlink: the host told this game `user` linked with `mate` (0: the link ended). Render-only.
+signal link_view_changed(user: int, mate: int)
 ## Host: a UAV pulse went out from `user` to these players.
 signal uav_sent(user: int, origin: Vector3, last: bool, recipients: Array[int])
 
@@ -77,6 +79,10 @@ var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, UAV pulses, Gr
 ## UAV pulses this game was sent, and the enemies they show.
 var scan: UavScan
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
+## Interlink links as the host last told this game: who used it -> their partner. For drawing the
+## tether only (LinkBeams): render-only, never rewound; a link shows only while its user's own
+## (rewound) state still has it on.
+var link_view: Dictionary[int, int] = {}
 # --- host only
 var _time: float = 0.0  ## host seconds (TagRush _now)
 var _hp: Dictionary[int, float] = {}
@@ -165,6 +171,7 @@ func unregister(p: Player) -> void:
 			d.erase(id)
 		_hazards.forget(id)
 		_team.forget(id)
+		link_view.erase(id)
 
 
 func id_of(p: Player) -> int:
@@ -850,6 +857,16 @@ func _ev_link_broke(id: int, tick: int, key: String, cooldown: bool) -> void:
 	var p: Player = _players.get(id)
 	if p != null:
 		p.slots.request_link_break(key, tick, cooldown)
+
+
+## Interlink: `user` linked with `mate` (0: the link ended). For the tether everyone sees.
+@rpc("authority", "call_local", "reliable")
+func _ev_link_view(user: int, mate: int) -> void:
+	if mate == 0:
+		link_view.erase(user)
+	else:
+		link_view[user] = mate
+	link_view_changed.emit(user, mate)
 
 
 ## A grapple yank reaches the hooked player's (rewound) Motor as a push request for its tick.
