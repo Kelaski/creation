@@ -196,6 +196,10 @@ func _run_owner() -> void:
 	_check(Lobby.settings["kill_target"] == KILL_TARGET, "the friend's forged request changed nothing (%s)" % Lobby.settings["kill_target"])
 	_check(Lobby.phase == Lobby.Phase.LOBBY, "the friend's forged Start started nothing")
 	(_room().get_node(^"%Start") as Button).pressed.emit()
+	# Nobody readied up, so Start asks first (ready-up, 97db133); go ahead anyway.
+	var confirm := _room().get_node(^"%StartConfirm") as ConfirmationDialog
+	_check(confirm.visible and Lobby.phase == Lobby.Phase.LOBBY, "Start with nobody ready asks first")
+	confirm.get_ok_button().pressed.emit()
 	var me: int = multiplayer.get_unique_id()
 	ok = await _until(func() -> bool: return _player(me) != null, 30.0)
 	# The Loading cover stays until our player is in and drawn (its first frames can stall: they
