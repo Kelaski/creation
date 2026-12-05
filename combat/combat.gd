@@ -721,7 +721,8 @@ func _tick_kill_heals(delta: float) -> void:
 			_kill_heals[id] = left
 
 
-## Where the rules put this player, or else the spawn point farthest from every living enemy.
+## Where the rules put this player, or else the map spawn no living enemy sees, farthest from
+## them (FfaSpawns.pick; the farthest seen one if every spawn is seen).
 func find_spawn(id: int) -> Vector3:
 	var chosen: Variant = rules.spawn_point(id)
 	if chosen is Vector3:
@@ -730,18 +731,15 @@ func find_spawn(id: int) -> Vector3:
 	if spawn_points.is_empty():
 		return p.global_position if p != null else Vector3.ZERO
 	var team: int = rules.team_of(id)
-	var best: Vector3 = spawn_points[0]
-	var best_d: float = -1.0
-	for s: Vector3 in spawn_points:
-		var nearest: float = INF
-		for oid: int in _players:
-			var o: Player = _players[oid]
-			if oid != id and rules.team_of(oid) != team and is_alive(o):
-				nearest = minf(nearest, o.global_position.distance_to(s))
-		if nearest > best_d:
-			best_d = nearest
-			best = s
-	return best
+	var enemies: Array[Vector3] = []
+	var space: PhysicsDirectSpaceState3D = null
+	for oid: int in _players:
+		var o: Player = _players[oid]
+		if space == null and o.is_inside_tree():
+			space = o.get_world_3d().direct_space_state
+		if oid != id and rules.team_of(oid) != team and is_alive(o):
+			enemies.append(o.global_position)
+	return FfaSpawns.pick(spawn_points, enemies, space)
 
 
 # ---- Events (host -> everyone, the host included)
