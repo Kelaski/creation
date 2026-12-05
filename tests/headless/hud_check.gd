@@ -306,6 +306,7 @@ func _minimap() -> void:
 	_check(right.is_equal_approx(Vector2(10, 0)), "a point on your right is right (%s)" % right)
 	var turned: Vector2 = Minimap.to_map(me, Vector3(1, 0, 0), me + Vector3(5, 0, 0), 2.0)
 	_check(turned.is_equal_approx(Vector2(0, -10)), "turned to face +x, that point is ahead (%s)" % turned)
+	_map_clip(mm)
 	await _place(Vector3(0, 0.05, 60))
 	var other: Player = PLAYER_SCENE.instantiate() as Player
 	add_child(other)
@@ -334,6 +335,38 @@ func _minimap() -> void:
 	m.free()
 	other.free()
 	await _minimap_settings(mm)
+
+
+## The map picture is drawn only where it covers: near the rim of the arena it is clipped to its own
+## square (UVs inside 0..1), never clamped into stretched streaks of its edge pixels.
+func _map_clip(mm: Minimap) -> void:
+	var half: float = mm._map_half
+	var c := Vector2(90, 90)
+	var disc := PackedVector2Array()
+	for i: int in Minimap.RIM_SEGMENTS:
+		var a: float = TAU * float(i) / float(Minimap.RIM_SEGMENTS)
+		disc.append(c + Vector2(cos(a), sin(a)) * 90.0)
+	var scale: float = 90.0 / 30.0
+	var inside: Array[PackedVector2Array] = mm.map_polygons(disc, c, Vector3.ZERO, Vector3(0, 0, -1), scale)
+	_check(inside.size() == 1 and inside[0].size() == disc.size(), "in the middle of the arena the whole disc shows the map")
+	var worst: float = 0.0
+	var covered: float = 0.0
+	for fwd: Vector3 in [Vector3(0, 0, -1), Vector3(1, 0, -1).normalized()]:
+		var parts: Array[PackedVector2Array] = mm.map_polygons(disc, c, Vector3(half - 5.0, 0, half - 10.0), fwd, scale)
+		for part: PackedVector2Array in parts:
+			for uv: Vector2 in mm._map_uvs(part, c, Vector3(half - 5.0, 0, half - 10.0), fwd, scale):
+				worst = maxf(worst, maxf(maxf(-uv.x, uv.x - 1.0), maxf(-uv.y, uv.y - 1.0)))
+			covered += absf(_area(part))
+	_check(worst < 0.001, "at the arena's corner the map's UVs stay inside the picture (%.4f past)" % worst)
+	var share: float = covered / (2.0 * absf(_area(disc)))  # two facings
+	_check(share > 0.0 and share < 0.9, "and only part of the disc shows it there (%.0f%%)" % (share * 100.0))
+
+
+func _area(poly: PackedVector2Array) -> float:
+	var a: float = 0.0
+	for i: int in poly.size():
+		a += poly[i].cross(poly[(i + 1) % poly.size()])
+	return a * 0.5
 
 
 ## The Interface tab's minimap options, after Counter-Strike 2's radar.
