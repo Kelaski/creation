@@ -51,3 +51,8 @@
 - For new systems or unclear requirements, start with `godot-prompter:godot-grill`; for known changes or bug fixes, go straight to the domain skill (e.g. `player-controller`, `ability-system`, `camera-system`).
 - Before building, state the pattern chosen, the alternative rejected, and why. Design decisions are the user's call.
 - Full index: `godot-prompter:using-godot-prompter`.
+
+## Skills in the repo
+- `.claude/skills/` holds copies of the GodotPrompter, Superpowers and Karpathy-guidelines skills (MIT; licenses in `.claude/skills/LICENSES/`), so cloud sessions load them too. Skills only: no plugin hooks, agents or MCP config.
+- There they load under bare names: `godot-grill`, `player-controller`, `brainstorming`, `karpathy-guidelines`. Read any `godot-prompter:<name>` or `superpowers:<name>` reference as `<name>`.
+- Sources, versions and how to update: `.claude/skills/README.md`.
