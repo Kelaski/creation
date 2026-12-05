@@ -508,9 +508,24 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 		high = maxf(high, view.gem.global_position.y)
 	_check(high - low > view.bob_height and high - low <= 2.0 * view.bob_height + 0.001, "...bobbing %.2f m up and down (%.3f)" % [view.bob_height, high - low])
 	_check(not is_equal_approx(view.gem.rotation.y, turn), "...and spinning")
+	var beats: Array[Vector3] = []
+	var hb: TagHeartbeat = view.heartbeat
+	hb.beat.connect(func(pos: Vector3, _yours: bool) -> void: beats.append(pos))
+	hb.step(5.0)
+	_check(beats.is_empty(), "TagHeartbeat: silent while the tag lies on the ground")
 	# worn by someone else
 	await _take(mate)
 	view.refresh(0.0)
+	hb.until_next = 0.0
+	hb.step(0.016)
+	_check(beats.size() == 1 and beats[0].distance_to(mate.global_position) < 0.001, "TagHeartbeat: a pickup beats at once, from the runner (%s)" % [beats])
+	var gap: float = hb.until_next
+	_check(gap > hb.fast_interval and gap <= hb.slow_interval + 0.001, "...the next beat %.2f s on, slow with the clock nearly full" % gap)
+	hb.step(gap - 0.05)
+	_check(beats.size() == 1, "...nothing between beats")
+	hb.step(0.06)
+	_check(beats.size() == 2, "...then the next")
+	_check(is_equal_approx(hb.interval(0.0), hb.fast_interval) and is_equal_approx(hb.interval(1.0), hb.slow_interval) and hb.interval(0.25) < hb.interval(0.75), "...faster as the clock runs down")
 	var want: Vector3 = mate.global_position + Vector3(0, 1.25, 0) + mate.global_basis.z * 0.32
 	_check(s.holder == _id(mate) and view.gem.visible and not view.beacon.visible, "TagView: held by another player it shows, beacon off")
 	_check(view.gem.global_position.distance_to(want) < 0.001, "...1.25 m up and 0.32 m behind them (%s, wanted %s)" % [view.gem.global_position, want])
@@ -534,6 +549,9 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	mate.life.alive = false
 	view.refresh(0.0)
 	_check(not view.gem.visible and not view.light.visible, "TagView: hidden while the holder is dead")
+	var n: int = beats.size()
+	hb.step(5.0)
+	_check(beats.size() == n, "TagHeartbeat: silent while the runner is dead")
 	mate.life.alive = true
 	_combat.hurt(_id(mate), _id(enemy), 500.0, false, "ar")
 	view.refresh(0.0)

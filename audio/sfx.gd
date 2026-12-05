@@ -15,7 +15,7 @@ const GUN_DRIVE: float = 2.2
 ## movement and quiet cues, the interface quietest.
 const MIX: Dictionary = {
 	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0,
-	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0,
+	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0, "heartbeat": -15.0,
 }
 ## How far each group's sounds carry from another player: x = meters heard at full loudness
 ## (unit size), y = meters before silence. Others' steps die out well before their abilities,
@@ -23,7 +23,7 @@ const MIX: Dictionary = {
 const REACH: Dictionary = {
 	"gun": Vector2(8.0, 120.0), "hit": Vector2(6.0, 60.0), "match": Vector2(6.0, 80.0),
 	"ability": Vector2(4.0, 70.0), "handling": Vector2(2.5, 35.0), "movement": Vector2(2.5, 40.0),
-	"cue": Vector2(3.0, 30.0), "step": Vector2(2.0, 28.0), "ui": Vector2(3.0, 30.0), "ui_soft": Vector2(3.0, 30.0),
+	"cue": Vector2(3.0, 30.0), "step": Vector2(2.0, 28.0), "heartbeat": Vector2(4.0, 45.0), "ui": Vector2(3.0, 30.0), "ui_soft": Vector2(3.0, 30.0),
 }
 const GROUP_OF: Dictionary = {
 	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
@@ -40,7 +40,7 @@ const GROUP_OF: Dictionary = {
 	"double_jump": "movement", "slide": "movement", "mantle": "movement", "bounce": "movement",
 	"ui_click": "ui", "ui_hover": "ui_soft",
 	"beep": "match", "go": "match", "match_end": "match", "tag_pickup": "match", "tag_drop": "match",
-	"round_won": "match",
+	"round_won": "match", "heartbeat": "heartbeat",
 }
 const LOUD_WINDOW: float = 0.05  ## s: the window a sound's loudness is measured over
 const MAX_BOOST: float = 12.0  ## dB: the most a quiet synth is raised
@@ -119,6 +119,7 @@ func _ready() -> void:
 	streams["tag_pickup"] = _chirp(600.0, 1400.0, 0.25, 0.4)
 	streams["tag_drop"] = _chirp(1400.0, 500.0, 0.3, 0.4)
 	streams["round_won"] = _bell(660.0, 1.0, 0.45)
+	streams["heartbeat"] = _heartbeat()  # the runner's (TagHeartbeat)
 	streams["spray"] = _whoosh(rng, 0.35)
 	for k: String in streams:
 		_gain[k] = clampf(float(MIX.get(GROUP_OF.get(k, "ability"), -21.0)) - _raw_loudness(streams[k]), -60.0, MAX_BOOST)
@@ -354,6 +355,27 @@ func _tap(rng: RandomNumberGenerator, hz: float, length: float, vol: float) -> A
 
 
 ## Bell ping: inharmonic partials with a long ring-out.
+## A heartbeat's "lub-dub": two low, soft thumps, the second a little higher and quieter. A
+## second harmonic keeps it audible on small speakers.
+func _heartbeat() -> AudioStreamWAV:
+	var beats: Array[Vector3] = [Vector3(0.0, 58.0, 1.0), Vector3(0.16, 66.0, 0.7)]  # start s, hz, volume
+	var length: float = 0.42
+	var n: int = int(length * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var v: float = 0.0
+		for b: Vector3 in beats:
+			var bt: float = t - b.x
+			if bt < 0.0:
+				continue
+			var env: float = minf(1.0, bt * 250.0) * exp(-bt * 28.0)
+			v += (sin(TAU * b.y * bt) + 0.35 * sin(TAU * b.y * 2.0 * bt)) * b.z * env
+		s[i] = v * 0.6
+	return _wav(s)
+
+
 func _bell(hz: float, length: float, vol: float) -> AudioStreamWAV:
 	var partials: Array = [[1.0, 1.0, 3.0], [2.0, 0.6, 4.0], [2.76, 0.45, 5.0], [5.4, 0.25, 8.0], [8.93, 0.12, 11.0]]
 	var n: int = int(length * RATE)
