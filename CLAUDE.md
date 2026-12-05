@@ -43,8 +43,9 @@
 - `prop_audit` and `zfight` must stay at 0. The small arena has exactly 2 roof accesses (school and library).
 
 ## Git
-- Work on a feature branch with conventional commit messages. The user picks how to merge each time.
-- Never push without the user's explicit word.
+- Work on a feature branch with conventional commit messages.
+- You may push, open PRs and merge to main without asking, once the checks the change touches pass.
+- Never publish a release (Windows and Linux builds with patch notes) without the user's explicit word.
 
 ## GodotPrompter
 - Before implementing any Godot system (movement, cameras, abilities, UI, physics, shaders, etc.), check for a matching `godot-prompter:*` skill and invoke it.
