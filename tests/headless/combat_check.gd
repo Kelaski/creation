@@ -360,7 +360,7 @@ func _no_damage_to_untouchables() -> void:
 	alt.teams = 2
 	_check(alt.team_of(5) == 0 and alt.team_of(9) == 1 and alt.team_of(7) == 0 and alt.team_of(5) == 0, "teams=2 alternates 0/1 by join order")
 	var ffa := FfaRules.new()
-	_check(ffa.team_of(7) == 7 and is_equal_approx(ffa.respawn_time(7), 6.0), "FFA: own team, 6 s respawn")
+	_check(ffa.team_of(7) == 7 and is_equal_approx(ffa.respawn_time(7), 3.0), "FFA: own team, 3 s respawn")
 	_combat.rules = ffa
 	await _park(behind)
 	# protected
@@ -417,7 +417,7 @@ func _kill_respawn_heal_regen() -> void:
 		hp_at[_tick] = _hp(_p)
 		if alive_at >= 0 and _tick - hurt_tick > 8 * 60 + 30:
 			break
-	_check(dead_at >= 0 and alive_at >= 0 and absi(alive_at - dead_at - 360) <= 2, "victim respawns after 6.0 s (%d ticks)" % (alive_at - dead_at))
+	_check(dead_at >= 0 and alive_at >= 0 and absi(alive_at - dead_at - 180) <= 2, "victim respawns after 3.0 s (%d ticks)" % (alive_at - dead_at))
 	_check(is_equal_approx(_hp(v), 100.0) and is_equal_approx(v.health.hp, 100.0), "victim back at full health (%.1f / %.1f)" % [_hp(v), v.health.hp])
 	_check(v.global_position.distance_to(FAR_SPAWN) < 0.5, "respawned at the spawn farthest from enemies (%s)" % v.global_position)
 	_check(v.life.is_protected(), "respawned with spawn protection")
@@ -1002,7 +1002,7 @@ func _loadout_screen_holds_and_changes() -> void:
 	_combat.set_hold(vid, true)
 	var dead_at: int = _tick
 	await _frames(480)
-	_check(not v.life.alive and _combat.is_held(vid), "held past the 6 s timer while the screen is open")
+	_check(not v.life.alive and _combat.is_held(vid), "held past the respawn timer while the screen is open")
 	_combat.set_hold(vid, false)
 	var closed_at: int = _tick
 	var back_at: int = -1
@@ -1112,7 +1112,7 @@ func _round_reset_revives_and_heals() -> void:
 	_check(a.global_position.distance_to(ROUND_A) < 0.5 and b.global_position.distance_to(ROUND_B) < 0.5 and _p.global_position.distance_to(ROUND_C) < 0.5, "each at their round position (%s, %s, %s)" % [a.global_position, b.global_position, _p.global_position])
 	_check(not a.life.is_protected() and not b.life.is_protected(), "no spawn protection")
 	_check(a.life.respawn_count == respawns + 1, "one respawn for the dead one (%d)" % (a.life.respawn_count - respawns))
-	await _frames(400)  # past the 6 s respawn the dead one was waiting for
+	await _frames(400)  # past the respawn the dead one was waiting for
 	_check(a.life.alive and a.life.respawn_count == respawns + 1 and a.global_position.distance_to(ROUND_A) < 0.5, "the old respawn never comes (%d respawns, at %s)" % [a.life.respawn_count - respawns, a.global_position])
 	_check(is_equal_approx(_hp(a), 100.0) and is_equal_approx(_hp(b), 100.0) and is_equal_approx(b.health.hp, 100.0), "still at full health (%.1f, %.1f)" % [_hp(a), _hp(b)])
 	await _put(_p, SHOOTER_POS)

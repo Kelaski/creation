@@ -17,6 +17,7 @@ Confirms two assumptions from `2026-11-11-combat.md` (UAV and Interlink in free-
 | Dead players | Their tile is dimmed until they respawn | Shows who's out of the fight at no extra cost | — |
 | Scoreboard | Hold Tab: name, kills, deaths, ping. Free-for-all is sorted by kills, then fewer deaths. Tag uses the same columns, grouped under each team with its round score. The end screen shows the final scoreboard under the winner | One scoreboard for both modes, mid-match and at the end | — |
 | UAV and Interlink in free-for-all | **Confirmed**: UAV reveals everyone; Interlink isn't available | No allies to link with | — |
+| Respawn time | **3 s** in free-for-all (`FfaRules.RESPAWN_TIME`). Tag keeps TagRush's 6 s (+1 s for the holding team). The loadout screen can still hold a respawn | User decision, 2026-12-05: TagRush's 6 s was tuned for tag's team rounds and left free-for-all players watching the death screen | playtests |
 
 ## Open / deferred
 - Tag mode's top bar stays as it is (round timer and team scores).

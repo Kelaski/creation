@@ -1,12 +1,12 @@
 class_name FfaRules
 extends MatchRules
-## Free-for-all: everyone on their own team (team = peer id), 6 s respawns, kills do nothing
+## Free-for-all: everyone on their own team (team = peer id), 3 s respawns, kills do nothing
 ## more. With teams = 2 (--teams=2) players alternate between teams 0 and 1 in the order they
 ## are first asked about (on the host: the order they join).
 ## A lobby match has an FfaMatch (`ffa_match`): it runs the countdown, the clock and the kill target
 ## from MatchScores' counts, and says when damage counts. The flag path has none, and counts here.
 
-const RESPAWN_TIME: float = 6.0  ## TagRush game_state.gd
+const RESPAWN_TIME: float = 3.0  ## docs/decisions/2026-12-03-ffa-match-flow.md (tag keeps TagRush's 6 s)
 
 ## 0: free-for-all. 2: two teams.
 var teams: int = 0
