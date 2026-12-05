@@ -23,6 +23,9 @@ any point an enemy sees (`2026-11-12-tag-mode.md`, "Respawn location"). Builds o
 - Exposure (share of standing points that see each spawn): SpawnA 11%, SpawnB 12%, SpawnC 6%,
   **SpawnD 43%** (north corner of the park, the most open), SpawnE 22%. Longest lines 27 to 61 m.
 
+## Later
+- `2026-12-05-indoor-markers.md` added SpawnF and SpawnG indoors (7 spawns); `ffa_spawns_check` audits all 7.
+
 ## Open / deferred
 - SpawnD's exposure. The new rule skips it whenever an enemy sees it, so it's picked less, not
   unsafe; moving or covering it is a map-fairness change for the user to call.

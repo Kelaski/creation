@@ -56,7 +56,7 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 3, 3, 5, false, SMALL_ROSTER, 0, "TagSpots", true, true)
+	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 4, 4, 7, false, SMALL_ROSTER, 0, "TagSpots", true, true)
 	await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
 	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
 	await _selftest_building_contract()
@@ -252,31 +252,39 @@ func _check_markers(arena: Node, group_name: String, expected: int, size_name: S
 	return out
 
 
-## Markers never stand inside a room: every street-level TagSpots/TeamZones/Spawns marker
-## (_is_ground_marker, so the one promoted rooftop marker is skipped) lies outside
-## every Buildings/Building<N>/Shell's footprint, taken in the Shell's own rotated frame and grown
-## by MARKER_BUILDING_CLEARANCE so a player standing on the marker doesn't touch the wall.
-## Combat.find_spawn returns Spawns' first marker whenever nobody else is alive, so a spawn
-## indoors starts every lone host inside a building.
-## Deliberately smaller than MIN_STREET_GAP (2.5 m): markers are points/small footprints, not
-## buildings, so forcing a full street gap here would push markers off real streets for no
-## safety benefit.
+## Markers may stand inside a building (docs/decisions/2026-12-05-indoor-markers.md, reopening the
+## "Markers vs. buildings" row of 2026-11-13-city-buildings.md). A street-level marker
+## (_is_ground_marker; the promoted rooftop marker is skipped) inside a Building's footprint
+## (grown by MARKER_BUILDING_CLEARANCE) must be a real indoor spot: its floor is right under it
+## (within MARKER_FLOOR_GAP), a ceiling is over it within MARKER_CEILING_MAX, a standing player fits
+## there (TagSpawns' capsule, free of Combat.MASK_WALLS), and an interior light (tod_interior) of
+## that building is within MARKER_LIGHT_RADIUS, so it is a lit room, never a dark void. A marker
+## near a building but not in it must keep MARKER_BUILDING_CLEARANCE off the wall, as before.
+## Legacy CSG Shell buildings (the medium and large arenas) still keep every marker out.
 const MARKER_BUILDING_CLEARANCE: float = 0.5
 const MARKER_GROUPS: Array[String] = ["TagSpots", "TeamZones", "Spawns"]
+const MARKER_FLOOR_GAP: float = 0.3
+const MARKER_CEILING_MAX: float = 6.0
+const MARKER_LIGHT_RADIUS: float = 10.0
+## Indoor markers the small arena must have (the decision's picks), so the rule can't pass vacuously.
+const SMALL_INDOOR_MARKERS: Array[String] = ["TagSpotC", "TeamZoneD", "SpawnF", "SpawnG"]
 
 
 func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group == null:
 		return
+	var space: PhysicsDirectSpaceState3D = (arena as Node3D).get_world_3d().direct_space_state
+	var probe: TagSpawns = TagSpawns.new(TagTuning.new(), [] as Array[Vector3], [] as Array[Vector3])
 	var shells: Array[CSGBox3D] = []
-	var hulls: Array[Dictionary] = []  # Building nodes: {name, poly} (their collision outline)
+	var hulls: Array[Dictionary] = []  # Building nodes: {name, parts (collision outline), node}
 	for b: Node in group.get_children():
 		var shell: CSGBox3D = b.get_node_or_null(^"Shell") as CSGBox3D
 		if shell != null:
 			shells.append(shell)
 		elif b is Building:
-			hulls.append({"name": b.name, "parts": (b as Building).footprint_parts()})
+			hulls.append({"name": b.name, "parts": (b as Building).footprint_parts(), "node": b})
+	var indoor: Array[String] = []
 	for group_name: String in MARKER_GROUPS:
 		var markers: Node = arena.get_node_or_null(NodePath(group_name))
 		if markers == null:
@@ -293,8 +301,30 @@ func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
 				var inside: bool = absf(local.x) < half.x and absf(local.z) < half.z
 				_check(not inside, "%s: %s marker %s is outside %s's Shell footprint (+%.1f m)" % [size_name, group_name, c.name, shell.get_parent().name, MARKER_BUILDING_CLEARANCE])
 			for hull: Dictionary in hulls:
-				var inside_hull: bool = _in_parts(_xz(pos), hull["parts"] as Array[PackedVector2Array], MARKER_BUILDING_CLEARANCE)
-				_check(not inside_hull, "%s: %s marker %s is outside %s's footprint (+%.1f m)" % [size_name, group_name, c.name, hull["name"], MARKER_BUILDING_CLEARANCE])
+				var parts: Array[PackedVector2Array] = hull["parts"] as Array[PackedVector2Array]
+				if not _in_parts(_xz(pos), parts, MARKER_BUILDING_CLEARANCE):
+					continue
+				var deep: bool = _in_parts(_xz(pos), parts, -MARKER_BUILDING_CLEARANCE)
+				_check(deep, "%s: %s marker %s inside %s keeps %.1f m off its walls" % [size_name, group_name, c.name, hull["name"], MARKER_BUILDING_CLEARANCE])
+				_check(_indoor_spot_ok(pos, hull["node"] as Node, space, probe), "%s: %s marker %s inside %s is a lit indoor spot (floor under it, ceiling over it, room to stand, an interior light within %.0f m)" % [size_name, group_name, c.name, hull["name"], MARKER_LIGHT_RADIUS])
+				indoor.append(String(c.name))
+	if size_name == "small":
+		for want: String in SMALL_INDOOR_MARKERS:
+			_check(indoor.has(want), "%s: marker %s stands inside a building" % [size_name, want])
+
+
+func _indoor_spot_ok(pos: Vector3, building: Node, space: PhysicsDirectSpaceState3D, probe: TagSpawns) -> bool:
+	var down: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.2, 0), pos - Vector3(0, MARKER_FLOOR_GAP, 0), Combat.MASK_WALLS))
+	if down.is_empty():
+		return false
+	var at: Vector3 = down["position"] as Vector3
+	var up: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.3, 0), at + Vector3(0, MARKER_CEILING_MAX, 0), Combat.MASK_WALLS))
+	if up.is_empty() or not probe._is_free(space, at):
+		return false
+	for n: Node in building.get_tree().get_nodes_in_group(&"tod_interior"):
+		if n is Light3D and building.is_ancestor_of(n) and (n as Light3D).global_position.distance_to(pos) <= MARKER_LIGHT_RADIUS:
+			return true
+	return false
 
 
 ## No Cover block leaves a snag gap beside a building: the horizontal gap between each Cover
@@ -347,7 +377,7 @@ func _building_parts(b: Node) -> Array[PackedVector2Array]:
 func _in_parts(p: Vector2, parts: Array[PackedVector2Array], margin: float = 0.0) -> bool:
 	for part: PackedVector2Array in parts:
 		var outline: PackedVector2Array = part
-		if margin > 0.0:
+		if margin != 0.0:
 			var grown: Array[PackedVector2Array] = Geometry2D.offset_polygon(part, margin, Geometry2D.JOIN_MITER)
 			if grown.is_empty():
 				continue
