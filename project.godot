@@ -17,7 +17,6 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 NetworkTime="*uid://cnqdxyjptkfvp"
 NetworkTimeSynchronizer="*uid://5rmn2ik3kjo8"
 NetworkRollback="*uid://gas743comroj"
@@ -26,6 +25,7 @@ NetworkPerformance="*uid://cqgf7aqmjfoa3"
 NetSession="*res://net/net_session.gd"
 Sfx="*res://audio/sfx.gd"
 Lobby="*res://net/lobby.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 
