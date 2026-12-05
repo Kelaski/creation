@@ -349,7 +349,8 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 	for vid: int in hits:
 		var head: bool = hits[vid][1]
 		var cap: float = Weapons.max_damage(weapon) * (_head_mult(p) if head else 1.0)
-		hurt(vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon)
+		# A sniper headshot always kills: past Bubble, Juggernaut's extra health and any other buff.
+		hurt(vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon, head and weapon == "sniper")
 
 
 ## Players a ray hits, nearest first, up to where walls stop it. `wall_pierce` walls up to
@@ -452,7 +453,9 @@ func thrown_hit(shooter: int, victim: int, head: bool = false) -> bool:
 
 ## All damage ends here (host): Interlink shares it (TagRush _hurt), then a Bubble soaks it, then
 ## hp, then a kill. None while the rules say combat isn't live.
-func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String) -> void:
+## `lethal`: the hit kills whatever the victim's health or buffs (a sniper headshot); its damage
+## is whatever health they had left.
+func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String, lethal: bool = false) -> void:
 	if not multiplayer.is_server():
 		return
 	if not rules.combat_live():
@@ -466,11 +469,11 @@ func hurt(victim: int, attacker: int, amount: float, head: bool, weapon: String)
 		_hurt_one(_players[mate], mate, attacker, amount, false, weapon)
 		if not is_alive(v):
 			return  # the shared death took us both
-	_hurt_one(v, victim, attacker, amount, head, weapon)
+	_hurt_one(v, victim, attacker, amount, head, weapon, lethal)
 
 
-func _hurt_one(v: Player, victim: int, attacker: int, amount: float, head: bool, weapon: String) -> void:
-	var through: float = _soak(victim, amount)
+func _hurt_one(v: Player, victim: int, attacker: int, amount: float, head: bool, weapon: String, lethal: bool = false) -> void:
+	var through: float = maxf(0.0, _hp.get(victim, max_hp_of(v))) if lethal else _soak(victim, amount)
 	if through > 0.0:
 		_hp[victim] = _hp.get(victim, max_hp_of(v)) - through
 		_last_hit[victim] = _time
@@ -478,7 +481,7 @@ func _hurt_one(v: Player, victim: int, attacker: int, amount: float, head: bool,
 	var from_pos: Vector3 = a.global_position if a != null else v.global_position
 	_heal_dirty.erase(victim)
 	_ev_damaged.rpc(victim, attacker, maxf(0.0, _hp[victim]), through, head, from_pos)
-	if _hp[victim] <= 0.0:
+	if lethal or _hp[victim] <= 0.0:
 		_kill(victim, attacker, weapon, head)
 
 
