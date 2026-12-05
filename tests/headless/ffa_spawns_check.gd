@@ -1,6 +1,6 @@
 extends Node
 ## FfaSpawns (free-for-all spawn picks, docs/decisions/2026-12-05-ffa-spawn-sight.md): a wall
-## test of the rule, then an audit of the small arena's five Spawns markers.
+## test of the rule, then an audit of the small arena's seven Spawns markers (two indoors).
 ##   tests/tools/run_headless.sh ffa_spawns_check
 ## CHECK_VERBOSE=1 prints the audit: which spawns see which, and every one- and two-enemy pick.
 ## Exits 0 on a pass.
@@ -80,7 +80,7 @@ func _small_arena() -> void:
 		if m is Marker3D:
 			spawns.append((m as Marker3D).global_position)
 			names.append(String(m.name))
-	_check(spawns.size() == 5, "small: 5 spawns (%d)" % spawns.size())
+	_check(spawns.size() == 7, "small: 7 spawns (%d)" % spawns.size())
 	var space: PhysicsDirectSpaceState3D = _space()
 	for i: int in spawns.size():
 		var row: PackedStringArray = PackedStringArray()
@@ -94,16 +94,18 @@ func _small_arena() -> void:
 		var k: int = spawns.find(at)
 		_check(not FfaSpawns.seen(at, enemies, space), "small: an enemy on %s -> %s (%.0f m), unseen" % [names[i], names[k], at.distance_to(spawns[i])])
 	var exposed: int = 0
+	var cases: int = 0
 	for i: int in spawns.size():
 		for j: int in range(i + 1, spawns.size()):
 			var enemies: Array[Vector3] = [spawns[i], spawns[j]]
 			var at: Vector3 = FfaSpawns.pick(spawns, enemies, space)
 			var k: int = spawns.find(at)
 			var hidden: bool = not FfaSpawns.seen(at, enemies, space)
+			cases += 1
 			if not hidden:
 				exposed += 1
 			_check(true, "small audit: enemies on %s and %s -> %s (%s, nearest %.0f m)" % [names[i], names[j], names[k], "unseen" if hidden else "SEEN, no unseen spawn left", FfaSpawns.nearest_enemy(at, enemies)])
-	_check(true, "small audit: %d of 10 two-enemy cases leave no unseen spawn" % exposed)
+	_check(true, "small audit: %d of %d two-enemy cases leave no unseen spawn" % [exposed, cases])
 	_roaming(spawns, names, space)
 	arena.queue_free()
 
