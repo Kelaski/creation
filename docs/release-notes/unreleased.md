@@ -14,8 +14,8 @@
 - Round props, guns and ability gear are smooth-shaded instead of faceted: pipes, poles, trees, barrels, scopes and more
 
 **Fixed**
-- Hider players stay hidden for players who joined mid-match, and no longer cast a shadow
-- Guns no longer lose parts at some world and Weapon FOV pairings
+- Hider players stay hidden for players who joined mid-match, and no longer cast a shadow or leave a smoke puff
+- Guns no longer lose parts at some world and Weapon FOV pairings, and stay on screen at low Weapon FOV and on narrow screens in every movement
 - The minimap no longer shows stretched grass near the arena's edge
 - Slides on stairs stay on the steps instead of hopping up them
 - Glass that looked like painted panels is now real see-through glass: the bus stop, fridge shelves, bottles and broken shards
