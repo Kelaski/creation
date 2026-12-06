@@ -17,6 +17,7 @@ import os
 OUT = ROOT + "assets/models/weapons/"
 WEAPONS = ["ar", "shotgun", "sniper", "gl", "bat", "grenade"]
 BEVEL = 0.006
+WEAPON_ROUND_DEG = 40.0
 
 COLORS.update({
     "gun": (0.20, 0.21, 0.23), "gun_lt": (0.34, 0.35, 0.38), "gun_dk": (0.10, 0.10, 0.11),
@@ -543,6 +544,9 @@ def _join(name, objs, pivot):
     bm = bmesh.new()
     for o in objs:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        # Curved pieces smooth (art audit): under 40 degrees, so the 45-degree bevel chamfers of a
+        # box stay crisp while 10- and 12-sided barrels, scopes and drums shade round.
+        smooth_round(me, WEAPON_ROUND_DEG)
         src = o.data.materials
         for poly in me.polygons:
             mt = src[poly.material_index] if len(src) else None

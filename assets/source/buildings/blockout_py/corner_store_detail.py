@@ -189,7 +189,7 @@ for k in range(26):
         x, z = r.uniform(-25.8, -17.3), r.uniform(-16.9, -15.8)
     else:
         x, z = r.uniform(-16.9, -15.8), r.uniform(-25.8, -17.4)
-    obox("Glass", (x, 0.012, z), (r.uniform(0.03, 0.09), 0.003, r.uniform(0.02, 0.06)), "glass", yaw=r.uniform(0, 180))
+    obox("Glass", (x, 0.012, z), (r.uniform(0.03, 0.09), 0.003, r.uniform(0.02, 0.06)), "city_glass", yaw=r.uniform(0, 180))
 
 # ---------------------------------------------------------------- the blown-out stockroom wall
 # A ragged margin of exposed brick round the hole on both faces (the plaster torn off course by
@@ -358,7 +358,7 @@ Wni.box("HoursSign", -24.0, -23.4, 2.75, 3.05, 0.0, 0.012, "white")
 # Stockroom: a doorway frame, a strip curtain torn back to its ends, boxes, a mop bucket.
 doorway(WF("z", PART[1], 1), -21.0, -19.8, 2.2, PART[1] - PART[0], mk="city_wood_dark")
 for z in (-20.95, -20.85, -19.95, -19.85):
-    box("Strip", PART[1] + 0.02, PART[1] + 0.025, 0.6, 2.18, z - 0.04, z + 0.04, "glass", collide=False)
+    box("Strip", PART[1] + 0.02, PART[1] + 0.025, 0.6, 2.18, z - 0.04, z + 0.04, "city_glass", collide=False)
 r = rnd(715)
 for (x, z, s) in ((-25.75, -25.75, 0.22), (-25.25, -25.8, 0.2), (-25.6, -25.25, 0.18), (-24.8, -17.75, 0.2)):
     obox("Box", (x, 0.015 + s, z), (s * 1.2, s, s), "cardboard", yaw=r.uniform(-20, 20))

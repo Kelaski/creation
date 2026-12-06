@@ -224,7 +224,7 @@ def ground_litter(c, rad, seed, n=6, kinds=("paper", "cardboard", "glass")):
         if kind == "glass":
             for g in range(4):
                 obox("Grit", (p[0] + r.uniform(-0.2, 0.2), y + 0.002, p[2] + r.uniform(-0.2, 0.2)), (0.03, 0.002, 0.02),
-                     "glass", yaw=r.uniform(0, 180))
+                     "city_glass", yaw=r.uniform(0, 180))
         else:
             obox("Litter", (p[0], y + 0.002, p[2]), (r.uniform(0.08, 0.2), 0.002, r.uniform(0.1, 0.25)), kind,
                  yaw=r.uniform(0, 180), roll=r.uniform(-3, 3))

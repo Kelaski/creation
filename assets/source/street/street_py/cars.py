@@ -364,6 +364,7 @@ def finish_car(name):
     zf_delete_ground_faces(vis)
     pushed = zf_resolve(vis, passes=20, split_materials=True, joined=True)
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    smooth_pieces(vis)
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=vis[0],

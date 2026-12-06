@@ -457,13 +457,13 @@ def bus_stop():
         x0 = -1.6 + i * 1.067
         x1 = x0 + 1.067
         xc = (x0 + x1) / 2
-        ob("Glass", (xc, 1.3, -0.68), ((x1 - x0) / 2 - 0.03, 0.97, 0.012), "glass_sh")
+        ob("Glass", (xc, 1.3, -0.68), ((x1 - x0) / 2 - 0.03, 0.97, 0.012), "city_glass")
         ob("Mullion", (x1, 1.3, -0.68), (0.025, 1.0, 0.03), "shelter") if i < 2 else None
     ob("FrameRail", (0.0, 0.3, -0.68), (1.6, 0.025, 0.03), "shelter")
     ob("FrameRail", (0.0, 2.3, -0.68), (1.6, 0.025, 0.03), "shelter")
     ob("KickPanel", (0.0, 0.15, -0.68), (1.6, 0.13, 0.015), "shelter_hi")
     # side panes: the right one glass with tags, the left one an ad box lit from inside
-    ob("Glass", (1.65, 1.3, 0.0), (0.012, 0.97, 0.6), "glass_sh")
+    ob("Glass", (1.65, 1.3, 0.0), (0.012, 0.97, 0.6), "city_glass")
     for k, c in enumerate(("graffiti", "graffiti2", "graffiti", "graffiti2")):
         ob("Tag", (1.665, 1.2 + (k % 2) * 0.08, -0.2 + k * 0.1), (0.002, 0.012, 0.06), c, roll=0, yaw=0, pitch=25 - k * 15)
     for (y, z, ang) in ((1.6, 0.2, 30), (1.5, 0.25, -40), (1.7, 0.1, 75)):
@@ -1351,6 +1351,7 @@ def finish_prop(name):
     zf_delete_ground_faces(vis)
     pushed = _zf_by_dress(vis, lambda o: _group(o))
     floats = float_report(name)
+    smooth_pieces(vis)
     groups = {}
     for o in vis:
         groups.setdefault(_group(o) or ("SM_" + name), []).append(o)

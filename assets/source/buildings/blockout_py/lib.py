@@ -33,7 +33,7 @@ def start(origin, detail=False):
     # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
     # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
     # Dome Depot's and The Round Bun's proud/*.json (Q1).
-    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves"):
+    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves", "skylights"):
         S.pop(k, None)
     S["zf_pairs"] = {}
 
@@ -721,12 +721,52 @@ def zf_clean(log=None, ground=True):
     return zf_resolve(objs, log=log)
 
 
+# Smooth shading (art audit, 2026-12-06): a curved piece (a tube, ball, cone, dome, blob: at
+# least ROUND_MIN_SOFT edges between faces under its smooth angle) is shaded smooth with its hard
+# edges (caps, corners) kept sharp; boxes, slabs and wall shells stay flat. Run per piece, before
+# the pieces are joined, so one piece's curve never smooths into its neighbor.
+ROUND_DEG = 50.0
+ROUND_MIN_SOFT = 6
+
+
+def is_round(me, deg=ROUND_DEG):
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    lo, hi = math.radians(3.0), math.radians(deg)
+    soft = sum(1 for e in bm.edges if len(e.link_faces) == 2 and lo < e.calc_face_angle(0.0) < hi)
+    bm.free()
+    return soft >= ROUND_MIN_SOFT
+
+
+def smooth_round(me, deg=ROUND_DEG):
+    """Shades a curved mesh smooth (edges over deg stay sharp). Returns True if it was curved."""
+    if not is_round(me, deg):
+        return False
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(deg))
+    return True
+
+
+def smooth_pieces(objs, deg=ROUND_DEG):
+    """smooth_round over unjoined visible pieces; painted wall shells (custom prop "shell") and
+    collision bodies are left flat. Returns how many were smoothed."""
+    n = 0
+    seen = set()
+    for o in objs:
+        if o.type != "MESH" or o.get("shell") or "-col" in o.name or "convcol" in o.name or o.data in seen:
+            continue
+        seen.add(o.data)
+        n += smooth_round(o.data, deg)
+    return n
+
+
 def finish(name, sub="", ground=True):
     """Saves assets/source/buildings/<sub><name>.blend and exports
     assets/models/buildings/<sub><name>.glb (sub: "" or a folder such as "signs/"); custom
     properties (a sign Face's face_size) go out as glTF extras."""
     blend = ROOT + "assets/source/buildings/%s%s.blend" % (sub, name)
     pushed = zf_clean(ground=ground)
+    smooth_pieces([o for o in bpy.data.objects if not o.name.endswith("-convcol")])
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):

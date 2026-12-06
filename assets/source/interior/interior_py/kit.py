@@ -529,8 +529,8 @@ def shelf():
                     ob("CerealFace", (x + 0.05, y + 0.18, side * 0.252), (0.035, 0.05, 0.002), "white")
                     x += 0.11
                 else:
-                    cyl("Bottle", x, y + 0.012, y + 0.2, side * 0.12, 0.04, "glass", 8)
-                    cyl("Neck", x, y + 0.2, y + 0.27, side * 0.12, 0.015, "glass", 6)
+                    cyl("Bottle", x, y + 0.012, y + 0.2, side * 0.12, 0.04, "city_glass", 8)
+                    cyl("Neck", x, y + 0.2, y + 0.27, side * 0.12, 0.015, "city_glass", 6)
                     cyl("Cap", x, y + 0.27, y + 0.29, side * 0.12, 0.018, "red", 6)
                     x += 0.09
     # the heap at the foot of the collapsed shelf, a toppled box on the floor
@@ -647,7 +647,7 @@ def counter():
     ob("Headline", (0.6, 0.963, -0.1), (0.14, 0.002, 0.025), "black", yaw=-15)
     cyl("BellBase", 0.75, 0.94, 0.95, -0.3, 0.04, "steel_dk", 10)
     ball("Bell", (0.75, 0.95, -0.3), 0.035, "chrome", 3, 10)
-    cyl("Jar", -0.25, 0.94, 1.12, -0.25, 0.07, "glass", 10)
+    cyl("Jar", -0.25, 0.94, 1.12, -0.25, 0.07, "city_glass", 10)
     for k in range(5):
         tube("Lolly", (-0.25 + (k - 2) * 0.02, 1.0, -0.25), (-0.25 + (k - 2) * 0.05, 1.18, -0.25 + (k % 2) * 0.03), 0.004, "white", 4)
         ball("LollyTop", (-0.25 + (k - 2) * 0.05, 1.19, -0.25 + (k % 2) * 0.03), 0.02, ["red", "yellow", "green", "pink", "orange"][k], 2, 6)
@@ -728,11 +728,11 @@ def fridge():
         ob("Grille", (0, 0.03 + k * 0.016, -d + 0.02), (w - 0.06, 0.004, 0.004), "chrome")
     # interior: shelves, a bulb (lit), bottles, a mouldy tub
     for y in (0.5, 0.88):
-        ob("Shelf", (0, y, 0.02), (w - 0.05, 0.006, d - 0.05), "glass")
+        ob("Shelf", (0, y, 0.02), (w - 0.05, 0.006, d - 0.05), "city_glass")
     ball("Bulb", (0.25, 1.2, 0.2), 0.035, "fridge_light", 3, 8)
     tube("BulbSocket", (0.25, 1.2, 0.276), (0.25, 1.2, 0.225), 0.022, "steel", 8)  # bulb in its socket on the liner (Q2)
     for k in range(3):
-        cyl("Bottle", -0.25 + k * 0.1, 0.89, 1.12, 0.15, 0.035, ["glass", "green", "glass"][k], 8)
+        cyl("Bottle", -0.25 + k * 0.1, 0.89, 1.12, 0.15, 0.035, ["city_glass", "green", "city_glass"][k], 8)
     cyl("Tub", 0.15, 0.51, 0.6, 0.0, 0.08, "white", 10)
     blob("Mould", (0.15, 0.6, 0.0), 0.07, "mould", 3, squash=0.3)
     ob("Milk", (-0.2, 0.62, -0.05), (0.05, 0.11, 0.05), "white")
@@ -1202,6 +1202,7 @@ def finish_interior(name):
     pushed = zf_clean()
     float_report(name)
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    smooth_pieces(vis)
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=vis[0],
