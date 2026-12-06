@@ -52,11 +52,14 @@ func _hider_opacity() -> void:
 	_check(is_equal_approx(_p.visuals.opacity(), h.moving_opacity), "hidden and moving: moving_opacity (%.2f)" % _p.visuals.opacity())
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(is_equal_approx(body.transparency, 1.0 - h.moving_opacity), "...the body is drawn that see-through (%.2f)" % body.transparency)
+	_check(_cloaked(body) and is_equal_approx(_p.visuals.cloak_strength(), 1.0), "...the body is drawn with the cloak, at full strength moving (%.2f)" % _p.visuals.cloak_strength())
+	var gun: MeshInstance3D = _first_mesh(_p.get_node(^"Visuals/WorldModel"))
+	_check(gun != null and _cloaked(gun), "...and so is the gun they hold")
 	_p.velocity = Vector3(0, -3, 0)
 	_check(is_equal_approx(_p.visuals.opacity(), h.moving_opacity), "falling counts as moving (%.2f)" % _p.visuals.opacity())
 	_p.velocity = Vector3.ZERO
 	_check(is_equal_approx(_p.visuals.opacity(), h.still_opacity), "hidden and still: still_opacity (%.2f)" % _p.visuals.opacity())
+	_check(is_zero_approx(_p.visuals.cloak_strength()), "...the cloak at its faintest (%.2f)" % _p.visuals.cloak_strength())
 	_p.velocity = Vector3(5, 0, 0)
 	_p.motor.crouching = true
 	_check(is_equal_approx(_p.visuals.opacity(), h.still_opacity), "crouching counts as still (%.2f)" % _p.visuals.opacity())
@@ -68,7 +71,8 @@ func _hider_opacity() -> void:
 	_p.velocity = Vector3.ZERO
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(is_equal_approx(_p.visuals.opacity(), 1.0) and is_zero_approx(body.transparency), "visible again when it ends (%.2f)" % body.transparency)
+	_check(is_equal_approx(_p.visuals.opacity(), 1.0) and not _cloaked(body) and body.material_override is StandardMaterial3D, "visible again when it ends, in its own color (%s)" % body.material_override)
+	_check(gun == null or not _cloaked(gun), "...the gun too")
 	_check(body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "...and casts its shadow again")
 	# Hidden is the rewound time left alone: a game drawing this player with a stale ability (a
 	# mid-match join) still hides them, at Hider's numbers.
@@ -81,6 +85,17 @@ func _hider_opacity() -> void:
 	_p.slots.invis_t = 0.0
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+
+func _cloaked(m: GeometryInstance3D) -> bool:
+	var sm := m.material_override as ShaderMaterial
+	return sm != null and sm.shader == Cloak.SHADER
+
+
+func _first_mesh(root: Node) -> MeshInstance3D:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		return n as MeshInstance3D
+	return null
 
 
 ## Team mode: a pulse from the user's team grows from where the user was; each enemy it reaches is

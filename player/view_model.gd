@@ -29,10 +29,6 @@ const FRAMING_LIMIT: float = 1.0
 const CULL_MARGIN: float = 16.0
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
-## Hider on your own view (set_hidden_opacity): the gun's opacity is this plus HIDDEN_GAIN times
-## yours (0.05 still -> 0.35, 0.15 moving -> 0.55 with the shipped Hider).
-const HIDDEN_FLOOR: float = 0.25
-const HIDDEN_GAIN: float = 2.0
 const SHADER: Shader = preload("res://player/view_model.gdshader")
 ## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in your
 ## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
@@ -123,8 +119,9 @@ var _built: String = ""
 var _model: Node3D
 var _hands: ViewHands = ViewHands.new()
 var _left_hold: StringName = &""  ## see set_left_hold
-var _hidden_o: float = 1.0  ## Hider's opacity for your body now (1: not hidden); see set_hidden_opacity
-var _alpha_drawn: float = 1.0  ## how opaque the gun and hands are drawn now
+var _cloak_s: float = -1.0  ## Hider's cloak strength on your body now (-1: not hidden); see set_cloak
+var _cloaked: bool = false  ## your gun and hands are drawn with the cloak now
+static var _cloak: ShaderMaterial  ## the cloak your gun and hands are drawn with (Cloak, view_cloak.gdshader)
 var _left_item: Node3D  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
@@ -231,7 +228,7 @@ func _process(delta: float) -> void:
 	visible = _player.life.alive
 	if _weapon.weapon_id != _built:
 		_rebuild()
-	_apply_alpha()
+	_apply_cloak()
 	var w: WeaponStats = _weapon.stats()
 	_reload_w = move_toward(_reload_w, 1.0 if _weapon.reloading > 0.0 else 0.0, 6.0 * delta)
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
@@ -413,25 +410,30 @@ static func _middle(model: Node3D) -> Vector3:
 
 ## What the left hand holds instead of the gun (a LEFT_HOLDS key, or "" for the gun's own grip).
 ## AbilityVisuals sets it from the ability state; the hand reaches over in ViewHands.REACH_TIME.
-## Hider: `o` is how opaque others see you (HiderAbility.opacity; 1 when not hidden). Your own gun
-## and hands go see-through with it, drawn at view_alpha(): solid enough to see, and changing as
-## your opacity does (moving or still), so you know it's on.
-func set_hidden_opacity(o: float) -> void:
-	_hidden_o = o
+## Hider: `strength` is your body's cloak strength (PlayerVisuals.cloak_strength; -1 when not
+## hidden). Your gun and hands are drawn with the same cloak, as others see the gun you hold.
+func set_cloak(strength: float) -> void:
+	_cloak_s = strength
 
 
-## How opaque your gun and hands are drawn: 1, or while hidden HIDDEN_FLOOR + HIDDEN_GAIN * opacity.
-func view_alpha() -> float:
-	return 1.0 if _hidden_o >= 1.0 else clampf(HIDDEN_FLOOR + HIDDEN_GAIN * _hidden_o, 0.0, 1.0)
+## The cloak your gun and hands are drawn with now, or null when they are drawn as usual.
+func cloak_material() -> ShaderMaterial:
+	return _cloak if _cloaked else null
 
 
-func _apply_alpha() -> void:
-	var a: float = view_alpha()
-	if a >= 1.0 and _alpha_drawn >= 1.0:
+func _apply_cloak() -> void:
+	if _cloak_s < 0.0:
+		if _cloaked:
+			Cloak.uncover(self)
+			_cloaked = false
 		return
-	_alpha_drawn = a  # every frame while hidden: the gun can be rebuilt or the magnet come out
-	for n: Node in find_children("*", "GeometryInstance3D", true, false):
-		(n as GeometryInstance3D).transparency = 1.0 - a
+	if _cloak == null:
+		_cloak = Cloak.material(true)
+		_cloak.set_shader_parameter(&"view_fov", _view_fov)
+		_cloak.set_shader_parameter(&"view_shift", _view_shift)
+	_cloak.set_shader_parameter(&"cloak_strength", _cloak_s)
+	Cloak.cover(self, _cloak)  # every frame while hidden: the gun can be rebuilt or the magnet come out
+	_cloaked = true
 
 
 func set_left_hold(id: StringName) -> void:
@@ -499,7 +501,7 @@ static var _view_shift: Vector2 = Vector2.ZERO  ## how far the drawing slides on
 ## Draws every view-model surface (and your muzzle flash) at `degrees` vertical FOV.
 static func set_view_fov(degrees: float) -> void:
 	_view_fov = degrees
-	for m: ShaderMaterial in _materials.values():
+	for m: ShaderMaterial in _all_materials():
 		m.set_shader_parameter(&"view_fov", degrees)
 
 
@@ -509,8 +511,17 @@ static func set_view_shift(shift: Vector2) -> void:
 	if shift.is_equal_approx(_view_shift):
 		return
 	_view_shift = shift
-	for m: ShaderMaterial in _materials.values():
+	for m: ShaderMaterial in _all_materials():
 		m.set_shader_parameter(&"view_shift", shift)
+
+
+## Every material your gun can be drawn with: one per source material, and the cloak.
+static func _all_materials() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	out.assign(_materials.values())
+	if _cloak != null:
+		out.append(_cloak)
+	return out
 
 
 static func view_shift() -> Vector2:

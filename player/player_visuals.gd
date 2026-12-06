@@ -23,7 +23,8 @@ var _flash: float = 0.0  ## the bubble's hit flash, 1 on a hit fading to 0
 var _slots: AbilitySlots
 var _motor: Motor
 var _life: Life  ## the body is hidden while this says dead (whatever events fired)
-var _drawn_opacity: float = 1.0  ## the opacity the body is drawn at now
+var _cloak: ShaderMaterial  ## Hider's cloak on this body (Cloak), made the first time it is hidden
+var _cloaked: bool = false  ## drawn with the cloak now
 static var _scan_mat: StandardMaterial3D
 
 
@@ -34,16 +35,32 @@ func bind(slots: AbilitySlots, motor: Motor, life: Life = null) -> void:
 	_life = life
 
 
-## How opaque the body is drawn: 1, or Hider's opacity while hidden (the same on every game, as
-## the time left, speed and stance are rewound state). Hidden is the time left alone: a game that
-## draws someone else with a stale ability (a mid-match join) still hides them, at Hider's numbers.
+## How visible the body is: 1, or Hider's opacity while hidden (the same on every game, as the time
+## left, speed and stance are rewound state). Name tags and the tag beacon fade by it; the body
+## itself is drawn with the cloak (cloak_strength) instead.
 func opacity() -> float:
-	if _slots == null or _slots.invis_t <= 0.0 or _motor == null:
-		return 1.0
-	var h: HiderAbility = _slots.active as HiderAbility
+	var h: HiderAbility = _hider()
+	return 1.0 if h == null else h.opacity(_motor)
+
+
+## How strongly the cloak bends what is behind (cloak.gdshaderinc): -1 not hidden, 0 standing still
+## (Hider's still opacity) up to 1 moving (its moving opacity).
+func cloak_strength() -> float:
+	var h: HiderAbility = _hider()
 	if h == null:
-		h = DEFAULT_HIDER
-	return h.opacity(_motor)
+		return -1.0
+	if h.moving_opacity <= h.still_opacity:
+		return 0.0
+	return clampf(inverse_lerp(h.still_opacity, h.moving_opacity, h.opacity(_motor)), 0.0, 1.0)
+
+
+## The Hider hiding this player now, or null. Hidden is the time left alone: a game that draws
+## someone else with a stale ability (a mid-match join) still hides them, at Hider's numbers.
+func _hider() -> HiderAbility:
+	if _slots == null or _slots.invis_t <= 0.0 or _motor == null:
+		return null
+	var h: HiderAbility = _slots.active as HiderAbility
+	return h if h != null else DEFAULT_HIDER
 
 
 ## UAV (placeholder): a copy of the body as it stands now, drawn only as an outline that shows
@@ -86,11 +103,11 @@ func set_color(c: Color) -> void:
 	var body := get_node_or_null(^"Body") as MeshInstance3D
 	if body == null:
 		return
-	var mat := body.material_override as StandardMaterial3D
+	var mat := Cloak.own_material(body) as StandardMaterial3D
 	if mat == null:
 		mat = StandardMaterial3D.new()
 		mat.roughness = 0.75
-		body.material_override = mat
+		Cloak.set_own_material(body, mat)
 	mat.albedo_color = c
 
 
@@ -155,15 +172,23 @@ func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = move_toward(_flash, 0.0, FLASH_FADE * delta)
 		(_bubble.material_override as ShaderMaterial).set_shader_parameter(&"flash", _flash)
-	var o: float = opacity()
-	if o < 1.0 or _drawn_opacity < 1.0:  # every frame while hidden: the held gun can be rebuilt
-		_drawn_opacity = o
-		for n: Node in find_children("*", "GeometryInstance3D", true, false):
-			if n != _bubble:
-				(n as GeometryInstance3D).transparency = 1.0 - o
-		# A see-through body still casts a full shadow (GeometryInstance3D.transparency leaves
-		# shadows on), which gave a hidden player away: none while hidden.
-		var body := get_node_or_null(^"Body") as GeometryInstance3D
-		if body != null:
-			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if o < 1.0 \
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var cs: float = cloak_strength()
+	if cs >= 0.0:  # every frame while hidden: the held gun can be rebuilt
+		if _cloak == null:
+			_cloak = Cloak.material(false)
+		_cloak.set_shader_parameter(&"cloak_strength", cs)
+		Cloak.cover(self, _cloak, [_bubble])
+		_set_shadow(false)
+		_cloaked = true
+	elif _cloaked:
+		Cloak.uncover(self)
+		_set_shadow(true)
+		_cloaked = false
+
+
+## A cloaked body casts no shadow: a full shadow would give a hidden player away.
+func _set_shadow(on: bool) -> void:
+	var body := get_node_or_null(^"Body") as GeometryInstance3D
+	if body != null:
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
