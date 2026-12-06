@@ -122,6 +122,13 @@ func shot_from() -> Vector3:
 	return view_model.apparent(m.global_position) if input.is_multiplayer_authority() else m.global_position
 
 
+## Where this player looks as drawn on this game: the body's yaw and the motor's pitch. Unlike
+## Motor.aim_dir it also holds for a player this game only draws (others' games): their motor never
+## runs here, so its yaw stays 0, while the body turns with view_place and RemoteView.
+func seen_aim_dir() -> Vector3:
+	return -(Basis(Vector3.UP, rotation.y) * Basis(Vector3.RIGHT, motor.pitch)).z
+
+
 ## The transform a view_place stands for.
 static func place_transform(place: Vector4) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, place.w), Vector3(place.x, place.y, place.z))
@@ -202,7 +209,7 @@ func refresh_owner() -> void:
 	visuals.setup(local)
 	apply_color()
 	view_model.setup(self, local)
-	world_model.setup(weapon, life, motor.aim_dir)
+	world_model.setup(weapon, life, seen_aim_dir)
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own
