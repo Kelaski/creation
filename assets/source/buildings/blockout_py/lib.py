@@ -747,13 +747,15 @@ def smooth_round(me, deg=ROUND_DEG):
     return True
 
 
-def smooth_pieces(objs, deg=ROUND_DEG):
+def smooth_pieces(objs, deg=ROUND_DEG, visible_col=False):
     """smooth_round over unjoined visible pieces; painted wall shells (custom prop "shell") and
-    collision bodies are left flat. Returns how many were smoothed."""
+    collision bodies are left flat, unless visible_col (finish(): there the -convcol hulls are the
+    visible pieces; shading never changes a collision shape). Returns how many were smoothed."""
     n = 0
     seen = set()
     for o in objs:
-        if o.type != "MESH" or o.get("shell") or "-col" in o.name or "convcol" in o.name or o.data in seen:
+        col = "-col" in o.name or "convcol" in o.name
+        if o.type != "MESH" or o.get("shell") or o.name.endswith("colonly") or (col and not visible_col) or o.data in seen:
             continue
         seen.add(o.data)
         n += smooth_round(o.data, deg)
@@ -766,7 +768,7 @@ def finish(name, sub="", ground=True):
     properties (a sign Face's face_size) go out as glTF extras."""
     blend = ROOT + "assets/source/buildings/%s%s.blend" % (sub, name)
     pushed = zf_clean(ground=ground)
-    smooth_pieces([o for o in bpy.data.objects if not o.name.endswith("-convcol")])
+    smooth_pieces([o for o in bpy.data.objects], visible_col=True)
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):
