@@ -1049,6 +1049,7 @@ def door_set():
         groups.append((door_key(wmm, hmm, d), 3.0 * k, [o for o in bpy.data.objects if o not in before]))
     pushed = zf_clean()
     float_report("door")
+    smooth_pieces([o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")])
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     for (name, xo, objs) in groups:
