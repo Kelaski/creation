@@ -242,10 +242,10 @@ for k in range(14):
     u = r.uniform(0.2, 3.8)
     if e in ("n", "s"):
         z = z0 if e == "s" else z1
-        obox("SkyShard", (x0 + u, ROOF_Y + 0.2, z + (0.03 if e == "s" else -0.03)), (r.uniform(0.05, 0.14), r.uniform(0.04, 0.1), 0.004), "glass", roll=r.uniform(-30, 30))
+        obox("SkyShard", (x0 + u, ROOF_Y + 0.2, z + (0.03 if e == "s" else -0.03)), (r.uniform(0.05, 0.14), r.uniform(0.04, 0.1), 0.004), "city_glass", roll=r.uniform(-30, 30))
     else:
         x = x0 if e == "w" else x1
-        obox("SkyShard", (x + (0.03 if e == "w" else -0.03), ROOF_Y + 0.2, z0 + u), (0.004, r.uniform(0.04, 0.1), r.uniform(0.05, 0.14)), "glass", pitch=r.uniform(-30, 30))
+        obox("SkyShard", (x + (0.03 if e == "w" else -0.03), ROOF_Y + 0.2, z0 + u), (0.004, r.uniform(0.04, 0.1), r.uniform(0.05, 0.14)), "city_glass", pitch=r.uniform(-30, 30))
 # Each bar's top end is its pivot, on the curb's inner face (Q1 grounding: their centers sat 35
 # and 45 cm off the pivots, so the bars swung clear of the curb and hung in the air).
 obox("SkyBar", (28.0, ROOF_Y - 0.6, z0 + 0.02), (0.03, 0.75, 0.03), "chrome", pitch=-35, pivot=(28.0, ROOF_Y + 0.12, z0 + 0.02))
@@ -253,7 +253,7 @@ obox("SkyBar", (x1 - 0.02, ROOF_Y - 0.35, 6.0), (0.03, 0.5, 0.03), "chrome", rol
 for k in range(18):
     x, z = r.uniform(x0 + 0.3, x1 - 0.3), r.uniform(z0 + 0.3, z1 - 0.3)
     if clear_of(SPOTS, x, 0.0, z) and not (RX0 - 0.1 < x < RX1 and z > 5.2):
-        obox("FloorGlass", (x, 0.04, z), (r.uniform(0.04, 0.1), 0.003, r.uniform(0.03, 0.07)), "glass", yaw=r.uniform(0, 180))
+        obox("FloorGlass", (x, 0.04, z), (r.uniform(0.04, 0.1), 0.003, r.uniform(0.03, 0.07)), "city_glass", yaw=r.uniform(0, 180))
 rubble((27.2, 0.015, 6.4), 0.5, 612, n=5, h=0.16, bricks=2)
 for (x, z) in ((23.0, 0.0), (33.0, 12.0), (23.0, 12.0)):
     box("Drain", x - 0.15, x + 0.15, ROOF_Y, ROOF_Y + 0.02, z - 0.15, z + 0.15, "steel_dk", collide=False)

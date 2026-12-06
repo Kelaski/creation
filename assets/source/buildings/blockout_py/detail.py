@@ -326,6 +326,13 @@ def open_shells(W, a0, a1, y0, y1, t, mk):
     p, q = W.P(a0, y0, pad), W.P(a1, y1, -t - pad)
     lo = (min(p[0], q[0]), y0, min(p[2], q[2]))
     hi = (max(p[0], q[0]), y1, max(p[2], q[2]))
+    return cut_box(lo, hi, mk)
+
+
+def cut_box(lo, hi, mk):
+    """Cuts the box lo..hi (Godot coordinates) out of every painted shell it reaches -- visual
+    only, the collision bodies stay whole. An exact boolean per shell; the cut faces take mk.
+    Returns how many shells it cut."""
     cutter = box("Cutter", lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], mk, collide=False)
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
@@ -344,6 +351,17 @@ def open_shells(W, a0, a1, y0, y1, t, mk):
         n += 1
     bpy.data.objects.remove(cutter)
     return n
+
+
+def skylight(panes, roof_y, t, gy0, gy1, mk="city_concrete", glass="city_glass_dirty"):
+    """A working skylight (art audit, 2026-12-06): each pane rect (x0, x1, z0, z1) is cut through
+    the roof's painted shells (roof_y - t .. roof_y; the roof between panes stays as the bars) and
+    glazed at gy0..gy1. The collision roof stays whole: like a window, the glass is see-through
+    but solid (no new route, no shot through). Recorded in S["skylights"] for art_audit_check."""
+    for (x0, x1, z0, z1) in panes:
+        cut_box((x0, roof_y - t - 0.05, z0), (x1, roof_y + 0.012, z1), mk)
+        box("SkyPane", x0, x1, gy0, gy1, z0, z1, glass, collide=False)
+        S.setdefault("skylights", []).append([round(v, 4) for v in (x0, x1, z0, z1, roof_y - t, gy1)])
 
 
 def glass_record(W, a0, a1, y0, y1, t, kind):
@@ -1088,6 +1106,7 @@ def finish_detail(name):
     S["clutter_cols"] = _clutter_collision()
     for (bn, kind, size, ctr) in S["clutter_cols"]:
         print("CLUTTERCOL %s %s %.2f x %.2f x %.2f m (x, y, z), centre %s" % (bn, kind, size[0], size[1], size[2], ctr))
+    smooth_pieces([o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")])
     groups = _clutter_groups()
     in_clutter = {x.name for (_n, objs) in groups for x in objs}
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and o.name not in in_clutter]
@@ -1129,7 +1148,8 @@ def finish_detail(name):
                                                      for e in S.get("proud", [])],
                    "openings": [[q if isinstance(q, str) else round(q, 4) for q in e] for e in S.get("openings", [])],
                    "lights": S.get("lights", []),
-                   "door_leaves": S.get("door_leaves", [])},
+                   "door_leaves": S.get("door_leaves", []),
+                   "skylights": S.get("skylights", [])},
                   fh, indent=0)
     blend = ROOT + "assets/source/buildings/%s.blend" % name
     bpy.ops.wm.save_as_mainfile(filepath=blend)

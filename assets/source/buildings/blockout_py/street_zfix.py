@@ -7,7 +7,9 @@
 # The fence panel is also narrowed to PANEL_MESH_WIDTH: ArenaBorder spaces posts PANEL_WIDTH (4 m)
 # apart and scales each panel to its post-to-post chord, so a 4 m panel's ends met its
 # neighbor's at the post center, flush rail tops overlapping inside the post.
-# Run: exec(open(".../street_zfix.py").read()); fix_all()   (or one: fix("bench"))
+# Run: exec(open(".../street_zfix.py").read()); fix_all()   (or one: fix("bench")). The props
+# with a generator (props.py, cars.py) are rebuilt there; only hydrant, trash_can and street_sign
+# still come from here.
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
@@ -37,6 +39,28 @@ def _narrow_panel():
     return half * 2.0
 
 
+def smooth_imported(objs):
+    """Art audit (2026-12-06): the round-tripped props (hydrant, trash can, street sign) came back
+    flat shaded. The glTF import keeps every flat face's corners apart and carries custom normals:
+    weld each visible mesh's corners, drop the custom normals, then lib.py smooth_round (curved
+    pieces smooth, hard edges sharp). Collision meshes are left alone."""
+    n = 0
+    for o in objs:
+        if o.type != "MESH" or "-col" in o.name or "convcol" in o.name:
+            continue
+        me = o.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+        bm.to_mesh(me)
+        bm.free()
+        if me.has_custom_normals:
+            with bpy.context.temp_override(object=o, active_object=o):
+                bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        n += smooth_round(me)
+    return n
+
+
 def fix(name):
     _load(name)
     note = ""
@@ -46,6 +70,7 @@ def fix(name):
     zf_delete_ground_faces(objs)
     pushed = zf_resolve(objs, split_materials=True)
     left = zf_resolve(objs, passes=1, split_materials=True)
+    smoothed = smooth_imported(objs)
     os.makedirs(ROOT + "assets/source/street", exist_ok=True)
     blend = ROOT + "assets/source/street/%s.blend" % name
     bpy.ops.wm.save_as_mainfile(filepath=blend)
@@ -58,7 +83,7 @@ def fix(name):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=STREET + name + ".glb", export_format="GLB", use_selection=False,
                                   export_yup=True, export_apply=True, export_extras=True)
-    print("%s: %d z-fight pushes, %d left%s" % (name, pushed, left, note))
+    print("%s: %d z-fight pushes, %d left, %d pieces smoothed%s" % (name, pushed, left, smoothed, note))
 
 
 def fix_all():

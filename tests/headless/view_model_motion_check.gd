@@ -181,12 +181,9 @@ func _area(poly: PackedVector2Array) -> float:
 func _verts(mesh: Mesh) -> PackedVector3Array:
 	if _vert_cache.has(mesh):
 		return _vert_cache[mesh] as PackedVector3Array
-	var all := PackedVector3Array()
-	for s: int in mesh.get_surface_count():
-		all.append_array(mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-	var out := PackedVector3Array()  # at most ~300 a part keeps the check quick
-	var step: int = maxi(1, all.size() / 300)
-	for i: int in range(0, all.size(), step):
-		out.append(all[i])
+	# The part's convex hull points: every extreme any projection of the part can have, so the
+	# outline is exact and quick. (It once kept every Nth vertex, about 300 a part; smooth shading
+	# welds a curved part's corners, so the stride skipped other points and the outline shrank.)
+	var out: PackedVector3Array = mesh.create_convex_shape(true, false).points
 	_vert_cache[mesh] = out
 	return out

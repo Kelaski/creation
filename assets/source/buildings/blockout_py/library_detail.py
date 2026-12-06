@@ -284,13 +284,30 @@ box("Puddle", 10.6, 11.9, 4.016, 4.018, -32.0, -30.3, "city_grime", collide=Fals
 # Skylight over the atrium (a low curb with grimy panes, one smashed), vents, drains, a hatch curb.
 # 6 cm, never a ledge (Q1 solid_look: at 16 cm, the panes on it read as a solid slab you walked
 # through ankle-deep; there is no step-up, so it stays walk-through and low).
-box("SkyCurb", AX0, AX1, 8.0, 8.06, AZ0, AZ1, "city_concrete", collide=False)
+# Art audit (2026-12-06): the panes were flat paint on a solid roof. Now a curb ring round real
+# panes over the atrium, the roof cut under each pane and left as the bars between them (steel
+# glazing bars on top); the collision roof stays whole (see-through, solid: no new route). The
+# smashed pane is boarded over with a plywood sheet.
+for (a0, a1, b0, b1) in ((AX0, AX1, AZ0, AZ0 + 0.1), (AX0, AX1, AZ1 - 0.1, AZ1),
+                         (AX0, AX0 + 0.1, AZ0 + 0.1, AZ1 - 0.1), (AX1 - 0.1, AX1, AZ0 + 0.1, AZ1 - 0.1)):
+    box("SkyCurb", a0, a1, 8.0, 8.06, b0, b1, "city_concrete", collide=False)
+panes = []
 for i in range(4):
     for j in range(3):
         x0, z0 = AX0 + 0.1 + i * 1.2, AZ0 + 0.1 + j * 1.95
         if (i, j) == (2, 1):
+            box("SkyBoard", x0 - 0.03, x0 + 1.15, 8.0, 8.025, z0 - 0.03, z0 + 1.9, "boards", collide=False)
             continue
-        box("SkyPane", x0, x0 + 1.12, 8.06, 8.075, z0, z0 + 1.87, "glass_dirty", collide=False)
+        panes.append((x0, x0 + 1.12, z0, z0 + 1.87))
+skylight(panes, 8.0, 0.3, 8.035, 8.05)
+for i in range(3):  # glazing bars over the roof strips between the panes
+    x = AX0 + 0.1 + i * 1.2 + 1.12
+    box("SkyBar", x, x + 0.08, 8.0, 8.045, AZ0 + 0.1, AZ1 - 0.1, "steel_dk", collide=False)
+for j in range(2):
+    z = AZ0 + 0.1 + j * 1.95 + 1.87
+    for i in range(4):
+        x0 = AX0 + 0.1 + i * 1.2
+        box("SkyBar", x0, x0 + 1.12, 8.0, 8.045, z, z + 0.08, "steel_dk", collide=False)
 for (x, z) in ((4.0, -32.5), (13.5, -22.0), (7.0, -21.5)):
     tube("Vent", (x, 8.0, z), (x, 8.32, z), 0.09, "steel", 8)
     obox("VentCap", (x, 8.36, z), (0.17, 0.045, 0.17), "steel", yaw=15)
@@ -327,11 +344,12 @@ for (W, a0, a1, y) in ((WF("z", -0.7, 1), -33.9, -20.5, 0.0), (WF("z", 14.7, -1)
     # The skirting starts inside the ground floor's 1.5 cm plate (its foot is not flush with the
     # bookcases' feet, which stand on the plate).
     band(W, a0, a1, y + 0.007, y + 0.13, 0.02, "city_wood_dark", [h for h in holes if h[2] < y + 0.2])
-for (x, z) in ((6.0, -27.2), (9.0, -27.2), (7.5, -25.6), (7.5, -28.8)):
+# Each rod hangs from a bar between skylight panes (art audit: the roof over the atrium is glass).
+for (x, z) in ((6.26, -27.2), (8.66, -27.2), (7.46, -25.6), (7.46, -28.8)):
     tube("PendantRod", (x, 7.7, z), (x, 5.6, z), 0.01, "steel_dk", 4)
     _hull("PendantShade", [(x + 0.32 * math.cos(2 * math.pi * i / 10), 5.45, z + 0.32 * math.sin(2 * math.pi * i / 10)) for i in range(10)] +
           [(x + 0.08 * math.cos(2 * math.pi * i / 10), 5.65, z + 0.08 * math.sin(2 * math.pi * i / 10)) for i in range(10)], "green_paint", False)
-    obox("PendantBulb", (x, 5.43, z), (0.08, 0.03, 0.08), "bulb_dead" if (x, z) != (7.5, -25.6) else "lit")
+    obox("PendantBulb", (x, 5.43, z), (0.08, 0.03, 0.08), "bulb_dead" if (x, z) != (7.46, -25.6) else "lit")
 for (W, a, y) in ((WF("z", -0.7, 1), -31.5, 2.2), (WF("z", -0.7, 1), -31.5, 6.2), (WF("z", 14.7, -1), -23.5, 6.2), (WF("x", -33.9, 1), 5.6, 2.2), (WF("x", -33.9, 1), 10.4, 6.2)):
     # (Q1 fix round: the shade was a box hung 2 cm off its plate, the staircase shot's "floating
     # teal rectangle"; it now sits on a brass arm out of the plate, and tapers like a shade.)

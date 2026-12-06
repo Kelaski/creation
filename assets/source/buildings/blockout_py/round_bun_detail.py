@@ -91,7 +91,7 @@ for i in WINDOWS:
     Wi.box("Pendant", -0.05, 0.05, 2.02, 2.1, 0.008, 0.016, "bulb_dead" if r.random() < 0.3 else "bulb")
     Wi.box("PendantCord", -0.005, 0.005, 2.1, 2.28, 0.008, 0.016, "black")
     if r.random() < 0.5:
-        shards(Wi, -H + 0.06, H - 0.06, 0.92, 2.3, 0.032, 1120 + i, mk="glass")
+        shards(Wi, -H + 0.06, H - 0.06, 0.92, 2.3, 0.032, 1120 + i, mk="city_glass")
     Wi.decal("WinGrime", -H + 0.06, H - 0.06, 0.92, 1.4, "city_grime", d=0.04)
 for k in range(N):
     if (k - 1) % N in WINDOWS or k in WINDOWS:

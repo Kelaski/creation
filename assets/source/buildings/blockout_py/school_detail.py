@@ -300,8 +300,15 @@ for x in range(4, 18, 2):
     box("Sleeper", x - 0.1, x + 0.1, 12.0, 12.08, 1.0, 1.4, "city_wood_dark", collide=False)
 tube("RoofPipe", (3.6, 12.15, 1.2), (18.0, 12.15, 1.2), 0.07, "pipe", 8)  # on the sleepers (Q1: 3.5 cm over them)
 tube("RoofPipe", (18.0, 12.15, 1.2), (18.35, 12.15, 1.2), 0.07, "pipe", 8)
-box("SkyCurb", 11.0, 13.0, 12.0, 12.06, 3.0, 5.0, "city_concrete", collide=False)  # 6 cm (Q1, as the library's)
-box("SkyGlass", 11.08, 12.92, 12.06, 12.08, 3.08, 4.92, "glass_dirty", collide=False)
+# A working skylight over the floor-3 middle classroom (art audit, 2026-12-06: the pane was flat
+# paint on a solid roof): a 6 cm curb ring (Q1, as the library's) round a real pane, the roof cut
+# under it; the collision roof stays whole (see-through, solid). z 2.9..4.7 keeps it clear of the
+# room's two ceiling tubes (z 2.2 and 5.0).
+SKY_S = (11.0, 13.0, 2.9, 4.7)
+for (a0, a1, b0, b1) in ((SKY_S[0], SKY_S[1], SKY_S[2], SKY_S[2] + 0.08), (SKY_S[0], SKY_S[1], SKY_S[3] - 0.08, SKY_S[3]),
+                         (SKY_S[0], SKY_S[0] + 0.08, SKY_S[2] + 0.08, SKY_S[3] - 0.08), (SKY_S[1] - 0.08, SKY_S[1], SKY_S[2] + 0.08, SKY_S[3] - 0.08)):
+    box("SkyCurb", a0, a1, 12.0, 12.06, b0, b1, "city_concrete", collide=False)
+skylight([(SKY_S[0] + 0.08, SKY_S[1] - 0.08, SKY_S[2] + 0.08, SKY_S[3] - 0.08)], 12.0, 0.3, 12.035, 12.05)
 for (x0, x1, z0, z1) in ((5.0, 7.5, 5.5, 7.0), (14.5, 16.0, 6.5, 8.5), (2.5, 3.6, 8.0, 9.4)):
     box("Puddle", x0, x1, 12.008, 12.01, z0, z1, "city_grime", collide=False)
 obox("Antenna", (8.0, 12.06, 4.5), (1.2, 0.03, 0.03), "steel", yaw=30)
