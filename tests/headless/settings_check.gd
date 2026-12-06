@@ -163,6 +163,9 @@ func test_rebind_and_reset() -> void:
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_XBUTTON1
 	GameSettings.bind_slot(&"ability", 1, mouse)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	GameSettings.bind_slot(&"reload", 1, wheel)
 	var ability_first: InputEvent = GameSettings.slots(&"ability")[0] as InputEvent
 	GameSettings.save()
 	GameSettings.reset()
@@ -173,6 +176,9 @@ func test_rebind_and_reset() -> void:
 	var a: Array = GameSettings.slots(&"ability")
 	_check(s[0] != null and s[1] != null and (s[0] as InputEventKey).physical_keycode == KEY_K and (s[1] as InputEventKey).physical_keycode == KEY_L, "both key slots survive a save and a load")
 	_check(a[1] is InputEventMouseButton and (a[1] as InputEventMouseButton).button_index == MOUSE_BUTTON_XBUTTON1, "a mouse-button binding survives a save and a load")
+	var r: Array = GameSettings.slots(&"reload")
+	_check(r[1] is InputEventMouseButton and (r[1] as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP and GameSettings.event_text(r[1] as InputEvent) == "Wheel up",
+			"a Wheel up binding survives a save and a load")
 	_check((a[0] == null) == (ability_first == null) and (a[0] == null or GameSettings.event_text(a[0] as InputEvent) == GameSettings.event_text(ability_first)), "the untouched primary slot survives too")
 	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and GameSettings.ACTIONS.has(&"self_kill") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.has(&"spray") and GameSettings.ACTIONS.size() == 15, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
 	var cfg := ConfigFile.new()
@@ -360,6 +366,30 @@ func test_settings_screen() -> void:
 	del.pressed = true
 	s.binding_button(&"jump", 0).gui_input.emit(del)
 	_check(GameSettings.slots(&"jump")[0] == null, "Delete on a slot clears it")
+	var tabs_kb := s.get_node(^"%Tabs") as TabContainer
+	tabs_kb.current_tab = 5
+	await get_tree().process_frame
+	var slot: Button = s.binding_button(&"jump", 1)
+	slot.pressed.emit()
+	var page: ScrollContainer = null
+	var up: Node = slot.get_parent()
+	while up != null and page == null:
+		page = up as ScrollContainer
+		up = up.get_parent()
+	var top: int = page.scroll_vertical if page != null else 0
+	for pressed: bool in [true, false]:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		w.pressed = pressed
+		w.factor = 1.0
+		w.position = slot.get_global_rect().get_center()
+		w.global_position = w.position
+		get_viewport().push_input(w, true)
+	await get_tree().process_frame
+	var wheel_slot: Variant = GameSettings.slots(&"jump")[1]
+	_check(wheel_slot is InputEventMouseButton and (wheel_slot as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN and slot.text == "Wheel down",
+			"scrolling while a slot waits binds Wheel down to it (%s)" % slot.text)
+	_check(page == null or page.scroll_vertical == top, "that scroll binds, it does not scroll the page (%d -> %d)" % [top, page.scroll_vertical if page != null else 0])
 	var back: Array[bool] = []
 	s.back_pressed.connect(func() -> void: back.append(true))
 	(s.get_node(^"%Back") as Button).pressed.emit()

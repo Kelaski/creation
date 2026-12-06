@@ -41,6 +41,7 @@ func _ready() -> void:
 	test_joiner_view_is_shown_view()
 	test_ticks_only_in_the_tree()
 	test_mouse_strafe_turn()
+	await test_wheel_binding_presses()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -290,4 +291,58 @@ func test_mouse_strafe_turn() -> void:
 	p.yaw = -0.10
 	p.gather()
 	_check(p.strafe_turn == 1, "mouse strafe on: gather sends the turn")
+	p.queue_free()
+
+
+func _wheel(button: MouseButton) -> void:
+	for pressed: bool in [true, false]:  # a notch: press and release together
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = pressed
+		e.factor = 1.0
+		Input.parse_input_event(e)
+
+
+## A wheel notch bound to an action is a press (scroll to jump), and back-to-back notches are
+## separate presses, though no notch is ever held when the frame polls it.
+func test_wheel_binding_presses() -> void:
+	var p := _fresh()
+	var bind := InputEventMouseButton.new()
+	bind.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	InputMap.action_add_event(&"jump", bind)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_WHEEL_UP
+	InputMap.action_add_event(&"ability", up)
+	await get_tree().process_frame
+	p.gather()
+	p.clear_presses()
+	# An event parsed now is read at the next frame's start, and an await resumes before that
+	# frame's _process: so a notch is seen one frame after it lands.
+	_wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	p.gather()
+	_check(p.jump_pressed, "a wheel-down notch bound to Jump reaches the tick as a jump")
+	_check(not p.ability_pressed, "it does not press what wheel up is bound to")
+	p.clear_presses()
+	await get_tree().process_frame
+	p.gather()
+	_check(not p.jump_pressed and not p.jump_held, "no scrolling, no jump (%s %s)" % [p.jump_pressed, p.jump_held])
+	_wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	await get_tree().process_frame
+	_wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	await get_tree().process_frame
+	p.gather()
+	p.clear_presses()
+	await get_tree().process_frame
+	p.gather()
+	_check(p.jump_pressed, "a notch on the very next frame is a new jump, not a hold")
+	p.clear_presses()
+	_wheel(MOUSE_BUTTON_WHEEL_UP)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	p.gather()
+	_check(p.ability_pressed and not p.jump_pressed, "wheel up bound to Ability uses the ability")
+	InputMap.action_erase_event(&"jump", bind)
+	InputMap.action_erase_event(&"ability", up)
 	p.queue_free()

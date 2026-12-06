@@ -123,20 +123,46 @@ func _process(_delta: float) -> void:
 		_latch(false, false, false, false, Vector2.ZERO)
 		latch_interact(false)
 		return
+	_count_new_presses()
 	var mouse: Array[bool] = _mouse_buttons(
-		Input.is_action_pressed(&"fire"),
-		Input.is_action_pressed(&"ads"),
+		down(&"fire"),
+		down(&"ads"),
 		Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	_latch(
-		Input.is_action_pressed(&"jump"),
-		Input.is_action_pressed(&"crouch"),
-		Input.is_action_pressed(&"crouch_only"),
-		Input.is_action_pressed(&"ability"),
+		down(&"jump"),
+		down(&"crouch"),
+		down(&"crouch_only"),
+		down(&"ability"),
 		Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back"),
 		mouse[0],
 		mouse[1],
-		Input.is_action_pressed(&"reload"))
-	latch_interact(Input.is_action_pressed(INTERACT_ACTION))
+		down(&"reload"))
+	latch_interact(down(INTERACT_ACTION))
+
+
+## Held now, or pressed since the last frame. A mouse wheel notch is a press and a release in the
+## same frame, so the held state alone never sees it; this counts it as one frame's press.
+static func down(action: StringName) -> bool:
+	return Input.is_action_pressed(action) or Input.is_action_just_pressed(action)
+
+
+## A press this frame is a new press even when the action looked held last frame, so wheel notches
+## in back-to-back frames are separate taps (scroll to jump), not one long hold.
+func _count_new_presses() -> void:
+	if Input.is_action_just_pressed(&"jump"):
+		_jump_now = false
+	if Input.is_action_just_pressed(&"crouch"):
+		_crouch_now = false
+	if Input.is_action_just_pressed(&"crouch_only"):
+		_crouch_only_now = false
+	if Input.is_action_just_pressed(&"ability"):
+		_ability_now = false
+	if Input.is_action_just_pressed(&"fire"):
+		_fire_now = false
+	if Input.is_action_just_pressed(&"reload"):
+		_reload_now = false
+	if Input.is_action_just_pressed(INTERACT_ACTION):
+		_interact_now = false
 
 
 ## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Self-kill (SELF_KILL_KEY), Scoreboard
