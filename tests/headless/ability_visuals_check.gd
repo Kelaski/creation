@@ -144,8 +144,8 @@ func _left_side_every_weapon() -> void:
 	vm._process(DT)
 
 
-## Hidden by Hider, your own gun and hands turn see-through too (others see you at
-## HiderAbility.opacity), a bit more solid while moving than standing still, so you can tell it's on.
+## Hidden by Hider, your own gun and hands are drawn with the same cloak as your body (as others
+## see the gun you hold), stronger while moving than standing still.
 func _hider_shows_on_view() -> void:
 	var vm: ViewModel = _p.view_model
 	var s: AbilitySlots = _p.slots
@@ -155,29 +155,36 @@ func _hider_shows_on_view() -> void:
 	_p.velocity = Vector3.ZERO
 	_av.update(DT)
 	vm._process(DT)
-	_check(is_equal_approx(vm.view_alpha(), 1.0) and is_zero_approx(_gun_transparency(vm)), "not hidden: your gun is solid")
+	_check(vm.cloak_material() == null and not _gun_cloaked(vm), "not hidden: your gun is drawn as usual")
 	s.invis_t = hider.time
 	_av.update(DT)
 	vm._process(DT)
-	var still: float = vm.view_alpha()
-	_check(still < 0.6 and is_equal_approx(_gun_transparency(vm), 1.0 - still), "hidden standing still: your gun is see-through (%.2f)" % still)
+	var m: ShaderMaterial = vm.cloak_material()
+	_check(m != null and _gun_cloaked(vm), "hidden: your gun and hands are drawn with the cloak")
+	var still: float = float(m.get_shader_parameter(&"cloak_strength")) if m != null else -1.0
+	_check(is_equal_approx(still, _p.visuals.cloak_strength()), "...at your body's strength standing still (%.2f)" % still)
 	_p.velocity = Vector3(6, 0, 0)
 	_av.update(DT)
 	vm._process(DT)
-	_check(vm.view_alpha() > still, "hidden and moving: a bit more solid (%.2f vs %.2f)" % [vm.view_alpha(), still])
+	var moving: float = float(m.get_shader_parameter(&"cloak_strength")) if m != null else -1.0
+	_check(moving > still and is_equal_approx(moving, _p.visuals.cloak_strength()), "hidden and moving: stronger, as your body (%.2f vs %.2f)" % [moving, still])
 	s.invis_t = 0.0
 	_p.velocity = Vector3.ZERO
 	_av.update(DT)
 	vm._process(DT)
-	_check(is_zero_approx(_gun_transparency(vm)), "Hider over: your gun is solid again")
+	_check(vm.cloak_material() == null and not _gun_cloaked(vm), "Hider over: your gun is drawn as usual again")
 	s.active = was
 
 
-## The see-through amount of the view model's first mesh.
-func _gun_transparency(vm: ViewModel) -> float:
-	for n: Node in vm.find_children("*", "GeometryInstance3D", true, false):
-		return (n as GeometryInstance3D).transparency
-	return -1.0
+## Whether every mesh of the view model is drawn with the view cloak.
+func _gun_cloaked(vm: ViewModel) -> bool:
+	var any: bool = false
+	for n: Node in vm.find_children("*", "MeshInstance3D", true, false):
+		var sm := (n as MeshInstance3D).material_override as ShaderMaterial
+		if sm == null or sm.shader != Cloak.VIEW_SHADER:
+			return false
+		any = true
+	return any
 
 
 func _bubble_flashes_on_hit() -> void:

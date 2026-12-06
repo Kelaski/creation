@@ -83,7 +83,7 @@ func update(delta: float) -> void:
 		elif _magnet_t > 0.0:
 			hold = &"magnet"
 		_p.view_model.set_left_hold(hold)
-		_p.view_model.set_hidden_opacity(_p.visuals.opacity())
+		_p.view_model.set_cloak(_p.visuals.cloak_strength())
 
 
 ## Where the rope starts: your first-person left hand on screen, or another player's bean hand.
