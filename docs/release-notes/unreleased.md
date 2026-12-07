@@ -1,6 +1,7 @@
 **New**
 
 **Changed**
+- Top speed is now capped at 22 m/s (was 20); Unstoppable still adds 10.
 - Hider now cloaks you: other players see only a blurry, colorless shimmer of what's behind you, your held gun included, and your own gun looks the same.
 
 **Fixed**
