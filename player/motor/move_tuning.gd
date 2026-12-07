@@ -30,9 +30,9 @@ extends Resource
 @export var air_strafe_accel: float = 40.0
 @export var air_wish_cap: float = 0.8
 @export var air_speed_limit: float = 17.0
-## Global top speed (horizontal), whatever you're doing: 20 m/s since 2026-12-05 (TagRush: 30).
+## Global top speed (horizontal), whatever you're doing: 22 m/s since 2026-12-07 (20 on 2026-12-05; TagRush: 30).
 ## Unstoppable still adds its bonus on top.
-@export var speed_cap: float = 20.0
+@export var speed_cap: float = 22.0
 @export var gravity: float = 16.0
 @export var jump_v: float = 6.4
 @export var jump_buffer: float = 0.1  ## a jump pressed this long before landing still happens
