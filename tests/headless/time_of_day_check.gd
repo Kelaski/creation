@@ -352,6 +352,10 @@ func _check_cycle() -> void:
 	var jumps: Array[String] = []
 	var prev_dir: Vector3 = Vector3.ZERO
 	var prev_moon: bool = false
+	var darkest_key: float = INF
+	for id: String in TimeOfDay.CYCLE_NAMES:
+		darkest_key = minf(darkest_key, DayCycle.brightness(ArenaTimeOfDay.PRESETS[id]))
+	var dark: Array[String] = []
 	for s: int in int(c.loop_seconds):
 		c.sample(float(s), p)
 		if order.is_empty() or order[-1] != p.id:
@@ -360,6 +364,8 @@ func _check_cycle() -> void:
 			night_s += 1
 		if p.ambient_luminance() < TimeOfDay.MIN_AMBIENT_LUMINANCE - EPS:
 			low.append("%d s: %.3f" % [s, p.ambient_luminance()])
+		if DayCycle.brightness(p) < darkest_key - EPS:
+			dark.append("%d s: %.3f" % [s, DayCycle.brightness(p)])
 		var dir: Vector3 = p.light_direction()
 		if s > 0 and p.is_moon == prev_moon and dir.dot(prev_dir) < cos(deg_to_rad(5.0)):
 			jumps.append("%d s" % s)
@@ -370,6 +376,7 @@ func _check_cycle() -> void:
 	_check(order == PackedStringArray(["day", "golden_hour", "dusk", "night", "dusk", "golden_hour", "day"]),
 			"cycle: day, golden hour, dusk, night, dawn, back to day (%s)" % [order])
 	_check(night_s >= 120 and night_s <= 180, "cycle: full night lasts about a sixth of the loop (%d s)" % night_s)
+	_check(dark.is_empty(), "cycle: never darker than its darkest preset, %.3f (%s)" % [darkest_key, dark.slice(0, 5)])
 	_check(low.is_empty(), "cycle: ambient never under the readable-night floor (%s)" % [low.slice(0, 5)])
 	_check(jumps.is_empty(), "cycle: the light never jumps more than 5 deg a second; sun and moon swap below the horizon (%s)" % [jumps.slice(0, 5)])
 	c.sample(c.loop_seconds + 10.0, p)

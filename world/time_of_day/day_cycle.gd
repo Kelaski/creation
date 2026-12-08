@@ -90,10 +90,26 @@ func sample(t: float, out: TimeOfDay) -> void:
 		out.light_azimuth = az_b
 		out.light_energy = b.light_energy * s
 		out.disk_size = b.disk_size
+	# Across sun and moon the direct light fades out and back in: the ambient makes up what it
+	# loses, so the handover is never darker than the darker of its two presets.
+	if a.is_moon != b.is_moon:
+		var want: float = minf(brightness(a), brightness(b))
+		var short: float = want - brightness(out)
+		var amb_lum: float = out.ambient_luminance() / maxf(out.ambient_energy, 0.001)
+		if short > 0.0 and amb_lum > 0.0:
+			out.ambient_energy += short / amb_lum
 	# Readable night at every moment, not only at the keys (lerping color and energy can dip).
 	var lum: float = out.ambient_luminance()
 	if lum < TimeOfDay.MIN_AMBIENT_LUMINANCE and lum > 0.0:
 		out.ambient_energy *= TimeOfDay.MIN_AMBIENT_LUMINANCE / lum
+
+
+## A rough measure of how lit the ground is: ambient luminance plus the direct light's luminance
+## on flat ground (none while the light is under the horizon).
+static func brightness(p: TimeOfDay) -> float:
+	var c: Color = p.light_color
+	var direct: float = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) * p.light_energy * maxf(sin(deg_to_rad(p.light_elevation)), 0.0)
+	return p.ambient_luminance() + direct
 
 
 func _azimuth(k: int, p: TimeOfDay) -> float:
