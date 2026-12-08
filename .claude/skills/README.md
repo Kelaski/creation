@@ -10,6 +10,7 @@ licensed; the license texts are in `LICENSES/`.
 | godot-prompter (skillsmith marketplace) | 1.18.0 | github.com/jame581/GodotPrompter | LICENSES/godot-prompter.txt |
 | superpowers (superpowers-marketplace) | 7.0.2 | github.com/obra/superpowers | LICENSES/superpowers.txt |
 | andrej-karpathy-skills (karpathy-skills) | 1.0.0 | github.com/forrestchang/andrej-karpathy-skills | LICENSES/andrej-karpathy-skills.txt |
+| blender-skills (commit 6a3a46f, skills v1.2.0) | 1.2.0 | github.com/EL4CTEO/blender-skills | LICENSES/blender-skills.txt |
 
 As project skills they load under bare names (`godot-grill`, `brainstorming`),
 not the plugin-prefixed names (`godot-prompter:godot-grill`,
@@ -26,3 +27,12 @@ Pruned 2026-12-06 to cut context use: skills for C#, XR, mobile, web, GDExtensio
 - **godot-prompter:** `3d-essentials`, `ability-system`, `addon-development`, `ai-navigation`, `animation-system`, `assets-pipeline`, `audio-system`, `camera-system`, `component-system`, `dedicated-server`, `dependency-injection`, `dialogue-system`, `event-bus`, `gdscript-advanced`, `gdscript-patterns`, `godot-code-review`, `godot-debugging`, `godot-grill`, `godot-optimization`, `godot-project-setup`, `godot-testing`, `godot-ui`, `hud-system`, `input-handling`, `inventory-system`, `math-essentials`, `multiplayer-basics`, `multiplayer-sync`, `multithreading`, `particles-vfx`, `physics-system`, `player-controller`, `procedural-generation`, `rendering-pipeline`, `resource-pattern`, `responsive-ui`, `save-load`, `scene-organization`, `shader-basics`, `state-machine`, `tween-animation`, `using-godot-prompter`
 - **superpowers:** `brainstorming`, `executing-plans`, `finishing-a-development-branch`, `receiving-code-review`, `requesting-code-review`, `systematic-debugging`, `test-driven-development`, `using-git-worktrees`, `verification-before-completion`, `writing-plans`
 - **andrej-karpathy-skills:** `karpathy-guidelines`
+- **blender-skills:** `blender-core`, `blender-asset-qa`, `blender-hardsurface-modeling`, `blender-character-rigging`, `blender-animation`
+
+## blender-skills notes
+
+Added 2026-12-08: 5 of the upstream 28 skills, each read in full, with no network calls (the only subprocess is `blender-core/scripts/run_in_blender.py` starting a local Blender, plus `wslpath` on WSL). The `scripts/_bpyx.py` copies are identical, as upstream ships them. The one local edit: `blender-core/SKILL.md`'s routing table lists only the vendored skills plus the account skills this project uses.
+
+Left out on purpose: Unity/Unreal/Roblox/web export and optimization (`blender-export-pipelines`, `blender-game-optimization`), render-only looks that don't reach Godot (`blender-stylized-npr`, `blender-time-of-day`, `blender-weather-fx`, `blender-lighting-lookdev`, `blender-rendering`), texture workflows the vertex-color generators don't use (`blender-pbr-materials`, `blender-texturing`, `blender-texture-baking`, `blender-retopology-uv`), Geometry Nodes and terrain (`blender-geometry-nodes`, `blender-environment-kits`), conventions that clash with ours (`blender-scene-setup`), the chained playbooks that need the missing skills (`blender-workflow-recipes`), and work the game has no use for yet (`blender-sculpting`, `blender-clothing`, `blender-hair-grooming`, `blender-facial-shapekeys`, `blender-simulation`, `blender-video-editing`, `blender-addon-development`, `blender-pipeline-automation`).
+
+To update, copy the newer `skills/<name>/` folders over these, re-apply the routing-table edit, and read the diff for network calls before committing.

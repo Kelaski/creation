@@ -9,7 +9,9 @@
 - Composition with small `Node` or `Resource` scripts, not deep inheritance. Connect signals in code.
 
 ## 3D Assets (Blender MCP)
-- Use the `blender-modeler` and `environment-artist` skills. Rich detail, no plain boxes; real lights in fixtures (groups `tod_interior` / `tod_street` / `tod_neon`).
+- Rich detail, no plain boxes; real lights in fixtures (groups `tod_interior` / `tod_street` / `tod_neon`).
+- Skills: `blender-core` first in any Blender session (5.x API, MCP/headless patterns; replaces `blender-modeler`, which predates 4.1). `blender-director` plans multi-step assets; `environment-artist` for buildings and street props; `blender-hardsurface-modeling` for weapons, ability props and hand-made models; `blender-character-rigging` and `blender-animation` for the player rig, weights and clips (`loop_check.py` on cycles); `asset-optimization` before exporting a new model. Style-kit bevels and palette win over the skills' defaults.
+- QA: run `blender-asset-qa` `qa_check.py` (pass `uv=False` for vertex-colored models, which have no real UVs) on the player, weapons and hand-made models before calling them done; generator art stays gated by `tests/headless/art_audit_check`. Scripts sit in `.claude/skills/<skill>/scripts/`; import them in MCP calls as `blender-core` shows.
 - Buildings and street props come from the generators in `assets/source/buildings/blockout_py/` and `assets/source/street/street_py/`. Edit the generator and regenerate; never hand-edit a `.glb`.
 - Style: read `docs/art/style-kit.md` before modeling. New generators exec `assets/source/style/style_kit.py` after `lib.py` and use palette names, `add_bevel` and `paint()`.
 - Collision meshes end in `-col` or `-convcol`; `*_post_import.gd` maps name prefixes to collision layers. Export `.glb` to `res://assets/models/`.
