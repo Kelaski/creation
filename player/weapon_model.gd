@@ -72,7 +72,7 @@ const HAND_REST: Dictionary = {
 const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazine
 const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
-const _SHELL_HOLD: Vector3 = Vector3(0.015, 0.02, 0.05)  ## a shell pinched by its brass end, from the far side, so it shows ahead of the hand
+const _SHELL_HOLD: Vector3 = Vector3(-0.055, 0.02, 0.0)  ## a shell pinched by its brass end, from the far side, so it shows ahead of the hand
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
 ## after the last. "gun" moves the whole model.
@@ -102,9 +102,9 @@ const RELOAD: Dictionary = {
 		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD]]},
 	},
 	"sniper": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.04, -0.02, 0.02), Vector3(-16, 8, 24)],
-			[0.7, Vector3(-0.04, -0.02, 0.02), Vector3(-16, 8, 24)], [0.74, Vector3(-0.04, -0.015, 0.0), Vector3(-12, 8, 26)],
-			[0.8, Vector3(-0.04, -0.02, 0.02), Vector3(-16, 8, 22)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.06, -0.06, -0.14), Vector3(-14, 25, 65)],
+			[0.7, Vector3(-0.06, -0.06, -0.14), Vector3(-14, 25, 65)], [0.74, Vector3(-0.06, -0.055, -0.15), Vector3(-11, 25, 67)],
+			[0.8, Vector3(-0.06, -0.06, -0.14), Vector3(-14, 25, 63)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Bolt": [[0.12, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.3, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)],
 			[0.68, Vector3.ZERO, Vector3(0, 0, 65)], [0.74, Vector3.ZERO, Vector3.ZERO]],
@@ -154,7 +154,7 @@ const FULL: Dictionary = {
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(-0.06, 0.0, -0.17), Vector3(-10, 20, -100)],  # pushed out, muzzle down, rolled over: the loading port faces you
+	"shotgun": [Vector3(-0.08, -0.10, -0.22), Vector3(-10, 35, -165)],  # pushed out, muzzle down, rolled over: the loading port faces you
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
 ## Between shots, on the share of the time until the next shot can go.
