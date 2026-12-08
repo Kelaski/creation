@@ -8,8 +8,8 @@
 # HEIGHT tall. One mesh object per hitbox part ("head", "chest", "pelvis", "thigh_r", "shin_r",
 # "foot_r", and the same _l) plus "arms" (drawn, not hittable), every origin at the feet:
 # PlayerVisuals moves each part with PlayerHitboxes.part_transform to pose the crouch. The arms
-# carry a "crouch" shape key instead: re-aimed at the lowered gun from the leaned shoulders; the
-# chest has one too, for the shoulders' bend, so the two meet when crouched.
+# carry a "crouch" shape key instead, re-aimed at the lowered gun from the leaned shoulders. Every
+# other part has a "crouch" key too, for its joints' bends, so the parts stay joined when crouched.
 # One painted material, "body", recolored in Godot to the player's lobby color.
 # Run: exec(open(".../player_model.py").read()); build()
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
@@ -115,6 +115,10 @@ def build():
                     fb.rotation_euler = (math.radians(FINGER_CURL_DEG if f > 1 else 25.0), 0.0, 0.0)
     bpy.context.view_layer.update()
 
+    for sd in ("R", "L"):
+        tail = g(M @ (rig.matrix_world @ rig.pose.bones["lowerarm02." + sd].tail))
+        print("standing wrist %s misses its target by %.3f m" % (sd, (tail - wrists[sd]).length))
+
     # Each face's part (from the bone weights of its vertices), as a face attribute that survives
     # the mask, the pose and the decimation.
     me0 = human.data
@@ -170,18 +174,40 @@ def build():
     up = _crouch_up(L)
     sh_mid = (L["upperarm01.R"] + L["upperarm01.L"]) * 0.5
     arms_shift = up @ sh_mid - sh_mid  # the gun moves with the shoulders, without turning
-    # Crouched arms: lean the whole rig about the hips, re-aim the wrists at the lowered gun, and
-    # keep every vertex's crouched place for the arms' shape key.
+    # Crouched model: pose the rig the way each part's crouch transform moves it (the legs folded,
+    # the upper body leaned, the head level), re-aim the wrists at the lowered gun, and keep every
+    # vertex's crouched place for the parts' shape keys. Vertices weighted across two parts blend
+    # between them, so the parts stay joined when crouched.
+    neck = L["neck02"]
+    crouch = _crouch_parts(L, up)
     Gb = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Godot -> Blender
     W = rig.matrix_world
-    up_fb = Gb @ up @ Gb.inverted()  # the same in final Blender space
-    up_rig = W.inverted() @ Mi @ up_fb @ M @ W
+    fb = {n: Gb @ t @ Gb.inverted() for n, t in crouch.items()}  # the same in final Blender space
+    m0 = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
+    # A bone that starts a part (no parent, or a parent in another part) takes its part's move;
+    # the bones below it follow. The arms are left to the IK.
+    anchors = []
     for pb in rig.pose.bones:
-        if pb.parent is None:
-            pb.matrix = up_rig @ pb.matrix
+        part = part_of_bone(pb.name)
+        if part == "arms" or part not in fb:
+            continue
+        if pb.parent is None or part_of_bone(pb.parent.name) != part:
+            depth = 0
+            q = pb.parent
+            while q is not None:
+                depth += 1
+                q = q.parent
+            anchors.append((depth, pb.name, part))
+    for depth, n, part in sorted(anchors):
+        t_rig = W.inverted() @ Mi @ fb[part] @ M @ W
+        rig.pose.bones[n].matrix = t_rig @ m0[n]
+        bpy.context.view_layer.update()
     for sd in ("R", "L"):
         targets[sd].location = mp(wrists[sd] + arms_shift)
     bpy.context.view_layer.update()
+    for sd in ("R", "L"):
+        tail = g(M @ (rig.matrix_world @ rig.pose.bones["lowerarm02." + sd].tail))
+        print("crouched wrist %s misses its target by %.3f m" % (sd, (tail - (wrists[sd] + arms_shift)).length))
     dg = bpy.context.evaluated_depsgraph_get()
     dg.update()
     me_c = bpy.data.meshes.new_from_object(human.evaluated_get(dg), depsgraph=dg)
@@ -222,15 +248,15 @@ def build():
         out.normals_split_custom_set_from_vertices(ns)
         ob = bpy.data.objects.new(name, out)
         S["coll"].objects.link(ob)
-        if name in ("arms", "chest"):
-            # The arms' crouch is all in the key; the chest's key holds only the shoulders' bend,
-            # in its own frame (PlayerVisuals also turns the chest by its crouch transform).
-            undo = Matrix.Identity(4) if name == "arms" else up_fb.inverted()
-            ob.shape_key_add(name="Basis")
-            key = ob.shape_key_add(name="crouch")
-            key.value = 0.0  # standing by default; PlayerVisuals drives it
-            for i, co in enumerate(cp):
-                key.data[i].co = undo @ co
+        # Every part's crouch shape, in its own frame: PlayerVisuals also moves each hitbox part by
+        # its crouch transform, so the key holds what that move alone gets wrong (the bends at the
+        # joints). The arms have no transform: their key holds their whole crouch.
+        undo = fb[name].inverted() if name in fb else Matrix.Identity(4)
+        ob.shape_key_add(name="Basis")
+        key = ob.shape_key_add(name="crouch")
+        key.value = 0.0  # standing by default; PlayerVisuals drives it
+        for i, co in enumerate(cp):
+            key.data[i].co = undo @ co
         objs[name] = ob
         pts[name] = [g(v.co) for v in out.vertices]
     bpy.data.meshes.remove(me)
@@ -274,21 +300,7 @@ def build():
     rad["foot_r"] = max(rad["foot_r"], 0.045)
     rad["foot_l"] = max(rad["foot_l"], 0.045)
 
-    # Crouch: legs folded with the feet planted, the upper body leaning forward about the hips.
-    crouch = {}
-    hips_mid = (hit["thigh_r"][0] + hit["thigh_l"][0]) * 0.5
-    for k in ("_r", "_l"):
-        H, K = hit["thigh" + k]
-        A = hit["shin" + k][1]
-        lt, ls = (K - H).length, (A - K).length
-        H2 = Vector((H.x, CROUCH_HIP_Y, A.z + CROUCH_HIP_BACK))
-        K2 = _knee(H2, A, lt, ls)
-        crouch["thigh" + k] = _rigid(H, K, H2, K2)
-        crouch["shin" + k] = _rigid(K, A, K2, A)
-        crouch["foot" + k] = Matrix.Identity(4)
-    crouch["pelvis"] = up
-    crouch["chest"] = up
-    crouch["head"] = Matrix.Translation(up @ neck - neck)  # the head stays level
+    # Crouch: computed above (_crouch_parts), from the same landmarks as these hitboxes.
     head_top = (hit["head"][1] + crouch["head"].to_translation()).y + rad["head"]
     print("crouched head top %.3f (capsule 1.012)" % head_top)
 
@@ -318,6 +330,25 @@ def _crouch_up(L):
     hips_mid2 = Vector((hips_mid.x, CROUCH_HIP_Y, L["foot.R"].z + CROUCH_HIP_BACK))
     lean = Matrix.Rotation(math.radians(-CROUCH_LEAN_DEG), 4, "X")
     return Matrix.Translation(hips_mid2) @ lean @ Matrix.Translation(-hips_mid)
+
+
+def _crouch_parts(L, up):
+    """Each hitbox part's crouch turn-and-move (Godot space): legs folded with the feet planted,
+    the pelvis and chest leaning with `up`, the head kept level."""
+    crouch = {}
+    for sd, k in (("R", "_r"), ("L", "_l")):
+        H, K, A = L["upperleg01." + sd], L["lowerleg01." + sd], L["foot." + sd]
+        lt, ls = (K - H).length, (A - K).length
+        H2 = Vector((H.x, CROUCH_HIP_Y, A.z + CROUCH_HIP_BACK))
+        K2 = _knee(H2, A, lt, ls)
+        crouch["thigh" + k] = _rigid(H, K, H2, K2)
+        crouch["shin" + k] = _rigid(K, A, K2, A)
+        crouch["foot" + k] = Matrix.Identity(4)
+    crouch["pelvis"] = up
+    crouch["chest"] = up
+    neck = L["neck02"]
+    crouch["head"] = Matrix.Translation(up @ neck - neck)  # the head stays level
+    return crouch
 
 
 def _move_modifier(ob, name, index):
