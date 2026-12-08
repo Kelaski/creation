@@ -201,7 +201,7 @@ def curved_mag(top, a0, a1, length, w, d0, d1, ch, m, acc, n=10, rib=True):
             y += -math.cos(am) * step
             z += -math.sin(am) * step
         return out
-    def sweep(xo, hw, hd, chh, mk, i0=0, i1=None):
+    def sweep(xo, hw, hd, chh, mk, i0=0, i1=None, bevel=0.0015):
         bm = _bm.new()
         rings = []
         for (c, T, N, t) in frames()[i0:i1]:
@@ -222,12 +222,12 @@ def curved_mag(top, a0, a1, length, w, d0, d1, ch, m, acc, n=10, rib=True):
         ob = bpy.data.objects.new(_name("P"), me)
         S["coll"].objects.link(ob)
         ob["nonconvex"] = 1
-        ob["bevel"] = 0.0015
+        ob["bevel"] = bevel
         return part("Mag", ob)
     sweep(0.0, w, lambda t: d0 + (d1 - d0) * t, ch, m)
     if rib:
         for sx in (-1, 1):
-            sweep(sx * (w - 0.001), 0.0025, lambda t: 0.4 * (d0 + (d1 - d0) * t), 0.001, "gun", 1, -1)  # ribs stop short of both ends
+            sweep(sx * (w - 0.001), 0.0025, lambda t: 0.4 * (d0 + (d1 - d0) * t), 0.001, "gun", 1, -1, bevel=0.0003)  # ribs stop short of both ends; a bevel under their 1 mm corners
     c, T, N, _ = frames()[-1]
     part("Mag", obox("P", (c[0], c[1] + T[1] * 0.004, c[2] + T[2] * 0.004), (w + 0.002, 0.006, d1 + 0.003), acc, pitch=a1))
 
