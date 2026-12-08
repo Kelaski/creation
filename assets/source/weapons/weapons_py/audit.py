@@ -6,6 +6,8 @@
 #   the renderer can't tell which is in front; reload-only parts (hidden at rest) are left out;
 # - moving-part clips: a vertex of a moving part (pump, bolt, charging handle, drum) inside a solid
 #   Body piece by more than CLIP_TOL anywhere along its motion (the WeaponModel tracks' extremes).
+# - floating groups: pieces that touch neither the rest of the gun nor each other's way to it (the
+#   gun must be one connected object; reload-only parts left out).
 # All maths in Godot coordinates (x right, y up, guns along -z). Nothing is exported or saved.
 import math
 from mathutils import Vector, Matrix
@@ -197,10 +199,41 @@ def clips(wid, pieces, pivots):
     return found
 
 
+TOUCH = 0.0005
+
+
+def floating(pieces):
+    """Groups of pieces not connected (by touching or overlapping) to the biggest group."""
+    ps = [p for p in pieces if p["part"] not in HIDDEN_AT_REST]
+    trees = [BVHTree.FromPolygons(p["verts"], [tuple(f.vertices) for f in p["obj"].data.polygons]) for p in ps]
+    root = list(range(len(ps)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    for i in range(len(ps)):
+        for j in range(i + 1, len(ps)):
+            A, B = ps[i], ps[j]
+            if any(A["lo"][k] > B["hi"][k] + TOUCH or B["lo"][k] > A["hi"][k] + TOUCH for k in range(3)):
+                continue
+            if (trees[i].overlap(trees[j]) or any(_inside(v, B, -TOUCH) for v in A["verts"])
+                    or any(_inside(v, A, -TOUCH) for v in B["verts"])):
+                root[find(i)] = find(j)
+    groups = {}
+    for i in range(len(ps)):
+        groups.setdefault(find(i), []).append(ps[i])
+    out = sorted(groups.values(), key=len, reverse=True)[1:]
+    return [(len(g), g[0]["part"], g[0]["mat"], tuple(round(x, 3) for x in (g[0]["lo"] + g[0]["hi"]) * 0.5)) for g in out]
+
+
 def audit(wid):
     pieces, pivots = _pieces(wid)
     zf = zfights(pieces)
     cl = clips(wid, pieces, pivots)
+    fl = floating(pieces)
     for o in [p["obj"] for p in pieces]:
         bpy.data.objects.remove(o, do_unlink=True)
     print("%s: %d z-fight pairs, %d clipping part poses" % (wid, len(zf), len(cl)))
@@ -208,7 +241,10 @@ def audit(wid):
         print("  zfight %s/%s (%s/%s) %.1f mm2 at %s" % (z[0], z[1], z[2], z[3], z[4] * 1e6, z[5]))
     for c in cl:
         print("  clip %s at %s: %d vertices inside the body %s" % c)
-    return len(zf), len(cl)
+    print("%s: %d floating groups" % (wid, len(fl)))
+    for f in fl:
+        print("  floating %d piece(s), %s %s at %s" % f)
+    return len(zf), len(cl), len(fl)
 
 
 def audit_all():

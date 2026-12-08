@@ -64,7 +64,7 @@ const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
 const HAND_REST: Dictionary = {
 	"ar": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.29)]},
-	"shotgun": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["Pump", Vector3(-0.025, -0.055, 0.0)]},
+	"shotgun": {&"R": ["", Vector3(-0.012, -0.055, 0.08)], &"L": ["Pump", Vector3(-0.018, -0.05, 0.0)]},
 	"sniper": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.3)]},
 	"gl": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(0.0, -0.06, -0.3)]},
 	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0)], &"L": ["", Vector3(0.0, 0.0, -0.09)]},
@@ -72,7 +72,7 @@ const HAND_REST: Dictionary = {
 const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazine
 const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
-const _SHELL_HOLD: Vector3 = Vector3(0.0, -0.035, 0.03)  ## a shell pinched from below and behind
+const _SHELL_HOLD: Vector3 = Vector3(-0.004, -0.062, 0.016)  ## a shell held from below and outside, on the ball hand
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
 ## after the last. "gun" moves the whole model.
@@ -120,13 +120,17 @@ const RELOAD: Dictionary = {
 	},
 }
 ## Per round of a round-by-round reload (shotgun shells, launcher grenades).
+## The shotgun's shell comes up from below its left side and is pushed into the loading gate there.
+const _SHELL_OUT: Vector3 = Vector3(-0.045, -0.028, 0.03)  ## where a shell first shows
+const _SHELL_NEAR: Vector3 = Vector3(-0.012, -0.004, 0.012)  ## lined up with the gate
+const _SHELL_IN: Vector3 = Vector3(0.022, 0.0, -0.016)  ## pushed inside, then gone
 const ROUND: Dictionary = {
 	"shotgun": {
-		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(0.0, 0.012, 0.0), Vector3(5, 0, -3)], [0.65, Vector3.ZERO, Vector3.ZERO]],
-		"Shell": [[0.0, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.3, Vector3(0.0, 0.0, 0.02), Vector3.ZERO],
-			[0.48, Vector3(0.0, 0.055, -0.07), Vector3.ZERO]],
-		"show": {&"Shell": [0.0, 0.5]},
-		"hands": {&"L": [[0.0, 0.34, "Shell", _SHELL_HOLD]]},
+		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.42, Vector3(0.004, 0.006, 0.0), Vector3(2, 0, -4)], [0.62, Vector3.ZERO, Vector3.ZERO]],
+		"Shell": [[0.0, _SHELL_OUT, Vector3(0, -25, 0)], [0.2, _SHELL_NEAR, Vector3(0, -8, 0)],
+			[0.3, Vector3.ZERO, Vector3.ZERO], [0.44, _SHELL_IN, Vector3.ZERO]],
+		"show": {&"Shell": [0.0, 0.45]},
+		"hands": {&"L": [[0.0, 0.36, "Shell", _SHELL_HOLD]]},
 	},
 	"gl": {
 		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
@@ -140,27 +144,27 @@ const FULL: Dictionary = {
 	"shotgun": {
 		"gun": [[0.85, Vector3.ZERO, Vector3.ZERO], [0.9, Vector3(0.0, 0.02, 0.03), Vector3(-6, 0, -12)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
-			[0.04, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.1, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.15, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.19, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.25, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.3, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.34, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.4, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.45, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.49, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.55, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.6, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.64, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.7, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.75, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.79, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)]],
+			[0.04, _SHELL_OUT, Vector3(0, -25, 0)], [0.09, _SHELL_NEAR, Vector3(0, -8, 0)], [0.115, Vector3.ZERO, Vector3.ZERO], [0.15, _SHELL_IN, Vector3.ZERO],
+			[0.19, _SHELL_OUT, Vector3(0, -25, 0)], [0.24, _SHELL_NEAR, Vector3(0, -8, 0)], [0.265, Vector3.ZERO, Vector3.ZERO], [0.3, _SHELL_IN, Vector3.ZERO],
+			[0.34, _SHELL_OUT, Vector3(0, -25, 0)], [0.39, _SHELL_NEAR, Vector3(0, -8, 0)], [0.415, Vector3.ZERO, Vector3.ZERO], [0.45, _SHELL_IN, Vector3.ZERO],
+			[0.49, _SHELL_OUT, Vector3(0, -25, 0)], [0.54, _SHELL_NEAR, Vector3(0, -8, 0)], [0.565, Vector3.ZERO, Vector3.ZERO], [0.6, _SHELL_IN, Vector3.ZERO],
+			[0.64, _SHELL_OUT, Vector3(0, -25, 0)], [0.69, _SHELL_NEAR, Vector3(0, -8, 0)], [0.715, Vector3.ZERO, Vector3.ZERO], [0.75, _SHELL_IN, Vector3.ZERO],
+			[0.79, _SHELL_OUT, Vector3(0, -25, 0)]],
 		"Pump": [[0.82, Vector3.ZERO, Vector3.ZERO], [0.89, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.96, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Shell": [[0.04, 0.155], [0.19, 0.305], [0.34, 0.455], [0.49, 0.605], [0.64, 0.755]]},
-		"hands": {&"L": [[0.02, 0.12, "Shell", _SHELL_HOLD], [0.17, 0.27, "Shell", _SHELL_HOLD],
-			[0.32, 0.42, "Shell", _SHELL_HOLD], [0.47, 0.57, "Shell", _SHELL_HOLD], [0.62, 0.72, "Shell", _SHELL_HOLD]]},
+		"hands": {&"L": [[0.02, 0.13, "Shell", _SHELL_HOLD], [0.17, 0.28, "Shell", _SHELL_HOLD], [0.32, 0.43, "Shell", _SHELL_HOLD],
+			[0.47, 0.58, "Shell", _SHELL_HOLD], [0.62, 0.73, "Shell", _SHELL_HOLD]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(-0.04, 0.03, 0.04), Vector3(-12, 8, -75)],  # muzzle tipped down, out of the way
+	"shotgun": [Vector3(-0.02, 0.0, -0.02), Vector3(-12, 6, -30)],  # muzzle down, its loading gate turned to you
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
 	"shotgun": {
-		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.5, Vector3(0.0, -0.01, 0.02), Vector3(-3, 0, -8)], [0.78, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.5, Vector3(0.004, -0.008, 0.012), Vector3(-2, 0, -5)], [0.78, Vector3.ZERO, Vector3.ZERO]],
 		"Pump": [[0.32, Vector3.ZERO, Vector3.ZERO], [0.52, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.76, Vector3.ZERO, Vector3.ZERO]],
 	},
 	"sniper": {
