@@ -279,8 +279,8 @@ def shotgun():
     tb((0.0, 0.02, -0.12), (0.0, 0.02, -0.6), 0.02, "gun_dk", sides=16)      # barrel
     tb((0.0, 0.02, -0.585), (0.0, 0.02, -0.61), 0.024, "gun", sides=16)      # muzzle ring
     tb((0.0, -0.019, -0.12), (0.0, -0.019, -0.54), 0.018, "gun", sides=14)   # tube magazine, seated under the barrel
-    tb((0.0, -0.019, -0.535), (0.0, -0.019, -0.56), 0.021, "gun_dk", sides=14)
-    knurl((0.0, -0.019, -0.538), (0.0, -0.019, -0.556), 0.022, 3)
+    tb((0.0, -0.019, -0.535), (0.0, -0.019, -0.56), 0.0205, "gun_dk", sides=12)
+    knurl((0.0, -0.019, -0.538), (0.0, -0.019, -0.556), 0.0225, 3)
     # Heat shield wrapped over the barrel, with slots.
     loft([(-0.48, octp(0.023, 0.02, 0.046, 0.009)), (-0.17, octp(0.023, 0.02, 0.046, 0.009))], "gun_lt")
     for k in range(7):
@@ -291,7 +291,7 @@ def shotgun():
     tb((-0.012, -0.046, -0.501), (0.012, -0.046, -0.501), 0.007, "gun_lt", sides=10)
     bx((0.0, 0.05, -0.59), (0.004, 0.012, 0.006), "gun_dk")                  # bead post
     bl((0.0, 0.066, -0.59), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.072 (clear over the rib)
-    tape_band(-0.155, -0.135, 0.021, 0.041, 0.0005)                          # duct tape where barrel meets receiver
+    tape_band(-0.45, -0.425, 0.023, 0.044, 0.002)                            # duct tape round the barrel, shield and magazine
     # Side saddle: four spare shells standing in an elastic carrier on the left.
     bx((-0.033, -0.002, -0.02), (0.004, 0.022, 0.064), "gun_dk")
     for k in range(4):
