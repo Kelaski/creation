@@ -200,7 +200,7 @@ def ar_m4():
     loft([(-0.12, octp(0.027, -0.046, 0.002, 0.009)), (0.12, octp(0.027, -0.046, 0.002, 0.009))], "gun_lt")
     loft([(-0.112, octp(0.026, -0.05, -0.03, 0.006)), (-0.038, octp(0.026, -0.05, -0.03, 0.006))], "gun_lt")
     loft([(-0.116, octp(0.03, -0.072, -0.05, 0.007)), (-0.034, octp(0.03, -0.072, -0.05, 0.007))], "gun")
-    bx((0.0295, 0.024, -0.03), (0.001, 0.013, 0.05), "gun_lt")                # dust cover
+    bx((0.0288, 0.024, -0.03), (0.0012, 0.013, 0.05), "gun_lt")               # dust cover, seated on the upper
     tb((0.024, 0.032, 0.05), (0.04, 0.032, 0.05), 0.008, "gun_lt", sides=10)  # forward assist
     bx((-0.0285, -0.02, 0.05), (0.003, 0.006, 0.014), "gun_dk", pitch=30)     # selector
     bx((-0.0285, -0.03, -0.02), (0.003, 0.01, 0.006), "gun_dk")               # mag release
@@ -221,7 +221,7 @@ def ar_m4():
     bx((0.0, -0.041, -0.27), (0.012, 0.004, 0.09), "gun_dk")
     loft([(-0.388, octp(0.03, -0.034, 0.04, 0.012)), (-0.4, octp(0.03, -0.034, 0.04, 0.012))], "gun_dk")
     tape_band(-0.235, -0.21, 0.036, 0.044, 0.002, pad=0.007)
-    bx((0.0, -0.066, -0.222), (0.0105, 0.02, 0.0015), "tape", pitch=25)
+    bx((0.018, -0.064, -0.222), (0.009, 0.02, 0.0015), "tape", pitch=-25, roll=-12)  # torn tail
     # Barrel, A-frame front sight on the gas block, birdcage flash hider.
     tb((0.0, 0.01, -0.39), (0.0, 0.01, -0.53), 0.014, "gun_dk", sides=16)
     loft([(-0.42, octp(0.015, -0.006, 0.03, 0.006)), (-0.445, octp(0.015, -0.006, 0.03, 0.006))], "gun")
@@ -286,7 +286,7 @@ def ar_akm():
         screw((side * 0.0295, 0.0, -0.12), "x", r=0.004)
     # Right side: the long safety lever and the charging handle's slot.
     bx((0.0285, 0.009, 0.045), (0.0015, 0.006, 0.055), "gun_dk", pitch=-3)
-    bx((0.029, 0.0, 0.1), (0.0025, 0.01, 0.006), "gun_dk")                    # its thumb tab
+    bx((0.0305, 0.0, 0.1), (0.002, 0.01, 0.006), "gun_dk")                    # its thumb tab
     bx((0.0275, 0.022, 0.068), (0.0012, 0.0035, 0.054), "gun_dk")               # slot the handle runs in
     # Rifle-blue furniture: a fat lower hand guard and an upper guard round the gas tube.
     loft([(-0.165, octp(0.03, -0.037, 0.017, 0.011)), (-0.34, octp(0.03, -0.037, 0.017, 0.011))], acc)
