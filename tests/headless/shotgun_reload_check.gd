@@ -1,0 +1,290 @@
+extends MoveTestBase
+## Your shotgun in first person: each shell is carried to the loading port by the hand, goes in
+## through the port (not through the receiver's skin) as the ammo counter ticks, and can be seen on
+## the way; carried at a run the gun takes little of the screen.
+
+## The loading port on the gun's underside (weapons.py shotgun()), gun frame, m.
+const PORT_Y: float = -0.0505
+const PORT_X: float = 0.015
+const PORT_Z: Vector2 = Vector2(-0.08, 0.02)  ## the receiver itself: |x| < 0.03, |z| < 0.13
+## The shell's outline in its own frame (weapons.py): from nose to brass, this radius.
+const SHELL_Z: Array[float] = [-0.029, -0.008, 0.014, 0.037]
+const SHELL_R: float = 0.011
+const GRID: Vector2i = Vector2i(192, 108)
+const STEP: float = 1.0 / 60.0
+## Most of the screen the gun and hands may cover carried at a run.
+const RUN_COVER_MAX: float = 0.075
+
+var _vm: ViewModel
+var _w: PlayerWeapon
+
+
+func _ready() -> void:
+	await _prepare()
+	_play(false)
+	_play(true)
+	_seen()
+	var cover: float = _run_cover()
+	_check(cover <= RUN_COVER_MAX, "carried at a run it covers %.1f%% of the screen (at most %.1f%%)" % [cover * 100.0, RUN_COVER_MAX * 100.0])
+	_finish()
+
+
+func _prepare() -> void:
+	await _setup(60.0)
+	await _place(Vector3(0.0, 1.0, 0.0))
+	get_tree().root.size = Vector2i(1920, 1080)
+	_vm = _p.view_model
+	_vm.setup(_p, true)
+	_vm.set_process(false)  # stepped by hand
+	_w = _p.weapon
+	_w.weapon_id = "shotgun"
+	_vm._process(0.0)
+
+
+func _shell() -> Node3D:
+	return _vm._model.get_node(^"Shell") as Node3D
+
+
+## A point of the shell in the gun's frame.
+func _on_shell(local: Vector3) -> Vector3:
+	return _shell().transform * local
+
+
+## Runs a reload as it plays, a frame at a time: two shells one after the other, or the full one.
+func _play(full: bool) -> void:
+	var what: String = "full reload" if full else "shell reload"
+	_w.ammo = 0 if full else 1
+	_w.reload_full = full
+	var duration: float = _w.reload_duration()
+	var rounds: int = 1 if full else 3
+	var lag: float = 0.0
+	var jump: float = 0.0
+	var outside: Array[String] = []
+	var shells: int = 0
+	var seated: int = 0
+	var last_in: float = 0.0
+	var was_visible: bool = false
+	var deepest: float = -INF
+	var last_t: float = 0.0
+	var before: Vector3 = Vector3.INF
+	for r: int in rounds:
+		var frames: int = int(duration / STEP)
+		for f: int in frames:
+			var t: float = f * STEP / duration
+			_w.reloading = duration * (1.0 - t)
+			_vm._process(STEP)
+			var hand: Vector3 = _vm._hands.position_of(&"L")
+			if before != Vector3.INF and (r > 0 or full and t > 0.1 and t < 0.77):
+				jump = maxf(jump, hand.distance_to(before))
+			before = hand
+			var shell: Node3D = _shell()
+			if shell.visible:
+				if not was_visible:
+					shells += 1
+					deepest = -INF
+				var settled: bool = r > 0 or t > (0.06 if full else 0.2)  # the hand reaches over first
+				if settled:
+					lag = maxf(lag, hand.distance_to(_on_shell(WeaponModel._SHELL_HOLD)))
+				for z: float in SHELL_Z:
+					var p: Vector3 = _on_shell(Vector3(0.0, 0.0, z))
+					var in_receiver: bool = p.y > PORT_Y + 0.002 and p.y < 0.05 and absf(p.x) < 0.03 and absf(p.z) < 0.13
+					if in_receiver and (absf(p.x) > PORT_X or p.z < PORT_Z.x or p.z > PORT_Z.y) and outside.size() < 1:
+						outside.append("t %.2f: %s" % [t, p])
+				deepest = minf(_on_shell(Vector3(0.0, 0.0, SHELL_Z[0])).y, _on_shell(Vector3(0.0, 0.0, SHELL_Z[-1])).y)
+				last_t = t
+			elif was_visible:
+				if deepest >= PORT_Y - 0.003:
+					seated += 1
+				last_in = last_t
+			was_visible = shell.visible
+	_check(shells >= (5 if full else 3), "%s: shells are shown going in (%d)" % [what, shells])
+	_check(lag < 0.012, "%s: the hand carries each shell all the way in (up to %.1f cm off it)" % [what, lag * 100.0])
+	_check(jump < 0.04, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
+	_check(outside.is_empty(), "%s: the shell goes in through the loading port, not the receiver's skin (%s)" % [what, outside])
+	_check(seated >= shells - (0 if full else 1) and seated > 0, "%s: each shell ends up inside the port before it vanishes (%d of %d)" % [what, seated, shells])
+	if not full:
+		_check(last_in >= 0.75, "%s: the shell goes in as the counter ticks (gone at %.2f of the round)" % [what, last_in])
+	_w.reloading = 0.0
+	_w.reload_full = false
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## While a shell is on its way to the port (not yet inside), you can see it, and the port too.
+func _seen() -> void:
+	_w.ammo = 1
+	_w.reload_full = false
+	var duration: float = _w.reload_duration()
+	var shares: Array[float] = []
+	var port: float = 1.0
+	for t: float in [0.25, 0.35, 0.45, 0.55, 0.65]:
+		_pose_round(t, duration)
+		if _shell().visible and _on_shell(Vector3.ZERO).y < PORT_Y - SHELL_R:
+			shares.append(_shell_seen())
+		port = minf(port, _port_seen())
+	var total: float = 0.0
+	var least: float = 1.0
+	for s: float in shares:
+		total += s
+		least = minf(least, s)
+	_check(shares.size() >= 3, "shell reload: the shell is on its way for a good part of the round (%d moments)" % shares.size())
+	_check(not shares.is_empty() and least >= 0.45 and total / shares.size() >= 0.6,
+		"shell reload: the shell on its way in is in plain view (least %.0f%%, mean %.0f%%)" % [least * 100.0, total / maxf(shares.size(), 1.0) * 100.0])
+	var cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+	_pose_round(0.5, duration)
+	var barrel: Vector3 = cam * _vm.muzzle().global_position - cam * _vm._model.global_position
+	var pitch: float = rad_to_deg(atan2(barrel.y, Vector2(barrel.x, barrel.z).length()))
+	_check(pitch < -6.0, "shell reload: the muzzle points down (%.0f degrees)" % pitch)
+	var cover: float = _cover()
+	_check(cover <= 0.085, "shell reload: the gun and hands cover %.1f%% of the screen (at most 8.5%%)" % (cover * 100.0))
+	_check(port >= 0.7, "shell reload: you can see the loading port (%.0f%% of it)" % (port * 100.0))
+	_w.reloading = 0.0
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## Poses `t` into a round, the reload's hold and the hand's reach already settled.
+func _pose_round(t: float, duration: float) -> void:
+	_w.reloading = duration * (1.0 - t)
+	_vm._reloading = true
+	_vm._hold = 1.0
+	_vm._reload_w = 1.0
+	for i: int in 8:
+		_vm._hands.update(_vm._animate(0.0)[2] as Dictionary, 0.05)
+	_vm._process(0.0)
+
+
+## Gun triangles in the camera's frame ("Shell" left out unless asked for).
+func _triangles(with_shell: bool) -> PackedVector3Array:
+	var to_cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+	var out := PackedVector3Array()
+	var hands: Array[Node] = [_vm._hands.node(&"L"), _vm._hands.node(&"R")]
+	for n: Node in _vm._model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi in hands or mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		if not with_shell and (mi.name == &"Shell" or mi.get_parent().name == &"Shell"):
+			continue
+		var x: Transform3D = to_cam * mi.global_transform
+		for v: Vector3 in mi.mesh.get_faces():
+			out.append(x * v)
+	return out
+
+
+## The hand balls in the camera's frame: [center, radius].
+func _balls() -> Array:
+	var to_cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+	var out: Array = []
+	for h: StringName in [&"L", &"R"]:
+		out.append([to_cam * _vm._hands.node(h).global_position, ViewHands.RADIUS])
+	return out
+
+
+## Where a camera-frame point shows, as shares of the half-screen (1 is the edge).
+func _screen(p: Vector3) -> Vector2:
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
+	var d: float = maxf(-p.z, 0.02)
+	var shift: Vector2 = ViewModel.view_shift()
+	return Vector2((p.x / d + shift.x) / (half_v * 16.0 / 9.0), (p.y / d + shift.y) / half_v)
+
+
+## Whether nothing in `tris` or the balls stands between the eye and camera-frame point `p`.
+func _clear(p: Vector3, tris: PackedVector3Array, balls: Array) -> bool:
+	var s: Vector2 = _screen(p)
+	if p.z > -0.02 or absf(s.x) > 0.97 or absf(s.y) > 0.97:
+		return false
+	var far: float = p.length()
+	var dir: Vector3 = p / far
+	for b: Array in balls:
+		var c: Vector3 = b[0]
+		if (c - dir * clampf(c.dot(dir), 0.0, far)).length() < float(b[1]):  # in front of p, or around it
+			return false
+	var end: Vector3 = dir * (far - 0.003)
+	for i: int in range(0, tris.size(), 3):
+		if Geometry3D.segment_intersects_triangle(Vector3.ZERO, end, tris[i], tris[i + 1], tris[i + 2]) != null:
+			return false
+	return true
+
+
+## Share of the shell's side facing you that is not hidden by the gun or a hand.
+func _shell_seen() -> float:
+	var to_cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+	var x: Transform3D = to_cam * _vm._model.global_transform * _shell().transform
+	var tris: PackedVector3Array = _triangles(false)
+	var balls: Array = _balls()
+	var seen: int = 0
+	var count: int = 0
+	for z: float in SHELL_Z:
+		var axis: Vector3 = x * Vector3(0.0, 0.0, z)
+		var side: Vector3 = (x.basis * Vector3.BACK).cross(axis).normalized()
+		var front: Vector3 = -axis.normalized()
+		for k: int in [-1, 0, 1]:
+			var p: Vector3 = axis + (front * (1.0 - 0.3 * absi(k)) + side * 0.8 * k).normalized() * SHELL_R * x.basis.get_scale().x
+			count += 1
+			seen += 1 if _clear(p, tris, balls) else 0
+	return float(seen) / count
+
+
+## Share of the loading port that neither the gun nor the hand on the grip hides from you.
+func _port_seen() -> float:
+	var x: Transform3D = _p.head.camera.global_transform.affine_inverse() * _vm._model.global_transform
+	var tris: PackedVector3Array = _triangles(false)
+	var grip_hand: Array = [_balls()[1]]
+	var seen: int = 0
+	var count: int = 0
+	for px: float in [-0.01, 0.0, 0.01]:
+		for pz: float in [-0.07, -0.05, -0.03, -0.01, 0.01]:
+			count += 1
+			seen += 1 if _clear(x * Vector3(px, PORT_Y - 0.004, pz), tris, grip_hand) else 0
+	return float(seen) / count
+
+
+## Share of the screen the gun and hands cover.
+func _cover() -> float:
+	var hit := PackedByteArray()
+	hit.resize(GRID.x * GRID.y)
+	var tris: PackedVector3Array = _triangles(true)
+	for i: int in range(0, tris.size(), 3):
+		if tris[i].z > -0.02 and tris[i + 1].z > -0.02 and tris[i + 2].z > -0.02:
+			continue
+		var a: Vector2 = _cell(tris[i])
+		var b: Vector2 = _cell(tris[i + 1])
+		var c: Vector2 = _cell(tris[i + 2])
+		var lo: Vector2 = a.min(b).min(c).floor().max(Vector2.ZERO)
+		var hi: Vector2 = a.max(b).max(c).ceil().min(Vector2(GRID) - Vector2.ONE)
+		for y: int in range(int(lo.y), int(hi.y) + 1):
+			for x: int in range(int(lo.x), int(hi.x) + 1):
+				if hit[y * GRID.x + x] == 0 and Geometry2D.point_is_inside_triangle(Vector2(x + 0.5, y + 0.5), a, b, c):
+					hit[y * GRID.x + x] = 1
+	for ball: Array in _balls():
+		var center: Vector3 = ball[0]
+		if center.z > -0.02:
+			continue
+		var at: Vector2 = _cell(center)
+		var radius: float = (_cell(center + Vector3(0.0, float(ball[1]), 0.0)) - at).length()
+		for y: int in GRID.y:
+			for x: int in GRID.x:
+				if Vector2(x + 0.5, y + 0.5).distance_to(at) <= radius:
+					hit[y * GRID.x + x] = 1
+	return float(hit.count(1)) / hit.size()
+
+
+func _cell(p: Vector3) -> Vector2:
+	var s: Vector2 = _screen(p)
+	return Vector2((s.x + 1.0) * 0.5 * GRID.x, (1.0 - s.y) * 0.5 * GRID.y)
+
+
+## The screen share carried at a full run.
+func _run_cover() -> float:
+	_w.reloading = 0.0
+	_w.ads_t = 0.0
+	_vm._reloading = false
+	_vm._hold = 0.0
+	_vm._since_fire = 10.0
+	_p.velocity = Vector3(0.0, 0.0, -_vm.bob_full_speed)
+	_vm._moving_for = 10.0
+	_vm._chest_w = 1.0
+	for i: int in 8:
+		_vm._hands.update(_vm._animate(0.0)[2] as Dictionary, 0.05)
+	_vm._process(0.0)
+	return _cover()
