@@ -31,6 +31,7 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 - Carried at a run the shotgun sits well down, only a bit showing at every Weapon FOV (User: "running with the shotgun still takes up a lot of bottom screen space").
 - Each shell is shoved home with a kick of the gun, and the pump racks hard (User: "the reload isnt as impactful").
 - At a narrow Weapon FOV the reload is held farther out and higher so the loading stays in view (`WeaponModel.HOLD_NARROW`).
+- Each shell is pressed half into the port, slid forward along the gun toward the tube under the barrel, then shoved in, like the first reload animation (User: "Have the reload slide the shell into the barrel and along the gun").
 
 ## Open / deferred
 - First-person hands and arms: the player character pass.

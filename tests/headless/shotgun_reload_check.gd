@@ -1,7 +1,7 @@
 extends MoveTestBase
 ## Your shotgun in first person: each shell is carried to the loading port by the hand, goes in
-## through the port (not through the receiver's skin) as the ammo counter ticks, and can be seen on
-## the way; each shell is slammed home with a kick and the pump racks hard; carried at a run the gun
+## through the port (not through the receiver's skin), slides forward along the gun toward the tube
+## under the barrel as the ammo counter ticks, and can be seen on the way; each shell is slammed home with a kick and the pump racks hard; carried at a run the gun
 ## takes little of the screen at every Weapon FOV.
 
 ## The loading port on the gun's underside (weapons.py shotgun()), gun frame, m.
@@ -11,6 +11,10 @@ const PORT_Z: Vector2 = Vector2(-0.08, 0.02)  ## the receiver itself: |x| < 0.03
 ## The shell's outline in its own frame (weapons.py): from nose to brass, this radius.
 const SHELL_Z: Array[float] = [-0.029, -0.008, 0.014, 0.037]
 const SHELL_R: float = 0.011
+## The shell slides this far forward along the gun on its way in, at least, and this long of it
+## with the shell still half out where you can see it.
+const SLIDE: float = 0.07
+const SLIDE_TIME: float = 0.1
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.
@@ -25,6 +29,7 @@ func _ready() -> void:
 	_play(false)
 	_play(true)
 	_seen()
+	_sliding()
 	_punch()
 	_narrow()
 	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0]:
@@ -74,6 +79,13 @@ func _play(full: bool) -> void:
 	var deepest: float = -INF
 	var last_t: float = 0.0
 	var before: Vector3 = Vector3.INF
+	var were_in: Array[bool] = []
+	were_in.resize(SHELL_Z.size())
+	var from_z: float = INF  # where the shell first met the gun
+	var end_z: float = INF
+	var half_out: int = 0
+	var slides: Array[float] = []
+	var shown: Array[float] = []
 	for r: int in rounds:
 		var frames: int = int(duration / STEP)
 		for f: int in frames:
@@ -89,26 +101,47 @@ func _play(full: bool) -> void:
 				if not was_visible:
 					shells += 1
 					deepest = -INF
+					were_in.fill(false)
+					from_z = INF
+					half_out = 0
 				var settled: bool = r > 0 or t > (0.06 if full else 0.2)  # the hand reaches over first
 				if settled:
 					lag = maxf(lag, hand.distance_to(_on_shell(WeaponModel._SHELL_HOLD)))
-				for z: float in SHELL_Z:
-					var p: Vector3 = _on_shell(Vector3(0.0, 0.0, z))
+				var axis: Vector3 = _on_shell(Vector3.ZERO)
+				if axis.y >= PORT_Y - SHELL_R - 0.002:  # against the gun's underside, or inside
+					if from_z == INF:
+						from_z = axis.z
+					elif axis.y <= PORT_Y + 0.001 and axis.z < end_z - 0.0003:
+						half_out += 1
+					end_z = axis.z
+				for i: int in SHELL_Z.size():
+					var p: Vector3 = _on_shell(Vector3(0.0, 0.0, SHELL_Z[i]))
 					var in_receiver: bool = p.y > PORT_Y + 0.002 and p.y < 0.05 and absf(p.x) < 0.03 and absf(p.z) < 0.13
-					if in_receiver and (absf(p.x) > PORT_X or p.z < PORT_Z.x or p.z > PORT_Z.y) and outside.size() < 1:
+					# Only where it crosses in: once inside it slides on, out of sight.
+					if in_receiver and not were_in[i] and (absf(p.x) > PORT_X or p.z < PORT_Z.x or p.z > PORT_Z.y) and outside.size() < 1:
 						outside.append("t %.2f: %s" % [t, p])
+					were_in[i] = in_receiver
 				deepest = minf(_on_shell(Vector3(0.0, 0.0, SHELL_Z[0])).y, _on_shell(Vector3(0.0, 0.0, SHELL_Z[-1])).y)
 				last_t = t
 			elif was_visible:
 				if deepest >= PORT_Y - 0.003:
 					seated += 1
 				last_in = last_t
+				slides.append(from_z - end_z if from_z != INF else 0.0)
+				shown.append(half_out * STEP)
 			was_visible = shell.visible
 	_check(shells >= (5 if full else 3), "%s: shells are shown going in (%d)" % [what, shells])
 	_check(lag < 0.012, "%s: the hand carries each shell all the way in (up to %.1f cm off it)" % [what, lag * 100.0])
 	_check(jump < 0.04, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
 	_check(outside.is_empty(), "%s: the shell goes in through the loading port, not the receiver's skin (%s)" % [what, outside])
 	_check(seated >= shells - (0 if full else 1) and seated > 0, "%s: each shell ends up inside the port before it vanishes (%d of %d)" % [what, seated, shells])
+	var short: float = INF
+	var brief: float = INF
+	for i: int in range(0 if full else 1, slides.size()):
+		short = minf(short, slides[i])
+		brief = minf(brief, shown[i])
+	_check(short >= SLIDE and short < INF, "%s: each shell slides forward along the gun on its way in (%.1f cm, at least %.0f)" % [what, short * 100.0, SLIDE * 100.0])
+	_check(brief >= SLIDE_TIME and brief < INF, "%s: you watch it slide, half in (%.2f s, at least %.2f)" % [what, brief, SLIDE_TIME])
 	if not full:
 		_check(last_in >= 0.75, "%s: the shell goes in as the counter ticks (gone at %.2f of the round)" % [what, last_in])
 	_w.reloading = 0.0
@@ -145,6 +178,25 @@ func _seen() -> void:
 	var cover: float = _cover()
 	_check(cover <= 0.085, "shell reload: the gun and hands cover %.1f%% of the screen (at most 8.5%%)" % (cover * 100.0))
 	_check(port >= 0.7, "shell reload: you can see the loading port (%.0f%% of it)" % (port * 100.0))
+	_w.reloading = 0.0
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## Half in and sliding forward, the shell is still there to see, at your Weapon FOV or the widest.
+func _sliding() -> void:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+		GameSettings.weapon_fov = fov
+		_vm._process(0.0)
+		_w.ammo = 1
+		_w.reload_full = false
+		var duration: float = _w.reload_duration()
+		var least: float = 1.0
+		for t: float in [0.58, 0.66, 0.74, 0.8]:
+			_pose_round(t, duration)
+			least = minf(least, _shell_seen() if _shell().visible else 0.0)
+		_check(least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight (least %.0f%%)" % [fov, least * 100.0])
+	GameSettings.weapon_fov = 100.0
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
