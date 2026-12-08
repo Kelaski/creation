@@ -199,10 +199,11 @@ def knurl(a, b, r, n, m="gun_lt", p="Body"):
 
 
 # ------------------------------------------------------------------------------------------------
-def grip_with_grooves(c, h, pitch, cap=False):
+def grip_with_grooves(c, h, pitch, cap=False, up=0.0):
     """A pistol grip with three finger grooves seated in its front face (and a cap under it), all
-    turned with the grip about its centre so the grooves stay on the face."""
-    part("Body", obox("P", c, h, "grip", pitch=pitch))
+    turned with the grip about its centre so the grooves stay on the face. `up` lengthens only its top,
+    so a tilted grip's front corner is buried in the receiver, bevel and all."""
+    part("Body", obox("P", (c[0], c[1] + up * 0.5, c[2]), (h[0], h[1] + up * 0.5, h[2]), "grip", pitch=pitch, pivot=c))
     for k in range(3):
         g = (c[0], c[1] + h[1] * (0.35 - 0.42 * k), c[2] - h[2] + 0.002)
         part("Body", obox("P", g, (h[0] + 0.001, 0.004, 0.004), "gun_dk", pitch=pitch, pivot=c))
@@ -342,7 +343,7 @@ def ar_akm():
     loft([(-0.162, octp(0.027, -0.04, 0.03, 0.008)), (0.13, octp(0.027, -0.04, 0.03, 0.008))], "gun")
     loft([(-0.1, octp(0.024, 0.024, 0.052, 0.012)), (0.122, octp(0.024, 0.024, 0.05, 0.012))], "gun_lt")
     bx((0.0, 0.0513, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
-    bx((0.0, 0.048, 0.123), (0.008, 0.005, 0.005), "gun_dk")                  # cover latch at the back
+    bx((0.0, 0.048, 0.12), (0.008, 0.005, 0.008), "gun_dk")                  # cover latch at the back
     # Rear sight block ahead of the cover (low: the front post alone aims).
     loft([(-0.165, octp(0.015, 0.02, 0.057, 0.006)), (-0.1, octp(0.015, 0.02, 0.057, 0.006))], "gun")
     bx((0.0, 0.0595, -0.13), (0.008, 0.003, 0.016), "gun_dk", pitch=4)        # slim sight leaf, top ~0.063
@@ -361,7 +362,7 @@ def ar_akm():
     bx((0.0275, 0.022, 0.068), (0.0012, 0.0035, 0.054), "gun_dk")               # slot the handle runs in
     # Rifle-blue furniture: a fat lower hand guard and an upper guard round the gas tube.
     loft([(-0.165, octp(0.03, -0.037, 0.017, 0.011)), (-0.34, octp(0.03, -0.037, 0.017, 0.011))], acc)
-    loft([(-0.17, octp(0.017, 0.02, 0.047, 0.009)), (-0.31, octp(0.017, 0.02, 0.047, 0.009))], acc)
+    loft([(-0.157, octp(0.017, 0.02, 0.047, 0.009)), (-0.31, octp(0.017, 0.02, 0.047, 0.009))], acc)
     for z in (-0.205, -0.295, -0.322):                                         # finger grooves, clear of the tape
         bx((0.0, -0.0385, z), (0.02, 0.002, 0.006), "gun_dk")
     loft([(-0.158, octp(0.034, -0.042, 0.023, 0.013)), (-0.174, octp(0.034, -0.042, 0.023, 0.013))], "gun_dk")
@@ -372,12 +373,12 @@ def ar_akm():
     loft([(-0.268, octp(0.0185, 0.0185, 0.0485, 0.0095)), (-0.248, octp(0.0185, 0.0185, 0.0485, 0.0095))], "tape", bevel=0.0008)
     bx((-0.0275, -0.044, -0.258), (0.0012, 0.012, 0.0098), "tape", roll=-12)  # torn end peeling off the band's lower left corner, as wide as it
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
-    tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.53), 0.013, "gun_dk", sides=16)
+    tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.545), 0.013, "gun_dk", sides=16)
     tb((0.0, 0.034, -0.305), (0.0, 0.034, -0.41), 0.0095, "gun", sides=12)
     for k in range(3):
         bx((0.0, 0.034, -0.33 - k * 0.022), (0.0101, 0.003, 0.004), "gun_dk")   # vent holes
     loft([(-0.4, octp(0.014, -0.014, 0.046, 0.006)), (-0.43, octp(0.014, -0.014, 0.046, 0.006))], "gun")
-    tb((0.0, -0.022, -0.35), (0.0, -0.022, -0.5), 0.004, "gun_lt", sides=8)
+    tb((0.0, -0.022, -0.342), (0.0, -0.022, -0.5), 0.004, "gun_lt", sides=8)
     loft([(-0.485, octp(0.015, -0.03, 0.022, 0.006)), (-0.515, octp(0.015, -0.03, 0.022, 0.006))], "gun")
     # Front sight (references: creation-reference weapons/akm/iron-sights): a narrow A-frame you can see
     # through from the side, one short post, and low ears curving round it, open at the top.
@@ -399,12 +400,12 @@ def ar_akm():
     bx((0.0, 0.0175, -0.547), (0.004, 0.001, 0.012), "gun_dk")                # brake port on top
     # Trigger guard, trigger, chunky grip with grooves.
     bx((0.0, -0.06, 0.0025), (0.004, 0.003, 0.0375), "gun_dk")
-    bx((0.0, -0.05, -0.035), (0.004, 0.011, 0.004), "gun_dk")
+    bx((0.0, -0.048, -0.035), (0.004, 0.013, 0.004), "gun_dk")
     bx((0.0, -0.047, -0.008), (0.003, 0.011, 0.004), "gun_lt", pitch=-20)    # trigger
-    grip_with_grooves((0.0, -0.08, 0.062), (0.02, 0.055, 0.026), -18, cap=True)  # top corners 4 mm up into the receiver
+    grip_with_grooves((0.0, -0.08, 0.062), (0.02, 0.055, 0.026), -18, cap=True, up=0.01)  # top corners over 1 cm up into the receiver
     # Fixed stock dropping away from the receiver, butt plate, sling loop, stickers.
-    loft([(0.125, octp(0.022, -0.036, 0.028, 0.008)), (0.2, octp(0.021, -0.055, 0.02, 0.008)),
-          (0.288, octp(0.026, -0.1, 0.018, 0.01))], acc)
+    loft([(0.115, octp(0.022, -0.036, 0.028, 0.008)), (0.2, octp(0.021, -0.055, 0.02, 0.008)),
+          (0.295, octp(0.026, -0.1, 0.018, 0.01))], acc)
     loft([(0.286, octp(0.027, -0.103, 0.021, 0.01)), (0.3, octp(0.027, -0.103, 0.021, 0.01))], "gun_dk")
     tb((-0.03, -0.075, 0.27), (-0.015, -0.075, 0.27), 0.007, "gun_lt", sides=8)
     bx((0.025, -0.04, 0.24), (0.0015, 0.016, 0.028), "sticker", pitch=-10)

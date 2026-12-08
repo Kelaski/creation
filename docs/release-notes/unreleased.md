@@ -11,6 +11,7 @@
 - Tag: in the last 15 seconds of a held tag, the runner glows through walls in their team's color for everyone.
 
 **Changed**
+- The rifle has a new AK-style model with slimmer iron sights.
 - Buildings, cars, street props, signs and furniture on the small and medium maps share one color palette, with soft painted shading.
 - Player bodies are a little thicker, and their hitboxes match.
 - Your own grenade blasts push you half as hard.
