@@ -8,6 +8,11 @@ User, 2026-12-08: "what if when shooting the slider cocked back and ejected the 
 | Handle in the reload | **Automatic**: from empty, the new magazine goes in, then the hand pulls the handle; with rounds left, only the magazine is swapped. Rejected: a key press of its own (slows a fast shooter down), pulling it on every reload | User (recommended) | — |
 | Reload time | **2.2 s for both** (was 2.1 s, `weapons/ar.tres`). Rejected for now: a longer empty reload | User (custom) | playtests want running dry to cost more |
 | Who sees casings | **Everyone**, from any player's rifle. They bounce, then fade after a few seconds, with a cap on how many exist at once (`Casings` exports: the oldest goes first) | User (recommended) | the frame rate suffers, or the cap shows in big fights |
+| Throw direction | **Not forward** (user, 2026-12-08: "i dont think the bullets should just fling foward when ejecting"): out to the right, up a little and slightly back, then they fall (`Casings.throw_velocity`). Rejected: forward and right, as a real AK | User; the exact angle is ours | at a low Weapon FOV the port is off screen at the hip, so your own casings are too: they should show there |
 | Which guns | **The rifle first**; another gun joins by adding its casing's exit point to `WeaponModel.EJECT` | User (recommended) | the look is approved: shotgun (on the pump) and sniper (on the bolt) |
 | Rollback | Render-only: started by `PlayerEvents.fired` in `Effects`, nothing is sent or rolled back, and casings never block players or shots | Project rule | — |
 | Pattern | One `MultiMesh` pool moved by hand, with a short ray for each flying casing. Rejected: `RigidBody3D` casings (physics bodies in the game's space for something only seen) and GPU particles (they can't bounce off the map without a collider for every building) | Cheap: one draw call, and casings at rest cost no rays | — |
+
+## Hip hold
+
+User, 2026-12-08: "the view model is tilted very high". The rifle is held level at the hip (the other guns 3 degrees muzzle up), and its magazine no longer counts when a low Weapon FOV slides the gun up to keep it on screen (`ViewModel._middle`). All of it stays below the crosshair at every Weapon FOV (`view_model_clear_check`).

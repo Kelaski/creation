@@ -1,6 +1,7 @@
 extends MoveTestBase
 ## Rifle casings (Casings, docs/decisions/2026-12-08-rifle-action-casings.md): one per shot for your
-## own and other players' rifles, none for other guns, thrown to the gun's right; they land on the
+## own and other players' rifles, none for other guns, thrown to the gun's right, up and
+## a little back, never ahead; they land on the
 ## floor and stay above it, stop at walls, fade out, and never number more than the cap. Nothing
 ## here is a physics body. Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/casings_check.tscn
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_fx.casings.set_process(false)  # stepped by hand below
 	_one_per_shot()
 	await _other_players()
+	_never_ahead()
 	_thrown_right_and_lands()
 	_stops_at_walls()
 	_capped()
@@ -71,6 +73,26 @@ func _other_players() -> void:
 		var d: float = _fx.casings.place(0).distance_to(v.global_position + Vector3.UP * 1.1)
 		_check(d < 1.0, "from the gun they hold (%.2f m off)" % d)
 	v.queue_free()
+
+
+## However the throw varies, a casing goes more to the side than back, rises first, and never goes ahead.
+func _never_ahead() -> void:
+	var from := Vector3(50, 1.4, 80)
+	var ahead: int = 0
+	var flat: int = 0
+	var sideways: int = 0
+	for i: int in 60:
+		_fx.casings.clear()
+		_fx.casings.eject(from, Basis.IDENTITY, Vector3.ZERO)
+		for k: int in 4:
+			_fx.casings.step(STEP)
+		var d: Vector3 = _fx.casings.place(0) - from
+		ahead += 1 if d.z < 0.0 else 0
+		flat += 1 if d.y <= 0.0 else 0
+		sideways += 1 if d.x > d.z else 0
+	_check(ahead == 0, "no casing flies ahead of the gun (%d of 60 did)" % ahead)
+	_check(flat == 0, "they go up a little first (%d of 60 did not)" % flat)
+	_check(sideways == 60, "and more to the right than back (%d of 60)" % sideways)
 
 
 func _thrown_right_and_lands() -> void:

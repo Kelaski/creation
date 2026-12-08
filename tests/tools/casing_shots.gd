@@ -2,7 +2,7 @@ extends MoveTestBase
 ## Screenshots of a rifle burst: the charging handle working and the casings flying out, in your own
 ## view (hip and aimed) and on another player. PNGs into --out=<dir> (default user://casing_shots).
 ## Needs a window (not --headless):
-##   tools/run_background.sh res://tests/tools/casing_shots.tscn -- --out=<dir>
+##   tools/run_background.sh res://tests/tools/casing_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120]
 
 const FRAME: float = 1.0 / 60.0
 const SHOT_EVERY: int = 7  ## frames, as the rifle fires at 60 Hz
@@ -14,9 +14,14 @@ var _fx: Effects
 
 
 func _ready() -> void:
+	var fov: float = 0.0
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
+		elif a.begins_with("--weapon-fov="):
+			GameSettings.weapon_fov = float(a.trim_prefix("--weapon-fov="))
+		elif a.begins_with("--fov="):
+			fov = float(a.trim_prefix("--fov="))
 	DirAccess.make_dir_recursive_absolute(_out)
 	await _setup(120.0)
 	get_tree().root.size = Vector2i(1600, 900)
@@ -33,6 +38,8 @@ func _ready() -> void:
 	_fx.casings.set_process(false)
 	await _place(Vector3(0.0, 0.05, 0.0))
 	var vm: ViewModel = _p.view_model
+	if fov > 0.0:
+		vm.base_fov = fov
 	vm.setup(_p, true)
 	vm.set_process(false)
 	_p.weapon.weapon_id = "ar"

@@ -28,6 +28,8 @@ var _vm: ViewModel
 ## Where a gun's top edge may sit on screen while carried at the chest, as shares of the half-height
 ## above center: high enough that some of it shows, low enough that it stays in the lower half.
 const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
+## The same for the rifle's top edge at the hip, at most.
+const HIP_TOP: float = -0.02
 
 var _w: PlayerWeapon
 var _cam: Camera3D
@@ -49,6 +51,8 @@ func _ready() -> void:
 		_hip_hold(id)
 		_aimed_stock(id)
 		_steady(id)
+		if id == "ar":
+			_hip_low(id)
 		_chest_low_fov(id)
 		_never_culled(id)
 		if id == "shotgun":
@@ -110,6 +114,19 @@ func _hip_hold(id: String) -> void:
 	_check(mx < gx - 0.2 and mx > 0.0, "%s: the muzzle turns in towards the crosshair (%.2f across, grip %.2f)" % [id, mx, gx])
 	var share: float = _stock_share(id)
 	_check(share < 0.3, "%s: only a sliver of the stock shows at the hip (%.0f%% of it in view)" % [id, share * 100.0])
+
+
+## At the hip the rifle points ahead, not up: all of it (its tall front sight too) stays below the
+## crosshair at every Weapon FOV, also where a low one slides the drawing up (ViewModel._update_shift).
+func _hip_low(id: String) -> void:
+	var was: float = GameSettings.weapon_fov
+	for fov: float in [GameSettings.WEAPON_FOV_MAX, 100.0, 80.0, 70.0, GameSettings.WEAPON_FOV_MIN]:
+		GameSettings.weapon_fov = fov
+		_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+		var top: float = _top_edge(id)
+		_check(top < HIP_TOP, "%s: at the hip at Weapon FOV %d it stays below the crosshair (top edge %.2f of the half-height)" % [id, int(fov), top])
+	GameSettings.weapon_fov = was
+	_vm._process(0.0)
 
 
 ## Aimed (as CoD): the sights close to the eye and the stock out of view.

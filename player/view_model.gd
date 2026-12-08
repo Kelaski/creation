@@ -399,13 +399,14 @@ func _rebuild() -> void:
 	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
 
 
-## The middle of `model`'s gun meshes, in its own frame (unscaled).
+## The middle of `model`'s gun meshes, in its own frame (unscaled). Not the magazine: a long one
+## lowers the middle, and _update_shift would slide the whole gun up to make room for it.
 static func _middle(model: Node3D) -> Vector3:
 	var box := AABB()
 	var first: bool = true
 	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null or String(mi.name).begins_with("Hand"):  # the gun, not your hands
+		if mi.mesh == null or mi.name == &"Mag" or String(mi.name).begins_with("Hand"):  # the gun, not your hands
 			continue
 		var b: AABB = (model.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb() if mi.is_inside_tree() else mi.transform * mi.get_aabb()
 		box = b if first else box.merge(b)

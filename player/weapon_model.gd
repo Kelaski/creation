@@ -52,7 +52,7 @@ const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat":
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	# Low and out to the right so the guns leave the middle of the screen free (2026-12-08).
-	"ar": [Vector3(0.02, -0.012, 0.0), Vector3.ZERO],
+	"ar": [Vector3(0.02, -0.012, 0.0), Vector3(-3, 0, 0)],  # level: its tall front sight is far out, so muzzle up read as pointing at the sky
 	"shotgun": [Vector3(0.015, -0.01, 0.0), Vector3.ZERO],
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
 	"gl": [Vector3(0.0, 0.015, 0.025), Vector3(-3, 0, 0)],  # pulled back and tipped down: it is the biggest gun

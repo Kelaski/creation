@@ -19,8 +19,9 @@ const MAX_STEP: float = 0.05  ## s: a slow frame moves a casing no further than 
 @export var lifetime: float = 4.0  ## s
 @export var fade_time: float = 0.8  ## s, the last of `lifetime`
 @export var draw_distance: float = 40.0  ## m from the camera past which none are thrown
-## How a casing leaves the gun, in the gun's frame (x right, y up, -z ahead: forward and right, as an AK), m/s, and how much of it varies.
-@export var throw_velocity: Vector3 = Vector3(1.9, 1.6, -2.2)
+## How a casing leaves the gun, in the gun's frame (x right, y up, z back), m/s, and how much of it
+## varies: out to the right, up a little and slightly back, then it falls. Never ahead.
+@export var throw_velocity: Vector3 = Vector3(2.4, 1.5, 0.7)
 @export var throw_spread: float = 0.5
 @export var spin: float = 22.0  ## rad/s
 @export var gravity: float = 11.0
