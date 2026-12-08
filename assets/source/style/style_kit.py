@@ -254,10 +254,8 @@ def overlapping_faces(ob):
             continue
         n.normalize()
         ax = max(range(3), key=lambda i: abs(n[i]))
-        u, v = [i for i in range(3) if i != ax]
-        flat = [(p[u], p[v]) for p in (a, b, c)]
         ti = len(tris)
-        tris.append((t.polygon_index, n, n.dot(a), (a + b + c) / 3, flat, ax))
+        tris.append((t.polygon_index, n, n.dot(a), (a + b + c) / 3, (a, b, c), ax))
         lo = [int(math.floor(min(p[i] for p in (a, b, c)) / OVERLAP_CELL - 0.02)) for i in range(3)]
         hi = [int(math.floor(max(p[i] for p in (a, b, c)) / OVERLAP_CELL + 0.02)) for i in range(3)]
         for x in range(lo[0], hi[0] + 1):
@@ -266,7 +264,7 @@ def overlapping_faces(ob):
                     # Only cells the triangle's plane passes through.
                     mid = Vector(((x + 0.5) * OVERLAP_CELL, (y + 0.5) * OVERLAP_CELL, (z + 0.5) * OVERLAP_CELL))
                     if abs(n.dot(mid) - n.dot(a)) <= OVERLAP_CELL:
-                        cells.setdefault((x, y, z, ax, n[ax] > 0), []).append(ti)
+                        cells.setdefault((x, y, z), []).append(ti)
     root = {}
 
     def find(i):
@@ -275,14 +273,15 @@ def overlapping_faces(ob):
         return i
     for ids in cells.values():
         for k, i in enumerate(ids):
-            pi, ni, di, ci, fi, ax = tris[i]
+            pi, ni, di, ci, ti, ax = tris[i]
+            u, v = [m for m in range(3) if m != ax]
             for j in ids[k + 1:]:
-                pj, nj, dj, cj, fj, _ = tris[j]
-                if pi == pj or abs(ni.dot(cj) - di) > OVERLAP_PLANE or abs(nj.dot(ci) - dj) > OVERLAP_PLANE:
+                pj, nj, dj, cj, tj, _ = tris[j]
+                if pi == pj or ni.dot(nj) < 0.999 or abs(ni.dot(cj) - di) > OVERLAP_PLANE or abs(nj.dot(ci) - dj) > OVERLAP_PLANE:
                     continue
-                if ni.dot(nj) < 0.999 or find(pi) == find(pj):
+                if find(pi) == find(pj):
                     continue
-                if overlap_area(fi, fj) / max(abs(ni[ax]), 1e-6) > OVERLAP_AREA:
+                if overlap_area([(p[u], p[v]) for p in ti], [(p[u], p[v]) for p in tj]) / abs(ni[ax]) > OVERLAP_AREA:
                     root[find(pj)] = find(pi)
                     root.setdefault(find(pi), find(pi))
     groups = {}
