@@ -177,8 +177,19 @@ func _run() -> void:
 	_check(_main.current_screen() is LobbyRoom, "host_init shows the lobby room")
 	var room := _main.current_screen() as LobbyRoom
 	_check(room.row_count() == 1, "the lobby room has one player row (%d)" % room.row_count())
-	room._on_invite_pressed()  # no Steam overlay here
-	_check((room.get_node(^"%InviteNote") as Label).text == "Steam overlay is off: invite from your Steam friends list.", "Invite with the overlay off says how to invite instead")
+	_check(not (room.get_node(^"%Invite") as Button).visible, "Invite friends is hidden outside a Steam lobby")
+	room._on_invite_pressed()
+	var invite_ui := room.find_child("InviteFriends", true, false) as InviteFriends
+	_check(invite_ui != null and invite_ui.visible, "Invite friends opens the game's own invite screen")
+	if invite_ui != null:
+		invite_ui.close()
+		_check(not invite_ui.visible, "the invite screen closes")
+	# An invite from a friend shows in the game; Join goes to that lobby
+	var notice := _main.invite_notice()
+	_check(notice != null and not notice.showing(), "no invite notice until someone invites us")
+	NetSession.steam.invited.emit(4242, 99, "Bea")
+	_check(notice.showing() and notice.text().contains("Bea"), "a friend's invite shows in the game (%s)" % notice.text())
+	notice.dismiss()
 
 	# Free-for-all time limit: a minutes SpinBox and a No limit box next to the kill target
 	var limit := room.get_node_or_null(^"%TimeLimit") as SpinBox

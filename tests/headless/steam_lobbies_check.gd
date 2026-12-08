@@ -91,7 +91,66 @@ func _run() -> void:
 	_check(s.persona_name() == "" and s.name_of(76561197960287930) == "", "names are empty without Steam")
 	_check(NetSession.steam != null and not NetSession.steam.available() and not NetSession.is_steam(), "NetSession's SteamLobbies is unavailable headless")
 	_check(not s.is_member(76561197960287930), "is_member is false without Steam")
-	_check(s.invite_overlay() == false, "invite_overlay() is false without Steam")
+	_check(not s.in_lobby(), "in_lobby() is false without Steam")
+	_check(s.friends().is_empty(), "friends() is empty without Steam")
+	_check(not s.invite(76561197960287930), "invite() is false without Steam")
+
+	# The invite list: online friends only, those already in the game first, then by name
+	var raw_friends: Array[Dictionary] = [
+		{"id": 1, "name": "zed", "state": 1, "app": 0},
+		{"id": 2, "name": "Offline", "state": 0, "app": 0},
+		{"id": 3, "name": "Bea", "state": 3, "app": 0},
+		{"id": 4, "name": "Moe\u0001", "state": 1, "app": 480},
+		{"id": 5, "name": "Other game", "state": 1, "app": 730},
+		{"id": 6, "name": "", "state": 1, "app": 0},  # Steam doesn't know the name yet
+	]
+	var inv: Array[Dictionary] = SteamLobbies.invite_list(raw_friends)
+	var order: PackedInt64Array = []
+	for f: Dictionary in inv:
+		order.append(f["id"] as int)
+	_check(order == PackedInt64Array([4, 3, 5, 1]), "invite_list: online only, in this game first, then by name (%s)" % [order])
+	if inv.size() == 4:
+		_check(inv[0]["name"] == "Moe" and inv[0]["in_game"] == true and inv[1]["in_game"] == false and inv[2]["in_game"] == false, "invite_list sanitizes names and marks who is in this game")
+
+	# The invite screen: one row per friend; Invite asks once and then reads Invited
+	var panel := InviteFriends.new()
+	add_child(panel)
+	var asked: Array[int] = []
+	panel.invite_pressed.connect(func(id: int) -> void: asked.append(id))
+	panel.show_friends(inv)
+	_check(panel.row_count() == 4, "invite screen: one row per friend (%d)" % panel.row_count())
+	var first: Button = panel.invite_button(4)
+	_check(first != null and first.text == "Invite" and not first.disabled, "invite screen: each friend has an Invite button")
+	if first != null:
+		first.pressed.emit()
+		_check(asked.size() == 1 and asked[0] == 4 and first.disabled and first.text == "Invited", "invite screen: Invite asks for that friend and then reads Invited (%s)" % [asked])
+		panel.show_friends(inv)
+		_check(panel.invite_button(4).disabled, "invite screen: a refresh keeps Invited")
+	var no_friends: Array[Dictionary] = []
+	panel.show_friends(no_friends)
+	_check(panel.row_count() == 0 and panel.note() != "", "invite screen: says so when no friends are online (%s)" % panel.note())
+	panel.queue_free()
+
+	# The invite notice: who invited us, Join or Dismiss, gone after 30 s
+	var notice := InviteNotice.new()
+	add_child(notice)
+	var accepted: Array[int] = []
+	notice.accepted.connect(func(id: int) -> void: accepted.append(id))
+	_check(not notice.showing(), "invite notice: hidden until an invite arrives")
+	notice.show_invite(77, "Bea")
+	_check(notice.showing() and notice.text().contains("Bea"), "invite notice: names who invited us (%s)" % notice.text())
+	notice.advance(29.0)
+	_check(notice.showing(), "invite notice: still up after 29 s")
+	notice.advance(2.0)
+	_check(not notice.showing(), "invite notice: gone after 30 s")
+	notice.show_invite(77, "Bea")
+	notice.dismiss()
+	_check(not notice.showing() and accepted.is_empty(), "invite notice: Dismiss hides it and joins nothing")
+	notice.show_invite(78, "")
+	_check(notice.text().contains("A friend"), "invite notice: an unknown name reads A friend (%s)" % notice.text())
+	notice.accept()
+	_check(accepted.size() == 1 and accepted[0] == 78 and not notice.showing(), "invite notice: Join accepts that lobby and hides (%s)" % [accepted])
+	notice.queue_free()
 
 	# Steam's answer for a name it doesn't know yet
 	_check(SteamLobbies.known_name("Bob", 42) == "Bob", "known_name keeps a real name")

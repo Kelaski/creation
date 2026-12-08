@@ -1,7 +1,7 @@
 class_name SteamLobbies
 extends RefCounted
 ## Every GodotSteam call the game makes: init, persona names, lobby create / join / list,
-## privacy, invites, Steam's "Join Game" and the `+connect_lobby <id>` launch argument (ported
+## privacy, friends' lobbies, invites (sent and received), Steam's "Join Game" and the `+connect_lobby <id>` launch argument (ported
 ## from TagRush net.gd). NetSession owns one. Nothing outside this file calls the Steam singleton,
 ## and nothing here calls it unless init() succeeded, so headless and ENet runs never touch Steam.
 ##
@@ -20,6 +20,8 @@ signal joined(lobby_id: int, owner: int)
 signal failed(reason: String)
 ## Steam's "Join Game" (friends list, an accepted invite) while the game runs.
 signal join_requested(lobby_id: int)
+## A friend invited us to their lobby of this game while the game runs (`from_name` may be "").
+signal invited(lobby_id: int, from_id: int, from_name: String)
 
 const APP_ID: int = 480  ## Spacewar, Valve's shared test app, until the game has its own
 const LOBBY_GAME: String = "creation"  ## lobby tag: app 480 is shared, so lobbies are filtered by it
@@ -39,6 +41,7 @@ var _hosting: bool = false  ## waiting for Steam to create our lobby
 var _joining: int = 0  ## the lobby we asked Steam to enter
 var _data: Dictionary[String, String] = {}  ## host: lobby data already set (skips repeats)
 var _type: int = -1  ## host: lobby type already set
+var _invites: Dictionary[int, int] = {}  ## invites whose lobby data is on its way: lobby -> who invited us
 var _list_run: int = 0  ## counts list() calls: answers to an older one are dropped
 var _list_public: Array[Dictionary] = []  ## list(): Steam's lobby list, once it answered
 var _list_public_done: bool = false
@@ -67,6 +70,7 @@ func init(headless_too: bool = false) -> bool:
 	Steam.join_requested.connect(_on_join_requested)
 	Steam.lobby_match_list.connect(_on_lobby_match_list)
 	Steam.lobby_data_update.connect(_on_lobby_data_update)
+	Steam.lobby_invite.connect(_on_lobby_invite)
 	return true
 
 
@@ -196,13 +200,52 @@ func leave() -> void:
 	lobby_id = 0
 
 
-## Steam's invite window for our lobby. False when it can't open (no Steam, no lobby, or the
-## overlay is off, as for a game Steam didn't launch).
-func invite_overlay() -> bool:
-	if not _ok or lobby_id == 0 or not Steam.isOverlayEnabled():
+## Whether we are in a Steam lobby (ours or a friend's): there is something to invite to.
+func in_lobby() -> bool:
+	return _ok and lobby_id != 0
+
+
+## Our Steam friends to invite, as invite_list gives them (empty without Steam).
+func friends() -> Array[Dictionary]:
+	var raw: Array[Dictionary] = []
+	if not _ok:
+		return raw
+	for i: int in Steam.getFriendCount(Steam.FRIEND_FLAG_IMMEDIATE):
+		var id: int = Steam.getFriendByIndex(i, Steam.FRIEND_FLAG_IMMEDIATE)
+		raw.append({
+			"id": id,
+			"name": Steam.getFriendPersonaName(id),
+			"state": Steam.getFriendPersonaState(id),
+			"app": int(Steam.getFriendGamePlayed(id).get("id", 0)),
+		})
+	return invite_list(raw)
+
+
+## Invites a friend to the lobby we are in. With the game open they get the invite in the game
+## (invited); otherwise Steam shows it and launches the game into the lobby (`+connect_lobby`).
+## False when it can't be sent (no Steam, no lobby). Steam doesn't say whether it arrived.
+func invite(steam_id: int) -> bool:
+	if not _ok or lobby_id == 0 or steam_id <= 0:
 		return false
-	Steam.activateGameOverlayInviteDialog(lobby_id)
-	return true
+	return Steam.inviteUserToLobby(lobby_id, steam_id)
+
+
+## Raw friends ({id, name, state: Steam's persona state, app: the app they are in or 0}) to the
+## invite screen's list [{id, name, in_game}]: online friends only (state 0 is offline), names
+## sanitized (unknown ones dropped), those already in this game first, then by name.
+static func invite_list(raw: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f: Dictionary in raw:
+		var id: int = int(f.get("id", 0))
+		var friend_name: String = known_name(str(f.get("name", "")), id)
+		if id <= 0 or int(f.get("state", 0)) == 0 or friend_name == "":
+			continue
+		out.append({"id": id, "name": friend_name, "in_game": int(f.get("app", 0)) == APP_ID})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["in_game"] != b["in_game"]:
+			return a["in_game"] as bool
+		return (a["name"] as String).naturalnocasecmp_to(b["name"] as String) < 0)
+	return out
 
 
 ## A persona name as Steam gave it, sanitized; "" when Steam doesn't know it yet (empty,
@@ -365,8 +408,24 @@ func _on_lobby_match_list(lobbies: Array) -> void:
 
 ## Steam has (or couldn't get) a lobby's data: one of the friends' lobbies list() asked about.
 func _on_lobby_data_update(_success: int, lobby: int, _member: int) -> void:
+	if _invites.has(lobby):
+		var from: int = _invites[lobby]
+		_invites.erase(lobby)
+		# App 480 is shared: only a lobby of this game (and not the one we are in) is shown.
+		if lobby != lobby_id and Steam.getLobbyData(lobby, "game") == LOBBY_GAME:
+			invited.emit(lobby, from, name_of(from))
 	if _list_waiting.erase(lobby):
 		_finish_list()
+
+
+## A friend invited us to a lobby while the game runs. Its data (is it this game's?) is asked
+## for first; invited follows from _on_lobby_data_update.
+func _on_lobby_invite(inviter: int, lobby: int, _game: int) -> void:
+	if lobby == 0 or lobby == lobby_id:
+		return
+	_invites[lobby] = inviter
+	if not Steam.requestLobbyData(lobby):
+		_invites.erase(lobby)
 
 
 func _on_friend_data_timeout(run: int) -> void:
