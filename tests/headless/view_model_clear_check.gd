@@ -51,11 +51,37 @@ func _ready() -> void:
 		_steady(id)
 		_chest_low_fov(id)
 		_never_culled(id)
+		if id == "shotgun":
+			_reload_shell_in_view(id)
 		_nearest = INF
 		_sweep(id)
 		_check(_nearest > EYE_CLEAR, "%s: no triangle within %.1f cm of the eye in any pose (nearest %.1f cm, %s)" % [id, EYE_CLEAR * 100.0, _nearest * 100.0, _where])
 	await _bob()
 	_finish()
+
+
+## The shell going in shows: while a shell is drawn during a reload (shell by shell, and the full one
+## from empty), it sits on screen for most of that time, not below the bottom edge.
+func _reload_shell_in_view(id: String) -> void:
+	for empty: bool in [false, true]:
+		var shown: int = 0
+		var seen: int = 0
+		var worst: Vector2 = Vector2.ZERO
+		for k: int in 101:
+			_pose_state(0.0, k / 100.0, empty, 1.0, 10.0, 0.0)
+			var shell := _vm._model.get_node_or_null(^"Shell") as Node3D
+			if shell == null or not shell.visible:
+				continue
+			shown += 1
+			var c: Vector3 = _to_cam(shell.global_position)
+			var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
+			var at: Vector2 = Vector2(c.x / (-c.z * half_v * _aspect()), c.y / (-c.z * half_v))
+			if c.z < 0.0 and absf(at.x) < 0.95 and absf(at.y) < 0.95:
+				seen += 1
+			elif absf(at.y) > absf(worst.y):
+				worst = at
+		_check(shown > 0 and seen * 10 >= shown * 7, "%s: %s reload, the shell going in is on screen (%d of %d moments, worst %s)" % [id, "full" if empty else "shell by shell", seen, shown, worst])
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 
 
 func _equip(id: String) -> void:
