@@ -11,6 +11,10 @@
 - Tag: in the last 15 seconds of a held tag, the runner glows through walls in their team's color for everyone.
 
 **Changed**
+- The rifle has a new AK-style model with slimmer iron sights.
+- The rifle's charging handle moves with every shot and throws out brass casings that everyone can see.
+- The rifle punches back into you with every shot.
+- The rifle takes 2.2 seconds to reload (was 2.1).
 - Buildings, cars, street props, signs and furniture on the small and medium maps share one color palette, with soft painted shading.
 - Player bodies are a little thicker, and their hitboxes match.
 - Your own grenade blasts push you half as hard.

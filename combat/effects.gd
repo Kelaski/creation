@@ -1,7 +1,7 @@
 class_name Effects
 extends Node3D
 ## What combat looks and sounds like (placeholders): muzzle flashes, tracers, impact sparks, grenade
-## blasts, recoil kick and the shot, hit, hurt and reload sounds. Nothing here runs in a rollback
+## blasts, spent casings, recoil kick and the shot, hit, hurt and reload sounds. Nothing here runs in a rollback
 ## tick; everything starts from PlayerEvents signals (counter-based, so a replayed tick shows
 ## nothing new) or from Combat's host events:
 ##   * your own shots come from PlayerEvents.fired at once, with tracer ends worked out here by a
@@ -24,6 +24,9 @@ const FLASH_OVER: float = 1.15
 const BLAST_GROW_TIME: float = 0.08  ## TagRush grenade_blast
 const BLAST_FADE_TIME: float = 0.25
 const MAX_TRACER_RANGE: float = 300.0
+## Your own casings start at least this far from your eye (m): aimed, the gun is right at it, and one
+## would fill a corner of the view for a frame.
+const OWN_CASING_DISTANCE: float = 0.3
 const G_FLASH: StringName = &"fx_flash"
 const G_TRACER: StringName = &"fx_tracer"
 const G_IMPACT: StringName = &"fx_impact"
@@ -35,6 +38,8 @@ const G_BLAST: StringName = &"fx_blast"
 
 ## Interlink's tethers (made in attach).
 var link_beams: LinkBeams
+## Spent casings (made in attach).
+var casings: Casings
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
 ## Meshes and materials made once and shared by every effect of a kind (a new mesh and material per
 ## shot was a fresh resource for the renderer each time, and the local flash's view material cache
@@ -55,6 +60,10 @@ func attach(c: Combat) -> void:
 		link_beams.name = &"LinkBeams"
 		add_child(link_beams)
 	link_beams.attach(c)
+	if casings == null:
+		casings = Casings.new()
+		casings.name = &"Casings"
+		add_child(casings)
 	if not combat.registered.is_connected(_bind_player):
 		combat.registered.connect(_bind_player)
 		combat.shot_fx.connect(_on_shot_fx)
@@ -95,6 +104,7 @@ func _on_fired(weapon_id: String, p: Player) -> void:
 	var local: bool = _is_local(p)
 	if weapon_id != "bat":
 		_flash(p, weapon_id)
+		_eject(p, weapon_id)
 	if local:
 		Sfx.play(weapon_id)
 		if weapon_id in ["ar", "shotgun", "sniper"]:
@@ -188,6 +198,21 @@ func _flash(p: Player, weapon_id: String) -> void:
 	var t: Tween = mi.create_tween()
 	t.tween_interval(FLASH_TIME)
 	t.tween_callback(mi.queue_free)
+
+
+## Throws the shot's casing out of the gun as this game draws it (your view model, or the gun others hold).
+func _eject(p: Player, weapon_id: String) -> void:
+	var m: Node3D = _muzzle_of(p)
+	if m == null or not WeaponModel.EJECT.has(weapon_id):
+		return
+	var gun: Node3D = m.get_parent_node_3d()
+	var at: Vector3 = gun.global_transform * (WeaponModel.EJECT[weapon_id] as Vector3)
+	if _is_local(p):
+		# Where the gun is, not where the Weapon FOV draws it (apparent): with a wide world FOV and a low
+		# Weapon FOV that is far out to the side, and the casing is drawn in the world from there on.
+		var eye: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() != null else p.motor.eye_position()
+		at = eye + (at - eye).normalized() * maxf(OWN_CASING_DISTANCE, at.distance_to(eye))
+	casings.eject(at, gun.global_basis.orthonormalized(), p.velocity)
 
 
 ## Your own shot's tracers: a world ray along each direction of the shot, from your eye.

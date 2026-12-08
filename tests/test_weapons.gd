@@ -26,7 +26,7 @@ func test_ar_values() -> void:
 	_approx(w.head_far, 20.0, "head_far")
 	assert_eq(w.mag, 20)
 	_approx(w.rps, 9.5, "rps")
-	_approx(w.reload, 2.1, "reload")
+	_approx(w.reload, 2.2, "reload")
 	_approx(w.max_hp, 100.0, "max_hp")
 	_approx(w.max_damage, 25.0, "max_damage")
 
