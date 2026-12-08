@@ -25,8 +25,8 @@ NEW_SCENES = {
              "sign_color": "Color(0.85, 0.82, 0.75, 1)", "text_color": "Color(0.2, 0.3, 0.2, 1)"},
     "nightclub": {"building_type": '&"nightclub"', "sign_style": '&"blade"', "sign_text": '"CLUB FLUSH"',
                   "sign_color": "Color(0.12, 0.1, 0.18, 1)", "text_color": "Color(1, 0.3, 0.75, 1)", "roof_access": "true"},
-    "arcade_modern": {"building_type": '&"arcade_modern"', "sign_text": '"PIXEL PUNKS"',
-                      "sign_color": "Color(0.15, 0.3, 0.55, 1)", "text_color": "Color(1, 0.96, 0.4, 1)"},
+    "arcade_modern": {"building_type": '&"arcade_modern"', "sign_style": '&"panel"', "sign_text": '"PIXEL PUNKS"',
+                      "sign_color": "Color(0.08, 0.06, 0.2, 1)", "text_color": "Color(1, 0.96, 0.4, 1)"},
     "parking_garage": {"building_type": '&"parking_garage"', "sign_text": '"PARK & PRAY PARKING"',
                        "sign_color": "Color(0.2, 0.35, 0.6, 1)", "text_color": "Color(1, 1, 1, 1)", "floors": "3"},
 }

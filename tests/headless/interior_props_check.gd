@@ -20,8 +20,8 @@ const V3_TEXTURES: Dictionary = {
 	"siding": ["plaster_rust", "plaster_lime"], "stone": ["stone"], "stucco": ["stucco"],
 	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
 	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal", "tile_black"], "lino": ["lino", "ceiling_tile"],
-	"carpet": ["carpet_purple"], "fabric": ["fabric", "velvet"], "asphalt": ["asphalt"], "paving": ["paving"],
-	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel", "panel_teal", "panel_orange", "panel_white", "panel_gray", "panel_dark", "panel_purple"],
+	"carpet": ["carpet_purple", "carpet_blue"], "fabric": ["fabric", "velvet"], "asphalt": ["asphalt"], "paving": ["paving"],
+	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel", "panel_teal", "panel_orange", "panel_white", "panel_gray", "panel_dark", "panel_purple", "panel_blue", "panel_yellow", "panel_pink"],
 }
 ## V3: walls wear the dirty-wall shader: the city texture plus one of the hand-painted dirt variants
 ## picked per wall (a Texture2DArray of at least four 1024 px or smaller slices).
@@ -83,6 +83,13 @@ const PIECES: Dictionary = {
 	"club_speaker": {"solid": true, "size": Vector3(1.03, 2.36, 0.84)},
 	"club_booth": {"solid": true, "size": Vector3(2.0, 1.15, 0.82)},
 	"club_table": {"solid": true, "size": Vector3(0.82, 1.33, 0.82), "lights": 1},
+	"candy_cab": {"solid": true, "size": Vector3(0.8, 1.66, 1.4), "lights": 1},
+	"candy_cab_pink": {"solid": true, "size": Vector3(0.8, 1.66, 1.4), "lights": 1},
+	"candy_cab_yellow": {"solid": true, "size": Vector3(0.8, 1.66, 1.4), "lights": 1},
+	"racer_cab": {"solid": true, "size": Vector3(1.12, 1.92, 1.72), "lights": 1},
+	"claw_machine": {"solid": true, "size": Vector3(1.06, 2.6, 1.16), "lights": 1},
+	"air_hockey": {"solid": true, "size": Vector3(2.4, 2.0, 1.44)},
+	"prize_counter": {"solid": true, "size": Vector3(2.04, 1.36, 0.74), "lights": 1},
 }
 
 var _failed: int = 0

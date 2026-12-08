@@ -93,30 +93,11 @@ def skin(i, j, r_):
     return "city_panel_purple" if (i - j) % 6 == 1 else ("city_panel_gray" if (i * 5 + j * 3) % 23 == 7 else "city_panel_dark")
 
 
-def clipped(W, a0, a1, y0, y1, edge, above, pw=1.6, ph=1.2):
-    """cladding() under (or above) a sloping line y = edge(a): each cassette is cut to it."""
-    nx, ny = int(round((a1 - a0) / pw)), int(round((y1 - y0) / ph))
-    w, h = (a1 - a0) / nx, (y1 - y0) / ny
-    s = (lambda p: p[1] - edge(p[0])) if above else (lambda p: edge(p[0]) - p[1])
-    for i in range(nx):
-        for j in range(ny):
-            p0, p1, q0, q1 = a0 + i * w + 0.0125, a0 + (i + 1) * w - 0.0125, y0 + j * h + 0.0125, y0 + (j + 1) * h - 0.0125
-            poly, out = [(p0, q0), (p1, q0), (p1, q1), (p0, q1)], []
-            for (p, q) in zip(poly, poly[1:] + poly[:1]):
-                if s(p) >= 0.0:
-                    out.append(p)
-                if s(p) * s(q) < 0.0:
-                    t = s(p) / (s(p) - s(q))
-                    out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
-            if len(out) >= 3 and max(p[1] for p in out) - min(p[1] for p in out) > 0.14 and max(p[0] for p in out) - min(p[0] for p in out) > 0.14:
-                W.pts("Cassette", [(a, y, d) for (a, y) in out for d in (0.0, 0.04)], skin(i, j, None))
-
-
 cladding(FN, XM, X1, 0.3, H - 0.4, _g([N_OPEN] + GN, 0.1) + _g([DOOR], 0.16), skin, 1821, pw=1.5)
 cladding(FE, Z0, Z1, 0.3, H - 0.4, _g([E_OPEN] + GE, 0.1), skin, 1822, pw=1.6)
 cladding(FS, X0, X1, 0.3, H - 0.4, _g([BACK, STAFF], 0.16), skin, 1823, pw=1.5)
-clipped(FW, Z0, Z1, 0.3, 8.1, lambda z: slide_y(z) - 0.3, False)
-clipped(FM, IZ0, Z1, 0.0, 7.84, lambda z: slide_y(z) + 0.12, True)
+clipped(FW, Z0, Z1, 0.3, 8.1, lambda z: slide_y(z) - 0.3, False, skin)
+clipped(FM, IZ0, Z1, 0.0, 7.84, lambda z: slide_y(z) + 0.12, True, skin)
 for (W, a0, a1, holes) in ((FN, XM, X1 + 0.07, [DOOR]), (FE, Z0, Z1, []), (FS, X0, X1, [BACK, STAFF]), (FW, Z0, Z1 - 1.4, [])):
     band(W, a0, a1, 0.0, 0.28, 0.07, "city_concrete", _g(holes, 0.14))
 for (W, a0, a1) in ((FN, XM, X1 + 0.12), (FE, Z0, Z1), (FS, X0, X1)):

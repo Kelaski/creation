@@ -64,6 +64,25 @@ def cladding(W, a0, a1, y0, y1, holes, pick, seed, pw=2.4, ph=1.2, d=0.04, gap=0
                     W.box("Cassette", b0, b1, c0, c1, 0.0, d, mk)
 
 
+def clipped(W, a0, a1, y0, y1, edge, above, pick, pw=1.6, ph=1.2):
+    """cladding() under (or above) a sloping line y = edge(a): each cassette is cut to it."""
+    nx, ny = int(round((a1 - a0) / pw)), int(round((y1 - y0) / ph))
+    w, h = (a1 - a0) / nx, (y1 - y0) / ny
+    s = (lambda p: p[1] - edge(p[0])) if above else (lambda p: edge(p[0]) - p[1])
+    for i in range(nx):
+        for j in range(ny):
+            p0, p1, q0, q1 = a0 + i * w + 0.0125, a0 + (i + 1) * w - 0.0125, y0 + j * h + 0.0125, y0 + (j + 1) * h - 0.0125
+            poly, out = [(p0, q0), (p1, q0), (p1, q1), (p0, q1)], []
+            for (p, q) in zip(poly, poly[1:] + poly[:1]):
+                if s(p) >= 0.0:
+                    out.append(p)
+                if s(p) * s(q) < 0.0:
+                    t = s(p) / (s(p) - s(q))
+                    out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+            if len(out) >= 3 and max(p[1] for p in out) - min(p[1] for p in out) > 0.14 and max(p[0] for p in out) - min(p[0] for p in out) > 0.14:
+                W.pts("Cassette", [(a, y, d) for (a, y) in out for d in (0.0, 0.04)], pick(i, j, None))
+
+
 def curtain(F, a0, a1, rows, nx, seed, d=0.0, frame="city_panel_white", deep=0.1, broken=0.08, dirty=0.3, boarded=0.0, w=0.06, spandrels=()):
     """A glass curtain wall on face F (WF or PF): mullions at nx bays, transoms at every height of
     `rows`, a real pane in each cell, some dirty, some broken to teeth, some boarded. The panes' outer

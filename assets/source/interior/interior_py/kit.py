@@ -16,7 +16,8 @@ KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", 
        "teller_counter", "vault_shelf", "reading_table", "card_catalog",
        "theater_seats", "ticket_booth", "popcorn_counter",
        "mall_kiosk", "mall_bench", "mall_planter", "food_table", "clothes_rack",
-       "club_bar", "dj_booth", "club_speaker", "club_booth", "club_table"]
+       "club_bar", "dj_booth", "club_speaker", "club_booth", "club_table",
+       "candy_cab", "candy_cab_pink", "candy_cab_yellow", "racer_cab", "claw_machine", "air_hockey", "prize_counter"]
 
 # Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
@@ -37,6 +38,8 @@ CITY = {
     "panel_white": ("metal", 0.3, (0.96, 0.95, 0.90)), "panel_gray": ("metal", 0.3, (0.44, 0.48, 0.53)),
     "panel_dark": ("metal", 0.3, (0.20, 0.19, 0.28)), "panel_purple": ("metal", 0.3, (0.52, 0.28, 0.72)),  # the nightclub
     "velvet": ("plaster", 2.0, (0.60, 0.16, 0.44)), "tile_black": ("tile", 1.0, (0.24, 0.22, 0.32)), "plaster_night": ("plaster", 0.5, (0.62, 0.52, 0.84)),
+    "panel_blue": ("metal", 0.3, (0.20, 0.44, 0.90)), "panel_yellow": ("metal", 0.3, (1.0, 0.80, 0.20)), "panel_pink": ("metal", 0.3, (0.98, 0.40, 0.62)),  # the modern arcade
+    "carpet_blue": ("plaster", 2.0, (0.25, 0.30, 0.62)),
     "doorpaint": ("doorpaint", 1.0, (1.0, 0.97, 0.9)),  # a working door's leaf: smooth paint, no plank seams
     "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }
@@ -58,6 +61,8 @@ EMIT.update({
 # Per fixture (Q1 fix round, I5): at 3 the screen and marquee burnt out to white and hid their art.
 EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.0, "fridge_light": 1.2, "register": 1.4})
 EMIT_STRENGTH.update({"neon_pink": 1.4, "neon_cyan": 1.3})
+EMIT.update({"screen_dark": (0.05, 0.07, 0.22)})  # a lit screen's empty part
+EMIT_STRENGTH.update({"screen_dark": 0.6})
 
 
 # Untextured shared materials (V2): city_<name> placeholders whose .tres is transparent or glossy
@@ -1597,6 +1602,259 @@ def club_table():
     ob("Coaster", (-0.05, 1.053, -0.24), (0.045, 0.003, 0.045), "cardboard", yaw=15)
     colbox(0, -0.36, 0.36, 0.94, 1.05, -0.36, 0.36)
     colbox(1, -0.2, 0.2, 0.0, 0.94, -0.2, 0.2)
+
+
+def _pixels(base, put, rows, u, colors):
+    """Pixel art: rows of characters, top first, centered; put(a0, a1, y0, y1, material) per run."""
+    n, m = len(rows[0]), len(rows)
+    for (j, row) in enumerate(rows):
+        i = 0
+        while i < n:
+            k = i
+            while k < n and row[k] == row[i]:
+                k += 1
+            if row[i] in colors:
+                put(base, (i - n / 2) * u, (k - n / 2) * u, (m / 2 - j - 1) * u, (m / 2 - j) * u, colors[row[i]])
+            i = k
+
+
+CANDY_ART = (
+    ("R.........R", ".R..RRR..R.", "..RRRRRRR..", ".RYYRRRYYR.", "R.RRRRRRR.R", ".RRRR.RRRR.", "R.RRR.RRR.R", "..RRRRRRR..", ".R..RRR..R.", "R.........R", "..........."),
+    ("BBBB...BBBB", "...........", "..Y.....G..", "...........", ".PP..PP..PP", ".PP..PP..PP", "...........", "....Y......", "...........", "GGGG.GGGGGG", "GGGG.GGGGGG"),
+    ("...........", ".PP.....PP.", "PPPP...PPPP", "PPPPP.PPPPP", "PPPPPPPPPPP", ".PPPPPPPPP.", "..PPPPPPP..", "...PPPPP...", "....PPP....", ".....P.....", "..........."),
+)
+CANDY_INK = {"R": "coin", "Y": "marquee", "G": "register", "B": "neon_cyan", "P": "neon_pink"}
+
+
+def _candy(k, title, side, stripe, seat):
+    """A sit-down candy cab: a smooth shell leaning back round a big tilted screen, a wide deck with
+    two sticks, a lit title over it and a round stool. Front towards -Z."""
+    w = 0.37
+    P = lambda base, prof, mk, x0=-w, x1=w: _hull(base, [(x, y, z) for x in (x0, x1) for (y, z) in prof], mk, False)
+    P("Foot", ((0.0, -0.02), (0.0, 0.58), (0.1, -0.06), (0.1, 0.6)), "black")
+    P("Pedestal", ((0.1, -0.06), (0.1, 0.6), (0.68, -0.12), (0.68, 0.6)), side)
+    P("Deck", ((0.68, -0.2), (0.68, 0.6), (0.74, -0.34), (0.8, -0.34), (0.88, 0.02), (0.88, 0.6)), "city_panel_white", -w - 0.03, w + 0.03)
+    P("Head", ((0.88, 0.02), (0.88, 0.6), (1.42, 0.22), (1.42, 0.56)), side)
+    P("TitleBox", ((1.42, 0.12), (1.42, 0.58), (1.6, 0.1), (1.6, 0.5), (1.66, 0.2)), "city_panel_white")
+    ob("TitleLit", (0, 1.51, 0.1), (w - 0.05, 0.066, 0.012), "marquee")
+    block_text(lambda a0, a1, y0, y1: _hull("TitleInk", [(a, y, z) for a in (a0, a1) for y in (y0, y1) for z in (0.078, 0.09)], "black", False), title, 0.0, 1.51, 0.019, -1)
+    # the screen: a black bezel up the leaning face, the glass, the game's pixels on it
+    o, v = Vector((0.0, 1.15, 0.12)), Vector((0.0, 0.54, 0.2)).normalized()
+    nrm = Vector((0.0, v.z, -v.y))
+    F = lambda a, y, d: tuple(o + v * y + nrm * d + Vector((a, 0.0, 0.0)))
+    B = lambda base, a0, a1, y0, y1, d0, d1, mk: _hull(base, [F(a, y, d) for a in (a0, a1) for y in (y0, y1) for d in (d0, d1)], mk, False)
+    B("Bezel", -w + 0.02, w - 0.02, -0.27, 0.27, -0.02, 0.014, "black")
+    B("ScreenGlass", -0.3, 0.3, -0.24, 0.24, 0.014, 0.022, "screen_dark")
+    _pixels("ScreenPixel", lambda b, a0, a1, y0, y1, mk: B(b, a0, a1, y0, y1, 0.022, 0.029, mk), CANDY_ART[k], 0.04, CANDY_INK)
+    # the deck: two sticks, two sets of buttons, start lamps
+    D = lambda x, t, h: (x, 0.8 + 0.08 * t + h, -0.34 + 0.36 * t)
+    for (s, c) in ((-1, stripe), (1, "yellow")):
+        tube("Stick", D(s * 0.2 - 0.06, 0.45, -0.01), D(s * 0.2 - 0.06, 0.45, 0.1), 0.008, "chrome", 8)
+        ball("StickKnob", D(s * 0.2 - 0.06, 0.45, 0.115), 0.026, "red" if s < 0 else "blue", 5, 10)
+        for i in range(4):
+            tube("Button", D(s * 0.2 + 0.04 + 0.055 * (i % 2), 0.38 + 0.18 * (i // 2), -0.01), D(s * 0.2 + 0.04 + 0.055 * (i % 2), 0.38 + 0.18 * (i // 2), 0.02), 0.019, c, 10)
+        ob("StartLamp", D(s * 0.05, 0.8, 0.006), (0.018, 0.008, 0.014), "coin")
+    ob("CoinDoor", (0, 0.4, -0.1), (0.13, 0.18, 0.02), "steel_dk")
+    for s in (-1, 1):
+        ob("CoinSlot", (s * 0.055, 0.49, -0.123), (0.022, 0.03, 0.006), "coin")
+        x = s * w
+        for (i, z) in enumerate((0.16, 0.3)):  # stripes round the pedestal's flanks
+            _hull("SideStripe", [(x + s * d, y, z + zz) for d in (0.0, 0.008) for (y, zz) in ((0.16, 0.0), (0.16, 0.08), (0.64, 0.1), (0.64, 0.18))], stripe if i else "yellow", False)
+        _hull("HeadStripe", [(x + s * d, y, z) for d in (0.0, 0.008) for (y, z) in ((0.94, 0.3), (0.94, 0.42), (1.36, 0.38), (1.36, 0.5))], stripe, False)
+    _ring_hull("StoolBase", 0, -0.62, [(0.0, 0.17), (0.03, 0.17), (0.05, 0.05)], "steel_dk", 14)
+    _ring_hull("StoolPost", 0, -0.62, [(0.04, 0.03), (0.4, 0.03)], "chrome", 10)
+    _ring_hull("StoolSeat", 0, -0.62, [(0.4, 0.17), (0.43, 0.19), (0.48, 0.18), (0.5, 0.14)], seat, 14)
+    colhull(0, [(x, y, z) for x in (-w - 0.03, w + 0.03) for (y, z) in ((0.0, -0.06), (0.0, 0.6), (0.74, -0.34), (0.82, -0.34), (0.88, 0.6))])
+    colhull(1, [(x, y, z) for x in (-w, w) for (y, z) in ((0.82, 0.0), (0.82, 0.6), (1.6, 0.1), (1.6, 0.5), (1.67, 0.2))])
+    colbox(2, -0.17, 0.17, 0.0, 0.5, -0.79, -0.45)
+    _move_z(0.105)
+
+
+def candy_cab():
+    _candy(0, "BUG OFF", "city_panel_blue", "pink", "red")
+
+
+def candy_cab_pink():
+    _candy(1, "CLOG IT", "city_panel_pink", "blue", "blue")
+
+
+def candy_cab_yellow():
+    _candy(2, "HEARTS", "city_panel_yellow", "purple", "purple")
+
+
+def racer_cab():
+    """A sit-down racing game: a bucket seat on a sled, wheel and pedals, a wide screen with a road
+    on it, a winged roof. Front (the seat's back) towards -Z."""
+    P = lambda base, prof, mk, x0, x1: _hull(base, [(x, y, z) for x in (x0, x1) for (y, z) in prof], mk, False)
+    P("Sled", ((0.0, -0.86), (0.0, 0.86), (0.14, -0.8), (0.14, 0.86)), "city_panel_dark", -0.46, 0.46)
+    for s in (-1, 1):
+        P("SledFlank", ((0.04, -0.82), (0.04, 0.1), (0.2, -0.78), (0.34, 0.1)), "city_panel_yellow", *sorted((s * 0.46, s * 0.5)))
+        P("SledGlow", ((0.1, -0.7), (0.1, 0.06), (0.13, -0.7), (0.13, 0.06)), "neon_cyan", *sorted((s * 0.5, s * 0.512)))
+    P("SeatBase", ((0.14, -0.62), (0.14, -0.14), (0.36, -0.66), (0.42, -0.12)), "black", -0.24, 0.24)
+    P("SeatPad", ((0.36, -0.6), (0.42, -0.12), (0.46, -0.58), (0.5, -0.14)), "red", -0.22, 0.22)
+    P("SeatBack", ((0.36, -0.76), (0.4, -0.6), (1.12, -0.84), (1.12, -0.74)), "black", -0.24, 0.24)
+    P("SeatBackPad", ((0.48, -0.605), (0.5, -0.56), (1.08, -0.742), (1.06, -0.69)), "red", -0.17, 0.17)
+    for s in (-1, 1):
+        P("SeatWing", ((0.5, -0.7), (0.5, -0.5), (0.96, -0.79), (0.96, -0.64)), "red", *sorted((s * 0.18, s * 0.25)))
+    ob("SeatNumber", (0, 0.86, -0.805), (0.13, 0.13, 0.012), "paper", pitch=8.0)
+    P("Tower", ((0.14, 0.34), (0.14, 0.86), (0.86, 0.26), (0.86, 0.86)), "city_panel_yellow", -0.5, 0.5)
+    P("Dash", ((0.72, 0.06), (0.6, 0.32), (0.86, 0.12), (0.92, 0.42), (0.6, 0.42)), "black", -0.48, 0.48)
+    P("ScreenHead", ((0.86, 0.46), (0.86, 0.86), (1.56, 0.52), (1.56, 0.84)), "city_panel_dark", -0.56, 0.56)
+    P("Roof", ((1.56, 0.1), (1.6, 0.06), (1.56, 0.84), (1.78, 0.12), (1.92, 0.6), (1.72, 0.84)), "city_panel_yellow", -0.56, 0.56)
+    ob("RoofLit", (0, 1.69, 0.066), (0.46, 0.06, 0.016), "marquee", pitch=-17.0)
+    F = lambda a, y, d: (a, 1.21 + y, 0.49 + 0.0857 * y - d)
+    B = lambda base, pts, d0, d1, mk: _hull(base, [F(a, y, d) for (a, y) in pts for d in (d0, d1)], mk, False)
+    R = lambda a0, a1, y0, y1: ((a0, y0), (a1, y0), (a0, y1), (a1, y1))
+    B("Bezel", R(-0.52, 0.52, -0.31, 0.31), -0.02, 0.012, "black")
+    B("ScreenSky", R(-0.48, 0.48, 0.03, 0.27), 0.012, 0.02, "neon_cyan")
+    B("ScreenGrass", R(-0.48, 0.48, -0.27, 0.025), 0.012, 0.02, "register")
+    B("ScreenRoad", ((-0.4, -0.265), (0.4, -0.265), (-0.04, 0.02), (0.04, 0.02)), 0.02, 0.027, "steel_dk")
+    for (y0, y1) in ((-0.25, -0.16), (-0.12, -0.07), (-0.04, -0.015)):
+        B("ScreenDash", R(-0.014, 0.014, y0, y1), 0.027, 0.033, "marquee")
+    B("ScreenSun", [(0.26 + 0.07 * math.cos(math.pi * i / 6), 0.05 + 0.12 * math.sin(math.pi * i / 6)) for i in range(7)], 0.02, 0.027, "marquee")
+    B("ScreenCar", R(-0.2, -0.06, -0.21, -0.13), 0.027, 0.034, "coin")
+    n = 14
+    ring = [(0.16 * math.cos(2 * math.pi * i / n), 0.96 + 0.15 * math.sin(2 * math.pi * i / n), 0.06 + 0.05 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for (a, b) in zip(ring, ring[1:] + ring[:1]):
+        tube("Wheel", a, b, 0.018, "rubber", 8)
+    tube("WheelColumn", (0, 0.96, 0.06), (0, 0.84, 0.24), 0.03, "steel_dk", 8)
+    ob("WheelSpoke", (0, 0.96, 0.06), (0.15, 0.018, 0.01), "chrome")
+    ball("WheelHub", (0, 0.965, 0.05), 0.035, "yellow", 5, 10)
+    for (x, mk) in ((-0.1, "steel"), (0.1, "chrome")):
+        ob("Pedal", (x, 0.27, 0.3), (0.045, 0.08, 0.012), mk, pitch=-20.0)
+    for s in (-1, 1):
+        ob("Speaker", (s * 0.36, 0.5, 0.31), (0.08, 0.1, 0.02), "steel_dk")
+    colbox(0, -0.5, 0.5, 0.0, 0.34, -0.86, 0.86)
+    colhull(1, [(x, y, z) for x in (-0.25, 0.25) for (y, z) in ((0.34, -0.76), (0.34, -0.14), (0.5, -0.14), (1.12, -0.86), (1.12, -0.74))])
+    colbox(2, -0.5, 0.5, 0.34, 1.0, 0.06, 0.86)
+    colhull(3, [(x, y, z) for x in (-0.56, 0.56) for (y, z) in ((1.0, 0.44), (1.0, 0.86), (1.56, 0.06), (1.78, 0.1), (1.94, 0.6), (1.72, 0.86))])
+
+
+def claw_machine():
+    """A claw machine: a striped base with a prize chute, a lit glass box heaped with plush, a chrome
+    claw on its rail, a lit header under a ridge. Front towards -Z."""
+    g = rng(811)
+    ob("Base", (0, 0.43, 0), (0.5, 0.37, 0.48), "city_panel_pink")
+    ob("Kick", (0, 0.03, 0), (0.46, 0.03, 0.44), "black")
+    for i in range(5):
+        ob("BaseStripe", (-0.4 + 0.2 * i, 0.22, -0.484), (0.05, 0.12, 0.006), "cream" if i % 2 else "yellow")
+    ob("ChuteFrame", (-0.24, 0.54, -0.487), (0.17, 0.15, 0.012), "chrome")
+    ob("ChuteFlap", (-0.24, 0.54, -0.503), (0.14, 0.12, 0.006), "city_panel_dark")
+    _hull("Deck", [(x, y, z) for x in (-0.5, 0.5) for (y, z) in ((0.72, -0.48), (0.8, -0.48), (0.76, -0.64), (0.7, -0.62))], "city_panel_dark", False)
+    tube("Stick", (0.16, 0.77, -0.57), (0.16, 0.88, -0.58), 0.009, "chrome", 8)
+    ball("StickKnob", (0.16, 0.9, -0.58), 0.032, "red", 5, 10)
+    tube("GrabButton", (0.33, 0.765, -0.57), (0.33, 0.8, -0.572), 0.035, "coin", 12)
+    ob("Floor", (0, 0.82, 0), (0.48, 0.02, 0.46), "city_panel_white")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            ob("Post", (sx * 0.475, 1.28, sz * 0.455), (0.025, 0.5, 0.025), "chrome")
+        ob("GlassSide", (sx * 0.478, 1.32, 0), (0.006, 0.46, 0.43), "city_glass")
+    ob("GlassFront", (0, 1.32, -0.458), (0.45, 0.46, 0.006), "city_glass")
+    ob("Back", (0, 1.31, 0.45), (0.45, 0.47, 0.014), "city_panel_blue")
+    for i in range(16):  # the plush: round bodies with ears and eyes
+        x, z = -0.34 + 0.226 * (i % 4) + g.uniform(-0.02, 0.02), -0.32 + 0.21 * (i // 4) + g.uniform(-0.02, 0.02)
+        r_, c = g.uniform(0.09, 0.115), g.choice(("yellow", "pink", "blue", "green", "orange", "book_br", "cream"))
+        y = 0.83 + r_ + 0.05 * (i // 4)
+        ball("Plush", (x, y, z), r_, c, 6, 10)
+        for s in (-1, 1):
+            ball("PlushEar", (x + s * r_ * 0.65, y + r_ * 0.8, z), r_ * 0.32, c, 4, 8)
+            ball("PlushEye", (x + s * r_ * 0.36, y + r_ * 0.3, z - r_ * 0.84), 0.015, "black", 4, 6)
+    for x in (-0.3, 0.3):
+        tube("GantryRail", (x, 1.72, -0.43), (x, 1.72, 0.43), 0.014, "steel", 8)
+    tube("GantryBar", (-0.3, 1.7, -0.06), (0.3, 1.7, -0.06), 0.016, "steel", 8)
+    ob("Trolley", (0.08, 1.68, -0.06), (0.06, 0.035, 0.06), "steel_dk")
+    tube("ClawCable", (0.08, 1.66, -0.06), (0.08, 1.44, -0.06), 0.008, "black", 6)
+    _ring_hull("ClawHub", 0.08, -0.06, [(1.36, 0.03), (1.4, 0.05), (1.45, 0.03)], "chrome", 12)
+    for k in range(3):
+        t = 2 * math.pi * k / 3 + 0.5
+        cx, cz = math.cos(t), math.sin(t)
+        tube("ClawArm", (0.08 + 0.03 * cx, 1.38, -0.06 + 0.03 * cz), (0.08 + 0.13 * cx, 1.3, -0.06 + 0.13 * cz), 0.01, "chrome", 6)
+        tube("ClawArm", (0.08 + 0.13 * cx, 1.3, -0.06 + 0.13 * cz), (0.08 + 0.07 * cx, 1.19, -0.06 + 0.07 * cz), 0.01, "chrome", 6)
+    ob("Header", (0, 1.9, 0), (0.52, 0.12, 0.5), "city_panel_yellow")
+    ob("HeaderLit", (0, 1.9, -0.505), (0.47, 0.09, 0.01), "marquee")
+    block_text(lambda a0, a1, y0, y1: _hull("HeaderInk", [(a, y, z) for a in (a0, a1) for y in (y0, y1) for z in (-0.524, -0.514)], "red", False), "GRAB IT", 0.0, 1.9, 0.026, -1)
+    _hull("Ridge", [(x, y, z) for x in (-0.52, 0.52) for (y, z) in ((2.02, -0.5), (2.02, 0.5), (2.6, 0.0))], "city_panel_pink", False)
+    for s in (-1, 1):
+        _hull("RidgeStar", [(s * (0.52 + d), 2.2 + 0.1 * math.sin(math.pi * i / 4), 0.1 * math.cos(math.pi * i / 4)) for i in range(8) for d in (0.0, 0.01)], "yellow", False)
+    colbox(0, -0.5, 0.5, 0.0, 0.8, -0.64, 0.48)
+    colbox(1, -0.5, 0.5, 0.8, 1.78, -0.48, 0.48)
+    colhull(2, [(x, y, z) for x in (-0.52, 0.52) for (y, z) in ((1.78, -0.5), (1.78, 0.5), (2.02, -0.5), (2.02, 0.5), (2.6, 0.0))])
+    _move_z(0.07)
+
+
+def air_hockey():
+    """An air hockey table, 2.4 x 1.3 m: a lit rim, rink markings, slotted goals, two mallets and the
+    puck, a score box over the middle on chrome posts. Its long side faces -Z."""
+    ob("Leg", (-0.8, 0.28, 0), (0.12, 0.28, 0.42), "city_panel_dark")
+    ob("Leg", (0.8, 0.28, 0), (0.12, 0.28, 0.42), "city_panel_dark")
+    _hull("Body", [(x, y, z) for (y, hx, hz) in ((0.5, 1.02, 0.5), (0.76, 1.2, 0.65)) for x in (-hx, hx) for z in (-hz, hz)], "city_panel_blue", False)
+    ob("Rink", (0, 0.77, 0), (1.14, 0.012, 0.59), "paper")
+    for s in (-1, 1):
+        ob("RimLong", (0, 0.81, s * 0.62), (1.2, 0.05, 0.03), "city_panel_yellow")
+        ob("RimGlow", (0, 0.865, s * 0.62), (1.16, 0.006, 0.012), "neon_pink")
+        for t in (-1, 1):
+            ob("RimEnd", (s * 1.17, 0.81, t * 0.385), (0.03, 0.05, 0.205), "city_panel_yellow")
+        ob("Goal", (s * 1.176, 0.79, 0), (0.02, 0.016, 0.18), "black")
+        ob("GoalLip", (s * 1.175, 0.84, 0), (0.025, 0.02, 0.18), "red")
+        ob("BlueLine", (s * 0.42, 0.785, 0), (0.015, 0.004, 0.57), "blue")
+        _ring_hull("Mallet", s * 0.86, s * 0.12, [(0.785, 0.055), (0.81, 0.055), (0.82, 0.025), (0.86, 0.028)], "red" if s > 0 else "green", 14)
+    ob("CenterLine", (0, 0.785, 0), (0.012, 0.004, 0.57), "red")
+    _ring_hull("Puck", 0.26, -0.2, [(0.785, 0.04), (0.797, 0.04)], "orange", 14)
+    for s in (-1, 1):
+        tube("ScorePost", (0, 0.72, s * 0.665), (0, 1.66, s * 0.665), 0.022, "chrome", 10)
+    ob("ScoreBox", (0, 1.66, 0), (0.16, 0.12, 0.72), "city_panel_dark")
+    _hull("ScoreRidge", [(x, y, z) for (x, y) in ((-0.16, 1.78), (0.16, 1.78), (0.0, 2.0)) for z in (-0.72, 0.72)], "city_panel_yellow", False)
+    for s in (-1, 1):
+        for (k, t) in enumerate((-1, 1)):
+            block_text(lambda a0, a1, y0, y1: _hull("ScoreDigit", [(s * x, y, a) for a in (a0, a1) for y in (y0, y1) for x in (0.16, 0.17)], "coin" if k else "register", False), "I", t * 0.3, 1.66, 0.032, s)
+        ob("ScoreBar", (s * 0.165, 1.66, 0), (0.006, 0.07, 0.01), "cream")
+    colhull(0, [(x, y, z) for (y, hx, hz) in ((0.0, 0.95, 0.45), (0.5, 1.02, 0.5), (0.76, 1.2, 0.66), (0.87, 1.2, 0.66)) for x in (-hx, hx) for z in (-hz, hz)])
+    colhull(1, [(x, y, z) for (x, y) in ((-0.16, 1.54), (0.16, 1.54), (-0.16, 1.78), (0.16, 1.78), (0.0, 2.0)) for z in (-0.72, 0.72)])
+    colbox(2, -0.03, 0.03, 0.87, 1.54, -0.71, -0.65)
+    colbox(3, -0.03, 0.03, 0.87, 1.54, 0.65, 0.71)
+
+
+def prize_counter():
+    """Two meters of prize counter: a glass case of trinkets lit from inside, a ticket eater, a jar of
+    sweets, loose tickets. Front towards -Z."""
+    g = rng(821)
+    ob("Kick", (0, 0.05, 0.03), (0.97, 0.05, 0.29), "black")
+    ob("Base", (0, 0.24, 0.0), (1.0, 0.14, 0.34), "city_panel_yellow")
+    for i in range(10):
+        ob("BaseCheck", (-0.9 + 0.2 * i, 0.31 if i % 2 else 0.19, -0.344), (0.09, 0.055, 0.006), "black")
+    ob("CaseBack", (0, 0.7, 0.32), (0.97, 0.3, 0.015), "city_panel_blue")
+    for x in (-0.98, 0.0, 0.98):
+        ob("CasePost", (x, 0.69, -0.32), (0.018, 0.31, 0.018), "chrome")
+    for s in (-1, 1):
+        ob("CaseEnd", (s * 0.98, 0.69, 0.02), (0.015, 0.31, 0.3), "city_panel_yellow")
+        ob("CaseGlass", (s * 0.49, 0.69, -0.325), (0.465, 0.3, 0.005), "city_glass")
+    ob("CaseShelf", (0, 0.68, 0.04), (0.955, 0.008, 0.25), "city_glass")
+    ob("CaseLamp", (0, 0.975, -0.27), (0.94, 0.012, 0.02), "marquee")
+    for (y, n) in ((0.385, 9), (0.69, 8)):
+        for i in range(n):
+            x, z = -0.86 + 1.72 * i / (n - 1), g.uniform(-0.08, 0.1)
+            c = g.choice(("red", "blue", "green", "pink", "orange", "purple", "yellow"))
+            k = (i + n) % 4
+            if k == 0:
+                ball("Toy", (x, y + 0.062, z), 0.06, c, 6, 10)
+            elif k == 1:
+                ob("Toy", (x, y + 0.072, z), (0.055, 0.07, 0.04), c, yaw=g.uniform(-30, 30))
+            elif k == 2:
+                _ring_hull("Toy", x, z, [(y + 0.002, 0.055), (y + 0.05, 0.06), (y + 0.1, 0.012)], c, 12)
+            else:
+                tube("Toy", (x - 0.05, y + 0.037, z), (x + 0.05, y + 0.037, z), 0.034, c, 10)
+    ob("Top", (0, 1.02, 0.0), (1.02, 0.025, 0.37), "city_panel_white")
+    ob("TicketEater", (0.62, 1.2, 0.08), (0.16, 0.155, 0.14), "city_panel_pink")
+    ob("EaterMouth", (0.62, 1.2, -0.064), (0.09, 0.02, 0.006), "black")
+    ob("EaterLit", (0.62, 1.29, -0.064), (0.11, 0.03, 0.006), "register")
+    for k in range(5):  # tickets spilling over
+        ob("Ticket", (0.3 - 0.1 * k, 1.051, -0.12 + 0.04 * (k % 2)), (0.045, 0.003, 0.02), "orange", yaw=-12.0 + 24.0 * (k % 2))
+    _ring_hull("Jar", -0.62, 0.02, [(1.045, 0.1), (1.24, 0.1), (1.27, 0.07)], "city_glass", 14)
+    _ring_hull("JarLid", -0.62, 0.02, [(1.272, 0.078), (1.3, 0.078)], "red", 14)
+    for k in range(9):
+        t = 2.4 * k
+        ball("Gum", (-0.62 + 0.05 * math.cos(t), 1.085 + 0.016 * k, 0.02 + 0.05 * math.sin(t)), 0.027, g.choice(("red", "blue", "yellow", "green", "pink")), 4, 8)
+    colbox(0, -1.02, 1.02, 0.0, 1.045, -0.37, 0.37)
 
 
 def door(w=1.0, h=2.2, damage=0, x0=0.0, paint="city_doorpaint", leaf="Leaf"):

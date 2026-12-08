@@ -2,14 +2,226 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
 [ext_resource type="PackedScene" uid="uid://bxmsb08pyx7iv" path="res://assets/models/buildings/arcade_modern.glb" id="2_mdl"]
+[ext_resource type="PackedScene" path="res://props/interior/racer_cab.tscn" id="f_racer_cab"]
+[ext_resource type="PackedScene" path="res://props/interior/claw_machine.tscn" id="f_claw_machine"]
+[ext_resource type="PackedScene" path="res://props/interior/air_hockey.tscn" id="f_air_hockey"]
+[ext_resource type="PackedScene" path="res://props/interior/candy_cab.tscn" id="f_candy_cab"]
+[ext_resource type="PackedScene" path="res://props/interior/candy_cab_pink.tscn" id="f_candy_cab_pink"]
+[ext_resource type="PackedScene" path="res://props/interior/candy_cab_yellow.tscn" id="f_candy_cab_yellow"]
+[ext_resource type="PackedScene" path="res://props/interior/prize_counter.tscn" id="f_prize_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/food_table.tscn" id="f_food_table"]
 
 [node name="arcade_modern" type="Node3D"]
 script = ExtResource("1_bld")
 building_type = &"arcade_modern"
+sign_style = &"panel"
 sign_text = "PIXEL PUNKS"
-sign_color = Color(0.15, 0.3, 0.55, 1)
+sign_color = Color(0.08, 0.06, 0.2, 1)
 text_color = Color(1, 0.96, 0.4, 1)
 
 [node name="Model" parent="." instance=ExtResource("2_mdl")]
 
 [node name="Furniture" type="Node3D" parent="."]
+
+[node name="Racer0" parent="Furniture" instance=ExtResource("f_racer_cab")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.25, 0.015, -3.1)
+
+[node name="Racer1" parent="Furniture" instance=ExtResource("f_racer_cab")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.25, 0.015, -1.7)
+
+[node name="Racer2" parent="Furniture" instance=ExtResource("f_racer_cab")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.25, 0.015, -0.3)
+
+[node name="Claw0" parent="Furniture" instance=ExtResource("f_claw_machine")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.9, 0.015, -4)
+
+[node name="Claw1" parent="Furniture" instance=ExtResource("f_claw_machine")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6.3, 0.015, -4)
+
+[node name="Hockey0" parent="Furniture" instance=ExtResource("f_air_hockey")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.5, 0.015, -0.9)
+
+[node name="CabA0" parent="Furniture" instance=ExtResource("f_candy_cab")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.4, 0.015, 1.85)
+
+[node name="CabA1" parent="Furniture" instance=ExtResource("f_candy_cab_pink")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.45, 0.015, 1.85)
+
+[node name="CabA2" parent="Furniture" instance=ExtResource("f_candy_cab_yellow")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.5, 0.015, 1.85)
+
+[node name="CabA3" parent="Furniture" instance=ExtResource("f_candy_cab")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.45, 0.015, 1.85)
+
+[node name="CabN0" parent="Furniture" instance=ExtResource("f_candy_cab_pink")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.015, 6.45)
+
+[node name="CabN1" parent="Furniture" instance=ExtResource("f_candy_cab_yellow")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, 0.015, 6.45)
+
+[node name="CabN2" parent="Furniture" instance=ExtResource("f_candy_cab")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.015, 6.45)
+
+[node name="CabN3" parent="Furniture" instance=ExtResource("f_candy_cab_pink")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.015, 6.45)
+
+[node name="CabN4" parent="Furniture" instance=ExtResource("f_candy_cab_yellow")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 0.015, 6.45)
+
+[node name="CabE0" parent="Furniture" instance=ExtResource("f_candy_cab_yellow")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.45, 0.015, 2.1)
+
+[node name="CabE1" parent="Furniture" instance=ExtResource("f_candy_cab")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.45, 0.015, 3.1)
+
+[node name="CabE2" parent="Furniture" instance=ExtResource("f_candy_cab_pink")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.45, 0.015, 4.1)
+
+[node name="Counter0" parent="Furniture" instance=ExtResource("f_prize_counter")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.6, 0.015, 2.7)
+
+[node name="Counter1" parent="Furniture" instance=ExtResource("f_prize_counter")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.6, 0.015, 4.75)
+
+[node name="Claw2" parent="Furniture" instance=ExtResource("f_claw_machine")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 4, 6.55)
+
+[node name="Hockey1" parent="Furniture" instance=ExtResource("f_air_hockey")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.7, 4, 5.3)
+
+[node name="CabU0" parent="Furniture" instance=ExtResource("f_candy_cab")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 4, 6.45)
+
+[node name="CabU1" parent="Furniture" instance=ExtResource("f_candy_cab_pink")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 4, 6.45)
+
+[node name="CabU2" parent="Furniture" instance=ExtResource("f_candy_cab_yellow")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 4, 6.45)
+
+[node name="CabU3" parent="Furniture" instance=ExtResource("f_candy_cab")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.15, 4, 6.45)
+
+[node name="RacerU0" parent="Furniture" instance=ExtResource("f_racer_cab")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.25, 4, 2.4)
+
+[node name="RacerU1" parent="Furniture" instance=ExtResource("f_racer_cab")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.25, 4, 3.8)
+
+[node name="TableU" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 4, 5.1)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="FinWNeon" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6205, 3.6, -6.3304)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.4
+omni_range = 6
+
+[node name="FinENeon" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6205, 3.6, -6.3304)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.4
+omni_range = 6
+
+[node name="CanopyW" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 3.35, -6.15)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.6
+omni_range = 5.5
+
+[node name="CanopyE" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.35, -6.15)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.6
+omni_range = 5.5
+
+[node name="LipNeon" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -7.62)
+light_color = Color(1, 0.35, 0.65, 1)
+light_energy = 1
+omni_range = 5
+
+[node name="SignNeonW" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 7.1, -5.3)
+light_color = Color(1, 0.35, 0.65, 1)
+light_energy = 1.1
+omni_range = 4.5
+
+[node name="SignNeonE" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7, 7.1, -5.3)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1.1
+omni_range = 4.5
+
+[node name="Heart" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 6, -2.55)
+light_color = Color(1, 0.35, 0.65, 1)
+light_energy = 1.8
+omni_range = 7
+
+[node name="StairW" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 1.2, -0.6)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1
+omni_range = 4.5
+
+[node name="StairE" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 1.2, -0.6)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1
+omni_range = 4.5
+
+[node name="InsertCoin" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 1.3)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.1
+omni_range = 4.5
+
+[node name="EdgeW" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 3.75, 0.9)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1
+omni_range = 5
+
+[node name="EdgeE" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 3.75, 0.9)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1
+omni_range = 5
+
+[node name="Scores" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 3, 6.95)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.1
+omni_range = 5
+
+[node name="PrizesA" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, 2, 2.7)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1
+omni_range = 4
+
+[node name="PrizesB" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.9, 2.9, 3.7)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1
+omni_range = 4
+
+[node name="Ship" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.95, 5.9, -1.5)
+light_color = Color(1, 0.85, 0.4, 1)
+light_energy = 1.2
+omni_range = 5.5
+
+[node name="Mug" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.95, 5.6, -1.7)
+light_color = Color(1, 0.35, 0.65, 1)
+light_energy = 1.1
+omni_range = 5.5
+
+[node name="UpperDeck" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 6.1, 6.95)
+light_color = Color(1, 0.35, 0.65, 1)
+light_energy = 1
+omni_range = 5

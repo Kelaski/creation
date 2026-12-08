@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://chcixnaeval0" path="res://props/buildings/signs/sign_carrier.gd" id="1_panel"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/signs/panel.glb" id="2_panel"]
+
+[node name="panel" type="Node3D"]
+script = ExtResource("1_panel")
+
+[node name="Model" parent="." instance=ExtResource("2_panel")]

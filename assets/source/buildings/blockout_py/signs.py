@@ -334,6 +334,33 @@ def wall():
 
 
 # ------------------------------------------------------------------------------------------------
+def panel():
+    """A modern light box on a facade: a painted tray in a steel rim, two neon tubes round it (the
+    outer one broken at a corner), stepped square corners, stand-offs and a conduit behind.
+    Origin on the wall, face out to -Z."""
+    W, H, D = 2.9, 0.56, 0.2  # half width, half height, depth
+    for x in (-2.2, 0.0, 2.2):
+        for y in (-0.3, 0.3):
+            tube("StandOff", (x, y, 0.0), (x, y, -0.08), 0.035, "steel", 8)
+    box("PaintTray", -W, W, -H, H, -D, -0.07, "paint", collide=False)
+    for (x0, x1, y0, y1) in ((-W - 0.05, W + 0.05, H, H + 0.05), (-W - 0.05, W + 0.05, -H - 0.05, -H), (-W - 0.05, -W, -H, H), (W, W + 0.05, -H, H)):
+        box("Rim", x0, x1, y0, y1, -D - 0.06, -0.07, "steel_dk", collide=False)
+    # The tubes stand off the tray on clips; the outer one ends short of the corner it lost.
+    for (i, mk, gap) in ((0.09, "neon_pink", 0.5), (0.17, "neon_cyan", 0.0)):
+        (x, y, z) = (W - i, H - i, -D - 0.035)
+        for (a, b) in (((-x + 0.02, y), (x - 0.02 - gap, y)), ((-x + 0.02, -y), (x - 0.02, -y)), ((-x, -y + 0.02), (-x, y - 0.02)), ((x, -y + 0.02), (x, y - 0.02 - 0.5 * gap))):
+            tube("Neon", (a[0], a[1], z), (b[0], b[1], z), 0.016, mk, 8)
+        for k in range(-2, 3):
+            for s in (-1, 1):
+                box("NeonClip", k * 1.2 - 0.012, k * 1.2 + 0.012, s * y - 0.022, s * y + 0.022, -D - 0.018, -D, "chrome", collide=False)
+        for s in (-1, 1):
+            box("NeonClip", s * x - 0.022, s * x + 0.022, -0.012, 0.012, -D - 0.018, -D, "chrome", collide=False)
+    tube("Conduit", (W - 0.4, H + 0.02, -0.04), (W - 0.4, H + 0.3, -0.04), 0.02, "steel", 6)
+    box("Transformer", W - 0.62, W - 0.18, -H - 0.2, -H - 0.04, -0.16, 0.0, "steel_dk", collide=False)
+    face((0.0, 0.0, -D - 0.002), *FRONT, 2 * (W - 0.26), 2 * (H - 0.24))
+
+
+# ------------------------------------------------------------------------------------------------
 def blade():
     """A vertical neon blade sign on a front corner: a painted box out from the wall on two arms,
     neon tubes round its -X face (one run broken and dangling), a bulb chevron on top. The face
@@ -499,13 +526,13 @@ def roof_letters():
     face((0.0, 0.75, 0.0), *FRONT, 4.1, 1.0)
 
 
-STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, "wall": wall,
+STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, "wall": wall, "panel": panel,
           "blade": blade, "awning": awning, "roof_letters": roof_letters}
 
 
 # Carriers whose origin is a wall or awning edge, not the ground: everything under it hangs in the
 # air, so the ground-face cull must not run (V2: it took the wall panel's bottom border).
-OFF_GROUND = ("wall", "blade", "awning")
+OFF_GROUND = ("wall", "panel", "blade", "awning")
 
 
 def build(style):

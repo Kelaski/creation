@@ -18,7 +18,7 @@ const OVERHEAD_CLEAR: float = 2.2
 const SIGN_NAME: StringName = &"SignLabel"
 ## Sign carrier scenes, one per style: SIGN_DIR + "<style>.tscn" (a SignCarrier).
 const SIGN_DIR: String = "res://props/buildings/signs/"
-const SIGN_STYLES: Array[StringName] = [&"wall", &"roof_letters", &"blade", &"yard", &"mailbox", &"monument", &"pole", &"awning"]
+const SIGN_STYLES: Array[StringName] = [&"panel", &"wall", &"roof_letters", &"blade", &"yard", &"mailbox", &"monument", &"pole", &"awning"]
 const CARRIER_NAME: StringName = &"SignCarrier"
 ## The label renders at this font size; pixel_size scales it to the carrier's face.
 const SIGN_FONT_PX: int = 96
