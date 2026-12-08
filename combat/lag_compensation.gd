@@ -3,7 +3,9 @@ extends Node
 ## Host-side lag compensation. The host records every player's position and crouch each netfox
 ## tick, and tests a shot's ray against where players were at the tick the shooter was seeing
 ## (their view_tick, at most MAX_REWIND_S back). Nothing is moved and no physics state is
-## touched: this is an analytic ray-versus-capsule test. Walls are checked separately by Combat.
+## touched: the movement capsule is a quick first test, then the ray is tested analytically against
+## the player's per-part hitboxes (PlayerHitboxes: head, torso, legs; a gap misses). Walls are
+## checked separately by Combat.
 
 ## Limits are in seconds and turned into ticks at the tick rate in use (128 Hz since 2026-12-02).
 const MAX_REWIND_S: float = 0.2  ## how stale a shooter's view may be
@@ -11,10 +13,9 @@ const MAX_REWIND_S: float = 0.2  ## how stale a shooter's view may be
 ## rewound more than 300 ms behind the host's current tick; past that it misses (not clamped forward).
 const MAX_LATE_S: float = 0.3
 const HISTORY_S: float = 1.0  ## how long positions are kept
-const HEAD_STAND: float = 1.232  ## a hit above feet + this is a head shot, standing (TagRush's 1.4, 12% smaller body)
-const HEAD_CROUCH: float = 0.722  ## and crouched (TagRush's 0.82)
 
-## tick -> { player instance id -> { "player": Player, "pos": Vector3, "crouched": bool, "alive": bool } }
+## tick -> { player instance id -> { "player": Player, "pos": Vector3, "yaw": float, "crouched": bool,
+## "alive": bool, "lag": float } }
 var _history: Dictionary = {}
 
 
@@ -41,6 +42,7 @@ func record(tick: int, players: Array[Player]) -> void:
 		entries[p.get_instance_id()] = {
 			"player": p,
 			"pos": p.global_position,
+			"yaw": p.rotation.y,
 			"crouched": p.motor.crouching,
 			"alive": p.life.alive,
 			"lag": p.remote_view.lag_ticks if p.remote_view.active else 0.0,
@@ -66,7 +68,7 @@ func is_too_late(at_tick: int, now_tick: int) -> bool:
 
 
 ## Players the ray passes through as the shooter saw them, nearest first: {player, dist, point,
-## head, low}. `at_tick` is the shooter's view (RemoteView.shown_tick); each player is taken a further
+## head, low, part}: the part hit (PlayerHitboxes), head for the head, low for a leg. `at_tick` is the shooter's view (RemoteView.shown_tick); each player is taken a further
 ## `lag` ticks back, as RemoteView drew them (their own lateness, recorded at that tick).
 ## `skip(player) -> bool` excludes the shooter, teammates, the dead and the protected. Without
 ## `pierce` only the nearest is returned. A player recorded dead at that tick is never hit.
@@ -90,14 +92,17 @@ func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, ski
 		var t: float = CapsuleRay.hit(from, d, feet, h, p.motor.tuning.radius, max_dist)
 		if t < 0.0:
 			continue
-		var point: Vector3 = from + d * t
-		var rel: float = point.y - feet.y
+		var hb: Dictionary = PlayerHitboxes.ray(from, d, feet, float(e.get("yaw", 0.0)), e.crouched, max_dist)
+		if hb.is_empty():
+			continue
+		t = hb.t
 		out.append({
 			"player": p,
 			"dist": t,
-			"point": point,
-			"head": rel > (HEAD_CROUCH if e.crouched else HEAD_STAND),
-			"low": rel < h * 0.5,
+			"point": from + d * t,
+			"head": hb.zone == PlayerHitboxes.Zone.HEAD,
+			"low": hb.zone == PlayerHitboxes.Zone.LEGS,
+			"part": hb.part,
 		})
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.dist < y.dist)
 	if not pierce and out.size() > 1:
@@ -141,6 +146,7 @@ func _live_entries() -> Dictionary:
 		entries[p.get_instance_id()] = {
 			"player": p,
 			"pos": p.global_position,
+			"yaw": p.rotation.y,
 			"crouched": p.motor.crouching,
 			"alive": p.life.alive,
 		}

@@ -71,17 +71,30 @@ func _ready() -> void:
 	_check(up.head and not up.low, "standing 1.4 m is head")
 	var mid: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.9, 70), now + 1)
 	_check(not mid.head and not mid.low, "standing 0.9 m is body")
-	var lo: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.44, 70), now + 1)
-	_check(not lo.head and lo.low, "standing 0.44 m is low")
+	var leg: float = PlayerHitboxes.LEG_X  # a leg's center line, off the body's middle
+	var lo: Dictionary = _shot_at(lc, a, Vector3(ax + leg, feet + 0.44, 70), now + 1)
+	_check(not lo.has("miss") and not lo.head and lo.low, "standing 0.44 m on a leg is low (leg)")
+	_check(lo.get("part", "") == "thigh_r", "...the right thigh (+x; shot from behind) (%s)" % lo.get("part", ""))
+	# real hitboxes: gaps inside the old capsule miss (decision 2026-12-07-player-model-hitboxes)
+	_check(_shot_at(lc, a, Vector3(ax, feet + 0.3, 70), now + 1).has("miss"), "standing: a shot between the legs misses")
+	_check(_shot_at(lc, a, Vector3(ax + 0.28, feet + 1.48, 70), now + 1).has("miss"), "standing: a shot past the side of the head misses")
+	_check(_shot_at(lc, a, Vector3(ax, feet + 0.9, 70), now + 1).get("part", "") == "torso", "standing 0.9 m is the torso")
+	# turned side on: the legs line up one behind the other, so the middle line hits a leg
+	a.rotation.y = PI * 0.5
+	lc.record(now + 1, players)
+	var side: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.3, 70), now + 1)
+	_check(not side.has("miss") and side.low, "side on: the middle line at 0.3 m hits a leg (%s)" % side.get("part", "miss"))
+	a.rotation.y = 0.0
+	lc.record(now + 1, players)
 	# crouched
 	a.motor.crouching = true
 	lc.record(now + 2, players)
 	var cu: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.84, 70), now + 2)
 	_check(cu.head, "crouched 0.84 m is head")
-	var cm: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.62, 70), now + 2)
-	_check(not cm.head and not cm.low, "crouched 0.62 m is body")
-	var cl: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.3, 70), now + 2)
-	_check(cl.low, "crouched 0.3 m is low")
+	var cm: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.56, 70), now + 2)
+	_check(not cm.has("miss") and not cm.head and not cm.low, "crouched 0.56 m is body")
+	var cl: Dictionary = _shot_at(lc, a, Vector3(ax + leg, feet + 0.2, 70), now + 2)
+	_check(not cl.has("miss") and cl.low, "crouched 0.2 m on a leg is low (%s)" % cl.get("part", "miss"))
 	# body_point_near: nearest point on the capsule axis-hull to a blast point
 	var bp: Vector3 = lc.body_point_near(a, now + 2, Vector3(ax + 5, feet + 0.5, 60))
 	_check(absf(bp.x - (ax + a.motor.tuning.radius)) < 0.01, "body_point_near lands on the capsule surface")
