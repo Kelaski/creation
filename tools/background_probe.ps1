@@ -39,7 +39,7 @@ public static class BgProbe {
 # Only the game this probe starts: the direct process, or the helper's child.
 function OurPids($launcher, $direct) {
 	if ($direct) { return @([uint32]$launcher.Id) }
-	@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id)" | ForEach-Object { [uint32]$_.ProcessId })
+	@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id) and Name like 'Godot%'" | ForEach-Object { [uint32]$_.ProcessId })
 }
 $clip0 = [BgProbe]::Clip()
 $env:CREATION_BACKGROUND = "1"
