@@ -9,13 +9,13 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill", &"spray",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray",
 ]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
-	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself", &"spray": "Spray",
+	&"loadout": "Loadout (while dead)", &"spray": "Spray",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",

@@ -65,9 +65,13 @@ func _hit_marker_and_numbers() -> void:
 	_combat.hit_confirmed.emit(2, 25.0, false, false)
 	_check(m.is_active() and not m.head, "hit shows the marker, body variant")
 	_check(n.count() == 1, "one damage number (%d)" % n.count())
+	var body_px: int = (n.get_child(0) as Label).get_theme_font_size(&"font_size")
+	_check(body_px <= 7, "damage numbers are a quarter of their old 26 px (%d)" % body_px)
 	_combat.hit_confirmed.emit(2, 80.0, true, false)
 	_check(m.is_active() and m.head, "headshot shows the head variant")
 	_check(n.count() == 2, "second hit, second number (%d)" % n.count())
+	var head_px: int = (n.get_child(1) as Label).get_theme_font_size(&"font_size")
+	_check(head_px > body_px and head_px <= 8, "a headshot's is a little bigger (%d, was 32)" % head_px)
 	_combat.hit_confirmed.emit(2, 80.0, false, true)
 	_check(m.kill, "kill flag reaches the marker")
 

@@ -97,7 +97,8 @@ func _ready() -> void:
 	var cc: Vector3 = _mid("pelvis")
 	var cm: Dictionary = _shot_at(lc, a, Vector3(ax + cc.x, feet + cc.y, 70), now + 2)
 	_check(not cm.has("miss") and not cm.head and not cm.low, "crouched %.2f m is body (%s)" % [cc.y, cm.get("part", "miss")])
-	var cs: Vector3 = _mid("shin_r")
+	var shin: Array[Vector3] = PlayerHitboxes.segment(PlayerHitboxes.part_named("shin_r"), 1.0)
+	var cs: Vector3 = shin[0].lerp(shin[1], 0.85)  # near the ankle: from behind, the lowered hips cover the rest
 	var cl: Dictionary = _shot_at(lc, a, Vector3(ax + cs.x, feet + cs.y, 70), now + 2)
 	_check(not cl.has("miss") and cl.low, "crouched %.2f m on a leg is low (%s)" % [cs.y, cl.get("part", "miss")])
 	# body_point_near: nearest point on the capsule axis-hull to a blast point

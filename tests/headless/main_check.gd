@@ -81,7 +81,7 @@ func _check_pause() -> void:
 	var pause: PauseMenu = _main.pause_menu()
 	_check(pause != null and PlayerInput.menu_open and _match() != null, "Esc in a match opens the pause menu over the running match and stops the player")
 	_check(pause != null and pause.is_host, "the host's pause menu knows it is the host (Leave and Quit ask first)")
-	_check(pause != null and (pause.get_node(^"%SelfKill") as Button).text == "Kill yourself", "the pause menu has Kill yourself")
+	_check(pause != null and pause.get_node_or_null(^"%SelfKill") == null, "the pause menu has no Kill yourself")
 	if pause == null:
 		return
 	(pause.get_node(^"%Settings") as Button).pressed.emit()
@@ -108,15 +108,12 @@ func _check_loadout() -> void:
 	_press(PlayerInput.LOADOUT_ACTION)
 	await get_tree().process_frame
 	_check(_main.loadout_screen() == null, "B while alive opens nothing")
-	_press(PlayerInput.SELF_KILL_ACTION)  # K during the start countdown: nothing (no netfox ticks here end it)
-	for i: int in 5:
-		await get_tree().process_frame
-	_check(not m.combat().is_waiting_respawn(1), "K during the free-for-all countdown does nothing")
+	_check(not InputMap.has_action(&"self_kill"), "there is no Kill yourself key")
 	var fm: FfaMatch = m.get_node(^"FfaMatch")
 	fm.host_tick(fm.state.freeze_until_tick)  # the countdown's end, by hand
-	_press(PlayerInput.SELF_KILL_ACTION)  # K: the host kills us (a suicide)
+	m.combat()._kill(1, 1, "stuck", false)
 	await _until(func() -> bool: return m.combat().is_waiting_respawn(1))
-	_check(m.combat().is_waiting_respawn(1), "K kills yourself (the host has you waiting to respawn)")
+	_check(m.combat().is_waiting_respawn(1), "dead: the host has you waiting to respawn")
 	me.life.alive = false  # what the death request does on its tick (no netfox ticks here)
 	_press(PlayerInput.LOADOUT_ACTION)
 	await get_tree().process_frame
