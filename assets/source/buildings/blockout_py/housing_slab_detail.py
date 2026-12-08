@@ -63,7 +63,7 @@ for f in range(1, NF):
         a = Z0 + T + k * w
         if not any(a < s[1] and a + w > s[0] for s in sg):
             E_.box("GalleryPanel", a + 0.03, a + w - 0.03, y + 0.06, y + 0.84, 0.0, 0.045, PANEL[f] if (k * 5 + f) % 7 else WHITE)
-    laundry(E_, 31.0, 38.5 if f == 1 else 56.0, y + 0.9, 6530 + f)
+    laundry(E_, 31.0, 37.6 if f == 1 else 56.0, y + 0.9, 6530 + f)
     band(WF("z", X1 - 0.2, -1), Z0 + T, Z1 - T, y, y + 0.1, 0.02, GRAY)
 for z in FINS:
     for W in (WF("x", z - 0.2, -1), WF("x", z + 0.2, 1)):

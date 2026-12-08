@@ -122,6 +122,7 @@ for (x0, x1, z0, z1) in ledge:  # paving on the ledge
 
 # ---------------------------------------------------------------- the rooms
 plate(X0 + T, X1 - T, Z0 + T, Z1 - T, MARBLE)
+plate(C0, C1, D0, D1, "city_paving", [(X0, X1, Z0, Z1)])
 for k in range(9):  # green bands in the lobby's marble
     x = X0 + T + 0.5 + 2.75 * k
     for (a0, a1, b0, b1) in rect_minus(x - 0.09, x + 0.09, Z0 + T + 0.1, Z1 - T - 0.1, [(KX0 - 0.3, KX1 + 0.3, KZ0 - 0.6, KZ1 + 0.6), (34.8, 35.2, -13, -3.9), (46.8, 47.2, 5.4, 15)]):

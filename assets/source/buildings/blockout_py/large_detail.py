@@ -50,9 +50,9 @@ def shell_rule(inside, wall, floor, ceil, out=CON, roof="city_roof_tar", special
         if base.startswith("Roof") and n.y > 0.5:
             return roof
         if n.y > 0.9 and base.startswith("Floor"):
-            return pick(floor, q) if ins(q) else out
+            return pick(floor, q) if ins(q) else pick(out, q)
         if n.y < -0.9:
-            return pick(ceil, q) if ins(q) else out
+            return pick(ceil, q) if ins(q) else pick(out, q)
         return pick(wall, q) if ins(q) else pick(out, q)
     return rule
 
@@ -432,7 +432,7 @@ def shelf_wall(W, a, y, seed):
     ball("ShelfPlant", (c[0], c[1] + 0.18, c[2]), 0.09, "leaf_lt", 4, 8)
 
 
-_WIDE = {"whiteboard": 1.1, "notice_": 0.95, "picture": 0.9, "shelf_wall": 0.75, "radiator": 0.75, "poster": 0.75, "grille": 0.5, "wall_clock": 0.45, "extinguisher": 0.3}
+_WIDE = {"portrait_": 0.65, "mirror": 0.75, "sconce": 0.25, "canvas_": 1.2, "whiteboard": 1.1, "notice_": 0.95, "picture": 0.9, "shelf_wall": 0.75, "radiator": 0.75, "poster": 0.75, "grille": 0.5, "wall_clock": 0.45, "extinguisher": 0.3}
 
 
 def notice_(W, a, y, seed):
@@ -503,3 +503,170 @@ def dish(W, a, y, yaw=0.0):
     P = lambda r_, d: [tuple(Vector(c) + n * d + (u * math.cos(t) + v * math.sin(t)) * r_) for t in [2 * math.pi * k / 14 for k in range(14)]]
     _hull("Dish", P(0.08, -0.05) + P(0.28, 0.03), "steel_lt", False)
     tube("DishHorn", tuple(Vector(c) + n * 0.0), tuple(Vector(c) + n * 0.25), 0.012, "steel", 6)
+
+
+# ---------------------------------------------------------------- Roman parts
+def roman_window(W, a0, a1, y0, y1, t, seed, kind=0, nx=2, dirty=0.25, boarded=0.05, frame="city_wood_dark"):
+    """A tall window in a marble surround: kind 0 a pediment over it, 1 a round hood with a keystone,
+    2 a flat cornice."""
+    S.setdefault("windows", []).append((W, a0, a1, y0, y1))
+    open_shells(W, a0, a1, y0, y1, t, "city_marble")
+    glass_record(W, a0, a1, y0, y1, t, "glass")
+    curtain(W, a0, a1, [y0, y0 + (y1 - y0) * 0.68, y1], nx, seed, d=-t / 2 + 0.02, frame=frame, broken=0.0, dirty=dirty, boarded=boarded)
+    for s_ in (-1, 1):
+        e = a0 if s_ < 0 else a1
+        p0, p1 = sorted((e, e + s_ * 0.16))
+        W.box("WinJamb", p0, p1, y0, y1, 0.0, 0.09, "city_marble")
+        c0, c1 = sorted((e + s_ * 0.02, e + s_ * 0.16))
+        W.pts("WinConsole", [(a, y, d) for a in (c0, c1) for (y, d) in ((y0 - 0.16, 0.0), (y0 - 0.42, 0.0), (y0 - 0.16, 0.13))], "city_marble")
+    W.pts("WinSill", [(a, y, d) for a in (a0 - 0.24, a1 + 0.24) for (y, d) in ((y0, 0.0), (y0 - 0.16, 0.0), (y0 - 0.05, 0.17), (y0 - 0.14, 0.17))], "city_marble")
+    m = (a0 + a1) / 2
+    W.box("WinHead", a0 - 0.16, a1 + 0.16, y1, y1 + 0.2, 0.0, 0.1, "city_marble")
+    if kind == 0:
+        W.pts("WinPediment", [(a, y, d) for (a, y) in ((a0 - 0.28, y1 + 0.2), (a1 + 0.28, y1 + 0.2), (m, y1 + 0.56)) for d in (0.0, 0.16)], "city_marble")
+    elif kind == 1:
+        R = (a1 - a0) / 2 + 0.16
+        W.pts("WinArch", [(m + R * math.cos(q), y1 + 0.2 + 0.36 * math.sin(q), d) for q in [math.pi * k / 12 for k in range(13)] for d in (0.0, 0.12)], "city_marble")
+        W.pts("WinKey", [(m + s_ * p, y, d) for s_ in (-1, 1) for (p, y) in ((0.08, y1 + 0.04), (0.13, y1 + 0.6)) for d in (0.0, 0.17)], "city_stone")
+    else:
+        W.pts("WinCornice", [(a, y, d) for a in (a0 - 0.28, a1 + 0.28) for (y, d) in ((y1 + 0.2, 0.0), (y1 + 0.4, 0.0), (y1 + 0.24, 0.18), (y1 + 0.28, 0.18))], "city_marble")
+    I = W.inner(t)
+    for (p0, p1, q0, q1) in ((a0 - 0.12, a0, y0 - 0.12, y1 + 0.12), (a1, a1 + 0.12, y0 - 0.12, y1 + 0.12), (a0, a1, y0 - 0.12, y0), (a0, a1, y1, y1 + 0.12)):
+        I.box("InnerTrim", p0, p1, q0, q1, 0.0, 0.045, "city_wood_dark")
+
+
+def roman_face(W, a0, a1, g, t, levels, n, w, seed, doors=(), h=(1.2, 3.0), kinds=(0, 2, 1), pil=True, strings=()):
+    """A Roman building's whole outer wall: windows on every level, then ashlar() round them, a string
+    course at each of `strings`, pilasters between the bays."""
+    hs = []
+    for (k, y) in enumerate(levels):
+        hs += win_row(W, t, a0 + 0.5, a1 - 0.5, n, w, y + h[0], y + h[1], seed + 50 * k, make=roman_window, kind=kinds[k % len(kinds)])
+    b = (a1 - a0 - 1.0) / n
+    P = [(a0 + 0.5 + b * k - 0.3, H - 0.7) for k in range(n + 1)] if pil else []
+    P = [(min(max(a, a0 + 0.02), a1 - 0.62), q) for (a, q) in P]
+    P = [(a, q) for (a, q) in P if not any(d[0] - 0.25 < a + 0.65 and d[1] + 0.25 > a for d in doors)]
+    ashlar(W, a0, a1, a0, a1, g, P, _g(list(doors), 0.16) + _g([x for x in hs if x[2] < 1.3], 0.3))
+    for y in strings:
+        band(W, a0, a1, y - 0.1, y + 0.08, 0.05, "city_stone", _g(hs + list(doors), 0.3))
+    return hs
+
+
+def entablature(W, a0, a1, y0, y1, g=0.0, sign=None, mk="city_marble", gold=True):
+    """The beam a portico's columns carry: two fasciae, a frieze of roundels, dentils, a cornice."""
+    cut = [(sign[0], sign[1], y0, y1)] if sign else []
+    h = y1 - y0
+    for (q0, q1, d) in ((0.0, 0.2, 0.05), (0.2, 0.34, 0.08), (0.82, 0.92, 0.12), (0.92, 1.0, 0.2)):
+        band(W, a0 - g * d, a1 + g * d, y0 + h * q0, y0 + h * q1, d, mk, cut)
+    a = a0 + 0.12
+    while a + 0.16 < a1:
+        if not any(a + 0.2 > c[0] and a - 0.04 < c[1] for c in cut):
+            W.box("Dentil", a, a + 0.16, y0 + h * 0.74, y0 + h * 0.82, 0.0, 0.09, mk)
+        a += 0.34
+    n = max(1, int((a1 - a0) / 1.6))
+    for k in range(n):
+        c = a0 + (a1 - a0) * (k + 0.5) / n
+        if not any(c + 0.3 > q[0] and c - 0.3 < q[1] for q in cut):
+            disc(W, c, y0 + h * 0.54, h * 0.15, 0.0, 0.05, "gold" if gold else "city_stone", "Roundel", 14)
+            disc(W, c, y0 + h * 0.54, h * 0.08, 0.05, 0.075, mk, "RoundelEye", 12)
+
+
+def coffers(x0, x1, z0, z1, top, holes=(), size=2.0, mk="city_marble", rose="gold", d=0.14, w=0.11):
+    """A coffered ceiling at `top`: crossing beams, a rosette in every coffer."""
+    nx, nz = max(1, int(round((x1 - x0) / size))), max(1, int(round((z1 - z0) / size)))
+    dx, dz = (x1 - x0) / nx, (z1 - z0) / nz
+    for i in range(1, nx):
+        x = x0 + dx * i
+        for (a0, a1, b0, b1) in rect_minus(x - w, x + w, z0 + 0.02, z1 - 0.02, holes):
+            box("Coffer", a0, a1, top - d, top + 0.05, b0, b1, mk, collide=False)
+    for j in range(1, nz):
+        z = z0 + dz * j
+        for i in range(nx):
+            for (a0, a1, b0, b1) in rect_minus(x0 + dx * i + (w if i else 0.02), x0 + dx * (i + 1) - (w if i < nx - 1 else 0.02), z - w, z + w, holes):
+                box("Coffer", a0, a1, top - d + 0.014, top + 0.05, b0, b1, mk, collide=False)
+    for i in range(nx):
+        for j in range(nz):
+            x, z = x0 + dx * (i + 0.5), z0 + dz * (j + 0.5)
+            if not any(h[0] - 0.3 < x < h[1] + 0.3 and h[2] - 0.3 < z < h[3] + 0.3 for h in holes):
+                lathe("Rosette", x, z, [(top - 0.07, 0.06), (top - 0.035, 0.16), (top + 0.025, 0.2)], rose, 10)
+
+
+def checker(x0, x1, z0, z1, y, size, mk, holes=(), h=0.012, gap=0.0):
+    """Every second square of a floor, laid a centimeter proud in another stone."""
+    nx, nz = max(1, int(round((x1 - x0) / size))), max(1, int(round((z1 - z0) / size)))
+    dx, dz = (x1 - x0) / nx, (z1 - z0) / nz
+    for i in range(nx):
+        for j in range(nz):
+            if (i + j) % 2 == 0:
+                for (a0, a1, b0, b1) in rect_minus(x0 + dx * i + gap, x0 + dx * (i + 1) - gap, z0 + dz * j + gap, z0 + dz * (j + 1) - gap, holes):
+                    if a1 - a0 > 0.1 and b1 - b0 > 0.1:
+                        box("Checker", a0, a1, y - 0.005, y + h, b0, b1, mk, collide=False)
+
+
+def portrait_(W, a, y, seed):
+    portrait(W, a, y + 1.95, 1.0, 1.3, rnd(seed).choice(("red_dk", "green_dk", "navy", "teal")))
+
+
+def mirror(W, a, y, seed):
+    W.box("MirrorFrame", a - 0.6, a + 0.6, y + 1.0, y + 2.7, 0.0, 0.05, "gold")
+    W.box("MirrorGlass", a - 0.5, a + 0.5, y + 1.1, y + 2.6, 0.05, 0.06, "chrome")
+    W.pts("MirrorCrest", [(a + p, y + q, d) for (p, q) in ((-0.45, 2.7), (0.45, 2.7), (0.0, 2.98)) for d in (0.0, 0.05)], "gold")
+
+
+def sconce(W, a, y, seed):
+    W.box("SconcePlate", a - 0.07, a + 0.07, y + 1.8, y + 2.25, 0.0, 0.03, "brass")
+    W.box("SconceArm", a - 0.02, a + 0.02, y + 1.95, y + 1.99, 0.03, 0.18, "brass")
+    ball("SconceGlobe", W.P(a, y + 2.1, 0.18), 0.11, "lit", 5, 10)
+    if rnd(seed).random() < 0.35:
+        fixture_light("bulb", W.P(a, y + 2.1, 0.42), energy=0.9, rng=4.5)
+
+
+def canvas_(W, a, y, seed, w=1.05, h=0.8, c=None):
+    """Modern art, large."""
+    r = rnd(seed)
+    c = y + 1.75 if c is None else c
+    W.box("CanvasEdge", a - w, a + w, c - h, c + h, 0.0, 0.05, "black")
+    W.box("CanvasField", a - w + 0.04, a + w - 0.04, c - h + 0.04, c + h - 0.04, 0.05, 0.06, r.choice(("paper", "poster1", "poster2", "navy")))
+    cs = ["red", "teal", "orange", "black", "yellow", "purple"]
+    r.shuffle(cs)
+    for k in range(3):
+        p, q, e = a + r.uniform(-0.45, 0.45) * w, c + r.uniform(-0.35, 0.35) * h, 0.075 + 0.015 * k
+        u = r.uniform(0.25, 0.42) * h
+        if k == 0:
+            W.pts("CanvasArt", [(p + s_ * w * 0.4, q + v, d) for (s_, v) in ((-1, -u), (1, -u * 0.4), (0.3, u)) for d in (0.05, e)], cs[k])
+        elif k == 1:
+            disc(W, p, q, u * 0.8, 0.05, e, cs[k], "CanvasArt", 18)
+        else:
+            W.box("CanvasArt", max(a - w + 0.08, p - w * 0.6), min(a + w - 0.08, p + w * 0.6), q - 0.05, q + 0.05, 0.05, e, cs[k])
+    W.box("CanvasLabel", a + w + 0.08, a + w + 0.22, c - h, c - h + 0.1, 0.0, 0.012, "paper")
+
+
+# ---------------------------------------------------------------- modern parts
+def clad_to(W, a0, a1, y0, y1, edge, holes, pick, pw=1.6, ph=1.0, above=False, d=0.04, gap=0.025):
+    """Cassettes round `holes` and under (or above) the straight line y = edge(a), each cut to it."""
+    nx, ny = max(1, int(round((a1 - a0) / pw))), max(1, int(round((y1 - y0) / ph)))
+    w, h, g = (a1 - a0) / nx, (y1 - y0) / ny, gap / 2
+    s = (lambda p: p[1] - edge(p[0])) if above else (lambda p: edge(p[0]) - p[1])
+    for i in range(nx):
+        for j in range(ny):
+            cell = (a0 + i * w + g, a0 + (i + 1) * w - g, y0 + j * h + g, y0 + (j + 1) * h - g)
+            cut = [c for c in holes if c[0] < cell[1] and c[1] > cell[0] and c[2] < cell[3] and c[3] > cell[2]]
+            for (p0, p1, q0, q1) in rect_minus(*cell, cut):
+                poly, out = [(p0, q0), (p1, q0), (p1, q1), (p0, q1)], []
+                for (p, q) in zip(poly, poly[1:] + poly[:1]):
+                    if s(p) >= 0.0:
+                        out.append(p)
+                    if s(p) * s(q) < 0.0:
+                        t = s(p) / (s(p) - s(q))
+                        out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+                if len(out) >= 3 and max(p[1] for p in out) - min(p[1] for p in out) > 0.08 and max(p[0] for p in out) - min(p[0] for p in out) > 0.08:
+                    W.pts("Cassette", [(a, y, e) for (a, y) in out for e in (0.0, d)], pick(i, j))
+
+
+def slash(W, a, y0, y1, lean, mk, w=0.07, d0=0.0, d=0.06, base="Slash"):
+    """A slanting bar (of light, of metal) up a face: its foot over a, its top `lean` further along."""
+    W.pts(base, [(a + s * w / 2 + (lean if y == y1 else 0.0), y, e) for s in (-1, 1) for y in (y0, y1) for e in (d0, d)], mk)
+
+
+def edge_strip(W, p, q, mk, w=0.06, d=0.06, base="EdgeGlow"):
+    """A strip along face W from p to q (both (a, y))."""
+    W.pts(base, [(a, y + e, f) for (a, y) in (p, q) for e in (-w / 2, w / 2) for f in (0.0, d)], mk)

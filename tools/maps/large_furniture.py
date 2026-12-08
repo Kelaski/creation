@@ -42,15 +42,15 @@ def school():
         out += [("lockers", x, y, 40.0, 180) for x in ((-32.4, -29.9) if f == 0 else (-31.4, -28.9))]
         if f:
             out += [("lockers", -42.9, y, 40.0, 180)]
-            out += desk((-40.2, -38.7, -37.2), (32.6, 34.2, 35.8)[:2], y, 180) + [("teacher_desk", -38.4, y, 30.9, 0)][:1]
+            out += desk((-40.2, -38.7, -37.2), (32.6, 34.2), y, 180) + [("teacher_desk", -38.4, y, 30.9, 0)]
         out += desk((-33.4, -31.9, -30.4) if f == 0 else (-33.4, -31.8, -30.2, -28.6), (32.8, 34.4), y, 180)
         if f:
             out += [("teacher_desk", -31.0, y, 30.9, 0)]
     out += [("food_table", x, G, z, 0) for x in (-44.0, -41.0) for z in (47.0, 50.0)] + [("counter", -43.2, G, 53.1, 180), ("vending_machine", -40.0, G, 53.1, 180), ("fridge", -45.2, G, 53.2, 180)]
-    out += [("bleachers", -36.0, G, 52.4, 180), ("mall_bench", -37.8, G, 49.6, 90)][:1] + [("weight_bench", -29.4, G, 51.8, 0), ("lockers", -26.7, G, 48.4, -90), ("weight_bench", -29.4, G, 48.6, 0)]
+    out += [("bleachers", -36.0, G, 52.4, 180)] + [("weight_bench", -29.4, G, 51.8, 0), ("lockers", -26.7, G, 48.4, -90), ("weight_bench", -29.4, G, 48.6, 0)]
     out += [("bookcase", x, 4.0, z, 90) for x in (-44.6, -42.6, -40.6) for z in (49.0, 50.6, 52.2)] + [("reading_table", -35.9, 4.0, 50.6, 0), ("card_catalog", -35.9, 4.0, 53.2, 180)]
     out += desk((-31.6, -30.0, -28.4), (48.6, 50.2), 4.0, 0) + [("teacher_desk", -29.8, 4.0, 52.8, 180)]
-    out += desk((-44.0, -42.4, -40.8), (48.6, 50.2), 8.0, 0) + [("teacher_desk", -42.2, 8.0, 52.8, 180), ("sofa", -35.9, 8.0, 53.1, 180), ("food_table", -35.9, 8.0, 50.2, 0), ("sculpture", -29.6, 8.0, 50.4, 0), ("reading_table", -29.6, 8.0, 52.4, 0)][:4]
+    out += desk((-44.0, -42.4, -40.8), (48.6, 50.2), 8.0, 0) + [("teacher_desk", -42.2, 8.0, 52.8, 180), ("sofa", -35.9, 8.0, 53.1, 180), ("food_table", -35.9, 8.0, 50.2, 0), ("sculpture", -29.6, 8.0, 50.4, 0)]
     return out
 
 
@@ -75,17 +75,48 @@ FURNITURE = {
         + [("reading_table", x, 24.0, 10.8, 0) for x in (46.6, 49.0)] + [("teacher_desk", 34.0, 24.0, -9.8, 0), ("bookcase", 31.0, 24.0, -12.2, 0), ("bookcase", 37.0, 24.0, -12.2, 0), ("sofa", 31.2, 24.0, 3.0, 90), ("sofa", 33.6, 24.0, 11.0, 180), ("club_bar", 50.8, 24.0, -3.0, -90), ("sculpture", 47.6, 24.0, -9.6, 0), ("display_case", 31.0, 24.0, 8.0, 90), ("mall_planter", 37.0, 24.0, 12.4, 0)]),
     "housing_slab": ((9.0, 0.0, 43.5), flats()),
     "stepped_block": ((-6.1, 0.0, 38.0),
-        [("counter", -10.6, G, 36.2, 180), ("lockers", -11.8, G, 31.2, 0), ("sofa", -6.2, G, 36.6, -90), ("vending_machine", -6.0, G, 33.4, -90), ("mall_planter", -12.0, G, 37.0, 0)][1:]
+        [("lockers", -11.8, G, 31.2, 0), ("sofa", -6.2, G, 36.6, -90), ("vending_machine", -6.0, G, 33.4, -90), ("mall_planter", -12.0, G, 37.0, 0)]
         + [("sofa", -1.6, G, 31.5, 0), ("bed", 0.4, G, 37.0, 180), ("kitchen_counter", -0.4, G, 40.1, 180), ("food_table", -3.6, G, 34.6, 0)]
         + [("bed", -12.6, 4.0, 35.0, 180), ("wardrobe", -10.0, 4.0, 40.2, 180), ("sofa", -9.8, 4.0, 33.8, 0), ("kitchen_counter", -0.3, 4.0, 40.1, 180), ("fridge", 0.7, 4.0, 36.4, -90), ("bed", 0.4, 4.0, 34.5, 180), ("food_table", -5.4, 4.0, 35.2, 0)]
         + [("bed", -12.6, 8.0, 37.2, 180), ("bookcase", -8.8, 8.0, 40.1, 180), ("food_table", -8.6, 8.0, 37.0, 0), ("kitchen_counter", -0.3, 8.0, 40.1, 180), ("sofa", -5.6, 8.0, 36.4, 0), ("bed", 0.4, 8.0, 37.2, 180)]
-        + [("bed", -12.6, 12.0, 39.4, 180), ("sofa", -6.8, 12.0, 40.0, 180), ("reading_table", -8.0, 12.0, 41.0, 0)][:2] + [("kitchen_counter", 0.0, 12.0, 40.1, 180), ("wardrobe", -10.0, 12.0, 40.2, 180)]),
+        + [("bed", -12.6, 12.0, 39.4, 180), ("sofa", -6.8, 12.0, 40.0, 180)] + [("kitchen_counter", 0.0, 12.0, 40.1, 180), ("wardrobe", -10.0, 12.0, 40.2, 180)]),
     "school_brutal": ((-36.0, 0.0, 42.0), school()),
     "nightclub_bunker": ((34.0, 0.0, -37.0),
-        [("dj_booth", 34.4, G, -40.4, 0), ("club_speaker", 31.4, G, -41.0, 0), ("club_speaker", 37.4, G, -41.0, 0)][:1]
+        [("dj_booth", 34.4, G, -40.4, 0)]
         + [("club_speaker", 31.2, G, -40.9, 0), ("club_speaker", 37.6, G, -40.9, 0)]
         + row("club_bar", 2, (28.2, 0.9, -39.8), (0, 2.05), 90) + row("club_booth", 3, (40.9, 0.9, -44.4), (0, 0), -90)[:1] + [("club_booth", 38.8, 0.9, -44.9, 0), ("club_table", 38.8, 0.9, -43.4, 0), ("club_booth", 28.0, 0.9, -32.2, 90), ("club_booth", 28.0, 0.9, -30.0, 90), ("club_table", 29.3, 0.9, -31.1, 0)]
         + [("club_booth", 27.1, 4.2, z, 90) for z in (-43.0, -40.0, -37.0, -34.0)] + [("club_table", 28.4, 4.2, z, 0) for z in (-41.5, -35.5)] + [("club_booth", x, 4.2, -45.0, 0) for x in (32.0, 35.0)] + [("club_table", 33.5, 4.2, -44.4, 0)] + [("club_booth", x, 4.2, -29.0, 180) for x in (31.0, 34.2, 37.4)] + [("club_table", x, 4.2, -30.4, 0) for x in (32.6, 35.8)]),
+    "casino": ((0.0, 0.0, -44.0),
+        [("slot_machine", -2.2 + 1.1 * k, G, z, yaw) for (z, yaw) in ((-37.6, 0), (-38.85, 180), (-45.6, 0), (-46.85, 180)) for k in range(5)]
+        + [("card_table", -4.9, G, -42.2, 90), ("card_table", 4.9, G, -42.2, -90)]
+        + row("slot_machine", 10, (13.0, G, -47.0), (0, 1.1), -90) + row("club_bar", 3, (-2.1, G, -51.8), (2.1, 0), 0)
+        + [("teller_counter", 10.6, G, -52.5, 0), ("teller_counter", 12.6, G, -52.5, 0), ("mall_planter", -12.2, G, -33.4, 0), ("mall_planter", 12.2, G, -33.4, 0), ("sculpture", 5.2, G, -33.2, 0)]
+        + [("vault_shelf", 12.9, G, -58.4, -90), ("vault_shelf", 8.0, G, -59.2, 0), ("vault_shelf", 10.0, G, -59.2, 0), ("lockers", -12.2, G, -59.2, 0), ("food_table", -11.6, G, -55.6, 0)]
+        + row("slot_machine", 12, (-13.0, 4.0, -48.0), (0, 1.1), 90) + row("slot_machine", 12, (13.0, 4.0, -48.0), (0, 1.1), -90) + [("sofa", -3.0, 4.0, -32.3, 180), ("sofa", 3.0, 4.0, -32.3, 180), ("club_bar", 0.0, 4.0, -51.8, 0)]
+        + [("card_table", x, 8.0, z, yaw) for (x, yaw) in ((-11.0, 90), (11.0, -90)) for z in (-46.0, -41.0, -36.0)] + [("club_booth", x, 8.0, -52.4, 0) for x in (-3.0, 0.0, 3.0)] + [("club_table", -1.5, 8.0, -50.9, 0)]
+        + [("card_table", -10.8, 12.0, -42.0, 90), ("card_table", 10.8, 12.0, -42.0, -90), ("sofa", -12.8, 12.0, -36.4, 90), ("sofa", 12.8, 12.0, -36.4, -90), ("display_case", -12.6, 12.0, -47.6, 90), ("display_case", 12.6, 12.0, -47.6, -90), ("club_bar", -1.05, 12.0, -51.8, 0), ("club_bar", 1.05, 12.0, -51.8, 0), ("sculpture", 0.0, 12.0, -33.0, 0)]
+        + [(p, x, 4.0 * f, z, yaw) for f in (1, 2, 3) for (p, x, z, yaw) in (("teacher_desk", 9.4, -57.2, 0), ("bookcase", 12.4, -59.2, 0), ("lockers", -12.2, -59.2, 0), ("sofa", -13.0, -55.4, 90))]),
+    "courthouse": ((0.0, 0.0, -7.0),
+        [("judge_bench", 12.9, y, -4.0, -90) for y in (G, 4.0, 8.0)] + [("court_pew", 7.3, y, z, 90) for (y, z) in ((G, -2.3), (4.0, -7.9), (4.0, -2.3), (8.0, -7.9), (8.0, -2.3))]
+        + [("court_pew", 8.7, y, z, 90) for (y, z) in ((4.0, -7.9), (4.0, -2.3), (8.0, -7.9), (8.0, -2.3))]
+        + [("court_pew", x, y, -12.2, 0) for y in (G, 4.0, 8.0) for x in (-9.6, -4.4, 4.4)] + [("bookcase", 13.2, y, z, -90) for (y, z) in ((4.0, -11.2), (8.0, -11.2))]
+        + [("bookcase", x, y, 1.6, 180) for y in (G, 4.0, 8.0) for x in (-3.4, -1.0, 3.0)] + [("teacher_desk", -7.0, y, 0.6, 180) for y in (G, 8.0)] + [("bookcase", x, y, 1.6, 180) for y in (G, 8.0) for x in (-12.6, -10.8)]
+        + [("lockers", -6.6, G, -1.6, 180), ("reading_table", -8.2, G, -6.4, 0), ("card_catalog", -13.2, 4.0, 0.2, 90), ("reading_table", -8.4, 8.0, -5.4, 0), ("display_case", -10.6, G, -9.6, 0), ("sculpture", -12.2, G, -11.6, 0), ("mall_planter", 0.5, G, -2.9, 0)]),
+    "library_grand": ((33.0, 0.0, 38.0),
+        [("reading_table", 33.3, G, 37.3, 0), ("reading_table", 35.7, G, 37.3, 0), ("counter", 30.9, G, 35.2, 0), ("card_catalog", 37.8, G, 33.5, 0), ("bookcase", 39.3, G, 39.4, -90)]
+        + [("bookcase", x, G, 40.6, 180) for x in (32.0, 33.6, 35.2)] + [("bookcase", 38.9, G, 44.9, 0)]
+        + [("reading_table", 30.7, 4.0, 36.6, 90), ("reading_table", 38.1, 4.0, 37.4, 90)] + [("bookcase", x, 4.0, 33.5, 0) for x in (31.0, 32.6, 34.2, 35.8, 37.4)] + [("bookcase", 39.3, 4.0, z, -90) for z in (41.0, 42.6, 44.2)] + [("sofa", 34.5, 4.0, 40.4, 180)]),
+    "museum": ((0.0, 0.0, 11.0),
+        [("display_case", 0.2, G, 9.4, 180), ("display_case", -1.4, G, 13.6, 90), ("display_case", 4.6, G, 11.2, 90), ("sculpture", 9.8, G, 9.0, 0), ("display_case", 12.9, G, 11.0, -90), ("sculpture", 9.8, G, 13.6, 0), ("mall_bench", 8.0, G, 11.2, 90), ("counter", 4.9, G, 14.4, -90)]
+        + [("display_case", 8.6, 4.0, 7.2, 0), ("sculpture", 10.6, 4.0, 11.0, 0), ("display_case", 8.6, 4.0, 14.6, 180), ("display_case", 12.9, 4.0, 8.0, -90), ("display_case", 12.9, 4.0, 13.8, -90)]),
+    "sports_hall": ((-37.0, 0.0, -40.0),
+        [("bleachers", -46.5, G, -40.6, 90), ("bleachers", -46.5, G, -36.4, 90), ("lockers", -47.3, G, -50.2, 90), ("vending_machine", -47.2, G, -33.4, 90), ("weight_bench", -42.4, G, -30.6, 0)]
+        + [("court_pew", -47.1, 4.0, z, 90) for z in (-50.0, -47.2, -44.4, -41.6, -38.8, -36.0)] + [("court_pew", x, 4.0, -29.0, 180) for x in (-42.6, -45.4)]
+        + [("shelf", -26.8, G, -50.4, -90), ("shelf", -26.8, G, -29.6, -90)]),
+    "arcade_tilt": ((-6.1, 0.0, 56.0),
+        [(("candy_cab", "candy_cab_pink", "candy_cab_yellow")[k % 3], -11.0 + 0.95 * k, G, 62.35, 180) for k in range(9)] + [(("candy_cab_yellow", "candy_cab", "candy_cab_pink")[k % 3], -11.0 + 0.95 * k, G, 49.65, 0) for k in range(5)]
+        + [("arcade_cabinet", -3.4 + 0.9 * k, G, 49.35, 0) for k in range(4)] + [("racer_cab", 0.1, G, z, -90) for z in (51.4, 52.8, 54.2)] + [("air_hockey", -7.0, G, 58.9, 0), ("claw_machine", -3.2, G, 56.9, -90), ("claw_machine", -3.2, G, 58.1, -90)]
+        + [("prize_counter", -2.95, G, 60.2, -90), ("shelf", 0.6, G, 58.8, -90)]),
 }
 
 
