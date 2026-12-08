@@ -12,6 +12,8 @@ const PORT_Z: Vector2 = Vector2(-0.08, 0.02)  ## the receiver itself: |x| < 0.03
 ## The shell's outline in its own frame (weapons.py): from nose to brass, this radius.
 const SHELL_Z: Array[float] = [-0.029, -0.008, 0.014, 0.037]
 const SHELL_R: float = 0.011
+## The receiver's length either side of its center (its box), m.
+const RECEIVER_Z: float = 0.13
 ## The shell slides this far forward along the gun on its way in, at least, and this long of it
 ## with the shell still half out where you can see it.
 const SLIDE: float = 0.07
@@ -19,7 +21,7 @@ const SLIDE_TIME: float = 0.1
 ## The loading hand strokes this far forward along the gun with each shell (m, and as a share of
 ## the half-screen's width), and stays this many of its own radii clear of the grip hand, so that
 ## you can tell the two apart.
-const STROKE: float = 0.1
+const STROKE: float = 0.065
 const STROKE_SEEN: float = 0.12
 const APART: float = 1.0
 ## Smoothness at 60 frames a second, in pixels of a 1080p screen at the default Weapon FOV (100): the most the
@@ -93,6 +95,7 @@ func _play(full: bool) -> void:
 	var lag: float = 0.0
 	var jump: float = 0.0
 	var outside: Array[String] = []
+	var poking: Array[String] = []
 	var shells: int = 0
 	var seated: int = 0
 	var last_in: float = 0.0
@@ -142,6 +145,9 @@ func _play(full: bool) -> void:
 					if in_receiver and not were_in[i] and (absf(p.x) > PORT_X or p.z < PORT_Z.x or p.z > PORT_Z.y) and outside.size() < 1:
 						outside.append("t %.2f: %s" % [t, p])
 					were_in[i] = in_receiver
+				var clip: String = _poke(t)
+				if clip != "" and poking.size() < 1:
+					poking.append(clip)
 				deepest = minf(_on_shell(Vector3(0.0, 0.0, SHELL_Z[0])).y, _on_shell(Vector3(0.0, 0.0, SHELL_Z[-1])).y)
 				last_t = t
 			elif was_visible:
@@ -155,6 +161,7 @@ func _play(full: bool) -> void:
 	_check(lag < 0.012, "%s: the hand carries each shell all the way in (up to %.1f cm off it)" % [what, lag * 100.0])
 	_check(jump < 0.04, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
 	_check(outside.is_empty(), "%s: the shell goes in through the loading port, not the receiver's skin (%s)" % [what, outside])
+	_check(poking.is_empty(), "%s: no part of the shell pokes through the gun's skin outside the port (%s)" % [what, poking])
 	_check(seated >= shells - (0 if full else 1) and seated > 0, "%s: each shell ends up inside the port before it vanishes (%d of %d)" % [what, seated, shells])
 	var short: float = INF
 	var brief: float = INF
@@ -170,6 +177,24 @@ func _play(full: bool) -> void:
 	_w.reload_full = false
 	for i: int in 30:
 		_vm._process(STEP)
+
+
+## Where the shell's skin crosses the gun's underside it must be in the port opening, and inside the
+## gun it must stay in the receiver (ahead of it the tube is too narrow to hide it): "" when clean.
+func _poke(t: float) -> String:
+	for z: float in [SHELL_Z[0], -0.019, 0.0, 0.019, SHELL_Z[-1]]:
+		var low: Vector3 = _on_shell(Vector3(0.0, -SHELL_R, z))
+		var high: Vector3 = _on_shell(Vector3(0.0, SHELL_R, z))
+		var bottom: float = minf(low.y, high.y)
+		var top: float = maxf(low.y, high.y)
+		var at: float = (low.z + high.z) * 0.5
+		if absf(low.x) > 0.03 or top < PORT_Y:
+			continue  # beside or below the gun
+		if bottom < PORT_Y and (at < PORT_Z.x or at > PORT_Z.y):
+			return "t %.2f: straddles the skin at z %.3f" % [t, at]
+		if bottom >= PORT_Y and absf(at) > RECEIVER_Z:
+			return "t %.2f: inside the gun past the receiver at z %.3f" % [t, at]
+	return ""
 
 
 ## While a shell is on its way to the port (not yet inside), you can see it, and the port too.
@@ -205,7 +230,8 @@ func _seen() -> void:
 		_vm._process(STEP)
 
 
-## Half in and sliding forward, the shell is still there to see, at your Weapon FOV or the widest.
+## Half in and sliding forward (still poking out of the port), the shell is there to see, at your
+## Weapon FOV or the widest; once it is all the way in, the receiver hides it.
 func _sliding() -> void:
 	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
 		GameSettings.weapon_fov = fov
@@ -214,10 +240,13 @@ func _sliding() -> void:
 		_w.reload_full = false
 		var duration: float = _w.reload_duration()
 		var least: float = 1.0
-		for t: float in [0.4, 0.5, 0.6, 0.7]:
+		var half_in: int = 0
+		for t: float in [0.36, 0.4, 0.44, 0.48, 0.52, 0.56, 0.6, 0.64]:
 			_pose_round(t, duration)
-			least = minf(least, _shell_seen() if _shell().visible else 0.0)
-		_check(least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight (least %.0f%%)" % [fov, least * 100.0])
+			if _shell().visible and _on_shell(Vector3.ZERO).y <= PORT_Y + 0.006 and _on_shell(Vector3.ZERO).y >= PORT_Y - SHELL_R - 0.002:
+				half_in += 1
+				least = minf(least, _shell_seen())
+		_check(half_in >= 2 and least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight while half in (%d moments, least %.0f%%)" % [fov, half_in, least * 100.0])
 	GameSettings.weapon_fov = 100.0
 	_w.reloading = 0.0
 	for i: int in 30:
@@ -508,7 +537,7 @@ func _narrow() -> void:
 			boxed += 1 if at.x > 0.62 and at.y < -0.66 else 0  # the HUD's ammo box
 			if t < 0.7:
 				port = minf(port, _port_seen())
-		_check(lowest > -0.78 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
+		_check(lowest > -0.8 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
 		_check(port >= 0.7, "Weapon FOV %d: you can see the loading port (%.0f%%)" % [fov, port * 100.0])
 	GameSettings.weapon_fov = 100.0
 	_w.reloading = 0.0

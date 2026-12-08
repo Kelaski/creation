@@ -75,17 +75,18 @@ const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's 
 const _SHELL_HOLD: Vector3 = Vector3(0.02, -0.005, 0.094)  ## behind and under a shell's brass end, pushing it in
 ## A shotgun shell's way into the loading port (offsets from its rest under the receiver; the nose
 ## turns up as degrees about x): fetched from beside the gun, below the screen's edge, swept up under
-## the port, pressed half in, then slid in one unhurried stroke forward along the gun and up inside,
-## toward the tube under the barrel (the hand goes with it; the shell is out of sight once inside).
-const _FEED_FETCH: Vector3 = Vector3(0.1,0.035,-0.09)
+## the port, pressed half in, then slid in one unhurried stroke forward along the port and up inside,
+## all the way in before it passes the port's front edge, so it never shows through the gun's skin
+## (the hand goes with it; the receiver hides the shell once it is in).
+const _FEED_FETCH: Vector3 = Vector3(0.08,0.035,-0.06)
 const _FEED_FROM: Vector3 = Vector3(0.0,0.035,-0.02)
-const _FEED_PRESS: Vector3 = Vector3(0.0,0.047,-0.03)
+const _FEED_PRESS: Vector3 = Vector3(0.0,0.048,-0.025)
 const _FEED_IN: Vector3 = Vector3(0.0, 0.053, -0.06)
-const _FEED_END: Vector3 = Vector3(0.0,0.064,-0.14)
+const _FEED_END: Vector3 = Vector3(0.0,0.064,-0.095)
 const _FETCH_TURN: Vector3 = Vector3(4,0,0)
-const _FROM_TURN: Vector3 = Vector3(8,0,0)
-const _SLIDE_TURN: Vector3 = Vector3(6,0,0)
-const _END_TURN: Vector3 = Vector3(0,0,0)
+const _FROM_TURN: Vector3 = Vector3(14,0,0)
+const _SLIDE_TURN: Vector3 = Vector3(14,0,0)
+const _END_TURN: Vector3 = Vector3(10,0,0)
 ## While shells go in, the grip hand holds farther back, so the two hands read apart.
 const _GRIP_BACK: Vector3 = Vector3(-0.015, -0.045, 0.18)
 ## The gun's beat as a shell seats: one short kick (m, degrees).
@@ -190,7 +191,7 @@ const HOLD: Dictionary = {
 }
 ## Added to HOLD at the narrowest Weapon FOV (none at 100 and above, in between in proportion).
 const HOLD_NARROW: Dictionary = {
-	"shotgun": [Vector3(-0.06,0.045,0), Vector3(0, 0, 0)],
+	"shotgun": [Vector3(-0.06,0.044,0), Vector3(0,0,0)],
 }
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
