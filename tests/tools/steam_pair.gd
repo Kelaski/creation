@@ -3,8 +3,10 @@ extends Node
 ## Needs two PCs, each signed in to Steam with its own account, the two being Steam friends. Runs
 ## headless (no window), through the game's own SteamLobbies:
 ##   PC B first:  godot --headless --path . res://tests/tools/steam_pair.tscn -- --role=friend
-##   then PC A:   godot --headless --path . res://tests/tools/steam_pair.tscn -- --role=host
-## host: makes a friends-only lobby and invites every friend who is in the game, until one joins.
+##   then PC A:   godot --headless --path . res://tests/tools/steam_pair.tscn -- --role=host --friend=<id>
+## host: makes a friends-only lobby and invites the friend given as --friend=<steam id> once they
+## are in the game, until they join. (Without --friend it invites every friend in app 480, which
+## is shared with other games: always pass it on a real account.)
 ## friend: refreshes the browser list until a friend's lobby shows, waits for the invite, joins.
 ## Both print STEP lines and end with RESULT: PASS or RESULT: FAIL; --wait=<seconds> is the limit
 ## (host 360, friend 1200). Never run two on one PC with one account.
@@ -13,6 +15,7 @@ const POLL_S: float = 5.0
 
 var _steam := SteamLobbies.new()
 var _role: String = ""
+var _friend: int = 0  ## host: the only friend to invite (0: any friend in the game)
 var _left: float = 0.0
 var _poll: float = 0.0
 var _listed_friend: bool = false
@@ -26,6 +29,8 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--role="):
 			_role = a.trim_prefix("--role=")
+		elif a.begins_with("--friend="):
+			_friend = a.trim_prefix("--friend=").to_int()
 		elif a.begins_with("--wait="):
 			_left = a.trim_prefix("--wait=").to_float()
 	if _role != "host" and _role != "friend":
@@ -62,10 +67,10 @@ func _process(delta: float) -> void:
 	if _role == "host" and _steam.in_lobby():
 		var in_game: int = 0
 		for f: Dictionary in _steam.friends():
-			if not (f["in_game"] as bool):
+			var id: int = f["id"] as int
+			if not (f["in_game"] as bool) or (_friend != 0 and id != _friend):
 				continue
 			in_game += 1
-			var id: int = f["id"] as int
 			if _steam.invite(id):
 				if not _invites_sent.has(id):
 					print("STEP host invited %s (%d)" % [f["name"], id])
