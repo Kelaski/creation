@@ -149,9 +149,10 @@ func set_highlight(c: Color, alpha: float) -> void:
 		_highlight_mat = StandardMaterial3D.new()
 		_highlight_mat.render_priority = 10
 		_highlight_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_highlight_mat.no_depth_test = true
+		# Only where something is in front of it: a wall, not the plain-sight body with its outline.
+		_highlight_mat.depth_test = BaseMaterial3D.DEPTH_TEST_INVERTED
 		_highlight_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_highlight_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+		_highlight_mat.cull_mode = BaseMaterial3D.CULL_BACK
 		_highlight_mat.grow = true
 		_highlight_mat.grow_amount = 0.035
 	if _highlight.is_empty():
@@ -184,7 +185,7 @@ func highlight_color() -> Color:
 
 ## The wall highlight ignores depth, so walls don't hide it.
 func highlight_draws_over_walls() -> bool:
-	return _highlight_mat != null and _highlight_mat.no_depth_test and not _highlight.is_empty()
+	return _highlight_mat != null and _highlight_mat.depth_test == BaseMaterial3D.DEPTH_TEST_INVERTED and not _highlight.is_empty()
 
 
 ## A copy of the body as it stands now, every visible mesh drawn with `mat` (UAV's scan outline,

@@ -567,7 +567,7 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	var ho: float = mate.visuals.opacity()
 	mate.visuals._process(0.0)  # the cloak goes on
 	var hl := mate.visuals.find_child("Highlight", true, false) as MeshInstance3D
-	_check(hl != null and hl.material_override is StandardMaterial3D and (hl.material_override as StandardMaterial3D).no_depth_test, "...the cloak leaves the highlight's own look on")
+	_check(hl != null and hl.material_override is StandardMaterial3D and (hl.material_override as StandardMaterial3D).depth_test == BaseMaterial3D.DEPTH_TEST_INVERTED, "...the cloak leaves the highlight's own look on")
 	_check(absf(mate.visuals.highlight_alpha() - full * ho) < 0.001, "...a hidden (Hider) runner's highlight fades with them (%.3f, wanted %.3f)" % [mate.visuals.highlight_alpha(), full * ho])
 	mate.slots.invis_t = 0.0
 	mate.slots.active = null
