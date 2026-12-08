@@ -299,7 +299,7 @@ def ar_akm():
     # bevel so the soft edge does not dip under the guard and leave the band's edge ragged).
     loft([(-0.268, octp(0.0315, -0.0385, 0.0185, 0.0115)), (-0.248, octp(0.0315, -0.0385, 0.0185, 0.0115))], "tape", bevel=0.0008)
     loft([(-0.268, octp(0.0185, 0.0185, 0.0485, 0.0095)), (-0.248, octp(0.0185, 0.0185, 0.0485, 0.0095))], "tape", bevel=0.0008)
-    bx((-0.016, -0.055, -0.257), (0.008, 0.019, 0.0012), "tape", pitch=-25, roll=12)  # torn tail, tucked under the band
+    bx((-0.02, -0.055, -0.258), (0.0012, 0.018, 0.0085), "tape", roll=-18)  # torn end peeling off the band, as wide as it
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
     tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.53), 0.013, "gun_dk", sides=16)
     tb((0.0, 0.034, -0.305), (0.0, 0.034, -0.41), 0.0095, "gun", sides=12)
