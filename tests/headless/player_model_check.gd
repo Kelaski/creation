@@ -2,7 +2,7 @@ extends MoveTestBase
 ## The player model and its hitboxes (docs/decisions/2026-12-07-player-model-hitboxes.md): every model
 ## part sits inside its hitbox, the hitboxes stay within the movement capsule's radius and height,
 ## the crouch pose keeps the legs joined, and the body others see takes the crouch pose, the
-## player's colors and the ball hands on the gun.
+## player's color and the ball hands on the gun.
 ##   godot --headless --path . res://tests/headless/player_model_check.tscn
 
 ## How far a model vertex may stand outside its hitbox (m): the nose, goggles and boot toes.
@@ -65,8 +65,8 @@ func _crouch_keeps_joints() -> void:
 func _visuals() -> void:
 	var v: PlayerVisuals = _p.visuals
 	v.setup(false)  # drawn as someone else
-	var torso: Dictionary = PlayerHitboxes.part_named("torso")
-	var mi: MeshInstance3D = v.part_mesh("torso")
+	var torso: Dictionary = PlayerHitboxes.part_named("chest")
+	var mi: MeshInstance3D = v.part_mesh("chest")
 	v.set_crouched(true)
 	for i: int in 30:
 		await get_tree().process_frame
@@ -79,23 +79,16 @@ func _visuals() -> void:
 	for i: int in 30:
 		await get_tree().process_frame
 	_check(mi.transform.is_equal_approx(Transform3D.IDENTITY) and wm.position.is_zero_approx(), "standing again puts it back")
-	# colors: shirt and pants in the player's color (pants darker); skin keeps its paint
+	# colors: the whole body (no clothes yet) and the hands in the player's color
 	var c := Color(0.2, 0.5, 0.9)
 	v.set_color(c)
-	var shirt: Color = Color.BLACK
-	var pants: Color = Color.BLACK
+	var painted: int = 0
 	for part: MeshInstance3D in v.body_meshes():
 		for s: int in part.mesh.get_surface_count():
 			var m := part.get_surface_override_material(s) as StandardMaterial3D
-			var nm: String = part.mesh.surface_get_material(s).resource_name
-			if nm.ends_with("shirt") and m != null:
-				shirt = m.albedo_color
-			elif nm.ends_with("pants") and m != null:
-				pants = m.albedo_color
-			elif m != null:
-				_check(false, "%s keeps its own paint (%s)" % [nm, part.name])
-	_check(shirt == c, "the shirt takes the player's color (%s)" % shirt)
-	_check(pants == c.darkened(PlayerVisuals.PANTS_SHADE), "the pants a darker shade (%s)" % pants)
+			if m != null and m.albedo_color == c:
+				painted += 1
+	_check(painted >= v.body_meshes().size(), "every body part takes the player's color (%d surfaces)" % painted)
 	# ball hands on the gun others see
 	var hands: ViewHands = (wm as WorldModel).hands()
 	_check(hands != null, "the gun others see has hands")
@@ -103,3 +96,5 @@ func _visuals() -> void:
 		for h: StringName in ViewHands.HANDS:
 			var ball := hands.node(h) as MeshInstance3D
 			_check(ball != null and ball.layers == 1 and ball.is_visible_in_tree(), "hand %s shows to others" % h)
+			var hm := ball.material_override as StandardMaterial3D if ball != null else null
+			_check(hm != null and hm.albedo_color == c, "hand %s is the player's color" % h)

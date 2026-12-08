@@ -2,7 +2,7 @@ class_name PlayerVisuals
 extends Node3D
 ## The body others see (docs/decisions/2026-12-07-player-model-hitboxes.md): the cartoon model
 ## (player.glb, the "Body" child) with one mesh per hitbox part. Hidden for your own player (first
-## person) and while dead; the shirt and pants take the player's color; crouching eases every part
+## person) and while dead; the body and its hands take the player's color; crouching eases every part
 ## into the crouched pose with PlayerHitboxes.part_transform, the same numbers the hitboxes use, and
 ## the held gun drops with the torso; a quick squash on landing.
 
@@ -31,12 +31,9 @@ var _life: Life  ## the body is hidden while this says dead (whatever events fir
 var _cloak: ShaderMaterial  ## Hider's cloak on this body (Cloak), made the first time it is hidden
 var _cloaked: bool = false  ## drawn with the cloak now
 static var _scan_mat: StandardMaterial3D
-## How much darker the pants are than the shirt (both the player's color).
-const PANTS_SHADE: float = 0.35
 var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
 var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
-var _shirt: StandardMaterial3D
-var _pants: StandardMaterial3D
+var _skin: StandardMaterial3D  ## the body's material, in the player's color
 @onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
 
 
@@ -139,29 +136,25 @@ func copy_with(mat: Material) -> Node3D:
 	return root
 
 
-## The player's lobby color on the shirt, a darker shade on the pants; the rest keeps its paint.
-## Set as surface overrides, so Hider's cloak (material_override) still covers them.
+## The player's lobby color on the whole body (a plain figure, no clothes yet) and its hands, set as
+## surface overrides, so Hider's cloak (material_override) still covers them.
 func set_color(c: Color) -> void:
-	if _shirt == null:
-		_shirt = StandardMaterial3D.new()
-		_shirt.roughness = 0.8
-		_pants = StandardMaterial3D.new()
-		_pants.roughness = 0.85
-	_shirt.albedo_color = c
-	_pants.albedo_color = c.darkened(PANTS_SHADE)
+	if _skin == null:
+		_skin = StandardMaterial3D.new()
+		_skin.roughness = 0.7
+	_skin.albedo_color = c
 	for mi: MeshInstance3D in body_meshes():
 		for i: int in mi.mesh.get_surface_count():
 			var m: Material = mi.mesh.surface_get_material(i)
-			var nm: String = m.resource_name if m != null else ""
-			if nm.ends_with("shirt"):
-				mi.set_surface_override_material(i, _shirt)
-			elif nm.ends_with("pants"):
-				mi.set_surface_override_material(i, _pants)
+			if m != null and m.resource_name.ends_with("body"):
+				mi.set_surface_override_material(i, _skin)
+	if _world_model is WorldModel:
+		(_world_model as WorldModel).set_hand_material(_skin)
 
 
-## The shirt's color now (the player's color).
-func shirt_color() -> Color:
-	return _shirt.albedo_color if _shirt != null else Color.WHITE
+## The body's color now (the player's color).
+func body_color() -> Color:
+	return _skin.albedo_color if _skin != null else Color.WHITE
 
 
 func setup(local: bool) -> void:
@@ -250,7 +243,7 @@ func _pose() -> void:
 		if mi != null:
 			mi.transform = PlayerHitboxes.part_transform(part, _crouch_blend)
 	if _world_model != null:
-		_world_model.position = PlayerHitboxes.part_transform(PlayerHitboxes.part_named("torso"), _crouch_blend).origin
+		_world_model.position = PlayerHitboxes.part_transform(PlayerHitboxes.part_named("chest"), _crouch_blend).origin
 
 
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.

@@ -1,16 +1,15 @@
-# Player model (docs/decisions/2026-12-07-player-model-hitboxes.md): a chunky TF2-style cartoon
-# mannequin, saved as assets/source/characters/player.blend and exported to
+# Player model (docs/decisions/2026-12-07-player-model-hitboxes.md): a plain, evenly proportioned
+# human figure (no clothes yet), saved as assets/source/characters/player.blend and exported to
 # assets/models/characters/player.glb.
 # Frame: Godot coordinates (x = the player's right, y up, facing -Z), feet at the origin, standing.
-# One mesh object per hitbox part, named as in player/player_hitboxes.gd ("head", "torso",
-# "thigh_r", "shin_r", "foot_r", and the same _l), every origin at the feet (0, 0, 0): PlayerVisuals moves
-# each part with PlayerHitboxes.part_transform to pose the crouch, so the numbers below must keep
-# each part inside its hitbox (tests/headless/player_model_check checks it, within a few cm for the
-# nose, goggles and boot toes).
-# Flat painted colors, no textures. "shirt" and "pants" are recolored in Godot to the player's lobby
-# color (pants a darker shade); the rest keep their paint. No arms: the floating ball hands on the
-# gun are drawn by WorldModel (ViewHands).
+# One mesh object per hitbox part, named as in player/player_hitboxes.gd ("head", "chest", "pelvis",
+# "thigh_r", "shin_r", "foot_r", and the same _l), every origin at the feet (0, 0, 0): PlayerVisuals
+# moves each part with PlayerHitboxes.part_transform to pose the crouch, so the numbers below must
+# keep each part inside its hitbox (tests/headless/player_model_check checks it).
+# One painted material, "body", recolored in Godot to the player's lobby color. No arms: the floating
+# ball hands on the gun are drawn by WorldModel (ViewHands).
 # Run: exec(open(".../player_model.py").read()); build()
+exec(open(".../player_model.py").read()); build()
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 import os
 
@@ -19,23 +18,11 @@ BEVEL = 0.004
 ROUND_DEG_PLAYER = 40.0
 
 # Hitbox numbers (player/player_hitboxes.gd, standing pose).
-LEG_X = 0.12
-LEG_R = 0.105
-HEAD_C = (0.0, 1.40, 0.0)
-HEAD_R = 0.18
-TORSO_A = (-0.08, 1.02, 0.0)
-TORSO_B = (0.08, 1.02, 0.0)
-TORSO_R = 0.24
-HIP_Y, KNEE_Y, ANKLE_Y = 0.74, 0.44, 0.11
+LEG_X = 0.09
+HEAD_C = (0.0, 1.474, 0.0)
+HIP_Y, KNEE_Y, ANKLE_Y = 0.80, 0.43, 0.08
 
-COLORS.update({
-    "shirt": (0.85, 0.85, 0.85), "pants": (0.55, 0.55, 0.55),  # recolored in Godot
-    "skin": (0.96, 0.76, 0.60), "skin_dk": (0.86, 0.60, 0.46), "hair": (0.36, 0.22, 0.13),
-    "strap": (0.14, 0.13, 0.13), "rim": (0.30, 0.31, 0.33), "lens": (0.38, 0.66, 0.82),
-    "belt": (0.16, 0.11, 0.08), "buckle": (0.85, 0.66, 0.26), "button": (0.93, 0.91, 0.86),
-    "boot": (0.26, 0.17, 0.11), "sole": (0.09, 0.08, 0.08), "lace": (0.88, 0.84, 0.74),
-    "patch": (0.30, 0.30, 0.32), "mouth": (0.36, 0.12, 0.10),
-})
+COLORS.update({"body": (0.80, 0.78, 0.74)})  # recolored in Godot
 
 S["parts"] = {}
 
@@ -99,43 +86,46 @@ def pill_band(a, b, r, y0, y1, sz=1.0, grow=1.0, sides=12):
     return pts
 
 
+def tapered(p, a, b, ra, rb, m, sides=18, sz=1.0):
+    """A tube from radius ra at a to rb at b (any direction), its z depth scaled by sz."""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    v = d.cross(u)
+    pts = []
+    for e, r in ((a, ra), (b, rb)):
+        for i in range(sides):
+            t = 2 * math.pi * i / sides
+            q = e + u * (r * math.cos(t)) + v * (r * math.sin(t))
+            pts.append((q.x, q.y, e.z + (q.z - e.z) * sz))
+    return pts_hull(p, pts, m)
+
+
 def head():
     p = "head"
     c = HEAD_C
-    bl(p, c, 0.172, "skin", rings=12, sides=24)
-    # Hair: a short cap over the top and back.
-    bl(p, (0, 1.405, 0.006), 0.178, "hair", rings=12, sides=24, ymin=1.47)
-    # Ears.
+    bl(p, (c[0], c[1] + 0.004, c[2]), 0.104, "body", rings=14, sides=28, sx=0.9, sz=0.98)  # a slightly narrow skull
+    bl(p, (0.0, 1.425, -0.035), 0.072, "body", rings=10, sides=20, sx=0.95, sz=0.9)  # jaw and chin
+    tapered(p, (0.0, 1.335, 0.0), (0.0, 1.40, 0.0), 0.044, 0.042, "body", sides=16)  # neck, top half
+    bl(p, (0.0, 1.462, -0.098), 0.017, "body", rings=6, sides=12, sy=1.4)  # nose: which way it faces
     for sx in (-1, 1):
-        bl(p, (sx * 0.168, 1.395, 0.01), 0.038, "skin_dk", rings=6, sides=12, sx=0.6)
-    # Nose and a little mouth.
-    bl(p, (0.0, 1.385, -0.162), 0.03, "skin_dk", rings=6, sides=12, sz=0.8)
-    bx(p, (0.0, 1.318, -0.150), (0.042, 0.010, 0.012), "mouth", pitch=-22.0)
-    # Goggles: a strap band round the head and two round lenses on the front.
-    tb(p, (0, 1.428, 0), (0, 1.468, 0), 0.177, "strap", sides=28)
-    for sx in (-1, 1):
-        tb(p, (sx * 0.06, 1.446, -0.128), (sx * 0.06, 1.446, -0.158), 0.040, "rim", sides=18)
-        tb(p, (sx * 0.06, 1.446, -0.154), (sx * 0.06, 1.446, -0.163), 0.032, "lens", sides=18)
+        bl(p, (sx * 0.094, 1.468, 0.004), 0.022, "body", rings=6, sides=12, sx=0.5, sy=1.3)  # ears
     return p
 
 
-def torso():
-    p = "torso"
-    a = (TORSO_A[0] + 0.01, TORSO_A[1], 0.0)
-    b = (TORSO_B[0] - 0.01, TORSO_B[1], 0.0)
-    r = 0.228
-    pts_hull(p, pill_pts(a, b, r, sz=0.9), "shirt")
-    tb(p, (0, 1.17, 0.0), (0, 1.27, 0.0), 0.065, "skin_dk", sides=16)  # neck, up into the head
-    # Collar round the neck.
-    tb(p, (0, 1.215, 0.0), (0, 1.245, 0.0), 0.09, "shirt", sides=20)
-    # Belt: the pill's band round the waist, a little proud, with a buckle.
-    pts_hull(p, pill_band(a, b, r, 0.815, 0.865, sz=0.9, grow=1.06), "belt")
-    bx(p, (0.0, 0.84, -0.142), (0.038, 0.028, 0.012), "buckle")
-    # Buttons down the front, and a chest pocket patch.
-    for y in (1.13, 1.05, 0.97, 0.90):
-        dz = 0.9 * math.sqrt(max(r * r - (y - 1.02) ** 2, 0.0))
-        bl(p, (0.0, y, -dz - 0.004), 0.013, "button", rings=4, sides=10, sz=0.6)
-    bx(p, (0.11, 1.08, -0.188), (0.045, 0.04, 0.012), "patch", yaw=-20.0)
+def chest():
+    p = "chest"
+    # Shoulders to ribs: a pill across the shoulders, flatter front to back, narrowing to the waist.
+    pts_hull(p, pill_pts((-0.075, 1.215, 0.0), (0.075, 1.215, 0.0), 0.095, sz=0.82), "body")
+    tapered(p, (0.0, 1.20, 0.0), (0.0, 1.12, 0.0), 0.14, 0.13, "body", sides=24, sz=0.6)  # ribs
+    tapered(p, (0.0, 1.29, 0.0), (0.0, 1.34, 0.0), 0.046, 0.044, "body", sides=16)  # neck (the head has its top)
+    return p
+
+
+def pelvis():
+    p = "pelvis"
+    tapered(p, (0.0, 1.12, 0.0), (0.0, 0.98, 0.0), 0.112, 0.108, "body", sides=24, sz=0.75)  # waist
+    bl(p, (0.0, 0.89, 0.0), 0.118, "body", rings=10, sides=24, sx=1.0, sz=0.78)  # hips
     return p
 
 
@@ -143,34 +133,20 @@ def leg(side):
     sx = 1.0 if side == "r" else -1.0
     x = sx * LEG_X
     th = "thigh_" + side
-    tb(th, (x, HIP_Y + 0.04, 0.0), (x, KNEE_Y, 0.0), 0.098, "pants")
-    bl(th, (x, HIP_Y + 0.02, 0.0), 0.10, "pants", rings=8, sides=16)  # the hip, rounded into the belly
-    bl(th, (x, KNEE_Y, -0.01), 0.098, "pants", rings=8, sides=16)  # the knee
-    bx(th, (x, KNEE_Y + 0.05, -0.088), (0.04, 0.045, 0.012), "patch", pitch=8.0)  # knee patch
+    tapered(th, (x, HIP_Y + 0.02, 0.0), (x, KNEE_Y, 0.0), 0.072, 0.052, "body")
+    bl(th, (x, HIP_Y, 0.0), 0.072, "body", rings=8, sides=18)
     sh = "shin_" + side
-    tb(sh, (x, KNEE_Y, 0.0), (x, 0.21, 0.0), 0.09, "pants")
-    tb(sh, (x, 0.20, 0.0), (x, 0.235, 0.0), 0.098, "pants")  # cuff
-    # Boot shaft round the ankle (shin part); the boot's foot, sole and laces are the foot part.
-    tb(sh, (x, 0.10, 0.0), (x, 0.205, 0.0), 0.082, "boot")
-    tb(sh, (x, 0.195, 0.0), (x, 0.215, 0.0), 0.088, "sole")  # the boot's top rim
+    bl(sh, (x, KNEE_Y, -0.004), 0.056, "body", rings=8, sides=18)  # knee
+    tapered(sh, (x, KNEE_Y, 0.0), (x, 0.26, 0.004), 0.054, 0.05, "body")  # calf
+    tapered(sh, (x, 0.26, 0.004), (x, ANKLE_Y, 0.0), 0.05, 0.036, "body")
     ft = "foot_" + side
-    boot = []
-    for (yy, zf, zb, hw) in ((0.022, -0.112, 0.085, 0.066), (0.07, -0.108, 0.088, 0.066), (0.118, -0.05, 0.075, 0.062)):
-        for i in range(12):
-            t = 2 * math.pi * i / 12
-            boot.append((x + hw * math.cos(t), yy, (zf + zb) * 0.5 + (zb - zf) * 0.5 * math.sin(t)))
-    for i in range(12):  # rounded toe cap
-        t = math.pi * i / 11
-        boot.append((x + 0.055 * math.cos(t), 0.05 + 0.04 * math.sin(t), -0.112))
-    pts_hull(ft, boot, "boot")
-    sole = []
-    for yy in (0.0, 0.026):
-        for i in range(12):
-            t = 2 * math.pi * i / 12
-            sole.append((x + 0.07 * math.cos(t), yy, -0.012 + 0.104 * math.sin(t)))
-    pts_hull(ft, sole, "sole")
-    for k in range(3):
-        bx(ft, (x, 0.085 + k * 0.016, -0.072 + k * 0.016), (0.036, 0.005, 0.01), "lace", pitch=-35.0)
+    foot = []
+    for (yy, zf, zb, hw) in ((0.0, -0.115, 0.075, 0.042), (0.04, -0.118, 0.078, 0.044), (0.075, -0.05, 0.05, 0.036)):
+        for i in range(14):
+            t = 2 * math.pi * i / 14
+            foot.append((x + hw * math.cos(t), yy, (zf + zb) * 0.5 + (zb - zf) * 0.5 * math.sin(t)))
+    pts_hull(ft, foot, "body")
+    bl(ft, (x, ANKLE_Y, 0.0), 0.038, "body", rings=6, sides=14)  # ankle
     return th, sh, ft
 
 
@@ -214,7 +190,8 @@ def build():
     start((0.0, 0.0, 0.0))
     S["parts"] = {}
     head()
-    torso()
+    chest()
+    pelvis()
     leg("r")
     leg("l")
     tris = 0

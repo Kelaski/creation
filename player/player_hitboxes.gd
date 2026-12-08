@@ -1,8 +1,8 @@
 class_name PlayerHitboxes
 extends RefCounted
 ## The player's hitboxes (docs/decisions/2026-12-07-player-model-hitboxes.md): one simple shape per
-## body part, a sphere for the head and capsules for the torso, thighs, shins and boots, standing and
-## crouched. Shots test these, not the movement capsule (that one is only for movement, walls and
+## body part, a sphere for the head and capsules for the chest, pelvis, thighs, shins and feet,
+## standing and crouched. Shots test these, not the movement capsule (that one is only for movement, walls and
 ## doors); a shot through a gap misses. Pure maths, no physics: LagCompensation tests rays against
 ## where a player was at the shooter's view tick.
 ##
@@ -14,41 +14,47 @@ extends RefCounted
 
 enum Zone { HEAD, TORSO, LEGS }
 
-const LEG_X: float = 0.12  ## each leg's center line, off the middle
-const LEG_R: float = 0.105
-const HEAD_R: float = 0.18
-const TORSO_R: float = 0.24
-const FOOT_R: float = 0.065
+const LEG_X: float = 0.09  ## each leg's center line, off the middle
+const THIGH_R: float = 0.075
+const SHIN_R: float = 0.06
+const FOOT_R: float = 0.045
+const HEAD_R: float = 0.11
+const CHEST_R: float = 0.11
+const PELVIS_R: float = 0.12
 
-## name, zone, radius, standing a / b, crouched a / b. Thighs run hip -> knee, shins knee -> ankle;
-## a part keeps its length crouched (it turns and moves, it never stretches). A shin hangs from its
-## thigh and a foot (the boot) from its shin ("joint"): the part moves with the parent's b, so the
-## knee and ankle stay joined mid-crouch too.
+## name, zone, radius, standing a / b, crouched a / b. Human proportions on the 1.584 m body: a head
+## about a seventh of the height, shoulders at 1.31, hips at 0.80, knees at 0.43. Thighs run
+## hip -> knee, shins knee -> ankle; a part keeps its length crouched (it turns and moves, it never
+## stretches; only the crouched direction counts). A shin hangs from its thigh and a foot from its
+## shin ("joint"): the part moves with the parent's b, so the knee and ankle stay joined mid-crouch.
 const PARTS: Array[Dictionary] = [
 	{"name": "head", "zone": Zone.HEAD, "r": HEAD_R,
-		"a": Vector3(0, 1.40, 0), "b": Vector3(0, 1.40, 0),
-		"ca": Vector3(0, 0.83, -0.10), "cb": Vector3(0, 0.83, -0.10)},
-	{"name": "torso", "zone": Zone.TORSO, "r": TORSO_R,
-		"a": Vector3(-0.08, 1.02, 0), "b": Vector3(0.08, 1.02, 0),
-		"ca": Vector3(-0.08, 0.55, -0.02), "cb": Vector3(0.08, 0.55, -0.02)},
-	{"name": "thigh_r", "zone": Zone.LEGS, "r": LEG_R,
-		"a": Vector3(LEG_X, 0.74, 0), "b": Vector3(LEG_X, 0.44, 0),
-		"ca": Vector3(LEG_X, 0.46, 0.104), "cb": Vector3(LEG_X, 0.40, -0.19)},
-	{"name": "shin_r", "zone": Zone.LEGS, "r": LEG_R, "joint": "thigh_r",
-		"a": Vector3(LEG_X, 0.44, 0), "b": Vector3(LEG_X, 0.11, 0),
-		"ca": Vector3(LEG_X, 0.40, -0.19), "cb": Vector3(LEG_X, 0.11, -0.0325)},
-	{"name": "thigh_l", "zone": Zone.LEGS, "r": LEG_R,
-		"a": Vector3(-LEG_X, 0.74, 0), "b": Vector3(-LEG_X, 0.44, 0),
-		"ca": Vector3(-LEG_X, 0.46, 0.104), "cb": Vector3(-LEG_X, 0.40, -0.19)},
-	{"name": "shin_l", "zone": Zone.LEGS, "r": LEG_R, "joint": "thigh_l",
-		"a": Vector3(-LEG_X, 0.44, 0), "b": Vector3(-LEG_X, 0.11, 0),
-		"ca": Vector3(-LEG_X, 0.40, -0.19), "cb": Vector3(-LEG_X, 0.11, -0.0325)},
+		"a": Vector3(0, 1.474, 0), "b": Vector3(0, 1.474, 0),
+		"ca": Vector3(0, 0.90, -0.10), "cb": Vector3(0, 0.90, -0.10)},
+	{"name": "chest", "zone": Zone.TORSO, "r": CHEST_R,
+		"a": Vector3(-0.08, 1.20, 0), "b": Vector3(0.08, 1.20, 0),
+		"ca": Vector3(-0.08, 0.72, -0.04), "cb": Vector3(0.08, 0.72, -0.04)},
+	{"name": "pelvis", "zone": Zone.TORSO, "r": PELVIS_R,
+		"a": Vector3(0, 0.86, 0), "b": Vector3(0, 1.02, 0),
+		"ca": Vector3(0, 0.50, 0.11), "cb": Vector3(0, 0.63, 0.04)},
+	{"name": "thigh_r", "zone": Zone.LEGS, "r": THIGH_R,
+		"a": Vector3(LEG_X, 0.80, 0), "b": Vector3(LEG_X, 0.43, 0),
+		"ca": Vector3(LEG_X, 0.46, 0.165), "cb": Vector3(LEG_X, 0.40, -0.20)},
+	{"name": "shin_r", "zone": Zone.LEGS, "r": SHIN_R, "joint": "thigh_r",
+		"a": Vector3(LEG_X, 0.43, 0), "b": Vector3(LEG_X, 0.08, 0),
+		"ca": Vector3(LEG_X, 0.40, -0.20), "cb": Vector3(LEG_X, 0.08, -0.06)},
 	{"name": "foot_r", "zone": Zone.LEGS, "r": FOOT_R, "joint": "shin_r",
-		"a": Vector3(LEG_X, FOOT_R, 0.04), "b": Vector3(LEG_X, FOOT_R, -0.06),
-		"ca": Vector3(LEG_X, FOOT_R, 0.0075), "cb": Vector3(LEG_X, FOOT_R, -0.0925)},
+		"a": Vector3(LEG_X, FOOT_R, 0.05), "b": Vector3(LEG_X, FOOT_R, -0.08),
+		"ca": Vector3(LEG_X, FOOT_R, -0.01), "cb": Vector3(LEG_X, FOOT_R, -0.14)},
+	{"name": "thigh_l", "zone": Zone.LEGS, "r": THIGH_R,
+		"a": Vector3(-LEG_X, 0.80, 0), "b": Vector3(-LEG_X, 0.43, 0),
+		"ca": Vector3(-LEG_X, 0.46, 0.165), "cb": Vector3(-LEG_X, 0.40, -0.20)},
+	{"name": "shin_l", "zone": Zone.LEGS, "r": SHIN_R, "joint": "thigh_l",
+		"a": Vector3(-LEG_X, 0.43, 0), "b": Vector3(-LEG_X, 0.08, 0),
+		"ca": Vector3(-LEG_X, 0.40, -0.20), "cb": Vector3(-LEG_X, 0.08, -0.06)},
 	{"name": "foot_l", "zone": Zone.LEGS, "r": FOOT_R, "joint": "shin_l",
-		"a": Vector3(-LEG_X, FOOT_R, 0.04), "b": Vector3(-LEG_X, FOOT_R, -0.06),
-		"ca": Vector3(-LEG_X, FOOT_R, 0.0075), "cb": Vector3(-LEG_X, FOOT_R, -0.0925)},
+		"a": Vector3(-LEG_X, FOOT_R, 0.05), "b": Vector3(-LEG_X, FOOT_R, -0.08),
+		"ca": Vector3(-LEG_X, FOOT_R, -0.01), "cb": Vector3(-LEG_X, FOOT_R, -0.14)},
 ]
 
 

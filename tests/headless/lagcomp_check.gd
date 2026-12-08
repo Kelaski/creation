@@ -78,7 +78,7 @@ func _ready() -> void:
 	# real hitboxes: gaps inside the old capsule miss (decision 2026-12-07-player-model-hitboxes)
 	_check(_shot_at(lc, a, Vector3(ax, feet + 0.3, 70), now + 1).has("miss"), "standing: a shot between the legs misses")
 	_check(_shot_at(lc, a, Vector3(ax + 0.28, feet + 1.48, 70), now + 1).has("miss"), "standing: a shot past the side of the head misses")
-	_check(_shot_at(lc, a, Vector3(ax, feet + 0.9, 70), now + 1).get("part", "") == "torso", "standing 0.9 m is the torso")
+	_check(_shot_at(lc, a, Vector3(ax, feet + 0.9, 70), now + 1).get("part", "") == "pelvis", "standing 0.9 m is the pelvis (torso)")
 	# turned side on: the legs line up one behind the other, so the middle line hits a leg
 	a.rotation.y = PI * 0.5
 	lc.record(now + 1, players)

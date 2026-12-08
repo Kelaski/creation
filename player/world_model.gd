@@ -16,6 +16,15 @@ var _life: Life
 var _aim: Callable
 var _glint: ScopeGlint
 var _hands: ViewHands
+var _hand_mat: Material  ## the hands' material (the body's, in the player's color), or the glove default
+
+
+## The hands take `mat` (PlayerVisuals.set_color: the player's color), now and on every rebuild.
+func set_hand_material(mat: Material) -> void:
+	_hand_mat = mat
+	if _hands != null:
+		for h: StringName in ViewHands.HANDS:
+			(_hands.node(h) as MeshInstance3D).material_override = mat
 
 
 ## The ball hands on the held gun (null before the first build).
@@ -59,7 +68,7 @@ func _rebuild() -> void:
 		_model.rotation_degrees = bat_rotation_deg
 	add_child(_model)
 	_hands = ViewHands.new()
-	_hands.attach(_model, 1.0, ViewHands.base_material())
+	_hands.attach(_model, 1.0, _hand_mat if _hand_mat != null else ViewHands.base_material())
 	for h: StringName in ViewHands.HANDS:
 		var ball := _hands.node(h) as MeshInstance3D
 		ball.layers = 1  # seen by everyone, not only your own view's layer

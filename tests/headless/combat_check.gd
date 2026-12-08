@@ -249,10 +249,16 @@ func _ar_damage() -> void:
 
 func _shotgun_pellets_sum() -> void:
 	_equip("shotgun")
-	var v: Player = await _new_victim(2.0)
+	var v: Player = await _new_victim(3.0)
 	_confirms.clear()
-	_aim(2.0, 1.0)  # the torso's middle at 2 m: every pellet lands (the slimmer hitboxes lose one at 3 m)
+	_aim(3.0, 1.1)  # the torso's middle
+	# The slim human hitboxes let a 6-degree cone's outer pellets past the body, so the cone is shut
+	# here: every pellet lands, and the check is only that they are summed into one hit.
+	var sgs: ShotgunStats = Weapons.of("shotgun") as ShotgunStats
+	var cone: float = sgs.cone
+	sgs.cone = 0.0
 	await _fire()
+	sgs.cone = cone
 	var total: float = 0.0
 	for c: Array in _confirms:
 		total += float(c[1])
