@@ -115,6 +115,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
 	_lag = LagCompensation.new()
 	_lag.name = "LagCompensation"
 	add_child(_lag)
@@ -874,6 +875,25 @@ func _ev_link_view(user: int, mate: int) -> void:
 	else:
 		link_view[user] = mate
 	link_view_changed.emit(user, mate)
+
+
+## Host: sends peer `id` the Interlink links already made (they just joined), so their tethers show.
+func catch_up(id: int) -> void:
+	for user: int in _team.link_owners():
+		_ev_link_known.rpc_id(id, user, _team.link_of(user))
+
+
+## Interlink: `user` is linked with `mate` from before we joined: the tether, without the link-made
+## ring and chime.
+@rpc("authority", "call_local", "reliable")
+func _ev_link_known(user: int, mate: int) -> void:
+	if mate != 0:
+		link_view[user] = mate
+
+
+func _on_peer_connected(id: int) -> void:
+	if multiplayer.is_server():
+		catch_up(id)
 
 
 ## A grapple yank reaches the hooked player's (rewound) Motor as a push request for its tick.

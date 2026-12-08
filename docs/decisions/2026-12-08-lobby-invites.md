@@ -29,4 +29,4 @@ Steam").
 - **Assumed:** the invite card goes away after 30 s; a newer invite replaces the one showing.
 - **Assumed:** the Steam overlay invite window is no longer used (the new list replaces it).
 - **Assumed:** accepting an invite while hosting closes your own lobby, like Steam's "Join Game" does today.
-- Friend avatars in the invite list: later.
+- Friend avatars (keter, 2026-12-08): each row shows the friend's Steam avatar at 32 px, left of the name, with the top bar's colored-letter tile until it arrives (the shared `Avatars` cache). Size follows the row; not a separate design call.
