@@ -449,6 +449,38 @@ def doorpaint(seed=149):
     return wear(rng, img, soot=0.08, stain=0.12)
 
 
+def marble(seed=401):
+    """2 m tile: polished marble (near white: tint it per use) -- big soft value clouds in painted
+    steps, a few bold wandering veins with a pale lip, finer branching veins, a little grime."""
+    rng = np.random.default_rng(seed)
+    v = posterize(0.5 + 0.5 * fbm(rng, 3, 3), 5, 0.45)
+    img = mix(col((0.80, 0.79, 0.78)), col((0.95, 0.94, 0.91)), v)
+    yy, xx = np.mgrid[0:N, 0:N] / N
+    for (kx, ky, warp, width, amt) in ((1, 1, 0.42, 0.030, 0.55), (1, -2, 0.34, 0.016, 0.38), (2, 3, 0.26, 0.012, 0.22)):
+        ph = kx * xx + ky * yy + warp * fbm(rng, 3, 4)
+        d = np.abs((ph % 1.0) - 0.5)
+        thick = width * (0.45 + 0.9 * np.clip(0.5 + 0.7 * fbm(rng, 4, 2), 0.0, 1.0))
+        line = 1.0 - smooth(0.0, 1.0, d / thick)
+        lip = (1.0 - smooth(0.0, 1.0, d / (thick * 3.2))) * (1.0 - line)
+        img = mix(img, col((0.99, 0.98, 0.95)), lip * 0.35)
+        img = mix(img, col((0.47, 0.47, 0.50)), line * amt)
+    return np.clip(blur(wear(rng, img, 0.07, 0.05), 0.8), 0.0, 1.0)
+
+
+def steel(seed=419):
+    """2 m tile: brushed vault steel (light: tint it per use) -- long brush strokes, painted value
+    steps, scratches, and only a few small rust blooms, so big walls do not read as spotted."""
+    rng = np.random.default_rng(seed)
+    img = col((0.88, 0.89, 0.90)) * (1 + fbm(rng, 2, 3, sy=40.0)[..., None] * 0.07)
+    v = posterize(0.5 + 0.5 * fbm(rng, 3, 3), 5, 0.4) - 0.5
+    img = img * (1 + v[..., None] * 0.14)
+    img = mix(img, col((0.62, 0.64, 0.67)), scratches(rng, 34, 20, 130, 1.0, 0.3) * 0.7)
+    f = fbm(rng, 4, 4)
+    rust_z = smooth(0.0, 1.0, (f - np.quantile(f, 0.988)) / (0.08 * np.ptp(f)))
+    img = mix(img, col((0.58, 0.44, 0.34)), rust_z * 0.6)
+    return np.clip(wear(rng, blur(img, 0.6), soot=0.06, stain=0.06), 0.0, 1.0)
+
+
 def plywood(seed=139):
     """1 m tile: pale birch plywood sheet -- broad rotary-cut figure in soft blotches, faint
     patch plugs (football-shaped repairs), water tide marks, screw holes on a 0.5 m grid."""
@@ -1108,7 +1140,8 @@ def paint_all(names=None):
     os.makedirs(OUT, exist_ok=True)
     for name, fn in (("brick", brick), ("plaster", plaster), ("boards", boards), ("concrete", concrete),
                      ("grime", grime), ("cracks", cracks), ("oak", oak), ("walnut", walnut),
-                     ("paintwood", paintwood), ("plywood", plywood), ("doorpaint", doorpaint)) + V3_TEXTURES:
+                     ("paintwood", paintwood), ("plywood", plywood), ("doorpaint", doorpaint), ("marble", marble),
+                     ("steel", steel)) + V3_TEXTURES:
         if names and name not in names:
             continue
         img = fn()

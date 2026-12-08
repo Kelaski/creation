@@ -12,7 +12,8 @@ exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/b
 import os
 
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
-       "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted"]
+       "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted",
+       "teller_counter", "vault_shelf"]
 
 # Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
@@ -27,6 +28,8 @@ CITY = {
     "paintwood": ("paintwood", 1.0, (1.0, 0.97, 0.9)), "paintwood_green": ("paintwood", 1.0, (0.42, 0.62, 0.45)),
     "paintwood_red": ("paintwood", 1.0, (0.85, 0.36, 0.28)), "plywood": ("plywood", 0.8, (1, 1, 1)),
     "stone": ("concrete", 0.5, (0.98, 0.88, 0.70)),
+    "marble": ("marble", 0.5, (1.0, 0.98, 0.94)), "marble_green": ("marble", 0.5, (0.30, 0.46, 0.38)),  # the Roman buildings
+    "vault_steel": ("steel", 0.5, (0.56, 0.62, 0.68)),
     "doorpaint": ("doorpaint", 1.0, (1.0, 0.97, 0.9)),  # a working door's leaf: smooth paint, no plank seams
     "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }
@@ -38,6 +41,7 @@ COLORS.update({
     "tile": (0.80, 0.88, 0.85), "paper": (0.95, 0.94, 0.88), "brass": (0.78, 0.62, 0.26),
     "book_r": (0.62, 0.14, 0.12), "book_b": (0.16, 0.26, 0.52), "book_g": (0.20, 0.42, 0.24),
     "book_y": (0.85, 0.66, 0.22), "book_br": (0.45, 0.28, 0.16), "cardboard": (0.66, 0.50, 0.30),
+    "gold_bar": (0.95, 0.72, 0.18), "gold": (0.85, 0.66, 0.22), "green_tin": (0.22, 0.36, 0.27),
     "mould": (0.40, 0.48, 0.20), "glass": (0.55, 0.70, 0.68), "denim": (0.25, 0.33, 0.50),
 })
 EMIT.update({
@@ -904,6 +908,128 @@ def kitchen_counter():
 
 DOOR_STILE = 0.12  # stile width: the same on every leaf, whatever its size (no stretching)
 DOOR_T = 0.0225  # half the leaf's thickness (4.5 cm)
+
+
+def _cash(x, y, z, r, yaw=0.0):
+    """A banded bundle of bills lying at height y."""
+    ob("Cash", (x, y + 0.025, z), (0.08, 0.025, 0.036), "green", yaw=yaw)
+    ob("CashBand", (x, y + 0.025, z), (0.018, 0.033, 0.044), "paper", yaw=yaw)
+
+
+def _coin_bag(x, y, z, s, seed):
+    """A tied canvas money bag, s its radius, standing at height y."""
+    n = 10
+    _hull("CoinBag", [(x + q * math.cos(2 * math.pi * i / n), y + h, z + q * 0.85 * math.sin(2 * math.pi * i / n))
+                      for (q, h) in ((s * 0.8, 0.0), (s, s * 0.5), (s * 0.9, s * 1.05), (s * 0.35, s * 1.6)) for i in range(n)], "fabric", False)
+    cyl("BagTie", x, y + s * 1.52, y + s * 1.68, z, s * 0.4, "brass", 8)
+    _hull("BagNeck", [(x + q * math.cos(2 * math.pi * i / 8), y + h, z + q * math.sin(2 * math.pi * i / 8))
+                      for (q, h) in ((s * 0.3, s * 1.6), (s * 0.55, s * 2.0)) for i in range(8)], "fabric", False)
+
+
+def _gold_bar(x, y, z, yaw=0.0):
+    R = _rot(yaw)
+    pts = [(sx * a, h, sz * b) for (a, b, h) in ((0.1, 0.042, 0.0), (0.085, 0.028, 0.05)) for sx in (-1, 1) for sz in (-1, 1)]
+    _hull("GoldBar", [tuple(Vector((x, y, z)) + R @ Vector(p)) for p in pts], "gold_bar", False)
+
+
+def teller_counter():
+    """A bank teller's counter: a panelled walnut front between marble piers, a green marble top,
+    a brass cage with an arched pay window (one bar wrenched aside), the teller's drawer, cash,
+    coins, stamp, scales and a bell. Customers stand at -Z."""
+    ob("Body", (0, 0.45, 0.02), (0.96, 0.45, 0.35), "city_walnut")
+    ob("Kick", (0, 0.06, -0.345), (0.95, 0.06, 0.02), "city_marble_green")
+    for x in (-0.91, 0.0, 0.91):
+        ob("Pier", (x, 0.44, -0.35), (0.075, 0.44, 0.035), "city_marble")
+        ob("PierCap", (x, 0.85, -0.355), (0.09, 0.03, 0.05), "city_marble")
+    for x in (-0.455, 0.455):
+        ob("Panel", (x, 0.49, -0.335), (0.3, 0.29, 0.012), "city_oak")
+        ob("PanelField", (x, 0.49, -0.35), (0.22, 0.21, 0.012), "city_walnut")
+        tube("Medallion", (x, 0.49, -0.355), (x, 0.49, -0.375), 0.11, "brass", 16)
+        ob("MedallionBar", (x, 0.49, -0.38), (0.018, 0.075, 0.006), "city_walnut")
+    ob("TopSlab", (0, 0.91, 0), (1.0, 0.03, 0.4), "city_marble_green")
+    ob("TopEdge", (0, 0.865, -0.375), (0.97, 0.012, 0.018), "brass")
+    # the cage, over the front edge of the top
+    zc = -0.22
+    for x in (-0.96, -0.32, 0.32, 0.96):
+        ob("Post", (x, 1.46, zc), (0.025, 0.52, 0.025), "brass")
+        ob("PostFoot", (x, 0.96, zc), (0.045, 0.022, 0.045), "brass")
+        ball("Finial", (x, 2.02, zc), 0.045, "brass", 5, 10)
+    ob("RailTop", (0, 1.93, zc), (0.985, 0.028, 0.034), "brass")
+    for (x0, x1) in ((-0.96, -0.32), (0.32, 0.96)):
+        ob("RailLow", ((x0 + x1) / 2, 1.06, zc), ((x1 - x0) / 2, 0.016, 0.02), "brass")
+        for k in range(1, 6):
+            x = x0 + (x1 - x0) * k / 6.0
+            if x0 > 0 and k == 3:  # wrenched aside
+                tube("Bar", (x, 1.06, zc), (x + 0.07, 1.42, zc - 0.05), 0.011, "brass", 6)
+                tube("Bar", (x + 0.07, 1.42, zc - 0.05), (x, 1.92, zc), 0.011, "brass", 6)
+            else:
+                tube("Bar", (x, 1.06, zc), (x, 1.92, zc), 0.011, "brass", 6)
+    # the pay window: an arch between the middle posts, short bars over it
+    arch = [(0.3 * math.cos(math.pi * i / 10), 1.42 + 0.2 * math.sin(math.pi * i / 10)) for i in range(11)]
+    for (p, q) in zip(arch, arch[1:]):
+        tube("Arch", (p[0], p[1], zc), (q[0], q[1], zc), 0.014, "brass", 6)
+    for k in range(1, 6):
+        x = -0.3 + 0.1 * k
+        tube("Bar", (x, 1.42 + 0.2 * math.sqrt(max(0.0, 1 - (x / 0.3) ** 2)), zc), (x, 1.92, zc), 0.011, "brass", 6)
+    ob("Plate", (0, 1.83, zc - 0.045), (0.24, 0.06, 0.012), "city_walnut")
+    for (x, w) in ((-0.16, 0.018), (-0.1, 0.025), (-0.04, 0.018), (0.02, 0.018), (0.08, 0.025), (0.15, 0.018)):
+        ob("PlateLetter", (x, 1.83, zc - 0.061), (w, 0.028, 0.004), "brass")
+    # on the top
+    ob("Tray", (0, 0.952, -0.2), (0.2, 0.012, 0.1), "steel")
+    for (x, z, yaw) in ((-0.62, 0.1, 10), (-0.6, 0.2, -14), (-0.42, 0.14, 70)):
+        _cash(x, 0.94, z, 0, yaw)
+    _cash(-0.61, 0.99, 0.14, 0, 35)
+    for (x, n) in ((0.2, 5), (0.27, 3), (0.34, 7)):
+        cyl("Coins", x, 0.94, 0.94 + 0.012 * n, 0.18, 0.026, "gold", 12)
+    ob("Ledger", (0.62, 0.953, 0.12), (0.16, 0.013, 0.12), "book_r", yaw=12)
+    ob("LedgerPage", (0.62, 0.971, 0.12), (0.145, 0.006, 0.108), "paper", yaw=12)
+    cyl("StampBase", -0.18, 0.94, 0.965, 0.2, 0.035, "black", 10)
+    cyl("StampGrip", -0.18, 0.965, 1.05, 0.2, 0.014, "city_walnut", 8)
+    ball("StampKnob", (-0.18, 1.06, 0.2), 0.024, "city_walnut", 4, 8)
+    cyl("BellBase", -0.2, 0.94, 0.952, -0.34, 0.04, "steel_dk", 10)
+    ball("Bell", (-0.2, 0.952, -0.34), 0.034, "chrome", 3, 10)
+    ob("Drawer", (0.45, 0.74, 0.385), (0.24, 0.07, 0.05), "city_oak")
+    ob("DrawerPull", (0.45, 0.74, 0.442), (0.06, 0.012, 0.01), "brass")
+    colbox(0, -1.0, 1.0, 0.0, 0.94, -0.4, 0.4)
+    colbox(1, -1.0, 1.0, 0.94, 2.0, zc - 0.05, zc + 0.05)
+
+
+def vault_shelf():
+    """A bolted steel vault rack: four shelves of cash bundles, canvas coin bags and gold bars,
+    half cleaned out, the second shelf knocked askew. Front towards -Z."""
+    for x in (-0.81, 0.81):
+        for z in (-0.21, 0.21):
+            ob("Upright", (x, 0.9, z), (0.03, 0.9, 0.03), "city_vault_steel")
+        ob("Foot", (x, 0.02, 0), (0.05, 0.02, 0.25), "steel_dk")
+        tube("Brace", (x, 0.15, -0.2), (x, 1.65, 0.2), 0.012, "steel_dk", 6)
+    ob("Back", (0, 0.95, 0.228), (0.79, 0.8, 0.008), "steel_dk")
+    ys = (0.2, 0.68, 1.16, 1.7)
+    for (i, y) in enumerate(ys):
+        ob("Shelf", (0, y, 0), (0.8, 0.018, 0.22), "city_vault_steel", roll=0.0)
+        ob("ShelfLip", (0, y + 0.004, -0.226), (0.785, 0.03, 0.01), "rust" if i == 1 else "steel")
+        for x in (-0.81, 0.81):
+            cyl("Bolt", x, y - 0.012, y + 0.012, -0.245, 0.012, "brass", 6)
+    r = rng(877)
+    y = ys[0] + 0.018
+    for (x, s, sd) in ((-0.55, 0.14, 1), (-0.22, 0.12, 2), (0.5, 0.15, 3)):
+        _coin_bag(x, y, 0.0, s, sd)
+    y = ys[1] + 0.018
+    for k in range(4):
+        _gold_bar(-0.62 + 0.105 * k, y, 0.0, 90)
+    for k in range(3):
+        _gold_bar(-0.57 + 0.105 * k, y + 0.05, 0.0, 90)
+    _gold_bar(0.25, y, -0.05, 24)
+    y = ys[2] + 0.018
+    for i in range(3):
+        for j in range(2):
+            for k in range(r.randint(1, 4)):
+                _cash(-0.62 + 0.19 * i, y + 0.052 * k, -0.07 + 0.12 * j, r, r.uniform(-4, 4))
+    _cash(0.32, y, -0.03, r, 38)
+    ob("CashBox", (0.58, y + 0.07, 0.02), (0.13, 0.07, 0.09), "green_tin")
+    ob("CashBoxGrip", (0.58, y + 0.148, 0.02), (0.05, 0.008, 0.012), "brass")
+    y = ys[3] + 0.018
+    ob("Crate", (-0.4, y + 0.04, 0.0), (0.28, 0.04, 0.16), "city_plywood")
+    colbox(0, -0.84, 0.84, 0.0, 1.72, -0.25, 0.24)
 
 
 def _door_panels(w, h):

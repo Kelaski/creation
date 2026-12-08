@@ -21,7 +21,7 @@ const V3_TEXTURES: Dictionary = {
 	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
 	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino"],
 	"carpet": ["carpet_purple"], "fabric": ["fabric"], "asphalt": ["asphalt"], "paving": ["paving"],
-	"grass": [], "dirt": ["dirt"], "gravel": [],
+	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel"],
 }
 ## V3: walls wear the dirty-wall shader: the city texture plus one of the hand-painted dirt variants
 ## picked per wall (a Texture2DArray of at least four 1024 px or smaller slices).
@@ -66,6 +66,8 @@ const PIECES: Dictionary = {
 	"wardrobe": {"solid": true, "size": Vector3(1.6, 2.0, 0.6)},
 	"bookcase": {"solid": true, "size": Vector3(1.5, 1.8, 0.6)},
 	"kitchen_counter": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
+	"teller_counter": {"solid": true, "size": Vector3(2.0, 2.1, 0.8)},
+	"vault_shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.5)},
 }
 
 var _failed: int = 0

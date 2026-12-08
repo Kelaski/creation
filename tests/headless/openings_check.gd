@@ -1,5 +1,5 @@
 extends Node
-## Openings and glass (visual pass V2), small arena. The generator records every opening it made
+## Openings and glass (visual pass V2), small arena and the medium arena's detailed buildings. The generator records every opening it made
 ## (assets/source/buildings/proud/<model>.json "openings": kind, axis, plane, out, a0, a1, y0, y1,
 ## wall thickness; detail.py glass_record):
 ## - "hole" (a damage hole) and "open" (a broken window) are real: of a GRID x GRID lattice of
@@ -18,10 +18,13 @@ extends Node
 ##   tests/tools/run_headless.sh openings_check
 
 const SMALL: String = "res://maps/arena_small_01.tscn"
+const MEDIUM: String = "res://maps/arena_medium_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
-const MUST_HOLE: PackedStringArray = ["house_north"]
+## Medium's buildings that have had their detail pass (the rest are still blockouts).
+const MEDIUM_MODELS: PackedStringArray = ["bank"]
+const MUST_HOLE: PackedStringArray = ["house_north", "bank"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005
@@ -51,7 +54,14 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	var arena: Node3D = (load(SMALL) as PackedScene).instantiate() as Node3D
+	await _check_arena(SMALL, "small", MODELS)
+	await _check_arena(MEDIUM, "medium", MEDIUM_MODELS)
+	print("TEST %s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
+	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 	add_child(arena)
 	for i: int in 3:
 		await get_tree().physics_frame
@@ -59,12 +69,15 @@ func _ready() -> void:
 	var models: Dictionary[String, Node3D] = {}
 	for b: Node in arena.find_children("*", "Building", true, false):
 		models[String((b as Building).building_type)] = b as Node3D
-	for name: String in MODELS:
+	for name: String in names:
 		var b: Node3D = models.get(name, null)
-		_check(b != null, "%s: in the small arena" % name)
+		_check(b != null, "%s: in the %s arena" % [name, size])
 		if b == null:
 			continue
 		var f: FileAccess = FileAccess.open(PROUD_DIR + name + ".json", FileAccess.READ)
+		_check(f != null, "%s: has a detail record (proud/%s.json)" % [name, name])
+		if f == null:
+			continue
 		var data: Dictionary = JSON.parse_string(f.get_as_text()) as Dictionary
 		var openings: Array = data.get("openings", []) as Array
 		var tris: Array[Array] = _meshes(b)  # [[TriangleMesh, Transform3D inverse, is_glass, MeshInstance3D]]
@@ -110,8 +123,7 @@ func _ready() -> void:
 		var glass: MeshInstance3D = b.find_child("Glass_" + name, true, false) as MeshInstance3D
 		_check(glass != null and glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and _all_transparent(glass),
 				"%s: a Glass_ mesh, every surface transparent, casting no shadow" % name)
-	print("TEST %s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
-	get_tree().quit(0 if _failed == 0 else 1)
+	arena.free()
 
 
 static func _face(o: Array) -> String:
