@@ -23,8 +23,16 @@ signal join_requested(lobby_id: int)
 ## A friend invited us to their lobby of this game while the game runs (`from_name` may be "").
 signal invited(lobby_id: int, from_id: int, from_name: String)
 
+## A friend invited us to their party (a party lobby: Party) while the game runs.
+signal party_invited(lobby_id: int, from_id: int, from_name: String)
+## Steam asked us to join a lobby that turned out to be a party's.
+signal party_join_requested(lobby_id: int)
+## create_party_lobby()'s answer.
+signal party_lobby_created(ok: bool, lobby_id: int)
+
 const APP_ID: int = 480  ## Spacewar, Valve's shared test app, until the game has its own
 const LOBBY_GAME: String = "creation"  ## lobby tag: app 480 is shared, so lobbies are filtered by it
+const PARTY_GAME: String = "creation-party"  ## a party lobby's tag: never in the browser, never a game to join
 const NOT_RUNNING: String = "Couldn't connect to Steam. Start Steam and sign in, then restart to play online."
 const MAX_NAME: int = 24
 const MAX_VERSION: int = 16
@@ -42,6 +50,9 @@ var _joining: int = 0  ## the lobby we asked Steam to enter
 var _data: Dictionary[String, String] = {}  ## host: lobby data already set (skips repeats)
 var _type: int = -1  ## host: lobby type already set
 var _invites: Dictionary[int, int] = {}  ## invites whose lobby data is on its way: lobby -> who invited us
+var _creates: Array[bool] = []  ## createLobby calls Steam has not answered, in order (true: a party's)
+var _party_lobbies: Dictionary[int, bool] = {}  ## party lobbies we are in or entering: not the game lobby's callbacks
+var _requests: Dictionary[int, bool] = {}  ## join requests whose lobby data is on its way
 var _list_run: int = 0  ## counts list() calls: answers to an older one are dropped
 var _list_public: Array[Dictionary] = []  ## list(): Steam's lobby list, once it answered
 var _list_public_done: bool = false
@@ -125,7 +136,43 @@ func create(privacy: int, max_players: int = 10) -> void:
 		return
 	_hosting = true
 	_type = lobby_type(privacy)  # the lobby is made with it: the first mirror needn't set it again
+	_creates.append(false)
 	Steam.createLobby(_type, max_players)
+
+
+## Party: makes a party lobby (invisible: Steam lets a player be in one beside their game lobby);
+## party_lobby_created follows.
+func create_party_lobby(max_members: int) -> void:
+	if not _ok:
+		party_lobby_created.emit.call_deferred(false, 0)
+		return
+	_creates.append(true)
+	Steam.createLobby(Steam.LOBBY_TYPE_INVISIBLE, max_members)
+
+
+## Party: enters a party lobby (Steam's lobby_joined answers; SteamPartyApi takes it).
+func party_enter(lobby: int) -> void:
+	if not _ok or lobby <= 0:
+		return
+	_party_lobbies[lobby] = true
+	Steam.joinLobby(lobby)
+
+
+func party_exit(lobby: int) -> void:
+	if _party_lobbies.erase(lobby) and _ok:
+		Steam.leaveLobby(lobby)
+
+
+## Steam asked us into a lobby (its "Join Game", an accepted Steam invite, a `+connect_lobby`
+## launch). Its data says whether it is a game's or a party's: join_requested or
+## party_join_requested follows.
+func request_join(lobby: int) -> void:
+	if not _ok or lobby <= 0:
+		return
+	_requests[lobby] = true
+	if not Steam.requestLobbyData(lobby):
+		_requests.erase(lobby)
+		join_requested.emit(lobby)
 
 
 ## Host: who can find and join the lobby (Lobby's privacy: 0 invite only, 1 friends, 2 public).
@@ -392,6 +439,15 @@ static func sanitize(s: String, max_len: int = MAX_NAME) -> String:
 
 
 func _on_lobby_created(result: int, id: int) -> void:
+	var for_party: bool = not _creates.is_empty() and _creates.pop_front() as bool
+	if for_party:
+		var ok: bool = result == Steam.RESULT_OK
+		if ok:
+			_party_lobbies[id] = true
+			Steam.setLobbyJoinable(id, true)
+			Steam.setLobbyData(id, "game", PARTY_GAME)
+		party_lobby_created.emit(ok, id)
+		return
 	if not _hosting:
 		if result == Steam.RESULT_OK:
 			Steam.leaveLobby(id)  # canceled before Steam answered
@@ -412,6 +468,8 @@ func _on_lobby_created(result: int, id: int) -> void:
 
 
 func _on_lobby_joined(lobby: int, _permissions: int, _locked: bool, response: int) -> void:
+	if _party_lobbies.has(lobby) or (_creates.has(true) and lobby != _joining):
+		return  # a party's lobby (SteamPartyApi's), or one being made
 	if lobby != _joining:
 		# Canceled before Steam answered (or our own new lobby): don't stay in it as a ghost.
 		if response == Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS and not _hosting and lobby != lobby_id:
@@ -436,7 +494,7 @@ func _on_lobby_joined(lobby: int, _permissions: int, _locked: bool, response: in
 
 
 func _on_join_requested(lobby: int, _friend: int) -> void:
-	join_requested.emit(lobby)
+	request_join(lobby)
 
 
 func _on_lobby_match_list(lobbies: Array) -> void:
@@ -454,8 +512,16 @@ func _on_lobby_data_update(_success: int, lobby: int, _member: int) -> void:
 		var from: int = _invites[lobby]
 		_invites.erase(lobby)
 		# App 480 is shared: only a lobby of this game (and not the one we are in) is shown.
-		if lobby != lobby_id and Steam.getLobbyData(lobby, "game") == LOBBY_GAME:
+		var tag: String = Steam.getLobbyData(lobby, "game")
+		if lobby != lobby_id and tag == LOBBY_GAME:
 			invited.emit(lobby, from, name_of(from))
+		elif tag == PARTY_GAME and not _party_lobbies.has(lobby):
+			party_invited.emit(lobby, from, name_of(from))
+	if _requests.erase(lobby):
+		if Steam.getLobbyData(lobby, "game") == PARTY_GAME:
+			party_join_requested.emit(lobby)
+		else:
+			join_requested.emit(lobby)
 	if _list_waiting.erase(lobby):
 		_finish_list()
 
@@ -463,7 +529,7 @@ func _on_lobby_data_update(_success: int, lobby: int, _member: int) -> void:
 ## A friend invited us to a lobby while the game runs. Its data (is it this game's?) is asked
 ## for first; invited follows from _on_lobby_data_update.
 func _on_lobby_invite(inviter: int, lobby: int, _game: int) -> void:
-	if lobby == 0 or lobby == lobby_id:
+	if lobby == 0 or lobby == lobby_id or _party_lobbies.has(lobby):
 		return
 	_invites[lobby] = inviter
 	if not Steam.requestLobbyData(lobby):
