@@ -16,7 +16,7 @@ COLORS = {
 }
 # Medium / large style families (2026-12-07-medium-large-cities.md): brutalist concrete, Roman
 # stone, modern angular panels and glass.
-COLORS.update({"concrete": (0.60, 0.59, 0.56), "concrete_dk": (0.44, 0.44, 0.43), "marble": (0.86, 0.83, 0.76),
+COLORS.update({"concrete": (0.60, 0.59, 0.56), "concrete_dk": (0.36, 0.36, 0.35), "marble": (0.86, 0.83, 0.76),
                "panel": (0.30, 0.52, 0.62), "panel2": (0.86, 0.47, 0.30), "glass_bk": (0.42, 0.66, 0.74)})
 
 
@@ -803,13 +803,17 @@ def smooth_pieces(objs, deg=ROUND_DEG, visible_col=False):
     return n
 
 
-def finish(name, sub="", ground=True):
+def finish(name, sub="", ground=True, paint=None):
     """Saves assets/source/buildings/<sub><name>.blend and exports
     assets/models/buildings/<sub><name>.glb (sub: "" or a folder such as "signs/"); custom
-    properties (a sign Face's face_size) go out as glTF extras."""
+    properties (a sign Face's face_size) go out as glTF extras. paint: called on each visible mesh
+    before saving (the signs' vertex colors, use_kit.py flatten_colors)."""
     blend = ROOT + "assets/source/buildings/%s%s.blend" % (sub, name)
     pushed = zf_clean(ground=ground)
     smooth_pieces([o for o in bpy.data.objects], visible_col=True)
+    if paint is not None:
+        for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]:
+            paint(o)
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):
@@ -820,6 +824,7 @@ def finish(name, sub="", ground=True):
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s%s.glb" % (sub, name), export_format="GLB",
-                              use_selection=False, export_yup=True, export_apply=True, export_extras=True)
+                              use_selection=False, export_yup=True, export_apply=True, export_extras=True,
+                              **({"export_vertex_color": "ACTIVE"} if paint is not None else {}))
     cols = [o for o in bpy.data.objects if o.name.endswith("-convcol")]
     print("%s: %d collision bodies, %d objects, %d z-fight pushes" % (name, len(cols), len(bpy.data.objects), pushed))

@@ -4,17 +4,6 @@
 # painted shells, steps, door frames and doors, skirtings and dado rails. The facades, the fittings and
 # what makes each building itself are in its own file. Godot world coordinates.
 exec(open(PY + "modern.py").read())
-_kit = dict(globals())  # the style kit in a namespace of its own (its column() and join() are not ours)
-exec(open(ROOT + "assets/source/style/style_kit.py").read(), _kit)
-_kit["use_palette"]()
-
-
-def style_shade(o):
-    """finish_detail's hook: the style kit's painted light on the flat colors, a little eased (these
-    meshes are whole buildings: the foot and the falloff are the building's)."""
-    _kit["shade"](o, 0.0, 0.8)
-
-
 for _f in sorted(os.listdir(ROOT + "assets/materials/city")):  # any city material Godot has (previewed as plaster)
     if _f.endswith(".tres"):
         CITY.setdefault(_f[:-5], ("plaster", 0.5, (0.8, 0.8, 0.8)))

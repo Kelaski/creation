@@ -2,7 +2,7 @@
 # cast bunker cut by thin lines of neon; inside, a lit dance floor in a pit, velvet walls and light rings.
 # Shared parts: large_detail.py. Furniture: tools/maps/large_furniture.py.
 exec(open(PY + "large_detail.py").read())
-EMIT.update({"neon_purple": (0.72, 0.30, 1.0), "floor_pink": (1.0, 0.12, 0.48), "floor_cyan": (0.05, 0.62, 0.95), "floor_violet": (0.42, 0.14, 0.95), "floor_gold": (1.0, 0.58, 0.08)})
+EMIT.update(roles({"neon_purple": "glow_violet", "floor_pink": "glow_magenta", "floor_cyan": "glow_azure", "floor_violet": "glow_violet", "floor_gold": "glow_amber"}))
 EMIT_STRENGTH.update({"neon_purple": 1.4, "floor_pink": 0.5, "floor_cyan": 0.5, "floor_violet": 0.6, "floor_gold": 0.45})
 lv = [0.0, RING, F2]
 ROOMS = [(IX0, IX1, -0.1, TOP - 0.4, IZ0, IZ1)]

@@ -58,7 +58,8 @@ func row_count() -> int:
 	return _list.get_child_count()
 
 
-## One row per lobby: [{id, name, version, mode, status, players, max}] (SteamLobbies.listed).
+## One row per lobby: [{id, name, version, mode, status, players, max, friend}]
+## (SteamLobbies.listed); `friend` (optional) marks a lobby one of our Steam friends is in.
 func show_lobbies(found: Array[Dictionary]) -> void:
 	if not is_inside_tree():
 		return
@@ -92,6 +93,8 @@ func show_lobbies(found: Array[Dictionary]) -> void:
 			else:
 				l.theme_type_variation = &"MutedLabel"
 			row.add_child(l)
+			if i == 0 and e.get("friend", false) as bool:
+				row.add_child(_friend_tag())
 		var join := Button.new()
 		join.text = "Join"
 		join.custom_minimum_size.x = 100
@@ -105,3 +108,14 @@ func show_lobbies(found: Array[Dictionary]) -> void:
 		join.pressed.connect(join_pressed.emit.bind(e["id"] as int))
 		row.add_child(join)
 		_list.add_child(card)
+
+
+## The mark on a lobby one of our Steam friends is in.
+func _friend_tag() -> Label:
+	var l := Label.new()
+	l.name = &"FriendTag"
+	l.text = "FRIEND"
+	l.add_theme_font_size_override(&"font_size", 12)
+	l.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
+	l.add_theme_color_override(&"font_color", GameTheme.ACCENT)
+	return l

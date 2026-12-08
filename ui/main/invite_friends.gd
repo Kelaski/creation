@@ -1,0 +1,143 @@
+class_name InviteFriends
+extends Control
+## The game's own invite screen, over the lobby room: our online Steam friends (those already in
+## the game first), each with an Invite button, plus Refresh and Close. Built in code; the lobby
+## room fills it from SteamLobbies.friends() and sends the invites.
+## docs/decisions/2026-12-08-lobby-invites.md
+
+signal invite_pressed(steam_id: int)
+signal refresh_pressed
+
+const WIDTH: float = 460.0
+const LIST_HEIGHT: float = 380.0
+const NO_FRIENDS: String = "No friends online right now."
+
+var _invited: Dictionary[int, bool] = {}  ## friends already invited while this lobby room is up
+var _buttons: Dictionary[int, Button] = {}
+
+var _note: Label
+var _list: VBoxContainer
+
+
+func _init() -> void:
+	name = &"InviteFriends"
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP  # nothing under it is clickable while it is up
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.BG, GameTheme.LINE, 1, 18))
+	panel.custom_minimum_size.x = WIDTH
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", 10)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "INVITE FRIENDS"
+	title.add_theme_font_override(&"font", GameTheme.FONT_BOLD)
+	title.add_theme_font_size_override(&"font_size", 24)
+	box.add_child(title)
+	_note = Label.new()
+	_note.theme_type_variation = &"MutedLabel"
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_note)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = LIST_HEIGHT
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override(&"separation", 6)
+	scroll.add_child(_list)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override(&"separation", 8)
+	box.add_child(buttons)
+	var refresh := Button.new()
+	refresh.text = "Refresh"
+	refresh.pressed.connect(refresh_pressed.emit)
+	buttons.add_child(refresh)
+	var close_button := Button.new()
+	close_button.text = "Close"
+	close_button.pressed.connect(close)
+	buttons.add_child(close_button)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed(&"ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func close() -> void:
+	hide()
+
+
+func row_count() -> int:
+	return _buttons.size()
+
+
+func note() -> String:
+	return _note.text
+
+
+## A friend's Invite button (null when they are not listed).
+func invite_button(steam_id: int) -> Button:
+	return _buttons.get(steam_id) as Button
+
+
+## One row per friend: [{id, name, in_game}] (SteamLobbies.friends()).
+func show_friends(friends: Array[Dictionary]) -> void:
+	for c: Node in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
+	_buttons.clear()
+	_note.text = NO_FRIENDS if friends.is_empty() else "%d online" % friends.size()
+	for f: Dictionary in friends:
+		var id: int = f["id"] as int
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.SURFACE, GameTheme.LINE, 0, 10, 12, 6))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 12)
+		card.add_child(row)
+		var who := Label.new()
+		who.text = f["name"] as String
+		who.clip_text = true
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
+		row.add_child(who)
+		var status := Label.new()
+		var in_game: bool = f["in_game"] as bool
+		status.text = "In game" if in_game else "Online"
+		if in_game:
+			status.add_theme_color_override(&"font_color", GameTheme.GREEN)
+		else:
+			status.theme_type_variation = &"MutedLabel"
+		row.add_child(status)
+		var b := Button.new()
+		b.custom_minimum_size.x = 100
+		b.theme_type_variation = &"AccentButton"
+		row.add_child(b)
+		_buttons[id] = b
+		_mark(b, _invited.has(id))
+		b.pressed.connect(_on_invite.bind(id))
+		_list.add_child(card)
+
+
+func _on_invite(steam_id: int) -> void:
+	_invited[steam_id] = true
+	if _buttons.has(steam_id):
+		_mark(_buttons[steam_id], true)
+	invite_pressed.emit(steam_id)
+
+
+func _mark(b: Button, invited: bool) -> void:
+	b.text = "Invited" if invited else "Invite"
+	b.disabled = invited

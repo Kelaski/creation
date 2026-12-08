@@ -7,7 +7,7 @@ const LIFE: float = 0.9
 const RISE: float = 70.0  ## px over the life
 const HEAD_OFFSET: Vector3 = Vector3(0, 1.9, 0)  ## above the victim's feet
 
-@export var font_size: int = 26
+@export var font_size: int = 7
 @export var body_color: Color = Color(1, 1, 1)
 @export var head_color: Color = Color(1, 0.85, 0.2)
 @export var kill_color: Color = Color(1, 0.3, 0.25)
@@ -24,8 +24,8 @@ func spawn(amount: float, head: bool, kill: bool, world_pos: Vector3 = Vector3.Z
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.text = str(roundi(amount))
-	l.add_theme_font_size_override("font_size", font_size + (6 if head else 0))
-	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_font_size_override("font_size", font_size + (1 if head else 0))
+	l.add_theme_constant_override("outline_size", 2)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_color_override("font_color", kill_color if kill else (head_color if head else body_color))
 	var at: Vector2 = size * 0.5 + Vector2(randf_range(24.0, 64.0), randf_range(-40.0, -10.0))

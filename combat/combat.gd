@@ -256,25 +256,6 @@ func set_hold(id: int, hold: bool) -> void:
 		_held.erase(id)
 
 
-## A player asks to die now (the Self-kill key, or the pause menu's button): a suicide, no credit.
-## The host allows it only while alive and while combat is live (not in tag mode's countdown or
-## between rounds). An Interlink partner dies too, as with any death.
-@rpc("any_peer", "call_local", "reliable")
-func req_self_kill() -> void:
-	if not multiplayer.is_server():
-		return
-	var id: int = multiplayer.get_remote_sender_id()
-	self_kill(id if id != 0 else multiplayer.get_unique_id())
-
-
-## Host: req_self_kill for `id`.
-func self_kill(id: int) -> void:
-	var p: Player = _players.get(id)
-	if p == null or not is_alive(p) or not rules.combat_live():
-		return
-	_kill(id, id, "suicide", false)
-
-
 ## Whether this player's respawn is held by the loadout screen (host).
 func is_held(id: int) -> bool:
 	return _held.has(id)
@@ -386,7 +367,8 @@ func _wall_limit(space: PhysicsDirectSpaceState3D, from: Vector3, d: Vector3, ma
 	return from.distance_to(start)
 
 
-## Shots skip the shooter, teammates, and anyone dead, spawn-protected or phasing.
+## Shots skip the shooter, teammates, and anyone dead or spawn-protected. Phantom's phase goes
+## through walls, not bullets: a phasing player is hit like anyone else.
 func _skip_for(shooter: int) -> Callable:
 	var team: int = rules.team_of(shooter)
 	return func(v: Player) -> bool:
@@ -395,7 +377,7 @@ func _skip_for(shooter: int) -> Callable:
 
 
 func _hittable(v: Player) -> bool:
-	return is_alive(v) and not v.life.is_protected() and v.slots.phasing <= 0.0
+	return is_alive(v) and not v.life.is_protected()
 
 
 func is_alive(p: Player) -> bool:
@@ -517,8 +499,7 @@ func _start_bubbles() -> void:
 			_bubble[id] = [_time + b.time + BUBBLE_LATENCY, b.health]
 
 
-## A death. Interlink (TagRush _server_kill): a death within reach takes the partner too, and both
-## wait the Interlink's respawn time (`shared_respawn` is it, for the partner's death).
+## A death. Interlink: it takes a living partner too, however far apart the two are, and both wait the Interlink's respawn time (`shared_respawn` is it, for the partner's death).
 func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn: float = -1.0) -> void:
 	var tick: int = now_tick.call()
 	var mate: int = _team.linked_mate(victim)

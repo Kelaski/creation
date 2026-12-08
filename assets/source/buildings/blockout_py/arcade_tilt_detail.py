@@ -2,7 +2,7 @@
 # forward in yellow and white, slashes of neon down its leaning brow; inside, a dark carpeted hall lit by
 # signs and screens. Shared parts: large_detail.py, modern.py. Furniture: tools/maps/large_furniture.py.
 exec(open(PY + "large_detail.py").read())
-EMIT.update({"neon_purple": (0.72, 0.30, 1.0)})
+EMIT.update(roles({"neon_purple": "glow_violet"}))
 EMIT_STRENGTH.update({"neon_purple": 1.4})
 lv = [0.0]
 IX0, IX1, IZ0, IZ1 = X0 + T, X1 - T, Z0 + T, Z1 - T

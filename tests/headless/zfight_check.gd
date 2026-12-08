@@ -50,7 +50,7 @@ var _c: PackedVector3Array
 var _n: PackedVector3Array
 var _d: PackedFloat32Array
 var _owner: PackedInt32Array
-## Per triangle: its mean vertex color (white without a color array). Two triangles of one surface
+## Per triangle: its mean vertex color (white when its material doesn't draw one). Two triangles of one surface
 ## share its material, so they only show a fight where their colors differ (vcol_flat paint).
 var _col: PackedColorArray
 var _owners: Array[String] = []
@@ -94,7 +94,7 @@ func _check_arena(size_name: String, path: String, gated: bool) -> void:
 		if n is MeshInstance3D:
 			var mi: MeshInstance3D = n as MeshInstance3D
 			if mi.mesh != null and mi.is_visible_in_tree():
-				_add_mesh(mi.mesh, mi.global_transform, String(arena.get_path_to(mi)))
+				_add_mesh(mi.mesh, mi.global_transform, String(arena.get_path_to(mi)), mi)
 		elif n is CSGShape3D:
 			var csg: CSGShape3D = n as CSGShape3D
 			if csg.is_root_shape() and csg.is_visible_in_tree():
@@ -144,7 +144,16 @@ func _reset() -> void:
 	_gid_count = 0
 
 
-func _add_mesh(mesh: Mesh, xf: Transform3D, label: String) -> void:
+## True when the material draws the vertex color. The textured city materials don't, so the shading
+## baked into their surfaces is not visible and cannot fight.
+func _draws_paint(mat: Material) -> bool:
+	if mat is ShaderMaterial:
+		var sh: Shader = (mat as ShaderMaterial).shader
+		return sh != null and sh.code.contains("COLOR")
+	return mat is BaseMaterial3D and (mat as BaseMaterial3D).vertex_color_use_as_albedo
+
+
+func _add_mesh(mesh: Mesh, xf: Transform3D, label: String, mi: MeshInstance3D = null) -> void:
 	for s: int in mesh.get_surface_count():
 		var arrays: Array = mesh.surface_get_arrays(s)
 		if arrays.is_empty():
@@ -154,7 +163,8 @@ func _add_mesh(mesh: Mesh, xf: Transform3D, label: String) -> void:
 		if arrays[Mesh.ARRAY_INDEX] != null:
 			idx = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 		var cols: PackedColorArray = PackedColorArray()
-		if arrays[Mesh.ARRAY_COLOR] != null:
+		var mat: Material = mi.get_active_material(s) if mi != null else mesh.surface_get_material(s)
+		if arrays[Mesh.ARRAY_COLOR] != null and _draws_paint(mat):
 			cols = arrays[Mesh.ARRAY_COLOR] as PackedColorArray
 		var oid: int = _owners.size()
 		_owners.append("%s#%d" % [label, s] if mesh.get_surface_count() > 1 else label)

@@ -10,11 +10,10 @@ CITY.update({
     "plaster_rose": ("plaster", 0.5, (1.0, 0.84, 0.80)),
     "plaster_blue": ("plaster", 0.5, (0.80, 0.88, 1.0)),
 })
-COLORS.update({
-    "trim_white": (0.90, 0.88, 0.80), "tarp": (0.20, 0.38, 0.75), "bed": (0.62, 0.52, 0.72),
-    "sheet": (0.90, 0.88, 0.82), "rug": (0.62, 0.30, 0.22), "tv": (0.18, 0.17, 0.16), "tire": (0.10, 0.10, 0.10),
-    "stud_raw": (0.86, 0.72, 0.50), "plaster_raw": (0.93, 0.90, 0.84),
-})
+COLORS.update(roles({
+    "trim_white": "trim_white", "tarp": "blue", "bed": "wall_mauve", "sheet": "trim_white", "rug": "brick",
+    "tv": "trim_charcoal", "tire": "rubber", "stud_raw": "wood_lt", "plaster_raw": "plaster_white",
+}))
 K = 0.4663  # tan 25 deg
 RIDGE_Y = 9.55
 IX0, IX1, IZ0, IZ1 = T, 8.0 - T, 24.0 + T, 30.0 - T

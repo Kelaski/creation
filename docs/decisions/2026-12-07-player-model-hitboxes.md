@@ -15,10 +15,13 @@ round 2: "go with recommendations").
 | Damage | **Unchanged numbers**: head = head damage, legs = the sniper's `dmg_low` (90), every other weapon treats legs as body. Blasts keep measuring to the movement capsule (no change in blast balance; blast damage has no zones) | keter (round 2 Q3 A) | — |
 | Crouch | **A pose, not a squash**: a squat, knees forward, hips back, chest and head lower; the hitboxes take the crouched pose with the motor's crouch. The body eases between poses on screen; the hitboxes snap with the (rewound) crouch state | Keeps the head and gun their real size | — |
 | Netcode | The host records each player's yaw beside position and crouch. Model, colors and pose are drawn locally; nothing new in rollback | Render-only rule | — |
+| Build (2026-12-08) | **Stockier**: MPFB muscle 0.75 and weight 0.7 (were 0.5), then the torso, arms and legs pushed out 18 mm (`THICKEN`); head, hands and feet unchanged. Hitboxes are measured from it, so they grew too (legs and hips about 12-23%, chest 5%). A shin's capsule stops short of the floor, so the data gives its ankle as `end` | keter: "thicken up the player a little bit as theyre very thin" | playtests; the real character model |
+| Outline and contrast (2026-12-08) | **A thin dark line round other players** (`player/outline.gdshader`, about 1.5 px at any distance, hidden by walls) **and a little self-light in their own color** (`PlayerVisuals.self_light` 0.25). The line is the skin's next pass, so Hider's cloak hides it. **Rejected:** a full-screen edge pass (costs every pixel and needs a player mask) and `material_overlay` (Phantom uses it) | keter: "slight outlines and boost player contrast a little as its hard to see them" | too strong or too weak in playtests |
 
 ## Open / deferred
 - Walk / run animation, per-weapon arm holds, team-mode body tint.
 - Arm hitboxes: arms are not hittable.
 - Per-weapon left-hand placement (the handguard is out of reach with today's gun sizes).
+- Crouched and shot from behind, the hips cover all but the lower shins.
 - Crouched and shot from behind at head height, the leaned back covers the lower half of the head (the hit counts as body).
 - The slim human body lets more shotgun pellets miss than the old capsule did (a 6-degree cone's outer pellets pass beside the body); retune the shotgun only if playtests say so.

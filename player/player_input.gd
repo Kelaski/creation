@@ -20,9 +20,6 @@ const INTERACT_KEY: Key = KEY_F
 ## Opens the loadout screen while dead (Main; docs/decisions/2026-12-03-loadout-screen.md).
 const LOADOUT_ACTION: StringName = &"loadout"
 const LOADOUT_KEY: Key = KEY_B
-## Kills yourself (Main asks the host; Combat.req_self_kill).
-const SELF_KILL_ACTION: StringName = &"self_kill"
-const SELF_KILL_KEY: Key = KEY_K
 ## Held: the scoreboard (PlayerHud).
 const SCOREBOARD_ACTION: StringName = &"scoreboard"
 const SCOREBOARD_KEY: Key = KEY_TAB
@@ -165,10 +162,10 @@ func _count_new_presses() -> void:
 		_interact_now = false
 
 
-## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Self-kill (SELF_KILL_KEY), Scoreboard
+## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Scoreboard
 ## (SCOREBOARD_KEY) and Spray (SPRAY_KEY) actions when the project's input map has none.
 static func ensure_interact_action() -> void:
-	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY]]:
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY]]:
 		if InputMap.has_action(pair[0]):
 			continue
 		InputMap.add_action(pair[0])

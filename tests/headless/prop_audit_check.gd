@@ -1024,13 +1024,13 @@ func _is_panel(i: int) -> bool:
 ## Each scene maps to the pieces ruled walk-through in it, as "mesh node:material": any other
 ## unbacked panel in those scenes fails like one anywhere else (Q1 review I3).
 const WALK_THROUGH: Dictionary = {
-	"res://props/interior/school_desk.tscn": ["SM_school_desk:school_desk.glb::StandardMaterial3D_d0jrr", "SM_school_desk:school_desk.glb::StandardMaterial3D_r42nv", "SM_school_desk:oak.tres"],
-	"res://props/street/trash_can.tscn": ["Band:trash_can.glb::StandardMaterial3D_knpwq", "Lid:trash_can.glb::StandardMaterial3D_knpwq"],
-	"res://props/street/street_sign.tscn": ["Plate:street_sign.glb::StandardMaterial3D_qlomv"],
+	"res://props/interior/school_desk.tscn": ["SM_school_desk:vcol_flat.tres", "SM_school_desk:oak.tres"],
+	"res://props/street/trash_can.tscn": ["Band:vcol_flat.tres", "Lid:vcol_flat.tres"],
+	"res://props/street/street_sign.tscn": ["Plate:vcol_flat.tres"],
 	"res://props/buildings/signs/mailbox.tscn": ["PaintBody:", "Plank:oak.tres"],
-	"res://props/buildings/signs/yard.tscn": ["BoardTrim:yard.glb::StandardMaterial3D_fhtyx", "PaintBoard:"],
-	"res://props/buildings/signs/wall.tscn": ["Cornice:wall.glb::StandardMaterial3D_gn753", "Cornice_1:wall.glb::StandardMaterial3D_gn753"],
-	"res://props/buildings/signs/blade.tscn": ["PaintBlade:", "PaintChevron:", "Trim:blade.glb::StandardMaterial3D_22ly4", "Trim_1:blade.glb::StandardMaterial3D_22ly4", "Trim_2:blade.glb::StandardMaterial3D_22ly4"],
+	"res://props/buildings/signs/yard.tscn": ["BoardTrim:vcol_flat.tres", "PaintBoard:"],
+	"res://props/buildings/signs/wall.tscn": ["Cornice:vcol_flat.tres", "Cornice_1:vcol_flat.tres"],
+	"res://props/buildings/signs/blade.tscn": ["PaintBlade:", "PaintChevron:", "Trim:vcol_flat.tres", "Trim_1:vcol_flat.tres", "Trim_2:vcol_flat.tres"],
 	"res://props/buildings/signs/awning.tscn": ["PaintBoard:"],
 	"res://props/buildings/signs/roof_letters.tscn": ["PaintBeam:", "Tile:"],
 }

@@ -22,21 +22,17 @@ CITY.update({
     "grime": ("grime", 0.5, (1, 1, 1)),
     "cracks": ("cracks", 0.5, (1, 1, 1)),
 })
-COLORS.update({
-    "frame": (0.86, 0.83, 0.72), "frame_green": (0.24, 0.40, 0.31), "glass_dirty": (0.30, 0.36, 0.35),
-    "pipe": (0.34, 0.40, 0.38), "pipe_dk": (0.22, 0.25, 0.25), "chalk": (0.15, 0.25, 0.20),
-    "leaf": (0.28, 0.46, 0.17), "leaf2": (0.40, 0.55, 0.20), "stem": (0.34, 0.25, 0.15),
-    "court": (0.95, 0.85, 0.30), "court_w": (0.92, 0.92, 0.88), "pad_blue": (0.20, 0.34, 0.68),
-    "ac": (0.78, 0.78, 0.73), "door_red": (0.58, 0.17, 0.13), "door_blue": (0.21, 0.35, 0.52),
-    "tank": (0.52, 0.50, 0.46), "cork": (0.62, 0.46, 0.28), "poster1": (0.95, 0.70, 0.25),
-    "poster2": (0.40, 0.70, 0.85), "poster3": (0.90, 0.45, 0.55), "bulb_dead": (0.62, 0.60, 0.52),
-    "fixture": (0.85, 0.85, 0.82), "hoop": (0.90, 0.38, 0.12), "net": (0.88, 0.88, 0.84),
-    "gold": (0.85, 0.66, 0.22), "green_paint": (0.30, 0.50, 0.36), "sign_red": (0.75, 0.12, 0.10),
-})
-EMIT.update({
-    "lit": (1.0, 0.72, 0.38), "exit": (0.25, 1.0, 0.45), "tube": (0.88, 0.95, 1.0),
-    "sec_light": (1.0, 0.86, 0.60), "score": (1.0, 0.30, 0.15),
-})
+COLORS.update(roles({
+    "frame": "white", "frame_green": "trim_green", "glass_dirty": "glass_paint", "pipe": "steel",
+    "pipe_dk": "steel_dk", "chalk": "green_deep", "leaf": "leaf", "leaf2": "leaf_lt", "stem": "wood_dk",
+    "court": "yellow", "court_w": "trim_white", "pad_blue": "blue", "ac": "chrome", "door_red": "red_dk",
+    "door_blue": "denim", "tank": "stone_dk", "cork": "cardboard", "poster1": "amber", "poster2": "sky",
+    "poster3": "pink", "bulb_dead": "stone_dk", "fixture": "plaster_white", "hoop": "orange",
+    "net": "trim_white", "gold": "brass", "green_paint": "trim_green", "sign_red": "red",
+}))
+EMIT.update(roles({
+    "lit": "lamp_warm", "exit": "exit_green", "tube": "tube_cool", "sec_light": "bulb", "score": "neon_red",
+}))
 # Q3 (ruling R33): the building glow keys tuned one by one, like the kit's (0.9-1.4), so no fixture
 # burns out to pure white (they all glowed at 3).
 EMIT_STRENGTH.update({"lit": 1.2, "exit": 1.3, "tube": 1.1, "sec_light": 1.4, "score": 1.2,
@@ -1019,50 +1015,6 @@ def _clutter_groups():
 
 
 # ---------------------------------------------------------------------------- finish
-def flatten_colors(o):
-    """The flat painted colours (bk_* materials, emissives aside) become vertex colours on one
-    material, vcol_flat (swapped at import for res://assets/materials/buildings/vcol_flat.tres):
-    one draw call for all of them instead of one each. Returns how many materials it merged."""
-    me = o.data
-    flat = {}
-    for i, m in enumerate(me.materials):
-        if m is not None and m.name.startswith("bk_") and m.name[3:] not in EMIT:
-            bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            flat[i] = tuple(bsdf.inputs["Base Color"].default_value)
-    if not flat:
-        return 0
-    vm = bpy.data.materials.get("vcol_flat") or bpy.data.materials.new("vcol_flat")
-    vm.use_nodes = True
-    nt = vm.node_tree
-    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    vc = next((n for n in nt.nodes if n.type == "VERTEX_COLOR"), None) or nt.nodes.new("ShaderNodeVertexColor")
-    vc.layer_name = "Col"
-    nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.9
-    col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
-    me.color_attributes.active_color = col
-    me.materials.append(vm)
-    vi = len(me.materials) - 1
-    white = (1.0, 1.0, 1.0, 1.0)
-    for p in me.polygons:
-        c = flat.get(p.material_index, white)
-        for li in p.loop_indices:
-            col.data[li].color = c
-        if p.material_index in flat:
-            p.material_index = vi
-    # Drop the emptied slots (remap the faces onto the kept ones).
-    used = sorted(set(p.material_index for p in me.polygons))
-    keep = [me.materials[i] for i in used]
-    remap = {old: new for new, old in enumerate(used)}
-    idx = [remap[p.material_index] for p in me.polygons]
-    me.materials.clear()
-    for m in keep:
-        me.materials.append(m)
-    for p, i in zip(me.polygons, idx):
-        p.material_index = i
-    return len(flat)
-
-
 def finish_detail(name):
     """zf cleanup over the visible pieces, join them into SM_<name>, box UVs, save the .blend and
     export the .glb (no images). Returns the triangle count."""
@@ -1114,8 +1066,6 @@ def finish_detail(name):
     for (cn, objs) in groups:
         c = _join(objs, cn)
         flatten_colors(c)
-        if "style_shade" in globals():  # style kit buildings (large_detail.py): the painted light
-            style_shade(c)
         _box_uvs(c)
         clutter_objs.append(c)
     # V2: the glass (panes, shards) is its own mesh, Glass_<name>: building_post_import turns its
@@ -1129,8 +1079,6 @@ def finish_detail(name):
         glass_tris = sum(len(p.vertices) - 2 for p in go.data.polygons)
     o = _join(vis, "SM_" + name)
     flatten_colors(o)
-    if "style_shade" in globals():
-        style_shade(o)
     _box_uvs(o)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons) + glass_tris
     win = bpy.context.window_manager.windows[0]

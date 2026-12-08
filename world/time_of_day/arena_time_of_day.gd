@@ -112,6 +112,9 @@ func _build_environment() -> void:
 	env.glow_hdr_threshold = 1.0
 	env.glow_bloom = 0.0
 	_world_env.environment = env
+	# The player's brightness, glow and ambient occlusion (Video settings), now and on every change.
+	_world_env.add_to_group(VideoQuality.GROUP)
+	VideoQuality.apply_environment(env)
 	_sun.shadow_enabled = true
 	# Two cascades, not four: a low (dusk) sun's four splits tripled the street view's draw calls.
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

@@ -58,7 +58,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.toggle_crouch = true
 	GameSettings.mouse_strafe = true
 	GameSettings.fov = 110.0
-	GameSettings.fullscreen = true
+	GameSettings.window_mode = 2
 	GameSettings.vsync = false
 	GameSettings.max_fps = 144
 	GameSettings.render_scale = 0.75
@@ -90,7 +90,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10), "reset puts the defaults back")
 	GameSettings.load_file()
 	var ok: bool = is_equal_approx(GameSettings.sensitivity, 0.25) and is_equal_approx(GameSettings.ads_sensitivity, 0.6) and GameSettings.invert_y \
-			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.fullscreen \
+			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.window_mode == 2 \
 			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
@@ -180,7 +180,7 @@ func test_rebind_and_reset() -> void:
 	_check(r[1] is InputEventMouseButton and (r[1] as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP and GameSettings.event_text(r[1] as InputEvent) == "Wheel up",
 			"a Wheel up binding survives a save and a load")
 	_check((a[0] == null) == (ability_first == null) and (a[0] == null or GameSettings.event_text(a[0] as InputEvent) == GameSettings.event_text(ability_first)), "the untouched primary slot survives too")
-	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and GameSettings.ACTIONS.has(&"self_kill") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.has(&"spray") and GameSettings.ACTIONS.size() == 15, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
+	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and not GameSettings.ACTIONS.has(&"self_kill") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.has(&"spray") and GameSettings.ACTIONS.size() == 14, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
 	var cfg := ConfigFile.new()
 	cfg.set_value("bindings", "reload", "key:%d" % KEY_P)
 	cfg.save(PATH)
