@@ -9,18 +9,17 @@
 # and exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../cars.py").read()); build_all()   (or build("car_wreck"))
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
+exec(open(ROOT + "assets/source/style/use_kit.py").read())  # palette names and painted shading
 import os
 
-COLORS.update({
-    "car_red": (0.80, 0.14, 0.10), "car_blue": (0.17, 0.42, 0.76), "car_yellow": (0.95, 0.74, 0.14),
-    "wreck_paint": (0.36, 0.58, 0.52), "glass": (0.30, 0.42, 0.48), "chrome": (0.78, 0.79, 0.80),
-    "rubber": (0.10, 0.10, 0.11), "trim": (0.15, 0.16, 0.18), "seat": (0.36, 0.20, 0.14),
-    "plate": (0.92, 0.90, 0.80), "dirt": (0.36, 0.29, 0.21), "tail": (0.75, 0.08, 0.08),
-    "head": (0.92, 0.90, 0.78), "rust_dk": (0.40, 0.20, 0.10), "cinder": (0.58, 0.58, 0.56),
-    "tag_pink": (0.95, 0.30, 0.65), "orange": (0.95, 0.50, 0.12), "blue": (0.20, 0.40, 0.78),
-    "tarp_blue": (0.18, 0.36, 0.70),
-})
-EMIT.update({"hazard": (1.0, 0.55, 0.10)})
+COLORS.update(roles({
+    "car_red": "red", "car_blue": "blue", "car_yellow": "yellow", "wreck_paint": "patina",
+    "glass": "glass_paint", "chrome": "chrome", "rubber": "rubber", "trim": "trim_charcoal",
+    "seat": "wood_dk", "plate": "trim_white", "dirt": "dirt", "tail": "red_dk", "head": "white",
+    "rust_dk": "soil", "cinder": "concrete", "tag_pink": "pink", "orange": "orange", "blue": "blue",
+    "tarp_blue": "denim",
+}))
+EMIT.update(roles({"hazard": "glow_amber"}))
 
 WX, WY, WZ, WR = 0.8, 0.34, 1.4, 0.34  # wheel center x, y, z and radius
 
@@ -306,53 +305,8 @@ def build(name):
     return finish_car(name)
 
 
-# The buildings' flat-color merge (detail.py, copied: cars.py runs on lib.py alone). Fix round 1:
-# a car drew 12 to 19 materials; now vcol_flat (swapped at import by street_post_import.gd for
-# res://assets/materials/buildings/vcol_flat.tres) plus its emissives.
-def flatten_colors(o):
-    """The flat painted colours (bk_* materials, emissives aside) become vertex colours on one
-    material, vcol_flat (swapped at import for res://assets/materials/buildings/vcol_flat.tres):
-    one draw call for all of them instead of one each. Returns how many materials it merged."""
-    me = o.data
-    flat = {}
-    for i, m in enumerate(me.materials):
-        if m is not None and m.name.startswith("bk_") and m.name[3:] not in EMIT:
-            bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            flat[i] = tuple(bsdf.inputs["Base Color"].default_value)
-    if not flat:
-        return 0
-    vm = bpy.data.materials.get("vcol_flat") or bpy.data.materials.new("vcol_flat")
-    vm.use_nodes = True
-    nt = vm.node_tree
-    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    vc = next((n for n in nt.nodes if n.type == "VERTEX_COLOR"), None) or nt.nodes.new("ShaderNodeVertexColor")
-    vc.layer_name = "Col"
-    nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.9
-    col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
-    me.color_attributes.active_color = col
-    me.materials.append(vm)
-    vi = len(me.materials) - 1
-    white = (1.0, 1.0, 1.0, 1.0)
-    for p in me.polygons:
-        c = flat.get(p.material_index, white)
-        for li in p.loop_indices:
-            col.data[li].color = c
-        if p.material_index in flat:
-            p.material_index = vi
-    # Drop the emptied slots (remap the faces onto the kept ones).
-    used = sorted(set(p.material_index for p in me.polygons))
-    keep = [me.materials[i] for i in used]
-    remap = {old: new for new, old in enumerate(used)}
-    idx = [remap[p.material_index] for p in me.polygons]
-    me.materials.clear()
-    for m in keep:
-        me.materials.append(m)
-    for p, i in zip(me.polygons, idx):
-        p.material_index = i
-    return len(flat)
-
-
+# flatten_colors (use_kit.py): a car drew 12 to 19 materials; now vcol_flat (swapped at import by
+# street_post_import.gd for res://assets/materials/buildings/vcol_flat.tres) plus its emissives.
 def finish_car(name):
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
     for o in vis:

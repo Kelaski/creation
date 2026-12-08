@@ -8,12 +8,12 @@ CITY.update({
     "plaster_yellow": ("plaster", 0.5, (1.0, 0.90, 0.58)),
     "tile_cream": ("plaster", 1.0, (1.0, 0.96, 0.86)),
 })
-COLORS.update({
-    "store_ceiling": (0.84, 0.83, 0.77), "tbar": (0.70, 0.70, 0.68), "awning_green": (0.16, 0.45, 0.22),
-    "awning_under": (0.10, 0.28, 0.14), "tile_green": (0.22, 0.45, 0.33), "tile_white": (0.92, 0.92, 0.88),
-    "tag_pink": (0.95, 0.30, 0.65), "tag_blue": (0.20, 0.50, 0.95), "tag_black": (0.08, 0.08, 0.09),
-    "ghost": (0.82, 0.30, 0.22), "basket": (0.85, 0.15, 0.12), "cereal": (0.92, 0.70, 0.25),
-})
+COLORS.update(roles({
+    "store_ceiling": "plaster_white", "tbar": "steel_lt", "awning_green": "green_dk",
+    "awning_under": "green_deep", "tile_green": "trim_green", "tile_white": "trim_white",
+    "tag_pink": "pink", "tag_blue": "blue", "tag_black": "black", "ghost": "brick", "basket": "red",
+    "cereal": "amber",
+}))
 
 IX0, IX1, IZ0, IZ1 = -26.5 + T, -17.0 - T, -26.5 + T, -17.0 - T
 CEIL = 3.7

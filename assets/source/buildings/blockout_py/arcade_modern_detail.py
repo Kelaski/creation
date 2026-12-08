@@ -7,7 +7,7 @@
 # Names from arcade_modern.py: T, X0, X1, Z0, Z1, FZ, H, DOOR, SHOW_W, SHOW_E, BIG, W_OPEN, E_OPEN, BACK,
 # LANE, MZ, HOLE.
 exec(open(PY + "modern.py").read())
-EMIT.update({"lit_blue": (0.10, 0.35, 1.0), "lit_pink": (1.0, 0.16, 0.48), "lit_yellow": (1.0, 0.72, 0.12)})
+EMIT.update(roles({"lit_blue": "glow_blue", "lit_pink": "glow_magenta", "lit_yellow": "glow_amber"}))
 EMIT_STRENGTH.update({"lit_blue": 0.8, "lit_pink": 0.8, "lit_yellow": 0.7})
 
 IX0, IX1, IZ0, IZ1 = X0 + T, X1 - T, FZ + T, Z1 - T  # the rooms' inner faces

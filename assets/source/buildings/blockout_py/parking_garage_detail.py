@@ -8,7 +8,7 @@
 exec(open(PY + "modern.py").read())
 CITY.update({"asphalt": ("asphalt", 0.25, (1, 1, 1))})
 FONT35.update({"1": "010 110 010 010 111", "2": "111 001 111 100 111", "3": "111 001 111 001 111"})
-EMIT.update({"lit_blue": (0.08, 0.28, 0.95)})
+EMIT.update(roles({"lit_blue": "glow_blue"}))
 EMIT_STRENGTH.update({"lit_blue": 0.9})
 
 IX0, IX1, IZ0, IZ1 = X0 + T, X1 - T, Z0 + T, Z1 - T  # the decks' inner faces

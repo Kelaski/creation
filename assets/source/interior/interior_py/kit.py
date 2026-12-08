@@ -4,11 +4,13 @@
 # Frame: Godot coordinates (x right, y up), origin at the base center, front towards -Z.
 # Materials named city_<name> are the shared res://assets/materials/city/<name>.tres (swapped in at
 # import; here they get the same texture box-projected so the Blender render matches); the .glb
-# carries no images. Everything else is a flat painted color (lib.py COLORS) or an emissive.
+# carries no images. Everything else is a flat painted color (a style kit swatch, baked with its
+# painted shading into vertex colors on vcol_flat: use_kit.py) or an emissive.
 # Collision: invisible <Name>-convcolonly boxes (Godot drops the mesh, keeps the StaticBody3D).
 # The visible pieces are joined into one mesh per piece (one draw call per material).
 # Run: exec(open(".../kit.py").read()); build_all()   (or build("sofa"))
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
+exec(open(ROOT + "assets/source/style/use_kit.py").read())  # palette names and painted shading
 import os
 
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
@@ -44,25 +46,22 @@ CITY = {
     "doorpaint": ("doorpaint", 1.0, (1.0, 0.97, 0.9)),  # a working door's leaf: smooth paint, no plank seams
     "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }
-COLORS.update({
-    "chrome": (0.78, 0.79, 0.80), "rubber": (0.12, 0.12, 0.12), "formica": (0.86, 0.80, 0.55),
-    "red": (0.80, 0.16, 0.12), "orange": (0.92, 0.46, 0.12), "purple": (0.40, 0.20, 0.55),
-    "pink": (0.95, 0.40, 0.65), "yellow": (0.95, 0.80, 0.20), "blue": (0.20, 0.40, 0.78),
-    "green": (0.25, 0.60, 0.30), "beige": (0.80, 0.74, 0.60), "cream": (0.93, 0.89, 0.77),
-    "tile": (0.80, 0.88, 0.85), "paper": (0.95, 0.94, 0.88), "brass": (0.78, 0.62, 0.26),
-    "book_r": (0.62, 0.14, 0.12), "book_b": (0.16, 0.26, 0.52), "book_g": (0.20, 0.42, 0.24),
-    "book_y": (0.85, 0.66, 0.22), "book_br": (0.45, 0.28, 0.16), "cardboard": (0.66, 0.50, 0.30),
-    "gold_bar": (0.95, 0.72, 0.18), "gold": (0.85, 0.66, 0.22), "green_tin": (0.22, 0.36, 0.27),
-    "mould": (0.40, 0.48, 0.20), "glass": (0.55, 0.70, 0.68), "denim": (0.25, 0.33, 0.50),
-})
-EMIT.update({
-    "screen": (0.35, 0.95, 0.65), "marquee": (1.0, 0.72, 0.30), "coin": (1.0, 0.22, 0.15),
-    "fridge_light": (0.85, 0.95, 1.0), "register": (0.40, 1.0, 0.40),
-})
+COLORS.update(roles({
+    "chrome": "chrome", "rubber": "rubber", "formica": "wall_mustard", "red": "red", "orange": "orange",
+    "purple": "purple", "pink": "pink", "yellow": "yellow", "blue": "blue", "green": "green",
+    "beige": "wall_cream", "cream": "trim_white", "tile": "chrome", "paper": "paper", "brass": "brass",
+    "book_r": "red_dk", "book_b": "denim", "book_g": "green_dk", "book_y": "brass", "book_br": "wood_dk",
+    "cardboard": "cardboard", "gold_bar": "amber", "gold": "brass", "green_tin": "trim_green",
+    "mould": "moss", "glass": "sky", "denim": "denim",
+}))
+EMIT.update(roles({
+    "screen": "exit_green", "marquee": "lamp_warm", "coin": "neon_red", "fridge_light": "tube_cool",
+    "register": "exit_green",
+}))
 # Per fixture (Q1 fix round, I5): at 3 the screen and marquee burnt out to white and hid their art.
 EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.0, "fridge_light": 1.2, "register": 1.4})
 EMIT_STRENGTH.update({"neon_pink": 1.4, "neon_cyan": 1.3})
-EMIT.update({"screen_dark": (0.05, 0.07, 0.22)})  # a lit screen's empty part
+EMIT.update(roles({"screen_dark": "navy"}))  # a lit screen's empty part
 EMIT_STRENGTH.update({"screen_dark": 0.6})
 
 
@@ -1122,8 +1121,8 @@ def block_text(put, text, a, y, u, right=1):
         x += 4 * u
 
 
-COLORS.update({"leaf": (0.28, 0.46, 0.17), "leaf2": (0.40, 0.55, 0.20), "stem": (0.34, 0.25, 0.15)})
-COLORS.update({"velvet": (0.56, 0.08, 0.10), "velvet_dk": (0.36, 0.05, 0.08), "popcorn": (0.97, 0.88, 0.56)})
+COLORS.update(roles({"leaf": "leaf", "leaf2": "leaf_lt", "stem": "wood_dk"}))
+COLORS.update(roles({"velvet": "red_dk", "velvet_dk": "maroon", "popcorn": "bulb"}))
 
 
 def theater_seats():
@@ -2143,6 +2142,7 @@ def door_set():
         o.location = (xo, 0.0, 0.0)
         o.name = name
         o.data.name = name
+        flatten_colors(o)
         _box_uvs(o)
     blend = ROOT + "assets/source/interior/door.blend"
     bpy.ops.wm.save_as_mainfile(filepath=blend)
@@ -2153,7 +2153,7 @@ def door_set():
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/interior/door.glb", export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
-                                  export_image_format="NONE")
+                                  export_image_format="NONE", export_vertex_color="ACTIVE")
     print("door: %d leaves %s, %d z-fight pushes" % (len(groups), [g[0] for g in groups], pushed))
 
 
@@ -2293,6 +2293,7 @@ def finish_interior(name):
     pushed += zf_resolve([o], passes=20, split_materials=True)
     o.name = "SM_" + name
     o.data.name = "SM_" + name
+    flatten_colors(o)
     _box_uvs(o)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     os.makedirs(ROOT + "assets/source/interior", exist_ok=True)
@@ -2305,7 +2306,7 @@ def finish_interior(name):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/interior/%s.glb" % name, export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
-                                  export_image_format="NONE")
+                                  export_image_format="NONE", export_vertex_color="ACTIVE")
     cols = [x for x in bpy.data.objects if x.name.endswith("colonly")]
     mats = len(o.data.materials)
     print("%s: %d tris, %d materials, %d collision boxes, %d z-fight pushes" % (name, tris, mats, len(cols), pushed))

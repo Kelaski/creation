@@ -67,6 +67,11 @@ func link_of(id: int) -> int:
 	return _links.get(id, 0)
 
 
+## Everyone who used Interlink and is linked now.
+func link_owners() -> Array[int]:
+	return _link_owner.keys()
+
+
 func _request_link(p: Player, id: int, target: Player, tick: int) -> void:
 	var il: InterlinkAbility = p.slots.active as InterlinkAbility
 	var mid: int = _c.id_of(target) if target != null else 0

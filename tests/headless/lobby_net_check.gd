@@ -570,6 +570,8 @@ func _run_b() -> void:
 			others.append(id)
 	ok = await _until(func() -> bool: return others.size() == 1 and Lobby.sprays.texture_of(others[0]) != null, 15.0)
 	_check(ok, "6. b: joining late, the host relayed joiner A's spray picture to us")
+	ok = ok and await _until(func() -> bool: return _sprays() != null and _sprays().decal_of(others[0]) != null, 10.0)
+	_check(ok, "6. b: joining late, joiner A's spray, placed before we came, shows here")
 	_check(_arena_ok(), "6. b: the running match plays the %s arena (%s)" % [_map, _arena_name()])
 	_check(_marker_tod() == TAG_TOD and _arena_tod() == TAG_TOD, "6. b: joining late, the match is lit as the host's, %s (marker %s, arena %s)" % [TAG_TOD, _marker_tod(), _arena_tod()])
 	var teams: Array[int] = []

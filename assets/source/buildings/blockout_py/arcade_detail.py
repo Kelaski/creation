@@ -7,13 +7,12 @@ CITY.update({
     "plaster_purple": ("plaster", 0.5, (0.84, 0.66, 0.88)),
     "carpet_purple": ("plaster", 2.0, (0.42, 0.24, 0.58)),
 })
-COLORS.update({
-    "arc_wall": (0.33, 0.20, 0.45), "arc_dado": (0.14, 0.10, 0.20), "arc_ceiling": (0.13, 0.12, 0.17),
-    "arc_trim": (0.22, 0.22, 0.28), "confetti_p": (0.95, 0.35, 0.70), "confetti_c": (0.30, 0.85, 0.95),
-    "confetti_y": (0.98, 0.85, 0.25), "ticket": (0.90, 0.22, 0.20), "plush_g": (0.40, 0.80, 0.35),
-    "cup": (0.92, 0.90, 0.85),
-})
-EMIT.update({"neon_yellow": (1.0, 0.85, 0.25)})
+COLORS.update(roles({
+    "arc_wall": "purple", "arc_dado": "navy", "arc_ceiling": "trim_charcoal", "arc_trim": "steel_dk",
+    "confetti_p": "pink", "confetti_c": "neon_cyan", "confetti_y": "yellow", "ticket": "red",
+    "plush_g": "leaf_lt", "cup": "trim_white",
+}))
+EMIT.update(roles({"neon_yellow": "neon_yellow"}))
 
 IX0, IX1, IZ0, IZ1 = 22.0 + T, 34.0 - T, -1.0 + T, 13.0 - T
 ROOF_Y = 8.0

@@ -19,9 +19,13 @@ CITY.update({
     "plaster_rose": ("plaster", 0.5, (0.92, 0.68, 0.66)),
     "carpet_purple": ("plaster", 2.0, (0.42, 0.24, 0.58)),
 })
-COLORS.update({"set_sky": (0.42, 0.66, 0.82), "set_hill": (0.36, 0.56, 0.30), "set_hill2": (0.26, 0.44, 0.26), "set_cloud": (0.94, 0.93, 0.88)})
-EMIT.update({"neon_red": (1.0, 0.20, 0.16), "neon_yellow": (1.0, 0.85, 0.25), "gel_red": (1.0, 0.30, 0.24),
-             "gel_amber": (1.0, 0.78, 0.40), "gel_blue": (0.35, 0.50, 1.0)})
+COLORS.update(roles({
+    "set_sky": "sky", "set_hill": "green", "set_hill2": "leaf", "set_cloud": "trim_white",
+}))
+EMIT.update(roles({
+    "neon_red": "neon_red", "neon_yellow": "neon_yellow", "gel_red": "neon_red", "gel_amber": "lamp_warm",
+    "gel_blue": "glow_blue",
+}))
 EMIT_STRENGTH.update({"gel_red": 1.4, "gel_amber": 1.4, "gel_blue": 1.4})
 exec(open(PY + "roman.py").read())
 

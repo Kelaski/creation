@@ -7,7 +7,9 @@ CITY.update({
     "plaster_yellow": ("plaster", 0.5, (0.96, 0.84, 0.50)), "plaster_blue": ("plaster", 0.5, (0.62, 0.76, 0.86)),
     "plaster_rose": ("plaster", 0.5, (0.92, 0.68, 0.66)),
 })
-EMIT.update({"neon_red": (1.0, 0.20, 0.16), "neon_yellow": (1.0, 0.85, 0.25), "neon_green": (0.35, 1.0, 0.45), "poster_lit": (0.95, 0.93, 0.84)})
+EMIT.update(roles({
+    "neon_red": "neon_red", "neon_yellow": "neon_yellow", "neon_green": "exit_green", "poster_lit": "paper",
+}))
 EMIT_STRENGTH.update({"neon_green": 1.3, "poster_lit": 0.7})
 
 

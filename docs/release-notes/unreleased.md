@@ -1,10 +1,13 @@
 **New**
 - Invite friends from inside the game: the lobby has its own friends list, and invites pop up in your friend's game.
+- The invite list shows your friends' Steam profile pictures.
 - More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
 - Other players are animated: they run, crouch, slide, jump, wall run and climb, look where they aim, and you can see them fire, reload and use their abilities.
+- Tag: in the last 15 seconds of a held tag, the runner glows through walls in their team's color for everyone.
 
 **Changed**
+- Buildings, cars, street props, signs and furniture on the small and medium maps share one color palette, with soft painted shading.
 - Player bodies are a little thicker, and their hitboxes match.
 - Your own grenade blasts push you half as hard.
 - Damage numbers are 75% smaller.
@@ -16,4 +19,5 @@
 - Friends-only lobbies now show up for your Steam friends in the lobby browser.
 - The host can now see the Invite friends button.
 - Interlink's gold cord no longer stutters while linked players move.
+- Players who join mid-match now see sprays and Interlink cords that were placed before they joined.
 - Phantom no longer makes you immune to damage: you can be shot, hit and blasted while phasing.

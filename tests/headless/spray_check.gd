@@ -114,9 +114,27 @@ func _layer_checks() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(_layer.decal_of(2).visible, "showing them again")
+	# A late joiner: the host sends it every spray already on the map (catch_up, on peer_connected).
+	var where: Vector3 = d.global_position
+	for id: int in _layer._decals.keys():
+		_layer._decals[id].free()
+	_layer._decals.clear()
+	_layer.catch_up(1)
+	_check(_layer.decal_of(1) != null and _layer.decal_of(1).global_position.distance_to(where) < 0.01,
+		"a late joiner gets the sprays placed before they joined")
+	d = _layer.decal_of(1)
+	# A placement whose picture hasn't arrived yet waits for it.
+	_layer.place(3, Vector3(2, 1.6, face), Vector3(0, 0, 1), 0.0, true)
+	_check(_layer.decal_of(3) == null, "a spray whose picture hasn't arrived waits")
+	Lobby.sprays._ev_image(3, SprayImage.load_saved())
+	_check(_layer.decal_of(3) != null and _layer.decal_of(3).global_position.x > 1.9, "and shows once the picture comes")
+	Lobby.sprays._ev_drop(3)
+	_layer.place(2, Vector3(-1, 1.6, face), Vector3(0, 0, 1), 0.0)
+	_layer._placed[2] = [Vector3(-1, 1.6, face), Vector3(0, 0, 1), 0.0]
 	Lobby.sprays._ev_drop(2)
 	await get_tree().process_frame
 	_check(_layer.decal_of(2) == null, "a player who leaves takes their spray along")
+	_check(not _layer._placed.has(2), "and the host forgets where it was")
 	_layer._host_last.clear()
 	_layer._my_last = -1000000
 	await _place(Vector3(0, 0.05, 60))

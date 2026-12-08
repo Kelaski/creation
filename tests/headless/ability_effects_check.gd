@@ -252,6 +252,19 @@ func _link_tether() -> void:
 	beams.set_process(false)
 	mover.queue_free()
 	_check(worst < 0.01, "the tether ends where the partner is drawn this frame (off by %.2f m)" % worst)
+	# A late joiner: the host sends it the links already made (catch_up, on peer_connected), quietly.
+	combat._team._links[1] = 2
+	combat._team._links[2] = 1
+	combat._team._link_owner[1] = 2
+	combat.link_view.clear()
+	var rings: int = get_tree().get_nodes_in_group(LinkBeams.G_RING).size()
+	combat.catch_up(1)
+	_check(combat.link_view.get(1, 0) == 2, "a late joiner gets the links made before they joined")
+	_check(get_tree().get_nodes_in_group(LinkBeams.G_RING).size() == rings, "with no ring or chime (the link wasn't just made)")
+	for i: int in 3:
+		beams.update(DT)
+	_check(beams.beam_of(1) != null and beams.beam_of(1).visible, "and its tether shows")
+	b = beams.beam_of(1)
 	s.link_on = false
 	for i: int in 20:
 		beams.update(DT)

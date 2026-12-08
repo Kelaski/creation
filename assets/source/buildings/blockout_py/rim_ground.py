@@ -11,11 +11,11 @@ ONLY = globals().get("ONLY", None)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + "detail.py").read())
 exec(open(PY + "rim_lib.py").read())
-COLORS.update({
-    "asphalt_patch": (0.20, 0.20, 0.22), "bay_paint": (0.86, 0.84, 0.70), "crack_dk": (0.07, 0.07, 0.08),
-    "oil": (0.09, 0.09, 0.10), "curb": (0.66, 0.66, 0.63), "clover": (0.30, 0.52, 0.20), "flower_y": (0.98, 0.84, 0.20),
-    "flower_w": (0.96, 0.95, 0.90), "flower_p": (0.80, 0.45, 0.85), "mushroom": (0.88, 0.80, 0.66), "leaf_dry": (0.62, 0.46, 0.22),
-})
+COLORS.update(roles({
+    "asphalt_patch": "asphalt", "bay_paint": "white", "crack_dk": "black", "oil": "gunmetal",
+    "curb": "concrete", "clover": "leaf", "flower_y": "yellow", "flower_w": "trim_white",
+    "flower_p": "lilac", "mushroom": "wall_cream", "leaf_dry": "copper",
+}))
 G = 0.011  # the CSG ground tops
 
 
