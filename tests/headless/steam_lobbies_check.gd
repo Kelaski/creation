@@ -45,6 +45,32 @@ func _run() -> void:
 		_check((b["name"] as String).length() == 24 and (b["version"] as String).length() <= 16 and (b["mode"] as String).length() <= 16 and (b["status"] as String).length() <= 24, "parse_lobbies caps every text field (%s)" % [b])
 		_check(not a.has("game"), "parse_lobbies leaves the game tag out")
 
+	# Friends' lobbies: Steam's lobby list never holds friends-only lobbies, so the browser also
+	# asks which lobbies our friends are in.
+	var playing: Array[Dictionary] = [
+		{"id": 480, "lobby": 21},
+		{"id": 480, "lobby": 0},  # in the game, no lobby
+		{"id": 730, "lobby": 22},  # another game
+		{"id": 480, "lobby": 21},  # two friends in one lobby
+		{},  # not playing
+		{"id": 480, "lobby": 23},
+	]
+	var ids: PackedInt64Array = SteamLobbies.friend_lobby_ids(playing)
+	_check(ids == PackedInt64Array([21, 23]), "friend_lobby_ids: this app's lobbies, once each (%s)" % [ids])
+	var from_list: Array[Dictionary] = [
+		{"id": 11, "name": "Public", "version": "0.1", "mode": "ffa", "status": "", "players": 1, "max": 10},
+		{"id": 21, "name": "Both", "version": "0.1", "mode": "ffa", "status": "", "players": 1, "max": 10},
+	]
+	var from_friends: Array[Dictionary] = [
+		{"id": 21, "name": "Both", "version": "0.1", "mode": "ffa", "status": "", "players": 2, "max": 10},
+		{"id": 23, "name": "FriendsOnly", "version": "0.1", "mode": "tag", "status": "", "players": 1, "max": 10},
+	]
+	var merged: Array[Dictionary] = SteamLobbies.merge_lobbies(from_list, from_friends)
+	_check(merged.size() == 3, "merge_lobbies: a lobby in both lists shows once (%d)" % merged.size())
+	if merged.size() == 3:
+		_check(merged[0]["id"] == 21 and merged[1]["id"] == 23 and merged[2]["id"] == 11, "merge_lobbies: friends' lobbies first")
+		_check(merged[0]["friend"] == true and merged[1]["friend"] == true and merged[2]["friend"] == false, "merge_lobbies marks friends' lobbies")
+
 	# Privacy (Lobby: 0 invite only, 1 friends only, 2 public)
 	_check(SteamLobbies.lobby_type(0) == Steam.LOBBY_TYPE_PRIVATE, "privacy 0 (invite only) is LOBBY_TYPE_PRIVATE")
 	_check(SteamLobbies.lobby_type(1) == Steam.LOBBY_TYPE_FRIENDS_ONLY, "privacy 1 (friends only) is LOBBY_TYPE_FRIENDS_ONLY")
@@ -94,4 +120,16 @@ func _run() -> void:
 			continue
 		joins.append(row.find_children("*", "Button", true, false)[0] as Button)
 	_check(joins.size() == 2 and not joins[0].disabled and joins[1].disabled and joins[1].tooltip_text != "", "browser: Join is disabled (with a tooltip) for a full lobby")
+	var with_friend: Array[Dictionary] = [
+		{"id": 3, "name": "Pal", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 1, "max": 10, "friend": true},
+		{"id": 1, "name": "Open", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 3, "max": 10, "friend": false},
+	]
+	browser.show_lobbies(with_friend)
+	var tags: PackedStringArray = []
+	for row: Node in browser.get_node(^"%Lobbies").get_children():
+		if row.is_queued_for_deletion():
+			continue
+		var tag: Node = row.find_child("FriendTag", true, false)
+		tags.append((tag as Label).text if tag != null else "")
+	_check(tags == PackedStringArray(["FRIEND", ""]), "browser: a friend's lobby is marked (%s)" % [tags])
 	browser.queue_free()
