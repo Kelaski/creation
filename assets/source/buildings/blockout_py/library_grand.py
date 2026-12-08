@@ -22,7 +22,7 @@ box("WallPortico", X0, WX, CT, TOP, Z0, Z1, "marble")
 box("WallPortico", WX, X1, CT, TOP, Z0, WZ, "marble")
 crest_box("WallParapet", X0, X0 + T, TOP, H, Z0, Z1, "marble", X0)
 crest_box("WallParapet", X0 + T, X1, TOP, H, Z0, Z0 + T, "marble", Z0)
-DOOR, SDOOR = (37.4, 39.4, 0.0, 2.8), (33.6, 35.2, 0.0, 2.5)
+DOOR, SDOOR = (37.4, 39.4, 0.0, 2.8), (34.85, 36.45, 0.0, 2.5)  # each between two columns
 wall_x("WallAnta", Z1 - T, Z1, X0, WX, 0.0, CT, mkey="stone")
 wall_z("WallAnta", X1 - T, X1, Z0, WZ, 0.0, CT, mkey="stone")
 wall_z("WallW", WX, WX + T, WZ, Z1, 0.0, TOP - 0.3, [DOOR], mkey="stone")

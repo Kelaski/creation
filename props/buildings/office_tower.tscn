@@ -321,13 +321,13 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -7.9, 16, -2.6)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.8, 16, -2.6)
 
 [node name="Cubicle56" parent="Furniture" instance=ExtResource("f_cubicle")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 16, 4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 16, 3.3)
 
 [node name="Cubicle57" parent="Furniture" instance=ExtResource("f_cubicle")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9, 16, 4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9, 16, 3.3)
 
 [node name="Cubicle58" parent="Furniture" instance=ExtResource("f_cubicle")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 16, 4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 16, 3.3)
 
 [node name="Sofa4" parent="Furniture" instance=ExtResource("f_sofa")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 16, 10)

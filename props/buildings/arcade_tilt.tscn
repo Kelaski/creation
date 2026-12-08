@@ -101,3 +101,29 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.15, 0.015, 4.2)
 
 [node name="Shelf0" parent="Furniture" instance=ExtResource("f_shelf")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.7, 0.015, 2.8)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="SlashL" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.1, 5, -5.5)
+light_color = Color(1, 0.35, 0.7, 1)
+light_energy = 1.6
+omni_range = 6
+
+[node name="Sign" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.1, 5, 0)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1.6
+omni_range = 6
+
+[node name="SlashR" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.1, 5, 5.5)
+light_color = Color(1, 0.35, 0.7, 1)
+light_energy = 1.6
+omni_range = 6
+
+[node name="Play" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 3.4, 5.8)
+light_color = Color(1, 0.85, 0.35, 1)
+light_energy = 1.0
+omni_range = 5

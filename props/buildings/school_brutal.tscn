@@ -168,16 +168,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.4, 8, -7.6)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 8, -11.1)
 
 [node name="FoodTable0" parent="Furniture" instance=ExtResource("f_food_table")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0.015, 5)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8.3, 0.015, 5)
 
 [node name="FoodTable1" parent="Furniture" instance=ExtResource("f_food_table")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0.015, 8)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8.3, 0.015, 8)
 
 [node name="FoodTable2" parent="Furniture" instance=ExtResource("f_food_table")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5, 0.015, 5)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.8, 0.015, 5)
 
 [node name="FoodTable3" parent="Furniture" instance=ExtResource("f_food_table")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5, 0.015, 8)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.8, 0.015, 8)
 
 [node name="Counter0" parent="Furniture" instance=ExtResource("f_counter")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0.015, 11.1)

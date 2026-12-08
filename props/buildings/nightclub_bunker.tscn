@@ -93,3 +93,23 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.4, 4.2, 6.6)
 
 [node name="ClubTable6" parent="Furniture" instance=ExtResource("f_club_table")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.8, 4.2, 6.6)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="Sign" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 5.4, 10)
+light_color = Color(1, 0.35, 0.7, 1)
+light_energy = 1.8
+omni_range = 7
+
+[node name="RingPink" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 5.6, -0.3)
+light_color = Color(1, 0.35, 0.7, 1)
+light_energy = 1.6
+omni_range = 7
+
+[node name="RingCyan" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 5.6, -0.3)
+light_color = Color(0.4, 0.95, 1, 1)
+light_energy = 1.6
+omni_range = 7

@@ -20,7 +20,7 @@ wall_z("WallE", X1 - T, X1, Z0 + T, Z1 - T, 0.0, H, mkey="concrete", top_crest=T
 wall_z("WallW", X0, X0 + T, Z0 + T, Z1 - T, 0.0, H, [BACK], mkey="concrete", top_crest=True, high=X0)
 IX0, IX1, IZ0, IZ1 = X0 + T, X1 - T, Z0 + T, Z1 - T
 # The ring, less the two entrances (level with the street, ramps up from them) and the pit's two ramps down.
-ENT, BAK = (33.0, 39.0, -30.4, IZ1), (IX0, 30.4, -44.4, -42.2)
+ENT, BAK = (33.0, 39.0, -30.5, IZ1), (IX0, 30.4, -44.4, -42.2)
 PW, PS = (28.2, 30.4, -36.6, -34.2), (33.2, 35.6, -43.8, -41.6)
 slab("FloorRing", IX0, IX1, IZ0, IZ1, RING, [PIT, ENT, BAK, PW, PS], mkey="concrete_dk", t=RING)
 ramp("FloorRampDoor", "x", ENT[2], ENT[3], 37.0, 39.0, 0.0, RING, mkey="concrete_dk")
@@ -29,7 +29,7 @@ ramp("FloorRampBack", "x", BAK[2], BAK[3], 28.4, 30.4, 0.0, RING, mkey="concrete
 ramp("FloorRampPit", "x", PW[2], PW[3], PW[1], PW[0], 0.0, RING, mkey="concrete_dk")
 ramp("FloorRampPit", "z", PS[0], PS[1], PS[3], PS[2], 0.0, RING, mkey="concrete_dk")
 # A baffle inside the door: no line from the street onto the floor.
-BAF = (32.6, 39.2, -30.75, -30.4)
+BAF = (32.6, 39.2, -30.85, -30.5)
 box("WallBaffle", BAF[0], BAF[1], 0.0, F2 - 0.3, BAF[2], BAF[3], "concrete_dk")
 # Gallery over the ring; its stair runs up the east wall.
 LANE = (39.3, 41.2)

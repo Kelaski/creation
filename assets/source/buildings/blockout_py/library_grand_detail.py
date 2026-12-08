@@ -36,7 +36,7 @@ saddle(PS_, X0, X1, H, -T - 0.02, 0.12, 0.0, MARBLE)
 coffers(X0 + 1.4, WX, 32.2, Z1 - T, CT, size=1.9, d=0.14)
 coffers(X0 + 1.4, X1 - T, Z0 + 1.4, 32.0, CT, size=1.7, d=0.14)
 hs = {}
-for (W, spots, d) in ((IW, (34.6, 36.2, 40.8, 43.4), DOOR), (IS, (30.4, 32.2, 36.8, 38.6), SDOOR)):
+for (W, spots, d) in ((IW, (34.6, 36.2, 40.8, 43.4), DOOR), (IS, (30.4, 32.2, 33.7, 38.4), SDOOR)):
     hs[W] = []
     for y in lv:
         for a in spots + (((d[0] + d[1]) / 2,) if y else ()):

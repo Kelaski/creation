@@ -735,7 +735,7 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 25.6
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.6, 0.15, 2.2)
 
 [node name="Planter2" parent="Props" unique_id=1143723699 instance=ExtResource("24_d13hb")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.6, 0.15, -2.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.6, 0.15, -5.4)
 
 [node name="StreetSign1" parent="Props" unique_id=1885099847 instance=ExtResource("25_cg1qt")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 0.15, -30)

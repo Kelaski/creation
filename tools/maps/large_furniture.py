@@ -46,7 +46,7 @@ def school():
         out += desk((-33.4, -31.9, -30.4) if f == 0 else (-33.4, -31.8, -30.2, -28.6), (32.8, 34.4), y, 180)
         if f:
             out += [("teacher_desk", -31.0, y, 30.9, 0)]
-    out += [("food_table", x, G, z, 0) for x in (-44.0, -41.0) for z in (47.0, 50.0)] + [("counter", -43.2, G, 53.1, 180), ("vending_machine", -40.0, G, 53.1, 180), ("fridge", -45.2, G, 53.2, 180)]
+    out += [("food_table", x, G, z, 0) for x in (-44.3, -41.8) for z in (47.0, 50.0)] + [("counter", -43.2, G, 53.1, 180), ("vending_machine", -40.0, G, 53.1, 180), ("fridge", -45.2, G, 53.2, 180)]
     out += [("bleachers", -36.0, G, 52.4, 180)] + [("weight_bench", -29.4, G, 51.8, 0), ("lockers", -26.7, G, 48.4, -90), ("weight_bench", -29.4, G, 48.6, 0)]
     out += [("bookcase", x, 4.0, z, 90) for x in (-44.6, -42.6, -40.6) for z in (49.0, 50.6, 52.2)] + [("reading_table", -35.9, 4.0, 50.6, 0), ("card_catalog", -35.9, 4.0, 53.2, 180)]
     out += desk((-31.6, -30.0, -28.4), (48.6, 50.2), 4.0, 0) + [("teacher_desk", -29.8, 4.0, 52.8, 180)]
@@ -69,7 +69,7 @@ FURNITURE = {
         + [("cubicle", 51.8, 8.0, z, -90) for z in (-11.6, -9.5, -7.4, -2.6, -0.5)] + [("reading_table", 52.2, 8.0, 12.4, 0), ("bookcase", 41.0, 8.0, 17.0, 180), ("bookcase", 44.0, 8.0, 17.0, 180), ("sofa", 46.0, 8.0, -10.0, 90), ("vending_machine", 38.6, 8.0, 16.9, 180), ("teacher_desk", 30.0, 8.0, -11.4, 0), ("bookcase", 28.4, 8.0, -15.0, 0)]
         # 4-7
         + [("cubicle", x, 12.0, z, yaw) for (z, yaw) in ((-1.0, 0), (9.4, 180)) for x in (31.0, 33.1, 35.2)] + [("bookcase", x, 12.0, -12.2, 0) for x in (31.0, 33.0, 36.4)] + [("reading_table", 48.0, 12.0, 11.0, 0), ("lockers", 47.0, 12.0, -12.2, 0), ("judge_bench", 48.6, 12.0, 4.6, 180), ("court_pew", 48.6, 12.0, 0.8, 0), ("card_catalog", 41.0, 12.0, 14.2, 180)]
-        + [("cubicle", x, 16.0, z, yaw) for (z, yaw) in ((-10.4, 0), (-3.4, 180), (-1.6, 0), (5.0, 180)) for x in (31.0, 33.1, 35.2)] + [("sofa", 33.0, 16.0, 11.0, 0), ("sofa", 50.6, 16.0, -9.6, -90), ("kitchen_counter", 48.0, 16.0, 14.2, 180), ("fridge", 50.6, 16.0, 14.1, 180), ("food_table", 47.0, 16.0, 9.0, 0), ("food_table", 50.4, 16.0, 9.0, 0), ("vending_machine", 45.2, 16.0, 14.1, 180), ("sofa", 50.9, 16.0, 1.0, -90), ("mall_planter", 47.4, 16.0, 1.0, 0)]
+        + [("cubicle", x, 16.0, z, yaw) for (z, yaw) in ((-10.4, 0), (-3.4, 180), (-1.6, 0), (4.3, 180)) for x in (31.0, 33.1, 35.2)] + [("sofa", 33.0, 16.0, 11.0, 0), ("sofa", 50.6, 16.0, -9.6, -90), ("kitchen_counter", 48.0, 16.0, 14.2, 180), ("fridge", 50.6, 16.0, 14.1, 180), ("food_table", 47.0, 16.0, 9.0, 0), ("food_table", 50.4, 16.0, 9.0, 0), ("vending_machine", 45.2, 16.0, 14.1, 180), ("sofa", 50.9, 16.0, 1.0, -90), ("mall_planter", 47.4, 16.0, 1.0, 0)]
         + [("server_rack", x, 20.0, z, yaw) for (z, yaw) in ((-2.6, 0), (0.2, 180), (3.4, 0), (6.2, 180), (9.4, 0)) for x in (47.0, 47.85, 48.7, 49.55, 50.4)] + [("lockers", x, 20.0, -12.2, 0) for x in (46.4, 49.0)] + [("shelf", 32.0, 20.0, 14.2, 180), ("shelf_looted", 31.6, 20.0, -12.2, 0), ("shelf", 35.0, 20.0, -12.2, 0)]
         + [("cubicle", x, 20.0, z, yaw) for (z, yaw) in ((-7.6, 0), (-0.6, 180)) for x in (31.0, 33.1, 35.2)]
         + [("reading_table", x, 24.0, 10.8, 0) for x in (46.6, 49.0)] + [("teacher_desk", 34.0, 24.0, -9.8, 0), ("bookcase", 31.0, 24.0, -12.2, 0), ("bookcase", 37.0, 24.0, -12.2, 0), ("sofa", 31.2, 24.0, 3.0, 90), ("sofa", 33.6, 24.0, 11.0, 180), ("club_bar", 50.8, 24.0, -3.0, -90), ("sculpture", 47.6, 24.0, -9.6, 0), ("display_case", 31.0, 24.0, 8.0, 90), ("mall_planter", 37.0, 24.0, 12.4, 0)]),
@@ -79,7 +79,7 @@ FURNITURE = {
         + [("sofa", -1.6, G, 31.5, 0), ("bed", 0.4, G, 37.0, 180), ("kitchen_counter", -0.4, G, 40.1, 180), ("food_table", -3.6, G, 34.6, 0)]
         + [("bed", -12.6, 4.0, 35.0, 180), ("wardrobe", -10.0, 4.0, 40.2, 180), ("sofa", -9.8, 4.0, 33.8, 0), ("kitchen_counter", -0.3, 4.0, 40.1, 180), ("fridge", 0.7, 4.0, 36.4, -90), ("bed", 0.4, 4.0, 34.5, 180), ("food_table", -5.4, 4.0, 35.2, 0)]
         + [("bed", -12.6, 8.0, 37.2, 180), ("bookcase", -8.8, 8.0, 40.1, 180), ("food_table", -8.6, 8.0, 37.0, 0), ("kitchen_counter", -0.3, 8.0, 40.1, 180), ("sofa", -5.6, 8.0, 36.4, 0), ("bed", 0.4, 8.0, 37.2, 180)]
-        + [("bed", -12.6, 12.0, 39.4, 180), ("sofa", -6.8, 12.0, 40.0, 180)] + [("kitchen_counter", 0.0, 12.0, 40.1, 180), ("wardrobe", -10.0, 12.0, 40.2, 180)]),
+        + [("bed", -8.6, 12.0, 39.4, 180), ("sofa", -6.8, 12.0, 40.0, 180)] + [("kitchen_counter", 0.0, 12.0, 40.1, 180), ("wardrobe", -10.0, 12.0, 40.2, 180)]),
     "school_brutal": ((-36.0, 0.0, 42.0), school()),
     "nightclub_bunker": ((34.0, 0.0, -37.0),
         [("dj_booth", 34.4, G, -40.4, 0)]
@@ -120,6 +120,17 @@ FURNITURE = {
 }
 
 
+# Light thrown by the neon and the lit signs (tod_neon, no shadows): (name, (x, y, z), color, energy, range).
+PINK, CYAN, GOLD = (1, 0.35, 0.7), (0.4, 0.95, 1), (1, 0.82, 0.5)
+NEON = {
+    "casino": [("SignL", (-3.2, 15.5, -27.0), GOLD, 1.8, 6), ("SignR", (3.2, 15.5, -27.0), GOLD, 1.8, 6), ("CashOut", (11.2, 2.9, -52.4), (0.4, 1, 0.5), 0.9, 4.5)],
+    "nightclub_bunker": [("Sign", (36.0, 5.4, -27.0), PINK, 1.8, 7), ("RingPink", (33.0, 5.6, -37.3), PINK, 1.6, 7), ("RingCyan", (35.8, 5.6, -37.3), CYAN, 1.6, 7)],
+    "museum": [("Sign", (6.2, 4.6, 17.0), (1, 0.9, 0.7), 1.4, 5)],
+    "sports_hall": [("Sign", (-32.0, 4.6, -40.0), (1, 0.85, 0.35), 1.6, 6)],
+    "arcade_tilt": [("SlashL", (-14.2, 5.0, 50.5), PINK, 1.6, 6), ("Sign", (-14.2, 5.0, 56.0), CYAN, 1.6, 6), ("SlashR", (-14.2, 5.0, 61.5), PINK, 1.6, 6), ("Play", (-4.9, 3.4, 61.8), (1, 0.85, 0.35), 1.0, 5)],
+}
+
+
 def write(name, origin, items):
     rel = "props/buildings/%s.tscn" % name
     t = mb.read(rel)
@@ -138,6 +149,12 @@ def write(name, origin, items):
         c, n = -math.cos(math.radians(yaw)), -math.sin(math.radians(yaw))  # a prop's front is its local -z
         v = (c, 0, n, 0, 1, 0, -n, 0, c, x - origin[0], y - origin[1], z - origin[2])
         out.append('[node name="%s" parent="Furniture" instance=ExtResource("f_%s")]\ntransform = Transform3D(%s)\n' % (nm, s, ", ".join(mb.num(round(q, 5)) for q in v)))
+    if name in NEON:
+        out.append('[node name="Lights" type="Node3D" parent="."]\n')
+    for (nm, p, col, energy, rng) in NEON.get(name, []):
+        at = ", ".join(mb.num(round(p[i] - origin[i], 5)) for i in range(3))
+        out.append('[node name="%s" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %s)\n'
+                   'light_color = Color(%s, %s, %s, 1)\nlight_energy = %s\nomni_range = %s\n' % ((nm, at) + col + (energy, rng)))
     mb.write(rel, "\n".join(out))
 
 
