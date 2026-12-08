@@ -21,9 +21,6 @@ const SHOTS: Dictionary = {
 		"arcade": [Vector3(21, 1.8, -8), Vector3(26, 4.5, 2), 75.0],
 		"garage": [Vector3(-13, 1.8, 26), Vector3(0, 5, 32), 75.0],
 		"garage_ramp": [Vector3(15.5, 1.7, 37.5), Vector3(2, 3.5, 40.6), 80.0],
-		"edge_wall": [Vector3(-28.5, 1.8, -40.2), Vector3(-23.3, 4, -44.5), 80.0],
-		"edge_containers": [Vector3(-36, 1.8, 22), Vector3(-44, 3.5, 23.5), 70.0],
-		"edge_substation": [Vector3(-40, 1.8, -8), Vector3(-48, 3.5, -15.5), 70.0],
 	},
 }
 const SETTLE_FRAMES: int = 20

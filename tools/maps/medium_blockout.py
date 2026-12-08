@@ -55,14 +55,6 @@ SPAWNS = [
     ("SpawnI", 30.2, -13.8),  # nightclub, under the mezzanine
 ]
 
-# Edge blockers round the fence: (model, angle in degrees, atan2(z, x)). Free spots come from
-# tests/tools/edge_scan; tests/headless/edge_blockers_check holds the spacing rule.
-FENCE_RADIUS = 52.0
-EDGE_BLOCKERS = [
-    ("edge_wall", 12), ("edge_wall", 66), ("edge_wall", 114), ("edge_containers", 152), ("edge_substation", 198),
-    ("edge_wall", 242), ("edge_containers", 298), ("edge_wall", 332),
-]
-
 
 def read(rel):
     with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
@@ -129,22 +121,8 @@ def main():
     last = max(i for i, l in enumerate(head.split("\n")) if l.startswith("[ext_resource"))
     hl = head.split("\n")
     head = "\n".join(hl[: last + 1] + new_ext + hl[last + 1:])
-    models = []
-    for (model, _a) in EDGE_BLOCKERS:
-        if model not in models:
-            models.append(model)
+    # Edge blockers were tried and removed (docs/decisions/2026-12-07-medium-large-cities.md).
     head = "\n".join(l for l in head.split("\n") if 'id="edge_' not in l)
-    hl = head.split("\n")
-    last = max(i for i, l in enumerate(hl) if l.startswith("[ext_resource"))
-    head = "\n".join(hl[: last + 1] + [ext("PackedScene", "assets/models/buildings/%s.glb" % m, m) for m in models] + hl[last + 1:])
-    edge = ['[node name="EdgeBlockers" type="Node3D" parent="."]\n']
-    for (i, (model, deg)) in enumerate(EDGE_BLOCKERS):
-        a = math.radians(deg)
-        ox, oz = math.cos(a), math.sin(a)  # local +z points out through the fence
-        r = FENCE_RADIUS - 0.05
-        t = ", ".join(num(v) for v in (oz, 0, ox, 0, 1, 0, -ox, 0, oz, ox * r, 0, oz * r))
-        edge.append('[node name="%s%d" parent="EdgeBlockers" instance=ExtResource("%s")]\ntransform = Transform3D(%s)\n' % (
-            "".join(w.capitalize() for w in model.split("_")[1:]), i + 1, model, t))
     nodes = []
     for (name, scene, x, z, yaw, props) in ROSTER:
         c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
@@ -159,7 +137,6 @@ def main():
             out.extend(nodes)
         if b.startswith('[node name="Spawns"'):
             out.extend('[node name="%s" type="Marker3D" parent="Spawns"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %s, 0.05, %s)\n' % (n, num(x), num(z)) for (n, x, z) in SPAWNS)
-    out.extend(edge)
     write(ARENA, "\n".join(out))
     print("wrote %d wrapper scenes, %d buildings into %s" % (len(NEW_SCENES), len(ROSTER), ARENA))
 

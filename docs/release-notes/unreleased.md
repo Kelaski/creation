@@ -1,5 +1,5 @@
 **New**
-- Medium map: new buildings (a mall, a columned theater, library and bank, a nightclub with a slide roof, an arcade and a parking garage), indoor spawns, and obstacles along the fence that stop easy laps. Plain blockout models for now.
+- Medium map: new buildings (a mall, a columned theater, library and bank, a nightclub with a slide roof, an arcade and a parking garage), and indoor spawns. Plain blockout models for now.
 
 **Changed**
 - Top speed is now capped at 22 m/s (was 20); Unstoppable still adds 10.

@@ -642,10 +642,7 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 			holes.append("a=%.1f" % rad_to_deg(a))
 	_check(holes.is_empty(), "%s: ground at y >= 0 right up to the Border (360 directions, 0.2 m inside it; %d holes%s)" % [size_name, holes.size(), "" if holes.is_empty() else ": " + ", ".join(holes.slice(0, 4))])
 	# Nothing else solid within 1.2 m of the ring: the motor's follow latch (MotorProbe.ray_hits mask)
-	# would end a border run on any other near-vertical face that close. The medium and large
-	# arenas' EdgeBlockers are the one exception: ending a fence run is their job
-	# (docs/decisions/2026-12-07-medium-large-cities.md; edge_blockers_check holds their rules).
-	var edge_blockers: Node = arena.get_node_or_null(^"EdgeBlockers")
+	# would end a border run on any other near-vertical face that close.
 	var follow_mask: int = (Motor.MASK_FULL | Motor.L_BORDER) & ~Motor.L_PLAYER & ~Motor.L_SKY
 	var ring_hits: int = 0
 	var ring_rays: int = 0
@@ -658,7 +655,7 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 			var to: Vector3 = dir * (floor_radius + 0.5) + Vector3(0, h, 0)
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, follow_mask))
 			ring_rays += 1
-			if not hit.is_empty() and (hit["collider"] == border.body() or (edge_blockers != null and edge_blockers.is_ancestor_of(hit["collider"] as Node))):
+			if not hit.is_empty() and hit["collider"] == border.body():
 				ring_hits += 1
 			else:
 				intruders.append("a=%.1f h=%.1f %s" % [rad_to_deg(a), h, "miss" if hit.is_empty() else String((hit["collider"] as Node).get_path())])
@@ -954,7 +951,7 @@ const MIN_STREET_GAP: float = 2.5
 ## Gap rule (docs/decisions/2026-12-07-medium-large-cities.md): between a building and the border
 ## fence a player either can't start in (sealed: the building meets the fence, <= FENCE_SEALED_MAX)
 ## or fits through with room to run and turn (>= FENCE_GAP_MIN; the capsule is 0.67 m wide). A
-## building sealed against the fence is one kind of edge blocker. The gap is the fence radius less
+## The gap is the fence radius less
 ## the farthest footprint corner from the arena center.
 const FENCE_SEALED_MAX: float = 0.2
 const FENCE_GAP_MIN: float = 1.5

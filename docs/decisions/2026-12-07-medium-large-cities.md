@@ -21,10 +21,11 @@ radii (medium 52 m, large 73 m), the border fence and gates, and the map fairnes
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | Build order | **Design both rosters and layouts together, then build medium first** (blockout, user playtest, detail), then large the same way | User, 2026-12-07 (Q1 A, as recommended): the two cities differ on purpose, and one map is proven before the bigger one | medium's playtest changes the rules for large |
+| Large arena | **Set aside.** Only the medium arena is finished for now (blockout, playtest, detail). The large roster below stays as a draft and nothing is built for it | User, 2026-12-07, after the medium blockout playtest: "set the large map aside, lets just finish the medium map" | the user asks for the large arena again |
 | Building styles | **Three new style generators: brutalist (Soviet-era blocks), Roman (tall columns), modern angular (slide slopes). Only houses and corner stores stay variants of small's generators.** Each city has its own character: medium is a civic and modern district, large is a brutalist downtown. Styles still mix within a map. Rejected: keeping five small-map types as variants on each map (reads as clones); everything new (houses and corner stores are fine as small background pieces) | User (Q2 A, as recommended) | a city still reads as a copy in playtest |
 | Slide slopes and roof access | **Slopes run from a low roof (two storeys at most) down to the ground or a terrace, and each counts as a roof access. Medium has 3 accesses (anchor, library, one slope building); large has 4 (anchor, library, two slope buildings).** Taller roofs stay stair-limited. Every slope top passes the perch and sightline checks. Slopes collide as smooth ramps, like stair flights (`2026-12-05-stairs-slide-as-slopes.md`) | User (Q3 A, as recommended). Rejected: ability-only slopes (most loadouts never use them); ground-level wedges only (no rooftop flow) | slope roofs become dominant perches |
-| Edge blockers | **On medium and large, obstacles along the fence stop unobstructed laps, on the ground and on the fence wall**: about one every 40 to 50 m of fence (about 7 on medium, 10 on large), mixing half-broken walls attached to the fence, buildings sealed against the fence, and other obstacles (wrecks, rubble piles, containers). **Each is tall enough to end a fence wall-run** as well as block the ground. Each has a way around, through or over; none is a dead end | User, 2026-12-07 (Q4: first B, ground only; changed the same day to A, the recommendation: "edge blocks should also block fence wall running"). Rejected: ground-only blockers that leave wall-run laps as a skill route | blockers make the rim feel choppy in playtest |
-| Gap rule | **Between two buildings: a street of at least 2.5 m**, the rule `arena_contract_check` already enforces on all three arenas (`MIN_STREET_GAP`). **Between a building and the fence: sealed or at least 1.5 m** (`_check_fence_gaps`): the building either meets the fence (0.2 m or less, which makes it an edge blocker) or leaves room to run and turn. The player capsule is 0.67 m wide | User, 2026-12-07: "two buildings shouldn't be so close that a player cannot fit between them"; a sealed fence gap is the "building close enough so that you can't squeeze through" | 1.5 m feels cramped in playtest |
+| Edge blockers | **None.** Built on medium (eight obstacles along the fence that stopped ground laps and fence wall-runs) and **removed the same day after the user's playtest**: "remove all the edge blockers". The fence stays a clear lane and a clear wall-run on every arena; the large arena gets none either | User, 2026-12-07, after playing the medium blockout. Earlier the same day: asked for them, ground only, then also against wall-runs | laps along the fence become a problem in play |
+| Gap rule | **Between two buildings: a street of at least 2.5 m**, the rule `arena_contract_check` already enforces on all three arenas (`MIN_STREET_GAP`). **Between a building and the fence: sealed or at least 1.5 m** (`_check_fence_gaps`): the building either meets the fence (0.2 m or less) or leaves room to run and turn. The player capsule is 0.67 m wide | User, 2026-12-07: "two buildings shouldn't be so close that a player cannot fit between them"; a sealed fence gap is the "building close enough so that you can't squeeze through" | 1.5 m feels cramped in playtest |
 | Spawns | **Indoor and outdoor on both maps**, by small's indoor rule (`2026-12-05-indoor-markers.md`): a lit ground-floor room, floor and ceiling, 0.5 m off walls, a `tod_interior` light within 10 m. About a third of spawns indoors. Every spawn passes the sightline diff and `ffa_spawns_check` | User, 2026-12-07: "create indoor and outdoor spawns" | spawn kills in playtest |
 
 ## Rosters (confirmed by the user, 2026-12-07)
@@ -77,15 +78,12 @@ standable roof (medium Mall 16 m, large Office 28 m).
 - Spawns: 9 (was 6). Outdoor A to F (C and D moved off new sightlines), indoor G (parking garage,
   behind the entrance baffle), H (a mall shop), I (nightclub, under the mezzanine). Blockout models
   carry plain room lights so the indoor rule holds before the detail pass.
-- Edge blockers: 8 (five broken walls, two container stacks, one transformer house), each at least
-  8 m tall with a pent or ridge top, 27 to 50 m of fence apart. `edge_blockers_check` holds the
-  rule (no more than 52 m of free fence; ground lane and fence wall-run both blocked up to 7 m; a
-  way round each). A wall-run started above 8 m (from the mall roof, say) clears them.
+- Edge blockers: built, then removed after the playtest (see the table). Their generators, models and `edge_blockers_check` are gone.
 - Long sightlines (`tests/tools/sightline_probe`, greybox against blockout): 11,244 before, 10,395
   after. Worse than greybox: TagSpotA 1,531 to 1,848, TagSpotB 1,234 to 1,450, SpawnA 117 to 170,
   TeamZoneC 2 to 39, TeamZoneB 8 to 19. The rest are equal or better.
-- Tools: `tools/maps/medium_blockout.py` (roster, spawns and blockers into the scene),
-  `tests/tools/edge_scan` (free fence spots).
+- Tools: `tools/maps/medium_blockout.py` (roster and spawns into the scene),
+  `tests/tools/arena_shots` (screenshots).
 
 ## Open / deferred
 - Exact footprints, positions, blocker spots and marker counts: settled in each map's blockout.
