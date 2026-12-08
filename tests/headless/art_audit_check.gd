@@ -17,7 +17,7 @@ extends Node
 ##              SOFT_DEG apart) whose normals are split (flat shaded) form groups; a group of
 ##              RING_MIN or more such edges is a curved piece left faceted (lib.py smooth_round).
 ##              The domes and the round drum keep their panelled look (exempt).
-##  palette:    (2026-12-08 style kit) flat painted colors (vcol_flat vertex colors, bk_* albedos)
+##  palette:    (2026-12-08 style kit) flat painted colors (vcol_flat vertex colors, bk_* and MAT_* albedos)
 ##              in the small and medium arenas are on the shared style palette
 ##              (tests/headless/style_palette.gd). The guns and ability models keep their own accent
 ##              colors: theirs print a WARN line.
@@ -174,7 +174,7 @@ func off_palette(root: Node, pal: RefCounted, seen: Dictionary) -> Array[String]
 				continue
 			done[[mi.mesh, s, m]] = true
 			var cols: PackedColorArray = PackedColorArray()
-			if m.resource_name.begins_with("bk_") and m.albedo_texture == null:
+			if m.albedo_texture == null and (m.resource_name.begins_with("bk_") or m.resource_name.begins_with("MAT_")):
 				cols.append(m.albedo_color.srgb_to_linear())
 			elif m.vertex_color_use_as_albedo:
 				var vc: Variant = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
