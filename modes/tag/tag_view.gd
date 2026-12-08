@@ -11,7 +11,10 @@ extends Node3D
 ##   displays it, not the state's tag position (only the host keeps that up to date while the
 ##   tag is carried). It fades with a runner hidden by Hider, light and all (as in TagRush).
 ##   Hidden on the runner's own screen, and while the runner is dead or isn't
-##   in this game yet;
+##   in this game yet. In the clock's last seconds (TagTuning.highlight_time) the runner's body
+##   also shows through walls in their team's color, pulsing faster toward 0 and fading with
+##   Hider like the gem (PlayerVisuals.set_highlight;
+##   docs/decisions/2026-12-08-tag-runner-highlight.md);
 ## * no match (free-for-all), and after a round or match is won: nothing. A round won on the
 ##   clock leaves the tag with nobody and its position at the runner's last place; popping the
 ##   gem off their back for the end screen would only look wrong.
@@ -46,12 +49,24 @@ extends Node3D
 @export var light_range: float = 6.0
 @export var light_energy: float = 2.0
 
+@export_group("Runner highlight")
+## The wall highlight's alpha (before Hider's fade). Solid, so overlapping limbs don't stack up
+## into brighter patches; the pulse brightens the color instead.
+@export var highlight_alpha: float = 1.0
+## How far toward white the team color goes at the top of each pulse (0 at the bottom).
+@export var pulse_whiten: float = 0.35
+## Pulses a second as the highlight starts (15 s left) and as the clock reaches 0.
+@export var pulse_slow: float = 1.0
+@export var pulse_fast: float = 4.0
+
 var gem: MeshInstance3D
 var beacon: MeshInstance3D
 var light: OmniLight3D
 var heartbeat: TagHeartbeat  ## the runner's heartbeat (sound only)
 
 var _time: float = 0.0
+var _pulse_phase: float = 0.0  ## radians, moved on at pulse_rate
+var _lit: Player  ## the runner whose wall highlight is on
 
 
 func _ready() -> void:
@@ -85,6 +100,8 @@ func refresh(delta: float) -> void:
 	var shown: bool = false
 	var on_ground: bool = false
 	var opacity: float = 1.0
+	var lit: Player = null
+	var lit_fraction: float = -1.0
 	var state: TagRound = tag_match.state if tag_match != null else null
 	if state != null:
 		match state.phase:
@@ -100,6 +117,18 @@ func refresh(delta: float) -> void:
 					shown = true
 					opacity = runner.visuals.opacity()  # a hidden (Hider) runner's tag fades with them
 					gem.global_position = runner.global_position + Vector3(0.0, worn_height, 0.0) + runner.global_basis.z * back_offset
+					lit_fraction = state.highlight_fraction(int(tag_match.now_tick.call()))
+					if lit_fraction >= 0.0:
+						lit = runner
+	if _lit != null and _lit != lit and is_instance_valid(_lit):
+		_lit.visuals.set_highlight(Color.BLACK, 0.0)
+	_lit = lit
+	if lit != null:
+		_pulse_phase = wrapf(_pulse_phase + delta * TAU * pulse_rate(lit_fraction), 0.0, TAU)
+		var team: int = clampi(state.holding_team, 0, 1)
+		lit.visuals.set_highlight(pulse_color(PlayerColors.TEAM[team], pulse_value()), highlight_alpha * opacity)
+	else:
+		_pulse_phase = 0.0
 	if shown:
 		gem.rotation.y = wrapf(_time * spin_speed, 0.0, TAU)
 	gem.transparency = 1.0 - opacity  # solid and fully lit again on the ground
@@ -107,6 +136,21 @@ func refresh(delta: float) -> void:
 	gem.visible = shown
 	light.visible = shown
 	beacon.visible = on_ground
+
+
+## Pulses a second with `fraction` of the highlight window left (1 as it starts, 0 at the end).
+func pulse_rate(fraction: float) -> float:
+	return lerpf(pulse_fast, pulse_slow, clampf(fraction, 0.0, 1.0))
+
+
+## Where in its pulse the highlight is now: 1 at the top, 0 at the bottom.
+func pulse_value() -> float:
+	return 0.5 + 0.5 * cos(_pulse_phase)
+
+
+## The highlight's color for team color `team` at pulse value `v`.
+func pulse_color(team: Color, v: float) -> Color:
+	return team.lerp(Color.WHITE, pulse_whiten * clampf(v, 0.0, 1.0))
 
 
 func _player(id: int) -> Player:
