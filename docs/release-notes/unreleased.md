@@ -6,6 +6,7 @@
 - Parties: invite up to 3 friends from the main menu. The party follows its leader into any game they host, join or quick play.
 - Quick play: one button in the main menu finds the nearest open game for the mode you pick. If there is none, it opens a public lobby for you.
 - Hosts can ban a player from the lobby's player list. A ban keeps them out of every game you host and hides their lobbies from your browser, until you unban them under Banned players in the main menu.
+- Day/night cycle: time moves through day, dusk, a short night and dawn during a match (a full day takes 15 minutes). On by default; the host can turn it off in the lobby.
 - Tag: in the last 15 seconds of a held tag, the runner glows through walls in their team's color for everyone.
 
 **Changed**

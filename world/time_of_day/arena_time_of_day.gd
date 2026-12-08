@@ -7,6 +7,8 @@ extends Node3D
 ##
 ## NetTestMap picks the preset by name (use_preset) from the lobby's settings before the arena
 ## enters the tree; _ready applies it. Render-only and local to each peer: never in rollback state.
+## With the day/night cycle on, use_cycle starts a DayCycle instead: the time comes from netfox's
+## synced tick against the match's start tick, so every game (late joiners too) shows the same light.
 
 ## The presets by name, in TimeOfDay.NAMES order (time_of_day_check keeps the two equal).
 const PRESETS: Dictionary[String, TimeOfDay] = {
@@ -40,6 +42,28 @@ const LIT_GLASS_GLOW: float = 0.5
 ## a shadow draw call per split (small street at dusk: 2062 -> about 1500 draw calls). 0 = off.
 @export var small_caster_size: float = 0.6
 
+## The day/night loop use_cycle runs.
+@export var cycle: DayCycle = DayCycle.new()
+## While the light changes, the cycle re-applies this often (seconds); during a hold, never.
+@export var cycle_update_interval: float = 1.0
+
+## True while the day/night cycle runs (use_cycle; use_preset stops it).
+var cycling: bool = false
+## The network tick the cycle's clock counts from (the host's tick at match start).
+var cycle_origin_tick: int = 0
+## Seconds into the loop at the origin tick (the start preset's key).
+var cycle_start: float = 0.0
+## Seconds since the origin tick. Replaceable for tests.
+var cycle_clock: Callable = _network_seconds
+
+var _cycle_preset: TimeOfDay = TimeOfDay.new()
+var _cycle_wait: float = 0.0
+## The hold segment (its first key) last applied, or -1: a hold is applied once.
+var _cycle_held: int = -1
+## The arena's tod_* lights, found once (the cycle re-applies levels every update).
+var _lights: Array[Light3D] = []
+var _lights_found: bool = false
+
 @onready var _world_env: WorldEnvironment = $WorldEnvironment
 @onready var _sun: DirectionalLight3D = $Sun
 
@@ -59,13 +83,59 @@ func use_preset(preset_id: String) -> void:
 		push_warning("ArenaTimeOfDay: no preset called '%s' (one of %s); using %s" % [preset_id, TimeOfDay.NAMES, DEFAULT_PRESET])
 		preset_id = DEFAULT_PRESET
 	preset = PRESETS[preset_id]
+	cycling = false
+	set_process(false)
 	if is_node_ready():
 		apply(preset)
+
+
+## Starts the day/night cycle at the start preset's place in the loop, counting from origin_tick.
+## A preset outside TimeOfDay.CYCLE_NAMES (overcast, weather) plays fixed instead.
+func use_cycle(start_id: String, origin_tick: int) -> void:
+	if not start_id in TimeOfDay.CYCLE_NAMES:
+		use_preset(start_id)
+		return
+	cycling = true
+	cycle_origin_tick = origin_tick
+	cycle_start = cycle.start_seconds(start_id)
+	cycle.sample(cycle_start, _cycle_preset)
+	preset = _cycle_preset
+	_cycle_held = -1
+	_cycle_wait = 0.0
+	set_process(true)
+	if is_node_ready():
+		apply(preset)
+
+
+## The cycle's light now, applied (skipped during a hold already applied).
+func update_cycle() -> void:
+	if not cycling:
+		return
+	var t: float = cycle_start + float(cycle_clock.call())
+	var hold: int = int(cycle.segment(t)[0]) if cycle.is_hold(t) else -1
+	if hold >= 0 and hold == _cycle_held:
+		return
+	cycle.sample(t, _cycle_preset)
+	apply(_cycle_preset)
+	_cycle_held = hold
+
+
+func _process(delta: float) -> void:
+	_cycle_wait -= delta
+	if _cycle_wait > 0.0:
+		return
+	_cycle_wait = cycle_update_interval
+	update_cycle()
+
+
+func _network_seconds() -> float:
+	return float(NetworkTime.tick - cycle_origin_tick) / float(maxi(NetworkTime.tickrate, 1))
 
 
 func _ready() -> void:
 	_build_environment()
 	_drop_small_casters()
+	set_process(cycling)
 	apply(preset)
 
 
@@ -159,14 +229,26 @@ func apply_light_levels(p: TimeOfDay) -> void:
 	var arena: Node = get_parent()
 	if arena == null:
 		return
-	for group: StringName in TimeOfDay.GROUPS:
-		var lv: float = p.level(group)
-		for n: Node in get_tree().get_nodes_in_group(group):
-			if n is Light3D and arena.is_ancestor_of(n):
-				set_light_level(n as Light3D, light_level(n, lv))
+	if not _lights_found or not cycling:  # fixed presets apply rarely: look afresh each time
+		_lights.clear()
+		for group: StringName in TimeOfDay.GROUPS:
+			for n: Node in get_tree().get_nodes_in_group(group):
+				if n is Light3D and arena.is_ancestor_of(n):
+					_lights.append(n as Light3D)
+		_lights_found = cycling
+	for l: Light3D in _lights:
+		if is_instance_valid(l):
+			set_light_level(l, light_level(l, p.level(_group_of(l))))
 	# The material is shared by every lit window (render-only, so a shared resource is fine).
 	var glass: StandardMaterial3D = load(LIT_GLASS_PATH) as StandardMaterial3D
 	glass.emission_energy_multiplier = LIT_GLASS_GLOW * p.level(TimeOfDay.GROUP_INTERIOR)
+
+
+static func _group_of(l: Node) -> StringName:
+	for g: StringName in TimeOfDay.GROUPS:
+		if l.is_in_group(g):
+			return g
+	return &""
 
 
 ## A light's level from its group's: a shop's fluorescents (tod_shop) never under SHOP_LEVEL.
