@@ -193,8 +193,17 @@ const HOLD: Dictionary = {
 const HOLD_NARROW: Dictionary = {
 	"shotgun": [Vector3(-0.06,0.04,0), Vector3(0,0,0)],
 }
+## Where a gun throws its spent casing out (m, the gun's frame); a gun not here throws none.
+const EJECT: Dictionary[String, Vector3] = {"ar": Vector3(0.034, 0.026, 0.0)}
+## Guns whose action the shot itself works: their CYCLE parts finish even when the last round starts
+## the reload at once.
+const SELF_LOADING: Array[String] = ["ar"]
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
+	"ar": {
+		"Charge": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.0, 0.0, 0.065), Vector3.ZERO],
+			[0.4, Vector3(0.0, 0.0, 0.065), Vector3.ZERO], [0.75, Vector3.ZERO, Vector3.ZERO]],
+	},
 	"shotgun": {
 		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.5, Vector3(0.0, -0.01, 0.02), Vector3(-3, 0, -8)], [0.78, Vector3.ZERO, Vector3.ZERO]],
 		"Pump": [[0.32, Vector3.ZERO, Vector3.ZERO], [0.52, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.76, Vector3.ZERO, Vector3.ZERO]],
@@ -286,6 +295,8 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			continue
 		var name: StringName = StringName(p.name)
 		var off: Array = _sample(tracks.get(String(name), []) as Array, t)
+		if reload >= 0.0 and id in SELF_LOADING:
+			off[0] = (off[0] as Vector3) + (_sample((CYCLE[id] as Dictionary).get(String(name), []) as Array, float(s.get("cycle", 1.0)))[0] as Vector3)
 		p.position = (p.get_meta(&"rest") as Vector3) + (off[0] as Vector3)
 		p.rotation = (p.get_meta(&"rest_rot") as Vector3) + (off[1] as Vector3) * (PI / 180.0)
 		var vis: bool = not name in RELOAD_ONLY

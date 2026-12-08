@@ -142,6 +142,16 @@ func test_poses() -> void:
 	_check(_moved(charge) < 0.001, "a reload with a round chambered does not rack it")
 	WeaponModel.pose(ar, "ar", {"reload": -1.0})
 	_check(_moved(mag) < 0.001 and mag.visible, "magazine home when not reloading")
+	# Every shot works the handle: back, then home before the next one can go.
+	var back: float = 0.0
+	for i: int in 21:
+		WeaponModel.pose(ar, "ar", {"cycle": i / 20.0})
+		back = maxf(back, charge.position.z - (charge.get_meta(&"rest") as Vector3).z)
+	_check(back > 0.05, "a shot throws the charging handle back (%.3f m)" % back)
+	WeaponModel.pose(ar, "ar", {"cycle": 0.95})
+	_check(_moved(charge) < 0.001, "and it is home before the next shot")
+	WeaponModel.pose(ar, "ar", {"cycle": 0.3, "reload": 0.01, "empty": true})
+	_check(_moved(charge) > 0.04, "the last shot works it too, as the automatic reload begins")
 	ar.free()
 	# Every gun that reloads moves as a whole mid-reload and is back at rest at its ends.
 	for id: String in ["ar", "sniper"]:
