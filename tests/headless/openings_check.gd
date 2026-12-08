@@ -84,7 +84,9 @@ func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
 		var all_tris: Array[Array] = _meshes(b, true)
 		var counts: Dictionary[String, int] = {"hole": 0, "open": 0, "glass": 0}
 		var bad: PackedStringArray = []
-		for o: Array in openings:
+		var origin: Array = data["origin"] as Array
+		for rec: Array in openings:
+			var o: Array = _placed(rec, Vector3(float(origin[0]), float(origin[1]), float(origin[2])), b.global_transform)
 			var kind: String = o[0] as String
 			if kind == "door":
 				continue  # GPF: doors are door_clearance_check's (a player sweep, not rays)
@@ -128,6 +130,24 @@ func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
 
 static func _face(o: Array) -> String:
 	return "%s=%.2f%s" % ["z" if o[1] == "x" else "x", o[2], "+" if float(o[3]) > 0.0 else "-"]
+
+
+## An opening record (the generator's world frame, its building at `origin`) where the arena put the
+## building: the same record, turned and moved (buildings stand at multiples of 90 degrees).
+static func _placed(o: Array, origin: Vector3, xf: Transform3D) -> Array:
+	var p0: Vector3 = xf * (_p(o, float(o[4]), float(o[6]), 0.0) - origin)
+	var p1: Vector3 = xf * (_p(o, float(o[5]), float(o[7]), 0.0) - origin)
+	var out: Vector3 = xf.basis * (Vector3(0, 0, float(o[3])) if o[1] == "x" else Vector3(float(o[3]), 0, 0))
+	var along_x: bool = absf(out.z) > absf(out.x)
+	var r: Array = o.duplicate()
+	r[1] = "x" if along_x else "z"
+	r[2] = p0.z if along_x else p0.x
+	r[3] = signf(out.z if along_x else out.x)
+	r[4] = minf(p0.x, p1.x) if along_x else minf(p0.z, p1.z)
+	r[5] = maxf(p0.x, p1.x) if along_x else maxf(p0.z, p1.z)
+	r[6] = p0.y
+	r[7] = p1.y
+	return r
 
 
 ## A point on the opening's face: a along the wall, y up, d out of the outer face.

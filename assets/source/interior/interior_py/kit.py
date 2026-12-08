@@ -13,7 +13,7 @@ import os
 
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
        "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted",
-       "teller_counter", "vault_shelf"]
+       "teller_counter", "vault_shelf", "reading_table", "card_catalog"]
 
 # Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
@@ -1144,6 +1144,105 @@ def door(w=1.0, h=2.2, damage=0, x0=0.0, paint="city_doorpaint", leaf="Leaf"):
     for y in hinges:
         ob("Hinge", (X(0.0), y, 0.0), (0.012, 0.05, T + 0.004), "chrome")
         tube("HingePin", (X(0.0), y - 0.055, 0.0), (X(0.0), y + 0.055, 0.0), 0.008, "chrome", 8)
+
+
+def reading_table():
+    """A library reading table with a bench along each side: a walnut-edged oak top on turned legs,
+    open books, a stack, loose notes, a tipped inkwell. The ends (x +-0.6) stay clear for the lamps
+    the building puts there (detail.py desk_lamp: they carry real lights)."""
+    ob("Top", (0, 0.765, 0), (0.97, 0.025, 0.42), "city_oak")
+    for s in (-1, 1):
+        ob("TopEdge", (0, 0.757, s * 0.435), (1.0, 0.022, 0.015), "city_walnut")
+        ob("TopEdge", (s * 0.985, 0.757, 0), (0.015, 0.022, 0.42), "city_walnut")
+        ob("Apron", (0, 0.68, s * 0.36), (0.86, 0.055, 0.014), "city_walnut")
+        ob("Apron", (s * 0.88, 0.68, 0), (0.014, 0.055, 0.34), "city_walnut")
+        ob("EndStretcher", (s * 0.88, 0.17, 0), (0.025, 0.03, 0.33), "city_walnut")
+        for z in (-0.36, 0.36):
+            ob("LegBlock", (s * 0.88, 0.67, z), (0.048, 0.065, 0.048), "city_walnut")
+            for (y0, y1, r_) in ((0.0, 0.05, 0.045), (0.05, 0.22, 0.034), (0.22, 0.27, 0.05), (0.27, 0.5, 0.04), (0.5, 0.605, 0.03)):
+                cyl("Leg", s * 0.88, y0, y1, z, r_, "city_walnut", 10)
+        # the bench
+        zb = s * 0.74
+        ob("BenchSeat", (0, 0.435, zb), (0.92, 0.022, 0.15), "city_oak")
+        ob("BenchRail", (0, 0.375, zb), (0.78, 0.035, 0.018), "city_walnut")
+        for x in (-0.74, 0.74):
+            ob("BenchEnd", (x, 0.205, zb), (0.028, 0.205, 0.12), "city_walnut")
+            ob("BenchFoot", (x, 0.025, zb), (0.04, 0.025, 0.145), "city_walnut")
+    ob("Stretcher", (0, 0.17, 0), (0.85, 0.022, 0.035), "city_walnut")
+    r = rng(611)
+    for (x, z, yaw, mk) in ((-0.18, -0.2, 6, "book_r"), (0.2, 0.22, 186, "book_b")):  # open books
+        R = _rot(yaw)
+        ob("BookCover", (x, 0.795, z), (0.17, 0.004, 0.125), mk, yaw=yaw)
+        for s in (-1, 1):
+            c = Vector((x, 0.799, z))
+            _hull("BookPages", [tuple(c + R @ Vector((s * px, h, pz))) for (px, h) in ((0.004, 0.0), (0.004, 0.012), (0.06, 0.026), (0.155, 0.01), (0.155, 0.0)) for pz in (-0.112, 0.112)], "paper", False)
+    y = 0.79
+    for (mk, h, w, yaw) in (("book_g", 0.02, 0.13, 8), ("book_y", 0.014, 0.12, -12), ("book_br", 0.024, 0.115, 20), ("book_b", 0.015, 0.1, -3)):
+        ob("StackBook", (0.3, y + h, -0.2), (w, h, w * 0.72), mk, yaw=yaw)
+        ob("StackPages", (0.3, y + h, -0.2), (w + 0.012, h - 0.0065, w * 0.64), "paper", yaw=yaw)
+        y += 2 * h + 0.006
+    for k in range(4):
+        ob("Note", (-0.3 + 0.09 * k, 0.7915 + 0.0012 * k, 0.2 + 0.04 * (k % 2)), (0.07, 0.0005, 0.1), "paper", yaw=r.uniform(-35, 35))
+    tube("Inkwell", (-0.02, 0.815, 0.1), (0.04, 0.815, 0.12), 0.025, "glass", 10)
+    ob("InkSpill", (0.07, 0.7925, 0.1), (0.04, 0.001, 0.03), "black", yaw=20)
+    colbox(0, -1.0, 1.0, 0.0, 0.79, -0.45, 0.45)
+    colbox(1, -0.92, 0.92, 0.0, 0.457, -0.89, -0.59)
+    colbox(2, -0.92, 0.92, 0.0, 0.457, 0.59, 0.89)
+
+
+def card_catalog():
+    """A library card catalog: an oak cabinet of 30 little drawers on a walnut stand, each with a
+    brass pull and a label; a few hang open full of cards, one is gone. Front towards -Z."""
+    for x in (-0.66, 0.66):
+        for z in (-0.2, 0.2):
+            ob("Leg", (x, 0.2, z), (0.032, 0.2, 0.032), "city_walnut")
+            ob("LegFoot", (x, 0.02, z), (0.042, 0.02, 0.042), "brass")
+    ob("StandRail", (0, 0.36, 0), (0.69, 0.04, 0.23), "city_walnut")
+    ob("Back", (0, 0.86, 0.2), (0.69, 0.445, 0.015), "city_oak")
+    for x in (-0.7, 0.7):
+        ob("Side", (x, 0.85, 0), (0.02, 0.46, 0.235), "city_oak")
+    ob("Bottom", (0, 0.404, 0), (0.685, 0.016, 0.222), "city_oak")
+    ob("CatTop", (0, 1.34, 0), (0.75, 0.02, 0.265), "city_walnut")
+    ob("CatMould", (0, 1.314, 0), (0.73, 0.016, 0.25), "city_walnut")
+    cols, rows = 6, 5
+    cw, rh = 1.34 / cols, 0.84 / rows
+    for i in range(cols + 1):
+        ob("Stile", (-0.67 + cw * i, 0.86, -0.02), (0.01, 0.43, 0.205), "city_walnut")
+    for j in range(rows + 1):
+        ob("DrawerRail", (0, 0.44 + rh * j, -0.02), (0.67, 0.009, 0.2), "city_walnut")
+    r = rng(613)
+    out = {(1, 3): 0.22, (4, 1): 0.15, (2, 0): 0.05, (5, 4): 0.18}
+    for i in range(cols):
+        for j in range(rows):
+            if (i, j) == (3, 2):  # this one walked off: the dark hole shows the back panel
+                continue
+            x, y = -0.67 + cw * (i + 0.5), 0.44 + rh * (j + 0.5)
+            d = out.get((i, j), 0.0)
+            z = -0.222 - d
+            hw, hh = cw / 2 - 0.014, rh / 2 - 0.013
+            ob("DrawerFront", (x, y, z), (hw, hh, 0.012), "city_oak")
+            ob("DrawerLabel", (x, y + 0.026, z - 0.0145), (0.045, 0.018, 0.0025), "paper")
+            ob("LabelFrame", (x, y + 0.026, z - 0.013), (0.053, 0.025, 0.002), "brass")
+            tube("DrawerPull", (x, y - 0.025, z - 0.01), (x, y - 0.025, z - 0.034), 0.013, "brass", 8)
+            if d > 0.1:
+                ob("DrawerBox", (x, y - hh + 0.008, z + d / 2 + 0.02), (hw - 0.01, 0.006, d / 2 + 0.01), "city_oak")
+                for s in (-1, 1):
+                    ob("DrawerSide", (x + s * (hw - 0.012), y - 0.02, z + d / 2 + 0.02), (0.005, hh - 0.025, d / 2 + 0.01), "city_oak")
+                zz = z + 0.025
+                while zz < z + d:
+                    ob("IndexCard", (x, y - 0.008 + r.uniform(0.0, 0.012), zz), (hw - 0.022, hh - 0.03, 0.0035), r.choice(("paper", "paper", "cream", "beige")), pitch=r.uniform(-8, 8))
+                    zz += r.uniform(0.012, 0.022)
+    ob("CatBook", (-0.45, 1.381, 0.02), (0.15, 0.02, 0.11), "book_r", yaw=14)
+    ob("CatBook", (-0.44, 1.421, 0.02), (0.12, 0.013, 0.09), "book_g", yaw=-9)
+    cyl("PencilCup", 0.1, 1.36, 1.45, -0.1, 0.035, "brass", 10)
+    for (dx, dz) in ((-0.012, 0.01), (0.015, 0.0)):
+        tube("Pencil", (0.1 + dx, 1.39, -0.1 + dz), (0.1 + dx * 4, 1.52, -0.1 + dz * 3), 0.005, "yellow", 6)
+    ball("Globe", (0.48, 1.545, 0.02), 0.12, "book_b", 8, 14)  # a desk globe, its stand and its land
+    cyl("GlobeFoot", 0.48, 1.36, 1.378, 0.02, 0.07, "brass", 12)
+    cyl("GlobeStem", 0.48, 1.375, 1.43, 0.02, 0.012, "brass", 8)
+    for (dx, dy, dz, rr) in ((-0.03, 0.04, -0.072, 0.055), (0.05, -0.03, -0.068, 0.05), (-0.08, -0.03, -0.02, 0.05)):
+        ball("GlobeLand", (0.48 + dx, 1.545 + dy, 0.02 + dz), rr, "book_g", 4, 8)
+    colbox(0, -0.74, 0.74, 0.0, 1.36, -0.25, 0.25)
 
 
 def door_key(wmm, hmm, damage=0):

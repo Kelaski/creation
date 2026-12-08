@@ -68,6 +68,8 @@ const PIECES: Dictionary = {
 	"kitchen_counter": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
 	"teller_counter": {"solid": true, "size": Vector3(2.0, 2.1, 0.8)},
 	"vault_shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.5)},
+	"reading_table": {"solid": true, "size": Vector3(2.0, 0.9, 1.8)},
+	"card_catalog": {"solid": true, "size": Vector3(1.5, 1.6, 0.6)},
 }
 
 var _failed: int = 0

@@ -10,6 +10,7 @@ PX = X1 - 0.2  # the portico's front plane
 IX0, IX1, IZ0, IZ1 = X0 + T, FX - T, Z0 + T, Z1 - T  # the rooms' inner faces
 VX, VZ = -25.0, -34.3  # the vault's hall face and its south face
 DADO = 1.2
+exec(open(PY + "roman.py").read())
 
 
 def _in(p):
@@ -79,49 +80,6 @@ VDOOR = (-32.6, -30.9, 0.0, 2.45)
 BREACH = W_BREACH[0]
 
 
-def _g(rects, m=0.14):
-    return [(a - m, b + m, c - m, d + m) for (a, b, c, d) in rects]
-
-
-def disc(W, a, y, r, d0, d1, mk, base="Disc", n=20):
-    return W.pts(base, [(a + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n), d)
-                        for i in range(n) for d in (d0, d1)], mk)
-
-
-def lathe(base, cx, cz, prof, mk, n=16):
-    """A stack of cones: one hull per step of the profile [(y, r), ...]."""
-    for (y0, r0), (y1, r1) in zip(prof, prof[1:]):
-        _hull(base, [(cx + r * math.cos(2 * math.pi * i / n), y, cz + r * math.sin(2 * math.pi * i / n))
-                     for (y, r) in ((y0, r0), (y1, r1)) for i in range(n)], mk, False)
-
-
-def fluted(cx, cz, rings, flutes=16, depth=0.1):
-    """A fluted shaft (one open mesh: its ends sit in the base and the capital). rings [(y, r)]."""
-    bm = bmesh.new()
-    m = flutes * 2
-    vs = [[bm.verts.new(g2b((cx + r * (1.0 if i % 2 == 0 else 1.0 - depth) * math.cos(2 * math.pi * i / m), y,
-                             cz + r * (1.0 if i % 2 == 0 else 1.0 - depth) * math.sin(2 * math.pi * i / m)))) for i in range(m)]
-          for (y, r) in rings]
-    for k in range(len(rings) - 1):
-        for i in range(m):
-            j = (i + 1) % m
-            bm.faces.new((vs[k][i], vs[k + 1][i], vs[k + 1][j], vs[k][j]))
-    bm.normal_update()
-    f = next(iter(bm.faces))
-    ctr = g2b((cx, 0.0, cz))
-    v = f.calc_center_median() - ctr
-    if f.normal.x * v.x + f.normal.y * v.y < 0.0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
-    nm = _name("Shaft")
-    me = bpy.data.meshes.new(nm)
-    bm.to_mesh(me)
-    bm.free()
-    me.materials.append(mat("city_marble"))
-    ob_ = bpy.data.objects.new(nm, me)
-    S["coll"].objects.link(ob_)
-    return ob_
-
-
 # ---------------------------------------------------------------- floors
 box("FloorPlate", IX0, IX1, 0.0, 0.015, IZ0, IZ1, "city_marble", collide=False)
 box("PorticoPlate", FX, PX + 0.1, 0.0, 0.03, Z0, Z1, "city_marble", collide=False)
@@ -141,24 +99,8 @@ box("Rug", -28.3, -25.6, 0.0, 0.026, -36.4, -35.35, "book_r", collide=False)
 box("RugField", -28.15, -25.75, 0.0, 0.034, -36.27, -35.48, "book_br", collide=False)
 
 # ---------------------------------------------------------------- the columns
-for (k, z) in enumerate(COLUMNS):
-    cx = -19.9
-    box("Plinth", cx - 0.55, cx + 0.55, 0.0, 0.16, z - 0.55, z + 0.55, "city_marble", collide=False)
-    lathe("Torus", cx, z, [(0.16, 0.5), (0.2, 0.54), (0.28, 0.54), (0.32, 0.5)], "city_marble", 20)
-    lathe("Torus", cx, z, [(0.32, 0.465), (0.4, 0.465)], "city_marble", 20)
-    lathe("Torus", cx, z, [(0.4, 0.48), (0.43, 0.5), (0.48, 0.5), (0.51, 0.47)], "city_marble", 20)
-    fluted(cx, z, [(0.5, 0.455), (2.6, 0.452), (4.8, 0.432), (6.72, 0.395)])
-    lathe("Necking", cx, z, [(6.68, 0.43), (6.76, 0.43)], "city_marble", 20)
-    lathe("Necking", cx, z, [(6.76, 0.39), (6.92, 0.39)], "city_marble", 20)
-    lathe("Echinus", cx, z, [(6.92, 0.4), (7.0, 0.5), (7.08, 0.54), (7.2, 0.54)], "city_marble", 20)
-    for s in (-1, 1):  # the scrolls, front to back
-        zc = z + s * 0.46
-        tube("Volute", (cx - 0.5, 7.03, zc), (cx + 0.5, 7.03, zc), 0.175, "city_marble", 16)
-        for e in (-1, 1):
-            tube("VoluteRim", (cx + e * 0.5, 7.03, zc), (cx + e * 0.53, 7.03, zc), 0.125, "city_stone", 14)
-            tube("VoluteEye", (cx + e * 0.53, 7.03, zc), (cx + e * 0.56, 7.03, zc), 0.055, "gold", 10)
-    box("Abacus", cx - 0.6, cx + 0.6, 7.2, 7.31, z - 0.6, z + 0.6, "city_marble", collide=False)
-    box("Abacus", cx - 0.65, cx + 0.65, 7.31, 7.4, z - 0.65, z + 0.65, "city_marble", collide=False)
+for z in COLUMNS:
+    ionic_column(-19.9, z, 0.45, 7.4, "x")
 
 # ---------------------------------------------------------------- entablature and broken pediment
 for (y0, y1, d) in ((7.4, 7.52, 0.03), (7.52, 7.66, 0.055)):
@@ -194,52 +136,22 @@ for (a0, a1) in ((Z0, Z0 + T), (Z1 - T, Z1)):
 # ---------------------------------------------------------------- side and back walls
 PIL = {"S": (-28.94, -26.1, -22.6, -19.84), "N": (-28.94, -26.4, -22.2, -19.84), "W": (-38.94, -35.5, -27.66)}
 for (W, a0, a1, g, key, holes) in ((FS, X0, PX, 0.0, "S", []), (FN, X0, PX, 0.0, "N", []), (FW, Z0, Z1, 1.0, "W", [(BREACH[0] - 0.62, BREACH[1] + 0.62, 0.0, 4.0)])):
-    for k in range(4):  # the rusticated base
-        d = 0.05 + (0.025 if k % 2 else 0.0)
-        band(W, a0 - g * d, a1 + g * d, 0.25 * k + (0.02 if k else 0.0), 0.25 * k + 0.25, d, "city_stone", holes)
-    band(W, a0 - g * 0.09, a1 + g * 0.09, 1.0, 1.09, 0.09, "city_stone", holes)
-    band(W, a0 - g * 0.05, a1 + g * 0.05, 3.98, 4.16, 0.05, "city_stone", holes)
-    for (y0, y1, d) in ((H - 0.55, H - 0.42, 0.05), (H - 0.42, H - 0.22, 0.11), (H - 0.22, H - 0.07, 0.17)):
-        W.box("Cornice", a0 - g * d, (a1 if W is FW else FX) + g * d, y0, y1, 0.0, d, "city_stone")
-    a = a0 + 0.1
-    while a + 0.14 < (a1 if W is FW else FX):
-        W.box("Dentil", a, a + 0.14, H - 0.64, H - 0.55, 0.0, 0.09, "city_stone")
-        a += 0.32
-    for a in PIL[key]:
-        top = 7.4 if a > FX - 0.5 and W is not FW else 7.7
-        W.box("Pilaster", a, a + 0.6, 1.09, top - 0.3, 0.0, 0.075, "city_stone")
-        W.box("PilasterBase", a - 0.05, a + 0.65, 1.09, 1.32, 0.0, 0.115, "city_stone")
-        W.box("PilasterCap", a - 0.04, a + 0.64, top - 0.3, top - 0.2, 0.0, 0.1, "city_stone")
-        W.box("PilasterCap", a - 0.08, a + 0.68, top - 0.2, top, 0.0, 0.135, "city_stone")
+    ashlar(W, a0, a1, a0, a1 if W is FW else FX, g, [(a, 7.4 if a > FX - 0.5 and W is not FW else 7.7) for a in PIL[key]], holes)
 saddle(FW, Z0 - 0.17, Z1 + 0.17, H, -T - 0.03, 0.19, 0, "city_stone")
 for W in (FS, FN):
     saddle(W, X0 + 0.02, FX, H, -T - 0.03, 0.19, 0, "city_stone")
 
 
-def relief(W, a0, a1, y0, y1, coin):
-    """A framed stone panel; coin: a carved penny in it."""
-    for (p0, p1, q0, q1) in ((a0, a1, y0, y0 + 0.09), (a0, a1, y1 - 0.09, y1), (a0, a0 + 0.09, y0 + 0.09, y1 - 0.09), (a1 - 0.09, a1, y0 + 0.09, y1 - 0.09)):
-        W.box("PanelMould", p0, p1, q0, q1, 0.0, 0.045, "city_marble")
-    W.box("PanelField", a0 + 0.09, a1 - 0.09, y0 + 0.09, y1 - 0.09, 0.0, 0.015, "city_marble")
-    if coin:
-        a, y = (a0 + a1) / 2, (y0 + y1) / 2
-        disc(W, a, y, 0.52, 0.015, 0.05, "city_stone", "Coin", 24)
-        disc(W, a, y, 0.43, 0.05, 0.065, "city_marble", "CoinField", 24)
-        W.box("CoinP", a - 0.14, a - 0.05, y - 0.26, y + 0.26, 0.065, 0.09, "city_stone")
-        for (p0, p1, q0, q1) in ((-0.05, 0.16, 0.17, 0.26), (-0.05, 0.16, -0.04, 0.05), (0.09, 0.17, 0.05, 0.17)):
-            W.box("CoinP", a + p0, a + p1, y + q0, y + q1, 0.065, 0.09, "city_stone")
-
-
-relief(FS, -25.2, -22.9, 4.75, 7.1, True)
-relief(FS, -28.05, -26.45, 4.75, 7.1, False)
-relief(FS, -25.2, -22.9, 1.5, 3.6, False)
-relief(FS, -28.05, -26.45, 1.5, 3.6, False)
-relief(FN, -28.05, -26.75, 4.75, 7.1, False)
-relief(FN, -25.4, -22.6, 1.5, 3.6, True)
-relief(FN, -28.05, -26.75, 1.5, 3.6, False)
-relief(FW, -38.05, -35.8, 4.75, 7.1, True)
-relief(FW, -38.05, -35.8, 1.5, 3.6, False)
-relief(FW, -34.4, -31.2, 4.75, 7.1, False)
+relief(FS, -25.2, -22.9, 4.75, 7.1, "coin")
+relief(FS, -28.05, -26.45, 4.75, 7.1)
+relief(FS, -25.2, -22.9, 1.5, 3.6)
+relief(FS, -28.05, -26.45, 1.5, 3.6)
+relief(FN, -28.05, -26.75, 4.75, 7.1)
+relief(FN, -25.4, -22.6, 1.5, 3.6, "coin")
+relief(FN, -28.05, -26.75, 1.5, 3.6)
+relief(FW, -38.05, -35.8, 4.75, 7.1, "coin")
+relief(FW, -38.05, -35.8, 1.5, 3.6)
+relief(FW, -34.4, -31.2, 4.75, 7.1)
 
 # ---------------------------------------------------------------- windows
 for (i, (ax, face_, out, a0, a1, y0, y1)) in enumerate(S["boarded"]):
@@ -249,21 +161,7 @@ for (i, (W, r_)) in enumerate([(FE, q) for q in E_OPEN] + [(FN, q) for q in N_OP
 
 # ---------------------------------------------------------------- the entrance
 doorway(FE, DOOR[0], DOOR[1], DOOR[3], T, mk="city_walnut", state="working", paint="paintwood_green")
-for s in (-1, 1):
-    a = MC + s * 1.36
-    FE.box("DoorPilaster", a - 0.17, a + 0.17, 0.3, 3.02, 0.0, 0.1, "city_marble")
-    FE.box("DoorPilBase", a - 0.21, a + 0.21, 0.03, 0.3, 0.0, 0.14, "city_marble")
-    FE.box("DoorPilCap", a - 0.21, a + 0.21, 3.02, 3.14, 0.0, 0.14, "city_marble")
-    # A bronze wall lamp either side (one dead).
-    b = MC + s * 2.0
-    FE.box("SconcePlate", b - 0.07, b + 0.07, 2.05, 2.45, 0.0, 0.03, "brass")
-    FE.box("SconceArm", b - 0.02, b + 0.02, 2.16, 2.2, 0.03, 0.2, "brass")
-    ball("SconceGlobe", FE.P(b, 2.32, 0.2), 0.12, "lit" if s < 0 else "bulb_dead", 6, 12)
-FE.box("DoorEntab", MC - 1.62, MC + 1.62, 3.14, 3.42, 0.0, 0.12, "city_marble")
-FE.box("DoorGeison", MC - 1.74, MC + 1.74, 3.42, 3.52, 0.0, 0.2, "city_marble")
-FE.pts("DoorTympanum", [(a, y, d) for (a, y) in ((MC - 1.6, 3.52), (MC + 1.6, 3.52), (MC, 4.14)) for d in (0.0, 0.1)], "city_marble_green")
-for s in (-1, 1):
-    FE.pts("DoorRaking", [(a, y, d) for (a, y) in ((MC + s * 1.76, 3.52), (MC + s * 1.76, 3.63), (MC, 4.18), (MC, 4.32)) for d in (0.0, 0.18)], "city_marble")
+aedicule(FE, MC, "city_marble_green")
 disc(FE, MC, 3.76, 0.17, 0.1, 0.14, "gold", "DoorCoin", 18)
 plaque(FE, MC - 2.0, 1.5, 0.42, 0.56, "brass")  # opening hours
 for k in range(4):
@@ -304,21 +202,6 @@ for (a, y, s) in ((BREACH[0], 1.1, 1), (BREACH[0], 1.9, 1), (BREACH[1], 0.8, -1)
     FW.tube("Rebar", (a - s * 0.03, y, -0.15), (a + s * 0.13, y + 0.03, -0.1), 0.012, "rust", 6)
     FW.tube("Rebar", (a + s * 0.13, y + 0.03, -0.1), (a + s * 0.17, y + 0.12, 0.03), 0.012, "rust", 6)
 FW.decal("Scorch", BREACH[0] - 0.9, BREACH[1] + 0.9, 3.5, 3.96, "city_grime", d=0.032)
-
-
-def low_rubble(c, rad, seed, n, bricks, mk="city_stone"):
-    """Walk-through rubble: chunks small and low enough to need no collision (under 0.4 m across)."""
-    q = rnd(seed)
-    for _k in range(n):
-        t, d = q.uniform(0, 2 * math.pi), rad * math.sqrt(q.random())
-        x, z = c[0] + d * math.cos(t), c[2] + d * math.sin(t)
-        if clear_of(SPOTS, x, c[1], z):
-            blob("Rubble", (x, c[1], z), q.uniform(0.06, 0.16), q.choice((mk, mk, "concrete")), q.randint(0, 99999), squash=0.8)
-    for _k in range(bricks):
-        t, d = q.uniform(0, 2 * math.pi), rad * 1.2 * math.sqrt(q.random())
-        x, z = c[0] + d * math.cos(t), c[2] + d * math.sin(t)
-        if clear_of(SPOTS, x, c[1], z):
-            obox("Brick", (x, c[1] + 0.04, z), (0.11, 0.035, 0.055), q.choice(("brick", "brick_dk")), yaw=q.uniform(0, 180), roll=q.uniform(-12, 12))
 
 
 low_rubble((-29.9, 0.0, -31.5), 1.1, 851, 24, 14)
@@ -430,38 +313,11 @@ for k in range(5):
     IN.box("RateLine", -22.95, -22.65, 3.0 - 0.18 * k, 3.05 - 0.18 * k, 0.052, 0.062, "poster1")
 r = rnd(871)
 for (W, a, y, w, h) in ((IW, -35.5, 2.1, 0.8, 1.0), (AV, -27.2, 2.3, 0.7, 0.9), (IW, -32.2, 6.65, 1.0, 1.2), (IN, -27.6, 6.0, 0.8, 1.0)):  # past presidents
-    W.box("PortraitFrame", a - w / 2, a + w / 2, y - h / 2, y + h / 2, 0.0, 0.045, "gold")
-    W.box("Portrait", a - w / 2 + 0.08, a + w / 2 - 0.08, y - h / 2 + 0.08, y + h / 2 - 0.08, 0.045, 0.055, r.choice(("book_br", "book_g")))
-    W.box("PortraitCoat", a - 0.19, a + 0.19, y - h / 2 + 0.08, y - 0.08, 0.055, 0.064, "black")
-    disc(W, a, y + 0.08, 0.13, 0.055, 0.067, "beige", "PortraitFace", 14)
-    W.box("PortraitHat", a - 0.15, a + 0.15, y + 0.17, y + 0.2, 0.067, 0.076, "black")
-IE.box("ExitSign", MC - 0.34, MC + 0.34, 3.07, 3.35, 0.0, 0.07, "black")
-IE.box("ExitSignLit", MC - 0.3, MC + 0.3, 3.1, 3.32, 0.07, 0.08, "exit")
-for (k, rows) in enumerate(("111 100 110 100 111", "101 101 010 101 101", "111 010 010 010 111", "111 010 010 010 010")):
-    for (j, row) in enumerate(rows.split()):
-        for run in {"111": [(0, 3)], "110": [(0, 2)], "100": [(0, 1)], "010": [(1, 2)], "101": [(0, 1), (2, 3)]}[row]:
-            e0, e1 = (MC - 0.245 + 0.13 * k + 0.033 * e for e in run)
-            IE.box("ExitLetter", e0, e1, 3.265 - 0.033 * j, 3.298 - 0.033 * j, 0.08, 0.086, "black")
+    portrait(W, a, y, w, h, r.choice(("book_br", "book_g")))
+exit_sign(IE, MC, 3.21, 1)
 
 # ---------------------------------------------------------------- the caved-in roof over the hall
-CX0, CX1, CZ0, CZ1 = -24.5, -22.5, -31.0, -29.0
-r = rnd(880)
-for k in range(4):
-    z = CZ0 + 0.28 + k * 0.48
-    for (e, s) in ((CX0, 1), (CX1, -1)):
-        L = r.uniform(0.18, 0.65)
-        x0, x1 = sorted((e - s * 0.02, e + s * L))
-        box("Joist", x0, x1, 7.74, 7.92, z - 0.05, z + 0.05, "city_wood_dark", collide=False)
-for (ax, e, u0, u1, s) in (("x", CZ0, CX0, CX1, -1), ("x", CZ1, CX0, CX1, 1), ("z", CX0, CZ0, CZ1, -1), ("z", CX1, CZ0, CZ1, 1)):
-    u = u0
-    while u < u1 - 0.15:
-        Lf = min(r.uniform(0.3, 0.6), u1 - u)
-        tip = r.uniform(14, 34)
-        c = (u + Lf / 2, 7.95, e - s * 0.1) if ax == "x" else (e - s * 0.1, 7.95, u + Lf / 2)
-        h = (Lf / 2, 0.012, 0.12) if ax == "x" else (0.12, 0.012, Lf / 2)
-        obox("Flap", c, h, "roof", pitch=(tip * s if ax == "x" else 0), roll=(-tip * s if ax == "z" else 0),
-             pivot=((u + Lf / 2, 7.97, e) if ax == "x" else (e, 7.97, u + Lf / 2)))
-        u += Lf + r.uniform(0.02, 0.2)
+caved_roof(-24.5, -22.5, -31.0, -29.0, 880)
 low_rubble((-23.5, 0.02, -30.4), 0.85, 881, 16, 5, "city_plaster_cream")
 for (x, z) in ((-28.0, -37.9), (-22.4, -37.5), (-27.9, -28.2)):  # vents, low
     tube("Vent", (x, 8.0, z), (x, 8.3, z), 0.09, "steel", 8)
@@ -469,40 +325,16 @@ for (x, z) in ((-28.0, -37.9), (-22.4, -37.5), (-27.9, -28.2)):  # vents, low
 box("Drain", -28.6, -28.3, 8.0, 8.02, -33.2, -32.9, "steel_dk", collide=False)
 
 # ---------------------------------------------------------------- lights, each in its fitting
-CH = (-23.35, 5.5, -34.3)  # the chandelier
-tube("ChandRod", (CH[0], 7.7, CH[2]), (CH[0], CH[1], CH[2]), 0.018, "brass", 8)
-lathe("ChandRose", CH[0], CH[2], [(7.6, 0.1), (7.7, 0.24)], "brass", 14)
-lathe("ChandHub", CH[0], CH[2], [(CH[1] - 0.18, 0.05), (CH[1] - 0.06, 0.15), (CH[1] + 0.1, 0.12), (CH[1] + 0.22, 0.04)], "brass", 14)
-for k in range(8):
-    t = 2 * math.pi * k / 8 + 0.2
-    ex, ez = CH[0] + 0.72 * math.cos(t), CH[2] + 0.72 * math.sin(t)
-    mx, mz = CH[0] + 0.4 * math.cos(t), CH[2] + 0.4 * math.sin(t)
-    tube("ChandArm", (CH[0], CH[1], CH[2]), (mx, CH[1] - 0.14, mz), 0.018, "brass", 6)
-    tube("ChandArm", (mx, CH[1] - 0.14, mz), (ex, CH[1] + 0.02, ez), 0.018, "brass", 6)
-    lathe("ChandCup", ex, ez, [(CH[1] + 0.0, 0.03), (CH[1] + 0.06, 0.08)], "brass", 10)
-    ball("ChandBulb", (ex, CH[1] + 0.15, ez), 0.095, "bulb_dead" if k in (2, 5) else "bulb", 5, 10)
-ball("ChandBulb", (CH[0], CH[1] - 0.27, CH[2]), 0.11, "bulb", 5, 12)
-fixture_light("bulb", (CH[0], CH[1] - 0.42, CH[2]), energy=1.9, rng=8.0)
+chandelier((-23.35, 5.5, -34.3), 7.7, dead=(2, 5), energy=1.9, rng=8.0)
 tube_light((-27.0, 3.695, -31.0), 1.4, "z", 5)
 fixture_light("tube", (-27.0, 3.45, -31.0), "flicker", rng=6.0)
 tube_light((-26.9, 3.695, -35.4), 1.2, "x", 6)
 fixture_light("tube", (-26.9, 3.45, -35.4), rng=4.5)
-for (x, z, live) in ((-27.0, -34.2, True), (-27.0, -30.2, True)):  # the mezzanine's pendants
-    tube("PendantRod", (x, 7.7, z), (x, 6.75, z), 0.012, "brass", 6)
-    lathe("PendantShade", x, z, [(6.5, 0.3), (6.7, 0.12), (6.78, 0.06)], "green_paint", 14)
-    ball("PendantBulb", (x, 6.49, z), 0.09, "bulb" if live else "bulb_dead", 5, 10)
-    fixture_light("bulb", (x, 6.34, z), energy=1.2, rng=5.5)
+for z in (-34.2, -30.2):  # the mezzanine's pendants
+    pendant(-27.0, z, 7.7, 0.95, energy=1.2, rng=5.5)
 fixture_light("lamp", FE.P(MC - 2.0, 2.32, 0.36), energy=0.9, rng=3.5)
 # The portico's lantern.
-LX, LZ = -20.4, MC
-tube("LanternChain", (LX, 7.4, LZ), (LX, 5.62, LZ), 0.014, "steel_dk", 6)
-lathe("LanternCap", LX, LZ, [(5.4, 0.26), (5.62, 0.05)], "brass", 8)
-lathe("LanternGlobe", LX, LZ, [(4.98, 0.14), (5.1, 0.19), (5.4, 0.19)], "lit", 12)
-lathe("LanternFoot", LX, LZ, [(4.86, 0.05), (4.98, 0.18)], "brass", 8)
-for k in range(6):
-    t = 2 * math.pi * k / 6
-    tube("LanternBar", (LX + 0.205 * math.cos(t), 4.97, LZ + 0.205 * math.sin(t)), (LX + 0.205 * math.cos(t), 5.42, LZ + 0.205 * math.sin(t)), 0.012, "brass", 6)
-fixture_light("bulb", (LX, 4.76, LZ), energy=1.5, rng=6.5)
+lantern(-20.4, MC, 7.4, 4.86)
 desk_lamp(furniture_xf("bank", "ManagerDesk"), -0.35, -0.3)
 
 # ---------------------------------------------------------------- pipes, plants, grime
