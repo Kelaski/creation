@@ -9,13 +9,13 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"self_kill", &"spray",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray",
 ]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
-	&"loadout": "Loadout (while dead)", &"self_kill": "Kill yourself", &"spray": "Spray",
+	&"loadout": "Loadout (while dead)", &"spray": "Spray",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
@@ -91,13 +91,19 @@ static var toggle_crouch: bool = false
 static var mouse_strafe: bool = false
 static var fov: float = 100.0
 static var weapon_fov: float = 100.0
-static var fullscreen: bool = false
+static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
+static var monitor: int = -1  ## the screen to show on; -1 wherever the window is
 static var vsync: bool = true
 static var max_fps: int = 0
 static var render_scale: float = 1.0
 ## How big menus and the HUD are, on top of the size picked for the window (ui_scale_for).
 static var ui_scale: float = 1.0
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
+static var antialiasing: int = 3  ## VideoQuality.ANTIALIASING (MSAA 2x + FXAA)
+static var upscaler: int = 0  ## VideoQuality.UPSCALERS, used when the render scale is under 100%
+static var brightness: float = 1.0  ## after tone mapping, VideoQuality.BRIGHTNESS_MIN..MAX
+static var glow: bool = true
+static var ssao: int = 1  ## ambient occlusion: 0 off, 1 low, 2 high
 static var show_sprays: bool = true  ## other players' sprays (your own always shows)
 static var show_speedometer: bool = true  ## the speed readout above the health panel
 static var show_debug_stats: bool = false  ## the debug statistics overlay (F3 flips it too)
@@ -142,12 +148,19 @@ static func value(setting: StringName) -> Variant:
 		&"mouse_strafe": return mouse_strafe
 		&"fov": return fov
 		&"weapon_fov": return weapon_fov
-		&"fullscreen": return fullscreen
+		&"window_mode": return window_mode
+		&"monitor": return monitor
 		&"vsync": return vsync
 		&"max_fps": return max_fps
 		&"render_scale": return render_scale
 		&"ui_scale": return ui_scale
 		&"shadows": return shadows
+		&"antialiasing": return antialiasing
+		&"upscaler": return upscaler
+		&"brightness": return brightness
+		&"glow": return glow
+		&"ssao": return ssao
+		&"quality_preset": return VideoQuality.preset_of()
 		&"show_sprays": return show_sprays
 		&"show_speedometer": return show_speedometer
 		&"show_debug_stats": return show_debug_stats
@@ -189,12 +202,19 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"mouse_strafe": mouse_strafe = bool(v)
 		&"fov": fov = float(v)
 		&"weapon_fov": weapon_fov = float(v)
-		&"fullscreen": fullscreen = bool(v)
+		&"window_mode": window_mode = clampi(int(v), 0, VideoQuality.WINDOW_MODES.size() - 1)
+		&"monitor": monitor = maxi(int(v), -1)
 		&"vsync": vsync = bool(v)
 		&"max_fps": max_fps = clamp_fps(int(v))
 		&"render_scale": render_scale = float(v)
 		&"ui_scale": ui_scale = clampf(float(v), UI_SCALE_MIN, UI_SCALE_MAX)
-		&"shadows": shadows = int(v)
+		&"shadows": shadows = clampi(int(v), 0, SHADOW_SIZES.size() - 1)
+		&"antialiasing": antialiasing = clampi(int(v), 0, VideoQuality.ANTIALIASING.size() - 1)
+		&"upscaler": upscaler = clampi(int(v), 0, VideoQuality.UPSCALERS.size() - 1)
+		&"brightness": brightness = clampf(float(v), VideoQuality.BRIGHTNESS_MIN, VideoQuality.BRIGHTNESS_MAX)
+		&"glow": glow = bool(v)
+		&"ssao": ssao = clampi(int(v), 0, VideoQuality.SSAO_LEVELS.size() - 1)
+		&"quality_preset": VideoQuality.use_preset(int(v))
 		&"show_sprays": show_sprays = bool(v)
 		&"show_speedometer": show_speedometer = bool(v)
 		&"show_debug_stats": show_debug_stats = bool(v)
@@ -234,12 +254,18 @@ static func reset() -> void:
 	mouse_strafe = false
 	fov = 100.0
 	weapon_fov = 100.0
-	fullscreen = false
+	window_mode = 0
+	monitor = -1
 	vsync = true
 	max_fps = 0
 	render_scale = 1.0
 	ui_scale = 1.0
 	shadows = 1
+	antialiasing = 3
+	upscaler = 0
+	brightness = 1.0
+	glow = true
+	ssao = 1
 	show_sprays = true
 	show_speedometer = true
 	show_debug_stats = false
@@ -329,12 +355,20 @@ static func load_file() -> void:
 	mouse_strafe = bool(cfg.get_value("controls", "mouse_strafe", mouse_strafe))
 	fov = float(cfg.get_value("video", "fov", fov))
 	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
-	fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
+	# Files from before window modes hold only "fullscreen" (borderless).
+	var old_full: bool = bool(cfg.get_value("video", "fullscreen", false))
+	window_mode = int(cfg.get_value("video", "window_mode", 1 if old_full else window_mode))
+	monitor = int(cfg.get_value("video", "monitor", monitor))
 	vsync = bool(cfg.get_value("video", "vsync", vsync))
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
 	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
+	antialiasing = int(cfg.get_value("video", "antialiasing", antialiasing))
+	upscaler = int(cfg.get_value("video", "upscaler", upscaler))
+	brightness = float(cfg.get_value("video", "brightness", brightness))
+	glow = bool(cfg.get_value("video", "glow", glow))
+	ssao = int(cfg.get_value("video", "ssao", ssao))
 	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
 	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
 	show_debug_stats = bool(cfg.get_value("video", "show_debug_stats", show_debug_stats))
@@ -387,12 +421,18 @@ static func save() -> void:
 	cfg.set_value("controls", "mouse_strafe", mouse_strafe)
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "weapon_fov", weapon_fov)
-	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("video", "window_mode", window_mode)
+	cfg.set_value("video", "monitor", monitor)
 	cfg.set_value("video", "vsync", vsync)
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "ui_scale", ui_scale)
 	cfg.set_value("video", "shadows", shadows)
+	cfg.set_value("video", "antialiasing", antialiasing)
+	cfg.set_value("video", "upscaler", upscaler)
+	cfg.set_value("video", "brightness", brightness)
+	cfg.set_value("video", "glow", glow)
+	cfg.set_value("video", "ssao", ssao)
 	cfg.set_value("video", "show_sprays", show_sprays)
 	cfg.set_value("video", "show_speedometer", show_speedometer)
 	cfg.set_value("video", "show_debug_stats", show_debug_stats)
@@ -439,6 +479,12 @@ static func clamp_values() -> void:
 	minimap_shape = clampi(minimap_shape, 0, MINIMAP_SHAPES.size() - 1)
 	minimap_opacity = clampf(minimap_opacity, MINIMAP_OPACITY_MIN, 1.0)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
+	window_mode = clampi(window_mode, 0, VideoQuality.WINDOW_MODES.size() - 1)
+	monitor = maxi(monitor, -1)
+	antialiasing = clampi(antialiasing, 0, VideoQuality.ANTIALIASING.size() - 1)
+	upscaler = clampi(upscaler, 0, VideoQuality.UPSCALERS.size() - 1)
+	brightness = clampf(brightness, VideoQuality.BRIGHTNESS_MIN, VideoQuality.BRIGHTNESS_MAX)
+	ssao = clampi(ssao, 0, VideoQuality.SSAO_LEVELS.size() - 1)
 	max_fps = clamp_fps(max_fps)
 	volume_master = clampf(volume_master, 0.0, 1.0)
 	volume_sfx = clampf(volume_sfx, 0.0, 1.0)
@@ -464,14 +510,14 @@ static func apply() -> void:
 
 
 static func apply_video() -> void:
+	VideoQuality.apply_window()
 	if DisplayServer.get_name() != "headless":
-		var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-		if DisplayServer.window_get_mode() != mode:
-			DisplayServer.window_set_mode(mode)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = max_fps
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	root.scaling_3d_scale = render_scale
+	VideoQuality.apply_viewport(root)
+	VideoQuality.apply_environments(root.get_tree())
 	apply_ui_scale()
 	if not root.size_changed.is_connected(apply_ui_scale):
 		root.size_changed.connect(apply_ui_scale)

@@ -5,7 +5,7 @@ extends Control
 
 signal leave_pressed
 
-const INVITE_FALLBACK: String = "Steam overlay is off: invite from your Steam friends list."
+const INVITE_FAILED: String = "Steam couldn't send that invite. Try again."
 
 @onready var _players: VBoxContainer = %Players
 @onready var _host_settings: VBoxContainer = %HostSettings
@@ -27,6 +27,7 @@ var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + Ti
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
 @onready var _invite_note: Label = %InviteNote
+var _invite_ui: InviteFriends  ## the invite screen, made on first use
 @onready var _swatches: HBoxContainer = %Swatches
 @onready var _color_head: Label = $Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/ColorHead
 ## What the host picked, in one line, for everyone without the host's controls.
@@ -89,7 +90,7 @@ func _ready() -> void:
 	_start_confirm.confirmed.connect(Lobby.start_match)
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
-	_invite.visible = NetSession.is_steam()  # Steam's invite window; nothing to invite to over ENet
+	_invite.visible = NetSession.steam.in_lobby()  # a Steam lobby to invite to (none over ENet)
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""
 	($Margin/Root/Bar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 10))
@@ -391,10 +392,25 @@ func _on_ready_toggled(on: bool) -> void:
 	Lobby.req_lobby_ready.rpc_id(Lobby.HOST_ID, on)
 
 
-## Steam's invite window, or (overlay off, e.g. a game Steam didn't launch) how to invite instead.
+## Opens the game's own invite screen (our online Steam friends), filled fresh each time.
 func _on_invite_pressed() -> void:
-	if not NetSession.steam.invite_overlay():
-		_invite_note.text = INVITE_FALLBACK
+	if _invite_ui == null:
+		_invite_ui = InviteFriends.new()
+		add_child(_invite_ui)
+		_invite_ui.invite_pressed.connect(_on_friend_invited)
+		_invite_ui.refresh_pressed.connect(_fill_invite_ui)
+	_invite_note.text = ""
+	_fill_invite_ui()
+	_invite_ui.show()
+
+
+func _fill_invite_ui() -> void:
+	_invite_ui.show_friends(NetSession.steam.friends())
+
+
+func _on_friend_invited(steam_id: int) -> void:
+	if not NetSession.steam.invite(steam_id):
+		_invite_note.text = INVITE_FAILED
 
 
 func _on_join_match_pressed() -> void:

@@ -19,8 +19,8 @@ from mathutils import Matrix
 OUT = ROOT + "assets/models/characters/"
 DATA_OUT = ROOT + "player/player_hitboxes_data.gd"
 HEIGHT = 1.584  # the movement capsule's standing height (MoveTuning.stand_h)
-# MPFB macro sliders (0..1). gender 1 = male; everything else average.
-MACRO = {"gender": 1.0, "age": 0.5, "muscle": 0.5, "weight": 0.5, "proportions": 0.5, "height": 0.5,
+# MPFB macro sliders (0..1). gender 1 = male; a bit stockier than average (0.5), so players are easier to see.
+MACRO = {"gender": 1.0, "age": 0.5, "muscle": 0.75, "weight": 0.7, "proportions": 0.5, "height": 0.5,
          "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.33, "caucasian": 0.33, "african": 0.33}}
 # The gun others see sits at HOLD (WorldModel.hold_position in player/player.tscn: keep them the
 # same), at chest height in front of the right shoulder. The right wrist goes on its grip; the left
@@ -32,6 +32,7 @@ GRIP_L = (-0.061, -0.067, -0.012)
 ELBOW_R = (0.45, 0.95, -0.05)
 ELBOW_L = (-0.15, 0.85, -0.25)
 FINGER_CURL_DEG = 55.0  # a loose fist round the grip
+THICKEN = 0.018  # m the torso, arms and legs are pushed out along their normals; head, hands and feet keep their size
 DECIMATE = 0.3  # keep this share of the MPFB mesh's faces
 # Crouch pose (must fit the 1.012 m crouched capsule): hips this high and this far back of the
 # ankles, the upper body leaning forward this much about the hips; the head stays level.
@@ -66,6 +67,24 @@ def part_of_bone(n):
 def g(v):
     """Blender (final, turned and scaled) -> Godot coordinates."""
     return Vector((v.x, v.z, -v.y))
+
+
+def _thicken(me, names):
+    """Pushes the body out by THICKEN, fading to nothing at the head, hands and feet by bone weight,
+    so it stays smooth and the standing and crouched meshes get the same amount per vertex."""
+    ns = [n.vector.copy() for n in me.vertex_normals]
+    for v, n in zip(me.vertices, ns):
+        full = total = 0.0
+        for ge in v.groups:
+            b = names.get(ge.group)
+            if b is None:
+                continue
+            total += ge.weight
+            if part_of_bone(b) not in ("head", "foot_r", "foot_l") and not b.startswith(("wrist", "finger", "metacarpal")):
+                full += ge.weight
+        if total > 0.0:
+            v.co += n * (THICKEN * full / total)
+    me.update()
 
 
 def _ctx():
@@ -151,6 +170,8 @@ def build():
     dg.update()
     me = bpy.data.meshes.new_from_object(human.evaluated_get(dg), depsgraph=dg)
     me.transform(M)
+    deform = {i: n for i, n in names.items() if n in bones}
+    _thicken(me, deform)
     # Keep the whole body's smooth normals on every part, so the cuts between parts don't show.
     nrm = me.attributes.new("nrm", "FLOAT_VECTOR", "POINT")
     for i, n in enumerate(me.vertex_normals):
@@ -212,6 +233,7 @@ def build():
     dg.update()
     me_c = bpy.data.meshes.new_from_object(human.evaluated_get(dg), depsgraph=dg)
     me_c.transform(M)
+    _thicken(me_c, deform)
     assert len(me_c.vertices) == len(me.vertices), "the crouch pose changed the vertex count"
     cpos = me.attributes.new("cpos", "FLOAT_VECTOR", "POINT")
     for i, v in enumerate(me_c.vertices):
@@ -267,6 +289,7 @@ def build():
         return ds[int(0.995 * (len(ds) - 1))] + RADIUS_PAD if ds else 0.05
 
     hit = {}
+    ends = {}  # a shin's real ankle: the foot hangs from it
     neck = L["neck02"]
     # Head: up the middle from the neck to a radius below the top of the head.
     top = max(p.y for p in pts["head"])
@@ -289,7 +312,12 @@ def build():
     hit["pelvis"] = [Vector((0, hip_y, L["spine05"].z)), Vector((0, L["spine03"].y, L["spine03"].z))]
     for sd, k in (("R", "_r"), ("L", "_l")):
         hit["thigh" + k] = [L["upperleg01." + sd], L["lowerleg01." + sd]]
-        hit["shin" + k] = [L["lowerleg01." + sd], L["foot." + sd]]
+        knee, ankle = L["lowerleg01." + sd], L["foot." + sd]
+        ends["shin" + k] = ankle
+        low = radius("shin" + k, knee, ankle) - 0.015  # the capsule's round end stays off the floor
+        if ankle.y < low:
+            ankle = knee.lerp(ankle, (knee.y - low) / (knee.y - ankle.y))
+        hit["shin" + k] = [knee, ankle]
         fp = pts["foot" + k]
         fx = sum(p.x for p in fp) / len(fp)
         heel = max(p.z for p in fp)
@@ -304,7 +332,7 @@ def build():
     head_top = (hit["head"][1] + crouch["head"].to_translation()).y + rad["head"]
     print("crouched head top %.3f (capsule 1.012)" % head_top)
 
-    _write_data(hit, rad, crouch, arms_shift)
+    _write_data(hit, rad, crouch, arms_shift, ends)
     tris = 0
     for ob in objs.values():
         ob.data.calc_loop_triangles()
@@ -395,7 +423,7 @@ def _tf(m):
     return "Transform3D(%s, %s, %s, %s)" % (_v3(cols[0]), _v3(cols[1]), _v3(cols[2]), _v3(t))
 
 
-def _write_data(hit, rad, crouch, arms_shift):
+def _write_data(hit, rad, crouch, arms_shift, ends):
     order = ["head", "chest", "pelvis", "thigh_r", "shin_r", "foot_r", "thigh_l", "shin_l", "foot_l"]
     joint = {"shin_r": "thigh_r", "foot_r": "shin_r", "shin_l": "thigh_l", "foot_l": "shin_l"}
     lines = [
@@ -404,12 +432,14 @@ def _write_data(hit, rad, crouch, arms_shift):
         "## edit by hand, regenerate. PlayerHitboxes reads it.",
         "",
         "## name, zone (PlayerHitboxes.Zone), r, standing core segment a..b, the crouch pose as a",
-        "## turn-and-move of the standing part, and the part it hangs from (\"joint\").",
+        "## turn-and-move of the standing part, the part it hangs from (\"joint\"), and a shin's ankle (\"end\").",
         "const PARTS: Array[Dictionary] = [",
     ]
     for n in order:
         z = ZONE[n.split("_")[0]]
         j = (', "joint": "%s"' % joint[n]) if n in joint else ""
+        if n in ends:
+            j += ', "end": %s' % _v3(ends[n])
         lines.append('\t{"name": "%s", "zone": %d, "r": %.4f, "a": %s, "b": %s%s,' % (n, z, rad[n], _v3(hit[n][0]), _v3(hit[n][1]), j))
         lines.append('\t\t"crouch": %s},' % _tf(crouch[n]))
     lines.append("]")

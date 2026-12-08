@@ -58,8 +58,6 @@ static func display_name(id: String) -> String:
 	match id:
 		"thrown":
 			return "Thrown Gun"
-		"suicide":
-			return "Suicide"
 		"stuck":
 			return "Stuck in a Wall"
 	var w: WeaponStats = of(id)

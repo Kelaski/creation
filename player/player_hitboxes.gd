@@ -17,7 +17,8 @@ enum Zone { HEAD, TORSO, LEGS }
 const _DATA: GDScript = preload("res://player/player_hitboxes_data.gd")
 ## The parts, measured from the model by its generator (player_hitboxes_data.gd): name, zone, r,
 ## standing core segment a..b, "crouch" (the turn-and-move from standing to crouched) and "joint"
-## (the part a shin or foot hangs from: it moves with that part's b, so knees and ankles stay joined).
+## (the part a shin or foot hangs from: it moves with that part's b, so knees and ankles stay joined;
+## a shin's capsule stops short of the floor, so it gives its ankle as "end" instead).
 const PARTS: Array[Dictionary] = _DATA.PARTS
 ## How far the arms (drawn, not hittable) and the held gun move when crouched; they keep their angle.
 const ARMS_CROUCH_SHIFT: Vector3 = _DATA.ARMS_CROUCH_SHIFT
@@ -57,7 +58,7 @@ static func segment(part: Dictionary, c: float) -> Array[Vector3]:
 
 
 ## Moves the part from its standing pose to crouch blend `c`: its turn eases in, and its a goes in
-## a straight line to the crouched spot (or stays on its parent's b, for a shin or foot).
+## a straight line to the crouched spot (or stays on its parent's end, for a shin or foot).
 ## PlayerVisuals puts each mesh part at this transform (the model is built standing).
 static func part_transform(part: Dictionary, c: float) -> Transform3D:
 	var full: Transform3D = part.crouch
@@ -66,7 +67,8 @@ static func part_transform(part: Dictionary, c: float) -> Transform3D:
 	var a2: Vector3 = a.lerp(full * a, c)
 	if part.has("joint"):
 		var parent: Dictionary = part_named(part.joint)
-		a2 = segment(parent, c)[1] + (a - (parent.b as Vector3))
+		var end: Vector3 = parent.get("end", parent.b)
+		a2 = part_transform(parent, c) * end + (a - end)
 	return Transform3D(basis, a2 - basis * a)
 
 

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/video_settings_check.gd" id="1_vid"]
+
+[node name="VideoSettingsCheck" type="Node"]
+script = ExtResource("1_vid")
