@@ -2,6 +2,20 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
 [ext_resource type="PackedScene" uid="uid://c8c7qmjv0xu7f" path="res://assets/models/buildings/school_brutal.glb" id="2_mdl"]
+[ext_resource type="PackedScene" path="res://props/interior/bleachers.tscn" id="f_bleachers"]
+[ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="f_bookcase"]
+[ext_resource type="PackedScene" path="res://props/interior/card_catalog.tscn" id="f_card_catalog"]
+[ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="f_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/food_table.tscn" id="f_food_table"]
+[ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="f_fridge"]
+[ext_resource type="PackedScene" path="res://props/interior/lockers.tscn" id="f_lockers"]
+[ext_resource type="PackedScene" path="res://props/interior/reading_table.tscn" id="f_reading_table"]
+[ext_resource type="PackedScene" path="res://props/interior/school_desk.tscn" id="f_school_desk"]
+[ext_resource type="PackedScene" path="res://props/interior/sculpture.tscn" id="f_sculpture"]
+[ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="f_sofa"]
+[ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="f_teacher_desk"]
+[ext_resource type="PackedScene" path="res://props/interior/vending_machine.tscn" id="f_vending_machine"]
+[ext_resource type="PackedScene" path="res://props/interior/weight_bench.tscn" id="f_weight_bench"]
 
 [node name="school_brutal" type="Node3D"]
 script = ExtResource("1_bld")
@@ -14,3 +28,258 @@ floors = 3
 [node name="Model" parent="." instance=ExtResource("2_mdl")]
 
 [node name="Furniture" type="Node3D" parent="."]
+
+[node name="Lockers0" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0.015, -2)
+
+[node name="Lockers1" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.1, 0.015, -2)
+
+[node name="SchoolDesk0" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.015, -9.2)
+
+[node name="SchoolDesk1" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.015, -7.6)
+
+[node name="SchoolDesk2" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.1, 0.015, -9.2)
+
+[node name="SchoolDesk3" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.1, 0.015, -7.6)
+
+[node name="SchoolDesk4" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 0.015, -9.2)
+
+[node name="SchoolDesk5" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 0.015, -7.6)
+
+[node name="Lockers2" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 4, -2)
+
+[node name="Lockers3" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.1, 4, -2)
+
+[node name="Lockers4" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.9, 4, -2)
+
+[node name="SchoolDesk6" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 4, -9.4)
+
+[node name="SchoolDesk7" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 4, -7.8)
+
+[node name="SchoolDesk8" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 4, -9.4)
+
+[node name="SchoolDesk9" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 4, -7.8)
+
+[node name="SchoolDesk10" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 4, -9.4)
+
+[node name="SchoolDesk11" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 4, -7.8)
+
+[node name="TeacherDesk0" parent="Furniture" instance=ExtResource("f_teacher_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.4, 4, -11.1)
+
+[node name="SchoolDesk12" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 4, -9.2)
+
+[node name="SchoolDesk13" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 4, -7.6)
+
+[node name="SchoolDesk14" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 4, -9.2)
+
+[node name="SchoolDesk15" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 4, -7.6)
+
+[node name="SchoolDesk16" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 4, -9.2)
+
+[node name="SchoolDesk17" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 4, -7.6)
+
+[node name="SchoolDesk18" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.4, 4, -9.2)
+
+[node name="SchoolDesk19" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.4, 4, -7.6)
+
+[node name="TeacherDesk1" parent="Furniture" instance=ExtResource("f_teacher_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 4, -11.1)
+
+[node name="Lockers5" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 8, -2)
+
+[node name="Lockers6" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.1, 8, -2)
+
+[node name="Lockers7" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.9, 8, -2)
+
+[node name="SchoolDesk20" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 8, -9.4)
+
+[node name="SchoolDesk21" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 8, -7.8)
+
+[node name="SchoolDesk22" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 8, -9.4)
+
+[node name="SchoolDesk23" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 8, -7.8)
+
+[node name="SchoolDesk24" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 8, -9.4)
+
+[node name="SchoolDesk25" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 8, -7.8)
+
+[node name="TeacherDesk2" parent="Furniture" instance=ExtResource("f_teacher_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.4, 8, -11.1)
+
+[node name="SchoolDesk26" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 8, -9.2)
+
+[node name="SchoolDesk27" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 8, -7.6)
+
+[node name="SchoolDesk28" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 8, -9.2)
+
+[node name="SchoolDesk29" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 8, -7.6)
+
+[node name="SchoolDesk30" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 8, -9.2)
+
+[node name="SchoolDesk31" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 8, -7.6)
+
+[node name="SchoolDesk32" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.4, 8, -9.2)
+
+[node name="SchoolDesk33" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.4, 8, -7.6)
+
+[node name="TeacherDesk3" parent="Furniture" instance=ExtResource("f_teacher_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5, 8, -11.1)
+
+[node name="FoodTable0" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0.015, 5)
+
+[node name="FoodTable1" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0.015, 8)
+
+[node name="FoodTable2" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5, 0.015, 5)
+
+[node name="FoodTable3" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5, 0.015, 8)
+
+[node name="Counter0" parent="Furniture" instance=ExtResource("f_counter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0.015, 11.1)
+
+[node name="VendingMachine0" parent="Furniture" instance=ExtResource("f_vending_machine")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.015, 11.1)
+
+[node name="Fridge0" parent="Furniture" instance=ExtResource("f_fridge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.2, 0.015, 11.2)
+
+[node name="Bleachers0" parent="Furniture" instance=ExtResource("f_bleachers")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 10.4)
+
+[node name="WeightBench0" parent="Furniture" instance=ExtResource("f_weight_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6.6, 0.015, 9.8)
+
+[node name="Lockers8" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.3, 0.015, 6.4)
+
+[node name="WeightBench1" parent="Furniture" instance=ExtResource("f_weight_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6.6, 0.015, 6.6)
+
+[node name="Bookcase0" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.6, 4, 7)
+
+[node name="Bookcase1" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.6, 4, 8.6)
+
+[node name="Bookcase2" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -8.6, 4, 10.2)
+
+[node name="Bookcase3" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.6, 4, 7)
+
+[node name="Bookcase4" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.6, 4, 8.6)
+
+[node name="Bookcase5" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.6, 4, 10.2)
+
+[node name="Bookcase6" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.6, 4, 7)
+
+[node name="Bookcase7" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.6, 4, 8.6)
+
+[node name="Bookcase8" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.6, 4, 10.2)
+
+[node name="ReadingTable0" parent="Furniture" instance=ExtResource("f_reading_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.1, 4, 8.6)
+
+[node name="CardCatalog0" parent="Furniture" instance=ExtResource("f_card_catalog")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 4, 11.2)
+
+[node name="SchoolDesk34" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.4, 4, 6.6)
+
+[node name="SchoolDesk35" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.4, 4, 8.2)
+
+[node name="SchoolDesk36" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 4, 6.6)
+
+[node name="SchoolDesk37" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 4, 8.2)
+
+[node name="SchoolDesk38" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.6, 4, 6.6)
+
+[node name="SchoolDesk39" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.6, 4, 8.2)
+
+[node name="TeacherDesk4" parent="Furniture" instance=ExtResource("f_teacher_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 4, 10.8)
+
+[node name="SchoolDesk40" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 8, 6.6)
+
+[node name="SchoolDesk41" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 8, 8.2)
+
+[node name="SchoolDesk42" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6.4, 8, 6.6)
+
+[node name="SchoolDesk43" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6.4, 8, 8.2)
+
+[node name="SchoolDesk44" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.8, 8, 6.6)
+
+[node name="SchoolDesk45" parent="Furniture" instance=ExtResource("f_school_desk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.8, 8, 8.2)
+
+[node name="TeacherDesk5" parent="Furniture" instance=ExtResource("f_teacher_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 8, 10.8)
+
+[node name="Sofa0" parent="Furniture" instance=ExtResource("f_sofa")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 8, 11.1)
+
+[node name="FoodTable4" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.1, 8, 8.2)
+
+[node name="Sculpture0" parent="Furniture" instance=ExtResource("f_sculpture")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6.4, 8, 8.4)

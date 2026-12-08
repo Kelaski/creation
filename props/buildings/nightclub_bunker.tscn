@@ -2,6 +2,11 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
 [ext_resource type="PackedScene" uid="uid://bexvouuvuqul3" path="res://assets/models/buildings/nightclub_bunker.glb" id="2_mdl"]
+[ext_resource type="PackedScene" path="res://props/interior/club_bar.tscn" id="f_club_bar"]
+[ext_resource type="PackedScene" path="res://props/interior/club_booth.tscn" id="f_club_booth"]
+[ext_resource type="PackedScene" path="res://props/interior/club_speaker.tscn" id="f_club_speaker"]
+[ext_resource type="PackedScene" path="res://props/interior/club_table.tscn" id="f_club_table"]
+[ext_resource type="PackedScene" path="res://props/interior/dj_booth.tscn" id="f_dj_booth"]
 
 [node name="nightclub_bunker" type="Node3D"]
 script = ExtResource("1_bld")
@@ -13,3 +18,78 @@ text_color = Color(0.35, 1, 0.75, 1)
 [node name="Model" parent="." instance=ExtResource("2_mdl")]
 
 [node name="Furniture" type="Node3D" parent="."]
+
+[node name="DjBooth0" parent="Furniture" instance=ExtResource("f_dj_booth")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.4, 0.015, -3.4)
+
+[node name="ClubSpeaker0" parent="Furniture" instance=ExtResource("f_club_speaker")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.8, 0.015, -3.9)
+
+[node name="ClubSpeaker1" parent="Furniture" instance=ExtResource("f_club_speaker")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.6, 0.015, -3.9)
+
+[node name="ClubBar0" parent="Furniture" instance=ExtResource("f_club_bar")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.8, 0.9, -2.8)
+
+[node name="ClubBar1" parent="Furniture" instance=ExtResource("f_club_bar")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.8, 0.9, -0.75)
+
+[node name="ClubBooth0" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.9, 0.9, -7.4)
+
+[node name="ClubBooth1" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.8, 0.9, -7.9)
+
+[node name="ClubTable0" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.8, 0.9, -6.4)
+
+[node name="ClubBooth2" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6, 0.9, 4.8)
+
+[node name="ClubBooth3" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6, 0.9, 7)
+
+[node name="ClubTable1" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.7, 0.9, 5.9)
+
+[node name="ClubBooth4" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.9, 4.2, -6)
+
+[node name="ClubBooth5" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.9, 4.2, -3)
+
+[node name="ClubBooth6" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.9, 4.2, 0)
+
+[node name="ClubBooth7" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -6.9, 4.2, 3)
+
+[node name="ClubTable2" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.6, 4.2, -4.5)
+
+[node name="ClubTable3" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.6, 4.2, 1.5)
+
+[node name="ClubBooth8" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2, 4.2, -8)
+
+[node name="ClubBooth9" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 4.2, -8)
+
+[node name="ClubTable4" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.5, 4.2, -7.4)
+
+[node name="ClubBooth10" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 4.2, 8)
+
+[node name="ClubBooth11" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 4.2, 8)
+
+[node name="ClubBooth12" parent="Furniture" instance=ExtResource("f_club_booth")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 4.2, 8)
+
+[node name="ClubTable5" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.4, 4.2, 6.6)
+
+[node name="ClubTable6" parent="Furniture" instance=ExtResource("f_club_table")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.8, 4.2, 6.6)

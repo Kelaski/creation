@@ -96,7 +96,7 @@ def inner_runs(levels, ins, skip=()):
 
 
 def dress(levels, inside, skirt="city_wood_dark", rail=None, rail_y=1.1, frame="frame", outer_paint="doorpaint",
-          inner_paint="doorpaint_green", states=None, step="city_concrete", nose="steel_dk", skip=(), outer_frame=None, base0=0.015):
+          inner_paint="doorpaint_green", states=None, step="city_concrete", nose="steel_dk", skip=(), outer_frame=None, base0=0.015, outer_state="working"):
     """Steps on every flight, a frame and a door in every doorway, skirtings (and dado rails) round every
     room. levels: the floor heights; states: {(axis, plane0, a0, y): door state} for the few that matter."""
     ins = inside if callable(inside) else (lambda p: in_boxes(p, inside))
@@ -115,7 +115,7 @@ def dress(levels, inside, skirt="city_wood_dark", rail=None, rail_y=1.1, frame="
                 doorway(W, o0, o1, b1 - b0, p1 - p0, mk=(outer_frame or frame) if outer else frame, y=b0, door=False)
             else:
                 doorway(W, o0, o1, b1 - b0, p1 - p0, mk=(outer_frame or frame) if outer else frame, y=b0,
-                        state=st or ("working" if outer else None), paint=outer_paint if outer else inner_paint)
+                        state=st or (outer_state if outer else None), paint=outer_paint if outer else inner_paint)
             if outer and b0 < 0.1:
                 F = W.inner(p1 - p0)
                 F.box("DoorSill", o0 + 0.01, o1 - 0.01, 0.0, 0.02, -(p1 - p0) + 0.005, -0.005, "steel_dk")
@@ -144,6 +144,67 @@ def wall_lamp(W, a, y, energy=1.2, rng=5.5, mk="steel_dk", live=True):
     W.box("LampLens", a - 0.15, a + 0.15, y + 0.055, y + 0.085, 0.05, 0.21, "sec_light" if live else "bulb_dead")
     if live:
         fixture_light("bulb", W.P(a, y - 0.1, 0.18), energy=energy, rng=rng)
+
+
+def blocked(W, a0, a1, y0, y1, t, m=0.3):
+    """Is there something where a window a0..a1, y0..y1 would go in outer face W (t thick): an opening, a
+    window, a wall or a floor meeting it from inside, a stair climbing past?"""
+    for (ax, _b, p0, p1, b0, b1, e0, e1, ops) in WALLS:
+        if e0 >= y1 or e1 <= y0:
+            continue
+        if ax == W.axis:
+            if min(abs(p0 - W.plane), abs(p1 - W.plane)) < 0.03 and any(o[0] - m - 0.15 < a1 and o[1] + m + 0.15 > a0 and o[2] - 0.2 < y1 and o[3] + 0.4 > y0 for o in ops):
+                return True
+        elif p0 - m < a1 and p1 + m > a0 and b0 - 0.35 - t < W.plane < b1 + 0.35 + t:
+            return True
+    for (V, b0, b1, e0, e1) in S.get("windows", []):
+        if V.axis == W.axis and abs(V.plane - W.plane) < 0.03 and b0 - m < a1 and b1 + m > a0 and e0 - 0.3 < y1 and e1 + 0.3 > y0:
+            return True
+    for (ax, l0, l1, s0, s1, h0, h1) in FLIGHTS:
+        x = (min(s0, s1), max(s0, s1), l0, l1) if ax == "x" else (l0, l1, min(s0, s1), max(s0, s1))
+        (u0, u1, v0, v1) = x if W.axis == "x" else (x[2], x[3], x[0], x[1])
+        if u0 < a1 and u1 > a0 and v0 - t - 0.5 < W.plane < v1 + t + 0.5 and h0 - 0.2 < y1 and h1 + 0.2 > y0:
+            return True
+    return False
+
+
+def win_row(W, t, a0, a1, n, w, y0, y1, seed, make=None, **kw):
+    """n windows w wide spread evenly along a0..a1, each left out where blocked(). Returns their holes."""
+    out = []
+    for k in range(n):
+        c = a0 + (a1 - a0) * (k + 0.5) / n
+        h = (c - w / 2, c + w / 2, y0, y1)
+        if not blocked(W, *h, t):
+            (make or deep_window)(W, *h, t, seed + 13 * k, **kw)
+            out.append(h)
+    return out
+
+
+def ops_of(axis, p0, p1):
+    """The blockout's own openings in the wall(s) between planes p0 and p1."""
+    return [o for (ax, _b, q0, q1, _a0, _a1, _y0, _y1, ops) in WALLS if ax == axis and abs(q0 - p0) < 0.02 and abs(q1 - p1) < 0.02 for o in ops]
+
+
+def skin(W, a0, a1, y0, y1, holes, seed, plinth=STONE, cope=GRAY, t=0.3, top=None, ph=1.33, pw=2.4, mk=CON, stain=True, bands=()):
+    """A whole brutalist face: plinth, cast panels round the holes, a coping on `top`, colored bands, rain."""
+    base = y0 + 0.3 if plinth else y0
+    cast(W, a0, a1, base, y1, _g(holes, 0.22), seed, pw=pw, ph=ph, mk=mk)
+    if plinth:
+        band(W, a0, a1, y0, y0 + 0.28, 0.08, plinth, _g([h for h in holes if h[2] < y0 + 0.5], 0.14))
+    for (b0, b1, bm) in bands:
+        band(W, a0, a1, b0, b1, 0.085, bm, _g(holes, 0.2))
+    if top:
+        saddle(W, a0, a1, top, -t - 0.02, 0.12, 0.0, cope)
+    if stain:
+        stains(W, a0 + 0.5, a1 - 0.5, y1 - 0.05, seed + 1)
+
+
+def room_lamps(x0, x1, z0, z1, top, seed=0, gap=4.6, **kw):
+    """Light bars over a room, about one every `gap` meters."""
+    nx, nz = max(1, int(round((x1 - x0) / gap))), max(1, int(round((z1 - z0) / gap)))
+    for i in range(nx):
+        for j in range(nz):
+            lamp(x0 + (x1 - x0) * (i + 0.5) / nx, top, z0 + (z1 - z0) * (j + 0.5) / nz, "z" if (z1 - z0) / nz > (x1 - x0) / nx else "x", 1.8, seed, **kw)
 
 
 # ---------------------------------------------------------------- brutalist parts
@@ -414,3 +475,31 @@ def wall_art(levels, inside, items, seed, step=2.6, share=0.8, floors=None):
                 hung += 1
             a = m + w + step * r.uniform(0.5, 1.3)
     print("wall_art: %d things hung" % hung)
+
+
+def laundry(W, a0, a1, y, seed, d=0.06):
+    """Washing hung over a parapet: a few cloths flat down its outer face W, from height y."""
+    r = rnd(seed)
+    a = a0
+    while a < a1 - 0.5:
+        w = r.uniform(0.35, 0.8)
+        if r.random() < 0.6:
+            h = r.uniform(0.45, 0.75)
+            mk = r.choice(("red", "blue", "paper", "orange", "teal", "yellow", "poster3"))
+            W.pts("Cloth", [(a + p, q, e) for (p, q) in ((0.0, y), (w, y), (w - 0.03, y - h), (0.02, y - h + r.uniform(0.0, 0.08))) for e in (d, d + 0.022)], mk)
+            if r.random() < 0.5:
+                W.box("ClothBand", a + 0.04, a + w - 0.05, y - h * 0.6, y - h * 0.45, d + 0.022, d + 0.033, "paper" if mk != "paper" else "blue")
+        a += w + r.uniform(0.05, 0.6)
+
+
+def dish(W, a, y, yaw=0.0):
+    """A satellite dish on a bracket."""
+    W.tube("DishArm", (a, y - 0.15, 0.0), (a, y, 0.26), 0.018, "steel", 6)
+    c = W.P(a, y, 0.3)
+    q = W.P(a + 0.12, y + 0.1, 0.42)
+    n = (Vector(q) - Vector(c)).normalized()
+    u = n.cross(Vector((0, 1, 0))).normalized()
+    v = n.cross(u)
+    P = lambda r_, d: [tuple(Vector(c) + n * d + (u * math.cos(t) + v * math.sin(t)) * r_) for t in [2 * math.pi * k / 14 for k in range(14)]]
+    _hull("Dish", P(0.08, -0.05) + P(0.28, 0.03), "steel_lt", False)
+    tube("DishHorn", tuple(Vector(c) + n * 0.0), tuple(Vector(c) + n * 0.25), 0.012, "steel", 6)
