@@ -7,7 +7,10 @@
 # props/buildings/nightclub.tscn, which also has the colored lights. Godot world coordinates.
 # Names from nightclub.py: T, X0, XM, X1, Z0, Z1, H, DOOR, BACK, STAFF, MID, N_OPEN, E_OPEN, LANE, VOID, HOLE.
 exec(open(PY + "modern.py").read())
-EMIT.update({"neon_purple": (0.72, 0.30, 1.0), "floor_pink": (1.0, 0.12, 0.48), "floor_cyan": (0.05, 0.62, 0.95), "floor_violet": (0.42, 0.14, 0.95), "floor_gold": (1.0, 0.58, 0.08)})
+EMIT.update(roles({
+    "neon_purple": "glow_violet", "floor_pink": "glow_magenta", "floor_cyan": "glow_azure",
+    "floor_violet": "glow_violet", "floor_gold": "glow_amber",
+}))
 EMIT_STRENGTH.update({"neon_purple": 1.4, "floor_pink": 0.5, "floor_cyan": 0.5, "floor_violet": 0.6, "floor_gold": 0.45})
 
 IX0, MX, IX1, IZ0, IZ1 = X0 + T, XM + T, X1 - T, Z0 + T, Z1 - T  # the rooms' inner faces

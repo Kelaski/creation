@@ -3,6 +3,8 @@
 DETAIL = globals().get("DETAIL", True)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
+if not DETAIL:
+    exec(open(ROOT + "assets/source/style/use_kit.py").read())  # roles() for the garage's colors
 start((4.0, 0.0, 29.0), detail=DETAIL)
 T = 0.3
 EAVE = 8.0
@@ -132,8 +134,10 @@ box("WallPost", -1.1, -0.9, 0.0, 2.6, 29.2, 29.4, "wall3")
 # floor-2 window above is blown out to the floor, so the route walks straight in. The east wall
 # stays standing where it meets the house, 7.6 m (out of a jump-and-mantle's reach from the heap,
 # 4 + 1.28 + 1.9 = 7.18), so the heap never looks out over SpawnA; its north end is a steep break.
-COLORS.update({"slab": (0.30, 0.27, 0.27), "shingle": (0.38, 0.33, 0.31), "door": (0.80, 0.80, 0.74),
-               "glass": (0.70, 0.85, 0.90), "plaster_scar": (0.60, 0.42, 0.34)})
+COLORS.update(roles({
+    "slab": "steel_dk", "shingle": "roof", "door": "chrome", "glass": "sky",
+    "plaster_scar": "wall_terracotta",
+}))
 LANE0, LANE1 = 30.1, 32.5   # the ramp lane, across (z)
 FOOT, TOPX, F2 = -0.6, 5.6, 4.0
 ramp("FloorRubble", "x", LANE0, LANE1, FOOT, TOPX, 0.0, F2, mkey="rubble")

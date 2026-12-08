@@ -9,11 +9,11 @@ CITY.update({
     "shingle_blue": ("boards", 1.0, (0.46, 0.52, 0.62)),
     "plaster_blue": ("plaster", 0.5, (0.80, 0.88, 1.0)),
 })
-COLORS.update({
-    "trim_white": (0.92, 0.91, 0.85), "flower_r": (0.90, 0.25, 0.25), "flower_y": (0.98, 0.85, 0.25),
-    "soil": (0.30, 0.22, 0.15), "gnome": (0.85, 0.15, 0.12), "hose": (0.20, 0.55, 0.25), "bed": (0.55, 0.62, 0.80),
-    "sheet": (0.92, 0.90, 0.84), "rug": (0.75, 0.55, 0.25), "tv": (0.18, 0.17, 0.16), "door_yellow": (0.95, 0.78, 0.25),
-})
+COLORS.update(roles({
+    "trim_white": "trim_white", "flower_r": "red", "flower_y": "yellow", "soil": "soil", "gnome": "red",
+    "hose": "green", "bed": "wall_sky", "sheet": "trim_white", "rug": "brass", "tv": "trim_charcoal",
+    "door_yellow": "yellow",
+}))
 IX0, IX1, IZ0, IZ1 = 18.0 + T, 27.0 - T, -25.0 + T, -15.0 - T
 PZ = (-20.8, -20.5)   # the partition between the living room and the back rooms
 PX = (22.0, 22.3)     # between the bedroom and the kitchen
