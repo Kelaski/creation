@@ -3,6 +3,7 @@
 - The invite list shows your friends' Steam profile pictures.
 - More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
+- Other players are animated: they run, crouch, slide, jump, wall run and climb, look where they aim, and you can see them fire, reload and use their abilities.
 - Parties: invite up to 3 friends from the main menu. The party follows its leader into any game they host, join or quick play.
 - Quick play: one button in the main menu finds the nearest open game for the mode you pick. If there is none, it opens a public lobby for you.
 - Hosts can ban a player from the lobby's player list. A ban keeps them out of every game you host and hides their lobbies from your browser, until you unban them under Banned players in the main menu.

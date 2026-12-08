@@ -1,18 +1,19 @@
-# Player model (docs/decisions/2026-12-07-player-model-hitboxes.md): a plain human body (no clothes
-# yet) from MPFB2 (MakeHuman for Blender, extensions.blender.org/add-ons/mpfb; its base mesh and
-# rig are CC0), arms posed once in a two-handed hold on the gun. Saved as
+# Player model (docs/decisions/2026-12-07-player-model-hitboxes.md, 2026-12-08-player-animations.md):
+# a plain human body (no clothes yet) from MPFB2 (MakeHuman for Blender,
+# extensions.blender.org/add-ons/mpfb; its base mesh and rig are CC0). Saved as
 # assets/source/characters/player.blend, exported to assets/models/characters/player.glb, and the
 # hitboxes measured from it are written to player/player_hitboxes_data.gd (generated: never edit).
-# Needs the MPFB extension enabled in Blender (2.0.18 used).
+# Needs the MPFB extension installed in Blender (2.0.18 used); main() enables it for the session.
 # Frame: Godot coordinates (x = the player's right, y up, facing -Z), feet at the origin, standing,
-# HEIGHT tall. One mesh object per hitbox part ("head", "chest", "pelvis", "thigh_r", "shin_r",
-# "foot_r", and the same _l) plus "arms" (drawn, not hittable), every origin at the feet:
-# PlayerVisuals moves each part with PlayerHitboxes.part_transform to pose the crouch. The arms
-# carry a "crouch" shape key instead, re-aimed at the lowered gun from the leaned shoulders. Every
-# other part has a "crouch" key too, for its joints' bends, so the parts stay joined when crouched.
+# HEIGHT tall. One mesh, "body", skinned to a 17-bone game skeleton ("Rig", player_anim.BONES) whose
+# rest pose has the arms in the two-handed hold on the gun; the MPFB rig's 163 bones are folded
+# into it (game_bone). The clips from player_anim.py are exported with it, one glTF animation each.
+# The hitboxes stay the standing and crouched poses measured here: animation is visual only.
 # One painted material, "body", recolored in Godot to the player's lobby color.
-# Run: exec(open(".../player_model.py").read()); build()
+# Run in a background Blender (never the open one):
+#   blender -b --python assets/source/characters/player_py/player_model.py -- build
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
+exec(open(ROOT + "assets/source/characters/player_py/player_anim.py").read())
 import os, importlib
 from mathutils import Matrix
 
@@ -191,97 +192,41 @@ def build():
         arm_len = sum(rig.pose.bones[n + "." + sd].length for n in ("upperarm01", "upperarm02", "lowerarm01", "lowerarm02")) * s
         print("arm %s: shoulder %s to wrist %.3f of %.3f m" % (sd, tuple(round(c, 3) for c in L["upperarm01." + sd]), reach, arm_len))
 
-    # Crouch pose of the upper body (see the crouch block below): needed now to pose the arms.
+    # Crouch pose of the hitboxes (see _crouch_parts): the crouch clips in player_anim.py match it.
     up = _crouch_up(L)
     sh_mid = (L["upperarm01.R"] + L["upperarm01.L"]) * 0.5
     arms_shift = up @ sh_mid - sh_mid  # the gun moves with the shoulders, without turning
-    # Crouched model: pose the rig the way each part's crouch transform moves it (the legs folded,
-    # the upper body leaned, the head level), re-aim the wrists at the lowered gun, and keep every
-    # vertex's crouched place for the parts' shape keys. Vertices weighted across two parts blend
-    # between them, so the parts stay joined when crouched.
-    neck = L["neck02"]
     crouch = _crouch_parts(L, up)
-    Gb = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Godot -> Blender
-    W = rig.matrix_world
-    fb = {n: Gb @ t @ Gb.inverted() for n, t in crouch.items()}  # the same in final Blender space
-    m0 = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
-    # A bone that starts a part (no parent, or a parent in another part) takes its part's move;
-    # the bones below it follow. The arms are left to the IK.
-    anchors = []
-    for pb in rig.pose.bones:
-        part = part_of_bone(pb.name)
-        if part == "arms" or part not in fb:
-            continue
-        if pb.parent is None or part_of_bone(pb.parent.name) != part:
-            depth = 0
-            q = pb.parent
-            while q is not None:
-                depth += 1
-                q = q.parent
-            anchors.append((depth, pb.name, part))
-    for depth, n, part in sorted(anchors):
-        t_rig = W.inverted() @ Mi @ fb[part] @ M @ W
-        rig.pose.bones[n].matrix = t_rig @ m0[n]
-        bpy.context.view_layer.update()
-    for sd in ("R", "L"):
-        targets[sd].location = mp(wrists[sd] + arms_shift)
-    bpy.context.view_layer.update()
-    for sd in ("R", "L"):
-        tail = g(M @ (rig.matrix_world @ rig.pose.bones["lowerarm02." + sd].tail))
-        print("crouched wrist %s misses its target by %.3f m" % (sd, (tail - (wrists[sd] + arms_shift)).length))
-    dg = bpy.context.evaluated_depsgraph_get()
-    dg.update()
-    me_c = bpy.data.meshes.new_from_object(human.evaluated_get(dg), depsgraph=dg)
-    me_c.transform(M)
-    _thicken(me_c, deform)
-    assert len(me_c.vertices) == len(me.vertices), "the crouch pose changed the vertex count"
-    cpos = me.attributes.new("cpos", "FLOAT_VECTOR", "POINT")
-    for i, v in enumerate(me_c.vertices):
-        cpos.data[i].vector = v.co
-    bpy.data.meshes.remove(me_c)
+    # The game skeleton's joints, from the posed rig (the arms rest in the two-handed hold, so they
+    # bend least from rest where they spend their time).
+    J = {"hips": (L["upperleg01.R"] + L["upperleg01.L"]) * 0.5, "spine": bone_head("spine04"),
+         "chest": bone_head("spine02"), "neck": bone_head("neck01"), "head": bone_head("head")}
+    for sd, k in (("R", "_r"), ("L", "_l")):
+        J["upperarm" + k] = bone_head("upperarm01." + sd)
+        J["forearm" + k] = bone_head("lowerarm01." + sd)
+        J["hand" + k] = g(M @ (rig.matrix_world @ rig.pose.bones["lowerarm02." + sd].tail))
+        J["thigh" + k] = L["upperleg01." + sd]
+        J["shin" + k] = L["lowerleg01." + sd]
+        J["foot" + k] = L["foot." + sd]
     bpy.data.objects.remove(rig, do_unlink=True)
     for o in list(bpy.data.objects):
         if o.name.startswith(("ik_", "Human")):
             bpy.data.objects.remove(o, do_unlink=True)
 
-    # Split by part; one material.
-    m_body = mat("body")
-    pts = {}
-    objs = {}
-    for idx, name in enumerate(parts):
-        bmx = bmesh.new()
-        bmx.from_mesh(me)
-        lay = bmx.faces.layers.int.get("part")
-        bmesh.ops.delete(bmx, geom=[f for f in bmx.faces if f[lay] != idx], context="FACES")
-        bmesh.ops.delete(bmx, geom=[v for v in bmx.verts if not v.link_faces], context="VERTS")
-        out = bpy.data.meshes.new(name)
-        bmx.to_mesh(out)
-        bmx.free()
-        ns = [tuple(d.vector) for d in out.attributes["nrm"].data]
-        cp = [d.vector.copy() for d in out.attributes["cpos"].data]
-        for a in list(out.attributes):
-            if a.name in ("part", "nrm", "cpos"):
-                out.attributes.remove(a)
-        out.materials.clear()
-        out.materials.append(m_body)
-        for poly in out.polygons:
-            poly.material_index = 0
-        out.shade_smooth()
-        out.normals_split_custom_set_from_vertices(ns)
-        ob = bpy.data.objects.new(name, out)
-        S["coll"].objects.link(ob)
-        # Every part's crouch shape, in its own frame: PlayerVisuals also moves each hitbox part by
-        # its crouch transform, so the key holds what that move alone gets wrong (the bends at the
-        # joints). The arms have no transform: their key holds their whole crouch.
-        undo = fb[name].inverted() if name in fb else Matrix.Identity(4)
-        ob.shape_key_add(name="Basis")
-        key = ob.shape_key_add(name="crouch")
-        key.value = 0.0  # standing by default; PlayerVisuals drives it
-        for i, co in enumerate(cp):
-            key.data[i].co = undo @ co
-        objs[name] = ob
-        pts[name] = [g(v.co) for v in out.vertices]
-    bpy.data.meshes.remove(me)
+    # Drop the faces no part owns, then note each part's vertices (the hitboxes are measured from them).
+    bmx = bmesh.new()
+    bmx.from_mesh(me)
+    lay = bmx.faces.layers.int.get("part")
+    bmesh.ops.delete(bmx, geom=[f for f in bmx.faces if f[lay] < 0], context="FACES")
+    bmesh.ops.delete(bmx, geom=[v for v in bmx.verts if not v.link_faces], context="VERTS")
+    bmx.to_mesh(me)
+    bmx.free()
+    pv = {name: set() for name in parts}
+    lay = me.attributes["part"].data
+    for poly in me.polygons:
+        pv[parts[lay[poly.index].value]].update(poly.vertices)
+    pts = {name: [g(me.vertices[i].co) for i in sorted(pv[name])] for name in parts}
+
 
     # Hitboxes: a core segment per part between landmarks, radius reaching its vertices.
     def radius(name, a, b):
@@ -333,10 +278,65 @@ def build():
     print("crouched head top %.3f (capsule 1.012)" % head_top)
 
     _write_data(hit, rad, crouch, arms_shift, ends)
+
+    # The body: one mesh skinned to the game skeleton (player_anim.BONES), each vertex's MPFB bone
+    # weights added up per game bone (the four strongest kept).
+    weights = []
+    for v in me.vertices:
+        acc = {}
+        for ge in v.groups:
+            n = deform.get(ge.group)
+            if n is not None and ge.weight > 0.0:
+                k = game_bone(n)
+                acc[k] = acc.get(k, 0.0) + ge.weight
+        top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+        tot = sum(w for _, w in top)
+        weights.append([(k, w / tot) for k, w in top] if tot > 0.0 else [("hips", 1.0)])
+    for a in list(me.attributes):
+        if a.name in ("part", "nrm"):
+            me.attributes.remove(a)
+    me.name = "body"
+    me.materials.clear()
+    me.materials.append(mat("body"))
+    for poly in me.polygons:
+        poly.material_index = 0
+    me.shade_smooth()
+    body = bpy.data.objects.new("body", me)
+    S["coll"].objects.link(body)
+    # new_from_object kept the MPFB groups' weights by index: clear them before adding ours.
+    for n in range(max(names) + 1):
+        body.vertex_groups.new(name="old%d" % n)
+    for vg in list(body.vertex_groups):
+        body.vertex_groups.remove(vg)
+    groups = {b: body.vertex_groups.new(name=b) for b, _ in BONES}
+    for i, ws in enumerate(weights):
+        for k, w in ws:
+            groups[k].add([i], w, "REPLACE")
+
+    arm = bpy.data.armatures.new("Rig")
+    rigo = bpy.data.objects.new("Rig", arm)
+    S["coll"].objects.link(rigo)
+    bpy.context.view_layer.objects.active = rigo
+    with _ctx():
+        bpy.ops.object.mode_set(mode="EDIT")
+        for b, par in BONES:
+            eb = arm.edit_bones.new(b)
+            eb.head = g2b(J[b])
+            eb.tail = eb.head + Vector((0.0, 0.0, 0.06))  # every bone the same way up: a pose is just its turn from rest
+            eb.roll = 0.0
+            if par is not None:
+                eb.parent = arm.edit_bones[par]
+        bpy.ops.object.mode_set(mode="OBJECT")
+    body.parent = rigo
+    md = body.modifiers.new("Armature", "ARMATURE")
+    md.object = rigo
+
+    rig_a = Rig(J, {"wrist_r": J["hand_r"], "wrist_l": J["hand_l"]})
+    n_clips = _bake_clips(rigo, rig_a)
+
     tris = 0
-    for ob in objs.values():
-        ob.data.calc_loop_triangles()
-        tris += len(ob.data.loop_triangles)
+    me.calc_loop_triangles()
+    tris = len(me.loop_triangles)
     os.makedirs(OUT, exist_ok=True)
     blend = ROOT + "assets/source/characters/player.blend"
     os.makedirs(os.path.dirname(blend), exist_ok=True)
@@ -345,10 +345,96 @@ def build():
         os.remove(blend + "1")
     with _ctx():
         bpy.ops.export_scene.gltf(filepath=OUT + "player.glb", export_format="GLB", use_selection=False,
-                                  export_yup=True, export_apply=True, export_image_format="NONE")
-    print("player: %d tris, parts %s" % (tris, sorted(objs)))
+                                  export_yup=True, export_apply=False, export_image_format="NONE",
+                                  export_skins=True, export_animations=True, export_animation_mode="NLA_TRACKS",
+                                  export_optimize_animation_size=False, export_frame_range=False,
+                                  export_def_bones=False, export_anim_single_armature=True)
+    print("player: %d tris, %d bones, %d clips" % (tris, len(BONES), n_clips))
     print("hitboxes:", {n: (tuple(round(c, 3) for c in hit[n][0]), tuple(round(c, 3) for c in hit[n][1]), round(rad[n], 3)) for n in hit})
     return tris
+
+
+def game_bone(n):
+    """The game-skeleton bone an MPFB deform bone's weights go to."""
+    k = "_r" if n.endswith(".R") else ("_l" if n.endswith(".L") else "")
+    if n.startswith("upperleg"):
+        return "thigh" + k
+    if n.startswith("lowerleg"):
+        return "shin" + k
+    if n.startswith(("foot", "toe")):
+        return "foot" + k
+    if n.startswith("upperarm"):
+        return "upperarm" + k
+    if n.startswith("lowerarm"):
+        return "forearm" + k
+    if n.startswith(("wrist", "finger", "metacarpal")):
+        return "hand" + k
+    if n.startswith(("root", "pelvis", "spine05")):
+        return "hips"
+    if n.startswith(("spine04", "spine03")):
+        return "spine"
+    if n.startswith(("spine02", "spine01", "breast", "clavicle", "shoulder")):
+        return "chest"
+    if n.startswith("neck"):
+        return "neck"
+    return "head"
+
+
+C_GB = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))  # a Godot direction -> Blender
+
+
+def _set_pose(rigo, rig_a, P):
+    """Poses the Blender rig from a player_anim pose (turns from rest, in Godot space)."""
+    sol = rig_a.solve(P)
+    r0 = rigo.data.bones["hips"].matrix_local.to_3x3()
+    r0i = r0.inverted()
+    quats = {}
+    for b, par in BONES:
+        gb = C_GB @ sol[b][0] @ C_GB.transposed()
+        gp = (C_GB @ sol[par][0] @ C_GB.transposed()) if par is not None else Matrix.Identity(3)
+        quats[b] = (r0i @ gp.inverted() @ gb @ r0).to_quaternion()
+    loc = r0i @ (C_GB @ (sol["hips"][1] - rig_a.J["hips"]))
+    return quats, loc
+
+
+def _bake_clips(rigo, rig_a):
+    """Every player_anim clip as an action on its own NLA track (the exporter writes one glTF
+    animation per track)."""
+    bpy.context.scene.render.fps = FPS  # the exporter writes key times at the scene's rate
+    bpy.context.scene.render.fps_base = 1.0
+    rigo.animation_data_create()
+    ad = rigo.animation_data
+    for pb in rigo.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    n = 0
+    for name, (length, loops, fn) in clips(rig_a).items():
+        act = bpy.data.actions.new(name)
+        ad.action = act
+        frames = max(int(round(length * FPS)), 1)
+        last = {}
+        for f in range(frames + 1):
+            t = f / frames
+            quats, loc = _set_pose(rigo, rig_a, fn(0.0 if (loops and f == frames) else min(t, 1.0)))
+            for b, _ in BONES:
+                q = quats[b]
+                if b in last and last[b].dot(q) < 0.0:
+                    q = -q
+                last[b] = q
+                pb = rigo.pose.bones[b]
+                pb.rotation_quaternion = q
+                pb.keyframe_insert("rotation_quaternion", frame=f)
+            hp = rigo.pose.bones["hips"]
+            hp.location = loc
+            hp.keyframe_insert("location", frame=f)
+        ad.action = None
+        tr = ad.nla_tracks.new()
+        tr.name = name
+        tr.strips.new(name, 0, act)
+        n += 1
+    for pb in rigo.pose.bones:
+        pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+        pb.location = (0.0, 0.0, 0.0)
+    return n
 
 
 def _crouch_up(L):
@@ -448,3 +534,14 @@ def _write_data(hit, rad, crouch, arms_shift, ends):
     lines.append("")
     os.makedirs(os.path.dirname(DATA_OUT), exist_ok=True)
     open(DATA_OUT, "w", newline="\n").write("\n".join(lines))
+
+
+def main():
+    """Enables MPFB for this session and builds (a background Blender has no add-ons on)."""
+    import addon_utils
+    addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
+    return build()
+
+
+if __name__ == "__main__" and "build" in __import__("sys").argv:
+    main()

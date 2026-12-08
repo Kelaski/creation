@@ -152,8 +152,6 @@ func _ready() -> void:
 		events.wait_for_baseline()  # counters are zero until the host's first state for this player
 	visuals.bind(slots, motor, life)  # dead or alive from Life itself, not from event pairs
 	events.landed.connect(head.on_landed)
-	events.landed.connect(visuals.on_landed)
-	events.crouch_changed.connect(visuals.set_crouched)
 	events.respawned.connect(_on_view_respawned)
 	events.bubble_changed.connect(visuals.set_bubble)
 	health.struck.connect(visuals.on_struck)
