@@ -51,8 +51,9 @@ const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
-	"ar": [Vector3.ZERO, Vector3.ZERO],
-	"shotgun": [Vector3(0.0, 0.005, 0.0), Vector3.ZERO],
+	# Low and out to the right so the guns leave the middle of the screen free (2026-12-08).
+	"ar": [Vector3(0.02, -0.012, 0.0), Vector3.ZERO],
+	"shotgun": [Vector3(0.015, -0.01, 0.0), Vector3.ZERO],
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
 	"gl": [Vector3(0.0, 0.015, 0.025), Vector3(-3, 0, 0)],  # pulled back and tipped down: it is the biggest gun
 	# The bat raised, near upright, tilted back and out to the right, ready to swing.
@@ -153,7 +154,7 @@ const FULL: Dictionary = {
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(-0.05, 0.05, 0.02), Vector3(4, 8, -40)],
+	"shotgun": [Vector3(0.015, -0.01, 0.0), Vector3(4, 8, -40)],
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
 ## Between shots, on the share of the time until the next shot can go.
