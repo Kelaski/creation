@@ -215,6 +215,19 @@ func set_privacy(p: int) -> void:
 
 
 ## Host: splits everyone into the two tag teams at random, sizes at most one apart. Lobby only.
+## A lobby opened by quick play: public, playing `m` ("": the mode stays). The privacy remembered
+## for the player's own lobbies is left as it is.
+func set_quick(m: String) -> void:
+	if _to_owner_request("set_quick", m):
+		return
+	if not is_host() or phase != Phase.LOBBY:
+		return
+	settings["privacy"] = PRIVACY_MAX
+	if m in MODES:
+		settings["mode"] = m
+	_broadcast()
+
+
 func shuffle_teams() -> void:
 	if _to_owner_request("shuffle_teams", null):
 		return
@@ -363,6 +376,8 @@ func _req_owner(action: String, value: Variant) -> void:
 		"kick":
 			if value is int:
 				kick(n)
+		"set_quick":
+			set_quick(str(value))
 		"set_bans":
 			_apply_bans(value)
 		"start_match":
