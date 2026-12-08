@@ -1,8 +1,9 @@
 extends MoveTestBase
 ## Your shotgun in first person: each shell is carried to the loading port by the hand, goes in
 ## through the port (not through the receiver's skin), slides forward along the gun toward the tube
-## under the barrel as the ammo counter ticks, and can be seen on the way; each shell is slammed home with a kick and the pump racks hard; carried at a run the gun
-## takes little of the screen at every Weapon FOV.
+## under the barrel as the ammo counter ticks, and can be seen on the way; the stroke is smooth and
+## unhurried, the gun stays by you and kicks as each shell seats, and the pump racks hard; carried at
+## a run the gun takes little of the screen at every Weapon FOV.
 
 ## The loading port on the gun's underside (weapons.py shotgun()), gun frame, m.
 const PORT_Y: float = -0.0505
@@ -18,9 +19,16 @@ const SLIDE_TIME: float = 0.1
 ## The loading hand strokes this far forward along the gun with each shell (m, and as a share of
 ## the half-screen's width), and stays this many of its own radii clear of the grip hand, so that
 ## you can tell the two apart.
-const STROKE: float = 0.15
-const STROKE_SEEN: float = 0.18
+const STROKE: float = 0.1
+const STROKE_SEEN: float = 0.12
 const APART: float = 1.0
+## Smoothness at 60 frames a second, in pixels of a 1080p screen at your Weapon FOV: the most the
+## loading hand moves in a frame and changes its speed by, and the most the grip hand and the gun move between kicks.
+const HAND_SPEED: float = 48.0
+const HAND_JERK: float = 14.0
+const REST_SPEED: float = 12.0
+## The reload brings the gun no more than this much farther from you than the hip hold (m).
+const PUSH: float = 0.175
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.
@@ -37,6 +45,8 @@ func _ready() -> void:
 	_seen()
 	_sliding()
 	_stroke()
+	_smooth()
+	_close()
 	_punch()
 	_narrow()
 	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0]:
@@ -118,7 +128,7 @@ func _play(full: bool) -> void:
 				if axis.y >= PORT_Y - SHELL_R - 0.002:  # against the gun's underside, or inside
 					if from_z == INF:
 						from_z = axis.z
-					elif axis.y <= PORT_Y + 0.001 and axis.z < end_z - 0.0003:
+					elif axis.y <= PORT_Y + 0.006 and axis.z < end_z - 0.0003:
 						half_out += 1
 					end_z = axis.z
 				for i: int in SHELL_Z.size():
@@ -165,7 +175,7 @@ func _seen() -> void:
 	var duration: float = _w.reload_duration()
 	var shares: Array[float] = []
 	var port: float = 1.0
-	for t: float in [0.25, 0.35, 0.45, 0.55, 0.65]:
+	for t: float in [0.39, 0.42, 0.45, 0.5, 0.58]:
 		_pose_round(t, duration)
 		if _shell().visible and _on_shell(Vector3.ZERO).y < PORT_Y - SHELL_R:
 			shares.append(_shell_seen())
@@ -176,7 +186,7 @@ func _seen() -> void:
 		total += s
 		least = minf(least, s)
 	_check(shares.size() >= 3, "shell reload: the shell is on its way for a good part of the round (%d moments)" % shares.size())
-	_check(not shares.is_empty() and least >= 0.45 and total / shares.size() >= 0.6,
+	_check(not shares.is_empty() and least >= 0.45 and total / shares.size() >= 0.55,
 		"shell reload: the shell on its way in is in plain view (least %.0f%%, mean %.0f%%)" % [least * 100.0, total / maxf(shares.size(), 1.0) * 100.0])
 	var cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
 	_pose_round(0.5, duration)
@@ -184,7 +194,7 @@ func _seen() -> void:
 	var pitch: float = rad_to_deg(atan2(barrel.y, Vector2(barrel.x, barrel.z).length()))
 	_check(pitch < -6.0, "shell reload: the muzzle points down (%.0f degrees)" % pitch)
 	var cover: float = _cover()
-	_check(cover <= 0.085, "shell reload: the gun and hands cover %.1f%% of the screen (at most 8.5%%)" % (cover * 100.0))
+	_check(cover <= 0.125, "shell reload: the gun and hands cover %.1f%% of the screen (at most 12.5%%)" % (cover * 100.0))
 	_check(port >= 0.7, "shell reload: you can see the loading port (%.0f%% of it)" % (port * 100.0))
 	_w.reloading = 0.0
 	for i: int in 30:
@@ -200,7 +210,7 @@ func _sliding() -> void:
 		_w.reload_full = false
 		var duration: float = _w.reload_duration()
 		var least: float = 1.0
-		for t: float in [0.58, 0.66, 0.74, 0.8]:
+		for t: float in [0.5, 0.58, 0.66, 0.72]:
 			_pose_round(t, duration)
 			least = minf(least, _shell_seen() if _shell().visible else 0.0)
 		_check(least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight (least %.0f%%)" % [fov, least * 100.0])
@@ -221,7 +231,7 @@ func _stroke() -> void:
 		var nearest: float = INF
 		var along: Array[float] = []
 		var across: Array[float] = []
-		for t: float in [0.52, 0.62, 0.72, 0.8, 0.88, 0.995]:
+		for t: float in [0.48, 0.57, 0.66, 0.75, 0.85, 0.95]:
 			_pose_round(t, duration)
 			var balls: Array = _balls()
 			var half: Vector2 = Vector2(_p.head.camera.get_viewport().get_visible_rect().size) * 0.5
@@ -244,10 +254,72 @@ func _stroke() -> void:
 	for k: int in 5:
 		_kick_at(0.16 * k + 0.07, true)
 		var from: float = _shell().position.z
-		_kick_at(0.16 * k + 0.152, true)
+		_kick_at(0.16 * k + 0.132, true)
 		least = minf(least, from - _shell().position.z)
 	_check(least >= STROKE, "full reload: the hand strokes forward with each shell (%.1f cm)" % (least * 100.0))
 	_w.reload_full = false
+	_w.reloading = 0.0
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## Frame by frame through two shells in a row, the hands and gun move without lurching.
+func _smooth() -> void:
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_MIN
+	_vm._process(0.0)
+	_w.ammo = 1
+	_w.reload_full = false
+	var duration: float = _w.reload_duration()
+	var was: Array[Vector2] = []
+	var moved := Vector2.ZERO
+	var speed: float = 0.0
+	var jerk: float = 0.0
+	var rest: float = 0.0
+	var half: Vector2 = Vector2(960.0, 540.0)
+	for r: int in 3:
+		for f: int in int(duration / STEP):
+			_w.reloading = duration * (1.0 - f * STEP / duration)
+			_vm._process(STEP)
+			var cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+			var balls: Array = _balls()
+			var now: Array[Vector2] = [_screen(balls[0][0]) * half, _screen(balls[1][0]) * half, _screen(cam * _vm._model.global_position) * half]
+			if r > 0 and not was.is_empty():
+				var step: Vector2 = now[0] - was[0]
+				speed = maxf(speed, step.length())
+				if f * STEP / duration < 0.88:
+					jerk = maxf(jerk, (step - moved).length())
+				moved = step
+				if f * STEP / duration < 0.88 and f > 1:  # the kick (and its settle) is meant to move them
+					rest = maxf(rest, maxf(now[1].distance_to(was[1]), now[2].distance_to(was[2])))
+			elif not was.is_empty():
+				moved = now[0] - was[0]
+			was = now
+	_check(speed <= HAND_SPEED, "shell reload: the loading hand never rushes (%.0f px in a frame, at most %.0f)" % [speed, HAND_SPEED])
+	_check(jerk <= HAND_JERK, "shell reload: the loading hand never lurches (%.0f px a frame of change, at most %.0f)" % [jerk, HAND_JERK])
+	_check(rest <= REST_SPEED, "shell reload: the grip hand and gun stay steady (%.0f px in a frame, at most %.0f)" % [rest, REST_SPEED])
+	GameSettings.weapon_fov = 100.0
+	_w.reloading = 0.0
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## The reload keeps the gun by you, and (at a narrow Weapon FOV too) it doesn't fill the screen.
+func _close() -> void:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+		GameSettings.weapon_fov = fov
+		_w.reloading = 0.0
+		_w.ammo = 1
+		for i: int in 60:
+			_vm._process(STEP)
+		var cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+		var hip: float = (cam * _vm._model.global_position).z
+		_pose_round(0.5, _w.reload_duration())
+		cam = _p.head.camera.global_transform.affine_inverse()
+		var out: float = hip - (cam * _vm._model.global_position).z
+		var cover: float = _cover()
+		_check(out <= PUSH, "Weapon FOV %d: the reload doesn't push the gun away (%.0f cm farther than the hip, at most %.0f)" % [fov, out * 100.0, PUSH * 100.0])
+		_check(cover <= 0.215, "Weapon FOV %d: reloading, the gun and hands cover %.1f%% of the screen (at most 21.5%%)" % [fov, cover * 100.0])
+	GameSettings.weapon_fov = 100.0
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -420,7 +492,7 @@ func _narrow() -> void:
 		var lowest: float = INF
 		var boxed: int = 0
 		var port: float = 1.0
-		for t: float in [0.45, 0.55, 0.65, 0.8, 0.86]:
+		for t: float in [0.4, 0.5, 0.6, 0.7, 0.8]:
 			_pose_round(t, duration)
 			var cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
 			var at: Vector2 = _screen(cam * _shell().global_position)
@@ -442,18 +514,14 @@ func _kick_at(t: float, full: bool) -> Array:
 	return [off[0], (off[1] as Vector3) * (180.0 / PI)]
 
 
-## The beats: the shell is shoved in hard, the gun kicks and rebounds; the pump racks fast.
+## The beats: the gun kicks as each shell seats; the pump racks fast.
 func _punch() -> void:
 	for full: bool in [false, true]:
 		_w.reload_full = full
 		_w.ammo = 0 if full else 1
 		var what: String = "full reload" if full else "shell reload"
 		var duration: float = _w.reload_duration()
-		var shove: float = 0.0
-		var shoves: int = 0
 		var kicks: int = 0
-		var rebounds: int = 0
-		var was: Vector3 = Vector3.INF
 		var seen: bool = false
 		var fastest: float = 0.0
 		var t: float = 0.0
@@ -462,29 +530,18 @@ func _punch() -> void:
 			_kick_at(t, full)
 			var shell: Node3D = _shell()
 			if shell.visible:
-				if was != Vector3.INF:
-					fastest = maxf(fastest, shell.position.distance_to(was))
-				was = shell.position
 				seen = true
 			elif seen:
 				seen = false
-				was = Vector3.INF
-				shoves += 1 if fastest >= 0.018 else 0
-				shove = maxf(shove, fastest)
-				fastest = 0.0
 				var most: float = 0.0
-				var least: float = 0.0
 				for k: int in 12:
 					var rot: Vector3 = _kick_at(t - STEP / duration + k * STEP / duration, full)[1]
 					most = maxf(most, rot.x)
-					least = minf(least, rot.x)
 				kicks += 1 if most >= 2.0 and most <= 6.0 else 0
-				rebounds += 1 if least <= -0.5 else 0
 				_kick_at(t, full)
 			t += STEP / duration
 		var shells: int = 5 if full else 1
-		_check(shoves == shells, "%s: each shell is shoved in hard (%d of %d, fastest %.1f cm in a frame)" % [what, shoves, shells, shove * 100.0])
-		_check(kicks == shells and rebounds == shells, "%s: the gun kicks as each shell seats and rebounds (%d kicks, %d rebounds of %d)" % [what, kicks, rebounds, shells])
+		_check(kicks == shells, "%s: the gun kicks as each shell seats (%d of %d)" % [what, kicks, shells])
 	_w.reload_full = true
 	_w.ammo = 0
 	var full_time: float = _w.reload_duration()

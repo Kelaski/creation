@@ -30,9 +30,9 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 ## Shotgun feel (2026-12-07)
 - Carried at a run the shotgun sits well down, only a bit showing at every Weapon FOV (User: "running with the shotgun still takes up a lot of bottom screen space").
 - Each shell is shoved home with a kick of the gun, and the pump racks hard (User: "the reload isnt as impactful").
-- At a narrow Weapon FOV the reload is held farther out and higher so the loading stays in view (`WeaponModel.HOLD_NARROW`).
 - Each shell is pressed half into the port, slid forward along the gun toward the tube under the barrel, then shoved in, like the first reload animation (User: "Have the reload slide the shell into the barrel and along the gun").
-- The loading hand strokes on forward along the gun after each shell, and the grip hand holds back on the stock while shells go in so the two read apart (User: "im not seeing the hand slide along").
+- The loading hand strokes forward along the gun with each shell, and the grip hand holds back on the stock while shells go in so the two read apart (User: "im not seeing the hand slide along").
+- The reload keeps the gun near you (about 17 cm past the hip hold, not 34) even though it then fills more of the screen, and each shell goes in as one unhurried stroke with a single kick: no shove, rebound or follow-through (User: "the slide is very fast and jittery, the shotgun reload also pushes the gun out forward a lot").
 
 ## Open / deferred
 - First-person hands and arms: the player character pass.

@@ -100,9 +100,9 @@ func test_poses() -> void:
 	_check(_moved(pump) < 0.001, "pump home before the next shot can go")
 	var shell: Node3D = _part(sg, "Shell")
 	_check(not shell.visible, "the loading shell is hidden at rest")
-	WeaponModel.pose(sg, "shotgun", {"reload": 0.25, "hold": 1.0})
+	WeaponModel.pose(sg, "shotgun", {"reload": 0.5, "hold": 1.0})
 	_check(shell.visible, "a shell shows while it goes into the loading port")
-	var held: Array = WeaponModel.pose(sg, "shotgun", {"reload": 0.9, "hold": 1.0})
+	var held: Array = WeaponModel.pose(sg, "shotgun", {"reload": 0.95, "hold": 1.0})
 	_check(not shell.visible and (held[1] as Vector3).length() > 0.3, "between shells the shell is gone and the gun stays tilted")
 	# From empty: one quick reload feeds shell after shell, then racks the pump.
 	var fed: int = 0

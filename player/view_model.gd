@@ -356,7 +356,6 @@ func _animate(delta: float) -> Array:
 		"hold": _hold,
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
 		"flourish": _flourish,
-		"narrow": narrow_share(),
 	})
 
 
