@@ -223,8 +223,8 @@ def deep_window(W, a0, a1, y0, y1, t, seed, nx=2, hood=0.42, mk=CON, frame=DARK,
     r = rnd(seed)
     S.setdefault("windows", []).append((W, a0, a1, y0, y1))
     open_shells(W, a0, a1, y0, y1, t, lining)
-    glass_record(W, a0, a1, y0, y1, t, "glass")
-    curtain(W, a0, a1, rows or [y0, y1], nx, seed, d=-t / 2 + 0.02, frame=frame, broken=0.0, dirty=dirty, boarded=boarded)
+    for c in curtain(W, a0, a1, rows or [y0, y1], nx, seed, d=-t / 2 + 0.02, frame=frame, broken=0.0, dirty=dirty, boarded=boarded):
+        glass_record(W, *c, t, "glass")  # not the boarded panes
     W.pts("Hood", [(a, y, d) for a in (a0 - 0.2, a1 + 0.2) for (y, d) in ((y1 + 0.34, 0.0), (y1 + 0.02, 0.0), (y1 + 0.02, hood), (y1 + 0.1, hood))], mk)
     W.pts("Sill", [(a, y, d) for a in (a0 - 0.2, a1 + 0.2) for (y, d) in ((y0, 0.0), (y0 - 0.22, 0.0), (y0 - 0.05, 0.16), (y0 - 0.11, 0.16))], mk)
     for (e, s) in ((a0, -1), (a1, 1)):
@@ -500,8 +500,8 @@ def roman_window(W, a0, a1, y0, y1, t, seed, kind=0, nx=2, dirty=0.25, boarded=0
     2 a flat cornice."""
     S.setdefault("windows", []).append((W, a0, a1, y0, y1))
     open_shells(W, a0, a1, y0, y1, t, "city_marble")
-    glass_record(W, a0, a1, y0, y1, t, "glass")
-    curtain(W, a0, a1, [y0, y0 + (y1 - y0) * 0.68, y1], nx, seed, d=-t / 2 + 0.02, frame=frame, broken=0.0, dirty=dirty, boarded=boarded)
+    for c in curtain(W, a0, a1, [y0, y0 + (y1 - y0) * 0.68, y1], nx, seed, d=-t / 2 + 0.02, frame=frame, broken=0.0, dirty=dirty, boarded=boarded):
+        glass_record(W, *c, t, "glass")
     for s_ in (-1, 1):
         e = a0 if s_ < 0 else a1
         p0, p1 = sorted((e, e + s_ * 0.16))

@@ -131,6 +131,8 @@ func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
 				_check(_check_open(space, with_card, hole) != "", "selftest: a card hung across a real hole, inside the room, is caught")
 				card.free()
 			_check(_check_glass(space, tris, solid) != "", "selftest: a solid wall patch read as glass is caught")
+		if openings.all(func(o: Array) -> bool: return o[0] == "door"):
+			continue  # no windows at all (the nightclub bunker): no glass mesh
 		var glass: MeshInstance3D = b.find_child("Glass_" + name, true, false) as MeshInstance3D
 		_check(glass != null and glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and _all_transparent(glass),
 				"%s: a Glass_ mesh, every surface transparent, casting no shadow" % name)

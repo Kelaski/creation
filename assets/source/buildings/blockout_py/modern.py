@@ -88,8 +88,10 @@ def clipped(W, a0, a1, y0, y1, edge, above, pick, pw=1.6, ph=1.2):
 def curtain(F, a0, a1, rows, nx, seed, d=0.0, frame="city_panel_white", deep=0.1, broken=0.08, dirty=0.3, boarded=0.0, w=0.06, spandrels=()):
     """A glass curtain wall on face F (WF or PF): mullions at nx bays, transoms at every height of
     `rows`, a real pane in each cell, some dirty, some broken to teeth, some boarded. The panes' outer
-    face is at depth d. spandrels: the row numbers glazed with solid panels."""
+    face is at depth d. spandrels: the row numbers glazed with solid panels. Returns the cells with a
+    whole pane, [(a0, a1, y0, y1)]."""
     r = rnd(seed)
+    whole = []
     b = (a1 - a0) / nx
     for i in range(nx + 1):
         c = min(max(a0 + i * b, a0 + w / 2), a1 - w / 2)
@@ -110,6 +112,8 @@ def curtain(F, a0, a1, rows, nx, seed, d=0.0, frame="city_panel_white", deep=0.1
                 F.box("PaneBoard", p0, p1, q0, q1, d - 0.04, d - 0.012, "city_plywood")
             else:
                 F.box("Pane", p0, p1, q0, q1, d - 0.022, d - 0.012, "city_glass_dirty" if t > 1.0 - dirty else "city_glass")
+                whole.append((p0, p1, q0, q1))
+    return whole
 
 
 def slim_frame(W, a0, a1, y0, y1, t, mk="city_panel_white"):
