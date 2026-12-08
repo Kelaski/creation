@@ -41,6 +41,10 @@ func _ready() -> void:
 	_settings.pressed.connect(settings_pressed.emit)
 	_quit.pressed.connect(_on_quit_pressed)
 	(_play_list.get_child(0) as Label).add_theme_font_override(&"font", GameTheme.FONT_BOLD)
+	# Both lists take the taller one's height, so the title and the party don't move when they swap.
+	var tall: float = maxf(_main_list.get_combined_minimum_size().y, _play_list.get_combined_minimum_size().y)
+	_main_list.custom_minimum_size.y = tall
+	_play_list.custom_minimum_size.y = tall
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18.0
 	_status.add_sibling(gap)

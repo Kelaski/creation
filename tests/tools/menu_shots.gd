@@ -15,6 +15,7 @@ func _ready() -> void:
 	GameTheme.install()
 	get_tree().root.size = Vector2i(1920, 1080)
 	var menu := (load("res://ui/main/main_menu.tscn") as PackedScene).instantiate() as MainMenu
+	menu.party = NetSession.party  # as Main does: Invite to party is on
 	add_child(menu)
 	menu.set_steam_available(true)
 	await _shot("menu_main.png")

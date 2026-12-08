@@ -25,6 +25,9 @@ func _run_layout() -> void:
 		return
 	_check(_texts(main_list) == ["Play", "Settings", "Quit"], "main list: Play, Settings, Quit (%s)" % [_texts(main_list)])
 	_check(main_list.visible and not play_list.visible, "starts on the main list")
+	_check(is_equal_approx(main_list.get_combined_minimum_size().y, play_list.get_combined_minimum_size().y),
+			"both lists take the same height, so the title and party don't move when they swap (%s / %s)"
+			% [main_list.get_combined_minimum_size().y, play_list.get_combined_minimum_size().y])
 	_check(_texts(play_list) == ["Quick play", "Host a game", "Browse games", "Back"],
 			"play list: Quick play, Host a game, Browse games, Back (%s)" % [_texts(play_list)])
 	var play := menu.get_node(^"%Play") as Button
