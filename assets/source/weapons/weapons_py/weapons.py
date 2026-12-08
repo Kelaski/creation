@@ -291,12 +291,14 @@ def ar_akm():
     # Rifle-blue furniture: a fat lower hand guard and an upper guard round the gas tube.
     loft([(-0.165, octp(0.03, -0.037, 0.017, 0.011)), (-0.34, octp(0.03, -0.037, 0.017, 0.011))], acc)
     loft([(-0.17, octp(0.017, 0.02, 0.047, 0.009)), (-0.31, octp(0.017, 0.02, 0.047, 0.009))], acc)
-    for k in range(3):                                                         # finger grooves
-        bx((0.0, -0.0385, -0.215 - k * 0.035), (0.02, 0.002, 0.006), "gun_dk")
+    for z in (-0.205, -0.295, -0.322):                                         # finger grooves, clear of the tape
+        bx((0.0, -0.0385, z), (0.02, 0.002, 0.006), "gun_dk")
     loft([(-0.158, octp(0.034, -0.042, 0.023, 0.013)), (-0.174, octp(0.034, -0.042, 0.023, 0.013))], "gun_dk")
     loft([(-0.334, octp(0.033, -0.041, 0.022, 0.013)), (-0.35, octp(0.033, -0.041, 0.022, 0.013))], "gun_dk")
-    tape_band(-0.27, -0.245, 0.03, 0.042, 0.005, pad=0.007)                  # tape round both guards
-    bx((-0.02, -0.06, -0.252), (0.009, 0.02, 0.0015), "tape", pitch=-25, roll=12)  # torn tail
+    # Duct tape wrapped tight round each guard (1.5 mm proud, following their cut corners).
+    loft([(-0.268, octp(0.0315, -0.0385, 0.0185, 0.0115)), (-0.248, octp(0.0315, -0.0385, 0.0185, 0.0115))], "tape")
+    loft([(-0.268, octp(0.0185, 0.0185, 0.0485, 0.0095)), (-0.248, octp(0.0185, 0.0185, 0.0485, 0.0095))], "tape")
+    bx((-0.016, -0.058, -0.256), (0.008, 0.019, 0.0012), "tape", pitch=-25, roll=12)  # torn tail
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
     tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.53), 0.013, "gun_dk", sides=16)
     tb((0.0, 0.034, -0.305), (0.0, 0.034, -0.41), 0.0095, "gun", sides=12)
