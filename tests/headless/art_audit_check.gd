@@ -18,7 +18,7 @@ extends Node
 ##              RING_MIN or more such edges is a curved piece left faceted (lib.py smooth_round).
 ##              The domes and the round drum keep their panelled look (exempt).
 ##  palette:    (2026-12-08 style kit) flat painted colors (vcol_flat vertex colors, bk_* and MAT_* albedos)
-##              in the small and medium arenas are on the shared style palette
+##              in the three arenas are on the shared style palette
 ##              (tests/headless/style_palette.gd). The guns and ability models keep their own accent
 ##              colors: theirs print a WARN line.
 ## Each section has a planted negative. ART_ALL=1 prints every failure line.
@@ -26,6 +26,7 @@ extends Node
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
 const MEDIUM: String = "res://maps/arena_medium_01.tscn"
+const LARGE: String = "res://maps/arena_large_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 const SOURCE_DIRS: Array[String] = [
 	"res://assets/source/buildings/blockout_py/", "res://assets/source/street/street_py/",
@@ -42,6 +43,7 @@ const FLAT_GLASS_LINES_OK: Array[String] = ["TVScreen", "Puddle", "kinds=", "gla
 const FACET_OK: Array[String] = ["SM_planetarium_dome", "SM_dome_depot", "SM_round_bun", "Streets/Generated"]
 const SKYLIGHT_BUILDINGS: Array[String] = ["school", "library"]
 const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
+const LARGE_SKYLIGHT_BUILDINGS: Array[String] = ["museum"]
 const SOFT_DEG: float = 40.0
 const SPLIT_DEG: float = 2.0
 const RING_MIN: int = 6
@@ -88,28 +90,35 @@ func _ready() -> void:
 	_section("glass")
 	_glass(arena)
 	_section("skylights")
-	_skylights(arena, SKYLIGHT_BUILDINGS, MEDIUM_SKYLIGHT_BUILDINGS)
+	_skylights(arena, SKYLIGHT_BUILDINGS, MEDIUM_SKYLIGHT_BUILDINGS + LARGE_SKYLIGHT_BUILDINGS)
 	_section("smooth")
 	_smooth(arena, models)
 	_section("palette")
 	_palette(arena, true)
 	for m: Node3D in models:
 		_palette(m, false)
-	_section("medium skylights")
 	arena.free()
-	var medium: Node3D = (load(MEDIUM) as PackedScene).instantiate() as Node3D
-	add_child(medium)
-	for i: int in 4:
-		await get_tree().process_frame
-		await get_tree().physics_frame
-	_skylights(medium, MEDIUM_SKYLIGHT_BUILDINGS, [], true)
-	_section("medium palette")
-	_palette(medium, true)
+	await _other_arena("medium", MEDIUM, MEDIUM_SKYLIGHT_BUILDINGS)
+	await _other_arena("large", LARGE, LARGE_SKYLIGHT_BUILDINGS)
 	_section("negatives")
 	_negatives()
 	_section("end")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
+
+
+## Medium and large: their skylights, and the palette.
+func _other_arena(size: String, path: String, skylights: Array[String]) -> void:
+	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
+	add_child(arena)
+	for i: int in 4:
+		await get_tree().process_frame
+		await get_tree().physics_frame
+	_section("%s skylights" % size)
+	_skylights(arena, skylights, [], true)
+	_section("%s palette" % size)
+	_palette(arena, true)
+	arena.free()
 
 
 func _model(path: String) -> Node3D:

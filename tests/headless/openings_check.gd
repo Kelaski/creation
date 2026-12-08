@@ -1,5 +1,5 @@
 extends Node
-## Openings and glass (visual pass V2), small arena and the medium arena's detailed buildings. The generator records every opening it made
+## Openings and glass (visual pass V2): every arena's detailed buildings. The generator records every opening it made
 ## (assets/source/buildings/proud/<model>.json "openings": kind, axis, plane, out, a0, a1, y0, y1,
 ## wall thickness; detail.py glass_record):
 ## - "hole" (a damage hole) and "open" (a broken window) are real: of a GRID x GRID lattice of
@@ -19,14 +19,19 @@ extends Node
 
 const SMALL: String = "res://maps/arena_small_01.tscn"
 const MEDIUM: String = "res://maps/arena_medium_01.tscn"
+const LARGE: String = "res://maps/arena_large_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 ## Medium's buildings that have had their detail pass (the rest are still blockouts).
 const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern", "parking_garage"]
+const LARGE_MODELS: PackedStringArray = [
+	"office_tower", "casino", "courthouse", "school_brutal", "housing_slab", "stepped_block", "library_grand",
+	"nightclub_bunker", "museum", "sports_hall", "arcade_tilt",
+]
 const MUST_HOLE: PackedStringArray = ["house_north", "bank", "theater"]
-## Every window is an open way through in the blockout; glass would change its collision.
-const NO_GLASS: PackedStringArray = ["theater", "parking_garage"]
+## Every window is an open way through in the blockout (glass would change its collision), or there are no windows.
+const NO_GLASS: PackedStringArray = ["theater", "parking_garage", "nightclub_bunker"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005
@@ -58,6 +63,7 @@ func _check(ok: bool, what: String) -> void:
 func _ready() -> void:
 	await _check_arena(SMALL, "small", MODELS)
 	await _check_arena(MEDIUM, "medium", MEDIUM_MODELS)
+	await _check_arena(LARGE, "large", LARGE_MODELS)
 	print("TEST %s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
 
