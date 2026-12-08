@@ -21,9 +21,9 @@ layout_mode = 0
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 80.0
-offset_top = -230.0
+offset_top = -300.0
 offset_right = 440.0
-offset_bottom = 230.0
+offset_bottom = 300.0
 theme_override_constants/separation = 6
 alignment = 1
 
@@ -46,32 +46,74 @@ color = Color(0.941, 0.659, 0.188, 1)
 custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 
-[node name="Host" type="Button" parent="Side" unique_id=356460586]
+[node name="MainList" type="VBoxContainer" parent="Side" unique_id=1203948571]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "Host"
-alignment = 0
+theme_override_constants/separation = 6
 
-[node name="Browse" type="Button" parent="Side" unique_id=897112264]
+[node name="Play" type="Button" parent="Side/MainList" unique_id=356460586]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "Browse"
+theme_type_variation = &"AccentButton"
+theme_override_font_sizes/font_size = 28
+text = "Play"
 alignment = 0
 
-[node name="Settings" type="Button" parent="Side" unique_id=498474795]
+[node name="Settings" type="Button" parent="Side/MainList" unique_id=498474795]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Settings"
 alignment = 0
 
-[node name="Quit" type="Button" parent="Side" unique_id=744170864]
+[node name="Quit" type="Button" parent="Side/MainList" unique_id=744170864]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Quit"
+alignment = 0
+
+[node name="PlayList" type="VBoxContainer" parent="Side" unique_id=1837465029]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="Side/PlayList" unique_id=640183275]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "PLAY"
+
+[node name="QuickPlay" type="Button" parent="Side/PlayList" unique_id=1928374650]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_type_variation = &"AccentButton"
+theme_override_font_sizes/font_size = 28
+text = "Quick play"
+alignment = 0
+
+[node name="Host" type="Button" parent="Side/PlayList" unique_id=1102938475]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Host a game"
+alignment = 0
+
+[node name="Browse" type="Button" parent="Side/PlayList" unique_id=897112264]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Browse games"
+alignment = 0
+
+[node name="Back" type="Button" parent="Side/PlayList" unique_id=1564738291]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Back"
 alignment = 0
 
 [node name="Status" type="Label" parent="Side" unique_id=1009888243]

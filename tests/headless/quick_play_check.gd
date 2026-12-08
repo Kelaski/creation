@@ -120,9 +120,9 @@ func _run_menu() -> void:
 	var menu := (load("res://ui/main/main_menu.tscn") as PackedScene).instantiate() as MainMenu
 	add_child(menu)
 	await _frames(2)
-	var quick := menu.get_node_or_null(^"Side/QuickPlay") as Button
+	var quick := menu.get_node_or_null(^"%QuickPlay") as Button
 	_check(quick != null and quick.text == "Quick play" and quick.get_index() == menu.get_node(^"%Host").get_index() - 1,
-			"main menu: Quick play, above Host")
+			"main menu's play list: Quick play, above Host")
 	if quick == null:
 		return
 	_check(quick.disabled, "no Steam: Quick play is off")
