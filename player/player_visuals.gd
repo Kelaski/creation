@@ -2,9 +2,9 @@ class_name PlayerVisuals
 extends Node3D
 ## The body others see (docs/decisions/2026-12-07-player-model-hitboxes.md): the cartoon model
 ## (player.glb, the "Body" child) with one mesh per hitbox part. Hidden for your own player (first
-## person) and while dead; the body and its hands take the player's color; crouching eases every part
+## person) and while dead; the body takes the player's color; crouching eases every part
 ## into the crouched pose with PlayerHitboxes.part_transform, the same numbers the hitboxes use, and
-## the held gun drops with the torso; a quick squash on landing.
+## the arms and the held gun drop with the torso; a quick squash on landing.
 
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
 const DEFAULT_HIDER: HiderAbility = preload("res://abilities/active/hider.tres")
@@ -34,6 +34,7 @@ static var _scan_mat: StandardMaterial3D
 var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
 var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
 var _skin: StandardMaterial3D  ## the body's material, in the player's color
+var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; they move with the gun
 @onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
 
 
@@ -45,19 +46,24 @@ func _ready() -> void:
 		var mi := body.find_child(String(part.name), true, false) as MeshInstance3D
 		if mi != null:
 			_parts[part.name] = mi
+	_arms = body.find_child("arms", true, false) as MeshInstance3D
 	_pose()
 
 
-## The model's meshes (one per hitbox part).
+## The model's meshes: one per hitbox part, and the arms.
 func body_meshes() -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for mi: MeshInstance3D in _parts.values():
 		out.append(mi)
+	if _arms != null:
+		out.append(_arms)
 	return out
 
 
-## The model part for hitbox part `name` (null if missing).
+## The model part for hitbox part `name`, or "arms" (null if missing).
 func part_mesh(name: String) -> MeshInstance3D:
+	if name == "arms":
+		return _arms
 	return _parts.get(name) as MeshInstance3D
 
 
@@ -136,8 +142,8 @@ func copy_with(mat: Material) -> Node3D:
 	return root
 
 
-## The player's lobby color on the whole body (a plain figure, no clothes yet) and its hands, set as
-## surface overrides, so Hider's cloak (material_override) still covers them.
+## The player's lobby color on the whole body (a plain figure, no clothes yet), set as surface
+## overrides, so Hider's cloak (material_override) still covers it.
 func set_color(c: Color) -> void:
 	if _skin == null:
 		_skin = StandardMaterial3D.new()
@@ -148,8 +154,6 @@ func set_color(c: Color) -> void:
 			var m: Material = mi.mesh.surface_get_material(i)
 			if m != null and m.resource_name.ends_with("body"):
 				mi.set_surface_override_material(i, _skin)
-	if _world_model is WorldModel:
-		(_world_model as WorldModel).set_hand_material(_skin)
 
 
 ## The body's color now (the player's color).
@@ -242,8 +246,11 @@ func _pose() -> void:
 		var mi := _parts.get(part.name) as MeshInstance3D
 		if mi != null:
 			mi.transform = PlayerHitboxes.part_transform(part, _crouch_blend)
+	var shift: Vector3 = PlayerHitboxes.ARMS_CROUCH_SHIFT * _crouch_blend
+	if _arms != null:
+		_arms.position = shift
 	if _world_model != null:
-		_world_model.position = PlayerHitboxes.part_transform(PlayerHitboxes.part_named("chest"), _crouch_blend).origin
+		_world_model.position = shift
 
 
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.

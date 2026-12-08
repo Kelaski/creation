@@ -71,9 +71,10 @@ func _ready() -> void:
 	_check(up.head and not up.low, "standing 1.4 m is head")
 	var mid: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.9, 70), now + 1)
 	_check(not mid.head and not mid.low, "standing 0.9 m is body")
-	var leg: float = PlayerHitboxes.LEG_X  # a leg's center line, off the body's middle
-	var lo: Dictionary = _shot_at(lc, a, Vector3(ax + leg, feet + 0.44, 70), now + 1)
-	_check(not lo.has("miss") and not lo.head and lo.low, "standing 0.44 m on a leg is low (leg)")
+	var thigh: Array[Vector3] = PlayerHitboxes.segment(PlayerHitboxes.part_named("thigh_r"), 0.0)
+	var tmid: Vector3 = (thigh[0] + thigh[1]) * 0.5  # the right thigh's middle, off the body's center line
+	var lo: Dictionary = _shot_at(lc, a, Vector3(ax + tmid.x, feet + tmid.y, 70), now + 1)
+	_check(not lo.has("miss") and not lo.head and lo.low, "standing %.2f m on a leg is low (leg)" % tmid.y)
 	_check(lo.get("part", "") == "thigh_r", "...the right thigh (+x; shot from behind) (%s)" % lo.get("part", ""))
 	# real hitboxes: gaps inside the old capsule miss (decision 2026-12-07-player-model-hitboxes)
 	_check(_shot_at(lc, a, Vector3(ax, feet + 0.3, 70), now + 1).has("miss"), "standing: a shot between the legs misses")
@@ -89,12 +90,16 @@ func _ready() -> void:
 	# crouched
 	a.motor.crouching = true
 	lc.record(now + 2, players)
-	var cu: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.84, 70), now + 2)
-	_check(cu.head, "crouched 0.84 m is head")
-	var cm: Dictionary = _shot_at(lc, a, Vector3(ax, feet + 0.56, 70), now + 2)
-	_check(not cm.has("miss") and not cm.head and not cm.low, "crouched 0.56 m is body")
-	var cl: Dictionary = _shot_at(lc, a, Vector3(ax + leg, feet + 0.2, 70), now + 2)
-	_check(not cl.has("miss") and cl.low, "crouched 0.2 m on a leg is low (%s)" % cl.get("part", "miss"))
+	# crouched: aim at the middles of the crouch-posed hitboxes, shot from behind
+	var ch: Vector3 = _mid("head") + Vector3(0, 0.07, 0)  # the head's upper half: the leaned back hides its lower half from behind
+	var cu: Dictionary = _shot_at(lc, a, Vector3(ax + ch.x, feet + ch.y, 70), now + 2)
+	_check(cu.get("head", false), "crouched %.2f m is head (%s)" % [ch.y, cu.get("part", "miss")])
+	var cc: Vector3 = _mid("pelvis")
+	var cm: Dictionary = _shot_at(lc, a, Vector3(ax + cc.x, feet + cc.y, 70), now + 2)
+	_check(not cm.has("miss") and not cm.head and not cm.low, "crouched %.2f m is body (%s)" % [cc.y, cm.get("part", "miss")])
+	var cs: Vector3 = _mid("shin_r")
+	var cl: Dictionary = _shot_at(lc, a, Vector3(ax + cs.x, feet + cs.y, 70), now + 2)
+	_check(not cl.has("miss") and cl.low, "crouched %.2f m on a leg is low (%s)" % [cs.y, cl.get("part", "miss")])
 	# body_point_near: nearest point on the capsule axis-hull to a blast point
 	var bp: Vector3 = lc.body_point_near(a, now + 2, Vector3(ax + 5, feet + 0.5, 60))
 	_check(absf(bp.x - (ax + a.motor.tuning.radius)) < 0.01, "body_point_near lands on the capsule surface")
@@ -102,14 +107,14 @@ func _ready() -> void:
 	var hi := Vector3(ax, feet + 1.5, 70)
 	_check(not _shot_at(lc, a, hi, now + 1).has("miss"), "standing record: 1.5 m hits at now+1")
 	_check(_shot_at(lc, a, hi, now + 50).has("miss"), "now+50 uses the crouched now+2 record")
-	_check(not _shot_at(lc, a, Vector3(ax, feet + 1.0, 70), now + 50).has("miss"), "now+50 still hits at 1.0 m")
+	_check(not _shot_at(lc, a, Vector3(ax, feet + 0.6, 70), now + 50).has("miss"), "now+50 still hits at 0.6 m")
 	# older than every record: the oldest record (tick 81, a at x=0) is used
 	_check(_shot_at(lc, a, Vector3(0, 1.0, 70), now - 500).get("player") == a, "too old: oldest record puts a at x=0")
 	_check(_shot_at(lc, a, Vector3(ax, 1.0, 70), now - 500).has("miss"), "too old: not at the latest position")
 	# no records at all: live positions
 	var lc2 := LagCompensation.new()
 	add_child(lc2)
-	_check(_shot_at(lc2, a, Vector3(ax, 1.0, 70), now).get("player") == a, "no records: live position hit")
+	_check(_shot_at(lc2, a, Vector3(ax, 0.6, 70), now).get("player") == a, "no records: live position hit (crouched)")
 	_check(_shot_at(lc2, a, Vector3(0, 1.0, 70), now).has("miss"), "no records: not the old position")
 	# a player who left (freed) while still in the history: a shot through where they stood hits the
 	# one behind, without a script error (a typed read of the freed instance aborted the whole shot)
@@ -132,3 +137,9 @@ func _shot_at(lc: LagCompensation, target: Player, from: Vector3, tick: int) -> 
 	if r.is_empty():
 		return {"head": false, "low": false, "miss": true}
 	return r[0]
+
+
+## The middle of a part's crouch-posed hitbox, in the player's local frame.
+func _mid(part: String) -> Vector3:
+	var seg: Array[Vector3] = PlayerHitboxes.segment(PlayerHitboxes.part_named(part), 1.0)
+	return (seg[0] + seg[1]) * 0.5

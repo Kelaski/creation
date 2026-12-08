@@ -8,7 +8,7 @@ extends RefCounted
 ## ViewModel's left-hand ability holds over that); when a binding changes, the hand travels from the
 ## old one to the new over REACH_TIME, both followed live, so it reaches for the magazine, works the
 ## bolt and comes back. Children of the gun model, so every kick, bob and chest carry moves them too;
-## drawn like the gun (ViewModel's layer and shader). WorldModel puts a pair on the gun others see too.
+## drawn like the gun (ViewModel's layer and shader). Only your own view: others see the body's arms.
 
 const RADIUS: float = 0.045  ## m: a 9 cm ball, a bit bigger than a fist
 const COLOR: Color = Color(0.93, 0.91, 0.86)  ## off-white cartoon glove
