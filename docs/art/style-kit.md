@@ -20,6 +20,9 @@ with soft bevels, flat painted colors with soft painted light, no photo textures
 - `assets/source/style/style_sample.py`: builds the sample sheet (every swatch, every helper) and
   exports `assets/models/style/style_sample.glb`. `tests/headless/style_kit_check` checks it;
   `tests/tools/style_shots` photographs it.
+  Its `.import` uses `street_post_import.gd`, which swaps `vcol_flat` for the shared vertex-color
+  material. A model in a new folder needs an import script that does the same, or its painted
+  colors import white.
 - `assets/source/style/test_style_kit.py`: plain-Python checks
   (`python3 -m unittest assets/source/style/test_style_kit.py`).
 
