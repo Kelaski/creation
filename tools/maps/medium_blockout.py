@@ -48,7 +48,7 @@ ROSTER = [
 
 # Spawns (x, z); outdoor ones first, then the indoor ones (lit ground-floor rooms).
 SPAWNS = [
-    ("SpawnA", 23.0, -35.0), ("SpawnB", -32.0, 34.0), ("SpawnC", 46.0, 14.0), ("SpawnD", -26, -42),
+    ("SpawnA", 23.0, -35.0), ("SpawnB", -32.0, 34.0), ("SpawnC", 39.2, 28.5), ("SpawnD", -26, -42),
     ("SpawnE", 30.0, 36.0), ("SpawnF", -5.5, -44.0),
     ("SpawnG", 8, 30),   # parking garage, ground deck
     ("SpawnH", 17.5, -26.6),  # mall, an east shop

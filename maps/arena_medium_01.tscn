@@ -102,7 +102,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.05, -35)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.05, 34)
 
 [node name="SpawnC" type="Marker3D" parent="Spawns"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 0.05, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.2, 0.05, 28.5)
 
 [node name="SpawnD" type="Marker3D" parent="Spawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0.05, -42)
@@ -304,7 +304,7 @@ spec = ExtResource("12_pnb4j")
 [node name="Rim" type="Node3D" parent="." unique_id=1487445225]
 
 [node name="DomeE" type="Node3D" parent="Rim" unique_id=112006462]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44.35, 0, 17.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.65, 0, 16.75)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeE" unique_id=319876510]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -351,7 +351,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, 1.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -1.5)
 
 [node name="DomeN" type="Node3D" parent="Rim" unique_id=1931720244]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.56, 0, 39.38)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.86, 0, 38.34)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeN" unique_id=472192044]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -381,7 +381,7 @@ sides = 24
 material = ExtResource("13_4r8vf")
 
 [node name="DomeNW" type="Node3D" parent="Rim" unique_id=881061340]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.91, 0, 39.86)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.25, 0, 38.8)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeNW" unique_id=814411224]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -411,7 +411,7 @@ sides = 24
 material = ExtResource("15_3n6j3")
 
 [node name="DomeSW" type="Node3D" parent="Rim" unique_id=2129043006]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.5, 0, -30.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34.93, 0, -30.31)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeSW" unique_id=172889883]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -441,7 +441,7 @@ sides = 24
 material = ExtResource("13_4r8vf")
 
 [node name="DomeSE" type="Node3D" parent="Rim" unique_id=532581918]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.58, 0, -36.53)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.79, 0, -35.56)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeSE" unique_id=369230459]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
