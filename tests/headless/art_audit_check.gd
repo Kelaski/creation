@@ -37,7 +37,7 @@ const FLAT_GLASS_LINES_OK: Array[String] = ["TVScreen", "Puddle", "kinds=", "gla
 ## Panelled on purpose: the two domes and the Round Bun's polygon drum; the street-built sidewalk.
 const FACET_OK: Array[String] = ["SM_planetarium_dome", "SM_dome_depot", "SM_round_bun", "Streets/Generated"]
 const SKYLIGHT_BUILDINGS: Array[String] = ["school", "library"]
-const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman"]
+const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
 const SOFT_DEG: float = 40.0
 const SPLIT_DEG: float = 2.0
 const RING_MIN: int = 6

@@ -32,8 +32,8 @@ CITY = {
     "stone": ("concrete", 0.5, (0.98, 0.88, 0.70)),
     "marble": ("marble", 0.5, (1.0, 0.98, 0.94)), "marble_green": ("marble", 0.5, (0.30, 0.46, 0.38)),  # the Roman buildings
     "vault_steel": ("steel", 0.5, (0.56, 0.62, 0.68)),
-    "panel_teal": ("metal", 0.5, (0.30, 0.56, 0.66)), "panel_orange": ("metal", 0.5, (0.94, 0.50, 0.28)),  # the modern buildings
-    "panel_white": ("metal", 0.5, (0.90, 0.90, 0.86)), "panel_gray": ("metal", 0.5, (0.42, 0.46, 0.50)),
+    "panel_teal": ("metal", 0.3, (0.26, 0.66, 0.68)), "panel_orange": ("metal", 0.3, (0.98, 0.52, 0.28)),  # the modern buildings
+    "panel_white": ("metal", 0.3, (0.96, 0.95, 0.90)), "panel_gray": ("metal", 0.3, (0.44, 0.48, 0.53)),
     "doorpaint": ("doorpaint", 1.0, (1.0, 0.97, 0.9)),  # a working door's leaf: smooth paint, no plank seams
     "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }

@@ -18,10 +18,10 @@ const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grim
 ## V3 (visual pass): textures by object type, each with the city material(s) that wear it.
 const V3_TEXTURES: Dictionary = {
 	"siding": ["plaster_rust", "plaster_lime"], "stone": ["stone"], "stucco": ["stucco"],
-	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint", "panel_teal", "panel_orange", "panel_white", "panel_gray"],
-	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino"],
+	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
+	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino", "ceiling_tile"],
 	"carpet": ["carpet_purple"], "fabric": ["fabric"], "asphalt": ["asphalt"], "paving": ["paving"],
-	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel"],
+	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel", "panel_teal", "panel_orange", "panel_white", "panel_gray"],
 }
 ## V3: walls wear the dirty-wall shader: the city texture plus one of the hand-painted dirt variants
 ## picked per wall (a Texture2DArray of at least four 1024 px or smaller slices).

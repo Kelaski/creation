@@ -174,8 +174,8 @@ def exit_sign(W, a, y, right):
                 W.box("ExitLetter", e0, e1, y + 0.055 - 0.033 * j, y + 0.088 - 0.033 * j, 0.08, 0.086, "black")
 
 
-def caved_roof(x0, x1, z0, z1, seed):
-    """The edges of a hole in the 8.0 m roof: broken joists and torn felt hanging in."""
+def caved_roof(x0, x1, z0, z1, seed, top=8.0):
+    """The edges of a hole in a roof (its top face at `top`): broken joists and torn felt hanging in."""
     r = rnd(seed)
     n = max(2, int(round((z1 - z0) / 0.5)))
     for k in range(n):
@@ -183,16 +183,16 @@ def caved_roof(x0, x1, z0, z1, seed):
         for (e, s) in ((x0, 1), (x1, -1)):
             L = r.uniform(0.18, 0.65)
             p0, p1 = sorted((e - s * 0.02, e + s * L))
-            box("Joist", p0, p1, 7.74, 7.92, z - 0.05, z + 0.05, "city_wood_dark", collide=False)
+            box("Joist", p0, p1, top - 0.26, top - 0.08, z - 0.05, z + 0.05, "city_wood_dark", collide=False)
     for (ax, e, u0, u1, s) in (("x", z0, x0, x1, -1), ("x", z1, x0, x1, 1), ("z", x0, z0, z1, -1), ("z", x1, z0, z1, 1)):
         u = u0
         while u < u1 - 0.15:
             Lf = min(r.uniform(0.3, 0.6), u1 - u)
             tip = r.uniform(14, 34)
-            c = (u + Lf / 2, 7.95, e - s * 0.1) if ax == "x" else (e - s * 0.1, 7.95, u + Lf / 2)
+            c = (u + Lf / 2, top - 0.05, e - s * 0.1) if ax == "x" else (e - s * 0.1, top - 0.05, u + Lf / 2)
             h = (Lf / 2, 0.012, 0.12) if ax == "x" else (0.12, 0.012, Lf / 2)
             obox("Flap", c, h, "roof", pitch=(tip * s if ax == "x" else 0), roll=(-tip * s if ax == "z" else 0),
-                 pivot=((u + Lf / 2, 7.97, e) if ax == "x" else (e, 7.97, u + Lf / 2)))
+                 pivot=((u + Lf / 2, top - 0.03, e) if ax == "x" else (e, top - 0.03, u + Lf / 2)))
             u += Lf + r.uniform(0.02, 0.2)
 
 
