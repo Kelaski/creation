@@ -203,11 +203,11 @@ def ar_m4():
     for k in range(8):
         bx((0.0, 0.0585, -0.16 + k * 0.032), (0.016, 0.0025, 0.008), "gun_lt")
     # Fat hand guard with vent slots, side and bottom rails, end caps.
-    loft([(-0.15, octp(0.036, -0.042, 0.046, 0.016)), (-0.39, octp(0.034, -0.04, 0.044, 0.015))], acc)
+    loft([(-0.15, octp(0.035, -0.041, 0.045, 0.015)), (-0.39, octp(0.035, -0.041, 0.045, 0.015))], acc)
     for side in (-1, 1):
         for k in range(4):
-            bx((side * 0.0345, 0.016, -0.2 - k * 0.045), (0.0025, 0.012, 0.012), "gun_dk")
-        bx((side * 0.0355, -0.018, -0.27), (0.003, 0.005, 0.1), "gun_dk")
+            bx((side * 0.0355, 0.016, -0.2 - k * 0.045), (0.0015, 0.012, 0.012), "gun_dk")
+        bx((side * 0.0365, -0.018, -0.27), (0.003, 0.005, 0.1), "gun_dk")
     bx((0.0, -0.041, -0.27), (0.012, 0.004, 0.09), "gun_dk")
     loft([(-0.388, octp(0.03, -0.034, 0.04, 0.012)), (-0.4, octp(0.03, -0.034, 0.04, 0.012))], "gun_dk")
     tape_band(-0.235, -0.21, 0.036, 0.044, 0.002, pad=0.004)
@@ -225,9 +225,9 @@ def ar_m4():
         bx((0.0, 0.01, -0.538 - k * 0.013), (0.0195, 0.0045, 0.003), "gun_dk")
     tb((0.0, 0.01, -0.574), (0.0, 0.01, -0.58), 0.009, "gun_dk", sides=12)    # bore
     # Grip with finger grooves, trigger guard, trigger.
-    bx((0.0, -0.085, 0.07), (0.021, 0.052, 0.027), "grip", pitch=-15)
+    bx((0.0, -0.08, 0.07), (0.02, 0.052, 0.026), "grip", pitch=-15)
     for k in range(3):
-        bx((0.0, -0.068 - k * 0.022, 0.044 - k * 0.006), (0.022, 0.004, 0.006), "gun_dk", pitch=-15)
+        bx((0.0, -0.065 - k * 0.022, 0.044 - k * 0.006), (0.021, 0.004, 0.006), "gun_dk", pitch=-15)
     bx((0.0, -0.062, 0.0), (0.004, 0.003, 0.034), "gun_dk")
     bx((0.0, -0.054, -0.032), (0.004, 0.008, 0.003), "gun_dk")
     bx((0.0, -0.052, 0.018), (0.003, 0.012, 0.004), "gun_lt", pitch=-20)      # trigger
@@ -266,7 +266,7 @@ def ar_akm():
     bx((0.0, 0.0525, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
     bx((0.0, 0.051, 0.123), (0.008, 0.005, 0.005), "gun_dk")                  # cover latch at the back
     # Rear sight block ahead of the cover (low: the front post alone aims).
-    loft([(-0.165, octp(0.02, 0.02, 0.06, 0.008)), (-0.1, octp(0.02, 0.02, 0.064, 0.008))], "gun")
+    loft([(-0.165, octp(0.02, 0.02, 0.062, 0.008)), (-0.1, octp(0.02, 0.02, 0.062, 0.008))], "gun")
     bx((0.0, 0.066, -0.13), (0.012, 0.004, 0.022), "gun_dk", pitch=4)         # sight leaf, top 0.07
     # Rivets and the trunnion plates, both sides.
     for side in (-1, 1):
@@ -277,15 +277,15 @@ def ar_akm():
     # Right side: the long safety lever and the charging handle's slot.
     bx((0.0285, 0.009, 0.045), (0.0015, 0.006, 0.055), "gun_dk", pitch=-3)
     bx((0.0285, 0.0, 0.1), (0.0015, 0.01, 0.006), "gun_dk")                  # its thumb tab
-    bx((0.0275, 0.022, 0.07), (0.0012, 0.0035, 0.06), "gun_dk")               # slot the handle runs in
+    bx((0.0275, 0.022, 0.068), (0.0012, 0.0035, 0.054), "gun_dk")               # slot the handle runs in
     # Rifle-blue furniture: a fat lower hand guard and an upper guard round the gas tube.
-    loft([(-0.165, octp(0.031, -0.038, 0.018, 0.011)), (-0.34, octp(0.027, -0.033, 0.016, 0.01))], acc)
-    loft([(-0.17, octp(0.018, 0.02, 0.048, 0.009)), (-0.31, octp(0.016, 0.021, 0.045, 0.008))], acc)
+    loft([(-0.165, octp(0.03, -0.037, 0.017, 0.011)), (-0.34, octp(0.03, -0.037, 0.017, 0.011))], acc)
+    loft([(-0.17, octp(0.017, 0.02, 0.047, 0.009)), (-0.31, octp(0.017, 0.02, 0.047, 0.009))], acc)
     for k in range(3):                                                         # finger grooves
         bx((0.0, -0.0385, -0.215 - k * 0.035), (0.02, 0.002, 0.006), "gun_dk")
-    loft([(-0.158, octp(0.033, -0.041, 0.022, 0.012)), (-0.172, octp(0.033, -0.041, 0.022, 0.012))], "gun_dk")
-    loft([(-0.336, octp(0.029, -0.036, 0.02, 0.011)), (-0.35, octp(0.029, -0.036, 0.02, 0.011))], "gun_dk")
-    tape_band(-0.27, -0.245, 0.031, 0.044, 0.006, pad=0.004)                  # tape round both guards
+    loft([(-0.158, octp(0.034, -0.042, 0.023, 0.013)), (-0.174, octp(0.034, -0.042, 0.023, 0.013))], "gun_dk")
+    loft([(-0.334, octp(0.033, -0.041, 0.022, 0.013)), (-0.35, octp(0.033, -0.041, 0.022, 0.013))], "gun_dk")
+    tape_band(-0.27, -0.245, 0.03, 0.042, 0.005, pad=0.004)                  # tape round both guards
     bx((-0.02, -0.06, -0.252), (0.009, 0.02, 0.0015), "tape", pitch=-25, roll=12)  # torn tail
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
     tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.53), 0.013, "gun_dk", sides=16)
