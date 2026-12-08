@@ -173,6 +173,17 @@ def knurl(a, b, r, n, m="gun_lt", p="Body"):
 
 
 # ------------------------------------------------------------------------------------------------
+def grip_with_grooves(c, h, pitch, cap=False):
+    """A pistol grip with three finger grooves seated in its front face (and a cap under it), all
+    turned with the grip about its centre so the grooves stay on the face."""
+    part("Body", obox("P", c, h, "grip", pitch=pitch))
+    for k in range(3):
+        g = (c[0], c[1] + h[1] * (0.35 - 0.42 * k), c[2] - h[2] + 0.002)
+        part("Body", obox("P", g, (h[0] + 0.001, 0.004, 0.004), "gun_dk", pitch=pitch, pivot=c))
+    if cap:
+        part("Body", obox("P", (c[0], c[1] - h[1], c[2]), (h[0] + 0.002, 0.005, h[2] + 0.004), "gun_dk", pitch=pitch, pivot=c))
+
+
 AR_VARIANT = "akm"   # 2026-12-08 remodel candidates: "akm" or "m4"; keter picks one
 
 
@@ -225,9 +236,7 @@ def ar_m4():
         bx((0.0, 0.01, -0.538 - k * 0.013), (0.0195, 0.0045, 0.003), "gun_dk")
     tb((0.0, 0.01, -0.574), (0.0, 0.01, -0.58), 0.009, "gun_dk", sides=12)    # bore
     # Grip with finger grooves, trigger guard, trigger.
-    bx((0.0, -0.08, 0.07), (0.02, 0.052, 0.026), "grip", pitch=-15)
-    for k in range(3):
-        bx((0.0, -0.065 - k * 0.022, 0.044 - k * 0.006), (0.021, 0.004, 0.006), "gun_dk", pitch=-15)
+    grip_with_grooves((0.0, -0.08, 0.07), (0.02, 0.052, 0.026), -15)
     bx((0.0, -0.062, 0.0), (0.004, 0.003, 0.034), "gun_dk")
     bx((0.0, -0.054, -0.032), (0.004, 0.008, 0.003), "gun_dk")
     bx((0.0, -0.052, 0.018), (0.003, 0.012, 0.004), "gun_lt", pitch=-20)      # trigger
@@ -261,7 +270,7 @@ def ar_akm():
     magazine's pivot, the hand-guard and the sight line stay where the hands and aiming expect them."""
     acc = "acc_ar"
     # Receiver: a cut-corner box, the dust cover a rounder shell on top with a rib down its middle.
-    loft([(-0.145, octp(0.027, -0.04, 0.03, 0.008)), (0.13, octp(0.027, -0.04, 0.03, 0.008))], "gun")
+    loft([(-0.162, octp(0.027, -0.04, 0.03, 0.008)), (0.13, octp(0.027, -0.04, 0.03, 0.008))], "gun")
     loft([(-0.1, octp(0.024, 0.024, 0.052, 0.012)), (0.122, octp(0.024, 0.024, 0.05, 0.012))], "gun_lt")
     bx((0.0, 0.0525, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
     bx((0.0, 0.051, 0.123), (0.008, 0.005, 0.005), "gun_dk")                  # cover latch at the back
@@ -297,7 +306,7 @@ def ar_akm():
     loft([(-0.485, octp(0.015, -0.03, 0.022, 0.006)), (-0.515, octp(0.015, -0.03, 0.022, 0.006))], "gun")
     part("Body", hull("P", [(x, y, z) for x in (-0.013, 0.013) for (y, z) in
                             ((0.02, -0.488), (0.02, -0.512), (0.05, -0.495), (0.05, -0.505))], "gun", collide=False))
-    bx((0.0, 0.073, -0.5), (0.0025, 0.015, 0.003), "gun_lt")                  # post, tip at 0.088
+    bx((0.0, 0.069, -0.5), (0.0025, 0.019, 0.003), "gun_lt")                  # post, seated on the tower, tip at 0.088
     for x in (-0.012, 0.012):
         bx((x, 0.068, -0.5), (0.002, 0.022, 0.006), "gun")                    # ears, a touch over the post
     pts = []
@@ -313,10 +322,7 @@ def ar_akm():
     bx((0.0, -0.06, -0.005), (0.004, 0.003, 0.045), "gun_dk")
     bx((0.0, -0.05, -0.047), (0.004, 0.011, 0.004), "gun_dk")
     bx((0.0, -0.047, -0.008), (0.003, 0.011, 0.004), "gun_lt", pitch=-20)    # trigger
-    bx((0.0, -0.085, 0.062), (0.02, 0.05, 0.026), "grip", pitch=-18)
-    for k in range(3):
-        bx((0.0, -0.068 - k * 0.022, 0.034 - k * 0.007), (0.021, 0.004, 0.006), "gun_dk", pitch=-18)
-    bx((0.0, -0.133, 0.078), (0.022, 0.005, 0.03), "gun_dk", pitch=-18)      # grip cap
+    grip_with_grooves((0.0, -0.085, 0.062), (0.02, 0.05, 0.026), -18, cap=True)
     # Fixed stock dropping away from the receiver, butt plate, sling loop, stickers.
     loft([(0.125, octp(0.022, -0.036, 0.028, 0.008)), (0.2, octp(0.021, -0.055, 0.02, 0.008)),
           (0.288, octp(0.026, -0.1, 0.018, 0.01))], acc)
