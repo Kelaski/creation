@@ -124,6 +124,7 @@ var _cloaked: bool = false  ## your gun and hands are drawn with the cloak now
 static var _cloak: ShaderMaterial  ## the cloak your gun and hands are drawn with (Cloak, view_cloak.gdshader)
 var _left_item: Node3D  ## your two ball hands on the gun
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
+var _kick_side: float = 0.0  ## which way this shot's punch rolls the gun, -1..1 (WeaponModel.PUNCH)
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
 var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
 var _reloading: bool = false
@@ -176,6 +177,7 @@ func muzzle() -> Node3D:
 ## PlayerEvents.fired on your own player.
 func on_fired() -> void:
 	_kick = 1.0
+	_kick_side = randf_range(-1.0, 1.0)
 	_drum_base += WeaponModel.drum_shot_turn(_cycle())  # keep where the last turn got to
 	_since_fire = 0.0
 
@@ -241,8 +243,15 @@ func _process(delta: float) -> void:
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
-	pos.z += minf(_kick * kick * kick_back, kick_back_max) * lerpf(1.0, 0.5, ads)
-	var rot: Vector3 = _hip_rot * (1.0 - ads) + Vector3(_kick * kick * kick_pitch * lerpf(1.0, 0.4, ads), 0.0, 0.0)
+	var rot: Vector3 = _hip_rot * (1.0 - ads)
+	if WeaponModel.PUNCH.has(_built):  # slams back at once, then eases home
+		var ends: Array = WeaponModel.PUNCH[_built]
+		var punch: Vector3 = (ends[0] as Vector3).lerp(ends[1] as Vector3, ads) * smoothstep(0.0, 1.0, _kick)
+		pos.z += punch.x
+		rot += Vector3(deg_to_rad(punch.y), 0.0, deg_to_rad(punch.z) * _kick_side)
+	else:
+		pos.z += minf(_kick * kick * kick_back, kick_back_max) * lerpf(1.0, 0.5, ads)
+		rot.x += _kick * kick * kick_pitch * lerpf(1.0, 0.4, ads)
 	# Aimed, the kick turns the gun about its rear sight, so the muzzle climbs while the sight stays on
 	# the eye line (turning about the grip, behind the eye, would swing the sight into the eye).
 	pos += (_sight - Basis.from_euler(rot) * _sight) * ads
