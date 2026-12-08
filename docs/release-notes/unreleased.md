@@ -1,5 +1,5 @@
 **New**
-- More video settings: quality presets, anti-aliasing, AMD FSR upscaling, borderless or exclusive fullscreen, monitor choice, brightness, glow and ambient occlusion.
+- More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
 
 **Changed**

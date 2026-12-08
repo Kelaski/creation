@@ -1,7 +1,7 @@
 class_name VideoQuality
 extends RefCounted
 ## The Video tab's picture settings (docs/decisions/2026-12-08-video-settings.md): anti-aliasing,
-## upscaler, window mode and monitor, brightness, glow, ambient occlusion, and the quality preset
+## upscaling, display mode and monitor, brightness, bloom (glow), ambient occlusion, and the quality preset
 ## that sets several of them at once. GameSettings holds and saves the values; this applies them to
 ## the root viewport and to every WorldEnvironment in the GROUP. Render-only: nothing here is
 ## rollback state.
@@ -9,9 +9,9 @@ extends RefCounted
 ## WorldEnvironments that take the player's brightness, glow and ambient occlusion.
 const GROUP: StringName = &"graphics_env"
 
-const WINDOW_MODES: PackedStringArray = ["Windowed", "Borderless fullscreen", "Exclusive fullscreen"]
+const WINDOW_MODES: PackedStringArray = ["Windowed", "Borderless windowed", "Fullscreen"]
 const ANTIALIASING: PackedStringArray = ["Off", "FXAA", "SMAA", "MSAA 2x + FXAA", "MSAA 4x + FXAA", "TAA"]
-const UPSCALERS: PackedStringArray = ["Bilinear", "AMD FSR 1", "AMD FSR 2"]
+const UPSCALERS: PackedStringArray = ["Off", "AMD FSR 1.0", "AMD FSR 2.2"]
 const SSAO_LEVELS: PackedStringArray = ["Off", "Low", "High"]
 const PRESETS: PackedStringArray = ["Low", "Medium", "High", "Custom"]
 const CUSTOM: int = 3

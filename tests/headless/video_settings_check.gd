@@ -142,7 +142,7 @@ func test_save_load_and_old_files() -> void:
 	cfg.set_value("video", "brightness", 9.0)
 	cfg.save(PATH)
 	GameSettings.load_file()
-	_check(GameSettings.window_mode == 1, "an old file's Fullscreen becomes Borderless fullscreen")
+	_check(GameSettings.window_mode == 1, "an old file's Fullscreen becomes Borderless windowed")
 	_check(GameSettings.antialiasing == VideoQuality.ANTIALIASING.size() - 1 and is_equal_approx(GameSettings.brightness, VideoQuality.BRIGHTNESS_MAX), "hand-edited values are clamped")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	GameSettings.reset()
@@ -155,8 +155,14 @@ func test_screen() -> void:
 	await get_tree().process_frame
 	for k: StringName in [&"window_mode", &"monitor", &"quality_preset", &"shadows", &"antialiasing", &"ssao", &"upscaler"]:
 		_check(s.control(k) is OptionButton, "Video has a %s dropdown" % k)
-	_check(s.control(&"glow") is CheckBox and s.control(&"brightness") is HSlider and s.number_box(&"brightness") != null, "Video has the glow toggle and a brightness slider with its box")
+	_check(s.control(&"glow") is CheckBox and s.control(&"brightness") is HSlider and s.number_box(&"brightness") != null, "Video has the Bloom toggle and a brightness slider with its box")
 	_check(s.control(&"fullscreen") == null, "the old Fullscreen toggle is gone (Window mode replaces it)")
+	var labels: Array[String] = []
+	for row: Node in s.control(&"glow").get_parent().get_parent().get_children():
+		if row is HBoxContainer and row.get_child(0) is Label:
+			labels.append((row.get_child(0) as Label).text)
+	for want: String in ["Display mode", "V-Sync", "Graphics preset", "Bloom", "Upscaling", "Anti-aliasing", "Ambient occlusion"]:
+		_check(want in labels, "the Video tab says \"%s\", the usual name" % want)
 	var monitor := s.control(&"monitor") as OptionButton
 	_check(monitor.get_item_text(0) == "Automatic" and monitor.selected == 0, "Monitor starts on Automatic")
 	var preset := s.control(&"quality_preset") as OptionButton
@@ -174,6 +180,6 @@ func test_screen() -> void:
 	var wm := s.control(&"window_mode") as OptionButton
 	wm.select(1)
 	wm.item_selected.emit(1)
-	_check(GameSettings.window_mode == 1, "picking Borderless fullscreen sets the window mode")
+	_check(GameSettings.window_mode == 1, "picking Borderless windowed sets the window mode")
 	s.free()
 	GameSettings.reset()
