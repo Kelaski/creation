@@ -289,10 +289,61 @@ def _ring(cx, cz, r, y, sides):
     return [(cx + r * math.cos(2 * math.pi * i / sides), y, cz + r * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
 
 
+FLUTES = 20
+FLUTE_DEPTH = 0.07  # of the radius
+
+
+def fluted_shaft(base, x, z, y0, y1, r0, r1, mkey, collide=True, flutes=FLUTES, rings=6):
+    """A Roman shaft from y0 to y1 tapering r0 -> r1 (a slight swell a third up: entasis), with
+    flutes cut as rounded grooves between sharp arrises. One closed, non-convex visual mesh; when
+    collide, a separate invisible convex hull (<base>-convcolonly) is the body."""
+    import bmesh
+    prof = []  # (angle, radius factor) round one ring: per flute an arris then a U-shaped groove
+    for i in range(flutes):
+        a0 = 2 * math.pi * i / flutes
+        da = 2 * math.pi / flutes
+        prof.append((a0, 1.0))
+        for k, f in ((0.2, 0.55), (0.35, 0.9), (0.5, 1.0), (0.65, 0.9), (0.8, 0.55)):
+            prof.append((a0 + da * k, 1.0 - FLUTE_DEPTH * f))
+    def rad(t):
+        return r0 + (r1 - r0) * t + r0 * 0.02 * math.sin(math.pi * min(1.0, t * 1.5))
+    bm = bmesh.new()
+    loops = []
+    for j in range(rings + 1):
+        t = j / rings
+        y = y0 + (y1 - y0) * t
+        rr = rad(t)
+        loops.append([bm.verts.new(g2b((x + rr * f * math.cos(a), y, z + rr * f * math.sin(a)))) for a, f in prof])
+    n = len(prof)
+    for j in range(rings):
+        lo, hi = loops[j], loops[j + 1]
+        for i in range(n):
+            bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
+    bm.faces.new(list(reversed(loops[0])))
+    bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    name = _name(base)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat(mkey))
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(50.0))
+    ob = bpy.data.objects.new(name, me)
+    S["coll"].objects.link(ob)
+    if collide:
+        pts = []
+        for t in (0.0, 0.33, 1.0):
+            pts += _ring(x, z, rad(t), y0 + (y1 - y0) * t, 20)
+        body = hull(base + "Body", pts, mkey, collide=False)
+        body.name = name + "-convcolonly"
+    return ob
+
+
 def column(base, x, z, y0, y1, style="roman", r=0.3, mkey=None, trim=None, collide=True):
     """A column standing on (x, y0, z), top at y1 (Godot coordinates), radius r.
-    roman: square plinth, round base ring, tapered shaft (entasis) with 16 raised fillets, round
-           echinus and square abacus. brutalist: chamfered square pier, a recessed shadow-gap
+    roman: square plinth, round base ring, fluted tapered shaft (fluted_shaft), round echinus
+           and square abacus. brutalist: chamfered square pier, a recessed shadow-gap
            collar and a heavy cap. modern: thin steel tube with base and top plates.
     Only the shaft collides (one convex hull); trim pieces are visual."""
     h = y1 - y0
@@ -305,17 +356,7 @@ def column(base, x, z, y0, y1, style="roman", r=0.3, mkey=None, trim=None, colli
              + _ring(x, z, r * 1.18, y0 + pl + 0.06 * r * 4, 20), trim, collide=False)
         cap = min(0.6, 0.1 * h)
         sy0, sy1 = y0 + pl + 0.48 * r, y1 - cap
-        pts = []
-        for t, rr in ((0.0, r), (0.33, r * 1.02), (1.0, r * 0.86)):
-            pts += _ring(x, z, rr, sy0 + (sy1 - sy0) * t, 20)
-        hull(base + "Shaft", pts, mkey, collide=collide)
-        for i in range(16):
-            a = 2 * math.pi * (i + 0.5) / 16
-            ca, sa = math.cos(a), math.sin(a)
-            # A fillet hugs the taper: a thin hull from the foot ring to the top ring.
-            p = [(x + ca * (r * k + d) - sa * w, y, z + sa * (r * k + d) + ca * w)
-                 for (y, k) in ((sy0, 1.0), (sy1, 0.86)) for d in (-0.01, 0.012) for w in (-0.012, 0.012)]
-            hull(base + "Fillet", p, mkey, collide=False)
+        fluted_shaft(base + "Shaft", x, z, sy0, sy1, r, r * 0.86, mkey, collide=collide)
         hull(base + "Echinus", _ring(x, z, r * 0.9, sy1, 20) + _ring(x, z, r * 1.2, sy1 + cap * 0.55, 20), trim, collide=False)
         obox(base + "Abacus", (x, y1 - cap * 0.22, z), (r * 1.3, cap * 0.22, r * 1.3), trim)
     elif style == "brutalist":

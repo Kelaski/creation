@@ -15,25 +15,31 @@ BLOCK = 0.6
 PITCH = 0.95
 
 
+# The block's profile, bottom up: (half-width, height). A groove 18-24 cm up, 3 cm deep; a raised
+# step on top, 12 cm in from the edge and 14 cm tall, with straight sides.
+BLOCK_PROFILE = [(0.30, 0.0), (0.30, 0.18), (0.27, 0.18), (0.27, 0.24), (0.30, 0.24), (0.30, 0.60),
+                 (0.18, 0.60), (0.18, 0.74)]
+
+
 def _block(name, key, bx, bz):
-    """A 0.6 m block standing at Godot (bx, 0, bz): a raised step on top and a groove round its
-    sides, so the shading shows a foot, creases and edges. Bevelled (prop class), painted."""
+    """A 0.6 m block standing at Godot (bx, 0, bz): a groove round its sides and a raised step on
+    top, so the shading shows a foot, creases and edges. One closed mesh lofted from square rings
+    (BLOCK_PROFILE); bevelled (prop class)."""
     import bmesh
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=BLOCK)
-    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0.0, 0.0, BLOCK / 2))
-    bm.faces.ensure_lookup_table()
-    top = max(bm.faces, key=lambda f: f.calc_center_median().z)
-    r = bmesh.ops.inset_individual(bm, faces=[top], thickness=0.12, depth=0.0)
-    bmesh.ops.translate(bm, verts=list(top.verts), vec=(0.0, 0.0, 0.14))
-    # The groove: a ring cut round the sides at 0.2 m, pushed in 3 cm.
-    sides = [f for f in bm.faces if abs(f.normal.z) < 0.1 and f.calc_center_median().z < BLOCK / 2 + 0.01]
-    res = bmesh.ops.inset_region(bm, faces=sides, thickness=0.0, depth=0.0)
-    cut = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0.18), plane_no=(0, 0, 1))
-    cut2 = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0.24), plane_no=(0, 0, 1))
-    band = [f for f in bm.faces if abs(f.normal.z) < 0.1 and 0.18 < f.calc_center_median().z < 0.24]
-    ext = bmesh.ops.inset_individual(bm, faces=band, thickness=0.0, depth=-0.03)
+    rings = []
+    for hw, y in BLOCK_PROFILE:
+        rings.append([bm.verts.new((sx * hw, sy * hw, y)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    for lo, hi in zip(rings, rings[1:]):
+        for i in range(4):
+            bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    # Flat rings (a ledge between two rings at one height) give zero-area faces only where the
+    # half-width doesn't change; none here, but drop any degenerate face to be safe.
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(me)
     bm.free()
