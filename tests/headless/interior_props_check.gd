@@ -90,6 +90,8 @@ const PIECES: Dictionary = {
 	"claw_machine": {"solid": true, "size": Vector3(1.06, 2.6, 1.16), "lights": 1},
 	"air_hockey": {"solid": true, "size": Vector3(2.4, 2.0, 1.44)},
 	"prize_counter": {"solid": true, "size": Vector3(2.04, 1.36, 0.74), "lights": 1},
+	"pay_station": {"solid": true, "size": Vector3(0.84, 1.96, 0.6), "lights": 1},
+	"barrier_gate": {"solid": true, "size": Vector3(0.52, 2.72, 0.62), "lights": 1},
 }
 
 var _failed: int = 0

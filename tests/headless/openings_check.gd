@@ -23,10 +23,10 @@ const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 ## Medium's buildings that have had their detail pass (the rest are still blockouts).
-const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern"]
+const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern", "parking_garage"]
 const MUST_HOLE: PackedStringArray = ["house_north", "bank", "theater"]
 ## Every window is an open way through in the blockout; glass would change its collision.
-const NO_GLASS: PackedStringArray = ["theater"]
+const NO_GLASS: PackedStringArray = ["theater", "parking_garage"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005

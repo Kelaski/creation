@@ -27,8 +27,8 @@ NEW_SCENES = {
                   "sign_color": "Color(0.12, 0.1, 0.18, 1)", "text_color": "Color(1, 0.3, 0.75, 1)", "roof_access": "true"},
     "arcade_modern": {"building_type": '&"arcade_modern"', "sign_style": '&"panel"', "sign_text": '"PIXEL PUNKS"',
                       "sign_color": "Color(0.08, 0.06, 0.2, 1)", "text_color": "Color(1, 0.96, 0.4, 1)"},
-    "parking_garage": {"building_type": '&"parking_garage"', "sign_text": '"PARK & PRAY PARKING"',
-                       "sign_color": "Color(0.2, 0.35, 0.6, 1)", "text_color": "Color(1, 1, 1, 1)", "floors": "3"},
+    "parking_garage": {"building_type": '&"parking_garage"', "sign_style": '&"panel"', "sign_text": '"PARK & PRAY PARKING"',
+                       "sign_color": "Color(0.06, 0.14, 0.4, 1)", "text_color": "Color(1, 1, 1, 1)", "floors": "3"},
 }
 
 # The roster in child order (index 0 is the anchor): node name, scene, x, z, yaw in degrees, and

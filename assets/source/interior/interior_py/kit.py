@@ -17,7 +17,8 @@ KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", 
        "theater_seats", "ticket_booth", "popcorn_counter",
        "mall_kiosk", "mall_bench", "mall_planter", "food_table", "clothes_rack",
        "club_bar", "dj_booth", "club_speaker", "club_booth", "club_table",
-       "candy_cab", "candy_cab_pink", "candy_cab_yellow", "racer_cab", "claw_machine", "air_hockey", "prize_counter"]
+       "candy_cab", "candy_cab_pink", "candy_cab_yellow", "racer_cab", "claw_machine", "air_hockey", "prize_counter",
+       "pay_station", "barrier_gate"]
 
 # Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
@@ -1855,6 +1856,74 @@ def prize_counter():
         t = 2.4 * k
         ball("Gum", (-0.62 + 0.05 * math.cos(t), 1.085 + 0.016 * k, 0.02 + 0.05 * math.sin(t)), 0.027, g.choice(("red", "blue", "yellow", "green", "pink")), 4, 8)
     colbox(0, -1.02, 1.02, 0.0, 1.045, -0.37, 0.37)
+
+
+def pay_station():
+    """A parking pay machine: a raked steel cabinet on a plinth, a lit PAY HERE head under a pent
+    hood, screen, keypad, slots, a ticket sticking out, kicked-in foot. Front towards -Z."""
+    P = lambda base, prof, mk, x0, x1: _hull(base, [(x, y, z) for x in (x0, x1) for (y, z) in prof], mk, False)
+    P("Plinth", ((0.0, -0.3), (0.0, 0.3), (0.14, -0.28), (0.14, 0.3)), "concrete", -0.4, 0.4)
+    P("Cabinet", ((0.14, -0.24), (0.14, 0.28), (1.0, -0.26), (1.46, -0.1), (1.46, 0.28)), "city_panel_blue", -0.36, 0.36)
+    P("Head", ((1.46, -0.2), (1.46, 0.28), (1.78, -0.2), (1.78, 0.28)), "city_panel_dark", -0.38, 0.38)
+    P("Hood", ((1.78, -0.3), (1.78, 0.3), (1.82, -0.3), (1.96, 0.3)), "city_panel_yellow", -0.42, 0.42)
+    box("HeadLit", -0.34, 0.34, 1.51, 1.74, -0.215, -0.2, "marquee", collide=False)
+    block_text(lambda a0, a1, y0, y1: box("HeadLetter", a0, a1, y0, y1, -0.223, -0.215, "black", collide=False), "PAY", 0.0, 1.625, 0.032, -1)
+    # the raked face: a = across, t = up it, d = out
+    (ya, za, yb, zb) = (1.0, -0.26, 1.46, -0.1)
+    ln = math.hypot(yb - ya, zb - za)
+    F = lambda a, t, d: (a, ya + (yb - ya) * t / ln - d * (za - zb) / ln, za + (zb - za) * t / ln - d * (yb - ya) / ln)
+    B = lambda base, a0, a1, t0, t1, d0, d1, mk: _hull(base, [F(a, t, d) for a in (a0, a1) for t in (t0, t1) for d in (d0, d1)], mk, False)
+    B("Bezel", -0.28, 0.1, 0.1, 0.4, -0.005, 0.014, "black")
+    B("PayScreen", -0.25, 0.07, 0.13, 0.37, 0.014, 0.02, "screen")
+    for (k, w) in enumerate((0.24, 0.16, 0.2)):
+        B("ScreenRow", -0.22, -0.22 + w, 0.31 - 0.07 * k, 0.335 - 0.07 * k, 0.02, 0.026, "black")
+    B("KeyPlate", 0.14, 0.31, 0.12, 0.38, -0.005, 0.01, "chrome")
+    for i in range(3):
+        for j in range(4):
+            B("Key", 0.155 + 0.05 * i, 0.19 + 0.05 * i, 0.14 + 0.058 * j, 0.175 + 0.058 * j, 0.01, 0.022, "cream" if (i, j) != (2, 0) else "green")
+    Z = lambda y: -0.24 - 0.02 * (y - 0.14) / 0.86
+    for (x0, x1, y0, y1, mk) in ((-0.28, -0.08, 0.82, 0.92, "chrome"), (0.04, 0.28, 0.82, 0.92, "chrome"), (-0.2, 0.2, 0.46, 0.64, "steel_dk")):
+        box("SlotPlate", x0, x1, y0, y1, Z(y1) - 0.012, Z(y0) + 0.01, mk, collide=False)
+    box("CoinSlot", -0.19, -0.17, 0.835, 0.905, Z(0.9) - 0.018, Z(0.9), "black", collide=False)
+    box("TicketSlot", 0.07, 0.25, 0.862, 0.878, Z(0.9) - 0.018, Z(0.9), "black", collide=False)
+    ob("Ticket", (0.16, 0.85, -0.3), (0.05, 0.002, 0.05), "paper", pitch=-22.0)
+    box("ChangeTray", -0.17, 0.17, 0.49, 0.6, Z(0.6) - 0.02, Z(0.6), "black", collide=False)
+    for (x, y) in ((-0.3, 0.2), (0.3, 0.2), (-0.3, 0.74), (0.3, 0.74)):
+        tube("Bolt", (x, y, Z(y) + 0.01), (x, y, Z(y) - 0.014), 0.016, "steel", 8)
+    ob("Dent", (0.18, 0.3, -0.246), (0.1, 0.07, 0.006), "blue", roll=20.0)
+    for s in (-1, 1):
+        P("SideStripe", ((0.3, -0.2), (0.3, 0.24), (0.44, -0.2), (0.44, 0.24)), "city_panel_yellow", *sorted((s * 0.36, s * 0.372)))
+    colbox(0, -0.38, 0.38, 0.0, 1.46, -0.28, 0.3)
+    colhull(1, [(x, y, z) for x in (-0.42, 0.42) for (y, z) in ((1.46, -0.22), (1.46, 0.3), (1.82, -0.3), (1.96, 0.3))])
+
+
+def barrier_gate():
+    """A parking barrier stuck open: a striped drive box with a pent lid, its arm snapped short and
+    pointing at the ceiling, a lit beacon. Front towards -Z."""
+    P = lambda base, prof, mk, x0, x1: _hull(base, [(x, y, z) for x in (x0, x1) for (y, z) in prof], mk, False)
+    box("Foot", -0.26, 0.26, 0.0, 0.08, -0.24, 0.24, "concrete", collide=False)
+    box("DriveBox", -0.2, 0.2, 0.08, 1.0, -0.18, 0.18, "city_panel_yellow", collide=False)
+    P("Lid", ((1.0, -0.22), (1.0, 0.22), (1.04, -0.22), (1.14, 0.22)), "city_panel_dark", -0.23, 0.23)
+    for k in range(3):
+        y = 0.2 + 0.26 * k
+        for s in (-1, 1):
+            _hull("Stripe", [(x, y + (0.1 if x > 0 else 0.0) + h, z) for x in (-0.19, 0.19) for h in (0.0, 0.11) for z in (s * 0.18, s * 0.19)], "black", False)
+    tube("Axle", (0.0, 0.88, -0.19), (0.0, 0.88, -0.27), 0.07, "steel", 12)
+    box("ArmClamp", -0.07, 0.07, 0.72, 1.12, -0.31, -0.25, "steel_dk", collide=False)
+    for k in range(6):  # the arm, red and white, broken off ragged
+        y = 0.8 + 0.34 * k
+        if k < 5:
+            box("Arm", -0.045, 0.045, y, y + 0.34, -0.295, -0.265, "red" if k % 2 == 0 else "paper", collide=False)
+        else:
+            _hull("Arm", [(x, yy, z) for z in (-0.295, -0.265) for (x, yy) in ((-0.045, y), (0.045, y), (-0.045, y + 0.22), (0.0, y + 0.06), (0.045, y + 0.12))], "paper", False)
+    box("CounterArm", -0.05, 0.05, 0.5, 0.8, -0.295, -0.265, "steel_dk", collide=False)
+    box("Counterweight", -0.1, 0.1, 0.34, 0.5, -0.31, -0.25, "black", collide=False)
+    tube("BeaconBase", (0.0, 1.05, 0.06), (0.0, 1.14, 0.06), 0.06, "black", 10)
+    tube("Beacon", (0.0, 1.14, 0.06), (0.0, 1.25, 0.06), 0.05, "marquee", 12)
+    tube("BeaconCap", (0.0, 1.25, 0.06), (0.0, 1.27, 0.06), 0.04, "black", 10)
+    box("Balance", -0.05, 0.05, 0.0, 0.06, 0.24, 0.31, "concrete", collide=False)
+    colbox(0, -0.24, 0.24, 0.0, 1.12, -0.31, 0.24)
+    colbox(1, -0.05, 0.05, 1.12, 2.6, -0.3, -0.26)
 
 
 def door(w=1.0, h=2.2, damage=0, x0=0.0, paint="city_doorpaint", leaf="Leaf"):
