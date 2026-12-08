@@ -127,6 +127,7 @@ func check(arena_path: String, size_name: String, floor_radius: float, min_zone_
 		_check_opposite_spawns_blocked(arena, spawn_points, size_name)
 	_check_markers_outside_buildings(arena, size_name)
 	_check_cover_building_gaps(arena, cover_boxes, size_name)
+	_check_fence_gaps(arena, size_name, floor_radius)
 
 	var tuning: TagTuning = load(SHIPPED_TAG_TUNING) as TagTuning
 	_check(tuning != null, "%s: %s loads as a TagTuning" % [size_name, SHIPPED_TAG_TUNING])
@@ -940,6 +941,31 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 ## by side (two players pass with room to strafe), 2.5x PLAYER_PASS_WIDTH (the single-file cover
 ## gap), and still lets the medium/large arenas pack their TagRush-sized rosters.
 const MIN_STREET_GAP: float = 2.5
+
+
+## Gap rule (docs/decisions/2026-12-07-medium-large-cities.md): between a building and the border
+## fence a player either can't start in (sealed: the building meets the fence, <= FENCE_SEALED_MAX)
+## or fits through with room to run and turn (>= FENCE_GAP_MIN; the capsule is 0.67 m wide). A
+## building sealed against the fence is one kind of edge blocker. The gap is the fence radius less
+## the farthest footprint corner from the arena center.
+const FENCE_SEALED_MAX: float = 0.2
+const FENCE_GAP_MIN: float = 1.5
+
+
+func _check_fence_gaps(arena: Node, size_name: String, floor_radius: float) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	for c: Node in group.get_children():
+		var far: float = 0.0
+		for part: PackedVector2Array in _building_parts(c):
+			for v: Vector2 in part:
+				far = maxf(far, v.length())
+		if far == 0.0:
+			continue
+		var gap: float = floor_radius - far
+		var ok: bool = gap <= FENCE_SEALED_MAX or gap >= FENCE_GAP_MIN
+		_check(ok, "%s: %s is sealed against the fence or leaves a player-sized gap (gap %.2f m; sealed <= %.1f or >= %.1f)" % [size_name, c.name, gap, FENCE_SEALED_MAX, FENCE_GAP_MIN])
 
 
 func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
