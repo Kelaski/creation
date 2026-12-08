@@ -7,6 +7,8 @@ extends CanvasLayer
 ## docs/decisions/2026-12-08-lobby-invites.md
 
 signal accepted(lobby_id: int)
+## Join pressed on a party invite (`lobby_id`: the party's lobby).
+signal party_accepted(lobby_id: int)
 
 const SHOW_S: float = 30.0
 const MARGIN: float = 18.0
@@ -15,6 +17,8 @@ const UNKNOWN: String = "A friend"
 const HINT_CAPTURED: String = "Press Esc to answer"
 
 var _lobby_id: int = 0
+var _to_party: bool = false
+var _title: Label
 var _left: float = 0.0
 
 var _card: PanelContainer
@@ -37,12 +41,12 @@ func _init() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 8)
 	_card.add_child(box)
-	var title := Label.new()
-	title.text = "LOBBY INVITE"
-	title.add_theme_font_override(&"font", GameTheme.FONT_BOLD)
-	title.add_theme_font_size_override(&"font_size", 13)
-	title.add_theme_color_override(&"font_color", GameTheme.ACCENT)
-	box.add_child(title)
+	_title = Label.new()
+	_title.text = "LOBBY INVITE"
+	_title.add_theme_font_override(&"font", GameTheme.FONT_BOLD)
+	_title.add_theme_font_size_override(&"font_size", 13)
+	_title.add_theme_color_override(&"font_color", GameTheme.ACCENT)
+	box.add_child(_title)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
@@ -76,10 +80,13 @@ func _process(delta: float) -> void:
 
 
 ## Shows an invite to this lobby (a newer invite replaces the one showing).
-func show_invite(lobby_id: int, from_name: String) -> void:
+## `to_party`: an invite to a party, not a game lobby.
+func show_invite(lobby_id: int, from_name: String, to_party: bool = false) -> void:
 	_lobby_id = lobby_id
+	_to_party = to_party
 	_left = SHOW_S
-	_text.text = "%s invited you to their lobby." % (from_name if from_name != "" else UNKNOWN)
+	_title.text = "PARTY INVITE" if to_party else "LOBBY INVITE"
+	_text.text = "%s invited you to their %s." % [from_name if from_name != "" else UNKNOWN, "party" if to_party else "lobby"]
 	_hint.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_card.show()
 	set_process(true)
@@ -105,7 +112,9 @@ func advance(delta: float) -> void:
 func accept() -> void:
 	var id: int = _lobby_id
 	dismiss()
-	if id != 0:
+	if id != 0 and _to_party:
+		party_accepted.emit(id)
+	elif id != 0:
 		accepted.emit(id)
 
 

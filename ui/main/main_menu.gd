@@ -9,6 +9,9 @@ signal quick_play_pressed(mode: String)
 signal browse_pressed
 signal settings_pressed
 
+## The player's party (Main sets it; none: no party strip logic beyond its buttons).
+var party: Party
+
 @onready var _host: Button = %Host
 @onready var _browse: Button = %Browse
 @onready var _settings: Button = %Settings
@@ -17,6 +20,9 @@ signal settings_pressed
 
 var _quick: Button  ## "Quick play", above Host (made here, in Host's style)
 var _quick_ui: QuickPlayPanel  ## its mode picker, made on first use
+var _party_strip: PartyStrip
+var _party_invites: InviteFriends  ## the friends list for party invites, made on first use
+var _steam_ok: bool = false
 var _bans: Button  ## "Banned players", under Settings (made here, in Settings' style)
 var _bans_ui: BannedPlayers  ## the ban list, made on first use
 
@@ -39,14 +45,57 @@ func _ready() -> void:
 	_bans.text = "Banned players"
 	_settings.add_sibling(_bans)
 	_bans.pressed.connect(show_bans)
+	_party_strip = PartyStrip.new()
+	_party_strip.party = party
+	_status.add_sibling(_party_strip)
+	_party_strip.invite_pressed.connect(show_party_invites)
+	if party != null:
+		party.changed.connect(_refresh_access)
+		party.failed.connect(show_message)
 	set_steam_available(false)
 
 
 ## Host and Browse are only on offer when Steam is up.
 func set_steam_available(available: bool) -> void:
-	_host.disabled = not available
-	_quick.disabled = not available
-	_browse.disabled = not available
+	_steam_ok = available
+	_refresh_access()
+
+
+func _exit_tree() -> void:
+	if party != null and party.changed.is_connected(_refresh_access):
+		party.changed.disconnect(_refresh_access)
+		party.failed.disconnect(show_message)
+
+
+## Ways into a game need Steam, and in a party they are the leader's.
+func _refresh_access() -> void:
+	var can: bool = _steam_ok and (party == null or party.is_leader())
+	_host.disabled = not can
+	_quick.disabled = not can
+	_browse.disabled = not can
+	_party_strip.set_can_invite(_steam_ok and party != null)
+
+
+## Opens the friends list to invite to the party (the first invite starts one).
+func show_party_invites() -> InviteFriends:
+	if _party_invites == null:
+		_party_invites = InviteFriends.new()
+		_party_invites.name = &"PartyInvites"
+		add_child(_party_invites)
+		_party_invites.invite_pressed.connect(_on_party_invite)
+		_party_invites.refresh_pressed.connect(_fill_party_invites)
+	_fill_party_invites()
+	_party_invites.show()
+	return _party_invites
+
+
+func _fill_party_invites() -> void:
+	_party_invites.show_friends(NetSession.steam.friends())
+
+
+func _on_party_invite(steam_id: int) -> void:
+	if party != null:
+		party.invite(steam_id)
 
 
 func show_message(text: String) -> void:
