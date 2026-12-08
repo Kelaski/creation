@@ -24,9 +24,9 @@ const FLASH_OVER: float = 1.15
 const BLAST_GROW_TIME: float = 0.08  ## TagRush grenade_blast
 const BLAST_FADE_TIME: float = 0.25
 const MAX_TRACER_RANGE: float = 300.0
-## Your own casings start this far from your eye (m), at the same place on screen: at the gun itself,
-## a hand's width from the eye, one would fill a corner of the view for a frame.
-const OWN_CASING_DISTANCE: float = 0.5
+## Your own casings start at least this far from your eye (m): aimed, the gun is right at it, and one
+## would fill a corner of the view for a frame.
+const OWN_CASING_DISTANCE: float = 0.3
 const G_FLASH: StringName = &"fx_flash"
 const G_TRACER: StringName = &"fx_tracer"
 const G_IMPACT: StringName = &"fx_impact"
@@ -208,7 +208,8 @@ func _eject(p: Player, weapon_id: String) -> void:
 	var gun: Node3D = m.get_parent_node_3d()
 	var at: Vector3 = gun.global_transform * (WeaponModel.EJECT[weapon_id] as Vector3)
 	if _is_local(p):
-		at = p.view_model.apparent(at)
+		# Where the gun is, not where the Weapon FOV draws it (apparent): with a wide world FOV and a low
+		# Weapon FOV that is far out to the side, and the casing is drawn in the world from there on.
 		var eye: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() != null else p.motor.eye_position()
 		at = eye + (at - eye).normalized() * maxf(OWN_CASING_DISTANCE, at.distance_to(eye))
 	casings.eject(at, gun.global_basis.orthonormalized(), p.velocity)

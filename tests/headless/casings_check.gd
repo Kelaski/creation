@@ -28,6 +28,7 @@ func _ready() -> void:
 	_fx.casings.set_process(false)  # stepped by hand below
 	_one_per_shot()
 	await _other_players()
+	_near_your_gun()
 	_never_ahead()
 	_thrown_right_and_lands()
 	_stops_at_walls()
@@ -73,6 +74,36 @@ func _other_players() -> void:
 		var d: float = _fx.casings.place(0).distance_to(v.global_position + Vector3.UP * 1.1)
 		_check(d < 1.0, "from the gun they hold (%.2f m off)" % d)
 	v.queue_free()
+
+
+## Your own casings start at the gun you hold and land near you, whatever the world FOV and Weapon FOV.
+func _near_your_gun() -> void:
+	var cam: Camera3D = _p.head.camera
+	var was: float = cam.fov
+	_p.weapon.ads_t = 0.0
+	for pair: Vector2 in [Vector2(120, 60), Vector2(100, 100), Vector2(80, 110)]:
+		GameSettings.weapon_fov = pair.y
+		_p.view_model._process(0.0)
+		var far_start: float = 0.0
+		var far_rest: float = 0.0
+		for i: int in 20:
+			_fx.casings.clear()
+			_fire(_p, "ar")
+			cam.fov = pair.x
+			_fx.casings.clear()
+			_fx._eject(_p, "ar")
+			var gun: Node3D = _p.view_model.muzzle().get_parent_node_3d()
+			var port: Vector3 = gun.global_transform * (WeaponModel.EJECT["ar"] as Vector3)
+			far_start = maxf(far_start, _fx.casings.place(0).distance_to(port))
+			for k: int in 150:
+				_fx.casings.step(STEP)
+			var d: Vector3 = _fx.casings.place(0) - port
+			far_rest = maxf(far_rest, Vector2(d.x, d.z).length())
+		_check(far_start < 0.15, "world FOV %d, Weapon FOV %d: your casing starts at the gun (at most %.2f m off)" % [int(pair.x), int(pair.y), far_start])
+		_check(far_rest < 1.8, "world FOV %d, Weapon FOV %d: and lies near you (at most %.2f m away)" % [int(pair.x), int(pair.y), far_rest])
+	cam.fov = was
+	GameSettings.weapon_fov = 100.0
+	_p.view_model._process(0.0)
 
 
 ## However the throw varies, a casing goes more to the side than back, rises first, and never goes ahead.

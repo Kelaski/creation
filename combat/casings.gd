@@ -21,8 +21,8 @@ const MAX_STEP: float = 0.05  ## s: a slow frame moves a casing no further than 
 @export var draw_distance: float = 40.0  ## m from the camera past which none are thrown
 ## How a casing leaves the gun, in the gun's frame (x right, y up, z back), m/s, and how much of it
 ## varies: out to the right, up a little and slightly back, then it falls. Never ahead.
-@export var throw_velocity: Vector3 = Vector3(2.4, 1.5, 0.7)
-@export var throw_spread: float = 0.5
+@export var throw_velocity: Vector3 = Vector3(1.2, 1.5, 0.35)
+@export var throw_spread: float = 0.25
 @export var spin: float = 22.0  ## rad/s
 @export var gravity: float = 11.0
 @export var bounce: float = 0.38  ## share of the speed into a surface that comes back
