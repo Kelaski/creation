@@ -140,6 +140,7 @@ var _steam_side: SteamMultiplayerPeer = null
 
 
 func _ready() -> void:
+	BackgroundRun.setup(get_window())  # test copies: no mouse grab, off screen, muted
 	# Recorded here for the whole session: a joiner's clock syncs while the host may still be in
 	# the lobby, before any map exists to hear it.
 	NetworkTime.after_client_sync.connect(_on_client_synced)

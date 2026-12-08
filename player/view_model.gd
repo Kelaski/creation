@@ -342,7 +342,7 @@ func _animate(delta: float) -> Array:
 	if _built == "gl" and was_held > 0.0 and _hold == 0.0:
 		_jolt = 1.0  # the drum swung home and locks
 	# The bat never reloads: Reload twirls it (this script only shows; nothing is sent).
-	if _built == "bat" and _flourish < 0.0 and _player.life.alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED 			and not PlayerInput.menu_open and Input.is_action_just_pressed(&"reload"):
+	if _built == "bat" and _flourish < 0.0 and _player.life.alive and BackgroundRun.mouse_live() 			and not PlayerInput.menu_open and Input.is_action_just_pressed(&"reload"):
 		_flourish = 0.0
 	if _flourish >= 0.0:
 		_flourish += delta / WeaponModel.FLOURISH_TIME

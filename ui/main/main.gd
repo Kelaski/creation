@@ -284,8 +284,8 @@ func _update_menu_state() -> void:
 	PlayerInput.menu_open = menu and _match != null
 	if menu or _screen != null:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif _match != null and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif _match != null:
+		BackgroundRun.capture_mouse()
 
 
 func _quit_game() -> void:

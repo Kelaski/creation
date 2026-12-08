@@ -17,6 +17,9 @@ OUT=".superpowers/two_player/$SCENARIO"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.log "$OUT"/*.out "$OUT"/sync-*
 ABS_OUT=$(cd "$OUT" && (pwd -W 2>/dev/null || pwd))
+# Background test copies (BackgroundRun): no mouse grab, muted, windows off screen. Run with
+# CREATION_BACKGROUND=onscreen to watch the two windows side by side.
+export CREATION_BACKGROUND="${CREATION_BACKGROUND:-1}"
 PIDS=""
 cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
 trap cleanup EXIT

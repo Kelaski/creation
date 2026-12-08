@@ -14,7 +14,9 @@ mkdir -p "$OUT"
 ABS_OUT=$(cd "$OUT" && (pwd -W 2>/dev/null || pwd))
 BASE=""
 [ -f "$OUT/baseline.json" ] && BASE="--baseline=$ABS_OUT/baseline.json"
-timeout 120 "$GODOT" --path . res://tests/tools/frame_time_probe.tscn -- --out="$ABS_OUT" $BASE > "$OUT/run.out" 2>&1
+# A background test copy (BackgroundRun: no mouse grab, muted) that stays on screen, so frame pacing
+# matches a visible game window.
+CREATION_BACKGROUND="${CREATION_BACKGROUND:-onscreen}" timeout 120 "$GODOT" --path . res://tests/tools/frame_time_probe.tscn -- --out="$ABS_OUT" $BASE > "$OUT/run.out" 2>&1
 code=$?
 grep -E "^FRAMETIME|SCRIPT ERROR" "$OUT/run.out"
 [ $code = 0 ] || { echo "FAIL: the probe exited with $code (see $OUT/run.out)"; exit 1; }
