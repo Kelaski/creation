@@ -4,13 +4,14 @@ extends MoveTestBase
 ## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (default 100):
 ##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60]
 
-## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1).
+## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1).
 const POSES: Array = [
 	["ar", "idle", {}],
 	["ar", "mag_out", {"reload": 0.25, "empty": true}],
 	["ar", "mag_in", {"reload": 0.5, "empty": true}],
 	["ar", "charge", {"reload": 0.8, "empty": true}],
 	["ar", "chest", {"chest": 1.0}],
+	["ar", "aim", {"ads": 1.0}],
 	["shotgun", "idle", {}],
 	["shotgun", "shell", {"reload": 0.2, "hold": 1.0}],
 	["shotgun", "pump", {"cycle": 0.52}],
@@ -48,7 +49,7 @@ func _ready() -> void:
 		var id: String = pose[0]
 		var s: Dictionary = pose[2]
 		w.weapon_id = id
-		w.ads_t = 0.0
+		w.ads_t = float(s.get("ads", 0.0))
 		vm._process(0.0)  # rebuilds for the weapon
 		var rt: float = w.reload_duration()
 		var frac: float = float(s.get("reload", -1.0))

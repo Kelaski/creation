@@ -95,6 +95,32 @@ def ring(cx, cy, z0, z1, r0, r1, m, gaps=(), step=20.0, p="Body"):
         part(p, hull("P", pts, m, collide=False))
 
 
+def arc_band(cx, cy, z0, z1, r0, r1, a0, a1, m, n=14, p="Body"):
+    """A curved strip round the z axis from a0 to a1 degrees, between radii r0 and r1, as ONE smooth
+    swept piece (ring() beads a small arc: every block of it gets its own bevel)."""
+    bm = bmesh.new()
+    rings = []
+    for i in range(n + 1):
+        t = math.radians(a0 + (a1 - a0) * i / n)
+        rings.append([bm.verts.new(g2b((cx + r * math.cos(t), cy + r * math.sin(t), z)))
+                      for (r, z) in ((r0, z0), (r1, z0), (r1, z1), (r0, z1))])
+    for q0, q1 in zip(rings, rings[1:]):
+        for k in range(4):
+            bm.faces.new((q0[k], q0[(k + 1) % 4], q1[(k + 1) % 4], q1[k]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("Arc")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat(m))
+    ob = bpy.data.objects.new(_name("P"), me)
+    S["coll"].objects.link(ob)
+    ob["nonconvex"] = 1
+    ob["bevel"] = 0.0005
+    return part(p, ob)
+
+
 def tape_band(z0, z1, half_w, half_h, y=0.0, pad=0.003):
     """Duct tape wrapped round a part: a slightly larger grey box (pad past every face under it)."""
     bx((0.0, y, (z0 + z1) * 0.5), (half_w + pad, half_h + pad, abs(z1 - z0) * 0.5), "tape")
@@ -315,11 +341,12 @@ def ar_akm():
     # Receiver: a cut-corner box, the dust cover a rounder shell on top with a rib down its middle.
     loft([(-0.162, octp(0.027, -0.04, 0.03, 0.008)), (0.13, octp(0.027, -0.04, 0.03, 0.008))], "gun")
     loft([(-0.1, octp(0.024, 0.024, 0.052, 0.012)), (0.122, octp(0.024, 0.024, 0.05, 0.012))], "gun_lt")
-    bx((0.0, 0.0525, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
-    bx((0.0, 0.051, 0.123), (0.008, 0.005, 0.005), "gun_dk")                  # cover latch at the back
+    bx((0.0, 0.0513, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
+    bx((0.0, 0.048, 0.123), (0.008, 0.005, 0.005), "gun_dk")                  # cover latch at the back
     # Rear sight block ahead of the cover (low: the front post alone aims).
     loft([(-0.165, octp(0.015, 0.02, 0.057, 0.006)), (-0.1, octp(0.015, 0.02, 0.057, 0.006))], "gun")
     bx((0.0, 0.0595, -0.13), (0.008, 0.003, 0.016), "gun_dk", pitch=4)        # slim sight leaf, top ~0.063
+    tb((-0.0095, 0.0595, -0.14), (0.0095, 0.0595, -0.14), 0.003, "gun_dk", sides=10)   # its range slider, below the sight line
     # Rivets and the trunnion plates, both sides.
     for side in (-1, 1):
         bx((side * 0.0275, -0.012, -0.12), (0.0015, 0.02, 0.022), "gun_dk")   # front trunnion plate
@@ -352,11 +379,15 @@ def ar_akm():
     loft([(-0.4, octp(0.014, -0.014, 0.046, 0.006)), (-0.43, octp(0.014, -0.014, 0.046, 0.006))], "gun")
     tb((0.0, -0.022, -0.35), (0.0, -0.022, -0.5), 0.004, "gun_lt", sides=8)
     loft([(-0.485, octp(0.015, -0.03, 0.022, 0.006)), (-0.515, octp(0.015, -0.03, 0.022, 0.006))], "gun")
-    part("Body", hull("P", [(x, y, z) for x in (-0.013, 0.013) for (y, z) in
-                            ((0.02, -0.488), (0.02, -0.512), (0.045, -0.495), (0.045, -0.505))], "gun", collide=False))
-    bx((0.0, 0.0605, -0.5), (0.0015, 0.0155, 0.002), "gun_lt")               # thin post, seated on the tower, tip at 0.076
-    for x in (-0.008, 0.008):
-        bx((x, 0.061, -0.5), (0.0015, 0.017, 0.004), "gun")                   # slim ears, a touch over the post
+    # Front sight (references: creation-reference weapons/akm/iron-sights): a narrow A-frame you can see
+    # through from the side, one short post, and low ears curving round it, open at the top.
+    for z0, z1 in ((-0.488, -0.4965), (-0.512, -0.5035)):
+        part("Body", hull("P", [(x, y, z + d) for x in (-0.006, 0.006) for (y, z) in ((0.018, z0), (0.056, z1))
+                                for d in (-0.0025, 0.0025)], "gun", collide=False))
+    bx((0.0, 0.0585, -0.5), (0.0065, 0.0055, 0.0065), "gun")                  # head the post and ears stand on
+    screw((0.0065, 0.0575, -0.5), "x", r=0.003)
+    bx((0.0, 0.0693, -0.5), (0.003, 0.0067, 0.003), "gun_dk")                 # post, tip at 0.076
+    arc_band(0.0, 0.076, -0.504, -0.496, 0.011, 0.0135, 155.0, 385.0, "gun")
     pts = []
     for i in range(16):
         t = 2 * math.pi * i / 16
