@@ -1,7 +1,8 @@
 extends MoveTestBase
 ## Your shotgun in first person: each shell is carried to the loading port by the hand, goes in
 ## through the port (not through the receiver's skin) as the ammo counter ticks, and can be seen on
-## the way; carried at a run the gun takes little of the screen.
+## the way; each shell is slammed home with a kick and the pump racks hard; carried at a run the gun
+## takes little of the screen at every Weapon FOV.
 
 ## The loading port on the gun's underside (weapons.py shotgun()), gun frame, m.
 const PORT_Y: float = -0.0505
@@ -12,8 +13,8 @@ const SHELL_Z: Array[float] = [-0.029, -0.008, 0.014, 0.037]
 const SHELL_R: float = 0.011
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
-## Most of the screen the gun and hands may cover carried at a run.
-const RUN_COVER_MAX: float = 0.075
+## The screen share the gun and hands may cover carried at a run: little, but some still shows.
+const RUN_COVER: Vector2 = Vector2(0.015, 0.065)
 
 var _vm: ViewModel
 var _w: PlayerWeapon
@@ -24,8 +25,14 @@ func _ready() -> void:
 	_play(false)
 	_play(true)
 	_seen()
-	var cover: float = _run_cover()
-	_check(cover <= RUN_COVER_MAX, "carried at a run it covers %.1f%% of the screen (at most %.1f%%)" % [cover * 100.0, RUN_COVER_MAX * 100.0])
+	_punch()
+	_narrow()
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0]:
+		GameSettings.weapon_fov = fov
+		_vm._process(0.0)
+		var cover: float = _run_cover()
+		_check(cover >= RUN_COVER.x and cover <= RUN_COVER.y, "carried at a run at Weapon FOV %d it covers %.1f%% of the screen (%.1f%% to %.1f%%)" % [fov, cover * 100.0, RUN_COVER.x * 100.0, RUN_COVER.y * 100.0])
+	GameSettings.weapon_fov = 100.0
 	_finish()
 
 
@@ -185,7 +192,8 @@ func _screen(p: Vector3) -> Vector2:
 	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
 	var d: float = maxf(-p.z, 0.02)
 	var shift: Vector2 = ViewModel.view_shift()
-	return Vector2((p.x / d + shift.x) / (half_v * 16.0 / 9.0), (p.y / d + shift.y) / half_v)
+	var size: Vector2 = _p.head.camera.get_viewport().get_visible_rect().size
+	return Vector2((p.x / d + shift.x) / (half_v * size.x / size.y), (p.y / d + shift.y) / half_v)
 
 
 ## Whether nothing in `tris` or the balls stands between the eye and camera-frame point `p`.
@@ -274,17 +282,124 @@ func _cell(p: Vector3) -> Vector2:
 	return Vector2((s.x + 1.0) * 0.5 * GRID.x, (1.0 - s.y) * 0.5 * GRID.y)
 
 
-## The screen share carried at a full run.
+## The most of the screen covered while actually running (steps and tilt too), carried at the chest.
 func _run_cover() -> float:
+	var m: Motor = _p.motor
 	_w.reloading = 0.0
 	_w.ads_t = 0.0
-	_vm._reloading = false
-	_vm._hold = 0.0
 	_vm._since_fire = 10.0
+	m._on_floor = true
+	m.sliding = false
+	m.sprinting = true
 	_p.velocity = Vector3(0.0, 0.0, -_vm.bob_full_speed)
-	_vm._moving_for = 10.0
-	_vm._chest_w = 1.0
-	for i: int in 8:
-		_vm._hands.update(_vm._animate(0.0)[2] as Dictionary, 0.05)
-	_vm._process(0.0)
-	return _cover()
+	for i: int in 150:
+		_vm._process(STEP)
+	var most: float = 0.0
+	for i: int in 60:
+		_vm._process(STEP)
+		if i % 6 == 0:
+			most = maxf(most, _cover())
+	m.sprinting = false
+	_p.velocity = Vector3.ZERO
+	for i: int in 30:
+		_vm._process(STEP)
+	return most
+
+
+## At a narrow Weapon FOV (drawn bigger) the shell's way in stays up in view, clear of the ammo box.
+func _narrow() -> void:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0]:
+		GameSettings.weapon_fov = fov
+		_vm._process(0.0)
+		_w.ammo = 1
+		_w.reload_full = false
+		var duration: float = _w.reload_duration()
+		var lowest: float = INF
+		var boxed: int = 0
+		var port: float = 1.0
+		for t: float in [0.45, 0.55, 0.65, 0.8, 0.86]:
+			_pose_round(t, duration)
+			var cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+			var at: Vector2 = _screen(cam * _shell().global_position)
+			lowest = minf(lowest, at.y)
+			boxed += 1 if at.x > 0.62 and at.y < -0.66 else 0  # the HUD's ammo box
+			if t < 0.7:
+				port = minf(port, _port_seen())
+		_check(lowest > -0.72 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
+		_check(port >= 0.7, "Weapon FOV %d: you can see the loading port (%.0f%%)" % [fov, port * 100.0])
+	GameSettings.weapon_fov = 100.0
+	_w.reloading = 0.0
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## The gun's own animation offset `t` into a reload: [position, rotation (degrees)].
+func _kick_at(t: float, full: bool) -> Array:
+	var off: Array = WeaponModel.pose(_vm._model, "shotgun", {"reload": t, "full": full, "hold": 0.0})
+	return [off[0], (off[1] as Vector3) * (180.0 / PI)]
+
+
+## The beats: the shell is shoved in hard, the gun kicks and rebounds; the pump racks fast.
+func _punch() -> void:
+	for full: bool in [false, true]:
+		_w.reload_full = full
+		_w.ammo = 0 if full else 1
+		var what: String = "full reload" if full else "shell reload"
+		var duration: float = _w.reload_duration()
+		var shove: float = 0.0
+		var shoves: int = 0
+		var kicks: int = 0
+		var rebounds: int = 0
+		var was: Vector3 = Vector3.INF
+		var seen: bool = false
+		var fastest: float = 0.0
+		var t: float = 0.0
+		var end: float = 0.8 if full else 1.0
+		while t < end:
+			_kick_at(t, full)
+			var shell: Node3D = _shell()
+			if shell.visible:
+				if was != Vector3.INF:
+					fastest = maxf(fastest, shell.position.distance_to(was))
+				was = shell.position
+				seen = true
+			elif seen:
+				seen = false
+				was = Vector3.INF
+				shoves += 1 if fastest >= 0.018 else 0
+				shove = maxf(shove, fastest)
+				fastest = 0.0
+				var most: float = 0.0
+				var least: float = 0.0
+				for k: int in 12:
+					var rot: Vector3 = _kick_at(t - STEP / duration + k * STEP / duration, full)[1]
+					most = maxf(most, rot.x)
+					least = minf(least, rot.x)
+				kicks += 1 if most >= 2.0 and most <= 6.0 else 0
+				rebounds += 1 if least <= -0.5 else 0
+				_kick_at(t, full)
+			t += STEP / duration
+		var shells: int = 5 if full else 1
+		_check(shoves == shells, "%s: each shell is shoved in hard (%d of %d, fastest %.1f cm in a frame)" % [what, shoves, shells, shove * 100.0])
+		_check(kicks == shells and rebounds == shells, "%s: the gun kicks as each shell seats and rebounds (%d kicks, %d rebounds of %d)" % [what, kicks, rebounds, shells])
+	_w.reload_full = true
+	_w.ammo = 0
+	var full_time: float = _w.reload_duration()
+	var start: float = -1.0
+	var back: float = -1.0
+	var bump: float = 0.0
+	var f: float = 0.8
+	while f < 1.0:
+		var rot: Vector3 = _kick_at(f, true)[1]
+		bump = maxf(bump, Vector2(rot.x, rot.z).length())
+		var pump := _vm._model.get_node(^"Pump") as Node3D
+		var travel: float = pump.position.z - (pump.get_meta(&"rest") as Vector3).z
+		if start < 0.0 and travel > 0.005:
+			start = f
+		if back < 0.0 and travel > 0.085:
+			back = f
+		f += STEP / full_time
+	_check(start > 0.0 and back > 0.0 and (back - start) * full_time <= 0.12, "full reload: the pump snaps back (%.2f s)" % ((back - start) * full_time))
+	_check(bump >= 7.0, "full reload: the rack bumps the gun (%.0f degrees)" % bump)
+	_w.reload_full = false
+	_w.ammo = 1

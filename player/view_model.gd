@@ -185,11 +185,15 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
+## How far the Weapon FOV is below 100: 0 at 100 and above, 1 at the lowest.
+func narrow_share() -> float:
+	return clampf((100.0 - _view_fov) / (100.0 - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
+
+
 ## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift, or the gun's own
 ## WeaponModel.CHEST_LOW_FOV_LIFT, at the lowest; 0 at 100 and above).
 func chest_lift() -> float:
-	var t: float = clampf((100.0 - _view_fov) / (100.0 - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
-	return WeaponModel.chest_low_fov_lift(_built, chest_low_fov_lift) * t
+	return WeaponModel.chest_low_fov_lift(_built, chest_low_fov_lift) * narrow_share()
 
 
 ## Keeps the gun on screen at every Weapon FOV and screen shape. The gun is drawn at the Weapon FOV
@@ -352,6 +356,7 @@ func _animate(delta: float) -> Array:
 		"hold": _hold,
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
 		"flourish": _flourish,
+		"narrow": narrow_share(),
 	})
 
 

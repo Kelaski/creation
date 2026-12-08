@@ -41,11 +41,11 @@ const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
 const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming, unless ADS_RELIEF says
 ## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
 ## IRON_RELIEF (its scope takes over) and the bat does not aim.
-const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0), "shotgun": Vector3(0.0, -0.045, 0.0)}
+const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0), "shotgun": Vector3(0.0, -0.056, 0.0)}
 ## Each gun's chest-carry rise at the lowest Weapon FOV (m), where ViewModel.chest_low_fov_lift does not
 ## suit it: the narrow FOV draws the gun bigger, so the sniper (high scope) carries a little lower or
 ## it fills the screen (view_model_clear_check keeps every gun's top edge in the lower half at every FOV).
-const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02, "shotgun": 0.095}  # the shotgun carries low: lift it all the way back at a narrow FOV
+const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02, "shotgun": 0.063}  # just enough that a bit of the low-carried shotgun shows
 const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
@@ -81,6 +81,12 @@ const _FEED_IN: Vector3 = Vector3(0.0, 0.064, -0.04)
 const _FROM_TURN: Vector3 = Vector3(25, 0, 0)
 const _UNDER_TURN: Vector3 = Vector3(18, 0, 0)
 const _IN_TURN: Vector3 = Vector3(6, 0, 0)
+const _FEED_COCKED: Vector3 = Vector3(0.0, -0.004, 0.008)  ## drawn back a little before the shove
+## The gun's beat as a shell is slammed home: a sharp kick, then a smaller rebound (m, degrees).
+const _SEAT_KICK: Vector3 = Vector3(0.0, 0.009, 0.007)
+const _SEAT_TURN: Vector3 = Vector3(4.0, 0.0, -3.5)
+const _SEAT_BACK: Vector3 = Vector3(0.0, -0.003, -0.002)
+const _SEAT_BACK_TURN: Vector3 = Vector3(-1.4, 0.0, 1.2)
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
 ## after the last. "gun" moves the whole model.
@@ -128,13 +134,15 @@ const RELOAD: Dictionary = {
 	},
 }
 ## Per round of a round-by-round reload (shotgun shells, launcher grenades). The shotgun's hand
-## stays with the shell the whole round, and the shell is home just before the counter ticks.
+## stays with the shell the whole round, draws it back and shoves it home just before the counter
+## ticks (the next round's click lands on the kick).
 const ROUND: Dictionary = {
 	"shotgun": {
-		"gun": [[0.74, Vector3.ZERO, Vector3.ZERO], [0.83, Vector3(0.0, 0.012, 0.0), Vector3(4, 0, -3)], [0.97, Vector3.ZERO, Vector3.ZERO]],
-		"Shell": [[0.1, _FEED_FROM, _FROM_TURN], [0.5, _FEED_UNDER, _UNDER_TURN], [0.62, _FEED_UNDER, _UNDER_TURN],
-			[0.8, _FEED_IN, _IN_TURN], [0.82, _FEED_IN, _IN_TURN], [1.0, _FEED_FROM, _FROM_TURN]],
-		"show": {&"Shell": [0.08, 0.82]},
+		"gun": [[0.88, Vector3.ZERO, Vector3.ZERO], [0.915, _SEAT_KICK, _SEAT_TURN], [0.96, _SEAT_BACK, _SEAT_BACK_TURN],
+			[1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Shell": [[0.0, _FEED_IN, _IN_TURN], [0.18, _FEED_FROM, _FROM_TURN], [0.55, _FEED_UNDER, _UNDER_TURN],
+			[0.66, _FEED_UNDER, _UNDER_TURN], [0.8, _FEED_COCKED, _UNDER_TURN], [0.88, _FEED_IN, _IN_TURN]],
+		"show": {&"Shell": [0.16, 0.89]},
 		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD]]},
 	},
 	"gl": {
@@ -147,14 +155,23 @@ const ROUND: Dictionary = {
 ## succession, then the pump racked. "show" may list several [from, to] windows.
 const FULL: Dictionary = {
 	"shotgun": {
-		"gun": [[0.86, Vector3.ZERO, Vector3.ZERO], [0.91, Vector3(0.0, 0.02, 0.03), Vector3(-6, 0, -12)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [
+			[0.128, Vector3.ZERO, Vector3.ZERO], [0.139, _SEAT_KICK, _SEAT_TURN], [0.151, _SEAT_BACK, _SEAT_BACK_TURN], [0.162, Vector3.ZERO, Vector3.ZERO],
+			[0.288, Vector3.ZERO, Vector3.ZERO], [0.299, _SEAT_KICK, _SEAT_TURN], [0.311, _SEAT_BACK, _SEAT_BACK_TURN], [0.322, Vector3.ZERO, Vector3.ZERO],
+			[0.448, Vector3.ZERO, Vector3.ZERO], [0.459, _SEAT_KICK, _SEAT_TURN], [0.471, _SEAT_BACK, _SEAT_BACK_TURN], [0.482, Vector3.ZERO, Vector3.ZERO],
+			[0.608, Vector3.ZERO, Vector3.ZERO], [0.619, _SEAT_KICK, _SEAT_TURN], [0.631, _SEAT_BACK, _SEAT_BACK_TURN], [0.642, Vector3.ZERO, Vector3.ZERO],
+			[0.768, Vector3.ZERO, Vector3.ZERO], [0.779, _SEAT_KICK, _SEAT_TURN], [0.791, _SEAT_BACK, _SEAT_BACK_TURN], [0.802, Vector3.ZERO, Vector3.ZERO],
+			[0.855, Vector3.ZERO, Vector3.ZERO], [0.885, Vector3(0.0, 0.016, 0.028), Vector3(-6, 0, -11)],
+			[0.905, Vector3(0.0, 0.014, 0.024), Vector3(-5, 0, -10)], [0.93, Vector3(0.0, -0.006, -0.012), Vector3(6, 0, 4)],
+			[0.962, Vector3(0.0, 0.003, 0.004), Vector3(-2, 0, -1.5)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
-			[0.02, _FEED_FROM, _FROM_TURN], [0.08, _FEED_UNDER, _UNDER_TURN], [0.095, _FEED_UNDER, _UNDER_TURN], [0.128, _FEED_IN, _IN_TURN], [0.132, _FEED_IN, _IN_TURN],
-			[0.18, _FEED_FROM, _FROM_TURN], [0.24, _FEED_UNDER, _UNDER_TURN], [0.255, _FEED_UNDER, _UNDER_TURN], [0.288, _FEED_IN, _IN_TURN], [0.292, _FEED_IN, _IN_TURN],
-			[0.34, _FEED_FROM, _FROM_TURN], [0.4, _FEED_UNDER, _UNDER_TURN], [0.415, _FEED_UNDER, _UNDER_TURN], [0.448, _FEED_IN, _IN_TURN], [0.452, _FEED_IN, _IN_TURN],
-			[0.5, _FEED_FROM, _FROM_TURN], [0.56, _FEED_UNDER, _UNDER_TURN], [0.575, _FEED_UNDER, _UNDER_TURN], [0.608, _FEED_IN, _IN_TURN], [0.612, _FEED_IN, _IN_TURN],
-			[0.66, _FEED_FROM, _FROM_TURN], [0.72, _FEED_UNDER, _UNDER_TURN], [0.735, _FEED_UNDER, _UNDER_TURN], [0.768, _FEED_IN, _IN_TURN], [0.772, _FEED_IN, _IN_TURN]],
-		"Pump": [[0.84, Vector3.ZERO, Vector3.ZERO], [0.9, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.96, Vector3.ZERO, Vector3.ZERO]],
+			[0.02, _FEED_FROM, _FROM_TURN], [0.075, _FEED_UNDER, _UNDER_TURN], [0.085, _FEED_UNDER, _UNDER_TURN], [0.11, _FEED_COCKED, _UNDER_TURN], [0.128, _FEED_IN, _IN_TURN], [0.132, _FEED_IN, _IN_TURN],
+			[0.18, _FEED_FROM, _FROM_TURN], [0.235, _FEED_UNDER, _UNDER_TURN], [0.245, _FEED_UNDER, _UNDER_TURN], [0.27, _FEED_COCKED, _UNDER_TURN], [0.288, _FEED_IN, _IN_TURN], [0.292, _FEED_IN, _IN_TURN],
+			[0.34, _FEED_FROM, _FROM_TURN], [0.395, _FEED_UNDER, _UNDER_TURN], [0.405, _FEED_UNDER, _UNDER_TURN], [0.43, _FEED_COCKED, _UNDER_TURN], [0.448, _FEED_IN, _IN_TURN], [0.452, _FEED_IN, _IN_TURN],
+			[0.5, _FEED_FROM, _FROM_TURN], [0.555, _FEED_UNDER, _UNDER_TURN], [0.565, _FEED_UNDER, _UNDER_TURN], [0.59, _FEED_COCKED, _UNDER_TURN], [0.608, _FEED_IN, _IN_TURN], [0.612, _FEED_IN, _IN_TURN],
+			[0.66, _FEED_FROM, _FROM_TURN], [0.715, _FEED_UNDER, _UNDER_TURN], [0.725, _FEED_UNDER, _UNDER_TURN], [0.75, _FEED_COCKED, _UNDER_TURN], [0.768, _FEED_IN, _IN_TURN], [0.772, _FEED_IN, _IN_TURN]],
+		"Pump": [[0.86, Vector3.ZERO, Vector3.ZERO], [0.888, Vector3(0.0, 0.0, 0.095), Vector3.ZERO],
+			[0.905, Vector3(0.0, 0.0, 0.095), Vector3.ZERO], [0.928, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Shell": [[0.012, 0.132], [0.172, 0.292], [0.332, 0.452], [0.492, 0.612], [0.652, 0.772]]},
 		"hands": {&"L": [[0.0, 0.78, "Shell", _SHELL_HOLD]]},
 	},
@@ -164,6 +181,9 @@ const HOLD: Dictionary = {
 	"shotgun": [Vector3(-0.04, -0.07, -0.22), Vector3(-14, 65, -115)],  # pushed out, muzzle down and across, rolled: the loading port faces you
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
+## Added to HOLD at the narrowest Weapon FOV (m; less in between, nothing from 100): that FOV draws
+## the gun bigger, which sank the shotgun's loading off the bottom of the screen.
+const HOLD_NARROW: Dictionary = {"shotgun": Vector3(0.0, 0.02, -0.12)}  # farther out and up
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
 	"shotgun": {
@@ -220,7 +240,8 @@ static func build(id: String) -> Node3D:
 ## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
 ## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "full"
 ## (a full reload from empty: "reload" is its whole progress), "drum"
-## (the launcher drum's angle, radians), "flourish" (the bat twirl's progress; -1: none).
+## (the launcher drum's angle, radians), "flourish" (the bat twirl's progress; -1: none), "narrow" (0..1: how far the Weapon FOV is below
+## 100, for HOLD_NARROW).
 static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var pos: Vector3 = Vector3.ZERO
 	var rot: Vector3 = Vector3.ZERO
@@ -245,7 +266,7 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		t = float(s.get("cycle", 1.0))
 	if HOLD.has(id):
 		var w: float = clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
-		pos += (HOLD[id][0] as Vector3) * w
+		pos += ((HOLD[id][0] as Vector3) + (HOLD_NARROW.get(id, Vector3.ZERO) as Vector3) * float(s.get("narrow", 0.0))) * w
 		rot += (HOLD[id][1] as Vector3) * w
 	for part: Node in model.get_children():
 		var p := part as Node3D

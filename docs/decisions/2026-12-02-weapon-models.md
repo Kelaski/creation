@@ -27,6 +27,11 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 | Shotgun remodel | **Chunky, loads from below** (2026-12-07): every piece seats in its neighbor, cut-corner cross-sections shade round, 7 cm shorter, spare shells stand in a side saddle. Its reload pushes the gun out, muzzle down, rolled over so the loading port faces you, shells fed from the saddle. Rejected: a slim model loading through a left-side gate (smaller on screen, but not the chunky look) | User, 2026-12-07 (picked chunky over slim) | — |
 | First-person size | Guns draw at `WeaponModel.VIEW_SCALE` (0.7 to 0.9) and the rifle and shotgun hip holds sit a little lower right; reloads of the shotgun and sniper point the muzzle down | User, 2026-12-07 ("they take up lots of screen space") | — |
 
+## Shotgun feel (2026-12-07)
+- Carried at a run the shotgun sits well down, only a bit showing at every Weapon FOV (User: "running with the shotgun still takes up a lot of bottom screen space").
+- Each shell is shoved home with a kick of the gun, and the pump racks hard (User: "the reload isnt as impactful").
+- At a narrow Weapon FOV the reload is held farther out and higher so the loading stays in view (`WeaponModel.HOLD_NARROW`).
+
 ## Open / deferred
 - First-person hands and arms: the player character pass.
 - ~~Ability models (UAV, grapple, bubble...): not part of this pass.~~ Done 2026-12-04: `2026-12-04-ability-models.md`.
