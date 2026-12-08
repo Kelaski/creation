@@ -27,7 +27,7 @@ func launch_grenade(p: Player, id: int, origin: Vector3, d: Vector3, space: Phys
 
 ## TagRush server_blast: walls stop a blast. Enemies take gl.dmg times their passive's
 ## blast_mult (a direct hit does direct_dmg, a blast further out falls off, see LauncherStats.damage_at); everyone it reaches (the shooter and their team too) who isn't spawn-protected and
-## is still alive after it is pushed away and up, on the host's current tick.
+## is still alive after it is pushed away and up (the shooter at self_knockback), on the host's current tick.
 func blast(gid: int, shooter: int, pos: Vector3) -> void:
 	var w: LauncherStats = Weapons.of("gl") as LauncherStats
 	var at: int = _c.now_tick.call()
@@ -51,7 +51,8 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 				_c.hurt(id, shooter, dealt * mult, false, "gl")
 		if gap <= w.blast_radius and not shielded and _c.is_alive(p):
 			var away: Vector3 = (c - pos).normalized() if c.distance_to(pos) > 0.05 else Vector3.UP
-			_c._ev_pushed.rpc(id, away * w.knockback_speed + Vector3.UP * w.knockback_lift, at, gid)
+			var push: Vector3 = away * w.knockback_speed + Vector3.UP * w.knockback_lift
+			_c._ev_pushed.rpc(id, push * (w.self_knockback if id == shooter else 1.0), at, gid)
 
 
 ## An enemy of `shooter` alive within `radius` of `pos` (TagRush _enemy_near_grenade).

@@ -201,7 +201,8 @@ func _blast_hurts_enemies_pushes_everyone() -> void:
 	_check(_tick == push_tick, "the push tick was simulated")
 	_check(enemy.velocity.x > 3.0 and enemy.velocity.y > 3.0, "enemy pushed away and up (%s)" % enemy.velocity)
 	_check(mate.velocity.x < -3.0 and mate.velocity.y > 3.0, "teammate pushed away and up (%s)" % mate.velocity)
-	_check(_p.velocity.z > 3.0 and _p.velocity.y > 3.0, "shooter pushed away and up (%s)" % _p.velocity)
+	_check(_p.velocity.z > 3.0 and _p.velocity.y > 1.0, "shooter pushed away and up (%s)" % _p.velocity)
+	_check(_p.velocity.length() < enemy.velocity.length() * 0.6, "...about half as hard as the enemy (%.2f, %.2f)" % [_p.velocity.length(), enemy.velocity.length()])
 	# out of reach: neither
 	_combat.rules = FfaRules.new()
 	_heal_all()
@@ -266,7 +267,8 @@ func _grenade_jump() -> void:
 		best_vy = maxf(best_vy, _p.velocity.y)
 		await _frame()
 	_check(before == 0 and _proj.grenade_count() == 0, "the grenade went off and is gone (%d)" % _proj.grenade_count())
-	_check(best_vy >= _gl.knockback_lift - 0.1, "grenade jump: vertical speed %.2f >= lift %.2f - 0.1" % [best_vy, _gl.knockback_lift])
+	var full: float = _gl.knockback_speed + _gl.knockback_lift  # straight up, what it gives anyone else
+	_check(best_vy >= _gl.knockback_lift * 0.5 - 0.1 and best_vy <= full * 0.5 + 0.1, "grenade jump: your own blast lifts you at half strength (%.2f, half of at most %.2f)" % [best_vy, full])
 	_check(is_equal_approx(_hp(_p), 100.0), "your own grenade doesn't hurt you (hp %.1f)" % _hp(_p))
 	await _frames(90)
 	await _put(_p, SHOOTER_POS)

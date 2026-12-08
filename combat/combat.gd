@@ -256,25 +256,6 @@ func set_hold(id: int, hold: bool) -> void:
 		_held.erase(id)
 
 
-## A player asks to die now (the Self-kill key, or the pause menu's button): a suicide, no credit.
-## The host allows it only while alive and while combat is live (not in tag mode's countdown or
-## between rounds). An Interlink partner dies too, as with any death.
-@rpc("any_peer", "call_local", "reliable")
-func req_self_kill() -> void:
-	if not multiplayer.is_server():
-		return
-	var id: int = multiplayer.get_remote_sender_id()
-	self_kill(id if id != 0 else multiplayer.get_unique_id())
-
-
-## Host: req_self_kill for `id`.
-func self_kill(id: int) -> void:
-	var p: Player = _players.get(id)
-	if p == null or not is_alive(p) or not rules.combat_live():
-		return
-	_kill(id, id, "suicide", false)
-
-
 ## Whether this player's respawn is held by the loadout screen (host).
 func is_held(id: int) -> bool:
 	return _held.has(id)

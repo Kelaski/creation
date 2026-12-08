@@ -146,3 +146,16 @@ func _visuals() -> void:
 			if m != null and m.albedo_color == c:
 				painted += 1
 	_check(painted >= v.body_meshes().size(), "every body part takes the player's color (%d surfaces)" % painted)
+	_outline(v)
+
+
+## Every body part has the outline behind its own material, so Hider's cloak (material_override)
+## hides it with the body, and walls cover it (it is depth tested: no seeing players through walls).
+func _outline(v: PlayerVisuals) -> void:
+	for part: MeshInstance3D in v.body_meshes():
+		var m: Material = part.get_surface_override_material(0)
+		var line: ShaderMaterial = m.next_pass as ShaderMaterial if m != null else null
+		_check(line != null and line.shader != null, "%s has an outline" % part.name)
+		if line != null and line.shader != null:
+			_check(not line.shader.code.contains("depth_test_disabled"), "...that walls hide")
+		_check(part.material_overlay == null and part.material_override == null, "...not as an overlay or override, which the cloak and Phantom use")

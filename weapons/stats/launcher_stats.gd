@@ -25,6 +25,8 @@ extends WeaponStats
 @export var knockback_speed: float = 0.0
 ## Extra upward speed (m/s) from a blast.
 @export var knockback_lift: float = 0.0
+## How much of that push your own blast gives you (1 = as much as anyone else).
+@export_range(0.0, 1.0) var self_knockback: float = 1.0
 ## A grenade that hits nothing explodes after this many seconds.
 @export var max_life: float = 0.0
 

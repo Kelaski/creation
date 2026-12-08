@@ -70,7 +70,7 @@ func _ready() -> void:
 	await _respawn_pauses_when_not_live()
 	await _rules_spawn_point()
 	await _loadout_screen_holds_and_changes()
-	await _self_kill()
+	_no_self_kill()
 	await _round_reset_over_pending_respawn()
 	await _round_reset_revives_and_heals()
 	await _round_reset_ends_links_and_stuck()
@@ -1068,27 +1068,9 @@ func _loadout_screen_holds_and_changes() -> void:
 	await _park(v)
 
 
-## Self-kill (K): a suicide with no credit, only while alive and while combat is live.
-func _self_kill() -> void:
-	var v: Player = await _new_victim(20.0)
-	var vid: int = _id(v)
-	var r := TestPhase.new()
-	r.live = false
-	_combat.rules = r
-	_combat.self_kill(vid)
-	await _frame()
-	_check(v.life.alive and _combat.is_alive(v), "self-kill is refused while combat isn't live")
-	r.live = true
-	_feed.clear()
-	_combat.self_kill(vid)
-	await _frame()
-	_check(not _combat.is_alive(v) and _combat.is_waiting_respawn(vid), "self-kill: dead, waiting to respawn")
-	_check(_feed.size() == 1 and _feed[0] == [vid, vid, "suicide", false], "...a suicide in the kill feed (%s)" % [_feed])
-	_combat.self_kill(vid)
-	await _frame()
-	_check(_feed.size() == 1, "self-kill while dead does nothing")
-	_ffa()
-	await _park(v)
+## Players can't kill themselves (keter, 2026-12-08): the host takes no such request.
+func _no_self_kill() -> void:
+	_check(not _combat.has_method(&"req_self_kill") and not _combat.has_method(&"self_kill"), "the host has no self-kill request")
 
 
 # ---- round reset (tag mode)
