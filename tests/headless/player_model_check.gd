@@ -1,14 +1,15 @@
 extends MoveTestBase
-## The player model and its hitboxes (docs/decisions/2026-12-07-player-model-hitboxes.md): every model
-## part sits inside its hitbox, the hitboxes stay within the movement capsule's height,
-## the crouch pose keeps the legs joined, and the body others see takes the crouch pose and the
-## player's color, with its arms (drawn only, not hittable) holding the gun.
+## The player model and its hitboxes (docs/decisions/2026-12-07-player-model-hitboxes.md): the model
+## (one skinned mesh) stands inside the hitboxes, arms aside (drawn only, not hittable), the hitboxes
+## stay within the movement capsule's height, the crouch pose keeps the legs joined, and the body
+## others see crouches by its animation and takes the player's color.
 ##   godot --headless --path . res://tests/headless/player_model_check.tscn
 
-## How far a model vertex may stand outside its hitbox (m): the nose, ears and toes.
+## How far a model vertex may stand outside the hitboxes (m): the nose, ears and toes.
 const TOL: float = 0.045
 ## How far a hitbox may poke past the capsule's top or below the floor (m): the hair and the soles.
 const CAP_TOL: float = 0.03
+const ARM_BONES: Array[String] = ["upperarm_r", "forearm_r", "hand_r", "upperarm_l", "forearm_l", "hand_l"]
 
 
 func _ready() -> void:
@@ -16,26 +17,48 @@ func _ready() -> void:
 	_model_inside_hitboxes()
 	_hitboxes_inside_capsule()
 	_crouch_keeps_joints()
-	_arms_stay_on_shoulders()
 	await _visuals()
 	_finish()
 
 
+## Standing (the rest pose), every vertex that is not mostly an arm's is inside some hitbox.
 func _model_inside_hitboxes() -> void:
-	var v: PlayerVisuals = _p.visuals
-	for part: Dictionary in PlayerHitboxes.PARTS:
-		var mi: MeshInstance3D = v.part_mesh(part.name)
-		_check(mi != null, "the model has a mesh for %s" % part.name)
-		if mi == null:
-			continue
-		var worst: float = 0.0
-		var a: Vector3 = part.a
-		var b: Vector3 = part.b
-		for s: int in mi.mesh.get_surface_count():
-			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-			for p: Vector3 in verts:
-				worst = maxf(worst, Geometry3D.get_closest_point_to_segment(p, a, b).distance_to(p) - float(part.r))
-		_check(worst <= TOL, "%s: the model stays inside its hitbox (worst %.3f m out, allowed %.3f)" % [part.name, worst, TOL])
+	var mi: MeshInstance3D = _p.visuals.body_mesh()
+	_check(mi != null and mi.skin != null, "the model is one skinned mesh")
+	if mi == null or mi.skin == null:
+		return
+	var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+	_check(sk != null and sk.get_bone_count() == 17, "...on the 17-bone skeleton")
+	var arm: Dictionary[int, bool] = {}
+	for i: int in mi.skin.get_bind_count():
+		var bone: String = String(mi.skin.get_bind_name(i))
+		if bone == "" and sk != null:
+			bone = sk.get_bone_name(mi.skin.get_bind_bone(i))
+		arm[i] = bone in ARM_BONES
+	var worst: float = 0.0
+	var body: int = 0
+	for s: int in mi.mesh.get_surface_count():
+		var arrays: Array = mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per: int = bones.size() / maxi(verts.size(), 1)
+		for i: int in verts.size():
+			var arm_w: float = 0.0
+			for k: int in per:
+				if arm.get(bones[i * per + k], false):
+					arm_w += weights[i * per + k]
+			if arm_w > 0.2:
+				continue
+			body += 1
+			var out: float = INF
+			for part: Dictionary in PlayerHitboxes.PARTS:
+				var a: Vector3 = part.a
+				var b: Vector3 = part.b
+				out = minf(out, Geometry3D.get_closest_point_to_segment(verts[i], a, b).distance_to(verts[i]) - float(part.r))
+			worst = maxf(worst, out)
+	_check(body > 1000, "the body has vertices to check (%d)" % body)
+	_check(worst <= TOL, "the model stays inside the hitboxes (worst %.3f m out, allowed %.3f)" % [worst, TOL])
 
 
 func _hitboxes_inside_capsule() -> void:
@@ -63,79 +86,33 @@ func _crouch_keeps_joints() -> void:
 		_check(ankle < 0.2, "%s crouched ankle stays near the floor (%.2f m)" % [side, ankle])
 
 
-## The crouch shapes keep the parts joined: wherever two parts share a standing vertex (the seams:
-## neck, shoulders, hips, knees, ankles), both put it in the same place when crouched (each part
-## moved by its crouch transform plus its own shape; the arms by their shape alone).
-func _arms_stay_on_shoulders() -> void:
-	var seen: Dictionary[Vector3i, Vector3] = {}  # standing spot -> where the first part put it crouched
-	var owner: Dictionary[Vector3i, String] = {}
-	var seam: int = 0
-	var worst: float = 0.0
-	var worst_at: String = ""
-	for name: String in ["head", "chest", "pelvis", "thigh_r", "shin_r", "foot_r", "thigh_l", "shin_l", "foot_l", "arms"]:
-		var mi: MeshInstance3D = _p.visuals.part_mesh(name)
-		var m := mi.mesh as ArrayMesh if mi != null else null
-		_check(m != null and m.get_blend_shape_count() == 1, "%s has a crouch shape" % name)
-		if m == null or m.get_blend_shape_count() != 1:
-			continue
-		var tf: Transform3D = Transform3D.IDENTITY
-		if name != "arms":
-			tf = PlayerHitboxes.part_transform(PlayerHitboxes.part_named(name), 1.0)
-		var base: PackedVector3Array = _shape_verts(m, false)
-		var shape: PackedVector3Array = _shape_verts(m, true)
-		for i: int in base.size():
-			var k := Vector3i((base[i] * 1000.0).round())
-			var at: Vector3 = tf * shape[i]
-			if seen.has(k):
-				if owner[k] != name:
-					seam += 1
-					var d: float = seen[k].distance_to(at)
-					if d > worst:
-						worst = d
-						worst_at = "%s/%s" % [owner[k], name]
-			else:
-				seen[k] = at
-				owner[k] = name
-	_check(seam > 100, "the parts meet at seams (%d vertices)" % seam)
-	_check(worst < 0.01, "crouched, every seam stays joined (worst %.3f m apart, %s)" % [worst, worst_at])
-
-
-## Every surface's vertices, standing or in the crouch shape (absolute positions).
-func _shape_verts(m: ArrayMesh, crouched: bool) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for s: int in m.get_surface_count():
-		var base: PackedVector3Array = m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-		if not crouched:
-			out.append_array(base)
-			continue
-		var shape: PackedVector3Array = m.surface_get_blend_shape_arrays(s)[0][Mesh.ARRAY_VERTEX]
-		if m.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE:
-			for i: int in base.size():
-				shape[i] += base[i]
-		out.append_array(shape)
-	return out
-
-
 func _visuals() -> void:
 	var v: PlayerVisuals = _p.visuals
 	v.setup(false)  # drawn as someone else
-	var torso: Dictionary = PlayerHitboxes.part_named("chest")
-	var mi: MeshInstance3D = v.part_mesh("chest")
-	v.set_crouched(true)
+	var an: PlayerAnimator = v.animator()
+	_check(an != null and an.pose() != null, "the body has its animator")
+	if an == null or an.pose() == null:
+		return
+	var head: int = (an.pose().get_skeleton()).find_bone("head")
 	for i: int in 30:
 		await get_tree().process_frame
-	_check(is_equal_approx(v.crouch_blend(), 1.0), "crouching eases the body into the crouch pose (%.2f)" % v.crouch_blend())
-	_check(mi.transform.is_equal_approx(PlayerHitboxes.part_transform(torso, 1.0)), "...the torso where its crouched hitbox is")
+	var stand_y: float = an.pose().final[head].origin.y
+	_p.motor.crouching = true
+	for i: int in 40:
+		await get_tree().process_frame
+	var crouch_y: float = an.pose().final[head].origin.y
+	var t: MoveTuning = _p.motor.tuning
+	_check(an.state() == &"crouch", "crouching: the body plays its crouch (%s)" % an.state())
+	_check(crouch_y < t.crouch_h and crouch_y < stand_y - 0.3, "...the head down inside the crouched capsule (%.2f from %.2f, capsule %.2f)" % [crouch_y, stand_y, t.crouch_h])
 	_check(is_equal_approx(v.scale.y, 1.0), "...posed, not squashed (scale %.2f)" % v.scale.y)
-	var wm := v.get_node(^"WorldModel") as Node3D
-	_check(wm.position.is_equal_approx(PlayerHitboxes.ARMS_CROUCH_SHIFT), "...and the gun drops with the torso (%.2f)" % wm.position.y)
-	var arms: MeshInstance3D = v.part_mesh("arms")
-	var key: int = arms.find_blend_shape_by_name(&"crouch") if arms != null else -1
-	_check(key >= 0 and is_equal_approx(arms.get_blend_shape_value(key), 1.0), "...and the arms take their crouch shape (key %d)" % key)
-	v.set_crouched(false)
-	for i: int in 30:
+	var wm := v.get_node(^"WorldModel") as WorldModel
+	var hand: int = an.pose().get_skeleton().find_bone("hand_r")
+	_check(wm.position.y < -0.2, "...and the gun comes down with the torso (%.2f)" % wm.position.y)
+	_check(an.pose().final[hand].origin.distance_to(wm.gun_transform().origin) < 0.45, "...still in the hands")
+	_p.motor.crouching = false
+	for i: int in 40:
 		await get_tree().process_frame
-	_check(mi.transform.is_equal_approx(Transform3D.IDENTITY) and wm.position.is_zero_approx(), "standing again puts it back")
+	_check(an.state() == &"stand" and absf(an.pose().final[head].origin.y - stand_y) < 0.03, "standing again puts it back")
 	# colors: the whole body (no clothes yet), arms included, in the player's color
 	var c := Color(0.2, 0.5, 0.9)
 	v.set_color(c)

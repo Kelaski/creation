@@ -34,7 +34,7 @@ func _ready() -> void:
 		p.rotation.y = float(s[1])
 		p.weapon.weapon_id = String(s[3])
 		p.visuals.set_color(PlayerColors.PALETTE[int(s[4])])
-		p.visuals.set_crouched(bool(s[2]))
+		p.motor.crouching = bool(s[2])
 		_players.append(p)
 	_cam = Camera3D.new()
 	add_child(_cam)
@@ -59,7 +59,7 @@ func _draw_hitboxes(p: Player) -> void:
 	var colors: Dictionary = {PlayerHitboxes.Zone.HEAD: Color(1, 0.2, 0.2, 0.45),
 			PlayerHitboxes.Zone.TORSO: Color(1, 0.85, 0.1, 0.45), PlayerHitboxes.Zone.LEGS: Color(0.2, 0.5, 1, 0.45)}
 	for part: Dictionary in PlayerHitboxes.PARTS:
-		var seg: Array[Vector3] = PlayerHitboxes.segment(part, 1.0 if p.motor.crouching or p.visuals.crouch_blend() > 0.5 else 0.0)
+		var seg: Array[Vector3] = PlayerHitboxes.segment(part, 1.0 if p.motor.crouching else 0.0)
 		var r: float = part.r
 		var mesh := CapsuleMesh.new()
 		mesh.radius = r

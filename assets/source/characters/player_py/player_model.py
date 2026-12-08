@@ -400,6 +400,8 @@ def _set_pose(rigo, rig_a, P):
 def _bake_clips(rigo, rig_a):
     """Every player_anim clip as an action on its own NLA track (the exporter writes one glTF
     animation per track)."""
+    bpy.context.scene.render.fps = FPS  # the exporter writes key times at the scene's rate
+    bpy.context.scene.render.fps_base = 1.0
     rigo.animation_data_create()
     ad = rigo.animation_data
     for pb in rigo.pose.bones:

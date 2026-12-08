@@ -53,6 +53,7 @@ var _rising: bool = false  ## airborne from a jump and not yet falling
 var _fall_t: float = 0.0
 var _settle_t: float = 0.0
 var _blend: Vector2 = Vector2.ZERO
+var _rate: float = 1.0
 
 
 ## `model`: the instanced player.glb; `body`: the player (its velocity and facing); `motor`: its
@@ -92,6 +93,21 @@ func state() -> StringName:
 	return _state
 
 
+## Where the 8-way blend is now: (right, forward), 0 still .. 1 at the full cycle.
+func blend() -> Vector2:
+	return _blend
+
+
+## How fast the cycle plays now, as a share of the clip's own speed.
+func rate() -> float:
+	return _rate
+
+
+## Whether the landing squat is playing.
+func landing() -> bool:
+	return _tree != null and bool(_tree.get("parameters/land/active"))
+
+
 ## Stops or resumes all of it (your own body is never drawn).
 func set_active(on: bool) -> void:
 	set_process(on)
@@ -128,10 +144,10 @@ func _process(delta: float) -> void:
 	var clip: float = crouch_clip_speed if crouched else run_clip_speed
 	var want: Vector2 = (Vector2(local.x, -local.z) / maxf(full, 0.01)).limit_length(1.0)
 	_blend = _blend.move_toward(want, 8.0 * delta)
-	var rate: float = lerpf(1.0, clampf(flat.length() / maxf(clip, 0.01), min_rate, max_rate), _blend.length())
+	_rate = lerpf(1.0, clampf(flat.length() / maxf(clip, 0.01), min_rate, max_rate), _blend.length())
 	var space: String = "crouch" if crouched else "stand"
 	_tree.set("parameters/%s/blend_position" % space, _blend)
-	_tree.set("parameters/%s_rate/scale" % space, rate)
+	_tree.set("parameters/%s_rate/scale" % space, _rate)
 	_pose.pitch = _motor.pitch
 	_pose.legs_yaw = rotate_toward(_pose.legs_yaw, turn, legs_turn_speed * delta)
 	_pose.left_weight = move_toward(_pose.left_weight, 0.0 if st == &"mantle" else 1.0, hand_speed * delta)
@@ -194,9 +210,9 @@ func _build_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 		var bs := AnimationNodeBlendSpace2D.new()
 		bs.blend_mode = AnimationNodeBlendSpace2D.BLEND_MODE_INTERPOLATED
 		bs.set(&"sync_mode", 1)  # Independent: every cycle keeps running, so the directions stay in step
-		bs.add_blend_point(_clip("idle" if space == "stand" else "crouch_idle"), Vector2.ZERO)
+		bs.add_blend_point(_clip("idle" if space == "stand" else "crouch_idle"), Vector2.ZERO, -1, &"idle")
 		for d: String in DIRS:
-			bs.add_blend_point(_clip(("run_" if space == "stand" else "crouch_") + d), DIRS[d])
+			bs.add_blend_point(_clip(("run_" if space == "stand" else "crouch_") + d), DIRS[d], -1, StringName(d))
 		root.add_node(StringName(space), bs)
 		root.add_node(StringName(space + "_rate"), AnimationNodeTimeScale.new())
 		root.connect_node(StringName(space + "_rate"), 0, StringName(space))

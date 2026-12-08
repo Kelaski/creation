@@ -32,6 +32,7 @@ var world_model: WorldModel  ## the held gun: placed here, and its hand holds re
 ## Every bone's final global pose this frame (what the body was drawn with): PlayerVisuals builds
 ## its frozen copies (the UAV outline, Warp's afterimage) from it.
 var final: Array[Transform3D] = []
+var posed: bool = false  ## `final` holds a drawn pose
 
 var _idx: Dictionary[StringName, int] = {}
 var _rest: Dictionary[StringName, Vector3] = {}  ## bone -> rest joint (skeleton space)
@@ -86,6 +87,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 				_arm(sk, h, world_model.gun_transform(), w)
 	for i: int in final.size():
 		final[i] = sk.get_bone_global_pose(i)
+	posed = true
 
 
 ## Turns a bone (and so everything below it) about its own joint, in skeleton space.
