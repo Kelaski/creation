@@ -244,6 +244,7 @@ func _apply_link_break() -> void:
 	link_break_key = _link_break["key"]
 	if link_on:
 		link_on = false
+		active_time = 0.0
 		if bool(_link_break["cooldown"]) and active is InterlinkAbility:
 			active_cd = (active as InterlinkAbility).cd
 

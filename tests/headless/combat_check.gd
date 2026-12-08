@@ -735,7 +735,7 @@ func _interlink_shares_and_dies_together() -> void:
 	_combat.register(enemy)
 	var il: InterlinkAbility = _p.slots.active as InterlinkAbility
 	_check(il != null and is_equal_approx(il.pick_reach, 40.0) and is_equal_approx(il.aim_cone, 8.0) \
-		and is_equal_approx(il.respawn_time, 10.0) and is_equal_approx(il.cd, 25.0), "Interlink has its numbers")
+		and is_equal_approx(il.respawn_time, 10.0) and is_equal_approx(il.cd, 20.0) and is_equal_approx(il.time, 24.0), "Interlink has its numbers")
 	var me: int = _id(_p)
 	var m: int = _id(mate)
 	# only a teammate near the crosshair
@@ -788,9 +788,22 @@ func _interlink_shares_and_dies_together() -> void:
 	_aim_at(mate, 1.1)
 	await _press(_p)
 	_check(_combat.link_of(me) == m, "linked again")
+	_check(_p.slots.active_time > il.time - 0.2, "the link's time limit is running (%.2f)" % _p.slots.active_time)
+	# the time limit: the link ends by itself and the cooldown starts
+	for n: int in roundi((il.time - 1.0) * 60.0):
+		await _frame()
+	_check(_combat.link_of(me) == m and _p.slots.link_on, "still linked a second before the limit")
+	for n: int in 70:
+		await _frame()
+	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0 and not _p.slots.link_on, "after its time limit the link ends (%d)" % _combat.link_of(me))
+	_check(_p.slots.active_cd > il.cd - 0.5 and _p.slots.active_time == 0.0, "...and the cooldown starts (%.2f)" % _p.slots.active_cd)
+	_p.slots.active_cd = 0.0
+	_aim_at(mate, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == m, "linked once more")
 	await _press(_p)
 	_check(_combat.link_of(me) == 0 and not _p.slots.link_on, "pressing again unlinks")
-	_check(_p.slots.active_cd > il.cd - 0.1, "...and the cooldown starts when the link breaks (%.2f)" % _p.slots.active_cd)
+	_check(_p.slots.active_cd > il.cd - 0.1 and _p.slots.active_time == 0.0, "...and the cooldown starts when the link breaks (%.2f)" % _p.slots.active_cd)
 	# out of pick reach
 	_p.slots.active_cd = 0.0
 	await _put(mate, SHOOTER_POS + Vector3(0, 0, -(il.pick_reach + 5.0)))
