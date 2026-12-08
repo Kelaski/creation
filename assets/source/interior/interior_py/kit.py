@@ -1211,7 +1211,7 @@ def card_catalog():
     for j in range(rows + 1):
         ob("DrawerRail", (0, 0.44 + rh * j, -0.02), (0.67, 0.009, 0.2), "city_walnut")
     r = rng(613)
-    out = {(1, 3): 0.22, (4, 1): 0.15, (2, 0): 0.05, (5, 4): 0.18}
+    out = {(1, 3): 0.14, (4, 1): 0.11, (2, 0): 0.05, (5, 4): 0.12}  # (the origin stays near the piece's middle)
     for i in range(cols):
         for j in range(rows):
             if (i, j) == (3, 2):  # this one walked off: the dark hole shows the back panel
