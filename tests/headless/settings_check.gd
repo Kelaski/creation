@@ -58,7 +58,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.toggle_crouch = true
 	GameSettings.mouse_strafe = true
 	GameSettings.fov = 110.0
-	GameSettings.fullscreen = true
+	GameSettings.window_mode = 2
 	GameSettings.vsync = false
 	GameSettings.max_fps = 144
 	GameSettings.render_scale = 0.75
@@ -90,7 +90,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10), "reset puts the defaults back")
 	GameSettings.load_file()
 	var ok: bool = is_equal_approx(GameSettings.sensitivity, 0.25) and is_equal_approx(GameSettings.ads_sensitivity, 0.6) and GameSettings.invert_y \
-			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.fullscreen \
+			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.window_mode == 2 \
 			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")

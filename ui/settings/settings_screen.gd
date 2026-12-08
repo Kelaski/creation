@@ -89,13 +89,20 @@ func _build() -> void:
 	_check(c, &"mouse_strafe", "Mouse-only air strafe")
 	var v: VBoxContainer = _tab("Video")
 	_section(v, "Display")
-	_check(v, &"fullscreen", "Fullscreen")
+	_setting_choice(v, &"window_mode", "Window mode", VideoQuality.WINDOW_MODES)
+	_setting_choice(v, &"monitor", "Monitor", VideoQuality.monitor_names(), 1)
 	_check(v, &"vsync", "Vsync")
 	_slider(v, &"max_fps", "Frame-rate cap (0: none)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
 	_section(v, "Quality")
+	_setting_choice(v, &"quality_preset", "Quality preset", VideoQuality.PRESETS)
+	_setting_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]))
+	_setting_choice(v, &"antialiasing", "Anti-aliasing", VideoQuality.ANTIALIASING)
+	_setting_choice(v, &"ssao", "Ambient occlusion", VideoQuality.SSAO_LEVELS)
+	_check(v, &"glow", "Glow")
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
-	_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]), GameSettings.shadows,
-			func(i: int) -> void: GameSettings.shadows = i)
+	_setting_choice(v, &"upscaler", "Upscaler", VideoQuality.UPSCALERS)
+	_section(v, "Picture")
+	_slider(v, &"brightness", "Brightness", VideoQuality.BRIGHTNESS_MIN, VideoQuality.BRIGHTNESS_MAX, 0.01, "%", 100.0)
 	_section(v, "View")
 	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
 	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
@@ -446,6 +453,26 @@ func _check(box: VBoxContainer, setting: StringName, text: String) -> void:
 		_changed(setting))
 	_row(box, text, cb)
 	_controls[setting] = cb
+	_refreshers[setting] = func() -> void: cb.set_pressed_no_signal(bool(GameSettings.value(setting)))
+
+
+## A dropdown for an int setting read and set through GameSettings. Item i is the value i - offset
+## (offset 1: the first item is -1, as Monitor's "Automatic").
+func _setting_choice(box: VBoxContainer, setting: StringName, text: String, items: PackedStringArray, offset: int = 0) -> void:
+	var ob := OptionButton.new()
+	ob.custom_minimum_size.x = CONTROL_WIDTH
+	for item: String in items:
+		ob.add_item(item)
+	var refresh: Callable = func() -> void:
+		ob.select(clampi(int(GameSettings.value(setting)) + offset, 0, ob.item_count - 1))
+	refresh.call()
+	_refreshers[setting] = refresh
+	ob.item_selected.connect(func(i: int) -> void:
+		GameSettings.set_value(setting, i - offset)
+		_apply(setting)
+		_changed(setting))
+	_row(box, text, ob)
+	_controls[setting] = ob
 
 
 func _choice(box: VBoxContainer, setting: StringName, text: String, items: PackedStringArray, selected: int, pick: Callable) -> void:
@@ -513,8 +540,13 @@ func _refresh_spray() -> void:
 		_spray_note.text = "No spray yet."
 
 
-## After a widget changes a setting: a crosshair change updates the share code.
+## After a widget changes a setting: a crosshair change updates the share code; a quality change
+## redraws the preset and the settings it covers.
 func _changed(setting: StringName) -> void:
+	if setting in VideoQuality.preset_keys():
+		for key: StringName in VideoQuality.preset_keys():
+			if _refreshers.has(key):
+				(_refreshers[key] as Callable).call()
 	if code_field != null and String(setting).begins_with("crosshair_"):
 		code_field.text = GameSettings.crosshair_code()
 
@@ -523,7 +555,8 @@ func _changed(setting: StringName) -> void:
 func _apply(setting: StringName) -> void:
 	if String(setting).begins_with("volume_"):
 		GameSettings.apply_audio()
-	elif setting in [&"fullscreen", &"vsync", &"max_fps", &"render_scale", &"shadows", &"ui_scale"]:
+	elif setting in [&"window_mode", &"monitor", &"vsync", &"max_fps", &"render_scale", &"ui_scale", &"upscaler",
+			&"brightness"] or setting in VideoQuality.preset_keys():
 		GameSettings.apply_video()
 
 
