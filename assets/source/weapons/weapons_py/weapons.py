@@ -267,7 +267,10 @@ def shotgun():
     loop floated), cut-corner cross-sections shade round, the top is narrow and low so the aimed gun
     covers less of the view, and the gun is 7 cm shorter."""
     acc = "acc_shotgun"
-    loft([(-0.13, octp(0.03, -0.05, 0.052, 0.013)), (0.13, octp(0.03, -0.05, 0.052, 0.013))], "gun")  # receiver
+    # Receiver, with the loading port a real slot up into it (dark walls), so a shell pushed in on reload
+    # goes into an opening instead of through a solid plate; ahead of the slot the receiver hides it.
+    receiver = loft([(-0.13, octp(0.03, -0.05, 0.052, 0.013)), (0.13, octp(0.03, -0.05, 0.052, 0.013))], "gun")
+    carve(receiver, [obox("Cut", (0.0, -0.035, -0.03), (0.0135, 0.02, 0.05), "gun_dk")])
     bx((0.0, 0.0535, -0.035), (0.008, 0.003, 0.075), "gun_lt")               # top rib, stopping short of the eye when aimed
     for side in (-1, 1):                                                      # engraved side panel
         bx((side * 0.0305, 0.0, 0.0), (0.0012, 0.026, 0.09), "gun_lt")
@@ -275,7 +278,6 @@ def shotgun():
             screw((side * 0.0317, 0.02, z), "x")
             screw((side * 0.0317, -0.02, z), "x")
     bx((0.0318, 0.008, -0.03), (0.0012, 0.014, 0.04), "gun_dk")              # ejection port, proud of the panel
-    bx((0.0, -0.0505, -0.03), (0.015, 0.002, 0.05), "gun_dk")                # loading port
     tb((0.0, 0.02, -0.12), (0.0, 0.02, -0.6), 0.02, "gun_dk", sides=16)      # barrel
     tb((0.0, 0.02, -0.585), (0.0, 0.02, -0.61), 0.024, "gun", sides=16)      # muzzle ring
     tb((0.0, -0.019, -0.12), (0.0, -0.019, -0.54), 0.018, "gun", sides=14)   # tube magazine, seated under the barrel

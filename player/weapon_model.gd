@@ -82,10 +82,10 @@ const _FEED_FETCH: Vector3 = Vector3(0.08,0.035,-0.06)
 const _FEED_FROM: Vector3 = Vector3(0.0,0.035,-0.02)
 const _FEED_PRESS: Vector3 = Vector3(0.0,0.048,-0.025)
 const _FEED_IN: Vector3 = Vector3(0.0, 0.053, -0.06)
-const _FEED_END: Vector3 = Vector3(0.0,0.064,-0.095)
+const _FEED_END: Vector3 = Vector3(0.0,0.068,-0.095)
 const _FETCH_TURN: Vector3 = Vector3(4,0,0)
-const _FROM_TURN: Vector3 = Vector3(14,0,0)
-const _SLIDE_TURN: Vector3 = Vector3(14,0,0)
+const _FROM_TURN: Vector3 = Vector3(20,0,0)
+const _SLIDE_TURN: Vector3 = Vector3(20,0,0)
 const _END_TURN: Vector3 = Vector3(10,0,0)
 ## While shells go in, the grip hand holds farther back, so the two hands read apart.
 const _GRIP_BACK: Vector3 = Vector3(-0.015, -0.045, 0.18)
@@ -191,7 +191,7 @@ const HOLD: Dictionary = {
 }
 ## Added to HOLD at the narrowest Weapon FOV (none at 100 and above, in between in proportion).
 const HOLD_NARROW: Dictionary = {
-	"shotgun": [Vector3(-0.06,0.044,0), Vector3(0,0,0)],
+	"shotgun": [Vector3(-0.06,0.04,0), Vector3(0,0,0)],
 }
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {

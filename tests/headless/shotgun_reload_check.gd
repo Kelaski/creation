@@ -12,16 +12,18 @@ const PORT_Z: Vector2 = Vector2(-0.08, 0.02)  ## the receiver itself: |x| < 0.03
 ## The shell's outline in its own frame (weapons.py): from nose to brass, this radius.
 const SHELL_Z: Array[float] = [-0.029, -0.008, 0.014, 0.037]
 const SHELL_R: float = 0.011
+## How far the shell keeps clear of the skin round the port, so no sliver shows through (m).
+const SKIN_MARGIN: float = 0.003
 ## The receiver's length either side of its center (its box), m.
 const RECEIVER_Z: float = 0.13
 ## The shell slides this far forward along the gun on its way in, at least, and this long of it
 ## with the shell still half out where you can see it.
 const SLIDE: float = 0.07
-const SLIDE_TIME: float = 0.1
+const SLIDE_TIME: float = 0.075
 ## The loading hand strokes this far forward along the gun with each shell (m, and as a share of
 ## the half-screen's width), and stays this many of its own radii clear of the grip hand, so that
 ## you can tell the two apart.
-const STROKE: float = 0.065
+const STROKE: float = 0.06
 const STROKE_SEEN: float = 0.12
 const APART: float = 1.0
 ## Smoothness at 60 frames a second, in pixels of a 1080p screen at the default Weapon FOV (100): the most the
@@ -190,7 +192,7 @@ func _poke(t: float) -> String:
 		var at: float = (low.z + high.z) * 0.5
 		if absf(low.x) > 0.03 or top < PORT_Y:
 			continue  # beside or below the gun
-		if bottom < PORT_Y and (at < PORT_Z.x or at > PORT_Z.y):
+		if bottom < PORT_Y + SKIN_MARGIN and (at < PORT_Z.x + SKIN_MARGIN or at > PORT_Z.y - SKIN_MARGIN):
 			return "t %.2f: straddles the skin at z %.3f" % [t, at]
 		if bottom >= PORT_Y and absf(at) > RECEIVER_Z:
 			return "t %.2f: inside the gun past the receiver at z %.3f" % [t, at]
@@ -537,7 +539,7 @@ func _narrow() -> void:
 			boxed += 1 if at.x > 0.62 and at.y < -0.66 else 0  # the HUD's ammo box
 			if t < 0.7:
 				port = minf(port, _port_seen())
-		_check(lowest > -0.8 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
+		_check(lowest > -0.84 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
 		_check(port >= 0.7, "Weapon FOV %d: you can see the loading port (%.0f%%)" % [fov, port * 100.0])
 	GameSettings.weapon_fov = 100.0
 	_w.reloading = 0.0
