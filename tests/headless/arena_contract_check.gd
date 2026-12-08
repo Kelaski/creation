@@ -971,6 +971,22 @@ func _check_fence_gaps(arena: Node, size_name: String, floor_radius: float) -> v
 		var gap: float = floor_radius - far
 		var ok: bool = gap <= FENCE_SEALED_MAX or gap >= FENCE_GAP_MIN
 		_check(ok, "%s: %s is sealed against the fence or leaves a player-sized gap (gap %.2f m; sealed <= %.1f or >= %.1f)" % [size_name, c.name, gap, FENCE_SEALED_MAX, FENCE_GAP_MIN])
+	# Rim domes (greybox cylinders) follow the same rule: measured at the widest ring, the band.
+	# Medium only: the large arena is set aside (2026-12-07-medium-large-cities.md), small has none.
+	if size_name != "medium":
+		return
+	for d: Node in arena.find_children("Dome*", "Node3D", true, false):
+		var reach: float = 0.0
+		for part: Node in d.get_children():
+			var cyl: CSGCylinder3D = part as CSGCylinder3D
+			if cyl != null:
+				var at: Vector3 = cyl.global_position
+				reach = maxf(reach, Vector2(at.x, at.z).length() + cyl.radius)
+		if reach == 0.0:
+			continue
+		var dome_gap: float = floor_radius - reach
+		var dome_ok: bool = dome_gap <= FENCE_SEALED_MAX or dome_gap >= FENCE_GAP_MIN
+		_check(dome_ok, "%s: %s is sealed against the fence or leaves a player-sized gap (gap %.2f m; sealed <= %.1f or >= %.1f)" % [size_name, d.name, dome_gap, FENCE_SEALED_MAX, FENCE_GAP_MIN])
 
 
 func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
