@@ -21,7 +21,7 @@ func _ready() -> void:
 	bg.color = GameTheme.BG.darkened(0.3)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var steam := SteamLobbies.new()
+	var steam: SteamLobbies = NetSession.steam  # the autoload's: Steam is initialized once per game
 	if not steam.init():
 		print("RESULT: FAIL Steam init: %s" % steam.error())
 		get_tree().quit(1)
