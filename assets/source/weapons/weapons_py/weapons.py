@@ -268,7 +268,7 @@ def shotgun():
     covers less of the view, and the gun is 7 cm shorter."""
     acc = "acc_shotgun"
     loft([(-0.13, octp(0.03, -0.05, 0.052, 0.013)), (0.13, octp(0.03, -0.05, 0.052, 0.013))], "gun")  # receiver
-    bx((0.0, 0.0535, 0.0), (0.008, 0.003, 0.11), "gun_lt")                   # top rib
+    bx((0.0, 0.0535, -0.035), (0.008, 0.003, 0.075), "gun_lt")               # top rib, stopping short of the eye when aimed
     for side in (-1, 1):                                                      # engraved side panel
         bx((side * 0.0305, 0.0, 0.0), (0.0012, 0.026, 0.09), "gun_lt")
         for z in (-0.078, 0.078):

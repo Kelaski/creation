@@ -64,7 +64,7 @@ const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
 const HAND_REST: Dictionary = {
 	"ar": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.29)]},
-	"shotgun": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["Pump", Vector3(-0.025, -0.055, 0.0)]},
+	"shotgun": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["Pump", Vector3(-0.02, -0.04, 0.0)]},
 	"sniper": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.3)]},
 	"gl": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(0.0, -0.06, -0.3)]},
 	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0)], &"L": ["", Vector3(0.0, 0.0, -0.09)]},
@@ -72,7 +72,7 @@ const HAND_REST: Dictionary = {
 const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazine
 const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
-const _SHELL_HOLD: Vector3 = Vector3(0.0, -0.035, 0.03)  ## a shell pinched from below and behind
+const _SHELL_HOLD: Vector3 = Vector3(0.015, 0.02, 0.05)  ## a shell pinched by its brass end, from the far side, so it shows ahead of the hand
 
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
 ## after the last. "gun" moves the whole model.
