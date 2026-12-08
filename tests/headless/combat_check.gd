@@ -761,10 +761,9 @@ func _interlink_shares_and_dies_together() -> void:
 	_combat.hurt(m, _id(enemy), 20.0, false, "ar")
 	_check(is_equal_approx(_hp(mate), 60.0) and is_equal_approx(_hp(_p), 80.0), "out of reach nothing is shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
 	_check(_combat.link_of(me) == m, "...but the link stays")
-	await _put(mate, SHOOTER_POS + Vector3(0, 0, -10))
-	# a death takes the partner too, and both wait respawn_time
+	# a death takes the partner too, however far apart they are, and both wait respawn_time
 	_combat.hurt(m, _id(enemy), 500.0, false, "ar")
-	_check(not _combat.is_alive(mate) and not _combat.is_alive(_p), "a death within reach takes the partner too")
+	_check(not _combat.is_alive(mate) and not _combat.is_alive(_p), "a death takes the partner too, even out of reach")
 	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0, "...and ends the link")
 	var dead_at: Dictionary = {}
 	var back_at: Dictionary = {}

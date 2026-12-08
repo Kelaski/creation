@@ -238,6 +238,20 @@ func _link_tether() -> void:
 	for i: int in 30:
 		beams.update(DT)
 	_check(beams.sharing_of(1) < 0.01 and b.visible, "past reach: it stays, dim (not sharing)")
+	# Drawn after the players are placed for the frame (RemoteView, TickInterpolator), or the cord
+	# jumps between where netfox's newest state has them and where they are drawn.
+	var mover := FramePlacer.new()
+	mover.target = mate
+	mover.process_priority = 50  # RemoteView's
+	add_child(mover)
+	beams.set_process(true)
+	var worst: float = 0.0
+	for i: int in 6:
+		await get_tree().process_frame
+		worst = maxf(worst, absf(b.global_basis.z.length() - (b.global_position).distance_to(mate.global_position + LinkBeams.CHEST)))
+	beams.set_process(false)
+	mover.queue_free()
+	_check(worst < 0.01, "the tether ends where the partner is drawn this frame (off by %.2f m)" % worst)
 	s.link_on = false
 	for i: int in 20:
 		beams.update(DT)
@@ -245,3 +259,11 @@ func _link_tether() -> void:
 	combat._ev_link_view(1, 0)
 	beams.update(DT)
 	_check(beams.beam_of(1) == null, "and the host's word that it ended clears it")
+
+
+## Moves a player every frame at RemoteView's place in the frame, as it does to someone drawn late.
+class FramePlacer extends Node:
+	var target: Player
+
+	func _process(_delta: float) -> void:
+		target.global_position += Vector3(0.0, 0.0, 0.5)

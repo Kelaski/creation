@@ -22,6 +22,13 @@ var combat: Combat
 var _beams: Dictionary[int, Dictionary] = {}
 
 
+func _init() -> void:
+	# After every player is placed for the frame (RemoteView 50, TickInterpolator): read earlier, a
+	# player is still where netfox's newest state has them on frames that ran a tick, and where
+	# they were last drawn on frames that didn't, so the cord's ends jumped back and forth.
+	process_priority = 100
+
+
 func attach(c: Combat) -> void:
 	combat = c
 	if not c.link_view_changed.is_connected(_on_link_view_changed):
