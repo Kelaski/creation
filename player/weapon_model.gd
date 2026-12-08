@@ -123,7 +123,7 @@ const RELOAD: Dictionary = {
 const ROUND: Dictionary = {
 	"shotgun": {
 		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(0.0, 0.012, 0.0), Vector3(5, 0, -3)], [0.65, Vector3.ZERO, Vector3.ZERO]],
-		"Shell": [[0.0, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.3, Vector3(0.0, 0.0, 0.02), Vector3.ZERO],
+		"Shell": [[0.0, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.3, Vector3(0.0, 0.0, 0.02), Vector3.ZERO],
 			[0.48, Vector3(0.0, 0.055, -0.07), Vector3.ZERO]],
 		"show": {&"Shell": [0.0, 0.5]},
 		"hands": {&"L": [[0.0, 0.34, "Shell", _SHELL_HOLD]]},
@@ -140,12 +140,12 @@ const FULL: Dictionary = {
 	"shotgun": {
 		"gun": [[0.85, Vector3.ZERO, Vector3.ZERO], [0.9, Vector3(0.0, 0.02, 0.03), Vector3(-6, 0, -12)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
-			[0.04, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.1, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.15, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.19, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.25, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.3, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.34, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.4, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.45, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.49, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.55, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.6, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.64, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)], [0.7, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.75, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
-			[0.79, Vector3(0.03, -0.1, 0.1), Vector3(0, 0, 20)]],
+			[0.04, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.1, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.15, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.19, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.25, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.3, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.34, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.4, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.45, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.49, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.55, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.6, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.64, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)], [0.7, Vector3(0.0, 0.0, 0.02), Vector3.ZERO], [0.75, Vector3(0.0, 0.055, -0.07), Vector3.ZERO],
+			[0.79, Vector3(0.1, 0.03, 0.05), Vector3(0, 0, 20)]],
 		"Pump": [[0.82, Vector3.ZERO, Vector3.ZERO], [0.89, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.96, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Shell": [[0.04, 0.155], [0.19, 0.305], [0.34, 0.455], [0.49, 0.605], [0.64, 0.755]]},
 		"hands": {&"L": [[0.02, 0.12, "Shell", _SHELL_HOLD], [0.17, 0.27, "Shell", _SHELL_HOLD],
