@@ -9,6 +9,9 @@ extends Resource
 ## without loading the presets (ArenaTimeOfDay.PRESETS is keyed by it, in this order).
 
 const NAMES: PackedStringArray = ["day", "golden_hour", "overcast", "dusk", "night"]
+## The presets the day/night cycle passes and can start at (DayCycle); overcast is weather, so a
+## round on it plays fixed.
+const CYCLE_NAMES: PackedStringArray = ["day", "golden_hour", "dusk", "night"]
 ## Light groups a preset scales: building windows and rooms, outdoor lamps, signs and neon.
 const GROUP_INTERIOR: StringName = &"tod_interior"
 const GROUP_STREET: StringName = &"tod_street"

@@ -82,17 +82,22 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_ffa.kill_target = settings.get("kill_target", 0) as int
 	_time_limit = maxi(int(settings.get("time_limit", 0)), 0)
 	_use_arena(str(settings.get("map", DEFAULT_MAP)))
-	_use_time_of_day(str(settings.get("tod", ArenaTimeOfDay.DEFAULT_PRESET)))
+	_use_time_of_day(str(settings.get("tod", ArenaTimeOfDay.DEFAULT_PRESET)), settings.get("tod_cycle", false) == true,
+			int(settings.get("tod_tick", 0)))
 
 
 ## Configured: the round's time-of-day preset (the host's roll, from settings["tod"]) on the
 ## arena's TimeOfDay node, before it enters the tree. Render-only: each peer lights its own copy.
-func _use_time_of_day(preset_id: String) -> void:
+## With the cycle on, the preset is where the day/night loop starts, counted from origin_tick.
+func _use_time_of_day(preset_id: String, cycle: bool, origin_tick: int) -> void:
 	var tod := get_node(^"Arena").get_node_or_null(^"TimeOfDay") as ArenaTimeOfDay
 	if tod == null:
 		push_warning("NetTestMap: the arena has no TimeOfDay node")
 		return
-	tod.use_preset(preset_id)
+	if cycle:
+		tod.use_cycle(preset_id, origin_tick)
+	else:
+		tod.use_preset(preset_id)
 
 
 ## Configured: swaps TestArena for the chosen arena and points Combat and TagMatch at its spawns,
