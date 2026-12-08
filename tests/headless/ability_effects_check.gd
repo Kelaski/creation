@@ -87,7 +87,7 @@ func _warp_leaves_a_trail() -> void:
 
 
 func _body() -> MeshInstance3D:
-	return _p.visuals.get_node(^"Body") as MeshInstance3D
+	return _p.visuals.part_mesh("torso")
 
 
 func _phantom_glows() -> void:

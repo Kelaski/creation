@@ -1,7 +1,7 @@
 class_name PlayerHitboxes
 extends RefCounted
 ## The player's hitboxes (docs/decisions/2026-12-07-player-model-hitboxes.md): one simple shape per
-## body part, a sphere for the head and capsules for the torso, thighs and shins, standing and
+## body part, a sphere for the head and capsules for the torso, thighs, shins and boots, standing and
 ## crouched. Shots test these, not the movement capsule (that one is only for movement, walls and
 ## doors); a shot through a gap misses. Pure maths, no physics: LagCompensation tests rays against
 ## where a player was at the shooter's view tick.
@@ -10,7 +10,7 @@ extends RefCounted
 ## segment a..b and a radius (a sphere when a == b). The model (player.glb, from
 ## assets/source/characters/player_py/player_model.py, which uses these same numbers) is built in the
 ## standing pose; PlayerVisuals moves each mesh part with part_transform, so the body on screen and
-## the hitboxes always agree. Every shape stays inside the movement capsule (the broad phase).
+## the hitboxes always agree. Every shape stays within the movement capsule's radius and height.
 
 enum Zone { HEAD, TORSO, LEGS }
 
@@ -18,9 +18,12 @@ const LEG_X: float = 0.12  ## each leg's center line, off the middle
 const LEG_R: float = 0.105
 const HEAD_R: float = 0.18
 const TORSO_R: float = 0.24
+const FOOT_R: float = 0.065
 
 ## name, zone, radius, standing a / b, crouched a / b. Thighs run hip -> knee, shins knee -> ankle;
-## a part keeps its length crouched (it turns and moves, it never stretches).
+## a part keeps its length crouched (it turns and moves, it never stretches). A shin hangs from its
+## thigh and a foot (the boot) from its shin ("joint"): the part moves with the parent's b, so the
+## knee and ankle stay joined mid-crouch too.
 const PARTS: Array[Dictionary] = [
 	{"name": "head", "zone": Zone.HEAD, "r": HEAD_R,
 		"a": Vector3(0, 1.40, 0), "b": Vector3(0, 1.40, 0),
@@ -30,16 +33,22 @@ const PARTS: Array[Dictionary] = [
 		"ca": Vector3(-0.08, 0.55, -0.02), "cb": Vector3(0.08, 0.55, -0.02)},
 	{"name": "thigh_r", "zone": Zone.LEGS, "r": LEG_R,
 		"a": Vector3(LEG_X, 0.74, 0), "b": Vector3(LEG_X, 0.44, 0),
-		"ca": Vector3(LEG_X, 0.46, 0.094), "cb": Vector3(LEG_X, 0.40, -0.20)},
-	{"name": "shin_r", "zone": Zone.LEGS, "r": LEG_R,
+		"ca": Vector3(LEG_X, 0.46, 0.104), "cb": Vector3(LEG_X, 0.40, -0.19)},
+	{"name": "shin_r", "zone": Zone.LEGS, "r": LEG_R, "joint": "thigh_r",
 		"a": Vector3(LEG_X, 0.44, 0), "b": Vector3(LEG_X, 0.11, 0),
-		"ca": Vector3(LEG_X, 0.40, -0.20), "cb": Vector3(LEG_X, 0.11, -0.0404)},
+		"ca": Vector3(LEG_X, 0.40, -0.19), "cb": Vector3(LEG_X, 0.11, -0.0325)},
 	{"name": "thigh_l", "zone": Zone.LEGS, "r": LEG_R,
 		"a": Vector3(-LEG_X, 0.74, 0), "b": Vector3(-LEG_X, 0.44, 0),
-		"ca": Vector3(-LEG_X, 0.46, 0.094), "cb": Vector3(-LEG_X, 0.40, -0.20)},
-	{"name": "shin_l", "zone": Zone.LEGS, "r": LEG_R,
+		"ca": Vector3(-LEG_X, 0.46, 0.104), "cb": Vector3(-LEG_X, 0.40, -0.19)},
+	{"name": "shin_l", "zone": Zone.LEGS, "r": LEG_R, "joint": "thigh_l",
 		"a": Vector3(-LEG_X, 0.44, 0), "b": Vector3(-LEG_X, 0.11, 0),
-		"ca": Vector3(-LEG_X, 0.40, -0.20), "cb": Vector3(-LEG_X, 0.11, -0.0404)},
+		"ca": Vector3(-LEG_X, 0.40, -0.19), "cb": Vector3(-LEG_X, 0.11, -0.0325)},
+	{"name": "foot_r", "zone": Zone.LEGS, "r": FOOT_R, "joint": "shin_r",
+		"a": Vector3(LEG_X, FOOT_R, 0.04), "b": Vector3(LEG_X, FOOT_R, -0.06),
+		"ca": Vector3(LEG_X, FOOT_R, 0.0075), "cb": Vector3(LEG_X, FOOT_R, -0.0925)},
+	{"name": "foot_l", "zone": Zone.LEGS, "r": FOOT_R, "joint": "shin_l",
+		"a": Vector3(-LEG_X, FOOT_R, 0.04), "b": Vector3(-LEG_X, FOOT_R, -0.06),
+		"ca": Vector3(-LEG_X, FOOT_R, 0.0075), "cb": Vector3(-LEG_X, FOOT_R, -0.0925)},
 ]
 
 
@@ -74,6 +83,9 @@ static func segment(part: Dictionary, c: float) -> Array[Vector3]:
 static func part_transform(part: Dictionary, c: float) -> Transform3D:
 	var a: Vector3 = part.a
 	var a2: Vector3 = (part.a as Vector3).lerp(part.ca, c)
+	if part.has("joint"):
+		var parent: Dictionary = part_named(part.joint)
+		a2 = segment(parent, c)[1] + (a - (parent.b as Vector3))
 	var d0: Vector3 = (part.b as Vector3) - a
 	var d1: Vector3 = (part.cb as Vector3) - (part.ca as Vector3)
 	var basis := Basis.IDENTITY
