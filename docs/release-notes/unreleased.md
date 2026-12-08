@@ -1,5 +1,6 @@
 **New**
 - Invite friends from inside the game: the lobby has its own friends list, and invites pop up in your friend's game.
+- The invite list shows your friends' Steam profile pictures.
 - More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
 
@@ -16,4 +17,5 @@
 - Friends-only lobbies now show up for your Steam friends in the lobby browser.
 - The host can now see the Invite friends button.
 - Interlink's gold cord no longer stutters while linked players move.
+- Players who join mid-match now see sprays and Interlink cords that were placed before they joined.
 - Phantom no longer makes you immune to damage: you can be shot, hit and blasted while phasing.
