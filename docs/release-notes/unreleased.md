@@ -1,5 +1,5 @@
 **New**
-- Medium map: new buildings (a mall, a columned theater, library and bank, a nightclub with a slide roof, an arcade and a parking garage), and indoor spawns. The mall (four floors of dead shops round an atrium, with a food court), the bank (with a vault to raid), the library (book stacks under a skylight) and the theater (a lit marquee, rows of seats and a stage) are fully detailed; the others are plain models for now. Doors on this map now open.
+- Medium map: new buildings (a mall, a columned theater, library and bank, a nightclub with a slide roof, an arcade and a parking garage), and indoor spawns. The mall (four floors of dead shops round an atrium, with a food court), the bank (with a vault to raid), the library (book stacks under a skylight), the theater (a lit marquee, rows of seats and a stage) and the nightclub (a lit dance floor, a bar and a DJ booth) are fully detailed; the others are plain models for now. Doors on this map now open.
 
 **Changed**
 - Top speed is now capped at 22 m/s (was 20); Unstoppable still adds 10.

@@ -23,7 +23,7 @@ const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 ## Medium's buildings that have had their detail pass (the rest are still blockouts).
-const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall"]
+const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub"]
 const MUST_HOLE: PackedStringArray = ["house_north", "bank", "theater"]
 ## Every window is an open way through in the blockout; glass would change its collision.
 const NO_GLASS: PackedStringArray = ["theater"]

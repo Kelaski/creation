@@ -19,9 +19,9 @@ const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grim
 const V3_TEXTURES: Dictionary = {
 	"siding": ["plaster_rust", "plaster_lime"], "stone": ["stone"], "stucco": ["stucco"],
 	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
-	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino", "ceiling_tile"],
-	"carpet": ["carpet_purple"], "fabric": ["fabric"], "asphalt": ["asphalt"], "paving": ["paving"],
-	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel", "panel_teal", "panel_orange", "panel_white", "panel_gray"],
+	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal", "tile_black"], "lino": ["lino", "ceiling_tile"],
+	"carpet": ["carpet_purple"], "fabric": ["fabric", "velvet"], "asphalt": ["asphalt"], "paving": ["paving"],
+	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel", "panel_teal", "panel_orange", "panel_white", "panel_gray", "panel_dark", "panel_purple"],
 }
 ## V3: walls wear the dirty-wall shader: the city texture plus one of the hand-painted dirt variants
 ## picked per wall (a Texture2DArray of at least four 1024 px or smaller slices).
@@ -78,6 +78,11 @@ const PIECES: Dictionary = {
 	"mall_planter": {"solid": true, "size": Vector3(2.0, 2.8, 2.0)},
 	"food_table": {"solid": true, "size": Vector3(1.4, 0.9, 1.4)},
 	"clothes_rack": {"solid": true, "size": Vector3(1.65, 1.75, 0.6)},
+	"club_bar": {"solid": true, "size": Vector3(2.0, 1.55, 1.36), "lights": 1},
+	"dj_booth": {"solid": true, "size": Vector3(2.48, 1.28, 1.14), "lights": 1},
+	"club_speaker": {"solid": true, "size": Vector3(1.03, 2.36, 0.84)},
+	"club_booth": {"solid": true, "size": Vector3(2.0, 1.15, 0.82)},
+	"club_table": {"solid": true, "size": Vector3(0.82, 1.33, 0.82), "lights": 1},
 }
 
 var _failed: int = 0

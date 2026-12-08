@@ -15,7 +15,8 @@ KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", 
        "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted",
        "teller_counter", "vault_shelf", "reading_table", "card_catalog",
        "theater_seats", "ticket_booth", "popcorn_counter",
-       "mall_kiosk", "mall_bench", "mall_planter", "food_table", "clothes_rack"]
+       "mall_kiosk", "mall_bench", "mall_planter", "food_table", "clothes_rack",
+       "club_bar", "dj_booth", "club_speaker", "club_booth", "club_table"]
 
 # Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
@@ -34,6 +35,8 @@ CITY = {
     "vault_steel": ("steel", 0.5, (0.56, 0.62, 0.68)),
     "panel_teal": ("metal", 0.3, (0.26, 0.66, 0.68)), "panel_orange": ("metal", 0.3, (0.98, 0.52, 0.28)),  # the modern buildings
     "panel_white": ("metal", 0.3, (0.96, 0.95, 0.90)), "panel_gray": ("metal", 0.3, (0.44, 0.48, 0.53)),
+    "panel_dark": ("metal", 0.3, (0.20, 0.19, 0.28)), "panel_purple": ("metal", 0.3, (0.52, 0.28, 0.72)),  # the nightclub
+    "velvet": ("plaster", 2.0, (0.60, 0.16, 0.44)), "tile_black": ("tile", 1.0, (0.24, 0.22, 0.32)), "plaster_night": ("plaster", 0.5, (0.62, 0.52, 0.84)),
     "doorpaint": ("doorpaint", 1.0, (1.0, 0.97, 0.9)),  # a working door's leaf: smooth paint, no plank seams
     "tile_teal": ("plaster", 1.0, (0.50, 0.78, 0.78)),  # V2: the fountain basin's lining
 }
@@ -54,6 +57,7 @@ EMIT.update({
 })
 # Per fixture (Q1 fix round, I5): at 3 the screen and marquee burnt out to white and hid their art.
 EMIT_STRENGTH.update({"screen": 0.9, "marquee": 1.3, "coin": 1.0, "fridge_light": 1.2, "register": 1.4})
+EMIT_STRENGTH.update({"neon_pink": 1.4, "neon_cyan": 1.3})
 
 
 # Untextured shared materials (V2): city_<name> placeholders whose .tres is transparent or glossy
@@ -1409,6 +1413,190 @@ def clothes_rack():
         blob("Heap", (x, 0.0, z), 0.17, ("denim", "yellow", "pink")[k], 750 + k, squash=0.5)
     ob("Shelf", (0, 0.245, 0), (0.79, 0.012, 0.14), "city_plywood")
     colhull(0, [(x, y, z) for x in (-0.82, 0.82) for (y, z) in ((0.0, -0.25), (0.0, 0.25), (1.0, -0.25), (1.0, 0.25), (1.45, 0.0))])
+
+
+def _move_z(dz):
+    """Slides everything built so far along Z: pieces stand centered on their origin."""
+    for o in S["coll"].objects:
+        if o.type == "MESH":
+            o.data.transform(Matrix.Translation((0.0, -dz, 0.0)))
+
+
+def _disc_f(base, x, y, r, z0, z1, mk, n=16, r1=None):
+    """A round plate on a front (facing -Z): radius r at depth z0, r1 at z1."""
+    r1 = r if r1 is None else r1
+    _hull(base, [(x + q * math.cos(t), y + q * math.sin(t), z) for (q, z) in ((r, z0), (r1, z1)) for t in [2 * math.pi * i / n for i in range(n)]], mk, False)
+
+
+def _glass(x, y, z, drink, fallen=False):
+    if fallen:
+        tube("Tumbler", (x - 0.05, y + 0.032, z), (x + 0.05, y + 0.032, z + 0.02), 0.03, "city_glass", 10)
+        return
+    _ring_hull("Tumbler", x, z, [(y, 0.026), (y + 0.11, 0.036)], "city_glass", 10)
+    _ring_hull("Drink", x, z, [(y + 0.026, 0.016), (y + 0.075, 0.021)], drink, 10)
+
+
+def _bottle(x, y, z, c, h=0.3):
+    _ring_hull("Bottle", x, z, [(y, 0.038), (y + h * 0.62, 0.038), (y + h * 0.74, 0.016)], c, 10)
+    _ring_hull("BottleNeck", x, z, [(y + h * 0.7, 0.015), (y + h, 0.015)], c, 8)
+    _ring_hull("BottleCap", x, z, [(y + h, 0.018), (y + h + 0.02, 0.018)], "brass", 8)
+    ob("BottleLabel", (x, y + h * 0.34, z - 0.0385), (0.022, 0.04, 0.003), "cream")
+
+
+def club_bar():
+    """Two meters of nightclub bar: a leaning quilted front between two light lines, a black top with a
+    chrome rail, taps, bottles and abandoned drinks, two stools. Front towards -Z."""
+    ob("Kick", (0, 0.06, 0.05), (0.98, 0.06, 0.22), "black")
+    _hull("Body", [(x, y, z) for x in (-1.0, 1.0) for (y, z) in ((0.12, -0.16), (0.12, 0.3), (1.02, -0.26), (1.02, 0.3))], "city_panel_dark", False)
+    lean = lambda y: -0.16 - 0.1 * (y - 0.12) / 0.9
+    for i in range(6):  # tufted velvet
+        for j in range(3):
+            x, y = -0.82 + 0.328 * i, 0.31 + 0.25 * j
+            _hull("Tuft", [(x + a, y + b, lean(y + b) - d) for (a, b, d) in ((-0.155, 0, 0), (0.155, 0, 0), (0, -0.115, 0), (0, 0.115, 0), (-0.06, -0.04, 0.035), (0.06, -0.04, 0.035), (-0.06, 0.04, 0.035), (0.06, 0.04, 0.035))], "city_velvet", False)
+    ob("GlowLow", (0, 0.145, -0.178), (0.96, 0.014, 0.012), "neon_cyan")
+    ob("GlowHigh", (0, 0.985, -0.272), (0.96, 0.016, 0.014), "neon_pink")
+    ob("Top", (0, 1.05, -0.02), (1.0, 0.03, 0.36), "black")
+    tube("Rail", (-0.99, 1.05, -0.41), (0.99, 1.05, -0.41), 0.022, "chrome", 10)
+    for x in (-0.8, 0.0, 0.8):
+        ob("RailArm", (x, 1.05, -0.39), (0.012, 0.012, 0.02), "chrome")
+    tube("FootRail", (-0.99, 0.26, -0.34), (0.99, 0.26, -0.34), 0.02, "brass", 10)
+    for x in (-0.85, 0.85):
+        ob("FootArm", (x, 0.26, -0.255), (0.012, 0.012, 0.09), "brass")
+    ob("TapPost", (-0.1, 1.2, 0.08), (0.03, 0.12, 0.03), "chrome")
+    ob("TapBar", (-0.1, 1.34, 0.08), (0.24, 0.035, 0.035), "chrome")
+    for (x, c) in ((-0.27, "red"), (-0.1, "yellow"), (0.07, "green")):
+        ob("TapSpout", (x, 1.31, 0.02), (0.01, 0.03, 0.03), "chrome")
+        _hull("TapHandle", [(x + a, y, 0.08 + b) for (y, q) in ((1.375, 0.012), (1.53, 0.024)) for a in (-q, q) for b in (-q, q)], c, False)
+    ob("DripTray", (-0.1, 1.086, -0.05), (0.24, 0.006, 0.07), "steel")
+    for (x, z, c, h) in ((0.5, 0.16, "green", 0.3), (0.62, 0.2, "book_br", 0.27), (0.74, 0.14, "blue", 0.32)):
+        _bottle(x, 1.08, z, c, h)
+    for (x, z, c) in ((-0.72, -0.14, "orange"), (0.34, -0.2, "pink")):
+        _glass(x, 1.08, z, c)
+    _glass(-0.52, 1.08, -0.02, "orange", True)
+    ob("Napkin", (0.6, 1.084, -0.16), (0.06, 0.004, 0.06), "paper", yaw=20)
+    for x in (-0.5, 0.5):
+        _ring_hull("StoolBase", x, -0.82, [(0.0, 0.2), (0.025, 0.2), (0.05, 0.05)], "chrome", 14)
+        _ring_hull("StoolPost", x, -0.82, [(0.04, 0.028), (0.66, 0.028)], "chrome", 10)
+        _ring_hull("StoolSeat", x, -0.82, [(0.65, 0.17), (0.69, 0.2), (0.75, 0.19), (0.77, 0.14)], "city_velvet", 14)
+        _ring_hull("StoolBand", x, -0.82, [(0.675, 0.205), (0.695, 0.207)], "chrome", 14)
+        tube("StoolRing", (x - 0.15, 0.27, -0.82), (x + 0.15, 0.27, -0.82), 0.012, "chrome", 8)
+    colbox(0, -1.0, 1.0, 0.0, 1.08, -0.42, 0.34)
+    for (k, x) in enumerate((-0.5, 0.5)):
+        colbox(k + 1, x - 0.19, x + 0.19, 0.0, 0.77, -1.01, -0.63)
+    _move_z(0.341)
+
+
+def dj_booth():
+    """A DJ booth: a faceted dark front with a lit equalizer, two decks and a mixer on top, a laptop,
+    headphones, a crate of records behind. Front towards -Z."""
+    _hull("Body", [(x * s, y, z) for s in (-1, 1) for (x, y, z) in ((0.95, 0.0, -0.22), (1.2, 1.0, -0.42), (1.05, 0.0, 0.36), (1.2, 1.0, 0.36))], "city_panel_dark", False)
+    F = lambda x, y, d: (x, y, -0.22 - 0.2 * y - d)
+    g = rng(801)
+    for i in range(15):  # the equalizer
+        x = -0.84 + 0.12 * i
+        n = 2 + int(5.4 * abs(math.sin(i * 0.9 + 0.6)) + g.random())
+        for j in range(8):
+            y = 0.14 + 0.1 * j
+            on = j < n
+            mk = ("register" if j < 4 else ("marquee" if j < 6 else "coin")) if on else "black"
+            if abs(x) + 0.05 < 0.95 + 0.25 * y:
+                _hull("Led", [F(x + a, y + b, d) for a in (-0.047, 0.047) for b in (-0.036, 0.036) for d in (0.0, 0.012)], mk, False)
+    ob("Desk", (0, 1.025, -0.03), (1.24, 0.025, 0.42), "city_panel_purple")
+    ob("EdgeGlow", (0, 1.025, -0.458), (1.2, 0.012, 0.009), "neon_pink")
+    for s in (-1, 1):  # the decks
+        x = s * 0.66
+        ob("Deck", (x, 1.085, -0.06), (0.27, 0.035, 0.24), "black")
+        _ring_hull("Platter", x - 0.04, -0.06, [(1.12, 0.185), (1.14, 0.18)], "chrome", 20)
+        _ring_hull("Record", x - 0.04, -0.06, [(1.14, 0.165), (1.146, 0.165)], "rubber", 20)
+        _ring_hull("RecordLabel", x - 0.04, -0.06, [(1.146, 0.055), (1.152, 0.055)], "pink" if s > 0 else "yellow", 14)
+        _ring_hull("ArmPivot", x + 0.2, 0.1, [(1.12, 0.03), (1.17, 0.03)], "chrome", 10)
+        tube("ToneArm", (x + 0.2, 1.165, 0.1), (x + 0.06, 1.158, -0.1), 0.007, "chrome", 6)
+        ob("PitchFader", (x + 0.22, 1.125, -0.15), (0.012, 0.007, 0.07), "steel")
+    ob("Mixer", (0, 1.085, -0.08), (0.22, 0.035, 0.2), "steel_dk")
+    for i in range(4):
+        for j in range(3):
+            _ring_hull("Knob", -0.15 + 0.1 * i, 0.06 - 0.07 * j, [(1.12, 0.016), (1.145, 0.013)], ("chrome", "red", "cream")[j], 8)
+        ob("FaderSlot", (-0.15 + 0.1 * i, 1.122, -0.19), (0.006, 0.003, 0.05), "black")
+        ob("Fader", (-0.15 + 0.1 * i, 1.132, -0.17 - 0.015 * i), (0.018, 0.012, 0.01), "cream")
+    ob("LaptopBase", (0.0, 1.06, 0.25), (0.17, 0.01, 0.11), "steel")
+    ob("LaptopLid", (0.0, 1.17, 0.145), (0.17, 0.11, 0.008), "steel", pitch=10)
+    for k in range(2):
+        ob("HeadphoneCup", (0.36 + 0.14 * k, 1.09, 0.24), (0.03, 0.04, 0.045), "red")
+    tube("HeadphoneBand", (0.36, 1.12, 0.24), (0.5, 1.12, 0.24), 0.012, "black", 8)
+    ob("RecordCrate", (-0.6, 0.2, 0.52), (0.2, 0.17, 0.15), "city_plywood")
+    for k in range(8):
+        ob("Sleeve", (-0.6, 0.33, 0.4 + 0.033 * k), (0.16, 0.15, 0.005), g.choice(("pink", "yellow", "blue", "orange", "cream", "purple")), pitch=g.uniform(-3, 3))
+    colhull(0, [(x * s, y, z) for s in (-1, 1) for (x, y, z) in ((0.95, 0.0, -0.22), (1.24, 1.05, -0.46), (1.05, 0.0, 0.36), (1.24, 1.05, 0.39))])
+    colbox(1, -0.8, -0.4, 0.0, 0.45, 0.37, 0.67)
+    colbox(2, -0.95, 0.95, 1.05, 1.15, -0.3, 0.3)
+    _move_z(-0.102)
+
+
+def club_speaker():
+    """A speaker stack: two bass bins and a horn top, steel corners, one cone kicked in. The top is a
+    ridge, so nobody stands on it. Front towards -Z."""
+    for (k, (y0, y1)) in enumerate(((0.06, 0.84), (0.86, 1.64))):
+        yc = (y0 + y1) / 2
+        ob("Bin", (0, yc, 0.02), (0.5, (y1 - y0) / 2, 0.38), "city_panel_dark")
+        _disc_f("ConeRing", 0, yc, 0.34, -0.36, -0.395, "chrome", 24)
+        _disc_f("ConeEdge", 0, yc, 0.31, -0.395, -0.403, "rubber", 24)
+        _disc_f("Cone", 0, yc, 0.26, -0.403, -0.409, "purple" if k else "steel_dk", 24)
+        _disc_f("ConeCap", 0, yc, 0.1, -0.409, -0.437, "black", 16, 0.05)
+        for i in range(8):
+            t = 2 * math.pi * i / 8 + 0.2
+            _disc_f("ConeBolt", 0.325 * math.cos(t), yc + 0.325 * math.sin(t), 0.012, -0.395, -0.404, "steel_dk", 6)
+        for sx in (-1, 1):
+            for yy in (y0 + 0.045, y1 - 0.045):
+                ob("Corner", (sx * 0.47, yy, -0.365), (0.036, 0.048, 0.012), "steel")
+            ob("Handle", (sx * 0.507, yc, 0.05), (0.01, 0.025, 0.1), "steel")
+    for i in range(3):  # the kicked-in cone's tears
+        ob("Tear", (-0.18 + 0.18 * i, (0.5, 0.62, 0.5)[i], -0.413), (0.007, 0.05, 0.004), "cream", roll=(-35, 0, 35)[i])
+    for x in (-0.4, 0.4):
+        for z in (-0.28, 0.32):
+            ob("Foot", (x, 0.03, z), (0.05, 0.03, 0.05), "rubber")
+    _hull("Top", [(x, y, z) for x in (-0.46, 0.46) for (y, z) in ((1.66, -0.3), (1.66, 0.34), (2.02, -0.34), (2.02, 0.2))], "city_panel_dark", False)
+    _hull("Ridge", [(x, y, z) for x in (-0.46, 0.46) for (y, z) in ((2.02, -0.34), (2.02, 0.2), (2.36, -0.07))], "city_panel_purple", False)
+    _hull("Horn", [(x, y, z) for (hx, hy, z) in ((0.36, 0.12, -0.365), (0.3, 0.09, -0.3)) for x in (-hx, hx) for y in (1.84 - hy, 1.84 + hy)], "steel_dk", False)
+    ob("HornMouth", (0, 1.84, -0.369), (0.31, 0.085, 0.006), "black")
+    for x in (-0.2, -0.07, 0.07, 0.2):
+        ob("HornVane", (x, 1.84, -0.378), (0.006, 0.085, 0.006), "steel")
+    ob("PowerLed", (0.4, 0.91, -0.364), (0.012, 0.012, 0.006), "coin")
+    colbox(0, -0.51, 0.51, 0.0, 1.65, -0.42, 0.4)
+    colhull(1, [(x, y, z) for x in (-0.46, 0.46) for (y, z) in ((1.65, -0.37), (1.65, 0.34), (2.02, -0.37), (2.02, 0.2), (2.37, -0.07))])
+
+
+def club_booth():
+    """A velvet club sofa: channel-tufted back, deep seat, a light line round its plinth, one cushion
+    slashed. Front towards -Z."""
+    ob("Plinth", (0, 0.07, 0.02), (0.97, 0.07, 0.33), "black")
+    ob("PlinthGlow", (0, 0.1, -0.316), (0.94, 0.013, 0.008), "neon_pink")
+    ob("Base", (0, 0.22, 0.0), (1.0, 0.08, 0.38), "city_panel_dark")
+    for x in (-0.505, 0.505):
+        _cushion("Seat", (x, 0.38, -0.07), (0.48, 0.08, 0.32), "city_velvet")
+    _hull("BackShell", [(x, y, z) for x in (-1.0, 1.0) for (y, z) in ((0.3, 0.27), (0.3, 0.38), (1.1, 0.35), (1.1, 0.42))], "city_panel_dark", False)
+    for i in range(10):
+        x = -0.9 + 0.2 * i
+        tube("Channel", (x, 0.42, 0.235), (x, 1.06, 0.325), 0.098, "city_velvet", 12)
+    tube("BackTrim", (-1.0, 1.125, 0.38), (1.0, 1.125, 0.38), 0.026, "brass", 10)
+    for s in (-1, 1):
+        ob("Slash", (0.45 + 0.03 * s, 0.467, -0.12), (0.006, 0.006, 0.12), "cream", yaw=24 * s)
+    colhull(0, [(x, y, z) for x in (-1.0, 1.0) for (y, z) in ((0.0, -0.39), (0.0, 0.42), (0.46, -0.39), (0.46, 0.15), (1.15, 0.4))])
+
+
+def club_table():
+    """A tall bar table: chrome post, black top with a lit rim, a lamp, two drinks nobody finished."""
+    _ring_hull("Base", 0, 0, [(0.0, 0.28), (0.02, 0.28), (0.06, 0.05)], "chrome", 18)
+    _ring_hull("Post", 0, 0, [(0.05, 0.035), (1.0, 0.035)], "chrome", 12)
+    _ring_hull("Top", 0, 0, [(1.0, 0.36), (1.02, 0.4), (1.05, 0.4)], "black", 22)
+    _ring_hull("TopRim", 0, 0, [(1.022, 0.408), (1.04, 0.408)], "neon_cyan", 22)
+    _ring_hull("LampFoot", 0.05, 0.08, [(1.05, 0.05), (1.07, 0.05)], "brass", 12)
+    _ring_hull("LampGlow", 0.05, 0.08, [(1.07, 0.035), (1.13, 0.045), (1.19, 0.02)], "marquee", 12)
+    _glass(-0.17, 1.05, -0.12, "pink")
+    _glass(0.2, 1.05, -0.17, "orange")
+    _bottle(-0.14, 1.05, 0.17, "green", 0.26)
+    ob("Coaster", (-0.05, 1.053, -0.24), (0.045, 0.003, 0.045), "cardboard", yaw=15)
+    colbox(0, -0.36, 0.36, 0.94, 1.05, -0.36, 0.36)
+    colbox(1, -0.2, 0.2, 0.0, 0.94, -0.2, 0.2)
 
 
 def door(w=1.0, h=2.2, damage=0, x0=0.0, paint="city_doorpaint", leaf="Leaf"):
