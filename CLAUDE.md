@@ -11,6 +11,7 @@
 ## 3D Assets (Blender MCP)
 - Use the `blender-modeler` and `environment-artist` skills. Rich detail, no plain boxes; real lights in fixtures (groups `tod_interior` / `tod_street` / `tod_neon`).
 - Buildings and street props come from the generators in `assets/source/buildings/blockout_py/` and `assets/source/street/street_py/`. Edit the generator and regenerate; never hand-edit a `.glb`.
+- Style: read `docs/art/style-kit.md` before modeling. New generators exec `assets/source/style/style_kit.py` after `lib.py` and use palette names, `add_bevel` and `paint()`.
 - Collision meshes end in `-col` or `-convcol`; `*_post_import.gd` maps name prefixes to collision layers. Export `.glb` to `res://assets/models/`.
 
 ## Godot AI (MCP)

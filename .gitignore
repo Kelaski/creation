@@ -11,3 +11,10 @@ addons/godotsteam/**/~*
 
 # Exported builds
 /build/
+
+# Style reference photo boards: a separate private repo (Kelaski/creation-reference) cloned here on
+# each PC; never part of the game repo (docs/art/style-kit.md)
+/reference/
+
+# Python bytecode (generator tests)
+__pycache__/

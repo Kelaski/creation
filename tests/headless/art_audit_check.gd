@@ -16,6 +16,9 @@ extends Node
 ##              SOFT_DEG apart) whose normals are split (flat shaded) form groups; a group of
 ##              RING_MIN or more such edges is a curved piece left faceted (lib.py smooth_round).
 ##              The domes and the round drum keep their panelled look (exempt).
+##  palette:    (2026-12-08 style kit) flat painted colors (vcol_flat vertex colors, bk_* albedos)
+##              off the shared style palette (tests/headless/style_palette.gd) print one WARN line;
+##              never a failure until the generators are migrated (docs/decisions/2026-12-08-style-kit.md).
 ## Each section has a planted negative. ART_ALL=1 prints every failure line.
 ##   tests/tools/run_headless.sh art_audit_check
 
@@ -40,6 +43,7 @@ const SPLIT_DEG: float = 2.0
 const RING_MIN: int = 6
 const LIGHT_REACH: float = 9.0
 const Q: float = 1000.0
+const StylePalette: GDScript = preload("res://tests/headless/style_palette.gd")
 
 var _failed: int = 0
 var _fails_in_section: int = 0
@@ -83,6 +87,8 @@ func _ready() -> void:
 	_skylights(arena)
 	_section("smooth")
 	_smooth(arena, models)
+	_section("palette")
+	_palette(arena, models)
 	_section("negatives")
 	_negatives()
 	_section("end")
@@ -122,6 +128,42 @@ func _materials(arena: Node3D, models: Array[Node3D]) -> void:
 					bad += 1
 					_check(false, "materials: %s surface %d has no material" % [_label(root, mi), s])
 	_check(bad == 0, "materials: every surface has a material")
+
+
+# ---------------------------------------------------------------------------- palette
+## Warn only (decided): counts distinct flat colors off the style palette.
+func _palette(arena: Node3D, models: Array[Node3D]) -> void:
+	var pal: RefCounted = StylePalette.new()
+	var roots: Array[Node] = [arena]
+	roots.append_array(models)
+	var seen: Dictionary = {}
+	var off: Array[Color] = []
+	for root: Node in roots:
+		for mi: MeshInstance3D in _meshes(root):
+			for s: int in mi.mesh.get_surface_count():
+				var m: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
+				if m == null:
+					continue
+				var cols: Array[Color] = []
+				if m.vertex_color_use_as_albedo:
+					var vc: Variant = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
+					if vc != null:
+						for c: Color in vc as PackedColorArray:
+							cols.append(c)
+				elif m.albedo_texture == null and m.resource_name.begins_with("bk_"):
+					cols.append(m.albedo_color.srgb_to_linear())
+				for c: Color in cols:
+					var k: Vector3i = Vector3i(roundi(c.r * 200.0), roundi(c.g * 200.0), roundi(c.b * 200.0))
+					if seen.has(k):
+						continue
+					seen[k] = true
+					if not pal.call("on_palette", c):
+						off.append(c)
+	if not off.is_empty():
+		var first: PackedStringArray = []
+		for i: int in mini(5, off.size()):
+			first.append("(%.2f, %.2f, %.2f)" % [off[i].r, off[i].g, off[i].b])
+		print("WARN palette: %d of %d distinct flat colors are off the style palette (first: %s)" % [off.size(), seen.size(), ", ".join(first)])
 
 
 # ---------------------------------------------------------------------------- glass
