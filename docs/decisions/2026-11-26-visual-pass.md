@@ -13,5 +13,5 @@
 | Texture variety | Several dirty-wall variants, mixed at random so the repeat doesn't show; every texture audited against its object type, new ones added where needed | User, 2026-11-26 | — |
 
 ## Open / deferred
-- Running day/night cycle within a round — later.
+- Running day/night cycle within a round: built, see `2026-12-08-day-night-cycle.md`.
 - ~~Shattering glass~~: dropped (keter, 2026-12-08). Not planned.
