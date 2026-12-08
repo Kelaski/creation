@@ -13,7 +13,7 @@ H = 16.6  # roof 16 + parapet
 CH = 4.0  # the north-east corner is cut off at 45 degrees
 XC = X1 - CH
 # Shell. North (street): the wide entrance, broken glass above. West: a side door onto the x road.
-DOOR, SIDE, BACK = (5.0, 9.0, 0.0, 3.2), (-24.0, -22.0, 0.0, 2.6), (13.0, 14.7, 0.0, 2.45)
+DOOR, SIDE, BACK = (5.0, 9.0, 0.0, 3.2), (-24.0, -22.0, 0.0, 2.6), (12.1, 13.8, 0.0, 2.45)
 N_OPEN, N_SLOT = (-3.5, -1.0, 5.0, 6.6), (12.0, 14.5, 9.0, 10.6)
 E_SHOP, E_OPEN, W_OPEN = (-36.0, -32.0, 0.8, 3.0), (-26.0, -23.0, 5.0, 6.6), (-27.0, -25.0, 9.0, 10.6)
 wall_x("WallN", ZN - T, ZN, X0, XC, 0.0, H, [DOOR, N_OPEN, N_SLOT],

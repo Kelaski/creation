@@ -163,10 +163,10 @@ sign_text(IN, "THANKS FOR SHOPPING", 7.0, 3.47, 0.034, "neon_yellow", 0.2, 0.012
 doorway(FW, SIDE[0], SIDE[1], SIDE[3], T, mk="city_panel_white", state="working", paint="doorpaint_green")
 doorway(FS, BACK[0], BACK[1], BACK[3], T, mk="city_panel_white", state="working", paint="doorpaint_red")
 exit_sign(IW, -23.0, 2.95, right_of(IW))
-exit_sign(IS, 13.85, 2.95, right_of(IS))
-FS.box("DockLamp", 13.7, 14.0, 2.78, 2.92, 0.0, 0.2, "steel_dk")
-FS.box("DockLens", 13.73, 13.97, 2.755, 2.78, 0.05, 0.18, "sec_light")
-fixture_light("bulb", FS.P(13.85, 2.6, 0.2), energy=1.2, rng=5.0)
+exit_sign(IS, 12.95, 2.95, right_of(IS))
+FS.box("DockLamp", 12.8, 13.1, 2.78, 2.92, 0.0, 0.2, "steel_dk")
+FS.box("DockLens", 12.83, 13.07, 2.755, 2.78, 0.05, 0.18, "sec_light")
+fixture_light("bulb", FS.P(12.95, 2.6, 0.2), energy=1.2, rng=5.0)
 for a in (BACK[0] - 0.5, BACK[1] + 0.2):
     FS.box("DockStripe", a, a + 0.3, 0.35, 2.3, 0.04, 0.052, "yellow")
 
@@ -231,8 +231,8 @@ for k in range(13):  # plungers, on their hooks in the middle shop
     IE.box("PlungerHook", z - 0.01, z + 0.01, y - 0.01, y + 0.01, 0.0, 0.12, "chrome")
 
 # ---------------------------------------------------------------- the food court, along the back wall
-STALLS = (("BURP BURGER", 2.2, "city_panel_orange", "neon_yellow", ("orange", "red", "yellow")), ("SLUDGE SLUSH", 6.5, "city_panel_teal", "neon_cyan", ("purple", "blue", "pink")),
-          ("TACO DROP", 10.6, "city_panel_gray", "neon_green", ("yellow", "green", "red")))
+STALLS = (("BURP BURGER", 1.0, "city_panel_orange", "neon_yellow", ("orange", "red", "yellow")), ("SLUDGE SLUSH", 5.3, "city_panel_teal", "neon_cyan", ("purple", "blue", "pink")),
+          ("TACO DROP", 9.4, "city_panel_gray", "neon_green", ("yellow", "green", "red")))
 for (k, (name, c, fa, glow, cols)) in enumerate(STALLS):
     hw = 1.95 if k < 2 else 1.75
     IS.box("StallTile", c - hw, c + hw, 0.03, 2.1, 0.0, 0.03, "city_enamel" if k % 2 else "city_tile_teal")
@@ -246,7 +246,7 @@ for (k, (name, c, fa, glow, cols)) in enumerate(STALLS):
         disc(IS, m - 0.27, 2.52, 0.17, 0.1, 0.108, cols[j + 1], "MenuArt", 14)
         for q in range(4):
             IS.box("MenuLine", m + 0.02, m + 0.44 - 0.07 * (q % 3), 2.64 - 0.11 * q, 2.68 - 0.11 * q, 0.1, 0.107, "black")
-for x in (4.33, 8.62):
+for x in (3.13, 7.42):
     IS.box("StallPier", x - 0.11, x + 0.11, 0.0, 3.69, 0.0, 0.36, "city_panel_white")
 
 # ---------------------------------------------------------------- dead shops up the walls
