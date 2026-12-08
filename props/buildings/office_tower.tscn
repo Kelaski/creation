@@ -270,13 +270,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9, 12, 8.4)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 12, 8.4)
 
 [node name="Bookcase4" parent="Furniture" instance=ExtResource("f_bookcase")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -10, 12, -13.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -10, 12.012, -13.2)
 
 [node name="Bookcase5" parent="Furniture" instance=ExtResource("f_bookcase")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 12, -13.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 12.012, -13.2)
 
 [node name="Bookcase6" parent="Furniture" instance=ExtResource("f_bookcase")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.6, 12, -13.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.6, 12.012, -13.2)
 
 [node name="ReadingTable2" parent="Furniture" instance=ExtResource("f_reading_table")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7, 12, 10)

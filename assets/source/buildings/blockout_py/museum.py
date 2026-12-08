@@ -30,7 +30,7 @@ slab("Roof", XR, X1 - T, Z0 + T, Z1 - T, TOP, mkey="roof")
 box("WallShow", -3.2, -3.0, 0.0, 2.6, 9.4, 14.0, "inner")  # exhibition walls
 box("WallShow", 6.6, 6.8, 0.0, 3.7, 9.2, 13.4, "inner")
 route_markers([(-12.4, 0.0, 10.75), (-9.6, 0.4, 10.75), (XR + 0.4, TOP, 10.75)], roof=(12.0, TOP, 10.75))
-empty("Sign", (6.2, 4.6, Z1 + 0.01), 180.0)
+empty("Sign", (6.2, 4.6, Z1 + 0.02), 180.0)
 if DETAIL:
     exec(open(PY + "museum_detail.py").read())
     finish_detail("museum")

@@ -35,7 +35,7 @@ slab("Floor2", X0 + T, GX, Z0 + T, Z1 - T, 4.0)
 slab("Floor2", GX, -33.3, GZ, Z1 - T, 4.0, [(-40.0, -33.3, Z1 - T - 2.0, Z1 - T)])
 crest_box("WallRail", GX - 0.2, GX, 4.0, 5.0, Z0 + T, GZ, "panel", GX)
 route_markers([(-24.6, 0.0, -40.0), (-29.5, 0.0, -40.0), (-29.5, 0.6, V0 - 0.76), (-29.5, TOP, Z0 + T + 0.2)], roof=(-34.6, TOP, -50.4))
-empty("Sign", (XM + 0.01, 4.6, -40.0), -90.0)
+empty("Sign", (XM + 0.02, 4.6, -40.0), -90.0)
 if DETAIL:
     exec(open(PY + "sports_hall_detail.py").read())
     finish_detail("sports_hall")
