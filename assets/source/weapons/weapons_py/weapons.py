@@ -184,6 +184,54 @@ def grip_with_grooves(c, h, pitch, cap=False):
         part("Body", obox("P", (c[0], c[1] - h[1], c[2]), (h[0] + 0.002, 0.005, h[2] + 0.004), "gun_dk", pitch=pitch, pivot=c))
 
 
+def curved_mag(top, a0, a1, length, w, d0, d1, ch, m, acc, n=10, rib=True):
+    """A banana magazine as ONE smooth swept piece (no stacked blocks): a cut-corner section
+    (half-width w, half-depth d0 -> d1) swept from `top` down an arc that tilts forward from a0 to
+    a1 degrees; optional side ribs swept along the same arc; a base plate in `acc` at the end."""
+    import bmesh as _bm
+    def frames():
+        y, z = top[1], top[2]
+        out = []
+        step = length / n
+        for i in range(n + 1):
+            t = i / n
+            a = math.radians(a0 + (a1 - a0) * t)
+            out.append(((top[0], y, z), (0.0, -math.cos(a), -math.sin(a)), (0.0, -math.sin(a), math.cos(a)), t))
+            am = math.radians(a0 + (a1 - a0) * (i + 0.5) / n)
+            y += -math.cos(am) * step
+            z += -math.sin(am) * step
+        return out
+    def sweep(xo, hw, hd, chh, mk, i0=0, i1=None):
+        bm = _bm.new()
+        rings = []
+        for (c, T, N, t) in frames()[i0:i1]:
+            dd = hd(t)
+            prof = [(-hw + chh, -dd), (hw - chh, -dd), (hw, -dd + chh), (hw, dd - chh),
+                    (hw - chh, dd), (-hw + chh, dd), (-hw, dd - chh), (-hw, -dd + chh)]
+            rings.append([bm.verts.new(g2b((c[0] + xo + px, c[1] + N[1] * pn, c[2] + N[2] * pn))) for (px, pn) in prof])
+        for r0, r1 in zip(rings, rings[1:]):
+            for k in range(8):
+                bm.faces.new((r0[k], r0[(k + 1) % 8], r1[(k + 1) % 8], r1[k]))
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1][::-1])
+        _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        me = bpy.data.meshes.new("Mag")
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat(mk))
+        ob = bpy.data.objects.new(_name("P"), me)
+        S["coll"].objects.link(ob)
+        ob["nonconvex"] = 1
+        ob["bevel"] = 0.0015
+        return part("Mag", ob)
+    sweep(0.0, w, lambda t: d0 + (d1 - d0) * t, ch, m)
+    if rib:
+        for sx in (-1, 1):
+            sweep(sx * (w - 0.001), 0.0025, lambda t: 0.4 * (d0 + (d1 - d0) * t), 0.001, "gun", 1, -1)  # ribs stop short of both ends
+    c, T, N, _ = frames()[-1]
+    part("Mag", obox("P", (c[0], c[1] + T[1] * 0.004, c[2] + T[2] * 0.004), (w + 0.002, 0.006, d1 + 0.003), acc, pitch=a1))
+
+
 AR_VARIANT = "akm"   # 2026-12-08 remodel candidates: "akm" or "m4"; keter picks one
 
 
@@ -247,12 +295,8 @@ def ar_m4():
     loft([(0.284, octp(0.03, -0.093, 0.033, 0.013)), (0.298, octp(0.03, -0.093, 0.033, 0.013))], "grip")
     bx((0.0285, -0.01, 0.235), (0.0015, 0.012, 0.03), "sticker_pink")
     tb((-0.034, -0.05, 0.21), (-0.024, -0.05, 0.21), 0.007, "gun_lt", sides=8)
-    # Magazine (out and in on reload): a gentle curve, ribbed, accent base plate, origin at its top.
-    bx((0.0, -0.08, -0.075), (0.019, 0.042, 0.03), "gun_dk", pitch=8, p="Mag")
-    bx((0.0, -0.14, -0.086), (0.019, 0.026, 0.028), "gun_dk", pitch=18, p="Mag")
-    for k in range(3):
-        bx((0.0, -0.075 - k * 0.028, -0.074 - k * 0.005), (0.0205, 0.003, 0.02), "gun", pitch=8 + k * 5, p="Mag")
-    bx((0.0, -0.167, -0.095), (0.021, 0.006, 0.03), acc, pitch=18, p="Mag")
+    # Magazine (out and in on reload): one smooth gentle curve, ribbed, accent base plate, origin at its top.
+    curved_mag((0.0, -0.036, -0.075), 6.0, 18.0, 0.135, 0.019, 0.03, 0.028, 0.006, "gun_dk", acc)
     bx((0.0, -0.036, -0.07), (0.006, 0.004, 0.018), "brass", p="Mag")
     # Charging handle (racked on an empty reload): a T at the back of the upper.
     bx((0.0, 0.05, 0.13), (0.03, 0.006, 0.008), "gun_dk", p="Charge")
@@ -335,13 +379,8 @@ def ar_akm():
     bx((0.025, -0.04, 0.24), (0.0015, 0.016, 0.028), "sticker", pitch=-10)
     bx((0.0275, -0.04, 0.24), (0.0015, 0.004, 0.004), "gun_dk")
     bx((0.0278, -0.012, -0.05), (0.0015, 0.012, 0.016), "sticker_pink")       # receiver sticker
-    # Magazine (out and in on reload): three steps of the banana curve, ribbed, origin at its top.
-    bx((0.0, -0.066, -0.074), (0.017, 0.032, 0.032), "gun_dk", pitch=8, p="Mag")
-    bx((0.0, -0.118, -0.086), (0.017, 0.028, 0.03), "gun_dk", pitch=20, p="Mag")
-    bx((0.0, -0.162, -0.106), (0.017, 0.025, 0.028), "gun_dk", pitch=32, p="Mag")
-    for (y, z, pt) in ((-0.07, -0.074, 8), (-0.118, -0.086, 20), (-0.16, -0.105, 32)):
-        bx((0.0, y, z), (0.0185, 0.018, 0.004), "gun", pitch=pt, p="Mag")       # side ribs
-    bx((0.0, -0.186, -0.124), (0.019, 0.006, 0.03), acc, pitch=32, p="Mag")    # base plate
+    # Magazine (out and in on reload): one smooth banana curve with side ribs, origin at its top.
+    curved_mag((0.0, -0.034, -0.074), 8.0, 34.0, 0.16, 0.017, 0.032, 0.027, 0.006, "gun_dk", acc)
     bx((0.0, -0.03, -0.072), (0.006, 0.004, 0.018), "brass", p="Mag")         # top round, up in the receiver
     # Charging handle on the right (racked on an empty reload): a stalk and a round knob.
     bx((0.0365, 0.022, 0.03), (0.0075, 0.004, 0.005), "gun_dk", p="Charge")
