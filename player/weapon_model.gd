@@ -75,7 +75,8 @@ const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's 
 const _SHELL_HOLD: Vector3 = Vector3(0.0, -0.02, 0.082)  ## behind and under a shell's brass end, pushing it in
 ## A shotgun shell's way into the loading port (offsets from its rest under the receiver; the nose
 ## turns up as degrees about x): picked up, brought under the port, pressed half in,
-## slid forward along the gun, then shoved on and up toward the tube under the barrel.
+## slid forward along the gun, then shoved on and up toward the tube under the barrel; the hand
+## strokes on forward after it.
 const _FEED_FROM: Vector3 = Vector3(-0.02, -0.055, 0.05)
 const _FEED_UNDER: Vector3 = Vector3(0.0, 0.028, 0.012)
 const _FEED_PRESS: Vector3 = Vector3(0.0, 0.047, 0.008)
@@ -85,6 +86,10 @@ const _FROM_TURN: Vector3 = Vector3(25, 0, 0)
 const _UNDER_TURN: Vector3 = Vector3(16, 0, 0)
 const _SLIDE_TURN: Vector3 = Vector3(9, 0, 0)
 const _IN_TURN: Vector3 = Vector3(3, 0, 0)
+## Where the hand strokes on to along the gun once the shell is in (the shell is hidden by then).
+const _FEED_FOLLOW: Vector3 = Vector3(0.0, 0.026, -0.17)
+## While shells go in, the grip hand holds farther back, so the two hands read apart.
+const _GRIP_BACK: Vector3 = Vector3(-0.015, -0.045, 0.18)
 ## The gun's beat as a shell is slammed home: a sharp kick, then a smaller rebound (m, degrees).
 const _SEAT_KICK: Vector3 = Vector3(0.0, 0.009, 0.007)
 const _SEAT_TURN: Vector3 = Vector3(4.0, 0.0, -3.5)
@@ -143,11 +148,12 @@ const ROUND: Dictionary = {
 	"shotgun": {
 		"gun": [[0.88, Vector3.ZERO, Vector3.ZERO], [0.915, _SEAT_KICK, _SEAT_TURN], [0.96, _SEAT_BACK, _SEAT_BACK_TURN],
 			[1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Shell": [[0.0, _FEED_IN, _IN_TURN], [0.18, _FEED_FROM, _FROM_TURN], [0.47, _FEED_UNDER, _UNDER_TURN],
-			[0.56, _FEED_PRESS, _SLIDE_TURN], [0.8, _FEED_SLID, _SLIDE_TURN], [0.84, _FEED_SLID, _SLIDE_TURN],
-			[0.88, _FEED_IN, _IN_TURN]],
-		"show": {&"Shell": [0.16, 0.89]},
-		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD]]},
+		"Shell": [[0.0, _FEED_FOLLOW, _IN_TURN], [0.04, _FEED_FOLLOW, _IN_TURN], [0.25, _FEED_FROM, _FROM_TURN],
+			[0.45, _FEED_UNDER, _UNDER_TURN], [0.52, _FEED_PRESS, _SLIDE_TURN], [0.82, _FEED_SLID, _SLIDE_TURN],
+			[0.84, _FEED_SLID, _SLIDE_TURN], [0.88, _FEED_IN, _IN_TURN], [0.89, _FEED_IN, _IN_TURN],
+			[0.995, _FEED_FOLLOW, _IN_TURN]],
+		"show": {&"Shell": [0.235, 0.89]},
+		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD]], &"R": [[0.0, 1.01, "", _GRIP_BACK]]},
 	},
 	"gl": {
 		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
@@ -169,15 +175,15 @@ const FULL: Dictionary = {
 			[0.905, Vector3(0.0, 0.014, 0.024), Vector3(-5, 0, -10)], [0.93, Vector3(0.0, -0.006, -0.012), Vector3(6, 0, 4)],
 			[0.962, Vector3(0.0, 0.003, 0.004), Vector3(-2, 0, -1.5)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
-			[0.02, _FEED_FROM, _FROM_TURN], [0.058, _FEED_UNDER, _UNDER_TURN], [0.072, _FEED_PRESS, _SLIDE_TURN], [0.112, _FEED_SLID, _SLIDE_TURN], [0.118, _FEED_SLID, _SLIDE_TURN], [0.128, _FEED_IN, _IN_TURN], [0.132, _FEED_IN, _IN_TURN],
-			[0.18, _FEED_FROM, _FROM_TURN], [0.218, _FEED_UNDER, _UNDER_TURN], [0.232, _FEED_PRESS, _SLIDE_TURN], [0.272, _FEED_SLID, _SLIDE_TURN], [0.278, _FEED_SLID, _SLIDE_TURN], [0.288, _FEED_IN, _IN_TURN], [0.292, _FEED_IN, _IN_TURN],
-			[0.34, _FEED_FROM, _FROM_TURN], [0.378, _FEED_UNDER, _UNDER_TURN], [0.392, _FEED_PRESS, _SLIDE_TURN], [0.432, _FEED_SLID, _SLIDE_TURN], [0.438, _FEED_SLID, _SLIDE_TURN], [0.448, _FEED_IN, _IN_TURN], [0.452, _FEED_IN, _IN_TURN],
-			[0.5, _FEED_FROM, _FROM_TURN], [0.538, _FEED_UNDER, _UNDER_TURN], [0.552, _FEED_PRESS, _SLIDE_TURN], [0.592, _FEED_SLID, _SLIDE_TURN], [0.598, _FEED_SLID, _SLIDE_TURN], [0.608, _FEED_IN, _IN_TURN], [0.612, _FEED_IN, _IN_TURN],
-			[0.66, _FEED_FROM, _FROM_TURN], [0.698, _FEED_UNDER, _UNDER_TURN], [0.712, _FEED_PRESS, _SLIDE_TURN], [0.752, _FEED_SLID, _SLIDE_TURN], [0.758, _FEED_SLID, _SLIDE_TURN], [0.768, _FEED_IN, _IN_TURN], [0.772, _FEED_IN, _IN_TURN]],
+			[0.036, _FEED_FROM, _FROM_TURN], [0.058, _FEED_UNDER, _UNDER_TURN], [0.07, _FEED_PRESS, _SLIDE_TURN], [0.114, _FEED_SLID, _SLIDE_TURN], [0.118, _FEED_SLID, _SLIDE_TURN], [0.128, _FEED_IN, _IN_TURN], [0.132, _FEED_IN, _IN_TURN], [0.152, _FEED_FOLLOW, _IN_TURN],
+			[0.196, _FEED_FROM, _FROM_TURN], [0.218, _FEED_UNDER, _UNDER_TURN], [0.23, _FEED_PRESS, _SLIDE_TURN], [0.274, _FEED_SLID, _SLIDE_TURN], [0.278, _FEED_SLID, _SLIDE_TURN], [0.288, _FEED_IN, _IN_TURN], [0.292, _FEED_IN, _IN_TURN], [0.312, _FEED_FOLLOW, _IN_TURN],
+			[0.356, _FEED_FROM, _FROM_TURN], [0.378, _FEED_UNDER, _UNDER_TURN], [0.39, _FEED_PRESS, _SLIDE_TURN], [0.434, _FEED_SLID, _SLIDE_TURN], [0.438, _FEED_SLID, _SLIDE_TURN], [0.448, _FEED_IN, _IN_TURN], [0.452, _FEED_IN, _IN_TURN], [0.472, _FEED_FOLLOW, _IN_TURN],
+			[0.516, _FEED_FROM, _FROM_TURN], [0.538, _FEED_UNDER, _UNDER_TURN], [0.55, _FEED_PRESS, _SLIDE_TURN], [0.594, _FEED_SLID, _SLIDE_TURN], [0.598, _FEED_SLID, _SLIDE_TURN], [0.608, _FEED_IN, _IN_TURN], [0.612, _FEED_IN, _IN_TURN], [0.632, _FEED_FOLLOW, _IN_TURN],
+			[0.676, _FEED_FROM, _FROM_TURN], [0.698, _FEED_UNDER, _UNDER_TURN], [0.71, _FEED_PRESS, _SLIDE_TURN], [0.754, _FEED_SLID, _SLIDE_TURN], [0.758, _FEED_SLID, _SLIDE_TURN], [0.768, _FEED_IN, _IN_TURN], [0.772, _FEED_IN, _IN_TURN], [0.792, _FEED_FOLLOW, _IN_TURN]],
 		"Pump": [[0.86, Vector3.ZERO, Vector3.ZERO], [0.888, Vector3(0.0, 0.0, 0.095), Vector3.ZERO],
 			[0.905, Vector3(0.0, 0.0, 0.095), Vector3.ZERO], [0.928, Vector3.ZERO, Vector3.ZERO]],
-		"show": {&"Shell": [[0.012, 0.132], [0.172, 0.292], [0.332, 0.452], [0.492, 0.612], [0.652, 0.772]]},
-		"hands": {&"L": [[0.0, 0.78, "Shell", _SHELL_HOLD]]},
+		"show": {&"Shell": [[0.035, 0.132], [0.195, 0.292], [0.355, 0.452], [0.515, 0.612], [0.675, 0.772]]},
+		"hands": {&"L": [[0.0, 0.78, "Shell", _SHELL_HOLD]], &"R": [[0.0, 0.8, "", _GRIP_BACK]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).

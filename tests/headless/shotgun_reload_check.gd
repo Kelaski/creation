@@ -15,6 +15,12 @@ const SHELL_R: float = 0.011
 ## with the shell still half out where you can see it.
 const SLIDE: float = 0.07
 const SLIDE_TIME: float = 0.1
+## The loading hand strokes this far forward along the gun with each shell (m, and as a share of
+## the half-screen's width), and stays this many of its own radii clear of the grip hand, so that
+## you can tell the two apart.
+const STROKE: float = 0.15
+const STROKE_SEEN: float = 0.18
+const APART: float = 1.0
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.
@@ -30,6 +36,7 @@ func _ready() -> void:
 	_play(true)
 	_seen()
 	_sliding()
+	_stroke()
 	_punch()
 	_narrow()
 	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0]:
@@ -141,7 +148,8 @@ func _play(full: bool) -> void:
 		short = minf(short, slides[i])
 		brief = minf(brief, shown[i])
 	_check(short >= SLIDE and short < INF, "%s: each shell slides forward along the gun on its way in (%.1f cm, at least %.0f)" % [what, short * 100.0, SLIDE * 100.0])
-	_check(brief >= SLIDE_TIME and brief < INF, "%s: you watch it slide, half in (%.2f s, at least %.2f)" % [what, brief, SLIDE_TIME])
+	var long: float = SLIDE_TIME if full else SLIDE_TIME * 2.0  # a single shell has the time
+	_check(brief >= long and brief < INF, "%s: you watch it slide, half in (%.2f s, at least %.2f)" % [what, brief, long])
 	if not full:
 		_check(last_in >= 0.75, "%s: the shell goes in as the counter ticks (gone at %.2f of the round)" % [what, last_in])
 	_w.reloading = 0.0
@@ -197,6 +205,49 @@ func _sliding() -> void:
 			least = minf(least, _shell_seen() if _shell().visible else 0.0)
 		_check(least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight (least %.0f%%)" % [fov, least * 100.0])
 	GameSettings.weapon_fov = 100.0
+	_w.reloading = 0.0
+	for i: int in 30:
+		_vm._process(STEP)
+
+
+## You see the hand do it: it strokes forward along the gun, apart from the hand on the grip.
+func _stroke() -> void:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+		GameSettings.weapon_fov = fov
+		_vm._process(0.0)
+		_w.ammo = 1
+		_w.reload_full = false
+		var duration: float = _w.reload_duration()
+		var nearest: float = INF
+		var along: Array[float] = []
+		var across: Array[float] = []
+		for t: float in [0.52, 0.62, 0.72, 0.8, 0.88, 0.995]:
+			_pose_round(t, duration)
+			var balls: Array = _balls()
+			var half: Vector2 = Vector2(_p.head.camera.get_viewport().get_visible_rect().size) * 0.5
+			var left: Vector3 = balls[0][0]
+			var at: Vector2 = _screen(left) * half
+			var radius: float = at.distance_to(_screen(left + Vector3(0.0, float(balls[0][1]), 0.0)) * half)
+			nearest = minf(nearest, at.distance_to(_screen(balls[1][0]) * half) / radius)
+			along.append(_vm._hands.position_of(&"L").z)
+			across.append(_screen(left).x)
+		var forward: bool = true
+		for i: int in range(1, along.size()):
+			forward = forward and along[i] < along[i - 1] + 0.002
+		_check(forward and along[0] - along[-1] >= STROKE and across[0] - across[-1] >= STROKE_SEEN,
+			"Weapon FOV %d: the hand strokes forward along the gun (%.1f cm, %.2f of the half-screen)" % [fov, (along[0] - along[-1]) * 100.0, across[0] - across[-1]])
+		_check(nearest >= APART, "Weapon FOV %d: the loading hand stays clear of the grip hand (%.2f radii apart)" % [fov, nearest])
+	GameSettings.weapon_fov = 100.0
+	# The full reload's quicker shells get the same stroke.
+	_w.reload_full = true
+	var least: float = INF
+	for k: int in 5:
+		_kick_at(0.16 * k + 0.07, true)
+		var from: float = _shell().position.z
+		_kick_at(0.16 * k + 0.152, true)
+		least = minf(least, from - _shell().position.z)
+	_check(least >= STROKE, "full reload: the hand strokes forward with each shell (%.1f cm)" % (least * 100.0))
+	_w.reload_full = false
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
