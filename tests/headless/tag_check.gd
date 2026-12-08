@@ -510,12 +510,16 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	_check(not is_equal_approx(view.gem.rotation.y, turn), "...and spinning")
 	var beats: Array[Vector3] = []
 	var hb: TagHeartbeat = view.heartbeat
-	hb.beat.connect(func(pos: Vector3, _yours: bool) -> void: beats.append(pos))
+	hb.beat.connect(func(pos: Vector3) -> void: beats.append(pos))
 	hb.step(5.0)
 	_check(beats.is_empty(), "TagHeartbeat: silent while the tag lies on the ground")
 	# worn by someone else
 	await _take(mate)
 	view.refresh(0.0)
+	hb.until_next = 0.0
+	hb.step(5.0)
+	_check(beats.is_empty(), "TagHeartbeat: silent on a teammate of the runner's game")
+	hb.listener = func() -> int: return _id(enemy)  # as on a hunter's game
 	hb.until_next = 0.0
 	hb.step(0.016)
 	_check(beats.size() == 1 and beats[0].distance_to(mate.global_position) < 0.001, "TagHeartbeat: a pickup beats at once, from the runner (%s)" % [beats])
@@ -615,6 +619,16 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	await _take(_p)
 	view.refresh(0.0)
 	_check(s.holder == 1 and not view.gem.visible and not view.beacon.visible and not view.light.visible, "TagView: held by you it's hidden")
+	hb.listener = func() -> int: return 1  # the runner's own game
+	var before_you: int = beats.size()
+	hb.until_next = 0.0
+	hb.step(5.0)
+	_check(beats.size() == before_you, "TagHeartbeat: the runner doesn't hear their own")
+	hb.listener = func() -> int: return _id(enemy)
+	hb.until_next = 0.0
+	hb.step(0.016)
+	_check(beats.size() == before_you + 1, "...but the other team does")
+	hb.listener = Callable()
 	var end_before: int = s.end_tick
 	s.end_tick = int(_match.now_tick.call()) + 60
 	view.refresh(0.0)
