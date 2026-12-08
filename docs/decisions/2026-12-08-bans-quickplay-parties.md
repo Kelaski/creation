@@ -62,7 +62,16 @@ With no central server, skill-based queues and global bans are out.
 
 ## Open / deferred
 - Parties are shown on the main menu only, not in the lobby room or in a match.
-- Whether Steam reports a party member's game lobby or party lobby to friends (the browser's FRIEND
-  rows) is unchecked until the two-PC Steam test.
+
+## Steam test (2026-12-08, two PCs, two accounts)
+
+`tests/tools/steam_party_pair.tscn`, host on the main PC and friend on the second: both PASS. Shown on
+real Steam: a player is in a game lobby and a party lobby at once; a party invite arrives in the game
+as a party's; the member is told to follow and joins the game lobby while staying in the party; the
+game lobby is listed with its host's Steam id (so a ban hides it and quick play can pick it) and still
+shows as a friend's lobby; the party passes to the next member when its leader leaves.
+
+Not run on Steam yet: a ban, quick play and a party follow through the full game (menus, server
+process). Those paths run over ENet in the headless and net checks.
 - Steam's own block list is not read; only this game's ban list counts.
 - A banned player can still enter the Steam lobby (Steam has no lobby kick); they never reach the game.
