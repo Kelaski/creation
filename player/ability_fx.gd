@@ -139,7 +139,7 @@ func _update_phantom(delta: float, alive: bool) -> void:
 	_overlay_on = on
 	for n: Node in _p.visuals.find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
-		if n.name == &"Bubble":
+		if n.name == &"Bubble" or n.name == &"Highlight":  # Tag's wall highlight keeps its own look
 			continue
 		if on:
 			m.material_overlay = _phantom_mat
