@@ -23,8 +23,10 @@ const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 ## Medium's buildings that have had their detail pass (the rest are still blockouts).
-const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman"]
-const MUST_HOLE: PackedStringArray = ["house_north", "bank"]
+const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater"]
+const MUST_HOLE: PackedStringArray = ["house_north", "bank", "theater"]
+## Every window is an open way through in the blockout; glass would change its collision.
+const NO_GLASS: PackedStringArray = ["theater"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005
@@ -97,7 +99,8 @@ func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
 		for s: String in bad:
 			print("HIT %s: %s" % [name, s])
 		_check(bad.is_empty(), "%s: %d glass panes, %d holes, %d broken windows all as built (%d faults)" % [name, counts["glass"], counts["hole"], counts["open"], bad.size()])
-		_check(counts["glass"] > 0, "%s: has glass panes (%d)" % [name, counts["glass"]])
+		if name not in NO_GLASS:
+			_check(counts["glass"] > 0, "%s: has glass panes (%d)" % [name, counts["glass"]])
 		if name in MUST_HOLE:
 			_check(counts["hole"] > 0, "%s: has real damage holes (%d)" % [name, counts["hole"]])
 		if name == "house_north":

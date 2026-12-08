@@ -2,6 +2,11 @@
 
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
 [ext_resource type="PackedScene" uid="uid://b7wgic3m0y2iq" path="res://assets/models/buildings/theater.glb" id="2_mdl"]
+[ext_resource type="PackedScene" path="res://props/interior/theater_seats.tscn" id="f_seats"]
+[ext_resource type="PackedScene" path="res://props/interior/ticket_booth.tscn" id="f_booth"]
+[ext_resource type="PackedScene" path="res://props/interior/popcorn_counter.tscn" id="f_pop"]
+[ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="f_count"]
+[ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="f_sofa"]
 
 [node name="theater" type="Node3D"]
 script = ExtResource("1_bld")
@@ -13,3 +18,135 @@ text_color = Color(1, 0.9, 0.6, 1)
 [node name="Model" parent="." instance=ExtResource("2_mdl")]
 
 [node name="Furniture" type="Node3D" parent="."]
+
+[node name="Seats00" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.25, 0.015, 0.2)
+
+[node name="Seats01" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.9, 0.015, 0.2)
+
+[node name="Seats02" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.9, 0.015, 0.2)
+
+[node name="Seats03" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.25, 0.015, 0.2)
+
+[node name="Seats10" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.25, 0.015, 1.5)
+
+[node name="Seats11" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.9, 0.015, 1.5)
+
+[node name="Seats12" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.9, 0.015, 1.5)
+
+[node name="Seats13" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.25, 0.015, 1.5)
+
+[node name="Seats20" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.25, 0.015, 2.8)
+
+[node name="Seats21" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.9, 0.015, 2.8)
+
+[node name="Seats23" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.25, 0.015, 2.8)
+
+[node name="SeatsUp00" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.25, 4, -1.7)
+
+[node name="SeatsUp01" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.9, 4, -1.7)
+
+[node name="SeatsUp02" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.9, 4, -1.7)
+
+[node name="SeatsUp03" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.25, 4, -1.7)
+
+[node name="SeatsUp10" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.25, 4, -0.4)
+
+[node name="SeatsUp11" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.9, 4, -0.4)
+
+[node name="SeatsUp12" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.9, 4, -0.4)
+
+[node name="SeatsUp13" parent="Furniture" instance=ExtResource("f_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4.25, 4, -0.4)
+
+[node name="Booth" parent="Furniture" instance=ExtResource("f_booth")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.4, 0.015, -5.3)
+
+[node name="Popcorn" parent="Furniture" instance=ExtResource("f_pop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.015, -2.4)
+
+[node name="CounterSweets" parent="Furniture" instance=ExtResource("f_count")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6, 0.015, -2.4)
+
+[node name="Sofa" parent="Furniture" instance=ExtResource("f_sofa")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.1, 0.015, -6.05)
+
+[node name="SofaBackstage" parent="Furniture" instance=ExtResource("f_sofa")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.015, 9.15)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="SignLightL" type="SpotLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(-1, 0, 0, 0, 0.6908733, 0.7229758, 0, 0.7229758, -0.6908733, -1.65, 8.994, -11.045)
+light_color = Color(1, 0.9, 0.7, 1)
+light_energy = 2.0
+spot_range = 3.0
+
+[node name="SignLightR" type="SpotLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(-1, 0, 0, 0, 0.6908733, 0.7229758, 0, 0.7229758, -0.6908733, 1.65, 8.994, -11.045)
+light_color = Color(1, 0.9, 0.7, 1)
+light_energy = 2.0
+spot_range = 3.0
+
+[node name="MarqueeFront" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.75, -9.25)
+light_color = Color(1, 0.82, 0.5, 1)
+light_energy = 1.8
+omni_range = 5.5
+
+[node name="MarqueeBack" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.75, -8.75)
+light_color = Color(1, 0.82, 0.5, 1)
+light_energy = 1.4
+omni_range = 4.5
+
+[node name="DoorNeon" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -7.25)
+light_color = Color(1, 0.3, 0.2, 1)
+light_energy = 1.2
+omni_range = 4
+
+[node name="StageSpot0" type="SpotLight3D" parent="Lights" groups=["tod_interior"]]
+transform = Transform3D(-0.968664, 0.177216, -0.174025, 0.000000, 0.700653, 0.713502, 0.248375, 0.691144, -0.678697, -4.4199, 5.9718, 4.6122)
+light_color = Color(1, 0.35, 0.3, 1)
+light_energy = 4.0
+spot_range = 9.0
+spot_angle = 28.0
+
+[node name="StageSpot1" type="SpotLight3D" parent="Lights" groups=["tod_interior"]]
+transform = Transform3D(-0.955779, 0.208447, -0.207452, 0.000000, 0.705414, 0.708795, 0.294086, 0.677452, -0.674220, -2.1046, 5.9740, 4.6101)
+light_color = Color(1, 0.8, 0.45, 1)
+light_energy = 4.0
+spot_range = 9.0
+spot_angle = 28.0
+
+[node name="StageSpot2" type="SpotLight3D" parent="Lights" groups=["tod_interior"]]
+transform = Transform3D(-0.832050, -0.365206, 0.417512, 0.000000, 0.752681, 0.658385, -0.554700, 0.547809, -0.626269, 4.4079, 5.9971, 4.5881)
+light_color = Color(1, 0.8, 0.45, 1)
+light_energy = 4.0
+spot_range = 9.0
+spot_angle = 28.0
+
+[node name="StageSpot3" type="SpotLight3D" parent="Lights" groups=["tod_interior"]]
+transform = Transform3D(-0.933346, -0.251418, 0.256232, 0.000000, 0.713781, 0.700369, -0.358979, 0.653686, -0.666204, 5.8821, 5.9778, 4.6065)
+light_color = Color(0.4, 0.55, 1, 1)
+light_energy = 4.0
+spot_range = 9.0
+spot_angle = 28.0
