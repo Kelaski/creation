@@ -105,6 +105,8 @@ var banned_ids: Dictionary[int, bool] = {}
 var trust_claimed_ids: bool = false
 ## Steam: lobbies, names, invites. Unavailable headless or without Steam running.
 var steam: SteamLobbies = SteamLobbies.new()
+## This player's party (inactive without Steam): docs/decisions/2026-12-08-bans-quickplay-parties.md
+var party: Party = Party.new()
 ## A server with no player and the host's own game (docs/decisions/2026-12-02-local-server.md):
 ## the same secret on both command lines (--owner-token=). The joiner sends it in its hello; the
 ## host records the first joiner that matches as owner_peer (Lobby gives it the host's controls).
@@ -145,7 +147,10 @@ func _ready() -> void:
 	# the lobby, before any map exists to hear it.
 	NetworkTime.after_client_sync.connect(_on_client_synced)
 	NetworkTime.after_tick_loop.connect(_flush_steam)
+	party.name = &"Party"
+	add_child(party)
 	if steam.init():
+		party.setup(SteamPartyApi.new(steam))
 		steam.created.connect(_on_steam_created)
 		steam.joined.connect(_on_steam_joined)
 		steam.failed.connect(_on_steam_failed)

@@ -36,6 +36,42 @@ With no central server, skill-based queues and global bans are out.
 - The Steam lobby carries its host's Steam id (`host`), so the browser can hide a banned host's lobbies.
   A modified game could lie about it; then the lobby merely shows up.
 
+## Quick play: how it works (facts, PR 2)
+
+- `SteamLobbies.pick_quick` takes the browser's list in its order (friends' lobbies, then Steam's list,
+  nearest first) and picks the first on our version, with someone in it and room, in the picked mode,
+  not hosted by a banned player. A match in progress counts (drop-in).
+- A join that fails moves to the next lobby, up to 3 (`QuickPlay`); then it hosts.
+- Hosting for quick play opens the Steam lobby public and sets the mode (`Lobby.set_quick`), without
+  touching the privacy remembered for the player's own lobbies.
+- Scrapyard joins the mode list by itself once it is in `Lobby.MODES`.
+
+## Parties: how they work (facts, PR 3)
+
+- The party is a second Steam lobby, type invisible (Steam allows one regular lobby plus invisible
+  ones per player), tagged `creation-party` so no browser lists it. `Party` (`net/party.gd`) holds the
+  rules; `SteamPartyApi` is its only way to Steam, so the rules run headless against a stand-in.
+- The leader is the party lobby's owner. Steam hands ownership to the next member when the owner leaves.
+- The leader's game writes the game lobby it is in to the party lobby (`go`), once it is in that
+  lobby's room. Members whose game is elsewhere join it. A member who can't get in (full, private)
+  lands on the menu with the reason and is not pulled again until the leader moves.
+- The leader going back to the menu moves nobody: members stay in the game they are in.
+- Members can't Host, Browse or Quick play (the leader picks); they can still accept a lobby invite.
+- The party strip is on the main menu: members, Invite to party (the first invite starts the party),
+  Leave party. Party invites use the same corner card as lobby invites.
+
 ## Open / deferred
+- Parties are shown on the main menu only, not in the lobby room or in a match.
+
+## Steam test (2026-12-08, two PCs, two accounts)
+
+`tests/tools/steam_party_pair.tscn`, host on the main PC and friend on the second: both PASS. Shown on
+real Steam: a player is in a game lobby and a party lobby at once; a party invite arrives in the game
+as a party's; the member is told to follow and joins the game lobby while staying in the party; the
+game lobby is listed with its host's Steam id (so a ban hides it and quick play can pick it) and still
+shows as a friend's lobby; the party passes to the next member when its leader leaves.
+
+Not run on Steam yet: a ban, quick play and a party follow through the full game (menus, server
+process). Those paths run over ENet in the headless and net checks.
 - Steam's own block list is not read; only this game's ban list counts.
 - A banned player can still enter the Steam lobby (Steam has no lobby kick); they never reach the game.
