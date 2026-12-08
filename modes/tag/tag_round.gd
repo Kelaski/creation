@@ -51,6 +51,7 @@ var _match_end_ticks: int
 var _enemy_bonus_ticks: int
 var _team_bonus_ticks: int
 var _runner_kill_ticks: int
+var _highlight_ticks: int
 
 
 func _init(tuning: TagTuning, tickrate: int) -> void:
@@ -62,6 +63,7 @@ func _init(tuning: TagTuning, tickrate: int) -> void:
 	_enemy_bonus_ticks = roundi(tuning.enemy_pickup_bonus * tickrate)
 	_team_bonus_ticks = roundi(tuning.team_pickup_bonus * tickrate)
 	_runner_kill_ticks = roundi(tuning.runner_kill_reward * tickrate)
+	_highlight_ticks = roundi(tuning.highlight_time * tickrate)
 	paused_left = _round_ticks
 
 
@@ -157,6 +159,18 @@ func time_left_ticks(t: int) -> int:
 	if phase == Phase.HELD or phase == Phase.DROPPED:
 		return maxi(0, end_tick - t)
 	return paused_left
+
+
+## How much of the runner's wall-highlight window is left at tick t: 1 as it starts (the last
+## highlight_time seconds of a held tag) down to 0 as the clock runs out; -1 when nobody is
+## highlighted (the tag isn't held, or more time is left).
+func highlight_fraction(t: int) -> float:
+	if phase != Phase.HELD or holder == 0 or _highlight_ticks <= 0:
+		return -1.0
+	var left: int = time_left_ticks(t)
+	if left > _highlight_ticks:
+		return -1.0
+	return float(left) / float(_highlight_ticks)
 
 
 func is_overtime(t: int) -> bool:

@@ -126,6 +126,21 @@ func _run() -> void:
 		_check(asked.size() == 1 and asked[0] == 4 and first.disabled and first.text == "Invited", "invite screen: Invite asks for that friend and then reads Invited (%s)" % [asked])
 		panel.show_friends(inv)
 		_check(panel.invite_button(4).disabled, "invite screen: a refresh keeps Invited")
+	# Friend avatars: the colored letter until Steam's picture arrives, then the picture
+	var asked_av: Array[int] = []
+	panel.avatars = Avatars.new(func(sid: int) -> void: asked_av.append(sid))
+	panel.show_friends(inv)
+	var pic: TextureRect = panel.picture_of(4)
+	_check(asked_av.size() == 4 and asked_av.has(4), "invite screen: asks Steam for every friend's avatar (%s)" % [asked_av])
+	_check(pic != null and not pic.visible and panel.letter_of(4) == "M", "invite screen: a colored letter until it arrives (%s)" % panel.letter_of(4))
+	var px := PackedByteArray()
+	px.resize(2 * 2 * 4)
+	px.fill(200)
+	panel.avatars.on_avatar_loaded(4, 2, px)
+	pic = panel.picture_of(4)
+	_check(pic != null and pic.visible and pic.texture != null, "invite screen: then the friend's Steam avatar")
+	panel.show_friends(inv)
+	_check(panel.picture_of(4).visible and asked_av.size() == 4, "invite screen: a refresh keeps it without asking again")
 	var no_friends: Array[Dictionary] = []
 	panel.show_friends(no_friends)
 	_check(panel.row_count() == 0 and panel.note() != "", "invite screen: says so when no friends are online (%s)" % panel.note())

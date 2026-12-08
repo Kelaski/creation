@@ -41,6 +41,7 @@ const DROP_FALLBACK_S: float = 0.5
 const MAX_NAME_LENGTH: int = 32
 const LOST_HOST: String = "Lost connection to the host"
 const LOBBY_FULL: String = "The lobby is full."
+const BANNED: String = "The host has banned you from their games."
 const NOT_A_MEMBER: String = "Join the host's lobby to play."
 ## A server's local side (DualPeer) admits only its owner's game; everyone else comes through Steam.
 const LOCAL_SIDE_OWNER_ONLY: String = "Join this game through Steam."
@@ -97,6 +98,11 @@ var peer_steam_ids: Dictionary[int, int] = {}
 var steam_self_id: int = -1
 ## Host: joiners admitted at most (the handshake turns the next one away). Tests lower it.
 var max_clients: int = MAX_CLIENTS
+## Host: Steam ids turned away at the door (the host's ban list; Lobby sets it).
+var banned_ids: Dictionary[int, bool] = {}
+## Host, checks only: also take a Steam id from the hello of a joiner that did not come over Steam
+## (ENet has none of its own).
+var trust_claimed_ids: bool = false
 ## Steam: lobbies, names, invites. Unavailable headless or without Steam running.
 var steam: SteamLobbies = SteamLobbies.new()
 ## A server with no player and the host's own game (docs/decisions/2026-12-02-local-server.md):
@@ -134,6 +140,7 @@ var _steam_side: SteamMultiplayerPeer = null
 
 
 func _ready() -> void:
+	BackgroundRun.setup(get_window())  # test copies: no mouse grab, off screen, muted
 	# Recorded here for the whole session: a joiner's clock syncs while the host may still be in
 	# the lobby, before any map exists to hear it.
 	NetworkTime.after_client_sync.connect(_on_client_synced)
@@ -339,6 +346,7 @@ func leave() -> void:
 	_relay_members = false
 	_sends_members = false
 	_steam_side = null
+	banned_ids.clear()
 	if not _keep_lobby:
 		_lobby_only = false
 		_hosts_lobby = false
@@ -524,7 +532,12 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 			owner_peer = id
 		var looked_up: SteamMultiplayerPeer = _steam_peer_for(id)
 		peer_steam_ids[id] = steam_id_for(looked_up.get_steam_id_for_peer_id(id) if looked_up != null else 0,
-				owner_peer == id, d.get("steam_id", 0))
+				owner_peer == id or (trust_claimed_ids and looked_up == null), d.get("steam_id", 0))
+		if owner_peer != id and banned_ids.has(peer_steam_ids[id]):
+			peer_names.erase(id)
+			peer_steam_ids.erase(id)
+			_turn_away(id, BANNED)
+			return
 		_greeted[id] = true
 		var reply: Array = phase_provider.call() if phase_provider.is_valid() else [0, {}]
 		_send_auth(id, {"phase": reply[0] as int, "settings": reply[1] as Dictionary})

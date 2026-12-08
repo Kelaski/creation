@@ -3,6 +3,8 @@ extends Node
 ## it on a PC with a GPU, not headless).
 ##   godot --path . res://tests/tools/arena_shots.tscn -- arena=medium out=C:/some/folder
 ## only=bank (or only=bank,mall) keeps the shots whose names start with one of those; tod=night picks a time-of-day preset.
+## cycle=0,420,620 shoots each shot at those day/night cycle times (seconds into the loop from
+## day), as <arena>_<shot>_t<seconds>.jpg, and prints how long each cycle update took.
 ## Writes <out>/<arena>_<shot>.jpg for every camera in SHOTS[arena] and quits.
 
 const ARENAS: Dictionary = {"small": "res://maps/arena_small_01.tscn", "medium": "res://maps/arena_medium_01.tscn", "large": "res://maps/arena_large_01.tscn"}
@@ -278,6 +280,7 @@ func _ready() -> void:
 	var out: String = "user://arena_shots"
 	var only: String = ""
 	var tod: String = ""
+	var times: PackedFloat32Array = []
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("arena="):
 			which = a.trim_prefix("arena=")
@@ -287,6 +290,9 @@ func _ready() -> void:
 			only = a.trim_prefix("only=")
 		elif a.begins_with("tod="):
 			tod = a.trim_prefix("tod=")
+		elif a.begins_with("cycle="):
+			for part: String in a.trim_prefix("cycle=").split(","):
+				times.append(float(part))
 	DirAccess.make_dir_recursive_absolute(out)
 	get_window().size = Vector2i(1920, 1080)
 	var arena: Node3D = (load(String(ARENAS[which])) as PackedScene).instantiate() as Node3D
@@ -299,17 +305,31 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 	var shots: Dictionary = SHOTS.get(which, {}) as Dictionary
+	var now: Array[float] = [0.0]
+	if not times.is_empty() and clock != null:
+		clock.use_cycle("day", 0)
+		clock.cycle_clock = func() -> float: return now[0]
+		clock.set_process(false)  # only the shots' times
+	var stamps: Array = [-1.0] if times.is_empty() else Array(times)
 	for shot: String in shots:
 		if only != "" and not Array(only.split(",")).any(func(f: String) -> bool: return shot.begins_with(f)):
 			continue
 		var spec: Array = shots[shot] as Array
 		cam.fov = float(spec[2])
 		cam.look_at_from_position(spec[0] as Vector3, spec[1] as Vector3, Vector3.UP)
-		for i: int in SETTLE_FRAMES:
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var img: Image = get_viewport().get_texture().get_image()
-		var path: String = "%s/%s_%s.jpg" % [out, which, shot]
-		img.save_jpg(path, 0.88)
-		print("wrote ", path)
+		for stamp: float in stamps:
+			var suffix: String = ""
+			if stamp >= 0.0:
+				now[0] = stamp
+				var t0: int = Time.get_ticks_usec()
+				clock.update_cycle()
+				print("cycle update at %.0f s (%s): %d us" % [stamp, clock.preset_name, Time.get_ticks_usec() - t0])
+				suffix = "_t%d" % int(stamp)
+			for i: int in SETTLE_FRAMES:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var img: Image = get_viewport().get_texture().get_image()
+			var path: String = "%s/%s_%s%s.jpg" % [out, which, shot, suffix]
+			img.save_jpg(path, 0.88)
+			print("wrote ", path)
 	get_tree().quit()

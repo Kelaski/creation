@@ -21,6 +21,8 @@ const INVITE_FAILED: String = "Steam couldn't send that invite. Try again."
 @onready var _time_of_day: OptionButton = %TimeOfDay
 ## The Time of day menu's choices in its order: Random, then TimeOfDay.NAMES.
 var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + TimeOfDay.NAMES
+## The Day/night cycle toggle, beside Time of day (made in code, in its row).
+var _tod_cycle: CheckBox
 @onready var _picker: LoadoutPicker = %LoadoutPicker
 @onready var _start: Button = %Start
 @onready var _join_match: Button = %JoinMatch
@@ -81,6 +83,12 @@ func _ready() -> void:
 	for i: int in _tod_choices.size():
 		_time_of_day.add_item(_tod_choices[i].capitalize(), i)
 	_time_of_day.item_selected.connect(_on_time_of_day_selected)
+	_tod_cycle = CheckBox.new()
+	_tod_cycle.name = "TodCycle"
+	_tod_cycle.text = "Day/night cycle"
+	_tod_cycle.tooltip_text = "Time moves through day, dusk, night and dawn during the match (a full day takes 15 minutes)."
+	_time_of_day.get_parent().add_child(_tod_cycle)
+	_tod_cycle.toggled.connect(_on_tod_cycle_toggled)
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
 	_ready_button.toggled.connect(_on_ready_toggled)
@@ -116,6 +124,8 @@ func match_summary() -> String:
 		parts.append("Tag")
 	parts.append("%s map" % str(st["map"]).capitalize())
 	parts.append(str(st.get("time_of_day", Lobby.TOD_RANDOM)).capitalize() + " time")
+	if st.get("tod_cycle", false) == true and str(st.get("time_of_day", Lobby.TOD_RANDOM)) != "overcast":
+		parts.append("Day/night cycle")
 	return " · ".join(parts)
 
 
@@ -155,6 +165,8 @@ func refresh() -> void:
 		_map_buttons[size].set_pressed_no_signal(size == Lobby.settings["map"])
 	_time_of_day.select(maxi(_tod_choices.find(str(Lobby.settings.get("time_of_day", Lobby.TOD_RANDOM))), 0))
 	_time_of_day.disabled = not in_lobby
+	_tod_cycle.set_pressed_no_signal(Lobby.settings.get("tod_cycle", true) == true)
+	_tod_cycle.disabled = not in_lobby
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
 	# while we are out of the match: lock what would do nothing.
 	for b: Button in [_ffa, _tag] + _privacy_buttons + _map_buttons.values():
@@ -281,6 +293,13 @@ func _add_row(id: int, chip: Color) -> void:
 		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		kick.pressed.connect(Lobby.kick.bind(id))
 		row.add_child(kick)
+		if int(e.get("steam_id", 0)) > 0:  # a ban is by Steam id (none on a local test player)
+			var ban := Button.new()
+			ban.text = "Ban"
+			ban.tooltip_text = "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu."
+			ban.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ban.pressed.connect(Lobby.ban.bind(id))
+			row.add_child(ban)
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 2
 	row.add_child(pad)
@@ -369,6 +388,10 @@ func _on_time_of_day_selected(index: int) -> void:
 	Lobby.set_time_of_day(_tod_choices[index])
 
 
+func _on_tod_cycle_toggled(on: bool) -> void:
+	Lobby.set_tod_cycle(on)
+
+
 func _on_loadout_changed(weapon: String, active: String, passive: String) -> void:
 	Loadout.save(weapon, active, passive, saved_path)
 	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
@@ -396,6 +419,7 @@ func _on_ready_toggled(on: bool) -> void:
 func _on_invite_pressed() -> void:
 	if _invite_ui == null:
 		_invite_ui = InviteFriends.new()
+		_invite_ui.avatars = Avatars.for_steam(NetSession.steam)
 		add_child(_invite_ui)
 		_invite_ui.invite_pressed.connect(_on_friend_invited)
 		_invite_ui.refresh_pressed.connect(_fill_invite_ui)

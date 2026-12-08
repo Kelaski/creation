@@ -124,7 +124,7 @@ func _process(_delta: float) -> void:
 	var mouse: Array[bool] = _mouse_buttons(
 		down(&"fire"),
 		down(&"ads"),
-		Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		BackgroundRun.mouse_live())
 	_latch(
 		down(&"jump"),
 		down(&"crouch"),

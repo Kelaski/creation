@@ -11,6 +11,10 @@ extends Node
 ## fluorescents (tod_shop) never go under TimeOfDay.SHOP_LEVEL (on by day); a dying tube
 ## (BlinkLight in tod_interior) is held dark when its level is off; the lit windows' warm glass
 ## glows with the tod_interior level.
+## Day/night cycle (2026-12-08-day-night-cycle.md): DayCycle's 15-minute loop passes day, golden
+## hour, dusk, a short night (about a sixth) and dawn, wraps, keeps the readable-night ambient floor
+## at every second, and swaps sun and moon below the horizon; the arena follows a running clock;
+## the Lobby's cycle toggle (default on), its start roll and tick; configure hands them on.
 ##   tests/tools/run_headless.sh time_of_day_check
 
 const ARENAS: Array[Array] = [
@@ -59,6 +63,7 @@ func _ready() -> void:
 	_check(day.street_level == 0.0 and day.interior_level == 0.0, "day: street lamps and windows are off")
 	for a: Array in ARENAS:
 		await _check_arena(a[0] as String, a[1] as String)
+	_check_cycle()
 	_check_lobby()
 	_check_configure()
 	print("TEST %s" % ("PASS" if _failed == 0 else "FAIL (%d)" % _failed))
@@ -135,6 +140,8 @@ func _check_arena(size: String, path: String) -> void:
 	tod.use_preset("day")
 	tod.use_preset("night")
 	var again: PackedStringArray = _level_faults(arena, ArenaTimeOfDay.PRESETS["night"])
+	if size == "small":
+		_check_arena_cycle(arena, tod)
 	_check(again.is_empty(), "%s: night after day after night, levels do not compound %s" % [size, again])
 	arena.queue_free()
 	await get_tree().process_frame
@@ -302,6 +309,13 @@ func _check_lobby() -> void:
 	var only: bool = seen.keys().all(func(k: String) -> bool: return k in TimeOfDay.NAMES)
 	_check(seen.size() == TimeOfDay.NAMES.size() and only, "Lobby: Random rolls every preset and only presets (%s)" % [seen.keys()])
 	_check(Lobby.roll_time_of_day("dusk") == "dusk", "Lobby: a picked preset is the round's preset")
+	_check(Lobby.settings.get("tod_cycle") == true, "Lobby: the day/night cycle defaults to on")
+	seen.clear()
+	for i: int in 200:
+		seen[Lobby.roll_time_of_day(Lobby.TOD_RANDOM, true)] = true
+	only = seen.keys().all(func(k: String) -> bool: return k in TimeOfDay.CYCLE_NAMES)
+	_check(seen.size() == TimeOfDay.CYCLE_NAMES.size() and only, "Lobby: Random with the cycle rolls only cycle starts (%s)" % [seen.keys()])
+	_check(Lobby.roll_time_of_day("overcast", true) == "overcast", "Lobby: Overcast with the cycle still plays overcast")
 
 
 ## NetTestMap.configure puts settings["tod"] on the arena's TimeOfDay; an unknown one plays day.
@@ -313,3 +327,95 @@ func _check_configure() -> void:
 		var tod := m.get_node(^"Arena/TimeOfDay") as ArenaTimeOfDay
 		_check(tod.preset_name == want[1], "configure: settings tod '%s' -> the arena plays %s (%s)" % [want[0], want[1], tod.preset_name])
 		m.free()
+	for want: Array in [[true, "dusk", true], [true, "overcast", false], [false, "dusk", false]]:
+		var m: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
+		var roster: Dictionary[int, Dictionary] = {}
+		m.configure({"mode": "ffa", "kill_target": 5, "map": "medium", "tod": want[1], "tod_cycle": want[0], "tod_tick": 640}, roster)
+		var tod := m.get_node(^"Arena/TimeOfDay") as ArenaTimeOfDay
+		var ok: bool = tod.cycling == want[2] and tod.preset_name == want[1] and (not want[2] or tod.cycle_origin_tick == 640)
+		_check(ok, "configure: cycle %s, tod %s -> cycling %s from tick 640 (%s, %s, %d)" % [want[0], want[1], want[2], tod.cycling, tod.preset_name, tod.cycle_origin_tick])
+		m.free()
+
+
+## DayCycle on its own: the loop's shape, its readability and its sun/moon swap.
+func _check_cycle() -> void:
+	var c: DayCycle = DayCycle.new()
+	_check(is_equal_approx(c.loop_seconds, 900.0), "cycle: one full day takes 15 minutes (%.0f s)" % c.loop_seconds)
+	_check(Array(TimeOfDay.CYCLE_NAMES) == ["day", "golden_hour", "dusk", "night"], "cycle: starts are day, golden hour, dusk, night (%s)" % [TimeOfDay.CYCLE_NAMES])
+	var p: TimeOfDay = TimeOfDay.new()
+	var order: PackedStringArray = []
+	var night_s: int = 0
+	var low: Array[String] = []
+	var jumps: Array[String] = []
+	var prev_dir: Vector3 = Vector3.ZERO
+	var prev_moon: bool = false
+	var darkest_key: float = INF
+	for id: String in TimeOfDay.CYCLE_NAMES:
+		darkest_key = minf(darkest_key, DayCycle.brightness(ArenaTimeOfDay.PRESETS[id]))
+	var dark: Array[String] = []
+	for s: int in int(c.loop_seconds):
+		c.sample(float(s), p)
+		if order.is_empty() or order[-1] != p.id:
+			order.append(p.id)
+		if c.is_hold(float(s)) and p.id == "night":
+			night_s += 1
+		if p.ambient_luminance() < TimeOfDay.MIN_AMBIENT_LUMINANCE - EPS:
+			low.append("%d s: %.3f" % [s, p.ambient_luminance()])
+		if DayCycle.brightness(p) < darkest_key - EPS:
+			dark.append("%d s: %.3f" % [s, DayCycle.brightness(p)])
+		var dir: Vector3 = p.light_direction()
+		if s > 0 and p.is_moon == prev_moon and dir.dot(prev_dir) < cos(deg_to_rad(5.0)):
+			jumps.append("%d s" % s)
+		if s > 0 and p.is_moon != prev_moon and dir.y <= 0.0:  # dir points down while the light is above the horizon
+			jumps.append("%d s: swapped above the horizon" % s)
+		prev_dir = dir
+		prev_moon = p.is_moon
+	_check(order == PackedStringArray(["day", "golden_hour", "dusk", "night", "dusk", "golden_hour", "day"]),
+			"cycle: day, golden hour, dusk, night, dawn, back to day (%s)" % [order])
+	_check(night_s >= 120 and night_s <= 180, "cycle: full night lasts about a sixth of the loop (%d s)" % night_s)
+	_check(dark.is_empty(), "cycle: never darker than its darkest preset, %.3f (%s)" % [darkest_key, dark.slice(0, 5)])
+	_check(low.is_empty(), "cycle: ambient never under the readable-night floor (%s)" % [low.slice(0, 5)])
+	_check(jumps.is_empty(), "cycle: the light never jumps more than 5 deg a second; sun and moon swap below the horizon (%s)" % [jumps.slice(0, 5)])
+	c.sample(c.loop_seconds + 10.0, p)
+	var q: TimeOfDay = TimeOfDay.new()
+	c.sample(10.0, q)
+	_check(p.sky_top.is_equal_approx(q.sky_top) and is_equal_approx(p.light_elevation, q.light_elevation), "cycle: wraps after a full loop")
+	c.sample(-5.0, p)
+	c.sample(c.loop_seconds - 5.0, q)
+	_check(p.sky_top.is_equal_approx(q.sky_top), "cycle: a time before the start (an unsynced clock) wraps too")
+	for id: String in TimeOfDay.CYCLE_NAMES:
+		c.sample(c.start_seconds(id), p)
+		_check(p.id == id and p.sky_top.is_equal_approx((ArenaTimeOfDay.PRESETS[id] as TimeOfDay).sky_top),
+				"cycle: starting at %s plays %s at once (%s)" % [id, id, p.id])
+	var dawn: TimeOfDay = TimeOfDay.new()
+	c.sample(c.start_seconds("dusk"), p)
+	var dawn_s: float = -1.0
+	for s: int in int(c.loop_seconds):
+		c.sample(float(s), dawn)
+		if float(s) > c.start_seconds("night") and dawn.id == "dusk" and c.is_hold(float(s)) == false and absf(dawn.light_elevation - p.light_elevation) < 0.5:
+			dawn_s = s
+			break
+	_check(dawn_s > 0.0 and absf(angle_difference(deg_to_rad(dawn.light_azimuth), deg_to_rad(p.light_azimuth))) > deg_to_rad(90.0),
+			"cycle: dawn's sun is on the other side from dusk's (dusk %.0f, dawn %.0f deg)" % [p.light_azimuth, dawn.light_azimuth])
+
+
+## The arena on a running clock: it follows the cycle, and holds still between updates.
+func _check_arena_cycle(arena: Node3D, tod: ArenaTimeOfDay) -> void:
+	var t: Array[float] = [0.0]
+	tod.use_cycle("day", 0)
+	tod.cycle_clock = func() -> float: return t[0]
+	_check(tod.cycling, "arena cycle: use_cycle starts the clock")
+	tod.update_cycle()
+	_check(tod.preset_name == "day", "arena cycle: day at the start (%s)" % tod.preset_name)
+	var c: DayCycle = tod.cycle
+	t[0] = (c.start_seconds("night") + c.start_seconds("night") + 60.0) * 0.5
+	tod.update_cycle()
+	var faults: PackedStringArray = _level_faults(arena, ArenaTimeOfDay.PRESETS["night"])
+	_check(tod.preset_name == "night" and faults.is_empty(), "arena cycle: at night the arena plays night with night's lights (%s %s)" % [tod.preset_name, faults])
+	var sun := tod.get_node(^"Sun") as DirectionalLight3D
+	var before: float = sun.light_energy
+	t[0] = c.start_seconds("golden_hour") - 20.0
+	tod.update_cycle()
+	_check(not is_equal_approx(sun.light_energy, before), "arena cycle: the sun changes as the clock moves")
+	tod.use_preset("day")
+	_check(not tod.cycling and tod.preset_name == "day", "arena cycle: use_preset stops the cycle")
