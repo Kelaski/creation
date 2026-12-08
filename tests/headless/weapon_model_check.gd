@@ -100,9 +100,9 @@ func test_poses() -> void:
 	_check(_moved(pump) < 0.001, "pump home before the next shot can go")
 	var shell: Node3D = _part(sg, "Shell")
 	_check(not shell.visible, "the loading shell is hidden at rest")
-	WeaponModel.pose(sg, "shotgun", {"reload": 0.25, "hold": 1.0})
+	WeaponModel.pose(sg, "shotgun", {"reload": 0.5, "hold": 1.0})
 	_check(shell.visible, "a shell shows while it goes into the loading port")
-	var held: Array = WeaponModel.pose(sg, "shotgun", {"reload": 0.9, "hold": 1.0})
+	var held: Array = WeaponModel.pose(sg, "shotgun", {"reload": 0.95, "hold": 1.0})
 	_check(not shell.visible and (held[1] as Vector3).length() > 0.3, "between shells the shell is gone and the gun stays tilted")
 	# From empty: one quick reload feeds shell after shell, then racks the pump.
 	var fed: int = 0
@@ -192,7 +192,7 @@ func test_poses() -> void:
 		_check(WeaponModel.has_scope(m) == (id == "sniper"), "%s: %s" % [id, "has a scope" if id == "sniper" else "iron sights"])
 		m.free()
 	# Your launcher is drawn smaller (it filled the screen); aimed, its scaled sights still line up
-	_check(WeaponModel.view_scale("gl") <= 0.9 and WeaponModel.view_scale("ar") == 1.0, "the launcher is drawn smaller in first person, the others at full size (%s)" % WeaponModel.view_scale("gl"))
+	_check(WeaponModel.view_scale("gl") <= 0.8 and WeaponModel.view_scale("ar") <= 0.75, "every gun is drawn well under full size in first person (gl %s, ar %s)" % [WeaponModel.view_scale("gl"), WeaponModel.view_scale("ar")])
 	var glm: Node3D = WeaponModel.build("gl")
 	var k: float = WeaponModel.view_scale("gl")
 	var at_k: Vector3 = WeaponModel.ads_position(glm, Vector3(9, 9, 9), WeaponModel.IRON_RELIEF, k)

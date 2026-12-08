@@ -176,6 +176,12 @@ func _heal_all() -> void:
 
 # ---- checks
 
+## What a blast at `at` should do to `v` right now: the stats' damage at the body's gap from it.
+func _expected_dmg(v: Player, at: Vector3) -> float:
+	var c: Vector3 = _combat.lag().body_point_near(v, _combat.now_tick.call(), at)
+	return _gl.damage_at(c.distance_to(at) - v.motor.tuning.radius)
+
+
 func _blast_hurts_enemies_pushes_everyone() -> void:
 	var teams := FfaRules.new()
 	teams.teams = 2
@@ -185,9 +191,10 @@ func _blast_hurts_enemies_pushes_everyone() -> void:
 	_check(teams.team_of(1) == 0 and teams.team_of(_id(enemy)) == 1 and teams.team_of(_id(mate)) == 0, "teams: shooter 0, enemy 1, mate 0")
 	await _frame()  # lag compensation records where everyone stands
 	var at: Vector3 = SHOOTER_POS + Vector3(0, 0.6, -1.0)
+	var want: float = _expected_dmg(enemy, at)
 	_combat.blast(101, 1, at)
 	var push_tick: int = _tick + 1
-	_check(is_equal_approx(_hp(enemy), 100.0 - _gl.dmg), "blast hurts an enemy by gl.dmg (hp %.1f)" % _hp(enemy))
+	_check(want > 0.0 and is_equal_approx(_hp(enemy), 100.0 - want), "blast hurts an enemy by the stats' damage at its distance (hp %.1f, %.1f dealt)" % [_hp(enemy), want])
 	_check(is_equal_approx(_hp(mate), 100.0), "blast doesn't hurt a teammate (hp %.1f)" % _hp(mate))
 	_check(is_equal_approx(_hp(_p), 100.0), "blast doesn't hurt the shooter (hp %.1f)" % _hp(_p))
 	await _frame()
@@ -198,13 +205,13 @@ func _blast_hurts_enemies_pushes_everyone() -> void:
 	# out of reach: neither
 	_combat.rules = FfaRules.new()
 	_heal_all()
-	await _put(enemy, SHOOTER_POS + Vector3(_gl.blast_radius + 1.0, 0, 0))
+	await _put(enemy, SHOOTER_POS + Vector3(maxf(_gl.blast_radius, _gl.damage_radius) + 1.0, 0, 0))
 	await _put(_p, PARK)
 	await _put(mate, PARK + Vector3(5, 0, 0))
 	await _frame()
 	_combat.blast(102, 1, SHOOTER_POS + Vector3(0, 0.6, 0))
 	await _frame()
-	_check(is_equal_approx(_hp(enemy), 100.0) and _not_pushed(enemy), "nothing past blast_radius (hp %.1f, v %s)" % [_hp(enemy), enemy.velocity])
+	_check(is_equal_approx(_hp(enemy), 100.0) and _not_pushed(enemy), "nothing past the damage radius (hp %.1f, v %s)" % [_hp(enemy), enemy.velocity])
 	await _park(enemy)
 	await _park(mate)
 	await _put(_p, SHOOTER_POS)
@@ -415,8 +422,10 @@ func _blast_shield_halves_damage() -> void:
 	await _put(_p, PARK)
 	v.slots.passive = load(BLASTSHIELD) as Ability
 	await _frame()
-	_combat.blast(110, 1, SHOOTER_POS + Vector3(0, 0.6, 0))
-	_check(is_equal_approx(_hp(v), 100.0 - _gl.dmg * 0.5), "Blast Shield takes blast_mult x grenade damage (hp %.1f of %.1f)" % [_hp(v), 100.0 - _gl.dmg * 0.5])
+	var at: Vector3 = SHOOTER_POS + Vector3(0, 0.6, 0)
+	var dealt: float = _expected_dmg(v, at) * 0.5
+	_combat.blast(110, 1, at)
+	_check(is_equal_approx(_hp(v), 100.0 - dealt), "Blast Shield takes blast_mult x grenade damage (hp %.1f of %.1f)" % [_hp(v), 100.0 - dealt])
 	v.slots.passive = null
 	await _park(v)
 	await _put(_p, SHOOTER_POS)
@@ -433,9 +442,11 @@ func _bubble_blocks_pushes() -> void:
 	v.input.ability_pressed = false
 	await _frame(only)
 	_check(v.slots.bubble_t > 0.0, "Bubble is up")
-	_combat.blast(111, 1, SHOOTER_POS + Vector3(0, 0.6, 0))
+	var at: Vector3 = SHOOTER_POS + Vector3(0, 0.6, 0)
+	var dmg: float = _expected_dmg(v, at)
+	_combat.blast(111, 1, at)
 	await _frame(only)
-	var left: float = 100.0 - maxf(0.0, _gl.dmg - (v.slots.active as BubbleAbility).health)
+	var left: float = 100.0 - maxf(0.0, dmg - (v.slots.active as BubbleAbility).health)
 	_check(is_equal_approx(_hp(v), left), "the Bubble soaks the blast first (hp %.1f of %.1f)" % [_hp(v), left])
 	_check(_not_pushed(v), "...and blocks the push (%s)" % v.velocity)
 	v.slots.active = null
