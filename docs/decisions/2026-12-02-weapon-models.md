@@ -24,6 +24,15 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 | Launcher drum | One chamber per shot, turned visibly over the time between shots (from 10% of it, a touch past at 72%, home by 85%); a chamber sits at 12 o'clock on the bore; one yellow and five white stripes show each step | User, 2026-12-02 | — |
 | Empty shotgun reload | From 0 shells the shotgun reloads all 6 at once in 4.5 shells' time (`WeaponStats.empty_reload_rounds`), and cannot fire or be canceled until it ends; with 1-5 shells it still loads shell by shell and firing cancels it | User, 2026-12-02 | — |
 | Sights | Front post, bead or blade tip only (no rear frames); the launcher keeps its ladder with a notch cut in its own plate | User, 2026-12-02 | — |
+| Shotgun remodel | **Chunky, loads from below** (2026-12-07): every piece seats in its neighbor, cut-corner cross-sections shade round, 7 cm shorter, spare shells stand in a side saddle. Its reload pushes the gun out, muzzle down, rolled over so the loading port faces you, shells fed from the saddle. Rejected: a slim model loading through a left-side gate (smaller on screen, but not the chunky look) | User, 2026-12-07 (picked chunky over slim) | — |
+| First-person size | Guns draw at `WeaponModel.VIEW_SCALE` (0.7 to 0.9) and the rifle and shotgun hip holds sit a little lower right; reloads of the shotgun and sniper point the muzzle down | User, 2026-12-07 ("they take up lots of screen space") | — |
+
+## Shotgun feel (2026-12-07)
+- Carried at a run the shotgun sits well down, only a bit showing at every Weapon FOV (User: "running with the shotgun still takes up a lot of bottom screen space").
+- Each shell is shoved home with a kick of the gun, and the pump racks hard (User: "the reload isnt as impactful").
+- Each shell is pressed half into the port, slid forward along the gun toward the tube under the barrel, then shoved in, like the first reload animation (User: "Have the reload slide the shell into the barrel and along the gun").
+- The loading hand strokes forward along the gun with each shell, and the grip hand holds back on the stock while shells go in so the two read apart (User: "im not seeing the hand slide along").
+- The reload keeps the gun near you (about 17 cm past the hip hold, not 34) even though it then fills more of the screen, and each shell goes in as one unhurried stroke with a single kick: no shove, rebound or follow-through (User: "the slide is very fast and jittery, the shotgun reload also pushes the gun out forward a lot").
 
 ## Open / deferred
 - First-person hands and arms: the player character pass.

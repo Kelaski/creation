@@ -10,6 +10,8 @@ extends WeaponStats
 @export var falloff: float = 0.0
 @export var body_far: float = 0.0
 @export var head_far: float = 0.0
+## Extra kick (like `kick`) added while fully aimed in: a slight climb.
+@export var ads_kick: float = 0.0
 
 
 func damage_text() -> String:

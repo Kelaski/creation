@@ -788,14 +788,15 @@ def smooth_round(me, deg=ROUND_DEG):
 
 
 def smooth_pieces(objs, deg=ROUND_DEG, visible_col=False):
-    """smooth_round over unjoined visible pieces; painted wall shells (custom prop "shell") and
+    """smooth_round over unjoined visible pieces; painted wall shells (custom prop "shell"), pieces
+    meant to stay faceted (custom prop "crisp": the style kit's chamfered brutalist piers) and
     collision bodies are left flat, unless visible_col (finish(): there the -convcol hulls are the
     visible pieces; shading never changes a collision shape). Returns how many were smoothed."""
     n = 0
     seen = set()
     for o in objs:
         col = "-col" in o.name or "convcol" in o.name
-        if o.type != "MESH" or o.get("shell") or o.name.endswith("colonly") or (col and not visible_col) or o.data in seen:
+        if o.type != "MESH" or o.get("shell") or o.get("crisp") or o.name.endswith("colonly") or (col and not visible_col) or o.data in seen:
             continue
         seen.add(o.data)
         n += smooth_round(o.data, deg)
