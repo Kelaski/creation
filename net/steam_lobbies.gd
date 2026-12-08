@@ -339,6 +339,27 @@ static func _host_id(value: Variant) -> int:
 	return maxi(text.to_int(), 0) if text.is_valid_int() else 0
 
 
+## Quick play's pick from the browser's list (in its order: friends' lobbies, then Steam's nearest
+## first): the first lobby on our version with someone in it and `places` free, playing `mode`
+## ("": any), not hosted by one of `banned_hosts` and not in `tried`. Its id, or 0.
+static func pick_quick(lobbies: Array[Dictionary], version: String, mode: String, places: int,
+		banned_hosts: PackedInt64Array, tried: PackedInt64Array) -> int:
+	for l: Dictionary in lobbies:
+		var id: int = int(l.get("id", 0))
+		var players: int = int(l.get("players", 0))
+		if id == 0 or tried.has(id) or str(l.get("version", "")) != version:
+			continue
+		if players <= 0 or players + maxi(places, 1) > int(l.get("max", 0)):
+			continue
+		if mode != "" and str(l.get("mode", "")) != mode:
+			continue
+		var host: int = int(l.get("host", 0))
+		if host != 0 and banned_hosts.has(host):
+			continue
+		return id
+	return 0
+
+
 ## `lobbies` (parse_lobbies' output) without those hosted by one of `hosts` (Steam ids): a player's
 ## ban list also hides the banned players' own lobbies.
 static func without_hosts(lobbies: Array[Dictionary], hosts: PackedInt64Array) -> Array[Dictionary]:
