@@ -200,7 +200,6 @@ def ar_m4():
     loft([(-0.12, octp(0.027, -0.046, 0.002, 0.009)), (0.12, octp(0.027, -0.046, 0.002, 0.009))], "gun_lt")
     loft([(-0.112, octp(0.026, -0.05, -0.03, 0.006)), (-0.038, octp(0.026, -0.05, -0.03, 0.006))], "gun_lt")
     loft([(-0.116, octp(0.03, -0.072, -0.05, 0.007)), (-0.034, octp(0.03, -0.072, -0.05, 0.007))], "gun")
-    bx((0.0285, 0.024, -0.03), (0.0015, 0.011, 0.045), "gun_dk")              # ejection port
     bx((0.0295, 0.024, -0.03), (0.001, 0.013, 0.05), "gun_lt")                # dust cover
     tb((0.024, 0.032, 0.05), (0.04, 0.032, 0.05), 0.008, "gun_lt", sides=10)  # forward assist
     bx((-0.0285, -0.02, 0.05), (0.003, 0.006, 0.014), "gun_dk", pitch=30)     # selector
@@ -208,7 +207,7 @@ def ar_m4():
     for z in (-0.11, 0.1):
         screws_lr(-0.02, z, 0.027)
     bx((0.0278, -0.022, -0.06), (0.0015, 0.014, 0.02), "sticker")             # smiley
-    bx((0.0293, -0.02, -0.06), (0.0008, 0.004, 0.004), "gun_dk")
+    bx((0.0305, -0.02, -0.06), (0.0015, 0.004, 0.004), "gun_dk")
     # Flat-top rail (stops ahead of the charging handle).
     bx((0.0, 0.051, -0.045), (0.017, 0.006, 0.13), "gun_dk")
     for k in range(8):
@@ -221,7 +220,7 @@ def ar_m4():
         bx((side * 0.0365, -0.018, -0.27), (0.003, 0.005, 0.1), "gun_dk")
     bx((0.0, -0.041, -0.27), (0.012, 0.004, 0.09), "gun_dk")
     loft([(-0.388, octp(0.03, -0.034, 0.04, 0.012)), (-0.4, octp(0.03, -0.034, 0.04, 0.012))], "gun_dk")
-    tape_band(-0.235, -0.21, 0.036, 0.044, 0.002, pad=0.004)
+    tape_band(-0.235, -0.21, 0.036, 0.044, 0.002, pad=0.007)
     bx((0.0, -0.066, -0.222), (0.0105, 0.02, 0.0015), "tape", pitch=25)
     # Barrel, A-frame front sight on the gas block, birdcage flash hider.
     tb((0.0, 0.01, -0.39), (0.0, 0.01, -0.53), 0.014, "gun_dk", sides=16)
@@ -243,10 +242,10 @@ def ar_m4():
     # Buffer tube and a chunky collapsible stock, cheek riser, butt pad, sling loop.
     tb((0.0, 0.0, 0.13), (0.0, 0.0, 0.25), 0.02, "gun", sides=14)
     tb((0.0, 0.0, 0.138), (0.0, 0.0, 0.148), 0.024, "gun_lt", sides=14)
-    loft([(0.185, octp(0.027, -0.075, 0.03, 0.012)), (0.286, octp(0.029, -0.09, 0.03, 0.013))], acc)
-    ribs((0.0, -0.066, 0.24), (0.028, 0.003, 0.03), 3, 0.014, "gun_dk", axis="y")
+    loft([(0.185, octp(0.028, -0.075, 0.03, 0.012)), (0.286, octp(0.028, -0.09, 0.03, 0.012))], acc)
+    ribs((0.0, -0.066, 0.24), (0.0305, 0.003, 0.03), 3, 0.014, "gun_dk", axis="y")
     loft([(0.284, octp(0.03, -0.093, 0.033, 0.013)), (0.298, octp(0.03, -0.093, 0.033, 0.013))], "grip")
-    bx((0.0261, -0.01, 0.235), (0.0015, 0.012, 0.03), "sticker_pink")
+    bx((0.0285, -0.01, 0.235), (0.0015, 0.012, 0.03), "sticker_pink")
     tb((-0.034, -0.05, 0.21), (-0.024, -0.05, 0.21), 0.007, "gun_lt", sides=8)
     # Magazine (out and in on reload): a gentle curve, ribbed, accent base plate, origin at its top.
     bx((0.0, -0.08, -0.075), (0.019, 0.042, 0.03), "gun_dk", pitch=8, p="Mag")
@@ -280,12 +279,14 @@ def ar_akm():
     # Rivets and the trunnion plates, both sides.
     for side in (-1, 1):
         bx((side * 0.0275, -0.012, -0.12), (0.0015, 0.02, 0.022), "gun_dk")   # front trunnion plate
-        for z in (-0.135, -0.105, 0.0, 0.11):
+        for z in (-0.135, -0.105):
+            screw((side * 0.0295, -0.025, z), "x", r=0.004)                    # on the plate
+        for z in (0.0, 0.11):
             screw((side * 0.027, -0.025, z), "x", r=0.004)
-        screw((side * 0.027, 0.012, -0.12), "x", r=0.004)
+        screw((side * 0.0295, 0.0, -0.12), "x", r=0.004)
     # Right side: the long safety lever and the charging handle's slot.
     bx((0.0285, 0.009, 0.045), (0.0015, 0.006, 0.055), "gun_dk", pitch=-3)
-    bx((0.0285, 0.0, 0.1), (0.0015, 0.01, 0.006), "gun_dk")                  # its thumb tab
+    bx((0.029, 0.0, 0.1), (0.0025, 0.01, 0.006), "gun_dk")                    # its thumb tab
     bx((0.0275, 0.022, 0.068), (0.0012, 0.0035, 0.054), "gun_dk")               # slot the handle runs in
     # Rifle-blue furniture: a fat lower hand guard and an upper guard round the gas tube.
     loft([(-0.165, octp(0.03, -0.037, 0.017, 0.011)), (-0.34, octp(0.03, -0.037, 0.017, 0.011))], acc)
@@ -294,7 +295,7 @@ def ar_akm():
         bx((0.0, -0.0385, -0.215 - k * 0.035), (0.02, 0.002, 0.006), "gun_dk")
     loft([(-0.158, octp(0.034, -0.042, 0.023, 0.013)), (-0.174, octp(0.034, -0.042, 0.023, 0.013))], "gun_dk")
     loft([(-0.334, octp(0.033, -0.041, 0.022, 0.013)), (-0.35, octp(0.033, -0.041, 0.022, 0.013))], "gun_dk")
-    tape_band(-0.27, -0.245, 0.03, 0.042, 0.005, pad=0.004)                  # tape round both guards
+    tape_band(-0.27, -0.245, 0.03, 0.042, 0.005, pad=0.007)                  # tape round both guards
     bx((-0.02, -0.06, -0.252), (0.009, 0.02, 0.0015), "tape", pitch=-25, roll=12)  # torn tail
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
     tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.53), 0.013, "gun_dk", sides=16)
@@ -319,8 +320,8 @@ def ar_akm():
     tb((0.0, 0.0, -0.566), (0.0, 0.0, -0.578), 0.0075, "gun_dk", sides=12)    # bore
     bx((0.0, 0.0175, -0.547), (0.004, 0.001, 0.012), "gun_dk")                # brake port on top
     # Trigger guard, trigger, chunky grip with grooves.
-    bx((0.0, -0.06, -0.005), (0.004, 0.003, 0.045), "gun_dk")
-    bx((0.0, -0.05, -0.047), (0.004, 0.011, 0.004), "gun_dk")
+    bx((0.0, -0.06, 0.0025), (0.004, 0.003, 0.0375), "gun_dk")
+    bx((0.0, -0.05, -0.035), (0.004, 0.011, 0.004), "gun_dk")
     bx((0.0, -0.047, -0.008), (0.003, 0.011, 0.004), "gun_lt", pitch=-20)    # trigger
     grip_with_grooves((0.0, -0.085, 0.062), (0.02, 0.05, 0.026), -18, cap=True)
     # Fixed stock dropping away from the receiver, butt plate, sling loop, stickers.
@@ -328,8 +329,8 @@ def ar_akm():
           (0.288, octp(0.026, -0.1, 0.018, 0.01))], acc)
     loft([(0.286, octp(0.027, -0.103, 0.021, 0.01)), (0.3, octp(0.027, -0.103, 0.021, 0.01))], "gun_dk")
     tb((-0.03, -0.075, 0.27), (-0.015, -0.075, 0.27), 0.007, "gun_lt", sides=8)
-    bx((0.0245, -0.04, 0.24), (0.0015, 0.016, 0.028), "sticker", pitch=-10)
-    bx((0.0262, -0.04, 0.24), (0.0008, 0.004, 0.004), "gun_dk")
+    bx((0.025, -0.04, 0.24), (0.0015, 0.016, 0.028), "sticker", pitch=-10)
+    bx((0.0275, -0.04, 0.24), (0.0015, 0.004, 0.004), "gun_dk")
     bx((0.0278, -0.012, -0.05), (0.0015, 0.012, 0.016), "sticker_pink")       # receiver sticker
     # Magazine (out and in on reload): three steps of the banana curve, ribbed, origin at its top.
     bx((0.0, -0.066, -0.074), (0.017, 0.032, 0.032), "gun_dk", pitch=8, p="Mag")
@@ -338,7 +339,7 @@ def ar_akm():
     for (y, z, pt) in ((-0.07, -0.074, 8), (-0.118, -0.086, 20), (-0.16, -0.105, 32)):
         bx((0.0, y, z), (0.0185, 0.018, 0.004), "gun", pitch=pt, p="Mag")       # side ribs
     bx((0.0, -0.186, -0.124), (0.019, 0.006, 0.03), acc, pitch=32, p="Mag")    # base plate
-    bx((0.0, -0.036, -0.072), (0.006, 0.004, 0.018), "brass", p="Mag")        # top round
+    bx((0.0, -0.03, -0.072), (0.006, 0.004, 0.018), "brass", p="Mag")         # top round, up in the receiver
     # Charging handle on the right (racked on an empty reload): a stalk and a round knob.
     bx((0.0365, 0.022, 0.03), (0.0075, 0.004, 0.005), "gun_dk", p="Charge")
     tb((0.042, 0.022, 0.03), (0.052, 0.022, 0.03), 0.0075, "gun_dk", sides=10, p="Charge")
