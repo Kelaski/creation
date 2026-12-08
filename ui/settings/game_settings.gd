@@ -570,7 +570,8 @@ static func apply_audio() -> void:
 
 
 static func _set_volume(bus: int, linear: float) -> void:
-	AudioServer.set_bus_mute(bus, linear <= 0.0)
+	# A background test copy (BackgroundRun) stays silent whatever the saved volume.
+	AudioServer.set_bus_mute(bus, linear <= 0.0 or (bus == 0 and BackgroundRun.active()))
 	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(linear, 0.0001)))
 
 

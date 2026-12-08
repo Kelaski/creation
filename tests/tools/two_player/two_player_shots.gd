@@ -63,7 +63,12 @@ func _process(_delta: float) -> void:
 		return
 	# Two windows must not fight over the mouse; it is captured only while a scenario holds fire or ADS
 	# (PlayerInput reads mouse buttons only with the mouse captured).
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _capture else Input.MOUSE_MODE_VISIBLE
+	# In a background run (the default, see run_two_player_shots.sh) the mouse is never captured and
+	# scripted presses count anyway (BackgroundRun.mouse_live).
+	if _capture:
+		BackgroundRun.capture_mouse()
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var p: Player = me()
 	if p != null and _aim_target != Vector3.INF:
 		var d: Vector3 = (_aim_target - p.head.global_position).normalized()

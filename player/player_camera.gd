@@ -35,8 +35,8 @@ func setup(player: Player, local: bool) -> void:
 	_player = player
 	_local = local
 	camera.current = local
-	if local and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if local:
+		BackgroundRun.capture_mouse()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -47,7 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel") and not Main.running:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and not PlayerInput.menu_open:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		BackgroundRun.capture_mouse()
 
 
 func _process(delta: float) -> void:
