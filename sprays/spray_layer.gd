@@ -4,8 +4,9 @@ extends Node3D
 ## player's camera; a hit on a wall or floor within `reach` asks the host, which checks the player is
 ## alive, the cooldown, the distance from its own copy of the player's eyes and the line of sight,
 ## then tells every game to put that player's spray there (one each: a new one replaces the old).
-## The picture itself came earlier (SprayShare). Decals are render-only, outside rollback, and go
-## with the match.
+## The picture itself came earlier (SprayShare). A late joiner gets every spray already placed from
+## the host as it connects (catch_up). Decals are render-only, outside rollback, and go with the
+## match.
 
 const SPRAY_ACTION: StringName = PlayerInput.SPRAY_ACTION
 const SURFACES: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID  ## not doors (they move) nor the sky
@@ -18,6 +19,10 @@ const SLACK: float = 0.75  ## extra reach the host allows: its copy of the playe
 
 var _decals: Dictionary[int, Decal] = {}
 var _host_last: Dictionary[int, int] = {}  ## host: peer id -> msec of their last spray
+## host: peer id -> [point, normal, yaw] of their spray on the map, for late joiners
+var _placed: Dictionary[int, Array] = {}
+## peer id -> [point, normal, yaw] of a spray whose picture hasn't arrived yet
+var _waiting: Dictionary[int, Array] = {}
 var _my_last: int = -1000000  ## msec of our last request
 var _shown: bool = true  ## GameSettings.show_sprays as last applied
 
@@ -25,6 +30,7 @@ var _shown: bool = true  ## GameSettings.show_sprays as last applied
 func _ready() -> void:
 	_shown = GameSettings.show_sprays
 	Lobby.sprays.image_changed.connect(_on_image_changed)
+	multiplayer.peer_connected.connect(_on_peer_connected)
 
 
 func _process(_delta: float) -> void:
@@ -87,6 +93,7 @@ func req_spray(point: Vector3, normal: Vector3, yaw: float) -> void:
 	if hit.is_empty() or (hit.position as Vector3).distance_to(point) > 0.3:
 		return
 	_host_last[id] = now
+	_placed[id] = [point, normal.normalized(), yaw]
 	_ev_spray.rpc(id, point, normal.normalized(), yaw)
 
 
@@ -95,12 +102,28 @@ func _ev_spray(id: int, point: Vector3, normal: Vector3, yaw: float) -> void:
 	place(id, point, normal, yaw)
 
 
+## Host: sends peer `id` every spray already on the map (they just joined). Their pictures went first
+## (SprayShare relays them on peer_connected too, on the same reliable channel).
+func catch_up(id: int) -> void:
+	for owner: int in _placed:
+		var at: Array = _placed[owner]
+		_ev_spray_quiet.rpc_id(id, owner, at[0] as Vector3, at[1] as Vector3, at[2] as float)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_spray_quiet(id: int, point: Vector3, normal: Vector3, yaw: float) -> void:
+	place(id, point, normal, yaw, true)
+
+
 ## Puts player `id`'s spray at `point` on a surface facing `normal`. On a wall the picture stands
-## upright; on a floor or ceiling its top points the way the player looked (`yaw`).
-func place(id: int, point: Vector3, normal: Vector3, yaw: float) -> void:
+## upright; on a floor or ceiling its top points the way the player looked (`yaw`). `quiet` (a late
+## joiner catching up): no spray sound. Without the picture yet, it waits for it.
+func place(id: int, point: Vector3, normal: Vector3, yaw: float, quiet: bool = false) -> void:
 	var tex: Texture2D = Lobby.sprays.texture_of(id)
 	if tex == null:
+		_waiting[id] = [point, normal, yaw]
 		return
+	_waiting.erase(id)
 	var d: Decal = _decals.get(id) as Decal
 	if d == null:
 		d = Decal.new()
@@ -120,7 +143,7 @@ func place(id: int, point: Vector3, normal: Vector3, yaw: float) -> void:
 	var z: Vector3 = -top  # a decal's picture has its top towards -Z
 	d.global_transform = Transform3D(Basis(y.cross(z), y, z), point)
 	d.visible = _visible_for(id)
-	if d.visible:
+	if d.visible and not quiet:
 		Sfx.play_at("spray", point)
 
 
@@ -129,15 +152,26 @@ func _visible_for(id: int) -> bool:
 
 
 func _on_image_changed(id: int) -> void:
+	var tex: Texture2D = Lobby.sprays.texture_of(id)
+	if tex == null:
+		_placed.erase(id)
+		_waiting.erase(id)
+	elif _waiting.has(id):
+		var at: Array = _waiting[id]
+		place(id, at[0] as Vector3, at[1] as Vector3, at[2] as float, true)
 	var d: Decal = _decals.get(id) as Decal
 	if d == null:
 		return
-	var tex: Texture2D = Lobby.sprays.texture_of(id)
 	if tex == null:
 		_decals.erase(id)
 		d.queue_free()
 	else:
 		d.texture_albedo = tex
+
+
+func _on_peer_connected(id: int) -> void:
+	if multiplayer.is_server():
+		catch_up(id)
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:

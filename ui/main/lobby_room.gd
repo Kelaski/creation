@@ -412,6 +412,7 @@ func _on_ready_toggled(on: bool) -> void:
 func _on_invite_pressed() -> void:
 	if _invite_ui == null:
 		_invite_ui = InviteFriends.new()
+		_invite_ui.avatars = Avatars.for_steam(NetSession.steam)
 		add_child(_invite_ui)
 		_invite_ui.invite_pressed.connect(_on_friend_invited)
 		_invite_ui.refresh_pressed.connect(_fill_invite_ui)
