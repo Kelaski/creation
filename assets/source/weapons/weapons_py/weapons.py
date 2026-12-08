@@ -173,7 +173,88 @@ def knurl(a, b, r, n, m="gun_lt", p="Body"):
 
 
 # ------------------------------------------------------------------------------------------------
+AR_VARIANT = "akm"   # 2026-12-08 remodel candidates: "akm" or "m4"; keter picks one
+
+
 def ar():
+    return ar_m4() if AR_VARIANT == "m4" else ar_akm()
+
+
+def ar_m4():
+    """Remodel candidate 2026-12-08: the AR-15 shape rebuilt chunkier from cut-corner sections, like
+    the shotgun remodel: a fat round-cornered hand guard, flared magwell, A-frame front sight."""
+    acc = "acc_ar"
+    # Upper and lower receivers, the magwell flaring out at its mouth.
+    loft([(-0.15, octp(0.028, 0.0, 0.046, 0.01)), (0.14, octp(0.028, 0.0, 0.046, 0.01))], "gun")
+    loft([(-0.12, octp(0.027, -0.046, 0.002, 0.009)), (0.12, octp(0.027, -0.046, 0.002, 0.009))], "gun_lt")
+    loft([(-0.112, octp(0.026, -0.05, -0.03, 0.006)), (-0.038, octp(0.026, -0.05, -0.03, 0.006))], "gun_lt")
+    loft([(-0.116, octp(0.03, -0.072, -0.05, 0.007)), (-0.034, octp(0.03, -0.072, -0.05, 0.007))], "gun")
+    bx((0.0285, 0.024, -0.03), (0.0015, 0.011, 0.045), "gun_dk")              # ejection port
+    bx((0.0295, 0.024, -0.03), (0.001, 0.013, 0.05), "gun_lt")                # dust cover
+    tb((0.024, 0.032, 0.05), (0.04, 0.032, 0.05), 0.008, "gun_lt", sides=10)  # forward assist
+    bx((-0.0285, -0.02, 0.05), (0.003, 0.006, 0.014), "gun_dk", pitch=30)     # selector
+    bx((-0.0285, -0.03, -0.02), (0.003, 0.01, 0.006), "gun_dk")               # mag release
+    for z in (-0.11, 0.1):
+        screws_lr(-0.02, z, 0.027)
+    bx((0.0278, -0.022, -0.06), (0.0015, 0.014, 0.02), "sticker")             # smiley
+    bx((0.0293, -0.02, -0.06), (0.0008, 0.004, 0.004), "gun_dk")
+    # Flat-top rail (stops ahead of the charging handle).
+    bx((0.0, 0.051, -0.045), (0.017, 0.006, 0.13), "gun_dk")
+    for k in range(8):
+        bx((0.0, 0.0585, -0.16 + k * 0.032), (0.016, 0.0025, 0.008), "gun_lt")
+    # Fat hand guard with vent slots, side and bottom rails, end caps.
+    loft([(-0.15, octp(0.036, -0.042, 0.046, 0.016)), (-0.39, octp(0.034, -0.04, 0.044, 0.015))], acc)
+    for side in (-1, 1):
+        for k in range(4):
+            bx((side * 0.0345, 0.016, -0.2 - k * 0.045), (0.0025, 0.012, 0.012), "gun_dk")
+        bx((side * 0.0355, -0.018, -0.27), (0.003, 0.005, 0.1), "gun_dk")
+    bx((0.0, -0.041, -0.27), (0.012, 0.004, 0.09), "gun_dk")
+    loft([(-0.388, octp(0.03, -0.034, 0.04, 0.012)), (-0.4, octp(0.03, -0.034, 0.04, 0.012))], "gun_dk")
+    tape_band(-0.235, -0.21, 0.036, 0.044, 0.002, pad=0.004)
+    bx((0.0, -0.066, -0.222), (0.0105, 0.02, 0.0015), "tape", pitch=25)
+    # Barrel, A-frame front sight on the gas block, birdcage flash hider.
+    tb((0.0, 0.01, -0.39), (0.0, 0.01, -0.53), 0.014, "gun_dk", sides=16)
+    loft([(-0.42, octp(0.015, -0.006, 0.03, 0.006)), (-0.445, octp(0.015, -0.006, 0.03, 0.006))], "gun")
+    part("Body", hull("P", [(x, y, z) for x in (-0.012, 0.012) for (y, z) in
+                            ((0.028, -0.418), (0.028, -0.447), (0.06, -0.428), (0.06, -0.437))], "gun", collide=False))
+    bx((0.0, 0.073, -0.4325), (0.0025, 0.015, 0.003), "gun_lt")               # post, tip at 0.088
+    for x in (-0.011, 0.011):
+        bx((x, 0.07, -0.4325), (0.002, 0.018, 0.0055), "gun")                  # ears
+    tb((0.0, 0.01, -0.525), (0.0, 0.01, -0.575), 0.019, "gun", sides=14)
+    for k in range(3):
+        bx((0.0, 0.01, -0.538 - k * 0.013), (0.0195, 0.0045, 0.003), "gun_dk")
+    tb((0.0, 0.01, -0.574), (0.0, 0.01, -0.58), 0.009, "gun_dk", sides=12)    # bore
+    # Grip with finger grooves, trigger guard, trigger.
+    bx((0.0, -0.085, 0.07), (0.021, 0.052, 0.027), "grip", pitch=-15)
+    for k in range(3):
+        bx((0.0, -0.068 - k * 0.022, 0.044 - k * 0.006), (0.022, 0.004, 0.006), "gun_dk", pitch=-15)
+    bx((0.0, -0.062, 0.0), (0.004, 0.003, 0.034), "gun_dk")
+    bx((0.0, -0.054, -0.032), (0.004, 0.008, 0.003), "gun_dk")
+    bx((0.0, -0.052, 0.018), (0.003, 0.012, 0.004), "gun_lt", pitch=-20)      # trigger
+    # Buffer tube and a chunky collapsible stock, cheek riser, butt pad, sling loop.
+    tb((0.0, 0.0, 0.13), (0.0, 0.0, 0.25), 0.02, "gun", sides=14)
+    tb((0.0, 0.0, 0.138), (0.0, 0.0, 0.148), 0.024, "gun_lt", sides=14)
+    loft([(0.185, octp(0.027, -0.075, 0.03, 0.012)), (0.286, octp(0.029, -0.09, 0.03, 0.013))], acc)
+    ribs((0.0, -0.066, 0.24), (0.028, 0.003, 0.03), 3, 0.014, "gun_dk", axis="y")
+    loft([(0.284, octp(0.03, -0.093, 0.033, 0.013)), (0.298, octp(0.03, -0.093, 0.033, 0.013))], "grip")
+    bx((0.0261, -0.01, 0.235), (0.0015, 0.012, 0.03), "sticker_pink")
+    tb((-0.034, -0.05, 0.21), (-0.024, -0.05, 0.21), 0.007, "gun_lt", sides=8)
+    # Magazine (out and in on reload): a gentle curve, ribbed, accent base plate, origin at its top.
+    bx((0.0, -0.08, -0.075), (0.019, 0.042, 0.03), "gun_dk", pitch=8, p="Mag")
+    bx((0.0, -0.14, -0.086), (0.019, 0.026, 0.028), "gun_dk", pitch=18, p="Mag")
+    for k in range(3):
+        bx((0.0, -0.075 - k * 0.028, -0.074 - k * 0.005), (0.0205, 0.003, 0.02), "gun", pitch=8 + k * 5, p="Mag")
+    bx((0.0, -0.167, -0.095), (0.021, 0.006, 0.03), acc, pitch=18, p="Mag")
+    bx((0.0, -0.036, -0.07), (0.006, 0.004, 0.018), "brass", p="Mag")
+    # Charging handle (racked on an empty reload): a T at the back of the upper.
+    bx((0.0, 0.05, 0.13), (0.03, 0.006, 0.008), "gun_dk", p="Charge")
+    bx((0.0, 0.05, 0.11), (0.006, 0.005, 0.02), "gun_dk", p="Charge")
+    sights((0.0, 0.088, 0.07), (0.0, 0.088, -0.4325))
+    muzzle(-0.58, 0.01)
+    return {"Mag": (0.0, -0.04, -0.075), "Charge": (0.0, 0.05, 0.12)}
+
+
+def ar_akm():
     """Remodeled 2026-12-08 as a chunky AKM (references: creation-reference weapons/akm): stamped
     receiver with a ribbed dust cover, rifle-blue furniture, gas tube over the barrel, the front
     sight tower out at the muzzle, a slanted brake and a long curved magazine. The grip, the
