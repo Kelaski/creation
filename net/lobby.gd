@@ -46,6 +46,8 @@ const DEFAULT_SETTINGS: Dictionary = {
 @export var end_seconds: float = 10.0
 ## Where the privacy setting is remembered.
 @export var config_path: String = "user://lobby.cfg"
+## Where this player's ban list is kept ("": nowhere, as in headless runs).
+@export var bans_path: String = BanList.default_path()
 
 ## The NetSession to use; the autoload when unset (tests inject their own).
 var session: Node
@@ -83,11 +85,15 @@ var loadout_gate: Callable = Callable()
 ## Host: a peer's Steam id (0 when not on Steam). Reads it from the Steam peer, never from what a
 ## client claims; tests replace it.
 var steam_id_of: Callable = _steam_id_from_peer
+## This player's own ban list (docs/decisions/2026-12-08-bans-quickplay-parties.md): applied to
+## every lobby they host, and their browser hides the banned players' lobbies.
+var bans: BanList = BanList.new()
 
 var _timer_gen: int = 0  ## bumped to void a pending start timeout or end timer
 var _join_counter: int = 1  ## host: the last "Player N" given out (the host is 1), never reused
 var _open: bool = false  ## host: host_init ran (joiners get roster entries)
 var _owner_name: String = ""  ## host, server with no player: the name the owner's game gets
+var _bans_sent: bool = false  ## the owner's game: this server has our ban list
 
 
 func _init() -> void:
@@ -100,6 +106,7 @@ func _ready() -> void:
 	if session == null:
 		session = get_node_or_null(^"/root/NetSession")
 	_load_privacy()
+	bans.load_from(bans_path)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	if session != null and session.has_signal("handshake"):
@@ -131,6 +138,7 @@ func host_init(host_name: String, plays: bool = true) -> void:
 		roster[HOST_ID] = _new_entry(host_name, HOST_ID)
 	if session != null:
 		session.set("phase_provider", _provide_phase)
+	_apply_bans(bans.ids() if plays else PackedInt64Array())
 	_mirror()
 	changed.emit()
 
@@ -251,6 +259,54 @@ func kick(id: int) -> void:
 		session.call("kick", id, "Kicked by the host")
 
 
+## Whoever has the host's controls: bans the player behind `id` from every lobby this player hosts,
+## until unbanned, and removes them from this one. With no Steam id (a local test player) there is
+## nothing to remember, so it is a kick.
+func ban(id: int) -> void:
+	if not has_controls() or id == HOST_ID or id == owner_id or not roster.has(id):
+		return
+	var e: Dictionary = roster[id]
+	if not bans.add(int(e.get("steam_id", 0)), str(e.get("name", ""))):
+		kick(id)
+		return
+	_push_bans()
+
+
+## Takes a Steam id off this player's ban list (from the menu too, with no lobby open).
+func unban(steam_id: int) -> void:
+	if bans.remove(steam_id):
+		_push_bans()
+
+
+## The ban list changed, or its host has not seen it yet: the host applies it (a server process
+## gets it from its owner's game).
+func _push_bans() -> void:
+	if not _in_session() or not has_controls():
+		return
+	if is_host():
+		_apply_bans(bans.ids())
+	else:
+		_bans_sent = true
+		_req_owner.rpc_id(HOST_ID, "set_bans", bans.ids())
+
+
+## Whether a lobby is open here: hosting one, or joined to one.
+func _in_session() -> bool:
+	return _open if is_host() else HOST_ID in multiplayer.get_peers()
+
+
+## Host: these Steam ids are turned away at the door from now on, and any of them in the lobby
+## (never the owner) is removed.
+func _apply_bans(ids: Variant) -> void:
+	var banned: Dictionary[int, bool] = BanList.clean_ids(ids)
+	if session == null:
+		return
+	session.set("banned_ids", banned)
+	for id: int in roster.keys():
+		if id != HOST_ID and id != owner_id and banned.has(int(roster[id].get("steam_id", 0))):
+			session.call("kick", id, NetSession.BANNED)
+
+
 ## Host: everyone in the lobby goes to the map; they ack with req_map_ready.
 func start_match() -> void:
 	if _to_owner_request("start_match", null):
@@ -325,6 +381,8 @@ func _req_owner(action: String, value: Variant) -> void:
 		"kick":
 			if value is int:
 				kick(n)
+		"set_bans":
+			_apply_bans(value)
 		"start_match":
 			start_match()
 		"shuffle_teams":
@@ -408,6 +466,8 @@ func _ev_lobby(snapshot: Dictionary) -> void:
 	_apply_snapshot(snapshot)
 	if has_controls():
 		_mirror()  # the owner's game of a server process holds the Steam lobby the browser shows
+		if not _bans_sent:
+			_push_bans()
 	changed.emit()
 
 
@@ -557,6 +617,7 @@ func reset() -> void:
 	owner_id = HOST_ID
 	dedicated = false
 	_open = false
+	_bans_sent = false
 	sprays.clear()
 	_load_privacy()
 
