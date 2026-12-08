@@ -535,6 +535,56 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	want = mate.global_position + Vector3(0, 1.25, 0) + mate.global_basis.z * 0.32
 	_check(view.gem.global_position.distance_to(want) < 0.001 and view.gem.global_position.distance_to(s.tag_pos) > 1.0, "...following the holder's own node as it moves and turns")
 	_check(is_zero_approx(view.gem.transparency) and is_equal_approx(view.light.light_energy, view.light_energy), "...solid and fully lit on a holder in plain sight")
+	# the countdown wall highlight (docs/decisions/2026-12-08-tag-runner-highlight.md)
+	var now: int = int(_match.now_tick.call())
+	var rate: int = NetworkTime.tickrate
+	var lit_ticks: int = roundi(_match.tuning.highlight_time * rate)
+	_check(is_equal_approx(TagTuning.new().highlight_time, 15.0), "the runner shows through walls in the last 15 s by default")
+	_check(s.highlight_fraction(now) < 0.0 and is_zero_approx(mate.visuals.highlight_alpha()), "TagView: no wall highlight with the clock nearly full")
+	var saved_end: int = s.end_tick
+	s.end_tick = now + lit_ticks + 2
+	_check(s.highlight_fraction(now) < 0.0, "...still none just before the last 15 s")
+	s.end_tick = now + lit_ticks
+	_check(is_equal_approx(s.highlight_fraction(now), 1.0), "...it starts at 15 s left (%.3f)" % s.highlight_fraction(now))
+	s.end_tick = now + lit_ticks / 2
+	view.refresh(0.0)
+	var lit: float = mate.visuals.highlight_alpha()
+	_check(lit > 0.0 and absf(s.highlight_fraction(now) - 0.5) < 0.01, "TagView: in the last 15 s the runner is highlighted (alpha %.2f)" % lit)
+	_check(mate.visuals.highlight_color().is_equal_approx(view.pulse_color(PlayerColors.TEAM[s.holding_team], view.pulse_value())) and is_equal_approx(view.pulse_color(PlayerColors.TEAM[s.holding_team], 0.0).h, PlayerColors.TEAM[s.holding_team].h), "...in their team's color (%s)" % mate.visuals.highlight_color())
+	_check(is_equal_approx(lit, view.highlight_alpha), "...solid, so overlapping limbs don't stack into bright patches (alpha %.2f)" % lit)
+	_check(mate.visuals.highlight_draws_over_walls(), "...drawn over walls")
+	_check(mate.visuals.body_marks_stencil(), "...skipping the runner's own visible body (stencil), so it never glows over their hands or doubles where limbs overlap")
+	var low_a: float = INF
+	var high_a: float = -INF
+	for i: int in 30:
+		view.refresh(0.05)
+		var c: Color = mate.visuals.highlight_color()
+		low_a = minf(low_a, c.r + c.g + c.b)
+		high_a = maxf(high_a, c.r + c.g + c.b)
+	_check(high_a - low_a > 0.3, "...pulsing brighter and back (%.2f to %.2f)" % [low_a, high_a])
+	_check(view.pulse_rate(0.0) > view.pulse_rate(1.0), "...faster as the clock runs out (%.1f Hz at 0 s, %.1f at 15 s)" % [view.pulse_rate(0.0), view.pulse_rate(1.0)])
+	mate.slots.active = load(HIDER) as Ability
+	mate.slots.invis_t = 3.0
+	view.refresh(0.0)
+	var full: float = view.highlight_alpha
+	var ho: float = mate.visuals.opacity()
+	mate.visuals._process(0.0)  # the cloak goes on
+	var hl := mate.visuals.find_child("Highlight", true, false) as MeshInstance3D
+	_check(hl != null and hl.material_override is StandardMaterial3D and (hl.material_override as StandardMaterial3D).depth_test == BaseMaterial3D.DEPTH_TEST_INVERTED, "...the cloak leaves the highlight's own look on")
+	_check(absf(mate.visuals.highlight_alpha() - full * ho) < 0.001, "...a hidden (Hider) runner's highlight fades with them (%.3f, wanted %.3f)" % [mate.visuals.highlight_alpha(), full * ho])
+	mate.slots.invis_t = 0.0
+	mate.slots.active = null
+	mate.life.alive = false
+	view.refresh(0.0)
+	_check(is_zero_approx(mate.visuals.highlight_alpha()), "...off while the runner is dead")
+	mate.life.alive = true
+	s.end_tick = saved_end
+	view.refresh(0.0)
+	_check(is_zero_approx(mate.visuals.highlight_alpha()), "...off again with time back on the clock")
+	_check(not mate.visuals.body_marks_stencil(), "...and the body stops marking the stencil")
+	s.end_tick = now + lit_ticks / 2  # left lit for the drop below: dropping clears it
+	view.refresh(0.0)
+	_check(mate.visuals.highlight_alpha() > 0.0, "...lit again near the end")
 	mate.slots.active = load(HIDER) as Ability
 	mate.slots.invis_t = 3.0
 	var o: float = mate.visuals.opacity()
@@ -557,12 +607,19 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	view.refresh(0.0)
 	_check(s.phase == TagRound.Phase.DROPPED and view.gem.visible and view.beacon.visible and _flat(view.gem.global_position, s.tag_pos) < 0.01, "TagView: dropped, it lies there with its beacon")
 	_check(is_zero_approx(view.gem.transparency) and is_equal_approx(view.light.light_energy, view.light_energy), "...solid and fully lit, though a hidden player dropped it (transparency %.2f)" % view.gem.transparency)
+	_check(is_zero_approx(mate.visuals.highlight_alpha()), "TagView: dropping the tag takes the runner's wall highlight off")
+	s.end_tick = saved_end
 	mate.slots.invis_t = 0.0
 	mate.slots.active = null
 	# worn by you (this game's own player)
 	await _take(_p)
 	view.refresh(0.0)
 	_check(s.holder == 1 and not view.gem.visible and not view.beacon.visible and not view.light.visible, "TagView: held by you it's hidden")
+	var end_before: int = s.end_tick
+	s.end_tick = int(_match.now_tick.call()) + 60
+	view.refresh(0.0)
+	_check(is_zero_approx(_p.visuals.highlight_alpha()), "TagView: no wall highlight on your own body")
+	s.end_tick = end_before
 	# a runner kill that takes an Interlink pair with it counts twice
 	var other: Player = await _new_player(5)
 	enemy.slots.active = load(INTERLINK) as Ability

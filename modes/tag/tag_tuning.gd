@@ -34,6 +34,10 @@ extends Resource
 ## Seconds taken off the clock when the runner gets a kill.
 @export var runner_kill_reward: float = 5.0
 
+@export_group("Runner highlight")
+## In the last this many seconds of a held tag, the runner shows through walls to everyone.
+@export var highlight_time: float = 15.0
+
 @export_group("Round spawns")
 ## The two teams' zones may differ by this much (m) in distance to the tag.
 @export var even_distance_tolerance: float = 10.0
