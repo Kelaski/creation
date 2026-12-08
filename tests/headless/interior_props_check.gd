@@ -18,7 +18,7 @@ const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grim
 ## V3 (visual pass): textures by object type, each with the city material(s) that wear it.
 const V3_TEXTURES: Dictionary = {
 	"siding": ["plaster_rust", "plaster_lime"], "stone": ["stone"], "stucco": ["stucco"],
-	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
+	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint", "panel_teal", "panel_orange", "panel_white", "panel_gray"],
 	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino"],
 	"carpet": ["carpet_purple"], "fabric": ["fabric"], "asphalt": ["asphalt"], "paving": ["paving"],
 	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel"],
@@ -73,6 +73,11 @@ const PIECES: Dictionary = {
 	"theater_seats": {"solid": true, "size": Vector3(2.3, 1.0, 0.7)},
 	"ticket_booth": {"solid": true, "size": Vector3(1.6, 2.4, 1.2), "lights": 1},
 	"popcorn_counter": {"solid": true, "size": Vector3(2.0, 1.9, 0.8)},
+	"mall_kiosk": {"solid": true, "size": Vector3(1.9, 2.4, 1.25), "lights": 1},
+	"mall_bench": {"solid": true, "size": Vector3(1.9, 0.9, 0.6)},
+	"mall_planter": {"solid": true, "size": Vector3(2.0, 2.8, 2.0)},
+	"food_table": {"solid": true, "size": Vector3(1.4, 0.9, 1.4)},
+	"clothes_rack": {"solid": true, "size": Vector3(1.65, 1.75, 0.6)},
 }
 
 var _failed: int = 0
