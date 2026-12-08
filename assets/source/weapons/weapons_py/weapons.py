@@ -292,7 +292,6 @@ def shotgun():
     bx((0.0, 0.05, -0.59), (0.004, 0.012, 0.006), "gun_dk")                  # bead post
     bl((0.0, 0.066, -0.59), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.072 (clear over the rib)
     tape_band(-0.155, -0.135, 0.021, 0.041, 0.0005)                          # duct tape where barrel meets receiver
-    bx((0.0245, -0.03, -0.145), (0.002, 0.012, 0.014), "tape", pitch=-20)   # its loose end
     # Side saddle: four spare shells standing in an elastic carrier on the left.
     bx((-0.033, -0.002, -0.02), (0.004, 0.022, 0.064), "gun_dk")
     for k in range(4):
@@ -303,8 +302,8 @@ def shotgun():
     # Grip, seated in the receiver; trigger guard closed at both ends.
     ob = bx((0.0, -0.085, 0.097), (0.019, 0.052, 0.026), "grip", pitch=-18)
     ob["bevel"] = 0.009
-    for k in range(3):
-        bx((0.0, -0.075 - k * 0.022, 0.072 - k * 0.007), (0.0205, 0.004, 0.0065), "gun_dk", pitch=-18)
+    for side in (-1, 1):                                                      # checkered side panels
+        bx((side * 0.0195, -0.09, 0.0986), (0.0012, 0.032, 0.015), "gun_dk", pitch=-18)
     bx((0.0, -0.079, 0.04), (0.004, 0.003, 0.037), "gun_dk")                 # trigger guard: bottom bar
     bx((0.0, -0.064, 0.006), (0.004, 0.018, 0.003), "gun_dk")                # and its front upright into the receiver
     bx((0.0, -0.059, 0.045), (0.003, 0.012, 0.004), "gun_lt", pitch=-20)     # trigger
