@@ -17,6 +17,10 @@
 - After editing a `.gd` file, check the editor output for parse errors. Save edited `.tscn` / `.tres` via MCP.
 - Never edit `project.godot` directly (use MCP project tools). Never kill Godot processes: the user's editor runs the same binary.
 
+## Opening Godot and Blender (user's PC)
+- Before using the godot-ai or blender MCP tools, run `powershell -ExecutionPolicy Bypass -File tools\open_apps.ps1 godot|blender|all`. It opens only what isn't open yet and returns once the MCP connection is up (exit 0). Don't ask the user to open the apps or press Connect first.
+- Never close or restart an editor or Blender the user has open. If the script says it isn't ready, report what it printed.
+
 ## Testing
 - Headless checks: `tests/tools/run_headless.sh <name>` (in `tests/headless/`); they print only FAIL lines, `CHECK_VERBOSE=1` shows PASS too. Editor suite: MCP `test_run`.
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`); standalone runs overwrite the user's `lobby_net_check.log`.
