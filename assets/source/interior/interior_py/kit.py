@@ -13,7 +13,8 @@ import os
 
 KIT = ["lockers", "bleachers", "teacher_desk", "school_desk", "arcade_cabinet", "shelf", "counter",
        "sofa", "fridge", "wardrobe", "bookcase", "kitchen_counter", "shelf_looted",
-       "teller_counter", "vault_shelf", "reading_table", "card_catalog"]
+       "teller_counter", "vault_shelf", "reading_table", "card_catalog",
+       "theater_seats", "ticket_booth", "popcorn_counter"]
 
 # Shared city materials: texture, uv scale (tiles per meter), tint -- kept equal to the .tres files.
 CITY = {
@@ -1071,6 +1072,149 @@ def _door_chips(w, h, rc, n, big):
             continue
         out.append((cx, cy, hx, hy, rl, ex, ey))
     return [o[:5] for o in out]
+
+
+FONT35 = {
+    "A": "010 101 111 101 101", "B": "110 101 110 101 110", "C": "111 100 100 100 111", "E": "111 100 110 100 111",
+    "F": "111 100 110 100 100", "G": "111 100 101 101 111", "H": "101 101 111 101 101", "I": "111 010 010 010 111",
+    "K": "101 101 110 101 101", "L": "100 100 100 100 111", "N": "111 101 101 101 101", "O": "111 101 101 101 111",
+    "P": "111 101 111 100 100", "R": "111 101 110 101 101", "S": "111 100 111 001 111", "T": "111 010 010 010 010",
+    "U": "101 101 101 101 111", "W": "101 101 101 111 101", " ": "000 000 000 000 000",
+}
+
+
+def block_text(put, text, a, y, u, right=1):
+    """Block letters (3 x 5 cells of u) centered on (a, y): put(a0, a1, y0, y1) per run of cells.
+    right: +1 / -1, which way along a the reader's right is."""
+    x = -(4 * len(text) - 1) * u / 2
+    for ch in text:
+        for (j, row) in enumerate(FONT35[ch].split()):
+            i = 0
+            while i < 3:
+                k = i
+                while k < 3 and row[k] == "1":
+                    k += 1
+                if k > i:
+                    e0, e1 = sorted((a + right * (x + i * u), a + right * (x + k * u)))
+                    put(e0, e1, y + (1.5 - j) * u, y + (2.5 - j) * u)
+                i = k + 1
+        x += 4 * u
+
+
+COLORS.update({"velvet": (0.56, 0.08, 0.10), "velvet_dk": (0.36, 0.05, 0.08), "popcorn": (0.97, 0.88, 0.56)})
+
+
+def theater_seats():
+    """Four theater seats in a row on iron standards: walnut shells, buttoned velvet, most seats
+    tipped up, one down with a bucket of popcorn, one torn out. Front towards -Z."""
+    xs = (-0.84, -0.28, 0.28, 0.84)
+    for k in range(5):
+        x = -1.12 + 0.56 * k
+        ob("Standard", (x, 0.31, 0.06), (0.018, 0.29, 0.035), "steel_dk")
+        ob("StandardFoot", (x, 0.012, 0.06), (0.03, 0.012, 0.2), "steel_dk")
+        ob("StandardArm", (x, 0.58, -0.05), (0.016, 0.02, 0.2), "steel_dk")
+        ob("Armrest", (x, 0.615, -0.05), (0.03, 0.016, 0.22), "city_oak")
+    H2 = lambda base, x, hw, pts, mk: _hull(base, [(x + e * hw, y, z) for e in (-1, 1) for (y, z) in pts], mk, False)
+    for (k, x) in enumerate(xs):
+        H2("BackShell", x, 0.25, ((0.4, 0.2), (0.4, 0.225), (0.98, 0.33), (0.98, 0.36)), "city_walnut")
+        H2("BackPad", x, 0.215, ((0.45, 0.14), (0.45, 0.205), (0.93, 0.25), (0.93, 0.32)), "velvet")
+        for (dx, t) in ((-0.1, 0.35), (0.1, 0.35), (0.0, 0.6), (-0.1, 0.85), (0.1, 0.85)):
+            ob("Button", (x + dx, 0.45 + 0.48 * t, 0.139 + 0.11 * t), (0.013, 0.013, 0.008), "gold")
+        ob("SeatNumber", (x, 0.9, 0.357), (0.04, 0.022, 0.012), "brass")
+        if k == 1:  # down
+            ob("SeatPan", (x, 0.405, -0.1), (0.235, 0.018, 0.22), "city_walnut")
+            ob("SeatPad", (x, 0.458, -0.1), (0.225, 0.035, 0.21), "velvet")
+            lo, hi = (0.07, 0.493), (0.1, 0.69)
+            _hull("Bucket", [(x + q * math.cos(t), y, -0.12 + q * math.sin(t)) for (q, y) in (lo, hi) for t in [2 * math.pi * i / 10 for i in range(10)]], "red", False)
+            g = rng(631)
+            for _i in range(9):
+                ob("Popcorn", (x + g.uniform(-0.06, 0.06), 0.7 + g.uniform(0.0, 0.02), -0.12 + g.uniform(-0.06, 0.06)), (0.018, 0.016, 0.018), "popcorn", yaw=g.uniform(0, 90), roll=g.uniform(0, 45))
+        elif k != 3:  # tipped up
+            H2("SeatPan", x, 0.235, ((0.43, 0.035), (0.43, 0.065), (0.83, 0.1), (0.83, 0.13)), "city_walnut")
+            H2("SeatPad", x, 0.222, ((0.45, 0.072), (0.45, 0.12), (0.81, 0.137), (0.81, 0.18)), "velvet_dk")
+        else:  # torn out: the bare hinge bar, stuffing coming out of the back
+            ob("HingeBar", (x, 0.42, 0.1), (0.262, 0.012, 0.012), "steel_dk")
+            ob("Stuffing", (x - 0.06, 0.62, 0.17), (0.07, 0.05, 0.025), "cream", roll=24)
+            ob("Stuffing", (x + 0.05, 0.69, 0.185), (0.045, 0.04, 0.025), "cream", roll=-15)
+    colbox(0, -1.15, 1.15, 0.0, 0.98, 0.1, 0.36)
+    colbox(1, -1.15, 1.15, 0.0, 0.5, -0.32, 0.1)
+
+
+def ticket_booth():
+    """A lobby ticket booth: a panelled walnut base, a brass-barred window, a lit TICKETS board with
+    bulbs round it. Front towards -Z (the clerk's light hangs in ticket_booth.tscn)."""
+    ob("Plinth", (0, 0.06, 0), (0.78, 0.06, 0.58), "black")
+    ob("Base", (0, 0.555, 0), (0.75, 0.435, 0.55), "city_walnut")
+    for x in (-0.49, 0.0, 0.49):
+        ob("PanelRim", (x, 0.56, -0.56), (0.215, 0.33, 0.012), "city_oak")
+        ob("PanelField", (x, 0.56, -0.575), (0.165, 0.28, 0.008), "velvet")
+    for s in (-1, 1):
+        ob("SideRim", (s * 0.76, 0.56, 0), (0.012, 0.33, 0.45), "city_oak")
+        ob("SideField", (s * 0.775, 0.56, 0), (0.008, 0.28, 0.4), "velvet")
+    ob("Sill", (0, 1.02, 0), (0.8, 0.03, 0.6), "city_marble")
+    for x in (-0.7, 0.7):
+        for z in (-0.5, 0.5):
+            ob("Post", (x, 1.525, z), (0.05, 0.475, 0.05), "city_walnut")
+            ob("PostCap", (x, 1.95, z), (0.065, 0.025, 0.065), "gold")
+    ob("BackWall", (0, 1.525, 0.5), (0.65, 0.475, 0.03), "city_walnut")
+    for k in range(7):
+        ob("BackCurtain", (-0.54 + 0.18 * k, 1.5, 0.45), (0.07, 0.42, 0.018), "velvet" if k % 2 else "velvet_dk")
+    for k in range(8):  # the brass bars, a gap in the middle to pass the tickets
+        x = -0.56 + 0.16 * k
+        y0 = 1.32 if k in (3, 4) else 1.05
+        cyl("Bar", x, y0, 2.0, -0.5, 0.011, "brass", 6)
+    ob("BarRail", (0, 1.32, -0.5), (0.65, 0.014, 0.016), "brass")
+    for s in (-1, 1):
+        ob("SidePane", (s * 0.7, 1.5, 0), (0.005, 0.43, 0.45), "city_glass")
+    ob("Roll", (0.3, 1.1, -0.15), (0.07, 0.05, 0.05), "red")
+    ob("TicketStrip", (0.3, 1.054, -0.33), (0.03, 0.003, 0.13), "yellow", yaw=8)
+    ob("CashBox", (-0.3, 1.11, 0.1), (0.15, 0.06, 0.11), "green_tin")
+    ob("Roof", (0, 2.04, 0), (0.8, 0.04, 0.6), "city_walnut")
+    ob("Board", (0, 2.23, -0.02), (0.72, 0.15, 0.5), "velvet")
+    ob("BoardLit", (0, 2.23, -0.528), (0.6, 0.105, 0.008), "marquee")
+    block_text(lambda a0, a1, y0, y1: ob("Letter", ((a0 + a1) / 2, (y0 + y1) / 2, -0.541), ((a1 - a0) / 2, (y1 - y0) / 2, 0.005), "black"),
+               "TICKETS", 0.0, 2.23, 0.034, -1)
+    for k in range(9):
+        for y in (2.1, 2.36):
+            ball("Bulb", (-0.66 + 0.165 * k, y, -0.53), 0.018, "bulb", 3, 6)
+    colbox(0, -0.8, 0.8, 0.0, 2.4, -0.6, 0.6)
+
+
+def popcorn_counter():
+    """A concession counter with a popcorn machine on it: striped front, glass case half full, a
+    kettle, buckets, a spill. Front towards -Z."""
+    ob("Kick", (0, 0.05, 0.02), (0.95, 0.05, 0.34), "black")
+    ob("Body", (0, 0.52, 0.01), (0.97, 0.42, 0.36), "city_walnut")
+    for k in range(12):
+        ob("Stripe", (-0.88 + 0.16 * k, 0.52, -0.358), (0.08, 0.36, 0.008), "red" if k % 2 else "cream")
+    for y in (0.14, 0.9):
+        ob("FrontRail", (0, y, -0.365), (0.97, 0.025, 0.018), "brass")
+    ob("Top", (0, 0.97, 0), (1.0, 0.03, 0.4), "city_marble")
+    X = -0.42
+    ob("MachineBase", (X, 1.06, 0.02), (0.33, 0.06, 0.28), "red")
+    for dx in (-0.3, 0.3):
+        for z in (-0.23, 0.27):
+            ob("MachinePost", (X + dx, 1.37, z), (0.018, 0.25, 0.018), "brass")
+    for (c, h) in (((X, 1.37, -0.23), (0.28, 0.25, 0.004)), ((X, 1.37, 0.27), (0.28, 0.25, 0.004)), ((X - 0.3, 1.37, 0.02), (0.004, 0.25, 0.23)), ((X + 0.3, 1.37, 0.02), (0.004, 0.25, 0.23))):
+        ob("MachinePane", c, h, "city_glass")
+    g = rng(641)
+    _hull("PopcornHeap", [(X + dx, y, 0.02 + dz) for (dx, dz, y) in ((-0.27, -0.2, 1.122), (0.27, -0.2, 1.122), (-0.27, 0.2, 1.122), (0.27, 0.2, 1.122), (-0.27, 0.2, 1.24), (0.0, 0.1, 1.3), (0.27, -0.1, 1.2))], "popcorn", False)
+    for _i in range(16):
+        ob("Popcorn", (X + g.uniform(-0.2, 0.2), 1.27 + g.uniform(-0.03, 0.04), 0.06 + g.uniform(-0.1, 0.1)), (0.02, 0.018, 0.02), "popcorn", yaw=g.uniform(0, 90), roll=g.uniform(0, 45))
+    cyl("Kettle", X, 1.42, 1.54, 0.05, 0.09, "chrome", 12)
+    cyl("KettleRod", X, 1.54, 1.63, 0.05, 0.012, "steel_dk", 6)
+    ob("MachineRoof", (X, 1.66, 0.02), (0.35, 0.04, 0.3), "red")
+    ob("MachineSign", (X, 1.79, 0.02), (0.3, 0.09, 0.03), "marquee")
+    block_text(lambda a0, a1, y0, y1: ob("Letter", ((a0 + a1) / 2, (y0 + y1) / 2, -0.018), ((a1 - a0) / 2, (y1 - y0) / 2, 0.005), "black"),
+               "POPCORN", X, 1.79, 0.019, -1)
+    for (x, z, n) in ((0.25, 0.1, 4), (0.5, 0.15, 2)):
+        for i in range(n):
+            y = 1.0 + 0.045 * i
+            _hull("Bucket", [(x + q * math.cos(t), yy, z + q * math.sin(t)) for (q, yy) in ((0.065, y), (0.09, y + 0.16)) for t in [2 * math.pi * j / 10 for j in range(10)]], "red" if i % 2 == 0 else "cream", False)
+    for _i in range(14):
+        ob("Popcorn", (g.uniform(0.0, 0.85), 1.016, g.uniform(-0.33, -0.08)), (0.016, 0.014, 0.016), "popcorn", yaw=g.uniform(0, 90))
+    colbox(0, -1.0, 1.0, 0.0, 1.0, -0.4, 0.4)
+    colbox(1, -0.77, -0.07, 1.0, 1.7, -0.28, 0.32)
 
 
 def door(w=1.0, h=2.2, damage=0, x0=0.0, paint="city_doorpaint", leaf="Leaf"):

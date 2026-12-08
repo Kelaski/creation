@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/interior/theater_seats.glb" id="1_model"]
+
+[node name="theater_seats" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]

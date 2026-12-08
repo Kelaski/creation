@@ -70,6 +70,9 @@ const PIECES: Dictionary = {
 	"vault_shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.5)},
 	"reading_table": {"solid": true, "size": Vector3(2.0, 0.9, 1.8)},
 	"card_catalog": {"solid": true, "size": Vector3(1.5, 1.6, 0.6)},
+	"theater_seats": {"solid": true, "size": Vector3(2.3, 1.0, 0.7)},
+	"ticket_booth": {"solid": true, "size": Vector3(1.6, 2.4, 1.2), "lights": 1},
+	"popcorn_counter": {"solid": true, "size": Vector3(2.0, 1.9, 0.8)},
 }
 
 var _failed: int = 0
