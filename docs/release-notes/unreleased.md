@@ -6,3 +6,4 @@
 **Fixed**
 - Friends-only lobbies now show up for your Steam friends in the lobby browser.
 - The host can now see the Invite friends button.
+- Phantom no longer makes you immune to damage: you can be shot, hit and blasted while phasing.

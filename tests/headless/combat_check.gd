@@ -380,17 +380,17 @@ func _no_damage_to_untouchables() -> void:
 	v.slots.phasing = 2.0
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 100.0), "no damage to a phasing player (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "a phasing (Phantom) player takes damage like anyone else (hp %.1f)" % _hp(v))
 	v.slots.phasing = 0.0
 	# dead
 	v.life.alive = false
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 100.0), "no damage to a dead player (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "no damage to a dead player (hp %.1f)" % _hp(v))
 	v.life.alive = true
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 80.0), "...and normal damage again after (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 60.0), "...and normal damage again after (hp %.1f)" % _hp(v))
 	await _park(v)
 
 
