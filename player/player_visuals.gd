@@ -6,6 +6,7 @@ extends Node3D
 ## into the crouched pose with PlayerHitboxes.part_transform, the same numbers the hitboxes use, and
 ## the arms and the held gun drop with the torso; a quick squash on landing.
 
+const OUTLINE_SHADER: Shader = preload("res://player/outline.gdshader")
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
 const DEFAULT_HIDER: HiderAbility = preload("res://abilities/active/hider.tres")
 ## The Bubble's color (bubble.gdshader's tint; your own screen's vignette matches it).
@@ -16,6 +17,8 @@ const FLASH_FADE: float = 5.0
 ## How long the body takes to ease into or out of the crouch pose (s). The hitboxes snap with
 ## the (rewound) crouch state; only the drawing eases, like the camera's eye height.
 @export var crouch_time: float = 0.12
+## How much the body glows in its own color, so players stand out in shade and at night (0 = none).
+@export var self_light: float = 0.25
 @export var land_squash: float = 0.15
 @export var squash_recover: float = 4.0
 
@@ -153,7 +156,13 @@ func set_color(c: Color) -> void:
 	if _skin == null:
 		_skin = StandardMaterial3D.new()
 		_skin.roughness = 0.7
+		_skin.emission_enabled = true
+		_skin.emission_energy_multiplier = self_light
+		var line := ShaderMaterial.new()
+		line.shader = OUTLINE_SHADER
+		_skin.next_pass = line  # part of the skin, so the cloak (material_override) hides it too
 	_skin.albedo_color = c
+	_skin.emission = c
 	for mi: MeshInstance3D in body_meshes():
 		for i: int in mi.mesh.get_surface_count():
 			var m: Material = mi.mesh.surface_get_material(i)

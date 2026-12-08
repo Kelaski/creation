@@ -180,7 +180,7 @@ func test_rebind_and_reset() -> void:
 	_check(r[1] is InputEventMouseButton and (r[1] as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP and GameSettings.event_text(r[1] as InputEvent) == "Wheel up",
 			"a Wheel up binding survives a save and a load")
 	_check((a[0] == null) == (ability_first == null) and (a[0] == null or GameSettings.event_text(a[0] as InputEvent) == GameSettings.event_text(ability_first)), "the untouched primary slot survives too")
-	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and GameSettings.ACTIONS.has(&"self_kill") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.has(&"spray") and GameSettings.ACTIONS.size() == 15, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
+	_check(GameSettings.ACTIONS.has(&"interact") and GameSettings.ACTIONS.has(&"loadout") and not GameSettings.ACTIONS.has(&"self_kill") and GameSettings.ACTIONS.has(&"move_forward") and GameSettings.ACTIONS.has(&"spray") and GameSettings.ACTIONS.size() == 14, "every action can be rebound (%d)" % GameSettings.ACTIONS.size())
 	var cfg := ConfigFile.new()
 	cfg.set_value("bindings", "reload", "key:%d" % KEY_P)
 	cfg.save(PATH)
