@@ -72,11 +72,12 @@ func test_launcher_values() -> void:
 	_approx(w.blast_radius, 2.25, "blast")
 	_approx(w.knockback_speed, 12.0, "knockback")
 	_approx(w.knockback_lift, 4.48, "lift")
+	_approx(w.self_knockback, 0.5, "self_knockback")
 	_approx(w.max_life, 6.0, "max_life")
-	assert_eq(w.mag, 6)
-	_approx(w.rps, 0.5, "rps")
+	assert_eq(w.mag, 4)
+	_approx(w.rps, 1.67, "rps")
 	_approx(w.reload_per_round, 1.2, "reload_per_round")
-	_approx(w.max_damage, 75.0, "max_damage")
+	_approx(w.max_damage, 100.0, "max_damage")
 	_approx(w.max_hp, 100.0, "max_hp")
 
 
@@ -125,6 +126,5 @@ func test_grenade_speed_and_names() -> void:
 	assert_eq(Weapons.display_name("ar"), "Assault Rifle")
 	assert_eq(Weapons.display_name("bat"), "Spiked Bat")
 	assert_eq(Weapons.display_name("thrown"), "Thrown Gun")
-	assert_eq(Weapons.display_name("suicide"), "Suicide")
 	assert_eq(Weapons.display_name("stuck"), "Stuck in a Wall")
 	assert_eq(Weapons.display_name("zzz"), "zzz")

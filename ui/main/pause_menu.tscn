@@ -46,11 +46,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Settings"
 
-[node name="SelfKill" type="Button" parent="Center/Panel/Box" unique_id=623635686]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Kill yourself"
-
 [node name="Leave" type="Button" parent="Center/Panel/Box" unique_id=1848821708]
 unique_name_in_owner = true
 layout_mode = 2

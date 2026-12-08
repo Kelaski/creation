@@ -2,8 +2,7 @@ class_name LinkBeams
 extends Node3D
 ## Interlink's tether (docs/decisions/2026-12-05-ability-effects.md): a glowing gold cord from each
 ## Interlink user's chest to their partner's, seen by everyone, with beads of light running along
-## it while the two are close enough to share damage and healing (the Interlink's reach) and dim and
-## slow past it. A gold ring bursts round both as the link is made. The pairs come from the host
+## it for as long as the link holds, however far apart the two are. A gold ring bursts round both as the link is made. The pairs come from the host
 ## (Combat.link_view, render-only); a cord shows only while its user's own rewound state still has
 ## the link on and both are alive, so it goes the moment the link breaks. The link being made also
 ## chimes ("link_made"). Made by Effects.
@@ -13,13 +12,19 @@ const SHADER: Shader = preload("res://combat/link_beam.gdshader")
 const RADIUS: float = 0.035
 const CHEST: Vector3 = Vector3(0.0, 1.1, 0.0)
 const FADE: float = 0.2  ## s a cord takes to come and go
-const SHARE_FADE: float = 0.3  ## s it takes to brighten or dim as you cross the reach
 const RING_TIME: float = 0.4
 const G_RING: StringName = &"fx_link_ring"
 
 var combat: Combat
-## user id -> {"node": Node3D, "mat": ShaderMaterial, "strength": float, "sharing": float, "mate": int}
+## user id -> {"node": Node3D, "mat": ShaderMaterial, "strength": float, "mate": int}
 var _beams: Dictionary[int, Dictionary] = {}
+
+
+func _init() -> void:
+	# After every player is placed for the frame (RemoteView 50, TickInterpolator): read earlier, a
+	# player is still where netfox's newest state has them on frames that ran a tick, and where
+	# they were last drawn on frames that didn't, so the cord's ends jumped back and forth.
+	process_priority = 100
 
 
 func attach(c: Combat) -> void:
@@ -59,13 +64,9 @@ func update(delta: float) -> void:
 			continue
 		var from: Vector3 = a.global_position + CHEST
 		var to: Vector3 = m.global_position + CHEST
-		var il := a.slots.active as InterlinkAbility
-		var sharing: bool = il != null and a.global_position.distance_to(m.global_position) <= il.reach
-		b["sharing"] = move_toward(float(b["sharing"]), 1.0 if sharing else 0.0, delta / SHARE_FADE)
 		_place(node, from, to)
 		var mat: ShaderMaterial = b["mat"]
 		mat.set_shader_parameter(&"strength", b["strength"])
-		mat.set_shader_parameter(&"sharing", b["sharing"])
 		mat.set_shader_parameter(&"length_m", from.distance_to(to))
 
 
@@ -75,13 +76,14 @@ func beam_of(user: int) -> Node3D:
 	return b.get("node") as Node3D
 
 
-## How bright `user`'s cord is (0 gone .. 1 full) and how much it shows sharing (0 .. 1).
+## How bright `user`'s cord is (0 gone .. 1 full).
 func strength_of(user: int) -> float:
 	return float(_beams.get(user, {}).get("strength", 0.0))
 
 
-func sharing_of(user: int) -> float:
-	return float(_beams.get(user, {}).get("sharing", 0.0))
+## The material of `user`'s cord, or null.
+func material_of(user: int) -> ShaderMaterial:
+	return _beams.get(user, {}).get("mat") as ShaderMaterial
 
 
 func _on_link_view_changed(user: int, mate: int) -> void:
@@ -116,6 +118,7 @@ func _make(user: int) -> Dictionary:
 	mat.shader = SHADER
 	mat.set_shader_parameter(&"tint", COLOR)
 	mat.set_shader_parameter(&"strength", 0.0)
+	mat.set_shader_parameter(&"sharing", 1.0)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The cylinder's +y (its UV.y = 1 end) toward the partner, along the root's -z.
@@ -123,7 +126,7 @@ func _make(user: int) -> Dictionary:
 	mi.position = Vector3(0.0, 0.0, -0.5)
 	root.add_child(mi)
 	add_child(root)
-	return {"node": root, "mat": mat, "strength": 0.0, "sharing": 1.0, "mate": 0}
+	return {"node": root, "mat": mat, "strength": 0.0, "mate": 0}
 
 
 func _place(node: Node3D, from: Vector3, to: Vector3) -> void:
