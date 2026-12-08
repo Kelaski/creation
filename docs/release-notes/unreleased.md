@@ -1,5 +1,6 @@
 **New**
-- Medium map: new buildings (a mall, a columned theater, library and bank, a nightclub with a slide roof, an arcade and a parking garage), and indoor spawns. The mall (four floors of dead shops round an atrium, with a food court), the bank (with a vault to raid), the library (book stacks under a skylight), the theater (a lit marquee, rows of seats and a stage), the nightclub (a lit dance floor, a bar and a DJ booth), the arcade (rows of glowing cabinets, claw machines and a prize counter) and the parking garage (painted decks, parked cars and long ramps to slide down) are fully detailed. Doors on this map now open.
+- Players now have a simple human body in their chosen color, and shots hit its head, body and legs separately: a shot past the head or between the legs misses.
+- Medium map rebuilt: a four-floor mall, a bank with a vault to raid, a library, a theater, a nightclub with a slide roof, an arcade and a parking garage, all fully detailed, with indoor spawns and doors that open.
 
 **Changed**
 - Grenade launcher: a direct hit does 100 damage, and the blast's damage reaches a bit farther than its knockback, fading toward the edge.

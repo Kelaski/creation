@@ -696,9 +696,7 @@ func _name_tags() -> void:
 	var tag := other.visuals.get_node_or_null(NodePath(NameTags.TAG_NAME)) as Label3D
 	_check(tag != null and tag.visible, "name tag: a player in the crosshair shows their tag")
 	_check(tag != null and "Player 2" in tag.text, "name tag: shows the name (%s)" % (tag.text if tag else ""))
-	var body := other.visuals.get_node(^"Body") as MeshInstance3D
-	var mat := body.material_override as StandardMaterial3D
-	_check(mat != null and mat.albedo_color == PlayerColors.color_of(2), "body color: the player's color")
+	_check(other.visuals.body_color() == PlayerColors.color_of(2), "body color: the player's color")
 	_set_input(Vector2.ZERO, PI * 0.5)  # look away
 	for i: int in 40:
 		await get_tree().process_frame

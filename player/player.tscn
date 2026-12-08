@@ -16,12 +16,9 @@
 [ext_resource type="Script" uid="uid://c0irhw3e66by6" path="res://player/life.gd" id="12_yllr7"]
 [ext_resource type="Script" uid="uid://cj75snh787b3y" path="res://player/health.gd" id="13_kb6p2"]
 [ext_resource type="Script" uid="uid://bgwi161at5e0t" path="res://player/ability_visuals.gd" id="16_32hag"]
+[ext_resource type="PackedScene" uid="uid://lv2sswsqn2jj" path="res://assets/models/characters/player.glb" id="17_pbody"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_wodsf"]
-radius = 0.334
-height = 1.584
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_32hag"]
 radius = 0.334
 height = 1.584
 
@@ -54,13 +51,11 @@ script = ExtResource("7_wodsf")
 [node name="Visuals" type="Node3D" parent="." unique_id=1771561603]
 script = ExtResource("7_2ieo8")
 
-[node name="Body" type="MeshInstance3D" parent="Visuals" unique_id=1018339616]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.792, 0)
-mesh = SubResource("CapsuleMesh_32hag")
+[node name="Body" parent="Visuals" unique_id=1018339616 instance=ExtResource("17_pbody")]
 
 [node name="WorldModel" type="Node3D" parent="Visuals" unique_id=8566807]
 script = ExtResource("9_32hag")
-hold_position = Vector3(0.246, 1.012, -0.088)
+hold_position = Vector3(0.161, 1.107, -0.258)
 
 [node name="RollbackSynchronizer" type="Node" parent="." unique_id=1646067781 node_paths=PackedStringArray("root")]
 script = ExtResource("6_boad6")
