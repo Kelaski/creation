@@ -1,4 +1,5 @@
 **New**
+- The large map is finished: a downtown of detailed buildings you can enter, from a seven-floor office tower to a casino, a nightclub and a museum with a roof you can slide down.
 - Invite friends from inside the game: the lobby has its own friends list, and invites pop up in your friend's game.
 - The invite list shows your friends' Steam profile pictures.
 - More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.

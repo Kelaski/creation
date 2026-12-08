@@ -21,7 +21,7 @@ radii (medium 52 m, large 73 m), the border fence and gates, and the map fairnes
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | Build order | **Design both rosters and layouts together, then build medium first** (blockout, user playtest, detail), then large the same way | User, 2026-12-07 (Q1 A, as recommended): the two cities differ on purpose, and one map is proven before the bigger one | medium's playtest changes the rules for large |
-| Large arena | **Set aside.** Only the medium arena is finished for now (blockout, playtest, detail). The large roster below stays as a draft and nothing is built for it | User, 2026-12-07, after the medium blockout playtest: "set the large map aside, lets just finish the medium map" | the user asks for the large arena again |
+| Large arena | **Built in one pass: blockout, then full detail, in one PR.** The user plays it before the merge. It was set aside on 2026-12-07 ("set the large map aside, lets just finish the medium map"). Rejected: a separate blockout playtest first (the user was away and asked for the finished map) | User, 2026-12-08: "Now texture the Large Map", and "use recommended settings for all questions" | the playtest asks for layout changes |
 | Building styles | **Three new style generators: brutalist (Soviet-era blocks), Roman (tall columns), modern angular (slide slopes). Only houses and corner stores stay variants of small's generators.** Each city has its own character: medium is a civic and modern district, large is a brutalist downtown. Styles still mix within a map. Rejected: keeping five small-map types as variants on each map (reads as clones); everything new (houses and corner stores are fine as small background pieces) | User (Q2 A, as recommended) | a city still reads as a copy in playtest |
 | Slide slopes and roof access | **Slopes run from a low roof (two storeys at most) down to the ground or a terrace, and each counts as a roof access. Medium has 3 accesses (anchor, library, one slope building); large has 4 (anchor, library, two slope buildings).** Taller roofs stay stair-limited. Every slope top passes the perch and sightline checks. Slopes collide as smooth ramps, like stair flights (`2026-12-05-stairs-slide-as-slopes.md`) | User (Q3 A, as recommended). Rejected: ability-only slopes (most loadouts never use them); ground-level wedges only (no rooftop flow) | slope roofs become dominant perches |
 | Edge blockers | **None.** Built on medium (eight obstacles along the fence that stopped ground laps and fence wall-runs) and **removed the same day after the user's playtest**: "remove all the edge blockers". The fence stays a clear lane and a clear wall-run on every arena; the large arena gets none either | User, 2026-12-07, after playing the medium blockout. Earlier the same day: asked for them, ground only, then also against wall-runs | laps along the fence become a problem in play |
@@ -86,6 +86,36 @@ standable roof (medium Mall 16 m, large Office 28 m).
 - Tools: `tools/maps/medium_blockout.py` (roster and spawns into the scene),
   `tests/tools/arena_shots` (screenshots).
 
+## Large arena (2026-12-08)
+
+The user was away and asked for open questions to be noted and settled as recommended. Their reply to
+the five asked up front was "use recommended settings for all questions":
+
+- Roster: the 15 above, as drafted. Streets, park and lots stay; buildings moved only for the gap rules.
+- Spawns: 12, 4 of them indoors. `SPAWNS` in `tools/maps/large_blockout.py` holds the spots.
+- Rim domes moved inward to leave about 1.6 m to the fence, as on medium. No edge blockers.
+
+Settled while building:
+
+- The library's south door stands between two columns, not behind one, and every doorway has the clear
+  corridor `door_clearance_check` asks for.
+- The nightclub has no windows on purpose (a bunker), so `openings_check` does not ask it for glass.
+- Boarded panes are not recorded as glass.
+- Eleven new furniture pieces: bed, card table, court pew, cubicle, display case, judge's bench,
+  sculpture, server rack, slot machine, vending machine, weight bench.
+- Neon and lit signs throw `tod_neon` light without shadows. Every building has `tod_interior` light.
+- References: photos of many different buildings per style, so none copies one building. They are in the
+  private reference repo, never in this one.
+- `openings_check`, `art_audit_check` and `time_of_day_check` cover the large arena. `zfight_check` still
+  only lists it.
+- Long sightlines (`tests/tools/sightline_probe`, greybox against finished): 23,344 to 22,135 at offset 0,
+  25,556 to 25,304 at offset 0.5. Worse than greybox at offset 0: Spawn0 637 to 816, TagSpot72 1,827 to
+  1,955, TagSpot288 1,347 to 1,386, TeamZone90 399 to 429. New spawns with the most: SpawnStore 666,
+  SpawnOffice 546.
+- Draw cost (`frame_time_probe -- --arena=large`, RTX 3060, 1600x900, no players): 410 to 560 fps average,
+  586 to 2,162 draw calls, at most 2.8 million primitives. No occlusion, LOD or draw distances added. A
+  weaker GPU has not been measured.
+
 ## Open / deferred
 - Exact footprints, positions, blocker spots and marker counts: settled in each map's blockout.
-- Large's draw cost with 15 detailed buildings: measured after its blockout; occlusion or LOD if over budget.
+- Large on a weaker GPU and in a full match: not measured; occlusion or LOD if it is over budget there.

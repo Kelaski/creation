@@ -25,3 +25,5 @@ covers only a few frames per spot, and it varies by up to about 10% between iden
 
 The baseline belongs to one PC (`.superpowers/` is not committed), so compare only runs from the
 same PC and drivers. The check reports; it never fails a build.
+
+The probe also measures the large arena: run `frame_time_probe.tscn` with `-- --arena=large --out=<dir>`.
