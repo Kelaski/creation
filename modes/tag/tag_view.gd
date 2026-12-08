@@ -50,9 +50,11 @@ extends Node3D
 @export var light_energy: float = 2.0
 
 @export_group("Runner highlight")
-## The wall highlight's alpha at the bottom and top of each pulse.
-@export var highlight_alpha_low: float = 0.35
-@export var highlight_alpha_high: float = 0.8
+## The wall highlight's alpha (before Hider's fade). Solid, so overlapping limbs don't stack up
+## into brighter patches; the pulse brightens the color instead.
+@export var highlight_alpha: float = 1.0
+## How far toward white the team color goes at the top of each pulse (0 at the bottom).
+@export var pulse_whiten: float = 0.35
 ## Pulses a second as the highlight starts (15 s left) and as the clock reaches 0.
 @export var pulse_slow: float = 1.0
 @export var pulse_fast: float = 4.0
@@ -124,7 +126,7 @@ func refresh(delta: float) -> void:
 	if lit != null:
 		_pulse_phase = wrapf(_pulse_phase + delta * TAU * pulse_rate(lit_fraction), 0.0, TAU)
 		var team: int = clampi(state.holding_team, 0, 1)
-		lit.visuals.set_highlight(PlayerColors.TEAM[team], highlight_alpha_at(pulse_value()) * opacity)
+		lit.visuals.set_highlight(pulse_color(PlayerColors.TEAM[team], pulse_value()), highlight_alpha * opacity)
 	else:
 		_pulse_phase = 0.0
 	if shown:
@@ -146,9 +148,9 @@ func pulse_value() -> float:
 	return 0.5 + 0.5 * cos(_pulse_phase)
 
 
-## The highlight's alpha at pulse value `v` (before Hider's fade).
-func highlight_alpha_at(v: float) -> float:
-	return lerpf(highlight_alpha_low, highlight_alpha_high, v)
+## The highlight's color for team color `team` at pulse value `v`.
+func pulse_color(team: Color, v: float) -> Color:
+	return team.lerp(Color.WHITE, pulse_whiten * clampf(v, 0.0, 1.0))
 
 
 func _player(id: int) -> Player:

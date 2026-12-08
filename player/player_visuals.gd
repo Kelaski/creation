@@ -34,6 +34,7 @@ var _life: Life  ## the body is hidden while this says dead (whatever events fir
 var _cloak: ShaderMaterial  ## Hider's cloak on this body (Cloak), made the first time it is hidden
 var _cloaked: bool = false  ## drawn with the cloak now
 static var _scan_mat: StandardMaterial3D
+static var _outline_stencil: Shader  ## the outline, also writing HIGHLIGHT_STENCIL (made from OUTLINE_SHADER)
 var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
 var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
 var _skin: StandardMaterial3D  ## the body's material, in the player's color
@@ -187,6 +188,14 @@ func _mark_stencil(on: bool) -> void:
 		_skin.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 		_skin.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
 		_skin.stencil_reference = HIGHLIGHT_STENCIL
+		var line := _skin.next_pass as ShaderMaterial
+		if line != null:
+			if _outline_stencil == null:
+				_outline_stencil = Shader.new()
+				var code: String = OUTLINE_SHADER.code
+				var at: int = code.find(";", code.find("render_mode")) + 1
+				_outline_stencil.code = code.insert(at, "\nstencil_mode write, compare_always, %d;" % HIGHLIGHT_STENCIL)
+			line.shader = _outline_stencil if on else OUTLINE_SHADER
 	if _world_model == null:
 		return
 	if on and _stencil_mark == null:
@@ -209,7 +218,8 @@ func _mark_stencil(on: bool) -> void:
 
 ## Whether the visible body writes the highlight's stencil (it does while highlighted).
 func body_marks_stencil() -> bool:
-	return _skin != null and _skin.stencil_mode == BaseMaterial3D.STENCIL_MODE_CUSTOM
+	return _skin != null and _skin.stencil_mode == BaseMaterial3D.STENCIL_MODE_CUSTOM \
+			and (_skin.next_pass as ShaderMaterial).shader.code.contains("stencil_mode write")
 
 
 ## The wall highlight's alpha as last set (0: off).

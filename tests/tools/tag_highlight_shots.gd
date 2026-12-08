@@ -34,7 +34,7 @@ func _ready() -> void:
 	var blue: Color = PlayerColors.TEAM[1]
 	p.visuals.set_color(red)
 	await _shot("1_in_sight_no_highlight")
-	p.visuals.set_highlight(red, 0.8)
+	p.visuals.set_highlight(red, 1.0)
 	await _shot("2_in_sight_highlight")
 	var wall: MeshInstance3D = _wall()
 	add_child(wall)
@@ -42,15 +42,15 @@ func _ready() -> void:
 	wall.look_at(at + side, Vector3.UP)
 	p.visuals.set_highlight(red, 0.0)
 	await _shot("3_behind_wall_no_highlight")
-	p.visuals.set_highlight(red, 0.8)
+	p.visuals.set_highlight(red, 1.0)
 	await _shot("4_behind_wall_red")
 	p.visuals.set_color(blue)
-	p.visuals.set_highlight(blue, 0.35)
-	await _shot("5_behind_wall_blue_pulse_low")
+	p.visuals.set_highlight(blue.lerp(Color.WHITE, 0.35), 1.0)
+	await _shot("5_behind_wall_blue_pulse_top")
 	wall.queue_free()
 	p.slots.active = load(HIDER) as Ability
 	p.slots.invis_t = 10.0
-	p.visuals.set_highlight(blue, 0.8 * p.visuals.opacity())
+	p.visuals.set_highlight(blue, p.visuals.opacity())
 	for i: int in 4:
 		p.visuals._process(DT)
 		await get_tree().process_frame

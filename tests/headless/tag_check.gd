@@ -550,21 +550,23 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	view.refresh(0.0)
 	var lit: float = mate.visuals.highlight_alpha()
 	_check(lit > 0.0 and absf(s.highlight_fraction(now) - 0.5) < 0.01, "TagView: in the last 15 s the runner is highlighted (alpha %.2f)" % lit)
-	_check(mate.visuals.highlight_color().is_equal_approx(PlayerColors.TEAM[s.holding_team]), "...in their team's color (%s)" % mate.visuals.highlight_color())
+	_check(mate.visuals.highlight_color().is_equal_approx(view.pulse_color(PlayerColors.TEAM[s.holding_team], view.pulse_value())) and is_equal_approx(view.pulse_color(PlayerColors.TEAM[s.holding_team], 0.0).h, PlayerColors.TEAM[s.holding_team].h), "...in their team's color (%s)" % mate.visuals.highlight_color())
+	_check(is_equal_approx(lit, view.highlight_alpha), "...solid, so overlapping limbs don't stack into bright patches (alpha %.2f)" % lit)
 	_check(mate.visuals.highlight_draws_over_walls(), "...drawn over walls")
 	_check(mate.visuals.body_marks_stencil(), "...skipping the runner's own visible body (stencil), so it never glows over their hands or doubles where limbs overlap")
 	var low_a: float = INF
 	var high_a: float = -INF
 	for i: int in 30:
 		view.refresh(0.05)
-		low_a = minf(low_a, mate.visuals.highlight_alpha())
-		high_a = maxf(high_a, mate.visuals.highlight_alpha())
-	_check(high_a - low_a > 0.1 and low_a > 0.0, "...pulsing (%.2f to %.2f)" % [low_a, high_a])
+		var c: Color = mate.visuals.highlight_color()
+		low_a = minf(low_a, c.r + c.g + c.b)
+		high_a = maxf(high_a, c.r + c.g + c.b)
+	_check(high_a - low_a > 0.3, "...pulsing brighter and back (%.2f to %.2f)" % [low_a, high_a])
 	_check(view.pulse_rate(0.0) > view.pulse_rate(1.0), "...faster as the clock runs out (%.1f Hz at 0 s, %.1f at 15 s)" % [view.pulse_rate(0.0), view.pulse_rate(1.0)])
 	mate.slots.active = load(HIDER) as Ability
 	mate.slots.invis_t = 3.0
 	view.refresh(0.0)
-	var full: float = view.highlight_alpha_at(view.pulse_value())
+	var full: float = view.highlight_alpha
 	var ho: float = mate.visuals.opacity()
 	mate.visuals._process(0.0)  # the cloak goes on
 	var hl := mate.visuals.find_child("Highlight", true, false) as MeshInstance3D
