@@ -68,6 +68,25 @@ a Parking garage; large loses the Mall, the Theater, one House, one Corner store
 and gains two Housing blocks, a Courthouse, a Museum and a Sports hall. Anchors keep the tallest
 standable roof (medium Mall 16 m, large Office 28 m).
 
+## Medium blockout (2026-12-07)
+
+- Buildings keep the greybox lots, streets, park and rim. The two houses and the corner store are
+  small's models placed again (new signs); the house and the bungalow swapped lots to keep 2.5 m
+  streets. The library faces north and the garage's car entrance faces west: their south sides are
+  3 m alleys.
+- Spawns: 9 (was 6). Outdoor A to F (C and D moved off new sightlines), indoor G (parking garage,
+  behind the entrance baffle), H (a mall shop), I (nightclub, under the mezzanine). Blockout models
+  carry plain room lights so the indoor rule holds before the detail pass.
+- Edge blockers: 8 (five broken walls, two container stacks, one transformer house), each at least
+  8 m tall with a pent or ridge top, 27 to 50 m of fence apart. `edge_blockers_check` holds the
+  rule (no more than 52 m of free fence; ground lane and fence wall-run both blocked up to 7 m; a
+  way round each). A wall-run started above 8 m (from the mall roof, say) clears them.
+- Long sightlines (`tests/tools/sightline_probe`, greybox against blockout): 11,244 before, 10,395
+  after. Worse than greybox: TagSpotA 1,531 to 1,848, TagSpotB 1,234 to 1,450, SpawnA 117 to 170,
+  TeamZoneC 2 to 39, TeamZoneB 8 to 19. The rest are equal or better.
+- Tools: `tools/maps/medium_blockout.py` (roster, spawns and blockers into the scene),
+  `tests/tools/edge_scan` (free fence spots).
+
 ## Open / deferred
 - Exact footprints, positions, blocker spots and marker counts: settled in each map's blockout.
 - Large's draw cost with 15 detailed buildings: measured after its blockout; occlusion or LOD if over budget.

@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" uid="uid://sr8tpec5k7gw" path="res://assets/models/buildings/nightclub.glb" id="2_mdl"]
+
+[node name="nightclub" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"nightclub"
+sign_style = &"blade"
+sign_text = "CLUB FLUSH"
+sign_color = Color(0.12, 0.1, 0.18, 1)
+text_color = Color(1, 0.3, 0.75, 1)
+roof_access = true
+
+[node name="Model" parent="." instance=ExtResource("2_mdl")]
+
+[node name="Furniture" type="Node3D" parent="."]

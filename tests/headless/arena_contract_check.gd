@@ -25,16 +25,16 @@ const SMALL_ROSTER: Array[Dictionary] = [
 	{"type": &"bungalow", "floors": 1, "roof_access": false},
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(30, 26), "stories": 4}, # Mall (anchor)
-	{"footprint": Vector2(24, 20), "stories": 3}, # School
-	{"footprint": Vector2(22, 20), "stories": 2}, # Theater
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 10), "stories": 1}, # House
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 12), "stories": 1}, # Corner store
-	{"footprint": Vector2(15, 15), "stories": 2}, # Arcade
-	{"footprint": Vector2(16, 14), "stories": 2}, # Library
-	{"footprint": Vector2(18, 16), "stories": 2}, # Nightclub
+	{"type": &"mall", "floors": 4, "roof_access": true}, # anchor
+	{"type": &"library_roman", "floors": 2, "roof_access": true},
+	{"type": &"theater", "floors": 2, "roof_access": false},
+	{"type": &"bank", "floors": 2, "roof_access": false},
+	{"type": &"nightclub", "floors": 2, "roof_access": true}, # the slide roof
+	{"type": &"arcade_modern", "floors": 2, "roof_access": false},
+	{"type": &"parking_garage", "floors": 3, "roof_access": false},
+	{"type": &"house_north", "floors": 2, "roof_access": false},
+	{"type": &"bungalow", "floors": 1, "roof_access": false},
+	{"type": &"corner_store", "floors": 1, "roof_access": false},
 ]
 const LARGE_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(34, 30), "stories": 7}, # Office (anchor)
@@ -56,9 +56,14 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 4, 4, 7, false, SMALL_ROSTER, 0, "TagSpots", true, true)
-	await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
-	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
+	# CHECK_ARENAS=medium (or small,large) runs only those arenas: a faster loop while placing things.
+	var only: String = OS.get_environment("CHECK_ARENAS")
+	if only == "" or "small" in only.split(","):
+		await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 4, 4, 7, false, SMALL_ROSTER, 0, "TagSpots", true, true)
+	if only == "" or "medium" in only.split(","):
+		await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 9, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
+	if only == "" or "large" in only.split(","):
+		await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
 	await _selftest_building_contract()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -637,7 +642,10 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 			holes.append("a=%.1f" % rad_to_deg(a))
 	_check(holes.is_empty(), "%s: ground at y >= 0 right up to the Border (360 directions, 0.2 m inside it; %d holes%s)" % [size_name, holes.size(), "" if holes.is_empty() else ": " + ", ".join(holes.slice(0, 4))])
 	# Nothing else solid within 1.2 m of the ring: the motor's follow latch (MotorProbe.ray_hits mask)
-	# would end a border run on any other near-vertical face that close.
+	# would end a border run on any other near-vertical face that close. The medium and large
+	# arenas' EdgeBlockers are the one exception: ending a fence run is their job
+	# (docs/decisions/2026-12-07-medium-large-cities.md; edge_blockers_check holds their rules).
+	var edge_blockers: Node = arena.get_node_or_null(^"EdgeBlockers")
 	var follow_mask: int = (Motor.MASK_FULL | Motor.L_BORDER) & ~Motor.L_PLAYER & ~Motor.L_SKY
 	var ring_hits: int = 0
 	var ring_rays: int = 0
@@ -650,7 +658,7 @@ func _check_border_ring(arena: Node, border: ArenaBorder, floor_radius: float, c
 			var to: Vector3 = dir * (floor_radius + 0.5) + Vector3(0, h, 0)
 			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, follow_mask))
 			ring_rays += 1
-			if not hit.is_empty() and hit["collider"] == border.body():
+			if not hit.is_empty() and (hit["collider"] == border.body() or (edge_blockers != null and edge_blockers.is_ancestor_of(hit["collider"] as Node))):
 				ring_hits += 1
 			else:
 				intruders.append("a=%.1f h=%.1f %s" % [rad_to_deg(a), h, "miss" if hit.is_empty() else String((hit["collider"] as Node).get_path())])
@@ -1262,8 +1270,9 @@ func _hit_name(hit: Dictionary) -> String:
 
 ## The sky ceiling clears the tallest roof by this much (the old 12 m roof + 41 = 53 m small arena).
 const SKY_ABOVE_TALLEST: float = 41.0
-## Buildings that carry a roof exit: exactly two per modeled arena.
-const ROOF_ACCESS_COUNT: int = 2
+## Buildings that carry a roof exit, per arena: the anchor and the library, plus one building with
+## a slide roof on medium and two on large (docs/decisions/2026-12-07-medium-large-cities.md).
+const ROOF_ACCESS_COUNT: Dictionary = {"small": 2, "medium": 3, "large": 4}
 ## A roof exit stands on the roof, within this of roof_height().
 const ROOF_EXIT_TOL: float = 0.5
 ## Without roof_access, the end of the stair route is at least this far under the roof (no stair
@@ -1324,7 +1333,8 @@ func _check_building_contract(arena: Node, tag_spots: Array[Vector3], roster: Ar
 		else:
 			var route: PackedVector3Array = b.stair_route()
 			_check(not route.is_empty() and route[route.size() - 1].y < roof_y - NO_ROOF_ROUTE_GAP, "%s: no stair route up to its roof (last point %s, roof %.2f)" % [tag, route[route.size() - 1] if not route.is_empty() else "none", roof_y])
-	_check(access == ROOF_ACCESS_COUNT, "%s: exactly %d buildings have roof_access (%d)" % [size_name, ROOF_ACCESS_COUNT, access])
+	var want_access: int = int(ROOF_ACCESS_COUNT.get(size_name, 2))
+	_check(access == want_access, "%s: exactly %d buildings have roof_access (%d)" % [size_name, want_access, access])
 	_check_buildings_dont_overlap(arena, size_name)
 	if expect_park and arena.get_node_or_null(^"Streets") == null:
 		_check_park(arena, size_name)
