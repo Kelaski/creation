@@ -1,7 +1,7 @@
 # Player animations — decisions (2026-12-08)
 
 The MPFB placeholder body gets real animation for what other players see. keter, 2026-12-08
-(round 1, Q1-Q4: "go with recommended"; round 2, Q5-Q8: "go with recommended").
+(round 1, Q1-Q4: "go with recommended"; round 2, Q5-Q8: "go with recommended"; round 3, Q9-Q12: "recommended").
 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
@@ -14,11 +14,13 @@ The MPFB placeholder body gets real animation for what other players see. keter,
 | Direction of travel | **The upper body faces the aim; the legs run the way the player moves** (forward, backward and strafe clips blended, 8 directions). Rejected: forward cycle only (strafing skates); the whole body turning to the travel direction (hides the aim) | Others read both where you go and where you aim | — |
 | Looking up and down | **The spine, head and arms bend together to follow the aim** (`Player.seen_aim_dir()`), spread over chest and neck, so the gun points where the player aims. Visual only: at steep angles the drawn head sits a little off its hitbox. Rejected: arms and gun only; a 30-degree limit on the body bend | Looks right and shows the aim; the mismatch only shows near straight up or down | playtests show unfair head misses |
 | Fire and reload seen by others | **A recoil kick per shot and a real reload per weapon**, as long as the first-person one: magazine swap (rifle), shell by shell (shotgun), bolt (sniper), grenades (launcher), a full swing (bat). Rejected: one generic reload gesture; recoil only | Seeing an enemy reload is useful in a fight; the timings already exist in the weapon tables | — |
+| Left hand on the guns | **Each weapon has its own left-hand spot at the nearest point the arm can reach**, so the hand always touches the gun. Rejected: pulling the guns closer in third person (moves the gun and muzzle others see); one hold for every gun | No change to the gun's place or muzzle; closes the 12-07 open item | gun sizes change |
+| Ability poses | Made right after the movement and weapon set, from Claude's designs, reviewed together with the rest: grapple throws the left arm at the hook and the body trails; double jump tucks the knees; rocket jump is a legs-up tuck; Warp a crouched dash lean; Phantom a low hunched prowl; Hider arms hugged in; Magnet and Interlink an open left hand toward the target | keter (Q10 A): poses are cheap to change once seen | keter's review |
+| Delivery | One PR for the whole pass, pushed step by step, screenshots and a capture at the end | Steps build on each other | — |
 | Netcode | Nothing new in rollback. Clips are driven on each client from state it already has (motor state, velocity, `PlayerEvents` counters, weapon state, `seen_aim_dir()`) | Render-only rule | — |
 
 ## Open / deferred
-- Ability poses: second pass in this thread.
-- Death and hit reactions: not decided.
+- Death and hit reactions: left as they are for this pass (keter, Q9 A); decide after the movement set is in.
 - Taunts and idle fidgets.
 - Per-weapon left-hand placement on the long guns (carried over from the 12-07 record).
 - Third-person game references for wall-run, crouch walk and double jump are still missing in `creation-reference/animation`.
