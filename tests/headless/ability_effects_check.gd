@@ -66,7 +66,7 @@ func _warp_leaves_a_trail() -> void:
 	want.append_array(["streak", "sparks", "ring"])
 	_check(_spawned == want, "another player's blink: afterimage, echoes, streak, sparkles, ring (%s)" % [_spawned])
 	var streak: Node3D = _fx.find_child("WarpStreak", false, false) as Node3D
-	_check(streak != null and AbilityFx.STREAK_TIME >= 1.0, "the trail lingers about a second for enemies to follow")
+	_check(streak != null and AbilityFx.STREAK_TIME >= 1.95, "the trail lingers about two seconds for enemies to follow")
 	var after: Node3D = _fx.find_child("WarpAfterimage", false, false) as Node3D
 	_check(after != null and after.global_position.distance_to(from) < 0.01,
 		"the afterimage is where they blinked from (%s vs %s)" % [after.global_position if after else Vector3.ZERO, from])

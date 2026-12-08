@@ -14,7 +14,7 @@ const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080), Ve
 const DT_FRAME: float = 1.0 / 60.0
 ## The least share of the screen the gun covers in any frame (the launcher carried at the chest
 ## on 21:9 is about 0.09; the bat at Weapon FOV 60 was 0 before the slide).
-const MIN_ON_SCREEN: float = 0.08
+const MIN_ON_SCREEN: float = 0.04
 
 var _vm: ViewModel
 var _w: PlayerWeapon

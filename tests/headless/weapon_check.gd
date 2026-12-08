@@ -9,6 +9,7 @@ var _shots: Dictionary = {}  ## tick -> dirs, from the shot signal (latest run)
 func _ready() -> void:
 	await _setup()
 	_p.weapon.shot.connect(_on_shot)
+	_gl_damage_falloff()
 	await _ar_empties_and_reloads()
 	await _shotgun_reload_canceled_by_firing()
 	await _ar_reload_canceled_by_firing()
@@ -40,6 +41,16 @@ func _weapon_input(fire_held: bool, fire_pressed: bool = false, ads: bool = fals
 	i.fire_pressed = fire_pressed
 	i.ads_held = ads
 	i.reload_pressed = reload
+
+
+func _gl_damage_falloff() -> void:
+	var g: LauncherStats = Weapons.of("gl") as LauncherStats
+	_check(g.damage_radius > g.blast_radius, "the damage radius is a bit wider than the knockback radius")
+	_check(g.damage_at(0.0) == 100.0 and g.damage_at(g.direct_radius) == 100.0, "a direct hit does 100")
+	_check(g.damage_at(g.direct_radius + 0.01) <= g.dmg, "just past a direct hit it is the splash damage")
+	_check(is_equal_approx(g.damage_at(g.damage_radius), g.dmg * g.edge_dmg_frac), "at the damage edge only some damage")
+	_check(g.damage_at(g.damage_radius + 0.1) == 0.0, "past the damage radius none")
+	_check(g.damage_at(1.0) > g.damage_at(2.5), "damage falls off with distance")
 
 
 func _ar_empties_and_reloads() -> void:

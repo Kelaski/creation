@@ -48,7 +48,7 @@ const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0)}
 const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02}
 const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
-const VIEW_SCALE: Dictionary = {"gl": 0.85}
+const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	"ar": [Vector3.ZERO, Vector3.ZERO],

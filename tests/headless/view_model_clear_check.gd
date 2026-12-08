@@ -27,7 +27,7 @@ const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080)]
 var _vm: ViewModel
 ## Where a gun's top edge may sit on screen while carried at the chest, as shares of the half-height
 ## above center: high enough that some of it shows, low enough that it stays in the lower half.
-const CHEST_TOP_BAND: Vector2 = Vector2(-0.65, 0.05)
+const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
 
 var _w: PlayerWeapon
 var _cam: Camera3D
