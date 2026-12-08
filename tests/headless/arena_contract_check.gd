@@ -25,16 +25,16 @@ const SMALL_ROSTER: Array[Dictionary] = [
 	{"type": &"bungalow", "floors": 1, "roof_access": false},
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(30, 26), "stories": 4}, # Mall (anchor)
-	{"footprint": Vector2(24, 20), "stories": 3}, # School
-	{"footprint": Vector2(22, 20), "stories": 2}, # Theater
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 10), "stories": 1}, # House
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 12), "stories": 1}, # Corner store
-	{"footprint": Vector2(15, 15), "stories": 2}, # Arcade
-	{"footprint": Vector2(16, 14), "stories": 2}, # Library
-	{"footprint": Vector2(18, 16), "stories": 2}, # Nightclub
+	{"type": &"mall", "floors": 4, "roof_access": true}, # anchor
+	{"type": &"library_roman", "floors": 2, "roof_access": true},
+	{"type": &"theater", "floors": 2, "roof_access": false},
+	{"type": &"bank", "floors": 2, "roof_access": false},
+	{"type": &"nightclub", "floors": 2, "roof_access": true}, # the slide roof
+	{"type": &"arcade_modern", "floors": 2, "roof_access": false},
+	{"type": &"parking_garage", "floors": 3, "roof_access": false},
+	{"type": &"house_north", "floors": 2, "roof_access": false},
+	{"type": &"bungalow", "floors": 1, "roof_access": false},
+	{"type": &"corner_store", "floors": 1, "roof_access": false},
 ]
 const LARGE_ROSTER: Array[Dictionary] = [
 	{"footprint": Vector2(34, 30), "stories": 7}, # Office (anchor)
@@ -56,9 +56,14 @@ const LARGE_ROSTER: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 4, 4, 7, false, SMALL_ROSTER, 0, "TagSpots", true, true)
-	await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 6, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
-	await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
+	# CHECK_ARENAS=medium (or small,large) runs only those arenas: a faster loop while placing things.
+	var only: String = OS.get_environment("CHECK_ARENAS")
+	if only == "" or "small" in only.split(","):
+		await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 4, 4, 7, false, SMALL_ROSTER, 0, "TagSpots", true, true)
+	if only == "" or "medium" in only.split(","):
+		await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 9, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
+	if only == "" or "large" in only.split(","):
+		await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
 	await _selftest_building_contract()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -127,6 +132,7 @@ func check(arena_path: String, size_name: String, floor_radius: float, min_zone_
 		_check_opposite_spawns_blocked(arena, spawn_points, size_name)
 	_check_markers_outside_buildings(arena, size_name)
 	_check_cover_building_gaps(arena, cover_boxes, size_name)
+	_check_fence_gaps(arena, size_name, floor_radius)
 
 	var tuning: TagTuning = load(SHIPPED_TAG_TUNING) as TagTuning
 	_check(tuning != null, "%s: %s loads as a TagTuning" % [size_name, SHIPPED_TAG_TUNING])
@@ -942,6 +948,47 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 const MIN_STREET_GAP: float = 2.5
 
 
+## Gap rule (docs/decisions/2026-12-07-medium-large-cities.md): between a building and the border
+## fence a player either can't start in (sealed: the building meets the fence, <= FENCE_SEALED_MAX)
+## or fits through with room to run and turn (>= FENCE_GAP_MIN; the capsule is 0.67 m wide). A
+## The gap is the fence radius less
+## the farthest footprint corner from the arena center.
+const FENCE_SEALED_MAX: float = 0.2
+const FENCE_GAP_MIN: float = 1.5
+
+
+func _check_fence_gaps(arena: Node, size_name: String, floor_radius: float) -> void:
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	if group == null:
+		return
+	for c: Node in group.get_children():
+		var far: float = 0.0
+		for part: PackedVector2Array in _building_parts(c):
+			for v: Vector2 in part:
+				far = maxf(far, v.length())
+		if far == 0.0:
+			continue
+		var gap: float = floor_radius - far
+		var ok: bool = gap <= FENCE_SEALED_MAX or gap >= FENCE_GAP_MIN
+		_check(ok, "%s: %s is sealed against the fence or leaves a player-sized gap (gap %.2f m; sealed <= %.1f or >= %.1f)" % [size_name, c.name, gap, FENCE_SEALED_MAX, FENCE_GAP_MIN])
+	# Rim domes (greybox cylinders) follow the same rule: measured at the widest ring, the band.
+	# Medium only: the large arena is set aside (2026-12-07-medium-large-cities.md), small has none.
+	if size_name != "medium":
+		return
+	for d: Node in arena.find_children("Dome*", "Node3D", true, false):
+		var reach: float = 0.0
+		for part: Node in d.get_children():
+			var cyl: CSGCylinder3D = part as CSGCylinder3D
+			if cyl != null:
+				var at: Vector3 = cyl.global_position
+				reach = maxf(reach, Vector2(at.x, at.z).length() + cyl.radius)
+		if reach == 0.0:
+			continue
+		var dome_gap: float = floor_radius - reach
+		var dome_ok: bool = dome_gap <= FENCE_SEALED_MAX or dome_gap >= FENCE_GAP_MIN
+		_check(dome_ok, "%s: %s is sealed against the fence or leaves a player-sized gap (gap %.2f m; sealed <= %.1f or >= %.1f)" % [size_name, d.name, dome_gap, FENCE_SEALED_MAX, FENCE_GAP_MIN])
+
+
 func _check_buildings_dont_overlap(arena: Node, size_name: String) -> void:
 	var group: Node = arena.get_node_or_null(^"Buildings")
 	if group == null:
@@ -1236,8 +1283,9 @@ func _hit_name(hit: Dictionary) -> String:
 
 ## The sky ceiling clears the tallest roof by this much (the old 12 m roof + 41 = 53 m small arena).
 const SKY_ABOVE_TALLEST: float = 41.0
-## Buildings that carry a roof exit: exactly two per modeled arena.
-const ROOF_ACCESS_COUNT: int = 2
+## Buildings that carry a roof exit, per arena: the anchor and the library, plus one building with
+## a slide roof on medium and two on large (docs/decisions/2026-12-07-medium-large-cities.md).
+const ROOF_ACCESS_COUNT: Dictionary = {"small": 2, "medium": 3, "large": 4}
 ## A roof exit stands on the roof, within this of roof_height().
 const ROOF_EXIT_TOL: float = 0.5
 ## Without roof_access, the end of the stair route is at least this far under the roof (no stair
@@ -1298,7 +1346,8 @@ func _check_building_contract(arena: Node, tag_spots: Array[Vector3], roster: Ar
 		else:
 			var route: PackedVector3Array = b.stair_route()
 			_check(not route.is_empty() and route[route.size() - 1].y < roof_y - NO_ROOF_ROUTE_GAP, "%s: no stair route up to its roof (last point %s, roof %.2f)" % [tag, route[route.size() - 1] if not route.is_empty() else "none", roof_y])
-	_check(access == ROOF_ACCESS_COUNT, "%s: exactly %d buildings have roof_access (%d)" % [size_name, ROOF_ACCESS_COUNT, access])
+	var want_access: int = int(ROOF_ACCESS_COUNT.get(size_name, 2))
+	_check(access == want_access, "%s: exactly %d buildings have roof_access (%d)" % [size_name, want_access, access])
 	_check_buildings_dont_overlap(arena, size_name)
 	if expect_park and arena.get_node_or_null(^"Streets") == null:
 		_check_park(arena, size_name)

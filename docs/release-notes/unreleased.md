@@ -1,5 +1,6 @@
 **New**
 - Players now have a simple human body in their chosen color, and shots hit its head, body and legs separately: a shot past the head or between the legs misses.
+- Medium map rebuilt: a four-floor mall, a bank with a vault to raid, a library, a theater, a nightclub with a slide roof, an arcade and a parking garage, all fully detailed, with indoor spawns and doors that open.
 
 **Changed**
 - Grenade launcher: a direct hit does 100 damage, and the blast's damage reaches a bit farther than its knockback, fading toward the edge.

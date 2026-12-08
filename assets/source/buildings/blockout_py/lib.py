@@ -14,6 +14,10 @@ COLORS = {
     "ramp": (0.95, 0.60, 0.15), "rubble": (0.50, 0.42, 0.36), "boards": (0.45, 0.30, 0.16),
     "awning": (0.75, 0.20, 0.20), "dome": (0.45, 0.60, 0.75), "yard": (0.60, 0.60, 0.65),
 }
+# Medium / large style families (2026-12-07-medium-large-cities.md): brutalist concrete, Roman
+# stone, modern angular panels and glass.
+COLORS.update({"concrete": (0.60, 0.59, 0.56), "concrete_dk": (0.44, 0.44, 0.43), "marble": (0.86, 0.83, 0.76),
+               "panel": (0.30, 0.52, 0.62), "panel2": (0.86, 0.47, 0.30), "glass_bk": (0.42, 0.66, 0.74)})
 
 
 def start(origin, detail=False):
@@ -258,6 +262,28 @@ def ramp(base, axis, l0, l1, s0, s1, y0, y1, mkey="ramp"):
     return hull(base, pts, mkey)
 
 
+def slope(base, axis, l0, l1, s0, y0, s1, y1, mkey="roof", t=0.3):
+    """Sloped slab (a slide roof or canopy): top runs along axis ('x' or 'z') from s0 (height y0) to
+    s1 (height y1), lane l0..l1 across, t thick straight down. Unlike ramp() it leaves the space
+    under it open. Name it Roof* / Floor* (L_FLOOR) to stand and slide on it."""
+    pts = []
+    for l in (l0, l1):
+        for (s, y) in ((s0, y0), (s1, y1)):
+            for d in (0.0, -t):
+                pts.append((s, y + d, l) if axis == "x" else (l, y + d, s))
+    return hull(base, pts, mkey)
+
+
+def column(base, cx, cz, r, y0, y1, mkey="stone", sides=12):
+    """Round column (a convex hull, so it collides as drawn)."""
+    return hull(base, cyl_pts(cx, cz, r, y0, y1, sides), mkey)
+
+
+def prism(base, xz, y0, y1, mkey, collide=True):
+    """Upright prism over a convex x/z outline [(x, z), ...]."""
+    return hull(base, [(x, y, z) for (x, z) in xz for y in (y0, y1)], mkey, collide)
+
+
 def cyl_pts(cx, cz, r, y0, y1, sides=24):
     pts = []
     for i in range(sides):
@@ -286,6 +312,20 @@ def empty(name, p, yaw_deg=0.0):
     ob.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
     S["coll"].objects.link(ob)
     return ob
+
+
+def ground_floor(x0, x1, z0, z1, mkey="floor"):
+    """A blockout building's ground-floor finish: a thin visual slab (no collision; the arena's
+    ground carries you), so the rooms don't show the lawn."""
+    return box("GroundFloor", x0, x1, 0.0, 0.015, z0, z1, mkey, collide=False)
+
+
+def room_light(c, kind="tube"):
+    """A blockout room light: a small glowing fitting with a Light_<kind> empty just under it
+    (building_post_import makes that an interior light in tod_interior). c is the fitting's
+    underside, in Godot coordinates. The detail pass replaces these with real fixtures."""
+    box("LightFitting", c[0] - 0.6, c[0] + 0.6, c[1], c[1] + 0.1, c[2] - 0.1, c[2] + 0.1, "bulb", collide=False)
+    return empty(_name("Light_" + kind), (c[0], c[1] - 0.15, c[2]))
 
 
 # --- Detail helpers (sign carriers, the collapsed garage): tilted boxes, tubes, lumps, weeds. ---

@@ -1,5 +1,5 @@
 extends Node
-## Openings and glass (visual pass V2), small arena. The generator records every opening it made
+## Openings and glass (visual pass V2), small arena and the medium arena's detailed buildings. The generator records every opening it made
 ## (assets/source/buildings/proud/<model>.json "openings": kind, axis, plane, out, a0, a1, y0, y1,
 ## wall thickness; detail.py glass_record):
 ## - "hole" (a damage hole) and "open" (a broken window) are real: of a GRID x GRID lattice of
@@ -18,10 +18,15 @@ extends Node
 ##   tests/tools/run_headless.sh openings_check
 
 const SMALL: String = "res://maps/arena_small_01.tscn"
+const MEDIUM: String = "res://maps/arena_medium_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
-const MUST_HOLE: PackedStringArray = ["house_north"]
+## Medium's buildings that have had their detail pass (the rest are still blockouts).
+const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern", "parking_garage"]
+const MUST_HOLE: PackedStringArray = ["house_north", "bank", "theater"]
+## Every window is an open way through in the blockout; glass would change its collision.
+const NO_GLASS: PackedStringArray = ["theater", "parking_garage"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005
@@ -51,7 +56,14 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	var arena: Node3D = (load(SMALL) as PackedScene).instantiate() as Node3D
+	await _check_arena(SMALL, "small", MODELS)
+	await _check_arena(MEDIUM, "medium", MEDIUM_MODELS)
+	print("TEST %s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
+	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 	add_child(arena)
 	for i: int in 3:
 		await get_tree().physics_frame
@@ -59,19 +71,24 @@ func _ready() -> void:
 	var models: Dictionary[String, Node3D] = {}
 	for b: Node in arena.find_children("*", "Building", true, false):
 		models[String((b as Building).building_type)] = b as Node3D
-	for name: String in MODELS:
+	for name: String in names:
 		var b: Node3D = models.get(name, null)
-		_check(b != null, "%s: in the small arena" % name)
+		_check(b != null, "%s: in the %s arena" % [name, size])
 		if b == null:
 			continue
 		var f: FileAccess = FileAccess.open(PROUD_DIR + name + ".json", FileAccess.READ)
+		_check(f != null, "%s: has a detail record (proud/%s.json)" % [name, name])
+		if f == null:
+			continue
 		var data: Dictionary = JSON.parse_string(f.get_as_text()) as Dictionary
 		var openings: Array = data.get("openings", []) as Array
 		var tris: Array[Array] = _meshes(b)  # [[TriangleMesh, Transform3D inverse, is_glass, MeshInstance3D]]
 		var all_tris: Array[Array] = _meshes(b, true)
 		var counts: Dictionary[String, int] = {"hole": 0, "open": 0, "glass": 0}
 		var bad: PackedStringArray = []
-		for o: Array in openings:
+		var origin: Array = data["origin"] as Array
+		for rec: Array in openings:
+			var o: Array = _placed(rec, Vector3(float(origin[0]), float(origin[1]), float(origin[2])), b.global_transform)
 			var kind: String = o[0] as String
 			if kind == "door":
 				continue  # GPF: doors are door_clearance_check's (a player sweep, not rays)
@@ -82,7 +99,8 @@ func _ready() -> void:
 		for s: String in bad:
 			print("HIT %s: %s" % [name, s])
 		_check(bad.is_empty(), "%s: %d glass panes, %d holes, %d broken windows all as built (%d faults)" % [name, counts["glass"], counts["hole"], counts["open"], bad.size()])
-		_check(counts["glass"] > 0, "%s: has glass panes (%d)" % [name, counts["glass"]])
+		if name not in NO_GLASS:
+			_check(counts["glass"] > 0, "%s: has glass panes (%d)" % [name, counts["glass"]])
 		if name in MUST_HOLE:
 			_check(counts["hole"] > 0, "%s: has real damage holes (%d)" % [name, counts["hole"]])
 		if name == "house_north":
@@ -110,12 +128,29 @@ func _ready() -> void:
 		var glass: MeshInstance3D = b.find_child("Glass_" + name, true, false) as MeshInstance3D
 		_check(glass != null and glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and _all_transparent(glass),
 				"%s: a Glass_ mesh, every surface transparent, casting no shadow" % name)
-	print("TEST %s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
-	get_tree().quit(0 if _failed == 0 else 1)
+	arena.free()
 
 
 static func _face(o: Array) -> String:
 	return "%s=%.2f%s" % ["z" if o[1] == "x" else "x", o[2], "+" if float(o[3]) > 0.0 else "-"]
+
+
+## An opening record (the generator's world frame, its building at `origin`) where the arena put the
+## building: the same record, turned and moved (buildings stand at multiples of 90 degrees).
+static func _placed(o: Array, origin: Vector3, xf: Transform3D) -> Array:
+	var p0: Vector3 = xf * (_p(o, float(o[4]), float(o[6]), 0.0) - origin)
+	var p1: Vector3 = xf * (_p(o, float(o[5]), float(o[7]), 0.0) - origin)
+	var out: Vector3 = xf.basis * (Vector3(0, 0, float(o[3])) if o[1] == "x" else Vector3(float(o[3]), 0, 0))
+	var along_x: bool = absf(out.z) > absf(out.x)
+	var r: Array = o.duplicate()
+	r[1] = "x" if along_x else "z"
+	r[2] = p0.z if along_x else p0.x
+	r[3] = signf(out.z if along_x else out.x)
+	r[4] = minf(p0.x, p1.x) if along_x else minf(p0.z, p1.z)
+	r[5] = maxf(p0.x, p1.x) if along_x else maxf(p0.z, p1.z)
+	r[6] = p0.y
+	r[7] = p1.y
+	return r
 
 
 ## A point on the opening's face: a along the wall, y up, d out of the outer face.

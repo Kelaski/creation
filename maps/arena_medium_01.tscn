@@ -37,6 +37,17 @@
 [ext_resource type="PackedScene" uid="uid://by8in8jw5mruc" path="res://props/street/planter.tscn" id="27_ydj5y"]
 [ext_resource type="PackedScene" uid="uid://c8rkwtwu7a4fr" path="res://props/street/street_sign.tscn" id="28_jtjqo"]
 [ext_resource type="PackedScene" uid="uid://dmkmmnu8ymvtj" path="res://world/time_of_day/arena_time_of_day.tscn" id="29_w3q6c"]
+[ext_resource type="PackedScene" path="res://props/buildings/mall.tscn" id="bld_mall"]
+[ext_resource type="PackedScene" path="res://props/buildings/library_roman.tscn" id="bld_library_roman"]
+[ext_resource type="PackedScene" path="res://props/buildings/theater.tscn" id="bld_theater"]
+[ext_resource type="PackedScene" path="res://props/buildings/bank.tscn" id="bld_bank"]
+[ext_resource type="PackedScene" path="res://props/buildings/nightclub.tscn" id="bld_nightclub"]
+[ext_resource type="PackedScene" path="res://props/buildings/arcade_modern.tscn" id="bld_arcade_modern"]
+[ext_resource type="PackedScene" path="res://props/buildings/parking_garage.tscn" id="bld_parking_garage"]
+[ext_resource type="PackedScene" uid="uid://cxsu82x4udqr1" path="res://props/buildings/house_north.tscn" id="bld_house_north"]
+[ext_resource type="PackedScene" uid="uid://d4i6m4wvtwc48" path="res://props/buildings/bungalow.tscn" id="bld_bungalow"]
+[ext_resource type="PackedScene" uid="uid://c4p2k8sqhdfm2" path="res://props/buildings/corner_store.tscn" id="bld_corner_store"]
+[ext_resource type="Script" uid="uid://dds5cu2xt6iys" path="res://world/doors/door_system.gd" id="doors_sys"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_6juuj"]
 height = 1.0
@@ -85,860 +96,75 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33, 0.05, 36)
 
 [node name="Spawns" type="Node3D" parent="." unique_id=1522979715]
 
-[node name="SpawnA" type="Marker3D" parent="Spawns" unique_id=46753639]
+[node name="SpawnA" type="Marker3D" parent="Spawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.05, -35)
 
-[node name="SpawnB" type="Marker3D" parent="Spawns" unique_id=1303452730]
+[node name="SpawnB" type="Marker3D" parent="Spawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.05, 34)
 
-[node name="SpawnC" type="Marker3D" parent="Spawns" unique_id=1773093905]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47, 0.05, 5.5)
+[node name="SpawnC" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.2, 0.05, 28.5)
 
-[node name="SpawnD" type="Marker3D" parent="Spawns" unique_id=1100828764]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 0.05, -29)
+[node name="SpawnD" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0.05, -42)
 
-[node name="SpawnE" type="Marker3D" parent="Spawns" unique_id=559142575]
+[node name="SpawnE" type="Marker3D" parent="Spawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.05, 36)
 
-[node name="SpawnF" type="Marker3D" parent="Spawns" unique_id=1580051319]
+[node name="SpawnF" type="Marker3D" parent="Spawns"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.05, -44)
+
+[node name="SpawnG" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.05, 30)
+
+[node name="SpawnH" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.5, 0.05, -26.6)
+
+[node name="SpawnI" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.2, 0.05, -13.8)
 
 [node name="SkyBarrier" type="StaticBody3D" parent="." unique_id=1892024427]
 collision_layer = 64
 collision_mask = 0
 
 [node name="Ceiling" type="CollisionShape3D" parent="SkyBarrier" unique_id=218045973]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 57, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 57.5, 0)
 shape = SubResource("CylinderShape3D_6juuj")
 
 [node name="Buildings" type="Node3D" parent="." unique_id=628799370]
 
-[node name="Building1" type="Node3D" parent="Buildings" unique_id=1020654487]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 7, 0, -28)
+[node name="Mall" parent="Buildings" instance=ExtResource("bld_mall")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, -28)
 
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building1" unique_id=1984291711]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(30, 16, 26)
-material = ExtResource("3_57mtc")
+[node name="Library" parent="Buildings" instance=ExtResource("bld_library_roman")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28.6, 0, 25)
 
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=42642474]
-operation = 2
-size = Vector3(29.3, 17, 25.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=279214976]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -6.775, -13)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=692661683]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, -6, 13)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=683298633]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, -6, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=742878148]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, -2, 13)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=2020772235]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window3Back" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=272528462]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 2, 13)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window3Left" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=131361525]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window4Back" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=1308870861]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 6, 13)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window4Left" type="CSGBox3D" parent="Buildings/Building1/Shell" unique_id=1153072062]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 6, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building1" unique_id=498160402]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(29.3, 0.3, 25.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building1/Floor2" unique_id=882284769]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.55, 0, 11.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building1" unique_id=1186215442]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16, 0)
-use_collision = true
-size = Vector3(30, 0.3, 26)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building1/Roof" unique_id=1560417217]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3625, 0, 9.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building1" unique_id=649510638]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 11.05, 1.9579, 11.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building1" unique_id=743886232]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 10.8625, 5.9579, 9.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building1" unique_id=837405282]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.3625, 16.4, 9.2)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Floor3" type="CSGBox3D" parent="Buildings/Building1" unique_id=371773347]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(29.3, 0.3, 25.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell3" type="CSGBox3D" parent="Buildings/Building1/Floor3" unique_id=773902574]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3625, 0, 9.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Floor4" type="CSGBox3D" parent="Buildings/Building1" unique_id=624289313]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 0)
-use_collision = true
-size = Vector3(29.3, 0.3, 25.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell4" type="CSGBox3D" parent="Buildings/Building1/Floor4" unique_id=95177303]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.55, 0, 11.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs3" type="CSGBox3D" parent="Buildings/Building1" unique_id=1168496561]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 11.05, 9.9579, 11.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs4" type="CSGBox3D" parent="Buildings/Building1" unique_id=117970495]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 10.8625, 13.9579, 9.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Building2" type="Node3D" parent="Buildings" unique_id=304926830]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 33)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building2" unique_id=1958571319]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(24, 12, 20)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=1209156885]
-operation = 2
-size = Vector3(23.3, 13, 19.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=1264771522]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.775, -10)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=2034193282]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -4, 10)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=739209199]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, -4, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=177768028]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 10)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=219618816]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window3Back" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=1800759437]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 4, 10)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window3Left" type="CSGBox3D" parent="Buildings/Building2/Shell" unique_id=208570122]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 4, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building2" unique_id=1871689628]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(23.3, 0.3, 19.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building2/Floor2" unique_id=1482721405]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.55, 0, 8.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Floor3" type="CSGBox3D" parent="Buildings/Building2" unique_id=1355392849]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(23.3, 0.3, 19.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell3" type="CSGBox3D" parent="Buildings/Building2/Floor3" unique_id=1870938067]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.3625, 0, 6.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building2" unique_id=412328632]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 0)
-use_collision = true
-size = Vector3(24, 0.3, 20)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building2/Roof" unique_id=1056886470]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.55, 0, 8.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building2" unique_id=1654370275]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 8.05, 1.9579, 8.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building2" unique_id=1848849404]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 7.8625, 5.9579, 6.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs3" type="CSGBox3D" parent="Buildings/Building2" unique_id=2044333782]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 8.05, 9.9579, 8.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building2" unique_id=97073090]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.55, 12.4, 8.4)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building3" type="Node3D" parent="Buildings" unique_id=378212226]
+[node name="Theater" parent="Buildings" instance=ExtResource("bld_theater")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 10)
 
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building3" unique_id=28164141]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(22, 8, 20)
-material = ExtResource("3_57mtc")
+[node name="Bank" parent="Buildings" instance=ExtResource("bld_bank")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, -33)
 
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building3/Shell" unique_id=1850467300]
-operation = 2
-size = Vector3(21.3, 9, 19.3)
+[node name="Nightclub" parent="Buildings" instance=ExtResource("bld_nightclub")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.6, 0, -20)
 
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building3/Shell" unique_id=1643806502]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.775, -10)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building3/Shell" unique_id=1584141480]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, -2, 10)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building3/Shell" unique_id=1286318520]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building3/Shell" unique_id=1779751514]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2, 10)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building3/Shell" unique_id=1146478744]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building3" unique_id=1443912280]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(21.3, 0.3, 19.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building3/Floor2" unique_id=828378347]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.55, 0, 8.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building3" unique_id=1640246523]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(22, 0.3, 20)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building3/Roof" unique_id=1199358219]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.3625, 0, 6.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building3" unique_id=1236676646]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 7.05, 1.9579, 8.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building3" unique_id=1917738856]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 6.8625, 5.9579, 6.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building3" unique_id=1919218287]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3625, 8.4, 6.2)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building4" type="Node3D" parent="Buildings" unique_id=292009727]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -23, 0, -18)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building4" unique_id=1990308517]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(12, 8, 10)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building4/Shell" unique_id=1809849331]
-operation = 2
-size = Vector3(11.3, 9, 9.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building4/Shell" unique_id=2035486635]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.775, -5)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building4/Shell" unique_id=1054316948]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, -2, 5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building4/Shell" unique_id=1621897138]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building4/Shell" unique_id=1258495860]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2, 5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building4/Shell" unique_id=461478196]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building4" unique_id=1823386135]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(11.3, 0.3, 9.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building4/Floor2" unique_id=1338689671]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0, 3.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building4" unique_id=2001750908]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(12, 0.3, 10)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building4/Roof" unique_id=1134399546]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3625, 0, 1.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building4" unique_id=1508701260]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 2.05, 1.9579, 3.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building4" unique_id=535216162]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 1.8625, 5.9579, 1.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building4" unique_id=1357444543]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6375, 8.4, 1.2)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building5" type="Node3D" parent="Buildings" unique_id=1155181595]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 41.2, 0, 6)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building5" unique_id=483933804]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(12, 4, 10)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building5/Shell" unique_id=1643990590]
-operation = 2
-size = Vector3(11.3, 5, 9.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building5/Shell" unique_id=1702532382]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.775, -5)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building5/Shell" unique_id=1064449763]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building5/Shell" unique_id=772269443]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building5" unique_id=113384736]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(12, 0.3, 10)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building5/Roof" unique_id=882164375]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0, 3.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building5" unique_id=1829534499]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 2.05, 1.9579, 3.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building5" unique_id=798823328]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.55, 4.4, 3.4)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building6" type="Node3D" parent="Buildings" unique_id=704242809]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -24, 0, -33)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building6" unique_id=1620687307]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(12, 8, 10)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building6/Shell" unique_id=1588754111]
-operation = 2
-size = Vector3(11.3, 9, 9.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building6/Shell" unique_id=50462865]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.775, -5)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building6/Shell" unique_id=2095512611]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, -2, 5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building6/Shell" unique_id=1822304865]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building6/Shell" unique_id=1803520771]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2, 5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building6/Shell" unique_id=1351630380]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building6" unique_id=1357442166]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(11.3, 0.3, 9.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building6/Floor2" unique_id=2112994832]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0, 3.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building6" unique_id=1114612368]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(12, 0.3, 10)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building6/Roof" unique_id=810336691]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3625, 0, 1.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building6" unique_id=1485150838]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 2.05, 1.9579, 3.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building6" unique_id=1210707237]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 1.8625, 5.9579, 1.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building6" unique_id=758581656]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6375, 8.4, 1.2)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building7" type="Node3D" parent="Buildings" unique_id=604071570]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -37, 0, -18)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building7" unique_id=244935415]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(12, 4, 12)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building7/Shell" unique_id=232216104]
-operation = 2
-size = Vector3(11.3, 5, 11.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building7/Shell" unique_id=1836910435]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.775, -6)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building7/Shell" unique_id=399739973]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 6)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building7/Shell" unique_id=872325446]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building7" unique_id=352473165]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(12, 0.3, 12)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building7/Roof" unique_id=1022111611]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0, 4.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building7" unique_id=1347986845]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 2.05, 1.9579, 4.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building7" unique_id=2093578532]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.55, 4.4, 4.4)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building8" type="Node3D" parent="Buildings" unique_id=103388285]
+[node name="Arcade" parent="Buildings" instance=ExtResource("bld_arcade_modern")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.1, 0, 7.5)
 
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building8" unique_id=1977922134]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(15, 8, 15)
-material = ExtResource("3_57mtc")
+[node name="ParkingGarage" parent="Buildings" instance=ExtResource("bld_parking_garage")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 33)
 
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building8/Shell" unique_id=655535705]
-operation = 2
-size = Vector3(14.3, 9, 14.3)
+[node name="House" parent="Buildings" instance=ExtResource("bld_house_north")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41.6, 0, 6)
+sign_text = "THE PLUNKETTS"
 
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building8/Shell" unique_id=1346313529]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.775, -7.5)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
+[node name="Bungalow" parent="Buildings" instance=ExtResource("bld_bungalow")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.2, 0, -18)
+sign_text = "THE DRIBBLES"
 
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building8/Shell" unique_id=913372635]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, -2, 7.5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building8/Shell" unique_id=1339687174]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building8/Shell" unique_id=841790670]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, 2, 7.5)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building8/Shell" unique_id=1099130156]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building8" unique_id=1080042687]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(14.3, 0.3, 14.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building8/Floor2" unique_id=1956517139]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.05, 0, 5.9)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building8" unique_id=351280072]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(15, 0.3, 15)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building8/Roof" unique_id=1467103535]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8625, 0, 3.7)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building8" unique_id=275809830]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 3.55, 1.9579, 5.9)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building8" unique_id=1773959544]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 3.3625, 5.9579, 3.7)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building8" unique_id=1003904783]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1375, 8.4, 3.7)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building9" type="Node3D" parent="Buildings" unique_id=1800499367]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.6, 0, 25)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building9" unique_id=675382536]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(16, 8, 14)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building9/Shell" unique_id=1623992135]
-operation = 2
-size = Vector3(15.3, 9, 13.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building9/Shell" unique_id=1862591309]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.775, -7)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building9/Shell" unique_id=343948057]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, -2, 7)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building9/Shell" unique_id=1894144004]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building9/Shell" unique_id=867332563]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2, 7)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building9/Shell" unique_id=1729034544]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building9" unique_id=99326188]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(15.3, 0.3, 13.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building9/Floor2" unique_id=1703816930]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.55, 0, 5.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building9" unique_id=601795637]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(16, 0.3, 14)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building9/Roof" unique_id=1589687662]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3625, 0, 3.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building9" unique_id=1543418450]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 4.05, 1.9579, 5.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building9" unique_id=1621149238]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 3.8625, 5.9579, 3.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building9" unique_id=1542939971]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3625, 8.4, 3.2)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
-
-[node name="Building10" type="Node3D" parent="Buildings" unique_id=1523443483]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 31.6, 0, -20)
-
-[node name="Shell" type="CSGBox3D" parent="Buildings/Building10" unique_id=1384399597]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-collision_layer = 2
-size = Vector3(18, 8, 16)
-material = ExtResource("3_57mtc")
-
-[node name="ShellHollow" type="CSGBox3D" parent="Buildings/Building10/Shell" unique_id=812109357]
-operation = 2
-size = Vector3(17.3, 9, 15.3)
-
-[node name="DoorCutout" type="CSGBox3D" parent="Buildings/Building10/Shell" unique_id=974981931]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.775, -8)
-operation = 2
-size = Vector3(1.7, 2.45, 0.7)
-
-[node name="Window1Back" type="CSGBox3D" parent="Buildings/Building10/Shell" unique_id=1939406295]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, -2, 8)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window1Left" type="CSGBox3D" parent="Buildings/Building10/Shell" unique_id=565238013]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, -2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Window2Back" type="CSGBox3D" parent="Buildings/Building10/Shell" unique_id=46885105]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2, 8)
-operation = 2
-size = Vector3(1.2, 1.4, 0.7)
-
-[node name="Window2Left" type="CSGBox3D" parent="Buildings/Building10/Shell" unique_id=1057345312]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 2, 0)
-operation = 2
-size = Vector3(0.7, 1.4, 1.2)
-
-[node name="Floor2" type="CSGBox3D" parent="Buildings/Building10" unique_id=1541177228]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
-use_collision = true
-size = Vector3(17.3, 0.3, 15.3)
-material = ExtResource("2_774do")
-
-[node name="Stairwell2" type="CSGBox3D" parent="Buildings/Building10/Floor2" unique_id=117871648]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.55, 0, 6.4)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Roof" type="CSGBox3D" parent="Buildings/Building10" unique_id=1210543846]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
-use_collision = true
-size = Vector3(18, 0.3, 16)
-material = ExtResource("3_57mtc")
-
-[node name="StairwellRoof" type="CSGBox3D" parent="Buildings/Building10/Roof" unique_id=86671520]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3625, 0, 4.2)
-operation = 2
-size = Vector3(4, 0.4, 2.2)
-
-[node name="Stairs1" type="CSGBox3D" parent="Buildings/Building10" unique_id=1028456851]
-transform = Transform3D(-3.6199901e-06, -0.6246631, 0.7808944, 0, 0.7808944, 0.6246631, -1, 2.2612744e-06, -2.82683e-06, 5.05, 1.9579, 6.4)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Stairs2" type="CSGBox3D" parent="Buildings/Building10" unique_id=493495496]
-transform = Transform3D(-3.6199901e-06, 0.6246631, -0.7808944, 0, 0.7808944, 0.6246631, 1, 2.2612744e-06, -2.82683e-06, 4.8625, 5.9579, 4.2)
-use_collision = true
-size = Vector3(2, 0.3, 6.6432)
-material = ExtResource("2_774do")
-
-[node name="Parapet" type="CSGBox3D" parent="Buildings/Building10" unique_id=2042231216]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3625, 8.4, 4.2)
-use_collision = true
-collision_layer = 2
-size = Vector3(0.2, 0.5, 2.4)
-material = ExtResource("3_57mtc")
+[node name="CornerStore" parent="Buildings" instance=ExtResource("bld_corner_store")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38.5, 0, -19.7)
+sign_text = "GASSY GUS'S QUIK-STOP"
 
 [node name="Park" type="Node3D" parent="." unique_id=138467565]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 0, 13)
@@ -962,16 +188,16 @@ material = ExtResource("5_jbwpu")
 [node name="Fountain" parent="Park" unique_id=647054241 instance=ExtResource("6_xplpn")]
 
 [node name="Bench1" parent="Park" unique_id=558174329 instance=ExtResource("7_ght0i")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -1.6)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -7.5, 0, -1.6)
 
 [node name="Bench2" parent="Park" unique_id=2108064240 instance=ExtResource("7_ght0i")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, -1.6)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.5, 0, -1.6)
 
 [node name="Bench3" parent="Park" unique_id=2078701383 instance=ExtResource("7_ght0i")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -7.5, 0, 1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, 1.6)
 
 [node name="Bench4" parent="Park" unique_id=1397327693 instance=ExtResource("7_ght0i")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 7.5, 0, 1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, 1.6)
 
 [node name="Tree1" parent="Park" unique_id=1107567699 instance=ExtResource("8_l6rgx")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.8, 0, -10)
@@ -1079,7 +305,7 @@ spec = ExtResource("12_pnb4j")
 [node name="Rim" type="Node3D" parent="." unique_id=1487445225]
 
 [node name="DomeE" type="Node3D" parent="Rim" unique_id=112006462]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44.35, 0, 17.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.65, 0, 16.75)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeE" unique_id=319876510]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -1126,7 +352,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, 1.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -1.5)
 
 [node name="DomeN" type="Node3D" parent="Rim" unique_id=1931720244]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.56, 0, 39.38)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.86, 0, 38.34)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeN" unique_id=472192044]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -1156,7 +382,7 @@ sides = 24
 material = ExtResource("13_4r8vf")
 
 [node name="DomeNW" type="Node3D" parent="Rim" unique_id=881061340]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.91, 0, 39.86)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.25, 0, 38.8)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeNW" unique_id=814411224]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -1186,7 +412,7 @@ sides = 24
 material = ExtResource("15_3n6j3")
 
 [node name="DomeSW" type="Node3D" parent="Rim" unique_id=2129043006]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.5, 0, -30.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34.93, 0, -30.31)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeSW" unique_id=172889883]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -1216,7 +442,7 @@ sides = 24
 material = ExtResource("13_4r8vf")
 
 [node name="DomeSE" type="Node3D" parent="Rim" unique_id=532581918]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.58, 0, -36.53)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.79, 0, -35.56)
 
 [node name="Wall" type="CSGCylinder3D" parent="Rim/DomeSE" unique_id=369230459]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -1319,7 +545,7 @@ material = ExtResource("20_xg4tq")
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -4, 0, 0)
 
 [node name="CarB" parent="Rim/LotS" unique_id=837837624 instance=ExtResource("22_s77ju")]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 3.5, 0, 0)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 4.6, 0, 0)
 
 [node name="WelcomeSign" parent="Rim" unique_id=482265169 instance=ExtResource("20_4r8vf")]
 transform = Transform3D(0.17364822, 0, -0.9848077, 0, 1, 0, 0.9848077, 0, 0.17364822, -49.1, 0, 6.5)
@@ -1388,13 +614,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.5, 0.15, -0.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34.5, 0.15, -11.5)
 
 [node name="TrashNightclub" parent="Props" unique_id=1444516835 instance=ExtResource("9_yjmgh")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.5, 0.15, -11.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.2, 0.15, -11.5)
 
 [node name="TrashMall" parent="Props" unique_id=1745245574 instance=ExtResource("9_yjmgh")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.15, -24.5)
 
 [node name="Bench1" parent="Props" unique_id=292319600 instance=ExtResource("7_ght0i")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -17.6, 0.15, -28)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -17.6, 0.15, -28)
 
 [node name="Planter1" parent="Props" unique_id=346988635 instance=ExtResource("27_ydj5y")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.5, 0, 1.2)
@@ -1409,3 +635,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.6, 0.15, 0.6)
 script = ExtResource("26_2j0xk")
 
 [node name="TimeOfDay" parent="." unique_id=598201287 instance=ExtResource("29_w3q6c")]
+
+[node name="Doors" type="Node" parent="."]
+script = ExtResource("doors_sys")

@@ -163,7 +163,7 @@ def furniture_spots(name):
             r = 3.2
         elif n.startswith("Lockers"):
             r = 2.0
-        elif n.startswith(("Stack", "Counter", "TeacherDesk", "ReadingTable", "Sofa", "RefDesk")) or n.endswith("Toppled"):
+        elif n.startswith(("Stack", "Counter", "TeacherDesk", "ReadingTable", "Sofa", "RefDesk", "Seats", "Popcorn", "Booth", "Kiosk", "Planter", "Table", "Rack", "Bench")) or n.endswith("Toppled"):
             # (GPF: a toppled shelf lies at its full length: its 0.85 m spot let a checker tile
             # under its end, which the z-fight pass then lifted into it.)
             r = 1.3

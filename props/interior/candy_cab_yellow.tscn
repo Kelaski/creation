@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/interior/candy_cab_yellow.glb" id="1_model"]
+
+[node name="candy_cab_yellow" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="Glow" type="OmniLight3D" parent="." groups=["tod_interior"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -0.05)
+light_color = Color(1, 0.6, 0.7, 1)
+light_energy = 0.8
+omni_range = 2.0
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 5.0

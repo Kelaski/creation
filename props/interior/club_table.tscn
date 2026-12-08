@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/interior/club_table.glb" id="1_model"]
+
+[node name="club_table" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="Lamp" type="OmniLight3D" parent="." groups=["tod_interior"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 1.25, 0.08)
+light_color = Color(1, 0.75, 0.4, 1)
+light_energy = 0.7
+omni_range = 2.6
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 5.0

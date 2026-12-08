@@ -20,22 +20,21 @@ const ARENAS: Array[Array] = [
 ]
 const GROUND_SHADER: String = "res://assets/materials/city/arena_ground.gdshader"
 ## Lights the time of day must not drive (besides the TimeOfDay node's own sun or moon), by path
-## under the arena: the lot wreck's two hazard blinkers (BlinkLight, flashing day and night). The
+## under the arena: a wreck's two hazard blinkers (BlinkLight, flashing day and night). The
 ## list is exact (V2 fix round 1: a script rule let any ungrouped BlinkLight through, so a
 ## forgotten interior blinker would have passed); a grouped BlinkLight is driven like any light.
 const EXEMPT: Dictionary[String, PackedStringArray] = {
 	"small": ["Rim/LotW/Wreck/HazardFront", "Rim/LotW/Wreck/HazardRear"],
-	"medium": [],
+	"medium": ["Buildings/ParkingGarage/Furniture/CarWreck/HazardFront", "Buildings/ParkingGarage/Furniture/CarWreck/HazardRear"],
 	"large": [],
 }
 ## V2: the small arena's enterable buildings (Building.building_type), each with room lights.
 const LIT_BUILDINGS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 const EPS: float = 0.001
-## Groups an arena has no lights in, on purpose: medium and large have greybox buildings with no
-## windows, rooms or signs yet (street lamps only). Every other arena-group pair must have lights,
+## Groups an arena has no lights in, on purpose: large has greybox buildings with no windows, rooms
+## or signs yet (street lamps only). Every other arena-group pair must have lights,
 ## and a listed pair must stay empty, so this list is updated when those buildings get lights.
 const EXPECTED_EMPTY: Dictionary[String, Array] = {
-	"medium": [TimeOfDay.GROUP_INTERIOR, TimeOfDay.GROUP_NEON],
 	"large": [TimeOfDay.GROUP_INTERIOR, TimeOfDay.GROUP_NEON],
 }
 

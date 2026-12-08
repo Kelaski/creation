@@ -19,9 +19,9 @@ const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grim
 const V3_TEXTURES: Dictionary = {
 	"siding": ["plaster_rust", "plaster_lime"], "stone": ["stone"], "stucco": ["stucco"],
 	"roof_felt": ["roof_tar"], "shingle": ["shingle_red", "shingle_blue"], "metal": ["metal_paint"],
-	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal"], "lino": ["lino"],
-	"carpet": ["carpet_purple"], "fabric": ["fabric"], "asphalt": ["asphalt"], "paving": ["paving"],
-	"grass": [], "dirt": ["dirt"], "gravel": [],
+	"enamel": ["enamel"], "tile": ["tile_cream", "tile_teal", "tile_black"], "lino": ["lino", "ceiling_tile"],
+	"carpet": ["carpet_purple", "carpet_blue"], "fabric": ["fabric", "velvet"], "asphalt": ["asphalt"], "paving": ["paving"],
+	"grass": [], "dirt": ["dirt"], "gravel": [], "marble": ["marble", "marble_green"], "steel": ["vault_steel", "panel_teal", "panel_orange", "panel_white", "panel_gray", "panel_dark", "panel_purple", "panel_blue", "panel_yellow", "panel_pink"],
 }
 ## V3: walls wear the dirty-wall shader: the city texture plus one of the hand-painted dirt variants
 ## picked per wall (a Texture2DArray of at least four 1024 px or smaller slices).
@@ -66,6 +66,32 @@ const PIECES: Dictionary = {
 	"wardrobe": {"solid": true, "size": Vector3(1.6, 2.0, 0.6)},
 	"bookcase": {"solid": true, "size": Vector3(1.5, 1.8, 0.6)},
 	"kitchen_counter": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
+	"teller_counter": {"solid": true, "size": Vector3(2.0, 2.1, 0.8)},
+	"vault_shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.5)},
+	"reading_table": {"solid": true, "size": Vector3(2.0, 0.9, 1.8)},
+	"card_catalog": {"solid": true, "size": Vector3(1.5, 1.6, 0.6)},
+	"theater_seats": {"solid": true, "size": Vector3(2.3, 1.0, 0.7)},
+	"ticket_booth": {"solid": true, "size": Vector3(1.6, 2.4, 1.2), "lights": 1},
+	"popcorn_counter": {"solid": true, "size": Vector3(2.0, 1.9, 0.8)},
+	"mall_kiosk": {"solid": true, "size": Vector3(1.9, 2.4, 1.25), "lights": 1},
+	"mall_bench": {"solid": true, "size": Vector3(1.9, 0.9, 0.6)},
+	"mall_planter": {"solid": true, "size": Vector3(2.0, 2.8, 2.0)},
+	"food_table": {"solid": true, "size": Vector3(1.4, 0.9, 1.4)},
+	"clothes_rack": {"solid": true, "size": Vector3(1.65, 1.75, 0.6)},
+	"club_bar": {"solid": true, "size": Vector3(2.0, 1.55, 1.36), "lights": 1},
+	"dj_booth": {"solid": true, "size": Vector3(2.48, 1.28, 1.14), "lights": 1},
+	"club_speaker": {"solid": true, "size": Vector3(1.03, 2.36, 0.84)},
+	"club_booth": {"solid": true, "size": Vector3(2.0, 1.15, 0.82)},
+	"club_table": {"solid": true, "size": Vector3(0.82, 1.33, 0.82), "lights": 1},
+	"candy_cab": {"solid": true, "size": Vector3(0.8, 1.66, 1.4), "lights": 1},
+	"candy_cab_pink": {"solid": true, "size": Vector3(0.8, 1.66, 1.4), "lights": 1},
+	"candy_cab_yellow": {"solid": true, "size": Vector3(0.8, 1.66, 1.4), "lights": 1},
+	"racer_cab": {"solid": true, "size": Vector3(1.12, 1.92, 1.72), "lights": 1},
+	"claw_machine": {"solid": true, "size": Vector3(1.06, 2.6, 1.16), "lights": 1},
+	"air_hockey": {"solid": true, "size": Vector3(2.4, 2.0, 1.44)},
+	"prize_counter": {"solid": true, "size": Vector3(2.04, 1.36, 0.74), "lights": 1},
+	"pay_station": {"solid": true, "size": Vector3(0.84, 1.96, 0.6), "lights": 1},
+	"barrier_gate": {"solid": true, "size": Vector3(0.52, 2.72, 0.62), "lights": 1},
 }
 
 var _failed: int = 0

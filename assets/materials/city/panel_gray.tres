@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/city/steel.png" id="1_tex"]
+
+[resource]
+resource_name = "city_panel_gray"
+albedo_color = Color(0.44, 0.48, 0.53, 1)
+albedo_texture = ExtResource("1_tex")
+metallic = 0.2
+roughness = 0.5
+uv1_scale = Vector3(0.3, 0.3, 0.3)
+uv1_triplanar = true
+texture_filter = 5

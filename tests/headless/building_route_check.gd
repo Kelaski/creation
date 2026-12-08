@@ -58,6 +58,7 @@ const YAWS: Array[float] = [90.0, 180.0, 270.0]
 ## origin is out of the way (the walk works in world positions).
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const ARENA_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
+const MEDIUM_ARENA: String = "res://maps/arena_medium_01.tscn"
 ## The bungalow's west wall is at x 18 (walls and eaves 3 m); the climb starts 1.4 m out from it.
 const BUNGALOW_CLIMB_FROM: Vector3 = Vector3(16.6, 0.05, -20.0)
 const BUNGALOW_EAVE: float = 3.0
@@ -81,6 +82,7 @@ func _ready() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_HZ
 	await _setup(170.0)
 	await _walk_small_arena()
+	await _walk_arena_routes(MEDIUM_ARENA, "medium", 10)
 	var b: Building = BLOCK_SCENE.instantiate() as Building
 	b.position = Vector3(60.0, 0.0, 60.0)
 	var group: Node3D = Node3D.new()
@@ -118,6 +120,28 @@ func _ready() -> void:
 		var bad: String = await walk_building(broken, off)
 		_check(bad != "", "a block with no upper floor fails its walk from start %s (%s)" % [off, bad])
 	_finish()
+
+
+## Every roster building of another arena (medium; large when it is built) walks its stair route
+## and, where it has one, on to its roof exit, from every start.
+func _walk_arena_routes(path: String, size_name: String, expect: int) -> void:
+	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
+	arena.position = ARENA_OFFSET
+	DoorSystem.strip(arena)
+	add_child(arena)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var group: Node = arena.get_node_or_null(^"Buildings")
+	var walked: int = 0
+	for c: Node in group.get_children() if group != null else []:
+		if c is Building:
+			for off: Vector3 in START_OFFSETS:
+				var r: String = await walk_building(c as Building, off)
+				_check(r == "", "%s arena %s from start %s: the whole route walks (%s)" % [size_name, c.name, off, r])
+			walked += 1
+	_check(walked == expect, "%s arena: walked its %d roster buildings (%d)" % [size_name, expect, walked])
+	arena.queue_free()
+	await get_tree().physics_frame
 
 
 ## Every roster building of the real small arena walks its route (streets, props and furniture in

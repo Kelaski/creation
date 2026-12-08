@@ -11,7 +11,8 @@ extends Node
 ##              its middle no visible mesh of the building but its glass lies between the glass and
 ##              the room below; the Glass_ mesh has the pane there in a transparent material; the
 ##              collision roof is still there (solid, like a window); a tod_interior light lights the
-##              room under it. The library and the school each have at least one.
+##              room under it. The library and the school each have at least one; the medium arena's
+##              are looked at there, where the arena puts the building.
 ##  smooth:     no faceted curve: per surface, triangles joined across "soft" edges (faces under
 ##              SOFT_DEG apart) whose normals are split (flat shaded) form groups; a group of
 ##              RING_MIN or more such edges is a curved piece left faceted (lib.py smooth_round).
@@ -23,6 +24,7 @@ extends Node
 ##   tests/tools/run_headless.sh art_audit_check
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
+const MEDIUM: String = "res://maps/arena_medium_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 const SOURCE_DIRS: Array[String] = [
 	"res://assets/source/buildings/blockout_py/", "res://assets/source/street/street_py/",
@@ -38,6 +40,7 @@ const FLAT_GLASS_LINES_OK: Array[String] = ["TVScreen", "Puddle", "kinds=", "gla
 ## Panelled on purpose: the two domes and the Round Bun's polygon drum; the street-built sidewalk.
 const FACET_OK: Array[String] = ["SM_planetarium_dome", "SM_dome_depot", "SM_round_bun", "Streets/Generated"]
 const SKYLIGHT_BUILDINGS: Array[String] = ["school", "library"]
+const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
 const SOFT_DEG: float = 40.0
 const SPLIT_DEG: float = 2.0
 const RING_MIN: int = 6
@@ -84,11 +87,19 @@ func _ready() -> void:
 	_section("glass")
 	_glass(arena)
 	_section("skylights")
-	_skylights(arena)
+	_skylights(arena, SKYLIGHT_BUILDINGS, MEDIUM_SKYLIGHT_BUILDINGS)
 	_section("smooth")
 	_smooth(arena, models)
 	_section("palette")
 	_palette(arena, models)
+	_section("medium skylights")
+	arena.free()
+	var medium: Node3D = (load(MEDIUM) as PackedScene).instantiate() as Node3D
+	add_child(medium)
+	for i: int in 4:
+		await get_tree().process_frame
+		await get_tree().physics_frame
+	_skylights(medium, MEDIUM_SKYLIGHT_BUILDINGS, [], true)
 	_section("negatives")
 	_negatives()
 	_section("end")
@@ -200,7 +211,9 @@ func _flat_glass_in_sources() -> Array[String]:
 
 
 # ---------------------------------------------------------------------------- skylights
-func _skylights(arena: Node3D) -> void:
+## The recorded skylights of the buildings in this arena: `must` need at least one, `skip` stand in
+## another arena. only_must looks at no building but those.
+func _skylights(arena: Node3D, must: Array[String], skip: Array[String], only_must: bool = false) -> void:
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
 	var lights: Array[Vector3] = []
 	for n: Node in arena.find_children("*", "Light3D", true, false):
@@ -210,9 +223,11 @@ func _skylights(arena: Node3D) -> void:
 		if not f.ends_with(".json"):
 			continue
 		var model: String = f.get_basename()
+		if model in skip or (only_must and not model in must):
+			continue
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PROUD_DIR + f))
 		var sky: Array = (data as Dictionary).get("skylights", []) as Array
-		if model in SKYLIGHT_BUILDINGS:
+		if model in must:
 			_check(sky.size() >= 1, "skylights: %s has a skylight" % model)
 		if sky.is_empty():
 			continue
@@ -226,6 +241,13 @@ func _skylights(arena: Node3D) -> void:
 		_check(not sm.is_empty() and not glass.is_empty(), "skylights: %s has its SM_ and Glass_ meshes in the arena" % model)
 		if sm.is_empty() or glass.is_empty():
 			continue
+		# The record is in the generator's frame: move it to where the arena put the building.
+		var place: Transform3D = Transform3D.IDENTITY
+		if only_must:
+			var o: Array = (data as Dictionary)["origin"] as Array
+			for b: Node in arena.find_children("*", "Building", true, false):
+				if String((b as Building).building_type) == model:
+					place = (b as Node3D).global_transform * Transform3D(Basis.IDENTITY, -Vector3(float(o[0]), float(o[1]), float(o[2])))
 		for e: Array in sky:
 			var x0: float = float(e[0])
 			var x1: float = float(e[1])
@@ -233,7 +255,7 @@ func _skylights(arena: Node3D) -> void:
 			var z1: float = float(e[3])
 			var bottom: float = float(e[4])
 			var top: float = float(e[5])
-			var c: Vector3 = Vector3((x0 + x1) * 0.5, top, (z0 + z1) * 0.5)
+			var c: Vector3 = place * Vector3((x0 + x1) * 0.5, top, (z0 + z1) * 0.5)
 			var tag: String = "%s skylight at (%.2f, %.2f)" % [model, c.x, c.z]
 			_check(_skylight_open(sm, glass, c, bottom), "skylights: %s: see-through (no visible roof between the glass and the room)" % tag)
 			var from: Vector3 = c + Vector3.UP * 1.0
