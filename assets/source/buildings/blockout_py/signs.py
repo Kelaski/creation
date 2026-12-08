@@ -535,10 +535,17 @@ STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, 
 OFF_GROUND = ("wall", "panel", "blade", "awning")
 
 
+def _paint(o, style):
+    """Painted shading (style kit), except on the Paint* meshes: Godot gives those the building's
+    sign color (SignCarrier.paint)."""
+    if not o.name.startswith("Paint"):
+        flatten_colors(o, None if style in OFF_GROUND or style == "roof_letters" else 0.0)
+
+
 def build(style):
     start((0.0, 0.0, 0.0))
     STYLES[style]()
-    finish(style, "signs/", ground=style not in OFF_GROUND)
+    finish(style, "signs/", ground=style not in OFF_GROUND, paint=lambda o: _paint(o, style))
 
 
 def build_all():

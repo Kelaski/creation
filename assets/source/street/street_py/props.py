@@ -17,33 +17,26 @@
 # Saved as assets/source/street/<name>.blend, exported to assets/models/street/<name>.glb.
 # Run: exec(open(".../props.py").read()); build_all()   (or build("bench"))
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/interior/interior_py/kit.py")).read())
-_cars = open(ROOT + "assets/source/street/street_py/cars.py").read()
-exec(_cars[_cars.index("def flatten_colors"):_cars.index("def finish_car")])
 
 PROPS = ["bench", "street_lamp", "traffic_signal", "planter", "fountain", "bus_stop", "tree", "rock",
          "shrub", "news_box", "billboard", "welcome_sign", "fence_panel", "fence_post", "gate",
          "park_lamp", "flower_bed", "hedge", "picnic_table", "statue", "gazebo", "park_bin", "bush"]
 
-COLORS.update({
-    # (Base Color values are linear: 0.14 shows as sRGB 0.41, a mid gray. Cast iron and painted
-    # poles want to read dark, so they sit low.)
-    "iron": (0.035, 0.06, 0.045), "iron_hi": (0.07, 0.11, 0.085), "pole": (0.045, 0.06, 0.055),
-    "pole_hi": (0.09, 0.11, 0.10), "sig_yellow": (0.92, 0.62, 0.04), "sig_body": (0.04, 0.045, 0.04),
-    "leaf_dk": (0.20, 0.38, 0.14), "leaf": (0.30, 0.52, 0.18), "leaf_lt": (0.46, 0.66, 0.24),
-    "bark": (0.36, 0.26, 0.18), "bark_dk": (0.24, 0.17, 0.12), "soil": (0.28, 0.20, 0.14),
-    "rock": (0.22, 0.21, 0.19), "rock_dk": (0.12, 0.115, 0.10), "rock_lt": (0.36, 0.34, 0.30),
-    "lichen": (0.70, 0.72, 0.40), "water_dk": (0.16, 0.34, 0.36), "algae": (0.30, 0.42, 0.20),
-    "coin_c": (0.72, 0.50, 0.24), "news_blue": (0.18, 0.36, 0.66), "news_red": (0.78, 0.18, 0.14),
-    "shelter": (0.10, 0.12, 0.13), "shelter_hi": (0.22, 0.25, 0.27), "glass_sh": (0.52, 0.66, 0.68),
-    "sign_blue": (0.14, 0.32, 0.62), "board_white": (0.92, 0.90, 0.84), "bb_steel": (0.38, 0.40, 0.40),
-    "fence_bar": (0.018, 0.022, 0.026), "fence_frame": (0.05, 0.06, 0.07), "fence_accent": (0.85, 0.42, 0.08),
-    "fence_sign": (0.95, 0.75, 0.10), "flower_r": (0.86, 0.22, 0.24), "flower_y": (0.98, 0.84, 0.26),
-    "flower_w": (0.95, 0.93, 0.86), "gum": (0.90, 0.50, 0.66), "graffiti": (0.95, 0.30, 0.65),
-    "graffiti2": (0.25, 0.80, 0.95), "can_red": (0.80, 0.14, 0.12), "wrapper": (0.95, 0.78, 0.18),
-    "cig": (0.92, 0.90, 0.84), "chain": (0.46, 0.46, 0.44), "water": (0.55, 0.78, 0.82),
-})
-EMIT.update({"lamp_glow": (1.0, 0.84, 0.52), "ad_glow": (0.92, 0.96, 1.0), "flood": (1.0, 0.92, 0.70),
-             "water_sheen": (0.55, 0.82, 0.95)})
+# (Base Color values are linear: 0.14 shows as sRGB 0.41, a mid gray. Cast iron and painted
+# poles want to read dark, so they sit low.)
+COLORS.update(roles({
+    "iron": "iron", "iron_hi": "gunmetal", "pole": "iron", "pole_hi": "gunmetal", "sig_yellow": "amber",
+    "sig_body": "iron", "leaf_dk": "leaf", "leaf": "moss", "leaf_lt": "leaf_lt", "bark": "wood_dk",
+    "bark_dk": "soil", "soil": "soil", "rock": "steel_dk", "rock_dk": "gunmetal", "rock_lt": "roof",
+    "lichen": "wall_sage", "water_dk": "bronze", "algae": "moss", "coin_c": "copper", "news_blue": "blue",
+    "news_red": "red", "shelter": "gunmetal", "shelter_hi": "steel_dk", "glass_sh": "sky",
+    "sign_blue": "blue", "board_white": "trim_white", "bb_steel": "concrete_dk", "fence_bar": "iron",
+    "fence_frame": "black", "fence_accent": "orange", "fence_sign": "amber", "flower_r": "red",
+    "flower_y": "yellow", "flower_w": "trim_white", "gum": "pink", "graffiti": "pink",
+    "graffiti2": "neon_cyan", "can_red": "red", "wrapper": "yellow", "cig": "trim_white", "chain": "steel",
+    "water": "sky",
+}))
+EMIT.update(roles({"lamp_glow": "bulb", "ad_glow": "tube_cool", "flood": "bulb", "water_sheen": "glow_sky"}))
 # water_sheen: falling water catches the sky; lit faintly it never goes dark on a shaded side.
 EMIT_STRENGTH.update({"lamp_glow": 2.2, "ad_glow": 1.0, "flood": 2.0, "water_sheen": 0.45})
 
@@ -945,12 +938,12 @@ def gate():
 # GPF: park decoration. New props (no earlier .blend): their collision is built here, as one
 # Collision-colonly mesh (every part's convex hull in one trimesh: one StaticBody3D, the street
 # kit's rule), or none for the low, walk-through ones (flower bed, hedge).
-COLORS.update({
-    "bronze": (0.22, 0.42, 0.36), "bronze_dk": (0.12, 0.24, 0.20), "bronze_hi": (0.42, 0.62, 0.52),
-    "paint_white": (0.88, 0.87, 0.82), "flower_p": (0.55, 0.25, 0.75), "flower_o": (0.98, 0.52, 0.15),
-    "dropping": (0.93, 0.93, 0.88), "pigeon": (0.42, 0.44, 0.50), "lantern": (0.06, 0.08, 0.07), "shingle": (0.42, 0.13, 0.10), "shingle_dk": (0.26, 0.08, 0.07),
-    "bin_green": (0.10, 0.26, 0.14), "bag_black": (0.03, 0.03, 0.035), "flower_pk": (0.92, 0.45, 0.62),
-})
+COLORS.update(roles({
+    "bronze": "bronze", "bronze_dk": "green_deep", "bronze_hi": "patina", "paint_white": "white",
+    "flower_p": "lilac", "flower_o": "orange", "dropping": "trim_white", "pigeon": "steel",
+    "lantern": "black", "shingle": "red_dk", "shingle_dk": "maroon", "bin_green": "green_deep",
+    "bag_black": "iron", "flower_pk": "pink",
+}))
 
 
 def col_parts(parts):

@@ -6,7 +6,8 @@ extends EditorScenePostImport
 ## WALLRUN_MIN_HEIGHT tall or WALLRUN_MIN_WIDTH wide is flagged no_wallrun (the street props' rule).
 ## Surfaces whose glTF material is named city_<name> are given the shared
 ## res://assets/materials/city/<name>.tres (the .glb carries no images; textures live once in
-## res://assets/textures/city/).
+## res://assets/textures/city/). The flat painted colors come merged as vertex colors on one material,
+## vcol_flat (style kit, use_kit.py flatten_colors): it becomes the shared vertex-color material.
 
 ## Motor's layers, copied rather than preloaded: player/motor/motor.gd does not compile in --script /
 ## headless import mode (no NetworkTime autoload), and a failed preload once left an import cache
@@ -19,6 +20,8 @@ const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
 const CITY_PREFIX: String = "city_"
 const CITY_DIR: String = "res://assets/materials/city/"
+const FLAT_NAME: String = "vcol_flat"
+const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 
 
 func _post_import(scene: Node) -> Object:
@@ -73,6 +76,9 @@ func _city_materials(mi: MeshInstance3D) -> void:
 		return
 	for i: int in mesh.get_surface_count():
 		var cur: Material = mesh.surface_get_material(i)
+		if cur != null and cur.resource_name.begins_with(FLAT_NAME):
+			mesh.surface_set_material(i, load(FLAT_MATERIAL) as Material)
+			continue
 		if cur == null or not cur.resource_name.begins_with(CITY_PREFIX):
 			continue
 		var path: String = CITY_DIR + city_key(cur.resource_name) + ".tres"

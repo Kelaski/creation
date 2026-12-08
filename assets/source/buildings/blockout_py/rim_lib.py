@@ -5,31 +5,24 @@
 # them or sunk into them. Run after detail.py (rim.py execs it). Godot world coordinates.
 from mathutils.bvhtree import BVHTree
 
-COLORS.update({
-    "patina": (0.36, 0.62, 0.52), "patina2": (0.46, 0.71, 0.58), "patina_dk": (0.26, 0.47, 0.40),
-    "copper": (0.66, 0.40, 0.24), "navy": (0.10, 0.13, 0.27), "star": (0.98, 0.93, 0.70),
-    "planet_red": (0.85, 0.36, 0.22), "planet_ring": (0.86, 0.74, 0.46), "planet_blue": (0.30, 0.52, 0.86),
-    "tarp_blue": (0.18, 0.36, 0.70), "rope": (0.72, 0.64, 0.44), "door_navy": (0.15, 0.20, 0.38),
-    "poster_sky": (0.16, 0.18, 0.40), "poster_sun": (0.98, 0.70, 0.22),
-    "orange": (0.92, 0.46, 0.12), "orange_dk": (0.66, 0.30, 0.08), "steel_lt": (0.62, 0.64, 0.66),
-    "galv": (0.54, 0.56, 0.58), "galv_dk": (0.42, 0.44, 0.46), "cone": (0.95, 0.42, 0.10),
-    "sale_red": (0.86, 0.14, 0.12), "sale_yel": (0.98, 0.84, 0.22), "cardboard": (0.66, 0.50, 0.30),
-    "soil": (0.30, 0.22, 0.15), "bag_green": (0.30, 0.50, 0.25), "pallet": (0.62, 0.48, 0.30),
-    "diner_red": (0.78, 0.13, 0.12), "diner_red_dk": (0.52, 0.08, 0.08), "chrome": (0.80, 0.81, 0.82),
-    "chrome_dk": (0.55, 0.56, 0.58), "checker_b": (0.08, 0.08, 0.09), "checker_w": (0.94, 0.93, 0.88),
-    "booth": (0.70, 0.10, 0.12), "table_top": (0.88, 0.86, 0.78), "diner_dark": (0.16, 0.12, 0.11),
-    "bun": (0.80, 0.46, 0.16), "bun_lt": (0.94, 0.72, 0.40), "bun_top": (0.62, 0.32, 0.10),
-    "bun_base": (0.90, 0.64, 0.32), "seed": (0.98, 0.94, 0.80), "patty": (0.33, 0.19, 0.11),
-    "char": (0.18, 0.10, 0.06), "cheese": (0.99, 0.76, 0.16), "lettuce": (0.38, 0.70, 0.22),
-    "lettuce2": (0.52, 0.80, 0.28), "tomato": (0.86, 0.18, 0.12), "foam": (0.92, 0.88, 0.76),
-    "menu": (0.12, 0.13, 0.12), "menu_line": (0.90, 0.88, 0.80), "grease": (0.22, 0.18, 0.12),
-})
-EMIT.update({
-    "slit_glow": (0.55, 0.70, 1.0), "uplight": (1.0, 0.92, 0.70), "neon_red": (1.0, 0.20, 0.16),
-})
+COLORS.update(roles({
+    "patina": "patina", "patina2": "patina_lt", "patina_dk": "bronze", "copper": "copper", "navy": "navy",
+    "star": "bulb", "planet_red": "copper", "planet_ring": "wood_lt", "planet_blue": "blue",
+    "tarp_blue": "blue", "rope": "wood_lt", "door_navy": "trim_navy", "poster_sky": "trim_navy",
+    "poster_sun": "amber", "orange": "orange", "orange_dk": "caramel", "steel_lt": "steel_lt",
+    "galv": "steel_lt", "galv_dk": "steel", "cone": "orange", "sale_red": "red", "sale_yel": "yellow",
+    "cardboard": "cardboard", "soil": "soil", "bag_green": "green", "pallet": "cardboard",
+    "diner_red": "red", "diner_red_dk": "red_dk", "chrome": "chrome", "chrome_dk": "steel_lt",
+    "checker_b": "black", "checker_w": "trim_white", "booth": "red_dk", "table_top": "plaster_white",
+    "diner_dark": "gunmetal", "bun": "caramel", "bun_lt": "wood_lt", "bun_top": "rust", "bun_base": "brass",
+    "seed": "paper", "patty": "wood_dk", "char": "soil", "cheese": "amber", "lettuce": "green",
+    "lettuce2": "leaf_lt", "tomato": "red", "foam": "white", "menu": "trim_charcoal",
+    "menu_line": "plaster_white", "grease": "soil",
+}))
+EMIT.update(roles({"slit_glow": "glow_sky", "uplight": "bulb", "neon_red": "neon_red"}))
 # The diner's lit room and door porthole are flat warm paint, not emissives: at the emissives'
 # strength (3) they burnt out white; the Round Bun's window lights give the glow.
-COLORS.update({"diner_lit": (1.0, 0.80, 0.52), "porthole": (1.0, 0.84, 0.58)})
+COLORS.update(roles({"diner_lit": "lamp_warm", "porthole": "bulb"}))
 
 
 def pol(cx, cz, a, r, y):

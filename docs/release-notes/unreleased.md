@@ -4,6 +4,7 @@
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
 
 **Changed**
+- Buildings, cars, street props, signs and furniture on the small and medium maps share one color palette, with soft painted shading.
 - Player bodies are a little thicker, and their hitboxes match.
 - Your own grenade blasts push you half as hard.
 - Damage numbers are 75% smaller.

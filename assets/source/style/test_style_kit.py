@@ -118,5 +118,22 @@ class SpacingTest(unittest.TestCase):
         self.assertAlmostEqual(pts[1][2], 4.0 / 3.0)
 
 
+class OverlapTest(unittest.TestCase):
+    def setUp(self):
+        self.area = load_kit()["overlap_area"]
+        self.t = [(0, 0), (1, 0), (0, 1)]
+
+    def test_same_triangle_either_winding(self):
+        self.assertAlmostEqual(self.area(self.t, self.t), 0.5)
+        self.assertAlmostEqual(self.area(self.t, self.t[::-1]), 0.5)
+
+    def test_partial(self):
+        self.assertAlmostEqual(self.area(self.t, [(0.5, 0), (1.5, 0), (0.5, 1)]), 0.125)
+
+    def test_shared_edge_and_apart(self):
+        self.assertAlmostEqual(self.area(self.t, [(1, 0), (1, 1), (0, 1)]), 0.0)
+        self.assertAlmostEqual(self.area(self.t, [(5, 5), (6, 5), (5, 6)]), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
