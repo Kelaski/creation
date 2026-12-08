@@ -188,16 +188,16 @@ material = ExtResource("5_jbwpu")
 [node name="Fountain" parent="Park" unique_id=647054241 instance=ExtResource("6_xplpn")]
 
 [node name="Bench1" parent="Park" unique_id=558174329 instance=ExtResource("7_ght0i")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -1.6)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -7.5, 0, -1.6)
 
 [node name="Bench2" parent="Park" unique_id=2108064240 instance=ExtResource("7_ght0i")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, -1.6)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.5, 0, -1.6)
 
 [node name="Bench3" parent="Park" unique_id=2078701383 instance=ExtResource("7_ght0i")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -7.5, 0, 1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, 1.6)
 
 [node name="Bench4" parent="Park" unique_id=1397327693 instance=ExtResource("7_ght0i")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 7.5, 0, 1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, 1.6)
 
 [node name="Tree1" parent="Park" unique_id=1107567699 instance=ExtResource("8_l6rgx")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.8, 0, -10)
@@ -620,7 +620,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.2, 0.15, -11.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.15, -24.5)
 
 [node name="Bench1" parent="Props" unique_id=292319600 instance=ExtResource("7_ght0i")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -17.6, 0.15, -28)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -17.6, 0.15, -28)
 
 [node name="Planter1" parent="Props" unique_id=346988635 instance=ExtResource("27_ydj5y")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.5, 0, 1.2)
