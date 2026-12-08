@@ -31,11 +31,11 @@ const EXEMPT: Dictionary[String, PackedStringArray] = {
 ## V2: the small arena's enterable buildings (Building.building_type), each with room lights.
 const LIT_BUILDINGS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
 const EPS: float = 0.001
-## Groups an arena has no lights in, on purpose: medium and large have greybox buildings with no
-## windows, rooms or signs yet (street lamps only). Every other arena-group pair must have lights,
+## Groups an arena has no lights in, on purpose: large has greybox buildings with no windows, rooms
+## or signs yet (street lamps only); medium's buildings have room lights but no neon yet. Every other arena-group pair must have lights,
 ## and a listed pair must stay empty, so this list is updated when those buildings get lights.
 const EXPECTED_EMPTY: Dictionary[String, Array] = {
-	"medium": [TimeOfDay.GROUP_INTERIOR, TimeOfDay.GROUP_NEON],
+	"medium": [TimeOfDay.GROUP_NEON],
 	"large": [TimeOfDay.GROUP_INTERIOR, TimeOfDay.GROUP_NEON],
 }
 
