@@ -2,7 +2,7 @@
 """Large arena furniture: writes the Furniture node of each new building's wrapper scene from the lists
 below (docs/decisions/2026-12-07-medium-large-cities.md). Coordinates are the arena's own (as in the
 building generators); the scenes store them less the building's origin. Run before a building's detail
-generator: it keeps litter clear of the furniture. A prop's front is its local +z; yaw turns it there
+generator: it keeps litter clear of the furniture. yaw is where the prop's front looks
 (0 north +z, 90 east +x, 180 south, -90 west).
 
     python3 tools/maps/large_furniture.py        (from the repo root)"""
@@ -51,7 +51,7 @@ def write(name, origin, items):
         k = count.get(s, 0)
         count[s] = k + 1
         nm = "".join(w.capitalize() for w in s.split("_")) + str(k)
-        c, n = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        c, n = -math.cos(math.radians(yaw)), -math.sin(math.radians(yaw))  # a prop's front is its local -z
         v = (c, 0, n, 0, 1, 0, -n, 0, c, x - origin[0], y - origin[1], z - origin[2])
         out.append('[node name="%s" parent="Furniture" instance=ExtResource("f_%s")]\ntransform = Transform3D(%s)\n' % (nm, s, ", ".join(mb.num(round(q, 5)) for q in v)))
     mb.write(rel, "\n".join(out))
