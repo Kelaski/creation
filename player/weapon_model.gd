@@ -102,9 +102,9 @@ const RELOAD: Dictionary = {
 		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD]]},
 	},
 	"sniper": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 26)],
-			[0.7, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 26)], [0.74, Vector3(-0.05, 0.05, 0.0), Vector3(8, 8, 28)],
-			[0.8, Vector3(-0.05, 0.04, 0.02), Vector3(4, 8, 24)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.04, -0.02, 0.02), Vector3(-16, 8, 24)],
+			[0.7, Vector3(-0.04, -0.02, 0.02), Vector3(-16, 8, 24)], [0.74, Vector3(-0.04, -0.015, 0.0), Vector3(-12, 8, 26)],
+			[0.8, Vector3(-0.04, -0.02, 0.02), Vector3(-16, 8, 22)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Bolt": [[0.12, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.3, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)],
 			[0.68, Vector3.ZERO, Vector3(0, 0, 65)], [0.74, Vector3.ZERO, Vector3.ZERO]],
@@ -154,7 +154,7 @@ const FULL: Dictionary = {
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(-0.05, 0.05, 0.02), Vector3(4, 8, -40)],
+	"shotgun": [Vector3(-0.04, -0.02, 0.02), Vector3(-20, 8, -34)],  # muzzle tipped down, out of the way
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
 ## Between shots, on the share of the time until the next shot can go.
