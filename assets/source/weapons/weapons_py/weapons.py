@@ -401,7 +401,7 @@ def ar_akm():
     bx((0.0, -0.06, 0.0025), (0.004, 0.003, 0.0375), "gun_dk")
     bx((0.0, -0.05, -0.035), (0.004, 0.011, 0.004), "gun_dk")
     bx((0.0, -0.047, -0.008), (0.003, 0.011, 0.004), "gun_lt", pitch=-20)    # trigger
-    grip_with_grooves((0.0, -0.085, 0.062), (0.02, 0.05, 0.026), -18, cap=True)
+    grip_with_grooves((0.0, -0.08, 0.062), (0.02, 0.055, 0.026), -18, cap=True)  # top corners 4 mm up into the receiver
     # Fixed stock dropping away from the receiver, butt plate, sling loop, stickers.
     loft([(0.125, octp(0.022, -0.036, 0.028, 0.008)), (0.2, octp(0.021, -0.055, 0.02, 0.008)),
           (0.288, octp(0.026, -0.1, 0.018, 0.01))], acc)
