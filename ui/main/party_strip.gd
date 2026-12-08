@@ -1,9 +1,11 @@
 class_name PartyStrip
 extends VBoxContainer
-## The party on the main menu: its members (the leader marked), Invite to party and Leave party.
+## The party on the main menu: its members (the leader marked), Invite to party, Leave party, and
+## Banned players beside them (a side button, not a way into a game).
 ## Built in code; shows whatever `party` holds. docs/decisions/2026-12-08-bans-quickplay-parties.md
 
 signal invite_pressed
+signal bans_pressed
 
 const MEMBER_NOTE: String = "Your party leader picks the game. You'll follow them in."
 const LEADER_NOTE: String = "Your party follows you into any game you host, join or quick play."
@@ -15,6 +17,7 @@ var _members: VBoxContainer
 var _note: Label
 var _invite: Button
 var _leave: Button
+var _bans: Button
 var _can_invite: bool = false
 
 
@@ -46,6 +49,10 @@ func _init() -> void:
 	_leave.text = "Leave party"
 	_leave.pressed.connect(_on_leave)
 	buttons.add_child(_leave)
+	_bans = Button.new()
+	_bans.text = "Banned players"
+	_bans.pressed.connect(bans_pressed.emit)
+	buttons.add_child(_bans)
 
 
 func _ready() -> void:
@@ -83,6 +90,10 @@ func invite_button() -> Button:
 
 func leave_button() -> Button:
 	return _leave
+
+
+func bans_button() -> Button:
+	return _bans
 
 
 func refresh() -> void:

@@ -167,7 +167,7 @@ func _run() -> void:
 	_check(DebugStats.steam_server_line({"steam_out_kbs": 61.0, "steam_queue_ms": -1.0}).contains("send queue n/a"), "an invalid send queue shows n/a")
 	_check(DebugStats.steam_server_line({"steam_out_kbs": 61.0, "steam_queue_ms": 2.5}).contains("send queue 2.5 ms"), "a valid send queue shows its ms")
 	var menu := _main.current_screen() as MainMenu
-	_check((menu.get_node(^"%Host") as Button).disabled and (menu.get_node(^"%Browse") as Button).disabled, "Host and Browse are disabled without Steam")
+	_check((menu.get_node(^"%Play") as Button).disabled and (menu.get_node(^"%Host") as Button).disabled and (menu.get_node(^"%Browse") as Button).disabled, "Play, Host and Browse are disabled without Steam")
 
 	Lobby.host_init("Player 1")
 	await get_tree().process_frame

@@ -12,6 +12,7 @@
 
 **Changed**
 - Tag: only the hunting team hears the runner's heartbeat; the runner and their teammates no longer do.
+- The main menu has one Play button that opens Quick play, Host a game and Browse games. Banned players moved next to the party buttons.
 - The rifle has a new AK-style model with slimmer iron sights.
 - The rifle's charging handle moves with every shot and throws out brass casings that everyone can see.
 - The rifle punches back into you with every shot.

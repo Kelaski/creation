@@ -248,9 +248,8 @@ func _run_screens() -> void:
 	var menu := (load("res://ui/main/main_menu.tscn") as PackedScene).instantiate() as MainMenu
 	add_child(menu)
 	await _frames(2)
-	var open := menu.get_node_or_null(^"Side/Bans") as Button
-	_check(open != null and open.text == "Banned players" and open.get_index() == menu.get_node(^"%Settings").get_index() + 1,
-			"main menu: Banned players, under Settings")
+	var open := (menu.get_node(^"%PartyStrip") as PartyStrip).bans_button()
+	_check(open != null and open.text == "Banned players", "main menu: Banned players, with the party's buttons")
 	_check(Lobby.bans.path == "" and Lobby.bans.size() == 0, "headless: the player's own list is empty and unsaved")
 	Lobby.bans.add(BOB, "Bob")
 	Lobby.bans.add(CAT, "")
