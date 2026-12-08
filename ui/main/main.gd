@@ -104,6 +104,10 @@ func _ready() -> void:
 	add_child(_invite_notice)
 	_invite_notice.accepted.connect(join_steam)
 	NetSession.steam.invited.connect(_on_invited)
+	_invite_notice.party_accepted.connect(NetSession.party.accept)
+	NetSession.steam.party_invited.connect(_on_party_invited)
+	NetSession.steam.party_join_requested.connect(NetSession.party.accept)
+	NetSession.party.follow.connect(_on_party_follow)
 	show_main_menu()
 	_start_from_args()
 
@@ -115,6 +119,9 @@ func _exit_tree() -> void:
 	NetSession.hosted.disconnect(_on_hosted)
 	NetSession.steam.join_requested.disconnect(join_steam)
 	NetSession.steam.invited.disconnect(_on_invited)
+	NetSession.steam.party_invited.disconnect(_on_party_invited)
+	NetSession.steam.party_join_requested.disconnect(NetSession.party.accept)
+	NetSession.party.follow.disconnect(_on_party_follow)
 
 
 func current_screen() -> Control:
@@ -132,8 +139,21 @@ func _on_invited(lobby_id: int, _from_id: int, from_name: String) -> void:
 		_invite_notice.show_invite(lobby_id, from_name)
 
 
+## A friend invited us to their party: the same corner card; Join enters the party.
+func _on_party_invited(lobby_id: int, _from_id: int, from_name: String) -> void:
+	if not _server:
+		_invite_notice.show_invite(lobby_id, from_name, true)
+
+
+## Our party's leader is in a game lobby: after them, leaving whatever we are in.
+func _on_party_follow(game_lobby: int) -> void:
+	if not _server and game_lobby != NetSession.steam.lobby_id:
+		join_steam(game_lobby)
+
+
 func show_main_menu(message: String = "") -> void:
 	var menu := MAIN_MENU_SCENE.instantiate() as MainMenu
+	menu.party = NetSession.party
 	_set_screen(menu)
 	var steam_ok: bool = NetSession.steam.available()
 	menu.set_steam_available(steam_ok)
@@ -380,7 +400,7 @@ func host_steam() -> void:
 ## playing `mode` ("": any), or opens a public lobby of our own when there is none.
 func quick_play(mode: String) -> void:
 	_drop_connection()
-	_quick = QuickPlay.new(mode)
+	_quick = QuickPlay.new(mode, NetSession.party.size())  # room for the whole party
 	show_connecting()
 	_quick_search()
 
@@ -550,6 +570,7 @@ func _drop_connection() -> void:
 	NetSession.leave()
 	Lobby.reset()
 	_leave_local()
+	NetSession.party.set_game_lobby(0)
 
 
 ## The server this game started: it closes itself now that we have left; ended LOCAL_STOP_S later
@@ -741,7 +762,7 @@ func _start_from_args() -> void:
 	else:
 		var lobby_id: int = SteamLobbies.launch_lobby(OS.get_cmdline_args())
 		if lobby_id != 0 and NetSession.steam.available():
-			join_steam(lobby_id)
+			NetSession.steam.request_join(lobby_id)  # a game lobby is joined, a party lobby entered
 
 
 func _show_browser() -> void:
@@ -778,6 +799,8 @@ func _set_screen(screen: Control) -> void:
 func _on_lobby_changed() -> void:
 	if Lobby.roster.is_empty():
 		return
+	if not _server and Lobby.roster.has(multiplayer.get_unique_id()):
+		NetSession.party.set_game_lobby(NetSession.steam.lobby_id)  # a leader's party comes after
 	if _quick != null and Lobby.roster.has(multiplayer.get_unique_id()):
 		# Quick play is in: a lobby it found, or its own, which the server opens to everyone now
 		if _quick_hosting and Lobby.has_controls():
