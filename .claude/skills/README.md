@@ -17,6 +17,8 @@ not the plugin-prefixed names (`godot-prompter:godot-grill`,
 `superpowers:brainstorming`) that the skill texts sometimes use. Read a
 prefixed reference as the bare name.
 
+`blender-export-pipelines` itself is left out, but its `glb_summary()` read-back check was copied into `assets/source/buildings/blockout_py/lib.py` as `glb_summary()` / `check_glb()`, which every generator export calls.
+
 To update, copy the newer plugin's `skills/*/` folders over these and bump the
 version in this table.
 
@@ -34,5 +36,7 @@ Pruned 2026-12-06 to cut context use: skills for C#, XR, mobile, web, GDExtensio
 Added 2026-12-08: 5 of the upstream 28 skills, each read in full, with no network calls (the only subprocess is `blender-core/scripts/run_in_blender.py` starting a local Blender, plus `wslpath` on WSL). The `scripts/_bpyx.py` copies are identical, as upstream ships them. The one local edit: `blender-core/SKILL.md`'s routing table lists only the vendored skills plus the account skills this project uses.
 
 Left out on purpose: Unity/Unreal/Roblox/web export and optimization (`blender-export-pipelines`, `blender-game-optimization`), render-only looks that don't reach Godot (`blender-stylized-npr`, `blender-time-of-day`, `blender-weather-fx`, `blender-lighting-lookdev`, `blender-rendering`), texture workflows the vertex-color generators don't use (`blender-pbr-materials`, `blender-texturing`, `blender-texture-baking`, `blender-retopology-uv`), Geometry Nodes and terrain (`blender-geometry-nodes`, `blender-environment-kits`), conventions that clash with ours (`blender-scene-setup`), the chained playbooks that need the missing skills (`blender-workflow-recipes`), and work the game has no use for yet (`blender-sculpting`, `blender-clothing`, `blender-hair-grooming`, `blender-facial-shapekeys`, `blender-simulation`, `blender-video-editing`, `blender-addon-development`, `blender-pipeline-automation`).
+
+`blender-export-pipelines` itself is left out, but its `glb_summary()` read-back check was copied into `assets/source/buildings/blockout_py/lib.py` as `glb_summary()` / `check_glb()`, which every generator export calls.
 
 To update, copy the newer `skills/<name>/` folders over these, re-apply the routing-table edit, and read the diff for network calls before committing.

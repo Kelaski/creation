@@ -349,6 +349,7 @@ def build():
                                   export_skins=True, export_animations=True, export_animation_mode="NLA_TRACKS",
                                   export_optimize_animation_size=False, export_frame_range=False,
                                   export_def_bones=False, export_anim_single_armature=True)
+    check_glb(OUT + "player.glb", animations=n_clips, skins=1)
     print("player: %d tris, %d bones, %d clips" % (tris, len(BONES), n_clips))
     print("hitboxes:", {n: (tuple(round(c, 3) for c in hit[n][0]), tuple(round(c, 3) for c in hit[n][1]), round(rad[n], 3)) for n in hit})
     return tris

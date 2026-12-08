@@ -618,6 +618,7 @@ def build(wid):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=OUT + wid + ".glb", export_format="GLB", use_selection=False,
                                   export_yup=True, export_apply=True, export_image_format="NONE")
+    check_glb(OUT + wid + ".glb")
     print("%s: %d tris, parts %s" % (wid, tris, sorted(S["parts"].keys())))
     return tris
 

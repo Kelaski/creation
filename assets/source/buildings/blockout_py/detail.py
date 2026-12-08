@@ -1114,6 +1114,7 @@ def finish_detail(name):
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
                                   export_image_format="NONE", export_vertex_color="ACTIVE")  # vcol_flat's colors
                                   # ("MATERIAL" wrote them all white)
+    check_glb(ROOT + "assets/models/buildings/%s.glb" % name)
     cols = [x for x in bpy.data.objects if x.name.endswith("colonly")]
     print("%s: %d tris, %d materials, %d collision bodies, %d z-fight pushes" % (name, tris, len(o.data.materials), len(cols), pushed))
     return tris

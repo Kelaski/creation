@@ -2154,6 +2154,7 @@ def door_set():
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/interior/door.glb", export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
                                   export_image_format="NONE", export_vertex_color="ACTIVE")
+    check_glb(ROOT + "assets/models/interior/door.glb")
     print("door: %d leaves %s, %d z-fight pushes" % (len(groups), [g[0] for g in groups], pushed))
 
 
@@ -2307,6 +2308,7 @@ def finish_interior(name):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/interior/%s.glb" % name, export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
                                   export_image_format="NONE", export_vertex_color="ACTIVE")
+    check_glb(ROOT + "assets/models/interior/%s.glb" % name)
     cols = [x for x in bpy.data.objects if x.name.endswith("colonly")]
     mats = len(o.data.materials)
     print("%s: %d tris, %d materials, %d collision boxes, %d z-fight pushes" % (name, tris, mats, len(cols), pushed))
