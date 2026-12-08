@@ -552,6 +552,7 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	_check(lit > 0.0 and absf(s.highlight_fraction(now) - 0.5) < 0.01, "TagView: in the last 15 s the runner is highlighted (alpha %.2f)" % lit)
 	_check(mate.visuals.highlight_color().is_equal_approx(PlayerColors.TEAM[s.holding_team]), "...in their team's color (%s)" % mate.visuals.highlight_color())
 	_check(mate.visuals.highlight_draws_over_walls(), "...drawn over walls")
+	_check(mate.visuals.body_marks_stencil(), "...skipping the runner's own visible body (stencil), so it never glows over their hands or doubles where limbs overlap")
 	var low_a: float = INF
 	var high_a: float = -INF
 	for i: int in 30:
@@ -578,6 +579,7 @@ func _tag_view_and_linked_runner_kill(mate: Player, enemy: Player) -> void:
 	s.end_tick = saved_end
 	view.refresh(0.0)
 	_check(is_zero_approx(mate.visuals.highlight_alpha()), "...off again with time back on the clock")
+	_check(not mate.visuals.body_marks_stencil(), "...and the body stops marking the stencil")
 	s.end_tick = now + lit_ticks / 2  # left lit for the drop below: dropping clears it
 	view.refresh(0.0)
 	_check(mate.visuals.highlight_alpha() > 0.0, "...lit again near the end")

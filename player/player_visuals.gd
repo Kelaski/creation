@@ -40,6 +40,10 @@ var _skin: StandardMaterial3D  ## the body's material, in the player's color
 var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; crouch by their "crouch" shape key
 var _highlight: Dictionary[MeshInstance3D, MeshInstance3D] = {}  ## body mesh -> its "Highlight" child (Tag's wall highlight), made on first use
 var _highlight_mat: StandardMaterial3D
+var _stencil_mark: StandardMaterial3D  ## draws nothing; marks the held gun's pixels for the highlight's stencil test
+## The stencil value the highlighted runner's visible body and gun write, so the highlight skips
+## them (no glow on their own hands, or behind their gun) and draws each pixel once.
+const HIGHLIGHT_STENCIL: int = 8
 var _highlight_alpha: float = 0.0
 var _crouch_keys: Dictionary[MeshInstance3D, int] = {}  ## MeshInstance3D -> its "crouch" shape key index (the arms, the chest's shoulders)
 @onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
@@ -155,6 +159,10 @@ func set_highlight(c: Color, alpha: float) -> void:
 		_highlight_mat.cull_mode = BaseMaterial3D.CULL_BACK
 		_highlight_mat.grow = true
 		_highlight_mat.grow_amount = 0.035
+		_highlight_mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+		_highlight_mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ | BaseMaterial3D.STENCIL_FLAG_WRITE
+		_highlight_mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
+		_highlight_mat.stencil_reference = HIGHLIGHT_STENCIL
 	if _highlight.is_empty():
 		for mi: MeshInstance3D in body_meshes():
 			var h := MeshInstance3D.new()
@@ -166,8 +174,42 @@ func set_highlight(c: Color, alpha: float) -> void:
 			_highlight[mi] = h
 		_pose()
 	_highlight_mat.albedo_color = Color(c.r, c.g, c.b, _highlight_alpha)
+	var on: bool = _highlight_alpha > 0.0
 	for h: MeshInstance3D in _highlight.values():
-		h.visible = _highlight_alpha > 0.0
+		h.visible = on
+	_mark_stencil(on)
+
+
+## Makes this runner's visible body and held gun write HIGHLIGHT_STENCIL (on) or stop (off).
+func _mark_stencil(on: bool) -> void:
+	if _skin != null:
+		_skin.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM if on else BaseMaterial3D.STENCIL_MODE_DISABLED
+		_skin.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+		_skin.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+		_skin.stencil_reference = HIGHLIGHT_STENCIL
+	if _world_model == null:
+		return
+	if on and _stencil_mark == null:
+		_stencil_mark = StandardMaterial3D.new()
+		_stencil_mark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_stencil_mark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_stencil_mark.albedo_color = Color(0, 0, 0, 0)
+		_stencil_mark.render_priority = -10  # before the highlight (10)
+		_stencil_mark.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+		_stencil_mark.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+		_stencil_mark.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+		_stencil_mark.stencil_reference = HIGHLIGHT_STENCIL
+	for n: Node in _world_model.find_children("*", "MeshInstance3D", true, false):
+		var g := n as MeshInstance3D
+		if on and g.material_overlay == null:  # Phantom's glow keeps the overlay while it's on
+			g.material_overlay = _stencil_mark
+		elif not on and g.material_overlay != null and g.material_overlay == _stencil_mark:
+			g.material_overlay = null
+
+
+## Whether the visible body writes the highlight's stencil (it does while highlighted).
+func body_marks_stencil() -> bool:
+	return _skin != null and _skin.stencil_mode == BaseMaterial3D.STENCIL_MODE_CUSTOM
 
 
 ## The wall highlight's alpha as last set (0: off).
