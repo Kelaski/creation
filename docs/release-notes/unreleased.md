@@ -12,4 +12,4 @@
 **Fixed**
 - The sniper's scope glint now shows to other players when a sniper aims at them.
 - Mouse wheel up and down now work as key bindings in a match, so you can scroll to jump.
-- Shotgun reload: your hand now presses each shell into the loading port, smoothly slides it forward along the gun and it seats with a kick in time with the ammo count, and the shotgun takes up much less of the screen while you run.
+- Shotgun reload: redone. The gun rolls over close to you so the loading port faces you; your hand brings each shell up from below, presses it in and slides it forward along the gun, and it seats with a kick in time with the ammo count. It covers no more of the screen than holding it, and the shotgun takes up much less of the screen while you run.

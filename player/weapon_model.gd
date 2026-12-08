@@ -74,15 +74,18 @@ const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle'
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
 const _SHELL_HOLD: Vector3 = Vector3(0.02, -0.005, 0.094)  ## behind and under a shell's brass end, pushing it in
 ## A shotgun shell's way into the loading port (offsets from its rest under the receiver; the nose
-## turns up as degrees about x): picked up, pressed half into the port, then slid in one unhurried
-## stroke forward along the gun and up inside, toward the tube under the barrel (the hand goes with
-## it; the shell is out of sight once inside).
-const _FEED_FROM: Vector3 = Vector3(0.0, 0.012, 0.03)
-const _FEED_PRESS: Vector3 = Vector3(0.0, 0.046, 0.008)
-const _FEED_END: Vector3 = Vector3(0.0, 0.064, -0.1)
-const _FROM_TURN: Vector3 = Vector3(25, 0, 0)
-const _SLIDE_TURN: Vector3 = Vector3(9, 0, 0)
-const _END_TURN: Vector3 = Vector3(3, 0, 0)
+## turns up as degrees about x): fetched from beside the gun, below the screen's edge, swept up under
+## the port, pressed half in, then slid in one unhurried stroke forward along the gun and up inside,
+## toward the tube under the barrel (the hand goes with it; the shell is out of sight once inside).
+const _FEED_FETCH: Vector3 = Vector3(0.1,0.035,-0.09)
+const _FEED_FROM: Vector3 = Vector3(0.0,0.035,-0.02)
+const _FEED_PRESS: Vector3 = Vector3(0.0,0.047,-0.03)
+const _FEED_IN: Vector3 = Vector3(0.0, 0.053, -0.06)
+const _FEED_END: Vector3 = Vector3(0.0,0.064,-0.14)
+const _FETCH_TURN: Vector3 = Vector3(4,0,0)
+const _FROM_TURN: Vector3 = Vector3(8,0,0)
+const _SLIDE_TURN: Vector3 = Vector3(6,0,0)
+const _END_TURN: Vector3 = Vector3(0,0,0)
 ## While shells go in, the grip hand holds farther back, so the two hands read apart.
 const _GRIP_BACK: Vector3 = Vector3(-0.015, -0.045, 0.18)
 ## The gun's beat as a shell seats: one short kick (m, degrees).
@@ -139,10 +142,9 @@ const RELOAD: Dictionary = {
 ## counter ticks (the next round's click lands on the kick).
 const ROUND: Dictionary = {
 	"shotgun": {
-		"gun": [[0.89, Vector3.ZERO, Vector3.ZERO], [0.94, _SEAT_KICK, _SEAT_TURN], [1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Shell": [[0.0, _FEED_END, _END_TURN], [0.39, _FEED_FROM, _FROM_TURN], [0.48, _FEED_PRESS, _SLIDE_TURN],
-			[0.95, _FEED_END, _END_TURN]],
-		"show": {&"Shell": [0.35, 0.92]},
+		"gun": [[0.75, Vector3.ZERO, Vector3.ZERO], [0.8, _SEAT_KICK, _SEAT_TURN], [0.89, Vector3.ZERO, Vector3.ZERO]],
+		"Shell": [[0.0, _FEED_FETCH, _FETCH_TURN], [0.26, _FEED_FROM, _FROM_TURN], [0.36, _FEED_PRESS, _SLIDE_TURN], [0.74, _FEED_END, _END_TURN], [0.78, _FEED_END, _END_TURN], [1, _FEED_FETCH, _FETCH_TURN]],
+		"show": {&"Shell": [0.0, 0.78]},
 		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD]], &"R": [[0.0, 1.01, "", _GRIP_BACK]]},
 	},
 	"gl": {
@@ -156,30 +158,39 @@ const ROUND: Dictionary = {
 const FULL: Dictionary = {
 	"shotgun": {
 		"gun": [
-			[0.118, Vector3.ZERO, Vector3.ZERO], [0.134, _SEAT_KICK, _SEAT_TURN], [0.155, Vector3.ZERO, Vector3.ZERO],
-			[0.278, Vector3.ZERO, Vector3.ZERO], [0.294, _SEAT_KICK, _SEAT_TURN], [0.315, Vector3.ZERO, Vector3.ZERO],
-			[0.438, Vector3.ZERO, Vector3.ZERO], [0.454, _SEAT_KICK, _SEAT_TURN], [0.475, Vector3.ZERO, Vector3.ZERO],
-			[0.598, Vector3.ZERO, Vector3.ZERO], [0.614, _SEAT_KICK, _SEAT_TURN], [0.635, Vector3.ZERO, Vector3.ZERO],
-			[0.758, Vector3.ZERO, Vector3.ZERO], [0.774, _SEAT_KICK, _SEAT_TURN], [0.795, Vector3.ZERO, Vector3.ZERO],
-			[0.855, Vector3.ZERO, Vector3.ZERO], [0.885, Vector3(0.0, 0.016, 0.028), Vector3(-6, 0, -11)],
-			[0.905, Vector3(0.0, 0.014, 0.024), Vector3(-5, 0, -10)], [0.93, Vector3(0.0, -0.006, -0.012), Vector3(6, 0, 4)],
-			[0.962, Vector3(0.0, 0.003, 0.004), Vector3(-2, 0, -1.5)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			[0.102, Vector3.ZERO, Vector3.ZERO], [0.109, _SEAT_KICK, _SEAT_TURN], [0.122, Vector3.ZERO, Vector3.ZERO],
+			[0.239, Vector3.ZERO, Vector3.ZERO], [0.246, _SEAT_KICK, _SEAT_TURN], [0.258, Vector3.ZERO, Vector3.ZERO],
+			[0.376, Vector3.ZERO, Vector3.ZERO], [0.383, _SEAT_KICK, _SEAT_TURN], [0.395, Vector3.ZERO, Vector3.ZERO],
+			[0.512, Vector3.ZERO, Vector3.ZERO], [0.519, _SEAT_KICK, _SEAT_TURN], [0.532, Vector3.ZERO, Vector3.ZERO],
+			[0.649, Vector3.ZERO, Vector3.ZERO], [0.656, _SEAT_KICK, _SEAT_TURN], [0.668, Vector3.ZERO, Vector3.ZERO],
+			[0.786, Vector3.ZERO, Vector3.ZERO], [0.793, _SEAT_KICK, _SEAT_TURN], [0.805, Vector3.ZERO, Vector3.ZERO],
+			[0.845, Vector3.ZERO, Vector3.ZERO], [0.875, Vector3(0.0, 0.02, 0.03), Vector3(-7, 0, -12)], [0.9, Vector3(0.0, 0.018, 0.026), Vector3(-6, 0, -11)], [0.925, Vector3(0.0, -0.006, -0.012), Vector3(5, 0, 4)], [0.96, Vector3(0.0, 0.002, 0.003), Vector3(-1.5, 0, -1)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
-			[0.045, _FEED_FROM, _FROM_TURN], [0.07, _FEED_PRESS, _SLIDE_TURN], [0.138, _FEED_END, _END_TURN],
-			[0.205, _FEED_FROM, _FROM_TURN], [0.23, _FEED_PRESS, _SLIDE_TURN], [0.298, _FEED_END, _END_TURN],
-			[0.365, _FEED_FROM, _FROM_TURN], [0.39, _FEED_PRESS, _SLIDE_TURN], [0.458, _FEED_END, _END_TURN],
-			[0.525, _FEED_FROM, _FROM_TURN], [0.55, _FEED_PRESS, _SLIDE_TURN], [0.618, _FEED_END, _END_TURN],
-			[0.685, _FEED_FROM, _FROM_TURN], [0.71, _FEED_PRESS, _SLIDE_TURN], [0.778, _FEED_END, _END_TURN]],
-		"Pump": [[0.86, Vector3.ZERO, Vector3.ZERO], [0.888, Vector3(0.0, 0.0, 0.095), Vector3.ZERO],
-			[0.905, Vector3(0.0, 0.0, 0.095), Vector3.ZERO], [0.928, Vector3.ZERO, Vector3.ZERO]],
-		"show": {&"Shell": [[0.044, 0.133], [0.204, 0.293], [0.364, 0.453], [0.524, 0.613], [0.684, 0.773]]},
-		"hands": {&"L": [[0.0, 0.78, "Shell", _SHELL_HOLD]], &"R": [[0.0, 0.8, "", _GRIP_BACK]]},
+			[0.0, _FEED_FETCH, _FETCH_TURN], [0.036, _FEED_FROM, _FROM_TURN], [0.049, _FEED_PRESS, _SLIDE_TURN],
+			[0.101, _FEED_END, _END_TURN], [0.107, _FEED_END, _END_TURN], [0.137, _FEED_FETCH, _FETCH_TURN],
+			[0.172, _FEED_FROM, _FROM_TURN], [0.186, _FEED_PRESS, _SLIDE_TURN], [0.238, _FEED_END, _END_TURN],
+			[0.243, _FEED_END, _END_TURN], [0.273, _FEED_FETCH, _FETCH_TURN], [0.309, _FEED_FROM, _FROM_TURN],
+			[0.323, _FEED_PRESS, _SLIDE_TURN], [0.374, _FEED_END, _END_TURN], [0.38, _FEED_END, _END_TURN],
+			[0.41, _FEED_FETCH, _FETCH_TURN], [0.446, _FEED_FROM, _FROM_TURN], [0.459, _FEED_PRESS, _SLIDE_TURN],
+			[0.511, _FEED_END, _END_TURN], [0.517, _FEED_END, _END_TURN], [0.547, _FEED_FETCH, _FETCH_TURN],
+			[0.582, _FEED_FROM, _FROM_TURN], [0.596, _FEED_PRESS, _SLIDE_TURN], [0.648, _FEED_END, _END_TURN],
+			[0.653, _FEED_END, _END_TURN], [0.683, _FEED_FETCH, _FETCH_TURN], [0.719, _FEED_FROM, _FROM_TURN],
+			[0.733, _FEED_PRESS, _SLIDE_TURN], [0.784, _FEED_END, _END_TURN], [0.79, _FEED_END, _END_TURN],
+			[0.82, _FEED_FETCH, _FETCH_TURN]],
+		"Pump": [[0.85, Vector3.ZERO, Vector3.ZERO], [0.878, Vector3(0.0, 0.0, 0.095), Vector3.ZERO],
+			[0.9, Vector3(0.0, 0.0, 0.095), Vector3.ZERO], [0.925, Vector3.ZERO, Vector3.ZERO]],
+		"show": {&"Shell": [[0.0, 0.107], [0.137, 0.243], [0.273, 0.38], [0.41, 0.517], [0.547, 0.653], [0.683, 0.79]]},
+		"hands": {&"L": [[0.0, 0.83, "Shell", _SHELL_HOLD]], &"R": [[0.0, 0.84, "", _GRIP_BACK]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(-0.07, 0.012, -0.168), Vector3(-12, 45, -118)],  # by you, muzzle down and across, rolled: the loading port faces you
+	"shotgun": [Vector3(0.055,-0.08,-0.08), Vector3(-12,30,-165)],  # by you, muzzle down and across, rolled: the loading port faces you
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
+}
+## Added to HOLD at the narrowest Weapon FOV (none at 100 and above, in between in proportion).
+const HOLD_NARROW: Dictionary = {
+	"shotgun": [Vector3(-0.06,0.045,0), Vector3(0, 0, 0)],
 }
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
@@ -264,6 +275,10 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		var w: float = clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
 		pos += (HOLD[id][0] as Vector3) * w
 		rot += (HOLD[id][1] as Vector3) * w
+		if HOLD_NARROW.has(id):  # a narrow Weapon FOV draws the gun bigger: the hold shifts to keep the action in view
+			var n: float = clampf(float(s.get("narrow", 0.0)), 0.0, 1.0) * w
+			pos += (HOLD_NARROW[id][0] as Vector3) * n
+			rot += (HOLD_NARROW[id][1] as Vector3) * n
 	for part: Node in model.get_children():
 		var p := part as Node3D
 		if p == null or not p.has_meta(&"rest"):
