@@ -25,11 +25,11 @@ const PHANTOM_SHADER: Shader = preload("res://player/phantom.gdshader")
 
 const WARP_WINDOW: float = 0.5  ## s after a Warp use in which a jump of the drawn body is the blink
 const WARP_MIN_JUMP: float = 1.5  ## m in one frame that counts as the blink (running is far less)
-const AFTERIMAGE_TIME: float = 1.0  ## s the afterimage takes to fade
+const AFTERIMAGE_TIME: float = 1.75  ## s the afterimage takes to fade
 const ECHOES: int = 2  ## fainter afterimages spaced along the path between start and end
-const STREAK_TIME: float = 1.2  ## s the streak lingers, so others can follow where they went
+const STREAK_TIME: float = 1.95  ## s the streak lingers, so others can follow where they went
 const SPARKS_PER_M: float = 4.0  ## sparkles left hanging along the path
-const SPARK_TIME: float = 1.4
+const SPARK_TIME: float = 2.15
 const STREAK_RADIUS: float = 0.22
 const RING_TIME: float = 0.35
 const RING_SIZE: float = 2.2  ## m across when it's done

@@ -26,7 +26,7 @@ func launch_grenade(p: Player, id: int, origin: Vector3, d: Vector3, space: Phys
 
 
 ## TagRush server_blast: walls stop a blast. Enemies take gl.dmg times their passive's
-## blast_mult; everyone it reaches (the shooter and their team too) who isn't spawn-protected and
+## blast_mult (a direct hit does direct_dmg, a blast further out falls off, see LauncherStats.damage_at); everyone it reaches (the shooter and their team too) who isn't spawn-protected and
 ## is still alive after it is pushed away and up, on the host's current tick.
 func blast(gid: int, shooter: int, pos: Vector3) -> void:
 	var w: LauncherStats = Weapons.of("gl") as LauncherStats
@@ -37,7 +37,8 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 		if not _c.is_alive(p) or p.life.is_protected():
 			continue
 		var c: Vector3 = _c.lag().body_point_near(p, at, pos)
-		if c.distance_to(pos) - p.motor.tuning.radius > w.blast_radius:
+		var gap: float = c.distance_to(pos) - p.motor.tuning.radius  # from the blast to the body's surface
+		if gap > maxf(w.blast_radius, w.damage_radius):
 			continue
 		var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(pos, c, Combat.MASK_WALLS)).is_empty():
@@ -45,8 +46,10 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 		var shielded: bool = _c.bubble_up(id)  # asked before the hit: one that breaks the Bubble still pushes nothing
 		if _c.rules.team_of(id) != team:
 			var mult: float = p.slots.passive.blast_mult() if p.slots.passive != null else 1.0
-			_c.hurt(id, shooter, w.dmg * mult, false, "gl")
-		if not shielded and _c.is_alive(p):
+			var dealt: float = w.damage_at(gap)
+			if dealt > 0.0:
+				_c.hurt(id, shooter, dealt * mult, false, "gl")
+		if gap <= w.blast_radius and not shielded and _c.is_alive(p):
 			var away: Vector3 = (c - pos).normalized() if c.distance_to(pos) > 0.05 else Vector3.UP
 			_c._ev_pushed.rpc(id, away * w.knockback_speed + Vector3.UP * w.knockback_lift, at, gid)
 

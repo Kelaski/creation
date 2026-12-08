@@ -127,7 +127,10 @@ func _kick(p: Player, weapon_id: String) -> void:
 	if w == null or w.kick <= 0.0:
 		return
 	var limit: float = deg_to_rad(PlayerInput.PITCH_LIMIT_DEG)
-	p.input.pitch = clampf(p.input.pitch + deg_to_rad(w.kick * 0.35), -limit, limit)
+	var k: float = w.kick
+	if w is RifleStats:
+		k += (w as RifleStats).ads_kick * p.weapon.ads_t  # aimed in, the AR climbs a little more
+	p.input.pitch = clampf(p.input.pitch + deg_to_rad(k * 0.35), -limit, limit)
 
 
 # ---- Combat events

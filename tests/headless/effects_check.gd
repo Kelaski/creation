@@ -110,6 +110,12 @@ func _recoil_nudges_pitch() -> void:
 	_fire(80)
 	var want: float = deg_to_rad((Weapons.of("ar") as WeaponStats).kick * 0.35)
 	_check(is_equal_approx(_p.input.pitch, want), "recoil kicks the look up by kick * 0.35 degrees (%f vs %f)" % [_p.input.pitch, want])
+	var ar: RifleStats = Weapons.of("ar") as RifleStats
+	_p.weapon.ads_t = 1.0
+	_p.input.pitch = 0.0
+	_fire(85)
+	_check(is_equal_approx(_p.input.pitch, deg_to_rad((ar.kick + ar.ads_kick) * 0.35)), "aimed in, the AR kicks a little more (%f)" % _p.input.pitch)
+	_p.weapon.ads_t = 0.0
 	_p.input.pitch = deg_to_rad(88.99)
 	_fire(90)
 	_check(_p.input.pitch <= deg_to_rad(89.0) + 0.00001, "the kick stops at the look limit")
