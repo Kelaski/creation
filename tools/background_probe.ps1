@@ -36,22 +36,27 @@ public static class BgProbe {
 	}
 }
 "@
-function GodotPids { @(Get-Process | Where-Object { $_.ProcessName -like "Godot*" } | ForEach-Object { [uint32]$_.Id }) }
-$before = GodotPids
+# Only the game this probe starts: the direct process, or the helper's child.
+function OurPids($launcher, $direct) {
+	if ($direct) { return @([uint32]$launcher.Id) }
+	@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id)" | ForEach-Object { [uint32]$_.ProcessId })
+}
 $clip0 = [BgProbe]::Clip()
 $env:CREATION_BACKGROUND = "1"
 $gargs = @("--path", "`"$project`"", $Scene)
 if ($Direct) {
 	$p = Start-Process -FilePath $Godot -ArgumentList $gargs -PassThru
 } else {
-	& bash "$project/tools/run_background.sh" --prepare
+	$bash = (Get-Command bash -ErrorAction SilentlyContinue).Source
+	if (-not $bash) { $bash = "$env:ProgramFiles\Git\bin\bash.exe" }
+	& $bash "$project/tools/run_background.sh" --prepare
 	if ($LASTEXITCODE -ne 0) { Write-Output "FAIL could not build the hidden-desktop helper"; exit 1 }
 	$p = Start-Process -FilePath "$project\.superpowers\bin\HiddenDesktop.exe" -ArgumentList (@("`"$Godot`"") + $gargs) -PassThru -WindowStyle Hidden
 }
 $stolen = 0; $shown = 0; $grabbed = 0; $ours = @()
 $end = (Get-Date).AddSeconds($Seconds)
 while ((Get-Date) -lt $end -and -not $p.HasExited) {
-	$ours = @(GodotPids | Where-Object { $before -notcontains $_ })
+	if ($ours.Count -eq 0) { $ours = @(OurPids $p $Direct) }
 	if ($ours.Count -gt 0) {
 		if ($ours -contains [BgProbe]::ForegroundPid()) { $stolen++ }
 		if ([BgProbe]::VisibleWindows([uint32[]]$ours) -gt 0) { $shown++ }
