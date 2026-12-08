@@ -1114,6 +1114,8 @@ def finish_detail(name):
     for (cn, objs) in groups:
         c = _join(objs, cn)
         flatten_colors(c)
+        if "style_shade" in globals():  # style kit buildings (large_detail.py): the painted light
+            style_shade(c)
         _box_uvs(c)
         clutter_objs.append(c)
     # V2: the glass (panes, shards) is its own mesh, Glass_<name>: building_post_import turns its
@@ -1127,6 +1129,8 @@ def finish_detail(name):
         glass_tris = sum(len(p.vertices) - 2 for p in go.data.polygons)
     o = _join(vis, "SM_" + name)
     flatten_colors(o)
+    if "style_shade" in globals():
+        style_shade(o)
     _box_uvs(o)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons) + glass_tris
     win = bpy.context.window_manager.windows[0]

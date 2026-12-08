@@ -1,6 +1,18 @@
 # Blockout parts shared by the large arena's buildings (2026-12-07-medium-large-cities.md): run by each
 # generator after lib.py / detail.py and start(). Godot world coordinates.
 FLIGHTS = []  # (axis, l0, l1, s0, s1, y0, y1): every stair flight, for the detail pass to draw as steps
+WALLS = []  # (axis, base, p0, p1, a0, a1, y0, y1, openings): every wall_x / wall_z, for large_detail.py
+_wall_x, _wall_z = wall_x, wall_z
+
+
+def wall_x(base, z0, z1, x0, x1, y0, y1, openings=(), **kw):
+    WALLS.append(("x", base, z0, z1, x0, x1, y0, y1, list(openings)))
+    return _wall_x(base, z0, z1, x0, x1, y0, y1, openings, **kw)
+
+
+def wall_z(base, x0, x1, z0, z1, y0, y1, openings=(), **kw):
+    WALLS.append(("z", base, x0, x1, z0, z1, y0, y1, list(openings)))
+    return _wall_z(base, x0, x1, z0, z1, y0, y1, openings, **kw)
 
 
 def flight(axis, l0, l1, s0, s1, y0, y1):
