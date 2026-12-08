@@ -662,4 +662,4 @@ transform = Transform3D(-0.882948, 0, -0.469472, 0, 1, 0, 0.469472, 0, -0.882948
 transform = Transform3D(-0.882948, 0, 0.469472, 0, 1, 0, -0.469472, 0, -0.882948, 24.389, 0, -45.8691)
 
 [node name="Wall8" parent="EdgeBlockers" instance=ExtResource("edge_wall")]
-transform = Transform3D(-0.309017, 0, 0.951057, 0, 1, 0, -0.951057, 0, -0.309017, 49.4074, 0, -16.0534)
+transform = Transform3D(-0.469472, 0, 0.882948, 0, 1, 0, -0.882948, 0, -0.469472, 45.8691, 0, -24.389)

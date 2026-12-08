@@ -60,7 +60,7 @@ SPAWNS = [
 FENCE_RADIUS = 52.0
 EDGE_BLOCKERS = [
     ("edge_wall", 12), ("edge_wall", 66), ("edge_wall", 114), ("edge_containers", 152), ("edge_substation", 198),
-    ("edge_wall", 242), ("edge_containers", 298), ("edge_wall", 342),
+    ("edge_wall", 242), ("edge_containers", 298), ("edge_wall", 332),
 ]
 
 
