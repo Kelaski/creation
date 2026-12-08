@@ -7,16 +7,23 @@ The look is **cartoony and stylized, like Team Fortress 2**: readable silhouette
 with soft bevels, flat painted colors with soft painted light, no photo textures, no ink outlines.
 
 ## The kit files
-- `assets/source/style/palette.json`: the named swatches (about 60, in families). Blender Base
+- `assets/source/style/palette.json`: the named swatches (79, in families; the cap is 80). Blender Base
   Color values (linear), the same space as `lib.py` COLORS.
 - `assets/source/style/style_kit.py`: exec it after `lib.py`, then call `use_palette()`.
   - `swatch(name)`, `trim_for(wall)`, `contrast(a, b)`, `on_palette(color)`
   - `BEVEL`, `bevel_width(cls, dims)`, `add_bevel(ob, cls)`, `apply_modifiers(ob)`
   - `paint(ob, ground_z)`: flat `bk_*` colors become vertex colors on `vcol_flat`, then
     `shade()` bakes the painted light into them. Call it on a finished, joined mesh.
+    Painted faces that lie on each other get one even shade, so they don't flicker.
+  - `roles({role: swatch})`: lets a generator keep its own material names
+    (`COLORS.update(roles({"car_red": "red"}))`) while the color comes from the palette.
   - Detail helpers (Godot coordinates, built from `lib.py` pieces): `spaced`, `column`
     (roman / brutalist / modern), `railing` (steel / stone / concrete), `window_frame`,
     `window_grid`, `trim_band`, plus `join(objs, name)`.
+- `assets/source/style/use_kit.py`: puts a generator built on `lib.py` on the kit in one line. It
+  runs the kit in its own namespace (`STYLE`) and gives you `roles` and `flatten_colors(o, ground_z)`,
+  which is `paint()`. `kit.py`, `detail.py`, `cars.py`, `props.py` and `signs.py` already come
+  through it and paint on export: don't call `paint()` or `shade()` on their meshes again.
 - `assets/source/style/style_sample.py`: builds the sample sheet (every swatch, every helper) and
   exports `assets/models/style/style_sample.glb`. `tests/headless/style_kit_check` checks it;
   `tests/tools/style_shots` photographs it.
@@ -29,8 +36,8 @@ with soft bevels, flat painted colors with soft painted light, no photo textures
 ## Palette rules
 - Pick colors **by name** from the palette. A new color goes into `palette.json` (in a family),
   not into a generator's own `COLORS.update`.
-- `art_audit_check` prints a WARN line counting flat colors that aren't on the palette. It's a warning
-  until the old generators are migrated; then it becomes a failure.
+- `art_audit_check` **fails** on a flat color off the palette anywhere in the small or medium arena.
+  Guns and ability models only get a WARN line: they keep their own accent color per item.
 - Saturation: accents are strong but never pure (no 1.0/0.0 channels outside the glow family).
   Big surfaces (walls, ground, roofs) stay muted; save the strong accents for small parts, signs and
   things players should notice.
@@ -123,8 +130,9 @@ These notes are written so a thread can model from them without photos. Photo bo
 - Photos are for looking at only: never copy them into the game repo, never use them as textures.
   Cloud threads can read them only after the repo is attached to the session.
 
-## Migration (later)
-Existing generators don't use the kit yet. Moving one over means: use palette names instead of
-its own `COLORS.update` values, call `paint()` on its joined meshes (or `shade()` after
-`detail.py flatten_colors`), and use `add_bevel` with its class. Once all have moved, the
-palette warning in `art_audit_check` becomes a failure.
+## What is on the kit
+The small and medium maps: buildings, rim, street props, cars, signs and interior furniture. Not yet:
+weapons and abilities (their accents are per item). To move another generator over: exec
+`use_kit.py` after `lib.py`, turn its `COLORS.update` / `EMIT.update` values into `roles({...})`, and
+call `flatten_colors()` on its joined meshes before export, exporting the active vertex colors.
+`add_bevel` is for new models; migrating changes colors and shading, not shapes.
