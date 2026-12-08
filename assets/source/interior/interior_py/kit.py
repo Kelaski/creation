@@ -135,8 +135,13 @@ def cyl(base, x, y0, y1, z, r, mkey, sides=10):
 
 def colbox(i, x0, x1, y0, y1, z0, z1):
     """Invisible collision box: Collision<i>-convcolonly."""
+    return colhull(i, [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)])
+
+
+def colhull(i, pts):
+    """Invisible convex collision body: Collision<i>-convcolonly."""
     bm = bmesh.new()
-    for p in [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]:
+    for p in pts:
         bm.verts.new(g2b(p))
     bmesh.ops.convex_hull(bm, input=bm.verts[:])
     me = bpy.data.meshes.new("Collision%d" % i)
@@ -1136,7 +1141,8 @@ def theater_seats():
             ob("HingeBar", (x, 0.42, 0.1), (0.262, 0.012, 0.012), "steel_dk")
             ob("Stuffing", (x - 0.06, 0.62, 0.17), (0.07, 0.05, 0.025), "cream", roll=24)
             ob("Stuffing", (x + 0.05, 0.69, 0.185), (0.045, 0.04, 0.025), "cream", roll=-15)
-    colbox(0, -1.15, 1.15, 0.0, 0.98, 0.1, 0.36)
+    # The backs' top falls 60 degrees to the front (as lib.CREST): a row is no place to stand and look out from.
+    colhull(0, [(x, y, z) for x in (-1.15, 1.15) for (y, z) in ((0.0, 0.1), (0.0, 0.36), (0.53, 0.1), (0.98, 0.36))])
     colbox(1, -1.15, 1.15, 0.0, 0.5, -0.32, 0.1)
 
 
