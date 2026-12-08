@@ -52,6 +52,16 @@ func body_mesh() -> MeshInstance3D:
 	return _body
 
 
+## Where the left hand is now, in this node's frame (`fallback` before the body has been posed):
+## where another player's rope and magnet start.
+func left_hand(fallback: Vector3) -> Vector3:
+	var pose: PlayerPose = _animator.pose() if _animator != null else null
+	if pose == null or not pose.posed or not pose.active:
+		return fallback
+	var sk: Skeleton3D = pose.get_skeleton()
+	return global_transform.affine_inverse() * sk.global_transform * pose.final[sk.find_bone("hand_l")].origin
+
+
 ## What moves the body (null before bind).
 func animator() -> PlayerAnimator:
 	return _animator
@@ -67,7 +77,7 @@ func bind(slots: AbilitySlots, motor: Motor, life: Life = null) -> void:
 		_animator = PlayerAnimator.new()
 		_animator.name = "Animator"
 		add_child(_animator)
-		_animator.setup(_model, get_parent() as CharacterBody3D, motor, _world_model)
+		_animator.setup(_model, get_parent() as CharacterBody3D, motor, _world_model, slots)
 		_animator.set_active(not _local)
 
 

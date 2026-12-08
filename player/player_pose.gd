@@ -17,6 +17,8 @@ const AIM_SHARE: Dictionary[StringName, float] = {&"spine": 0.25, &"chest": 0.25
 const PIVOT_REST: Vector3 = Vector3(0.0, 1.30, -0.02)
 ## The wrist's place from a hand's hold point, in the gun's frame (the hold is the palm's).
 const WRIST_FROM_HOLD: Dictionary[StringName, Vector3] = {&"R": Vector3(0.004, 0.013, 0.048), &"L": Vector3(-0.041, -0.027, 0.05)}
+## How far the gun comes in at full `tuck` (the aim's frame: down and back to the chest).
+const TUCK: Vector3 = Vector3(0.0, -0.05, 0.11)
 const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
 
 ## Aim pitch shown (radians, up positive), kept short of straight up and down.
@@ -28,6 +30,9 @@ var pitch: float = 0.0  ## the player's aim pitch (radians)
 var legs_yaw: float = 0.0  ## how far the hips turn from the aim's heading (radians, left positive)
 var left_weight: float = 1.0  ## 1: the left hand holds the gun; 0: the clip has it
 var right_weight: float = 1.0
+var left_reach: float = 0.0  ## 0..1: the left hand leaves the gun and reaches for `left_reach_at`
+var left_reach_at: Vector3 = Vector3.ZERO  ## skeleton space (a grapple's hook, a Magnet's target)
+var tuck: float = 0.0  ## 0..1: the gun pulled in against the chest (Hider's huddle)
 var world_model: WorldModel  ## the held gun: placed here, and its hand holds read
 ## Every bone's final global pose this frame (what the body was drawn with): PlayerVisuals builds
 ## its frozen copies (the UAV outline, Warp's afterimage) from it.
@@ -80,11 +85,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(sk, b, Basis(Vector3.RIGHT, p * AIM_SHARE[b]))
 	var aim := Basis(Vector3.RIGHT, p)
 	if world_model != null:
-		world_model.transform = Transform3D(aim, pivot()) * Transform3D(Basis.IDENTITY, -PIVOT_REST)
+		world_model.transform = Transform3D(aim, pivot()) * Transform3D(Basis.IDENTITY, TUCK * tuck - PIVOT_REST)
 		for h: StringName in SIDES:
 			var w: float = left_weight if h == &"L" else right_weight
-			if w > 0.0:
-				_arm(sk, h, world_model.gun_transform(), w)
+			var reach: float = left_reach if h == &"L" else 0.0
+			if w > 0.0 or reach > 0.0:
+				_arm(sk, h, world_model.gun_transform(), w, reach)
 	for i: int in final.size():
 		final[i] = sk.get_bone_global_pose(i)
 	posed = true
@@ -98,7 +104,7 @@ func _turn(sk: Skeleton3D, bone: StringName, by: Basis) -> void:
 
 
 ## One arm's IK onto its hold on the gun (`gun`: the gun model's transform in skeleton space).
-func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float) -> void:
+func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float, reach_w: float = 0.0) -> void:
 	var s: String = SIDES[h]
 	var up: StringName = StringName("upperarm" + s)
 	var fo: StringName = StringName("forearm" + s)
@@ -123,7 +129,7 @@ func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float) -> voi
 				lo = mid
 		wrist = gun * (near.lerp(want, lo) + WRIST_FROM_HOLD[h])
 	var clip_hand: Transform3D = sk.get_bone_global_pose(_idx[ha])
-	var target: Vector3 = clip_hand.origin.lerp(wrist, weight)
+	var target: Vector3 = clip_hand.origin.lerp(wrist, weight).lerp(left_reach_at, reach_w)
 	var chest: Basis = sk.get_bone_global_pose(_idx[&"chest"]).basis
 	var pole_rest: Vector3 = _elbow_rest(up, fo, ha)
 	var sol: Array = ik2(root, target, l1, l2, chest * pole_rest,
@@ -131,6 +137,8 @@ func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float) -> voi
 	sk.set_bone_global_pose(_idx[up], Transform3D(sol[0] as Basis, root))
 	sk.set_bone_global_pose(_idx[fo], Transform3D(sol[1] as Basis, sol[2] as Vector3))
 	var hand: Basis = clip_hand.basis.slerp(gun.basis.orthonormalized(), weight)
+	if reach_w > 0.0:  # a reaching hand lies along its forearm, open toward what it reaches for
+		hand = hand.slerp((sol[1] as Basis).orthonormalized(), reach_w)
 	sk.set_bone_global_pose(_idx[ha], Transform3D(hand, sol[3] as Vector3))
 
 

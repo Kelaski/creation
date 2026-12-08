@@ -11,12 +11,16 @@ extends Node
 ## it, by the velocity in the body's frame), each through a TimeScale so the feet keep pace; `state`
 ## cross-fades between them and the one-clip states; `land` and `walljump` play once over the top.
 
-const STATES: Array[StringName] = [&"stand", &"crouch", &"slide", &"jump", &"fall", &"wallrun_l", &"wallrun_r", &"mantle"]
+const STATES: Array[StringName] = [&"stand", &"crouch", &"slide", &"jump", &"fall", &"wallrun_l", &"wallrun_r", &"mantle", &"grapple"]
+## Played once over whatever the body is doing, in the tree's order (the later ones on top).
+const SHOTS: Array[StringName] = [&"land", &"walljump", &"doublejump", &"rocketjump", &"dash"]
+## The bones the hunch (Phantom's prowl, Hider's huddle) takes over: the legs keep their cycle.
+const HUNCH_BONES: Array[String] = ["spine", "chest", "neck", "head"]
 const DIRS: Dictionary[String, Vector2] = {
 	"f": Vector2(0.0, 1.0), "fr": Vector2(0.7071, 0.7071), "r": Vector2(1.0, 0.0), "br": Vector2(0.7071, -0.7071),
 	"b": Vector2(0.0, -1.0), "bl": Vector2(-0.7071, -0.7071), "l": Vector2(-1.0, 0.0), "fl": Vector2(-0.7071, 0.7071),
 }
-const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle"]  ## every other clip loops
+const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle", &"doublejump", &"rocketjump", &"dash"]  ## every other clip loops
 
 ## The run cycle is fully in from this speed (m/s); below it blends toward the idle.
 @export var run_full_speed: float = 3.3
@@ -40,11 +44,24 @@ const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle"]  ## e
 @export var legs_turn_max_deg: float = 75.0
 ## How fast a hand lets go of the gun or takes it back (per second).
 @export var hand_speed: float = 8.0
+## Abilities (docs/decisions/2026-12-08-player-animations.md). How hunched Phantom's prowl and
+## Hider's huddle are (0..1), and how fast the body eases into and out of them (per second).
+@export var phantom_hunch: float = 1.0
+@export var hider_hunch: float = 0.65
+@export var hunch_speed: float = 5.0
+## Magnet and Interlink: the open left hand is held out toward the target this long (s), this far.
+@export var cast_time: float = 0.6
+@export var cast_reach: float = 0.75
 
 var _tree: AnimationTree
 var _pose: PlayerPose
 var _body: CharacterBody3D
 var _motor: Motor
+var _slots: AbilitySlots
+var _skeleton: Skeleton3D
+var _uses: int = 0
+var _cast_t: float = 0.0
+var _hunch: float = 0.0
 var _state: StringName = &""
 var _jumps: int = 0
 var _lands: int = 0
@@ -58,15 +75,19 @@ var _rate: float = 1.0
 
 ## `model`: the instanced player.glb; `body`: the player (its velocity and facing); `motor`: its
 ## view state; `world_model`: the held gun PlayerPose places.
-func setup(model: Node3D, body: CharacterBody3D, motor: Motor, world_model: WorldModel) -> void:
+func setup(model: Node3D, body: CharacterBody3D, motor: Motor, world_model: WorldModel, slots: AbilitySlots = null) -> void:
 	_body = body
 	_motor = motor
+	_slots = slots
+	if slots != null:
+		_uses = slots.active_use_count
 	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if player == null or skeleton == null:
 		return
 	for clip: StringName in player.get_animation_list():
 		player.get_animation(clip).loop_mode = Animation.LOOP_NONE if clip in ONCE else Animation.LOOP_LINEAR
+	_skeleton = skeleton
 	_pose = PlayerPose.new()
 	_pose.name = "Pose"
 	_pose.world_model = world_model
@@ -134,6 +155,8 @@ func _process(delta: float) -> void:
 	elif _motor.sliding:
 		st = &"slide"
 		turn = _heading(local)
+	elif _slots != null and _slots.grapple_state == AbilitySlots.GrappleState.ATTACHED:
+		st = &"grapple"
 	elif _air:
 		st = &"jump" if _rising else &"fall"
 	elif _motor.crouching:
@@ -151,6 +174,51 @@ func _process(delta: float) -> void:
 	_pose.pitch = _motor.pitch
 	_pose.legs_yaw = rotate_toward(_pose.legs_yaw, turn, legs_turn_speed * delta)
 	_pose.left_weight = move_toward(_pose.left_weight, 0.0 if st == &"mantle" else 1.0, hand_speed * delta)
+	_abilities(delta)
+
+
+## What the abilities add: the left arm thrown at a grapple's hook or held out for a Magnet or an
+## Interlink, Warp's dash, and the hunch of Phantom's prowl and Hider's huddle.
+func _abilities(delta: float) -> void:
+	if _slots == null:
+		return
+	if _slots.active_use_count != _uses:
+		_uses = _slots.active_use_count
+		if _slots.active is WarpAbility:
+			_tree.set("parameters/dash/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+		elif _slots.active is MagnetAbility or _slots.active is InterlinkAbility:
+			_cast_t = cast_time
+	_cast_t = maxf(0.0, _cast_t - delta)
+	var reach: float = 0.0
+	if _slots.grapple_state != AbilitySlots.GrappleState.NONE:
+		var tip: Vector3 = _slots.grapple_point
+		if _slots.grapple_state == AbilitySlots.GrappleState.FLYING:
+			tip = _slots.hook_pos + _slots.hook_dir * _slots.hook_dist
+		_pose.left_reach_at = _skeleton.global_transform.affine_inverse() * tip
+		reach = 1.0
+	elif _cast_t > 0.0:
+		var p: float = clampf(_motor.pitch, -1.2, 1.2)
+		_pose.left_reach_at = Vector3(-0.22, 1.36, 0.0) + Basis(Vector3.RIGHT, p) * Vector3(0.0, 0.0, -cast_reach)
+		reach = 1.0
+	_pose.left_reach = move_toward(_pose.left_reach, reach, hand_speed * delta)
+	var hunch: float = 0.0
+	if _slots.phasing > 0.0:
+		hunch = phantom_hunch
+	elif _slots.invis_t > 0.0:
+		hunch = hider_hunch
+	_hunch = move_toward(_hunch, hunch, hunch_speed * delta)
+	_tree.set("parameters/hunch/blend_amount", _hunch)
+	_pose.tuck = move_toward(_pose.tuck, 1.0 if _slots.invis_t > 0.0 else 0.0, hunch_speed * delta)
+
+
+## How hunched the body is now (0..1).
+func hunch() -> float:
+	return _hunch
+
+
+## Whether the one-off move `shot` (one of SHOTS) is playing.
+func playing(shot: StringName) -> bool:
+	return _tree != null and bool(_tree.get("parameters/%s/active" % shot))
 
 
 ## Follows whether the player is in the air, from the jump and land counters (events every game
@@ -163,6 +231,10 @@ func _track_air(v: Vector3, delta: float) -> void:
 		_settle_t = 0.0
 		if _motor.last_jump_kind == Motor.JumpKind.WALL:
 			_tree.set("parameters/walljump/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+		elif _motor.last_jump_kind == Motor.JumpKind.DOUBLE:
+			_tree.set("parameters/doublejump/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+		elif _motor.last_jump_kind == Motor.JumpKind.ROCKET:
+			_tree.set("parameters/rocketjump/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 		elif _state == &"jump":
 			_tree.set("parameters/state/transition_request", "jump")  # a second jump in the air starts the clip again
 	if _motor.land_count != _lands:
@@ -183,7 +255,8 @@ func _track_air(v: Vector3, delta: float) -> void:
 		_settle_t = _settle_t + delta if absf(v.y) < 0.3 else 0.0
 		if _settle_t >= settle_delay:
 			_air = false
-	if _motor.sliding or _motor.wallrunning or _motor.mantle_t > 0.0:
+	if _motor.sliding or _motor.wallrunning or _motor.mantle_t > 0.0 or \
+			(_slots != null and _slots.grapple_state == AbilitySlots.GrappleState.ATTACHED):
 		_air = false
 		_rising = false
 
@@ -230,7 +303,7 @@ func _build_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 			root.add_node(StringName("clip_" + st), _clip(String(st)))
 			root.connect_node(&"state", i, StringName("clip_" + st))
 	var below: StringName = &"state"
-	for once: StringName in [&"land", &"walljump"]:
+	for once: StringName in SHOTS:
 		var shot := AnimationNodeOneShot.new()
 		shot.fadein_time = 0.05
 		shot.fadeout_time = 0.15
@@ -239,7 +312,15 @@ func _build_tree(player: AnimationPlayer) -> AnimationNodeBlendTree:
 		root.connect_node(once, 0, below)
 		root.connect_node(once, 1, StringName("clip_" + once))
 		below = once
-	root.connect_node(&"output", 0, below)
+	var hunch_node := AnimationNodeBlend2.new()
+	hunch_node.filter_enabled = true
+	for bone: String in HUNCH_BONES:
+		hunch_node.set_filter_path(NodePath("Rig/Skeleton3D:" + bone), true)
+	root.add_node(&"hunch", hunch_node)
+	root.add_node(&"clip_hunch", _clip("hunch"))
+	root.connect_node(&"hunch", 0, below)
+	root.connect_node(&"hunch", 1, &"clip_hunch")
+	root.connect_node(&"output", 0, &"hunch")
 	return root
 
 

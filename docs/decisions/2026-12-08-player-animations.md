@@ -19,8 +19,15 @@ The MPFB placeholder body gets real animation for what other players see. keter,
 | Delivery | One PR for the whole pass, pushed step by step, screenshots and a capture at the end | Steps build on each other | — |
 | Netcode | Nothing new in rollback. Clips are driven on each client from state it already has (motor state, velocity, `PlayerEvents` counters, weapon state, `seen_aim_dir()`) | Render-only rule | — |
 
+## How it is built
+- `assets/source/characters/player_py/player_anim.py` holds every clip as a pose function; `player_model.py` bakes them into `player.glb` (one skinned mesh, 17 bones, 31 clips). `player_anim_preview.py` renders a contact sheet per clip.
+- `player/player_animator.gd` builds the AnimationTree in code and picks the state from the velocity, the motor's view state and the ability view state. Airborne is worked out from the jump and land counters plus the vertical speed, since other players' floor contact is not sent.
+- `player/player_pose.gd` (a SkeletonModifier3D) adds the legs' turn in slides and wall runs, the aim bend, the gun's place and both arms' IK onto it, and the left arm's reach for a grapple hook or a Magnet / Interlink target.
+- `player/world_model.gd` poses the held gun with the first-person weapon tables, so reloads match.
+- The landing squash (a scale on the whole body) is replaced by the landing clip. The UAV outline and Warp's afterimage copy the body in its drawn pose.
+- Checks: `tests/headless/player_anim_check`, `player_model_check`; screenshots: `tests/tools/player_anim_shots`.
+
 ## Open / deferred
 - Death and hit reactions: left as they are for this pass (keter, Q9 A); decide after the movement set is in.
 - Taunts and idle fidgets.
-- Per-weapon left-hand placement on the long guns (carried over from the 12-07 record).
 - Third-person game references for wall-run, crouch walk and double jump are still missing in `creation-reference/animation`.

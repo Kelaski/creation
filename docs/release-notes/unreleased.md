@@ -2,6 +2,7 @@
 - Invite friends from inside the game: the lobby has its own friends list, and invites pop up in your friend's game.
 - More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
+- Other players are animated: they run, crouch, slide, jump, wall run and climb, look where they aim, and you can see them fire, reload and use their abilities.
 
 **Changed**
 - Player bodies are a little thicker, and their hitboxes match.

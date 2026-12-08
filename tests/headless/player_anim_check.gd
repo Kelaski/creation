@@ -5,7 +5,8 @@ extends MoveTestBase
 ## and none of it runs for your own (first-person) player.
 ##   godot --headless --path . res://tests/headless/player_anim_check.tscn
 
-const CLIPS: Array[String] = ["idle", "crouch_idle", "slide", "jump", "fall", "land", "wallrun_r", "wallrun_l", "walljump", "mantle"]
+const CLIPS: Array[String] = ["idle", "crouch_idle", "slide", "jump", "fall", "land", "wallrun_r", "wallrun_l", "walljump", "mantle",
+		"doublejump", "rocketjump", "grapple", "dash", "hunch"]
 const DIRS: Array[String] = ["f", "fr", "r", "br", "b", "bl", "l", "fl"]
 
 var _an: PlayerAnimator
@@ -27,6 +28,7 @@ func _ready() -> void:
 	await _states()
 	await _air()
 	await _aim()
+	await _abilities()
 	await _copies()
 	await _own_body()
 	_finish()
@@ -152,6 +154,66 @@ func _aim() -> void:
 			var d: float = Geometry3D.get_closest_point_to_segment(at, wm.gun_transform() * wm.near_point(h), wm.gun_transform() * wm.hand_point(h)).distance_to(at)
 			_check(d < 0.1, "...hand %s on the gun (%.3f m from its hold)" % [h, d])
 	_p.motor.pitch = 0.0
+
+
+func _abilities() -> void:
+	var m: Motor = _p.motor
+	var s: AbilitySlots = _p.slots
+	var hand: int = _sk.find_bone("hand_l")
+	var shoulder: int = _sk.find_bone("upperarm_l")
+	_reset()
+	await _frames(20)
+	for kind: Array in [[Motor.JumpKind.DOUBLE, &"doublejump"], [Motor.JumpKind.ROCKET, &"rocketjump"], [Motor.JumpKind.WALL, &"walljump"]]:
+		m.last_jump_kind = int(kind[0])
+		m.jump_count += 1
+		_p.velocity = Vector3(0, 6, 0)
+		await _frames(3)
+		_check(_an.playing(kind[1] as StringName), "a %s plays its own move" % String(kind[1]))
+		m.land_count += 1
+		_p.velocity = Vector3.ZERO
+		await _frames(50)
+	# Grapple: the body trails on the rope, the left arm thrown at the hook.
+	var hook: Vector3 = _p.global_position + _p.global_basis * Vector3(-3.0, 6.0, -4.0)
+	s.grapple_state = AbilitySlots.GrappleState.ATTACHED
+	s.grapple_point = hook
+	await _frames(30)
+	_check(_an.state() == &"grapple", "on the rope: the grapple pose (%s)" % _an.state())
+	var to_hook: Vector3 = (_sk.global_transform.affine_inverse() * hook - _pose.final[shoulder].origin).normalized()
+	var arm: Vector3 = (_pose.final[hand].origin - _pose.final[shoulder].origin).normalized()
+	_check(arm.dot(to_hook) > 0.97, "...the left arm thrown at the hook (%.2f)" % arm.dot(to_hook))
+	var rope_from: Vector3 = _p.visuals.global_transform * _p.visuals.left_hand(Vector3.ZERO)  # AbilityVisuals.hand_point for others
+	_check(rope_from.distance_to(_sk.global_transform * _pose.final[hand].origin) < 0.02, "...and the rope starts in that hand")
+	s.grapple_state = AbilitySlots.GrappleState.NONE
+	await _frames(30)
+	_check(_an.state() == &"stand" and _pose.left_reach < 0.05, "off the rope: the hand back on the gun")
+	# Warp, Magnet, Interlink: the use itself.
+	s.active = load("res://abilities/active/warp.tres") as Ability
+	s.active_use_count += 1
+	await _frames(3)
+	_check(_an.playing(&"dash"), "Warp: the dash")
+	await _frames(40)
+	for path: String in ["res://abilities/active/magnet.tres", "res://abilities/active/interlink.tres"]:
+		s.active = load(path) as Ability
+		s.active_use_count += 1
+		await _frames(15)
+		var out: Vector3 = _pose.final[hand].origin - _pose.final[shoulder].origin
+		_check(_pose.left_reach > 0.9 and out.z < -0.35, "%s: the left hand held out ahead (%.2f m)" % [path.get_file().get_basename(), -out.z])
+		await _frames(60)
+		_check(_pose.left_reach < 0.05, "...and back after")
+	# Phantom and Hider: hunched while they run.
+	s.phasing = 2.0
+	await _frames(30)
+	_check(is_equal_approx(_an.hunch(), _an.phantom_hunch), "Phantom: a full hunch while phasing (%.2f)" % _an.hunch())
+	var head: int = _sk.find_bone("head")
+	var low: float = _pose.final[head].origin.y
+	s.phasing = 0.0
+	s.invis_t = 3.0
+	await _frames(30)
+	_check(is_equal_approx(_an.hunch(), _an.hider_hunch) and is_equal_approx(_pose.tuck, 1.0), "Hider: a lighter hunch, the gun hugged in (%.2f)" % _an.hunch())
+	s.invis_t = 0.0
+	await _frames(30)
+	_check(_an.hunch() < 0.01 and _pose.final[head].origin.y > low + 0.03, "...and upright again after (head %.2f from %.2f)" % [_pose.final[head].origin.y, low])
+	s.active = null
 
 
 func _copies() -> void:

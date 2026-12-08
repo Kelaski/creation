@@ -76,6 +76,8 @@ func update(delta: float) -> void:
 		f.scale = Vector3(1.0, 0.85 + 0.15 * sin(_time * 60.0), 1.0)  # a flicker
 	_magnet_t = maxf(0.0, _magnet_t - delta)
 	_magnet.visible = _magnet_t > 0.0
+	if _magnet.visible:
+		_magnet.position = _p.visuals.left_hand(HAND_OFFSET) + Vector3(0.0, 0.0, -0.1)
 	if local:
 		var hold: StringName = &""
 		if _p.slots.grapple_state != AbilitySlots.GrappleState.NONE:
@@ -90,7 +92,7 @@ func update(delta: float) -> void:
 func hand_point() -> Vector3:
 	if _local():
 		return _p.view_model.left_hand_point()
-	return _p.visuals.global_transform * HAND_OFFSET
+	return _p.visuals.global_transform * _p.visuals.left_hand(HAND_OFFSET)
 
 
 func rope_length() -> float:

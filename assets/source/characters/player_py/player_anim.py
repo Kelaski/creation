@@ -425,6 +425,92 @@ DIRS = {"f": (0.0, 1.0), "fr": (0.7071, 0.7071), "r": (1.0, 0.0), "br": (0.7071,
         "b": (0.0, -1.0), "bl": (-0.7071, -0.7071), "l": (-1.0, 0.0), "fl": (-0.7071, 0.7071)}
 
 
+def doublejump(rig, t):
+    """A second jump in the air: both knees snatched up to the chest, then let go."""
+    amt = max(math.sin(math.pi * min(t / 0.8, 1.0) ** 0.6), 0.0)
+    az = rig.ankle["r"].z
+    return _full(rig, {
+        "hips": Vector((0.0, rig.hip_y + 0.03 * amt, 0.0)),
+        "hips_R": lean(9.0 + 16.0 * amt),
+        "spine_R": lean(-4.0 + 12.0 * amt),
+        "chest_R": lean(6.0 * amt),
+        "foot_r": Vector((0.15, 0.20 + 0.34 * amt, az - 0.12 - 0.10 * amt)),
+        "foot_R_r": lean(-18.0 + 30.0 * amt),
+        "foot_l": Vector((-0.15, 0.13 + 0.38 * amt, az + 0.10 - 0.26 * amt)),
+        "foot_R_l": lean(22.0),
+        "knee_r": Vector((0.35, 0.2, -1.0)),
+        "knee_l": Vector((-0.35, 0.2, -1.0)),
+    })
+
+
+def rocketjump(rig, t):
+    """Blown upward: the legs flung up in front, the body thrown back, then opening out."""
+    amt = max(math.sin(math.pi * min(t, 1.0) ** 0.5), 0.0)
+    az = rig.ankle["r"].z
+    return _full(rig, {
+        "hips": Vector((0.0, rig.hip_y + 0.02, 0.04 * amt)),
+        "hips_R": lean(9.0 - 30.0 * amt),
+        "spine_R": lean(-4.0 + 16.0 * amt),
+        "chest_R": lean(14.0 * amt),
+        "foot_r": Vector((0.18, 0.22 + 0.36 * amt, az - 0.20 - 0.34 * amt)),
+        "foot_R_r": lean(-18.0 - 30.0 * amt),
+        "foot_l": Vector((-0.18, 0.13 + 0.34 * amt, az + 0.16 - 0.56 * amt)),
+        "foot_R_l": lean(22.0 - 60.0 * amt),
+        "knee_r": Vector((0.4, 1.0, -0.6)),
+        "knee_l": Vector((-0.4, 1.0, -0.6)),
+    })
+
+
+def grapple(rig, t):
+    """Hauled along on the rope: the chest led forward, the legs trailing loose behind."""
+    w = math.sin(2.0 * math.pi * t)
+    az = rig.ankle["r"].z
+    return _full(rig, {
+        "hips": Vector((0.0, rig.hip_y + 0.02, 0.05)),
+        "hips_R": lean(26.0) @ roll(3.0 * w),
+        "spine_R": lean(-10.0),
+        "chest_R": lean(-8.0) @ yaw(-12.0),
+        "foot_r": Vector((0.14, 0.20 + 0.03 * w, az + 0.42)),
+        "foot_R_r": lean(55.0),
+        "foot_l": Vector((-0.15, 0.30 - 0.03 * w, az + 0.26)),
+        "foot_R_l": lean(50.0),
+        "knee_r": Vector((0.2, -0.3, -1.0)),
+        "knee_l": Vector((-0.2, -0.3, -1.0)),
+    })
+
+
+def dash(rig, t):
+    """Warp's dash: dropped low and thrown forward, one leg driving, then back up."""
+    amt = max(math.sin(math.pi * min(t, 1.0) ** 0.45), 0.0)
+    az = rig.ankle["r"].z
+    return _full(rig, {
+        "hips": Vector((0.0, rig.hip_y - 0.035 - 0.30 * amt, 0.015 - 0.10 * amt)),
+        "hips_R": lean(4.0 + 34.0 * amt),
+        "spine_R": lean(2.0 + 10.0 * amt),
+        "chest_R": lean(-1.0 + 6.0 * amt),
+        "foot_r": rig.ankle["r"] + Vector((0.02, 0.0, -0.30 * amt)),
+        "foot_l": rig.ankle["l"] + Vector((-0.02, 0.10 * amt, 0.42 * amt)),
+        "foot_R_l": lean(50.0 * amt),
+        "knee_r": Vector((0.25, 0.0, -1.0)),
+        "knee_l": Vector((-0.25, 0.0, -1.0)),
+    })
+
+
+def hunch(rig, t):
+    """Phantom's prowl and Hider's huddle: the back rounded over, the head pushed low and forward
+    (blended over the spine alone, so the legs keep their own cycle)."""
+    b = 0.5 - 0.5 * math.cos(2.0 * math.pi * t)
+    return _full(rig, {
+        "hips": Vector((0.0, rig.hip_y - 0.035, 0.015)),
+        "hips_R": lean(4.0),
+        "spine_R": lean(20.0 + 2.0 * b),
+        "chest_R": lean(18.0 + 1.5 * b),
+        "neck_R": lean(8.0),
+        "head_level": False,
+        "head_R": lean(-22.0),
+    })
+
+
 def clips(rig):
     """name -> (length in s, loops, pose function of the phase 0..1)."""
     out = {"idle": (2.4, True, lambda t: idle(rig, t)),
@@ -436,7 +522,12 @@ def clips(rig):
            "wallrun_r": (RUN_T, True, lambda t: wallrun(rig, t, 1.0)),
            "wallrun_l": (RUN_T, True, lambda t: wallrun(rig, t, -1.0)),
            "walljump": (0.4, False, lambda t: walljump(rig, t)),
-           "mantle": (0.5, False, lambda t: mantle(rig, t))}
+           "mantle": (0.5, False, lambda t: mantle(rig, t)),
+           "doublejump": (0.45, False, lambda t: doublejump(rig, t)),
+           "rocketjump": (0.7, False, lambda t: rocketjump(rig, t)),
+           "grapple": (1.2, True, lambda t: grapple(rig, t)),
+           "dash": (0.32, False, lambda t: dash(rig, t)),
+           "hunch": (2.4, True, lambda t: hunch(rig, t))}
     for k, d in DIRS.items():
         out["run_" + k] = (RUN_T, True, lambda t, d=d: run_cycle(rig, t, d))
         out["crouch_" + k] = (CROUCH_T, True, lambda t, d=d: crouch_walk(rig, t, d))
