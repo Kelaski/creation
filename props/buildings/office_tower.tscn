@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" uid="uid://buv2cckgkdr4a" path="res://assets/models/buildings/office_tower.glb" id="2_mdl"]
+
+[node name="office_tower" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"office_tower"
+sign_text = "NUMBER TWO TOWER"
+sign_color = Color(0.3, 0.31, 0.33, 1)
+text_color = Color(1, 0.93, 0.75, 1)
+floors = 7
+roof_access = true
+
+[node name="Model" parent="." instance=ExtResource("2_mdl")]
+
+[node name="Furniture" type="Node3D" parent="."]

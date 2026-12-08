@@ -37,21 +37,21 @@ const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"type": &"corner_store", "floors": 1, "roof_access": false},
 ]
 const LARGE_ROSTER: Array[Dictionary] = [
-	{"footprint": Vector2(34, 30), "stories": 7}, # Office (anchor)
-	{"footprint": Vector2(32, 28), "stories": 4}, # Casino
-	{"footprint": Vector2(32, 28), "stories": 3}, # Mall
-	{"footprint": Vector2(24, 20), "stories": 3}, # School
-	{"footprint": Vector2(24, 22), "stories": 2}, # Theater
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 10), "stories": 1}, # House
-	{"footprint": Vector2(12, 10), "stories": 2}, # House
-	{"footprint": Vector2(12, 10), "stories": 1}, # House
-	{"footprint": Vector2(12, 12), "stories": 1}, # Corner store
-	{"footprint": Vector2(12, 12), "stories": 1}, # Corner store
-	{"footprint": Vector2(15, 15), "stories": 2}, # Arcade
-	{"footprint": Vector2(15, 15), "stories": 1}, # Arcade
-	{"footprint": Vector2(16, 14), "stories": 2}, # Library
-	{"footprint": Vector2(18, 16), "stories": 2}, # Nightclub
+	{"type": &"office_tower", "floors": 7, "roof_access": true}, # anchor
+	{"type": &"casino", "floors": 4, "roof_access": false},
+	{"type": &"courthouse", "floors": 3, "roof_access": false},
+	{"type": &"school_brutal", "floors": 3, "roof_access": false},
+	{"type": &"housing_slab", "floors": 5, "roof_access": false},
+	{"type": &"stepped_block", "floors": 4, "roof_access": false},
+	{"type": &"library_grand", "floors": 2, "roof_access": true},
+	{"type": &"nightclub_bunker", "floors": 2, "roof_access": false},
+	{"type": &"museum", "floors": 2, "roof_access": true}, # a slide roof
+	{"type": &"sports_hall", "floors": 2, "roof_access": true}, # a slide roof
+	{"type": &"arcade_tilt", "floors": 1, "roof_access": false},
+	{"type": &"house_north", "floors": 2, "roof_access": false},
+	{"type": &"house_north", "floors": 2, "roof_access": false},
+	{"type": &"bungalow", "floors": 1, "roof_access": false},
+	{"type": &"corner_store", "floors": 1, "roof_access": false},
 ]
 
 
@@ -63,7 +63,7 @@ func _ready() -> void:
 	if only == "" or "medium" in only.split(","):
 		await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 9, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
 	if only == "" or "large" in only.split(","):
-		await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 8, true, LARGE_ROSTER, 0, "TagSpots", true, true)
+		await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 12, true, LARGE_ROSTER, 0, "TagSpots", true, true)
 	await _selftest_building_contract()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -972,8 +972,8 @@ func _check_fence_gaps(arena: Node, size_name: String, floor_radius: float) -> v
 		var ok: bool = gap <= FENCE_SEALED_MAX or gap >= FENCE_GAP_MIN
 		_check(ok, "%s: %s is sealed against the fence or leaves a player-sized gap (gap %.2f m; sealed <= %.1f or >= %.1f)" % [size_name, c.name, gap, FENCE_SEALED_MAX, FENCE_GAP_MIN])
 	# Rim domes (greybox cylinders) follow the same rule: measured at the widest ring, the band.
-	# Medium only: the large arena is set aside (2026-12-07-medium-large-cities.md), small has none.
-	if size_name != "medium":
+	# (Small has none.)
+	if size_name == "small":
 		return
 	for d: Node in arena.find_children("Dome*", "Node3D", true, false):
 		var reach: float = 0.0

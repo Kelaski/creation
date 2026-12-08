@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" uid="uid://nxedp7ia55op" path="res://assets/models/buildings/museum.glb" id="2_mdl"]
+
+[node name="museum" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"museum"
+sign_text = "MUSEUM OF MODERN FART"
+sign_color = Color(0.12, 0.13, 0.16, 1)
+text_color = Color(1, 1, 1, 1)
+roof_access = true
+
+[node name="Model" parent="." instance=ExtResource("2_mdl")]
+
+[node name="Furniture" type="Node3D" parent="."]
