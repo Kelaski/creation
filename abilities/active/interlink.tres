@@ -6,4 +6,4 @@
 script = ExtResource("1_akjbw")
 display_name = "Interlink"
 is_active = true
-cd = 25.0
+cd = 20.0
