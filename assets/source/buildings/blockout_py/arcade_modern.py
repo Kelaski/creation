@@ -28,6 +28,7 @@ empty("Stair1", (26.1, 0.0, 3.1))
 empty("Stair2", (26.1, 0.0, 3.7))
 empty("Stair3", (26.1, 4.0, 9.4))
 empty("Sign", (26.1, 7.4, FZ), 0.0)
+ground_floor(X0 + T, X1 - T, FZ, Z1 - T)
 # Blockout room lights (the detail pass replaces them with real fixtures).
 for c in ((26.1, 7.6, 5.5), (21.5, 3.6, 11.5), (30.7, 3.6, 11.5), (26.1, 7.6, 12.0)):
     room_light(c)

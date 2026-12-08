@@ -15,7 +15,7 @@ BUILDING_UID = "uid://bc42rivq6cw3k"
 
 # New models: wrapper properties (GDScript literals).
 NEW_SCENES = {
-    "mall": {"building_type": '&"mall"', "sign_style": '&"roof_letters"', "sign_text": '"POOPVILLE MALL – EVERYTHING MUST GO"',
+    "mall": {"building_type": '&"mall"', "sign_text": '"POOPVILLE MALL – EVERYTHING MUST GO"',
              "sign_color": "Color(0.86, 0.47, 0.3, 1)", "text_color": "Color(1, 0.96, 0.8, 1)", "floors": "4", "roof_access": "true"},
     "library_roman": {"building_type": '&"library_roman"', "sign_text": '"POOPVILLE BRANCH LIBRARY"',
                       "sign_color": "Color(0.85, 0.82, 0.75, 1)", "text_color": "Color(0.23, 0.2, 0.17, 1)", "roof_access": "true"},

@@ -314,6 +314,12 @@ def empty(name, p, yaw_deg=0.0):
     return ob
 
 
+def ground_floor(x0, x1, z0, z1, mkey="floor"):
+    """A blockout building's ground-floor finish: a thin visual slab (no collision; the arena's
+    ground carries you), so the rooms don't show the lawn."""
+    return box("GroundFloor", x0, x1, 0.0, 0.015, z0, z1, mkey, collide=False)
+
+
 def room_light(c, kind="tube"):
     """A blockout room light: a small glowing fitting with a Light_<kind> empty just under it
     (building_post_import makes that an interior light in tod_interior). c is the fitting's
