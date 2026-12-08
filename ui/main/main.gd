@@ -64,6 +64,7 @@ var _match: NetTestMap
 var _pause: PauseMenu
 var _settings_ui: SettingsScreen
 var _loadout: LoadoutScreen
+var _invite_notice: InviteNotice  ## a friend's lobby invite, over everything (not on a server)
 var _server: bool = false  ## --server: no player, no screens
 var _local: LocalServer  ## the server this game started (--local-server), while connected to it
 var _local_port: int = 0
@@ -96,6 +97,10 @@ func _ready() -> void:
 	NetSession.disconnected.connect(_on_disconnected)
 	NetSession.failed.connect(_on_failed)
 	NetSession.steam.join_requested.connect(join_steam)
+	_invite_notice = InviteNotice.new()
+	add_child(_invite_notice)
+	_invite_notice.accepted.connect(join_steam)
+	NetSession.steam.invited.connect(_on_invited)
 	show_main_menu()
 	_start_from_args()
 
@@ -106,10 +111,22 @@ func _exit_tree() -> void:
 	NetSession.auto_finish = true
 	NetSession.hosted.disconnect(_on_hosted)
 	NetSession.steam.join_requested.disconnect(join_steam)
+	NetSession.steam.invited.disconnect(_on_invited)
 
 
 func current_screen() -> Control:
 	return _screen
+
+
+func invite_notice() -> InviteNotice:
+	return _invite_notice
+
+
+## A friend invited us to their lobby while the game runs: shown in the corner, in the menus and
+## over a match alike. Join leaves whatever we are in (join_steam).
+func _on_invited(lobby_id: int, _from_id: int, from_name: String) -> void:
+	if not _server:
+		_invite_notice.show_invite(lobby_id, from_name)
 
 
 func show_main_menu(message: String = "") -> void:
