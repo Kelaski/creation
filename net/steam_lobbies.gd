@@ -326,7 +326,27 @@ static func parse_lobbies(raw: Array[Dictionary]) -> Array[Dictionary]:
 			"status": sanitize(str(e.get("status", "")), MAX_STATUS),
 			"players": int(e.get("players", 0)),
 			"max": int(e.get("max", 0)),
+			"host": _host_id(e.get("host", 0)),
 		})
+	return out
+
+
+## A lobby's host as its lobby data says it (a decimal Steam id); 0 when missing or not a number.
+static func _host_id(value: Variant) -> int:
+	if value is int:
+		return maxi(value as int, 0)
+	var text: String = str(value)
+	return maxi(text.to_int(), 0) if text.is_valid_int() else 0
+
+
+## `lobbies` (parse_lobbies' output) without those hosted by one of `hosts` (Steam ids): a player's
+## ban list also hides the banned players' own lobbies.
+static func without_hosts(lobbies: Array[Dictionary], hosts: PackedInt64Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for l: Dictionary in lobbies:
+		var host: int = int(l.get("host", 0))
+		if host == 0 or not hosts.has(host):
+			out.append(l)
 	return out
 
 
@@ -364,6 +384,7 @@ func _on_lobby_created(result: int, id: int) -> void:
 	set_lobby_data("game", LOBBY_GAME)
 	set_lobby_data("version", GameVersion.CURRENT)
 	set_lobby_data("name", persona_name())
+	set_lobby_data("host", str(Steam.getSteamID()))
 	set_lobby_data("mode", "ffa")
 	set_lobby_data("status", "In lobby")
 	created.emit(id)
@@ -454,6 +475,7 @@ func _raw_lobby(id: int) -> Dictionary:
 		"version": Steam.getLobbyData(id, "version"),
 		"mode": Steam.getLobbyData(id, "mode"),
 		"status": Steam.getLobbyData(id, "status"),
+		"host": Steam.getLobbyData(id, "host"),
 		"players": Steam.getNumLobbyMembers(id),
 		"max": Steam.getLobbyMemberLimit(id),
 	}

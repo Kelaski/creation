@@ -281,6 +281,13 @@ func _add_row(id: int, chip: Color) -> void:
 		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		kick.pressed.connect(Lobby.kick.bind(id))
 		row.add_child(kick)
+		if int(e.get("steam_id", 0)) > 0:  # a ban is by Steam id (none on a local test player)
+			var ban := Button.new()
+			ban.text = "Ban"
+			ban.tooltip_text = "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu."
+			ban.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ban.pressed.connect(Lobby.ban.bind(id))
+			row.add_child(ban)
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 2
 	row.add_child(pad)
