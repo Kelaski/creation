@@ -1,0 +1,514 @@
+{
+ "_about": "Shared style palette (docs/decisions/2026-12-08-style-kit.md, docs/art/style-kit.md). Colors are Blender Base Color values (linear), the same space as lib.py COLORS. A swatch that shares a name with a lib.py COLORS key has the same value. 'trim' names the default trim swatch for a wall or masonry color (value contrast rule). Glow swatches are emissive.",
+ "swatches": {
+  "wall_cream": {
+   "family": "wall",
+   "color": [
+    0.8,
+    0.74,
+    0.62
+   ],
+   "trim": "trim_brown"
+  },
+  "wall_sky": {
+   "family": "wall",
+   "color": [
+    0.62,
+    0.7,
+    0.78
+   ],
+   "trim": "trim_navy"
+  },
+  "wall_terracotta": {
+   "family": "wall",
+   "color": [
+    0.78,
+    0.55,
+    0.45
+   ],
+   "trim": "trim_white"
+  },
+  "wall_sage": {
+   "family": "wall",
+   "color": [
+    0.7,
+    0.78,
+    0.55
+   ],
+   "trim": "trim_green"
+  },
+  "wall_mauve": {
+   "family": "wall",
+   "color": [
+    0.82,
+    0.7,
+    0.8
+   ],
+   "trim": "trim_charcoal"
+  },
+  "wall_mustard": {
+   "family": "wall",
+   "color": [
+    0.85,
+    0.8,
+    0.5
+   ],
+   "trim": "trim_brown"
+  },
+  "plaster_white": {
+   "family": "wall",
+   "color": [
+    0.88,
+    0.86,
+    0.8
+   ],
+   "trim": "trim_charcoal"
+  },
+  "brick": {
+   "family": "masonry",
+   "color": [
+    0.64,
+    0.31,
+    0.22
+   ],
+   "trim": "stone"
+  },
+  "brick_dk": {
+   "family": "masonry",
+   "color": [
+    0.47,
+    0.21,
+    0.16
+   ],
+   "trim": "stone"
+  },
+  "stone": {
+   "family": "masonry",
+   "color": [
+    0.76,
+    0.72,
+    0.64
+   ],
+   "trim": "stone_dk"
+  },
+  "stone_dk": {
+   "family": "masonry",
+   "color": [
+    0.56,
+    0.53,
+    0.47
+   ],
+   "trim": "trim_charcoal"
+  },
+  "concrete": {
+   "family": "masonry",
+   "color": [
+    0.6,
+    0.6,
+    0.58
+   ],
+   "trim": "concrete_dk"
+  },
+  "concrete_dk": {
+   "family": "masonry",
+   "color": [
+    0.36,
+    0.36,
+    0.35
+   ],
+   "trim": "plaster_white"
+  },
+  "mortar": {
+   "family": "masonry",
+   "color": [
+    0.7,
+    0.66,
+    0.58
+   ]
+  },
+  "trim_white": {
+   "family": "trim",
+   "color": [
+    0.92,
+    0.91,
+    0.85
+   ]
+  },
+  "trim_brown": {
+   "family": "trim",
+   "color": [
+    0.36,
+    0.25,
+    0.15
+   ]
+  },
+  "trim_navy": {
+   "family": "trim",
+   "color": [
+    0.15,
+    0.2,
+    0.38
+   ]
+  },
+  "trim_green": {
+   "family": "trim",
+   "color": [
+    0.24,
+    0.4,
+    0.31
+   ]
+  },
+  "trim_charcoal": {
+   "family": "trim",
+   "color": [
+    0.15,
+    0.16,
+    0.18
+   ]
+  },
+  "roof": {
+   "family": "roof_ground",
+   "color": [
+    0.35,
+    0.33,
+    0.33
+   ]
+  },
+  "asphalt": {
+   "family": "roof_ground",
+   "color": [
+    0.2,
+    0.2,
+    0.22
+   ]
+  },
+  "dirt": {
+   "family": "roof_ground",
+   "color": [
+    0.4,
+    0.31,
+    0.22
+   ]
+  },
+  "moss": {
+   "family": "roof_ground",
+   "color": [
+    0.34,
+    0.47,
+    0.2
+   ]
+  },
+  "leaf": {
+   "family": "roof_ground",
+   "color": [
+    0.28,
+    0.46,
+    0.17
+   ]
+  },
+  "leaf_lt": {
+   "family": "roof_ground",
+   "color": [
+    0.46,
+    0.66,
+    0.24
+   ]
+  },
+  "wood_lt": {
+   "family": "wood",
+   "color": [
+    0.8,
+    0.64,
+    0.4
+   ]
+  },
+  "wood": {
+   "family": "wood",
+   "color": [
+    0.5,
+    0.36,
+    0.22
+   ]
+  },
+  "wood_dk": {
+   "family": "wood",
+   "color": [
+    0.36,
+    0.25,
+    0.15
+   ]
+  },
+  "cardboard": {
+   "family": "wood",
+   "color": [
+    0.66,
+    0.5,
+    0.3
+   ]
+  },
+  "steel_lt": {
+   "family": "metal",
+   "color": [
+    0.62,
+    0.64,
+    0.66
+   ]
+  },
+  "steel": {
+   "family": "metal",
+   "color": [
+    0.44,
+    0.46,
+    0.48
+   ]
+  },
+  "steel_dk": {
+   "family": "metal",
+   "color": [
+    0.24,
+    0.25,
+    0.27
+   ]
+  },
+  "gunmetal": {
+   "family": "metal",
+   "color": [
+    0.1,
+    0.1,
+    0.11
+   ]
+  },
+  "chrome": {
+   "family": "metal",
+   "color": [
+    0.8,
+    0.81,
+    0.82
+   ]
+  },
+  "brass": {
+   "family": "metal",
+   "color": [
+    0.8,
+    0.62,
+    0.26
+   ]
+  },
+  "copper": {
+   "family": "metal",
+   "color": [
+    0.66,
+    0.4,
+    0.24
+   ]
+  },
+  "rust": {
+   "family": "metal",
+   "color": [
+    0.56,
+    0.29,
+    0.14
+   ]
+  },
+  "patina": {
+   "family": "metal",
+   "color": [
+    0.36,
+    0.62,
+    0.52
+   ]
+  },
+  "bronze": {
+   "family": "metal",
+   "color": [
+    0.22,
+    0.42,
+    0.36
+   ]
+  },
+  "white": {
+   "family": "neutral",
+   "color": [
+    0.88,
+    0.86,
+    0.79
+   ]
+  },
+  "paper": {
+   "family": "neutral",
+   "color": [
+    0.95,
+    0.94,
+    0.88
+   ]
+  },
+  "rubber": {
+   "family": "neutral",
+   "color": [
+    0.1,
+    0.1,
+    0.11
+   ]
+  },
+  "black": {
+   "family": "neutral",
+   "color": [
+    0.06,
+    0.06,
+    0.07
+   ]
+  },
+  "red": {
+   "family": "accent",
+   "color": [
+    0.8,
+    0.16,
+    0.12
+   ]
+  },
+  "red_dk": {
+   "family": "accent",
+   "color": [
+    0.52,
+    0.08,
+    0.08
+   ]
+  },
+  "orange": {
+   "family": "accent",
+   "color": [
+    0.92,
+    0.46,
+    0.12
+   ]
+  },
+  "yellow": {
+   "family": "accent",
+   "color": [
+    0.95,
+    0.8,
+    0.2
+   ]
+  },
+  "green": {
+   "family": "accent",
+   "color": [
+    0.25,
+    0.6,
+    0.3
+   ]
+  },
+  "green_dk": {
+   "family": "accent",
+   "color": [
+    0.16,
+    0.45,
+    0.22
+   ]
+  },
+  "teal": {
+   "family": "accent",
+   "color": [
+    0.1,
+    0.68,
+    0.66
+   ]
+  },
+  "blue": {
+   "family": "accent",
+   "color": [
+    0.2,
+    0.4,
+    0.78
+   ]
+  },
+  "navy": {
+   "family": "accent",
+   "color": [
+    0.1,
+    0.13,
+    0.27
+   ]
+  },
+  "purple": {
+   "family": "accent",
+   "color": [
+    0.4,
+    0.2,
+    0.55
+   ]
+  },
+  "pink": {
+   "family": "accent",
+   "color": [
+    0.95,
+    0.4,
+    0.65
+   ]
+  },
+  "bulb": {
+   "family": "glow",
+   "color": [
+    1.0,
+    0.86,
+    0.55
+   ]
+  },
+  "lamp_warm": {
+   "family": "glow",
+   "color": [
+    1.0,
+    0.72,
+    0.38
+   ]
+  },
+  "tube_cool": {
+   "family": "glow",
+   "color": [
+    0.88,
+    0.95,
+    1.0
+   ]
+  },
+  "neon_pink": {
+   "family": "glow",
+   "color": [
+    1.0,
+    0.25,
+    0.7
+   ]
+  },
+  "neon_cyan": {
+   "family": "glow",
+   "color": [
+    0.25,
+    0.95,
+    1.0
+   ]
+  },
+  "neon_yellow": {
+   "family": "glow",
+   "color": [
+    1.0,
+    0.85,
+    0.25
+   ]
+  },
+  "neon_red": {
+   "family": "glow",
+   "color": [
+    1.0,
+    0.2,
+    0.16
+   ]
+  },
+  "exit_green": {
+   "family": "glow",
+   "color": [
+    0.25,
+    1.0,
+    0.45
+   ]
+  }
+ }
+}
