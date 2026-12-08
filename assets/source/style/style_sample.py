@@ -93,7 +93,9 @@ def build_sample(out=None):
         if ob is not None:
             paint(ob, ground_z=0.0)
             n += 1
-    smooth_pieces([o for o in bpy.data.objects if not o.name.startswith(("Swatch_", "Glow_"))])
+    # Only the round pieces shade smooth: the brutalist pier's 45-degree chamfers, the stone and
+    # concrete railings and the wall stay crisp (smooth_round would round the chamfered pier off).
+    smooth_pieces([o for o in bpy.data.objects if o.name.startswith(("ColRoman", "ColModern", "RailSteel"))])
     dst = out or ROOT + "assets/models/style/style_sample.glb"
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     blend = ROOT + "assets/source/style/style_sample.blend"

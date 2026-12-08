@@ -369,8 +369,9 @@ def column(base, x, z, y0, y1, style="roman", r=0.3, mkey=None, trim=None, colli
             return q
         cap = min(0.5, 0.12 * h)
         gap = 0.12
-        hull(base + "Pier", pier(r, y0, y1 - cap - gap), mkey, collide=collide)
-        hull(base + "Collar", pier(r * 0.8, y1 - cap - gap - 0.01, y1 - cap + 0.01), trim, collide=False)
+        # "crisp": lib.py smooth_pieces leaves them faceted (the 45-degree chamfers would round off).
+        hull(base + "Pier", pier(r, y0, y1 - cap - gap), mkey, collide=collide)["crisp"] = True
+        hull(base + "Collar", pier(r * 0.8, y1 - cap - gap - 0.01, y1 - cap + 0.01), trim, collide=False)["crisp"] = True
         obox(base + "Cap", (x, y1 - cap * 0.5, z), (r * 1.35, cap * 0.5, r * 1.35), mkey)
     elif style == "modern":
         mkey = mkey or "steel"
