@@ -4,7 +4,7 @@ extends MoveTestBase
 ## or a respawn, leaves nothing); Phantom glows over the body with wisps, red while stuck, and the
 ## glow comes off after; Hider shows others nothing new (no puff); your own
 ## screen shows Warp's burst, Phantom's edge (red when stuck) and Hider's smoke; Interlink's tether
-## runs between the two linked players' chests, bright within reach and dim past it, and goes when
+## runs between the two linked players' chests, however far apart, and goes when
 ## the link breaks; the new sounds exist and play. Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/ability_effects_check.tscn
 
@@ -232,12 +232,12 @@ func _link_tether() -> void:
 	_check(b != null and b.visible and beams.strength_of(1) > 0.99, "linked: a tether shows")
 	_check(b != null and b.global_position.distance_to(from) < 0.01 and absf(b.global_basis.z.length() - from.distance_to(to)) < 0.01,
 		"it runs from the user's chest to the partner's")
-	_check(beams.sharing_of(1) > 0.99, "within reach: it's bright (sharing)")
 	_check(get_tree().get_nodes_in_group(LinkBeams.G_RING).size() == 2, "a ring bursts round both as the link is made")
-	mate.global_position = _p.global_position + Vector3((INTERLINK as InterlinkAbility).reach + 5.0, 0, 0)
+	mate.global_position = _p.global_position + Vector3((INTERLINK as InterlinkAbility).pick_reach + 20.0, 0, 0)
 	for i: int in 30:
 		beams.update(DT)
-	_check(beams.sharing_of(1) < 0.01 and b.visible, "past reach: it stays, dim (not sharing)")
+	_check(b.visible and beams.strength_of(1) > 0.99 and is_equal_approx(float(beams.material_of(1).get_shader_parameter(&"sharing")), 1.0),
+		"far apart: it stays, as bright (still sharing)")
 	# Drawn after the players are placed for the frame (RemoteView, TickInterpolator), or the cord
 	# jumps between where netfox's newest state has them and where they are drawn.
 	var mover := FramePlacer.new()

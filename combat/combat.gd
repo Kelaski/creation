@@ -517,14 +517,10 @@ func _start_bubbles() -> void:
 			_bubble[id] = [_time + b.time + BUBBLE_LATENCY, b.health]
 
 
-## A death. Interlink: it takes a living partner too, however far apart the two are (damage and
-## healing are only shared within reach; TagRush's _server_kill shared the death within reach only),
-## and both wait the Interlink's respawn time (`shared_respawn` is it, for the partner's death).
+## A death. Interlink: it takes a living partner too, however far apart the two are, and both wait the Interlink's respawn time (`shared_respawn` is it, for the partner's death).
 func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn: float = -1.0) -> void:
 	var tick: int = now_tick.call()
-	var mate: int = _team.link_of(victim)
-	if mate != 0 and (not _players.has(mate) or not is_alive(_players[mate])):
-		mate = 0
+	var mate: int = _team.linked_mate(victim)
 	var respawn: float = rules.respawn_time(victim)
 	if shared_respawn >= 0.0:
 		respawn = shared_respawn

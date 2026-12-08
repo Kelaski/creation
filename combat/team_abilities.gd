@@ -110,18 +110,17 @@ func unlink(id: int, notify: bool = true) -> void:
 		_c._ev_link_broke.rpc(user, _c.now_tick.call(), "unlink@%d@%d" % [user, _seq], true)
 
 
-## The partner sharing damage and healing with `id` right now: 0 if not linked, or too far apart
-## (TagRush _linked_mate).
+## The partner sharing damage, healing and death with `id` right now: 0 if not linked or either is
+## dead. Distance doesn't matter (TagRush's _linked_mate had a 25 m reach).
 func linked_mate(id: int) -> int:
 	if not _links.has(id):
 		return 0
 	var mate: int = _links[id]
 	var a: Player = _c.player_of(id)
 	var b: Player = _c.player_of(mate)
-	var il: InterlinkAbility = _link_ability(id)
-	if a == null or b == null or il == null or not _c.is_alive(a) or not _c.is_alive(b):
+	if a == null or b == null or not _c.is_alive(a) or not _c.is_alive(b):
 		return 0
-	return mate if a.global_position.distance_to(b.global_position) <= il.reach else 0
+	return mate
 
 
 ## Respawn time after a death that Interlink shares (the user's Interlink).

@@ -1,16 +1,14 @@
 @tool
 class_name InterlinkAbility
 extends Ability
-## Link to a teammate near your crosshair: while you're within `reach` of each other, damage and
-## healing are halved and shared; a death takes you both at any distance (both then wait respawn_time). Press
+## Link to a teammate near your crosshair: while linked, however far apart, damage and healing are
+## halved and shared and a death takes you both (both then wait respawn_time). Press
 ## again to unlink. The cooldown starts whenever the link breaks. Ported from TagRush
 ## (scripts/addons/interlink.gd, game_addons.gd request_link / _unlink). The link itself is the
 ## host's (CombatTeam); the user's rewound state only knows it asked (AbilitySlots.link_on), and
 ## the host's refusals and breaks reach it as tick-stamped requests (request_link_break).
 ## Free-for-all has no teammates, so it can't be used there.
 
-## Damage and healing are shared while you're this close.
-@export var reach: float = 25.0
 ## How far away you can aim at a teammate to link.
 @export var pick_reach: float = 40.0
 ## How close to your crosshair (degrees) a teammate must be.
@@ -20,7 +18,7 @@ extends Ability
 
 
 func describe() -> String:
-	return "Link to a teammate: within %.0fm you share damage and healing. If one of you dies, you both do. %.0fs cooldown." % [reach, cd]
+	return "Link to a teammate: you share damage and healing, and if one of you dies, you both do. %.0fs cooldown." % cd
 
 
 func is_support() -> bool:
