@@ -359,11 +359,17 @@ def run(objects=None, profile="game", eps=0.001, tol=0.002, no_modifiers=False, 
                     (zf_pairs if d > 0 else contact_pairs).add((min(ti, tj), max(ti, tj)))
 
     def _describe(pairs):
-        out = Counter()
+        out, at = Counter(), {}
         for i, j in pairs:
             oa, ob_ = obs[tri_meta[i][0]].name, obs[tri_meta[j][0]].name
-            out[f"{oa}<->{ob_}" if oa != ob_ else oa] += 1
-        return [{"where": k, "tri_pairs": v} for k, v in out.most_common(20)]
+            k = f"{oa}<->{ob_}" if oa != ob_ else oa
+            out[k] += 1
+            # local edit (creation): up to 5 sample spots per pair of objects, so a fix can find them
+            spots = at.setdefault(k, [])
+            if len(spots) < 5:
+                c = sum((verts[v] for v in tris[i]), Vector()) / 3
+                spots.append(bx.r(tuple(c), 3))
+        return [{"where": k, "tri_pairs": v, "at": at[k]} for k, v in out.most_common(20)]
     zf = _describe(zf_pairs)
     for z in zf:
         flag("zf", f"z-fighting: {z['where']} ({z['tri_pairs']} overlapping coplanar tri pairs)")
