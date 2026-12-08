@@ -154,7 +154,7 @@ const FULL: Dictionary = {
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(0.015, -0.01, 0.0), Vector3(4, 8, -40)],
+	"shotgun": [Vector3(-0.05, 0.05, 0.02), Vector3(4, 8, -40)],
 	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
 }
 ## Between shots, on the share of the time until the next shot can go.
