@@ -10,7 +10,7 @@ From the 2026-12-01 playtest. The user answered "go with recommendations".
 | Door mix | **About 60% working, 25% broken (off hinges, hanging, smashed; never blocking), 15% empty**. Fixed per building, baked like the windows | Learnable, and covered by the fairness checks | — |
 | Opening | **Interact key (E)** toggles the door you look at within about 2 m. **Sprinting into a closed door slams it open** (TagRush's door_slam_speed) | Fits a movement shooter | — |
 | Swing | **Away from the opener**. A swinging door never shoves a player: it stops against them | — | — |
-| Shots | Closed doors **block shots**. **Not destructible** | Destruction needs rollback sync, the same as the deferred glass shattering | glass shattering gets built |
+| Shots | Closed doors **block shots**. **Not destructible** | Destruction needs rollback sync (glass shattering was dropped by keter, 2026-12-08) | — |
 | Round start | **All working doors closed** | Predictable; closed doors only remove sightlines | — |
 | Windows | **All six detailed buildings**, about **half open**. Each window rolls on its own (seeded, fixed per build), so open and closed mix across every side. A window that would open a new long sightline onto a spawn or zone stays closed | The playtest: whole sides were open or closed | — |
 
