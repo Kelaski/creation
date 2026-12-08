@@ -318,8 +318,8 @@ def ar_akm():
     bx((0.0, 0.0525, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
     bx((0.0, 0.051, 0.123), (0.008, 0.005, 0.005), "gun_dk")                  # cover latch at the back
     # Rear sight block ahead of the cover (low: the front post alone aims).
-    loft([(-0.165, octp(0.02, 0.02, 0.062, 0.008)), (-0.1, octp(0.02, 0.02, 0.062, 0.008))], "gun")
-    bx((0.0, 0.066, -0.13), (0.012, 0.004, 0.022), "gun_dk", pitch=4)         # sight leaf, top 0.07
+    loft([(-0.165, octp(0.015, 0.02, 0.057, 0.006)), (-0.1, octp(0.015, 0.02, 0.057, 0.006))], "gun")
+    bx((0.0, 0.0595, -0.13), (0.008, 0.003, 0.016), "gun_dk", pitch=4)        # slim sight leaf, top ~0.063
     # Rivets and the trunnion plates, both sides.
     for side in (-1, 1):
         bx((side * 0.0275, -0.012, -0.12), (0.0015, 0.02, 0.022), "gun_dk")   # front trunnion plate
@@ -353,10 +353,10 @@ def ar_akm():
     tb((0.0, -0.022, -0.35), (0.0, -0.022, -0.5), 0.004, "gun_lt", sides=8)
     loft([(-0.485, octp(0.015, -0.03, 0.022, 0.006)), (-0.515, octp(0.015, -0.03, 0.022, 0.006))], "gun")
     part("Body", hull("P", [(x, y, z) for x in (-0.013, 0.013) for (y, z) in
-                            ((0.02, -0.488), (0.02, -0.512), (0.05, -0.495), (0.05, -0.505))], "gun", collide=False))
-    bx((0.0, 0.069, -0.5), (0.0025, 0.019, 0.003), "gun_lt")                  # post, seated on the tower, tip at 0.088
-    for x in (-0.012, 0.012):
-        bx((x, 0.068, -0.5), (0.002, 0.022, 0.006), "gun")                    # ears, a touch over the post
+                            ((0.02, -0.488), (0.02, -0.512), (0.045, -0.495), (0.045, -0.505))], "gun", collide=False))
+    bx((0.0, 0.0605, -0.5), (0.0015, 0.0155, 0.002), "gun_lt")               # thin post, seated on the tower, tip at 0.076
+    for x in (-0.008, 0.008):
+        bx((x, 0.061, -0.5), (0.0015, 0.017, 0.004), "gun")                   # slim ears, a touch over the post
     pts = []
     for i in range(16):
         t = 2 * math.pi * i / 16
@@ -385,7 +385,7 @@ def ar_akm():
     # Charging handle on the right (racked on an empty reload): a stalk and a round knob.
     bx((0.0365, 0.022, 0.03), (0.0075, 0.004, 0.005), "gun_dk", p="Charge")
     tb((0.042, 0.022, 0.03), (0.052, 0.022, 0.03), 0.0075, "gun_dk", sides=10, p="Charge")
-    sights((0.0, 0.088, 0.07), (0.0, 0.088, -0.5))
+    sights((0.0, 0.076, 0.07), (0.0, 0.076, -0.5))
     muzzle(-0.578, 0.0)
     return {"Mag": (0.0, -0.04, -0.075), "Charge": (0.036, 0.022, 0.03)}
 
