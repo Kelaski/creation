@@ -38,6 +38,9 @@ var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
 var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
 var _skin: StandardMaterial3D  ## the body's material, in the player's color
 var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; crouch by their "crouch" shape key
+var _highlight: Dictionary[MeshInstance3D, MeshInstance3D] = {}  ## body mesh -> its "Highlight" child (Tag's wall highlight), made on first use
+var _highlight_mat: StandardMaterial3D
+var _highlight_alpha: float = 0.0
 var _crouch_keys: Dictionary[MeshInstance3D, int] = {}  ## MeshInstance3D -> its "crouch" shape key index (the arms, the chest's shoulders)
 @onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
 
@@ -133,13 +136,64 @@ func scan_copy() -> Node3D:
 	return root
 
 
+## Tag's countdown wall highlight (docs/decisions/2026-12-08-tag-runner-highlight.md): the body
+## drawn again as a glowing shell in `c` over everything, walls too, at `alpha` (0: off). Each body
+## mesh gets a "Highlight" child with the same mesh, so it follows the pose and the crouch, and the
+## cloak and Phantom leave it alone (the caller fades it with opacity() instead). TagView sets it
+## every frame from the synced tag state. Render-only.
+func set_highlight(c: Color, alpha: float) -> void:
+	_highlight_alpha = maxf(alpha, 0.0)
+	if _highlight_alpha <= 0.0 and _highlight.is_empty():
+		return
+	if _highlight_mat == null:
+		_highlight_mat = StandardMaterial3D.new()
+		_highlight_mat.render_priority = 10
+		_highlight_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_highlight_mat.no_depth_test = true
+		_highlight_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_highlight_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+		_highlight_mat.grow = true
+		_highlight_mat.grow_amount = 0.035
+	if _highlight.is_empty():
+		for mi: MeshInstance3D in body_meshes():
+			var h := MeshInstance3D.new()
+			h.name = "Highlight"
+			h.mesh = mi.mesh
+			h.material_override = _highlight_mat
+			h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.add_child(h)
+			_highlight[mi] = h
+		_pose()
+	_highlight_mat.albedo_color = Color(c.r, c.g, c.b, _highlight_alpha)
+	for h: MeshInstance3D in _highlight.values():
+		h.visible = _highlight_alpha > 0.0
+
+
+## The wall highlight's alpha as last set (0: off).
+func highlight_alpha() -> float:
+	return _highlight_alpha
+
+
+## The wall highlight's color as last set (no alpha).
+func highlight_color() -> Color:
+	if _highlight_mat == null:
+		return Color.BLACK
+	var c: Color = _highlight_mat.albedo_color
+	return Color(c.r, c.g, c.b)
+
+
+## The wall highlight ignores depth, so walls don't hide it.
+func highlight_draws_over_walls() -> bool:
+	return _highlight_mat != null and _highlight_mat.no_depth_test and not _highlight.is_empty()
+
+
 ## A copy of the body as it stands now, every visible mesh drawn with `mat` (UAV's scan outline,
 ## Warp's afterimage). The caller adds it to the scene, at this node's global transform.
 func copy_with(mat: Material) -> Node3D:
 	var root := Node3D.new()
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var src := n as MeshInstance3D
-		if src == _bubble or src.mesh == null or not src.is_visible_in_tree():  # not a stowed ability prop
+		if src == _bubble or src.name == &"Highlight" or src.mesh == null or not src.is_visible_in_tree():  # not a stowed ability prop
 			continue
 		var m := MeshInstance3D.new()
 		m.mesh = src.mesh
@@ -245,7 +299,9 @@ func _process(delta: float) -> void:
 		if _cloak == null:
 			_cloak = Cloak.material(false)
 		_cloak.set_shader_parameter(&"cloak_strength", cs)
-		Cloak.cover(self, _cloak, [_bubble])
+		var skip: Array[Node] = [_bubble]
+		skip.append_array(_highlight.values())  # Tag's wall highlight fades with opacity() instead
+		Cloak.cover(self, _cloak, skip)
 		_set_shadow(false)
 		_cloaked = true
 	elif _cloaked:
@@ -262,6 +318,9 @@ func _pose() -> void:
 			mi.transform = PlayerHitboxes.part_transform(part, _crouch_blend)
 	for mi: MeshInstance3D in _crouch_keys:
 		mi.set_blend_shape_value(_crouch_keys[mi], _crouch_blend)
+		var h: MeshInstance3D = _highlight.get(mi)
+		if h != null:
+			h.set_blend_shape_value(_crouch_keys[mi], _crouch_blend)
 	if _world_model != null:
 		_world_model.position = PlayerHitboxes.ARMS_CROUCH_SHIFT * _crouch_blend
 

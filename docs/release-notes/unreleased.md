@@ -2,6 +2,7 @@
 - Invite friends from inside the game: the lobby has its own friends list, and invites pop up in your friend's game.
 - More video settings: graphics presets, anti-aliasing, AMD FSR upscaling, borderless windowed mode, monitor choice, brightness, bloom and ambient occlusion.
 - Other players have a thin dark outline and brighter colors, so they're easier to spot.
+- Tag: in the last 15 seconds of a held tag, the runner glows through walls in their team's color for everyone.
 
 **Changed**
 - Buildings, cars, street props, signs and furniture on the small and medium maps share one color palette, with soft painted shading.
