@@ -29,7 +29,7 @@
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`); standalone runs overwrite the user's `lobby_net_check.log`.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at `offset=0` and `offset=0.5`.
 - Run only the checks a change touches; leave no background scripts running.
-- Test copies on the user's PC must not interrupt them: run `--headless` unless a picture is needed; windowed runs go through `tools/run_background.sh <scene> [args]` (or set `CREATION_BACKGROUND=1`): no mouse grab, window off screen, muted. `tools/background_probe.ps1` verifies it. Call `BackgroundRun.capture_mouse()`, never set `MOUSE_MODE_CAPTURED` directly.
+- Test copies on the user's PC must not interrupt them: run `--headless` unless a picture is needed; windowed runs go through `tools/run_background.sh <scene> [args]` (on Windows it runs on a hidden desktop, so it never takes focus or pops up; never launch a windowed copy directly): no mouse grab, muted. `tools/background_probe.ps1` verifies it. Call `BackgroundRun.capture_mouse()`, never set `MOUSE_MODE_CAPTURED` directly.
 - Cloud sessions: `bash tools/setup_godot_linux.sh` once (first import's netfox autoload errors are expected), then `tests/tools/run_all_headless.sh [filter...]` and the ENet net checks work. Steam, `test_run` and anything needing a GPU or screenshots need the user's PC. GitHub Actions (`headless-checks.yml`) runs the headless set and main net checks on `main` pushes and PRs.
 
 ## Map Fairness

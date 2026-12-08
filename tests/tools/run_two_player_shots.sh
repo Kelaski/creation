@@ -17,17 +17,24 @@ OUT=".superpowers/two_player/$SCENARIO"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.log "$OUT"/*.out "$OUT"/sync-*
 ABS_OUT=$(cd "$OUT" && (pwd -W 2>/dev/null || pwd))
-# Background test copies (BackgroundRun): no mouse grab, muted, windows off screen. Run with
-# CREATION_BACKGROUND=onscreen to watch the two windows side by side.
+# The two games are background test copies (tools/run_background.sh): on a hidden desktop on
+# Windows, no mouse grab, muted. Run with CREATION_BACKGROUND=onscreen to watch them side by side.
 export CREATION_BACKGROUND="${CREATION_BACKGROUND:-1}"
+tools/run_background.sh --prepare || exit 1
 PIDS=""
 cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
 game() {  # role, extra Godot flags (before --), Main's connection flags (after)
 	local role=$1 gflags=$2; shift 2
-	timeout 150 "$GODOT" $gflags --path . res://tests/tools/two_player/two_player_shots.tscn -- "$@" \
-		--role=$role --scenario="$SCENARIO" --out="$ABS_OUT" > "$OUT/$role.out" 2>&1 &
+	local scene=res://tests/tools/two_player/two_player_shots.tscn
+	if [ "$role" = server ]; then
+		timeout 150 "$GODOT" $gflags --path . $scene -- "$@" \
+			--role=$role --scenario="$SCENARIO" --out="$ABS_OUT" > "$OUT/$role.out" 2>&1 &
+	else
+		RUN_TIMEOUT=150 GODOT="$GODOT" tools/run_background.sh $scene $gflags -- "$@" \
+			--role=$role --scenario="$SCENARIO" --out="$ABS_OUT" > "$OUT/$role.out" 2>&1 &
+	fi
 	PIDS="$PIDS $!"
 }
 game server "--headless" --server --port=$PORT --dual-port=$((PORT + 1)) --owner-token=$TOKEN
