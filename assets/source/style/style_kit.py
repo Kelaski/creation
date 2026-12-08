@@ -13,8 +13,8 @@
 #   exec(open(ROOT + "assets/source/buildings/blockout_py/lib.py").read())
 #   exec(open(ROOT + "assets/source/style/style_kit.py").read())
 #   use_palette()
-# Opt-in: no existing generator changes until it is migrated. The data and math parts run in
-# plain Python (assets/source/style/test_style_kit.py); bpy is imported only where needed.
+# The building, street and furniture generators load it through use_kit.py (their own namespace:
+# lib.py has a column() of its own). The data and math parts run in plain Python (assets/source/style/test_style_kit.py); bpy is imported only where needed.
 import json
 import math
 import os
@@ -86,6 +86,24 @@ def use_palette():
             g["COLORS"].setdefault(k, c)
 
 
+def roles(names):
+    """{role: swatch name} -> {role: color}. A generator keeps its own role names (bun, car_red,
+    tile) and says which swatch each one wears: COLORS.update(roles({"car_red": "red"})), and the
+    same for EMIT. An unknown swatch name raises."""
+    return {k: swatch(v) for k, v in names.items()}
+
+
+# lib.py's own color keys (it stays free of the palette: the guns and the player build on it too).
+LIB_ROLES = {
+    "wall": "wall_cream", "wall2": "wall_sky", "wall3": "wall_terracotta", "wall4": "wall_sage",
+    "wall5": "wall_mauve", "wall6": "wall_mustard", "inner": "plaster_white", "floor": "concrete",
+    "ramp": "orange", "rubble": "stone_dk", "boards": "wood", "awning": "red", "dome": "sky",
+    "yard": "steel_lt", "marble": "plaster_white", "panel": "patina",
+    "panel2": "orange", "glass_bk": "sky", "peel": "mortar", "weeds": "leaf_lt",
+    "dropping": "trim_white", "flag": "red", "dark": "rubber", "fabric": "plaster_white",
+}
+
+
 # --- bevels -------------------------------------------------------------------------------------
 BEVEL = {
     "building": 0.03,     # walls, slabs, columns, cornices
@@ -155,6 +173,9 @@ def to_vertex_colors(ob):
     col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
     me.color_attributes.active_color = col
     if not flat:
+        if me.materials.find("vcol_flat") < 0:
+            for d in col.data:  # nothing flat: white, so shade() has something to multiply
+                d.color = (1.0, 1.0, 1.0, 1.0)
         return 0
     vm = bpy.data.materials.get("vcol_flat") or bpy.data.materials.new("vcol_flat")
     vm.use_nodes = True
@@ -185,10 +206,96 @@ def to_vertex_colors(ob):
     return len(flat)
 
 
+def overlap_area(a, b):
+    """Shared area of two 2D triangles (either winding)."""
+    def ccw(t):
+        c = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0])
+        return list(t) if c >= 0 else [t[0], t[2], t[1]]
+    poly, clip = ccw(a), ccw(b)
+    for i in range(3):
+        p, q = clip[i], clip[(i + 1) % 3]
+        side = [(q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]) for v in poly]
+        out = []
+        for j in range(len(poly)):
+            k = (j + 1) % len(poly)
+            if side[j] >= 0:
+                out.append(poly[j])
+            if (side[j] >= 0) != (side[k] >= 0):
+                t = side[j] / (side[j] - side[k])
+                out.append(tuple(poly[j][m] + (poly[k][m] - poly[j][m]) * t for m in (0, 1)))
+        poly = out
+        if len(poly) < 3:
+            return 0.0
+    return abs(sum(poly[j][0] * poly[(j + 1) % len(poly)][1] - poly[(j + 1) % len(poly)][0] * poly[j][1] for j in range(len(poly)))) / 2
+
+
+OVERLAP_PLANE = 0.006  # m: faces this close to one plane fight (zfight_check: 5 mm)
+OVERLAP_AREA = 0.00005  # m^2 (zfight_check: 1 cm^2)
+OVERLAP_CELL = 0.5
+
+
+def overlapping_faces(ob):
+    """Groups of painted (vcol_flat) faces that lie on each other: coplanar, facing the same way and
+    overlapping. Returns lists of polygon indices."""
+    from mathutils import Vector
+    me, mw = ob.data, ob.matrix_world
+    slot = me.materials.find("vcol_flat")
+    if slot < 0:
+        return []
+    me.calc_loop_triangles()
+    pts = [mw @ v.co for v in me.vertices]
+    cells, tris = {}, []
+    for t in me.loop_triangles:
+        if t.material_index != slot:
+            continue
+        a, b, c = (pts[i] for i in t.vertices)
+        n = (b - a).cross(c - a)
+        if n.length < 1e-6:
+            continue
+        n.normalize()
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        u, v = [i for i in range(3) if i != ax]
+        flat = [(p[u], p[v]) for p in (a, b, c)]
+        ti = len(tris)
+        tris.append((t.polygon_index, n, n.dot(a), (a + b + c) / 3, flat, ax))
+        lo = [int(math.floor(min(p[i] for p in (a, b, c)) / OVERLAP_CELL - 0.02)) for i in range(3)]
+        hi = [int(math.floor(max(p[i] for p in (a, b, c)) / OVERLAP_CELL + 0.02)) for i in range(3)]
+        for x in range(lo[0], hi[0] + 1):
+            for y in range(lo[1], hi[1] + 1):
+                for z in range(lo[2], hi[2] + 1):
+                    # Only cells the triangle's plane passes through.
+                    mid = Vector(((x + 0.5) * OVERLAP_CELL, (y + 0.5) * OVERLAP_CELL, (z + 0.5) * OVERLAP_CELL))
+                    if abs(n.dot(mid) - n.dot(a)) <= OVERLAP_CELL:
+                        cells.setdefault((x, y, z, ax, n[ax] > 0), []).append(ti)
+    root = {}
+
+    def find(i):
+        while root.get(i, i) != i:
+            i = root[i]
+        return i
+    for ids in cells.values():
+        for k, i in enumerate(ids):
+            pi, ni, di, ci, fi, ax = tris[i]
+            for j in ids[k + 1:]:
+                pj, nj, dj, cj, fj, _ = tris[j]
+                if pi == pj or abs(ni.dot(cj) - di) > OVERLAP_PLANE or abs(nj.dot(ci) - dj) > OVERLAP_PLANE:
+                    continue
+                if ni.dot(nj) < 0.999 or find(pi) == find(pj):
+                    continue
+                if overlap_area(fi, fj) / max(abs(ni[ax]), 1e-6) > OVERLAP_AREA:
+                    root[find(pj)] = find(pi)
+                    root.setdefault(find(pi), find(pi))
+    groups = {}
+    for i in root:
+        groups.setdefault(find(i), set()).add(i)
+    return [sorted(g) for g in groups.values() if len(g) > 1]
+
+
 def shade(ob, ground_z=None, strength=1.0):
     """Bakes shade_value into the "Col" attribute (multiplies what is there; white if new).
     ground_z: the world height the foot darkening starts from (default: the object's lowest
-    point). strength 0..1 eases the whole effect. Glow faces are left alone."""
+    point). strength 0..1 eases the whole effect. Glow faces are left alone. Painted faces lying on
+    each other share one even value: two different shades in one plane would flicker."""
     import bmesh
     me = ob.data
     col = me.color_attributes.get("Col")
@@ -221,18 +328,27 @@ def shade(ob, ground_z=None, strength=1.0):
                 s += n.dot(d.normalized())
                 k += 1
         conc.append(s / k if k else 0.0)
-    glow_slots = {i for i, m in enumerate(me.materials) if m is not None and m.name.startswith("bk_") and m.name[3:] in GLOW}
+    emit = set(globals().get("EMIT", {})) | GLOW
+    glow_slots = {i for i, m in enumerate(me.materials) if m is not None and m.name.startswith("bk_") and m.name[3:] in emit}
+    corner_n = [n.vector.copy() for n in me.corner_normals]
+    vals = [1.0] * len(me.loops)
     for f in bm.faces:
         if f.material_index in glow_slots:
             continue
-        nz = (nm @ f.normal).normalized().z
         for loop in f.loops:
             v = loop.vert
+            # The shading normal, not the face's: a smooth curve's underside darkens smoothly.
+            nz = (nm @ corner_n[loop.index]).normalized().z
             z = zs[v.index]
-            val = shade_value(z - g, (z - z0) / span, conc[v.index], nz)
-            val = 1.0 + (val - 1.0) * strength
-            c = col.data[loop.index].color
-            col.data[loop.index].color = (c[0] * val, c[1] * val, c[2] * val, c[3])
+            vals[loop.index] = 1.0 + (shade_value(z - g, (z - z0) / span, conc[v.index], nz) - 1.0) * strength
+    for group in overlapping_faces(ob):
+        loops = [li for i in group for li in me.polygons[i].loop_indices]
+        even = sum(vals[li] for li in loops) / len(loops)
+        for li in loops:
+            vals[li] = even
+    for d, val in zip(col.data, vals):
+        c = d.color
+        d.color = (c[0] * val, c[1] * val, c[2] * val, c[3])
     bm.free()
 
 
