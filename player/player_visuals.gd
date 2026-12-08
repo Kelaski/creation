@@ -1,7 +1,10 @@
 class_name PlayerVisuals
 extends Node3D
-## Placeholder body until the real model and animations exist: hidden for your own player
-## (first person) and while dead, squashed while crouching, a quick squash on landing.
+## The body others see (docs/decisions/2026-12-07-player-model-hitboxes.md): the cartoon model
+## (player.glb, the "Body" child) with one mesh per hitbox part. Hidden for your own player (first
+## person) and while dead; the body takes the player's color; crouching eases every part
+## into the crouched pose with PlayerHitboxes.part_transform, the same numbers the hitboxes use, and
+## the arms and the held gun drop with the torso; a quick squash on landing.
 
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
 const DEFAULT_HIDER: HiderAbility = preload("res://abilities/active/hider.tres")
@@ -10,7 +13,9 @@ const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
 ## How fast the bubble's hit flash fades (per second).
 const FLASH_FADE: float = 5.0
 
-@export var crouch_scale: float = 0.66
+## How long the body takes to ease into or out of the crouch pose (s). The hitboxes snap with
+## the (rewound) crouch state; only the drawing eases, like the camera's eye height.
+@export var crouch_time: float = 0.12
 @export var land_squash: float = 0.15
 @export var squash_recover: float = 4.0
 
@@ -26,6 +31,50 @@ var _life: Life  ## the body is hidden while this says dead (whatever events fir
 var _cloak: ShaderMaterial  ## Hider's cloak on this body (Cloak), made the first time it is hidden
 var _cloaked: bool = false  ## drawn with the cloak now
 static var _scan_mat: StandardMaterial3D
+var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
+var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
+var _skin: StandardMaterial3D  ## the body's material, in the player's color
+var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; crouch by their "crouch" shape key
+var _crouch_keys: Dictionary[MeshInstance3D, int] = {}  ## MeshInstance3D -> its "crouch" shape key index (the arms, the chest's shoulders)
+@onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
+
+
+func _ready() -> void:
+	var body: Node = get_node_or_null(^"Body")
+	if body == null:
+		return
+	for part: Dictionary in PlayerHitboxes.PARTS:
+		var mi := body.find_child(String(part.name), true, false) as MeshInstance3D
+		if mi != null:
+			_parts[part.name] = mi
+	_arms = body.find_child("arms", true, false) as MeshInstance3D
+	for mi: MeshInstance3D in body_meshes():
+		var key: int = mi.find_blend_shape_by_name(&"crouch")
+		if key >= 0:
+			_crouch_keys[mi] = key
+	_pose()
+
+
+## The model's meshes: one per hitbox part, and the arms.
+func body_meshes() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for mi: MeshInstance3D in _parts.values():
+		out.append(mi)
+	if _arms != null:
+		out.append(_arms)
+	return out
+
+
+## The model part for hitbox part `name`, or "arms" (null if missing).
+func part_mesh(name: String) -> MeshInstance3D:
+	if name == "arms":
+		return _arms
+	return _parts.get(name) as MeshInstance3D
+
+
+## 0 standing .. 1 crouched, as the body is drawn now.
+func crouch_blend() -> float:
+	return _crouch_blend
 
 
 ## The components whose (rewound) state the body shows: Hider's invisibility.
@@ -98,17 +147,23 @@ func copy_with(mat: Material) -> Node3D:
 	return root
 
 
-## The body's color (the player's lobby color). The mesh keeps its shape; only its material changes.
+## The player's lobby color on the whole body (a plain figure, no clothes yet), set as surface
+## overrides, so Hider's cloak (material_override) still covers it.
 func set_color(c: Color) -> void:
-	var body := get_node_or_null(^"Body") as MeshInstance3D
-	if body == null:
-		return
-	var mat := Cloak.own_material(body) as StandardMaterial3D
-	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.roughness = 0.75
-		Cloak.set_own_material(body, mat)
-	mat.albedo_color = c
+	if _skin == null:
+		_skin = StandardMaterial3D.new()
+		_skin.roughness = 0.7
+	_skin.albedo_color = c
+	for mi: MeshInstance3D in body_meshes():
+		for i: int in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			if m != null and m.resource_name.ends_with("body"):
+				mi.set_surface_override_material(i, _skin)
+
+
+## The body's color now (the player's color).
+func body_color() -> Color:
+	return _skin.albedo_color if _skin != null else Color.WHITE
 
 
 func setup(local: bool) -> void:
@@ -168,7 +223,11 @@ func _process(delta: float) -> void:
 	if _life != null and _life.alive == _dead:
 		set_dead(not _life.alive)
 	_squash = move_toward(_squash, 0.0, squash_recover * land_squash * delta)
-	scale.y = (crouch_scale if _crouched else 1.0) - _squash
+	var target: float = 1.0 if _crouched else 0.0
+	if _crouch_blend != target:
+		_crouch_blend = move_toward(_crouch_blend, target, delta / maxf(crouch_time, 0.001))
+		_pose()
+	scale.y = 1.0 - _squash
 	if _flash > 0.0:
 		_flash = move_toward(_flash, 0.0, FLASH_FADE * delta)
 		(_bubble.material_override as ShaderMaterial).set_shader_parameter(&"flash", _flash)
@@ -186,9 +245,20 @@ func _process(delta: float) -> void:
 		_cloaked = false
 
 
+## Puts every model part, and the held gun with the torso, at the drawn crouch blend.
+func _pose() -> void:
+	for part: Dictionary in PlayerHitboxes.PARTS:
+		var mi := _parts.get(part.name) as MeshInstance3D
+		if mi != null:
+			mi.transform = PlayerHitboxes.part_transform(part, _crouch_blend)
+	for mi: MeshInstance3D in _crouch_keys:
+		mi.set_blend_shape_value(_crouch_keys[mi], _crouch_blend)
+	if _world_model != null:
+		_world_model.position = PlayerHitboxes.ARMS_CROUCH_SHIFT * _crouch_blend
+
+
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.
 func _set_shadow(on: bool) -> void:
-	var body := get_node_or_null(^"Body") as GeometryInstance3D
-	if body != null:
-		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
+	for mi: MeshInstance3D in body_meshes():
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

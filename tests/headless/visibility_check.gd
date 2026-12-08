@@ -45,7 +45,7 @@ func _hider_opacity() -> void:
 	_p.slots.active = load(HIDER) as Ability
 	_p.slots.reset_state()
 	var h: HiderAbility = _p.slots.active as HiderAbility
-	var body: GeometryInstance3D = _p.get_node(^"Visuals/Body") as GeometryInstance3D
+	var body: GeometryInstance3D = _p.visuals.part_mesh("chest")
 	_check(is_equal_approx(_p.visuals.opacity(), 1.0), "not hidden: fully opaque")
 	_p.slots.invis_t = 5.0
 	_p.velocity = Vector3(5, 0, 0)
@@ -71,7 +71,7 @@ func _hider_opacity() -> void:
 	_p.velocity = Vector3.ZERO
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(is_equal_approx(_p.visuals.opacity(), 1.0) and not _cloaked(body) and body.material_override is StandardMaterial3D, "visible again when it ends, in its own color (%s)" % body.material_override)
+	_check(is_equal_approx(_p.visuals.opacity(), 1.0) and not _cloaked(body) and body.material_override == null, "visible again when it ends, in its own colors (%s)" % body.material_override)
 	_check(gun == null or not _cloaked(gun), "...the gun too")
 	_check(body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "...and casts its shadow again")
 	# Hidden is the rewound time left alone: a game drawing this player with a stale ability (a

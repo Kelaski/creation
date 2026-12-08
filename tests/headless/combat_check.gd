@@ -227,7 +227,7 @@ func _ar_damage() -> void:
 	_check(is_equal_approx(v.health.hp, 80.0), "victim's Health got the host's hp (%.1f)" % v.health.hp)
 	_combat.register(v)  # back to full
 	_equip("ar")
-	_aim(10.0, 1.6)
+	_aim(10.0, 1.4)  # the head sphere's middle (decision 2026-12-07-player-model-hitboxes)
 	await _fire()
 	_check(is_equal_approx(_hp(v), 75.0), "AR head at 10 m does 25 (hp %.1f)" % _hp(v))
 	_combat.register(v)
@@ -251,8 +251,14 @@ func _shotgun_pellets_sum() -> void:
 	_equip("shotgun")
 	var v: Player = await _new_victim(3.0)
 	_confirms.clear()
-	_aim(3.0, 0.9)
+	_aim(3.0, 1.1)  # the torso's middle
+	# The slim human hitboxes let a 6-degree cone's outer pellets past the body, so the cone is shut
+	# here: every pellet lands, and the check is only that they are summed into one hit.
+	var sgs: ShotgunStats = Weapons.of("shotgun") as ShotgunStats
+	var cone: float = sgs.cone
+	sgs.cone = 0.0
 	await _fire()
+	sgs.cone = cone
 	var total: float = 0.0
 	for c: Array in _confirms:
 		total += float(c[1])

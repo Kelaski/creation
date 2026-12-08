@@ -2,7 +2,8 @@ class_name WorldModel
 extends Node3D
 ## The gun other players see you holding (WeaponModel), under Visuals so it is hidden
 ## with the body for your own player. Rebuilt when the player's weapon changes. The bat rests
-## on the shoulder; guns are held at the hip and tilt up while the player aims.
+## on the shoulder; guns are held at the hip and tilt up while the player aims. The body's arms
+## hold it (player.glb); PlayerVisuals moves this node with them when crouching.
 
 @export var hold_position: Vector3 = Vector3(0.28, 1.15, -0.1)
 @export var bat_rotation_deg: Vector3 = Vector3(-60.0, 0.0, 20.0)

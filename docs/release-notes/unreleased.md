@@ -1,4 +1,5 @@
 **New**
+- Players now have a simple human body in their chosen color, and shots hit its head, body and legs separately: a shot past the head or between the legs misses.
 
 **Changed**
 - Grenade launcher: a direct hit does 100 damage, and the blast's damage reaches a bit farther than its knockback, fading toward the edge.
