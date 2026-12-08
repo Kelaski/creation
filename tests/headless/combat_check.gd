@@ -734,8 +734,8 @@ func _interlink_shares_and_dies_together() -> void:
 	_combat.register(mate)
 	_combat.register(enemy)
 	var il: InterlinkAbility = _p.slots.active as InterlinkAbility
-	_check(il != null and is_equal_approx(il.reach, 25.0) and is_equal_approx(il.pick_reach, 40.0) and is_equal_approx(il.aim_cone, 8.0) \
-		and is_equal_approx(il.respawn_time, 10.0) and is_equal_approx(il.cd, 25.0), "Interlink has TagRush's numbers")
+	_check(il != null and is_equal_approx(il.pick_reach, 40.0) and is_equal_approx(il.aim_cone, 8.0) \
+		and is_equal_approx(il.respawn_time, 10.0) and is_equal_approx(il.cd, 20.0) and is_equal_approx(il.time, 24.0), "Interlink has its numbers")
 	var me: int = _id(_p)
 	var m: int = _id(mate)
 	# only a teammate near the crosshair
@@ -750,21 +750,20 @@ func _interlink_shares_and_dies_together() -> void:
 	await _press(_p)
 	_check(_combat.link_of(me) == m and _combat.link_of(m) == me and _p.slots.link_on, "aimed at a teammate: linked both ways (%d)" % _combat.link_of(me))
 	_check(_p.slots.active_cd == 0.0, "...no cooldown while linked")
-	# damage and healing halved and shared while within reach
+	# damage and healing halved and shared while linked
 	_combat.hurt(m, _id(enemy), 40.0, false, "ar")
 	_check(is_equal_approx(_hp(mate), 80.0) and is_equal_approx(_hp(_p), 80.0), "damage is halved and shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
 	_combat.hurt(me, _id(enemy), 20.0, false, "ar")
 	_check(is_equal_approx(_hp(mate), 70.0) and is_equal_approx(_hp(_p), 70.0), "...either way (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
 	_combat._heal(_p, me, 20.0)
 	_check(is_equal_approx(_hp(mate), 80.0) and is_equal_approx(_hp(_p), 80.0), "healing is halved and shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
-	await _put(mate, SHOOTER_POS + Vector3(0, 0, -(il.reach + 3.0)))
+	await _put(mate, SHOOTER_POS + Vector3(0, 0, -(il.pick_reach + 20.0)))
 	_combat.hurt(m, _id(enemy), 20.0, false, "ar")
-	_check(is_equal_approx(_hp(mate), 60.0) and is_equal_approx(_hp(_p), 80.0), "out of reach nothing is shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
-	_check(_combat.link_of(me) == m, "...but the link stays")
-	await _put(mate, SHOOTER_POS + Vector3(0, 0, -10))
-	# a death takes the partner too, and both wait respawn_time
+	_check(is_equal_approx(_hp(mate), 70.0) and is_equal_approx(_hp(_p), 70.0), "far apart it is still shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
+	_check(_combat.link_of(me) == m, "...and the link stays")
+	# a death takes the partner too, however far apart they are, and both wait respawn_time
 	_combat.hurt(m, _id(enemy), 500.0, false, "ar")
-	_check(not _combat.is_alive(mate) and not _combat.is_alive(_p), "a death within reach takes the partner too")
+	_check(not _combat.is_alive(mate) and not _combat.is_alive(_p), "a death takes the partner too, however far apart")
 	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0, "...and ends the link")
 	var dead_at: Dictionary = {}
 	var back_at: Dictionary = {}
@@ -789,9 +788,22 @@ func _interlink_shares_and_dies_together() -> void:
 	_aim_at(mate, 1.1)
 	await _press(_p)
 	_check(_combat.link_of(me) == m, "linked again")
+	_check(_p.slots.active_time > il.time - 0.2, "the link's time limit is running (%.2f)" % _p.slots.active_time)
+	# the time limit: the link ends by itself and the cooldown starts
+	for n: int in roundi((il.time - 1.0) * 60.0):
+		await _frame()
+	_check(_combat.link_of(me) == m and _p.slots.link_on, "still linked a second before the limit")
+	for n: int in 70:
+		await _frame()
+	_check(_combat.link_of(me) == 0 and _combat.link_of(m) == 0 and not _p.slots.link_on, "after its time limit the link ends (%d)" % _combat.link_of(me))
+	_check(_p.slots.active_cd > il.cd - 0.5 and _p.slots.active_time == 0.0, "...and the cooldown starts (%.2f)" % _p.slots.active_cd)
+	_p.slots.active_cd = 0.0
+	_aim_at(mate, 1.1)
+	await _press(_p)
+	_check(_combat.link_of(me) == m, "linked once more")
 	await _press(_p)
 	_check(_combat.link_of(me) == 0 and not _p.slots.link_on, "pressing again unlinks")
-	_check(_p.slots.active_cd > il.cd - 0.1, "...and the cooldown starts when the link breaks (%.2f)" % _p.slots.active_cd)
+	_check(_p.slots.active_cd > il.cd - 0.1 and _p.slots.active_time == 0.0, "...and the cooldown starts when the link breaks (%.2f)" % _p.slots.active_cd)
 	# out of pick reach
 	_p.slots.active_cd = 0.0
 	await _put(mate, SHOOTER_POS + Vector3(0, 0, -(il.pick_reach + 5.0)))
@@ -1194,7 +1206,7 @@ func _round_reset_ends_links_and_stuck() -> void:
 	while _tick < start:
 		await _frame()
 	_check(not _p.slots.link_on and _p.slots.active_cd == 0.0, "the user's link is off, with no cooldown (%.2f)" % _p.slots.active_cd)
-	_check(_p.global_position.distance_to(mate.global_position) < 15.0, "still within the link's reach (%.1f m)" % _p.global_position.distance_to(mate.global_position))
+	_check(_p.global_position.distance_to(mate.global_position) < 15.0, "still close together (%.1f m)" % _p.global_position.distance_to(mate.global_position))
 	_combat.hurt(m, e, 40.0, false, "ar")
 	_check(is_equal_approx(_hp(mate), 60.0) and is_equal_approx(_hp(_p), 100.0), "damage to one is no longer shared (%.1f / %.1f)" % [_hp(mate), _hp(_p)])
 	await _frames(20)

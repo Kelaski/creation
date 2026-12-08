@@ -1,6 +1,6 @@
 // Interlink's tether (docs/decisions/2026-12-05-ability-effects.md): a glowing gold cord between
 // two linked teammates with beads of light running from the user to the partner. `sharing` (0..1)
-// is 1 within the link's reach (damage and healing shared) and fades it to a dim, slow cord past it.
+// is kept at 1 (the link shares at any distance); lower it for a dim, slow cord.
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 
