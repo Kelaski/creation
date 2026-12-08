@@ -73,6 +73,9 @@ var _local_tries: int = 0
 var _closing: Array[LocalServer] = []  ## servers left behind, given LOCAL_STOP_S to close themselves
 var _loading: Control  ## the Loading cover, while a joiner's map loads under it
 var _last_frame_us: int = 0
+## A quick play search in progress (null: none): looking for a lobby, joining one, or opening our own.
+var _quick: QuickPlay
+var _quick_hosting: bool = false  ## quick play found nothing: our own lobby still has to be made public
 var _traced_phase: int = -1  ## the last phase StartTrace logged
 
 ## A covered map load has finished (or was given up when we left).
@@ -136,6 +139,7 @@ func show_main_menu(message: String = "") -> void:
 	menu.set_steam_available(steam_ok)
 	menu.show_message(message if message != "" or steam_ok else NetSession.steam.error())
 	menu.host_pressed.connect(host_steam_local)
+	menu.quick_play_pressed.connect(quick_play)
 	menu.browse_pressed.connect(_show_browser)
 	menu.settings_pressed.connect(open_settings)
 
@@ -372,6 +376,52 @@ func host_steam() -> void:
 	NetSession.host_steam(Lobby.settings["privacy"] as int)
 
 
+## Quick play (docs/decisions/2026-12-08-bans-quickplay-parties.md): joins the nearest open lobby
+## playing `mode` ("": any), or opens a public lobby of our own when there is none.
+func quick_play(mode: String) -> void:
+	_drop_connection()
+	_quick = QuickPlay.new(mode)
+	show_connecting()
+	_quick_search()
+
+
+func quick_play_active() -> bool:
+	return _quick != null
+
+
+func _quick_search() -> void:
+	if not NetSession.steam.listed.is_connected(_on_quick_listed):
+		NetSession.steam.listed.connect(_on_quick_listed, CONNECT_ONE_SHOT)
+	NetSession.steam.list()
+
+
+func _on_quick_listed(found: Array[Dictionary]) -> void:
+	if _quick == null:
+		return  # canceled meanwhile
+	var id: int = _quick.next(found, GameVersion.CURRENT, Lobby.bans.ids())
+	var q: QuickPlay = _quick
+	if id != 0:
+		join_steam(id)
+		_quick = q  # joining dropped the old connection, not the search
+		return
+	# Nothing fits (or the tries ran out): our own public lobby, for others' quick play to find
+	host_steam_local(Lobby.PRIVACY_MAX)
+	_quick = q
+	_quick_hosting = true
+
+
+## A quick play join that did not work out (the lobby filled up or closed meanwhile): the next one.
+func _retry_quick() -> bool:
+	if _quick == null or _quick_hosting:
+		return false
+	var q: QuickPlay = _quick
+	_drop_connection()
+	_quick = q
+	show_connecting()
+	_quick_search()
+	return true
+
+
 ## Joins a Steam lobby (the browser, an invite, "Join Game", `+connect_lobby`), leaving any
 ## lobby or match we are in first.
 func join_steam(lobby_id: int) -> void:
@@ -493,6 +543,8 @@ func leave(message: String = "") -> void:
 
 ## No match, no connection (nor Steam lobby), a fresh Lobby.
 func _drop_connection() -> void:
+	_quick = null
+	_quick_hosting = false
 	_hide_loading()
 	free_match()
 	NetSession.leave()
@@ -526,13 +578,14 @@ func host_local(port: int) -> void:
 ## Host (the menu): this game makes the Steam lobby (invites,
 ## the browser, "Join Game"), then starts the server, which takes the friends' Steam connections,
 ## and joins it on this PC as its owner.
-func host_steam_local() -> void:
+## `privacy`: the Steam lobby's from the start (-1: the player's remembered one).
+func host_steam_local(privacy: int = -1) -> void:
 	_drop_connection()
 	show_connecting()
 	NetSession.player_name = NetSession.steam.persona_name()
 	if not NetSession.lobby_ready.is_connected(_on_lobby_ready):
 		NetSession.lobby_ready.connect(_on_lobby_ready, CONNECT_ONE_SHOT)
-	NetSession.host_steam_lobby(Lobby.settings["privacy"] as int)
+	NetSession.host_steam_lobby(privacy if privacy >= 0 else Lobby.settings["privacy"] as int)
 
 
 func _on_lobby_ready() -> void:
@@ -725,6 +778,12 @@ func _set_screen(screen: Control) -> void:
 func _on_lobby_changed() -> void:
 	if Lobby.roster.is_empty():
 		return
+	if _quick != null and Lobby.roster.has(multiplayer.get_unique_id()):
+		# Quick play is in: a lobby it found, or its own, which the server opens to everyone now
+		if _quick_hosting and Lobby.has_controls():
+			Lobby.set_quick(_quick.mode)
+		_quick = null
+		_quick_hosting = false
 	# A client the host started a match for between its handshake and its ready never got the start
 	# event. (Not the host: it loads its map last, on match_started, once everyone is ready.)
 	if not Lobby.is_host() and Lobby.phase != Lobby.Phase.LOBBY and _match == null:
@@ -774,7 +833,7 @@ func _on_handshake(phase: int, _settings: Dictionary) -> void:
 
 
 func _on_disconnected(reason: String) -> void:
-	if _retry_local():
+	if _retry_local() or _retry_quick():
 		return
 	leave(_local_reason(reason))
 
@@ -784,6 +843,6 @@ func _on_failed(reason: String) -> void:
 		push_error("Main: " + SERVER_FAIL_MARK + reason)
 		_quit_game.call_deferred()
 		return
-	if _retry_local():
+	if _retry_local() or _retry_quick():
 		return
 	leave(_local_reason(reason))

@@ -63,6 +63,7 @@ func row_count() -> int:
 func show_lobbies(found: Array[Dictionary]) -> void:
 	if not is_inside_tree():
 		return
+	found = SteamLobbies.without_hosts(found, Lobby.bans.ids())  # a banned player's own lobbies stay hidden
 	_refresh.disabled = false
 	for c: Node in _list.get_children():
 		_list.remove_child(c)
