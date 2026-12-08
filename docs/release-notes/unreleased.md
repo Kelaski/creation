@@ -6,3 +6,4 @@
 
 **Fixed**
 - Interlink's gold cord no longer stutters while linked players move.
+- Phantom no longer makes you immune to damage: you can be shot, hit and blasted while phasing.

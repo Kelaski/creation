@@ -386,7 +386,8 @@ func _wall_limit(space: PhysicsDirectSpaceState3D, from: Vector3, d: Vector3, ma
 	return from.distance_to(start)
 
 
-## Shots skip the shooter, teammates, and anyone dead, spawn-protected or phasing.
+## Shots skip the shooter, teammates, and anyone dead or spawn-protected. Phantom's phase goes
+## through walls, not bullets: a phasing player is hit like anyone else.
 func _skip_for(shooter: int) -> Callable:
 	var team: int = rules.team_of(shooter)
 	return func(v: Player) -> bool:
@@ -395,7 +396,7 @@ func _skip_for(shooter: int) -> Callable:
 
 
 func _hittable(v: Player) -> bool:
-	return is_alive(v) and not v.life.is_protected() and v.slots.phasing <= 0.0
+	return is_alive(v) and not v.life.is_protected()
 
 
 func is_alive(p: Player) -> bool:
