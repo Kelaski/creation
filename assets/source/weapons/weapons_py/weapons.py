@@ -221,7 +221,7 @@ def ar_m4():
     bx((0.0, -0.041, -0.27), (0.012, 0.004, 0.09), "gun_dk")
     loft([(-0.388, octp(0.03, -0.034, 0.04, 0.012)), (-0.4, octp(0.03, -0.034, 0.04, 0.012))], "gun_dk")
     tape_band(-0.235, -0.21, 0.036, 0.044, 0.002, pad=0.007)
-    bx((0.018, -0.064, -0.222), (0.009, 0.02, 0.0015), "tape", pitch=-25, roll=-12)  # torn tail
+    bx((0.0415, -0.059, -0.2225), (0.0012, 0.012, 0.0115), "tape", roll=12)  # torn end peeling off the band's lower right corner
     # Barrel, A-frame front sight on the gas block, birdcage flash hider.
     tb((0.0, 0.01, -0.39), (0.0, 0.01, -0.53), 0.014, "gun_dk", sides=16)
     loft([(-0.42, octp(0.015, -0.006, 0.03, 0.006)), (-0.445, octp(0.015, -0.006, 0.03, 0.006))], "gun")
@@ -299,7 +299,7 @@ def ar_akm():
     # bevel so the soft edge does not dip under the guard and leave the band's edge ragged).
     loft([(-0.268, octp(0.0315, -0.0385, 0.0185, 0.0115)), (-0.248, octp(0.0315, -0.0385, 0.0185, 0.0115))], "tape", bevel=0.0008)
     loft([(-0.268, octp(0.0185, 0.0185, 0.0485, 0.0095)), (-0.248, octp(0.0185, 0.0185, 0.0485, 0.0095))], "tape", bevel=0.0008)
-    bx((-0.02, -0.055, -0.258), (0.0012, 0.018, 0.0085), "tape", roll=-18)  # torn end peeling off the band, as wide as it
+    bx((-0.0275, -0.044, -0.258), (0.0012, 0.012, 0.0098), "tape", roll=-12)  # torn end peeling off the band's lower left corner, as wide as it
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
     tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.53), 0.013, "gun_dk", sides=16)
     tb((0.0, 0.034, -0.305), (0.0, 0.034, -0.41), 0.0095, "gun", sides=12)
