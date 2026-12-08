@@ -34,7 +34,8 @@ static var _scan_mat: StandardMaterial3D
 var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
 var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
 var _skin: StandardMaterial3D  ## the body's material, in the player's color
-var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; they move with the gun
+var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; crouch by their "crouch" shape key
+var _crouch_keys: Dictionary[MeshInstance3D, int] = {}  ## MeshInstance3D -> its "crouch" shape key index (the arms, the chest's shoulders)
 @onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
 
 
@@ -47,6 +48,10 @@ func _ready() -> void:
 		if mi != null:
 			_parts[part.name] = mi
 	_arms = body.find_child("arms", true, false) as MeshInstance3D
+	for mi: MeshInstance3D in body_meshes():
+		var key: int = mi.find_blend_shape_by_name(&"crouch")
+		if key >= 0:
+			_crouch_keys[mi] = key
 	_pose()
 
 
@@ -246,11 +251,10 @@ func _pose() -> void:
 		var mi := _parts.get(part.name) as MeshInstance3D
 		if mi != null:
 			mi.transform = PlayerHitboxes.part_transform(part, _crouch_blend)
-	var shift: Vector3 = PlayerHitboxes.ARMS_CROUCH_SHIFT * _crouch_blend
-	if _arms != null:
-		_arms.position = shift
+	for mi: MeshInstance3D in _crouch_keys:
+		mi.set_blend_shape_value(_crouch_keys[mi], _crouch_blend)
 	if _world_model != null:
-		_world_model.position = shift
+		_world_model.position = PlayerHitboxes.ARMS_CROUCH_SHIFT * _crouch_blend
 
 
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.

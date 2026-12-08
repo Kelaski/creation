@@ -16,6 +16,7 @@ func _ready() -> void:
 	_model_inside_hitboxes()
 	_hitboxes_inside_capsule()
 	_crouch_keeps_joints()
+	_arms_stay_on_shoulders()
 	await _visuals()
 	_finish()
 
@@ -62,6 +63,50 @@ func _crouch_keeps_joints() -> void:
 		_check(ankle < 0.2, "%s crouched ankle stays near the floor (%.2f m)" % [side, ankle])
 
 
+## The arms' and the chest's crouch shapes keep the shoulders together: every arm vertex on the
+## seam (where a chest vertex stands) lands, crouched, where that chest vertex does.
+func _arms_stay_on_shoulders() -> void:
+	var arms: MeshInstance3D = _p.visuals.part_mesh("arms")
+	var chest: MeshInstance3D = _p.visuals.part_mesh("chest")
+	var am := arms.mesh as ArrayMesh if arms != null else null
+	var cm := chest.mesh as ArrayMesh if chest != null else null
+	_check(am != null and am.get_blend_shape_count() == 1 and cm != null and cm.get_blend_shape_count() == 1,
+			"the arms and the chest each have a crouch shape")
+	if am == null or cm == null or am.get_blend_shape_count() != 1 or cm.get_blend_shape_count() != 1:
+		return
+	var tf: Transform3D = PlayerHitboxes.part_transform(PlayerHitboxes.part_named("chest"), 1.0)
+	var cbase: PackedVector3Array = _shape_verts(cm, false)
+	var cshape: PackedVector3Array = _shape_verts(cm, true)
+	var abase: PackedVector3Array = _shape_verts(am, false)
+	var ashape: PackedVector3Array = _shape_verts(am, true)
+	var seam: int = 0
+	var worst: float = 0.0
+	for i: int in abase.size():
+		for j: int in cbase.size():
+			if abase[i].distance_squared_to(cbase[j]) < 1e-6:
+				seam += 1
+				worst = maxf(worst, ashape[i].distance_to(tf * cshape[j]))
+				break
+	_check(seam > 20, "the arms meet the chest at a seam (%d vertices)" % seam)
+	_check(worst < 0.01, "crouched, the shoulders stay on the chest (worst %.3f m apart)" % worst)
+
+
+## Every surface's vertices, standing or in the crouch shape (absolute positions).
+func _shape_verts(m: ArrayMesh, crouched: bool) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s: int in m.get_surface_count():
+		var base: PackedVector3Array = m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		if not crouched:
+			out.append_array(base)
+			continue
+		var shape: PackedVector3Array = m.surface_get_blend_shape_arrays(s)[0][Mesh.ARRAY_VERTEX]
+		if m.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE:
+			for i: int in base.size():
+				shape[i] += base[i]
+		out.append_array(shape)
+	return out
+
+
 func _visuals() -> void:
 	var v: PlayerVisuals = _p.visuals
 	v.setup(false)  # drawn as someone else
@@ -75,7 +120,9 @@ func _visuals() -> void:
 	_check(is_equal_approx(v.scale.y, 1.0), "...posed, not squashed (scale %.2f)" % v.scale.y)
 	var wm := v.get_node(^"WorldModel") as Node3D
 	_check(wm.position.is_equal_approx(PlayerHitboxes.ARMS_CROUCH_SHIFT), "...and the gun drops with the torso (%.2f)" % wm.position.y)
-	_check(v.part_mesh("arms").position.is_equal_approx(PlayerHitboxes.ARMS_CROUCH_SHIFT), "...and the arms with it")
+	var arms: MeshInstance3D = v.part_mesh("arms")
+	var key: int = arms.find_blend_shape_by_name(&"crouch") if arms != null else -1
+	_check(key >= 0 and is_equal_approx(arms.get_blend_shape_value(key), 1.0), "...and the arms take their crouch shape (key %d)" % key)
 	v.set_crouched(false)
 	for i: int in 30:
 		await get_tree().process_frame

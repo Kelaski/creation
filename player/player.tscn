@@ -55,7 +55,7 @@ script = ExtResource("7_2ieo8")
 
 [node name="WorldModel" type="Node3D" parent="Visuals" unique_id=8566807]
 script = ExtResource("9_32hag")
-hold_position = Vector3(0.246, 1.012, -0.088)
+hold_position = Vector3(0.161, 1.107, -0.258)
 
 [node name="RollbackSynchronizer" type="Node" parent="." unique_id=1646067781 node_paths=PackedStringArray("root")]
 script = ExtResource("6_boad6")
