@@ -6,7 +6,9 @@ name: Headless checks
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
 
 concurrency:
@@ -15,6 +17,12 @@ concurrency:
 
 jobs:
   headless:
+    # Three balanced slices of the checks (tests/tools/check_times.txt), each running them side by side.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: headless (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,7 +36,7 @@ jobs:
       - name: Headless checks
         env:
           GODOT: /home/runner/.local/bin/godot
-        run: bash tests/tools/run_all_headless.sh
+        run: bash tests/tools/run_all_headless.sh -j "$(nproc)" --shard ${{ matrix.shard }}/3
 
   net:
     runs-on: ubuntu-latest
