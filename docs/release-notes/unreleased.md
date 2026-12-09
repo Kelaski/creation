@@ -1,4 +1,5 @@
 **New**
+- Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
 
 **Changed**
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.

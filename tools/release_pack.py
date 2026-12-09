@@ -8,6 +8,8 @@ binary marked executable. The names carry no version because the game updates it
 a versioned folder would go stale; the GitHub release tag and title still show the version, and
 version.txt inside says which build it is. The updater finds the archives by their -windows.zip /
 -linux.tar.gz ending under the release's own download URL.
+A dev test build (a dev-v... tag) is packed as creation-dev-* instead and must carry override.cfg,
+which gives it its own window title and user data; a live build must not carry one.
 Fails if a build is missing the game, its embedded data, GodotSteam or the Steam API library.
 """
 import io
@@ -33,6 +35,7 @@ NEEDED = {
     },
 }
 NAME = "creation-auto-update"  # the top folder and the archives' stem (tools/release.sh uses it too)
+DEV_NAME = "creation-dev"  # the same for a dev test build (a dev-v... tag), which also carries override.cfg
 GAME = {"windows": "creation.exe", "linux": "creation.x86_64"}
 EXECUTABLE = {"creation.x86_64"}
 
@@ -67,17 +70,22 @@ def check(platform: str, folder: Path) -> list[Path]:
 
 def main() -> None:
     stage, out, tag = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    top = NAME
-    print(f"release_pack: packing {tag} as {NAME}")
+    dev = tag.startswith("dev-v")
+    top = DEV_NAME if dev else NAME
+    print(f"release_pack: packing {tag} as {top}")
     win = check("windows", stage / "windows")
     lin = check("linux", stage / "linux")
+    for platform, files in (("windows", win), ("linux", lin)):
+        has_override = any(p.name == "override.cfg" for p in files)
+        if dev != has_override:
+            fail(f"{platform}: a {'dev' if dev else 'live'} build must {'' if dev else 'not '}carry override.cfg")
 
-    zpath = out / f"{NAME}-windows.zip"
+    zpath = out / f"{top}-windows.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in win:
             z.write(p, f"{top}/{p.name}")
 
-    tpath = out / f"{NAME}-linux.tar.gz"
+    tpath = out / f"{top}-linux.tar.gz"
     with tarfile.open(tpath, "w:gz", compresslevel=9) as t:
         for p in lin:
             data = p.read_bytes()

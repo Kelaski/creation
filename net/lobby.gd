@@ -103,6 +103,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	# The first game code to read user data (lobby.cfg, bans.cfg), so the dev test client copies
+	# the live client's data here, before anything is read (DevChannel).
+	DevChannel.adopt_on_start()
 	if session == null:
 		session = get_node_or_null(^"/root/NetSession")
 	_load_privacy()

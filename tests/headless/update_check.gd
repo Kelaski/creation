@@ -21,6 +21,7 @@ func _ready() -> void:
 	_clean(DIR)
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_tags()
+	_dev_channel()
 	_version_file()
 	_assets()
 	_unzip()
@@ -41,6 +42,52 @@ func _tags() -> void:
 	_check(BuildVersion.is_newer("v2026.12.04.10", "v2026.12.04.9"), "release 10 is newer than 9 (numbers, not text)")
 	_check(not BuildVersion.is_newer("v2026.12.04.1", "v2026.12.04.1") and not BuildVersion.is_newer("v2026.12.03.5", "v2026.12.04.1"), "the same or older is not newer")
 	_check(not BuildVersion.is_newer("v2026.12.04.2", "dev") and not BuildVersion.is_newer("junk", "v2026.12.04.1"), "no version on either side: never newer")
+
+
+## The dev test channel (docs/decisions/2026-12-09-dev-channel.md): dev-v... prerelease tags, a
+## DEV label, the test client following only dev builds, and its first-launch copy of live data.
+func _dev_channel() -> void:
+	_check(BuildVersion.parse("dev-v2026.12.10.1") == [2026, 12, 10, 1], "a dev tag reads as numbers")
+	_check(BuildVersion.is_dev("dev-v2026.12.10.1") and not BuildVersion.is_dev("v2026.12.10.1") and not BuildVersion.is_dev(""), "dev tags are told from live ones")
+	_check(BuildVersion.is_newer("dev-v2026.12.10.2", "dev-v2026.12.10.1"), "a later dev build is newer")
+	_check(not BuildVersion.is_newer("v2026.12.11.1", "dev-v2026.12.10.1") and not BuildVersion.is_newer("dev-v2026.12.11.1", "v2026.12.10.1"),
+			"dev and live never count as newer than each other")
+	_check(BuildVersion.label_text({"tag": "dev-v2026.12.10.1"}) == "DEV v2026.12.10.1", "the label of a dev build says DEV")
+	var live_rel: Dictionary = {"tag_name": "v2026.12.11.1"}
+	var dev_rel: Dictionary = {"tag_name": "dev-v2026.12.11.1", "prerelease": true}
+	_check(not Updater.wants_update(dev_rel, "v2026.12.10.1") and not Updater.wants_update({"tag_name": "dev-v2026.12.11.1"}, "v2026.12.10.1"),
+			"the live client never takes a dev build")
+	var list: Array = [
+		live_rel,
+		{"tag_name": "dev-v2026.12.11.3", "prerelease": true, "draft": true},
+		{"tag_name": "dev-v2026.12.11.1", "prerelease": true},
+		{"tag_name": "dev-v2026.12.11.2", "prerelease": true},
+		{"tag_name": "dev-v2026.12.09.1", "prerelease": true},
+	]
+	_check(Updater.pick_release(list, "dev-v2026.12.10.1").get("tag_name", "") == "dev-v2026.12.11.2",
+			"the test client takes the newest dev build, never a draft or a live release")
+	_check(Updater.pick_release(list, "dev-v2026.12.11.2").is_empty(), "the test client on the newest dev build: no offer")
+	_check(Updater.pick_release([live_rel], "v2026.12.10.1").get("tag_name", "") == "v2026.12.11.1" and Updater.pick_release(list, "v2026.12.11.1").is_empty(),
+			"the live client takes only a newer live release")
+	_check(Updater.releases_url("dev-v2026.12.10.1").ends_with("/releases?per_page=30") and Updater.releases_url("v2026.12.10.1").ends_with("/releases/latest"),
+			"the test client lists releases; the live client asks for the latest")
+	# First launch of the test client: it copies the live client's files once, never later.
+	var live: String = DIR + "/The Poop Game"
+	var dev: String = DIR + "/The Poop Game DEV"
+	DirAccess.make_dir_recursive_absolute(live + "/update")
+	for f: String in ["settings.cfg", "loadout.cfg", "spray.webp", "local_server.log", "update/new.zip"]:
+		var w := FileAccess.open(live.path_join(f), FileAccess.WRITE)
+		w.store_string("live " + f)
+		w.close()
+	_check(DevChannel.live_dir_name("The Poop Game DEV") == "The Poop Game" and DevChannel.live_dir_name("The Poop Game") == "", "the live folder is the dev folder without DEV")
+	_check(DevChannel.adopt_live_data(dev, live) == 3, "the first launch copies the settings, loadout and spray")
+	_check(FileAccess.get_file_as_string(dev + "/settings.cfg") == "live settings.cfg" and not FileAccess.file_exists(dev + "/local_server.log") and not DirAccess.dir_exists_absolute(dev + "/update"),
+			"settings come over; logs and downloads don't")
+	var w2 := FileAccess.open(dev + "/settings.cfg", FileAccess.WRITE)
+	w2.store_string("dev settings")
+	w2.close()
+	_check(DevChannel.adopt_live_data(dev, live) == 0 and FileAccess.get_file_as_string(dev + "/settings.cfg") == "dev settings", "later launches keep the test client's own settings")
+	_check(DevChannel.adopt_live_data(DIR + "/fresh", DIR + "/no live") == 0, "no live install: nothing copied")
 
 
 func _version_file() -> void:
