@@ -290,6 +290,7 @@ func _start_pull(motor: Motor, to: Vector3, time: float) -> void:
 	motor.hvel = Vector3.ZERO
 	motor.sliding = false
 	motor.mantle_t = 0.0
+	motor.vault_t = 0.0
 	if motor.wallrunning:
 		motor.end_wallrun()
 	end_grapple()

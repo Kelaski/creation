@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 	_track_air(v, delta)
 	var st: StringName = &"stand"
 	var turn: float = 0.0
-	if _motor.mantle_t > 0.0:
+	if _motor.mantle_t > 0.0 or _motor.vault_t > 0.0:
 		st = &"mantle"
 	elif _motor.wallrunning:
 		st = &"wallrun_r" if _motor.wall_side > 0 else &"wallrun_l"
@@ -255,7 +255,7 @@ func _track_air(v: Vector3, delta: float) -> void:
 		_settle_t = _settle_t + delta if absf(v.y) < 0.3 else 0.0
 		if _settle_t >= settle_delay:
 			_air = false
-	if _motor.sliding or _motor.wallrunning or _motor.mantle_t > 0.0 or \
+	if _motor.sliding or _motor.wallrunning or _motor.mantle_t > 0.0 or _motor.vault_t > 0.0 or \
 			(_slots != null and _slots.grapple_state == AbilitySlots.GrappleState.ATTACHED):
 		_air = false
 		_rising = false

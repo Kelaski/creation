@@ -9,6 +9,7 @@
 - Hosts can ban a player from the lobby's player list. A ban keeps them out of every game you host and hides their lobbies from your browser, until you unban them under Banned players in the main menu.
 - Day/night cycle: time moves through day, dusk, a short night and dawn during a match (a full day takes 15 minutes). On by default; the host can turn it off in the lobby.
 - Tag: in the last 15 seconds of a held tag, the runner glows through walls in their team's color for everyone.
+- Window vaulting: run at an open window and you hop through it crouched, keeping your speed, with no jump needed. Hold jump to vault out of upper-floor windows over a drop.
 
 **Changed**
 - Tag: only the hunting team hears the runner's heartbeat; the runner and their teammates no longer do.
