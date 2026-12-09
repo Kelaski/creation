@@ -46,9 +46,14 @@ const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out fo
 const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
 const UI_SCALE_MIN: float = 0.75
 const UI_SCALE_MAX: float = 1.25
-## Damage numbers' size, times DamageNumbers.font_size (100% is the small default).
+## Damage numbers' and name tags' sizes, times their own base sizes (DamageNumbers.font_size,
+## NameTags.font_size). Both start at 125%.
 const DAMAGE_NUMBER_SIZE_MIN: float = 0.5
 const DAMAGE_NUMBER_SIZE_MAX: float = 4.0
+const DAMAGE_NUMBER_SIZE_DEFAULT: float = 1.25
+const NAME_TAG_SIZE_MIN: float = 0.5
+const NAME_TAG_SIZE_MAX: float = 4.0
+const NAME_TAG_SIZE_DEFAULT: float = 1.25
 ## The minimap's options (Interface tab), after Counter-Strike 2's radar: its size on screen
 ## (cl_hud_radar_scale), map zoom (cl_radar_scale), turning with you or north up (cl_radar_rotate),
 ## centered on you or the whole arena (cl_radar_always_centered), player marker size
@@ -109,7 +114,8 @@ static var glow: bool = true
 static var ssao: int = 1  ## ambient occlusion: 0 off, 1 low, 2 high
 static var show_sprays: bool = true  ## other players' sprays (your own always shows)
 static var show_speedometer: bool = true  ## the speed readout above the health panel
-static var damage_number_size: float = 1.0
+static var damage_number_size: float = DAMAGE_NUMBER_SIZE_DEFAULT
+static var name_tag_size: float = NAME_TAG_SIZE_DEFAULT
 static var show_debug_stats: bool = false  ## the debug statistics overlay (F3 flips it too)
 static var minimap_show: bool = true
 static var minimap_size: float = 1.0  ## times Minimap.BASE_SIZE
@@ -168,6 +174,7 @@ static func value(setting: StringName) -> Variant:
 		&"show_sprays": return show_sprays
 		&"show_speedometer": return show_speedometer
 		&"damage_number_size": return damage_number_size
+		&"name_tag_size": return name_tag_size
 		&"show_debug_stats": return show_debug_stats
 		&"minimap_show": return minimap_show
 		&"minimap_size": return minimap_size
@@ -223,6 +230,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"show_sprays": show_sprays = bool(v)
 		&"show_speedometer": show_speedometer = bool(v)
 		&"damage_number_size": damage_number_size = clampf(float(v), DAMAGE_NUMBER_SIZE_MIN, DAMAGE_NUMBER_SIZE_MAX)
+		&"name_tag_size": name_tag_size = clampf(float(v), NAME_TAG_SIZE_MIN, NAME_TAG_SIZE_MAX)
 		&"show_debug_stats": show_debug_stats = bool(v)
 		&"minimap_show": minimap_show = bool(v)
 		&"minimap_size": minimap_size = clampf(float(v), MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
@@ -274,7 +282,8 @@ static func reset() -> void:
 	ssao = 1
 	show_sprays = true
 	show_speedometer = true
-	damage_number_size = 1.0
+	damage_number_size = DAMAGE_NUMBER_SIZE_DEFAULT
+	name_tag_size = NAME_TAG_SIZE_DEFAULT
 	show_debug_stats = false
 	reset_minimap()
 	volume_master = 1.0
@@ -379,6 +388,7 @@ static func load_file() -> void:
 	show_sprays = bool(cfg.get_value("video", "show_sprays", show_sprays))
 	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
 	damage_number_size = float(cfg.get_value("video", "damage_number_size", damage_number_size))
+	name_tag_size = float(cfg.get_value("video", "name_tag_size", name_tag_size))
 	show_debug_stats = bool(cfg.get_value("video", "show_debug_stats", show_debug_stats))
 	minimap_show = bool(cfg.get_value("minimap", "show", minimap_show))
 	minimap_size = float(cfg.get_value("minimap", "size", minimap_size))
@@ -444,6 +454,7 @@ static func save() -> void:
 	cfg.set_value("video", "show_sprays", show_sprays)
 	cfg.set_value("video", "show_speedometer", show_speedometer)
 	cfg.set_value("video", "damage_number_size", damage_number_size)
+	cfg.set_value("video", "name_tag_size", name_tag_size)
 	cfg.set_value("video", "show_debug_stats", show_debug_stats)
 	cfg.set_value("minimap", "show", minimap_show)
 	cfg.set_value("minimap", "size", minimap_size)
@@ -488,6 +499,7 @@ static func clamp_values() -> void:
 	minimap_shape = clampi(minimap_shape, 0, MINIMAP_SHAPES.size() - 1)
 	minimap_opacity = clampf(minimap_opacity, MINIMAP_OPACITY_MIN, 1.0)
 	damage_number_size = clampf(damage_number_size, DAMAGE_NUMBER_SIZE_MIN, DAMAGE_NUMBER_SIZE_MAX)
+	name_tag_size = clampf(name_tag_size, NAME_TAG_SIZE_MIN, NAME_TAG_SIZE_MAX)
 	shadows = clampi(shadows, 0, SHADOW_SIZES.size() - 1)
 	window_mode = clampi(window_mode, 0, VideoQuality.WINDOW_MODES.size() - 1)
 	monitor = maxi(monitor, -1)

@@ -65,6 +65,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.ui_scale = 0.85
 	GameSettings.show_speedometer = false
 	GameSettings.damage_number_size = 2.5
+	GameSettings.name_tag_size = 0.75
 	GameSettings.show_debug_stats = true
 	GameSettings.minimap_show = false
 	GameSettings.minimap_size = 1.4
@@ -99,6 +100,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
 	_check(not GameSettings.show_speedometer, "the speedometer toggle survives a save and a load")
 	_check(is_equal_approx(GameSettings.damage_number_size, 2.5), "the damage number size survives a save and a load")
+	_check(is_equal_approx(GameSettings.name_tag_size, 0.75), "the name tag size survives a save and a load")
 	_check(GameSettings.show_debug_stats, "the debug stats toggle survives a save and a load")
 	_check(not GameSettings.minimap_show and is_equal_approx(GameSettings.minimap_size, 1.4) and is_equal_approx(GameSettings.minimap_zoom, 0.6)
 			and not GameSettings.minimap_rotate and not GameSettings.minimap_centered and is_equal_approx(GameSettings.minimap_icon_scale, 1.5)
@@ -294,6 +296,7 @@ func test_settings_screen() -> void:
 	_check(names == ["Controls", "Video", "Interface", "Crosshair", "Audio", "Key bindings"], "six tabs (%s)" % [names])
 	_check(s.control(&"show_speedometer") is CheckBox, "Interface has the speedometer toggle")
 	_check(s.control(&"damage_number_size") is Range, "Interface has the damage number size slider")
+	_check(s.control(&"name_tag_size") is Range, "Interface has the name tag size slider")
 	_check(s.control(&"show_debug_stats") is CheckBox, "Interface has the debug stats toggle")
 	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
 			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:
