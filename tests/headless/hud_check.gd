@@ -66,14 +66,24 @@ func _hit_marker_and_numbers() -> void:
 	_check(m.is_active() and not m.head, "hit shows the marker, body variant")
 	_check(n.count() == 1, "one damage number (%d)" % n.count())
 	var body_px: int = (n.get_child(0) as Label).get_theme_font_size(&"font_size")
-	_check(body_px <= 7, "damage numbers are a quarter of their old 26 px (%d)" % body_px)
+	_check(body_px == 9, "damage numbers: small by default, 125%% of 7 px (%d)" % body_px)
 	_combat.hit_confirmed.emit(2, 80.0, true, false)
 	_check(m.is_active() and m.head, "headshot shows the head variant")
 	_check(n.count() == 2, "second hit, second number (%d)" % n.count())
 	var head_px: int = (n.get_child(1) as Label).get_theme_font_size(&"font_size")
-	_check(head_px > body_px and head_px <= 8, "a headshot's is a little bigger (%d, was 32)" % head_px)
+	_check(head_px > body_px and head_px <= 10, "a headshot's is a little bigger (%d)" % head_px)
 	_combat.hit_confirmed.emit(2, 80.0, false, true)
 	_check(m.kill, "kill flag reaches the marker")
+	# The Interface tab's size slider, applied to the very next number.
+	GameSettings.set_value(&"damage_number_size", 3.0)
+	_combat.hit_confirmed.emit(2, 25.0, false, false)
+	var big: Label = n.get_child(n.count() - 1) as Label
+	_check(big.get_theme_font_size(&"font_size") == 21, "size 300%% draws it at 3 times 7 px (%d)" % big.get_theme_font_size(&"font_size"))
+	_check(big.get_theme_constant(&"outline_size") == 6, "and its outline with it (%d)" % big.get_theme_constant(&"outline_size"))
+	GameSettings.set_value(&"damage_number_size", 99.0)
+	_check(is_equal_approx(GameSettings.damage_number_size, GameSettings.DAMAGE_NUMBER_SIZE_MAX), "clamped to the slider's range")
+	GameSettings.reset()
+	_check(is_equal_approx(GameSettings.damage_number_size, 1.25), "reset: back to 125%")
 
 
 func _kill_feed() -> void:
@@ -713,6 +723,14 @@ func _name_tags() -> void:
 	var tag := other.visuals.get_node_or_null(NodePath(NameTags.TAG_NAME)) as Label3D
 	_check(tag != null and tag.visible, "name tag: a player in the crosshair shows their tag")
 	_check(tag != null and "Player 2" in tag.text, "name tag: shows the name (%s)" % (tag.text if tag else ""))
+	_check(tag != null and tag.font_size == 50 and tag.outline_size == 15, "name tag: 125%% by default (%d)" % (tag.font_size if tag else 0))
+	GameSettings.set_value(&"name_tag_size", 2.0)
+	await get_tree().process_frame
+	_check(tag != null and tag.font_size == 80 and tag.outline_size == 24, "name tag: the size slider applies to one on screen (%d)" % (tag.font_size if tag else 0))
+	GameSettings.set_value(&"name_tag_size", 99.0)
+	_check(is_equal_approx(GameSettings.name_tag_size, GameSettings.NAME_TAG_SIZE_MAX), "name tag: size clamped to the slider's range")
+	GameSettings.reset()
+	_check(is_equal_approx(GameSettings.name_tag_size, 1.25), "name tag: reset goes back to 125%")
 	_check(other.visuals.body_color() == PlayerColors.color_of(2), "body color: the player's color")
 	_set_input(Vector2.ZERO, PI * 0.5)  # look away
 	for i: int in 40:
