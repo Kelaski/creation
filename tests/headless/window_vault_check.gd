@@ -16,6 +16,7 @@ const THICK: float = 0.3
 
 func _ready() -> void:
 	await _setup()
+	_p.visuals.setup(false)  # drawn as someone else sees you, so the animator runs
 	_build()
 	await get_tree().physics_frame
 	await _straight_on_no_jump()
@@ -99,15 +100,28 @@ func _straight_on_no_jump() -> void:
 	var mantles: int = _p.motor.mantle_count
 	var through_at: int = -1
 	var exit_speed: float = 0.0
+	var shown: Dictionary[StringName, int] = {}
+	var slowest: float = INF
 	for i: int in 150:
 		_set_input(Vector2(0, -1) if through_at < 0 else Vector2.ZERO, 0.0)
 		await _step()
+		if _p.motor.vault_t > 0.0:
+			await get_tree().process_frame  # the animator steers in _process
+			var st: StringName = _p.visuals.animator().state()
+			shown[st] = shown.get(st, 0) + 1
+			slowest = minf(slowest, _hspeed())
 		if through_at < 0 and _p.global_position.z < ORIGIN.z - THICK - 0.6:
 			through_at = i
 			exit_speed = _hspeed()
 	_check(through_at >= 0, "straight on: through the window with forward alone (z %.2f)" % (_p.global_position.z - ORIGIN.z))
 	_check(_p.motor.jump_count == jumps, "straight on: no jump used")
 	_check(_p.motor.mantle_count == mantles + 1, "straight on: one vault event (mantle_count)")
+	# The mantle clip keeps the torso high and the head went through the top of the window.
+	var total: int = 0
+	for k: StringName in shown:
+		total += shown[k]
+	_check(shown.get(&"crouch", 0) >= total - 1 and not shown.has(&"mantle"), "straight on: the body is shown crouched while vaulting (%s)" % str(shown))
+	_check(slowest >= 4.0, "straight on: no stop at the wall while rising to the sill (slowest %.2f m/s)" % slowest)
 	_check(exit_speed >= 6.0, "straight on: momentum carried through (%.2f m/s)" % exit_speed)
 	_check(absf(_p.global_position.y - ORIGIN.y) < 0.1, "straight on: back on the floor inside (y %.2f)" % (_p.global_position.y - ORIGIN.y))
 	for i: int in 30:

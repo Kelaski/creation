@@ -14,7 +14,7 @@ crouch-jump got through. keter picked every recommendation in both grill rounds.
 | Angle | **Up to 45 degrees off the window's normal**, with a pull toward the center of the opening | Never needs lining up; walking along a wall past a window doesn't fire it | — |
 | Drops | **Out over a drop needs jump held**: forward alone vaults only when the far side's floor is about level with the sill or the near floor | No accidental falls from upper floors in a fight | — |
 | Shooting | **Allowed** during the vault, as during the mantle | Consistent, doesn't punish moving | — |
-| Sound / animation | **Reuse the mantle** sound and clip, shown crouched | Mantle is already covered; a vault clip can come later | a vault clip is wanted |
+| Sound / animation | **Reuse the mantle** sound; the body shows the **crouch** pose (moving) | The mantle clip keeps the torso high: on keter's PC the head went through the top of the window (2026-12-08), so the crouch pose replaced it | a vault clip is wanted |
 
 ## Facts decided (not asked)
 - Vault state lives in the motor's rolled-back state (netfox), like the mantle; the probe only

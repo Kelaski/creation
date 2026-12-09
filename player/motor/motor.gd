@@ -1025,9 +1025,12 @@ func _climb_vault(delta: float) -> void:
 		if vault_t < tuning.vault_time - 0.4:
 			_end_vault()  # not getting up there (something overhead): give up
 			return
-		_body.velocity.y = clampf((vault_top + 0.08 - pos.y) / tuning.mantle_rise_time, tuning.mantle_rise, tuning.mantle_rise_max)
+		var vy: float = clampf((vault_top + 0.08 - pos.y) / tuning.mantle_rise_time, tuning.mantle_rise, tuning.mantle_rise_max)
+		_body.velocity.y = vy
+		# Pace the run-in to reach the wall as your feet clear the sill (no stop at the face).
+		var rise_left: float = maxf((vault_top + 0.04 - pos.y) / vy, delta)
 		var room: float = maxf(-depth - tuning.radius - 0.03, 0.0)
-		hvel = vault_dir * minf(vault_speed, room / delta) + side
+		hvel = vault_dir * minf(vault_speed, room / rise_left) + side
 	else:
 		_body.velocity.y = 0.0
 		hvel = vault_dir * vault_speed + side

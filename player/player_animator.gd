@@ -147,7 +147,9 @@ func _process(delta: float) -> void:
 	_track_air(v, delta)
 	var st: StringName = &"stand"
 	var turn: float = 0.0
-	if _motor.mantle_t > 0.0 or _motor.vault_t > 0.0:
+	if _motor.vault_t > 0.0:
+		st = &"crouch"  # a window vault: low, so the head stays under the window's top
+	elif _motor.mantle_t > 0.0:
 		st = &"mantle"
 	elif _motor.wallrunning:
 		st = &"wallrun_r" if _motor.wall_side > 0 else &"wallrun_l"

@@ -57,7 +57,7 @@ extends Resource
 @export var vault_lintel_max: float = 2.2  ## a window has a top this close over its sill (open sky: a wall, the mantle's)
 @export var vault_max_deg: float = 45.0  ## moving at most this far off straight into the window
 @export var vault_ahead: float = 0.3  ## looks this far past your capsule for the wall...
-@export var vault_ahead_time: float = 0.06  ## ...plus this many seconds of your speed
+@export var vault_ahead_time: float = 0.15  ## ...plus this many seconds of your speed
 @export var vault_drop_max: float = 1.0  ## a far-side floor lower than this under the sill (and your feet) is a drop: jump held only
 @export var vault_time: float = 0.9  ## longest a vault can take
 @export var vault_center_rate: float = 12.0  ## pull toward the opening's middle (per second of offset)...
