@@ -1,7 +1,7 @@
 extends MoveTestBase
 ## Tries the window vault at every broken (open) window of the small arena's detailed buildings,
 ## from outside and from inside: a player 3 m out on the floor below, running straight at the
-## window's middle with forward alone, then with jump held. Prints one line per window side.
+## window's middle with jump held. Prints one line per window side.
 ##   godot --headless --fixed-fps 60 --path . res://tests/tools/window_vault_probe.tscn
 
 const SMALL: String = "res://maps/arena_small_01.tscn"
@@ -57,7 +57,7 @@ func _try(space: PhysicsDirectSpaceState3D, o: Array, side: float) -> String:
 	var d: Vector3 = target - p
 	var yaw: float = atan2(-d.x, -d.z)
 	var start_d: float = Vector2(d.x, d.z).length()
-	for jump: bool in [false, true]:
+	for jump: bool in [true]:  # forward alone never vaults (keter, 2026-12-08)
 		await _place(Vector3(p.x, floor_y + 0.05, p.z), Vector3.ZERO, yaw)
 		var vaulted: bool = false
 		for i: int in 120:

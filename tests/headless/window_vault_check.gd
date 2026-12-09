@@ -1,6 +1,7 @@
 extends MoveTestBase
-## Window vault (docs/decisions/2026-12-08-window-vault.md): running into an open window shorter
-## than a standing player carries you through it crouched, with no jump. Exits 0 on a pass:
+## Window vault (docs/decisions/2026-12-08-window-vault.md): moving into an open window with jump
+## held, or sliding into it while airborne, carries you through it crouched. Forward alone never
+## does (keter, 2026-12-08). Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/window_vault_check.tscn
 ## The windows are built here, far from the test arena's own geometry.
 
@@ -19,7 +20,10 @@ func _ready() -> void:
 	_p.visuals.setup(false)  # drawn as someone else sees you, so the animator runs
 	_build()
 	await get_tree().physics_frame
-	await _straight_on_no_jump()
+	await _forward_alone_does_not_vault()
+	await _ground_slide_does_not_vault()
+	await _straight_on_jump_held()
+	await _airborne_slide()
 	await _short_run_up_keeps_run_speed()
 	await _off_center_at_40_degrees()
 	await _not_at_60_degrees()
@@ -79,7 +83,7 @@ func _build() -> void:
 # ------------------------------------------------------------------ helpers
 
 ## Runs `ticks` ticks holding forward at `yaw`. Returns whether a vault started.
-func _run(ticks: int, yaw: float, jump_held: bool = false) -> bool:
+func _run(ticks: int, yaw: float, jump_held: bool = true) -> bool:
 	var vaulted: bool = false
 	for i: int in ticks:
 		_set_input(Vector2(0, -1), yaw, false, jump_held)
@@ -95,7 +99,43 @@ func _aimed(o: Vector3, floor_y: float, back: float, deg: float, hit_x: float) -
 
 # ------------------------------------------------------------------ cases
 
-func _straight_on_no_jump() -> void:
+func _forward_alone_does_not_vault() -> void:
+	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 6.0))
+	var vaulted: bool = await _run(120, 0.0, false)
+	_check(not vaulted, "forward alone: no vault")
+	_check(_p.global_position.z > ORIGIN.z, "forward alone: still outside")
+
+
+func _ground_slide_does_not_vault() -> void:
+	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 8.0))
+	var vaulted: bool = false
+	for i: int in 120:
+		var crouch: bool = i >= 40
+		_set_input(Vector2(0, -1), 0.0, false, false, crouch, i == 40)
+		await _step()
+		vaulted = vaulted or _p.motor.vault_t > 0.0
+	_check(not vaulted, "slide on the ground: no vault")
+	_check(_p.global_position.z > ORIGIN.z, "slide on the ground: still outside")
+
+
+## A slide started in the air (jump, then Crouch / Slide) carries through the window.
+func _airborne_slide() -> void:
+	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 8.0))
+	var vaulted: bool = false
+	var slid_in_air: bool = false
+	for i: int in 150:
+		var jump: bool = i == 50
+		var crouch: bool = i >= 56
+		_set_input(Vector2(0, -1), 0.0, jump, false, crouch, i == 56)
+		await _step()
+		slid_in_air = slid_in_air or (_p.motor.sliding and not _p.is_on_floor())
+		vaulted = vaulted or _p.motor.vault_t > 0.0
+	_check(slid_in_air, "airborne slide: the slide started in the air")
+	_check(vaulted, "airborne slide: vault starts")
+	_check(_p.global_position.z < ORIGIN.z - THICK - 0.3, "airborne slide: through (z %.2f)" % (_p.global_position.z - ORIGIN.z))
+
+
+func _straight_on_jump_held() -> void:
 	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 6.0))
 	var jumps: int = _p.motor.jump_count
 	var mantles: int = _p.motor.mantle_count
@@ -104,7 +144,7 @@ func _straight_on_no_jump() -> void:
 	var shown: Dictionary[StringName, int] = {}
 	var slowest: float = INF
 	for i: int in 150:
-		_set_input(Vector2(0, -1) if through_at < 0 else Vector2.ZERO, 0.0)
+		_set_input(Vector2(0, -1) if through_at < 0 else Vector2.ZERO, 0.0, false, through_at < 0)
 		await _step()
 		if _p.motor.vault_t > 0.0:
 			await get_tree().process_frame  # the animator steers in _process
@@ -114,8 +154,8 @@ func _straight_on_no_jump() -> void:
 		if through_at < 0 and _p.global_position.z < ORIGIN.z - THICK - 0.6:
 			through_at = i
 			exit_speed = _hspeed()
-	_check(through_at >= 0, "straight on: through the window with forward alone (z %.2f)" % (_p.global_position.z - ORIGIN.z))
-	_check(_p.motor.jump_count == jumps, "straight on: no jump used")
+	_check(through_at >= 0, "straight on: through the window with jump held (z %.2f)" % (_p.global_position.z - ORIGIN.z))
+	_check(_p.motor.jump_count == jumps, "straight on: no jump used (held, never pressed)")
 	_check(_p.motor.mantle_count == mantles + 1, "straight on: one vault event (mantle_count)")
 	# The mantle clip keeps the torso high and the head went through the top of the window.
 	var total: int = 0
@@ -137,7 +177,7 @@ func _short_run_up_keeps_run_speed() -> void:
 	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 1.6 + 0.334))
 	var fastest_in: float = 0.0
 	for i: int in 90:
-		_set_input(Vector2(0, -1), 0.0)
+		_set_input(Vector2(0, -1), 0.0, false, true)
 		await _step()
 		if _p.motor.vault_t > 0.0 and _p.global_position.y > ORIGIN.y + SILL:
 			fastest_in = maxf(fastest_in, _hspeed())
@@ -168,14 +208,14 @@ func _not_walking_along_the_wall() -> void:
 	_check(_p.global_position.z > ORIGIN.z, "along the wall: still outside")
 
 
-func _drop_needs_jump_held() -> void:
+func _drop_needs_jump_held() -> void:  # forward alone never vaults anywhere now; still checked here
 	var start: Vector3 = Vector3(UPPER.x, UPPER.y + 4.05, UPPER.z + 5.0)
 	await _place(start)
-	var vaulted: bool = await _run(120, 0.0)
+	var vaulted: bool = await _run(120, 0.0, false)
 	_check(not vaulted, "over a drop, forward alone: no vault")
 	_check(_p.global_position.y > UPPER.y + 3.5, "over a drop, forward alone: still upstairs")
 	await _place(start)
-	vaulted = await _run(150, 0.0, true)
+	vaulted = await _run(150, 0.0)
 	_check(vaulted, "over a drop, jump held: vault starts")
 	_check(_p.global_position.z < UPPER.z - THICK - 0.3, "over a drop, jump held: out the window (z %.2f)" % (_p.global_position.z - UPPER.z))
 
@@ -183,7 +223,7 @@ func _drop_needs_jump_held() -> void:
 func _low_open_wall_is_left_to_the_mantle() -> void:
 	await _place(Vector3(LOW_WALL.x, LOW_WALL.y + 0.05, LOW_WALL.z + 4.0))
 	var vaulted: bool = await _run(90, 0.0)
-	_check(not vaulted, "low wall with open sky: no window vault on forward alone")
+	_check(not vaulted, "low wall with open sky, jump held: no window vault (no lintel)")
 
 
 func _tall_shop_window() -> void:
@@ -202,7 +242,7 @@ func _replay_matches_through_a_vault() -> void:
 		if saved.is_empty() and _p.motor.vault_t > 0.0:
 			saved = _snapshot()
 			first.clear()
-		_set_input(Vector2(0, -1), 0.0)
+		_set_input(Vector2(0, -1), 0.0, false, true)
 		await _step()
 		if not saved.is_empty():
 			first.append(_p.global_position)
@@ -212,7 +252,7 @@ func _replay_matches_through_a_vault() -> void:
 	_restore(saved)
 	var worst: float = 0.0
 	for i: int in first.size():
-		_set_input(Vector2(0, -1), 0.0)
+		_set_input(Vector2(0, -1), 0.0, false, true)
 		await _step()
 		worst = maxf(worst, _p.global_position.distance_to(first[i]))
 	_check(worst < 0.0001, "replay: a replayed vault ends where it did (%.5f m)" % worst)

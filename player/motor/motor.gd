@@ -978,21 +978,28 @@ func _climb_mantle(delta: float) -> void:
 		mantle_slide_t = tuning.mantle_slide_window
 
 
-## Window vault (docs/decisions/2026-12-08-window-vault.md): moving into an open window too low to
-## stand in carries you through it crouched. Forward alone is enough for a sill up to
-## vault_sill_max above your feet that doesn't drop away on the far side; jump held reaches sills
-## up to mantle_max and vaults out over drops. Never while phasing (Phantom goes through walls).
+## Window vault (docs/decisions/2026-12-08-window-vault.md): moving into an open window with jump
+## held, or sliding into it while airborne, carries you through it crouched (forward alone never
+## does: keter, 2026-12-08). Sills up to mantle_max above your feet. Never while phasing (Phantom
+## goes through walls).
 func _try_start_vault() -> void:
-	if vault_t > 0.0 or mantle_t > 0.0 or wallrunning or _frozen or not _forward_in or mantle_cooldown > 0.0:
+	if vault_t > 0.0 or mantle_t > 0.0 or wallrunning or _frozen or mantle_cooldown > 0.0:
+		return
+	var air_slide: bool = sliding and not _on_floor
+	var jump: bool = _input.jump_held and _forward_in
+	if not (jump or air_slide):
 		return
 	if slots != null and slots.collision_mask_now() != MASK_FULL:
 		return
-	var dir: Vector3 = _wish if _wish.length() > 0.3 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
-	var jump: bool = _input.jump_held
+	var dir: Vector3
+	if air_slide and not jump:
+		dir = hvel if _speed_now > 0.5 else slide_dir  # a slide goes where it's going
+	else:
+		dir = _wish if _wish.length() > 0.3 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 	var w: Dictionary = _probe.window_vault(dir, tuning.vault_ahead + _speed_now * tuning.vault_ahead_time,
-			tuning.vault_sill_min if _on_floor else tuning.mantle_min, tuning.mantle_max if jump else tuning.vault_sill_max,
+			tuning.vault_sill_min if _on_floor else tuning.mantle_min, tuning.mantle_max,
 			tuning.vault_max_deg, tuning.vault_drop_max, tuning.vault_lintel_max)
-	if w.is_empty() or (bool(w["drop"]) and not jump):
+	if w.is_empty():
 		return
 	vault_t = tuning.vault_time
 	vault_dir = w["into"]
@@ -1003,7 +1010,7 @@ func _try_start_vault() -> void:
 	vault_speed = maxf(_speed_now, tuning.sprint * _speed_mult()) * tuning.mantle_keep
 	sliding = false
 	slide_pending_boost = false
-	mantle_count += 1  # sounds and animation treat it as a mantle
+	mantle_count += 1  # sounds treat it as a mantle
 
 
 ## Up to the sill (stopping short of the wall under it), then straight across it crouched at
