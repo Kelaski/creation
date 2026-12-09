@@ -20,6 +20,7 @@ func _ready() -> void:
 	_build()
 	await get_tree().physics_frame
 	await _straight_on_no_jump()
+	await _short_run_up_keeps_run_speed()
 	await _off_center_at_40_degrees()
 	await _not_at_60_degrees()
 	await _not_walking_along_the_wall()
@@ -128,6 +129,19 @@ func _straight_on_no_jump() -> void:
 		_set_input(Vector2.ZERO, 0.0)
 		await _step()
 	_check(not _p.motor.crouching, "straight on: standing again once clear of the window")
+
+
+## From a standing start 1.6 m out you're still speeding up when the vault starts: it still goes
+## through at run pace (keter's PC, 2026-12-08: 4.6-5.2 m/s).
+func _short_run_up_keeps_run_speed() -> void:
+	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 1.6 + 0.334))
+	var fastest_in: float = 0.0
+	for i: int in 90:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+		if _p.motor.vault_t > 0.0 and _p.global_position.y > ORIGIN.y + SILL:
+			fastest_in = maxf(fastest_in, _hspeed())
+	_check(fastest_in >= 6.5, "short run-up: across the sill at run pace (%.2f m/s)" % fastest_in)
 
 
 func _off_center_at_40_degrees() -> void:

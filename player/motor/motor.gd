@@ -999,7 +999,8 @@ func _try_start_vault() -> void:
 	vault_face = w["face"]
 	vault_top = w["sill"]
 	vault_exit = w["exit"]
-	vault_speed = maxf(_speed_now * tuning.mantle_keep, tuning.mantle_push)
+	# At least run pace (a short run-up is still speeding up), more if you came in faster.
+	vault_speed = maxf(_speed_now, tuning.sprint * _speed_mult()) * tuning.mantle_keep
 	sliding = false
 	slide_pending_boost = false
 	mantle_count += 1  # sounds and animation treat it as a mantle
