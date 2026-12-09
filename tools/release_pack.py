@@ -2,8 +2,12 @@
 
     python release_pack.py <stage dir> <out dir> <tag>
 
-stage/windows and stage/linux hold the raw exports. Writes out/creation-<tag>-windows.zip and
-out/creation-<tag>-linux.tar.gz, each with one top folder, the Linux binary marked executable.
+stage/windows and stage/linux hold the raw exports. Writes out/creation-auto-update-windows.zip and
+out/creation-auto-update-linux.tar.gz, each with one top folder, creation-auto-update, the Linux
+binary marked executable. The names carry no version because the game updates itself in place, so
+a versioned folder would go stale; the GitHub release tag and title still show the version, and
+version.txt inside says which build it is. The updater finds the archives by their -windows.zip /
+-linux.tar.gz ending under the release's own download URL.
 Fails if a build is missing the game, its embedded data, GodotSteam or the Steam API library.
 """
 import io
@@ -28,6 +32,7 @@ NEEDED = {
         "version.txt": None,
     },
 }
+NAME = "creation-auto-update"  # the top folder and the archives' stem (tools/release.sh uses it too)
 GAME = {"windows": "creation.exe", "linux": "creation.x86_64"}
 EXECUTABLE = {"creation.x86_64"}
 
@@ -62,16 +67,17 @@ def check(platform: str, folder: Path) -> list[Path]:
 
 def main() -> None:
     stage, out, tag = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    top = f"creation-{tag}"
+    top = NAME
+    print(f"release_pack: packing {tag} as {NAME}")
     win = check("windows", stage / "windows")
     lin = check("linux", stage / "linux")
 
-    zpath = out / f"creation-{tag}-windows.zip"
+    zpath = out / f"{NAME}-windows.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in win:
             z.write(p, f"{top}/{p.name}")
 
-    tpath = out / f"creation-{tag}-linux.tar.gz"
+    tpath = out / f"{NAME}-linux.tar.gz"
     with tarfile.open(tpath, "w:gz", compresslevel=9) as t:
         for p in lin:
             data = p.read_bytes()

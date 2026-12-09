@@ -16,7 +16,8 @@ const DOWNLOAD_PREFIX: String = "https://github.com/" + REPO + "/releases/downlo
 const USER_AGENT: String = "creation-updater"
 const WORK_DIR: String = "user://update"
 const TIMEOUT_S: float = 10.0  ## the version check; the download has no time limit
-const NOTES_MAX: int = 700  ## characters of patch notes in the prompt
+const NOTES_MAX_H: float = 320.0  ## px of patch notes shown before they scroll
+const NOTES_SCREEN_SHARE: float = 0.45  ## ...or this share of the window's height, if smaller
 
 var _own: Dictionary = {}
 var _req: HTTPRequest
@@ -24,6 +25,8 @@ var _release: Dictionary = {}
 var _asset: Dictionary = {}
 var _panel: PanelContainer
 var _title: Label
+var _you_have: Label
+var _scroll: ScrollContainer
 var _body: Label
 var _bar: ProgressBar
 var _buttons: HBoxContainer
@@ -82,6 +85,11 @@ static func pick_asset(release: Dictionary, os_name: String) -> Dictionary:
 		if url.begins_with(DOWNLOAD_PREFIX + str(release.get("tag_name", "")) + "/"):
 			return asset
 	return {}
+
+
+## The release's patch notes as the prompt shows them: whole, without Markdown bold marks.
+static func notes_text(body: String) -> String:
+	return body.replace("**", "").strip_edges()
 
 
 ## Unpacks `zip_path` into `out_dir`, dropping the archive's one top folder. "" or an error.
@@ -176,14 +184,20 @@ func _show_prompt() -> void:
 	_title.theme_type_variation = &"HeaderLabel"
 	_title.text = "Update available: %s" % _release.get("tag_name", "")
 	box.add_child(_title)
+	_you_have = Label.new()
+	_you_have.text = "You have %s." % _own.get("tag", "")
+	box.add_child(_you_have)
+	# The notes scroll once they outgrow the box, so long patch notes are shown whole.
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.custom_minimum_size.x = 440
+	box.add_child(_scroll)
 	_body = Label.new()
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size.x = 440
-	var notes: String = str(_release.get("body", "")).replace("**", "").strip_edges()
-	if notes.length() > NOTES_MAX:
-		notes = notes.substr(0, NOTES_MAX).strip_edges() + "..."
-	_body.text = "You have %s.\n\n%s" % [_own.get("tag", ""), notes]
-	box.add_child(_body)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.text = notes_text(str(_release.get("body", "")))
+	_scroll.add_child(_body)
+	_body.resized.connect(_fit_notes)
 	_bar = ProgressBar.new()
 	_bar.custom_minimum_size.y = 10
 	_bar.show_percentage = false
@@ -204,6 +218,21 @@ func _show_prompt() -> void:
 	_update_btn.pressed.connect(_on_update)
 	_buttons.add_child(_update_btn)
 	_update_btn.grab_focus.call_deferred()
+
+
+## The notes box is as tall as its text, up to NOTES_MAX_H (less on a short window), then scrolls.
+func _fit_notes() -> void:
+	var cap: float = minf(NOTES_MAX_H, get_viewport().get_visible_rect().size.y * NOTES_SCREEN_SHARE)
+	var want: float = minf(_body.get_combined_minimum_size().y, cap)
+	if not is_equal_approx(_scroll.custom_minimum_size.y, want):
+		_scroll.custom_minimum_size.y = want
+
+
+## Shows a progress or error line in place of the notes.
+func _status(message: String) -> void:
+	_body.text = message
+	_you_have.visible = false
+	_scroll.scroll_vertical = 0
 
 
 ## An update can install itself if this platform has a build and the game's folder is writable.
@@ -227,7 +256,7 @@ func _on_update() -> void:
 	_update_btn.disabled = true
 	_later_btn.disabled = true
 	_bar.visible = true
-	_body.text = "Downloading %s..." % _release.get("tag_name", "")
+	_status("Downloading %s..." % _release.get("tag_name", ""))
 	DirAccess.make_dir_recursive_absolute(WORK_DIR)
 	_req.queue_free()
 	_req = HTTPRequest.new()
@@ -251,7 +280,7 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_fail("The download failed (%s). Try again next launch." % (code if code != 0 else result))
 		return
-	_body.text = "Installing..."
+	_status("Installing...")
 	var archive: String = ProjectSettings.globalize_path(_req.download_file)
 	var src: String = ProjectSettings.globalize_path(WORK_DIR.path_join("new"))
 	_remove_tree(src)
@@ -281,13 +310,13 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 	if pid <= 0:
 		_fail("The update couldn't be installed: its helper didn't start.")
 		return
-	_body.text = "Restarting..."
+	_status("Restarting...")
 	await get_tree().create_timer(0.3).timeout
 	get_tree().quit()
 
 
 func _fail(message: String) -> void:
-	_body.text = message
+	_status(message)
 	_bar.visible = false
 	_update_btn.visible = false
 	_later_btn.disabled = false
