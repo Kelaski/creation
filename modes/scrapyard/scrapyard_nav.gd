@@ -41,16 +41,35 @@ func bake(root: Node3D) -> bool:
 	_map = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(_map, cell_size)
 	NavigationServer3D.map_set_cell_height(_map, cell_size)
+	# Synchronous updates: the mesh is baked once per match, and robots query it right after.
+	NavigationServer3D.map_set_use_async_iterations(_map, false)
 	NavigationServer3D.map_set_active(_map, true)
 	_region = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_use_async_iterations(_region, false)
 	NavigationServer3D.region_set_map(_region, _map)
 	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
 	NavigationServer3D.map_force_update(_map)
 	return true
 
 
+## Robot entry points: one per street end that runs through the border (CityStreets.gates()),
+## `inset` m inside the arena floor's edge, on the ground. Empty on a map without streets.
+static func gate_points(arena: Arena, inset: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var streets: CityStreets = arena.get_node_or_null(^"Streets") as CityStreets
+	if streets == null:
+		return out
+	var r: float = arena.map_radius() - inset
+	for g: Dictionary in streets.gates():
+		var a: float = g["angle"] as float
+		out.append(arena.global_position + Vector3(cos(a) * r, 0.0, sin(a) * r))
+	return out
+
+
+## True once the navigation server has synced the baked map (a physics frame or two after bake()):
+## queries before that come back empty.
 func is_ready() -> bool:
-	return _map.is_valid()
+	return _map.is_valid() and NavigationServer3D.region_get_iteration_id(_region) > 0 		and NavigationServer3D.map_get_iteration_id(_map) > 0
 
 
 func polygon_count() -> int:
