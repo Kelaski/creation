@@ -7,4 +7,5 @@
 - Downloaded builds now unpack into a "creation-auto-update" folder instead of one named after the version, since the game updates itself.
 
 **Fixed**
+- Tracers now start right at the barrel and streak out hitscan-fast with no gaps, so a held trigger no longer shows them detaching from the gun, in your view and in other players' views.
 - Quick Play and the game browser now only match players on the same release.

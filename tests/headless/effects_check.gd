@@ -25,6 +25,7 @@ func _ready() -> void:
 	_own_shot_once()
 	_nothing_new_on_repoll()
 	_shotgun_tracer_per_end()
+	await _tracer_follows_muzzle()
 	await _other_players_shot()
 	_recoil_nudges_pitch()
 	_blast_on_burst()
@@ -45,6 +46,27 @@ func _fire(tick: int) -> void:
 	_p.weapon.shot_count += 1
 	_p.weapon.last_shot_tick = tick
 	_p.events.poll()
+
+
+func _tracer_follows_muzzle() -> void:
+	_clear()
+	_fx.tracer_speed = 2.0  # slow enough to look at: after two frames its tail has barely left the muzzle
+	_p.weapon.weapon_id = "ar"
+	_fire(8)
+	var tr: MeshInstance3D = get_tree().get_first_node_in_group(&"fx_tracer") as MeshInstance3D
+	_check(tr != null, "a tracer to follow")
+	if tr == null:
+		_fx.tracer_speed = Effects.TRACER_SPEED
+		return
+	_p.global_position += Vector3(0.7, 0.0, 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tail: Vector3 = tr.global_position + tr.global_transform.basis.z * 0.5
+	var muzzle: Vector3 = _p.shot_from()
+	_check(tr.visible and tail.distance_to(muzzle) < 0.2, "the tracer's tail follows the muzzle as the gun moves (%.3f m apart)" % tail.distance_to(muzzle))
+	_fx.tracer_speed = Effects.TRACER_SPEED
+	_check(Effects.TRACER_SPEED >= 1000.0, "tracers are quick: hitscan streaks do not hang in the air")
+	_clear()
 
 
 func _sounds_exist() -> void:
