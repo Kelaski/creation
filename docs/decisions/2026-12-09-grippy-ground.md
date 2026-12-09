@@ -41,3 +41,33 @@ overshoot). Slide holding a side key for 0.3 s: 45.4 deg at 3.0, 16.9 at 1.0, bo
 Standing jump: apex 1.334 m both ways, air time 0.767 s vs 0.817 (6.1% shorter). Landing dip:
 the old dip is already fall speed / 40, which passes 0.04 m from 1.6 m/s, so a 0.04 floor above
 2 m/s changes nothing; raise `land_dip_min` (for example 0.08) for a visible difference.
+
+## Round 3, keter 2026-12-09 2:09 PM: re-slide each landing
+
+keter's playtest of build 74e858d: the faster fall feels good; hopping with slide held neither
+gained nor lost speed (the jump ended the slide, the landings never slid again, so the slide
+boost never came back).
+
+| Decision | Choice | Rejected | Revisit when |
+|---|---|---|---|
+| Hopping with Crouch / Slide held | **`MoveTuning.slide_hop_reslide`** (Experimental, on): a jump out of a slide starts a chain; landing with the key still held (faster than `slide_start_min`) starts a slide that skips `slide_cd`. So the slide boost returns every `slide_boost_cd` (2 s), slide friction acts on ground ticks, and the hops between are normal air strafing. Only a chain that began with a slide re-slides (Crouch and Crouch / Slide both hold `crouch_held`). Revert: set it false | A slow 5% loss per landing with strafing gains; keep it flat (as before) | keter's playtest |
+| Fall gravity | **`fall_gravity_mult` 1.25 kept** after the playtest | Tuning it back toward 1.0 | — |
+
+Measured (slide_hop_check, 4 s from 12 m/s, jump every tick, speeds at 1/2/3/4 s): off 15.49
+flat (one boost from the first slide); on 15.39, 15.28, 18.76, 18.51 (a boost at the start and
+after 2.35 s, about 0.1 m/s lost per landing slide between). Strafing slide-hops (W + A/D, view
+turning): 15.93, 16.46, 18.77, 18.25, peak 19.9 (air strafing stops gaining near 17 m/s); the
+same strafing hops with no slide: 12.77, 13.70, 14.59, 15.42. Holding crouch in the air changes
+nothing about strafing.
+
+The two checks the faster fall broke were test artifacts, not game changes:
+- combat_check (spawn farthest from enemies): earlier checks' victims, still dead, respawned onto
+  both spawn points during this check, so each spawn had an enemy standing on it and the pick
+  was a tie that floating-point leftovers of the old fall used to break. The check now lets them
+  respawn and parks them first, so the shooter beside the near spawn decides, as intended.
+- building_route_check (medium Nightclub, start -0.2 m in X): the route bot's ledge probe jumped
+  onto a parked car's hood (CarE, 1.33 m) on the way to Stair0; with the old fall the landing
+  carried it off the far side, with the new one it landed sooner and stopped on the hood. The bot
+  counted route points as passed only within 1.2 m of their height, so on the hood it could never
+  pass the next one and paced back and forth. A real player just walks off. The bot now also
+  passes points up to 2.0 m below it (a storey is about 3 m, so a floor above still doesn't count).
