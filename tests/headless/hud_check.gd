@@ -74,6 +74,16 @@ func _hit_marker_and_numbers() -> void:
 	_check(head_px > body_px and head_px <= 8, "a headshot's is a little bigger (%d, was 32)" % head_px)
 	_combat.hit_confirmed.emit(2, 80.0, false, true)
 	_check(m.kill, "kill flag reaches the marker")
+	# The Interface tab's size slider, applied to the very next number.
+	GameSettings.set_value(&"damage_number_size", 3.0)
+	_combat.hit_confirmed.emit(2, 25.0, false, false)
+	var big: Label = n.get_child(n.count() - 1) as Label
+	_check(big.get_theme_font_size(&"font_size") == body_px * 3, "size 300%% draws it 3 times as big (%d)" % big.get_theme_font_size(&"font_size"))
+	_check(big.get_theme_constant(&"outline_size") == 6, "and its outline with it (%d)" % big.get_theme_constant(&"outline_size"))
+	GameSettings.set_value(&"damage_number_size", 99.0)
+	_check(is_equal_approx(GameSettings.damage_number_size, GameSettings.DAMAGE_NUMBER_SIZE_MAX), "clamped to the slider's range")
+	GameSettings.reset()
+	_check(is_equal_approx(GameSettings.damage_number_size, 1.0), "reset: back to 100%")
 
 
 func _kill_feed() -> void:

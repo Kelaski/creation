@@ -1,4 +1,5 @@
 **New**
+- Damage numbers can be made bigger or smaller: Settings > Interface > Damage number size.
 
 **Changed**
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
