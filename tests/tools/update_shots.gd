@@ -36,6 +36,9 @@ func _prompt(notes: String) -> Updater:
 	add_child(u)
 	u._own = {"tag": "v2026.12.09.1"}
 	u._release = {"tag_name": "v2026.12.10.1", "body": notes, "assets": []}
+	# A made-up download, so the prompt offers Update now as a real release does (no download for
+	# this platform, or a folder it can't write to, shows Open download page instead).
+	u._asset = {"name": "creation-auto-update-windows.zip", "browser_download_url": "", "size": 0}
 	u._show_prompt()
 	await get_tree().process_frame
 	return u
