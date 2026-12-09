@@ -18,7 +18,8 @@ case "$1" in
 	camera_follow_probe) FPS="--fixed-fps 144" ;;
 	main_check|net_session_check|dual_peer_check) FPS="" ;;
 esac
-out=$(timeout 180 "$GODOT" --headless $FPS --path . "res://tests/headless/$1.tscn" 2>&1)
+# CHECK_TIMEOUT: seconds before the copy is stopped (run_all_headless.sh raises it when checks share the CPU).
+out=$(timeout "${CHECK_TIMEOUT:-180}" "$GODOT" --headless $FPS --path . "res://tests/headless/$1.tscn" 2>&1)
 code=$?
 echo "$out" | grep -E "^(PASS|FAIL|WARN|TEST|HIT)|SCRIPT ERROR"
 if [ $code -ne 0 ] || ! echo "$out" | grep -q "^TEST PASS" || echo "$out" | grep -q "SCRIPT ERROR"; then
