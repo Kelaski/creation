@@ -336,6 +336,7 @@ func show_lobby_room() -> void:
 	var room := LOBBY_ROOM_SCENE.instantiate() as LobbyRoom
 	_set_screen(room)
 	room.leave_pressed.connect(leave)
+	room.settings_pressed.connect(open_settings)
 
 
 func show_end_screen(text: String) -> void:

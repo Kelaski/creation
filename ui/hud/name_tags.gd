@@ -11,6 +11,8 @@ const TAG_NAME: StringName = &"NameTag"
 @export var aim_radius: float = 0.6  ## m from the line of sight to the body's axis that counts as aimed
 @export var linger: float = 0.25  ## s a tag stays up after the crosshair leaves
 @export var tag_height: float = 2.25  ## m above the player's feet
+@export var font_size: int = 40  ## at 100% of GameSettings.name_tag_size
+@export var outline_size: int = 12
 
 var combat: Combat
 var _me: Player
@@ -108,8 +110,6 @@ func _tag_of(p: Player) -> Label3D:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.fixed_size = true
 	tag.pixel_size = 0.0007
-	tag.font_size = 40
-	tag.outline_size = 12
 	tag.outline_modulate = GameTheme.BG
 	tag.position = Vector3.UP * tag_height
 	tag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -121,5 +121,7 @@ func _tag_of(p: Player) -> Label3D:
 func _style(tag: Label3D, p: Player) -> void:
 	var id: int = p.input.get_multiplayer_authority()
 	tag.text = PlayerNames.display_name(id)
+	tag.font_size = roundi(font_size * GameSettings.name_tag_size)
+	tag.outline_size = roundi(outline_size * GameSettings.name_tag_size)
 	var c: Color = p.body_color()
 	tag.modulate = Color(c.lightened(0.35), tag.modulate.a)

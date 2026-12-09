@@ -244,7 +244,7 @@ cmd_dev_add() {
 	dev_checkout
 	local b
 	for b in "$@"; do
-		git fetch -q origin "$b" || die "no branch $b on GitHub"
+		git -C "$DEV_WT" fetch -q origin "$b" || die "no branch $b on GitHub"
 		if ! git -C "$DEV_WT" merge -q --no-ff --no-edit -m "merge $b into $DEV_BRANCH for testing" FETCH_HEAD; then
 			git -C "$DEV_WT" merge --abort || true
 			die "$b doesn't merge cleanly into $DEV_BRANCH; nothing was pushed"

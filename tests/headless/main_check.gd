@@ -175,6 +175,16 @@ func _run() -> void:
 	var room := _main.current_screen() as LobbyRoom
 	_check(room.row_count() == 1, "the lobby room has one player row (%d)" % room.row_count())
 	_check(not (room.get_node(^"%Invite") as Button).visible, "Invite friends is hidden outside a Steam lobby")
+	# Settings sits at the left end of the ready-up bar and opens the settings screen over the lobby
+	var lobby_settings := room.get_node_or_null(^"%Settings") as Button
+	_check(lobby_settings != null and lobby_settings.get_index() == 0 and lobby_settings.get_parent() == room.get_node(^"%Ready").get_parent(), "the lobby bar has a Settings button at its left end")
+	if lobby_settings != null:
+		lobby_settings.pressed.emit()
+		await get_tree().process_frame
+		_check(_main.settings_screen() != null and _main.current_screen() == room, "Settings in the lobby opens the settings screen over the lobby")
+		_esc()
+		await get_tree().process_frame
+		_check(_main.settings_screen() == null and _main.current_screen() == room, "Esc closes the settings, back to the lobby")
 	room._on_invite_pressed()
 	var invite_ui := room.find_child("InviteFriends", true, false) as InviteFriends
 	_check(invite_ui != null and invite_ui.visible, "Invite friends opens the game's own invite screen")
