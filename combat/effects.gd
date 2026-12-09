@@ -14,7 +14,9 @@ const SOUNDS_USED: Array[String] = [
 	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
 	"hit", "head", "kill", "hurt", "warp", "explosion",
 ]
-const TRACER_SPEED: float = 320.0  ## TagRush world.gd
+## m/s a tracer flies at: hitscan, so it is gone almost at once (it was 320, which left a long streak
+## hanging in the air behind a gun that had already moved on).
+const TRACER_SPEED: float = 1400.0
 const TRACER_LENGTH: float = 7.0
 const FLASH_TIME: float = 0.04
 ## Each gun's muzzle radius (m, the flash hider / brake / ring at its tip, from weapons.py); the
@@ -40,6 +42,7 @@ const G_BLAST: StringName = &"fx_blast"
 var link_beams: LinkBeams
 ## Spent casings (made in attach).
 var casings: Casings
+var tracer_speed: float = TRACER_SPEED  ## a check slows it to watch one fly
 var _recoils: Dictionary = {}  ## player instance id -> RecoilState (your own shots only)
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
 ## Meshes and materials made once and shared by every effect of a kind (a new mesh and material per
@@ -184,7 +187,7 @@ func _on_shot_fx(shooter: int, ends: PackedVector3Array, _weapon: String) -> voi
 		return
 	var from: Vector3 = _muzzle_pos(p)
 	for e: Vector3 in ends:
-		add_tracer(from, e)
+		add_tracer(from, e, p)
 
 
 func _on_grenade_burst(_gid: int, pos: Vector3) -> void:
@@ -261,11 +264,13 @@ func _own_tracers(p: Player, weapon_id: String) -> void:
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + dirs[i] * reach, Combat.MASK_WALLS)
 		q.exclude = [p.get_rid()]
 		var hit: Dictionary = space.intersect_ray(q)
-		add_tracer(from, hit.position if not hit.is_empty() else origin + dirs[i] * reach)
+		add_tracer(from, hit.position if not hit.is_empty() else origin + dirs[i] * reach, p)
 
 
-## A streak that flies from `from` to `to`, then sparks. Only the look.
-func add_tracer(from: Vector3, to: Vector3) -> void:
+## A streak that flies from `from` to `to`, then sparks. Only the look. Its line always runs from
+## `shooter`'s live muzzle to `to`, so a gun that kicks, turns or moves as it fires (the recoil
+## pitches the view at once) never leaves the streak behind: it is a beam from the barrel.
+func add_tracer(from: Vector3, to: Vector3, shooter: Player = null) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _box(Vector3(0.03, 0.03, 1.0))
 	mi.material_override = _shared_unshaded(tracer_color)
@@ -273,9 +278,13 @@ func add_tracer(from: Vector3, to: Vector3) -> void:
 	mi.add_to_group(G_TRACER)
 	add_child(mi)
 	var total: float = from.distance_to(to)
+	var anchor: Array[Vector3] = [from]  # the last live muzzle, kept if the shooter goes away mid-flight
 	var fly: Callable = func(traveled: float) -> void:
-		var tail: Vector3 = from.move_toward(to, maxf(traveled - TRACER_LENGTH, 0.0))
-		var head: Vector3 = from.move_toward(to, traveled)
+		if shooter != null and is_instance_valid(shooter):
+			anchor[0] = _muzzle_pos(shooter)
+		var start: Vector3 = anchor[0]
+		var tail: Vector3 = start.move_toward(to, maxf(traveled - TRACER_LENGTH, 0.0))
+		var head: Vector3 = start.move_toward(to, traveled)
 		var length: float = tail.distance_to(head)
 		mi.visible = length >= 0.05
 		if mi.visible:
@@ -285,7 +294,7 @@ func add_tracer(from: Vector3, to: Vector3) -> void:
 	var first: float = minf(TRACER_LENGTH, total)
 	fly.call(first)
 	var tween: Tween = mi.create_tween()
-	tween.tween_method(fly, first, total, maxf(total, 0.01) / TRACER_SPEED)
+	tween.tween_method(fly, first, total, maxf(total, 0.01) / tracer_speed)
 	tween.tween_callback(func() -> void:
 		mi.queue_free()
 		add_impact(to))
