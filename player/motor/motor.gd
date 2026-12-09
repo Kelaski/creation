@@ -276,7 +276,8 @@ func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 	_climb_mantle(delta)
 	_climb_vault(delta)
 	if not _on_floor and not wallrunning and not _mantling and not _vaulting:
-		_body.velocity.y -= tuning.gravity * gravity_mult() * delta
+		var fall_mult: float = tuning.fall_gravity_mult if _body.velocity.y < 0.0 else 1.0
+		_body.velocity.y -= tuning.gravity * gravity_mult() * fall_mult * delta
 	_try_jump()
 
 
@@ -308,6 +309,13 @@ func finish_tick(delta: float) -> void:
 	# on a joiner, and the joiner would take its own prediction for wrong (a replay). Unchanged by the
 	# move (nothing hit): keep the velocity exactly.
 	_body.velocity = v0 if _body.velocity == scaled else _body.velocity / f
+	if tuning.cap_after_move:
+		# A fast landing on a slope turns fall speed into horizontal speed: hold the cap here too.
+		var h: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+		if h.length() > _speed_cap():
+			h = h.normalized() * _speed_cap()
+			_body.velocity.x = h.x
+			_body.velocity.z = h.z
 	_border_hold(start)
 	_record_contacts()
 	_slam_doors()
@@ -891,7 +899,7 @@ func _slide_along(delta: float) -> void:
 			spd -= (tuning.slide_friction + over * tuning.slide_drag * tuning.slide_friction) * delta
 	# A slide keeps going the way you were moving; steering only bends it a little.
 	if _wish != Vector3.ZERO:
-		slide_dir = (slide_dir + _wish * delta * 1.0).normalized()
+		slide_dir = (slide_dir + _wish * delta * tuning.slide_steer).normalized()
 	# Slopes and landings can't take a slide past max_slide_speed, but a faster slide (from a fall,
 	# a grapple, a wall kick) isn't cut down to it either: friction slows it like a slower one.
 	hvel = slide_dir * clampf(spd, 0.0, maxf(tuning.max_slide_speed * _speed_mult(), _speed_now))

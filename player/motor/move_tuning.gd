@@ -33,6 +33,15 @@ extends Resource
 ## your motion. Slides are untouched. Off = the old movement, exactly.
 @export var grippy_ground: bool = true
 @export_range(0.0, 90.0, 0.5) var grip_grace_deg: float = 45.0
+## Round 2 (2026-12-09): each switch set back to its "old" value restores the old movement.
+## The speed cap also holds after the move: landing fast on a slope can't turn fall speed into
+## horizontal speed past the cap for a tick. Off = old.
+@export var cap_after_move: bool = true
+## How hard a slide bends toward your keys (1.0 = old, about 57 deg/s; 3.0 about 170). Speed unchanged.
+@export var slide_steer: float = 3.0
+## Gravity while falling (velocity going down) times this; the rise is unchanged, so jump height
+## is the same and you land a little sooner. Wall runs, mantles and vaults untouched. 1.0 = old.
+@export var fall_gravity_mult: float = 1.25
 
 @export_group("Air")
 @export var air_accel: float = 19.2  ## air control below your run speed

@@ -21,3 +21,23 @@ you steer, and above run speed the ground kept your speed and only eased your di
 
 After: landing at 7.4 m/s then right, 0.57 m; at 13 m/s, 1.30 m (stopping 13 m/s at 60 m/s2
 takes 1.4 m at best); sprint then right, 0.40 m. Bhops and crouch-landing slides unchanged.
+
+## Round 2, keter 2026-12-09 1:36 PM: all recommended
+
+Each change has its own switch; set back to its old value, the old behavior returns exactly
+(checked in tests/headless/move_round2_check). Air control stays as it is.
+
+| Decision | Choice | Rejected | Revisit when |
+|---|---|---|---|
+| Speed cap after the move | **`MoveTuning.cap_after_move`** (on): after `move_and_slide`, horizontal speed is clamped to the cap again (Unstoppable's bonus stays). Revert: set it false | Capping only before the move (as before: something during the move could push you past 22 for a tick) | keter's playtest |
+| Slide steering | **`MoveTuning.slide_steer` = 3.0** (about 170 deg/s instead of 57); speed unchanged. Revert: set it to 1.0 | Turning slides into ground strafing | keter's playtest |
+| Fall gravity | **`MoveTuning.fall_gravity_mult` = 1.25**, only while falling (velocity going down): same jump height, landing sooner. Wall runs, mantles, vaults untouched. Revert: set it to 1.0 | Higher gravity overall (lower jumps) | keter's playtest |
+| Landing camera dip | **`PlayerCamera.land_dip_min` = 0.04 m** for landings faster than 2 m/s (render only). Revert: set it to 0 | — | keter's playtest |
+
+Measured: running off a moving floor at about 20 m/s reached 27.5 m/s with the cap only before
+the move, 22.0 with `cap_after_move`; a 20 m/s fall onto a 35-degree slope at 21 m/s peaked at
+21.0 either way (the engine keeps horizontal speed on floor landings, so that case was not the
+overshoot). Slide holding a side key for 0.3 s: 45.4 deg at 3.0, 16.9 at 1.0, both 13.70 m/s.
+Standing jump: apex 1.334 m both ways, air time 0.767 s vs 0.817 (6.1% shorter). Landing dip:
+the old dip is already fall speed / 40, which passes 0.04 m from 1.6 m/s, so a 0.04 floor above
+2 m/s changes nothing; raise `land_dip_min` (for example 0.08) for a visible difference.
