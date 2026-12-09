@@ -41,6 +41,9 @@ func _ready() -> void:
 	test_joiner_view_is_shown_view()
 	test_ticks_only_in_the_tree()
 	test_mouse_strafe_turn()
+	test_net_input_round_trip()
+	test_net_input_is_compact()
+	test_net_input_rejects_other_data()
 	await test_wheel_binding_presses()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -346,3 +349,53 @@ func test_wheel_binding_presses() -> void:
 	InputMap.action_erase_event(&"jump", bind)
 	InputMap.action_erase_event(&"ability", up)
 	p.queue_free()
+
+
+## Every sent field as one value (net_input): what a tick's input is on the wire and in netfox's
+## history. Unpacking gives back exactly the same fields (the look angles at their full 64 bits).
+func test_net_input_round_trip() -> void:
+	var a := _fresh()
+	a.move = Vector2(-0.70710677, 0.25)
+	a.yaw = 1.2345678901234567
+	a.pitch = -0.98765432109876543
+	a.view_tick = 1234567
+	a.strafe_turn = -1
+	var bools: PackedStringArray = []
+	for prop: String in PlayerInput.INPUT_PROPS:
+		if typeof(a.get(prop)) == TYPE_BOOL:
+			bools.append(prop)
+	_check(bools.size() == 12, "12 buttons are sent (got %d)" % bools.size())
+	# each button alone, then all together, then none
+	for round: int in bools.size() + 2:
+		for i: int in bools.size():
+			a.set(bools[i], i == round or round == bools.size())
+		var b := _fresh()
+		b.net_input = a.net_input
+		for prop: String in PlayerInput.INPUT_PROPS:
+			if a.get(prop) != b.get(prop):
+				_check(false, "net_input keeps %s (round %d: %s became %s)" % [prop, round, a.get(prop), b.get(prop)])
+		_check(b.net_input == a.net_input, "packing again gives the same bytes (round %d)" % round)
+		b.queue_free()
+	a.strafe_turn = 1
+	var c := _fresh()
+	c.net_input = a.net_input
+	_check(c.strafe_turn == 1 and c.yaw == a.yaw and c.pitch == a.pitch, "turn right and exact look angles survive")
+
+
+func test_net_input_is_compact() -> void:
+	var p := _fresh()
+	p.yaw = 0.3
+	var bytes: PackedByteArray = p.net_input
+	_check(bytes.size() <= 32, "one tick's input is at most 32 bytes (got %d)" % bytes.size())
+	_check(PlayerInput._NET_BUTTONS.size() + 5 == PlayerInput.INPUT_PROPS.size(),
+		"net_input packs every field of INPUT_PROPS (12 buttons, move, yaw, pitch, view_tick, strafe_turn)")
+
+
+## netfox hands an empty snapshot's null to the setter: nothing changes.
+func test_net_input_rejects_other_data() -> void:
+	var p := _fresh()
+	p.yaw = 0.5
+	p.jump_held = true
+	p.net_input = null
+	p.net_input = PackedByteArray([1, 2, 3])
+	_check(p.yaw == 0.5 and p.jump_held, "null and short data leave the input alone")

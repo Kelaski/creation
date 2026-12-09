@@ -185,11 +185,16 @@ func transmit_state(tick: int) -> void:
 		return
 
 	# Include properties we own
+	# [creation patch] The values just recorded for this tick are taken from the history, not read
+	# from the node again: record_state ran right before this, and reading a packed component
+	# (PackedState) packs it a second time (~100 us per simulated player per tick on the server).
 	var full_state := _PropertySnapshot.new()
+	var recorded := _state_history.get_snapshot(tick)
 
 	for property in _get_owned_state_props():
 		if _should_broadcast(property, tick):
-			full_state.set_value(property.to_string(), property.get_value())
+			var path := property.to_string()
+			full_state.set_value(path, recorded.get_value(path) if recorded.has(path) else property.get_value())
 
 	_on_transmit_state.emit(full_state, tick)
 
@@ -211,7 +216,6 @@ func transmit_state(tick: int) -> void:
 		if not off_tick:
 			# The recorded state where there is one (what the owner gets too), else the node's
 			var view_data: Array = []
-			var recorded := _state_history.get_snapshot(tick)
 			for path in view_state_paths:
 				if recorded.has(path):
 					view_data.append(recorded.get_value(path))

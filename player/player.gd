@@ -218,9 +218,7 @@ func configure_rollback() -> void:
 	# They sit on this node, not on the components: netfox only skips sending a player it did not
 	# re-simulate when the property's node has _rollback_tick (see the *_state properties).
 	var state: Array[String] = [":transform", ":velocity", ":motor_state", ":slots_state", ":weapon_state", ":life_state"]
-	var inputs: Array[String] = []
-	for prop: String in PlayerInput.INPUT_PROPS:
-		inputs.append("PlayerInput:" + prop)
+	var inputs: Array[String] = ["PlayerInput:net_input"]  # every field of INPUT_PROPS, packed
 	rollback.state_properties = state
 	rollback.input_properties = inputs
 	rollback.view_state_properties = [":view_place", ":view_state"]  # for everyone else (view_state)
