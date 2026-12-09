@@ -1,5 +1,6 @@
 **New**
 - Damage numbers and name tags can be made bigger or smaller in Settings > Interface.
+- The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
 - Damage numbers and name tags are 25% bigger by default.
