@@ -236,6 +236,11 @@ layout_mode = 2
 [node name="Buttons" type="HBoxContainer" parent="Margin/Root/Bar" unique_id=788656291]
 layout_mode = 2
 
+[node name="Settings" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1840273551]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Settings"
+
 [node name="InviteNote" type="Label" parent="Margin/Root/Bar/Buttons" unique_id=2137537284]
 unique_name_in_owner = true
 layout_mode = 2

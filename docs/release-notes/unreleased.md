@@ -1,4 +1,5 @@
 **New**
+- The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
