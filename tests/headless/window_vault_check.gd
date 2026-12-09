@@ -25,7 +25,8 @@ func _ready() -> void:
 	await _straight_on_jump_held()
 	await _airborne_slide()
 	await _short_run_up_keeps_run_speed()
-	await _off_center_at_40_degrees()
+	await _off_center_at_20_degrees()
+	await _not_at_35_degrees()
 	await _not_at_60_degrees()
 	await _not_walking_along_the_wall()
 	await _drop_needs_jump_held()
@@ -184,12 +185,20 @@ func _short_run_up_keeps_run_speed() -> void:
 	_check(fastest_in >= 6.5, "short run-up: across the sill at run pace (%.2f m/s)" % fastest_in)
 
 
-func _off_center_at_40_degrees() -> void:
-	var yaw: float = deg_to_rad(40.0)
-	await _place(_aimed(ORIGIN, ORIGIN.y, 3.0, 40.0, 0.5), Vector3.ZERO, yaw)
+func _off_center_at_20_degrees() -> void:
+	var yaw: float = deg_to_rad(20.0)
+	await _place(_aimed(ORIGIN, ORIGIN.y, 3.0, 20.0, 0.5), Vector3.ZERO, yaw)
 	var vaulted: bool = await _run(120, yaw)
-	_check(vaulted, "40 degrees, 0.5 m off center: vault starts")
-	_check(_p.global_position.z < ORIGIN.z - THICK - 0.3, "40 degrees, 0.5 m off center: through (z %.2f)" % (_p.global_position.z - ORIGIN.z))
+	_check(vaulted, "20 degrees, 0.5 m off center: vault starts")
+	_check(_p.global_position.z < ORIGIN.z - THICK - 0.3, "20 degrees, 0.5 m off center: through (z %.2f)" % (_p.global_position.z - ORIGIN.z))
+
+
+## The entry angle is 25 degrees (keter, 2026-12-08; was 45).
+func _not_at_35_degrees() -> void:
+	var yaw: float = deg_to_rad(35.0)
+	await _place(_aimed(ORIGIN, ORIGIN.y, 3.0, 35.0, 0.0), Vector3.ZERO, yaw)
+	var vaulted: bool = await _run(120, yaw)
+	_check(not vaulted, "35 degrees: no vault")
 
 
 func _not_at_60_degrees() -> void:
