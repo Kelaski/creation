@@ -13,6 +13,8 @@ signal robot_spawned(id: int)
 signal robot_died(id: int, killer: int, pos: Vector3)
 
 const SEND_HZ: float = 20.0
+## Server: each robot's positions are kept this long (s), for shots resolved as the shooter saw them.
+const HISTORY_S: float = 0.6
 ## Views show the robots this long behind the newest snapshot (s): two snapshots of slack.
 const INTERP_DELAY: float = 0.1
 ## The kinds by id, as spawns name them.
@@ -32,6 +34,7 @@ var server_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000
 var local_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
 
 var _robots: Dictionary[int, Robot] = {}
+var _history: Dictionary[int, Array] = {}  ## server: robot id -> [[time, feet], ...], oldest first
 var _views: Dictionary[int, RobotView] = {}
 var _next_id: int = 1
 var _send_t: float = 0.0
@@ -80,6 +83,7 @@ func kill(id: int, killer: int = 0) -> void:
 		return
 	var at: Vector3 = r.global_position
 	_robots.erase(id)
+	_history.erase(id)
 	_bodies.remove_child(r)
 	r.queue_free()
 	if multiplayer.multiplayer_peer != null:
@@ -125,12 +129,44 @@ func _physics_process(delta: float) -> void:
 	if running:
 		for r: Robot in _robots.values():
 			r.tick(delta)
+	_record()
 	_send_t += delta
 	if _send_t >= 1.0 / SEND_HZ:
 		_send_t = fmod(_send_t, 1.0 / SEND_HZ)
 		if multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty():
 			var snap: Array = snapshot()
 			_ev_snap.rpc(snap[0], snap[1], snap[2], snap[3])
+
+
+func _record() -> void:
+	var now: float = server_time.call() as float
+	for id: int in _robots:
+		var h: Array = _history.get(id, [])
+		h.append([now, _robots[id].global_position])
+		while h.size() > 2 and float(h[0][0]) < now - HISTORY_S:
+			h.pop_front()
+		_history[id] = h
+
+
+## Server: where robot `id`'s feet were `ago` seconds back (its oldest kept position at most; its
+## position now without history).
+func position_ago(id: int, ago: float) -> Vector3:
+	var r: Robot = _robots.get(id)
+	if r == null:
+		return Vector3.INF
+	var h: Array = _history.get(id, [])
+	if h.is_empty() or ago <= 0.0:
+		return r.global_position
+	var t: float = (server_time.call() as float) - ago
+	if t <= float(h[0][0]):
+		return h[0][1] as Vector3
+	for i: int in range(h.size() - 1, -1, -1):
+		if float(h[i][0]) <= t:
+			if i == h.size() - 1:
+				return h[i][1] as Vector3
+			var w: float = (t - float(h[i][0])) / maxf(float(h[i + 1][0]) - float(h[i][0]), 0.0001)
+			return (h[i][1] as Vector3).lerp(h[i + 1][1] as Vector3, w)
+	return r.global_position
 
 
 ## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, move state per robot].

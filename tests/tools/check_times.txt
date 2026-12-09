@@ -75,3 +75,4 @@ robot_move_check 15
 robot_net_check 6
 scrapyard_nav_check 5
 scrapyard_wave_check 10
+scrapyard_combat_check 20

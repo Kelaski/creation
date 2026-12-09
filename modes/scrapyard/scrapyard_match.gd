@@ -13,6 +13,8 @@ signal phase_changed(phase: int, wave: int)
 signal wave_cleared(wave: int)
 ## Robots left in the wave (alive and queued) changed (every game).
 signal robots_left_changed(left: int)
+## The run is over: everyone died at once (every game). kills: peer id -> robots killed.
+signal run_over(wave: int, kills: Dictionary)
 
 enum Phase { IDLE, BREAK, WAVE, OVER }
 
@@ -26,6 +28,10 @@ const SPAWN_INTERVAL: float = 0.35
 const GATE_SPREAD: float = 2.5
 ## Robots pick their player again this often (s).
 const RETARGET_S: float = 0.25
+## A player's body is taken as this high (m) when robots reach for it.
+const PLAYER_HEIGHT: float = 1.8
+## The weapon name robot hits go by (kill feed, death screen).
+const ROBOT_WEAPON: String = "robot"
 
 ## Break between waves (s) and before the first (s).
 @export var break_seconds: float = 10.0
@@ -35,10 +41,14 @@ const RETARGET_S: float = 0.25
 ## Server: the arena the run is on (its collision is baked into the routes; its streets' gates are
 ## the robots' entry points).
 var arena: Arena
-## Server: the living players' feet, peer id -> position. The map fills it from its players.
-var players: Callable = func() -> Dictionary: return {}
-## Server: how many players the run is for (wave sizes). Default: the living ones, at least 1.
-var player_count: Callable = func() -> int: return maxi((players.call() as Dictionary).size(), 1)
+## Server: the players' Combat (their health, hits on them, revivals). With it, `players` and
+## `player_count` come from its players and robots hurt them; without it (tests), they are set.
+var combat: Combat
+## Server: the targets robots go after, peer id -> feet: the living players, cloaked (Hider) ones
+## left out unless nobody else is left.
+var players: Callable = _living_players
+## Server: how many players the run is for (wave sizes), at least 1.
+var player_count: Callable = func() -> int: return maxi(combat.player_ids().size() if combat != null else (players.call() as Dictionary).size(), 1)
 
 var phase: Phase = Phase.IDLE
 var wave: int = 0
@@ -57,6 +67,7 @@ var _gate_i: int = 0
 var _gates: Array[Vector3] = []
 var _kills: Dictionary[int, int] = {}
 var _seed: int = 0
+var _attack_t: Dictionary[int, float] = {}  ## server: robot id -> seconds until it can hit again
 
 
 func _ready() -> void:
@@ -74,6 +85,13 @@ func _is_server() -> bool:
 
 
 # --- server -----------------------------------------------------------------------------------
+
+## Server: hooks the run into Combat: robots become its targets, deaths are watched for a wipe.
+func use_combat(c: Combat) -> void:
+	combat = c
+	combat.targets = ScrapyardTargets.new(self)
+	combat.died.connect(_on_player_died)
+
 
 ## Server: bakes the routes and starts the run with the first break.
 func start() -> void:
@@ -102,24 +120,40 @@ func start_wave(n: int) -> void:
 	_tell_left()
 
 
-## Server: the run is over (everyone died). Robots stop.
+## Server: the run is over (everyone died). Robots stop; every game hears the wave and kills.
 func end_run() -> void:
 	_queue.clear()
 	swarm.running = false
 	_set_phase(Phase.OVER, 0.0)
+	if multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty():
+		_ev_run_over.rpc(wave, _kills)
+	run_over.emit(wave, kills())
 
 
-## Server: robot `id` takes `amount` damage from peer `attacker`. True when it dies of it.
-func robot_hit(id: int, attacker: int, amount: float) -> bool:
+## Server: robot `id` takes `amount` damage from peer `attacker`. True when it dies of it. The
+## attacker's game gets a hit marker.
+func robot_hit(id: int, attacker: int, amount: float, head: bool = false) -> bool:
 	var r: Robot = swarm.robot(id)
-	if r == null or amount <= 0.0:
+	if r == null or amount <= 0.0 or phase == Phase.OVER:
 		return false
 	r.hp -= amount
-	if r.hp > 0.0:
+	var dead: bool = r.hp <= 0.0
+	_confirm_hit(attacker, id, amount, head, dead)
+	if not dead:
 		return false
 	_kills[attacker] = _kills.get(attacker, 0) + 1
+	_attack_t.erase(id)
 	swarm.kill(id, attacker)
 	return true
+
+
+func _confirm_hit(attacker: int, id: int, amount: float, head: bool, dead: bool) -> void:
+	if attacker == 0:
+		return
+	if multiplayer.multiplayer_peer == null or attacker == multiplayer.get_unique_id():
+		_ev_hit.call(id, amount, head, dead)
+	elif attacker in multiplayer.get_peers():
+		_ev_hit.rpc_id(attacker, id, amount, head, dead)
 
 
 func kills_of(id: int) -> int:
@@ -157,6 +191,7 @@ func _physics_process(delta: float) -> void:
 				start_wave(wave + 1)
 		Phase.WAVE:
 			_spawn_step(delta)
+			_melee(delta)
 			_retarget_t -= delta
 			if _retarget_t <= 0.0:
 				_retarget_t = RETARGET_S
@@ -164,6 +199,7 @@ func _physics_process(delta: float) -> void:
 			if _queue.is_empty() and swarm.alive_count() == 0:
 				wave_cleared.emit(wave)
 				_set_phase(Phase.BREAK, break_seconds)
+				_revive()
 
 
 func _spawn_step(delta: float) -> void:
@@ -213,6 +249,74 @@ func _retarget_one(r: Robot, at: Dictionary) -> void:
 			r.target = p
 
 
+## Server: the living players' feet; cloaked ones only when nobody else is left.
+func _living_players() -> Dictionary:
+	var seen: Dictionary = {}
+	var cloaked: Dictionary = {}
+	if combat == null:
+		return seen
+	for id: int in combat.player_ids():
+		var p: Player = combat.player_of(id)
+		if p == null or not combat.is_alive(p):
+			continue
+		if p.slots.invis_t > 0.0:
+			cloaked[id] = p.global_position
+		else:
+			seen[id] = p.global_position
+	return seen if not seen.is_empty() else cloaked
+
+
+## Server: robots next to a living player hit them, each at its kind's pace. Bubble soaks it,
+## Interlink shares it (Combat.hurt).
+func _melee(delta: float) -> void:
+	if combat == null:
+		return
+	var bodies: Dictionary = {}
+	for id: int in combat.player_ids():
+		var p: Player = combat.player_of(id)
+		if p != null and combat.is_alive(p):
+			bodies[id] = p.global_position
+	for r: Robot in swarm.robots():
+		var t: float = _attack_t.get(r.id, 0.0) - delta
+		_attack_t[r.id] = t
+		if t > 0.0:
+			continue
+		var at: Vector3 = r.global_position
+		for id: int in bodies:
+			var feet: Vector3 = bodies[id]
+			var flat: float = Vector2(feet.x - at.x, feet.z - at.z).length()
+			var over: bool = feet.y + PLAYER_HEIGHT > at.y and feet.y < at.y + r.kind.height
+			if flat <= r.kind.reach and over:
+				combat.hurt(id, 0, r.kind.damage, false, ROBOT_WEAPON)
+				_attack_t[r.id] = r.kind.attack_interval
+				break
+
+
+## Server, a wave cleared: the dead come back at a spawn, everyone's health refills, and the
+## loadout a dead player picked starts now (Combat.round_reset), announced ahead as respawns are.
+func _revive() -> void:
+	if combat == null:
+		return
+	var spawns: Dictionary[int, Vector3] = {}
+	for id: int in combat.player_ids():
+		var p: Player = combat.player_of(id)
+		if p != null and not combat.is_alive(p):
+			spawns[id] = combat.find_spawn(id)
+	var tick: int = int(combat.now_tick.call()) + Combat.respawn_lead()
+	combat.round_reset(spawns, tick, "wave@%d" % wave)
+
+
+## Server: a player died. Everyone dead at once ends the run.
+func _on_player_died(_info: Dictionary) -> void:
+	if not _is_server() or combat == null or phase == Phase.OVER or phase == Phase.IDLE:
+		return
+	for id: int in combat.player_ids():
+		var p: Player = combat.player_of(id)
+		if p != null and combat.is_alive(p):
+			return
+	end_run()
+
+
 func _on_robot_died(_id: int, _killer: int, _at: Vector3) -> void:
 	if _is_server():
 		_tell_left()
@@ -241,6 +345,22 @@ func _ev_phase(p: int, w: int, seconds: float) -> void:
 	wave = w
 	_phase_t = seconds
 	phase_changed.emit(p, w)
+
+
+## The shooter's game: their shot hit robot `id` (a hit marker; a damage number).
+@rpc("authority", "call_remote", "reliable")
+func _ev_hit(id: int, amount: float, head: bool, dead: bool) -> void:
+	var c: Combat = combat if combat != null else get_node_or_null(^"../Combat") as Combat
+	if c != null:
+		c.hit_confirmed.emit(-id, amount, head, dead)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ev_run_over(w: int, k: Dictionary) -> void:
+	wave = w
+	_kills.assign(k)
+	phase = Phase.OVER
+	run_over.emit(w, k)
 
 
 @rpc("authority", "call_remote", "reliable")
