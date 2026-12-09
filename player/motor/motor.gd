@@ -913,7 +913,9 @@ func _walk_or_steer(delta: float) -> void:
 		base = tuning.sprint
 	base *= _speed_mult()
 	var target: Vector3 = _wish * base
-	if _on_floor:
+	if _on_floor and tuning.grippy_ground:
+		_grip_ground(base, target, delta)
+	elif _on_floor:
 		if land_grace_left > 0.0 and _speed_now > base and _wish != Vector3.ZERO:
 			# Just landed faster than you run: no friction yet, so a hop now keeps it all. Only
 			# while you hold a movement key: with none you stop (below).
@@ -940,6 +942,32 @@ func _walk_or_steer(delta: float) -> void:
 			hvel = hvel.move_toward(target, (tuning.accel if _wish != Vector3.ZERO else tuning.decel) * delta)
 	else:
 		hvel = _air_strafe(base, delta)
+
+
+## Grippy ground movement (tuning.grippy_ground): like _walk_or_steer's old branches, minus the
+## landing arc, with the hop window only while you keep heading the way you're moving, and with
+## speed above your run speed kept only along your keys.
+func _grip_ground(base: float, target: Vector3, delta: float) -> void:
+	if _wish == Vector3.ZERO:
+		# No movement keys: stop as quickly as from a walk, whatever your speed.
+		hvel = hvel.move_toward(Vector3.ZERO, tuning.decel * delta)
+		return
+	var wn: Vector3 = _wish.normalized()
+	var along: float = hvel.dot(wn)
+	if land_grace_left > 0.0 and _speed_now > base and along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg)):
+		# Just landed faster than you run, still heading the same way: no friction yet, so a hop
+		# now keeps it all.
+		hvel = _air_strafe(base, delta)
+		return
+	if _speed_now <= base + 0.2:
+		hvel = hvel.move_toward(target, tuning.accel * delta)
+		return
+	# Faster than you run: what isn't along your keys goes at ground acceleration; speed along
+	# them bleeds off slowly (or builds up to your run speed).
+	var across: Vector3 = (hvel - wn * along).move_toward(Vector3.ZERO, tuning.accel * delta)
+	var cap: float = base * minf(_wish.length(), 1.0)
+	var spd: float = maxf(cap, along - tuning.overspeed_friction * delta) if along > cap else move_toward(along, cap, tuning.accel * delta)
+	hvel = across + wn * spd
 
 
 func _air_strafe(base: float, delta: float) -> Vector3:

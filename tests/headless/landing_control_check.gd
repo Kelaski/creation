@@ -1,63 +1,103 @@
 extends MoveTestBase
-## Landing from air movement: how far you slide on in your old direction after touching down
-## while steering somewhere new. Exits 0 on a pass:
+## Grippy ground movement (MoveTuning.grippy_ground, decision 2026-12-09-grippy-ground): after a
+## landing, and on the ground above run speed, you can cut sideways or back at once, while hops,
+## straight-line speed and landing slides keep working. With the flag off, the old movement is
+## unchanged. Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/landing_control_check.tscn
 
 
 func _ready() -> void:
 	await _setup()
-	for spd: float in [7.4, 10.0, 13.0]:
-		for name: String in ["right", "back", "fwd_right", "none", "fwd"]:
-			await _measure(spd, name)
-	await _ground("right")
-	await _ground("back")
+	var t: MoveTuning = _p.motor.tuning
+	t.grippy_ground = true
+	# Stopping 13 m/s at ground acceleration (60 m/s2) takes 1.4 m at best; the old way took 3.7.
+	for spd: float in [7.4, 13.0]:
+		var lim: float = 0.6 + spd * spd / (2.0 * t.accel)
+		var r: float = await _land_carry(spd, Vector2(1, 0))
+		_check(r <= lim, "grip: landing at %.1f m/s, then right: %.2f m on forward" % [spd, r])
+		var b: float = await _land_carry(spd, Vector2(0, 1))
+		_check(b <= lim, "grip: landing at %.1f m/s, then back: %.2f m on forward" % [spd, b])
+	var g: float = await _ground_carry(Vector2(1, 0))
+	_check(g <= 0.7, "grip: sprint, then right: %.2f m on forward" % g)
+	var straight: float = await _land_speed_after(13.0, 0.3)
+	# land_grace (0.12 s) with no friction, then 8 m/s2: 13 - 8 * 0.18 = 11.56.
+	_check(absf(straight - 11.56) <= 0.15, "grip: straight on after a 13 m/s landing, 0.3 s later %.2f m/s (as before)" % straight)
+	await _bhop_keeps_speed("grip")
+	await _crouch_landing_slides("grip")
+
+	t.grippy_ground = false  # the old movement, as it was
+	var old_r: float = await _land_carry(7.4, Vector2(1, 0))
+	_check(absf(old_r - 1.98) <= 0.05, "old: landing at 7.4 m/s, then right: %.2f m on forward (was 1.98)" % old_r)
+	var old_g: float = await _ground_carry(Vector2(1, 0))
+	_check(absf(old_g - 1.21) <= 0.05, "old: sprint, then right: %.2f m on forward (was 1.21)" % old_g)
+	await _bhop_keeps_speed("old")
+	t.grippy_ground = true
 	_finish()
 
 
-func _ground(name: String) -> void:
+## Falls from 1.2 m moving -z at spd, holding forward in the air and `move` from the landing tick
+## on. Returns how far past the landing spot you carried on along -z.
+func _land_carry(spd: float, move: Vector2) -> float:
+	await _place(Vector3(0, 1.2, 70), Vector3(0, 0, -spd))
+	var landed_z: float = INF
+	var carry: float = 0.0
+	for i: int in 120:
+		_set_input(move if _p.motor.contact_floor else Vector2(0, -1), 0.0)
+		await _step()
+		if landed_z == INF and _p.motor.contact_floor:
+			landed_z = _p.global_position.z
+		if landed_z != INF:
+			carry = maxf(carry, landed_z - _p.global_position.z)
+	return carry
+
+
+## Speed `secs` after landing at spd while holding forward all along.
+func _land_speed_after(spd: float, secs: float) -> float:
+	await _place(Vector3(0, 1.2, 70), Vector3(0, 0, -spd))
+	var after: int = -1
+	for i: int in 120:
+		_set_input(Vector2(0, -1), 0.0)
+		await _step()
+		if after < 0 and _p.motor.contact_floor:
+			after = roundi(secs / DT)
+		elif after > 0:
+			after -= 1
+			if after == 0:
+				return _hspeed()
+	return -1.0
+
+
+## Sprints for a second, then holds `move`: how far you carry on forward.
+func _ground_carry(move: Vector2) -> float:
 	await _place(Vector3(0, 0.05, 70))
 	for i: int in 60:
 		_set_input(Vector2(0, -1), 0.0)
 		await _step()
 	var z0: float = _p.global_position.z
 	var carry: float = 0.0
-	var t_stop: float = -1.0
 	for i: int in 60:
-		_set_input(_input_for(name), 0.0)
+		_set_input(move, 0.0)
 		await _step()
 		carry = maxf(carry, z0 - _p.global_position.z)
-		if t_stop < 0.0 and _p.velocity.z > -0.5:
-			t_stop = i * DT
-	print("PROBE ground sprint in=%s carry=%.2f m stop=%.2f s" % [name, carry, t_stop])
+	return carry
 
 
-func _input_for(name: String) -> Vector2:
-	match name:
-		"right": return Vector2(1, 0)
-		"back": return Vector2(0, 1)
-		"fwd_right": return Vector2(1, -1).normalized()
-		"fwd": return Vector2(0, -1)
-	return Vector2.ZERO
-
-
-## Falls from 1.2 m moving -z at spd, holding the input from just before landing. Returns how far
-## past the landing spot you carried on along -z, and how long until you stop moving along -z.
-func _measure(spd: float, name: String) -> Dictionary:
-	await _place(Vector3(0, 1.2, 70), Vector3(0, 0, -spd))
-	var landed_z: float = INF
-	var t_land: int = -1
-	var carry: float = 0.0
-	var t_stop: float = -1.0
-	for i: int in 150:
-		# Forward in the air (as you'd hold it), the new direction from the landing tick on.
-		_set_input(_input_for(name) if _p.motor.contact_floor else Vector2(0, -1), 0.0)
+func _bhop_keeps_speed(tag: String) -> void:
+	await _place(Vector3(0, 0.05, 70), Vector3(0, 0, -12))
+	var hops_start: int = _p.motor.jump_count
+	for i: int in 240:
+		_set_input(Vector2(0, -1), 0.0, true, true)
 		await _step()
-		if t_land < 0 and _p.motor.contact_floor:
-			t_land = i
-			landed_z = _p.global_position.z
-		if t_land >= 0:
-			carry = maxf(carry, landed_z - _p.global_position.z)
-			if t_stop < 0.0 and _p.velocity.z > -0.5:
-				t_stop = (i - t_land) * DT
-	print("PROBE spd=%.1f in=%s carry=%.2f m stop=%.2f s end_v=(%.2f, %.2f)" % [spd, name, carry, t_stop, _p.velocity.x, _p.velocity.z])
-	return {"carry": carry, "stop": t_stop}
+	_check(_p.motor.jump_count - hops_start >= 5, "%s: bhop hops" % tag)
+	_check(_hspeed() >= 11.5, "%s: bhop keeps speed (%.2f)" % [tag, _hspeed()])
+
+
+## Crouch held through a fast landing still slides on, past run speed.
+func _crouch_landing_slides(tag: String) -> void:
+	await _place(Vector3(0, 1.2, 70), Vector3(0, 0, -10))
+	var slid: bool = false
+	for i: int in 60:
+		_set_input(Vector2(0, -1), 0.0, false, false, true, i == 0)
+		await _step()
+		slid = slid or (_p.motor.contact_floor and _p.motor.sliding)
+	_check(slid and _hspeed() > 7.4, "%s: crouch landing slides (%.2f m/s)" % [tag, _hspeed()])

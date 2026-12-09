@@ -25,6 +25,15 @@ extends Resource
 @export var land_arc_time: float = 0.5  ## after landing, a new direction arcs round...
 @export var land_turn_rate: float = 5.0  ## ...at up to this many radians a second
 
+@export_group("Experimental")
+## Grippy ground movement (decision 2026-12-09-grippy-ground, a test): on the ground above your
+## run speed, and just after landing, momentum you aren't steering along dies at `accel`, so you
+## can cut sideways or back at once; speed along your keys still bleeds at overspeed_friction.
+## No landing arc, and the land_grace hop window only while you hold within grip_grace_deg of
+## your motion. Slides are untouched. Off = the old movement, exactly.
+@export var grippy_ground: bool = true
+@export_range(0.0, 90.0, 0.5) var grip_grace_deg: float = 45.0
+
 @export_group("Air")
 @export var air_accel: float = 19.2  ## air control below your run speed
 @export var air_strafe_accel: float = 40.0
