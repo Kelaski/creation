@@ -115,7 +115,7 @@ func mantle_height(dir: Vector3, max_h: float) -> float:
 	return best
 
 
-const VAULT_FACE_HEIGHTS: Array[float] = [0.15, 0.5, 0.9, 1.25]  ## where to look for the wall under a sill
+const VAULT_FACE_HEIGHTS: Array[float] = [0.15, 0.5, 0.9, 1.25, 1.6, 2.0]  ## where (above your feet) to look for the window's wall
 const VAULT_SIDE_SCAN: float = 1.5  ## how far along the wall to look for the opening's sides
 const VAULT_DEPTH_MAX: float = 1.5  ## deepest sill looked across for the far side
 const VAULT_DEPTH_STEP: float = 0.15
@@ -139,18 +139,24 @@ func window_vault(dir: Vector3, ahead: float, sill_min: float, sill_max: float, 
 	if flat.length_squared() < 0.0001:
 		return {}
 	flat = flat.normalized()
-	# The wall under the sill: the lowest face straight ahead.
-	var hit: Dictionary = {}
+	# A face straight ahead, lowest first: the wall under the sill, or, when you're level with the
+	# opening or above its sill (high in a jump), its lintel or the wall beside it. Furniture
+	# under a window (a bed) fails as a window, and the next face up is tried.
 	for h: float in VAULT_FACE_HEIGHTS:
-		if h > sill_max:
-			break
 		var from: Vector3 = pos + Vector3(0, h, 0)
 		var q := PhysicsRayQueryParameters3D.create(from, from + flat * (_t.radius + ahead), mask, [_body.get_rid()])
-		hit = space.intersect_ray(q)
-		if not hit.is_empty():
-			break
-	if hit.is_empty():
-		return {}
+		var hit: Dictionary = space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var w: Dictionary = _window_from_face(hit, flat, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
+		if not w.is_empty():
+			return w
+	return {}
+
+
+func _window_from_face(hit: Dictionary, flat: Vector3, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float, mask: int) -> Dictionary:
+	var space := _space()
+	var pos: Vector3 = _body.global_position
 	var n: Vector3 = hit.normal
 	if absf(n.y) > 0.3:
 		return {}
@@ -161,16 +167,24 @@ func window_vault(dir: Vector3, ahead: float, sill_min: float, sill_max: float, 
 	# The sill: a flat top just inside the face (a few depths in: a shop window's wall is thin).
 	var probe_x: Vector3 = Vector3.ZERO
 	var sill: float = -INF
-	for depth: float in VAULT_SILL_DEPTHS:
-		var px: Vector3 = face + into * depth
-		var q2 := PhysicsRayQueryParameters3D.create(Vector3(px.x, pos.y + sill_max + 0.3, px.z), Vector3(px.x, pos.y + sill_min, px.z), mask, [_body.get_rid()])
-		var top: Dictionary = space.intersect_ray(q2)
-		if not top.is_empty() and (top.normal as Vector3).y >= 0.7:
-			var y: float = (top.position as Vector3).y
-			if y - pos.y <= sill_max and y - pos.y >= sill_min:
-				probe_x = px
-				sill = y
-				break
+	# The ray down starts high enough for any sill in reach; when the face hit was a lintel (above
+	# your feet) and that start lies inside the wall over the opening, again from just under it.
+	var starts: Array[float] = [pos.y + sill_max + 0.3]
+	if face.y > pos.y + 0.3:
+		starts.append(face.y - 0.05)
+	for start_y: float in starts:
+		for depth: float in VAULT_SILL_DEPTHS:
+			var px: Vector3 = face + into * depth
+			var q2 := PhysicsRayQueryParameters3D.create(Vector3(px.x, start_y, px.z), Vector3(px.x, pos.y + sill_min, px.z), mask, [_body.get_rid()])
+			var top: Dictionary = space.intersect_ray(q2)
+			if not top.is_empty() and (top.normal as Vector3).y >= 0.7:
+				var y: float = (top.position as Vector3).y
+				if y - pos.y <= sill_max and y - pos.y >= sill_min:
+					probe_x = px
+					sill = y
+					break
+		if sill != -INF:
+			break
 	if sill == -INF:
 		return {}
 	# The opening's sides, at crouched-chest height above the sill: aim for the middle.

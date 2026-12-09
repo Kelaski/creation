@@ -8,6 +8,7 @@ extends MoveTestBase
 const ORIGIN: Vector3 = Vector3(300, 30, 0)  ## street-level window: wall plane at ORIGIN.z
 const UPPER: Vector3 = Vector3(300, 30, 60)  ## upper-floor window: 4 m drop on the far side
 const LOW_WALL: Vector3 = Vector3(300, 30, 120)  ## a 1 m wall with open sky over it
+const BED: Vector3 = Vector3(300, 30, 240)  ## a window with a bed under it inside (0.55 m tall, 1.6 m deep)
 const SHOP: Vector3 = Vector3(300, 30, 180)  ## a tall shop window: sill 0.7 m, 1.9 m gap (room to stand)
 const SILL: float = 1.0
 const TOP: float = 2.4
@@ -32,6 +33,8 @@ func _ready() -> void:
 	await _drop_needs_jump_held()
 	await _low_open_wall_is_left_to_the_mantle()
 	await _tall_shop_window()
+	await _fast_run_ins()
+	await _over_a_bed_in_a_jump()
 	await _replay_matches_through_a_vault()
 	_finish()
 
@@ -76,6 +79,10 @@ func _build() -> void:
 	_box(Motor.L_SOLID, LOW_WALL + Vector3(0, -0.25, 0), Vector3(20, 0.5, 20))
 	_wall_with_window(LOW_WALL, LOW_WALL.y, LOW_WALL.y + SILL, 0.0)
 	_box(Motor.L_WALL, LOW_WALL + Vector3(0, SILL * 0.5, -THICK * 0.5), Vector3(8, SILL, THICK))
+	# A window with a bed under it, on the far (-z) side.
+	_box(Motor.L_SOLID, BED + Vector3(0, -0.25, 0), Vector3(20, 0.5, 20))
+	_wall_with_window(BED, BED.y, BED.y + SILL, BED.y + TOP)
+	_box(Motor.L_WALL, BED + Vector3(0, 0.275, -THICK - 0.8), Vector3(2.0, 0.55, 1.6))
 	# Tall shop window.
 	_box(Motor.L_SOLID, SHOP + Vector3(0, -0.25, 0), Vector3(20, 0.5, 20))
 	_wall_with_window(SHOP, SHOP.y, SHOP.y + 0.7, SHOP.y + 2.6)
@@ -240,6 +247,59 @@ func _tall_shop_window() -> void:
 	var vaulted: bool = await _run(90, 0.0)
 	_check(vaulted, "tall shop window (room to stand): vault starts")
 	_check(_p.global_position.z < SHOP.z - THICK - 0.3, "tall shop window: through (z %.2f)" % (_p.global_position.z - SHOP.z))
+
+
+## High speed (keter, 2026-12-08: "at high speeds it feels like im hitting the window more often
+## than going through it"): ground and airborne run-ins at bhop / slide / grapple speeds, straight
+## and off center, low and high in the air, all with jump held.
+func _fast_run_ins() -> void:
+	var fails: PackedStringArray = []
+	var tries: int = 0
+	for speed: float in [10.0, 14.0, 18.0]:
+		for height: float in [0.0, 0.5, 0.9, 1.2, 1.35]:  # feet above the floor at the start
+			for lateral: float in [0.0, 0.45]:  # m off the opening's middle
+				for deg: float in [0.0, 15.0]:
+					tries += 1
+					var yaw: float = deg_to_rad(deg)
+					var back: float = 6.0
+					var start: Vector3 = _aimed(ORIGIN, ORIGIN.y, back, deg, lateral)
+					start.y = ORIGIN.y + 0.05 + height
+					var dir: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
+					# Start low ones on a rising arc that peaks near `height` at the wall.
+					var vy: float = 0.0 if height == 0.0 else 2.0
+					await _place(start, dir * speed + Vector3(0, vy, 0), yaw)
+					var through: bool = false
+					for i: int in 90:
+						_set_input(Vector2(0, -1), yaw, false, true)
+						await _step()
+						if _p.global_position.z < ORIGIN.z - THICK - 0.4:
+							through = true
+							break
+					if not through:
+						fails.append("%.0f m/s h%.2f off%.2f %.0f deg" % [speed, height, lateral, deg])
+	_check(fails.is_empty(), "fast run-ins: %d of %d through (stuck: %s)" % [tries - fails.size(), tries, ", ".join(fails)])
+
+
+## From inside, jumping over a bed at the window: the bed's front must not stop the search for
+## the window's own wall.
+func _over_a_bed_in_a_jump() -> void:
+	var fails: PackedStringArray = []
+	for speed: float in [8.0, 12.0, 16.0]:
+		for h: float in [1.05, 1.15, 1.3]:  # feet at or over the sill, near the top of a jump
+			await _place(Vector3(BED.x, BED.y + h, BED.z - THICK - 5.0), Vector3(0, 1.2, speed), PI)
+			var through: bool = await _through_bed()
+			if not through:
+				fails.append("%.0f m/s h%.2f" % [speed, h])
+	_check(fails.is_empty(), "over a bed in a jump: out the window (stuck: %s)" % ", ".join(fails))
+
+
+func _through_bed() -> bool:
+	for i: int in 90:
+		_set_input(Vector2(0, -1), PI, false, true)
+		await _step()
+		if _p.global_position.z > BED.z + 0.4:
+			return true
+	return false
 
 
 ## netfox replays: from a state saved mid-vault, the same inputs end in the same place.

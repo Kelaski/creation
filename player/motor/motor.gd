@@ -29,6 +29,7 @@ const OOB_Y: float = -25.0
 ## its flat normal with the run direction): about 15 degrees off the wall's own plane.
 const RUN_HIT_DOT: float = -0.25
 const OOB_RESET_Y: float = 2.0
+const VAULT_HEAD_SPARE: float = 0.3  ## a crouched body may come in this far above a window's sill
 
 const STATE_PROPS: PackedStringArray = [
 	"pitch", "crouching", "sliding", "sprinting", "wallrunning",
@@ -997,7 +998,7 @@ func _try_start_vault() -> void:
 	else:
 		dir = _wish if _wish.length() > 0.3 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 	var w: Dictionary = _probe.window_vault(dir, tuning.vault_ahead + _speed_now * tuning.vault_ahead_time,
-			tuning.vault_sill_min if _on_floor else tuning.mantle_min, tuning.mantle_max,
+			tuning.vault_sill_min if _on_floor else -tuning.vault_air_above, tuning.mantle_max,
 			tuning.vault_max_deg, tuning.vault_drop_max, tuning.vault_lintel_max)
 	if w.is_empty():
 		return
@@ -1027,21 +1028,33 @@ func _climb_vault(delta: float) -> void:
 		return
 	crouching = true
 	_set_crouch_shape(true)
-	var along: Vector3 = Vector3(-vault_dir.z, 0.0, vault_dir.x)
-	var side: Vector3 = along * clampf((vault_face - pos).dot(along) * tuning.vault_center_rate, -tuning.vault_center_max, tuning.vault_center_max)
-	if pos.y < vault_top + 0.04:
+	# Feet onto the sill: up from below it, or down from a jump's height above it, quickly.
+	var target_y: float = vault_top + 0.06
+	var off_y: float = target_y - pos.y
+	var vy: float = clampf(off_y / tuning.mantle_rise_time, -tuning.mantle_rise_max, tuning.mantle_rise_max)
+	if off_y > 0.02:
 		if vault_t < tuning.vault_time - 0.4:
 			_end_vault()  # not getting up there (something overhead): give up
 			return
-		var vy: float = clampf((vault_top + 0.08 - pos.y) / tuning.mantle_rise_time, tuning.mantle_rise, tuning.mantle_rise_max)
-		_body.velocity.y = vy
-		# Pace the run-in to reach the wall as your feet clear the sill (no stop at the face).
-		var rise_left: float = maxf((vault_top + 0.04 - pos.y) / vy, delta)
-		var room: float = maxf(-depth - tuning.radius - 0.03, 0.0)
-		hvel = vault_dir * minf(vault_speed, room / rise_left) + side
-	else:
-		_body.velocity.y = 0.0
-		hvel = vault_dir * vault_speed + side
+		vy = maxf(vy, tuning.mantle_rise)
+	_body.velocity.y = vy
+	# Pace the run-in to reach the wall as your feet settle onto the sill (no stop at the face),
+	# and slide over to the opening's middle by then (at speed there's little time for it).
+	# Below the sill, wait for the feet to clear it; above it, only when high enough for the head
+	# to meet the lintel (a crouched body has room to spare in any window it found).
+	var settle_left: float = 0.0
+	if off_y > 0.02:
+		settle_left = off_y / maxf(vy, 0.1)
+	elif off_y < -VAULT_HEAD_SPARE:
+		settle_left = (-off_y - VAULT_HEAD_SPARE) / maxf(-vy, 0.1)
+	var room: float = maxf(-depth - tuning.radius - 0.03, 0.0)
+	var fwd: float = vault_speed if settle_left <= delta else minf(vault_speed, room / settle_left)
+	var along: Vector3 = Vector3(-vault_dir.z, 0.0, vault_dir.x)
+	var lateral: float = (vault_face - pos).dot(along)
+	var to_face: float = maxf(-depth, 0.0) / maxf(fwd, 0.5)
+	var side_max: float = maxf(tuning.vault_center_max, vault_speed * 0.5)
+	var side_v: float = clampf(lateral / maxf(to_face, 1.0 / tuning.vault_center_rate), -side_max, side_max)
+	hvel = vault_dir * fwd + along * side_v
 
 
 func _end_vault() -> void:

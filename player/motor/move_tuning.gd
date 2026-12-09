@@ -53,6 +53,7 @@ extends Resource
 
 @export_group("Window vault")
 @export var vault_sill_min: float = 0.25  ## on the ground, a sill at least this high above your feet (up to mantle_max)
+@export var vault_air_above: float = 0.7  ## in the air, your feet may be up to this far above the sill (you drop onto it)
 @export var vault_lintel_max: float = 2.2  ## a window has a top this close over its sill (open sky: a wall, the mantle's)
 @export var vault_max_deg: float = 25.0  ## moving at most this far off straight into the window
 @export var vault_ahead: float = 0.3  ## looks this far past your capsule for the wall...
