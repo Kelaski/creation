@@ -459,7 +459,7 @@ func _on_lobby_created(result: int, id: int) -> void:
 	lobby_id = id
 	Steam.setLobbyJoinable(id, true)
 	set_lobby_data("game", LOBBY_GAME)
-	set_lobby_data("version", GameVersion.CURRENT)
+	set_lobby_data("version", GameVersion.current())
 	set_lobby_data("name", persona_name())
 	set_lobby_data("host", str(Steam.getSteamID()))
 	set_lobby_data("mode", "ffa")

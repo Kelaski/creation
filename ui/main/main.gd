@@ -418,7 +418,7 @@ func _quick_search() -> void:
 func _on_quick_listed(found: Array[Dictionary]) -> void:
 	if _quick == null:
 		return  # canceled meanwhile
-	var id: int = _quick.next(found, GameVersion.CURRENT, Lobby.bans.ids())
+	var id: int = _quick.next(found, GameVersion.current(), Lobby.bans.ids())
 	var q: QuickPlay = _quick
 	if id != 0:
 		join_steam(id)

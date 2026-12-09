@@ -40,6 +40,7 @@ const G_BLAST: StringName = &"fx_blast"
 var link_beams: LinkBeams
 ## Spent casings (made in attach).
 var casings: Casings
+var _recoils: Dictionary = {}  ## player instance id -> RecoilState (your own shots only)
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
 ## Meshes and materials made once and shared by every effect of a kind (a new mesh and material per
 ## shot was a fresh resource for the renderer each time, and the local flash's view material cache
@@ -140,7 +141,37 @@ func _kick(p: Player, weapon_id: String) -> void:
 	var k: float = w.kick
 	if w is RifleStats:
 		k += (w as RifleStats).ads_kick * p.weapon.ads_t  # aimed in, the AR climbs a little more
+	if w is RifleStats and not (w as RifleStats).pattern.is_empty():
+		var kick_deg: Vector2 = _recoil_of(p).shot(w as RifleStats, k, Time.get_ticks_msec() / 1000.0)
+		_apply_look(p, kick_deg)
+		return
 	p.input.pitch = clampf(p.input.pitch + deg_to_rad(k * 0.35), -limit, limit)
+
+
+## Moves your look by `deg` (x sideways, + right; y up), the pitch held inside its limit.
+func _apply_look(p: Player, deg: Vector2) -> void:
+	var limit: float = deg_to_rad(PlayerInput.PITCH_LIMIT_DEG)
+	p.input.pitch = clampf(p.input.pitch + deg_to_rad(deg.y), -limit, limit)
+	p.input.yaw -= deg_to_rad(deg.x)
+
+
+func _recoil_of(p: Player) -> RecoilState:
+	var id: int = p.get_instance_id()
+	if not _recoils.has(id):
+		_recoils[id] = RecoilState.new()
+	return _recoils[id]
+
+
+## A spray's slight return once the gun has stopped (RecoilState.settle).
+func _process(delta: float) -> void:
+	for id: int in _recoils.keys():
+		var p: Player = instance_from_id(id) as Player
+		if p == null or not is_instance_valid(p):
+			_recoils.erase(id)
+			continue
+		var back: Vector2 = (_recoils[id] as RecoilState).settle(Weapons.of("ar") as RifleStats, Time.get_ticks_msec() / 1000.0, delta)
+		if back != Vector2.ZERO:
+			_apply_look(p, back)
 
 
 # ---- Combat events

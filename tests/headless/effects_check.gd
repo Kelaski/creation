@@ -106,15 +106,21 @@ func _other_players_shot() -> void:
 
 
 func _recoil_nudges_pitch() -> void:
-	_p.input.pitch = 0.0
-	_fire(80)
-	var want: float = deg_to_rad((Weapons.of("ar") as WeaponStats).kick * 0.35)
-	_check(is_equal_approx(_p.input.pitch, want), "recoil kicks the look up by kick * 0.35 degrees (%f vs %f)" % [_p.input.pitch, want])
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
-	_p.weapon.ads_t = 1.0
+	_fx._recoils.clear()  # earlier shots in this run are not part of this spray
 	_p.input.pitch = 0.0
+	_p.input.yaw = 0.0
+	_fire(80)
+	var want: float = deg_to_rad(ar.pattern[0].y * ar.kick * 0.35)
+	_check(is_equal_approx(_p.input.pitch, want), "the AR's first shot kicks the look up by the pattern's first point (%f vs %f)" % [_p.input.pitch, want])
+	_p.weapon.ads_t = 1.0
+	_fx._recoils.clear()
+	_fx._recoil_of(_p).shot(ar, ar.kick, Time.get_ticks_msec() / 1000.0)  # the spray's first shot
+	_p.input.pitch = 0.0
+	_p.input.yaw = 0.0
 	_fire(85)
-	_check(is_equal_approx(_p.input.pitch, deg_to_rad((ar.kick + ar.ads_kick) * 0.35)), "aimed in, the AR kicks a little more (%f)" % _p.input.pitch)
+	# 5 s of wall time never passed, so this is the pattern's second point; aimed, the kick is smaller
+	_check(_p.input.pitch > 0.0 and _p.input.pitch < deg_to_rad(ar.pattern[1].y * ar.kick * 0.35), "aimed in, the AR kicks less than at the hip (%f)" % _p.input.pitch)
 	_p.weapon.ads_t = 0.0
 	_p.input.pitch = deg_to_rad(88.99)
 	_fire(90)
