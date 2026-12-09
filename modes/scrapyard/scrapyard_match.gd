@@ -73,6 +73,21 @@ var _seed: int = 0
 var _attack_t: Dictionary[int, float] = {}  ## server: robot id -> seconds until it can hit again
 
 
+## The weapon a kind of robot's hits are reported with ("robot:heavy"): the kill feed and death
+## screen name the kind from it (robot_name).
+static func robot_weapon(kind_id: StringName) -> String:
+	return "%s:%s" % [ROBOT_WEAPON, kind_id]
+
+
+## "heavy robot" for a robot's weapon (robot_weapon), "" for anything else.
+static func robot_name(weapon: String) -> String:
+	if weapon == ROBOT_WEAPON:
+		return "robot"
+	if not weapon.begins_with(ROBOT_WEAPON + ":"):
+		return ""
+	return "%s robot" % weapon.substr(ROBOT_WEAPON.length() + 1).replace("_", " ")
+
+
 func _ready() -> void:
 	swarm = RobotSwarm.new()
 	swarm.name = "Swarm"
@@ -294,7 +309,7 @@ func _melee(delta: float) -> void:
 			var flat: float = Vector2(feet.x - at.x, feet.z - at.z).length()
 			var over: bool = feet.y + PLAYER_HEIGHT > at.y and feet.y < at.y + r.kind.height
 			if flat <= r.kind.reach and over:
-				combat.hurt(id, 0, r.kind.damage, false, ROBOT_WEAPON)
+				combat.hurt(id, 0, r.kind.damage, false, robot_weapon(r.kind.id))
 				_attack_t[r.id] = r.kind.attack_interval
 				break
 

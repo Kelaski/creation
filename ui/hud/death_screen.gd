@@ -148,6 +148,8 @@ func _on_died(info: Dictionary) -> void:
 	var head: bool = bool(info.get("head", false))
 	if killer == _me:
 		_killer.text = "You killed yourself"
+	elif ScrapyardMatch.robot_name(weapon) != "":
+		_killer.text = "Killed by a %s" % ScrapyardMatch.robot_name(weapon)
 	elif killer <= 0:
 		_killer.text = "You died"
 	else:
