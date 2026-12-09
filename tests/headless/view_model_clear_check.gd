@@ -28,6 +28,8 @@ var _vm: ViewModel
 ## Where a gun's top edge may sit on screen while carried at the chest, as shares of the half-height
 ## above center: high enough that some of it shows, low enough that it stays in the lower half.
 const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
+## The same for the rifle's top edge at the hip, at most.
+const HIP_TOP: float = -0.02
 
 var _w: PlayerWeapon
 var _cam: Camera3D
@@ -49,6 +51,9 @@ func _ready() -> void:
 		_hip_hold(id)
 		_aimed_stock(id)
 		_steady(id)
+		if id == "ar":
+			_hip_low(id)
+			_punch(id)
 		_chest_low_fov(id)
 		_never_culled(id)
 		if id == "shotgun":
@@ -110,6 +115,45 @@ func _hip_hold(id: String) -> void:
 	_check(mx < gx - 0.2 and mx > 0.0, "%s: the muzzle turns in towards the crosshair (%.2f across, grip %.2f)" % [id, mx, gx])
 	var share: float = _stock_share(id)
 	_check(share < 0.3, "%s: only a sliver of the stock shows at the hip (%.0f%% of it in view)" % [id, share * 100.0])
+
+
+## At the hip the rifle points ahead, not up: all of it (its tall front sight too) stays below the
+## crosshair at every Weapon FOV, also where a low one slides the drawing up (ViewModel._update_shift).
+func _hip_low(id: String) -> void:
+	var was: float = GameSettings.weapon_fov
+	for fov: float in [GameSettings.WEAPON_FOV_MAX, 100.0, 80.0, 70.0, GameSettings.WEAPON_FOV_MIN]:
+		GameSettings.weapon_fov = fov
+		_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+		var top: float = _top_edge(id)
+		_check(top < HIP_TOP, "%s: at the hip at Weapon FOV %d it stays below the crosshair (top edge %.2f of the half-height)" % [id, int(fov), top])
+	GameSettings.weapon_fov = was
+	_vm._process(0.0)
+
+
+## Each rifle shot punches the gun straight back into you more than it flips the muzzle up, at the hip
+## and (less) aimed, and it is home before the next shot; aimed, the front post then sits on the axis.
+func _punch(id: String) -> void:
+	for ads: float in [0.0, 1.0]:
+		var how: String = "aimed" if ads > 0.0 else "at the hip"
+		for hz: float in [60.0, 144.0]:
+			_pose_state(ads, -1.0, true, 0.0, 10.0, 0.0)
+			var rest: Transform3D = _vm.transform
+			var back: float = 0.0
+			var up: float = 0.0
+			_vm.on_fired()
+			var t: float = 0.0
+			while t + 1.0 / hz < _interval():
+				_vm._process(1.0 / hz)
+				t += 1.0 / hz
+				back = maxf(back, _vm.position.z - rest.origin.z)
+				up = maxf(up, rad_to_deg(_vm.rotation.x - rest.basis.get_euler().x))
+			var want: Vector2 = Vector2(0.02, 0.045) if ads > 0.0 else Vector2(0.03, 0.06)
+			_check(back > want.x and back < want.y, "%s: %s a shot punches it back %.1f cm (%d Hz)" % [id, how, back * 100.0, int(hz)])
+			_check(up > 0.3 and up < 2.5, "%s: %s with little muzzle rise (%.1f degrees, %d Hz)" % [id, how, up, int(hz)])
+			_vm._process(_interval() - t)
+			_check(_vm.position.distance_to(rest.origin) < 0.001 and _vm.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()) < 0.002,
+				"%s: %s home again before the next shot (%d Hz, %.1f mm off)" % [id, how, int(hz), _vm.position.distance_to(rest.origin) * 1000.0])
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 
 
 ## Aimed (as CoD): the sights close to the eye and the stock out of view.

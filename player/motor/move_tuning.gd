@@ -51,6 +51,19 @@ extends Resource
 @export var mantle_slide_window: float = 0.6  ## ...within this long
 @export var mantle_reach: PackedFloat32Array = PackedFloat32Array([0.15, 0.45])  ## past the wall's face to look for the top
 
+@export_group("Window vault")
+@export var vault_sill_min: float = 0.25  ## on the ground, a sill at least this high above your feet (up to mantle_max)
+@export var vault_air_above: float = 0.7  ## in the air, your feet may be up to this far above the sill (you drop onto it)
+@export var vault_lintel_max: float = 2.2  ## a window has a top this close over its sill (open sky: a wall, the mantle's)
+@export var vault_max_deg: float = 70.0  ## moving at most this far off straight into the window...
+@export var vault_look_deg: float = 15.0  ## ...and looking at it: the opening within this of your view
+@export var vault_ahead: float = 0.3  ## looks this far past your capsule for the wall...
+@export var vault_ahead_time: float = 0.15  ## ...plus this many seconds of your speed
+@export var vault_drop_max: float = 1.0  ## how far the probe looks below the sill for the far floor (reported as a drop)
+@export var vault_time: float = 0.9  ## longest a vault can take
+@export var vault_center_rate: float = 12.0  ## pull toward the opening's middle (per second of offset)...
+@export var vault_center_max: float = 3.0  ## ...at most this fast sideways
+
 @export_group("Slide")
 @export var slide_step_max: float = 0.65  ## a slide rides up over anything this low
 @export var slope_accel_ramp: float = 0.6  ## extra downhill acceleration per second on the slope

@@ -340,6 +340,7 @@ def finish_car(name):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/street/%s.glb" % name, export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
                                   export_image_format="NONE", export_vertex_color="ACTIVE")
+    check_glb(ROOT + "assets/models/street/%s.glb" % name)
     print("%s: %d tris, %d materials, %d z-fight pushes" % (name, tris, len(o.data.materials), pushed))
     return tris
 

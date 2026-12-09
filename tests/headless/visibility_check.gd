@@ -45,7 +45,7 @@ func _hider_opacity() -> void:
 	_p.slots.active = load(HIDER) as Ability
 	_p.slots.reset_state()
 	var h: HiderAbility = _p.slots.active as HiderAbility
-	var body: GeometryInstance3D = _p.visuals.part_mesh("chest")
+	var body: GeometryInstance3D = _p.visuals.body_mesh()
 	_check(is_equal_approx(_p.visuals.opacity(), 1.0), "not hidden: fully opaque")
 	_p.slots.invis_t = 5.0
 	_p.velocity = Vector3(5, 0, 0)

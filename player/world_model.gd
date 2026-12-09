@@ -1,12 +1,34 @@
 class_name WorldModel
 extends Node3D
-## The gun other players see you holding (WeaponModel), under Visuals so it is hidden
-## with the body for your own player. Rebuilt when the player's weapon changes. The bat rests
-## on the shoulder; guns are held at the hip and tilt up while the player aims. The body's arms
-## hold it (player.glb); PlayerVisuals moves this node with them when crouching.
+## The gun other players see you holding (WeaponModel), under Visuals so it is hidden with the body
+## for your own player. Rebuilt when the player's weapon changes. PlayerPose puts this node in front
+## of the shoulders, pointing where the player aims, and the body's arms reach for its holds.
+##
+## It plays the same keyframed tracks as your own view of the gun (WeaponModel.pose): the reload
+## that takes as long as yours, the pump and the bolt between shots, the launcher's drum; a kick on
+## every shot; the bat swings. Each hand's hold (hand_point) follows the tracks' "hands" windows,
+## traveling from one hold to the next as ViewHands' do. All of it from the weapon's view state
+## (reloading, ammo, shot_count, swing_t): drawn only, nothing sent.
 
-@export var hold_position: Vector3 = Vector3(0.28, 1.15, -0.1)
-@export var bat_rotation_deg: Vector3 = Vector3(-60.0, 0.0, 20.0)
+const HANDS: Array[StringName] = [&"R", &"L"]
+## The left hand's hold when the gun's own (HAND_REST) is out of the arm's reach: the front of the
+## receiver, where the body's rest pose has it. PlayerPose slides between the two.
+const NEAR: Dictionary[StringName, Vector3] = {&"R": Vector3(-0.015, -0.04, 0.04), &"L": Vector3(-0.02, -0.04, -0.062)}
+## The bat at rest: over the right shoulder, and where a swing takes it (offset from the hold, degrees).
+const BAT_REST: Array[Vector3] = [Vector3(0.02, 0.04, 0.10), Vector3(55.0, -15.0, -20.0)]
+const BAT_SWING: Array[Vector3] = [Vector3(-0.16, -0.06, -0.14), Vector3(-10.0, 75.0, -80.0)]
+## How much of a round-by-round reload's held tilt (WeaponModel.HOLD, made for your own view) the
+## gun others see takes: the shotgun's roll onto its back would twist the wrist right round.
+const HOLD_SHARE: Dictionary[String, float] = {"shotgun": 0.3}
+
+@export var hold_position: Vector3 = Vector3(0.161, 1.107, -0.258)
+## A shot's kick: the gun jumps back this far (m) and tips up this much (degrees), times the root
+## of the weapon's own kick (1.6 at most), then settles.
+@export var kick_back: float = 0.035
+@export var kick_pitch_deg: float = 7.0
+@export var kick_recover: float = 9.0  ## per second
+## Round-by-round reloads' held tilt blends in and out this fast (per second), as ViewModel's.
+@export var hold_speed: float = 6.0
 
 var _weapon: PlayerWeapon
 var _built: String = ""
@@ -14,6 +36,18 @@ var _model: Node3D
 var _life: Life
 var _aim: Callable
 var _glint: ScopeGlint
+var _shots: int = 0
+var _since_fire: float = 10.0
+var _kick: float = 0.0
+var _reloading: bool = false
+var _empty: bool = true
+var _hold: float = 0.0
+var _last_frac: float = -1.0
+var _drum_base: float = 0.0
+var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
+var _was: Dictionary[StringName, Array] = {}
+var _blend: Dictionary[StringName, float] = {}
+var _points: Dictionary[StringName, Vector3] = {}  ## hand -> its hold now, in the gun's frame
 
 
 ## `life` and `aim` (() -> Vector3, where the player looks) drive a scoped gun's ScopeGlint.
@@ -21,6 +55,7 @@ func setup(weapon: PlayerWeapon, life: Life = null, aim: Callable = Callable()) 
 	_weapon = weapon
 	_life = life
 	_aim = aim
+	_shots = weapon.shot_count
 	_rebuild()
 
 
@@ -36,9 +71,114 @@ func muzzle() -> Node3D:
 	return _model.get_node_or_null(^"Muzzle") as Node3D
 
 
-func _process(_delta: float) -> void:
-	if _weapon != null and _weapon.weapon_id != _built:
+## The gun model's transform in this node's parent's space (the body's skeleton space).
+func gun_transform() -> Transform3D:
+	return transform * _model.transform if _model != null else transform
+
+
+## Where hand `h` (&"R" / &"L") holds the gun now, in the gun's own frame.
+func hand_point(h: StringName) -> Vector3:
+	return _points.get(h, NEAR[h])
+
+
+## The hold the arm falls back toward when hand_point is out of reach.
+func near_point(h: StringName) -> Vector3:
+	return hand_point(h) if _built == "bat" or _moved(h) else NEAR[h]
+
+
+## How far into a reload the gun is (0..1), or -1.
+func reload_progress() -> float:
+	return _last_frac
+
+
+func _process(delta: float) -> void:
+	if _weapon == null:
+		return
+	if _weapon.weapon_id != _built:
 		_rebuild()
+	_animate(delta)
+
+
+func _animate(delta: float) -> void:
+	_since_fire += delta
+	if _weapon.shot_count != _shots:
+		_shots = _weapon.shot_count
+		if _built == "gl":
+			_drum_base += WeaponModel.drum_shot_turn(_cycle())
+		_since_fire = 0.0
+		_kick = 1.0
+	_kick = move_toward(_kick, 0.0, kick_recover * delta)
+	var stats: WeaponStats = _weapon.stats()
+	var reloading: bool = _weapon.reloading > 0.0
+	if reloading and not _reloading:
+		_empty = _weapon.ammo == 0
+	var rt: float = _weapon.reload_duration() if reloading and stats != null else 0.0
+	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
+	if _built == "gl" and _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5):
+		_drum_base += WeaponModel.DRUM_STEP
+	_reloading = reloading
+	_last_frac = frac
+	_hold = move_toward(_hold, 1.0 if reloading else 0.0, hold_speed * delta)
+	var off: Array = WeaponModel.pose(_model, _built, {
+		"cycle": _cycle(),
+		"reload": frac,
+		"empty": _empty,
+		"full": _weapon.reload_full,
+		"hold": _hold * HOLD_SHARE.get(_built, 1.0),
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+	})
+	var pos: Vector3 = off[0] as Vector3
+	var rot: Vector3 = off[1] as Vector3
+	var k: float = _kick * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
+	pos.z += k * kick_back
+	rot.x += deg_to_rad(k * kick_pitch_deg)
+	if _built == "bat":
+		var s: float = smoothstep(0.0, 1.0, _weapon.swing_t)
+		pos += BAT_REST[0].lerp(BAT_SWING[0], s)
+		rot += (BAT_REST[1].lerp(BAT_SWING[1], s)) * (PI / 180.0)
+	_model.position = hold_position + pos
+	_model.rotation = rot
+	_travel(off[2] as Dictionary, delta)
+
+
+## Time since the last shot over the time between shots (1 or more: ready again).
+func _cycle() -> float:
+	var interval: float = _weapon.shot_interval() if _weapon.stats() != null else 1.0
+	return _since_fire / maxf(interval, 0.01)
+
+
+## Moves each hand's hold to the tracks' current one, traveling over ViewHands.REACH_TIME on a change.
+func _travel(holds: Dictionary, delta: float) -> void:
+	for h: StringName in HANDS:
+		var b: Array = holds.get(h, ["", NEAR[h]]) as Array
+		if not _now.has(h):
+			_now[h] = b
+			_was[h] = b
+			_blend[h] = 1.0
+		elif not ViewHands._same(_now[h], b):
+			_was[h] = _now[h]
+			_now[h] = b
+			_blend[h] = 0.0
+		_blend[h] = minf(1.0, _blend[h] + delta / ViewHands.REACH_TIME)
+		_points[h] = _at(_was[h]).lerp(_at(_now[h]), smoothstep(0.0, 1.0, _blend[h]))
+
+
+## Whether hand `h` is off its rest hold (working the gun in a reload or between shots).
+func _moved(h: StringName) -> bool:
+	if not _now.has(h):
+		return false
+	var rest: Array = (WeaponModel.HAND_REST.get(_built, {}) as Dictionary).get(h, ["", NEAR[h]]) as Array
+	return not ViewHands._same(_now[h], rest) or _blend[h] < 1.0
+
+
+## A hold's point in the gun's frame, following its part's current pose (as ViewHands._at).
+func _at(b: Array) -> Vector3:
+	var part := String(b[0])
+	var off: Vector3 = b[1] as Vector3
+	if part == "" or _model == null:
+		return off
+	var p := _model.get_node_or_null(NodePath(part)) as Node3D
+	return p.transform * off if p != null else off
 
 
 func _rebuild() -> void:
@@ -48,9 +188,11 @@ func _rebuild() -> void:
 	_built = _weapon.weapon_id
 	_model = WeaponModel.build(_built)
 	_model.position = hold_position
-	if _built == "bat":
-		_model.rotation_degrees = bat_rotation_deg
 	add_child(_model)
+	_now.clear()
+	_points.clear()
+	_hold = 0.0
+	_last_frac = -1.0
 	_glint = null
 	if WeaponModel.has_scope(_model):
 		_glint = ScopeGlint.new()

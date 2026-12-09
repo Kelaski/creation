@@ -1,16 +1,18 @@
 extends MoveTestBase
 ## Screenshots of your first-person gun and ball hands (ViewHands) at the moments its reload, cycle
 ## and twirl move them: one PNG per pose into --out=<dir> (default user://view_hands_shots). Needs a
-## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (default 100):
-##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60]
+## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (default 100) and
+## --fov=<deg> sets the camera's:
+##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120]
 
-## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1).
+## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1).
 const POSES: Array = [
 	["ar", "idle", {}],
 	["ar", "mag_out", {"reload": 0.25, "empty": true}],
 	["ar", "mag_in", {"reload": 0.5, "empty": true}],
 	["ar", "charge", {"reload": 0.8, "empty": true}],
 	["ar", "chest", {"chest": 1.0}],
+	["ar", "aim", {"ads": 1.0}],
 	["shotgun", "idle", {}],
 	["shotgun", "shell", {"reload": 0.2, "hold": 1.0}],
 	["shotgun", "pump", {"cycle": 0.52}],
@@ -30,15 +32,20 @@ var _out: String = "user://view_hands_shots"
 
 
 func _ready() -> void:
+	var fov: float = 0.0
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
 		elif a.begins_with("--weapon-fov="):
 			GameSettings.weapon_fov = float(a.trim_prefix("--weapon-fov="))
+		elif a.begins_with("--fov="):
+			fov = float(a.trim_prefix("--fov="))
 	DirAccess.make_dir_recursive_absolute(_out)
 	await _setup(120.0)
 	_place(Vector3(0.0, 1.0, 0.0))
 	var vm: ViewModel = _p.view_model
+	if fov > 0.0:
+		vm.base_fov = fov
 	vm.setup(_p, true)
 	vm.fov_ease = 0.0
 	vm.set_process(false)  # posed by hand below: its own frames would ease the pose away
@@ -48,7 +55,7 @@ func _ready() -> void:
 		var id: String = pose[0]
 		var s: Dictionary = pose[2]
 		w.weapon_id = id
-		w.ads_t = 0.0
+		w.ads_t = float(s.get("ads", 0.0))
 		vm._process(0.0)  # rebuilds for the weapon
 		var rt: float = w.reload_duration()
 		var frac: float = float(s.get("reload", -1.0))

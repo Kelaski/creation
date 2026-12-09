@@ -1,8 +1,10 @@
 class_name MainMenu
 extends Control
-## The first screen: Quick play, Host, Browse, Settings, Banned players and Quit, and the last error (or why
-## Steam isn't available).
-## Host and Browse need Steam; Main enables them when NetSession.steam.available().
+## The first screen. The main list is Play, Settings and Quit; Play swaps in the play list (Quick
+## play, Host a game, Browse games, Back) in the same spot. Under them: the last error (or why Steam
+## isn't available) and the party strip, which holds Banned players beside the party's buttons.
+## Ways into a game need Steam; Main enables them when NetSession.steam.available().
+## docs/decisions/2026-12-08-main-menu-play.md
 
 signal host_pressed
 signal quick_play_pressed(mode: String)
@@ -12,50 +14,72 @@ signal settings_pressed
 ## The player's party (Main sets it; none: no party strip logic beyond its buttons).
 var party: Party
 
+@onready var _main_list: VBoxContainer = %MainList
+@onready var _play_list: VBoxContainer = %PlayList
+@onready var _play: Button = %Play
+@onready var _quick: Button = %QuickPlay
 @onready var _host: Button = %Host
 @onready var _browse: Button = %Browse
+@onready var _back: Button = %Back
 @onready var _settings: Button = %Settings
 @onready var _quit: Button = %Quit
 @onready var _status: Label = %Status
 
-var _quick: Button  ## "Quick play", above Host (made here, in Host's style)
 var _quick_ui: QuickPlayPanel  ## its mode picker, made on first use
 var _party_strip: PartyStrip
 var _party_invites: InviteFriends  ## the friends list for party invites, made on first use
 var _steam_ok: bool = false
-var _bans: Button  ## "Banned players", under Settings (made here, in Settings' style)
 var _bans_ui: BannedPlayers  ## the ban list, made on first use
 
 
 func _ready() -> void:
+	_play.pressed.connect(show_play_list)
+	_back.pressed.connect(show_main_list)
+	_quick.pressed.connect(show_quick_play)
 	_host.pressed.connect(host_pressed.emit)
 	_browse.pressed.connect(browse_pressed.emit)
 	_settings.pressed.connect(settings_pressed.emit)
 	_quit.pressed.connect(_on_quit_pressed)
-	_quick = _host.duplicate() as Button
-	_quick.name = &"QuickPlay"
-	_quick.unique_name_in_owner = false
-	_quick.text = "Quick play"
-	_host.add_sibling(_quick)
-	_host.get_parent().move_child(_quick, _host.get_index())
-	_quick.pressed.connect(show_quick_play)
-	_bans = _settings.duplicate() as Button
-	_bans.name = &"Bans"
-	_bans.unique_name_in_owner = false
-	_bans.text = "Banned players"
-	_settings.add_sibling(_bans)
-	_bans.pressed.connect(show_bans)
+	(_play_list.get_child(0) as Label).add_theme_font_override(&"font", GameTheme.FONT_BOLD)
+	# Both lists take the taller one's height, so the title and the party don't move when they swap.
+	var tall: float = maxf(_main_list.get_combined_minimum_size().y, _play_list.get_combined_minimum_size().y)
+	_main_list.custom_minimum_size.y = tall
+	_play_list.custom_minimum_size.y = tall
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 18.0
+	_status.add_sibling(gap)
 	_party_strip = PartyStrip.new()
 	_party_strip.party = party
-	_status.add_sibling(_party_strip)
+	_party_strip.unique_name_in_owner = true
+	gap.add_sibling(_party_strip)
+	_party_strip.owner = self
 	_party_strip.invite_pressed.connect(show_party_invites)
+	_party_strip.bans_pressed.connect(show_bans)
 	if party != null:
 		party.changed.connect(_refresh_access)
 		party.failed.connect(show_message)
 	set_steam_available(false)
 
 
-## Host and Browse are only on offer when Steam is up.
+func _unhandled_input(event: InputEvent) -> void:
+	if _play_list.visible and event.is_action_pressed(&"ui_cancel"):
+		show_main_list()
+		get_viewport().set_input_as_handled()
+
+
+## Play: the play list in place of the main list.
+func show_play_list() -> void:
+	_main_list.hide()
+	_play_list.show()
+	_quick.grab_focus.call_deferred()
+
+
+func show_main_list() -> void:
+	_play_list.hide()
+	_main_list.show()
+
+
+## Ways into a game are only on offer when Steam is up.
 func set_steam_available(available: bool) -> void:
 	_steam_ok = available
 	_refresh_access()
@@ -70,9 +94,12 @@ func _exit_tree() -> void:
 ## Ways into a game need Steam, and in a party they are the leader's.
 func _refresh_access() -> void:
 	var can: bool = _steam_ok and (party == null or party.is_leader())
+	_play.disabled = not can
 	_host.disabled = not can
 	_quick.disabled = not can
 	_browse.disabled = not can
+	if not can and _play_list.visible:
+		show_main_list()
 	_party_strip.set_can_invite(_steam_ok and party != null)
 
 

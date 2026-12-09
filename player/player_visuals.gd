@@ -1,10 +1,10 @@
 class_name PlayerVisuals
 extends Node3D
 ## The body others see (docs/decisions/2026-12-07-player-model-hitboxes.md): the cartoon model
-## (player.glb, the "Body" child) with one mesh per hitbox part. Hidden for your own player (first
-## person) and while dead; the body takes the player's color; crouching eases every part
-## into the crouched pose with PlayerHitboxes.part_transform, the same numbers the hitboxes use, and
-## the arms and the held gun drop with the torso; a quick squash on landing.
+## (player.glb, the "Body" child), one skinned mesh on a 17-bone skeleton. Hidden for your own player
+## (first person) and while dead; the body takes the player's color. A PlayerAnimator moves it
+## (docs/decisions/2026-12-08-player-animations.md): clips for what the player is doing, the aim
+## bend, and the arms on the held gun. Drawn only: the hitboxes never follow the animation.
 
 const OUTLINE_SHADER: Shader = preload("res://player/outline.gdshader")
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
@@ -14,16 +14,9 @@ const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
 ## How fast the bubble's hit flash fades (per second).
 const FLASH_FADE: float = 5.0
 
-## How long the body takes to ease into or out of the crouch pose (s). The hitboxes snap with
-## the (rewound) crouch state; only the drawing eases, like the camera's eye height.
-@export var crouch_time: float = 0.12
 ## How much the body glows in its own color, so players stand out in shade and at night (0 = none).
 @export var self_light: float = 0.25
-@export var land_squash: float = 0.15
-@export var squash_recover: float = 4.0
 
-var _crouched: bool = false
-var _squash: float = 0.0
 var _local: bool = false
 var _dead: bool = false
 var _bubble: MeshInstance3D
@@ -35,10 +28,9 @@ var _cloak: ShaderMaterial  ## Hider's cloak on this body (Cloak), made the firs
 var _cloaked: bool = false  ## drawn with the cloak now
 static var _scan_mat: StandardMaterial3D
 static var _outline_stencil: Shader  ## the outline, also writing HIGHLIGHT_STENCIL (made from OUTLINE_SHADER)
-var _crouch_blend: float = 0.0  ## 0 standing .. 1 crouched, as drawn
-var _parts: Dictionary = {}  ## hitbox part name -> its MeshInstance3D in the model
 var _skin: StandardMaterial3D  ## the body's material, in the player's color
-var _arms: MeshInstance3D  ## the arms holding the gun: drawn, not hittable; crouch by their "crouch" shape key
+var _body: MeshInstance3D  ## the model's one skinned mesh
+var _animator: PlayerAnimator
 var _highlight: Dictionary[MeshInstance3D, MeshInstance3D] = {}  ## body mesh -> its "Highlight" child (Tag's wall highlight), made on first use
 var _highlight_mat: StandardMaterial3D
 var _stencil_mark: StandardMaterial3D  ## draws nothing; marks the held gun's pixels for the highlight's stencil test
@@ -46,53 +38,55 @@ var _stencil_mark: StandardMaterial3D  ## draws nothing; marks the held gun's pi
 ## them (no glow on their own hands, or behind their gun) and draws each pixel once.
 const HIGHLIGHT_STENCIL: int = 8
 var _highlight_alpha: float = 0.0
-var _crouch_keys: Dictionary[MeshInstance3D, int] = {}  ## MeshInstance3D -> its "crouch" shape key index (the arms, the chest's shoulders)
-@onready var _world_model: Node3D = get_node_or_null(^"WorldModel") as Node3D
+@onready var _model: Node3D = get_node_or_null(^"Body") as Node3D
+@onready var _world_model: WorldModel = get_node_or_null(^"WorldModel") as WorldModel
 
 
 func _ready() -> void:
-	var body: Node = get_node_or_null(^"Body")
-	if body == null:
-		return
-	for part: Dictionary in PlayerHitboxes.PARTS:
-		var mi := body.find_child(String(part.name), true, false) as MeshInstance3D
-		if mi != null:
-			_parts[part.name] = mi
-	_arms = body.find_child("arms", true, false) as MeshInstance3D
-	for mi: MeshInstance3D in body_meshes():
-		var key: int = mi.find_blend_shape_by_name(&"crouch")
-		if key >= 0:
-			_crouch_keys[mi] = key
-	_pose()
+	if _model != null:
+		_body = _model.find_child("body", true, false) as MeshInstance3D
 
 
-## The model's meshes: one per hitbox part, and the arms.
+## The model's meshes (one: the skinned body).
 func body_meshes() -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	for mi: MeshInstance3D in _parts.values():
-		out.append(mi)
-	if _arms != null:
-		out.append(_arms)
+	if _body != null:
+		out.append(_body)
 	return out
 
 
-## The model part for hitbox part `name`, or "arms" (null if missing).
-func part_mesh(name: String) -> MeshInstance3D:
-	if name == "arms":
-		return _arms
-	return _parts.get(name) as MeshInstance3D
+## The model's skinned mesh (null if missing).
+func body_mesh() -> MeshInstance3D:
+	return _body
 
 
-## 0 standing .. 1 crouched, as the body is drawn now.
-func crouch_blend() -> float:
-	return _crouch_blend
+## Where the left hand is now, in this node's frame (`fallback` before the body has been posed):
+## where another player's rope and magnet start.
+func left_hand(fallback: Vector3) -> Vector3:
+	var pose: PlayerPose = _animator.pose() if _animator != null else null
+	if pose == null or not pose.posed or not pose.active:
+		return fallback
+	var sk: Skeleton3D = pose.get_skeleton()
+	return global_transform.affine_inverse() * sk.global_transform * pose.final[sk.find_bone("hand_l")].origin
 
 
-## The components whose (rewound) state the body shows: Hider's invisibility.
+## What moves the body (null before bind).
+func animator() -> PlayerAnimator:
+	return _animator
+
+
+## The components whose (rewound) state the body shows: Hider's invisibility, and what the motor
+## is doing (the animator's clips).
 func bind(slots: AbilitySlots, motor: Motor, life: Life = null) -> void:
 	_slots = slots
 	_motor = motor
 	_life = life
+	if _animator == null and _model != null and motor != null:
+		_animator = PlayerAnimator.new()
+		_animator.name = "Animator"
+		add_child(_animator)
+		_animator.setup(_model, get_parent() as CharacterBody3D, motor, _world_model, slots)
+		_animator.set_active(not _local)
 
 
 ## How visible the body is: 1, or Hider's opacity while hidden (the same on every game, as the time
@@ -172,8 +166,11 @@ func set_highlight(c: Color, alpha: float) -> void:
 			h.material_override = _highlight_mat
 			h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.add_child(h)
+			var sk: Node = mi.get_node_or_null(mi.skeleton)
+			if mi.skin != null and sk != null:  # on the body's skeleton, so it follows the animation
+				h.skin = mi.skin
+				h.skeleton = h.get_path_to(sk)
 			_highlight[mi] = h
-		_pose()
 	_highlight_mat.albedo_color = Color(c.r, c.g, c.b, _highlight_alpha)
 	var on: bool = _highlight_alpha > 0.0
 	for h: MeshInstance3D in _highlight.values():
@@ -244,6 +241,7 @@ func highlight_draws_over_walls() -> bool:
 ## Warp's afterimage). The caller adds it to the scene, at this node's global transform.
 func copy_with(mat: Material) -> Node3D:
 	var root := Node3D.new()
+	var inv: Transform3D = global_transform.affine_inverse()
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var src := n as MeshInstance3D
 		if src == _bubble or src.name == &"Highlight" or src.mesh == null or not src.is_visible_in_tree():  # not a stowed ability prop
@@ -252,9 +250,36 @@ func copy_with(mat: Material) -> Node3D:
 		m.mesh = src.mesh
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.transform = global_transform.affine_inverse() * src.global_transform
-		root.add_child(m)
+		var sk := src.get_node_or_null(src.skeleton) as Skeleton3D
+		if src.skin != null and sk != null:  # the body: on a skeleton frozen in this frame's pose
+			var frozen: Skeleton3D = _frozen(sk)
+			frozen.transform = inv * sk.global_transform
+			root.add_child(frozen)
+			m.skin = src.skin
+			m.transform = sk.global_transform.affine_inverse() * src.global_transform
+			frozen.add_child(m)
+			m.skeleton = ^".."
+		else:
+			m.transform = inv * src.global_transform
+			root.add_child(m)
 	return root
+
+
+## A copy of `sk` holding the pose the body was last drawn in (PlayerPose.final: the clips plus
+## the aim bend and the arms), or its plain pose where nothing has posed it yet.
+func _frozen(sk: Skeleton3D) -> Skeleton3D:
+	var out := Skeleton3D.new()
+	var pose: PlayerPose = _animator.pose() if _animator != null else null
+	var posed: bool = pose != null and pose.posed and pose.final.size() == sk.get_bone_count()
+	for i: int in sk.get_bone_count():
+		out.add_bone(sk.get_bone_name(i))
+		out.set_bone_parent(i, sk.get_bone_parent(i))
+		out.set_bone_rest(i, sk.get_bone_rest(i))
+		out.set_bone_pose(i, sk.get_bone_pose(i))
+	if posed:
+		for i: int in sk.get_bone_count():  # parents come first in the model
+			out.set_bone_global_pose(i, pose.final[i])
+	return out
 
 
 ## The player's lobby color on the whole body (a plain figure, no clothes yet), set as surface
@@ -284,6 +309,8 @@ func body_color() -> Color:
 
 func setup(local: bool) -> void:
 	_local = local
+	if _animator != null:
+		_animator.set_active(not local)
 	visible = not _local and not _dead
 
 
@@ -327,23 +354,9 @@ func bubble_flash() -> float:
 	return _flash
 
 
-func set_crouched(crouching: bool) -> void:
-	_crouched = crouching
-
-
-func on_landed(fall_speed: float) -> void:
-	_squash = clampf(fall_speed / 60.0, 0.0, land_squash)
-
-
 func _process(delta: float) -> void:
 	if _life != null and _life.alive == _dead:
 		set_dead(not _life.alive)
-	_squash = move_toward(_squash, 0.0, squash_recover * land_squash * delta)
-	var target: float = 1.0 if _crouched else 0.0
-	if _crouch_blend != target:
-		_crouch_blend = move_toward(_crouch_blend, target, delta / maxf(crouch_time, 0.001))
-		_pose()
-	scale.y = 1.0 - _squash
 	if _flash > 0.0:
 		_flash = move_toward(_flash, 0.0, FLASH_FADE * delta)
 		(_bubble.material_override as ShaderMaterial).set_shader_parameter(&"flash", _flash)
@@ -361,21 +374,6 @@ func _process(delta: float) -> void:
 		Cloak.uncover(self)
 		_set_shadow(true)
 		_cloaked = false
-
-
-## Puts every model part, and the held gun with the torso, at the drawn crouch blend.
-func _pose() -> void:
-	for part: Dictionary in PlayerHitboxes.PARTS:
-		var mi := _parts.get(part.name) as MeshInstance3D
-		if mi != null:
-			mi.transform = PlayerHitboxes.part_transform(part, _crouch_blend)
-	for mi: MeshInstance3D in _crouch_keys:
-		mi.set_blend_shape_value(_crouch_keys[mi], _crouch_blend)
-		var h: MeshInstance3D = _highlight.get(mi)
-		if h != null:
-			h.set_blend_shape_value(_crouch_keys[mi], _crouch_blend)
-	if _world_model != null:
-		_world_model.position = PlayerHitboxes.ARMS_CROUCH_SHIFT * _crouch_blend
 
 
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.

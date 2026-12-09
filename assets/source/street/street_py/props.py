@@ -1382,6 +1382,7 @@ def finish_prop(name):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/street/%s.glb" % name, export_format="GLB",
                                   use_selection=False, export_yup=True, export_apply=True, export_extras=True,
                                   export_image_format="NONE", export_vertex_color="ACTIVE")
+    check_glb(ROOT + "assets/models/street/%s.glb" % name)
     mats = sum(len(o.data.materials) for o in joined)
     print("%s: %d tris, %d materials over %d meshes, %d z-fight pushes, %d floats; bounds %s .. %s size %s centre (%.3f, %.3f)"
           % (name, tris, mats, len(joined), pushed, len(floats or []), tuple(round(v, 3) for v in gl), tuple(round(v, 3) for v in gh),

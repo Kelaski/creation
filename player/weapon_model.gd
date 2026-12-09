@@ -52,13 +52,17 @@ const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat":
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
 const HIP: Dictionary = {
 	# Low and out to the right so the guns leave the middle of the screen free (2026-12-08).
-	"ar": [Vector3(0.02, -0.012, 0.0), Vector3.ZERO],
+	"ar": [Vector3(0.02, -0.012, 0.0), Vector3(-3, 0, 0)],  # level: its tall front sight is far out, so muzzle up read as pointing at the sky
 	"shotgun": [Vector3(0.015, -0.01, 0.0), Vector3.ZERO],
 	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
 	"gl": [Vector3(0.0, 0.015, 0.025), Vector3(-3, 0, 0)],  # pulled back and tipped down: it is the biggest gun
 	# The bat raised, near upright, tilted back and out to the right, ready to swing.
 	"bat": [Vector3(0.16, -0.115, -0.12), Vector3(100, 56, 0)],
 }
+## A shot's punch in your own view, for a gun that slams back into you instead of ViewModel's kick
+## (which scales with the weapon's `kick`): [at the hip, aimed], each (m back, degrees up, degrees of
+## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`.
+const PUNCH: Dictionary[String, Array] = {"ar": [Vector3(0.045, 1.4, 1.5), Vector3(0.035, 0.9, 0.5)]}
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
@@ -193,8 +197,17 @@ const HOLD: Dictionary = {
 const HOLD_NARROW: Dictionary = {
 	"shotgun": [Vector3(-0.06,0.04,0), Vector3(0,0,0)],
 }
+## Where a gun throws its spent casing out (m, the gun's frame); a gun not here throws none.
+const EJECT: Dictionary[String, Vector3] = {"ar": Vector3(0.034, 0.026, 0.0)}
+## Guns whose action the shot itself works: their CYCLE parts finish even when the last round starts
+## the reload at once.
+const SELF_LOADING: Array[String] = ["ar"]
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
+	"ar": {
+		"Charge": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.0, 0.0, 0.065), Vector3.ZERO],
+			[0.4, Vector3(0.0, 0.0, 0.065), Vector3.ZERO], [0.75, Vector3.ZERO, Vector3.ZERO]],
+	},
 	"shotgun": {
 		"gun": [[0.3, Vector3.ZERO, Vector3.ZERO], [0.5, Vector3(0.0, -0.01, 0.02), Vector3(-3, 0, -8)], [0.78, Vector3.ZERO, Vector3.ZERO]],
 		"Pump": [[0.32, Vector3.ZERO, Vector3.ZERO], [0.52, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.76, Vector3.ZERO, Vector3.ZERO]],
@@ -286,6 +299,8 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			continue
 		var name: StringName = StringName(p.name)
 		var off: Array = _sample(tracks.get(String(name), []) as Array, t)
+		if reload >= 0.0 and id in SELF_LOADING:
+			off[0] = (off[0] as Vector3) + (_sample((CYCLE[id] as Dictionary).get(String(name), []) as Array, float(s.get("cycle", 1.0)))[0] as Vector3)
 		p.position = (p.get_meta(&"rest") as Vector3) + (off[0] as Vector3)
 		p.rotation = (p.get_meta(&"rest_rot") as Vector3) + (off[1] as Vector3) * (PI / 180.0)
 		var vis: bool = not name in RELOAD_ONLY

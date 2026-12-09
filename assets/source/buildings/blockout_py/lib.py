@@ -7,6 +7,53 @@ from mathutils import Vector
 ROOT = __import__("os").path.expanduser("~/Documents/creation/")
 S = {"O": (0.0, 0.0, 0.0), "count": {}, "coll": None, "mats": {}}
 
+
+def glb_summary(path):
+    """Counts read back from a written .glb's JSON chunk (no import). From blender-skills' export_asset.py (MIT)."""
+    import json, struct
+    with open(path, "rb") as f:
+        magic, _, _ = struct.unpack("<4sII", f.read(12))
+        if magic != b"glTF":
+            return {"error": "not a GLB"}
+        clen, _ = struct.unpack("<II", f.read(8))
+        doc = json.loads(f.read(clen))
+    tris = 0
+    for m in doc.get("meshes", []):
+        for p in m.get("primitives", []):
+            if "indices" in p:
+                tris += doc["accessors"][p["indices"]]["count"] // 3
+    out = {k: len(doc.get(k, [])) for k in ("nodes", "meshes", "materials", "animations", "skins")}
+    out["tris"] = tris
+    out["node_names"] = {n.get("name", "") for n in doc.get("nodes", [])}
+    out["animation_names"] = [a.get("name") for a in doc.get("animations", [])]
+    return out
+
+
+def check_glb(path, animations=None, skins=None, names=None):
+    """Fail the export when the written .glb is empty or lost clips, skins or named objects.
+    names=None checks every collision mesh (-col / -convcol / -colonly) in the view layer."""
+    if names is None:
+        names = [o.name for o in bpy.context.view_layer.objects
+                 if o.type == "MESH" and ("-col" in o.name or "-convcol" in o.name)]
+    s = glb_summary(path)
+    bad = []
+    if "error" in s:
+        bad.append(s["error"])
+    else:
+        if s["meshes"] == 0 or s["tris"] == 0:
+            bad.append("no meshes")
+        if animations is not None and s["animations"] != animations:
+            bad.append("%d clips, expected %d" % (s["animations"], animations))
+        if skins is not None and s["skins"] != skins:
+            bad.append("%d skins, expected %d" % (s["skins"], skins))
+        lost = sorted(n for n in names if n not in s["node_names"])
+        if lost:
+            bad.append("missing objects %s" % lost[:8])
+    if bad:
+        raise RuntimeError("%s: %s" % (path, "; ".join(bad)))
+    print("glb ok: %s (%d meshes, %d tris, %d clips)" % (path.rsplit("/", 1)[-1], s["meshes"], s["tris"], s["animations"]))
+    return s
+
 COLORS = {
     "wall": (0.80, 0.74, 0.62), "wall2": (0.62, 0.70, 0.78), "wall3": (0.78, 0.55, 0.45),
     "wall4": (0.70, 0.78, 0.55), "wall5": (0.82, 0.70, 0.80), "wall6": (0.85, 0.80, 0.50),
@@ -826,5 +873,6 @@ def finish(name, sub="", ground=True, paint=None):
         bpy.ops.export_scene.gltf(filepath=ROOT + "assets/models/buildings/%s%s.glb" % (sub, name), export_format="GLB",
                               use_selection=False, export_yup=True, export_apply=True, export_extras=True,
                               **({"export_vertex_color": "ACTIVE"} if paint is not None else {}))
+    check_glb(ROOT + "assets/models/buildings/%s%s.glb" % (sub, name))
     cols = [o for o in bpy.data.objects if o.name.endswith("-convcol")]
     print("%s: %d collision bodies, %d objects, %d z-fight pushes" % (name, len(cols), len(bpy.data.objects), pushed))

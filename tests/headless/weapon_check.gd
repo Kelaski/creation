@@ -80,8 +80,8 @@ func _ar_empties_and_reloads() -> void:
 	_check(gaps_ok, "a shot every 7 ticks (%s)" % [shot_ticks])
 	_check(last == 134, "20th shot on tick 134 (%d)" % last)
 	_check(w.ammo == 0, "magazine empty (%d)" % w.ammo)
-	# The 20th shot started the reload on its own tick. 2.1 s counted down by 1/60 per tick and
-	# compared with 0 (as TagRush) lands just above 0 after 126 ticks, so the gun is full on the 127th.
+	# The 20th shot started the reload on its own tick. 2.2 s counted down by 1/60 per tick and
+	# compared with 0 (as TagRush) lands just above 0 after 132 ticks, so the gun is full on the 133rd.
 	var full_at: int = -1
 	var since_last: int = held - last
 	for n: int in 200:
@@ -93,7 +93,7 @@ func _ar_empties_and_reloads() -> void:
 		since_last += 1
 	if w.ammo == 20 and full_at < 0:
 		full_at = since_last
-	_check(full_at == 127, "auto-reload fills it 127 ticks after the last shot (%d)" % full_at)
+	_check(full_at == 133, "auto-reload fills it 133 ticks after the last shot (%d)" % full_at)
 	_check(w.reloading == 0.0, "reload finished")
 
 

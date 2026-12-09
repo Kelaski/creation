@@ -108,6 +108,7 @@ def fix(name):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=STREET + name + ".glb", export_format="GLB", use_selection=False,
                                   export_yup=True, export_apply=True, export_extras=True, export_vertex_color="ACTIVE")
+    check_glb(STREET + name + ".glb")
     print("%s: %d z-fight pushes, %d left, %d pieces smoothed, %d painted%s" % (name, pushed, left, smoothed, painted, note))
 
 

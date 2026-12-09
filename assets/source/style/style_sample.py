@@ -107,5 +107,6 @@ def build_sample(out=None):
     with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=False, export_yup=True,
                                   export_apply=True, export_extras=True)
+    check_glb(dst)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
     print("style_sample: %d painted objects, %d objects, %d triangles -> %s" % (n, len(bpy.data.objects), tris, dst))

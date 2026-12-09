@@ -221,13 +221,14 @@ func _run_menu() -> void:
 	add_child(menu)
 	await get_tree().process_frame
 	menu.set_steam_available(true)
-	var strip := menu.get_node_or_null(^"Side/PartyStrip") as PartyStrip
+	var strip := menu.get_node_or_null(^"%PartyStrip") as PartyStrip
 	_check(strip != null, "main menu: a party strip")
 	if strip == null:
 		return
 	_check(strip.member_count() == 0 and strip.invite_button().visible and not strip.leave_button().visible, "no party: Invite to party only")
 	var host := menu.get_node(^"%Host") as Button
-	var quick := menu.get_node(^"Side/QuickPlay") as Button
+	var quick := menu.get_node(^"%QuickPlay") as Button
+	var play := menu.get_node(^"%Play") as Button
 	var browse := menu.get_node(^"%Browse") as Button
 	_check(not host.disabled and not quick.disabled and not browse.disabled, "no party: every way into a game is open")
 
@@ -241,7 +242,7 @@ func _run_menu() -> void:
 	mine.leave()
 	other.invite(ANN)
 	mine.accept(other.lobby_id())
-	_check(not mine.is_leader() and host.disabled and quick.disabled and browse.disabled, "a member can't pick a game")
+	_check(not mine.is_leader() and play.disabled and host.disabled and quick.disabled and browse.disabled, "a member can't pick a game")
 	_check(strip.note() == PartyStrip.MEMBER_NOTE and not strip.invite_button().visible, "...and is told the leader does (%s)" % strip.note())
 	strip.leave_button().pressed.emit()
 	_check(not mine.active() and not host.disabled and strip.member_count() == 0, "Leave party: on your own again")
