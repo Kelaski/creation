@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/window_vault_check.gd" id="1_wvlt"]
+
+[node name="WindowVaultCheck" type="Node"]
+script = ExtResource("1_wvlt")

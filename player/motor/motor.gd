@@ -29,6 +29,7 @@ const OOB_Y: float = -25.0
 ## its flat normal with the run direction): about 15 degrees off the wall's own plane.
 const RUN_HIT_DOT: float = -0.25
 const OOB_RESET_Y: float = 2.0
+const VAULT_HEAD_SPARE: float = 0.3  ## a crouched body may come in this far above a window's sill
 
 const STATE_PROPS: PackedStringArray = [
 	"pitch", "crouching", "sliding", "sprinting", "wallrunning",
@@ -38,6 +39,7 @@ const STATE_PROPS: PackedStringArray = [
 	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
 	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
+	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit", "vault_heading",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
 	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
@@ -48,7 +50,7 @@ static var _NET: PackedState = PackedState.new(STATE_PROPS)
 ## simulation, which only its own game and the host run.
 const VIEW_PROPS: PackedStringArray = [
 	"pitch", "crouching", "sliding", "sprinting", "wallrunning", "dj_ready",
-	"mantle_t", "jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count",
+	"mantle_t", "vault_t", "jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count",
 	"mantle_count", "wall_side", "valid", "spawn_freeze_left",
 ]
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
@@ -110,6 +112,13 @@ var mantle_dir: Vector3 = Vector3.ZERO
 var mantle_top: float = 0.0  ## height of the ledge being climbed
 var mantle_speed: float = 0.0
 var mantle_slide_t: float = 0.0  ## a slide now gets mantle_slide_boost
+var vault_t: float = 0.0  ## time left in a window vault (counts as a mantle for events)
+var vault_dir: Vector3 = Vector3.ZERO  ## straight through the window
+var vault_face: Vector3 = Vector3.ZERO  ## the window's face at its middle, at sill height
+var vault_top: float = 0.0  ## the sill's top
+var vault_speed: float = 0.0
+var vault_exit: float = 0.0  ## meters past vault_face (along vault_dir) where you're through
+var vault_heading: Vector3 = Vector3.ZERO  ## the way you were going in: you come out going that way
 
 # --- Event counters (rewound too, so a replayed tick never repeats an event)
 var jump_count: int = 0
@@ -163,6 +172,7 @@ var _speed_now: float = 0.0
 var _forward_in: bool = false
 var _sprint_in: bool = false
 var _mantling: bool = false
+var _vaulting: bool = false
 
 @onready var _body: CharacterBody3D = get_parent() as CharacterBody3D
 @onready var _shape: CollisionShape3D = _body.get_node(^"CollisionShape3D") as CollisionShape3D
@@ -253,6 +263,7 @@ func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 	_update_ground(delta)
 	_update_wall_contact(delta)
 	_try_start_mantle()
+	_try_start_vault()
 	_try_start_wallrun()
 	_try_start_slide()
 	if wallrunning:
@@ -263,7 +274,8 @@ func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 		_walk_or_steer(delta)
 	_set_crouch_shape(crouching)
 	_climb_mantle(delta)
-	if not _on_floor and not wallrunning and not _mantling:
+	_climb_vault(delta)
+	if not _on_floor and not wallrunning and not _mantling and not _vaulting:
 		_body.velocity.y -= tuning.gravity * gravity_mult() * delta
 	_try_jump()
 
@@ -726,7 +738,7 @@ func _update_wall_contact(delta: float) -> void:
 ## up onto it, keeping some of your speed. Works on window sills and roof parapets too.
 func _try_start_mantle() -> void:
 	var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
-	if not _on_floor and not wallrunning and _forward_in and _input.jump_held and not _frozen and mantle_cooldown <= 0.0 and wall_touch_t > 0.0 and _body.velocity.y < tuning.mantle_max_up and facing.dot(-wall_touch_n) > 0.5:
+	if vault_t <= 0.0 and not _on_floor and not wallrunning and _forward_in and _input.jump_held and not _frozen and mantle_cooldown <= 0.0 and wall_touch_t > 0.0 and _body.velocity.y < tuning.mantle_max_up and facing.dot(-wall_touch_n) > 0.5:
 		var into: Vector3 = -Vector3(wall_touch_n.x, 0.0, wall_touch_n.z).normalized()
 		var mh: float = _probe.mantle_height(into, tuning.mantle_max)
 		if mh > -1.0:
@@ -745,7 +757,7 @@ func _try_start_mantle() -> void:
 ## inside a building: a building floor or roof overhead (within wallrun_roof_check) rules it out.
 func _try_start_wallrun() -> void:
 	var phasing: bool = slots != null and slots.collision_mask_now() != MASK_FULL
-	if not _on_floor and not wallrunning and not phasing and wallrun_cooldown <= 0.0 and wall_touch_t > 0.0:
+	if vault_t <= 0.0 and not _on_floor and not wallrunning and not phasing and wallrun_cooldown <= 0.0 and wall_touch_t > 0.0:
 		var n: Vector3 = wall_touch_n
 		var n_flat: Vector3 = Vector3(n.x, 0.0, n.z).normalized()
 		var into_wall: bool = _wish.length() > 0.3 and _wish.normalized().dot(-n_flat) > 0.25
@@ -772,7 +784,7 @@ func _try_start_wallrun() -> void:
 ## Momentum carries straight in, and the boost only comes back after slide_boost_cd, so
 ## slide-hopping keeps speed without stacking boosts.
 func _try_start_slide() -> void:
-	if _crouch_tap and not sliding and not wallrunning and slide_cooldown <= 0.0 and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
+	if _crouch_tap and vault_t <= 0.0 and not sliding and not wallrunning and slide_cooldown <= 0.0 and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
 		sliding = true
 		slope_t = 0.0
 		slide_dir = hvel.normalized()
@@ -968,9 +980,105 @@ func _climb_mantle(delta: float) -> void:
 		mantle_slide_t = tuning.mantle_slide_window
 
 
+## Window vault (docs/decisions/2026-12-08-window-vault.md): moving into an open window with jump
+## held, or sliding into it while airborne, carries you through it crouched (forward alone never
+## does: keter, 2026-12-08). Sills up to mantle_max above your feet. Never while phasing (Phantom
+## goes through walls).
+func _try_start_vault() -> void:
+	if vault_t > 0.0 or mantle_t > 0.0 or wallrunning or _frozen or mantle_cooldown > 0.0:
+		return
+	var air_slide: bool = sliding and not _on_floor
+	var jump: bool = _input.jump_held and _forward_in
+	if not (jump or air_slide):
+		return
+	if slots != null and slots.collision_mask_now() != MASK_FULL:
+		return
+	var dir: Vector3
+	if air_slide and not jump:
+		dir = hvel if _speed_now > 0.5 else slide_dir  # a slide goes where it's going
+	else:
+		dir = _wish if _wish.length() > 0.3 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var look: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var w: Dictionary = _probe.window_vault(dir, look, tuning.vault_look_deg, tuning.vault_ahead + _speed_now * tuning.vault_ahead_time,
+			tuning.vault_sill_min if _on_floor else -tuning.vault_air_above, tuning.mantle_max,
+			tuning.vault_max_deg, tuning.vault_drop_max, tuning.vault_lintel_max)
+	if w.is_empty():
+		return
+	vault_t = tuning.vault_time
+	vault_dir = w["into"]
+	vault_face = w["face"]
+	vault_top = w["sill"]
+	vault_exit = w["exit"]
+	vault_heading = Vector3(dir.x, 0.0, dir.z).normalized()
+	# At least run pace (a short run-up is still speeding up), more if you came in faster.
+	vault_speed = maxf(_speed_now, tuning.sprint * _speed_mult()) * tuning.mantle_keep
+	sliding = false
+	slide_pending_boost = false
+	mantle_count += 1  # sounds treat it as a mantle
+
+
+## Up to the sill (stopping short of the wall under it), then straight across it crouched at
+## vault_speed, pulled toward the opening's middle, until you're clear of the far side.
+func _climb_vault(delta: float) -> void:
+	_vaulting = vault_t > 0.0
+	if not _vaulting:
+		return
+	vault_t -= delta
+	var pos: Vector3 = _body.global_position
+	var depth: float = (pos - vault_face).dot(vault_dir)  # below 0: still outside the face
+	if depth >= vault_exit:
+		_end_vault()
+		# Out the far side on the heading you came in on (across the sill it's straight through).
+		if vault_heading.dot(vault_dir) > 0.2:
+			hvel = vault_heading * vault_speed
+		return
+	if vault_t <= 0.0:
+		_end_vault()
+		return
+	crouching = true
+	_set_crouch_shape(true)
+	# Feet onto the sill: up from below it, or down from a jump's height above it, quickly.
+	var target_y: float = vault_top + 0.06
+	var off_y: float = target_y - pos.y
+	var vy: float = clampf(off_y / tuning.mantle_rise_time, -tuning.mantle_rise_max, tuning.mantle_rise_max)
+	if off_y > 0.02:
+		if vault_t < tuning.vault_time - 0.4:
+			_end_vault()  # not getting up there (something overhead): give up
+			return
+		vy = maxf(vy, tuning.mantle_rise)
+	_body.velocity.y = vy
+	# Pace the run-in to reach the wall as your feet settle onto the sill (no stop at the face),
+	# and slide over to the opening's middle by then (at speed there's little time for it).
+	# Below the sill, wait for the feet to clear it; above it, only when high enough for the head
+	# to meet the lintel (a crouched body has room to spare in any window it found).
+	var settle_left: float = 0.0
+	if off_y > 0.02:
+		settle_left = off_y / maxf(vy, 0.1)
+	elif off_y < -VAULT_HEAD_SPARE:
+		settle_left = (-off_y - VAULT_HEAD_SPARE) / maxf(-vy, 0.1)
+	var room: float = maxf(-depth - tuning.radius - 0.03, 0.0)
+	var fwd: float = vault_speed if settle_left <= delta else minf(vault_speed, room / settle_left)
+	var along: Vector3 = Vector3(-vault_dir.z, 0.0, vault_dir.x)
+	var lateral: float = (vault_face - pos).dot(along)
+	var to_face: float = maxf(-depth, 0.0) / maxf(fwd, 0.5)
+	var side_max: float = maxf(tuning.vault_center_max, vault_speed * 0.5)
+	var side_v: float = clampf(lateral / maxf(to_face, 1.0 / tuning.vault_center_rate), -side_max, side_max)
+	hvel = vault_dir * fwd + along * side_v
+
+
+func _end_vault() -> void:
+	vault_t = 0.0
+	_vaulting = false
+	mantle_cooldown = 0.3
+	mantle_slide_t = tuning.mantle_slide_window
+
+
 ## A wall kick, a jump, or an air jump from an ability (Double Jump), whichever applies.
 func _try_jump() -> void:
 	if jump_buffer_left <= 0.0:
+		return
+	if vault_t > 0.0:
+		jump_buffer_left = 0.0  # no jumping out of a window vault (jump held only picks higher sills)
 		return
 	if wallrunning or (wall_jump_t > 0.0 and not _on_floor):
 		# Kick off the wall: out, up, and along it, keeping (and adding to) your speed so it
