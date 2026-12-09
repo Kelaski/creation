@@ -17,7 +17,7 @@ const THICK: float = 0.3
 
 
 func _ready() -> void:
-	await _setup()
+	await _setup(400.0)
 	_p.visuals.setup(false)  # drawn as someone else sees you, so the animator runs
 	_build()
 	await get_tree().physics_frame
@@ -27,8 +27,9 @@ func _ready() -> void:
 	await _airborne_slide()
 	await _short_run_up_keeps_run_speed()
 	await _off_center_at_20_degrees()
-	await _not_at_35_degrees()
-	await _not_at_60_degrees()
+	await _angled_approaches_looking_at_it()
+	await _not_when_looking_away()
+	await _not_at_80_degrees()
 	await _not_walking_along_the_wall()
 	await _drop_needs_jump_held()
 	await _low_open_wall_is_left_to_the_mantle()
@@ -200,20 +201,50 @@ func _off_center_at_20_degrees() -> void:
 	_check(_p.global_position.z < ORIGIN.z - THICK - 0.3, "20 degrees, 0.5 m off center: through (z %.2f)" % (_p.global_position.z - ORIGIN.z))
 
 
-## The entry angle is 25 degrees (keter, 2026-12-08; was 45).
-func _not_at_35_degrees() -> void:
-	var yaw: float = deg_to_rad(35.0)
-	await _place(_aimed(ORIGIN, ORIGIN.y, 3.0, 35.0, 0.0), Vector3.ZERO, yaw)
-	var vaulted: bool = await _run(120, yaw)
-	_check(not vaulted, "35 degrees: no vault")
+## Windows can be come at from wide angles, as long as you look at them (keter, 2026-12-08: up to
+## 70 degrees off straight on, the opening within 15 degrees of your view). You come out still
+## heading the way you went in.
+func _angled_approaches_looking_at_it() -> void:
+	for deg: float in [35.0, 50.0, 65.0]:
+		var yaw: float = deg_to_rad(deg)
+		await _place(_aimed(ORIGIN, ORIGIN.y, 2.5, deg, 0.0), Vector3.ZERO, yaw)
+		var heading: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
+		var through: bool = false
+		var out_dot: float = -2.0
+		var was_vaulting: bool = false
+		for i: int in 120:
+			_set_input(Vector2(0, -1), yaw, false, true)
+			await _step()
+			if was_vaulting and _p.motor.vault_t <= 0.0 and out_dot < -1.0:
+				out_dot = Vector3(_p.velocity.x, 0.0, _p.velocity.z).normalized().dot(heading)  # just out
+			was_vaulting = _p.motor.vault_t > 0.0
+			if _p.global_position.z < ORIGIN.z - THICK - 0.6 and out_dot > -1.0:
+				through = true
+				break
+		_check(through, "%.0f degrees, looking at it: through" % deg)
+		_check(out_dot > cos(deg_to_rad(12.0)), "%.0f degrees: comes out on the same heading (%.1f deg off)" % [deg, rad_to_deg(acos(clampf(out_dot, -1.0, 1.0)))])
 
 
-func _not_at_60_degrees() -> void:
-	var yaw: float = deg_to_rad(60.0)
-	await _place(_aimed(ORIGIN, ORIGIN.y, 2.0, 60.0, 0.0), Vector3.ZERO, yaw)
+## Moving straight at the window but looking 25 degrees to the side of it: no vault.
+func _not_when_looking_away() -> void:
+	var yaw: float = deg_to_rad(25.0)
+	await _place(Vector3(ORIGIN.x, ORIGIN.y + 0.05, ORIGIN.z + 4.0), Vector3.ZERO, yaw)
+	var local: Vector3 = Basis(Vector3.UP, -yaw) * Vector3(0, 0, -1)  # straight at the window, in view space
+	var vaulted: bool = false
+	for i: int in 120:
+		_set_input(Vector2(local.x, local.z), yaw, false, true)
+		await _step()
+		vaulted = vaulted or _p.motor.vault_t > 0.0
+	_check(not vaulted, "looking 25 degrees off the window: no vault")
+	_check(_p.global_position.z > ORIGIN.z, "looking 25 degrees off the window: still outside")
+
+
+func _not_at_80_degrees() -> void:
+	var yaw: float = deg_to_rad(80.0)
+	await _place(_aimed(ORIGIN, ORIGIN.y, 1.0, 80.0, 0.0), Vector3.ZERO, yaw)
 	var vaulted: bool = await _run(90, yaw)
-	_check(not vaulted, "60 degrees: no vault")
-	_check(_p.global_position.z > ORIGIN.z, "60 degrees: still outside")
+	_check(not vaulted, "80 degrees: no vault")
+	_check(_p.global_position.z > ORIGIN.z, "80 degrees: still outside")
 
 
 func _not_walking_along_the_wall() -> void:
@@ -258,7 +289,7 @@ func _fast_run_ins() -> void:
 	for speed: float in [10.0, 14.0, 18.0]:
 		for height: float in [0.0, 0.5, 0.9, 1.2, 1.35]:  # feet above the floor at the start
 			for lateral: float in [0.0, 0.45]:  # m off the opening's middle
-				for deg: float in [0.0, 15.0]:
+				for deg: float in [0.0, 15.0, 40.0]:
 					tries += 1
 					var yaw: float = deg_to_rad(deg)
 					var back: float = 6.0

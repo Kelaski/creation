@@ -39,7 +39,7 @@ const STATE_PROPS: PackedStringArray = [
 	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
 	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
-	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit",
+	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit", "vault_heading",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
 	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
@@ -118,6 +118,7 @@ var vault_face: Vector3 = Vector3.ZERO  ## the window's face at its middle, at s
 var vault_top: float = 0.0  ## the sill's top
 var vault_speed: float = 0.0
 var vault_exit: float = 0.0  ## meters past vault_face (along vault_dir) where you're through
+var vault_heading: Vector3 = Vector3.ZERO  ## the way you were going in: you come out going that way
 
 # --- Event counters (rewound too, so a replayed tick never repeats an event)
 var jump_count: int = 0
@@ -997,7 +998,8 @@ func _try_start_vault() -> void:
 		dir = hvel if _speed_now > 0.5 else slide_dir  # a slide goes where it's going
 	else:
 		dir = _wish if _wish.length() > 0.3 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
-	var w: Dictionary = _probe.window_vault(dir, tuning.vault_ahead + _speed_now * tuning.vault_ahead_time,
+	var look: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var w: Dictionary = _probe.window_vault(dir, look, tuning.vault_look_deg, tuning.vault_ahead + _speed_now * tuning.vault_ahead_time,
 			tuning.vault_sill_min if _on_floor else -tuning.vault_air_above, tuning.mantle_max,
 			tuning.vault_max_deg, tuning.vault_drop_max, tuning.vault_lintel_max)
 	if w.is_empty():
@@ -1007,6 +1009,7 @@ func _try_start_vault() -> void:
 	vault_face = w["face"]
 	vault_top = w["sill"]
 	vault_exit = w["exit"]
+	vault_heading = Vector3(dir.x, 0.0, dir.z).normalized()
 	# At least run pace (a short run-up is still speeding up), more if you came in faster.
 	vault_speed = maxf(_speed_now, tuning.sprint * _speed_mult()) * tuning.mantle_keep
 	sliding = false
@@ -1023,7 +1026,13 @@ func _climb_vault(delta: float) -> void:
 	vault_t -= delta
 	var pos: Vector3 = _body.global_position
 	var depth: float = (pos - vault_face).dot(vault_dir)  # below 0: still outside the face
-	if depth >= vault_exit or vault_t <= 0.0:
+	if depth >= vault_exit:
+		_end_vault()
+		# Out the far side on the heading you came in on (across the sill it's straight through).
+		if vault_heading.dot(vault_dir) > 0.2:
+			hvel = vault_heading * vault_speed
+		return
+	if vault_t <= 0.0:
 		_end_vault()
 		return
 	crouching = true

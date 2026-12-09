@@ -123,15 +123,15 @@ const VAULT_SILL_DEPTHS: Array[float] = [0.15, 0.06, 0.3]  ## past the face to l
 
 
 ## An open window (window vault, docs/decisions/2026-12-08-window-vault.md) just ahead while you
-## move along `dir`: a wall face within `ahead` m of your capsule, met no more than max_deg off
-## straight on, with a sill sill_min..sill_max above your feet and above it a gap a crouched body
+## move along `dir` looking along `look`: a wall face within `ahead` m of your capsule, met no more
+## than max_deg off straight on, the opening within look_deg of your view, with a sill sill_min..sill_max above your feet and above it a gap a crouched body
 ## fits through, under a lintel at most lintel_max over the sill. Returns {} or:
 ##   into: straight through the wall; face: on the wall's face at the opening's middle (or at your
 ##   own spot along the wall when its sides are out of reach), at sill height; sill: its top (y);
 ##   exit: meters from `face` along `into` where you're clear of the far side; drop: the far floor
 ##   is more than drop_max below the sill (and your feet).
 ## Static geometry only, so a rollback replay gets the same answer.
-func window_vault(dir: Vector3, ahead: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float) -> Dictionary:
+func window_vault(dir: Vector3, look: Vector3, look_deg: float, ahead: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float) -> Dictionary:
 	var mask: int = (Motor.MASK_FULL | Motor.L_BORDER) & ~Motor.L_PLAYER & ~Motor.L_SKY
 	var space := _space()
 	var pos: Vector3 = _body.global_position
@@ -148,13 +148,13 @@ func window_vault(dir: Vector3, ahead: float, sill_min: float, sill_max: float, 
 		var hit: Dictionary = space.intersect_ray(q)
 		if hit.is_empty():
 			continue
-		var w: Dictionary = _window_from_face(hit, flat, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
+		var w: Dictionary = _window_from_face(hit, flat, look, look_deg, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
 		if not w.is_empty():
 			return w
 	return {}
 
 
-func _window_from_face(hit: Dictionary, flat: Vector3, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float, mask: int) -> Dictionary:
+func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float, mask: int) -> Dictionary:
 	var space := _space()
 	var pos: Vector3 = _body.global_position
 	var n: Vector3 = hit.normal
@@ -202,6 +202,9 @@ func _window_from_face(hit: Dictionary, flat: Vector3, sill_min: float, sill_max
 			return {}  # too narrow to get through
 		shift = (sides[0] - sides[1]) * 0.5
 	var mid: Vector3 = Vector3(face.x, sill, face.z) + along * shift
+	# You must be looking at the window: its middle within look_deg of your view.
+	if not _in_view(look, mid - pos, mid - pos, look_deg):
+		return {}
 	# Room for a crouched body on the sill, under a lintel: open sky over it is a wall's top (the
 	# mantle's, with jump held), not a window.
 	var at: Vector3 = mid + into * (probe_x - face).dot(into)
@@ -228,6 +231,20 @@ func _window_from_face(hit: Dictionary, flat: Vector3, sill_min: float, sill_max
 		"into": into, "face": mid, "sill": sill, "exit": exit,
 		"drop": far_floor < minf(sill, pos.y) - drop_max,
 	}
+
+
+## Whether the segment between offsets a and b (from you, flattened) lies within deg of `look`.
+static func _in_view(look: Vector3, a: Vector3, b: Vector3, deg: float) -> bool:
+	var l: Vector3 = Vector3(look.x, 0.0, look.z).normalized()
+	var fa: Vector3 = Vector3(a.x, 0.0, a.z)
+	var fb: Vector3 = Vector3(b.x, 0.0, b.z)
+	if fa.length_squared() < 0.0001 or fb.length_squared() < 0.0001:
+		return true
+	var aa: float = l.signed_angle_to(fa, Vector3.UP)
+	var ab: float = l.signed_angle_to(fb, Vector3.UP)
+	if signf(aa) != signf(ab) and absf(aa) < PI * 0.5 and absf(ab) < PI * 0.5:
+		return true  # your line of sight crosses it
+	return minf(absf(aa), absf(ab)) <= deg_to_rad(deg) + 0.0001
 
 
 func _shape_hits(shape: Shape3D, center: Vector3, mask: int) -> bool:
