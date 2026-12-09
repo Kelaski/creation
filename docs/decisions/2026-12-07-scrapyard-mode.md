@@ -31,3 +31,22 @@ User decisions, 2026-12-07.
 - Points, buying, perks, power-ups, revives, a ranged robot, drop pods, Steam leaderboards: later passes.
 - Wave sizes, robot health, damage and speeds, the cap on robots alive at once: tuned from measurements and playtests.
 - Map fairness rules about perches and roof accesses are written for player-versus-player modes; Scrapyard changes no map geometry.
+
+## Build run, 2026-12-09
+keter was away and authorized going with the recommended options for this work. Asked in the
+thread on 2026-12-09; each line stands until keter says otherwise.
+
+| Question | Went with (recommended, **not yet confirmed by keter**) |
+|---|---|
+| Lobby | A third mode beside free-for-all and tag, small map only (the assumption above) |
+| Score | Wave reached plus kills per player; best wave saved locally (the assumption above) |
+| Map | No geometry changes. The edge gates are spawn markers at the border's existing street gates (`CityStreets.gates()`); gate art comes with the art step |
+| How robots find their way | A navigation mesh baked on the server from the arena's collision at match start (`ScrapyardNav`) for streets, doorways and stairs; where the walkable route ends short of the target, the robot heads straight for it and climbs any wall in the way. Rejected: run straight at the player and climb everything (robots get stuck under ceilings indoors) |
+| Robots alive at once | Cap of 24 to start (an estimate, to be measured); wave 1 has 6, growing per wave and per extra player; the rest of a wave queues at the gates |
+| When everyone dies | A results screen (wave reached, kills), then back to the lobby like the other modes |
+| Splitting work | Movement, waves and combat in one thread; a separate robot-art thread only once the stand-in robots work |
+
+Not built yet, planned shape: robots are plain server-moved nodes (walk / climb / fall), sent to
+players' games as unreliable snapshots about 20 times a second and shown interpolated; spawns and
+deaths go out reliably. Doors: robots ignore door leaves in the first pass (to revisit: have the
+server open them).
