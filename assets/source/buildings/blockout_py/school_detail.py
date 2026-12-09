@@ -155,7 +155,7 @@ doorway(WW, *DOOR_W[:2], 2.4, T, mk="frame_green", step=0.6, state="broken")
 # Both leaves of the double door (0.8 m each, the school's green) lean on the wall beside it, one
 # against the other, their tops on the brick (knobless seeds: no knob between them).
 deco_door(WW.P(6.55, 0.03, 0.36), 0.8, 2.395, "doorpaint_green", yaw=-90, pitch=-8, solid=True, damage=5)  # solid (Q1 solid_look)
-deco_door(WW.P(6.67, 0.03, 0.45), 0.8, 2.395, "doorpaint_green", yaw=-90, pitch=-8, solid=True, damage=7)
+deco_door(WW.P(6.67, 0.03, 0.47), 0.8, 2.395, "doorpaint_green", yaw=-90, pitch=-8, solid=True, damage=7)
 WW.box("SecLight", 8.2, 8.6, 2.75, 3.0, 0.0, 0.16, "steel_dk")
 WW.box("SecLens", 8.24, 8.56, 2.77, 2.83, 0.16, 0.175, "sec_light")
 # Uplights on the sidewalk (top y 0.15) in front of the monument sign: school.tscn's SignUplightL
