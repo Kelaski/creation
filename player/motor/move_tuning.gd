@@ -43,9 +43,13 @@ extends Resource
 ## is the same and you land a little sooner. Wall runs, mantles and vaults untouched. 1.0 = old.
 @export var fall_gravity_mult: float = 1.25
 ## Round 3 (2026-12-09): hopping with Crouch / Slide held after a slide-hop slides again on each
-## landing (faster than slide_start_min): the slide boost every slide_boost_cd, slide friction on
-## the ground, air strafing between hops. Off = the old movement (the landings don't slide).
+## landing (faster than slide_start_min): slide friction on the ground (no boost after the first slide, see
+## slide_hop_loss), air strafing between hops. Off = the old movement (the landings don't slide).
 @export var slide_hop_reslide: bool = true
+## Round 4 (2026-12-09): a re-slide in a slide-hop chain gets no slide boost and keeps (1 - this)
+## of your horizontal speed on its landing tick, so a chain always fades (strafing slows the fade).
+## A hard landing still adds its landing bonus. 0 = re-slides lose nothing.
+@export_range(0.0, 0.5, 0.01) var slide_hop_loss: float = 0.05
 
 @export_group("Air")
 @export var air_accel: float = 19.2  ## air control below your run speed

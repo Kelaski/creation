@@ -795,7 +795,8 @@ func _try_start_wallrun() -> void:
 ## slide-hopping keeps speed without stacking boosts.
 func _try_start_slide() -> void:
 	# Slide-hop chain (slide_hop_reslide): landing with Crouch / Slide still held slides again. The
-	# jump that ended the last slide set slide_cooldown, which this landing skips.
+	# jump that ended the last slide set slide_cooldown, which this landing skips. No boost on a
+	# re-slide, and it costs slide_hop_loss of your speed (round 4).
 	var reslide: bool = slide_hop and _on_floor and _want_crouch and tuning.slide_hop_reslide
 	if _on_floor or wallrunning or _mantling or _vaulting:
 		slide_hop = false  # the chain ends at the first landing (a jump on it starts the next)
@@ -804,7 +805,11 @@ func _try_start_slide() -> void:
 		sliding = true
 		slope_t = 0.0
 		slide_dir = hvel.normalized()
-		slide_pending_boost = slide_boost_cooldown <= 0.0
+		# Round 4: only the first slide of a chain boosts; each re-slide costs slide_hop_loss of your
+		# speed (a hard landing still adds its landing bonus, in _slide_along).
+		slide_pending_boost = slide_boost_cooldown <= 0.0 and not reslide
+		if reslide:
+			hvel *= 1.0 - tuning.slide_hop_loss
 		if mantle_slide_t > 0.0:
 			hvel += slide_dir * tuning.mantle_slide_boost  # sliding out of a mantle
 			mantle_slide_t = 0.0

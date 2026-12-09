@@ -71,3 +71,18 @@ The two checks the faster fall broke were test artifacts, not game changes:
   counted route points as passed only within 1.2 m of their height, so on the hood it could never
   pass the next one and paced back and forth. A real player just walks off. The bot now also
   passes points up to 2.0 m below it (a storey is about 3 m, so a floor above still doesn't count).
+
+## Round 4, keter 2026-12-09 2:34 PM: lose 5% each, no boost after the first
+
+keter (2:32 PM): every slide-hop after the original should lose a bit of momentum so it can't be
+spammed.
+
+| Decision | Choice | Rejected | Revisit when |
+|---|---|---|---|
+| Re-slides in a slide-hop chain | **No slide boost on any re-slide** (whatever `slide_boost_cooldown` says), and each costs **`MoveTuning.slide_hop_loss` = 0.05** (Experimental) of your horizontal speed on its landing tick. The original slide keeps its normal boost rules; a fresh Crouch / Slide press keeps the 2 s boost cooldown. Air strafing between hops unchanged, so strafing well only slows the fade (it tops out near 17 m/s). `slide_hop_reslide` false = pre-round-3 movement exactly; `slide_hop_loss` 0 = re-slides with no loss. Revert: set it to 0 | 8% each with the 2 s boost; a growing loss (3/6/9%) | keter's playtest |
+| Landing bonus on re-slides | **Kept**: a hard fall still adds its landing bonus (in `_slide_along`), since it comes from falling, not from spamming the key | Dropping it on re-slides | — |
+
+Measured (slide_hop_check, 4 s from 12 m/s, jump every tick, speeds at 1/2/3/4 s): straight
+14.62, 13.79, 13.01, 11.58 (one boost at the start; each re-slide landing keeps 94.3% with the
+tick's slide friction); strafing (W + A/D, view turning) 15.18, 15.09, 15.04, 14.17, peak 16.22;
+off 15.49 flat (unchanged); loss 0: 15.39, 15.28, 15.18, 14.98.
