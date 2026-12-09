@@ -1,6 +1,7 @@
 class_name Updater
 extends CanvasLayer
-## At launch, asks GitHub for the latest release (docs/decisions/2026-12-04-auto-update.md). If it
+## At launch, asks GitHub for the latest release (docs/decisions/2026-12-04-auto-update.md); the
+## dev test client asks for its newest dev build instead (2026-12-09-dev-channel.md). If it
 ## is newer than this build (BuildVersion), a prompt offers it: Update now downloads this
 ## platform's build from the repo's releases, unpacks it, and hands over to a small helper script
 ## that waits for the game to close, copies the new files over it and starts it again. Later
@@ -12,6 +13,8 @@ extends CanvasLayer
 
 const REPO: String = "Kelaski/creation"
 const LATEST_URL: String = "https://api.github.com/repos/" + REPO + "/releases/latest"
+## The test client (a dev build) lists recent releases instead: "latest" never names a prerelease.
+const LIST_URL: String = "https://api.github.com/repos/" + REPO + "/releases?per_page=30"
 const DOWNLOAD_PREFIX: String = "https://github.com/" + REPO + "/releases/download/"
 const USER_AGENT: String = "creation-updater"
 const WORK_DIR: String = "user://update"
@@ -49,7 +52,7 @@ func _ready() -> void:
 	_req.timeout = TIMEOUT_S
 	add_child(_req)
 	_req.request_completed.connect(_on_latest)
-	if _req.request(LATEST_URL, _headers()) != OK:
+	if _req.request(releases_url(str(_own.get("tag", ""))), _headers()) != OK:
 		_done()
 
 
@@ -64,9 +67,50 @@ func _headers() -> PackedStringArray:
 
 # ---- Pure pieces (tested in update_check)
 
-## Whether GitHub's latest release should be offered to a build at `own_tag`.
+## Where a build at `own_tag` asks GitHub for its update: the latest live release, or the list of
+## releases for the dev test client.
+static func releases_url(own_tag: String) -> String:
+	return LIST_URL if BuildVersion.is_dev(own_tag) else LATEST_URL
+
+
+## The release to offer a build at `own_tag`, from GitHub's answer to releases_url (one release,
+## or a list of them), or {}. The test client takes its newest dev build (a prerelease); the live
+## client only a newer live release. Neither ever takes the other's builds or a draft.
+static func pick_release(data: Variant, own_tag: String) -> Dictionary:
+	if data is Dictionary:
+		return data if wants_update(data, own_tag) else {}
+	if not data is Array:
+		return {}
+	if not BuildVersion.is_dev(own_tag):
+		return _pick_live(data, own_tag)
+	var best: Dictionary = {}
+	for r: Variant in data:
+		var rel := r as Dictionary
+		if rel == null or bool(rel.get("draft", false)) or not bool(rel.get("prerelease", false)):
+			continue
+		var tag: String = str(rel.get("tag_name", ""))
+		if not BuildVersion.is_newer(tag, own_tag):
+			continue
+		if best.is_empty() or BuildVersion.is_newer(tag, str(best.get("tag_name", ""))):
+			best = rel
+	return best
+
+
+static func _pick_live(list: Array, own_tag: String) -> Dictionary:
+	var best: Dictionary = {}
+	for r: Variant in list:
+		var rel := r as Dictionary
+		if rel != null and wants_update(rel, own_tag) and (best.is_empty() or BuildVersion.is_newer(str(rel.get("tag_name", "")), str(best.get("tag_name", "")))):
+			best = rel
+	return best
+
+
+## Whether GitHub's latest release should be offered to a live build at `own_tag` (never a draft,
+## a prerelease or a dev build).
 static func wants_update(release: Dictionary, own_tag: String) -> bool:
 	if bool(release.get("draft", false)) or bool(release.get("prerelease", false)):
+		return false
+	if BuildVersion.is_dev(str(release.get("tag_name", ""))) or BuildVersion.is_dev(own_tag):
 		return false
 	return BuildVersion.is_newer(str(release.get("tag_name", "")), own_tag)
 
@@ -153,10 +197,11 @@ func _on_latest(result: int, code: int, _headers_in: PackedStringArray, body: Pa
 		_done()
 		return
 	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
-	if not data is Dictionary or not wants_update(data, str(_own.get("tag", ""))):
+	var pick: Dictionary = pick_release(data, str(_own.get("tag", "")))
+	if pick.is_empty():
 		_done()
 		return
-	_release = data
+	_release = pick
 	_asset = pick_asset(_release, OS.get_name())
 	_show_prompt()
 	if "--update-accept" in OS.get_cmdline_user_args():
