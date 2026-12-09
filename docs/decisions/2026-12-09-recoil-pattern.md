@@ -13,4 +13,4 @@ User, 2026-12-09: "lets make a real recoil pattern". Before this the AR (like th
 
 - **Pattern:** `RifleStats.pattern` is a `PackedVector2Array`: shot n kicks by `pattern[n] * kick * 0.35` degrees (x sideways, + right; y up); the last point holds past the end. Its first points climb 2x the old straight kick's size; over a 20-round mag it adds up to about the old total.
 - **Where:** `RecoilState` (combat/recoil_state.gd) keeps your place per shooter; `Effects._kick` applies it to your own look (pitch and yaw) and `_process` gives the return. The path depends on the shot number only, so nothing is synced: it moves your input like the straight kick did. Not rollback state.
-- Kick values: the AR's `kick` is 3.3 (hip) and `ads_kick` -0.66 (aimed total 2.64).
+- Kick values: the AR's `kick` is 3.3 (hip) and `ads_kick` -1.65 (aimed total 1.65).
