@@ -109,6 +109,8 @@ func _build() -> void:
 	var ui_tab: VBoxContainer = _tab("Interface")
 	_section(ui_tab, "HUD")
 	_slider(ui_tab, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
+	_slider(ui_tab, &"damage_number_size", "Damage number size", GameSettings.DAMAGE_NUMBER_SIZE_MIN, GameSettings.DAMAGE_NUMBER_SIZE_MAX, 0.05, "%", 100.0)
+	_slider(ui_tab, &"name_tag_size", "Name tag size", GameSettings.NAME_TAG_SIZE_MIN, GameSettings.NAME_TAG_SIZE_MAX, 0.05, "%", 100.0)
 	_check(ui_tab, &"show_speedometer", "Show speedometer")
 	_check(ui_tab, &"show_debug_stats", "Show debug stats (F3)")
 	_build_minimap(ui_tab)
