@@ -77,3 +77,13 @@ Ammo and loadouts between waves (keter's go-ahead on 2026-12-09 to take the reco
 weapon and ability ids aren't rollback state, so a rewind across the tick a break pick lands on
 re-simulates the ticks before it with the new kit. It only happens in a break, with no robots
 about.
+
+Robot art (2026-12-09, keter's go-ahead to take the recommended options): three hard-surface
+models from `assets/source/robots/robots_py/robots.py` (built on the gun helpers): the standard is
+an orange oil-drum bot with a TV head, the runner a lime, lean sprinter with spring legs, the heavy
+a red furnace brute with wrecking fists. Each is six rigid parts (Body, Head, ArmL/ArmR, LegL/LegR)
+with origins at their pivots, swung in code by `RobotView`, so the view needs no skeleton or clips.
+Rejected: a skinned rig with baked clips (more work for robots whose joints are rigid anyway).
+About 4,500 to 5,800 triangles each. No reference photos were gathered: downloads weren't approved
+in that session, so the designs follow the style kit; gather references if they get a second pass.
+The heavy's fists reach past its hit capsule (about 0.25 m each side).

@@ -20,6 +20,8 @@ var _states: PackedByteArray = PackedByteArray()
 var _model: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
+var _head: Node3D
+var _parts: Dictionary[String, Node3D] = {}
 var _phase: float = 0.0
 var _last_shown: Vector3 = Vector3.INF
 
@@ -27,8 +29,21 @@ var _last_shown: Vector3 = Vector3.INF
 static func create(k: RobotKind) -> RobotView:
 	var v: RobotView = RobotView.new()
 	v.kind = k
-	v._build()
+	if k.model != null:
+		v._build_model()
+	else:
+		v._build()
 	return v
+
+
+## True if this view shows the kind's model (false: the stand-in).
+func uses_model() -> bool:
+	return not _parts.is_empty()
+
+
+## One of the model's named parts (LegL, LegR, ArmL, ArmR, Head, Body), or null.
+func part(part_name: String) -> Node3D:
+	return _parts.get(part_name, null) as Node3D
 
 
 ## A snapshot of this robot: server time t, feet position, yaw and move state.
@@ -89,6 +104,28 @@ func _animate(step: float) -> void:
 	for i: int in _arms.size():
 		_arms[i].rotation.x = (-2.6 + swing * (1.0 if i == 0 else -1.0)) if climbing else (-swing * 0.8 * (1.0 if i == 0 else -1.0) - 0.4)
 	_model.rotation.x = -0.25 if climbing else 0.0
+	if _head != null:
+		_head.rotation.x = (0.35 if climbing else 0.0) + absf(swing) * 0.12
+
+
+# --- the generated model ---------------------------------------------------------------------
+
+func _build_model() -> void:
+	_model = Node3D.new()
+	_model.name = "Model"
+	add_child(_model)
+	_model.add_child(kind.model.instantiate())
+	for n: Node in _model.find_children("*", "Node3D", true, false):
+		if n.name in [&"Body", &"Head", &"ArmL", &"ArmR", &"LegL", &"LegR"]:
+			_parts[String(n.name)] = n as Node3D
+	# Left first, as the stand-in's swing expects.
+	for key: String in ["LegL", "LegR"]:
+		if _parts.has(key):
+			_legs.append(_parts[key])
+	for key: String in ["ArmL", "ArmR"]:
+		if _parts.has(key):
+			_arms.append(_parts[key])
+	_head = part("Head")
 
 
 # --- the stand-in model ----------------------------------------------------------------------

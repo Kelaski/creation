@@ -15,6 +15,10 @@ extends Resource
 ## Body size (m): a capsule standing on its feet.
 @export var radius: float = 0.4
 @export var height: float = 1.6
+## The robot's model (assets/models/robots/<id>.glb, from assets/source/robots/robots_py/robots.py):
+## parts named Body, Head, ArmL/ArmR and LegL/LegR, each with its origin at its pivot. Without one
+## the view builds a stand-in.
+@export var model: PackedScene
 ## The stand-in's paint.
 @export var color: Color = Color(0.85, 0.55, 0.15)
 ## Kills give this many points.

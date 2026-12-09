@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="RobotKind" format=3]
+[gd_resource type="Resource" script_class="RobotKind" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://modes/scrapyard/robot_kind.gd" id="1_rk"]
+[ext_resource type="PackedScene" path="res://assets/models/robots/standard.glb" id="2_model"]
 
 [resource]
 script = ExtResource("1_rk")
@@ -15,3 +16,4 @@ radius = 0.4
 height = 1.6
 color = Color(0.85, 0.55, 0.15, 1)
 score = 1
+model = ExtResource("2_model")
