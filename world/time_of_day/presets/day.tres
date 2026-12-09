@@ -5,14 +5,15 @@
 [resource]
 script = ExtResource("1_ebby8")
 sky_top = Color(0.28, 0.52, 0.86, 1)
-sky_horizon = Color(0.78, 0.87, 0.95, 1)
+sky_horizon = Color(0.86, 0.89, 0.93, 1)
 sky_ground = Color(0.45, 0.5, 0.42, 1)
 skyline_color = Color(0.58, 0.66, 0.76, 1)
 light_elevation = 52.0
 light_energy = 1.15
-ambient_color = Color(0.62, 0.7, 0.82, 1)
+ambient_color = Color(0.7, 0.72, 0.78, 1)
+light_color = Color(1, 0.93, 0.8, 1)
 ambient_energy = 0.55
-fog_color = Color(0.78, 0.87, 0.95, 1)
+fog_color = Color(0.86, 0.89, 0.93, 1)
 fog_end = 1800.0
 glow_intensity = 0.25
 neon_level = 0.4
