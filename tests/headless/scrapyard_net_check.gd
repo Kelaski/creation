@@ -2,11 +2,14 @@ extends Node
 ## Scrapyard through the real Main flow over ENet with two games, each this scene with a --role
 ## (tests/tools/run_net_check.sh scrapyard). Logs PASS / FAIL lines, ending with RESULT.
 ##   host (--role=host): picks Scrapyard in the room (the map turns small), everyone readies, Start;
-##     the run's first wave starts and robots come in; it stands still until the robots have killed
-##     both players, sees the end screen ("Reached wave 1") and the lobby again, then quits.
-##   a (--role=a): joins, readies, sees robots come in as views, shoots one dead with the rifle (a
-##     kill hit marker), stands still until the robots get it too, sees the end screen and the
-##     lobby, and lands on the menu when the host quits.
+##     in the first break it moves its own player up onto the arcade's roof (no stairs go there:
+##     robots have to climb to it), the run's first wave starts and robots come in; it stands still
+##     until the robots have killed both players, sees the end screen ("Reached wave 1") and the
+##     lobby again, then quits.
+##   a (--role=a): joins, readies, sees robots come in as views at the map's gates, shoots one dead
+##     with the rifle (a kill hit marker), stands still until the robots get it too, and checks
+##     what it saw: the views moved, one climbed, and each death landed where its view was shown.
+##     Then the end screen and the lobby, and the menu when the host quits.
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const WATCHDOG_S: float = 140.0
@@ -22,6 +25,13 @@ var _done: bool = false
 var _main: Main
 var _robot_kills: int = 0  ## a: kill hit markers on robots
 var _end_text: String = ""
+var _seen: Dictionary[int, Dictionary] = {}  ## a: view id -> {first, last, moved, climb_from, climbed, speed}
+var _deaths: int = 0
+var _deaths_ok: int = 0
+## A death lands within this of where the view was last shown (m per m/s of speed, plus m).
+const DEATH_LAG_S: float = RobotSwarm.INTERP_DELAY + 2.0 / RobotSwarm.SEND_HZ + 0.1
+const DEATH_MARGIN: float = 0.75
+const CLIMB_GAIN: float = 2.0
 
 
 func _ready() -> void:
@@ -138,11 +148,18 @@ func _run_host() -> void:
 	if not ok:
 		return
 	_stand(_player(1))
+	var arcade: Building = _match().get_node(^"Arena/Buildings/Arcade") as Building
+	var roof: Vector3 = Vector3(32.0, arcade.roof_height() + 0.1, 11.0)
+	var combat: Combat = _match().get_node(^"Combat") as Combat
+	var spawns: Dictionary[int, Vector3] = {1: roof}
+	combat.round_reset(spawns, int(combat.now_tick.call()) + Combat.respawn_lead(), "test@roof")
+	ok = await _until(func() -> bool: return _player(1).global_position.distance_to(roof) < 1.0, 10.0)
+	_check(ok, "3. host: our player is up on the arcade's roof (%s)" % _player(1).global_position)
 	ok = await _until(func() -> bool: return _scrap().phase == ScrapyardMatch.Phase.WAVE and _scrap().swarm.alive_count() > 0, 20.0)
 	_check(ok, "4. host: wave 1 starts and robots come in (%d alive)" % _scrap().swarm.alive_count())
 	_check(_scrap().swarm.view_count() == _scrap().swarm.alive_count(), "4. host: the host sees its robots (%d views)" % _scrap().swarm.view_count())
 	_check(_scrap().nav.polygon_count() > 100, "4. host: the routes were baked (%d polygons)" % _scrap().nav.polygon_count())
-	ok = await _until(func() -> bool: return _main.current_screen() is EndScreen, 90.0)
+	ok = await _until(func() -> bool: return _main.current_screen() is EndScreen, 120.0)
 	_check(ok, "6. host: the robots get everyone: the end screen")
 	_check(_end_text.begins_with("Reached wave"), "6. host: it says the wave reached ('%s')" % _end_text)
 	var rows: Array[Dictionary] = Lobby.result_rows
@@ -170,6 +187,12 @@ func _run_a() -> void:
 	combat.hit_confirmed.connect(func(victim: int, _amount: float, _head: bool, kill: bool) -> void:
 		if victim < 0 and kill:
 			_robot_kills += 1)
+	var swarm: RobotSwarm = _scrap().swarm
+	swarm.robot_spawned.connect(func(id: int) -> void:
+		var v: RobotView = swarm.view(id)
+		if v != null:
+			_seen[id] = {"first": v.global_position, "last": v.global_position, "moved": 0.0, "climb_from": INF, "climbed": 0.0, "speed": v.kind.speed})
+	swarm.robot_died.connect(_on_died)
 	ok = await _until(func() -> bool: return _scrap().swarm.view_count() > 0, 25.0)
 	_check(ok, "4. a: robots show up (%d views)" % _scrap().swarm.view_count())
 	_check(_scrap().wave == 1 and _scrap().phase == ScrapyardMatch.Phase.WAVE, "4. a: told it is wave 1 (%d)" % _scrap().wave)
@@ -178,13 +201,64 @@ func _run_a() -> void:
 	var me: Player = _player(multiplayer.get_unique_id())
 	if me != null:
 		_stand(me)
-	ok = await _until(func() -> bool: return _main.current_screen() is EndScreen, 90.0)
+	ok = await _until(func() -> bool:
+		_watch(swarm)
+		return _main.current_screen() is EndScreen, 120.0)
 	_check(ok, "6. a: the robots get everyone: the end screen")
+	var gates: Array[Vector3] = ScrapyardNav.gate_points(_match().get_node(^"Arena") as Arena, ScrapyardMatch.GATE_INSET)
+	var at_gate: int = 0
+	var moved: int = 0
+	var climbed: int = 0
+	for id: int in _seen:
+		var s: Dictionary = _seen[id]
+		var near: float = INF
+		for g: Vector3 in gates:
+			near = minf(near, Vector2(g.x - s.first.x, g.z - s.first.z).length())
+		if near < ScrapyardMatch.GATE_SPREAD + 1.5:
+			at_gate += 1
+		if float(s.moved) > 5.0:
+			moved += 1
+		if float(s.climbed) >= CLIMB_GAIN:
+			climbed += 1
+	_check(not _seen.is_empty() and at_gate == _seen.size(), "6. a: every robot came in at a gate (%d of %d)" % [at_gate, _seen.size()])
+	_check(moved * 2 >= _seen.size(), "6. a: robots moved (%d of %d went 5 m or more)" % [moved, _seen.size()])
+	_check(climbed >= 1, "6. a: robots climbed to the roof (%d rose %.0f m or more on a wall)" % [climbed, CLIMB_GAIN])
+	_check(_deaths >= 1 and _deaths_ok == _deaths, "6. a: each death landed where its robot was shown (%d of %d)" % [_deaths_ok, _deaths])
 	var hud: ScrapyardHud = _match().get_node_or_null(^"ScrapyardHud") as ScrapyardHud if _match() != null else null
 	_check(hud != null and hud.wave_label.text.begins_with("REACHED WAVE"), "6. a: the bar says the wave reached ('%s')" % (hud.wave_label.text if hud != null else "no bar"))
 	ok = await _until(_back_in_lobby, 15.0)
 	_check(ok, "7. a: back in the lobby")
 	await _until(func() -> bool: return _main.current_screen() is MainMenu, 20.0)
+
+
+## a, each frame: where each view is, how far it has gone, how high it has climbed.
+func _watch(swarm: RobotSwarm) -> void:
+	for id: int in _seen:
+		var v: RobotView = swarm.view(id)
+		if v == null:
+			continue
+		var s: Dictionary = _seen[id]
+		var p: Vector3 = v.global_position
+		s.moved = float(s.moved) + Vector2(p.x - s.last.x, p.z - s.last.z).length()
+		s.last = p
+		if v.state == Robot.Move.CLIMB:
+			s.climb_from = minf(float(s.climb_from), p.y)
+			s.climbed = maxf(float(s.climbed), p.y - float(s.climb_from))
+		else:
+			s.climb_from = INF
+
+
+func _on_died(id: int, killer: int, at: Vector3) -> void:
+	var s: Dictionary = _seen.get(id, {})
+	if s.is_empty() or killer == 0:
+		return  # cleared at the run's end
+	_deaths += 1
+	var off: float = (s.last as Vector3).distance_to(at)
+	var allowed: float = float(s.speed) * DEATH_LAG_S + DEATH_MARGIN
+	if off <= allowed:
+		_deaths_ok += 1
+	else:
+		_line("INFO robot %d died %.2f m from where it was shown (allowed %.2f)" % [id, off, allowed])
 
 
 ## Aims at the nearest robot in plain sight and fires until a kill marker comes (or 40 s).
@@ -196,6 +270,7 @@ func _shoot_a_robot() -> bool:
 		var s: ScrapyardMatch = _scrap()
 		if me == null or s == null:
 			continue
+		_watch(s.swarm)
 		me.input.set_process(false)
 		var eye: Vector3 = me.motor.eye_position()
 		var space: PhysicsDirectSpaceState3D = me.get_world_3d().direct_space_state
