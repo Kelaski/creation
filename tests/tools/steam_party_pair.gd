@@ -142,7 +142,7 @@ func _on_listed(lobbies: Array[Dictionary]) -> void:
 		if e["id"] != _follow_to:
 			continue
 		var hidden: bool = SteamLobbies.without_hosts(lobbies, PackedInt64Array([_host_id])).all(func(l: Dictionary) -> bool: return l["id"] != _follow_to)
-		var picked: int = SteamLobbies.pick_quick(lobbies, GameVersion.CURRENT, "", _party.size(), PackedInt64Array(), PackedInt64Array())
+		var picked: int = SteamLobbies.pick_quick(lobbies, GameVersion.current(), "", _party.size(), PackedInt64Array(), PackedInt64Array())
 		print("STEP friend sees it in the list: %s; a ban on its host hides it: %s; quick play would pick %d" % [e, hidden, picked])
 		if e["host"] != _host_id or not hidden:
 			_end(false, "the listed lobby's host is %s, expected %d" % [e["host"], _host_id])

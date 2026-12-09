@@ -4,6 +4,7 @@ extends Control
 ## Start / Join match / Leave buttons. Talks to the Lobby autoload directly; Leave goes to Main.
 
 signal leave_pressed
+signal settings_pressed
 
 const INVITE_FAILED: String = "Steam couldn't send that invite. Try again."
 
@@ -30,6 +31,7 @@ var _tod_cycle: CheckBox
 @onready var _join_match: Button = %JoinMatch
 @onready var _invite: Button = %Invite
 @onready var _leave: Button = %Leave
+@onready var _settings: Button = %Settings
 @onready var _invite_note: Label = %InviteNote
 var _invite_ui: InviteFriends  ## the invite screen, made on first use
 @onready var _swatches: HBoxContainer = %Swatches
@@ -108,6 +110,7 @@ func _ready() -> void:
 	_start_confirm.confirmed.connect(Lobby.start_match)
 	_join_match.pressed.connect(_on_join_match_pressed)
 	_leave.pressed.connect(leave_pressed.emit)
+	_settings.pressed.connect(settings_pressed.emit)
 	_invite.visible = NetSession.steam.in_lobby()  # a Steam lobby to invite to (none over ENet)
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""

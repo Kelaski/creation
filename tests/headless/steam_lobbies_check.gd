@@ -126,6 +126,16 @@ func _run() -> void:
 		_check(asked.size() == 1 and asked[0] == 4 and first.disabled and first.text == "Invited", "invite screen: Invite asks for that friend and then reads Invited (%s)" % [asked])
 		panel.show_friends(inv)
 		_check(panel.invite_button(4).disabled, "invite screen: a refresh keeps Invited")
+		_check(is_equal_approx(InviteFriends.COOLDOWN_S, InviteNotice.SHOW_S) and InviteNotice.SHOW_S == 15.0, "invite card and re-invite cooldown are both 15 s")
+		_check(first.text == "Invited", "invite screen: reads plain Invited, no countdown (%s)" % first.text)
+		panel.advance(10.0)
+		_check(panel.invite_button(4).disabled and panel.invite_button(4).text == "Invited", "invite screen: 10 s later still locked (%s)" % panel.invite_button(4).text)
+		_check(not panel.invite_button(3).disabled, "invite screen: other friends can be invited meanwhile")
+		panel.advance(5.0)
+		_check(not panel.invite_button(4).disabled and panel.invite_button(4).text == "Invite", "invite screen: after 15 s the friend can be invited again (%s)" % panel.invite_button(4).text)
+		panel.invite_button(4).pressed.emit()
+		_check(asked.size() == 2 and panel.invite_button(4).disabled, "invite screen: a second invite goes out after the cooldown (%s)" % [asked])
+		panel.advance(15.0)
 	# Friend avatars: the colored letter until Steam's picture arrives, then the picture
 	var asked_av: Array[int] = []
 	panel.avatars = Avatars.new(func(sid: int) -> void: asked_av.append(sid))
@@ -146,7 +156,7 @@ func _run() -> void:
 	_check(panel.row_count() == 0 and panel.note() != "", "invite screen: says so when no friends are online (%s)" % panel.note())
 	panel.queue_free()
 
-	# The invite notice: who invited us, Join or Dismiss, gone after 30 s
+	# The invite notice: who invited us, Join or Dismiss, gone after 15 s
 	var notice := InviteNotice.new()
 	add_child(notice)
 	var accepted: Array[int] = []
@@ -154,10 +164,10 @@ func _run() -> void:
 	_check(not notice.showing(), "invite notice: hidden until an invite arrives")
 	notice.show_invite(77, "Bea")
 	_check(notice.showing() and notice.text().contains("Bea"), "invite notice: names who invited us (%s)" % notice.text())
-	notice.advance(29.0)
-	_check(notice.showing(), "invite notice: still up after 29 s")
+	notice.advance(14.0)
+	_check(notice.showing(), "invite notice: still up after 14 s")
 	notice.advance(2.0)
-	_check(not notice.showing(), "invite notice: gone after 30 s")
+	_check(not notice.showing(), "invite notice: gone after 15 s")
 	notice.show_invite(77, "Bea")
 	notice.dismiss()
 	_check(not notice.showing() and accepted.is_empty(), "invite notice: Dismiss hides it and joins nothing")
@@ -184,8 +194,8 @@ func _run() -> void:
 	var browser := (load("res://ui/main/browser.tscn") as PackedScene).instantiate() as BrowserScreen
 	add_child(browser)
 	var found: Array[Dictionary] = [
-		{"id": 1, "name": "Open", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 3, "max": 10},
-		{"id": 2, "name": "Full", "version": GameVersion.CURRENT, "mode": "tag", "status": "In lobby", "players": 10, "max": 10},
+		{"id": 1, "name": "Open", "version": GameVersion.current(), "mode": "ffa", "status": "In lobby", "players": 3, "max": 10},
+		{"id": 2, "name": "Full", "version": GameVersion.current(), "mode": "tag", "status": "In lobby", "players": 10, "max": 10},
 	]
 	browser.show_lobbies(found)
 	var joins: Array[Button] = []
@@ -195,8 +205,8 @@ func _run() -> void:
 		joins.append(row.find_children("*", "Button", true, false)[0] as Button)
 	_check(joins.size() == 2 and not joins[0].disabled and joins[1].disabled and joins[1].tooltip_text != "", "browser: Join is disabled (with a tooltip) for a full lobby")
 	var with_friend: Array[Dictionary] = [
-		{"id": 3, "name": "Pal", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 1, "max": 10, "friend": true},
-		{"id": 1, "name": "Open", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 3, "max": 10, "friend": false},
+		{"id": 3, "name": "Pal", "version": GameVersion.current(), "mode": "ffa", "status": "In lobby", "players": 1, "max": 10, "friend": true},
+		{"id": 1, "name": "Open", "version": GameVersion.current(), "mode": "ffa", "status": "In lobby", "players": 3, "max": 10, "friend": false},
 	]
 	browser.show_lobbies(with_friend)
 	var tags: PackedStringArray = []

@@ -2,7 +2,7 @@ class_name BuildVersion
 extends RefCounted
 ## Which release this build is: the `version.txt` tools/release.sh puts beside the game (its tag,
 ## e.g. v2026.12.04.2, then its commit). The editor and the checks have none: a "dev build".
-## Not GameVersion, which gates joining and changes only when builds can't play together
+## Also GameVersion, which gates joining and is this tag
 ## (docs/decisions/2026-12-03-releases.md).
 
 const FILE: String = "version.txt"

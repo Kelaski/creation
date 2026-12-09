@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/recoil_check.gd" id="1_rc"]
+
+[node name="RecoilCheck" type="Node"]
+script = ExtResource("1_rc")

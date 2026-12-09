@@ -1,6 +1,14 @@
 class_name GameVersion
 extends RefCounted
-## The game's version. A joiner sends it in the join handshake and the host turns away any other
-## (NetSession). Bump it whenever builds can no longer play together.
+## The version players must share to play together: the release tag (BuildVersion), so builds of
+## the same release match and any other release does not. The editor and checks have no
+## version.txt: they are "dev" and match each other only. A joiner sends it in the join handshake
+## and the host turns away any other (NetSession); Steam lobbies carry it for the browser and
+## Quick Play.
 
-const CURRENT: String = "0.1.0"
+const DEV: String = "dev"
+
+
+static func current() -> String:
+	var tag: String = str(BuildVersion.current().get("tag", ""))
+	return tag if tag != "" else DEV

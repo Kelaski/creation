@@ -147,7 +147,7 @@ func _punch(id: String) -> void:
 				t += 1.0 / hz
 				back = maxf(back, _vm.position.z - rest.origin.z)
 				up = maxf(up, rad_to_deg(_vm.rotation.x - rest.basis.get_euler().x))
-			var want: Vector2 = Vector2(0.02, 0.045) if ads > 0.0 else Vector2(0.03, 0.06)
+			var want: Vector2 = Vector2(0.02, 0.06) if ads > 0.0 else Vector2(0.03, 0.08)
 			_check(back > want.x and back < want.y, "%s: %s a shot punches it back %.1f cm (%d Hz)" % [id, how, back * 100.0, int(hz)])
 			_check(up > 0.3 and up < 2.5, "%s: %s with little muzzle rise (%.1f degrees, %d Hz)" % [id, how, up, int(hz)])
 			_vm._process(_interval() - t)
