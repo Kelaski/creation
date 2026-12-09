@@ -10,7 +10,7 @@ extends WeaponStats
 @export var falloff: float = 0.0
 @export var body_far: float = 0.0
 @export var head_far: float = 0.0
-## Extra kick (like `kick`) added while fully aimed in: a slight climb.
+## Kick (like `kick`) added while fully aimed in; negative steadies the aim. Keep `kick + ads_kick` under `kick`: aiming never kicks more than the hip.
 @export var ads_kick: float = 0.0
 
 

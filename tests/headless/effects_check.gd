@@ -114,7 +114,8 @@ func _recoil_nudges_pitch() -> void:
 	_p.weapon.ads_t = 1.0
 	_p.input.pitch = 0.0
 	_fire(85)
-	_check(is_equal_approx(_p.input.pitch, deg_to_rad((ar.kick + ar.ads_kick) * 0.35)), "aimed in, the AR kicks a little more (%f)" % _p.input.pitch)
+	_check(is_equal_approx(_p.input.pitch, deg_to_rad((ar.kick + ar.ads_kick) * 0.35)), "aimed in, the AR kicks by kick + ads_kick (%f)" % _p.input.pitch)
+	_check(ar.kick + ar.ads_kick > 0.0 and ar.kick + ar.ads_kick < ar.kick, "aimed recoil is less than hipfire, and still kicks")
 	_p.weapon.ads_t = 0.0
 	_p.input.pitch = deg_to_rad(88.99)
 	_fire(90)
