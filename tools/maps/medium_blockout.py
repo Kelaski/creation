@@ -141,4 +141,5 @@ def main():
     print("wrote %d wrapper scenes, %d buildings into %s" % (len(NEW_SCENES), len(ROSTER), ARENA))
 
 
-main()
+if __name__ == "__main__":
+    main()

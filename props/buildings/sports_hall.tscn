@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" uid="uid://yk07tjmce2xp" path="res://assets/models/buildings/sports_hall.glb" id="2_mdl"]
+[ext_resource type="PackedScene" path="res://props/interior/bleachers.tscn" id="f_bleachers"]
+[ext_resource type="PackedScene" path="res://props/interior/court_pew.tscn" id="f_court_pew"]
+[ext_resource type="PackedScene" path="res://props/interior/lockers.tscn" id="f_lockers"]
+[ext_resource type="PackedScene" path="res://props/interior/shelf.tscn" id="f_shelf"]
+[ext_resource type="PackedScene" path="res://props/interior/vending_machine.tscn" id="f_vending_machine"]
+[ext_resource type="PackedScene" path="res://props/interior/weight_bench.tscn" id="f_weight_bench"]
+
+[node name="sports_hall" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"sports_hall"
+sign_text = "LOG ROLLERS SPORTS HALL"
+sign_color = Color(0.1, 0.2, 0.45, 1)
+text_color = Color(1, 0.85, 0.3, 1)
+roof_access = true
+
+[node name="Model" parent="." instance=ExtResource("2_mdl")]
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="Bleachers0" parent="Furniture" instance=ExtResource("f_bleachers")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -9.5, 0.015, -0.6)
+
+[node name="Bleachers1" parent="Furniture" instance=ExtResource("f_bleachers")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -9.5, 0.015, 3.6)
+
+[node name="Lockers0" parent="Furniture" instance=ExtResource("f_lockers")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.3, 0.015, -10.2)
+
+[node name="VendingMachine0" parent="Furniture" instance=ExtResource("f_vending_machine")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.2, 0.015, 6.6)
+
+[node name="WeightBench0" parent="Furniture" instance=ExtResource("f_weight_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.4, 0.015, 9.4)
+
+[node name="CourtPew0" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.1, 4, -10)
+
+[node name="CourtPew1" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.1, 4, -7.2)
+
+[node name="CourtPew2" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.1, 4, -4.4)
+
+[node name="CourtPew3" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.1, 4, -1.6)
+
+[node name="CourtPew4" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.1, 4, 1.2)
+
+[node name="CourtPew5" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -10.1, 4, 4)
+
+[node name="CourtPew6" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 4, 11)
+
+[node name="CourtPew7" parent="Furniture" instance=ExtResource("f_court_pew")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 4, 11)
+
+[node name="Shelf0" parent="Furniture" instance=ExtResource("f_shelf")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10.2, 0.015, -10.4)
+
+[node name="Shelf1" parent="Furniture" instance=ExtResource("f_shelf")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10.2, 0.015, 10.4)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="StripS" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.3, 4.05, -6.9)
+light_color = Color(1, 0.85, 0.35, 1)
+light_energy = 1.6
+omni_range = 6
+
+[node name="StripN" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.3, 4.05, 6.9)
+light_color = Color(1, 0.85, 0.35, 1)
+light_energy = 1.6
+omni_range = 6

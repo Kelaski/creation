@@ -20,7 +20,7 @@ case "$1" in
 esac
 out=$(timeout 180 "$GODOT" --headless $FPS --path . "res://tests/headless/$1.tscn" 2>&1)
 code=$?
-echo "$out" | grep -E "^(PASS|FAIL|WARN|TEST)|SCRIPT ERROR"
+echo "$out" | grep -E "^(PASS|FAIL|WARN|TEST|HIT)|SCRIPT ERROR"
 if [ $code -ne 0 ] || ! echo "$out" | grep -q "^TEST PASS" || echo "$out" | grep -q "SCRIPT ERROR"; then
 	echo "RESULT: FAIL ($1)"
 	exit 1

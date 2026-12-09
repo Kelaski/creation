@@ -1,11 +1,11 @@
 ﻿extends Node3D
-## Performance check on the small arena (needs a window and a real GPU: run it on the PC, never in
+## Performance check on the small arena, or with --arena=large the large one (needs a window and a real GPU: run it on the PC, never in
 ## the cloud). Holds the camera at fixed spots, then flies it along the streets, and reports for
 ## each: average frame time and fps, 1% low fps (the average of the slowest 1% of frames), the
 ## slowest frame, the CPU and GPU render time (RenderingServer's viewport measure), draw calls and
 ## primitives. Vsync is off and the frame rate uncapped while it runs. About 45 s.
 ##   tests/tools/run_perf_check.sh [--save-baseline]   (see tests/tools/perf_check.md)
-##   <godot> --path . res://tests/tools/frame_time_probe.tscn -- [--out=<dir>] [--baseline=<json>]
+##   <godot> --path . res://tests/tools/frame_time_probe.tscn -- [--arena=large] [--out=<dir>] [--baseline=<json>]
 ## Prints one "FRAMETIME" line per segment and writes <out>/perf_report.md and perf.json. With
 ## --baseline, each segment is compared against that earlier perf.json and anything more than
 ## SLOWER_FLAG slower in average frame time, or LOW_FLAG in 1% low, is flagged "SLOWER".
@@ -30,6 +30,19 @@ const PATH: Array[Vector3] = [
 	Vector3(10.0, 2.0, 14.0), Vector3(-6.0, 2.0, 30.0), Vector3(-20.0, 2.0, 20.0),
 	Vector3(-25.0, 3.5, -12.0),
 ]
+const LARGE_ARENA: String = "res://maps/arena_large_01.tscn"
+const LARGE_VIEWS: Array = [
+	["crossing south-west", Vector3(-20.0, 1.8, -22.0), Vector3(20.0, 8.0, 6.0)],
+	["crossing north-east", Vector3(20.0, 1.8, 24.0), Vector3(-10.0, 7.0, 44.0)],
+	["park", Vector3(-52.0, 1.8, -10.0), Vector3(-10.0, 8.0, 8.0)],
+	["office ledge", Vector3(27.4, 13.7, -14.4), Vector3(-20.0, 4.0, 10.0)],
+	["office floor", Vector3(28.0, 5.7, 16.0), Vector3(34.0, 5.0, -6.0)],
+	["casino floor", Vector3(0.0, 1.7, -33.0), Vector3(0.0, 4.0, -46.0)],
+]
+const LARGE_PATH: Array[Vector3] = [
+	Vector3(-20.0, 1.8, -22.0), Vector3(20.0, 1.8, -22.0), Vector3(20.0, 1.8, 24.0),
+	Vector3(-20.0, 1.8, 24.0), Vector3(-20.0, 1.8, -22.0),
+]
 const PATH_SPEED: float = 7.0  ## meters per second, about a running player
 const WINDOW: Vector2i = Vector2i(1600, 900)
 
@@ -37,11 +50,14 @@ var _cam: Camera3D
 var _vp: RID
 var _out: String = "user://perf_check"
 var _baseline: Dictionary = {}
+var _large: bool = false
 
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
-		if a.begins_with("--out="):
+		if a == "--arena=large":
+			_large = true
+		elif a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
 		elif a.begins_with("--baseline="):
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.trim_prefix("--baseline=")))
@@ -51,7 +67,7 @@ func _ready() -> void:
 	get_window().size = WINDOW  # the same pixel count every run, whatever the launch flags
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	var arena: Node3D = (load(SMALL_ARENA) as PackedScene).instantiate() as Node3D
+	var arena: Node3D = (load(LARGE_ARENA if _large else SMALL_ARENA) as PackedScene).instantiate() as Node3D
 	add_child(arena)
 	_cam = Camera3D.new()
 	_cam.fov = 75.0
@@ -60,7 +76,7 @@ func _ready() -> void:
 	_vp = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp, true)
 	var results: Array[Dictionary] = []
-	for v: Array in VIEWS:
+	for v: Array in (LARGE_VIEWS if _large else VIEWS):
 		_cam.global_position = v[1] as Vector3
 		_cam.look_at(v[2] as Vector3)
 		for i: int in SETTLE:
@@ -74,9 +90,10 @@ func _ready() -> void:
 ## Moves the camera along PATH for elapsed seconds `t`; false once the path is done.
 func _fly(t: float) -> bool:
 	var left: float = t * PATH_SPEED
-	for i: int in PATH.size() - 1:
-		var a: Vector3 = PATH[i]
-		var b: Vector3 = PATH[i + 1]
+	var path: Array[Vector3] = LARGE_PATH if _large else PATH
+	for i: int in path.size() - 1:
+		var a: Vector3 = path[i]
+		var b: Vector3 = path[i + 1]
 		var len: float = a.distance_to(b)
 		if left <= len:
 			_cam.global_position = a.lerp(b, left / len)
@@ -135,7 +152,7 @@ func _report(results: Array[Dictionary]) -> void:
 	for b: Variant in _baseline.get("segments", []):
 		base[(b as Dictionary)["label"]] = b
 	var md: PackedStringArray = [
-		"# Performance check: small arena",
+		"# Performance check: %s arena" % ("large" if _large else "small"),
 		"",
 		"%s, %s, %dx%d, vsync off. %s" % [Time.get_datetime_string_from_system(false, true), gpu_name,
 			DisplayServer.window_get_size().x, DisplayServer.window_get_size().y,

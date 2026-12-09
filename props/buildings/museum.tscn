@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" uid="uid://nxedp7ia55op" path="res://assets/models/buildings/museum.glb" id="2_mdl"]
+[ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="f_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/display_case.tscn" id="f_display_case"]
+[ext_resource type="PackedScene" path="res://props/interior/mall_bench.tscn" id="f_mall_bench"]
+[ext_resource type="PackedScene" path="res://props/interior/sculpture.tscn" id="f_sculpture"]
+
+[node name="museum" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"museum"
+sign_text = "MUSEUM OF MODERN FART"
+sign_color = Color(0.12, 0.13, 0.16, 1)
+text_color = Color(1, 1, 1, 1)
+roof_access = true
+
+[node name="Model" parent="." instance=ExtResource("2_mdl")]
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="DisplayCase0" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.015, -1.6)
+
+[node name="DisplayCase1" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -1.4, 0.015, 2.6)
+
+[node name="DisplayCase2" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.6, 0.015, 0.2)
+
+[node name="Sculpture0" parent="Furniture" instance=ExtResource("f_sculpture")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.8, 0.015, -2)
+
+[node name="DisplayCase3" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.9, 0.015, 0)
+
+[node name="Sculpture1" parent="Furniture" instance=ExtResource("f_sculpture")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.8, 0.015, 2.6)
+
+[node name="MallBench0" parent="Furniture" instance=ExtResource("f_mall_bench")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0.015, 0.2)
+
+[node name="Counter0" parent="Furniture" instance=ExtResource("f_counter")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.9, 0.015, 3.4)
+
+[node name="DisplayCase4" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8.6, 4, -3.8)
+
+[node name="Sculpture2" parent="Furniture" instance=ExtResource("f_sculpture")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.6, 4, 0)
+
+[node name="DisplayCase5" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.6, 4, 3.6)
+
+[node name="DisplayCase6" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.9, 4, -3)
+
+[node name="DisplayCase7" parent="Furniture" instance=ExtResource("f_display_case")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.9, 4, 2.8)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="SignL" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.66, 5.35, 6.4)
+light_color = Color(1, 0.9, 0.7, 1)
+light_energy = 1.2
+omni_range = 5
+
+[node name="SignR" type="OmniLight3D" parent="Lights" groups=["tod_neon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.74, 5.35, 6.4)
+light_color = Color(1, 0.9, 0.7, 1)
+light_energy = 1.2
+omni_range = 5

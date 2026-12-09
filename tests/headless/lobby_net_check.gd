@@ -489,7 +489,7 @@ func _shoot_host() -> bool:
 
 
 const PATH_STEP: float = 2.0  ## a: grid spacing (m) of the walk search toward a firing spot
-const PATH_REACH: int = 24  ## a: grid steps the walk search covers each way from the start (48 m)
+const PATH_REACH: int = 70  ## a: grid steps the walk search covers each way from the start (140 m: the large arena across)
 const PATH_REPLAN_S: float = 3.0  ## a: seconds between re-plans while the line is still blocked
 const WAYPOINT_NEAR: float = 0.8  ## a: m from a waypoint that counts as reached
 const PATH_MAX_STEP_UP: float = 0.5  ## a: highest rise between grid points the walk takes (curbs, not cars)

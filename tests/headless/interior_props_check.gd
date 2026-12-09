@@ -92,6 +92,18 @@ const PIECES: Dictionary = {
 	"prize_counter": {"solid": true, "size": Vector3(2.04, 1.36, 0.74), "lights": 1},
 	"pay_station": {"solid": true, "size": Vector3(0.84, 1.96, 0.6), "lights": 1},
 	"barrier_gate": {"solid": true, "size": Vector3(0.52, 2.72, 0.62), "lights": 1},
+	# The large arena's (interior_py/city.py).
+	"cubicle": {"solid": true, "size": Vector3(2.04, 1.42, 1.7)},
+	"server_rack": {"solid": true, "size": Vector3(0.82, 2.01, 0.9), "lights": 1},
+	"vending_machine": {"solid": true, "size": Vector3(1.0, 1.92, 0.8), "lights": 1},
+	"slot_machine": {"solid": true, "size": Vector3(0.82, 1.8, 1.2), "lights": 1},
+	"card_table": {"solid": true, "size": Vector3(2.3, 1.03, 1.5)},
+	"court_pew": {"solid": true, "size": Vector3(2.48, 1.03, 0.62)},
+	"judge_bench": {"solid": true, "size": Vector3(3.2, 1.69, 1.0), "lights": 1},
+	"display_case": {"solid": true, "size": Vector3(1.2, 2.0, 0.84), "lights": 1},
+	"sculpture": {"solid": true, "size": Vector3(1.28, 2.6, 1.28)},
+	"bed": {"solid": true, "size": Vector3(1.1, 1.0, 2.04)},
+	"weight_bench": {"solid": true, "size": Vector3(2.1, 1.24, 1.64)},
 }
 
 var _failed: int = 0
