@@ -37,7 +37,7 @@ const STATE_PROPS: PackedStringArray = [
 	"wall_normal", "wall_follow_dist", "wallrun_t", "wallrun_cooldown", "last_wall_normal",
 	"wall_touch_t", "wall_touch_n", "wall_jump_t", "wall_jump_n", "wall_jumps",
 	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
-	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
+	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost", "slide_hop", "slide_count",
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
 	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit", "vault_heading",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
@@ -106,6 +106,8 @@ var jump_buffer_left: float = 0.0  ## a jump press waiting for you to land
 var land_grace_left: float = 0.0  ## time left without ground friction after landing
 var slide_boost_cooldown: float = 0.0
 var slide_pending_boost: bool = false  ## a slide started in the air gets its boost when it lands
+var slide_hop: bool = false  ## a jump ended a slide and you haven't landed since (slide_hop_reslide)
+var slide_count: int = 0  ## slides started, for checks
 var mantle_cooldown: float = 0.0
 var mantle_t: float = 0.0  ## time left in a mantle
 var mantle_dir: Vector3 = Vector3.ZERO
@@ -792,7 +794,13 @@ func _try_start_wallrun() -> void:
 ## Momentum carries straight in, and the boost only comes back after slide_boost_cd, so
 ## slide-hopping keeps speed without stacking boosts.
 func _try_start_slide() -> void:
-	if _crouch_tap and vault_t <= 0.0 and not sliding and not wallrunning and slide_cooldown <= 0.0 and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
+	# Slide-hop chain (slide_hop_reslide): landing with Crouch / Slide still held slides again. The
+	# jump that ended the last slide set slide_cooldown, which this landing skips.
+	var reslide: bool = slide_hop and _on_floor and _want_crouch and tuning.slide_hop_reslide
+	if _on_floor or wallrunning or _mantling or _vaulting:
+		slide_hop = false  # the chain ends at the first landing (a jump on it starts the next)
+	if (_crouch_tap or reslide) and vault_t <= 0.0 and not sliding and not wallrunning and (slide_cooldown <= 0.0 or reslide) and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
+		slide_count += 1
 		sliding = true
 		slope_t = 0.0
 		slide_dir = hvel.normalized()
@@ -1151,6 +1159,7 @@ func _try_jump() -> void:
 			slide_cooldown = tuning.slide_cd
 			crouching = false
 			_set_crouch_shape(false)
+			slide_hop = true  # landing with Crouch / Slide held slides again (slide_hop_reslide)
 	elif _jump_tap and slots != null and slots.try_air_jump(self):
 		jump_buffer_left = 0.0
 		if sliding:

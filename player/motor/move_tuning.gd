@@ -42,6 +42,10 @@ extends Resource
 ## Gravity while falling (velocity going down) times this; the rise is unchanged, so jump height
 ## is the same and you land a little sooner. Wall runs, mantles and vaults untouched. 1.0 = old.
 @export var fall_gravity_mult: float = 1.25
+## Round 3 (2026-12-09): hopping with Crouch / Slide held after a slide-hop slides again on each
+## landing (faster than slide_start_min): the slide boost every slide_boost_cd, slide friction on
+## the ground, air strafing between hops. Off = the old movement (the landings don't slide).
+@export var slide_hop_reslide: bool = true
 
 @export_group("Air")
 @export var air_accel: float = 19.2  ## air control below your run speed
