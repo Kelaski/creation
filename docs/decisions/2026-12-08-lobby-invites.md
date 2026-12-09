@@ -16,7 +16,7 @@ Steam").
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
 | Friends-only lobbies in the browser | The browser also asks Steam which lobby each friend is in (`getFriendGamePlayed`), fetches those lobbies' data, and lists them first, marked **FRIEND**. Invite-only lobbies stay hidden (Steam hides them from friends too) | The only way Steam offers to find a friends-only lobby | — |
-| Invite screen | The game's own list over the lobby room (`InviteFriends`): Invite per friend (then "Invited 12s", locked for 15 s, the same time the received card shows; then Invite again), Refresh, Close. Any lobby member can invite, as before | User | — |
+| Invite screen | The game's own list over the lobby room (`InviteFriends`): Invite per friend (then "Invited", locked for 15 s, the same time the received card shows; then Invite again), Refresh, Close. Any lobby member can invite, as before | User | — |
 | Who is listed (Q1) | **Online friends only**, friends already in the game first, then by name | Recommended: offline friends can't respond; the list stays short | players want to invite offline friends |
 | Rejected: all friends, offline too | Not used | Long list, invites nobody sees | — |
 | Where a received invite shows (Q2) | **Everywhere** (`InviteNotice`): a corner card with Join / Dismiss over the menus and over a match. In a match the mouse is captured, so it says "Press Esc to answer" and stays on top of the pause menu | Recommended: invites aren't missed and the card never blocks play | it gets in the way mid-fight |

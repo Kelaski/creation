@@ -1,7 +1,7 @@
 **New**
 
 **Changed**
-- Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds (the button counts down).
+- Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
 - The world's light is a little warmer, from day through dusk.
 - The assault rifle has a real recoil pattern: it climbs and drifts a little to the side the same way every spray, restarts after a pause, and kicks less when aimed.
 - The update prompt shows the full patch notes in a box you can scroll.

@@ -228,8 +228,8 @@ func _on_invite(steam_id: int) -> void:
 	invite_pressed.emit(steam_id)
 
 
-## An invited friend's button reads "Invited 12s" and stays locked until the cooldown ends.
+## An invited friend's button reads "Invited" and stays locked until the cooldown ends.
 func _mark(b: Button, steam_id: int) -> void:
 	var left: float = _cooldown.get(steam_id, 0.0)
 	b.disabled = left > 0.0
-	b.text = "Invited %ds" % ceili(left) if left > 0.0 else "Invite"
+	b.text = "Invited" if left > 0.0 else "Invite"
