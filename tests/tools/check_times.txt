@@ -71,3 +71,6 @@ ability_effects_check 3
 main_menu_check 3
 stair_slide_check 3
 tag_spawns_check 3
+robot_move_check 15
+robot_net_check 6
+scrapyard_nav_check 5

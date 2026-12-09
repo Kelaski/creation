@@ -1,0 +1,226 @@
+class_name RobotSwarm
+extends Node3D
+## Scrapyard's robots on the network (docs/decisions/2026-12-07-scrapyard-mode.md, "Who runs the
+## robots"). The server owns them: it moves every Robot each physics frame and sends all of them as
+## one unreliable snapshot SEND_HZ times a second; spawns and deaths go out reliably. Players'
+## games only show RobotView puppets, interpolated INTERP_DELAY behind the newest snapshot.
+## Entirely outside netfox rollback: nothing here is rewound or predicted.
+## Must sit at the same node path on every game so its RPCs arrive.
+
+## A robot appeared (every game; on players' games once its view exists).
+signal robot_spawned(id: int)
+## A robot died (every game). killer: the peer id that killed it, 0 for none.
+signal robot_died(id: int, killer: int, pos: Vector3)
+
+const SEND_HZ: float = 20.0
+## Views show the robots this long behind the newest snapshot (s): two snapshots of slack.
+const INTERP_DELAY: float = 0.1
+## The kinds by id, as spawns name them.
+const KINDS: Dictionary[StringName, RobotKind] = {
+	&"standard": preload("res://modes/scrapyard/standard.tres"),
+	&"heavy": preload("res://modes/scrapyard/heavy.tres"),
+	&"runner": preload("res://modes/scrapyard/runner.tres"),
+}
+
+## Server: the routes robots walk (null: straight at their targets).
+var nav: ScrapyardNav
+## Server: robots move only while this is on (the match turns it off between runs).
+var running: bool = true
+## Server: replaceable clock (s) for the snapshots' stamps.
+var server_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
+## Players' games: replaceable clock (s) the views are timed by.
+var local_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
+
+var _robots: Dictionary[int, Robot] = {}
+var _views: Dictionary[int, RobotView] = {}
+var _next_id: int = 1
+var _send_t: float = 0.0
+var _clock_offset: float = 0.0  ## players' games: server time minus local time
+var _clock_known: bool = false
+var _bodies: Node3D
+var _view_root: Node3D
+
+
+func _ready() -> void:
+	_bodies = Node3D.new()
+	_bodies.name = "Bodies"
+	add_child(_bodies)
+	_view_root = Node3D.new()
+	_view_root.name = "Views"
+	add_child(_view_root)
+
+
+func _is_server() -> bool:
+	return multiplayer.multiplayer_peer == null or multiplayer.is_server()
+
+
+# --- server -----------------------------------------------------------------------------------
+
+## Server: a new robot of `kind_id` at `at`, told to every game.
+func spawn(kind_id: StringName, at: Vector3) -> Robot:
+	var k: RobotKind = KINDS.get(kind_id, KINDS[&"standard"])
+	var r: Robot = Robot.create(k, nav)
+	r.id = _next_id
+	_next_id += 1
+	r.name = "R%d" % r.id
+	_bodies.add_child(r)
+	r.global_position = at
+	r.target = at
+	_robots[r.id] = r
+	if multiplayer.multiplayer_peer != null:
+		_ev_spawn.rpc(r.id, String(k.id), at)
+	robot_spawned.emit(r.id)
+	return r
+
+
+## Server: removes robot `id` (killed by peer `killer`, 0 for none) on every game.
+func kill(id: int, killer: int = 0) -> void:
+	var r: Robot = _robots.get(id)
+	if r == null:
+		return
+	var at: Vector3 = r.global_position
+	_robots.erase(id)
+	_bodies.remove_child(r)
+	r.queue_free()
+	if multiplayer.multiplayer_peer != null:
+		_ev_died.rpc(id, killer, at)
+	robot_died.emit(id, killer, at)
+
+
+## Server: removes every robot (no killer).
+func clear() -> void:
+	for id: int in _robots.keys():
+		kill(id, 0)
+
+
+func robot(id: int) -> Robot:
+	return _robots.get(id)
+
+
+func robots() -> Array[Robot]:
+	var out: Array[Robot] = []
+	out.assign(_robots.values())
+	return out
+
+
+func alive_count() -> int:
+	return _robots.size()
+
+
+## Server: a joiner's game gets every robot alive now (then the snapshots).
+func send_snapshot_to(peer: int) -> void:
+	var ids: PackedInt32Array = PackedInt32Array()
+	var kinds: PackedStringArray = PackedStringArray()
+	var at: PackedVector3Array = PackedVector3Array()
+	for r: Robot in _robots.values():
+		ids.append(r.id)
+		kinds.append(String(r.kind.id))
+		at.append(r.global_position)
+	_ev_all.rpc_id(peer, ids, kinds, at)
+
+
+func _physics_process(delta: float) -> void:
+	if not _is_server() or _robots.is_empty():
+		return
+	if running:
+		for r: Robot in _robots.values():
+			r.tick(delta)
+	_send_t += delta
+	if _send_t >= 1.0 / SEND_HZ:
+		_send_t = fmod(_send_t, 1.0 / SEND_HZ)
+		if multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty():
+			var snap: Array = snapshot()
+			_ev_snap.rpc(snap[0], snap[1], snap[2], snap[3])
+
+
+## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, move state per robot].
+func snapshot() -> Array:
+	var ids: PackedInt32Array = PackedInt32Array()
+	var xyzw: PackedFloat32Array = PackedFloat32Array()
+	var states: PackedByteArray = PackedByteArray()
+	for r: Robot in _robots.values():
+		ids.append(r.id)
+		var p: Vector3 = r.global_position
+		xyzw.append_array([p.x, p.y, p.z, r.rotation.y])
+		states.append(r.move_state)
+	return [server_time.call() as float, ids, xyzw, states]
+
+
+# --- players' games ---------------------------------------------------------------------------
+
+func view(id: int) -> RobotView:
+	return _views.get(id)
+
+
+func view_count() -> int:
+	return _views.size()
+
+
+## Players' games: a snapshot in (also called directly by tests).
+func apply_snapshot(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, states: PackedByteArray) -> void:
+	var offset: float = t - (local_time.call() as float)
+	if not _clock_known or offset > _clock_offset:
+		_clock_offset = offset  # the quickest packet yet: the best estimate of the server's clock
+		_clock_known = true
+	else:
+		_clock_offset = lerpf(_clock_offset, offset, 0.02)  # drift down slowly as delays grow
+	for i: int in ids.size():
+		var v: RobotView = _views.get(ids[i])
+		if v != null:
+			v.push(t, Vector3(xyzw[i * 4], xyzw[i * 4 + 1], xyzw[i * 4 + 2]), xyzw[i * 4 + 3], states[i])
+
+
+## The server time the views show now.
+func render_time() -> float:
+	return (local_time.call() as float) + _clock_offset - INTERP_DELAY
+
+
+func _process(_delta: float) -> void:
+	if _views.is_empty() or not _clock_known:
+		return
+	var rt: float = render_time()
+	for v: RobotView in _views.values():
+		v.show_at(rt)
+
+
+func _add_view(id: int, kind_id: StringName, at: Vector3) -> void:
+	if _views.has(id):
+		return
+	var v: RobotView = RobotView.create(KINDS.get(kind_id, KINDS[&"standard"]))
+	v.name = "V%d" % id
+	_view_root.add_child(v)
+	v.global_position = at
+	_views[id] = v
+	robot_spawned.emit(id)
+
+
+func _remove_view(id: int) -> void:
+	var v: RobotView = _views.get(id)
+	if v != null:
+		_views.erase(id)
+		v.queue_free()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ev_spawn(id: int, kind_id: String, at: Vector3) -> void:
+	_add_view(id, StringName(kind_id), at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ev_died(id: int, killer: int, at: Vector3) -> void:
+	_remove_view(id)
+	robot_died.emit(id, killer, at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ev_all(ids: PackedInt32Array, kinds: PackedStringArray, at: PackedVector3Array) -> void:
+	for id: int in _views.keys():
+		if not id in ids:
+			_remove_view(id)
+	for i: int in ids.size():
+		_add_view(ids[i], StringName(kinds[i]), at[i])
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _ev_snap(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, states: PackedByteArray) -> void:
+	apply_snapshot(t, ids, xyzw, states)
