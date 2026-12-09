@@ -293,6 +293,14 @@ func _death_screen() -> void:
 	_check(ds.visible and ds.killer_text().to_lower().contains("yourself") and ds.health_text() == "",
 			"killing yourself: no killer and no health (%s / %s)" % [ds.killer_text(), ds.health_text()])
 	await get_tree().create_timer(0.8).timeout
+	# Scrapyard: out until the wave is cleared, no countdown; it goes once you are back.
+	_combat.died.emit({"victim": me, "killer": 0, "weapon": "robot", "head": false, "respawn": ScrapyardRules.OUT_UNTIL_BREAK_S, "killer_hp": -1.0, "killer_max": -1.0})
+	_p.life.alive = false
+	await get_tree().create_timer(0.5).timeout
+	_check(ds.visible and ds.timer_text() == "Back when the wave is cleared", "Scrapyard: no countdown while out (%s)" % ds.timer_text())
+	_p.life.alive = true
+	await get_tree().create_timer(0.6).timeout
+	_check(not ds.visible, "Scrapyard: back in the break, the death screen goes")
 
 
 ## The minimap, top left: the map turned so the way you face is up, your teammates, the tag, and

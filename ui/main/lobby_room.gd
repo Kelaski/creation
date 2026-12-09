@@ -11,6 +11,8 @@ const INVITE_FAILED: String = "Steam couldn't send that invite. Try again."
 @onready var _host_settings: VBoxContainer = %HostSettings
 @onready var _ffa: Button = %Ffa
 @onready var _tag: Button = %Tag
+## Scrapyard (robot waves), beside Tag (made in code from it).
+var _scrap: Button
 @onready var _kill_row: HBoxContainer = %KillRow
 @onready var _kill_target: SpinBox = %KillTarget
 ## Free-for-all time limit in minutes; No limit sends 0 and keeps the minutes shown for unticking.
@@ -57,12 +59,20 @@ func _ready() -> void:
 	_kill_target.min_value = Lobby.KILL_TARGET_MIN
 	_kill_target.max_value = Lobby.KILL_TARGET_MAX
 	_kill_target.step = 1
+	_scrap = _tag.duplicate() as Button
+	_scrap.name = "Scrapyard"
+	_scrap.unique_name_in_owner = false
+	_scrap.text = "Scrapyard"
+	_scrap.tooltip_text = "Co-op: survive waves of robots on the small map."
+	_tag.get_parent().add_child(_scrap)
+	_tag.get_parent().move_child(_scrap, _tag.get_index() + 1)
 	var mode_group := ButtonGroup.new()
-	for b: Button in [_ffa, _tag]:
+	for b: Button in [_ffa, _tag, _scrap]:
 		b.toggle_mode = true
 		b.button_group = mode_group
 	_ffa.toggled.connect(_on_mode_toggled.bind("ffa"))
 	_tag.toggled.connect(_on_mode_toggled.bind("tag"))
+	_scrap.toggled.connect(_on_mode_toggled.bind("scrapyard"))
 	_kill_target.value_changed.connect(_on_kill_target_changed)
 	_time_limit.min_value = Lobby.TIME_LIMIT_MIN
 	_time_limit.max_value = Lobby.TIME_LIMIT_MAX
@@ -120,6 +130,8 @@ func match_summary() -> String:
 		parts.append("First to %d" % int(st["kill_target"]))
 		var limit: int = int(st.get("time_limit", 0))
 		parts.append("%d min" % limit if limit > 0 else "No time limit")
+	elif st["mode"] == "scrapyard":
+		parts.append("Scrapyard")
 	else:
 		parts.append("Tag")
 	parts.append("%s map" % str(st["map"]).capitalize())
@@ -153,6 +165,7 @@ func refresh() -> void:
 	_match_summary.text = match_summary()
 	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
 	_tag.set_pressed_no_signal(Lobby.settings["mode"] == "tag")
+	_scrap.set_pressed_no_signal(Lobby.settings["mode"] == "scrapyard")
 	_kill_row.visible = Lobby.settings["mode"] == "ffa"
 	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
 	var limit: int = int(Lobby.settings.get("time_limit", 0))
@@ -169,8 +182,11 @@ func refresh() -> void:
 	_tod_cycle.disabled = not in_lobby
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
 	# while we are out of the match: lock what would do nothing.
-	for b: Button in [_ffa, _tag] + _privacy_buttons + _map_buttons.values():
+	for b: Button in [_ffa, _tag, _scrap] + _privacy_buttons + _map_buttons.values():
 		b.disabled = not in_lobby
+	if Lobby.settings["mode"] == "scrapyard":
+		for size: String in _map_buttons:
+			_map_buttons[size].disabled = _map_buttons[size].disabled or size != Lobby.SCRAPYARD_MAP
 	_kill_target.editable = in_lobby
 	_no_limit.disabled = not in_lobby
 	_time_limit.editable = in_lobby and limit > 0

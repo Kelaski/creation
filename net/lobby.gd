@@ -21,7 +21,9 @@ signal match_started
 signal match_over(text: String)
 signal back_to_lobby
 
-const MODES: Array[String] = ["ffa", "tag"]
+const MODES: Array[String] = ["ffa", "tag", "scrapyard"]
+## Scrapyard (robot waves) plays this map size only (docs/decisions/2026-12-07-scrapyard-mode.md).
+const SCRAPYARD_MAP: String = "small"
 const KILL_TARGET_MIN: int = 1
 const KILL_TARGET_MAX: int = 100
 ## Free-for-all time limit in minutes; 0 is no limit (docs/decisions/2026-12-03-ffa-match-flow.md).
@@ -60,7 +62,7 @@ var phase: Phase = Phase.LOBBY
 ## ready: loaded the map (match start); lobby_ready: the player marked themselves ready in the lobby.
 ## steam_id: for avatars, from the session's handshake record (NetSession.peer_steam_ids); 0 off Steam.
 var roster: Dictionary[int, Dictionary] = {}
-## {"mode": "ffa"|"tag", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
+## {"mode": "ffa"|"tag"|"scrapyard", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
 ##  "time_of_day": TOD_RANDOM or a TimeOfDay.NAMES preset (the host's pick),
 ##  "tod": the round's preset, rolled or picked by the host at start_match (with the cycle: where it starts),
 ##  "tod_cycle": the day/night cycle runs (the host's toggle, default on),
@@ -151,6 +153,8 @@ func set_mode(m: String) -> void:
 	if not is_host() or phase != Phase.LOBBY or not m in MODES:
 		return
 	settings["mode"] = m
+	if m == "scrapyard":
+		settings["map"] = SCRAPYARD_MAP
 	_broadcast()
 
 
@@ -162,6 +166,8 @@ func set_map(size: String) -> void:
 	if _to_owner_request("set_map", size):
 		return
 	if not is_host() or phase != Phase.LOBBY or not size in Arena.MAP_SIZES:
+		return
+	if settings["mode"] == "scrapyard" and size != SCRAPYARD_MAP:
 		return
 	settings["map"] = size
 	_broadcast()
@@ -239,6 +245,8 @@ func set_quick(m: String) -> void:
 	settings["privacy"] = PRIVACY_MAX
 	if m in MODES:
 		settings["mode"] = m
+		if m == "scrapyard":
+			settings["map"] = SCRAPYARD_MAP
 	_broadcast()
 
 

@@ -23,6 +23,10 @@ void fragment() {
 var _player: Player
 var _me: int = 0  ## your Combat id
 var _left: float = 0.0  ## s until the respawn is due
+## A respawn this far off (s) has no countdown: the mode brings you back (Scrapyard: when the wave
+## is cleared), and the screen goes once you are alive again.
+const NO_COUNTDOWN_S: float = 1000.0
+var _seen_dead: bool = false  ## the player was dead since this death was shown
 var _shown: bool = false
 var _strength: float = 0.0  ## 0 gone .. 1 fully shown
 var _vignette: ColorRect
@@ -162,13 +166,17 @@ func _on_died(info: Dictionary) -> void:
 		_health_bar.max_value = max_hp
 		_health_bar.value = hp
 	_left = maxf(float(info.get("respawn", 0.0)), 0.0)
+	_seen_dead = false
 	_shown = true
 	_refresh()
 	visible = true
 
 
 func _refresh() -> void:
-	_timer.text = "Respawn in %.1f" % _left if _left > 0.0 else "Respawning..."
+	if _left >= NO_COUNTDOWN_S:
+		_timer.text = "Back when the wave is cleared"
+	else:
+		_timer.text = "Respawn in %.1f" % _left if _left > 0.0 else "Respawning..."
 	var key: String = GameSettings.binding_text(&"loadout")
 	_hint.text = "Press %s to change your loadout" % key if key != "(none)" else "Bind Loadout in Settings to change your loadout"
 
@@ -177,7 +185,8 @@ func _process(delta: float) -> void:
 	if _shown:
 		_left = maxf(_left - delta, 0.0)
 		var alive: bool = _player != null and is_instance_valid(_player) and _player.life.alive
-		if _left <= 0.0 and alive:
+		_seen_dead = _seen_dead or not alive
+		if alive and (_left <= 0.0 or (_left >= NO_COUNTDOWN_S and _seen_dead)):
 			_shown = false
 		else:
 			_refresh()
