@@ -87,3 +87,11 @@ Rejected: a skinned rig with baked clips (more work for robots whose joints are 
 About 4,500 to 5,800 triangles each. No reference photos were gathered: downloads weren't approved
 in that session, so the designs follow the style kit; gather references if they get a second pass.
 The heavy's fists reach past its hit capsule (about 0.25 m each side).
+
+Robot hit shapes (2026-12-09, recommended option taken): shots at what players see count. Each
+kind may add two upright arm capsules beside its body capsule (`RobotKind.arm_*`), turned with the
+robot's facing at the shooter's moment (the server's history now keeps facing too), counting as
+body hits. The heavy (fists 0.62 m out) and the standard have them; the runner's arms sit inside
+its body capsule. Rejected: slimming the heavy's fists (loses its brute silhouette).
+`robot_view_check` checks the capsules cover each model's arms. Raised arms while climbing are
+not covered (the body capsule still is).

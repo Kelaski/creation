@@ -46,6 +46,39 @@ func _ready() -> void:
 			v.show_at(0.1 * i + 0.05)
 	_look(mid + Vector3(2.6, 0.2, 5.2), mid + Vector3(0, 0, 1.0))
 	await _shot("walk")
+	# Close-ups, one per kind, standing again.
+	for i: int in _views.size():
+		var v: RobotView = _views[i]
+		var at: Vector3 = SPOT + Vector3((i - 1) * 4.0, 0, 0)
+		v.free()
+		v = RobotView.create(load("res://modes/scrapyard/%s.tres" % KINDS[i]) as RobotKind)
+		add_child(v)
+		v.global_position = at
+		v.rotation.y = PI
+		_views[i] = v
+	for i: int in _views.size():
+		var k: RobotKind = _views[i].kind
+		var c: Vector3 = _views[i].global_position + Vector3(0, k.height * 0.55, 0)
+		_look(c + Vector3(0.9, 0.15, 2.0) * k.height, c)
+		await _shot("close_%s" % KINDS[i])
+	# Climbing: all three going up a wall, seen from the side and behind.
+	var wall := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(8.0, 6.0, 0.4)
+	wall.mesh = box
+	add_child(wall)
+	wall.global_position = SPOT + Vector3(0, 3.0, 10.2)
+	for i: int in _views.size():
+		var v: RobotView = _views[i]
+		var base: Vector3 = SPOT + Vector3((i - 1) * 2.2, 0.0, 10.0 - v.kind.radius)
+		for t: int in 8:
+			v.push(0.1 * t, base + Vector3(0, 0.6 + 0.25 * t, 0), PI, Robot.Move.CLIMB)
+		v.state = Robot.Move.CLIMB
+		for t: int in 4:
+			v.show_at(0.1 * t + 0.05)
+	var wmid: Vector3 = SPOT + Vector3(0, 1.8, 9.0)
+	_look(wmid + Vector3(4.5, 0.6, -4.8), wmid)
+	await _shot("climb")
 	_finish()
 
 

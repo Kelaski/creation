@@ -89,9 +89,9 @@ func _frames(n: int) -> void:
 		await _frame()
 
 
-func _aim(dist: float, height: float) -> void:
+func _aim(dist: float, height: float, side: float = 0.0) -> void:
 	var eye_y: float = SHOOTER_POS.y + _p.motor.tuning.eye_stand
-	_p.input.yaw = 0.0
+	_p.input.yaw = -atan2(side, dist)  # yaw 0 looks along -z; `side` is meters to the right
 	_p.input.pitch = atan2(SHOOTER_POS.y + height - eye_y, dist)
 
 
@@ -131,6 +131,17 @@ func _shots() -> void:
 	await _fire()
 	_check(is_equal_approx(hp0 - r.hp, ar.body), "AR body shot: the robot loses %.0f (%.1f)" % [ar.body, hp0 - r.hp])
 	_check(_confirms.size() == 1 and int(_confirms[0][0]) == -r.id and not bool(_confirms[0][2]), "the shooter gets a body hit marker (%s)" % [_confirms])
+	# The heavy's fists stick out past its body: a shot at one counts as a body shot.
+	var fist_x: float = r.kind.arm_offset
+	_aim(ROBOT_DIST, 0.66, fist_x)
+	_confirms.clear()
+	var hpf: float = r.hp
+	await _fire()
+	_check(is_equal_approx(hpf - r.hp, ar.body), "AR shot at the heavy's fist (%.2f m out): %.0f (%.1f)" % [fist_x, ar.body, hpf - r.hp])
+	_aim(ROBOT_DIST, 0.66, r.kind.arm_offset + r.kind.arm_radius + 0.15)
+	var hpm: float = r.hp
+	await _fire()
+	_check(is_equal_approx(hpm, r.hp), "a shot just past the fist misses (%.1f)" % (hpm - r.hp))
 	_aim(ROBOT_DIST, r.kind.height - 0.12)
 	_confirms.clear()
 	var hp1: float = r.hp

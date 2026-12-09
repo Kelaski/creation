@@ -41,7 +41,7 @@ var draws_own: bool = false
 var local_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
 
 var _robots: Dictionary[int, Robot] = {}
-var _history: Dictionary[int, Array] = {}  ## server: robot id -> [[time, feet], ...], oldest first
+var _history: Dictionary[int, Array] = {}  ## server: robot id -> [[time, feet, yaw], ...], oldest first
 var _views: Dictionary[int, RobotView] = {}
 var _next_id: int = 1
 var _send_t: float = 0.0
@@ -183,7 +183,7 @@ func _record() -> void:
 	var now: float = server_time.call() as float
 	for id: int in _robots:
 		var h: Array = _history.get(id, [])
-		h.append([now, _robots[id].global_position])
+		h.append([now, _robots[id].global_position, _robots[id].facing()])
 		while h.size() > 2 and float(h[0][0]) < now - HISTORY_S:
 			h.pop_front()
 		_history[id] = h
@@ -208,6 +208,26 @@ func position_ago(id: int, ago: float) -> Vector3:
 			var w: float = (t - float(h[i][0])) / maxf(float(h[i + 1][0]) - float(h[i][0]), 0.0001)
 			return (h[i][1] as Vector3).lerp(h[i + 1][1] as Vector3, w)
 	return r.global_position
+
+
+## Server: which way robot `id` faced `ago` seconds back (yaw, radians; as position_ago).
+func yaw_ago(id: int, ago: float) -> float:
+	var r: Robot = _robots.get(id)
+	if r == null:
+		return 0.0
+	var h: Array = _history.get(id, [])
+	if h.is_empty() or ago <= 0.0:
+		return r.facing()
+	var t: float = (server_time.call() as float) - ago
+	if t <= float(h[0][0]):
+		return float(h[0][2])
+	for i: int in range(h.size() - 1, -1, -1):
+		if float(h[i][0]) <= t:
+			if i == h.size() - 1:
+				return float(h[i][2])
+			var w: float = (t - float(h[i][0])) / maxf(float(h[i + 1][0]) - float(h[i][0]), 0.0001)
+			return lerp_angle(float(h[i][2]), float(h[i + 1][2]), w)
+	return r.facing()
 
 
 ## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, move state per robot].
