@@ -16,8 +16,9 @@ extends Node
 ## SM_<name>) are compared too.
 ## Small is gated (no hit allowed). Medium and large are listed as INFO only: their CSG greybox
 ## buildings are pre-existing and out of scope (the known-issues allowance there is "any", see the
-## Task 3Q report).
+## Task 3Q report). They take most of the run, so they are scanned only with ZFIGHT_INFO=1.
 ##   tests/tools/run_headless.sh zfight_check
+##   ZFIGHT_INFO=1 tests/tools/run_headless.sh zfight_check   # also list medium and large
 
 const ARENAS: Array[Array] = [
 	["small", "res://maps/arena_small_01.tscn", true],
@@ -72,7 +73,11 @@ func _ready() -> void:
 	get_tree().create_timer(900.0).timeout.connect(func() -> void:
 		print("TEST FAIL: timed out")
 		get_tree().quit(1))
+	var with_info: bool = OS.get_environment("ZFIGHT_INFO") == "1"
 	for e: Array in ARENAS:
+		if not bool(e[2]) and not with_info:
+			print("INFO %s: skipped (listed, not gated; ZFIGHT_INFO=1 scans it)" % String(e[0]))
+			continue
 		await _check_arena(String(e[0]), String(e[1]), bool(e[2]))
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
