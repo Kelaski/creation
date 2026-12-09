@@ -123,9 +123,19 @@ func _run() -> void:
 	_check(first != null and first.text == "Invite" and not first.disabled, "invite screen: each friend has an Invite button")
 	if first != null:
 		first.pressed.emit()
-		_check(asked.size() == 1 and asked[0] == 4 and first.disabled and first.text == "Invited", "invite screen: Invite asks for that friend and then reads Invited (%s)" % [asked])
+		_check(asked.size() == 1 and asked[0] == 4 and first.disabled and first.text == "Invited 15s", "invite screen: Invite asks for that friend and then reads Invited 15s (%s)" % [asked])
 		panel.show_friends(inv)
 		_check(panel.invite_button(4).disabled, "invite screen: a refresh keeps Invited")
+		_check(is_equal_approx(InviteFriends.COOLDOWN_S, InviteNotice.SHOW_S) and InviteNotice.SHOW_S == 15.0, "invite card and re-invite cooldown are both 15 s")
+		_check(first.text == "Invited" or first.text.begins_with("Invited"), "invite screen: reads Invited with a countdown (%s)" % first.text)
+		panel.advance(10.0)
+		_check(panel.invite_button(4).disabled and panel.invite_button(4).text.contains("5"), "invite screen: 10 s later still locked, 5 s left (%s)" % panel.invite_button(4).text)
+		_check(not panel.invite_button(3).disabled, "invite screen: other friends can be invited meanwhile")
+		panel.advance(5.0)
+		_check(not panel.invite_button(4).disabled and panel.invite_button(4).text == "Invite", "invite screen: after 15 s the friend can be invited again (%s)" % panel.invite_button(4).text)
+		panel.invite_button(4).pressed.emit()
+		_check(asked.size() == 2 and panel.invite_button(4).disabled, "invite screen: a second invite goes out after the cooldown (%s)" % [asked])
+		panel.advance(15.0)
 	# Friend avatars: the colored letter until Steam's picture arrives, then the picture
 	var asked_av: Array[int] = []
 	panel.avatars = Avatars.new(func(sid: int) -> void: asked_av.append(sid))
@@ -146,7 +156,7 @@ func _run() -> void:
 	_check(panel.row_count() == 0 and panel.note() != "", "invite screen: says so when no friends are online (%s)" % panel.note())
 	panel.queue_free()
 
-	# The invite notice: who invited us, Join or Dismiss, gone after 30 s
+	# The invite notice: who invited us, Join or Dismiss, gone after 15 s
 	var notice := InviteNotice.new()
 	add_child(notice)
 	var accepted: Array[int] = []
@@ -154,10 +164,10 @@ func _run() -> void:
 	_check(not notice.showing(), "invite notice: hidden until an invite arrives")
 	notice.show_invite(77, "Bea")
 	_check(notice.showing() and notice.text().contains("Bea"), "invite notice: names who invited us (%s)" % notice.text())
-	notice.advance(29.0)
-	_check(notice.showing(), "invite notice: still up after 29 s")
+	notice.advance(14.0)
+	_check(notice.showing(), "invite notice: still up after 14 s")
 	notice.advance(2.0)
-	_check(not notice.showing(), "invite notice: gone after 30 s")
+	_check(not notice.showing(), "invite notice: gone after 15 s")
 	notice.show_invite(77, "Bea")
 	notice.dismiss()
 	_check(not notice.showing() and accepted.is_empty(), "invite notice: Dismiss hides it and joins nothing")

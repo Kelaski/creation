@@ -9,6 +9,8 @@ extends Control
 signal invite_pressed(steam_id: int)
 signal refresh_pressed
 
+## A friend can be invited again this long after an invite: the same time their invite card shows.
+const COOLDOWN_S: float = InviteNotice.SHOW_S
 const WIDTH: float = 460.0
 const LIST_HEIGHT: float = 380.0
 const NO_FRIENDS: String = "No friends online right now."
@@ -23,7 +25,7 @@ var avatars: Avatars:
 		if avatars != null:
 			avatars.loaded.connect(_on_avatar_loaded)
 
-var _invited: Dictionary[int, bool] = {}  ## friends already invited while this lobby room is up
+var _cooldown: Dictionary[int, float] = {}  ## invited friend -> seconds until they can be invited again
 var _buttons: Dictionary[int, Button] = {}
 var _pictures: Dictionary[int, TextureRect] = {}
 var _letters: Dictionary[int, Label] = {}
@@ -81,6 +83,21 @@ func _init() -> void:
 	close_button.text = "Close"
 	close_button.pressed.connect(close)
 	buttons.add_child(close_button)
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Time passing (also what _process calls): counts the cooldowns down and refreshes the buttons.
+func advance(delta: float) -> void:
+	for id: int in _cooldown.keys():
+		_cooldown[id] -= delta
+		if _cooldown[id] <= 0.0:
+			_cooldown.erase(id)
+		if _buttons.has(id):
+			_mark(_buttons[id], id)
+	set_process(not _cooldown.is_empty())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -153,7 +170,7 @@ func show_friends(friends: Array[Dictionary]) -> void:
 		b.theme_type_variation = &"AccentButton"
 		row.add_child(b)
 		_buttons[id] = b
-		_mark(b, _invited.has(id))
+		_mark(b, id)
 		b.pressed.connect(_on_invite.bind(id))
 		_list.add_child(card)
 
@@ -204,12 +221,15 @@ func _on_avatar_loaded(steam_id: int) -> void:
 
 
 func _on_invite(steam_id: int) -> void:
-	_invited[steam_id] = true
+	_cooldown[steam_id] = COOLDOWN_S
+	set_process(true)
 	if _buttons.has(steam_id):
-		_mark(_buttons[steam_id], true)
+		_mark(_buttons[steam_id], steam_id)
 	invite_pressed.emit(steam_id)
 
 
-func _mark(b: Button, invited: bool) -> void:
-	b.text = "Invited" if invited else "Invite"
-	b.disabled = invited
+## An invited friend's button reads "Invited 12s" and stays locked until the cooldown ends.
+func _mark(b: Button, steam_id: int) -> void:
+	var left: float = _cooldown.get(steam_id, 0.0)
+	b.disabled = left > 0.0
+	b.text = "Invited %ds" % ceili(left) if left > 0.0 else "Invite"
