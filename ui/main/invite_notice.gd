@@ -10,7 +10,7 @@ signal accepted(lobby_id: int)
 ## Join pressed on a party invite (`lobby_id`: the party's lobby).
 signal party_accepted(lobby_id: int)
 
-const SHOW_S: float = 30.0
+const SHOW_S: float = 15.0
 const MARGIN: float = 18.0
 const WIDTH: float = 320.0
 const UNKNOWN: String = "A friend"
