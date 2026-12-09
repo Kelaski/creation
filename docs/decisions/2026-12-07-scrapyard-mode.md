@@ -68,8 +68,10 @@ that tick can undo the opening, and the robot then simply bumps it again.
 | Kill feed and scoreboard | Robot kills count as kills on the scoreboard and results; a death to a robot shows its kind ("Heavy robot  >  name"; "Killed by a heavy robot" on the death screen) | A separate co-op scoreboard: more UI before playtests say it's needed |
 | Map choice | The lobby locks the map to small while Scrapyard is picked (the other sizes are grayed out) | Letting medium/large through: routes and gates are only checked on small |
 
-Not built yet: the visible pile of robots on a wall and faster climbing on top (`Robot.climb_bonus`
-is in place, never set).
+Piles (2026-12-09, recommended option): each climber gets 25% more climb speed for every robot
+climbing below it within 2 m on a wall facing the same way, up to 4 (`RobotSwarm.pile`). So a
+bunch on one wall forms a column that pours over the top. Robots still pass through each other;
+the pile is behavior only, as decided.
 
 Ammo and loadouts between waves (keter's go-ahead on 2026-12-09 to take the recommended options):
 weapon and ability ids aren't rollback state, so a rewind across the tick a break pick lands on

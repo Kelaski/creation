@@ -12,6 +12,10 @@ signal robot_spawned(id: int)
 ## A robot died (every game). killer: the peer id that killed it, 0 for none.
 signal robot_died(id: int, killer: int, pos: Vector3)
 
+const PILE_RADIUS: float = 2.0  ## m, flat: climbers this close on one wall make a pile
+const PILE_FACING: float = 0.7  ## their walls face the same way (normals' dot)
+const PILE_STEP: float = 0.25  ## of the climb speed, per climber below
+const PILE_MAX: int = 4  ## climbers below that count
 const SEND_HZ: float = 20.0
 ## Server: each robot's positions are kept this long (s), for shots resolved as the shooter saw them.
 const HISTORY_S: float = 0.6
@@ -124,10 +128,32 @@ func send_snapshot_to(peer: int) -> void:
 	_ev_all.rpc_id(peer, ids, kinds, at)
 
 
+## Server, each step: robots climbing the same stretch of wall make a pile (the decision's
+## "Stacking": behavior, not bodies standing on each other). Each climbs PILE_STEP of its climb
+## speed faster for every climber below it within PILE_RADIUS (flat) on a wall facing the same way,
+## up to PILE_MAX of them. Everyone else's bonus is 0.
+static func pile(robots: Array) -> void:
+	for r: Robot in robots:
+		r.climb_bonus = 0.0
+		var n: Vector3 = r.wall_normal()
+		if n == Vector3.ZERO:
+			continue
+		var below: int = 0
+		for o: Robot in robots:
+			if o == r or o.position.y >= r.position.y:
+				continue
+			var on: Vector3 = o.wall_normal()
+			var d: Vector2 = Vector2(o.position.x - r.position.x, o.position.z - r.position.z)
+			if on != Vector3.ZERO and on.dot(n) > PILE_FACING and d.length() < PILE_RADIUS:
+				below += 1
+		r.climb_bonus = r.kind.climb_speed * PILE_STEP * mini(below, PILE_MAX)
+
+
 func _physics_process(delta: float) -> void:
 	if not _is_server() or _robots.is_empty():
 		return
 	if running:
+		pile(_robots.values())
 		for r: Robot in _robots.values():
 			r.tick(delta)
 	_record()

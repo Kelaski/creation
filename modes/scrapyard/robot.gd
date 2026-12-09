@@ -215,6 +215,11 @@ func _side_away() -> void:
 	_side_dir = _wall_n.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
 
 
+## The wall a climbing robot clings to (its outward normal, flat), else zero.
+func wall_normal() -> Vector3:
+	return _wall_n if move_state == Move.CLIMB else Vector3.ZERO
+
+
 ## Slide contact i is a door leaf (never climbed).
 func _is_door(i: int) -> bool:
 	var c: Object = get_slide_collision(i).get_collider()
