@@ -7,3 +7,4 @@
 - Downloaded builds now unpack into a "creation-auto-update" folder instead of one named after the version, since the game updates itself.
 
 **Fixed**
+- Quick Play and the game browser now only match players on the same release.
