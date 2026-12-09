@@ -100,7 +100,7 @@ func show_lobbies(found: Array[Dictionary]) -> void:
 		join.text = "Join"
 		join.custom_minimum_size.x = 100
 		join.theme_type_variation = &"AccentButton"
-		if (e["version"] as String) != GameVersion.CURRENT:
+		if (e["version"] as String) != GameVersion.current():
 			join.disabled = true
 			join.tooltip_text = "Different game version"
 		elif (e["players"] as int) >= (e["max"] as int):

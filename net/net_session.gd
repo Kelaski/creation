@@ -84,7 +84,7 @@ var phase_provider: Callable
 ## Joiner: the name sent in the handshake (the host may use another, e.g. the Steam name).
 var player_name: String = "Player"
 ## Joiner: the version sent in the handshake. Only tests change it.
-var game_version: String = GameVersion.CURRENT
+var game_version: String = GameVersion.current()
 ## Joiner: call finish_join() as soon as handshake arrives (the flag path, headless checks). Main
 ## turns it off and finishes once the map is loaded.
 var auto_finish: bool = true
@@ -511,8 +511,8 @@ func _on_auth_host(id: int, data: PackedByteArray) -> void:
 		return
 	var d: Dictionary = msg
 	if d.has("version"):
-		if str(d["version"]) != GameVersion.CURRENT:
-			_turn_away(id, "Different game version (host has %s)" % GameVersion.CURRENT)
+		if str(d["version"]) != GameVersion.current():
+			_turn_away(id, "Different game version (host has %s)" % GameVersion.current())
 			return
 		if _checking.has(id):
 			return  # a repeated hello while its membership check runs

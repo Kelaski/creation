@@ -25,6 +25,7 @@ func _ready() -> void:
 	_own_shot_once()
 	_nothing_new_on_repoll()
 	_shotgun_tracer_per_end()
+	await _tracer_follows_muzzle()
 	await _other_players_shot()
 	_recoil_nudges_pitch()
 	_blast_on_burst()
@@ -45,6 +46,27 @@ func _fire(tick: int) -> void:
 	_p.weapon.shot_count += 1
 	_p.weapon.last_shot_tick = tick
 	_p.events.poll()
+
+
+func _tracer_follows_muzzle() -> void:
+	_clear()
+	_fx.tracer_speed = 2.0  # slow enough to look at: after two frames its tail has barely left the muzzle
+	_p.weapon.weapon_id = "ar"
+	_fire(8)
+	var tr: MeshInstance3D = get_tree().get_first_node_in_group(&"fx_tracer") as MeshInstance3D
+	_check(tr != null, "a tracer to follow")
+	if tr == null:
+		_fx.tracer_speed = Effects.TRACER_SPEED
+		return
+	_p.global_position += Vector3(0.7, 0.0, 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tail: Vector3 = tr.global_position + tr.global_transform.basis.z * 0.5
+	var muzzle: Vector3 = _p.shot_from()
+	_check(tr.visible and tail.distance_to(muzzle) < 0.2, "the tracer's tail follows the muzzle as the gun moves (%.3f m apart)" % tail.distance_to(muzzle))
+	_fx.tracer_speed = Effects.TRACER_SPEED
+	_check(Effects.TRACER_SPEED >= 1000.0, "tracers are quick: hitscan streaks do not hang in the air")
+	_clear()
 
 
 func _sounds_exist() -> void:
@@ -106,15 +128,21 @@ func _other_players_shot() -> void:
 
 
 func _recoil_nudges_pitch() -> void:
-	_p.input.pitch = 0.0
-	_fire(80)
-	var want: float = deg_to_rad((Weapons.of("ar") as WeaponStats).kick * 0.35)
-	_check(is_equal_approx(_p.input.pitch, want), "recoil kicks the look up by kick * 0.35 degrees (%f vs %f)" % [_p.input.pitch, want])
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
-	_p.weapon.ads_t = 1.0
+	_fx._recoils.clear()  # earlier shots in this run are not part of this spray
 	_p.input.pitch = 0.0
+	_p.input.yaw = 0.0
+	_fire(80)
+	var want: float = deg_to_rad(ar.pattern[0].y * ar.kick * 0.35)
+	_check(is_equal_approx(_p.input.pitch, want), "the AR's first shot kicks the look up by the pattern's first point (%f vs %f)" % [_p.input.pitch, want])
+	_p.weapon.ads_t = 1.0
+	_fx._recoils.clear()
+	_fx._recoil_of(_p).shot(ar, ar.kick, Time.get_ticks_msec() / 1000.0)  # the spray's first shot
+	_p.input.pitch = 0.0
+	_p.input.yaw = 0.0
 	_fire(85)
-	_check(is_equal_approx(_p.input.pitch, deg_to_rad((ar.kick + ar.ads_kick) * 0.35)), "aimed in, the AR kicks a little more (%f)" % _p.input.pitch)
+	# 5 s of wall time never passed, so this is the pattern's second point; aimed, the kick is smaller
+	_check(_p.input.pitch > 0.0 and _p.input.pitch < deg_to_rad(ar.pattern[1].y * ar.kick * 0.35), "aimed in, the AR kicks less than at the hip (%f)" % _p.input.pitch)
 	_p.weapon.ads_t = 0.0
 	_p.input.pitch = deg_to_rad(88.99)
 	_fire(90)

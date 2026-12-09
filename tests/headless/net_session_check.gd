@@ -181,7 +181,7 @@ func _handshake_version_mismatch() -> void:
 	await _until(func() -> bool: return not reasons.is_empty() or not connected.is_empty())
 	for i: int in 20:  # let the host's disconnect land: no second reason, no late admit
 		await get_tree().process_frame
-	var want: String = "Different game version (host has 0.1.0)"
+	var want: String = "Different game version (host has %s)" % GameVersion.current()
 	_check(reasons == [want], "mismatch: the joiner gets disconnected(\"%s\") once (got %s)" % [want, reasons])
 	_check(connected.is_empty(), "mismatch: the host never sees peer_connected (got %s)" % [connected])
 	_check(host.multiplayer.get_peers().is_empty(), "mismatch: the host has no peers left")
@@ -464,7 +464,7 @@ func _raw_joiner(branch_name: String, port: int, player_name: String) -> SceneMu
 			mp.send_auth(1, var_to_bytes({"ready": true}))
 			mp.complete_auth(1)
 	mp.peer_authenticating.connect(func(_id: int) -> void:
-		mp.send_auth(1, var_to_bytes({"version": GameVersion.CURRENT, "name": player_name})))
+		mp.send_auth(1, var_to_bytes({"version": GameVersion.current(), "name": player_name})))
 	var client := ENetMultiplayerPeer.new()
 	client.create_client("127.0.0.1", port)
 	mp.multiplayer_peer = client

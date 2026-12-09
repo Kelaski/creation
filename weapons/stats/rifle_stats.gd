@@ -10,8 +10,17 @@ extends WeaponStats
 @export var falloff: float = 0.0
 @export var body_far: float = 0.0
 @export var head_far: float = 0.0
-## Extra kick (like `kick`) added while fully aimed in: a slight climb.
+## Kick (like `kick`) added while fully aimed in; negative steadies the aim. Keep `kick + ads_kick` under `kick`: aiming never kicks more than the hip.
 @export var ads_kick: float = 0.0
+
+## Recoil pattern (docs/decisions/2026-12-09-recoil-pattern.md): shot n of a spray kicks the aim by
+## pattern[n] * kick * 0.35 degrees (x: sideways, + right; y: up), the last point holding past the end.
+## Empty: every shot kicks straight up by `kick`, as other guns do.
+@export var pattern: PackedVector2Array = PackedVector2Array()
+## Seconds without a shot after which the spray restarts at its first point.
+@export var pattern_reset: float = 0.4
+## The share of a spray's climb that comes back once it ends.
+@export var pattern_return: float = 0.1
 
 
 func damage_text() -> String:

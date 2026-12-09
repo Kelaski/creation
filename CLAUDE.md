@@ -26,6 +26,7 @@
 
 ## Testing
 - Headless checks: `tests/tools/run_headless.sh <name>` (in `tests/headless/`); they print only FAIL lines, `CHECK_VERBOSE=1` shows PASS too. Editor suite: MCP `test_run`.
+- Many checks: `tests/tools/run_all_headless.sh [-j N] [filter...]` runs them as hidden headless copies side by side (default half the cores), longest first by `tests/tools/check_times.txt`; add a new slow check's time there. `zfight_check` scans medium/large (INFO only) just with `ZFIGHT_INFO=1`.
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`); standalone runs overwrite the user's `lobby_net_check.log`.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at `offset=0` and `offset=0.5`.
 - Run only the checks a change touches; leave no background scripts running.

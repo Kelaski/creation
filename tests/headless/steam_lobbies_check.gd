@@ -184,8 +184,8 @@ func _run() -> void:
 	var browser := (load("res://ui/main/browser.tscn") as PackedScene).instantiate() as BrowserScreen
 	add_child(browser)
 	var found: Array[Dictionary] = [
-		{"id": 1, "name": "Open", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 3, "max": 10},
-		{"id": 2, "name": "Full", "version": GameVersion.CURRENT, "mode": "tag", "status": "In lobby", "players": 10, "max": 10},
+		{"id": 1, "name": "Open", "version": GameVersion.current(), "mode": "ffa", "status": "In lobby", "players": 3, "max": 10},
+		{"id": 2, "name": "Full", "version": GameVersion.current(), "mode": "tag", "status": "In lobby", "players": 10, "max": 10},
 	]
 	browser.show_lobbies(found)
 	var joins: Array[Button] = []
@@ -195,8 +195,8 @@ func _run() -> void:
 		joins.append(row.find_children("*", "Button", true, false)[0] as Button)
 	_check(joins.size() == 2 and not joins[0].disabled and joins[1].disabled and joins[1].tooltip_text != "", "browser: Join is disabled (with a tooltip) for a full lobby")
 	var with_friend: Array[Dictionary] = [
-		{"id": 3, "name": "Pal", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 1, "max": 10, "friend": true},
-		{"id": 1, "name": "Open", "version": GameVersion.CURRENT, "mode": "ffa", "status": "In lobby", "players": 3, "max": 10, "friend": false},
+		{"id": 3, "name": "Pal", "version": GameVersion.current(), "mode": "ffa", "status": "In lobby", "players": 1, "max": 10, "friend": true},
+		{"id": 1, "name": "Open", "version": GameVersion.current(), "mode": "ffa", "status": "In lobby", "players": 3, "max": 10, "friend": false},
 	]
 	browser.show_lobbies(with_friend)
 	var tags: PackedStringArray = []
