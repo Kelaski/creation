@@ -57,6 +57,8 @@ var _path_target: Vector3 = Vector3.INF
 var _repath_t: float = 0.0
 var _wall_n: Vector3 = Vector3.ZERO
 var _climb_block_t: float = 0.0
+## The map's doors, if it has any: a shut leaf the robot walks into opens away from it (server).
+var doors: DoorSystem
 var _side_t: float = 0.0
 var _side_dir: Vector3 = Vector3.ZERO
 var _stuck_t: float = 0.0
@@ -71,7 +73,7 @@ static func create(k: RobotKind, nav: ScrapyardNav) -> Robot:
 	r.hp = k.max_hp
 	r._nav = nav
 	r.collision_layer = 0
-	r.collision_mask = WORLD_MASK
+	r.collision_mask = WORLD_MASK | Door.L_DOOR  # door leaves stop it, until it bumps them open
 	r.floor_max_angle = deg_to_rad(50.0)
 	r.floor_snap_length = 0.3
 	r.safe_margin = 0.02
@@ -120,6 +122,7 @@ func _walk(delta: float) -> void:
 	velocity = v
 	var before: Vector3 = global_position
 	move_and_slide()
+	_bump_doors()
 	var moved: float = Vector2(global_position.x - before.x, global_position.z - before.z).length()
 	if on_floor and dir != Vector3.ZERO and moved < kind.speed * delta / 3.0:
 		_blocked_steps += 1
@@ -131,6 +134,8 @@ func _walk(delta: float) -> void:
 	if _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size():
 		return
 	for i: int in get_slide_collision_count():
+		if _is_door(i):
+			continue
 		var n: Vector3 = get_slide_collision(i).get_normal()
 		if _climbable(n) and Vector3(n.x, 0.0, n.z).normalized().dot(dir) < CLIMB_DOT:
 			_wall_n = Vector3(n.x, 0.0, n.z).normalized()
@@ -150,6 +155,8 @@ func _climb(_delta: float) -> void:
 		return
 	var touching: bool = false
 	for i: int in get_slide_collision_count():
+		if _is_door(i):
+			continue
 		var n: Vector3 = get_slide_collision(i).get_normal()
 		if _climbable(n):
 			touching = true
@@ -208,6 +215,22 @@ func _side_away() -> void:
 	_side_dir = _wall_n.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
 
 
+## Slide contact i is a door leaf (never climbed).
+func _is_door(i: int) -> bool:
+	var c: Object = get_slide_collision(i).get_collider()
+	return c != null and c.has_meta(&"door")
+
+
+## Server: a shut door the robot walked into opens away from it (DoorSystem.slam), as a player
+## running into one does. Not rollback state on the robot's side: the door's own state is.
+func _bump_doors() -> void:
+	if doors == null:
+		return
+	for i: int in get_slide_collision_count():
+		if _is_door(i):
+			doors.slam(get_slide_collision(i).get_collider().get_meta(&"door") as Door, global_position)
+
+
 func _watch_stuck(delta: float) -> void:
 	if move_state != Move.WALK:
 		_stuck_t = 0.0
@@ -220,6 +243,8 @@ func _watch_stuck(delta: float) -> void:
 	if moved < STUCK_MOVE and _walk_dir() != Vector3.ZERO:
 		# Wedged against a wall (a corner, a parapet met at a slant): climb it.
 		for i: int in get_slide_collision_count():
+			if _is_door(i):
+				continue
 			var n: Vector3 = get_slide_collision(i).get_normal()
 			if _climbable(n) and _climb_block_t <= 0.0:
 				_wall_n = Vector3(n.x, 0.0, n.z).normalized()

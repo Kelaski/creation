@@ -63,6 +63,7 @@ func _is_server() -> bool:
 func spawn(kind_id: StringName, at: Vector3) -> Robot:
 	var k: RobotKind = KINDS.get(kind_id, KINDS[&"standard"])
 	var r: Robot = Robot.create(k, nav)
+	r.doors = DoorSystem.find(get_tree())
 	r.id = _next_id
 	_next_id += 1
 	r.name = "R%d" % r.id
