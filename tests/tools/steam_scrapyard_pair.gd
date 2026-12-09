@@ -70,7 +70,7 @@ func _ready() -> void:
 	add_child(_main)
 	Lobby.match_over.connect(func(text: String) -> void: _end_text = text)
 	await get_tree().create_timer(1.0).timeout
-	NetSession.steam.init(true)  # a headless game leaves Steam off unless asked
+	NetSession.start_steam(true)  # a headless game leaves Steam off unless asked
 	if not NetSession.steam.available():
 		_check(false, "Steam is up: %s" % NetSession.steam.error())
 		_end("no Steam")
