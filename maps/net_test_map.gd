@@ -379,6 +379,8 @@ func _start_scrapyard() -> void:
 		await get_tree().physics_frame
 	_scrapyard.arena = get_node(^"Arena") as Arena
 	_scrapyard.use_combat(_combat)
+	# A host who plays draws the robots too; a server with no player doesn't.
+	_scrapyard.swarm.draws_own = not (lobby != null and bool(lobby.get("dedicated")))
 	_scrapyard.swarm.robot_died.connect(func(_id: int, killer: int, _at: Vector3) -> void:
 		if killer != 0:
 			_scores.note_kill(killer, 0))

@@ -35,6 +35,9 @@ var running: bool = true
 ## Server: replaceable clock (s) for the snapshots' stamps.
 var server_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
 ## Players' games: replaceable clock (s) the views are timed by.
+## Server: draw the robots here too (a host who plays; off on a server with no player). Its views
+## are fed the bodies each step and shown INTERP_DELAY behind, as a joiner's are.
+var draws_own: bool = false
 var local_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
 
 var _robots: Dictionary[int, Robot] = {}
@@ -75,6 +78,10 @@ func spawn(kind_id: StringName, at: Vector3) -> Robot:
 	r.global_position = at
 	r.target = at
 	_robots[r.id] = r
+	if draws_own:
+		_clock_offset = 0.0
+		_clock_known = true
+		_add_view(r.id, k.id, at, false)
 	if multiplayer.multiplayer_peer != null:
 		_ev_spawn.rpc(r.id, String(k.id), at)
 	robot_spawned.emit(r.id)
@@ -91,6 +98,7 @@ func kill(id: int, killer: int = 0) -> void:
 	_history.erase(id)
 	_bodies.remove_child(r)
 	r.queue_free()
+	_remove_view(id)
 	if multiplayer.multiplayer_peer != null:
 		_ev_died.rpc(id, killer, at)
 	robot_died.emit(id, killer, at)
@@ -157,6 +165,12 @@ func _physics_process(delta: float) -> void:
 		for r: Robot in _robots.values():
 			r.tick(delta)
 	_record()
+	if draws_own:
+		var now: float = local_time.call()
+		for r: Robot in _robots.values():
+			var v: RobotView = _views.get(r.id)
+			if v != null:
+				v.push(now, r.global_position, r.rotation.y, r.move_state)
 	_send_t += delta
 	if _send_t >= 1.0 / SEND_HZ:
 		_send_t = fmod(_send_t, 1.0 / SEND_HZ)
@@ -246,7 +260,7 @@ func _process(_delta: float) -> void:
 		v.show_at(rt)
 
 
-func _add_view(id: int, kind_id: StringName, at: Vector3) -> void:
+func _add_view(id: int, kind_id: StringName, at: Vector3, announce: bool = true) -> void:
 	if _views.has(id):
 		return
 	var v: RobotView = RobotView.create(KINDS.get(kind_id, KINDS[&"standard"]))
@@ -254,7 +268,8 @@ func _add_view(id: int, kind_id: StringName, at: Vector3) -> void:
 	_view_root.add_child(v)
 	v.global_position = at
 	_views[id] = v
-	robot_spawned.emit(id)
+	if announce:
+		robot_spawned.emit(id)
 
 
 func _remove_view(id: int) -> void:

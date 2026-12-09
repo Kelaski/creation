@@ -121,6 +121,20 @@ func _network() -> void:
 	_check(server.alive_count() == 2, "server: 2 left")
 	server.clear()
 	_check(await _until(func() -> bool: return a.view_count() == 0 and b.view_count() == 0), "clear removes every view")
+
+	# A host who also plays (draws_own) draws its own robots, INTERP_DELAY behind the bodies as
+	# a joiner does (the lag compensation's rewind assumes it).
+	server.draws_own = true
+	var r4: Robot = server.spawn(&"standard", Vector3(0, 0.05, 0))
+	_check(server.view(r4.id) != null, "a playing host: a view of its own")
+	r4.target = Vector3(0, 0, 30)
+	await get_tree().create_timer(1.5).timeout
+	var v4: RobotView = server.view(r4.id)
+	var lag4: float = v4.global_position.distance_to(r4.global_position) if v4 != null else INF
+	_check(v4 != null and v4.global_position.z > 3.0 and lag4 < r4.kind.speed * (RobotSwarm.INTERP_DELAY + 0.05) + 0.3,
+			"a playing host: the view follows the body (%.2f m back)" % lag4)
+	server.kill(r4.id, 0)
+	_check(server.view_count() == 0, "a playing host: a death removes its view")
 	ca.close()
 	cb.close()
 	host.close()

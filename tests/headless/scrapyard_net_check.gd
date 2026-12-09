@@ -140,6 +140,7 @@ func _run_host() -> void:
 	_stand(_player(1))
 	ok = await _until(func() -> bool: return _scrap().phase == ScrapyardMatch.Phase.WAVE and _scrap().swarm.alive_count() > 0, 20.0)
 	_check(ok, "4. host: wave 1 starts and robots come in (%d alive)" % _scrap().swarm.alive_count())
+	_check(_scrap().swarm.view_count() == _scrap().swarm.alive_count(), "4. host: the host sees its robots (%d views)" % _scrap().swarm.view_count())
 	_check(_scrap().nav.polygon_count() > 100, "4. host: the routes were baked (%d polygons)" % _scrap().nav.polygon_count())
 	ok = await _until(func() -> bool: return _main.current_screen() is EndScreen, 90.0)
 	_check(ok, "6. host: the robots get everyone: the end screen")
