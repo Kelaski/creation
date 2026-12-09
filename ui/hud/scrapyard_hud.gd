@@ -4,8 +4,15 @@ extends CanvasLayer
 ## left in it or the break's countdown to the next, and at the run's end the wave reached against
 ## this computer's best (ScrapyardBest, saved here). Children are built in code.
 
+const BANNER_S: float = 2.5  ## s a wave's banner stays up
+
 var wave_label: Label
 var status: Label
+## The big banner mid-screen as a wave starts or is cleared.
+var banner: Label
+## The last sound this bar played (tests).
+var last_sound: String = ""
+var _banner_left: float = 0.0
 
 var _match: ScrapyardMatch
 var _break_end: float = 0.0  ## local time (s) the break ends, as last told
@@ -22,6 +29,14 @@ func _init() -> void:
 	add_child(box)
 	wave_label = _label(28, box, GameTheme.ACCENT)
 	status = _label(16, box, GameTheme.TEXT)
+	var mid: CenterContainer = CenterContainer.new()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mid.offset_bottom = -220.0  # above the crosshair
+	add_child(mid)
+	banner = _label(64, mid, GameTheme.ACCENT)
+	banner.add_theme_constant_override("outline_size", 12)
+	banner.visible = false
 	visible = false
 
 
@@ -55,14 +70,31 @@ func refresh() -> void:
 			status.text = "%d robot%s left" % [left, "" if left == 1 else "s"]
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if visible and _match != null and _match.phase == ScrapyardMatch.Phase.BREAK:
 		refresh()
+	if banner.visible:
+		_banner_left -= delta
+		banner.modulate.a = clampf(_banner_left / 0.5, 0.0, 1.0)
+		banner.visible = _banner_left > 0.0
 
 
-func _on_phase_changed(_phase: int, _wave: int) -> void:
+func _on_phase_changed(phase: int, wave: int) -> void:
 	_break_end = _now() + _match.break_left()
 	refresh()
+	if phase == ScrapyardMatch.Phase.WAVE:
+		_show_banner("WAVE %d" % wave, "wave_start")
+	elif phase == ScrapyardMatch.Phase.BREAK and wave > 0:
+		_show_banner("WAVE %d CLEARED" % wave, "wave_clear")
+
+
+func _show_banner(text: String, sound: String) -> void:
+	banner.text = text
+	banner.modulate.a = 1.0
+	banner.visible = true
+	_banner_left = BANNER_S
+	last_sound = sound
+	Sfx.play(sound)
 
 
 ## The run ended: the wave reached, and whether it beats this computer's best (saved now).

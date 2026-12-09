@@ -370,6 +370,10 @@ func _use_scrapyard() -> void:
 	hud.name = "ScrapyardHud"
 	add_child(hud)
 	hud.bind(_scrapyard)
+	var fx: ScrapyardFx = ScrapyardFx.new()
+	fx.name = "ScrapyardFx"
+	add_child(fx)
+	fx.bind(_scrapyard.swarm)
 
 
 ## Host: once the arena's collision is in (its routes are baked from it), the run starts. Robot
