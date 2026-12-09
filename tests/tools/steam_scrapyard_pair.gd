@@ -3,8 +3,8 @@ extends Node
 ## scrapyard-mode.md). Needs two PCs, each signed in to Steam with its own account, the two being
 ## Steam friends. Runs headless through the game's own Main, started low-priority and muted with
 ## tests/tools/run_low.ps1 (its own user-data folder, so no real saves or settings are touched):
-##   PC B first:  powershell -File tests/tools/run_low.ps1 -Scene res://tests/tools/steam_scrapyard_pair.tscn -Wait 600 -Log friend.log -GameArgs "--role=friend --friend=<host's steam id>"
-##   then PC A:   powershell -File tests/tools/run_low.ps1 -Scene res://tests/tools/steam_scrapyard_pair.tscn -Wait 540 -Log host.log -GameArgs "--role=host --friend=<friend's steam id>"
+##   PC B first:  powershell -File tests/tools/run_low.ps1 [-Import] -Scene res://tests/tools/steam_scrapyard_pair.tscn -Wait 600 -Log friend.log -GameArgs "--role=friend --friend=<host's steam id>"
+##   then PC A:   powershell -File tests/tools/run_low.ps1 [-Import] -Scene res://tests/tools/steam_scrapyard_pair.tscn -Wait 540 -Log host.log -GameArgs "--role=host --friend=<friend's steam id>"
 ## host: hosts a friends-only lobby with the game running inside it (Main.host_steam: its game is
 ##   the server, so this check can stand its player on the arcade's roof, where no stairs go),
 ##   invites the friend until they join, picks Scrapyard, readies, starts. In the first break it
@@ -15,7 +15,7 @@ extends Node
 ##   lands where its view was last shown. It shoots a few robots dead itself, then stands still
 ##   until the robots get it; then the end screen and the lobby.
 ## Both print STEP / PASS / FAIL lines and end with RESULT: PASS or RESULT: FAIL. --wait=<s> is the
-## script's own limit (host 480, friend 560). Never run two on one PC with one account.
+## script's own limit (host 480, friend 560; the friend waits for the invite all but 160 s of it). Never run two on one PC with one account.
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const POLL_S: float = 5.0
@@ -189,7 +189,7 @@ func _run_friend() -> void:
 			lobby_id = id
 			print("STEP friend: invited to lobby %d" % id)
 			_main.join_steam(id))
-	var ok: bool = await _until(func() -> bool: return _room() != null and Lobby.roster.size() == 2, 420.0)
+	var ok: bool = await _until(func() -> bool: return _room() != null and Lobby.roster.size() == 2, maxf(_left - 160.0, 60.0))
 	_check(ok, "friend: in the host's lobby room on an invite")
 	if not ok:
 		return

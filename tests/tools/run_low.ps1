@@ -3,7 +3,7 @@
 # folder (APPDATA points at a temp folder, so the player's real saves and settings are never read
 # or written), a hard time limit, and at most 4 test copies at once (it waits for a free slot).
 # Only the copy it started is ever stopped.
-#   powershell -ExecutionPolicy Bypass -File tests/tools/run_low.ps1 -Scene res://tests/tools/steam_scrapyard_pair.tscn -Wait 600 -Log host.log -GameArgs "--role=host --friend=<id>"
+#   powershell -ExecutionPolicy Bypass -File tests/tools/run_low.ps1 [-Import] -Scene res://tests/tools/steam_scrapyard_pair.tscn -Wait 600 -Log host.log -GameArgs "--role=host --friend=<id>"
 # Run it from the project folder (a worktree of the branch, never the main checkout in use).
 # Steam checks need steam_appid.txt there (local only, never committed): -AppId writes it if missing.
 param(
@@ -13,7 +13,8 @@ param(
 	[string]$Godot = "$HOME\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe",
 	[int]$AppId = 480,
 	[int]$MaxCopies = 4,
-	[string]$GameArgs = ""  # the game's own arguments, after its "--"
+	[string]$GameArgs = "",  # the game's own arguments, after its "--"
+	[switch]$Import  # first import the project (a fresh worktree has no .godot cache yet)
 )
 $ErrorActionPreference = "Stop"
 $project = (Get-Location).Path
@@ -30,6 +31,13 @@ while (@(Get-CimInstance Win32_Process -Filter "Name like 'Godot%'" | Where-Obje
 
 $userData = Join-Path $env:TEMP "creation-test-userdata"
 New-Item -ItemType Directory -Force $userData | Out-Null
+
+if ($Import) {
+	$ip = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", "`"$project`"", "--import") -WorkingDirectory $project -WindowStyle Hidden -PassThru
+	$ip.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
+	if (-not $ip.WaitForExit(600000)) { $ip.Kill(); Write-Output "FAIL the import took over 10 minutes"; exit 4 }
+	Write-Output "STEP imported"
+}
 $cmdArgs = @("--headless", "--path", $project, $Scene, "--") + @($GameArgs -split '\s+' | Where-Object { $_ -ne "" })
 $out = [System.IO.Path]::GetFullPath((Join-Path $project $Log))
 $err = "$out.err"
