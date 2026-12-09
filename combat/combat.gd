@@ -696,6 +696,29 @@ func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> vo
 			_heal_dirty[id] = true  # not respawned: everyone hears of the health the usual way
 
 
+## Host: player `id`, if alive, gets a full magazine on `tick` where they stand, and the loadout
+## they picked if it differs from theirs (Scrapyard's break between waves). Announce it
+## Combat.respawn_lead() ticks ahead. Returns the loadout sent ({} for none). `key` names it.
+func resupply(id: int, tick: int, key: String) -> Dictionary:
+	var p: Player = _players.get(id)
+	if not multiplayer.is_server() or p == null or not is_alive(p):
+		return {}
+	var lo: Dictionary = _loadout_change(p, id)
+	if not lo.is_empty():
+		var m: float = max_hp_with(p, lo)
+		if _hp.get(id, m) != m:
+			_hp[id] = m
+			_heal_dirty[id] = true
+	_ev_resupplied.rpc(id, tick, key, lo)
+	return lo
+
+
+## Host: the loadout `id` picked, if it differs from the one they have ({} if not).
+func loadout_change_of(id: int) -> Dictionary:
+	var p: Player = _players.get(id)
+	return {} if p == null else _loadout_change(p, id)
+
+
 ## TagRush _tick_kill_heals: each kill heals KILL_HEAL over KILL_HEAL_TIME once it starts.
 func _tick_kill_heals(delta: float) -> void:
 	for id: int in _kill_heals.keys():
@@ -815,6 +838,18 @@ func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String 
 		p.life.request_respawn(key if key != "" else "respawn@%d" % tick, tick, pos, full, lo)
 		if not lo.is_empty() and not p.simulated():
 			p.set_view_loadout(lo)  # Life's requests only run where the player is simulated
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_resupplied(id: int, tick: int, key: String, loadout: Dictionary) -> void:
+	var p: Player = _players.get(id)
+	if p == null:
+		return
+	var lo: Dictionary = loadout if not loadout.is_empty() and Loadout.is_valid(
+		str(loadout.get("weapon", "")), str(loadout.get("active", "")), str(loadout.get("passive", ""))) else {}
+	p.life.request_resupply(key, tick, lo)
+	if not lo.is_empty() and not p.simulated():
+		p.set_view_loadout(lo)
 
 
 ## Tracers and impacts for a shot (Effects draws them). Cosmetic, so unreliable.

@@ -199,11 +199,27 @@ func _melee_and_wave_revival() -> void:
 	for x: Robot in _match.swarm.robots():
 		_match.robot_hit(x.id, 1, 100000.0)
 	_match._queue.clear()
+	_check(not _match.loadout_open(), "no loadout changes during a wave")
+	_p.weapon.ammo = 0  # the living shooter ran dry
+	var stand: Vector3 = _p.global_position
 	await _frames(3)
 	_check(_match.phase == ScrapyardMatch.Phase.BREAK, "the wave is cleared: the break")
 	await _frames(Combat.respawn_lead() + 4)
 	_check(_combat.is_alive(v) and v.life.alive, "the dead player is back in the break")
 	_check(is_equal_approx(_combat.hp_of(_id(v)), _combat.max_hp_of(v)), "at full health (%.1f)" % _combat.hp_of(_id(v)))
+	_check(_p.weapon.ammo == _p.weapon.stats().mag, "a living player's ammo refills in the break (%d)" % _p.weapon.ammo)
+	_check(_p.global_position.distance_to(stand) < 0.2 and _p.life.alive, "...where they stand, still alive (moved %.2f m)" % _p.global_position.distance_to(stand))
+	_check(_match.loadout_open(), "the loadout screen may open in the break")
+	var kit: Dictionary = _p.current_loadout()
+	kit["weapon"] = "sniper" if kit["weapon"] != "sniper" else "shotgun"
+	_combat.loadout_of = func(id: int) -> Dictionary: return kit if id == 1 else {}
+	await _frames(Combat.respawn_lead() + 20)
+	_check(_p.weapon.weapon_id == kit["weapon"], "a loadout picked alive in the break starts in the break (%s)" % _p.weapon.weapon_id)
+	_check(_p.weapon.ammo == _p.weapon.stats().mag and _p.global_position.distance_to(stand) < 0.2, "...with a full magazine, where they stand")
+	var sent: int = _match.kit_sends
+	await _frames(30)
+	_check(_match.kit_sends == sent, "and it is sent once (%d more)" % (_match.kit_sends - sent))
+	_combat.loadout_of = func(_id2: int) -> Dictionary: return {}
 
 
 func _wipe() -> void:

@@ -61,10 +61,15 @@ the first pass (to revisit: have the server open them).
 | Robot body | A 0.3 m capsule for moving (routes baked for 0.4 m), so they fit stair turns; hits use the kind's own size | The routes' 0.4 m: robots stuck at stair turns |
 | Hitting robots | Robots are targets of the same weapon code (rays, blasts, near checks for abilities), rewound by the shooter's lag | A separate damage path: every weapon would need its own robot case |
 | Dead players | Stay out until the wave is cleared, then come back at a spawn with the loadout they picked; the death screen says "Back when the wave is cleared" | Normal respawns: no pressure to survive a wave |
-| Between waves | Everyone's health refills; ammo does not, and living players keep their loadout | Refilling ammo too: left for playtests (a wave break could become the ammo supply) |
+| Between waves | Everyone's health and magazine refill where they stand; the loadout screen (B) opens alive during a break and the pick starts at once, in place (`Life.request_resupply`) | Picks waiting for the next death: a whole run could pass on one loadout |
 | Cloak | Robots ignore a cloaked player unless every living player is cloaked | Robots never find a cloaked player: one Hider could stall a wave forever |
 | Kill feed and scoreboard | Robot kills count as kills on the scoreboard and results; deaths to robots show "robot" in the kill feed | A separate co-op scoreboard: more UI before playtests say it's needed |
 | Map choice | The lobby locks the map to small while Scrapyard is picked (the other sizes are grayed out) | Letting medium/large through: routes and gates are only checked on small |
 
 Not built yet: the visible pile of robots on a wall and faster climbing on top (`Robot.climb_bonus`
-is in place, never set); ammo between waves; changing loadout between waves while alive.
+is in place, never set).
+
+Ammo and loadouts between waves (keter's go-ahead on 2026-12-09 to take the recommended options):
+weapon and ability ids aren't rollback state, so a rewind across the tick a break pick lands on
+re-simulates the ticks before it with the new kit. It only happens in a break, with no robots
+about.

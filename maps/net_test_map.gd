@@ -134,6 +134,11 @@ func combat() -> Combat:
 	return _combat
 
 
+## Whether a living player may change their loadout now: Scrapyard's breaks between waves.
+func loadout_open_alive() -> bool:
+	return _scrapyard != null and _scrapyard.loadout_open()
+
+
 ## Kills, deaths and ping for every player (both modes).
 func scores() -> MatchScores:
 	return _scores
@@ -217,7 +222,9 @@ func _host_configured() -> void:
 		var e: Dictionary = _roster.get(id, {})
 		return {} if e.is_empty() else {"weapon": e["weapon"], "active": e["active"], "passive": e["passive"]}
 	if lobby != null:
-		lobby.set("loadout_gate", _combat.is_waiting_respawn)
+		# ...or, in Scrapyard, alive too during a break between waves.
+		lobby.set("loadout_gate", func(id: int) -> bool:
+			return _combat.is_waiting_respawn(id) or loadout_open_alive())
 		tree_exiting.connect(func() -> void: lobby.set("loadout_gate", Callable()), CONNECT_ONE_SHOT)
 	if _tag_wanted:
 		_starting = true

@@ -46,7 +46,8 @@ func refresh() -> void:
 		ScrapyardMatch.Phase.BREAK:
 			visible = true
 			wave_label.text = "GET READY" if _match.wave == 0 else "WAVE %d CLEARED" % _match.wave
-			status.text = "Wave %d in %d" % [_match.wave + 1, ceili(maxf(_break_end - _now(), 0.0))]
+			var key: String = GameSettings.binding_text(&"loadout")
+			status.text = "Wave %d in %d" % [_match.wave + 1, ceili(maxf(_break_end - _now(), 0.0))] 				+ ("   ·   %s: change loadout" % key if key != "(none)" else "")
 		ScrapyardMatch.Phase.WAVE:
 			visible = true
 			wave_label.text = "WAVE %d" % _match.wave
