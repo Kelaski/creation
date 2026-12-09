@@ -37,7 +37,7 @@ const STATE_PROPS: PackedStringArray = [
 	"wall_normal", "wall_follow_dist", "wallrun_t", "wallrun_cooldown", "last_wall_normal",
 	"wall_touch_t", "wall_touch_n", "wall_jump_t", "wall_jump_n", "wall_jumps",
 	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
-	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost",
+	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost", "slide_hop", "slide_count",
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
 	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit", "vault_heading",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
@@ -106,6 +106,8 @@ var jump_buffer_left: float = 0.0  ## a jump press waiting for you to land
 var land_grace_left: float = 0.0  ## time left without ground friction after landing
 var slide_boost_cooldown: float = 0.0
 var slide_pending_boost: bool = false  ## a slide started in the air gets its boost when it lands
+var slide_hop: bool = false  ## a jump ended a slide and you haven't landed since (slide_hop_reslide)
+var slide_count: int = 0  ## slides started, for checks
 var mantle_cooldown: float = 0.0
 var mantle_t: float = 0.0  ## time left in a mantle
 var mantle_dir: Vector3 = Vector3.ZERO
@@ -276,7 +278,8 @@ func begin_tick(input: PlayerInput, delta: float, frozen: bool = false) -> void:
 	_climb_mantle(delta)
 	_climb_vault(delta)
 	if not _on_floor and not wallrunning and not _mantling and not _vaulting:
-		_body.velocity.y -= tuning.gravity * gravity_mult() * delta
+		var fall_mult: float = tuning.fall_gravity_mult if _body.velocity.y < 0.0 else 1.0
+		_body.velocity.y -= tuning.gravity * gravity_mult() * fall_mult * delta
 	_try_jump()
 
 
@@ -308,6 +311,13 @@ func finish_tick(delta: float) -> void:
 	# on a joiner, and the joiner would take its own prediction for wrong (a replay). Unchanged by the
 	# move (nothing hit): keep the velocity exactly.
 	_body.velocity = v0 if _body.velocity == scaled else _body.velocity / f
+	if tuning.cap_after_move:
+		# A fast landing on a slope turns fall speed into horizontal speed: hold the cap here too.
+		var h: Vector3 = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
+		if h.length() > _speed_cap():
+			h = h.normalized() * _speed_cap()
+			_body.velocity.x = h.x
+			_body.velocity.z = h.z
 	_border_hold(start)
 	_record_contacts()
 	_slam_doors()
@@ -784,11 +794,22 @@ func _try_start_wallrun() -> void:
 ## Momentum carries straight in, and the boost only comes back after slide_boost_cd, so
 ## slide-hopping keeps speed without stacking boosts.
 func _try_start_slide() -> void:
-	if _crouch_tap and vault_t <= 0.0 and not sliding and not wallrunning and slide_cooldown <= 0.0 and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
+	# Slide-hop chain (slide_hop_reslide): landing with Crouch / Slide still held slides again. The
+	# jump that ended the last slide set slide_cooldown, which this landing skips. No boost on a
+	# re-slide, and it costs slide_hop_loss of your speed (round 4).
+	var reslide: bool = slide_hop and _on_floor and _want_crouch and tuning.slide_hop_reslide
+	if _on_floor or wallrunning or _mantling or _vaulting:
+		slide_hop = false  # the chain ends at the first landing (a jump on it starts the next)
+	if (_crouch_tap or reslide) and vault_t <= 0.0 and not sliding and not wallrunning and (slide_cooldown <= 0.0 or reslide) and _speed_now > tuning.slide_start_min and (_sprint_in or _speed_now > tuning.sprint or not _on_floor):
+		slide_count += 1
 		sliding = true
 		slope_t = 0.0
 		slide_dir = hvel.normalized()
-		slide_pending_boost = slide_boost_cooldown <= 0.0
+		# Round 4: only the first slide of a chain boosts; each re-slide costs slide_hop_loss of your
+		# speed (a hard landing still adds its landing bonus, in _slide_along).
+		slide_pending_boost = slide_boost_cooldown <= 0.0 and not reslide
+		if reslide:
+			hvel *= 1.0 - tuning.slide_hop_loss
 		if mantle_slide_t > 0.0:
 			hvel += slide_dir * tuning.mantle_slide_boost  # sliding out of a mantle
 			mantle_slide_t = 0.0
@@ -891,7 +912,7 @@ func _slide_along(delta: float) -> void:
 			spd -= (tuning.slide_friction + over * tuning.slide_drag * tuning.slide_friction) * delta
 	# A slide keeps going the way you were moving; steering only bends it a little.
 	if _wish != Vector3.ZERO:
-		slide_dir = (slide_dir + _wish * delta * 1.0).normalized()
+		slide_dir = (slide_dir + _wish * delta * tuning.slide_steer).normalized()
 	# Slopes and landings can't take a slide past max_slide_speed, but a faster slide (from a fall,
 	# a grapple, a wall kick) isn't cut down to it either: friction slows it like a slower one.
 	hvel = slide_dir * clampf(spd, 0.0, maxf(tuning.max_slide_speed * _speed_mult(), _speed_now))
@@ -913,7 +934,9 @@ func _walk_or_steer(delta: float) -> void:
 		base = tuning.sprint
 	base *= _speed_mult()
 	var target: Vector3 = _wish * base
-	if _on_floor:
+	if _on_floor and tuning.grippy_ground:
+		_grip_ground(base, target, delta)
+	elif _on_floor:
 		if land_grace_left > 0.0 and _speed_now > base and _wish != Vector3.ZERO:
 			# Just landed faster than you run: no friction yet, so a hop now keeps it all. Only
 			# while you hold a movement key: with none you stop (below).
@@ -940,6 +963,32 @@ func _walk_or_steer(delta: float) -> void:
 			hvel = hvel.move_toward(target, (tuning.accel if _wish != Vector3.ZERO else tuning.decel) * delta)
 	else:
 		hvel = _air_strafe(base, delta)
+
+
+## Grippy ground movement (tuning.grippy_ground): like _walk_or_steer's old branches, minus the
+## landing arc, with the hop window only while you keep heading the way you're moving, and with
+## speed above your run speed kept only along your keys.
+func _grip_ground(base: float, target: Vector3, delta: float) -> void:
+	if _wish == Vector3.ZERO:
+		# No movement keys: stop as quickly as from a walk, whatever your speed.
+		hvel = hvel.move_toward(Vector3.ZERO, tuning.decel * delta)
+		return
+	var wn: Vector3 = _wish.normalized()
+	var along: float = hvel.dot(wn)
+	if land_grace_left > 0.0 and _speed_now > base and along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg)):
+		# Just landed faster than you run, still heading the same way: no friction yet, so a hop
+		# now keeps it all.
+		hvel = _air_strafe(base, delta)
+		return
+	if _speed_now <= base + 0.2:
+		hvel = hvel.move_toward(target, tuning.accel * delta)
+		return
+	# Faster than you run: what isn't along your keys goes at ground acceleration; speed along
+	# them bleeds off slowly (or builds up to your run speed).
+	var across: Vector3 = (hvel - wn * along).move_toward(Vector3.ZERO, tuning.accel * delta)
+	var cap: float = base * minf(_wish.length(), 1.0)
+	var spd: float = maxf(cap, along - tuning.overspeed_friction * delta) if along > cap else move_toward(along, cap, tuning.accel * delta)
+	hvel = across + wn * spd
 
 
 func _air_strafe(base: float, delta: float) -> Vector3:
@@ -1115,6 +1164,7 @@ func _try_jump() -> void:
 			slide_cooldown = tuning.slide_cd
 			crouching = false
 			_set_crouch_shape(false)
+			slide_hop = true  # landing with Crouch / Slide held slides again (slide_hop_reslide)
 	elif _jump_tap and slots != null and slots.try_air_jump(self):
 		jump_buffer_left = 0.0
 		if sliding:

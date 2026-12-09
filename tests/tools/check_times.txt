@@ -72,3 +72,5 @@ ability_effects_check 3
 main_menu_check 3
 stair_slide_check 3
 tag_spawns_check 3
+move_round2_check 6
+slide_hop_check 5

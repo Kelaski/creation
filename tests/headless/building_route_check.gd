@@ -27,11 +27,13 @@ const START_BACK: float = 3.0
 const START_OFFSETS: Array[Vector3] = [Vector3.ZERO, Vector3(0.2, 0, 0), Vector3(-0.2, 0, 0), Vector3(0, 0, 0.2), Vector3(0, 0, -0.2)]
 ## The path follower: sub-points this far apart along each leg; one counts as passed within
 ## PASS_XZ of it, or once you are past it along the leg, either way within PASS_Y of its height
-## (so walking under a flight never counts as climbing it); steer at the sub-point CARROT past
-## the first one not passed.
+## (so walking under a flight never counts as climbing it), or up to PASS_ABOVE above it (standing
+## on something the route runs past, like a parked car's hood the ledge probe jumped onto: you
+## just step off it); steer at the sub-point CARROT past the first one not passed.
 const SUB_STEP: float = 0.5
 const PASS_XZ: float = 0.6
 const PASS_Y: float = 1.2
+const PASS_ABOVE: float = 2.0
 const CARROT: int = 2
 ## Into a turn sharper than TURN_DEG at a leg's end, the last TURN_SLOW_XZ m are walked with the
 ## stick at TURN_INPUT (about 3 m/s): a sprint would carry you meters past a stair's foot. The
@@ -514,10 +516,10 @@ func _sub_points(a: Vector3, b: Vector3) -> PackedVector3Array:
 
 
 ## Sub-point k (not the last) is passed from `here`: within PASS_XZ of it or past it along the
-## leg, and within PASS_Y of its height.
+## leg, and no more than PASS_Y below it or PASS_ABOVE above it.
 func _passed(pts: PackedVector3Array, k: int, here: Vector3) -> bool:
 	var p: Vector3 = pts[k]
-	if absf(here.y - p.y) > PASS_Y:
+	if p.y - here.y > PASS_Y or here.y - p.y > PASS_ABOVE:
 		return false
 	var d: Vector2 = Vector2(here.x - p.x, here.z - p.z)
 	if d.length() <= PASS_XZ:

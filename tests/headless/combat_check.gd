@@ -396,6 +396,16 @@ func _no_damage_to_untouchables() -> void:
 
 func _kill_respawn_heal_regen() -> void:
 	_combat.register(_p)
+	# Earlier checks' victims still dead would respawn onto both spawn points during this one (and
+	# the ones alive may stand on them): let them respawn, then park them all, so the shooter next
+	# to NEAR_SPAWN is the enemy that decides, not a tie between bodies standing on each spawn.
+	for n: int in 300:
+		if _players.all(func(q: Player) -> bool: return _combat.is_alive(q)):
+			break
+		await _frame()
+	for q: Player in _players:
+		if q != _p:
+			await _park(q)
 	var v: Player = await _new_victim(20.0)
 	_combat.hurt(1, _id(v), 60.0, false, "ar")  # the shooter is hurt: 40 left
 	var hurt_tick: int = _tick

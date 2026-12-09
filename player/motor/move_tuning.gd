@@ -25,6 +25,32 @@ extends Resource
 @export var land_arc_time: float = 0.5  ## after landing, a new direction arcs round...
 @export var land_turn_rate: float = 5.0  ## ...at up to this many radians a second
 
+@export_group("Experimental")
+## Grippy ground movement (decision 2026-12-09-grippy-ground, a test): on the ground above your
+## run speed, and just after landing, momentum you aren't steering along dies at `accel`, so you
+## can cut sideways or back at once; speed along your keys still bleeds at overspeed_friction.
+## No landing arc, and the land_grace hop window only while you hold within grip_grace_deg of
+## your motion. Slides are untouched. Off = the old movement, exactly.
+@export var grippy_ground: bool = true
+@export_range(0.0, 90.0, 0.5) var grip_grace_deg: float = 45.0
+## Round 2 (2026-12-09): each switch set back to its "old" value restores the old movement.
+## The speed cap also holds after the move: landing fast on a slope can't turn fall speed into
+## horizontal speed past the cap for a tick. Off = old.
+@export var cap_after_move: bool = true
+## How hard a slide bends toward your keys (1.0 = old, about 57 deg/s; 3.0 about 170). Speed unchanged.
+@export var slide_steer: float = 3.0
+## Gravity while falling (velocity going down) times this; the rise is unchanged, so jump height
+## is the same and you land a little sooner. Wall runs, mantles and vaults untouched. 1.0 = old.
+@export var fall_gravity_mult: float = 1.25
+## Round 3 (2026-12-09): hopping with Crouch / Slide held after a slide-hop slides again on each
+## landing (faster than slide_start_min): slide friction on the ground (no boost after the first slide, see
+## slide_hop_loss), air strafing between hops. Off = the old movement (the landings don't slide).
+@export var slide_hop_reslide: bool = true
+## Round 4 (2026-12-09): a re-slide in a slide-hop chain gets no slide boost and keeps (1 - this)
+## of your horizontal speed on its landing tick, so a chain always fades (strafing slows the fade).
+## A hard landing still adds its landing bonus. 0 = re-slides lose nothing.
+@export_range(0.0, 0.5, 0.01) var slide_hop_loss: float = 0.05
+
 @export_group("Air")
 @export var air_accel: float = 19.2  ## air control below your run speed
 @export var air_strafe_accel: float = 40.0

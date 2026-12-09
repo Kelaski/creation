@@ -13,6 +13,8 @@ extends Node3D
 ## Hardest landing dip (meters) and how fast it recovers.
 @export var land_dip_max: float = 0.25
 @export var land_dip_recover: float = 1.5
+## Smallest dip for a landing faster than 2 m/s (meters; 0 = old, the dip only by fall speed).
+@export var land_dip_min: float = 0.04
 
 var _player: Player
 var _local: bool = false
@@ -68,4 +70,5 @@ func _process(delta: float) -> void:
 ## A hard landing dips your view a little (your own camera only).
 func on_landed(fall_speed: float) -> void:
 	if _local:
-		_dip = clampf(fall_speed / 40.0, 0.0, land_dip_max)
+		var dip: float = maxf(fall_speed / 40.0, land_dip_min) if fall_speed > 2.0 else fall_speed / 40.0
+		_dip = clampf(dip, 0.0, land_dip_max)
