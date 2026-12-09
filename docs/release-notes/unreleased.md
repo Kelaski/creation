@@ -1,4 +1,5 @@
 **New**
+- Scrapyard: a co-op mode on the small map. Pick it in the lobby and hold out against growing waves of robots that climb walls to reach you. Your best wave is saved.
 
 **Changed**
 - The update prompt shows the full patch notes in a box you can scroll.

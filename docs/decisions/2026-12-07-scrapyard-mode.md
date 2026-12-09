@@ -46,7 +46,25 @@ thread on 2026-12-09; each line stands until keter says otherwise.
 | When everyone dies | A results screen (wave reached, kills), then back to the lobby like the other modes |
 | Splitting work | Movement, waves and combat in one thread; a separate robot-art thread only once the stand-in robots work |
 
-Not built yet, planned shape: robots are plain server-moved nodes (walk / climb / fall), sent to
-players' games as unreliable snapshots about 20 times a second and shown interpolated; spawns and
-deaths go out reliably. Doors: robots ignore door leaves in the first pass (to revisit: have the
-server open them).
+Built as planned: robots are plain server-moved nodes (walk / climb / fall), sent to players'
+games as unreliable snapshots 20 times a second and shown interpolated (0.1 s behind); spawns,
+deaths and the list for a late joiner go out reliably. Doors: robots pass through door leaves in
+the first pass (to revisit: have the server open them).
+
+### More calls made during the build, 2026-12-09 (recommended, **not yet confirmed by keter**)
+| Question | Went with | Rejected, and why |
+|---|---|---|
+| Wave size and mix | Wave 1 = 6, +3 per wave, +50% per extra player; runners from wave 2 (15%, +3%/wave, up to 30%), heavies from wave 3 (8%, +3%/wave, up to 25%, at least 1); robot health +8% per wave (`ScrapyardWaves`) | Only more robots per wave: later waves would be the same fight, just longer |
+| Robot kinds (stand-ins) | Standard 100 hp / 5 m/s / 20 damage a second; runner 50 hp / 7.5 m/s / 10 per 0.6 s; heavy 300 hp / 3.2 m/s / 40 per 1.4 s. Every robot counts as one kill (a per-kind `score` field exists, unused) | One kind: too flat for the abilities to matter |
+| Where a robot enters | A gate no player can see, 0.35 s apart, spread 2.5 m around it; any gate if all are seen | Random gate: robots popping in on screen |
+| Breaks | 10 s between waves, 5 s before wave 1 | 10 s before wave 1 too: a wait right after loading |
+| Robot body | A 0.3 m capsule for moving (routes baked for 0.4 m), so they fit stair turns; hits use the kind's own size | The routes' 0.4 m: robots stuck at stair turns |
+| Hitting robots | Robots are targets of the same weapon code (rays, blasts, near checks for abilities), rewound by the shooter's lag | A separate damage path: every weapon would need its own robot case |
+| Dead players | Stay out until the wave is cleared, then come back at a spawn with the loadout they picked; the death screen says "Back when the wave is cleared" | Normal respawns: no pressure to survive a wave |
+| Between waves | Everyone's health refills; ammo does not, and living players keep their loadout | Refilling ammo too: left for playtests (a wave break could become the ammo supply) |
+| Cloak | Robots ignore a cloaked player unless every living player is cloaked | Robots never find a cloaked player: one Hider could stall a wave forever |
+| Kill feed and scoreboard | Robot kills count as kills on the scoreboard and results; deaths to robots show "robot" in the kill feed | A separate co-op scoreboard: more UI before playtests say it's needed |
+| Map choice | The lobby locks the map to small while Scrapyard is picked (the other sizes are grayed out) | Letting medium/large through: routes and gates are only checked on small |
+
+Not built yet: the visible pile of robots on a wall and faster climbing on top (`Robot.climb_bonus`
+is in place, never set); ammo between waves; changing loadout between waves while alive.

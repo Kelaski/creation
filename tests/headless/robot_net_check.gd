@@ -6,7 +6,7 @@ extends Node
 ## second game joins after the spawns and gets every robot alive. Plus RobotView's interpolation.
 ##   tests/tools/run_headless.sh robot_net_check  (real time: ENet)
 
-const PORT: int = 27331
+const PORT: int = 27337  ## its own: checks run side by side (lobby_check has 27331)
 
 var _failed: int = 0
 var _server_mp := SceneMultiplayer.new()
