@@ -26,6 +26,7 @@ func _ready() -> void:
 	_unzip()
 	_helper()
 	await _label()
+	await _prompt_scrolls()
 	await _no_check_without_version()
 	_clean(DIR)
 	print("TEST %s" % ("PASS" if _failed == 0 else "FAIL (%d)" % _failed))
@@ -67,6 +68,12 @@ func _assets() -> void:
 	var odd: Dictionary = release.duplicate(true)
 	odd["assets"][1]["browser_download_url"] = "https://example.com/creation-v2026.12.05.1-windows.zip"
 	_check(Updater.pick_asset(odd, "Windows").is_empty(), "a download from anywhere but this repo's releases is refused")
+	var fixed: Dictionary = {"tag_name": "v2026.12.10.1", "assets": [
+			{"name": "creation-auto-update-windows.zip", "browser_download_url": "https://github.com/Kelaski/creation/releases/download/v2026.12.10.1/creation-auto-update-windows.zip"},
+			{"name": "creation-auto-update-linux.tar.gz", "browser_download_url": "https://github.com/Kelaski/creation/releases/download/v2026.12.10.1/creation-auto-update-linux.tar.gz"},
+		]}
+	_check(Updater.pick_asset(fixed, "Windows").get("name", "") == "creation-auto-update-windows.zip" and Updater.pick_asset(fixed, "Linux").get("name", "") == "creation-auto-update-linux.tar.gz",
+			"downloads named without the version (creation-auto-update-*) are still found")
 	_check(Updater.wants_update(release, "v2026.12.04.2"), "a newer release than ours: offer it")
 	_check(not Updater.wants_update(release, "v2026.12.05.1") and not Updater.wants_update({"tag_name": "v2026.12.05.1", "draft": true}, "v2026.12.04.2"), "ours, or a draft: no offer")
 
@@ -108,6 +115,32 @@ func _label() -> void:
 	_check(r.position.x < 20.0 and r.end.y > vp.y - 20.0, "it sits in the bottom left (%s in %s)" % [r, vp])
 	_check(lab.mouse_filter == Control.MOUSE_FILTER_IGNORE, "it never takes a click")
 	l.free()
+
+
+## The patch notes in the prompt are shown whole, in a box that scrolls once they outgrow it.
+func _prompt_scrolls() -> void:
+	var lines: PackedStringArray = []
+	for i: int in 60:
+		lines.append("- **Fixed** patch note line %d, long enough to wrap a little in the prompt box" % i)
+	var notes: String = "\n".join(lines)
+	_check(Updater.notes_text(notes) == notes.replace("**", ""), "the patch notes are kept whole, only bold marks dropped")
+	var u := Updater.new()
+	add_child(u)
+	u._own = {"tag": "v2026.12.04.2"}
+	u._release = {"tag_name": "v2026.12.05.1", "body": notes, "assets": []}
+	u._show_prompt()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scroll: ScrollContainer = u._body.get_parent() as ScrollContainer
+	_check(scroll != null, "the notes sit in a scroll box")
+	_check(u._body.text.contains("line 59") and not u._body.text.ends_with("..."), "the last line is there, not cut at 700 characters")
+	if scroll != null:
+		var vp: Vector2 = scroll.get_viewport_rect().size
+		_check(u._panel.size.y <= vp.y, "the prompt stays on screen (%s in %s)" % [u._panel.size, vp])
+		var bar: VScrollBar = scroll.get_v_scroll_bar()
+		_check(bar.max_value > bar.page + 1.0, "long notes scroll (%.0f of %.0f px shown)" % [bar.page, bar.max_value])
+		_check(scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "it never scrolls sideways")
+	u.free()
 
 
 func _no_check_without_version() -> void:

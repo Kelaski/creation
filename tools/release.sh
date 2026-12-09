@@ -15,7 +15,8 @@
 # ref defaults to origin/main. The build runs in a separate git worktree of that commit
 # (~/.cache/creation-release/worktree, kept between runs so only changed assets re-import), never
 # in the editor's project folder. The export presets are this checkout's export_presets.cfg (local
-# build settings, like the export templates). Archives land in build/releases/<tag>/.
+# build settings, like the export templates). Archives land in build/releases/<tag>/, named
+# creation-auto-update-windows.zip / -linux.tar.gz (no version: the game updates itself in place).
 # Nothing here runs on push or merge: a release happens only when this is run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -182,7 +183,7 @@ cmd_publish() {
 	cp "$clean" "$out/notes.md"
 	echo "== publishing $tag"
 	gh release create "$tag" --target "$sha" --title "$tag ($(date '+%b %-d, %H:%M'))" --notes-file "$out/notes.md" \
-		"$out/creation-$tag-windows.zip" "$out/creation-$tag-linux.tar.gz"
+		"$out/creation-auto-update-windows.zip" "$out/creation-auto-update-linux.tar.gz"
 	git fetch -q --tags origin
 	if [ -z "$notes" ]; then
 		roll_notes "$sha" "$tag" "$out/notes.md"
