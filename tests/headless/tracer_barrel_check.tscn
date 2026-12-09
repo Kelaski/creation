@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/tracer_barrel_check.gd" id="1_trbar"]
+
+[node name="TracerBarrelCheck" type="Node"]
+script = ExtResource("1_trbar")

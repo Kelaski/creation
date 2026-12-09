@@ -41,6 +41,7 @@ camera_follow_probe 4
 camera_fov_check 4
 casings_check 4
 effects_check 4
+tracer_barrel_check 5
 ffa_check 4
 ffa_spawns_check 4
 glint_check 4

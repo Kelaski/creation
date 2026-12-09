@@ -44,6 +44,7 @@ var link_beams: LinkBeams
 var casings: Casings
 var tracer_speed: float = TRACER_SPEED  ## a check slows it to watch one fly
 var _recoils: Dictionary = {}  ## player instance id -> RecoilState (your own shots only)
+var _tracers: Array[Tracer] = []  ## streaks in flight, moved in _process
 var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooked up
 ## Meshes and materials made once and shared by every effect of a kind (a new mesh and material per
 ## shot was a fresh resource for the renderer each time, and the local flash's view material cache
@@ -51,7 +52,20 @@ var _bound: Dictionary[int, bool] = {}  ## instance ids of players already hooke
 var _shared: Dictionary = {}
 
 
+## One streak in flight (add_tracer).
+class Tracer:
+	var mesh: MeshInstance3D
+	var to: Vector3
+	var shooter: Player  ## its live muzzle is the streak's start; null: `anchor` stays put
+	var anchor: Vector3  ## the last muzzle seen, kept if the shooter goes away mid-flight
+	var head: float = -1.0  ## meters from the muzzle the head has reached; < 0 until first drawn
+	var landed: bool = false
+
+
 func _ready() -> void:
+	# Tracers move after the camera (PlayerCamera, 100) and your gun have moved this frame, so a
+	# streak is drawn from the barrel where it shows on this very frame, not where it was last frame.
+	process_priority = 150
 	if combat != null:
 		attach(combat)
 
@@ -167,6 +181,7 @@ func _recoil_of(p: Player) -> RecoilState:
 
 ## A spray's slight return once the gun has stopped (RecoilState.settle).
 func _process(delta: float) -> void:
+	_fly_tracers(delta)
 	for id: int in _recoils.keys():
 		var p: Player = instance_from_id(id) as Player
 		if p == null or not is_instance_valid(p):
@@ -269,35 +284,58 @@ func _own_tracers(p: Player, weapon_id: String) -> void:
 
 ## A streak that flies from `from` to `to`, then sparks. Only the look. Its line always runs from
 ## `shooter`'s live muzzle to `to`, so a gun that kicks, turns or moves as it fires (the recoil
-## pitches the view at once) never leaves the streak behind: it is a beam from the barrel.
+## pitches the view at once) never leaves the streak behind (_fly_tracers).
 func add_tracer(from: Vector3, to: Vector3, shooter: Player = null) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _box(Vector3(0.03, 0.03, 1.0))
 	mi.material_override = _shared_unshaded(tracer_color)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_to_group(G_TRACER)
+	mi.visible = false  # drawn first in _fly_tracers, this frame, from where the barrel shows
 	add_child(mi)
-	var total: float = from.distance_to(to)
-	var anchor: Array[Vector3] = [from]  # the last live muzzle, kept if the shooter goes away mid-flight
-	var fly: Callable = func(traveled: float) -> void:
-		if shooter != null and is_instance_valid(shooter):
-			anchor[0] = _muzzle_pos(shooter)
-		var start: Vector3 = anchor[0]
-		var tail: Vector3 = start.move_toward(to, maxf(traveled - TRACER_LENGTH, 0.0))
-		var head: Vector3 = start.move_toward(to, traveled)
-		var length: float = tail.distance_to(head)
-		mi.visible = length >= 0.05
-		if mi.visible:
-			var dir: Vector3 = head - tail
+	var t := Tracer.new()
+	t.mesh = mi
+	t.to = to
+	t.shooter = shooter
+	t.anchor = from
+	_tracers.append(t)
+
+
+## Moves every streak in flight. The first frame a streak shows, its tail is on the barrel tip;
+## after that each frame's streak starts where the last frame's head got to (or behind it), so
+## however far it flies in a frame (TRACER_SPEED is hitscan-quick) it never leaves a hole along its
+## path. Once its head has reached the end it sparks there and is gone the next frame.
+func _fly_tracers(delta: float) -> void:
+	var i: int = 0
+	while i < _tracers.size():
+		var t: Tracer = _tracers[i]
+		if not is_instance_valid(t.mesh) or t.landed:
+			if is_instance_valid(t.mesh):
+				t.mesh.queue_free()
+			_tracers.remove_at(i)
+			continue
+		if t.shooter != null and is_instance_valid(t.shooter):
+			t.anchor = _muzzle_pos(t.shooter)
+		var total: float = t.anchor.distance_to(t.to)
+		var tail: float = 0.0
+		if t.head < 0.0:
+			t.head = minf(TRACER_LENGTH, total)
+		else:
+			var reached: float = minf(t.head + tracer_speed * delta, total)
+			tail = minf(t.head, maxf(reached - TRACER_LENGTH, 0.0))
+			t.head = reached
+		var a: Vector3 = t.anchor.move_toward(t.to, tail)
+		var b: Vector3 = t.anchor.move_toward(t.to, t.head)
+		var length: float = a.distance_to(b)
+		t.mesh.visible = length >= 0.05
+		if t.mesh.visible:
+			var dir: Vector3 = b - a
 			var up: Vector3 = Vector3.UP if absf(dir.normalized().y) < 0.99 else Vector3.RIGHT
-			mi.global_transform = Transform3D(Basis.looking_at(dir, up), (tail + head) * 0.5).scaled_local(Vector3(1, 1, length))
-	var first: float = minf(TRACER_LENGTH, total)
-	fly.call(first)
-	var tween: Tween = mi.create_tween()
-	tween.tween_method(fly, first, total, maxf(total, 0.01) / tracer_speed)
-	tween.tween_callback(func() -> void:
-		mi.queue_free()
-		add_impact(to))
+			t.mesh.global_transform = Transform3D(Basis.looking_at(dir, up), (a + b) * 0.5).scaled_local(Vector3(1, 1, length))
+		if t.head >= total:
+			t.landed = true
+			add_impact(t.to)
+		i += 1
 
 
 func add_impact(pos: Vector3) -> void:
