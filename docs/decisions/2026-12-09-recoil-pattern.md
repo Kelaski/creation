@@ -8,7 +8,7 @@ User, 2026-12-09: "lets make a real recoil pattern". Before this the AR (like th
 | Path (Q2) | **Mostly vertical, a slight sideways drift** (right, back through the middle, a little left, then right again). The climb is strongest at the start and flattens. Rejected: climbing forever (pins the aim to the ceiling) and pure vertical | keter's pick | playtests |
 | Reset (Q3) | **0.4 s without a shot restarts the spray** (`RifleStats.pattern_reset`) | Tap fire stays accurate | — |
 | Recovery (Q4) | **A very slight partial return**: 10% of the spray's climb comes back over 0.3 s once it ends (`pattern_return`). Rejected: none, and a full return | keter's pick | playtests |
-| Hip vs aimed (Q5) | **Same path, scaled by the gun's kick; aimed is 80% of hip** (`kick + ads_kick`), so aiming always kicks less | Matches the earlier "aim less than hip" rule | — |
+| Hip vs aimed (Q5) | **Same path, scaled by the gun's kick; aimed is 50% of hip (was 80%, 2026-12-09: keter measured on a wall that 80% shows no clear jump over aimed)** (`kick + ads_kick`), so aiming always kicks less | Matches the earlier "aim less than hip" rule | — |
 | Scope (Q6) | **The AR only**; spread unchanged; other guns keep the straight kick (empty `pattern`) | keter's pick | other guns get patterns |
 
 - **Pattern:** `RifleStats.pattern` is a `PackedVector2Array`: shot n kicks by `pattern[n] * kick * 0.35` degrees (x sideways, + right; y up); the last point holds past the end. Its first points climb 2x the old straight kick's size; over a 20-round mag it adds up to about the old total.
