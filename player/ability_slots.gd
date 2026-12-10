@@ -19,7 +19,7 @@ const STATE_PROPS: PackedStringArray = [
 	"bubble_t", "bubble_break_key",
 	"passive_cd", "streak", "kill_tick", "kill_key",
 	"invis_t", "uav_left", "uav_next", "uav_pulse_count", "link_on", "link_break_key",
-	"grapple_target", "grapple_offset",
+	"grapple_target", "grapple_offset", "cooldown_cut", "shot_reveal_t",
 ]
 static var _NET: PackedState = PackedState.new(STATE_PROPS)
 ## What other players' games get instead (see Player.view_state): the fields anything outside this
@@ -44,6 +44,9 @@ var net_state: Variant:
 	set(v):
 		_NET.unpack(self, v)
 
+## How long after a shot breaks Hider a kill still counts as made while hidden (the host's kill
+## reaches your state a few ticks after the shot).
+const SHOT_KILL_WINDOW: float = 0.5
 const MAX_KILL_REQUESTS: int = 8  ## kill bonuses kept (far more than a 12-tick rewind can reach back over)
 
 @export var active: Ability
@@ -84,6 +87,8 @@ var link_on: bool = false  ## Interlink: you asked for a link that hasn't broken
 var link_break_key: String = ""  ## the last Interlink break request applied
 var grapple_target: int = 0  ## the player the hook is in (their peer id), 0 for none...
 var grapple_offset: Vector3 = Vector3.ZERO  ## ...and where on them, from their feet
+var cooldown_cut: float = 0.0  ## Cooldown Kill: fraction off the cooldown the running ability will start
+var shot_reveal_t: float = 0.0  ## time left in which a kill belongs to the shot that broke Hider
 
 ## Set by Player before each tick (abilities that make requests use it). Not state.
 var current_tick: int = 0
@@ -139,6 +144,15 @@ func reset_state(respawning: bool = false) -> void:
 	link_on = false
 	grapple_target = 0
 	grapple_offset = Vector3.ZERO
+	cooldown_cut = 0.0
+	shot_reveal_t = 0.0
+
+
+## The cooldown of an ability that was running starts now (Bubble, Hider, UAV, Interlink), shorter
+## if you got a kill while it ran (Cooldown Kill).
+func start_cooldown() -> void:
+	active_cd = active.cd * (1.0 - cooldown_cut)
+	cooldown_cut = 0.0
 
 
 ## Died: the streak ends, Hider's invisibility and UAV's pulses stop (TagRush set_alive; the rest
@@ -148,17 +162,19 @@ func on_death() -> void:
 	invis_t = 0.0
 	_apply_link_break()  # Interlink: a death breaks the link on its tick, starting the (Support) cooldown
 	if uav_left > 0 and active is UavAbility:  # the pulses stop, and the cooldown starts
-		active_cd = (active as UavAbility).cd
+		start_cooldown()
 	uav_left = 0
 
 
 ## Hider ends (its time ran out, or a shot on this tick): the cooldown starts.
-func end_invis() -> void:
+func end_invis(by_shot: bool = false) -> void:
 	if invis_t <= 0.0:
 		return
 	invis_t = 0.0
+	if by_shot:
+		shot_reveal_t = SHOT_KILL_WINDOW
 	if active is HiderAbility:
-		active_cd = (active as HiderAbility).cd
+		start_cooldown()
 
 
 ## Respawning on `tick`: an Interlink break asked for on or before it belonged to the life that ended.
@@ -188,6 +204,7 @@ func tick(input: PlayerInput, motor: Motor, delta: float) -> void:
 	_apply_kill_bonuses(input)
 	active_cd = maxf(0.0, active_cd - delta)
 	passive_cd = maxf(0.0, passive_cd - delta)
+	shot_reveal_t = maxf(0.0, shot_reveal_t - delta)
 	active_time = maxf(0.0, active_time - delta)
 	crouch_tap_age += delta
 	if input.crouch_pressed or input.crouch_only_pressed:
@@ -228,7 +245,7 @@ func _apply_bubble_break() -> void:
 	if bubble_t > 0.0:
 		bubble_t = 0.0
 		if active is BubbleAbility:
-			active_cd = (active as BubbleAbility).cd
+			start_cooldown()
 
 
 ## Interlink (host, Combat): this player's link broke, or was refused, on `tick`. With `cooldown`
@@ -246,7 +263,9 @@ func _apply_link_break() -> void:
 		link_on = false
 		active_time = 0.0
 		if bool(_link_break["cooldown"]) and active is InterlinkAbility:
-			active_cd = (active as InterlinkAbility).cd
+			start_cooldown()
+		else:
+			cooldown_cut = 0.0  # refused: that use never happened
 
 
 ## Kill (host, Combat): this player killed someone on `tick`. `key` names the kill, so asking again

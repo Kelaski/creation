@@ -42,6 +42,10 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 	return true
 
 
+func cools_after(slots: AbilitySlots) -> bool:
+	return slots.link_on
+
+
 func duration_fraction(slots: AbilitySlots) -> float:
 	return 1.0 - slots.active_time / time if slots.link_on and time > 0.0 else -1.0
 
@@ -57,7 +61,7 @@ func switch_off(slots: AbilitySlots, motor: Motor) -> bool:
 		return false
 	slots.link_on = false
 	slots.active_time = 0.0
-	slots.active_cd = cd
+	slots.start_cooldown()
 	var me := motor.body() as Player
 	if me.multiplayer.is_server():
 		slots.host_request.emit(&"unlink", null, slots.current_tick)
