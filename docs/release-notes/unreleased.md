@@ -1,4 +1,5 @@
 **New**
+- When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
 - Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
 - Damage numbers and name tags can be made bigger or smaller in Settings > Interface.
 - The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
