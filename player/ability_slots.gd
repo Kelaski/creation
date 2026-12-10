@@ -34,15 +34,15 @@ const VIEW_PROPS: PackedStringArray = [
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
 	get:
-		return _VIEW.pack(self)
+		return _pack_view()
 	set(v):
-		_VIEW.unpack(self, v)
+		_unpack_view(v)
 ## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
 var net_state: Variant:
 	get:
-		return _NET.pack(self)
+		return _pack_state()
 	set(v):
-		_NET.unpack(self, v)
+		_unpack_state(v)
 
 const MAX_KILL_REQUESTS: int = 8  ## kill bonuses kept (far more than a 12-tick rewind can reach back over)
 
@@ -361,3 +361,310 @@ func collision_mask_now() -> int:
 	if phasing > 0.0:
 		return MASK_PHASE
 	return Motor.MASK_FULL
+
+
+#region generated: packed state (tests/headless/packed_codegen_check -- --write). Do not edit.
+# The same bytes as PackedState gives for STATE_PROPS and VIEW_PROPS, reading the fields directly.
+
+func _pack_state() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(5)
+	b.seek(5)
+	var m0: int = 0
+	var m1: int = 0
+	var m2: int = 0
+	var m3: int = 0
+	var m4: int = 0
+	if active_cd != 0.0:
+		b.put_float(active_cd)
+		m0 |= 1
+	if active_time != 0.0:
+		b.put_float(active_time)
+		m0 |= 2
+	if active_use_count != 0:
+		b.put_32(active_use_count)
+		m0 |= 4
+	if rocket_armed:
+		m0 |= 8
+	if grapple_state != 0:
+		b.put_32(grapple_state)
+		m0 |= 16
+	if grapple_point != Vector3.ZERO:
+		b.put_float(grapple_point.x)
+		b.put_float(grapple_point.y)
+		b.put_float(grapple_point.z)
+		m0 |= 32
+	if grapple_t != 0.0:
+		b.put_float(grapple_t)
+		m0 |= 64
+	if hook_pos != Vector3.ZERO:
+		b.put_float(hook_pos.x)
+		b.put_float(hook_pos.y)
+		b.put_float(hook_pos.z)
+		m0 |= 128
+	if hook_dir != Vector3.ZERO:
+		b.put_float(hook_dir.x)
+		b.put_float(hook_dir.y)
+		b.put_float(hook_dir.z)
+		m1 |= 1
+	if hook_dist != 0.0:
+		b.put_float(hook_dist)
+		m1 |= 2
+	if rope_len != 0.0:
+		b.put_float(rope_len)
+		m1 |= 4
+	if phasing != 0.0:
+		b.put_float(phasing)
+		m1 |= 8
+	if floor_phase != 0.0:
+		b.put_float(floor_phase)
+		m1 |= 16
+	if crouch_tap_age != 0.0:
+		b.put_float(crouch_tap_age)
+		m1 |= 32
+	if phase_stuck:
+		m1 |= 64
+	if pull_t != 0.0:
+		b.put_float(pull_t)
+		m1 |= 128
+	if pull_from != Vector3.ZERO:
+		b.put_float(pull_from.x)
+		b.put_float(pull_from.y)
+		b.put_float(pull_from.z)
+		m2 |= 1
+	if pull_to != Vector3.ZERO:
+		b.put_float(pull_to.x)
+		b.put_float(pull_to.y)
+		b.put_float(pull_to.z)
+		m2 |= 2
+	if pull_time != 0.0:
+		b.put_float(pull_time)
+		m2 |= 4
+	if not pull_key.is_empty():
+		b.put_utf8_string(pull_key)
+		m2 |= 8
+	if bubble_t != 0.0:
+		b.put_float(bubble_t)
+		m2 |= 16
+	if not bubble_break_key.is_empty():
+		b.put_utf8_string(bubble_break_key)
+		m2 |= 32
+	if passive_cd != 0.0:
+		b.put_float(passive_cd)
+		m2 |= 64
+	if streak != 0:
+		b.put_32(streak)
+		m2 |= 128
+	if kill_tick != 0:
+		b.put_32(kill_tick)
+		m3 |= 1
+	if not kill_key.is_empty():
+		b.put_utf8_string(kill_key)
+		m3 |= 2
+	if invis_t != 0.0:
+		b.put_float(invis_t)
+		m3 |= 4
+	if uav_left != 0:
+		b.put_32(uav_left)
+		m3 |= 8
+	if uav_next != 0.0:
+		b.put_float(uav_next)
+		m3 |= 16
+	if uav_pulse_count != 0:
+		b.put_32(uav_pulse_count)
+		m3 |= 32
+	if link_on:
+		m3 |= 64
+	if not link_break_key.is_empty():
+		b.put_utf8_string(link_break_key)
+		m3 |= 128
+	if grapple_target != 0:
+		b.put_32(grapple_target)
+		m4 |= 1
+	if grapple_offset != Vector3.ZERO:
+		b.put_float(grapple_offset.x)
+		b.put_float(grapple_offset.y)
+		b.put_float(grapple_offset.z)
+		m4 |= 2
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	out[1] = m1
+	out[2] = m2
+	out[3] = m3
+	out[4] = m4
+	return out
+
+
+func _unpack_state(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 5:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(5)
+	var m0: int = d[0]
+	var m1: int = d[1]
+	var m2: int = d[2]
+	var m3: int = d[3]
+	var m4: int = d[4]
+	active_cd = b.get_float() if m0 & 1 else 0.0
+	active_time = b.get_float() if m0 & 2 else 0.0
+	active_use_count = b.get_32() if m0 & 4 else 0
+	rocket_armed = m0 & 8 != 0
+	grapple_state = b.get_32() if m0 & 16 else 0
+	grapple_point = Vector3(b.get_float(), b.get_float(), b.get_float()) if m0 & 32 else Vector3.ZERO
+	grapple_t = b.get_float() if m0 & 64 else 0.0
+	hook_pos = Vector3(b.get_float(), b.get_float(), b.get_float()) if m0 & 128 else Vector3.ZERO
+	hook_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m1 & 1 else Vector3.ZERO
+	hook_dist = b.get_float() if m1 & 2 else 0.0
+	rope_len = b.get_float() if m1 & 4 else 0.0
+	phasing = b.get_float() if m1 & 8 else 0.0
+	floor_phase = b.get_float() if m1 & 16 else 0.0
+	crouch_tap_age = b.get_float() if m1 & 32 else 0.0
+	phase_stuck = m1 & 64 != 0
+	pull_t = b.get_float() if m1 & 128 else 0.0
+	pull_from = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 1 else Vector3.ZERO
+	pull_to = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 2 else Vector3.ZERO
+	pull_time = b.get_float() if m2 & 4 else 0.0
+	pull_key = b.get_utf8_string() if m2 & 8 else ""
+	bubble_t = b.get_float() if m2 & 16 else 0.0
+	bubble_break_key = b.get_utf8_string() if m2 & 32 else ""
+	passive_cd = b.get_float() if m2 & 64 else 0.0
+	streak = b.get_32() if m2 & 128 else 0
+	kill_tick = b.get_32() if m3 & 1 else 0
+	kill_key = b.get_utf8_string() if m3 & 2 else ""
+	invis_t = b.get_float() if m3 & 4 else 0.0
+	uav_left = b.get_32() if m3 & 8 else 0
+	uav_next = b.get_float() if m3 & 16 else 0.0
+	uav_pulse_count = b.get_32() if m3 & 32 else 0
+	link_on = m3 & 64 != 0
+	link_break_key = b.get_utf8_string() if m3 & 128 else ""
+	grapple_target = b.get_32() if m4 & 1 else 0
+	grapple_offset = Vector3(b.get_float(), b.get_float(), b.get_float()) if m4 & 2 else Vector3.ZERO
+	return true
+
+
+func _pack_view() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(3)
+	b.seek(3)
+	var m0: int = 0
+	var m1: int = 0
+	var m2: int = 0
+	if active_cd != 0.0:
+		b.put_float(active_cd)
+		m0 |= 1
+	if active_use_count != 0:
+		b.put_32(active_use_count)
+		m0 |= 2
+	if rocket_armed:
+		m0 |= 4
+	if grapple_state != 0:
+		b.put_32(grapple_state)
+		m0 |= 8
+	if grapple_point != Vector3.ZERO:
+		b.put_float(grapple_point.x)
+		b.put_float(grapple_point.y)
+		b.put_float(grapple_point.z)
+		m0 |= 16
+	if grapple_t != 0.0:
+		b.put_float(grapple_t)
+		m0 |= 32
+	if hook_pos != Vector3.ZERO:
+		b.put_float(hook_pos.x)
+		b.put_float(hook_pos.y)
+		b.put_float(hook_pos.z)
+		m0 |= 64
+	if hook_dir != Vector3.ZERO:
+		b.put_float(hook_dir.x)
+		b.put_float(hook_dir.y)
+		b.put_float(hook_dir.z)
+		m0 |= 128
+	if hook_dist != 0.0:
+		b.put_float(hook_dist)
+		m1 |= 1
+	if rope_len != 0.0:
+		b.put_float(rope_len)
+		m1 |= 2
+	if phasing != 0.0:
+		b.put_float(phasing)
+		m1 |= 4
+	if phase_stuck:
+		m1 |= 8
+	if not pull_key.is_empty():
+		b.put_utf8_string(pull_key)
+		m1 |= 16
+	if bubble_t != 0.0:
+		b.put_float(bubble_t)
+		m1 |= 32
+	if passive_cd != 0.0:
+		b.put_float(passive_cd)
+		m1 |= 64
+	if streak != 0:
+		b.put_32(streak)
+		m1 |= 128
+	if invis_t != 0.0:
+		b.put_float(invis_t)
+		m2 |= 1
+	if uav_left != 0:
+		b.put_32(uav_left)
+		m2 |= 2
+	if uav_next != 0.0:
+		b.put_float(uav_next)
+		m2 |= 4
+	if uav_pulse_count != 0:
+		b.put_32(uav_pulse_count)
+		m2 |= 8
+	if link_on:
+		m2 |= 16
+	if grapple_target != 0:
+		b.put_32(grapple_target)
+		m2 |= 32
+	if grapple_offset != Vector3.ZERO:
+		b.put_float(grapple_offset.x)
+		b.put_float(grapple_offset.y)
+		b.put_float(grapple_offset.z)
+		m2 |= 64
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	out[1] = m1
+	out[2] = m2
+	return out
+
+
+func _unpack_view(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 3:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(3)
+	var m0: int = d[0]
+	var m1: int = d[1]
+	var m2: int = d[2]
+	active_cd = b.get_float() if m0 & 1 else 0.0
+	active_use_count = b.get_32() if m0 & 2 else 0
+	rocket_armed = m0 & 4 != 0
+	grapple_state = b.get_32() if m0 & 8 else 0
+	grapple_point = Vector3(b.get_float(), b.get_float(), b.get_float()) if m0 & 16 else Vector3.ZERO
+	grapple_t = b.get_float() if m0 & 32 else 0.0
+	hook_pos = Vector3(b.get_float(), b.get_float(), b.get_float()) if m0 & 64 else Vector3.ZERO
+	hook_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m0 & 128 else Vector3.ZERO
+	hook_dist = b.get_float() if m1 & 1 else 0.0
+	rope_len = b.get_float() if m1 & 2 else 0.0
+	phasing = b.get_float() if m1 & 4 else 0.0
+	phase_stuck = m1 & 8 != 0
+	pull_key = b.get_utf8_string() if m1 & 16 else ""
+	bubble_t = b.get_float() if m1 & 32 else 0.0
+	passive_cd = b.get_float() if m1 & 64 else 0.0
+	streak = b.get_32() if m1 & 128 else 0
+	invis_t = b.get_float() if m2 & 1 else 0.0
+	uav_left = b.get_32() if m2 & 2 else 0
+	uav_next = b.get_float() if m2 & 4 else 0.0
+	uav_pulse_count = b.get_32() if m2 & 8 else 0
+	link_on = m2 & 16 != 0
+	grapple_target = b.get_32() if m2 & 32 else 0
+	grapple_offset = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 64 else Vector3.ZERO
+	return true
+
+#endregion
