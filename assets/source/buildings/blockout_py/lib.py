@@ -361,6 +361,24 @@ def empty(name, p, yaw_deg=0.0):
     return ob
 
 
+def label_box(prefix, x0, x1, y0, y1, z0, z1, **extras):
+    """A labeled box (docs/decisions/2026-12-09-labeled-rooms-windows.md): an empty named prefix
+    at the box's center carrying size [x, y, z] (Godot axes, meters) and any extras;
+    building_post_import makes it a BuildingLabels Area3D the motor asks."""
+    ob = empty(_name(prefix), ((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5))
+    ob["size"] = [round(x1 - x0, 4), round(y1 - y0, 4), round(z1 - z0, 4)]
+    for k, v in extras.items():
+        ob[k] = v
+    return ob
+
+
+def room(x0, x1, y0, y1, z0, z1):
+    """An enclosed room (Godot world box, from the floor to the ceiling, out to the walls' inner
+    faces): no wall run starts or carries on inside it. Porches, awnings and roofs are outdoors:
+    never inside a room box."""
+    return label_box("LabelRoom", x0, x1, y0, y1, z0, z1)
+
+
 def ground_floor(x0, x1, z0, z1, mkey="floor"):
     """A blockout building's ground-floor finish: a thin visual slab (no collision; the arena's
     ground carries you), so the rooms don't show the lawn."""

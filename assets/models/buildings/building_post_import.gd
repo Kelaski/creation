@@ -32,6 +32,8 @@ const LIGHT_PREFIX: String = "Light_"
 ## Dressing doors (detail.py deco_door): DecoDoor<n> empties become the working door's leaf (Door.dressing).
 const DECO_DOOR_PREFIX: String = "DecoDoor"
 const DoorScript: GDScript = preload("res://world/doors/door.gd")
+## Labeled rooms and windows (preloaded: this runs at import).
+const Labels: GDScript = preload("res://props/buildings/building_labels.gd")
 ## Per kind: color, energy, range (m). Warm: a fluorescent's warm white, a bulb's and a desk
 ## lamp's tungsten.
 const LIGHT_KINDS: Dictionary = {
@@ -53,6 +55,15 @@ const InteriorImport: GDScript = preload("res://assets/models/interior/interior_
 
 func _post_import(scene: Node) -> Object:
 	_fix(scene, scene)
+	# Labeled rooms and windows (BuildingLabels): every collision body of a building that has them
+	# says so, and the motor then trusts the labels there over its shape guesses.
+	var rooms: bool = not scene.find_children(Labels.ROOM_PREFIX + "*", "Area3D", true, false).is_empty()
+	var windows: bool = not scene.find_children(Labels.WINDOW_PREFIX + "*", "Area3D", true, false).is_empty()
+	for b: Node in scene.find_children("*", "StaticBody3D", true, false):
+		if rooms:
+			b.set_meta(Labels.META_ROOMS, true)
+		if windows:
+			b.set_meta(Labels.META_WINDOWS, true)
 	return scene
 
 
@@ -84,6 +95,8 @@ func _fix(n: Node, root: Node) -> void:
 				_to_light(c, n, root)
 			elif String(c.name).begins_with(DECO_DOOR_PREFIX):
 				_to_deco_door(c, n, root)
+			elif String(c.name).begins_with(Labels.ROOM_PREFIX) or String(c.name).begins_with(Labels.WINDOW_PREFIX):
+				_to_label(c, n, root)
 			else:
 				_to_marker(c, n, root)
 
@@ -177,6 +190,28 @@ func _to_deco_door(old: Node, parent: Node, root: Node) -> void:
 		cs.owner = root
 		if needs_no_wallrun(_shape_aabb(body)):
 			body.set_meta(NO_WALLRUN_META, true)
+
+
+## A LabelRoom* / LabelWindow* empty (lib.py label_box) becomes its BuildingLabels Area3D. Extras:
+## size [x, y, z] (local, meters) and, for a window, out [x, y, z] (its outward normal, local).
+func _to_label(old: Node, parent: Node, root: Node) -> void:
+	var ex: Dictionary = old.get_meta(&"extras", {}) as Dictionary
+	var sz: Array = ex.get("size", [1.0, 1.0, 1.0]) as Array
+	var window: bool = String(old.name).begins_with(Labels.WINDOW_PREFIX)
+	var out: Vector3 = Vector3.ZERO
+	if window:
+		var o: Array = ex.get("out", [0.0, 0.0, 1.0]) as Array
+		out = Vector3(float(o[0]), float(o[1]), float(o[2]))
+	var a: Area3D = Labels.make_area(String(old.name), (old as Node3D).transform, Vector3(float(sz[0]), float(sz[1]), float(sz[2])),
+			Labels.L_WINDOW if window else Labels.L_INTERIOR, out)
+	var idx: int = old.get_index()
+	parent.remove_child(old)
+	old.free()
+	parent.add_child(a)
+	parent.move_child(a, idx)
+	a.owner = root
+	for c: Node in a.get_children():
+		c.owner = root
 
 
 ## A plain Node3D with no children, no script: what the glTF importer makes of a Blender empty.

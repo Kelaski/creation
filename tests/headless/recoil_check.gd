@@ -15,6 +15,7 @@ func _ready() -> void:
 	_restarts_after_pause()
 	_slight_return()
 	_aim_smaller()
+	_glides()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -82,6 +83,29 @@ func _slight_return() -> void:
 	_check(back.y < 0.0 and absf(back.y) < climbed.y * 0.25, "after stopping the view returns a little (%f of %f)" % [back.y, climbed.y])
 	_check(absf(back.y) > climbed.y * 0.02, "and it is noticeable")
 	_check(st.settle(_ar, t + 5.0, 1.0) == Vector2.ZERO, "the return happens once")
+
+
+## The camera takes each kick over a few frames instead of jumping, and has all of it before the
+## next shot, so shots land where they did.
+func _glides() -> void:
+	for hz: float in [60.0, 144.0, 240.0]:
+		var st: RecoilState = RecoilState.new()
+		var kick: Vector2 = st.shot(_ar, _ar.kick, 0.0)
+		var first: Vector2 = st.glide(1.0 / hz)
+		_check(first.y > 0.0 and first.y < kick.y * 0.35, "the first frame moves only part of the kick (%f of %f, %d Hz)" % [first.y, kick.y, int(hz)])
+		var got: Vector2 = first
+		var t: float = 1.0 / hz
+		while t < 7.0 / 60.0:  # a shot every 7 ticks
+			got += st.glide(1.0 / hz)
+			t += 1.0 / hz
+		_check(got.is_equal_approx(kick), "all of it has landed before the next shot (%s of %s, %d Hz)" % [got, kick, int(hz)])
+		_check(st.glide(1.0) == Vector2.ZERO, "and no more after")
+	var slow: RecoilState = RecoilState.new()
+	var both: Vector2 = slow.shot(_ar, _ar.kick, 0.0)
+	var part: Vector2 = slow.glide(0.02)
+	both += slow.shot(_ar, _ar.kick, 0.03)
+	part += slow.glide(1.0)
+	_check(part.is_equal_approx(both), "a shot before the last kick finished loses none of it (%s of %s)" % [part, both])
 
 
 func _aim_smaller() -> void:

@@ -52,6 +52,8 @@ empty("Stair4", (2.8, 4.0, -30.4))
 empty("RoofAccess", (2.3, 8.0, -22.2))
 # Sign carrier: a carved stone panel on the facade over the main entrance.
 empty("Sign", (7.0, 3.6, -20.2), 180.0)
+# Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): no wall runs inside them.
+room(-0.7, 14.7, 0.0, 8.6, -33.9, -20.5)  # 0.6 over the roof: the stair to the roof hatch is indoors
 if DETAIL:
     exec(open(PY + "library_detail.py").read())
     finish_detail("library")

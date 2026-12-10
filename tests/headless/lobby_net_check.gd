@@ -289,12 +289,15 @@ func _run_host() -> void:
 	(_room().get_node(^"%Ready") as Button).button_pressed = true
 	ok = await _until(func() -> bool: return Lobby.ready_count() == Vector2i(2, 2), 10.0)
 	_check(ok, "2. host: everyone ready (%s)" % Lobby.ready_count())
+	await get_tree().process_frame
+	var count_text: String = (_room().get_node(^"%ReadyCount") as Label).text
+	_check(Lobby.countdown > 0.0 and count_text.begins_with("STARTING IN"), "2. host: everyone ready: the lobby counts down ('%s')" % count_text)
 	ok = await _until(func() -> bool: return Lobby.sprays.texture_of(a) != null, 15.0)
 	_check(ok, "2. host: the joiner's spray picture arrived")
 
-	(_room().get_node(^"%Start") as Button).pressed.emit()  # everyone ready: starts at once
+	# Everyone ready: nobody presses Start, the countdown starts the match
 	ok = await _until(func() -> bool: return _player(1) != null and _player(a) != null, 30.0)
-	_check(ok, "3. host: Start loads Match and both players spawn")
+	_check(ok, "3. host: the countdown loads Match and both players spawn")
 	if not ok:
 		return
 	_check(_main.current_screen() == null and Lobby.phase == Lobby.Phase.IN_MATCH, "host: no screen over the match, phase IN_MATCH")

@@ -366,11 +366,21 @@ def glass_record(W, a0, a1, y0, y1, t, kind):
     S.setdefault("openings", []).append([kind, W.axis, W.plane, W.out, a0, a1, y0, y1, t])
 
 
+def window_label(W, a0, a1, y0, y1, t):
+    """The open window's label (docs/decisions/2026-12-09-labeled-rooms-windows.md): the opening
+    a0..a1 x y0..y1 through the wall's thickness t, and its outward normal; only labeled windows
+    vault on a labeled building."""
+    p, q = W.P(a0, y0, 0.0), W.P(a1, y1, -t)
+    out = [0.0, 0.0, float(W.out)] if W.axis == "x" else [float(W.out), 0.0, 0.0]
+    label_box("LabelWindow", min(p[0], q[0]), max(p[0], q[0]), y0, y1, min(p[2], q[2]), max(p[2], q[2]), out=out)
+
+
 def window_open(W, a0, a1, y0, y1, t, seed, frame="frame", sill=True, glass=True, stub=True):
     """A broken (open) window: sill, lintel, an empty frame set mid-wall, glass teeth, maybe a
     mullion stub hanging from the head. The opening stays clear (collision has a hole there)."""
     S.setdefault("windows", []).append((W, a0, a1, y0, y1))
     glass_record(W, a0, a1, y0, y1, t, "open")
+    window_label(W, a0, a1, y0, y1, t)
     r = rnd(seed)
     sill_lintel(W, a0, a1, y0, y1, sill=sill)
     m0, m1 = -t * 0.62, -t * 0.38
