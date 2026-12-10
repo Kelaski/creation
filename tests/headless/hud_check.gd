@@ -95,6 +95,10 @@ func _kill_feed() -> void:
 		_combat.kill_feed.emit(5 + i, 4, "ar", i == 6)
 	_check(f.row_count() == KillFeed.MAX_ROWS, "rows past %d drop off (%d)" % [KillFeed.MAX_ROWS, f.row_count()])
 	_check("Player 11" in f.row_text(f.row_count() - 1), "newest row is last (%s)" % f.row_text(f.row_count() - 1))
+	_combat.kill_feed.emit(0, 4, ScrapyardMatch.robot_weapon(&"heavy"), false)
+	var robot_row: String = f.row_text(f.row_count() - 1)
+	_check(robot_row.begins_with("Heavy robot") and robot_row.ends_with("Player 4") and not "[" in robot_row,
+			"Scrapyard: the robot kind killed the player (%s)" % robot_row)
 
 
 func _indicator() -> void:
@@ -303,6 +307,15 @@ func _death_screen() -> void:
 	_check(ds.visible and ds.killer_text().to_lower().contains("yourself") and ds.health_text() == "",
 			"killing yourself: no killer and no health (%s / %s)" % [ds.killer_text(), ds.health_text()])
 	await get_tree().create_timer(0.8).timeout
+	# Scrapyard: out until the wave is cleared, no countdown; it goes once you are back.
+	_combat.died.emit({"victim": me, "killer": 0, "weapon": ScrapyardMatch.robot_weapon(&"runner"), "head": false, "respawn": ScrapyardRules.OUT_UNTIL_BREAK_S, "killer_hp": -1.0, "killer_max": -1.0})
+	_p.life.alive = false
+	await get_tree().create_timer(0.5).timeout
+	_check(ds.visible and ds.timer_text() == "Back when the wave is cleared", "Scrapyard: no countdown while out (%s)" % ds.timer_text())
+	_check(ds.killer_text() == "Killed by a runner robot", "Scrapyard: says which robot (%s)" % ds.killer_text())
+	_p.life.alive = true
+	await get_tree().create_timer(0.6).timeout
+	_check(not ds.visible, "Scrapyard: back in the break, the death screen goes")
 
 
 ## The minimap, top left: the map turned so the way you face is up, your teammates, the tag, and

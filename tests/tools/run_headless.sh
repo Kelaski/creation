@@ -16,7 +16,7 @@ FPS="--fixed-fps 60"
 case "$1" in
 	prop_contact_check) FPS="--fixed-fps 240" ;;  # netfox ticking from a 240 fps process loop
 	camera_follow_probe) FPS="--fixed-fps 144" ;;
-	main_check|net_session_check|dual_peer_check) FPS="" ;;
+	main_check|net_session_check|dual_peer_check|robot_net_check) FPS="" ;;
 esac
 # CHECK_TIMEOUT: seconds before the copy is stopped (run_all_headless.sh raises it when checks share the CPU).
 out=$(timeout "${CHECK_TIMEOUT:-180}" "$GODOT" --headless $FPS --path . "res://tests/headless/$1.tscn" 2>&1)

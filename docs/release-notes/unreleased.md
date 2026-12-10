@@ -1,4 +1,5 @@
 **New**
+- Scrapyard: a co-op mode on the small map. Pick it in the lobby and hold out against growing waves of robots (a standard bot, a fast runner and a tough heavy) that climb walls and bash doors open to reach you. A siren and banner announce each wave, and robots burst into scrap when they go down. Your best wave is saved. Between waves your ammo refills and you can change your loadout.
 - The assault rifle has a red dot sight in place of its iron sights. Aiming zooms the same as before.
 - When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
 - Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
