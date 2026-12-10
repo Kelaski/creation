@@ -1,0 +1,409 @@
+# ENGINE CO. 9, detail pass. Run from fire_station.py after the collision pieces exist
+# (start(..., detail=True)): this file paints the visible shells and adds visual detail and the
+# solid clutter (the wrecked engine, rubble). Godot world coordinates (lib.py). Names used from
+# fire_station.py: T, X1, Z1, TOP, TW, TOWER_TOP, LA, LB, S0, S1, the openings and WIN_* tables.
+COLORS.update(roles({"engine_red": "red", "engine_dk": "red_dk", "brassy": "brass", "hose": "wall_cream", "helmet": "yellow",
+                     "coat": "wood_dk", "stripe": "yellow", "tire": "rubber"}))
+
+
+# ---------------------------------------------------------------- shells: cut, then paint
+def _indoors(p):
+    return T < p.x < X1 - T and T < p.z < Z1 - T and p.y < 12.0
+
+
+def _inside_wall(y):
+    rel = y - 4.0 * math.floor(y / 4.0)
+    return "plaster_green" if rel < 1.0 else "plaster_cream"
+
+
+def _rule(shell, base, c, n):
+    if shell == "ramp":
+        return None  # the visible steps replace the smooth ramp
+    if n.y < -0.9 and c.y < 0.01:
+        return None
+    if base == "WallRail":
+        return "city_concrete" if c.y > 11.9 else "city_wood_dark"
+    if base == "TowerCap":
+        return "city_roof_tar"
+    if base == "Tower":
+        return "city_brick"
+    if shell == "wall":
+        if n.y > 0.9:
+            return "city_concrete"
+        return "city_" + _inside_wall(c.y) if _indoors(c + n * 0.05) else "city_brick"
+    if shell == "inner":
+        return "city_plaster" if n.y > 0.9 else "city_" + _inside_wall(c.y)
+    if shell in ("floor", "roof"):
+        if n.y > 0.9:
+            if shell == "roof":
+                return "city_roof_tar"
+            return "city_lino" if c.x < 3.65 else "city_wood"
+        return "city_plaster" if n.y < -0.9 else "city_concrete"
+    return "city_concrete"
+
+
+_walls = [o for o in shells() if o["shell"] in ("wall", "inner")]
+cut_levels(_walls, (1.0, 4.0, 5.0, 8.0, 9.0, 12.0))
+cut_shells([o for o in shells() if o["shell"] == "floor"], (3.65, 0, 0), (1, 0, 0))
+paint_shells(_rule)
+settle_shells()
+SPOTS = furniture_spots("fire_station")
+
+# Ground-floor finishes (1.5 cm plates): lino in the stair hall, oil-stained concrete in the
+# bays, lino in the gear room.
+box("FloorPlate", T, 3.5, 0.0, 0.015, T, Z1 - T, "city_lino", collide=False)
+box("FloorPlate", 3.8, X1 - T, 0.0, 0.015, T, 6.0, "city_concrete", collide=False)
+box("FloorPlate", 3.8, X1 - T, 0.0, 0.015, 6.3, Z1 - T, "city_lino", collide=False)
+
+# ---------------------------------------------------------------- stairs
+stairs("z", LA[0], LA[1], S0, S1, 0.0, 4.0)
+stairs("z", LB[0], LB[1], S1, S0, 4.0, 8.0)
+stairs("z", LA[0], LA[1], S0, S1, 8.0, 12.0)
+for y in (5.0, 9.0):
+    box("Handrail", 1.81, 1.99, y, y + 0.05, S0 - 0.02, S1 + 0.02, "city_wood_dark", collide=False)
+    for z in (S0 + 0.1, S1 - 0.1):
+        box("Newel", 1.8, 2.0, y - 1.01, y + 0.12, z - 0.1, z + 0.1, "city_wood_dark", collide=False)
+box("RailCoping", 1.82, 1.98, 13.0, 13.04, TW - 0.02, S1 + 0.03, "city_concrete", collide=False)
+box("HatchCurb", LA[0], 1.81, 12.0, 12.14, S1, S1 + 0.14, "city_concrete", collide=False)
+
+# ---------------------------------------------------------------- facades
+WS = WF("x", 0.0, -1)   # street front
+WN = WF("x", Z1, 1)     # back alley
+WW = WF("z", 0.0, -1)   # west side
+WE = WF("z", X1, 1)     # east alley
+
+
+def _grow(rects, m=0.14):
+    return [(a - m, b + m, c - m, d + m) for (a, b, c, d) in rects]
+
+
+def facade(W, a0, a1, top, holes, grow, mk="city_stone", ridge=True, parapet=True):
+    band(W, a0 - grow, a1 + grow, 0.0, 0.6, 0.05, mk, _grow(holes))
+    for y in (4.0, 8.0):
+        band(W, a0 - grow, a1 + grow, y - 0.15, y + 0.05, 0.05, mk, _grow(holes))
+    if parapet:
+        cornice(W, a0, a1, top, T, mk, grow=grow, ridge=ridge)
+
+
+BAY_FRAME = [(BAY_E[0], BAY_E[1], 0.0, BAY_E[3])]
+facade(WS, TW, X1, TOP, [BAY_W[0], BAY_W[1]] + BAY_FRAME, 0.05)
+facade(WS, 0.0, TW, 12.0, [DOOR_S], 0.05, parapet=False)
+facade(WN, 0.0, X1, TOP, BACK_HOLE + CORNER_N, 0.05, parapet=False)
+cornice(WN, 0.0, CORNER_N[1][0] - 0.2, TOP, T, "city_stone", ridge=True)  # stops short of the torn corner
+facade(WW, TW, Z1, TOP, [], 0.0)
+facade(WW, 0.0, TW, 12.0, [], 0.0, parapet=False)
+facade(WE, 0.0, Z1, TOP, [SLIDE_HOLE] + CORNER_E, 0.0, parapet=False)
+cornice(WE, 0.0, CORNER_E[1][0] - 0.2, TOP, T, "city_stone", ridge=True)
+# Brick piers on the front: the corners and between the bays, plinth to cornice.
+for (a0, a1) in ((TW - 0.05, TW + 0.45), (8.35, 8.85), (X1 - 0.38, X1 + 0.06)):
+    WS.box("Pilaster", a0, a1, 3.9 if a0 > 8.0 and a0 < 9.0 else 0.6, TOP - 0.55, 0.0, 0.065, "city_brick")
+# The east engine door: a stone surround, a shut sectional door (four rows of red panels, one
+# row of small panes), dented in, a kick plate, its handle.
+WS.box("BaySurround", BAY_E[0] - 0.3, BAY_E[0], 0.0, 3.7, 0.0, 0.1, "city_stone")
+WS.box("BaySurround", BAY_E[1], BAY_E[1] + 0.3, 0.0, 3.7, 0.0, 0.1, "city_stone")
+WS.box("BaySurround", BAY_E[0] - 0.4, BAY_E[1] + 0.4, 3.4, 3.8, 0.0, 0.13, "city_stone")
+WS.box("BayKeystone", 10.5, 10.9, 3.35, 3.9, 0.0, 0.17, "city_stone")
+r = rnd(9001)
+for row in range(4):
+    y0 = 0.08 + row * 0.83
+    for col in range(4):
+        a0 = BAY_E[0] + 0.04 + col * 0.84
+        d = 0.012 + (0.02 if (row, col) in ((1, 1), (1, 2), (2, 1)) else 0.0) + 0.004 * ((row + col) % 2)
+        WS.box("BayPanel", a0, a0 + 0.8, y0, y0 + 0.79, 0.0, 0.05 - d, "engine_red" if row != 2 else "engine_dk")
+        if row == 2:
+            WS.box("BayPane", a0 + 0.12, a0 + 0.68, y0 + 0.14, y0 + 0.65, 0.05 - d, 0.058 - d, "glass_dirty")
+WS.box("BayKick", BAY_E[0] + 0.04, BAY_E[1] - 0.04, 0.0, 0.08, 0.0, 0.06, "steel_dk")
+WS.box("BayHandle", 10.55, 10.85, 0.45, 0.5, 0.05, 0.09, "steel")
+WS.decal("Dent", 9.9, 11.3, 0.9, 2.3, "city_grime", d=0.062)
+# The blown west bay: torn brick round the hole on both faces, what is left of the door (a
+# twisted panel still on its track, one flat in the street), a bent track, rubble both sides.
+ragged_breach(WS, ragged_rects(BAY_W, 9011, top_rows=(1, 3)), 9112, "brick", "city_brick")
+ragged_breach(WS.inner(T), ragged_rects(BAY_W, 9013, top_rows=(1, 3)), 9014, "brick", "city_plaster_cream")
+WS.obox("DoorWreck", 5.2, 3.05, -0.25, 0.75, 0.38, 0.025, "engine_red", tilt=-14, lean=-35)
+WS.tube("DoorTrack", (4.5, 3.7, -0.2), (6.3, 3.55, -0.5), 0.02, "steel_dk", sides=5)
+WS.tube("DoorTrack", (6.3, 3.55, -0.5), (7.2, 2.9, -1.1), 0.02, "steel_dk", sides=5)
+obox("DoorPanel", (6.6, 0.075, -1.9), (0.8, 0.02, 0.4), "engine_red", yaw=24)
+obox("DoorPanel", (7.9, 0.075, -1.2), (0.8, 0.02, 0.4), "engine_dk", yaw=-48)
+rubble((5.0, 0.0, -0.9), 1.1, 9015, n=10, h=0.28)
+rubble((7.6, 0.0, 1.1), 0.9, 9016, n=8, h=0.25)
+for (a, y, w, h) in ((3.95, 2.2, 0.8, 1.6), (8.6, 2.6, 0.7, 1.4), (6.3, 4.6, 1.8, 0.8)):
+    WS.decal("Cracks", a - w / 2, a + w / 2, y - h / 2, y + h / 2, "city_cracks")
+# The watch-room door: stone steps, a working red door (it swings both ways, nothing in its
+# arc), a transom, a red fire-house lantern on a bracket either side.
+doorway(WS, DOOR_S[0], DOOR_S[1], 2.4, T, mk="frame", step=0.8, state="working", paint="paintwood_red")
+WS.box("Transom", DOOR_S[0] - 0.1, DOOR_S[1] + 0.1, 2.55, 3.0, 0.0, 0.05, "city_stone")
+WS.box("TransomPane", DOOR_S[0] + 0.05, DOOR_S[1] - 0.05, 2.62, 2.93, 0.05, 0.058, "glass_dirty")
+for a in (0.35, 2.25):
+    WS.box("LanternArm", a - 0.03, a + 0.03, 2.2, 2.26, 0.0, 0.3, "steel_dk")
+    WS.tube("LanternCap", (a, 2.2, 0.3), (a, 2.14, 0.3), 0.1, "steel_dk", sides=8)
+    WS.tube("LanternGlass", (a, 2.14, 0.3), (a, 1.9, 0.3), 0.085, "sec_light" if a < 1.0 else "bulb_dead", sides=8)
+    WS.tube("LanternFoot", (a, 1.9, 0.3), (a, 1.86, 0.3), 0.06, "steel_dk", sides=8)
+# The fascia the sign hangs on, and a flagpole over the bays.
+WS.box("Fascia", TW + 0.5, X1 - 0.55, 3.9, 4.7, 0.0, 0.06, "city_stone")
+WS.tube("Flagpole", (8.6, 5.25, 0.12), (8.6, 6.6, 1.4), 0.03, "steel", sides=6)
+WS.box("FlagBracket", 8.52, 8.68, 5.1, 5.35, 0.065, 0.17, "steel_dk")
+WS.obox("Flag", 8.6, 5.75, 1.25, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
+
+# ---------------------------------------------------------------- the hose tower
+# Brick shaft over the roof: a stone belt at its foot, louvred openings on all four faces
+# (dressed, not open: nothing to stand in), a clock on the street face, a bracketed cornice
+# under the steep cap, a lightning rod.
+TOWER_FACES = (WF("x", 0.0, -1), WF("x", TW, 1), WF("z", 0.0, -1), WF("z", TW, 1))
+for W in TOWER_FACES:
+    W.box("TowerBelt", -0.04, TW + 0.04, 12.0, 12.25, 0.0, 0.06, "city_stone")
+    W.box("TowerCornice", -0.05, TW + 0.05, TOWER_TOP - 0.45, TOWER_TOP - 0.25, 0.0, 0.08, "city_stone")
+    W.box("TowerCornice", -0.1, TW + 0.1, TOWER_TOP - 0.25, TOWER_TOP - 0.02, 0.0, 0.14, "city_stone")
+    for a in (0.5, 1.4, 2.4, 3.3):
+        W.box("TowerBracket", a - 0.08, a + 0.08, TOWER_TOP - 0.7, TOWER_TOP - 0.45, 0.0, 0.1, "city_stone")
+    W.box("LouverFrame", 1.0, 2.8, 13.3, 15.1, 0.0, 0.05, "city_stone")
+    W.box("LouverDark", 1.1, 2.7, 13.4, 15.0, 0.05, 0.056, "dark")
+    for k in range(7):
+        W.obox("Louver", 1.9, 13.52 + 0.22 * k, 0.085, 0.8, 0.012, 0.07, "frame_green", lean=-32)
+clock(TOWER_FACES[0], 1.9, 12.75, r=0.34, d=0.0)
+tube("TowerRod", (TW / 2, TOWER_TOP + 3.15, TW / 2), (TW / 2, TOWER_TOP + 4.1, TW / 2), 0.02, "steel", 5)
+ball("TowerRodBall", (TW / 2, TOWER_TOP + 3.3, TW / 2), 0.08, "brassy")
+# Cap eaves: a thin drip board round the cap's foot.
+box("TowerEave", -0.2, TW + 0.2, TOWER_TOP - 0.02, TOWER_TOP + 0.04, -0.2, TW + 0.2, "city_wood_dark", collide=False)
+
+# ---------------------------------------------------------------- windows
+for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
+    W = WF(ax, face, out)
+    window_boarded(W, a0, a1, y0, y1, T, 9100 + i, lit=(i == 3), inside=True)
+for i, (W, (a0, a1, y0, y1)) in enumerate([(WS, o) for o in S_OPEN] + [(WN, o) for o in N_OPEN] + [(WW, o) for o in W_OPEN] + [(WE, o) for o in E_OPEN]):
+    window_open(W, a0, a1, y0, y1, T, 9200 + i)
+
+# ---------------------------------------------------------------- inner doors
+WG = WF("x", 6.0, -1)  # the gear room wall, bay side
+doorway(WG, GEAR_DOOR[0], GEAR_DOOR[1], 2.3, T, mk="city_wood_dark", state="working", paint="paintwood_red")
+for f in range(3):
+    doorway(WF("z", 3.8, 1), 0.55, 1.75, 2.3, T, mk="city_wood_dark", y=4.0 * f, state="empty")
+doorway(WF("z", 8.8, 1), 4.4, 5.6, 2.3, T, mk="city_wood_dark", y=4.0, state="working")
+doorway(WF("z", 8.8, 1), 6.0, 7.2, 2.3, T, mk="city_wood_dark", y=8.0, state="broken")
+deco_door(None, 1.2, 2.3 - DOOR_HEAD_GAP, "doorpaint", yaw=70, pitch=90, damage=4, centre=(10.2, 8.105, 6.9))
+
+# ---------------------------------------------------------------- the back hole, the slide hole
+ragged_breach(WN, ragged_rects(BACK_HOLE, 9021), 9022, "brick", "city_brick")
+ragged_breach(WN.inner(T), ragged_rects(BACK_HOLE, 9023), 9024, "brick", "city_plaster_cream")
+rubble((10.8, 0.0, Z1 + 0.9), 1.2, 9025, n=12, h=0.28)
+rubble((9.6, 0.0, 8.9), 0.8, 9026, n=7, h=0.22)
+r = rnd(9027)
+for k in range(5):
+    a = r.uniform(9.9, 11.7)
+    WN.tube("Rebar", (a, 3.5, -0.15), (a + r.uniform(-0.1, 0.1), 3.5 - r.uniform(0.2, 0.45), -0.15 + r.uniform(-0.12, 0.12)), 0.012, "rust", sides=4)
+# The slide hole (east wall, low): broken brick round it, weeds growing up in front so it hides
+# from the alley, a few loose bricks.
+r = rnd(9031)
+for k in range(14):
+    side = r.choice(("l", "r", "t", "t"))
+    if side == "t":
+        a, y = r.uniform(SLIDE_HOLE[0], SLIDE_HOLE[1]), SLIDE_HOLE[3] + r.uniform(0.0, 0.1)
+    else:
+        a, y = (SLIDE_HOLE[0] - r.uniform(0.0, 0.07)) if side == "l" else (SLIDE_HOLE[1] + r.uniform(0.0, 0.07)), r.uniform(0.2, SLIDE_HOLE[3])
+    for W in (WE, WE.inner(T)):
+        W.obox("BrokenBrick", a, y, 0.02, r.uniform(0.07, 0.12), r.uniform(0.03, 0.045), 0.02, r.choice(("brick", "brick_dk")), tilt=r.uniform(-18, 18))
+for (a, sd) in ((2.7, 31), (3.3, 32), (3.9, 33), (4.5, 34)):
+    tuft("Weeds", WE.P(a, 0.0, 0.5), 0.75, 9040 + sd)
+WE.decal("Cracks", 2.6, 4.6, 1.2, 2.4, "city_cracks")
+
+# ---------------------------------------------------------------- the destroyed back corner
+# Floor 3's corner stands open to the sky: stepped broken brick down both walls, rebar out of
+# the torn roof edge, rubble on the floor inside and in the alley below.
+r = rnd(9051)
+for (W, steps) in ((WN, CORNER_N), (WE, CORNER_E)):
+    for (a0, a1, y0, _y1) in steps:
+        for k in range(int((a1 - a0) / 0.22)):
+            a = a0 + 0.1 + k * 0.22
+            for V in (W, W.inner(T)):
+                V.obox("BrokenBrick", a, y0 + r.uniform(-0.03, 0.05), 0.02, 0.1, r.uniform(0.03, 0.05), 0.02, r.choice(("brick", "brick_dk")), tilt=r.uniform(-14, 14))
+        e = a0 if W is WN else a0
+        for y in (y0 + 0.4, y0 + 1.1, y0 + 1.9):
+            if y < TOP - 0.2:
+                for V in (W, W.inner(T)):
+                    V.obox("BrokenBrick", e + r.uniform(-0.03, 0.05), y, 0.02, r.uniform(0.04, 0.06), 0.1, 0.02, "brick_dk", tilt=r.uniform(-10, 10))
+for k in range(7):
+    x = r.uniform(CORNER[0] + 0.2, CORNER[1] - 0.2)
+    tube("Rebar", (x, 11.85, CORNER[2]), (x + r.uniform(-0.15, 0.15), 11.85 - r.uniform(0.2, 0.55), CORNER[2] + r.uniform(0.15, 0.45)), 0.012, "rust", 4)
+    z = r.uniform(CORNER[2] + 0.2, CORNER[3] - 0.2)
+    tube("Rebar", (CORNER[0], 11.85, z), (CORNER[0] + r.uniform(0.15, 0.45), 11.85 - r.uniform(0.2, 0.55), z + r.uniform(-0.15, 0.15)), 0.012, "rust", 4)
+obox("HangingSlab", (11.6, 11.85, CORNER[2] + 0.35), (0.7, 0.12, 0.35), "city_concrete", pitch=48, pivot=(11.6, 11.85, CORNER[2]))
+rubble((11.8, 8.0, 8.5), 1.1, 9052, n=12, h=0.3)
+rubble((X1 + 0.9, 0.0, Z1 + 0.5), 1.2, 9053, n=12, h=0.3)
+
+# ---------------------------------------------------------------- the caved floor (3 -> 2)
+HX0, HX1, HZ0, HZ1 = CAVE
+r = rnd(9061)
+for (ax, e, u0, u1, s) in (("x", HZ0, HX0, HX1, -1), ("x", HZ1, HX0, HX1, 1), ("z", HX0, HZ0, HZ1, -1), ("z", HX1, HZ0, HZ1, 1)):
+    u = u0 + 0.1
+    while u < u1 - 0.1:
+        L = r.uniform(0.25, 0.6)
+        jut = r.uniform(0.04, 0.2)
+        mid = u + L / 2
+        c = (mid, 7.86, e - s * jut / 2) if ax == "x" else (e - s * jut / 2, 7.86, mid)
+        h = (L / 2, 0.12, jut / 2 + 0.06) if ax == "x" else (jut / 2 + 0.06, 0.12, L / 2)
+        tip = r.uniform(8, 26) * (1 if s < 0 else -1)
+        obox("SlabEdge", c, h, "concrete", pitch=tip if ax == "x" else 0, roll=-tip if ax == "z" else 0)
+        if r.random() < 0.6:
+            p = (mid, 7.8, e) if ax == "x" else (e, 7.8, mid)
+            q = (p[0] + (0 if ax == "x" else -s * r.uniform(0.2, 0.45)), 7.8 - r.uniform(0.2, 0.6), p[2] + (-s * r.uniform(0.2, 0.45) if ax == "x" else 0))
+            tube("Rebar", p, q, 0.012, "rust", 4)
+        u += L
+rubble((10.8, 4.0, 3.3), 1.2, 9062, n=14, h=0.32)
+
+# ---------------------------------------------------------------- the fire pole
+PX, PZ = (POLE[0] + POLE[1]) / 2, (POLE[2] + POLE[3]) / 2
+tube("FirePole", (PX, 0.015, PZ), (PX, 7.6, PZ), 0.04, "brassy", 10)
+tube("PoleFoot", (PX, 0.015, PZ), (PX, 0.05, PZ), 0.16, "steel_dk", 10)
+tube("PoleHead", (PX, 7.6, PZ), (PX, 7.69, PZ), 0.14, "steel_dk", 10)
+ring("PoleCollar", (PX, PZ), 0.56, 0.66, 4.0, 4.07, "brassy", n=16)
+for (dx, dz) in ((-0.62, -0.62), (0.62, -0.62), (0.62, 0.62)):
+    tube("PoleRailPost", (PX + dx, 4.0, PZ + dz), (PX + dx, 4.95, PZ + dz), 0.022, "brassy", 6)
+tube("PoleRail", (PX - 0.62, 4.93, PZ - 0.62), (PX + 0.62, 4.93, PZ - 0.62), 0.02, "brassy", 6)
+tube("PoleRail", (PX + 0.62, 4.93, PZ - 0.62), (PX + 0.62, 4.93, PZ + 0.62), 0.02, "brassy", 6)
+
+# ---------------------------------------------------------------- the engine bays
+# Floor stripes, oil stains, a hose rack and turnout gear on the walls, the duty board.
+for (x0, x1) in ((4.3, 4.42), (8.42, 8.54), (8.86, 8.98), (12.5, 12.62)):
+    box("BayStripe", x0, x1, 0.015, 0.022, 0.5, 5.8, "stripe", collide=False)
+for (x, z, w, d) in ((6.2, 3.4, 1.5, 2.2), (10.2, 3.0, 1.2, 1.6)):
+    box("OilStain", x - w / 2, x + w / 2, 0.023, 0.026, z - d / 2, z + d / 2, "city_grime", collide=False)
+WGb = WF("x", 6.0, -1)  # gear wall, bay side
+WGb.box("HoseRack", 6.6, 9.4, 1.7, 1.78, 0.0, 0.34, "steel_dk")
+for k, a in enumerate((6.95, 7.6, 8.25, 8.9)):
+    ring("HoseCoil", (a, 6.0 - 0.17), 0.1, 0.27, 1.78, 1.86, "hose" if k != 2 else "engine_dk", n=14)
+    WGb.box("RackArm", a - 0.02, a + 0.02, 1.45, 1.7, 0.0, 0.3, "steel_dk")
+WGb.box("DutyBoard", 10.0, 12.4, 1.1, 2.3, 0.0, 0.03, "chalk")
+WGb.box("DutyFrame", 9.95, 12.45, 2.3, 2.36, 0.0, 0.045, "city_oak")
+r = rnd(9071)
+for k in range(6):
+    WGb.obox("Chalk", r.uniform(10.3, 12.1), r.uniform(1.3, 2.1), 0.037, r.uniform(0.15, 0.4), 0.008, 0.002, "white", tilt=r.uniform(-8, 8))
+WEi = WF("z", X1 - T, -1)  # east wall, inside: turnout gear on pegs over a bench rail
+WEi.box("PegRail", 0.8, 2.7, 1.75, 1.83, 0.0, 0.03, "city_oak")
+for k, a in enumerate((1.0, 1.45, 1.9, 2.35)):
+    WEi.tube("Peg", (a, 1.79, 0.03), (a, 1.82, 0.14), 0.014, "steel", sides=5)
+    if k != 1:
+        WEi.box("Coat", a - 0.19, a + 0.19, 0.95, 1.76, 0.035, 0.13, "coat")
+        WEi.box("CoatStripe", a - 0.202, a + 0.202, 1.1, 1.16, 0.05, 0.142, "stripe")
+        ball("Helmet", WEi.P(a, 1.95, 0.14), 0.13, "helmet" if k != 3 else "engine_red")
+WEi.box("ExtBox", 4.7, 5.0, 0.9, 1.6, 0.0, 0.18, "sign_red")
+
+# ---------------------------------------------------------------- the wrecked engine (east bay)
+# A pumper left where it stood: cab toward the street, flat tires, the ladder half off its rack.
+# Solid (cab, body and wheels in one box body); thin bits walk-through.
+EX0, EX1, EZ0, EZ1 = 9.25, 11.55, 0.7, 5.7
+with clutter("Engine", col=("box", ("EngineBody", "EngineCab", "EngineBumper")), separate=True):
+    box("EngineBody", EX0, EX1, 0.55, 2.05, 2.5, EZ1, "engine_red", collide=False)
+    box("EngineCab", EX0 + 0.04, EX1 - 0.04, 0.55, 2.3, EZ0 + 0.25, 2.5, "engine_red", collide=False)
+    box("EngineBumper", EX0 - 0.03, EX1 + 0.03, 0.4, 0.62, EZ0, EZ0 + 0.25, "chrome", collide=False)
+    box("EngineWindshield", EX0 + 0.16, EX1 - 0.16, 1.45, 2.15, EZ0 + 0.235, EZ0 + 0.245, "glass_dirty", collide=False)
+    box("EngineGrille", EX0 + 0.5, EX1 - 0.5, 0.7, 1.3, EZ0 + 0.232, EZ0 + 0.246, "steel_dk", collide=False)
+    for (x, mk) in ((EX0 + 0.3, "sec_light"), (EX1 - 0.3, "bulb_dead")):
+        tube("EngineHeadlamp", (x, 1.0, EZ0 + 0.2), (x, 1.0, EZ0 + 0.26), 0.11, mk, 10)
+    box("EngineLightbar", EX0 + 0.35, EX1 - 0.35, 2.3, 2.44, 1.2, 1.5, "sign_red", collide=False)
+    for (z0, z1) in ((2.8, 3.7), (3.8, 4.7)):
+        for x, s in ((EX0, -1), (EX1, 1)):
+            box("EngineLocker", min(x, x + s * 0.02), max(x, x + s * 0.02), 0.75, 1.55, z0, z1, "steel", collide=False)
+    box("EngineStripe", EX0 - 0.012, EX1 + 0.012, 1.62, 1.74, 0.98, EZ1 - 0.05, "white", collide=False)
+    box("EngineDeck", EX0 + 0.1, EX1 - 0.1, 2.05, 2.11, 2.6, EZ1 - 0.1, "steel_dk", collide=False)
+    tube("EngineReel", (EX0 + 0.5, 1.2, EZ1 + 0.0), (EX1 - 0.5, 1.2, EZ1 + 0.0), 0.3, "hose", 12)
+    for (x, s) in ((EX0, -1), (EX1, 1)):
+        for z in (1.5, 4.6):
+            tube("EngineWheel", (x + s * 0.02, 0.42, z), (x - s * 0.26, 0.42, z), 0.42, "tire", 12)
+            tube("EngineHub", (x + s * 0.035, 0.42, z), (x + s * 0.02, 0.42, z), 0.2, "steel", 10)
+    # the ladder: two rails and rungs, its front end slid off the rack onto the cab roof
+    for dx in (-0.2, 0.2):
+        tube("LadderRail", (10.4 + dx, 2.36, 1.3), (10.4 + dx, 2.2, 5.5), 0.03, "steel", 5)
+    for k in range(9):
+        z = 1.5 + k * 0.48
+        y = 2.36 - 0.16 * (z - 1.3) / 4.2
+        tube("LadderRung", (10.2, y, z), (10.6, y, z), 0.018, "steel", 4)
+
+# ---------------------------------------------------------------- lights
+# One live fitting per room carries the room's light (prop_audit's light_source); dead tubes
+# stay dark, a loose one blinks.
+def _room_tubes(pts, axis, ceil, seed, dead=(), loose=(), rng=6.5, **kw):
+    live = []
+    for j, (x, z) in enumerate(pts):
+        tube_light((x, ceil - 0.005, z), 1.3, axis, seed + j, dead=j in dead, hang=18 if j in loose else 0)
+        if j not in dead:
+            live.append((x, ceil, z))
+    state = "blink" if any(j in loose for j in range(len(pts))) else ("flicker" if len(live) == 1 and len(pts) > 1 else "on")
+    return light_over("tube", live, state, rng=rng, **kw)
+
+
+_room_tubes([(6.3, 3.0), (10.9, 3.0)], "z", 3.7, 9300, dead=(1,), rng=8.0, shadow=True)       # bays
+_room_tubes([(6.0, 8.0), (10.6, 8.0)], "x", 3.7, 9310, loose=(1,))                             # gear room
+_room_tubes([(6.2, 2.6), (6.2, 6.4)], "x", 7.7, 9320, dead=(0,))                               # bunk room
+_room_tubes([(10.9, 6.9)], "x", 7.7, 9330)                                                     # day room
+_room_tubes([(6.2, 2.6), (6.2, 6.4)], "x", 11.7, 9340)                                         # office
+_room_tubes([(10.6, 5.6)], "x", 11.7, 9350, rng=5.5)                                           # store
+for f in range(3):
+    ceil = 4.0 * f + 3.7 if f < 2 else 11.7
+    _room_tubes([(1.9, 8.6)], "x", ceil, 9360 + f, rng=5.5)                                    # stair hall
+# Exit signs over the street door and the gear room door.
+WS.inner(T).box("ExitSign", 1.0, 1.6, 2.62, 2.84, 0.0, 0.08, "exit")
+WG.box("ExitSign", 4.7, 5.3, 2.5, 2.7, 0.0, 0.08, "exit")
+
+# ---------------------------------------------------------------- upper floors: walls
+r = rnd(9401)
+Wb = WF("z", 3.8, 1)  # bunk room, west wall: a row of name plates over where the beds stand
+for zc in (3.2, 4.9, 6.6):  # over the three beds (fire_station.tscn)
+    Wb.box("NamePlate", zc - 0.25, zc + 0.25, 5.9, 6.05, 0.0, 0.02, "brassy")
+Wd = WF("z", X1 - T, -1)  # day room, east wall over the sofa: a map of the district
+Wd.box("MapFrame", 7.35, 8.45, 5.6, 6.7, 0.0, 0.03, "city_oak")
+Wd.box("Map", 7.41, 8.39, 5.66, 6.64, 0.03, 0.036, "poster2")
+Wo = WF("z", 3.8, 1)  # office, west wall: framed photos of old crews
+for k in range(4):
+    a = 2.6 + k * 0.9
+    Wo.obox("PhotoFrame", a, 9.7 + r.uniform(-0.08, 0.08), 0.02, 0.3, 0.22, 0.02, "city_oak", tilt=r.uniform(-6, 6))
+    Wo.obox("Photo", a, 9.7, 0.043, 0.24, 0.16, 0.002, "paper", tilt=0)
+for f in range(3):  # painted floor number on the stair hall's back wall
+    WF("x", Z1 - T, -1).box("FloorNo", 2.3, 2.9, 4.0 * f + 2.5, 4.0 * f + 3.1, 0.008, 0.01, "sign_red")
+# Paper and dust on the floors, clear of furniture and holes.
+for f in range(3):
+    y0 = 4.0 * f
+    rr = rnd(9500 + f)
+    for p in range(9):
+        px, pz, yaw = rr.uniform(4.2, 12.8), rr.uniform(0.8, 9.2), rr.uniform(0, 180)
+        in_cave = f in (1, 2) and HX0 - 1.3 < px < HX1 + 1.3 and HZ0 - 1.3 < pz < HZ1 + 1.3
+        in_pole = POLE[0] - 0.3 < px < POLE[1] + 0.3 and POLE[2] - 0.3 < pz < POLE[3] + 0.3
+        in_corner = f == 2 and px > 10.0 and pz > 6.8
+        in_engine = f == 0 and (EX0 - 0.6 < px < EX1 + 0.6 and pz < EZ1 + 0.6 or 5.7 < pz < 6.6 or px < 8.6 and pz < 2.2)
+        if clear_of(SPOTS, px, y0, pz) and not (in_cave or in_pole or in_corner or in_engine):
+            obox("Paper", (px, y0 + (0.023 if y0 == 0.0 else 0.008), pz), (0.11, 0.002, 0.15), "paper", yaw=yaw)
+
+# ---------------------------------------------------------------- pipes, vines, weeds, grime
+downpipe(WS, X1 - 0.75, TOP - 0.55)
+downpipe(WN, 0.5, TOP - 0.55)
+downpipe(WN, 8.9, TOP - 0.55)
+downpipe(WE, 0.5, TOP - 0.55)
+vine(WW, 6.0, 0.1, 7.0, 9601, spread=1.0)
+vine(WN, 3.0, 0.1, 5.5, 9602, spread=0.9)
+vine(WE, 9.5, 0.1, 6.0, 9603, spread=0.45)
+vine(TOWER_FACES[3], 1.2, 12.25, 2.4, 9604, spread=0.6, leaves=2)
+for (W, a0, a1, s) in ((WS, 0.0, 4.2, 9611), (WS, 8.4, X1, 9612), (WN, 0.0, 9.0, 9613), (WW, 0.0, Z1, 9614), (WE, 5.0, Z1, 9615)):
+    weeds_along(W, a0, a1, s)
+r = rnd(9621)
+for (W, a0, a1, top) in ((WS, TW, X1, TOP), (WN, 0.0, 9.6, TOP), (WW, TW, Z1, TOP), (WE, 0.0, 6.4, TOP)):
+    a = a0 + 0.4
+    while a < a1 - 0.8:
+        w = r.uniform(0.3, 0.9)
+        streak(W, a, a + w, top - 0.55 - r.uniform(1.0, 2.6), top - 0.56, 0.07)
+        a += w + r.uniform(0.6, 2.2)
+
+# ---------------------------------------------------------------- the roof
+# Low clutter only: vents, drains, puddles, a pipe run on sleepers, the old siren horn on a
+# short post by the tower (hung on the tower wall, out of the way).
+for (x, z) in ((5.5, 2.0), (9.0, 7.5), (12.0, 2.5), (6.5, 8.6)):
+    tube("Vent", (x, 12.0, z), (x, 12.3, z), 0.08, "steel", 8)
+    obox("VentCap", (x, 12.34, z), (0.16, 0.04, 0.16), "steel", yaw=22)
+for (x, z) in ((12.7, 0.8), (4.3, 9.3), (0.8, 9.3)):
+    box("Drain", x - 0.15, x + 0.15, 12.0, 12.02, z - 0.15, z + 0.15, "steel_dk", collide=False)
+for x in (5, 7, 9, 11):
+    box("Sleeper", x - 0.1, x + 0.1, 12.0, 12.08, 5.0, 5.4, "city_wood_dark", collide=False)
+tube("RoofPipe", (4.4, 12.15, 5.2), (12.0, 12.15, 5.2), 0.07, "pipe", 8)
+for (x0, x1, z0, z1) in ((5.0, 7.0, 6.2, 7.6), (9.5, 11.5, 1.2, 2.6)):
+    box("Puddle", x0, x1, 12.008, 12.01, z0, z1, "city_grime", collide=False)
+TE = TOWER_FACES[3]  # the tower's roof-side (east) face
+TE.box("SirenBracket", 1.75, 2.05, 13.0, 13.1, 0.0, 0.5, "steel_dk")
+TE.tube("SirenHorn", (1.9, 13.25, 0.25), (1.9, 13.25, 0.75), 0.2, "sign_red", sides=10)
+TE.tube("SirenBody", (1.9, 13.1, 0.3), (1.9, 13.4, 0.3), 0.14, "steel", sides=8)

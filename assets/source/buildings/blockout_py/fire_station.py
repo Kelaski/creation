@@ -19,10 +19,10 @@ exec(open(PY + "window_mix.py").read())
 WIN_SEED = 9
 WIN_W = 0.8  # half a window's width; sills 1.0 over each floor, heads at 2.4
 # Slots: (side, floor, center along the wall). The ground front is the bays and the door.
-WIN_SLOTS = ([("S", f, xc) for f in (1, 2) for xc in (1.9, 5.6, 8.7, 11.8)]
-             + [("N", 0, 5.5)] + [("N", 1, xc) for xc in (5.5, 8.6, 11.6)] + [("N", 2, xc) for xc in (5.5, 8.6)]
+WIN_SLOTS = ([("S", f, xc) for f in (1, 2) for xc in (1.9, 5.2, 7.2, 10.0, 12.0)]
+             + [("N", 0, 7.6)] + [("N", 1, xc) for xc in (5.0, 7.4, 11.4)] + [("N", 2, xc) for xc in (5.0, 7.4)]
              + [("W", f, zc) for f in (0, 1, 2) for zc in (8.5,)] + [("W", f, 1.3) for f in (1, 2)]
-             + [("E", 0, 7.9)] + [("E", f, zc) for f in (1, 2) for zc in (2.5, 6.0)])
+             + [("E", 0, 7.9)] + [("E", f, zc) for f in (1, 2) for zc in (2.5, 5.4)])
 WIN_CLOSED = set()  # forced boarded by the sightline probe once the station stands on the map
 WIN_OPENED = set()
 WIN_OPEN = set(mix_windows(WIN_SLOTS, WIN_SEED, closed=WIN_CLOSED, opened=WIN_OPENED))
