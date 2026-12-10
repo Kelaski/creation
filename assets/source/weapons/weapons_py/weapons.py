@@ -344,10 +344,10 @@ def ar_akm():
     loft([(-0.1, octp(0.024, 0.024, 0.052, 0.012)), (0.122, octp(0.024, 0.024, 0.05, 0.012))], "gun_lt")
     bx((0.0, 0.0513, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
     bx((0.0, 0.048, 0.12), (0.008, 0.005, 0.008), "gun_dk")                  # cover latch at the back
-    # Rear sight block ahead of the cover (low: the front post alone aims).
+    # Rear sight block ahead of the cover; its leaf is gone: the red dot replaces it.
     loft([(-0.165, octp(0.015, 0.02, 0.057, 0.006)), (-0.1, octp(0.015, 0.02, 0.057, 0.006))], "gun")
-    bx((0.0, 0.0595, -0.13), (0.008, 0.003, 0.016), "gun_dk", pitch=4)        # slim sight leaf, top ~0.063
-    tb((-0.0095, 0.0595, -0.14), (0.0095, 0.0595, -0.14), 0.003, "gun_dk", sides=10)   # its range slider, below the sight line
+    bx((0.0, 0.0585, -0.13), (0.008, 0.0025, 0.014), "gun_dk")                # the leaf's empty seat
+    red_dot()
     # Rivets and the trunnion plates, both sides.
     for side in (-1, 1):
         bx((side * 0.0275, -0.012, -0.12), (0.0015, 0.02, 0.022), "gun_dk")   # front trunnion plate
@@ -417,9 +417,75 @@ def ar_akm():
     # Charging handle on the right (racked on an empty reload): a stalk and a round knob.
     bx((0.0365, 0.022, 0.03), (0.0075, 0.004, 0.005), "gun_dk", p="Charge")
     tb((0.042, 0.022, 0.03), (0.052, 0.022, 0.03), 0.0075, "gun_dk", sides=10, p="Charge")
-    sights((0.0, 0.076, 0.07), (0.0, 0.076, -0.5))
+    sights((0.0, RD_Y, 0.07), (0.0, RD_Y, RD_LENS_Z))   # the dot's line; SightFront on the lens
     muzzle(-0.578, 0.0)
     return {"Mag": (0.0, -0.04, -0.075), "Charge": (0.036, 0.022, 0.03)}
+
+
+# Red dot (docs/decisions/2026-12-10-ak-red-dot.md; references: creation-reference weapons/akm/red-dot):
+# a chunky open reflex sight on an AK side-rail mount that arches over the dust cover from the left,
+# set well back over the cover so its window frames a good share of the screen when aiming. The dot's
+# line sits RD_Y high, 3 cm over the front post tip (0.076), and the window's floor RD_BOT is high
+# enough that the post shows in the lower third of the window (lower-third co-witness). The glass is
+# its own part, "Lens": Godot draws it as tinted glass for others and with the dot shader in your own
+# view (player/view_lens.gdshader).
+RD_Y = 0.106        # the sight line: where the window's straight sides meet its round top
+RD_LENS_Z = 0.045   # the glass
+RD_R = 0.022        # the window: straight sides from RD_BOT up to RD_Y, a round top of this radius
+RD_BOT = 0.09
+RD_W = 0.0065       # the frame's thickness round the window
+
+
+def red_dot():
+    hood_z0, hood_z1 = RD_LENS_Z - 0.008, RD_LENS_Z + 0.008
+    ro = RD_R + RD_W
+    sill = 0.0725   # the hood stands on the optic base
+    # Side rail on the receiver's left, the mount's clamp on it and its throw lever.
+    bx((-0.0295, -0.004, 0.02), (0.0025, 0.012, 0.06), "gun_dk")                  # dovetail rail
+    bx((-0.036, -0.004, 0.052), (0.0055, 0.016, 0.03), "gun")                     # clamp block
+    for z in (0.034, 0.07):
+        screw((-0.0415, -0.004, z), "x", r=0.0042)
+    bx((-0.0435, -0.017, 0.05), (0.002, 0.0035, 0.026), "gun_dk", pitch=-8)       # throw lever, lying back
+    tb((-0.0435, -0.017, 0.074), (-0.0475, -0.017, 0.074), 0.005, "acc_ar", sides=10)   # its blue tab
+    # The arm climbs outside the dust cover and turns over it into the platform the optic sits on.
+    part("Body", hull("P", [(x, y, z) for z in (0.024, 0.08) for (x, y) in
+                            ((-0.04, 0.0), (-0.032, 0.0), (-0.04, 0.056), (-0.032, 0.062), (-0.036, 0.066))],
+                      "gun", collide=False))
+    for z in (0.038, 0.066):                                                       # lightening cuts on the arm
+        bx((-0.0405, 0.03, z), (0.0008, 0.014, 0.008), "gun_dk")
+    loft([(0.02, octp(0.03, 0.059, 0.067, 0.003)), (0.084, octp(0.03, 0.059, 0.067, 0.003))], "gun")   # platform
+    bx((0.0, 0.063, 0.06), (0.032, 0.0025, 0.0025), "gun_dk")                     # recoil lug across it
+    loft([(0.026, octp(0.0295, 0.0655, 0.0735, 0.0025)), (0.082, octp(0.0265, 0.0655, 0.072, 0.0025))], "gun_lt")  # optic base
+    # Hood: a deep sill, two side posts and a round top: a tough, chunky window.
+    for sx in (-1, 1):
+        bx((sx * (RD_R + RD_W * 0.5), (sill + RD_Y) * 0.5, RD_LENS_Z),
+           (RD_W * 0.5, (RD_Y - sill) * 0.5 + 0.0005, (hood_z1 - hood_z0) * 0.5), "gun")
+        screw((sx * (ro + 0.0002), 0.084, RD_LENS_Z), "x", r=0.0032)
+    bx((0.0, (sill + RD_BOT) * 0.5, RD_LENS_Z), (RD_R + 0.0005, (RD_BOT - sill) * 0.5, (hood_z1 - hood_z0) * 0.5), "gun")
+    bx((0.0, 0.08, hood_z0 - 0.0006), (0.012, 0.004, 0.0008), "sticker")        # warning sticker on the sill's face
+    arc_band(0.0, RD_Y, hood_z0, hood_z1, RD_R, ro, 0.0, 180.0, "gun", n=18)
+    arc_band(0.0, RD_Y, hood_z0 - 0.0015, hood_z0, RD_R - 0.0015, ro + 0.001, -2.0, 182.0, "gun_dk", n=18)   # front lip
+    arc_band(0.0, RD_Y, hood_z0 + 0.003, hood_z0 + 0.009, ro - 0.0005, ro + 0.0013, 62.0, 118.0, "tape", n=6)   # a strip of tape on the hood
+    # The emitter block behind the window, kept low under the line of sight: brightness buttons on
+    # the left, battery cap and blue windage turret on the right.
+    loft([(hood_z1 - 0.001, octp(0.025, 0.07, 0.081, 0.004)), (0.079, octp(0.022, 0.07, 0.079, 0.004))], "gun")
+    for z in (hood_z1 + 0.006, hood_z1 + 0.015):
+        bx((-0.0235, 0.0755, z), (0.002, 0.0028, 0.0035), "gun_dk")               # + / - buttons
+    tb((0.021, 0.0755, hood_z1 + 0.01), (0.027, 0.0755, hood_z1 + 0.01), 0.005, "acc_ar", sides=12)
+    for x in (0.0235, 0.0252):
+        tb((x - 0.0006, 0.0755, hood_z1 + 0.01), (x + 0.0006, 0.0755, hood_z1 + 0.01), 0.0063, "gun_dk", sides=12)   # grip rings
+    tb((0.0, 0.0755, 0.078), (0.0, 0.0755, 0.0815), 0.0042, "gun_lt", sides=12)   # battery cap on the back
+    bx((0.0, 0.0755, 0.0817), (0.003, 0.0006, 0.0015), "gun_dk")                  # its coin slot
+    # The glass: one D-shaped pane seated in the hood's posts, sill and top.
+    pts = []
+    for i in range(17):
+        t = math.pi * i / 16
+        for z in (RD_LENS_Z - 0.0015, RD_LENS_Z + 0.0015):
+            pts.append((math.cos(t) * (RD_R + 0.0005), RD_Y + math.sin(t) * (RD_R + 0.0005), z))
+    for sx in (-1, 1):
+        for z in (RD_LENS_Z - 0.0015, RD_LENS_Z + 0.0015):
+            pts.append((sx * (RD_R + 0.0005), RD_BOT - 0.0005, z))
+    part("Lens", hull("P", pts, "lens", collide=False))
 
 
 def octp(hw, y0, y1, ch):

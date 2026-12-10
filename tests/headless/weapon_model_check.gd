@@ -29,6 +29,7 @@ func _ready() -> void:
 	test_bolt_slot()
 	test_round_seat()
 	test_hands()
+	test_red_dot()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -405,3 +406,32 @@ func test_hands() -> void:
 	_check(half.distance_to(start) > 0.01 and half.distance_to(target) > 0.01, "hands: the hand travels to its new hold (not a jump)")
 	_check(hands.position_of(&"L").distance_to(target) < 0.001, "hands: it reaches the shell within REACH_TIME")
 	sg.queue_free()
+
+
+## The AK's red dot (docs/decisions/2026-12-10-ak-red-dot.md): a lens on the sight line, raised above
+## the front post so the post shows low in the window; tinted glass for everyone, and your own view
+## draws it with the lens shader that puts the dot where the bore points. No other gun has one.
+func test_red_dot() -> void:
+	var m: Node3D = WeaponModel.build("ar")
+	var lens := m.get_node_or_null(^"Lens") as MeshInstance3D
+	_check(lens != null and lens.mesh != null, "ar: the red dot has a lens")
+	if lens == null or lens.mesh == null:
+		m.free()
+		return
+	var rear := m.get_node(^"SightRear") as Node3D
+	var front := m.get_node(^"SightFront") as Node3D
+	var y: float = rear.position.y
+	_check(is_equal_approx(front.position.y, y) and absf(rear.position.x) < 0.0001, "ar: the sight line is level on the center line (y %.3f)" % y)
+	_check(y - 0.076 >= 0.018, "ar: the dot sits %.1f cm above the front post tip, so the post shows low in the window" % ((y - 0.076) * 100.0))
+	var box: AABB = lens.transform * lens.get_aabb()
+	_check(box.position.x < -0.015 and box.end.x > 0.015 and box.position.y < y - 0.015 and box.end.y > y + 0.015, "ar: the lens window spans the sight line (%s)" % box)
+	_check(front.position.z <= box.end.z + 0.001 and front.position.z >= box.position.z - 0.001, "ar: SightFront marks the lens (z %.3f)" % front.position.z)
+	var glass := lens.get_active_material(0) as BaseMaterial3D
+	_check(glass != null and glass.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "ar: others see tinted, see-through glass")
+	var view: ShaderMaterial = ViewModel.lens_material()
+	_check(view != null and view.shader != null and view.shader.resource_path == "res://player/view_lens.gdshader", "your own lens draws with the dot shader")
+	m.free()
+	for id: String in ["shotgun", "sniper", "gl", "bat"]:
+		var o: Node3D = WeaponModel.build(id)
+		_check(o.get_node_or_null(^"Lens") == null, "%s: no red dot" % id)
+		o.free()
