@@ -61,6 +61,8 @@ var lag_ticks: float = 0.0
 var _lag_target: float = 0.0
 var _lag_samples: PackedFloat32Array = []  ## host: lateness each frame, oldest first
 var _lag_sent_at: float = -1.0
+var _respawns_seen: int = 0  ## Life.respawn_count as last drawn
+var _hold_tick: int = -1  ## drawn no earlier than this tick (a respawn just showed); -1: no hold
 var _player: Player
 
 
@@ -198,6 +200,17 @@ func _process(delta: float) -> void:
 	if shown_tick < 0.0:
 		return
 	var draw: float = minf(shown_tick - lag_ticks, float(final_tick()))  # past the final tick: lagging
+	# A respawn shows at once (PlayerVisuals follows the newest state's Life), but the body is drawn
+	# in the past, where it still lies where it died: it would show there, then slide to its spawn.
+	# So it is drawn at the newest state until the drawn time has caught up with the respawn.
+	if _player.life.respawn_count != _respawns_seen:
+		_respawns_seen = _player.life.respawn_count
+		_hold_tick = NetworkTime.tick if _player.multiplayer.is_server() else final_tick()
+	if _hold_tick >= 0:
+		if draw >= float(_hold_tick):
+			_hold_tick = -1
+		else:
+			draw = float(_hold_tick)
 	var at: int = floori(draw)
 	var search: int = roundi(_ticks(SEARCH_S))
 	var a: int = -1
