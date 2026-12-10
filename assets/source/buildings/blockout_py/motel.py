@@ -51,7 +51,7 @@ def _boards(side, fn, face, out):
 DOOR_LOBBY = (13.9, 15.1, 0.0, 2.4)     # street door, its glass door gone
 WIN_LOBBY = (15.6, 17.3, 0.8, 2.6)      # the lobby's picture window, smashed out
 DOOR_COURT = (4.0, 5.2, 0.0, 2.3)       # wing court wall (along z): lobby to the court
-DOOR_BALC = (8.7, 9.9, 4.0, 6.3)        # wing court wall, floor 2: onto the balcony
+DOOR_BALC = (8.45, 9.65, 4.0, 6.3)        # wing court wall, floor 2: onto the balcony
 ROOM_DOORS = {(0, 0): (0.9, 2.1), (0, 2): (9.3, 10.5), (1, 0): (0.9, 2.1), (1, 1): (5.0, 6.2), (1, 2): (9.3, 10.5)}  # (floor, room): x0, x1
 BLOWN_FRONT = [(4.9, 8.0, 0.0, 2.9), (5.5, 7.4, 2.9, 3.5)]   # room 102's court wall, blown in
 BLOWN_BACK = [(9.4, 12.2, 0.0, 2.8), (10.0, 11.6, 2.8, 3.4)]  # room 103's back wall, blown out
@@ -97,15 +97,15 @@ box("WallRail", HATCH[0] - 0.1, HATCH[0], 8.0, 9.0, HATCH[2], HATCH[3], "inner")
 box("WallRail", HATCH[1], HATCH[1] + 0.1, 8.0, 9.0, HATCH[2], HATCH[3], "inner")
 box("WallRail", HATCH[0] - 0.1, HATCH[1] + 0.1, 8.0, 9.0, HATCH[3], HATCH[3] + 0.1, "inner")
 # The balcony walk along the upstairs doors, on posts; its rail is gone over the blast.
-BALC = (0.0, WX, 8.6, CZ)
+BALC = (0.0, WX, 8.0, CZ)   # 2 m deep: a clear run out of every upstairs door
 slab("FloorBalcony", BALC[0], BALC[1], BALC[2], BALC[3], 4.0)   # a walkway: a floor, like the rooms behind it
 RAIL_GAP = (5.2, 7.7)
-box("WallRail", 0.0, RAIL_GAP[0], 4.0, 5.0, 8.6, 8.7, "inner")
-box("WallRail", RAIL_GAP[1], WX, 4.0, 5.0, 8.6, 8.7, "inner")
-box("WallRail", 0.0, 0.1, 4.0, 5.0, 8.7, CZ, "inner")
+box("WallRail", 0.0, RAIL_GAP[0], 4.0, 5.0, BALC[2], BALC[2] + 0.1, "inner")
+box("WallRail", RAIL_GAP[1], WX, 4.0, 5.0, BALC[2], BALC[2] + 0.1, "inner")
+box("WallRail", 0.0, 0.1, 4.0, 5.0, BALC[2] + 0.1, CZ, "inner")
 POSTS = (0.1, 4.3, 8.6, 12.7)
 for x in POSTS:
-    box("Post", x - 0.1, x + 0.1, 0.0, 3.7, 8.6, 8.8, "wall")
+    box("Post", x - 0.1, x + 0.1, 0.0, 3.7, BALC[2], BALC[2] + 0.2, "wall")
 
 # ---------------- Interior walls ----------------
 for f in range(2):
@@ -117,7 +117,7 @@ for f in range(2):
 OFFICE_DOOR = (13.6, 14.8, 0.0, 2.3)
 wall_x("WallOffice", 9.1, 9.4, WX + T, LA[0], 0.0, 3.7, [OFFICE_DOOR], mkey="inner")
 # Wing, floor 2: room 205 in front; a landing behind it links the stair, the balcony door and 205.
-DOOR_205 = (15.0, 16.2, 4.0, 6.3)
+DOOR_205 = (13.4, 14.6, 4.0, 6.3)   # clear of the roof flight's foot
 wall_x("Wall205", 8.0, 8.3, WX + T, X1 - T, 4.0, 7.7, [DOOR_205], mkey="inner")
 
 # ---------------- Markers ----------------

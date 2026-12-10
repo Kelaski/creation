@@ -120,8 +120,8 @@ for (W, a0, a1, holes) in ((WF_F, WX, X1, [DOOR_LOBBY, WIN_LOBBY]), (WF_E, 0.0, 
 box("BalcFascia", 0.0, WX, 3.66, 4.03, BALC[2] - 0.04, BALC[2], "trim_w", collide=False)
 box("BalcFascia", -0.04, 0.0, 3.66, 4.03, BALC[2] - 0.04, CZ, "trim_w", collide=False)
 for x in POSTS:
-    rbox("PostFoot", x - 0.16, x + 0.16, 0.0, 0.22, 8.54, 8.86, 0.03, "city_concrete")
-    rbox("PostHead", x - 0.15, x + 0.15, 3.5, 3.66, 8.55, 8.85, 0.03, "trim_w")
+    rbox("PostFoot", x - 0.16, x + 0.16, 0.0, 0.22, BALC[2] - 0.06, BALC[2] + 0.26, 0.03, "city_concrete")
+    rbox("PostHead", x - 0.15, x + 0.15, 3.5, 3.66, BALC[2] - 0.05, BALC[2] + 0.25, 0.03, "trim_w")
 RZ = BALC[2] + 0.05
 for (x0, x1) in ((0.05, RAIL_GAP[0]), (RAIL_GAP[1], WX - 0.05)):
     for y in (4.98, 4.62, 4.26):

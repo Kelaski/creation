@@ -150,7 +150,7 @@ for (ax, e, u0, u1, s) in (("x", z0, x0, x1, -1), ("z", x0, z0, z1, -1), ("z", x
 # ---------------------------------------------------------------- bay B: the wrecked car
 # A sedan nose-in behind the shut door, hood up, one front wheel gone (the hub on a stand), its
 # back end under the fallen roof.
-CXa, CXb, CZa, CZb = 4.25, 5.95, 8.2, 12.3
+CXa, CXb, CZa, CZb = 2.6, 4.3, 8.2, 12.3   # clear of the office door's run
 CM = (CXa + CXb) / 2
 
 

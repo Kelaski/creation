@@ -19,7 +19,7 @@ X1, Z1 = 9.0, 11.0
 PZ = 7.2     # the back partition's front face (0.3 thick), both floors
 AX = 4.3     # floor 2: the wall between the apartments, its west face
 TOP = 8.6    # parapet 0.6 over the roof
-SL = (9.1, Z1 - T)   # the stair's lane (z)
+SL = (9.5, Z1 - T)   # the stair's lane (z): the corridor beside it is 1.9 m, a clear run out of every door
 SX0, SX1 = 7.6, 2.6  # it climbs west from x 7.6 (y 0) to x 2.6 (y 4); its foot opens east onto the corridor's end
 
 exec(open(PY + "window_mix.py").read())

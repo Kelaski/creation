@@ -80,7 +80,7 @@ for (W, opens) in ((WF_F, F_OPEN), (WF_E, E_OPEN)):
         i += 1
 doorway(WF_F, DOOR_FRONT[0], DOOR_FRONT[1], 2.4, T, mk="dn_chrome", step=0.6, state="empty")
 # its glass door, torn off its top hinge and leaning out against the frame
-glass_door((DOOR_FRONT[0] + 0.02, 0.02, -0.06), 1.0, 2.25, yaw=-68, roll=5)
+glass_door((DOOR_FRONT[0] + 0.02, 0.02, -0.06), 1.0, 2.25, yaw=-104, roll=5)   # swung right back: the doorway stays clear
 doorway(WF_B, DOOR_BACK[0], DOOR_BACK[1], 2.3, T, mk="frame", step=0.5, state="working", paint="paintwood_red")
 WK = WF("z", KX, -1)        # the partition, dining side
 WKi = WF("z", KX + T, 1)    # the partition, kitchen side
@@ -254,13 +254,13 @@ hull("Hood", [(5.95, 2.1, 0.32), (6.95, 2.1, 0.32), (5.95, 2.1, 1.1), (6.95, 2.1
 box("HoodDuct", 6.25, 6.65, 2.6, ROOF - 0.3, 0.34, 0.68, "hood", collide=False)
 box("HoodLip", 5.94, 6.96, 2.06, 2.1, 0.31, 1.11, "steel_dk", collide=False)
 with clutter("PrepTable", col=("box", ("PrepTop",)), separate=True):
-    rbox("PrepTop", 7.2, 8.2, 0.84, 0.9, 5.0, 5.85, 0.015, "dn_chrome")
-    box("PrepShelf", 7.24, 8.16, 0.25, 0.28, 5.04, 5.81, "dn_chrome", collide=False)
-    for x in (7.25, 8.15):
-        for z in (5.05, 5.8):
+    rbox("PrepTop", 5.93, 6.5, 0.84, 0.9, 1.55, 3.25, 0.015, "dn_chrome")   # the pass table under the serving hatch, clear of both doors
+    box("PrepShelf", 5.97, 6.46, 0.25, 0.28, 1.59, 3.21, "dn_chrome", collide=False)
+    for x in (5.98, 6.45):
+        for z in (1.6, 3.2):
             tube("PrepLeg", (x, 0.015, z), (x, 0.84, z), 0.022, "dn_chrome", 6)
-tube("Pot", (7.6, 0.9, 5.4), (7.6, 1.12, 5.4), 0.15, "steel", 12)
-tube("Pot", (7.5, 0.28, 5.4), (7.5, 0.42, 5.4), 0.13, "steel", 12)
+tube("Pot", (6.2, 0.9, 2.0), (6.2, 1.12, 2.0), 0.15, "steel", 12)
+tube("Pot", (6.22, 0.28, 2.8), (6.22, 0.42, 2.8), 0.13, "steel", 12)
 WEi = WF("z", X1 - T, -1)
 WEi.tube("PanRail", (0.7, 1.95, 0.05), (3.2, 1.95, 0.05), 0.012, "dn_chrome", sides=6)
 r = rnd(5701)

@@ -27,7 +27,7 @@ extends MoveTestBase
 ##     one is still on its way when the host frees the map at back-to-lobby.
 
 const ARENA: PackedScene = preload("res://maps/arena_small_01.tscn")
-const WORKING_LEAVES: int = 16  ## 15 working doorways in the proud records, the library's double
+const WORKING_LEAVES: int = 14  ## the working doorways in the six buildings. proud records, all single leaves
 const GAP_STEP: float = 0.01
 const MASK_THROUGH: int = 1 | 2 | 8 | 16  ## floor, wall, door, solid: what closes a doorway
 
