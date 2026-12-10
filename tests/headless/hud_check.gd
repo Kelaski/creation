@@ -32,6 +32,7 @@ func _ready() -> void:
 	await _bubble_vignette()
 	await _death_screen()
 	await _minimap()
+	await _still_overlay()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -724,3 +725,51 @@ func _name_tags() -> void:
 		await get_tree().process_frame
 	_check(tag != null and not tag.visible, "name tag: hidden once the crosshair leaves")
 	other.free()
+
+
+## Dev builds: standing still for over 2 s shows the picture at the top of your screen; moving,
+## dying or a menu hides it, and a live build never shows it.
+func _still_overlay() -> void:
+	var o: StillOverlay = _hud.still_overlay
+	_check(o != null and o.texture != null, "the stand-still picture is loaded")
+	_check(o != null and o.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the picture never takes the mouse")
+	_p.life.alive = true
+	_p.velocity = Vector3.ZERO
+	_p.input.move = Vector2.ZERO
+	PlayerInput.menu_open = false
+	o.reset()
+	for i: int in 90:
+		await get_tree().process_frame
+	_check(not o.visible, "still for 1.5 s: no picture yet")
+	for i: int in 45:
+		await get_tree().process_frame
+	_check(o.visible, "still for over 2 s: the picture shows")
+	var top: float = o.get_global_rect().position.y
+	_check(top < 40.0 and absf(o.get_global_rect().get_center().x - o.get_viewport_rect().size.x * 0.5) < 2.0, "it sits at the top center (top %.0f)" % top)
+	_p.input.move = Vector2(0.0, -1.0)
+	o.step(1.0 / 60.0)
+	_check(not o.visible, "a movement key hides it at once")
+	_p.input.move = Vector2.ZERO
+	o.step(3.0)
+	_check(o.visible, "still again for 2 s: back")
+	_p.velocity = Vector3(4.0, 0.0, 0.0)
+	o.step(1.0 / 60.0)
+	_check(not o.visible, "sliding or flung with no key held: hidden")
+	_p.velocity = Vector3(0.0, -6.0, 0.0)
+	o.step(3.0)
+	_check(o.visible, "only horizontal speed counts (falling straight down still counts as still)")
+	_p.velocity = Vector3.ZERO
+	PlayerInput.menu_open = true
+	o.step(3.0)
+	_check(not o.visible, "a menu (pause, settings, loadout) hides it")
+	PlayerInput.menu_open = false
+	_p.life.alive = false
+	o.step(3.0)
+	_check(not o.visible, "dead: hidden")
+	_p.life.alive = true
+	DevBalance.live_for_checks = true
+	o.step(3.0)
+	o.step(3.0)
+	_check(not o.visible, "a live build never shows it")
+	DevBalance.live_for_checks = false
+	o.reset()
