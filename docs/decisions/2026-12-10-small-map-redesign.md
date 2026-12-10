@@ -28,3 +28,11 @@ rules; lights out of rollback; generators only.
 ## Open / deferred
 - Round 2: the new roster, the street layout concept, how caved roofs and destroyed corners sit
   with the 2-roof-access rule, and the rim pieces.
+
+## Roof access rule reworded (keter, 2026-12-10)
+"only on the small map there are 2 direct buildings that give you access onto the roofs, and each
+map size scales how many buildings. Other than that anything is allowed to get players onto the
+other roofs". So: the small map has exactly 2 buildings with direct roof access (medium 3, large
+4, as built), and anything else (abilities, wall-runs, ruins) may get players onto the other
+roofs. Replaces the "exactly 2 roof accesses" wording in CLAUDE.md and the project rules. The
+no-new-perch and sightline rules still apply to every roof.
