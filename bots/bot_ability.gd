@@ -29,11 +29,11 @@ const WARP_GAP_MIN: float = 7.0
 const WARP_GAP_MAX: float = 16.0
 const WARP_TRAVEL: float = 13.0
 ## Grapple: a wall this far ahead is worth hooking for travel (m).
-const GRAPPLE_MIN: float = 12.0
+const GRAPPLE_MIN: float = 10.0
 const GRAPPLE_HOLD: float = 1.6
 ## Phantom: a lead this close across the ground but this many times further by route is behind a wall.
-const PHANTOM_NEAR: float = 11.0
-const PHANTOM_DETOUR: float = 2.5
+const PHANTOM_NEAR: float = 16.0
+const PHANTOM_DETOUR: float = 1.8
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -115,7 +115,7 @@ func think(s: Situation) -> void:
 			elif s.target == null and s.straight_ahead > WARP_TRAVEL:
 				_press_next = true  # looking down the route: skip a stretch of it
 		"bubble":
-			if s.hurt_ago < 0.6 and (s.target != null or s.hp < 0.7):
+			if s.hurt_ago < 1.2 and (s.target != null or s.hp < 0.7):
 				_press_next = true
 		"hider":
 			if me.slots.invis_t <= 0.0 and s.target == null and ((s.lead != null and eye.distance_to(s.lead.last_pos) < 45.0) or s.retreating):
@@ -124,7 +124,7 @@ func think(s: Situation) -> void:
 			if s.target == null and (s.lead == null or s.now - s.lead.last_time > 2.5):
 				_press_next = true
 		"rocket_jump":
-			if not me.slots.rocket_armed and me.motor.on_floor_now() and (s.stuck or (s.target != null and (me.weapon.weapon_id == "gl" or _rushed(s)))):
+			if not me.slots.rocket_armed and me.motor.on_floor_now() and (s.stuck or (s.target != null and (me.weapon.weapon_id == "gl" or _rushed(s) or (s.hurt_ago < 1.0 and eye.distance_to(s.target.last_pos) < 25.0)))):
 				_press_next = true
 				_jump_at = s.now + 0.12
 		"grapple":
@@ -135,7 +135,7 @@ func think(s: Situation) -> void:
 				if d > 8.0 and d < 24.0:
 					_press_next = true  # hook them: they are yanked in, and so is the bot
 					_hold_until = s.now + 0.9
-			elif s.target == null and s.route_left > 25.0:
+			elif s.target == null and s.route_left > 16.0:
 				var hook: Vector3 = _hook_point(me, eye)
 				if hook != Vector3.INF:
 					_ask_look(hook, s.now, 0.9)

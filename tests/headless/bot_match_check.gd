@@ -80,7 +80,7 @@ func _run() -> void:
 		if _mode == "ffa" and (active == "magnet" or active == "interlink"):
 			active = "warp"
 		roster[id] = {"name": Bots.name_of(id), "steam_id": 0, "color": i % 8, "team": i % 2,
-				"weapon": WEAPONS[i % WEAPONS.size()], "active": active, "passive": passives[i % passives.size()],
+				"weapon": _env("BOT_SIM_WEAPON", WEAPONS[i % WEAPONS.size()]) if i % 2 == 0 or not OS.has_environment("BOT_SIM_WEAPON") else "ar", "active": active, "passive": passives[i % passives.size()],
 				"in_match": true, "ready": true, "lobby_ready": true, "bot": true, "bot_level": level}
 	_lobby.set("phase", 2)  # Lobby.Phase.IN_MATCH
 	_map = MAP_SCENE.instantiate() as NetTestMap
@@ -114,8 +114,15 @@ func _run() -> void:
 	add_child(rec)
 	rec.start(players.get_child(0) as Player, _map.combat(), "user://bot_match_check_records")
 	var end_tick: int = NetworkTime.tick + int(_seconds * NetworkTime.tickrate)
+	var next_trace: int = NetworkTime.tick
 	while NetworkTime.tick < end_tick:
 		await get_tree().physics_frame
+		if OS.has_environment("BOT_SIM_TRACE") and NetworkTime.tick >= next_trace:
+			next_trace = NetworkTime.tick + 4 * NetworkTime.tickrate
+			for n: Node in players.get_children():
+				var tp := n as Player
+				var tb: BotBrain = _map.bots().brain_of(tp.input.player_id())
+				print("TRACE %5.0f %-8s at %-18s goal %-18s left %5.1f target %s gave_up %s floor %s" % [float(NetworkTime.tick) / NetworkTime.tickrate, tp.name, tp.global_position.snappedf(0.1), tb.move.goal.snappedf(0.1) if tb.move.has_goal else "none", tb.move.distance_left(tp.global_position), tb.target != null, tb.move.gave_up, tp.is_on_floor()])
 	rec.stop()
 	var lines: PackedStringArray = FileAccess.get_file_as_string(rec.path).strip_edges().split("
 ")
@@ -170,9 +177,9 @@ func _report(players: Node) -> void:
 			if int(_uses.get(id, 0)) > 0:
 				users += 1
 		if info:
-			print("INFO %s %-6s %-7s %-11s kills %2d deaths %2d moved %4.0f m (%.1f m/s) still %2.0f%% maxturn %4.0f hits %3d uses %d" % [
+			print("INFO %s %-6s %-7s %-11s kills %2d deaths %2d moved %4.0f m (%.1f m/s) still %2.0f%% maxturn %4.0f hits %3d uses %d at %s" % [
 					Bots.name_of(id), brain.level, p.weapon.weapon_id, active, scores.kills_of(id), scores.deaths_of(id),
-					moved, moved / maxf(alive_s, 0.1), still * 100.0, float(_max_turn.get(id, 0.0)), int(_hits.get(id, 0)), int(_uses.get(id, 0))])
+					moved, moved / maxf(alive_s, 0.1), still * 100.0, float(_max_turn.get(id, 0.0)), int(_hits.get(id, 0)), int(_uses.get(id, 0)), p.global_position.round()])
 		_check(moved > _seconds * 1.5, "%s gets around (%.0f m in %.0f s)" % [Bots.name_of(id), moved, _seconds])
 		_check(still < 0.5, "%s is not stuck standing (%.0f%% of its time still)" % [Bots.name_of(id), still * 100.0])
 		_check(float(_max_turn.get(id, 0.0)) <= brain.skill.max_turn * 1.02 + 1.0, "%s never turns faster than its level (%0.f of %0.f deg/s)" % [Bots.name_of(id), float(_max_turn.get(id, 0.0)), brain.skill.max_turn])

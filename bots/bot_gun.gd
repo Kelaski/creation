@@ -15,7 +15,10 @@ const BURST_RANGE: float = 20.0
 const SCOPE_RANGE: float = 7.0
 const RIFLE_ADS_RANGE: float = 22.0
 ## The bat swings when the target is this close (m): its reach plus the dash a swing gives.
-const BAT_SWING_RANGE: float = 5.0
+const BAT_SWING_RANGE: float = 3.4
+## ...and its hit box stays live for the swing, carried along by the dash: this much of the speed
+## after the dash is added to that range (s). A bat only hurts at speed (BatStats.dmg_speed_min).
+const BAT_CARRY: float = 0.38
 ## The shotgun isn't worth firing past this (m).
 const SHOTGUN_MAX: float = 17.0
 
@@ -96,7 +99,10 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 		"gl":
 			on = on and off_deg < 3.0
 		"bat":
-			on = on and dist < BAT_SWING_RANGE and off_deg < 25.0
+			var bat: BatStats = w.stats() as BatStats
+			var flat: float = Vector2(me.velocity.x, me.velocity.z).length()
+			var after: float = minf(flat + bat.boost, maxf(bat.boost_cap, flat)) if bat != null else flat
+			on = on and dist < BAT_SWING_RANGE + after * BAT_CARRY and off_deg < 20.0
 		"sniper":
 			on = on and off_deg < window and (not ads or w.ads_t > 0.85) and not flicking
 		_:

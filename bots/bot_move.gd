@@ -17,6 +17,9 @@ const STUCK_DIST: float = 0.35
 const STUCK_GIVE_UP: int = 6
 ## Slides while traveling: at least this fast, with this much straight route ahead (m).
 const SLIDE_MIN_SPEED: float = 6.2
+## A route that ends this far from its goal (m), with the goal at least this much lower, is a drop.
+const DROP_GAP: float = 3.0
+const DROP_HEIGHT: float = 1.0
 const SLIDE_STRAIGHT: float = 9.0
 
 var nav: BotNav
@@ -32,6 +35,13 @@ var gave_up: bool = false  ## the goal could not be reached: pick another
 
 var goal: Vector3 = Vector3.ZERO
 var has_goal: bool = false
+## The route ends short of a goal that lies lower (the bot is up on a ledge or roof with no way
+## down on foot): from the route's end it walks on toward the goal and drops off, as people do.
+var drop_off: bool = false
+## Cut off from the streets (BotNav.on_mainland): the way out it is taking (INF: none), straight
+## over whatever is in the way.
+var escape: Vector3 = Vector3.INF
+var _escape_next: float = 0.0
 var route: PackedVector3Array = PackedVector3Array()
 
 var _at: int = 0  ## the route corner being walked to
@@ -69,6 +79,7 @@ func set_goal(from: Vector3, to: Vector3, now: float, refresh: float = 1.5) -> v
 	_route_time = now
 	route = nav.path(from, to) if nav != null and nav.is_ready() else PackedVector3Array([from, to])
 	_at = 1 if route.size() > 1 else 0
+	drop_off = not route.is_empty() and route[route.size() - 1].distance_to(to) > DROP_GAP and to.y < from.y - DROP_HEIGHT
 
 
 ## True within `reach` m of the goal (or of where the route really ends: a goal up on a roof ends
@@ -78,7 +89,7 @@ func arrived(from: Vector3, reach: float = 1.5) -> bool:
 		return true
 	if _flat(from, goal) < reach and absf(from.y - goal.y) < 2.0:
 		return true
-	return not route.is_empty() and _at >= route.size() - 1 and _flat(from, route[route.size() - 1]) < reach
+	return not drop_off and not route.is_empty() and _at >= route.size() - 1 and _flat(from, route[route.size() - 1]) < reach
 
 
 ## Meters of route left.
@@ -99,7 +110,17 @@ func travel(me: Player, now: float, dt: float, skill: BotSkill) -> Vector3:
 		return pos + me.motor.aim_dir() * LOOK_AHEAD + Vector3.UP * 1.4
 	while _at < route.size() - 1 and _flat(pos, route[_at]) < CORNER_REACH:
 		_at += 1
+	if _escaping(me, now):
+		var out: Vector3 = Vector3(escape.x - pos.x, 0.0, escape.z - pos.z)
+		wish = out.normalized() if out.length() > 0.05 else Vector3.ZERO
+		if me.motor.on_floor_now() and _speed(me) < 2.0:
+			jump = true  # a rail, a sill: over it
+			_hold_until = now + 0.6
+		jump_hold = now < _hold_until
+		return escape + Vector3.UP * 1.4
 	var corner: Vector3 = route[_at]
+	if drop_off and _at >= route.size() - 1 and _flat(pos, corner) < CORNER_REACH * 2.0:
+		corner = goal  # the end of the ledge: on toward the goal, over the edge
 	var dir: Vector3 = Vector3(corner.x - pos.x, 0.0, corner.z - pos.z)
 	wish = dir.normalized() if dir.length() > 0.05 else Vector3.ZERO
 	_unstick(me, now, dt)
@@ -133,6 +154,10 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 		along = 0.8
 	elif dist < want_range * 0.6:
 		along = -0.7
+	var bat: bool = rush and me.weapon.weapon_id == "bat"
+	if bat and me.weapon.fire_cd > 0.0 and me.weapon.swing_t <= 0.0 and dist < 7.0:
+		along = 0.25  # between swings: circle them at speed, never stand in their face
+		side = _strafe
 	var w: Vector3 = right * side + fwd * along
 	# Never strafe into a wall or off a ledge: try the other way, then just hold the range.
 	if side != 0.0 and nav != null and not nav.walkable(pos + right * side * 1.3):
@@ -145,12 +170,36 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 	wish = w.normalized() if w.length() > 0.05 else Vector3.ZERO
 	if me.motor.on_floor_now() and rng.randf() < skill.fight_jump_rate * dt:
 		jump = true
-	if rush and skill.slides and me.motor.on_floor_now() and now >= _slide_next \
+	if bat:
+		# A bat only hurts at speed: slide into the approach for the boost, then hop to carry it
+		# through the air into the swing (friction would eat it on the ground).
+		if me.motor.on_floor_now() and now >= _slide_next and _speed(me) > SLIDE_MIN_SPEED and dist > 6.0 and dist < 22.0:
+			slide = true
+			_slide_next = now + 2.1
+		elif me.motor.on_floor_now() and _speed(me) > 8.5 and dist < 12.0:
+			jump = true
+	elif rush and skill.slides and me.motor.on_floor_now() and now >= _slide_next \
 			and _speed(me) > SLIDE_MIN_SPEED and dist > 5.0 and dist < 14.0:
 		slide = true
 		_slide_next = now + rng.randf_range(2.2, 4.0)
 	_stuck_time = 0.0
 	_stuck_pos = pos
+
+
+## Whether the bot is cut off from the streets and has a way out to take (looked for now and then
+## while it stands on the floor of such a place).
+func _escaping(me: Player, now: float) -> bool:
+	if nav == null or not nav.is_ready():
+		return false
+	var pos: Vector3 = me.global_position
+	if me.motor.on_floor_now():
+		if nav.on_mainland(pos):
+			escape = Vector3.INF
+			return false
+		if now >= _escape_next:
+			_escape_next = now + 1.0
+			escape = nav.escape_point(pos, me.get_world_3d().direct_space_state, [me.get_rid()])
+	return escape != Vector3.INF
 
 
 func _begin_tick() -> void:

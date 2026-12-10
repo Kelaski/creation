@@ -107,7 +107,7 @@ func _flee_point(brain: BotBrain, now: float) -> Vector3:
 	var best: Vector3 = pos
 	var best_score: float = -INF
 	for i: int in FLEE_TRIES:
-		var at: Vector3 = brain.nav.random_point()
+		var at: Vector3 = brain.nav.random_mainland_point()
 		var score: float = minf(at.distance_to(pos), 30.0) * 0.3
 		var nearest: float = 60.0
 		for h: Vector3 in hunters:

@@ -166,7 +166,7 @@ func _pick_goal() -> void:
 		return
 	if not _has_roam or _now > _roam_until or move.gave_up or move.arrived(pos, 2.0):
 		for i: int in 6:
-			var at: Vector3 = nav.random_point()
+			var at: Vector3 = nav.random_mainland_point()
 			if at.distance_to(pos) >= ROAM_MIN or i == 5:
 				move.set_goal(pos, at, _now, 0.0)
 				break
