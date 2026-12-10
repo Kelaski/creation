@@ -64,10 +64,15 @@ func _mount(b: Building, nm: String) -> void:
 	var xf: Transform3D = carrier.global_transform
 	var space: PhysicsDirectSpaceState3D = b.get_world_3d().direct_space_state
 	var gaps: PackedFloat32Array = PackedFloat32Array()
+	# The carrier's own solid parts (a blade standing off the wall on brackets) are not the wall.
+	var own: Array[RID] = []
+	for n: Node in carrier.find_children("*", "CollisionObject3D", true, false):
+		own.append((n as CollisionObject3D).get_rid())
 	for c: Vector2 in CORNERS:
 		var from: Vector3 = xf * Vector3(c.x, c.y, -START)
 		var to: Vector3 = xf * Vector3(c.x, c.y, REACH - START)
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
+		q.exclude = own
 		var hit: Dictionary = space.intersect_ray(q)
 		if hit.is_empty():
 			continue

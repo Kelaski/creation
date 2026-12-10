@@ -375,25 +375,41 @@ def rialto():
     inside a pink neon border and a row of bulbs each side (some dead), and beside it a painted
     board with round ends in a chrome rim, bulbs along its top and bottom, a blue neon line under."""
     D = 0.1
-    for x in (-2.15, -0.6, 1.0, 2.3):
+    for x in (-0.6, 1.0, 2.3):
         box("BackPost", x - 0.04, x + 0.04, -0.6, 0.6, -0.04, 0.0, "steel_dk", collide=False)
+    # The blade stands 24 cm off the wall on three bracket arms, clear of the wall's bands and
+    # the cornice's lip (19 cm), so it passes in front of them instead of through them.
     LX0, LX1, LY0, LY1 = -2.75, -1.55, -1.32, 1.56
-    hull("PaintBlade", [(x, y, z) for (x, y) in _round_rect(LX0, LX1, LY0, LY1, 0.25, 5) for z in (-D - 0.04, -0.04)], "paint", collide=False)
-    ZN = -D - 0.11
+    BB, BF = -0.24, -0.36          # the blade's back and front
     CXL = (LX0 + LX1) / 2
+    for y in (-1.0, -0.1, 0.6):
+        box("BladePlate", CXL - 0.3, CXL + 0.3, y - 0.09, y + 0.09, -0.045, 0.0, "steel_dk", collide=False)
+        for x in (CXL - 0.22, CXL + 0.22):
+            box("BladeArm", x - 0.025, x + 0.025, y - 0.025, y + 0.025, BB - 0.02, -0.045, "steel_dk", collide=False)
+            tube("BladeBrace", (x, y - 0.3, BB - 0.01), (x, y - 0.03, -0.05), 0.014, "steel_dk", 5)
+            ball("BladeBolt", (x, y + 0.06, -0.049), 0.016, "sg_chrome", 3, 6)
+    hull("PaintBlade", [(x, y, z) for (x, y) in _round_rect(LX0, LX1, LY0, LY1, 0.25, 5) for z in (BF, BB)], "paint", collide=True)
+    hull("BladeBack", [(x, y, z) for (x, y) in _round_rect(LX0 + 0.05, LX1 - 0.05, LY0 + 0.05, LY1 - 0.05, 0.2, 5) for z in (BB + 0.012, BB - 0.02)], "steel_dk", collide=False)
+    outer, inner = _round_rect(LX0 + 0.02, LX1 - 0.02, LY0 + 0.02, LY1 - 0.02, 0.23, 5), _round_rect(LX0 + 0.06, LX1 - 0.06, LY0 + 0.06, LY1 - 0.06, 0.19, 5)
+    for i in range(len(outer)):
+        j = (i + 1) % len(outer)
+        hull("BladeRim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (BF - 0.012, BF + 0.01)], "sg_chrome", collide=False)
+    tube("BladeConduit", (CXL + 0.4, -1.1, -0.02), (CXL + 0.4, -1.1, BB + 0.01), 0.018, "steel_dk", 6)
+    box("BladeBox", CXL + 0.3, CXL + 0.5, -1.3, -1.06, -0.07, 0.0, "steel_dk", collide=False)
+    ZN = BF - 0.07
     for i, ch in enumerate("RIALTO"):
         y0 = 1.02 - 0.42 * i
-        neon_word(ch, CXL + 0.17, y0, 0.34, 0.32, 0.5, ZN, "neon_red", dead=((0,) if i == 3 else ()), r=0.026, base="NeonWord%d" % i, back=-D - 0.04)
-    neon_line([(LX0 + 0.34, LY1 - 0.1), (LX1 - 0.34, LY1 - 0.1)], ZN, "neon_pink", r=0.016, base="NeonCap", back=-D - 0.04)
-    neon_line([(LX0 + 0.34, LY0 + 0.1), (LX1 - 0.34, LY0 + 0.1)], ZN, "neon_pink", r=0.016, base="NeonFoot", back=-D - 0.04)
+        neon_word(ch, CXL + 0.17, y0, 0.34, 0.32, 0.5, ZN, "neon_red", dead=((0,) if i == 3 else ()), r=0.026, base="NeonWord%d" % i, back=BF)
+    neon_line([(LX0 + 0.34, LY1 - 0.13), (LX1 - 0.34, LY1 - 0.13)], ZN, "neon_pink", r=0.016, base="NeonCap", back=BF)
+    neon_line([(LX0 + 0.34, LY0 + 0.13), (LX1 - 0.34, LY0 + 0.13)], ZN, "neon_pink", r=0.016, base="NeonFoot", back=BF)
     for k in range(12):
         y = LY0 + 0.3 + 0.21 * k
-        for x in (LX0 + 0.12, LX1 - 0.12):
+        for x in (LX0 + 0.16, LX1 - 0.16):
             dead = (k * 7 + (3 if x < CXL else 0)) % 5 == 0
-            tube("BulbCup", (x, y, -D - 0.04), (x, y, -D - 0.06), 0.05, "sg_chrome", 8)
-            ball("BladeBulb", (x, y, -D - 0.085), 0.04, "dark" if dead else "neon_amber", 3, 8)
-    sign_lamp((CXL, 0.9, ZN), (CXL, 0.9, -D), "red", 2.0)
-    sign_lamp((CXL, -0.6, ZN), (CXL, -0.6, -D), "red", 2.0, flicker=True)
+            tube("BulbCup", (x, y, BF + 0.005), (x, y, BF - 0.02), 0.05, "sg_chrome", 8)
+            ball("BladeBulb", (x, y, BF - 0.045), 0.04, "dark" if dead else "neon_amber", 3, 8)
+    sign_lamp((CXL, 0.9, ZN), (CXL, 0.9, BF), "red", 2.0)
+    sign_lamp((CXL, -0.6, ZN), (CXL, -0.6, BF), "red", 2.0, flicker=True)
     BX0, BX1, BY0, BY1 = -1.35, 2.75, -0.42, 0.48
     hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.3, 5) for z in (-D, -0.04)], "paint", collide=False)
     outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.27, 5), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.23, 5)

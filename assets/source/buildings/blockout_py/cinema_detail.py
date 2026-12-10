@@ -105,19 +105,84 @@ for x in [MX0 + 0.3 + 0.5 * i for i in range(13)]:
         k += 1
         tube("BulbSocket", (x, MARQ_Y[0], z), (x, MARQ_Y[0] - 0.03, z), 0.045, "cn_chrome", 8)
         ball("MarqueeBulb", (x, MARQ_Y[0] - 0.06, z), 0.05, "bulb_dead" if k % 3 == 0 else "lit", 4, 8)
-# two chains up to the wall
-for x in (MX0 + 0.5, MX1 - 0.5):
-    tube("MarqueeChain", (x, MARQ_Y[1] + 0.02, MZ0 + 0.1), (x, 6.6, -0.02), 0.018, "steel_dk", 5)
-    WF_F.box("ChainPlate", x - 0.1, x + 0.1, 6.5, 6.7, 0.0, 0.03, "steel_dk")
+# two tie rods up to the wall, clear of the blade sign and under the board's blue line
+for x in (3.9, 7.3):
+    tube("MarqueeChain", (x, MARQ_Y[1] + 0.02, MZ0 + 0.1), (x, 6.05, -0.03), 0.018, "steel_dk", 5)
+    tube("ChainEye", (x - 0.03, MARQ_Y[1] + 0.03, MZ0 + 0.1), (x + 0.03, MARQ_Y[1] + 0.03, MZ0 + 0.1), 0.04, "steel_dk", 8)
+    WF_F.box("ChainPlate", x - 0.1, x + 0.1, 5.93, 6.17, 0.0, 0.045, "steel_dk")
 
 # ---------------------------------------------------------------- box office, poster cases
-# The box office: a rounded kiosk let into the front between the doors.
-with clutter("BoxOffice", col=("hull", ("BoxOfficeBase",)), separate=True):
-    tube("BoxOfficeBase", (5.6, 0.0, -0.25), (5.6, 1.05, -0.25), 0.5, "city_tile_black", 16)
-    tube("BoxOfficeGlass", (5.6, 1.05, -0.25), (5.6, 2.3, -0.25), 0.46, "city_glass_dirty", 16)
-    tube("BoxOfficeCap", (5.6, 2.3, -0.25), (5.6, 2.42, -0.25), 0.54, "cn_red", 16)
-    tube("BoxOfficeSill", (5.6, 1.02, -0.25), (5.6, 1.08, -0.25), 0.53, "cn_chrome", 16)
-WF_F.box("TicketSign", 5.25, 5.95, 2.5, 2.72, 0.0, 0.05, "cn_dark")
+# The box office: a round kiosk standing free under the marquee, between the two doors. Tiled
+# drum, chrome counter, eight glazed bays on chrome posts (one smashed, the two at the back a
+# door), a red drum cap with TICKETS on it, a low roof with a finial; the till still inside.
+KX, KZ, KR = 5.6, -0.66, 0.52
+
+
+def _kring(r, y, n=8, a0=22.5):
+    return [(KX + r * math.sin(math.radians(a0 + 360.0 / n * i)), y, KZ - r * math.cos(math.radians(a0 + 360.0 / n * i))) for i in range(n)]
+
+
+with clutter("BoxOffice", col=("hull", ("BoxOfficeBase", "BoxOfficeCap")), separate=True):
+    tube("BoxOfficePlinth", (KX, 0.0, KZ), (KX, 0.07, KZ), 0.62, "city_concrete", 16)
+    tube("BoxOfficeBase", (KX, 0.07, KZ), (KX, 1.0, KZ), 0.55, "city_tile_black", 16)
+    for y in (0.28, 0.78):
+        tube("BoxOfficeBand", (KX, y, KZ), (KX, y + 0.035, KZ), 0.562, "cn_chrome", 16)
+    tube("BoxOfficeSill", (KX, 1.0, KZ), (KX, 1.06, KZ), 0.62, "cn_chrome", 16)
+    tube("BoxOfficeHead", (KX, 2.1, KZ), (KX, 2.16, KZ), 0.57, "cn_chrome", 16)
+    tube("BoxOfficeCap", (KX, 2.16, KZ), (KX, 2.44, KZ), 0.62, "cn_red", 16)
+    for y in (2.19, 2.39):
+        tube("BoxOfficeCapBand", (KX, y, KZ), (KX, y + 0.022, KZ), 0.632, "cn_chrome", 16)
+    hull("BoxOfficeRoof", [(KX + 0.64 * math.cos(math.radians(22.5 * i)), 2.44, KZ + 0.64 * math.sin(math.radians(22.5 * i))) for i in range(16)]
+         + [(KX + 0.2 * math.cos(math.radians(22.5 * i)), 2.56, KZ + 0.2 * math.sin(math.radians(22.5 * i))) for i in range(16)], "city_panel_dark", collide=False)
+    tube("BoxOfficeFinial", (KX, 2.56, KZ), (KX, 2.66, KZ), 0.03, "cn_chrome", 8)
+    ball("BoxOfficeFinial", (KX, 2.7, KZ), 0.06, "cn_chrome", 4, 8)
+    _po, _pi = _kring(KR, 0.0), _kring(KR - 0.01, 0.0)
+    for i in range(8):
+        (x0, _, z0), (x1, _, z1) = _po[i], _po[(i + 1) % 8]
+        (u0, _, w0), (u1, _, w1) = _pi[i], _pi[(i + 1) % 8]
+        tube("BoxOfficePost", (x0, 1.06, z0), (x0, 2.1, z0), 0.022, "cn_chrome", 6)
+        if i in (3, 4):      # the two bays at the back: the cashier's door
+            hull("BoxOfficeDoor", [(x, y, z) for (x, z) in ((x0, z0), (x1, z1), (u0 * 0.98 + KX * 0.02, w0 * 0.98 + KZ * 0.02), (u1 * 0.98 + KX * 0.02, w1 * 0.98 + KZ * 0.02)) for y in (1.06, 2.1)], "cn_red_dk", collide=False)
+            continue
+        if i == 6:           # smashed: a fang of glass left in the frame's foot
+            hull("BoxOfficeShard", [(x0, 1.06, z0), (u0, 1.06, w0), ((x0 + x1) / 2, 1.06, (z0 + z1) / 2), ((u0 + u1) / 2, 1.06, (w0 + w1) / 2),
+                                    (x0 * 0.8 + x1 * 0.2, 1.42, z0 * 0.8 + z1 * 0.2), (u0 * 0.8 + u1 * 0.2, 1.42, w0 * 0.8 + w1 * 0.2)], "city_glass_dirty", collide=False)
+            continue
+        hull("BoxOfficeGlass", [(x, y, z) for (x, z) in ((x0, z0), (x1, z1), (u0, w0), (u1, w1)) for y in (1.06, 2.1)], "city_glass_dirty", collide=False)
+        (mx, mz) = ((x0 + x1) / 2, (z0 + z1) / 2)
+        tube("BoxOfficeRail", (x0, 1.5, z0), (x1, 1.5, z1), 0.012, "cn_chrome", 5)
+    # the front bay (index 7 spans the street side): speaking grille, ticket tray
+    _fz = KZ - KR * math.cos(math.radians(22.5))
+    tube("BoxOfficeGrille", (KX, 1.72, _fz + 0.012), (KX, 1.72, _fz - 0.016), 0.075, "cn_chrome", 10)
+    tube("BoxOfficeGrilleHole", (KX, 1.72, _fz + 0.016), (KX, 1.72, _fz - 0.02), 0.05, "cn_dark", 8)
+    rbox("BoxOfficeTray", KX - 0.14, KX + 0.14, 1.06, 1.085, _fz - 0.11, _fz + 0.1, 0.01, "cn_dark")
+    # inside, on the counter: the till, a ticket roll, the CLOSED card; a dead lamp under the cap
+    rbox("BoxOfficeTill", KX - 0.3, KX - 0.02, 1.06, 1.24, KZ - 0.1, KZ + 0.16, 0.02, "cn_dark")
+    box("BoxOfficeTillKeys", KX - 0.27, KX - 0.05, 1.24, 1.265, KZ - 0.07, KZ + 0.05, "cn_white", collide=False)
+    box("BoxOfficeTillDrawer", KX - 0.28, KX - 0.04, 1.075, 1.13, KZ - 0.19, KZ - 0.1, "cn_chrome", collide=False)
+    tube("BoxOfficeRoll", (KX + 0.12, 1.06, KZ - 0.05), (KX + 0.12, 1.1, KZ - 0.05), 0.07, "cn_red", 10)
+    tube("BoxOfficeRollCore", (KX + 0.12, 1.1, KZ - 0.05), (KX + 0.12, 1.105, KZ - 0.05), 0.025, "cn_white", 8)
+    obox("BoxOfficeCard", (KX + 0.2, 1.15, KZ - 0.3), (0.09, 0.09, 0.004), "cn_white", pitch=14, pivot=(KX + 0.2, 1.06, KZ - 0.3))
+    tube("BoxOfficeStool", (KX + 0.05, 1.06, KZ + 0.24), (KX + 0.05, 1.3, KZ + 0.24), 0.02, "cn_chrome", 6)
+    rbox("BoxOfficeSeatBack", KX - 0.11, KX + 0.21, 1.28, 1.62, KZ + 0.2, KZ + 0.27, 0.025, "cn_red_dk")
+    tube("BoxOfficeLampStem", (KX, 2.1, KZ), (KX, 2.0, KZ), 0.015, "steel_dk", 6)
+    ball("BoxOfficeLamp", (KX, 1.96, KZ), 0.05, "bulb_dead", 4, 8)
+    # TICKETS across the cap's street side (read from the street: it starts at the high x)
+    _tz = KZ - 0.66
+    box("BoxOfficeBoard", KX - 0.33, KX + 0.33, 2.235, 2.365, _tz, KZ - 0.5, "cn_dark", collide=False)
+    _ST = {"T": (((0, 1), (1, 1)), ((0.5, 1), (0.5, 0))), "I": (((0.5, 1), (0.5, 0)),), "C": (((1, 1), (0, 1), (0, 0), (1, 0)),),
+           "K": (((0, 1), (0, 0)), ((1, 1), (0, 0.5), (1, 0))), "E": (((1, 1), (0, 1), (0, 0), (1, 0)), ((0, 0.5), (0.8, 0.5))),
+           "S": (((1, 1), (0, 1), (0, 0.5), (1, 0.5), (1, 0), (0, 0)),)}
+    for n, ch in enumerate("TICKETS"):
+        xl = KX + 0.285 - 0.083 * n
+        for line in _ST[ch]:
+            pts = [(xl - u * 0.055, 2.26 + v * 0.08) for (u, v) in line]
+            for k in range(len(pts) - 1):
+                tube("BoxOfficeLetter", (pts[k][0], pts[k][1], _tz - 0.002), (pts[k + 1][0], pts[k + 1][1], _tz - 0.002), 0.008, "cn_white", 5)
+            for (x, y) in pts:
+                ball("BoxOfficeLetter", (x, y, _tz - 0.002), 0.009, "cn_white", 3, 5)
+WF_F.box("PosterCase", 5.05, 6.15, 0.9, 2.5, 0.0, 0.06, "cn_gold")
+WF_F.box("Poster", 5.13, 6.07, 0.98, 2.42, 0.06, 0.068, "poster2")
 for (a, mk) in ((0.6, "poster1"), (9.5, "poster3")):
     WF_F.box("PosterCase", a, a + 1.1, 0.9, 2.5, 0.0, 0.06, "cn_gold")
     WF_F.box("Poster", a + 0.08, a + 1.02, 0.98, 2.42, 0.06, 0.068, mk)
