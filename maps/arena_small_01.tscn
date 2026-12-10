@@ -58,6 +58,12 @@ height = 1.0
 sides = 24
 material = ExtResource("r1")
 
+[node name="PoolHole" type="CSGBox3D" parent="Floor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 10.3)
+operation = 2
+size = Vector3(6.68, 2.2, 3.28)
+material = ExtResource("r1")
+
 [node name="SkyBarrier" type="StaticBody3D" parent="."]
 collision_layer = 64
 collision_mask = 0
@@ -109,7 +115,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0.05, 16.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.05, -25)
 
 [node name="TeamZoneC" type="Marker3D" parent="TeamZones"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.05, 11)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.6, 0.05, 8)
 
 [node name="TeamZoneD" type="Marker3D" parent="TeamZones"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.4, 0.05, -9.6)
@@ -355,7 +361,7 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -20.5, 0, 21.6)
 transform = Transform3D(0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, 0.5, -34.6, 0, 14.2)
 
 [node name="PoolDry" parent="Props" instance=ExtResource("r37")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.8, 0, 10.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 10.3)
 
 [node name="DumpsterMotelA" parent="Props" instance=ExtResource("r31")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.5, 0, 25)

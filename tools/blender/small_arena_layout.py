@@ -35,6 +35,10 @@ def E(typ, path): return 'ExtResource("%s")' % res(typ, path)
 GROUND = E("Material", "res://maps/ground/arena_small_01_ground.tres")
 node("ArenaSmall", None, "Node3D", script=E("Script", "res://maps/arena.gd"), min_zone_dist="12.0")
 node("Floor", ".", "CSGCylinder3D", transform=xf(0, -0.5, 0), use_collision="true", collision_layer="16", radius="39.0", height="1.0", sides="24", material=GROUND)
+# The motel pool is sunk in the ground: its basin (pool_dry: 6.4 x 3.0 m inside, 0.15 m walls) is
+# cut out of the floor in the middle of the motel court, long side along the motel's wing.
+POOL = (10.0, 10.3)
+node("PoolHole", "Floor", "CSGBox3D", transform=xf(POOL[0], 0, POOL[1]), operation="2", size="Vector3(6.68, 2.2, 3.28)", material=GROUND)
 node("SkyBarrier", ".", "StaticBody3D", collision_layer="64", collision_mask="0")
 node("Ceiling", "SkyBarrier", "CollisionShape3D", transform=xf(0, 54.1, 0), shape='SubResource("sky")')
 
@@ -51,7 +55,7 @@ def markers(group, items):
     for (n, x, y, z) in items:
         node(n, group, "Marker3D", transform=xf(x, y, z))
 markers("TagSpots", [("TagSpot0", -20.5, 12.2, -12.2), ("TagSpotA", -20.0, 0.05, -23.5), ("TagSpotB", -13.6, 0.05, 7.6), ("TagSpotC", 9.4, 0.05, -11.8)])
-markers("TeamZones", [("TeamZoneA", -24.0, 0.05, 16.5), ("TeamZoneB", 18.0, 0.05, -25.0), ("TeamZoneC", 13.0, 0.05, 11.0), ("TeamZoneD", 24.4, 0.05, -9.6)])
+markers("TeamZones", [("TeamZoneA", -24.0, 0.05, 16.5), ("TeamZoneB", 18.0, 0.05, -25.0), ("TeamZoneC", 15.6, 0.05, 8.0), ("TeamZoneD", 24.4, 0.05, -9.6)])
 markers("Spawns", [("SpawnA", 30.5, 0.05, -13.5), ("SpawnB", 30.5, 0.05, 13.5), ("SpawnC", 23.5, 0.05, 24.5), ("SpawnD", -10.0, 0.05, -34.5),
                    ("SpawnE", -11.3, 0.05, 23.0), ("SpawnF", -23.5, 0.05, -15.5), ("SpawnG", 7.7, 0.05, 18.5)])
 
@@ -111,7 +115,7 @@ PROPS = [
     ("ScrapA", "scrap_pile", -34.0, 0, 8.4, 5), ("ScrapB", "scrap_pile", -29.0, 0, 15.6, 95), ("CarScrap", "car_wreck_dead", -22.8, 0, 25.8, 130),
     ("DumpsterGarage", "dumpster", -20.5, 0, 21.6, 90), ("TreeScrap", "tree", -34.6, 0, 14.2, 300),
     # the motel: the dry pool in its court, dumpsters behind it, the south-east corner
-    ("PoolDry", "pool_dry", 6.8, 0, 10.5, 90), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster", 12.1, 0, 25.3, 172),
+    ("PoolDry", "pool_dry", POOL[0], 0, POOL[1], 0), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster", 12.1, 0, 25.3, 172),
     ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
     ("TreeSouth", "tree", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
 ]

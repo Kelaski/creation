@@ -126,121 +126,333 @@ def rust_spots(seed, n, face, mk="rust"):
 
 
 # ------------------------------------------------------------------------------------------------
+def loft(base, secs, mk):
+    """One convex hull through cross-sections: secs is [(z, [(x, y), ...]), ...]."""
+    return _hull(base, [P((x, y, z)) for (z, pts) in secs for (x, y) in pts], mk, False)
+
+
+def arc_band(base, x0, x1, yc, zc, r0, r1, a0, a1, n, mk):
+    """A curved band (a wheel arch, a fender) about an axle along x at (yc, zc): n hull segments
+    from angle a0 to a1 (degrees, 0 = towards +z, 90 = up), radii r0..r1, from x0 to x1."""
+    for i in range(n):
+        t0, t1 = math.radians(a0 + (a1 - a0) * i / n), math.radians(a0 + (a1 - a0) * (i + 1) / n)
+        e = 0.0   # segments abut exactly (shared edges): flush side faces that do not overlap never fight
+        _hull(base, [P((x, yc + r * math.sin(t), zc + r * math.cos(t))) for x in (x0 + e, x1 - e) for r in (r0 + e, r1 - e) for t in (t0, t1)], mk, False)
+
+
+def wheel_full(base, x, y, z, w, r, flat=0.0, hub="bus_roof"):
+    """A truck wheel on an axle along x: a tire with rounded shoulders, a dished steel rim, a hub
+    and lug nuts on its outer face (x + w side); `flat` squashes a bulge onto the ground."""
+    s = math.copysign(1.0, w)
+    x0, x1 = x, x + w
+    _hull(base, [P(q) for q in ring_pts((x0, y, z), (x1, y, z), r * 0.93, r * 0.93, 16) + ring_pts((x0 + s * 0.04, y, z), (x1 - s * 0.04, y, z), r, r, 16)], "rubber", False)
+    tb(base + "Rim", (x1 - s * 0.05, y, z), (x1 + s * 0.004, y, z), r * 0.62, hub, 14)
+    tb(base + "Dish", (x1 - s * 0.01, y, z), (x1 + s * 0.012, y, z), r * 0.5, "frame", 14)
+    tb(base + "Hub", (x1, y, z), (x1 + s * 0.07, y, z), r * 0.24, "frame_hi", 10, r1=r * 0.17)
+    for i in range(8):
+        t = math.radians(i * 45 + 22.5)
+        cy, cz = y + r * 0.37 * math.sin(t), z + r * 0.37 * math.cos(t)
+        tb(base + "Lug", (x1 + s * 0.01, cy, cz), (x1 + s * 0.04, cy, cz), 0.022, "chrome", 6)
+    if flat:
+        rb(base + "Flat", min(x0, x1) - 0.03, max(x0, x1) + 0.03, 0.0, flat, z - r * 0.72, z + r * 0.72, 0.04, "rubber")
+
+
 def bus_wreck():
-    """A school bus left where it stopped (9 x 2.4 x 2.8 m, solid): faded yellow, sunk on flat
-    tires, one front wheel gone and the axle on cinder blocks, half the windows out with the seat
-    backs showing through, the folding door hanging open, the stop arm swung out, the hood sprung,
-    rust along the sills, ivy over the back corner, glass on the ground."""
-    at((0.0, 0.0, 0.0), roll=-2.0)
-    rb("Chassis", -1.0, 1.0, 0.32, 0.6, -4.25, 4.4, 0.05, "frame")
-    rb("Body", -1.2, 1.2, 0.5, 1.56, -2.5, 4.5, 0.12, "bus_yellow")
-    rb("Roof", -1.2, 1.2, 2.3, 2.78, -2.5, 4.5, 0.22, "bus_yellow")
-    rb("RoofCap", -0.95, 0.95, 2.74, 2.81, -2.2, 4.2, 0.03, "bus_roof")
-    for z in (-0.6, 2.4):
-        rb("Hatch", -0.4, 0.4, 2.79, 2.88, z - 0.4, z + 0.4, 0.03, "frame_hi")
-    bx("HatchLid", (0.0, 2.98, -1.1), (0.38, 0.02, 0.38), "bus_roof", pitch=28)
-    bx("HatchStay", (0.0, 2.9, -0.8), (0.015, 0.1, 0.015), "frame")
-    # the window band: pillars, the panes still in, seat backs showing through the gaps
-    zs = [-2.44 + k * 0.99 for k in range(8)]
+    """A school bus left where it stopped (conventional type, 9.2 x 2.5 x 3.0 m, solid): faded
+    yellow with black rub rails, an arched ribbed roof with hatches and warning lamps, a tapered
+    hood with fenders, grille and a hanging bumper, sash windows (some whole, some down, some
+    smashed), two rows of green benches, the driver's seat and wheel, the folding door open on
+    its steps, the stop arm out, the rear emergency door ajar, frame, axles, tank and exhaust
+    underneath; three tires flat, the fourth corner on cinder blocks, rust on the sills, ivy over
+    the back corner, glass on the ground. Front towards -z, door on +x."""
+    W, YS, YF, Y0, Y1, YR = 1.22, 0.52, 0.98, 1.72, 2.42, 2.98
+    ZF, ZR = -2.35, 4.65              # cab front wall, rear wall
+    ZA, ZB, WR = -3.45, 2.7, 0.5      # front and rear axle, wheel radius
+    AY = 0.47                         # axle height (tires flat)
+    rnd = random.Random(4100)
+
+    # ---- body shell: the belt (floor to sill) and the arched roof, rounded at the back
+    # (walls and a floor, not a block: the benches show through the windows and the doors)
     for sx in (-1, 1):
-        for z in zs:
-            rb("Pillar", sx * 1.2 - 0.045, sx * 1.2 + 0.045, 1.5, 2.36, z - 0.06, z + 0.06, 0.03, "bus_yellow")
-        for k in range(7):
-            z0, z1 = zs[k] + 0.06, zs[k + 1] - 0.06
-            keep = (k * 3 + (1 if sx > 0 else 0)) % 5
-            if sx > 0 and k == 0:
-                continue  # the door bay
-            if keep in (0, 3):
-                bx("Pane", (sx * 1.17, 1.93, (z0 + z1) / 2), (0.012, 0.4, (z1 - z0) / 2 + 0.01), "city_glass")
-            elif keep == 1:   # a jagged piece left in the frame
-                _hull("Shard", [P(p) for p in ((sx * 1.17, 1.54, z0), (sx * 1.17, 1.54, z1), (sx * 1.17, 1.95, z0), (sx * 1.17, 1.7, (z0 + z1) / 2),
-                                               (sx * 1.158, 1.54, z0), (sx * 1.158, 1.54, z1), (sx * 1.158, 1.95, z0), (sx * 1.158, 1.7, (z0 + z1) / 2))], "city_glass", False)
-        bx("RubRail", (sx * 1.205, 0.95, 1.0), (0.012, 0.035, 3.45), "frame")
-        bx("RubRail", (sx * 1.205, 1.3, 1.0), (0.012, 0.03, 3.45), "frame")
-    for k in range(7):
-        z = -1.75 + k * 0.92
-        for sx in (-1, 1):
-            rb("SeatBack", sx * 0.25 if sx > 0 else -1.05, 1.05 if sx > 0 else -0.25, 1.5, 1.92, z - 0.07, z + 0.07, 0.05, "seat_green")
-    bx("SeatTorn", (0.62, 1.93, -0.83), (0.2, 0.03, 0.075), "card", roll=8)
-    # front wall and windshield, rear wall
-    for x in (-1.14, 0.0, 1.14):
-        rb("APillar", x - 0.05, x + 0.05, 1.5, 2.36, -2.5, -2.4, 0.03, "bus_yellow")
-    bx("Windshield", (-0.57, 1.93, -2.46), (0.52, 0.4, 0.012), "city_glass")
-    for (x, y, rl) in ((-0.75, 1.95, 35), (-0.45, 1.85, -50), (-0.6, 2.1, 80)):
-        bx("Crack", (x, y, -2.474), (0.16, 0.006, 0.002), "bus_roof", roll=rl)
-    rb("DestSign", -0.7, 0.7, 2.38, 2.62, -2.56, -2.46, 0.03, "frame")
-    for k in range(5):
-        bx("DestInk", (-0.48 + k * 0.24, 2.5, -2.563), (0.085, 0.06, 0.002), "bus_yellow")
-    rb("RearWall", -1.2, 1.2, 1.5, 2.36, 4.38, 4.5, 0.04, "bus_yellow")
-    for x in (-0.65, 0.65):
-        bx("RearPane", (x, 1.95, 4.503), (0.36, 0.3, 0.004), "city_glass" if x < 0 else "oil")
-    rb("RearDoor", -0.26, 0.26, 0.6, 2.3, 4.5, 4.54, 0.02, "bus_yellow")
-    bx("RearDoorPane", (0.0, 1.9, 4.543), (0.18, 0.28, 0.003), "city_glass")
-    bx("RearHandle", (0.2, 1.3, 4.55), (0.02, 0.1, 0.012), "chrome")
-    for x in (-0.95, 0.95):
-        tb("TailLamp", (x, 1.15, 4.5), (x, 1.15, 4.53), 0.09, "stop_red", 10)
-    rb("RearBumper", -1.22, 1.22, 0.45, 0.68, 4.5, 4.66, 0.05, "frame")
-    # hood, grille, lamps, bumper
-    rb("Hood", -0.95, 0.95, 0.55, 1.5, -4.3, -2.48, 0.2, "bus_yellow")
-    bx("HoodLid", (0.0, 1.62, -3.45), (0.86, 0.025, 0.85), "bus_yellow", pitch=-14, r=0.02)
-    bx("HoodProp", (0.5, 1.55, -4.0), (0.012, 0.13, 0.012), "frame")
-    rb("Grille", -0.5, 0.5, 0.72, 1.32, -4.34, -4.28, 0.02, "oil")
-    for k in range(5):
-        bx("GrilleBar", (0.0, 0.8 + k * 0.11, -4.345), (0.48, 0.015, 0.006), "chrome")
+        z0 = ZF if sx < 0 else -1.45 - 0.055
+        sec = [(sx * (W - 0.07), YF - 0.06), (sx * (W - 0.03), YF - 0.06), (sx * W, YF - 0.01), (sx * W, Y0 - 0.02), (sx * (W - 0.02), Y0), (sx * (W - 0.07), Y0)]
+        loft("BeltWall", [(z0, sec), (ZR - 0.1, sec)], "bus_yellow")
+        tb("RearCorner", (sx * (W - 0.1), YF - 0.06, ZR - 0.1), (sx * (W - 0.1), Y1 + 0.02, ZR - 0.1), 0.1, "bus_yellow", 12)
+        rb("RearLower", min(sx * 0.36, sx * (W - 0.1)), max(sx * 0.36, sx * (W - 0.1)), YF - 0.06, Y0 - 0.02, ZR - 0.09, ZR, 0.02, "bus_yellow")
+    rb("FloorPan", -W + 0.04, W - 0.04, YF - 0.07, YF, -1.45 - 0.05, ZR - 0.03, 0.01, "frame_hi")
+    rb("FloorPanCab", -W + 0.04, 0.34, YF - 0.065, YF - 0.002, ZF + 0.0, -1.45 - 0.04, 0.01, "frame_hi")
+    def arch(w, lift=0.0):
+        return [(-w, Y1), (-w, Y1 + 0.2), (-w + 0.1, Y1 + 0.4), (-w + 0.38, Y1 + 0.52), (0.0, YR + lift), (w - 0.38, Y1 + 0.52), (w - 0.1, Y1 + 0.4), (w, Y1 + 0.2), (w, Y1)]
+    loft("Roof", [(ZF - 0.16, arch(W - 0.12, -0.08)), (ZF, arch(W)), (ZR - 0.15, arch(W)), (ZR + 0.1, arch(W - 0.16, -0.1))], "bus_yellow")
+    for k in range(9):   # roof ribs
+        z = ZF + 0.55 + k * 0.78
+        loft("RoofRib", [(z - 0.025, [(x * 1.006, Y1 + (y - Y1) * 1.012) for (x, y) in arch(W)[1:-1]]), (z + 0.025, [(x * 1.006, Y1 + (y - Y1) * 1.012) for (x, y) in arch(W)[1:-1]])], "bus_yellow")
+    rb("RoofStripe", -0.5, 0.5, YR - 0.015, YR + 0.012, ZF + 0.3, ZR - 0.4, 0.01, "bus_roof")
+    for (z, open_) in ((-0.4, True), (2.9, False)):
+        rb("HatchCurb", -0.36, 0.36, YR - 0.01, YR + 0.07, z - 0.36, z + 0.36, 0.02, "frame_hi")
+        if open_:
+            bx("HatchLid", (0.0, YR + 0.2, z + 0.16), (0.37, 0.022, 0.37), "bus_roof", pitch=-32, r=0.02)
+            tb("HatchStay", (0.3, YR + 0.07, z - 0.2), (0.3, YR + 0.33, z - 0.12), 0.012, "frame", 6)
+        else:
+            rb("HatchLid", -0.39, 0.39, YR + 0.07, YR + 0.115, z - 0.39, z + 0.39, 0.02, "bus_roof")
+    # skirts below the floor, cut round the rear wheel arches and the door bay
     for sx in (-1, 1):
-        tb("Headlamp", (sx * 0.72, 1.02, -4.3), (sx * 0.72, 1.02, -4.345), 0.13, "chrome", 12)
-        tb("HeadlampGlass", (sx * 0.72, 1.02, -4.345), (sx * 0.72, 1.02, -4.352), 0.1, "oil" if sx > 0 else "bus_roof", 12)
-        rb("Fender", sx * 0.92 - 0.2, sx * 0.92 + 0.2, 0.62, 1.05, -4.05, -2.95, 0.15, "bus_yellow")
-    bx("Bumper", (0.0, 0.5, -4.47), (1.15, 0.11, 0.07), "chrome", yaw=3, roll=5, r=0.04)
+        zs0 = ZF + 0.02 if sx < 0 else -1.42
+        for (n, z0, z1) in (("SkirtA", zs0, ZB - 0.66), ("SkirtB", ZB + 0.66, ZR - 0.14)):
+            rb(n, min(sx * (W - 0.1), sx * (W - 0.012)), max(sx * (W - 0.1), sx * (W - 0.012)), YS, YF - 0.04, z0, z1, 0.02, "bus_yellow")
+        arc_band("ArchLip", min(sx * (W - 0.11), sx * (W + 0.012)), max(sx * (W - 0.11), sx * (W + 0.012)), AY - 0.02, ZB, 0.6, 0.68, 4, 176, 9, "frame")
+        for (zc, sg) in ((ZB - 0.66, 1), (ZB + 0.66, -1)):   # the corners between the arch and the skirt ends
+            for i in range(3):   # a fan of wedges, each a hair thinner and overlapping the next: no shared planes
+                t0, t1 = math.radians(90 + sg * (42 + i * 14)), math.radians(90 + sg * (42 + (i + 1) * 14))
+                q = [(YF - 0.04, zc), (AY - 0.02 + 0.66 * math.sin(t0), ZB + 0.66 * math.cos(t0)), (AY - 0.02 + 0.66 * math.sin(t1), ZB + 0.66 * math.cos(t1))]
+                _hull("ArchFill", [P((x, y, z)) for x in (sx * (W - 0.1), sx * (W - 0.012)) for (y, z) in q], "bus_yellow", False)
+        rb("WheelWell", min(sx * 0.6, sx * (W - 0.1)), max(sx * 0.6, sx * (W - 0.1)), YF - 0.1, YF - 0.055, ZB - 0.7, ZB + 0.7, 0.01, "oil")
+    # ---- window band: pillars, sash bars, panes (whole, dropped half way, smashed, gone)
+    zs = [-1.45 + k * 0.76 for k in range(9)]        # eight passenger bays a side
     for sx in (-1, 1):
-        bx("BumperArm", (sx * 0.6, 0.5, -4.36), (0.04, 0.05, 0.1), "frame")
-    # wheels: flat all round, the front right gone (the axle sits on cinder blocks)
-    wheel_x("WheelFL", -0.82, 0.4, -3.5, -0.34, 0.43, flat=0.09)
-    tb("AxleStub", (0.7, 0.42, -3.5), (1.05, 0.42, -3.5), 0.07, "frame", 8)
-    tb("BrakeDrum", (1.05, 0.42, -3.5), (1.14, 0.42, -3.5), 0.2, "rust", 12)
-    for (y, yw) in ((0.07, 8), (0.21, -6)):
-        bx("Cinder", (0.98, y, -3.5), (0.2, 0.07, 0.1), "deck", yaw=yw, r=0.01)
-    bx("CinderPost", (0.98, 0.31, -3.5), (0.09, 0.035, 0.09), "card")
-    for sx in (-1, 1):
-        wheel_x("WheelR", sx * 0.52, 0.4, 2.9, sx * 0.68, 0.43, flat=0.09)
-        rb("Arch", sx * 1.2 - 0.03, sx * 1.2 + 0.03, 0.5, 0.95, 2.35, 3.45, 0.02, "frame")
-    tb("AxleRear", (-0.6, 0.4, 2.9), (0.6, 0.4, 2.9), 0.07, "frame", 8)
-    tb("AxleFront", (-0.9, 0.42, -3.5), (0.75, 0.42, -3.5), 0.06, "frame", 8)
-    # the door bay (front right): the folding door hanging open, steps inside
-    rb("DoorWell", 0.8, 1.19, 0.5, 2.3, -2.38, -1.52, 0.02, "oil")
-    for k in range(2):
-        rb("Step", 0.83, 1.22, 0.53 + k * 0.28, 0.63 + k * 0.28, -2.35, -1.55, 0.02, "frame_hi")
-    bx("DoorLeaf", (1.38, 1.4, -2.4), (0.2, 0.88, 0.02), "bus_yellow", yaw=-20, r=0.015)
-    bx("DoorLeafPane", (1.39, 1.75, -2.425), (0.14, 0.36, 0.004), "city_glass", yaw=-20)
-    bx("DoorLeaf", (1.42, 1.4, -1.5), (0.2, 0.88, 0.02), "bus_yellow", yaw=28, r=0.015)
-    bx("DoorHinge", (1.21, 2.25, -1.95), (0.03, 0.03, 0.45), "frame")
-    # the stop arm, swung out on the driver's side
-    bx("StopArmBar", (-1.42, 1.22, -1.6), (0.24, 0.025, 0.02), "frame")
-    tb("StopSign", (-1.72, 1.22, -1.62), (-1.72, 1.22, -1.58), 0.27, "stop_red", 8)
-    bx("StopInk", (-1.72, 1.22, -1.625), (0.17, 0.05, 0.002), "bus_roof")
-    bx("Mirror", (-1.36, 1.75, -2.75), (0.02, 0.14, 0.09), "chrome", r=0.015)
-    tb("MirrorArm", (-1.2, 1.6, -2.5), (-1.36, 1.72, -2.75), 0.015, "frame", 6)
-    # lettering on the sides (ink bars), rust along the sills and seams, dirt
-    for sx in (-1, 1):
-        for k in range(9):
-            if sx > 0 and k < 1:
+        cols = zs + ([ZF + 0.06] if sx < 0 else [])
+        for z in cols:
+            rb("Pillar", sx * W - 0.05, sx * W + 0.05, Y0 - 0.01, Y1 + 0.02, z - 0.055, z + 0.055, 0.03, "bus_yellow")
+        bays = [(zs[k] + 0.055, zs[k + 1] - 0.055, k) for k in range(8)] + ([(ZF + 0.115, zs[0] - 0.055, 8)] if sx < 0 else [])
+        for (z0, z1, k) in bays:
+            zc, hz = (z0 + z1) / 2, (z1 - z0) / 2
+            state = ("whole", "down", "smash", "gone", "whole", "smash", "down", "gone", "whole")[(k * 2 + (1 if sx > 0 else 0)) % 9]
+            bx("SashHead", (sx * (W - 0.012), Y1 - 0.02, zc), (0.02, 0.022, hz + 0.004), "frame")
+            bx("SashSill", (sx * (W - 0.012), Y0 + 0.02, zc), (0.02, 0.022, hz + 0.004), "frame")
+            if state != "gone":
+                bx("SashBar", (sx * (W - 0.014), (Y0 + Y1) / 2, zc), (0.015, 0.016, hz + 0.004), "frame")
+            if state == "whole":
+                bx("Pane", (sx * (W - 0.014), (Y0 + Y1) / 2, zc), (0.004, (Y1 - Y0) / 2 - 0.04, hz), "city_glass")
+            elif state == "down":    # the upper sash dropped: the top half open
+                bx("Pane", (sx * (W - 0.014), Y0 + 0.19, zc), (0.004, 0.15, hz), "city_glass")
+                bx("PaneDown", (sx * (W - 0.06), Y0 + 0.27, zc), (0.003, 0.16, hz - 0.012), "city_glass")
+                bx("SashBarDown", (sx * (W - 0.06), Y0 + 0.44, zc), (0.006, 0.014, hz - 0.008), "frame")
+            elif state == "smash":   # jagged teeth left in the lower frame
+                xs = sx * (W - 0.02)
+                for (f0, f1, h) in ((0.0, 0.42, 0.26), (0.36, 0.7, 0.12), (0.64, 1.0, 0.3)):
+                    za, zb = z0 + (z1 - z0) * f0, z0 + (z1 - z0) * f1
+                    _hull("Shard", [P((xs + dx, y, z)) for dx in (-0.005, 0.005) for (y, z) in ((Y0 + 0.04, za), (Y0 + 0.04, zb), (Y0 + 0.04 + h, za + (zb - za) * 0.3), (Y0 + 0.04 + h * 0.5, zb))], "city_glass", False)
+        # rub rails, lettering band, reflectors, marker lamps
+        zr0 = ZF + 0.02 if sx < 0 else -1.42
+        for (y, hh) in ((1.08, 0.035), (1.36, 0.03), (1.6, 0.03)):
+            bx("RubRail", (sx * (W + 0.008), y, (zr0 + ZR - 0.16) / 2), (0.014, hh, (ZR - 0.16 - zr0) / 2), "frame", r=0.012)
+        for k in range(11):   # the district's name, in ink bars of uneven length
+            if k in (4, 8):
                 continue
-            bx("Letter", (sx * 1.2015, 1.13, -0.9 + k * 0.42), (0.002, 0.075, 0.13), "frame")
-    rust_spots(4101, 16, lambda r: ((r.choice((-1.203, 1.203)), r.uniform(0.56, 0.85), r.uniform(-1.3, 4.3)), (0.003, r.uniform(0.05, 0.16), r.uniform(0.1, 0.35)), 0, 0, 0))
-    rust_spots(4102, 7, lambda r: ((r.uniform(-0.8, 0.8), 2.812, r.uniform(-2.0, 4.0)), (r.uniform(0.1, 0.3), 0.003, r.uniform(0.1, 0.3)), r.uniform(0, 90), 0, 0))
-    rust_spots(4103, 5, lambda r: ((r.choice((-0.952, 0.952)), r.uniform(0.7, 1.2), r.uniform(-4.0, -2.8)), (0.003, r.uniform(0.06, 0.15), r.uniform(0.1, 0.25)), 0, 0, 0))
+            bx("Letter", (sx * (W + 0.0035), 1.48, -0.6 + k * 0.36), (0.0035, 0.06, 0.1 + 0.04 * ((k * 7) % 3)), "frame")
+        for z in (zr0 + 0.25, ZR - 0.5):
+            tb("Reflector", (sx * W, 0.78, z), (sx * (W + 0.014), 0.78, z), 0.05, "tank_band", 8)
+        for z in (ZF + 0.5, 1.2, ZR - 0.4):
+            rb("MarkerLamp", sx * (W - 0.02) - 0.03, sx * (W - 0.02) + 0.03, Y1 + 0.24, Y1 + 0.29, z - 0.06, z + 0.06, 0.015, "tank_band")
+    # ---- front: windshield, pillars, header sign and warning lamps, wipers
+    for x in (-W + 0.07, 0.0, W - 0.07):
+        rb("APillar", x - 0.055, x + 0.055, Y0 - 0.01, Y1 + 0.02, ZF - 0.03, ZF + 0.07, 0.03, "bus_yellow")
+    rb("Cowl", -W + 0.02, W - 0.02, YF - 0.04, Y0 + 0.03, ZF - 0.04, ZF + 0.06, 0.03, "bus_yellow")
+    bx("Windshield", (-0.57, (Y0 + Y1) / 2 + 0.01, ZF + 0.012), (0.5, (Y1 - Y0) / 2 - 0.03, 0.006), "city_glass")
+    for (x, y, rl, ln) in ((-0.75, 2.1, 35, 0.2), (-0.5, 2.0, -50, 0.16), (-0.62, 2.22, 80, 0.14), (-0.4, 2.18, 12, 0.12)):
+        bx("Crack", (x, y, ZF + 0.0035), (ln, 0.006, 0.0025), "bus_roof", roll=rl)
+    for (f0, f1, h) in ((0.0, 0.35, 0.3), (0.3, 0.62, 0.14), (0.58, 1.0, 0.22)):   # the right pane is smashed
+        xa, xb = 0.07 + 1.0 * f0, 0.07 + 1.0 * f1
+        _hull("Shard", [P((x, y, ZF + 0.012 + dz)) for dz in (-0.005, 0.005) for (x, y) in ((xa, Y0 + 0.04), (xb, Y0 + 0.04), (xa + (xb - xa) * 0.4, Y0 + 0.04 + h), (xb, Y0 + 0.04 + h * 0.4))], "city_glass", False)
+    for x in (-0.85, -0.3):
+        tb("Wiper", (x, Y0 + 0.05, ZF - 0.045), (x + 0.3, Y0 + 0.42, ZF - 0.02), 0.012, "frame", 6)
+        tb("WiperPivot", (x, Y0 + 0.05, ZF - 0.06), (x, Y0 + 0.05, ZF - 0.03), 0.03, "frame_hi", 8)
+    rb("HeaderSign", -0.62, 0.62, Y1 + 0.12, Y1 + 0.36, ZF - 0.2, ZF - 0.1, 0.03, "frame")
+    for k in range(9):
+        if k == 6:
+            continue
+        bx("HeaderInk", (-0.52 + k * 0.13, Y1 + 0.24, ZF - 0.203), (0.045, 0.07, 0.003), "bus_yellow")
+    for (zz, sgn) in ((ZF - 0.19, -1), (ZR + 0.13, 1)):   # eight-way lamps: amber inside, red outside
+        for sx in (-1, 1):
+            for (x, mk) in ((0.76, "tank_band"), (0.98, "stop_red")):
+                tb("WarnBezel", (sx * x, Y1 + 0.25, zz - sgn * 0.05), (sx * x, Y1 + 0.25, zz + sgn * 0.012), 0.095, "frame", 10)
+                tb("WarnLamp", (sx * x, Y1 + 0.25, zz), (sx * x, Y1 + 0.25, zz + sgn * 0.03), 0.075, mk, 10)
+    # ---- rear: wall, windows, the emergency door ajar, lamps, bumper, plate
+    for (x0, x1) in ((-W + 0.1, -0.36), (0.36, W - 0.1)):
+        rb("RearWall", x0, x1, Y0 - 0.02, Y1 + 0.02, ZR - 0.1, ZR, 0.03, "bus_yellow")
+        bx("RearPane", ((x0 + x1) / 2, (Y0 + Y1) / 2, ZR + 0.004), ((x1 - x0) / 2 - 0.09, 0.24, 0.005), "city_glass" if x0 < 0 else "oil", r=0.004)
+        bx("RearPaneRim", ((x0 + x1) / 2, (Y0 + Y1) / 2, ZR + 0.001), ((x1 - x0) / 2 - 0.06, 0.27, 0.004), "frame")
+    rb("RearHeader", -0.36, 0.36, Y1 - 0.12, Y1 + 0.02, ZR - 0.1, ZR, 0.02, "bus_yellow")
+    rb("RearSign", -0.55, 0.55, Y1 + 0.12, Y1 + 0.34, ZR + 0.02, ZR + 0.1, 0.03, "frame")
+    for k in range(8):
+        if k == 2:
+            continue
+        bx("RearInk", (-0.45 + k * 0.13, Y1 + 0.23, ZR + 0.103), (0.045, 0.065, 0.003), "bus_yellow")
+    at((-0.34, 0.0, ZR), yaw=-38)    # the emergency door, hinged on its left edge, swung out
+    rb("RearDoor", 0.0, 0.68, YF - 0.02, Y1 - 0.14, -0.02, 0.03, 0.015, "bus_yellow")
+    bx("RearDoorPane", (0.34, 2.0, 0.034), (0.24, 0.24, 0.004), "city_glass")
+    bx("RearDoorRim", (0.34, 2.0, 0.031), (0.27, 0.27, 0.003), "frame")
+    bx("RearDoorPane", (0.34, 1.32, 0.034), (0.24, 0.16, 0.004), "city_glass")
+    bx("RearDoorRim", (0.34, 1.32, 0.031), (0.27, 0.19, 0.003), "frame")
+    tb("RearHandle", (0.56, 1.62, 0.03), (0.56, 1.62, 0.09), 0.018, "chrome", 6)
+    tb("RearHandle", (0.56, 1.62, 0.09), (0.4, 1.62, 0.09), 0.014, "chrome", 6)
+    for y in (1.2, 2.1):
+        rb("RearHinge", -0.03, 0.05, y - 0.05, y + 0.05, -0.035, 0.045, 0.01, "frame")
     at()
-    # overgrowth: ivy over the back corner, weeds through the wheels, glass and a lost shoe
-    leaves((-1.0, 2.55, 3.9), 0.5, 4110, n=6, squash=0.55)
-    leaves((-1.28, 1.5, 4.2), 0.42, 4111, n=5, squash=0.9)
-    leaves((-1.22, 0.55, 4.35), 0.45, 4112, n=5, squash=0.8)
-    for (x, z, sd) in ((-1.35, 2.6, 1), (1.3, 3.3, 2), (-1.4, -3.3, 3), (0.4, -4.6, 4), (1.45, -0.4, 5), (-1.3, 0.6, 6), (0.9, 4.75, 7)):
+    rb("RearSill", -0.36, 0.36, YF - 0.06, YF + 0.0, ZR - 0.12, ZR + 0.02, 0.01, "frame_hi")
+    for sx in (-1, 1):
+        for (y, mk, r) in ((1.5, "stop_red", 0.085), (1.28, "tank_band", 0.07), (1.08, "bus_roof", 0.06)):
+            tb("TailBezel", (sx * 0.9, y, ZR - 0.01), (sx * 0.9, y, ZR + 0.014), r + 0.018, "frame", 10)
+            tb("TailLamp", (sx * 0.9, y, ZR), (sx * 0.9, y, ZR + 0.035), r, mk, 10)
+    rb("RearBumper", -W - 0.02, W + 0.02, 0.5, 0.72, ZR - 0.02, ZR + 0.16, 0.05, "frame")
+    for sx in (-0.7, 0.7):
+        rb("BumperIron", sx - 0.04, sx + 0.04, 0.56, 0.66, ZR - 0.3, ZR + 0.0, 0.01, "frame_hi")
+    bx("Plate", (-0.6, 0.86, ZR + 0.006), (0.15, 0.075, 0.005), "bus_roof", roll=7, r=0.004)
+    bx("PlateInk", (-0.6, 0.86, ZR + 0.0125), (0.1, 0.035, 0.002), "frame", roll=7)
+    # ---- hood: tapered nose, fenders round the front wheels, grille, lamps, the bumper hanging
+    def nose(w, y0, y1):
+        return [(-w + 0.1, y0), (-w, y0 + 0.12), (-w, y1 - 0.2), (-w + 0.22, y1), (w - 0.22, y1), (w, y1 - 0.2), (w, y0 + 0.12), (w - 0.1, y0)]
+    loft("Hood", [(ZF - 0.02, nose(0.97, 0.92, 1.74)), (-3.6, nose(0.9, 0.9, 1.62)), (-4.22, nose(0.8, 0.9, 1.46)), (-4.32, nose(0.72, 0.96, 1.36))], "bus_yellow")
+    for sx in (-1, 1):
+        bx("HoodSeam", (sx * 0.5, 1.672, -3.2), (0.006, 0.004, 0.78), "frame", pitch=-6.5)
+        rb("HoodVent", min(sx * 0.93, sx * 0.975), max(sx * 0.93, sx * 0.975), 1.3, 1.5, -3.2, -2.6, 0.01, "frame")
+        for k in range(4):
+            bx("VentSlat", (sx * 0.978, 1.33 + k * 0.048, -2.9), (0.004, 0.012, 0.27), "bus_yellow")
+        arc_band("Fender", min(sx * 0.7, sx * 1.2), max(sx * 0.7, sx * 1.2), AY, ZA, 0.6, 0.7, -12, 192, 10, "bus_yellow")
+        arc_band("FenderLip", min(sx * 1.17, sx * 1.215), max(sx * 1.17, sx * 1.215), AY, ZA, 0.58, 0.72, -12, 192, 10, "frame")
+        rb("FenderBrace", min(sx * 0.7, sx * 0.95), max(sx * 0.7, sx * 0.95), 1.05, 1.2, ZA - 0.5, ZA + 0.5, 0.03, "bus_yellow")
+        rb("LampPod", sx * 0.97 - 0.17, sx * 0.97 + 0.17, 0.98, 1.26, -4.24, -3.98, 0.05, "bus_yellow")
+        tb("Headlamp", (sx * 0.97, 1.12, -4.2), (sx * 0.97, 1.12, -4.262), 0.11, "chrome", 12)
+        tb("HeadlampGlass", (sx * 0.97, 1.12, -4.262), (sx * 0.97, 1.12, -4.272), 0.088, "oil" if sx > 0 else "bus_roof", 12)
+        rb("TurnLamp", sx * 0.97 - 0.07, sx * 0.97 + 0.07, 1.25, 1.315, -4.2, -4.06, 0.02, "tank_band")
+        # cross-view mirror on a fender arm, the big mirror on the cab corner
+        tb("MirrorArm", (sx * 1.05, 1.2, -4.0), (sx * 1.3, 1.9, -4.3), 0.016, "frame", 6)
+        tb("MirrorArm", (sx * 1.05, 1.2, -3.6), (sx * 1.3, 1.9, -4.3), 0.016, "frame", 6)
+        tb("CrossMirror", (sx * 1.3, 1.9, -4.36), (sx * 1.3, 1.9, -4.3), 0.13, "chrome", 10, r1=0.15)
+        tb("MirrorArm", (sx * (W - 0.04), 2.3, ZF + 0.02), (sx * (W + 0.3), 2.25, ZF - 0.25), 0.016, "frame", 6)
+        tb("MirrorArm", (sx * (W - 0.04), 1.75, ZF + 0.02), (sx * (W + 0.3), 1.8, ZF - 0.25), 0.016, "frame", 6)
+        tb("MirrorArm", (sx * (W + 0.3), 1.75, ZF - 0.25), (sx * (W + 0.3), 2.3, ZF - 0.25), 0.014, "frame", 6)
+        if sx < 0:
+            bx("Mirror", (sx * (W + 0.3), 2.05, ZF - 0.27), (0.1, 0.19, 0.022), "chrome", yaw=sx * 12, r=0.015)
+    rb("GrilleSurround", -0.6, 0.6, 0.98, 1.4, -4.36, -4.28, 0.04, "chrome")
+    rb("Grille", -0.53, 0.53, 1.03, 1.35, -4.375, -4.32, 0.02, "oil")
+    for k in range(6):
+        bx("GrilleBar", (0.0, 1.06 + k * 0.052, -4.378), (0.52, 0.01, 0.005), "chrome")
+    for k in range(7):
+        bx("GrilleRib", (-0.45 + k * 0.15, 1.19, -4.3815), (0.008, 0.15, 0.004), "chrome")
+    bx("Badge", (0.0, 1.47, -4.2), (0.12, 0.03, 0.012), "chrome", pitch=-22, r=0.008)
+    bx("Bumper", (0.04, 0.6, -4.5), (1.2, 0.12, 0.06), "frame", yaw=4, roll=7, r=0.04)   # one end dropped
+    for (sx, y) in ((-1, 0.69), (1, 0.52)):
+        bx("BumperIron", (sx * 0.5, y, -4.36), (0.035, 0.04, 0.14), "frame_hi")
+        tb("TowHook", (sx * 0.5, y - 0.1, -4.56), (sx * 0.5, y - 0.1, -4.44), 0.03, "frame_hi", 6)
+    bx("FrontPlate", (0.04, 0.6, -4.566), (0.15, 0.07, 0.004), "bus_roof", roll=7, r=0.004)
+    # ---- inside: floor, benches, the driver's place, the door well and steps
+    rb("AisleMat", -0.2, 0.2, YF - 0.005, YF + 0.012, ZF + 0.5, ZR - 0.15, 0.004, "rubber")
+    for k in range(8):
+        z = -1.07 + k * 0.76
+        for sx in (-1, 1):
+            if sx > 0 and k == 0:
+                continue
+            x0, x1 = (0.24, W - 0.09) if sx > 0 else (-W + 0.09, -0.24)
+            torn = (k, sx) in ((2, 1), (5, -1))
+            rb("SeatCushion", x0, x1, YF + 0.36, YF + 0.5, z - 0.4, z + 0.02, 0.05, "seat_green")
+            bx("SeatBack", ((x0 + x1) / 2, YF + 0.78, z + 0.08), ((x1 - x0) / 2, 0.36, 0.05), "seat_green", pitch=5, r=0.045)
+            bx("SeatBackPan", ((x0 + x1) / 2, YF + 0.74, z + 0.137), ((x1 - x0) / 2 - 0.03, 0.3, 0.006), "frame_hi", pitch=5)
+            for x in (x0 + 0.06, x1 - 0.06):
+                tb("SeatLeg", (x, YF, z - 0.2), (x, YF + 0.37, z - 0.2), 0.02, "frame", 6)
+            tb("SeatRail", (x0 + 0.06, YF + 0.3, z - 0.2), (x1 - 0.06, YF + 0.3, z - 0.2), 0.016, "frame", 6)
+            if torn:
+                bx("SeatFoam", ((x0 + x1) / 2 + 0.1, YF + 0.505, z - 0.2), (0.16, 0.012, 0.1), "card", yaw=20, r=0.008)
+    # the driver's seat, wheel, dash, the stanchion and rail by the door
+    rb("DriverBase", -0.86, -0.42, YF, YF + 0.34, ZF + 0.72, ZF + 1.12, 0.03, "frame")
+    rb("DriverCushion", -0.9, -0.38, YF + 0.34, YF + 0.47, ZF + 0.62, ZF + 1.14, 0.05, "seat_green")
+    bx("DriverBack", (-0.64, YF + 0.86, ZF + 1.16), (0.25, 0.42, 0.05), "seat_green", pitch=8, r=0.045)
+    rb("Dash", -W + 0.08, 0.1, Y0 - 0.34, Y0 - 0.04, ZF + 0.06, ZF + 0.42, 0.06, "frame")
+    rb("DashCluster", -0.86, -0.42, Y0 - 0.06, Y0 + 0.05, ZF + 0.2, ZF + 0.4, 0.03, "frame_hi")
+    tb("SteerColumn", (-0.64, Y0 - 0.2, ZF + 0.36), (-0.64, Y0 + 0.02, ZF + 0.6), 0.03, "frame", 8)
+    for i in range(12):   # the wheel rim, tilted towards the driver
+        t0, t1 = math.radians(i * 30), math.radians(i * 30 + 31)
+        q = lambda t: (-0.64 + 0.22 * math.cos(t), Y0 + 0.02 + 0.22 * math.sin(t) * 0.75, ZF + 0.6 - 0.22 * math.sin(t) * 0.66)
+        tb("SteerRim", q(t0), q(t1), 0.018, "frame", 6)
+    for t in (math.radians(90), math.radians(210), math.radians(330)):
+        tb("SteerSpoke", (-0.64, Y0 + 0.02, ZF + 0.6), (-0.64 + 0.22 * math.cos(t), Y0 + 0.02 + 0.22 * math.sin(t) * 0.75, ZF + 0.6 - 0.22 * math.sin(t) * 0.66), 0.012, "frame_hi", 6)
+    tb("GearStick", (-0.25, YF, ZF + 0.6), (-0.2, YF + 0.55, ZF + 0.52), 0.014, "frame", 6)
+    tb("GearKnob", (-0.2, YF + 0.55, ZF + 0.52), (-0.197, YF + 0.6, ZF + 0.515), 0.03, "frame_hi", 8)
+    tb("Stanchion", (0.32, YF, zs[0] + 0.02), (0.32, Y1 + 0.3, zs[0] + 0.02), 0.02, "chrome", 8)
+    tb("GrabRail", (0.32, YF + 0.95, zs[0] + 0.02), (W - 0.1, YF + 0.95, zs[0] + 0.02), 0.018, "chrome", 8)
+    rb("DoorWell", 0.34, W - 0.02, YS + 0.02, YF - 0.02, ZF + 0.07, zs[0] - 0.06, 0.02, "frame_hi")
+    for k in range(2):
+        e = 0.03 * k
+        rb("Step", 0.36 + 0.3 * k, W - 0.03 - e, YS + 0.04 + 0.0, YS + 0.2 + 0.2 * k, ZF + 0.09 + e, zs[0] - 0.08 - e, 0.015, "frame")
+        bx("StepTread", (0.36 + 0.3 * k + (W - 0.39 - e - 0.3 * k) / 2, YS + 0.2 + 0.2 * k + 0.004, (ZF + zs[0]) / 2), ((W - 0.39 - e - 0.3 * k) / 2 - 0.03, 0.004, (zs[0] - ZF) / 2 - 0.14 - e), "rubber")
+    rb("DoorHeader", W - 0.07, W + 0.03, Y1 - 0.08, Y1 + 0.02, ZF + 0.06, zs[0] - 0.05, 0.02, "bus_yellow")
+    for (zh, yw) in ((ZF + 0.08, 72), (zs[0] - 0.07, -64)):   # the two folding leaves, swung out
+        at((W, 0.0, zh), yaw=yw)
+        zz = 0.2 if yw > 0 else -0.2
+        bx("DoorLeaf", (0.0, (YS + Y1) / 2 - 0.02, zz), (0.022, (Y1 - YS) / 2 - 0.07, 0.2), "bus_yellow", r=0.015)
+        bx("DoorLeafPane", (0.0, 1.95, zz), (0.03, 0.3, 0.14), "city_glass")
+        bx("DoorLeafPane", (0.0, 1.05, zz), (0.031, 0.3, 0.13), "city_glass" if yw > 0 else "oil")
+        bx("DoorLeafSeal", (0.0, (YS + Y1) / 2 - 0.02, zz * 2 - math.copysign(0.004, zz)), (0.034, (Y1 - YS) / 2 - 0.08, 0.012), "rubber")
+        at()
+    # the stop arm, swung out on the driver's side under the driver's window
+    tb("StopArmPivot", (-W - 0.0, 1.48, ZF + 0.6), (-W - 0.06, 1.48, ZF + 0.6), 0.05, "frame", 8)
+    bx("StopArmBar", (-W - 0.26, 1.48, ZF + 0.6), (0.22, 0.03, 0.012), "frame")
+    tb("StopSign", (-W - 0.52, 1.48, ZF + 0.58), (-W - 0.52, 1.48, ZF + 0.62), 0.25, "stop_red", 8)
+    tb("StopBorder", (-W - 0.52, 1.48, ZF + 0.572), (-W - 0.52, 1.48, ZF + 0.58), 0.22, "bus_roof", 8)
+    tb("StopFace", (-W - 0.52, 1.48, ZF + 0.566), (-W - 0.52, 1.48, ZF + 0.572), 0.2, "stop_red", 8)
+    bx("StopInk", (-W - 0.52, 1.48, ZF + 0.563), (0.14, 0.045, 0.003), "bus_roof")
+    for y in (1.68, 1.28):
+        tb("StopLamp", (-W - 0.52, y, ZF + 0.56), (-W - 0.52, y, ZF + 0.572), 0.035, "tank_band", 8)
+    # ---- underneath: frame rails, axles, springs, driveshaft, tank, exhaust, battery box, mudflaps
+    for sx in (-0.45, 0.45):
+        rb("FrameRail", sx - 0.05, sx + 0.05, 0.62, 0.84, -4.3, ZR - 0.05, 0.015, "frame")
+        for (zc, ln) in ((ZA, 0.6), (ZB, 0.75)):
+            bx("LeafSpring", (sx * 1.35, AY + 0.1, zc), (0.04, 0.035, ln), "frame_hi", r=0.01)
+            for dz in (-ln + 0.05, ln - 0.05):
+                bx("SpringHanger", (sx * 1.35, 0.62, zc + dz), (0.03, 0.09, 0.04), "frame")
+            rb("SpringPad", sx * 1.35 - 0.06, sx * 1.35 + 0.06, AY + 0.0, AY + 0.07, zc - 0.09, zc + 0.09, 0.01, "frame")
+    for z in (-3.9, -2.6, -0.8, 1.0, 3.7):
+        rb("CrossMember", -0.46, 0.46, 0.66, 0.78, z - 0.04, z + 0.04, 0.01, "frame_hi")
+    for z in (-1.6, 0.2, 1.8, 3.6):
+        rb("FloorJoist", -W + 0.12, W - 0.12, 0.84, 0.925, z - 0.03, z + 0.03, 0.01, "frame")
+    tb("AxleFront", (-1.0, AY, ZA), (0.86, AY, ZA), 0.06, "frame", 8)
+    tb("AxleRear", (-0.74, AY, ZB), (0.74, AY, ZB), 0.075, "frame", 8)
+    _hull("Diff", [P(q) for q in ring_pts((0.0, AY, ZB - 0.26), (0.0, AY, ZB + 0.2), 0.12, 0.2, 10) + ring_pts((0.0, AY, ZB + 0.2), (0.0, AY, ZB + 0.24), 0.2, 0.1, 10)], "frame_hi", False)
+    tb("DriveShaft", (0.0, 0.62, -2.2), (0.0, AY + 0.02, ZB - 0.26), 0.04, "frame_hi", 8)
+    rb("Gearbox", -0.2, 0.2, 0.5, 0.86, -2.9, -2.2, 0.06, "frame_hi")
+    rb("OilPan", -0.24, 0.24, 0.44, 0.9, -4.0, -2.9, 0.08, "frame")
+    drum("FuelTank", (-0.86, 0.66, 0.2), (-0.86, 0.66, 1.5), 0.2, "frame_hi", n=12, dome=0.08)
+    for z in (0.45, 1.25):
+        tb("TankStrap", (-0.86, 0.86, z), (-0.86, 0.455, z), 0.025, "frame", 6)
+    tb("Exhaust", (0.3, 0.6, -2.8), (0.3, 0.58, 1.6), 0.045, "rust", 8)
+    drum("Muffler", (0.3, 0.58, 0.3), (0.3, 0.58, 1.3), 0.11, "rust", n=10, dome=0.06)
+    tb("Exhaust", (0.3, 0.58, 1.6), (0.75, 0.6, 3.6), 0.045, "rust", 8)
+    tb("TailPipe", (0.75, 0.6, 3.6), (0.78, 0.56, ZR + 0.1), 0.045, "rust", 8)
+    rb("BatteryBox", 0.62, W - 0.13, 0.56, 0.92, -1.2, -0.5, 0.02, "frame")
+    for sx in (-1, 1):
+        bx("Mudflap", (sx * 0.92, 0.42, ZB + 0.72), (0.2, 0.26, 0.012), "rubber", pitch=4)
+        bx("MudflapBar", (sx * 0.92, 0.7, ZB + 0.72), (0.21, 0.025, 0.02), "frame")
+    # ---- wheels: three flat, the front right gone (its hub on cinder blocks, the tire lying by)
+    wheel_full("WheelFL", -0.82, AY, ZA, -0.3, WR, flat=0.1)
+    for sx in (-1, 1):
+        wheel_full("WheelRO", sx * 0.86, AY, ZB, sx * 0.28, WR, flat=0.1)
+        wheel_full("WheelRI", sx * 0.52, AY, ZB, sx * 0.28, WR, flat=0.1)
+    tb("BrakeDrum", (0.86, AY, ZA), (1.0, AY, ZA), 0.21, "rust", 12)
+    tb("HubStub", (1.0, AY, ZA), (1.08, AY, ZA), 0.09, "frame_hi", 8)
+    for i in range(8):
+        t = math.radians(i * 45)
+        tb("Stud", (1.0, AY + 0.15 * math.sin(t), ZA + 0.15 * math.cos(t)), (1.05, AY + 0.15 * math.sin(t), ZA + 0.15 * math.cos(t)), 0.012, "chrome", 5)
+    for (y, yw) in ((0.07, 8), (0.21, -84)):
+        for dz in (-0.11, 0.11):
+            bx("Cinder", (0.5 + (0.0 if yw > 0 else dz), y, ZA + (dz if yw > 0 else 0.0)), (0.2, 0.07, 0.1), "deck", yaw=yw, r=0.01)
+    bx("CinderPost", (0.5, 0.33, ZA), (0.1, 0.05, 0.1), "card", yaw=20, r=0.008)
+    # ---- wear: rust on the sills, seams and roof, dents, flaked paint
+    rust_spots(4101, 18, lambda r: ((r.choice((-W - 0.002, W + 0.002)), r.uniform(0.58, 0.9), r.uniform(-1.2, 4.3)), (0.003, r.uniform(0.04, 0.12), r.uniform(0.08, 0.3)), 0, 0, 0))
+    rust_spots(4102, 8, lambda r: ((r.uniform(-0.3, 0.3), YR + 0.013, r.uniform(0.3, 2.3)), (r.uniform(0.06, 0.16), 0.002, r.uniform(0.08, 0.2)), r.uniform(0, 90), 0, 0), mk="rust")
+    rust_spots(4104, 6, lambda r: ((r.uniform(-0.9, 0.9), r.uniform(0.57, 0.65), ZR + 0.162), (r.uniform(0.05, 0.14), r.uniform(0.02, 0.04), 0.002), 0, 0, 0))
+    # ---- round it: ivy over the back corner, weeds, glass, the lost tire, a traffic-worn shoe
+    leaves((-1.0, 2.75, 4.1), 0.5, 4110, n=6, squash=0.55)
+    leaves((-1.3, 1.6, 4.35), 0.42, 4111, n=5, squash=0.9)
+    leaves((-1.24, 0.5, 4.5), 0.45, 4112, n=5, squash=0.8)
+    for (x, z, sd) in ((-1.4, 2.6, 1), (1.36, 3.4, 2), (-1.4, -3.3, 3), (0.4, -4.75, 4), (1.5, -0.4, 5), (-1.36, 0.6, 6), (0.9, 4.95, 7), (0.2, 1.2, 8)):
         tuft("Weeds", (x, 0.0, z), 0.34, 4120 + sd)
-    rnd = random.Random(4130)
-    for k in range(12):
-        ob("GlassBit", (rnd.choice((-1.45, 1.5)) + rnd.uniform(-0.2, 0.2), 0.02, rnd.uniform(-2.2, 4.0)), (rnd.uniform(0.02, 0.05), 0.02, rnd.uniform(0.015, 0.04)), "city_glass", yaw=rnd.uniform(0, 180))
-    lathe("TireLoose", [(0.0, 0.0), (0.3, 0.0), (0.44, 0.07), (0.44, 0.2), (0.3, 0.27), (0.0, 0.27)], "rubber", 14, c=(1.75, -3.3))
-    col_parts([box_pts(-1.22, 1.22, 0.0, 2.8, -2.5, 4.55), box_pts(-0.98, 0.98, 0.0, 1.52, -4.5, -2.5)])
+    for k in range(14):
+        ob("GlassBit", (rnd.choice((-1.5, 1.55)) + rnd.uniform(-0.2, 0.2), 0.02, rnd.uniform(-2.2, 4.0)), (rnd.uniform(0.02, 0.05), 0.02, rnd.uniform(0.015, 0.04)), "city_glass", yaw=rnd.uniform(0, 180))
+    lathe("TireLoose", [(0.0, 0.03), (0.26, 0.0), (0.42, 0.0), (0.5, 0.07), (0.5, 0.21), (0.42, 0.28), (0.26, 0.28), (0.0, 0.25)], "rubber", 16, c=(1.85, -3.2))
+    lathe("TireLooseRim", [(0.0, 0.26), (0.3, 0.26), (0.3, 0.29), (0.0, 0.29)], "bus_roof", 14, c=(1.85, -3.2))
+    lathe("TireLooseHub", [(0.0, 0.29), (0.12, 0.29), (0.09, 0.34), (0.0, 0.34)], "frame_hi", 10, c=(1.85, -3.2))
+    col_parts([box_pts(-W, W, 0.3, YR, ZF, ZR + 0.1), box_pts(-1.0, 1.0, 0.3, 1.72, -4.5, ZF),
+               box_pts(-1.15, 1.15, 0.0, 0.5, ZB - 0.5, ZB + 0.5), box_pts(-1.15, 1.15, 0.0, 0.5, ZA - 0.5, ZA + 0.5)])
 
 
 def tanker_wreck():
@@ -512,88 +724,169 @@ def scrap_pile():
 
 
 def pool_dry():
-    """The motel's drained deck pool (9 x 5.4 x 1.3 m, solid deck, open basin): a raised concrete
-    deck with a tiled basin down to the ground, a ladder, a diving board with its end snapped, a
-    green sludge puddle with a shopping cart in it, a tipped lounger, cracked coping, steps up."""
-    X, Z, H, W = 4.5, 2.7, 0.8, 1.0   # outer half sizes, deck height, deck width
-    xi, zi = X - W, Z - W
-    for (n, x0, x1, z0, z1) in (("DeckN", -X, X, -Z, -zi), ("DeckS", -X, X, zi, Z), ("DeckW", -X, -xi, -zi, zi), ("DeckE", xi, X, -zi, zi)):
-        rb(n, x0, x1, 0.0, H, z0, z1, 0.04, "deck")
-    # coping round the basin, tile on the inner walls, lane lines and the floor
-    for (x0, x1, z0, z1) in ((-xi - 0.12, xi + 0.12, -zi - 0.12, -zi + 0.06), (-xi - 0.12, xi + 0.12, zi - 0.06, zi + 0.12),
-                             (-xi - 0.12, -xi + 0.06, -zi, zi), (xi - 0.06, xi + 0.12, -zi, zi)):
-        rb("Coping", x0, x1, H - 0.02, H + 0.06, z0, z1, 0.03, "bus_roof")
+    """The motel's drained pool, sunk in the ground (basin 6.4 x 3.0 m, 0.9 m shallow end at -x
+    down to 1.6 m at +x; the arena cuts POOL_HOLE out of its floor under it). Coping stones round
+    the rim (one tipped in, one gone), a slab apron with weeds in the joints, tiled walls with a
+    waterline band and depth plates, walk-in steps with a handrail in the shallow end, a ladder
+    and a stagnant puddle with a shopping cart in the deep end, a snapped diving board, dead
+    underwater lamps, a tipped lounger, a rules sign on a post and the pump hatch."""
+    BX, BZ, TW = 3.2, 1.5, 0.15          # basin half sizes (inside), wall thickness
+    SH, DP, X0 = -0.9, -1.6, 0.3         # shallow and deep floor heights, where the slope starts
+    BOT = -1.78
+
+    def fy(x):
+        return SH if x <= X0 else SH + (DP - SH) * (x - X0) / (BX - X0)
+
+    # shell: four walls (tops hidden under the coping) and a floor that slopes to the deep end
+    for (n, x0, x1, z0, z1) in (("WallN", -BX - TW, BX + TW, -BZ - TW, -BZ), ("WallS", -BX - TW, BX + TW, BZ, BZ + TW),
+                                ("WallW", -BX - TW, -BX, -BZ, BZ), ("WallE", BX, BX + TW, -BZ, BZ)):
+        _hull("Pool" + n, [P(q) for q in box_pts(x0, x1, BOT, -0.03, z0, z1)], "pool_tile", False)
+    _hull("PoolFloor", [P((x, y, z)) for z in (-BZ, BZ) for (x, y) in ((-BX, SH), (X0, SH), (BX, DP), (BX, BOT), (-BX, BOT))], "pool_tile", False)
+    # waterline band, grout courses and depth plates on the walls
     for sz in (-1, 1):
-        bx("Tile", (0.0, 0.39, sz * (zi - 0.012)), (xi, 0.37, 0.012), "pool_tile")
-        bx("TileBand", (0.0, 0.68, sz * (zi - 0.026)), (xi - 0.02, 0.04, 0.003), "pool_line")
+        bx("TileBand", (0.0, -0.2, sz * (BZ - 0.004)), (BX - 0.02, 0.07, 0.004), "pool_line")
+        for y in (-0.5, -0.8):
+            bx("Grout", (0.0, y, sz * (BZ - 0.003)), (BX - 0.02, 0.008, 0.003), "bus_roof")
     for sx in (-1, 1):
-        bx("Tile", (sx * (xi - 0.012), 0.39, 0.0), (0.012, 0.37, zi - 0.02), "pool_tile")
-        bx("TileBand", (sx * (xi - 0.026), 0.68, 0.0), (0.003, 0.04, zi - 0.04), "pool_line")
-    bx("Floor", (0.0, 0.012, 0.0), (xi - 0.02, 0.012, zi - 0.02), "pool_tile")
-    for z in (-0.55, 0.55):
-        bx("Lane", (0.0, 0.0265, z), (xi - 0.5, 0.002, 0.06), "pool_line")
-    lathe("Sludge", [(0.0, 0.036), (1.25, 0.036), (1.1, 0.052), (0.0, 0.052)], "sludge", 14, c=(-1.9, 0.3))
-    lathe("Sludge", [(0.0, 0.036), (0.5, 0.036), (0.42, 0.05), (0.0, 0.05)], "sludge", 10, c=(0.9, -1.15))
-    lathe("Drain", [(0.0, 0.018), (0.14, 0.018), (0.14, 0.034), (0.0, 0.034)], "frame", 10, c=(2.6, 0.0))
-    # the shopping cart, on its side in the sludge
-    at((-1.9, 0.33, 0.35), yaw=25, roll=90)
+        bx("TileBand", (sx * (BX - 0.004), -0.2, 0.0), (0.004, 0.07, BZ - 0.03), "pool_line")
+        for y in (-0.5, -0.8):
+            bx("Grout", (sx * (BX - 0.003), y, 0.0), (0.003, 0.008, BZ - 0.03), "bus_roof")
+    for (x, deep) in ((-2.2, False), (2.3, True)):
+        bx("DepthPlate", (x, -0.2, -BZ + 0.011), (0.22, 0.055, 0.003), "bus_roof")
+        for k in range(2 if deep else 1):   # one bar for the shallow end, two for the deep end
+            bx("DepthInk", (x - 0.06 + k * 0.12, -0.2, -BZ + 0.0155), (0.03, 0.035, 0.0015), "stop_red")
+    # dead underwater lamps: a chrome ring and a dark lens set in the long walls
+    for (x, sz) in ((-1.2, -1), (1.6, -1), (0.2, 1)):
+        y = fy(x) + 0.45
+        tb("LampRing", (x, y, sz * (BZ - 0.002)), (x, y, sz * (BZ - 0.03)), 0.13, "chrome", 12)
+        tb("LampLens", (x, y, sz * (BZ - 0.02)), (x, y, sz * (BZ - 0.042)), 0.1, "oil", 12)
+    # lane lines down the floor (flat part and slope), the drain grate at the deep end
+    for z in (-0.5, 0.5):
+        bx("Lane", ((-BX + X0) / 2 + 0.55, SH + 0.003, z), ((X0 + BX) / 2 - 0.6, 0.003, 0.06), "pool_line")
+        sl = math.degrees(math.atan2(SH - DP, BX - X0))
+        bx("Lane", ((X0 + BX) / 2 - 0.25, (SH + fy(BX - 0.5)) / 2 + 0.003, z), ((BX - X0) / 2 - 0.26, 0.003, 0.06), "pool_line", roll=-sl)
+    # walk-in steps in the shallow end's north corner, with a handrail
+    for k in range(2):
+        e = 0.04 * (k + 1)   # each step runs into the walls by its own amount: no shared planes
+        rb("PoolStep", -BX - e, -BX + 0.42 * (2 - k), SH - 0.02 + 0.27 * k, SH + 0.3 * (k + 1), -BZ - e, -0.1 - e, 0.025, "pool_tile")
+        bx("StepNose", (-BX + 0.42 * (2 - k) - 0.03, SH + 0.3 * (k + 1) + 0.002, -0.8), (0.03, 0.003, 0.68), "pool_line")
+    for x in (-BX - 0.32, -BX + 0.75):
+        tb("StepRailPost", (x, -0.02 if x < -BX else SH, -0.25), (x, 0.82 if x < -BX else -0.12, -0.25), 0.022, "chrome", 8)
+    tb("StepRail", (-BX - 0.32, 0.82, -0.25), (-BX + 0.75, -0.12, -0.25), 0.022, "chrome", 8)
+    lathe("StepRailFoot", [(0.0, 0.03), (0.06, 0.03), (0.06, 0.045), (0.0, 0.045)], "chrome", 10, c=(-BX - 0.32, -0.25))
+    # coping stones round the rim: one tipped into the basin, one missing (its bed shows)
+    rnd = random.Random(4640)
+    k = 0
+    for (ax, lo, hi, fixed, sgn) in (("x", -BX - 0.3, BX + 0.3, -BZ, -1), ("x", -BX - 0.3, BX + 0.3, BZ, 1), ("z", -BZ, BZ, -BX, -1), ("z", -BZ, BZ, BX, 1)):
+        n = max(1, round((hi - lo) / 0.8))
+        for i in range(n):
+            a, b = lo + (hi - lo) * i / n + 0.006, lo + (hi - lo) * (i + 1) / n - 0.006
+            k += 1
+            i0, i1 = (fixed - 0.05, fixed + 0.3) if sgn > 0 else (fixed - 0.3, fixed + 0.05)
+            dy = rnd.uniform(-0.006, 0.006)
+            if k == 5:    # the missing stone: mortar bed and grit
+                (rb("CopingBed", a, b, -0.04, 0.012, i0 + 0.04, i1 - 0.04, 0.005, "silo_dk") if ax == "x" else rb("CopingBed", i0 + 0.04, i1 - 0.04, -0.04, 0.012, a, b, 0.005, "silo_dk"))
+                continue
+            if ax == "x":
+                rb("Coping", a, b, -0.04, 0.085 + dy, i0, i1, 0.03, "bus_roof")
+            else:
+                rb("Coping", i0, i1, -0.04, 0.085 + dy, a, b, 0.03, "bus_roof")
+    bx("CopingFallen", (-0.9, SH + 0.08, -BZ + 0.45), (0.39, 0.062, 0.17), "bus_roof", yaw=24, roll=9, r=0.03)
+    # the slab apron: 0.9 m of concrete flags round the coping, joints open, a few sunk or cracked
+    AX, AZ = BX + 0.3, BZ + 0.3
+    slabs = []
+    nx = 9
+    for i in range(nx):
+        x0, x1 = -AX - 0.9 + (2 * AX + 1.8) * i / nx, -AX - 0.9 + (2 * AX + 1.8) * (i + 1) / nx
+        slabs += [(x0, x1, -AZ - 0.9, -AZ), (x0, x1, AZ, AZ + 0.9)]
+    for i in range(4):
+        z0, z1 = -AZ + 2 * AZ * i / 4, -AZ + 2 * AZ * (i + 1) / 4
+        slabs += [(-AX - 0.9, -AX, z0, z1), (AX, AX + 0.9, z0, z1)]
+    for (j, (x0, x1, z0, z1)) in enumerate(slabs):
+        dy = rnd.uniform(-0.008, 0.008) - (0.02 if j in (3, 14) else 0.0)
+        rb("ApronSlab", x0 + 0.008, x1 - 0.008, -0.06, 0.035 + dy, z0 + 0.008, z1 - 0.008, 0.012, "deck")
+        if j in (1, 8, 12, 19, 23):
+            bx("Crack", ((x0 + x1) / 2, 0.035 + dy + 0.001, (z0 + z1) / 2), (0.3, 0.002, 0.008), "oil", yaw=rnd.uniform(15, 75))
+        if j % 3 == 0:
+            tuft("Weeds", (x1, 0.0, (z0 + z1) / 2 + 0.2), 0.22, 4650 + j)
+    # the deep end: a stagnant puddle with a shopping cart on its side, leaves, the drain
+    rb("Sludge", 1.75, BX - 0.004, DP - 0.1, DP + 0.2, -BZ + 0.004, BZ - 0.004, 0.02, "sludge")
+    for (x, z, r) in ((1.55, -0.6, 0.32), (1.5, 0.75, 0.24), (1.35, 0.1, 0.16)):   # scum left where it dried back
+        bx("Scum", (x, fy(x) + 0.004, z), (r, 0.003, r * 0.7), "sludge", yaw=rnd.uniform(0, 90), roll=-math.degrees(math.atan2(SH - DP, BX - X0)))
+    at((2.45, DP + 0.42, 0.45), yaw=25, roll=90)
     for (y, z0, z1) in ((0.0, -0.45, 0.4), (0.45, -0.5, 0.45)):
         for sx in (-0.26, 0.26):
             tb("CartRail", (sx, y, z0), (sx, y, z1), 0.012, "cart", 6)
         for zz in (z0, z1):
             tb("CartRail", (-0.26, y, zz), (0.26, y, zz), 0.012, "cart", 6)
-    for k in range(6):
-        z = -0.42 + k * 0.16
+    for kk in range(6):
+        z = -0.42 + kk * 0.16
         for sx in (-0.26, 0.26):
             tb("CartWire", (sx, 0.0, z), (sx, 0.45, z), 0.006, "cart", 4)
+        tb("CartWire", (-0.26, 0.0, z), (0.26, 0.0, z), 0.006, "cart", 4)
     for sx in (-0.26, 0.26):
         tb("CartLeg", (sx, 0.0, 0.3), (sx, -0.4, 0.42), 0.012, "cart", 6)
-        tb("CartWheel", (sx - 0.02, -0.42, 0.42), (sx + 0.02, -0.42, 0.42), 0.05, "rubber", 8)
+        tb("CartLeg", (sx, 0.0, -0.4), (sx, -0.4, -0.4), 0.012, "cart", 6)
+        for zz in (0.42, -0.4):
+            tb("CartWheel", (sx - 0.02, -0.42, zz), (sx + 0.02, -0.42, zz), 0.05, "rubber", 8)
     tb("CartHandle", (-0.26, 0.5, 0.5), (0.26, 0.5, 0.5), 0.016, "stop_red", 6)
     for sx in (-0.26, 0.26):
         tb("CartHandleArm", (sx, 0.45, 0.45), (sx, 0.5, 0.5), 0.012, "cart", 6)
     at()
-    # ladder (east end), diving board (west end, snapped), steps up at the south side
-    for sz in (-0.25, 0.25):
-        tb("LadderRail", (xi - 0.06, 0.03, sz), (xi - 0.06, H + 0.75, sz), 0.022, "chrome", 6)
-        tb("LadderBow", (xi - 0.06, H + 0.75, sz), (xi + 0.45, H + 0.75, sz), 0.022, "chrome", 6)
-        tb("LadderPost", (xi + 0.45, H, sz), (xi + 0.45, H + 0.75, sz), 0.022, "chrome", 6)
-    for k in range(3):
-        rb("LadderStep", xi - 0.12, xi - 0.01, 0.16 + k * 0.24, 0.19 + k * 0.24, -0.25, 0.25, 0.01, "chrome")
-    rb("BoardStand", -X + 0.25, -X + 0.75, H, H + 0.45, -0.3, 0.3, 0.04, "deck")
-    bx("Board", (-X + 1.15, H + 0.48, 0.0), (0.75, 0.03, 0.22), "pool_tile", roll=-3, r=0.02)
-    bx("BoardGrip", (-X + 1.15, H + 0.512, 0.0), (0.7, 0.003, 0.18), "bus_roof", roll=-3)
-    bx("BoardEnd", (-xi + 0.9, 0.09, 0.5), (0.4, 0.03, 0.22), "pool_tile", yaw=35, roll=6, r=0.02)
-    for k in range(3):
-        rb("PoolStep", -0.7, 0.7, 0.0, H - (k + 1) * 0.2, Z + k * 0.3, Z + (k + 1) * 0.3, 0.02, "deck")
-    # deck dressing: a tipped lounger, a faded ring, cracks, a depth plate, weeds in the joints
-    at((2.3, H, -2.15), yaw=82)
-    rb("Lounger", -0.3, 0.3, 0.22, 0.28, -0.9, 0.5, 0.02, "bus_roof")
-    bx("LoungerBack", (0.0, 0.42, 0.72), (0.3, 0.03, 0.3), "bus_roof", pitch=-40, r=0.02)
-    for (x, z) in ((-0.26, -0.8), (0.26, -0.8), (-0.26, 0.4), (0.26, 0.4)):
-        tb("LoungerLeg", (x, 0.0, z), (x, 0.23, z), 0.018, "chrome", 6)
-    for k in range(5):
-        bx("LoungerStrap", (0.0, 0.283, -0.75 + k * 0.28), (0.3, 0.003, 0.05), "pool_line")
+    # ladder on the deep end's south wall: rails bowed over the coping, bolted to the apron
+    for dx in (-0.25, 0.25):
+        x = 2.2 + dx
+        tb("LadderRail", (x, DP + 0.35, BZ - 0.07), (x, 0.8, BZ - 0.07), 0.022, "chrome", 8)
+        tb("LadderBow", (x, 0.8, BZ - 0.07), (x, 0.8, BZ + 0.5), 0.022, "chrome", 8)
+        tb("LadderPost", (x, 0.03, BZ + 0.5), (x, 0.8, BZ + 0.5), 0.022, "chrome", 8)
+        lathe("LadderFoot", [(0.0, 0.035), (0.055, 0.035), (0.055, 0.05), (0.0, 0.05)], "chrome", 10, c=(x, BZ + 0.5))
+    for kk in range(4):
+        rb("LadderStep", 1.95, 2.45, -1.05 + kk * 0.27, -1.02 + kk * 0.27, BZ - 0.13, BZ - 0.02, 0.008, "chrome")
+    # the diving board at the deep end: a steel stand on the apron, the plank snapped past it
+    rb("BoardBase", BX + 0.42, BX + 1.02, 0.03, 0.09, -0.34, 0.34, 0.015, "silo_dk")
+    for sz in (-0.24, 0.24):
+        tb("BoardLeg", (BX + 0.55, 0.09, sz), (BX + 0.55, 0.5, sz), 0.03, "chrome", 8)
+        tb("BoardLeg", (BX + 0.9, 0.09, sz), (BX + 0.9, 0.42, sz), 0.03, "chrome", 8)
+        for x in (BX + 0.55, BX + 0.9):
+            lathe("BoardBolt", [(0.0, 0.09), (0.045, 0.09), (0.045, 0.1), (0.0, 0.1)], "frame_hi", 8, c=(x, sz))
+    tb("BoardAxle", (BX + 0.55, 0.5, -0.27), (BX + 0.55, 0.5, 0.27), 0.03, "chrome", 8)
+    bx("Board", (BX + 0.35, 0.535, 0.0), (0.7, 0.025, 0.22), "pool_tile", roll=-6, r=0.02)
+    bx("BoardGrip", (BX + 0.35, 0.563, 0.0), (0.62, 0.003, 0.18), "bus_roof", roll=-6)
+    bx("BoardEnd", (2.3, DP + 0.36, -0.55), (0.42, 0.025, 0.22), "pool_tile", yaw=35, roll=14, r=0.02)
+    # apron dressing: a tipped lounger, a faded ring, the rules sign, the pump hatch, a towel
+    at((0.6, 0.035, -BZ - 0.75), yaw=96)
+    rb("Lounger", -0.3, 0.3, 0.24, 0.3, -0.95, 0.45, 0.02, "bus_roof")
+    bx("LoungerBack", (0.0, 0.44, 0.68), (0.3, 0.03, 0.3), "bus_roof", pitch=-40, r=0.02)
+    for (x, z) in ((-0.26, -0.85), (0.26, -0.85), (-0.26, 0.38), (0.26, 0.38)):
+        tb("LoungerLeg", (x, 0.0, z), (x, 0.25, z), 0.018, "chrome", 6)
+    for kk in range(5):
+        bx("LoungerStrap", (0.0, 0.303, -0.8 + kk * 0.28), (0.3, 0.003, 0.05), "pool_line")
     at()
-    ring_lathe("SwimRing", [(0.2, H + 0.0), (0.34, H + 0.0), (0.38, H + 0.07), (0.34, H + 0.14), (0.2, H + 0.14), (0.16, H + 0.07)], "tank_band", 14).data.transform(Matrix.Translation(Vector(g2b((-2.6, 0.0, 2.2)))))
-    for (x, z, yw, ln) in ((1.0, -2.2, 20, 0.6), (-3.0, -2.25, -35, 0.45), (3.9, 0.6, 80, 0.5), (-0.4, 2.3, 10, 0.7), (-4.0, -0.9, 60, 0.4)):
-        bx("Crack", (x, H + 0.002, z), (ln, 0.003, 0.012), "oil", yaw=yw)
-    bx("DepthPlate", (0.0, H + 0.003, -zi - 0.4), (0.3, 0.003, 0.12), "bus_roof")
-    bx("DepthInk", (0.0, H + 0.007, -zi - 0.4), (0.2, 0.002, 0.05), "pool_line")
-    for (x, z, sd) in ((-4.2, -2.9, 1), (4.3, 2.85, 2), (1.5, 2.9, 3), (-2.2, -2.95, 4), (4.65, -1.2, 5), (-4.7, 1.4, 6)):
-        tuft("Weeds", (x, 0.0, z), 0.3, 4620 + sd)
-    for (x, z, sd) in ((2.9, 1.2, 7), (-3.2, -1.3, 8), (0.6, 1.3, 9)):
-        tuft("Weeds", (x, 0.024, z), 0.2, 4620 + sd)
-    rnd = random.Random(4630)
+    ring_lathe("SwimRing", [(0.2, 0.04), (0.34, 0.04), (0.38, 0.11), (0.34, 0.18), (0.2, 0.18), (0.16, 0.11)], "tank_band", 14).data.transform(Matrix.Translation(Vector(g2b((-2.4, 0.0, BZ + 0.8)))))
+    tb("RulesPost", (-AX - 0.6, 0.03, AZ + 0.6), (-AX - 0.6, 1.7, AZ + 0.6), 0.03, "chrome", 8)
+    lathe("RulesFoot", [(0.0, 0.035), (0.09, 0.035), (0.075, 0.06), (0.0, 0.06)], "frame_hi", 10, c=(-AX - 0.6, AZ + 0.6))
+    bx("RulesBoard", (-AX - 0.6, 1.4, AZ + 0.565), (0.3, 0.36, 0.012), "bus_roof", r=0.01)
+    bx("RulesHead", (-AX - 0.6, 1.66, AZ + 0.55), (0.24, 0.05, 0.003), "pool_line")
+    for kk in range(5):
+        bx("RulesLine", (-AX - 0.62 + (0.03 if kk % 2 else 0.0), 1.52 - kk * 0.09, AZ + 0.55), (0.2 - 0.03 * (kk % 2), 0.014, 0.003), "frame")
+    rb("PumpHatch", AX + 0.12, AX + 0.78, 0.03, 0.065, -AZ - 0.78, -AZ - 0.12, 0.012, "tin_dk")
+    tb("PumpHandle", (AX + 0.3, 0.085, -AZ - 0.45), (AX + 0.6, 0.085, -AZ - 0.45), 0.012, "chrome", 6)
+    for x in (AX + 0.3, AX + 0.6):
+        tb("PumpHandleLeg", (x, 0.065, -AZ - 0.45), (x, 0.085, -AZ - 0.45), 0.012, "chrome", 6)
     k = 0
-    while k < 16:   # leaf litter on the dry tile (clear of the sludge and the lane lines)
-        x, z = rnd.uniform(-xi + 0.2, xi - 0.2), rnd.uniform(-zi + 0.15, zi - 0.15)
-        if math.hypot(x + 1.9, z - 0.3) < 1.4 or math.hypot(x - 0.9, z + 1.15) < 0.65 or abs(abs(z) - 0.55) < 0.16 or math.hypot(x - 2.6, z) < 0.25:
+    while k < 18:   # leaf litter on the dry tile (clear of the lane lines, steps and puddle)
+        x, z = rnd.uniform(-BX + 1.0, 1.2), rnd.uniform(-BZ + 0.15, BZ - 0.15)
+        if abs(abs(z) - 0.5) < 0.16 or math.hypot(x + 0.9, z + 1.05) < 0.6:
             continue
-        ob("LeafLitter", (x, 0.029, z), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "root", "leaf")), yaw=rnd.uniform(0, 180))
+        ob("LeafLitter", (x, fy(x) + 0.004 + (0.03 if x > X0 else 0.0), z), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "root", "leaf")), yaw=rnd.uniform(0, 180))
         k += 1
-    col_parts([box_pts(-X, X, 0.0, H, -Z, -zi), box_pts(-X, X, 0.0, H, zi, Z), box_pts(-X, -xi, 0.0, H, -zi, zi), box_pts(xi, X, 0.0, H, -zi, zi),
-               box_pts(-X + 0.25, -X + 1.9, H, H + 0.5, -0.3, 0.3)] + [box_pts(-0.7, 0.7, 0.0, H - (k + 1) * 0.2, Z + k * 0.3, Z + (k + 1) * 0.3) for k in range(3)])
+    for (x, z, sd) in ((-2.6, 1.2, 7), (-0.2, -1.3, 8), (0.9, 1.35, 9)):
+        tuft("Weeds", (x, fy(x), z), 0.2, 4620 + sd)
+    col_parts([box_pts(-BX - TW, BX + TW, BOT, 0.0, -BZ - TW, -BZ), box_pts(-BX - TW, BX + TW, BOT, 0.0, BZ, BZ + TW),
+               box_pts(-BX - TW, -BX, BOT, 0.0, -BZ, BZ), box_pts(BX, BX + TW, BOT, 0.0, -BZ, BZ),
+               [(x, y, z) for z in (-BZ, BZ) for (x, y) in ((-BX, SH), (X0, SH), (BX, DP), (BX, BOT), (-BX, BOT))],
+               box_pts(-BX, -BX + 0.84, SH, SH + 0.3, -BZ, -0.1), box_pts(-BX, -BX + 0.42, SH, SH + 0.6, -BZ, -0.1),
+               box_pts(BX - 0.35, BX + 1.02, 0.0, 0.58, -0.3, 0.3), box_pts(2.3, 2.6, DP, DP + 0.8, 0.0, 0.9)])
 
 
 def square_island():
