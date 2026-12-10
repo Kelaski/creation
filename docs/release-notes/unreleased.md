@@ -15,7 +15,7 @@
 - Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
-- Wall runs never start inside buildings, and a run that follows a wall through a wide doorway ends there; runs under porches and awnings outside work again.
-- Every open window on the small map now works for the window vault, including the tall shop windows, and only real windows trigger it.
+- Wall runs never start inside buildings on the small map, and a run that follows a wall through a wide doorway ends there. Runs along outside walls under porches and awnings now work.
+- The window vault on the small map now knows exactly where the open windows are, so it triggers at them reliably and never at other gaps, and it no longer leaves you stuck on a sill when furniture blocks the way.
 - Tracers now start right at the barrel and streak out hitscan-fast with no gaps, so a held trigger no longer shows them detaching from the gun, in your view and in other players' views.
 - Quick Play and the game browser now only match players on the same release.

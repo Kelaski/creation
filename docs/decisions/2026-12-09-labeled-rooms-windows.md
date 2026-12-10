@@ -14,6 +14,11 @@ at about 140 outdoor spots (porches, rough count). keter picked every recommenda
 | Which buildings | **The small map's buildings** are regenerated with labels now; unlabeled buildings (medium and large maps until their art pass) keep the old guesses as the fallback | Small map first | the medium/large art pass |
 
 ## Facts decided (not asked)
+- A labeled window needs room for a crouched body on the sill and just either side of the wall; one
+  blocked by props (the corner store's shop windows: fridges behind one, a hanging door in front
+  of the other) doesn't vault, so you never stick on its sill.
+- Room boxes reach 0.6 m over a roof with a hatch (school, library), so the stair up to it is
+  indoors; standing on the roof is outside them.
 - Porches, awnings, arcades and roofs are outdoors: room volumes cover only enclosed rooms.
 - Room and window volumes are Area3Ds on their own layers (`Motor.L_INTERIOR`, `Motor.L_WINDOW`);
   existing ray and shape queries skip areas, so shots and movement never meet them. The motor
