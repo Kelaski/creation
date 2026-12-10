@@ -7,7 +7,7 @@ extends Node
 ## - Abilities: each use, the grapple latching and letting go, the bubble going up, taking a hit and
 ##   going down, Hider and Phantom ending, Phantom getting stuck inside something, a link breaking.
 ##   Your own play in your head, others' at their place. Your own ability coming off cooldown pings.
-## - Passives that act on a kill, your own only: Reloader refilling the gun, Cooldown Kill cutting
+## - Passives that act on a kill, your own only: Reloader refilling the gun, Cooldown Kill resetting
 ##   the cooldown, a Killstreak stack (higher with each). (The link being made is LinkBeams'.)
 ## Effects keeps the gun, reload, hurt and respawn sounds. Made and bound by Player.
 
@@ -42,6 +42,7 @@ var _linked: bool = false
 var _cooling: bool = false
 var _stuck: bool = false
 var _cd: float = 0.0
+var _skip_cooldown: bool = false
 var _passive_cd: float = 0.0
 var _streak: int = 0
 var _alive: bool = false
@@ -99,7 +100,7 @@ func update(delta: float) -> void:
 		_play("phantom_stuck")
 	_stuck = phasing and s.phase_stuck
 	var cooling: bool = s.active_cd > 0.0
-	if _cooling and not cooling and _local() and _p.life.alive:
+	if _cooling and not cooling and _local() and _p.life.alive and not _cut_by_kill(s):
 		_play("ability_ready")
 	_cooling = cooling
 	_passives(s)
@@ -110,14 +111,20 @@ func _passives(s: AbilitySlots) -> void:
 	var own: bool = _local() and _p.life.alive and _alive  # not a respawn's reset
 	if own and s.passive is ReloaderAbility and s.passive_cd > 0.0 and _passive_cd <= 0.0:
 		_play("reloader")
-	if own and s.passive is CooldownKillAbility and _cd - s.active_cd > CUT_MIN:
+	if own and (_cut_by_kill(s) or (s.passive is CooldownKillAbility and s.skip_cooldown and not _skip_cooldown)):
 		_play("cooldown_kill")
 	if own and s.passive is KillstreakAbility and s.streak > _streak:
 		_play("killstreak", 0.0, 1.0 + STREAK_PITCH * (s.streak - 1))
 	_passive_cd = s.passive_cd
 	_cd = s.active_cd
+	_skip_cooldown = s.skip_cooldown
 	_streak = s.streak
 	_alive = _p.life.alive
+
+
+## Cooldown Kill reset the cooldown since the last frame: its own sound stands in for "ready".
+func _cut_by_kill(s: AbilitySlots) -> bool:
+	return s.passive is CooldownKillAbility and _cd - s.active_cd > CUT_MIN
 
 
 func _local() -> bool:
