@@ -53,3 +53,25 @@ gap between pieces, and curved or rounded pieces get more segments and smooth sh
 keter, same day: "still make sure that it keeps the much grittier and tough artstyle of the
 abandoned post apocalyptic yet cartoony theme we are going for". Smooth means no faceted curves
 and no gaps, not clean or new: wear, grime, dents, rust and breakage stay.
+
+## Lights, as built (first PR, 2026-12-10)
+Facts decided, not asked:
+- **Fixture glow** (`ArenaTimeOfDay`): every glowing material of a fixture follows its light
+  group's level, its model strength x `glow_gain(level)`: 0.12 when off (dull glass) up to 3.2 at
+  full, well over the glow threshold, so lit fixtures bloom. Displays with a picture (screens,
+  marquees, a till) glow softly (0.8 to 1.3) so they never burn out. Materials are shared per
+  model, so it is a handful of values per update. Rejected: a glow sprite or billboard per light
+  (130 more draw calls, and it is not the fixture glowing). Bloom stays threshold-only: a general
+  bloom put a haze on every bright wall by day.
+- **Levels**: indoor 0.6 by day, 0.8 at golden hour and overcast, 1.0 at dusk and night; street
+  lamps 0.7 from golden hour.
+- **Lamp posts** (`LanternLight`): the light stands in the lantern (it stood 0.2 m beside it), is
+  brighter (3.2, reach 15 m; park lamps 2.4, 10 m) and casts shadows within 30 m. The post's own
+  model draws on render layer 11, which the lantern's shadows skip, or its tray and hood would
+  shadow the whole street.
+- **Desk lamps** are cones pointing down (`building_post_import`, kind "lamp"). Buildings imported
+  before this need a reimport (their .glb did not change).
+- Checks: `light_pop_check` (new); `time_of_day_check` and `prop_audit_check` updated for lights on
+  by day and a lantern's light inside its own post.
+- Cost at night with lamp shadows (`frame_time_probe -- --tod=night`, RTX 5060 Ti, 1600x900, no
+  players): 400 to 480 fps average, 1% low 257 fps or better. A weaker GPU has not been measured.
