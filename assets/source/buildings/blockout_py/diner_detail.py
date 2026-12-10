@@ -103,7 +103,7 @@ for _q in BLOWN_W:
 ragged_breach(WF_W.inner(T), ragged_rects(BLOWN_W, 5503), 5504, "brick", "city_plaster_cream")
 rubble((-0.8, 0.0, 3.2), 1.1, 5511, n=12, h=0.3)
 rubble((1.0, 0.0, 3.3), 0.7, 5512, n=8, h=0.22)
-rubble((1.5, 0.0, 5.0), 0.9, 5513, n=14, h=0.4)
+rubble((1.5, 0.0, 5.2), 0.68, 5513, n=14, h=0.3)   # all of it under the fallen roof: no spot to stand on
 r = rnd(5521)
 x0, x1, z0, z1 = CAVE
 for (ax, e, u0, u1, s) in (("x", z0, x0, x1, -1), ("z", x1, z0, z1, 1)):

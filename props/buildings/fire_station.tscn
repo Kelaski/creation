@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://props/interior/bed.tscn" id="f_bed"]
 [ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="f_wardrobe"]
 [ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="f_sofa"]
-[ext_resource type="PackedScene" path="res://props/interior/card_table.tscn" id="f_card_table"]
+[ext_resource type="PackedScene" path="res://props/interior/food_table.tscn" id="f_food_table"]
 [ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="f_kitchen_counter"]
 [ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="f_fridge"]
 [ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="f_teacher_desk"]
@@ -49,8 +49,8 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.49, 4, -3)
 [node name="SofaDay" parent="Furniture" instance=ExtResource("f_sofa")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.95, 4, 2.9)
 
-[node name="TableDay" parent="Furniture" instance=ExtResource("f_card_table")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.3, 4, 2.9)
+[node name="TableDay" parent="Furniture" instance=ExtResource("f_food_table")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 4, 2.2)
 
 [node name="CounterKitchen" parent="Furniture" instance=ExtResource("f_kitchen_counter")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2.46, 4, 3.2)
@@ -82,7 +82,7 @@ light_energy = 1.0
 omni_range = 3.5
 
 [node name="EngineHeadlamp" type="OmniLight3D" parent="Lights" groups=["tod_street"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.85, 1.05, -4.33)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 1.05, -4.33)
 light_color = Color(1, 0.95, 0.8, 1)
 light_energy = 0.6
 omni_range = 2.5

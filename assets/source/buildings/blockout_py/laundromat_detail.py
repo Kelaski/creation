@@ -240,10 +240,10 @@ for k in range(7):  # the machine numbers over the row
 # Dryers, stacked two high on the back partition east of the door.
 WPi = WF("x", PZ, -1)
 with clutter("Dryers", col=("box", ("DryerBody",)), separate=True):
-    rbox("DryerBody", 5.05, 7.85, 0.015, 1.95, PZ - 0.62, PZ - 0.01, 0.04, "enamel_w")
-    for k in range(4):
+    rbox("DryerBody", 5.05, 8.55, 0.015, 1.95, PZ - 0.62, PZ - 0.01, 0.04, "enamel_w")   # to the end wall: no dead pocket beside it
+    for k in range(5):
         xc = 5.4 + 0.7 * k
-        box("DryerSeam", xc + 0.345, xc + 0.355, 0.05, 1.9, PZ - 0.632, PZ - 0.6, "lm_dark", collide=False) if k < 3 else None
+        box("DryerSeam", xc + 0.345, xc + 0.355, 0.05, 1.9, PZ - 0.632, PZ - 0.6, "lm_dark", collide=False) if k < 4 else None
         for (yc, dead) in ((0.55, False), (1.45, k == 2)):
             tube("DryerRing", (xc, yc, PZ - 0.6), (xc, yc, PZ - 0.65), 0.24, "lm_chrome", 16)
             tube("DryerGlass", (xc, yc, PZ - 0.6), (xc, yc, PZ - 0.662), 0.18, "lm_dark" if dead else "city_glass_dirty", 14)

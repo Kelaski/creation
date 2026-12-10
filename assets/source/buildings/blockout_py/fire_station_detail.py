@@ -329,7 +329,7 @@ def fender(x, s, z, r=0.6, w=0.1):
         _hull("EngineFender", pts, "engine_dk", False)
 
 
-EX0, EX1, EZ0, EZ1 = 9.25, 11.55, 0.7, 5.7
+EX0, EX1, EZ0, EZ1 = 10.2, 12.5, 0.7, 5.7   # hard by the end wall: no dead pocket behind it
 ECX = (EX0 + EX1) / 2
 with clutter("Engine", col=("box", ("EngineBody", "EngineCab", "EngineBumper")), separate=True):
     # chassis, body, cab
