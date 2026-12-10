@@ -69,6 +69,11 @@ const BUBBLE_LATENCY: float = 0.1  ## s added to a Bubble on the host, for shots
 var rules: MatchRules = FfaRules.new()
 ## Spawn positions (filled from spawn_root; tests can set them).
 var spawn_points: Array[Vector3] = []
+## Host: every spot on the map a player may spawn (SpawnField, built on first use from the Arena
+## that holds spawn_root), or empty on a map that isn't an Arena (tests, TestArena).
+var _field: Array[Vector3] = []
+var _field_built: bool = false
+var _spawn_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The host's current tick (NetworkTime.tick; replaceable for tests).
 var now_tick: Callable = func() -> int: return NetworkTime.tick
 ## Host: the loadout a player's next life starts with, peer id -> {weapon, active, passive} (ability
@@ -133,6 +138,7 @@ func _ready() -> void:
 				spawn_points.append((n as Marker3D).global_position)
 	if projectiles != null and projectiles.combat == null:
 		projectiles.combat = self
+	_spawn_rng.randomize()
 
 
 ## Call on every game for each player once it's ready (and to put it back at full health).
@@ -726,9 +732,10 @@ func _tick_kill_heals(delta: float) -> void:
 			_kill_heals[id] = left
 
 
-## Where the rules put this player, or else the map spawn no living enemy sees, farthest from
-## them (FfaSpawns.pick; the farthest seen one if every spawn is seen). Never inside a wall, prop
-## or another player (SpawnClearance; occupied_points). The spot stays claimed until it lands.
+## Where the rules put this player, or else a spot anywhere on the map no living enemy sees, far
+## from them (pick_safe_spawn; docs/decisions/2026-12-10-spawn-anywhere.md); on a map with no
+## spawn field, the marker spawn FfaSpawns.pick takes. Never inside a wall, prop or another player
+## (SpawnClearance; occupied_points). The spot stays claimed until it lands.
 func find_spawn(id: int) -> Vector3:
 	var at: Vector3 = _pick_spawn(id)
 	_claims[id] = [at, int(now_tick.call()) + respawn_lead() + roundi(SPAWN_CLAIM_S * NetworkTime.tickrate)]
@@ -752,6 +759,40 @@ func occupied_points(except_id: int) -> Array[Vector3]:
 	return out
 
 
+## Host: the map's spawn field (SpawnField.build), built the first time it's asked for. Empty when
+## spawn_root's parent isn't an Arena with a floor radius.
+func field_points() -> Array[Vector3]:
+	if _field_built:
+		return _field
+	var arena: Arena = spawn_root.get_parent() as Arena if spawn_root != null else null
+	if arena == null or not arena.is_inside_tree() or arena.map_radius() <= 0.0:
+		return _field
+	_field_built = true
+	var t0: int = Time.get_ticks_msec()
+	_field = SpawnField.build(arena.get_world_3d().direct_space_state, arena.global_position, arena.map_radius(), spawn_points)
+	print("Combat: spawn field of %d points built in %d ms" % [_field.size(), Time.get_ticks_msec() - t0])
+	return _field
+
+
+## Host: a spot on the map's spawn field for `id` that no living enemy sees, far from them
+## (SpawnPicker.pick), kept `avoid_radius` from `avoid` when it can be (tag's tag). Null with no
+## spawn field.
+func pick_safe_spawn(id: int, avoid: Vector3 = Vector3.INF, avoid_radius: float = 0.0) -> Variant:
+	var field: Array[Vector3] = field_points()
+	if field.is_empty():
+		return null
+	var team: int = rules.team_of(id)
+	var enemies: Array[Vector3] = []
+	var aims: Array[Vector3] = []
+	for oid: int in _players:
+		var o: Player = _players[oid]
+		if oid != id and rules.team_of(oid) != team and o.is_inside_tree() and is_alive(o):
+			enemies.append(o.global_position)
+			aims.append(o.seen_aim_dir())
+	var space: PhysicsDirectSpaceState3D = (spawn_root as Node3D).get_world_3d().direct_space_state
+	return SpawnPicker.pick(field, enemies, aims, space, occupied_points(id), _spawn_rng, avoid, avoid_radius)
+
+
 func _pick_spawn(id: int) -> Vector3:
 	var chosen: Variant = rules.spawn_point(id)
 	if chosen is Vector3:
@@ -759,6 +800,9 @@ func _pick_spawn(id: int) -> Vector3:
 	var p: Player = _players.get(id)
 	if spawn_points.is_empty():
 		return p.global_position if p != null else Vector3.ZERO
+	var safe: Variant = pick_safe_spawn(id)
+	if safe is Vector3:
+		return safe
 	var team: int = rules.team_of(id)
 	var enemies: Array[Vector3] = []
 	var space: PhysicsDirectSpaceState3D = null

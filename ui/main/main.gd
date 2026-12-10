@@ -513,6 +513,8 @@ func _load_match_covered() -> void:
 		# The map has no camera until our player spawns: draw it (and every gun) now, under the cover
 		var w0: int = Time.get_ticks_msec()
 		await MapWarmup.run(_match, _match.combat().spawn_points)
+		if _match != null and multiplayer.is_server():
+			_match.combat().field_points()  # the host's spawn field, under the cover too
 		if _match != null:
 			StartTrace.mark("warm-up drawn in %d ms (tick %d)" % [Time.get_ticks_msec() - w0, NetworkTime.tick])
 			print("Main: map warm-up drawn in %d ms" % (Time.get_ticks_msec() - w0))

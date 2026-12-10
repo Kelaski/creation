@@ -32,6 +32,9 @@ filter on every spot.
   sky) to where the map's spawn markers stand, so sealed rooms and spots past the border are left out.
 
 ## Open / deferred
-- Tag joiners during the PREROUND freeze: **assumed** they still start at their team's zone, as
-  everyone else does at a round start.
-- The Spawns markers stay in the maps: the first match spawn, `MapWarmup` and the map checks use them.
+- Tag joiners during the PREROUND freeze: **assumed** they still start near their team (the old
+  tag rule), since everyone else stands at their team's zone then.
+- The Spawns markers stay in the maps: they seed the field's walking reach, and `MapWarmup`, the
+  map checks and maps with no field (TestArena, unit tests) still use them.
+- The field takes about 0.1 s to build on the small map (0.3 s medium, 0.7 s large), on the host
+  under the loading cover.
