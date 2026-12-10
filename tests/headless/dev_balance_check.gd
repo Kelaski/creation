@@ -188,7 +188,14 @@ func _run_live() -> void:
 	await _frames(2)
 	_check(room.find_child("DevBalancing", true, false) == null, "live: no Dev Balancing button in the lobby")
 	room.queue_free()
+	var pause := (load("res://ui/main/pause_menu.tscn") as PackedScene).instantiate() as PauseMenu
+	add_child(pause)
+	await _frames(2)
+	_check(pause.find_child("SelfKill", true, false) == null, "live: no Kill yourself in the pause menu")
+	pause.queue_free()
+	_check(not &"self_kill" in GameSettings.shown_actions(), "live: no Kill yourself key in the settings")
 	DevBalance.live_for_checks = false
+	_check(&"self_kill" in GameSettings.shown_actions(), "dev: the Kill yourself key is in the settings")
 	await _close(["LiveHost", "LiveJoiner"])
 
 
