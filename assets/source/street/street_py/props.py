@@ -558,47 +558,48 @@ def tree():
 
 
 def rock():
-    """A boulder on the old collision hull: the hull's faces, chipped (a second skin of jittered
-    facets), a split running across it, moss and lichen on top, two smaller stones and grass
-    tufts round its foot."""
+    """A boulder inside the old collision hull: a core and six overlapping rounded lumps in three
+    tones of stone (so it reads as weathered rock, not one faceted pebble), two flat ledges where
+    a slab has sheared, a split, moss cushions and flat lichen patches on top, three smaller
+    stones and grass tufts round its foot."""
     col = bpy.data.objects["RockHull-convcolonly"]
     mw = col.matrix_world
     gp = [(v.x, v.z, -v.y) for v in (mw @ vv.co for vv in col.data.vertices)]
-    cx = sum(p[0] for p in gp) / len(gp)
-    cz = sum(p[2] for p in gp) / len(gp)
-    rnd = random.Random(99)
-    ctr = Vector((cx, sum(p[1] for p in gp) / len(gp), cz))
-    # (Q2 fix round: the hull with small spikes read as one smooth pebble with crystals on it.)
-    # The body, 2 % inside the hull, and over it chunks: each a hull of one corner's nearest
-    # corners and a point inside, pushed 2-4 cm out -- ledges and strata, the tones varying.
-    _hull("Rock", [tuple(ctr + (Vector((p[0], max(p[1], 0.0), p[2])) - ctr) * 0.98) for p in gp], "rock", False)
     gv = [Vector((p[0], max(p[1], 0.0), p[2])) for p in gp]
-    tones = ("rock", "rock_dk", "rock_lt", "rock")
-    for k in range(10):
-        p = gv[rnd.randrange(len(gv))]
-        near = sorted(gv, key=lambda q: (q - p).length)[:5]
-        mid = sum(near, Vector()) / len(near)
-        inner = mid + (ctr - mid) * 0.35
-        push = 1.0 + rnd.uniform(0.02, 0.04) / max((mid - ctr).length, 0.1)
-        pts = [tuple(ctr + (q - ctr) * push) for q in near] + [tuple(inner)]
-        pts = [(q[0], max(q[1], 0.004), q[2]) for q in pts]
-        _hull("Chunk", pts, "rock_lt" if p.y > 0.9 else tones[k % 4], False)
-    ob("Split", (0.1, 0.75, -0.62), (0.006, 0.35, 0.03), "dark", roll=14, yaw=10)
-    ob("Split", (0.25, 0.5, -0.6), (0.005, 0.18, 0.025), "dark", roll=-30, yaw=10)
-    top = max(p[1] for p in gp)
-    tops = [p for p in gp if p[1] > top - 0.15]
-    tx = sum(p[0] for p in tops) / len(tops)
-    tz = sum(p[2] for p in tops) / len(tops)
-    blob("Moss", (tx, top - 0.06, tz), 0.32, "moss", 7, squash=0.3)
-    blob("Moss", (tx + 0.25, top - 0.15, tz - 0.2), 0.2, "moss", 8, squash=0.3)
-    spots = []
-    for p in sorted(gp, key=lambda q: -q[1]):
-        if p[1] > 0.4 and all((Vector(p) - Vector(q)).length > 0.2 for q in spots):
-            spots.append(p)
-    for p in spots[1:6]:
-        ball("Lichen", p, 0.04, "lichen", 2, 6)  # on the hull's own corners, 20 cm apart
+    lo = Vector((min(v.x for v in gv), 0.0, min(v.z for v in gv)))
+    hi = Vector((max(v.x for v in gv), max(v.y for v in gv), max(v.z for v in gv)))
+    ctr = sum(gv, Vector()) / len(gv)
+    rnd = random.Random(99)
+
+    def lump(base, c, r, mk, squash=1.0, rings=5, sides=11):
+        """A rounded lump: a jittered ellipsoid kept inside the hull's box and above the ground."""
+        pts = []
+        for k in range(rings + 1):
+            ph = math.pi * k / rings - math.pi / 2
+            for i in range(sides if 0 < k < rings else 1):
+                th = 2 * math.pi * (i + 0.5 * (k % 2)) / sides
+                j = 1.0 + rnd.uniform(-0.09, 0.09)
+                q = Vector((c[0] + r[0] * j * math.cos(ph) * math.cos(th), c[1] + r[1] * squash * j * math.sin(ph), c[2] + r[2] * j * math.cos(ph) * math.sin(th)))
+                pts.append((min(max(q.x, lo.x), hi.x), min(max(q.y, 0.004), hi.y), min(max(q.z, lo.z), hi.z)))
+        _hull(base, pts, mk, False)
+
+    sx, sy, sz = (hi.x - lo.x) / 2, hi.y / 2, (hi.z - lo.z) / 2
+    lump("Rock", (ctr.x, sy * 0.95, ctr.z), (sx * 0.86, sy * 0.98, sz * 0.86), "rock")
+    for (k, (fx, fy, fz, fr, mk)) in enumerate(((0.42, 0.75, 0.3, 0.62, "rock_lt"), (-0.4, 0.7, -0.25, 0.6, "rock"), (0.3, 0.5, -0.45, 0.58, "rock_dk"),
+                                              (-0.35, 0.5, 0.42, 0.56, "rock_dk"), (-0.05, 1.3, 0.05, 0.55, "rock_lt"), (0.5, 0.45, -0.05, 0.5, "rock"))):
+        lump("Lump", (ctr.x + fx * sx, fy * sy, ctr.z + fz * sz), (sx * fr, sy * fr, sz * fr), mk)
+    lump("Ledge", (ctr.x - 0.25 * sx, 0.95 * sy, ctr.z - 0.55 * sz), (sx * 0.6, sy * 0.5, sz * 0.5), "rock_lt", squash=0.3)
+    lump("Ledge", (ctr.x + 0.4 * sx, 0.6 * sy, ctr.z + 0.55 * sz), (sx * 0.5, sy * 0.5, sz * 0.48), "rock", squash=0.3)
+    ob("Split", (ctr.x + 0.1, 0.7, lo.z + 0.1), (0.006, 0.3, 0.03), "dark", roll=14, yaw=10)
+    top = hi.y
+    lump("Moss", (ctr.x - 0.05, top - 0.03, ctr.z + 0.05), (0.34, 0.1, 0.3), "moss", rings=3, sides=9)
+    lump("Moss", (ctr.x + 0.28, top - 0.14, ctr.z - 0.2), (0.2, 0.08, 0.22), "moss", rings=3, sides=8)
+    lump("Moss", (ctr.x - 0.4, top - 0.3, ctr.z - 0.3), (0.16, 0.07, 0.14), "moss", rings=3, sides=8)
+    for (dx, dz, r_) in ((0.3, 0.3, 0.07), (-0.32, 0.22, 0.05), (0.1, -0.38, 0.06)):
+        lathe("Lichen", [(r_, top - 0.3), (r_ * 0.7, top - 0.1)], "lichen", 7, c=(ctr.x + dx, ctr.z + dz))
     blob("Stone", (0.7, 0.03, 0.45), 0.14, "rock_dk", 3, squash=0.7)
     blob("Stone", (-0.66, 0.025, -0.5), 0.1, "rock", 4, squash=0.7)
+    blob("Stone", (0.5, 0.02, -0.68), 0.08, "rock_lt", 5, squash=0.7)
     for (x, z, sd) in ((0.8, -0.2, 1), (-0.8, 0.3, 2), (0.1, 0.8, 3), (-0.2, -0.8, 4)):
         tuft("Weeds", (x, 0.0, z), 0.28, sd)
 
@@ -734,6 +735,22 @@ def welcome_sign():
                     (-0.5, fy1, 0.05), (0.5, fy1, 0.05), (-0.55, fy1 + 0.55, 0.05), (0.55, fy1 + 0.55, 0.05)], "green", False)
     ob("CrestBand", (0.0, fy1 + 0.3, -0.16), (0.42, 0.06, 0.012), "yellow")
     ob("CrestStar", (0.0, fy1 + 0.45, -0.165), (0.07, 0.07, 0.008), "white", roll=45)
+    # the back: the frame's steel studs and rails, braces down to the base cap, the lamps'
+    # junction box and conduit, old tags, a nest on a rail
+    for x in (-3.45, -1.15, 1.15, 3.45):
+        ob("BackStud", (x, (fy0 + fy1) / 2, 0.29), (0.07, (fy1 - fy0) / 2 - 0.05, 0.04), "steel_dk")
+    for y in (fy0 + 0.45, (fy0 + fy1) / 2, fy1 - 0.45):
+        ob("BackRail", (0.0, y, 0.3), (4.5, 0.06, 0.055), "steel_dk")
+    for x in (-3.45, 0.0, 3.45):
+        tube("BackBrace", (x, (fy0 + fy1) / 2, 0.33), (x, 2.6, 0.52), 0.05, "steel_dk", 6)
+        ob("BraceFoot", (x, 2.61, 0.5), (0.12, 0.015, 0.08), "steel_dk")
+    ob("JunctionBox", (3.95, fy0 + 0.5, 0.3), (0.2, 0.26, 0.07), "steel")
+    ob("JunctionBoxDoor", (3.95, fy0 + 0.5, 0.375), (0.16, 0.22, 0.006), "steel_dk")
+    tube("Conduit", (3.95, fy0 + 0.24, 0.3), (3.95, 2.62, 0.42), 0.025, "steel", 6)
+    tube("Conduit", (3.95, 2.63, 0.42), (-2.0, 2.63, 0.42), 0.025, "steel", 6)
+    for (x, y, w, rl, c) in ((-2.3, fy0 + 1.2, 0.85, 12, "graffiti"), (-2.2, fy0 + 2.0, 0.6, -8, "graffiti2"), (0.0, fy0 + 1.25, 0.8, -14, "graffiti2"), (2.3, fy0 + 2.7, 0.7, 9, "graffiti")):
+        ob("Tag", (x, y, 0.2535), (w, 0.14, 0.0035), c, roll=rl)
+    lathe("Nest", [(0.12, fy0 + 0.51), (0.2, fy0 + 0.57), (0.18, fy0 + 0.66), (0.1, fy0 + 0.64)], "bark", 8, c=(-3.0, 0.31))
     # uplights on the base cap, heads at the board
     for x in (-2.0, 2.0):
         ob("UplightFoot", (x, 2.62, -0.45), (0.08, 0.02, 0.08), "steel_dk")

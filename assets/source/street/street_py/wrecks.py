@@ -506,9 +506,9 @@ def tanker_wreck():
         tb("OutletCap", (-R - 0.3, 0.38, 0.9 + k * 0.5), (-R - 0.34, 0.38, 0.9 + k * 0.5), 0.09, "stop_red", 8)
     bx("Seam", (0.72, 0.3, 2.3), (0.02, 0.012, 0.55), "oil", roll=-52)
     bx("SeamLip", (0.78, 0.36, 2.3), (0.05, 0.01, 0.5), "frame_hi", roll=-38)
-    lathe("Spill", [(0.0, 0.0), (1.5, 0.0), (1.42, 0.045), (0.0, 0.045)], "oil", 14, c=(1.35, 2.5))
-    lathe("Spill", [(0.0, 0.0), (0.8, 0.0), (0.74, 0.045), (0.0, 0.045)], "oil", 10, c=(2.4, 3.6))
-    lathe("Spill", [(0.0, 0.0), (0.55, 0.0), (0.5, 0.045), (0.0, 0.045)], "oil", 10, c=(0.9, 0.9))
+    lathe("Spill", [(1.5, 0.0), (1.44, 0.03), (1.1, 0.045)], "oil", 22, c=(1.35, 2.5))
+    lathe("Spill", [(0.8, 0.0), (0.75, 0.03), (0.5, 0.045)], "oil", 16, c=(2.4, 3.6))
+    lathe("Spill", [(0.55, 0.0), (0.51, 0.03), (0.3, 0.045)], "oil", 14, c=(0.9, 0.9))
     rust_spots(4201, 8, lambda r: ((r.uniform(-0.25, 0.25), Y + R + 0.004, r.uniform(-1.2, 4.2)), (r.uniform(0.1, 0.22), 0.004, r.uniform(0.15, 0.4)), 0, 0, 0))
     rust_spots(4202, 6, lambda r: ((0.855, Y + 0.855, r.uniform(-1.2, 4.2)), (0.004, r.uniform(0.1, 0.25), r.uniform(0.12, 0.3)), 0, 0, 45))
     # the cab, still upright, turned across the road
@@ -1075,7 +1075,9 @@ def dumpster():
             rb("Rib", x - 0.035, x + 0.035, 0.22, 1.06, sz * 0.55 - 0.03, sz * 0.55 + 0.03, 0.015, "dump_green")
     for sx in (-1, 1):
         rb("Pocket", sx * 0.95 - 0.07, sx * 0.95 + 0.07, 0.62, 0.86, -0.42, 0.42, 0.02, "frame")
-        bx("PocketHole", (sx * 1.021, 0.74, 0.0), (0.002, 0.07, 0.34), "oil")
+        for sz in (-1, 1):   # the fork sleeves run front to back: open, dark ends
+            bx("PocketHole", (sx * 0.95, 0.74, sz * 0.4275), (0.045, 0.085, 0.0015), "oil")
+        rb("BumperPad", sx * 0.95 - 0.03, sx * 0.95 + 0.05 * sx + 0.03, 0.3, 0.5, -0.5, -0.38, 0.015, "rubber")
         tb("Trunnion", (sx * 0.95, 1.0, 0.1), (sx * 1.1, 1.0, 0.1), 0.035, "frame_hi", 8)
         for sz in (-1, 1):
             tb("Caster", (sx * 0.78 - 0.03, 0.08, sz * 0.42), (sx * 0.78 + 0.03, 0.08, sz * 0.42), 0.08, "rubber", 10)
@@ -1084,7 +1086,22 @@ def dumpster():
     slope = math.degrees(math.atan2(0.3, 1.1))
     bx("Lid", (-0.48, 1.285, 0.0), (0.45, 0.02, 0.6), "dump_lid", pitch=slope, r=0.015)
     bx("LidHandle", (-0.48, 1.155, -0.5), (0.12, 0.02, 0.03), "frame", pitch=slope)
-    bx("LidBack", (0.48, 0.86, 0.6), (0.45, 0.58, 0.02), "dump_lid", pitch=-4, r=0.015)
+    at((0.48, 0.86, 0.6), pitch=-4.0)
+    rb("LidBack", -0.45, 0.45, -0.58, 0.58, -0.02, 0.02, 0.015, "dump_lid")
+    for x in (-0.3, 0.0, 0.3):
+        rb("LidBackRib", x - 0.04, x + 0.04, -0.5, 0.5, 0.012, 0.045, 0.012, "dump_lid")
+    rb("LidBackLip", -0.45, 0.45, -0.6, -0.54, -0.035, 0.03, 0.012, "dump_lid")
+    rb("LidBackHandle", -0.14, 0.14, -0.5, -0.44, 0.03, 0.075, 0.012, "frame")
+    at()
+    at((-0.48, 1.285, 0.0), pitch=slope)
+    for x in (-0.3, 0.0, 0.3):
+        rb("LidRib", x - 0.04, x + 0.04, 0.012, 0.045, -0.5, 0.5, 0.012, "dump_lid")
+    at()
+    for x in (-0.9, 0.0, 0.9):
+        rb("HingeLug", x - 0.04, x + 0.04, 1.36, 1.47, 0.5, 0.6, 0.012, "frame")
+    tb("DrainPlug", (-0.6, 0.24, 0.55), (-0.6, 0.24, 0.6), 0.04, "frame_hi", 8)
+    bx("Stencil", (-0.4, 0.8, 0.5825), (0.22, 0.05, 0.0015), "bag_white")
+    bx("Stencil", (-0.4, 0.7, 0.5825), (0.14, 0.025, 0.0015), "bag_white")
     tb("HingeBar", (-0.95, 1.43, 0.56), (0.95, 1.43, 0.56), 0.02, "frame", 6)
     rb("Inside", 0.05, 0.92, 1.0, 1.1, -0.5, 0.5, 0.01, "oil")
     # the load: bags heaped out of the open side, a pizza box, a plank
@@ -1104,29 +1121,47 @@ def dumpster():
         bx("Tag", (0.15 + j * 0.13, 0.55 + 0.05 * math.sin(j * 2.1), -0.582), (0.06, 0.03, 0.002), "graffiti", roll=24 * math.sin(j * 1.7))
     rust_spots(4410, 9, lambda r: ((r.choice((-0.8, -0.4, 0.0, 0.4, 0.8)) + r.uniform(-0.03, 0.03), r.uniform(0.2, 0.36), r.choice((-0.552, 0.552))), (r.uniform(0.05, 0.1), r.uniform(0.03, 0.09), 0.003), 0, 0, 0))
     rust_spots(4411, 5, lambda r: ((r.choice((-0.952, 0.952)), r.uniform(0.24, 0.44), r.uniform(-0.45, 0.45)), (0.003, r.uniform(0.04, 0.1), r.uniform(0.05, 0.14)), 0, 0, 0))
-    lathe("Stain", [(0.0, 0.0), (0.62, 0.0), (0.55, 0.045), (0.0, 0.045)], "oil", 10, c=(0.2, -0.75))
+    lathe("Stain", [(0.62, 0.0), (0.58, 0.03), (0.4, 0.045)], "oil", 18, c=(0.2, -0.75))
     tuft("Weeds", (-1.05, 0.0, 0.5), 0.26, 4420)
     tuft("Weeds", (0.9, 0.0, 0.75), 0.22, 4421)
     col_parts([box_pts(-0.98, 0.98, 0.0, 1.12, -0.58, 0.58) + [(-0.98, 1.44, 0.58), (0.98, 1.44, 0.58)], box_pts(0.03, 0.93, 0.25, 1.44, 0.58, 0.64)])
 
 
 def _crushed(base, y, mk, seed, yaw=0.0, roll=0.0, x=0.0, z=0.0):
-    """A car crushed flat (4.1 x 1.8 x 0.55 m): a rounded slab with a dented roof line, flattened
-    wheels in the arches, chrome scraps, glass gone dark."""
+    """A car crushed flat (4.1 x 1.8 x 0.56 m): the body with its hood and trunk decks still
+    told apart, the cabin pressed down to a dark slit of window under the buckled roof, squashed
+    wheels with their hubs, the grille, lamps and bumpers, door seams and a trim strip along the
+    flanks, a sprung hood corner, rust."""
     at((x, y, z), yaw=yaw, roll=roll)
     rnd = random.Random(seed)
-    rb(base, -0.9, 0.9, 0.0, 0.42, -2.05, 2.05, 0.12, mk)
-    rb(base + "Roof", -0.75, 0.75, 0.36, 0.56, -0.9, 0.95, 0.09, mk)
-    bx(base + "Dent", (rnd.uniform(-0.3, 0.3), 0.565, rnd.uniform(-0.4, 0.4)), (0.5, 0.012, 0.45), "frame_hi", yaw=rnd.uniform(-20, 20))
+    rb(base, -0.9, 0.9, 0.0, 0.34, -2.05, 2.05, 0.1, mk)
+    rb(base + "Hood", -0.84, 0.84, 0.26, 0.43, -2.0, -0.82, 0.07, mk)
+    rb(base + "Trunk", -0.84, 0.84, 0.26, 0.41, 1.02, 2.0, 0.07, mk)
+    rb(base + "Glasshouse", -0.77, 0.77, 0.3, 0.48, -0.9, 1.08, 0.03, "oil")
+    rb(base + "Roof", -0.74, 0.74, 0.45, 0.56, -0.84, 1.0, 0.05, mk)
+    bx(base + "RoofDent", (rnd.uniform(-0.25, 0.25), 0.565, rnd.uniform(-0.3, 0.4)), (0.42, 0.012, 0.4), "frame_hi", yaw=rnd.uniform(-20, 20), r=0.01)
     for sx in (-1, 1):
-        bx(base + "Glass", (sx * 0.752, 0.46, 0.0), (0.003, 0.06, 0.7), "oil")
-        for sz in (-1.35, 1.35):
-            tb(base + "Wheel", (sx * 0.7, 0.2, sz), (sx * 0.93, 0.2, sz), 0.2, "rubber", 10)
-        bx(base + "Rust", (sx * 0.902, rnd.uniform(0.12, 0.3), rnd.uniform(-1.5, 1.5)), (0.003, 0.08, rnd.uniform(0.2, 0.5)), "rust")
-    bx(base + "Bumper", (0.0, 0.16, -2.07), (0.8, 0.06, 0.03), "chrome", roll=rnd.uniform(-6, 6), r=0.02)
-    bx(base + "Bumper", (0.0, 0.16, 2.07), (0.8, 0.06, 0.03), "chrome", roll=rnd.uniform(-6, 6), r=0.02)
-    bx(base + "Rust", (rnd.uniform(-0.5, 0.5), 0.424, -1.5), (0.3, 0.003, 0.3), "rust", yaw=rnd.uniform(0, 60))
-    bx(base + "Rust", (rnd.uniform(-0.5, 0.5), 0.424, 1.55), (0.25, 0.003, 0.3), "rust", yaw=rnd.uniform(0, 60))
+        for sz in (-0.86, 1.04):
+            rb(base + "Pillar", sx * 0.76 - 0.04, sx * 0.76 + 0.04, 0.3, 0.5, sz - 0.05, sz + 0.05, 0.02, mk)
+        for k in range(3):
+            bx(base + "Shard", (sx * 0.775, 0.33 + 0.02 * k, -0.5 + k * 0.55 + rnd.uniform(-0.1, 0.1)), (0.004, 0.035, 0.06), "tank_white", pitch=rnd.uniform(-40, 40))
+        for wz in (-1.35, 1.35):
+            tb(base + "Wheel", (sx * 0.68, 0.2, wz), (sx * 0.94, 0.2, wz), 0.2, "rubber", 12)
+            tb(base + "WheelHub", (sx * 0.93, 0.2, wz), (sx * 0.955, 0.2, wz), 0.1, "chrome", 8)
+            rb(base + "WheelFlat", min(sx * 0.68, sx * 0.94) - 0.01, max(sx * 0.68, sx * 0.94) + 0.01, 0.0, 0.07, wz - 0.17, wz + 0.17, 0.03, "rubber")
+        for sz in (-0.8, 0.12, 1.0):
+            bx(base + "Seam", (sx * 0.902, 0.2, sz), (0.004, 0.12, 0.01), "oil")
+        bx(base + "TrimStrip", (sx * 0.902, 0.29, 0.1), (0.005, 0.012, 1.5), "chrome")
+        bx(base + "Rust", (sx * 0.902, rnd.uniform(0.08, 0.14), rnd.uniform(-1.0, 1.0)), (0.003, 0.05, rnd.uniform(0.2, 0.5)), "rust")
+        tb(base + "HeadLamp", (sx * 0.6, 0.24, -2.03), (sx * 0.6, 0.24, -2.07), 0.09, "tank_white" if (sx > 0) == (seed % 2 == 0) else "oil", 8)
+        rb(base + "TailLamp", sx * 0.62 - 0.14, sx * 0.62 + 0.14, 0.2, 0.3, 2.03, 2.07, 0.015, "stop_red")
+    rb(base + "Grille", -0.42, 0.42, 0.16, 0.31, -2.075, -2.03, 0.02, "chrome")
+    for k in range(6):
+        bx(base + "GrilleSlot", (-0.3 + k * 0.12, 0.235, -2.0815), (0.035, 0.05, 0.0015), "oil")
+    bx(base + "Bumper", (0.0, 0.1, -2.09), (0.86, 0.05, 0.035), "chrome", roll=rnd.uniform(-5, 5), r=0.02)
+    bx(base + "Bumper", (0.0, 0.1, 2.09), (0.86, 0.05, 0.035), "chrome", roll=rnd.uniform(-5, 5), r=0.02)
+    bx(base + "HoodSprung", (rnd.choice((-0.45, 0.45)), 0.46, -1.5), (0.36, 0.012, 0.5), mk, pitch=rnd.uniform(5, 11), roll=rnd.uniform(-8, 8), r=0.01)
+    bx(base + "Rust", (rnd.uniform(-0.4, 0.4), 0.414, 1.55), (0.25, 0.003, 0.3), "rust", yaw=rnd.uniform(0, 60))
     pts = hull_col(box_pts(-0.9, 0.9, 0.0, 0.56, -2.05, 2.05))
     at()
     return pts
@@ -1149,11 +1184,18 @@ def scrap_pile():
         tb("Cylinder", (-1.45, 0.5, 1.0 + k * 0.17), (-1.45, 0.58, 1.0 + k * 0.17), 0.06, "rust", 8)
     tb("Manifold", (-1.14, 0.3, 0.95), (-1.14, 0.3, 1.55), 0.05, "rust", 8)
     tb("Flywheel", (-1.45, 0.25, 1.6), (-1.45, 0.25, 1.66), 0.22, "frame", 12)
-    bx("Door", (-1.08, 0.5, -0.8), (0.03, 0.5, 0.55), "crush_red", roll=-17, r=0.02)
-    bx("DoorGlass", (-1.2, 0.86, -0.8), (0.004, 0.15, 0.4), "oil", roll=-17)
+    # the door leaned on the stack: skin, a window frame with the glass gone, handle, trim
+    at((-1.08, 0.0, -0.8), roll=-17.0)
+    rb("Door", -0.03, 0.03, 0.0, 0.62, -0.55, 0.55, 0.02, "crush_red")
+    for (y0, y1, z0, z1) in ((0.6, 0.98, -0.55, -0.49), (0.6, 0.98, 0.49, 0.55), (0.92, 0.98, -0.49, 0.49)):
+        rb("DoorFrame", -0.022, 0.022, y0, y1, z0, z1, 0.012, "crush_red")
+    rb("DoorHandle", -0.055, -0.025, 0.46, 0.5, 0.25, 0.42, 0.008, "chrome")
+    bx("DoorTrim", (-0.034, 0.3, 0.0), (0.005, 0.012, 0.5), "chrome")
+    bx("DoorInner", (0.034, 0.3, 0.0), (0.005, 0.24, 0.46), "frame")
+    at()
     lathe("Drum", [(0.0, 0.0), (0.29, 0.0), (0.3, 0.3), (0.29, 0.31), (0.3, 0.6), (0.29, 0.88), (0.0, 0.88)], "rust", 12, c=(-1.5, -1.9))
     lathe("DrumLid", [(0.0, 0.88), (0.26, 0.88), (0.26, 0.9), (0.0, 0.9)], "frame", 12, c=(-1.5, -1.9))
-    lathe("Puddle", [(0.0, 0.0), (0.6, 0.0), (0.52, 0.045), (0.0, 0.045)], "oil", 10, c=(-1.4, -1.35))
+    lathe("Puddle", [(0.6, 0.0), (0.56, 0.03), (0.36, 0.045)], "oil", 16, c=(-1.4, -1.35))
     bx("Plate", (0.2, 0.3, -2.115), (0.26, 0.13, 0.004), "bus_yellow", roll=-8)
     bx("PlateInk", (0.2, 0.3, -2.12), (0.2, 0.03, 0.002), "oil", roll=-8)
     for (x, z, sd) in ((1.3, -2.2, 1), (-1.2, 2.2, 2), (2.2, 1.0, 3), (-1.9, 0.2, 4), (0.4, 2.3, 5), (-0.8, -2.4, 6)):
