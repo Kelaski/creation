@@ -16,7 +16,7 @@ extends Node
 ##              (server states for its own player that differed from its prediction) and the
 ##              largest move of its own player in a frame with a mismatch
 ##   the debug overlay's text (ping, Steam delivery, the server's numbers)
-##   RESULT: PASS or RESULT: FAIL. --wait=<seconds> is the limit for finding each other (600).
+##   RESULT: PASS or RESULT: FAIL. --wait=<seconds> is the limit for finding each other (300, and never more: a longer wait is a stall to report and look into).
 ## Never run two on one PC with one account.
 ## --local (both roles): no Steam; Main joins a server from its own flags, as server_net_check does
 ## (a server: the main scene with --server --port=<p> --dual-port=<d> --owner-token=<t>; host:
@@ -33,7 +33,7 @@ var _role: String = ""
 var _log: FileAccess
 var _main: Main
 var _play_s: float = 40.0
-var _wait_s: float = 600.0
+var _wait_s: float = 300.0
 var _done: bool = false
 var _joining: bool = false
 var _lists: int = 0
@@ -74,7 +74,7 @@ func _ready() -> void:
 		elif a == "--local":
 			_local = true
 		elif a.begins_with("--wait="):
-			_wait_s = a.trim_prefix("--wait=").to_float()
+			_wait_s = minf(a.trim_prefix("--wait=").to_float(), 300.0)
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	if _role != "host" and _role != "friend":
 		_end(false, "pass --role=host or --role=friend")
