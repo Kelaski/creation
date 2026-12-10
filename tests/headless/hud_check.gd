@@ -191,15 +191,15 @@ func _ability_bar() -> void:
 	_check(is_zero_approx(bar.press_amount()), "ability bar: the slot springs back")
 	sl.active = load("res://abilities/active/uav.tres") as Ability
 	_check(not bar.uav_active(), "ability bar: no UAV waves before it's used")
-	sl.uav_left = 3
-	_check(bar.uav_active(), "ability bar: UAV counts as going while its pulses run")
+	sl.uav_t = 3.0
+	_check(bar.uav_active(), "ability bar: UAV counts as going while its reveal runs")
 	sl.uav_pulse_count += 1
 	await get_tree().process_frame
-	_check(bar.wave_count() == 1, "ability bar: a UAV pulse sends one wave out (%d)" % bar.wave_count())
+	_check(bar.wave_count() == 1, "ability bar: using UAV sends one wave out (%d)" % bar.wave_count())
 	bar.press_key()
 	await get_tree().process_frame
 	_check(is_zero_approx(bar.press_amount()) and is_zero_approx(bar.shake_left()), "ability bar: pressing while UAV is going neither pushes nor shakes")
-	sl.uav_left = 0
+	sl.uav_t = 0.0
 	for i: int in 70:
 		await get_tree().process_frame
 	_check(bar.wave_count() == 0, "ability bar: the wave fades out")
@@ -240,14 +240,12 @@ func _duration_fill(bar: AbilityBar, sl: AbilitySlots) -> void:
 	sl.phasing = 0.0
 	var uav := load("res://abilities/active/uav.tres") as UavAbility
 	sl.active = uav
-	sl.uav_left = uav.pulses
-	sl.uav_next = 0.0
+	sl.uav_t = uav.duration
 	_check(is_zero_approx(bar.duration_fraction()), "ability bar: UAV just used is empty (%.2f)" % bar.duration_fraction())
-	sl.uav_left = 1
-	sl.uav_next = uav.pulse_interval * 0.5
-	var want: float = 1.0 - 0.5 / float(uav.pulses - 1)
-	_check(is_equal_approx(bar.duration_fraction(), want), "ability bar: UAV half a pulse from its last is nearly full (%.2f vs %.2f)" % [bar.duration_fraction(), want])
-	sl.uav_left = 0
+	sl.uav_t = uav.duration * 0.25
+	_check(is_equal_approx(bar.duration_fraction(), 0.75), "ability bar: UAV three quarters through fills three quarters (%.2f)" % bar.duration_fraction())
+	sl.uav_t = 0.0
+	_check(bar.duration_fraction() < 0.0, "ability bar: no UAV fill once it is over")
 	var grapple := load("res://abilities/active/grapple.tres") as GrappleAbility
 	sl.active = grapple
 	sl.grapple_state = AbilitySlots.GrappleState.ATTACHED
@@ -345,10 +343,18 @@ func _minimap() -> void:
 	_check(_kinds(mm).count("mate") == 1, "a teammate shows (%s)" % [_kinds(mm)])
 	other.team = _p.team + 1
 	_check(not "mate" in _kinds(mm) and not "enemy" in _kinds(mm), "an enemy doesn't show without a UAV (%s)" % [_kinds(mm)])
-	_combat.scan._reveal(other, 2, true)
+	_p.slots.uav_t = 5.0
+	_combat.scan.update()
 	_check("enemy" in _kinds(mm), "an enemy your UAV shows is on the minimap (%s)" % [_kinds(mm)])
-	_combat.scan.clear()
-	_check(not "enemy" in _kinds(mm), "and gone when the UAV's outline goes")
+	var robot: RobotView = RobotView.create(RobotSwarm.KINDS[&"standard"])
+	add_child(robot)
+	robot.global_position = Vector3(-6, 0.05, 50)
+	_combat.scan.update()
+	_check(_kinds(mm).count("enemy") == 2, "...and so is a Scrapyard robot (%s)" % [_kinds(mm)])
+	_p.slots.uav_t = 0.0
+	_combat.scan.update()
+	_check(not "enemy" in _kinds(mm), "and both go when the UAV ends (%s)" % [_kinds(mm)])
+	robot.queue_free()
 	var m: TagMatch = TagMatch.new()
 	m.combat = _combat
 	add_child(m)

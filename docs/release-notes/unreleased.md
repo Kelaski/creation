@@ -8,10 +8,13 @@
 - The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
+- UAV is reworked: using it shows every enemy through walls for 5 seconds (robots too in Scrapyard), to you and your team, then it cools down for 15 seconds. The pulses are gone.
 - Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
-- The bat is reworked. Each swing dashes you where you aim (up included), adding speed up to 15 m/s, and hits anyone in front of you for the whole quarter-second swing. Damage starts at 25 and climbs fast above 12 m/s. Swings come every 1.5 seconds, shown by a bar on the HUD, and the bat no longer gives extra health or run speed.
+- The bat is reworked. Each swing dashes you where you aim (up included), adding speed up to 15 m/s, and hits anyone in a 3 m long, 2 m wide and tall box in front of you for the whole half-second swing. Damage starts at 25 and climbs fast above 12 m/s. Swings come every 1.75 seconds, shown by a bar on the HUD, the gun a bat kill launches does 300 damage, and the bat no longer gives extra health or run speed.
 - The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
-- The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
+- The assault rifle kills in 4 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 35.
+- Sharpshooter now doubles headshot damage (was 1.2x), so two assault rifle headshots kill.
+- Reload on Kill has no cooldown any more: every kill reloads your gun.
 - The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.
 - Damage numbers and name tags are 25% bigger by default.
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.

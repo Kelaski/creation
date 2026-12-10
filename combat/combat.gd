@@ -31,12 +31,8 @@ signal registered(p: Player)
 signal shot_fx(shooter: int, ends: PackedVector3Array, weapon: String)
 ## The host's grenade went off here (on every game).
 signal grenade_burst(gid: int, pos: Vector3)
-## A UAV pulse from someone on this game's team (on the games it's sent to): UavScan shows it.
-signal uav_pulse(origin: Vector3, last: bool, team: int)
 ## Interlink: the host told this game `user` linked with `mate` (0: the link ended). Render-only.
 signal link_view_changed(user: int, mate: int)
-## Host: a UAV pulse went out from `user` to these players.
-signal uav_sent(user: int, origin: Vector3, last: bool, recipients: Array[int])
 
 const REGEN_DELAY: float = 8.0  ## TagRush game_state.gd
 const REGEN_RATE: float = 50.0
@@ -80,8 +76,8 @@ var loadout_of: Callable = func(_id: int) -> Dictionary: return {}
 var targets: CombatTargets
 var _lag: LagCompensation
 var _hazards: CombatHazards = CombatHazards.new(self)  ## blasts, Phantom stuck damage
-var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, UAV pulses, Grapple yanks (host)
-## UAV pulses this game was sent, and the enemies they show.
+var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, Grapple yanks (host)
+## UAV's wall highlight of enemies, as this game draws it (render-only).
 var scan: UavScan
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
 ## Interlink links as the host last told this game: who used it -> their partner. For drawing the
@@ -997,13 +993,6 @@ func _ev_kill_bonus(id: int, tick: int, key: String) -> void:
 func _ev_thrown_gun(shooter: int, victim: int, start: Vector3, vel: Vector3, tick: int) -> void:
 	if projectiles != null:
 		projectiles.spawn_thrown(shooter, victim, start, vel, tick)
-
-
-## A UAV pulse for this game's team (sent by CombatTeam to each teammate of its user).
-@rpc("authority", "call_remote", "reliable")
-func _ev_uav_pulse(origin: Vector3, last: bool, team: int) -> void:
-	scan.add_pulse(origin, last, team)
-	uav_pulse.emit(origin, last, team)
 
 
 ## A player's Interlink broke (or was refused) on `tick`: their (rewound) state ends it there.

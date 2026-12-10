@@ -5,8 +5,8 @@ extends Node3D
 ## shows the same thing and nothing here is state:
 ## - Grapple: the claw hook where the state puts it (flying out, or latched) and a taut rope to it
 ##   from your left hand (in first person the ViewModel's left ball hand, else the bean's left side).
-## - UAV: a drone rises above you while pulses are left, rotors spinning and its light blinking,
-##   then climbs away for DRONE_LINGER seconds after the last.
+## - UAV: a drone rises above you while its highlight runs, rotors spinning and its light blinking,
+##   then climbs away for DRONE_LINGER seconds after it ends.
 ## - Rocket Jump: the pack on your back while armed; a rocket jump fires its flames and it goes.
 ## - Magnet: the magnet in your left hand for MAGNET_SHOW seconds after a use.
 ## The hook, rope and drone are world props (top level: everyone, you included, sees them). The pack
@@ -23,7 +23,7 @@ const HOOK_SCALE: float = 1.6
 const DRONE_SCALE: float = 1.7
 const DRONE_HEIGHT: float = 2.4  ## m above the head while pulsing
 const DRONE_FOLLOW: float = 6.0  ## how fast it keeps up with you (share per second)
-const DRONE_LINGER: float = 1.2  ## s it stays, climbing away, after the last pulse
+const DRONE_LINGER: float = 1.2  ## s it stays, climbing away, after the UAV ends
 const ROTOR_SPEED: float = 40.0  ## rad/s
 const BLINK_RATE: float = 2.0  ## light flashes a second
 const PACK_SCALE: float = 1.4
@@ -235,7 +235,7 @@ func _update_grapple(local: bool) -> void:
 
 
 func _update_drone(delta: float) -> void:
-	var pulsing: bool = _p.slots.uav_left > 0 and _p.life.alive
+	var pulsing: bool = _p.slots.uav_t > 0.0 and _p.life.alive
 	var over: Vector3 = _p.global_position + Vector3.UP * (1.8 + DRONE_HEIGHT)
 	if pulsing and not _drone_on:
 		_drone_on = true

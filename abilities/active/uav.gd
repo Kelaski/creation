@@ -1,24 +1,18 @@
 @tool
 class_name UavAbility
 extends Ability
-## Pulses that reveal enemies to your team. Ported from TagRush (scripts/addons/uav.gd). The
-## pulses are timed in the user's rewound state (AbilitySlots.uav_left / uav_next), each one counted
-## in uav_pulse_count; the host's simulation of the user is what sends them (CombatTeam), to the
-## user's team. The cooldown starts after the last pulse.
+## Shows every enemy through walls for `duration` seconds (keter's rework, 2026-12-10:
+## docs/decisions/2026-12-10-playtest-tweaks.md). The time left is the user's rewound state
+## (AbilitySlots.uav_t); each game draws the highlight itself (UavScan) while a UAV of its own
+## player's team runs, so nothing about the highlight is in rollback. The cooldown starts when it
+## ends.
 
-@export var pulses: int = 5
-## How fast each pulse's ring grows.
-@export var pulse_speed: float = 9.0
-## Time between pulses.
-@export var pulse_interval: float = 1.5
-## A pulse stops growing at this radius.
-@export var max_radius: float = 60.0
-## How long the last pulse's outlines stay.
-@export var last_linger: float = 1.5
+## Seconds the enemies stay highlighted.
+@export var duration: float = 5.0
 
 
 func describe() -> String:
-	return "%d pulses reveal enemies to your team. %.0fs cooldown." % [pulses, cd]
+	return "Shows every enemy through walls for %.0fs. %.0fs cooldown." % [duration, cd]
 
 
 func is_support() -> bool:
@@ -26,37 +20,30 @@ func is_support() -> bool:
 
 
 func use(slots: AbilitySlots, _motor: Motor) -> bool:
-	if slots.uav_left > 0:
+	if slots.uav_t > 0.0:
 		return false
-	slots.uav_left = pulses
-	slots.uav_next = 0.0
+	slots.uav_t = duration
+	slots.uav_pulse_count += 1  # the HUD's one wave out of the slot
 	return true
 
 
 func cools_after(slots: AbilitySlots) -> bool:
-	return slots.uav_left > 0
+	return slots.uav_t > 0.0
 
 
-## Through the pulses: the first goes out on use, the cooldown starts with the last.
+## Fills over the reveal; the cooldown starts when it is full.
 func duration_fraction(slots: AbilitySlots) -> float:
-	if slots.uav_left <= 0:
+	if slots.uav_t <= 0.0:
 		return -1.0
-	var total: float = float(pulses - 1) * pulse_interval
-	if total <= 0.0:
+	if duration <= 0.0:
 		return 0.0
-	var left: float = float(slots.uav_left - 1) * pulse_interval + maxf(slots.uav_next, 0.0)
-	return clampf(1.0 - left / total, 0.0, 1.0)
+	return clampf(1.0 - slots.uav_t / duration, 0.0, 1.0)
 
 
-## A pulse every pulse_interval (the first on use), then the cooldown starts.
 func tick(slots: AbilitySlots, _motor: Motor, _input: PlayerInput, delta: float) -> void:
-	if slots.uav_left <= 0:
+	if slots.uav_t <= 0.0:
 		return
-	slots.uav_next -= delta
-	if slots.uav_next > 0.0:
-		return
-	slots.uav_left -= 1
-	slots.uav_next = pulse_interval
-	slots.uav_pulse_count += 1
-	if slots.uav_left == 0:
+	slots.uav_t -= delta
+	if slots.uav_t <= 0.0:
+		slots.uav_t = 0.0
 		slots.start_cooldown()

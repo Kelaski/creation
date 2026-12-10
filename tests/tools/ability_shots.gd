@@ -35,14 +35,14 @@ func _ready() -> void:
 	await _shot("hook_close")
 	s.grapple_state = AbilitySlots.GrappleState.NONE
 	# UAV drone above.
-	s.uav_left = 3
+	s.uav_t = 3.0
 	for i: int in 90:
 		p.ability_visuals.update(DT)
 	_look(at + Vector3(3.0, 1.5, 3.5), at + Vector3(0, 2.4, 0))
 	await _shot("uav")
 	_look(p.ability_visuals.drone_node().global_position + Vector3(0.9, 0.5, 0.9), p.ability_visuals.drone_node().global_position)
 	await _shot("uav_close")
-	s.uav_left = 0
+	s.uav_t = 0.0
 	for i: int in 120:
 		p.ability_visuals.update(DT)
 	# Rocket pack, armed and firing.
