@@ -22,6 +22,9 @@ const L_SKY: int = 64  ## sky barrier: stops players
 ## you at a seam. Everything else that meets the border (shots, grenades, hooks, warps, the
 ## wall-run rays in MotorProbe) includes this bit. Bit 8: bit 6 (32) is already L_BOUNCE.
 const L_BORDER: int = 128
+## Labeled rooms and open windows (BuildingLabels, Area3Ds): only the motor's own queries see them.
+const L_INTERIOR: int = 256
+const L_WINDOW: int = 512
 const MASK_FULL: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | L_SKY  ## players never collide with players (nor the border ring: see L_BORDER)
 const BORDER_EPS: float = 0.0001  ## a move ending this close outside the border circle is held on it without counting as contact
 const OOB_Y: float = -25.0
@@ -764,7 +767,8 @@ func _try_start_mantle() -> void:
 ## Airborne, moving along a wall, and either holding forward, holding a movement key into the
 ## wall, or hugging it. A run starts at least at wallrun_start, lifts you a little, and can't go
 ## straight back onto the wall you just left (another wall, or the floor, resets that). Never
-## inside a building: a building floor or roof overhead (within wallrun_roof_check) rules it out.
+## inside a building: in a labeled room, or (on an unlabeled building) with a building floor or
+## roof overhead within wallrun_roof_check (MotorProbe.wall_indoors).
 func _try_start_wallrun() -> void:
 	var phasing: bool = slots != null and slots.collision_mask_now() != MASK_FULL
 	if vault_t <= 0.0 and not _on_floor and not wallrunning and not phasing and wallrun_cooldown <= 0.0 and wall_touch_t > 0.0:
@@ -777,7 +781,7 @@ func _try_start_wallrun() -> void:
 		# The wall must be at your side: its normal within wallrun_side_max_deg of your left/right.
 		var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 		var beside: bool = absf(facing.dot(n_flat)) <= sin(deg_to_rad(tuning.wallrun_side_max_deg)) + 0.0001
-		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.under_roof(n_flat, tuning.wallrun_roof_check):
+		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.wall_indoors(n_flat, tuning.wallrun_roof_check):
 			wallrunning = true
 			wall_normal = n_flat
 			# As if the wall had run straight long enough for any turn under the per-step cap: a run
@@ -851,8 +855,9 @@ func _run_on_wall(delta: float) -> void:
 	_body.velocity.y = maxf(_body.velocity.y - g * fg * delta, -3.0 * fg)
 	# A little further than side_wall looks, or a run started by that check ends at once.
 	var still_on_wall: bool = _probe.ray_hits(_body.global_position + Vector3(0, 1.0, 0), -wall_normal * (tuning.radius + 0.5))
-	# A run lasts while you hold any movement key (forward, or along / into the wall).
-	if wallrun_t >= tuning.wallrun_time or not still_on_wall or _wish.length() < 0.3 or _any_crouch_tap:
+	# A run lasts while you hold any movement key (forward, or along / into the wall), and never
+	# carries into a labeled room (through a wide doorway).
+	if wallrun_t >= tuning.wallrun_time or not still_on_wall or _wish.length() < 0.3 or _any_crouch_tap or _probe.indoors():
 		end_wallrun()
 		# Off the wall: drop the push that held you to it. Kept, it drifts you sideways into a gap
 		# (a doorway, a window) and the next wall piece's edge turns your speed away from the wall.
