@@ -16,3 +16,13 @@ Scrapyard out of the first pass ("just for FFA and Tag").
 | Modes and maps | **FFA first, then Tag**, small map first; routes are baked from each arena's own collision at match start, so every map works. **Scrapyard: not in this pass** (user) | Small-map-first rule | the user asks for Scrapyard bots |
 | Filling lobbies | The host sets **"Fill with bots up to N players"** (0 = off) and a difficulty in the lobby. Bots fill the empty slots up to N, one leaves when a human joins, and they are marked **BOT** in the lobby and on the scoreboard. Rejected: bots disguised as players; quickplay filling automatically | Honest, host-controlled | quickplay should fill on its own |
 | Netcode | Bot ids are a reserved range (`Bots.FIRST_ID`..), never real peers; the bot's `PlayerInput` belongs to the host (netfox's own-input path). The brain, senses and routes run only on the host on fresh ticks and are never rollback state; replays reuse the recorded input | Deterministic replays, nothing new on the wire but roster entries | — |
+
+## As built (2026-12-10)
+
+- Code: `bots/` (`BotBrain` with `BotSenses`, `BotMove`, `BotAim`, `BotGun`, `BotAbility`; `BotMode` and `BotModeTag` for the modes' goals; `BotDirector` on the host's map; `BotNav` for routes; `BotSkill` resources in `bots/skills/`).
+- Lobby: `Lobby.set_bot_fill(n)` and `set_bot_level(level)`; bots are roster entries with `"bot": true` and ids from `Bots.FIRST_ID`. Each match they roll a random loadout (no teammates-only ability in free-for-all).
+- Places with no walkable way out (a nook behind a rail, a room entered through a window): `BotNav.on_mainland` tells them apart, and a bot there walks straight for the nearest street point it has a clear line to, hopping what is in the way. From a ledge it drops off.
+- The bat only hurts at speed, so a bat bot slides into its approach and hops into the swing.
+- `PlayRecorder`: start the game with `-- --record-play` to write one CSV row per tick of your own play to `user://play_records/`.
+- Checks: `bot_input_check`, `bot_aim_check`, `bot_match_check` (a bot-only match; knobs in its header), `bot_lobby_check`, `bot_escape_check`, and `tests/tools/run_net_check.sh bots`.
+- Flag path for quick tests: `-- --bots=4 --bot-level=hard` on a map run directly.
