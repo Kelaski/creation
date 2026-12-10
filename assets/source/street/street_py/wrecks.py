@@ -513,31 +513,147 @@ def tanker_wreck():
     rust_spots(4202, 6, lambda r: ((0.855, Y + 0.855, r.uniform(-1.2, 4.2)), (0.004, r.uniform(0.1, 0.25), r.uniform(0.12, 0.3)), 0, 0, 45))
     # the cab, still upright, turned across the road
     at((-1.1, 0.0, -3.6), yaw=52.0)
-    rb("CabFrame", -0.55, 0.55, 0.45, 0.7, -2.84, 1.7, 0.04, "frame")
-    rb("Cab", -1.15, 1.15, 0.6, 2.5, -1.6, 0.25, 0.22, "cab_red")
-    rb("Bonnet", -0.95, 0.95, 0.6, 1.55, -2.75, -1.5, 0.2, "cab_red")
-    rb("Sleeper", -1.1, 1.1, 0.7, 2.3, 0.2, 0.75, 0.12, "cab_red")
-    bx("CabScreen", (0.0, 1.95, -1.61), (0.95, 0.33, 0.012), "city_glass")
-    bx("ScreenCrack", (0.3, 1.95, -1.625), (0.3, 0.008, 0.002), "tank_white", roll=30)
-    bx("ScreenCrack", (0.45, 2.0, -1.625), (0.2, 0.008, 0.002), "tank_white", roll=-45)
-    bx("SideGlass", (-1.152, 1.95, -0.75), (0.006, 0.3, 0.45), "city_glass")
-    rb("DoorHole", 1.1, 1.16, 0.85, 2.3, -1.3, -0.2, 0.02, "oil")
-    bx("CabDoor", (1.55, 1.55, -1.42), (0.5, 0.72, 0.03), "cab_red", yaw=-18, r=0.025)
-    bx("CabDoorGlass", (1.56, 1.95, -1.455), (0.38, 0.26, 0.004), "oil", yaw=-18)
-    rb("CabGrille", -0.6, 0.6, 0.75, 1.4, -2.8, -2.74, 0.03, "chrome")
-    for k in range(6):
-        bx("CabGrilleSlot", (-0.45 + k * 0.18, 1.07, -2.805), (0.05, 0.28, 0.004), "oil")
+    R_, G_ = "cab_red", "city_glass"
+    # chassis: rails, cross members, axles, the drive shaft
     for sx in (-1, 1):
-        tb("CabLamp", (sx * 0.8, 1.0, -2.74), (sx * 0.8, 1.0, -2.79), 0.11, "chrome", 10)
-        tb("Stack", (sx * 1.02, 0.9, 0.5), (sx * 1.02, 2.95 if sx < 0 else 2.2, 0.5), 0.07, "chrome", 8)
-        rb("Tank", sx * 0.6, sx * 1.12, 0.42, 0.85, -0.6, 0.6, 0.15, "chrome") if sx > 0 else rb("Tank", sx * 1.12, sx * 0.6, 0.42, 0.85, -0.6, 0.6, 0.15, "chrome")
-        wheel_x("CabWheelF", sx * 0.72, 0.48, -2.1, sx * 0.34, 0.48, hub="chrome", flat=0.08)
-        wheel_x("CabWheelR", sx * 0.45, 0.48, 1.2, sx * 0.66, 0.48, hub="chrome", flat=0.08)
-    bx("CabBumper", (0.0, 0.52, -2.88), (1.1, 0.14, 0.07), "chrome", yaw=-4, roll=-6, r=0.04)
-    bx("BumperTie", (0.0, 0.52, -2.8), (0.5, 0.06, 0.06), "frame")
-    rb("FifthWheel", -0.45, 0.45, 0.68, 0.8, 0.9, 1.65, 0.04, "frame_hi")
-    bx("Crumple", (-0.98, 2.2, 0.3), (0.28, 0.3, 0.42), "cab_red", yaw=12, roll=-22, r=0.1)
-    rust_spots(4203, 8, lambda r: ((-1.153, r.uniform(0.7, 1.4), r.uniform(-1.4, 0.1)), (0.003, r.uniform(0.06, 0.2), r.uniform(0.1, 0.3)), 0, 0, 0))
+        rb("ChassisRail", sx * 0.42 - 0.05, sx * 0.42 + 0.05, 0.5, 0.7, -2.8, 1.78, 0.015, "frame")
+    for z in (-2.5, -0.9, 0.6, 1.7):
+        rb("CrossMember", -0.42, 0.42, 0.54, 0.66, z - 0.05, z + 0.05, 0.012, "frame")
+    tb("FrontAxle", (-0.9, 0.48, -2.1), (0.9, 0.48, -2.1), 0.06, "frame", 8)
+    tb("RearAxle", (-0.6, 0.48, 1.2), (0.6, 0.48, 1.2), 0.08, "frame", 8)
+    tb("Diff", (0.0, 0.48, 0.98), (0.0, 0.48, 1.36), 0.14, "frame", 10, r1=0.2)
+    tb("DriveShaft", (0.0, 0.56, -0.6), (0.0, 0.5, 1.05), 0.045, "frame_hi", 8)
+    for sx in (-1, 1):
+        wheel_full("CabWheelF", sx * 0.76, 0.48, -2.1, sx * 0.34, 0.48, flat=0.07 if sx < 0 else 0.0, hub="chrome")
+        tb("CabWheelInner", (sx * 0.5, 0.48, 1.2), (sx * 0.78, 0.48, 1.2), 0.47, "rubber", 16)
+        wheel_full("CabWheelR", sx * 0.81, 0.48, 1.2, sx * 0.3, 0.48, flat=0.07, hub="chrome")
+        x0, x1 = sorted((sx * 0.72, sx * 1.14))
+        arc_band("Fender", x0, x1, 0.48, -2.1, 0.55, 0.62, 8, 172, 8, R_)
+        x0, x1 = sorted((sx * 0.47, sx * 1.14))
+        arc_band("RearFender", x0, x1, 0.48, 1.2, 0.55, 0.6, 25, 155, 6, "frame")
+        tb("RearFenderStay", (sx * 0.47, 0.72, 1.2), (sx * 0.47, 1.06, 1.2), 0.025, "frame", 6)
+    # the hood: louvered sides, a chrome spine, the grille shell with its bars, lamps in pods
+    rb("Bonnet", -0.74, 0.74, 0.72, 1.62, -2.72, -1.5, 0.18, R_)
+    bx("BonnetSpine", (0.0, 1.622, -2.1), (0.035, 0.012, 0.55), "chrome", r=0.008)
+    rb("GrilleShell", -0.56, 0.56, 0.78, 1.6, -2.83, -2.68, 0.06, "chrome")
+    bx("GrilleBack", (0.0, 1.19, -2.838), (0.46, 0.33, 0.006), "oil")
+    for k in range(9):
+        tb("GrilleBar", (-0.4 + k * 0.1, 0.87, -2.853), (-0.4 + k * 0.1, 1.51, -2.853), 0.016, "chrome", 5)
+    rb("Badge", -0.13, 0.13, 1.5, 1.585, -2.868, -2.82, 0.012, R_)
+    bx("BadgeBar", (0.0, 1.5425, -2.8765), (0.09, 0.012, 0.0015), "chrome")
+    for sx in (-1, 1):
+        for k in range(5):
+            bx("Louver", (sx * 0.742, 1.2, -2.45 + k * 0.17), (0.01, 0.17, 0.03), "oil")
+        bx("LampStalk", (sx * 0.9, 1.0, -2.56), (0.06, 0.1, 0.07), R_, r=0.02)
+        tb("LampPod", (sx * 0.9, 1.14, -2.45), (sx * 0.9, 1.14, -2.74), 0.14, R_, 10, )
+        tb("LampBezel", (sx * 0.9, 1.14, -2.73), (sx * 0.9, 1.14, -2.77), 0.155, "chrome", 10)
+        tb("LampLens", (sx * 0.9, 1.14, -2.765), (sx * 0.9, 1.14, -2.785), 0.115, "tank_white" if sx > 0 else "oil", 10)
+        tb("TurnLamp", (sx * 0.95, 1.08, -2.1), (sx * 0.95, 1.15, -2.1), 0.045, "placard", 8)
+        bx("BumperBracket", (sx * 0.42, 0.55, -2.84), (0.05, 0.07, 0.09), "frame")
+    bx("CabBumper", (0.0, 0.5, -2.93), (1.18, 0.15, 0.06), "chrome", yaw=-4, roll=-6, r=0.04)
+    bx("NumberPlate", (0.0, 0.5, -2.995), (0.17, 0.08, 0.004), "tank_white", yaw=-4, roll=-6)
+    bx("NumberPlateInk", (0.0, 0.5, -3.0055), (0.12, 0.03, 0.0015), "oil", yaw=-4, roll=-6)
+    # the cab: body, cowl, pillars, roof with visor, marker lamps and horns
+    rb("CabLower", -1.12, 1.12, 0.62, 1.62, -1.58, 0.28, 0.1, R_)
+    rb("Cowl", -1.0, 1.0, 1.5, 1.66, -1.68, -1.4, 0.05, R_)
+    for sx in (-1, 1):
+        tb("PillarA", (sx * 1.04, 1.56, -1.5), (sx * 0.99, 2.36, -1.34), 0.055, R_, 6)
+        tb("PillarB", (sx * 1.06, 1.56, -0.3), (sx * 1.02, 2.36, -0.3), 0.055, R_, 6)
+        tb("Horn", (sx * 0.35, 2.57, -0.95), (sx * 0.35, 2.57, -1.45), 0.03, "chrome", 8, r1=0.075)
+        bx("HornFoot", (sx * 0.35, 2.52, -1.02), (0.03, 0.035, 0.05), "chrome")
+    tb("ScreenPost", (0.0, 1.6, -1.53), (0.0, 2.36, -1.37), 0.03, R_, 6)
+    rb("CabBack", -1.1, 1.1, 1.55, 2.4, 0.1, 0.28, 0.05, R_)
+    rb("Roof", -1.08, 1.08, 2.3, 2.5, -1.5, 0.28, 0.09, R_)
+    rb("Visor", -1.0, 1.0, 2.25, 2.33, -1.74, -1.4, 0.03, R_)
+    for k in range(5):
+        tb("MarkerLamp", (-0.6 + k * 0.3, 2.49, -1.3), (-0.6 + k * 0.3, 2.55, -1.3), 0.045, "placard", 8)
+    tb("Antenna", (0.92, 2.48, 0.1), (1.02, 3.25, 0.22), 0.008, "frame", 4)
+    # glass: the split windscreen (the driver's half starred), the left side window
+    def screen_z(y):
+        return -1.535 + (y - 1.64) * 0.2424
+    for (xa, xb) in ((-0.97, -0.035), (0.035, 0.97)):
+        _hull("CabScreen", [P((x, y, screen_z(y) + dz)) for x in (xa, xb) for y in (1.64, 2.3) for dz in (-0.006, 0.006)], G_, False)
+    for (dx, dy) in ((0.28, 0.14), (-0.22, 0.2), (0.3, -0.16), (-0.16, -0.2), (0.02, 0.26)):
+        tb("ScreenCrack", (-0.5, 1.96, screen_z(1.96) - 0.014), (-0.5 + dx, 1.96 + dy, screen_z(1.96 + dy) - 0.014), 0.005, "tank_white", 4)
+    tb("Wiper", (0.5, 1.66, screen_z(1.66) - 0.02), (0.15, 1.95, screen_z(1.95) - 0.02), 0.01, "frame", 4)
+    tb("Wiper", (-0.5, 1.66, screen_z(1.66) - 0.02), (-0.85, 1.9, screen_z(1.9) - 0.02), 0.01, "frame", 4)
+    _hull("SideGlass", [P((x + dx, y, z)) for (x, y, z) in ((-1.05, 1.64, -1.44), (-1.065, 1.64, -0.36), (-1.0, 2.3, -1.3), (-1.03, 2.3, -0.36)) for dx in (-0.005, 0.005)], G_, False)
+    # the left door, shut: its skin, handle, the mirror on its arms; the step and fuel tank under it
+    rb("DoorSkin", -1.136, -1.1, 0.72, 1.6, -1.42, -0.38, 0.014, R_)
+    rb("DoorHandle", -1.16, -1.13, 1.38, 1.43, -0.6, -0.46, 0.008, "chrome")
+    for (y, y2) in ((1.72, 1.78), (2.2, 2.14)):
+        tb("MirrorArm", (-1.08, y, -1.4), (-1.42, y2, -1.47), 0.014, "chrome", 5)
+    rb("Mirror", -1.5, -1.32, 1.72, 2.2, -1.49, -1.44, 0.015, "chrome")
+    bx("MirrorGlass", (-1.41, 1.96, -1.4315), (0.07, 0.21, 0.0015), "tank_white")
+    for sx in (-1, 1):
+        tb("FuelTank", (sx * 0.88, 0.72, -1.2), (sx * 0.88, 0.72, -0.1), 0.3, "chrome", 14)
+        for z in (-0.98, -0.32):
+            tb("TankStrap", (sx * 0.88, 0.72, z - 0.03), (sx * 0.88, 0.72, z + 0.03), 0.309, "frame", 14)
+        tb("TankCap", (sx * 0.98, 1.0, -0.65), (sx * 1.0, 1.06, -0.65), 0.05, "frame_hi", 8)
+        x0, x1 = sorted((sx * 0.86, sx * 1.2))
+        rb("CabStep", x0, x1, 0.98, 1.025, -1.15, -0.15, 0.01, "frame_hi")
+        for k in range(5):
+            bx("StepTread", ((x0 + x1) / 2, 1.031, -1.05 + k * 0.2), (0.15, 0.006, 0.02), "frame")
+    # the right door: open on its front hinge, the window broken out of its frame
+    hx, hz = 1.125, -1.42
+    dd, nn = Vector((0.94, 0.0, 0.342)), Vector((-0.342, 0.0, 0.94))
+    def dpt(u, y, t):
+        return P((hx + dd.x * u + nn.x * t, y, hz + dd.z * u + nn.z * t))
+    def dbox(base, u0, u1, y0, y1, t0, t1, mk):
+        return _hull(base, [dpt(u, y, t) for u in (u0, u1) for y in (y0, y1) for t in (t0, t1)], mk, False)
+    rb("DoorHole", 1.1, 1.132, 0.74, 1.6, -1.4, -0.4, 0.01, "oil")
+    dbox("CabDoor", 0.0, 1.04, 0.72, 1.6, -0.03, 0.03, R_)
+    dbox("CabDoorTrim", 0.06, 0.98, 0.78, 1.54, 0.03, 0.045, "frame")
+    dbox("CabDoorArmrest", 0.3, 0.8, 1.2, 1.27, 0.045, 0.1, "seat_green")
+    dbox("CabDoorHandle", 0.8, 0.94, 1.38, 1.43, -0.06, -0.03, "chrome")
+    dbox("CabDoorFrame", 0.0, 1.04, 2.22, 2.3, -0.025, 0.025, R_)
+    dbox("CabDoorFrame", 0.0, 0.07, 1.58, 2.24, -0.025, 0.025, R_)
+    dbox("CabDoorFrame", 0.97, 1.04, 1.58, 2.24, -0.025, 0.025, R_)
+    _hull("CabDoorGlass", [dpt(u, y, t) for (u, y) in ((0.07, 1.6), (0.97, 1.6), (0.07, 1.92), (0.5, 1.7), (0.97, 1.76)) for t in (-0.005, 0.005)], G_, False)
+    for sy in (0.9, 1.5):
+        tb("DoorHinge", (hx, sy - 0.05, hz), (hx, sy + 0.05, hz), 0.025, "frame", 6)
+    # inside: floor mat, dash, steering wheel on its column, two seats, the gear stick
+    rb("CabFloor", -0.98, 0.98, 1.6, 1.635, -1.2, 0.1, 0.01, "oil")
+    rb("Dash", -1.0, 1.0, 1.5, 1.74, -1.46, -1.2, 0.05, "frame")
+    rb("DashBinnacle", -0.72, -0.28, 1.7, 1.8, -1.42, -1.24, 0.03, "frame")
+    tb("SteerColumn", (-0.5, 1.62, -1.28), (-0.5, 1.8, -0.98), 0.028, "frame", 6)
+    C_, v_ = Vector((-0.5, 1.8, -0.98)), Vector((0.0, 0.857, -0.514))
+    ring = [C_ + 0.19 * (Vector((1, 0, 0)) * math.cos(2 * math.pi * k / 10) + v_ * math.sin(2 * math.pi * k / 10)) for k in range(10)]
+    for k in range(10):
+        tb("SteerWheel", tuple(ring[k]), tuple(ring[(k + 1) % 10]), 0.017, "frame", 5)
+    for k in (0, 3, 7):
+        tb("SteerSpoke", tuple(C_), tuple(ring[k]), 0.012, "frame_hi", 4)
+    for sx in (-1, 1):
+        rb("Seat", sx * 0.5 - 0.27, sx * 0.5 + 0.27, 1.5, 1.76, -0.85, -0.3, 0.06, "seat_green")
+        rb("SeatBack", sx * 0.5 - 0.27, sx * 0.5 + 0.27, 1.7, 2.26, -0.38, -0.2, 0.06, "seat_green")
+    tb("GearStick", (0.0, 1.6, -0.9), (0.06, 1.96, -0.96), 0.015, "chrome", 5)
+    tb("GearKnob", (0.058, 1.95, -0.958), (0.064, 2.01, -0.964), 0.032, "oil", 8, r1=0.024)
+    # the sleeper box, the stacks (one snapped off and lying beside the cab), the air cleaner
+    rb("Sleeper", -1.1, 1.1, 0.72, 2.36, 0.24, 0.78, 0.1, R_)
+    for sx in (-1, 1):
+        bx("SleeperVent", (sx * 1.107, 1.9, 0.5), (0.006, 0.1, 0.14), "oil")
+        top = 2.9 if sx < 0 else 1.75
+        tb("Stack", (sx * 1.0, 0.9, 0.92), (sx * 1.0, top, 0.92), 0.065, "chrome", 10)
+        tb("StackShield", (sx * 1.0, 1.15, 0.92), (sx * 1.0, min(top - 0.1, 2.15), 0.92), 0.09, "frame_hi", 10)
+        tb("StackPipe", (sx * 1.0, 0.92, 0.92), (sx * 0.45, 0.62, 0.92), 0.05, "frame", 8)
+        bx("StackBracket", (sx * 1.0, 1.5, 0.83), (0.05, 0.04, 0.08), "frame")
+    tb("StackTip", (-1.0, 2.9, 0.92), (-1.0, 3.02, 0.99), 0.065, "chrome", 10, r1=0.05)
+    tb("StackDown", (1.7, 0.07, 1.5), (2.5, 0.07, 1.85), 0.065, "chrome", 10)
+    tb("StackDownTip", (2.5, 0.07, 1.85), (2.61, 0.08, 1.9), 0.065, "chrome", 10, r1=0.05)
+    tb("AirCleaner", (-1.02, 1.2, -1.53), (-1.02, 1.78, -1.53), 0.13, "chrome", 12)
+    tb("AirCleanerCap", (-1.02, 1.78, -1.53), (-1.02, 1.86, -1.53), 0.15, "frame_hi", 12, r1=0.09)
+    tb("AirPipe", (-1.02, 1.3, -1.53), (-0.7, 1.3, -1.72), 0.05, "chrome", 8)
+    # behind the cab: the fifth wheel, the air lines torn off the trailer, lamps and mud flaps
+    rb("FifthWheel", -0.45, 0.45, 0.68, 0.8, 0.95, 1.7, 0.04, "frame_hi")
+    bx("FifthWheelSlot", (0.0, 0.806, 1.5), (0.07, 0.004, 0.2), "oil")
+    chain("AirLine", (-0.15, 1.5, 0.8), (-0.3, 0.82, 1.3), 0.25, 8, "stop_red", 0.014)
+    chain("AirLine", (0.15, 1.5, 0.8), (0.32, 0.82, 1.25), 0.3, 8, "pool_line", 0.014)
+    for sx in (-1, 1):
+        tb("FlapHanger", (sx * 0.47, 0.72, 1.755), (sx * 1.12, 0.72, 1.755), 0.02, "frame", 5)
+        rb("Mudflap", sx * 0.8 - 0.3, sx * 0.8 + 0.3, 0.12, 0.74, 1.742, 1.768, 0.008, "rubber")
+        tb("TailLamp", (sx * 0.42, 0.6, 1.775), (sx * 0.42, 0.6, 1.81), 0.05, "stop_red", 8)
+    bx("Crumple", (-0.98, 2.2, 0.3), (0.28, 0.3, 0.42), R_, yaw=12, roll=-22, r=0.1)
+    rust_spots(4203, 8, lambda r: ((-1.139, r.uniform(0.8, 1.3), r.uniform(-1.3, -0.5)), (0.003, r.uniform(0.05, 0.14), r.uniform(0.08, 0.2)), 0, 0, 0))
     cab_col = hull_col(box_pts(-1.15, 1.15, 0.0, 2.5, -1.6, 0.75)) + hull_col(box_pts(-0.95, 0.95, 0.0, 1.55, -2.9, -1.5))
     cab_tail = hull_col(box_pts(-0.75, 0.75, 0.0, 0.95, 0.75, 1.75))
     at()
@@ -836,6 +952,115 @@ def news_box():
         lathe("BirdLime", [(r_, 1.03), (r_ * 0.6, 1.108)], "white", 7, c=(x, z))
     tuft("Weeds", (0.17, 0.0, 0.16), 0.2, 17)
     tuft("Weeds", (-0.19, 0.0, -0.1), 0.14, 18)
+
+
+def statue():
+    """The town founder on a stone plinth (1.44 x 3.83 x 1.44 m, solid): two bullnosed steps, a
+    molded base, the die with a framed panel on each face and the bronze plaque on the front, a
+    dentil cornice and cap; the bronze (verdigris) figure -- a portly man in a frock coat with
+    lapels, waistcoat, watch chain and cravat, one hand on his lapel, the other pointing a
+    rolled charter, side whiskers, a top hat. Streaked green where the rain runs, bird lime, a
+    pigeon on the hat, a nest in the crook of his arm, a spray tag on the plinth. The collision
+    tops out in a point: nothing up there to stand on."""
+    S, D = "city_stone", "stone_dk"
+    rb("Step", -0.7, 0.7, 0.0, 0.2, -0.7, 0.7, 0.035, S)
+    rb("Step", -0.58, 0.58, 0.17, 0.36, -0.58, 0.58, 0.035, S)
+    rb("BaseMold", -0.51, 0.51, 0.33, 0.45, -0.51, 0.51, 0.04, D)
+    rb("Die", -0.45, 0.45, 0.42, 1.5, -0.45, 0.45, 0.012, S)
+    for (dx, dz) in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        for (u, y, hu, hy) in ((0.0, 1.36, 0.33, 0.025), (0.0, 0.62, 0.33, 0.025), (-0.305, 0.99, 0.025, 0.345), (0.305, 0.99, 0.025, 0.345)):
+            c = (dx * 0.455 + dz * u, y, dz * 0.455 + dx * u)
+            h = (0.011 if dx else hu, hy, 0.011 if dz else hu)
+            bx("PanelFrame", c, h, D)
+        for k in range(7):
+            u = -0.39 + k * 0.13
+            bx("Dentil", (dx * 0.46 + dz * u, 1.465, dz * 0.46 + dx * u), (0.03 if dz else 0.025, 0.035, 0.03 if dx else 0.025), S)
+    rb("Cornice", -0.5, 0.5, 1.49, 1.6, -0.5, 0.5, 0.03, D)
+    rb("Cap", -0.53, 0.53, 1.58, 1.69, -0.53, 0.53, 0.04, S)
+    rb("CapTop", -0.44, 0.44, 1.66, 1.76, -0.44, 0.44, 0.025, S)
+    rb("Plaque", -0.25, 0.25, 0.8, 1.2, -0.474, -0.44, 0.01, "brass")
+    for (x, y, hx, hy) in ((0.0, 1.18, 0.25, 0.012), (0.0, 0.82, 0.25, 0.012), (-0.24, 1.0, 0.012, 0.19), (0.24, 1.0, 0.012, 0.19)):
+        bx("PlaqueRim", (x, y, -0.478), (hx, hy, 0.006), "bronze_dk")
+    for k in range(5):
+        bx("PlaqueInk", (0.0, 1.12 - k * 0.06, -0.4815), (0.19 - (k % 3) * 0.035, 0.011, 0.0015), "dark")
+    for (x, z) in ((-0.21, 0), (0.21, 0)):
+        for y in (0.85, 1.15):
+            tb("PlaqueStud", (x, y, -0.474), (x, y, -0.486), 0.012, "bronze_dk", 6)
+    for j in range(5):
+        bx("Tag", (-0.27 + j * 0.13, 0.56 + 0.04 * math.sin(j * 2.0), -0.472), (0.065, 0.024, 0.002), "graffiti", roll=25 * math.sin(j * 1.7))
+    # ---- the figure
+    y0 = 1.76
+    B, BD, BH = "bronze", "bronze_dk", "bronze_hi"
+    for s in (-1, 1):
+        rb("Boot", s * 0.12 - 0.065, s * 0.12 + 0.065, y0 - 0.005, y0 + 0.1, -0.2, 0.08, 0.035, BD)
+        rb("BootHeel", s * 0.12 - 0.06, s * 0.12 + 0.06, y0 - 0.005, y0 + 0.035, 0.02, 0.095, 0.012, BD)
+        tb("Leg", (s * 0.12, y0 + 0.07, 0.0), (s * 0.115, y0 + 0.64, 0.0), 0.075, B, 10, r1=0.1)
+        tb("TrouserCuff", (s * 0.12, y0 + 0.085, 0.0), (s * 0.12, y0 + 0.12, 0.0), 0.083, BH, 10)
+    lathe("Coat", [(0.31, y0 + 0.43), (0.315, y0 + 0.52), (0.3, y0 + 0.78), (0.33, y0 + 1.0), (0.305, y0 + 1.2), (0.25, y0 + 1.33), (0.13, y0 + 1.42)], B, 14)
+    lathe("CoatHem", [(0.312, y0 + 0.42), (0.325, y0 + 0.44), (0.312, y0 + 0.46)], BD, 14)
+    lathe("CoatWaist", [(0.3, y0 + 0.76), (0.31, y0 + 0.78), (0.3, y0 + 0.8)], BD, 14)
+    for s in (-1, 1):
+        bx("CoatEdge", (s * 0.024, y0 + 0.62, -0.313), (0.014, 0.2, 0.012), BD)
+        _hull("Lapel", [P((s * x, y0 + y, z + dz)) for (x, y, z) in ((0.03, 0.9, -0.33), (0.18, 1.27, -0.262), (0.045, 1.33, -0.27)) for dz in (0.0, -0.028)], BH, False)
+        tb("CoatButton", (s * 0.06, y0 + 0.74, -0.3), (s * 0.06, y0 + 0.74, -0.326), 0.018, BD, 8)
+        ball("Shoulder", (s * 0.27, y0 + 1.27, 0.0), 0.105, B, 3, 10)
+    rb("Waistcoat", -0.075, 0.075, y0 + 0.93, y0 + 1.3, -0.325, -0.24, 0.02, BH)
+    for k in range(4):
+        ball("Button", (0.0, y0 + 0.98 + k * 0.075, -0.326), 0.014, BD, 2, 6)
+    chain("WatchChain", (-0.07, y0 + 1.03, -0.335), (0.075, y0 + 1.05, -0.33), 0.045, 6, BD, 0.006)
+    ball("Cravat", (0.0, y0 + 1.34, -0.245), 0.055, BH, 3, 8)
+    # the left arm: hand on the lapel
+    tb("ArmL", (-0.29, y0 + 1.25, 0.0), (-0.34, y0 + 0.99, -0.07), 0.075, B, 10, r1=0.068)
+    ball("ElbowL", (-0.34, y0 + 0.99, -0.07), 0.07, B, 3, 8)
+    tb("ForearmL", (-0.34, y0 + 0.99, -0.07), (-0.15, y0 + 1.12, -0.3), 0.066, B, 10, r1=0.052)
+    tb("CuffL", (-0.19, y0 + 1.093, -0.252), (-0.15, y0 + 1.12, -0.3), 0.058, BH, 10)
+    ball("HandL", (-0.125, y0 + 1.135, -0.322), 0.05, BH, 3, 8)
+    tb("ThumbL", (-0.115, y0 + 1.15, -0.33), (-0.1, y0 + 1.215, -0.325), 0.016, BH, 5)
+    # the right arm: pointing the rolled charter down Main Street
+    tb("ArmR", (0.29, y0 + 1.26, 0.0), (0.45, y0 + 1.29, -0.2), 0.075, B, 10, r1=0.066)
+    ball("ElbowR", (0.45, y0 + 1.29, -0.2), 0.068, B, 3, 8)
+    tb("ForearmR", (0.45, y0 + 1.29, -0.2), (0.585, y0 + 1.37, -0.41), 0.064, B, 10, r1=0.05)
+    tb("CuffR", (0.555, y0 + 1.352, -0.363), (0.585, y0 + 1.37, -0.41), 0.056, BH, 10)
+    ball("HandR", (0.605, y0 + 1.382, -0.44), 0.05, BH, 3, 8)
+    tb("Charter", (0.54, y0 + 1.345, -0.385), (0.715, y0 + 1.44, -0.585), 0.027, BH, 8)
+    for t in (0.06, 0.94):
+        q = (0.54 + 0.175 * t, y0 + 1.345 + 0.095 * t, -0.385 - 0.2 * t)
+        q2 = (0.54 + 0.175 * (t + 0.04), y0 + 1.345 + 0.095 * (t + 0.04), -0.385 - 0.2 * (t + 0.04))
+        tb("CharterRibbon", q, q2, 0.036, BD, 8)
+    # head, whiskers, hat
+    tb("Neck", (0.0, y0 + 1.38, 0.0), (0.0, y0 + 1.52, -0.01), 0.072, B, 10)
+    lathe("Collar", [(0.085, y0 + 1.4), (0.092, y0 + 1.45), (0.08, y0 + 1.47)], BH, 10)
+    ball("Head", (0.0, y0 + 1.6, -0.02), 0.125, B, 5, 12)
+    ball("Jaw", (0.0, y0 + 1.535, -0.045), 0.098, B, 4, 10)
+    tb("Nose", (0.0, y0 + 1.6, -0.13), (0.0, y0 + 1.575, -0.175), 0.022, BH, 6, r1=0.03)
+    for s in (-1, 1):
+        tb("Moustache", (s * 0.01, y0 + 1.553, -0.145), (s * 0.085, y0 + 1.53, -0.115), 0.022, BD, 6, r1=0.008)
+        rb("Whisker", s * 0.118 - 0.02, s * 0.118 + 0.02, y0 + 1.5, y0 + 1.62, -0.07, -0.005, 0.014, BD)
+        ball("Ear", (s * 0.126, y0 + 1.6, 0.0), 0.028, B, 2, 6)
+        tb("Brow", (s * 0.02, y0 + 1.642, -0.132), (s * 0.075, y0 + 1.648, -0.112), 0.011, BD, 5)
+    lathe("HatBrim", [(0.19, y0 + 1.68), (0.212, y0 + 1.695), (0.19, y0 + 1.712)], BD, 14)
+    lathe("Hat", [(0.127, y0 + 1.7), (0.12, y0 + 1.83), (0.137, y0 + 1.945), (0.125, y0 + 1.962)], BD, 14)
+    lathe("HatBand", [(0.131, y0 + 1.712), (0.131, y0 + 1.765)], BH, 14)
+    # verdigris rain streaks, bird lime, the pigeon, the nest
+    for k in range(6):
+        a = k * 1.05 + 0.5
+        strap("Streak", a, 0.312, y0 + 0.55, y0 + 0.95, 0.022, 0.004, BH)
+    for (x, y, z, r_) in ((0.08, y0 + 1.962, 0.03, 0.035), (-0.24, y0 + 1.368, 0.03, 0.03), (0.27, y0 + 1.37, 0.05, 0.026)):
+        lathe("Dropping", [(r_, y - 0.012), (r_ * 0.5, y + 0.006)], "dropping", 7, c=(x, z))
+    bx("DroppingRun", (-0.3, y0 + 1.25, 0.075), (0.012, 0.08, 0.006), "dropping")
+    blob("Pigeon", (-0.01, y0 + 1.995, 0.0), 0.07, "pigeon", 690, squash=0.8)
+    ball("PigeonHead", (-0.01, y0 + 2.045, -0.06), 0.03, "pigeon", 3, 7)
+    tb("PigeonBeak", (-0.01, y0 + 2.045, -0.085), (-0.01, y0 + 2.038, -0.11), 0.009, "brass", 4, r1=0.002)
+    bx("PigeonTail", (-0.01, y0 + 1.99, 0.085), (0.025, 0.008, 0.04), "pigeon", pitch=-12)
+    lathe("Nest", [(0.05, y0 + 1.2), (0.085, y0 + 1.225), (0.08, y0 + 1.255), (0.05, y0 + 1.25)], "bark", 8, c=(-0.33, -0.16))
+    for k in range(5):
+        a = k * 1.3
+        tb("NestTwig", (-0.33 + 0.05 * math.cos(a), y0 + 1.245, -0.16 + 0.05 * math.sin(a)), (-0.33 + 0.12 * math.cos(a), y0 + 1.275, -0.16 + 0.12 * math.sin(a)), 0.006, "bark", 4)
+    tuft("Weeds", (0.72, 0.0, 0.3), 0.2, 691)
+    tuft("Weeds", (-0.3, 0.0, 0.72), 0.18, 692)
+    tuft("Weeds", (-0.6, 0.2, -0.62), 0.12, 693)
+    col_parts([box_pts(-0.7, 0.7, 0.0, 0.2, -0.7, 0.7), box_pts(-0.47, 0.47, 0.2, 1.76, -0.47, 0.47),
+               box_pts(-0.42, 0.42, 1.76, 1.8, -0.42, 0.42) + [(0.0, y0 + 2.1, 0.0)]])
 
 
 def dumpster():

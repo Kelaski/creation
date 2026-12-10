@@ -96,8 +96,9 @@ PROPS = [
     # parked at the curb
     ("CarCurbMain", "car_c", 10.5, 0, 1.9, 90), ("CarCurbFire", "car_wreck_dead", -14.5, 0, -1.9, 90),
     ("CarCurbMillN", "car_a", -0.6, 0, -14.0, 0), ("CarCurbMillS", "car_b", -4.4, 0, 13.5, 180),
-    # the shelter by the laundromat, benches and news boxes on the sidewalks (fronts to the road)
-    ("BusStop", "bus_stop", 13.0, 0, -5.3, 0),
+    # the shelter set back on the paving between the laundromat and the cinema (the sidewalk stays
+    # clear), benches and news boxes on the sidewalks (fronts to the road)
+    ("BusStop", "bus_stop", 13.0, 0, -6.95, 0),
     ("BenchMainN", "bench", -12.6, 0, -5.4, 180), ("BenchMainS", "bench", 6.5, 0, 5.4, 0), ("BenchMainW", "bench", -18.0, 0, 5.4, 0),
     ("BenchMillN", "bench", -7.9, 0, -10.0, -90), ("BenchMillS", "bench", 2.9, 0, 9.5, 90),
     ("NewsBoxA", "news_box", 2.9, 0, -9.6, 90), ("NewsBoxB", "news_box", -8.0, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.5, 180),
@@ -126,7 +127,7 @@ def walk_y(x, z):
     dx, dz = abs(x + 2.5), abs(z)
     if dx < 3.0 or dz < 3.0:
         return 0.0
-    return 0.15 if (3.45 <= dx <= 5.55 or 3.45 <= dz <= 5.55) else 0.0
+    return 0.15 if (3.45 <= dx <= 5.55 or 3.45 <= dz <= 5.55) else 0.01   # off the walk: on a paved lot
 PROPS = [(n, s_, x, (walk_y(x, z) if s_ in FURNITURE else y), z, yaw) for (n, s_, x, y, z, yaw) in PROPS]
 _skip = __import__("os").environ.get("LAYOUT_SKIP", "")   # debugging aid: a regex of Props names to leave out
 for (n, s_, x, y, z, yaw) in PROPS:

@@ -241,7 +241,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, -14)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.4, 0, 13.5)
 
 [node name="BusStop" parent="Props" instance=ExtResource("r26")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.15, -5.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0.01, -6.95)
 
 [node name="BenchMainN" parent="Props" instance=ExtResource("r27")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -12.6, 0.15, -5.4)
@@ -298,10 +298,10 @@ transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -2
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, -28, 0, -22)
 
 [node name="HydrantDrillA" parent="Props" instance=ExtResource("r29")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 0, -20.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 0.01, -20.5)
 
 [node name="HydrantDrillB" parent="Props" instance=ExtResource("r29")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 0, -21)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 0.01, -21)
 
 [node name="TreeDrill" parent="Props" instance=ExtResource("r32")]
 transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, -13, 0, -23)

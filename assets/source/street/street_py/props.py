@@ -1067,55 +1067,7 @@ def picnic_table():
     col_parts([box_pts(-0.9, 0.9, 0.0, 0.785, -0.4, 0.4), box_pts(-0.9, 0.9, 0.0, 0.49, -0.76, 0.76)])
 
 
-def statue():
-    """The town founder on a stone plinth (3.6 m, solid): a stepped base, a column with a brass
-    plaque and a carved band, the bronze (verdigris) figure -- a portly man in a frock coat, one
-    hand on his lapel, the other pointing a rolled scroll, a top hat -- streaked green where the
-    rain runs, pigeon droppings and a pigeon on the hat, a spray tag on the plinth. The collision
-    tops out in points (the figure, the hat): nothing up there to stand on."""
-    ob("Step", (0.0, 0.1, 0.0), (0.7, 0.1, 0.7), "city_stone")
-    ob("Step", (0.0, 0.28, 0.0), (0.58, 0.08, 0.58), "city_stone")
-    ob("Column", (0.0, 1.0, 0.0), (0.45, 0.64, 0.45), "city_stone")
-    ob("Band", (0.0, 1.55, 0.0), (0.48, 0.05, 0.48), "stone_dk")
-    ob("Cap", (0.0, 1.68, 0.0), (0.47, 0.08, 0.47), "city_stone")
-    ob("Plaque", (0.0, 1.05, -0.456), (0.26, 0.16, 0.006), "brass")
-    for k in range(3):
-        ob("PlaqueInk", (0.0, 1.13 - k * 0.07, -0.4635), (0.2 - k * 0.04, 0.012, 0.0015), "dark")
-    for j in range(4):
-        ob("Tag", (-0.25 + j * 0.13, 0.55 + 0.04 * math.sin(j * 2.0), -0.457), (0.065, 0.025, 0.002), "graffiti", roll=25 * math.sin(j * 1.7))
-    # the figure (bronze): legs, frock coat, waistcoat, head and hat, arms
-    y0 = 1.76
-    for s in (-1, 1):
-        tube("Leg", (s * 0.12, y0, 0.02), (s * 0.11, y0 + 0.62, 0.0), 0.085, "bronze", 8)
-        ob("Shoe", (s * 0.12, y0 + 0.04, -0.06), (0.07, 0.04, 0.13), "bronze_dk")
-    lathe("Coat", [(0.0, y0 + 0.45), (0.3, y0 + 0.45), (0.3, y0 + 0.75), (0.32, y0 + 1.05), (0.27, y0 + 1.3), (0.15, y0 + 1.4), (0.0, y0 + 1.42)], "bronze", 12)
-    ob("Waistcoat", (0.0, y0 + 1.05, -0.27), (0.13, 0.22, 0.03), "bronze_hi")
-    for k in range(4):
-        ball("Button", (0.0, y0 + 0.9 + k * 0.08, -0.305), 0.015, "bronze_dk", 2, 6)
-    tube("Neck", (0.0, y0 + 1.38, 0.0), (0.0, y0 + 1.5, 0.0), 0.07, "bronze", 8)
-    ball("Head", (0.0, y0 + 1.6, -0.02), 0.13, "bronze", 4, 10)
-    ball("Nose", (0.0, y0 + 1.6, -0.15), 0.03, "bronze_hi", 2, 6)
-    ob("Moustache", (0.0, y0 + 1.55, -0.14), (0.07, 0.015, 0.02), "bronze_dk")
-    lathe("HatBrim", [(0.0, y0 + 1.68), (0.2, y0 + 1.68), (0.2, y0 + 1.71), (0.0, y0 + 1.71)], "bronze_dk", 12)
-    lathe("Hat", [(0.12, y0 + 1.7), (0.13, y0 + 1.95), (0.0, y0 + 1.95)], "bronze_dk", 12)
-    tube("ArmL", (-0.3, y0 + 1.25, 0.0), (-0.18, y0 + 1.0, -0.25), 0.065, "bronze", 8)  # hand on the lapel
-    ball("HandL", (-0.12, y0 + 1.05, -0.3), 0.05, "bronze_hi", 2, 6)
-    tube("ArmR", (0.3, y0 + 1.25, 0.0), (0.55, y0 + 1.35, -0.38), 0.065, "bronze", 8)  # pointing the scroll
-    ball("HandR", (0.58, y0 + 1.36, -0.42), 0.05, "bronze_hi", 2, 6)
-    tube("Scroll", (0.55, y0 + 1.36, -0.45), (0.72, y0 + 1.4, -0.56), 0.03, "bronze_hi", 8)
-    # verdigris rain streaks, droppings, a pigeon on the hat
-    for k in range(5):
-        a = k * 1.3
-        ob("Streak", (0.31 * math.cos(a), y0 + 0.75, 0.31 * math.sin(a)), (0.012, 0.18, 0.004), "bronze_hi", yaw=-math.degrees(a) + 90)
-    for (x, y, z) in ((0.08, y0 + 1.955, 0.03), (-0.2, y0 + 1.36, 0.05), (0.25, y0 + 1.36, 0.06)):
-        ob("Dropping", (x, y, z), (0.03, 0.004, 0.025), "dropping")
-    blob("Pigeon", (0.0, y0 + 1.97, 0.0), 0.08, "pigeon", 690, squash=0.8)  # sat into the crown
-    ball("PigeonHead", (0.0, y0 + 2.03, -0.07), 0.035, "pigeon", 2, 6)
-    tuft("Weeds", (0.72, 0.0, 0.3), 0.2, 691)
-    tuft("Weeds", (-0.3, 0.0, 0.72), 0.18, 692)
-    # collision: the plinth (its top under the figure's feet), the figure to a point at the hat
-    col_parts([box_pts(-0.7, 0.7, 0.0, 0.2, -0.7, 0.7), box_pts(-0.47, 0.47, 0.2, 1.76, -0.47, 0.47),
-               box_pts(-0.42, 0.42, 1.76, 1.8, -0.42, 0.42) + [(0.0, y0 + 2.1, 0.0)]])
+# statue() lives in wrecks.py (it uses that file's rounded-box helpers); build it through wrecks.py.
 
 
 def gazebo():
