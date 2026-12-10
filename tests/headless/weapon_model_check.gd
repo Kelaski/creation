@@ -423,8 +423,24 @@ func test_red_dot() -> void:
 	var y: float = rear.position.y
 	_check(is_equal_approx(front.position.y, y) and absf(rear.position.x) < 0.0001, "ar: the sight line is level on the center line (y %.3f)" % y)
 	var box: AABB = lens.transform * lens.get_aabb()
-	_check(box.position.x < -0.015 and box.end.x > 0.015 and box.position.y < y - 0.015 and box.end.y > y + 0.015, "ar: the lens window spans the sight line (%s)" % box)
+	_check(box.position.x < -0.015 and box.end.x > 0.015 and box.position.y < y - 0.005 and box.end.y > y + 0.015, "ar: the lens window spans the sight line (%s)" % box)
 	_check(front.position.z <= box.end.z + 0.001 and front.position.z >= box.position.z - 0.001, "ar: SightFront marks the lens (z %.3f)" % front.position.z)
+	# The barrel hides under the sill: from the aimed eye, the line over the window's bottom edge
+	# passes above everything ahead of the optic (keter: not that much of the barrel).
+	var eye_z: float = rear.position.z + WeaponModel.ads_relief("ar") / WeaponModel.view_scale("ar")   # relief is in view meters
+	var sill_slope: float = (y - box.position.y) / (eye_z - box.position.z)
+	var worst: float = 0.0
+	for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
+		var mesh_i := mi as MeshInstance3D
+		if mesh_i == lens:
+			continue
+		var faces: PackedVector3Array = mesh_i.mesh.get_faces()
+		var xf: Transform3D = _xf(m, mesh_i)
+		for v: Vector3 in faces:
+			var w: Vector3 = xf * v
+			if w.z < box.position.z - 0.01:
+				worst = maxf(worst, (w.y - y) / (eye_z - w.z) + sill_slope)
+	_check(worst <= 0.0, "ar: nothing ahead of the optic shows over the sill when aiming (worst %.3f)" % worst)
 	var glass := lens.get_active_material(0) as BaseMaterial3D
 	_check(glass != null and glass.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "ar: others see see-through glass")
 	if glass != null:
@@ -445,3 +461,14 @@ func test_red_dot() -> void:
 		var o: Node3D = WeaponModel.build(id)
 		_check(o.get_node_or_null(^"Lens") == null, "%s: no red dot" % id)
 		o.free()
+
+
+## The node's transform relative to the model's root (the model is not in the tree here).
+func _xf(root: Node3D, n: Node3D) -> Transform3D:
+	var t: Transform3D = n.transform
+	var p: Node = n.get_parent()
+	while p != null and p != root:
+		if p is Node3D:
+			t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t

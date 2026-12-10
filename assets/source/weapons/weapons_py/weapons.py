@@ -432,9 +432,12 @@ def ar_akm():
 # view (player/view_lens.gdshader).
 RD_Y = 0.106        # the sight line
 RD_LENS_Z = 0.057   # the glass (moved 12 mm back toward the eye with the whole optic)
-RD_R = 0.022        # the square window: half its width, from RD_BOT up to RD_TOP
-RD_BOT = 0.09
-RD_TOP = 0.126
+RD_R = 0.019        # the window: half its width, from RD_BOT up to RD_TOP
+# The window's bottom sits just under the dot (keter, 2026-12-10: "I shouldnt be able to see that
+# much of the guns barrel"): from the aimed eye, the line over the sill passes above the hand guard
+# and the muzzle, so the barrel stays hidden under the sill.
+RD_BOT = 0.1
+RD_TOP = 0.128
 RD_W = 0.0035       # the frame's thickness round the window: thin
 
 
