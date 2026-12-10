@@ -7,8 +7,13 @@ extends MoveTestBase
 ## (b) Interact (F) on a shut door opens it away from you, fully in about swing_time; a capsule then
 ##     walks through; Interact again shuts it.
 ## (c) A player standing in the swing stops the leaf (never shoved); stepping away lets it finish.
-## (d) Running into a shut door (walk speed or faster) flings it open before you touch it, and you
-##     run on through; creeping into one does not.
+## (d) Running into a shut door (walk speed or faster) flings it open before you touch it, but only
+##     close to it (door_fling_ahead, decision 2026-12-10), and you run on through; creeping into one
+##     does not. A fast run (14 m/s) isn't slowed by the leaf either.
+## (k) Running at a shut door from 45° off straight leaves it shut: it stops you like a wall.
+## (l) Running straight into an open leaf's face (along the wall) flings it away from you, through
+##     shut and open onto the far side; so does running straight at a doorway whose leaf stands part
+##     open on your side.
 ## (e) Rewinding door_frac / door_target (as netfox does) puts the leaves back.
 ## (f) Every door has a full swing (DoorSystem.FULL_SWING) to at least one side, measured with the
 ##     whole leaf, so none stops part open against stairs or furniture.
@@ -27,6 +32,8 @@ const GAP_STEP: float = 0.01
 const MASK_THROUGH: int = 1 | 2 | 8 | 16  ## floor, wall, door, solid: what closes a doorway
 
 var _doors: DoorSystem
+var _restore_door: Door
+var _restore_max: PackedFloat32Array
 
 
 func _ready() -> void:
@@ -50,6 +57,9 @@ func _ready() -> void:
 	await _interact_opens(d)
 	await _player_blocks(d)
 	await _slam(d)
+	await _fast_run(d)
+	await _angled(d)
+	await _slam_open(d)
 	_rewind(d)
 	_full_swing()
 	await _no_trap()
@@ -171,8 +181,81 @@ func _slam(d: Door) -> void:
 			slowest = minf(slowest, Vector2(_p.velocity.x, _p.velocity.z).length())
 	_check(_doors.door_target[d.index] == -1, "(d) running into it flings it open away from you (%d)" % _doors.door_target[d.index])
 	_check(opened_at > _p.motor.tuning.radius + 0.1, "(d) it flings open before you touch it (%.2f m out)" % opened_at)
+	_check(opened_at < _p.motor.tuning.radius + 0.45, "(d) ...but only once you're close (%.2f m out)" % opened_at)
 	_check(slowest > 4.0, "(d) you run on through without being stopped (slowest %.2f m/s)" % slowest)
 	_check(d.side_of(_p.global_position) < 0, "(d) ...and come out the other side (at %s)" % _p.global_position)
+	_doors._set_target(d.index, 0)
+	await _tick_all(30)
+
+
+func _fast_run(d: Door) -> void:
+	var start: Vector3 = _front_of(d, 1, 4.0)
+	var mid: Vector3 = _front_of(d, 0, 0.0)
+	var yaw: float = _yaw_to(start, mid)
+	await _place(start, (mid - start).normalized() * 14.0, yaw)
+	var slowest: float = INF
+	for i: int in 30:
+		await _tick_all(1, Vector2(0, -1), yaw)
+		var gap: float = absf((d.global_transform.affine_inverse() * _p.global_position).z)
+		if gap < 1.5:
+			slowest = minf(slowest, Vector2(_p.velocity.x, _p.velocity.z).length())
+	_check(_doors.door_target[d.index] == -1, "(d) a 14 m/s run flings it open (%d)" % _doors.door_target[d.index])
+	_check(slowest > 9.0, "(d) ...and the leaf doesn't slow you (slowest %.2f m/s)" % slowest)
+	_check(d.side_of(_p.global_position) < 0, "(d) ...and you come out the other side")
+	await _shut(d)
+
+
+func _angled(d: Door) -> void:
+	var mid: Vector3 = _front_of(d, 0, 0.0)
+	var off: Vector3 = (d.global_basis.z + d.global_basis.x).normalized()
+	var start: Vector3 = mid + off * 2.5
+	var yaw: float = _yaw_to(start, mid)
+	await _place(start, -off * _p.motor.tuning.sprint, yaw)
+	await _tick_all(45, Vector2(0, -1), yaw)
+	_check(_doors.door_target[d.index] == 0, "(k) running at it from 45 degrees off leaves it shut (%d)" % _doors.door_target[d.index])
+	await _shut(d)
+
+
+func _slam_open(d: Door) -> void:
+	# Open onto +Z (fully), then run along the wall on the +Z side into the leaf's face.
+	await _set_open(d, 1, d.max_open[1])
+	var along: Vector3 = d.global_basis.x
+	var start: Vector3 = d.global_transform * Vector3(-1.4, 0.05, d.width * 0.6)
+	var yaw: float = _yaw_to(start, start + along)
+	await _place(start, along * _p.motor.tuning.walk, yaw)
+	await _tick_all(30, Vector2(0, -1), yaw)
+	_check(_doors.door_target[d.index] == -1, "(l) running into an open leaf's face flings it the other way (%d)" % _doors.door_target[d.index])
+	await _tick_all(20)
+	_check(is_equal_approx(_doors.door_frac[d.index], -d.max_open[0]), "(l) ...through shut and open on the far side (%.2f)" % _doors.door_frac[d.index])
+	await _shut(d)
+	# Part open (45 degrees) onto your side; run straight at the doorway.
+	await _set_open(d, 1, 0.5)
+	var s2: Vector3 = _front_of(d, 1, 3.0)
+	var mid: Vector3 = _front_of(d, 0, 0.0)
+	var y2: float = _yaw_to(s2, mid)
+	await _place(s2, (mid - s2).normalized() * _p.motor.tuning.walk, y2)
+	await _tick_all(40, Vector2(0, -1), y2)
+	_check(_doors.door_target[d.index] == -1, "(l) running straight at a part-open leaf on your side flings it through (%d)" % _doors.door_target[d.index])
+	await _shut(d)
+
+
+## Holds door d open onto `side` at fraction `frac` (target that side, frac fixed by max_open 'frac').
+func _set_open(d: Door, side: int, frac: float) -> void:
+	await _place(_front_of(d, -side, 4.0))
+	var m: PackedFloat32Array = d.max_open.duplicate()
+	_doors.door_target = _with(_doors.door_target, d.index, side)
+	_doors.door_frac = _with_f(_doors.door_frac, d.index, float(side) * frac)
+	if frac < m[0 if side < 0 else 1]:
+		d.max_open[0 if side < 0 else 1] = frac  # stays there (as if stopped part way)
+		_restore_max = m
+		_restore_door = d
+
+
+func _shut(d: Door) -> void:
+	if _restore_door != null:
+		_restore_door.max_open = _restore_max
+		_restore_door = null
+	await _place(_front_of(d, 1, 4.0))
 	_doors._set_target(d.index, 0)
 	await _tick_all(30)
 
