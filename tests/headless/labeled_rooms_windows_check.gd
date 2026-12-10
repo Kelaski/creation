@@ -5,7 +5,8 @@ extends MoveTestBase
 ## same BuildingLabels areas the building import makes.
 ## (a) A labeled window vaults straight on with jump held; so does a tall labeled shop window
 ##     (sill 0.7 m, 1.9 m gap), which the shape guess left stuck in the small arena.
-## (b) A window-shaped gap in a labeled wall with no label never vaults.
+## (b) A window-shaped gap in a labeled wall with no label never vaults; nor does a labeled window
+##     with a fridge right behind it (the corner store's shop window: no vault onto the sill to stick).
 ## (c) In a labeled room with its ceiling 10 m up (past the old 6 m overhead check) a wall run
 ##     never starts; outside a labeled wall under a 2.5 m deep porch roof (no room) it does.
 ## (d) A run started outside along a labeled wall ends on entering a labeled room through a wide
@@ -16,6 +17,7 @@ extends MoveTestBase
 const WIN: Vector3 = Vector3(300, 30, 0)  ## labeled window: wall plane at WIN.z (thickness toward -z)
 const SHOP: Vector3 = Vector3(300, 30, 40)  ## labeled tall shop window
 const GAP: Vector3 = Vector3(300, 30, 80)  ## unlabeled window-shaped gap in a labeled wall
+const BLOCKED: Vector3 = Vector3(300, 30, 120)  ## labeled window with a fridge right behind it
 const HALL: Vector3 = Vector3(400, 30, 0)  ## labeled room, ceiling 10 m up; wall face at HALL.x, normal +x
 const PORCH: Vector3 = Vector3(400, 30, 100)  ## labeled outside wall under a 2.5 m porch; face at PORCH.x, normal +x
 const DOORWAY: Vector3 = Vector3(500, 30, 0)  ## labeled wall, face at x, normal +x; a room on its +x side from z > DOORWAY.z
@@ -77,6 +79,8 @@ func _build() -> void:
 	_window_wall(WIN, 1.0, 2.4, true)
 	_window_wall(SHOP, 0.7, 2.6, true)
 	_window_wall(GAP, 1.0, 2.4, false)
+	_window_wall(BLOCKED, 0.7, 2.6, true)
+	_box(Motor.L_WALL, BLOCKED + Vector3(0, 0.95, -THICK - 0.45), Vector3(1.8, 1.9, 0.8))
 	# (c) The hall: a 30 m labeled wall, a 10 m ceiling (L_FLOOR) over a 12 m deep room, labeled.
 	_box(Motor.L_SOLID, HALL + Vector3(6, -0.25, 0), Vector3(30, 0.5, 40))
 	_box(Motor.L_WALL, HALL + Vector3(-0.5, 6, 0), Vector3(1, 12, 30))
@@ -114,6 +118,9 @@ func _unlabeled_gap() -> void:
 	await _place(Vector3(GAP.x, GAP.y + 0.05, GAP.z + 4.0))
 	var vaulted: bool = await _run(90, 0.0)
 	_check(not vaulted, "(b) unlabeled gap in a labeled wall: no vault")
+	await _place(Vector3(BLOCKED.x, BLOCKED.y + 0.05, BLOCKED.z + 4.0))
+	vaulted = await _run(90, 0.0)
+	_check(not vaulted, "(b) labeled window blocked behind: no vault")
 
 
 ## Airborne beside the wall (face at x, normal +x), moving along +z: does a run start?

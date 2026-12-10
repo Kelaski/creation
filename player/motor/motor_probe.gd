@@ -320,9 +320,16 @@ func _labeled_window(flat: Vector3, look: Vector3, look_deg: float, ahead: float
 		var mid: Vector3 = Vector3(face.x, sill, face.z)
 		if not _in_view(look, mid - pos, mid - pos, look_deg):
 			continue
-		# Room for a crouched body on the sill (furniture in a window, a jammed frame).
-		var at: Vector3 = mid + into * (thick * 0.5)
-		if _shape_hits(_crouch_probe, at + Vector3(0, _crouch_probe.height * 0.5 + 0.06, 0), mask):
+		# Room for a crouched body on the sill and just either side of the wall: a window blocked by
+		# a fridge behind it or a hanging door in front of it is no way through (no vault that
+		# leaves you stuck on the sill).
+		var lift: Vector3 = Vector3(0, _crouch_probe.height * 0.5 + 0.06, 0)
+		var clear: bool = true
+		for d: float in [-(_t.radius + 0.15), thick * 0.5, thick + _t.radius + 0.15]:
+			if _shape_hits(_crouch_probe, mid + into * d + lift, mask):
+				clear = false
+				break
+		if not clear:
 			continue
 		return _vault_result(mid, into, sill, drop_max, mask)
 	return {}

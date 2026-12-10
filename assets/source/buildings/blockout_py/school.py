@@ -126,7 +126,8 @@ empty("RoofAccess", (0.3, 12.0, 8.3))
 # (sign_legibility_check).
 empty("Sign", (7.6, 0.0, -1.55), 0.0)
 # Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): no wall runs inside them.
-room(-0.7, 18.7, 0.0, 12.0, 0.3, 9.7)  # classroom wing, all three floors
+# Tops 0.6 over the roof: the stair up to the roof hatch is still indoors; on the roof you stand clear.
+room(-0.7, 18.7, 0.0, 12.6, 0.3, 9.7)  # classroom wing, all three floors
 room(9.3, 18.7, 0.0, 8.0, 10.0, 19.7)  # gym
 if DETAIL:
     exec(open(PY + "school_detail.py").read())

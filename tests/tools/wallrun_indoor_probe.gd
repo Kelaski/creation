@@ -3,7 +3,8 @@ extends MoveTestBase
 ## standing spot (0.5 m grid) beside a runnable wall, mid-jump (feet 0.8 m up), asked
 ## MotorProbe.wall_indoors the way Motor._try_start_wallrun does (labeled rooms, or the overhead
 ## guess on unlabeled buildings). "Inside" is the truth from the
-## building's floor bodies (Floor*: inside their outline, below the roof); a spot on a roof is
+## building's floor and roof bodies (Floor* / Roof*, not awnings or porches: inside their outline,
+## below the roof); a spot on a roof is
 ## outside. Prints the mismatches per building and totals:
 ##   indoor_run: inside, yet a run may start; outdoor_block: outside, yet runs are blocked.
 ##   godot --headless --path . res://tests/tools/wallrun_indoor_probe.tscn
@@ -35,7 +36,8 @@ func _ready() -> void:
 		var first: bool = true
 		for s: CollisionShape3D in b._shapes():
 			var body: StaticBody3D = s.get_parent() as StaticBody3D
-			if not String(body.name).begins_with("Floor"):
+			var bname: String = String(body.name)
+			if not (bname.begins_with("Floor") or bname.begins_with("Roof")) or bname.contains("Awning") or bname.contains("Porch"):
 				continue
 			var pts: PackedVector2Array = PackedVector2Array()
 			for v: Vector3 in b._shape_points(s.shape):
