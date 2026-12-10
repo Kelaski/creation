@@ -37,6 +37,7 @@ ability_visuals_check 4
 audio_mix_check 4
 background_run_check 4
 ban_check 4
+dev_balance_check 5
 camera_follow_probe 4
 camera_fov_check 4
 casings_check 4
