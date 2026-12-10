@@ -3,11 +3,12 @@ extends Node
 ## the netcode's numbers at the end. Needs two PCs, each signed in to Steam with its own account,
 ## the two being Steam friends. Run windowed in the background (Steam is not started headless):
 ##   PC B first:  tools/run_background.sh res://tests/tools/steam_match_pair.tscn -- --role=friend --log=<file>
-##   then PC A:   tools/run_background.sh res://tests/tools/steam_match_pair.tscn -- --role=host --log=<file> --server-log=<file>
+##   then PC A:   tools/run_background.sh res://tests/tools/steam_match_pair.tscn -- --role=host --friend=<steam id> --log=<file> --server-log=<file>
 ## host: Host as the menu does it (a friends-only Steam lobby, its own server process), waits for
 ##   the friend, Starts, plays --play-s seconds (default 40), leaves.
-## friend: refreshes the browser list until a friend's lobby shows, joins it, plays until the
-##   host leaves.
+##   While it waits it invites --friend every few seconds.
+## friend: joins the first friend's lobby the browser list shows, or the first it is invited to,
+##   and plays until the host leaves.
 ## Both strafe, jump and turn on a fixed track. Each writes FRM lines for tests/tools/net_smooth.py
 ## (the other player's shown movement, netfox's time) to its log and prints:
 ##   MATCH ...  frames, replays (frames whose rollback ran more ticks than new ones), mismatches
@@ -31,6 +32,8 @@ var _play_s: float = 40.0
 var _wait_s: float = 600.0
 var _done: bool = false
 var _joining: bool = false
+var _friend: int = 0  ## host: the Steam id to invite
+var _lists: int = 0
 var _me: Player
 var _other: Player
 var _t: float = 0.0  ## seconds into the match
@@ -58,6 +61,8 @@ func _ready() -> void:
 			path = a.trim_prefix("--log=")
 		elif a.begins_with("--play-s="):
 			_play_s = a.trim_prefix("--play-s=").to_float()
+		elif a.begins_with("--friend="):
+			_friend = a.trim_prefix("--friend=").to_int()
 		elif a.begins_with("--wait="):
 			_wait_s = a.trim_prefix("--wait=").to_float()
 	_log = FileAccess.open(path, FileAccess.WRITE)
@@ -127,7 +132,13 @@ func _run_host() -> void:
 		_end(false, "the lobby room never opened (hosting failed?)")
 		return
 	_say("STEP host is in its lobby room, waiting for the friend")
-	ok = await _until(func() -> bool: return _room() != null and Lobby.roster.size() == 2, _wait_s)
+	var left: float = _wait_s
+	while Lobby.roster.size() < 2 and left > 0.0:
+		if _friend != 0 and NetSession.steam.invite(_friend) and left == _wait_s:
+			_say("STEP host invited %d" % _friend)
+		await get_tree().create_timer(POLL_S).timeout
+		left -= POLL_S
+	ok = _room() != null and Lobby.roster.size() == 2
 	if not ok:
 		_end(false, "the friend never joined")
 		return
@@ -145,6 +156,11 @@ func _run_host() -> void:
 
 func _run_friend() -> void:
 	NetSession.steam.listed.connect(_on_listed)
+	NetSession.steam.invited.connect(func(lobby: int, from_id: int, _from_name: String) -> void:
+		if not _joining:
+			_joining = true
+			_say("STEP friend joins lobby %d on an invite from %d" % [lobby, from_id])
+			_main.join_steam(lobby))
 	var left: float = _wait_s
 	while _room() == null and left > 0.0:
 		if not _joining:
@@ -160,6 +176,9 @@ func _run_friend() -> void:
 
 
 func _on_listed(lobbies: Array[Dictionary]) -> void:
+	_lists += 1
+	if _lists % 6 == 1:
+		_say("STEP friend's list %d: %d lobbies %s" % [_lists, lobbies.size(), lobbies])
 	if _joining:
 		return
 	for e: Dictionary in lobbies:
