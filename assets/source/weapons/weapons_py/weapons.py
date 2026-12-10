@@ -430,11 +430,13 @@ def ar_akm():
 # enough that the post shows in the lower third of the window (lower-third co-witness). The glass is
 # its own part, "Lens": Godot draws it as tinted glass for others and with the dot shader in your own
 # view (player/view_lens.gdshader).
-RD_Y = 0.114        # the sight line: raised 8 mm so the gun sits lower when aiming (keter, 2026-12-10)
+RD_Y = 0.106        # the sight line
 RD_LENS_Z = 0.057   # the glass (moved 12 mm back toward the eye with the whole optic)
-RD_R = 0.019        # the window: half its width
-RD_BOT = RD_Y - 0.0215  # its bottom edge down where keter drew it (2026-12-10): the dot sits in its
-RD_TOP = RD_Y + 0.011   # upper part, the muzzle's tip low in it
+RD_R = 0.018        # the window: half its width; RD_H half its height, centered on the dot
+RD_H = 0.015        # (keter, 2026-12-10). Aimed, the gun tips nose-down (WeaponModel.ADS_PITCH) so
+RD_UP = 0.0013      # the window sits this much over the sight line: tipped about the rear sight, the
+RD_BOT = RD_Y + RD_UP - RD_H  # glass ahead of it drops that much, and the dot (zeroed to the tilt)
+RD_TOP = RD_Y + RD_UP + RD_H  # stays in the window's middle while the barrel drops below it
 RD_W = 0.0035       # the frame's thickness round the window: thin
 
 

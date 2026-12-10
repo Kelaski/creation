@@ -425,6 +425,34 @@ func test_red_dot() -> void:
 	var box: AABB = lens.transform * lens.get_aabb()
 	_check(box.position.x < -0.015 and box.end.x > 0.015 and box.position.y < y - 0.01 and box.end.y > y + 0.01, "ar: the lens window spans the sight line (%s)" % box)
 	_check(front.position.z <= box.end.z + 0.001 and front.position.z >= box.position.z - 0.001, "ar: SightFront marks the lens (z %.3f)" % front.position.z)
+	# Aimed (keter, 2026-12-10: "a clean red dot sight ... that doesnt show much of the front barrel ...
+	# and the red dot is centered"): the gun tips nose-down by its ADS pitch about the rear sight, the
+	# optic is zeroed that much above the bore so the dot sits on the eye line, the window is centered
+	# on it, and at most a tenth of the window shows anything ahead of the optic.
+	var pitch: float = deg_to_rad(WeaponModel.ads_pitch("ar"))
+	_check(pitch > 0.0, "ar: tips nose-down when aimed")
+	var view_pitch: Variant = ViewModel.lens_material().get_shader_parameter(&"dot_pitch")
+	_check(view_pitch != null and is_equal_approx(float(view_pitch), pitch), "ar: the dot is zeroed to the aimed tilt (%s)" % [view_pitch])
+	var tip := Basis(Vector3.RIGHT, -pitch)
+	var eye := Vector3(0.0, y, rear.position.z + WeaponModel.ads_relief("ar") / WeaponModel.view_scale("ar"))
+	var aimed := func(p: Vector3) -> float:  # how far above the eye line, as a slope from the eye
+		var q: Vector3 = tip * (p - rear.position) + rear.position
+		return (q.y - eye.y) / (eye.z - q.z)
+	var s_top: float = maxf(aimed.call(Vector3(0.0, box.end.y, box.position.z)), aimed.call(Vector3(0.0, box.end.y, box.end.z)))
+	var s_bot: float = minf(aimed.call(Vector3(0.0, box.position.y, box.position.z)), aimed.call(Vector3(0.0, box.position.y, box.end.z)))
+	_check(absf(s_top + s_bot) < 0.04 * (s_top - s_bot), "ar: the window is centered on the dot when aimed (top %.3f, bottom %.3f)" % [s_top, s_bot])
+	var worst: float = -1.0
+	for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
+		var mesh_i := mi as MeshInstance3D
+		if mesh_i == lens:
+			continue
+		var xf: Transform3D = _xf(m, mesh_i)
+		for v: Vector3 in mesh_i.mesh.get_faces():
+			var w: Vector3 = xf * v
+			if w.z < box.position.z - 0.01:
+				worst = maxf(worst, aimed.call(w))
+	var shows: float = (worst - s_bot) / (s_top - s_bot)
+	_check(shows <= 0.1, "ar: at most a tenth of the window shows the barrel when aimed (%.0f%%)" % (shows * 100.0))
 	var glass := lens.get_active_material(0) as BaseMaterial3D
 	_check(glass != null and glass.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "ar: others see see-through glass")
 	if glass != null:
@@ -446,3 +474,13 @@ func test_red_dot() -> void:
 		_check(o.get_node_or_null(^"Lens") == null, "%s: no red dot" % id)
 		o.free()
 
+
+## The node's transform relative to the model's root (the model is not in the tree here).
+func _xf(root: Node3D, n: Node3D) -> Transform3D:
+	var t: Transform3D = n.transform
+	var p: Node = n.get_parent()
+	while p != null and p != root:
+		if p is Node3D:
+			t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t

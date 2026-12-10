@@ -14,11 +14,12 @@ uniform float dot_radius = 0.0045;  // of the screen height
 uniform float dot_energy = 1.0;   // 1: a flat red, no bloom round it (keter: no glow)
 #include "res://player/view_model.gdshaderinc"
 
-varying vec3 bore;  // the gun's forward axis, in view space
+uniform float dot_pitch = 0.0;  // radians the dot is zeroed above the bore (WeaponModel.ADS_PITCH)
+varying vec3 bore;  // the optic's aim axis, in view space
 
 void vertex() {
 	POSITION = view_clip(PROJECTION_MATRIX, MODELVIEW_MATRIX, VERTEX);
-	bore = normalize((MODELVIEW_MATRIX * vec4(0.0, 0.0, -1.0, 0.0)).xyz);
+	bore = normalize((MODELVIEW_MATRIX * vec4(0.0, sin(dot_pitch), -cos(dot_pitch), 0.0)).xyz);
 }
 
 void fragment() {

@@ -246,6 +246,7 @@ func _process(delta: float) -> void:
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
 	var rot: Vector3 = _hip_rot * (1.0 - ads)
+	rot.x -= deg_to_rad(WeaponModel.ads_pitch(_built)) * ads  # tipped nose-down about the rear sight (below)
 	if WeaponModel.PUNCH.has(_built):  # slams back at once, then eases home
 		var ends: Array = WeaponModel.PUNCH[_built]
 		var punch: Vector3 = (ends[0] as Vector3).lerp(ends[1] as Vector3, ads) * smoothstep(0.0, 1.0, _kick)
@@ -571,6 +572,7 @@ static func lens_material() -> ShaderMaterial:
 		_lens.shader = LENS_SHADER
 		_lens.set_shader_parameter(&"view_fov", _view_fov)
 		_lens.set_shader_parameter(&"view_shift", _view_shift)
+		_lens.set_shader_parameter(&"dot_pitch", deg_to_rad(WeaponModel.ads_pitch("ar")))
 	return _lens
 
 

@@ -46,7 +46,10 @@ const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0), "shotgun": Vector3(0.
 ## suit it: the narrow FOV draws the gun bigger, so the sniper (high scope) carries a little lower or
 ## it fills the screen (view_model_clear_check keeps every gun's top edge in the lower half at every FOV).
 const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02, "shotgun": 0.063, "ar": 0.045}  # shotgun and ar: just enough that a bit of the low-carried gun shows (the ar has no front sight)
-const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
+const ADS_RELIEF: Dictionary = {"ar": 0.04, "shotgun": 0.035, "gl": 0.04}
+## Degrees the gun tips nose-down when aimed (about its rear sight): the AK's red dot is zeroed that
+## much above its bore, so the dot stays on the eye line while the barrel drops out of the window.
+const ADS_PITCH: Dictionary = {"ar": 4.5}
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
@@ -404,6 +407,11 @@ static func view_scale(id: String) -> float:
 ## How far from the eye this gun's rear sight sits when aimed (m).
 static func ads_relief(id: String) -> float:
 	return float(ADS_RELIEF.get(id, IRON_RELIEF))
+
+
+## Degrees the gun `id` tips nose-down when aimed (0: level).
+static func ads_pitch(id: String) -> float:
+	return float(ADS_PITCH.get(id, 0.0))
 
 
 ## Extra offset (m) for this gun when carried at the chest: the big launcher sits lower.
