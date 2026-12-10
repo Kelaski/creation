@@ -59,6 +59,7 @@ def read(path):
     extra["CLK"] = {}
     extra["TAG"], extra["TAGEV"], extra["TEAM"] = {}, [], {}
     extra["DOOR"] = {}
+    extra["RV"], extra["OV"] = [], []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             parts = line.split()
@@ -68,6 +69,8 @@ def read(path):
                 pos[int(parts[1])] = tuple(float(v) for v in parts[2:])
             elif parts[0] in ("AUTH", "HOSTPOS"):
                 extra[parts[0]] = parts[1:]
+            elif parts[0] in ("RV", "OV") and len(parts) == 6:
+                extra[parts[0]].append((int(parts[1]), parts[2] == "1") + tuple(float(v) for v in parts[3:]))
             elif parts[0] == "HPH" and len(parts) == 5:
                 extra["HPH"].append((int(parts[1]), float(parts[2]), float(parts[3]), parts[4]))
             elif parts[0] == "CONFIRMS" and len(parts) == 2:
@@ -230,6 +233,30 @@ def check_dead_join(hx, cx, check):
     check(alive == "true" and hp == mx and hp == hhp, "joiner sees it at full health once respawned (client %.0f/%.0f alive=%s; host %.0f)" % (hp, mx, alive, hhp))
 
 
+def check_respawn_frames(frames, who, check):
+    """frames: (tick, shown, x, y, z) per drawn frame. The player is shown, hidden (dead), shown
+    again: from the first frame it is shown again it must stand where it respawned (where it is at
+    the end), never where it died or on the way between the two."""
+    gone = next((i for i, f in enumerate(frames) if not f[1]), None)
+    back = next((i for i in range(gone or 0, len(frames)) if frames[i][1]), None) if gone is not None else None
+    check(gone is not None and gone > 0 and back is not None, "%s: seen alive, dead, then alive again (%d frames)" % (who, len(frames)))
+    if gone is None or gone == 0 or back is None:
+        return
+    died, end = frames[gone - 1][2:], frames[-1][2:]
+    apart = math.dist(died, end)
+    check(apart > 2.0, "%s: respawned %.2f m from where it died (over 2 m, or the run shows nothing)" % (who, apart))
+    off = [(f[0], math.dist(f[2:], end)) for f in frames[back:] if f[1] and math.dist((f[2], f[4]), (end[0], end[2])) > 0.1]
+    at_death = [o for o in off if abs(o[1] - apart) < 0.1]
+    check(not off, "%s: never shown away from its spawn after respawning (%d frames away, %d of them where it died; first at tick %s, %.2f m off)"
+          % (who, len(off), len(at_death), off[0][0] if off else "-", off[0][1] if off else 0.0))
+
+
+def check_respawn(hx, cx, check):
+    check_respawn_frames(hx["RV"], "the joiner's player on the host's game", check)
+    check_respawn_frames(cx["RV"], "the host's player on the joiner's game", check)
+    check_respawn_frames(cx["OV"], "the joiner's own player on its game", check)
+
+
 PREROUND, HELD = 1, 3  # TagRound.Phase
 TAG_GRACE = 30  # ticks after a host state change in which the joiner may not have heard of it yet
 # ticks before a change of holder in which the joiner may already show it: it predicts its own pickup,
@@ -298,6 +325,7 @@ def main():
     ap.add_argument("--combat", action="store_true", help="also check the shots (see above)")
     ap.add_argument("--dead-join", action="store_true", help="check the joiner's view of the dead-then-respawned host player's health")
     ap.add_argument("--tag", action="store_true", help="check the joiner's copy of the tag state (see above)")
+    ap.add_argument("--respawn", action="store_true", help="check how each game draws a respawning player (net_check --respawn)")
     ap.add_argument("--door", action="store_true", help="check a door opened by the joiner (net_check --door)")
     ap.add_argument("--min-hit", type=float, default=1.0, help="with --combat: share of aimed shots that must hit")
     ap.add_argument("--max-view-lag", type=int, default=6, help="with --combat: most ticks view_tick may trail the current tick")
@@ -349,6 +377,8 @@ def main():
         check_dead_join(hx, cx, check)
     elif a.tag:
         check_tag(hx, cx, client, check, settle)
+    elif a.respawn:
+        check_respawn(hx, cx, check)
     elif a.door:
         check_door(hx, cx, client, check)
     elif len(hp) == 6:

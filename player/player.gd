@@ -136,6 +136,7 @@ static func place_transform(place: Vector4) -> Transform3D:
 var _setup_state_tick: int = -1  ## netfox's latest known state tick when this player was set up
 var _first_host_tick: int = -1  ## tick of the first state the host sent for this player
 var _last_good: Transform3D  ## where this player last was in a valid state
+var _teleported: bool = false  ## teleport() ran in this frame's ticks (render-side: never rollback state)
 
 
 func _ready() -> void:
@@ -191,6 +192,9 @@ func body_color() -> Color:
 ## After netfox's rollback loop has put the displayed state on this player: the first time that is
 ## the host's state, it is the events' baseline (what happened before you joined isn't news).
 func _on_after_rollback_loop() -> void:
+	if _teleported:  # drawn at its new place at once, not blended there from the old one
+		_teleported = false
+		tick_interpolator.teleport()
 	if events.is_waiting() and rollback.get_last_known_state() > _setup_state_tick:
 		events.rebase()
 
@@ -375,6 +379,7 @@ func teleport(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	_last_good = global_transform
+	_teleported = true
 
 
 ## On a player's own game (not the host), netfox replays from the earliest input it has. The
