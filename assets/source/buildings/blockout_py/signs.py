@@ -528,11 +528,14 @@ def roof_letters():
 
 STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, "wall": wall, "panel": panel,
           "blade": blade, "awning": awning, "roof_letters": roof_letters}
+# The facade carriers (one per medium / large building): signs_facade.py.
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/signs_facade.py")).read())
+STYLES.update(FACADE)
 
 
 # Carriers whose origin is a wall or awning edge, not the ground: everything under it hangs in the
 # air, so the ground-face cull must not run (V2: it took the wall panel's bottom border).
-OFF_GROUND = ("wall", "panel", "blade", "awning")
+OFF_GROUND = ("wall", "panel", "blade", "awning") + tuple(FACADE)
 
 
 def _paint(o, style):

@@ -7,6 +7,7 @@
 
 **Changed**
 - Lights look lit: bulbs, tubes, neon and lamp lanterns glow, street lamps shine from the lantern itself with brighter pools and real shadows, and rooms stay lit during the day.
+- Every building on the medium and large maps has its own sign (a marquee, a brass plaque, a scoreboard, neon and more), each lit by its own lamps at night.
 - The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
 - The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
 - The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.

@@ -12,7 +12,7 @@
 [node name="parking_garage" type="Node3D"]
 script = ExtResource("1_bld")
 building_type = &"parking_garage"
-sign_style = &"panel"
+sign_style = &"enamel"
 sign_text = "PARK & PRAY PARKING"
 sign_color = Color(0.06, 0.14, 0.4, 1)
 text_color = Color(1, 1, 1, 1)

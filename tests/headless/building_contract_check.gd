@@ -353,7 +353,15 @@ const SIGN_STYLES: Dictionary[String, StringName] = {
 	"dome_depot": &"roof_letters",
 	"round_bun": &"pole",
 	"test_block": &"wall",
+	# One facade carrier per medium / large building (2026-12-10-small-map-redesign.md, Q2).
+	"mall": &"fin", "theater": &"marquee", "bank": &"brass", "parking_garage": &"enamel",
+	"office_tower": &"channel", "housing_slab": &"cast", "stepped_block": &"tile",
+	"school_brutal": &"letterboard", "nightclub_bunker": &"hatch", "casino": &"arch",
+	"courthouse": &"frieze", "library_grand": &"pediment", "museum": &"banner",
+	"sports_hall": &"scoreboard", "arcade_tilt": &"pixel",
 }
+## Maps where no two buildings may carry the same sign shape (the small one is being rebuilt).
+const UNIQUE_SIGN_MAPS: PackedStringArray = ["res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
 const FACE_TOL: float = 0.05
 ## The label spans at least this share of the face's width or height (sized to it, not a speck).
 const FACE_FILL_MIN: float = 0.6
@@ -370,7 +378,18 @@ func _sign_carriers() -> void:
 		var c: SignCarrier = ps.instantiate() as SignCarrier if ps != null else null
 		_check(c != null and c.face() != null and c.face_size().x > 0.0 and c.face_size().y > 0.0, "style %s: its carrier scene is a SignCarrier with a face (%s)" % [style, c.face_size() if c != null else "missing"])
 		if c != null:
+			add_child(c)
+			# Every lamp marker in the model carries a real light, in the sign's time-of-day group.
+			var marks: Array[Node] = c.find_children(SignCarrier.LAMP_PREFIX + "*", "Node3D", true, false)
+			var lit: Array[Light3D] = c.lamps()
+			var grouped: int = 0
+			for l: Light3D in lit:
+				if l.is_in_group(SignCarrier.LAMP_GROUP) and l.position.is_zero_approx():
+					grouped += 1
+			_check(lit.size() == marks.size() and grouped == lit.size(), "style %s: each of its %d lamps holds a light in %s, at the lamp (%d lights, %d right)" % [style, marks.size(), SignCarrier.LAMP_GROUP, lit.size(), grouped])
+			remove_child(c)
 			c.free()
+	_unique_signs()
 	for scene_name: String in SIGN_STYLES:
 		var b: Building = (load("res://props/buildings/%s.tscn" % scene_name) as PackedScene).instantiate() as Building
 		b.position = Vector3(-40.0, 0.0, 40.0)
@@ -492,6 +511,27 @@ func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
 			if chord:
 				worst_what = "%s on the chord at %.1f deg, a %.2f..%.2f y %.2f..%.2f" % [kind, rad_to_deg(float(r[3])), a0, a1, y0, y1]
 	_check(bad == 0, "%s: every frame, sill, lintel and architrave stands %.0f cm proud of its wall (%d records, %d rays, %d short; lowest %.3f m: %s)" % [nm, PROUD_MIN * 100.0, faces.size(), samples, bad, worst, worst_what])
+
+
+## On the medium and large maps every building has its own sign shape.
+func _unique_signs() -> void:
+	var scene_re: RegEx = RegEx.create_from_string("res://props/buildings/([a-z_0-9]+)[.]tscn")
+	var style_re: RegEx = RegEx.create_from_string("(?m)^sign_style = &\"([a-z_]+)\"")
+	for map: String in UNIQUE_SIGN_MAPS:
+		var seen: Dictionary[String, String] = {}
+		var clashes: PackedStringArray = []
+		var done: Dictionary[String, bool] = {}
+		for m: RegExMatch in scene_re.search_all(FileAccess.get_file_as_string(map)):
+			var scene_name: String = m.get_string(1)
+			if done.has(scene_name):
+				continue
+			done[scene_name] = true
+			var sm: RegExMatch = style_re.search(FileAccess.get_file_as_string("res://props/buildings/%s.tscn" % scene_name))
+			var style: String = sm.get_string(1) if sm != null else "wall"
+			if seen.has(style):
+				clashes.append("%s and %s (%s)" % [seen[style], scene_name, style])
+			seen[style] = scene_name
+		_check(clashes.is_empty() and done.size() > 0, "%s: every building has its own sign shape (%d buildings; clashes: %s)" % [map.get_file(), done.size(), ", ".join(clashes)])
 
 
 func _sign_carrier(b: Building, scene_name: String) -> void:

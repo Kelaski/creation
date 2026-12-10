@@ -12,6 +12,66 @@ const FACE_NAME: String = "Face"
 const PAINT_PREFIX: String = "Paint"
 
 
+## Lamps (2026-12-10-small-map-redesign.md): every "SignLamp..." empty in the model sits inside a
+## lamp's glass and becomes a real light there, so a sign is lit from its own fixtures. Its glTF
+## extras: aim = the point on the face it shines at (model space), tint = a LAMP_TINTS key,
+## omni = a range in meters for bulb rows and neon lying on the face (0: a spot aimed at `aim`).
+const LAMP_PREFIX: String = "SignLamp"
+const LAMP_LIGHT_NAME: StringName = &"Light"
+const LAMP_GROUP: StringName = &"tod_neon"
+const LAMP_TINTS: Dictionary[String, Color] = {
+	"warm": Color(1.0, 0.86, 0.6),
+	"pink": Color(1.0, 0.35, 0.72),
+	"cyan": Color(0.35, 0.92, 1.0),
+}
+@export var lamp_energy: float = 2.4
+@export var lamp_cone_degrees: float = 55.0
+## A spot reaches this far past the point it is aimed at.
+@export var lamp_overshoot: float = 2.0
+
+
+func _ready() -> void:
+	_build_lamps()
+
+
+## The lights standing in the model's lamps (built in _ready, never saved).
+func lamps() -> Array[Light3D]:
+	var out: Array[Light3D] = []
+	for n: Node in find_children(LAMP_PREFIX + "*", "Node3D", true, false):
+		var l: Light3D = n.get_node_or_null(NodePath(LAMP_LIGHT_NAME)) as Light3D
+		if l != null:
+			out.append(l)
+	return out
+
+
+func _build_lamps() -> void:
+	for n: Node in find_children(LAMP_PREFIX + "*", "Node3D", true, false):
+		var at: Node3D = n as Node3D
+		if at is Light3D or at.has_node(NodePath(LAMP_LIGHT_NAME)):
+			continue
+		var extras: Dictionary = at.get_meta(&"extras", {}) as Dictionary
+		var aim: Array = extras.get("aim", []) as Array
+		var reach: float = float(extras.get("omni", 0.0))
+		var light: Light3D
+		if reach > 0.0 or aim.size() != 3:
+			var omni: OmniLight3D = OmniLight3D.new()
+			omni.omni_range = reach if reach > 0.0 else lamp_overshoot
+			light = omni
+		else:
+			var to: Vector3 = at.transform.basis.inverse() * (Vector3(float(aim[0]), float(aim[1]), float(aim[2])) - at.position)
+			var spot: SpotLight3D = SpotLight3D.new()
+			spot.spot_range = to.length() + lamp_overshoot
+			spot.spot_angle = lamp_cone_degrees
+			var up: Vector3 = Vector3.FORWARD if absf(to.normalized().dot(Vector3.UP)) > 0.95 else Vector3.UP
+			spot.basis = Basis.looking_at(to, up)
+			light = spot
+		light.name = LAMP_LIGHT_NAME
+		light.light_color = LAMP_TINTS.get(String(extras.get("tint", "warm")), LAMP_TINTS["warm"]) as Color
+		light.light_energy = lamp_energy
+		light.add_to_group(LAMP_GROUP)
+		at.add_child(light)  # no owner: never saved
+
+
 ## The Face node (an empty in the .glb), or null.
 func face() -> Node3D:
 	return find_child(FACE_NAME, true, false) as Node3D

@@ -18,7 +18,12 @@ const OVERHEAD_CLEAR: float = 2.2
 const SIGN_NAME: StringName = &"SignLabel"
 ## Sign carrier scenes, one per style: SIGN_DIR + "<style>.tscn" (a SignCarrier).
 const SIGN_DIR: String = "res://props/buildings/signs/"
-const SIGN_STYLES: Array[StringName] = [&"panel", &"wall", &"roof_letters", &"blade", &"yard", &"mailbox", &"monument", &"pole", &"awning"]
+const SIGN_STYLES: Array[StringName] = [
+	&"panel", &"wall", &"roof_letters", &"blade", &"yard", &"mailbox", &"monument", &"pole", &"awning",
+	# Facade carriers, one per medium / large building (signs_facade.py).
+	&"frieze", &"pediment", &"brass", &"marquee", &"arch", &"channel", &"cast", &"tile",
+	&"letterboard", &"hatch", &"banner", &"fin", &"scoreboard", &"enamel", &"pixel",
+]
 const CARRIER_NAME: StringName = &"SignCarrier"
 ## The label renders at this font size; pixel_size scales it to the carrier's face.
 const SIGN_FONT_PX: int = 96

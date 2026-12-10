@@ -75,3 +75,10 @@ Facts decided, not asked:
   by day and a lantern's light inside its own post.
 - Cost at night with lamp shadows (`frame_time_probe -- --tod=night`, RTX 5060 Ti, 1600x900, no
   players): 400 to 480 fps average, 1% low 257 fps or better. A weaker GPU has not been measured.
+
+## For the new layout: spawn scan (PR 75, not merged on 2026-12-10)
+Spawn spots will come from a floor scan (`SpawnField`). The new map must keep: an Arena root with a
+"Floor" CSGCylinder3D (its radius bounds the scan); Spawns markers on walkable floor (they seed the
+walking reach); floors on L_FLOOR or L_SOLID, furniture and props on L_WALL. Spots not reachable
+on foot from a marker are dropped, except open roofs of 12 m2 or more. `spawn_anywhere_check`
+audits all three arenas.

@@ -9,6 +9,7 @@
 
 [node name="museum" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"banner"
 building_type = &"museum"
 sign_text = "MUSEUM OF MODERN FART"
 sign_color = Color(0.12, 0.13, 0.16, 1)
