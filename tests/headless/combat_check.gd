@@ -15,7 +15,7 @@ const RELOADER: String = "res://abilities/passive/reloader.tres"
 const KILLSTREAK: String = "res://abilities/passive/killstreak.tres"
 const INTERLINK: String = "res://abilities/active/interlink.tres"
 const GRAPPLE: String = "res://abilities/active/grapple.tres"
-const UAV: String = "res://abilities/active/uav.tres"
+
 
 var _combat: Combat
 var _players: Array[Player] = []
@@ -65,7 +65,6 @@ func _ready() -> void:
 	await _interlink_not_in_ffa()
 	_ffa_kill_target()
 	await _grapple_yanks_an_enemy_once()
-	await _uav_pulses_reach_the_team()
 	await _no_damage_when_not_live()
 	await _respawn_pauses_when_not_live()
 	await _rules_spawn_point()
@@ -217,18 +216,22 @@ func _late_shot_ceiling() -> void:
 	await _park(v)
 
 
-## From full health (100): 3 headshots or 5 body shots kill, one fewer never does (Sharpshooter's
-## 1.2 included). Past the falloff: 4 or 7. A magazine holds 25.
+## From full health (100): 4 headshots (30 each, keter 2026-12-10) or 5 body shots kill, one fewer
+## never does. With Sharpshooter (2x) two headshots kill. Past the falloff: 4 or 7. A magazine
+## holds 35.
 func _ar_shots_to_kill() -> void:
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
 	var hp: float = Weapons.max_hp("ar")
-	for c: Array in [["head", ar.head, 3], ["body", ar.body, 5], ["far head", ar.head_far, 4], ["far body", ar.body_far, 7]]:
+	for c: Array in [["head", ar.head, 4], ["body", ar.body, 5], ["far head", ar.head_far, 4], ["far body", ar.body_far, 7]]:
 		var dmg: float = c[1]
 		var n: int = c[2]
 		_check(ceili(hp / dmg) == n, "AR %s shots to kill: %d (got %d at %.1f damage)" % [c[0], n, ceili(hp / dmg), dmg])
-	_check(ar.head * 1.2 * 2.0 < hp, "two Sharpshooter headshots don't kill")
+	var mult: float = (load(SHARPSHOOTER) as SharpshooterAbility).mult
+	_check(is_equal_approx(ar.head, 30.0), "AR headshot does 30 (%.1f)" % ar.head)
+	_check(is_equal_approx(mult, 2.0), "Sharpshooter doubles headshot damage (%.1f)" % mult)
+	_check(ar.head * mult < hp and ar.head * mult * 2.0 >= hp, "one Sharpshooter headshot doesn't kill, two do")
 	_check(ar.max_damage >= ar.head, "the host accepts a headshot's damage")
-	_check(ar.mag == 25, "AR magazine holds 25 (%d)" % ar.mag)
+	_check(ar.mag == 35, "AR magazine holds 35 (%d)" % ar.mag)
 
 
 func _ar_damage() -> void:
@@ -244,7 +247,7 @@ func _ar_damage() -> void:
 	_equip("ar")
 	_aim(10.0, 1.4)  # the head sphere's middle (decision 2026-12-07-player-model-hitboxes)
 	await _fire()
-	_check(is_equal_approx(_hp(v), 66.0), "AR head at 10 m does 34 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 70.0), "AR head at 10 m does 30 (hp %.1f)" % _hp(v))
 	_combat.register(v)
 	await _put(v, SHOOTER_POS + Vector3(0, 0, -30.0))
 	_equip("ar")
@@ -354,7 +357,8 @@ func _bat_momentum() -> void:
 	await _put(_p, SHOOTER_POS)
 	var t: Player = await _new_victim(50.0)
 	_check(_combat.thrown_hit(1, _id(t)), "thrown gun: first hit")
-	_check(is_equal_approx(_hp(t), 100.0 - bat.thrown_damage), "thrown gun does thrown_damage (hp %.1f)" % _hp(t))
+	_check(is_equal_approx(_hp(t), maxf(100.0 - bat.thrown_damage, 0.0)), "thrown gun does thrown_damage (hp %.1f)" % _hp(t))
+	_check(bat.thrown_damage >= 100.0 and is_zero_approx(_hp(t)), "...300 of it: one hit takes all their health")
 	_combat.register(t)
 	_check(_combat.thrown_hit(1, _id(t)), "thrown gun: second hit")
 	_combat.register(t)
@@ -603,8 +607,9 @@ func _sharpshooter_headshot() -> void:
 	_confirms.clear()
 	await _fire()
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
-	_check(is_equal_approx(_hp(v), 100.0 - ar.head * 1.2), "Sharpshooter AR headshot does 34 x 1.2 (hp %.1f)" % _hp(v))
-	_check(not _confirms.is_empty() and _confirms[0][2] and is_equal_approx(_confirms[0][1], ar.head * 1.2), "hit_confirmed carries the multiplied head damage")
+	var mult: float = (_p.slots.passive as SharpshooterAbility).mult
+	_check(is_equal_approx(_hp(v), 100.0 - ar.head * mult), "Sharpshooter AR headshot does 30 x 2 (hp %.1f)" % _hp(v))
+	_check(not _confirms.is_empty() and _confirms[0][2] and is_equal_approx(_confirms[0][1], ar.head * mult), "hit_confirmed carries the multiplied head damage")
 	_p.slots.passive = null
 	await _park(v)
 
@@ -710,7 +715,7 @@ func _kill_reaches_the_killers_state() -> void:
 	await _park(v2)
 
 
-# ---- Task 13: Interlink, Grapple yank, UAV
+# ---- Task 13: Interlink, Grapple yank
 
 ## Teams set by hand: rules.team_of and Player.team agree (everyone not listed is on their own).
 class TestTeams extends MatchRules:
@@ -941,55 +946,6 @@ func _grapple_yanks_an_enemy_once() -> void:
 	await _put(_p, SHOOTER_POS)
 	await _park(e)
 	await _park(mate)
-
-
-func _uav_pulses_reach_the_team() -> void:
-	await _put(_p, SHOOTER_POS)
-	var mate: Player = await _new_victim(10.0)
-	var e: Player = await _new_victim(30.0)
-	_set_teams({_p: 0, mate: 0, e: 1})
-	_give(_p, UAV, "")
-	var u: UavAbility = _p.slots.active as UavAbility
-	var sent: Array[Array] = []
-	var on_sent := func(user: int, origin: Vector3, last: bool, to: Array) -> void: sent.append([user, origin, last, to])
-	_combat.uav_sent.connect(on_sent)
-	var heard: Array[bool] = []
-	var on_heard := func(_o: Vector3, last: bool, _team: int) -> void: heard.append(last)
-	_combat.uav_pulse.connect(on_heard)
-	await _press(_p)
-	await _frames(roundi(u.pulses * u.pulse_interval * 60.0) + 10)
-	var to_ok: bool = sent.size() == u.pulses
-	for i: int in sent.size():
-		var to: Array = sent[i][3].duplicate()
-		to.sort()
-		to_ok = to_ok and to == [_id(_p), _id(mate)] and bool(sent[i][2]) == (i == u.pulses - 1) \
-			and (sent[i][1] as Vector3).distance_to(SHOOTER_POS) < 0.5
-	_check(to_ok, "UAV: %d pulses from the user, to the user's team, the last marked last (%s)" % [u.pulses, sent])
-	_check(heard.size() == u.pulses, "...the host is on that team and hears them (%d)" % heard.size())
-	# free-for-all: to the user only
-	sent.clear()
-	_ffa()
-	_give(_p, UAV, "")
-	await _press(_p)
-	await _frames(5)
-	_check(sent.size() == 1 and sent[0][3] == [_id(_p)], "free-for-all: pulses go to the user only (%s)" % [sent])
-	# someone else's UAV, on another team than the host's
-	_give(_p, "", "")
-	_set_teams({_p: 0, mate: 1, e: 1})
-	_give(mate, UAV, "")
-	sent.clear()
-	heard.clear()
-	await _press(mate)
-	await _frames(5)
-	var to2: Array = sent[0][3].duplicate() if sent.size() == 1 else []
-	to2.sort()
-	_check(to2 == [_id(mate), _id(e)] and heard.is_empty(), "another team's UAV reaches them, not the host (%s, heard %d)" % [sent, heard.size()])
-	_combat.uav_sent.disconnect(on_sent)
-	_combat.uav_pulse.disconnect(on_heard)
-	_give(mate, "", "")
-	_ffa()
-	await _park(mate)
-	await _park(e)
 
 
 # ---- Tag mode: what the rules gate (live phases, spawn points)

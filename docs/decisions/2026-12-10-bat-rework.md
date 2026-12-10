@@ -28,3 +28,5 @@ Builds on `2026-11-11-combat.md` (host decides hits, lag compensation),
 
 ## Open / deferred
 - Reloader still skips the bat (as before); whether a kill should reset the swing cooldown.
+
+Updated 2026-12-10 (`2026-12-10-playtest-tweaks.md`): after a playtest keter set `swing_time` **0.5 s**, the box **3 x 2 x 2 m** (`reach`, `box_width`, `box_height`) and `thrown_damage` **300**.
