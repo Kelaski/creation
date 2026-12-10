@@ -390,7 +390,7 @@ const FACE_TOL: float = 0.05
 const FACE_FILL_MIN: float = 0.6
 const GROUND_TOL: float = 0.05
 const GROUNDED_STYLES: Array[StringName] = [&"yard", &"mailbox"]
-const SOLID_STYLES: Array[StringName] = [&"monument", &"pole"]
+const SOLID_STYLES: Array[StringName] = [&"monument", &"pole", &"rialto"]   # the rialto's blade stands off its wall on brackets
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 
 

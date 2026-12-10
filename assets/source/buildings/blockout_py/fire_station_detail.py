@@ -255,14 +255,33 @@ rubble((10.8, 4.0, 3.3), 1.2, 9062, n=14, h=0.32)
 
 # ---------------------------------------------------------------- the fire pole
 PX, PZ = (POLE[0] + POLE[1]) / 2, (POLE[2] + POLE[3]) / 2
-tube("FirePole", (PX, 0.015, PZ), (PX, 7.6, PZ), 0.04, "brassy", 10)
-tube("PoleFoot", (PX, 0.015, PZ), (PX, 0.05, PZ), 0.16, "steel_dk", 10)
-tube("PoleHead", (PX, 7.6, PZ), (PX, 7.69, PZ), 0.14, "steel_dk", 10)
-ring("PoleCollar", (PX, PZ), 0.56, 0.66, 4.0, 4.07, "brassy", n=16)
-for (dx, dz) in ((-0.62, -0.62), (0.62, -0.62), (0.62, 0.62)):
-    tube("PoleRailPost", (PX + dx, 4.0, PZ + dz), (PX + dx, 4.95, PZ + dz), 0.022, "brassy", 6)
-tube("PoleRail", (PX - 0.62, 4.93, PZ - 0.62), (PX + 0.62, 4.93, PZ - 0.62), 0.02, "brassy", 6)
-tube("PoleRail", (PX + 0.62, 4.93, PZ - 0.62), (PX + 0.62, 4.93, PZ + 0.62), 0.02, "brassy", 6)
+# The pole runs from a bolted foot on a landing mat up through the middle of the hole to a
+# flange on the bunk room's ceiling.
+tube("PoleMat", (PX, 0.015, PZ), (PX, 0.04, PZ), 0.5, "tire", 16)
+tube("PoleFoot", (PX, 0.04, PZ), (PX, 0.085, PZ), 0.14, "steel_dk", 12)
+tube("FirePole", (PX, 0.085, PZ), (PX, 7.62, PZ), 0.04, "brassy", 12)
+tube("PoleHead", (PX, 7.62, PZ), (PX, 7.7, PZ), 0.14, "steel_dk", 12)
+for k in range(4):
+    a = math.radians(45 + 90 * k)
+    ball("PoleBolt", (PX + 0.1 * math.cos(a), 0.09, PZ + 0.1 * math.sin(a)), 0.018, "steel", 3, 6)
+    ball("PoleBolt", (PX + 0.1 * math.cos(a), 7.615, PZ + 0.1 * math.sin(a)), 0.018, "steel", 3, 6)
+# The hole is square, so its trim is square: a brass-capped curb on the bunk room's floor and a
+# steel angle round it under the gear room's ceiling, both hugging the hole's four edges.
+H0, H1, H2, H3 = POLE
+for (y0, y1, w, mk, nm) in ((4.0, 4.07, 0.1, "wood_dk", "PoleCurb"), (4.07, 4.09, 0.1, "brassy", "PoleCurbCap"), (3.66, 3.7, 0.07, "steel_dk", "PoleLiner")):
+    box(nm, H0 - w, H1 + w, y0, y1, H2 - w, H2, mk, collide=False)
+    box(nm, H0 - w, H1 + w, y0, y1, H3, H3 + w, mk, collide=False)
+    box(nm, H0 - w, H0, y0, y1, H2, H3, mk, collide=False)
+    box(nm, H1, H1 + w, y0, y1, H2, H3, mk, collide=False)
+# A guard on the two wall sides: corner posts on the curb with ball caps, a top and a knee rail.
+_gp = ((H0 - 0.05, H2 - 0.05), (H1 + 0.05, H2 - 0.05), (H1 + 0.05, H3 + 0.05))
+for (x, z) in _gp:
+    tube("PoleRailFoot", (x, 4.09, z), (x, 4.11, z), 0.045, "brassy", 8)
+    tube("PoleRailPost", (x, 4.11, z), (x, 5.05, z), 0.024, "brassy", 8)
+    ball("PoleRailCap", (x, 5.08, z), 0.04, "brassy", 4, 8)
+for y in (4.55, 5.0):
+    for (a, b) in ((_gp[0], _gp[1]), (_gp[1], _gp[2])):
+        tube("PoleRail", (a[0], y, a[1]), (b[0], y, b[1]), 0.02, "brassy", 6)
 
 # ---------------------------------------------------------------- the engine bays
 # Floor stripes, oil stains, a hose rack and turnout gear on the walls, the duty board.
@@ -424,7 +443,7 @@ def _room_tubes(pts, axis, ceil, seed, dead=(), loose=(), rng=6.5, **kw):
 
 
 _room_tubes([(6.3, 3.0), (10.9, 3.0)], "z", 3.7, 9300, dead=(1,), rng=8.0, shadow=True)       # bays
-_room_tubes([(6.0, 8.0), (10.6, 8.0)], "x", 3.7, 9310, loose=(1,))                             # gear room
+_room_tubes([(5.2, 8.0), (10.6, 8.0)], "x", 3.7, 9310, loose=(1,))                             # gear room
 _room_tubes([(6.2, 2.6), (6.2, 6.4)], "x", 7.7, 9320, dead=(0,))                               # bunk room
 _room_tubes([(10.9, 6.9)], "x", 7.7, 9330)                                                     # day room
 _room_tubes([(6.2, 2.6), (6.2, 6.4)], "x", 11.7, 9340)                                         # office

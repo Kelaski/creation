@@ -178,15 +178,55 @@ def _torn_edge(hole, y, seed):
 
 
 _torn_edge(CAVE_FLOOR, 4.0, 7561)
-rubble((2.2, 0.0, 3.8), 1.0, 7562, n=14, h=0.3)
-# the bathtub that came down with the floor, nose-down in the heap
+rubble((2.72, 0.0, 3.85), 0.55, 7562, n=12, h=0.3)
+# The cast iron bathtub that came down with the floor: it landed square on its claw feet under
+# the hole, cracking the tiles, and the slab's chunks and a joist came down into and over it.
+# A real hollow shell (wall segments round a floor), a rolled rim, taps, a waste, a plug chain.
+def _rr(x0, x1, z0, z1, r, n=4):
+    out = []
+    for (cx, cz, a0) in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)):
+        for k in range(n + 1):
+            a = math.radians(a0 + 90.0 * k / n)
+            out.append((cx + r * math.cos(a), cz + r * math.sin(a)))
+    return out
+
+
+TX0, TX1, TZ0, TZ1 = 1.5, 2.26, 3.04, 4.56
 with clutter("Tub", col=("hull", ("TubBody",)), separate=True):
-    rbox("TubBody", 1.55, 2.35, 0.28, 0.85, 3.1, 4.75, 0.16, "enamel_w")
-    rbox("TubRim", 1.5, 2.4, 0.8, 0.88, 3.05, 4.8, 0.035, "enamel_w")
-    rbox("TubInside", 1.66, 2.24, 0.5, 0.885, 3.22, 4.63, 0.12, "lm_dark")
-    tube("TubTap", (1.95, 0.88, 4.7), (1.95, 1.02, 4.62), 0.02, "lm_chrome", 6)
-    for (x, z) in ((1.68, 3.3), (2.22, 3.3), (1.68, 4.55), (2.22, 4.55)):
-        ball("TubFoot", (x, 0.3, z), 0.07, "lm_chrome", 4, 8)
+    _ot, _ob = _rr(TX0, TX1, TZ0, TZ1, 0.3), _rr(TX0 + 0.07, TX1 - 0.07, TZ0 + 0.09, TZ1 - 0.09, 0.24)
+    _it, _ib = _rr(TX0 + 0.06, TX1 - 0.06, TZ0 + 0.06, TZ1 - 0.06, 0.24), _rr(TX0 + 0.14, TX1 - 0.14, TZ0 + 0.17, TZ1 - 0.17, 0.17)
+    _rim = _rr(TX0 - 0.035, TX1 + 0.035, TZ0 - 0.035, TZ1 + 0.035, 0.33)
+    hull("TubBody", [(x, y, z) for (x, z) in _ob for y in (0.17, 0.3)], "enamel_w", collide=False)
+    for i in range(len(_ot)):
+        k = (i + 1) % len(_ot)
+        hull("TubBody", [(x, 0.66, z) for (x, z) in (_ot[i], _ot[k], _it[i], _it[k])] + [(x, 0.2, z) for (x, z) in (_ob[i], _ob[k])]
+             + [(x, 0.3, z) for (x, z) in (_ib[i], _ib[k])], "enamel_w", collide=False)
+        hull("TubRim", [(x, y, z) for (x, z) in (_rim[i], _rim[k], _it[i], _it[k]) for y in (0.655, 0.7)], "enamel_w", collide=False)
+    hull("TubScum", [(x, y, z) for (x, z) in _rr(TX0 + 0.16, TX1 - 0.16, TZ0 + 0.2, TZ1 - 0.2, 0.15) for y in (0.29, 0.31)], "city_grime", collide=False)
+    for (x, z) in ((TX0 + 0.15, TZ0 + 0.22), (TX1 - 0.15, TZ0 + 0.22), (TX0 + 0.15, TZ1 - 0.22), (TX1 - 0.15, TZ1 - 0.22)):
+        ball("TubFoot", (x, 0.065, z), 0.065, "lm_chrome", 4, 8)
+        tube("TubAnkle", (x, 0.09, z), ((x + (TX0 + TX1) / 2) / 2, 0.24, z), 0.035, "lm_chrome", 6)
+    # taps and spout on the end's rim, the overflow plate, the waste, a plug on its chain
+    _tz = TZ1 - 0.02
+    for (dx, mk) in ((-0.13, "sign_red"), (0.13, "lm_blue")):
+        tube("TubTap", ((TX0 + TX1) / 2 + dx, 0.7, _tz), ((TX0 + TX1) / 2 + dx, 0.8, _tz), 0.018, "lm_chrome", 6)
+        tube("TubTapHead", ((TX0 + TX1) / 2 + dx - 0.045, 0.815, _tz), ((TX0 + TX1) / 2 + dx + 0.045, 0.815, _tz), 0.014, "lm_chrome", 5)
+        tube("TubTapHead", ((TX0 + TX1) / 2 + dx, 0.815, _tz - 0.045), ((TX0 + TX1) / 2 + dx, 0.815, _tz + 0.045), 0.014, "lm_chrome", 5)
+        ball("TubTapCap", ((TX0 + TX1) / 2 + dx, 0.835, _tz), 0.02, mk, 3, 6)
+    tube("TubSpout", ((TX0 + TX1) / 2, 0.7, _tz), ((TX0 + TX1) / 2, 0.78, _tz), 0.022, "lm_chrome", 6)
+    tube("TubSpout", ((TX0 + TX1) / 2, 0.775, _tz + 0.01), ((TX0 + TX1) / 2, 0.75, _tz - 0.16), 0.02, "lm_chrome", 6)
+    tube("TubOverflow", ((TX0 + TX1) / 2, 0.52, TZ1 - 0.085), ((TX0 + TX1) / 2, 0.52, TZ1 - 0.1), 0.04, "lm_chrome", 8)
+    tube("TubWaste", ((TX0 + TX1) / 2, 0.28, TZ1 - 0.36), ((TX0 + TX1) / 2, 0.33, TZ1 - 0.36), 0.035, "lm_chrome", 8)
+    tube("TubPlugChain", ((TX0 + TX1) / 2, 0.51, TZ1 - 0.1), ((TX0 + TX1) / 2 + 0.12, 0.32, TZ1 - 0.5), 0.006, "lm_chrome", 4)
+    tube("TubPlug", ((TX0 + TX1) / 2 + 0.12, 0.285, TZ1 - 0.5), ((TX0 + TX1) / 2 + 0.12, 0.345, TZ1 - 0.5), 0.03, "lm_dark", 8)
+    tube("TubWastePipe", ((TX0 + TX1) / 2, -0.01, TZ1 - 0.36), ((TX0 + TX1) / 2, 0.21, TZ1 - 0.36), 0.03, "lm_chrome", 6)
+    # what came down with it: slab chunks in the basin, a snapped joist across the rim
+    obox("TubChunk", (TX0 + 0.3, 0.345, TZ0 + 0.5), (0.13, 0.06, 0.17), "concrete", yaw=25, pivot=(TX0 + 0.3, 0.31, TZ0 + 0.5))
+    obox("TubChunk", (TX1 - 0.27, 0.33, TZ0 + 0.85), (0.09, 0.05, 0.11), "concrete", yaw=-40, pivot=(TX1 - 0.27, 0.31, TZ0 + 0.85))
+    obox("TubChunk", (TX0 + 0.36, 0.318, TZ0 + 1.02), (0.07, 0.04, 0.06), "city_brick", yaw=70, pivot=(TX0 + 0.36, 0.31, TZ0 + 1.02))
+    obox("TubJoist", ((TX0 + TX1) / 2 - 0.05, 0.75, TZ0 + 0.42), (0.62, 0.05, 0.035), "city_wood_dark", yaw=18, pivot=((TX0 + TX1) / 2 - 0.05, 0.7, TZ0 + 0.42))
+for (x, z, w, d, yw) in ((TX0 - 0.1, TZ0 + 0.1, 0.5, 0.012, 30), (TX1 + 0.12, TZ1 - 0.3, 0.42, 0.012, -55), (TX0 + 0.3, TZ1 + 0.2, 0.36, 0.01, 80)):
+    obox("TileCrack", (x, 0.018, z), (w / 2, 0.003, d), "lm_dark", yaw=yw)
 # apartment B's kitchen table: a small laminate table on steel legs, a stool pushed back, one tipped
 with clutter("KitchenTable", col=("box", ("KitchenTop",)), separate=True):
     rbox("KitchenTop", 5.7, 6.75, 4.7, 4.76, 3.05, 3.8, 0.02, "enamel_w")
