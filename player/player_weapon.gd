@@ -11,11 +11,15 @@ extends Node
 ## A shot was fired on this tick. Emitted on every simulation of the tick, replays included
 ## (the directions are identical each time); Combat acts once per (player, tick).
 signal shot(tick: int, dirs: PackedVector3Array)
+## The bat's swing is live on this tick (its first tick included), aimed along `dir` since the
+## swing began on `start_tick`. Emitted on every simulation of the tick, as `shot`; Combat tests
+## its hit box once per (player, tick).
+signal swinging(tick: int, dir: Vector3, start_tick: int)
 
 ## Weapon state netfox saves and rewinds (paths relative to this node).
 const STATE_PROPS: PackedStringArray = [
 	"ammo", "reloading", "fire_cd", "ads_t", "swing_t", "shot_count", "last_shot_tick", "reload_count",
-	"fresh_click", "reload_full",
+	"fresh_click", "reload_full", "swing_dir",
 ]
 static var _NET: PackedState = PackedState.new(STATE_PROPS)
 ## What other players' games get instead (see Player.view_state): the fields anything outside this
@@ -39,9 +43,7 @@ var net_state: Variant:
 		_unpack_state(v)
 
 const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
-const SWING_RATE: float = 5.0  ## swing_t falls this much per second (TagRush _local_visuals)
 const AIR_SPREAD: float = 1.6  ## AR spread multiplier while sliding or in the air
-const BAT_PROBES: Array[Vector2] = [Vector2.ZERO, Vector2(0.06, 0.0), Vector2(-0.06, 0.0), Vector2(0.0, -0.08)]
 
 ## Which weapon (an id in Weapons.ORDER). Call refill() after changing it.
 @export var weapon_id: String = "ar"
@@ -51,7 +53,8 @@ var ammo: int = 0
 var reloading: float = 0.0  ## time left on the reload (or on the current round)
 var fire_cd: float = 0.0  ## time until the next shot can go
 var ads_t: float = 0.0  ## 0 hip .. 1 fully aimed
-var swing_t: float = 0.0  ## bat swing animation, 1 at the swing
+var swing_t: float = 0.0  ## bat swing: 1 as it starts, 0 once it is over (BatStats.swing_time later); the hit box is live above 0
+var swing_dir: Vector3 = Vector3.ZERO  ## the aim the bat's swing began with (its hit box keeps it)
 var shot_count: int = 0  ## event counter: a shot (or swing) was fired
 var last_shot_tick: int = -1
 var reload_count: int = 0  ## event counter: a reload (or a round) was started
@@ -80,6 +83,8 @@ func refill() -> void:
 	reload_full = false
 	fire_cd = 0.0
 	fresh_click = false
+	swing_t = 0.0
+	swing_dir = Vector3.ZERO
 
 
 ## Reloader: a full magazine at once, and no reload or re-chamber to wait for. Guns that fire one
@@ -91,6 +96,9 @@ func refill_on_kill(fire_held: bool) -> void:
 
 ## Time between shots. Passives can re-chamber the shotgun, sniper and launcher faster.
 func shot_interval() -> float:
+	var bat: BatStats = stats() as BatStats
+	if bat != null:
+		return bat.swing_interval()
 	var t: float = 1.0 / stats().rps
 	if weapon_id in Weapons.RECHAMBER and _slots != null and _slots.passive != null:
 		t *= _slots.passive.rechamber_mult(weapon_id)
@@ -125,7 +133,9 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 	_owner_peer = input.get_multiplayer_authority()
 	_air_spread = motor.sliding or not motor.on_floor_now()
 	fire_cd = maxf(0.0, fire_cd - delta)
-	swing_t = maxf(0.0, swing_t - delta * SWING_RATE)
+	if swing_t > 0.0:
+		var bat: BatStats = stats() as BatStats
+		swing_t = maxf(0.0, swing_t - delta / bat.swing_time) if bat != null and bat.swing_time > 0.0 else 0.0
 	if reloading > 0.0:
 		reloading -= delta
 		if reloading <= 0.0:
@@ -141,7 +151,9 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 	if fresh_click and not input.fire_held:
 		fresh_click = false
 	if input.fire_held and not fresh_click:
-		_try_fire(input, slots.current_tick)
+		_try_fire(input, motor, slots.current_tick)
+	if swing_t > 0.0 and weapon_id == "bat":
+		swinging.emit(slots.current_tick, swing_dir, last_shot_tick)
 
 
 ## The spread (degrees) a shot has right now: hip to ADS by ads_t, the AR wider in the air or
@@ -173,9 +185,6 @@ func shot_dirs(tick: int, aim: Basis) -> PackedVector3Array:
 			var sg: ShotgunStats = w as ShotgunStats
 			for i: int in sg.pellets:
 				dirs.append(_spread_dir(rng, aim, spread_deg()))
-		"bat":
-			for off: Vector2 in BAT_PROBES:
-				dirs.append((-aim.z + aim.x * off.x + aim.y * off.y).normalized())
 		_:
 			dirs.append(-aim.z)
 	return dirs
@@ -202,7 +211,7 @@ func _start_reload() -> void:
 	reload_count += 1
 
 
-func _try_fire(input: PlayerInput, tick: int) -> void:
+func _try_fire(input: PlayerInput, motor: Motor, tick: int) -> void:
 	if fire_cd > 0.0:
 		return
 	var w: WeaponStats = stats()
@@ -214,8 +223,13 @@ func _try_fire(input: PlayerInput, tick: int) -> void:
 		_start_reload()
 		return
 	fire_cd = shot_interval()  # as TagRush: at 60 ticks/s the AR fires every 7 ticks
+	var aim: Basis = Basis(Vector3.UP, input.yaw) * Basis(Vector3.RIGHT, input.pitch)
 	if weapon_id == "bat":
+		# The swing: a dash where you aim (once), and a hit box that keeps that aim while it lasts.
+		var bat: BatStats = w as BatStats
 		swing_t = 1.0
+		swing_dir = -aim.z
+		motor.redirect(swing_dir, bat.boost, bat.boost_cap)
 	else:
 		ammo -= 1
 		if ammo <= 0:
@@ -224,7 +238,6 @@ func _try_fire(input: PlayerInput, tick: int) -> void:
 	last_shot_tick = tick
 	if _slots != null:
 		_slots.end_invis()  # firing breaks Hider invisibility (TagRush _try_fire)
-	var aim: Basis = Basis(Vector3.UP, input.yaw) * Basis(Vector3.RIGHT, input.pitch)
 	shot.emit(tick, shot_dirs(tick, aim))
 
 

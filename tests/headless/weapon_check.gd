@@ -177,18 +177,18 @@ func _bat_uses_no_ammo() -> void:
 	_check(w.shot_count == before + 1, "bat swings")
 	_check(w.ammo == ammo0, "bat uses no ammo (%d)" % w.ammo)
 	_check(w.reloading == 0.0, "bat never reloads")
-	_check(_shots.has(_tick) and (_shots[_tick] as PackedVector3Array).size() == 4, "4 probe directions")
+	_check(_shots.has(_tick) and (_shots[_tick] as PackedVector3Array).size() == 1, "one direction: the aim")
 	_check(w.swing_t > 0.0, "swing animation starts")
-	for n: int in 60:
+	for n: int in 185:
 		_weapon_input(true)
 		await _step()
-	_check(w.shot_count == before + 1 + int(60.0 / 60.0 * 2.25), "swings at 2.25/s (%d)" % (w.shot_count - before))
+	_check(w.shot_count == before + 3, "swings every 1.5 s (%d in 3 s)" % (w.shot_count - before))
 	_check(w.ammo == ammo0, "still no ammo used")
 	_weapon_input(false, false, false, true)
 	await _step()
 	_check(w.reloading == 0.0, "reload key does nothing on the bat")
 	var ws: WeaponStats = w.stats()
-	_check(is_equal_approx(ws.speed_mult, 1.1), "bat speed bonus 1.1")
+	_check(is_equal_approx(ws.speed_mult, 1.0), "bat has no speed bonus")
 
 
 func _ads_moves_towards_one() -> void:

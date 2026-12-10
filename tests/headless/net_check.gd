@@ -68,6 +68,8 @@ var _joiner: Player  ## --tag: the joining player's character (on both games)
 var _join_logged: bool = false
 var _held_since: int = -1  ## --tag, joiner: the tick it first saw the tag held
 var _door_mode: bool = false  ## --door: a door in the joiner's path (see above)
+var _bat_mode: bool = false  ## --bat: the movement track with the bat (the host runs --weapon=bat), swinging as it goes
+var _swings: int = 0  ## --bat: swings this game's player started
 var _doors: DoorSystem
 var _settle_from: int = -1  ## joiner: tick since which its clock has been within a tick of the host's
 var _crowd: bool = false  ## --crowd (host): several joiners; the host stops once the last has left
@@ -101,6 +103,8 @@ func _ready() -> void:
 			_door_mode = true
 		elif arg == "--respawn":
 			_respawn_mode = true
+		elif arg == "--bat":
+			_bat_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	# FRM lines (every mode): the frame's cost and the other player's shown position, for
 	# tests/tools/net_smooth.py. The time runs from netfox's tick loop to this node's _process
@@ -294,6 +298,16 @@ func _process(delta: float) -> void:
 	var jump: bool = _in(t, [1.0, 2.0, 3.0, 3.8, 4.6, 5.4])
 	var crouch: bool = t >= 6.0 and t < 7.0
 	var ability: bool = _in(t, [7.5])
+	if _bat_mode:
+		# Swings all along the track (the fire key held for half of every 1.5 s), aimed up and down
+		# as it goes: each one is a dash the joiner predicts and the host must agree with.
+		_me.input.pitch = 0.5 * sin(t * 1.3)
+		var fire: bool = fmod(t, 1.5) < 0.75
+		_me.input._latch(jump, crouch, false, ability, move, fire)
+		if _me.weapon.shot_count != _swings:
+			_swings = _me.weapon.shot_count
+			_lines.append("SWING %d" % NetworkTime.tick)
+		return
 	_me.input._latch(jump, crouch, false, ability, move)
 
 

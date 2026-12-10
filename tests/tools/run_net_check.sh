@@ -14,6 +14,8 @@
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh respawn     # both players die away from their spawns and respawn: neither game may draw
 #                                            # one where it died once it is back (respawn-lag: through lag_proxy.py)
+#   tests/tools/run_net_check.sh bat         # the movement track holding the bat, swinging (a dash each) all along
+#   tests/tools/run_net_check.sh bat-lag     # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
@@ -230,9 +232,10 @@ case "$MODE" in
 	respawn|respawn-lag) ARGS="--respawn"; COMPARE="--respawn" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
+	bat|bat-lag) ARGS="--bat"; HOST_ARGS="--weapon=bat"; COMPARE="--bat" ;;
 esac
 LAGGED=0
-case "$MODE" in lag|combat-lag|door-lag|respawn-lag) LAGGED=1 ;; esac
+case "$MODE" in lag|combat-lag|door-lag|respawn-lag|bat-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27206
 	MAX_CORR=0.25

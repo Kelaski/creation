@@ -330,25 +330,28 @@ func _sniper_head_kills_and_pierces_one_wall() -> void:
 
 
 func _bat_momentum() -> void:
+	# The swing, its box and its speed rules are in bat_check; here: a hit, and the kill's thrown gun.
 	var bat: BatStats = Weapons.of("bat") as BatStats
 	_equip("bat")
-	var v: Player = await _new_victim(2.0)
-	_aim(2.0, 1.0)
+	var v: Player = await _new_victim(0.8)
+	_aim(0.8, 1.0)
 	await _fire()
 	_check(is_equal_approx(_hp(v), 100.0 - bat.dmg), "bat standing still does %.0f (hp %.1f)" % [bat.dmg, _hp(v)])
-	var sprint: float = _p.motor.tuning.sprint * bat.speed_mult
-	_p.velocity = Vector3(0, 0, -sprint)
-	_check(is_equal_approx(_combat.bat_damage_for(_p), bat.dmg), "bat at sprint speed does bat.dmg (%.2f)" % _combat.bat_damage_for(_p))
-	_p.velocity = Vector3(sprint + 3.0, -5.0, 0)
+	await _put(_p, SHOOTER_POS)  # the swing moved the swinger
+	_p.motor.hvel = Vector3(15.0, 0, 0)
+	_p.velocity = Vector3(15.0, 5.0, 0)
 	var fast: float = _combat.bat_damage_for(_p)
-	_check(fast > bat.dmg and is_equal_approx(fast, bat.dmg * pow(bat.speed_factor, 3.0)), "bat 3 m/s over sprint does more (%.2f)" % fast)
+	_check(is_equal_approx(fast, bat.damage_at(Vector3(15.0, 5.0, 0).length())) and fast > bat.dmg, "bat damage grows with 3D speed (%.2f)" % fast)
+	_p.motor.hvel = Vector3.ZERO
 	_p.velocity = Vector3.ZERO
 	# a bat kill gives the killer two thrown-gun hits for 4 s
 	_combat.hurt(_id(v), 99, _hp(v) - 10.0, false, "ar")
 	_equip("bat")
+	_aim(0.8, 1.0)
 	await _fire()
 	await _frame()
 	_check(not v.life.alive, "bat finishes the victim")
+	await _put(_p, SHOOTER_POS)
 	var t: Player = await _new_victim(50.0)
 	_check(_combat.thrown_hit(1, _id(t)), "thrown gun: first hit")
 	_check(is_equal_approx(_hp(t), 100.0 - bat.thrown_damage), "thrown gun does thrown_damage (hp %.1f)" % _hp(t))
@@ -646,14 +649,14 @@ func _bubble_soaks_then_breaks() -> void:
 	await _park(v)
 
 
-## A sniper headshot kills whatever the victim has: here a bat (150) with Juggernaut (+25) behind a
+## A sniper headshot kills whatever the victim has: here Juggernaut (+25) behind a
 ## fresh Bubble, which a 150 headshot would not get through otherwise.
 func _sniper_head_kills_through_buffs() -> void:
 	var v: Player = await _new_victim(20.0)
 	v.weapon.weapon_id = "bat"
 	_give(v, BUBBLE, JUGGERNAUT)
 	await _use_bubble(v)
-	_check(v.slots.bubble_t > 0.0 and _hp(v) > 150.0, "victim: Bubble up, %.0f health" % _hp(v))
+	_check(v.slots.bubble_t > 0.0 and _hp(v) >= 125.0, "victim: Bubble up, %.0f health" % _hp(v))
 	_deaths.clear()
 	_confirms.clear()
 	_equip("sniper")
@@ -662,7 +665,7 @@ func _sniper_head_kills_through_buffs() -> void:
 	await _frame()
 	_check(not v.life.alive and _hp(v) <= 0.0, "sniper headshot kills through Bubble and Juggernaut (hp %.1f)" % _hp(v))
 	_check(_deaths.size() == 1 and _deaths[0].get("head", false), "...as a headshot death (%s)" % [_deaths])
-	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 175.0), "...dealing the health it had left (%s)" % [_confirms])
+	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 125.0), "...dealing the health it had left (%s)" % [_confirms])
 	v.weapon.weapon_id = "ar"
 	_give(v, "", "")
 	await _park(v)
