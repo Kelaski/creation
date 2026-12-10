@@ -37,7 +37,10 @@ static func of(id: String) -> WeaponStats:
 ## The most damage the host accepts from one shot.
 static func max_damage(id: String) -> float:
 	if id == "thrown":
-		return (DATA["bat"] as BatStats).thrown_damage
+		# Through of(): property access on the const DATA entry is folded at compile time, so a
+		# changed thrown_damage (Dev Balancing, a check) would never be seen.
+		var bat: BatStats = of("bat") as BatStats
+		return bat.thrown_damage if bat != null else DEFAULT_MAX_DAMAGE
 	var w: WeaponStats = of(id)
 	return w.max_damage if w != null else DEFAULT_MAX_DAMAGE
 
