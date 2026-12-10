@@ -179,7 +179,7 @@ if [ "$MODE" = lobby ]; then
 	rm -f "$MARKER" "$OUT"/lobby-*.log "$OUT"/lobby-*.out
 	game() {  # role, Main's connection flags...
 		local role=$1; shift
-		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" --map=$MAP > "$OUT/lobby-$role.out" 2>&1 &
+		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" --map=$MAP --marker-spawns > "$OUT/lobby-$role.out" 2>&1 &
 		PIDS="$PIDS $!"
 	}
 	game host --host
