@@ -10,7 +10,7 @@ const LOBBY_SCRIPT: GDScript = preload("res://net/lobby.gd")
 const PORT: int = 27465
 ## HouseNorth's upper floor, where a bot was seen wandering for a whole match.
 const TRAPS: Array[Vector3] = [Vector3(1.6, 4.1, 25.5)]
-const ESCAPE_SECONDS: float = 12.0
+const ESCAPE_SECONDS: float = 20.0
 ## Other cut-off places are sampled from the routes themselves: this many, each tried.
 const SAMPLES: int = 6
 
@@ -78,8 +78,8 @@ func _run() -> void:
 		var escaped: bool = false
 		while NetworkTime.tick - start < int(ESCAPE_SECONDS * NetworkTime.tickrate):
 			await get_tree().physics_frame
-			if OS.has_environment("BOT_SIM_TRACE") and (NetworkTime.tick - start) % 16 == 0:
-				print("TRACE %s floor %s mainland %s closest %s" % [bot.global_position.snappedf(0.01), bot.is_on_floor(), nav.on_mainland(bot.global_position), nav.closest(bot.global_position).snappedf(0.01)])
+			if OS.has_environment("BOT_SIM_TRACE") and (NetworkTime.tick - start) % 32 == 0:
+				print("TRACE %s floor %s mainland %s closest %s" % [bot.global_position.snappedf(0.01), bot.is_on_floor(), nav.on_mainland(bot.global_position), nav.closest(bot.global_position).snappedf(0.01)], " escape ", map.bots().brain_of(Bots.FIRST_ID).move.escape.snappedf(0.1), " target ", map.bots().brain_of(Bots.FIRST_ID).target != null)
 			if bot.is_on_floor() and nav.on_mainland(bot.global_position):
 				escaped = true
 				break

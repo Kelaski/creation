@@ -124,10 +124,13 @@ func escape_point(from: Vector3, space: PhysicsDirectSpaceState3D, exclude: Arra
 				var d: float = Vector2(c.x - from.x, c.z - from.z).length() + absf(c.y - from.y) * 0.3
 				if d >= best_d or d < 1.0 or not on_mainland(c):
 					continue
-				var q := PhysicsRayQueryParameters3D.create(head, c + Vector3(0.0, 1.0, 0.0), WORLD_MASK, exclude)
-				if space.intersect_ray(q).is_empty():
-					best = c
-					best_d = d
+				# Seen from standing, or from the top of a hop (what people see over a rail).
+				for lift: float in [0.0, 0.9]:
+					var q := PhysicsRayQueryParameters3D.create(head + Vector3(0.0, lift, 0.0), c + Vector3(0.0, 1.0 + lift, 0.0), WORLD_MASK, exclude)
+					if space.intersect_ray(q).is_empty():
+						best = c
+						best_d = d
+						break
 		if best != Vector3.INF and ring >= best_d:
 			break
 	return best

@@ -20,6 +20,8 @@ const SLIDE_MIN_SPEED: float = 6.2
 ## A route that ends this far from its goal (m), with the goal at least this much lower, is a drop.
 const DROP_GAP: float = 3.0
 const DROP_HEIGHT: float = 1.0
+## Seconds-long tries at one way out of a cut-off place before looking for another.
+const ESCAPE_TRIES: int = 3
 const SLIDE_STRAIGHT: float = 9.0
 
 var nav: BotNav
@@ -42,6 +44,8 @@ var drop_off: bool = false
 ## over whatever is in the way.
 var escape: Vector3 = Vector3.INF
 var _escape_next: float = 0.0
+var _escape_tries: int = 0
+var _escape_wander_until: float = 0.0
 var route: PackedVector3Array = PackedVector3Array()
 
 var _at: int = 0  ## the route corner being walked to
@@ -198,7 +202,24 @@ func _escaping(me: Player, now: float) -> bool:
 			return false
 		if now >= _escape_next:
 			_escape_next = now + 1.0
-			escape = nav.escape_point(pos, me.get_world_3d().direct_space_state, [me.get_rid()])
+			var before: Vector3 = escape
+			escape = Vector3.INF
+			if now >= _escape_wander_until:
+				escape = nav.escape_point(pos, me.get_world_3d().direct_space_state, [me.get_rid()])
+			if escape != Vector3.INF and before != Vector3.INF and escape.distance_to(before) < 1.0:
+				_escape_tries += 1
+				if _escape_tries >= ESCAPE_TRIES:  # that way out isn't one: look around first
+					_escape_tries = 0
+					_escape_wander_until = now + 2.0
+					escape = Vector3.INF
+			else:
+				_escape_tries = 0
+			if escape == Vector3.INF:
+				# No way out seen from here: look from somewhere else in the place.
+				var a: float = rng.randf() * TAU
+				var step: Vector3 = nav.closest(pos + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(1.5, 4.0))
+				if absf(step.y - pos.y) < 1.0:
+					escape = step
 	return escape != Vector3.INF
 
 
