@@ -101,3 +101,10 @@ invisible or blocking walls along the map edge.
   every wall, never one wall all open and another all closed.
 My reading: slide holes are sized to the slide capsule and proved by a check; every hole and blown
 wall still opens into a lit interior (openings rule) and gets the sightline diff.
+
+## Mounted things match their surface (keter, 2026-12-10)
+"make sure that alignment and rotation are good, like a sign on a slanted one matches the wall".
+Standing modeling rule: anything mounted on a surface lies in that surface's plane, flush, with no
+gap. `lib.empty(..., lean_deg=)` leans a marker with its wall; `tests/headless/sign_mount_check`
+measures every wall-mounted sign against its wall (tilt 3 cm, gap 5 cm). It found and fixed the tilt
+arcade's sign (upright on a 25 degree leaning front) and the stepped block's (10 cm off its wall).

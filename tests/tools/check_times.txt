@@ -78,3 +78,4 @@ slide_hop_check 5
 spawn_clearance_check 60
 lobby_autostart_check 4
 light_pop_check 3
+sign_mount_check 4
