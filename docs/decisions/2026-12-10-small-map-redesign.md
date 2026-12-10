@@ -82,3 +82,9 @@ Spawn spots will come from a floor scan (`SpawnField`). The new map must keep: a
 walking reach); floors on L_FLOOR or L_SOLID, furniture and props on L_WALL. Spots not reachable
 on foot from a marker are dropped, except open roofs of 12 m2 or more. `spawn_anywhere_check`
 audits all three arenas.
+
+## Edges stay open (keter, 2026-12-10)
+"make sure none of the edges are blocked on the small map". Read as (my reading, to confirm): the
+ground along the arena's outer edge stays walkable all the way round. No building, rim piece, rubble
+or prop closes the perimeter path or makes a dead end against the rim; every street and alley that
+reaches the edge joins the ring. The layout plan gets a check for it before any building is placed.
