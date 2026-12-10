@@ -23,6 +23,7 @@
 
 **Fixed**
 - Respawning players no longer show for a moment where they died before jumping to their spawn, and your own view no longer sweeps across the map as you respawn.
+- Friends-only lobbies now show for your Steam friends even if you hide the game or your game details on Steam.
 - Moving along walls online no longer causes tiny hidden corrections many times a second, which cost frames on slower connections.
 - A long hitch while a map loads can no longer make the host's server fall behind for the rest of the match.
 - Test builds: the server browser and Quick Play no longer call other test-build lobbies a different version, so you can join them again.

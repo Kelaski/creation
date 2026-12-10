@@ -81,7 +81,45 @@ func _run() -> void:
 
 	# Privacy (Lobby: 0 invite only, 1 friends only, 2 public)
 	_check(SteamLobbies.lobby_type(0) == Steam.LOBBY_TYPE_PRIVATE, "privacy 0 (invite only) is LOBBY_TYPE_PRIVATE")
-	_check(SteamLobbies.lobby_type(1) == Steam.LOBBY_TYPE_FRIENDS_ONLY, "privacy 1 (friends only) is LOBBY_TYPE_FRIENDS_ONLY")
+	_check(SteamLobbies.lobby_type(1) == Steam.LOBBY_TYPE_PUBLIC, "privacy 1 (friends only) is a listed lobby too: the game hides it from non-friends")
+	_check(SteamLobbies.privacy_tag(1) == "friends" and SteamLobbies.privacy_tag(2) == "" and SteamLobbies.privacy_tag(0) == "", "only friends-only lobbies carry the friends tag")
+
+	# Friends-only lobbies come through Steam's lobby list, whatever the host's Steam privacy:
+	# the browser shows one only to the host's Steam friends (2026-12-10-friends-lobbies.md).
+	var raw_f: Array[Dictionary] = [
+		{"id": 31, "game": "creation", "name": "Pub", "version": "1", "mode": "ffa", "status": "", "players": 1, "max": 10, "host": "500", "privacy": ""},
+		{"id": 32, "game": "creation", "name": "MyFriend", "version": "1", "mode": "ffa", "status": "", "players": 1, "max": 10, "host": "600", "privacy": "friends"},
+		{"id": 33, "game": "creation", "name": "Stranger", "version": "1", "mode": "ffa", "status": "", "players": 1, "max": 10, "host": "700", "privacy": "friends"},
+		{"id": 34, "game": "creation", "name": "NoHost", "version": "1", "mode": "ffa", "status": "", "players": 1, "max": 10, "host": "", "privacy": "friends"},
+		{"id": 35, "game": "creation", "name": "PubFriend", "version": "1", "mode": "ffa", "status": "", "players": 1, "max": 10, "host": "601", "privacy": "junk"},
+	]
+	var parsed_f: Array[Dictionary] = SteamLobbies.parse_lobbies(raw_f)
+	_check(parsed_f.size() == 5 and parsed_f[0]["friends_only"] == false and parsed_f[1]["friends_only"] == true and parsed_f[4]["friends_only"] == false, "parse_lobbies reads the friends-only tag")
+	var mine: PackedInt64Array = PackedInt64Array([600, 601])
+	var seen: Array[Dictionary] = SteamLobbies.for_viewer(SteamLobbies.merge_lobbies(parsed_f, []), mine)
+	var seen_ids: PackedInt64Array = []
+	for e: Dictionary in seen:
+		seen_ids.append(int(e["id"]))
+	_check(seen_ids == PackedInt64Array([32, 35, 31]), "for_viewer: a friends-only lobby shows only to the host's friends; friends' hosts first (%s)" % [seen_ids])
+	if seen.size() == 3:
+		_check(seen[0]["friend"] == true and seen[1]["friend"] == true and seen[2]["friend"] == false, "for_viewer marks lobbies hosted by a friend")
+	var with_member: Array[Dictionary] = SteamLobbies.for_viewer(SteamLobbies.merge_lobbies([], [parsed_f[2], parsed_f[0]]), mine)
+	_check(with_member.size() == 1 and with_member[0]["id"] == 31 and with_member[0]["friend"] == true, "for_viewer: a stranger's friends-only lobby stays hidden even with a friend of ours in it")
+	_check(SteamLobbies.pick_quick(SteamLobbies.for_viewer(SteamLobbies.merge_lobbies(parsed_f.slice(1, 2), []), mine), "1", "", 1, PackedInt64Array(), PackedInt64Array()) == 0, "quick play never picks a friends-only lobby")
+
+	# Host: who of the Steam lobby's members may play in a friends-only lobby: the host's friends,
+	# and anyone invited by someone who may play (each member lists who they invited).
+	var none: Dictionary[int, PackedInt64Array] = {}
+	var members: PackedInt64Array = PackedInt64Array([1, 600, 700, 800, 900])
+	_check(SteamLobbies.allowed_members(members, 1, mine, none, false) == members, "allowed_members: a public lobby lets every member play")
+	_check(SteamLobbies.allowed_members(members, 1, mine, none, true) == PackedInt64Array([1, 600]), "allowed_members: friends only: the host and the host's friends")
+	var vouch: Dictionary[int, PackedInt64Array] = {600: PackedInt64Array([700]), 700: PackedInt64Array([800]), 900: PackedInt64Array([900])}
+	_check(SteamLobbies.allowed_members(members, 1, mine, vouch, true) == PackedInt64Array([1, 600, 700, 800]), "allowed_members: invited by someone who may play, in a chain; inviting yourself doesn't count (%s)" % [SteamLobbies.allowed_members(members, 1, mine, vouch, true)])
+	_check(SteamLobbies.parse_vouches("700,abc,,800, 12") == PackedInt64Array([700, 800, 12]) and SteamLobbies.parse_vouches("").is_empty(), "parse_vouches reads the invited ids, junk dropped")
+	var many: PackedStringArray = []
+	for i: int in 80:
+		many.append(str(1000 + i))
+	_check(SteamLobbies.parse_vouches(",".join(many)).size() == SteamLobbies.MAX_VOUCHES, "parse_vouches caps the list")
 	_check(SteamLobbies.lobby_type(2) == Steam.LOBBY_TYPE_PUBLIC, "privacy 2 (public) is LOBBY_TYPE_PUBLIC")
 
 	# +connect_lobby
