@@ -2,10 +2,13 @@
 class_name ReloaderAbility
 extends Ability
 ## Kills reload the gun. (TagRush's Reloader addon.) Its `cd` (Ability.cd, set in the .tres): after
-## it refills, the next kill within this long doesn't.
+## it refills, the next kill within this long doesn't. 0 since keter's playtest (2026-12-10): every
+## kill reloads.
 
 
 func describe() -> String:
+	if cd <= 0.0:
+		return "Kills reload your weapon instantly."
 	return "Kills reload your weapon instantly. %.0fs cooldown." % cd
 
 

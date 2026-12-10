@@ -611,6 +611,46 @@ func wish_dir() -> Vector3:
 	return _wish
 
 
+## This tick's velocity as worked out so far (before finish_tick moves the body), the horizontal
+## part held to the speed cap as the move will hold it.
+func velocity_now() -> Vector3:
+	var h: Vector3 = hvel.limit_length(_speed_cap())
+	return Vector3(h.x, _vertical_now(), h.z)
+
+
+## This tick's vertical speed. Standing on the floor, the pull that holds you to it is not speed.
+func _vertical_now() -> float:
+	return maxf(_body.velocity.y, 0.0) if _on_floor else _body.velocity.y
+
+
+## The bat's swing: your whole speed (vertical included) gains `boost`, without passing `cap`
+## (faster than that, it is kept), and all of it points along `dir` (unit length). Aiming down on
+## the ground sends you along it. Ends a wall run; a slide carries on the new way unless the swing
+## lifts you off the ground. Nothing during a mantle or a window vault (they move you themselves).
+## False if it did nothing. Call between begin_tick and finish_tick.
+func redirect(dir: Vector3, boost: float, cap: float) -> bool:
+	if mantle_t > 0.0 or vault_t > 0.0:
+		return false
+	if _on_floor and dir.y < 0.0:
+		var flat := Vector3(dir.x, 0.0, dir.z)
+		dir = flat.normalized() if flat.length() > 0.001 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var speed: float = Vector3(hvel.x, _vertical_now(), hvel.z).length()
+	speed += clampf(cap - speed, 0.0, boost)
+	var v: Vector3 = dir * speed
+	hvel = Vector3(v.x, 0.0, v.z)
+	_body.velocity.y = v.y
+	if wallrunning:
+		end_wallrun()
+	if sliding:
+		if _on_floor and v.y > 0.0:
+			sliding = false
+			slide_pending_boost = false
+			slide_cooldown = tuning.slide_cd
+		elif hvel.length() > 0.001:
+			slide_dir = hvel.normalized()
+	return true
+
+
 ## Standing on the floor at the start of this tick.
 func on_floor_now() -> bool:
 	return _on_floor

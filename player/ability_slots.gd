@@ -18,7 +18,7 @@ const STATE_PROPS: PackedStringArray = [
 	"pull_t", "pull_from", "pull_to", "pull_time", "pull_key",
 	"bubble_t", "bubble_break_key",
 	"passive_cd", "streak", "kill_tick", "kill_key",
-	"invis_t", "uav_left", "uav_next", "uav_pulse_count", "link_on", "link_break_key",
+	"invis_t", "uav_t", "uav_pulse_count", "link_on", "link_break_key",
 	"grapple_target", "grapple_offset", "skip_cooldown",
 ]
 static var _NET: PackedState = PackedState.new(STATE_PROPS)
@@ -28,8 +28,8 @@ static var _NET: PackedState = PackedState.new(STATE_PROPS)
 const VIEW_PROPS: PackedStringArray = [
 	"active_cd", "active_use_count", "rocket_armed", "grapple_state", "grapple_point", "grapple_t",
 	"hook_pos", "hook_dir", "hook_dist", "rope_len", "phasing", "phase_stuck",
-	"pull_key", "bubble_t", "passive_cd", "streak", "invis_t", "uav_left",
-	"uav_next", "uav_pulse_count", "link_on", "grapple_target", "grapple_offset",
+	"pull_key", "bubble_t", "passive_cd", "streak", "invis_t", "uav_t",
+	"uav_pulse_count", "link_on", "grapple_target", "grapple_offset",
 ]
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
@@ -77,9 +77,8 @@ var streak: int = 0  ## Killstreak: kills stacked this life (changes speed and r
 var kill_tick: int = -1  ## the last kill bonus applied (its tick...
 var kill_key: String = ""  ## ...and its key), as Life's life_tick / life_key
 var invis_t: float = 0.0  ## Hider: time left nearly invisible
-var uav_left: int = 0  ## UAV: pulses still to send...
-var uav_next: float = 0.0  ## ...and how long until the next one
-var uav_pulse_count: int = 0  ## event counter: a UAV pulse went out (the host sends it to the team)
+var uav_t: float = 0.0  ## UAV: seconds of its enemy highlight left (0: off)
+var uav_pulse_count: int = 0  ## event counter: a UAV was used (the HUD sends one wave out of the slot)
 var link_on: bool = false  ## Interlink: you asked for a link that hasn't broken (the link is the host's)
 var link_break_key: String = ""  ## the last Interlink break request applied
 var grapple_target: int = 0  ## the player the hook is in (their peer id), 0 for none...
@@ -135,8 +134,7 @@ func reset_state(respawning: bool = false) -> void:
 	passive_cd = 0.0
 	streak = 0
 	invis_t = 0.0
-	uav_left = 0
-	uav_next = 0.0
+	uav_t = 0.0
 	link_on = false
 	grapple_target = 0
 	grapple_offset = Vector3.ZERO
@@ -150,15 +148,15 @@ func start_cooldown() -> void:
 	skip_cooldown = false
 
 
-## Died: the streak ends, Hider's invisibility and UAV's pulses stop (TagRush set_alive; the rest
+## Died: the streak ends, Hider's invisibility and UAV's highlight stop (TagRush set_alive; the rest
 ## is reset on respawn).
 func on_death() -> void:
 	streak = 0
 	invis_t = 0.0
 	_apply_link_break()  # Interlink: a death breaks the link on its tick, starting the (Support) cooldown
-	if uav_left > 0 and active is UavAbility:  # the pulses stop, and the cooldown starts
+	if uav_t > 0.0 and active is UavAbility:  # the highlight stops, and the cooldown starts
 		start_cooldown()
-	uav_left = 0
+	uav_t = 0.0
 
 
 ## Hider ends (its time ran out, or a shot on this tick): the cooldown starts.
@@ -475,30 +473,27 @@ func _pack_state() -> PackedByteArray:
 	if invis_t != 0.0:
 		b.put_float(invis_t)
 		m3 |= 4
-	if uav_left != 0:
-		b.put_32(uav_left)
+	if uav_t != 0.0:
+		b.put_float(uav_t)
 		m3 |= 8
-	if uav_next != 0.0:
-		b.put_float(uav_next)
-		m3 |= 16
 	if uav_pulse_count != 0:
 		b.put_32(uav_pulse_count)
-		m3 |= 32
+		m3 |= 16
 	if link_on:
-		m3 |= 64
+		m3 |= 32
 	if not link_break_key.is_empty():
 		b.put_utf8_string(link_break_key)
-		m3 |= 128
+		m3 |= 64
 	if grapple_target != 0:
 		b.put_32(grapple_target)
-		m4 |= 1
+		m3 |= 128
 	if grapple_offset != Vector3.ZERO:
 		b.put_float(grapple_offset.x)
 		b.put_float(grapple_offset.y)
 		b.put_float(grapple_offset.z)
-		m4 |= 2
+		m4 |= 1
 	if skip_cooldown:
-		m4 |= 4
+		m4 |= 2
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
 	out[1] = m1
@@ -547,14 +542,13 @@ func _unpack_state(data: Variant) -> bool:
 	kill_tick = b.get_32() if m3 & 1 else 0
 	kill_key = b.get_utf8_string() if m3 & 2 else ""
 	invis_t = b.get_float() if m3 & 4 else 0.0
-	uav_left = b.get_32() if m3 & 8 else 0
-	uav_next = b.get_float() if m3 & 16 else 0.0
-	uav_pulse_count = b.get_32() if m3 & 32 else 0
-	link_on = m3 & 64 != 0
-	link_break_key = b.get_utf8_string() if m3 & 128 else ""
-	grapple_target = b.get_32() if m4 & 1 else 0
-	grapple_offset = Vector3(b.get_float(), b.get_float(), b.get_float()) if m4 & 2 else Vector3.ZERO
-	skip_cooldown = m4 & 4 != 0
+	uav_t = b.get_float() if m3 & 8 else 0.0
+	uav_pulse_count = b.get_32() if m3 & 16 else 0
+	link_on = m3 & 32 != 0
+	link_break_key = b.get_utf8_string() if m3 & 64 else ""
+	grapple_target = b.get_32() if m3 & 128 else 0
+	grapple_offset = Vector3(b.get_float(), b.get_float(), b.get_float()) if m4 & 1 else Vector3.ZERO
+	skip_cooldown = m4 & 2 != 0
 	return true
 
 
@@ -620,25 +614,22 @@ func _pack_view() -> PackedByteArray:
 	if invis_t != 0.0:
 		b.put_float(invis_t)
 		m2 |= 1
-	if uav_left != 0:
-		b.put_32(uav_left)
+	if uav_t != 0.0:
+		b.put_float(uav_t)
 		m2 |= 2
-	if uav_next != 0.0:
-		b.put_float(uav_next)
-		m2 |= 4
 	if uav_pulse_count != 0:
 		b.put_32(uav_pulse_count)
-		m2 |= 8
+		m2 |= 4
 	if link_on:
-		m2 |= 16
+		m2 |= 8
 	if grapple_target != 0:
 		b.put_32(grapple_target)
-		m2 |= 32
+		m2 |= 16
 	if grapple_offset != Vector3.ZERO:
 		b.put_float(grapple_offset.x)
 		b.put_float(grapple_offset.y)
 		b.put_float(grapple_offset.z)
-		m2 |= 64
+		m2 |= 32
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
 	out[1] = m1
@@ -673,12 +664,11 @@ func _unpack_view(data: Variant) -> bool:
 	passive_cd = b.get_float() if m1 & 64 else 0.0
 	streak = b.get_32() if m1 & 128 else 0
 	invis_t = b.get_float() if m2 & 1 else 0.0
-	uav_left = b.get_32() if m2 & 2 else 0
-	uav_next = b.get_float() if m2 & 4 else 0.0
-	uav_pulse_count = b.get_32() if m2 & 8 else 0
-	link_on = m2 & 16 != 0
-	grapple_target = b.get_32() if m2 & 32 else 0
-	grapple_offset = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 64 else Vector3.ZERO
+	uav_t = b.get_float() if m2 & 2 else 0.0
+	uav_pulse_count = b.get_32() if m2 & 4 else 0
+	link_on = m2 & 8 != 0
+	grapple_target = b.get_32() if m2 & 16 else 0
+	grapple_offset = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 32 else Vector3.ZERO
 	return true
 
 #endregion

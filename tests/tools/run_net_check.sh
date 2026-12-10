@@ -14,6 +14,8 @@
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh respawn     # both players die away from their spawns and respawn: neither game may draw
 #                                            # one where it died once it is back (respawn-lag: through lag_proxy.py)
+#   tests/tools/run_net_check.sh bat         # the movement track holding the bat, swinging (a dash each) all along
+#   tests/tools/run_net_check.sh bat-lag     # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
@@ -21,6 +23,9 @@
 #                                            # reports each game's frame cost and smoothness (net_smooth.py), no pass/fail
 #   tests/tools/run_net_check.sh crowd-lag [N]  # the same, each joiner through its own lag_proxy.py
 #   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
+#   tests/tools/run_net_check.sh scrapyard   # two games through Main (tests/headless/scrapyard_net_check.gd): Scrapyard
+#                                            # picked in the room, robots come in, the joiner shoots one, the robots
+#                                            # win, the end screen, back in the lobby
 # Exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
@@ -120,6 +125,47 @@ fi
 # lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).
 # Each game logs PASS/FAIL lines and RESULT; every game's output must be free of missing-node and
 # script errors. Its own port, and every game started is killed on any way out.
+# scrapyard: two games through Main (tests/headless/scrapyard_net_check.gd). Each game's last RESULT
+# line counts; its output must be free of missing-node and script errors.
+if [ "$MODE" = scrapyard ]; then
+	PORT=27450
+	OUT="$OUT/scrapyard"
+	mkdir -p "$OUT"
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/scrap-*.log "$OUT"/scrap-*.out
+	game() {  # role, Main's connection flags...
+		local role=$1; shift
+		timeout 170 "$GODOT" --headless --path . res://tests/headless/scrapyard_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/scrap-$role.log" > "$OUT/scrap-$role.out" 2>&1 &
+		PIDS="$PIDS $!"
+	}
+	game host --host
+	sleep 1
+	game a --join=127.0.0.1
+	wait $PIDS
+	PIDS=""
+	fail=0
+	for role in host a; do
+		log="$OUT/scrap-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if ! grep -q "^RESULT PASS" "$log" 2>/dev/null; then
+			echo "FAIL $role: no RESULT PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/scrap-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+	done
+	[ $fail -eq 0 ] && echo "RESULT PASS" || echo "RESULT FAIL"
+	exit $fail
+fi
+
 if [ "$MODE" = lobby ]; then
 	PORT=27430
 	MAP="${2:-small}"
@@ -230,9 +276,10 @@ case "$MODE" in
 	respawn|respawn-lag) ARGS="--respawn"; COMPARE="--respawn" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
+	bat|bat-lag) ARGS="--bat"; HOST_ARGS="--weapon=bat"; COMPARE="--bat" ;;
 esac
 LAGGED=0
-case "$MODE" in lag|combat-lag|door-lag|respawn-lag) LAGGED=1 ;; esac
+case "$MODE" in lag|combat-lag|door-lag|respawn-lag|bat-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27206
 	MAX_CORR=0.25

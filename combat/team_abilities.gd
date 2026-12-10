@@ -1,8 +1,8 @@
 class_name CombatTeam
 extends RefCounted
 ## The host's side of the abilities that reach other players, for Combat (which owns this):
-## Interlink's links, UAV's pulses and Grapple's yank. Ported from TagRush (game_addons.gd
-## request_link / _unlink / _linked_mate, uav.gd tick, player_addons.gd _grapple_yank) with its
+## Interlink's links and Grapple's yank (UAV's highlight is drawn by each game itself: UavScan).
+## Ported from TagRush (game_addons.gd request_link / _unlink / _linked_mate, player_addons.gd _grapple_yank) with its
 ## numbers. Abilities ask from inside the user's tick through AbilitySlots.host_request; each
 ## request is acted on once (replays repeat it).
 
@@ -15,7 +15,6 @@ const KEEP_S: float = 2.0  ## how long a request key is remembered
 var _c: Combat
 var _links: Dictionary[int, int] = {}  ## id -> partner, both ways
 var _link_owner: Dictionary[int, int] = {}  ## who used Interlink -> their partner
-var _uav_seen: Dictionary[int, int] = {}  ## id -> UAV pulses counted so far
 var _last_yank: Dictionary[int, float] = {}  ## id -> host time a grapple last yanked them
 var _seen: Dictionary[String, int] = {}  ## request keys acted on -> tick
 var _seq: int = 0
@@ -32,13 +31,11 @@ func connect_player(p: Player) -> void:
 
 ## A player was (re)registered: what it has counted so far is the baseline.
 func reset(p: Player, id: int) -> void:
-	_uav_seen[id] = p.slots.uav_pulse_count
 	_last_yank.erase(id)
 
 
 func forget(id: int) -> void:
 	unlink(id)
-	_uav_seen.erase(id)
 	_last_yank.erase(id)
 
 
@@ -140,43 +137,13 @@ func _link_ability(id: int) -> InterlinkAbility:
 	return u.slots.active as InterlinkAbility if u != null else null
 
 
-# ---- UAV
+# ---- Requests
 
-## Once per host tick: each new pulse in a UAV user's (host-simulated) state goes to their team.
+## Once per host tick: forgets request keys older than KEEP_S.
 func tick(tick: int) -> void:
 	for key: String in _seen.keys():
 		if _seen[key] < tick - roundi(KEEP_S * NetworkTime.tickrate):
 			_seen.erase(key)
-	for id: int in _c.player_ids():
-		var p: Player = _c.player_of(id)
-		var n: int = p.slots.uav_pulse_count
-		var seen: int = _uav_seen.get(id, n)
-		_uav_seen[id] = n
-		if n > seen and p.slots.active is UavAbility and _c.is_alive(p):
-			_send_pulse(id, p.global_position, p.slots.uav_left == 0)
-
-
-## Who a pulse from `user` goes to: their team (in free-for-all, just them).
-func uav_recipients(user: int) -> Array[int]:
-	var team: int = _c.rules.team_of(user)
-	var out: Array[int] = []
-	for id: int in _c.player_ids():
-		if _c.rules.team_of(id) == team:
-			out.append(id)
-	return out
-
-
-func _send_pulse(user: int, origin: Vector3, last: bool) -> void:
-	var team: int = _c.rules.team_of(user)
-	var to: Array[int] = uav_recipients(user)
-	_c.uav_sent.emit(user, origin, last, to)
-	var me: int = _c.multiplayer.get_unique_id()
-	var peers: PackedInt32Array = _c.multiplayer.get_peers()
-	for id: int in to:
-		if id == me:
-			_c._ev_uav_pulse(origin, last, team)
-		elif id in peers:
-			_c._ev_uav_pulse.rpc_id(id, origin, last, team)
 
 
 # ---- Grapple

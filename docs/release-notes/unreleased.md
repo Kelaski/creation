@@ -1,4 +1,5 @@
 **New**
+- Scrapyard: a co-op mode on the small map. Pick it in the lobby and hold out against growing waves of robots (a standard bot, a fast runner and a tough heavy) that climb walls and bash doors open to reach you. A siren and banner announce each wave, and robots burst into scrap when they go down. Your best wave is saved. Between waves your ammo refills and you can change your loadout.
 - The assault rifle has a red dot sight in place of its iron sights. Aiming zooms the same as before.
 - When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
 - Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
@@ -8,10 +9,14 @@
 
 **Changed**
 - You can now respawn anywhere on the map, inside buildings and on roofs too, always out of sight of any enemy looking your way and far from them. In tag, respawns no longer put you next to your team or the runner, and never within 40 m of the tag.
+- UAV is reworked: using it shows every enemy through walls for 5 seconds (robots too in Scrapyard), to you and your team, then it cools down for 15 seconds. The pulses are gone.
 - Doors fling open only when you run straight at them, and only once you're close. They snap open fast enough that you never hit them, and running into an open door flings it back the other way.
 - Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
+- The bat is reworked. Each swing dashes you where you aim (up included), adding speed up to 15 m/s, and hits anyone in a 3 m long, 2 m wide and tall box in front of you for the whole half-second swing. Damage starts at 25 and climbs fast above 12 m/s. Swings come every 1.75 seconds, shown by a bar on the HUD, the gun a bat kill launches does 300 damage, and the bat no longer gives extra health or run speed.
 - The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
-- The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
+- The assault rifle kills in 4 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 35.
+- Sharpshooter now doubles headshot damage (was 1.2x), so two assault rifle headshots kill.
+- Reload on Kill has no cooldown any more: every kill reloads your gun.
 - The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.
 - Damage numbers and name tags are 25% bigger by default.
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.

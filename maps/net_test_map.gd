@@ -35,6 +35,8 @@ const HOST_SPAWN: Vector3 = Vector3(5.4, 0.05, -1.0)
 const PLAYER_SPAWN: Vector3 = Vector3(5.4, 0.05, 5.0)
 const MODE_FFA: String = "ffa"
 const MODE_TAG: String = "tag"
+## Robot waves (docs/decisions/2026-12-07-scrapyard-mode.md): configured only, small map only.
+const MODE_SCRAPYARD: String = "scrapyard"
 ## Tag mode: the most physics frames the host waits for the arena's collision before starting.
 const WORLD_WAIT_FRAMES: int = 30
 ## Configured: the arenas a lobby can pick (settings["map"]), each swapped in for TestArena. Its
@@ -71,6 +73,8 @@ var _configured: bool = false  ## configure() was called
 var _roster: Dictionary[int, Dictionary] = {}  ## configured: the lobby's roster
 var _joining: Dictionary[int, bool] = {}  ## host, configured: spawns waiting for a tag round's start
 var _time_limit: int = 0  ## configured free-for-all: minutes (0: no clock)
+var _scrap_wanted: bool = false  ## configured Scrapyard
+var _scrapyard: ScrapyardMatch  ## Scrapyard's run (every game, same path), else null
 
 
 ## Main, before the map enters the tree: the lobby's settings ({mode, kill_target, ...}) and roster
@@ -79,9 +83,10 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_configured = true
 	_roster = roster
 	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
+	_scrap_wanted = settings.get("mode", MODE_FFA) == MODE_SCRAPYARD
 	_ffa.kill_target = settings.get("kill_target", 0) as int
 	_time_limit = maxi(int(settings.get("time_limit", 0)), 0)
-	_use_arena(str(settings.get("map", DEFAULT_MAP)))
+	_use_arena(Lobby.SCRAPYARD_MAP if _scrap_wanted else str(settings.get("map", DEFAULT_MAP)))
 	_use_time_of_day(str(settings.get("tod", ArenaTimeOfDay.DEFAULT_PRESET)), settings.get("tod_cycle", false) == true,
 			int(settings.get("tod_tick", 0)))
 
@@ -129,6 +134,11 @@ func combat() -> Combat:
 	return _combat
 
 
+## Whether a living player may change their loadout now: Scrapyard's breaks between waves.
+func loadout_open_alive() -> bool:
+	return _scrapyard != null and _scrapyard.loadout_open()
+
+
 ## Kills, deaths and ping for every player (both modes).
 func scores() -> MatchScores:
 	return _scores
@@ -159,6 +169,8 @@ func _ready() -> void:
 		_ffa_match.rules = _ffa
 		if _tag_wanted and not multiplayer.is_server():
 			_use_tag_rules()
+		if _scrap_wanted:
+			_use_scrapyard()
 		_combat.rules = _rules
 		if lobby != null:
 			lobby.connect("match_over", _on_lobby_match_over)
@@ -210,13 +222,17 @@ func _host_configured() -> void:
 		var e: Dictionary = _roster.get(id, {})
 		return {} if e.is_empty() else {"weapon": e["weapon"], "active": e["active"], "passive": e["passive"]}
 	if lobby != null:
-		lobby.set("loadout_gate", _combat.is_waiting_respawn)
+		# ...or, in Scrapyard, alive too during a break between waves.
+		lobby.set("loadout_gate", func(id: int) -> bool:
+			return _combat.is_waiting_respawn(id) or loadout_open_alive())
 		tree_exiting.connect(func() -> void: lobby.set("loadout_gate", Callable()), CONNECT_ONE_SHOT)
 	if _tag_wanted:
 		_starting = true
 		await _start_tag()
 		_starting = false
-	if not _rules is TagRules:
+	if _scrap_wanted:
+		await _start_scrapyard()
+	elif not _rules is TagRules:
 		_ffa_match.start(_ffa.kill_target, _time_limit)  # before anyone spawns: they spawn frozen
 	_rules.match_over.connect(_on_match_over)
 	if lobby != null:
@@ -343,6 +359,44 @@ func _start_tag() -> void:
 		push_error("NetTestMap: tag mode, but no tag round can be played on this map; playing free-for-all")
 
 
+## Every game, configured Scrapyard: the run's node (at the same path everywhere: its RPCs), its
+## rules (one team; the dead wait for the wave's end) and its bar on the screen.
+func _use_scrapyard() -> void:
+	_scrapyard = ScrapyardMatch.new()
+	_scrapyard.name = "ScrapyardMatch"
+	add_child(_scrapyard)
+	_rules = ScrapyardRules.new()
+	var hud: ScrapyardHud = ScrapyardHud.new()
+	hud.name = "ScrapyardHud"
+	add_child(hud)
+	hud.bind(_scrapyard)
+	var fx: ScrapyardFx = ScrapyardFx.new()
+	fx.name = "ScrapyardFx"
+	add_child(fx)
+	fx.bind(_scrapyard.swarm)
+
+
+## Host: once the arena's collision is in (its routes are baked from it), the run starts. Robot
+## kills count on the scoreboard; everyone dead ends the match with the wave reached.
+func _start_scrapyard() -> void:
+	for i: int in WORLD_WAIT_FRAMES:
+		await get_tree().physics_frame
+	_scrapyard.arena = get_node(^"Arena") as Arena
+	_scrapyard.use_combat(_combat)
+	# A host who plays draws the robots too; a server with no player doesn't.
+	_scrapyard.swarm.draws_own = not (lobby != null and bool(lobby.get("dedicated")))
+	_scrapyard.swarm.robot_died.connect(func(_id: int, killer: int, _at: Vector3) -> void:
+		if killer != 0:
+			_scores.note_kill(killer, 0))
+	_scrapyard.run_over.connect(_on_scrapyard_over)
+	_scrapyard.start()
+
+
+func _on_scrapyard_over(wave: int, _kills: Dictionary) -> void:
+	if lobby != null:
+		lobby.call("end_match", "Reached wave %d" % wave, _scores.rows(_rules.team_of, display_name), [])
+
+
 func _use_tag_rules() -> void:
 	_rules = _tag_match.rules
 	_combat.rules = _rules
@@ -363,6 +417,8 @@ func _join(id: int) -> void:
 	_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
 	_scores.send_snapshot_to(id)
 	_ffa_match.send_snapshot_to(id)  # nothing unless a lobby free-for-all is on
+	if _scrapyard != null:
+		_scrapyard.send_snapshot_to(id)
 	_spawner.spawn(_spawn_data(id))
 
 
@@ -402,7 +458,7 @@ func _spawn_data(id: int) -> Dictionary:
 		"weapon": weapon,
 		"team": team,
 		"pos": at,
-		"mode": MODE_TAG if _rules is TagRules else MODE_FFA,
+		"mode": MODE_TAG if _rules is TagRules else (MODE_SCRAPYARD if _scrap_wanted else MODE_FFA),
 	}
 
 

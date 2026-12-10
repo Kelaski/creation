@@ -81,14 +81,14 @@ func _hook_follows_state() -> void:
 
 func _drone_while_pulsing() -> void:
 	var s: AbilitySlots = _p.slots
-	s.uav_left = 3
+	s.uav_t = 3.0
 	for i: int in 60:
 		_av.update(DT)
 	var d: Node3D = _av.drone_node()
-	_check(d.visible and d.global_position.y > _p.global_position.y + 2.0, "the drone hovers above you while pulses are left")
-	s.uav_left = 0
+	_check(d.visible and d.global_position.y > _p.global_position.y + 2.0, "the drone hovers above you while the UAV runs")
+	s.uav_t = 0.0
 	_av.update(DT)
-	_check(d.visible, "the drone stays a moment after the last pulse")
+	_check(d.visible, "the drone stays a moment after the UAV ends")
 	for i: int in int(AbilityVisuals.DRONE_LINGER / DT) + 2:
 		_av.update(DT)
 	_check(not d.visible, "then it is gone")

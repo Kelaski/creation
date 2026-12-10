@@ -392,11 +392,14 @@ func _thrown_gun() -> void:
 	_heal_all()
 	await _put(_p, SHOOTER_POS)
 	_p.life.protect_left = 0.0
-	var victim: Player = await _new_player(SHOOTER_POS + Vector3(0, 0, -2))
+	var victim: Player = await _new_player(SHOOTER_POS + Vector3(0, 0, -0.8))
 	var target: Player = await _new_player(SHOOTER_POS + Vector3(0, 0, -10))
 	victim.weapon.weapon_id = "ar"
 	await _frame()
 	var bat: BatStats = Weapons.of("bat") as BatStats
+	# Counted hits are the point here, so a hit that leaves the target alive (keter's 300 kills).
+	var tuned: float = bat.thrown_damage
+	bat.thrown_damage = 70.0
 	_combat.hurt(_id(victim), 99, 95.0, false, "ar")
 	_equip("bat")
 	_p.input.pitch = 0.0
@@ -412,6 +415,7 @@ func _thrown_gun() -> void:
 		_proj.spawn_thrown(1, _id(victim), from, Vector3(0, 0, -32))
 		await _frames(10)
 	_check(is_equal_approx(_hp(target), 100.0 - bat.thrown_damage), "a second thrown hit counts, a third doesn't (hp %.1f)" % _hp(target))
+	bat.thrown_damage = tuned
 	await _park(target)
 
 
