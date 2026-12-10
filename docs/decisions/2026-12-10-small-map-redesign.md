@@ -25,9 +25,18 @@ rules; lights out of rollback; generators only.
 | PRs (Q4) | **A: several PRs, each playable on its own**: lights and signs; audit fixes; the buildings; park, rim and street dressing | As recommended: playtest and steer after each step | — |
 | Destruction | **A real abandoned city**: open windows, destroyed corners, caved-in roofs and the like on the buildings | keter, 2026-12-10 | — |
 
+## Round 2 (2026-12-10)
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Roster (Q5) | **A: an abandoned small-town main street sharing no building type with medium or large: fire station (anchor, hose tower, direct roof access), motel (two floors, balcony walkway, direct roof access), diner, gas station with a repair garage, laundromat with apartments above, small-town cinema.** Rejected: keeping the school and library; keter naming six | As recommended. The old small generators (school, library, arcade, houses, corner store) stay for medium and large, which reuse the houses and corner store | a type plays badly |
+| Layout (Q6) | **A: a main street crossing a side street, a small overgrown town square where they meet, buildings facing the streets, back alleys and yards behind as flank routes.** A top-down plan goes to keter before building | As recommended | the plan review |
+| Ruins and roofs (Q7, revised) | **A: ruins help you onto other roofs only with a movement move** (a rubble pile to mantle from, a leaning slab to wall-run, a caved roof to jump and climb out through). No plain walk-up ramp: only the fire station and motel are direct. Every reachable roof passes the perch check | As recommended; follows the reworded roof rule below | — |
+| Rim (Q8) | **A: new one-of-a-kind backdrop pieces: a water tower, a collapsed highway overpass, a grain silo with a rail siding, a junkyard lot.** keter: "Domes are fine, just make sure they fit properly and are unique": read as, a dome may stay on the rim if it is redesigned to fit the town and is not medium's dome | As recommended, with keter's note | — |
+
 ## Open / deferred
-- Round 2: the new roster, the street layout concept, how caved roofs and destroyed corners sit
-  with the 2-roof-access rule, and the rim pieces.
+- The top-down plan: exact streets, lots, footprints, markers. Shown to keter before building.
+- Sign names for the six buildings: in the build, Poopville tone.
 
 ## Roof access rule reworded (keter, 2026-12-10)
 "only on the small map there are 2 direct buildings that give you access onto the roofs, and each
