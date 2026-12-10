@@ -4,6 +4,9 @@
 # - z-fight pairs: two pieces of different colors whose faces face the same way, within ZF_GAP of the
 #   same plane and overlapping by more than ZF_AREA where it shows (not buried in a third piece), so
 #   the renderer can't tell which is in front; reload-only parts (hidden at rest) are left out;
+# - gaps: a piece's face looking straight at another piece across a thin slit (GAP_MIN to GAP_MAX)
+#   over more than GAP_AREA, with nothing filling it: parts that should sit flush but float apart
+#   (keter, 2026-12-10: "leaving no gaps in models"); moving parts are left out (they need play);
 # - moving-part clips: a vertex of a moving part (pump, bolt, charging handle, drum) inside a solid
 #   Body piece by more than CLIP_TOL anywhere along its motion (the WeaponModel tracks' extremes).
 # All maths in Godot coordinates (x right, y up, guns along -z). Nothing is exported or saved.
@@ -16,6 +19,11 @@ exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/w
 ZF_GAP = 0.0003
 ZF_AREA = 2e-6
 CLIP_TOL = 0.0015
+GAP_MIN = 0.0003
+GAP_MAX = 0.006
+GAP_AREA = 4e-5   # 40 mm2: smaller slits sit between two details (a lever by a screw), not parts that should meet
+# Slits that are meant to be there: (gun, material A, material B) in either order.
+GAP_OK = set()
 # Each moving part's motion from rest, as (rotation about z in degrees, translation) keys about its
 # pivot, sampled in between (WeaponModel CYCLE/RELOAD/FULL tracks and the drum swing).
 MOTION = {
@@ -197,18 +205,75 @@ def clips(wid, pieces, pivots):
     return found
 
 
+def _bvh(piece):
+    if "bvh" not in piece:
+        tris = []
+        for _, _, pts in piece["faces"]:
+            tris.append(pts)
+        verts = [v for t in tris for v in t]
+        idx, k = [], 0
+        for t in tris:
+            idx.append(tuple(range(k, k + len(t))))
+            k += len(t)
+        piece["bvh_g"] = BVHTree.FromPolygons(verts, idx)
+        return piece["bvh_g"]
+    return piece["bvh"]
+
+
+def gaps(wid, pieces):
+    """Facing slits between still pieces: [(matA, matB, area m2, where)]."""
+    still = [p for p in pieces if p["part"] == "Body"]
+    trees = [_bvh(p) for p in still]
+    found = {}
+    for i, A in enumerate(still):
+        for n, d, pts in A["faces"]:
+            c = sum(pts, Vector()) / len(pts)
+            area = 0.0
+            for k in range(1, len(pts) - 1):
+                area += 0.5 * (pts[k] - pts[0]).cross(pts[k + 1] - pts[0]).length
+            if area < 1e-7:
+                continue
+            for s in [c] + [c.lerp(q, 0.7) for q in pts]:
+                start = s + n * 0.00005
+                if any(_inside(start + n * 0.0001, P, 0.0) for P in still if P is not A):
+                    continue  # this bit of the face is buried in another piece
+                best = None
+                for j, B in enumerate(still):
+                    if j == i:
+                        continue
+                    hit = trees[j].ray_cast(start, n, GAP_MAX)
+                    if hit[0] is not None and (best is None or hit[3] < best[1]):
+                        best = (j, hit[3], hit[1])
+                if best is None or best[1] < GAP_MIN or best[2].dot(n) > -0.7:
+                    continue
+                j = best[0]
+                B = still[j]
+                if any(_inside(start + n * (best[1] * f), P, 0.0) for f in (0.25, 0.5, 0.75) for P in still if P is not A and P is not B):
+                    continue  # a third piece fills the slit
+
+                key = tuple(sorted((A["mat"], B["mat"])))
+                if (wid,) + key in GAP_OK:
+                    continue
+                f = found.setdefault((i, j) if i < j else (j, i), [key, 0.0, s, best[1]])
+                f[1] += area / (len(pts) + 1)
+    return [(v[0][0], v[0][1], v[1], tuple(round(x, 3) for x in v[2]), v[3]) for v in found.values() if v[1] > GAP_AREA]
+
+
 def audit(wid):
     pieces, pivots = _pieces(wid)
     zf = zfights(pieces)
     cl = clips(wid, pieces, pivots)
+    gp = gaps(wid, pieces)
     for o in [p["obj"] for p in pieces]:
         bpy.data.objects.remove(o, do_unlink=True)
-    print("%s: %d z-fight pairs, %d clipping part poses" % (wid, len(zf), len(cl)))
+    print("%s: %d z-fight pairs, %d clipping part poses, %d gaps" % (wid, len(zf), len(cl), len(gp)))
+    for g in gp:
+        print("  gap %s/%s %.1f mm2 at %s, %.1f mm wide" % (g[0], g[1], g[2] * 1e6, g[3], g[4] * 1000))
     for z in zf:
         print("  zfight %s/%s (%s/%s) %.1f mm2 at %s" % (z[0], z[1], z[2], z[3], z[4] * 1e6, z[5]))
     for c in cl:
         print("  clip %s at %s: %d vertices inside the body %s" % c)
-    return len(zf), len(cl)
+    return len(zf), len(cl), len(gp)
 
 
 def audit_all():
