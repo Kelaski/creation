@@ -36,3 +36,8 @@ other roofs". So: the small map has exactly 2 buildings with direct roof access 
 4, as built), and anything else (abilities, wall-runs, ruins) may get players onto the other
 roofs. Replaces the "exactly 2 roof accesses" wording in CLAUDE.md and the project rules. The
 no-new-perch and sightline rules still apply to every roof.
+
+## Standing art rule (keter, 2026-12-10)
+"work on leaving no gaps in models and smoothing models out a lot more" (seen as two gaps on the
+AK's new sight). For every model in this redesign: parts sit flush or are welded, with no visible
+gap between pieces, and curved or rounded pieces get more segments and smooth shading.
