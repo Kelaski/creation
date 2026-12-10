@@ -12,7 +12,7 @@ extends Node
 ## All doors start closed. Once the match ends (Lobby ENDING) the host stops sending door state: a
 ## peer acks each full state, and an ack still on its way when the host frees its map at back-to-
 ## lobby fails there ("Node not found ... Doors/RollbackSynchronizer/Node").
-## A leaf swings SWING_TIME from shut to open and never shoves anyone or pins them. Shutting onto a
+## A leaf swings swing_time from shut to open and never shoves anyone or pins them. Shutting onto a
 ## player (within PLAYER_MARGIN) it swings back open; opening onto one it waits until they step
 ## back. It opens away from whoever opens it, unless that side has no full swing (FULL_SWING of
 ## max_open, measured once from the static world with the whole leaf: stairs, furniture, walls)
@@ -28,8 +28,15 @@ const FULL_SWING: float = 0.95  ## a side opening less than this is used only wh
 const HINGE_CLEAR: float = 0.06  ## swing tests leave this off the leaf's hinge end (the jamb)
 const FLOOR_CLEAR: float = 0.03  ## ...and lift it this much off the sill (the floor it stands on)
 const PLAYER_MARGIN: float = 0.06  ## a player this close to a moving leaf's face is in its way
+## Running straight at the doorway flings a leaf only while it stands within this of square to the
+## run (a part-open leaf on your side), never one swung flat against the wall beside you (run_at).
+const FACE_LOOSE_COS: float = 0.5  ## cos 60 degrees
+const PARTIAL_STEPS: Array[float] = [0.75, 0.5, 0.25]  ## a blocked opening step tries these shares of itself
+const FLING_PROBE: float = 0.05  ## fraction a leaf is nudged each way to see which way is away from you
 
-@export var swing_time: float = 0.12  ## shut to fully open (was 0.3; keter 2026-12-05: a lot faster)
+## Shut to fully open (was 0.3, then 0.12; keter 2026-12-10): fast enough that a leaf flung
+## MoveTuning.door_fling_ahead before you reach it is clear of you at every speed up to the cap.
+@export var swing_time: float = 0.06
 @export var interact_reach: float = 2.0  ## from the eye, meters
 
 var doors: Array[Door] = []
@@ -141,7 +148,15 @@ func _rollback_tick(delta: float, _tick: int, _is_fresh: bool) -> void:
 				var back: PackedInt32Array = door_target.duplicate()
 				back[i] = 1 if f[i] > 0.0 else -1
 				door_target = back
-			continue  # opening onto someone: the leaf waits for them to step back
+			else:
+				# Opening onto someone: the leaf comes up to them (the largest free part of this
+				# step, since a fast swing moves far in one tick) and waits for them to step back.
+				for part: float in PARTIAL_STEPS:
+					var pf: float = move_toward(f[i], goal, step * part)
+					if not _player_in_way(doors[i], pf):
+						f[i] = pf
+						break
+			continue
 		f[i] = nf
 	door_frac = f
 
@@ -177,12 +192,30 @@ func interact(eye: Vector3, dir: Vector3, from: Vector3, exclude: Array[RID] = [
 	return true
 
 
-## Running into a shut door fast enough slams it open, away from you.
+## Running into a door fast enough flings it away from you (keter 2026-12-05, 2026-12-10): a shut one
+## opens away (or onto the side with a full swing, _away); an open or moving one swings away from
+## you, through shut and open onto the far side if you hit the face on its open side. With its
+## partner, for double doors. Players gate this with run_at; Scrapyard robots call it on contact.
 func slam(d: Door, from: Vector3) -> void:
-	if door_target[d.index] != 0:
-		return
 	for i: int in _with_partner(d.index):
-		_set_target(i, _away(i, from))
+		var shut: bool = door_target[i] == 0 and is_zero_approx(door_frac[i])
+		var side: int = _away(i, from) if shut else _fling_side(i, from)
+		if side != door_target[i]:
+			_set_target(i, side)
+
+
+## A run along `run` (flat, unit) is directly at door d: within `cone` (a cosine) of square to the
+## leaf's face as it stands, or of square to the doorway while the leaf is no flatter to the run
+## than FACE_LOOSE_COS (a part-open leaf on your side). Not a glancing bump.
+func run_at(d: Door, run: Vector3, cone: float) -> bool:
+	var face: Vector3 = d.box_transform_at(door_frac[d.index]).basis.z
+	face = Vector3(face.x, 0.0, face.z).normalized()
+	var square: float = absf(run.dot(face))
+	if square >= cone:
+		return true
+	var wall: Vector3 = d.global_basis.z
+	wall = Vector3(wall.x, 0.0, wall.z).normalized()
+	return absf(run.dot(wall)) >= cone and square >= FACE_LOOSE_COS
 
 
 ## Opens every door fully (tests that walk through buildings).
@@ -213,6 +246,17 @@ func _away(i: int, from: Vector3) -> int:
 	if here < FULL_SWING and there > here:
 		side = -side
 	return side
+
+
+## The side open or moving door i swings onto to move away from `from`: whichever way its leaf's
+## middle ends up farther from that point.
+func _fling_side(i: int, from: Vector3) -> int:
+	var d: Door = doors[i]
+	var f: float = door_frac[i]
+	var flat: Vector3 = Vector3(1.0, 0.0, 1.0)
+	var up: float = ((d.box_transform_at(f + FLING_PROBE).origin - from) * flat).length()
+	var down: float = ((d.box_transform_at(f - FLING_PROBE).origin - from) * flat).length()
+	return 1 if up > down else -1
 
 
 ## Door i and the other leaf of its doorway, if it is a double door: the two hinges a leaf width

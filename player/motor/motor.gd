@@ -341,22 +341,27 @@ func finish_tick(delta: float) -> void:
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
 
 
-## Running at door_slam_speed or faster into a shut door flings it open, away from you (TagRush;
-## faster doors, keter 2026-12-05): the doors this move hit, and the first one your capsule would
-## reach within door_fling_ahead seconds at this speed, so it is swinging clear before you get there.
-## DoorSystem.slam (the host decides, a joiner predicts its own). Phasing (Phantom) leaves doors alone.
+## Running at door_slam_speed or faster directly at a door (door_fling_cone_deg) flings it away from
+## you, shut or open (TagRush; keter 2026-12-05 and 2026-12-10): the doors this move hit, and the
+## first one your capsule would reach within door_fling_ahead seconds at this speed, so it is swinging
+## clear before you get there. DoorSystem.slam (the host decides, a joiner predicts its own). Phasing
+## (Phantom) leaves doors alone.
 func _slam_doors() -> void:
 	if hvel.length() < tuning.door_slam_speed or (_body.collision_mask & L_DOOR) == 0:
 		return
 	var doors: DoorSystem = DoorSystem.find(get_tree())
 	if doors == null:
 		return
+	var run: Vector3 = Vector3(hvel.x, 0.0, hvel.z).normalized()
+	var cone: float = cos(deg_to_rad(tuning.door_fling_cone_deg))
 	for i: int in _body.get_slide_collision_count():
 		var c: Object = _body.get_slide_collision(i).get_collider()
 		if c != null and c.has_meta(&"door"):
-			doors.slam(c.get_meta(&"door") as Door, _body.global_position)
+			var hit: Door = c.get_meta(&"door") as Door
+			if doors.run_at(hit, run, cone):
+				doors.slam(hit, _body.global_position)
 	var ahead: Door = _door_ahead()
-	if ahead != null:
+	if ahead != null and doors.run_at(ahead, run, cone):
 		doors.slam(ahead, _body.global_position)
 
 
