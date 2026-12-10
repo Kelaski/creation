@@ -92,7 +92,7 @@ wall_z("WallApt", AX, AX + T, T, PZ, 4.0, 7.7, [], mkey="inner")
 
 # ---------------- Markers ----------------
 # The sign hangs between the shop windows and the apartments' sills.
-empty("Sign", (4.5, 3.55, 0.0), 0.0)
+empty("Sign", (4.5, 3.2, 0.0), 0.0)
 # The way up to the apartments: street door, wash hall, the back door, the corridor, the stair.
 empty("Stair0", (4.5, 0.0, -1.0))
 empty("Stair1", (3.7, 0.0, 1.6))

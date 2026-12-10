@@ -104,7 +104,7 @@ empty("Stair4", (2.7, 8.0, 1.3))
 empty("Stair5", (1.1, 8.0, 1.3))
 empty("RoofAccess", (1.1, 12.0, 8.3))
 # The sign hangs on the fascia over the engine doors.
-empty("Sign", (8.4, 4.3, 0.0), 0.0)
+empty("Sign", (8.4, 4.5, 0.0), 0.0)
 # Labeled room (docs/decisions/2026-12-09-labeled-rooms-windows.md): the whole inside; its top
 # 0.6 over the roof, so the stair up to the hatch is still indoors.
 room(T, X1 - T, 0.0, 12.6, T, Z1 - T)

@@ -332,7 +332,7 @@ for f in range(2):
 downpipe(WF_B, 4.3, TOP - 0.55)
 downpipe(WF_B, 13.3, TOP - 0.55)
 downpipe(WF_E, 9.6, TOP - 0.55)
-downpipe(WF_F, WX + 0.5, TOP - 0.55)
+# no downpipe on the wing's front: the sign's arrow hangs there
 vine(WF_B, 8.2, 0.1, 5.0, 4901, spread=0.5)
 vine(WF_E, 15.0, 0.1, 6.0, 4902, spread=0.8)
 vine(WF_W, 10.6, 0.1, 3.5, 4903, spread=0.3, leaves=2)

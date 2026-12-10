@@ -194,8 +194,8 @@ def vacancy():
     head = [(AX0, -0.2), (AX1, -0.2), (ACX, -1.05)]
     hull("ArrowTray", [(x, y, z) for (x, y) in shaft for z in (-D, 0.0)], "steel_dk", collide=False)
     hull("ArrowTray", [(x, y, z) for (x, y) in head for z in (-D, 0.0)], "steel_dk", collide=False)
-    hull("ArrowFace", [(ACX + (x - ACX) * 0.8, y - (0.09 if y > 1.0 else 0.0), z) for (x, y) in shaft for z in (-D - 0.012, -D + 0.01)], "hazard_y", collide=False)
-    hull("ArrowFace", [(ACX + (x - ACX) * 0.82, -0.2 + (y + 0.2) * 0.82 - 0.03, z) for (x, y) in head for z in (-D - 0.012, -D + 0.01)], "hazard_y", collide=False)
+    hull("ArrowFace", [(ACX + (x - ACX) * 0.8, y - (0.09 if y > 1.0 else 0.0), z) for (x, y) in shaft for z in (-D - 0.017, -D + 0.01)], "hazard_y", collide=False)
+    hull("ArrowFace", [(ACX + (x - ACX) * 0.82, -0.2 + (y + 0.2) * 0.82 - 0.03, z) for (x, y) in head for z in (-D - 0.017, -D + 0.01)], "hazard_y", collide=False)
     bulbs = [(ACX, 1.32 - 0.26 * k) for k in range(6)] + [(ACX - 0.24, -0.34), (ACX + 0.24, -0.34), (ACX, -0.42), (ACX, -0.7)]
     for i, (x, y) in enumerate(bulbs):
         deadb = i in (2, 7)
@@ -226,8 +226,11 @@ def vacancy():
     face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.5, BY1 - BY0 - 0.3)
 
 
-def neon_line(pts, z, mkey, r=0.026, base="Neon"):
-    """A bent neon tube through pts (x, y) at depth z, a round bead at each bend."""
+def neon_line(pts, z, mkey, r=0.026, base="Neon", back=None):
+    """A bent neon tube through pts (x, y) at depth z, a round bead at each bend. With `back` (the z
+    of what is behind) it stands on a chrome post at its first point."""
+    if back is not None:
+        tube("NeonPost", (pts[0][0], pts[0][1], back), (pts[0][0], pts[0][1], z), 0.008, "sg_chrome", 4)
     for j in range(len(pts) - 1):
         tube(base, (pts[j][0], pts[j][1], z), (pts[j + 1][0], pts[j + 1][1], z), r, mkey, 6)
     seen = set()
@@ -242,18 +245,18 @@ def coffee():
     """Diner: a red name board with round corners in a chrome rim, DINER in big neon letters on a
     dark panel under it, and beside them a neon coffee cup on its saucer with three curls of steam
     (one curl dead)."""
-    D = 0.1
+    D = 0.13   # deep enough to stand clear of the wall's chrome ribs (6 cm) and stripe
     for x in (-2.3, -0.6, 0.9, 2.2):
-        box("BackPost", x - 0.04, x + 0.04, -0.85, 1.25, -0.06, 0.0, "steel_dk", collide=False)  # proud of the wall's stripe
+        box("BackPost", x - 0.04, x + 0.04, -0.85, 1.25, -0.085, 0.0, "steel_dk", collide=False)  # proud of the wall's stripe
     BX0, BX1, BY0, BY1 = -1.25, 2.6, 0.32, 1.3
-    hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.2) for z in (-D, -0.06)], "paint", collide=False)
+    hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.2) for z in (-D, -0.085)], "paint", collide=False)
     outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.17), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.13)
     for i in range(len(outer)):
         j = (i + 1) % len(outer)
         hull("Rim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (-D - 0.012, -D + 0.01)], "sg_chrome", collide=False)
     # DINER on its dark panel
     PX0, PX1, PY0, PY1 = -1.25, 2.6, -0.62, 0.22
-    hull("NeonPanel", [(x, y, z) for (x, y) in _round_rect(PX0, PX1, PY0, PY1, 0.1, 3) for z in (-D + 0.012, -0.06)], "steel_dk", collide=False)
+    hull("NeonPanel", [(x, y, z) for (x, y) in _round_rect(PX0, PX1, PY0, PY1, 0.1, 3) for z in (-D + 0.012, -0.085)], "steel_dk", collide=False)
     ZN = -D - 0.07
     mids = neon_word("DINER", PX1 - 0.42, PY0 + 0.16, 0.42, 0.52, 0.66, ZN, "neon_red", dead=(3,), r=0.032, back=-D + 0.012)
     for i in (0, 2, 4):
@@ -262,14 +265,14 @@ def coffee():
     sign_lamp((mids[4][0], mids[4][1], ZN), (mids[4][0], mids[4][1], -D), "red", 2.2, flicker=True)
     # the cup: a dark round panel, the saucer, the cup and its handle in amber, steam in green
     CX, CY = -2.3, 0.0
-    hull("CupPanel", [(x, y, z) for (x, y) in _round_rect(CX - 0.85, CX + 0.85, -0.85, 1.5, 0.3, 4) for z in (-D + 0.012, -0.06)], "steel_dk", collide=False)
+    hull("CupPanel", [(x, y, z) for (x, y) in _round_rect(CX - 0.85, CX + 0.85, -0.85, 1.5, 0.3, 4) for z in (-D + 0.012, -0.085)], "steel_dk", collide=False)
     ZC = -D - 0.06
-    neon_line([(CX - 0.6, -0.6), (CX + 0.6, -0.6)], ZC, "neon_amber")                                         # saucer
-    neon_line([(CX + 0.45, 0.15), (CX + 0.36, -0.42), (CX - 0.36, -0.42), (CX - 0.45, 0.15), (CX + 0.45, 0.15)], ZC, "neon_amber")
-    neon_line([(CX - 0.45, 0.05), (CX - 0.66, 0.0), (CX - 0.7, -0.15), (CX - 0.6, -0.28), (CX - 0.4, -0.3)], ZC, "neon_amber")  # handle (reader's right)
+    neon_line([(CX - 0.6, -0.6), (CX + 0.6, -0.6)], ZC, "neon_amber", back=-D + 0.012)                                         # saucer
+    neon_line([(CX + 0.45, 0.15), (CX + 0.36, -0.42), (CX - 0.36, -0.42), (CX - 0.45, 0.15), (CX + 0.45, 0.15)], ZC, "neon_amber", back=-D + 0.012)
+    neon_line([(CX - 0.45, 0.05), (CX - 0.66, 0.0), (CX - 0.7, -0.15), (CX - 0.6, -0.28), (CX - 0.4, -0.3)], ZC, "neon_amber")  # handle (reader's right, back=-D + 0.012)
     for k, dx in enumerate((-0.25, 0.0, 0.25)):
         pts = [(CX + dx + 0.06 * (1 if q % 2 else -1), 0.32 + 0.2 * q) for q in range(5)]
-        neon_line(pts, ZC, "dark" if k == 2 else "neon_green", r=0.022, base="NeonDead" if k == 2 else "Neon")
+        neon_line(pts, ZC, "dark" if k == 2 else "neon_green", r=0.022, base="NeonDead" if k == 2 else "Neon", back=-D + 0.012)
     for (x, y) in ((CX - 0.5, -0.6), (CX + 0.5, -0.6), (CX, 0.15)):
         tube("NeonPost", (x, y, -D + 0.012), (x, y, ZC), 0.008, "sg_chrome", 4)
     sign_lamp((CX, -0.15, ZC), (CX, -0.15, -D), "amber", 1.8)
@@ -317,11 +320,11 @@ def wrench():
     sign_lamp((EX + 0.05, EY + 0.05, ZN - 0.02), (EX, EY, -D), "amber", 1.6)
     # the arrow under the board, pointing to the reader's left (the open bay)
     AY = -0.38
-    neon_line([(-1.2, AY), (0.12, AY)], ZN, "dark", r=0.02, base="NeonDead")
-    neon_line([(0.2, AY), (1.5, AY), (1.28, AY + 0.11)], ZN, "neon_red", r=0.02, base="NeonArrow")
-    neon_line([(1.455, AY - 0.022), (1.28, AY - 0.11)], ZN, "neon_red", r=0.02, base="NeonArrow")
-    for x in (-0.8, 0.6, 1.3):
-        tube("NeonPost", (x, AY, -0.04), (x, AY, ZN), 0.008, "sg_chrome", 4)
+    hull("ArrowTray", [(x, y, z) for (x, y) in _round_rect(-1.4, 1.7, AY - 0.16, BY0 + 0.02, 0.06, 3) for z in (-D + 0.012, -0.045)], "steel_dk", collide=False)
+    AB = -D + 0.012
+    neon_line([(-1.2, AY), (0.12, AY)], ZN, "dark", r=0.02, base="NeonDead", back=AB)
+    neon_line([(0.2, AY), (1.5, AY), (1.28, AY + 0.11)], ZN, "neon_red", r=0.02, base="NeonArrow", back=AB)
+    neon_line([(1.28, AY - 0.11), (1.455, AY - 0.022)], ZN, "neon_red", r=0.02, base="NeonArrow", back=AB)
     sign_lamp((0.9, AY, ZN), (0.9, AY, -D), "red", 1.8, flicker=True)
     rivets([(x, y) for x in (BX0 + 0.4, BX1 - 0.4) for y in (BY0 + 0.16, BY1 - 0.16)], -D - 0.001, 0.024, "steel_dk")
     for (x, y, r_) in ((-2.2, 0.38, 0.05), (0.9, -0.05, 0.045), (-0.4, 0.42, 0.04)):
@@ -335,7 +338,7 @@ def bubbles():
     small highlight arc; one ring dead). A wavy blue water line runs under the board."""
     D = 0.1
     for x in (-2.6, -0.9, 0.8, 2.6):
-        box("BackPost", x - 0.04, x + 0.04, -0.6, 0.6, -0.04, 0.0, "steel_dk", collide=False)
+        box("BackPost", x - 0.04, x + 0.04, -0.56, 0.6, -0.04, 0.0, "steel_dk", collide=False)
     BX0, BX1, BY0, BY1 = -3.25, 1.7, -0.25, 0.55
     hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.3, 5) for z in (-D, -0.04)], "paint", collide=False)
     outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.27, 5), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.23, 5)
@@ -351,7 +354,7 @@ def bubbles():
         neon_line(pts, ZN, mk, r=0.02 if rad > 0.15 else 0.015, base="NeonDead" if mk == "dark" else "NeonBubble")
         if rad > 0.15:  # the highlight
             arc = [(cx + rad * 0.6 * math.cos(a), cy + rad * 0.6 * math.sin(a)) for a in (2.0, 2.4, 2.8)]
-            neon_line(arc, ZN, "dark" if mk == "dark" else mk, r=0.012, base="NeonBubble")
+            neon_line(arc, ZN, "dark" if mk == "dark" else mk, r=0.012, base="NeonBubble", back=-D + 0.004 * k)
         tube("NeonPost", (cx, cy - rad, -D + 0.004 * k), (cx, cy - rad, ZN), 0.008, "sg_chrome", 4)
     sign_lamp((2.45, -0.35, ZN), (2.45, -0.35, -D), "cyan", 1.8)
     sign_lamp((3.0, 0.2, ZN), (3.0, 0.2, -D), "pink", 1.5, flicker=True)
@@ -380,11 +383,9 @@ def rialto():
     CXL = (LX0 + LX1) / 2
     for i, ch in enumerate("RIALTO"):
         y0 = 1.02 - 0.42 * i
-        neon_word(ch, CXL + 0.17, y0, 0.34, 0.32, 0.5, ZN, "neon_red", dead=((0,) if i == 3 else ()), r=0.026, base="NeonWord%d" % i)
-        if i in (0, 2, 5):
-            tube("NeonPost", (CXL, y0 - 0.03, -D - 0.04), (CXL, y0 - 0.03, ZN), 0.008, "sg_chrome", 4)
-    neon_line([(LX0 + 0.34, LY1 - 0.1), (LX1 - 0.34, LY1 - 0.1)], ZN, "neon_pink", r=0.016, base="NeonCap")
-    neon_line([(LX0 + 0.34, LY0 + 0.1), (LX1 - 0.34, LY0 + 0.1)], ZN, "neon_pink", r=0.016, base="NeonFoot")
+        neon_word(ch, CXL + 0.17, y0, 0.34, 0.32, 0.5, ZN, "neon_red", dead=((0,) if i == 3 else ()), r=0.026, base="NeonWord%d" % i, back=-D - 0.04)
+    neon_line([(LX0 + 0.34, LY1 - 0.1), (LX1 - 0.34, LY1 - 0.1)], ZN, "neon_pink", r=0.016, base="NeonCap", back=-D - 0.04)
+    neon_line([(LX0 + 0.34, LY0 + 0.1), (LX1 - 0.34, LY0 + 0.1)], ZN, "neon_pink", r=0.016, base="NeonFoot", back=-D - 0.04)
     for k in range(12):
         y = LY0 + 0.3 + 0.21 * k
         for x in (LX0 + 0.12, LX1 - 0.12):
