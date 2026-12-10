@@ -210,6 +210,7 @@ const INFO: Dictionary = {
 	"movement:fatigue_gravity_max": ["Fatigue gravity max (x)", "Fatigue gravity can't go past this. 6 = 600%."],
 	"movement:door_slam_speed": ["Door slam speed (m/s)", "Running into a shut door at least this fast flings it open."],
 	"movement:door_fling_ahead": ["Door fling look-ahead (sec)", "A door this many seconds ahead at your speed flings open before you reach it."],
+	"movement:door_fling_cone_deg": ["Door fling angle (degrees)", "A door flings only when you run within this angle of straight at it."],
 	"movement:rocket_flame_time": ["Rocket flame time (sec, unused)", "Not read by the game right now: changing it does nothing."],
 }
 

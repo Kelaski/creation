@@ -9,6 +9,7 @@
 
 **Changed**
 - UAV is reworked: using it shows every enemy through walls for 5 seconds (robots too in Scrapyard), to you and your team, then it cools down for 15 seconds. The pulses are gone.
+- Doors fling open only when you run straight at them, and only once you're close. They snap open fast enough that you never hit them, and running into an open door flings it back the other way.
 - Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
 - The bat is reworked. Each swing dashes you where you aim (up included), adding speed up to 15 m/s, and hits anyone in a 3 m long, 2 m wide and tall box in front of you for the whole half-second swing. Damage starts at 25 and climbs fast above 12 m/s. Swings come every 1.75 seconds, shown by a bar on the HUD, the gun a bat kill launches does 300 damage, and the bat no longer gives extra health or run speed.
 - The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
