@@ -108,3 +108,14 @@ Standing modeling rule: anything mounted on a surface lies in that surface's pla
 gap. `lib.empty(..., lean_deg=)` leans a marker with its wall; `tests/headless/sign_mount_check`
 measures every wall-mounted sign against its wall (tilt 3 cm, gap 5 cm). It found and fixed the tilt
 arcade's sign (upright on a 25 degree leaning front) and the stepped block's (10 cm off its wall).
+
+## Round 3 (keter, 2026-12-10: 1 A, 2 A, 3 A, 4 A)
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Edges | No blocker or invisible walls along the map edge, and the edge ground stays walkable all the way round, no dead ends | keter removed edge blockers on 12-07; flow | the ring makes spawns unsafe |
+| Rim | Three backdrop pieces outside the play area (water tower, fallen overpass, grain silo) plus one redesigned, unique dome; not enterable, no perches; junkyard dropped | fills the edge without clutter | the edge looks empty or cluttered in screenshots |
+| Blown walls | Every building has at least one blown wall to run through; fire station, motel and laundromat have a full route in one side and out another | flow with cover left | buildings feel too open or too closed in playtests |
+| Slide holes | Four or five across the map, slide only, hidden behind rubble, a dumpster or weeds, alley to interior; none faces a spawn or zone | secrets that reward movement | they are never found, or abused |
+| Windows (assumed, not objected to) | About half open on every wall, mixed, open ones where a jump or wall-run lands | keter: random, flowing with movement | keter gives a different share |
+
+Map building stays paused until keter says go (2026-12-10).
