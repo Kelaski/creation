@@ -81,9 +81,9 @@ def _slots(side):
 
 
 SIDES = ((WF_F, 0.0, X1, [DOOR_FRONT] + CORNER_F + _slots("F"), (0.0, CORNER_F[1][0] - 0.2)),
-         (WF_B, 0.0, X1, BLOWN_BACK + _slots("S"), None),
+         (WF_B, 0.0, X1, BLOWN_BACK + [SLIDE_HOLE] + _slots("S"), None),
          (WF_W, 0.0, Z1, BLOWN_W + _slots("W"), None),
-         (WF_E, 0.0, Z1, [SLIDE_HOLE] + CORNER_E + _slots("E"), (CORNER_E[1][1] + 0.2, Z1)))
+         (WF_E, 0.0, Z1, CORNER_E + _slots("E"), (CORNER_E[1][1] + 0.2, Z1)))
 for (W, a0, a1, holes, cor) in SIDES:
     g = _grow(holes, 0.5 if W in (WF_B, WF_W) else 0.14)
     band(W, a0, a1, 0.0, 0.4, 0.04, "city_concrete", g)
@@ -133,10 +133,10 @@ for k in range(14):
         a, y = r.uniform(SLIDE_HOLE[0], SLIDE_HOLE[1]), SLIDE_HOLE[3] + r.uniform(0.0, 0.1)
     else:
         a, y = (SLIDE_HOLE[0] - r.uniform(0.0, 0.07)) if side == "l" else (SLIDE_HOLE[1] + r.uniform(0.0, 0.07)), r.uniform(0.2, SLIDE_HOLE[3])
-    for W in (WF_E, WF_E.inner(T)):
+    for W in (WF_B, WF_B.inner(T)):
         W.obox("BrokenBrick", a, y, 0.02, r.uniform(0.07, 0.12), r.uniform(0.03, 0.045), 0.02, r.choice(("brick", "brick_dk")), tilt=r.uniform(-18, 18))
-for (a, sd) in ((7.5, 31), (8.3, 32), (9.1, 34)):
-    tuft("Weeds", WF_E.P(a, 0.0, 0.5), 0.75, 7530 + sd)
+for (a, sd) in ((7.3, 31), (8.15, 32), (8.85, 34)):
+    tuft("Weeds", WF_B.P(a, 0.0, 0.5), 0.75, 7530 + sd)
 
 # ---------------------------------------------------------------- apartment B's torn corner
 r = rnd(7551)

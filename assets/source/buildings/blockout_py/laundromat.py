@@ -55,7 +55,7 @@ DOOR_FRONT = (3.9, 5.1, 0.0, 2.4)          # the street door, its glass door gon
 BLOWN_W = [(2.0, 5.0, 0.0, 2.9), (2.6, 4.4, 2.9, 3.4)]    # the wash hall's west wall, blown in (along z)
 DOOR_BACK = (3.4, 4.6, 0.0, 2.3)           # back partition: wash hall to the corridor
 BLOWN_BACK = [(0.6, 2.5, 0.0, 2.8), (1.0, 2.1, 2.8, 3.3)]  # the back room's back wall, blown out
-SLIDE_HOLE = (7.7, 8.9, 0.0, 1.25)         # east wall at the corridor's end: slide-only (crouch height 1.01)
+SLIDE_HOLE = (7.65, 8.65, 0.0, 1.25)       # back wall at the stair's foot, onto the back alley: slide-only (crouch height 1.01)
 DOOR_A = (1.6, 2.8, 4.0, 6.3)              # floor 2, hall to apartment A
 DOOR_B = (5.8, 7.0, 4.0, 6.3)              # floor 2, hall to apartment B
 CORNER_F = [(6.6, X1, 5.0, TOP), (5.9, 6.6, 6.2, TOP)]    # apartment B's front corner, torn open
@@ -67,11 +67,11 @@ F_OPEN, S_OPEN, W_OPEN, E_OPEN = _win("F"), _win("S"), _win("W"), _win("E")
 # ---------------- Outer walls ----------------
 wall_x("WallFront", 0.0, T, 0.0, X1, 0.0, TOP, [DOOR_FRONT] + CORNER_F + F_OPEN, top_crest=True, high=0.0)
 _boards("F", boards_x, 0.0, -1)
-wall_x("WallBack", Z1 - T, Z1, 0.0, X1, 0.0, TOP, BLOWN_BACK + S_OPEN, top_crest=True, high=Z1)
+wall_x("WallBack", Z1 - T, Z1, 0.0, X1, 0.0, TOP, BLOWN_BACK + [SLIDE_HOLE] + S_OPEN, top_crest=True, high=Z1)
 _boards("S", boards_x, Z1, 1)
 wall_z("WallWest", 0.0, T, 0.0, Z1, 0.0, TOP, BLOWN_W + W_OPEN, top_crest=True, high=0.0)
 _boards("W", boards_z, 0.0, -1)
-wall_z("WallEast", X1 - T, X1, 0.0, Z1, 0.0, TOP, [SLIDE_HOLE] + CORNER_E + E_OPEN, top_crest=True, high=X1)
+wall_z("WallEast", X1 - T, X1, 0.0, Z1, 0.0, TOP, CORNER_E + E_OPEN, top_crest=True, high=X1)
 _boards("E", boards_z, X1, 1)
 
 # ---------------- Slabs and the stair ----------------
