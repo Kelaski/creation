@@ -217,7 +217,22 @@ func _late_shot_ceiling() -> void:
 	await _park(v)
 
 
+## From full health (100): 3 headshots or 5 body shots kill, one fewer never does (Sharpshooter's
+## 1.2 included). Past the falloff: 4 or 7. A magazine holds 25.
+func _ar_shots_to_kill() -> void:
+	var ar: RifleStats = Weapons.of("ar") as RifleStats
+	var hp: float = Weapons.max_hp("ar")
+	for c: Array in [["head", ar.head, 3], ["body", ar.body, 5], ["far head", ar.head_far, 4], ["far body", ar.body_far, 7]]:
+		var dmg: float = c[1]
+		var n: int = c[2]
+		_check(ceili(hp / dmg) == n, "AR %s shots to kill: %d (got %d at %.1f damage)" % [c[0], n, ceili(hp / dmg), dmg])
+	_check(ar.head * 1.2 * 2.0 < hp, "two Sharpshooter headshots don't kill")
+	_check(ar.max_damage >= ar.head, "the host accepts a headshot's damage")
+	_check(ar.mag == 25, "AR magazine holds 25 (%d)" % ar.mag)
+
+
 func _ar_damage() -> void:
+	_ar_shots_to_kill()
 	_equip("ar")
 	var v: Player = await _new_victim(10.0)
 	_aim(10.0, 1.0)
@@ -229,7 +244,7 @@ func _ar_damage() -> void:
 	_equip("ar")
 	_aim(10.0, 1.4)  # the head sphere's middle (decision 2026-12-07-player-model-hitboxes)
 	await _fire()
-	_check(is_equal_approx(_hp(v), 75.0), "AR head at 10 m does 25 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 66.0), "AR head at 10 m does 34 (hp %.1f)" % _hp(v))
 	_combat.register(v)
 	await _put(v, SHOOTER_POS + Vector3(0, 0, -30.0))
 	_equip("ar")
@@ -585,7 +600,7 @@ func _sharpshooter_headshot() -> void:
 	_confirms.clear()
 	await _fire()
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
-	_check(is_equal_approx(_hp(v), 100.0 - ar.head * 1.2), "Sharpshooter AR headshot does 25 x 1.2 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 100.0 - ar.head * 1.2), "Sharpshooter AR headshot does 34 x 1.2 (hp %.1f)" % _hp(v))
 	_check(not _confirms.is_empty() and _confirms[0][2] and is_equal_approx(_confirms[0][1], ar.head * 1.2), "hit_confirmed carries the multiplied head damage")
 	_p.slots.passive = null
 	await _park(v)
