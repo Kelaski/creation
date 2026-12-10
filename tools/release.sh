@@ -18,6 +18,20 @@
 # build settings, like the export templates). Archives land in build/releases/<tag>/, named
 # creation-auto-update-windows.zip / -linux.tar.gz (no version: the game updates itself in place).
 # Nothing here runs on push or merge: a release happens only when this is run.
+#
+# The dev test channel (docs/decisions/2026-12-09-dev-channel.md): a `dev` branch holds main plus
+# the PRs being tested; its builds are GitHub prereleases tagged dev-v2026.12.10.1 (own counter),
+# packed as creation-dev-windows.zip / -linux.tar.gz with an override.cfg that renames the game
+# "<name> DEV" (own window title and user data). Only the test client updates to them.
+#
+#   tools/release.sh dev-add <branch>...  merge these branches into dev and push it
+#   tools/release.sh dev-reset            reset dev to main (after a live release) and push it
+#   tools/release.sh dev-notes            the commits on dev since the last dev build
+#   tools/release.sh dev-build            export + package + check a dev build of origin/dev (tag dev-v<today>.0)
+#   tools/release.sh dev-publish <notes.md>
+#                                         build dev, then create the dev tag and prerelease
+#
+# Dev patch notes are written from dev-notes for each dev build; unreleased.md is left alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=$(pwd)
@@ -28,6 +42,11 @@ for c in python3 python py; do command -v "$c" >/dev/null && "$c" -c "" 2>/dev/n
 CACHE=${CREATION_RELEASE_CACHE:-$HOME/.cache/creation-release}
 WT=$CACHE/worktree
 TAG_GLOB='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]*'
+DEV_TAG_GLOB="dev-$TAG_GLOB"
+DEV_BRANCH=dev
+DEV_REF=origin/$DEV_BRANCH
+DEV_WT=$CACHE/dev-merge
+DEV_SUFFIX=" DEV"  # net/dev_channel.gd NAME_SUFFIX
 NOTES_DIR=docs/release-notes
 UNRELEASED=$NOTES_DIR/unreleased.md
 NOTES_TEMPLATE='**New**
@@ -41,9 +60,10 @@ die() { echo "release: $*" >&2; exit 1; }
 
 last_tag() { git describe --tags --abbrev=0 --match "$TAG_GLOB" "$1" 2>/dev/null || true; }
 
+# next_tag [prefix]: the next free tag today, e.g. v2026.12.10.2 or (prefix dev-) dev-v2026.12.10.1.
 next_tag() {
 	local base n
-	base="v$(date +%Y.%m.%d)"
+	base="${1:-}v$(date +%Y.%m.%d)"
 	git fetch -q --tags origin || true
 	n=1
 	while git rev-parse -q --verify "refs/tags/$base.$n" >/dev/null; do n=$((n + 1)); done
@@ -122,6 +142,16 @@ cmd_build() {
 	for p in windows linux; do printf '%s
 %s
 ' "$tag" "$sha" >"$stage/$p/version.txt"; done
+	# A dev test build renames the game: its own window title and its own user data folder
+	# (Godot reads override.cfg beside an exported game). DevChannel copies live settings once.
+	if [[ $tag == dev-v* ]]; then
+		local game_name
+		game_name=$(tr -d '\r' <"$WT/project.godot" | sed -n 's/^config\/name="\(.*\)"$/\1/p' | head -1)
+		[ -n "$game_name" ] || die "no config/name in project.godot"
+		for p in windows linux; do
+			printf '[application]\n\nconfig/name="%s%s"\n' "$game_name" "$DEV_SUFFIX" >"$stage/$p/override.cfg"
+		done
+	fi
 	cp "$stage"/*.log "$out/"
 
 	[ -n "$PY" ] || die "no Python found"
@@ -192,9 +222,88 @@ cmd_publish() {
 	fi
 }
 
+# ---- The dev test channel
+
+# dev_checkout: the dev branch as on GitHub, in its own worktree ($DEV_WT), never the editor's.
+dev_checkout() {
+	git fetch -q origin
+	git rev-parse -q --verify "$DEV_REF" >/dev/null || die "no $DEV_BRANCH branch on GitHub yet: run dev-reset first"
+	mkdir -p "$CACHE"
+	if [ ! -e "$DEV_WT/.git" ]; then
+		git worktree prune
+		git worktree add -q --detach "$DEV_WT" "$DEV_REF"
+	fi
+	git -C "$DEV_WT" merge --abort 2>/dev/null || true
+	git -C "$DEV_WT" checkout -q --detach "$DEV_REF"
+	git -C "$DEV_WT" reset -q --hard "$DEV_REF"
+	git -C "$DEV_WT" clean -qfd
+}
+
+cmd_dev_add() {
+	[ $# -gt 0 ] || die "dev-add needs the branches to merge"
+	dev_checkout
+	local b
+	for b in "$@"; do
+		git -C "$DEV_WT" fetch -q origin "$b" || die "no branch $b on GitHub"
+		if ! git -C "$DEV_WT" merge -q --no-ff --no-edit -m "merge $b into $DEV_BRANCH for testing" FETCH_HEAD; then
+			git -C "$DEV_WT" merge --abort || true
+			die "$b doesn't merge cleanly into $DEV_BRANCH; nothing was pushed"
+		fi
+	done
+	git -C "$DEV_WT" push -q origin "HEAD:refs/heads/$DEV_BRANCH"
+	echo "== $DEV_BRANCH is now $(git -C "$DEV_WT" log -1 --format='%h %s')"
+}
+
+cmd_dev_reset() {
+	git fetch -q origin
+	# The lease is dev as last fetched (empty: it must not exist yet), so nobody's newer push is lost.
+	git push -q --force-with-lease="refs/heads/$DEV_BRANCH:$(git rev-parse -q --verify "$DEV_REF" || true)" origin "origin/main:refs/heads/$DEV_BRANCH"
+	echo "== $DEV_BRANCH reset to main ($(git rev-parse --short origin/main))"
+}
+
+cmd_dev_notes() {
+	local prev
+	git fetch -q origin
+	git rev-parse -q --verify "$DEV_REF" >/dev/null || die "no $DEV_BRANCH branch on GitHub yet"
+	prev=$(git describe --tags --abbrev=0 --match "$DEV_TAG_GLOB" "$DEV_REF" 2>/dev/null || true)
+	[ -n "$prev" ] || prev=$(last_tag "$DEV_REF")
+	echo "# commits on $DEV_BRANCH since ${prev:-the start}"
+	if [ -n "$prev" ]; then
+		git log --no-merges --format='- %s' "$prev..$DEV_REF"
+	else
+		git log --no-merges --format='- %s' "$DEV_REF"
+	fi
+}
+
+cmd_dev_publish() {
+	local notes=${1:-} sha tag out clean
+	[ -n "$notes" ] && [ -f "$notes" ] || die "dev-publish needs a notes file (write it from dev-notes)"
+	command -v gh >/dev/null || die "gh (GitHub CLI) not found"
+	git fetch -q origin
+	sha=$(git rev-parse --verify "$DEV_REF^{commit}") || die "no $DEV_BRANCH branch on GitHub yet"
+	mkdir -p "$CACHE"
+	clean=$CACHE/dev-notes.md
+	clean_notes <"$notes" >"$clean"
+	grep -q '^- ' "$clean" || die "no patch notes in $notes"
+	echo "== dev patch notes"; cat "$clean"
+	tag=$(next_tag dev-)
+	cmd_build "$sha" "$tag"
+	out=$REPO/build/releases/$tag
+	cp "$clean" "$out/notes.md"
+	echo "== publishing $tag (prerelease)"
+	gh release create "$tag" --prerelease --target "$sha" --title "DEV $tag ($(date '+%b %-d, %H:%M'))" --notes-file "$out/notes.md" \
+		"$out/creation-dev-windows.zip" "$out/creation-dev-linux.tar.gz"
+	git fetch -q --tags origin
+}
+
 case "${1:-}" in
 	notes) shift; cmd_notes "$@" ;;
 	build) shift; cmd_build "${1:-origin/main}" ;;
 	publish) shift; cmd_publish "$@" ;;
-	*) sed -n '2,19p' "$0"; exit 1 ;;
+	dev-add) shift; cmd_dev_add "$@" ;;
+	dev-reset) cmd_dev_reset ;;
+	dev-notes) cmd_dev_notes ;;
+	dev-build) cmd_build "$(git fetch -q origin; git rev-parse --verify "$DEV_REF^{commit}")" "dev-v$(date +%Y.%m.%d).0" ;;
+	dev-publish) shift; cmd_dev_publish "$@" ;;
+	*) sed -n '2,33p' "$0"; exit 1 ;;
 esac

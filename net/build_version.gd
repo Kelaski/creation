@@ -6,11 +6,21 @@ extends RefCounted
 ## (docs/decisions/2026-12-03-releases.md).
 
 const FILE: String = "version.txt"
+## Tags of the dev test channel start with this: dev-v2026.12.10.1 (docs/decisions/2026-12-09-dev-channel.md).
+const DEV_PREFIX: String = "dev-"
 
 
-## A release tag as numbers: "v2026.12.04.2" -> [2026, 12, 4, 2]; anything else -> [].
+## Whether `tag` is a build of the dev test channel (a GitHub prerelease), not a live release.
+static func is_dev(tag: String) -> bool:
+	return tag.begins_with(DEV_PREFIX + "v")
+
+
+## A release tag as numbers: "v2026.12.04.2" (or the dev build "dev-v2026.12.04.2") ->
+## [2026, 12, 4, 2]; anything else -> [].
 static func parse(tag: String) -> Array[int]:
 	var out: Array[int] = []
+	if is_dev(tag):
+		tag = tag.substr(DEV_PREFIX.length())
 	if not tag.begins_with("v"):
 		return out
 	var parts: PackedStringArray = tag.substr(1).split(".")
@@ -23,8 +33,11 @@ static func parse(tag: String) -> Array[int]:
 	return out
 
 
-## Whether release `a` came after release `b` (false if either isn't a release tag).
+## Whether release `a` came after release `b` (false if either isn't a release tag, or one is a
+## dev build and the other live: the two channels never replace each other).
 static func is_newer(a: String, b: String) -> bool:
+	if is_dev(a) != is_dev(b):
+		return false
 	var x: Array[int] = parse(a)
 	var y: Array[int] = parse(b)
 	if x.is_empty() or y.is_empty():
@@ -60,4 +73,7 @@ static func current() -> Dictionary:
 
 
 static func label_text(v: Dictionary) -> String:
-	return str(v.get("tag", "")) if not v.is_empty() else "dev build"
+	var tag: String = str(v.get("tag", ""))
+	if is_dev(tag):
+		return "DEV " + tag.substr(DEV_PREFIX.length())
+	return tag if not v.is_empty() else "dev build"
