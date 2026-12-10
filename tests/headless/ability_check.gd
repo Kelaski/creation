@@ -48,7 +48,7 @@ func _ready() -> void:
 	await _bubble_break_request_once()
 	await _reloader_refills_once_per_window()
 	await _reloader_waits_for_a_new_click()
-	await _cooldown_kill_cuts_cooldown()
+	await _cooldown_kill_resets_cooldown()
 	await _killstreak_stacks_and_resets()
 	await _trackstar_weapon_hooks()
 	await _kill_bonus_applies_once_across_replays()
@@ -565,16 +565,12 @@ func _reloader_waits_for_a_new_click() -> void:
 	_equip("", "")
 
 
-func _cooldown_kill_cuts_cooldown() -> void:
+func _cooldown_kill_resets_cooldown() -> void:
 	_equip(WARP, COOLDOWN_KILL)
-	var ck: CooldownKillAbility = _p.slots.passive as CooldownKillAbility
 	await _place(Vector3(0, 0.05, 0))
 	_p.slots.active_cd = 12.0
 	await _kill_and_run("c1")
-	_check(absf(_p.slots.active_cd - (12.0 - ck.per_kill)) < 0.1, "Cooldown Kill: a kill takes %.0f s off (%.2f left)" % [ck.per_kill, _p.slots.active_cd])
-	await _kill_and_run("c2", 3)
-	await _kill_and_run("c3", 3)
-	_check(_p.slots.active_cd == 0.0, "...never below zero (%.2f)" % _p.slots.active_cd)
+	_check(_p.slots.active_cd == 0.0, "Cooldown on Kill: a kill resets the whole cooldown (%.2f left)" % _p.slots.active_cd)
 	_equip("", "")
 
 

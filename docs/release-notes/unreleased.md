@@ -4,6 +4,7 @@
 - The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
+- The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off.
 - Damage numbers and name tags are 25% bigger by default.
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
 - The world's light is a little warmer, from day through dusk.
