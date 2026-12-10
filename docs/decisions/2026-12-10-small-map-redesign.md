@@ -127,3 +127,9 @@ later. Each of the six new buildings gets a bespoke themed sign in its own gener
 fire station: enamel shield and bell; motel: neon arrow with VACANCY; diner: neon script and a
 coffee cup; gas station: tall price pylon; laundromat: neon bubbles; cinema: vertical blade over a
 marquee. Shapes are proposals; each lit by its own lamps or neon and checked by sign_mount_check.
+
+## Doors swing fully both ways (keter, relayed by the coordinator 2026-12-10)
+Every door on the rebuilt small map can swing fully open both ways: 90 degrees to each side, with
+nothing in the building blocking the leaf (no furniture, wall return, step, rubble or prop inside
+either swept quarter-circle). To build: keep both swept quarters clear when placing interiors and
+destruction, and prove it with a headless check that sweeps each door leaf through -90 .. +90.
