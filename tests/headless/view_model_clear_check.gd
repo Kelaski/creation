@@ -147,13 +147,18 @@ func _punch(id: String) -> void:
 				t += 1.0 / hz
 				back = maxf(back, _vm.position.z - rest.origin.z)
 				up = maxf(up, rad_to_deg(_vm.rotation.x - rest.basis.get_euler().x))
-			var want: Vector2 = Vector2(0.02, 0.06) if ads > 0.0 else Vector2(0.03, 0.08)
+			var want: Vector2 = Vector2(0.008, 0.025) if ads > 0.0 else Vector2(0.012, 0.035)
 			_check(back > want.x and back < want.y, "%s: %s a shot punches it back %.1f cm (%d Hz)" % [id, how, back * 100.0, int(hz)])
-			_check(up > 0.3 and up < 2.5, "%s: %s with little muzzle rise (%.1f degrees, %d Hz)" % [id, how, up, int(hz)])
+			_check(up > 0.15 and up < 1.0, "%s: %s with little muzzle rise (%.1f degrees, %d Hz)" % [id, how, up, int(hz)])
 			_vm._process(_interval() - t)
 			_check(_vm.position.distance_to(rest.origin) < 0.001 and _vm.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()) < 0.002,
 				"%s: %s home again before the next shot (%d Hz, %.1f mm off)" % [id, how, int(hz), _vm.position.distance_to(rest.origin) * 1000.0])
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+	if WeaponModel.PUNCH.has(id):  # the side-to-side roll is the shake: kept small
+		var ends: Array = WeaponModel.PUNCH[id]
+		var hip_roll: float = (ends[0] as Vector3).z
+		var aim_roll: float = (ends[1] as Vector3).z
+		_check(hip_roll <= 0.8 and aim_roll <= 0.3, "%s: a shot rolls the gun only a little (%.2f hip, %.2f aimed degrees)" % [id, hip_roll, aim_roll])
 
 
 ## Aimed (as CoD): the sights close to the eye and the stock out of view.

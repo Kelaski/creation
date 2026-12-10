@@ -11,6 +11,6 @@ User, 2026-12-09: "lets make a real recoil pattern". Before this the AR (like th
 | Hip vs aimed (Q5) | **Same path, scaled by the gun's kick; aimed is 65% of hip (80% showed no clear jump over aimed, 50% felt too low; keter 2026-12-09)** (`kick + ads_kick`), so aiming always kicks less | Matches the earlier "aim less than hip" rule | — |
 | Scope (Q6) | **The AR only**; spread unchanged; other guns keep the straight kick (empty `pattern`) | keter's pick | other guns get patterns |
 
-- **Pattern:** `RifleStats.pattern` is a `PackedVector2Array`: shot n kicks by `pattern[n] * kick * 0.35` degrees (x sideways, + right; y up); the last point holds past the end. Its first points climb 2x the old straight kick's size; over a 20-round mag it adds up to about the old total.
+- **Pattern:** `RifleStats.pattern` is a `PackedVector2Array`: shot n kicks by `pattern[n] * kick * 0.35` degrees (x sideways, + right; y up); the last point holds past the end. Its first points climb 2x the old straight kick's size; over its first 20 rounds it adds up to about the old total (shots 21 to 25 hold the last point).
 - **Where:** `RecoilState` (combat/recoil_state.gd) keeps your place per shooter; `Effects._kick` applies it to your own look (pitch and yaw) and `_process` gives the return. The path depends on the shot number only, so nothing is synced: it moves your input like the straight kick did. Not rollback state.
 - Kick values: the AR's `kick` is 2.64 (hip, keter cut it 20% from 3.3) and `ads_kick` -0.924 (aimed total 1.716).
