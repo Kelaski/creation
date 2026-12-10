@@ -43,7 +43,7 @@ func _ready() -> void:
 	d["tag_pos"] = Vector3(-6, 0, 20)
 	tm.state.apply_dict(d)
 	tm.state_changed.emit()
-	combat.scan._reveal(enemy, 3, true)
+	_p.slots.uav_t = 60.0  # your UAV shows the enemy
 	for i: int in 20:
 		await get_tree().process_frame
 	var s: AbilitySlots = _p.slots

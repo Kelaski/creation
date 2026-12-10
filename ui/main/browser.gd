@@ -6,7 +6,7 @@ extends Control
 signal back_pressed
 signal join_pressed(lobby_id: int)
 
-const MODE_NAMES: Dictionary[String, String] = {"ffa": "Free for all", "tag": "Tag"}
+const MODE_NAMES: Dictionary[String, String] = {"ffa": "Free for all", "tag": "Tag", "scrapyard": "Scrapyard"}
 ## Host, mode, players, version, status: the list's columns (the header row in the scene matches).
 const COLUMN_WIDTHS: Array[float] = [200.0, 110.0, 80.0, 90.0, 100.0]
 const COLUMN_NAMES: PackedStringArray = ["HOST", "MODE", "PLAYERS", "VERSION", "STATUS", ""]  ## the last over Join

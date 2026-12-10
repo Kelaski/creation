@@ -22,7 +22,7 @@ const BLURBS: Dictionary = {
 	"shotgun": "Deadly up close, re-chambers between shots.",
 	"sniper": "Long-range scope, one heavy shot at a time.",
 	"gl": "Grenades that burst near players and knock them back.",
-	"bat": "Melee: more health and speed; hits harder the faster you move.",
+	"bat": "Melee: each swing dashes you where you aim; hits harder the faster you move.",
 }
 
 const DEFAULT_MAX_HP: float = 100.0  # before a player has a weapon
@@ -37,7 +37,10 @@ static func of(id: String) -> WeaponStats:
 ## The most damage the host accepts from one shot.
 static func max_damage(id: String) -> float:
 	if id == "thrown":
-		return (DATA["bat"] as BatStats).thrown_damage
+		# Through of(): property access on the const DATA entry is folded at compile time, so a
+		# changed thrown_damage (Dev Balancing, a check) would never be seen.
+		var bat: BatStats = of("bat") as BatStats
+		return bat.thrown_damage if bat != null else DEFAULT_MAX_DAMAGE
 	var w: WeaponStats = of(id)
 	return w.max_damage if w != null else DEFAULT_MAX_DAMAGE
 
@@ -47,11 +50,10 @@ static func max_hp(id: String) -> float:
 	return w.max_hp if w != null else DEFAULT_MAX_HP
 
 
-## Bat momentum: base damage, compounding for every m/s above your sprint speed, up to its cap.
-static func bat_damage(speed: float, sprint_speed: float) -> float:
-	var bat: BatStats = DATA["bat"]
-	var over: float = maxf(0.0, speed - sprint_speed)
-	return minf(bat.dmg * pow(bat.speed_factor, over), bat.max_damage)
+## Bat momentum: base damage, plus more for every m/s (in any direction) above its threshold, up
+## to its cap.
+static func bat_damage(speed: float) -> float:
+	return (DATA["bat"] as BatStats).damage_at(speed)
 
 
 static func display_name(id: String) -> String:
@@ -82,6 +84,7 @@ static func describe(id: String) -> String:
 	var w: WeaponStats = of(id)
 	if w == null:
 		return ""
+	var rate: float = 1.0 / (w as BatStats).swing_interval() if w is BatStats else w.rps
 	return "%s
 %.0f health · %s damage · %s shots/s" % [
-		str(BLURBS.get(id, "")), w.max_hp, w.damage_text(), String.num(w.rps, 2).trim_suffix("0").trim_suffix(".")]
+		str(BLURBS.get(id, "")), w.max_hp, w.damage_text(), String.num(rate, 2).trim_suffix("0").trim_suffix(".")]

@@ -18,6 +18,12 @@ extends Node
 ##   the debug overlay's text (ping, Steam delivery, the server's numbers)
 ##   RESULT: PASS or RESULT: FAIL. --wait=<seconds> is the limit for finding each other (300, and never more: a longer wait is a stall to report and look into).
 ## Never run two on one PC with one account.
+## --uav (both roles): both pick UAV in the lobby (the host starts once the friend has); in the
+##   match the host uses it at UAV_HOST_AT s, the friend at UAV_FRIEND_AT s, and each game samples
+##   what it shows (docs/decisions/2026-12-10-playtest-tweaks.md): during its own UAV the other
+##   player is highlighted through walls; during the other's it sees their UAV running (the drone)
+##   and highlights nobody; its own lasts about duration and then cools for `cd`. Prints UAV lines
+##   and fails on any of those. Use --play-s=40 or more.
 ## --local (both roles): no Steam; Main joins a server from its own flags, as server_net_check does
 ## (a server: the main scene with --server --port=<p> --dual-port=<d> --owner-token=<t>; host:
 ## --join=127.0.0.1 --port=<p> --owner-token=<t>; friend: --join=127.0.0.1 --port=<d>). Headless is fine.
@@ -28,6 +34,9 @@ const LEG_S: float = 0.8  ## seconds strafing one way
 const JUMP_EVERY_S: float = 2.5
 const TURN_RATE: float = 0.6  ## rad/s the view turns
 const SETTLE_S: float = 4.0  ## seconds of the match left out of the numbers (clock settling, shaders)
+const UAV_HOST_AT: float = 8.0  ## --uav: seconds into the match the host uses its UAV
+const UAV_FRIEND_AT: float = 22.0  ## ...and the friend
+const UAV_SAMPLE_S: float = 0.1
 
 var _role: String = ""
 var _log: FileAccess
@@ -55,6 +64,11 @@ var _mismatch_now: bool = false
 var _pos_before: Vector3 = Vector3.ZERO
 var _worst_mismatch_move: float = 0.0
 var _worst_normal_move: float = 0.0
+var _uav: bool = false  ## --uav
+var _uav_pressed: bool = false
+var _uav_next_sample: float = 0.0
+## --uav samples: [t, my uav_t, the other's uav_t as shown here, other revealed here, other alive, my active_cd]
+var _uav_samples: Array[Array] = []
 
 
 func _ready() -> void:
@@ -73,6 +87,8 @@ func _ready() -> void:
 			_host_id = a.trim_prefix("--host=").to_int()
 		elif a == "--local":
 			_local = true
+		elif a == "--uav":
+			_uav = true
 		elif a.begins_with("--wait="):
 			_wait_s = minf(a.trim_prefix("--wait=").to_float(), 300.0)
 	_log = FileAccess.open(path, FileAccess.WRITE)
@@ -147,6 +163,8 @@ func _run_host() -> void:
 		_end(false, "the lobby room never opened (hosting failed?)")
 		return
 	_say("STEP host is in its lobby room (lobby %d), waiting for the friend" % NetSession.steam.lobby_id)
+	if _uav:
+		Lobby.req_loadout.rpc_id(Lobby.HOST_ID, "ar", "uav", "")
 	var left: float = _wait_s
 	while Lobby.roster.size() < 2 and left > 0.0:
 		await get_tree().create_timer(POLL_S).timeout
@@ -155,6 +173,16 @@ func _run_host() -> void:
 	if not ok:
 		_end(false, "the friend never joined")
 		return
+	if _uav:
+		ok = await _until(func() -> bool:
+			for id: int in Lobby.roster:
+				if str(Lobby.roster[id].get("active", "")) != "uav":
+					return false
+			return true, 60.0)
+		if not ok:
+			_end(false, "--uav: both players never had UAV picked (%s)" % [Lobby.roster])
+			return
+		_say("STEP host: both have UAV")
 	_say("STEP host: the friend is in the lobby; starting")
 	await get_tree().create_timer(2.0).timeout
 	(_room().get_node(^"%Start") as Button).pressed.emit()
@@ -190,6 +218,10 @@ func _run_friend() -> void:
 		_end(false, "never got into a friend's lobby (joining: %s)" % _joining)
 		return
 	_say("STEP friend is in the lobby room")
+	if _uav:
+		await _until(func() -> bool: return _room() != null, 30.0)
+		Lobby.req_loadout.rpc_id(Lobby.HOST_ID, "ar", "uav", "")
+		_say("STEP friend picked UAV")
 	await _play()
 	_end(true, "played over Steam until the host left")
 
@@ -226,6 +258,7 @@ func _play() -> void:
 		await _until(func() -> bool: return _t >= _play_s, _play_s + 30.0)
 	else:
 		await _until(func() -> bool: return _main.get_node_or_null(^"Match") == null or _main.current_screen() is MainMenu, 300.0)
+	var uav_ok: bool = _uav_report() if _uav else true
 	var secs: float = maxf(_t - SETTLE_S, 0.001)
 	_say("MATCH %s: %.1f s measured, %d frames, replay frames %d (%.2f%%), replayed ticks %d, own-state mismatches %d (%.2f/s), largest own move in a mismatch frame %.3f m (in other frames %.3f m)" % [
 		_role, secs, _frames, _replay_frames, 100.0 * _replay_frames / maxi(_frames, 1), _replayed_ticks,
@@ -237,6 +270,8 @@ func _play() -> void:
 	for line: String in _lines:
 		_log.store_line(line)
 	_log.flush()
+	if not uav_ok:
+		_end(false, "--uav: what this game showed was wrong (UAV lines above)")
 
 
 func _process(delta: float) -> void:
@@ -246,7 +281,17 @@ func _process(delta: float) -> void:
 	var side: float = 1.0 if int(_t / LEG_S) % 2 == 0 else -1.0
 	var jump: bool = fmod(_t, JUMP_EVERY_S) < 0.1
 	_me.input.yaw = wrapf(_t * TURN_RATE, -PI, PI)
-	_me.input._latch(jump, false, false, false, Vector2(side, -0.4))
+	var use_at: float = UAV_HOST_AT if _role == "host" else UAV_FRIEND_AT
+	var ability: bool = _uav and not _uav_pressed and _t >= use_at
+	if ability:
+		_uav_pressed = true
+		_say("UAV %s presses UAV at %.2f s" % [_role, _t])
+	_me.input._latch(jump, false, false, ability, Vector2(side, -0.4))
+	if _uav and _t >= _uav_next_sample and _other != null and is_instance_valid(_other):
+		_uav_next_sample = _t + UAV_SAMPLE_S
+		var scan: UavScan = _scan()
+		var lit: bool = scan != null and scan.revealed_ids().has(_other.input.get_multiplayer_authority())
+		_uav_samples.append([_t, _me.slots.uav_t, _other.slots.uav_t, lit, _other.life.alive, _me.slots.active_cd])
 	if _other == null or not is_instance_valid(_other) or not _other.is_inside_tree() or _t < SETTLE_S:
 		_loop_start_us = -1
 		return
@@ -280,6 +325,52 @@ func _on_after_rollback() -> void:
 		_worst_mismatch_move = maxf(_worst_mismatch_move, moved)
 	else:
 		_worst_normal_move = maxf(_worst_normal_move, moved)
+
+
+func _scan() -> UavScan:
+	var m: Node = _main.get_node_or_null(^"Match")
+	if m == null or not m.has_method(&"combat"):
+		return null
+	var c: Combat = m.call(&"combat") as Combat
+	return c.scan if c != null else null
+
+
+## --uav: what this game showed, from the samples. True if it was right.
+func _uav_report() -> bool:
+	var u: UavAbility = load("res://abilities/active/uav.tres") as UavAbility
+	var mine: Array[float] = []  ## sample times with my UAV running
+	var mine_lit: int = 0
+	var mine_alive: int = 0
+	var theirs: Array[float] = []  ## sample times with only the other's running, as shown here
+	var theirs_lit: int = 0
+	var cd_after: float = -1.0
+	var was_on: bool = false
+	for s: Array in _uav_samples:
+		var my_on: bool = float(s[1]) > 0.0
+		var their_on: bool = float(s[2]) > 0.0
+		if my_on:
+			mine.append(float(s[0]))
+			if bool(s[4]):
+				mine_alive += 1
+				mine_lit += 1 if bool(s[3]) else 0
+		elif their_on:
+			theirs.append(float(s[0]))
+			theirs_lit += 1 if bool(s[3]) else 0
+		if was_on and not my_on and cd_after < 0.0:
+			cd_after = float(s[5])
+		was_on = my_on
+	var my_len: float = mine[-1] - mine[0] + UAV_SAMPLE_S if mine.size() > 0 else 0.0
+	var their_len: float = theirs[-1] - theirs[0] + UAV_SAMPLE_S if theirs.size() > 0 else 0.0
+	var lit_share: float = float(mine_lit) / maxf(float(mine_alive), 1.0)
+	_say("UAV %s: mine ran %.2f s (want %.1f), the other highlighted in %d of %d samples (%.0f%%), cooldown after it %.2f s (want about %.0f)" % [
+		_role, my_len, u.duration, mine_lit, mine_alive, 100.0 * lit_share, cd_after, u.cd])
+	_say("UAV %s: the other's UAV showed running here %.2f s; I highlighted them in %d of %d of those samples (want 0)" % [
+		_role, their_len, theirs_lit, theirs.size()])
+	var ok: bool = absf(my_len - u.duration) < 0.4 and mine_alive > 0 and lit_share >= 0.9 \
+			and cd_after > u.cd - 1.0 and cd_after <= u.cd \
+			and absf(their_len - u.duration) < 0.6 and theirs_lit == 0
+	_say("UAV %s: %s" % [_role, "PASS" if ok else "FAIL"])
+	return ok
 
 
 func _end(ok: bool, why: String) -> void:

@@ -31,12 +31,8 @@ signal registered(p: Player)
 signal shot_fx(shooter: int, ends: PackedVector3Array, weapon: String)
 ## The host's grenade went off here (on every game).
 signal grenade_burst(gid: int, pos: Vector3)
-## A UAV pulse from someone on this game's team (on the games it's sent to): UavScan shows it.
-signal uav_pulse(origin: Vector3, last: bool, team: int)
 ## Interlink: the host told this game `user` linked with `mate` (0: the link ended). Render-only.
 signal link_view_changed(user: int, mate: int)
-## Host: a UAV pulse went out from `user` to these players.
-signal uav_sent(user: int, origin: Vector3, last: bool, recipients: Array[int])
 
 const REGEN_DELAY: float = 8.0  ## TagRush game_state.gd
 const REGEN_RATE: float = 50.0
@@ -76,10 +72,12 @@ var now_tick: Callable = func() -> int: return NetworkTime.tick
 ## loadout screen's picks land (docs/decisions/2026-12-03-loadout-screen.md).
 var loadout_of: Callable = func(_id: int) -> Dictionary: return {}
 
+## Host: what else shots and blasts can hurt (Scrapyard's robots); null for none.
+var targets: CombatTargets
 var _lag: LagCompensation
 var _hazards: CombatHazards = CombatHazards.new(self)  ## blasts, Phantom stuck damage
-var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, UAV pulses, Grapple yanks (host)
-## UAV pulses this game was sent, and the enemies they show.
+var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, Grapple yanks (host)
+## UAV's wall highlight of enemies, as this game draws it (render-only).
 var scan: UavScan
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
 ## Interlink links as the host last told this game: who used it -> their partner. For drawing the
@@ -98,7 +96,8 @@ var _held: Dictionary[int, bool] = {}  ## dead players with the loadout screen o
 var _claims: Dictionary[int, Array] = {}  ## id -> [spawn handed out (Vector3), tick the claim ends]
 var _bubble: Dictionary[int, Array] = {}  ## id -> [host time it ends, shield health left]
 var _bubble_uses: Dictionary[int, int] = {}  ## id -> Bubble uses seen so far (a rise is a new bubble)
-var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
+var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved (and "swing<peer>@tick" of bat swing ticks) -> tick
+var _swings: Dictionary[int, Array] = {}  ## peer id -> [the tick their current bat swing began, {victim id: true} it has hurt]
 var _heal_dirty: Dictionary[int, bool] = {}
 var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
 # --- joiners
@@ -140,6 +139,7 @@ func register(p: Player) -> void:
 	var id: int = id_of(p)
 	if _players.get(id) != p:
 		p.weapon.shot.connect(_on_shot.bind(p))
+		p.weapon.swinging.connect(_on_swing.bind(p))
 		p.tree_exiting.connect(unregister.bind(p), CONNECT_ONE_SHOT)
 		_team.connect_player(p)
 		_players[id] = p
@@ -186,6 +186,7 @@ func unregister(p: Player) -> void:
 			d.erase(id)
 		_hazards.forget(id)
 		_team.forget(id)
+		_swings.erase(id)
 		link_view.erase(id)
 
 
@@ -285,11 +286,9 @@ func is_held(id: int) -> bool:
 	return _held.has(id)
 
 
-## Bat momentum damage from the speed the host sees the swinger moving at.
+## Bat momentum damage from the speed (vertical included) the host sees the swinger moving at.
 func bat_damage_for(p: Player) -> float:
-	var w: WeaponStats = p.weapon.stats()
-	var sprint: float = p.motor.tuning.sprint * (w.speed_mult if w != null else 1.0) * p.slots.speed_mult(p.motor)
-	return Weapons.bat_damage(Vector2(p.velocity.x, p.velocity.z).length(), sprint)
+	return Weapons.bat_damage(p.motor.velocity_now().length())
 
 
 # ---- Host: shots
@@ -336,14 +335,7 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 			for h: Dictionary in _hitscan(space, origin, dirs[0], sn.max_range, 1, true, at, skip, ends):
 				_acc(hits, p, h, sn.dmg_head if h.head else (sn.dmg_low if h.low else sn.dmg))
 		"bat":
-			var bat: BatStats = w as BatStats
-			var dmg: float = bat_damage_for(p)
-			var unused := PackedVector3Array()
-			for dir: Vector3 in dirs:
-				var res: Array[Dictionary] = _hitscan(space, origin, dir, bat.reach, 0, false, at, skip, unused)
-				if not res.is_empty():
-					_acc(hits, p, res[0], dmg)
-					break
+			pass  # the swing only shows here; its hit box is tested tick by tick (_on_swing)
 		"gl":
 			_hazards.launch_grenade(p, id, origin, dirs[0].normalized(), space)
 			return
@@ -354,8 +346,54 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 	for vid: int in hits:
 		var head: bool = hits[vid][1]
 		var cap: float = Weapons.max_damage(weapon) * (_head_mult(p) if head else 1.0)
+		if vid < 0:
+			targets.hurt(-vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon, head and weapon == "sniper")
+			continue
 		# A sniper headshot always kills: past Bubble, Juggernaut's extra health and any other buff.
 		hurt(vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon, head and weapon == "sniper")
+
+
+## The bat's swing is live on `tick` (PlayerWeapon.swinging): whoever its box touches, as the
+## swinger saw them, is hurt once per swing, with damage from the swinger's speed on this tick.
+## The box starts at the eye and keeps the aim `dir` the swing began with on `start_tick`. A wall
+## between the eye and the body part touched stops the hit (on this tick: a later one may land).
+func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
+	if not multiplayer.is_server():
+		return
+	if p.rollback.is_predicting():
+		return  # stale (guessed) input, as _on_shot
+	var id: int = id_of(p)
+	var key: String = "swing%d@%d" % [id, tick]
+	if _seen.has(key):
+		return  # a replay
+	_seen[key] = tick
+	var bat: BatStats = p.weapon.stats() as BatStats
+	if bat == null or dir.is_zero_approx() or not is_alive(p):
+		return
+	var at: int = _lag.rewind_tick(tick, p.input.view_tick)
+	if _lag.is_too_late(at, int(now_tick.call())):
+		return
+	var swing: Array = _swings.get(id, [])
+	if swing.is_empty() or int(swing[0]) != start_tick:
+		swing = [start_tick, {}]
+		_swings[id] = swing
+	var hurt_already: Dictionary = swing[1]
+	var fwd: Vector3 = dir.normalized()
+	var right: Vector3 = fwd.cross(Vector3.UP)
+	right = right.normalized() if right.length() > 0.001 else Basis(Vector3.UP, p.rotation.y).x  # aiming straight up or down
+	var basis := Basis(right, right.cross(fwd), -fwd)
+	var origin: Vector3 = p.motor.eye_position()
+	var half := Vector3(bat.box_width, bat.box_height, bat.reach) * 0.5
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var dmg: float = clampf(bat_damage_for(p), 0.0, Weapons.max_damage("bat"))
+	for h: Dictionary in _lag.box_players(origin + fwd * half.z, basis, half, at, _skip_for(id)):
+		var vid: int = id_of(h.player)
+		if hurt_already.has(vid):
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, h.point, MASK_WALLS)).is_empty():
+			continue
+		hurt_already[vid] = true
+		hurt(vid, id, dmg, false, "bat")
 
 
 ## Players a ray hits, nearest first, up to where walls stop it. `wall_pierce` walls up to
@@ -366,6 +404,14 @@ func _hitscan(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, max
 	var d: Vector3 = dir.normalized()
 	var limit: float = _wall_limit(space, from, d, max_dist, wall_pierce)
 	var hits: Array[Dictionary] = _lag.ray_players(from, d, limit, at, skip, pierce_players)
+	if targets != null:
+		# Targets as the shooter saw them: their view is as late as their players' (at) plus
+		# RobotSwarm's interpolation delay.
+		var rewind: float = maxf(float(int(now_tick.call()) - at), 0.0) / float(NetworkTime.tickrate) + RobotSwarm.INTERP_DELAY
+		hits.append_array(targets.ray(from, d, limit, rewind, pierce_players))
+		hits.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.dist < y.dist)
+		if not pierce_players and hits.size() > 1:
+			hits.resize(1)
 	ends.append(hits[0].point if not hits.is_empty() and not pierce_players else from + d * limit)
 	return hits
 
@@ -417,11 +463,13 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 		return
 	_ev_grenade_burst.rpc(gid, pos)
 	_hazards.blast(gid, shooter, pos)
+	if targets != null and is_inside_tree():
+		targets.blast(shooter, pos, get_viewport().find_world_3d().direct_space_state)
 
 
 ## An enemy of `shooter` is within `radius` of `pos` (sets a grenade off).
 func enemy_near(shooter: int, pos: Vector3, radius: float) -> bool:
-	return _hazards.enemy_near(shooter, pos, radius)
+	return _hazards.enemy_near(shooter, pos, radius) or (targets != null and targets.near(pos, radius))
 
 
 func _head_mult(p: Player) -> float:
@@ -430,7 +478,7 @@ func _head_mult(p: Player) -> float:
 
 ## Adds a hit to the victim's total (TagRush _acc: head hits are multiplied by head_mult).
 func _acc(hits: Dictionary, shooter: Player, h: Dictionary, dmg: float) -> void:
-	var vid: int = id_of(h.player)
+	var vid: int = -int(h.target) if h.has("target") else id_of(h.player)  # targets: negative keys
 	if h.head:
 		dmg *= _head_mult(shooter)
 	if not hits.has(vid):
@@ -563,6 +611,19 @@ func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn:
 	var m: Player = _players.get(mate)
 	if m != null and is_alive(m):
 		_kill(mate, mate if killer == victim else killer, weapon, false, respawn)
+
+
+## Host: peer `killer` killed something that isn't a player (a Scrapyard robot), named by `key`
+## (unique per kill). Their abilities' kill bonuses (Cooldown on Kill, Reloader, Killstreak) apply
+## as for a player kill, in their own tick.
+func credit_kill(killer: int, key: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var k: Player = _players.get(killer)
+	if k == null or not is_alive(k):
+		return
+	var tick: int = now_tick.call()
+	_ev_kill_bonus.rpc(killer, tick, "%s@%d" % [key, tick])
 
 
 ## Healing (host): Interlink shares it (TagRush _heal), each up to their own max health.
@@ -702,6 +763,29 @@ func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> vo
 			_ev_respawned.rpc(id, spawns[id], tick, m, key, true, lo)
 		elif changed:
 			_heal_dirty[id] = true  # not respawned: everyone hears of the health the usual way
+
+
+## Host: player `id`, if alive, gets a full magazine on `tick` where they stand, and the loadout
+## they picked if it differs from theirs (Scrapyard's break between waves). Announce it
+## Combat.respawn_lead() ticks ahead. Returns the loadout sent ({} for none). `key` names it.
+func resupply(id: int, tick: int, key: String) -> Dictionary:
+	var p: Player = _players.get(id)
+	if not multiplayer.is_server() or p == null or not is_alive(p):
+		return {}
+	var lo: Dictionary = _loadout_change(p, id)
+	if not lo.is_empty():
+		var m: float = max_hp_with(p, lo)
+		if _hp.get(id, m) != m:
+			_hp[id] = m
+			_heal_dirty[id] = true
+	_ev_resupplied.rpc(id, tick, key, lo)
+	return lo
+
+
+## Host: the loadout `id` picked, if it differs from the one they have ({} if not).
+func loadout_change_of(id: int) -> Dictionary:
+	var p: Player = _players.get(id)
+	return {} if p == null else _loadout_change(p, id)
 
 
 ## TagRush _tick_kill_heals: each kill heals KILL_HEAL over KILL_HEAL_TIME once it starts.
@@ -849,6 +933,18 @@ func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String 
 			p.set_view_loadout(lo)  # Life's requests only run where the player is simulated
 
 
+@rpc("authority", "call_local", "reliable")
+func _ev_resupplied(id: int, tick: int, key: String, loadout: Dictionary) -> void:
+	var p: Player = _players.get(id)
+	if p == null:
+		return
+	var lo: Dictionary = loadout if not loadout.is_empty() and Loadout.is_valid(
+		str(loadout.get("weapon", "")), str(loadout.get("active", "")), str(loadout.get("passive", ""))) else {}
+	p.life.request_resupply(key, tick, lo)
+	if not lo.is_empty() and not p.simulated():
+		p.set_view_loadout(lo)
+
+
 ## Tracers and impacts for a shot (Effects draws them). Cosmetic, so unreliable.
 @rpc("authority", "call_local", "unreliable")
 func _ev_shot_fx(shooter: int, ends: PackedVector3Array, weapon: String) -> void:
@@ -897,13 +993,6 @@ func _ev_kill_bonus(id: int, tick: int, key: String) -> void:
 func _ev_thrown_gun(shooter: int, victim: int, start: Vector3, vel: Vector3, tick: int) -> void:
 	if projectiles != null:
 		projectiles.spawn_thrown(shooter, victim, start, vel, tick)
-
-
-## A UAV pulse for this game's team (sent by CombatTeam to each teammate of its user).
-@rpc("authority", "call_remote", "reliable")
-func _ev_uav_pulse(origin: Vector3, last: bool, team: int) -> void:
-	scan.add_pulse(origin, last, team)
-	uav_pulse.emit(origin, last, team)
 
 
 ## A player's Interlink broke (or was refused) on `tick`: their (rewound) state ends it there.

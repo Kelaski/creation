@@ -23,7 +23,10 @@ func add_kill(killer: int, victim: int, weapon: String, head: bool) -> void:
 	row.add_theme_color_override("font_outline_color", Color.BLACK)
 	row.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var victim_name: String = PlayerNames.display_name(victim)
-	if killer == victim or killer <= 0:
+	var robot: String = ScrapyardMatch.robot_name(weapon)
+	if robot != "":
+		row.text = "%s  >  %s" % [robot.left(1).to_upper() + robot.substr(1), victim_name]
+	elif killer == victim or killer <= 0:
 		row.text = "%s  [%s]" % [victim_name, Weapons.display_name(weapon)]
 	else:
 		row.text = "%s  [%s]%s  %s" % [PlayerNames.display_name(killer), Weapons.display_name(weapon), " (HS)" if head else "", victim_name]
