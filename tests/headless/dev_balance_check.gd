@@ -28,6 +28,7 @@ func _ready() -> void:
 	_run_presets_and_text()
 	await _run_host()
 	await _run_server()
+	await _run_screen()
 	DirAccess.remove_absolute(PRESETS)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -172,6 +173,54 @@ func _run_server() -> void:
 	await _frames(20)
 	_check(s.balance.values == {REACH: 33.0}, "a friend's forged request is ignored")
 	await _close(["Server", "Owner", "Friend"])
+
+
+# ---- The pop-out (the Lobby autoload: offline it is its own host and owner)
+
+func _run_screen() -> void:
+	var entry: Dictionary = {"weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false}
+	Lobby._apply_snapshot({"phase": 0, "settings": Lobby.settings.duplicate(), "owner": 1, "roster": {
+		1: entry.merged({"name": "Hosty"})}})
+	var room := (load("res://ui/main/lobby_room.tscn") as PackedScene).instantiate() as LobbyRoom
+	add_child(room)
+	await _frames(2)
+	var button := room.find_child("DevBalancing", true, false) as Button
+	_check(button != null and button.text == "Dev Balancing", "lobby room: a Dev Balancing button")
+	if button == null:
+		room.queue_free()
+		return
+	button.button_pressed = true
+	await _frames(2)
+	var panel: DevBalancePanel = room.dev_panel()
+	_check(panel != null and panel.visible, "the button opens the pop-out")
+	_check(panel.row_count() == DevBalance.keys().size(), "a row for every value (%d)" % panel.row_count())
+	panel.preset_path = PRESETS
+	var spin := panel.editor(RPS) as SpinBox
+	var ar: WeaponStats = Weapons.of("ar")
+	var d: float = ar.rps
+	_check(spin != null and spin.editable and is_equal_approx(spin.value, d), "the owner can edit; it shows the default")
+	spin.value = d + 2.0
+	await _frames(2)
+	_check(Lobby.balance.values == {RPS: d + 2.0} and is_equal_approx(ar.rps, d + 2.0),
+			"editing changes the lobby's value and the weapon (%s)" % [Lobby.balance.values])
+	var check := panel.editor(SLIDE_HOP) as CheckBox
+	check.button_pressed = not check.button_pressed
+	await _frames(2)
+	_check(Lobby.balance.values.size() == 2, "an on/off value too (%s)" % [Lobby.balance.values])
+	Lobby.owner_id = 77  # someone else's lobby
+	panel.sync()
+	_check(not spin.editable and check.disabled, "not the owner: read-only")
+	spin.value = 1.0
+	_check(Lobby.balance.values.size() == 2, "...and nothing is sent")
+	Lobby.owner_id = 1
+	panel.sync()
+	panel._on_reset_all_pressed()
+	await _frames(2)
+	_check(Lobby.balance.values.is_empty() and is_equal_approx(ar.rps, d) and is_equal_approx(spin.value, d),
+			"Reset all: the defaults, on the weapon and in the panel")
+	room.queue_free()
+	Lobby.reset()
+	await _frames(2)
 
 
 func _branch(branch_name: String) -> Node:
