@@ -1,5 +1,6 @@
 **New**
 - Scrapyard: a co-op mode on the small map. Pick it in the lobby and hold out against growing waves of robots (a standard bot, a fast runner and a tough heavy) that climb walls and bash doors open to reach you. A siren and banner announce each wave, and robots burst into scrap when they go down. Your best wave is saved. Between waves your ammo refills and you can change your loadout.
+- The assault rifle has a red dot sight in place of its iron sights. Aiming zooms the same as before.
 - When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
 - Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
 - Damage numbers and name tags can be made bigger or smaller in Settings > Interface.
@@ -10,6 +11,7 @@
 **Changed**
 - The bat is reworked. Each swing dashes you where you aim (up included), adding speed up to 15 m/s, and hits anyone in front of you for the whole quarter-second swing. Damage starts at 25 and climbs fast above 12 m/s. Swings come every 1.5 seconds, shown by a bar on the HUD, and the bat no longer gives extra health or run speed.
 - You can now respawn anywhere on the map, inside buildings and on roofs too, always out of sight of any enemy looking your way and far from them. In tag, respawns no longer put you next to your team or the runner, and never within 40 m of the tag.
+- Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
 - The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
 - The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
 - The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.
@@ -24,6 +26,8 @@
 - Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
+- Moving along walls online no longer causes tiny hidden corrections many times a second, which cost frames on slower connections.
+- A long hitch while a map loads can no longer make the host's server fall behind for the rest of the match.
 - Test builds: the server browser and Quick Play no longer call other test-build lobbies a different version, so you can join them again.
 - You can no longer spawn inside a wall, a prop or another player: a blocked or taken spawn moves you to free floor next to it, in every mode and on every map.
 - Wall runs never start inside buildings on the small map, and a run that follows a wall through a wide doorway ends there. Runs along outside walls under porches and awnings now work.

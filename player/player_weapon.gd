@@ -32,15 +32,15 @@ const VIEW_PROPS: PackedStringArray = [
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
 	get:
-		return _VIEW.pack(self)
+		return _pack_view()
 	set(v):
-		_VIEW.unpack(self, v)
+		_unpack_view(v)
 ## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
 var net_state: Variant:
 	get:
-		return _NET.pack(self)
+		return _pack_state()
 	set(v):
-		_NET.unpack(self, v)
+		_unpack_state(v)
 
 const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
 const AIR_SPREAD: float = 1.6  ## AR spread multiplier while sliding or in the air
@@ -239,3 +239,122 @@ func _try_fire(input: PlayerInput, motor: Motor, tick: int) -> void:
 	if _slots != null:
 		_slots.end_invis()  # firing breaks Hider invisibility (TagRush _try_fire)
 	shot.emit(tick, shot_dirs(tick, aim))
+
+
+#region generated: packed state (tests/headless/packed_codegen_check -- --write). Do not edit.
+# The same bytes as PackedState gives for STATE_PROPS and VIEW_PROPS, reading the fields directly.
+
+func _pack_state() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(2)
+	b.seek(2)
+	var m0: int = 0
+	var m1: int = 0
+	if ammo != 0:
+		b.put_32(ammo)
+		m0 |= 1
+	if reloading != 0.0:
+		b.put_float(reloading)
+		m0 |= 2
+	if fire_cd != 0.0:
+		b.put_float(fire_cd)
+		m0 |= 4
+	if ads_t != 0.0:
+		b.put_float(ads_t)
+		m0 |= 8
+	if swing_t != 0.0:
+		b.put_float(swing_t)
+		m0 |= 16
+	if shot_count != 0:
+		b.put_32(shot_count)
+		m0 |= 32
+	if last_shot_tick != 0:
+		b.put_32(last_shot_tick)
+		m0 |= 64
+	if reload_count != 0:
+		b.put_32(reload_count)
+		m0 |= 128
+	if fresh_click:
+		m1 |= 1
+	if reload_full:
+		m1 |= 2
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	out[1] = m1
+	return out
+
+
+func _unpack_state(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 2:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(2)
+	var m0: int = d[0]
+	var m1: int = d[1]
+	ammo = b.get_32() if m0 & 1 else 0
+	reloading = b.get_float() if m0 & 2 else 0.0
+	fire_cd = b.get_float() if m0 & 4 else 0.0
+	ads_t = b.get_float() if m0 & 8 else 0.0
+	swing_t = b.get_float() if m0 & 16 else 0.0
+	shot_count = b.get_32() if m0 & 32 else 0
+	last_shot_tick = b.get_32() if m0 & 64 else 0
+	reload_count = b.get_32() if m0 & 128 else 0
+	fresh_click = m1 & 1 != 0
+	reload_full = m1 & 2 != 0
+	return true
+
+
+func _pack_view() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(1)
+	b.seek(1)
+	var m0: int = 0
+	if ammo != 0:
+		b.put_32(ammo)
+		m0 |= 1
+	if reloading != 0.0:
+		b.put_float(reloading)
+		m0 |= 2
+	if ads_t != 0.0:
+		b.put_float(ads_t)
+		m0 |= 4
+	if swing_t != 0.0:
+		b.put_float(swing_t)
+		m0 |= 8
+	if shot_count != 0:
+		b.put_32(shot_count)
+		m0 |= 16
+	if last_shot_tick != 0:
+		b.put_32(last_shot_tick)
+		m0 |= 32
+	if reload_count != 0:
+		b.put_32(reload_count)
+		m0 |= 64
+	if reload_full:
+		m0 |= 128
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	return out
+
+
+func _unpack_view(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 1:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(1)
+	var m0: int = d[0]
+	ammo = b.get_32() if m0 & 1 else 0
+	reloading = b.get_float() if m0 & 2 else 0.0
+	ads_t = b.get_float() if m0 & 4 else 0.0
+	swing_t = b.get_float() if m0 & 8 else 0.0
+	shot_count = b.get_32() if m0 & 16 else 0
+	last_shot_tick = b.get_32() if m0 & 32 else 0
+	reload_count = b.get_32() if m0 & 64 else 0
+	reload_full = m0 & 128 != 0
+	return true
+
+#endregion

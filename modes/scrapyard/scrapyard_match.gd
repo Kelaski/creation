@@ -160,6 +160,8 @@ func robot_hit(id: int, attacker: int, amount: float, head: bool = false) -> boo
 	if not dead:
 		return false
 	_kills[attacker] = _kills.get(attacker, 0) + 1
+	if combat != null:
+		combat.credit_kill(attacker, "robot@%d" % id)
 	_attack_t.erase(id)
 	swarm.kill(id, attacker)
 	return true

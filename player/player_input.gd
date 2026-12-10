@@ -69,6 +69,48 @@ var view_tick: int = 0
 ## -1 left, 0 neither (always 0 with mouse_strafe off). Sent, so replays strafe the same.
 var strafe_turn: int = 0
 
+## The buttons among INPUT_PROPS, in net_input's bit order.
+const _NET_BUTTONS: Array[StringName] = [
+	&"jump_held", &"jump_pressed", &"crouch_held", &"crouch_pressed", &"crouch_only_pressed",
+	&"ability_pressed", &"ability_held", &"fire_held", &"fire_pressed", &"ads_held",
+	&"reload_pressed", &"interact_pressed",
+]
+const _NET_INPUT_BYTES: int = 31
+
+## Every field of INPUT_PROPS as one value: what netfox records, sends and applies for a tick's
+## input. As 17 separate values each input message (6 ticks, for redundancy) was ~615 bytes, 80 KB/s
+## of upload per joiner at 128 Hz; packed it is 31 bytes a tick. Nothing is rounded: move's two
+## 32-bit floats, the look angles at their full 64 bits, the buttons as bits, view_tick as 32 bits
+## and strafe_turn as a byte. A new sent field goes into INPUT_PROPS and here (player_input_check).
+var net_input: Variant:
+	get:
+		var b := StreamPeerBuffer.new()
+		b.put_float(move.x)
+		b.put_float(move.y)
+		b.put_double(yaw)
+		b.put_double(pitch)
+		var bits: int = 0
+		for i: int in _NET_BUTTONS.size():
+			if get(_NET_BUTTONS[i]):
+				bits |= 1 << i
+		b.put_u16(bits)
+		b.put_32(view_tick)
+		b.put_8(strafe_turn)
+		return b.data_array
+	set(v):
+		if not v is PackedByteArray or (v as PackedByteArray).size() != _NET_INPUT_BYTES:
+			return  # an empty netfox snapshot gives null
+		var b := StreamPeerBuffer.new()
+		b.data_array = v
+		move = Vector2(b.get_float(), b.get_float())
+		yaw = b.get_double()
+		pitch = b.get_double()
+		var bits: int = b.get_u16()
+		for i: int in _NET_BUTTONS.size():
+			set(_NET_BUTTONS[i], bits & (1 << i) != 0)
+		view_tick = b.get_32()
+		strafe_turn = b.get_8()
+
 # --- What a joiner shows of the other players (TickInterpolator blends from one to the other)
 var _shown_from: int = -1
 var _shown_to: int = -1

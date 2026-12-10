@@ -95,3 +95,9 @@ body hits. The heavy (fists 0.62 m out) and the standard have them; the runner's
 its body capsule. Rejected: slimming the heavy's fists (loses its brute silhouette).
 `robot_view_check` checks the capsules cover each model's arms. Raised arms while climbing are
 not covered (the body capsule still is).
+
+Robot kills and kill bonuses (2026-12-10, recommended option taken, **not yet confirmed by keter**):
+a robot kill counts like a player kill for the killer's ability kill bonuses (Cooldown on Kill's
+full reset, Reloader, Killstreak; `Combat.credit_kill`). `2026-12-09-cooldown-on-kill.md` doesn't
+say. The kill heal stays for player kills only, since it would change how hard waves are.
+Rejected: no bonuses from robots (Cooldown on Kill and Reloader would do nothing in Scrapyard).

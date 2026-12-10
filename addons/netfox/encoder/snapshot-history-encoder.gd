@@ -10,6 +10,10 @@ var _has_received := false
 
 static var _logger := NetfoxLogger._for_netfox("_SnapshotHistoryEncoder")
 
+# [creation patch] As in _RedundantHistoryEncoder: too-old states are reported at most once a second.
+static var _old_warned_ms: int = -1000
+static var _old_count: int = 0
+
 func _init(p_history: _PropertyHistoryBuffer, p_property_cache: PropertyCache):
 	_history = p_history
 	_property_cache = p_property_cache
@@ -56,7 +60,12 @@ func decode(data: Array, properties: Array[PropertyEntry]) -> _PropertySnapshot:
 func apply(tick: int, snapshot: _PropertySnapshot, sender: int = -1) -> bool:
 	if tick < NetworkRollback.history_start:
 		# State too old!
-		_logger.error("Received full snapshot for %s, rejecting because older than %s frames", [tick, NetworkRollback.history_limit])
+		_old_count += 1
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _old_warned_ms >= 1000:
+			_logger.error("Received full snapshot for %s, rejecting because older than %s frames (%s such since the last report)", [tick, NetworkRollback.history_limit, _old_count])
+			_old_warned_ms = now_ms
+			_old_count = 0
 		return false
 
 	if sender > 0:

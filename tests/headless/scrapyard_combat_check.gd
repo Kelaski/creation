@@ -157,6 +157,9 @@ func _shots() -> void:
 	_check(_match.swarm.robot(id) == null, "enough shots kill it")
 	_check(_match.kills_of(1) == 1, "the kill counts for the shooter (%d)" % _match.kills_of(1))
 	_check(not _confirms.is_empty() and bool(_confirms[_confirms.size() - 1][3]), "the last hit marker is a kill")
+	# A robot kill is a kill for the killer's kill bonuses (Cooldown on Kill, Reloader, Killstreak).
+	var bonus: bool = _p.slots._kill_requests.any(func(q: Dictionary) -> bool: return String(q["key"]).begins_with("robot@%d@" % id))
+	_check(bonus, "the robot kill asks for the shooter's kill bonuses (%s)" % [_p.slots._kill_requests])
 	# Sniper headshot: always a kill.
 	var h: Robot = await _robot(&"heavy", ROBOT_DIST)
 	var hid: int = h.id
