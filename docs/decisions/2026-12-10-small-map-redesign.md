@@ -88,3 +88,6 @@ audits all three arenas.
 ground along the arena's outer edge stays walkable all the way round. No building, rim piece, rubble
 or prop closes the perimeter path or makes a dead end against the rim; every street and alley that
 reaches the edge joins the ring. The layout plan gets a check for it before any building is placed.
+Context: keter tried edge blocker walls around the arenas on 2026-12-07 and had them all removed
+(commit 3da3447); the standing rule is no edge blockers on any arena. So the new layout also adds no
+invisible or blocking walls along the map edge.
