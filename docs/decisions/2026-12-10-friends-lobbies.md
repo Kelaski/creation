@@ -22,6 +22,9 @@ Public lobbies are not affected (Steam's lobby list); only their FRIEND mark was
 | Quick play | Never picks a friends-only lobby | Quick play is for public lobbies | — |
 | Invite only | Unchanged: Steam's private type, hidden from everyone | — | — |
 
+Proven over Steam on two PCs (2026-12-10, 453522a): the host with the game hidden on Steam, friends
+only, no invite; the friend's first list showed the lobby (`friends_only`, `friend`) and the match ran.
+
 ## Open / deferred
 - **Assumed:** a turned-away player sees the server's "Join the host's lobby to play." when their
   game didn't refuse first.
