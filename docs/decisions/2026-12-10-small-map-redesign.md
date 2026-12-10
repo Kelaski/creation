@@ -119,3 +119,11 @@ arcade's sign (upright on a 25 degree leaning front) and the stepped block's (10
 | Windows (assumed, not objected to) | About half open on every wall, mixed, open ones where a jump or wall-run lands | keter: random, flowing with movement | keter gives a different share |
 
 Map building stays paused until keter says go (2026-12-10).
+
+## Small-map signs match their building's theme (keter, 2026-12-10)
+"make sure that signs match the buildings theme, and feel free to be creative with them, like neon
+glow signs or new shapes". Applies to the small map only for now; the other maps are worked on
+later. Each of the six new buildings gets a bespoke themed sign in its own generator (Q2), e.g.
+fire station: enamel shield and bell; motel: neon arrow with VACANCY; diner: neon script and a
+coffee cup; gas station: tall price pylon; laundromat: neon bubbles; cinema: vertical blade over a
+marquee. Shapes are proposals; each lit by its own lamps or neon and checked by sign_mount_check.
