@@ -17,6 +17,9 @@ extends Node
 ##   the debug overlay's text (ping, Steam delivery, the server's numbers)
 ##   RESULT: PASS or RESULT: FAIL. --wait=<seconds> is the limit for finding each other (600).
 ## Never run two on one PC with one account.
+## --local (both roles): no Steam; Main joins a server from its own flags, as server_net_check does
+## (a server: the main scene with --server --port=<p> --dual-port=<d> --owner-token=<t>; host:
+## --join=127.0.0.1 --port=<p> --owner-token=<t>; friend: --join=127.0.0.1 --port=<d>). Headless is fine.
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const POLL_S: float = 5.0
@@ -34,6 +37,7 @@ var _done: bool = false
 var _joining: bool = false
 var _friend: int = 0  ## host: the Steam id to invite
 var _lists: int = 0
+var _local: bool = false  ## --local: over ENet on this PC, through Main's own flags
 var _me: Player
 var _other: Player
 var _t: float = 0.0  ## seconds into the match
@@ -63,6 +67,8 @@ func _ready() -> void:
 			_play_s = a.trim_prefix("--play-s=").to_float()
 		elif a.begins_with("--friend="):
 			_friend = a.trim_prefix("--friend=").to_int()
+		elif a == "--local":
+			_local = true
 		elif a.begins_with("--wait="):
 			_wait_s = a.trim_prefix("--wait=").to_float()
 	_log = FileAccess.open(path, FileAccess.WRITE)
@@ -80,10 +86,11 @@ func _ready() -> void:
 	_main = MAIN_SCENE.instantiate() as Main
 	get_tree().root.add_child.call_deferred(_main)
 	await _main.ready
-	if not NetSession.steam.available():
+	if not _local and not NetSession.steam.available():
 		_end(false, "Steam is not available: %s" % NetSession.steam.error())
 		return
-	_say("STEP %s signed in as %s (%d)" % [_role, NetSession.steam.persona_name(), Steam.getSteamID()])
+	if not _local:
+		_say("STEP %s signed in as %s (%d)" % [_role, NetSession.steam.persona_name(), Steam.getSteamID()])
 	if _role == "host":
 		await _run_host()
 	else:
@@ -126,7 +133,8 @@ func _other_player() -> Player:
 
 
 func _run_host() -> void:
-	_main.host_steam_local(1)  # friends only
+	if not _local:
+		_main.host_steam_local(1)  # friends only
 	var ok: bool = await _until(func() -> bool: return _room() != null and Lobby.roster.size() >= 1, 60.0)
 	if not ok:
 		_end(false, "the lobby room never opened (hosting failed?)")
@@ -163,7 +171,7 @@ func _run_friend() -> void:
 			_main.join_steam(lobby))
 	var left: float = _wait_s
 	while _room() == null and left > 0.0:
-		if not _joining:
+		if not _joining and not _local:
 			NetSession.steam.list()
 		await get_tree().create_timer(POLL_S).timeout
 		left -= POLL_S
