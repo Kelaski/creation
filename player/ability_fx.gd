@@ -116,7 +116,7 @@ func warp_fx(from: Vector3, to: Vector3) -> void:
 
 
 func _local() -> bool:
-	return _p.input.is_multiplayer_authority()
+	return _p.input.is_local()
 
 
 ## Where the body is drawn now (RemoteView moves it for other players).

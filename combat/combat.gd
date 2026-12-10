@@ -201,7 +201,7 @@ func unregister(p: Player) -> void:
 
 
 func id_of(p: Player) -> int:
-	return p.input.get_multiplayer_authority()
+	return p.input.player_id()
 
 
 func player_of(id: int) -> Player:

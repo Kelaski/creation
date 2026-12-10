@@ -86,7 +86,7 @@ func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
 		var target := r.collider as Player
 		slots.grapple_target = 0
 		if target != null:
-			slots.grapple_target = target.input.get_multiplayer_authority()
+			slots.grapple_target = target.input.player_id()
 			slots.grapple_offset = slots.grapple_point - target.global_position
 			if body.multiplayer.is_server():
 				slots.host_request.emit(&"yank", target, slots.current_tick)
@@ -154,6 +154,6 @@ func _reel(slots: AbilitySlots, motor: Motor, input: PlayerInput, delta: float) 
 static func _player_with_id(from: Node, id: int) -> Player:
 	for node: Node in from.get_tree().get_nodes_in_group(Player.GROUP):
 		var p := node as Player
-		if p != null and p.input.get_multiplayer_authority() == id:
+		if p != null and p.input.player_id() == id:
 			return p
 	return null

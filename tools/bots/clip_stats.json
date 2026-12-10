@@ -1,0 +1,151 @@
+{
+ "note": "Camera turn measured from video (phase correlation, vertical FOV 100 assumed). Translation adds a little apparent turn; treat as estimates.",
+ "clips": [
+  {
+   "clip": "MedalTVScreenRecording20261123195540550.mp4",
+   "play_s": 118.6,
+   "flicks": 180,
+   "p50": 23.2,
+   "p90": 161.74,
+   "p99": 565.7
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206195329245.mp4",
+   "play_s": 58.6,
+   "flicks": 122,
+   "p50": 40.7,
+   "p90": 198.98,
+   "p99": 672.08
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206195526632.mp4",
+   "play_s": 118.7,
+   "flicks": 148,
+   "p50": 19.82,
+   "p90": 126.52,
+   "p99": 440.49
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206195607889.mp4",
+   "play_s": 118.8,
+   "flicks": 142,
+   "p50": 17.53,
+   "p90": 137.94,
+   "p99": 523.7
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206195630124.mp4",
+   "play_s": 119.2,
+   "flicks": 169,
+   "p50": 20.85,
+   "p90": 155.09,
+   "p99": 570.61
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206200835516.mp4",
+   "play_s": 115.3,
+   "flicks": 269,
+   "p50": 42.65,
+   "p90": 190.21,
+   "p99": 531.97
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206201119283.mp4",
+   "play_s": 85.5,
+   "flicks": 164,
+   "p50": 34.18,
+   "p90": 178.78,
+   "p99": 539.75
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206201310058.mp4",
+   "play_s": 118.0,
+   "flicks": 213,
+   "p50": 36.59,
+   "p90": 164.56,
+   "p99": 549.03
+  },
+  {
+   "clip": "MedalTVScreenRecording20261206201623886.mp4",
+   "play_s": 117.5,
+   "flicks": 228,
+   "p50": 36.38,
+   "p90": 170.01,
+   "p99": 639.86
+  }
+ ],
+ "play_seconds": 970.1,
+ "turn_speed_dps": {
+  "p25": 15.17,
+  "p50": 29.15,
+  "p75": 71.99,
+  "p90": 164.73,
+  "p95": 251.81,
+  "p99": 559.09
+ },
+ "yaw_speed_dps": {
+  "p50": 12.41,
+  "p90": 123.08,
+  "p99": 427.72
+ },
+ "pitch_speed_dps": {
+  "p50": 16.17,
+  "p90": 77.86,
+  "p99": 356.27
+ },
+ "share_of_time": {
+  "still_under_5dps": 0.011,
+  "tracking_5_to_60dps": 0.694,
+  "turning_60_to_180dps": 0.209,
+  "flicking_over_180dps": 0.087
+ },
+ "flicks": {
+  "count": 1635,
+  "per_minute": 101.1,
+  "turn_deg": {
+   "p25": 10.41,
+   "p50": 18.01,
+   "p75": 30.67,
+   "p90": 47.37
+  },
+  "time_s": {
+   "p25": 0.07,
+   "p50": 0.1,
+   "p75": 0.17,
+   "p90": 0.23
+  },
+  "peak_dps": {
+   "p25": 236.77,
+   "p50": 324.69,
+   "p75": 514.24,
+   "p90": 815.39,
+   "p99": 1682.11
+  },
+  "peak_at_fraction": {
+   "p25": 0.26,
+   "p50": 0.5,
+   "p75": 0.71
+  },
+  "settle_deg_after": {
+   "p25": 12.87,
+   "p50": 22.86,
+   "p75": 42.49
+  },
+  "peak_dps_by_turn": {
+   "under_15deg": 239.55,
+   "15_to_45deg": 384.09,
+   "45_to_90deg": 663.15,
+   "over_90deg": 977.09
+  },
+  "time_s_by_turn": {
+   "under_15deg": 0.05,
+   "15_to_45deg": 0.13,
+   "45_to_90deg": 0.25,
+   "over_90deg": 0.4
+  }
+ },
+ "tracking_rate_change_dps_per_s": {
+  "p50": 356.67,
+  "p90": 2298.32
+ }
+}

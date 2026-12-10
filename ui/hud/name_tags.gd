@@ -119,7 +119,7 @@ func _tag_of(p: Player) -> Label3D:
 
 
 func _style(tag: Label3D, p: Player) -> void:
-	var id: int = p.input.get_multiplayer_authority()
+	var id: int = p.input.player_id()
 	tag.text = PlayerNames.display_name(id)
 	tag.font_size = roundi(font_size * GameSettings.name_tag_size)
 	tag.outline_size = roundi(outline_size * GameSettings.name_tag_size)
