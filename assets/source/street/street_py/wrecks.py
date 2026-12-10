@@ -1991,42 +1991,43 @@ def walk_break():
 def manhole():
     """A manhole (1 m): an iron frame ring set in a concrete collar, the cover with its raised
     lug pattern and two pick holes, the cover shifted half off its seat, dark below."""
-    lathe("Collar", [(0.56, 0.0), (0.56, 0.014), (0.0, 0.014)], "grit", 12)
-    ring_lathe("Frame", [(0.4, 0.0), (0.4, 0.03), (0.46, 0.03), (0.47, 0.0)], "grate", 20)
-    lathe("Shaft", [(0.39, 0.0), (0.39, 0.022), (0.0, 0.022)], "oil", 20)
+    lathe("Collar", [(0.56, 0.0), (0.56, 0.012), (0.0, 0.012)], "grit", 12)
+    lathe("Shaft", [(0.39, 0.0), (0.39, 0.024), (0.0, 0.024)], "oil", 20)
+    ring_lathe("Frame", [(0.4, 0.0), (0.4, 0.036), (0.46, 0.036), (0.47, 0.0)], "grate", 20)
+    lathe("Cover", [(0.385, 0.036), (0.385, 0.054), (0.37, 0.058), (0.0, 0.058)], "frame_hi", 20, c=(0.2, 0.11))
     at((0.2, 0.0, 0.11), yaw=18)
-    lathe("Cover", [(0.385, 0.03), (0.385, 0.052), (0.37, 0.056), (0.0, 0.056)], "frame_hi", 20, c=(0.2, 0.11))
     for i in range(-2, 3):
         for j in range(-2, 3):
             if math.hypot(i, j) > 2.3:
                 continue
-            bx("CoverLug", (i * 0.12, 0.062, j * 0.12), (0.034, 0.006, 0.034), "grate", yaw=45)
+            bx("CoverLug", (i * 0.12, 0.064, j * 0.12), (0.034, 0.006, 0.034), "grate", yaw=45)
     for sx in (-0.26, 0.26):
-        bx("PickHole", (sx, 0.062, 0.0), (0.03, 0.006, 0.012), "oil")
+        bx("PickHole", (sx, 0.064, 0.0), (0.03, 0.006, 0.012), "oil")
     at()
 
 
 def storm_drain():
     """A curb storm drain (1.2 m, the curb side is -z): an iron grate in its frame, slots choked
     with leaves and a can, a silt fan washed out across the road in front of it."""
-    gpatch("Silt", (0.0, 0.45), 0.85, 0.0, 0.013, "mud", 6700, 10, 0.6)
+    gpatch("Silt", (0.0, 0.5), 0.62, 0.0, 0.012, "grit", 6700, 11, 0.42)
+    gpatch("SiltWet", (0.1, 0.42), 0.34, 0.0, 0.02, "tar", 6701, 9, 0.4)
     rb("Frame", -0.6, 0.6, 0.0, 0.024, -0.28, 0.28, 0.006, "frame_hi")
-    rb("Pit", -0.53, 0.53, 0.0, 0.032, -0.21, 0.21, 0.004, "oil")
+    rb("Pit", -0.53, 0.53, 0.0, 0.036, -0.21, 0.21, 0.004, "oil")
     for k in range(8):
         x = -0.46 + k * 0.1314
-        bx("Bar", (x, 0.04, 0.0), (0.028, 0.006, 0.2), "grate")
+        bx("Bar", (x, 0.042, 0.0), (0.028, 0.006, 0.2), "grate")
     for z in (-0.1, 0.1):
-        bx("CrossBar", (0.0, 0.05, z), (0.5, 0.006, 0.016), "grate")
+        bx("CrossBar", (0.0, 0.054, z), (0.5, 0.006, 0.016), "grate")
     rnd = random.Random(6710)
-    for k in range(9):
-        ob("LeafLitter", (rnd.uniform(-0.5, 0.5), 0.058, rnd.uniform(-0.2, 0.3)), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "root", "dead_leaf")), yaw=rnd.uniform(0, 180))
-    tb("Can", (0.28, 0.062, 0.16), (0.4, 0.062, 0.2), 0.032, "can_red", 8)
+    for k in range(9):   # leaves caught on the bars, in three layers so none share a plane
+        bx("LeafLitter", (-0.44 + k * 0.11, 0.07 + 0.01 * (k % 3), rnd.choice((-0.16, -0.03, 0.04, 0.17))), (0.05, 0.003, 0.03), rnd.choice(("dead_leaf", "root", "dead_leaf")), yaw=rnd.uniform(0, 180))
+    tb("Can", (0.28, 0.08, 0.02), (0.4, 0.08, 0.05), 0.032, "can_red", 8)
 
 
 def puddle():
     """A puddle (2.2 m): a muddy rim, dark standing water in two pools, a paler sheen where the
-    sky shows in it, leaves afloat and a tire rut running through."""
-    gpatch("Mud", (0.0, 0.0), 1.15, 0.0, 0.012, "mud", 6800, 13, 0.7, 15)
+    sky shows in it, leaves afloat."""
+    gpatch("Mud", (0.0, 0.0), 1.15, 0.0, 0.012, "soil", 6800, 15, 0.7, 15, jag=0.3)
     gpatch("Water", (-0.15, 0.0), 0.82, 0.0, 0.02, "puddle", 6801, 12, 0.62, 10, jag=0.25)
     gpatch("Water", (0.75, 0.25), 0.36, 0.0, 0.021, "puddle", 6802, 9, 0.7, 50, jag=0.25)
     gpatch("Sheen", (-0.3, -0.05), 0.4, 0.0, 0.028, "puddle_lt", 6803, 9, 0.4, 25, jag=0.3)
@@ -2034,8 +2035,6 @@ def puddle():
     rnd = random.Random(6810)
     for k in range(6):
         ob("LeafLitter", (rnd.uniform(-0.7, 0.6), 0.034, rnd.uniform(-0.3, 0.3)), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "leaf")), yaw=rnd.uniform(0, 180))
-    for z in (-0.66, 0.66):   # a tire rut either side
-        gcrack("Rut", (-1.4, z * 0.92), (1.4, z), 0.02, 6820 + int(z > 0), mk="bark_dk", w=0.035, wig=0.03)
 
 
 def grass_patch():
@@ -2125,11 +2124,16 @@ def trash_bags():
     """A heap of trash bags (1.9 x 1.3 m, 0.7 m high): black and white sacks slumped on each
     other, one split with its litter out, a pizza box, a bottle crate under them, flies' worth
     of leaves blown against it."""
-    for (k, (x, y, z, r, mk, sq)) in enumerate(((-0.45, 0.2, 0.0, 0.34, "bag", 0.62), (0.2, 0.19, -0.15, 0.32, "bag", 0.62), (0.55, 0.17, 0.3, 0.28, "bag_white", 0.62),
-                                                (-0.1, 0.17, 0.42, 0.28, "bag", 0.62), (-0.1, 0.5, 0.0, 0.26, "bag", 0.7), (0.3, 0.46, 0.1, 0.22, "bag_white", 0.7),
-                                                (-0.75, 0.13, 0.4, 0.22, "bag_white", 0.62))):
-        blob("Bag", (x, y, z), r, mk, 7200 + k, squash=sq)
-        tb("BagKnot", (x, y + r * sq * 0.9, z), (x + 0.03, y + r * sq * 0.9 + 0.09, z + 0.02), 0.03, mk, 5, r1=0.045)
+    for (k, (x, y, z, r, mk, sq)) in enumerate(((-0.45, 0.0, 0.0, 0.36, "bag", 1.0), (0.2, 0.0, -0.15, 0.34, "bag", 0.95), (0.55, 0.0, 0.3, 0.3, "bag_white", 1.0),
+                                                (-0.1, 0.0, 0.42, 0.3, "bag", 0.9), (-0.12, 0.3, 0.04, 0.27, "bag", 0.9), (0.34, 0.27, 0.08, 0.24, "bag_white", 0.9),
+                                                (-0.75, 0.0, 0.4, 0.24, "bag_white", 0.9))):
+        h = r * 1.15 * sq   # a tied sack: a slumped belly, gathered shoulders, the neck and its tuft above the tie
+        lathe("Bag", [(0.0, y), (r * 0.82, y + 0.015), (r, y + h * 0.3), (r * 0.94, y + h * 0.55), (r * 0.62, y + h * 0.84), (r * 0.16, y + h), (0.0, y + h)], mk, 9, c=(x, z))
+        lathe("BagNeck", [(r * 0.14, y + h - 0.02), (r * 0.1, y + h + 0.03), (r * 0.26, y + h + 0.1), (r * 0.2, y + h + 0.12), (0.0, y + h + 0.09)], mk, 7, c=(x, z))
+        tb("BagTie", (x, y + h + 0.018, z), (x, y + h + 0.04, z), r * 0.15, "tape" if mk == "bag" else "stop_red", 7)
+        for j in range(3):   # creases down the belly
+            a = k * 1.3 + j * 2.1
+            tb("BagCrease", (x + r * 0.6 * math.cos(a), y + h * 0.86, z + r * 0.6 * math.sin(a)), (x + r * 1.0 * math.cos(a + 0.2), y + h * 0.34, z + r * 1.0 * math.sin(a + 0.2)), 0.012, mk, 4, r1=0.02)
     rb("Crate", 0.55, 0.95, 0.0, 0.26, -0.5, -0.15, 0.012, "drum_red")
     for k in range(3):
         tb("Bottle", (0.65 + k * 0.1, 0.26, -0.33), (0.65 + k * 0.1, 0.36, -0.33), 0.028, "leaf_dk", 6, r1=0.012)
@@ -2142,7 +2146,7 @@ def trash_bags():
             tb("Can", (x, 0.032, z), (x + 0.11 * math.cos(k), 0.032, z + 0.11 * math.sin(k)), 0.032, ("can_red", "tin")[k % 2], 7)
         else:
             ob("Litter", (x, 0.006 + 0.008 * (k % 2), z), (0.06, 0.004, 0.04), ("wrapper", "board_white", "card")[k % 3], yaw=rnd.uniform(0, 180))
-    col_parts([box_pts(-0.8, 0.85, 0.0, 0.36, -0.45, 0.7), box_pts(-0.4, 0.5, 0.36, 0.66, -0.25, 0.3), box_pts(0.55, 0.95, 0.0, 0.3, -0.5, -0.15)])
+    col_parts([box_pts(-0.8, 0.85, 0.0, 0.36, -0.45, 0.7), box_pts(-0.4, 0.55, 0.36, 0.6, -0.25, 0.35), box_pts(0.55, 0.95, 0.0, 0.3, -0.5, -0.15)])
 
 
 def pallet_stack():
@@ -2246,8 +2250,8 @@ def cardboard_pile():
     tb("Twine", (-0.35, 0.225, 0.38), (-0.35, 0.0, 0.4), 0.008, "tape", 4)
     rb("Box", 0.3, 0.8, 0.0, 0.42, -0.3, 0.2, 0.01, "card")
     bx("BoxTape", (0.55, 0.424, -0.05), (0.25, 0.004, 0.03), "tape")
-    bx("BoxFlap", (0.55, 0.45, 0.25), (0.24, 0.008, 0.1), "card", pitch=40)
-    bx("BoxFlap", (0.85, 0.445, -0.05), (0.09, 0.008, 0.24), "card", roll=-35)
+    bx("BoxFlap", (0.55, 0.4, 0.29), (0.24, 0.006, 0.1), "card")
+    bx("BoxFlap", (0.88, 0.388, -0.05), (0.09, 0.006, 0.24), "card")
     at((0.55, 0.0, 0.62), yaw=30)
     rb("BoxCaved", -0.22, 0.22, 0.0, 0.26, -0.18, 0.18, 0.01, "card")
     bx("BoxCavedTop", (0.0, 0.25, 0.0), (0.2, 0.01, 0.16), "pallet_dk", roll=10, pitch=6)
@@ -2255,7 +2259,7 @@ def cardboard_pile():
     bx("Sheet", (-0.3, 0.02, 0.62), (0.4, 0.008, 0.26), "card", yaw=-25, roll=3)
     for (x, z, sd) in ((-0.9, 0.2, 1), (0.95, 0.4, 2)):
         tuft("Weeds", (x, 0.0, z), 0.26, 7600 + sd)
-    col_parts([box_pts(-0.87, 0.17, 0.0, 0.23, -0.38, 0.38), box_pts(0.3, 0.8, 0.0, 0.44, -0.3, 0.2), box_pts(0.3, 0.8, 0.0, 0.27, 0.42, 0.82)])
+    col_parts([box_pts(-0.87, 0.17, 0.0, 0.23, -0.38, 0.38), box_pts(0.3, 0.96, 0.0, 0.5, -0.3, 0.36), box_pts(0.3, 0.8, 0.0, 0.27, 0.42, 0.82)])
 
 
 def planter_box():
@@ -2293,15 +2297,15 @@ def planter_box():
 
 
 def tree_pit():
-    """A street tree's pit (1.5 m square): an iron grate in four leaves round the trunk hole with
+    """A street tree's pit (1.4 m square): an iron grate in four leaves round the trunk hole with
     its slots, one leaf heaved up by a root, the dead young tree snapped off at knee height with
     its stake and tie still on, suckers coming from the base, weeds in the slots."""
     for (k, (sx, sz)) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
         up = k == 3
-        at((sx * 0.375, 0.06 if up else 0.0, sz * 0.375), roll=(7.0 if up else 0.0), pitch=(-5.0 if up else 0.0))
-        rb("GrateLeaf", -0.365, 0.365, 0.0, 0.03, -0.365, 0.365, 0.006, "grate")
+        at((sx * 0.352, 0.055 if up else 0.0, sz * 0.352), roll=(7.0 if up else 0.0), pitch=(-5.0 if up else 0.0))
+        rb("GrateLeaf", -0.342, 0.342, 0.0, 0.03, -0.342, 0.342, 0.006, "grate")
         for i in range(5):
-            bx("GrateSlot", (-0.24 + i * 0.12, 0.034, 0.0), (0.02, 0.005, 0.26), "oil")
+            bx("GrateSlot", (-0.22 + i * 0.11, 0.036, 0.0), (0.02, 0.005, 0.24), "oil")
         at()
     lathe("PitSoil", [(0.3, 0.0), (0.3, 0.04), (0.0, 0.05)], "soil", 10)
     tube("Trunk", (0.0, 0.03, 0.0), (0.03, 0.5, 0.0), 0.06, "bark", 8)
@@ -2311,8 +2315,8 @@ def tree_pit():
     for (k, (dx, dz, h)) in enumerate(((0.08, -0.06, 0.5), (-0.09, 0.04, 0.38), (-0.02, 0.1, 0.44))):
         tube("Sucker", (dx * 0.6, 0.04, dz * 0.6), (dx * 1.6, h, dz * 1.6), 0.01, "bark", 4)
         clump("LeafSucker", (dx * 1.7, h + 0.05, dz * 1.7), 0.09, "leaf_lt", 7800 + k)
-    tb("Root", (0.1, 0.035, 0.1), (0.55, 0.06, 0.5), 0.035, "root", 6, r1=0.02)
-    for (x, z, sd) in ((-0.5, -0.3, 1), (-0.25, 0.55, 2), (0.6, -0.5, 3), (0.45, 0.62, 4)):
+    tb("Root", (0.1, 0.035, 0.1), (0.5, 0.07, 0.46), 0.035, "root", 6, r1=0.02)
+    for (x, z, sd) in ((-0.5, -0.3, 1), (-0.25, 0.5, 2), (0.55, -0.5, 3), (0.42, 0.55, 4)):
         tuft("Weeds", (x, 0.03, z), 0.24, 7810 + sd)
     col_parts([cyl_pts(0.02, 0.0, 0.08, 0.0, 0.6, 6)])
 
@@ -2356,7 +2360,7 @@ def log_fallen():
             ar = math.radians(a)
             tb("LogStub", (bxx, r + r * 0.7 * math.sin(ar), r * 0.7 * math.cos(ar)), (bxx + 0.05, r + (r + 0.22) * math.sin(ar), (r + 0.22) * math.cos(ar)), 0.05, "bark", 6, r1=0.03)
         for j in range(4):
-            blob("MossLog", (-L * 0.7 + j * L * 0.45, r * 1.93, 0.02 * (j % 2)), 0.13 + 0.03 * (j % 2), "leaf_dk", 8000 + k * 10 + j, squash=0.32)
+            blob("MossLog", P((-L * 0.7 + j * L * 0.45, r * 1.84, 0.02 * (j % 2))), 0.13 + 0.03 * (j % 2), "leaf_dk", 8000 + k * 10 + j, squash=0.5)
         at()
     for (k, (x, z)) in enumerate(((-0.9, 0.42), (-0.6, 0.5), (0.6, -0.12))):   # mushrooms
         tube("MushroomStem", (x, 0.0, z), (x, 0.09 + 0.02 * k, z), 0.014, "board_white", 5)

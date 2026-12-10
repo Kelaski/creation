@@ -15,11 +15,18 @@ extends Node
 ## - clutter and props on the ground: trampled round and under them;
 ## - spawns and team zones: scuffed patches; the border: a worn strip along the fence;
 ## - a few seeded bald patches out in the open lawn.
+## Zones: an arena with a GroundZones holder also gets res://maps/ground/<arena>_zones.png over
+## the same square (the material's zone_rect equals its wear_rect): each child Node3D is a
+## rounded patch (its scale x, z the half sizes, turned by its yaw) named Gravel*, Hardpan* or
+## Meadow*, painted into R, G or B with a soft ZONE_SOFT m edge; nothing is painted on roads,
+## sidewalks or paved pads, or inside buildings.
 
 const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
 const OUT_DIR: String = "res://maps/ground/"
 const WEAR_PX: float = 0.15  ## meters per mask pixel
 const MARGIN: float = 3.0  ## the mask runs this far past the Floor's radius
+const ZONE_KINDS: PackedStringArray = ["Gravel", "Hardpan", "Meadow"]
+const ZONE_SOFT: float = 3.0  ## meters over which a zone fades out at its edge
 const DOORS: Script = preload("res://tests/headless/door_clearance_check.gd")
 
 var _n: int = 0
@@ -139,9 +146,74 @@ func _bake(path: String) -> void:
 	var name: String = path.get_file().get_basename()
 	var out: String = OUT_DIR + name + "_wear.png"
 	img.save_png(out)
+	_bake_zones(arena, name, pave, parts)
 	print("BAKED %s %dx%d wear_rect (%.3f, %.3f, %.3f, %.3f)" % [out, _n, _n, _origin.x, _origin.y, _n * WEAR_PX, _n * WEAR_PX])
 	remove_child(arena)
 	arena.free()
+
+
+## The zone mask: one channel per ZONE_KINDS entry.
+func _bake_zones(arena: Node3D, name: String, pave: Array[Rect2], parts: Array[PackedVector2Array]) -> void:
+	var holder: Node = arena.get_node_or_null(^"GroundZones")
+	if holder == null:
+		return
+	var streets: CityStreets = arena.get_node_or_null(^"Streets") as CityStreets
+	var cover: Array[Rect2] = pave.duplicate()
+	if streets != null:
+		cover.append_array(streets.pad_rects())
+	var img: Image = Image.create(_n, _n, false, Image.FORMAT_RGB8)
+	img.fill(Color.BLACK)
+	for z: Node in holder.get_children():
+		var zone: Node3D = z as Node3D
+		var kind: int = -1
+		for k: int in ZONE_KINDS.size():
+			if String(zone.name).begins_with(ZONE_KINDS[k]):
+				kind = k
+		if kind < 0:
+			push_error("ground_wear_bake: zone %s is not one of %s" % [zone.name, ZONE_KINDS])
+			continue
+		var c: Vector2 = Vector2(zone.global_position.x, zone.global_position.z)
+		var half: Vector2 = Vector2(zone.scale.x, zone.scale.z)
+		var yaw: float = zone.global_rotation.y
+		var reach: float = half.length() + ZONE_SOFT
+		var x0: int = clampi(floori((c.x - reach - _origin.x) / WEAR_PX), 0, _n - 1)
+		var x1: int = clampi(ceili((c.x + reach - _origin.x) / WEAR_PX), 0, _n - 1)
+		var y0: int = clampi(floori((c.y - reach - _origin.y) / WEAR_PX), 0, _n - 1)
+		var y1: int = clampi(ceili((c.y + reach - _origin.y) / WEAR_PX), 0, _n - 1)
+		var corner: float = minf(half.x, half.y) * 0.6
+		for y: int in range(y0, y1 + 1):
+			for x: int in range(x0, x1 + 1):
+				var p: Vector2 = _origin + Vector2(x + 0.5, y + 0.5) * WEAR_PX
+				var q: Vector2 = (p - c).rotated(yaw)
+				# signed distance to the rounded rectangle
+				var d2: Vector2 = q.abs() - half + Vector2(corner, corner)
+				var sd: float = Vector2(maxf(d2.x, 0.0), maxf(d2.y, 0.0)).length() + minf(maxf(d2.x, d2.y), 0.0) - corner
+				var v: float = 1.0 - smoothstep(-ZONE_SOFT, 0.0, sd)
+				if v <= 0.0:
+					continue
+				var px: Color = img.get_pixel(x, y)
+				if v > px[kind]:
+					px = Color(0.0, 0.0, 0.0)
+					px[kind] = v
+					img.set_pixel(x, y, px)
+	# Nothing under pavement or buildings (the Floor does not show there, and a lot's edge should
+	# not bleed across a curb).
+	for y: int in _n:
+		for x: int in _n:
+			var px2: Color = img.get_pixel(x, y)
+			if px2.r + px2.g + px2.b <= 0.0:
+				continue
+			var p2: Vector2 = _origin + Vector2(x + 0.5, y + 0.5) * WEAR_PX
+			var covered: bool = streets != null and (streets.is_on_road(p2) or streets.is_on_sidewalk(p2))
+			for r: Rect2 in cover:
+				covered = covered or r.has_point(p2)
+			for part: PackedVector2Array in parts:
+				covered = covered or Geometry2D.is_point_in_polygon(p2, part)
+			if covered:
+				img.set_pixel(x, y, Color.BLACK)
+	var out: String = OUT_DIR + name + "_zones.png"
+	img.save_png(out)
+	print("BAKED %s %dx%d" % [out, _n, _n])
 
 
 # --- stamps (world x, z; max-combined) ---------------------------------------------------------

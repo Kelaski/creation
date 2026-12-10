@@ -7,6 +7,7 @@
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
 
 **Changed**
+- Small map: the ground is no longer one lawn. Gravel lots, cracked dry earth and wild meadow, blast holes and cracks in the streets, broken sidewalks, and trash, crates and overgrowth in the alleys and yards.
 - The motel pool sits in the ground in the middle of the court, inside a low rail fence with two gates.
 - The small map's town square is now a real roundabout: a ring road around the founder statue's island, fenced with low iron railings, with yield signs and chevron boards instead of traffic lights.
 - Lights look lit: bulbs, tubes, neon and lamp lanterns glow, street lamps shine from the lantern itself with brighter pools and real shadows, and rooms stay lit during the day.
