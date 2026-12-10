@@ -28,7 +28,7 @@ const GROUND_SHADER: String = "res://assets/materials/city/arena_ground.gdshader
 ## list is exact (V2 fix round 1: a script rule let any ungrouped BlinkLight through, so a
 ## forgotten interior blinker would have passed); a grouped BlinkLight is driven like any light.
 const EXEMPT: Dictionary[String, PackedStringArray] = {
-	"small": [],  # the rebuilt small map has no blinking wreck yet (its Main Street wrecks come with the edge fill)
+	"small": ["Props/CarWreckWestA/HazardFront", "Props/CarWreckWestA/HazardRear"],  # the pile-up on Main Street's west end
 	"medium": ["Buildings/ParkingGarage/Furniture/CarWreck/HazardFront", "Buildings/ParkingGarage/Furniture/CarWreck/HazardRear"],
 	"large": [],
 }

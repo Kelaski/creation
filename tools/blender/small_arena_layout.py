@@ -51,29 +51,75 @@ def markers(group, items):
     for (n, x, y, z) in items:
         node(n, group, "Marker3D", transform=xf(x, y, z))
 markers("TagSpots", [("TagSpot0", -20.5, 12.2, -12.2), ("TagSpotA", -20.0, 0.05, -23.5), ("TagSpotB", -13.6, 0.05, 7.6), ("TagSpotC", 9.4, 0.05, -11.8)])
-markers("TeamZones", [("TeamZoneA", -24.0, 0.05, 16.5), ("TeamZoneB", 18.0, 0.05, -25.0), ("TeamZoneC", 10.0, 0.05, 12.5), ("TeamZoneD", 24.4, 0.05, -9.6)])
+markers("TeamZones", [("TeamZoneA", -24.0, 0.05, 16.5), ("TeamZoneB", 18.0, 0.05, -25.0), ("TeamZoneC", 13.0, 0.05, 11.0), ("TeamZoneD", 24.4, 0.05, -9.6)])
 markers("Spawns", [("SpawnA", 30.5, 0.05, -13.5), ("SpawnB", 30.5, 0.05, 13.5), ("SpawnC", 23.5, 0.05, 24.5), ("SpawnD", -10.0, 0.05, -34.5),
                    ("SpawnE", -11.3, 0.05, 23.0), ("SpawnF", -23.5, 0.05, -15.5), ("SpawnG", 7.7, 0.05, 18.5)])
 
 P = "res://props/street/%s.tscn"
-# ---- the overgrown town square: the statue on a round island where the streets cross.
+# ---- the overgrown town square: a paved island where the streets cross, the founder's statue in
+# its rough grass.
 node("Square", ".", "Node3D", transform=xf(-2.5, 0, 0))
-node("Statue", "Square", inst=P % "statue", transform=xf(0, 0, 0, 20))
+node("Island", "Square", inst=P % "square_island", transform=xf(0, 0, 0, 12))
+node("Statue", "Square", inst=P % "statue", transform=xf(0, 0.21, 0, 20))
 
 node("Streets", ".", "Node3D", script=E("Script", "res://world/city/city_streets.gd"), spec=E("Resource", "res://maps/streets/small_streets.tres"))
 
-# ---- rim: the welcome sign where Main Street comes in from the west, the billboards.
+# ---- rim: the welcome sign where Main Street comes in from the west, the billboards (two on the
+# ground in the lots, two on roofs: the cinema's and the garage's).
 node("Rim", ".", "Node3D")
 node("WelcomeSign", "Rim", inst=P % "welcome_sign", transform=xf(-31.0, 0, 15.5, face(-31.0, 15.5)), width="6.7")
-BOARDS = [("BillboardLot", 19.0, 0, -27.0, face(19.0, -27.0), "GLORP COLA", "Now with 40% more fizz", "Color(0.72156864, 0.23921569, 0.2, 1)", "Color(1, 0.95686275, 0.8392157, 1)"),
-          ("BillboardScrap", -26.5, 0, 20.5, face(-26.5, 20.5), "ACME REALTY", "Your future starts here", "Color(0.16, 0.36, 0.5, 1)", "Color(1, 0.95, 0.84, 1)")]
-for (n, x, y, z, yaw, h, s, bc, tc) in BOARDS:
-    node(n, "Rim", inst=P % "billboard", transform=xf(x, y, z, yaw), headline=S(h), subline=S(s), board_color=bc, text_color=tc, width="8.0")
+BOARDS = [("BillboardLot", 19.0, 0, -27.0, face(19.0, -27.0), 8.0, "GLORP COLA", "Now with 40% more fizz", "Color(0.72156864, 0.23921569, 0.2, 1)", "Color(1, 0.95686275, 0.8392157, 1)"),
+          ("BillboardScrap", -26.5, 0, 20.5, face(-26.5, 20.5), 8.0, "ACME REALTY", "Your future starts here", "Color(0.16, 0.36, 0.5, 1)", "Color(1, 0.95, 0.84, 1)"),
+          ("BillboardCinema", 18.2, 8.0, -12.4, face(18.2, -12.4), 6.0, "ZAP! BARS", "Tastes like lightning", "Color(0.95, 0.78, 0.12, 1)", "Color(0.13, 0.13, 0.16, 1)"),
+          ("BillboardGarage", -13.8, 4.0, 18.6, face(-13.8, 18.6), 5.0, "HONEST AL'S TIRES", "Mostly honest", "Color(0.2, 0.42, 0.3, 1)", "Color(1, 0.95, 0.84, 1)")]
+for (n, x, y, z, yaw, w, h, sub, bc, tc) in BOARDS:
+    node(n, "Rim", inst=P % "billboard", transform=xf(x, y, z, yaw), headline=S(h), subline=S(sub), board_color=bc, text_color=tc, width="%.1f" % w)
 
-# ---- props: wrecks on the street ends (first pass; the rest of the dressing follows).
+# ---- the three landmarks outside the fence: the leaning water tower, the grain elevator, the
+# overpass that came down across the road out of town.
+node("Landmarks", ".", "Node3D")
+for (n, s_, x, z, yaw) in [("WaterTower", "water_tower", -39.5, -39.5, 30), ("GrainSilo", "grain_silo", 50.0, 25.0, 64), ("FallenOverpass", "fallen_overpass", -4.0, 55.0, 0)]:
+    node(n, "Landmarks", inst=P % s_, transform=xf(x, 0, z, yaw))
+
+# ---- props. Names starting with Car are the painted-glass cars; the Wreck* / BusWreck / TankerWreck
+# / FallenTree pieces lie on the roads on purpose (plan v5: wrecks on the street ends).
 node("Props", ".", "Node3D")
-for (n, s, x, y, z, yaw) in [("BusStop", "bus_stop", 29.5, 0, -7.8, 0)]:
-    node(n, "Props", inst=P % s, transform=xf(x, y, z, yaw))
+PROPS = [
+    # street ends: Main Street east (bus), west (pile-up); Mill Road north (tree), south (tanker)
+    ("BusWreck", "bus_wreck", 27.5, 0, 0.3, 72), ("CarWreckEast", "car_a", 21.6, 0, -1.3, 28),
+    ("CarWreckWestA", "car_wreck", -29.5, 0, -0.8, 105), ("CarWreckWestB", "car_b", -26.0, 0, 1.6, 60), ("CarWreckWestC", "car_c", -32.4, 0, 3.4, 168),
+    ("TankerWreck", "tanker_wreck", -5.6, 0, -27.3, 98), ("FallenTree", "fallen_tree", -2.5, 0, 28.5, 90),
+    # parked at the curb
+    ("CarCurbMain", "car_c", 10.5, 0, 1.9, 90), ("CarCurbFire", "car_wreck_dead", -14.5, 0, -1.9, 90),
+    ("CarCurbMillN", "car_a", -0.6, 0, -14.0, 0), ("CarCurbMillS", "car_b", -4.4, 0, 13.5, 180),
+    # the shelter by the laundromat, benches and news boxes on the sidewalks (fronts to the road)
+    ("BusStop", "bus_stop", 13.0, 0, -5.3, 0),
+    ("BenchMainN", "bench", -12.6, 0, -5.4, 180), ("BenchMainS", "bench", 6.5, 0, 5.4, 0), ("BenchMainW", "bench", -18.0, 0, 5.4, 0),
+    ("BenchMillN", "bench", -7.9, 0, -10.0, -90), ("BenchMillS", "bench", 2.9, 0, 9.5, 90),
+    ("NewsBoxA", "news_box", 2.9, 0, -9.6, 90), ("NewsBoxB", "news_box", -8.0, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.5, 180),
+    ("HydrantA", "hydrant", -8.1, 0, -3.5, 0), ("HydrantB", "hydrant", 3.1, 0, 3.5, 0), ("HydrantC", "hydrant", 21.0, 0, 3.6, 0), ("HydrantD", "hydrant", -21.0, 0, -3.6, 0),
+    ("TrashA", "trash_can", 3.0, 0, -4.6, 0), ("TrashB", "trash_can", -8.0, 0, 4.6, 0), ("TrashC", "trash_can", 15.4, 0, 5.5, 0), ("TrashD", "trash_can", -15.0, 0, -5.5, 0),
+    # the drill yard behind the fire station
+    ("CarDrill", "car_wreck_dead", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster", -28.0, 0, -22.0, 60), ("HydrantDrillA", "hydrant", -17.0, 0, -20.5, 0),
+    ("HydrantDrillB", "hydrant", -24.5, 0, -21.0, 0), ("TreeDrill", "tree", -13.0, 0, -23.0, 40), ("CarNorth", "car_b", -14.6, 0, -30.2, 62),
+    ("RockNorth", "rock", -10.6, 0, -30.8, 30), ("TreeNorth", "tree", -15.0, 0, -33.0, 200),
+    # the alley behind the laundromat and the cinema, the overgrown lot
+    ("DumpsterLaundry", "dumpster", 3.9, 0, -22.95, 0), ("CarAlley", "car_wreck_dead", 7.4, 0, -22.6, 80), ("DumpsterCinema", "dumpster", 22.9, 0, -22.95, 0),
+    ("TreeLotA", "tree", 13.6, 0, -28.0, 0), ("TreeLotB", "tree", 23.6, 0, -27.6, 130), ("TreeLotC", "tree", 29.0, 0, -22.6, 250),
+    ("BushLotA", "bush", 16.4, 0, -30.2, 0), ("BushLotB", "bush", 27.0, 0, -26.2, 90), ("RockLot", "rock", 21.4, 0, -29.6, 70), ("ShrubLot", "shrub", 30.5, 0, -19.5, 0),
+    # the scrap lot behind the diner, the dumpster by the garage
+    ("ScrapA", "scrap_pile", -34.0, 0, 8.4, 5), ("ScrapB", "scrap_pile", -29.0, 0, 15.6, 95), ("CarScrap", "car_wreck_dead", -22.8, 0, 25.8, 130),
+    ("DumpsterGarage", "dumpster", -20.5, 0, 21.6, 90), ("TreeScrap", "tree", -34.6, 0, 14.2, 300),
+    # the motel: the dry pool in its court, dumpsters behind it, the south-east corner
+    ("PoolDry", "pool_dry", 6.8, 0, 10.5, 90), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster", 12.1, 0, 25.3, 172),
+    ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
+    ("TreeSouth", "tree", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
+]
+_skip = __import__("os").environ.get("LAYOUT_SKIP", "")   # debugging aid: a regex of Props names to leave out
+for (n, s_, x, y, z, yaw) in PROPS:
+    if _skip and re.search(_skip, n):
+        continue
+    node(n, "Props", inst=P % s_, transform=xf(x, y, z, yaw))
 
 node("Border", ".", "Node3D", script=E("Script", "res://world/arena/arena_border.gd"))
 node("TimeOfDay", ".", inst="res://world/time_of_day/arena_time_of_day.tscn")

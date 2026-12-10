@@ -1737,6 +1737,12 @@ func _prop_footprint(prop: Node3D) -> PackedVector2Array:
 ## MIN_CLEAR_SIDEWALK clear beside them (ruling R1); never on a road, except cars parked at the
 ## curb (inside one road rect, outer side within CAR_CURB_TOL of its edge), and never two cars on
 ## opposite edges of one road at the same point (one lane always clear).
+## The rebuilt small map's street-end wrecks lie on the roads on purpose (plan v5, 2026-12-10-small-map-redesign.md:
+## "car wrecks and a bus wreck on the ends of Main Street, a fallen tree and a tanker on the ends
+## of Mill Road"): cover to run around, each with open ground round both its ends.
+const ROAD_WRECKS: Array[String] = ["BusWreck", "TankerWreck", "FallenTree", "CarWreckEast", "CarWreckWestA", "CarWreckWestB", "CarWreckWestC"]
+
+
 ## Measured: every direct child of Props -- each is expected to be one prop instance, since a
 ## grouping node under Props would be measured as one merged collision rect -- plus every street
 ## prop instance (a PROP_DIR scene) under Park and Rim, so no park tree or bench, nor rim
@@ -1745,7 +1751,11 @@ func _check_props_on_streets(arena: Node, roads: Array[Rect2], walks: Array[Rect
 	var measured: Array[Node] = []
 	var props: Node = arena.get_node_or_null(^"Props")
 	if props != null:
-		measured.append_array(props.get_children())
+		for c: Node in props.get_children():
+			if not ROAD_WRECKS.has(String(c.name)):
+				measured.append(c)
+		for w: String in ROAD_WRECKS:
+			_check(size_name != "small" or props.has_node(NodePath(w)), "%s: the street-end wreck Props/%s is there" % [size_name, w])
 	for group_path: NodePath in [^"Park", ^"Rim"]:
 		var group: Node = arena.get_node_or_null(group_path)
 		if group == null:
@@ -2052,6 +2062,11 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 const RIM_BOARD_BUILDING_CLEARANCE: float = 1.0
 
 
+## A Rim board standing on a roof, not on the ground.
+func _on_roof(n: Node3D) -> bool:
+	return n.global_position.y > 2.0
+
+
 func _check_rim_boards_clear_buildings(arena: Node, size_name: String) -> void:
 	var rim: Node = arena.get_node_or_null(^"Rim")
 	if rim == null:
@@ -2066,6 +2081,21 @@ func _check_rim_boards_clear_buildings(arena: Node, size_name: String) -> void:
 		var board: PackedVector2Array = _prop_footprint(c as Node3D)
 		_check(not board.is_empty(), "%s: Rim/%s has a collision footprint" % [size_name, c.name])
 		if board.is_empty():
+			continue
+		if _on_roof(c as Node3D):
+			# A rooftop board (plan v5: the cinema's and the garage's) stands wholly on its roof.
+			var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+			var y: float = (c as Node3D).global_position.y
+			var off: int = 0
+			var own: Array[RID] = []
+			for body: Node in c.find_children("*", "CollisionObject3D", true, false):
+				own.append((body as CollisionObject3D).get_rid())
+			for q: Vector2 in board:
+				var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(q.x, y + 0.3, q.y), Vector3(q.x, y - 0.3, q.y), Motor.MASK_FULL)
+				query.exclude = own
+				if space.intersect_ray(query).is_empty():
+					off += 1
+			_check(off == 0, "%s: rooftop Rim/%s stands wholly on its roof (%d of %d footprint corners off it)" % [size_name, c.name, off, board.size()])
 			continue
 		var gap: float = INF
 		var nearest: String = "none"
@@ -2438,7 +2468,7 @@ func _check_ground_clutter_clear(arena: Node, streets: CityStreets, size_name: S
 		var h: Node = arena.get_node_or_null(path)
 		if h != null:
 			for n: Node in h.find_children("*", "Node3D", true, false):
-				if String(n.scene_file_path).begins_with(PROP_DIR):
+				if String(n.scene_file_path).begins_with(PROP_DIR) and not _on_roof(n as Node3D):
 					holders.append(n)
 	var surfaces: Array = streets.surface_bodies()
 	for p: Node in holders:
@@ -2612,7 +2642,9 @@ func _check_outer_streets(arena: Node, streets: CityStreets, floor_radius: float
 						playable += 1
 					var g: Vector3 = streets.to_global(Vector3(p.x, 0.0, p.y))
 					rays += 1
-					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 8.0, g + Vector3.DOWN * 5.0, Motor.MASK_FULL)).is_empty():
+					var down: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 8.0, g + Vector3.DOWN * 5.0, Motor.MASK_FULL))
+					# A rim landmark may stand across the road out of town (the small map's fallen overpass).
+					if not down.is_empty() and not String(arena.get_path_to(down["collider"] as Node)).begins_with("Landmarks/"):
 						hits += 1
 				d += 2.0
 	_check(rays > 0 and hits == 0, "%s: rays down the roads past the border hit nothing (%d of %d)" % [size_name, hits, rays])
