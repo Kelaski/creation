@@ -139,7 +139,7 @@ func _build() -> void:
 		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if t == "" else HORIZONTAL_ALIGNMENT_CENTER
 		head.add_child(h)
 	k.add_child(head)
-	for action: StringName in GameSettings.ACTIONS:
+	for action: StringName in GameSettings.shown_actions():
 		var row := HBoxContainer.new()
 		var label := Label.new()
 		label.text = str(GameSettings.ACTION_LABELS[action])

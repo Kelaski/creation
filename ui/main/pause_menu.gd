@@ -1,11 +1,12 @@
 class_name PauseMenu
 extends Control
-## Esc over a running match: Resume, Settings, Leave match, Quit game. The match never pauses (it
-## is online); Main stops the local player's input while this is open. The host confirms Leave
-## and Quit first, since either ends the match for everyone.
+## Esc over a running match: Resume, Settings, Leave match, Quit game, and in dev builds Kill
+## yourself. The match never pauses (it is online); Main stops the local player's input while this
+## is open. The host confirms Leave and Quit first, since either ends the match for everyone.
 
 signal resume_pressed
 signal settings_pressed
+signal self_kill_pressed
 signal leave_confirmed
 signal quit_confirmed
 
@@ -29,7 +30,18 @@ func _ready() -> void:
 	_leave.pressed.connect(_ask.bind(leave_confirmed, "Leave match"))
 	_quit.pressed.connect(_ask.bind(quit_confirmed, "Quit game"))
 	_confirm.confirmed.connect(_on_confirmed)
+	if DevBalance.enabled():
+		_add_self_kill()
 	_resume.grab_focus.call_deferred()
+
+
+## Dev builds only, so it is built here: a live build's menu has no such node.
+func _add_self_kill() -> void:
+	var b := Button.new()
+	b.name = &"SelfKill"
+	b.text = "Kill yourself (dev)"
+	b.pressed.connect(self_kill_pressed.emit)
+	_settings.add_sibling(b)
 
 
 func _ask(sig: Signal, what: String) -> void:

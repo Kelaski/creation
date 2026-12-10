@@ -34,6 +34,8 @@ var _tod_cycle: CheckBox
 @onready var _settings: Button = %Settings
 @onready var _invite_note: Label = %InviteNote
 var _invite_ui: InviteFriends  ## the invite screen, made on first use
+var _dev_button: Button  ## dev builds: opens the dev balancing pop-out
+var _dev_panel: DevBalancePanel  ## made on first use
 @onready var _swatches: HBoxContainer = %Swatches
 @onready var _color_head: Label = $Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/ColorHead
 ## What the host picked, in one line, for everyone without the host's controls.
@@ -118,6 +120,14 @@ func _ready() -> void:
 	_invite_note.text = ""
 	($Margin/Root/Bar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 10))
 	_build_swatches()
+	if DevBalance.enabled():
+		_dev_button = Button.new()
+		_dev_button.name = &"DevBalancing"
+		_dev_button.text = "Dev Balancing"
+		_dev_button.toggle_mode = true
+		_dev_button.tooltip_text = "Dev builds: change weapon, ability and movement values for balance testing."
+		_settings.add_sibling(_dev_button)
+		_dev_button.toggled.connect(_on_dev_toggled)
 	Lobby.changed.connect(refresh)
 	refresh()
 
@@ -471,6 +481,22 @@ func _fill_invite_ui() -> void:
 func _on_friend_invited(steam_id: int) -> void:
 	if not NetSession.steam.invite(steam_id):
 		_invite_note.text = INVITE_FAILED
+
+
+## Dev builds: the dev balancing pop-out on the right edge, made on first use.
+func _on_dev_toggled(on: bool) -> void:
+	if _dev_panel == null:
+		_dev_panel = DevBalancePanel.new()
+		add_child(_dev_panel)
+		_dev_panel.closed.connect(func() -> void: _dev_button.set_pressed_no_signal(false))
+	if on:
+		_dev_panel.open_panel()
+	else:
+		_dev_panel.close_panel()
+
+
+func dev_panel() -> DevBalancePanel:
+	return _dev_panel
 
 
 func _on_join_match_pressed() -> void:

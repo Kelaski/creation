@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/dev_balance_check.gd" id="1_db"]
+
+[node name="DevBalanceCheck" type="Node"]
+script = ExtResource("1_db")
