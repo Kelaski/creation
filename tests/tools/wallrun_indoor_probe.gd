@@ -1,7 +1,8 @@
 extends MoveTestBase
 ## Scans the small arena's buildings for wall-run start spots the indoor rule gets wrong: every
 ## standing spot (0.5 m grid) beside a runnable wall, mid-jump (feet 0.8 m up), asked
-## MotorProbe.under_roof the way Motor._try_start_wallrun does. "Inside" is the truth from the
+## MotorProbe.wall_indoors the way Motor._try_start_wallrun does (labeled rooms, or the overhead
+## guess on unlabeled buildings). "Inside" is the truth from the
 ## building's floor bodies (Floor*: inside their outline, below the roof); a spot on a roof is
 ## outside. Prints the mismatches per building and totals:
 ##   indoor_run: inside, yet a run may start; outdoor_block: outside, yet runs are blocked.
@@ -82,7 +83,7 @@ func _ready() -> void:
 						if not probe.wall_runnable(n):
 							continue
 						counts["spots"] += 1
-						var roofed: bool = probe.under_roof(n, t.wallrun_roof_check)
+						var roofed: bool = probe.wall_indoors(n, t.wallrun_roof_check)
 						var kind: String = ""
 						if inside and not roofed:
 							kind = "indoor_run"
