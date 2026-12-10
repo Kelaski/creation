@@ -3,7 +3,8 @@ extends MoveTestBase
 ## and twirl move them: one PNG per pose into --out=<dir> (default user://view_hands_shots). Needs a
 ## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (default 100) and
 ## --fov=<deg> sets the camera's:
-##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120]
+## --weapon=<id> shoots only that gun's poses:
+##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120] [--weapon=ar]
 
 ## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1).
 const POSES: Array = [
@@ -13,6 +14,7 @@ const POSES: Array = [
 	["ar", "charge", {"reload": 0.8, "empty": true}],
 	["ar", "chest", {"chest": 1.0}],
 	["ar", "aim", {"ads": 1.0}],
+	["ar", "aim_kick", {"ads": 1.0, "cycle": 0.1}],
 	["shotgun", "idle", {}],
 	["shotgun", "shell", {"reload": 0.2, "hold": 1.0}],
 	["shotgun", "pump", {"cycle": 0.52}],
@@ -33,11 +35,14 @@ var _out: String = "user://view_hands_shots"
 
 func _ready() -> void:
 	var fov: float = 0.0
+	var only: String = ""
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
 		elif a.begins_with("--weapon-fov="):
 			GameSettings.weapon_fov = float(a.trim_prefix("--weapon-fov="))
+		elif a.begins_with("--weapon="):
+			only = a.trim_prefix("--weapon=")
 		elif a.begins_with("--fov="):
 			fov = float(a.trim_prefix("--fov="))
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -53,6 +58,8 @@ func _ready() -> void:
 	var w: PlayerWeapon = _p.weapon
 	for pose: Array in POSES:
 		var id: String = pose[0]
+		if only != "" and id != only:
+			continue
 		var s: Dictionary = pose[2]
 		w.weapon_id = id
 		w.ads_t = float(s.get("ads", 0.0))

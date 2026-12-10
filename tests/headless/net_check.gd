@@ -34,6 +34,9 @@ const DOOR_SLOT_AT: Vector3 = Vector3(4.7, 0.0, 3.6)  ## --door: the hinge (the 
 const DOOR_W: float = 1.4
 const DOOR_INTERACT_AT: float = 0.5  ## --door: s into the track the joiner presses Interact
 const DOOR_WALK: Array[float] = [1.2, 3.0]  ## --door: s into the track it walks forward
+const RESPAWN_WALK: float = 4.0  ## --respawn: m each player walks off its spawn before the host kills both
+const RESPAWN_AFTER: float = 2.0  ## --respawn: s the joiner keeps logging after its own respawn
+const RESPAWN_TIMEOUT: float = 30.0  ## --respawn: ...or this long after its track started (compare_net then fails it)
 const SETTLE_TIMEOUT: float = 15.0  ## s after spawning it starts anyway (compare_net then reports the clock never settled)
 
 var _log: FileAccess
@@ -46,6 +49,11 @@ var _lines: PackedStringArray = []  ## written at the end, so logging doesn't sl
 var _combat_mode: bool = false
 var _dead_join: bool = false  ## --dead-join: the host's player is dead when the other joins; the joiner logs its health
 var _last_hp_tick: int = -1
+var _respawn_mode: bool = false  ## --respawn: both players walk off their spawns, die and respawn; both games log how they draw them
+var _respawn_killed: bool = false  ## --respawn, host: both have been killed
+var _respawn_still: int = 0  ## --respawn, host: frames both have stood still, away from their spawns
+var _respawn_end_tick: int = -1  ## --respawn, joiner: when it stops (a while after its own respawn)
+var _respawn_died: bool = false  ## --respawn, joiner: it has seen itself dead
 var _combat: Combat
 var _host_start_tick: int = -1  ## host: when the target started strafing
 var _shot_ticks: Dictionary[int, bool] = {}  ## shots already logged (a shot's tick can be simulated again)
@@ -91,6 +99,8 @@ func _ready() -> void:
 			_crowd = true
 		elif arg == "--door":
 			_door_mode = true
+		elif arg == "--respawn":
+			_respawn_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	# FRM lines (every mode): the frame's cost and the other player's shown position, for
 	# tests/tools/net_smooth.py. The time runs from netfox's tick loop to this node's _process
@@ -163,6 +173,8 @@ func _on_player_spawned(peer_id: int, p: Player) -> void:
 		_host_spawn = p.global_position
 		if _dead_join and multiplayer.is_server():
 			_kill_host_player.call_deferred()  # Combat registers it just after this
+		if _respawn_mode and multiplayer.is_server():
+			p.input.set_process(false)  # _process_respawn drives it
 		if _combat_mode and multiplayer.is_server():
 			p.input.set_process(false)  # the bot below drives it
 			p.ticked.connect(func(tick: int, _fresh: bool) -> void: _record_target(p, tick))
@@ -255,6 +267,9 @@ func _process(delta: float) -> void:
 	if _combat_mode:
 		_process_combat()
 		return
+	if _respawn_mode:
+		_process_respawn()
+		return
 	if _me == null:
 		return
 	if _tag_mode:
@@ -307,6 +322,45 @@ func _process_combat() -> void:
 		fire = (NetworkTime.tick - _start_tick) % FIRE_EVERY < 2
 	var side: float = 1.0 if int(t / PLAYER_LEG) % 2 == 0 else -1.0
 	_me.input._latch(false, false, false, false, Vector2(side, 0.0), fire, true)  # aiming down the sights, so spread isn't what misses
+
+
+## --respawn. Both players walk sideways off their spawns and stop; the host then kills both, and
+## they respawn (Combat picks where). Every frame each game logs how it draws the other's player
+## (RV: body shown or not, and where) and its own (OV: alive or not, and where the camera's body
+## is), for compare_net --respawn: a respawned player must never be shown where it died.
+func _process_respawn() -> void:
+	if _remote != null and is_instance_valid(_remote):
+		var rp: Vector3 = _remote.global_position
+		_lines.append("RV %d %d %.4f %.4f %.4f" % [NetworkTime.tick, int(_remote.visuals.visible), rp.x, rp.y, rp.z])
+	if multiplayer.is_server():
+		if _host_player == null or _remote == null:
+			return
+		var far: bool = _host_player.global_position.distance_to(_host_spawn) > RESPAWN_WALK
+		_host_player.input._latch(false, false, false, false, Vector2.ZERO if far or _respawn_killed else Vector2(-1, 0))
+		var joiner_far: bool = _remote.global_position.distance_to(NetTestMap.PLAYER_SPAWN) > RESPAWN_WALK
+		var still: bool = _host_player.velocity.length() < 0.01 and _remote.velocity.length() < 0.01
+		_respawn_still = _respawn_still + 1 if far and joiner_far and still else 0
+		if not _respawn_killed and _respawn_still > 120:
+			_respawn_killed = true
+			_lines.append("KILL %d" % NetworkTime.tick)
+			_combat.hurt(1, 0, 1000.0, false, "ar")
+			_combat.hurt(_remote.input.get_multiplayer_authority(), 0, 1000.0, false, "ar")
+		return
+	if _me == null:
+		return
+	var mp: Vector3 = _me.global_position
+	_lines.append("OV %d %d %.4f %.4f %.4f" % [NetworkTime.tick, int(_me.life.alive), mp.x, mp.y, mp.z])
+	var t: float = float(NetworkTime.tick - _start_tick) / NetworkTime.tickrate
+	var walking: bool = not _respawn_died and mp.distance_to(NetTestMap.PLAYER_SPAWN) <= RESPAWN_WALK + 1.0
+	_me.input.yaw = 0.0
+	_me.input._latch(false, false, false, false, Vector2(1, 0) if walking else Vector2.ZERO)
+	if not _me.life.alive:
+		_respawn_died = true
+	elif _respawn_died and _respawn_end_tick < 0:
+		_respawn_end_tick = NetworkTime.tick + roundi(RESPAWN_AFTER * NetworkTime.tickrate)
+	if (_respawn_end_tick >= 0 and NetworkTime.tick >= _respawn_end_tick) or t >= RESPAWN_TIMEOUT:
+		_flush_lines()
+		get_tree().quit(0)
 
 
 ## --tag, joiner: hold forward, aimed at the tag (frozen during the countdown, then it walks there and takes

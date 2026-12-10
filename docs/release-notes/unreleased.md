@@ -1,4 +1,5 @@
 **New**
+- The assault rifle has a red dot sight in place of its iron sights. Aiming zooms the same as before.
 - When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
 - Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
 - Damage numbers and name tags can be made bigger or smaller in Settings > Interface.
@@ -7,6 +8,8 @@
 
 **Changed**
 - You can now respawn anywhere on the map, inside buildings and on roofs too, always out of sight of any enemy looking your way and far from them. In tag, respawns no longer put you next to your team or the runner, and never within 40 m of the tag.
+- Doors fling open only when you run straight at them, and only once you're close. They snap open fast enough that you never hit them, and running into an open door flings it back the other way.
+- Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
 - The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
 - The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
 - The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.
@@ -21,6 +24,11 @@
 - Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
+- Respawning players no longer show for a moment where they died before jumping to their spawn, and your own view no longer sweeps across the map as you respawn.
+- Friends-only lobbies now show for your Steam friends even if you hide the game or your game details on Steam.
+- Moving along walls online no longer causes tiny hidden corrections many times a second, which cost frames on slower connections.
+- A long hitch while a map loads can no longer make the host's server fall behind for the rest of the match.
+- Test builds: the server browser and Quick Play no longer call other test-build lobbies a different version, so you can join them again.
 - You can no longer spawn inside a wall, a prop or another player: a blocked or taken spawn moves you to free floor next to it, in every mode and on every map.
 - Wall runs never start inside buildings on the small map, and a run that follows a wall through a wide doorway ends there. Runs along outside walls under porches and awnings now work.
 - The window vault on the small map now knows exactly where the open windows are, so it triggers at them reliably and never at other gaps, and it no longer leaves you stuck on a sill when furniture blocks the way.

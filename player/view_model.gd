@@ -30,6 +30,8 @@ const CULL_MARGIN: float = 16.0
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
+## A red dot sight's lens ("Lens" part): tinted glass with the collimated dot (2026-12-10-ak-red-dot.md).
+const LENS_SHADER: Shader = preload("res://player/view_lens.gdshader")
 ## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in your
 ## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
 ## prop it carries ("" none). The rope starts at the hand (AbilityVisuals); the magnet hangs from it.
@@ -244,6 +246,7 @@ func _process(delta: float) -> void:
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
 	var rot: Vector3 = _hip_rot * (1.0 - ads)
+	rot.x -= deg_to_rad(WeaponModel.ads_pitch(_built)) * ads  # tipped nose-down about the rear sight (below)
 	if WeaponModel.PUNCH.has(_built):  # slams back at once, then eases home
 		var ends: Array = WeaponModel.PUNCH[_built]
 		var punch: Vector3 = (ends[0] as Vector3).lerp(ends[1] as Vector3, ads) * smoothstep(0.0, 1.0, _kick)
@@ -502,13 +505,17 @@ func _set_layer(n: Node) -> void:
 		(n as GeometryInstance3D).extra_cull_margin = CULL_MARGIN
 	var mi := n as MeshInstance3D
 	if mi != null and mi.mesh != null:
-		for s: int in mi.mesh.get_surface_count():
-			mi.set_surface_override_material(s, view_material(mi.get_active_material(s)))
+		if mi.name == &"Lens":  # in place of the glass others see (WeaponModel.lens_glass)
+			mi.material_override = lens_material()
+		else:
+			for s: int in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(s, view_material(mi.get_active_material(s)))
 	for c: Node in n.get_children():
 		_set_layer(c)
 
 
 static var _materials: Dictionary = {}
+static var _lens: ShaderMaterial  ## the red dot lens, shared by every view model (lens_material)
 static var _view_fov: float = 100.0  ## the gun's vertical FOV every view material draws with
 static var _view_shift: Vector2 = Vector2.ZERO  ## how far the drawing slides on screen (_update_shift)
 
@@ -530,10 +537,12 @@ static func set_view_shift(shift: Vector2) -> void:
 		m.set_shader_parameter(&"view_shift", shift)
 
 
-## Every material your gun can be drawn with: one per source material, and the cloak.
+## Every material your gun can be drawn with: one per source material, the lens, and the cloak.
 static func _all_materials() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	out.assign(_materials.values())
+	if _lens != null:
+		out.append(_lens)
 	if _cloak != null:
 		out.append(_cloak)
 	return out
@@ -554,6 +563,17 @@ func apparent(world_point: Vector3) -> Vector3:
 	var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(_view_fov) * 0.5)
 	var d: float = -p.z  # the slide (view_shift) is in tangent units: times the distance ahead
 	return cam * Vector3((p.x + _view_shift.x * d) * k, (p.y + _view_shift.y * d) * k, p.z)
+
+
+## Your red dot sight's lens: tinted glass and the dot where the bore points (view_lens.gdshader).
+static func lens_material() -> ShaderMaterial:
+	if _lens == null:
+		_lens = ShaderMaterial.new()
+		_lens.shader = LENS_SHADER
+		_lens.set_shader_parameter(&"view_fov", _view_fov)
+		_lens.set_shader_parameter(&"view_shift", _view_shift)
+		_lens.set_shader_parameter(&"dot_pitch", deg_to_rad(WeaponModel.ads_pitch("ar")))
+	return _lens
 
 
 ## The view-model shader material with `from`'s color, roughness, metal and glow (one per source).

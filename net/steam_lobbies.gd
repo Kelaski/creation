@@ -35,10 +35,15 @@ const LOBBY_GAME: String = "creation"  ## lobby tag: app 480 is shared, so lobbi
 const PARTY_GAME: String = "creation-party"  ## a party lobby's tag: never in the browser, never a game to join
 const NOT_RUNNING: String = "Couldn't connect to Steam. Start Steam and sign in, then restart to play online."
 const MAX_NAME: int = 24
-const MAX_VERSION: int = 16
+const MAX_VERSION: int = 32  ## fits every release tag whole: dev ones (dev-v2026.12.09.2) are 17+ characters
 const MAX_MODE: int = 16
 const MAX_STATUS: int = 24
 const LIST_COUNT: int = 50
+const FRIENDS_TAG: String = "friends"  ## lobby data "privacy" of a friends-only lobby
+const VOUCH_KEY: String = "inv"  ## lobby member data: the Steam ids this member invited, comma separated
+const MAX_VOUCHES: int = 32
+const FRIEND_RELATIONSHIP: int = 3  ## Steam's k_EFriendRelationshipFriend
+const FRIENDS_ONLY_LOBBY: String = "That lobby is for the host's friends."
 const FRIEND_DATA_WAIT_S: float = 3.0  ## list() waits this long at most for friends' lobby data
 
 var lobby_id: int = 0  ## the Steam lobby we are in (0: none)
@@ -49,6 +54,9 @@ var _hosting: bool = false  ## waiting for Steam to create our lobby
 var _joining: int = 0  ## the lobby we asked Steam to enter
 var _data: Dictionary[String, String] = {}  ## host: lobby data already set (skips repeats)
 var _type: int = -1  ## host: lobby type already set
+var _privacy: int = 2  ## host: Lobby's privacy setting (0 invite only, 1 friends only, 2 public)
+var _vouched: PackedInt64Array = []  ## who we invited to the lobby we are in (our member data, VOUCH_KEY)
+var _welcome: Dictionary[int, bool] = {}  ## lobbies we were invited or asked into
 var _invites: Dictionary[int, int] = {}  ## invites whose lobby data is on its way: lobby -> who invited us
 var _creates: Array[bool] = []  ## createLobby calls Steam has not answered, in order (true: a party's)
 var _party_lobbies: Dictionary[int, bool] = {}  ## party lobbies we are in or entering: not the game lobby's callbacks
@@ -117,15 +125,26 @@ func member_ids() -> PackedInt64Array:
 	return out
 
 
-## Host: whether this Steam account is in our lobby (only members may play: the lobby enforces
-## Public / Friends only / Invite only and the player cap, a bare Steam connection doesn't).
+## Host: whether this Steam account is in our lobby and may play (only such members may: the
+## lobby enforces Invite only and the player cap, playing_member_ids() Friends only; a bare Steam
+## connection enforces nothing).
 func is_member(steam_id: int) -> bool:
 	if not _ok or lobby_id == 0 or steam_id == 0:
 		return false
-	for i: int in Steam.getNumLobbyMembers(lobby_id):
-		if Steam.getLobbyMemberByIndex(lobby_id, i) == steam_id:
-			return true
-	return false
+	return playing_member_ids().has(steam_id)
+
+
+## Host: our lobby's members who may play. All of them, except in a friends-only lobby: Steam lists
+## that one like a public lobby (so the host's Steam privacy can't hide it from friends), and the
+## game lets in the host's Steam friends and whoever a player in it invited.
+func playing_member_ids() -> PackedInt64Array:
+	var members: PackedInt64Array = member_ids()
+	if _privacy != 1 or members.is_empty():
+		return members
+	var vouches: Dictionary[int, PackedInt64Array] = {}
+	for m: int in members:
+		vouches[m] = parse_vouches(Steam.getLobbyMemberData(lobby_id, m, VOUCH_KEY))
+	return allowed_members(members, Steam.getSteamID(), _friend_ids(), vouches, true)
 
 
 ## Host: creates a lobby; created or failed follows.
@@ -136,6 +155,7 @@ func create(privacy: int, max_players: int = 10) -> void:
 		return
 	_hosting = true
 	_type = lobby_type(privacy)  # the lobby is made with it: the first mirror needn't set it again
+	_privacy = privacy
 	_creates.append(false)
 	Steam.createLobby(_type, max_players)
 
@@ -169,6 +189,7 @@ func party_exit(lobby: int) -> void:
 func request_join(lobby: int) -> void:
 	if not _ok or lobby <= 0:
 		return
+	_welcome[lobby] = true
 	_requests[lobby] = true
 	if not Steam.requestLobbyData(lobby):
 		_requests.erase(lobby)
@@ -178,7 +199,11 @@ func request_join(lobby: int) -> void:
 ## Host: who can find and join the lobby (Lobby's privacy: 0 invite only, 1 friends, 2 public).
 func set_privacy(p: int) -> void:
 	var t: int = lobby_type(p)
-	if not _ok or lobby_id == 0 or t == _type:
+	if not _ok or lobby_id == 0:
+		return
+	_privacy = p
+	set_lobby_data("privacy", privacy_tag(p))
+	if t == _type:
 		return
 	_type = t
 	Steam.setLobbyType(lobby_id, t)
@@ -193,8 +218,8 @@ func set_lobby_data(key: String, value: String) -> void:
 
 
 ## Asks Steam for this game's lobbies we could join; listed follows. Two sources: Steam's lobby
-## list (public lobbies only: Steam never lists friends-only ones) and the lobbies our friends
-## are in (public and friends-only; Steam hides invite-only ones from friends too).
+## list (public and friends-only lobbies: the game makes both as listed lobbies and hides a friends-only
+## one from everyone but the host's friends, for_viewer) and the lobbies our friends are in.
 func list() -> void:
 	if not _ok:
 		var none: Array[Dictionary] = []
@@ -242,6 +267,7 @@ func leave() -> void:
 	_joining = 0
 	_data.clear()
 	_type = -1
+	_vouched.clear()
 	if _ok and lobby_id != 0:
 		Steam.leaveLobby(lobby_id)
 	lobby_id = 0
@@ -274,6 +300,15 @@ func friends() -> Array[Dictionary]:
 func invite(steam_id: int) -> bool:
 	if not _ok or lobby_id == 0 or steam_id <= 0:
 		return false
+	# A friends-only lobby lets in whoever a player in it invited: the host reads this.
+	if not _vouched.has(steam_id):
+		_vouched.append(steam_id)
+		if _vouched.size() > MAX_VOUCHES:
+			_vouched = _vouched.slice(_vouched.size() - MAX_VOUCHES)
+		var ids: PackedStringArray = []
+		for v: int in _vouched:
+			ids.append(str(v))
+		Steam.setLobbyMemberData(lobby_id, VOUCH_KEY, ",".join(ids))
 	return Steam.inviteUserToLobby(lobby_id, steam_id)
 
 
@@ -312,14 +347,81 @@ static func launch_lobby(args: PackedStringArray) -> int:
 	return 0
 
 
-## Steam's lobby type for Lobby's privacy setting.
+## Steam's lobby type for Lobby's privacy setting. Friends only is a listed (public) lobby too:
+## Steam shows its own friends-only type only to friends who can see what the host is playing,
+## which a host's Steam privacy settings can turn off. The game does the hiding (for_viewer) and
+## the letting in (allowed_members) itself.
 static func lobby_type(privacy: int) -> int:
-	match privacy:
-		0:
-			return Steam.LOBBY_TYPE_PRIVATE
-		1:
-			return Steam.LOBBY_TYPE_FRIENDS_ONLY
+	if privacy == 0:
+		return Steam.LOBBY_TYPE_PRIVATE
 	return Steam.LOBBY_TYPE_PUBLIC
+
+
+## The lobby data "privacy" for Lobby's privacy setting: FRIENDS_TAG for friends only.
+static func privacy_tag(privacy: int) -> String:
+	return FRIENDS_TAG if privacy == 1 else ""
+
+
+## The browser's list (merge_lobbies' output) for a player with these Steam friends: a
+## friends-only lobby stays only if its host is one of them; lobbies hosted by a friend are marked
+## `friend` and come first.
+static func for_viewer(lobbies: Array[Dictionary], friends: PackedInt64Array) -> Array[Dictionary]:
+	var first: Array[Dictionary] = []
+	var rest: Array[Dictionary] = []
+	for l: Dictionary in lobbies:
+		var host: int = int(l.get("host", 0))
+		var hosted_by_friend: bool = host != 0 and friends.has(host)
+		if l.get("friends_only", false) as bool and not hosted_by_friend:
+			continue
+		var e: Dictionary = l.duplicate()
+		if hosted_by_friend:
+			e["friend"] = true
+		if e.get("friend", false) as bool:
+			first.append(e)
+		else:
+			rest.append(e)
+	return first + rest
+
+
+## Host: who of a lobby's `members` may play. Everyone unless `friends_only`; then the host, the
+## host's Steam `friends`, and whoever was invited by someone who may play (`vouches`: member ->
+## the ids they say they invited; a member's word counts only once they may play themselves).
+static func allowed_members(members: PackedInt64Array, host: int, friends: PackedInt64Array,
+		vouches: Dictionary[int, PackedInt64Array], friends_only: bool) -> PackedInt64Array:
+	if not friends_only:
+		return members
+	var ok: Dictionary[int, bool] = {}
+	for m: int in members:
+		if m == host or friends.has(m):
+			ok[m] = true
+	var grew: bool = true
+	while grew:
+		grew = false
+		for m: int in members:
+			if not ok.has(m):
+				continue
+			var said: PackedInt64Array = vouches.get(m, PackedInt64Array())
+			for v: int in said:
+				if not ok.has(v) and members.has(v):
+					ok[v] = true
+					grew = true
+	var out: PackedInt64Array = []
+	for m: int in members:
+		if ok.has(m):
+			out.append(m)
+	return out
+
+
+## A member's VOUCH_KEY data to Steam ids: untrusted text, so junk is dropped and the list capped.
+static func parse_vouches(text: String) -> PackedInt64Array:
+	var out: PackedInt64Array = []
+	for part: String in text.split(",", false):
+		var t: String = part.strip_edges()
+		if t.is_valid_int() and t.to_int() > 0 and not out.has(t.to_int()):
+			out.append(t.to_int())
+			if out.size() >= MAX_VOUCHES:
+				break
+	return out
 
 
 ## The lobbies our friends are in, from what Steam says each friend is playing
@@ -374,6 +476,7 @@ static func parse_lobbies(raw: Array[Dictionary]) -> Array[Dictionary]:
 			"players": int(e.get("players", 0)),
 			"max": int(e.get("max", 0)),
 			"host": _host_id(e.get("host", 0)),
+			"friends_only": str(e.get("privacy", "")) == FRIENDS_TAG,
 		})
 	return out
 
@@ -400,6 +503,8 @@ static func pick_quick(lobbies: Array[Dictionary], version: String, mode: String
 			continue
 		if mode != "" and str(l.get("mode", "")) != mode:
 			continue
+		if l.get("friends_only", false) as bool:
+			continue  # quick play is for public lobbies
 		var host: int = int(l.get("host", 0))
 		if host != 0 and banned_hosts.has(host):
 			continue
@@ -464,6 +569,7 @@ func _on_lobby_created(result: int, id: int) -> void:
 	set_lobby_data("host", str(Steam.getSteamID()))
 	set_lobby_data("mode", "ffa")
 	set_lobby_data("status", "In lobby")
+	set_lobby_data("privacy", privacy_tag(_privacy))
 	created.emit(id)
 
 
@@ -485,11 +591,15 @@ func _on_lobby_joined(lobby: int, _permissions: int, _locked: bool, response: in
 		fail = "That isn't a lobby for this game."
 	elif owner == Steam.getSteamID():
 		fail = "That's your own lobby."
+	elif Steam.getLobbyData(lobby, "privacy") == FRIENDS_TAG and not _welcome.has(lobby) \
+			and Steam.getFriendRelationship(owner) != FRIEND_RELATIONSHIP:
+		fail = FRIENDS_ONLY_LOBBY
 	if fail != "":
 		Steam.leaveLobby(lobby)
 		failed.emit(fail)
 		return
 	lobby_id = lobby
+	_vouched.clear()
 	joined.emit(lobby, owner)
 
 
@@ -532,6 +642,7 @@ func _on_lobby_invite(inviter: int, lobby: int, _game: int) -> void:
 	if lobby == 0 or lobby == lobby_id or _party_lobbies.has(lobby):
 		return
 	_invites[lobby] = inviter
+	_welcome[lobby] = true
 	if not Steam.requestLobbyData(lobby):
 		_invites.erase(lobby)
 
@@ -550,7 +661,17 @@ func _finish_list() -> void:
 	var raw: Array[Dictionary] = []
 	for id: int in _list_friends:
 		raw.append(_raw_lobby(id))
-	listed.emit(merge_lobbies(_list_public, parse_lobbies(raw)))
+	listed.emit(for_viewer(merge_lobbies(_list_public, parse_lobbies(raw)), _friend_ids()))
+
+
+## Our Steam friends' ids.
+func _friend_ids() -> PackedInt64Array:
+	var out: PackedInt64Array = []
+	if not _ok:
+		return out
+	for i: int in Steam.getFriendCount(Steam.FRIEND_FLAG_IMMEDIATE):
+		out.append(Steam.getFriendByIndex(i, Steam.FRIEND_FLAG_IMMEDIATE))
+	return out
 
 
 ## What Steam knows of a lobby, as parse_lobbies takes it.
@@ -563,6 +684,7 @@ func _raw_lobby(id: int) -> Dictionary:
 		"mode": Steam.getLobbyData(id, "mode"),
 		"status": Steam.getLobbyData(id, "status"),
 		"host": Steam.getLobbyData(id, "host"),
+		"privacy": Steam.getLobbyData(id, "privacy"),
 		"players": Steam.getNumLobbyMembers(id),
 		"max": Steam.getLobbyMemberLimit(id),
 	}
