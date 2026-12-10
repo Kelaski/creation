@@ -1211,7 +1211,8 @@ def pool_dry():
     the rim (one tipped in, one gone), a slab apron with weeds in the joints, tiled walls with a
     waterline band and depth plates, walk-in steps with a handrail in the shallow end, a ladder
     and a stagnant puddle with a shopping cart in the deep end, a snapped diving board, dead
-    underwater lamps, a tipped lounger, a rules sign on a post and the pump hatch."""
+    underwater lamps, a tipped lounger, a rules sign on a post and the pump hatch, all inside a low
+    rail fence with a gate on each long side (one open, one off its hinges)."""
     BX, BZ, TW = 3.2, 1.5, 0.15          # basin half sizes (inside), wall thickness
     SH, DP, X0 = -0.9, -1.6, 0.3         # shallow and deep floor heights, where the slope starts
     BOT = -1.78
@@ -1344,7 +1345,7 @@ def pool_dry():
     for kk in range(5):
         bx("LoungerStrap", (0.0, 0.303, -0.8 + kk * 0.28), (0.3, 0.003, 0.05), "pool_line")
     at()
-    ring_lathe("SwimRing", [(0.2, 0.04), (0.34, 0.04), (0.38, 0.11), (0.34, 0.18), (0.2, 0.18), (0.16, 0.11)], "tank_band", 14).data.transform(Matrix.Translation(Vector(g2b((-2.4, 0.0, BZ + 0.8)))))
+    ring_lathe("SwimRing", [(0.2, 0.04), (0.34, 0.04), (0.38, 0.11), (0.34, 0.18), (0.2, 0.18), (0.16, 0.11)], "tank_band", 14).data.transform(Matrix.Translation(Vector(g2b((-2.4, 0.0, BZ + 0.68)))))
     tb("RulesPost", (-AX - 0.6, 0.03, AZ + 0.6), (-AX - 0.6, 1.7, AZ + 0.6), 0.03, "chrome", 8)
     lathe("RulesFoot", [(0.0, 0.035), (0.09, 0.035), (0.075, 0.06), (0.0, 0.06)], "frame_hi", 10, c=(-AX - 0.6, AZ + 0.6))
     bx("RulesBoard", (-AX - 0.6, 1.4, AZ + 0.565), (0.3, 0.36, 0.012), "bus_roof", r=0.01)
@@ -1364,7 +1365,58 @@ def pool_dry():
         k += 1
     for (x, z, sd) in ((-2.6, 1.2, 7), (-0.2, -1.3, 8), (0.9, 1.35, 9)):
         tuft("Weeds", (x, fy(x), z), 0.2, 4620 + sd)
-    col_parts([box_pts(-BX - TW, BX + TW, BOT, 0.0, -BZ - TW, -BZ), box_pts(-BX - TW, BX + TW, BOT, 0.0, BZ, BZ + TW),
+    # the pool fence: a low painted rail fence (1.0 m) on the apron's edge, posts with caps on
+    # bolted flanges, a top and a bottom rail and round pickets. A gate on each long side: the
+    # north one swung out and left open, the south one off its hinges and lying on the slabs; one
+    # bay at the shallow end kicked flat onto the coping. Paint gone to rust at the feet.
+    FX, FZ, FH = AX + 0.84, AZ + 0.84, 1.0
+    f_col = []
+    def f_bay(p0, p1, flat=None):
+        """Rails and pickets from p0 to p1 (x, z); flat = (ox, oz) lays the bay down that way."""
+        def pt(t, h):
+            x, z = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+            if flat is None:
+                return (x, 0.035 + h, z)
+            return (x + flat[0] * h, 0.052 + h * 0.078, z + flat[1] * h)
+        tb("FenceTop", pt(0.0, FH - 0.04), pt(1.0, FH - 0.04), 0.022, "bus_roof", 8)
+        tb("FenceBottom", pt(0.0, 0.11), pt(1.0, 0.11), 0.016, "bus_roof", 6)
+        for q in range(7):
+            t = (q + 0.5) / 7
+            tb("FencePicket", pt(t, 0.11), pt(t, FH - 0.04), 0.009, "bus_roof", 5)
+    def f_post(x, z, lean=0.0):
+        lathe("FenceFlange", [(0.07, 0.03), (0.07, 0.048), (0.035, 0.055), (0.0, 0.055)], "frame_hi", 8, c=(x, z))
+        tb("FencePost", (x, 0.04, z), (x + lean, FH, z), 0.028, "bus_roof", 8)
+        tb("FencePostRust", (x, 0.05, z), (x + lean * 0.14, 0.18, z), 0.037, "rust", 8, r1=0.035)
+        ball("FenceCap", (x + lean, FH + 0.012, z), 0.036, "chrome", 3, 8)
+    sides = []   # (posts along the side, outward direction)
+    for sz in (-1, 1):
+        sides.append(([(-FX + 2 * FX * q / 8, sz * FZ) for q in range(9)], (0.0, sz)))
+    for sx in (-1, 1):
+        sides.append(([(sx * FX, -FZ + 2 * FZ * q / 5) for q in range(6)], (sx, 0.0)))
+    for (si, (posts, out)) in enumerate(sides):
+        for (q, (x, z)) in enumerate(posts[:-1] if si < 2 else posts[1:-1]):
+            f_post(x, z, 0.05 if (si, q) == (1, 6) else 0.0)
+        if si < 2:
+            f_post(*posts[-1])
+        for q in range(len(posts) - 1):
+            p0, p1 = posts[q], posts[q + 1]
+            if (si, q) == (0, 3):      # north gate: hinged on p0, swung out and a little past square
+                g1 = (p0[0] + 0.2, p0[1] + out[1] * (p1[0] - p0[0]) * 0.97)
+                f_bay(p0, g1)
+                tb("GateStile", (g1[0], 0.1, g1[1]), (g1[0], FH - 0.02, g1[1]), 0.022, "bus_roof", 8)
+                tb("GateLatch", (g1[0], 0.62, g1[1]), (g1[0] + 0.1, 0.62, g1[1]), 0.012, "chrome", 6)
+                tb("GateHinge", (p0[0], 0.2, p0[1] - 0.03), (p0[0], 0.26, p0[1] - 0.03), 0.02, "chrome", 6)
+                tb("GateHinge", (p0[0], 0.8, p0[1] - 0.03), (p0[0], 0.86, p0[1] - 0.03), 0.02, "chrome", 6)
+                continue
+            if (si, q) == (1, 5):      # south gate: off its hinges, flat on the slabs inside
+                f_bay((p0[0] + 0.25, p0[1] - 0.25), (p1[0] + 0.05, p1[1] - 0.4), flat=(0.12, -0.99))
+                continue
+            if (si, q) == (2, 1):      # shallow end: a bay kicked flat inwards, lying up on the coping
+                f_bay((p0[0] + 0.06, p0[1]), (p1[0] + 0.06, p1[1]), flat=(1.0, 0.0))
+                continue
+            f_bay(p0, p1)
+            f_col.append(box_pts(min(p0[0], p1[0]) - 0.025, max(p0[0], p1[0]) + 0.025, 0.0, FH, min(p0[1], p1[1]) - 0.025, max(p0[1], p1[1]) + 0.025))
+    col_parts(f_col + [box_pts(-BX - TW, BX + TW, BOT, 0.0, -BZ - TW, -BZ), box_pts(-BX - TW, BX + TW, BOT, 0.0, BZ, BZ + TW),
                box_pts(-BX - TW, -BX, BOT, 0.0, -BZ, BZ), box_pts(BX, BX + TW, BOT, 0.0, -BZ, BZ),
                [(x, y, z) for z in (-BZ, BZ) for (x, y) in ((-BX, SH), (X0, SH), (BX, DP), (BX, BOT), (-BX, BOT))],
                box_pts(-BX, -BX + 0.84, SH, SH + 0.3, -BZ, -0.1), box_pts(-BX, -BX + 0.42, SH, SH + 0.6, -BZ, -0.1),
