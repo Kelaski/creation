@@ -580,6 +580,19 @@ func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn:
 		_kill(mate, mate if killer == victim else killer, weapon, false, respawn)
 
 
+## Host: peer `killer` killed something that isn't a player (a Scrapyard robot), named by `key`
+## (unique per kill). Their abilities' kill bonuses (Cooldown on Kill, Reloader, Killstreak) apply
+## as for a player kill, in their own tick.
+func credit_kill(killer: int, key: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var k: Player = _players.get(killer)
+	if k == null or not is_alive(k):
+		return
+	var tick: int = now_tick.call()
+	_ev_kill_bonus.rpc(killer, tick, "%s@%d" % [key, tick])
+
+
 ## Healing (host): Interlink shares it (TagRush _heal), each up to their own max health.
 func _heal(p: Player, id: int, amount: float) -> void:
 	var mate: int = _team.linked_mate(id)
