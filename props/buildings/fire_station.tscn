@@ -21,6 +21,7 @@ sign_text = "ENGINE CO. 9"
 sign_color = Color(0.62, 0.13, 0.1, 1)
 floors = 3
 roof_access = true
+heaps_in_footprint = false
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]
 

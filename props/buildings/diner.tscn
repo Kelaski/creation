@@ -13,6 +13,7 @@ sign_text = "ROSIE'S"
 sign_color = Color(0.78, 0.16, 0.14, 1)
 floors = 1
 roof_access = false
+heaps_in_footprint = false
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]
 

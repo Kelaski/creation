@@ -58,6 +58,9 @@ const SIGN_PROUD: float = 0.025
 		_apply_sign()
 @export var floors: int = 2
 @export var roof_access: bool = false
+## Whether walkable heaps (FloorClutterCol_*) widen footprint() and footprint_parts(). Off on the
+## rebuilt small map, where rubble spills out of blown walls and is only kept off the pavement.
+@export var heaps_in_footprint: bool = true
 ## Interior furniture (every GeometryInstance3D under the Furniture node) is drawn out to this
 ## distance (m); 0 = always. Set it past the furthest spot the furniture can be seen from through
 ## a window or doorway (tests/headless/furniture_view_check measures it), so it never pops out in
@@ -181,7 +184,7 @@ func _is_clutter(s: CollisionShape3D) -> bool:
 ## True for a walkable heap's shape (FloorClutterCol_*: rubble you run over, spilled out of a
 ## blown wall): like the ground under a building, it does not widen the outline used for spacing.
 func _is_heap(s: CollisionShape3D) -> bool:
-	return String(s.get_parent().name).begins_with(FLOOR_CLUTTER_COL)
+	return not heaps_in_footprint and String(s.get_parent().name).begins_with(FLOOR_CLUTTER_COL)
 
 
 ## True for a solid clutter body (ClutterCol_* / FloorClutterCol_*, building_post_import) hung

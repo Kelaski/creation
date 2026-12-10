@@ -14,6 +14,7 @@ sign_text = "AL'S GAS & REPAIR"
 sign_color = Color(0.9, 0.45, 0.1, 1)
 floors = 1
 roof_access = false
+heaps_in_footprint = false
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]
 

@@ -19,6 +19,7 @@ sign_text = "SUDS-O-MAT"
 sign_color = Color(0.2, 0.5, 0.82, 1)
 floors = 2
 roof_access = false
+heaps_in_footprint = false
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]
 

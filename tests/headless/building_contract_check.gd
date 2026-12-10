@@ -69,7 +69,7 @@ const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1"],
 	"library": ["ClutterCol_RoofAC_1"],
 	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
-	"corner_store": [], "house_north": [], "bungalow": [], "fire_station": [], "motel": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2"], "gas_station": ["ClutterCol_WindowAC_1"], "laundromat": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2"], "diner": ["ClutterCol_WindowAC_1"],
+	"corner_store": [], "house_north": [], "bungalow": [], "fire_station": [], "motel": [], "gas_station": ["ClutterCol_WindowAC_1"], "laundromat": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2"], "diner": ["ClutterCol_WindowAC_1"],
 	"dome_depot": ["ClutterCol_Canopy_1", "ClutterCol_Canopy_2", "ClutterCol_Canopy_3"],
 	"planetarium_dome": ["ClutterCol_Hood_1", "ClutterCol_Hood_2"], "round_bun": ["ClutterCol_DoorHood_1"],
 }
@@ -87,7 +87,7 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	# The wrecked engine in the east bay; heaps at the blown bay (1, 2), the back hole (3, 4), the
 	# torn corner (5 on floor 3, 6 in the alley) and under the caved floor (7).
 	# Wall AC units on the back and east walls; heaps at the blown walls, the torn corner and the cave-in.
-	"motel": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7", "FloorClutterCol_Rubble_8"],
+	"motel": ["FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7", "FloorClutterCol_Rubble_8"],
 	# Booths, the counter with its stools, the back bar, the range and prep table, the fallen roof
 	# slab, a wall AC unit; heaps at the blown end wall and under the caved roof.
 	"diner": ["ClutterCol_BackBar_1", "ClutterCol_Booth_1", "ClutterCol_Booth_2", "ClutterCol_Counter_1", "ClutterCol_FallenRoof_1", "ClutterCol_PrepTable_1", "ClutterCol_Range_1", "ClutterCol_WindowAC_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
@@ -141,7 +141,7 @@ func _clutter_bodies() -> void:
 				continue
 			if b.is_overhead_clutter(sb):
 				overhead.append(String(n.name))
-			elif not b._in_carrier(n.get_child(0)):
+			elif not b._in_carrier(n.get_child(0)) and (b.heaps_in_footprint or not String(n.name).begins_with(Building.FLOOR_CLUTTER_COL)):
 				counted += 1
 		overhead.sort()
 		var want_over: Array = (CLUTTER_OVERHEAD.get(nm, []) as Array).duplicate()

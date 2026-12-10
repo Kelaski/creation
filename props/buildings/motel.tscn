@@ -18,6 +18,7 @@ sign_text = "STARLITE MOTEL"
 sign_color = Color(0.16, 0.42, 0.46, 1)
 floors = 2
 roof_access = true
+heaps_in_footprint = false
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]
 
