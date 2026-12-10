@@ -24,7 +24,7 @@ const SIGN_STYLES: Array[StringName] = [
 	&"frieze", &"pediment", &"brass", &"marquee", &"arch", &"channel", &"cast", &"tile",
 	&"letterboard", &"hatch", &"banner", &"fin", &"scoreboard", &"enamel", &"pixel",
 	# Themed carriers, one per building of the rebuilt small map (signs_small.py).
-	&"firehouse", &"vacancy", &"coffee",
+	&"firehouse", &"vacancy", &"coffee", &"wrench",
 ]
 const CARRIER_NAME: StringName = &"SignCarrier"
 ## The label renders at this font size; pixel_size scales it to the carrier's face.

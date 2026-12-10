@@ -69,7 +69,7 @@ const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1"],
 	"library": ["ClutterCol_RoofAC_1"],
 	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
-	"corner_store": [], "house_north": [], "bungalow": [], "fire_station": [], "motel": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2"], "diner": ["ClutterCol_WindowAC_1"],
+	"corner_store": [], "house_north": [], "bungalow": [], "fire_station": [], "motel": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2"], "gas_station": ["ClutterCol_WindowAC_1"], "diner": ["ClutterCol_WindowAC_1"],
 	"dome_depot": ["ClutterCol_Canopy_1", "ClutterCol_Canopy_2", "ClutterCol_Canopy_3"],
 	"planetarium_dome": ["ClutterCol_Hood_1", "ClutterCol_Hood_2"], "round_bun": ["ClutterCol_DoorHood_1"],
 }
@@ -91,6 +91,9 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	# Booths, the counter with its stools, the back bar, the range and prep table, the fallen roof
 	# slab, a wall AC unit; heaps at the blown end wall and under the caved roof.
 	"diner": ["ClutterCol_BackBar_1", "ClutterCol_Booth_1", "ClutterCol_Booth_2", "ClutterCol_Counter_1", "ClutterCol_FallenRoof_1", "ClutterCol_PrepTable_1", "ClutterCol_Range_1", "ClutterCol_WindowAC_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
+	# Pumps and the price pylon out front; the wrecked car, bench and tire stack in the bays; a wall
+	# AC unit; heaps at the blown back wall and under the caved roof.
+	"gas_station": ["ClutterCol_Car_1", "ClutterCol_Pump_1", "ClutterCol_Pump_2", "ClutterCol_Pylon_1", "ClutterCol_TireStack_1", "ClutterCol_WindowAC_1", "ClutterCol_Workbench_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
 	"fire_station": ["ClutterCol_Engine_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
 		"FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7"],
 	# Q3 damage: the wreck of the fallen corner by the till (Rubble_2) and under the caved stockroom
@@ -361,6 +364,7 @@ const SIGN_STYLES: Dictionary[String, StringName] = {
 	"fire_station": &"firehouse",
 	"motel": &"vacancy",
 	"diner": &"coffee",
+	"gas_station": &"wrench",
 	"planetarium_dome": &"pole",
 	"dome_depot": &"roof_letters",
 	"round_bun": &"pole",

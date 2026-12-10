@@ -280,4 +280,49 @@ def coffee():
     face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.6, BY1 - BY0 - 0.3)
 
 
-SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee}
+def wrench():
+    """Gas station: a long low enamel board with round ends in a white rim, and at the reader's
+    left a round emblem ringed in green neon with a neon wrench across it (amber). A red neon
+    arrow under the board points at the open bay; its tail is dead."""
+    D = 0.1
+    for x in (-2.6, -0.9, 0.8, 2.6):
+        box("BackPost", x - 0.04, x + 0.04, -0.5, 0.5, -0.04, 0.0, "steel_dk", collide=False)
+    BX0, BX1, BY0, BY1 = -3.25, 1.75, -0.2, 0.55
+    hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.3, 5) for z in (-D, -0.04)], "paint", collide=False)
+    outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.27, 5), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.23, 5)
+    for i in range(len(outer)):
+        j = (i + 1) % len(outer)
+        hull("Rim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (-D - 0.012, -D + 0.01)], "fh_white", collide=False)
+    # the emblem
+    EX, EY, ER = 2.6, 0.0, 0.58
+    tube("Emblem", (EX, EY, -0.04), (EX, EY, -D - 0.02), ER, "steel_dk", 24)
+    tube("EmblemFace", (EX, EY, -D), (EX, EY, -D - 0.032), ER - 0.1, "fh_white", 24)
+    ZN = -D - 0.08
+    ring_pts = [(EX + (ER - 0.05) * math.cos(2 * math.pi * k / 16), EY + (ER - 0.05) * math.sin(2 * math.pi * k / 16)) for k in range(17)]
+    neon_line(ring_pts, ZN, "neon_green", r=0.022, base="NeonRing")
+    # the wrench: a shaft on the diagonal, an open jaw at the top, a ring at the foot
+    ca, sa = math.cos(math.radians(40)), math.sin(math.radians(40))
+    def P(u, v):
+        return (EX + u * ca - v * sa, EY + u * sa + v * ca)
+    neon_line([P(-0.2, 0.0), P(-0.27, 0.07), P(-0.36, 0.07), P(-0.4, 0.0), P(-0.36, -0.07), P(-0.27, -0.07), P(-0.2, 0.0),
+               P(0.2, 0.0), P(0.26, 0.1), P(0.36, 0.1)], ZN - 0.02, "neon_amber", r=0.022, base="NeonWrench")
+    neon_line([P(0.225, -0.045), P(0.26, -0.1), P(0.36, -0.1)], ZN - 0.02, "neon_amber", r=0.022, base="NeonWrench")
+    for (x, y) in (P(0.0, 0.0), (EX, EY + ER - 0.05), (EX, EY - ER + 0.05)):
+        tube("NeonPost", (x, y, -D - 0.032), (x, y, ZN), 0.008, "sg_chrome", 4)
+    sign_lamp((EX, EY, ZN), (EX, EY, -D), "green", 1.6)
+    sign_lamp((EX + 0.05, EY + 0.05, ZN - 0.02), (EX, EY, -D), "amber", 1.6)
+    # the arrow under the board, pointing to the reader's left (the open bay)
+    AY = -0.38
+    neon_line([(-1.2, AY), (0.12, AY)], ZN, "dark", r=0.02, base="NeonDead")
+    neon_line([(0.2, AY), (1.5, AY), (1.28, AY + 0.11)], ZN, "neon_red", r=0.02, base="NeonArrow")
+    neon_line([(1.455, AY - 0.022), (1.28, AY - 0.11)], ZN, "neon_red", r=0.02, base="NeonArrow")
+    for x in (-0.8, 0.6, 1.3):
+        tube("NeonPost", (x, AY, -0.04), (x, AY, ZN), 0.008, "sg_chrome", 4)
+    sign_lamp((0.9, AY, ZN), (0.9, AY, -D), "red", 1.8, flicker=True)
+    rivets([(x, y) for x in (BX0 + 0.4, BX1 - 0.4) for y in (BY0 + 0.16, BY1 - 0.16)], -D - 0.001, 0.024, "steel_dk")
+    for (x, y, r_) in ((-2.2, 0.38, 0.05), (0.9, -0.05, 0.045), (-0.4, 0.42, 0.04)):
+        tube("Chip", (x, y, -D - 0.004), (x, y, -D + 0.001), r_, "rust", 9)
+    face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.8, BY1 - BY0 - 0.24)
+
+
+SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee, "wrench": wrench}
