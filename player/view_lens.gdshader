@@ -7,8 +7,8 @@ shader_type spatial;
 // Render-only: nothing here is in rollback state.
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 
-uniform vec4 tint : source_color = vec4(0.5, 0.85, 0.85, 0.06);  // the coated glass
-uniform vec4 edge_tint : source_color = vec4(0.55, 0.95, 0.9, 0.25);  // toward the rim, seen at an angle
+uniform vec4 tint : source_color = vec4(0.9, 0.9, 0.9, 0.03);  // clear glass, no color tint (keter)
+uniform vec4 edge_tint : source_color = vec4(0.9, 0.9, 0.9, 0.15);  // toward the rim, seen at an angle
 uniform vec3 dot_color : source_color = vec3(1.0, 0.12, 0.08);
 uniform float dot_radius = 0.0045;  // of the screen height
 uniform float dot_energy = 1.0;   // 1: a flat red, no bloom round it (keter: no glow)

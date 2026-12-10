@@ -408,9 +408,9 @@ func test_hands() -> void:
 	sg.queue_free()
 
 
-## The AK's red dot (docs/decisions/2026-12-10-ak-red-dot.md): a lens on the sight line, raised above
-## the front post so the post shows low in the window; tinted glass for everyone, and your own view
-## draws it with the lens shader that puts the dot where the bore points. No other gun has one.
+## The AK's red dot (docs/decisions/2026-12-10-ak-red-dot.md): a lens on the sight line, no front iron
+## sight, clear (untinted) glass for everyone, and your own view draws it with the lens shader that
+## puts the dot where the bore points. No other gun has one.
 func test_red_dot() -> void:
 	var m: Node3D = WeaponModel.build("ar")
 	var lens := m.get_node_or_null(^"Lens") as MeshInstance3D
@@ -422,12 +422,22 @@ func test_red_dot() -> void:
 	var front := m.get_node(^"SightFront") as Node3D
 	var y: float = rear.position.y
 	_check(is_equal_approx(front.position.y, y) and absf(rear.position.x) < 0.0001, "ar: the sight line is level on the center line (y %.3f)" % y)
-	_check(y - 0.076 >= 0.018, "ar: the dot sits %.1f cm above the front post tip, so the post shows low in the window" % ((y - 0.076) * 100.0))
 	var box: AABB = lens.transform * lens.get_aabb()
 	_check(box.position.x < -0.015 and box.end.x > 0.015 and box.position.y < y - 0.015 and box.end.y > y + 0.015, "ar: the lens window spans the sight line (%s)" % box)
 	_check(front.position.z <= box.end.z + 0.001 and front.position.z >= box.position.z - 0.001, "ar: SightFront marks the lens (z %.3f)" % front.position.z)
 	var glass := lens.get_active_material(0) as BaseMaterial3D
-	_check(glass != null and glass.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "ar: others see tinted, see-through glass")
+	_check(glass != null and glass.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "ar: others see see-through glass")
+	if glass != null:
+		var c: Color = glass.albedo_color
+		_check(maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.05, "ar: the glass has no color tint (%s)" % c)
+	var tint_re := RegEx.create_from_string(r"uniform vec4 tint[^=]*=\s*vec4\(([^)]*)\)")
+	var tint_m: RegExMatch = tint_re.search(ViewModel.lens_material().shader.code)
+	var view_tint := Color(0.0, 0.0, 0.0)
+	if tint_m != null:
+		var parts: PackedFloat64Array = tint_m.get_string(1).split_floats(",")
+		view_tint = Color(parts[0], parts[1], parts[2])
+	_check(tint_m != null, "your own lens shader has a tint uniform")
+	_check(maxf(view_tint.r, maxf(view_tint.g, view_tint.b)) - minf(view_tint.r, minf(view_tint.g, view_tint.b)) < 0.05, "your own lens has no color tint (%s)" % view_tint)
 	var view: ShaderMaterial = ViewModel.lens_material()
 	_check(view != null and view.shader != null and view.shader.resource_path == "res://player/view_lens.gdshader", "your own lens draws with the dot shader")
 	m.free()
