@@ -79,7 +79,7 @@ box("FloorIsland", ISLAND[0], ISLAND[1], 0.0, 0.15, ISLAND[2], ISLAND[3], "floor
 
 # ---------------- Markers ----------------
 # The sign hangs over the bay doors.
-empty("Sign", (3.6, 3.9, GZ0), 0.0)
+empty("Sign", (5.0, 4.15, CAN[2]), 0.0)   # on the canopy's street edge, where the street reads it
 # The way in: under the canopy, through bay A (no stair: the roof is no direct roof access).
 empty("Stair0", (2.1, 0.0, 6.8))
 empty("Stair1", (2.1, 0.0, 8.6))

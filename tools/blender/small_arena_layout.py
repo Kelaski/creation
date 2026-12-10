@@ -72,7 +72,7 @@ for (n, x, y, z, yaw, h, s, bc, tc) in BOARDS:
 
 # ---- props: wrecks on the street ends (first pass; the rest of the dressing follows).
 node("Props", ".", "Node3D")
-for (n, s, x, y, z, yaw) in [("BusStop", "bus_stop", 9.5, 0, -7.8, 0)]:
+for (n, s, x, y, z, yaw) in [("BusStop", "bus_stop", 29.5, 0, -7.8, 0)]:
     node(n, "Props", inst=P % s, transform=xf(x, y, z, yaw))
 
 node("Border", ".", "Node3D", script=E("Script", "res://world/arena/arena_border.gd"))

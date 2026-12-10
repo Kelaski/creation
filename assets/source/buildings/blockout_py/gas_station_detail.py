@@ -339,7 +339,7 @@ with clutter("Pylon", col=("hull", ("PylonPost", "PylonCap")), separate=True):
         rbox("PylonFoot", x - 0.2, x + 0.2, 0.0, 0.25, PYZ - 0.2, PYZ + 0.2, 0.03, "city_concrete")
     hull("PylonCap", [(x, 5.9, z) for x in (PYX[0] - 0.12, PYX[1] + 0.12) for z in (PYZ - 0.14, PYZ + 0.14)]
          + [(x, 6.14, PYZ) for x in (PYX[0] - 0.12, PYX[1] + 0.12)], "gs_orange", collide=False)
-rbox("PylonBrand", PYX[0] - 0.1, PYX[1] + 0.1, 4.5, 5.9, PYZ - 0.12, PYZ + 0.12, 0.04, "gs_white")
+rbox("PylonBrand", PYX[0] - 0.1, PYX[1] + 0.1, 4.5, 5.96, PYZ - 0.12, PYZ + 0.12, 0.04, "gs_white")
 for s in (-1, 1):
     zf = PYZ + s * 0.12
     tube("PylonRoundel", (9.15, 5.2, zf - s * 0.03), (9.15, 5.2, zf + s * 0.012), 0.5, "gs_orange", 20)

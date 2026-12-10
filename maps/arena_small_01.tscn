@@ -149,7 +149,7 @@ width = 8.0
 [node name="Props" type="Node3D" parent="."]
 
 [node name="BusStop" parent="Props" instance=ExtResource("r14")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0, -7.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 0, -7.8)
 
 [node name="Border" type="Node3D" parent="."]
 script = ExtResource("r15")
