@@ -3,7 +3,7 @@
 # signs_facade.py; it uses that file's helpers (sign_lamp, gooseneck, rivets) and FRONT. Each
 # carrier mounts where wall does: origin on the facade, out to -Z, inside wall's envelope
 # (x +-3.5, y -1.3 .. 1.6, z to -1.45).
-EMIT.update({"neon_red": (1.0, 0.16, 0.1), "neon_amber": (1.0, 0.62, 0.16), "neon_green": (0.3, 1.0, 0.45)})
+EMIT.update({"neon_red": (1.0, 0.09, 0.06), "neon_amber": (1.0, 0.62, 0.16), "neon_green": (0.3, 1.0, 0.45)})
 COLORS.update(roles({"fh_red": "red", "fh_red_dk": "red_dk", "fh_white": "trim_white", "fh_brass": "brass"}))
 
 
@@ -120,7 +120,7 @@ STROKES = {
 }
 
 
-def neon_word(word, x_right, y0, w, h, pitch, z, mkey, dead=(), r=0.013, base="NeonLetter"):
+def neon_word(word, x_right, y0, w, h, pitch, z, mkey, dead=(), r=0.013, base="NeonWord"):
     """A word in neon tubes, read from -Z: it starts at x_right (the reader's left) and runs
     towards -X, letters w x h on `pitch`. Letter indices in `dead` are dark glass. Returns each
     letter's center (x, y)."""
@@ -131,12 +131,17 @@ def neon_word(word, x_right, y0, w, h, pitch, z, mkey, dead=(), r=0.013, base="N
         if ch == " ":
             continue
         k = "dark" if i in dead else mkey
+        nm = base + ("Dead" if i in dead else "")
+        seen = set()
         for line in STROKES[ch]:
             pts = [(xr - u * w, y0 + v * h) for (u, v) in line]
             for j in range(len(pts) - 1):
-                tube(base + ("Dead" if i in dead else ""), (pts[j][0], pts[j][1], z), (pts[j + 1][0], pts[j + 1][1], z), r, k, 6)
-                ball(base + "Bend", (pts[j][0], pts[j][1], z), r, k, 3, 6)
-            ball(base + "Bend", (pts[-1][0], pts[-1][1], z), r, k, 3, 6)
+                tube(nm, (pts[j][0], pts[j][1], z), (pts[j + 1][0], pts[j + 1][1], z), r, k, 6)
+            for (x, y) in pts:  # one bead per bend, never two on one spot
+                key = (round(x, 3), round(y, 3))
+                if key not in seen:
+                    seen.add(key)
+                    ball(nm + "Bend", (x, y, z), r * 1.1, k, 3, 6)
     return mids
 
 
@@ -200,7 +205,7 @@ def vacancy():
     hull("VacancyBox", [(x, y, z) for (x, y) in vb for z in (-D + 0.01, -0.04)], "steel_dk", collide=False)
     ZN = -D - 0.07
     word = "NO VACANCY"
-    mids = neon_word(word, VX1 - 0.22, VY0 + 0.14, 0.22, 0.32, 0.345, ZN, "neon_red", dead=(0, 1, 6))
+    mids = neon_word(word, VX1 - 0.22, VY0 + 0.14, 0.22, 0.32, 0.345, ZN, "neon_red", dead=(0, 1, 6), r=0.024)
     for i in (0, 4, 9):
         tube("NeonPost", (mids[i][0], VY0 + 0.1, -D + 0.01), (mids[i][0], VY0 + 0.1, ZN), 0.008, "sg_chrome", 4)
     sign_lamp((mids[4][0], mids[4][1], ZN), (mids[4][0], mids[4][1], -D), "red", 2.0, flicker=True)
@@ -217,4 +222,62 @@ def vacancy():
     face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.5, BY1 - BY0 - 0.3)
 
 
-SMALL = {"firehouse": firehouse, "vacancy": vacancy}
+def neon_line(pts, z, mkey, r=0.026, base="Neon"):
+    """A bent neon tube through pts (x, y) at depth z, a round bead at each bend."""
+    for j in range(len(pts) - 1):
+        tube(base, (pts[j][0], pts[j][1], z), (pts[j + 1][0], pts[j + 1][1], z), r, mkey, 6)
+    seen = set()
+    for (x, y) in pts:
+        key = (round(x, 3), round(y, 3))
+        if key not in seen:
+            seen.add(key)
+            ball(base + "Bend", (x, y, z), r * 1.1, mkey, 3, 6)
+
+
+def coffee():
+    """Diner: a red name board with round corners in a chrome rim, DINER in big neon letters on a
+    dark panel under it, and beside them a neon coffee cup on its saucer with three curls of steam
+    (one curl dead)."""
+    D = 0.1
+    for x in (-2.3, -0.6, 0.9, 2.2):
+        box("BackPost", x - 0.04, x + 0.04, -0.85, 1.25, -0.04, 0.0, "steel_dk", collide=False)
+    BX0, BX1, BY0, BY1 = -1.25, 2.6, 0.32, 1.3
+    hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.2) for z in (-D, -0.04)], "paint", collide=False)
+    outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.17), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.13)
+    for i in range(len(outer)):
+        j = (i + 1) % len(outer)
+        hull("Rim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (-D - 0.012, -D + 0.01)], "sg_chrome", collide=False)
+    # DINER on its dark panel
+    PX0, PX1, PY0, PY1 = -1.25, 2.6, -0.62, 0.22
+    hull("NeonPanel", [(x, y, z) for (x, y) in _round_rect(PX0, PX1, PY0, PY1, 0.1, 3) for z in (-D + 0.012, -0.04)], "steel_dk", collide=False)
+    ZN = -D - 0.07
+    mids = neon_word("DINER", PX1 - 0.42, PY0 + 0.16, 0.42, 0.52, 0.66, ZN, "neon_red", dead=(3,), r=0.032)
+    for i in (0, 2, 4):
+        tube("NeonPost", (mids[i][0], PY0 + 0.1, -D + 0.012), (mids[i][0], PY0 + 0.1, ZN), 0.008, "sg_chrome", 4)
+    sign_lamp((mids[1][0], mids[1][1], ZN), (mids[1][0], mids[1][1], -D), "red", 2.2)
+    sign_lamp((mids[4][0], mids[4][1], ZN), (mids[4][0], mids[4][1], -D), "red", 2.2, flicker=True)
+    # the cup: a dark round panel, the saucer, the cup and its handle in amber, steam in green
+    CX, CY = -2.3, 0.0
+    hull("CupPanel", [(x, y, z) for (x, y) in _round_rect(CX - 0.85, CX + 0.85, -0.85, 1.5, 0.3, 4) for z in (-D + 0.012, -0.04)], "steel_dk", collide=False)
+    ZC = -D - 0.06
+    neon_line([(CX - 0.6, -0.6), (CX + 0.6, -0.6)], ZC, "neon_amber")                                         # saucer
+    neon_line([(CX + 0.45, 0.15), (CX + 0.36, -0.42), (CX - 0.36, -0.42), (CX - 0.45, 0.15), (CX + 0.45, 0.15)], ZC, "neon_amber")
+    neon_line([(CX - 0.45, 0.05), (CX - 0.66, 0.0), (CX - 0.7, -0.15), (CX - 0.6, -0.28), (CX - 0.4, -0.3)], ZC, "neon_amber")  # handle (reader's right)
+    for k, dx in enumerate((-0.25, 0.0, 0.25)):
+        pts = [(CX + dx + 0.06 * (1 if q % 2 else -1), 0.32 + 0.2 * q) for q in range(5)]
+        neon_line(pts, ZC, "dark" if k == 2 else "neon_green", r=0.022, base="NeonDead" if k == 2 else "Neon")
+    for (x, y) in ((CX - 0.5, -0.6), (CX + 0.5, -0.6), (CX, 0.15)):
+        tube("NeonPost", (x, y, -D + 0.012), (x, y, ZC), 0.008, "sg_chrome", 4)
+    sign_lamp((CX, -0.15, ZC), (CX, -0.15, -D), "amber", 1.8)
+    sign_lamp((CX - 0.1, 0.75, ZC), (CX - 0.1, 0.75, -D), "green", 1.4)
+    # wear and the goosenecks over the name
+    rivets([(x, y) for x in (BX0 + 0.3, BX1 - 0.3) for y in (BY0 + 0.22, BY1 - 0.22)], -D - 0.001, 0.024, "steel_dk")
+    for (x, y, r_) in ((-0.5, 0.5, 0.05), (1.9, 1.1, 0.045)):
+        tube("Chip", (x, y, -D - 0.004), (x, y, -D + 0.001), r_, "rust", 9)
+    for x in (0.0, 1.5):
+        box("LampFoot", x - 0.12, x + 0.12, BY1 - 0.02, BY1 + 0.05, -0.38, 0.0, "steel_dk", collide=False)
+        gooseneck(x, BY1 + 0.05, -D, False, reach=1.1, rise=0.22)
+    face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.6, BY1 - BY0 - 0.3)
+
+
+SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee}

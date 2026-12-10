@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/diner.glb" id="2_glb"]
+[ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="f_kitchen_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="f_fridge"]
+
+[node name="diner" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"diner"
+sign_style = &"coffee"
+sign_text = "ROSIE'S"
+sign_color = Color(0.78, 0.16, 0.14, 1)
+floors = 1
+roof_access = false
+
+[node name="Model" parent="." instance=ExtResource("2_glb")]
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="CounterKitchen" parent="Furniture" instance=ExtResource("f_kitchen_counter")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.64, 0.015, -1.1)
+
+[node name="Fridge" parent="Furniture" instance=ExtResource("f_fridge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.05, 0.015, 2.45)
