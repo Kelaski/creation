@@ -2,6 +2,7 @@
 - The small map is rebuilt as an abandoned town: a fire station, motel, diner, gas station, laundromat and cinema around a crossroads with an overgrown square, each with its own sign.
 - Every building on the small map has a blown-out wall to run through, and five hidden holes you can only slide through.
 - Buildings on the small map now stand on paved ground: a forecourt under the gas pumps, an apron at the fire station, walks at the motel and an alley behind the shops.
+- Benches, hydrants, trash cans, news boxes and the bus shelter on the small map stand on the sidewalk instead of sunk into it; the hydrant, trash can and news box are new models.
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
 
 **Changed**

@@ -628,45 +628,7 @@ def shrub():
     ob("CrispPacket", (0.3, 0.01, -0.34), (0.05, 0.01, 0.07), "wrapper", yaw=40)
 
 
-def news_box():
-    """A newspaper vending box on a pedestal: a bolted foot plate, the body with a sloped lid on
-    hinges, a framed window with today's paper behind it, a coin mechanism with slot and return
-    button, a brand plate, a pull handle, stickers, rust, a dent and a paper jammed in the lid."""
-    ob("FootPlate", (0.0, 0.006, 0.0), (0.2, 0.006, 0.17), "steel_dk")
-    for (x, z) in ((-0.16, -0.13), (0.16, -0.13), (-0.16, 0.13), (0.16, 0.13)):
-        bolt("Bolt", (x, 0.012, z), 0.01)
-    ob("Pedestal", (0.0, 0.18, 0.0), (0.07, 0.17, 0.07), "news_blue")
-    ob("PedestalCollar", (0.0, 0.34, 0.0), (0.1, 0.02, 0.1), "steel_dk")
-    ob("Body", (0.0, 0.69, 0.0), (0.245, 0.33, 0.215), "news_blue")
-    _hull("Lid", [(x, y, z) for x in (-0.255, 0.255) for (y, z) in ((1.02, -0.235), (1.02, 0.225), (1.07, -0.235), (1.1, 0.225))], "news_blue", False)
-    ob("LidLip", (0.0, 1.035, -0.24), (0.25, 0.02, 0.006), "steel")
-    for x in (-0.15, 0.15):
-        tube("Hinge", (x - 0.05, 1.03, 0.228), (x + 0.05, 1.03, 0.228), 0.012, "steel", 6)
-    # window with frame, the paper behind it
-    # the window: a frame of four strips round today's paper (the glass is the paper's glare
-    # stripes; an opaque pane would hide it). Faces 6 mm or more apart (Q2: a 2 mm stack chased).
-    for (x, y, hx, hy) in ((0.0, 0.975, 0.19, 0.015), (0.0, 0.665, 0.19, 0.015), (-0.175, 0.82, 0.015, 0.14), (0.175, 0.82, 0.015, 0.14)):
-        ob("WindowFrame", (x, y, -0.222), (hx, hy, 0.007), "steel")
-    ob("Paper", (0.0, 0.82, -0.2215), (0.16, 0.14, 0.0015), "paper")
-    ob("Headline", (0.0, 0.92, -0.2305), (0.13, 0.025, 0.0015), "black")
-    ob("Photo", (-0.07, 0.8, -0.2305), (0.06, 0.06, 0.0015), "rock_dk")
-    for k in range(5):
-        ob("Column", (0.08, 0.86 - k * 0.03, -0.2305), (0.055, 0.005, 0.0015), "dark")
-    ob("Handle", (0.0, 0.62, -0.235), (0.11, 0.015, 0.015), "chrome")
-    # coin mech, brand plate
-    ob("CoinPlate", (0.12, 0.5, -0.221), (0.07, 0.07, 0.006), "chrome")
-    ob("CoinSlot", (0.12, 0.53, -0.2315), (0.003, 0.025, 0.0015), "black")
-    tube("Return", (0.12, 0.47, -0.227), (0.12, 0.47, -0.24), 0.014, "news_red", 8)
-    ob("Brand", (-0.08, 0.48, -0.221), (0.12, 0.05, 0.006), "news_red")
-    ob("BrandBar", (-0.08, 0.48, -0.2315), (0.09, 0.012, 0.0015), "white")
-    # wear
-    ob("Rust", (-0.15, 0.39, -0.2235), (0.06, 0.025, 0.002), "rust")
-    ob("Rust", (0.2535, 0.45, 0.1), (0.002, 0.06, 0.05), "rust")
-    ball("Dent", (0.2, 0.75, -0.19), 0.05, "news_blue")
-    ob("Sticker", (0.2535, 0.85, -0.05), (0.002, 0.04, 0.04), "graffiti")
-    ob("Sticker", (-0.2535, 0.65, 0.05), (0.002, 0.03, 0.05), "yellow")
-    ob("JammedPaper", (0.0, 1.05, -0.2), (0.12, 0.004, 0.06), "paper", pitch=12)
-    tuft("Weeds", (0.17, 0.0, 0.16), 0.2, 17)
+# news_box() lives in wrecks.py (it uses that file's rounded-box helpers); build it through wrecks.py.
 
 
 def _board_kit(frame_w, board_x, board_y, base_y, base_z, cap_y, cap_z, welcome):

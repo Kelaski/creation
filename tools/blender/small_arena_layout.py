@@ -101,7 +101,7 @@ PROPS = [
     ("BenchMainN", "bench", -12.6, 0, -5.4, 180), ("BenchMainS", "bench", 6.5, 0, 5.4, 0), ("BenchMainW", "bench", -18.0, 0, 5.4, 0),
     ("BenchMillN", "bench", -7.9, 0, -10.0, -90), ("BenchMillS", "bench", 2.9, 0, 9.5, 90),
     ("NewsBoxA", "news_box", 2.9, 0, -9.6, 90), ("NewsBoxB", "news_box", -8.0, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.5, 180),
-    ("HydrantA", "hydrant", -8.1, 0, -3.5, 0), ("HydrantB", "hydrant", 3.1, 0, 3.5, 0), ("HydrantC", "hydrant", 21.0, 0, 3.6, 0), ("HydrantD", "hydrant", -21.0, 0, -3.6, 0),
+    ("HydrantA", "hydrant", -8.1, 0, -3.9, 180), ("HydrantB", "hydrant", 3.1, 0, 3.9, 0), ("HydrantC", "hydrant", 21.0, 0, 3.9, 0), ("HydrantD", "hydrant", -21.0, 0, -3.9, 180),
     ("TrashA", "trash_can", 3.0, 0, -4.6, 0), ("TrashB", "trash_can", -8.0, 0, 4.6, 0), ("TrashC", "trash_can", 15.4, 0, 5.5, 0), ("TrashD", "trash_can", -15.0, 0, -5.5, 0),
     # the drill yard behind the fire station
     ("CarDrill", "car_wreck_dead", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster", -28.0, 0, -22.0, 60), ("HydrantDrillA", "hydrant", -17.0, 0, -20.5, 0),
@@ -119,6 +119,15 @@ PROPS = [
     ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
     ("TreeSouth", "tree", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
 ]
+# Street furniture stands on the sidewalk's flat top (0.15 m: the band 3.45 .. 5.55 m from a road's
+# center line, clear of both curb bevels), never sunk to the Floor (street_pads_check).
+FURNITURE = ("bench", "news_box", "hydrant", "trash_can", "bus_stop")
+def walk_y(x, z):
+    dx, dz = abs(x + 2.5), abs(z)
+    if dx < 3.0 or dz < 3.0:
+        return 0.0
+    return 0.15 if (3.45 <= dx <= 5.55 or 3.45 <= dz <= 5.55) else 0.0
+PROPS = [(n, s_, x, (walk_y(x, z) if s_ in FURNITURE else y), z, yaw) for (n, s_, x, y, z, yaw) in PROPS]
 _skip = __import__("os").environ.get("LAYOUT_SKIP", "")   # debugging aid: a regex of Props names to leave out
 for (n, s_, x, y, z, yaw) in PROPS:
     if _skip and re.search(_skip, n):

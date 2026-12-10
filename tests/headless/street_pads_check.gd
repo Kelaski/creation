@@ -6,6 +6,7 @@ extends Node
 ## - no pad overlaps a road, a sidewalk or another pad, and every pad lies inside the border;
 ## - on the small arena every building in FRONTED has paving against its footprint, and a pad that
 ##   meets no road, sidewalk, building or other pad (an island of paving in the grass) fails.
+## - street furniture (Props children over a sidewalk) stands on the sidewalk's flat top.
 ## The negative: a spec with a pad laid across a road is caught.
 ##   tests/tools/run_headless.sh street_pads_check
 
@@ -13,6 +14,7 @@ const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 ## The diner's front is the sidewalk's edge: it needs no pad.
 const FRONTED: PackedStringArray = ["FireStation", "GasStation", "Laundromat", "Cinema", "Motel"]
 const TOUCH: float = 0.12
+const FURNITURE: PackedStringArray = ["bench", "news_box", "hydrant", "trash_can", "bus_stop", "street_lamp"]
 
 var _failed: int = 0
 
@@ -77,6 +79,20 @@ func _ready() -> void:
 		for j: int in pads.size():
 			tied = tied or (j != i and p.grow(TOUCH).intersects(pads[j]))
 		_check(tied, "%s meets a road, sidewalk, building or pad" % tag)
+	# Street furniture stands on its pavement: a prop whose origin is over a sidewalk sits at the
+	# sidewalk's top (not sunk to the Floor), and on its flat part, not on a curb bevel.
+	var flat_top: float = streets.spec.curb_height
+	var on_walk: int = 0
+	for n: Node in arena.get_node(^"Props").get_children():
+		var pos: Vector3 = (n as Node3D).global_position
+		var q: Vector2 = Vector2(pos.x, pos.z)
+		if not streets.is_on_sidewalk(q) or not FURNITURE.has((n.scene_file_path as String).get_file().get_basename()):
+			continue  # the wrecks lie across roads and curbs on purpose
+		on_walk += 1
+		var h: float = streets.surface_height(q)
+		_check(absf(h - flat_top) < 0.005, "%s stands on the flat of the sidewalk, not its bevel (surface %.3f)" % [n.name, h])
+		_check(absf(pos.y - h) < 0.011, "%s stands on the sidewalk (y %.3f, surface %.3f)" % [n.name, pos.y, h])
+	_check(on_walk >= 10, "street furniture stands on the sidewalks (%d props)" % on_walk)
 	# The negative: a pad across Main Street is caught by the overlap rule.
 	var bad: Rect2 = Rect2(10.0, -2.0, 4.0, 4.0)
 	_check(not _clear_of(bad, roads), "negative: a pad laid across the road is caught")

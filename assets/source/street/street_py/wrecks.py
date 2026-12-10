@@ -8,7 +8,7 @@
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/street/street_py/props.py")).read())
 
 WRECKS = ["bus_wreck", "tanker_wreck", "fallen_tree", "dumpster", "scrap_pile", "pool_dry", "square_island",
-          "water_tower", "grain_silo", "fallen_overpass"]
+          "water_tower", "grain_silo", "fallen_overpass", "hydrant", "trash_can"]
 PARK = PARK + tuple(WRECKS)   # build(): these make their own collision
 PROPS = PROPS + WRECKS
 
@@ -622,6 +622,220 @@ def fallen_tree():
         parts.append(ring_pts(a, b, ra, rb_, 8))
     parts.append([tuple(_rot(0, -12, 0) @ Vector(p) + Vector((0.0, 0.0, -4.0))) for p in ring_pts((0.0, 0.95, -0.45), (0.0, 0.95, 0.2), 1.25, 1.35, 10)])
     col_parts(parts)
+
+
+def chain(base, a, b, sag, n, mk="frame_hi", r=0.006):
+    """A slack chain from a to b hanging `sag` below the straight line: n short links."""
+    a, b = Vector(a), Vector(b)
+    pts = [a.lerp(b, i / n) - Vector((0, sag * 4 * (i / n) * (1 - i / n), 0)) for i in range(n + 1)]
+    for i in range(n):
+        tb(base, tuple(pts[i]), tuple(pts[i + 1]), r, mk, 4)
+
+
+def strap(base, ang, r, y0, y1, w, th, mk, lean=0.0):
+    """A flat upright strap on a circle of radius r about the vertical at angle ang (radians):
+    w wide along the circle, th thick outward, its top pushed `lean` outward."""
+    n = Vector((math.cos(ang), 0.0, math.sin(ang)))
+    t = Vector((-math.sin(ang), 0.0, math.cos(ang)))
+    pts = []
+    for (y, rr) in ((y0, r), (y1, r + lean)):
+        for st in (-1, 1):
+            for sn in (0, 1):
+                pts.append(P(tuple(n * (rr + sn * th) + t * (st * w / 2) + Vector((0, y, 0)))))
+    return _hull(base, pts, mk, False)
+
+
+def hydrant():
+    """A dry-barrel fire hydrant (0.4 x 0.8 x 0.4 m, clutter, walk-through): the boot and its
+    breakaway flange bolted to a cracked concrete collar, a fluted barrel with a cast band, the
+    nozzle section with two capped hose outlets and the big pumper outlet facing the road (-z),
+    each cap on its chain, the bolted bonnet with its pentagon operating nut. Years unpainted:
+    rust at the flanges, one cap's chain hanging loose, weeds in the collar's crack."""
+    lathe("Collar", [(0.2, 0.0), (0.2, 0.022), (0.17, 0.03)], "deck", 10)
+    bx("CollarCrack", (0.12, 0.029, 0.08), (0.07, 0.003, 0.006), "oil", yaw=35)
+    bx("CollarCrack", (-0.1, 0.029, -0.1), (0.06, 0.003, 0.005), "oil", yaw=-50)
+    lathe("Boot", [(0.088, 0.02), (0.088, 0.1)], "frame", 12)
+    lathe("BreakFlange", [(0.118, 0.1), (0.132, 0.108), (0.132, 0.132), (0.118, 0.14)], "stop_red", 12)
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        tb("FlangeBolt", (0.112 * math.cos(a), 0.094, 0.112 * math.sin(a)), (0.112 * math.cos(a), 0.152, 0.112 * math.sin(a)), 0.011, "frame_hi", 6)
+    lathe("Barrel", [(0.094, 0.14), (0.094, 0.2), (0.086, 0.215), (0.086, 0.4), (0.094, 0.415), (0.1, 0.44)], "stop_red", 12)
+    lathe("BarrelBand", [(0.096, 0.286), (0.101, 0.292), (0.101, 0.308), (0.096, 0.314)], "stop_red", 12)
+    for i in range(8):
+        a = 2 * math.pi * i / 8
+        for (y0, y1) in ((0.222, 0.282), (0.318, 0.394)):
+            tb("Flute", (0.086 * math.cos(a), y0, 0.086 * math.sin(a)), (0.086 * math.cos(a), y1, 0.086 * math.sin(a)), 0.012, "stop_red", 5)
+    lathe("NozzleSection", [(0.1, 0.44), (0.108, 0.46), (0.108, 0.585), (0.1, 0.6)], "stop_red", 12)
+    lathe("BonnetFlange", [(0.122, 0.6), (0.136, 0.607), (0.136, 0.63), (0.122, 0.637)], "bus_roof", 12)
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        tb("BonnetBolt", (0.118 * math.cos(a), 0.594, 0.118 * math.sin(a)), (0.118 * math.cos(a), 0.65, 0.118 * math.sin(a)), 0.011, "frame_hi", 6)
+    lathe("Bonnet", [(0.112, 0.637), (0.108, 0.67), (0.09, 0.705), (0.06, 0.728), (0.04, 0.735)], "bus_roof", 12)
+    lathe("NutSeat", [(0.045, 0.735), (0.045, 0.75), (0.034, 0.756)], "frame_hi", 10)
+    tb("OperatingNut", (0.0, 0.756, 0.0), (0.0, 0.8, 0.0), 0.026, "frame_hi", 5, r1=0.022)
+    # the two hose outlets (along x) and the pumper outlet (towards the road, -z)
+    for sx in (-1, 1):
+        tb("HoseNeck", (sx * 0.1, 0.525, 0.0), (sx * 0.152, 0.525, 0.0), 0.046, "stop_red", 10)
+        tb("HoseCap", (sx * 0.15, 0.525, 0.0), (sx * 0.186, 0.525, 0.0), 0.056, "bus_roof", 10, r1=0.05)
+        for k in range(4):
+            a = math.pi / 2 * k + 0.4
+            tb("HoseCapLug", (sx * 0.168, 0.525 + 0.05 * math.cos(a), 0.05 * math.sin(a)), (sx * 0.168, 0.525 + 0.066 * math.cos(a), 0.066 * math.sin(a)), 0.011, "bus_roof", 5)
+        tb("HoseCapNut", (sx * 0.186, 0.525, 0.0), (sx * 0.2, 0.525, 0.0), 0.02, "frame_hi", 5)
+    tb("PumperNeck", (0.0, 0.5, -0.1), (0.0, 0.5, -0.15), 0.064, "stop_red", 12)
+    tb("PumperCap", (0.0, 0.5, -0.148), (0.0, 0.5, -0.186), 0.078, "bus_roof", 12, r1=0.07)
+    for k in range(8):
+        a = math.pi / 4 * k
+        tb("PumperCapRib", (0.072 * math.cos(a), 0.5 + 0.072 * math.sin(a), -0.166), (0.088 * math.cos(a), 0.5 + 0.088 * math.sin(a), -0.166), 0.012, "bus_roof", 5)
+    tb("PumperCapNut", (0.0, 0.5, -0.186), (0.0, 0.5, -0.2), 0.024, "frame_hi", 5)
+    # chains: cap to an eye on the barrel; the pumper cap's has come off its eye and hangs
+    for sx in (-1, 1):
+        tb("ChainEye", (sx * 0.07, 0.43, -0.075), (sx * 0.078, 0.43, -0.088), 0.012, "frame_hi", 5)
+        chain("Chain", (sx * 0.176, 0.472, -0.01), (sx * 0.078, 0.43, -0.088), 0.07, 7)
+    chain("ChainLoose", (0.03, 0.425, -0.172), (0.05, 0.16, -0.125), 0.0, 8)
+    # the foundry's cast lettering and the year, as raised bars on the barrel's back
+    for k in range(3):
+        strap("CastMark", math.pi / 2 + (k - 1) * 0.0, 0.0935, 0.345 - k * 0.03, 0.36 - k * 0.03, 0.07 - k * 0.012, 0.004, "stop_red")
+    # rust where water sits, paint flaked off the bonnet
+    for (a, y, w, h) in ((0.5, 0.14, 0.05, 0.03), (2.3, 0.14, 0.07, 0.04), (4.0, 0.14, 0.04, 0.05), (5.4, 0.14, 0.06, 0.025)):
+        strap("Rust", a, 0.0945, y, y + h, w, 0.003, "rust")
+    for (a, y, w, h) in ((1.2, 0.47, 0.05, 0.05), (3.6, 0.5, 0.04, 0.07), (5.0, 0.465, 0.06, 0.03)):
+        strap("Rust", a, 0.1085, y, y + h, w, 0.003, "rust")
+    tuft("Weeds", (0.13, 0.0, 0.1), 0.16, 5001)
+    tuft("Weeds", (-0.14, 0.0, -0.06), 0.12, 5002)
+
+
+def trash_can():
+    """A street litter bin (0.6 x 1.0 x 0.6 m, clutter, walk-through): a round steel basket of
+    flat straps between two hoops on three feet, a dark liner inside, four posts carrying a domed
+    rain hood, the town's KEEP IT CLEAN plate towards the road (-z), a hinged door with its
+    latch at the back. Abandoned: two straps gone and one bent out, rust, the liner's last bag
+    slumped inside, a can and a cup blown against its foot."""
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.5
+        tb("Foot", (0.2 * math.cos(a), 0.0, 0.2 * math.sin(a)), (0.2 * math.cos(a), 0.07, 0.2 * math.sin(a)), 0.022, "frame", 6, r1=0.016)
+    lathe("Floor", [(0.25, 0.06), (0.262, 0.068), (0.262, 0.092), (0.25, 0.1)], "bin_green", 16)
+    ring_lathe("Liner", [(0.2, 0.1), (0.212, 0.1), (0.212, 0.775), (0.2, 0.775)], "oil", 16)
+    lathe("LinerFloor", [(0.2, 0.1), (0.2, 0.13)], "oil", 16)
+    N = 26
+    gone = (10, 11, 15)
+    for i in range(N):
+        a = 2 * math.pi * i / N
+        if i in gone:
+            continue
+        strap("Strap", a, 0.236, 0.095, 0.775, 0.036, 0.006, "rust" if i in (9, 21) else "bin_green", lean=0.045 if i == 12 else 0.0)
+    ring_lathe("HoopLow", [(0.24, 0.17), (0.25, 0.17), (0.25, 0.2), (0.24, 0.2)], "bin_green", 16)
+    ring_lathe("HoopMid", [(0.24, 0.43), (0.25, 0.43), (0.25, 0.46), (0.24, 0.46)], "bin_green", 16)
+    ring_lathe("Rim", [(0.214, 0.765), (0.262, 0.765), (0.268, 0.785), (0.262, 0.805), (0.214, 0.805)], "bin_green", 16)
+    for k in range(4):
+        a = math.pi / 2 * k + math.pi / 4
+        tb("HoodPost", (0.24 * math.cos(a), 0.8, 0.24 * math.sin(a)), (0.24 * math.cos(a), 0.915, 0.24 * math.sin(a)), 0.014, "bin_green", 6)
+    ring_lathe("HoodBand", [(0.215, 0.905), (0.262, 0.905), (0.262, 0.93), (0.215, 0.93)], "bin_green", 16)
+    lathe("Hood", [(0.3, 0.925), (0.3, 0.943), (0.25, 0.962), (0.16, 0.984), (0.06, 0.995)], "bin_green", 16)
+    lathe("HoodKnob", [(0.035, 0.993), (0.035, 1.0)], "frame", 8)
+    lathe("AshDish", [(0.05, 0.875), (0.11, 0.9), (0.11, 0.91)], "frame", 10)
+    # the plate towards the road, the door at the back
+    fr = -math.pi / 2
+    strap("Plate", fr, 0.2425, 0.5, 0.66, 0.2, 0.006, "bus_roof")
+    for (y, w) in ((0.62, 0.15), (0.585, 0.11), (0.55, 0.13)):
+        strap("PlateInk", fr, 0.249, y - 0.01, y + 0.01, w, 0.002, "oil")
+    strap("PlateBadge", fr, 0.249, 0.512, 0.532, 0.04, 0.002, "stop_red")
+    bk = math.pi / 2
+    for y in (0.27, 0.62):
+        strap("Hinge", bk - 0.42, 0.25, y, y + 0.07, 0.03, 0.012, "frame")
+    strap("Latch", bk + 0.42, 0.25, 0.42, 0.5, 0.05, 0.02, "frame")
+    strap("LatchHasp", bk + 0.42, 0.27, 0.445, 0.475, 0.022, 0.012, "frame_hi")
+    # rust at the floor, the bag inside, litter at the foot
+    for (a, w, h) in ((0.3, 0.06, 0.05), (1.9, 0.08, 0.035), (3.3, 0.05, 0.06), (5.6, 0.07, 0.04)):
+        strap("Rust", a, 0.2625, 0.064, 0.064 + h * 0.5, w, 0.003, "rust")
+    blob("BagIn", (0.02, 0.36, 0.0), 0.19, "bag", 5011, squash=0.9)
+    lathe("Can", [(0.033, 0.0), (0.04, 0.03), (0.033, 0.06)], "stop_red", 8, c=(0.2, -0.17))
+    lathe("Cup", [(0.028, 0.0), (0.04, 0.1)], "bus_roof", 8, c=(-0.2, 0.15))
+    bx("Paper", (-0.08, 0.006, -0.2), (0.08, 0.004, 0.06), "bus_roof", yaw=25)
+    tuft("Weeds", (0.24, 0.0, 0.16), 0.2, 5012)
+
+
+def news_box():
+    """A newspaper vending box on a pedestal (0.52 x 1.1 x 0.5 m): a bolted foot plate, a post
+    with gussets, the round-cornered body with a raised door (framed window, the last paper
+    behind it, a pull bar on standoffs), the coin head with slot, dial and return cup, the
+    paper's name plate, a sloped rain lid on two hinges; pressed panels and rivets on the sides
+    and back, louvers, the maker's plate, a lost-cat notice, a chain and padlock that once tied
+    it to a post. Rust, a dent, stickers, a paper jammed under the lid, bird lime on top."""
+    rb("FootPlate", -0.2, 0.2, 0.0, 0.014, -0.17, 0.17, 0.006, "steel_dk")
+    for (x, z) in ((-0.16, -0.13), (0.16, -0.13), (-0.16, 0.13), (0.16, 0.13)):
+        tb("Bolt", (x, 0.01, z), (x, 0.026, z), 0.012, "steel", 6)
+    rb("Pedestal", -0.065, 0.065, 0.01, 0.37, -0.065, 0.065, 0.014, "news_blue")
+    for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        _hull("Gusset", [P((dx * a + dz * w, y, dz * a + dx * w)) for (a, y) in ((0.06, 0.012), (0.15, 0.012), (0.06, 0.13)) for w in (-0.006, 0.006)], "steel_dk", False)
+    rb("PedestalCollar", -0.11, 0.11, 0.33, 0.372, -0.1, 0.1, 0.012, "steel_dk")
+    rb("Body", -0.245, 0.245, 0.36, 1.03, -0.215, 0.215, 0.028, "news_blue")
+    # the lid: a rain rim round the top, the sloped cover on its hinges
+    rb("LidRim", -0.258, 0.258, 1.0, 1.036, -0.24, 0.228, 0.012, "news_blue")
+    _hull("Lid", [P((x, y, z)) for x in (-0.25, 0.25) for (y, z) in ((1.03, -0.232), (1.03, 0.22), (1.066, -0.232), (1.1, 0.22))], "news_blue", False)
+    rb("LidLip", -0.25, 0.25, 1.022, 1.05, -0.252, -0.236, 0.006, "steel")
+    for x in (-0.15, 0.15):
+        tb("Hinge", (x - 0.05, 1.04, 0.232), (x + 0.05, 1.04, 0.232), 0.013, "steel", 6)
+        bx("HingeLeaf", (x, 1.0, 0.226), (0.04, 0.03, 0.005), "steel")
+    # the door: a raised panel, the window frame, the paper, the pull bar
+    rb("Door", -0.222, 0.222, 0.6, 1.0, -0.232, -0.2, 0.012, "news_blue")
+    for (x, y, hx, hy) in ((0.0, 0.972, 0.2, 0.016), (0.0, 0.668, 0.2, 0.016), (-0.186, 0.82, 0.016, 0.168), (0.186, 0.82, 0.016, 0.168)):
+        bx("WindowFrame", (x, y, -0.239), (hx, hy, 0.008), "steel", r=0.004)
+    bx("Paper", (0.0, 0.82, -0.2355), (0.17, 0.137, 0.0035), "paper")
+    bx("Headline", (0.0, 0.915, -0.2455), (0.14, 0.024, 0.0015), "black")
+    bx("Photo", (-0.075, 0.795, -0.2455), (0.065, 0.065, 0.0015), "rock_dk")
+    for k in range(6):
+        bx("Column", (0.085, 0.862 - k * 0.028, -0.2455), (0.06 if k % 3 else 0.045, 0.005, 0.0015), "dark")
+    for k in range(2):
+        bx("Caption", (-0.075, 0.716 - k * 0.016, -0.2455), (0.06 - k * 0.02, 0.004, 0.0015), "dark")
+    for x in (-0.1, 0.1):
+        tb("HandlePost", (x, 0.625, -0.23), (x, 0.625, -0.262), 0.009, "chrome", 6)
+    tb("Handle", (-0.125, 0.625, -0.262), (0.125, 0.625, -0.262), 0.012, "chrome", 8)
+    # below the door: the coin head and the paper's name plate
+    rb("CoinHead", 0.04, 0.205, 0.425, 0.575, -0.262, -0.2, 0.014, "chrome")
+    bx("CoinSlot", (0.085, 0.535, -0.2695), (0.004, 0.022, 0.0015), "black")
+    tb("PriceDial", (0.15, 0.53, -0.26), (0.15, 0.53, -0.272), 0.026, "white", 10)
+    tb("PriceDialHub", (0.15, 0.53, -0.27), (0.15, 0.53, -0.28), 0.008, "black", 6)
+    rb("ReturnCup", 0.07, 0.175, 0.44, 0.482, -0.272, -0.255, 0.008, "steel_dk")
+    tb("ReturnButton", (0.19, 0.47, -0.26), (0.19, 0.47, -0.275), 0.011, "news_red", 8)
+    rb("Brand", -0.205, -0.0, 0.44, 0.56, -0.246, -0.2, 0.01, "news_red")
+    bx("BrandBar", (-0.1025, 0.515, -0.2545), (0.08, 0.014, 0.0015), "white")
+    bx("BrandBar", (-0.1025, 0.475, -0.2545), (0.055, 0.008, 0.0015), "white")
+    # sides: a pressed panel with rivets; back: panel, louvers, the maker's plate
+    for sx in (-1, 1):
+        rb("SidePanel", sx * 0.251 - 0.012, sx * 0.251 + 0.012, 0.46, 0.96, -0.165, 0.165, 0.008, "news_blue")
+        for (y, z) in ((0.49, -0.135), (0.49, 0.135), (0.93, -0.135), (0.93, 0.135), (0.71, -0.135), (0.71, 0.135)):
+            tb("Rivet", (sx * 0.26, y, z), (sx * 0.268, y, z), 0.008, "steel", 6)
+    rb("BackPanel", -0.2, 0.2, 0.46, 0.96, 0.2, 0.229, 0.008, "news_blue")
+    for (x, y) in ((-0.17, 0.49), (0.17, 0.49), (-0.17, 0.93), (0.17, 0.93)):
+        tb("Rivet", (x, y, 0.226), (x, y, 0.236), 0.008, "steel", 6)
+    for k in range(4):
+        bx("Louver", (0.07, 0.86 - k * 0.035, 0.233), (0.09, 0.008, 0.01), "steel_dk", pitch=-30)
+    bx("MakerPlate", (0.1, 0.53, 0.2325), (0.06, 0.03, 0.0035), "steel")
+    bx("MakerPlateInk", (0.1, 0.535, 0.2425), (0.04, 0.005, 0.0015), "black")
+    bx("Notice", (-0.09, 0.73, 0.2325), (0.075, 0.1, 0.0035), "paper", roll=4)
+    bx("NoticePhoto", (-0.09, 0.765, 0.2425), (0.045, 0.04, 0.0015), "rock_dk", roll=4)
+    for k in range(3):
+        bx("NoticeInk", (-0.088, 0.705 - k * 0.022, 0.2425), (0.055 - k * 0.012, 0.005, 0.0015), "dark", roll=4)
+    bx("NoticeTape", (-0.09, 0.832, 0.2425), (0.03, 0.01, 0.0015), "yellow", roll=4)
+    # the chain that tied it to a post: an eye on the side, the chain down to a heap, the padlock
+    tb("ChainEye", (0.262, 0.52, 0.09), (0.29, 0.52, 0.09), 0.014, "steel_dk", 6)
+    chain("Chain", (0.285, 0.51, 0.09), (0.25, 0.02, 0.12), 0.0, 9, "steel_dk", 0.008)
+    lathe("ChainHeap", [(0.06, 0.0), (0.05, 0.02), (0.025, 0.032)], "steel_dk", 8, c=(0.22, 0.12))
+    rb("Padlock", 0.268, 0.3, 0.42, 0.47, 0.065, 0.115, 0.006, "yellow")
+    # wear
+    bx("Rust", (-0.15, 0.39, -0.2175), (0.06, 0.02, 0.003), "rust")
+    bx("Rust", (0.13, 1.0, 0.2325), (0.035, 0.035, 0.0035), "rust")
+    bx("RustRun", (0.13, 0.985, 0.2425), (0.012, 0.012, 0.0015), "rust")
+    bx("Rust", (-0.2705, 0.52, 0.06), (0.002, 0.04, 0.06), "rust")
+    ball("Dent", (0.2, 0.42, -0.17), 0.05, "news_blue")
+    bx("Sticker", (0.2705, 0.82, -0.04), (0.002, 0.045, 0.045), "graffiti", pitch=8)
+    bx("Sticker", (-0.2705, 0.8, 0.02), (0.002, 0.035, 0.055), "yellow", pitch=-6)
+    bx("Sticker", (-0.2705, 0.66, -0.07), (0.002, 0.03, 0.03), "news_red", pitch=14)
+    bx("JammedPaper", (0.0, 1.052, -0.215), (0.12, 0.004, 0.06), "paper", pitch=12)
+    for (x, z, r_) in ((0.1, 0.05, 0.03), (0.14, 0.1, 0.018), (-0.12, -0.02, 0.022)):
+        lathe("BirdLime", [(r_, 1.03), (r_ * 0.6, 1.108)], "white", 7, c=(x, z))
+    tuft("Weeds", (0.17, 0.0, 0.16), 0.2, 17)
+    tuft("Weeds", (-0.19, 0.0, -0.1), 0.14, 18)
 
 
 def dumpster():

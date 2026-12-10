@@ -64,8 +64,8 @@ func _ready() -> void:
 		ground.position.y = minf(box.position.y, 0.0) - 0.001 if box.position.y < -0.05 else 0.0
 		var c: Vector3 = box.get_center()
 		var r: float = maxf(box.size.length() * 0.5, 0.4)
-		var d: float = r / tan(deg_to_rad(cam.fov * 0.5)) * 0.68
-		var eye_y: float = clampf(c.y + r * 0.25, 0.9, 1.7 + r * 0.5)
+		var d: float = r / tan(deg_to_rad(cam.fov * 0.5)) * (0.68 if r > 1.6 else 1.15)   # small props: the whole thing in frame
+		var eye_y: float = clampf(c.y + r * 0.25, minf(0.9, c.y + r * 0.6), 1.7 + r * 0.5)
 		for v: String in _views:
 			var from: Vector3
 			match v:
