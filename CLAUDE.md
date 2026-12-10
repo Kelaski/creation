@@ -37,7 +37,7 @@
 
 ## Map Fairness
 - No new long sightline onto a spawn or zone, and no new perch. Hide things with `lib.CREST` (pent or ridge tops); never raise a top.
-- Building holes open into lit interiors, never black voids (`openings` check). `prop_audit` and `zfight` stay at 0. The small arena has exactly 2 roof accesses (school, library).
+- Building holes open into lit interiors, never black voids (`openings` check). `prop_audit` and `zfight` stay at 0. The small arena has exactly 2 direct roof accesses (fire station, motel).
 
 ## Git
 - Feature branch, conventional commits. Push and open PRs freely; when checks pass, report "ready for testing" and wait for the user's go-ahead before merging. Never publish a release without their explicit word.

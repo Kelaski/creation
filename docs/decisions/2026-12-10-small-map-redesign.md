@@ -150,3 +150,12 @@ sweep goes into the existing `door_check`, not a new check.
   Assumed: the wrecked dome and extra outside fill are dropped (keter did not object when told).
 - Buildings stay within 32.5 m of the center so the loop runs inside the 39 m fence; back alleys
   end on the loop; five slide holes; stars = fire station and motel (direct roof access).
+
+## Build notes (2026-12-10, after plan v5)
+Changes made while placing plan v5, each open to revisit:
+- The tanker lies on Mill Road's north end and the fallen tree on its south end (plan v5 drew them the other way): the tanker shields the north spawn (long lines onto it 1,169 to 477).
+- The bus shelter stands on the cinema side of Main Street; the southeast team zone moved into the motel court (13, 11).
+- The fallen overpass stands 47.5 m south of the center so its standing span shows over the wall.
+- `arena_contract_check` names the street-end wrecks (`ROAD_WRECKS`) as the only solid props allowed on a road, checks that a rooftop billboard stands wholly on its roof, and lets a `Landmarks/` piece stand on the road out of town.
+- Only the west pile-up wreck blinks its hazards; the other wrecks use `car_wreck_dead` (no lights).
+- The robots' navigation grid is snapped to whole meters, so a prop at the map's edge cannot shift routes through stairwells.
