@@ -223,6 +223,6 @@ func _try_fire(input: PlayerInput, tick: int) -> void:
 	shot_count += 1
 	last_shot_tick = tick
 	if _slots != null:
-		_slots.end_invis(true)  # firing breaks Hider invisibility (TagRush _try_fire)
+		_slots.end_invis()  # firing breaks Hider invisibility (TagRush _try_fire)
 	var aim: Basis = Basis(Vector3.UP, input.yaw) * Basis(Vector3.RIGHT, input.pitch)
 	shot.emit(tick, shot_dirs(tick, aim))

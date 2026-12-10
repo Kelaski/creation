@@ -49,7 +49,7 @@ func _ready() -> void:
 	await _reloader_refills_once_per_window()
 	await _reloader_waits_for_a_new_click()
 	await _cooldown_kill_resets_cooldown()
-	await _cooldown_kill_cuts_a_running_ability()
+	await _cooldown_kill_covers_a_running_ability()
 	await _killstreak_stacks_and_resets()
 	await _trackstar_weapon_hooks()
 	await _kill_bonus_applies_once_across_replays()
@@ -575,8 +575,8 @@ func _cooldown_kill_resets_cooldown() -> void:
 	_equip("", "")
 
 
-## Bubble, Hider, UAV and Interlink cool down after they end: a kill while one runs takes 1/3 off that.
-func _cooldown_kill_cuts_a_running_ability() -> void:
+## Bubble, Hider, UAV and Interlink cool down after they end: a kill while one runs skips that cooldown.
+func _cooldown_kill_covers_a_running_ability() -> void:
 	await _place(Vector3(0, 0.05, 0))
 	for path: String in [BUBBLE, HIDER, UAV, INTERLINK]:
 		for kills: int in [0, 1, 2]:
@@ -586,9 +586,9 @@ func _cooldown_kill_cuts_a_running_ability() -> void:
 				await _kill_and_run("%s %d %d" % [path, kills, k], 2)
 			_end_running(path)
 			await _step()
-			var want: float = _p.slots.active.cd * (1.0 if kills == 0 else 2.0 / 3.0)
+			var want: float = _p.slots.active.cd if kills == 0 else 0.0
 			_check(absf(_p.slots.active_cd - want) < 0.2, "Cooldown on Kill, %s, %d kills while running: %.2f s cooldown, want %.2f" % [path.get_file(), kills, _p.slots.active_cd, want])
-	# The cut is spent with that use: the next one without a kill cools down in full.
+	# The reset is spent with that use: the next one without a kill cools down in full.
 	_p.slots.active_cd = 0.0
 	_start_running(INTERLINK)
 	_end_running(INTERLINK)
@@ -605,13 +605,7 @@ func _cooldown_kill_cuts_a_running_ability() -> void:
 	for i: int in 6:
 		await _step()
 	await _kill_and_run("hider shot", 2)
-	var hider_want: float = _p.slots.active.cd * 2.0 / 3.0
-	_check(_p.slots.invis_t == 0.0 and absf(_p.slots.active_cd - hider_want) < 0.4, "...the shot that breaks Hider and kills takes 1/3 off (%.2f, want %.2f)" % [_p.slots.active_cd, hider_want])
-	# Long after it, a kill resets the whole cooldown as usual.
-	for i: int in 60:
-		await _step()
-	await _kill_and_run("hider later", 2)
-	_check(_p.slots.active_cd == 0.0, "...a later kill resets it (%.2f)" % _p.slots.active_cd)
+	_check(_p.slots.invis_t == 0.0 and _p.slots.active_cd == 0.0, "...the shot that breaks Hider and kills resets it too (%.2f)" % _p.slots.active_cd)
 	_equip("", "")
 
 

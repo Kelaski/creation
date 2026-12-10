@@ -42,7 +42,7 @@ var _linked: bool = false
 var _cooling: bool = false
 var _stuck: bool = false
 var _cd: float = 0.0
-var _cooldown_cut: float = 0.0
+var _skip_cooldown: bool = false
 var _passive_cd: float = 0.0
 var _streak: int = 0
 var _alive: bool = false
@@ -111,13 +111,13 @@ func _passives(s: AbilitySlots) -> void:
 	var own: bool = _local() and _p.life.alive and _alive  # not a respawn's reset
 	if own and s.passive is ReloaderAbility and s.passive_cd > 0.0 and _passive_cd <= 0.0:
 		_play("reloader")
-	if own and (_cut_by_kill(s) or (s.passive is CooldownKillAbility and s.cooldown_cut > _cooldown_cut)):
+	if own and (_cut_by_kill(s) or (s.passive is CooldownKillAbility and s.skip_cooldown and not _skip_cooldown)):
 		_play("cooldown_kill")
 	if own and s.passive is KillstreakAbility and s.streak > _streak:
 		_play("killstreak", 0.0, 1.0 + STREAK_PITCH * (s.streak - 1))
 	_passive_cd = s.passive_cd
 	_cd = s.active_cd
-	_cooldown_cut = s.cooldown_cut
+	_skip_cooldown = s.skip_cooldown
 	_streak = s.streak
 	_alive = _p.life.alive
 
