@@ -41,3 +41,6 @@ no-new-perch and sightline rules still apply to every roof.
 "work on leaving no gaps in models and smoothing models out a lot more" (seen as two gaps on the
 AK's new sight). For every model in this redesign: parts sit flush or are welded, with no visible
 gap between pieces, and curved or rounded pieces get more segments and smooth shading.
+keter, same day: "still make sure that it keeps the much grittier and tough artstyle of the
+abandoned post apocalyptic yet cartoony theme we are going for". Smooth means no faceted curves
+and no gaps, not clean or new: wear, grime, dents, rust and breakage stay.
