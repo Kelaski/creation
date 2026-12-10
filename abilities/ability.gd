@@ -35,6 +35,12 @@ func tick(_slots: AbilitySlots, _motor: Motor, _input: PlayerInput, _delta: floa
 	pass
 
 
+## True while the ability is running and its cooldown only starts when it ends
+## (AbilitySlots.start_cooldown).
+func cools_after(_slots: AbilitySlots) -> bool:
+	return false
+
+
 ## How far through its duration a running ability is (0 just used .. 1 about to end), or -1 when
 ## it isn't running or has no duration. The HUD fills the slot with it; the cooldown starts after.
 func duration_fraction(_slots: AbilitySlots) -> float:

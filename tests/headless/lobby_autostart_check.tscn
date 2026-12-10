@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/lobby_autostart_check.gd" id="1_las"]
+
+[node name="LobbyAutostartCheck" type="Node"]
+script = ExtResource("1_las")

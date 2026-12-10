@@ -130,29 +130,24 @@ func _hip_low(id: String) -> void:
 	_vm._process(0.0)
 
 
-## Each rifle shot punches the gun straight back into you more than it flips the muzzle up, at the hip
-## and (less) aimed, and it is home before the next shot; aimed, the front post then sits on the axis.
+## A rifle shot doesn't move the gun on screen at all, at the hip or aimed: no visual recoil (keter,
+## 2026-12-10). The aim's recoil pattern is checked in recoil_check.
 func _punch(id: String) -> void:
 	for ads: float in [0.0, 1.0]:
 		var how: String = "aimed" if ads > 0.0 else "at the hip"
 		for hz: float in [60.0, 144.0]:
 			_pose_state(ads, -1.0, true, 0.0, 10.0, 0.0)
 			var rest: Transform3D = _vm.transform
-			var back: float = 0.0
-			var up: float = 0.0
+			var moved: float = 0.0
+			var turned: float = 0.0
 			_vm.on_fired()
 			var t: float = 0.0
 			while t + 1.0 / hz < _interval():
 				_vm._process(1.0 / hz)
 				t += 1.0 / hz
-				back = maxf(back, _vm.position.z - rest.origin.z)
-				up = maxf(up, rad_to_deg(_vm.rotation.x - rest.basis.get_euler().x))
-			var want: Vector2 = Vector2(0.02, 0.06) if ads > 0.0 else Vector2(0.03, 0.08)
-			_check(back > want.x and back < want.y, "%s: %s a shot punches it back %.1f cm (%d Hz)" % [id, how, back * 100.0, int(hz)])
-			_check(up > 0.3 and up < 2.5, "%s: %s with little muzzle rise (%.1f degrees, %d Hz)" % [id, how, up, int(hz)])
-			_vm._process(_interval() - t)
-			_check(_vm.position.distance_to(rest.origin) < 0.001 and _vm.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()) < 0.002,
-				"%s: %s home again before the next shot (%d Hz, %.1f mm off)" % [id, how, int(hz), _vm.position.distance_to(rest.origin) * 1000.0])
+				moved = maxf(moved, _vm.position.distance_to(rest.origin))
+				turned = maxf(turned, rad_to_deg(_vm.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())))
+			_check(moved < 0.001 and turned < 0.15, "%s: %s a shot leaves the gun still (%.1f mm, %.2f degrees, %d Hz)" % [id, how, moved * 1000.0, turned, int(hz)])
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 
 

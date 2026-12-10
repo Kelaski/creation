@@ -31,6 +31,7 @@ const INFO: Dictionary = {
 	"weapon:head_far": ["Head damage (far)", "Damage of a headshot past the falloff distance."],
 	"weapon:ads_kick": ["Recoil change when aiming", "Added to Recoil while fully aimed in. Negative steadies the aim; keep Recoil + this below Recoil."],
 	"weapon:pattern_reset": ["Spray reset time (sec)", "Seconds without shooting before the recoil pattern starts over from its first shot."],
+	"weapon:pattern_smooth": ["Recoil smoothing (sec)", "Seconds the camera takes to move through each shot's kick. 0 = it snaps. Keep it under the time between shots."],
 	"weapon:pattern_return": ["Spray recovery (share)", "How much of a spray's climb your aim drifts back down once you stop shooting. 0.1 = 10%."],
 	# --- Shotgun (ShotgunStats)
 	"weapon:pellets": ["Pellets per shot", "How many pellets each shot fires."],
@@ -105,7 +106,6 @@ const INFO: Dictionary = {
 	"passive/aerodynamic:air": ["Air control (x)", "Air steering multiplier. 1 = normal."],
 	"passive/aerodynamic:strafe": ["Air strafe (x)", "Air strafing multiplier (gaining speed by turning in the air). 1 = normal."],
 	"passive/blastshield:mult": ["Explosion damage taken (x)", "Explosive damage multiplier. 0.5 = half damage."],
-	"passive/cooldownkill:per_kill": ["Cooldown cut per kill (sec)", "Seconds taken off your active ability's cooldown per kill."],
 	"passive/double_jump:speed": ["Double jump speed (m/s)", "Upward speed of the air jump."],
 	"passive/juggernaut:hp": ["Bonus max health", "Extra max health."],
 	"passive/killstreak:speed": ["Speed per kill (share)", "Added to your move speed per kill. 0.04 = 4%."],

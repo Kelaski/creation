@@ -33,6 +33,10 @@ func use(slots: AbilitySlots, _motor: Motor) -> bool:
 	return true
 
 
+func cools_after(slots: AbilitySlots) -> bool:
+	return slots.uav_left > 0
+
+
 ## Through the pulses: the first goes out on use, the cooldown starts with the last.
 func duration_fraction(slots: AbilitySlots) -> float:
 	if slots.uav_left <= 0:
@@ -55,4 +59,4 @@ func tick(slots: AbilitySlots, _motor: Motor, _input: PlayerInput, delta: float)
 	slots.uav_next = pulse_interval
 	slots.uav_pulse_count += 1
 	if slots.uav_left == 0:
-		slots.active_cd = cd
+		slots.start_cooldown()

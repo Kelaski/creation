@@ -35,6 +35,11 @@ const MAX_RESULT: int = 64  ## a match result from the host is shown sanitized, 
 const MAX_ROWS: int = 16  ## final scoreboard rows kept from the host
 ## The time-of-day choice that rolls a preset per round (the default); else a TimeOfDay.NAMES name.
 const TOD_RANDOM: String = "random"
+## Auto-start (docs/decisions/2026-12-09-lobby-auto-start.md): the fewest players that count down on
+## their own when all are ready; a host alone still presses Start.
+const AUTO_START_MIN_PLAYERS: int = 2
+## A countdown a client takes from a snapshot is clamped to this (the host's word is untrusted).
+const MAX_COUNTDOWN: float = 30.0
 const DEFAULT_SETTINGS: Dictionary = {
 	"mode": "ffa", "kill_target": 20, "time_limit": 10, "privacy": 1, "map": "small",
 	"time_of_day": TOD_RANDOM, "tod": "day", "tod_cycle": true, "tod_tick": 0,
@@ -44,6 +49,8 @@ const DEFAULT_SETTINGS: Dictionary = {
 @export var start_timeout: float = 10.0
 ## Seconds the end-of-match screen shows before everyone goes back to the lobby.
 @export var end_seconds: float = 10.0
+## Seconds the lobby counts down once everyone is ready, then the host starts the match.
+@export var auto_start_seconds: float = 5.0
 ## Where the privacy setting is remembered.
 @export var config_path: String = "user://lobby.cfg"
 ## Where this player's ban list is kept ("": nowhere, as in headless runs).
@@ -76,6 +83,9 @@ var result: String = ""
 ## player, MatchScores.rows order), and tag's two team round scores ([] in free-for-all).
 var result_rows: Array[Dictionary] = []
 var result_team_scores: Array[int] = []
+## Seconds left of the lobby's auto-start countdown; 0: none. The host's is the truth (it starts the
+## match when it runs out); a client counts its copy down between snapshots, for the screen.
+var countdown: float = 0.0
 ## The peer with the host's controls: the host itself (HOST_ID), or on a server with no player the
 ## owner's game (0 until it arrives). In every snapshot.
 var owner_id: int = HOST_ID
@@ -151,6 +161,14 @@ func host_init(host_name: String, plays: bool = true) -> void:
 	changed.emit()
 
 
+func _process(delta: float) -> void:
+	if countdown <= 0.0:
+		return
+	countdown = maxf(countdown - delta, 0.0)
+	if countdown == 0.0 and is_host():
+		start_match()
+
+
 # --- Host-local actions -------------------------------------------------------------------------
 
 func set_mode(m: String) -> void:
@@ -159,7 +177,7 @@ func set_mode(m: String) -> void:
 	if not is_host() or phase != Phase.LOBBY or not m in MODES:
 		return
 	settings["mode"] = m
-	_broadcast()
+	_settings_changed()
 
 
 ## Validated against Arena.MAP_SIZES (the one list of map sizes; the match map's arena scenes are
@@ -172,7 +190,7 @@ func set_map(size: String) -> void:
 	if not is_host() or phase != Phase.LOBBY or not size in Arena.MAP_SIZES:
 		return
 	settings["map"] = size
-	_broadcast()
+	_settings_changed()
 
 
 ## TOD_RANDOM or a TimeOfDay.NAMES preset (TimeOfDay names no preloads, like Arena).
@@ -182,7 +200,7 @@ func set_time_of_day(choice: String) -> void:
 	if not is_host() or phase != Phase.LOBBY or not (choice == TOD_RANDOM or choice in TimeOfDay.NAMES):
 		return
 	settings["time_of_day"] = choice
-	_broadcast()
+	_settings_changed()
 
 
 ## The day/night cycle on or off (2026-12-08-day-night-cycle.md).
@@ -192,7 +210,7 @@ func set_tod_cycle(on: bool) -> void:
 	if not is_host() or phase != Phase.LOBBY:
 		return
 	settings["tod_cycle"] = on
-	_broadcast()
+	_settings_changed()
 
 
 ## The preset a round with this choice plays (with the cycle: starts at): the choice itself, or a
@@ -210,7 +228,7 @@ func set_kill_target(n: int) -> void:
 	if not is_host() or phase != Phase.LOBBY:
 		return
 	settings["kill_target"] = clampi(n, KILL_TARGET_MIN, KILL_TARGET_MAX)
-	_broadcast()
+	_settings_changed()
 
 
 ## Minutes, clamped to TIME_LIMIT_MIN..MAX; 0 is no limit.
@@ -220,7 +238,7 @@ func set_time_limit(n: int) -> void:
 	if not is_host() or phase != Phase.LOBBY:
 		return
 	settings["time_limit"] = 0 if n == 0 else clampi(n, TIME_LIMIT_MIN, TIME_LIMIT_MAX)
-	_broadcast()
+	_settings_changed()
 
 
 func set_privacy(p: int) -> void:
@@ -247,7 +265,7 @@ func set_quick(m: String) -> void:
 	settings["privacy"] = PRIVACY_MAX
 	if m in MODES:
 		settings["mode"] = m
-	_broadcast()
+	_settings_changed()
 
 
 func shuffle_teams() -> void:
@@ -260,7 +278,7 @@ func shuffle_teams() -> void:
 	var first: int = randi() % 2  # which team takes the odd player
 	for i: int in ids.size():
 		roster[ids[i]]["team"] = (i + first) % 2
-	_broadcast()
+	_settings_changed()
 
 
 ## [red players, blue players] in the roster.
@@ -336,7 +354,7 @@ func set_balance(values: Dictionary) -> void:
 	if not is_host() or phase != Phase.LOBBY or not DevBalance.enabled():
 		return
 	balance.receive(values)
-	_broadcast()
+	_settings_changed()  # a running countdown starts over
 
 
 ## Host: everyone in the lobby goes to the map; they ack with req_map_ready.
@@ -440,7 +458,8 @@ func req_color(index: int) -> void:
 
 
 ## Marks the sender ready (or not) for the next match (docs/decisions/2026-12-03-lobby-ready.md).
-## Only in the lobby; it tells the host who is set, it starts nothing.
+## Only in the lobby. When everyone is ready the lobby counts down and starts on its own
+## (docs/decisions/2026-12-09-lobby-auto-start.md).
 @rpc("any_peer", "call_local", "reliable")
 func req_lobby_ready(on: bool) -> void:
 	var id: int = _sender()
@@ -529,6 +548,8 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	result_rows = clean_rows(rows if rows is Array else [])
 	var ts: Variant = snapshot.get("team_scores", [])
 	result_team_scores = clean_team_scores(ts if ts is Array else [])
+	var cd: Variant = snapshot.get("countdown", 0.0)
+	countdown = clampf(float(cd), 0.0, MAX_COUNTDOWN) if (cd is float or cd is int) else 0.0
 	var owner: Variant = snapshot.get("owner", HOST_ID)
 	owner_id = owner if owner is int else HOST_ID
 	balance.receive(snapshot.get("balance", {}))  # cleaned there: the host's values are untrusted
@@ -619,11 +640,38 @@ func _provide_phase() -> Array:
 func _snapshot() -> Dictionary:
 	return {"phase": phase as int, "settings": settings, "roster": roster, "result": result,
 			"rows": result_rows, "team_scores": result_team_scores,
-			"owner": owner_id, "balance": balance.values}
+			"owner": owner_id, "countdown": countdown, "balance": balance.values}
+
+
+## Host: a match setting changed. A running countdown starts over, so nobody is dropped into a
+## match the host changed at the last second.
+func _settings_changed() -> void:
+	countdown = 0.0
+	_broadcast()
+
+
+## Host: whether the lobby counts down to the match: in LOBBY, at least AUTO_START_MIN_PLAYERS, the
+## one with the host's controls among them (start_match needs it), and every one of them ready.
+func auto_start_ready() -> bool:
+	if phase != Phase.LOBBY or roster.size() < AUTO_START_MIN_PLAYERS or not roster.has(owner_id):
+		return false
+	var count: Vector2i = ready_count()
+	return count.x == count.y
+
+
+## Host, before every snapshot: cancels the countdown when the lobby no longer qualifies, starts it
+## (in full) when it does and none runs. Un-ready, a joiner (who arrives not ready) and the match
+## starting cancel it; a leave or a setting change zero it first, so it starts over.
+func _update_countdown() -> void:
+	if not auto_start_ready():
+		countdown = 0.0
+	elif countdown <= 0.0:
+		countdown = maxf(auto_start_seconds, 0.01)
 
 
 ## Host: sends the state to everyone (and emits changed here, via call_local).
 func _broadcast() -> void:
+	_update_countdown()
 	_mirror()
 	_ev_lobby.rpc(_snapshot())
 
@@ -651,6 +699,7 @@ func reset() -> void:
 	result_rows = []
 	result_team_scores = []
 	roster.clear()
+	countdown = 0.0
 	settings = DEFAULT_SETTINGS.duplicate()
 	owner_id = HOST_ID
 	dedicated = false
@@ -743,6 +792,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not is_host() or not roster.erase(id):
 		return
 	# owner_id stays: a server whose owner left takes no other (Main closes it)
+	countdown = 0.0  # those left may all be ready: their countdown starts over
 	_broadcast()
 	_check_all_ready()
 
