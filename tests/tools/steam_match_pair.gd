@@ -169,13 +169,18 @@ func _run_friend() -> void:
 			_joining = true
 			_say("STEP friend joins lobby %d on an invite from %d" % [lobby, from_id])
 			_main.join_steam(lobby))
+	# In the lobby room, or already in the match (the host starts 2 s after we join)
 	var left: float = _wait_s
-	while _room() == null and left > 0.0:
-		if not _joining and not _local:
-			NetSession.steam.list()
-		await get_tree().create_timer(POLL_S).timeout
-		left -= POLL_S
-	if _room() == null:
+	var poll: float = 0.0
+	while _room() == null and _main.get_node_or_null(^"Match") == null and left > 0.0:
+		if poll <= 0.0:
+			poll = POLL_S
+			if not _joining and not _local:
+				NetSession.steam.list()
+		await get_tree().create_timer(0.1).timeout
+		left -= 0.1
+		poll -= 0.1
+	if _room() == null and _main.get_node_or_null(^"Match") == null:
 		_end(false, "never got into a friend's lobby (joining: %s)" % _joining)
 		return
 	_say("STEP friend is in the lobby room")
