@@ -38,6 +38,7 @@ var _done: bool = false
 var _joining: bool = false
 var _lists: int = 0
 var _host_id: int = 0  ## friend: the Steam id whose lobby to join
+var _lobby: int = 0  ## friend: join only this lobby id (the host prints it); a stopped host's lobby can linger
 var _local: bool = false  ## --local: over ENet on this PC, through Main's own flags
 var _me: Player
 var _other: Player
@@ -66,6 +67,8 @@ func _ready() -> void:
 			path = a.trim_prefix("--log=")
 		elif a.begins_with("--play-s="):
 			_play_s = a.trim_prefix("--play-s=").to_float()
+		elif a.begins_with("--lobby="):
+			_lobby = a.trim_prefix("--lobby=").to_int()
 		elif a.begins_with("--host="):
 			_host_id = a.trim_prefix("--host=").to_int()
 		elif a == "--local":
@@ -143,7 +146,7 @@ func _run_host() -> void:
 	if not ok:
 		_end(false, "the lobby room never opened (hosting failed?)")
 		return
-	_say("STEP host is in its lobby room, waiting for the friend")
+	_say("STEP host is in its lobby room (lobby %d), waiting for the friend" % NetSession.steam.lobby_id)
 	var left: float = _wait_s
 	while Lobby.roster.size() < 2 and left > 0.0:
 		await get_tree().create_timer(POLL_S).timeout
@@ -192,6 +195,8 @@ func _on_listed(lobbies: Array[Dictionary]) -> void:
 	if _joining:
 		return
 	for e: Dictionary in lobbies:
+		if _lobby != 0 and int(e.get("id", 0)) != _lobby:
+			continue
 		if int(e.get("host", 0)) == _host_id and str(e.get("status", "")) == "In lobby":
 			_joining = true
 			_say("STEP friend joins the friend's lobby: %s" % [e])
