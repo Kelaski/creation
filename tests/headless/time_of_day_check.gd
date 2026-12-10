@@ -60,7 +60,7 @@ func _ready() -> void:
 	var day: TimeOfDay = ArenaTimeOfDay.PRESETS["day"]
 	_check(night.is_moon and night.stars > 0.0, "night: a moon and stars")
 	_check(night.street_level > 0.0 and night.interior_level > 0.0 and night.neon_level > 0.0, "night: lamps, windows and signs are on")
-	_check(day.street_level == 0.0 and day.interior_level == 0.0, "day: street lamps and windows are off")
+	_check(day.street_level == 0.0 and day.interior_level > 0.0 and day.interior_level < night.interior_level, "day: street lamps are off, indoor lights on and softer than at night")
 	for a: Array in ARENAS:
 		await _check_arena(a[0] as String, a[1] as String)
 	_check_cycle()
@@ -213,8 +213,8 @@ func _check_groups(size: String, arena: Node3D, tod: ArenaTimeOfDay) -> void:
 
 
 ## V2: every enterable building has tod_interior lights inside its footprint (the room lights,
-## not only window glows); a tod_shop light is also tod_interior; with the arena at day, a shop's
-## fluorescents are on and every other interior light is off; shadows stay few.
+## not only window glows); a tod_shop light is also tod_interior; with the arena at day, every
+## interior light is on at day's softer level and a shop's fluorescents at full; shadows stay few.
 func _check_buildings(arena: Node3D) -> void:
 	var tod := arena.get_node(^"TimeOfDay") as ArenaTimeOfDay
 	tod.use_preset("day")
@@ -229,12 +229,16 @@ func _check_buildings(arena: Node3D) -> void:
 		var shop: bool = l.is_in_group(TimeOfDay.GROUP_SHOP)
 		shops += 1 if shop else 0
 		var on: bool = (l as BlinkLight).lit if l is BlinkLight else l.visible
-		if on != shop:
+		# On by day (softer); a dying tube (BlinkLight) blinks, so either state is right for it.
+		if not on and not l is BlinkLight:
 			day_bad.append(String(arena.get_path_to(l)))
+		var want: float = (l.get_meta(ArenaTimeOfDay.BASE_ENERGY_META) as float) * ArenaTimeOfDay.light_level(l, ArenaTimeOfDay.PRESETS["day"].interior_level)
+		if not l is FlickerLight and not l is BlinkLight and absf(l.light_energy - want) > EPS:
+			day_bad.append("%s (energy %.2f, want %.2f)" % [arena.get_path_to(l), l.light_energy, want])
 	for n: Node in get_tree().get_nodes_in_group(TimeOfDay.GROUP_SHOP):
 		if arena.is_ancestor_of(n) and not n.is_in_group(TimeOfDay.GROUP_INTERIOR):
 			day_bad.append("%s (tod_shop, not tod_interior)" % arena.get_path_to(n))
-	_check(day_bad.is_empty() and shops > 0, "small: by day only the shops' fluorescents are on (%d shop lights; wrong: %s)" % [shops, day_bad])
+	_check(day_bad.is_empty() and shops > 0, "small: by day indoor lights are on, softer, and a shop's fluorescents at full (%d shop lights; wrong: %s)" % [shops, day_bad])
 	_check(shadowed <= 4, "small: interior lights casting shadows are few (%d, at most 4)" % shadowed)
 	var per: Dictionary[String, int] = {}
 	for b: Node in arena.find_children("*", "Building", true, false):

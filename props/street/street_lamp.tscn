@@ -1,13 +1,18 @@
 [gd_scene format=3 uid="uid://dkrn26dq220ya"]
 
 [ext_resource type="PackedScene" uid="uid://btn3yw0d0eneg" path="res://assets/models/street/street_lamp.glb" id="1_qawhs"]
+[ext_resource type="Script" path="res://props/street/lantern_light.gd" id="lantern"]
 
 [node name="street_lamp" type="Node3D" unique_id=1395123629]
 
 [node name="Model" parent="." unique_id=1967235332 instance=ExtResource("1_qawhs")]
 
 [node name="LampLight" type="OmniLight3D" parent="." unique_id=663034818 groups=["tod_street"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 5.8, 0)
+script = ExtResource("lantern")
+shadow_enabled = true
+shadow_bias = 0.05
+distance_fade_shadow = 30.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, 0)
 light_color = Color(1, 0.84, 0.6, 1)
 light_energy = 1.4
 distance_fade_enabled = true

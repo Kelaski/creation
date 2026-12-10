@@ -21,7 +21,8 @@ extends Node
 ##               pieces must stand themselves: boards stacked on a floating board fall with it.
 ##  light_source: every Omni/Spot light sits within FIXTURE_NEAR of a fixture piece (emissive, or
 ##               a lamp, bulb, neon, tube, screen or sign mesh), inside it or on the side it faces,
-##               not inside collision (spots grazing their surface: zfight_check).
+##               not inside collision, except a lamp post's light in its own lantern (spots
+##               grazing their surface: zfight_check).
 ##  facing:      props and carriers with a front (mailbox, yard sign, monument, bus stop, bench,
 ##               news box; local -Z) face the nearest road, sidewalk or park path.
 ## Each section carries a negative (a planted fault it must catch). AUDIT_ONLY=<section> in the
@@ -1249,8 +1250,11 @@ func _light_fault(l: Light3D) -> String:
 	pq.position = p
 	pq.collision_mask = COLLISION
 	var inwall: Array[Dictionary] = _space.intersect_point(pq, 4)
-	if not inwall.is_empty():
-		return "inside collision %s" % (inwall[0]["collider"] as Node).name
+	for hit: Dictionary in inwall:
+		# A lamp post's light stands in its lantern, which the post's own collision hull covers.
+		if l is LanternLight and l.get_parent().is_ancestor_of(hit["collider"] as Node):
+			continue
+		return "inside collision %s" % (hit["collider"] as Node).name
 	return ""
 
 
