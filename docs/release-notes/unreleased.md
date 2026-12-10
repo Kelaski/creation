@@ -1,11 +1,17 @@
 **New**
 - Scrapyard: a co-op mode on the small map. Pick it in the lobby and hold out against growing waves of robots (a standard bot, a fast runner and a tough heavy) that climb walls and bash doors open to reach you. A siren and banner announce each wave, and robots burst into scrap when they go down. Your best wave is saved. Between waves your ammo refills and you can change your loadout.
+- The assault rifle has a red dot sight in place of its iron sights. Aiming zooms the same as before.
 - When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
 - Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
 - Damage numbers and name tags can be made bigger or smaller in Settings > Interface.
+- Test builds only: you can kill yourself again, with K or the pause menu's button, to change your loadout or respawn.
 - The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
+- Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
+- The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
+- The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
+- The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.
 - Damage numbers and name tags are 25% bigger by default.
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
 - The world's light is a little warmer, from day through dusk.
@@ -17,5 +23,11 @@
 - Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
+- Moving along walls online no longer causes tiny hidden corrections many times a second, which cost frames on slower connections.
+- A long hitch while a map loads can no longer make the host's server fall behind for the rest of the match.
+- Test builds: the server browser and Quick Play no longer call other test-build lobbies a different version, so you can join them again.
+- You can no longer spawn inside a wall, a prop or another player: a blocked or taken spawn moves you to free floor next to it, in every mode and on every map.
+- Wall runs never start inside buildings on the small map, and a run that follows a wall through a wide doorway ends there. Runs along outside walls under porches and awnings now work.
+- The window vault on the small map now knows exactly where the open windows are, so it triggers at them reliably and never at other gaps, and it no longer leaves you stuck on a sill when furniture blocks the way.
 - Tracers now start right at the barrel and streak out hitscan-fast with no gaps, so a held trigger no longer shows them detaching from the gun, in your view and in other players' views.
 - Quick Play and the game browser now only match players on the same release.

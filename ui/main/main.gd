@@ -166,6 +166,10 @@ func show_main_menu(message: String = "") -> void:
 
 ## Esc: closes what is open (settings close themselves), or opens the pause menu over a match.
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(PlayerInput.SELF_KILL_ACTION) and not PlayerInput.menu_open and _screen == null:
+		if self_kill():
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(PlayerInput.LOADOUT_ACTION) and _settings_ui == null:
 		if _loadout != null:
 			close_loadout()
@@ -188,6 +192,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func pause_menu() -> PauseMenu:
 	return _pause
+
+
+## Asks the host to kill our player (K, or the pause menu's Kill yourself), dev builds only. False
+## in a live build or with no living player of ours in a match; the host also refuses while combat
+## isn't live.
+func self_kill() -> bool:
+	if not DevBalance.enabled() or _match == null:
+		return false
+	var me: Player = _match.local_player()
+	if me == null or not me.life.alive:
+		return false
+	_match.combat().req_self_kill.rpc_id(Lobby.HOST_ID)
+	return true
 
 
 func loadout_screen() -> LoadoutScreen:
@@ -272,6 +289,9 @@ func open_pause() -> void:
 	_ui.add_child(_pause)
 	_pause.resume_pressed.connect(close_pause)
 	_pause.settings_pressed.connect(open_settings)
+	_pause.self_kill_pressed.connect(func() -> void:
+		close_pause()
+		self_kill())
 	_pause.leave_confirmed.connect(leave)
 	_pause.quit_confirmed.connect(_quit_game)
 	_update_menu_state()

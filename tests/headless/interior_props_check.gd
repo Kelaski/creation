@@ -36,6 +36,7 @@ const LAYER_SCRIPTS: Array[String] = [
 	"res://assets/models/buildings/building_post_import.gd",
 	"res://props/buildings/blockout_box.gd",
 	"res://props/buildings/building.gd",
+	"res://props/buildings/building_labels.gd",
 ]
 const INTERIOR_IMPORT: String = "res://assets/models/interior/interior_post_import.gd"
 ## No script under these folders may preload motor.gd (import scripts and @tool props).
@@ -43,6 +44,7 @@ const NO_MOTOR_DIRS: Array[String] = ["res://assets/", "res://props/"]
 const MOTOR_PRELOAD: String = "preload(\"res://player/motor/motor.gd\")"
 const MOTOR_LAYERS: Dictionary = {
 	"L_FLOOR": Motor.L_FLOOR, "L_WALL": Motor.L_WALL, "L_SOLID": Motor.L_SOLID,
+	"L_INTERIOR": Motor.L_INTERIOR, "L_WINDOW": Motor.L_WINDOW,
 }
 const NO_WALLRUN_META: StringName = &"no_wallrun"
 const WALLRUN_MIN_HEIGHT: float = 3.0

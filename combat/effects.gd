@@ -159,8 +159,7 @@ func _kick(p: Player, weapon_id: String) -> void:
 	if w is RifleStats:
 		k += (w as RifleStats).ads_kick * p.weapon.ads_t  # aimed in, the AR climbs a little more
 	if w is RifleStats and not (w as RifleStats).pattern.is_empty():
-		var kick_deg: Vector2 = _recoil_of(p).shot(w as RifleStats, k, Time.get_ticks_msec() / 1000.0)
-		_apply_look(p, kick_deg)
+		_recoil_of(p).shot(w as RifleStats, k, Time.get_ticks_msec() / 1000.0)  # _process moves the look
 		return
 	p.input.pitch = clampf(p.input.pitch + deg_to_rad(k * 0.35), -limit, limit)
 
@@ -179,7 +178,8 @@ func _recoil_of(p: Player) -> RecoilState:
 	return _recoils[id]
 
 
-## A spray's slight return once the gun has stopped (RecoilState.settle).
+## Moves the look through each shot's kick (RecoilState.glide), and gives a spray's slight return
+## once the gun has stopped (RecoilState.settle).
 func _process(delta: float) -> void:
 	_fly_tracers(delta)
 	for id: int in _recoils.keys():
@@ -187,9 +187,11 @@ func _process(delta: float) -> void:
 		if p == null or not is_instance_valid(p):
 			_recoils.erase(id)
 			continue
-		var back: Vector2 = (_recoils[id] as RecoilState).settle(Weapons.of("ar") as RifleStats, Time.get_ticks_msec() / 1000.0, delta)
-		if back != Vector2.ZERO:
-			_apply_look(p, back)
+		var recoil: RecoilState = _recoils[id]
+		var move: Vector2 = recoil.glide(delta)
+		move += recoil.settle(Weapons.of("ar") as RifleStats, Time.get_ticks_msec() / 1000.0, delta)
+		if move != Vector2.ZERO:
+			_apply_look(p, move)
 
 
 # ---- Combat events

@@ -45,8 +45,11 @@ const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0), "shotgun": Vector3(0.
 ## Each gun's chest-carry rise at the lowest Weapon FOV (m), where ViewModel.chest_low_fov_lift does not
 ## suit it: the narrow FOV draws the gun bigger, so the sniper (high scope) carries a little lower or
 ## it fills the screen (view_model_clear_check keeps every gun's top edge in the lower half at every FOV).
-const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02, "shotgun": 0.063}  # just enough that a bit of the low-carried shotgun shows
-const ADS_RELIEF: Dictionary = {"ar": 0.035, "shotgun": 0.035, "gl": 0.04}
+const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02, "shotgun": 0.063, "ar": 0.045}  # shotgun and ar: just enough that a bit of the low-carried gun shows (the ar has no front sight)
+const ADS_RELIEF: Dictionary = {"ar": 0.04, "shotgun": 0.035, "gl": 0.04}
+## Degrees the gun tips nose-down when aimed (about its rear sight): the AK's red dot is zeroed that
+## much above its bore, so the dot stays on the eye line while the barrel drops out of the window.
+const ADS_PITCH: Dictionary = {"ar": 4.5}
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
 ## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
@@ -61,8 +64,9 @@ const HIP: Dictionary = {
 }
 ## A shot's punch in your own view, for a gun that slams back into you instead of ViewModel's kick
 ## (which scales with the weapon's `kick`): [at the hip, aimed], each (m back, degrees up, degrees of
-## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`.
-const PUNCH: Dictionary[String, Array] = {"ar": [Vector3(0.0675, 2.1, 2.25), Vector3(0.0525, 1.35, 0.75)]}
+## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`. The AR's is zero: no
+## visual recoil (docs/decisions/2026-12-09-ak-balance.md).
+const PUNCH: Dictionary[String, Array] = {"ar": [Vector3.ZERO, Vector3.ZERO]}
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
@@ -247,6 +251,9 @@ static func build(id: String) -> Node3D:
 		muzzle.position = Vector3(0.0, 0.02, -0.5)
 		root.add_child(muzzle)
 	_no_shadows(root)
+	var lens := root.get_node_or_null(^"Lens") as MeshInstance3D
+	if lens != null:
+		lens.material_override = lens_glass()
 	for part: Node in root.get_children():
 		if part is Node3D:
 			part.set_meta(&"rest", (part as Node3D).position)
@@ -254,6 +261,22 @@ static func build(id: String) -> Node3D:
 			if StringName(part.name) in RELOAD_ONLY:
 				(part as Node3D).visible = false
 	return root
+
+
+static var _glass: StandardMaterial3D
+
+
+## A red dot sight's lens as others see it: tinted, see-through, no dot (only your own view draws
+## the dot: ViewModel.lens_material). docs/decisions/2026-12-10-ak-red-dot.md
+static func lens_glass() -> StandardMaterial3D:
+	if _glass == null:
+		_glass = StandardMaterial3D.new()
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.albedo_color = Color(0.85, 0.86, 0.87, 0.18)   # clear glass, no tint (keter)
+		_glass.metallic_specular = 0.9
+		_glass.roughness = 0.08
+		_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _glass
 
 
 ## Poses the moving parts and returns the whole gun's offset [position, rotation (radians)] for
@@ -384,6 +407,11 @@ static func view_scale(id: String) -> float:
 ## How far from the eye this gun's rear sight sits when aimed (m).
 static func ads_relief(id: String) -> float:
 	return float(ADS_RELIEF.get(id, IRON_RELIEF))
+
+
+## Degrees the gun `id` tips nose-down when aimed (0: level).
+static func ads_pitch(id: String) -> float:
+	return float(ADS_PITCH.get(id, 0.0))
 
 
 ## Extra offset (m) for this gun when carried at the chest: the big launcher sits lower.

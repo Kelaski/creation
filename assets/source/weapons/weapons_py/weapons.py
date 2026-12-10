@@ -17,6 +17,11 @@ import os
 OUT = ROOT + "assets/models/weapons/"
 WEAPONS = ["ar", "shotgun", "sniper", "gl", "bat", "grenade"]
 BEVEL = 0.006
+# Rounded edges (keter, 2026-12-10: "smoothing models out a lot more", still gritty and tough): a
+# gun's bevels get this many segments, so a 90-degree edge turns in 30-degree steps and shades round
+# (under WEAPON_ROUND_DEG) instead of showing one flat chamfer. The rifle first; the other guns join
+# with their gap pass (audit.py lists their slits), keeping one flat chamfer until then.
+BEVEL_SEGMENTS = {"ar": 3}
 WEAPON_ROUND_DEG = 40.0
 
 COLORS.update({
@@ -344,10 +349,10 @@ def ar_akm():
     loft([(-0.1, octp(0.024, 0.024, 0.052, 0.012)), (0.122, octp(0.024, 0.024, 0.05, 0.012))], "gun_lt")
     bx((0.0, 0.0513, 0.01), (0.005, 0.0025, 0.1), "gun")                      # dust cover rib
     bx((0.0, 0.048, 0.12), (0.008, 0.005, 0.008), "gun_dk")                  # cover latch at the back
-    # Rear sight block ahead of the cover (low: the front post alone aims).
+    # Rear sight block ahead of the cover; its leaf is gone: the red dot replaces it.
     loft([(-0.165, octp(0.015, 0.02, 0.057, 0.006)), (-0.1, octp(0.015, 0.02, 0.057, 0.006))], "gun")
-    bx((0.0, 0.0595, -0.13), (0.008, 0.003, 0.016), "gun_dk", pitch=4)        # slim sight leaf, top ~0.063
-    tb((-0.0095, 0.0595, -0.14), (0.0095, 0.0595, -0.14), 0.003, "gun_dk", sides=10)   # its range slider, below the sight line
+    bx((0.0, 0.0585, -0.13), (0.008, 0.0025, 0.014), "gun_dk")                # the leaf's empty seat
+    red_dot()
     # Rivets and the trunnion plates, both sides.
     for side in (-1, 1):
         bx((side * 0.0275, -0.012, -0.12), (0.0015, 0.02, 0.022), "gun_dk")   # front trunnion plate
@@ -357,20 +362,22 @@ def ar_akm():
             screw((side * 0.027, -0.025, z), "x", r=0.004)
         screw((side * 0.0295, 0.0, -0.12), "x", r=0.004)
     # Right side: the long safety lever and the charging handle's slot.
-    bx((0.0285, 0.009, 0.045), (0.0015, 0.006, 0.055), "gun_dk", pitch=-3)
+    bx((0.0285, 0.009, 0.045), (0.0015, 0.006, 0.055), "gun_dk", pitch=-3)   # below the handle's path (its clearance)
     bx((0.0305, 0.0, 0.1), (0.002, 0.01, 0.006), "gun_dk")                    # its thumb tab
     bx((0.0275, 0.022, 0.068), (0.0012, 0.0035, 0.054), "gun_dk")               # slot the handle runs in
     # Rifle-blue furniture: a fat lower hand guard and an upper guard round the gas tube.
     loft([(-0.165, octp(0.03, -0.037, 0.017, 0.011)), (-0.34, octp(0.03, -0.037, 0.017, 0.011))], acc)
-    loft([(-0.157, octp(0.017, 0.02, 0.047, 0.009)), (-0.31, octp(0.017, 0.02, 0.047, 0.009))], acc)
-    for z in (-0.205, -0.295, -0.322):                                         # finger grooves, clear of the tape
+    up = [(-0.017, 0.0145), (0.017, 0.0145), (-0.017, 0.038), (0.017, 0.038), (-0.008, 0.047), (0.008, 0.047)]  # flat foot on the lower guard: no slit
+    loft([(-0.157, up), (-0.31, up)], acc)
+    for z in (-0.205, -0.295, -0.316):                                         # finger grooves, clear of the tape
         bx((0.0, -0.0385, z), (0.02, 0.002, 0.006), "gun_dk")
     loft([(-0.158, octp(0.034, -0.042, 0.023, 0.013)), (-0.174, octp(0.034, -0.042, 0.023, 0.013))], "gun_dk")
-    loft([(-0.334, octp(0.033, -0.041, 0.022, 0.013)), (-0.35, octp(0.033, -0.041, 0.022, 0.013))], "gun_dk")
+    loft([(-0.334, octp(0.033, -0.041, 0.03, 0.013)), (-0.35, octp(0.033, -0.041, 0.03, 0.013))], "gun_dk")   # up round the gas tube
     # Duct tape wrapped tight round each guard (1.5 mm proud, following their cut corners; a fine
     # bevel so the soft edge does not dip under the guard and leave the band's edge ragged).
     loft([(-0.268, octp(0.0315, -0.0385, 0.0185, 0.0115)), (-0.248, octp(0.0315, -0.0385, 0.0185, 0.0115))], "tape", bevel=0.0008)
-    loft([(-0.268, octp(0.0185, 0.0185, 0.0485, 0.0095)), (-0.248, octp(0.0185, 0.0185, 0.0485, 0.0095))], "tape", bevel=0.0008)
+    upt = [(-0.0185, 0.0165), (0.0185, 0.0165), (-0.0185, 0.0385), (0.0185, 0.0385), (-0.0085, 0.0485), (0.0085, 0.0485)]
+    loft([(-0.268, upt), (-0.248, upt)], "tape", bevel=0.0008)
     bx((-0.0275, -0.044, -0.258), (0.0012, 0.012, 0.0098), "tape", roll=-12)  # torn end peeling off the band's lower left corner, as wide as it
     # Barrel, gas tube and block, cleaning rod, front sight tower, slanted brake.
     tb((0.0, 0.0, -0.15), (0.0, 0.0, -0.545), 0.013, "gun_dk", sides=16)
@@ -378,17 +385,9 @@ def ar_akm():
     for k in range(3):
         bx((0.0, 0.034, -0.33 - k * 0.022), (0.0101, 0.003, 0.004), "gun_dk")   # vent holes
     loft([(-0.4, octp(0.014, -0.014, 0.046, 0.006)), (-0.43, octp(0.014, -0.014, 0.046, 0.006))], "gun")
-    tb((0.0, -0.022, -0.342), (0.0, -0.022, -0.5), 0.004, "gun_lt", sides=8)
+    tb((0.0, -0.0152, -0.342), (0.0, -0.0152, -0.5), 0.004, "gun_lt", sides=8)   # cleaning rod, snug under the barrel
     loft([(-0.485, octp(0.015, -0.03, 0.022, 0.006)), (-0.515, octp(0.015, -0.03, 0.022, 0.006))], "gun")
-    # Front sight (references: creation-reference weapons/akm/iron-sights): a narrow A-frame you can see
-    # through from the side, one short post, and low ears curving round it, open at the top.
-    for z0, z1 in ((-0.488, -0.4965), (-0.512, -0.5035)):
-        part("Body", hull("P", [(x, y, z + d) for x in (-0.006, 0.006) for (y, z) in ((0.018, z0), (0.056, z1))
-                                for d in (-0.0025, 0.0025)], "gun", collide=False))
-    bx((0.0, 0.0585, -0.5), (0.0065, 0.0055, 0.0065), "gun")                  # head the post and ears stand on
-    screw((0.0065, 0.0575, -0.5), "x", r=0.003)
-    bx((0.0, 0.0693, -0.5), (0.003, 0.0067, 0.003), "gun_dk")                 # post, tip at 0.076
-    arc_band(0.0, 0.076, -0.504, -0.496, 0.011, 0.0135, 155.0, 385.0, "gun")
+    # No front sight: the red dot replaces the irons (keter, 2026-12-10).
     pts = []
     for i in range(16):
         t = 2 * math.pi * i / 16
@@ -399,9 +398,11 @@ def ar_akm():
     tb((0.0, 0.0, -0.566), (0.0, 0.0, -0.578), 0.0075, "gun_dk", sides=12)    # bore
     bx((0.0, 0.0175, -0.547), (0.004, 0.001, 0.012), "gun_dk")                # brake port on top
     # Trigger guard, trigger, chunky grip with grooves.
-    bx((0.0, -0.06, 0.0025), (0.004, 0.003, 0.0375), "gun_dk")
-    bx((0.0, -0.048, -0.035), (0.004, 0.013, 0.004), "gun_dk")
-    bx((0.0, -0.047, -0.008), (0.003, 0.011, 0.004), "gun_lt", pitch=-20)    # trigger
+    # The guard is a closed loop: up into the receiver in front, back into the grip (no floating bar),
+    # and the trigger hangs free inside it with clearance over the bar (it no longer pokes into it).
+    bx((0.0, -0.0605, 0.0025), (0.0045, 0.0035, 0.0375), "gun_dk")           # bottom bar, its back end in the grip
+    bx((0.0, -0.0485, -0.033), (0.0045, 0.0135, 0.004), "gun_dk")            # front upright
+    bx((0.0, -0.045, -0.006), (0.003, 0.008, 0.004), "gun_lt", pitch=-20)    # trigger, 4 mm over the bar
     grip_with_grooves((0.0, -0.08, 0.062), (0.02, 0.055, 0.026), -18, cap=True, up=0.01)  # top corners over 1 cm up into the receiver
     # Fixed stock dropping away from the receiver, butt plate, sling loop, stickers.
     loft([(0.115, octp(0.022, -0.036, 0.028, 0.008)), (0.2, octp(0.021, -0.055, 0.02, 0.008)),
@@ -415,11 +416,81 @@ def ar_akm():
     curved_mag((0.0, -0.034, -0.074), 8.0, 34.0, 0.16, 0.017, 0.032, 0.027, 0.006, "gun_dk", acc)
     bx((0.0, -0.03, -0.072), (0.006, 0.004, 0.018), "brass", p="Mag")         # top round, up in the receiver
     # Charging handle on the right (racked on an empty reload): a stalk and a round knob.
-    bx((0.0365, 0.022, 0.03), (0.0075, 0.004, 0.005), "gun_dk", p="Charge")
+    bx((0.0359, 0.022, 0.03), (0.0081, 0.004, 0.005), "gun_dk", p="Charge")   # stem down into its slot
     tb((0.042, 0.022, 0.03), (0.052, 0.022, 0.03), 0.0075, "gun_dk", sides=10, p="Charge")
-    sights((0.0, 0.076, 0.07), (0.0, 0.076, -0.5))
+    sights((0.0, RD_Y, 0.07), (0.0, RD_Y, RD_LENS_Z))   # the dot's line; SightFront on the lens. The eye stays put, so the window comes 12 mm closer
     muzzle(-0.578, 0.0)
     return {"Mag": (0.0, -0.04, -0.075), "Charge": (0.036, 0.022, 0.03)}
+
+
+# Red dot (docs/decisions/2026-12-10-ak-red-dot.md; references: creation-reference weapons/akm/red-dot):
+# a chunky open reflex sight on an AK side-rail mount that arches over the dust cover from the left,
+# set well back over the cover so its window frames a good share of the screen when aiming. The dot's
+# line sits RD_Y high, 3 cm over the front post tip (0.076), and the window's floor RD_BOT is high
+# enough that the post shows in the lower third of the window (lower-third co-witness). The glass is
+# its own part, "Lens": Godot draws it as tinted glass for others and with the dot shader in your own
+# view (player/view_lens.gdshader).
+RD_Y = 0.106        # the sight line
+RD_LENS_Z = 0.057   # the glass (moved 12 mm back toward the eye with the whole optic)
+RD_R = 0.018        # the window: half its width; RD_H half its height, centered on the dot
+RD_H = 0.015        # (keter, 2026-12-10). Aimed, the gun tips nose-down (WeaponModel.ADS_PITCH) so
+RD_UP = 0.0013      # the window sits this much over the sight line: tipped about the rear sight, the
+RD_BOT = RD_Y + RD_UP - RD_H  # glass ahead of it drops that much, and the dot (zeroed to the tilt)
+RD_TOP = RD_Y + RD_UP + RD_H  # stays in the window's middle while the barrel drops below it
+RD_W = 0.0035       # the frame's thickness round the window: thin
+
+
+def red_dot():
+    hood_z0, hood_z1 = RD_LENS_Z - 0.005, RD_LENS_Z + 0.005
+    ro = RD_R + RD_W
+    sill = 0.0705   # the hood's feet, sunk into the saddle (its top at 0.074): no slit under them
+    # Everything seats in its neighbor (keter, 2026-12-10: no gaps): the clamp and the arm press into
+    # the receiver and dust cover, the saddle sits down over the cover, the hood and emitter stand in it.
+    # Clamp on the receiver's left side rail (hidden inside it), its throw lever and blue tab.
+    bx((-0.0335, -0.004, 0.064), (0.0075, 0.016, 0.03), "gun")                    # clamp block, x -0.041..-0.026
+    for z in (0.046, 0.082):
+        screw((-0.041, -0.004, z), "x", r=0.0042)
+    bx((-0.0428, -0.017, 0.062), (0.002, 0.0035, 0.026), "gun_dk", pitch=-8)       # throw lever, lying back
+    tb((-0.0425, -0.017, 0.086), (-0.0475, -0.017, 0.086), 0.005, "acc_ar", sides=10)   # its blue tab
+    # The arm climbs hugging the receiver and the dust cover's side, up into the saddle.
+    part("Body", hull("P", [(x, y, z) for z in (0.038, 0.09) for (x, y) in
+                            ((-0.026, 0.004), (-0.038, 0.004), (-0.019, 0.029), (-0.017, 0.046),
+                             (-0.017, 0.056), (-0.038, 0.056))], "gun", collide=False))
+    for z in (0.052, 0.076):                                                        # lightening cuts on the arm
+        bx((-0.0383, 0.0275, z), (0.0012, 0.0155, 0.007), "gun_dk")
+    tape_wrap = [(-0.0398, 0.012), (-0.0398, 0.02), (-0.0255, 0.012), (-0.0255, 0.02)]
+    part("Body", hull("P", [(x, y, z) for z in (0.061, 0.067) for (x, y) in tape_wrap], "tape", collide=False))  # tape round the arm
+    # Saddle: one chunky plate straddling the dust cover (its top 0.052), the optic's base.
+    def saddle(hw):  # its cheeks run down and in onto the cover's sides, so nothing overhangs a slit
+        return [(-0.0245, 0.036), (0.0245, 0.036), (-hw, 0.05), (hw, 0.05), (-hw, 0.0715), (hw, 0.0715),
+                (-hw + 0.0025, 0.074), (hw - 0.0025, 0.074)]
+    # Wide enough that the hood's posts stand on its flat top, clear of the edge's slope (no clipping).
+    loft([(0.034, saddle(0.0315)), (0.096, saddle(0.0305))], "gun_lt")
+    bx((0.0, 0.057, 0.072), (0.0335, 0.0025, 0.0025), "gun_dk")   # down on the arm                     # recoil lug through it
+    bx((0.021, 0.0732, 0.045), (0.005, 0.002, 0.0075), "gun")   # its back edge under the frame: no slit                      # chipped paint, bare metal
+    # Hood: one thin square frame (keter, 2026-12-10: "thin the edges of the sight, and make it
+    # square"), cut from a single block so its corners have no seams; its foot stands on the saddle.
+    top = RD_TOP + RD_W
+    frame = bx((0.0, (sill + top) * 0.5, RD_LENS_Z), (ro, (top - sill) * 0.5, (hood_z1 - hood_z0) * 0.5), "gun")
+    carve(frame, [obox("Cut", (0.0, (RD_BOT + RD_TOP) * 0.5, RD_LENS_Z), (RD_R, (RD_TOP - RD_BOT) * 0.5, 0.02), "gun_dk")])
+    for sx in (-1, 1):
+        screw((sx * (ro + 0.0002), 0.084, RD_LENS_Z), "x", r=0.0024)
+    bx((0.0, 0.0785, hood_z0 - 0.0006), (0.012, 0.006, 0.0008), "sticker")      # warning sticker on the sill's face, down to the saddle
+    bx((-0.008, RD_TOP + RD_W * 0.5, RD_LENS_Z), (0.006, RD_W * 0.5 + 0.0012, (hood_z1 - hood_z0) * 0.5 + 0.0012), "tape")   # tape round the top bar
+    # The emitter block behind the window, kept low under the line of sight: brightness buttons on
+    # the left, battery cap and blue windage turret on the right.
+    def emitter(hw, top):  # flat-footed, standing in the saddle
+        return [(-hw, 0.071), (hw, 0.071), (-hw, top - 0.004), (hw, top - 0.004), (-hw + 0.004, top), (hw - 0.004, top)]
+    loft([(hood_z1 - 0.001, emitter(0.022, 0.081)), (0.091, emitter(0.02, 0.079))], "gun")
+    bx((-0.0222, 0.0745, hood_z1 + 0.008), (0.0016, 0.0028, 0.0085), "gun_dk")   # + / - rocker button
+    tb((0.0195, 0.0755, hood_z1 + 0.01), (0.026, 0.0755, hood_z1 + 0.01), 0.005, "acc_ar", sides=12)
+    tb((0.0228, 0.0755, hood_z1 + 0.01), (0.0245, 0.0755, hood_z1 + 0.01), 0.0063, "gun_dk", sides=12)   # its grip band
+    tb((0.0, 0.0755, 0.09), (0.0, 0.0755, 0.0935), 0.0042, "gun_lt", sides=12)   # battery cap on the back
+    bx((0.0, 0.0755, 0.0937), (0.003, 0.0006, 0.0015), "gun_dk")                  # its coin slot
+    # The glass: one square pane seated in the frame's sides, sill and top.
+    pts = [(sx * (RD_R + 0.0005), y, z) for sx in (-1, 1) for y in (RD_BOT - 0.0005, RD_TOP + 0.0005)
+           for z in (RD_LENS_Z - 0.0015, RD_LENS_Z + 0.0015)]
+    part("Lens", hull("P", pts, "lens", collide=False))
 
 
 def octp(hw, y0, y1, ch):
@@ -738,7 +809,7 @@ def _join(name, objs, pivot):
         m = o.modifiers.new("Bevel", "BEVEL")
         # A small piece keeps its shape: the bevel is at most a quarter of its thinnest side.
         m.width = min(o.get("bevel", BEVEL), 0.25 * min(o.dimensions))
-        m.segments = 1
+        m.segments = BEVEL_SEGMENTS.get(S.get("wid"), 1)
         m.limit_method = "ANGLE"
     dg = bpy.context.evaluated_depsgraph_get()
     dg.update()
@@ -746,8 +817,8 @@ def _join(name, objs, pivot):
     bm = bmesh.new()
     for o in objs:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
-        # Curved pieces smooth (art audit): under 40 degrees, so the 45-degree bevel chamfers of a
-        # box stay crisp while 10- and 12-sided barrels, scopes and drums shade round.
+        # Curved pieces smooth (art audit): under 40 degrees, so the rounded bevels (BEVEL_SEGMENTS)
+        # and 10- and 12-sided barrels, scopes and drums shade round; sharper turns stay crisp.
         smooth_round(me, WEAPON_ROUND_DEG)
         src = o.data.materials
         for poly in me.polygons:
@@ -775,6 +846,7 @@ def _join(name, objs, pivot):
 
 def build(wid):
     start((0.0, 0.0, 0.0))
+    S["wid"] = wid
     S["parts"] = {}
     pivots = globals()[wid]()
     tris = 0
