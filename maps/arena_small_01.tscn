@@ -197,7 +197,7 @@ transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -39.5, 0, 
 transform = Transform3D(0.438371, 0, 0.898794, 0, 1, 0, -0.898794, 0, 0.438371, 50, 0, 25)
 
 [node name="FallenOverpass" parent="Landmarks" instance=ExtResource("r17")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 55)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 47.5)
 
 [node name="Props" type="Node3D" parent="."]
 

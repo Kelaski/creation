@@ -78,7 +78,7 @@ for (n, x, y, z, yaw, w, h, sub, bc, tc) in BOARDS:
 # ---- the three landmarks outside the fence: the leaning water tower, the grain elevator, the
 # overpass that came down across the road out of town.
 node("Landmarks", ".", "Node3D")
-for (n, s_, x, z, yaw) in [("WaterTower", "water_tower", -39.5, -39.5, 30), ("GrainSilo", "grain_silo", 50.0, 25.0, 64), ("FallenOverpass", "fallen_overpass", -4.0, 55.0, 0)]:
+for (n, s_, x, z, yaw) in [("WaterTower", "water_tower", -39.5, -39.5, 30), ("GrainSilo", "grain_silo", 50.0, 25.0, 64), ("FallenOverpass", "fallen_overpass", -4.0, 47.5, 0)]:
     node(n, "Landmarks", inst=P % s_, transform=xf(x, 0, z, yaw))
 
 # ---- props. Names starting with Car are the painted-glass cars; the Wreck* / BusWreck / TankerWreck
