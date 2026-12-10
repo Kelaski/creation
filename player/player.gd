@@ -226,6 +226,8 @@ func configure_rollback() -> void:
 	# packed component changes each tick, so diffs saved nothing (2026-12-09-netcode-audit.md).
 	rollback.owner_plain_states = true
 	rollback.owner_state_interval = 2
+	# A server state within a hair of the prediction is a match (prediction_close below).
+	rollback.prediction_close = prediction_close
 	# The server skips a player nothing changed in a replayed tick (a netfox patch): other players
 	# change one only through requests and NetworkRollback.mutate (Combat, Magnet), never directly.
 	rollback.reuse_idle_states = true
@@ -235,6 +237,57 @@ func configure_rollback() -> void:
 	_RollbackHistoryTransmitter.refresh_predicted_copies = true  # ...which needs this (see there)
 	rollback.process_settings()
 	_setup_state_tick = rollback.get_last_known_state()
+
+
+## How far a server state may be from this game's prediction and still count as the same: the two
+## can end a tick a float's last digit apart (a wall contact's normal, the sign of a zero), far
+## below anything visible. Past these the prediction was wrong and the game replays from the state.
+const CLOSE_POS: float = 0.001  ## m
+const CLOSE_VEL: float = 0.01  ## m/s
+const CLOSE_FIELD: float = 0.001  ## a packed component's floats (seconds, meters, normals)
+
+
+## netfox asks this when the server's state for this player is not equal to the prediction (both
+## as property path to value): true when every value is within the limits above.
+func prediction_close(predicted: Dictionary, actual: Dictionary) -> bool:
+	if predicted.size() != actual.size():
+		return false
+	for key: String in actual:
+		if not predicted.has(key):
+			return false
+		var a: Variant = predicted[key]
+		var b: Variant = actual[key]
+		if a == b:
+			continue
+		var ok: bool
+		match key:
+			":motor_state":
+				ok = Motor._NET.close(motor, a, b, CLOSE_FIELD)
+			":slots_state":
+				ok = AbilitySlots._NET.close(slots, a, b, CLOSE_FIELD)
+			":weapon_state":
+				ok = PlayerWeapon._NET.close(weapon, a, b, CLOSE_FIELD)
+			":life_state":
+				ok = Life._NET.close(life, a, b, CLOSE_FIELD)
+			_:
+				ok = value_close(a, b)
+		if not ok:
+			return false
+	return true
+
+
+## Two plain state values (the transform, the velocity) within the limits above; anything else
+## must be equal.
+static func value_close(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	if a is Transform3D:
+		var ta: Transform3D = a
+		var tb: Transform3D = b
+		return ta.origin.distance_to(tb.origin) <= CLOSE_POS and ta.basis.is_equal_approx(tb.basis)
+	if a is Vector3:
+		return (a as Vector3).distance_to(b) <= CLOSE_VEL
+	return a == b
 
 
 func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:

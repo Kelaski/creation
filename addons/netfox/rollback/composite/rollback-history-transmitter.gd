@@ -40,6 +40,8 @@ var view_state_paths: Array[String] = []
 ## [creation patch] See RollbackSynchronizer.owner_state_interval and owner_plain_states.
 var owner_state_interval: int = 1
 var owner_plain_states: bool = false
+## [creation patch] See RollbackSynchronizer.prediction_close.
+var prediction_close: Callable = Callable()
 
 var _is_predicted_tick: bool
 var _is_initialized: bool
@@ -76,8 +78,12 @@ func take_state_mismatch() -> bool:
 ## [creation patch] Notes whether the authoritative `actual` state for `tick` matches what this peer
 ## had predicted (`predicted`, null if it had none).
 func _check_prediction(predicted: _PropertySnapshot, actual: _PropertySnapshot) -> void:
-	if predicted == null or not predicted.equals(actual):
+	if predicted == null:
 		_state_mismatch = true
+	elif not predicted.equals(actual):
+		# See RollbackSynchronizer.prediction_close
+		if not prediction_close.is_valid() or not prediction_close.call(predicted._snapshot, actual._snapshot):
+			_state_mismatch = true
 
 ## [creation patch] See refresh_predicted_copies. `before` is what the history held at `tick`
 ## before the state arrived; `actual` is the state.

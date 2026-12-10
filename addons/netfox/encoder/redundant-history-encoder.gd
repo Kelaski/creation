@@ -14,6 +14,12 @@ var _has_received := false
 
 var _logger := NetfoxLogger._for_netfox("RedundantHistoryEncoder")
 
+# [creation patch] Too-old data is warned about at most once a second, with a count. A peer that
+# hitched (a map load) sends a second's worth of old inputs, six per message; a warning with its
+# backtrace for each one stalled the server for seconds, so it fell behind and rejected even more.
+static var _old_warned_ms: int = -1000
+static var _old_count: int = 0
+
 func get_redundancy() -> int:
 	return redundancy
 
@@ -89,10 +95,15 @@ func apply(tick: int, snapshots: Array[_PropertySnapshot], sender: int = 0) -> i
 
 		if offset_tick < NetworkRollback.history_start:
 			# Data too old
-			_logger.warning(
-				"Received data for %s, rejecting because older than %s frames",
-				[offset_tick, NetworkRollback.history_limit]
-			)
+			_old_count += 1
+			var now_ms := Time.get_ticks_msec()
+			if now_ms - _old_warned_ms >= 1000:
+				_logger.warning(
+					"Received data for %s, rejecting because older than %s frames (%s such since the last warning)",
+					[offset_tick, NetworkRollback.history_limit, _old_count]
+				)
+				_old_warned_ms = now_ms
+				_old_count = 0
 			continue
 
 		if sender > 0:

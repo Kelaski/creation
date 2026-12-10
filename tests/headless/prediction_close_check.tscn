@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/prediction_close_check.gd" id="1"]
+
+[node name="PredictionCloseCheck" type="Node"]
+script = ExtResource("1")
