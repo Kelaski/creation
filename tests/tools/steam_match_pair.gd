@@ -2,13 +2,14 @@ extends Node
 ## Two-PC Steam match: a real game through Main on each PC, over Steam, both players moving, with
 ## the netcode's numbers at the end. Needs two PCs, each signed in to Steam with its own account,
 ## the two being Steam friends. Run windowed in the background (Steam is not started headless):
-##   PC B first:  tools/run_background.sh res://tests/tools/steam_match_pair.tscn -- --role=friend --log=<file>
+##   PC B first:  tools/run_background.sh res://tests/tools/steam_match_pair.tscn -- --role=friend --host=<PC A's steam id> --log=<file>
 ##   then PC A:   tools/run_background.sh res://tests/tools/steam_match_pair.tscn -- --role=host --log=<file> --server-log=<file>
 ## host: Host as the menu does it (a friends-only Steam lobby, its own server process), waits for
 ##   the friend, Starts, plays --play-s seconds (default 40), leaves.
 ##   It sends no invites (a repeated invite pops up on the friend's PC every time): the friend
 ##   finds the lobby in its browser list.
-## friend: joins the first friend's lobby its browser list shows and plays until the host leaves.
+## friend: joins the lobby in its browser list whose host is --host (required: any other friend's
+##   lobby may be a real match) and plays until the host leaves.
 ## Both strafe, jump and turn on a fixed track. Each writes FRM lines for tests/tools/net_smooth.py
 ## (the other player's shown movement, netfox's time) to its log and prints:
 ##   MATCH ...  frames, replays (frames whose rollback ran more ticks than new ones), mismatches
@@ -36,6 +37,7 @@ var _wait_s: float = 600.0
 var _done: bool = false
 var _joining: bool = false
 var _lists: int = 0
+var _host_id: int = 0  ## friend: the Steam id whose lobby to join
 var _local: bool = false  ## --local: over ENet on this PC, through Main's own flags
 var _me: Player
 var _other: Player
@@ -64,6 +66,8 @@ func _ready() -> void:
 			path = a.trim_prefix("--log=")
 		elif a.begins_with("--play-s="):
 			_play_s = a.trim_prefix("--play-s=").to_float()
+		elif a.begins_with("--host="):
+			_host_id = a.trim_prefix("--host=").to_int()
 		elif a == "--local":
 			_local = true
 		elif a.begins_with("--wait="):
@@ -88,6 +92,9 @@ func _ready() -> void:
 		return
 	if not _local:
 		_say("STEP %s signed in as %s (%d)" % [_role, NetSession.steam.persona_name(), Steam.getSteamID()])
+	if _role == "friend" and not _local and _host_id == 0:
+		_end(false, "pass --host=<the host PC's steam id>")
+		return
 	if _role == "host":
 		await _run_host()
 	else:
@@ -185,7 +192,7 @@ func _on_listed(lobbies: Array[Dictionary]) -> void:
 	if _joining:
 		return
 	for e: Dictionary in lobbies:
-		if e.get("friend", false) as bool:
+		if int(e.get("host", 0)) == _host_id and str(e.get("status", "")) == "In lobby":
 			_joining = true
 			_say("STEP friend joins the friend's lobby: %s" % [e])
 			_main.join_steam(int(e["id"]))
