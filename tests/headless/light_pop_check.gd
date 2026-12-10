@@ -82,14 +82,15 @@ func _check_arena() -> void:
 			var lv: float = p.level(mats[m])
 			var e: float = m.emission_energy_multiplier
 			var base: float = float(m.get_meta(ArenaTimeOfDay.BASE_GLOW_META, 0.0))
-			if base <= 0.0 or absf(e - base * ArenaTimeOfDay.glow_gain(lv)) > EPS:
+			var soft: bool = ArenaTimeOfDay.is_soft_glow(m)  # a display: glows softly, keeps its picture
+			if base <= 0.0 or absf(e - base * ArenaTimeOfDay.glow_gain(lv, soft)) > EPS:
 				bad.append("%s %.2f, want %.2f x gain(%.2f)" % [m.resource_name, e, base, lv])
-			elif lv >= 0.99 and e < env.glow_hdr_threshold * BLOOM_MARGIN:
+			elif lv >= 0.99 and not soft and e < env.glow_hdr_threshold * BLOOM_MARGIN:
 				bad.append("%s on at %.2f: under the bloom margin %.2f" % [m.resource_name, e, env.glow_hdr_threshold * BLOOM_MARGIN])
-			elif lv <= 0.0 and e > OFF_GLOW:
+			elif lv <= 0.0 and not soft and e > OFF_GLOW:
 				bad.append("%s off at %.2f: over %.2f" % [m.resource_name, e, OFF_GLOW])
 		_check(bad.is_empty(), "small, %s: every fixture's glow follows its light (%d materials; wrong: %s)" % [id, mats.size(), bad])
-	_check(env.glow_bloom > 0.0, "the arena's glow has bloom (%.2f)" % env.glow_bloom)
+	_check(env.glow_enabled and env.glow_bloom == 0.0, "the arena blooms only over its glow threshold (no haze on bright walls)")
 	# desk lamps are cones pointing down
 	var lamps: int = 0
 	var wrong: PackedStringArray = []

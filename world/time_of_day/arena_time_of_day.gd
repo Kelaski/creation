@@ -43,9 +43,14 @@ const GLOW_ON: float = 3.2
 const GLOW_STREET: PackedStringArray = ["lamp_glow", "flood", "uplight"]
 const GLOW_NEON: PackedStringArray = ["marquee", "score", "coin", "screen", "slit_glow", "ad_glow"]
 const GLOW_FREE: PackedStringArray = ["hazard", "water_sheen"]
+## Displays with a picture on them (screens, marquees, a till, a fridge's shelf light): they glow
+## softly (GLOW_OFF_SOFT to GLOW_ON_SOFT: never dark, they have their own power), so the picture
+## never burns out to white.
+const GLOW_SOFT: PackedStringArray = ["screen", "marquee", "score", "coin", "register", "fridge_light", "ad_glow", "exit"]
+const GLOW_OFF_SOFT: float = 0.8
+const GLOW_ON_SOFT: float = 1.3
 ## Sign carriers (res://assets/models/buildings/signs/): their bulbs light a sign.
 const SIGN_MODELS: String = "/buildings/signs/"
-const GLOW_BLOOM: float = 0.12
 
 ## The preset applied at _ready (and by use_preset once in the tree).
 @export var preset: TimeOfDay = PRESETS[DEFAULT_PRESET]
@@ -197,7 +202,7 @@ func _build_environment() -> void:
 	env.fog_aerial_perspective = 0.0
 	env.glow_enabled = true
 	env.glow_hdr_threshold = 1.0
-	env.glow_bloom = GLOW_BLOOM
+	env.glow_bloom = 0.0  # bloom only over the threshold (lit fixtures), never a haze on bright walls
 	_world_env.environment = env
 	# The player's brightness, glow and ambient occlusion (Video settings), now and on every change.
 	_world_env.add_to_group(VideoQuality.GROUP)
@@ -261,7 +266,7 @@ func apply_light_levels(p: TimeOfDay) -> void:
 	var glass: StandardMaterial3D = load(LIT_GLASS_PATH) as StandardMaterial3D
 	glass.emission_energy_multiplier = LIT_GLASS_GLOW * p.level(TimeOfDay.GROUP_INTERIOR)
 	for m: BaseMaterial3D in _glows:
-		m.emission_energy_multiplier = (m.get_meta(BASE_GLOW_META) as float) * glow_gain(p.level(_glows[m]))
+		m.emission_energy_multiplier = (m.get_meta(BASE_GLOW_META) as float) * glow_gain(p.level(_glows[m]), is_soft_glow(m))
 
 
 ## Every fixture material under the arena, with its light group. A model's materials are shared
@@ -299,8 +304,15 @@ static func glow_group(m: BaseMaterial3D) -> StringName:
 	return TimeOfDay.GROUP_INTERIOR
 
 
+## True for a display (GLOW_SOFT): it glows softly.
+static func is_soft_glow(m: BaseMaterial3D) -> bool:
+	return m.resource_name.trim_prefix("bk_") in GLOW_SOFT
+
+
 ## How strongly a fixture glows at its light's level, as a factor of its own strength.
-static func glow_gain(level: float) -> float:
+static func glow_gain(level: float, soft: bool = false) -> float:
+	if soft:
+		return lerpf(GLOW_OFF_SOFT, GLOW_ON_SOFT, clampf(level, 0.0, 1.0))
 	return lerpf(GLOW_OFF, GLOW_ON, clampf(level, 0.0, 1.5))
 
 
