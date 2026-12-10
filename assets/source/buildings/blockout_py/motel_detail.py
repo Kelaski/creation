@@ -244,7 +244,7 @@ _torn_edge(CAVE_ROOF, 8.0, 4561)
 _torn_edge(CAVE_FLOOR, 4.0, 4562)
 rubble((6.6, 0.0, 12.9), 1.2, 4563, n=15, h=0.34)
 rubble((7.75, 4.0, 14.9), 0.6, 4564, n=7, h=0.25)
-rubble((5.1, 4.0, 11.7), 0.5, 4565, n=6, h=0.22)
+rubble((5.05, 4.0, 12.6), 0.5, 4565, n=6, h=0.22)   # clear of the door leaf's swing
 
 # ---------------------------------------------------------------- lights
 def dome_lamp(x, y, z, state="on", rng=5.5, **kw):
