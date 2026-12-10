@@ -1,7 +1,7 @@
 extends MoveTestBase
 ## Labeled rooms and windows (docs/decisions/2026-12-09-labeled-rooms-windows.md). Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/labeled_rooms_windows_check.tscn
-## Built here, far from the test arena's own geometry, with "labeled" walls (META_LABELED) and the
+## Built here, far from the test arena's own geometry, with labeled walls (META_ROOMS, META_WINDOWS) and the
 ## same BuildingLabels areas the building import makes.
 ## (a) A labeled window vaults straight on with jump held; so does a tall labeled shop window
 ##     (sill 0.7 m, 1.9 m gap), which the shape guess left stuck in the small arena.
@@ -44,7 +44,8 @@ func _box(layer: int, center: Vector3, size: Vector3, labeled: bool = true) -> v
 	body.collision_layer = layer
 	body.collision_mask = 0
 	if labeled:
-		body.set_meta(BuildingLabels.META_LABELED, true)
+		body.set_meta(BuildingLabels.META_ROOMS, true)
+		body.set_meta(BuildingLabels.META_WINDOWS, true)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -163,7 +164,7 @@ func _small_arena_labels() -> void:
 		_check(layers_ok, "(e) %s: labels on their layers" % name)
 		var unlabeled: int = 0
 		for body: Node in b.find_children("*", "StaticBody3D", true, false):
-			if not body.has_meta(BuildingLabels.META_LABELED) and not _dressing(body, b):
+			if not (body.has_meta(BuildingLabels.META_ROOMS) and body.has_meta(BuildingLabels.META_WINDOWS)) and not _dressing(body, b):
 				unlabeled += 1
 		_check(unlabeled == 0, "(e) %s: every collision body labeled (%d not)" % [name, unlabeled])
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PROUD_DIR + name + ".json")) as Dictionary

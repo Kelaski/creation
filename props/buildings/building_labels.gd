@@ -3,7 +3,7 @@ extends RefCounted
 ## Rooms and open windows the building generators label (docs/decisions/2026-12-09-labeled-rooms-windows.md):
 ## lib.py room() / detail.py window_open() export LabelRoom* / LabelWindow* empties carrying their
 ## box size (and a window's outward normal) as extras; building_post_import turns them into
-## Area3Ds on L_INTERIOR / L_WINDOW and marks the building's collision bodies META_LABELED. The
+## Area3Ds on L_INTERIOR / L_WINDOW and marks the building's collision bodies META_ROOMS / META_WINDOWS. The
 ## motor asks them (MotorProbe.indoors, window_vault): static geometry, so replays match.
 ## Areas are skipped by ray and shape queries unless asked for, so shots and movement never meet them.
 
@@ -13,9 +13,10 @@ const L_INTERIOR: int = 256
 const L_WINDOW: int = 512
 const ROOM_PREFIX: String = "LabelRoom"
 const WINDOW_PREFIX: String = "LabelWindow"
-## On every collision body of a labeled building: the motor uses the labels there, and the old
-## shape guesses only on unlabeled buildings.
-const META_LABELED: StringName = &"labeled"
+## On every collision body of a building whose rooms / windows are labeled: the motor uses those
+## labels there, and the old shape guesses only where a building has none.
+const META_ROOMS: StringName = &"labeled_rooms"
+const META_WINDOWS: StringName = &"labeled_windows"
 ## On a label Area3D: its box size (local, axis-aligned in the building); on a window's also its outward normal (local, along x or z).
 const META_SIZE: StringName = &"label_size"
 const META_OUT: StringName = &"label_out"

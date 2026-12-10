@@ -57,10 +57,13 @@ func _post_import(scene: Node) -> Object:
 	_fix(scene, scene)
 	# Labeled rooms and windows (BuildingLabels): every collision body of a building that has them
 	# says so, and the motor then trusts the labels there over its shape guesses.
-	var labels: int = scene.find_children(Labels.ROOM_PREFIX + "*", "Area3D", true, false).size() + scene.find_children(Labels.WINDOW_PREFIX + "*", "Area3D", true, false).size()
-	if labels > 0:
-		for b: Node in scene.find_children("*", "StaticBody3D", true, false):
-			b.set_meta(Labels.META_LABELED, true)
+	var rooms: bool = not scene.find_children(Labels.ROOM_PREFIX + "*", "Area3D", true, false).is_empty()
+	var windows: bool = not scene.find_children(Labels.WINDOW_PREFIX + "*", "Area3D", true, false).is_empty()
+	for b: Node in scene.find_children("*", "StaticBody3D", true, false):
+		if rooms:
+			b.set_meta(Labels.META_ROOMS, true)
+		if windows:
+			b.set_meta(Labels.META_WINDOWS, true)
 	return scene
 
 

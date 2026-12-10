@@ -98,10 +98,10 @@ func indoors() -> bool:
 	return not _space().intersect_point(q, 1).is_empty()
 
 
-## A collider from a labeled building (its rooms and windows are labeled): the labels decide there,
-## never the shape guesses.
-static func labeled(c: Object) -> bool:
-	return c != null and c.has_meta(BuildingLabels.META_LABELED)
+## A collider from a building whose rooms (meta META_ROOMS) or windows (META_WINDOWS) are labeled:
+## the labels decide there, never the shape guesses.
+static func labeled(c: Object, meta: StringName) -> bool:
+	return c != null and c.has_meta(meta)
 
 
 ## You're inside a building, by the wall with normal n beside you: on a labeled building's wall,
@@ -111,7 +111,7 @@ func wall_indoors(n: Vector3, h: float) -> bool:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
 	var r: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()]))
-	if not r.is_empty() and labeled(r.collider):
+	if not r.is_empty() and labeled(r.collider, BuildingLabels.META_ROOMS):
 		return indoors()
 	return indoors() or under_roof(n, h)
 
@@ -178,7 +178,7 @@ func window_vault(dir: Vector3, look: Vector3, look_deg: float, ahead: float, si
 		var from: Vector3 = pos + Vector3(0, h, 0)
 		var q := PhysicsRayQueryParameters3D.create(from, from + flat * (_t.radius + ahead), mask, [_body.get_rid()])
 		var hit: Dictionary = space.intersect_ray(q)
-		if hit.is_empty() or labeled(hit.collider):
+		if hit.is_empty() or labeled(hit.collider, BuildingLabels.META_WINDOWS):
 			continue  # on a labeled building only its labeled windows vault
 		var w: Dictionary = _window_from_face(hit, flat, look, look_deg, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
 		if not w.is_empty():

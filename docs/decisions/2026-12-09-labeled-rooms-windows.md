@@ -18,5 +18,7 @@ at about 140 outdoor spots (porches, rough count). keter picked every recommenda
 - Room and window volumes are Area3Ds on their own layers (`Motor.L_INTERIOR`, `Motor.L_WINDOW`);
   existing ray and shape queries skip areas, so shots and movement never meet them. The motor
   asks them as static geometry, so rollback replays match.
-- A building counts as labeled when its import found room or window markers; its collision bodies
-  carry the `labeled` meta, which is how the motor picks the new or the fallback check.
+- A building's rooms (windows) count as labeled when its import found room (window) markers; its
+  collision bodies then carry the `labeled_rooms` (`labeled_windows`) meta, which is how the motor
+  picks the labels or the fallback guess. Rooms and windows are separate, so a building
+  regenerated with windows but no rooms keeps the overhead guess for wall runs.
