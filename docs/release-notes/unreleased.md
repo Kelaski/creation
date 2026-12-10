@@ -4,7 +4,7 @@
 - The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
-- The assault rifle kills in 3 headshots or 6 body shots (4 or 8 past 25 m), and its magazine holds 25.
+- The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
 - The assault rifle no longer kicks or shakes on screen when it fires. The recoil pattern is the same.
 - Damage numbers and name tags are 25% bigger by default.
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.

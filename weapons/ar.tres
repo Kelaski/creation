@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 name = "Assault Rifle"
-body = 17.0
+body = 20.0
 head = 34.0
 falloff = 25.0
-body_far = 13.0
+body_far = 15.0
 head_far = 27.0
 max_damage = 34.0
 rps = 9.5

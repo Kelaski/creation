@@ -202,7 +202,7 @@ func _late_shot_ceiling() -> void:
 	_aim(10.0, 1.0)
 	_now_late = 17  # the host is at S+18 when it resolves a shot viewed at S: rewinds 18
 	await _fire()
-	_check(is_equal_approx(_hp(v), 83.0), "shot rewound exactly 18 ticks hits (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "shot rewound exactly 18 ticks hits (hp %.1f)" % _hp(v))
 	_combat.register(v)
 	_equip("ar")
 	_now_late = 18  # 19 back
@@ -217,12 +217,12 @@ func _late_shot_ceiling() -> void:
 	await _park(v)
 
 
-## From full health (100): 3 headshots or 6 body shots kill, one fewer never does (Sharpshooter's
-## 1.2 included). Past the falloff: 4 or 8. A magazine holds 25.
+## From full health (100): 3 headshots or 5 body shots kill, one fewer never does (Sharpshooter's
+## 1.2 included). Past the falloff: 4 or 7. A magazine holds 25.
 func _ar_shots_to_kill() -> void:
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
 	var hp: float = Weapons.max_hp("ar")
-	for c: Array in [["head", ar.head, 3], ["body", ar.body, 6], ["far head", ar.head_far, 4], ["far body", ar.body_far, 8]]:
+	for c: Array in [["head", ar.head, 3], ["body", ar.body, 5], ["far head", ar.head_far, 4], ["far body", ar.body_far, 7]]:
 		var dmg: float = c[1]
 		var n: int = c[2]
 		_check(ceili(hp / dmg) == n, "AR %s shots to kill: %d (got %d at %.1f damage)" % [c[0], n, ceili(hp / dmg), dmg])
@@ -237,9 +237,9 @@ func _ar_damage() -> void:
 	var v: Player = await _new_victim(10.0)
 	_aim(10.0, 1.0)
 	await _fire()
-	_check(is_equal_approx(_hp(v), 83.0), "AR body at 10 m does 17 (hp %.1f)" % _hp(v))
-	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 17.0) and not _confirms[0][2], "hit_confirmed 17, body")
-	_check(is_equal_approx(v.health.hp, 83.0), "victim's Health got the host's hp (%.1f)" % v.health.hp)
+	_check(is_equal_approx(_hp(v), 80.0), "AR body at 10 m does 20 (hp %.1f)" % _hp(v))
+	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 20.0) and not _confirms[0][2], "hit_confirmed 20, body")
+	_check(is_equal_approx(v.health.hp, 80.0), "victim's Health got the host's hp (%.1f)" % v.health.hp)
 	_combat.register(v)  # back to full
 	_equip("ar")
 	_aim(10.0, 1.4)  # the head sphere's middle (decision 2026-12-07-player-model-hitboxes)
@@ -250,7 +250,7 @@ func _ar_damage() -> void:
 	_equip("ar")
 	_aim(30.0, 1.0)
 	await _fire()
-	_check(is_equal_approx(_hp(v), 87.0), "AR body past 25 m does 13 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 85.0), "AR body past 25 m does 15 (hp %.1f)" % _hp(v))
 	# AR stops at a wall
 	_combat.register(v)
 	await _wall(SHOOTER_POS.z - 15.0, 0.5)
@@ -395,17 +395,17 @@ func _no_damage_to_untouchables() -> void:
 	v.slots.phasing = 2.0
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 83.0), "a phasing (Phantom) player takes damage like anyone else (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "a phasing (Phantom) player takes damage like anyone else (hp %.1f)" % _hp(v))
 	v.slots.phasing = 0.0
 	# dead
 	v.life.alive = false
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 83.0), "no damage to a dead player (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "no damage to a dead player (hp %.1f)" % _hp(v))
 	v.life.alive = true
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 66.0), "...and normal damage again after (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 60.0), "...and normal damage again after (hp %.1f)" % _hp(v))
 	await _park(v)
 
 
@@ -498,7 +498,7 @@ func _replayed_shot_counts_once() -> void:
 	_p.input.fire_held = false
 	await _frame()
 	_check(shots[0] == 4, "the shot's tick was simulated four times (%d)" % shots[0])
-	_check(is_equal_approx(_hp(v), 83.0), "a replayed shot deals damage once (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "a replayed shot deals damage once (hp %.1f)" % _hp(v))
 	await _park(v)
 
 
@@ -528,7 +528,7 @@ func _predicted_shot_claims_nothing() -> void:
 	_p._rollback_tick(DT, _tick, false)  # the real input arrives: the tick is simulated again
 	_p.input.fire_held = false
 	await _frame()
-	_check(is_equal_approx(_hp(v), 83.0), "...and the real shot on that tick still counts (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "...and the real shot on that tick still counts (hp %.1f)" % _hp(v))
 	await _park(v)
 
 
@@ -632,13 +632,13 @@ func _bubble_soaks_then_breaks() -> void:
 	_check(is_equal_approx(_hp(v), 100.0), "a hit the Bubble soaks takes no health (hp %.1f)" % _hp(v))
 	_check(_confirms.size() == 1 and is_equal_approx(_confirms[0][1], 0.0), "...but the shooter still gets hit_confirmed, with 0 (%s)" % [_confirms])
 	await _body_shot()
-	_check(is_equal_approx(_hp(v), 100.0) and v.slots.bubble_t > 0.0, "34 of its 50 absorbed, still up (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 100.0) and v.slots.bubble_t > 0.0, "40 of its 50 absorbed, still up (hp %.1f)" % _hp(v))
 	await _body_shot()
-	_check(is_equal_approx(_hp(v), 99.0), "the hit that breaks it lets the rest through: 1 of 17 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 90.0), "the hit that breaks it lets the rest through: 10 of 20 (hp %.1f)" % _hp(v))
 	_check(is_equal_approx(v.slots.bubble_t, 0.0), "a break reaches the player's own state (%.2f)" % v.slots.bubble_t)
 	_check(v.slots.active_cd > b.cd - 1.0 and v.slots.active_cd <= b.cd, "...and the cooldown starts then (%.2f of %.0f)" % [v.slots.active_cd, b.cd])
 	await _body_shot()
-	_check(is_equal_approx(_hp(v), 82.0), "after the break hits do full damage (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 70.0), "after the break hits do full damage (hp %.1f)" % _hp(v))
 	var uses: int = v.slots.active_use_count
 	await _use_bubble(v)
 	_check(v.slots.active_use_count == uses and is_equal_approx(v.slots.bubble_t, 0.0), "can't use it again during the cooldown")
@@ -677,7 +677,7 @@ func _bubble_times_out() -> void:
 	_check(is_equal_approx(v.slots.bubble_t, 0.0), "Bubble lasts `time` (%.2f s left)" % v.slots.bubble_t)
 	_check(v.slots.active_cd > b.cd - 1.0, "its cooldown starts when it ends (%.2f)" % v.slots.active_cd)
 	await _body_shot()
-	_check(is_equal_approx(_hp(v), 83.0), "an expired Bubble soaks nothing (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "an expired Bubble soaks nothing (hp %.1f)" % _hp(v))
 	_give(v, "", "")
 	await _park(v)
 
@@ -1024,7 +1024,7 @@ func _no_damage_when_not_live() -> void:
 	await _put(v, SHOOTER_POS + Vector3(0, 0, -10.0))
 	_equip("ar")
 	await _fire()
-	_check(is_equal_approx(_hp(v), 83.0), "live again: normal damage (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 80.0), "live again: normal damage (hp %.1f)" % _hp(v))
 	_ffa()
 	await _park(v)
 
