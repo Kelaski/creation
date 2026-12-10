@@ -1375,8 +1375,8 @@ def square_island():
     """The town square on the roundabout's center island (5.8 m across, 0.16 m high, walked over):
     a stone curb ramping up off the ring road, a truck apron of cracked paving with weeds in the
     joints and a few slabs gone, a low stone kerb round the memorial garden, rough grass and
-    wildflowers for the statue to stand in, iron bollards with their chains round the garden (two
-    chains down, one bollard knocked flat), a black-and-white chevron board facing each street
+    wildflowers for the statue to stand in, a low iron fence round the garden (its gate
+    swung open, one bay knocked flat), a black-and-white chevron board facing each street
     (one hit and leaning), old wreaths at the statue's foot."""
     R = 2.9
     lathe("Curb", [(R, 0.0), (R - 0.13, 0.13), (R - 0.3, 0.16), (0.0, 0.16)], "city_stone", 32)
@@ -1392,27 +1392,46 @@ def square_island():
         tuft("Weeds", (r * math.cos(a), 0.178, r * math.sin(a)), 0.3, 5000 + sd)
     for (a, r, ln, tw) in ((1.22, 1.9, 0.3, 12), (3.02, 2.33, 0.3, -14), (4.81, 1.9, 0.26, 10), (6.16, 2.33, 0.25, -8)):
         bx("Crack", (r * math.cos(a), 0.184, r * math.sin(a)), (ln, 0.003, 0.01), "oil", yaw=-math.degrees(a) + tw)
-    n = 8
-    post = lambda k: (1.57 * math.cos(2 * math.pi * (k + 0.5) / n), 1.57 * math.sin(2 * math.pi * (k + 0.5) / n))
+    # a low wrought-iron fence round the garden (0.75 m over its kerb): twelve posts with ball finials on the
+    # kerb, two rails and spear pickets between them; the gate bay on the south side stands open
+    # with its gate swung in, and one bay has been knocked flat onto the apron
+    n, FR = 12, 1.57
+    post = lambda k: (FR * math.cos(2 * math.pi * (k + 0.5) / n), FR * math.sin(2 * math.pi * (k + 0.5) / n))
+    GATE, DOWN = 2, 7
+    def bay(p0, p1, base_y, lean=None):
+        """Rails and pickets from p0 to p1; lean = (ox, oz) lays the bay flat, tops pointing that way."""
+        def pt(t, h):
+            x, z = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+            if lean is None:
+                return (x, base_y + h, z)
+            return (x + lean[0] * h, base_y + 0.03 + h * 0.06, z + lean[1] * h)
+        for h in (0.12, 0.52):
+            tb("FenceRail", pt(0.0, h), pt(1.0, h), 0.014, "iron", 6)
+        for q in range(5):
+            t = (q + 1) / 6
+            tb("FencePicket", pt(t, 0.04), pt(t, 0.6), 0.009, "iron", 5)
+            tb("FenceSpear", pt(t, 0.6), pt(t, 0.69), 0.017, "iron_hi", 5, r1=0.002)
+        tb("FenceBoss", pt(0.5, 0.25), pt(0.5, 0.32), 0.006, "iron_hi", 6, r1=0.032)   # a diamond boss mid-bay
+        tb("FenceBoss", pt(0.5, 0.32), pt(0.5, 0.39), 0.032, "iron_hi", 6, r1=0.006)
     for k in range(n):
         x, z = post(k)
-        if k == 5:   # knocked flat, pointing outwards
-            tb("BollardDown", (x * 0.98, 0.33, z * 0.98), (x * 1.42, 0.25, z * 1.42), 0.07, "iron", 8)
-            tb("BollardDownCap", (x * 1.42, 0.25, z * 1.42), (x * 1.46, 0.245, z * 1.46), 0.085, "iron", 8)
-            continue
-        lathe("Bollard", [(0.1, 0.26), (0.075, 0.32), (0.065, 0.82), (0.09, 0.86), (0.09, 0.9), (0.0, 0.96)], "iron", 8, c=(x, z))
-        lathe("BollardBand", [(0.085, 0.59), (0.085, 0.65)], "iron_hi", 8, c=(x, z))
+        lathe("FencePost", [(0.05, 0.26), (0.05, 0.3), (0.028, 0.32), (0.028, 0.98), (0.04, 1.0), (0.04, 1.02), (0.0, 1.02)], "iron", 8, c=(x, z))
+        ball("FenceFinial", (x, 1.055, z), 0.04, "iron_hi", 3, 8)
     for k in range(n):
-        if k in (4, 5) or (k + 1) % n == 5:
-            continue   # the chains either side of the flat bollard are down
-        (x0, z0), (x1, z1) = post(k), post((k + 1) % n)
-        for j in range(6):
-            t0, t1 = j / 6, (j + 1) / 6
-            sag = lambda t: 0.78 - 0.2 * math.sin(math.pi * t)
-            tb("Chain", (x0 + (x1 - x0) * t0, sag(t0), z0 + (z1 - z0) * t0), (x0 + (x1 - x0) * t1, sag(t1), z0 + (z1 - z0) * t1), 0.018, "chain", 5)
-    (x0, z0) = post(4)
-    tb("ChainDown", (x0, 0.78, z0), (x0 * 0.99, 0.3, z0 * 0.99 + 0.2), 0.018, "chain", 5)
-    tb("ChainDown", (x0 * 0.99, 0.3, z0 * 0.99 + 0.2), (x0 * 0.9, 0.29, z0 * 0.9 + 0.55), 0.018, "chain", 5)
+        p0, p1 = post(k), post((k + 1) % n)
+        if k == GATE:
+            # the gate, hinged on p0 and swung in over the grass
+            g1 = (p0[0] * 0.62 + 0.18, p0[1] * 0.62 - 0.1)
+            bay(p0, g1, 0.27)
+            tb("GateStile", (g1[0], 0.3, g1[1]), (g1[0], 0.95, g1[1]), 0.016, "iron", 6)
+            tb("GateLatch", (g1[0], 0.64, g1[1]), (g1[0], 0.7, g1[1]), 0.026, "iron_hi", 6)
+            continue
+        if k == DOWN:
+            mx, mz = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
+            d = math.hypot(mx, mz)
+            bay((p0[0] * 1.04, p0[1] * 1.04), (p1[0] * 1.04, p1[1] * 1.04), 0.178, lean=(mx / d, mz / d))
+            continue
+        bay(p0, p1, 0.27)
     # a chevron board on the apron facing each street as it comes in: two posts, a black board
     # with white arrowheads pointing the way round (to the driver's right), a yellow backing rim
     for (k, (dx, dz)) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
@@ -1442,7 +1461,8 @@ def square_island():
         tube("WildStem", (x, 0.22, z), (x, 0.4, z), 0.008, "leaf_dk", 4)
         ball("WildFlower", (x, 0.42, z), 0.04, mk, 2, 6)
     col_parts([[(r * math.cos(2 * math.pi * i / 16), y, r * math.sin(2 * math.pi * i / 16)) for (r, y) in ((R, 0.0), (R - 0.3, 0.17), (1.5, 0.21)) for i in range(16)] + [(0.0, 0.26, 0.0)]]
-              + [cyl_pts(post(k)[0], post(k)[1], 0.09, 0.16, 0.94, 6) for k in range(n) if k != 5])
+              + [[(px * f, y, pz * f) for (px, pz) in (post(k), post((k + 1) % n)) for f in (0.985, 1.015) for y in (0.2, 1.0)]
+                 for k in range(n) if k not in (GATE, DOWN)])
 
 
 # ------------------------------------------------------------------------------------------------
