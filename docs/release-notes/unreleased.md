@@ -16,5 +16,7 @@
 - Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
+- Moving along walls online no longer causes tiny hidden corrections many times a second, which cost frames on slower connections.
+- A long hitch while a map loads can no longer make the host's server fall behind for the rest of the match.
 - Tracers now start right at the barrel and streak out hitscan-fast with no gaps, so a held trigger no longer shows them detaching from the gun, in your view and in other players' views.
 - Quick Play and the game browser now only match players on the same release.

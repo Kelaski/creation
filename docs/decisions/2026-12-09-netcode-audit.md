@@ -53,7 +53,34 @@ Measured, start of the audit against now (crowd runs, ENet, one PC):
 Corrections after the clock settled: 0 in `combat`, `combat-lag`, `door-lag`, `dead-join`. Others'
 movement: stalls at most 0.2% of moving frames. Checks: those four, `server`, `lobby small`,
 `packed_codegen_check`, `player_input_check`, `movement_check`, `life_check`, `ability_check`,
-`weapon_check`, `combat_check`, `replay_skip_check` pass. Not yet run: a real Steam match between two PCs.
+`weapon_check`, `combat_check`, `replay_skip_check` pass.
+
+## Two-PC Steam playtest, and what it turned up
+
+User, 2026-12-10: "could you just use both computers and playtest yourself".
+
+`tests/tools/steam_match_pair` plays a real match over Steam on two PCs: Host as the menu does it
+(the separate server process) on one, the other account joining from the second PC through the
+browser list, both players strafing, jumping and turning on the small map. It counts, on each
+game, the server states for its own player that did not match its prediction (each starts a
+replay). `--local` runs the same match over ENet on one PC. It sends no Steam invites and the
+friend joins only the lobby of `--host=<steam id>`.
+
+Run 1 (PR as of 141939e, 45 s): pass on both PCs, no script errors. Other players' movement:
+0 stalls in 7,817 moving frames on the host's game, 3 in 5,062 on the friend's. Server: 1.4 ms of
+netfox a frame, Steam upload 39 KB/s. But own-state mismatches: 21 a second on the host's game,
+12 a second on the friend's, with replays in 10% of the friend's frames.
+
+| Finding | Decision | Why | Revisit when |
+|---|---|---|---|
+| On the real map the server and a joiner end some ticks a float's last digit apart (wall contact normals, a position's last bit, the sign of a zero); the flat net-check map never shows it. Also on the base commit (local match: 3 and 16 a second) | **A server state within a hair of the prediction is a match** (`RollbackSynchronizer.prediction_close`, a `[creation patch]`; `Player.prediction_close`: 1 mm, 0.01 m/s, 0.001 per float of a packed component; flags, counters and strings equal). Past that the game replays as before | Replaying a ping's worth of ticks for a difference nobody can see costs frames. Rejected: chasing bit-exact physics across processes (the contact order inside the physics engine is not ours to fix) | a visible drift shows (tighten the limits) |
+| A peer that hitched (a map load) sends about a second of too-old inputs; netfox warned, with a backtrace, for each one, and the server stalled for seconds and fell further behind (reproduced on the base commit locally: 4.7 s server frames, 10,000 warnings) | **Too-old inputs and states are reported at most once a second, with a count** (`[creation patch]` in the two encoders) | The likely trigger of the spiral noted as a risk in `2026-12-02-tickrate-128.md` | - |
+
+After both: local match 0 mismatches on both games (was 7 and 1 a second on the PR, 3 and 16 on
+the base commit). Over Steam, the host's game: 876 mismatches in 41 s before, 1 after; the
+friend's side of that rerun is still to be measured (the second PC was in use). Checks:
+`prediction_close_check`, `packed_codegen_check`, `replay_skip_check`, `movement_check`,
+`combat`, `combat-lag`, `door-lag`, `dead-join`, `server`, `lobby small` pass.
 
 ## Leads, not built
 
