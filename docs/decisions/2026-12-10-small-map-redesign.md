@@ -91,3 +91,13 @@ reaches the edge joins the ring. The layout plan gets a check for it before any 
 Context: keter tried edge blocker walls around the arenas on 2026-12-07 and had them all removed
 (commit 3da3447); the standing rule is no edge blockers on any arena. So the new layout also adds no
 invisible or blocking walls along the map edge.
+
+## Rim and destruction notes (keter, 2026-12-10)
+- Rim pieces are backdrops that fill the space around the edge, as the domes did; they are not
+  obstacles in the play area. Leave one out if the map would get cluttered.
+- Destruction: blown walls, some of them pathways through a building; a few smaller "secret" holes
+  low in walls that a player can slide through.
+- Enough open windows, placed so they flow with movement and feel random: mixed open and closed on
+  every wall, never one wall all open and another all closed.
+My reading: slide holes are sized to the slide capsule and proved by a check; every hole and blown
+wall still opens into a lit interior (openings rule) and gets the sightline diff.
