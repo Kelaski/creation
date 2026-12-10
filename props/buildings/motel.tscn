@@ -19,6 +19,7 @@ sign_color = Color(0.16, 0.42, 0.46, 1)
 floors = 2
 roof_access = true
 heaps_in_footprint = false
+furniture_view_end = 68.0
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]
 

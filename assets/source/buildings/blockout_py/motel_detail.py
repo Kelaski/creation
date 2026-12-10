@@ -273,6 +273,7 @@ dome_lamp(15.4, 7.7, 4.2, "on")                               # room 205
 dome_lamp(15.3, 7.7, 8.85, "on", rng=4.5)                     # the landing by the balcony door
 tube_light((13.85, 7.695, 12.0), 1.2, "z", 4601)              # the upstairs corridor
 light_over("tube", [(13.85, 7.7, 12.0)], "on", rng=5.5)
+desk_lamp(furniture_xf("motel", "TeacherDeskOffice"), -0.35, -0.3)   # the back office's desk lamp, still on
 tube_light((16.9, 3.695, 15.2), 1.0, "x", 4602, dead=True)    # under the stair landing
 
 # ---------------------------------------------------------------- the lobby

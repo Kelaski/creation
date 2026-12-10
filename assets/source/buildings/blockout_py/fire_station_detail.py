@@ -500,3 +500,6 @@ TE = TOWER_FACES[3]  # the tower's roof-side (east) face
 TE.box("SirenBracket", 1.75, 2.05, 13.0, 13.1, 0.0, 0.5, "steel_dk")
 TE.tube("SirenHorn", (1.9, 13.25, 0.25), (1.9, 13.25, 0.75), 0.2, "sign_red", sides=10)
 TE.tube("SirenBody", (1.9, 13.1, 0.3), (1.9, 13.4, 0.3), 0.14, "steel", sides=8)
+
+# the chief's desk lamp, still on
+desk_lamp(furniture_xf("fire_station", "TeacherDeskChief"), -0.35, -0.3)
