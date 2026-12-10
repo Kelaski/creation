@@ -438,15 +438,16 @@ def ar_akm():
 # enough that the post shows in the lower third of the window (lower-third co-witness). The glass is
 # its own part, "Lens": Godot draws it as tinted glass for others and with the dot shader in your own
 # view (player/view_lens.gdshader).
-RD_Y = 0.106        # the sight line: where the window's straight sides meet its round top
+RD_Y = 0.106        # the sight line
 RD_LENS_Z = 0.045   # the glass
-RD_R = 0.022        # the window: straight sides from RD_BOT up to RD_Y, a round top of this radius
+RD_R = 0.022        # the square window: half its width, from RD_BOT up to RD_TOP
 RD_BOT = 0.09
-RD_W = 0.0065       # the frame's thickness round the window
+RD_TOP = 0.126
+RD_W = 0.0035       # the frame's thickness round the window: thin
 
 
 def red_dot():
-    hood_z0, hood_z1 = RD_LENS_Z - 0.008, RD_LENS_Z + 0.008
+    hood_z0, hood_z1 = RD_LENS_Z - 0.005, RD_LENS_Z + 0.005
     ro = RD_R + RD_W
     sill = 0.0705   # the hood's feet, sunk into the saddle (its top at 0.074): no slit under them
     # Everything seats in its neighbor (keter, 2026-12-10: no gaps): the clamp and the arm press into
@@ -472,39 +473,29 @@ def red_dot():
     # Wide enough that the hood's posts stand on its flat top, clear of the edge's slope (no clipping).
     loft([(0.022, saddle(0.0355)), (0.084, saddle(0.0335))], "gun_lt")
     bx((0.0, 0.06, 0.06), (0.0367, 0.0025, 0.0025), "gun_dk")                     # recoil lug through it
-    bx((0.024, 0.0732, 0.0315), (0.006, 0.002, 0.006), "gun")                      # chipped paint, bare metal
-    # Hood: a deep sill, two side posts and a round top: a tough, chunky window.
-    # The posts stand a touch proud of the round top and run up past its ends, so the joint is a
-    # clean step, not a bevelled groove between two butted pieces.
-    p0, p1, top = RD_R - 0.0012, ro + 0.0015, RD_Y + 0.0035
+    bx((0.024, 0.0732, 0.033), (0.006, 0.002, 0.0075), "gun")   # its back edge under the frame: no slit                      # chipped paint, bare metal
+    # Hood: one thin square frame (keter, 2026-12-10: "thin the edges of the sight, and make it
+    # square"), cut from a single block so its corners have no seams; its foot stands on the saddle.
+    top = RD_TOP + RD_W
+    frame = bx((0.0, (sill + top) * 0.5, RD_LENS_Z), (ro, (top - sill) * 0.5, (hood_z1 - hood_z0) * 0.5), "gun")
+    carve(frame, [obox("Cut", (0.0, (RD_BOT + RD_TOP) * 0.5, RD_LENS_Z), (RD_R, (RD_TOP - RD_BOT) * 0.5, 0.02), "gun_dk")])
     for sx in (-1, 1):
-        bx((sx * (p0 + p1) * 0.5, (sill + top) * 0.5, RD_LENS_Z),
-           ((p1 - p0) * 0.5, (top - sill) * 0.5, (hood_z1 - hood_z0) * 0.5 + 0.003), "gun")   # past the lip in front
-        screw((sx * (p1 + 0.0002), 0.084, RD_LENS_Z), "x", r=0.0032)
-    bx((0.0, (sill + RD_BOT) * 0.5, RD_LENS_Z), (RD_R + 0.0005, (RD_BOT - sill) * 0.5, (hood_z1 - hood_z0) * 0.5), "gun")
+        screw((sx * (ro + 0.0002), 0.084, RD_LENS_Z), "x", r=0.0024)
     bx((0.0, 0.0785, hood_z0 - 0.0006), (0.012, 0.006, 0.0008), "sticker")      # warning sticker on the sill's face, down to the saddle
-    arc_band(0.0, RD_Y, hood_z0, hood_z1, RD_R, ro, 0.0, 180.0, "gun", n=18)
-    arc_band(0.0, RD_Y, hood_z0 - 0.0015, hood_z0, RD_R - 0.0015, ro + 0.001, -2.0, 182.0, "gun_dk", n=18)   # front lip
-    arc_band(0.0, RD_Y, hood_z0, hood_z0 + 0.006, ro - 0.0005, ro + 0.0016, 62.0, 118.0, "tape", n=6)   # tape on the hood, butted to the lip
+    bx((-0.008, RD_TOP + RD_W * 0.5, RD_LENS_Z), (0.006, RD_W * 0.5 + 0.0012, (hood_z1 - hood_z0) * 0.5 + 0.0012), "tape")   # tape round the top bar
     # The emitter block behind the window, kept low under the line of sight: brightness buttons on
     # the left, battery cap and blue windage turret on the right.
     def emitter(hw, top):  # flat-footed, standing in the saddle
         return [(-hw, 0.071), (hw, 0.071), (-hw, top - 0.004), (hw, top - 0.004), (-hw + 0.004, top), (hw - 0.004, top)]
     loft([(hood_z1 - 0.001, emitter(0.025, 0.081)), (0.079, emitter(0.022, 0.079))], "gun")
     bx((-0.0238, 0.0755, hood_z1 + 0.0105), (0.0016, 0.0028, 0.0085), "gun_dk")   # + / - rocker button
-    tb((0.021, 0.0755, hood_z1 + 0.01), (0.027, 0.0755, hood_z1 + 0.01), 0.005, "acc_ar", sides=12)
-    tb((0.0228, 0.0755, hood_z1 + 0.01), (0.0258, 0.0755, hood_z1 + 0.01), 0.0063, "gun_dk", sides=12)   # its grip band
+    tb((0.022, 0.0755, hood_z1 + 0.01), (0.0285, 0.0755, hood_z1 + 0.01), 0.005, "acc_ar", sides=12)
+    tb((0.0252, 0.0755, hood_z1 + 0.01), (0.0268, 0.0755, hood_z1 + 0.01), 0.0063, "gun_dk", sides=12)   # its grip band
     tb((0.0, 0.0755, 0.078), (0.0, 0.0755, 0.0815), 0.0042, "gun_lt", sides=12)   # battery cap on the back
     bx((0.0, 0.0755, 0.0817), (0.003, 0.0006, 0.0015), "gun_dk")                  # its coin slot
-    # The glass: one D-shaped pane seated in the hood's posts, sill and top.
-    pts = []
-    for i in range(17):
-        t = math.pi * i / 16
-        for z in (RD_LENS_Z - 0.0015, RD_LENS_Z + 0.0015):
-            pts.append((math.cos(t) * (RD_R + 0.0005), RD_Y + math.sin(t) * (RD_R + 0.0005), z))
-    for sx in (-1, 1):
-        for z in (RD_LENS_Z - 0.0015, RD_LENS_Z + 0.0015):
-            pts.append((sx * (RD_R + 0.0005), RD_BOT - 0.0005, z))
+    # The glass: one square pane seated in the frame's sides, sill and top.
+    pts = [(sx * (RD_R + 0.0005), y, z) for sx in (-1, 1) for y in (RD_BOT - 0.0005, RD_TOP + 0.0005)
+           for z in (RD_LENS_Z - 0.0015, RD_LENS_Z + 0.0015)]
     part("Lens", hull("P", pts, "lens", collide=False))
 
 
