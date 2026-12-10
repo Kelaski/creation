@@ -222,6 +222,10 @@ func configure_rollback() -> void:
 	rollback.state_properties = state
 	rollback.input_properties = inputs
 	rollback.view_state_properties = [":view_place", ":view_state"]  # for everyone else (view_state)
+	# This player's own game gets the whole state every second tick, unacknowledged: nearly every
+	# packed component changes each tick, so diffs saved nothing (2026-12-09-netcode-audit.md).
+	rollback.owner_plain_states = true
+	rollback.owner_state_interval = 2
 	# The server skips a player nothing changed in a replayed tick (a netfox patch): other players
 	# change one only through requests and NetworkRollback.mutate (Combat, Magnet), never directly.
 	rollback.reuse_idle_states = true

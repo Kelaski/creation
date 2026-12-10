@@ -72,6 +72,18 @@ var other_peers_state_interval: int = 1
 ## input's owner keeps getting the full state every tick.
 var view_state_properties: Array[String] = []
 
+## [creation patch] With view_state_properties: how often the input's owner gets this node's state
+## (every tick at 1). Its prediction check then runs on those ticks only: a state that matches
+## vouches for the ticks predicted since the last one, and one that differs starts the replay
+## there, at most owner_state_interval - 1 ticks later than a check on every tick would.
+var owner_state_interval: int = 1
+
+## [creation patch] With view_state_properties: the input's owner gets whole states only, with no
+## diffs and no acknowledgments. For nodes whose state changes nearly everywhere each tick (a
+## moving player): there a diff is as large as the state, and each full state it falls back to
+## costs the owner a reliable ack.
+var owner_plain_states: bool = false
+
 ## [creation patch] On the server: a tick in which none of this synchronizer's nodes was simulated
 ## or mutated leaves their state as it was, so the previous tick's snapshot is recorded again (no
 ## pack) and applying the same snapshot twice in a row is skipped. Most of the server's replayed
@@ -146,6 +158,8 @@ func process_settings() -> void:
 	_history_transmitter.sync_settings(root, enable_input_broadcast, full_state_interval, diff_ack_interval)
 	_history_transmitter.other_peers_state_interval = other_peers_state_interval
 	_history_transmitter.view_state_paths = view_state_properties
+	_history_transmitter.owner_state_interval = owner_state_interval
+	_history_transmitter.owner_plain_states = owner_plain_states
 	_history_transmitter.configure(_states, _inputs, _state_property_config, _input_property_config, visibility_filter, _property_cache, _skipset)
 	_history_recorder.configure(_states, _inputs, _state_property_config, _input_property_config, _property_cache, _skipset)
 	_history_recorder.reuse_idle_states = reuse_idle_states
