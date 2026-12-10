@@ -110,9 +110,19 @@ func _run() -> void:
 	tag.announced.connect(func(kind: TagRound.Announce, _a: int, _b: int) -> void:
 		if kind == TagRound.Announce.PICKUP:
 			_pickups += 1)
+	var rec := PlayRecorder.new()  # the recorder for people's play works on any player: try it on a bot
+	add_child(rec)
+	rec.start(players.get_child(0) as Player, _map.combat(), "user://bot_match_check_records")
 	var end_tick: int = NetworkTime.tick + int(_seconds * NetworkTime.tickrate)
 	while NetworkTime.tick < end_tick:
 		await get_tree().physics_frame
+	rec.stop()
+	var lines: PackedStringArray = FileAccess.get_file_as_string(rec.path).strip_edges().split("
+")
+	var cols: int = PlayRecorder.HEADER.split(",").size()
+	_check(lines.size() > int(_seconds * NetworkTime.tickrate * 0.9) and lines[0] == PlayRecorder.HEADER and lines[lines.size() - 1].split(",").size() == cols,
+			"the play recorder writes a row a tick (%d rows, %d columns)" % [lines.size() - 1, cols])
+	DirAccess.remove_absolute(rec.path)
 	_report(players)
 
 

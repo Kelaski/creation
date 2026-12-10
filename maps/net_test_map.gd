@@ -519,6 +519,12 @@ func _on_player_spawned(id: int, p: Player) -> void:
 	if id == multiplayer.get_unique_id():
 		_hud.bind(p)
 		StartTrace.mark("HUD bound to our player")
+		if PlayRecorder.wanted():  # -- --record-play: this player's play, for training bots later
+			var rec := PlayRecorder.new()
+			rec.name = "PlayRecorder"
+			add_child(rec)
+			rec.start(p, _combat)
+			p.tree_exiting.connect(rec.queue_free)
 	if Bots.is_bot(id) and multiplayer.is_server():
 		_bot_director().adopt(p, str(_roster.get(id, {}).get("bot_level", _flag_bot_level)))
 
