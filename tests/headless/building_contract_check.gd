@@ -69,7 +69,7 @@ const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1"],
 	"library": ["ClutterCol_RoofAC_1"],
 	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
-	"corner_store": [], "house_north": [], "bungalow": [],
+	"corner_store": [], "house_north": [], "bungalow": [], "fire_station": [],
 	"dome_depot": ["ClutterCol_Canopy_1", "ClutterCol_Canopy_2", "ClutterCol_Canopy_3"],
 	"planetarium_dome": ["ClutterCol_Hood_1", "ClutterCol_Hood_2"], "round_bun": ["ClutterCol_DoorHood_1"],
 }
@@ -84,6 +84,10 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"arcade": ["ClutterCol_TrashBags_1", "ClutterCol_WallAC_1", "ClutterCol_WallAC_2", "ClutterCol_RoofAC_1",
 		"ClutterCol_RoofDuct_1", "ClutterCol_RoofVent_1", "ClutterCol_RoofVent_2", "ClutterCol_RoofVent_3",
 		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "ClutterCol_GlassDoor_1", "ClutterCol_BackDoor_1"],
+	# The wrecked engine in the east bay; heaps at the blown bay (1, 2), the back hole (3, 4), the
+	# torn corner (5 on floor 3, 6 in the alley) and under the caved floor (7).
+	"fire_station": ["ClutterCol_Engine_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
+		"FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7"],
 	# Q3 damage: the wreck of the fallen corner by the till (Rubble_2) and under the caved stockroom
 	# roof (Rubble_3).
 	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
@@ -349,6 +353,7 @@ const SIGN_STYLES: Dictionary[String, StringName] = {
 	"bungalow": &"yard",
 	"corner_store": &"awning",
 	"library": &"wall",
+	"fire_station": &"firehouse",
 	"planetarium_dome": &"pole",
 	"dome_depot": &"roof_letters",
 	"round_bun": &"pole",

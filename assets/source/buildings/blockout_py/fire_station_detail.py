@@ -95,7 +95,7 @@ facade(WW, 0.0, TW, 12.0, [], 0.0, parapet=False)
 facade(WE, 0.0, Z1, TOP, [SLIDE_HOLE] + CORNER_E, 0.0, parapet=False)
 cornice(WE, 0.0, CORNER_E[1][0] - 0.2, TOP, T, "city_stone", ridge=True)
 # Brick piers on the front: the corners and between the bays, plinth to cornice.
-for (a0, a1) in ((TW - 0.05, TW + 0.45), (8.35, 8.85), (X1 - 0.38, X1 + 0.06)):
+for (a0, a1) in ((TW - 0.05, TW + 0.3), (8.35, 8.85), (X1 - 0.38, X1 + 0.06)):
     WS.box("Pilaster", a0, a1, 3.9 if a0 > 8.0 and a0 < 9.0 else 0.6, TOP - 0.55, 0.0, 0.065, "city_brick")
 # The east engine door: a stone surround, a shut sectional door (four rows of red panels, one
 # row of small panes), dented in, a kick plate, its handle.
@@ -138,11 +138,10 @@ for a in (0.35, 2.25):
     WS.tube("LanternCap", (a, 2.2, 0.3), (a, 2.14, 0.3), 0.1, "steel_dk", sides=8)
     WS.tube("LanternGlass", (a, 2.14, 0.3), (a, 1.9, 0.3), 0.085, "sec_light" if a < 1.0 else "bulb_dead", sides=8)
     WS.tube("LanternFoot", (a, 1.9, 0.3), (a, 1.86, 0.3), 0.06, "steel_dk", sides=8)
-# The fascia the sign hangs on, and a flagpole over the bays.
-WS.box("Fascia", TW + 0.5, X1 - 0.55, 3.9, 4.7, 0.0, 0.06, "city_stone")
-WS.tube("Flagpole", (8.6, 5.25, 0.12), (8.6, 6.6, 1.4), 0.03, "steel", sides=6)
-WS.box("FlagBracket", 8.52, 8.68, 5.1, 5.35, 0.065, 0.17, "steel_dk")
-WS.obox("Flag", 8.6, 5.75, 1.25, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
+# A flagpole on the pier by the tower (the sign carrier, signs_small.py firehouse, hangs over the bays).
+WS.tube("Flagpole", (3.93, 5.25, 0.12), (3.93, 6.6, 1.4), 0.03, "steel", sides=6)
+WS.box("FlagBracket", 3.85, 4.01, 5.1, 5.35, 0.065, 0.17, "steel_dk")
+WS.obox("Flag", 3.93, 5.75, 1.25, 0.012, 0.42, 0.3, "flag", tilt=0, lean=-8)
 
 # ---------------------------------------------------------------- the hose tower
 # Brick shaft over the roof: a stone belt at its foot, louvred openings on all four faces
@@ -168,7 +167,8 @@ box("TowerEave", -0.2, TW + 0.2, TOWER_TOP - 0.02, TOWER_TOP + 0.04, -0.2, TW + 
 # ---------------------------------------------------------------- windows
 for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
     W = WF(ax, face, out)
-    window_boarded(W, a0, a1, y0, y1, T, 9100 + i, lit=(i == 3), inside=True)
+    by_crest = ax == "x" and face == 0.0 and abs((a0 + a1) / 2 - 7.05) < 0.1 and y0 < 6.0  # beside the sign's shield
+    window_boarded(W, a0, a1, y0, y1, T, 9100 + i, lit=(i == 3), inside=True, max_half=0.92 if by_crest else None)
 for i, (W, (a0, a1, y0, y1)) in enumerate([(WS, o) for o in S_OPEN] + [(WN, o) for o in N_OPEN] + [(WW, o) for o in W_OPEN] + [(WE, o) for o in E_OPEN]):
     window_open(W, a0, a1, y0, y1, T, 9200 + i)
 
@@ -287,35 +287,137 @@ for k, a in enumerate((1.0, 1.45, 1.9, 2.35)):
 WEi.box("ExtBox", 4.7, 5.0, 0.9, 1.6, 0.0, 0.18, "sign_red")
 
 # ---------------------------------------------------------------- the wrecked engine (east bay)
-# A pumper left where it stood: cab toward the street, flat tires, the ladder half off its rack.
-# Solid (cab, body and wheels in one box body); thin bits walk-through.
+# A cab-over pumper left where it stood, cab toward the street: rounded cab and body, chrome
+# bumper and grille, a brass bell, pump panel, roll-up lockers, hose bed, the ladder slid forward
+# onto the cab roof. Solid (cab, body and bumper in one box body); thin bits walk-through.
+def rbox(base, x0, x1, y0, y1, z0, z1, r, mk, seg=3):
+    """A box with rounded edges and corners (convex: one hull)."""
+    pts = []
+    for (sx, cx) in ((-1, x0 + r), (1, x1 - r)):
+        for (sy, cy) in ((-1, y0 + r), (1, y1 - r)):
+            for (sz, cz) in ((-1, z0 + r), (1, z1 - r)):
+                for a in range(seg + 1):
+                    for b in range(seg + 1):
+                        th, ph = (math.pi / 2) * a / seg, (math.pi / 2) * b / seg
+                        pts.append((cx + sx * r * math.cos(th) * math.cos(ph), cy + sy * r * math.sin(th), cz + sz * r * math.cos(th) * math.sin(ph)))
+    return _hull(base, pts, mk, False)
+
+
+def prism_x(base, prof, x0, x1, mk, soft=0.07):
+    """A convex (z, y) profile run along x, its two ends drawn in a little (soft edges)."""
+    cz, cy = sum(q[0] for q in prof) / len(prof), sum(q[1] for q in prof) / len(prof)
+    pts = []
+    for (x, k) in ((x0, 0.93), (x0 + soft, 1.0), (x1 - soft, 1.0), (x1, 0.93)):
+        pts += [(x, cy + (y - cy) * k, cz + (z - cz) * k) for (z, y) in prof]
+    return _hull(base, pts, mk, False)
+
+
+def wheel(x, s, z, r=0.5):
+    """A wheel on the side facing s (+1 east, -1 west), its outer face at x."""
+    xi = x - s * 0.34
+    tube("EngineTire", (x - s * 0.05, r, z), (x - s * 0.29, r, z), r, "tire", 18)
+    tube("EngineTire", (x, r, z), (xi, r, z), r - 0.045, "tire", 18)
+    tube("EngineRim", (x + s * 0.012, r, z), (x - s * 0.02, r, z), r * 0.56, "steel", 14)
+    tube("EngineHubCap", (x + s * 0.04, r, z), (x + s * 0.012, r, z), r * 0.22, "chrome", 10)
+    for k in range(6):
+        t = 2 * math.pi * k / 6
+        yy, zz = r + 0.19 * math.sin(t), z + 0.19 * math.cos(t)
+        tube("EngineLug", (x + s * 0.03, yy, zz), (x + s * 0.012, yy, zz), 0.022, "chrome", 6)
+
+
+def fender(x, s, z, r=0.6, w=0.1):
+    """A flared arch over a wheel: short convex segments round the top."""
+    n = 9
+    for k in range(n):
+        a0, a1 = math.radians(8 + 164 * k / n), math.radians(8 + 164 * (k + 1) / n + 1.5)
+        pts = []
+        for a in (a0, a1):
+            for rr in (r - 0.05, r + 0.03):
+                for xx in (x - s * 0.04, x + s * w):
+                    pts.append((xx, 0.5 + rr * math.sin(a), z + rr * math.cos(a)))
+        _hull("EngineFender", pts, "engine_dk", False)
+
+
 EX0, EX1, EZ0, EZ1 = 9.25, 11.55, 0.7, 5.7
+ECX = (EX0 + EX1) / 2
 with clutter("Engine", col=("box", ("EngineBody", "EngineCab", "EngineBumper")), separate=True):
-    box("EngineBody", EX0, EX1, 0.55, 2.05, 2.5, EZ1, "engine_red", collide=False)
-    box("EngineCab", EX0 + 0.04, EX1 - 0.04, 0.55, 2.3, EZ0 + 0.25, 2.5, "engine_red", collide=False)
-    box("EngineBumper", EX0 - 0.03, EX1 + 0.03, 0.4, 0.62, EZ0, EZ0 + 0.25, "chrome", collide=False)
-    box("EngineWindshield", EX0 + 0.16, EX1 - 0.16, 1.45, 2.15, EZ0 + 0.235, EZ0 + 0.245, "glass_dirty", collide=False)
-    box("EngineGrille", EX0 + 0.5, EX1 - 0.5, 0.7, 1.3, EZ0 + 0.232, EZ0 + 0.246, "steel_dk", collide=False)
+    # chassis, body, cab
+    rbox("EngineChassis", EX0 + 0.25, EX1 - 0.25, 0.38, 0.7, EZ0 + 0.3, EZ1 - 0.05, 0.05, "steel_dk")
+    rbox("EngineBody", EX0, EX1, 0.62, 2.05, 2.6, EZ1 - 0.1, 0.09, "engine_red")
+    CAB = [(0.97, 0.62), (0.97, 1.4), (1.3, 2.22), (1.5, 2.3), (2.5, 2.3), (2.58, 2.2), (2.58, 0.62)]
+    prism_x("EngineCab", CAB, EX0, EX1, "engine_red")
+    rbox("EngineSkirt", EX0 + 0.03, EX1 - 0.03, 0.46, 0.68, 1.0, EZ1 - 0.15, 0.05, "engine_dk")
+    # windshield on the slant (two panes and a center post), side windows, door seams and handles
+    for (xa, xb) in ((EX0 + 0.16, ECX - 0.05), (ECX + 0.05, EX1 - 0.16)):
+        pts = []
+        for t in (0.14, 0.9):
+            zz, yy = 0.97 + 0.33 * t, 1.4 + 0.82 * t
+            for off in (-0.02, 0.012):
+                pts += [(xa, yy + 0.381 * off, zz - 0.925 * off), (xb, yy + 0.381 * off, zz - 0.925 * off)]
+        _hull("EngineWindshield", pts, "glass_dirty", False)
+    for (x, sgn) in ((EX0, -1), (EX1, 1)):
+        rbox("EngineSideGlass", min(x + sgn * 0.012, x - sgn * 0.03), max(x + sgn * 0.012, x - sgn * 0.03), 1.5, 2.1, 1.5, 2.35, 0.012, "glass_dirty")
+        box("EngineDoorSeam", min(x + sgn * 0.006, x - sgn * 0.02), max(x + sgn * 0.006, x - sgn * 0.02), 0.75, 2.18, 1.34, 1.36, "dark", collide=False)
+        box("EngineDoorSeam", min(x + sgn * 0.006, x - sgn * 0.02), max(x + sgn * 0.006, x - sgn * 0.02), 0.75, 2.18, 2.44, 2.46, "dark", collide=False)
+        tube("EngineHandle", (x + sgn * 0.03, 1.3, 2.2), (x + sgn * 0.03, 1.3, 2.38), 0.016, "chrome", 6)
+        tube("EngineGrab", (x + sgn * 0.035, 0.95, 2.52), (x + sgn * 0.035, 1.95, 2.52), 0.018, "chrome", 6)
+        # stripe along the cab and the body (stopped at the pump panel on the west side)
+        box("EngineStripe", min(x + sgn * 0.009, x - sgn * 0.03), max(x + sgn * 0.009, x - sgn * 0.03), 1.3, 1.42, 1.42, 2.4, "white", collide=False)
+        box("EngineStripe", min(x + sgn * 0.009, x - sgn * 0.03), max(x + sgn * 0.009, x - sgn * 0.03), 1.3, 1.42, 3.62 if sgn < 0 else 2.72, EZ1 - 0.22, "white", collide=False)
+        # wheels and fenders
+        for z in (1.75, 4.55):
+            wheel(x - sgn * 0.02, sgn, z)
+            fender(x, sgn, z)
+        # upper roll-up lockers with pull bars
+        for (z0, z1) in (((3.62, 5.45),) if sgn < 0 else ((2.75, 4.05), (4.15, 5.45))):
+            rbox("EngineLocker", min(x + sgn * 0.016, x - sgn * 0.03), max(x + sgn * 0.016, x - sgn * 0.03), 1.5, 1.96, z0, z1, 0.014, "steel")
+            for yy in (1.6, 1.7, 1.8):
+                box("EngineSlat", min(x + sgn * 0.02, x - sgn * 0.01), max(x + sgn * 0.02, x - sgn * 0.01), yy, yy + 0.012, z0 + 0.04, z1 - 0.04, "steel_dk", collide=False)
+            tube("EngineLockerPull", (x + sgn * 0.035, 1.54, z0 + 0.15), (x + sgn * 0.035, 1.54, z1 - 0.15), 0.014, "chrome", 6)
+    # the pump panel (west side, facing the blown bay): plate, gauges, outlets, a control wheel
+    rbox("EnginePanel", EX0 - 0.02, EX0 + 0.03, 0.76, 1.96, 2.7, 3.5, 0.018, "steel")
+    for (yy, zz) in ((1.75, 2.9), (1.75, 3.1), (1.75, 3.3), (1.52, 3.0), (1.52, 3.2)):
+        tube("EngineGaugeRim", (EX0 - 0.02, yy, zz), (EX0 - 0.045, yy, zz), 0.075, "chrome", 10)
+        tube("EngineGauge", (EX0 - 0.045, yy, zz), (EX0 - 0.05, yy, zz), 0.06, "white", 10)
+    for (yy, zz) in ((1.0, 2.9), (1.0, 3.3)):
+        tube("EngineOutlet", (EX0 - 0.02, yy, zz), (EX0 - 0.14, yy, zz), 0.07, "chrome", 10)
+        tube("EngineOutletCap", (EX0 - 0.14, yy, zz), (EX0 - 0.17, yy, zz), 0.085, "brassy", 10)
+    tube("EngineValve", (EX0 - 0.02, 1.25, 3.1), (EX0 - 0.09, 1.25, 3.1), 0.02, "steel_dk", 6)
+    tube("EngineValveWheel", (EX0 - 0.09, 1.25, 3.1), (EX0 - 0.105, 1.25, 3.1), 0.1, "sign_red", 10)
+    # front: chrome bumper, grille with bars, round headlamps, the company plate, a brass bell
+    rbox("EngineBumper", EX0 - 0.05, EX1 + 0.05, 0.42, 0.68, EZ0, EZ0 + 0.3, 0.08, "chrome")
+    rbox("EngineGrille", ECX - 0.6, ECX + 0.6, 0.78, 1.3, 0.945, 1.0, 0.02, "steel_dk")
+    for k in range(5):
+        yy = 0.86 + k * 0.09
+        tube("EngineGrilleBar", (ECX - 0.56, yy, 0.94), (ECX + 0.56, yy, 0.94), 0.014, "chrome", 5)
     for (x, mk) in ((EX0 + 0.3, "sec_light"), (EX1 - 0.3, "bulb_dead")):
-        tube("EngineHeadlamp", (x, 1.0, EZ0 + 0.2), (x, 1.0, EZ0 + 0.26), 0.11, mk, 10)
-    box("EngineLightbar", EX0 + 0.35, EX1 - 0.35, 2.3, 2.44, 1.2, 1.5, "sign_red", collide=False)
-    for (z0, z1) in ((2.8, 3.7), (3.8, 4.7)):
-        for x, s in ((EX0, -1), (EX1, 1)):
-            box("EngineLocker", min(x, x + s * 0.02), max(x, x + s * 0.02), 0.75, 1.55, z0, z1, "steel", collide=False)
-    box("EngineStripe", EX0 - 0.012, EX1 + 0.012, 1.62, 1.74, 0.98, EZ1 - 0.05, "white", collide=False)
-    box("EngineDeck", EX0 + 0.1, EX1 - 0.1, 2.05, 2.11, 2.6, EZ1 - 0.1, "steel_dk", collide=False)
-    tube("EngineReel", (EX0 + 0.5, 1.2, EZ1 + 0.0), (EX1 - 0.5, 1.2, EZ1 + 0.0), 0.3, "hose", 12)
-    for (x, s) in ((EX0, -1), (EX1, 1)):
-        for z in (1.5, 4.6):
-            tube("EngineWheel", (x + s * 0.02, 0.42, z), (x - s * 0.26, 0.42, z), 0.42, "tire", 12)
-            tube("EngineHub", (x + s * 0.035, 0.42, z), (x + s * 0.02, 0.42, z), 0.2, "steel", 10)
-    # the ladder: two rails and rungs, its front end slid off the rack onto the cab roof
-    for dx in (-0.2, 0.2):
-        tube("LadderRail", (10.4 + dx, 2.36, 1.3), (10.4 + dx, 2.2, 5.5), 0.03, "steel", 5)
+        tube("EngineLampRim", (x, 1.05, 0.975), (x, 1.05, 0.93), 0.15, "chrome", 12)
+        tube("EngineHeadlamp", (x, 1.05, 0.93), (x, 1.05, 0.915), 0.12, mk, 12)
+    rbox("EnginePlate", ECX - 0.2, ECX + 0.2, 0.47, 0.63, EZ0 - 0.012, EZ0 + 0.02, 0.012, "white")
+    tube("EngineBellArm", (EX1 - 0.25, 0.68, EZ0 + 0.15), (EX1 - 0.25, 0.95, EZ0 + 0.15), 0.02, "chrome", 6)
+    tube("EngineBellYoke", (EX1 - 0.4, 0.95, EZ0 + 0.15), (EX1 - 0.1, 0.95, EZ0 + 0.15), 0.016, "chrome", 6)
+    ball("EngineBell", (EX1 - 0.25, 0.86, EZ0 + 0.15), 0.11, "brassy")
+    # roof: lightbar with domes, mirrors, the hose bed with folded hose, the ladder slid forward
+    rbox("EngineLightbar", ECX - 0.75, ECX + 0.75, 2.3, 2.38, 1.55, 1.8, 0.03, "steel_dk")
+    for (dx, mk) in ((-0.55, "sign_red"), (-0.2, "sign_red"), (0.2, "white"), (0.55, "sign_red")):
+        ball("EngineBeacon", (ECX + dx, 2.4, 1.675), 0.1, mk)
+    for (x, sgn) in ((EX0, -1), (EX1, 1)):
+        tube("EngineMirrorArm", (x, 1.95, 1.18), (x + sgn * 0.22, 1.95, 1.1), 0.014, "chrome", 5)
+        rbox("EngineMirror", x + sgn * 0.22 - 0.03, x + sgn * 0.22 + 0.03, 1.72, 2.1, 1.02, 1.18, 0.025, "steel_dk")
+    rbox("EngineDeck", EX0 + 0.12, EX1 - 0.12, 2.03, 2.12, 2.72, EZ1 - 0.2, 0.03, "steel_dk")
+    for k in range(4):
+        x0 = EX0 + 0.22 + k * 0.33
+        rbox("EngineHose", x0, x0 + 0.28, 2.1, 2.2 + 0.03 * (k % 2), 2.85, 5.35 - 0.2 * (k % 3), 0.04, "hose" if k != 1 else "engine_dk")
+    for dx in (0.5, 0.86):
+        tube("LadderRail", (ECX + dx, 2.42, 1.35), (ECX + dx, 2.27, 5.3), 0.028, "steel", 6)
     for k in range(9):
-        z = 1.5 + k * 0.48
-        y = 2.36 - 0.16 * (z - 1.3) / 4.2
-        tube("LadderRung", (10.2, y, z), (10.6, y, z), 0.018, "steel", 4)
+        z = 1.55 + k * 0.45
+        y = 2.42 - 0.15 * (z - 1.35) / 3.95
+        tube("LadderRung", (ECX + 0.5, y, z), (ECX + 0.86, y, z), 0.016, "steel", 5)
+    # rear: step, tail lamps
+    rbox("EngineStep", EX0 + 0.1, EX1 - 0.1, 0.5, 0.6, EZ1 - 0.14, EZ1 + 0.12, 0.03, "steel")
+    for x in (EX0 + 0.25, EX1 - 0.25):
+        tube("EngineTailLamp", (x, 1.1, EZ1 - 0.1), (x, 1.1, EZ1 - 0.07), 0.08, "sign_red", 10)
 
 # ---------------------------------------------------------------- lights
 # One live fitting per room carries the room's light (prop_audit's light_source); dead tubes

@@ -531,11 +531,14 @@ STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, 
 # The facade carriers (one per medium / large building): signs_facade.py.
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/signs_facade.py")).read())
 STYLES.update(FACADE)
+# The rebuilt small map's themed carriers (one per building): signs_small.py.
+exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/signs_small.py")).read())
+STYLES.update(SMALL)
 
 
 # Carriers whose origin is a wall or awning edge, not the ground: everything under it hangs in the
 # air, so the ground-face cull must not run (V2: it took the wall panel's bottom border).
-OFF_GROUND = ("wall", "panel", "blade", "awning") + tuple(FACADE)
+OFF_GROUND = ("wall", "panel", "blade", "awning") + tuple(FACADE) + tuple(SMALL)
 
 
 def _paint(o, style):

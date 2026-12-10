@@ -23,6 +23,9 @@ const LAMP_TINTS: Dictionary[String, Color] = {
 	"warm": Color(1.0, 0.86, 0.6),
 	"pink": Color(1.0, 0.35, 0.72),
 	"cyan": Color(0.35, 0.92, 1.0),
+	"red": Color(1.0, 0.3, 0.2),
+	"amber": Color(1.0, 0.68, 0.25),
+	"green": Color(0.4, 1.0, 0.5),
 }
 @export var lamp_energy: float = 2.4
 @export var lamp_cone_degrees: float = 55.0
