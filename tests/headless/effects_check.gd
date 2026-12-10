@@ -133,19 +133,24 @@ func _recoil_nudges_pitch() -> void:
 	_p.input.pitch = 0.0
 	_p.input.yaw = 0.0
 	_fire(80)
+	_check(is_zero_approx(_p.input.pitch), "the look doesn't jump on the shot itself (%f)" % _p.input.pitch)
+	_fx._process(0.2)
 	var want: float = deg_to_rad(ar.pattern[0].y * ar.kick * 0.35)
 	_check(is_equal_approx(_p.input.pitch, want), "the AR's first shot kicks the look up by the pattern's first point (%f vs %f)" % [_p.input.pitch, want])
 	_p.weapon.ads_t = 1.0
 	_fx._recoils.clear()
 	_fx._recoil_of(_p).shot(ar, ar.kick, Time.get_ticks_msec() / 1000.0)  # the spray's first shot
+	_fx._recoil_of(_p).glide(1.0)  # already landed
 	_p.input.pitch = 0.0
 	_p.input.yaw = 0.0
 	_fire(85)
+	_fx._process(0.2)
 	# 5 s of wall time never passed, so this is the pattern's second point; aimed, the kick is smaller
 	_check(_p.input.pitch > 0.0 and _p.input.pitch < deg_to_rad(ar.pattern[1].y * ar.kick * 0.35), "aimed in, the AR kicks less than at the hip (%f)" % _p.input.pitch)
 	_p.weapon.ads_t = 0.0
 	_p.input.pitch = deg_to_rad(88.99)
 	_fire(90)
+	_fx._process(0.2)
 	_check(_p.input.pitch <= deg_to_rad(89.0) + 0.00001, "the kick stops at the look limit")
 
 

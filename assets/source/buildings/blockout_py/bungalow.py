@@ -45,6 +45,9 @@ empty("Stair0", (21.7, 0.0, -14.5))
 empty("Stair1", (21.7, 0.0, -16.5))
 # Sign carrier: a realtor yard sign on the front lawn, east of the path.
 empty("Sign", (24.6, 0.0, -14.5), 180.0)
+# Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): no wall runs inside them.
+# Up to the eaves: above them a body under the slope would be standing on the roof.
+room(18.0 + T, 27.0 - T, 0.0, EAVE, -25.0 + T, -15.0 - T)
 if DETAIL:
     exec(open(PY + "bungalow_detail.py").read())
     finish_detail("bungalow")

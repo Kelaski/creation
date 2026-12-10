@@ -183,11 +183,9 @@ func _passive_sounds() -> void:
 	s.active_cd = 7.99
 	snd.update(DT)
 	_check(_heard.is_empty(), "the cooldown running down is silent (%s)" % [_heard])
-	s.active_cd = 2.99
-	snd.update(DT)
-	_check(_heard == ["cooldown_kill"], "Cooldown Kill cutting it is heard (%s)" % [_heard])
 	s.active_cd = 0.0
 	snd.update(DT)
+	_check(_heard == ["cooldown_kill"], "Cooldown Kill resetting it is heard (%s)" % [_heard])
 	s.passive = load("res://abilities/passive/killstreak.tres") as Ability
 	s.streak = 0
 	snd.update(DT)

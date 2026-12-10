@@ -26,6 +26,9 @@ const SCOREBOARD_KEY: Key = KEY_TAB
 ## Sprays your picture where you look (SprayLayer).
 const SPRAY_ACTION: StringName = &"spray"
 const SPRAY_KEY: Key = KEY_T
+## Kills yourself, dev builds only (Main asks the host; Combat.req_self_kill).
+const SELF_KILL_ACTION: StringName = &"self_kill"
+const SELF_KILL_KEY: Key = KEY_K
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
@@ -204,10 +207,10 @@ func _count_new_presses() -> void:
 		_interact_now = false
 
 
-## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Scoreboard
-## (SCOREBOARD_KEY) and Spray (SPRAY_KEY) actions when the project's input map has none.
+## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Scoreboard (SCOREBOARD_KEY), Spray
+## (SPRAY_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
 static func ensure_interact_action() -> void:
-	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY]]:
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
 		if InputMap.has_action(pair[0]):
 			continue
 		InputMap.add_action(pair[0])

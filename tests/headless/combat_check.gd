@@ -70,7 +70,7 @@ func _ready() -> void:
 	await _respawn_pauses_when_not_live()
 	await _rules_spawn_point()
 	await _loadout_screen_holds_and_changes()
-	_no_self_kill()
+	await _self_kill()
 	await _round_reset_over_pending_respawn()
 	await _round_reset_revives_and_heals()
 	await _round_reset_ends_links_and_stuck()
@@ -217,7 +217,22 @@ func _late_shot_ceiling() -> void:
 	await _park(v)
 
 
+## From full health (100): 3 headshots or 5 body shots kill, one fewer never does (Sharpshooter's
+## 1.2 included). Past the falloff: 4 or 7. A magazine holds 25.
+func _ar_shots_to_kill() -> void:
+	var ar: RifleStats = Weapons.of("ar") as RifleStats
+	var hp: float = Weapons.max_hp("ar")
+	for c: Array in [["head", ar.head, 3], ["body", ar.body, 5], ["far head", ar.head_far, 4], ["far body", ar.body_far, 7]]:
+		var dmg: float = c[1]
+		var n: int = c[2]
+		_check(ceili(hp / dmg) == n, "AR %s shots to kill: %d (got %d at %.1f damage)" % [c[0], n, ceili(hp / dmg), dmg])
+	_check(ar.head * 1.2 * 2.0 < hp, "two Sharpshooter headshots don't kill")
+	_check(ar.max_damage >= ar.head, "the host accepts a headshot's damage")
+	_check(ar.mag == 25, "AR magazine holds 25 (%d)" % ar.mag)
+
+
 func _ar_damage() -> void:
+	_ar_shots_to_kill()
 	_equip("ar")
 	var v: Player = await _new_victim(10.0)
 	_aim(10.0, 1.0)
@@ -229,7 +244,7 @@ func _ar_damage() -> void:
 	_equip("ar")
 	_aim(10.0, 1.4)  # the head sphere's middle (decision 2026-12-07-player-model-hitboxes)
 	await _fire()
-	_check(is_equal_approx(_hp(v), 75.0), "AR head at 10 m does 25 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 66.0), "AR head at 10 m does 34 (hp %.1f)" % _hp(v))
 	_combat.register(v)
 	await _put(v, SHOOTER_POS + Vector3(0, 0, -30.0))
 	_equip("ar")
@@ -585,7 +600,7 @@ func _sharpshooter_headshot() -> void:
 	_confirms.clear()
 	await _fire()
 	var ar: RifleStats = Weapons.of("ar") as RifleStats
-	_check(is_equal_approx(_hp(v), 100.0 - ar.head * 1.2), "Sharpshooter AR headshot does 25 x 1.2 (hp %.1f)" % _hp(v))
+	_check(is_equal_approx(_hp(v), 100.0 - ar.head * 1.2), "Sharpshooter AR headshot does 34 x 1.2 (hp %.1f)" % _hp(v))
 	_check(not _confirms.is_empty() and _confirms[0][2] and is_equal_approx(_confirms[0][1], ar.head * 1.2), "hit_confirmed carries the multiplied head damage")
 	_p.slots.passive = null
 	await _park(v)
@@ -1090,9 +1105,33 @@ func _loadout_screen_holds_and_changes() -> void:
 	await _park(v)
 
 
-## Players can't kill themselves (keter, 2026-12-08): the host takes no such request.
-func _no_self_kill() -> void:
-	_check(not _combat.has_method(&"req_self_kill") and not _combat.has_method(&"self_kill"), "the host has no self-kill request")
+## Self-kill, dev builds only: a suicide with no credit, only while alive and while combat is
+## live. A live build's host refuses it.
+func _self_kill() -> void:
+	var v: Player = await _new_victim(20.0)
+	var vid: int = _id(v)
+	var r := TestPhase.new()
+	r.live = false
+	_combat.rules = r
+	_combat.self_kill(vid)
+	await _frame()
+	_check(_combat.is_alive(v), "self-kill is refused while combat isn't live")
+	r.live = true
+	DevBalance.live_for_checks = true
+	_combat.self_kill(vid)
+	await _frame()
+	_check(_combat.is_alive(v), "a live build's host refuses self-kill")
+	DevBalance.live_for_checks = false
+	_feed.clear()
+	_combat.self_kill(vid)
+	await _frame()
+	_check(not _combat.is_alive(v) and _combat.is_waiting_respawn(vid), "dev self-kill: dead, waiting to respawn")
+	_check(_feed.size() == 1 and _feed[0] == [vid, vid, "suicide", false], "...a suicide in the kill feed (%s)" % [_feed])
+	_combat.self_kill(vid)
+	await _frame()
+	_check(_feed.size() == 1, "self-kill while dead does nothing")
+	_ffa()
+	await _park(v)
 
 
 # ---- round reset (tag mode)

@@ -54,6 +54,9 @@ const HEAL_SEND_S: float = 0.1
 ## A respawn is announced this long before it happens, so every game has the request before its
 ## tick comes round (respawn_lead() in ticks).
 const RESPAWN_LEAD_S: float = 0.2
+## A spawn handed out stays claimed this long past its lead (s), so a second respawn or joiner
+## picked before the first one lands doesn't get the same spot (SpawnClearance.is_occupied).
+const SPAWN_CLAIM_S: float = 1.0
 const SEEN_KEEP_S: float = 2.0  ## how long a (player, tick) shot key is remembered
 const THROWN_START_UP: float = 1.3  ## a thrown gun leaves from this high above its victim's feet
 const BUBBLE_LATENCY: float = 0.1  ## s added to a Bubble on the host, for shots already on their way (TagRush)
@@ -92,6 +95,7 @@ var _kill_heals: Dictionary[int, Array] = {}  ## id -> [[start time, hp still to
 var _thrown: Dictionary[int, Array] = {}  ## shooter -> [hits left, until]
 var _dead: Dictionary[int, Dictionary] = {}  ## id -> {"respawn_tick", "sent"}
 var _held: Dictionary[int, bool] = {}  ## dead players with the loadout screen open: their respawn waits
+var _claims: Dictionary[int, Array] = {}  ## id -> [spawn handed out (Vector3), tick the claim ends]
 var _bubble: Dictionary[int, Array] = {}  ## id -> [host time it ends, shield health left]
 var _bubble_uses: Dictionary[int, int] = {}  ## id -> Bubble uses seen so far (a rise is a new bubble)
 var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
@@ -255,6 +259,25 @@ func set_hold(id: int, hold: bool) -> void:
 		_held[id] = true
 	else:
 		_held.erase(id)
+
+
+## A player asks to die now (K, or the pause menu's Kill yourself): dev builds only
+## (DevBalance.enabled), so a live build's host refuses it.
+@rpc("any_peer", "call_local", "reliable")
+func req_self_kill() -> void:
+	if not multiplayer.is_server():
+		return
+	var id: int = multiplayer.get_remote_sender_id()
+	self_kill(id if id != 0 else multiplayer.get_unique_id())
+
+
+## Host: req_self_kill for `id`. A suicide with no credit, only while alive and while combat is
+## live (not in a countdown or between rounds). An Interlink partner dies too, as with any death.
+func self_kill(id: int) -> void:
+	var p: Player = _players.get(id)
+	if not DevBalance.enabled() or p == null or not is_alive(p) or not rules.combat_live():
+		return
+	_kill(id, id, "suicide", false)
 
 
 ## Whether this player's respawn is held by the loadout screen (host).
@@ -704,8 +727,32 @@ func _tick_kill_heals(delta: float) -> void:
 
 
 ## Where the rules put this player, or else the map spawn no living enemy sees, farthest from
-## them (FfaSpawns.pick; the farthest seen one if every spawn is seen).
+## them (FfaSpawns.pick; the farthest seen one if every spawn is seen). Never inside a wall, prop
+## or another player (SpawnClearance; occupied_points). The spot stays claimed until it lands.
 func find_spawn(id: int) -> Vector3:
+	var at: Vector3 = _pick_spawn(id)
+	_claims[id] = [at, int(now_tick.call()) + respawn_lead() + roundi(SPAWN_CLAIM_S * NetworkTime.tickrate)]
+	return at
+
+
+## Host: where other players stand or are about to spawn: every living player but `except_id`,
+## and the spawns handed out to others that haven't landed yet.
+func occupied_points(except_id: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for oid: int in _players:
+		var o: Player = _players[oid]
+		if oid != except_id and o.is_inside_tree() and is_alive(o):
+			out.append(o.global_position)
+	for oid: int in _claims.keys():
+		var c: Array = _claims[oid]
+		if int(c[1]) < int(now_tick.call()):
+			_claims.erase(oid)
+		elif oid != except_id:
+			out.append(c[0] as Vector3)
+	return out
+
+
+func _pick_spawn(id: int) -> Vector3:
 	var chosen: Variant = rules.spawn_point(id)
 	if chosen is Vector3:
 		return chosen
@@ -721,7 +768,7 @@ func find_spawn(id: int) -> Vector3:
 			space = o.get_world_3d().direct_space_state
 		if oid != id and rules.team_of(oid) != team and is_alive(o):
 			enemies.append(o.global_position)
-	return FfaSpawns.pick(spawn_points, enemies, space)
+	return FfaSpawns.pick(spawn_points, enemies, space, occupied_points(id))
 
 
 # ---- Events (host -> everyone, the host included)

@@ -36,6 +36,9 @@ empty("Stair0", (-20.2, 0.0, -16.0))
 empty("Stair1", (-20.2, 0.0, -18.5))
 # Sign carrier: the fascia on the north awning's front edge (its underside, y 2.6).
 empty("Sign", (-20.45, 2.6, -14.4), 180.0)
+# Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): no wall runs inside them.
+# The awnings outside are outdoors.
+room(-26.5 + T, -17.0 - T, 0.0, 4.0, -26.5 + T, -17.0 - T)
 if DETAIL:
     exec(open(PY + "corner_store_detail.py").read())
     finish_detail("corner_store")
