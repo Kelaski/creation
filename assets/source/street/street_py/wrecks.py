@@ -9,6 +9,13 @@ exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/s
 
 WRECKS = ["bus_wreck", "tanker_wreck", "fallen_tree", "dumpster", "scrap_pile", "pool_dry", "square_island",
           "water_tower", "grain_silo", "fallen_overpass", "hydrant", "trash_can", "yield_sign"]
+# Ground dressing (flat, walked over, no collision): broken road and sidewalk, puddles, growth.
+GROUND = ["road_blowout", "road_blowout_small", "road_cracks", "tar_patch", "walk_break", "manhole",
+          "storm_drain", "puddle", "grass_patch", "wildflowers", "leaf_litter"]
+# Yard and alley dressing (solid, low): what is left behind a building, and what grew back.
+YARD = ["trash_bags", "pallet_stack", "crate_pile", "barrel_group", "cardboard_pile", "planter_box",
+        "tree_pit", "stump", "log_fallen"]
+WRECKS = WRECKS + GROUND + YARD
 PARK = PARK + tuple(WRECKS)   # build(): these make their own collision
 PROPS = PROPS + WRECKS
 
@@ -23,6 +30,10 @@ COLORS.update(roles({
     "tower_red": "red_dk", "tower_leg": "maroon", "silo": "concrete", "silo_dk": "concrete_dk",
     "tin": "steel_lt", "tin_dk": "steel_dk", "sign_green": "green_deep", "rebar": "copper",
     "asphalt": "trim_charcoal", "line_yellow": "amber", "dead_leaf": "wood", "root": "wood_dk",
+    "tar": "black", "grit": "concrete_dk", "mud": "wood_dk", "puddle": "gunmetal", "puddle_lt": "steel_dk",
+    "flag": "concrete", "grate": "iron", "clover": "leaf_lt",
+    "pallet": "wood", "pallet_dk": "wood_dk", "drum_blue": "denim", "drum_red": "red_dk", "drum_lid": "steel_dk",
+    "planter": "concrete", "planter_dk": "concrete_dk", "tape": "amber",
 }))
 
 _XF = [None]   # the transform wrapped round the helpers below: (rotation, origin) or None
@@ -1821,3 +1832,538 @@ def fallen_overpass():
     cols.append([(-17.0, 0.0, -W - 2.5), (-17.0, 0.0, W + 2.5), (-11.5, 0.0, -W - 1.0), (-11.5, 0.0, W + 1.0), (-15.2, 6.2, -W), (-15.2, 6.2, W), (-17.0, 7.0, -W), (-17.0, 7.0, W)])
     cols.append(box_pts(11.0, 16.2, 0.0, 1.2, -2.9, 4.1))
     col_parts(cols)
+
+
+# ================================================================================================
+# Ground dressing. Every piece lies within 6 cm of the surface it is placed on and has no
+# collision: it is walked and slid over. The layout sets each prop on its surface (road 0.01,
+# sidewalk 0.15, lawn 0); pieces start at local 0 so they rest on any of them. Overlapping flat
+# pieces sit 8 mm apart in height so none share a plane.
+def gpatch(base, c, r, y0, y1, mk, seed, n=11, sq=1.0, yaw=0.0, jag=0.38):
+    """A flat irregular slab: the hull of n jittered points round c (x, z), r wide and r * sq deep,
+    turned yaw degrees, from y0 to y1."""
+    rnd = random.Random(seed)
+    cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    pts = []
+    for k in range(n):
+        a = 2 * math.pi * (k + rnd.uniform(-0.3, 0.3)) / n
+        rr = r * (1.0 - jag + jag * rnd.random())
+        x, z = rr * math.cos(a), rr * math.sin(a) * sq
+        for y in (y0, y1):
+            pts.append(P((c[0] + x * cy - z * sy, y, c[1] + x * sy + z * cy)))
+    return _hull(base, pts, mk, False)
+
+
+def gcrack(base, a, b, y, seed, mk="tar", w=0.014, wig=0.12, weeds=0):
+    """A crack from a to b (x, z): short dark strips end to end, wandering, alternating between two
+    heights 8 mm apart so the overlapping ends never share a plane; `weeds` tufts along it."""
+    rnd = random.Random(seed)
+    n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.42))
+    pts = [a]
+    for k in range(1, n):
+        t = k / n
+        px, pz = -(b[1] - a[1]), b[0] - a[0]
+        d = math.hypot(px, pz)
+        o = rnd.uniform(-wig, wig)
+        pts.append((a[0] + (b[0] - a[0]) * t + px / d * o, a[1] + (b[1] - a[1]) * t + pz / d * o))
+    pts.append(b)
+    for k in range(n):
+        (x0, z0), (x1, z1) = pts[k], pts[k + 1]
+        ln = math.hypot(x1 - x0, z1 - z0)
+        yy = y + (0.008 if k % 2 else 0.0)
+        bx(base, ((x0 + x1) / 2, yy - 0.003, (z0 + z1) / 2), (ln / 2 + 0.012, 0.003, w * (0.6 + 0.8 * rnd.random())), mk,
+           yaw=-math.degrees(math.atan2(z1 - z0, x1 - x0)))
+    for k in range(weeds):
+        (x, z) = pts[rnd.randrange(1, len(pts) - 1)] if len(pts) > 2 else pts[0]
+        tuft("Weeds", P((x, 0.0, z)), rnd.uniform(0.14, 0.3), seed * 7 + k)
+
+
+def grubble(base, c, r, seed, n=10, mk="asphalt", big=0.2, y=0.03):
+    """Broken slabs thrown round c: n tilted chunks on a ring of radius about r, and grit between."""
+    rnd = random.Random(seed)
+    for k in range(n):
+        a = 2 * math.pi * (k + rnd.uniform(-0.35, 0.35)) / n
+        rr = r * rnd.uniform(0.85, 1.25)
+        hx, hz = big * rnd.uniform(0.5, 1.0), big * rnd.uniform(0.35, 0.75)
+        bx(base, (c[0] + rr * math.cos(a), y + 0.012, c[1] + rr * math.sin(a)), (hx, 0.02, hz), mk,
+           yaw=rnd.uniform(0, 180), pitch=rnd.uniform(-9, 9), roll=rnd.uniform(-9, 9), r=0.008)
+    for k in range(n * 2):
+        a, rr = rnd.uniform(0, 2 * math.pi), r * rnd.uniform(0.2, 1.5)
+        s = rnd.uniform(0.018, 0.04)
+        bx(base + "Grit", (c[0] + rr * math.cos(a), s * 0.75, c[1] + rr * math.sin(a)), (s, s * 0.6, s * 0.8), "grit",
+           yaw=rnd.uniform(0, 180), roll=rnd.uniform(-20, 20))
+
+
+def _blowout(R, seed, tufts, sapling):
+    rnd = random.Random(seed)
+    gpatch("Scorch", (0.0, 0.0), R * 1.25, 0.0, 0.014, "tar", seed + 1, 13, 0.9, rnd.uniform(0, 90))
+    gpatch("Dirt", (0.0, 0.0), R, 0.0, 0.022, "mud", seed + 2, 12, 0.85, rnd.uniform(0, 90))
+    gpatch("Soil", (R * 0.1, -R * 0.05), R * 0.62, 0.0, 0.03, "soil", seed + 3, 10, 0.8, rnd.uniform(0, 90))
+    gpatch("SoilDark", (-R * 0.12, R * 0.1), R * 0.3, 0.0, 0.038, "bark_dk", seed + 4, 8, 0.9, rnd.uniform(0, 90))
+    grubble("Chunk", (0.0, 0.0), R * 0.95, seed + 5, n=int(8 + R * 3), big=0.13 + R * 0.05)
+    for k in range(int(4 + R * 2)):   # cracks running out from the rim
+        a = 2 * math.pi * k / int(4 + R * 2) + rnd.uniform(-0.3, 0.3)
+        r0, r1 = R * 1.3, R * rnd.uniform(1.7, 2.3)
+        gcrack("Crack", (r0 * math.cos(a), r0 * math.sin(a) * 0.9), (r1 * math.cos(a + 0.2), r1 * math.sin(a + 0.2) * 0.9), 0.02, seed + 20 + k, weeds=1 if k % 2 else 0)
+    for k in range(tufts):
+        a, rr = rnd.uniform(0, 2 * math.pi), R * rnd.uniform(0.1, 0.8)
+        tuft("Weeds", (rr * math.cos(a), 0.02, rr * math.sin(a) * 0.85), rnd.uniform(0.22, 0.5), seed + 40 + k)
+    for k in range(tufts // 2):
+        a, rr = rnd.uniform(0, 2 * math.pi), R * rnd.uniform(0.2, 0.7)
+        x, z = rr * math.cos(a), rr * math.sin(a) * 0.85
+        tube("FlowerStem", (x, 0.02, z), (x, 0.2, z), 0.006, "leaf_dk", 4)
+        ball("Flower", (x, 0.215, z), 0.028, ("flower_y", "flower_w")[k % 2], 2, 6)
+    if sapling:   # a young tree come up through the middle
+        x, z = -R * 0.15, R * 0.08
+        tube("SaplingStem", (x, 0.02, z), (x + 0.05, 0.75, z + 0.02), 0.022, "bark", 6)
+        tube("SaplingStem", (x + 0.05, 0.75, z + 0.02), (x - 0.02, 1.3, z - 0.03), 0.014, "bark", 5)
+        for (dx, dy, dz, r, sd) in ((0.1, 1.05, 0.05, 0.2, 1), (-0.12, 1.3, -0.05, 0.24, 2), (0.04, 1.5, 0.08, 0.17, 3)):
+            clump("LeafSapling", (x + dx, dy, z + dz), r, "leaf", seed + 60 + sd)
+
+
+def road_blowout():
+    """A blast hole in the road (about 5 m with its cracks): scorched tar round a bed of dirt and
+    dark soil, the asphalt thrown back in tilted slabs and grit, cracks running out with weeds in
+    them, grass and dandelions and a sapling come up through the middle."""
+    _blowout(1.45, 6100, 9, True)
+
+
+def road_blowout_small():
+    """A smaller hole (about 2.6 m): dirt, broken slabs, a few cracks and weeds."""
+    _blowout(0.75, 6200, 5, False)
+
+
+def road_cracks():
+    """A run of cracked road (7 m along x): one long wandering crack with branches, tar sealing
+    poured over part of it long ago, weeds along it and two sunken alligator patches."""
+    gcrack("Crack", (-3.5, -0.3), (3.5, 0.45), 0.02, 6301, w=0.02, wig=0.2, weeds=5)
+    for (k, (x0, z0, x1, z1)) in enumerate(((-1.9, -0.1, -2.7, -1.5), (-0.4, 0.1, 0.5, 1.6), (1.6, 0.3, 2.6, -0.9), (2.4, 0.4, 3.1, 1.4))):
+        gcrack("Branch", (x0, z0), (x1, z1), 0.02, 6310 + k, w=0.013, weeds=1)
+    gcrack("Seal", (-3.3, -0.62), (-0.6, -0.3), 0.012, 6320, mk="oil", w=0.045, wig=0.05)
+    for (k, (x, z, r)) in enumerate(((-0.9, 0.75, 0.5), (2.2, -0.2, 0.42))):
+        gpatch("Alligator", (x, z), r, 0.0, 0.016, "grit", 6330 + k, 9, 0.8, 30 * k)
+        for j in range(6):   # spokes out from the middle: they never cross
+            a = j * 1.047 + k * 0.4
+            gcrack("AlligatorCrack", (x + r * 0.14 * math.cos(a), z + r * 0.11 * math.sin(a)), (x + r * 0.62 * math.cos(a + 0.25), z + r * 0.5 * math.sin(a + 0.25)), 0.026, 6340 + k * 10 + j, w=0.009, wig=0.03)
+
+
+def tar_patch():
+    """Old road repairs (3 x 2.4 m): two squared tar patches of different ages, one sunk and
+    cracked again, a strip trench patch across, sealing squiggles round their edges."""
+    rb("PatchOld", -1.5, 0.1, 0.0, 0.016, -1.2, 0.2, 0.004, "grit")
+    rb("PatchNew", -0.2, 1.5, 0.0, 0.024, -0.3, 1.2, 0.004, "tar")
+    rb("Trench", -1.3, 1.4, 0.0, 0.032, -0.75, -0.48, 0.004, "oil")
+    for (k, (a, b)) in enumerate((((-1.35, -1.2), (-0.05, -1.2)), ((0.1, -1.05), (0.1, -0.9)), ((-1.5, 0.05), (-1.5, -1.05)), ((-0.05, 1.2), (1.35, 1.2)), ((1.5, 1.05), (1.5, -0.15)))):
+        gcrack("Seal", a, b, 0.04, 6400 + k, mk="oil", w=0.03, wig=0.03)
+    gcrack("Crack", (-1.3, -0.2), (-0.3, -1.1), 0.04, 6410, w=0.012, weeds=2)
+    grubble("Chunk", (0.9, 0.5), 0.25, 6420, n=4, big=0.07)
+
+
+def walk_break():
+    """A stretch of broken sidewalk (3.2 x 2 m): flags heaved and tilted by a root, one cracked in
+    two, one gone with soil and weeds in its bed, the root itself, grit and grass in the joints."""
+    rnd = random.Random(6500)
+    gpatch("Bed", (0.0, 0.0), 1.75, 0.0, 0.012, "mud", 6501, 12, 0.6)
+    k = 0
+    for i in range(4):
+        for j in range(2):
+            x, z = -1.2 + i * 0.8, -0.4 + j * 0.8
+            k += 1
+            if k == 6:    # the missing flag: soil, weeds
+                gpatch("Soil", (x, z), 0.42, 0.0, 0.02, "soil", 6510, 9)
+                for q in range(4):
+                    tuft("Weeds", (x + rnd.uniform(-0.25, 0.25), 0.02, z + rnd.uniform(-0.25, 0.25)), rnd.uniform(0.2, 0.42), 6520 + q)
+                continue
+            if k == 3:    # cracked in two
+                for (dx, rl) in ((-0.2, 4.0), (0.2, -5.0)):
+                    bx("Flag", (x + dx, 0.034, z), (0.185, 0.02, 0.385), "flag", roll=rl, yaw=rnd.uniform(-3, 3), r=0.006)
+                continue
+            bx("Flag", (x, 0.032 + 0.004 * (k % 3), z), (0.385, 0.02, 0.385), "flag",
+               yaw=rnd.uniform(-4, 4), pitch=rnd.uniform(-4.5, 4.5), roll=rnd.uniform(-4.5, 4.5), r=0.006)
+    tb("Root", (-1.6, 0.03, 0.75), (-0.3, 0.045, 0.1), 0.04, "root", 6, r1=0.03)
+    tb("Root", (-0.3, 0.045, 0.1), (0.9, 0.035, -0.35), 0.03, "root", 6, r1=0.018)
+    tb("RootBranch", (-0.3, 0.045, 0.1), (0.2, 0.03, 0.85), 0.022, "root", 5, r1=0.012)
+    for q in range(6):
+        tuft("Weeds", (-1.2 + q * 0.47 + rnd.uniform(-0.1, 0.1), 0.01, rnd.choice((-0.82, 0.0, 0.82)) + rnd.uniform(-0.03, 0.03)), rnd.uniform(0.12, 0.26), 6530 + q)
+    grubble("Chip", (0.4, 0.0), 0.9, 6540, n=5, mk="flag", big=0.06)
+
+
+def manhole():
+    """A manhole (1 m): an iron frame ring set in a concrete collar, the cover with its raised
+    lug pattern and two pick holes, the cover shifted half off its seat, dark below."""
+    lathe("Collar", [(0.56, 0.0), (0.56, 0.014), (0.0, 0.014)], "grit", 12)
+    ring_lathe("Frame", [(0.4, 0.0), (0.4, 0.03), (0.46, 0.03), (0.47, 0.0)], "grate", 20)
+    lathe("Shaft", [(0.39, 0.0), (0.39, 0.022), (0.0, 0.022)], "oil", 20)
+    at((0.2, 0.0, 0.11), yaw=18)
+    lathe("Cover", [(0.385, 0.03), (0.385, 0.052), (0.37, 0.056), (0.0, 0.056)], "frame_hi", 20, c=(0.2, 0.11))
+    for i in range(-2, 3):
+        for j in range(-2, 3):
+            if math.hypot(i, j) > 2.3:
+                continue
+            bx("CoverLug", (i * 0.12, 0.062, j * 0.12), (0.034, 0.006, 0.034), "grate", yaw=45)
+    for sx in (-0.26, 0.26):
+        bx("PickHole", (sx, 0.062, 0.0), (0.03, 0.006, 0.012), "oil")
+    at()
+
+
+def storm_drain():
+    """A curb storm drain (1.2 m, the curb side is -z): an iron grate in its frame, slots choked
+    with leaves and a can, a silt fan washed out across the road in front of it."""
+    gpatch("Silt", (0.0, 0.45), 0.85, 0.0, 0.013, "mud", 6700, 10, 0.6)
+    rb("Frame", -0.6, 0.6, 0.0, 0.024, -0.28, 0.28, 0.006, "frame_hi")
+    rb("Pit", -0.53, 0.53, 0.0, 0.032, -0.21, 0.21, 0.004, "oil")
+    for k in range(8):
+        x = -0.46 + k * 0.1314
+        bx("Bar", (x, 0.04, 0.0), (0.028, 0.006, 0.2), "grate")
+    for z in (-0.1, 0.1):
+        bx("CrossBar", (0.0, 0.05, z), (0.5, 0.006, 0.016), "grate")
+    rnd = random.Random(6710)
+    for k in range(9):
+        ob("LeafLitter", (rnd.uniform(-0.5, 0.5), 0.058, rnd.uniform(-0.2, 0.3)), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "root", "dead_leaf")), yaw=rnd.uniform(0, 180))
+    tb("Can", (0.28, 0.062, 0.16), (0.4, 0.062, 0.2), 0.032, "can_red", 8)
+
+
+def puddle():
+    """A puddle (2.2 m): a muddy rim, dark standing water in two pools, a paler sheen where the
+    sky shows in it, leaves afloat and a tire rut running through."""
+    gpatch("Mud", (0.0, 0.0), 1.15, 0.0, 0.012, "mud", 6800, 13, 0.7, 15)
+    gpatch("Water", (-0.15, 0.0), 0.82, 0.0, 0.02, "puddle", 6801, 12, 0.62, 10, jag=0.25)
+    gpatch("Water", (0.75, 0.25), 0.36, 0.0, 0.021, "puddle", 6802, 9, 0.7, 50, jag=0.25)
+    gpatch("Sheen", (-0.3, -0.05), 0.4, 0.0, 0.028, "puddle_lt", 6803, 9, 0.4, 25, jag=0.3)
+    gpatch("Sheen", (0.3, 0.12), 0.2, 0.0, 0.029, "puddle_lt", 6804, 8, 0.45, -10, jag=0.3)
+    rnd = random.Random(6810)
+    for k in range(6):
+        ob("LeafLitter", (rnd.uniform(-0.7, 0.6), 0.034, rnd.uniform(-0.3, 0.3)), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "leaf")), yaw=rnd.uniform(0, 180))
+    for z in (-0.66, 0.66):   # a tire rut either side
+        gcrack("Rut", (-1.4, z * 0.92), (1.4, z), 0.02, 6820 + int(z > 0), mk="bark_dk", w=0.035, wig=0.03)
+
+
+def grass_patch():
+    """A stand of tall grass (2 m): clumps of long blades in three heights round a bald earth
+    middle, seed heads, clover at the edge and a few dandelions."""
+    rnd = random.Random(6900)
+    gpatch("Earth", (0.0, 0.0), 0.55, 0.0, 0.012, "mud", 6901, 9, 0.8)
+    for k in range(16):
+        a, rr = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.15, 1.0)
+        x, z = rr * math.cos(a), rr * math.sin(a) * 0.8
+        h = rnd.choice((0.3, 0.45, 0.62))
+        tuft("Weeds", (x, 0.0, z), h, 6910 + k)
+        if k % 4 == 0:
+            tube("SeedStem", (x, 0.0, z), (x + 0.04, h + 0.12, z + 0.02), 0.006, "weeds", 4)
+            tb("SeedHead", (x + 0.04, h + 0.12, z + 0.02), (x + 0.055, h + 0.24, z + 0.03), 0.016, "dead_leaf", 5, r1=0.004)
+    for k in range(5):
+        a = rnd.uniform(0, 2 * math.pi)
+        x, z = 0.95 * math.cos(a), 0.75 * math.sin(a)
+        gpatch("Clover", (x, z), 0.16, 0.0, 0.02 + 0.008 * (k % 2), "clover", 6930 + k, 7)
+    for k in range(4):
+        a, rr = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.5, 0.9)
+        x, z = rr * math.cos(a), rr * math.sin(a) * 0.8
+        tube("FlowerStem", (x, 0.0, z), (x, 0.16, z), 0.006, "leaf_dk", 4)
+        ball("Flower", (x, 0.175, z), 0.03, "flower_y", 2, 6)
+
+
+def wildflowers():
+    """A drift of wildflowers (2.4 x 1.4 m): poppies, daisies and yellow heads on thin stems over
+    low leafy clumps, a few gone to seed."""
+    rnd = random.Random(7000)
+    for k in range(7):
+        x, z = rnd.uniform(-0.95, 0.95), rnd.uniform(-0.5, 0.5)
+        clump("LeafLow", (x, 0.07, z), rnd.uniform(0.13, 0.2), "leaf", 7010 + k, squash=0.5)
+    for k in range(22):
+        x, z = rnd.uniform(-1.15, 1.15), rnd.uniform(-0.65, 0.65)
+        h = rnd.uniform(0.22, 0.5)
+        lx, lz = rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04)
+        tube("FlowerStem", (x, 0.0, z), (x + lx, h, z + lz), 0.006, "leaf_dk", 4)
+        mk = ("flower_r", "flower_w", "flower_y", "flower_r", "flower_w")[k % 5]
+        if k % 7 == 6:
+            ball("SeedHead", (x + lx, h + 0.02, z + lz), 0.035, "board_white", 2, 6)
+        else:
+            lathe("Flower", [(0.0, h - 0.004), (0.045, h + 0.012), (0.03, h + 0.022), (0.0, h + 0.016)], mk, 6, c=(x + lx, z + lz))
+            ball("FlowerEye", (x + lx, h + 0.022, z + lz), 0.014, "flower_y" if mk != "flower_y" else "dead_leaf", 2, 5)
+    for k in range(6):
+        tuft("Weeds", (rnd.uniform(-1.1, 1.1), 0.0, rnd.uniform(-0.6, 0.6)), rnd.uniform(0.2, 0.34), 7050 + k)
+
+
+def leaf_litter():
+    """A drift of fallen leaves (2 m): a low heap blown against something, loose leaves trailing
+    off downwind, a few twigs."""
+    rnd = random.Random(7100)
+    gpatch("LeafHeap", (0.0, -0.25), 0.7, 0.0, 0.03, "dead_leaf", 7101, 11, 0.5, 5)
+    gpatch("LeafHeap", (0.1, -0.3), 0.4, 0.0, 0.05, "root", 7102, 9, 0.5, -10)
+    for k in range(34):
+        x = rnd.uniform(-1.0, 1.0)
+        z = -0.3 + abs(rnd.gauss(0.0, 0.5)) * (1 if rnd.random() < 0.85 else -0.4)
+        ob("LeafLitter", (x, 0.006 + 0.008 * (k % 2), z), (0.05, 0.004, 0.03), rnd.choice(("dead_leaf", "root", "leaf", "dead_leaf", "line_yellow")), yaw=rnd.uniform(0, 180))
+    for k in range(3):
+        x, z = rnd.uniform(-0.7, 0.7), rnd.uniform(-0.2, 0.6)
+        a = rnd.uniform(0, math.pi)
+        tb("Twig", (x, 0.012, z), (x + 0.3 * math.cos(a), 0.016, z + 0.3 * math.sin(a)), 0.008, "root", 4)
+
+
+# ================================================================================================
+# Yard and alley dressing: solid, each with its own collision, none taller than 1.05 m.
+def _pallet(c, yaw=0.0, pitch=0.0, roll=0.0, broken=False):
+    """One shipping pallet (1.2 x 0.14 x 1.0 m) at c: three stringers, seven deck boards (one gone
+    and one snapped when `broken`), three bottom boards."""
+    at(c, yaw=yaw, pitch=pitch, roll=roll)
+    for z in (-0.44, 0.0, 0.44):
+        rb("Stringer", -0.6, 0.6, 0.022, 0.118, z - 0.045, z + 0.045, 0.006, "pallet_dk")
+    for k in range(7):
+        x = -0.54 + k * 0.18
+        if broken and k == 4:
+            continue
+        if broken and k == 2:
+            rb("DeckBoard", x - 0.05, x + 0.05, 0.118, 0.14, -0.5, 0.02, 0.004, "pallet")
+            continue
+        rb("DeckBoard", x - 0.05, x + 0.05, 0.118, 0.14, -0.5, 0.5, 0.004, "pallet")
+    for x in (-0.54, 0.0, 0.54):
+        rb("BottomBoard", x - 0.05, x + 0.05, 0.0, 0.022, -0.5, 0.5, 0.004, "pallet")
+    at()
+
+
+def trash_bags():
+    """A heap of trash bags (1.9 x 1.3 m, 0.7 m high): black and white sacks slumped on each
+    other, one split with its litter out, a pizza box, a bottle crate under them, flies' worth
+    of leaves blown against it."""
+    for (k, (x, y, z, r, mk, sq)) in enumerate(((-0.45, 0.2, 0.0, 0.34, "bag", 0.62), (0.2, 0.19, -0.15, 0.32, "bag", 0.62), (0.55, 0.17, 0.3, 0.28, "bag_white", 0.62),
+                                                (-0.1, 0.17, 0.42, 0.28, "bag", 0.62), (-0.1, 0.5, 0.0, 0.26, "bag", 0.7), (0.3, 0.46, 0.1, 0.22, "bag_white", 0.7),
+                                                (-0.75, 0.13, 0.4, 0.22, "bag_white", 0.62))):
+        blob("Bag", (x, y, z), r, mk, 7200 + k, squash=sq)
+        tb("BagKnot", (x, y + r * sq * 0.9, z), (x + 0.03, y + r * sq * 0.9 + 0.09, z + 0.02), 0.03, mk, 5, r1=0.045)
+    rb("Crate", 0.55, 0.95, 0.0, 0.26, -0.5, -0.15, 0.012, "drum_red")
+    for k in range(3):
+        tb("Bottle", (0.65 + k * 0.1, 0.26, -0.33), (0.65 + k * 0.1, 0.36, -0.33), 0.028, "leaf_dk", 6, r1=0.012)
+    bx("PizzaBox", (-0.62, 0.02, -0.38), (0.2, 0.02, 0.2), "card", yaw=20)
+    bx("PizzaLid", (-0.66, 0.13, -0.55), (0.2, 0.012, 0.16), "card", yaw=20, pitch=-52)
+    rnd = random.Random(7230)
+    for k in range(10):   # what came out of the split bag
+        x, z = 0.7 + rnd.uniform(-0.25, 0.3), 0.55 + rnd.uniform(-0.2, 0.25)
+        if k % 3 == 0:
+            tb("Can", (x, 0.032, z), (x + 0.11 * math.cos(k), 0.032, z + 0.11 * math.sin(k)), 0.032, ("can_red", "tin")[k % 2], 7)
+        else:
+            ob("Litter", (x, 0.006 + 0.008 * (k % 2), z), (0.06, 0.004, 0.04), ("wrapper", "board_white", "card")[k % 3], yaw=rnd.uniform(0, 180))
+    col_parts([box_pts(-0.8, 0.85, 0.0, 0.36, -0.45, 0.7), box_pts(-0.4, 0.5, 0.36, 0.66, -0.25, 0.3), box_pts(0.55, 0.95, 0.0, 0.3, -0.5, -0.15)])
+
+
+def pallet_stack():
+    """Pallets (1.5 x 1.3 m, 0.6 m): three stacked a little askew, a broken one leaned on them,
+    a strap and a torn shrink-wrap rag, weeds through the slats."""
+    _pallet((0.0, 0.0, 0.0), yaw=2)
+    _pallet((0.02, 0.146, 0.03), yaw=-5)
+    _pallet((-0.03, 0.292, -0.02), yaw=4, broken=True)
+    _pallet((0.86, 0.54, 0.0), yaw=90, pitch=0, roll=-66, broken=True)
+    bx("Wrap", (-0.2, 0.445, 0.2), (0.3, 0.004, 0.22), "bag_white", yaw=30, roll=4)
+    bx("WrapTail", (-0.56, 0.3, 0.5), (0.1, 0.16, 0.004), "bag_white", yaw=12, pitch=8)
+    tb("Strap", (-0.62, 0.02, -0.3), (-0.62, 0.44, -0.3), 0.012, "tape", 4)
+    tb("Strap", (-0.62, 0.44, -0.3), (0.2, 0.445, -0.3), 0.012, "tape", 4)
+    for (x, z, sd) in ((-0.3, 0.6, 1), (0.4, -0.58, 2), (-0.68, -0.1, 3)):
+        tuft("Weeds", (x, 0.0, z), 0.3, 7300 + sd)
+    col_parts([box_pts(-0.64, 0.64, 0.0, 0.44, -0.54, 0.54), [(0.6, 0.0, -0.6), (0.6, 0.0, 0.6), (1.05, 0.0, -0.6), (1.05, 0.0, 0.6), (0.62, 0.58, -0.6), (0.62, 0.58, 0.6)]])
+
+
+def _crate(c, s, h, yaw=0.0, roll=0.0, mk="pallet", open_top=False):
+    """A slatted wooden crate, s wide and h high, at c (its floor center)."""
+    at(c, yaw=yaw, roll=roll)
+    rb("CrateCore", -s / 2 + 0.02, s / 2 - 0.02, 0.02, h - (0.06 if open_top else 0.02), -s / 2 + 0.02, s / 2 - 0.02, 0.004, "pallet_dk")
+    n = max(3, int(h / 0.14))
+    for k in range(n):
+        y0 = 0.012 + (h - 0.024) * k / n
+        y1 = y0 + (h - 0.024) / n - 0.018
+        for sg in (-1, 1):
+            rb("CrateSlat", -s / 2, s / 2, y0, y1, sg * s / 2 - 0.012, sg * s / 2 + 0.012, 0.004, mk)
+            rb("CrateSlat", sg * s / 2 - 0.012, sg * s / 2 + 0.012, y0, y1, -s / 2 + 0.02, s / 2 - 0.02, 0.004, mk)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            rb("CratePost", sx * s / 2 - 0.03, sx * s / 2 + 0.03, 0.0, h, sz * s / 2 - 0.03, sz * s / 2 + 0.03, 0.005, "pallet_dk")
+    if not open_top:
+        for k in range(4):
+            x0 = -s / 2 + s * k / 4
+            rb("CrateLid", x0 + 0.006, x0 + s / 4 - 0.006, h - 0.006, h + 0.018, -s / 2 - 0.01, s / 2 + 0.01, 0.004, mk)
+    at()
+
+
+def crate_pile():
+    """Crates (1.9 x 1.4 m, 0.95 m): a big one with a small one on it, an open one with straw
+    spilling, one tipped on its side, a stencil and a loose lid on the ground."""
+    _crate((-0.35, 0.0, 0.0), 0.8, 0.62, yaw=6)
+    _crate((-0.4, 0.64, 0.05), 0.46, 0.3, yaw=-14)
+    _crate((0.55, 0.0, -0.25), 0.6, 0.5, yaw=-8, open_top=True)
+    _crate((0.55, 0.0, 0.52), 0.5, 0.42, yaw=24, roll=0)
+    bx("Stencil", (-0.35 + 0.0, 0.34, -0.418), (0.2, 0.09, 0.004), "oil", yaw=-6)
+    for k in range(8):
+        a = k * 0.8
+        tb("Straw", (0.55 + 0.12 * math.cos(a), 0.44, -0.25 + 0.12 * math.sin(a)), (0.55 + 0.34 * math.cos(a), 0.52 + 0.05 * (k % 3), -0.25 + 0.34 * math.sin(a)), 0.008, "line_yellow", 4)
+    blob("StrawHeap", (0.55, 0.42, -0.25), 0.22, "line_yellow", 7401, squash=0.45)
+    bx("LooseLid", (1.05, 0.02, 0.1), (0.3, 0.014, 0.3), "pallet", yaw=35)
+    for (x, z, sd) in ((-0.9, 0.3, 1), (0.1, 0.65, 2)):
+        tuft("Weeds", (x, 0.0, z), 0.3, 7410 + sd)
+    col_parts([box_pts(-0.78, 0.08, 0.0, 0.64, -0.43, 0.43), box_pts(-0.65, -0.15, 0.64, 0.95, -0.2, 0.3),
+               box_pts(0.23, 0.87, 0.0, 0.5, -0.57, 0.07), box_pts(0.28, 0.82, 0.0, 0.44, 0.25, 0.79)])
+
+
+def _drum(c, mk, yaw=0.0, roll=0.0, dent=False):
+    """A 200 l steel drum (0.58 m across, 0.88 m) standing at c, or lying when roll is 90."""
+    at(c, yaw=yaw, roll=roll)
+    tb("Drum", (0.0, 0.0, 0.0), (0.0, 0.88, 0.0), 0.285, mk, 14)
+    for y in (0.0, 0.29, 0.59, 0.86):
+        tb("DrumHoop", (0.0, y, 0.0), (0.0, y + 0.03, 0.0), 0.297, mk, 14)
+    tb("DrumLid", (0.0, 0.88, 0.0), (0.0, 0.892, 0.0), 0.262, "drum_lid", 14)
+    tb("DrumBung", (0.14, 0.892, 0.08), (0.14, 0.915, 0.08), 0.035, "frame_hi", 8)
+    tb("DrumBung", (-0.16, 0.892, -0.05), (-0.16, 0.908, -0.05), 0.02, "frame_hi", 6)
+    bx("DrumLabel", (0.0, 0.45, -0.296), (0.13, 0.1, 0.004), "placard", r=0.0)
+    bx("DrumLabelInk", (0.0, 0.45, -0.305), (0.07, 0.05, 0.004), "oil", roll=45)
+    tb("DrumRust", (0.0, 0.03, 0.0), (0.0, 0.16, 0.0), 0.306, "rust", 14, r1=0.3)
+    if dent:
+        bx("DrumDent", (0.2, 0.62, -0.22), (0.1, 0.12, 0.03), "drum_lid", yaw=-40, r=0.02)
+    at()
+
+
+def barrel_group():
+    """Oil drums (1.7 x 1.5 m, 0.92 m): two standing (one dented, its lid off and full of
+    rainwater), one on its side leaking a dark stain, a funnel and a jerry can."""
+    _drum((-0.35, 0.0, -0.2), "drum_blue", yaw=20)
+    _drum((0.3, 0.0, -0.3), "drum_red", yaw=-50, dent=True)
+    _drum((0.2, 0.297, 0.55), "drum_blue", yaw=100, roll=90)
+    gpatch("OilStain", (0.95, 0.5), 0.5, 0.0, 0.012, "oil", 7500, 10, 0.7, 20)
+    gpatch("OilStain", (1.25, 0.62), 0.22, 0.0, 0.02, "oil", 7501, 8, 0.8)
+    rb("JerryCan", -0.95, -0.6, 0.0, 0.46, 0.28, 0.44, 0.03, "dump_green")
+    tb("JerrySpout", (-0.66, 0.46, 0.36), (-0.62, 0.53, 0.36), 0.025, "oil", 6)
+    bx("JerryHandle", (-0.8, 0.49, 0.36), (0.09, 0.012, 0.02), "dump_green", r=0.008)
+    tb("Funnel", (-0.35, 0.915, -0.12), (-0.35, 0.99, -0.12), 0.02, "tin", 8, r1=0.11)
+    for (x, z, sd) in ((-0.75, -0.45, 1), (0.75, -0.55, 2), (-0.2, 0.75, 3)):
+        tuft("Weeds", (x, 0.0, z), 0.32, 7510 + sd)
+    col_parts([cyl_pts(-0.35, -0.2, 0.3, 0.0, 0.92, 8), cyl_pts(0.3, -0.3, 0.3, 0.0, 0.92, 8),
+               box_pts(-0.3, 0.65, 0.0, 0.6, 0.25, 0.85), box_pts(-0.95, -0.6, 0.0, 0.46, 0.28, 0.44)])
+
+
+def cardboard_pile():
+    """Flattened boxes (1.7 x 1.2 m, 0.5 m): a soggy stack tied with twine, two boxes still
+    standing (one caved in), flaps open, packing tape, a rain-warped sheet slid off."""
+    for k in range(5):
+        bx("Flat", (-0.35 + 0.02 * (k % 2), 0.022 + k * 0.042, 0.0), (0.5 - 0.02 * k, 0.018, 0.36 - 0.01 * k), "card", yaw=(-6, 4, -2, 7, 0)[k], r=0.004)
+    tb("Twine", (-0.35, 0.0, -0.4), (-0.35, 0.225, -0.38), 0.008, "tape", 4)
+    tb("Twine", (-0.35, 0.225, -0.38), (-0.35, 0.225, 0.38), 0.008, "tape", 4)
+    tb("Twine", (-0.35, 0.225, 0.38), (-0.35, 0.0, 0.4), 0.008, "tape", 4)
+    rb("Box", 0.3, 0.8, 0.0, 0.42, -0.3, 0.2, 0.01, "card")
+    bx("BoxTape", (0.55, 0.424, -0.05), (0.25, 0.004, 0.03), "tape")
+    bx("BoxFlap", (0.55, 0.45, 0.25), (0.24, 0.008, 0.1), "card", pitch=40)
+    bx("BoxFlap", (0.85, 0.445, -0.05), (0.09, 0.008, 0.24), "card", roll=-35)
+    at((0.55, 0.0, 0.62), yaw=30)
+    rb("BoxCaved", -0.22, 0.22, 0.0, 0.26, -0.18, 0.18, 0.01, "card")
+    bx("BoxCavedTop", (0.0, 0.25, 0.0), (0.2, 0.01, 0.16), "pallet_dk", roll=10, pitch=6)
+    at()
+    bx("Sheet", (-0.3, 0.02, 0.62), (0.4, 0.008, 0.26), "card", yaw=-25, roll=3)
+    for (x, z, sd) in ((-0.9, 0.2, 1), (0.95, 0.4, 2)):
+        tuft("Weeds", (x, 0.0, z), 0.26, 7600 + sd)
+    col_parts([box_pts(-0.87, 0.17, 0.0, 0.23, -0.38, 0.38), box_pts(0.3, 0.8, 0.0, 0.44, -0.3, 0.2), box_pts(0.3, 0.8, 0.0, 0.27, 0.42, 0.82)])
+
+
+def planter_box():
+    """A sidewalk planter gone wild (1.8 x 0.7 m, 0.5 m box): a cast-concrete trough on two feet
+    with a chamfered rim and a cracked corner, soil, a shrub that has outgrown it, grasses,
+    trailing ivy down one side, marigolds, a drink cup someone left."""
+    for x in (-0.6, 0.6):
+        rb("Foot", x - 0.12, x + 0.12, 0.0, 0.06, -0.3, 0.3, 0.012, "planter_dk")
+    rb("Trough", -0.9, 0.9, 0.05, 0.44, -0.35, 0.35, 0.03, "planter")
+    for (x0, x1, z0, z1) in ((-0.93, 0.93, -0.38, -0.27), (-0.93, 0.93, 0.27, 0.38), (-0.93, -0.82, -0.27, 0.27), (0.82, 0.93, -0.27, 0.27)):
+        rb("Rim", x0, x1, 0.43, 0.5, z0, z1, 0.02, "planter")
+    rb("Soil", -0.84, 0.84, 0.38, 0.47, -0.29, 0.29, 0.02, "soil")
+    for sg in (-1, 1):
+        bx("Panel", (0.0, 0.25, sg * 0.354), (0.6, 0.1, 0.008), "planter_dk", r=0.004)
+    bx("Crack", (0.78, 0.27, -0.357), (0.012, 0.16, 0.008), "oil", roll=14)
+    bx("Crack", (0.84, 0.16, -0.357), (0.01, 0.08, 0.008), "oil", roll=-24)
+    bx("Chip", (1.05, 0.03, -0.5), (0.07, 0.03, 0.05), "planter", yaw=30, roll=12, r=0.01)
+    for (x, y, z, r, sd, mk) in ((-0.3, 0.66, 0.0, 0.3, 1, "leaf"), (0.05, 0.78, 0.05, 0.26, 2, "leaf_dk"), (-0.52, 0.58, -0.08, 0.2, 3, "leaf_dk"), (0.3, 0.6, -0.05, 0.2, 4, "leaf")):
+        clump("LeafShrub", (x, y, z), r, mk, 7700 + sd)
+    tube("ShrubStem", (-0.15, 0.45, 0.0), (-0.1, 0.7, 0.02), 0.025, "bark", 6)
+    for k in range(5):   # ivy trailing over the rim and down the +z face
+        x = 0.35 + k * 0.1
+        tube("IvyVine", (x, 0.47, 0.2), (x + 0.02, 0.5, 0.39), 0.008, "leaf_dk", 4)
+        tube("IvyVine", (x + 0.02, 0.5, 0.39), (x + 0.04 * (k % 2), 0.18 + 0.05 * (k % 3), 0.375), 0.008, "leaf_dk", 4)
+        for j in range(3):
+            ob("LeafIvy", (x + 0.03 * ((j + k) % 2), 0.42 - j * 0.09, 0.385), (0.035, 0.03, 0.004), "leaf", yaw=0, roll=30 * (j - 1))
+    for (x, z, sd) in ((0.62, 0.1, 1), (0.72, -0.12, 2), (-0.75, 0.15, 3)):
+        tuft("Weeds", (x, 0.47, z), 0.36, 7720 + sd)
+    for (k, (x, z)) in enumerate(((0.45, -0.18), (0.55, 0.16), (-0.7, -0.14), (0.2, 0.2))):
+        tube("FlowerStem", (x, 0.47, z), (x, 0.6, z), 0.006, "leaf_dk", 4)
+        ball("Flower", (x, 0.615, z), 0.03, ("flower_y", "tank_band")[k % 2], 2, 6)
+    tb("Cup", (-0.86, 0.5, 0.3), (-0.86, 0.6, 0.3), 0.03, "board_white", 8, r1=0.04)
+    tb("CupStraw", (-0.86, 0.6, 0.3), (-0.83, 0.68, 0.31), 0.005, "stop_red", 4)
+    col_parts([box_pts(-0.93, 0.93, 0.0, 0.5, -0.38, 0.38)])
+
+
+def tree_pit():
+    """A street tree's pit (1.5 m square): an iron grate in four leaves round the trunk hole with
+    its slots, one leaf heaved up by a root, the dead young tree snapped off at knee height with
+    its stake and tie still on, suckers coming from the base, weeds in the slots."""
+    for (k, (sx, sz)) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        up = k == 3
+        at((sx * 0.375, 0.06 if up else 0.0, sz * 0.375), roll=(7.0 if up else 0.0), pitch=(-5.0 if up else 0.0))
+        rb("GrateLeaf", -0.365, 0.365, 0.0, 0.03, -0.365, 0.365, 0.006, "grate")
+        for i in range(5):
+            bx("GrateSlot", (-0.24 + i * 0.12, 0.034, 0.0), (0.02, 0.005, 0.26), "oil")
+        at()
+    lathe("PitSoil", [(0.3, 0.0), (0.3, 0.04), (0.0, 0.05)], "soil", 10)
+    tube("Trunk", (0.0, 0.03, 0.0), (0.03, 0.5, 0.0), 0.06, "bark", 8)
+    tb("TrunkSnap", (0.03, 0.5, 0.0), (0.08, 0.62, 0.02), 0.055, "pallet", 6, r1=0.012)
+    tube("Stake", (0.22, 0.0, 0.12), (0.2, 1.0, 0.1), 0.022, "pallet_dk", 5)
+    tube("Tie", (0.03, 0.44, 0.0), (0.2, 0.46, 0.1), 0.012, "rubber", 4)
+    for (k, (dx, dz, h)) in enumerate(((0.08, -0.06, 0.5), (-0.09, 0.04, 0.38), (-0.02, 0.1, 0.44))):
+        tube("Sucker", (dx * 0.6, 0.04, dz * 0.6), (dx * 1.6, h, dz * 1.6), 0.01, "bark", 4)
+        clump("LeafSucker", (dx * 1.7, h + 0.05, dz * 1.7), 0.09, "leaf_lt", 7800 + k)
+    tb("Root", (0.1, 0.035, 0.1), (0.55, 0.06, 0.5), 0.035, "root", 6, r1=0.02)
+    for (x, z, sd) in ((-0.5, -0.3, 1), (-0.25, 0.55, 2), (0.6, -0.5, 3), (0.45, 0.62, 4)):
+        tuft("Weeds", (x, 0.03, z), 0.24, 7810 + sd)
+    col_parts([cyl_pts(0.02, 0.0, 0.08, 0.0, 0.6, 6)])
+
+
+def stump():
+    """A cut tree stump (0.9 m, 0.45 m high): flared roots into the ground, bark in plates, the
+    saw-cut top with its rings and a wedge taken out, shelf fungus up one side, sawdust and a
+    seedling in a root's crook."""
+    lathe("StumpBark", [(0.46, 0.0), (0.36, 0.1), (0.31, 0.25), (0.3, 0.43), (0.0, 0.43)], "bark", 10)
+    lathe("StumpTop", [(0.27, 0.43), (0.27, 0.445), (0.0, 0.445)], "pallet", 10)
+    for (k, r) in enumerate((0.2, 0.12, 0.05)):
+        ring_lathe("StumpRing", [(r, 0.44), (r, 0.453 + 0.001 * k), (r + 0.012, 0.453 + 0.001 * k), (r + 0.012, 0.44)], "pallet_dk", 10)
+    bx("StumpWedge", (0.2, 0.41, 0.12), (0.12, 0.05, 0.07), "pallet", yaw=30, roll=-28, r=0.01)
+    for k in range(5):
+        a = k * 1.3 + 0.3
+        tb("StumpRoot", (0.3 * math.cos(a), 0.14, 0.3 * math.sin(a)), (0.72 * math.cos(a + 0.15), 0.035, 0.72 * math.sin(a + 0.15)), 0.1, "bark", 6, r1=0.04)
+    for (k, (a, y, r)) in enumerate(((2.2, 0.2, 0.13), (2.45, 0.3, 0.1), (2.0, 0.34, 0.08))):
+        at((0.31 * math.cos(a), y, 0.31 * math.sin(a)), yaw=-math.degrees(a))
+        loft("Fungus", [(-r, [(0.0, 0.0), (0.012, 0.012)]), (0.0, [(r * 0.9, 0.0), (r * 0.9, 0.02), (0.0, 0.03)]), (r, [(0.0, 0.0), (0.012, 0.012)])], "tank_band")
+        at()
+    gpatch("Sawdust", (0.55, -0.45), 0.42, 0.0, 0.012, "line_yellow", 7900, 9, 0.7)
+    tube("SeedlingStem", (-0.5, 0.0, 0.25), (-0.5, 0.26, 0.26), 0.008, "leaf_dk", 4)
+    clump("LeafSeedling", (-0.5, 0.3, 0.26), 0.08, "leaf_lt", 7901)
+    for (x, z, sd) in ((0.6, 0.3, 1), (-0.3, -0.6, 2)):
+        tuft("Weeds", (x, 0.0, z), 0.3, 7910 + sd)
+    col_parts([cyl_pts(0.0, 0.0, 0.36, 0.0, 0.44, 8)])
+
+
+def log_fallen():
+    """A fallen trunk (3.4 m long, 0.5 m thick) sawn into two lengths: bark and broken branch
+    stubs, moss along the top, cut ends with rings, one length rolled aside, ferns and
+    mushrooms in its shelter."""
+    for (k, (x0, x1, z, r, yw)) in enumerate(((-1.7, -0.15, 0.0, 0.25, 0.0), (0.05, 1.6, 0.25, 0.22, 9.0))):
+        at(((x0 + x1) / 2, 0.0, z), yaw=yw)
+        L = (x1 - x0) / 2
+        tb("LogBark", (-L, r, 0.0), (L, r * 0.94, 0.0), r, "bark", 10, r1=r * 0.92)
+        for sg in (-1, 1):
+            tb("LogCut", (sg * L, r * (1 if sg < 0 else 0.94), 0.0), (sg * (L + 0.012), r * (1 if sg < 0 else 0.94), 0.0), r * 0.86, "pallet", 10)
+            tb("LogRing", (sg * (L + 0.012), r * (1 if sg < 0 else 0.94), 0.0), (sg * (L + 0.02), r * (1 if sg < 0 else 0.94), 0.0), r * 0.4, "pallet_dk", 8)
+        for (j, (bxx, a)) in enumerate(((-L * 0.5, 60), (L * 0.3, 120), (L * 0.6, 40))):
+            ar = math.radians(a)
+            tb("LogStub", (bxx, r + r * 0.7 * math.sin(ar), r * 0.7 * math.cos(ar)), (bxx + 0.05, r + (r + 0.22) * math.sin(ar), (r + 0.22) * math.cos(ar)), 0.05, "bark", 6, r1=0.03)
+        for j in range(4):
+            blob("MossLog", (-L * 0.7 + j * L * 0.45, r * 1.93, 0.02 * (j % 2)), 0.13 + 0.03 * (j % 2), "leaf_dk", 8000 + k * 10 + j, squash=0.32)
+        at()
+    for (k, (x, z)) in enumerate(((-0.9, 0.42), (-0.6, 0.5), (0.6, -0.12))):   # mushrooms
+        tube("MushroomStem", (x, 0.0, z), (x, 0.09 + 0.02 * k, z), 0.014, "board_white", 5)
+        lathe("MushroomCap", [(0.0, 0.085 + 0.02 * k), (0.05, 0.09 + 0.02 * k), (0.035, 0.115 + 0.02 * k), (0.0, 0.125 + 0.02 * k)], "stop_red" if k != 1 else "pallet", 7, c=(x, z))
+    for (k, (x, z)) in enumerate(((-1.3, -0.45), (0.9, 0.7), (-0.2, -0.4))):   # ferns
+        for j in range(6):
+            a = j * 1.05 + k
+            tube("Frond", (x, 0.0, z), (x + 0.3 * math.cos(a), 0.24, z + 0.3 * math.sin(a)), 0.01, "leaf_dk", 4)
+            ob("LeafFrond", (x + 0.2 * math.cos(a), 0.17, z + 0.2 * math.sin(a)), (0.11, 0.004, 0.045), "leaf", yaw=-math.degrees(a), roll=38)
+    col_parts([box_pts(-1.7, -0.15, 0.0, 0.5, -0.25, 0.25), box_pts(0.05, 1.6, 0.0, 0.44, 0.0, 0.5)])
