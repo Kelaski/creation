@@ -466,7 +466,7 @@ downpipe(WN, 0.5, TOP - 0.55)
 downpipe(WN, 8.9, TOP - 0.55)
 downpipe(WE, 0.5, TOP - 0.55)
 vine(WW, 6.0, 0.1, 7.0, 9601, spread=1.0)
-vine(WN, 3.0, 0.1, 5.5, 9602, spread=0.9)
+vine(WN, 2.4, 0.1, 5.5, 9604, spread=0.9)
 vine(WE, 9.5, 0.1, 6.0, 9603, spread=0.45)
 vine(TOWER_FACES[3], 1.2, 12.25, 2.4, 9604, spread=0.6, leaves=2)
 for (W, a0, a1, s) in ((WS, 0.0, 4.2, 9611), (WS, 8.4, X1, 9612), (WN, 0.0, 9.0, 9613), (WW, 0.0, Z1, 9614), (WE, 5.0, Z1, 9615)):

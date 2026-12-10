@@ -177,7 +177,7 @@ for k in range(7):
     x = 4.78 + 0.3 * k
     L = r.uniform(0.5, 2.2)
     obox("ScreenStrip", (x + 0.12, 5.6 - L / 2, SZ + 0.02 + 0.004 * k), (0.12, L / 2, 0.008), "cn_cloth", roll=r.uniform(-5, 5), pivot=(x + 0.12, 5.6, SZ + 0.02))
-obox("ScreenFallen", (5.9, 0.03, 11.4), (0.9, 0.012, 0.6), "cn_cloth", yaw=18)
+obox("ScreenFallen", (5.9, 0.03, 11.7), (0.9, 0.012, 0.42), "cn_cloth", yaw=10)   # clear of the front row's feet
 # red curtains bunched at each side, a gold pelmet over the frame
 for (x0, x1) in ((0.45, 1.15), (10.05, 10.75)):
     for k in range(3):
@@ -332,8 +332,8 @@ dome_lamp(2.0, 7.7, 11.2, "dead")
 downpipe(WF_B, 6.0, TOP - 0.55)
 downpipe(WF_W, 6.0, TOP - 0.55)
 downpipe(WF_E, 11.6, TOP - 0.55)
-vine(WF_B, 9.4, 0.1, 6.0, 8901, spread=0.6)
-vine(WF_W, 8.0, 0.1, 5.0, 8902, spread=0.6)
+vine(WF_B, 9.4, 0.1, 6.0, 8908, spread=0.6)
+vine(WF_W, 8.0, 0.1, 5.0, 8909, spread=0.6)
 for (W, a0, a1, s) in ((WF_B, 4.0, X1, 8911), (WF_W, 0.0, 9.6, 8912), (WF_E, 0.0, 6.0, 8913), (WF_E, 10.2, Z1, 8914)):
     weeds_along(W, a0, a1, s)
 r = rnd(8921)
