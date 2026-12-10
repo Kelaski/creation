@@ -61,8 +61,9 @@ const HIP: Dictionary = {
 }
 ## A shot's punch in your own view, for a gun that slams back into you instead of ViewModel's kick
 ## (which scales with the weapon's `kick`): [at the hip, aimed], each (m back, degrees up, degrees of
-## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`.
-const PUNCH: Dictionary[String, Array] = {"ar": [Vector3(0.03, 0.8, 0.7), Vector3(0.022, 0.5, 0.2)]}
+## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`. The AR's is zero: no
+## visual recoil (docs/decisions/2026-12-09-ak-balance.md).
+const PUNCH: Dictionary[String, Array] = {"ar": [Vector3.ZERO, Vector3.ZERO]}
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
