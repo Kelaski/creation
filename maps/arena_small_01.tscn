@@ -528,9 +528,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0.15, 5.15)
 [node name="PlanterMotel" parent="Props" instance=ExtResource("r48")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.2, 0.15, 5.15)
 
-[node name="PlanterLaundry" parent="Props" instance=ExtResource("r48")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 0.15, -5.15)
-
 [node name="CardboardAlley" parent="Props" instance=ExtResource("r49")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.3, 0.01, -22)
 

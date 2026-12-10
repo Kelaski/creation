@@ -137,7 +137,7 @@ def walk_y(x, z):
 # - the streets took the shelling: two blast holes and smaller ones, the cracks that run from them,
 #   old tar repairs, a manhole and a curb drain on each arm (drains at the curb, grate to the road);
 # - sidewalks: stretches heaved by roots, a dead street tree in its pit on each side of Main Street,
-#   planter boxes at the building line by the shop fronts;
+#   planter boxes at the building line by the south-side fronts;
 # - yards and the alley: what each building threw out the back (bags, boxes, pallets, crates,
 #   drums), where its back door or dumpster is;
 # - lots: tall grass, flowers, stumps and logs where the meadow came back, puddles where the
@@ -170,8 +170,7 @@ GROUND_PROPS = [
     ("WalkBreakA", "walk_break", -24.0, 4.5, 0), ("WalkBreakB", "walk_break", 9.5, -4.5, 180), ("WalkBreakC", "walk_break", 2.0, 17.0, 90),
     ("WalkBreakD", "walk_break", -7.0, -17.0, 90), ("WalkBreakE", "walk_break", 26.5, 4.5, 0),
     ("TreePitA", "tree_pit", -15.0, 4.3, 0), ("TreePitB", "tree_pit", 10.0, 4.3, 90), ("TreePitC", "tree_pit", -25.5, -4.3, 180), ("TreePitD", "tree_pit", 22.5, -4.3, 270),
-    ("PlanterDiner", "planter_box", -27.5, 5.15, 0), ("PlanterGas", "planter_box", -11.5, 5.15, 0), ("PlanterMotel", "planter_box", 18.2, 5.15, 0),
-    ("PlanterLaundry", "planter_box", 6.0, -5.15, 180),   # none at the cinema: standing on one there saw TeamZoneA across the crossing
+    ("PlanterDiner", "planter_box", -27.5, 5.15, 0), ("PlanterGas", "planter_box", -11.5, 5.15, 0), ("PlanterMotel", "planter_box", 18.2, 5.15, 0),   # none on the north walk: standing on one there (laundromat, cinema) saw TeamZoneA across the crossing
     # the alley behind the laundromat and the cinema
     ("CardboardAlley", "cardboard_pile", 13.3, -22.0, 0), ("PalletsAlley", "pallet_stack", 17.0, -22.0, 0), ("CratesAlley", "crate_pile", 19.8, -22.05, 180),
     ("TrashBagsAlley", "trash_bags", 25.2, -22.5, 10), ("LeavesAlley", "leaf_litter", 5.6, -21.7, 180), ("PuddleAlley", "puddle", 16.5, -23.8, 8),

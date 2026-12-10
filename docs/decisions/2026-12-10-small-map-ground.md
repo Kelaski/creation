@@ -16,6 +16,12 @@ can be reopened.
 | Yard and alley props | Solid, low (1.05 m or less), each with collision: trash bags, pallets, crates, oil drums, cardboard, planter boxes, tree pits, stumps, logs | They read as solid, so they are solid; low enough to add no perch or sightline | cover balance is reviewed |
 | Placement rule | Every piece has a reason (see the comments in `tools/blender/small_arena_layout.py`): drains at the curb, tree pits curb-side, planters at the building line, each yard pile by its building's back door or dumpster | keter's brief: explainable placement | |
 
+## Sightlines
+`tests/tools/sightline_probe` against the map before the roundabout, after this work: offset 0
+129 added (the same 129 as before the ground work, all from the removed signal poles), offset 0.5
+134 added (135 before). Two planter boxes first placed on Main Street's north sidewalk (laundromat,
+cinema) were removed: standing on either one gave a new line onto TeamZoneA across the crossing.
+
 ## Open / deferred
 - Road and sidewalk materials themselves are still one tiling texture each; the damage pieces
   break them up. A stain and patch layer in those materials is a possible follow-up.
