@@ -99,14 +99,16 @@ PROPS = [
     # the shelter set back on the paving between the laundromat and the cinema (the sidewalk stays
     # clear), benches and news boxes on the sidewalks (fronts to the road)
     ("BusStop", "bus_stop", 13.0, 0, -6.95, 0),
-    ("BenchMainN", "bench", -12.6, 0, -5.4, 180), ("BenchMainS", "bench", 6.5, 0, 5.4, 0), ("BenchMainW", "bench", -18.0, 0, 5.4, 0),
-    ("BenchMillN", "bench", -7.9, 0, -10.0, -90), ("BenchMillS", "bench", 2.9, 0, 9.5, 90),
-    ("NewsBoxA", "news_box", 2.9, 0, -9.6, 90), ("NewsBoxB", "news_box", -8.0, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.5, 180),
+    ("BenchMainN", "bench", -12.6, 0, -5.2, 180), ("BenchMainS", "bench", 6.5, 0, 5.2, 0), ("BenchMainW", "bench", -18.0, 0, 5.2, 0),
+    ("BenchMillN", "bench", -7.7, 0, -10.0, -90), ("BenchMillS", "bench", 2.7, 0, 9.5, 90),
+    ("NewsBoxA", "news_box", 2.75, 0, -9.6, 90), ("NewsBoxB", "news_box", -7.75, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.25, 180),
     ("HydrantA", "hydrant", -8.1, 0, -3.9, 180), ("HydrantB", "hydrant", 3.1, 0, 3.9, 0), ("HydrantC", "hydrant", 21.0, 0, 3.9, 0), ("HydrantD", "hydrant", -21.0, 0, -3.9, 180),
-    ("TrashA", "trash_can", 3.0, 0, -4.6, 0), ("TrashB", "trash_can", -8.0, 0, 4.6, 0), ("TrashC", "trash_can", 15.4, 0, 5.5, 0), ("TrashD", "trash_can", -15.0, 0, -5.5, 0),
-    # the drill yard behind the fire station
-    ("CarDrill", "car_wreck_dead", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster", -28.0, 0, -22.0, 60), ("HydrantDrillA", "hydrant", -17.0, 0, -20.5, 0),
-    ("HydrantDrillB", "hydrant", -24.5, 0, -21.0, 0), ("TreeDrill", "tree", -13.0, 0, -23.0, 40), ("CarNorth", "car_b", -14.6, 0, -30.2, 62),
+    ("TrashA", "trash_can", 3.0, 0, -4.6, 0), ("TrashB", "trash_can", -8.0, 0, 4.6, 0), ("TrashC", "trash_can", 15.4, 0, 5.2, 0), ("TrashD", "trash_can", -15.0, 0, -5.2, 0),
+    # the drill yard behind the fire station: a concrete drill pad along the back wall with the two
+    # practice hydrants (outlets to the yard) and the station's dumpster square to the wall; the
+    # burn car out on the dirt past the pad
+    ("CarDrill", "car_wreck_dead", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster", -15.2, 0, -19.15, 0), ("HydrantDrillA", "hydrant", -19.5, 0, -21.8, 0),
+    ("HydrantDrillB", "hydrant", -23.5, 0, -21.8, 0), ("TreeDrill", "tree", -13.0, 0, -23.0, 40), ("CarNorth", "car_b", -14.6, 0, -30.2, 62),
     ("RockNorth", "rock", -10.6, 0, -30.8, 30), ("TreeNorth", "tree", -15.0, 0, -33.0, 200),
     # the alley behind the laundromat and the cinema, the overgrown lot
     ("DumpsterLaundry", "dumpster", 3.9, 0, -22.95, 0), ("CarAlley", "car_wreck_dead", 7.4, 0, -22.6, 80), ("DumpsterCinema", "dumpster", 22.9, 0, -22.95, 0),
