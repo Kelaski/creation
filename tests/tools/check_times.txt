@@ -81,3 +81,4 @@ scrapyard_fx_check 5
 robot_view_check 4
 move_round2_check 6
 slide_hop_check 5
+lobby_autostart_check 4
