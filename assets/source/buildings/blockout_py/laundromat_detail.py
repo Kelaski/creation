@@ -351,7 +351,7 @@ vine(WF_W, 10.2, 0.1, 4.5, 7952, spread=0.4)
 for (W, a0, a1, s) in ((WF_B, 3.4, X1, 7961), (WF_W, 5.6, Z1, 7962), (WF_E, 0.0, 7.2, 7963), (WF_F, 0.0, 3.5, 7964), (WF_F, 5.5, X1, 7965)):
     weeds_along(W, a0, a1, s)
 r = rnd(7971)
-for (W, a0, a1) in ((WF_F, 0.0, 5.6), (WF_B, 0.0, X1), (WF_W, 0.0, Z1), (WF_E, 3.4, Z1)):
+for (W, a0, a1) in ((WF_F, 0.0, 5.6), (WF_B, 0.0, X1), (WF_W, 3.2, Z1), (WF_E, 3.4, Z1)):   # none on the torn corner
     a = a0 + 0.4
     while a < a1 - 0.8:
         w = r.uniform(0.3, 0.9)

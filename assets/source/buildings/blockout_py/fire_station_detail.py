@@ -461,7 +461,7 @@ for f in range(3):
             obox("Paper", (px, y0 + (0.023 if y0 == 0.0 else 0.008), pz), (0.11, 0.002, 0.15), "paper", yaw=yaw)
 
 # ---------------------------------------------------------------- pipes, vines, weeds, grime
-downpipe(WS, X1 - 0.75, TOP - 0.55)
+downpipe(WS, X1 - 0.3, TOP - 0.55)   # on the corner pier, clear of the end windows
 downpipe(WN, 0.5, TOP - 0.55)
 downpipe(WN, 8.9, TOP - 0.55)
 downpipe(WE, 0.5, TOP - 0.55)

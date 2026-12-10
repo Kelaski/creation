@@ -67,7 +67,7 @@ S_OPEN, C_OPEN, E_OPEN, V_OPEN, W_OPEN = _win("S"), _win("C"), _win("E"), _win("
 
 # ---------------- Outer walls ----------------
 wall_x("WallFront", 0.0, T, WX, X1, 0.0, TOP, [DOOR_LOBBY, WIN_LOBBY], top_crest=True, high=0.0)
-wall_x("WallBack", Z1 - T, Z1, 0.0, X1, 0.0, TOP, BLOWN_BACK + CORNER_S + S_OPEN, top_crest=True, high=Z1)
+wall_x("WallBack", Z1 - T, Z1, 0.0, X1, 0.0, TOP, BLOWN_BACK + CORNER_S + S_OPEN, crested=CORNER_S, top_crest=True, high=Z1)
 _boards("S", boards_x, Z1, 1)
 court_doors = [(a, b, 4.0 * f, 4.0 * f + 2.3) for ((f, k), (a, b)) in ROOM_DOORS.items()]
 wall_x("WallCourt", CZ, CZ + T, 0.0, WX, 0.0, TOP, BLOWN_FRONT + court_doors + C_OPEN, top_crest=True, high=CZ)
@@ -76,7 +76,7 @@ wall_z("WallEast", X1 - T, X1, 0.0, Z1, 0.0, TOP, E_OPEN, top_crest=True, high=X
 _boards("E", boards_z, X1, 1)
 wall_z("WallWing", WX, WX + T, 0.0, CZ + T, 0.0, TOP, [DOOR_COURT, DOOR_BALC] + V_OPEN, top_crest=True, high=WX)
 _boards("V", boards_z, WX, -1)
-wall_z("WallWest", 0.0, T, CZ, Z1, 0.0, TOP, [SLIDE_HOLE] + CORNER_W + W_OPEN, top_crest=True, high=0.0)
+wall_z("WallWest", 0.0, T, CZ, Z1, 0.0, TOP, [SLIDE_HOLE] + CORNER_W + W_OPEN, crested=CORNER_W, top_crest=True, high=0.0)
 _boards("W", boards_z, 0.0, -1)
 
 # ---------------- Slabs and the stair ----------------

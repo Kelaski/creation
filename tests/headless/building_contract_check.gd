@@ -90,7 +90,7 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"motel": ["FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7", "FloorClutterCol_Rubble_8"],
 	# Booths, the counter with its stools, the back bar, the range and prep table, the fallen roof
 	# slab, a wall AC unit; heaps at the blown end wall and under the caved roof.
-	"diner": ["ClutterCol_BackBar_1", "ClutterCol_Booth_1", "ClutterCol_Booth_2", "ClutterCol_Counter_1", "ClutterCol_FallenRoof_1", "ClutterCol_PrepTable_1", "ClutterCol_Range_1", "ClutterCol_WindowAC_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
+	"diner": ["ClutterCol_BackBar_1", "ClutterCol_Booth_1", "ClutterCol_Booth_2", "ClutterCol_Counter_1", "ClutterCol_FallenRoof_1", "ClutterCol_HoodStack_1", "ClutterCol_PrepTable_1", "ClutterCol_Range_1", "ClutterCol_WindowAC_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
 	# Pumps and the price pylon out front; the wrecked car, bench and tire stack in the bays; a wall
 	# AC unit; heaps at the blown back wall and under the caved roof.
 	"gas_station": ["ClutterCol_Car_1", "ClutterCol_Pump_1", "ClutterCol_Pump_2", "ClutterCol_Pylon_1", "ClutterCol_TireStack_1", "ClutterCol_WindowAC_1", "ClutterCol_Workbench_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
@@ -98,7 +98,7 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	# units; heaps at the blown walls, the torn corner and under the caved floor.
 	"laundromat": ["ClutterCol_Cart_1", "ClutterCol_Dryers_1", "ClutterCol_FoldTable_1", "ClutterCol_Tub_1", "ClutterCol_Washers_1", "ClutterCol_Washers_2", "ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6"],
 	# The torn screen, the fallen roof over the middle seats, the box office; heaps at the blown wall.
-	"cinema": ["ClutterCol_BoxOffice_1", "ClutterCol_FallenRoof_1", "ClutterCol_Screen_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
+	"cinema": ["ClutterCol_BoothBench_1", "ClutterCol_BoxOffice_1", "ClutterCol_FallenRoof_1", "ClutterCol_Projector_1", "ClutterCol_Screen_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
 	"fire_station": ["ClutterCol_Engine_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
 		"FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7"],
 	# Q3 damage: the wreck of the fallen corner by the till (Rubble_2) and under the caved stockroom

@@ -280,8 +280,10 @@ for p in range(10):
 
 # ---------------------------------------------------------------- the projection booth (sealed; seen through its windows)
 box("FloorPlate", T, X1 - T, 4.0, 4.012, T, LZ, "city_lino", collide=False)
-box("ProjectorStand", 5.2, 6.0, 4.012, 4.9, 2.9, 3.6, "cn_dark", collide=False)
-rbox("Projector", 5.25, 5.95, 4.9, 5.5, 2.7, 3.7, 0.06, "steel")
+with clutter("Projector", col=("box", ("ProjectorStand", "Projector")), separate=True):   # solid, like it looks
+    rbox("ProjectorStand", 5.2, 6.0, 4.04, 4.9, 2.9, 3.6, 0.03, "cn_dark")
+    rbox("Projector", 5.25, 5.95, 4.9, 5.5, 2.7, 3.7, 0.06, "steel")
+box("ProjectorFoot", 5.25, 5.95, 4.012, 4.04, 2.95, 3.55, "steel_dk", collide=False)
 tube("ProjectorLens", (5.6, 5.2, 3.7), (5.6, 5.2, 4.0), 0.09, "cn_chrome", 10)
 for (y, z) in ((5.75, 2.95), (5.75, 3.45)):
     tube("FilmReel", (5.55, y, z), (5.65, y, z), 0.22, "cn_can", 14)
@@ -289,7 +291,10 @@ WF("x", LZ, -1).box("ProjectorPort", 5.35, 5.85, 5.0, 5.4, 0.0, 0.03, "cn_dark")
 WF("x", AZ, 1).box("ProjectorPort", 5.35, 5.85, 5.0, 5.4, 0.0, 0.03, "cn_dark")
 for k in range(5):
     tube("FilmCan", (1.2 + 0.05 * (k % 2), 4.012 + 0.07 * k, 3.4), (1.2 + 0.05 * (k % 2), 4.08 + 0.07 * k, 3.4), 0.2, "cn_can", 12)
-box("BoothShelf", 8.0, 10.6, 5.0, 5.06, 3.75, LZ - 0.01, "city_wood_dark", collide=False)
+with clutter("BoothBench", col=("box", ("BoothBench",)), separate=True):   # the rewind bench: solid
+    rbox("BoothBench", 8.0, 10.6, 4.04, 5.06, 3.75, LZ - 0.02, 0.03, "city_wood_dark")
+    for x in (8.06, 10.46):
+        box("BoothBenchFoot", x, x + 0.08, 4.012, 4.04, 3.8, LZ - 0.08, "steel_dk", collide=False)
 for k in range(6):
     tube("FilmCan", (8.25 + 0.4 * k, 5.06, 3.98), (8.25 + 0.4 * k, 5.12, 3.98), 0.17, "cn_can", 12)
 

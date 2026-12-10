@@ -309,8 +309,9 @@ for (W, a0, a1) in ((WF_F, 0.0, X1), (WF_B, 0.0, X1), (WF_E, 0.0, Z1)):
         streak(W, a, a + w, TOP - 0.55 - r.uniform(0.6, 1.2), TOP - 0.86, 0.06)
         a += w + r.uniform(0.8, 2.0)
 # roof: the hood's stack with a rain cap (low), a vent, drains
-box("HoodStack", 6.25, 6.65, ROOF, ROOF + 0.4, 0.34, 0.68, "hood", collide=False)
-obox("HoodStackCap", (6.45, ROOF + 0.45, 0.51), (0.28, 0.03, 0.25), "steel_dk")
+with clutter("HoodStack", col=("hull", ("HoodStack", "HoodStackCap")), separate=True):   # solid, like it looks
+    rbox("HoodStack", 6.25, 6.65, ROOF, ROOF + 0.4, 0.34, 0.68, 0.03, "hood")
+    hull("HoodStackCap", [(x, ROOF + 0.42, z) for x in (6.17, 6.73) for z in (0.26, 0.76)] + [(6.45, ROOF + 0.62, 0.51)], "steel_dk", collide=False)
 tube("Vent", (4.0, ROOF, 4.6), (4.0, ROOF + 0.3, 4.6), 0.08, "steel", 8)
 obox("VentCap", (4.0, ROOF + 0.34, 4.6), (0.16, 0.04, 0.16), "steel", yaw=22)
 for (x, z) in ((0.8, 0.8), (7.8, 5.4)):

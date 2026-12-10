@@ -2237,7 +2237,7 @@ const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
 	# flat slab at 3.2 m, 2 cm over the jump-plus-mantle reach, and saw TeamZoneA). The damage pass
 	# added no clutter top over the rise (its heaps are low).
 	# The rebuilt small map (2026-12-10): the six new buildings' counters, machines, wrecks and ACs.
-	"FireStation": 0, "Motel": 0, "Diner": 7, "GasStation": 5, "Laundromat": 6, "Cinema": 2,
+	"FireStation": 0, "Motel": 0, "Diner": 8, "GasStation": 5, "Laundromat": 6, "Cinema": 4,
 }
 
 

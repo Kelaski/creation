@@ -52,7 +52,7 @@ def markers(group, items):
         node(n, group, "Marker3D", transform=xf(x, y, z))
 markers("TagSpots", [("TagSpot0", -20.5, 12.2, -12.2), ("TagSpotA", -20.0, 0.05, -23.5), ("TagSpotB", -13.6, 0.05, 7.6), ("TagSpotC", 9.4, 0.05, -11.8)])
 markers("TeamZones", [("TeamZoneA", -24.0, 0.05, 16.5), ("TeamZoneB", 18.0, 0.05, -25.0), ("TeamZoneC", 10.0, 0.05, 12.5), ("TeamZoneD", 24.4, 0.05, -9.6)])
-markers("Spawns", [("SpawnA", 30.5, 0.05, -13.5), ("SpawnB", 30.5, 0.05, 13.5), ("SpawnC", 19.5, 0.05, 24.0), ("SpawnD", -10.0, 0.05, -34.5),
+markers("Spawns", [("SpawnA", 30.5, 0.05, -13.5), ("SpawnB", 30.5, 0.05, 13.5), ("SpawnC", 23.5, 0.05, 24.5), ("SpawnD", -10.0, 0.05, -34.5),
                    ("SpawnE", -11.3, 0.05, 23.0), ("SpawnF", -23.5, 0.05, -15.5), ("SpawnG", 7.5, 0.05, 20.0)])
 
 P = "res://props/street/%s.tscn"
