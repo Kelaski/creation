@@ -98,7 +98,8 @@ var _held: Dictionary[int, bool] = {}  ## dead players with the loadout screen o
 var _claims: Dictionary[int, Array] = {}  ## id -> [spawn handed out (Vector3), tick the claim ends]
 var _bubble: Dictionary[int, Array] = {}  ## id -> [host time it ends, shield health left]
 var _bubble_uses: Dictionary[int, int] = {}  ## id -> Bubble uses seen so far (a rise is a new bubble)
-var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved -> tick
+var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved (and "swing<peer>@tick" of bat swing ticks) -> tick
+var _swings: Dictionary[int, Array] = {}  ## peer id -> [the tick their current bat swing began, {victim id: true} it has hurt]
 var _heal_dirty: Dictionary[int, bool] = {}
 var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
 # --- joiners
@@ -140,6 +141,7 @@ func register(p: Player) -> void:
 	var id: int = id_of(p)
 	if _players.get(id) != p:
 		p.weapon.shot.connect(_on_shot.bind(p))
+		p.weapon.swinging.connect(_on_swing.bind(p))
 		p.tree_exiting.connect(unregister.bind(p), CONNECT_ONE_SHOT)
 		_team.connect_player(p)
 		_players[id] = p
@@ -186,6 +188,7 @@ func unregister(p: Player) -> void:
 			d.erase(id)
 		_hazards.forget(id)
 		_team.forget(id)
+		_swings.erase(id)
 		link_view.erase(id)
 
 
@@ -285,11 +288,9 @@ func is_held(id: int) -> bool:
 	return _held.has(id)
 
 
-## Bat momentum damage from the speed the host sees the swinger moving at.
+## Bat momentum damage from the speed (vertical included) the host sees the swinger moving at.
 func bat_damage_for(p: Player) -> float:
-	var w: WeaponStats = p.weapon.stats()
-	var sprint: float = p.motor.tuning.sprint * (w.speed_mult if w != null else 1.0) * p.slots.speed_mult(p.motor)
-	return Weapons.bat_damage(Vector2(p.velocity.x, p.velocity.z).length(), sprint)
+	return Weapons.bat_damage(p.motor.velocity_now().length())
 
 
 # ---- Host: shots
@@ -336,14 +337,7 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 			for h: Dictionary in _hitscan(space, origin, dirs[0], sn.max_range, 1, true, at, skip, ends):
 				_acc(hits, p, h, sn.dmg_head if h.head else (sn.dmg_low if h.low else sn.dmg))
 		"bat":
-			var bat: BatStats = w as BatStats
-			var dmg: float = bat_damage_for(p)
-			var unused := PackedVector3Array()
-			for dir: Vector3 in dirs:
-				var res: Array[Dictionary] = _hitscan(space, origin, dir, bat.reach, 0, false, at, skip, unused)
-				if not res.is_empty():
-					_acc(hits, p, res[0], dmg)
-					break
+			pass  # the swing only shows here; its hit box is tested tick by tick (_on_swing)
 		"gl":
 			_hazards.launch_grenade(p, id, origin, dirs[0].normalized(), space)
 			return
@@ -356,6 +350,49 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 		var cap: float = Weapons.max_damage(weapon) * (_head_mult(p) if head else 1.0)
 		# A sniper headshot always kills: past Bubble, Juggernaut's extra health and any other buff.
 		hurt(vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon, head and weapon == "sniper")
+
+
+## The bat's swing is live on `tick` (PlayerWeapon.swinging): whoever its box touches, as the
+## swinger saw them, is hurt once per swing, with damage from the swinger's speed on this tick.
+## The box starts at the eye and keeps the aim `dir` the swing began with on `start_tick`. A wall
+## between the eye and the body part touched stops the hit (on this tick: a later one may land).
+func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
+	if not multiplayer.is_server():
+		return
+	if p.rollback.is_predicting():
+		return  # stale (guessed) input, as _on_shot
+	var id: int = id_of(p)
+	var key: String = "swing%d@%d" % [id, tick]
+	if _seen.has(key):
+		return  # a replay
+	_seen[key] = tick
+	var bat: BatStats = p.weapon.stats() as BatStats
+	if bat == null or dir.is_zero_approx() or not is_alive(p):
+		return
+	var at: int = _lag.rewind_tick(tick, p.input.view_tick)
+	if _lag.is_too_late(at, int(now_tick.call())):
+		return
+	var swing: Array = _swings.get(id, [])
+	if swing.is_empty() or int(swing[0]) != start_tick:
+		swing = [start_tick, {}]
+		_swings[id] = swing
+	var hurt_already: Dictionary = swing[1]
+	var fwd: Vector3 = dir.normalized()
+	var right: Vector3 = fwd.cross(Vector3.UP)
+	right = right.normalized() if right.length() > 0.001 else Basis(Vector3.UP, p.rotation.y).x  # aiming straight up or down
+	var basis := Basis(right, right.cross(fwd), -fwd)
+	var origin: Vector3 = p.motor.eye_position()
+	var half := Vector3(bat.box_width, bat.box_height, bat.reach) * 0.5
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var dmg: float = clampf(bat_damage_for(p), 0.0, Weapons.max_damage("bat"))
+	for h: Dictionary in _lag.box_players(origin + fwd * half.z, basis, half, at, _skip_for(id)):
+		var vid: int = id_of(h.player)
+		if hurt_already.has(vid):
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, h.point, MASK_WALLS)).is_empty():
+			continue
+		hurt_already[vid] = true
+		hurt(vid, id, dmg, false, "bat")
 
 
 ## Players a ray hits, nearest first, up to where walls stop it. `wall_pierce` walls up to
