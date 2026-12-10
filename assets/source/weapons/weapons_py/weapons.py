@@ -406,9 +406,11 @@ def ar_akm():
     tb((0.0, 0.0, -0.566), (0.0, 0.0, -0.578), 0.0075, "gun_dk", sides=12)    # bore
     bx((0.0, 0.0175, -0.547), (0.004, 0.001, 0.012), "gun_dk")                # brake port on top
     # Trigger guard, trigger, chunky grip with grooves.
-    bx((0.0, -0.06, 0.0025), (0.004, 0.003, 0.0375), "gun_dk")
-    bx((0.0, -0.048, -0.035), (0.004, 0.013, 0.004), "gun_dk")
-    bx((0.0, -0.047, -0.008), (0.003, 0.011, 0.004), "gun_lt", pitch=-20)    # trigger
+    # The guard is a closed loop: up into the receiver in front, back into the grip (no floating bar),
+    # and the trigger hangs free inside it with clearance over the bar (it no longer pokes into it).
+    bx((0.0, -0.0605, 0.0025), (0.0045, 0.0035, 0.0375), "gun_dk")           # bottom bar, its back end in the grip
+    bx((0.0, -0.0485, -0.033), (0.0045, 0.0135, 0.004), "gun_dk")            # front upright
+    bx((0.0, -0.045, -0.006), (0.003, 0.008, 0.004), "gun_lt", pitch=-20)    # trigger, 4 mm over the bar
     grip_with_grooves((0.0, -0.08, 0.062), (0.02, 0.055, 0.026), -18, cap=True, up=0.01)  # top corners over 1 cm up into the receiver
     # Fixed stock dropping away from the receiver, butt plate, sling loop, stickers.
     loft([(0.115, octp(0.022, -0.036, 0.028, 0.008)), (0.2, octp(0.021, -0.055, 0.02, 0.008)),
@@ -422,7 +424,7 @@ def ar_akm():
     curved_mag((0.0, -0.034, -0.074), 8.0, 34.0, 0.16, 0.017, 0.032, 0.027, 0.006, "gun_dk", acc)
     bx((0.0, -0.03, -0.072), (0.006, 0.004, 0.018), "brass", p="Mag")         # top round, up in the receiver
     # Charging handle on the right (racked on an empty reload): a stalk and a round knob.
-    bx((0.0365, 0.022, 0.03), (0.0075, 0.004, 0.005), "gun_dk", p="Charge")
+    bx((0.0359, 0.022, 0.03), (0.0081, 0.004, 0.005), "gun_dk", p="Charge")   # stem down into its slot
     tb((0.042, 0.022, 0.03), (0.052, 0.022, 0.03), 0.0075, "gun_dk", sides=10, p="Charge")
     sights((0.0, RD_Y, 0.07), (0.0, RD_Y, RD_LENS_Z))   # the dot's line; SightFront on the lens
     muzzle(-0.578, 0.0)
@@ -457,18 +459,19 @@ def red_dot():
     tb((-0.0425, -0.017, 0.074), (-0.0475, -0.017, 0.074), 0.005, "acc_ar", sides=10)   # its blue tab
     # The arm climbs hugging the receiver and the dust cover's side, up into the saddle.
     part("Body", hull("P", [(x, y, z) for z in (0.026, 0.078) for (x, y) in
-                            ((-0.026, 0.004), (-0.036, 0.004), (-0.019, 0.029), (-0.017, 0.046),
-                             (-0.017, 0.056), (-0.036, 0.056))], "gun", collide=False))
+                            ((-0.026, 0.004), (-0.038, 0.004), (-0.019, 0.029), (-0.017, 0.046),
+                             (-0.017, 0.056), (-0.038, 0.056))], "gun", collide=False))
     for z in (0.04, 0.064):                                                        # lightening cuts on the arm
-        bx((-0.0363, 0.0275, z), (0.0012, 0.0155, 0.007), "gun_dk")
-    tape_wrap = [(-0.0378, 0.012), (-0.0378, 0.02), (-0.0255, 0.012), (-0.0255, 0.02)]
+        bx((-0.0383, 0.0275, z), (0.0012, 0.0155, 0.007), "gun_dk")
+    tape_wrap = [(-0.0398, 0.012), (-0.0398, 0.02), (-0.0255, 0.012), (-0.0255, 0.02)]
     part("Body", hull("P", [(x, y, z) for z in (0.049, 0.055) for (x, y) in tape_wrap], "tape", collide=False))  # tape round the arm
     # Saddle: one chunky plate straddling the dust cover (its top 0.052), the optic's base.
     def saddle(hw):  # its cheeks run down and in onto the cover's sides, so nothing overhangs a slit
-        return [(-0.0245, 0.036), (0.0245, 0.036), (-hw, 0.05), (hw, 0.05), (-hw, 0.07), (hw, 0.07),
-                (-hw + 0.004, 0.074), (hw - 0.004, 0.074)]
-    loft([(0.022, saddle(0.034)), (0.084, saddle(0.032))], "gun_lt")
-    bx((0.0, 0.06, 0.06), (0.0352, 0.0025, 0.0025), "gun_dk")                     # recoil lug through it
+        return [(-0.0245, 0.036), (0.0245, 0.036), (-hw, 0.05), (hw, 0.05), (-hw, 0.0715), (hw, 0.0715),
+                (-hw + 0.0025, 0.074), (hw - 0.0025, 0.074)]
+    # Wide enough that the hood's posts stand on its flat top, clear of the edge's slope (no clipping).
+    loft([(0.022, saddle(0.0355)), (0.084, saddle(0.0335))], "gun_lt")
+    bx((0.0, 0.06, 0.06), (0.0367, 0.0025, 0.0025), "gun_dk")                     # recoil lug through it
     bx((0.024, 0.0732, 0.0315), (0.006, 0.002, 0.006), "gun")                      # chipped paint, bare metal
     # Hood: a deep sill, two side posts and a round top: a tough, chunky window.
     # The posts stand a touch proud of the round top and run up past its ends, so the joint is a
