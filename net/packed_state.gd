@@ -107,6 +107,58 @@ func unpack(node: Object, data: Variant) -> bool:
 	return true
 
 
+## Whether two values from pack() (or a component's generated code) hold the same state within
+## `eps`: flags, counters and strings equal, floats and vector components at most `eps` apart. For
+## telling a server state that differs from a prediction only by float rounding from one that
+## really differs (Player.prediction_close). `node` gives the fields' types.
+func close(node: Object, a: Variant, b: Variant, eps: float = 0.001) -> bool:
+	if not a is PackedByteArray or not b is PackedByteArray:
+		return false
+	if a == b:
+		return true
+	_learn_types(node)
+	var count: int = _names.size()
+	var mask_len: int = (count + 7) >> 3
+	var ba: PackedByteArray = a
+	var bb: PackedByteArray = b
+	if ba.size() < mask_len or bb.size() < mask_len:
+		return false
+	var sa := StreamPeerBuffer.new()
+	sa.data_array = ba
+	sa.seek(mask_len)
+	var sb := StreamPeerBuffer.new()
+	sb.data_array = bb
+	sb.seek(mask_len)
+	for i: int in count:
+		var in_a: bool = ba[i >> 3] & (1 << (i & 7)) != 0
+		var in_b: bool = bb[i >> 3] & (1 << (i & 7)) != 0
+		match _types[i]:
+			TYPE_BOOL:
+				if in_a != in_b:
+					return false
+			TYPE_INT:
+				if (sa.get_32() if in_a else 0) != (sb.get_32() if in_b else 0):
+					return false
+			TYPE_FLOAT:
+				if absf((sa.get_float() if in_a else 0.0) - (sb.get_float() if in_b else 0.0)) > eps:
+					return false
+			TYPE_VECTOR3:
+				for _k: int in 3:
+					if absf((sa.get_float() if in_a else 0.0) - (sb.get_float() if in_b else 0.0)) > eps:
+						return false
+			TYPE_VECTOR2:
+				for _k: int in 2:
+					if absf((sa.get_float() if in_a else 0.0) - (sb.get_float() if in_b else 0.0)) > eps:
+						return false
+			TYPE_STRING:
+				if (sa.get_utf8_string() if in_a else "") != (sb.get_utf8_string() if in_b else ""):
+					return false
+			_:
+				if (sa.get_var() if in_a else null) != (sb.get_var() if in_b else null):
+					return false
+	return true
+
+
 func _learn_types(node: Object) -> void:
 	if _types.is_empty():
 		for n: StringName in _names:

@@ -24,6 +24,7 @@ any point an enemy sees (`2026-11-12-tag-mode.md`, "Respawn location"). Builds o
   **SpawnD 43%** (north corner of the park, the most open), SpawnE 22%. Longest lines 27 to 61 m.
 
 ## Later
+- `2026-12-10-spawn-anywhere.md` replaces the fixed-marker pick: FFA spawns anywhere on the map. `FfaSpawns.pick` is now only the fallback on maps with no spawn field.
 - `2026-12-05-indoor-markers.md` added SpawnF and SpawnG indoors (7 spawns); `ffa_spawns_check` audits all 7.
 
 ## Open / deferred

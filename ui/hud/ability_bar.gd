@@ -6,8 +6,8 @@ extends Control
 ## cooldown, Reloader, or stack count, Killstreak). Drawn in code from AbilitySlots, which it only
 ## reads: nothing here is in rollback state. Pressing the key while the ability is ready sinks the
 ## slot in (each use does too, so a quick tap shows); pressing it while cooling shakes the slot;
-## pressing it while the ability is already going (UAV pulses, a link) does neither. Each UAV pulse
-## sends a wave out of the slot as it goes out, and Interlink shows a tether while you're linked.
+## pressing it while the ability is already going (UAV, a link) does neither. Using UAV
+## sends a wave out of the slot, and Interlink shows a tether while you're linked.
 ## While an ability with a duration runs (UAV, Hider, Bubble, Phantom, a latched Grapple, a link) the
 ## slot fills amber counter-clockwise from 12 o'clock (Ability.duration_fraction); the cooldown
 ## sweep starts when the time is up.
@@ -18,7 +18,7 @@ const LINE: float = 14.0  ## one line of text under the slot
 const FLASH_TIME: float = 0.35
 const PRESS_IN: float = 0.12  ## how far a pressed slot shrinks (fraction of its size)
 const PRESS_SPEED: float = 30.0  ## how fast it sinks and springs back
-const WAVE_LIFE: float = 1.0  ## UAV: how long one pulse's wave grows and fades
+const WAVE_LIFE: float = 1.0  ## UAV: how long the wave of a use grows and fades
 const SHAKE_TIME: float = 0.3  ## pressed while cooling: how long the slot shakes
 const SHAKE_PX: float = 4.0  ## ...and how far
 
@@ -34,7 +34,7 @@ var _held: bool = false  ## the key was down last frame
 var _push_ok: bool = false  ## this press may push the slot in (it was ready and not already going)
 var _shake: float = 0.0  ## seconds of shake left
 var _pulses: int = 0  ## the uav_pulse_count last seen
-var _waves: Array[float] = []  ## UAV: the age of each pulse's wave still showing
+var _waves: Array[float] = []  ## UAV: the age of each use's wave still showing
 
 
 func _ready() -> void:
@@ -88,9 +88,9 @@ func is_running() -> bool:
 	return _bound() and slots.active != null and slots.active_time > 0.0
 
 
-## UAV with pulses still to come.
+## UAV with its highlight still running.
 func uav_active() -> bool:
-	return _bound() and slots.active is UavAbility and slots.uav_left > 0
+	return _bound() and slots.active is UavAbility and slots.uav_t > 0.0
 
 
 ## Interlink with a link that hasn't broken.
@@ -108,12 +108,12 @@ func shake_left() -> float:
 	return _shake
 
 
-## UAV waves showing (one per recent pulse).
+## UAV waves showing (one per recent use).
 func wave_count() -> int:
 	return _waves.size()
 
 
-## The active ability is already going: running, UAV pulses to come, or a link.
+## The active ability is already going: running, UAV's highlight, or a link.
 func in_use() -> bool:
 	return is_running() or uav_active() or tethered()
 
@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 	_press = move_toward(_press, 1.0 if held and _push_ok else 0.0, PRESS_SPEED * delta)
 	_shake = maxf(_shake - delta, 0.0)
 	if slots.uav_pulse_count > _pulses and slots.active is UavAbility:
-		_waves.append(0.0)  # a pulse just went out
+		_waves.append(0.0)  # UAV just went up
 	_pulses = slots.uav_pulse_count
 	for i: int in range(_waves.size() - 1, -1, -1):
 		_waves[i] += delta
@@ -196,7 +196,7 @@ func _draw() -> void:
 		_slot(pushed, _id(slots.active), active_fraction(), in_use(), _flash / FLASH_TIME, active_text(), 18, duration_fraction())
 		if _press > 0.0:
 			draw_rect(pushed, Color(0, 0, 0, 0.3 * _press))  # pushed in: a little darker
-		for age: float in _waves:  # a UAV pulse leaving: a quick amber flash of the slot
+		for age: float in _waves:  # UAV going up: a quick amber flash of the slot
 			if age < WAVE_LIFE * 0.2:
 				draw_rect(pushed, Color(GameTheme.ACCENT, 0.35 * (1.0 - age / (WAVE_LIFE * 0.2))))
 		_key_tag(r, key_text())
@@ -256,8 +256,8 @@ func _slot(r: Rect2, id: String, frac: float, running: bool, flash: float, text:
 		draw_rect(r.grow(2.0 + 6.0 * (1.0 - flash)), Color(GameTheme.ACCENT, flash), false, 2.0)
 
 
-## UAV: one rounded-square wave per pulse, growing out of the slot and fading, with a quick
-## flash of the slot as the pulse leaves.
+## UAV: one rounded-square wave per use, growing out of the slot and fading, with a quick
+## flash of the slot as it goes up.
 func _draw_waves(r: Rect2) -> void:
 	for age: float in _waves:
 		var f: float = age / WAVE_LIFE

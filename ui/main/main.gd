@@ -212,12 +212,12 @@ func loadout_screen() -> LoadoutScreen:
 
 
 ## The loadout screen over the match, only while our player is dead (and nothing else is open):
-## our respawn waits until it closes. False if it can't open now.
+## our respawn waits until it closes. In Scrapyard also alive, during a break between waves (the
+## pick starts in the break). False if it can't open now.
 func open_loadout() -> bool:
 	if _loadout != null or _match == null or _pause != null or _settings_ui != null or _screen != null:
 		return false
-	var me: Player = _match.local_player()
-	if me == null or me.life.alive:
+	if not _loadout_allowed():
 		return false
 	_loadout = LoadoutScreen.new()
 	_loadout.name = &"LoadoutScreen"
@@ -248,11 +248,18 @@ func _on_loadout_picked(weapon: String, active: String, passive: String) -> void
 	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
 
 
-## The loadout screen closes itself once our player is alive again (a new round's respawn).
+## The loadout screen closes itself once our player is alive again (a new round's respawn), or
+## a Scrapyard break ends.
 func _process(_delta: float) -> void:
 	_log_long_frame()
-	if _loadout != null and (_match == null or _match.local_player() == null or _match.local_player().life.alive):
+	if _loadout != null and not _loadout_allowed():
 		close_loadout()
+
+
+## Our player is dead, or Scrapyard is between waves.
+func _loadout_allowed() -> bool:
+	var me: Player = _match.local_player() if _match != null else null
+	return me != null and (not me.life.alive or _match.loadout_open_alive())
 
 
 ## A frame longer than LONG_FRAME_MS goes in godot.log with what was going on (a playtest's
@@ -513,6 +520,8 @@ func _load_match_covered() -> void:
 		# The map has no camera until our player spawns: draw it (and every gun) now, under the cover
 		var w0: int = Time.get_ticks_msec()
 		await MapWarmup.run(_match, _match.combat().spawn_points)
+		if _match != null and multiplayer.is_server():
+			_match.combat().field_points()  # the host's spawn field, under the cover too
 		if _match != null:
 			StartTrace.mark("warm-up drawn in %d ms (tick %d)" % [Time.get_ticks_msec() - w0, NetworkTime.tick])
 			print("Main: map warm-up drawn in %d ms" % (Time.get_ticks_msec() - w0))

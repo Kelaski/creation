@@ -61,7 +61,9 @@ func _poll_weapon() -> void:
 		ammo_label.text = "-"
 		mag_label.text = "MELEE"
 		ammo_label.modulate = Color.WHITE
-		reload_bar.visible = false
+		# The bar fills until the next swing is ready.
+		reload_bar.visible = _weapon.fire_cd > 0.0
+		reload_bar.value = clampf(1.0 - _weapon.fire_cd / _weapon.shot_interval(), 0.0, 1.0)
 		return
 	ammo_label.text = str(_weapon.ammo)
 	ammo_label.modulate = low_ammo_color if _weapon.ammo <= maxi(1, w.mag / 4) else Color.WHITE

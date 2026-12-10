@@ -142,8 +142,14 @@ extends Resource
 ## Moving this fast or faster into a shut door flings it open: any run (walk 5.0, sprint 7.4), but not
 ## a crouch (2.8) or an aimed walk (3.1), so you can still creep up to a door. Was 5.5 (sprint only).
 @export var door_slam_speed: float = 4.0
-## ...and a door this many seconds ahead at your speed flings open before you reach it.
-@export var door_fling_ahead: float = 0.15
+## ...and a door this many seconds ahead at your speed flings open before you reach it. Was 0.15
+## (about 1.1 m at a sprint); 0.05 is about 0.37 m, and DoorSystem.swing_time (0.06 s) still clears
+## the leaf before you reach it at every speed up to the cap (keter 2026-12-10: "must be closer").
+@export var door_fling_ahead: float = 0.05
+## ...but only when you run directly at it: your movement within this many degrees of straight at
+## the leaf's face, or at the doorway while heading into the leaf (DoorSystem.run_at). A glancing
+## bump stops you like a wall.
+@export var door_fling_cone_deg: float = 30.0
 @export var rocket_flame_time: float = 0.6
 
 

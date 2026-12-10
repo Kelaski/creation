@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1_4fwbn")
 display_name = "Sharpshooter"
+mult = 2.0

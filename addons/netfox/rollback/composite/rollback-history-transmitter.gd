@@ -37,6 +37,11 @@ var _received_state_tick: Dictionary[int, int] = {}
 var other_peers_state_interval: int = 1
 ## [creation patch] See RollbackSynchronizer.view_state_properties.
 var view_state_paths: Array[String] = []
+## [creation patch] See RollbackSynchronizer.owner_state_interval and owner_plain_states.
+var owner_state_interval: int = 1
+var owner_plain_states: bool = false
+## [creation patch] See RollbackSynchronizer.prediction_close.
+var prediction_close: Callable = Callable()
 
 var _is_predicted_tick: bool
 var _is_initialized: bool
@@ -73,8 +78,12 @@ func take_state_mismatch() -> bool:
 ## [creation patch] Notes whether the authoritative `actual` state for `tick` matches what this peer
 ## had predicted (`predicted`, null if it had none).
 func _check_prediction(predicted: _PropertySnapshot, actual: _PropertySnapshot) -> void:
-	if predicted == null or not predicted.equals(actual):
+	if predicted == null:
 		_state_mismatch = true
+	elif not predicted.equals(actual):
+		# See RollbackSynchronizer.prediction_close
+		if not prediction_close.is_valid() or not prediction_close.call(predicted._snapshot, actual._snapshot):
+			_state_mismatch = true
 
 ## [creation patch] See refresh_predicted_copies. `before` is what the history held at `tick`
 ## before the state arrived; `actual` is the state.
@@ -185,11 +194,16 @@ func transmit_state(tick: int) -> void:
 		return
 
 	# Include properties we own
+	# [creation patch] The values just recorded for this tick are taken from the history, not read
+	# from the node again: record_state ran right before this, and reading a packed component
+	# (PackedState) packs it a second time (~100 us per simulated player per tick on the server).
 	var full_state := _PropertySnapshot.new()
+	var recorded := _state_history.get_snapshot(tick)
 
 	for property in _get_owned_state_props():
 		if _should_broadcast(property, tick):
-			full_state.set_value(property.to_string(), property.get_value())
+			var path := property.to_string()
+			full_state.set_value(path, recorded.get_value(path) if recorded.has(path) else property.get_value())
 
 	_on_transmit_state.emit(full_state, tick)
 
@@ -211,7 +225,6 @@ func transmit_state(tick: int) -> void:
 		if not off_tick:
 			# The recorded state where there is one (what the owner gets too), else the node's
 			var view_data: Array = []
-			var recorded := _state_history.get_snapshot(tick)
 			for path in view_state_paths:
 				if recorded.has(path):
 					view_data.append(recorded.get_value(path))
@@ -221,7 +234,10 @@ func transmit_state(tick: int) -> void:
 				if peer != input_owner:
 					_submit_view_state.rpc_id(peer, view_data, tick)
 		if input_owner > 0 and input_owner in _visibility_filter.get_visible_peers():
-			if is_full_state_tick or not _send_diff_state(tick, input_owner):
+			if owner_plain_states:
+				if owner_state_interval <= 1 or posmod(tick, owner_state_interval) == 0:
+					_submit_plain_state.rpc_id(input_owner, _full_state_encoder.encode(tick, _get_owned_state_props()), tick)
+			elif is_full_state_tick or not _send_diff_state(tick, input_owner):
 				_send_full_state(tick, input_owner)
 		if is_full_state_tick and is_sending_diffs:
 			_next_full_state_tick = tick + full_state_interval
@@ -330,27 +346,38 @@ func _submit_input(tick: int, data: Array) -> void:
 # `serialized_state` is a serialized _PropertySnapshot
 @rpc("any_peer", "unreliable_ordered", "call_remote")
 func _submit_full_state(data: Array, tick: int) -> void:
+	var sender := _take_full_state(data, tick)
+	if sender > 0 and NetworkRollback.enable_diff_states:
+		_ack_full_state.rpc_id(sender, tick)
+
+## [creation patch] A full state that is not acknowledged (owner_plain_states).
+@rpc("any_peer", "unreliable_ordered", "call_remote")
+func _submit_plain_state(data: Array, tick: int) -> void:
+	_take_full_state(data, tick)
+
+## [creation patch] (moved out of _submit_full_state) Puts a received full state into the history.
+## Returns its sender, or 0 when it was not taken.
+func _take_full_state(data: Array, tick: int) -> int:
 	if not is_inside_tree():
-		return  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
+		return 0  # [creation patch] out of the tree (a player being taken out): no multiplayer to ask
 	if not _is_initialized:
 		# Settings not processed yet
-		return
+		return 0
 
 	var sender := multiplayer.get_remote_sender_id()
 	if not _take_state_tick(sender, tick):
-		return
+		return 0
 	var snapshot := _full_state_encoder.decode(data, _state_property_config.get_properties_owned_by(sender))
 	var predicted: _PropertySnapshot = _state_history.get_snapshot(tick) if _state_history.has(tick) else null
 	if not _full_state_encoder.apply(tick, snapshot, sender):
 		# Invalid data
-		return
+		return 0
 	var actual: _PropertySnapshot = _state_history.get_snapshot(tick)
 	_check_prediction(predicted, actual)
 
 	_latest_state_tick = tick
 	_refresh_copies(tick, predicted, actual)
-	if NetworkRollback.enable_diff_states:
-		_ack_full_state.rpc_id(sender, tick)
+	return sender
 
 # State is a serialized _PropertySnapshot (Dictionary[String, Variant])
 @rpc("any_peer", "unreliable_ordered", "call_remote")

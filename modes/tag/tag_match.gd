@@ -156,8 +156,15 @@ func on_kill(victim: int, killer: int) -> void:
 	_flush()
 
 
-## Host: where `id` respawns now (TagSpawns.respawn_point, with everyone's place, team and life).
+## Host: where `id` respawns now. Live: anywhere on the map no living enemy sees, far from them and
+## at least tuning.respawn_tag_clear from the tag (Combat.pick_safe_spawn; no pull toward teammates
+## or the runner, docs/decisions/2026-12-10-spawn-anywhere.md). In the PREROUND freeze, or on a map
+## with no spawn field: TagSpawns.respawn_point (near the team), with everyone's place, team and life.
 func respawn_point(id: int) -> Vector3:
+	if state.phase != TagRound.Phase.PREROUND:
+		var safe: Variant = combat.pick_safe_spawn(id, tag_point(), tuning.respawn_tag_clear)
+		if safe is Vector3:
+			return safe
 	var positions: Dictionary[int, Vector3] = {}
 	var teams: Dictionary[int, int] = {}
 	var alive: Dictionary[int, bool] = {}
@@ -169,6 +176,15 @@ func respawn_point(id: int) -> Vector3:
 		teams[pid] = rules.team_of(pid)
 		alive[pid] = combat.is_alive(p)
 	return _spawns.respawn_point(id, rules.team_of(id), state, positions, teams, alive, _space(), combat.occupied_points(id))
+
+
+## Host: where the tag is now: on its runner, or where it lies.
+func tag_point() -> Vector3:
+	if state.holder != 0:
+		var p: Player = combat.player_of(state.holder)
+		if p != null:
+			return p.global_position
+	return state.tag_pos
 
 
 ## The whole state, as the state event carries it.

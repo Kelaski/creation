@@ -264,9 +264,9 @@ func _tag() -> void:
 	await _frames(2)
 
 
-## A configured free-for-all starts every player on one of the chosen arena's Spawns markers (each
-## outside every building, arena_contract_check), not at TestArena's fixed spots, which mean nothing
-## on the city arenas' layouts. Two players, two different markers.
+## A configured free-for-all starts every player on the chosen arena's spawn field (Combat.field_points,
+## docs/decisions/2026-12-10-spawn-anywhere.md), not at TestArena's fixed spots, which mean nothing
+## on the city arenas' layouts. Two players, two spots more than SpawnPicker.SEEN_NEAR apart.
 func _ffa_starts_on_the_arenas_spawns(size: String) -> void:
 	_set_roster({1: _entry("Hosty", "ar", "", "", true), 2: _entry("Bob", "ar", "", "", true)})
 	_lobby.set("phase", 2)
@@ -276,18 +276,16 @@ func _ffa_starts_on_the_arenas_spawns(size: String) -> void:
 	map.configure({"mode": "ffa", "kill_target": 20, "privacy": 1, "map": size}, _lobby.get("roster"))
 	add_child(map)
 	await _frames(3)
-	var marks: Array[Vector3] = []
-	for n: Node in map.get_node(^"Arena/Spawns").get_children():
-		marks.append((n as Marker3D).global_position)
+	var marks: Array[Vector3] = map.get_node(^"Combat").field_points()
 	var at: Array[Vector3] = []
 	for id: int in [1, 2]:
 		var p: Player = _player(map, id)
 		if p != null:
 			at.append(p.position)
 	var on_marks: bool = at.size() == 2 and at.all(func(v: Vector3) -> bool:
-		return marks.any(func(m: Vector3) -> bool: return m.is_equal_approx(v)))
-	_check(on_marks and not at[0].is_equal_approx(at[1]),
-			"%s free-for-all: both players start on different markers of the arena's Spawns (%s)" % [size, at])
+		return marks.any(func(m: Vector3) -> bool: return m.distance_to(v) <= SpawnClearance.NUDGE_REACH))
+	_check(on_marks and at[0].distance_to(at[1]) >= SpawnPicker.SEEN_NEAR,
+			"%s free-for-all: both players start on the arena's spawn field, apart (%s)" % [size, at])
 	map.queue_free()
 	await _frames(2)
 	NetSession.call("_forget", 2)

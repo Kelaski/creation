@@ -149,11 +149,21 @@ func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_flush_steam)
 	party.name = &"Party"
 	add_child(party)
-	if steam.init():
-		party.setup(SteamPartyApi.new(steam))
-		steam.created.connect(_on_steam_created)
-		steam.joined.connect(_on_steam_joined)
-		steam.failed.connect(_on_steam_failed)
+	start_steam()
+
+
+## Turns Steam on and listens to its lobbies (once). A headless game skips Steam unless
+## `headless_too` (the two-PC Steam checks). True if Steam is up.
+func start_steam(headless_too: bool = false) -> bool:
+	if steam.created.is_connected(_on_steam_created):
+		return true
+	if not steam.init(headless_too):
+		return false
+	party.setup(SteamPartyApi.new(steam))
+	steam.created.connect(_on_steam_created)
+	steam.joined.connect(_on_steam_joined)
+	steam.failed.connect(_on_steam_failed)
+	return true
 
 
 func _process(delta: float) -> void:
@@ -165,7 +175,7 @@ func _process(delta: float) -> void:
 	_relay_s = 0.0
 	if multiplayer.get_unique_id() == 1 or not 1 in multiplayer.get_peers():
 		return  # not in (yet): the handshake comes first
-	var ids: PackedInt64Array = steam.member_ids()
+	var ids: PackedInt64Array = steam.playing_member_ids()  # friends only: those the game lets in
 	if ids != _sent_members:
 		_sent_members = ids
 		_net_members.rpc_id(1, ids)

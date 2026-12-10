@@ -25,6 +25,9 @@ Steam").
 | Which invites count | Only lobbies tagged as this game (`game` = `creation`): app 480 is shared with other games | Same filter as the browser | the game gets its own app id |
 | Netcode | None of this touches the match: Steam friends and lobby calls only, all inside `SteamLobbies` | — | — |
 
+Changed 2026-12-10: friends-only lobbies no longer use Steam's friends-only type (a host with a hidden
+game never showed); see `2026-12-10-friends-lobbies.md`.
+
 ## Open / deferred
 - **Assumed:** the invite card goes away after 15 s; a newer invite replaces the one showing.
 - **Assumed:** the Steam overlay invite window is no longer used (the new list replaces it).
