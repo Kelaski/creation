@@ -9,13 +9,15 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray", &"self_kill",
 ]
+## Actions only dev builds have (DevBalance.enabled): a live build never lists them.
+const DEV_ACTIONS: Array[StringName] = [&"self_kill"]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
-	&"loadout": "Loadout (while dead)", &"spray": "Spray",
+	&"loadout": "Loadout (while dead)", &"spray": "Spray", &"self_kill": "Kill yourself (dev)",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
@@ -618,6 +620,13 @@ static func slots(action: StringName) -> Array:
 	return out
 
 
+## The actions this build has: ACTIONS, without DEV_ACTIONS in a live build.
+static func shown_actions() -> Array[StringName]:
+	if DevBalance.enabled():
+		return ACTIONS.duplicate()
+	return ACTIONS.filter(func(a: StringName) -> bool: return not a in DEV_ACTIONS)
+
+
 ## Binds `event` to `action`'s slot. The event leaves every other action (and the action's other
 ## slot) that had it; returns the other actions that lost it, so the screen can name the clash.
 static func bind_slot(action: StringName, slot: int, event: InputEvent) -> Array[StringName]:
@@ -625,7 +634,7 @@ static func bind_slot(action: StringName, slot: int, event: InputEvent) -> Array
 	var lost: Array[StringName] = []
 	if slot < 0 or slot >= SLOTS or _event_string(event) == "":
 		return lost
-	for other: StringName in ACTIONS:
+	for other: StringName in shown_actions():
 		var cur: Array = slots(other)
 		var changed: bool = false
 		for i: int in SLOTS:
