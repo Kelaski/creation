@@ -12,6 +12,7 @@ extends Node3D
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_SOLID: int = 16  ## Motor.L_SOLID
 const CLUTTER_COL: String = "ClutterCol_"  ## building_post_import.CLUTTER_COL
+const FLOOR_CLUTTER_COL: String = "FloorClutterCol_"  ## its walkable kind (heaps)
 ## A clutter piece this far or more over the surface under it is overhead (player height 1.8 m plus
 ## headroom): out of the footprint.
 const OVERHEAD_CLEAR: float = 2.2
@@ -93,7 +94,7 @@ func sign_label() -> Label3D:
 func footprint() -> PackedVector2Array:
 	var pts: PackedVector2Array = PackedVector2Array()
 	for s: CollisionShape3D in _shapes():
-		if (s.get_parent() as StaticBody3D).collision_layer & L_SOLID != 0 or _is_clutter(s):
+		if (s.get_parent() as StaticBody3D).collision_layer & L_SOLID != 0 or _is_clutter(s) or _is_heap(s):
 			continue
 		var xf: Transform3D = s.global_transform
 		for v: Vector3 in _shape_points(s.shape):
@@ -109,7 +110,7 @@ func footprint_parts() -> Array[PackedVector2Array]:
 	var by_body: Dictionary = {}
 	for s: CollisionShape3D in _shapes():
 		var body: StaticBody3D = s.get_parent() as StaticBody3D
-		if body.collision_layer & L_SOLID != 0 or _is_clutter(s):
+		if body.collision_layer & L_SOLID != 0 or _is_clutter(s) or _is_heap(s):
 			continue
 		var pts: PackedVector2Array = by_body.get(body, PackedVector2Array()) as PackedVector2Array
 		var xf: Transform3D = s.global_transform
@@ -175,6 +176,12 @@ func _shapes() -> Array[CollisionShape3D]:
 ## a tire, a can, a hose reel, rubble, the parapet urns) counts like any other collision.
 func _is_clutter(s: CollisionShape3D) -> bool:
 	return is_overhead_clutter(s.get_parent() as StaticBody3D)
+
+
+## True for a walkable heap's shape (FloorClutterCol_*: rubble you run over, spilled out of a
+## blown wall): like the ground under a building, it does not widen the outline used for spacing.
+func _is_heap(s: CollisionShape3D) -> bool:
+	return String(s.get_parent().name).begins_with(FLOOR_CLUTTER_COL)
 
 
 ## True for a solid clutter body (ClutterCol_* / FloorClutterCol_*, building_post_import) hung

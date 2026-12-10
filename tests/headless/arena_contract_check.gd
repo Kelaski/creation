@@ -17,12 +17,12 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## Small is modeled (Building nodes, the contract path): entries {type, floors, roof_access} in
 ## Buildings child order; the school (anchor) and the library carry the two roof routes.
 const SMALL_ROSTER: Array[Dictionary] = [
-	{"type": &"school", "floors": 3, "roof_access": true}, # anchor
-	{"type": &"arcade", "floors": 2, "roof_access": false},
-	{"type": &"house_north", "floors": 2, "roof_access": false},
-	{"type": &"corner_store", "floors": 1, "roof_access": false},
-	{"type": &"library", "floors": 2, "roof_access": true},
-	{"type": &"bungalow", "floors": 1, "roof_access": false},
+	{"type": &"fire_station", "floors": 3, "roof_access": true}, # anchor
+	{"type": &"motel", "floors": 2, "roof_access": true},
+	{"type": &"diner", "floors": 1, "roof_access": false},
+	{"type": &"gas_station", "floors": 1, "roof_access": false},
+	{"type": &"laundromat", "floors": 2, "roof_access": false},
+	{"type": &"cinema", "floors": 2, "roof_access": false},
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"type": &"mall", "floors": 4, "roof_access": true}, # anchor
@@ -273,7 +273,7 @@ const MARKER_FLOOR_GAP: float = 0.3
 const MARKER_CEILING_MAX: float = 6.0
 const MARKER_LIGHT_RADIUS: float = 10.0
 ## Indoor markers the small arena must have (the decision's picks), so the rule can't pass vacuously.
-const SMALL_INDOOR_MARKERS: Array[String] = ["TagSpotC", "TeamZoneD", "SpawnF", "SpawnG"]
+const SMALL_INDOOR_MARKERS: Array[String] = ["TagSpotC", "TeamZoneD", "SpawnE", "SpawnF", "SpawnG"]
 
 
 func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
@@ -1534,6 +1534,7 @@ func _selftest_building_contract() -> void:
 # Run for every arena with a Streets (CityStreets) node; a no-op for arenas without one.
 
 ## The band between street_radius and the Floor edge (Global Constraints): roads stay out of it.
+const OPEN_EDGE_ARENAS: Array[String] = ["small"]
 const MIN_RIM_BAND: float = 10.0
 ## Smallest park lawn side per arena size (Global Constraints).
 const PARK_LAWN_MIN: Dictionary = {"small": 20.0, "medium": 26.0, "large": 34.0}
@@ -1567,8 +1568,12 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_nothing_on_roads(arena, streets, size_name)
 	_check_markers_off_roads(arena, streets, size_name)
 	_check_buildings_on_blocks(arena, streets, floor_radius, size_name)
-	_check_park_block(arena, streets, floor_radius, size_name)
-	_check_rim_filled(arena, streets, floor_radius, size_name)
+	# The rebuilt small map (docs/decisions/2026-12-10-small-map-redesign.md, plan v5) has no park
+	# block and no filled rim band: an overgrown square on the crossing, lots behind the buildings
+	# and an open edge loop with a few fill pieces.
+	if not OPEN_EDGE_ARENAS.has(size_name):
+		_check_park_block(arena, streets, floor_radius, size_name)
+		_check_rim_filled(arena, streets, floor_radius, size_name)
 	_check_rim_boards(arena, size_name)
 	_check_rim_boards_clear_buildings(arena, size_name)
 	_check_bus_stops_face_roads(arena, streets, size_name)
@@ -2231,7 +2236,8 @@ const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
 	# Bun door hoods all fall 52 degrees and have no standable top (Q3 fix round 1: the canopy was a
 	# flat slab at 3.2 m, 2 cm over the jump-plus-mantle reach, and saw TeamZoneA). The damage pass
 	# added no clutter top over the rise (its heaps are low).
-	"School": 7, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
+	# The rebuilt small map (2026-12-10): the six new buildings' counters, machines, wrecks and ACs.
+	"FireStation": 0, "Motel": 0, "Diner": 7, "GasStation": 5, "Laundromat": 6, "Cinema": 2,
 }
 
 
@@ -2329,9 +2335,6 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 ## all. Negatives: a point 3 m up 10 m from SpawnA is caught, and the sampler still finds standable
 ## wall tops (the parapets of roofs no spawn sees), so the body filter cannot pass vacuously.
 const WALL_DAMAGE: Dictionary[String, Array] = {
-	"HouseNorth": [Rect2(7.35, 26.8, 1.0, 3.2), Rect2(5.2, 29.35, 3.15, 0.65)],
-	"CornerStore": [Rect2(-17.65, -26.85, 1.0, 4.25), Rect2(-21.2, -26.85, 4.55, 1.0), Rect2(-26.85, -24.4, 1.0, 1.6), Rect2(-25.4, -26.85, 1.2, 1.0)],
-	"Arcade": [Rect2(33.35, 10.4, 1.0, 2.6), Rect2(31.6, 12.35, 2.4, 1.0)],
 }
 const WALL_TOP_RISE: float = 0.4
 const WALL_TOPS_MIN: int = 5  ## standable wall tops the sampler must still find (filter negative)

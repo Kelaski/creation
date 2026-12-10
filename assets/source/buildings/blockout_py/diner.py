@@ -62,6 +62,9 @@ slab("Roof", T, X1 - T, T, Z1 - T, ROOF, [CAVE], mkey="roof")
 # ---------------- Markers ----------------
 # The sign hangs on the pediment over the door.
 empty("Sign", (4.3, 4.05, 0.0), 0.0)
+# The way in (no stair: the roof is no direct roof access).
+empty("Stair0", (5.0, 0.0, -1.0))
+empty("Stair1", (5.0, 0.0, 1.5))
 room(T, X1 - T, 0.0, ROOF, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "diner_detail.py").read())

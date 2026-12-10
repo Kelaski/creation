@@ -93,6 +93,14 @@ wall_z("WallApt", AX, AX + T, T, PZ, 4.0, 7.7, [], mkey="inner")
 # ---------------- Markers ----------------
 # The sign hangs between the shop windows and the apartments' sills.
 empty("Sign", (4.5, 3.55, 0.0), 0.0)
+# The way up to the apartments: street door, wash hall, the back door, the corridor, the stair.
+empty("Stair0", (4.5, 0.0, -1.0))
+empty("Stair1", (3.7, 0.0, 1.6))
+empty("Stair2", (3.8, 0.0, 6.5))
+empty("Stair3", (4.0, 0.0, 8.3))
+empty("Stair4", (8.2, 0.0, 8.3))
+empty("Stair5", (8.2, 0.0, 9.9))
+empty("Stair6", (1.8, 4.0, 9.9))
 room(T, X1 - T, 0.0, 8.0, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "laundromat_detail.py").read())

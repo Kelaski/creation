@@ -80,6 +80,9 @@ box("FloorIsland", ISLAND[0], ISLAND[1], 0.0, 0.15, ISLAND[2], ISLAND[3], "floor
 # ---------------- Markers ----------------
 # The sign hangs over the bay doors.
 empty("Sign", (3.6, 3.9, GZ0), 0.0)
+# The way in: under the canopy, through bay A (no stair: the roof is no direct roof access).
+empty("Stair0", (2.1, 0.0, 6.8))
+empty("Stair1", (2.1, 0.0, 8.6))
 room(T, X1 - T, 0.0, ROOF, GZ0 + T, GZ1 - T)
 if DETAIL:
     exec(open(PY + "gas_station_detail.py").read())

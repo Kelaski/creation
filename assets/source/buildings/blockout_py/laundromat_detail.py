@@ -149,7 +149,7 @@ for k in range(5):
     tube("Rebar", (CORNER[0], 7.85, z), (CORNER[0] + r.uniform(0.15, 0.45), 7.85 - r.uniform(0.2, 0.55), z + r.uniform(-0.15, 0.15)), 0.012, "rust", 4)
 obox("HangingSlab", (7.6, 7.85, CORNER[3] - 0.35), (0.6, 0.12, 0.35), "city_concrete", pitch=-48, pivot=(7.6, 7.85, CORNER[3]))
 rubble((7.7, 4.0, 1.3), 0.8, 7552, n=10, h=0.3)
-rubble((X1 + 0.8, 0.0, -0.6), 1.1, 7553, n=11, h=0.3)
+rubble((X1 - 0.9, 0.0, -0.95), 0.8, 7553, n=9, h=0.28)   # kept off the side street's pavement
 
 
 # ---------------------------------------------------------------- apartment A's caved floor, the tub

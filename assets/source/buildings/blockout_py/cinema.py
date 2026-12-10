@@ -73,6 +73,9 @@ hull("RoofMarquee", [(x, MARQ_Y[0], z) for x in MARQ[:2] for z in MARQ[2:]] + [(
 # ---------------- Markers ----------------
 # The sign hangs high on the front, over the marquee.
 empty("Sign", (5.0, 6.95, 0.0), 0.0)
+# The way in (no stair: the roof is no direct roof access).
+empty("Stair0", (3.7, 0.0, -1.0))
+empty("Stair1", (3.7, 0.0, 1.6))
 room(T, X1 - T, 0.0, ROOF, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "cinema_detail.py").read())

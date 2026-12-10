@@ -29,7 +29,7 @@ def _rule(shell, base, c, n):
         return None
     if base == "Post":
         return "city_paintwood"
-    if base == "Balcony":
+    if base == "FloorBalcony":
         return "city_concrete" if n.y > 0.9 else "city_plaster"
     if shell in ("wall", "inner"):
         if n.y > 0.9:
@@ -163,8 +163,7 @@ for (W, opens) in OPEN_SETS:
         i += 1
 window_open(WF_F, WIN_LOBBY[0], WIN_LOBBY[1], WIN_LOBBY[2], WIN_LOBBY[3], T, 4390)
 # Wall AC units under two back windows (solid).
-ac_unit(WF_B, 10.7, 4.25, 4401)
-ac_unit(WF_E, 12.4, 4.25, 4402)
+# No wall air conditioners here: on the back and the east side each one stood over a spawn.
 
 # ---------------------------------------------------------------- doors
 doorway(WF_F, DOOR_LOBBY[0], DOOR_LOBBY[1], 2.4, T, mk="frame", step=0.7, state="empty")
@@ -218,7 +217,7 @@ for k in range(6):
     tube("Rebar", (CORNER[1], 7.85, z), (CORNER[1] - r.uniform(0.15, 0.45), 7.85 - r.uniform(0.2, 0.55), z + r.uniform(-0.15, 0.15)), 0.012, "rust", 4)
 obox("HangingSlab", (1.9, 7.85, CORNER[2] + 0.35), (0.7, 0.12, 0.35), "city_concrete", pitch=48, pivot=(1.9, 7.85, CORNER[2]))
 rubble((1.7, 4.0, 14.9), 1.0, 4552, n=11, h=0.3)
-rubble((-0.9, 0.0, Z1 + 0.4), 1.1, 4553, n=11, h=0.3)
+rubble((0.5, 0.0, Z1 + 0.9), 0.9, 4553, n=10, h=0.3)   # behind the corner, off the side street's pavement
 
 # ---------------------------------------------------------------- room 202: the caved roof and floor
 def _torn_edge(hole, y, seed):

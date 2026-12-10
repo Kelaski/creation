@@ -98,7 +98,7 @@ box("WallRail", HATCH[1], HATCH[1] + 0.1, 8.0, 9.0, HATCH[2], HATCH[3], "inner")
 box("WallRail", HATCH[0] - 0.1, HATCH[1] + 0.1, 8.0, 9.0, HATCH[3], HATCH[3] + 0.1, "inner")
 # The balcony walk along the upstairs doors, on posts; its rail is gone over the blast.
 BALC = (0.0, WX, 8.6, CZ)
-slab("Balcony", BALC[0], BALC[1], BALC[2], BALC[3], 4.0)
+slab("FloorBalcony", BALC[0], BALC[1], BALC[2], BALC[3], 4.0)   # a walkway: a floor, like the rooms behind it
 RAIL_GAP = (5.2, 7.7)
 box("WallRail", 0.0, RAIL_GAP[0], 4.0, 5.0, 8.6, 8.7, "inner")
 box("WallRail", RAIL_GAP[1], WX, 4.0, 5.0, 8.6, 8.7, "inner")
