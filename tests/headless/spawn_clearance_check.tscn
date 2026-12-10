@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/spawn_clearance_check.gd" id="1_spclr"]
+
+[node name="SpawnClearanceCheck" type="Node"]
+script = ExtResource("1_spclr")

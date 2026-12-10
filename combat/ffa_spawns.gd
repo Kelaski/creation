@@ -11,9 +11,13 @@ extends RefCounted
 
 ## The spawn for a player whose living enemies stand at `enemies` (their feet). With no enemies,
 ## the first spawn; with no spawns, Vector3.ZERO. A null `space` checks distance only.
-static func pick(spawns: Array[Vector3], enemies: Array[Vector3], space: PhysicsDirectSpaceState3D) -> Vector3:
-	if spawns.is_empty():
+## Given a space, each spawn goes through SpawnClearance.settle first: one blocked by a wall or
+## prop, or stood on by one of `occupied` (other players, spawns handed out), is nudged to free
+## floor beside it, or dropped if there is none.
+static func pick(raw: Array[Vector3], enemies: Array[Vector3], space: PhysicsDirectSpaceState3D, occupied: Array[Vector3] = []) -> Vector3:
+	if raw.is_empty():
 		return Vector3.ZERO
+	var spawns: Array[Vector3] = raw if space == null else settled(raw, space, occupied)
 	var best_unseen: int = -1
 	var best_unseen_d: float = -1.0
 	var best_seen: int = 0
@@ -51,3 +55,18 @@ static func seen(spawn: Vector3, enemies: Array[Vector3], space: PhysicsDirectSp
 static func sees(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from + Vector3(0, TagSpawns.EYE_HEIGHT, 0), to + Vector3(0, TagSpawns.TARGET_HEIGHT, 0), Combat.MASK_WALLS)
 	return space.intersect_ray(q).is_empty()
+
+
+## `spawns` each settled (SpawnClearance.settle) clear of walls and of `occupied`, the ones with no
+## room left out. If that leaves none, settled clear of walls only (players would overlap, but
+## not a wall); if still none, `spawns` as they are.
+static func settled(spawns: Array[Vector3], space: PhysicsDirectSpaceState3D, occupied: Array[Vector3]) -> Array[Vector3]:
+	for others: Array[Vector3] in [occupied, [] as Array[Vector3]]:
+		var out: Array[Vector3] = []
+		for s: Vector3 in spawns:
+			var at: Variant = SpawnClearance.settle(space, s, others)
+			if at != null:
+				out.append(at as Vector3)
+		if not out.is_empty():
+			return out
+	return spawns

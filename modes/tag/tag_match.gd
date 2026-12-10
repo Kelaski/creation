@@ -168,7 +168,7 @@ func respawn_point(id: int) -> Vector3:
 		positions[pid] = p.global_position
 		teams[pid] = rules.team_of(pid)
 		alive[pid] = combat.is_alive(p)
-	return _spawns.respawn_point(id, rules.team_of(id), state, positions, teams, alive, _space())
+	return _spawns.respawn_point(id, rules.team_of(id), state, positions, teams, alive, _space(), combat.occupied_points(id))
 
 
 ## The whole state, as the state event carries it.

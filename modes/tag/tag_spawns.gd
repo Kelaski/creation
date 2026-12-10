@@ -48,8 +48,9 @@ const UNEVEN_PENALTY: float = 100.0
 ## medium, 69 m large).
 const FLOOR_UP: float = 1.0
 const FLOOR_DOWN: float = 100.0
-const CAPSULE_RADIUS: float = 0.42
-const CAPSULE_HEIGHT: float = 1.75
+## A standing player's test capsule (SpawnClearance's, kept here for the checks that size by it).
+const CAPSULE_RADIUS: float = SpawnClearance.RADIUS
+const CAPSULE_HEIGHT: float = SpawnClearance.HEIGHT
 
 ## The source of the score jitter. Tests set its seed for a repeatable run.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -64,7 +65,6 @@ var _used_spots: Array[int] = []
 ## The zone each team started last round in (index = team). Empty before the first round.
 var _last_zones: Array[int] = []
 var _last_spot: int = -1
-var _capsule: CapsuleShape3D = CapsuleShape3D.new()
 
 
 func _init(tuning: TagTuning, spots: Array[Vector3], zones: Array[Vector3], zone_dist: float = DEFAULT_MIN_ZONE_DIST) -> void:
@@ -72,8 +72,6 @@ func _init(tuning: TagTuning, spots: Array[Vector3], zones: Array[Vector3], zone
 	_spots = spots
 	_zones = zones
 	self.min_zone_dist = zone_dist
-	_capsule.radius = CAPSULE_RADIUS
-	_capsule.height = CAPSULE_HEIGHT
 
 
 ## Forget the zones and spots used (a new match).
@@ -162,7 +160,8 @@ func ring(center: Vector3, count: int, space: PhysicsDirectSpaceState3D = null) 
 ## Standable points are tried ring by ring outward from the anchor. The nearest ring with a
 ## point no living enemy sees wins, and in it the point farthest from the nearest living enemy.
 ## If every point out to 30 m is seen: the one farthest from the nearest living enemy.
-func respawn_point(id: int, team: int, state: TagRound, positions: Dictionary[int, Vector3], teams: Dictionary[int, int], alive: Dictionary[int, bool], space: PhysicsDirectSpaceState3D) -> Vector3:
+## A point one of `occupied` stands on (other players, respawns handed out) is never used.
+func respawn_point(id: int, team: int, state: TagRound, positions: Dictionary[int, Vector3], teams: Dictionary[int, int], alive: Dictionary[int, bool], space: PhysicsDirectSpaceState3D, occupied: Array[Vector3] = []) -> Vector3:
 	var found: Array = _anchor(id, team, state, positions, teams, alive)
 	var anchor: Vector3 = found[0] as Vector3
 	var min_dist: float = found[1] as float
@@ -179,7 +178,7 @@ func respawn_point(id: int, team: int, state: TagRound, positions: Dictionary[in
 		var best_unseen_d: float = -1.0
 		for p: Vector3 in _ring_points(anchor, r, RESPAWN_STEP):
 			var f: Variant = _standable(space, p)
-			if f == null:
+			if f == null or SpawnClearance.is_occupied(f as Vector3, occupied):
 				continue
 			var pt: Vector3 = f as Vector3
 			var nearest: float = INF
@@ -199,7 +198,10 @@ func respawn_point(id: int, team: int, state: TagRound, positions: Dictionary[in
 	if best_seen != null:
 		return best_seen as Vector3
 	var under: Variant = floor_below(space, anchor)
-	return under as Vector3 if under != null else anchor
+	if under == null:
+		return anchor
+	var free: Variant = SpawnClearance.settle(space, under as Vector3, occupied)
+	return free as Vector3 if free != null else under as Vector3
 
 
 ## The first world point under `pos` (a ray from 1 m above it to 40 m below), or null.
@@ -276,11 +278,7 @@ func _probes_see_each_other(pa: Array[Vector3], pb: Array[Vector3], space: Physi
 
 ## No wall or other solid where a player would stand at pos.
 func _is_free(space: PhysicsDirectSpaceState3D, pos: Vector3) -> bool:
-	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
-	q.shape = _capsule
-	q.transform = Transform3D(Basis.IDENTITY, pos + Vector3(0, CAPSULE_HEIGHT * 0.5 + 0.075, 0))
-	q.collision_mask = Combat.MASK_WALLS
-	return space.intersect_shape(q, 1).is_empty()
+	return SpawnClearance.is_free(space, pos)
 
 
 ## Best first: lowest score, then lowest zone, zone and spot indices (so ties are by index).
