@@ -51,6 +51,42 @@ static func ray(from: Vector3, dir: Vector3, feet: Vector3, yaw: float, crouched
 	return best
 
 
+## The part nearest the middle of a box that the box touches, on a player standing at `feet`,
+## turned `yaw`, crouched or not: {"point": the nearest point of that part's core (world), "part":
+## name}, or {} if the box touches no part. The box is centered on `center`, turned by `basis`
+## (orthonormal), with half sizes `half` along the basis' axes. For the bat's swing.
+static func box(center: Vector3, basis: Basis, half: Vector3, feet: Vector3, yaw: float, crouched: bool) -> Dictionary:
+	var to_box: Basis = basis.transposed()
+	var from_local := Basis(Vector3.UP, yaw)
+	var best: Dictionary = {}
+	var best_d: float = INF
+	for part: Dictionary in PARTS:
+		var seg: Array[Vector3] = segment(part, 1.0 if crouched else 0.0)
+		var a: Vector3 = to_box * (feet + from_local * seg[0] - center)
+		var b: Vector3 = to_box * (feet + from_local * seg[1] - center)
+		# The distance from a point moving along a..b to the box is convex: narrow in on its lowest.
+		var lo: float = 0.0
+		var hi: float = 1.0
+		for i: int in 24:
+			var m1: float = lo + (hi - lo) / 3.0
+			var m2: float = hi - (hi - lo) / 3.0
+			if _box_dist(a.lerp(b, m1), half) <= _box_dist(a.lerp(b, m2), half):
+				hi = m2
+			else:
+				lo = m1
+		var t: float = (lo + hi) * 0.5
+		var d: float = _box_dist(a.lerp(b, t), half)
+		if d <= float(part.r) and d < best_d:
+			best_d = d
+			best = {"point": feet + from_local * seg[0].lerp(seg[1], t), "part": part.name}
+	return best
+
+
+## Distance from p to the box of half sizes `half` centered on the origin (0 inside).
+static func _box_dist(p: Vector3, half: Vector3) -> float:
+	return (p.abs() - half).max(Vector3.ZERO).length()
+
+
 ## A part's core segment [a, b] at crouch blend `c` (0 standing, 1 crouched), in player space.
 static func segment(part: Dictionary, c: float) -> Array[Vector3]:
 	var x: Transform3D = part_transform(part, c)

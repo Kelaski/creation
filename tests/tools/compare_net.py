@@ -59,6 +59,7 @@ def read(path):
     extra["CLK"] = {}
     extra["TAG"], extra["TAGEV"], extra["TEAM"] = {}, [], {}
     extra["DOOR"] = {}
+    extra["SWING"] = []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             parts = line.split()
@@ -92,6 +93,8 @@ def read(path):
                 extra.setdefault("TAGJOIN", tuple(int(v) for v in parts[1:]))
             elif parts[0] == "DOOR" and len(parts) == 4:
                 extra["DOOR"][int(parts[1])] = (float(parts[2]), int(parts[3]))
+            elif parts[0] == "SWING" and len(parts) == 2:
+                extra["SWING"].append(int(parts[1]))
             elif parts[0] == "TEAM" and len(parts) == 3:
                 extra["TEAM"][int(parts[1])] = int(parts[2])
             elif parts[0] in ("ME", "TRACK") and len(parts) == 2:
@@ -299,6 +302,7 @@ def main():
     ap.add_argument("--dead-join", action="store_true", help="check the joiner's view of the dead-then-respawned host player's health")
     ap.add_argument("--tag", action="store_true", help="check the joiner's copy of the tag state (see above)")
     ap.add_argument("--door", action="store_true", help="check a door opened by the joiner (net_check --door)")
+    ap.add_argument("--bat", action="store_true", help="the movement track with bat swings (net_check --bat): the swings happened")
     ap.add_argument("--min-hit", type=float, default=1.0, help="with --combat: share of aimed shots that must hit")
     ap.add_argument("--max-view-lag", type=int, default=6, help="with --combat: most ticks view_tick may trail the current tick")
     a = ap.parse_args()
@@ -351,6 +355,9 @@ def main():
         check_tag(hx, cx, client, check, settle)
     elif a.door:
         check_door(hx, cx, client, check)
+    elif a.bat:
+        swings = cx.get("SWING", [])
+        check(len(swings) >= 6, "the joiner swung the bat %d times along the track (at least 6)" % len(swings))
     elif len(hp) == 6:
         moved = math.dist((hp[0], hp[2]), (hp[3], hp[5]))  # along the ground: it settles onto the floor from its spawn height
         check(moved < 0.01 and passed < hp[5] - 1.0, "players_pass_through (host player moved %.3f m; client reached z %.2f)" % (moved, passed))

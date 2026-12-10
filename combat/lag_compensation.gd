@@ -106,6 +106,31 @@ func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, ski
 	return out
 
 
+## Players a box touches as the swinger saw them (the bat's swing): {player, point, part}, `point`
+## on the body part nearest the box's middle. The box is centered on `center`, turned by `basis`,
+## with half sizes `half`. `at_tick`, each player's own lateness and `skip` as ray_players.
+func box_players(center: Vector3, basis: Basis, half: Vector3, at_tick: int, skip: Callable) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var entries: Dictionary = _entries_at(at_tick)
+	var far: float = half.length() + 3.0  # no part of a body is this far from its feet
+	for id: int in entries:
+		var e: Dictionary = entries[id]
+		var lag: int = roundi(float(e.get("lag", 0.0)))
+		if lag > 0:
+			e = _entries_at(at_tick - lag).get(id, e)
+		var who: Variant = e.player  # untyped first: a player who has left is a freed instance here
+		if not is_instance_valid(who) or not e.alive:
+			continue
+		var p: Player = who
+		var feet: Vector3 = e.pos
+		if feet.distance_to(center) > far or skip.call(p):
+			continue
+		var hb: Dictionary = PlayerHitboxes.box(center, basis, half, feet, float(e.get("yaw", 0.0)), e.crouched)
+		if not hb.is_empty():
+			out.append({"player": p, "point": hb.point, "part": hb.part})
+	return out
+
+
 ## The point of the player's body (as it was at `at_tick`) nearest to p, for blasts. If the
 ## player has no record, their current position is used.
 func body_point_near(player: Player, at_tick: int, p: Vector3) -> Vector3:
