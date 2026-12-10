@@ -175,7 +175,7 @@ func _process(delta: float) -> void:
 	_relay_s = 0.0
 	if multiplayer.get_unique_id() == 1 or not 1 in multiplayer.get_peers():
 		return  # not in (yet): the handshake comes first
-	var ids: PackedInt64Array = steam.member_ids()
+	var ids: PackedInt64Array = steam.playing_member_ids()  # friends only: those the game lets in
 	if ids != _sent_members:
 		_sent_members = ids
 		_net_members.rpc_id(1, ids)

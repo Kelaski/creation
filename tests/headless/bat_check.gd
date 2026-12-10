@@ -30,6 +30,7 @@ func _ready() -> void:
 	_combat.register(_p)
 	_values()
 	_damage_line()
+	_mechanics_fixture()
 	await _boost_and_redirect()
 	await _ground_carry_info()
 	await _cooldown()
@@ -177,18 +178,28 @@ func _clear_walls() -> void:
 # ---- checks
 
 func _values() -> void:
-	_check(is_equal_approx(_bat.dmg, 25.0) and is_equal_approx(_bat.reach, 1.0), "base damage 25, reach 1 m (%.1f, %.2f)" % [_bat.dmg, _bat.reach])
-	_check(is_equal_approx(_bat.get("box_width"), 0.5) and is_equal_approx(_bat.get("box_height"), 0.5), "box 0.5 x 0.5 m")
-	_check(is_equal_approx(_bat.get("swing_time"), 0.25) and is_equal_approx(_bat.get("swing_cooldown"), 1.25), "swing 0.25 s, cooldown 1.25 s")
+	# keter's playtest values, 2026-12-10: a 0.5 s swing, a 3 x 2 x 2 m box, a 300 damage thrown gun.
+	_check(is_equal_approx(_bat.dmg, 25.0) and is_equal_approx(_bat.reach, 3.0), "base damage 25, box 3 m long (%.1f, %.2f)" % [_bat.dmg, _bat.reach])
+	_check(is_equal_approx(_bat.get("box_width"), 2.0) and is_equal_approx(_bat.get("box_height"), 2.0), "box 2 m wide and 2 m tall")
+	_check(is_equal_approx(_bat.get("swing_time"), 0.5) and is_equal_approx(_bat.get("swing_cooldown"), 1.25), "swing 0.5 s, cooldown 1.25 s")
 	_check(is_equal_approx(_bat.get("boost"), 5.0) and is_equal_approx(_bat.get("boost_cap"), 15.0), "boost 5 m/s up to 15 m/s")
 	_check(is_equal_approx(_bat.get("dmg_speed_min"), 12.0) and is_equal_approx(_bat.get("dmg_per_mps"), 12.5), "12.5 damage per m/s above 12 m/s")
 	_check(is_equal_approx(_bat.max_hp, 100.0) and is_equal_approx(_bat.speed_mult, 1.0), "normal health and run speed (%.0f, %.2f)" % [_bat.max_hp, _bat.speed_mult])
-	_check(is_equal_approx(_bat.thrown_damage, 70.0), "the thrown gun stays")
+	_check(is_equal_approx(_bat.thrown_damage, 300.0) and is_equal_approx(Weapons.max_damage("thrown"), 300.0), "the thrown gun does 300 (%.0f)" % _bat.thrown_damage)
 	var keys: Array[String] = DevBalance.keys()
 	for prop: String in ["dmg", "reach", "box_width", "box_height", "swing_time", "swing_cooldown", "boost", "boost_cap", "dmg_speed_min", "dmg_per_mps", "max_damage"]:
 		_check("weapon/bat:" + prop in keys and DevBalanceInfo.of("weapon/bat:" + prop).size() == 2, "Dev Balancing lists and names the bat's %s" % prop)
 	_check(not "weapon/bat:rps" in keys, "the bat's unused fire rate is hidden")
 	_check("weapon/ar:rps" in keys, "...but not the guns'")
+
+
+## The mechanics checks below place targets around a 1 x 0.5 x 0.5 m box live for 0.25 s (the
+## rework's first numbers): they test how the box works, not keter's tuning, so they set it.
+func _mechanics_fixture() -> void:
+	_bat.reach = 1.0
+	_bat.box_width = 0.5
+	_bat.box_height = 0.5
+	_bat.swing_time = 0.25
 
 
 func _damage_line() -> void:

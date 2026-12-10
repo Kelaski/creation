@@ -104,11 +104,7 @@ const INFO: Dictionary = {
 	"active/phantom:time": ["Phase duration (sec)", "How long you can pass through walls."],
 	"active/phantom:stuck_dps": ["Stuck damage (per sec)", "Damage a second while stuck inside something after the phase ends; doubles every second stuck."],
 	"active/rocket_jump:height": ["Jump height (m)", "How high the armed jump launches you."],
-	"active/uav:pulses": ["Number of pulses", "How many reveal pulses one use sends out."],
-	"active/uav:pulse_speed": ["Pulse growth speed (m/s)", "How fast each pulse's ring grows."],
-	"active/uav:pulse_interval": ["Time between pulses (sec)", "Seconds between one pulse and the next."],
-	"active/uav:max_radius": ["Pulse radius (m)", "A pulse stops growing at this radius."],
-	"active/uav:last_linger": ["Outline linger (sec)", "How long enemies revealed by the last pulse stay outlined."],
+	"active/uav:duration": ["Highlight time (sec)", "How long enemies show through walls after a use."],
 	"active/warp:dist": ["Warp distance (m)", "How far you blink the way you're looking (stopping short of walls)."],
 	"passive/aerodynamic:air": ["Air control (x)", "Air steering multiplier. 1 = normal."],
 	"passive/aerodynamic:strafe": ["Air strafe (x)", "Air strafing multiplier (gaining speed by turning in the air). 1 = normal."],
@@ -214,6 +210,7 @@ const INFO: Dictionary = {
 	"movement:fatigue_gravity_max": ["Fatigue gravity max (x)", "Fatigue gravity can't go past this. 6 = 600%."],
 	"movement:door_slam_speed": ["Door slam speed (m/s)", "Running into a shut door at least this fast flings it open."],
 	"movement:door_fling_ahead": ["Door fling look-ahead (sec)", "A door this many seconds ahead at your speed flings open before you reach it."],
+	"movement:door_fling_cone_deg": ["Door fling angle (degrees)", "A door flings only when you run within this angle of straight at it."],
 	"movement:rocket_flame_time": ["Rocket flame time (sec, unused)", "Not read by the game right now: changing it does nothing."],
 }
 

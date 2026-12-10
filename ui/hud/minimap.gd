@@ -3,7 +3,7 @@ extends Control
 ## The minimap, top left (docs/decisions/2026-12-04-hud-sounds-minimap.md): a round window on the
 ## map around you, turned so the way you face is up. It shows you (an arrow in the middle), your
 ## living teammates (dots in their color), the tag in tag mode (where it lies, or on its runner),
-## and enemies only while your team's UAV shows them (where the pulse saw them, UavScan). Whatever
+## and enemies (Scrapyard robots too) only while your team's UAV runs, where they are (UavScan). Whatever
 ## is past the edge sits on the rim. The map under it is one top-down picture of the arena taken
 ## when the HUD is bound (capture), so it costs nothing per frame. Drawn in code; reads only.
 ## The Interface tab's options (GameSettings.minimap_*, after Counter-Strike 2's radar) set its
@@ -247,9 +247,11 @@ func markers() -> Array[Dictionary]:
 		out.append({"kind": "mate", "pos": p.global_position, "color": p.body_color()})
 	if _combat != null and _combat.scan != null:
 		for id: int in _combat.scan.revealed_ids():
-			var still: Node3D = _combat.scan.still_of(id)
-			if still != null and is_instance_valid(still):
-				out.append({"kind": "enemy", "pos": still.global_position, "color": ENEMY_COLOR})
+			var e: Player = _combat.scan.revealed_player(id)
+			if e != null:
+				out.append({"kind": "enemy", "pos": e.global_position, "color": ENEMY_COLOR})
+		for r: RobotView in _combat.scan.revealed_robots():
+			out.append({"kind": "enemy", "pos": r.global_position, "color": ENEMY_COLOR})
 	var tag: Variant = _tag_pos()
 	if tag != null:
 		out.append({"kind": "tag", "pos": tag, "color": TAG_COLOR})

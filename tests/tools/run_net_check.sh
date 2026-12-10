@@ -12,6 +12,8 @@
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
+#   tests/tools/run_net_check.sh respawn     # both players die away from their spawns and respawn: neither game may draw
+#                                            # one where it died once it is back (respawn-lag: through lag_proxy.py)
 #   tests/tools/run_net_check.sh bat         # the movement track holding the bat, swinging (a dash each) all along
 #   tests/tools/run_net_check.sh bat-lag     # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
@@ -271,12 +273,13 @@ case "$MODE" in
 		JOIN_PORT=27207; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
 	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
+	respawn|respawn-lag) ARGS="--respawn"; COMPARE="--respawn" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
 	bat|bat-lag) ARGS="--bat"; HOST_ARGS="--weapon=bat"; COMPARE="--bat" ;;
 esac
 LAGGED=0
-case "$MODE" in lag|combat-lag|door-lag|bat-lag) LAGGED=1 ;; esac
+case "$MODE" in lag|combat-lag|door-lag|respawn-lag|bat-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27206
 	MAX_CORR=0.25

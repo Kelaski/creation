@@ -4,6 +4,8 @@ extends Node3D
 ## snapshots, interpolated between the two around the shown time (RobotSwarm.render_time). Walks
 ## swing its legs, climbs raise its arms, all render-only.
 
+## Every robot view is in this group (UAV's highlight finds them here).
+const GROUP: StringName = &"robot_views"
 ## Snapshots kept (s worth: about 0.5 s at 20 Hz).
 const KEEP: int = 10
 ## Past the newest snapshot, keep moving along the last velocity this long at most (s).
@@ -24,10 +26,14 @@ var _head: Node3D
 var _parts: Dictionary[String, Node3D] = {}
 var _phase: float = 0.0
 var _last_shown: Vector3 = Vector3.INF
+var _highlight: Array[MeshInstance3D] = []  ## UAV's wall highlight: one shell per mesh, made on first use
+var _highlight_mat: StandardMaterial3D
+var _highlight_alpha: float = 0.0
 
 
 static func create(k: RobotKind) -> RobotView:
 	var v: RobotView = RobotView.new()
+	v.add_to_group(GROUP)
 	v.kind = k
 	if k.model != null:
 		v._build_model()
@@ -91,6 +97,55 @@ func show_at(t: float) -> void:
 	rotation.y = s[1] as float
 	state = s[2] as int
 	_animate(step)
+
+
+## UAV's wall highlight (docs/decisions/2026-12-10-playtest-tweaks.md): every mesh drawn again as a
+## glowing shell in `c`, only where something stands in front of it (inverted depth test, as the
+## player's), at `alpha` (0: off). The shells are children of the meshes, so they follow the
+## animation. Render-only.
+func set_highlight(c: Color, alpha: float) -> void:
+	_highlight_alpha = maxf(alpha, 0.0)
+	if _highlight_alpha <= 0.0 and _highlight.is_empty():
+		return
+	if _highlight_mat == null:
+		_highlight_mat = StandardMaterial3D.new()
+		_highlight_mat.render_priority = 10
+		_highlight_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_highlight_mat.depth_test = BaseMaterial3D.DEPTH_TEST_INVERTED
+		_highlight_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_highlight_mat.cull_mode = BaseMaterial3D.CULL_BACK
+		_highlight_mat.grow = true
+		_highlight_mat.grow_amount = 0.035
+	if _highlight.is_empty():
+		for n: Node in find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null or mi.name == &"Highlight":
+				continue
+			var h := MeshInstance3D.new()
+			h.name = "Highlight"
+			h.mesh = mi.mesh
+			h.material_override = _highlight_mat
+			h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.add_child(h)
+			var sk: Node = mi.get_node_or_null(mi.skeleton)
+			if mi.skin != null and sk != null:
+				h.skin = mi.skin
+				h.skeleton = h.get_path_to(sk)
+			_highlight.append(h)
+	_highlight_mat.albedo_color = Color(c.r, c.g, c.b, _highlight_alpha)
+	for h: MeshInstance3D in _highlight:
+		h.visible = _highlight_alpha > 0.0
+
+
+## The wall highlight's alpha as last set (0: off).
+func highlight_alpha() -> float:
+	return _highlight_alpha
+
+
+## The wall highlight is on and drawn through walls.
+func highlight_draws_over_walls() -> bool:
+	return _highlight_mat != null and _highlight_mat.depth_test == BaseMaterial3D.DEPTH_TEST_INVERTED \
+			and not _highlight.is_empty() and _highlight_alpha > 0.0
 
 
 func _animate(step: float) -> void:

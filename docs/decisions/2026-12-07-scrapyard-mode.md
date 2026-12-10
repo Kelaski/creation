@@ -23,7 +23,7 @@ User decisions, 2026-12-07.
 | Roofs and ledges | **The whole map stays playable.** Robots climb walls and stack on each other to reach rooftops and out-of-the-way spots | User | — |
 | Stacking | Robots climb any wall on their own, a bit slower than they run. Several on the same wall bunch into a visible pile and the ones on top climb faster. The pile is behavior and animation, not physical standing on each other | Swarm-up-the-wall look with every spot reachable; no lone robot stuck below | true physical stacking is wanted |
 | Rejected: true physical stacking | Not used | A lone robot could never reach a roof; largest performance and sync risk (estimate) | — |
-| Abilities against robots | They work as players expect: Hider's cloak makes robots lose you, UAV shows robots on the minimap, Bubble blocks their hits, Interlink works between teammates. Robots still find a cloaked player who is the last target | Ability choice matters in co-op | playtests |
+| Abilities against robots | They work as players expect: Hider's cloak makes robots lose you, UAV shows robots on the minimap and highlights them through walls (`2026-12-10-playtest-tweaks.md`), Bubble blocks their hits, Interlink works between teammates. Robots still find a cloaked player who is the last target | Ability choice matters in co-op | playtests |
 
 ## Open / deferred
 - Lobby: a third mode beside free-for-all and tag, small map only: **assumed**.
