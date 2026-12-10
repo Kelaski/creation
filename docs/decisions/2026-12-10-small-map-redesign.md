@@ -135,3 +135,9 @@ either swept quarter-circle). To build: keep both swept quarters clear when plac
 destruction, and prove it with a headless check that sweeps each door leaf through -90 .. +90.
 The rule itself lives in `docs/decisions/2026-12-10-direct-run-doors.md` (PR 78); the both-ways
 sweep goes into the existing `door_check`, not a new check.
+
+## Plan v2 (posted 2026-12-10, awaiting keter's approval)
+`2026-12-10-small-map-plan.svg` (7 px per meter, north up): buildings within 32.5 m of the center so
+a walkable loop runs inside the 39 m fence; alleys end on the loop; rim backdrops outside the fence;
+through-routes in fire station, laundromat, motel; five slide holes. No building is placed until
+keter approves it.
