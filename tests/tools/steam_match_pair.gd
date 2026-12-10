@@ -169,6 +169,12 @@ func _run_host() -> void:
 
 func _run_friend() -> void:
 	NetSession.steam.listed.connect(_on_listed)
+	if _lobby != 0 and not _local:
+		# Straight in by id: a friends-only lobby shows in the list only once Steam here sees the
+		# host as in-game, which can lag by minutes.
+		_joining = true
+		_say("STEP friend joins lobby %d directly" % _lobby)
+		_main.join_steam(_lobby)
 	# In the lobby room, or already in the match (the host starts 2 s after we join)
 	var left: float = _wait_s
 	var poll: float = 0.0
