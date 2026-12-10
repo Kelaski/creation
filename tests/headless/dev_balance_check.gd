@@ -51,6 +51,20 @@ func _run_catalog() -> void:
 	var e: Dictionary = DevBalance.entry(REACH)
 	_check(e.get("group") == "active" and e.get("id") == "grapple" and e.get("prop") == "reach"
 			and e.get("file") == "res://abilities/active/grapple.tres", "an entry knows its file (%s)" % [e])
+	var missing: Array[String] = []
+	for k: String in keys:
+		var info: Array = DevBalanceInfo.of(k)
+		if info.size() != 2 or str(info[0]) == "" or str(info[1]) == "":
+			missing.append(k)
+	_check(missing.is_empty(), "every value has a readable name and a tooltip (missing: %s)" % [missing])
+	_check(DevBalanceInfo.of("weapon/ar:rps")[0] == "Fire rate (shots/sec)", "names are looked up for every weapon")
+	_check(DevBalanceInfo.of("weapon/gl:dmg")[0] == "Blast damage" and DevBalanceInfo.of("weapon/bat:dmg")[0] == "Swing damage",
+			"...and per weapon where the same field means something else")
+	var stale: Array[String] = []
+	for k: String in DevBalanceInfo.INFO:
+		if k.contains("/") and not k in keys:
+			stale.append(k)
+	_check(stale.is_empty(), "no name for a value that no longer exists (%s)" % [stale])
 	var groups: Array[String] = DevBalance.groups()
 	_check(groups.size() > 5 and groups[0] == "weapon/ar" and "movement/move_tuning" in groups,
 			"groups in order, weapons first (%s...)" % [groups.slice(0, 3)])
@@ -194,6 +208,10 @@ func _run_screen() -> void:
 	var panel: DevBalancePanel = room.dev_panel()
 	_check(panel != null and panel.visible, "the button opens the pop-out")
 	_check(panel.row_count() == DevBalance.keys().size(), "a row for every value (%d)" % panel.row_count())
+	var name_label: Label = panel.name_label(RPS)
+	_check(name_label != null and name_label.text == "Fire rate (shots/sec)", "rows show the readable name (%s)" % [name_label.text if name_label else null])
+	_check(name_label != null and name_label.tooltip_text.contains("Shots per second") and name_label.tooltip_text.contains("Default:"),
+			"...and hovering explains it, with the default (%s)" % [name_label.tooltip_text if name_label else null])
 	panel.preset_path = PRESETS
 	var spin := panel.editor(RPS) as SpinBox
 	var ar: WeaponStats = Weapons.of("ar")

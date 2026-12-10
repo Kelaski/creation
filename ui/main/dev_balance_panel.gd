@@ -142,6 +142,11 @@ func row_count() -> int:
 	return _rows.size()
 
 
+## The readable name of a key's row (for checks).
+func name_label(key: String) -> Label:
+	return _names.get(key)
+
+
 ## The editor of a key (for checks): a SpinBox or a CheckBox.
 func editor(key: String) -> Control:
 	return _editors.get(key)
@@ -163,7 +168,11 @@ func sync() -> void:
 			(ed as CheckBox).disabled = not editable
 		var changed: bool = values.has(key)
 		_names[key].add_theme_color_override(&"font_color", GameTheme.ACCENT if changed else GameTheme.TEXT)
-		_resets[key].visible = changed and editable
+		# Hidden but still taking its space, so every row's field lines up.
+		var show_reset: bool = changed and editable
+		_resets[key].disabled = not show_reset
+		_resets[key].modulate.a = 1.0 if show_reset else 0.0
+		_resets[key].mouse_filter = Control.MOUSE_FILTER_STOP if show_reset else Control.MOUSE_FILTER_IGNORE
 	for group: String in _folds:
 		var n: int = 0
 		for key: String in values:
@@ -211,8 +220,10 @@ func _row(e: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.name = key.validate_node_name()
 	var label := Label.new()
-	label.text = (e["prop"] as String).capitalize()
-	label.tooltip_text = "%s\n%s (default %s)" % [e["file"], e["prop"], e["default"]]
+	var info: Array = DevBalanceInfo.of(key)
+	label.text = str(info[0]) if info.size() == 2 else (e["prop"] as String).capitalize()
+	label.tooltip_text = "%s\n\nDefault: %s\n%s  (%s)" % [
+			str(info[1]) if info.size() == 2 else "", e["default"], e["file"], e["prop"]]
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
@@ -235,6 +246,7 @@ func _row(e: Dictionary) -> Control:
 		sb.custom_minimum_size.x = 130.0
 		sb.value_changed.connect(func(v: float) -> void: _edit(key, roundi(v) if is_int else v))
 		ed = sb
+	ed.tooltip_text = label.tooltip_text
 	row.add_child(ed)
 	var reset := Button.new()
 	reset.text = RESET_GLYPH
