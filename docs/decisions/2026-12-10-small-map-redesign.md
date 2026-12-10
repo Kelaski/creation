@@ -136,8 +136,17 @@ destruction, and prove it with a headless check that sweeps each door leaf throu
 The rule itself lives in `docs/decisions/2026-12-10-direct-run-doors.md` (PR 78); the both-ways
 sweep goes into the existing `door_check`, not a new check.
 
-## Plan v2 (posted 2026-12-10, awaiting keter's approval)
-`2026-12-10-small-map-plan.svg` (7 px per meter, north up): buildings within 32.5 m of the center so
-a walkable loop runs inside the 39 m fence; alleys end on the loop; rim backdrops outside the fence;
-through-routes in fire station, laundromat, motel; five slide holes. No building is placed until
-keter approves it.
+## Plan v5 (approved by keter 2026-12-10: "looks good")
+`2026-12-10-small-map-plan.svg` (7 px per meter, north up). keter's changes on the way from v2:
+- Routes through buildings need not run straight across: in by one blown wall, through an inner
+  door, then find the next blown wall (fire station, laundromat, motel).
+- The empty ground inside the fence gets fill, trimmed to pieces that fit where they stand: car
+  wrecks and a bus wreck on the ends of Main Street, a fallen tree and a tanker on the ends of
+  Mill Road, a bus shelter by the laundromat, dumpsters behind the motel. Cover to run around;
+  the edge loop stays open (no blocker walls, no dead ends).
+- The billboards and the welcome sign stay in; billboards may also stand on roofs (cinema and
+  garage roofs, plus two freestanding). Rooftop ones sit on roofs nobody can stand on.
+- Rim outside the fence: the three landmarks only (water tower, fallen overpass, grain silo).
+  Assumed: the wrecked dome and extra outside fill are dropped (keter did not object when told).
+- Buildings stay within 32.5 m of the center so the loop runs inside the 39 m fence; back alleys
+  end on the loop; five slide holes; stars = fire station and motel (direct roof access).
