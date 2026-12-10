@@ -111,7 +111,7 @@ for row in range(4):
         d = 0.012 + (0.02 if (row, col) in ((1, 1), (1, 2), (2, 1)) else 0.0) + 0.004 * ((row + col) % 2)
         WS.box("BayPanel", a0, a0 + 0.8, y0, y0 + 0.79, 0.0, 0.05 - d, "engine_red" if row != 2 else "engine_dk")
         if row == 2:
-            WS.box("BayPane", a0 + 0.12, a0 + 0.68, y0 + 0.14, y0 + 0.65, 0.05 - d, 0.058 - d, "glass_dirty")
+            WS.box("BayPane", a0 + 0.12, a0 + 0.68, y0 + 0.14, y0 + 0.65, 0.05 - d, 0.058 - d, "city_glass_dirty")
 WS.box("BayKick", BAY_E[0] + 0.04, BAY_E[1] - 0.04, 0.0, 0.08, 0.0, 0.06, "steel_dk")
 WS.box("BayHandle", 10.55, 10.85, 0.45, 0.5, 0.05, 0.09, "steel")
 WS.decal("Dent", 9.9, 11.3, 0.9, 2.3, "city_grime", d=0.062)
@@ -132,7 +132,7 @@ for (a, y, w, h) in ((3.95, 2.2, 0.8, 1.6), (8.6, 2.6, 0.7, 1.4), (6.3, 4.6, 1.8
 # arc), a transom, a red fire-house lantern on a bracket either side.
 doorway(WS, DOOR_S[0], DOOR_S[1], 2.4, T, mk="frame", step=0.8, state="working", paint="paintwood_red")
 WS.box("Transom", DOOR_S[0] - 0.1, DOOR_S[1] + 0.1, 2.55, 3.0, 0.0, 0.05, "city_stone")
-WS.box("TransomPane", DOOR_S[0] + 0.05, DOOR_S[1] - 0.05, 2.62, 2.93, 0.05, 0.058, "glass_dirty")
+WS.box("TransomPane", DOOR_S[0] + 0.05, DOOR_S[1] - 0.05, 2.62, 2.93, 0.05, 0.058, "city_glass_dirty")
 for a in (0.35, 2.25):
     WS.box("LanternArm", a - 0.03, a + 0.03, 2.2, 2.26, 0.0, 0.3, "steel_dk")
     WS.tube("LanternCap", (a, 2.2, 0.3), (a, 2.14, 0.3), 0.1, "steel_dk", sides=8)
@@ -290,19 +290,6 @@ WEi.box("ExtBox", 4.7, 5.0, 0.9, 1.6, 0.0, 0.18, "sign_red")
 # A cab-over pumper left where it stood, cab toward the street: rounded cab and body, chrome
 # bumper and grille, a brass bell, pump panel, roll-up lockers, hose bed, the ladder slid forward
 # onto the cab roof. Solid (cab, body and bumper in one box body); thin bits walk-through.
-def rbox(base, x0, x1, y0, y1, z0, z1, r, mk, seg=3):
-    """A box with rounded edges and corners (convex: one hull)."""
-    pts = []
-    for (sx, cx) in ((-1, x0 + r), (1, x1 - r)):
-        for (sy, cy) in ((-1, y0 + r), (1, y1 - r)):
-            for (sz, cz) in ((-1, z0 + r), (1, z1 - r)):
-                for a in range(seg + 1):
-                    for b in range(seg + 1):
-                        th, ph = (math.pi / 2) * a / seg, (math.pi / 2) * b / seg
-                        pts.append((cx + sx * r * math.cos(th) * math.cos(ph), cy + sy * r * math.sin(th), cz + sz * r * math.cos(th) * math.sin(ph)))
-    return _hull(base, pts, mk, False)
-
-
 def prism_x(base, prof, x0, x1, mk, soft=0.07):
     """A convex (z, y) profile run along x, its two ends drawn in a little (soft edges)."""
     cz, cy = sum(q[0] for q in prof) / len(prof), sum(q[1] for q in prof) / len(prof)
@@ -354,9 +341,9 @@ with clutter("Engine", col=("box", ("EngineBody", "EngineCab", "EngineBumper")),
             zz, yy = 0.97 + 0.33 * t, 1.4 + 0.82 * t
             for off in (-0.02, 0.012):
                 pts += [(xa, yy + 0.381 * off, zz - 0.925 * off), (xb, yy + 0.381 * off, zz - 0.925 * off)]
-        _hull("EngineWindshield", pts, "glass_dirty", False)
+        _hull("EngineWindshield", pts, "city_glass_dirty", False)
     for (x, sgn) in ((EX0, -1), (EX1, 1)):
-        rbox("EngineSideGlass", min(x + sgn * 0.012, x - sgn * 0.03), max(x + sgn * 0.012, x - sgn * 0.03), 1.5, 2.1, 1.5, 2.35, 0.012, "glass_dirty")
+        rbox("EngineSideGlass", min(x + sgn * 0.012, x - sgn * 0.03), max(x + sgn * 0.012, x - sgn * 0.03), 1.5, 2.1, 1.5, 2.35, 0.012, "city_glass_dirty")
         box("EngineDoorSeam", min(x + sgn * 0.006, x - sgn * 0.02), max(x + sgn * 0.006, x - sgn * 0.02), 0.75, 2.18, 1.34, 1.36, "dark", collide=False)
         box("EngineDoorSeam", min(x + sgn * 0.006, x - sgn * 0.02), max(x + sgn * 0.006, x - sgn * 0.02), 0.75, 2.18, 2.44, 2.46, "dark", collide=False)
         tube("EngineHandle", (x + sgn * 0.03, 1.3, 2.2), (x + sgn * 0.03, 1.3, 2.38), 0.016, "chrome", 6)

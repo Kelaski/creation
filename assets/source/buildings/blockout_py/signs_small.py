@@ -94,4 +94,127 @@ def firehouse():
     face((0.0, 0.0, -D - 0.002), *FRONT, 2 * W - 1.4, 2 * H - 0.28)
 
 
-SMALL = {"firehouse": firehouse}
+# Stroke letters for neon words (unit cell 1 x 1, x to the reader's right, y up).
+STROKES = {
+    "V": [[(0, 1), (0.5, 0), (1, 1)]],
+    "A": [[(0, 0), (0.5, 1), (1, 0)], [(0.25, 0.45), (0.75, 0.45)]],
+    "C": [[(1, 0.82), (0.72, 1), (0.28, 1), (0, 0.72), (0, 0.28), (0.28, 0), (0.72, 0), (1, 0.18)]],
+    "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]],
+    "Y": [[(0, 1), (0.5, 0.5), (1, 1)], [(0.5, 0.5), (0.5, 0)]],
+    "O": [[(0.28, 0), (0.72, 0), (1, 0.28), (1, 0.72), (0.72, 1), (0.28, 1), (0, 0.72), (0, 0.28), (0.28, 0)]],
+    "E": [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, 0.5), (0.7, 0.5)]],
+    "T": [[(0, 1), (1, 1)], [(0.5, 1), (0.5, 0)]],
+    "S": [[(1, 0.82), (0.72, 1), (0.28, 1), (0, 0.78), (0.2, 0.55), (0.8, 0.45), (1, 0.22), (0.72, 0), (0.28, 0), (0, 0.18)]],
+    "G": [[(1, 0.82), (0.72, 1), (0.28, 1), (0, 0.72), (0, 0.28), (0.28, 0), (0.72, 0), (1, 0.25), (1, 0.48), (0.55, 0.48)]],
+    "P": [[(0, 0), (0, 1), (0.72, 1), (1, 0.8), (1, 0.62), (0.72, 0.45), (0, 0.45)]],
+    "D": [[(0, 0), (0, 1), (0.6, 1), (1, 0.7), (1, 0.3), (0.6, 0), (0, 0)]],
+    "I": [[(0.5, 0), (0.5, 1)]],
+    "R": [[(0, 0), (0, 1), (0.72, 1), (1, 0.8), (1, 0.62), (0.72, 0.45), (0, 0.45)], [(0.5, 0.45), (1, 0)]],
+    "W": [[(0, 1), (0.25, 0), (0.5, 0.7), (0.75, 0), (1, 1)]],
+    "H": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, 0.5), (1, 0.5)]],
+    "L": [[(0, 1), (0, 0), (1, 0)]],
+    "U": [[(0, 1), (0, 0.28), (0.28, 0), (0.72, 0), (1, 0.28), (1, 1)]],
+    "M": [[(0, 0), (0, 1), (0.5, 0.35), (1, 1), (1, 0)]],
+    "F": [[(1, 1), (0, 1), (0, 0)], [(0, 0.5), (0.7, 0.5)]],
+    "X": [[(0, 0), (1, 1)], [(0, 1), (1, 0)]],
+}
+
+
+def neon_word(word, x_right, y0, w, h, pitch, z, mkey, dead=(), r=0.013, base="NeonLetter"):
+    """A word in neon tubes, read from -Z: it starts at x_right (the reader's left) and runs
+    towards -X, letters w x h on `pitch`. Letter indices in `dead` are dark glass. Returns each
+    letter's center (x, y)."""
+    mids = []
+    for i, ch in enumerate(word):
+        xr = x_right - i * pitch
+        mids.append((xr - w / 2, y0 + h / 2))
+        if ch == " ":
+            continue
+        k = "dark" if i in dead else mkey
+        for line in STROKES[ch]:
+            pts = [(xr - u * w, y0 + v * h) for (u, v) in line]
+            for j in range(len(pts) - 1):
+                tube(base + ("Dead" if i in dead else ""), (pts[j][0], pts[j][1], z), (pts[j + 1][0], pts[j + 1][1], z), r, k, 6)
+                ball(base + "Bend", (pts[j][0], pts[j][1], z), r, k, 3, 6)
+            ball(base + "Bend", (pts[-1][0], pts[-1][1], z), r, k, 3, 6)
+    return mids
+
+
+def _round_rect(x0, x1, y0, y1, r, n=4):
+    pts = []
+    for (cx, cy, a0) in ((x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, math.pi / 2), (x0 + r, y0 + r, math.pi), (x1 - r, y0 + r, 1.5 * math.pi)):
+        for k in range(n + 1):
+            a = a0 + (math.pi / 2) * k / n
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def vacancy():
+    """Motel: a painted name board with round corners in a white rim under an atomic starburst, a
+    big yellow arrow full of bulbs pointing down at the door (some bulbs dead), and a NO VACANCY
+    box in red neon under the board: NO dark, VACANCY lit and failing."""
+    D = 0.1
+    BX0, BX1, BY0, BY1 = -1.3, 2.4, 0.12, 1.1
+    # the frame the pieces hang on
+    for x in (-1.9, -0.6, 0.7, 1.9):
+        box("BackPost", x - 0.04, x + 0.04, -0.75, 1.1, -0.04, 0.0, "steel_dk", collide=False)
+    board = _round_rect(BX0, BX1, BY0, BY1, 0.16)
+    hull("PaintBoard", [(x, y, z) for (x, y) in board for z in (-D, -0.04)], "paint", collide=False)
+    outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.13), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.09)
+    for i in range(len(outer)):
+        j = (i + 1) % len(outer)
+        hull("Rim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (-D - 0.01, -D + 0.01)], "fh_white", collide=False)
+    # the starburst on the board's corner: four long points and four short, a bulb at its heart
+    SX, SY = BX1 - 0.25, BY1 + 0.12
+    for k in range(8):
+        a = math.pi * k / 4 + (0.0 if k % 2 == 0 else 0.0)
+        L, wd = (0.42, 0.06) if k % 2 == 0 else (0.24, 0.045)
+        ca, sa = math.cos(a), math.sin(a)
+        r0 = 0.1  # the points stand round a hub and never overlap each other
+        wd = min(wd, 0.038)
+        pts = [(SX + ca * L, SY + sa * L), (SX + ca * r0 - sa * wd, SY + sa * r0 + ca * wd), (SX + ca * r0 + sa * wd, SY + sa * r0 - ca * wd)]
+        hull("StarPoint", [(x, y, z) for (x, y) in pts for z in (-D - 0.05, -D - 0.02)], "hazard_y", collide=False)
+    tube("StarHub", (SX, SY, -D - 0.012), (SX, SY, -D - 0.062), 0.112, "hazard_y", 8)
+    tube("StarStem", (SX, SY, 0.0), (SX, SY, -D - 0.03), 0.03, "steel_dk", 6)
+    ball("StarBulb", (SX, SY, -D - 0.08), 0.06, "bulb", 4, 8)
+    sign_lamp((SX, SY, -D - 0.08), (SX, SY, -D), "warm", 1.6)
+    # the arrow: a shaft and a head pointing down at the door, a yellow face in a dark tray, bulbs
+    AX0, AX1 = -2.4, -1.5
+    ACX = (AX0 + AX1) / 2
+    shaft = [(ACX - 0.22, 1.5), (ACX + 0.22, 1.5), (ACX + 0.22, -0.2), (ACX - 0.22, -0.2)]
+    head = [(AX0, -0.2), (AX1, -0.2), (ACX, -1.05)]
+    hull("ArrowTray", [(x, y, z) for (x, y) in shaft for z in (-D, 0.0)], "steel_dk", collide=False)
+    hull("ArrowTray", [(x, y, z) for (x, y) in head for z in (-D, 0.0)], "steel_dk", collide=False)
+    hull("ArrowFace", [(ACX + (x - ACX) * 0.8, y - (0.05 if y > 1.0 else 0.0), z) for (x, y) in shaft for z in (-D - 0.012, -D + 0.01)], "hazard_y", collide=False)
+    hull("ArrowFace", [(ACX + (x - ACX) * 0.82, -0.2 + (y + 0.2) * 0.82 - 0.03, z) for (x, y) in head for z in (-D - 0.012, -D + 0.01)], "hazard_y", collide=False)
+    bulbs = [(ACX, 1.32 - 0.26 * k) for k in range(6)] + [(ACX - 0.24, -0.34), (ACX + 0.24, -0.34), (ACX, -0.42), (ACX, -0.7)]
+    for i, (x, y) in enumerate(bulbs):
+        deadb = i in (2, 7)
+        tube("BulbCup", (x, y, -D - 0.012), (x, y, -D - 0.03), 0.05, "sg_chrome", 8)
+        ball("BulbDead" if deadb else "Bulb", (x, y, -D - 0.05), 0.04, "dark" if deadb else "bulb", 4, 8)
+    for i in (1, 4, 9):
+        sign_lamp((bulbs[i][0], bulbs[i][1], -D - 0.05), (bulbs[i][0], bulbs[i][1], -D), "amber", 1.8)
+    # NO VACANCY: a dark box under the board, the word in red neon standing off it
+    VX0, VX1, VY0, VY1 = -1.3, 2.4, -0.62, -0.02
+    vb = _round_rect(VX0, VX1, VY0, VY1, 0.08, 3)
+    hull("VacancyBox", [(x, y, z) for (x, y) in vb for z in (-D + 0.01, -0.04)], "steel_dk", collide=False)
+    ZN = -D - 0.07
+    word = "NO VACANCY"
+    mids = neon_word(word, VX1 - 0.22, VY0 + 0.14, 0.22, 0.32, 0.345, ZN, "neon_red", dead=(0, 1, 6))
+    for i in (0, 4, 9):
+        tube("NeonPost", (mids[i][0], VY0 + 0.1, -D + 0.01), (mids[i][0], VY0 + 0.1, ZN), 0.008, "sg_chrome", 4)
+    sign_lamp((mids[4][0], mids[4][1], ZN), (mids[4][0], mids[4][1], -D), "red", 2.0, flicker=True)
+    sign_lamp((mids[8][0], mids[8][1], ZN), (mids[8][0], mids[8][1], -D), "red", 2.0, flicker=True)
+    # wear, the goosenecks over the board
+    rivets([(x, y) for x in (BX0 + 0.25, BX1 - 0.25) for y in (BY0 + 0.2, BY1 - 0.2)], -D - 0.001, 0.024, "steel_dk")
+    for (x, y, r_) in ((-0.6, 0.3, 0.05), (1.5, 0.92, 0.045), (0.4, 0.2, 0.04)):
+        tube("Chip", (x, y, -D - 0.004), (x, y, -D + 0.001), r_, "rust", 9)
+    for x in (-0.6, 1.9):
+        box("RustRun", x - 0.02, x + 0.02, -1.0, -0.6, -0.006, -0.002, "rust", collide=False)
+    for x in (-0.5, 1.2):
+        box("LampFoot", x - 0.12, x + 0.12, BY1 - 0.02, BY1 + 0.05, -0.38, 0.0, "steel_dk", collide=False)
+        gooseneck(x, BY1 + 0.05, -D, False, reach=1.1, rise=0.22)
+    face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.5, BY1 - BY0 - 0.3)
+
+
+SMALL = {"firehouse": firehouse, "vacancy": vacancy}

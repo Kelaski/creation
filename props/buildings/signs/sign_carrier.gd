@@ -19,6 +19,8 @@ const PAINT_PREFIX: String = "Paint"
 const LAMP_PREFIX: String = "SignLamp"
 const LAMP_LIGHT_NAME: StringName = &"Light"
 const LAMP_GROUP: StringName = &"tod_neon"
+## A lamp whose extras carry flicker > 0 stutters like a failing tube.
+const FLICKER_SCRIPT: Script = preload("res://props/buildings/flicker_light.gd")
 const LAMP_TINTS: Dictionary[String, Color] = {
 	"warm": Color(1.0, 0.86, 0.6),
 	"pink": Color(1.0, 0.35, 0.72),
@@ -72,6 +74,9 @@ func _build_lamps() -> void:
 		light.light_color = LAMP_TINTS.get(String(extras.get("tint", "warm")), LAMP_TINTS["warm"]) as Color
 		light.light_energy = lamp_energy
 		light.add_to_group(LAMP_GROUP)
+		if float(extras.get("flicker", 0.0)) > 0.0:
+			light.set_script(FLICKER_SCRIPT)
+			(light as FlickerLight).flicker_seed = int(absf(at.position.x) * 100.0) + 1
 		at.add_child(light)  # no owner: never saved
 
 

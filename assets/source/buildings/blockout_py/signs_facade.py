@@ -10,7 +10,7 @@ COLORS.update(roles({"gilt": "brass", "verdigris": "trim_green", "enamel_w": "tr
                      "sg_paper": "paper"}))
 
 
-def sign_lamp(p, aim, tint="warm", omni=0.0):
+def sign_lamp(p, aim, tint="warm", omni=0.0, flicker=False):
     """A SignLamp empty at p (inside a lamp's glass). SignCarrier makes it a spot aimed at `aim`
     on the face, or (omni > 0: bulb rows and neon lying on the face) an omni of that range.
     tint: warm, pink or cyan."""
@@ -18,6 +18,8 @@ def sign_lamp(p, aim, tint="warm", omni=0.0):
     o["aim"] = [round(float(v), 3) for v in aim]
     o["tint"] = tint
     o["omni"] = float(omni)
+    if flicker:
+        o["flicker"] = 1.0  # a failing lamp: SignCarrier gives its light the FlickerLight script
     return o
 
 
