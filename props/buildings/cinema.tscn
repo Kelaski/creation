@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/cinema.glb" id="2_glb"]
+[ext_resource type="PackedScene" path="res://props/interior/theater_seats.tscn" id="f_theater_seats"]
+[ext_resource type="PackedScene" path="res://props/interior/popcorn_counter.tscn" id="f_popcorn_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/mall_bench.tscn" id="f_mall_bench"]
+
+[node name="cinema" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"cinema"
+sign_style = &"rialto"
+sign_text = "NOW SHOWING"
+sign_color = Color(0.6, 0.12, 0.14, 1)
+floors = 2
+roof_access = false
+
+[node name="Model" parent="." instance=ExtResource("2_glb")]
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="Seats00" parent="Furniture" instance=ExtResource("f_theater_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -1.25, 0.015, -0.4)
+
+[node name="Seats01" parent="Furniture" instance=ExtResource("f_theater_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 1.25, 0.015, -0.4)
+
+[node name="Seats10" parent="Furniture" instance=ExtResource("f_theater_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -1.25, 0.015, 3.8)
+
+[node name="Seats11" parent="Furniture" instance=ExtResource("f_theater_seats")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 1.25, 0.015, 3.8)
+
+[node name="Popcorn" parent="Furniture" instance=ExtResource("f_popcorn_counter")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 0, 0.015, -3.05)
+
+[node name="BenchLobby" parent="Furniture" instance=ExtResource("f_mall_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 4, 0.015, -3)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="MarqueeA" type="OmniLight3D" parent="Lights" groups=["tod_street"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 2.9, -7.6)
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 1.0
+omni_range = 3.5
+
+[node name="MarqueeB" type="OmniLight3D" parent="Lights" groups=["tod_street"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 2.9, -7.6)
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 1.0
+omni_range = 3.5
+
+[node name="ExitLamp" type="OmniLight3D" parent="Lights" groups=["tod_street"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.7, 2.59, 3.6)
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 1.0
+omni_range = 3.5

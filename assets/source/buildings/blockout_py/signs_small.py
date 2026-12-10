@@ -363,4 +363,52 @@ def bubbles():
     face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.8, BY1 - BY0 - 0.24)
 
 
-SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee, "wrench": wrench, "bubbles": bubbles}
+def rialto():
+    """Cinema: a tall painted blade at the reader's right with RIALTO stacked down it in red neon
+    inside a pink neon border and a row of bulbs each side (some dead), and beside it a painted
+    board with round ends in a chrome rim, bulbs along its top and bottom, a blue neon line under."""
+    D = 0.1
+    for x in (-2.15, -0.6, 1.0, 2.3):
+        box("BackPost", x - 0.04, x + 0.04, -0.6, 0.6, -0.04, 0.0, "steel_dk", collide=False)
+    LX0, LX1, LY0, LY1 = -2.75, -1.55, -1.32, 1.56
+    hull("PaintBlade", [(x, y, z) for (x, y) in _round_rect(LX0, LX1, LY0, LY1, 0.25, 5) for z in (-D - 0.04, -0.04)], "paint", collide=False)
+    ZN = -D - 0.11
+    CXL = (LX0 + LX1) / 2
+    for i, ch in enumerate("RIALTO"):
+        y0 = 1.02 - 0.42 * i
+        neon_word(ch, CXL + 0.17, y0, 0.34, 0.32, 0.5, ZN, "neon_red", dead=((0,) if i == 3 else ()), r=0.026, base="NeonWord%d" % i)
+        if i in (0, 2, 5):
+            tube("NeonPost", (CXL, y0 - 0.03, -D - 0.04), (CXL, y0 - 0.03, ZN), 0.008, "sg_chrome", 4)
+    neon_line([(LX0 + 0.34, LY1 - 0.1), (LX1 - 0.34, LY1 - 0.1)], ZN, "neon_pink", r=0.016, base="NeonCap")
+    neon_line([(LX0 + 0.34, LY0 + 0.1), (LX1 - 0.34, LY0 + 0.1)], ZN, "neon_pink", r=0.016, base="NeonFoot")
+    for k in range(12):
+        y = LY0 + 0.3 + 0.21 * k
+        for x in (LX0 + 0.12, LX1 - 0.12):
+            dead = (k * 7 + (3 if x < CXL else 0)) % 5 == 0
+            tube("BulbCup", (x, y, -D - 0.04), (x, y, -D - 0.06), 0.05, "sg_chrome", 8)
+            ball("BladeBulb", (x, y, -D - 0.085), 0.04, "dark" if dead else "neon_amber", 3, 8)
+    sign_lamp((CXL, 0.9, ZN), (CXL, 0.9, -D), "red", 2.0)
+    sign_lamp((CXL, -0.6, ZN), (CXL, -0.6, -D), "red", 2.0, flicker=True)
+    BX0, BX1, BY0, BY1 = -1.35, 2.75, -0.42, 0.48
+    hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.3, 5) for z in (-D, -0.04)], "paint", collide=False)
+    outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.27, 5), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.23, 5)
+    for i in range(len(outer)):
+        j = (i + 1) % len(outer)
+        hull("Rim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (-D - 0.012, -D + 0.01)], "sg_chrome", collide=False)
+    for k in range(13):
+        x = BX0 + 0.4 + 0.275 * k
+        for (y, off) in ((BY1 + 0.1, 0), (BY0 - 0.1, 2)):
+            tube("BulbCup", (x, y, -0.04), (x, y, -0.07), 0.05, "sg_chrome", 8)
+            ball("BoardBulb", (x, y, -0.095), 0.04, "dark" if (k + off) % 4 == 0 else "neon_amber", 3, 8)
+    sign_lamp((0.7, BY1 + 0.1, -0.12), (0.7, 0.0, -D), "warm", 2.4)
+    neon_line([(BX0 + 0.3, BY0 - 0.27), (BX1 - 0.3, BY0 - 0.27)], -0.11, "neon_blue", r=0.018, base="NeonUnder")
+    for x in (BX0 + 0.5, 0.7, BX1 - 0.5):
+        tube("NeonPost", (x, BY0 - 0.31, -0.04), (x, BY0 - 0.31, -0.11), 0.008, "sg_chrome", 4)
+    sign_lamp((0.7, BY0 - 0.27, -0.11), (0.7, BY0 - 0.27, -0.04), "cyan", 2.0)
+    rivets([(x, y) for x in (BX0 + 0.4, BX1 - 0.4) for y in (BY0 + 0.16, BY1 - 0.16)], -D - 0.001, 0.024, "steel_dk")
+    for (x, y, r_) in ((-0.7, 0.3, 0.05), (2.0, -0.2, 0.045)):
+        tube("Chip", (x, y, -D - 0.004), (x, y, -D + 0.001), r_, "rust", 9)
+    face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.8, BY1 - BY0 - 0.24)
+
+
+SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee, "wrench": wrench, "bubbles": bubbles, "rialto": rialto}

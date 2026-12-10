@@ -10,7 +10,7 @@ const BUILDINGS: String = "res://props/buildings/"
 const WALL_STYLES: Array[StringName] = [
 	&"wall", &"panel", &"frieze", &"pediment", &"brass", &"marquee", &"arch", &"channel", &"cast",
 	&"tile", &"letterboard", &"hatch", &"banner", &"fin", &"scoreboard", &"enamel", &"pixel",
-	&"firehouse", &"vacancy", &"coffee", &"wrench", &"bubbles",
+	&"firehouse", &"vacancy", &"coffee", &"wrench", &"bubbles", &"rialto",
 ]
 ## Where the rays start, in the carrier's frame (x, y); they start START in front of the wall.
 const CORNERS: Array[Vector2] = [Vector2(-2.3, -0.35), Vector2(2.3, -0.35), Vector2(-2.3, 0.35), Vector2(2.3, 0.35)]
