@@ -25,5 +25,11 @@ server is a separate process; the owner's game holds the host's controls).
 - `DevBalancePanel` (`ui/main/dev_balance_panel.gd`), built in code: a "Dev Balancing" button in
   the lobby's bottom bar opens a panel on the right edge.
 
+## Kept out of live play (user, 2026-12-10: "make sure it can't be used at all or for cheating")
+- Live exports are `--export-release` with a `v...` tag, so `DevBalance.enabled_for()` is false: no
+  button, the server refuses `set_balance`, and a game drops any `balance` a (modded) host sends.
+- Faking a dev tag in `version.txt` also changes GameVersion, so that game only meets the same fake.
+- `dev_balance_check` covers all three as a live build (`DevBalance.live_for_checks`).
+
 ## Open / deferred
 - A per-value range guard: values are only checked to be finite numbers within ±1,000,000.

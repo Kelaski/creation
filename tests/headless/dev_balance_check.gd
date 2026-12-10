@@ -28,6 +28,7 @@ func _ready() -> void:
 	_run_presets_and_text()
 	await _run_host()
 	await _run_server()
+	await _run_live()
 	await _run_screen()
 	DirAccess.remove_absolute(PRESETS)
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
@@ -156,6 +157,39 @@ func _run_host() -> void:
 	j.reset()
 	_check(j.balance.values.is_empty(), "leaving: the joiner is back on the defaults")
 	await _close(["Host", "Joiner"])
+
+
+# ---- A live release: no panel, nothing sent or taken
+
+func _run_live() -> void:
+	_check(not DevBalance.enabled_for(false, "v2026.12.10.1"), "a live release tag: off")
+	_check(not DevBalance.enabled_for(false, ""), "a release export with no version.txt: off")
+	_check(not DevBalance.enabled_for(false, "junk"), "a release export with a junk tag: off")
+	_check(DevBalance.enabled_for(false, "dev-v2026.12.10.1"), "a dev channel export: on")
+	_check(DevBalance.enabled_for(true, "v2026.12.10.1"), "a debug build (the editor): on")
+	var hb: Node = _branch("LiveHost")
+	var jb: Node = _branch("LiveJoiner")
+	var h: Node = hb.get_node(^"Lobby")
+	var j: Node = jb.get_node(^"Lobby")
+	hb.get_node(^"Session").host(PORT)
+	h.host_init("Hosty")
+	jb.get_node(^"Session").join("127.0.0.1", PORT)
+	await _until(func() -> bool: return j.roster.size() == 2)
+	DevBalance.live_for_checks = true
+	h.set_balance({RPS: 7.0})
+	await _frames(20)
+	_check(h.balance.values.is_empty() and j.balance.values.is_empty(), "live: the host takes no balance values")
+	h.balance.receive({RPS: 7.0})
+	j._apply_snapshot(h._snapshot().merged({"balance": {RPS: 7.0}}, true))
+	_check(h.balance.values.is_empty() and j.balance.values.is_empty(),
+			"live: a game ignores balance values it is sent (a modded host can't push them)")
+	var room := (load("res://ui/main/lobby_room.tscn") as PackedScene).instantiate() as LobbyRoom
+	add_child(room)
+	await _frames(2)
+	_check(room.find_child("DevBalancing", true, false) == null, "live: no Dev Balancing button in the lobby")
+	room.queue_free()
+	DevBalance.live_for_checks = false
+	await _close(["LiveHost", "LiveJoiner"])
 
 
 # ---- A server with no player: its owner edits

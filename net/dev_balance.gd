@@ -26,6 +26,8 @@ var values: Dictionary = {}
 ## process turn it off: they share one resource cache).
 var apply_live: bool = true
 
+## Checks: act as a live release (enabled() false) to prove it ignores balance values.
+static var live_for_checks: bool = false
 static var _entries: Array[Dictionary] = []
 static var _by_key: Dictionary = {}
 static var _groups: Array[String] = []
@@ -34,9 +36,17 @@ static var _groups: Array[String] = []
 ## Whether this build has dev balancing: the editor and debug builds, and dev channel exports.
 ## A live release never does.
 static func enabled() -> bool:
-	if OS.has_feature("editor") or OS.is_debug_build():
-		return true
-	return BuildVersion.is_dev(str(BuildVersion.current().get("tag", "")))
+	if live_for_checks:
+		return false
+	return enabled_for(OS.has_feature("editor") or OS.is_debug_build(), str(BuildVersion.current().get("tag", "")))
+
+
+## Whether a build has dev balancing: a debug build (the editor, the checks), or a release export
+## whose version.txt tag is a dev tag. A live release (`v...` tag, or no version.txt) never does:
+## its panel is never made, its server takes no balance requests and its game applies none it is
+## sent. A faked dev tag also changes GameVersion, so such a game can only meet the same fake.
+static func enabled_for(debug_build: bool, tag: String) -> bool:
+	return debug_build or BuildVersion.is_dev(tag)
 
 
 # --- The catalog --------------------------------------------------------------------------------
