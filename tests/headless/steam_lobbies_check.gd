@@ -42,8 +42,16 @@ func _run() -> void:
 		var a: Dictionary = parsed[0]
 		_check(a["id"] == 11 and a["name"] == "Hosty" and a["version"] == "0.1" and a["mode"] == "tag" and a["status"] == "In lobby" and a["players"] == 3 and a["max"] == 10, "parse_lobbies keeps and sanitizes the fields (%s)" % [a])
 		var b: Dictionary = parsed[1]
-		_check((b["name"] as String).length() == 24 and (b["version"] as String).length() <= 16 and (b["mode"] as String).length() <= 16 and (b["status"] as String).length() <= 24, "parse_lobbies caps every text field (%s)" % [b])
+		_check((b["name"] as String).length() == 24 and (b["version"] as String).length() <= SteamLobbies.MAX_VERSION and (b["mode"] as String).length() <= 16 and (b["status"] as String).length() <= 24, "parse_lobbies caps every text field (%s)" % [b])
 		_check(not a.has("game"), "parse_lobbies leaves the game tag out")
+
+	# Release tags reach the browser whole, so a lobby on our version reads as ours: dev builds'
+	# tags (dev-v2026.12.09.2) are longer than live ones, and a cut one never matched.
+	for tag: String in ["v2026.12.09.2", "dev-v2026.12.09.2", "dev-v2026.12.31.99"]:
+		var lob: Array[Dictionary] = SteamLobbies.parse_lobbies([{"id": 5, "game": "creation", "name": "H", "version": tag, "mode": "ffa", "status": "", "players": 1, "max": 10}] as Array[Dictionary])
+		var got: String = str(lob[0]["version"]) if lob.size() == 1 else ""
+		_check(got == tag, "parse_lobbies keeps the whole release tag %s (got %s)" % [tag, got])
+		_check(SteamLobbies.pick_quick(lob, tag, "", 1, PackedInt64Array(), PackedInt64Array()) == 5, "quick play finds a lobby on %s" % tag)
 
 	# Friends' lobbies: Steam's lobby list never holds friends-only lobbies, so the browser also
 	# asks which lobbies our friends are in.
