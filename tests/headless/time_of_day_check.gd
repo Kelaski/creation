@@ -28,12 +28,14 @@ const GROUND_SHADER: String = "res://assets/materials/city/arena_ground.gdshader
 ## list is exact (V2 fix round 1: a script rule let any ungrouped BlinkLight through, so a
 ## forgotten interior blinker would have passed); a grouped BlinkLight is driven like any light.
 const EXEMPT: Dictionary[String, PackedStringArray] = {
-	"small": ["Rim/LotW/Wreck/HazardFront", "Rim/LotW/Wreck/HazardRear"],
+	"small": [],  # the rebuilt small map has no blinking wreck yet (its Main Street wrecks come with the edge fill)
 	"medium": ["Buildings/ParkingGarage/Furniture/CarWreck/HazardFront", "Buildings/ParkingGarage/Furniture/CarWreck/HazardRear"],
 	"large": [],
 }
 ## V2: the small arena's enterable buildings (Building.building_type), each with room lights.
-const LIT_BUILDINGS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
+const LIT_BUILDINGS: PackedStringArray = ["fire_station", "motel", "diner", "gas_station", "laundromat", "cinema"]
+## Arenas with no park (the rebuilt small map has an overgrown square on its crossing instead).
+const NO_PARK: PackedStringArray = ["small"]
 const EPS: float = 0.001
 ## Groups an arena has no lights in, on purpose (none today). Every other arena-group pair must have lights,
 ## and a listed pair must stay empty, so this list is updated when those buildings get lights.
@@ -239,7 +241,8 @@ func _check_buildings(arena: Node3D) -> void:
 		if arena.is_ancestor_of(n) and not n.is_in_group(TimeOfDay.GROUP_INTERIOR):
 			day_bad.append("%s (tod_shop, not tod_interior)" % arena.get_path_to(n))
 	_check(day_bad.is_empty() and shops > 0, "small: by day indoor lights are on, softer, and a shop's fluorescents at full (%d shop lights; wrong: %s)" % [shops, day_bad])
-	_check(shadowed <= 4, "small: interior lights casting shadows are few (%d, at most 4)" % shadowed)
+	# One key light a building at most (2026-12-10-small-map-redesign.md Q3: shadows on the key ones).
+	_check(shadowed <= LIT_BUILDINGS.size(), "small: interior lights casting shadows are few (%d, at most %d)" % [shadowed, LIT_BUILDINGS.size()])
 	var per: Dictionary[String, int] = {}
 	for b: Node in arena.find_children("*", "Building", true, false):
 		var bt: String = String((b as Building).building_type)
@@ -271,8 +274,11 @@ func _check_floor(size: String, arena: Node3D) -> void:
 	var r: float = floor_cyl.radius
 	_check(mask != null and rect.x <= -r and rect.y <= -r and rect.x + rect.z >= r and rect.y + rect.w >= r, "%s: the floor's wear mask covers it (rect %s, radius %.0f)" % [size, rect, r])
 	_check(mask != null and absf(rect.z / float(mask.get_width()) - 0.15) < 0.002, "%s: the wear rect matches its baked mask (tests/tools/ground_wear_bake: %.3f m a pixel)" % [size, rect.z / float(maxi(mask.get_width(), 1)) if mask != null else 0.0])
-	var lawn: CSGBox3D = arena.get_node_or_null(^"Park/Lawn") as CSGBox3D
-	_check(lawn != null and lawn.material == m, "%s: the park lawn is the same ground" % size)
+	if size in NO_PARK:
+		_check(arena.get_node_or_null(^"Park") == null, "%s: has no park" % size)
+	else:
+		var lawn: CSGBox3D = arena.get_node_or_null(^"Park/Lawn") as CSGBox3D
+		_check(lawn != null and lawn.material == m, "%s: the park lawn is the same ground" % size)
 	var outer: MeshInstance3D = arena.get_node_or_null(^"Streets/Generated/OuterGround") as MeshInstance3D
 	var om: Material = outer.mesh.surface_get_material(0) if outer != null and outer.mesh != null else null
 	_check(outer != null and (om == m or outer.material_override == m), "%s: the outer ground past the border is the same ground" % size)
