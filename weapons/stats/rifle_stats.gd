@@ -19,6 +19,9 @@ extends WeaponStats
 @export var pattern: PackedVector2Array = PackedVector2Array()
 ## Seconds without a shot after which the spray restarts at its first point.
 @export var pattern_reset: float = 0.4
+## Seconds the camera takes to move through a shot's kick (0 = it jumps there). Keep it under the
+## time between shots, so each kick has landed before the next one fires.
+@export var pattern_smooth: float = 0.1
 ## The share of a spray's climb that comes back once it ends.
 @export var pattern_return: float = 0.1
 
