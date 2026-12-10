@@ -183,6 +183,17 @@ with clutter("Tub", col=("hull", ("TubBody",)), separate=True):
     tube("TubTap", (1.95, 0.88, 4.7), (1.95, 1.02, 4.62), 0.02, "lm_chrome", 6)
     for (x, z) in ((1.68, 3.3), (2.22, 3.3), (1.68, 4.55), (2.22, 4.55)):
         ball("TubFoot", (x, 0.3, z), 0.07, "lm_chrome", 4, 8)
+# apartment B's kitchen table: a small laminate table on steel legs, a stool pushed back, one tipped
+with clutter("KitchenTable", col=("box", ("KitchenTop",)), separate=True):
+    rbox("KitchenTop", 5.7, 6.75, 4.7, 4.76, 3.05, 3.8, 0.02, "enamel_w")
+    rbox("KitchenApron", 5.76, 6.69, 4.62, 4.7, 3.11, 3.74, 0.015, "lm_dark")
+    for (x, z) in ((5.8, 3.15), (6.65, 3.15), (5.8, 3.7), (6.65, 3.7)):
+        tube("KitchenLeg", (x, 4.012, z), (x, 4.63, z), 0.025, "lm_chrome", 8)
+tube("StoolSeat", (6.2, 4.44, 4.25), (6.2, 4.5, 4.25), 0.17, "lm_blue", 14)
+tube("StoolLeg", (6.2, 4.012, 4.25), (6.2, 4.44, 4.25), 0.03, "lm_chrome", 8)
+tube("StoolFoot", (6.2, 4.012, 4.25), (6.2, 4.03, 4.25), 0.15, "lm_chrome", 12)
+tube("StoolSeatTipped", (5.2, 4.18, 3.3), (5.26, 4.18, 3.3), 0.17, "lm_blue", 14)
+tube("StoolLegTipped", (5.26, 4.18, 3.3), (5.68, 4.05, 3.36), 0.03, "lm_chrome", 8)
 tube("TornPipe", (2.9, 3.7, 4.4), (2.7, 3.0, 4.2), 0.03, "pipe", 6)
 tube("TornPipe", (1.5, 3.7, 3.2), (1.62, 3.2, 3.3), 0.03, "pipe", 6)
 

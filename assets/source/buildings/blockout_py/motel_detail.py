@@ -343,7 +343,8 @@ for (W, a0, a1) in ((WF_F, WX, X1), (WF_B, 3.8, X1), (WF_E, 0.0, Z1), (WF_C, 0.0
     a = a0 + 0.4
     while a < a1 - 0.8:
         w = r.uniform(0.3, 0.9)
-        streak(W, a, a + w, TOP - 0.55 - r.uniform(1.0, 2.4), TOP - 0.86, 0.06)
+        # on the court walls a streak hugs the wall: the balcony brings it within reach
+        streak(W, a, a + w, TOP - 0.55 - r.uniform(1.0, 2.4), TOP - 0.86, 0.018 if W in (WF_C, WF_V) else 0.06)
         a += w + r.uniform(0.8, 2.4)
 
 # ---------------------------------------------------------------- the roof

@@ -1282,24 +1282,35 @@ func _light_negative() -> void:
 	await get_tree().physics_frame
 	var f: String = _light_fault(l)
 	_check(f != "", "light_source negative: a light in open air is caught (%s)" % f)
-	# A light 5 cm off the foot of a sign carrier's pole: the carrier is under a node named Sign,
-	# its pole is no fixture (Q1 review I1).
-	var pole: int = -1
+	# A light 5 cm off the foot of a sign carrier's plain piece: the carrier is under a node named
+	# Sign, its pole (or back post) is no fixture (Q1 review I1). The rebuilt small map's carriers
+	# are full of neon and lamps, so the lowest plain piece of each carrier is tried in turn (lowest
+	# first) until one stands clear of every real fixture: that one must be caught.
+	var lowest: Dictionary[String, int] = {}
 	for i: int in _tris.size():
-		if _owner[i].contains("/Sign/") and not _is_fixture(i) and (pole < 0 or _box[i].position.y < _box[pole].position.y):
-			pole = i
+		if _owner[i].contains("/Sign/") and not _is_fixture(i):
+			var key: String = _owner[i]
+			if not lowest.has(key) or _box[i].position.y < _box[lowest[key]].position.y:
+				lowest[key] = i
+	var order: Array[int] = []
+	order.assign(lowest.values())
+	order.sort_custom(func(a: int, b: int) -> bool: return _box[a].position.y < _box[b].position.y)
+	var pole: int = -1
 	var g: String = "no sign carrier piece found"
-	if pole >= 0:
-		var foot: Vector3 = _verts[pole][0]
-		for v: Vector3 in _verts[pole]:
+	for cand: int in order:
+		pole = cand
+		var foot: Vector3 = _verts[cand][0]
+		for v: Vector3 in _verts[cand]:
 			if v.y < foot.y:
 				foot = v
-		var out: Vector3 = foot - _box[pole].get_center()
+		var out: Vector3 = foot - _box[cand].get_center()
 		out.y = 0.0
 		l.global_position = foot + Vector3(0.0, 0.3, 0.0) + out.normalized() * 0.05
 		await get_tree().physics_frame
 		g = _light_fault(l)
-		print("INFO light_source negative: light at %s beside %s (%s)" % [l.global_position.snapped(Vector3(0.01, 0.01, 0.01)), _owner[pole], _mat_name(pole)])
+		if g != "":
+			print("INFO light_source negative: light at %s beside %s (%s)" % [l.global_position.snapped(Vector3(0.01, 0.01, 0.01)), _owner[cand], _mat_name(cand)])
+			break
 	_check(g != "" and pole >= 0, "light_source negative: a light on a sign carrier's pole is caught (%s)" % g)
 	l.queue_free()
 

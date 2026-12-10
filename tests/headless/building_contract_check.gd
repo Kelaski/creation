@@ -96,7 +96,7 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"gas_station": ["ClutterCol_Car_1", "ClutterCol_Pump_1", "ClutterCol_Pump_2", "ClutterCol_Pylon_1", "ClutterCol_TireStack_1", "ClutterCol_WindowAC_1", "ClutterCol_Workbench_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
 	# Washers, dryers, the folding table, a cart and the fallen bathtub in the wash hall; wall AC
 	# units; heaps at the blown walls, the torn corner and under the caved floor.
-	"laundromat": ["ClutterCol_Cart_1", "ClutterCol_Dryers_1", "ClutterCol_FoldTable_1", "ClutterCol_Tub_1", "ClutterCol_Washers_1", "ClutterCol_Washers_2", "ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6"],
+	"laundromat": ["ClutterCol_Cart_1", "ClutterCol_Dryers_1", "ClutterCol_FoldTable_1", "ClutterCol_KitchenTable_1", "ClutterCol_Tub_1", "ClutterCol_Washers_1", "ClutterCol_Washers_2", "ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6"],
 	# The torn screen, the fallen roof over the middle seats, the box office; heaps at the blown wall.
 	"cinema": ["ClutterCol_BoothBench_1", "ClutterCol_BoxOffice_1", "ClutterCol_FallenRoof_1", "ClutterCol_Projector_1", "ClutterCol_Screen_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
 	"fire_station": ["ClutterCol_Engine_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
