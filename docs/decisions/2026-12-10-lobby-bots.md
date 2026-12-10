@@ -1,0 +1,18 @@
+# Lobby bots — decisions
+
+User, 2026-12-10: bots that fill lobbies, with good movement, solid accuracy, ability and counter
+knowledge, every weapon, easy / medium / hard, human-like reactions (to invisibility, very fast
+targets, fast fights), smooth rather than robotic play, using the Medal clips as the reference for
+movement and targeting. Grilled the same day; the user took every recommended answer, and left
+Scrapyard out of the first pass ("just for FFA and Tag").
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| How bots think | **Hybrid**: navigation mesh for routes, scripted tactics for abilities and their counters, and a human-like aim and movement layer (reaction delay, smooth tracking, strafing while shooting) tuned from the clips. Rejected: pure reinforcement learning (far more than a night of training, hard to tune into three levels, jittery play) | Playable at once, tunable, and looks human | recorded matches (below) make a learned aim / movement policy worth training; it would replace only that layer |
+| Where bots run | **On the host only, as normal players**: a bot is a `Player` whose `PlayerInput` is filled by a `BotBrain` each tick instead of the keyboard. Rollback, hit detection, weapons and abilities are unchanged; other games see just another player. Rejected: a separate AI character type (duplicates movement and weapon code) | One code path for humans and bots | — |
+| The clips | **Measured, not trained on**: video has no inputs, so turn speeds, flick and tracking behavior are measured from every clip in the folder (`tools/bots/measure_clips.py`) and the skill levels are tuned to those numbers. Plus an **input recorder** in the game, so future matches are real training data | 17 minutes of video can't train a policy; it can calibrate one | enough recorded matches exist |
+| Easy / medium / hard | **Same brain, different human limits**: reaction time, aim error, smoothness, ability and counter use, movement tech. Hard never exceeds a strong human: no instant snaps, no seeing through walls. Rejected: cheats on hard | Fair and believable | playtests say hard is too easy |
+| Invisibility, speed | A cloaked target is lost: the bot fires at the last known spot for a moment and reacts to shots, shimmer at close range and being hit. Very fast targets are tracked with human lag (the aim layer's turn limits and delay), not perfectly | The user's "respond like a human would" | — |
+| Modes and maps | **FFA first, then Tag**, small map first; routes are baked from each arena's own collision at match start, so every map works. **Scrapyard: not in this pass** (user) | Small-map-first rule | the user asks for Scrapyard bots |
+| Filling lobbies | The host sets **"Fill with bots up to N players"** (0 = off) and a difficulty in the lobby. Bots fill the empty slots up to N, one leaves when a human joins, and they are marked **BOT** in the lobby and on the scoreboard. Rejected: bots disguised as players; quickplay filling automatically | Honest, host-controlled | quickplay should fill on its own |
+| Netcode | Bot ids are a reserved range (`Bots.FIRST_ID`..), never real peers; the bot's `PlayerInput` belongs to the host (netfox's own-input path). The brain, senses and routes run only on the host on fresh ticks and are never rollback state; replays reuse the recorded input | Deterministic replays, nothing new on the wire but roster entries | — |
