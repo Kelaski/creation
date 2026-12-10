@@ -1,0 +1,220 @@
+extends Node
+## Dev balancing (docs/decisions/2026-12-10-dev-balancing.md): the catalog of tunable values,
+## cleaning untrusted values, applying and restoring them on the shared resources, presets, the
+## text export, and the lobby path (owner only, lobby only, everyone gets the values).
+##   godot --headless --path . res://tests/headless/dev_balance_check.tscn
+## Each game gets a branch with its own SceneMultiplayer, NetSession and Lobby, as in ban_check.
+## The branches share one resource cache, so they keep values without applying them
+## (apply_live off); applying is checked on its own.
+
+const PORT: int = 27371
+const PORT_SERVER: int = 27372
+const CFG: String = "user://dev_balance_check_lobby.cfg"
+const PRESETS: String = "user://dev_balance_check_presets.cfg"
+const TIMEOUT_MS: int = 5000
+const TOKEN: String = "dev-balance-check-token"
+const RPS: String = "weapon/ar:rps"
+const REACH: String = "active/grapple:reach"
+const SLIDE_HOP: String = "movement/move_tuning:slide_hop_reslide"
+
+var _failed: int = 0
+
+
+func _ready() -> void:
+	DirAccess.remove_absolute(PRESETS)
+	_run_catalog()
+	_run_clean()
+	_run_apply()
+	_run_presets_and_text()
+	await _run_host()
+	await _run_server()
+	DirAccess.remove_absolute(PRESETS)
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+# ---- Catalog
+
+func _run_catalog() -> void:
+	_check(DevBalance.enabled(), "the editor binary counts as a dev build")
+	var keys: Array[String] = DevBalance.keys()
+	_check(RPS in keys and REACH in keys and SLIDE_HOP in keys,
+			"weapons, abilities and movement are listed (%d values)" % keys.size())
+	_check("passive/double_jump:speed" in keys and "weapon/bat:max_damage" in keys, "passives and every weapon too")
+	_check(not "weapon/ar:name" in keys and not "active/grapple:display_name" in keys
+			and not "active/grapple:is_active" in keys, "names and is_active are left out")
+	_check(not keys.any(func(k: String) -> bool: return k.ends_with(":pattern") or k.ends_with(":mantle_reach")),
+			"text and lists are left out")
+	_check(DevBalance.default_of(RPS) == (Weapons.of("ar") as WeaponStats).rps, "the default is the file's value")
+	_check(typeof(DevBalance.default_of(SLIDE_HOP)) == TYPE_BOOL, "on/off values stay bools")
+	var e: Dictionary = DevBalance.entry(REACH)
+	_check(e.get("group") == "active" and e.get("id") == "grapple" and e.get("prop") == "reach"
+			and e.get("file") == "res://abilities/active/grapple.tres", "an entry knows its file (%s)" % [e])
+	var groups: Array[String] = DevBalance.groups()
+	_check(groups.size() > 5 and groups[0] == "weapon/ar" and "movement/move_tuning" in groups,
+			"groups in order, weapons first (%s...)" % [groups.slice(0, 3)])
+
+
+# ---- Cleaning untrusted values
+
+func _run_clean() -> void:
+	var d: float = DevBalance.default_of(RPS)
+	var got: Dictionary = DevBalance.clean({RPS: d + 1.0, REACH: 30, SLIDE_HOP: false})
+	_check(got == {RPS: d + 1.0, REACH: 30.0, SLIDE_HOP: false}, "good values pass, ints become floats (%s)" % [got])
+	_check(typeof(got[REACH]) == TYPE_FLOAT, "a float field gets a float")
+	got = DevBalance.clean({RPS: d, "weapon/ar:nope": 3.0, "junk": 1, 5: 2.0})
+	_check(got.is_empty(), "defaults and unknown keys are dropped (%s)" % [got])
+	got = DevBalance.clean({RPS: NAN, REACH: INF, SLIDE_HOP: 1})
+	_check(got.is_empty(), "NaN, infinity and a wrong type are dropped (%s)" % [got])
+	got = DevBalance.clean({RPS: 5.0e9})
+	_check(got.get(RPS) == DevBalance.LIMIT, "huge values are capped (%s)" % [got])
+	_check(DevBalance.clean("nope").is_empty() and DevBalance.clean([1, 2]).is_empty(), "not a dictionary: nothing")
+
+
+# ---- Applying to the shared resources, and back
+
+func _run_apply() -> void:
+	var ar: WeaponStats = Weapons.of("ar")
+	var grapple: Ability = load(Loadout.ACTIVE_DIR + "grapple.tres") as Ability
+	var d_rps: float = ar.rps
+	var d_reach: float = grapple.get("reach")
+	DevBalance.apply({RPS: d_rps * 2.0, REACH: 5.0})
+	_check(is_equal_approx(ar.rps, d_rps * 2.0) and is_equal_approx(grapple.get("reach"), 5.0),
+			"applied to the loaded resources (%s, %s)" % [ar.rps, grapple.get("reach")])
+	_check(is_equal_approx((load("res://weapons/ar.tres") as WeaponStats).rps, d_rps * 2.0), "load() gets the edited one")
+	DevBalance.apply({REACH: 6.0})
+	_check(is_equal_approx(ar.rps, d_rps) and is_equal_approx(grapple.get("reach"), 6.0), "a value left out goes back to its default")
+	DevBalance.apply({})
+	_check(is_equal_approx(ar.rps, d_rps) and is_equal_approx(grapple.get("reach"), d_reach), "empty: all defaults again")
+
+
+# ---- Presets and the text export
+
+func _run_presets_and_text() -> void:
+	_check(DevBalance.preset_names(PRESETS).is_empty(), "no presets yet")
+	var a: Dictionary = {RPS: 9.0, SLIDE_HOP: false}
+	DevBalance.save_preset(PRESETS, "Fast AR", a)
+	DevBalance.save_preset(PRESETS, "Long grapple", {REACH: 40.0})
+	_check(DevBalance.preset_names(PRESETS) == ["Fast AR", "Long grapple"], "saved (%s)" % [DevBalance.preset_names(PRESETS)])
+	_check(DevBalance.load_preset(PRESETS, "Fast AR") == a, "loaded back (%s)" % [DevBalance.load_preset(PRESETS, "Fast AR")])
+	DevBalance.save_preset(PRESETS, "Fast AR", {RPS: 10.0})
+	_check(DevBalance.load_preset(PRESETS, "Fast AR") == {RPS: 10.0}, "saving over a name replaces it")
+	DevBalance.delete_preset(PRESETS, "Fast AR")
+	_check(DevBalance.preset_names(PRESETS) == ["Long grapple"] and DevBalance.load_preset(PRESETS, "Fast AR").is_empty(), "deleted")
+	DevBalance.save_preset(PRESETS, "", {RPS: 1.0})
+	_check(DevBalance.preset_names(PRESETS) == ["Long grapple"], "no nameless preset")
+	_check(DevBalance.preset_path() == "", "headless: presets are saved nowhere by default")
+
+	var text: String = DevBalance.to_text({REACH: 40.0, SLIDE_HOP: false})
+	_check(text.contains("res://abilities/active/grapple.tres") and text.contains("reach = 40")
+			and text.contains("slide_hop_reslide = false") and text.contains("res://player/motor/move_tuning.tres"),
+			"text names each file and value (%s)" % text)
+	_check(text.contains("default %s" % DevBalance.default_of(REACH)), "...with the default beside it")
+	_check(DevBalance.to_text({}) != "", "no changes still says something")
+
+
+# ---- A host that plays
+
+func _run_host() -> void:
+	var hb: Node = _branch("Host")
+	var jb: Node = _branch("Joiner")
+	var h: Node = hb.get_node(^"Lobby")
+	var j: Node = jb.get_node(^"Lobby")
+	hb.get_node(^"Session").host(PORT)
+	h.host_init("Hosty")
+	jb.get_node(^"Session").join("127.0.0.1", PORT)
+	await _until(func() -> bool: return j.roster.size() == 2)
+
+	h.set_balance({RPS: 7.0, "junk": 3})
+	await _until(func() -> bool: return j.balance.values.has(RPS))
+	_check(h.balance.values == {RPS: 7.0}, "host: the cleaned values (%s)" % [h.balance.values])
+	_check(j.balance.values == {RPS: 7.0}, "joiner: gets them in the snapshot (%s)" % [j.balance.values])
+
+	j.set_balance({REACH: 1.0})
+	await _frames(20)
+	_check(h.balance.values == {RPS: 7.0}, "a joiner can't change them")
+
+	h.start_match()
+	h.set_balance({})
+	await _frames(10)
+	_check(h.balance.values == {RPS: 7.0}, "locked once the match starts")
+	j.reset()
+	_check(j.balance.values.is_empty(), "leaving: the joiner is back on the defaults")
+	await _close(["Host", "Joiner"])
+
+
+# ---- A server with no player: its owner edits
+
+func _run_server() -> void:
+	var sb: Node = _branch("Server")
+	var ob: Node = _branch("Owner")
+	var fb: Node = _branch("Friend")
+	var ss: Node = sb.get_node(^"Session")
+	var os: Node = ob.get_node(^"Session")
+	var s: Node = sb.get_node(^"Lobby")
+	var o: Node = ob.get_node(^"Lobby")
+	var f: Node = fb.get_node(^"Lobby")
+	ss.set("owner_token", TOKEN)
+	os.set("owner_token", TOKEN)
+	ss.host(PORT_SERVER)
+	s.host_init("Hosty", false)
+	os.join("127.0.0.1", PORT_SERVER)
+	await _until(func() -> bool: return o.has_controls())
+	o.set_balance({REACH: 33.0})
+	await _until(func() -> bool: return s.balance.values.has(REACH))
+	_check(s.balance.values == {REACH: 33.0}, "server: takes the owner's values (%s)" % [s.balance.values])
+	await _until(func() -> bool: return o.balance.values.has(REACH))
+	_check(o.balance.values == {REACH: 33.0}, "owner: gets them back")
+	fb.get_node(^"Session").join("127.0.0.1", PORT_SERVER)
+	await _until(func() -> bool: return f.balance.values.has(REACH))
+	_check(f.balance.values == {REACH: 33.0}, "a friend joining later gets them")
+	f._req_owner.rpc_id(1, "set_balance", {REACH: 2.0})
+	await _frames(20)
+	_check(s.balance.values == {REACH: 33.0}, "a friend's forged request is ignored")
+	await _close(["Server", "Owner", "Friend"])
+
+
+func _branch(branch_name: String) -> Node:
+	var b := Node.new()
+	b.name = branch_name
+	add_child(b)
+	get_tree().set_multiplayer(SceneMultiplayer.new(), b.get_path())
+	var s: Node = (load("res://net/net_session.gd") as GDScript).new() as Node
+	s.name = "Session"
+	b.add_child(s)
+	var l: Node = (load("res://net/lobby.gd") as GDScript).new() as Node
+	l.name = "Lobby"
+	l.set("session", s)
+	l.set("config_path", CFG)
+	l.set("bans_path", "")
+	b.add_child(l)
+	(l.get("balance") as DevBalance).apply_live = false  # one resource cache for every branch
+	return b
+
+
+func _close(names: Array[String]) -> void:
+	for n: String in names:
+		var b: Node = get_node(NodePath(n))
+		var mp := b.multiplayer as SceneMultiplayer
+		if mp.multiplayer_peer != null:
+			mp.multiplayer_peer.close()
+		b.name = n + "Closed"
+		b.queue_free()
+	await _frames(2)
+
+
+func _frames(n: int) -> void:
+	for i: int in n:
+		await get_tree().process_frame
+
+
+func _until(done: Callable) -> void:
+	var start: int = Time.get_ticks_msec()
+	while not done.call() and Time.get_ticks_msec() - start < TIMEOUT_MS:
+		await get_tree().process_frame
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok or OS.has_environment("CHECK_VERBOSE"):  # PASS lines only on request: printing is slow
+		print(("PASS " if ok else "FAIL ") + what)
+	_failed += 0 if ok else 1

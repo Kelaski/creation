@@ -53,6 +53,8 @@ const DEFAULT_SETTINGS: Dictionary = {
 var session: Node
 ## Everyone's spray pictures (/root/Lobby/Sprays on every game; docs/decisions/2026-12-03-sprays.md).
 var sprays: SprayShare
+## Dev builds: this lobby's balance changes (docs/decisions/2026-12-10-dev-balancing.md).
+var balance: DevBalance
 var phase: Phase = Phase.LOBBY
 ## peer id -> {"name", "steam_id", "color", "team", "weapon", "active", "passive", "in_match", "ready", "lobby_ready"}
 ## team: the player's tag team (0 red, 1 blue), kept in every mode so switching to tag needs no
@@ -100,6 +102,9 @@ func _init() -> void:
 	sprays = SprayShare.new()
 	sprays.name = &"Sprays"
 	add_child(sprays)
+	balance = DevBalance.new()
+	balance.name = &"DevBalance"
+	add_child(balance)
 
 
 func _ready() -> void:
@@ -323,6 +328,17 @@ func _apply_bans(ids: Variant) -> void:
 			session.call("kick", id, NetSession.BANNED)
 
 
+## Dev builds, host: this lobby's balance changes (DevBalance keys -> values), cleaned and sent to
+## everyone. Only in the lobby: a match runs on the values it started with.
+func set_balance(values: Dictionary) -> void:
+	if _to_owner_request("set_balance", values):
+		return
+	if not is_host() or phase != Phase.LOBBY or not DevBalance.enabled():
+		return
+	balance.receive(values)
+	_broadcast()
+
+
 ## Host: everyone in the lobby goes to the map; they ack with req_map_ready.
 func start_match() -> void:
 	if _to_owner_request("start_match", null):
@@ -401,6 +417,9 @@ func _req_owner(action: String, value: Variant) -> void:
 			set_quick(str(value))
 		"set_bans":
 			_apply_bans(value)
+		"set_balance":
+			if value is Dictionary:
+				set_balance(value)
 		"start_match":
 			start_match()
 		"shuffle_teams":
@@ -512,6 +531,7 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	result_team_scores = clean_team_scores(ts if ts is Array else [])
 	var owner: Variant = snapshot.get("owner", HOST_ID)
 	owner_id = owner if owner is int else HOST_ID
+	balance.receive(snapshot.get("balance", {}))  # cleaned there: the host's values are untrusted
 	_apply_phase(snapshot.get("phase", Phase.LOBBY) as int)
 
 
@@ -599,7 +619,7 @@ func _provide_phase() -> Array:
 func _snapshot() -> Dictionary:
 	return {"phase": phase as int, "settings": settings, "roster": roster, "result": result,
 			"rows": result_rows, "team_scores": result_team_scores,
-			"owner": owner_id}
+			"owner": owner_id, "balance": balance.values}
 
 
 ## Host: sends the state to everyone (and emits changed here, via call_local).
@@ -637,6 +657,7 @@ func reset() -> void:
 	_open = false
 	_bans_sent = false
 	sprays.clear()
+	balance.clear()
 	_load_privacy()
 
 
