@@ -158,14 +158,15 @@ def wheel_full(base, x, y, z, w, r, flat=0.0, hub="bus_roof"):
 
 
 def bus_wreck():
-    """A school bus left where it stopped (conventional type, 9.2 x 2.5 x 3.0 m, solid): faded
+    """A school bus left where it stopped (conventional type, 9.2 x 2.5 x 2.8 m, solid): faded
     yellow with black rub rails, an arched ribbed roof with hatches and warning lamps, a tapered
     hood with fenders, grille and a hanging bumper, sash windows (some whole, some down, some
     smashed), two rows of green benches, the driver's seat and wheel, the folding door open on
     its steps, the stop arm out, the rear emergency door ajar, frame, axles, tank and exhaust
     underneath; three tires flat, the fourth corner on cinder blocks, rust on the sills, ivy over
     the back corner, glass on the ground. Front towards -z, door on +x."""
-    W, YS, YF, Y0, Y1, YR = 1.22, 0.52, 0.98, 1.72, 2.42, 2.98
+    # (roof top 2.80 m: the height of the bus it replaced, so its roof is no higher a perch)
+    W, YS, YF, Y0, Y1, YR = 1.22, 0.52, 0.98, 1.72, 2.26, 2.80
     ZF, ZR = -2.35, 4.65              # cab front wall, rear wall
     ZA, ZB, WR = -3.45, 2.7, 0.5      # front and rear axle, wheel radius
     AY = 0.47                         # axle height (tires flat)
@@ -186,7 +187,7 @@ def bus_wreck():
     loft("Roof", [(ZF - 0.16, arch(W - 0.12, -0.08)), (ZF, arch(W)), (ZR - 0.15, arch(W)), (ZR + 0.1, arch(W - 0.16, -0.1))], "bus_yellow")
     for k in range(9):   # roof ribs
         z = ZF + 0.55 + k * 0.78
-        loft("RoofRib", [(z - 0.025, [(x * 1.006, Y1 + (y - Y1) * 1.012) for (x, y) in arch(W)[1:-1]]), (z + 0.025, [(x * 1.006, Y1 + (y - Y1) * 1.012) for (x, y) in arch(W)[1:-1]])], "bus_yellow")
+        loft("RoofRib", [(z - 0.025, [(x * 1.012, Y1 + (y - Y1) * 1.03) for (x, y) in arch(W)[1:-1]]), (z + 0.025, [(x * 1.012, Y1 + (y - Y1) * 1.03) for (x, y) in arch(W)[1:-1]])], "bus_yellow")
     rb("RoofStripe", -0.5, 0.5, YR - 0.015, YR + 0.012, ZF + 0.3, ZR - 0.4, 0.01, "bus_roof")
     for (z, open_) in ((-0.4, True), (2.9, False)):
         rb("HatchCurb", -0.36, 0.36, YR - 0.01, YR + 0.07, z - 0.36, z + 0.36, 0.02, "frame_hi")
@@ -229,7 +230,7 @@ def bus_wreck():
                 bx("SashBarDown", (sx * (W - 0.06), Y0 + 0.44, zc), (0.006, 0.014, hz - 0.008), "frame")
             elif state == "smash":   # jagged teeth left in the lower frame
                 xs = sx * (W - 0.02)
-                for (f0, f1, h) in ((0.0, 0.42, 0.26), (0.36, 0.7, 0.12), (0.64, 1.0, 0.3)):
+                for (f0, f1, h) in ((0.0, 0.42, 0.19), (0.36, 0.7, 0.1), (0.64, 1.0, 0.21)):
                     za, zb = z0 + (z1 - z0) * f0, z0 + (z1 - z0) * f1
                     _hull("Shard", [P((xs + dx, y, z)) for dx in (-0.005, 0.005) for (y, z) in ((Y0 + 0.04, za), (Y0 + 0.04, zb), (Y0 + 0.04 + h, za + (zb - za) * 0.3), (Y0 + 0.04 + h * 0.5, zb))], "city_glass", False)
         # rub rails, lettering band, reflectors, marker lamps
