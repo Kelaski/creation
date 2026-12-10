@@ -1028,6 +1028,8 @@ const WALK_THROUGH: Dictionary = {
 	"res://props/interior/school_desk.tscn": ["SM_school_desk:vcol_flat.tres", "SM_school_desk:oak.tres"],
 	"res://props/street/trash_can.tscn": ["Band:vcol_flat.tres", "Lid:vcol_flat.tres"],
 	"res://props/street/street_sign.tscn": ["Plate:vcol_flat.tres"],
+	# the yield triangle and round plate carry fitted collision; their corners outside it are air
+	"res://props/street/yield_sign.tscn": ["SM_yield_sign:vcol_flat.tres"],
 	"res://props/buildings/signs/mailbox.tscn": ["PaintBody:", "Plank:oak.tres"],
 	"res://props/buildings/signs/yard.tscn": ["BoardTrim:vcol_flat.tres", "PaintBoard:"],
 	"res://props/buildings/signs/wall.tscn": ["Cornice:vcol_flat.tres", "Cornice_1:vcol_flat.tres"],

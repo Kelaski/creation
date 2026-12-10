@@ -8,7 +8,7 @@
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/street/street_py/props.py")).read())
 
 WRECKS = ["bus_wreck", "tanker_wreck", "fallen_tree", "dumpster", "scrap_pile", "pool_dry", "square_island",
-          "water_tower", "grain_silo", "fallen_overpass", "hydrant", "trash_can"]
+          "water_tower", "grain_silo", "fallen_overpass", "hydrant", "trash_can", "yield_sign"]
 PARK = PARK + tuple(WRECKS)   # build(): these make their own collision
 PROPS = PROPS + WRECKS
 
@@ -1372,53 +1372,140 @@ def pool_dry():
 
 
 def square_island():
-    """The town square's island where the two streets cross (6.8 m across, 0.16 m high, walked
-    over): a worn stone curb ramping up, a ring of cracked paving with weeds in the joints and a
-    few slabs gone, rough grass in the middle for the statue to stand in, iron bollards with their
-    chains (two chains down, one bollard knocked flat), old wreaths at the statue's foot."""
-    lathe("Curb", [(3.4, 0.0), (3.28, 0.13), (3.1, 0.16), (0.0, 0.16)], "city_stone", 28)
-    ring_lathe("Paving", [(3.08, 0.15), (3.08, 0.178), (1.55, 0.178), (1.55, 0.15)], "deck", 28)
-    lathe("Grass", [(1.6, 0.15), (1.5, 0.2), (0.9, 0.23), (0.0, 0.24)], "leaf", 20)
-    for k in range(14):
-        a = 2 * math.pi * k / 14 + 0.1
-        bx("Joint", (2.32 * math.cos(a), 0.18, 2.32 * math.sin(a)), (0.74, 0.003, 0.012), "silo_dk", yaw=-math.degrees(a))
-    for (a, r, sd) in ((0.3245, 2.5, 1), (2.12, 2.1, 2), (3.92, 2.6, 3), (5.26, 2.2, 4)):   # between the joints
-        bx("SlabGone", (r * math.cos(a), 0.18, r * math.sin(a)), (0.34, 0.003, 0.24), "soil", yaw=-math.degrees(a))
+    """The town square on the roundabout's center island (5.8 m across, 0.16 m high, walked over):
+    a stone curb ramping up off the ring road, a truck apron of cracked paving with weeds in the
+    joints and a few slabs gone, a low stone kerb round the memorial garden, rough grass and
+    wildflowers for the statue to stand in, iron bollards with their chains round the garden (two
+    chains down, one bollard knocked flat), a black-and-white chevron board facing each street
+    (one hit and leaning), old wreaths at the statue's foot."""
+    R = 2.9
+    lathe("Curb", [(R, 0.0), (R - 0.13, 0.13), (R - 0.3, 0.16), (0.0, 0.16)], "city_stone", 32)
+    ring_lathe("Paving", [(R - 0.32, 0.15), (R - 0.32, 0.178), (1.62, 0.178), (1.62, 0.15)], "deck", 32)
+    ring_lathe("GardenKerb", [(1.66, 0.15), (1.66, 0.25), (1.62, 0.27), (1.52, 0.27), (1.48, 0.25), (1.48, 0.15)], "city_stone", 24)
+    lathe("Grass", [(1.5, 0.15), (1.42, 0.22), (0.9, 0.25), (0.0, 0.26)], "leaf", 20)
+    for k in range(12):
+        a = 2 * math.pi * k / 12 + 0.1
+        bx("Joint", (2.12 * math.cos(a), 0.184, 2.12 * math.sin(a)), (0.44, 0.003, 0.012), "silo_dk", yaw=-math.degrees(a))
+    ring_lathe("JointRing", [(2.1, 0.177), (2.1, 0.196), (2.124, 0.196), (2.124, 0.177)], "silo_dk", 32)
+    for (a, r, sd) in ((0.36, 2.33, 1), (2.2, 1.9, 2), (3.93, 2.35, 3), (5.34, 1.9, 4)):   # between the joints
+        bx("SlabGone", (r * math.cos(a), 0.184, r * math.sin(a)), (0.2, 0.003, 0.22), "soil", yaw=-math.degrees(a))
         tuft("Weeds", (r * math.cos(a), 0.178, r * math.sin(a)), 0.3, 5000 + sd)
-    for (a, r, ln, tw) in ((1.22, 2.3, 0.5, 12), (3.02, 2.5, 0.45, -14), (4.81, 2.1, 0.4, 10), (6.16, 2.6, 0.35, -8)):
-        bx("Crack", (r * math.cos(a), 0.18, r * math.sin(a)), (ln, 0.003, 0.01), "oil", yaw=-math.degrees(a) + tw)
+    for (a, r, ln, tw) in ((1.22, 1.9, 0.3, 12), (3.02, 2.33, 0.3, -14), (4.81, 1.9, 0.26, 10), (6.16, 2.33, 0.25, -8)):
+        bx("Crack", (r * math.cos(a), 0.184, r * math.sin(a)), (ln, 0.003, 0.01), "oil", yaw=-math.degrees(a) + tw)
     n = 8
-    post = lambda k: (2.95 * math.cos(2 * math.pi * (k + 0.5) / n), 2.95 * math.sin(2 * math.pi * (k + 0.5) / n))
+    post = lambda k: (1.57 * math.cos(2 * math.pi * (k + 0.5) / n), 1.57 * math.sin(2 * math.pi * (k + 0.5) / n))
     for k in range(n):
         x, z = post(k)
         if k == 5:   # knocked flat, pointing outwards
-            tb("BollardDown", (x * 0.92, 0.24, z * 0.92), (x * 1.13, 0.1, z * 1.13), 0.07, "iron", 8)
-            ball("BollardDownCap", (x * 1.14, 0.1, z * 1.14), 0.085, "iron", 3, 8)
+            tb("BollardDown", (x * 0.98, 0.33, z * 0.98), (x * 1.42, 0.25, z * 1.42), 0.07, "iron", 8)
+            tb("BollardDownCap", (x * 1.42, 0.25, z * 1.42), (x * 1.46, 0.245, z * 1.46), 0.085, "iron", 8)
             continue
-        lathe("Bollard", [(0.1, 0.16), (0.075, 0.22), (0.065, 0.72), (0.09, 0.76), (0.09, 0.8), (0.0, 0.86)], "iron", 8, c=(x, z))
-        lathe("BollardBand", [(0.085, 0.49), (0.085, 0.55)], "iron_hi", 8, c=(x, z))
+        lathe("Bollard", [(0.1, 0.26), (0.075, 0.32), (0.065, 0.82), (0.09, 0.86), (0.09, 0.9), (0.0, 0.96)], "iron", 8, c=(x, z))
+        lathe("BollardBand", [(0.085, 0.59), (0.085, 0.65)], "iron_hi", 8, c=(x, z))
     for k in range(n):
-        if k in (4, 5):
+        if k in (4, 5) or (k + 1) % n == 5:
             continue   # the chains either side of the flat bollard are down
         (x0, z0), (x1, z1) = post(k), post((k + 1) % n)
-        if (k + 1) % n == 5:
-            continue
         for j in range(6):
             t0, t1 = j / 6, (j + 1) / 6
-            sag = lambda t: 0.68 - 0.22 * math.sin(math.pi * t)
+            sag = lambda t: 0.78 - 0.2 * math.sin(math.pi * t)
             tb("Chain", (x0 + (x1 - x0) * t0, sag(t0), z0 + (z1 - z0) * t0), (x0 + (x1 - x0) * t1, sag(t1), z0 + (z1 - z0) * t1), 0.018, "chain", 5)
     (x0, z0) = post(4)
-    tb("ChainDown", (x0, 0.68, z0), (x0 * 0.97, 0.2, z0 * 0.97 + 0.25), 0.018, "chain", 5)
-    tb("ChainDown", (x0 * 0.97, 0.2, z0 * 0.97 + 0.25), (x0 * 0.8, 0.19, z0 * 0.8 + 0.7), 0.018, "chain", 5)
+    tb("ChainDown", (x0, 0.78, z0), (x0 * 0.99, 0.3, z0 * 0.99 + 0.2), 0.018, "chain", 5)
+    tb("ChainDown", (x0 * 0.99, 0.3, z0 * 0.99 + 0.2), (x0 * 0.9, 0.29, z0 * 0.9 + 0.55), 0.018, "chain", 5)
+    # a chevron board on the apron facing each street as it comes in: two posts, a black board
+    # with white arrowheads pointing the way round (to the driver's right), a yellow backing rim
+    for (k, (dx, dz)) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+        hit = k == 2
+        at((dx * 2.28, 0.17, dz * 2.28), yaw=math.degrees(math.atan2(-dz, dx)) - 90.0 + (14.0 if hit else 0.0), roll=(-17.0 if hit else 0.0))
+        for sx in (-0.4, 0.4):
+            tb("ChevronPost", (sx, 0.0, 0.0), (sx, 0.92, 0.0), 0.025, "frame", 6)
+            tb("ChevronFoot", (sx, 0.0, 0.0), (sx, 0.02, 0.0), 0.06, "frame", 6)
+        bx("ChevronRim", (0.0, 0.72, -0.03), (0.6, 0.22, 0.012), "bus_yellow")
+        bx("ChevronBoard", (0.0, 0.72, -0.047), (0.57, 0.19, 0.008), "oil")
+        bx("ChevronBack", (0.0, 0.72, -0.012), (0.56, 0.18, 0.006), "frame_hi")
+        for j in range(3):
+            xc = -0.36 + j * 0.36
+            for sgn in (-1, 1):   # one arrowhead: two white bars meeting at a point
+                bx("ChevronArrow", (xc, 0.72 + sgn * 0.075, -0.067), (0.115, 0.032, 0.004), "tank_white", roll=sgn * 38.0)
+        bx("ChevronScuff", (0.3, 0.58, -0.067), (0.12, 0.02, 0.004), "rust", roll=8)
+        at()
     for (x, z, mk, sd) in ((0.95, -0.55, "flower_r", 1), (-0.9, 0.7, "flower_w", 2), (0.3, 1.05, "flower_y", 3)):
-        ring_lathe("Wreath", [(0.16, 0.0), (0.26, 0.0), (0.28, 0.05), (0.26, 0.1), (0.16, 0.1), (0.14, 0.05)], "leaf_dk", 10).data.transform(Matrix.Translation(Vector(g2b((x, 0.215, z)))))
+        ring_lathe("Wreath", [(0.16, 0.0), (0.26, 0.0), (0.28, 0.05), (0.26, 0.1), (0.16, 0.1), (0.14, 0.05)], "leaf_dk", 10).data.transform(Matrix.Translation(Vector(g2b((x, 0.235, z)))))
         for j in range(5):
             a = j * 1.26 + sd
-            ball("WreathFlower", (x + 0.21 * math.cos(a), 0.32, z + 0.21 * math.sin(a)), 0.045, mk, 2, 6)
-    for (a, r, sd) in ((0.9, 1.2, 5), (2.6, 1.0, 6), (4.1, 1.25, 7), (5.6, 0.95, 8), (1.9, 3.3, 9), (4.9, 3.35, 10)):
-        tuft("Weeds", (r * math.cos(a), 0.2 if r < 2 else 0.0, r * math.sin(a)), 0.34, 5010 + sd)
-    col_parts([[(r * math.cos(2 * math.pi * i / 16), y, r * math.sin(2 * math.pi * i / 16)) for (r, y) in ((3.4, 0.0), (3.1, 0.17), (1.5, 0.21)) for i in range(16)] + [(0.0, 0.24, 0.0)]]
-              + [cyl_pts(post(k)[0], post(k)[1], 0.09, 0.16, 0.84, 6) for k in range(n) if k != 5])
+            ball("WreathFlower", (x + 0.21 * math.cos(a), 0.34, z + 0.21 * math.sin(a)), 0.045, mk, 2, 6)
+    for (a, r, sd) in ((0.9, 1.2, 5), (2.6, 1.0, 6), (4.1, 1.25, 7), (5.6, 0.95, 8)):
+        tuft("Weeds", (r * math.cos(a), 0.22, r * math.sin(a)), 0.34, 5010 + sd)
+    for (a, r, mk) in ((0.3, 1.25, "flower_y"), (1.5, 1.3, "flower_w"), (2.2, 1.15, "flower_r"), (3.4, 1.3, "flower_y"), (4.6, 1.2, "flower_w"), (5.2, 1.3, "flower_r")):
+        x, z = r * math.cos(a), r * math.sin(a)
+        tube("WildStem", (x, 0.22, z), (x, 0.4, z), 0.008, "leaf_dk", 4)
+        ball("WildFlower", (x, 0.42, z), 0.04, mk, 2, 6)
+    col_parts([[(r * math.cos(2 * math.pi * i / 16), y, r * math.sin(2 * math.pi * i / 16)) for (r, y) in ((R, 0.0), (R - 0.3, 0.17), (1.5, 0.21)) for i in range(16)] + [(0.0, 0.26, 0.0)]]
+              + [cyl_pts(post(k)[0], post(k)[1], 0.09, 0.16, 0.94, 6) for k in range(n) if k != 5])
+
+
+# ------------------------------------------------------------------------------------------------
+def _tri_pts(cy, half, rc, down=True):
+    """An equilateral triangle's outline (x, y) with rounded corners: `half` its half-width, rc the
+    corner radius, centered on (0, cy), point down for a yield sign."""
+    h = half * math.sqrt(3.0)
+    corners = [(-half, h / 3), (half, h / 3), (0.0, -2 * h / 3)]
+    pts = []
+    for (x, y) in corners:
+        d = math.hypot(x, y)
+        ix, iy = x * (1 - 2 * rc / d), y * (1 - 2 * rc / d)   # the corner's arc center
+        a0 = math.atan2(y, x)
+        for k in range(5):
+            a = a0 + (k - 2) * math.pi / 6
+            pts.append((ix + rc * math.cos(a), (iy + rc * math.sin(a)) * (1 if down else -1) + cy))
+    return pts
+
+
+def yield_sign():
+    """A yield sign at a roundabout entry (2.6 m, faces -Z): a concrete collar, a galvanized post
+    with its bolt holes and a kicked-in dent, the red-bordered white triangle on two back
+    brackets, a round blue 'keep right round the island' plate with its arrows under it, a band
+    clamp with an old flyer, rust at the foot."""
+    lathe("Collar", [(0.17, 0.0), (0.16, 0.05), (0.09, 0.08), (0.0, 0.08)], "silo", 10)
+    tb("Post", (0.0, 0.06, 0.0), (0.0, 2.6, 0.0), 0.038, "frame", 8)
+    tb("PostCap", (0.0, 2.6, 0.0), (0.0, 2.625, 0.0), 0.044, "frame_hi", 8)
+    for i in (0, 1, 4, 5):   # clear of the flyer and the plates
+        bx("PostHole", (0.0, 0.42 + i * 0.16, -0.044), (0.008, 0.008, 0.002), "oil")
+    tb("PostRust", (0.0, 0.08, 0.0), (0.0, 0.3, 0.0), 0.048, "rust", 8, r1=0.046)
+    # the yield triangle: red plate, white inset, brackets and bolts
+    loft("YieldPlate", [(-0.062, _tri_pts(2.16, 0.4, 0.035)), (-0.05, _tri_pts(2.16, 0.4, 0.035))], "stop_red")
+    loft("YieldInset", [(-0.071, _tri_pts(2.185, 0.235, 0.02)), (-0.06, _tri_pts(2.185, 0.235, 0.02))], "tank_white")
+    loft("YieldBack", [(-0.05, _tri_pts(2.16, 0.385, 0.03)), (-0.034, _tri_pts(2.16, 0.385, 0.03))], "frame_hi")
+    for y in (2.3, 1.98):
+        bx("Bracket", (0.0, y, -0.006), (0.07, 0.022, 0.02), "frame")
+        bolt("BracketBolt", (0.0, y, -0.074), 0.011, "-z")
+    # the blue round plate: keep right, round the island
+    tb("RoundBack", (0.0, 1.45, -0.048), (0.0, 1.45, -0.03), 0.255, "frame_hi", 20)
+    tb("RoundBorder", (0.0, 1.45, -0.057), (0.0, 1.45, -0.048), 0.25, "tank_white", 20)
+    tb("RoundPlate", (0.0, 1.45, -0.066), (0.0, 1.45, -0.057), 0.228, "sign_blue", 20)
+    for k in range(3):   # three arrows chasing each other round a ring: abutting arc pieces, a head
+        a = 90 + k * 120
+        pt = lambda r, deg: (r * math.cos(math.radians(deg)), 1.45 + r * math.sin(math.radians(deg)))
+        for q in range(4):
+            a0, a1 = a + q * 18, a + q * 18 + 18
+            sec = [pt(0.125, a0), pt(0.155, a0), pt(0.155, a1), pt(0.125, a1)]
+            loft("RingArrow", [(-0.075, sec), (-0.069, sec)], "tank_white")
+        head = [pt(0.1, a + 72), pt(0.18, a + 72), pt(0.14, a + 98)]
+        loft("RingArrowHead", [(-0.075, head), (-0.069, head)], "tank_white")
+    for y in (1.56, 1.34):
+        bx("RoundBracket", (0.0, y, 0.0), (0.06, 0.02, 0.016), "frame")
+        bolt("RoundBolt", (0.0, y, -0.086), 0.01, "-z")
+    # a band clamp with a flyer taped under it, a dent low on the post
+    tb("Clamp", (0.0, 0.98, 0.0), (0.0, 1.03, 0.0), 0.046, "frame_hi", 8)
+    bx("Flyer", (0.0, 0.86, -0.045), (0.075, 0.1, 0.003), "tank_white", roll=-5.0)
+    bx("FlyerLine", (0.0, 0.9, -0.053), (0.05, 0.008, 0.003), "oil", roll=-5.0)
+    bx("FlyerLine", (-0.005, 0.85, -0.053), (0.05, 0.006, 0.003), "silo_dk", roll=-5.0)
+    bx("FlyerTape", (0.0, 0.95, -0.054), (0.03, 0.012, 0.004), "bus_yellow", roll=4.0)
+    bx("Dent", (0.012, 0.5, -0.04), (0.022, 0.03, 0.008), "silo_dk", roll=12.0)
+    col_parts([cyl_pts(0.0, 0.0, 0.05, 0.0, 2.62, 6),
+               [(x, y, z) for (x, y) in _tri_pts(2.16, 0.4, 0.035) for z in (-0.066, -0.03)],
+               [(0.255 * math.cos(math.pi * k / 6), 1.45 + 0.255 * math.sin(math.pi * k / 6), z) for k in range(12) for z in (-0.07, -0.03)]])
 
 
 # ------------------------------------------------------------------------------------------------

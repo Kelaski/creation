@@ -294,6 +294,20 @@ func _build_roads(l: StreetLayout) -> void:
 			prism.points = pts
 			cs.shape = prism
 		_roads_body.add_child(cs)
+	# A roundabout's ring over the old sidewalk corners: a prism per piece.
+	var ring_k: int = 0
+	for part: PackedVector2Array in StreetMeshes.ring_parts(l):
+		var pts: PackedVector3Array = PackedVector3Array()
+		for p: Vector2 in part:
+			pts.append(Vector3(p.x, top, p.y))
+			pts.append(Vector3(p.x, top - ROAD_SLAB, p.y))
+		var prism: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+		prism.points = pts
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.name = "Ring%d" % ring_k
+		ring_k += 1
+		cs.shape = prism
+		_roads_body.add_child(cs)
 
 
 ## The paved lots of the spec (asphalt_pads, then concrete_pads): flat quads at road height, one
@@ -352,6 +366,12 @@ func _build_markings(l: StreetLayout) -> void:
 	mi.mesh = StreetMeshes.markings_mesh(l, _material(PAINT_COLOR), _material(DASH_COLOR))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_gen.add_child(mi)
+	if not l.roundabouts.is_empty():
+		var ring: MeshInstance3D = MeshInstance3D.new()
+		ring.name = "RoundaboutPaint"
+		ring.mesh = StreetMeshes.roundabout_paint(l, _material(PAINT_COLOR))
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_gen.add_child(ring)
 
 
 ## A signal on each junction corner that has a sidewalk under the pole and a road under the
@@ -371,6 +391,8 @@ func _build_signals(l: StreetLayout) -> void:
 		[-1.0, -1.0, Vector2(0.0, 1.0)],
 	]
 	for p: Vector2 in l.intersections:
+		if l.roundabouts.has(p):
+			continue  # a roundabout runs on yield lines, not signals
 		for c: Array in corners:
 			var arm: Vector2 = c[2] as Vector2
 			var pole: Vector2 = Vector2(p.x + (c[0] as float) * d, p.y + (c[1] as float) * d)

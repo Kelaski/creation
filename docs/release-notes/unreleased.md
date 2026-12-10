@@ -7,6 +7,7 @@
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
 
 **Changed**
+- The small map's town square is now a real roundabout: a ring road around the founder statue's island, with yield signs and chevron boards instead of traffic lights.
 - Lights look lit: bulbs, tubes, neon and lamp lanterns glow, street lamps shine from the lantern itself with brighter pools and real shadows, and rooms stay lit during the day.
 - Every building on the medium and large maps has its own sign (a marquee, a brass plaque, a scoreboard, neon and more), each lit by its own lamps at night.
 

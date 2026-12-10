@@ -60,11 +60,11 @@ markers("Spawns", [("SpawnA", 30.5, 0.05, -13.5), ("SpawnB", 30.5, 0.05, 13.5), 
                    ("SpawnE", -11.3, 0.05, 23.0), ("SpawnF", -23.5, 0.05, -15.5), ("SpawnG", 7.7, 0.05, 18.5)])
 
 P = "res://props/street/%s.tscn"
-# ---- the overgrown town square: a paved island where the streets cross, the founder's statue in
-# its rough grass.
+# ---- the overgrown town square: the center island of the roundabout where the streets cross
+# (small_streets.tres: ring road 6.8 m, island 2.9 m), the founder's statue in its rough grass.
 node("Square", ".", "Node3D", transform=xf(-2.5, 0, 0))
-node("Island", "Square", inst=P % "square_island", transform=xf(0, 0, 0, 12))
-node("Statue", "Square", inst=P % "statue", transform=xf(0, 0.21, 0, 20))
+node("Island", "Square", inst=P % "square_island", transform=xf(0, 0, 0, 0))
+node("Statue", "Square", inst=P % "statue", transform=xf(0, 0.23, 0, 20))
 
 node("Streets", ".", "Node3D", script=E("Script", "res://world/city/city_streets.gd"), spec=E("Resource", "res://maps/streets/small_streets.tres"))
 
@@ -102,8 +102,10 @@ PROPS = [
     ("BenchMainN", "bench", -12.6, 0, -5.2, 180), ("BenchMainS", "bench", 6.5, 0, 5.2, 0), ("BenchMainW", "bench", -18.0, 0, 5.2, 0),
     ("BenchMillN", "bench", -7.7, 0, -10.0, -90), ("BenchMillS", "bench", 2.7, 0, 9.5, 90),
     ("NewsBoxA", "news_box", 2.75, 0, -9.6, 90), ("NewsBoxB", "news_box", -7.75, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.25, 180),
-    ("HydrantA", "hydrant", -8.1, 0, -3.9, 180), ("HydrantB", "hydrant", 3.1, 0, 3.9, 0), ("HydrantC", "hydrant", 21.0, 0, 3.9, 0), ("HydrantD", "hydrant", -21.0, 0, -3.9, 180),
-    ("TrashA", "trash_can", 3.0, 0, -4.6, 0), ("TrashB", "trash_can", -8.0, 0, 4.6, 0), ("TrashC", "trash_can", 15.4, 0, 5.2, 0), ("TrashD", "trash_can", -15.0, 0, -5.2, 0),
+    ("YieldE", "yield_sign", 4.5, 0, -3.8, -90), ("YieldW", "yield_sign", -9.5, 0, 3.8, 90),
+    ("YieldS", "yield_sign", 1.3, 0, 7.0, 180), ("YieldN", "yield_sign", -6.3, 0, -7.0, 0),   # on each entry's right, before the ring
+    ("HydrantA", "hydrant", -11.0, 0, -3.9, 180), ("HydrantB", "hydrant", 13.6, 0, 3.9, 0), ("HydrantC", "hydrant", 21.0, 0, 3.9, 0), ("HydrantD", "hydrant", -21.0, 0, -3.9, 180),
+    ("TrashA", "trash_can", 3.0, 0, -5.2, 0), ("TrashB", "trash_can", -8.0, 0, 5.2, 0), ("TrashC", "trash_can", 15.4, 0, 5.2, 0), ("TrashD", "trash_can", -15.0, 0, -5.2, 0),
     # the drill yard behind the fire station: a concrete drill pad along the back wall with the two
     # practice hydrants (outlets to the yard) and the station's dumpster square to the wall; the
     # burn car out on the dirt past the pad
@@ -124,10 +126,10 @@ PROPS = [
 ]
 # Street furniture stands on the sidewalk's flat top (0.15 m: the band 3.45 .. 5.55 m from a road's
 # center line, clear of both curb bevels), never sunk to the Floor (street_pads_check).
-FURNITURE = ("bench", "news_box", "hydrant", "trash_can", "bus_stop")
+FURNITURE = ("bench", "news_box", "hydrant", "trash_can", "bus_stop", "yield_sign")
 def walk_y(x, z):
     dx, dz = abs(x + 2.5), abs(z)
-    if dx < 3.0 or dz < 3.0:
+    if dx < 3.0 or dz < 3.0 or math.hypot(dx, dz) < 6.8:   # a road, or the roundabout's ring
         return 0.0
     return 0.15 if (3.45 <= dx <= 5.55 or 3.45 <= dz <= 5.55) else 0.01   # off the walk: on a paved lot
 PROPS = [(n, s_, x, (walk_y(x, z) if s_ in FURNITURE else y), z, yaw) for (n, s_, x, y, z, yaw) in PROPS]

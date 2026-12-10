@@ -14,7 +14,7 @@ const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 ## The diner's front is the sidewalk's edge: it needs no pad.
 const FRONTED: PackedStringArray = ["FireStation", "GasStation", "Laundromat", "Cinema", "Motel"]
 const TOUCH: float = 0.12
-const FURNITURE: PackedStringArray = ["bench", "news_box", "hydrant", "trash_can", "bus_stop", "street_lamp"]
+const FURNITURE: PackedStringArray = ["bench", "news_box", "hydrant", "trash_can", "bus_stop", "street_lamp", "yield_sign"]
 
 var _failed: int = 0
 
