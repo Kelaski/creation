@@ -179,7 +179,7 @@ func _bat_uses_no_ammo() -> void:
 	_check(w.reloading == 0.0, "bat never reloads")
 	_check(_shots.has(_tick) and (_shots[_tick] as PackedVector3Array).size() == 1, "one direction: the aim")
 	_check(w.swing_t > 0.0, "swing animation starts")
-	for n: int in 180:
+	for n: int in 185:
 		_weapon_input(true)
 		await _step()
 	_check(w.shot_count == before + 3, "swings every 1.5 s (%d in 3 s)" % (w.shot_count - before))

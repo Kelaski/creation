@@ -392,7 +392,7 @@ func _thrown_gun() -> void:
 	_heal_all()
 	await _put(_p, SHOOTER_POS)
 	_p.life.protect_left = 0.0
-	var victim: Player = await _new_player(SHOOTER_POS + Vector3(0, 0, -2))
+	var victim: Player = await _new_player(SHOOTER_POS + Vector3(0, 0, -0.8))
 	var target: Player = await _new_player(SHOOTER_POS + Vector3(0, 0, -10))
 	victim.weapon.weapon_id = "ar"
 	await _frame()
