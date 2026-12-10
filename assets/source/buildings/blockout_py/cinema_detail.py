@@ -143,6 +143,8 @@ WF_W.box("ExitLampGlass", 10.3, 10.5, 2.52, 2.66, 0.06, 0.12, "sec_light")
 
 # ---------------------------------------------------------------- blown wall, slide hole
 ragged_breach(WF_E, ragged_rects(BLOWN_E, 8401), 8402, "brick", "city_stucco")
+for _q in BLOWN_E:
+    glass_record(WF_E, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_E.inner(T), ragged_rects(BLOWN_E, 8403), 8404, "brick", "city_velvet")
 rubble((X1 + 0.9, 0.0, 8.1), 1.2, 8411, n=13, h=0.3)
 rubble((X1 - 1.0, 0.0, 8.2), 0.6, 8412, n=7, h=0.2)

@@ -118,6 +118,8 @@ WS.decal("Dent", 9.9, 11.3, 0.9, 2.3, "city_grime", d=0.062)
 # The blown west bay: torn brick round the hole on both faces, what is left of the door (a
 # twisted panel still on its track, one flat in the street), a bent track, rubble both sides.
 ragged_breach(WS, ragged_rects(BAY_W, 9011, top_rows=(1, 3)), 9112, "brick", "city_brick")
+for _q in BAY_W:
+    glass_record(WS, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WS.inner(T), ragged_rects(BAY_W, 9013, top_rows=(1, 3)), 9014, "brick", "city_plaster_cream")
 WS.obox("DoorWreck", 5.2, 3.05, -0.25, 0.75, 0.38, 0.025, "engine_red", tilt=-14, lean=-35)
 WS.tube("DoorTrack", (4.5, 3.7, -0.2), (6.3, 3.55, -0.5), 0.02, "steel_dk", sides=5)
@@ -183,6 +185,8 @@ deco_door(None, 1.2, 2.3 - DOOR_HEAD_GAP, "doorpaint", yaw=70, pitch=90, damage=
 
 # ---------------------------------------------------------------- the back hole, the slide hole
 ragged_breach(WN, ragged_rects(BACK_HOLE, 9021), 9022, "brick", "city_brick")
+for _q in BACK_HOLE:
+    glass_record(WN, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WN.inner(T), ragged_rects(BACK_HOLE, 9023), 9024, "brick", "city_plaster_cream")
 rubble((10.8, 0.0, Z1 + 0.9), 1.2, 9025, n=12, h=0.28)
 rubble((9.6, 0.0, 8.9), 0.8, 9026, n=7, h=0.22)

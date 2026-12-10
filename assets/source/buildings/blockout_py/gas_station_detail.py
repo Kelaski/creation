@@ -115,6 +115,8 @@ obox("RollTail", (1.5, 2.78, GZ0 + 0.1), (0.5, 0.012, 0.22), "roll", pitch=38, y
 
 # ---------------------------------------------------------------- blown back wall, slide hole, caved roof
 ragged_breach(WF_B, ragged_rects(BLOWN_BACK, 6501), 6502, "brick", "city_panel_white")
+for _q in BLOWN_BACK:
+    glass_record(WF_B, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_B.inner(T), ragged_rects(BLOWN_BACK, 6503), 6504, "brick", "city_plaster")
 rubble((3.0, 0.0, GZ1 + 0.9), 1.2, 6511, n=12, h=0.3)
 rubble((3.1, 0.0, 14.0), 0.7, 6512, n=7, h=0.2)

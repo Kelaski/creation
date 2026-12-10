@@ -98,6 +98,8 @@ for (W, a) in ((WF_F, 5.0), (WF_B, 7.55)):
 
 # ---------------------------------------------------------------- the blown end wall, the caved roof
 ragged_breach(WF_W, ragged_rects(BLOWN_W, 5501), 5502, "brick", "city_panel_white")
+for _q in BLOWN_W:
+    glass_record(WF_W, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_W.inner(T), ragged_rects(BLOWN_W, 5503), 5504, "brick", "city_plaster_cream")
 rubble((-0.8, 0.0, 3.2), 1.1, 5511, n=12, h=0.3)
 rubble((1.0, 0.0, 3.3), 0.7, 5512, n=8, h=0.22)

@@ -116,8 +116,12 @@ WF_F.box("DoorLampGlass", 4.4, 4.6, 2.62, 2.76, 0.06, 0.12, "sec_light")
 
 # ---------------------------------------------------------------- blown walls, slide hole
 ragged_breach(WF_W, ragged_rects(BLOWN_W, 7501), 7502, "brick", "city_plaster_blue")
+for _q in BLOWN_W:
+    glass_record(WF_W, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_W.inner(T), ragged_rects(BLOWN_W, 7503), 7504, "brick", "city_plaster_cream")
 ragged_breach(WF_B, ragged_rects(BLOWN_BACK, 7505), 7506, "brick", "city_plaster_blue")
+for _q in BLOWN_BACK:
+    glass_record(WF_B, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_B.inner(T), ragged_rects(BLOWN_BACK, 7507), 7508, "brick", "city_plaster_cream")
 rubble((-0.9, 0.0, 3.5), 1.1, 7511, n=12, h=0.3)
 rubble((0.9, 0.0, 3.4), 0.6, 7512, n=7, h=0.2)

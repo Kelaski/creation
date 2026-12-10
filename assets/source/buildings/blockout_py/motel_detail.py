@@ -184,8 +184,12 @@ doorway(WF("x", 8.3, 1), DOOR_205[0], DOOR_205[1], 2.3, T, mk="city_wood_dark", 
 
 # ---------------------------------------------------------------- the blown walls, the slide hole
 ragged_breach(WF_C, ragged_rects(BLOWN_FRONT, 4501), 4502, "brick", "city_plaster_salmon")
+for _q in BLOWN_FRONT:
+    glass_record(WF_C, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_C.inner(T), ragged_rects(BLOWN_FRONT, 4503), 4504, "brick", "city_plaster_cream")
 ragged_breach(WF_B, ragged_rects(BLOWN_BACK, 4505), 4506, "brick", "city_plaster_salmon")
+for _q in BLOWN_BACK:
+    glass_record(WF_B, *_q, T, "hole")   # openings_check: a real hole, open in collision too
 ragged_breach(WF_B.inner(T), ragged_rects(BLOWN_BACK, 4507), 4508, "brick", "city_plaster_cream")
 rubble((6.4, 0.0, 9.2), 1.0, 4511, n=9, h=0.25)
 rubble((10.8, 0.0, Z1 + 0.9), 1.2, 4512, n=12, h=0.28)
