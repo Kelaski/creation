@@ -61,6 +61,10 @@ const SEEN_KEEP_S: float = 2.0  ## how long a (player, tick) shot key is remembe
 const THROWN_START_UP: float = 1.3  ## a thrown gun leaves from this high above its victim's feet
 const BUBBLE_LATENCY: float = 0.1  ## s added to a Bubble on the host, for shots already on their way (TagRush)
 
+## Launch flag: spawns only on the map's Spawns markers, not anywhere on the map (the lobby net
+## check, whose scripted shooter walks only at street level).
+const MARKER_SPAWNS_FLAG: String = "--marker-spawns"
+
 ## Where players respawn: the Marker3D children of this node.
 @export var spawn_root: Node3D
 ## Grenades and thrown guns in flight (at the same path on every game).
@@ -768,6 +772,9 @@ func field_points() -> Array[Vector3]:
 	if arena == null or not arena.is_inside_tree() or arena.map_radius() <= 0.0:
 		return _field
 	_field_built = true
+	if MARKER_SPAWNS_FLAG in OS.get_cmdline_user_args():
+		_field = spawn_points.duplicate()  # scripted net checks: their bots only walk the streets
+		return _field
 	var t0: int = Time.get_ticks_msec()
 	_field = SpawnField.build(arena.get_world_3d().direct_space_state, arena.global_position, arena.map_radius(), spawn_points)
 	print("Combat: spawn field of %d points built in %d ms" % [_field.size(), Time.get_ticks_msec() - t0])
