@@ -1,0 +1,95 @@
+extends Node
+## ScrapyardNav (docs/decisions/2026-12-07-scrapyard-mode.md, "How robots find their way"): the
+## server bakes a navigation mesh from the small arena's static collision. A ground route runs from
+## one edge gate to another, a route from a gate reaches a room inside the school, and a route to the
+## arcade's roof (no stairs up) ends short on the ground, where a robot starts climbing.
+##   tests/tools/run_headless.sh scrapyard_nav_check
+## Exits 0 on a pass.
+
+const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
+## Gate spawn points sit this far inside the floor's edge (m).
+const GATE_INSET: float = 3.0
+## A route counts as arriving within this distance of its target (m).
+const ARRIVE: float = 1.0
+
+var _failed: int = 0
+
+
+func _ready() -> void:
+	get_tree().create_timer(120.0).timeout.connect(func() -> void:
+		print("TEST FAIL: timed out")
+		get_tree().quit(1))
+	await _run()
+	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
+	get_tree().quit(1 if _failed else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok or OS.has_environment("CHECK_VERBOSE"):
+		print("%s %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failed += 1
+
+
+func _run() -> void:
+	var arena: Arena = (load(SMALL_ARENA) as PackedScene).instantiate() as Arena
+	add_child(arena)
+	for i: int in 4:
+		await get_tree().physics_frame
+	var nav: ScrapyardNav = ScrapyardNav.new()
+	add_child(nav)
+	var t0: int = Time.get_ticks_msec()
+	_check(nav.bake(arena), "bake: the small arena gives a walkable mesh")
+	_check(nav.polygon_count() > 100, "bake: %d polygons in %d ms" % [nav.polygon_count(), Time.get_ticks_msec() - t0])
+	var frames: int = 0
+	while not nav.is_ready() and frames < 30:
+		await get_tree().physics_frame
+		frames += 1
+	_check(nav.is_ready(), "bake: the map is synced and ready to query (%d frames)" % frames)
+
+	var gates: Array[Vector3] = ScrapyardNav.gate_points(arena, GATE_INSET)
+	_check(gates.size() >= 2, "gates: %d edge gates" % gates.size())
+	if gates.size() < 2:
+		return
+	for g: Vector3 in gates:
+		var c: Vector3 = nav.closest(g)
+		_check(c.distance_to(g) < 1.5 and c.y < 0.6, "gate %s stands on the ground mesh (%s)" % [g, c])
+
+	# Ground: gate to gate, across the map.
+	var a: Vector3 = gates[0]
+	var b: Vector3 = gates[gates.size() / 2]
+	var p: PackedVector3Array = nav.path(a, b)
+	_check(p.size() >= 2, "ground: a route from gate 0 to gate %d (%d points)" % [gates.size() / 2, p.size()])
+	if p.size() >= 2:
+		_check(p[p.size() - 1].distance_to(b) < ARRIVE + 0.5, "ground: it arrives (%.2f m off)" % p[p.size() - 1].distance_to(b))
+		_check(_length(p) < a.distance_to(b) * 2.0, "ground: %.0f m long for %.0f m straight" % [_length(p), a.distance_to(b)])
+
+	# Into a building: the school's first stair marker, a ground-floor room (markers are world points).
+	var school: Building = arena.get_node(^"Buildings/School") as Building
+	var route: PackedVector3Array = school.stair_route()
+	_check(route.size() > 0, "school: has a stair route")
+	if route.size() > 0:
+		var inside: Vector3 = route[0]
+		var q: PackedVector3Array = nav.path(a, inside)
+		_check(q.size() >= 2 and q[q.size() - 1].distance_to(inside) < ARRIVE, "indoor: a gate route reaches the school's stair foot %s (%s)" % [inside, q[q.size() - 1] if q.size() > 0 else Vector3.INF])
+		var up: Vector3 = route[route.size() - 1]
+		var u: PackedVector3Array = nav.path(a, up)
+		_check(u.size() >= 2 and u[u.size() - 1].distance_to(up) < ARRIVE + 0.5, "indoor: the route climbs the stairs to %s (%s)" % [up, u[u.size() - 1] if u.size() > 0 else Vector3.INF])
+
+	# A roof with no way up: the route ends short, on the ground next to the arcade.
+	var arcade: Building = arena.get_node(^"Buildings/Arcade") as Building
+	var roof: Vector3 = Vector3(arcade.global_position.x, arcade.roof_height(), arcade.global_position.z)
+	var r: PackedVector3Array = nav.path(a, roof)
+	_check(r.size() >= 2, "roof: a route towards the arcade roof %s" % roof)
+	if r.size() >= 2:
+		var end: Vector3 = r[r.size() - 1]
+		_check(end.y < roof.y - 2.0, "roof: it ends short, below the roof (%s)" % end)
+		_check(Vector2(end.x - roof.x, end.z - roof.z).length() < 15.0, "roof: it ends next to the arcade (%.1f m)" % Vector2(end.x - roof.x, end.z - roof.z).length())
+	arena.queue_free()
+
+
+func _length(p: PackedVector3Array) -> float:
+	var d: float = 0.0
+	for i: int in range(1, p.size()):
+		d += p[i - 1].distance_to(p[i])
+	return d

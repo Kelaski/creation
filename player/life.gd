@@ -69,6 +69,12 @@ func request_respawn(key: String, tick: int, pos: Vector3, full: bool = false, l
 	_add({"key": key, "tick": tick, "respawn": true, "pos": pos, "full": full, "loadout": loadout})
 
 
+## Host (Combat): on `tick`, if this player is alive, a full magazine and `loadout` ({} keeps the
+## current one) where they stand: a Scrapyard break between waves. Ignored if they are dead then.
+func request_resupply(key: String, tick: int, loadout: Dictionary = {}) -> void:
+	_add({"key": key, "tick": tick, "respawn": false, "resupply": true, "pos": Vector3.ZERO, "full": false, "loadout": loadout})
+
+
 func is_protected() -> bool:
 	return alive and protect_left > 0.0
 
@@ -86,6 +92,9 @@ func tick_requests(player: Player, tick: int) -> void:
 		life_key = req["key"]
 		if req["respawn"]:
 			_respawn(player, req, tick)
+		elif req.get("resupply", false):
+			if alive:
+				_resupply(player, req)
 		elif alive:
 			alive = false
 			protect_left = 0.0
@@ -147,6 +156,19 @@ func _respawn(player: Player, req: Dictionary, tick: int) -> void:
 	respawn_count += 1
 	look_yaw = player.input.yaw  # where you were looking while dead doesn't count as looking around
 	look_pitch = player.input.pitch
+
+
+## A resupply while alive: the loadout (if any) and a full magazine, no move. A new active ability
+## starts fresh (no cooldown carried over from the old one).
+func _resupply(player: Player, req: Dictionary) -> void:
+	var loadout: Dictionary = req["loadout"]
+	if not loadout.is_empty():
+		var changed: bool = player.apply_loadout(str(loadout["weapon"]), str(loadout["active"]), str(loadout["passive"]))
+		if not req.has("new_active"):
+			req["new_active"] = changed
+	if req.get("new_active", false):
+		player.slots.reset_state()
+	player.weapon.refill()
 
 
 ## True if a request (t, key) comes after the last applied one (life_tick, life_key).

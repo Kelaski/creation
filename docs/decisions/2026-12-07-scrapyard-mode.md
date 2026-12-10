@@ -1,0 +1,97 @@
+# Scrapyard (robot wave survival) — decisions
+
+A third mode next to free-for-all and tag: players survive waves of melee robots on the small map.
+Builds on `2026-11-11-combat.md` (host decides hits, no damage to teammates), `2026-12-02-local-server.md`
+(Host always starts a separate server that owns the match) and `2026-12-03-loadout-screen.md`.
+User decisions, 2026-12-07.
+
+| Decision | Choice | Why | Revisit when |
+|---|---|---|---|
+| Name | **Scrapyard** | User | — |
+| First version | A playable slice: endless waves that get harder, a wave counter and a score, the existing weapons and abilities. No points, buying, perks or power-ups yet | Enemy AI and navigation are the risky parts; a slice proves them before an economy is designed on top | the slice plays well |
+| Rejected: the full Call of Duty style loop from the start | Not now | Too much resting on unproven AI | the slice plays well |
+| Rejected: objective defense (Mann vs. Machine) | Not used | A different mode | — |
+| Players | Co-op for 1 to 4 through the normal Host lobby; solo is a lobby of one | Host already starts a server that owns the match, so server-run enemies need no second code path | larger groups are wanted |
+| Rejected: offline solo with no server | Not used | A second code path | — |
+| Enemy behavior | Melee only: path to a player and hit. Variants: standard, a slow tough one (heavy), a fast weak one (runner) | No aiming or weapon logic; numbers pressure a fast player | a ranged robot is wanted |
+| Enemy look | Cartoony robots, three models, from a Blender generator | User (over zombies) | — |
+| Who runs the robots | **The server.** Players' games only display them (interpolated); robots are not netfox rollback state. Hits on robots are decided by the server like hits on players | Derived from "Players" and the combat record; keeps rollback cost flat as robot counts grow | robots feel laggy to shoot |
+| Death | Out until the wave ends, then back for the next wave. The run ends when everyone is dead at once (solo: one life per wave) | Real stakes with no revive system | downed-and-revive is wanted |
+| Pacing | Separate waves: kill every robot, 10 s break, the next wave has more and tougher robots. Robot count also grows with the player count | The break is where loadout changes (and later, buying) fit; the wave number is the score | playtests |
+| Between waves | Dead players return, health and ammo refill, loadout can be changed | Uses the existing loadout screen; no pickup system in the slice | pickups are wanted |
+| Spawns | Fixed entry points around the arena edge (gates in the border fence); each robot uses one out of players' view | Predictable and fair, least new art | drop pods are wanted |
+| Roofs and ledges | **The whole map stays playable.** Robots climb walls and stack on each other to reach rooftops and out-of-the-way spots | User | — |
+| Stacking | Robots climb any wall on their own, a bit slower than they run. Several on the same wall bunch into a visible pile and the ones on top climb faster. The pile is behavior and animation, not physical standing on each other | Swarm-up-the-wall look with every spot reachable; no lone robot stuck below | true physical stacking is wanted |
+| Rejected: true physical stacking | Not used | A lone robot could never reach a roof; largest performance and sync risk (estimate) | — |
+| Abilities against robots | They work as players expect: Hider's cloak makes robots lose you, UAV shows robots on the minimap, Bubble blocks their hits, Interlink works between teammates. Robots still find a cloaked player who is the last target | Ability choice matters in co-op | playtests |
+
+## Open / deferred
+- Lobby: a third mode beside free-for-all and tag, small map only: **assumed**.
+- Score: the wave reached plus kills per player; best wave saved locally: **assumed**.
+- Points, buying, perks, power-ups, revives, a ranged robot, drop pods, Steam leaderboards: later passes.
+- Wave sizes, robot health, damage and speeds, the cap on robots alive at once: tuned from measurements and playtests.
+- Map fairness rules about perches and roof accesses are written for player-versus-player modes; Scrapyard changes no map geometry.
+
+## Build run, 2026-12-09
+keter was away and authorized going with the recommended options for this work. Asked in the
+thread on 2026-12-09; each line stands until keter says otherwise.
+
+| Question | Went with (recommended, **not yet confirmed by keter**) |
+|---|---|
+| Lobby | A third mode beside free-for-all and tag, small map only (the assumption above) |
+| Score | Wave reached plus kills per player; best wave saved locally (the assumption above) |
+| Map | No geometry changes. The edge gates are spawn markers at the border's existing street gates (`CityStreets.gates()`); gate art comes with the art step |
+| How robots find their way | A navigation mesh baked on the server from the arena's collision at match start (`ScrapyardNav`) for streets, doorways and stairs; where the walkable route ends short of the target, the robot heads straight for it and climbs any wall in the way. Rejected: run straight at the player and climb everything (robots get stuck under ceilings indoors) |
+| Robots alive at once | Cap of 24 to start (an estimate, to be measured); wave 1 has 6, growing per wave and per extra player; the rest of a wave queues at the gates |
+| When everyone dies | A results screen (wave reached, kills), then back to the lobby like the other modes |
+| Splitting work | Movement, waves and combat in one thread; a separate robot-art thread only once the stand-in robots work |
+
+Built as planned: robots are plain server-moved nodes (walk / climb / fall), sent to players'
+games as unreliable snapshots 20 times a second and shown interpolated (0.1 s behind); spawns,
+deaths and the list for a late joiner go out reliably. Doors (2026-12-09, recommended option):
+shut leaves stop robots, and a robot walking into one bumps it open away from itself on the server
+(`DoorSystem.slam`, as a player running into it); robots never climb a leaf. A host rewind past
+that tick can undo the opening, and the robot then simply bumps it again.
+
+### More calls made during the build, 2026-12-09 (recommended, **not yet confirmed by keter**)
+| Question | Went with | Rejected, and why |
+|---|---|---|
+| Wave size and mix | Wave 1 = 6, +3 per wave, +50% per extra player; runners from wave 2 (15%, +3%/wave, up to 30%), heavies from wave 3 (8%, +3%/wave, up to 25%, at least 1); robot health +8% per wave (`ScrapyardWaves`) | Only more robots per wave: later waves would be the same fight, just longer |
+| Robot kinds (stand-ins) | Standard 100 hp / 5 m/s / 20 damage a second; runner 50 hp / 7.5 m/s / 10 per 0.6 s; heavy 300 hp / 3.2 m/s / 40 per 1.4 s. Every robot counts as one kill (a per-kind `score` field exists, unused) | One kind: too flat for the abilities to matter |
+| Where a robot enters | A gate no player can see, 0.35 s apart, spread 2.5 m around it; any gate if all are seen | Random gate: robots popping in on screen |
+| Breaks | 10 s between waves, 5 s before wave 1 | 10 s before wave 1 too: a wait right after loading |
+| Robot body | A 0.3 m capsule for moving (routes baked for 0.4 m), so they fit stair turns; hits use the kind's own size | The routes' 0.4 m: robots stuck at stair turns |
+| Hitting robots | Robots are targets of the same weapon code (rays, blasts, near checks for abilities), rewound by the shooter's lag | A separate damage path: every weapon would need its own robot case |
+| Dead players | Stay out until the wave is cleared, then come back at a spawn with the loadout they picked; the death screen says "Back when the wave is cleared" | Normal respawns: no pressure to survive a wave |
+| Between waves | Everyone's health and magazine refill where they stand; the loadout screen (B) opens alive during a break and the pick starts at once, in place (`Life.request_resupply`) | Picks waiting for the next death: a whole run could pass on one loadout |
+| Cloak | Robots ignore a cloaked player unless every living player is cloaked | Robots never find a cloaked player: one Hider could stall a wave forever |
+| Kill feed and scoreboard | Robot kills count as kills on the scoreboard and results; a death to a robot shows its kind ("Heavy robot  >  name"; "Killed by a heavy robot" on the death screen) | A separate co-op scoreboard: more UI before playtests say it's needed |
+| Map choice | The lobby locks the map to small while Scrapyard is picked (the other sizes are grayed out) | Letting medium/large through: routes and gates are only checked on small |
+
+Piles (2026-12-09, recommended option): each climber gets 25% more climb speed for every robot
+climbing below it within 2 m on a wall facing the same way, up to 4 (`RobotSwarm.pile`). So a
+bunch on one wall forms a column that pours over the top. Robots still pass through each other;
+the pile is behavior only, as decided.
+
+Ammo and loadouts between waves (keter's go-ahead on 2026-12-09 to take the recommended options):
+weapon and ability ids aren't rollback state, so a rewind across the tick a break pick lands on
+re-simulates the ticks before it with the new kit. It only happens in a break, with no robots
+about.
+
+Robot art (2026-12-09, keter's go-ahead to take the recommended options): three hard-surface
+models from `assets/source/robots/robots_py/robots.py` (built on the gun helpers): the standard is
+an orange oil-drum bot with a TV head, the runner a lime, lean sprinter with spring legs, the heavy
+a red furnace brute with wrecking fists. Each is six rigid parts (Body, Head, ArmL/ArmR, LegL/LegR)
+with origins at their pivots, swung in code by `RobotView`, so the view needs no skeleton or clips.
+Rejected: a skinned rig with baked clips (more work for robots whose joints are rigid anyway).
+About 4,500 to 5,800 triangles each. No reference photos were gathered: downloads weren't approved
+in that session, so the designs follow the style kit; gather references if they get a second pass.
+The heavy's fists reach past its hit capsule (about 0.25 m each side).
+
+Robot hit shapes (2026-12-09, recommended option taken): shots at what players see count. Each
+kind may add two upright arm capsules beside its body capsule (`RobotKind.arm_*`), turned with the
+robot's facing at the shooter's moment (the server's history now keeps facing too), counting as
+body hits. The heavy (fists 0.62 m out) and the standard have them; the runner's arms sit inside
+its body capsule. Rejected: slimming the heavy's fists (loses its brute silhouette).
+`robot_view_check` checks the capsules cover each model's arms. Raised arms while climbing are
+not covered (the body capsule still is).

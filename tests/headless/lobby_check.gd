@@ -140,7 +140,7 @@ func _run() -> void:
 	h.set_time_limit(7)
 	h.set_mode("tag")
 	h.set_mode("bogus")
-	_check(h.settings["mode"] == "tag", "set_mode takes ffa / tag only")
+	_check(h.settings["mode"] == "tag", "set_mode takes ffa / tag / scrapyard only")
 	h.set_privacy(9)
 	_check(h.settings["privacy"] == 2, "privacy clamps to 0..2")
 	h.set_privacy(0)
@@ -185,6 +185,14 @@ func _run() -> void:
 	j.set_map("small")
 	await _frames(20)
 	_check(h.settings["map"] == "large", "set_map from a non-host does nothing")
+	# Scrapyard plays the small map only (docs/decisions/2026-12-07-scrapyard-mode.md, build run)
+	h.set_mode("scrapyard")
+	_check(h.settings["mode"] == "scrapyard" and h.settings["map"] == "small", "Scrapyard: picking it moves the map to small (%s, %s)" % [h.settings["mode"], h.settings["map"]])
+	h.set_map("medium")
+	_check(h.settings["map"] == "small", "Scrapyard: set_map keeps the small map")
+	h.set_mode("ffa")
+	h.set_map("large")
+	_check(h.settings["map"] == "large", "free-for-all: other maps again")
 
 	# Start with both acking
 	h.start_match()
