@@ -77,8 +77,15 @@ netfox a frame, Steam upload 39 KB/s. But own-state mismatches: 21 a second on t
 | A peer that hitched (a map load) sends about a second of too-old inputs; netfox warned, with a backtrace, for each one, and the server stalled for seconds and fell further behind (reproduced on the base commit locally: 4.7 s server frames, 10,000 warnings) | **Too-old inputs and states are reported at most once a second, with a count** (`[creation patch]` in the two encoders) | The likely trigger of the spiral noted as a risk in `2026-12-02-tickrate-128.md` | - |
 
 After both: local match 0 mismatches on both games (was 7 and 1 a second on the PR, 3 and 16 on
-the base commit). Over Steam, the host's game: 876 mismatches in 41 s before, 1 after; the
-friend's side of that rerun is still to be measured (the second PC was in use). Checks:
+the base commit). Over Steam, both PCs, final run (2520133, 41 s): the host's game 876 mismatches
+before, 0 after; the friend's game 12.4 a second before, 0.05 after (2 in the run), frames with a
+replay 9.9% to 0.03%; other players' stalls 0 and 3 in about 5,000 frames, as before.
+
+Open lead from the runs: a friends-only lobby reaches the browser only through Steam's "friend is
+playing" data, and the second PC saw none for the host for over 10 minutes (list empty) while
+joining the lobby id directly worked at once. Unclear whether real builds are affected or only
+test copies under app 480. The tool waits at most 5 minutes for the other PC (user, 2026-12-10:
+a longer wait is a stall to report and look into, not to retry). Checks:
 `prediction_close_check`, `packed_codegen_check`, `replay_skip_check`, `movement_check`,
 `combat`, `combat-lag`, `door-lag`, `dead-join`, `server`, `lobby small` pass.
 
