@@ -22,7 +22,7 @@ player. Builds on `2026-12-05-ffa-spawn-sight.md` (FFA pick rule) and `2026-11-1
 
 ## SpawnE's new place (proposed; keter's call)
 - Every street spot within 6 m of the old one is seen from a perch or wall top within 20 m
-  (459 spots tried on a 0.5 m grid): the old spot was only "hidden" because it was inside the bus stop.
+  (458 spots tried on a 0.5 m grid): the old spot was only "hidden" because it was inside the bus stop.
 - Moved to **(13.5, 0.05, -21)**, the library's lit ground floor, 5.5 m from the old spot: the
   nearest spot that passes the capsule test and every `arena_contract_check` rule (perches, wall
   tops, indoor-marker rules). Long sightlines onto it (`sightline_probe`, 20 m+): 199 at offset 0
