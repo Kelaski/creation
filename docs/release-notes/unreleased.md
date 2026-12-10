@@ -8,6 +8,7 @@
 - The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
+- You can now respawn anywhere on the map, inside buildings and on roofs too, always out of sight of any enemy looking your way and far from them. In tag, respawns no longer put you next to your team or the runner, and never within 40 m of the tag.
 - UAV is reworked: using it shows every enemy through walls for 5 seconds (robots too in Scrapyard), to you and your team, then it cools down for 15 seconds. The pulses are gone.
 - Doors fling open only when you run straight at them, and only once you're close. They snap open fast enough that you never hit them, and running into an open door flings it back the other way.
 - Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.

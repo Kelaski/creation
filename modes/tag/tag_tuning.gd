@@ -22,6 +22,10 @@ extends Resource
 ## Extra seconds for the team whose player is carrying the tag.
 @export var holder_respawn_penalty: float = 1.0
 
+## No respawn lands within this many meters of the tag, held or on the ground, when the map
+## leaves anywhere else (docs/decisions/2026-12-10-spawn-anywhere.md).
+@export var respawn_tag_clear: float = 40.0
+
 @export_group("Tag pickup")
 ## How close (m, flat distance) a player must be to pick the tag up.
 @export var pickup_radius: float = 1.7
