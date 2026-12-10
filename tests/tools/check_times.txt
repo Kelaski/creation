@@ -88,3 +88,4 @@ light_pop_check 3
 sign_mount_check 4
 bat_check 6
 slide_hole_check 12
+street_pads_check 8

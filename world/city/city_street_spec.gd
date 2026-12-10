@@ -54,6 +54,18 @@ extends Resource
 	set(v):
 		border_radius = v
 		emit_changed()
+## Paved lots off the street, each an XZ rect (x, z, width, depth) laid flat at road height with
+## collision: forecourts and alleys in the road's asphalt...
+@export var asphalt_pads: Array[Rect2] = []:
+	set(v):
+		asphalt_pads = v
+		emit_changed()
+## ...and aprons, walks and plazas in the sidewalk's paving. No pad may overlap a road, a sidewalk
+## or another pad (street_pads_check).
+@export var concrete_pads: Array[Rect2] = []:
+	set(v):
+		concrete_pads = v
+		emit_changed()
 ## How far past the border a rim road runs on (visual only, no collision), measured from the
 ## center outward along the road's center line.
 @export var outer_length: float = 60.0:

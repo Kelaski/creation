@@ -1591,7 +1591,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 func _check_streets_layout(streets: CityStreets, built: bool, floor_radius: float, size_name: String) -> void:
 	_check(streets.spec != null, "%s: Streets has a CityStreetSpec" % size_name)
 	_check(built, "%s: Streets emitted streets_built" % size_name)
-	_check(streets.surface_bodies().size() == 2, "%s: Streets built its road and sidewalk bodies (%d)" % [size_name, streets.surface_bodies().size()])
+	_check(streets.surface_bodies().size() == (2 if streets.pad_rects().is_empty() else 3), "%s: Streets built its road and sidewalk bodies, and one for its paved lots if it has any (%d)" % [size_name, streets.surface_bodies().size()])
 	if streets.spec == null:
 		return
 	var band: float = floor_radius - streets.spec.street_radius

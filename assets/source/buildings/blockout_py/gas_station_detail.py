@@ -50,7 +50,7 @@ box("FloorPlate", PX + T, X1 - T, 0.0, 0.015, GZ0 + T, GZ1 - T, "city_lino", col
 # oil stains on the bay floor and the forecourt
 r = rnd(6001)
 for (x, z, sx, sz) in ((2.0, 10.0, 0.5, 0.7), (5.0, 9.6, 0.6, 0.5), (5.2, 11.4, 0.4, 0.6), (3.3, 2.0, 0.7, 0.5), (6.4, 3.9, 0.5, 0.6)):
-    box("OilStain", x - sx, x + sx, 0.016 if z > GZ0 else 0.004, 0.018 if z > GZ0 else 0.006, z - sz, z + sz, "city_grime", collide=False)
+    box("OilStain", x - sx, x + sx, 0.016, 0.018, z - sz, z + sz, "city_grime", collide=False)   # over the bay floor plate and the forecourt's asphalt (1 cm)
 
 # ---------------------------------------------------------------- facades
 WF_F = WF("x", GZ0, -1)

@@ -28,6 +28,16 @@ static func road_mesh(l: StreetLayout, mat: Material) -> ArrayMesh:
 	return _commit(st, mat) if quads > 0 else ArrayMesh.new()
 
 
+## One flat quad per rect at road height (CityStreetSpec's paved lots), in world XZ like the road
+## mesh, so the textures run on from the street's.
+static func pads_mesh(rects: Array[Rect2], mat: Material) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: Rect2 in rects:
+		_flat_quad(st, r.position.x, r.position.y, r.end.x, r.end.y, ROAD_TOP)
+	return _commit(st, mat) if not rects.is_empty() else ArrayMesh.new()
+
+
 ## Sidewalk triangles as a flat PackedVector3Array (three points per triangle), exact to the
 ## height field: in each sidewalk cell the clearance d(p) is the lower envelope of b (flat top)
 ## and, for every non-sidewalk cell within reach, max(dx, dz) with dx / dz linear. Clipping the
