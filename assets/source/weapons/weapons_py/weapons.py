@@ -432,10 +432,9 @@ def ar_akm():
 # view (player/view_lens.gdshader).
 RD_Y = 0.114        # the sight line: raised 8 mm so the gun sits lower when aiming (keter, 2026-12-10)
 RD_LENS_Z = 0.057   # the glass (moved 12 mm back toward the eye with the whole optic)
-RD_R = 0.019        # the window: half its width; RD_H half its height, centered on the dot
-RD_H = 0.011        # (keter, 2026-12-10): its bottom edge sits where the barrel just drops out of it
-RD_BOT = RD_Y - RD_H
-RD_TOP = RD_Y + RD_H
+RD_R = 0.019        # the window: half its width
+RD_BOT = RD_Y - 0.0215  # its bottom edge down where keter drew it (2026-12-10): the dot sits in its
+RD_TOP = RD_Y + 0.011   # upper part, the muzzle's tip low in it
 RD_W = 0.0035       # the frame's thickness round the window: thin
 
 
