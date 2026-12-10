@@ -20,6 +20,7 @@
 - Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
+- Test builds: the server browser and Quick Play no longer call other test-build lobbies a different version, so you can join them again.
 - You can no longer spawn inside a wall, a prop or another player: a blocked or taken spawn moves you to free floor next to it, in every mode and on every map.
 - Wall runs never start inside buildings on the small map, and a run that follows a wall through a wide doorway ends there. Runs along outside walls under porches and awnings now work.
 - The window vault on the small map now knows exactly where the open windows are, so it triggers at them reliably and never at other gaps, and it no longer leaves you stuck on a sill when furniture blocks the way.
