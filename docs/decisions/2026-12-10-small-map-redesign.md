@@ -133,3 +133,5 @@ Every door on the rebuilt small map can swing fully open both ways: 90 degrees t
 nothing in the building blocking the leaf (no furniture, wall return, step, rubble or prop inside
 either swept quarter-circle). To build: keep both swept quarters clear when placing interiors and
 destruction, and prove it with a headless check that sweeps each door leaf through -90 .. +90.
+The rule itself lives in `docs/decisions/2026-12-10-direct-run-doors.md` (PR 78); the both-ways
+sweep goes into the existing `door_check`, not a new check.
