@@ -257,6 +257,19 @@ def washer(z0, seed, open_door=False, gone=False):
     tube("WasherKnob", (x0 - 0.012, 0.85, z1 - 0.18), (x0 - 0.04, 0.85, z1 - 0.18), 0.035, "lm_chrome", 8)
     box("WasherSlot", x0 - 0.02, x0 + 0.02, 0.81, 0.89, z0 + 0.12, z0 + 0.2, "lm_chrome", collide=False)
     tube("WasherRing", (x0 + 0.02, 0.44, zc), (x0 - 0.03, 0.44, zc), 0.25, "lm_chrome", 16)
+    # a coin laundry's machine: kick plate, soap drawer, number plate, the control riser at the
+    # back with its dials, the coin box on the top
+    box("WasherKick", x0 - 0.012, x0 + 0.02, 0.03, 0.12, z0 + 0.04, z1 - 0.04, "lm_dark", collide=False)
+    box("WasherDrawer", x0 - 0.028, x0 + 0.02, 0.8, 0.9, z0 + 0.26, z0 + 0.46, "lm_chrome", collide=False)
+    box("WasherNumber", x0 - 0.01, x0 + 0.02, 0.14, 0.2, zc - 0.06, zc + 0.06, "lm_blue", collide=False)
+    box("WasherRiser", x1 - 0.14, x1 - 0.004, 0.95, 1.09, z0 + 0.03, z1 - 0.03, "enamel_w", collide=False)
+    box("WasherRiserFace", x1 - 0.152, x1 - 0.13, 0.985, 1.065, z0 + 0.07, z1 - 0.07, "lm_dark", collide=False)
+    for dz in (-0.16, 0.16):
+        tube("WasherDial", (x1 - 0.152, 1.025, zc + dz), (x1 - 0.18, 1.025, zc + dz), 0.028, "lm_chrome", 8)
+    box("WasherCoinBox", x0 + 0.04, x0 + 0.2, 0.95, 1.12, z1 - 0.3, z1 - 0.1, "lm_chrome", collide=False)
+    box("WasherCoinSlot", x0 + 0.028, x0 + 0.05, 1.04, 1.09, z1 - 0.215, z1 - 0.185, "lm_dark", collide=False)
+    if not open_door:
+        box("WasherHandle", x0 - 0.06, x0 - 0.02, 0.4, 0.48, zc + 0.2, zc + 0.26, "lm_chrome", collide=False)
     if open_door:
         tube("WasherDrum", (x0 + 0.02, 0.44, zc), (x0 - 0.034, 0.44, zc), 0.19, "lm_dark", 14)
         tube("WasherDoor", (x0 - 0.3, 0.44, z0 + 0.04), (x0 - 0.3, 0.44, z0 + 0.075), 0.23, "lm_chrome", 16)
@@ -288,6 +301,19 @@ with clutter("Dryers", col=("box", ("DryerBody",)), separate=True):
             tube("DryerRing", (xc, yc, PZ - 0.6), (xc, yc, PZ - 0.65), 0.24, "lm_chrome", 16)
             tube("DryerGlass", (xc, yc, PZ - 0.6), (xc, yc, PZ - 0.662), 0.18, "lm_dark" if dead else "city_glass_dirty", 14)
         box("DryerPanel", xc - 0.28, xc + 0.28, 0.93, 1.07, PZ - 0.632, PZ - 0.6, "lm_dark", collide=False)
+        box("DryerCoin", xc - 0.2, xc - 0.1, 0.96, 1.04, PZ - 0.646, PZ - 0.6, "lm_chrome", collide=False)
+        tube("DryerDial", (xc + 0.12, 1.0, PZ - 0.632), (xc + 0.12, 1.0, PZ - 0.662), 0.03, "lm_chrome", 8)
+        for yc in (0.55, 1.45):
+            box("DryerHandle", xc + 0.2, xc + 0.25, yc - 0.05, yc + 0.05, PZ - 0.685, PZ - 0.6, "lm_chrome", collide=False)
+        tube("DryerStub", (xc, 1.95, PZ - 0.3), (xc, 2.06, PZ - 0.3), 0.06, "lm_chrome", 8)
+    # the kick plate along the bank and the exhaust: a stub off each machine into one duct that
+    # runs along the top, turns up at the end wall and goes out through the partition
+    box("DryerKick", 5.07, 8.53, 0.03, 0.12, PZ - 0.632, PZ - 0.6, "lm_dark", collide=False)
+    tube("DryerDuct", (5.3, 2.1, PZ - 0.3), (8.2, 2.1, PZ - 0.3), 0.09, "lm_chrome", 10)
+    tube("DryerDuct", (8.2, 2.02, PZ - 0.3), (8.2, 2.6, PZ - 0.3), 0.09, "lm_chrome", 10)
+    tube("DryerDuct", (8.2, 2.55, PZ - 0.38), (8.2, 2.55, PZ - 0.005), 0.09, "lm_chrome", 10)
+    for x in (6.0, 7.2):
+        tube("DryerDuctBand", (x - 0.02, 2.1, PZ - 0.3), (x + 0.02, 2.1, PZ - 0.3), 0.1, "lm_dark", 10)
 # The folding table in the middle, a basket and folded piles on it.
 with clutter("FoldTable", col=("box", ("FoldTop",)), separate=True):
     rbox("FoldTop", 4.3, 6.3, 0.82, 0.88, 2.6, 3.6, 0.02, "enamel_w")
@@ -297,6 +323,11 @@ with clutter("FoldTable", col=("box", ("FoldTop",)), separate=True):
             tube("FoldLeg", (x, 0.015, z), (x, 0.82, z), 0.025, "lm_chrome", 6)
     tube("FoldBrace", (4.42, 0.25, 3.1), (6.18, 0.25, 3.1), 0.015, "lm_chrome", 5)
 rbox("Basket", 4.5, 5.05, 0.88, 1.14, 2.75, 3.15, 0.04, "lm_blue")
+rbox("BasketRim", 4.47, 5.08, 1.11, 1.15, 2.72, 3.18, 0.018, "lm_blue")
+for x in (4.5, 5.05):
+    box("BasketGrip", x - 0.009, x + 0.009, 1.02, 1.07, 2.87, 3.03, "lm_dark", collide=False)
+rbox("BasketCloth", 4.56, 4.99, 1.1, 1.21, 2.81, 3.09, 0.05, "cloth1")
+rbox("BasketCloth", 4.62, 4.86, 1.17, 1.26, 2.84, 3.0, 0.04, "cloth3")
 r = rnd(7701)
 for k in range(4):
     rbox("FoldedPile", 5.4 + 0.02 * k, 5.9 - 0.02 * k, 0.88 + 0.05 * k, 0.93 + 0.05 * k, 2.9, 3.3, 0.015, r.choice(("cloth1", "cloth2", "cloth3", "cloth4")))
@@ -304,6 +335,17 @@ for k in range(4):
 with clutter("Cart", col=("box", ("CartBasket",)), separate=True):
     rbox("CartBasket", 5.9, 6.5, 0.42, 0.82, 0.9, 1.6, 0.03, "lm_chrome")
     rbox("CartInside", 5.94, 6.46, 0.5, 0.825, 0.94, 1.56, 0.02, "cloth2")
+    # a wire basket: the top rim, the open slots down every side
+    for (pa, pb) in (((5.9, 0.9), (6.5, 0.9)), ((6.5, 0.9), (6.5, 1.6)), ((6.5, 1.6), (5.9, 1.6)), ((5.9, 1.6), (5.9, 0.9))):
+        tube("CartRim", (pa[0], 0.83, pa[1]), (pb[0], 0.83, pb[1]), 0.018, "lm_chrome", 6)
+    for k in range(5):
+        zc_ = 1.0 + 0.125 * k
+        box("CartSlot", 5.891, 5.91, 0.48, 0.76, zc_ - 0.03, zc_ + 0.03, "lm_dark", collide=False)
+        box("CartSlot", 6.49, 6.509, 0.48, 0.76, zc_ - 0.03, zc_ + 0.03, "lm_dark", collide=False)
+    for k in range(4):
+        xc_ = 6.0 + 0.133 * k
+        box("CartSlot", xc_ - 0.03, xc_ + 0.03, 0.48, 0.76, 0.891, 0.91, "lm_dark", collide=False)
+        box("CartSlot", xc_ - 0.03, xc_ + 0.03, 0.48, 0.76, 1.59, 1.609, "lm_dark", collide=False)
     for x in (5.96, 6.44):
         for z in (0.96, 1.54):
             tube("CartLeg", (x, 0.07, z), (x, 0.42, z), 0.015, "lm_chrome", 5)
@@ -316,8 +358,20 @@ WPi.box("SoapMachine", 1.0, 1.9, 0.9, 2.0, 0.0, 0.22, "enamel_w")
 for k in range(4):
     WPi.box("SoapBox", 1.08 + 0.2 * k, 1.24 + 0.2 * k, 1.4, 1.85, 0.22, 0.232, ("soap", "lm_blue", "cloth3", "cloth1")[k])
     WPi.tube("SoapKnob", (1.16 + 0.2 * k, 1.2, 0.22), (1.16 + 0.2 * k, 1.2, 0.25), 0.03, "lm_chrome", sides=8)
+WPi.box("SoapTray", 1.1, 1.8, 0.95, 1.08, 0.22, 0.27, "lm_dark")
+WPi.box("SoapHeader", 1.05, 1.85, 1.88, 1.97, 0.22, 0.235, "lm_blue")
+WPi.box("SoapCrown", 0.98, 1.92, 2.0, 2.04, 0.0, 0.25, "lm_chrome")
+WPi.box("SoapCoin", 1.4, 1.5, 1.27, 1.35, 0.22, 0.24, "lm_chrome")
 WPi.box("ChangeMachine", 2.2, 2.9, 1.0, 1.9, 0.0, 0.18, "lm_blue")
 WPi.box("ChangeSlot", 2.4, 2.7, 1.45, 1.55, 0.18, 0.19, "lm_dark")
+WPi.box("ChangeSlotLip", 2.38, 2.72, 1.42, 1.45, 0.18, 0.21, "lm_chrome")
+WPi.box("ChangePlacard", 2.28, 2.82, 1.62, 1.84, 0.18, 0.192, "enamel_w")
+for row in range(3):
+    WPi.box("ChangeInk", 2.33, 2.33 + (0.42, 0.3, 0.36)[row], 1.78 - 0.06 * row - 0.025, 1.78 - 0.06 * row, 0.192, 0.2, "lm_dark")
+WPi.box("ChangeCup", 2.38, 2.72, 1.08, 1.24, 0.18, 0.25, "lm_chrome")
+WPi.box("ChangeCupHole", 2.42, 2.68, 1.12, 1.21, 0.25, 0.259, "lm_dark")
+WPi.tube("ChangeLock", (2.82, 1.33, 0.18), (2.82, 1.33, 0.2), 0.025, "lm_chrome", sides=8)
+WPi.box("ChangeCrown", 2.18, 2.92, 1.9, 1.94, 0.0, 0.2, "lm_chrome")
 WPi.box("PriceBoard", 5.2, 7.6, 2.3, 3.1, 0.0, 0.03, "lm_dark")
 for row in range(3):
     WPi.box("PriceLine", 5.35, 5.35 + r.uniform(1.0, 1.9), 2.9 - 0.2 * row - 0.06, 2.9 - 0.2 * row, 0.03, 0.036, "enamel_w")

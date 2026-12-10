@@ -144,6 +144,8 @@ const SHOTS: Dictionary = {
 		"pole_up": [Vector3(-19.3, 1.3, -15.5), Vector3(-20.0, 4.3, -16.2), 80.0],
 		"pole_down": [Vector3(-18.6, 6.3, -14.9), Vector3(-20.0, 4.0, -16.2), 75.0],
 		"tub": [Vector3(8.6, 1.5, -12.3), Vector3(10.7, 0.4, -13.8), 70.0],
+		"wash_hall": [Vector3(9.5, 1.7, -11.8), Vector3(4.6, 0.8, -15.0), 75.0],
+		"wash_wall": [Vector3(8.6, 1.6, -13.0), Vector3(10.6, 1.4, -16.6), 70.0],
 		"tub_top": [Vector3(10.2, 2.3, -12.6), Vector3(10.7, 0.3, -13.8), 70.0],
 		"pool_in": [Vector3(7.4, 0.8, 10.3), Vector3(12.5, -0.6, 10.5), 85.0],
 		"diner": [Vector3(-19, 1.8, 2.5), Vector3(-25.6, 3, 7), 80.0],
