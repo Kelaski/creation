@@ -3,6 +3,7 @@
 - Every building on the small map has a blown-out wall to run through, and five hidden holes you can only slide through.
 - Buildings on the small map now stand on paved ground: a forecourt under the gas pumps, an apron at the fire station, walks at the motel and an alley behind the shops.
 - Benches, hydrants, trash cans, news boxes and the bus shelter on the small map stand on the sidewalk instead of sunk into it; the hydrant, trash can and news box are new models.
+- More detail across the small map: a rebuilt founder statue, tanker truck, scrap pile, dumpsters and boulders, a coin laundry with real machines, and a paved drill yard behind the fire station.
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
 
 **Changed**
