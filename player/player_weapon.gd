@@ -278,6 +278,11 @@ func _pack_state() -> PackedByteArray:
 		m1 |= 1
 	if reload_full:
 		m1 |= 2
+	if swing_dir != Vector3.ZERO:
+		b.put_float(swing_dir.x)
+		b.put_float(swing_dir.y)
+		b.put_float(swing_dir.z)
+		m1 |= 4
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
 	out[1] = m1
@@ -303,6 +308,7 @@ func _unpack_state(data: Variant) -> bool:
 	reload_count = b.get_32() if m0 & 128 else 0
 	fresh_click = m1 & 1 != 0
 	reload_full = m1 & 2 != 0
+	swing_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m1 & 4 else Vector3.ZERO
 	return true
 
 
