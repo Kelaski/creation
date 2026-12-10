@@ -6,7 +6,7 @@
 **Changed**
 - Damage numbers and name tags are 25% bigger by default.
 - Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
-- Playing in someone's game uses about two thirds less upload, and hosting is a little lighter on the host's PC.
+- Online play is lighter: joining uses about two thirds less upload, hosting about a third less, and the host's game server does its work in about a quarter less time.
 - The world's light is a little warmer, from day through dusk.
 - The assault rifle has a real recoil pattern: it climbs and drifts a little to the side the same way every spray, restarts after a pause, and kicks less when aimed.
 - The update prompt shows the full patch notes in a box you can scroll.

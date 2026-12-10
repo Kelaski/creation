@@ -100,6 +100,8 @@ else.
 
 ## A view state for other players
 
+(The owner's own state: every second tick, no diffs or acks, since `2026-12-09-netcode-audit.md`.)
+
 User, 2026-12-03 ("Yes, build it").
 
 | Decision | Choice | Why | Revisit when |
