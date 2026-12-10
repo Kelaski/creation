@@ -204,6 +204,9 @@ empty("Sign", (-2.15, 0.0, 27.3), 90.0)
 empty("Rubble0", (-3.0, 0.15, 31.2))
 empty("Rubble1", (6.6, 4.0, 31.0))
 empty("Rubble2", (6.9, 4.0, 28.4))
+# Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): no wall runs inside them.
+# The house, both floors, up to the eaves; the roofless garage ruin to the north and the porch are outdoors.
+room(T, 8.0 - T, 0.0, EAVE, 24.0 + T, 30.0 - T)
 if DETAIL:
     exec(open(PY + "house_north_detail.py").read())
     finish_detail("house_north")

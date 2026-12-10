@@ -46,6 +46,8 @@ empty("Stair2", (30.1, 0.0, 4.2))
 empty("Stair3", (30.1, 4.0, 11.2))
 # Sign carrier: a neon blade on the front (south-west) corner, reading towards the intersection.
 empty("Sign", (22.7, 5.4, -1.0), 0.0)
+# Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): no wall runs inside them.
+room(22.0 + T, 34.0 - T, 0.0, 8.0, -1.0 + T, 13.0 - T)
 if DETAIL:
     exec(open(PY + "arcade_detail.py").read())
     finish_detail("arcade")

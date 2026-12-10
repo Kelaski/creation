@@ -47,6 +47,8 @@ const READY_MARK: String = "READY"
 const NOT_READY_MARK: String = "NOT READY"
 const READY_COLOR: Color = GameTheme.GREEN
 const NOT_READY_COLOR: Color = GameTheme.MUTED
+## The ready count while the lobby counts down to an automatic start.
+const COUNTDOWN_PREFIX: String = "STARTING IN "
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
@@ -184,8 +186,8 @@ func refresh() -> void:
 	_ready_button.set_pressed_no_signal(me_ready.get("lobby_ready", false))
 	var count: Vector2i = Lobby.ready_count()
 	_ready_count.visible = in_lobby and count.y > 0
-	_ready_count.text = "%d/%d READY" % [count.x, count.y]
 	_ready_count.add_theme_color_override(&"font_color", READY_COLOR if count.x == count.y else GameTheme.MUTED)
+	_show_ready_count()
 	if not (host and in_lobby):
 		_start_confirm.hide()
 	_join_match.visible = not Lobby.is_host() and Lobby.phase == Lobby.Phase.IN_MATCH and not Lobby.in_match()
@@ -398,6 +400,21 @@ func _on_tod_cycle_toggled(on: bool) -> void:
 func _on_loadout_changed(weapon: String, active: String, passive: String) -> void:
 	Loadout.save(weapon, active, passive, saved_path)
 	Lobby.req_loadout.rpc_id(Lobby.HOST_ID, weapon, active, passive)
+
+
+## The countdown ticks between the host's snapshots.
+func _process(_delta: float) -> void:
+	if Lobby.countdown > 0.0 or _ready_count.text.begins_with(COUNTDOWN_PREFIX):
+		_show_ready_count()
+
+
+## "N/M READY", or while everyone is ready and the lobby counts down, "STARTING IN 3".
+func _show_ready_count() -> void:
+	if Lobby.countdown > 0.0 and Lobby.phase == Lobby.Phase.LOBBY:
+		_ready_count.text = COUNTDOWN_PREFIX + str(ceili(Lobby.countdown))
+		return
+	var count: Vector2i = Lobby.ready_count()
+	_ready_count.text = "%d/%d READY" % [count.x, count.y]
 
 
 ## Everyone ready: start. Otherwise ask first, saying who isn't.

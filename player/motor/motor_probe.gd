@@ -88,6 +88,34 @@ func under_roof(n: Vector3, h: float) -> bool:
 	return not _space().intersect_ray(q).is_empty()
 
 
+## Inside a labeled room (BuildingLabels): your middle (1 m up) in a LabelRoom volume.
+func indoors() -> bool:
+	var q := PhysicsPointQueryParameters3D.new()
+	q.position = _body.global_position + Vector3(0, 1.0, 0)
+	q.collision_mask = Motor.L_INTERIOR
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	return not _space().intersect_point(q, 1).is_empty()
+
+
+## A collider from a building whose rooms (meta META_ROOMS) or windows (META_WINDOWS) are labeled:
+## the labels decide there, never the shape guesses.
+static func labeled(c: Object, meta: StringName) -> bool:
+	return c != null and c.has_meta(meta)
+
+
+## You're inside a building, by the wall with normal n beside you: on a labeled building's wall,
+## inside a labeled room (docs/decisions/2026-12-09-labeled-rooms-windows.md); elsewhere (unlabeled
+## buildings, test walls) the older guess, under_roof(n, h).
+func wall_indoors(n: Vector3, h: float) -> bool:
+	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
+	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
+	var r: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()]))
+	if not r.is_empty() and labeled(r.collider, BuildingLabels.META_ROOMS):
+		return indoors()
+	return indoors() or under_roof(n, h)
+
+
 ## How high (above your feet) the top of a ledge just ahead in dir is, if you can mantle onto it
 ## (a flat top mantle_min..max_h up, with room to stand), or -1. It looks inside the wall's
 ## thickness and just past it, and takes the highest top with room.
@@ -142,12 +170,16 @@ func window_vault(dir: Vector3, look: Vector3, look_deg: float, ahead: float, si
 	# A face straight ahead, lowest first: the wall under the sill, or, when you're level with the
 	# opening or above its sill (high in a jump), its lintel or the wall beside it. Furniture
 	# under a window (a bed) fails as a window, and the next face up is tried.
+	# A labeled window (docs/decisions/2026-12-09-labeled-rooms-windows.md) decides on its own.
+	var lw: Dictionary = _labeled_window(flat, look, look_deg, ahead, sill_min, sill_max, max_deg, drop_max, mask)
+	if not lw.is_empty():
+		return lw
 	for h: float in VAULT_FACE_HEIGHTS:
 		var from: Vector3 = pos + Vector3(0, h, 0)
 		var q := PhysicsRayQueryParameters3D.create(from, from + flat * (_t.radius + ahead), mask, [_body.get_rid()])
 		var hit: Dictionary = space.intersect_ray(q)
-		if hit.is_empty():
-			continue
+		if hit.is_empty() or labeled(hit.collider, BuildingLabels.META_WINDOWS):
+			continue  # on a labeled building only its labeled windows vault
 		var w: Dictionary = _window_from_face(hit, flat, look, look_deg, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
 		if not w.is_empty():
 			return w
@@ -213,7 +245,13 @@ func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: 
 	var q5 := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.1, 0), at + Vector3(0, lintel_max, 0), mask, [_body.get_rid()])
 	if space.intersect_ray(q5).is_empty():
 		return {}
-	# The far side: where the sill ends, and how far down the floor past it is.
+	return _vault_result(mid, into, sill, drop_max, mask)
+
+
+## The vault through an opening whose face middle (at sill height) is mid: where the sill ends past
+## it (exit, meters along into), and whether the far floor is a drop.
+func _vault_result(mid: Vector3, into: Vector3, sill: float, drop_max: float, mask: int) -> Dictionary:
+	var space := _space()
 	var exit: float = VAULT_DEPTH_MAX + _t.radius
 	var far_floor: float = sill
 	var d: float = 0.3
@@ -229,8 +267,72 @@ func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: 
 		d += VAULT_DEPTH_STEP
 	return {
 		"into": into, "face": mid, "sill": sill, "exit": exit,
-		"drop": far_floor < minf(sill, pos.y) - drop_max,
+		"drop": far_floor < minf(sill, _body.global_position.y) - drop_max,
 	}
+
+
+const VAULT_LABEL_SLACK: float = 0.5  ## how far past a labeled window's side your line may cross its wall (the vault pulls you to its middle)
+
+
+## A labeled open window (BuildingLabels LabelWindow area) ahead, by the rules window_vault states,
+## taken from the label: its box gives the sill, the sides and the way through. {} when none fits.
+func _labeled_window(flat: Vector3, look: Vector3, look_deg: float, ahead: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, mask: int) -> Dictionary:
+	var pos: Vector3 = _body.global_position
+	var reach: float = _t.radius + ahead
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(1.0 + 2.0 * VAULT_LABEL_SLACK, sill_max + 2.5, reach + 0.6)
+	sweep.shape = box
+	var b: Basis = Basis.looking_at(flat, Vector3.UP)
+	sweep.transform = Transform3D(b, pos + flat * (reach * 0.5) + Vector3(0, (sill_max + 2.5) * 0.5 + minf(sill_min, 0.0) - 0.3, 0))
+	sweep.collision_mask = Motor.L_WINDOW
+	sweep.collide_with_areas = true
+	sweep.collide_with_bodies = false
+	for r: Dictionary in _space().intersect_shape(sweep, 8):
+		var a: Node3D = r.collider as Node3D
+		if a == null or not a.has_meta(BuildingLabels.META_OUT):
+			continue
+		# The box is axis-aligned in the building: out (local) is along x or z, the width along the other.
+		var size: Vector3 = a.get_meta(BuildingLabels.META_SIZE) as Vector3
+		var out_l: Vector3 = a.get_meta(BuildingLabels.META_OUT) as Vector3
+		var thick: float = absf(out_l.x) * size.x + absf(out_l.z) * size.z
+		var width: float = absf(out_l.z) * size.x + absf(out_l.x) * size.z
+		var xf: Transform3D = a.global_transform.orthonormalized()
+		var n: Vector3 = xf.basis * out_l
+		n = Vector3(n.x, 0.0, n.z).normalized()
+		var side: Vector3 = Vector3(n.z, 0.0, -n.x)
+		if (pos - xf.origin).dot(n) < 0.0:
+			n = -n  # coming from inside: out is toward you
+		var into: Vector3 = -n
+		if flat.dot(into) < cos(deg_to_rad(max_deg)) - 0.0001 or width < 2.0 * _t.radius + 0.04:
+			continue
+		var sill: float = xf.origin.y - size.y * 0.5
+		if sill - pos.y < sill_min or sill - pos.y > sill_max:
+			continue
+		var face: Vector3 = xf.origin + n * (thick * 0.5)
+		var dist: float = (face - pos).dot(into)
+		if dist > reach or dist < -0.2:
+			continue
+		# Where your line meets the wall: on the window, or close enough to be pulled to its middle.
+		var cross: Vector3 = pos + flat * (dist / flat.dot(into))
+		if absf((cross - face).dot(side)) > width * 0.5 + VAULT_LABEL_SLACK:
+			continue
+		var mid: Vector3 = Vector3(face.x, sill, face.z)
+		if not _in_view(look, mid - pos, mid - pos, look_deg):
+			continue
+		# Room for a crouched body on the sill and just either side of the wall: a window blocked by
+		# a fridge behind it or a hanging door in front of it is no way through (no vault that
+		# leaves you stuck on the sill).
+		var lift: Vector3 = Vector3(0, _crouch_probe.height * 0.5 + 0.06, 0)
+		var clear: bool = true
+		for d: float in [-(_t.radius + 0.15), thick * 0.5, thick + _t.radius + 0.15]:
+			if _shape_hits(_crouch_probe, mid + into * d + lift, mask):
+				clear = false
+				break
+		if not clear:
+			continue
+		return _vault_result(mid, into, sill, drop_max, mask)
+	return {}
 
 
 ## Whether the segment between offsets a and b (from you, flattened) lies within deg of `look`.

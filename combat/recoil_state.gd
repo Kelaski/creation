@@ -10,10 +10,13 @@ var _last_time: float = -1.0e9
 var _climbed: Vector2 = Vector2.ZERO  ## degrees since the spray began (x sideways, y up)
 var _returning: Vector2 = Vector2.ZERO  ## degrees of return still to give
 var _return_rate: Vector2 = Vector2.ZERO  ## degrees per second the return is given at
+var _gliding: Vector2 = Vector2.ZERO  ## degrees of kick the look has still to move
+var _glide_rate: Vector2 = Vector2.ZERO  ## degrees per second it moves at
 
 
 ## The aim's kick for the next shot at `now` (s), in degrees: x sideways (+ right), y up. `scale`
-## is the gun's kick, which sets how big the pattern is (smaller aimed in).
+## is the gun's kick, which sets how big the pattern is (smaller aimed in). The look doesn't move
+## yet: `glide` hands the kick out over the next frames.
 func shot(stats: RifleStats, scale: float, now: float) -> Vector2:
 	if now - _last_time > stats.pattern_reset:
 		shots = 0
@@ -27,7 +30,23 @@ func shot(stats: RifleStats, scale: float, now: float) -> Vector2:
 	shots += 1
 	_last_time = now
 	_climbed += step
+	_gliding += step  # with whatever the last shot had left
+	_glide_rate = _gliding / maxf(stats.pattern_smooth, 0.001)
 	return step
+
+
+## The degrees (same axes as `shot`) to move the look this frame, `dt` s long: the kick, at an even
+## speed over `pattern_smooth`.
+func glide(dt: float) -> Vector2:
+	if _gliding == Vector2.ZERO:
+		return Vector2.ZERO
+	var part: Vector2 = _glide_rate * dt
+	if part.length() >= _gliding.length() - 0.00001:
+		part = _gliding
+		_gliding = Vector2.ZERO
+	else:
+		_gliding -= part
+	return part
 
 
 ## The degrees (same axes as `shot`) to move the look back this frame, `dt` s long: after the

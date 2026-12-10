@@ -67,31 +67,31 @@ func _ar_empties_and_reloads() -> void:
 		held += 1
 		if w.shot_count > before:
 			shot_ticks.append(held)
-		if shot_ticks.size() == 20 and held - shot_ticks[19] >= 7:
-			break  # past where a 21st shot would go
+		if shot_ticks.size() == 25 and held - shot_ticks[24] >= 7:
+			break  # past where a 26th shot would go
 	var last: int = shot_ticks[shot_ticks.size() - 1] if not shot_ticks.is_empty() else -1
-	_check(w.shot_count - start_count == 20, "AR fires the whole magazine, no more (%d shots)" % (w.shot_count - start_count))
+	_check(w.shot_count - start_count == 25, "AR fires the whole magazine, no more (%d shots)" % (w.shot_count - start_count))
 	_check(not shot_ticks.is_empty() and shot_ticks[0] == 1, "first shot on the first tick held (%s)" % [shot_ticks.slice(0, 1)])
 	# As TagRush: fire_cd = 1 / 9.5 s on a shot, counted down to 0 each 60 Hz tick, so a shot
 	# every 7 ticks (about 8.57 a second), not 9.5.
-	var gaps_ok: bool = shot_ticks.size() == 20
+	var gaps_ok: bool = shot_ticks.size() == 25
 	for i: int in range(1, shot_ticks.size()):
 		gaps_ok = gaps_ok and shot_ticks[i] - shot_ticks[i - 1] == 7
 	_check(gaps_ok, "a shot every 7 ticks (%s)" % [shot_ticks])
-	_check(last == 134, "20th shot on tick 134 (%d)" % last)
+	_check(last == 169, "25th shot on tick 169 (%d)" % last)
 	_check(w.ammo == 0, "magazine empty (%d)" % w.ammo)
-	# The 20th shot started the reload on its own tick. 2.2 s counted down by 1/60 per tick and
+	# The 25th shot started the reload on its own tick. 2.2 s counted down by 1/60 per tick and
 	# compared with 0 (as TagRush) lands just above 0 after 132 ticks, so the gun is full on the 133rd.
 	var full_at: int = -1
 	var since_last: int = held - last
 	for n: int in 200:
-		if w.ammo == 20:
+		if w.ammo == 25:
 			full_at = since_last
 			break
 		_weapon_input(false)  # let go: held, the full gun would fire again on the same tick
 		await _step()
 		since_last += 1
-	if w.ammo == 20 and full_at < 0:
+	if w.ammo == 25 and full_at < 0:
 		full_at = since_last
 	_check(full_at == 133, "auto-reload fills it 133 ticks after the last shot (%d)" % full_at)
 	_check(w.reloading == 0.0, "reload finished")
@@ -104,19 +104,19 @@ func _ar_reload_canceled_by_firing() -> void:
 	var w: PlayerWeapon = _p.weapon
 	_weapon_input(true, true)
 	await _step()
-	_check(w.ammo == 19, "rifle shot (%d)" % w.ammo)
+	_check(w.ammo == 24, "rifle shot (%d)" % w.ammo)
 	for n: int in 10:
 		_weapon_input(false)
 		await _step()
 	_weapon_input(false, false, false, true)
 	await _step()
-	_check(w.reloading > 0.0, "rifle reloading with 19 left")
+	_check(w.reloading > 0.0, "rifle reloading with 24 left")
 	for n: int in 20:
 		_weapon_input(false)
 		await _step()
 	_weapon_input(true, true)
 	await _step()
-	_check(w.reloading == 0.0 and w.ammo == 18, "firing cancels the rifle reload and fires (reloading %.3f, ammo %d)" % [w.reloading, w.ammo])
+	_check(w.reloading == 0.0 and w.ammo == 23, "firing cancels the rifle reload and fires (reloading %.3f, ammo %d)" % [w.reloading, w.ammo])
 	_weapon_input(false)
 	await _step()
 
