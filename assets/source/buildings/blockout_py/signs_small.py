@@ -3,7 +3,7 @@
 # signs_facade.py; it uses that file's helpers (sign_lamp, gooseneck, rivets) and FRONT. Each
 # carrier mounts where wall does: origin on the facade, out to -Z, inside wall's envelope
 # (x +-3.5, y -1.3 .. 1.6, z to -1.45).
-EMIT.update({"neon_red": (1.0, 0.09, 0.06), "neon_amber": (1.0, 0.62, 0.16), "neon_green": (0.3, 1.0, 0.45)})
+EMIT.update({"neon_blue": (0.2, 0.75, 1.0), "neon_pink": (1.0, 0.25, 0.65), "neon_red": (1.0, 0.09, 0.06), "neon_amber": (1.0, 0.62, 0.16), "neon_green": (0.3, 1.0, 0.45)})
 COLORS.update(roles({"fh_red": "red", "fh_red_dk": "red_dk", "fh_white": "trim_white", "fh_brass": "brass"}))
 
 
@@ -325,4 +325,42 @@ def wrench():
     face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.8, BY1 - BY0 - 0.24)
 
 
-SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee, "wrench": wrench}
+def bubbles():
+    """Laundromat: a painted name board with round ends in a white rim, and at the reader's left
+    a cluster of soap bubbles in neon rings rising off its corner (blue and pink, each with a
+    small highlight arc; one ring dead). A wavy blue water line runs under the board."""
+    D = 0.1
+    for x in (-2.6, -0.9, 0.8, 2.6):
+        box("BackPost", x - 0.04, x + 0.04, -0.6, 0.6, -0.04, 0.0, "steel_dk", collide=False)
+    BX0, BX1, BY0, BY1 = -3.25, 1.7, -0.25, 0.55
+    hull("PaintBoard", [(x, y, z) for (x, y) in _round_rect(BX0, BX1, BY0, BY1, 0.3, 5) for z in (-D, -0.04)], "paint", collide=False)
+    outer, inner = _round_rect(BX0 + 0.04, BX1 - 0.04, BY0 + 0.04, BY1 - 0.04, 0.27, 5), _round_rect(BX0 + 0.09, BX1 - 0.09, BY0 + 0.09, BY1 - 0.09, 0.23, 5)
+    for i in range(len(outer)):
+        j = (i + 1) % len(outer)
+        hull("Rim", [(x, y, z) for (x, y) in (outer[i], outer[j], inner[i], inner[j]) for z in (-D - 0.012, -D + 0.01)], "fh_white", collide=False)
+    ZN = -D - 0.07
+    BUB = ((2.45, -0.35, 0.36, "neon_blue"), (3.0, 0.2, 0.24, "neon_pink"), (2.3, 0.4, 0.17, "neon_blue"), (2.85, 0.7, 0.11, "dark"), (2.05, 0.75, 0.08, "neon_pink"))
+    for k, (cx, cy, rad, mk) in enumerate(BUB):
+        tube("BubbleBack", (cx, cy, -0.04), (cx, cy, -D + 0.004 * k), rad + 0.07, "steel_dk", 20)
+        n = 14 if rad > 0.15 else 10
+        pts = [(cx + rad * math.cos(2 * math.pi * q / n), cy + rad * math.sin(2 * math.pi * q / n)) for q in range(n + 1)]
+        neon_line(pts, ZN, mk, r=0.02 if rad > 0.15 else 0.015, base="NeonDead" if mk == "dark" else "NeonBubble")
+        if rad > 0.15:  # the highlight
+            arc = [(cx + rad * 0.6 * math.cos(a), cy + rad * 0.6 * math.sin(a)) for a in (2.0, 2.4, 2.8)]
+            neon_line(arc, ZN, "dark" if mk == "dark" else mk, r=0.012, base="NeonBubble")
+        tube("NeonPost", (cx, cy - rad, -D + 0.004 * k), (cx, cy - rad, ZN), 0.008, "sg_chrome", 4)
+    sign_lamp((2.45, -0.35, ZN), (2.45, -0.35, -D), "cyan", 1.8)
+    sign_lamp((3.0, 0.2, ZN), (3.0, 0.2, -D), "pink", 1.5, flicker=True)
+    # the water line
+    wave = [(-3.0 + 0.4 * q, -0.5 + (0.07 if q % 2 else -0.07)) for q in range(12)]
+    neon_line(wave, ZN, "neon_blue", r=0.018, base="NeonWave")
+    for x in (-2.6, -0.6, 1.0):
+        tube("NeonPost", (x, -0.57, -0.04), (x, -0.57, ZN), 0.008, "sg_chrome", 4)
+    sign_lamp((-1.0, -0.5, ZN), (-1.0, -0.5, -D), "cyan", 2.2)
+    rivets([(x, y) for x in (BX0 + 0.4, BX1 - 0.4) for y in (BY0 + 0.16, BY1 - 0.16)], -D - 0.001, 0.024, "steel_dk")
+    for (x, y, r_) in ((-2.2, 0.38, 0.05), (0.9, -0.05, 0.045), (-0.4, 0.42, 0.04)):
+        tube("Chip", (x, y, -D - 0.004), (x, y, -D + 0.001), r_, "rust", 9)
+    face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.8, BY1 - BY0 - 0.24)
+
+
+SMALL = {"firehouse": firehouse, "vacancy": vacancy, "coffee": coffee, "wrench": wrench, "bubbles": bubbles}
