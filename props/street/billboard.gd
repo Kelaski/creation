@@ -37,6 +37,13 @@ extends Node3D
 		board_lift = v
 		_apply()
 
+## The printable face of this model's board (m, at model_width). Set, the text is fitted to it
+## (BoardKit.apply_fitted); zero keeps the roadside board's layout.
+@export var board_face: Vector2 = Vector2.ZERO:
+	set(v):
+		board_face = v
+		_apply()
+
 ## Frame and edge room on each side of the printable board.
 const TEXT_MARGIN: float = 1.0
 
@@ -47,5 +54,8 @@ func _ready() -> void:
 
 func _apply() -> void:
 	if not is_node_ready():
+		return
+	if board_face != Vector2.ZERO:
+		BoardKit.apply_fitted(self, width, model_width, board_face, BoardKit.BOARD_CENTER_Y + board_lift, board_color, text_color, headline, subline)
 		return
 	BoardKit.apply(self, width, board_color, text_color, headline, subline, TEXT_MARGIN, board_lift, model_width)

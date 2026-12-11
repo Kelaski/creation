@@ -8,6 +8,7 @@ script = ExtResource("1_script")
 width = 5.8
 model_width = 5.8
 board_lift = -1.8
+board_face = Vector2(5.5, 3.5)
 
 [node name="Model" parent="." instance=ExtResource("2_model")]
 

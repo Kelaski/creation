@@ -2,7 +2,9 @@ extends Node
 ## A billboard on a roof is a rooftop billboard, not the roadside one lifted up there.
 ## - props/street/billboard_roof.tscn is a Billboard with no masonry Base: an open steel frame
 ##   that starts at the roof (lowest mesh point at y 0), a Board whose bottom edge is at most
-##   2 m up, its text inside the board, a collision body and a flood light (tod_street);
+##   2 m up, its text inside the board, a collision body and a flood light (tod_street); the
+##   headline and tagline are laid out for this board: whatever the words, every line stays
+##   inside the face with a margin and the tagline under the headline;
 ## - on the small arena every Rim Billboard standing on a roof is that scene, and no ground
 ##   billboard is; it sits square to its building or across a roof corner (yaw a multiple of 45
 ##   degrees) and at the roof's edge: 2 m in front of the face there is no roof left, or (across
@@ -13,6 +15,7 @@ const ROOF_SCENE: String = "res://props/street/billboard_roof.tscn"
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const EDGE_REACH: float = 2.0
 const END_REACH: float = 1.0
+const TEXT_PAD: float = 0.12
 
 var _failed: int = 0
 
@@ -57,6 +60,13 @@ func _check_prop() -> void:
 			var l: Label3D = n as Label3D
 			_check(l.global_position.y > box.position.y and l.global_position.y < box.end.y, "billboard_roof: label '%s' is within the board height (%.2f)" % [l.text, l.global_position.y])
 			_check(l.global_position.z < box.position.z, "billboard_roof: label '%s' is in front of the board face" % l.text)
+	# the text is laid out for this board: every line inside the face with a margin, big letters
+	if board != null:
+		for words: Array in [["BUY MORE STUFF", "Now with extra stuff"], ["ZAP! BARS", "Tastes like lightning"], ["HONEST AL'S TIRES", "Mostly honest"], ["GO", ""], ["SUPERCALIFRAGILISTIC DISCOUNT FURNITURE", "Everything must go before the roof does"]]:
+			root.set("headline", words[0])
+			root.set("subline", words[1])
+			await get_tree().process_frame
+			_check_text_fits(root, board, words[0])
 	_check(not root.find_children("*", "CollisionObject3D", true, false).is_empty(), "billboard_roof has a collision body")
 	var lit: bool = false
 	for n: Node in root.find_children("*", "Light3D", true, false):
@@ -96,3 +106,23 @@ func _check_arena() -> void:
 func _roof_at(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.5, Motor.MASK_FULL)
 	return not space.intersect_ray(q).is_empty()
+
+
+func _check_text_fits(root: Node3D, board: MeshInstance3D, what: String) -> void:
+	var face: AABB = board.global_transform * board.get_aabb()
+	var head: Label3D = root.find_child("Headline", true, false) as Label3D
+	for n: Node in root.find_children("*", "Label3D", true, false):
+		var l: Label3D = n as Label3D
+		if not l.visible or l.text == "":
+			continue
+		var box: AABB = l.global_transform * l.get_aabb()
+		var inside: bool = box.position.x >= face.position.x + TEXT_PAD and box.end.x <= face.end.x - TEXT_PAD \
+				and box.position.y >= face.position.y + TEXT_PAD and box.end.y <= face.end.y - TEXT_PAD
+		_check(inside, "'%s': %s stays inside the board with %.2f m to spare (x %.2f..%.2f of %.2f..%.2f, y %.2f..%.2f of %.2f..%.2f)" % [what, l.name, TEXT_PAD, box.position.x, box.end.x, face.position.x, face.end.x, box.position.y, box.end.y, face.position.y, face.end.y])
+	var sub: Label3D = root.find_child("Subline", true, false) as Label3D
+	if head != null and sub != null and sub.visible and sub.text != "":
+		var hb: AABB = head.global_transform * head.get_aabb()
+		var sb: AABB = sub.global_transform * sub.get_aabb()
+		_check(sb.end.y <= hb.position.y, "'%s': the tagline sits under the headline (%.2f <= %.2f)" % [what, sb.end.y, hb.position.y])
+	if head != null and what.length() <= 20:
+		_check(head.font_size * head.pixel_size >= 0.6, "'%s': headline letters are at least 0.6 m (%.2f)" % [what, head.font_size * head.pixel_size])

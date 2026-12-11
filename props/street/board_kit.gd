@@ -44,6 +44,87 @@ static func apply(root: Node3D, width: float, board_color: Color, text_color: Co
 	sub.visible = has_sub
 
 
+## Layout for a board of a known face size (the rooftop billboard): the headline is broken into
+## the one to three lines that give the biggest letters, the tagline takes a strip under it, and
+## the stack is centered on the face (center_y up, size.x by size.y) inside FIT_PAD. Lines are
+## measured with the font, so no wrapping is left to chance.
+const FIT_PAD: float = 0.24
+const FIT_GAP: float = 0.1
+const FIT_HEAD_MAX: float = 1.15
+const FIT_SUB_MAX: float = 0.42
+const FIT_SUB_SHARE: float = 0.24
+const FIT_FEWER_LINES_BIAS: float = 1.12
+const FIT_REF_PX: int = 100
+
+
+static func apply_fitted(root: Node3D, width: float, model_width: float, face: Vector2, center_y: float,
+		board_color: Color, text_color: Color, headline: String, subline: String) -> void:
+	var w: float = maxf(width, MIN_WIDTH)
+	var k: float = w / model_width
+	var model: Node3D = root.find_child("Model", false, false) as Node3D
+	if model != null:
+		model.scale = Vector3(k, 1.0, 1.0)
+		var board: MeshInstance3D = model.find_child("Board", true, false) as MeshInstance3D
+		if board != null:
+			var mat: StandardMaterial3D = StandardMaterial3D.new()
+			mat.albedo_color = board_color
+			mat.roughness = 1.0
+			board.material_override = mat
+	var font: Font = ThemeDB.fallback_font
+	var inner: Vector2 = Vector2(face.x * k - 2.0 * FIT_PAD, face.y - 2.0 * FIT_PAD)
+	var sub_text: String = subline.strip_edges()
+	var has_sub: bool = sub_text != ""
+	var sub_m: float = 0.0
+	var sub_h: float = 0.0
+	if has_sub:
+		sub_m = _fit_m(font, [sub_text], inner.x, inner.y * FIT_SUB_SHARE, FIT_SUB_MAX)
+		sub_h = _block_h(font, 1, sub_m)
+	var head_zone: float = inner.y - (sub_h + FIT_GAP if has_sub else 0.0)
+	var best: PackedStringArray = [headline]
+	var best_m: float = 0.0
+	for lines: PackedStringArray in _splits(headline.strip_edges()):
+		var m: float = _fit_m(font, lines, inner.x, head_zone, FIT_HEAD_MAX)
+		if m > best_m * (FIT_FEWER_LINES_BIAS if lines.size() > best.size() else 1.0):
+			best = lines
+			best_m = m
+	var head_h: float = _block_h(font, best.size(), best_m)
+	var total: float = head_h + (sub_h + FIT_GAP if has_sub else 0.0)
+	var top: float = center_y + total / 2.0
+	var head: Label3D = _label(root, "Headline", "\n".join(best), int(best_m / PIXEL_SIZE), top - head_h / 2.0, inner.x, board_color, text_color)
+	head.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var sub: Label3D = _label(root, "Subline", sub_text, maxi(int(sub_m / PIXEL_SIZE), 1), top - total + sub_h / 2.0, inner.x, board_color, text_color)
+	sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sub.visible = has_sub
+
+
+## The headline as one line, and every way to break it at a space into two or three lines.
+static func _splits(text: String) -> Array[PackedStringArray]:
+	var words: PackedStringArray = text.split(" ", false)
+	var out: Array[PackedStringArray] = [PackedStringArray([" ".join(words)])]
+	for i: int in range(1, words.size()):
+		out.append(PackedStringArray([" ".join(words.slice(0, i)), " ".join(words.slice(i))]))
+	for i: int in range(1, words.size()):
+		for j: int in range(i + 1, words.size()):
+			out.append(PackedStringArray([" ".join(words.slice(0, i)), " ".join(words.slice(i, j)), " ".join(words.slice(j))]))
+	return out
+
+
+## The largest letter size (m) at which these lines fit max_w by max_h, outline included.
+static func _fit_m(font: Font, lines: PackedStringArray, max_w: float, max_h: float, cap: float) -> float:
+	var widest: float = 1.0
+	for line: String in lines:
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FIT_REF_PX).x)
+	var ref_m: float = FIT_REF_PX * PIXEL_SIZE
+	# per meter of letter size: the widest line and the block height, each plus the outline (a tenth)
+	var w_per_m: float = widest * PIXEL_SIZE / ref_m + 0.2
+	var h_per_m: float = _block_h(font, lines.size(), ref_m) / ref_m
+	return minf(cap, minf(max_w / w_per_m, max_h / h_per_m))
+
+
+static func _block_h(font: Font, line_count: int, size_m: float) -> float:
+	return (font.get_height(FIT_REF_PX) / FIT_REF_PX * line_count + 0.2) * size_m
+
+
 static func _headline_px(text: String, avail: float, has_sub: bool) -> int:
 	var n: int = maxi(text.length(), 1)
 	var one: int = int(avail / (GLYPH_EM * PIXEL_SIZE * n))
