@@ -263,7 +263,9 @@ if [ "$MODE" = crowd ] || [ "$MODE" = crowd-lag ]; then
 	"$PYTHON" -I tests/tools/net_smooth.py $logs
 	exit 0
 fi
-HOST_PORT=27205
+# Never the game's own port (NetSession.DEFAULT_PORT): a match being played on this PC holds it, and the
+# joiner here would knock on that one.
+HOST_PORT=27215
 JOIN_PORT=$HOST_PORT
 MAX_CORR=0.05
 MAX_RATE=0.5
@@ -276,7 +278,7 @@ case "$MODE" in
 	combat-dual) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13"
 		# server-process prototype: the host listens on two ports at once (DualPeer); the joiner
 		# comes through the second, which stands in for Steam
-		JOIN_PORT=27207; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
+		JOIN_PORT=27217; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
 	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
 	respawn|respawn-lag) ARGS="--respawn"; COMPARE="--respawn" ;;
@@ -287,7 +289,7 @@ esac
 LAGGED=0
 case "$MODE" in lag|combat-lag|door-lag|respawn-lag|bat-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
-	JOIN_PORT=27206
+	JOIN_PORT=27216
 	MAX_CORR=0.25
 	MAX_RATE=1.0
 	"$PYTHON" -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &
