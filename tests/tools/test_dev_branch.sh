@@ -12,12 +12,13 @@ fails=0
 ok() { if [ "$1" = 0 ]; then [ "${CHECK_VERBOSE:-}" = 1 ] && echo "PASS $2"; else echo "FAIL $2"; fails=$((fails + 1)); fi; return 0; }
 eq() { [ "$1" = "$2" ]; ok $? "$3 (got '$1', want '$2')"; }
 
-# The stand-in gh: `pr list` prints number<TAB>base<TAB>head<TAB>title; `pr edit` sets or drops the label.
+# The stand-in gh: `api` (the PR list) prints number<TAB>base<TAB>head<TAB>title; `pr edit` sets or drops the label.
 mkdir -p "$TMP/bin"
 cat >"$TMP/bin/gh" <<'GH'
 #!/usr/bin/env bash
+[ "$1" != api ] || { cat "$FAKE_PRS"; exit; }
 case "$1 $2" in
-"pr list") cat "$FAKE_PRS" ;;
+"pr list") ;;  # its label filter goes through GitHub's search, which lags: a fresh label isn't in it
 "pr edit") case "$4" in
 	--add-label) grep -P "^$3\t" "$FAKE_PRS.all" >>"$FAKE_PRS" ;;
 	--remove-label) grep -vP "^$3\t" "$FAKE_PRS" >"$FAKE_PRS.x"; mv "$FAKE_PRS.x" "$FAKE_PRS" ;;
@@ -95,8 +96,28 @@ dev off 2; dev on 4; [ $? -ne 0 ]; ok $? "a PR stacked on one that isn't on dev 
 dev on 2; ok $? "and goes in once the one below is on dev"
 eq "$(show four.txt)" "x" "the stacked PR is on dev"
 
+t=$(tip); dev on 9; [ $? -ne 0 ]; ok $? "a PR that isn't open can't go on dev"
+eq "$(tip)" "$t" "and dev stays as it was"
+
 t=$(tip); more 2 'echo w >two.txt'
 dev rebuild --dry-run; ok $? "a dry run works"
 eq "$(tip)" "$t" "a dry run pushes nothing"
+
+# PRs that merge cleanly but break each other: edits outside any conflict.
+C=$TMP/cache/dev-branch
+dev rebuild; echo "fits one" >"$C/two.txt"; echo new >"$C/glue.txt"
+dev rebuild; [ $? -ne 0 ]; ok $? "a rebuild won't throw away edits that aren't saved"
+dev fix; ok $? "fix saves edits outside a conflict"
+eq "$(show two.txt) $(show glue.txt)" "fits one new" "the edits are on dev"
+more 1 'echo y >one.txt'; rm -rf "$TMP/cache"
+dev rebuild; eq "$(show one.txt) $(show two.txt) $(show glue.txt)" "y fits one new" "later rebuilds apply them again, on any PC"
+t=$(tip); dev rebuild; eq "$(tip)" "$t" "and a rebuild with nothing new still leaves dev alone"
+echo "fits better" >"$C/two.txt"; dev fix; eq "$(show two.txt) $(show glue.txt)" "fits better new" "a saved edit can be changed"
+dev off 4; dev off 2; ok $? "a PR with a saved edit can come off dev"
+eq "$(show two.txt)" "" "its file is gone"
+dev on 2; eq "$(show two.txt)" "fits better" "the edit is back when the PR is"
+more 2 'echo other >two.txt'; dev rebuild; ok $? "an edit that no longer fits doesn't stop the rebuild"
+grep -q 'WARNING.*two.txt' "$TMP/out"; ok $? "it warns"
+rm "$C/glue.txt"; dev fix; eq "$(show glue.txt)" "" "a saved edit can be taken back"
 
 [ "$fails" = 0 ] && echo "test_dev_branch: ok" || { echo "test_dev_branch: $fails failed"; cat "$TMP/out"; exit 1; }
