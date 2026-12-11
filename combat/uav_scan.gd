@@ -91,7 +91,7 @@ func update() -> void:
 func _me() -> Player:
 	for n: Node in get_tree().get_nodes_in_group(Player.GROUP):
 		var p := n as Player
-		if p != null and p.input.is_multiplayer_authority():
+		if p != null and p.input.is_local():
 			return p
 	return null
 
@@ -106,4 +106,4 @@ func _team_uav(me: Player) -> bool:
 
 
 func _id_of(p: Player) -> int:
-	return p.input.get_multiplayer_authority()
+	return p.input.player_id()

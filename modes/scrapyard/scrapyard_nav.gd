@@ -70,6 +70,19 @@ var _links: Dictionary[RID, ScrapyardClimbs.Climb] = {}
 ## (climbs_ready).
 func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
 	_stage = Stage.DONE
+	var source: NavigationMeshSourceGeometryData3D = _parse(root, mask)
+	NavigationServer3D.bake_from_source_geometry_data(_mesh, source)
+	if not _install():
+		return false
+	if climbing:
+		_finder = ScrapyardClimbs.new(root.get_world_3d().direct_space_state, _mesh, closest)
+		_stage = Stage.LOOK
+	return true
+
+
+## A fresh mesh with this node's agent numbers, and `root`'s static colliders on `mask` read into
+## the geometry it is baked from (main thread: it walks the scene tree).
+func _parse(root: Node3D, mask: int = WORLD_MASK) -> NavigationMeshSourceGeometryData3D:
 	_mesh = NavigationMesh.new()
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_mesh.geometry_collision_mask = mask
@@ -86,7 +99,11 @@ func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
 	var bounds: AABB = source.get_bounds()
 	var lo: Vector3 = bounds.position.floor()
 	_mesh.filter_baking_aabb = AABB(lo, bounds.end.ceil() - lo)
-	NavigationServer3D.bake_from_source_geometry_data(_mesh, source)
+	return source
+
+
+## Puts the baked mesh on a navigation map of its own. False when nothing walkable was baked.
+func _install() -> bool:
 	if _mesh.get_polygon_count() == 0:
 		return false
 	_free_map()
@@ -101,8 +118,6 @@ func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
 	NavigationServer3D.region_set_map(_region, _map)
 	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
 	NavigationServer3D.map_force_update(_map)
-	_finder = ScrapyardClimbs.new(root.get_world_3d().direct_space_state, _mesh, closest) if climbing else null
-	_stage = Stage.LOOK if climbing else Stage.DONE
 	return true
 
 
