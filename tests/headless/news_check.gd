@@ -10,6 +10,7 @@ var _failed: int = 0
 
 func _ready() -> void:
 	_releases()
+	_merged()
 	_packed()
 	_lines()
 	await _panel()
@@ -29,6 +30,26 @@ func _releases() -> void:
 	_check(got.size() == 2 and got[0].tag == "v2026.12.09.2" and got[1].tag == "v2026.12.05.1", "published live releases only, newest first (%s)" % [got])
 	_check(NewsFeed.releases({"message": "API rate limit exceeded"}).is_empty() and NewsFeed.releases(null).is_empty(), "an error answer gives no releases")
 	_check(NewsFeed.date_of("v2026.12.09.2") == "December 9, 2026" and NewsFeed.date_of("junk") == "", "a tag reads as a date (%s)" % NewsFeed.date_of("v2026.12.09.2"))
+
+
+## Coming next: the Release notes sections of the PRs merged since the last live release.
+func _merged() -> void:
+	var rel: Array = [{"tag_name": "dev-v2026.12.10.1", "prerelease": true, "created_at": "2026-12-10T20:00:00Z"},
+		{"tag_name": "v2026.12.05.1", "created_at": "2026-12-05T05:00:00Z"}, {"tag_name": "v2026.12.09.2", "created_at": "2026-12-10T05:52:01Z"}]
+	_check(NewsFeed.last_commit_time(rel) == "2026-12-10T05:52:01Z" and NewsFeed.last_commit_time(null) == "", "counts from the newest live release's commit (%s)" % NewsFeed.last_commit_time(rel))
+	var answer: Dictionary = {"items": [
+		_pr("2026-12-10T05:52:02Z", "## Release notes\n**New**\n- Shipped already."),
+		_pr("2026-12-11T01:00:00Z", "## Summary\r\n- Internal.\r\n\r\n## Release notes\r\n**New**\r\n- Training.\r\n\r\n**Fixed**\r\n- A bug.\r\n\r\n## Testing\r\n- Checks."),
+		_pr("2026-12-11T03:00:00Z", "## Release notes\n**New**\n- Bots.\n- A robot."),
+		_pr("2026-12-11T02:00:00Z", "## Summary\n- No notes here."),
+		_pr("2026-12-11T02:00:00Z", "## Release notes\nNone, internal only."), {"body": null}, "nonsense"]}
+	var got: Array[Array] = NewsFeed.lines(NewsFeed.merged_notes(answer, "2026-12-10T05:52:01Z"))
+	_check(got == [[true, "New"], [false, "Bots."], [false, "A robot."], [false, "Training."], [true, "Fixed"], [false, "A bug."]], "merged PRs' notes, newest first under one set of headings (%s)" % [got])
+	_check(NewsFeed.merged_notes({"message": "rate limit"}, "2026-12-10T05:52:01Z") == "" and NewsFeed.merged_notes(null, "") == "", "an error answer gives nothing")
+
+
+func _pr(merged_at: String, body: String) -> Dictionary:
+	return {"body": body, "pull_request": {"merged_at": merged_at}}
 
 
 func _packed() -> void:

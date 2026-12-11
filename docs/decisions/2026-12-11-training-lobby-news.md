@@ -12,7 +12,7 @@ Grilled the same day; keter: "1. Recommended 2. For now use standing target dumm
 | Lobby layout (Q1) | Players and your color on the left, loadout on the right. Match settings fold into **one summary line**; the host's **Change** button opens them in a panel grouped **Mode, Map, Rules, Privacy** | Tabs (Players / Match / Loadout): they hide who is ready while you pick a loadout | more settings than the panel holds |
 | Training targets (Q2) | **Standing target dummies, "for now"** | Bots (`PR 80`): they can come later | bots are merged |
 | Training rules (Q3) | A solo lobby: pick a map and loadout, Start. **No kill target, no time limit, loadout changes any time**, alive too | Normal match rules | — |
-| News source (Q4) | **GitHub, read once per launch**: patch notes from the published releases, "Coming next" from `docs/release-notes/unreleased.md` on main. Offline: the notes packed with the build | A hand-written news file (one more thing to keep up) | — |
+| News source (Q4) | **GitHub, read once per launch**: patch notes from the published releases, "Coming next" from the "Release notes" sections of the PRs merged to main since the last release (user, 2026-12-11; it was `unreleased.md`, which is now only written at release time). Offline: the notes packed with the build | A hand-written news file (one more thing to keep up) | — |
 
 ## Lobby follow-ups (user, 2026-12-11)
 - The loadout side is wider with smaller buttons and text, so every option shows at 1080p (in matches too).
