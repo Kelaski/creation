@@ -119,13 +119,18 @@ func test_save_and_load_round_trip() -> void:
 	_check(GameSettings.minimap_show and is_equal_approx(GameSettings.minimap_size, 1.0) and GameSettings.minimap_rotate and GameSettings.minimap_centered
 			and GameSettings.minimap_shape == 0, "reset puts the minimap back to its defaults")
 	GameSettings.load_file()
-	# The UI grows slower than the window, so a big monitor doesn't get a giant menu.
-	var base: float = GameSettings.ui_scale_for(Vector2(1152, 648), 1.0)
+	# The UI is a fixed share of the screen's height (docs/decisions/2026-12-11-ui-scaling-settings.md):
+	# 1080p keeps the size it had, 1440p and 4K grow in proportion, an ultrawide matches its 16:9 height.
 	var hd: float = GameSettings.ui_scale_for(Vector2(1920, 1080), 1.0)
 	var qhd: float = GameSettings.ui_scale_for(Vector2(2560, 1440), 1.0)
-	_check(is_equal_approx(base, 1.0) and hd > 1.0 and hd < 1920.0 / 1152.0 and qhd > hd and qhd < 2560.0 / 1152.0,
-			"the UI grows with the window but less than it (1080p x%.2f, 1440p x%.2f)" % [hd, qhd])
+	var uhd: float = GameSettings.ui_scale_for(Vector2(3840, 2160), 1.0)
+	_check(absf(hd - 1.36) < 0.01, "1080p keeps its size (x%.3f)" % hd)
+	_check(is_equal_approx(qhd / hd, 1440.0 / 1080.0) and is_equal_approx(uhd / hd, 2.0),
+			"the UI grows in proportion with the height (1440p x%.2f, 4K x%.2f)" % [qhd, uhd])
+	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(3440, 1440), 1.0), qhd), "an ultrawide sizes the UI by its height")
 	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1152, 648), 1.25), 1.0), "the UI never outgrows the 1152 x 648 layout")
+	_check(is_equal_approx(GameSettings.UI_SCALE_MIN, 0.5), "the size slider goes down to 50%")
+	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.5), hd * 0.5), "50% halves the UI")
 	_check(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.75) < hd, "a smaller UI scale shrinks it")
 	_check(GameSettings.crosshair_style == 3 and GameSettings.crosshair_color == Color(1, 0, 1) and is_equal_approx(GameSettings.crosshair_gap, 7.5) 			and not GameSettings.crosshair_dot and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2 and GameSettings.crosshair_outline_color == Color(1, 1, 1), "the crosshair survives a save and a load")
 	_check(GameSettings.crosshair_ring and not GameSettings.crosshair_scope_dot, "the reload ring and scope dot survive a save and a load")

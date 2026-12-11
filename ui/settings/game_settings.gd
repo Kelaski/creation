@@ -45,8 +45,9 @@ const CROSSHAIR_PRESETS: Array[Color] = [
 	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
 ]
 const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out for (project stretch size)
-const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
-const UI_SCALE_MIN: float = 0.75
+const UI_REF_HEIGHT: float = 1080.0  ## the window height the UI is tuned at
+const UI_REF_SCALE: float = 1.36  ## canvas-to-window scale at UI_REF_HEIGHT (1080p's size since 2026-12-04)
+const UI_SCALE_MIN: float = 0.5
 const UI_SCALE_MAX: float = 1.25
 ## Damage numbers' and name tags' sizes, times their own base sizes (DamageNumbers.font_size,
 ## NameTags.font_size). Both start at 125%.
@@ -620,16 +621,18 @@ static func apply_video() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 
 
-## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items). Plain
-## stretching makes it a fixed share of the screen, so it looks huge on a big monitor; instead it
-## grows slower than the window (UI_GROWTH), times the player's UI scale, and never so big that
-## less than 1152 x 648 of canvas fits. Returns the canvas-to-window scale for a window size.
+## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items, expand).
+## Resolution independent, like Unreal's "shortest side" DPI rule and Unity's Canvas Scaler matched to
+## height: the UI is a fixed share of the window's height (1080p x1.36, 1440p x1.81, 4K x2.72), so it
+## looks the same at every resolution and an ultrawide sizes it like the 16:9 screen of the same
+## height. Times the player's UI scale, and never so big that less than 1152 x 648 of canvas fits
+## (docs/decisions/2026-12-11-ui-scaling-settings.md). Returns the canvas-to-window scale.
 static func ui_scale_for(window: Vector2, user: float) -> float:
 	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
 	if stretch <= 0.0:
 		return 1.0
-	var wanted: float = pow(window.y / UI_BASE.y, UI_GROWTH) * user
-	return clampf(wanted, stretch * 0.5, stretch)
+	var wanted: float = window.y / UI_REF_HEIGHT * UI_REF_SCALE * user
+	return minf(wanted, stretch)
 
 
 ## Sets the root window's content scale factor so the UI ends up ui_scale_for() big.
