@@ -121,15 +121,15 @@ func test_save_and_load_round_trip() -> void:
 			and GameSettings.minimap_shape == 0, "reset puts the minimap back to its defaults")
 	GameSettings.load_file()
 	# The UI is a fixed share of the screen's height (docs/decisions/2026-12-11-ui-scaling-settings.md):
-	# 1080p keeps the size it had, 1440p and 4K grow in proportion, an ultrawide matches its 16:9 height.
+	# 1080p x1.2 (keter: a bit smaller than before), 1440p and 4K grow in proportion, an ultrawide matches its 16:9 height.
 	var hd: float = GameSettings.ui_scale_for(Vector2(1920, 1080), 1.0)
 	var qhd: float = GameSettings.ui_scale_for(Vector2(2560, 1440), 1.0)
 	var uhd: float = GameSettings.ui_scale_for(Vector2(3840, 2160), 1.0)
-	_check(absf(hd - 1.36) < 0.01, "1080p keeps its size (x%.3f)" % hd)
+	_check(absf(hd - 1.2) < 0.01, "1080p is about 12%% smaller than the old x1.36 (x%.3f)" % hd)
 	_check(is_equal_approx(qhd / hd, 1440.0 / 1080.0) and is_equal_approx(uhd / hd, 2.0),
 			"the UI grows in proportion with the height (1440p x%.2f, 4K x%.2f)" % [qhd, uhd])
 	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(3440, 1440), 1.0), qhd), "an ultrawide sizes the UI by its height")
-	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1152, 648), 1.25), 1.0), "the UI never outgrows the 1152 x 648 layout")
+	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1152, 648), 2.0), 1.0), "the UI never outgrows the 1152 x 648 layout")
 	_check(is_equal_approx(GameSettings.UI_SCALE_MIN, 0.5), "the size slider goes down to 50%")
 	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.5), hd * 0.5), "50% halves the UI")
 	_check(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.75) < hd, "a smaller UI scale shrinks it")

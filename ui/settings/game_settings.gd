@@ -46,7 +46,7 @@ const CROSSHAIR_PRESETS: Array[Color] = [
 ]
 const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out for (project stretch size)
 const UI_REF_HEIGHT: float = 1080.0  ## the window height the UI is tuned at
-const UI_REF_SCALE: float = 1.36  ## canvas-to-window scale at UI_REF_HEIGHT (1080p's size since 2026-12-04)
+const UI_REF_SCALE: float = 1.2  ## canvas-to-window scale at UI_REF_HEIGHT (keter, 2026-12-11: about 12% smaller than the old 1.36)
 const UI_SCALE_MIN: float = 0.5
 const UI_SCALE_MAX: float = 1.25
 ## Damage numbers' and name tags' sizes, times their own base sizes (DamageNumbers.font_size,
@@ -609,7 +609,7 @@ static func apply_video() -> void:
 
 ## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items, expand).
 ## Resolution independent, like Unreal's "shortest side" DPI rule and Unity's Canvas Scaler matched to
-## height: the UI is a fixed share of the window's height (1080p x1.36, 1440p x1.81, 4K x2.72), so it
+## height: the UI is a fixed share of the window's height (1080p x1.2, 1440p x1.6, 4K x2.4), so it
 ## looks the same at every resolution and an ultrawide sizes it like the 16:9 screen of the same
 ## height. Times the player's UI scale, and never so big that less than 1152 x 648 of canvas fits
 ## (docs/decisions/2026-12-11-ui-scaling-settings.md). Returns the canvas-to-window scale.
