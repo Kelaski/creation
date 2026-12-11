@@ -161,6 +161,7 @@ def runner():
         bl((hx, 0.12, 0.06), 0.04, "rb_iron", p=leg)
         hull_p([(hx - 0.05, 0.006, 0.08), (hx + 0.05, 0.006, 0.08), (hx - 0.04, 0.05, 0.06), (hx + 0.04, 0.05, 0.06),
                 (hx - 0.03, 0.006, -0.16), (hx + 0.03, 0.006, -0.16), (hx, 0.03, -0.14)], "rb_iron", leg)  # blade foot (on the sole)
+        tb((hx, 0.12, 0.06), (hx, 0.03, 0.062), 0.028, "rb_iron", sides=8, p=leg)  # ankle post, into the foot's heel
         bx((hx, 0.01, -0.04), (0.05, 0.01, 0.12), "rb_black", p=leg)
         # Arm: long and thin, swept back, with three blade fingers.
         bl((sx, sh_y, 0.0), 0.06, "rb_steel", p=arm)
