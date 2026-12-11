@@ -15,7 +15,7 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(_out)
 	NetworkTime._tickrate = roundi(1.0 / DT)
-	get_tree().root.size = Vector2i(1600, 900)
+	get_tree().root.size = Vector2i(1920, 1080)
 	var arena: Node3D = ARENA.instantiate() as Node3D
 	add_child(arena)
 	var combat := Combat.new()

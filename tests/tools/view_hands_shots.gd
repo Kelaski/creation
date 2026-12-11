@@ -54,7 +54,7 @@ func _ready() -> void:
 	vm.setup(_p, true)
 	vm.fov_ease = 0.0
 	vm.set_process(false)  # posed by hand below: its own frames would ease the pose away
-	get_tree().root.size = Vector2i(1600, 900)
+	get_tree().root.size = Vector2i(1920, 1080)
 	var w: PlayerWeapon = _p.weapon
 	for pose: Array in POSES:
 		var id: String = pose[0]

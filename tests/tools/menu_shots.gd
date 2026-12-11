@@ -1,6 +1,7 @@
 extends Node
 ## Screenshots of the main menu (the main list with the news window, the play list) and the lobby: as
-## host, its match settings open, as a friend, and Training. Needs a window:
+## host, its match settings open, as a friend, Training's and
+## a Training match's HUD. Needs a window:
 ##   tools/run_background.sh res://tests/tools/menu_shots.tscn -- --out=<dir>
 ## Saves them at 1920x1080, then quits.
 
@@ -27,6 +28,7 @@ func _ready() -> void:
 	await _shot("menu_next.png")
 	menu.free()
 	await _lobby()
+	await _training_match()
 	print("RESULT: PASS")
 	get_tree().quit(0)
 
@@ -50,6 +52,26 @@ func _lobby() -> void:
 	await _shot("lobby_training.png")
 	(room.get_node(^"%ChangeMatch") as Button).pressed.emit()
 	await _shot("lobby_training_settings.png")
+	room.free()
+	Lobby.reset()
+
+
+## Training as you play it: the HUD on the map.
+func _training_match() -> void:
+	var main := (load("res://ui/main/main.tscn") as PackedScene).instantiate() as Main
+	add_child(main)
+	await get_tree().process_frame
+	main.host_training()
+	await get_tree().create_timer(0.5).timeout
+	Lobby.start_match()
+	for i: int in 600:
+		await get_tree().create_timer(0.1).timeout
+		var m := main.get_node_or_null(^"Match") as NetTestMap
+		if m != null and m.local_player() != null and main.current_screen() == null:
+			break
+	await get_tree().create_timer(3.0).timeout
+	await _shot("training_match.png")
+	main.leave()
 
 
 func _shot(file: String) -> void:

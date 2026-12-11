@@ -15,7 +15,7 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(_out)
 	await _setup(120.0)
-	get_tree().root.size = Vector2i(1600, 900)
+	get_tree().root.size = Vector2i(1920, 1080)
 	_p.global_position = SPOT + Vector3(0, 0, 40)  # the test base's player, out of the way
 	var floor_y: float = _floor_y(SPOT)
 	var d: TrainingDummy = TrainingDummy.make(1, 100.0)
