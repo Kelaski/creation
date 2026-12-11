@@ -171,6 +171,11 @@ func _reload_ring() -> void:
 	await get_tree().process_frame
 	_check(ring.visible and absf(ring.progress - 0.5) < 0.02, "reload ring: half round, half way through a reload (%.2f)" % ring.progress)
 	_check(ring.radius() > _hud.crosshair.extent(), "...and outside the crosshair (%.1f px, crosshair %.1f)" % [ring.radius(), _hud.crosshair.extent()])
+	ring.progress = 0.25
+	var filling: Vector2 = ring.lit()
+	GameSettings.set_value(&"crosshair_ring_empties", true)
+	var emptying: Vector2 = ring.lit()
+	_check(is_equal_approx(filling.y - filling.x, TAU * 0.25) and is_equal_approx(emptying.y - emptying.x, TAU * 0.75), "reload ring: fills, or empties when set to")
 	w.reloading = 0.0
 	w.fire_cd = w.shot_interval() * 0.5
 	await get_tree().process_frame

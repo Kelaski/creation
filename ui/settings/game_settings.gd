@@ -74,6 +74,9 @@ const CROSSHAIR_THICKNESS_MAX: float = 12.0
 const CROSSHAIR_GAP_MIN: float = -5.0
 const CROSSHAIR_GAP_MAX: float = 40.0
 const CROSSHAIR_OPACITY_MIN: float = 0.1
+const RING_GAP_MAX: float = 40.0
+const RING_WIDTH_MIN: float = 1.0
+const RING_WIDTH_MAX: float = 12.0
 const CROSSHAIR_CODE_PREFIX: String = "XH1-"
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
@@ -134,12 +137,21 @@ static var volume_music: float = 1.0
 static var crosshair_style: int = 0
 static var crosshair_color: Color = Color(0, 1, 0)
 static var crosshair_opacity: float = 1.0
-static var crosshair_length: float = 8.0  ## px
-static var crosshair_thickness: float = 2.0  ## px
-static var crosshair_gap: float = 4.0  ## px with no spread
+## Sizes are in units of 1.36 pixels at 1080p, the same share of every screen (Crosshair.unit_for).
+static var crosshair_length: float = 8.0
+static var crosshair_thickness: float = 2.0
+static var crosshair_gap: float = 4.0  ## with no spread
 static var crosshair_dot: bool = false
 static var crosshair_t: bool = false  ## no top arm
 static var crosshair_ring: bool = false  ## a ring round the crosshair fills over reloads and re-chambering
+static var crosshair_ring_gap: float = 8.0  ## from the crosshair's outer end to the ring
+static var crosshair_ring_width: float = 3.0
+static var crosshair_ring_opacity: float = 1.0
+static var crosshair_ring_track: float = 0.25  ## how visible the part still to go is (share of the ring's opacity)
+static var crosshair_ring_empties: bool = false  ## starts full and runs out, instead of filling
+static var crosshair_ring_outline: bool = true  ## in the crosshair's outline color
+static var crosshair_ring_own_color: bool = false  ## crosshair_ring_color, not the crosshair's
+static var crosshair_ring_color: Color = Color(1, 1, 1)
 static var crosshair_scope_dot: bool = true  ## a red dot in the middle of the sniper's scope
 static var crosshair_outline: int = 1  ## Crosshair.Outline: 0 off, 1 full, 2 half
 static var crosshair_outline_color: Color = Color(0, 0, 0)
@@ -202,6 +214,14 @@ static func value(setting: StringName) -> Variant:
 		&"crosshair_dot": return crosshair_dot
 		&"crosshair_t": return crosshair_t
 		&"crosshair_ring": return crosshair_ring
+		&"crosshair_ring_gap": return crosshair_ring_gap
+		&"crosshair_ring_width": return crosshair_ring_width
+		&"crosshair_ring_opacity": return crosshair_ring_opacity
+		&"crosshair_ring_track": return crosshair_ring_track
+		&"crosshair_ring_empties": return crosshair_ring_empties
+		&"crosshair_ring_outline": return crosshair_ring_outline
+		&"crosshair_ring_own_color": return crosshair_ring_own_color
+		&"crosshair_ring_color": return crosshair_ring_color
 		&"crosshair_scope_dot": return crosshair_scope_dot
 		&"crosshair_r": return crosshair_color.r8
 		&"crosshair_g": return crosshair_color.g8
@@ -260,6 +280,14 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"crosshair_dot": crosshair_dot = bool(v)
 		&"crosshair_t": crosshair_t = bool(v)
 		&"crosshair_ring": crosshair_ring = bool(v)
+		&"crosshair_ring_gap": crosshair_ring_gap = clampf(float(v), 0.0, RING_GAP_MAX)
+		&"crosshair_ring_width": crosshair_ring_width = clampf(float(v), RING_WIDTH_MIN, RING_WIDTH_MAX)
+		&"crosshair_ring_opacity": crosshair_ring_opacity = clampf(float(v), CROSSHAIR_OPACITY_MIN, 1.0)
+		&"crosshair_ring_track": crosshair_ring_track = clampf(float(v), 0.0, 1.0)
+		&"crosshair_ring_empties": crosshair_ring_empties = bool(v)
+		&"crosshair_ring_outline": crosshair_ring_outline = bool(v)
+		&"crosshair_ring_own_color": crosshair_ring_own_color = bool(v)
+		&"crosshair_ring_color": crosshair_ring_color = v as Color
 		&"crosshair_scope_dot": crosshair_scope_dot = bool(v)
 		&"crosshair_r": crosshair_color.r8 = clampi(int(v), 0, 255)
 		&"crosshair_g": crosshair_color.g8 = clampi(int(v), 0, 255)
@@ -324,6 +352,14 @@ static func reset_crosshair() -> void:
 	crosshair_dot = false
 	crosshair_t = false
 	crosshair_ring = false
+	crosshair_ring_gap = 8.0
+	crosshair_ring_width = 3.0
+	crosshair_ring_opacity = 1.0
+	crosshair_ring_track = 0.25
+	crosshair_ring_empties = false
+	crosshair_ring_outline = true
+	crosshair_ring_own_color = false
+	crosshair_ring_color = Color(1, 1, 1)
 	crosshair_scope_dot = true
 	crosshair_outline = 1
 	crosshair_outline_color = Color(0, 0, 0)
@@ -424,6 +460,15 @@ static func load_file() -> void:
 	crosshair_dot = bool(cfg.get_value("crosshair", "dot", crosshair_dot))
 	crosshair_t = bool(cfg.get_value("crosshair", "t_style", crosshair_t))
 	crosshair_ring = bool(cfg.get_value("crosshair", "reload_ring", crosshair_ring))
+	crosshair_ring_gap = float(cfg.get_value("crosshair", "ring_gap", crosshair_ring_gap))
+	crosshair_ring_width = float(cfg.get_value("crosshair", "ring_width", crosshair_ring_width))
+	crosshair_ring_opacity = float(cfg.get_value("crosshair", "ring_opacity", crosshair_ring_opacity))
+	crosshair_ring_track = float(cfg.get_value("crosshair", "ring_track", crosshair_ring_track))
+	crosshair_ring_empties = bool(cfg.get_value("crosshair", "ring_empties", crosshair_ring_empties))
+	crosshair_ring_outline = bool(cfg.get_value("crosshair", "ring_outline", crosshair_ring_outline))
+	crosshair_ring_own_color = bool(cfg.get_value("crosshair", "ring_own_color", crosshair_ring_own_color))
+	var rc: Variant = cfg.get_value("crosshair", "ring_color", crosshair_ring_color)
+	crosshair_ring_color = rc if rc is Color else crosshair_ring_color
 	crosshair_scope_dot = bool(cfg.get_value("crosshair", "scope_dot", crosshair_scope_dot))
 	clamp_values()
 	if cfg.has_section("bindings"):
@@ -490,6 +535,14 @@ static func save() -> void:
 	cfg.set_value("crosshair", "dot", crosshair_dot)
 	cfg.set_value("crosshair", "t_style", crosshair_t)
 	cfg.set_value("crosshair", "reload_ring", crosshair_ring)
+	cfg.set_value("crosshair", "ring_gap", crosshair_ring_gap)
+	cfg.set_value("crosshair", "ring_width", crosshair_ring_width)
+	cfg.set_value("crosshair", "ring_opacity", crosshair_ring_opacity)
+	cfg.set_value("crosshair", "ring_track", crosshair_ring_track)
+	cfg.set_value("crosshair", "ring_empties", crosshair_ring_empties)
+	cfg.set_value("crosshair", "ring_outline", crosshair_ring_outline)
+	cfg.set_value("crosshair", "ring_own_color", crosshair_ring_own_color)
+	cfg.set_value("crosshair", "ring_color", crosshair_ring_color)
 	cfg.set_value("crosshair", "scope_dot", crosshair_scope_dot)
 	for action: StringName in _bindings:
 		var parts: PackedStringArray = PackedStringArray()
@@ -530,6 +583,10 @@ static func clamp_values() -> void:
 	crosshair_length = clampf(crosshair_length, 0.0, CROSSHAIR_LENGTH_MAX)
 	crosshair_thickness = clampf(crosshair_thickness, CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
 	crosshair_gap = clampf(crosshair_gap, CROSSHAIR_GAP_MIN, CROSSHAIR_GAP_MAX)
+	crosshair_ring_gap = clampf(crosshair_ring_gap, 0.0, RING_GAP_MAX)
+	crosshair_ring_width = clampf(crosshair_ring_width, RING_WIDTH_MIN, RING_WIDTH_MAX)
+	crosshair_ring_opacity = clampf(crosshair_ring_opacity, CROSSHAIR_OPACITY_MIN, 1.0)
+	crosshair_ring_track = clampf(crosshair_ring_track, 0.0, 1.0)
 	crosshair_outline = clampi(crosshair_outline, 0, CROSSHAIR_OUTLINES.size() - 1)
 
 
