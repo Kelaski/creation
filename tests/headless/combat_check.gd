@@ -610,8 +610,13 @@ func _sharpshooter_headshot() -> void:
 	var mult: float = (_p.slots.passive as SharpshooterAbility).mult
 	_check(is_equal_approx(_hp(v), 100.0 - ar.head * mult), "Sharpshooter AR headshot does 30 x 2 (hp %.1f)" % _hp(v))
 	_check(not _confirms.is_empty() and _confirms[0][2] and is_equal_approx(_confirms[0][1], ar.head * mult), "hit_confirmed carries the multiplied head damage")
-	_p.slots.passive = null
 	await _park(v)
+	# A shotgun pellet to the head too (its spread makes a whole shot's head hits random).
+	var pellet: float = Weapons.shotgun_pellet_damage(3.0)
+	var hits: Dictionary = {}
+	_combat._acc(hits, _p, {"player": v, "head": true}, pellet)
+	_check(is_equal_approx((hits.values()[0] as Array)[0], pellet * 2.0), "Sharpshooter doubles a shotgun pellet to the head (%.1f of %.1f)" % [(hits.values()[0] as Array)[0], pellet])
+	_p.slots.passive = null
 
 
 ## One AR body shot at 10 m, with time to fire again after.

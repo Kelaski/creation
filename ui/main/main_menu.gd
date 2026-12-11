@@ -1,15 +1,18 @@
 class_name MainMenu
 extends Control
-## The first screen. The main list is Play, Settings and Quit; Play swaps in the play list (Quick
+## The first screen. The main list is Play, Training, Settings and Quit; Play swaps in the play list (Quick
 ## play, Host a game, Browse games, Back) in the same spot. Under them: the last error (or why Steam
 ## isn't available) and the party strip, which holds Banned players beside the party's buttons.
-## Ways into a game need Steam; Main enables them when NetSession.steam.available().
+## Ways into a game need Steam; Main enables them when NetSession.steam.available(). Training (alone,
+## on this PC) never does. The news window sits top right
+## (docs/decisions/2026-12-11-training-lobby-news.md).
 ## docs/decisions/2026-12-08-main-menu-play.md
 
 signal host_pressed
 signal quick_play_pressed(mode: String)
 signal browse_pressed
 signal settings_pressed
+signal training_pressed
 
 ## The player's party (Main sets it; none: no party strip logic beyond its buttons).
 var party: Party
@@ -21,6 +24,7 @@ var party: Party
 @onready var _host: Button = %Host
 @onready var _browse: Button = %Browse
 @onready var _back: Button = %Back
+@onready var _training: Button = %Training
 @onready var _settings: Button = %Settings
 @onready var _quit: Button = %Quit
 @onready var _status: Label = %Status
@@ -38,6 +42,7 @@ func _ready() -> void:
 	_quick.pressed.connect(show_quick_play)
 	_host.pressed.connect(host_pressed.emit)
 	_browse.pressed.connect(browse_pressed.emit)
+	_training.pressed.connect(training_pressed.emit)
 	_settings.pressed.connect(settings_pressed.emit)
 	_quit.pressed.connect(_on_quit_pressed)
 	(_play_list.get_child(0) as Label).add_theme_font_override(&"font", GameTheme.FONT_BOLD)
@@ -55,6 +60,7 @@ func _ready() -> void:
 	_party_strip.owner = self
 	_party_strip.invite_pressed.connect(show_party_invites)
 	_party_strip.bans_pressed.connect(show_bans)
+	add_child(NewsPanel.new())
 	if party != null:
 		party.changed.connect(_refresh_access)
 		party.failed.connect(show_message)

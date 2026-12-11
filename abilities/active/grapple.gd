@@ -47,6 +47,11 @@ func use(slots: AbilitySlots, motor: Motor) -> bool:
 	return true
 
 
+## The hook in the air: its cooldown starts when it latches or misses.
+func cools_after(slots: AbilitySlots) -> bool:
+	return slots.grapple_state == AbilitySlots.GrappleState.FLYING
+
+
 ## Latched: through the rope's max_time (a flying hook hasn't started it).
 func duration_fraction(slots: AbilitySlots) -> float:
 	if slots.grapple_state == AbilitySlots.GrappleState.NONE or max_time <= 0.0:
@@ -81,7 +86,7 @@ func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
 		slots.grapple_state = AbilitySlots.GrappleState.ATTACHED
 		slots.grapple_point = r.position
 		slots.grapple_t = max_time
-		slots.active_cd = cd
+		slots.start_cooldown()
 		slots.rope_len = slots.grapple_point.distance_to(body.global_position + Vector3(0, 1.0, 0))
 		var target := r.collider as Player
 		slots.grapple_target = 0
@@ -95,7 +100,7 @@ func _fly_hook(slots: AbilitySlots, motor: Motor, delta: float) -> void:
 	if slots.hook_dist >= reach - 0.01:
 		# Missed: the hook reels back in and only a short cooldown applies.
 		slots.grapple_state = AbilitySlots.GrappleState.NONE
-		slots.active_cd = miss_cd
+		slots.start_cooldown(miss_cd)
 
 
 ## Reels you towards the hook: writes motor.hvel and the body's vertical speed.

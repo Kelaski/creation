@@ -853,6 +853,8 @@ func occupied_points(except_id: int) -> Array[Vector3]:
 			_claims.erase(oid)
 		elif oid != except_id:
 			out.append(c[0] as Vector3)
+	if targets != null:
+		out.append_array(targets.points())
 	return out
 
 

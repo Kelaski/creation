@@ -81,6 +81,11 @@ func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
 	_mesh.agent_max_slope = agent_slope
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(_mesh, source, root)
+	# The voxel grid starts at the bounds' corner: snap it to whole meters, so a prop added at the
+	# map's edge never shifts the grid and with it the routes through stairwells and doorways.
+	var bounds: AABB = source.get_bounds()
+	var lo: Vector3 = bounds.position.floor()
+	_mesh.filter_baking_aabb = AABB(lo, bounds.end.ceil() - lo)
 	NavigationServer3D.bake_from_source_geometry_data(_mesh, source)
 	if _mesh.get_polygon_count() == 0:
 		return false

@@ -11,11 +11,26 @@ extends Control
 @export var line_width: float = 1.5
 @export var line_color: Color = Color(0.0, 0.0, 0.0, 0.95)
 @export var edge_color: Color = Color(0.0, 0.0, 0.0, 0.55)
+## The red dot where the lines cross (the Crosshair tab's "Sniper scope red dot").
+@export var dot_color: Color = Color(1.0, 0.08, 0.08)
+@export var dot_radius: float = 2.5
+
+var _revision: int = -1
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
+
+
+func _process(_delta: float) -> void:
+	if _revision != GameSettings.revision:
+		_revision = GameSettings.revision
+		queue_redraw()
+
+
+func dot_shown() -> bool:
+	return GameSettings.crosshair_scope_dot
 
 
 ## The lens circle's radius in pixels for the current size.
@@ -46,5 +61,15 @@ func _draw() -> void:
 		col.a *= 1.0 - f
 		draw_arc(c, r - r * edge_share * f, 0.0, TAU, 96, col, r * edge_share / float(bands) + 1.0, true)
 	# Thin crosshair lines across the lens.
-	draw_line(Vector2(c.x - r, c.y), Vector2(c.x + r, c.y), line_color, line_width, true)
-	draw_line(Vector2(c.x, c.y - r), Vector2(c.x, c.y + r), line_color, line_width, true)
+	# On whole screen pixels, as the crosshair: equally thick both ways, the same on every screen.
+	var reach: int = roundi(r * Crosshair.to_screen(self).get_scale().y)
+	Crosshair.draw_in_pixels(self)
+	var unit: float = Crosshair.unit_of(self)
+	var w: int = Crosshair.px(line_width, unit)
+	var m: Vector2i = Crosshair.center_of(self)
+	var a: Vector2i = m - Vector2i.ONE * floori(w * 0.5)
+	draw_rect(Rect2(m.x - reach, a.y, reach * 2, w), line_color)
+	draw_rect(Rect2(a.x, m.y - reach, w, reach), line_color)
+	draw_rect(Rect2(a.x, a.y + w, w, reach - w), line_color)
+	if dot_shown():
+		draw_circle(Crosshair.middle(m, w), dot_radius * unit, dot_color, true, -1.0, true)

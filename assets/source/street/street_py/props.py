@@ -558,47 +558,48 @@ def tree():
 
 
 def rock():
-    """A boulder on the old collision hull: the hull's faces, chipped (a second skin of jittered
-    facets), a split running across it, moss and lichen on top, two smaller stones and grass
-    tufts round its foot."""
+    """A boulder inside the old collision hull: a core and six overlapping rounded lumps in three
+    tones of stone (so it reads as weathered rock, not one faceted pebble), two flat ledges where
+    a slab has sheared, a split, moss cushions and flat lichen patches on top, three smaller
+    stones and grass tufts round its foot."""
     col = bpy.data.objects["RockHull-convcolonly"]
     mw = col.matrix_world
     gp = [(v.x, v.z, -v.y) for v in (mw @ vv.co for vv in col.data.vertices)]
-    cx = sum(p[0] for p in gp) / len(gp)
-    cz = sum(p[2] for p in gp) / len(gp)
-    rnd = random.Random(99)
-    ctr = Vector((cx, sum(p[1] for p in gp) / len(gp), cz))
-    # (Q2 fix round: the hull with small spikes read as one smooth pebble with crystals on it.)
-    # The body, 2 % inside the hull, and over it chunks: each a hull of one corner's nearest
-    # corners and a point inside, pushed 2-4 cm out -- ledges and strata, the tones varying.
-    _hull("Rock", [tuple(ctr + (Vector((p[0], max(p[1], 0.0), p[2])) - ctr) * 0.98) for p in gp], "rock", False)
     gv = [Vector((p[0], max(p[1], 0.0), p[2])) for p in gp]
-    tones = ("rock", "rock_dk", "rock_lt", "rock")
-    for k in range(10):
-        p = gv[rnd.randrange(len(gv))]
-        near = sorted(gv, key=lambda q: (q - p).length)[:5]
-        mid = sum(near, Vector()) / len(near)
-        inner = mid + (ctr - mid) * 0.35
-        push = 1.0 + rnd.uniform(0.02, 0.04) / max((mid - ctr).length, 0.1)
-        pts = [tuple(ctr + (q - ctr) * push) for q in near] + [tuple(inner)]
-        pts = [(q[0], max(q[1], 0.004), q[2]) for q in pts]
-        _hull("Chunk", pts, "rock_lt" if p.y > 0.9 else tones[k % 4], False)
-    ob("Split", (0.1, 0.75, -0.62), (0.006, 0.35, 0.03), "dark", roll=14, yaw=10)
-    ob("Split", (0.25, 0.5, -0.6), (0.005, 0.18, 0.025), "dark", roll=-30, yaw=10)
-    top = max(p[1] for p in gp)
-    tops = [p for p in gp if p[1] > top - 0.15]
-    tx = sum(p[0] for p in tops) / len(tops)
-    tz = sum(p[2] for p in tops) / len(tops)
-    blob("Moss", (tx, top - 0.06, tz), 0.32, "moss", 7, squash=0.3)
-    blob("Moss", (tx + 0.25, top - 0.15, tz - 0.2), 0.2, "moss", 8, squash=0.3)
-    spots = []
-    for p in sorted(gp, key=lambda q: -q[1]):
-        if p[1] > 0.4 and all((Vector(p) - Vector(q)).length > 0.2 for q in spots):
-            spots.append(p)
-    for p in spots[1:6]:
-        ball("Lichen", p, 0.04, "lichen", 2, 6)  # on the hull's own corners, 20 cm apart
+    lo = Vector((min(v.x for v in gv), 0.0, min(v.z for v in gv)))
+    hi = Vector((max(v.x for v in gv), max(v.y for v in gv), max(v.z for v in gv)))
+    ctr = sum(gv, Vector()) / len(gv)
+    rnd = random.Random(99)
+
+    def lump(base, c, r, mk, squash=1.0, rings=5, sides=11):
+        """A rounded lump: a jittered ellipsoid kept inside the hull's box and above the ground."""
+        pts = []
+        for k in range(rings + 1):
+            ph = math.pi * k / rings - math.pi / 2
+            for i in range(sides if 0 < k < rings else 1):
+                th = 2 * math.pi * (i + 0.5 * (k % 2)) / sides
+                j = 1.0 + rnd.uniform(-0.09, 0.09)
+                q = Vector((c[0] + r[0] * j * math.cos(ph) * math.cos(th), c[1] + r[1] * squash * j * math.sin(ph), c[2] + r[2] * j * math.cos(ph) * math.sin(th)))
+                pts.append((min(max(q.x, lo.x), hi.x), min(max(q.y, 0.004), hi.y), min(max(q.z, lo.z), hi.z)))
+        _hull(base, pts, mk, False)
+
+    sx, sy, sz = (hi.x - lo.x) / 2, hi.y / 2, (hi.z - lo.z) / 2
+    lump("Rock", (ctr.x, sy * 0.95, ctr.z), (sx * 0.86, sy * 0.98, sz * 0.86), "rock")
+    for (k, (fx, fy, fz, fr, mk)) in enumerate(((0.42, 0.75, 0.3, 0.62, "rock_lt"), (-0.4, 0.7, -0.25, 0.6, "rock"), (0.3, 0.5, -0.45, 0.58, "rock_dk"),
+                                              (-0.35, 0.5, 0.42, 0.56, "rock_dk"), (-0.05, 1.3, 0.05, 0.55, "rock_lt"), (0.5, 0.45, -0.05, 0.5, "rock"))):
+        lump("Lump", (ctr.x + fx * sx, fy * sy, ctr.z + fz * sz), (sx * fr, sy * fr, sz * fr), mk)
+    lump("Ledge", (ctr.x - 0.25 * sx, 0.95 * sy, ctr.z - 0.55 * sz), (sx * 0.6, sy * 0.5, sz * 0.5), "rock_lt", squash=0.3)
+    lump("Ledge", (ctr.x + 0.4 * sx, 0.6 * sy, ctr.z + 0.55 * sz), (sx * 0.5, sy * 0.5, sz * 0.48), "rock", squash=0.3)
+    ob("Split", (ctr.x + 0.1, 0.7, lo.z + 0.1), (0.006, 0.3, 0.03), "dark", roll=14, yaw=10)
+    top = hi.y
+    lump("Moss", (ctr.x - 0.05, top - 0.03, ctr.z + 0.05), (0.34, 0.1, 0.3), "moss", rings=3, sides=9)
+    lump("Moss", (ctr.x + 0.28, top - 0.14, ctr.z - 0.2), (0.2, 0.08, 0.22), "moss", rings=3, sides=8)
+    lump("Moss", (ctr.x - 0.4, top - 0.3, ctr.z - 0.3), (0.16, 0.07, 0.14), "moss", rings=3, sides=8)
+    for (dx, dz, r_) in ((0.3, 0.3, 0.07), (-0.32, 0.22, 0.05), (0.1, -0.38, 0.06)):
+        lathe("Lichen", [(r_, top - 0.3), (r_ * 0.7, top - 0.1)], "lichen", 7, c=(ctr.x + dx, ctr.z + dz))
     blob("Stone", (0.7, 0.03, 0.45), 0.14, "rock_dk", 3, squash=0.7)
     blob("Stone", (-0.66, 0.025, -0.5), 0.1, "rock", 4, squash=0.7)
+    blob("Stone", (0.5, 0.02, -0.68), 0.08, "rock_lt", 5, squash=0.7)
     for (x, z, sd) in ((0.8, -0.2, 1), (-0.8, 0.3, 2), (0.1, 0.8, 3), (-0.2, -0.8, 4)):
         tuft("Weeds", (x, 0.0, z), 0.28, sd)
 
@@ -628,45 +629,7 @@ def shrub():
     ob("CrispPacket", (0.3, 0.01, -0.34), (0.05, 0.01, 0.07), "wrapper", yaw=40)
 
 
-def news_box():
-    """A newspaper vending box on a pedestal: a bolted foot plate, the body with a sloped lid on
-    hinges, a framed window with today's paper behind it, a coin mechanism with slot and return
-    button, a brand plate, a pull handle, stickers, rust, a dent and a paper jammed in the lid."""
-    ob("FootPlate", (0.0, 0.006, 0.0), (0.2, 0.006, 0.17), "steel_dk")
-    for (x, z) in ((-0.16, -0.13), (0.16, -0.13), (-0.16, 0.13), (0.16, 0.13)):
-        bolt("Bolt", (x, 0.012, z), 0.01)
-    ob("Pedestal", (0.0, 0.18, 0.0), (0.07, 0.17, 0.07), "news_blue")
-    ob("PedestalCollar", (0.0, 0.34, 0.0), (0.1, 0.02, 0.1), "steel_dk")
-    ob("Body", (0.0, 0.69, 0.0), (0.245, 0.33, 0.215), "news_blue")
-    _hull("Lid", [(x, y, z) for x in (-0.255, 0.255) for (y, z) in ((1.02, -0.235), (1.02, 0.225), (1.07, -0.235), (1.1, 0.225))], "news_blue", False)
-    ob("LidLip", (0.0, 1.035, -0.24), (0.25, 0.02, 0.006), "steel")
-    for x in (-0.15, 0.15):
-        tube("Hinge", (x - 0.05, 1.03, 0.228), (x + 0.05, 1.03, 0.228), 0.012, "steel", 6)
-    # window with frame, the paper behind it
-    # the window: a frame of four strips round today's paper (the glass is the paper's glare
-    # stripes; an opaque pane would hide it). Faces 6 mm or more apart (Q2: a 2 mm stack chased).
-    for (x, y, hx, hy) in ((0.0, 0.975, 0.19, 0.015), (0.0, 0.665, 0.19, 0.015), (-0.175, 0.82, 0.015, 0.14), (0.175, 0.82, 0.015, 0.14)):
-        ob("WindowFrame", (x, y, -0.222), (hx, hy, 0.007), "steel")
-    ob("Paper", (0.0, 0.82, -0.2215), (0.16, 0.14, 0.0015), "paper")
-    ob("Headline", (0.0, 0.92, -0.2305), (0.13, 0.025, 0.0015), "black")
-    ob("Photo", (-0.07, 0.8, -0.2305), (0.06, 0.06, 0.0015), "rock_dk")
-    for k in range(5):
-        ob("Column", (0.08, 0.86 - k * 0.03, -0.2305), (0.055, 0.005, 0.0015), "dark")
-    ob("Handle", (0.0, 0.62, -0.235), (0.11, 0.015, 0.015), "chrome")
-    # coin mech, brand plate
-    ob("CoinPlate", (0.12, 0.5, -0.221), (0.07, 0.07, 0.006), "chrome")
-    ob("CoinSlot", (0.12, 0.53, -0.2315), (0.003, 0.025, 0.0015), "black")
-    tube("Return", (0.12, 0.47, -0.227), (0.12, 0.47, -0.24), 0.014, "news_red", 8)
-    ob("Brand", (-0.08, 0.48, -0.221), (0.12, 0.05, 0.006), "news_red")
-    ob("BrandBar", (-0.08, 0.48, -0.2315), (0.09, 0.012, 0.0015), "white")
-    # wear
-    ob("Rust", (-0.15, 0.39, -0.2235), (0.06, 0.025, 0.002), "rust")
-    ob("Rust", (0.2535, 0.45, 0.1), (0.002, 0.06, 0.05), "rust")
-    ball("Dent", (0.2, 0.75, -0.19), 0.05, "news_blue")
-    ob("Sticker", (0.2535, 0.85, -0.05), (0.002, 0.04, 0.04), "graffiti")
-    ob("Sticker", (-0.2535, 0.65, 0.05), (0.002, 0.03, 0.05), "yellow")
-    ob("JammedPaper", (0.0, 1.05, -0.2), (0.12, 0.004, 0.06), "paper", pitch=12)
-    tuft("Weeds", (0.17, 0.0, 0.16), 0.2, 17)
+# news_box() lives in wrecks.py (it uses that file's rounded-box helpers); build it through wrecks.py.
 
 
 def _board_kit(frame_w, board_x, board_y, base_y, base_z, cap_y, cap_z, welcome):
@@ -772,6 +735,22 @@ def welcome_sign():
                     (-0.5, fy1, 0.05), (0.5, fy1, 0.05), (-0.55, fy1 + 0.55, 0.05), (0.55, fy1 + 0.55, 0.05)], "green", False)
     ob("CrestBand", (0.0, fy1 + 0.3, -0.16), (0.42, 0.06, 0.012), "yellow")
     ob("CrestStar", (0.0, fy1 + 0.45, -0.165), (0.07, 0.07, 0.008), "white", roll=45)
+    # the back: the frame's steel studs and rails, braces down to the base cap, the lamps'
+    # junction box and conduit, old tags, a nest on a rail
+    for x in (-3.45, -1.15, 1.15, 3.45):
+        ob("BackStud", (x, (fy0 + fy1) / 2, 0.29), (0.07, (fy1 - fy0) / 2 - 0.05, 0.04), "steel_dk")
+    for y in (fy0 + 0.45, (fy0 + fy1) / 2, fy1 - 0.45):
+        ob("BackRail", (0.0, y, 0.3), (4.5, 0.06, 0.055), "steel_dk")
+    for x in (-3.45, 0.0, 3.45):
+        tube("BackBrace", (x, (fy0 + fy1) / 2, 0.33), (x, 2.6, 0.52), 0.05, "steel_dk", 6)
+        ob("BraceFoot", (x, 2.61, 0.5), (0.12, 0.015, 0.08), "steel_dk")
+    ob("JunctionBox", (3.95, fy0 + 0.5, 0.3), (0.2, 0.26, 0.07), "steel")
+    ob("JunctionBoxDoor", (3.95, fy0 + 0.5, 0.375), (0.16, 0.22, 0.006), "steel_dk")
+    tube("Conduit", (3.95, fy0 + 0.24, 0.3), (3.95, 2.62, 0.42), 0.025, "steel", 6)
+    tube("Conduit", (3.95, 2.63, 0.42), (-2.0, 2.63, 0.42), 0.025, "steel", 6)
+    for (x, y, w, rl, c) in ((-2.3, fy0 + 1.2, 0.85, 12, "graffiti"), (-2.2, fy0 + 2.0, 0.6, -8, "graffiti2"), (0.0, fy0 + 1.25, 0.8, -14, "graffiti2"), (2.3, fy0 + 2.7, 0.7, 9, "graffiti")):
+        ob("Tag", (x, y, 0.2535), (w, 0.14, 0.0035), c, roll=rl)
+    lathe("Nest", [(0.12, fy0 + 0.51), (0.2, fy0 + 0.57), (0.18, fy0 + 0.66), (0.1, fy0 + 0.64)], "bark", 8, c=(-3.0, 0.31))
     # uplights on the base cap, heads at the board
     for x in (-2.0, 2.0):
         ob("UplightFoot", (x, 2.62, -0.45), (0.08, 0.02, 0.08), "steel_dk")
@@ -1105,55 +1084,7 @@ def picnic_table():
     col_parts([box_pts(-0.9, 0.9, 0.0, 0.785, -0.4, 0.4), box_pts(-0.9, 0.9, 0.0, 0.49, -0.76, 0.76)])
 
 
-def statue():
-    """The town founder on a stone plinth (3.6 m, solid): a stepped base, a column with a brass
-    plaque and a carved band, the bronze (verdigris) figure -- a portly man in a frock coat, one
-    hand on his lapel, the other pointing a rolled scroll, a top hat -- streaked green where the
-    rain runs, pigeon droppings and a pigeon on the hat, a spray tag on the plinth. The collision
-    tops out in points (the figure, the hat): nothing up there to stand on."""
-    ob("Step", (0.0, 0.1, 0.0), (0.7, 0.1, 0.7), "city_stone")
-    ob("Step", (0.0, 0.28, 0.0), (0.58, 0.08, 0.58), "city_stone")
-    ob("Column", (0.0, 1.0, 0.0), (0.45, 0.64, 0.45), "city_stone")
-    ob("Band", (0.0, 1.55, 0.0), (0.48, 0.05, 0.48), "stone_dk")
-    ob("Cap", (0.0, 1.68, 0.0), (0.47, 0.08, 0.47), "city_stone")
-    ob("Plaque", (0.0, 1.05, -0.456), (0.26, 0.16, 0.006), "brass")
-    for k in range(3):
-        ob("PlaqueInk", (0.0, 1.13 - k * 0.07, -0.4635), (0.2 - k * 0.04, 0.012, 0.0015), "dark")
-    for j in range(4):
-        ob("Tag", (-0.25 + j * 0.13, 0.55 + 0.04 * math.sin(j * 2.0), -0.457), (0.065, 0.025, 0.002), "graffiti", roll=25 * math.sin(j * 1.7))
-    # the figure (bronze): legs, frock coat, waistcoat, head and hat, arms
-    y0 = 1.76
-    for s in (-1, 1):
-        tube("Leg", (s * 0.12, y0, 0.02), (s * 0.11, y0 + 0.62, 0.0), 0.085, "bronze", 8)
-        ob("Shoe", (s * 0.12, y0 + 0.04, -0.06), (0.07, 0.04, 0.13), "bronze_dk")
-    lathe("Coat", [(0.0, y0 + 0.45), (0.3, y0 + 0.45), (0.3, y0 + 0.75), (0.32, y0 + 1.05), (0.27, y0 + 1.3), (0.15, y0 + 1.4), (0.0, y0 + 1.42)], "bronze", 12)
-    ob("Waistcoat", (0.0, y0 + 1.05, -0.27), (0.13, 0.22, 0.03), "bronze_hi")
-    for k in range(4):
-        ball("Button", (0.0, y0 + 0.9 + k * 0.08, -0.305), 0.015, "bronze_dk", 2, 6)
-    tube("Neck", (0.0, y0 + 1.38, 0.0), (0.0, y0 + 1.5, 0.0), 0.07, "bronze", 8)
-    ball("Head", (0.0, y0 + 1.6, -0.02), 0.13, "bronze", 4, 10)
-    ball("Nose", (0.0, y0 + 1.6, -0.15), 0.03, "bronze_hi", 2, 6)
-    ob("Moustache", (0.0, y0 + 1.55, -0.14), (0.07, 0.015, 0.02), "bronze_dk")
-    lathe("HatBrim", [(0.0, y0 + 1.68), (0.2, y0 + 1.68), (0.2, y0 + 1.71), (0.0, y0 + 1.71)], "bronze_dk", 12)
-    lathe("Hat", [(0.12, y0 + 1.7), (0.13, y0 + 1.95), (0.0, y0 + 1.95)], "bronze_dk", 12)
-    tube("ArmL", (-0.3, y0 + 1.25, 0.0), (-0.18, y0 + 1.0, -0.25), 0.065, "bronze", 8)  # hand on the lapel
-    ball("HandL", (-0.12, y0 + 1.05, -0.3), 0.05, "bronze_hi", 2, 6)
-    tube("ArmR", (0.3, y0 + 1.25, 0.0), (0.55, y0 + 1.35, -0.38), 0.065, "bronze", 8)  # pointing the scroll
-    ball("HandR", (0.58, y0 + 1.36, -0.42), 0.05, "bronze_hi", 2, 6)
-    tube("Scroll", (0.55, y0 + 1.36, -0.45), (0.72, y0 + 1.4, -0.56), 0.03, "bronze_hi", 8)
-    # verdigris rain streaks, droppings, a pigeon on the hat
-    for k in range(5):
-        a = k * 1.3
-        ob("Streak", (0.31 * math.cos(a), y0 + 0.75, 0.31 * math.sin(a)), (0.012, 0.18, 0.004), "bronze_hi", yaw=-math.degrees(a) + 90)
-    for (x, y, z) in ((0.08, y0 + 1.955, 0.03), (-0.2, y0 + 1.36, 0.05), (0.25, y0 + 1.36, 0.06)):
-        ob("Dropping", (x, y, z), (0.03, 0.004, 0.025), "dropping")
-    blob("Pigeon", (0.0, y0 + 1.97, 0.0), 0.08, "pigeon", 690, squash=0.8)  # sat into the crown
-    ball("PigeonHead", (0.0, y0 + 2.03, -0.07), 0.035, "pigeon", 2, 6)
-    tuft("Weeds", (0.72, 0.0, 0.3), 0.2, 691)
-    tuft("Weeds", (-0.3, 0.0, 0.72), 0.18, 692)
-    # collision: the plinth (its top under the figure's feet), the figure to a point at the hat
-    col_parts([box_pts(-0.7, 0.7, 0.0, 0.2, -0.7, 0.7), box_pts(-0.47, 0.47, 0.2, 1.76, -0.47, 0.47),
-               box_pts(-0.42, 0.42, 1.76, 1.8, -0.42, 0.42) + [(0.0, y0 + 2.1, 0.0)]])
+# statue() lives in wrecks.py (it uses that file's rounded-box helpers); build it through wrecks.py.
 
 
 def gazebo():
@@ -1333,8 +1264,13 @@ def _zf_by_dress(objs, group_of, **kw):
     return sum(zf_resolve(rest + d, passes=20, **kw) for d in dress.values())
 
 
+READY = []   # meshes a prop brings finished (own normals and vertex colors): exported as they are
+
+
 def finish_prop(name):
-    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    ready = READY[:]
+    READY.clear()
+    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and o not in ready]
     for o in vis:
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -1365,6 +1301,8 @@ def finish_prop(name):
             flatten_colors(o)
         _box_uvs(o)
         tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
+    joined += ready
+    tris += sum(len(o.data.polygons) for o in ready)
     # report the visual bounds (street_props_check: base on y 0, centered in XZ)
     pts = [o.matrix_world @ v.co for o in joined for v in o.data.vertices]
     lo = [min(p[i] for p in pts) for i in range(3)]

@@ -12,7 +12,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 //   spawns. Broken up by two octaves of noise, it brings in the trampled-grass layer, then bare
 //   trodden earth, with ragged edges.
 // - Tone: a large, slow value noise warms and darkens the lawn in broad drifts.
-// Visual only; six texture samples per pixel.
+// - Zones (off unless zone_strength > 0): a baked mask (zone_mask: R gravel lot, G cracked hardpan,
+//   B meadow; tests/tools/ground_wear_bake, from the arena's GroundZones nodes) says where the
+//   lawn gives way to another ground. Each zone layer is sampled twice, at two turns and scales,
+//   and the two are mixed by a slow noise so its tile never lines up; edges are ragged by noise.
+//   Wear lies over the zones too.
+// Visual only; six texture samples per pixel (twelve with zones on).
 
 uniform sampler2DArray ground_layers : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float lawn_layers = 3.0; // the first layers are lawns: [0, lawn_layers)
@@ -27,6 +32,13 @@ uniform float wear_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float worn_at = 0.22; // wear where trampled grass starts...
 uniform float earth_at = 0.55; // ...and where bare earth does
 uniform float edge_noise = 0.32; // how ragged the wear edges are
+uniform sampler2DArray zone_layers : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D zone_mask : filter_linear, repeat_disable;
+uniform vec4 zone_rect = vec4(-40.0, -40.0, 80.0, 80.0); // x, z, width, depth the mask covers
+uniform float zone_strength : hint_range(0.0, 1.0) = 0.0; // 0: plain lawn everywhere
+uniform float zone_tile = 4.0; // metres per zone texture tile
+uniform float zone_edge = 0.5; // how ragged the zone edges are
+uniform float zone_wear_cut : hint_range(0.0, 1.0) = 0.75; // how much of the wear gravel and hardpan shrug off
 uniform vec3 dry_tint : source_color = vec3(0.72, 0.68, 0.38);
 uniform float tone_scale = 23.0; // metres, the broad tone drifts
 uniform float tone_strength : hint_range(0.0, 1.0) = 0.22;
@@ -101,7 +113,29 @@ void fragment() {
 	vec3 earth = texture(ground_layers, vec3(wuv * 1.13 + 0.5, earth_layer)).rgb;
 	float a_worn = smoothstep(worn_at, worn_at + 0.12, wn);
 	float a_earth = smoothstep(earth_at, earth_at + 0.1, wn);
-	vec3 col = mix(lawn, worn, a_worn);
+	vec3 base = lawn;
+	if (zone_strength > 0.0) {
+		vec2 zu = (xz - zone_rect.xy) / zone_rect.zw;
+		float zin = step(0.0, zu.x) * step(zu.x, 1.0) * step(0.0, zu.y) * step(zu.y, 1.0);
+		vec3 zm = texture(zone_mask, clamp(zu, vec2(0.0), vec2(1.0))).rgb * zin;
+		float zn = (vnoise(xz * 0.33 + 3.0) - 0.5) * zone_edge * 1.3 + (n - 0.5) * zone_edge * 0.5;
+		float pick = smoothstep(0.3, 0.7, vnoise(xz * 0.21 + 17.0));
+		vec2 za = mat2(vec2(0.91, 0.42), vec2(-0.42, 0.91)) * xz / zone_tile;
+		vec2 zb = mat2(vec2(-0.5, 0.87), vec2(-0.87, -0.5)) * xz / (zone_tile * 1.37) + 0.37;
+		float shade = 1.0 - smoothstep(0.35, 0.05, tone) * tone_strength * 0.6;
+		float packed = 0.0; // gravel and hardpan: nothing left to trample
+		for (int k = 0; k < 3; k++) {
+			float a_zone = smoothstep(0.4, 0.6, zm[k] + zn * step(0.02, zm[k])) * zone_strength;
+			if (a_zone > 0.0) {
+				vec3 zc = mix(texture(zone_layers, vec3(za, float(k))).rgb, texture(zone_layers, vec3(zb, float(k))).rgb, pick);
+				base = mix(base, zc * shade, a_zone);
+				if (k < 2) packed = max(packed, a_zone);
+			}
+		}
+		a_worn *= 1.0 - packed * zone_wear_cut;
+		a_earth *= 1.0 - packed * zone_wear_cut;
+	}
+	vec3 col = mix(base, worn, a_worn);
 	col = mix(col, earth, a_earth);
 	ALBEDO = col;
 	ROUGHNESS = roughness;

@@ -23,6 +23,9 @@ const SLOT_PREFIX: String = "DoorSlot"
 const L_PLAYER: int = 4  ## Motor.L_PLAYER
 const MASK_SWING: int = 1 | 2 | 16  ## Motor.L_FLOOR | L_WALL | L_SOLID: what a leaf can't swing through
 const MASK_REACH: int = 1 | 2 | 8 | 16  ## ...and L_DOOR: what an interact ray stops at
+## Bodies in this group never stop a leaf: the streets' sidewalks and curbs (keter 2026-12-11: a
+## door beside a sidewalk stuck part open; the leaf clips through the curb instead).
+const PASS_GROUP: StringName = &"door_passes"
 const SWING_STEPS: int = 90  ## 1-degree steps when measuring max_open
 const FULL_SWING: float = 0.95  ## a side opening less than this is used only when the other is worse
 const HINGE_CLEAR: float = 0.06  ## swing tests leave this off the leaf's hinge end (the jamb)
@@ -115,15 +118,21 @@ func _find_slots(n: Node, out: Array[Marker3D]) -> void:
 		_find_slots(c, out)
 
 
-## How far each door can open each way before its leaf meets a wall, a floor or furniture.
+## How far each door can open each way before its leaf meets a wall, a floor or furniture
+## (sidewalks and curbs, PASS_GROUP, do not count).
 func measure_swing() -> void:
 	var space: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
+	var passed: Array[RID] = []
+	for n: Node in get_tree().get_nodes_in_group(PASS_GROUP):
+		if n is CollisionObject3D:
+			passed.append((n as CollisionObject3D).get_rid())
 	for d: Door in doors:
 		var q := PhysicsShapeQueryParameters3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(maxf(0.1, d.width - HINGE_CLEAR), maxf(0.1, d.height - FLOOR_CLEAR * 2.0), Door.THICK)
 		q.shape = box
 		q.collision_mask = MASK_SWING
+		q.exclude = passed
 		var m := PackedFloat32Array([1.0, 1.0])
 		for k: int in 2:
 			var side: float = -1.0 if k == 0 else 1.0

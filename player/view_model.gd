@@ -120,6 +120,8 @@ var _camera: Camera3D
 var _built: String = ""
 var _model: Node3D
 var _hands: ViewHands = ViewHands.new()
+var _hand_base: StandardMaterial3D = ViewHands.base_material()  ## their material, in your color
+var _hand_color: Color = ViewHands.COLOR
 var _left_hold: StringName = &""  ## see set_left_hold
 var _cloak_s: float = -1.0  ## Hider's cloak strength on your body now (-1: not hidden); see set_cloak
 var _cloaked: bool = false  ## your gun and hands are drawn with the cloak now
@@ -399,7 +401,7 @@ func _rebuild() -> void:
 	_model.scale = Vector3.ONE * k
 	add_child(_model)
 	_set_layer(_model)
-	_hands.attach(_model, k, view_material(ViewHands.base_material()))
+	_hands.attach(_model, k, view_material(_hand_base))
 	_left_item = null  # it went with the old model
 	_place_left_item()
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
@@ -409,6 +411,17 @@ func _rebuild() -> void:
 	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
 	_hip_target = hip_position + (hip[0] as Vector3)
 	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
+
+
+## Your hands take the color your body has (Player.apply_color).
+func set_hand_color(c: Color) -> void:
+	_hand_color = c
+	_hand_base.albedo_color = c
+	view_material(_hand_base).set_shader_parameter(&"albedo", c)
+
+
+func hand_color() -> Color:
+	return _hand_color
 
 
 ## The middle of `model`'s gun meshes, in its own frame (unscaled). Not the magazine: a long one

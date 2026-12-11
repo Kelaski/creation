@@ -21,7 +21,8 @@ extends Node
 ##               pieces must stand themselves: boards stacked on a floating board fall with it.
 ##  light_source: every Omni/Spot light sits within FIXTURE_NEAR of a fixture piece (emissive, or
 ##               a lamp, bulb, neon, tube, screen or sign mesh), inside it or on the side it faces,
-##               not inside collision (spots grazing their surface: zfight_check).
+##               not inside collision, except a lamp post's light in its own lantern (spots
+##               grazing their surface: zfight_check).
 ##  facing:      props and carriers with a front (mailbox, yard sign, monument, bus stop, bench,
 ##               news box; local -Z) face the nearest road, sidewalk or park path.
 ## Each section carries a negative (a planted fault it must catch). AUDIT_ONLY=<section> in the
@@ -1027,6 +1028,8 @@ const WALK_THROUGH: Dictionary = {
 	"res://props/interior/school_desk.tscn": ["SM_school_desk:vcol_flat.tres", "SM_school_desk:oak.tres"],
 	"res://props/street/trash_can.tscn": ["Band:vcol_flat.tres", "Lid:vcol_flat.tres"],
 	"res://props/street/street_sign.tscn": ["Plate:vcol_flat.tres"],
+	# the yield triangle and round plate carry fitted collision; their corners outside it are air
+	"res://props/street/yield_sign.tscn": ["SM_yield_sign:vcol_flat.tres"],
 	"res://props/buildings/signs/mailbox.tscn": ["PaintBody:", "Plank:oak.tres"],
 	"res://props/buildings/signs/yard.tscn": ["BoardTrim:vcol_flat.tres", "PaintBoard:"],
 	"res://props/buildings/signs/wall.tscn": ["Cornice:vcol_flat.tres", "Cornice_1:vcol_flat.tres"],
@@ -1249,8 +1252,11 @@ func _light_fault(l: Light3D) -> String:
 	pq.position = p
 	pq.collision_mask = COLLISION
 	var inwall: Array[Dictionary] = _space.intersect_point(pq, 4)
-	if not inwall.is_empty():
-		return "inside collision %s" % (inwall[0]["collider"] as Node).name
+	for hit: Dictionary in inwall:
+		# A lamp post's light stands in its lantern, which the post's own collision hull covers.
+		if l is LanternLight and l.get_parent().is_ancestor_of(hit["collider"] as Node):
+			continue
+		return "inside collision %s" % (hit["collider"] as Node).name
 	return ""
 
 
@@ -1278,24 +1284,35 @@ func _light_negative() -> void:
 	await get_tree().physics_frame
 	var f: String = _light_fault(l)
 	_check(f != "", "light_source negative: a light in open air is caught (%s)" % f)
-	# A light 5 cm off the foot of a sign carrier's pole: the carrier is under a node named Sign,
-	# its pole is no fixture (Q1 review I1).
-	var pole: int = -1
+	# A light 5 cm off the foot of a sign carrier's plain piece: the carrier is under a node named
+	# Sign, its pole (or back post) is no fixture (Q1 review I1). The rebuilt small map's carriers
+	# are full of neon and lamps, so the lowest plain piece of each carrier is tried in turn (lowest
+	# first) until one stands clear of every real fixture: that one must be caught.
+	var lowest: Dictionary[String, int] = {}
 	for i: int in _tris.size():
-		if _owner[i].contains("/Sign/") and not _is_fixture(i) and (pole < 0 or _box[i].position.y < _box[pole].position.y):
-			pole = i
+		if _owner[i].contains("/Sign/") and not _is_fixture(i):
+			var key: String = _owner[i]
+			if not lowest.has(key) or _box[i].position.y < _box[lowest[key]].position.y:
+				lowest[key] = i
+	var order: Array[int] = []
+	order.assign(lowest.values())
+	order.sort_custom(func(a: int, b: int) -> bool: return _box[a].position.y < _box[b].position.y)
+	var pole: int = -1
 	var g: String = "no sign carrier piece found"
-	if pole >= 0:
-		var foot: Vector3 = _verts[pole][0]
-		for v: Vector3 in _verts[pole]:
+	for cand: int in order:
+		pole = cand
+		var foot: Vector3 = _verts[cand][0]
+		for v: Vector3 in _verts[cand]:
 			if v.y < foot.y:
 				foot = v
-		var out: Vector3 = foot - _box[pole].get_center()
+		var out: Vector3 = foot - _box[cand].get_center()
 		out.y = 0.0
 		l.global_position = foot + Vector3(0.0, 0.3, 0.0) + out.normalized() * 0.05
 		await get_tree().physics_frame
 		g = _light_fault(l)
-		print("INFO light_source negative: light at %s beside %s (%s)" % [l.global_position.snapped(Vector3(0.01, 0.01, 0.01)), _owner[pole], _mat_name(pole)])
+		if g != "":
+			print("INFO light_source negative: light at %s beside %s (%s)" % [l.global_position.snapped(Vector3(0.01, 0.01, 0.01)), _owner[cand], _mat_name(cand)])
+			break
 	_check(g != "" and pole >= 0, "light_source negative: a light on a sign carrier's pole is caught (%s)" % g)
 	l.queue_free()
 
