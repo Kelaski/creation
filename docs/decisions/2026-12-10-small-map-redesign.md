@@ -146,6 +146,16 @@ sweep goes into the existing `door_check`, not a new check.
   the edge loop stays open (no blocker walls, no dead ends).
 - The billboards and the welcome sign stay in; billboards may also stand on roofs (cinema and
   garage roofs, plus two freestanding). Rooftop ones sit on roofs nobody can stand on.
+  A board on a roof is the rooftop model (`billboard_roof`: a steel frame on ballasted skids, no
+  masonry base, lower than the roadside board it replaced), never the roadside one lifted up
+  there. It stands at the roof's edge, square to the building or across a roof corner, where the
+  street it faces can read it: the cinema's over its west wall, the gas station's across its
+  north-east corner (square over the forecourt, the pump canopy hid it). `billboard_roof_check`
+  holds this. Sightlines against the roadside boards they replace: 43 added and 97
+  removed at offset 0, 66 and 78 at offset 0.5; all but four of the added ones start on the two
+  roofs or the boards themselves, which nobody can reach. The four are from the south edge
+  behind the gas station (about x -11, z 36) up to TagSpot0, 49 m away: the old board's
+  masonry base happened to hide that tag spot from there. No spawn or team zone gained a line.
 - Rim outside the fence: the three landmarks only (water tower, fallen overpass, grain silo).
   Assumed: the wrecked dome and extra outside fill are dropped (keter did not object when told).
 - Buildings stay within 32.5 m of the center so the loop runs inside the 39 m fence; back alleys

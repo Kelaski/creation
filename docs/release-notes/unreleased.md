@@ -7,6 +7,7 @@
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
 
 **Changed**
+- The billboards on the cinema and gas station roofs are now proper rooftop billboards on steel frames, set at the roof edge.
 - Small map: the ground is no longer one lawn. Gravel lots, cracked dry earth and wild meadow, blast holes and cracks in the streets, broken sidewalks, and trash, crates and overgrowth in the alleys and yards.
 - The motel pool sits in the ground in the middle of the court, inside a low rail fence with two gates.
 - The small map's town square is now a real roundabout: a ring road around the founder statue's island, fenced with low iron railings, with yield signs and chevron boards instead of traffic lights.

@@ -20,13 +20,16 @@ const SUB_MAX_PX: int = 70
 const MIN_PX: int = 40
 
 
-## text_margin: meters of board width not usable for text (frame, pillars).
+## text_margin: meters of board width not usable for text (frame, pillars). lift: how far this
+## model's board sits above (or, negative, below) the roadside board's height. model_width: the
+## width the model was built at.
 static func apply(root: Node3D, width: float, board_color: Color, text_color: Color,
-		headline: String, subline: String, text_margin: float) -> void:
+		headline: String, subline: String, text_margin: float, lift: float = 0.0,
+		model_width: float = MODEL_WIDTH) -> void:
 	var w: float = maxf(width, MIN_WIDTH)
 	var model: Node3D = root.find_child("Model", false, false) as Node3D
 	if model != null:
-		model.scale = Vector3(w / MODEL_WIDTH, 1.0, 1.0)
+		model.scale = Vector3(w / model_width, 1.0, 1.0)
 		var board: MeshInstance3D = model.find_child("Board", true, false) as MeshInstance3D
 		if board != null:
 			var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -35,9 +38,9 @@ static func apply(root: Node3D, width: float, board_color: Color, text_color: Co
 			board.material_override = mat
 	var avail: float = maxf(w - text_margin, 1.0)
 	var has_sub: bool = subline.strip_edges() != ""
-	var head_y: float = HEAD_WITH_SUB_Y if has_sub else BOARD_CENTER_Y
+	var head_y: float = (HEAD_WITH_SUB_Y if has_sub else BOARD_CENTER_Y) + lift
 	_label(root, "Headline", headline, _headline_px(headline, avail, has_sub), head_y, avail, board_color, text_color)
-	var sub: Label3D = _label(root, "Subline", subline, _sub_px(subline, avail), SUB_Y, avail, board_color, text_color)
+	var sub: Label3D = _label(root, "Subline", subline, _sub_px(subline, avail), SUB_Y + lift, avail, board_color, text_color)
 	sub.visible = has_sub
 
 

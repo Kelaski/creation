@@ -15,7 +15,8 @@ GROUND = ["road_blowout", "road_blowout_small", "road_cracks", "tar_patch", "wal
 # Yard and alley dressing (solid, low): what is left behind a building, and what grew back.
 YARD = ["trash_bags", "pallet_stack", "crate_pile", "barrel_group", "cardboard_pile", "planter_box",
         "tree_pit", "stump", "log_fallen"]
-WRECKS = WRECKS + GROUND + YARD
+ROOF = ["billboard_roof"]
+WRECKS = WRECKS + GROUND + YARD + ROOF
 PARK = PARK + tuple(WRECKS)   # build(): these make their own collision
 PROPS = PROPS + WRECKS
 
@@ -2371,3 +2372,183 @@ def log_fallen():
             tube("Frond", (x, 0.0, z), (x + 0.3 * math.cos(a), 0.24, z + 0.3 * math.sin(a)), 0.01, "leaf_dk", 4)
             ob("LeafFrond", (x + 0.2 * math.cos(a), 0.17, z + 0.2 * math.sin(a)), (0.11, 0.004, 0.045), "leaf", yaw=-math.degrees(a), roll=38)
     col_parts([box_pts(-1.7, -0.15, 0.0, 0.5, -0.25, 0.25), box_pts(0.05, 1.6, 0.0, 0.44, 0.0, 0.5)])
+
+
+# ------------------------------------------------------------------------------------------------
+# Rooftop pieces.
+def billboard_roof():
+    """A rooftop billboard (6 m wide, 5.2 m to the frame top; reference: creation-reference
+    small-city/rooftop-billboard). No masonry: three steel skids lie on rubber pads on the roof,
+    tied front and back, with concrete ballast on the tail (a roof mount that does not pierce the
+    roof); an I-beam upright on each skid carries three girts and the framed board (Board:
+    BoardKit paints it, face at z -0.30); a raking stay runs from each upright to its skid's tail,
+    with a strut, a knee and crossed tie rods between the bays; a service catwalk hangs under the
+    face on arms off the uprights, a ladder at one end, a lifeline along the frame; three flood
+    lamps stand out on arms from the catwalk and shine up the face; the feed runs in conduit from
+    a disconnect on the tail to a junction box on the middle upright. Faces -z; built at its
+    real width, so Billboard.model_width is 6."""
+    HW, BX, BY0, BY1 = 3.0, 2.75, 1.45, 4.95
+    FY0, FY1 = BY0 - 0.25, BY1 + 0.25
+    XS = (-2.4, 0.0, 2.4)
+
+    def stay_z(y):
+        return 0.5 + (4.6 - y) / 4.4 * 2.0
+
+    # the board and its frame
+    ob("Board", (0.0, (BY0 + BY1) / 2, -0.275), (BX, (BY1 - BY0) / 2, 0.025), "board_white")
+    rb("FrameBack", -HW, HW, FY0, FY1, -0.25, 0.25, 0.015, "bb_steel")
+    rb("FrameTrim", -HW - 0.02, HW + 0.02, BY1, FY1 + 0.02, -0.33, -0.2, 0.012, "bb_steel")
+    rb("FrameTrim", -HW - 0.02, HW + 0.02, FY0 - 0.02, BY0, -0.33, -0.2, 0.012, "bb_steel")
+    for sg in (-1, 1):
+        rb("FrameTrim", min(sg * BX, sg * (HW + 0.02)), max(sg * BX, sg * (HW + 0.02)), BY0, BY1, -0.33, -0.2, 0.012, "bb_steel")
+    for k in range(7):
+        x = -2.7 + k * 0.9
+        for y in (FY0 + 0.125, FY1 - 0.125):
+            bolt("TrimBolt", (x, y, -0.332), 0.016, "-z")
+    for y in (BY0 + 0.6, (BY0 + BY1) / 2, BY1 - 0.6):
+        for sg in (-1, 1):
+            bolt("TrimBolt", (sg * (HW - 0.125), y, -0.332), 0.016, "-z")
+    for x in (-1.5, 1.5):   # the back is three sheets: a cover strip over each seam, riveted
+        bx("Seam", (x, (FY0 + FY1) / 2, 0.256), (0.04, (FY1 - FY0) / 2 - 0.05, 0.006), "steel_dk")
+        for k in range(6):
+            bolt("Rivet", (x, FY0 + 0.4 + k * 0.62, 0.263), 0.01, "z")
+    # skids on pads, tied front and back
+    for x in XS:
+        rb("Skid", x - 0.1, x + 0.1, 0.02, 0.14, -0.9, 2.7, 0.012, "bb_steel")
+        for z in (-0.7, 0.4, 1.5, 2.5):
+            rb("SkidPad", x - 0.17, x + 0.17, 0.0, 0.022, z - 0.16, z + 0.16, 0.006, "rubber")
+        rb("SkidCap", x - 0.105, x + 0.105, 0.025, 0.135, 2.7, 2.712, 0.004, "steel_dk")
+    for (z0, z1) in ((-0.86, -0.74), (1.96, 2.08), (2.5, 2.62)):
+        rb("Tie", -2.62, 2.62, 0.14, 0.22, z0, z1, 0.01, "bb_steel")
+        for x in XS:
+            for dx in (-0.06, 0.06):
+                bolt("TieBolt", (x + dx, 0.222, (z0 + z1) / 2), 0.014)
+    # uprights: I-beams on base plates, gussets to the skid
+    for x in XS:
+        bx("PostWeb", (x, 2.68, 0.4), (0.012, 2.52, 0.09), "bb_steel")
+        for z in (0.31, 0.49):
+            bx("PostFlange", (x, 2.68, z), (0.085, 2.52, 0.012), "bb_steel", r=0.004)
+        bx("PostPlate", (x, 0.15, 0.4), (0.15, 0.012, 0.17), "steel_dk", r=0.004)
+        for (dx, dz) in ((-0.11, -0.13), (0.11, -0.13), (-0.11, 0.13), (0.11, 0.13)):
+            bolt("PlateBolt", (x + dx, 0.164, 0.4 + dz), 0.016)
+        bx("PostCap", (x, 5.21, 0.42), (0.1, 0.01, 0.115), "steel_dk", r=0.004)
+        for sg in (-1, 1):   # a gusset each side of the web, plate to flange
+            loft("PostGusset", [(0.4 + sg * 0.02, [(x + s2 * 0.012, 0.162), (x + s2 * 0.14, 0.162), (x + s2 * 0.012, 0.36)]) for s2 in (1,)] + [(0.4 + sg * 0.03, [(x + 0.012, 0.162), (x + 0.14, 0.162), (x + 0.012, 0.36)])], "steel_dk")
+            loft("PostGusset", [(0.4 + sg * 0.02, [(x - 0.012, 0.162), (x - 0.14, 0.162), (x - 0.012, 0.36)]), (0.4 + sg * 0.03, [(x - 0.012, 0.162), (x - 0.14, 0.162), (x - 0.012, 0.36)])], "steel_dk")
+        bx("Rust", (x, 0.9, 0.298), (0.03, 0.3, 0.002), "rust")
+    # girts: the frame hangs on three channels across the uprights
+    for y in (FY0 + 0.3, (FY0 + FY1) / 2, FY1 - 0.3):
+        rb("Girt", -HW, HW, y - 0.07, y + 0.07, 0.25, 0.3, 0.008, "bb_steel")
+        for x in XS:   # clip angles, girt to flange
+            for sg in (-1, 1):
+                bx("GirtClip", (x + sg * 0.12, y, 0.305), (0.035, 0.06, 0.006), "steel_dk")
+                bolt("GirtBolt", (x + sg * 0.12, y, 0.314), 0.012, "z")
+    # raking stays, each with a strut and a knee, gusset plates at both ends
+    for x in XS:
+        tb("Stay", (x, 4.6, 0.5), (x, 0.2, 2.5), 0.05, "bb_steel", 10)
+        bx("StayPlate", (x, 4.55, 0.56), (0.01, 0.2, 0.1), "steel_dk", r=0.003)
+        bx("StayPlate", (x, 0.25, 2.42), (0.01, 0.11, 0.17), "steel_dk", r=0.003)
+        for (y, z) in ((4.62, 0.53), (4.45, 0.6), (0.3, 2.36), (0.22, 2.5)):
+            bolt("StayBolt", (x + 0.012, y, z), 0.014, "x")
+        tb("Strut", (x, 2.4, 0.5), (x, 2.4, stay_z(2.4)), 0.032, "bb_steel", 8)
+        tb("Knee", (x, 0.3, 0.52), (x, 2.36, stay_z(2.4) - 0.04), 0.026, "bb_steel", 8)
+    # crossed tie rods in the stays' plane, a turnbuckle on each
+    for (xa, xb) in ((XS[0], XS[1]), (XS[1], XS[2])):
+        for (k, (x0, x1)) in enumerate(((xa, xb), (xb, xa))):
+            off = 0.03 * (1 if k else -1)
+            a = (x0, 4.3, stay_z(4.3) + off)
+            b = (x1, 0.6, stay_z(0.6) + off)
+            tb("TieRod", a, b, 0.012, "steel_dk", 6)
+            m = tuple(a[i] + (b[i] - a[i]) * (0.3 if k else 0.7) for i in range(3))
+            m2 = tuple(a[i] + (b[i] - a[i]) * ((0.3 if k else 0.7) + 0.05) for i in range(3))
+            tb("Turnbuckle", m, m2, 0.026, "steel", 6)
+    # ballast on the tail ties
+    for (k, cx) in enumerate((-1.2, 1.2)):
+        rb("Ballast", cx - 0.45, cx + 0.45, 0.22, 0.52, 1.92, 2.66, 0.035, "planter")
+        rb("Ballast", cx - 0.42 + 0.06 * k, cx + 0.3 + 0.06 * k, 0.52, 0.8, 1.96, 2.62, 0.035, "planter_dk")
+        for dx in (-0.2, 0.2):
+            tb("BallastEye", (cx + dx + 0.03 * k, 0.8, 2.29), (cx + dx + 0.03 * k, 0.86, 2.29), 0.022, "rebar", 6)
+        bx("BallastStain", (cx + 0.1, 0.4, 1.918), (0.12, 0.1, 0.003), "oil")
+    bx("BallastChip", (-0.55, 0.05, 2.2), (0.08, 0.05, 0.06), "planter", yaw=25, roll=14, r=0.012)
+    # the catwalk: arms off the uprights under the frame, a deck with grating and a toe board
+    for x in XS:
+        rb("WalkArm", x - 0.04, x + 0.04, 0.9, 0.99, -1.0, 0.31, 0.008, "bb_steel")
+        tb("WalkKnee", (x, 0.35, 0.3), (x, 0.9, -0.8), 0.026, "bb_steel", 8)
+    rb("Catwalk", -2.95, 2.95, 0.99, 1.02, -1.0, -0.38, 0.006, "steel")
+    for k in range(24):
+        bx("Grating", (-2.875 + k * 0.25, 1.026, -0.69), (0.012, 0.007, 0.29), "steel_dk")
+    for z in (-0.95, -0.69, -0.43):
+        bx("Grating", (0.0, 1.035, z), (2.93, 0.005, 0.012), "steel_dk")
+    rb("ToeBoard", -2.95, 2.95, 1.02, 1.13, -1.0, -0.975, 0.004, "bb_steel")
+    for x in (-2.8, -1.4, 0.0, 1.4, 2.8):   # the lifeline: eye bolts under the frame, a cable through them
+        tb("LifeEye", (x, FY0 + 0.02, -0.33), (x, FY0 + 0.02, -0.4), 0.014, "steel_dk", 6)
+        ball("LifeEye", (x, FY0 + 0.02, -0.41), 0.024, "steel_dk", 2, 6)
+    for k in range(4):
+        x0, x1 = -2.8 + k * 1.4, -1.4 + k * 1.4
+        tube("Lifeline", (x0, FY0 + 0.02, -0.41), ((x0 + x1) / 2, FY0 - 0.02, -0.41), 0.007, "chain", 5)
+        tube("Lifeline", ((x0 + x1) / 2, FY0 - 0.02, -0.41), (x1, FY0 + 0.02, -0.41), 0.007, "chain", 5)
+    # the ladder from the roof to the catwalk's end, its rails carried up as handholds
+    for z in (-0.92, -0.5):
+        tb("Ladder", (2.99, 0.0, z), (2.99, 1.75, z), 0.02, "bb_steel", 8)
+        ball("LadderTop", (2.99, 1.75, z), 0.024, "bb_steel", 2, 8)
+        tb("LadderFoot", (2.99, 0.0, z), (2.99, 0.012, z), 0.045, "rubber", 8)
+    for k in range(5):
+        tb("Rung", (2.99, 0.22 + k * 0.26, -0.92), (2.99, 0.22 + k * 0.26, -0.5), 0.014, "steel_dk", 6)
+    # flood lamps: an arm out from the catwalk under each third, the head tipped back at the face
+    for x in (-2.0, 0.0, 2.0):
+        tb("LampArm", (x, 0.96, -0.98), (x, 1.02, -1.78), 0.026, "bb_steel", 8)
+        tb("LampStay", (x, 0.6, -0.62), (x, 0.99, -1.5), 0.014, "steel_dk", 6)
+        tb("LampYoke", (x - 0.17, 1.05, -1.8), (x + 0.17, 1.05, -1.8), 0.016, "steel_dk", 6)
+        at((x, 1.12, -1.8), pitch=38)
+        rb("LampHead", -0.2, 0.2, -0.07, 0.09, -0.1, 0.1, 0.02, "bb_steel")
+        for i in range(5):
+            bx("LampFin", (-0.16 + i * 0.08, -0.085, 0.0), (0.008, 0.02, 0.09), "steel_dk")
+        bx("LampLens", (0.0, 0.094, 0.0), (0.17, 0.006, 0.075), "flood")
+        rb("LampVisor", -0.21, 0.21, 0.09, 0.15, -0.115, -0.1, 0.004, "steel_dk")
+        at()
+    tb("LampConduit", (-2.0, 1.143, -0.988), (2.0, 1.143, -0.988), 0.013, "steel", 6)
+    # the feed: disconnect on the tail tie, conduit along the middle skid, junction box on the post
+    rb("Disconnect", 0.16, 0.42, 0.22, 0.66, 2.5, 2.62, 0.012, "steel_dk")
+    bx("DisconnectDoor", (0.29, 0.45, 2.624), (0.11, 0.19, 0.005), "steel", r=0.003)
+    tb("DisconnectHandle", (0.44, 0.5, 2.56), (0.47, 0.62, 2.56), 0.012, "stop_red", 6)
+    bx("DisconnectTag", (0.29, 0.5, 2.631), (0.05, 0.035, 0.002), "tank_band")
+    rb("JBox", -0.14, 0.14, 1.4, 1.76, 0.5, 0.67, 0.012, "steel_dk")
+    bx("JBoxLid", (0.0, 1.58, 0.674), (0.12, 0.16, 0.005), "steel", r=0.003)
+    for (dx, dy) in ((-0.1, -0.14), (0.1, -0.14), (-0.1, 0.14), (0.1, 0.14)):
+        bolt("JBoxScrew", (dx, 1.58 + dy, 0.68), 0.008, "z")
+    tb("Conduit", (0.07, 1.4, 0.62), (0.07, 0.155, 0.62), 0.014, "steel", 6)
+    tb("Conduit", (0.07, 0.155, 0.62), (0.07, 0.155, 1.94), 0.014, "steel", 6)
+    tb("Conduit", (0.07, 0.235, 1.94), (0.07, 0.235, 2.5), 0.014, "steel", 6)
+    tb("Conduit", (0.07, 0.155, 1.94), (0.07, 0.235, 1.94), 0.014, "steel", 6)
+    tb("Conduit", (0.07, 0.235, 2.5), (0.22, 0.235, 2.5), 0.014, "steel", 6)
+    ball("ConduitElbow", (0.07, 0.155, 0.62), 0.02, "steel", 2, 6)
+    for z in (0.95, 1.5):
+        bx("ConduitClip", (0.07, 0.16, z), (0.03, 0.018, 0.012), "steel_dk")
+    tb("Conduit", (0.0, 1.76, 0.6), (0.0, 1.9, 0.6), 0.014, "steel", 6)
+    # wear: peeling corners, an old sheet hanging off the bottom, the operator's plate, rust, birds
+    for (x, y, rr) in ((-2.55, 4.78, 30), (2.5, 1.62, -20), (1.1, 4.82, 8)):
+        ob("Peel", (x, y, -0.306), (0.18, 0.12, 0.003), "board_white", spin=(0, 0, rr))
+    bx("OldSheet", (-2.2, 1.27, -0.336), (0.3, 0.2, 0.003), "paper", roll=7)
+    bx("OldSheet", (-1.75, 1.33, -0.34), (0.14, 0.12, 0.003), "yellow", roll=-12)
+    bx("OpPlate", (1.9, FY0 + 0.125, -0.335), (0.36, 0.07, 0.004), "sign_blue", r=0.002)
+    for k in range(3):
+        bx("OpPlateInk", (1.72 + k * 0.18, FY0 + 0.125, -0.341), (0.06, 0.022, 0.002), "paper")
+    for (x, h) in ((-2.7, 0.22), (-0.9, 0.3), (0.9, 0.16), (2.7, 0.26)):
+        bx("RustRun", (x + 0.02, FY0 + 0.125 - h / 2 - 0.02, -0.3315), (0.014, h / 2, 0.002), "rust")
+    for (k, (x, sg)) in enumerate(((-1.9, 1), (-1.62, -1), (2.2, 1))):
+        ball("Pigeon", (x, FY1 + 0.09, 0.02), 0.075, "pigeon", 3, 8)
+        ball("PigeonHead", (x + sg * 0.07, FY1 + 0.175, 0.02), 0.04, "pigeon", 3, 8)
+        tb("PigeonBeak", (x + sg * 0.1, FY1 + 0.175, 0.02), (x + sg * 0.145, FY1 + 0.165, 0.02), 0.012, "tank_band", 5, r1=0.002)
+        tb("PigeonTail", (x - sg * 0.05, FY1 + 0.095, 0.02), (x - sg * 0.16, FY1 + 0.065, 0.02), 0.035, "steel_dk", 6, r1=0.012)
+    for (x, z) in ((-1.75, -0.1), (0.4, 0.1), (2.05, -0.15), (-0.6, -0.12)):
+        bx("Dropping", (x, FY1 + 0.022, z), (0.03, 0.003, 0.022), "dropping", yaw=x * 40)
+    for (x, h) in ((-1.75, 0.3), (2.05, 0.2)):
+        bx("Dropping", (x, FY1 - 0.02 - h / 2, -0.3325), (0.012, h / 2, 0.0025), "dropping")
+    parts = [box_pts(-HW, HW, FY0, FY1, -0.33, 0.5), box_pts(-2.95, 2.95, 0.99, 1.02, -1.0, -0.38),
+             box_pts(-0.45 - 1.2, 0.45 - 1.2, 0.14, 0.8, 1.92, 2.66), box_pts(-0.45 + 1.2, 0.45 + 1.2, 0.14, 0.8, 1.92, 2.66)]
+    for x in XS:
+        parts.append(box_pts(x - 0.1, x + 0.1, 0.0, 0.14, -0.9, 2.7))
+        parts.append(box_pts(x - 0.09, x + 0.09, 0.14, FY0, 0.3, 0.5))
+        parts.append(box_pts(x - 0.04, x + 0.04, 0.9, 0.99, -1.0, 0.31))
+        parts.append([(x + dx, y, z) for dx in (-0.05, 0.05) for (y, z) in ((4.6, 0.45), (4.6, 0.6), (0.14, 2.4), (0.14, 2.6))])
+    col_parts(parts)

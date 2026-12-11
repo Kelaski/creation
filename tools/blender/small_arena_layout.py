@@ -74,10 +74,15 @@ node("Rim", ".", "Node3D")
 node("WelcomeSign", "Rim", inst=P % "welcome_sign", transform=xf(-31.0, 0, 15.5, face(-31.0, 15.5)), width="6.7")
 BOARDS = [("BillboardLot", 19.0, 0, -27.0, face(19.0, -27.0), 8.0, "GLORP COLA", "Now with 40% more fizz", "Color(0.72156864, 0.23921569, 0.2, 1)", "Color(1, 0.95686275, 0.8392157, 1)"),
           ("BillboardScrap", -26.5, 0, 20.5, face(-26.5, 20.5), 8.0, "ACME REALTY", "Your future starts here", "Color(0.16, 0.36, 0.5, 1)", "Color(1, 0.95, 0.84, 1)"),
-          ("BillboardCinema", 18.2, 8.0, -12.4, face(18.2, -12.4), 6.0, "ZAP! BARS", "Tastes like lightning", "Color(0.95, 0.78, 0.12, 1)", "Color(0.13, 0.13, 0.16, 1)"),
-          ("BillboardGarage", -13.8, 4.0, 18.6, face(-13.8, 18.6), 5.0, "HONEST AL'S TIRES", "Mostly honest", "Color(0.2, 0.42, 0.3, 1)", "Color(1, 0.95, 0.84, 1)")]
+          # The two rooftop boards are the rooftop model (a steel frame on skids, no masonry base),
+          # set by their building's walls and at the roof's edge over the street they sell to: the
+          # cinema's square over its west wall; the gas station's across its north-east roof
+          # corner, where Mill Road and the roundabout see it past the pump canopy (square over
+          # the forecourt, the canopy's ridge hid it). (y: the flat roof.)
+          ("BillboardCinema", 16.45, 8.0, -10.9, 90.0, 6.0, "ZAP! BARS", "Tastes like lightning", "Color(0.95, 0.78, 0.12, 1)", "Color(0.13, 0.13, 0.16, 1)"),
+          ("BillboardGarage", -11.5, 4.0, 18.9, -45.0, 6.0, "HONEST AL'S TIRES", "Mostly honest", "Color(0.2, 0.42, 0.3, 1)", "Color(1, 0.95, 0.84, 1)")]
 for (n, x, y, z, yaw, w, h, sub, bc, tc) in BOARDS:
-    node(n, "Rim", inst=P % "billboard", transform=xf(x, y, z, yaw), headline=S(h), subline=S(sub), board_color=bc, text_color=tc, width="%.1f" % w)
+    node(n, "Rim", inst=P % ("billboard_roof" if y > 2.0 else "billboard"), transform=xf(x, y, z, yaw), headline=S(h), subline=S(sub), board_color=bc, text_color=tc, width="%.1f" % w)
 
 # ---- the three landmarks outside the fence: the leaning water tower, the grain elevator, the
 # overpass that came down across the road out of town.
