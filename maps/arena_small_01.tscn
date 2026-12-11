@@ -192,21 +192,13 @@ board_color = Color(0.72156864, 0.23921569, 0.2, 1)
 text_color = Color(1, 0.95686275, 0.8392157, 1)
 width = 8.0
 
-[node name="BillboardScrap" parent="Rim" instance=ExtResource("r14")]
-transform = Transform3D(0.611872, 0, -0.790957, 0, 1, 0, 0.790957, 0, 0.611872, -26.5, 0, 20.5)
-headline = "ACME REALTY"
-subline = "Your future starts here"
-board_color = Color(0.16, 0.36, 0.5, 1)
-text_color = Color(1, 0.95, 0.84, 1)
-width = 8.0
-
 [node name="BillboardCinema" parent="Rim" instance=ExtResource("r15")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.45, 8, -10.9)
 headline = "ZAP! BARS"
 subline = "Tastes like lightning"
 board_color = Color(0.95, 0.78, 0.12, 1)
 text_color = Color(0.13, 0.13, 0.16, 1)
-width = 6.0
+width = 5.8
 
 [node name="BillboardGarage" parent="Rim" instance=ExtResource("r15")]
 transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -11.5, 4, 18.9)
@@ -214,7 +206,7 @@ headline = "HONEST AL'S TIRES"
 subline = "Mostly honest"
 board_color = Color(0.2, 0.42, 0.3, 1)
 text_color = Color(1, 0.95, 0.84, 1)
-width = 6.0
+width = 5.8
 
 [node name="Landmarks" type="Node3D" parent="."]
 

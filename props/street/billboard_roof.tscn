@@ -5,8 +5,8 @@
 
 [node name="billboard_roof" type="Node3D"]
 script = ExtResource("1_script")
-width = 6.0
-model_width = 6.0
+width = 5.8
+model_width = 5.8
 board_lift = -1.8
 
 [node name="Model" parent="." instance=ExtResource("2_model")]
