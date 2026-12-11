@@ -41,6 +41,11 @@ func hurt() -> void:
 	_hurt = true
 
 
+## Still out to surprise its player (sneaking or revving up).
+func sneaking() -> bool:
+	return act == Robot.Act.SNEAK or act == Robot.Act.REV
+
+
 ## Where it is going: the spot it sneaks to, or its player.
 func aim(r: Robot) -> Vector3:
 	if act != Robot.Act.SNEAK or _spot == NONE:
@@ -66,7 +71,7 @@ func step(delta: float, r: Robot) -> void:
 	_t += delta
 	match act:
 		Robot.Act.SNEAK:
-			if r.move_state == Robot.Move.WALK and not r.on_climb() and _time_to_rev(r):
+			if r.move_state == Robot.Move.WALK and not r.on_climb() and not r.dodge.active() and _time_to_rev(r):
 				_to(Robot.Act.REV)
 			else:
 				_plan(delta, r)

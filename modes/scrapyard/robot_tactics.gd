@@ -39,6 +39,16 @@ extends Resource
 @export var round_ring: float = 16.0
 @export var plan_s: float = 1.5
 
+@export_group("Surrounding and sidestepping")
+## Robots within this distance (m) of their player spread out round them.
+@export var ring_range: float = 6.0
+## A runner shot from at least this far (m) jumps aside for this long (s) at this speed (m/s), then
+## not again for dodge_wait_s.
+@export var dodge_range: float = 10.0
+@export var dodge_s: float = 0.3
+@export var dodge_speed: float = 9.0
+@export var dodge_wait_s: float = 2.5
+
 @export_group("Climbing and dropping")
 ## A robot takes a wall facing its own way when that costs at most this much more (m walked), so a
 ## group comes over several edges.

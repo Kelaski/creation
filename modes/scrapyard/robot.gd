@@ -59,8 +59,14 @@ var target: Vector3 = Vector3.ZERO
 var tactics: RobotTactics = RobotTactics.new()
 ## Which player it chases (the match moves it on).
 var chase: RobotChase = RobotChase.new()
+## It may sidestep shots (the match lets tricky kinds, from ScrapyardWaves.tricks_from on).
+var tricks: bool = false
 ## How it sneaks up on them (only where the match says so).
 var flank: RobotFlank = RobotFlank.new()
+## How it jumps aside when shot (with tricks).
+var dodge: RobotDodge = RobotDodge.new()
+## Its place round its player (a bearing, radians: RobotRing), NAN when it isn't near them.
+var ring: float = NAN
 var move_state: Move = Move.FALL
 ## Added to the climb speed while others climb the same wall (the pile; the swarm sets it).
 var climb_bonus: float = 0.0
@@ -115,6 +121,7 @@ static func create(k: RobotKind, nav: ScrapyardNav) -> Robot:
 func tick(delta: float) -> void:
 	_repath_t -= delta
 	flank.step(delta, self)
+	dodge.step(delta)
 	if _climb_on != null:
 		_follow_climb(delta)
 		rotation.y = facing()
@@ -137,12 +144,12 @@ func advance_pose(delta: float) -> void:
 	var at: Vector3 = global_position
 	var flat: float = 0.0 if _posed_at == Vector3.INF else Vector2(at.x - _posed_at.x, at.z - _posed_at.z).length()
 	_posed_at = at
-	pose = RobotPose.step(pose, delta, flat, move_state == Move.CLIMB, act())
+	pose = RobotPose.step(pose, delta, flat, move_state == Move.CLIMB, act(), dodge.side(rotation.y))
 
 
 ## What it is up to now.
 func act() -> Act:
-	return flank.act
+	return Act.SIDESTEP if dodge.active() else flank.act
 
 
 ## Its Move and Act in one byte, for the snapshots.
@@ -159,26 +166,35 @@ func on_climb() -> bool:
 	return _climb_on != null
 
 
-## Where it is heading now: its player, or the spot it sneaks to.
+## Where it is heading now: the spot it sneaks to, its place round its player, or them.
 func _aim() -> Vector3:
+	if not flank.sneaking() and not is_nan(ring):
+		return RobotRing.point(self)
 	return flank.aim(self)
 
 
 ## Facing (yaw, radians) for the views: along the wall while climbing, else along the walk.
 func facing() -> float:
 	var f: Vector3 = -_wall_n if move_state == Move.CLIMB else Vector3(velocity.x, 0.0, velocity.z)
-	if act() == Act.REV:
+	if act() == Act.REV or act() == Act.SIDESTEP or (not is_nan(ring) and move_state == Move.WALK and _by_target()):
 		f = Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	if f.length_squared() < 0.01:
 		return rotation.y
 	return atan2(-f.x, -f.z)
 
 
+## Its player is about in reach.
+func _by_target() -> bool:
+	return Vector2(target.x - global_position.x, target.z - global_position.z).length() < kind.reach * 1.2
+
+
 func _walk(delta: float) -> void:
 	var dir: Vector3 = _walk_dir()
-	if _side_t > 0.0:
+	if dodge.active():
+		dir = dodge.dir
+	elif _side_t > 0.0:
 		dir = (dir + _side_dir * 1.5).normalized()
-	var speed: float = flank.pace(self)
+	var speed: float = tactics.dodge_speed if dodge.active() else flank.pace(self)
 	var v: Vector3 = dir * speed
 	v.y = velocity.y - GRAVITY * delta if not is_on_floor() else -0.5
 	var on_floor: bool = is_on_floor()
@@ -199,7 +215,7 @@ func _walk(delta: float) -> void:
 	if move_state == Move.WALK:
 		_let_go_y = global_position.y
 	# On a route, walls are walked around; past its end (heading straight on), they are climbed.
-	if _start_climb() or _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size():
+	if dodge.active() or _start_climb() or _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size():
 		return
 	for i: int in get_slide_collision_count():
 		if _is_door(i):

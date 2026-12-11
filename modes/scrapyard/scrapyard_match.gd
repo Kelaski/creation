@@ -159,6 +159,10 @@ func robot_hit(id: int, attacker: int, amount: float, head: bool = false) -> boo
 		return false
 	r.hp -= amount
 	r.chase.hurt(attacker)
+	if r.tricks:
+		var from: Dictionary = players.call() as Dictionary
+		if from.has(attacker):
+			r.dodge.shot(r, from[attacker])
 	r.flank.hurt()
 	var dead: bool = r.hp <= 0.0
 	_confirm_hit(attacker, id, amount, head, dead)
@@ -240,7 +244,8 @@ func _spawn_step(delta: float) -> void:
 	var r: Robot = swarm.spawn(kind_id, _entry_point())
 	r.hp = r.kind.max_hp * waves.hp_mult(wave)
 	r.tactics = tactics
-	if r.kind.tricky and wave >= waves.tricks_from:
+	r.tricks = r.kind.tricky and wave >= waves.tricks_from
+	if r.tricks:
 		r.flank.begin()
 	spawned_this_wave += 1
 	retarget(0.0)
@@ -285,6 +290,7 @@ func retarget(delta: float) -> void:
 		if at.has(r.chase.id):
 			r.target = at[r.chase.id]
 			r.flank.look = look.get(r.chase.id, Vector3.ZERO)
+	RobotRing.place(robots, tactics)
 
 
 ## Server: the living players' feet; cloaked ones only when nobody else is left.

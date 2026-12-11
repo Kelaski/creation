@@ -149,3 +149,15 @@ still within 8 m and out of view (or within 4 m, anywhere); then sprints at 1.25
 do. "In view" is 60 degrees either side of the player's aim with no wall between. The pose, and what
 it is up to (`Robot.Act`), go out in the snapshots; the hit shapes follow the pose. The rev-up sound
 (`robot_rev`) is a placeholder like the other sounds.
+
+Surrounding and sidestepping as built (2026-12-11): from wave 1, robots within 6 m of their player
+share the open ground round them evenly (`RobotRing`: 24 sectors, those with floor and no wall in
+between), each at three quarters of its reach, so every one can hit. From wave 3 a runner hit from
+10 m or more jumps about 2 m to either side (`RobotDodge`: 0.3 s at 9 m/s) where there is floor, at
+most every 2.5 s; a sneaking one jumps, then revs up.
+
+Tunable in `RobotTactics`: hold_s, hurt_memory_s, closer_ratio, closer_by, give_up_s, nearer_by,
+fight_range, avoid_s (targets); sneak_speed, sneak_max_s, rev_range, caught_range, rev_s,
+sprint_times, sprint_s, view_half_deg, seen_cost, round_ring, plan_s (sneaking); ring_range,
+dodge_range, dodge_s, dodge_speed, dodge_wait_s (surrounding, sidestepping); wall_detour,
+pounce_drop (climbing). In `ScrapyardWaves`: tricks_from, tricks_share. All are estimates.

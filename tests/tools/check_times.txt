@@ -92,3 +92,4 @@ match_ping_check 8
 robot_climb_check 60
 robot_targeting_check 5
 robot_flank_check 35
+robot_pack_check 50

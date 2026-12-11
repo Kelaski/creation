@@ -158,6 +158,14 @@ func _network() -> void:
 	_check(await _until(func() -> bool: return a.view(r2.id).act == Robot.Act.SPRINT), "A: then sprinting")
 	_check(told == [Robot.Act.SNEAK, Robot.Act.REV, Robot.Act.SPRINT], "A: told of each once, in order (%s)" % [told])
 
+	var most: Array[float] = [0.0]  # the most it is shown leaning sideways
+	var model: Node3D = a.view(r2.id).get_node(^"Model") as Node3D
+	r2.dodge.shot(r2, r2.global_position - Vector3(20, 0, 0))
+	_check(r2.act() == Robot.Act.SIDESTEP, "server: shot from 20 m, the runner jumps aside")
+	_check(await _until(func() -> bool:
+		most[0] = maxf(most[0], absf(model.rotation.z))
+		return most[0] > 0.2 and told.has(Robot.Act.SIDESTEP)), "A: ...and is shown leaning into it (%.2f rad)" % most[0])
+
 	var cb: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	cb.create_client("127.0.0.1", PORT)
 	_b_mp.multiplayer_peer = cb
