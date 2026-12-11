@@ -341,6 +341,7 @@ func _build_pads() -> void:
 
 func _build_sidewalks(l: StreetLayout) -> void:
 	_walks_body = _surface_body("Sidewalks")
+	_walks_body.add_to_group(DoorSystem.PASS_GROUP)  # a door leaf swings through a curb
 	var faces: PackedVector3Array = StreetMeshes.sidewalk_faces(l)
 	if faces.is_empty():
 		return
