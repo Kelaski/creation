@@ -117,6 +117,9 @@ cmd_build() {
 		git worktree add -q --detach "$WT" "$sha"
 	fi
 	cp "$REPO/export_presets.cfg" "$WT/export_presets.cfg"
+	# The main menu's news falls back to the notes in the build (net/news_feed.gd); .md files are only
+	# exported when named.
+	sed -i 's|^include_filter=""|include_filter="docs/release-notes/*.md"|' "$WT/export_presets.cfg"
 
 	out=$REPO/build/releases/$tag
 	stage=$CACHE/stage

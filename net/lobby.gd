@@ -22,6 +22,9 @@ signal match_over(text: String)
 signal back_to_lobby
 
 const MODES: Array[String] = ["ffa", "tag", "scrapyard"]
+## Training's mode (docs/decisions/2026-12-11-training-lobby-news.md): a lobby of our own, opened with
+## host_training. Not in MODES, so nothing can pick it in a lobby that others can join.
+const TRAINING: String = "training"
 ## Scrapyard (robot waves) plays this map size only (docs/decisions/2026-12-07-scrapyard-mode.md).
 const SCRAPYARD_MAP: String = "small"
 const KILL_TARGET_MIN: int = 1
@@ -50,7 +53,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 ## Bots (docs/decisions/2026-12-10-lobby-bots.md): the most players a lobby holds, people and bots
 ## together (NetSession.MAX_CLIENTS joiners and the host), and the modes that have no bots.
 const MAX_PLAYERS: int = 10
-const NO_BOT_MODES: Array[String] = ["scrapyard"]
+const NO_BOT_MODES: Array[String] = ["scrapyard", "training"]
 ## Abilities that need teammates: no bot brings one to a free-for-all.
 const TEAM_ABILITIES: Array[String] = ["magnet", "interlink"]
 
@@ -173,6 +176,16 @@ func host_init(host_name: String, plays: bool = true) -> void:
 	changed.emit()
 
 
+## Training: a lobby with only this player in it. Its mode stays Training until reset().
+func host_training(host_name: String) -> void:
+	settings["mode"] = TRAINING
+	host_init(host_name)
+
+
+func is_training() -> bool:
+	return settings["mode"] == TRAINING
+
+
 func _process(delta: float) -> void:
 	if countdown <= 0.0:
 		return
@@ -186,7 +199,7 @@ func _process(delta: float) -> void:
 func set_mode(m: String) -> void:
 	if _to_owner_request("set_mode", m):
 		return
-	if not is_host() or phase != Phase.LOBBY or not m in MODES:
+	if not is_host() or phase != Phase.LOBBY or not m in MODES or is_training():
 		return
 	settings["mode"] = m
 	if m == "scrapyard":

@@ -1,7 +1,9 @@
 class_name LobbyRoom
 extends Control
-## The lobby: who is here with what loadout, the host's settings, your own loadout and the
-## Start / Join match / Leave buttons. Talks to the Lobby autoload directly; Leave goes to Main.
+## The lobby: who is here with what loadout, the match in one line, your own loadout and the
+## Start / Join match / Leave buttons. The host's Change opens the match settings over it, grouped Mode,
+## Map, Rules and Privacy (docs/decisions/2026-12-11-training-lobby-news.md). In Training (alone) there is
+## no Ready, Invite, mode, rules or privacy. Talks to the Lobby autoload directly; Leave goes to Main.
 
 signal leave_pressed
 signal settings_pressed
@@ -26,6 +28,7 @@ var _scrap: Button
 var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + TimeOfDay.NAMES
 ## The Day/night cycle toggle, beside Time of day (made in code, in its row).
 var _tod_cycle: CheckBox
+var _bot_head: Label
 var _bot_row: HBoxContainer  ## "Bots: fill to [n] players  [difficulty]", built in code
 var _bot_fill: SpinBox
 var _bot_level: OptionButton
@@ -41,8 +44,10 @@ var _dev_button: Button  ## dev builds: opens the dev balancing pop-out
 var _dev_panel: DevBalancePanel  ## made on first use
 @onready var _swatches: HBoxContainer = %Swatches
 @onready var _color_head: Label = $Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/ColorHead
-## What the host picked, in one line, for everyone without the host's controls.
+## What the host picked, in one line, for everyone.
 @onready var _match_summary: Label = %MatchSummary
+@onready var _change_match: Button = %ChangeMatch
+@onready var _match_panel: Control = %MatchPanel
 
 const SWATCH_SIZE: Vector2 = Vector2(30, 30)
 const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a color strip down the row's left edge
@@ -50,15 +55,15 @@ const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a color strip down the row's left 
 @onready var _ready_count: Label = %ReadyCount
 @onready var _start_confirm: ConfirmationDialog = %StartConfirm
 
-const READY_MARK: String = "READY"
-const NOT_READY_MARK: String = "NOT READY"
-const READY_COLOR: Color = GameTheme.GREEN
-const NOT_READY_COLOR: Color = GameTheme.MUTED
+const READY_COLOR: Color = GameTheme.GREEN  ## a ready player's name
+enum PlayerAction { KICK, BAN }
 ## The ready count while the lobby counts down to an automatic start.
 const COUNTDOWN_PREFIX: String = "STARTING IN "
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
+
+var _row_menu: PopupMenu  ## the player menu that is open, if any
 ## Where our color is remembered (PlayerColors.save_path(); tests set their own).
 var color_path: String = PlayerColors.save_path()
 var _sent_saved: bool = false  ## the remembered loadout was asked for (or there was none)
@@ -123,6 +128,10 @@ func _ready() -> void:
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""
 	($Margin/Root/Bar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 10))
+	(%Panel as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.BG, GameTheme.LINE, 1, 24))
+	(%MatchBar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 0, 20, 10))
+	_change_match.pressed.connect(_match_panel.show)
+	(%MatchDone as Button).pressed.connect(_match_panel.hide)
 	_build_swatches()
 	if DevBalance.enabled():
 		_dev_button = Button.new()
@@ -140,7 +149,14 @@ func _exit_tree() -> void:
 	Lobby.changed.disconnect(refresh)  # a screen being freed must not hear the lobby any more
 
 
-## The host's settings in one line ("Free for all · First to 25 · 10 min · Small map · Random time").
+## Esc closes the match settings.
+func _unhandled_input(event: InputEvent) -> void:
+	if _match_panel.visible and event.is_action_pressed(&"ui_cancel"):
+		_match_panel.hide()
+		get_viewport().set_input_as_handled()
+
+
+## The host's settings in one line ("Free for all · First to 25 · 10 min · Small map · Random start time").
 func match_summary() -> String:
 	var st: Dictionary = Lobby.settings
 	var parts: PackedStringArray = PackedStringArray()
@@ -151,12 +167,20 @@ func match_summary() -> String:
 		parts.append("%d min" % limit if limit > 0 else "No time limit")
 	elif st["mode"] == "scrapyard":
 		parts.append("Scrapyard")
+	elif Lobby.is_training():
+		parts.append("Training")
 	else:
 		parts.append("Tag")
 	parts.append("%s map" % str(st["map"]).capitalize())
-	parts.append(str(st.get("time_of_day", Lobby.TOD_RANDOM)).capitalize() + " time")
-	if st.get("tod_cycle", false) == true and str(st.get("time_of_day", Lobby.TOD_RANDOM)) != "overcast":
+	var tod: String = str(st.get("time_of_day", Lobby.TOD_RANDOM))
+	if st.get("tod_cycle", false) == true and tod != "overcast":
+		parts.append(tod.capitalize() + " start time")  # the cycle moves it on from there
 		parts.append("Day/night cycle")
+	else:
+		parts.append(tod.capitalize() + " time")
+	var fill: int = int(st.get("bot_fill", 0))
+	if fill > 0 and not str(st["mode"]) in Lobby.NO_BOT_MODES:
+		parts.append("Bots fill to %d (%s)" % [fill, str(st.get("bot_level", Bots.DEFAULT_LEVEL)).capitalize()])
 	return " · ".join(parts)
 
 
@@ -180,12 +204,19 @@ func refresh() -> void:
 	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
 	_host_settings.visible = host
-	_match_summary.visible = not host
+	_change_match.visible = host and in_lobby
+	if not _change_match.visible:
+		_match_panel.hide()
+	var training: bool = Lobby.is_training()
+	(%Title as Label).text = "TRAINING" if training else "LOBBY"
+	for group: Control in [%ModeHead, %ModeRow, %RulesHead, %PrivacyHead, %PrivacyRow]:
+		group.visible = not training
 	_match_summary.text = match_summary()
 	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
 	_tag.set_pressed_no_signal(Lobby.settings["mode"] == "tag")
 	_scrap.set_pressed_no_signal(Lobby.settings["mode"] == "scrapyard")
 	_kill_row.visible = Lobby.settings["mode"] == "ffa"
+	(%RulesNote as Label).visible = not training and not _kill_row.visible
 	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
 	var limit: int = int(Lobby.settings.get("time_limit", 0))
 	if limit > 0:
@@ -199,6 +230,7 @@ func refresh() -> void:
 	_time_of_day.disabled = not in_lobby
 	_tod_cycle.set_pressed_no_signal(Lobby.settings.get("tod_cycle", true) == true)
 	_bot_row.visible = not str(Lobby.settings["mode"]) in Lobby.NO_BOT_MODES
+	_bot_head.visible = _bot_row.visible
 	_bot_fill.set_value_no_signal(int(Lobby.settings.get("bot_fill", 0)))
 	_bot_level.select(maxi(Bots.LEVELS.find(str(Lobby.settings.get("bot_level", Bots.DEFAULT_LEVEL))), 0))
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
@@ -214,10 +246,10 @@ func refresh() -> void:
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
 	var me_ready: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
-	_ready_button.visible = in_lobby and not me_ready.is_empty()
+	_ready_button.visible = in_lobby and not me_ready.is_empty() and not training
 	_ready_button.set_pressed_no_signal(me_ready.get("lobby_ready", false))
 	var count: Vector2i = Lobby.ready_count()
-	_ready_count.visible = in_lobby and count.y > 0
+	_ready_count.visible = in_lobby and count.y > 0 and not training
 	_ready_count.add_theme_color_override(&"font_color", READY_COLOR if count.x == count.y else GameTheme.MUTED)
 	_show_ready_count()
 	if not (host and in_lobby):
@@ -248,6 +280,8 @@ func _send_saved(me: Dictionary) -> void:
 
 
 func _rebuild_rows() -> void:
+	if _row_menu != null and is_instance_valid(_row_menu) and _row_menu.visible:
+		return  # its menu is open: the rows are rebuilt when it closes
 	for c: Node in _players.get_children():
 		_players.remove_child(c)
 		c.queue_free()
@@ -303,7 +337,7 @@ func _add_row(id: int, chip: Color) -> void:
 	name_label.text = (e["name"] as String) + mark
 	name_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
 	name_label.add_theme_font_size_override(&"font_size", 18)
-	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	text.add_child(name_label)
 	var loadout := Label.new()
 	loadout.text = "%s · %s · %s" % [
@@ -313,36 +347,53 @@ func _add_row(id: int, chip: Color) -> void:
 	]
 	loadout.theme_type_variation = &"MutedLabel"
 	loadout.add_theme_font_size_override(&"font_size", 14)
-	loadout.clip_text = true
+	loadout.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	loadout.tooltip_text = loadout.text  # whole, when the row cuts it
+	loadout.mouse_filter = Control.MOUSE_FILTER_PASS
 	text.add_child(loadout)
 	row.add_child(text)
-	var ready_label := Label.new()
-	var is_ready: bool = e.get("lobby_ready", false)
-	ready_label.text = READY_MARK if is_ready else NOT_READY_MARK
-	ready_label.add_theme_color_override(&"font_color", READY_COLOR if is_ready else NOT_READY_COLOR)
-	ready_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
-	ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ready_label.custom_minimum_size.x = 80.0
-	ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY
-	row.add_child(ready_label)
+	if Lobby.phase == Lobby.Phase.LOBBY and not Lobby.is_training():
+		var is_ready: bool = e.get("lobby_ready", false)
+		card.tooltip_text = "Ready" if is_ready else "Not ready"
+		if is_ready:
+			name_label.add_theme_color_override(&"font_color", READY_COLOR)
 	if host and id != Lobby.owner_id and not is_bot:
-		var kick := Button.new()
-		kick.text = "Kick"
-		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		kick.pressed.connect(Lobby.kick.bind(id))
-		row.add_child(kick)
-		if int(e.get("steam_id", 0)) > 0:  # a ban is by Steam id (none on a local test player)
-			var ban := Button.new()
-			ban.text = "Ban"
-			ban.tooltip_text = "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu."
-			ban.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			ban.pressed.connect(Lobby.ban.bind(id))
-			row.add_child(ban)
+		row.add_child(_player_menu(id, int(e.get("steam_id", 0)) > 0))
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 2
 	row.add_child(pad)
 	_players.add_child(card)
+
+
+## The host's little arrow at the end of a row: Kick, and Ban for a player with a Steam id (a ban is
+## by that id, so none on a local test player).
+func _player_menu(id: int, can_ban: bool) -> MenuButton:
+	var b := MenuButton.new()
+	b.icon = get_theme_icon(&"arrow", &"OptionButton")
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		var fill: Color = Color(1, 1, 1, 0.0 if state == &"normal" else 0.1)
+		b.add_theme_stylebox_override(state, GameTheme.box(fill, Color(0, 0, 0, 0), 0, 0, 6, 6))
+	b.tooltip_text = "Kick or ban" if can_ban else "Kick"
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var popup: PopupMenu = b.get_popup()
+	popup.add_item("Kick", PlayerAction.KICK)
+	if can_ban:
+		popup.add_item("Ban", PlayerAction.BAN)
+		popup.set_item_tooltip(1, "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu.")
+	popup.id_pressed.connect(func(action: int) -> void:
+		if action == PlayerAction.BAN:
+			Lobby.ban(id)
+		else:
+			Lobby.kick(id))
+	popup.about_to_popup.connect(func() -> void: _row_menu = popup)
+	popup.popup_hide.connect(_on_row_menu_closed)
+	return b
+
+
+## The rows waited for the open menu: catch up, after its pick has been handled.
+func _on_row_menu_closed() -> void:
+	_row_menu = null
+	refresh.call_deferred()
 
 
 ## A swatch button per palette color; pressing one asks the host for it.
@@ -434,24 +485,30 @@ func _build_bot_row() -> void:
 	_bot_row.name = "BotRow"
 	_bot_row.add_theme_constant_override(&"separation", 8)
 	var label := Label.new()
-	label.text = "Bots fill to"
+	label.text = "Fill up to"
+	label.custom_minimum_size.x = 100.0  # in line with the rows above
 	_bot_row.add_child(label)
 	_bot_fill = SpinBox.new()
 	_bot_fill.name = "BotFill"
 	_bot_fill.min_value = 0
 	_bot_fill.max_value = Lobby.MAX_PLAYERS
 	_bot_fill.step = 1
-	_bot_fill.suffix = "players"
 	_bot_fill.tooltip_text = "Bots take the empty slots up to this many players. A bot leaves when someone joins. 0: no bots."
 	_bot_row.add_child(_bot_fill)
+	var unit := Label.new()  # not the box's suffix: it hides the number
+	unit.text = "players"
+	_bot_row.add_child(unit)
 	_bot_level = OptionButton.new()
 	_bot_level.name = "BotLevel"
 	for i: int in Bots.LEVELS.size():
 		_bot_level.add_item(Bots.LEVELS[i].capitalize(), i)
 	_bot_level.tooltip_text = "How good the bots are."
 	_bot_row.add_child(_bot_level)
-	var after: Node = _time_of_day.get_parent()
-	after.add_sibling(_bot_row)
+	_bot_head = Label.new()
+	_bot_head.text = "BOTS"
+	_bot_head.theme_type_variation = &"SectionLabel"
+	(%RulesNote as Label).add_sibling(_bot_head)
+	_bot_head.add_sibling(_bot_row)
 	_bot_fill.value_changed.connect(func(v: float) -> void: Lobby.set_bot_fill(int(v)))
 	_bot_level.item_selected.connect(func(i: int) -> void: Lobby.set_bot_level(Bots.LEVELS[i]))
 
@@ -483,7 +540,7 @@ func _show_ready_count() -> void:
 ## Everyone ready: start. Otherwise ask first, saying who isn't.
 func _on_start_pressed() -> void:
 	var count: Vector2i = Lobby.ready_count()
-	if count.x == count.y:
+	if count.x == count.y or Lobby.is_training():
 		Lobby.start_match()
 		return
 	var waiting: PackedStringArray = PackedStringArray()

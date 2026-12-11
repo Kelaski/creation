@@ -61,6 +61,16 @@ func is_dynamic() -> bool:
 	return style in DYNAMIC_STYLES
 
 
+## How far from the middle the crosshair reaches now (px).
+func extent() -> float:
+	match style:
+		Style.DOT:
+			return thickness * 1.5
+		Style.DYNAMIC_CIRCLE, Style.STATIC_CIRCLE, Style.STATIC_SQUARE:
+			return maxf(gap, 0.0) + arm_length * 0.5 + thickness
+	return maxf(gap, 0.0) + arm_length
+
+
 ## Sets the spread (degrees); the gap follows on dynamic styles.
 func set_spread(deg: float) -> void:
 	spread_deg = deg

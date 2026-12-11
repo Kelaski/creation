@@ -406,6 +406,14 @@ func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
 			continue
 		hurt_already[vid] = true
 		hurt(vid, id, dmg, false, "bat")
+	if targets == null:
+		return
+	for h: Dictionary in targets.box(origin + fwd * half.z, basis, half):
+		var tid: int = -int(h.target)  # targets: negative keys
+		if hurt_already.has(tid) or not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, h.point, MASK_WALLS)).is_empty():
+			continue
+		hurt_already[tid] = true
+		targets.hurt(-tid, id, dmg, false, "bat", false)
 
 
 ## Players a ray hits, nearest first, up to where walls stop it. `wall_pierce` walls up to
@@ -847,6 +855,8 @@ func occupied_points(except_id: int) -> Array[Vector3]:
 			_claims.erase(oid)
 		elif oid != except_id:
 			out.append(c[0] as Vector3)
+	if targets != null:
+		out.append_array(targets.points())
 	return out
 
 
