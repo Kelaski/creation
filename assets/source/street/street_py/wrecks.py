@@ -1096,8 +1096,8 @@ def dumpster():
     rb("Rim", -0.98, 0.98, 1.08, 1.14, -0.58, -0.5, 0.02, "frame")
     rb("Rim", -0.98, 0.98, 1.38, 1.44, 0.5, 0.58, 0.02, "frame")
     for x in (-0.955, 0.955):
-        bx("Rim", (x, 1.262, 0.0), (0.03, 0.028, 0.56), "frame", pitch=slope, r=0.012)
-    bx("RimMid", (0.0, 1.262, 0.0), (0.025, 0.022, 0.55), "frame", pitch=slope, r=0.01)
+        bx("Rim", (x, 1.262, 0.0), (0.03, 0.028, 0.56), "frame", pitch=-slope, r=0.012)
+    bx("RimMid", (0.0, 1.262, 0.0), (0.025, 0.022, 0.55), "frame", pitch=-slope, r=0.01)
     # the inside of the open half: grime up the walls, sludge on the floor, a tide line
     bx("Grime", (0.47, 0.62, -0.55 + WT + 0.003), (0.43, 0.4, 0.003), "oil")
     bx("Grime", (0.47, 0.76, 0.55 - WT - 0.003), (0.43, 0.54, 0.003), "oil")
@@ -1118,8 +1118,8 @@ def dumpster():
             tb("Caster", (sx * 0.78 - 0.03, 0.08, sz * 0.42), (sx * 0.78 + 0.03, 0.08, sz * 0.42), 0.08, "rubber", 10)
             bx("CasterFork", (sx * 0.78, 0.15, sz * 0.42), (0.045, 0.035, 0.03), "frame")
     # lids: the left one shut on the slope, the right one flung back behind
-    bx("Lid", (-0.48, 1.305, 0.0), (0.45, 0.02, 0.6), "dump_lid", pitch=slope, r=0.015)
-    bx("LidHandle", (-0.48, 1.175, -0.5), (0.12, 0.02, 0.03), "frame", pitch=slope)
+    bx("Lid", (-0.48, 1.305, 0.0), (0.45, 0.02, 0.6), "dump_lid", pitch=-slope, r=0.015)
+    bx("LidHandle", (-0.48, 1.175, -0.5), (0.12, 0.02, 0.03), "frame", pitch=-slope)
     at((0.48, 0.86, 0.6), pitch=-4.0)
     rb("LidBack", -0.45, 0.45, -0.58, 0.58, -0.02, 0.02, 0.015, "dump_lid")
     for x in (-0.3, 0.0, 0.3):
@@ -1127,7 +1127,7 @@ def dumpster():
     rb("LidBackLip", -0.45, 0.45, -0.6, -0.54, -0.035, 0.03, 0.012, "dump_lid")
     rb("LidBackHandle", -0.14, 0.14, -0.5, -0.44, 0.03, 0.075, 0.012, "frame")
     at()
-    at((-0.48, 1.305, 0.0), pitch=slope)
+    at((-0.48, 1.305, 0.0), pitch=-slope)
     for x in (-0.3, 0.0, 0.3):
         rb("LidRib", x - 0.04, x + 0.04, 0.012, 0.045, -0.5, 0.5, 0.012, "dump_lid")
     at()
