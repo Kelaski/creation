@@ -34,6 +34,8 @@ var _was_alive: Dictionary[int, bool] = {}
 var _kills: int = 0
 var _hits: Dictionary[int, int] = {}
 var _pickups: int = 0
+var _fast_ticks: Dictionary[int, int] = {}  ## ticks above 12 m/s (where a bat starts to hurt)
+var _top_speed: Dictionary[int, float] = {}
 
 
 func _check(ok: bool, what: String) -> void:
@@ -143,6 +145,10 @@ func _on_ticked(_tick: int, is_fresh: bool, p: Player) -> void:
 		if step < 3.0:  # not a respawn or a Warp
 			_moved[id] = float(_moved.get(id, 0.0)) + step
 		_alive_ticks[id] = int(_alive_ticks.get(id, 0)) + 1
+		var flat: float = Vector2(p.velocity.x, p.velocity.z).length()
+		_top_speed[id] = maxf(float(_top_speed.get(id, 0.0)), flat)
+		if flat > 12.0:
+			_fast_ticks[id] = int(_fast_ticks.get(id, 0)) + 1
 		if step < 0.002:
 			_still_ticks[id] = int(_still_ticks.get(id, 0)) + 1
 		var turn: float = absf(rad_to_deg(angle_difference(_last_yaw[id], p.input.yaw))) * NetworkTime.tickrate
@@ -177,9 +183,10 @@ func _report(players: Node) -> void:
 			if int(_uses.get(id, 0)) > 0:
 				users += 1
 		if info:
-			print("INFO %s %-6s %-7s %-11s kills %2d deaths %2d moved %4.0f m (%.1f m/s) still %2.0f%% maxturn %4.0f hits %3d uses %d at %s" % [
+			print("INFO %s %-6s %-7s %-11s kills %2d deaths %2d moved %4.0f m (%.1f m/s) still %2.0f%% maxturn %4.0f hits %3d uses %d at %s fast %2.0f%% top %.1f" % [
 					Bots.name_of(id), brain.level, p.weapon.weapon_id, active, scores.kills_of(id), scores.deaths_of(id),
-					moved, moved / maxf(alive_s, 0.1), still * 100.0, float(_max_turn.get(id, 0.0)), int(_hits.get(id, 0)), int(_uses.get(id, 0)), p.global_position.round()])
+					moved, moved / maxf(alive_s, 0.1), still * 100.0, float(_max_turn.get(id, 0.0)), int(_hits.get(id, 0)), int(_uses.get(id, 0)), p.global_position.round(),
+					100.0 * float(_fast_ticks.get(id, 0)) / maxf(float(_alive_ticks.get(id, 1)), 1.0), float(_top_speed.get(id, 0.0))])
 		_check(moved > _seconds * 1.5, "%s gets around (%.0f m in %.0f s)" % [Bots.name_of(id), moved, _seconds])
 		_check(still < 0.5, "%s is not stuck standing (%.0f%% of its time still)" % [Bots.name_of(id), still * 100.0])
 		_check(float(_max_turn.get(id, 0.0)) <= brain.skill.max_turn * 1.02 + 1.0, "%s never turns faster than its level (%0.f of %0.f deg/s)" % [Bots.name_of(id), float(_max_turn.get(id, 0.0)), brain.skill.max_turn])

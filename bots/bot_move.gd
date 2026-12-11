@@ -18,6 +18,8 @@ const STUCK_GIVE_UP: int = 6
 ## Slides while traveling: at least this fast, with this much straight route ahead (m).
 const SLIDE_MIN_SPEED: float = 6.2
 ## A route that ends this far from its goal (m), with the goal at least this much lower, is a drop.
+## A bat bot this close to its target at speed runs on past instead of turning on the spot (m).
+const BAT_PASS: float = 4.5
 const DROP_GAP: float = 3.0
 const DROP_HEIGHT: float = 1.0
 ## Seconds-long tries at one way out of a cut-off place before looking for another.
@@ -34,6 +36,7 @@ var jump_hold: bool = false  ## keep jump held (mantling over what it jumped at)
 var slide: bool = false  ## press Crouch / Slide this tick
 var interact: bool = false  ## press Interact this tick (a door in the way)
 var gave_up: bool = false  ## the goal could not be reached: pick another
+var run_ahead: float = 0.0  ## travel: meters of straight route before the next corner
 
 var goal: Vector3 = Vector3.ZERO
 var has_goal: bool = false
@@ -131,7 +134,13 @@ func travel(me: Player, now: float, dt: float, skill: BotSkill) -> Vector3:
 	if now < _side_until:
 		wish = _side_dir
 	jump_hold = now < _hold_until
+	run_ahead = dir.length()
 	_travel_slide(me, now, skill, dir.length())
+	# The bat is a way to move (each swing is a dash): its speed is kept by never touching the
+	# ground for long, hop after hop, as people carry it between fights.
+	if me.weapon.weapon_id == "bat" and skill.slides and me.motor.on_floor_now() and not me.motor.sliding \
+			and _speed(me) > me.motor.tuning.sprint + 0.3 and run_ahead > 3.0:
+		jump = true
 	return _look_ahead(pos) + Vector3.UP * 1.4
 
 
@@ -160,7 +169,8 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 		along = -0.7
 	var bat: bool = rush and me.weapon.weapon_id == "bat"
 	if bat and me.weapon.fire_cd > 0.0 and me.weapon.swing_t <= 0.0 and dist < 7.0:
-		along = 0.25  # between swings: circle them at speed, never stand in their face
+		# Between swings: carry the speed on past them and curve back in, never stand in their face.
+		along = -0.2 if dist < 3.5 else 0.3
 		side = _strafe
 	var w: Vector3 = right * side + fwd * along
 	# Never strafe into a wall or off a ledge: try the other way, then just hold the range.
@@ -172,6 +182,12 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 	if along < 0.0 and nav != null and not nav.walkable(pos - fwd * 1.3):
 		w -= fwd * along  # backed against something: sideways only
 	wish = w.normalized() if w.length() > 0.05 else Vector3.ZERO
+	if bat and dist < BAT_PASS and _speed(me) > me.motor.tuning.sprint:
+		# Fast and on top of them: carry the speed on through and past (turning back here would
+		# throw it away), then curve round for the next swing.
+		var on: Vector3 = Vector3(me.velocity.x, 0.0, me.velocity.z).normalized()
+		if nav == null or nav.walkable(pos + on * 2.5, 1.0):
+			wish = (on + right * _strafe * 0.35).normalized()
 	if me.motor.on_floor_now() and rng.randf() < skill.fight_jump_rate * dt:
 		jump = true
 	if bat:
@@ -180,8 +196,8 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 		if me.motor.on_floor_now() and now >= _slide_next and _speed(me) > SLIDE_MIN_SPEED and dist > 6.0 and dist < 22.0:
 			slide = true
 			_slide_next = now + 2.1
-		elif me.motor.on_floor_now() and _speed(me) > 8.5 and dist < 12.0:
-			jump = true
+		elif me.motor.on_floor_now() and _speed(me) > me.motor.tuning.sprint + 0.3:
+			jump = true  # hop after hop: the ground would eat the speed the bat hits with
 	elif rush and skill.slides and me.motor.on_floor_now() and now >= _slide_next \
 			and _speed(me) > SLIDE_MIN_SPEED and dist > 5.0 and dist < 14.0:
 		slide = true
@@ -224,6 +240,7 @@ func _escaping(me: Player, now: float) -> bool:
 
 
 func _begin_tick() -> void:
+	run_ahead = 0.0
 	wish = Vector3.ZERO
 	jump = false
 	jump_hold = false

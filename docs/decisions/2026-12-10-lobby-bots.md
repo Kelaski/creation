@@ -26,3 +26,4 @@ Scrapyard out of the first pass ("just for FFA and Tag").
 - `PlayRecorder`: start the game with `-- --record-play` to write one CSV row per tick of your own play to `user://play_records/`.
 - Checks: `bot_input_check`, `bot_aim_check`, `bot_match_check` (a bot-only match; knobs in its header), `bot_lobby_check`, `bot_escape_check`, and `tests/tools/run_net_check.sh bots`.
 - Flag path for quick tests: `-- --bots=4 --bot-level=hard` on a map run directly.
+- Bat, from the user's bat recording of 2026-12-10 (speed read off the HUD: 10 to 18 m/s most of the time, spikes to the cap on each swing): the swing is also how a bat player moves. A bat bot swings as a dash down a straight of its route and from far off to close on a target, hops to keep the speed, and runs on past a target at speed instead of turning on the spot.

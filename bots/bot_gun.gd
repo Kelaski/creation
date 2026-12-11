@@ -102,7 +102,8 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 			var bat: BatStats = w.stats() as BatStats
 			var flat: float = Vector2(me.velocity.x, me.velocity.z).length()
 			var after: float = minf(flat + bat.boost, maxf(bat.boost_cap, flat)) if bat != null else flat
-			on = on and dist < BAT_SWING_RANGE + after * BAT_CARRY and off_deg < 20.0
+			# ...or from far off, as the dash that closes the gap (it is ready again on arrival).
+			on = on and off_deg < 20.0 and (dist < BAT_SWING_RANGE + after * BAT_CARRY or dist > after * bat.swing_interval() * 0.8)
 		"sniper":
 			on = on and off_deg < window and (not ads or w.ads_t > 0.85) and not flicking
 		_:

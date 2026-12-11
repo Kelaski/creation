@@ -10,6 +10,8 @@ extends Node
 ## It looks around and decides every THINK_TICKS ticks (31 ms at 128 Hz); hands and feet move every tick.
 const THINK_TICKS: int = 4
 ## After losing sight of a target it keeps firing where they were for up to this long (s), then hunts.
+## A straight of route this long (m) is worth a bat swing's dash.
+const BAT_DASH_RUN: float = 6.0
 const SUPPRESS_TIME: float = 0.8
 ## Roaming: goals at least this far away (m), given up after this long (s).
 const ROAM_MIN: float = 14.0
@@ -209,6 +211,18 @@ func _straight_ahead() -> float:
 	return open if nav.walkable(land, 1.0) else 0.0
 
 
+## Travel with the bat: a swing down a clear straight of the route is a dash (people swing on
+## cooldown to build and keep the speed their hits need). Only with the view along the run.
+func _bat_dash(eye: Vector3, look_point: Vector3, live: bool) -> void:
+	if not live or not skill.slides or player.weapon.weapon_id != "bat" or player.weapon.fire_cd > 0.0 or player.weapon.swing_t > 0.0:
+		return
+	if move.run_ahead < BAT_DASH_RUN or move.escape != Vector3.INF or _now < ability.look_until:
+		return
+	var a: Vector2 = BotGun.angles_to(eye, look_point)
+	if aim.error_deg(a.x, a.y) < 15.0 and absf(rad_to_deg(aim.pitch)) < 12.0:
+		gun.fire = true
+
+
 # ---- Acting (every tick)
 
 func _act(dt: float, frozen: bool) -> void:
@@ -247,6 +261,7 @@ func _act(dt: float, frozen: bool) -> void:
 		look_point = move.travel(player, _now, dt, skill)
 		look_point = _glance(look_point, eye)
 		gun.decide(player, false, 0.0, 0.0, false, true, false, _now, dt, skill)
+		_bat_dash(eye, look_point, live)
 	if _now < ability.go_straight_until:  # Phantom: straight through the wall at them
 		var d: Vector3 = ability.straight_to - player.global_position
 		d.y = 0.0
