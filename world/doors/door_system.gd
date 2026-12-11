@@ -49,6 +49,10 @@ var door_frac: PackedFloat32Array = PackedFloat32Array():
 		_apply()
 var door_target: PackedInt32Array = PackedInt32Array()
 var rollback: RollbackSynchronizer
+## Host: doors run into by things outside the rollback loop (bump): door index -> from where, for the
+## next tick; and the ticks they landed on, so a replay of one opens the same doors again.
+var _bumped: Dictionary[int, Vector3] = {}
+var _bumps: Dictionary[int, Dictionary] = {}
 
 
 ## Takes the doors out of a map not yet in the tree (checks that walk through doorways: a working
@@ -140,9 +144,18 @@ func measure_swing() -> void:
 		d.max_open = m
 
 
-func _rollback_tick(delta: float, _tick: int, _is_fresh: bool) -> void:
+func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	if doors.is_empty():
 		return
+	if is_fresh:
+		_bumps.erase(tick)
+		_bumps.erase(tick - NetworkRollback.history_limit)
+		if not _bumped.is_empty():
+			_bumps[tick] = _bumped
+			_bumped = {}
+	var bumps: Dictionary = _bumps.get(tick, {})
+	for i: int in bumps:
+		slam(doors[i], bumps[i] as Vector3)
 	var f: PackedFloat32Array = door_frac.duplicate()
 	var step: float = delta / swing_time
 	for i: int in doors.size():
@@ -204,13 +217,27 @@ func interact(eye: Vector3, dir: Vector3, from: Vector3, exclude: Array[RID] = [
 ## Running into a door fast enough flings it away from you (keter 2026-12-05, 2026-12-10): a shut one
 ## opens away (or onto the side with a full swing, _away); an open or moving one swings away from
 ## you, through shut and open onto the far side if you hit the face on its open side. With its
-## partner, for double doors. Players gate this with run_at; Scrapyard robots call it on contact.
+## partner, for double doors. Only from inside a rollback tick (players, who gate it with run_at):
+## anything else uses bump.
 func slam(d: Door, from: Vector3) -> void:
 	for i: int in _with_partner(d.index):
 		var shut: bool = door_target[i] == 0 and is_zero_approx(door_frac[i])
 		var side: int = _away(i, from) if shut else _fling_side(i, from)
 		if side != door_target[i]:
 			_set_target(i, side)
+
+
+## Door d stands open and still: pushing it on does nothing more.
+func wide_open(d: Door) -> bool:
+	var t: int = door_target[d.index]
+	return t != 0 and is_equal_approx(door_frac[d.index], float(t) * d.max_open[0 if t < 0 else 1])
+
+
+## Host: slam for what moves outside the rollback loop (Scrapyard's robots, on contact). A door
+## changed between ticks is put back by the next one, which starts from the doors' saved state: so
+## the push waits for that tick.
+func bump(d: Door, from: Vector3) -> void:
+	_bumped[d.index] = from
 
 
 ## A run along `run` (flat, unit) is directly at door d: within `cone` (a cosine) of square to the

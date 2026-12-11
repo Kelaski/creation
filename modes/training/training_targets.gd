@@ -29,7 +29,7 @@ func ray(from: Vector3, dir: Vector3, max_dist: float, _rewind_s: float, pierce:
 	return out
 
 
-func box(center: Vector3, basis: Basis, half: Vector3) -> Array[Dictionary]:
+func box(center: Vector3, basis: Basis, half: Vector3, _rewind_s: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for d: TrainingDummy in _match.standing():
 		var hit: Dictionary = PlayerHitboxes.box(center, basis, half, d.global_position, d.global_rotation.y, false)

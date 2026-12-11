@@ -3,8 +3,8 @@ extends Node
 ## Scrapyard's run (docs/decisions/2026-12-07-scrapyard-mode.md): a short break, then waves of
 ## robots coming in at the edge gates, a BREAK of break_seconds after each cleared wave, until
 ## everyone is dead at once. The server runs it all: it bakes ScrapyardNav, spawns robots through
-## RobotSwarm (never more than ROBOT_CAP alive; the rest of the wave queues at the gates), points
-## each robot at the nearest living player, and counts kills. Players' games get the phase, wave
+## RobotSwarm (never more than ROBOT_CAP alive; the rest of the wave queues at the gates), gives
+## each robot a player to chase (RobotChase), and counts kills. Players' games get the phase, wave
 ## and robots left. Outside netfox rollback. Same node path on every game.
 
 ## The phase or wave changed (every game).
@@ -37,6 +37,7 @@ const ROBOT_WEAPON: String = "robot"
 @export var break_seconds: float = 10.0
 @export var first_break_seconds: float = 5.0
 @export var waves: ScrapyardWaves = ScrapyardWaves.new()
+@export var tactics: RobotTactics = RobotTactics.new()
 
 ## Server: the arena the run is on (its collision is baked into the routes; its streets' gates are
 ## the robots' entry points).
@@ -47,6 +48,8 @@ var combat: Combat
 ## Server: the targets robots go after, peer id -> feet: the living players, cloaked (Hider) ones
 ## left out unless nobody else is left.
 var players: Callable = _living_players
+## Server: the way each of them looks, peer id -> flat unit vector (sneaking robots keep out of it).
+var looks: Callable = _player_looks
 ## Server: how many players the run is for (wave sizes), at least 1.
 var player_count: Callable = func() -> int: return maxi(combat.player_ids().size() if combat != null else (players.call() as Dictionary).size(), 1)
 
@@ -157,6 +160,12 @@ func robot_hit(id: int, attacker: int, amount: float, head: bool = false) -> boo
 	if r == null or amount <= 0.0 or phase == Phase.OVER:
 		return false
 	r.hp -= amount
+	r.chase.hurt(attacker)
+	if r.tricks:
+		var from: Dictionary = players.call() as Dictionary
+		if from.has(attacker):
+			r.dodge.shot(r, from[attacker])
+	r.flank.hurt()
 	var dead: bool = r.hp <= 0.0
 	_confirm_hit(attacker, id, amount, head, dead)
 	if not dead:
@@ -214,7 +223,7 @@ func _physics_process(delta: float) -> void:
 				_retarget_t = RETARGET_S
 				if combat != null:
 					_kit.step(combat)
-			if _phase_t <= 0.0:
+			if _phase_t <= 0.0 and not nav.finding_climbs():  # (on a slow computer wave 1 waits for them)
 				start_wave(wave + 1)
 		Phase.WAVE:
 			_spawn_step(delta)
@@ -222,7 +231,7 @@ func _physics_process(delta: float) -> void:
 			_retarget_t -= delta
 			if _retarget_t <= 0.0:
 				_retarget_t = RETARGET_S
-				_retarget()
+				retarget(RETARGET_S)
 			if _queue.is_empty() and swarm.alive_count() == 0:
 				wave_cleared.emit(wave)
 				_set_phase(Phase.BREAK, break_seconds)
@@ -237,8 +246,12 @@ func _spawn_step(delta: float) -> void:
 	var kind_id: StringName = _queue.pop_front()
 	var r: Robot = swarm.spawn(kind_id, _entry_point())
 	r.hp = r.kind.max_hp * waves.hp_mult(wave)
+	r.tactics = tactics
+	r.tricks = r.kind.tricky and wave >= waves.tricks_from
+	if r.tricks:
+		r.flank.begin()
 	spawned_this_wave += 1
-	_retarget_one(r, players.call() as Dictionary)
+	retarget(0.0)
 
 
 ## A gate out of the players' view when there is one (the next such in turn), spread along it.
@@ -261,19 +274,26 @@ func _entry_point() -> Vector3:
 	return g + side * randf_range(-GATE_SPREAD, GATE_SPREAD) + Vector3.UP * 0.1
 
 
-func _retarget() -> void:
+## Server: every robot's player, `delta` seconds on from the last time (RobotChase), and where that
+## player stands now.
+func retarget(delta: float) -> void:
 	var at: Dictionary = players.call() as Dictionary
-	for r: Robot in swarm.robots():
-		_retarget_one(r, at)
-
-
-func _retarget_one(r: Robot, at: Dictionary) -> void:
-	var best: float = INF
-	for p: Vector3 in at.values():
-		var d: float = r.global_position.distance_squared_to(p)
-		if d < best:
-			best = d
-			r.target = p
+	var look: Dictionary = looks.call() as Dictionary
+	var robots: Array[Robot] = swarm.robots()
+	var loads: Dictionary[int, int] = {}
+	for r: Robot in robots:
+		loads[r.chase.id] = loads.get(r.chase.id, 0) + 1
+	for r: Robot in robots:
+		var was: int = r.chase.id
+		r.chase.patient = r.flank.act == Robot.Act.SNEAK
+		r.chase.step(delta, r.global_position, at, loads, tactics)
+		if r.chase.id != was:
+			loads[was] -= 1
+			loads[r.chase.id] = loads.get(r.chase.id, 0) + 1
+		if at.has(r.chase.id):
+			r.target = at[r.chase.id]
+			r.flank.look = look.get(r.chase.id, Vector3.ZERO)
+	RobotRing.place(robots, tactics)
 
 
 ## Server: the living players' feet; cloaked ones only when nobody else is left.
@@ -291,6 +311,17 @@ func _living_players() -> Dictionary:
 		else:
 			seen[id] = p.global_position
 	return seen if not seen.is_empty() else cloaked
+
+
+func _player_looks() -> Dictionary:
+	var out: Dictionary = {}
+	if combat == null:
+		return out
+	for id: int in combat.player_ids():
+		var p: Player = combat.player_of(id)
+		if p != null:
+			out[id] = (p.seen_aim_dir() * Vector3(1, 0, 1)).normalized()
+	return out
 
 
 ## Server: robots next to a living player hit them, each at its kind's pace. Bubble soaks it,

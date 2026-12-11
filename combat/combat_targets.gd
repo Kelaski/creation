@@ -12,14 +12,14 @@ func ray(_from: Vector3, _dir: Vector3, _max_dist: float, _rewind_s: float, _pie
 	return []
 
 
-## Targets a box touches (the bat's swing): [{"target": int id, "point": Vector3}]. The box is
-## centered on `center`, turned by `basis`, with half sizes `half`.
-func box(_center: Vector3, _basis: Basis, _half: Vector3) -> Array[Dictionary]:
+## Where targets stand that nobody should spawn on.
+func points() -> Array[Vector3]:
 	return []
 
 
-## Where targets stand that nobody should spawn on.
-func points() -> Array[Vector3]:
+## Targets a box touches as the swinger saw them `rewind_s` seconds ago (the bat's swing; the box as
+## LagCompensation.box_players has it): [{"target": int id, "point": Vector3 on the part touched}].
+func box(_center: Vector3, _basis: Basis, _half: Vector3, _rewind_s: float) -> Array[Dictionary]:
 	return []
 
 
