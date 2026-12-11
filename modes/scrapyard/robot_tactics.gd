@@ -18,3 +18,10 @@ extends Resource
 @export var nearer_by: float = 1.0
 @export var fight_range: float = 3.0
 @export var avoid_s: float = 10.0
+
+@export_group("Climbing and dropping")
+## A robot takes a wall facing its own way when that costs at most this much more (m walked), so a
+## group comes over several edges.
+@export var wall_detour: float = 12.0
+## Falling at least this far (m) towards a player below, a robot steers at them all the way down.
+@export var pounce_drop: float = 2.0

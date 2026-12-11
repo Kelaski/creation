@@ -236,6 +236,7 @@ func _spawn_step(delta: float) -> void:
 	var kind_id: StringName = _queue.pop_front()
 	var r: Robot = swarm.spawn(kind_id, _entry_point())
 	r.hp = r.kind.max_hp * waves.hp_mult(wave)
+	r.tactics = tactics
 	spawned_this_wave += 1
 	retarget(0.0)
 

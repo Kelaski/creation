@@ -1,16 +1,15 @@
 extends Node
-## Robots get to a player who stands still (docs/decisions/2026-12-07-scrapyard-mode.md, "How robots
-## find their way"): from the gates to every spot of the small arena's spawn field that a route
-## reaches on foot (streets, rooms, upper floors, the roofs with stairs), and from every gate to the
-## arcade's roof (a climb), a robot comes close enough to hit within RUN_S. All of them walk at once
-## (robots don't block each other) through the same doors, so leaves stand open in their way too.
-## Places only a climb reaches are counted (INFO), not judged.
+## Robots get to a player who stands still, anywhere on the small map (docs/decisions/2026-12-07-
+## scrapyard-mode.md, "Smarter robots", "Wall climbing"): from the gates to every spot players can
+## spawn on (streets, rooms, upper floors, every roof), and from every gate to the arcade's roof, a
+## robot comes close enough to hit within RUN_S. All of them walk at once (robots don't block each
+## other) through the same doors, so leaves stand open in their way too.
 ##   tests/tools/run_headless.sh robot_reach_check
 ## Exits 0 on a pass. REACH_SEED picks another run of the robots' side-steps.
 
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const STANDARD: RobotKind = preload("res://modes/scrapyard/standard.tres")
-const RUN_S: float = 60.0
+const RUN_S: float = 40.0
 ## Robots sent up the arcade's wall, and how long they get from the gate: a robot that fumbles at the
 ## wall's foot takes far longer.
 const ROOF_ROBOTS: int = 24
@@ -43,8 +42,9 @@ func _run() -> void:
 		await get_tree().physics_frame
 	var nav: ScrapyardNav = ScrapyardNav.new()
 	add_child(nav)
+	nav.routes_per_frame = 30  # far more robots than a match has
 	nav.bake(arena)
-	while not nav.is_ready():
+	while not nav.climbs_ready():
 		await get_tree().physics_frame
 	var doors: DoorSystem = DoorSystem.find(get_tree())
 	var arcade: Building = arena.get_node(^"Buildings/Arcade") as Building
@@ -61,6 +61,7 @@ func _run() -> void:
 	var roof: Vector3 = Vector3(32.0, arcade.roof_height(), 11.5)
 	for k: int in ROOF_ROBOTS:
 		var r: Robot = Robot.create(STANDARD, nav)
+		r.id = k
 		r.doors = doors
 		add_child(r)
 		var spread: Vector3 = Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * ScrapyardMatch.GATE_SPREAD
@@ -70,13 +71,9 @@ func _run() -> void:
 		names.append("gate %d to the arcade's roof" % (k % gates.size()))
 		took.append(-1.0)
 		within.append(ROOF_S)
-	var climbs: int = 0
 	for k: int in field.size():
-		var route: PackedVector3Array = nav.path(gates[k % gates.size()], field[k])
-		if route.is_empty() or route[-1].distance_to(field[k]) > Robot.REPATH_MOVE:
-			climbs += 1
-			continue
 		var r: Robot = Robot.create(STANDARD, nav)
+		r.id = k
 		r.doors = doors
 		add_child(r)
 		r.global_position = gates[k % gates.size()] + Vector3.UP * 0.1
@@ -86,7 +83,6 @@ func _run() -> void:
 		took.append(-1.0)
 		within.append(RUN_S)
 	_check(walkers.size() > gates.size() * 4, "robots for every gate and place (%d)" % walkers.size())
-	print("INFO %d spawn spots on foot, %d only by a climb" % [field.size() - climbs, climbs])
 	var dt: float = 1.0 / 60.0
 	var t: float = 0.0
 	var left: int = walkers.size()

@@ -2,7 +2,9 @@ class_name ScrapyardNav
 extends Node
 ## Scrapyard's ground routes (docs/decisions/2026-12-07-scrapyard-mode.md): a navigation mesh baked
 ## on the server from the arena's own collision when the match starts, so it always matches the map
-## as built. Robots walk it for streets, doorways and stairs; walls are theirs to climb (Robot).
+## as built. Robots walk it for streets, doorways and stairs, and climb and drop where
+## ScrapyardClimbs found a way: those join the mesh as links, so a route (route()) takes a wall
+## whenever that is shorter than the stairs.
 ## Server only, and outside netfox rollback: players' games never bake or query it.
 
 ## Collision layers a robot can stand on or is stopped by (Motor.L_FLOOR | L_WALL | L_SOLID).
@@ -11,33 +13,52 @@ const WORLD_MASK: int = 1 | 2 | 16
 ## Robot body the mesh is cut for (m): wider than the robots' collision capsule (Robot.BODY_RADIUS),
 ## so routes keep clear of the corners a capsule would catch on.
 @export var agent_radius: float = 0.4
+## Routes answered in one physics frame at most (take_turn): a wave asking all at once would hitch.
+## Enough for ScrapyardMatch.ROBOT_CAP robots asking every Robot.REPATH_S.
+@export var routes_per_frame: int = 3
 @export var agent_height: float = 1.6
 ## Steps this high are walked, not climbed (m). Stairs are slopes (2026-12-05-stairs-slide-as-slopes).
 @export var agent_step: float = 0.3
 @export var agent_slope: float = 46.0
-@export var cell_size: float = 0.2
+## Fine enough that the gaps past furniture stay open: at 0.2 m three rooms on the small map were cut off.
+@export var cell_size: float = 0.1
 
-## Climb spots (climb_spot): rays from this many directions, starting this far out (m); a foot
-## stands this far out from its wall (m).
-const CLIMB_ANGLES: int = 24
-const CLIMB_REACH: float = 20.0
-const CLIMB_FOOT: float = 0.8
-## The wall at a climb spot is solid this far (m) to each side of it, at knee height and this much
-## higher (m): not the dressing in a doorway, which robots would walk past and indoors.
-const CLIMB_HALF_WIDTH: float = 0.6
-const CLIMB_SOLID_UP: float = 1.2
-## Climb spots are cached per target on a grid this coarse (m).
-const CLIMB_CACHE_CELL: float = 2.0
+## The climbs are looked for after the bake, this long each physics frame (ms).
+const CLIMB_WORK_MS: float = 6.0
+## What a climb costs a route, in meters walked: starting one, each meter up (robots climb that much
+## slower than they run) and each meter of falling.
+const CLIMB_ENTER: float = 1.0
+const CLIMB_UP: float = 1.45
+const CLIMB_FALL: float = 0.5
+## Navigation layers: the mesh, climbs by the way their wall faces (4 from LAYER_SIDE on), and drops.
+const LAYER_MESH: int = 1
+const LAYER_SIDE: int = 2
+const LAYER_DROP: int = 32
+const LAYERS_ALL: int = 63
+
+
+## A way to a place: points to walk to in turn, and the climb that starts at a point, if any.
+class Route:
+	var points: PackedVector3Array = PackedVector3Array()
+	var climbs: Dictionary[int, ScrapyardClimbs.Climb] = {}
+	var cost: float = 0.0  ## m walked, climbs counted as CLIMB_*
+
+	func goes_up() -> bool:
+		return climbs.values().any(func(c: ScrapyardClimbs.Climb) -> bool: return c.rise >= 1.0)
 
 var _map: RID
 var _region: RID
 var _mesh: NavigationMesh
-var _climb_cache: Dictionary[Vector3i, Vector3] = {}
+var _finder: ScrapyardClimbs  ## while it is still looking for climbs
+var _turn_frame: int = -1
+var _turns: int = 0
+var _links: Dictionary[RID, ScrapyardClimbs.Climb] = {}
 
 
 ## Bakes the mesh from every static collider under `root` on `mask`. Returns false when nothing
-## walkable was found.
-func bake(root: Node3D, mask: int = WORLD_MASK) -> bool:
+## walkable was found. With `climbing`, the climbs are looked for over the next frames
+## (climbs_ready).
+func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
 	_mesh = NavigationMesh.new()
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_mesh.geometry_collision_mask = mask
@@ -53,7 +74,6 @@ func bake(root: Node3D, mask: int = WORLD_MASK) -> bool:
 	if _mesh.get_polygon_count() == 0:
 		return false
 	_free_map()
-	_climb_cache.clear()
 	_map = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(_map, cell_size)
 	NavigationServer3D.map_set_cell_height(_map, cell_size)
@@ -65,7 +85,90 @@ func bake(root: Node3D, mask: int = WORLD_MASK) -> bool:
 	NavigationServer3D.region_set_map(_region, _map)
 	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
 	NavigationServer3D.map_force_update(_map)
+	_finder = ScrapyardClimbs.new(root.get_world_3d().direct_space_state, _mesh, closest) if climbing else null
 	return true
+
+
+func _physics_process(_delta: float) -> void:
+	if _finder != null and is_ready():
+		_find_climbs(CLIMB_WORK_MS)
+
+
+## Looks for climbs for `msec` ms; once all are found, they join the mesh.
+func _find_climbs(msec: float) -> void:
+	_finder.work(msec)
+	if not _finder.done():
+		return
+	_drop_sealed()
+	for c: ScrapyardClimbs.Climb in _finder.climbs:
+		var link: RID = NavigationServer3D.link_create()
+		NavigationServer3D.link_set_map(link, _map)
+		NavigationServer3D.link_set_bidirectional(link, false)
+		NavigationServer3D.link_set_start_position(link, c.foot)
+		NavigationServer3D.link_set_end_position(link, c.top)
+		NavigationServer3D.link_set_enter_cost(link, CLIMB_ENTER)
+		NavigationServer3D.link_set_travel_cost(link, _climb_cost(c) / maxf(c.foot.distance_to(c.top), 0.1))
+		NavigationServer3D.link_set_navigation_layers(link, _climb_layer(c))
+		_links[link] = c
+	_finder = null
+	NavigationServer3D.map_force_update(_map)
+
+
+## Takes the mesh's sealed-off parts out (tops and closets neither stairs nor a climb reach from its
+## biggest part). A search for a place in one would go through the whole map and end nowhere useful;
+## without them it ends at the nearest place a robot can get to.
+func _drop_sealed() -> void:
+	var parts: NavParts = NavParts.new(_mesh)
+	var ways: Array[Vector2i] = []
+	for c: ScrapyardClimbs.Climb in _finder.climbs:
+		ways.append(Vector2i(parts.at(c.foot), parts.at(c.top)))
+	var reached: Dictionary[int, bool] = {parts.biggest(): true}
+	var grew: bool = true
+	while grew:
+		grew = false
+		for w: Vector2i in ways:
+			if reached.has(w.x) and not reached.has(w.y):
+				reached[w.y] = true
+				grew = true
+	var kept: Array[PackedInt32Array] = []
+	for i: int in parts.of.size():
+		if reached.has(parts.of[i]):
+			kept.append(_mesh.get_polygon(i))
+	_mesh.clear_polygons()
+	for polygon: PackedInt32Array in kept:
+		_mesh.add_polygon(polygon)
+	_finder.climbs = _finder.climbs.filter(func(c: ScrapyardClimbs.Climb) -> bool: return reached.has(parts.at(c.foot)))
+	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
+
+
+## True if a robot may ask for a route in this physics frame (routes_per_frame of them may).
+func take_turn() -> bool:
+	var frame: int = Engine.get_physics_frames()
+	if frame != _turn_frame:
+		_turn_frame = frame
+		_turns = 0
+	_turns += 1
+	return _turns <= routes_per_frame
+
+
+## Every climb is found and joined (or none were asked for).
+func climbs_ready() -> bool:
+	return is_ready() and _finder == null
+
+
+func climb_count() -> int:
+	return _links.size()
+
+
+static func _climb_cost(c: ScrapyardClimbs.Climb) -> float:
+	var flat: float = Vector2(c.top.x - c.foot.x, c.top.z - c.foot.z).length()
+	return flat + c.rise * CLIMB_UP + maxf(c.foot.y + c.rise - c.top.y, 0.0) * CLIMB_FALL
+
+
+static func _climb_layer(c: ScrapyardClimbs.Climb) -> int:
+	if c.rise < 1.0:
+		return LAYER_DROP
+	return LAYER_SIDE << (roundi(atan2(c.wall.z, c.wall.x) / (PI * 0.5)) & 3)
 
 
 ## Robot entry points: one per street end that runs through the border (CityStreets.gates()),
@@ -97,63 +200,52 @@ func polygon_count() -> int:
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if not _map.is_valid():
 		return PackedVector3Array()
-	return NavigationServer3D.map_get_path(_map, from, to, true)
+	return NavigationServer3D.map_get_path(_map, from, to, true, LAYER_MESH)
 
 
-## Where to start climbing for a target up where no route goes (a roof without stairs): the foot
-## of an outside wall under it. Rays at knee height run in from CLIMB_ANGLES directions,
-## CLIMB_REACH m out, towards the spot under the target; each first wall they meet gives a foot
-## just in front of it, kept when it is walkable, the wall there is wide enough (_solid_wall) and it
-## has open sky above it up past the target (so the climb never goes into a ceiling or an
-## overhang). The foot nearest the target wins: walking
-## straight from it at the target meets that same wall. `target` itself when no foot qualifies.
-func climb_spot(target: Vector3) -> Vector3:
-	var key: Vector3i = Vector3i((target / CLIMB_CACHE_CELL).round())
-	if _climb_cache.has(key):
-		return _climb_cache[key]
-	var spot: Vector3 = target
-	var space: PhysicsDirectSpaceState3D = get_viewport().find_world_3d().direct_space_state if is_inside_tree() else null
-	if space != null and _map.is_valid():
-		var best_d: float = INF
-		for i: int in CLIMB_ANGLES:
-			var a: float = TAU * float(i) / float(CLIMB_ANGLES)
-			var out: Vector3 = closest(Vector3(target.x + cos(a) * CLIMB_REACH, 0.0, target.z + sin(a) * CLIMB_REACH))
-			var knee: float = out.y + 0.5
-			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(
-					Vector3(out.x, knee, out.z), Vector3(target.x, knee, target.z), WORLD_MASK))
-			if hit.is_empty():
-				continue
-			var n: Vector3 = hit["normal"] as Vector3
-			n.y = 0.0
-			if n.length() < 0.5:
-				continue
-			var w: Vector3 = hit["position"] as Vector3
-			var foot: Vector3 = closest(w + n.normalized() * CLIMB_FOOT)
-			if Vector2(foot.x - w.x, foot.z - w.z).length() > CLIMB_FOOT + 0.75 or foot.y > target.y - 1.0:
-				continue
-			if not _solid_wall(space, w, n.normalized()):
-				continue
-			var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.5, Vector3(foot.x, target.y + 2.0, foot.z), WORLD_MASK)
-			if not space.intersect_ray(up).is_empty():
-				continue
-			var d: float = Vector2(w.x - target.x, w.z - target.z).length()
-			if d < best_d:
-				best_d = d
-				spot = foot
-	_climb_cache[key] = spot
-	return spot
+## The quickest way from `from` towards `to`, climbs and drops included. A way that climbs is
+## swapped for one over walls facing the two ways `side` (0..3) picks, when that costs at most
+## `detour` m more: robots sent at one roof come over several of its edges.
+func route(from: Vector3, to: Vector3, side: int = 0, detour: float = 0.0) -> Route:
+	var best: Route = _route(from, to, LAYERS_ALL)
+	if not best.goes_up():
+		return best
+	# The engine's search weighs whole mesh polygons, so it may take a wall over shorter stairs.
+	var walk: Route = _route(from, to, LAYER_MESH | LAYER_DROP)
+	if _as_good(walk, best, 0.0):
+		return walk
+	var sides: int = LAYER_SIDE << (side & 3) | LAYER_SIDE << ((side + 1) & 3)
+	var other: Route = _route(from, to, LAYER_MESH | LAYER_DROP | sides) if detour > 0.0 else walk
+	return other if _as_good(other, best, detour) else best
 
 
-## Wall stands on both sides of `w` (a point on it, `n` its flat outward normal) and above: see
-## CLIMB_HALF_WIDTH.
-func _solid_wall(space: PhysicsDirectSpaceState3D, w: Vector3, n: Vector3) -> bool:
-	var side: Vector3 = n.cross(Vector3.UP) * CLIMB_HALF_WIDTH
-	for h: float in [0.0, CLIMB_SOLID_UP]:
-		for s: float in [-1.0, 0.0, 1.0]:
-			var at: Vector3 = w + side * s + Vector3.UP * h
-			if space.intersect_ray(PhysicsRayQueryParameters3D.create(at + n * CLIMB_FOOT, at - n * CLIMB_FOOT, WORLD_MASK)).is_empty():
-				return false
-	return true
+## Route `a` ends where `b` does and costs at most `more` m more.
+static func _as_good(a: Route, b: Route, more: float) -> bool:
+	return not a.points.is_empty() and a.points[-1].distance_to(b.points[-1]) <= 1.0 and a.cost <= b.cost + more
+
+
+func _route(from: Vector3, to: Vector3, layers: int) -> Route:
+	var out: Route = Route.new()
+	if not _map.is_valid():
+		return out
+	var ask: NavigationPathQueryParameters3D = NavigationPathQueryParameters3D.new()
+	ask.map = _map
+	ask.start_position = from
+	ask.target_position = to
+	ask.navigation_layers = layers
+	ask.metadata_flags = NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_TYPES | NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_RIDS
+	var found: NavigationPathQueryResult3D = NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(ask, found)
+	out.points = found.path
+	var rids: Array[RID] = found.path_rids
+	for i: int in out.points.size() - 1:
+		var c: ScrapyardClimbs.Climb = _links.get(rids[i])
+		if c != null and out.points[i].distance_to(c.foot) < 0.6 and out.points[i + 1].distance_to(c.top) < 0.6:
+			out.climbs[i] = c
+			out.cost += CLIMB_ENTER + _climb_cost(c)
+		else:
+			out.cost += out.points[i].distance_to(out.points[i + 1])
+	return out
 
 
 ## The nearest walkable point to `at`.
@@ -166,6 +258,10 @@ func _exit_tree() -> void:
 
 
 func _free_map() -> void:
+	for link: RID in _links:
+		NavigationServer3D.free_rid(link)
+	_links.clear()
+	_finder = null
 	if _region.is_valid():
 		NavigationServer3D.free_rid(_region)
 	if _map.is_valid():

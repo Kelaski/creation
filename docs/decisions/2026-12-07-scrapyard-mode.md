@@ -132,3 +132,11 @@ Rejected: no bonuses from robots (Cooldown on Kill and Reloader would do nothing
 | When it kicks in | Ramps up: plain robots in waves 1 and 2, flanking and dodging from wave 3 | Everything from wave 1 |
 
 The numbers are exports on `RobotTactics` (`modes/scrapyard/robot_tactics.gd`), all tunable.
+
+Climbing as built (2026-12-10): after the bake, `ScrapyardClimbs` tries a robot-sized body up, over
+and down every edge of the walking mesh (about 1 s of work, 6 ms a frame, in the first break), and
+each way found joins the mesh with its cost. The robot follows that exact line, so it can't jam under
+an eave. A route is compared with the stairs-only one and the cheaper wins. This replaces heading
+straight at the target and climbing whatever is in the way, which is left only for spots off the
+mesh. The mesh is baked finer (0.1 m), which joined three rooms that were cut off. No map geometry
+changed. `robot_reach_check`: robots get to all 1,200 spawn spots of the small map within 40 s.

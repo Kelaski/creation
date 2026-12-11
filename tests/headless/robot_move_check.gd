@@ -47,7 +47,7 @@ func _run() -> void:
 	_nav = ScrapyardNav.new()
 	add_child(_nav)
 	_nav.bake(_arena)
-	while not _nav.is_ready():
+	while not _nav.climbs_ready():
 		await get_tree().physics_frame
 	var gates: Array[Vector3] = ScrapyardNav.gate_points(_arena, 3.0)
 	_doors = DoorSystem.find(get_tree())

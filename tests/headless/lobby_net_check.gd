@@ -500,7 +500,7 @@ func _shoot_host() -> bool:
 	_check(ok, "4. a: the doors the host opened stand open here")
 	var nav: ScrapyardNav = ScrapyardNav.new()
 	_match().add_child(nav)
-	_check(nav.bake(_match().get_node(^"Arena") as Node3D, ScrapyardNav.WORLD_MASK | Door.L_DOOR), "4. a: the map's routes were baked")
+	_check(nav.bake(_match().get_node(^"Arena") as Node3D, ScrapyardNav.WORLD_MASK | Door.L_DOOR, false), "4. a: the map's routes were baked")
 	var route: PackedVector3Array = PackedVector3Array()
 	var route_i: int = 0
 	var route_at: int = 0
