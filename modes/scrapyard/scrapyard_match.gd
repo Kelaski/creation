@@ -3,8 +3,8 @@ extends Node
 ## Scrapyard's run (docs/decisions/2026-12-07-scrapyard-mode.md): a short break, then waves of
 ## robots coming in at the edge gates, a BREAK of break_seconds after each cleared wave, until
 ## everyone is dead at once. The server runs it all: it bakes ScrapyardNav, spawns robots through
-## RobotSwarm (never more than ROBOT_CAP alive; the rest of the wave queues at the gates), points
-## each robot at the nearest living player, and counts kills. Players' games get the phase, wave
+## RobotSwarm (never more than ROBOT_CAP alive; the rest of the wave queues at the gates), gives
+## each robot a player to chase (RobotChase), and counts kills. Players' games get the phase, wave
 ## and robots left. Outside netfox rollback. Same node path on every game.
 
 ## The phase or wave changed (every game).
@@ -37,6 +37,7 @@ const ROBOT_WEAPON: String = "robot"
 @export var break_seconds: float = 10.0
 @export var first_break_seconds: float = 5.0
 @export var waves: ScrapyardWaves = ScrapyardWaves.new()
+@export var tactics: RobotTactics = RobotTactics.new()
 
 ## Server: the arena the run is on (its collision is baked into the routes; its streets' gates are
 ## the robots' entry points).
@@ -155,6 +156,7 @@ func robot_hit(id: int, attacker: int, amount: float, head: bool = false) -> boo
 	if r == null or amount <= 0.0 or phase == Phase.OVER:
 		return false
 	r.hp -= amount
+	r.chase.hurt(attacker)
 	var dead: bool = r.hp <= 0.0
 	_confirm_hit(attacker, id, amount, head, dead)
 	if not dead:
@@ -219,7 +221,7 @@ func _physics_process(delta: float) -> void:
 			_retarget_t -= delta
 			if _retarget_t <= 0.0:
 				_retarget_t = RETARGET_S
-				_retarget()
+				retarget(RETARGET_S)
 			if _queue.is_empty() and swarm.alive_count() == 0:
 				wave_cleared.emit(wave)
 				_set_phase(Phase.BREAK, break_seconds)
@@ -235,7 +237,7 @@ func _spawn_step(delta: float) -> void:
 	var r: Robot = swarm.spawn(kind_id, _entry_point())
 	r.hp = r.kind.max_hp * waves.hp_mult(wave)
 	spawned_this_wave += 1
-	_retarget_one(r, players.call() as Dictionary)
+	retarget(0.0)
 
 
 ## A gate out of the players' view when there is one (the next such in turn), spread along it.
@@ -258,19 +260,22 @@ func _entry_point() -> Vector3:
 	return g + side * randf_range(-GATE_SPREAD, GATE_SPREAD) + Vector3.UP * 0.1
 
 
-func _retarget() -> void:
+## Server: every robot's player, `delta` seconds on from the last time (RobotChase), and where that
+## player stands now.
+func retarget(delta: float) -> void:
 	var at: Dictionary = players.call() as Dictionary
-	for r: Robot in swarm.robots():
-		_retarget_one(r, at)
-
-
-func _retarget_one(r: Robot, at: Dictionary) -> void:
-	var best: float = INF
-	for p: Vector3 in at.values():
-		var d: float = r.global_position.distance_squared_to(p)
-		if d < best:
-			best = d
-			r.target = p
+	var robots: Array[Robot] = swarm.robots()
+	var loads: Dictionary[int, int] = {}
+	for r: Robot in robots:
+		loads[r.chase.id] = loads.get(r.chase.id, 0) + 1
+	for r: Robot in robots:
+		var was: int = r.chase.id
+		r.chase.step(delta, r.global_position, at, loads, tactics)
+		if r.chase.id != was:
+			loads[was] -= 1
+			loads[r.chase.id] = loads.get(r.chase.id, 0) + 1
+		if at.has(r.chase.id):
+			r.target = at[r.chase.id]
 
 
 ## Server: the living players' feet; cloaked ones only when nobody else is left.

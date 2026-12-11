@@ -45,6 +45,8 @@ var kind: RobotKind
 var hp: float = 0.0
 ## Where the robot is going (a player, usually). The swarm sets it.
 var target: Vector3 = Vector3.ZERO
+## Which player it chases (the match moves it on).
+var chase: RobotChase = RobotChase.new()
 var move_state: Move = Move.FALL
 ## Added to the climb speed while others climb the same wall (the pile; the swarm sets it).
 var climb_bonus: float = 0.0

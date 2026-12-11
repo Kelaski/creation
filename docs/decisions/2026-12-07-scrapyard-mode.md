@@ -118,3 +118,17 @@ a robot kill counts like a player kill for the killer's ability kill bonuses (Co
 full reset, Reloader, Killstreak; `Combat.credit_kill`). `2026-12-09-cooldown-on-kill.md` doesn't
 say. The kill heal stays for player kills only, since it would change how hard waves are.
 Rejected: no bonuses from robots (Cooldown on Kill and Reloader would do nothing in Scrapyard).
+
+## Smarter robots, 2026-12-10 (**confirmed by keter**: "all recommendations")
+
+| Question | Chosen, as keter read it | Rejected |
+|---|---|---|
+| Who sneaks? | Runners only, about a third of each wave, while the rest push the front | Any robot kind can flank |
+| Sneak tell | Flankers approach slowly and quietly out of your view, then rev up with a sound and sprint from about 8 m | Silent all the way |
+| Target switching | A robot keeps its target until it dies, cloaks or gets out of reach, or until another player damages it or comes much closer, and robots spread evenly across players | Always chase the nearest player |
+| Wall climbing | Every kind climbs whenever the wall is shorter than the stairs, heavies slowly, and robots drop onto players below | Heavies never climb |
+| Extras | Robots surround you instead of queueing in a line, and runners sidestep when shot from range | Only what keter listed; heavies smashing doors open and blocking doorways |
+| Headshots on robots | Same headshot rule as players (as already built) | No headshots on robots |
+| When it kicks in | Ramps up: plain robots in waves 1 and 2, flanking and dodging from wave 3 | Everything from wave 1 |
+
+The numbers are exports on `RobotTactics` (`modes/scrapyard/robot_tactics.gd`), all tunable.
