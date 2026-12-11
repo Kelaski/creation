@@ -27,6 +27,15 @@ static func name_of(id: int) -> String:
 	return NAMES[(id - FIRST_ID) % NAMES.size()] if is_bot(id) else ""
 
 
+## The tactics every bot plays by (trained by self-play: tools/bots/train_tactics.py).
+const TACTICS_PATH: String = "res://bots/tactics.tres"
+
+
+static func tactics() -> BotTactics:
+	var t: BotTactics = load(TACTICS_PATH) as BotTactics if ResourceLoader.exists(TACTICS_PATH) else null
+	return t if t != null else BotTactics.new()
+
+
 static func valid_level(level: String) -> bool:
 	return level in LEVELS
 

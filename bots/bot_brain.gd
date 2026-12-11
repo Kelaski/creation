@@ -9,15 +9,9 @@ extends Node
 
 ## It looks around and decides every THINK_TICKS ticks (31 ms at 128 Hz); hands and feet move every tick.
 const THINK_TICKS: int = 4
-## After losing sight of a target it keeps firing where they were for up to this long (s), then hunts.
-## A straight of route this long (m) is worth a bat swing's dash.
-const BAT_DASH_RUN: float = 6.0
-const SUPPRESS_TIME: float = 0.8
 ## Roaming: goals at least this far away (m), given up after this long (s).
 const ROAM_MIN: float = 14.0
 const ROAM_TIME: float = 25.0
-## Below this share of health, with the counter roll, it backs off while it fights.
-const RETREAT_HP: float = 0.3
 
 var player: Player
 var combat: Combat
@@ -55,6 +49,15 @@ var _reload_was: bool = false
 var _counter: Dictionary[int, bool] = {}  ## enemy id -> plays the counter to them (rolled once per life of theirs)
 var _target_clear: bool = false
 var _now: float = 0.0
+var tactics: BotTactics = BotTactics.new()
+
+
+## The tactics this bot plays by (every bot's are Bots.tactics(); the trainer gives some others).
+func set_tactics(with: BotTactics) -> void:
+	tactics = with
+	gun.t = with
+	move.t = with
+	ability.t = with
 
 
 func setup(p: Player, with_combat: Combat, with_nav: BotNav, bot_level: String, with_mode: BotMode) -> void:
@@ -63,6 +66,7 @@ func setup(p: Player, with_combat: Combat, with_nav: BotNav, bot_level: String, 
 	nav = with_nav
 	level = bot_level
 	skill = Bots.skill(bot_level)
+	set_tactics(Bots.tactics())
 	mode = with_mode
 	_id = p.input.player_id()
 	_phase = _id % THINK_TICKS  # bots think on different ticks
@@ -134,12 +138,12 @@ func _think(dt: float) -> void:
 		_target_clear = true
 		if not _counter.has(target.id):
 			_counter[target.id] = rng.randf() < skill.counter_use
-	if _lost != null and _now - _lost_at < SUPPRESS_TIME:
+	if _lost != null and _now - _lost_at < tactics.suppress_time:
 		var spot: Vector3 = _lost.last_pos + Vector3(0.0, BotSenses.CHEST, 0.0)
 		var q := PhysicsRayQueryParameters3D.create(eye, spot, BotSenses.SIGHT_MASK, [player.get_rid()])
 		_lost_clear = player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	lead = senses.best_lead(player.global_position, _now, skill)
-	retreating = target != null and hp < RETREAT_HP and _counter.get(target.id, false) \
+	retreating = target != null and hp < tactics.retreat_hp and _counter.get(target.id, false) \
 			and not BotGun.rushes(player.weapon.weapon_id)
 	_pick_goal()
 	ability.think(_situation())
@@ -216,7 +220,7 @@ func _straight_ahead() -> float:
 func _bat_dash(eye: Vector3, look_point: Vector3, live: bool) -> void:
 	if not live or not skill.slides or player.weapon.weapon_id != "bat" or player.weapon.fire_cd > 0.0 or player.weapon.swing_t > 0.0:
 		return
-	if move.run_ahead < BAT_DASH_RUN or move.escape != Vector3.INF or _now < ability.look_until:
+	if move.run_ahead < tactics.bat_dash_run or move.escape != Vector3.INF or _now < ability.look_until:
 		return
 	var a: Vector2 = BotGun.angles_to(eye, look_point)
 	if aim.error_deg(a.x, a.y) < 15.0 and absf(rad_to_deg(aim.pitch)) < 12.0:
@@ -247,12 +251,12 @@ func _act(dt: float, frozen: bool) -> void:
 		var a: Vector2 = BotGun.angles_to(eye, ap)
 		gun.decide(player, true, aim.error_deg(a.x, a.y), dist, _target_clear, not live or _hold_fire(p, dist),
 				aim.flicking(), _now, dt, skill)
-	elif _lost != null and _now - _lost_at < SUPPRESS_TIME * (0.5 + skill.counter_use) and is_instance_valid(_lost.player) and _lost.player.life.alive:
+	elif _lost != null and _now - _lost_at < tactics.suppress_time * (0.5 + skill.counter_use) and is_instance_valid(_lost.player) and _lost.player.life.alive:
 		# Lost them (a corner, a cloak, a Warp): keep on where they were going for a moment.
 		var guess: Vector3 = _lost.last_pos + _lost.last_vel * minf(_now - _lost_at, 0.3)
 		var ap: Vector3 = guess + Vector3(0.0, BotSenses.CHEST, 0.0)
 		var dist: float = eye.distance_to(ap)
-		move.fight(player, guess, BotGun.want_range(player.weapon.weapon_id), _now, dt, skill, false)
+		move.fight(player, guess, gun.want_range(player.weapon.weapon_id), _now, dt, skill, false)
 		look_point = ap
 		steady = 1.0
 		var a: Vector2 = BotGun.angles_to(eye, ap)
@@ -298,18 +302,18 @@ func _glance(ahead: Vector3, eye: Vector3) -> Vector3:
 ## The range to fight `p` at: the weapon's own, moved by the counter to theirs.
 func _fight_range(p: Player) -> float:
 	var mine: String = player.weapon.weapon_id
-	var r: float = BotGun.want_range(mine)
+	var r: float = gun.want_range(mine)
 	if not _counter.get(p.input.player_id(), false):
 		return r
 	match p.weapon.weapon_id:
 		"bat":
-			r = maxf(r, 10.0) if mine != "bat" else r  # keep a bat at arm's length
+			r = maxf(r, tactics.vs_bat_range) if mine != "bat" else r  # keep a bat at arm's length
 		"shotgun":
-			r = maxf(r, 16.0) if not BotGun.rushes(mine) else r  # out of a shotgun's range
+			r = maxf(r, tactics.vs_shotgun_range) if not BotGun.rushes(mine) else r  # out of a shotgun's range
 		"sniper":
-			r = minf(r, 10.0) if mine != "sniper" else r  # crowd a sniper
+			r = minf(r, tactics.vs_sniper_range) if mine != "sniper" else r  # crowd a sniper
 	if retreating:
-		r += 12.0
+		r += tactics.retreat_range
 	return r
 
 
@@ -317,7 +321,7 @@ func _rush(p: Player, dist: float) -> bool:
 	var mine: String = player.weapon.weapon_id
 	if mine == "bat":
 		return true
-	return mine == "shotgun" and dist > BotGun.want_range(mine) * 1.3
+	return mine == "shotgun" and dist > gun.want_range(mine) * 1.3
 
 
 ## Reasons to keep the finger off the trigger: their Bubble with a slow gun (wait it out rather
@@ -329,7 +333,7 @@ func _hold_fire(p: Player, dist: float) -> bool:
 	if _counter.get(p.input.player_id(), false) and combat != null and combat.bubble_up(p.input.player_id()) \
 			and (mine == "sniper" or mine == "gl"):
 		return true
-	if player.slots.invis_t > 0.0 and dist > maxf(BotGun.want_range(mine), 6.0) * 1.2 and _now - hurt_at > 1.0:
+	if player.slots.invis_t > 0.0 and dist > maxf(gun.want_range(mine), 6.0) * 1.2 and _now - hurt_at > 1.0:
 		return true  # cloaked: get close before giving it away
 	return false
 

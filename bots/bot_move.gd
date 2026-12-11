@@ -17,18 +17,15 @@ const STUCK_DIST: float = 0.35
 const STUCK_GIVE_UP: int = 6
 ## Slides while traveling: at least this fast, with this much straight route ahead (m).
 const SLIDE_MIN_SPEED: float = 6.2
-## A route that ends this far from its goal (m), with the goal at least this much lower, is a drop.
-## A bat bot this close to its target at speed runs on past instead of turning on the spot (m).
-const BAT_PASS: float = 4.5
 const DROP_GAP: float = 3.0
 const DROP_HEIGHT: float = 1.0
 ## Seconds-long tries at one way out of a cut-off place before looking for another.
 const ESCAPE_TRIES: int = 3
 ## ...and seconds off the floor on the way out before giving that way up.
 const ESCAPE_AIR_MAX: float = 1.6
-const SLIDE_STRAIGHT: float = 9.0
 
 var nav: BotNav
+var t: BotTactics = BotTactics.new()
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 # --- This tick's decision (the brain reads these)
@@ -158,17 +155,17 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 	var right: Vector3 = fwd.cross(Vector3.UP)
 	if now >= _strafe_until:
 		_strafe = -_strafe if rng.randf() < 0.8 else _strafe
-		_strafe_until = now + rng.randf_range(0.3, 1.1) * lerpf(1.6, 0.8, skill.evasion)
+		_strafe_until = now + rng.randf_range(t.strafe_min, maxf(t.strafe_min, t.strafe_max)) * lerpf(1.6, 0.8, skill.evasion)
 		if rng.randf() > skill.evasion:
 			_strafe_pause_until = now + rng.randf_range(0.2, 0.7)  # stands and shoots for a moment
 	var side: float = 0.0 if now < _strafe_pause_until else _strafe
 	var along: float = 0.0
 	if rush:
 		along = 1.0
-		side *= 0.35
-	elif dist > want_range * 1.25 + 1.0:
+		side *= t.rush_side
+	elif dist > want_range * t.hold_far + 1.0:
 		along = 0.8
-	elif dist < want_range * 0.6:
+	elif dist < want_range * t.hold_near:
 		along = -0.7
 	var bat: bool = rush and me.weapon.weapon_id == "bat"
 	if bat and me.weapon.fire_cd > 0.0 and me.weapon.swing_t <= 0.0 and dist < 7.0:
@@ -185,7 +182,7 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 	if along < 0.0 and nav != null and not nav.walkable(pos - fwd * 1.3):
 		w -= fwd * along  # backed against something: sideways only
 	wish = w.normalized() if w.length() > 0.05 else Vector3.ZERO
-	if bat and dist < BAT_PASS and _speed(me) > me.motor.tuning.sprint:
+	if bat and dist < t.bat_pass and _speed(me) > me.motor.tuning.sprint:
 		# Fast and on top of them: carry the speed on through and past (turning back here would
 		# throw it away), then curve round for the next swing.
 		var on: Vector3 = Vector3(me.velocity.x, 0.0, me.velocity.z).normalized()
@@ -295,7 +292,7 @@ func _travel_slide(me: Player, now: float, skill: BotSkill, to_corner: float) ->
 			jump = true
 			_hop_ready = false
 		return
-	if m.on_floor_now() and now >= _slide_next and _speed(me) > SLIDE_MIN_SPEED and to_corner > SLIDE_STRAIGHT:
+	if m.on_floor_now() and now >= _slide_next and _speed(me) > SLIDE_MIN_SPEED and to_corner > t.slide_straight:
 		slide = true
 		_hop_ready = true
 		_slide_next = now + rng.randf_range(2.4, 5.0)

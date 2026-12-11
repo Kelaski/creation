@@ -5,24 +5,11 @@ extends RefCounted
 ## when the trigger goes down (only once the aim is on, after its trigger delay, in bursts with the
 ## rifle at range, scoped with the sniper) and when it reloads. Host only.
 
-## The range each weapon is fought at (m).
-const RANGE: Dictionary[String, float] = {"ar": 15.0, "shotgun": 6.0, "sniper": 32.0, "gl": 14.0, "bat": 0.0}
 ## Half a body's width (m): what "on target" is measured against.
 const BODY_HALF: float = 0.33
-## The rifle is fired in bursts past this range (m).
-const BURST_RANGE: float = 20.0
-## The sniper scopes in past this range, the rifle aims down sights past this one (m).
-const SCOPE_RANGE: float = 7.0
-const RIFLE_ADS_RANGE: float = 22.0
-## The bat swings when the target is this close (m): its reach plus the dash a swing gives.
-const BAT_SWING_RANGE: float = 3.4
-## ...and its hit box stays live for the swing, carried along by the dash: this much of the speed
-## after the dash is added to that range (s). A bat only hurts at speed (BatStats.dmg_speed_min).
-const BAT_CARRY: float = 0.38
-## The shotgun isn't worth firing past this (m).
-const SHOTGUN_MAX: float = 17.0
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var t: BotTactics = BotTactics.new()
 
 # --- This tick's decision
 var fire: bool = false
@@ -48,8 +35,8 @@ func reset() -> void:
 
 
 ## The range this weapon wants (m). True from `rushes` for the ones that close in.
-static func want_range(weapon_id: String) -> float:
-	return float(RANGE.get(weapon_id, 12.0))
+func want_range(weapon_id: String) -> float:
+	return t.want_range(weapon_id)
 
 
 static func rushes(weapon_id: String) -> bool:
@@ -83,7 +70,7 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 	var w: PlayerWeapon = me.weapon
 	var id: String = w.weapon_id
 	reload = false
-	ads = has_target and ((id == "sniper" and dist > SCOPE_RANGE) or (id == "ar" and dist > RIFLE_ADS_RANGE))
+	ads = has_target and ((id == "sniper" and dist > t.scope_range) or (id == "ar" and dist > t.rifle_ads_range))
 	if not has_target:
 		fire = false
 		_intent_for = 0.0
@@ -95,7 +82,7 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 	var on: bool = clear and not hold
 	match id:
 		"shotgun":
-			on = on and dist < SHOTGUN_MAX and off_deg < window + (w.stats() as ShotgunStats).cone * 0.3
+			on = on and dist < t.shotgun_max and off_deg < window + (w.stats() as ShotgunStats).cone * 0.3
 		"gl":
 			on = on and off_deg < 3.0
 		"bat":
@@ -103,7 +90,7 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 			var flat: float = Vector2(me.velocity.x, me.velocity.z).length()
 			var after: float = minf(flat + bat.boost, maxf(bat.boost_cap, flat)) if bat != null else flat
 			# ...or from far off, as the dash that closes the gap (it is ready again on arrival).
-			on = on and off_deg < 20.0 and (dist < BAT_SWING_RANGE + after * BAT_CARRY or dist > after * bat.swing_interval() * 0.8)
+			on = on and off_deg < 20.0 and (dist < t.bat_swing_range + after * t.bat_carry or dist > after * bat.swing_interval() * 0.8)
 		"sniper":
 			on = on and off_deg < window and (not ads or w.ads_t > 0.85) and not flicking
 		_:
@@ -124,9 +111,9 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 		if w.shot_count != _shots_seen:
 			_burst_left -= w.shot_count - _shots_seen
 			_shots_seen = w.shot_count
-		if fire and dist > BURST_RANGE and _burst_left <= 0 and now >= _burst_pause_until:
+		if fire and dist > t.burst_range and _burst_left <= 0 and now >= _burst_pause_until:
 			_burst_pause_until = now + rng.randf_range(0.12, 0.3) * skill.flick_scale
-			_burst_left = rng.randi_range(4, 9)
+			_burst_left = rng.randi_range(roundi(t.burst_min), maxi(roundi(t.burst_min), roundi(t.burst_max)))
 		if now < _burst_pause_until:
 			fire = false
 	else:

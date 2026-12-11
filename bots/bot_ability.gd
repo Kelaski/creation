@@ -24,18 +24,10 @@ class Situation:
 	var nav: BotNav
 
 const USES_PER_SECOND: float = 2.0
-## Warp: closes this gap with a close-range weapon (m), and skips this much straight route.
-const WARP_GAP_MIN: float = 7.0
-const WARP_GAP_MAX: float = 16.0
-const WARP_TRAVEL: float = 13.0
-## Grapple: a wall this far ahead is worth hooking for travel (m).
-const GRAPPLE_MIN: float = 10.0
 const GRAPPLE_HOLD: float = 1.6
-## Phantom: a lead this close across the ground but this many times further by route is behind a wall.
-const PHANTOM_NEAR: float = 16.0
-const PHANTOM_DETOUR: float = 1.8
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var t: BotTactics = BotTactics.new()
 
 # --- This tick's decision
 var press: bool = false
@@ -110,21 +102,21 @@ func think(s: Situation) -> void:
 			var weapon: String = me.weapon.weapon_id
 			if s.target != null and BotGun.rushes(weapon):
 				var d: float = eye.distance_to(s.target.last_pos)
-				if d > WARP_GAP_MIN and d < WARP_GAP_MAX:
+				if d > t.warp_gap_min and d < t.warp_gap_max:
 					_press_next = true  # already looking at them: blink into range
-			elif s.target == null and s.straight_ahead > WARP_TRAVEL:
+			elif s.target == null and s.straight_ahead > t.warp_travel:
 				_press_next = true  # looking down the route: skip a stretch of it
 		"bubble":
-			if s.hurt_ago < 1.2 and (s.target != null or s.hp < 0.7):
+			if s.hurt_ago < t.bubble_hurt_window and (s.target != null or s.hp < t.bubble_hp):
 				_press_next = true
 		"hider":
-			if me.slots.invis_t <= 0.0 and s.target == null and ((s.lead != null and eye.distance_to(s.lead.last_pos) < 45.0) or s.retreating):
+			if me.slots.invis_t <= 0.0 and s.target == null and ((s.lead != null and eye.distance_to(s.lead.last_pos) < t.hider_lead_range) or s.retreating):
 				_press_next = true
 		"uav":
-			if s.target == null and (s.lead == null or s.now - s.lead.last_time > 2.5):
+			if s.target == null and (s.lead == null or s.now - s.lead.last_time > t.uav_stale):
 				_press_next = true
 		"rocket_jump":
-			if not me.slots.rocket_armed and me.motor.on_floor_now() and (s.stuck or (s.target != null and (me.weapon.weapon_id == "gl" or _rushed(s) or (s.hurt_ago < 1.0 and eye.distance_to(s.target.last_pos) < 25.0)))):
+			if not me.slots.rocket_armed and me.motor.on_floor_now() and (s.stuck or (s.target != null and (me.weapon.weapon_id == "gl" or _rushed(s) or (s.hurt_ago < 1.0 and eye.distance_to(s.target.last_pos) < t.rocket_range)))):
 				_press_next = true
 				_jump_at = s.now + 0.12
 		"grapple":
@@ -132,7 +124,7 @@ func think(s: Situation) -> void:
 				return
 			if s.target != null and BotGun.rushes(me.weapon.weapon_id):
 				var d: float = eye.distance_to(s.target.last_pos)
-				if d > 8.0 and d < 24.0:
+				if d > t.grapple_pull_min and d < t.grapple_pull_max:
 					_press_next = true  # hook them: they are yanked in, and so is the bot
 					_hold_until = s.now + 0.9
 			elif s.target == null and s.route_left > 16.0:
@@ -142,7 +134,7 @@ func think(s: Situation) -> void:
 		"phantom":
 			if s.target == null and s.lead != null and me.slots.phasing <= 0.0:
 				var flat: float = Vector2(s.lead.last_pos.x - eye.x, s.lead.last_pos.z - eye.z).length()
-				if flat < PHANTOM_NEAR and absf(s.lead.last_pos.y - me.global_position.y) < 1.5 and s.route_left > flat * PHANTOM_DETOUR:
+				if flat < t.phantom_near and absf(s.lead.last_pos.y - me.global_position.y) < 1.5 and s.route_left > flat * t.phantom_detour:
 					_press_next = true
 					straight_to = s.lead.last_pos
 					go_straight_until = s.now + 2.4
@@ -190,6 +182,6 @@ func _hook_point(me: Player, eye: Vector3) -> Vector3:
 	var dir: Vector3 = (fwd.normalized() + Vector3.UP * 0.28).normalized()
 	var q := PhysicsRayQueryParameters3D.create(eye, eye + dir * (reach - 1.0), Combat.MASK_WALLS, [me.get_rid()])
 	var hit: Dictionary = me.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or eye.distance_to(hit.position) < GRAPPLE_MIN:
+	if hit.is_empty() or eye.distance_to(hit.position) < t.grapple_min:
 		return Vector3.INF
 	return hit.position
