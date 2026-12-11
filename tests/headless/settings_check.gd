@@ -85,6 +85,8 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.crosshair_gap = 7.5
 	GameSettings.crosshair_dot = false
 	GameSettings.crosshair_t = true
+	GameSettings.crosshair_ring = true
+	GameSettings.crosshair_scope_dot = false
 	GameSettings.crosshair_outline = 2
 	GameSettings.crosshair_outline_color = Color(1, 1, 1)
 	GameSettings.save()
@@ -118,6 +120,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1152, 648), 1.25), 1.0), "the UI never outgrows the 1152 x 648 layout")
 	_check(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.75) < hd, "a smaller UI scale shrinks it")
 	_check(GameSettings.crosshair_style == 3 and GameSettings.crosshair_color == Color(1, 0, 1) and is_equal_approx(GameSettings.crosshair_gap, 7.5) 			and not GameSettings.crosshair_dot and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2 and GameSettings.crosshair_outline_color == Color(1, 1, 1), "the crosshair survives a save and a load")
+	_check(GameSettings.crosshair_ring and not GameSettings.crosshair_scope_dot, "the reload ring and scope dot survive a save and a load")
 	GameSettings.max_fps = 999
 	GameSettings.render_scale = 5.0
 	GameSettings.shadows = 7
@@ -340,6 +343,9 @@ func test_settings_screen() -> void:
 	style.item_selected.emit(2)
 	(s.control(&"crosshair_r") as Range).value = 255.0
 	(s.control(&"crosshair_t") as CheckBox).button_pressed = true
+	(s.control(&"crosshair_ring") as CheckBox).button_pressed = true
+	(s.control(&"crosshair_scope_dot") as CheckBox).button_pressed = false
+	_check(GameSettings.crosshair_ring and not GameSettings.crosshair_scope_dot, "the Crosshair tab has the reload ring and the scope dot")
 	var outline := s.control(&"crosshair_outline") as OptionButton
 	outline.select(2)
 	outline.item_selected.emit(2)

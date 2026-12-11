@@ -293,6 +293,8 @@ func _build_crosshair() -> void:
 			func(i: int) -> void: GameSettings.set_value(&"crosshair_style", i))
 	_check(x, &"crosshair_dot", "Center dot")
 	_check(x, &"crosshair_t", "T style")
+	_check(x, &"crosshair_ring", "Reload ring")
+	_check(x, &"crosshair_scope_dot", "Sniper scope red dot")
 	_section(x, "Size")
 	_slider(x, &"crosshair_length", "Length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
 	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
@@ -357,7 +359,7 @@ func refresh_crosshair() -> void:
 	(_controls[&"crosshair_style"] as OptionButton).select(GameSettings.crosshair_style)
 	(_controls[&"crosshair_outline"] as OptionButton).select(GameSettings.crosshair_outline)
 	(_controls[&"crosshair_outline_color"] as ColorPickerButton).color = GameSettings.crosshair_outline_color
-	for s: StringName in [&"crosshair_dot", &"crosshair_t"]:
+	for s: StringName in [&"crosshair_dot", &"crosshair_t", &"crosshair_ring", &"crosshair_scope_dot"]:
 		(_controls[s] as CheckBox).set_pressed_no_signal(bool(GameSettings.value(s)))
 	code_field.text = GameSettings.crosshair_code()
 

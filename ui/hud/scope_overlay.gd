@@ -11,11 +11,26 @@ extends Control
 @export var line_width: float = 1.5
 @export var line_color: Color = Color(0.0, 0.0, 0.0, 0.95)
 @export var edge_color: Color = Color(0.0, 0.0, 0.0, 0.55)
+## The red dot where the lines cross (the Crosshair tab's "Sniper scope red dot").
+@export var dot_color: Color = Color(1.0, 0.08, 0.08)
+@export var dot_radius: float = 2.5
+
+var _revision: int = -1
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
+
+
+func _process(_delta: float) -> void:
+	if _revision != GameSettings.revision:
+		_revision = GameSettings.revision
+		queue_redraw()
+
+
+func dot_shown() -> bool:
+	return GameSettings.crosshair_scope_dot
 
 
 ## The lens circle's radius in pixels for the current size.
@@ -48,3 +63,5 @@ func _draw() -> void:
 	# Thin crosshair lines across the lens.
 	draw_line(Vector2(c.x - r, c.y), Vector2(c.x + r, c.y), line_color, line_width, true)
 	draw_line(Vector2(c.x, c.y - r), Vector2(c.x, c.y + r), line_color, line_width, true)
+	if dot_shown():
+		draw_circle(c, dot_radius, dot_color, true, -1.0, true)

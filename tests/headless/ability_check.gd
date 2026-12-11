@@ -576,7 +576,7 @@ func _cooldown_kill_resets_cooldown() -> void:
 ## Bubble, Hider, UAV and Interlink cool down after they end: a kill while one runs skips that cooldown.
 func _cooldown_kill_covers_a_running_ability() -> void:
 	await _place(Vector3(0, 0.05, 0))
-	for path: String in [BUBBLE, HIDER, UAV, INTERLINK]:
+	for path: String in [BUBBLE, HIDER, UAV, INTERLINK, PHANTOM]:
 		for kills: int in [0, 1, 2]:
 			_equip(path, COOLDOWN_KILL)
 			_start_running(path)
@@ -586,6 +586,20 @@ func _cooldown_kill_covers_a_running_ability() -> void:
 			await _step()
 			var want: float = _p.slots.active.cd if kills == 0 else 0.0
 			_check(absf(_p.slots.active_cd - want) < 0.2, "Cooldown on Kill, %s, %d kills while running: %.2f s cooldown, want %.2f" % [path.get_file(), kills, _p.slots.active_cd, want])
+	# Grapple: a kill while the hook is still in the air counts for that throw, hit or miss.
+	for hits: bool in [true, false]:
+		_equip(GRAPPLE, COOLDOWN_KILL)
+		_p.slots.grapple_state = AbilitySlots.GrappleState.FLYING
+		_p.slots.skip_cooldown = false
+		_p.slots.active.on_kill(_p.slots, _p.input)
+		_p.slots.passive.on_kill(_p.slots, _p.input)
+		if hits:
+			_p.slots.start_cooldown()
+			_p.slots.grapple_state = AbilitySlots.GrappleState.NONE
+		else:
+			_p.slots.end_grapple()
+		_check(_p.slots.active_cd == 0.0 and not _p.slots.skip_cooldown, "Cooldown on Kill: a kill while the hook flies skips its cooldown (%s, %.2f)" % ["latched" if hits else "missed", _p.slots.active_cd])
+	_equip(INTERLINK, COOLDOWN_KILL)
 	# The reset is spent with that use: the next one without a kill cools down in full.
 	_p.slots.active_cd = 0.0
 	_start_running(INTERLINK)
@@ -615,6 +629,8 @@ func _start_running(path: String) -> void:
 			_p.slots.invis_t = 1.0
 		UAV:
 			_p.slots.uav_t = 1.0
+		PHANTOM:
+			_p.slots.phasing = 1.0
 		INTERLINK:
 			_p.slots.link_on = true
 			_p.slots.active_time = 1.0
@@ -629,6 +645,8 @@ func _end_running(path: String) -> void:
 			_p.slots.invis_t = 0.001
 		UAV:
 			_p.slots.uav_t = 0.001
+		PHANTOM:
+			_p.slots.phasing = 0.001
 		INTERLINK:
 			_p.slots.active_time = 0.001
 

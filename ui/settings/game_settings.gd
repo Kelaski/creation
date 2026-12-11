@@ -139,6 +139,8 @@ static var crosshair_thickness: float = 2.0  ## px
 static var crosshair_gap: float = 4.0  ## px with no spread
 static var crosshair_dot: bool = false
 static var crosshair_t: bool = false  ## no top arm
+static var crosshair_ring: bool = false  ## a ring round the crosshair fills over reloads and re-chambering
+static var crosshair_scope_dot: bool = true  ## a red dot in the middle of the sniper's scope
 static var crosshair_outline: int = 1  ## Crosshair.Outline: 0 off, 1 full, 2 half
 static var crosshair_outline_color: Color = Color(0, 0, 0)
 ## Bumped on every change, so a crosshair on screen knows to redraw.
@@ -199,6 +201,8 @@ static func value(setting: StringName) -> Variant:
 		&"crosshair_outline_color": return crosshair_outline_color
 		&"crosshair_dot": return crosshair_dot
 		&"crosshair_t": return crosshair_t
+		&"crosshair_ring": return crosshair_ring
+		&"crosshair_scope_dot": return crosshair_scope_dot
 		&"crosshair_r": return crosshair_color.r8
 		&"crosshair_g": return crosshair_color.g8
 		&"crosshair_b": return crosshair_color.b8
@@ -255,6 +259,8 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"crosshair_outline_color": crosshair_outline_color = v as Color
 		&"crosshair_dot": crosshair_dot = bool(v)
 		&"crosshair_t": crosshair_t = bool(v)
+		&"crosshair_ring": crosshair_ring = bool(v)
+		&"crosshair_scope_dot": crosshair_scope_dot = bool(v)
 		&"crosshair_r": crosshair_color.r8 = clampi(int(v), 0, 255)
 		&"crosshair_g": crosshair_color.g8 = clampi(int(v), 0, 255)
 		&"crosshair_b": crosshair_color.b8 = clampi(int(v), 0, 255)
@@ -317,6 +323,8 @@ static func reset_crosshair() -> void:
 	crosshair_gap = 4.0
 	crosshair_dot = false
 	crosshair_t = false
+	crosshair_ring = false
+	crosshair_scope_dot = true
 	crosshair_outline = 1
 	crosshair_outline_color = Color(0, 0, 0)
 
@@ -415,6 +423,8 @@ static func load_file() -> void:
 	crosshair_outline_color = oc if oc is Color else crosshair_outline_color
 	crosshair_dot = bool(cfg.get_value("crosshair", "dot", crosshair_dot))
 	crosshair_t = bool(cfg.get_value("crosshair", "t_style", crosshair_t))
+	crosshair_ring = bool(cfg.get_value("crosshair", "reload_ring", crosshair_ring))
+	crosshair_scope_dot = bool(cfg.get_value("crosshair", "scope_dot", crosshair_scope_dot))
 	clamp_values()
 	if cfg.has_section("bindings"):
 		for key: String in cfg.get_section_keys("bindings"):
@@ -479,6 +489,8 @@ static func save() -> void:
 	cfg.set_value("crosshair", "outline_color", crosshair_outline_color)
 	cfg.set_value("crosshair", "dot", crosshair_dot)
 	cfg.set_value("crosshair", "t_style", crosshair_t)
+	cfg.set_value("crosshair", "reload_ring", crosshair_ring)
+	cfg.set_value("crosshair", "scope_dot", crosshair_scope_dot)
 	for action: StringName in _bindings:
 		var parts: PackedStringArray = PackedStringArray()
 		for e: Variant in _bindings[action] as Array:
