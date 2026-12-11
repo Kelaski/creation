@@ -48,6 +48,8 @@ var target: Vector3 = Vector3.ZERO
 var move_state: Move = Move.FALL
 ## Added to the climb speed while others climb the same wall (the pile; the swarm sets it).
 var climb_bonus: float = 0.0
+## How its parts are turned now (RobotPose): the hit shapes' pose, and what players' games show.
+var pose: Vector3 = Vector3.ZERO
 
 var _nav: ScrapyardNav
 var _path: PackedVector3Array = PackedVector3Array()
@@ -64,6 +66,7 @@ var _side_dir: Vector3 = Vector3.ZERO
 var _stuck_t: float = 0.0
 var _stuck_from: Vector3 = Vector3.ZERO
 var _blocked_steps: int = 0
+var _posed_at: Vector3 = Vector3.INF  ## where it was at the last advance_pose
 
 
 ## A robot of `kind` with a capsule of its size, finding its way on `nav`.
@@ -99,6 +102,15 @@ func tick(delta: float) -> void:
 	else:
 		_walk(delta)
 	_watch_stuck(delta)
+	rotation.y = facing()
+
+
+## Server, each step, moved or not: its stride and climbing pose go on from how it moved.
+func advance_pose(delta: float) -> void:
+	var at: Vector3 = global_position
+	var flat: float = 0.0 if _posed_at == Vector3.INF else Vector2(at.x - _posed_at.x, at.z - _posed_at.z).length()
+	_posed_at = at
+	pose = RobotPose.step(pose, delta, flat, move_state == Move.CLIMB)
 
 
 ## Facing (yaw, radians) for the views: along the wall while climbing, else along the walk.
@@ -129,7 +141,6 @@ func _walk(delta: float) -> void:
 	else:
 		_blocked_steps = 0
 	move_state = Move.WALK if is_on_floor() else Move.FALL
-	rotation.y = facing()
 	# On a route, walls are walked around; past its end (heading straight on), they are climbed.
 	if _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size():
 		return

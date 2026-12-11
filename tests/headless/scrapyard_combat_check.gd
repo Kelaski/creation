@@ -39,6 +39,7 @@ func _ready() -> void:
 	await _put(_p, SHOOTER_POS)
 	await _shots()
 	await _grenade()
+	await _bat()
 	await _teammates()
 	await _melee_and_wave_revival()
 	await _wipe()
@@ -132,17 +133,17 @@ func _shots() -> void:
 	_check(is_equal_approx(hp0 - r.hp, ar.body), "AR body shot: the robot loses %.0f (%.1f)" % [ar.body, hp0 - r.hp])
 	_check(_confirms.size() == 1 and int(_confirms[0][0]) == -r.id and not bool(_confirms[0][2]), "the shooter gets a body hit marker (%s)" % [_confirms])
 	# The heavy's fists stick out past its body: a shot at one counts as a body shot.
-	var fist_x: float = r.kind.arm_offset
+	var fist_x: float = 0.62
 	_aim(ROBOT_DIST, 0.66, fist_x)
 	_confirms.clear()
 	var hpf: float = r.hp
 	await _fire()
 	_check(is_equal_approx(hpf - r.hp, ar.body), "AR shot at the heavy's fist (%.2f m out): %.0f (%.1f)" % [fist_x, ar.body, hpf - r.hp])
-	_aim(ROBOT_DIST, 0.66, r.kind.arm_offset + r.kind.arm_radius + 0.15)
+	_aim(ROBOT_DIST, 0.66, 1.0)
 	var hpm: float = r.hp
 	await _fire()
 	_check(is_equal_approx(hpm, r.hp), "a shot just past the fist misses (%.1f)" % (hpm - r.hp))
-	_aim(ROBOT_DIST, r.kind.height - 0.12)
+	_aim(ROBOT_DIST, 1.6)  # its head, between the shoulders
 	_confirms.clear()
 	var hp1: float = r.hp
 	await _fire()
@@ -164,7 +165,7 @@ func _shots() -> void:
 	var h: Robot = await _robot(&"heavy", ROBOT_DIST)
 	var hid: int = h.id
 	_equip("sniper")
-	_aim(ROBOT_DIST, h.kind.height - 0.12)
+	_aim(ROBOT_DIST, 1.6)
 	await _fire()
 	_check(_match.swarm.robot(hid) == null, "a sniper headshot kills a heavy outright")
 	_equip("ar")
@@ -181,12 +182,34 @@ func _grenade() -> void:
 	_match.robot_hit(id, 1, 100000.0)
 
 
+## The bat's swing hurts a robot in its box, once a swing, and none out of reach.
+func _bat() -> void:
+	await _put(_p, SHOOTER_POS)
+	_equip("bat")
+	var bat: BatStats = Weapons.of("bat") as BatStats
+	var r: Robot = await _robot(&"heavy", 1.6)
+	var far: Robot = await _robot(&"heavy", bat.reach + 6.0)
+	_aim(1.6, 1.2)
+	_p.input.ads_held = false
+	_confirms.clear()
+	await _fire()
+	await _frames(roundi(bat.swing_time * 60.0))
+	var dealt: float = r.kind.max_hp - r.hp
+	_check(dealt >= bat.dmg and dealt <= Weapons.max_damage("bat"), "a bat swing hurts the robot in front (%.1f)" % dealt)
+	_check(_confirms.size() == 1 and int(_confirms[0][0]) == -r.id and not bool(_confirms[0][2]), "...once, as a body hit (%s)" % [_confirms])
+	_check(is_equal_approx(far.hp, far.kind.max_hp), "...and not one out of reach (%.1f)" % far.hp)
+	_match.robot_hit(r.id, 1, 100000.0)
+	_match.robot_hit(far.id, 1, 100000.0)
+	_equip("ar")
+	await _put(_p, SHOOTER_POS)
+
+
 func _teammates() -> void:
 	var mate: Player = await _new_player()
 	await _put(mate, SHOOTER_POS + Vector3(0, 0, -5))
 	var r: Robot = await _robot(&"heavy", ROBOT_DIST)
 	var hp0: float = r.hp
-	_aim(5.0, 1.0)
+	_aim(5.0, 1.3)
 	await _fire()
 	_check(is_equal_approx(_combat.hp_of(_id(mate)), _combat.max_hp_of(mate)), "a teammate in the way takes nothing (%.1f)" % _combat.hp_of(_id(mate)))
 	_check(r.hp < hp0, "the shot goes on to the robot behind (%.1f -> %.1f)" % [hp0, r.hp])

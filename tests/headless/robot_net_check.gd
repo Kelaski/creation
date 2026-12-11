@@ -52,12 +52,35 @@ func _ready() -> void:
 func _interpolation() -> void:
 	var v: RobotView = RobotView.create(RobotSwarm.KINDS[&"standard"])
 	_check(v.sample(1.0).is_empty(), "view: nothing to show before a snapshot")
-	v.push(1.0, Vector3(0, 0, 0), 0.0, Robot.Move.WALK)
-	v.push(1.05, Vector3(1, 0, 0), 0.0, Robot.Move.WALK)
-	v.push(1.04, Vector3(9, 9, 9), 0.0, Robot.Move.WALK)
+	v.push(1.0, Vector3(0, 0, 0), 0.0, Robot.Move.WALK, Vector3(6.0, 0.2, 0.0))
+	v.push(1.05, Vector3(1, 0, 0), 0.0, Robot.Move.WALK, Vector3(0.4, 0.6, 1.0))
+	v.push(1.04, Vector3(9, 9, 9), 0.0, Robot.Move.WALK, Vector3.ZERO)
 	_check((v.sample(1.025)[0] as Vector3).is_equal_approx(Vector3(0.5, 0, 0)), "view: halfway between two snapshots (%s)" % v.sample(1.025)[0])
+	var mid: Vector3 = v.sample(1.025)[3]
+	_check(absf(angle_difference(mid.x, 0.06)) < 0.12 and is_equal_approx(mid.y, 0.4) and is_equal_approx(mid.z, 0.5), "view: ...and its pose, the stride going on past a full turn (%s)" % mid)
+	var wire: Vector3 = RobotPose.unpack(RobotPose.pack(Vector3(1, 0.1, 0)) + RobotPose.pack(Vector3(4.0, 0.7, 0.25)), 1)
+	_check(wire.distance_to(Vector3(4.0, 0.7, 0.25)) < 0.03, "view: a pose survives the snapshot's packing (%s)" % wire)
 	_check((v.sample(0.5)[0] as Vector3).is_equal_approx(Vector3.ZERO), "view: before the first, the first")
 	_check((v.sample(1.10)[0] as Vector3).is_equal_approx(Vector3(2, 0, 0)), "view: past the newest, a short extrapolation (%s)" % v.sample(1.10)[0])
+	# Other players are drawn a blending buffer back, and a shot's view tick (what the server rewinds
+	# robots by) includes it: robots are drawn back by the same, or limbs would be tested off.
+	var sw: RobotSwarm = RobotSwarm.new()
+	sw.local_time = func() -> float: return 10.0
+	var alone: float = sw.render_time()
+	var shown: float = RemoteView.shown_tick
+	var buffer: float = RemoteView.buffer_ticks
+	RemoteView.shown_tick = 100.0
+	RemoteView.buffer_ticks = 0.05 * NetworkTime.tickrate
+	for i: int in 60:
+		sw.ease_buffer(1.0 / 60.0)
+	_check(is_equal_approx(alone - sw.render_time(), 0.05), "view: robots are drawn the players' buffer further back (%.3f s)" % (alone - sw.render_time()))
+	RemoteView.shown_tick = -1.0
+	for i: int in 60:
+		sw.ease_buffer(1.0 / 60.0)
+	_check(is_equal_approx(sw.render_time(), alone), "view: ...and not with nobody else in the match")
+	RemoteView.shown_tick = shown
+	RemoteView.buffer_ticks = buffer
+	sw.free()
 	_check((v.sample(5.0)[0] as Vector3).is_equal_approx(Vector3(4, 0, 0)), "view: extrapolation stops after %.2f s (%s)" % [RobotView.EXTRAPOLATE_S, v.sample(5.0)[0]])
 	v.free()
 
@@ -105,6 +128,16 @@ func _network() -> void:
 	_check(lag < r1.kind.speed * (RobotSwarm.INTERP_DELAY + 0.1) + 0.3, "A: its view follows close behind (%.2f m back)" % lag)
 	_check(v1.global_position.z > 3.0, "A: the view moved too (z %.1f)" % v1.global_position.z)
 	_check(absf(v1.rotation.y - r1.rotation.y) < 0.2, "A: facing the way it walks (%.2f / %.2f)" % [v1.rotation.y, r1.rotation.y])
+
+	# The legs the player sees are the legs the server tests shots against, at the moment shown.
+	var ago: float = (Time.get_ticks_usec() / 1000000.0) - a.render_time()
+	v1.show_at(a.render_time())
+	var was: Array = server.state_ago(r1.id, ago)
+	var leg: Transform3D = RobotHitboxes.part_transform(r1.kind, "LegL", was[0] as Vector3, float(was[1]), was[2] as Vector3)
+	var tip: Vector3 = Vector3(0, -0.5, 0)
+	var off: float = (leg * tip).distance_to(v1.part("LegL").global_transform * tip)
+	_check((was[2] as Vector3).y > 0.5 and absf(v1.part("LegL").rotation.x) + absf(v1.part("ArmL").rotation.x + 0.4) > 0.0, "A: its stride arrives (%s)" % was[2])
+	_check(off < 0.08, "A: a foot is shown where the server's shape of it was (%.1f cm)" % (off * 100.0))
 
 	var cb: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	cb.create_client("127.0.0.1", PORT)

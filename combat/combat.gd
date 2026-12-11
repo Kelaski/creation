@@ -396,14 +396,26 @@ func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
 	var half := Vector3(bat.box_width, bat.box_height, bat.reach) * 0.5
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var dmg: float = clampf(bat_damage_for(p), 0.0, Weapons.max_damage("bat"))
-	for h: Dictionary in _lag.box_players(origin + fwd * half.z, basis, half, at, _skip_for(id)):
-		var vid: int = id_of(h.player)
+	var touched: Array[Dictionary] = _lag.box_players(origin + fwd * half.z, basis, half, at, _skip_for(id))
+	if targets != null:
+		touched.append_array(targets.box(origin + fwd * half.z, basis, half, _target_rewind(at)))
+	for h: Dictionary in touched:
+		var vid: int = -int(h.target) if h.has("target") else id_of(h.player)  # targets: negative keys
 		if hurt_already.has(vid):
 			continue
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, h.point, MASK_WALLS)).is_empty():
 			continue
 		hurt_already[vid] = true
-		hurt(vid, id, dmg, false, "bat")
+		if vid < 0:
+			targets.hurt(-vid, id, dmg, false, "bat", false)
+		else:
+			hurt(vid, id, dmg, false, "bat")
+
+
+## How long ago (s) a shooter who was seeing tick `at` saw the targets: their view is as late as
+## their players' plus RobotSwarm's interpolation delay.
+func _target_rewind(at: int) -> float:
+	return maxf(float(int(now_tick.call()) - at), 0.0) / float(NetworkTime.tickrate) + RobotSwarm.INTERP_DELAY
 
 
 ## Players a ray hits, nearest first, up to where walls stop it. `wall_pierce` walls up to
@@ -415,10 +427,7 @@ func _hitscan(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, max
 	var limit: float = _wall_limit(space, from, d, max_dist, wall_pierce)
 	var hits: Array[Dictionary] = _lag.ray_players(from, d, limit, at, skip, pierce_players)
 	if targets != null:
-		# Targets as the shooter saw them: their view is as late as their players' (at) plus
-		# RobotSwarm's interpolation delay.
-		var rewind: float = maxf(float(int(now_tick.call()) - at), 0.0) / float(NetworkTime.tickrate) + RobotSwarm.INTERP_DELAY
-		hits.append_array(targets.ray(from, d, limit, rewind, pierce_players))
+		hits.append_array(targets.ray(from, d, limit, _target_rewind(at), pierce_players))
 		hits.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.dist < y.dist)
 		if not pierce_players and hits.size() > 1:
 			hits.resize(1)

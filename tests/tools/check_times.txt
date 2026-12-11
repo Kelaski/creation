@@ -80,6 +80,7 @@ scrapyard_wave_check 10
 scrapyard_combat_check 20
 scrapyard_fx_check 5
 robot_view_check 4
+robot_hitbox_check 18
 move_round2_check 6
 slide_hop_check 5
 spawn_clearance_check 60

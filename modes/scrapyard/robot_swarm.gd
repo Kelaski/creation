@@ -17,10 +17,16 @@ const PILE_FACING: float = 0.7  ## their walls face the same way (normals' dot)
 const PILE_STEP: float = 0.25  ## of the climb speed, per climber below
 const PILE_MAX: int = 4  ## climbers below that count
 const SEND_HZ: float = 20.0
-## Server: each robot's positions are kept this long (s), for shots resolved as the shooter saw them.
+## Server: each robot's snapshots are kept this long (s), for shots resolved as the shooter saw them:
+## read back the way the views blend them, so the server finds a limb where the shooter saw it.
 const HISTORY_S: float = 0.6
 ## Views show the robots this long behind the newest snapshot (s): two snapshots of slack.
 const INTERP_DELAY: float = 0.1
+## How fast the views follow a change of the other players' blending buffer (s per s).
+const BUFFER_EASE: float = 0.1
+## Draws every robot's hit shapes over it, in games run from the editor or a debug build only (they
+## show through walls).
+const HIT_SHAPES_KEY: Key = KEY_F4
 ## The kinds by id, as spawns name them.
 const KINDS: Dictionary[StringName, RobotKind] = {
 	&"standard": preload("res://modes/scrapyard/standard.tres"),
@@ -41,12 +47,14 @@ var draws_own: bool = false
 var local_time: Callable = func() -> float: return Time.get_ticks_usec() / 1000000.0
 
 var _robots: Dictionary[int, Robot] = {}
-var _history: Dictionary[int, Array] = {}  ## server: robot id -> [[time, feet, yaw], ...], oldest first
+var _history: Dictionary[int, Array] = {}  ## server: robot id -> [[time, feet, yaw, pose], ...], oldest first
 var _views: Dictionary[int, RobotView] = {}
 var _next_id: int = 1
 var _send_t: float = 0.0
 var _clock_offset: float = 0.0  ## players' games: server time minus local time
 var _clock_known: bool = false
+var _draw_hit_shapes: bool = false
+var _buffer: float = 0.0  ## s the other players are drawn back here (RemoteView), eased
 var _bodies: Node3D
 var _view_root: Node3D
 
@@ -164,83 +172,71 @@ func _physics_process(delta: float) -> void:
 		pile(_robots.values())
 		for r: Robot in _robots.values():
 			r.tick(delta)
-	_record()
-	if draws_own:
-		var now: float = local_time.call()
-		for r: Robot in _robots.values():
-			var v: RobotView = _views.get(r.id)
-			if v != null:
-				v.push(now, r.global_position, r.rotation.y, r.move_state)
+	for r: Robot in _robots.values():
+		r.advance_pose(delta)
 	_send_t += delta
 	if _send_t >= 1.0 / SEND_HZ:
 		_send_t = fmod(_send_t, 1.0 / SEND_HZ)
+		_record()
+		if draws_own:
+			var now: float = local_time.call()
+			for r: Robot in _robots.values():
+				var v: RobotView = _views.get(r.id)
+				if v != null:
+					v.push(now, r.global_position, r.rotation.y, r.move_state, r.pose)
 		if multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty():
 			var snap: Array = snapshot()
-			_ev_snap.rpc(snap[0], snap[1], snap[2], snap[3])
+			_ev_snap.rpc(snap[0], snap[1], snap[2], snap[3], snap[4])
 
 
+## Server: the robots as they go out in this snapshot, into the history.
 func _record() -> void:
 	var now: float = server_time.call() as float
 	for id: int in _robots:
 		var h: Array = _history.get(id, [])
-		h.append([now, _robots[id].global_position, _robots[id].facing()])
+		h.append([now, _robots[id].global_position, _robots[id].rotation.y, _robots[id].pose])
 		while h.size() > 2 and float(h[0][0]) < now - HISTORY_S:
 			h.pop_front()
 		_history[id] = h
 
 
-## Server: where robot `id`'s feet were `ago` seconds back (its oldest kept position at most; its
-## position now without history).
-func position_ago(id: int, ago: float) -> Vector3:
+## Server: robot `id` as it was `ago` seconds back: [feet, yaw, pose (RobotPose)]. Its oldest kept
+## moment at most; as it is now without history; [] for no such robot.
+func state_ago(id: int, ago: float) -> Array:
 	var r: Robot = _robots.get(id)
 	if r == null:
-		return Vector3.INF
+		return []
 	var h: Array = _history.get(id, [])
-	if h.is_empty() or ago <= 0.0:
-		return r.global_position
-	var t: float = (server_time.call() as float) - ago
-	if t <= float(h[0][0]):
-		return h[0][1] as Vector3
+	var now: float = server_time.call() as float
+	var t: float = now - ago
+	var after: Array = [now, r.global_position, r.rotation.y, r.pose]
+	if ago <= 0.0:
+		return after.slice(1)
 	for i: int in range(h.size() - 1, -1, -1):
-		if float(h[i][0]) <= t:
-			if i == h.size() - 1:
-				return h[i][1] as Vector3
-			var w: float = (t - float(h[i][0])) / maxf(float(h[i + 1][0]) - float(h[i][0]), 0.0001)
-			return (h[i][1] as Vector3).lerp(h[i + 1][1] as Vector3, w)
-	return r.global_position
+		var before: Array = h[i]
+		if float(before[0]) <= t:
+			var w: float = (t - float(before[0])) / maxf(float(after[0]) - float(before[0]), 0.0001)
+			return [(before[1] as Vector3).lerp(after[1] as Vector3, w),
+					lerp_angle(float(before[2]), float(after[2]), w),
+					RobotPose.blend(before[3] as Vector3, after[3] as Vector3, w)]
+		after = before
+	return after.slice(1)
 
 
-## Server: which way robot `id` faced `ago` seconds back (yaw, radians; as position_ago).
-func yaw_ago(id: int, ago: float) -> float:
-	var r: Robot = _robots.get(id)
-	if r == null:
-		return 0.0
-	var h: Array = _history.get(id, [])
-	if h.is_empty() or ago <= 0.0:
-		return r.facing()
-	var t: float = (server_time.call() as float) - ago
-	if t <= float(h[0][0]):
-		return float(h[0][2])
-	for i: int in range(h.size() - 1, -1, -1):
-		if float(h[i][0]) <= t:
-			if i == h.size() - 1:
-				return float(h[i][2])
-			var w: float = (t - float(h[i][0])) / maxf(float(h[i + 1][0]) - float(h[i][0]), 0.0001)
-			return lerp_angle(float(h[i][2]), float(h[i + 1][2]), w)
-	return r.facing()
-
-
-## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, move state per robot].
+## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, move state per robot,
+## packed pose per robot (RobotPose.BYTES each)].
 func snapshot() -> Array:
 	var ids: PackedInt32Array = PackedInt32Array()
 	var xyzw: PackedFloat32Array = PackedFloat32Array()
 	var states: PackedByteArray = PackedByteArray()
+	var poses: PackedByteArray = PackedByteArray()
 	for r: Robot in _robots.values():
 		ids.append(r.id)
 		var p: Vector3 = r.global_position
 		xyzw.append_array([p.x, p.y, p.z, r.rotation.y])
 		states.append(r.move_state)
-	return [server_time.call() as float, ids, xyzw, states]
+		poses.append_array(RobotPose.pack(r.pose))
+	return [server_time.call() as float, ids, xyzw, states, poses]
 
 
 # --- players' games ---------------------------------------------------------------------------
@@ -254,7 +250,7 @@ func view_count() -> int:
 
 
 ## Players' games: a snapshot in (also called directly by tests).
-func apply_snapshot(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, states: PackedByteArray) -> void:
+func apply_snapshot(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, states: PackedByteArray, poses: PackedByteArray) -> void:
 	var offset: float = t - (local_time.call() as float)
 	if not _clock_known or offset > _clock_offset:
 		_clock_offset = offset  # the quickest packet yet: the best estimate of the server's clock
@@ -264,15 +260,33 @@ func apply_snapshot(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, s
 	for i: int in ids.size():
 		var v: RobotView = _views.get(ids[i])
 		if v != null:
-			v.push(t, Vector3(xyzw[i * 4], xyzw[i * 4 + 1], xyzw[i * 4 + 2]), xyzw[i * 4 + 3], states[i])
+			v.push(t, Vector3(xyzw[i * 4], xyzw[i * 4 + 1], xyzw[i * 4 + 2]), xyzw[i * 4 + 3], states[i], RobotPose.unpack(poses, i))
 
 
-## The server time the views show now.
+## The server time the views show now: INTERP_DELAY back, and as much further as the other players
+## are drawn (RemoteView's buffer). A shot reports the tick those players were seen at, and the
+## server rewinds robots by the same tick, so both must be shown for the same moment.
 func render_time() -> float:
-	return (local_time.call() as float) + _clock_offset - INTERP_DELAY
+	return (local_time.call() as float) + _clock_offset - INTERP_DELAY - _buffer
 
 
-func _process(_delta: float) -> void:
+## Each frame: the views' extra delay follows RemoteView's buffer (none while nobody else is drawn).
+func ease_buffer(delta: float) -> void:
+	var want: float = RemoteView.buffer_ticks / float(NetworkTime.tickrate) if RemoteView.shown_tick >= 0.0 else 0.0
+	_buffer = move_toward(_buffer, want, BUFFER_EASE * delta)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k: InputEventKey = event as InputEventKey
+	if k == null or not k.pressed or k.echo or k.keycode != HIT_SHAPES_KEY or not OS.is_debug_build():
+		return
+	_draw_hit_shapes = not _draw_hit_shapes
+	for v: RobotView in _views.values():
+		v.show_hit_shapes(_draw_hit_shapes)
+
+
+func _process(delta: float) -> void:
+	ease_buffer(delta)
 	if _views.is_empty() or not _clock_known:
 		return
 	var rt: float = render_time()
@@ -288,6 +302,8 @@ func _add_view(id: int, kind_id: StringName, at: Vector3, announce: bool = true)
 	_view_root.add_child(v)
 	v.global_position = at
 	_views[id] = v
+	if _draw_hit_shapes:
+		v.show_hit_shapes(true)
 	if announce:
 		robot_spawned.emit(id)
 
@@ -320,5 +336,5 @@ func _ev_all(ids: PackedInt32Array, kinds: PackedStringArray, at: PackedVector3A
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _ev_snap(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, states: PackedByteArray) -> void:
-	apply_snapshot(t, ids, xyzw, states)
+func _ev_snap(t: float, ids: PackedInt32Array, xyzw: PackedFloat32Array, states: PackedByteArray, poses: PackedByteArray) -> void:
+	apply_snapshot(t, ids, xyzw, states, poses)

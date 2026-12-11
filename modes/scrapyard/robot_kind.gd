@@ -12,16 +12,10 @@ extends Resource
 @export var damage: float = 20.0
 @export var reach: float = 1.6
 @export var attack_interval: float = 1.0
-## Body size (m): a capsule standing on its feet.
+## Body size (m): a capsule standing on its feet, for grenades' reach and melee. Shots test the
+## model's own shapes (RobotHitboxes).
 @export var radius: float = 0.4
 @export var height: float = 1.6
-## Arm hit shapes (ScrapyardTargets): an upright capsule each side, `arm_offset` m to either side of
-## the center (0: none, the body capsule covers the arms), radius `arm_radius`, from `arm_bottom`
-## to `arm_top` m above the feet, so shots at fists that stick out past the body still count.
-@export var arm_offset: float = 0.0
-@export var arm_radius: float = 0.1
-@export var arm_bottom: float = 0.5
-@export var arm_top: float = 1.2
 ## The robot's model (assets/models/robots/<id>.glb, from assets/source/robots/robots_py/robots.py):
 ## parts named Body, Head, ArmL/ArmR and LegL/LegR, each with its origin at its pivot. Without one
 ## the view builds a stand-in.

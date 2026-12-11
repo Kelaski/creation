@@ -9,10 +9,14 @@
 # Objects in each .glb, each with its origin at its own pivot so RobotView can swing it in code:
 #   "Body" (pelvis, torso and everything that doesn't move), "Head" (at the neck),
 #   "ArmL" / "ArmR" (at the shoulders), "LegL" / "LegR" (at the hips). Left is -X.
+# The hit shapes are measured from the same pieces and written to modes/scrapyard/
+# robot_hitboxes_data.gd (generated: never edit by hand): per part, a few convex hulls no more than
+# HIT_TOL outside the model. RobotHitboxes poses and tests them.
 # Run headless (no window needed):
 #   blender -b --factory-startup --python-exit-code 1 -P assets/source/robots/robots_py/robots.py
 # from the project folder (CREATION_ROOT overrides it), or exec it and call build("heavy").
 import os
+import numpy as np
 
 CR = os.path.abspath(os.environ.get("CREATION_ROOT", os.getcwd())).replace("\\", "/") + "/"
 _src = open(CR + "assets/source/weapons/weapons_py/weapons.py").read()
@@ -24,6 +28,11 @@ exec(_src.replace('if __name__ == "__main__":\n    build_all()', ""))  # the gun
 ROOT = CR
 OUT = ROOT + "assets/models/robots/"
 ROBOTS = ["standard", "runner", "heavy"]
+HIT_OUT = ROOT + "modes/scrapyard/robot_hitboxes_data.gd"
+HIT_TOL = 0.018  # m: pieces share a hull while it stays this close to them
+HIT_PLANE_DEG = (18.0, 12.0, 8.0, 5.0, 2.0)  # a hull face turned less than this from a bigger one is
+# left out: the first of these that moves no corner out by more than HIT_CORNER
+HIT_CORNER = 0.006  # m
 SMALL = 0.03  # m: thinner pieces get no bevel
 BEVEL = 0.012  # robots are prop-sized: the prop bevel (style kit), not the gun's
 
@@ -242,6 +251,143 @@ def heavy():
             "LegL": (-0.22, hip_y, 0.0), "LegR": (0.22, hip_y, 0.0)}
 
 
+def _hit_hull(pts):
+    """The convex hull of `pts` (n x 3, Godot space): (points, planes as rows nx ny nz d, face areas,
+    points spread over its surface)."""
+    bm = bmesh.new()
+    for p in pts:
+        bm.verts.new(p)
+    res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    drop = {v for k in ("geom_interior", "geom_unused") for v in res[k] if isinstance(v, bmesh.types.BMVert)}
+    bmesh.ops.delete(bm, geom=list(drop), context="VERTS")
+    keep = np.array([v.co[:] for v in bm.verts])
+    mid = keep.mean(axis=0)
+    planes, areas, spread = [], [], [keep]
+    for f in bm.faces:
+        a, b, c = (np.array(v.co[:]) for v in f.verts)
+        n = np.cross(b - a, c - a)
+        ln = np.linalg.norm(n)
+        if ln < 1e-9:
+            continue
+        n = n / ln
+        if n.dot(a - mid) < 0.0:
+            n = -n
+        planes.append((*n, float((keep @ n).max())))
+        areas.append(ln * 0.5)
+        k = max(2, int(math.ceil(max(np.linalg.norm(b - a), np.linalg.norm(c - a), np.linalg.norm(c - b)) / 0.03)))
+        uv = np.array([(i / k, j / k) for i in range(k + 1) for j in range(k + 1 - i)])
+        spread.append(a + uv[:, :1] * (b - a) + uv[:, 1:] * (c - a))
+    bm.free()
+    return keep, np.array(planes), np.array(areas), np.concatenate(spread)
+
+
+def _hit_outside(spread, pieces):
+    """The farthest any of the points `spread` is from the nearest of the convex `pieces` (planes)."""
+    near = np.full(len(spread), 1e9)
+    for pl in pieces:
+        near = np.minimum(near, (spread @ pl[:, :3].T - pl[:, 3]).max(axis=1))
+    return float(near.max())
+
+
+def _hit_corners(planes):
+    """The corners of the convex shape `planes` bound."""
+    pl = np.array(planes)
+    n = len(pl)
+    ijk = np.array([(i, j, k) for i in range(n) for j in range(i + 1, n) for k in range(j + 1, n)])
+    m = pl[ijk][:, :, :3]
+    ok = np.abs(np.linalg.det(m)) > 1e-6
+    pts = np.linalg.solve(m[ok], pl[ijk[ok]][:, :, 3:])[:, :, 0]
+    return pts[((pts @ pl[:, :3].T - pl[:, 3]) < 1e-6).all(axis=1)]
+
+
+def _hit_faces(planes, areas):
+    """The fewest of a hull's faces that still bound it closely (HIT_PLANE_DEG, HIT_CORNER)."""
+    faces = {}  # one entry per flat face: its triangles' areas added up
+    for pl, ar in zip(planes, areas):
+        k = tuple(np.round(pl, 3))
+        faces[k] = (faces.get(k, (0.0, pl))[0] + ar, pl)
+    order = [f[1] for f in sorted(faces.values(), key=lambda f: (-round(f[0], 7), tuple(np.round(f[1], 4))))]
+    chosen = order
+    for deg in HIT_PLANE_DEG:
+        chosen = []
+        for pl in order:
+            if all(np.dot(pl[:3], q[:3]) < math.cos(math.radians(deg)) for q in chosen):
+                chosen.append(pl)
+        if len(chosen) > 80:
+            break  # round enough (and the corners of more would take too long to find)
+        corners = _hit_corners(chosen)
+        if len(corners) and (corners @ planes[:, :3].T - planes[:, 3]).max() <= HIT_CORNER:
+            break
+    return chosen
+
+
+def hit_hulls(pieces):
+    """A few convex hulls for a part made of the point clouds `pieces`: the two that share a hull
+    closest to the model's own pieces are joined, again and again, until the next would stand more
+    than HIT_TOL outside them. Each comes back as {c, r, planes}."""
+    base = [_hit_hull(p) for p in pieces]
+    solid = [b[1] for b in base]
+    live = {i: b[0] for i, b in enumerate(base)}
+    cost = {}
+    nxt = len(live)
+
+    def pair(i, j):
+        h = _hit_hull(np.concatenate([live[i], live[j]]))
+        return _hit_outside(h[3], solid), h[0]
+
+    for i in live:
+        for j in live:
+            if i < j:
+                cost[(i, j)] = pair(i, j)
+    while cost:
+        (i, j), (off, pts) = min(cost.items(), key=lambda kv: (kv[1][0], kv[0]))
+        if off > HIT_TOL:
+            break
+        del live[i], live[j]
+        cost = {k: v for k, v in cost.items() if i not in k and j not in k}
+        live[nxt] = pts
+        for k in live:
+            if k != nxt:
+                cost[(k, nxt)] = pair(k, nxt)
+        nxt += 1
+    out = []
+    for pts in live.values():
+        keep, planes, areas, _ = _hit_hull(pts)
+        mid = (keep.min(axis=0) + keep.max(axis=0)) * 0.5
+        out.append({"c": mid, "r": float(np.linalg.norm(keep - mid, axis=1).max()) + 0.01, "planes": _hit_faces(planes, areas)})
+    out.sort(key=lambda h: -h["r"])
+    return out
+
+
+def _hit_v3(v):
+    return "Vector3(%.4f, %.4f, %.4f)" % tuple(float(x) + 0.0 for x in v)
+
+
+def write_hit_shapes(shapes):
+    """shapes: robot id -> part -> (pivot, hulls) into HIT_OUT."""
+    lines = [
+        "extends RefCounted",
+        "## GENERATED by assets/source/robots/robots_py/robots.py from the robot models: never edit by",
+        "## hand, regenerate. RobotHitboxes reads it.",
+        "",
+        "## kind -> its parts, each {name, pivot (where it turns, feet at the origin, facing -Z), hulls},",
+        "## a hull being {c, r (a ball round it), planes (outward, from the pivot)}.",
+        "const KINDS: Dictionary = {",
+    ]
+    for rid, parts in shapes.items():
+        lines.append('\t"%s": [' % rid)
+        for name in sorted(parts):
+            pivot, hulls = parts[name]
+            lines.append('\t\t{"name": "%s", "pivot": %s, "hulls": [' % (name, _hit_v3(pivot)))
+            for h in hulls:
+                pl = ", ".join("Plane(%.4f, %.4f, %.4f, %.4f)" % tuple(float(x) + 0.0 for x in p) for p in h["planes"])
+                lines.append('\t\t\t{"c": %s, "r": %.4f, "planes": [%s]},' % (_hit_v3(h["c"]), h["r"], pl))
+            lines.append("\t\t]},")
+        lines.append("\t],")
+    lines += ["}", ""]
+    open(HIT_OUT, "w", newline="\n").write("\n".join(lines))
+
+
 def _join(name, objs, pivot):
     """weapons.py's join (bevel each piece, join into one mesh with its origin at `pivot`), except
     pieces thinner than SMALL get no bevel: a bevel that small only leaves degenerate faces."""
@@ -265,6 +411,9 @@ def _join(name, objs, pivot):
                 mats.append(mt)
             poly.material_index = mats.index(mt)
         me.transform(o.matrix_world)
+        at = pivot if pivot is not None else (0.0, 0.0, 0.0)
+        S["hit"].setdefault(name, (at, []))[1].append(
+            np.array([(v.co.x - at[0], v.co.z - at[1], -v.co.y - at[2]) for v in me.vertices]))
         bm.from_mesh(me)
         bpy.data.meshes.remove(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
@@ -287,6 +436,7 @@ def _join(name, objs, pivot):
 def build(rid):
     start((0.0, 0.0, 0.0))
     S["parts"] = {}
+    S["hit"] = {}
     pivots = globals()[rid]()
     tris = 0
     for name, objs in S["parts"].items():
@@ -311,7 +461,14 @@ def build(rid):
 
 
 def build_all():
-    return {r: build(r) for r in ROBOTS}
+    """Every robot, and the hit shapes of all of them."""
+    tris, shapes = {}, {}
+    for r in ROBOTS:
+        tris[r] = build(r)
+        shapes[r] = {n: (at, hit_hulls(pieces)) for n, (at, pieces) in S["hit"].items()}
+        print("HIT %s:" % r, {n: (len(h), sum(len(x["planes"]) for x in h)) for n, (_, h) in shapes[r].items()})
+    write_hit_shapes(shapes)
+    return tris
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 class_name RobotView
 extends Node3D
 ## A robot as players see it: a stand-in model (until the robot-art pass) placed from the server's
-## snapshots, interpolated between the two around the shown time (RobotSwarm.render_time). Walks
-## swing its legs, climbs raise its arms, all render-only.
+## snapshots, interpolated between the two around the shown time (RobotSwarm.render_time). Its parts
+## are turned by the snapshots' pose (RobotPose): walks swing its legs, climbs raise its arms, and
+## the server tests shots against the same pose (RobotHitboxes). All render-only.
 
 ## Every robot view is in this group (UAV's highlight finds them here).
 const GROUP: StringName = &"robot_views"
@@ -19,13 +20,13 @@ var _times: PackedFloat64Array = PackedFloat64Array()
 var _pos: PackedVector3Array = PackedVector3Array()
 var _yaw: PackedFloat32Array = PackedFloat32Array()
 var _states: PackedByteArray = PackedByteArray()
+var _poses: PackedVector3Array = PackedVector3Array()
 var _model: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _head: Node3D
 var _parts: Dictionary[String, Node3D] = {}
-var _phase: float = 0.0
-var _last_shown: Vector3 = Vector3.INF
+var _hit_shapes: Array[MeshInstance3D] = []  ## the debug drawing of its hit shapes
 var _highlight: Array[MeshInstance3D] = []  ## UAV's wall highlight: one shell per mesh, made on first use
 var _highlight_mat: StandardMaterial3D
 var _highlight_alpha: float = 0.0
@@ -52,37 +53,41 @@ func part(part_name: String) -> Node3D:
 	return _parts.get(part_name, null) as Node3D
 
 
-## A snapshot of this robot: server time t, feet position, yaw and move state.
-func push(t: float, at: Vector3, yaw: float, move_state: int) -> void:
+## A snapshot of this robot: server time t, feet position, yaw, move state and pose (RobotPose).
+func push(t: float, at: Vector3, yaw: float, move_state: int, pose: Vector3) -> void:
 	if not _times.is_empty() and t <= _times[_times.size() - 1]:
 		return
 	_times.append(t)
 	_pos.append(at)
 	_yaw.append(yaw)
 	_states.append(move_state)
+	_poses.append(pose)
 	if _times.size() > KEEP:
 		_times.remove_at(0)
 		_pos.remove_at(0)
 		_yaw.remove_at(0)
 		_states.remove_at(0)
+		_poses.remove_at(0)
 
 
 ## Where the robot was at server time `t`: between the snapshots around it, or a short
-## extrapolation past the newest. [position, yaw, state]; [] before any snapshot.
+## extrapolation past the newest. [position, yaw, state, pose]; [] before any snapshot.
 func sample(t: float) -> Array:
 	var n: int = _times.size()
 	if n == 0:
 		return []
 	if t <= _times[0] or n == 1:
-		return [_pos[0], _yaw[0], int(_states[0])]
+		return [_pos[0], _yaw[0], int(_states[0]), _poses[0]]
 	for i: int in range(1, n):
 		if t <= _times[i]:
 			var w: float = (t - _times[i - 1]) / maxf(_times[i] - _times[i - 1], 0.0001)
-			return [_pos[i - 1].lerp(_pos[i], w), lerp_angle(_yaw[i - 1], _yaw[i], w), int(_states[i - 1] if w < 0.5 else _states[i])]
+			return [_pos[i - 1].lerp(_pos[i], w), lerp_angle(_yaw[i - 1], _yaw[i], w), int(_states[i - 1] if w < 0.5 else _states[i]),
+					RobotPose.blend(_poses[i - 1], _poses[i], w)]
 	var dt: float = maxf(_times[n - 1] - _times[n - 2], 0.0001)
 	var ahead: float = minf(t - _times[n - 1], EXTRAPOLATE_S)
 	var vel: Vector3 = (_pos[n - 1] - _pos[n - 2]) / dt
-	return [_pos[n - 1] + vel * ahead, _yaw[n - 1], int(_states[n - 1])]
+	return [_pos[n - 1] + vel * ahead, _yaw[n - 1], int(_states[n - 1]),
+			RobotPose.blend(_poses[n - 2], _poses[n - 1], 1.0 + ahead / dt)]
 
 
 ## Places the robot as it was at server time `t`.
@@ -90,13 +95,50 @@ func show_at(t: float) -> void:
 	var s: Array = sample(t)
 	if s.is_empty():
 		return
-	var at: Vector3 = s[0] as Vector3
-	var step: float = 0.0 if _last_shown == Vector3.INF else Vector2(at.x - _last_shown.x, at.z - _last_shown.z).length()
-	_last_shown = at
-	global_position = at
+	global_position = s[0] as Vector3
 	rotation.y = s[1] as float
 	state = s[2] as int
-	_animate(step)
+	show_pose(s[3] as Vector3)
+
+
+## Turns the parts as `pose` (RobotPose) has them.
+func show_pose(pose: Vector3) -> void:
+	for i: int in _legs.size():
+		_legs[i].rotation.x = RobotPose.turn("LegL" if i == 0 else "LegR", pose)
+	for i: int in _arms.size():
+		_arms[i].rotation.x = RobotPose.turn("ArmL" if i == 0 else "ArmR", pose)
+	if _head != null:
+		_head.rotation.x = RobotPose.turn("Head", pose)
+	_model.rotation.x = RobotPose.lean(pose)
+
+
+## Debug: draws the hit shapes the server tests shots against as wires over the model (they turn
+## with its parts, whose pose the server shares).
+func show_hit_shapes(on: bool) -> void:
+	for m: MeshInstance3D in _hit_shapes:
+		m.free()
+	_hit_shapes.clear()
+	if not on:
+		return
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.no_depth_test = true
+	mat.albedo_color = Color(0.1, 1.0, 1.0)
+	for p: RobotHitboxes.Part in RobotHitboxes.parts(kind.id):
+		var node: Node3D = part(p.name)
+		if node == null:
+			continue
+		for h: RobotHitboxes.Hull in p.hulls:
+			var m: MeshInstance3D = MeshInstance3D.new()
+			m.mesh = RobotHitboxes.wire_mesh(h)
+			m.material_override = mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(m)
+			_hit_shapes.append(m)
+
+
+func hit_shape_count() -> int:
+	return _hit_shapes.size()
 
 
 ## UAV's wall highlight (docs/decisions/2026-12-10-playtest-tweaks.md): every mesh drawn again as a
@@ -146,21 +188,6 @@ func highlight_alpha() -> float:
 func highlight_draws_over_walls() -> bool:
 	return _highlight_mat != null and _highlight_mat.depth_test == BaseMaterial3D.DEPTH_TEST_INVERTED \
 			and not _highlight.is_empty() and _highlight_alpha > 0.0
-
-
-func _animate(step: float) -> void:
-	_phase += step * 2.2
-	var swing: float = sin(_phase) * clampf(step * 30.0, 0.0, 0.7)
-	var climbing: bool = state == Robot.Move.CLIMB
-	if climbing:
-		swing = sin(Time.get_ticks_msec() * 0.012) * 0.5
-	for i: int in _legs.size():
-		_legs[i].rotation.x = swing * (1.0 if i == 0 else -1.0)
-	for i: int in _arms.size():
-		_arms[i].rotation.x = (-2.6 + swing * (1.0 if i == 0 else -1.0)) if climbing else (-swing * 0.8 * (1.0 if i == 0 else -1.0) - 0.4)
-	_model.rotation.x = -0.25 if climbing else 0.0
-	if _head != null:
-		_head.rotation.x = (0.35 if climbing else 0.0) + absf(swing) * 0.12
 
 
 # --- the generated model ---------------------------------------------------------------------

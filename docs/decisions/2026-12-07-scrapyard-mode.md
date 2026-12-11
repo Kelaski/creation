@@ -88,13 +88,29 @@ About 4,500 to 5,800 triangles each. No reference photos were gathered: download
 in that session, so the designs follow the style kit; gather references if they get a second pass.
 The heavy's fists reach past its hit capsule (about 0.25 m each side).
 
-Robot hit shapes (2026-12-09, recommended option taken): shots at what players see count. Each
-kind may add two upright arm capsules beside its body capsule (`RobotKind.arm_*`), turned with the
-robot's facing at the shooter's moment (the server's history now keeps facing too), counting as
-body hits. The heavy (fists 0.62 m out) and the standard have them; the runner's arms sit inside
-its body capsule. Rejected: slimming the heavy's fists (loses its brute silhouette).
-`robot_view_check` checks the capsules cover each model's arms. Raised arms while climbing are
-not covered (the body capsule still is).
+Robot hit shapes (2026-12-10; keter: "make their hitboxes accurate"; replaces the 2026-12-09 body
+and arm capsules): shots test the robot players see. Each part (body, head, both arms, both legs)
+has a few convex hulls that `robots.py` measures from the model's own pieces, at most 1.8 cm
+outside them, and writes to `modes/scrapyard/robot_hitboxes_data.gd` (never hand-edited);
+`RobotHitboxes` tests rays and the bat's box against them. A shot through a gap misses, as with
+players. **Rejected:** one capsule per limb as the player has (these robots are boxes and drums:
+corners would stick out or be missed).
+
+- One pose for both: `RobotPose` turns the parts from three numbers (stride, swing, climb) that the
+  server moves on, sends in each snapshot (3 bytes a robot) and keeps in its history. Before, each
+  game swung the limbs on its own clock, so the server couldn't know where a limb was. The history
+  is kept per snapshot and blended as the views blend it, so a fast move (arms going up at a wall)
+  is tested as it was shown. The way a climbing robot faces is now the same for shots and views.
+- Views are drawn back by the other players' blending buffer too (`RobotSwarm.ease_buffer`), since
+  the server rewinds robots by the tick those players were seen at.
+- Damage is unchanged: head = the weapon's head damage (a sniper headshot kills), legs = the
+  sniper's low damage, body and arms = body. What counts as the head is now the head itself, not
+  the top 22% of the robot. `ScrapyardTargets.HEADSHOTS` turns headshots off in one place.
+- Grenades and melee still use the kind's whole-body capsule (no change in blast balance).
+- The bat hits robots again: its 2026-12-10 rework tested its box against players only.
+- `robot_hitbox_check` fires rays at the real meshes and at the shapes in six poses per kind: before,
+  36 to 66% of the shots near a robot disagreed with what was seen; now 0.5 to 3.5%, all within the
+  outline's last 4 cm. F4 draws the shapes in games run from the editor.
 
 Robot kills and kill bonuses (2026-12-10, recommended option taken, **not yet confirmed by keter**):
 a robot kill counts like a player kill for the killer's ability kill bonuses (Cooldown on Kill's
