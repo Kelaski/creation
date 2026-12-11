@@ -52,14 +52,16 @@ func _ready() -> void:
 func _interpolation() -> void:
 	var v: RobotView = RobotView.create(RobotSwarm.KINDS[&"standard"])
 	_check(v.sample(1.0).is_empty(), "view: nothing to show before a snapshot")
-	v.push(1.0, Vector3(0, 0, 0), 0.0, Robot.Move.WALK, Vector3(6.0, 0.2, 0.0))
-	v.push(1.05, Vector3(1, 0, 0), 0.0, Robot.Move.WALK, Vector3(0.4, 0.6, 1.0))
-	v.push(1.04, Vector3(9, 9, 9), 0.0, Robot.Move.WALK, Vector3.ZERO)
+	v.push(1.0, Vector3(0, 0, 0), 0.0, Robot.Move.WALK, Vector4(6.0, 0.2, 0.0, 0.0))
+	v.push(1.05, Vector3(1, 0, 0), 0.0, Robot.Move.WALK, Vector4(0.4, 0.6, 1.0, -1.0))
+	v.push(1.04, Vector3(9, 9, 9), 0.0, Robot.Move.WALK, Vector4.ZERO)
 	_check((v.sample(1.025)[0] as Vector3).is_equal_approx(Vector3(0.5, 0, 0)), "view: halfway between two snapshots (%s)" % v.sample(1.025)[0])
-	var mid: Vector3 = v.sample(1.025)[3]
-	_check(absf(angle_difference(mid.x, 0.06)) < 0.12 and is_equal_approx(mid.y, 0.4) and is_equal_approx(mid.z, 0.5), "view: ...and its pose, the stride going on past a full turn (%s)" % mid)
-	var wire: Vector3 = RobotPose.unpack(RobotPose.pack(Vector3(1, 0.1, 0)) + RobotPose.pack(Vector3(4.0, 0.7, 0.25)), 1)
-	_check(wire.distance_to(Vector3(4.0, 0.7, 0.25)) < 0.03, "view: a pose survives the snapshot's packing (%s)" % wire)
+	var mid: Vector4 = v.sample(1.025)[3]
+	_check(absf(angle_difference(mid.x, 0.06)) < 0.12 and is_equal_approx(mid.y, 0.4) and is_equal_approx(mid.z, 0.5) and is_equal_approx(mid.w, -0.5), "view: ...and its pose, the stride going on past a full turn (%s)" % mid)
+	for p: Vector4 in [Vector4(4.0, 0.7, 0.25, 0.0), Vector4(2.0, 0.6, -1.0, 1.0), Vector4(5.0, 0.3, -0.5, -0.75)]:
+		var wire: Vector4 = RobotPose.unpack(RobotPose.pack(Vector4(1, 0.1, 0, 0)) + RobotPose.pack(p), 1)
+		_check((wire - p).length() < 0.03, "view: a pose survives the snapshot's packing (%s)" % wire)
+	_check(RobotPose.unpack(RobotPose.pack(Vector4.ZERO), 0) == Vector4.ZERO, "view: ...and standing is exactly standing")
 	_check((v.sample(0.5)[0] as Vector3).is_equal_approx(Vector3.ZERO), "view: before the first, the first")
 	_check((v.sample(1.10)[0] as Vector3).is_equal_approx(Vector3(2, 0, 0)), "view: past the newest, a short extrapolation (%s)" % v.sample(1.10)[0])
 	# Other players are drawn a blending buffer back, and a shot's view tick (what the server rewinds
@@ -133,11 +135,28 @@ func _network() -> void:
 	var ago: float = (Time.get_ticks_usec() / 1000000.0) - a.render_time()
 	v1.show_at(a.render_time())
 	var was: Array = server.state_ago(r1.id, ago)
-	var leg: Transform3D = RobotHitboxes.part_transform(r1.kind, "LegL", was[0] as Vector3, float(was[1]), was[2] as Vector3)
+	var leg: Transform3D = RobotHitboxes.part_transform(r1.kind, "LegL", was[0] as Vector3, float(was[1]), was[2] as Vector4)
 	var tip: Vector3 = Vector3(0, -0.5, 0)
 	var off: float = (leg * tip).distance_to(v1.part("LegL").global_transform * tip)
-	_check((was[2] as Vector3).y > 0.5 and absf(v1.part("LegL").rotation.x) + absf(v1.part("ArmL").rotation.x + 0.4) > 0.0, "A: its stride arrives (%s)" % was[2])
+	_check((was[2] as Vector4).y > 0.5 and absf(v1.part("LegL").rotation.x) + absf(v1.part("ArmL").rotation.x + 0.4) > 0.0, "A: its stride arrives (%s)" % was[2])
 	_check(off < 0.08, "A: a foot is shown where the server's shape of it was (%.1f cm)" % (off * 100.0))
+
+	# What a runner is up to arrives too, with its pose.
+	var told: Array[int] = []
+	a.robot_acted.connect(func(id: int, act: int, _at: Vector3) -> void:
+		if id == r2.id:
+			told.append(act))
+	r2.flank.begin()
+	r2.target = r2.global_position + Vector3(30, 0, 0)
+	_check(await _until(func() -> bool: return a.view(r2.id).act == Robot.Act.SNEAK and a.view(r2.id).part("LegL").rotation.x > 0.1), "A: a sneaking runner is shown sneaking")
+	await get_tree().create_timer(0.3).timeout
+	var head: float = a.view(r2.id).part("Head").global_position.y - a.view(r2.id).global_position.y
+	_check(head < 0.97, "A: ...bent over (its neck at %.2f m)" % head)
+	_check(is_equal_approx(a.view(r2.id).part("Head").get_parent_node_3d().global_rotation.z, 0.0), "A: ...and not leaning sideways")
+	r2.flank.hurt()
+	_check(await _until(func() -> bool: return a.view(r2.id).act == Robot.Act.REV), "A: then revving up")
+	_check(await _until(func() -> bool: return a.view(r2.id).act == Robot.Act.SPRINT), "A: then sprinting")
+	_check(told == [Robot.Act.SNEAK, Robot.Act.REV, Robot.Act.SPRINT], "A: told of each once, in order (%s)" % [told])
 
 	var cb: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	cb.create_client("127.0.0.1", PORT)

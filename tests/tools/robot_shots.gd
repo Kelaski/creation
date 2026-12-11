@@ -42,7 +42,7 @@ func _ready() -> void:
 	for v: RobotView in _views:
 		var at: Vector3 = v.global_position
 		for i: int in 8:
-			v.push(0.1 * i, at + Vector3(0, 0, 0.35 * i), PI, Robot.Move.WALK, Vector3(0.35 * i * RobotPose.STRIDE_PER_M, 0.7, 0.0))
+			v.push(0.1 * i, at + Vector3(0, 0, 0.35 * i), PI, Robot.Move.WALK, Vector4(0.35 * i * RobotPose.STRIDE_PER_M, 0.7, 0.0, 0.0))
 		for i: int in 4:
 			v.show_at(0.1 * i + 0.05)
 	_look(mid + Vector3(2.6, 0.2, 5.2), mid + Vector3(0, 0, 1.0))
@@ -62,6 +62,21 @@ func _ready() -> void:
 		var c: Vector3 = _views[i].global_position + Vector3(0, k.height * 0.55, 0)
 		_look(c + Vector3(0.9, 0.15, 2.0) * k.height, c)
 		await _shot("close_%s" % KINDS[i])
+	# Sneaking (runner), revving up and dodging, side by side.
+	var runner: RobotKind = load("res://modes/scrapyard/runner.tres") as RobotKind
+	var acts: Array[RobotView] = []
+	for pose: Vector4 in [Vector4(PI * 0.5, 0.7, -1.0, 0.0), Vector4(PI * 1.5, 0.6, -1.0, 0.0), Vector4(PI * 0.5, 0.7, 0.0, 1.0), Vector4.ZERO]:
+		var v: RobotView = RobotView.create(runner)
+		add_child(v)
+		v.global_position = SPOT + Vector3((acts.size() - 1.5) * 1.5, 0, 4.0)
+		v.rotation.y = PI * 0.75
+		v.show_pose(pose)
+		acts.append(v)
+	var amid: Vector3 = SPOT + Vector3(0, 0.6, 4.0)
+	_look(amid + Vector3(0, 0.6, 4.6), amid)
+	await _shot("acts")
+	for v: RobotView in acts:
+		v.free()
 	# Climbing: all three going up a wall, seen from the side and behind.
 	var wall := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -73,7 +88,7 @@ func _ready() -> void:
 		var v: RobotView = _views[i]
 		var base: Vector3 = SPOT + Vector3((i - 1) * 2.2, 0.0, 10.0 - v.kind.radius)
 		for t: int in 8:
-			v.push(0.1 * t, base + Vector3(0, 0.6 + 0.25 * t, 0), PI, Robot.Move.CLIMB, Vector3(0.1 * t * RobotPose.CLIMB_RATE, 0.5, 1.0))
+			v.push(0.1 * t, base + Vector3(0, 0.6 + 0.25 * t, 0), PI, Robot.Move.CLIMB, Vector4(0.1 * t * RobotPose.CLIMB_RATE, 0.5, 1.0, 0.0))
 		v.state = Robot.Move.CLIMB
 		for t: int in 4:
 			v.show_at(0.1 * t + 0.05)
@@ -92,7 +107,7 @@ func _ready() -> void:
 			add_child(v)
 			v.global_position = SPOT
 			v.rotation.y = PI
-			v.show_pose(Vector3(PI * 0.5, 0.5, 1.0) if climbing else Vector3(PI * 0.5, 0.7, 0.0))
+			v.show_pose(Vector4(PI * 0.5, 0.5, 1.0, 0.0) if climbing else Vector4(PI * 0.5, 0.7, 0.0, 0.0))
 			v.show_hit_shapes(true)
 			var c: Vector3 = SPOT + Vector3(0, k.height * (0.65 if climbing else 0.5), 0)
 			_look(c + Vector3(1.0, 0.25, 1.7) * k.height * (1.15 if climbing else 0.9), c)

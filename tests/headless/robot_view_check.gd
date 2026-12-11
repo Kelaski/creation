@@ -41,7 +41,7 @@ func _run() -> void:
 		_check(_glows(v), "%s: has glowing eyes" % id)
 		# Walking: push two snapshots a step apart, show it moving, and the legs swing apart.
 		for i: int in 6:
-			v.push(0.1 * i, Vector3(0, 0, -0.5 * i), 0.0, Robot.Move.WALK, Vector3(1.1 * i, 0.7, 0.0))
+			v.push(0.1 * i, Vector3(0, 0, -0.5 * i), 0.0, Robot.Move.WALK, Vector4(1.1 * i, 0.7, 0.0, 0.0))
 		for i: int in 5:
 			v.show_at(0.1 * i + 0.05)
 		var l: Node3D = v.part("LegL")

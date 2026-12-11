@@ -20,7 +20,7 @@ func ray(from: Vector3, dir: Vector3, max_dist: float, rewind_s: float, pierce: 
 	var reach: float = max_dist
 	for r: Robot in _match.swarm.robots():
 		var s: Array = _match.swarm.state_ago(r.id, rewind_s)
-		var hit: Dictionary = RobotHitboxes.ray(from, dir, s[0] as Vector3, float(s[1]), r.kind, s[2] as Vector3, reach)
+		var hit: Dictionary = RobotHitboxes.ray(from, dir, s[0] as Vector3, float(s[1]), r.kind, s[2] as Vector4, reach)
 		if hit.is_empty():
 			continue
 		var t: float = hit["t"]
@@ -39,7 +39,7 @@ func box(center: Vector3, basis: Basis, half: Vector3, rewind_s: float) -> Array
 	var out: Array[Dictionary] = []
 	for r: Robot in _match.swarm.robots():
 		var s: Array = _match.swarm.state_ago(r.id, rewind_s)
-		var hit: Dictionary = RobotHitboxes.box(center, basis, half, s[0] as Vector3, float(s[1]), r.kind, s[2] as Vector3)
+		var hit: Dictionary = RobotHitboxes.box(center, basis, half, s[0] as Vector3, float(s[1]), r.kind, s[2] as Vector4)
 		if not hit.is_empty():
 			out.append({"target": r.id, "point": hit["point"]})
 	return out

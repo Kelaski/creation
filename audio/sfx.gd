@@ -41,7 +41,7 @@ const GROUP_OF: Dictionary = {
 	"ui_click": "ui", "ui_hover": "ui_soft",
 	"beep": "match", "go": "match", "match_end": "match", "tag_pickup": "match", "tag_drop": "match",
 	"round_won": "match", "heartbeat": "heartbeat",
-	"wave_start": "match", "wave_clear": "match", "robot_down": "hit",
+	"wave_start": "match", "wave_clear": "match", "robot_down": "hit", "robot_rev": "hit",
 }
 const LOUD_WINDOW: float = 0.05  ## s: the window a sound's loudness is measured over
 const MAX_BOOST: float = 12.0  ## dB: the most a quiet synth is raised
@@ -127,6 +127,7 @@ func _ready() -> void:
 	streams["wave_start"] = _layer(_chirp(320.0, 880.0, 0.45, 0.45), _chirp(320.0, 880.0, 0.45, 0.45), 0.5)
 	streams["wave_clear"] = _layer(_bell(660.0, 0.7, 0.4), _bell(990.0, 0.9, 0.35), 0.14)
 	streams["robot_down"] = _layer(_thud(rng, 0.2, 85.0), _clicks(rng), 0.03)
+	streams["robot_rev"] = _layer(_chirp(70.0, 420.0, 0.8, 0.5), _chirp(105.0, 630.0, 0.7, 0.35), 0.1)  # a sneaking runner winds up
 	for k: String in streams:
 		_gain[k] = clampf(float(MIX.get(GROUP_OF.get(k, "ability"), -21.0)) - _raw_loudness(streams[k]), -60.0, MAX_BOOST)
 	_add_limiter()

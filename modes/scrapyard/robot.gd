@@ -8,6 +8,11 @@ extends CharacterBody3D
 ## netfox rollback; players' games show RobotView puppets fed by snapshots.
 
 enum Move { WALK, CLIMB, FALL }
+## What else it is up to; players see each one in its pose.
+enum Act { NONE, SNEAK, REV, SPRINT, SIDESTEP }
+
+## A snapshot's state byte is its Move, with its Act this many bits up.
+const ACT_SHIFT: int = 2
 
 ## Robots stand on and are stopped by the world's floors, walls and ground; never doors, players,
 ## the sky barrier or the border ring (robots stay inside it: their targets are).
@@ -54,11 +59,13 @@ var target: Vector3 = Vector3.ZERO
 var tactics: RobotTactics = RobotTactics.new()
 ## Which player it chases (the match moves it on).
 var chase: RobotChase = RobotChase.new()
+## How it sneaks up on them (only where the match says so).
+var flank: RobotFlank = RobotFlank.new()
 var move_state: Move = Move.FALL
 ## Added to the climb speed while others climb the same wall (the pile; the swarm sets it).
 var climb_bonus: float = 0.0
 ## How its parts are turned now (RobotPose): the hit shapes' pose, and what players' games show.
-var pose: Vector3 = Vector3.ZERO
+var pose: Vector4 = Vector4.ZERO
 
 var _nav: ScrapyardNav
 var _path: PackedVector3Array = PackedVector3Array()
@@ -107,13 +114,14 @@ static func create(k: RobotKind, nav: ScrapyardNav) -> Robot:
 ## One server step of `delta` seconds.
 func tick(delta: float) -> void:
 	_repath_t -= delta
+	flank.step(delta, self)
 	if _climb_on != null:
 		_follow_climb(delta)
 		rotation.y = facing()
 		return
 	_climb_block_t = maxf(_climb_block_t - delta, 0.0)
 	_side_t = maxf(_side_t - delta, 0.0)
-	if (_repath_t <= 0.0 or target.distance_to(_path_target) > REPATH_MOVE) and move_state != Move.FALL \
+	if (_repath_t <= 0.0 or _aim().distance_to(_path_target) > REPATH_MOVE) and move_state != Move.FALL \
 			and (_nav == null or _nav.take_turn()):
 		_repath()
 	if move_state == Move.CLIMB:
@@ -129,12 +137,38 @@ func advance_pose(delta: float) -> void:
 	var at: Vector3 = global_position
 	var flat: float = 0.0 if _posed_at == Vector3.INF else Vector2(at.x - _posed_at.x, at.z - _posed_at.z).length()
 	_posed_at = at
-	pose = RobotPose.step(pose, delta, flat, move_state == Move.CLIMB)
+	pose = RobotPose.step(pose, delta, flat, move_state == Move.CLIMB, act())
+
+
+## What it is up to now.
+func act() -> Act:
+	return flank.act
+
+
+## Its Move and Act in one byte, for the snapshots.
+func state_byte() -> int:
+	return move_state | act() << ACT_SHIFT
+
+
+func nav() -> ScrapyardNav:
+	return _nav
+
+
+## It is following a climb or a drop.
+func on_climb() -> bool:
+	return _climb_on != null
+
+
+## Where it is heading now: its player, or the spot it sneaks to.
+func _aim() -> Vector3:
+	return flank.aim(self)
 
 
 ## Facing (yaw, radians) for the views: along the wall while climbing, else along the walk.
 func facing() -> float:
 	var f: Vector3 = -_wall_n if move_state == Move.CLIMB else Vector3(velocity.x, 0.0, velocity.z)
+	if act() == Act.REV:
+		f = Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	if f.length_squared() < 0.01:
 		return rotation.y
 	return atan2(-f.x, -f.z)
@@ -144,7 +178,8 @@ func _walk(delta: float) -> void:
 	var dir: Vector3 = _walk_dir()
 	if _side_t > 0.0:
 		dir = (dir + _side_dir * 1.5).normalized()
-	var v: Vector3 = dir * kind.speed
+	var speed: float = flank.pace(self)
+	var v: Vector3 = dir * speed
 	v.y = velocity.y - GRAVITY * delta if not is_on_floor() else -0.5
 	var on_floor: bool = is_on_floor()
 	if on_floor and _blocked_steps >= HOP_STEPS:
@@ -156,7 +191,7 @@ func _walk(delta: float) -> void:
 	move_and_slide()
 	_bump_doors()
 	var moved: float = Vector2(global_position.x - before.x, global_position.z - before.z).length()
-	if on_floor and dir != Vector3.ZERO and moved < kind.speed * delta / 3.0:
+	if on_floor and dir != Vector3.ZERO and moved < speed * delta / 3.0:
 		_blocked_steps += 1
 	else:
 		_blocked_steps = 0
@@ -197,7 +232,7 @@ func _follow_climb(delta: float) -> void:
 		var to: Vector3 = _climb_on.line[_climb_i]
 		var way: Vector3 = to - global_position
 		var up: bool = way.y > 0.01
-		var pace: float = (kind.climb_speed + climb_bonus) if up else kind.speed
+		var pace: float = (kind.climb_speed + climb_bonus) if up else maxf(flank.pace(self), 1.0)
 		move_state = Move.CLIMB if up or (move_state == Move.CLIMB and _climb_i < _climb_on.line.size() - 1) else Move.WALK
 		var took: float = way.length() / pace
 		if took > left:
@@ -208,7 +243,7 @@ func _follow_climb(delta: float) -> void:
 			left -= took
 			_climb_i += 1
 	velocity = (global_position - before) / delta
-	if _climb_i >= _climb_on.line.size() or (_climb_on.rise >= 1.0 and target.y < minf(_climb_on.foot.y + 1.0, _climb_on.top.y - 1.0)):
+	if _climb_i >= _climb_on.line.size() or (_climb_on.rise >= 1.0 and _aim().y < minf(_climb_on.foot.y + 1.0, _climb_on.top.y - 1.0)):
 		_climb_on = null
 		move_state = Move.FALL
 		_let_go_y = global_position.y
@@ -249,7 +284,7 @@ func _walk_dir() -> Vector3:
 	var at: Vector3 = global_position
 	while _path_i < _path.size() and _passed(_path[_path_i]) and not _path_climbs.has(_path_i):
 		_path_i += 1
-	var goal: Vector3 = target if _path_i >= _path.size() or _pouncing() else _path[_path_i]
+	var goal: Vector3 = _aim() if _path_i >= _path.size() or _pouncing() else _path[_path_i]
 	var d: Vector3 = goal - at
 	d.y = 0.0
 	return d.normalized() if d.length() > 0.2 else Vector3.ZERO
@@ -264,7 +299,7 @@ func _passed(p: Vector3) -> bool:
 ## steers at them, once it is clear of the edge it went over.
 func _pouncing() -> bool:
 	var down: float = global_position.y - target.y
-	if move_state != Move.FALL or down < tactics.pounce_drop or _path_i >= _path.size() \
+	if move_state != Move.FALL or down < tactics.pounce_drop or _path_i >= _path.size() or act() == Act.SNEAK \
 			or global_position.y > _let_go_y - EDGE_CLEAR:
 		return false
 	var flat: float = Vector2(target.x - global_position.x, target.z - global_position.z).length()
@@ -277,18 +312,18 @@ func _pouncing() -> bool:
 
 func _repath() -> void:
 	_repath_t = REPATH_S
-	_path_target = target
+	_path_target = _aim()
 	_path_i = 0
 	_path_short = false
 	_path_climbs = {}
 	if _nav == null or not _nav.is_ready() or move_state == Move.CLIMB:
 		_path = PackedVector3Array()
 		return
-	var route: ScrapyardNav.Route = _nav.route(global_position, target, id, tactics.wall_detour)
+	var route: ScrapyardNav.Route = _nav.route(global_position, _path_target, id, tactics.wall_detour)
 	_path = route.points
 	_path_climbs = route.climbs
 	var end: Vector3 = _path[_path.size() - 1] if not _path.is_empty() else global_position
-	_path_short = end.distance_to(target) > REPATH_MOVE
+	_path_short = end.distance_to(_path_target) > REPATH_MOVE
 
 
 func _side_away() -> void:
@@ -352,7 +387,7 @@ func _watch_stuck(delta: float) -> void:
 			_stuck_t = 0.0
 			_stuck_from = global_position
 			return
-	if moved < STUCK_MOVE and _walk_dir() != Vector3.ZERO:
+	if moved < STUCK_MOVE and act() != Act.REV and _walk_dir() != Vector3.ZERO:
 		# Wedged against a wall (a corner, a parapet met at a slant): climb it.
 		for i: int in get_slide_collision_count():
 			if _is_door(i):

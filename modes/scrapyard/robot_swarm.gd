@@ -12,6 +12,9 @@ signal robot_spawned(id: int)
 ## A robot died (every game). killer: the peer id that killed it, 0 for none.
 signal robot_died(id: int, killer: int, pos: Vector3)
 
+## A robot is seen to begin something (Robot.Act: sneaking, revving up...; players' games).
+signal robot_acted(id: int, act: int, pos: Vector3)
+
 const PILE_RADIUS: float = 2.0  ## m, flat: climbers this close on one wall make a pile
 const PILE_FACING: float = 0.7  ## their walls face the same way (normals' dot)
 const PILE_STEP: float = 0.25  ## of the climb speed, per climber below
@@ -183,7 +186,7 @@ func _physics_process(delta: float) -> void:
 			for r: Robot in _robots.values():
 				var v: RobotView = _views.get(r.id)
 				if v != null:
-					v.push(now, r.global_position, r.rotation.y, r.move_state, r.pose)
+					v.push(now, r.global_position, r.rotation.y, r.state_byte(), r.pose)
 		if multiplayer.multiplayer_peer != null and not multiplayer.get_peers().is_empty():
 			var snap: Array = snapshot()
 			_ev_snap.rpc(snap[0], snap[1], snap[2], snap[3], snap[4])
@@ -218,12 +221,12 @@ func state_ago(id: int, ago: float) -> Array:
 			var w: float = (t - float(before[0])) / maxf(float(after[0]) - float(before[0]), 0.0001)
 			return [(before[1] as Vector3).lerp(after[1] as Vector3, w),
 					lerp_angle(float(before[2]), float(after[2]), w),
-					RobotPose.blend(before[3] as Vector3, after[3] as Vector3, w)]
+					RobotPose.blend(before[3] as Vector4, after[3] as Vector4, w)]
 		after = before
 	return after.slice(1)
 
 
-## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, move state per robot,
+## The snapshot the server sends now: [time, ids, (x, y, z, yaw) per robot, Robot.state_byte per robot,
 ## packed pose per robot (RobotPose.BYTES each)].
 func snapshot() -> Array:
 	var ids: PackedInt32Array = PackedInt32Array()
@@ -234,7 +237,7 @@ func snapshot() -> Array:
 		ids.append(r.id)
 		var p: Vector3 = r.global_position
 		xyzw.append_array([p.x, p.y, p.z, r.rotation.y])
-		states.append(r.move_state)
+		states.append(r.state_byte())
 		poses.append_array(RobotPose.pack(r.pose))
 	return [server_time.call() as float, ids, xyzw, states, poses]
 
@@ -300,6 +303,7 @@ func _add_view(id: int, kind_id: StringName, at: Vector3, announce: bool = true)
 	var v: RobotView = RobotView.create(KINDS.get(kind_id, KINDS[&"standard"]))
 	v.name = "V%d" % id
 	_view_root.add_child(v)
+	v.acted.connect(func(act: int) -> void: robot_acted.emit(id, act, v.global_position))
 	v.global_position = at
 	_views[id] = v
 	if _draw_hit_shapes:

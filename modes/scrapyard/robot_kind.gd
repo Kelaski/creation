@@ -12,6 +12,8 @@ extends Resource
 @export var damage: float = 20.0
 @export var reach: float = 1.6
 @export var attack_interval: float = 1.0
+## From wave ScrapyardWaves.tricks_from on, this kind sneaks up on players and sidesteps shots.
+@export var tricky: bool = false
 ## Body size (m): a capsule standing on its feet, for grenades' reach and melee. Shots test the
 ## model's own shapes (RobotHitboxes).
 @export var radius: float = 0.4

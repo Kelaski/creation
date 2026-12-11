@@ -48,6 +48,8 @@ var combat: Combat
 ## Server: the targets robots go after, peer id -> feet: the living players, cloaked (Hider) ones
 ## left out unless nobody else is left.
 var players: Callable = _living_players
+## Server: the way each of them looks, peer id -> flat unit vector (sneaking robots keep out of it).
+var looks: Callable = _player_looks
 ## Server: how many players the run is for (wave sizes), at least 1.
 var player_count: Callable = func() -> int: return maxi(combat.player_ids().size() if combat != null else (players.call() as Dictionary).size(), 1)
 
@@ -157,6 +159,7 @@ func robot_hit(id: int, attacker: int, amount: float, head: bool = false) -> boo
 		return false
 	r.hp -= amount
 	r.chase.hurt(attacker)
+	r.flank.hurt()
 	var dead: bool = r.hp <= 0.0
 	_confirm_hit(attacker, id, amount, head, dead)
 	if not dead:
@@ -237,6 +240,8 @@ func _spawn_step(delta: float) -> void:
 	var r: Robot = swarm.spawn(kind_id, _entry_point())
 	r.hp = r.kind.max_hp * waves.hp_mult(wave)
 	r.tactics = tactics
+	if r.kind.tricky and wave >= waves.tricks_from:
+		r.flank.begin()
 	spawned_this_wave += 1
 	retarget(0.0)
 
@@ -265,18 +270,21 @@ func _entry_point() -> Vector3:
 ## player stands now.
 func retarget(delta: float) -> void:
 	var at: Dictionary = players.call() as Dictionary
+	var look: Dictionary = looks.call() as Dictionary
 	var robots: Array[Robot] = swarm.robots()
 	var loads: Dictionary[int, int] = {}
 	for r: Robot in robots:
 		loads[r.chase.id] = loads.get(r.chase.id, 0) + 1
 	for r: Robot in robots:
 		var was: int = r.chase.id
+		r.chase.patient = r.flank.act == Robot.Act.SNEAK
 		r.chase.step(delta, r.global_position, at, loads, tactics)
 		if r.chase.id != was:
 			loads[was] -= 1
 			loads[r.chase.id] = loads.get(r.chase.id, 0) + 1
 		if at.has(r.chase.id):
 			r.target = at[r.chase.id]
+			r.flank.look = look.get(r.chase.id, Vector3.ZERO)
 
 
 ## Server: the living players' feet; cloaked ones only when nobody else is left.
@@ -294,6 +302,17 @@ func _living_players() -> Dictionary:
 		else:
 			seen[id] = p.global_position
 	return seen if not seen.is_empty() else cloaked
+
+
+func _player_looks() -> Dictionary:
+	var out: Dictionary = {}
+	if combat == null:
+		return out
+	for id: int in combat.player_ids():
+		var p: Player = combat.player_of(id)
+		if p != null:
+			out[id] = (p.seen_aim_dir() * Vector3(1, 0, 1)).normalized()
+	return out
 
 
 ## Server: robots next to a living player hit them, each at its kind's pace. Bubble soaks it,

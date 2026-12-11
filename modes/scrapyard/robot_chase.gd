@@ -8,6 +8,9 @@ extends RefCounted
 ## The player it chases (peer id), 0 for none yet.
 var id: int = 0
 
+## It is on a long way round to its player: getting no nearer is no reason to give up.
+var patient: bool = false
+
 var _held_t: float = 0.0  ## s since it took this player
 var _hurt_by: int = 0
 var _hurt_t: float = 0.0  ## s its last hit is still remembered
@@ -33,7 +36,7 @@ func step(delta: float, from: Vector3, at: Dictionary, loads: Dictionary[int, in
 		_take(_pick(from, at, loads))
 		return
 	var dist: float = from.distance_to(at[id] as Vector3)
-	if dist < _nearest - tactics.nearer_by or dist < tactics.fight_range:
+	if dist < _nearest - tactics.nearer_by or dist < tactics.fight_range or patient:
 		_nearest = dist
 		_no_nearer_t = 0.0
 	else:

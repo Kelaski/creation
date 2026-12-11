@@ -140,3 +140,12 @@ an eave. A route is compared with the stairs-only one and the cheaper wins. This
 straight at the target and climbing whatever is in the way, which is left only for spots off the
 mesh. The mesh is baked finer (0.1 m), which joined three rooms that were cut off. No map geometry
 changed. `robot_reach_check`: robots get to all 1,200 spawn spots of the small map within 40 s.
+
+Sneaking as built (2026-12-11): from wave 3 a third of a wave are runners, and each sneaks in once
+(`RobotFlank`). It weighs a few ways round to spots behind the player, by length, meters in the
+player's view and not passing close by them; walks there bent over at 4.5 m/s; revs up 0.8 s standing
+still within 8 m and out of view (or within 4 m, anywhere); then sprints at 1.25 times its speed for
+4 s. Being hit, or 25 s of sneaking, makes it rev up where it is. After that it chases as the others
+do. "In view" is 60 degrees either side of the player's aim with no wall between. The pose, and what
+it is up to (`Robot.Act`), go out in the snapshots; the hit shapes follow the pose. The rev-up sound
+(`robot_rev`) is a placeholder like the other sounds.

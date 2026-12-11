@@ -19,6 +19,26 @@ extends Resource
 @export var fight_range: float = 3.0
 @export var avoid_s: float = 10.0
 
+@export_group("Sneaking up")
+## A sneaking runner goes this fast (m/s), for this long at most (s): then it revs up anyway.
+@export var sneak_speed: float = 4.5
+@export var sneak_max_s: float = 25.0
+## It revs up out of view and this near (m), or in view once this near: there it is caught anyway.
+@export var rev_range: float = 8.0
+@export var caught_range: float = 4.0
+## Standing still to rev up takes this long (s); then it sprints at this many times its speed for
+## this long (s).
+@export var rev_s: float = 0.8
+@export var sprint_times: float = 1.25
+@export var sprint_s: float = 4.0
+## "In view" is within this many degrees of where the player looks, with nothing between.
+@export var view_half_deg: float = 60.0
+## A meter walked in view counts as this many more when it picks its way (fewer from far off), which
+## may lead round the player this far out (m); it thinks again this often (s).
+@export var seen_cost: float = 10.0
+@export var round_ring: float = 16.0
+@export var plan_s: float = 1.5
+
 @export_group("Climbing and dropping")
 ## A robot takes a wall facing its own way when that costs at most this much more (m walked), so a
 ## group comes over several edges.

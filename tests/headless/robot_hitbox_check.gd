@@ -12,13 +12,17 @@ extends Node
 const KINDS: Array[StringName] = [&"standard", &"runner", &"heavy"]
 const PARTS: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR"]
 ## pose name -> RobotPose value (stride phase, swing, climb).
-const POSES: Dictionary[String, Vector3] = {
-	"stand": Vector3.ZERO,
-	"stride left": Vector3(PI * 0.5, 0.7, 0.0),
-	"stride right": Vector3(PI * 1.5, 0.7, 0.0),
-	"climb": Vector3(0.0, 0.5, 1.0),
-	"climb reaching": Vector3(PI * 0.5, 0.5, 1.0),
-	"starting a climb": Vector3(1.0, 0.6, 0.5),
+const POSES: Dictionary[String, Vector4] = {
+	"stand": Vector4.ZERO,
+	"stride left": Vector4(PI * 0.5, 0.7, 0.0, 0.0),
+	"stride right": Vector4(PI * 1.5, 0.7, 0.0, 0.0),
+	"climb": Vector4(0.0, 0.5, 1.0, 0.0),
+	"climb reaching": Vector4(PI * 0.5, 0.5, 1.0, 0.0),
+	"starting a climb": Vector4(1.0, 0.6, 0.5, 0.0),
+	"sneaking": Vector4(PI * 0.5, 0.7, -1.0, 0.0),
+	"revving up": Vector4(PI * 1.5, 0.6, -1.0, 0.0),
+	"dodging left": Vector4(PI * 0.5, 0.7, 0.0, -1.0),
+	"dodging right": Vector4(PI * 1.5, 0.7, 0.0, 1.0),
 }
 const STEP: float = 0.06  ## m between rays
 const GHOST_M: float = 0.04  ## a shot this far from the model must miss
@@ -65,7 +69,7 @@ func _against_the_model(id: StringName) -> void:
 	add_child(v)
 	_colliders(v)
 	for pose_name: String in POSES:
-		var pose: Vector3 = POSES[pose_name]
+		var pose: Vector4 = POSES[pose_name]
 		_show(v, pose)
 		for part: String in PARTS:
 			_bodies[part].global_transform = v.part(part).global_transform
@@ -79,7 +83,7 @@ func _against_the_model(id: StringName) -> void:
 	await get_tree().physics_frame
 
 
-func _show(v: RobotView, pose: Vector3) -> void:
+func _show(v: RobotView, pose: Vector4) -> void:
 	v.global_position = FEET
 	v.rotation.y = YAW
 	v.show_pose(pose)
@@ -109,11 +113,11 @@ func _mesh_hit(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D,
 	return space.intersect_ray(q)
 
 
-func _shape_hit(from: Vector3, dir: Vector3, k: RobotKind, pose: Vector3) -> Dictionary:
+func _shape_hit(from: Vector3, dir: Vector3, k: RobotKind, pose: Vector4) -> Dictionary:
 	return RobotHitboxes.ray(from, dir, FEET, YAW, k, pose, 12.0)
 
 
-func _compare(what: String, k: RobotKind, pose: Vector3) -> void:
+func _compare(what: String, k: RobotKind, pose: Vector4) -> void:
 	var space: PhysicsDirectSpaceState3D = get_viewport().find_world_3d().direct_space_state
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, LAYER)
 	q.hit_back_faces = true
@@ -194,13 +198,13 @@ func _zones() -> void:
 func _bat_box() -> void:
 	var k: RobotKind = _kind(&"heavy")
 	var half: Vector3 = Vector3(0.25, 0.25, 0.5)
-	var hit: Dictionary = RobotHitboxes.box(FEET + Vector3(0, 1.1, 0.6), Basis.IDENTITY, half, FEET, 0.0, k, Vector3.ZERO)
+	var hit: Dictionary = RobotHitboxes.box(FEET + Vector3(0, 1.1, 0.6), Basis.IDENTITY, half, FEET, 0.0, k, Vector4.ZERO)
 	_check(not hit.is_empty() and String(hit["part"]) == "Body", "bat: a box into the heavy's back touches its body (%s)" % [hit])
-	_check(RobotHitboxes.box(FEET + Vector3(0, 1.1, 2.0), Basis.IDENTITY, half, FEET, 0.0, k, Vector3.ZERO).is_empty(), "bat: a box 1 m past it touches nothing")
+	_check(RobotHitboxes.box(FEET + Vector3(0, 1.1, 2.0), Basis.IDENTITY, half, FEET, 0.0, k, Vector4.ZERO).is_empty(), "bat: a box 1 m past it touches nothing")
 	var high: Vector3 = FEET + Vector3(0, 2.3, -0.3)
 	var wide: Vector3 = Vector3(1.0, 0.15, 0.4)
-	_check(RobotHitboxes.box(high, Basis.IDENTITY, wide, FEET, 0.0, k, Vector3.ZERO).is_empty(), "bat: over a standing heavy, nothing")
-	var up: Dictionary = RobotHitboxes.box(high, Basis.IDENTITY, wide, FEET, 0.0, k, Vector3(0, 0, 1))
+	_check(RobotHitboxes.box(high, Basis.IDENTITY, wide, FEET, 0.0, k, Vector4.ZERO).is_empty(), "bat: over a standing heavy, nothing")
+	var up: Dictionary = RobotHitboxes.box(high, Basis.IDENTITY, wide, FEET, 0.0, k, Vector4(0, 0, 1, 0))
 	_check(not up.is_empty() and String(up["part"]).begins_with("Arm"), "bat: ...its raised arms while it climbs (%s)" % [up])
 
 
@@ -216,17 +220,17 @@ func _rewind() -> void:
 		now[0] = 100.0 + i * 0.01
 		r.global_position = FEET + Vector3(0, i * 0.02, 0)
 		r.rotation.y = i * 0.01
-		r.pose = Vector3(i * 0.1, 0.5, float(i) / 30.0)
+		r.pose = Vector4(i * 0.1, 0.5, float(i) / 30.0, -float(i) / 30.0)
 		swarm._record()
 	var s: Array = swarm.state_ago(r.id, 0.1)
 	_check((s[0] as Vector3).is_equal_approx(FEET + Vector3(0, 0.4, 0)), "rewind: where it was 0.1 s ago (%s)" % [s])
 	_check(is_equal_approx(float(s[1]), 0.2), "rewind: the way it faced then (%.2f)" % float(s[1]))
-	_check((s[2] as Vector3).is_equal_approx(Vector3(2.0, 0.5, 20.0 / 30.0)), "rewind: its pose then (%s)" % s[2])
-	_check((swarm.state_ago(r.id, 0.0)[2] as Vector3).is_equal_approx(r.pose), "rewind: 0 s ago is now")
+	_check((s[2] as Vector4).is_equal_approx(Vector4(2.0, 0.5, 20.0 / 30.0, -20.0 / 30.0)), "rewind: its pose then (%s)" % s[2])
+	_check((swarm.state_ago(r.id, 0.0)[2] as Vector4).is_equal_approx(r.pose), "rewind: 0 s ago is now")
 	swarm.free()
 
 
-## A robot really moving (walks on flat ground, then climbs a wall): at every moment, the parts as
+## A robot really moving (walks on flat ground, sneaks, revs up, then climbs a wall): at every moment, the parts as
 ## a player's view shows them from snapshots and the server's shapes for that moment coincide.
 func _view_agrees() -> void:
 	var swarm: RobotSwarm = RobotSwarm.new()
@@ -243,11 +247,15 @@ func _view_agrees() -> void:
 		var worst: String = ""
 		var arm_turn: float = 0.0
 		var climb_seen: bool = false
-		for i: int in 240:
+		var stooped: float = 0.0
+		var spun: float = 0.0
+		for i: int in 360:
 			now[0] += 1.0 / 60.0
-			var climbing: bool = i >= 120
+			var climbing: bool = i >= 240
 			r.move_state = Robot.Move.CLIMB if climbing else Robot.Move.WALK
-			r.global_position += (Vector3.UP * r.kind.climb_speed if climbing else Vector3.FORWARD * r.kind.speed) / 60.0
+			r.flank.act = Robot.Act.SNEAK if i >= 120 and i < 180 else (Robot.Act.REV if i >= 180 and i < 240 else Robot.Act.NONE)
+			if r.flank.act != Robot.Act.REV:
+				r.global_position += (Vector3.UP * r.kind.climb_speed if climbing else Vector3.FORWARD * r.kind.speed) / 60.0
 			r.advance_pose(1.0 / 60.0)
 			if i % 3 == 0:  # 20 snapshots a second, through the wire's packing
 				swarm._record()
@@ -260,10 +268,14 @@ func _view_agrees() -> void:
 				continue
 			v.show_at(now[0] - RobotSwarm.INTERP_DELAY)
 			climb_seen = climb_seen or v.state == Robot.Move.CLIMB
+			if v.act == Robot.Act.SNEAK:
+				stooped = maxf(stooped, -v.part("Head").global_transform.origin.y + r.kind.height)
+			if v.act == Robot.Act.REV:
+				spun = maxf(spun, absf(v.part("LegL").rotation.x - v.part("LegR").rotation.x))
 			var s: Array = swarm.state_ago(r.id, RobotSwarm.INTERP_DELAY)
 			for part: String in PARTS:
 				var shown: Transform3D = v.part(part).global_transform
-				var shape: Transform3D = RobotHitboxes.part_transform(r.kind, part, s[0] as Vector3, float(s[1]), s[2] as Vector3)
+				var shape: Transform3D = RobotHitboxes.part_transform(r.kind, part, s[0] as Vector3, float(s[1]), s[2] as Vector4)
 				# A point out at the limb's end shows turns as well as moves.
 				var tip: Vector3 = Vector3(0, -0.5, 0)
 				var d: float = (shown * tip).distance_to(shape * tip)
@@ -271,8 +283,10 @@ func _view_agrees() -> void:
 					off = d
 					worst = "%s at step %d" % [part, i]
 			arm_turn = maxf(arm_turn, absf(v.part("ArmL").rotation.x))
-		_check(off < 0.05, "%s: the view and the server's shapes agree within 5 cm, walking and climbing (%.1f cm, %s)" % [id, off * 100.0, worst])
+		_check(off < 0.05, "%s: the view and the server's shapes agree within 5 cm, whatever it does (%.1f cm, %s)" % [id, off * 100.0, worst])
 		_check(climb_seen and arm_turn > 2.0, "%s: ...with the arms raised to climb (%.1f rad)" % [id, arm_turn])
+		_check(stooped > 0.35, "%s: ...stooped to sneak (its neck %.2f m under its height)" % [id, stooped])
+		_check(spun > 0.8, "%s: ...its legs spinning to rev up (%.2f rad apart)" % [id, spun])
 		v.free()
 	swarm.free()
 
@@ -286,7 +300,7 @@ func _cost() -> void:
 		var dir: Vector3 = Vector3((pellet - 6) * 0.02, 0.0, -1.0).normalized()
 		for i: int in 24:
 			var feet: Vector3 = Vector3((i % 6) - 2.5, 0.0, -4.0 - floorf(i / 6.0) * 1.5)
-			if not RobotHitboxes.ray(Vector3(0, 1.1, 0), dir, feet, 0.3 * i, k, Vector3(0.2 * i, 0.7, 0.0), 60.0).is_empty():
+			if not RobotHitboxes.ray(Vector3(0, 1.1, 0), dir, feet, 0.3 * i, k, Vector4(0.2 * i, 0.7, 0.0, 0.0), 60.0).is_empty():
 				hits += 1
 	var ms: float = (Time.get_ticks_usec() - began) / 1000.0
 	if OS.has_environment("CHECK_VERBOSE"):

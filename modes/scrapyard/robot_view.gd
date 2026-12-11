@@ -5,6 +5,9 @@ extends Node3D
 ## are turned by the snapshots' pose (RobotPose): walks swing its legs, climbs raise its arms, and
 ## the server tests shots against the same pose (RobotHitboxes). All render-only.
 
+## It began doing something else (Robot.Act), as shown now.
+signal acted(act: int)
+
 ## Every robot view is in this group (UAV's highlight finds them here).
 const GROUP: StringName = &"robot_views"
 ## Snapshots kept (s worth: about 0.5 s at 20 Hz).
@@ -16,15 +19,19 @@ var kind: RobotKind
 ## Move state shown now (Robot.Move).
 var state: int = Robot.Move.WALK
 
+## What it is up to, shown now (Robot.Act).
+var act: int = Robot.Act.NONE
+
 var _times: PackedFloat64Array = PackedFloat64Array()
 var _pos: PackedVector3Array = PackedVector3Array()
 var _yaw: PackedFloat32Array = PackedFloat32Array()
 var _states: PackedByteArray = PackedByteArray()
-var _poses: PackedVector3Array = PackedVector3Array()
+var _poses: PackedVector4Array = PackedVector4Array()
 var _model: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _head: Node3D
+var _hip: float = 0.0  ## m up
 var _parts: Dictionary[String, Node3D] = {}
 var _hit_shapes: Array[MeshInstance3D] = []  ## the debug drawing of its hit shapes
 var _highlight: Array[MeshInstance3D] = []  ## UAV's wall highlight: one shell per mesh, made on first use
@@ -36,6 +43,7 @@ static func create(k: RobotKind) -> RobotView:
 	var v: RobotView = RobotView.new()
 	v.add_to_group(GROUP)
 	v.kind = k
+	v._hip = RobotHitboxes.hip(k)
 	if k.model != null:
 		v._build_model()
 	else:
@@ -53,8 +61,9 @@ func part(part_name: String) -> Node3D:
 	return _parts.get(part_name, null) as Node3D
 
 
-## A snapshot of this robot: server time t, feet position, yaw, move state and pose (RobotPose).
-func push(t: float, at: Vector3, yaw: float, move_state: int, pose: Vector3) -> void:
+## A snapshot of this robot: server time t, feet position, yaw, state (Robot.state_byte) and pose
+## (RobotPose).
+func push(t: float, at: Vector3, yaw: float, move_state: int, pose: Vector4) -> void:
 	if not _times.is_empty() and t <= _times[_times.size() - 1]:
 		return
 	_times.append(t)
@@ -97,19 +106,23 @@ func show_at(t: float) -> void:
 		return
 	global_position = s[0] as Vector3
 	rotation.y = s[1] as float
-	state = s[2] as int
-	show_pose(s[3] as Vector3)
+	state = (s[2] as int) & ((1 << Robot.ACT_SHIFT) - 1)
+	show_pose(s[3] as Vector4)
+	var now: int = (s[2] as int) >> Robot.ACT_SHIFT
+	if now != act:
+		act = now
+		acted.emit(act)
 
 
 ## Turns the parts as `pose` (RobotPose) has them.
-func show_pose(pose: Vector3) -> void:
+func show_pose(pose: Vector4) -> void:
 	for i: int in _legs.size():
 		_legs[i].rotation.x = RobotPose.turn("LegL" if i == 0 else "LegR", pose)
 	for i: int in _arms.size():
 		_arms[i].rotation.x = RobotPose.turn("ArmL" if i == 0 else "ArmR", pose)
 	if _head != null:
 		_head.rotation.x = RobotPose.turn("Head", pose)
-	_model.rotation.x = RobotPose.lean(pose)
+	_model.transform = RobotPose.root(pose, _hip)
 
 
 ## Debug: draws the hit shapes the server tests shots against as wires over the model (they turn

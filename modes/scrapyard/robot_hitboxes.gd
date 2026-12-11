@@ -48,14 +48,14 @@ static func zone_of(part: String) -> Zone:
 ## The nearest part a ray meets on a robot with its feet at `feet`, turned `yaw`, in `pose`:
 ## {"t": distance along dir, "part": name, "zone": Zone}, or {} for none within `max_dist`. `dir` is
 ## unit length. A ray starting inside a part meets it at 0.
-static func ray(from: Vector3, dir: Vector3, feet: Vector3, yaw: float, kind: RobotKind, pose: Vector3, max_dist: float) -> Dictionary:
+static func ray(from: Vector3, dir: Vector3, feet: Vector3, yaw: float, kind: RobotKind, pose: Vector4, max_dist: float) -> Dictionary:
 	var list: Array = parts(kind.id)
 	var ball: Vector4 = _bounds[kind.id]
 	if not _near_ball(from - feet, dir, Vector3(ball.x, ball.y, ball.z), ball.w, max_dist):
 		return {}
 	var best: float = max_dist
 	var hit: Part = null
-	var root: Transform3D = _root(feet, yaw, pose)
+	var root: Transform3D = _root(feet, yaw, kind, pose)
 	for p: Part in list:
 		var inv: Transform3D = (root * _turned(p, pose)).inverse()
 		var o: Vector3 = inv * from
@@ -73,11 +73,11 @@ static func ray(from: Vector3, dir: Vector3, feet: Vector3, yaw: float, kind: Ro
 ## The part nearest the middle of a box that the box touches (the bat's swing; as
 ## PlayerHitboxes.box): {"point": world, "part": name}, or {}. A hull counts as touched when the
 ## point of it nearest the box's middle, or its own middle, is in the box.
-static func box(center: Vector3, basis: Basis, half: Vector3, feet: Vector3, yaw: float, kind: RobotKind, pose: Vector3) -> Dictionary:
+static func box(center: Vector3, basis: Basis, half: Vector3, feet: Vector3, yaw: float, kind: RobotKind, pose: Vector4) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var to_box: Transform3D = Transform3D(basis, center).affine_inverse()
-	var root: Transform3D = _root(feet, yaw, pose)
+	var root: Transform3D = _root(feet, yaw, kind, pose)
 	for p: Part in parts(kind.id):
 		var at: Transform3D = root * _turned(p, pose)
 		for h: Hull in p.hulls:
@@ -98,10 +98,10 @@ static func box(center: Vector3, basis: Basis, half: Vector3, feet: Vector3, yaw
 
 
 ## Where part `part` is in the world (its origin at its pivot, as the model's node).
-static func part_transform(kind: RobotKind, part: String, feet: Vector3, yaw: float, pose: Vector3) -> Transform3D:
+static func part_transform(kind: RobotKind, part: String, feet: Vector3, yaw: float, pose: Vector4) -> Transform3D:
 	for p: Part in parts(kind.id):
 		if p.name == part:
-			return _root(feet, yaw, pose) * _turned(p, pose)
+			return _root(feet, yaw, kind, pose) * _turned(p, pose)
 	return Transform3D(Basis(Vector3.UP, yaw), feet)
 
 
@@ -117,11 +117,19 @@ static func wire_mesh(h: Hull) -> ArrayMesh:
 	return wires
 
 
-static func _root(feet: Vector3, yaw: float, pose: Vector3) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, RobotPose.lean(pose)), feet)
+## How high this kind's hips are (m): it bends over there to sneak.
+static func hip(kind: RobotKind) -> float:
+	for p: Part in parts(kind.id):
+		if p.name == "LegL":
+			return p.pivot.y
+	return kind.height * 0.38
 
 
-static func _turned(p: Part, pose: Vector3) -> Transform3D:
+static func _root(feet: Vector3, yaw: float, kind: RobotKind, pose: Vector4) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, yaw), feet) * RobotPose.root(pose, hip(kind))
+
+
+static func _turned(p: Part, pose: Vector4) -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT, RobotPose.turn(p.name, pose)), p.pivot)
 
 
@@ -180,4 +188,4 @@ static func _read(kind_id: StringName) -> void:
 			reach = maxf(reach, p.pivot.distance_to(mid) + h.c.length() + h.r)
 		list.append(p)
 	_parts[kind_id] = list
-	_bounds[kind_id] = Vector4(mid.x, mid.y, mid.z, reach + absf(sin(RobotPose.CLIMB_LEAN)) * mid.y)
+	_bounds[kind_id] = Vector4(mid.x, mid.y, mid.z, reach + absf(sin(RobotPose.STOOP)) * mid.y)
