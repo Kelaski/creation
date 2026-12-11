@@ -12,12 +12,13 @@ fails=0
 ok() { if [ "$1" = 0 ]; then [ "${CHECK_VERBOSE:-}" = 1 ] && echo "PASS $2"; else echo "FAIL $2"; fails=$((fails + 1)); fi; return 0; }
 eq() { [ "$1" = "$2" ]; ok $? "$3 (got '$1', want '$2')"; }
 
-# The stand-in gh: `pr list` prints number<TAB>base<TAB>head<TAB>title; `pr edit` sets or drops the label.
+# The stand-in gh: `api` (the PR list) prints number<TAB>base<TAB>head<TAB>title; `pr edit` sets or drops the label.
 mkdir -p "$TMP/bin"
 cat >"$TMP/bin/gh" <<'GH'
 #!/usr/bin/env bash
+[ "$1" != api ] || { cat "$FAKE_PRS"; exit; }
 case "$1 $2" in
-"pr list") cat "$FAKE_PRS" ;;
+"pr list") ;;  # its label filter goes through GitHub's search, which lags: a fresh label isn't in it
 "pr edit") case "$4" in
 	--add-label) grep -P "^$3\t" "$FAKE_PRS.all" >>"$FAKE_PRS" ;;
 	--remove-label) grep -vP "^$3\t" "$FAKE_PRS" >"$FAKE_PRS.x"; mv "$FAKE_PRS.x" "$FAKE_PRS" ;;
@@ -94,6 +95,9 @@ eq "$(show three.txt)$(show code.gd | sed -n 2p)$(show main.txt)" "two-from-1m" 
 dev off 2; dev on 4; [ $? -ne 0 ]; ok $? "a PR stacked on one that isn't on dev is refused"
 dev on 2; ok $? "and goes in once the one below is on dev"
 eq "$(show four.txt)" "x" "the stacked PR is on dev"
+
+t=$(tip); dev on 9; [ $? -ne 0 ]; ok $? "a PR that isn't open can't go on dev"
+eq "$(tip)" "$t" "and dev stays as it was"
 
 t=$(tip); more 2 'echo w >two.txt'
 dev rebuild --dry-run; ok $? "a dry run works"

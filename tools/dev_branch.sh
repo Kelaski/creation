@@ -31,9 +31,11 @@ die() { echo "dev: $*" >&2; exit 1; }
 g() { git -C "$CLONE" -c rerere.enabled=true -c rerere.autoUpdate=true -c core.autocrlf=false "$@"; }
 
 # labeled: number<TAB>base branch<TAB>head branch<TAB>title of every open PR on dev, lowest number first.
+# Read from the PR list itself: `gh pr list --label` goes through GitHub's search, which misses a
+# label added a moment ago.
 labeled() {
-	gh pr list --label "$LABEL" --state open --limit 100 --json number,baseRefName,headRefName,title \
-		--jq '.[] | [.number, .baseRefName, .headRefName, .title] | @tsv' 2>/dev/null | sort -n
+	gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&per_page=100' \
+		--jq ".[] | select(any(.labels[]; .name == \"$LABEL\")) | [.number, .base.ref, .head.ref, .title] | @tsv" 2>/dev/null | sort -n
 }
 
 # One rebuild at a time on this PC (a lock left by a killed run expires after 30 minutes).
@@ -156,11 +158,17 @@ cmd_rebuild() {
 }
 
 cmd_label() {
-	local flag=$1 n
+	local flag=$1 n prs on
 	shift
 	[ $# -gt 0 ] || die "name the PR numbers"
 	for n in "$@"; do [[ $n =~ ^[0-9]+$ ]] || die "'$n' isn't a PR number"; done
 	for n in "$@"; do gh pr edit "$n" "$flag" "$LABEL" >/dev/null || die "couldn't change the label on #$n"; done
+	prs=$(labeled) || die "couldn't read the PR list from GitHub"
+	for n in "$@"; do
+		on=--remove-label
+		! cut -f1 <<<"$prs" | grep -qx "$n" || on=--add-label
+		[ "$on" = "$flag" ] || die "GitHub doesn't show the label change on #$n (is the PR open?); dev is unchanged"
+	done
 }
 
 cmd_fix() {
