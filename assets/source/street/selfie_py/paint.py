@@ -110,10 +110,7 @@ def pick(o,p,nn):
     if n in("tee","collar"): return ("plaster_white",1.0) if fade>-.05 else (("white",.95) if fade>-.40 else ("white",.84))
     if n=="jeans":
         if p.z<CUFF_Z+.012 and N3(p,90,60,3)>-.1: return ("stone_dk",.85) if N3(p,160,60,8)>.1 else ("trim_charcoal",1.0)
-        th=0
-        for s in "RL":
-            side=V((hp[s].x*.45+kn[s].x*.55,-.08,.70)); r=math.hypot((p.x-side.x)/.055,(p.z-.66)/.20); th=max(th,math.exp(-r*r)*(1 if nn.y<-.2 else 0)); r=math.hypot((p.x-ank[s].x)/.05,(p.z-.30)/.16); th=max(th,.6*math.exp(-r*r)*(1 if nn.y<-.2 else 0))
-        return ("navy",.56+.22*th+.05*q)   # dark denim, worn lighter on thighs and shins (weave() mixes in the gray)
+        return ("trim_navy",.60)   # clean dark blue: one color, only shaded by the folds
     if n.startswith("iris"): return (c,.72)
     if n.startswith("eye"): c="plaster_white"
     if n.startswith("eye") and p.z>J["eye."+n[3]][0].z+.0036: return (c,.46)
@@ -129,12 +126,6 @@ TS_=bvh(skin)
 hl=cam_place(TS_,HP)((462,727)); LIPC=hl[0]; LIPH=.0075
 CHEEK=[cam_place(TS_,HP)(q)[0] for q in ((330,600),(600,610))]+[cam_place(TS_,HP)((470,600))[0]]
 KNUCK=[k for k in J if k.startswith("finger") and k.split("-")[1][0]=="2"]
-def weave(b):
-    """the corners that take charcoal instead of navy: every other one, so the two blend into one even dark denim"""
-    gray={}
-    for v in b.verts:
-        k=sum(1 if gray[w] else -1 for w in (e.other_vert(v) for e in v.link_edges) if w in gray); gray[v]=k<0 or (k==0 and v.index%2==0)
-    return {v for v in b.verts if gray[v]}
 def cm(v): return max(.46,min(1.04,v))
 def paint_part(o):
     b=bm_of(o); bmesh.ops.triangulate(b,faces=b.faces[:]); L3=b.faces.layers.int.new("lime"); L4=b.faces.layers.int.new("run")
@@ -148,7 +139,7 @@ def paint_part(o):
             if d.dot(v.normal)<=.08: continue
             if ALL_.ray_cast(v.co+v.normal*.003,d,.11)[0] is not None: hit+=1
         occ[v]=(1-.45*max(0,cv)+.10*max(0,-cv))*(1-.42*hit/AOH)*(1-.12*max(0,-v.normal.z))*(.80+.20*min(1,(v.co.z-FOOT)/.25))
-    cache={}; b.verts.index_update(); gr=weave(b) if o.name=="jeans" else ()
+    cache={}
     for f in b.faces:
         lm,run=f[L3],f[L4]
         for l in f.loops:
@@ -158,8 +149,7 @@ def paint_part(o):
             else:
                 if v not in cache: cache[v]=pick(o,v.co,v.normal)
                 s,g=cache[v]
-                if v in gr and s=="navy": s="trim_charcoal"
-            g=max(.50 if s=="navy" else 0,cm(g*occ[v])); c=swl(s); l[K]=(c[0]*g,c[1]*g,c[2]*g,1)
+            g=cm(g*occ[v]); c=swl(s); l[K]=(c[0]*g,c[1]*g,c[2]*g,1)
     put(o,b)
     o.data.materials.clear(); o.data.materials.append(VM)
 def all_tree():
