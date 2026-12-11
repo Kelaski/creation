@@ -34,7 +34,7 @@ def E(typ, path): return 'ExtResource("%s")' % res(typ, path)
 
 GROUND = E("Material", "res://maps/ground/arena_small_01_ground.tres")
 node("ArenaSmall", None, "Node3D", script=E("Script", "res://maps/arena.gd"), min_zone_dist="12.0")
-node("Floor", ".", "CSGCylinder3D", transform=xf(0, -0.5, 0), use_collision="true", collision_layer="16", radius="39.0", height="1.0", sides="24", material=GROUND)
+node("Floor", ".", "CSGCylinder3D", transform=xf(0, -0.5, 0), use_collision="true", collision_layer="16", radius="39.0", height="1.0", sides="96", material=GROUND)   # 96 sides like the Border: with 24 the floor stopped 0.33 m short of the wall mid-side and a robot walked off it (robot_reach_check)
 # The motel pool is sunk in the ground: its basin (pool_dry: 6.4 x 3.0 m inside, 0.15 m walls) is
 # cut out of the floor in the middle of the motel court, long side along the motel's wing.
 POOL = (10.0, 10.3)
@@ -129,6 +129,34 @@ PROPS = [
     ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
     ("TreeSouth", "tree", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
 ]
+# ---- the wall's inner edge (keter 2026-12-11: "the inner edge around the small map needs some
+# more stuff as it feels quite empty"). The town's back lots run along the inside of the wall
+# (inner face 39.0 m out; nothing solid within 1.2 m of it, the border run's lane: arena_contract_check): the old power line on its poles all the way round, and behind each
+# building what its people kept there. Nothing here is a perch (pointed posts, roofs over 50
+# degrees), nothing stands within 5 m of a spawn or on a street's sidewalk at the gates, and a
+# piece only ever blocks a line of sight. Angles run clockwise from north.
+def rim(name, scene, ang, r, turn=0.0):
+    """A piece `r` m out at `ang` degrees, its back (local +z) to the wall, then turned by `turn`."""
+    a = math.radians(ang); x, z = r * math.sin(a), -r * math.cos(a)
+    return (name, scene, round(x, 2), 0, round(z, 2), round(math.degrees(math.atan2(x, z)) + turn, 1))
+PROPS += [rim("Pole%d" % k, "utility_pole", ang, 36.6) for (k, ang) in enumerate((25, 72, 118, 163, 207, 232, 289, 327))]
+PROPS += [
+    # north, behind the laundromat: its wash line, and a vegetable bed by the gate
+    rim("WashLineLaundry", "clothesline", 17, 34.8), rim("GardenNorth", "garden_plot", 10, 36.7),
+    # east: a wood store by the wall with its barrels, brush north of the gate (a bed there was a
+    # step up that saw over the wrecks to a zone); south of the gate
+    # somebody camps under the tree, their crates beside the tent
+    rim("WoodStoreEast", "wall_lean_to", 58, 37.0), rim("BarrelsEast", "barrel_group", 64, 36.4, 20), rim("BushEast", "bush", 78, 36.4), rim("ShrubEast", "shrub", 74, 37.0),
+    rim("CampEast", "camp_tent", 107, 36.0, 90), rim("CratesCamp", "crate_pile", 102, 36.5, 15),
+    # south-east, behind the motel: its wash line, a wood store and pallets, a bed
+    rim("WoodStoreMotel", "wall_lean_to", 142, 37.0), rim("PalletsMotel", "pallet_stack", 148, 36.4, 10), rim("WashLineMotel", "clothesline", 156, 35.6),
+    rim("GardenMotel", "garden_plot", 170, 36.7),
+    # south-west, behind the gas station: a wood store with a stump beside it, a bed by the scrap lot
+    rim("WoodStoreSouth", "wall_lean_to", 199, 37.0), rim("StumpSouth", "stump", 193, 36.6), rim("GardenSouth", "garden_plot", 214, 36.7),
+    # north-west, beside the fire station: a wood store by the gate, the crew's wash line
+    rim("WoodStoreWest", "wall_lean_to", 283, 37.0), rim("WashLineStation", "clothesline", 311, 34.9), rim("ShrubWest", "shrub", 304, 36.8),
+    rim("BarrelsWest", "barrel_group", 295, 36.6, -15),
+]
 # Street furniture stands on the sidewalk's flat top (0.15 m: the band 3.45 .. 5.55 m from a road's
 # center line, clear of both curb bevels), never sunk to the Floor (street_pads_check).
 FURNITURE = ("bench", "news_box", "hydrant", "trash_can", "bus_stop", "yield_sign")
@@ -174,7 +202,7 @@ GROUND_PROPS = [
     # sidewalks
     ("WalkBreakA", "walk_break", -24.0, 4.5, 0), ("WalkBreakB", "walk_break", 9.5, -4.5, 180), ("WalkBreakC", "walk_break", 2.0, 17.0, 90),
     ("WalkBreakD", "walk_break", -7.0, -17.0, 90), ("WalkBreakE", "walk_break", 26.5, 4.5, 0),
-    ("TreePitA", "tree_pit", -15.0, 4.3, 0), ("TreePitB", "tree_pit", 10.0, 4.3, 90), ("TreePitC", "tree_pit", -25.5, -4.3, 180), ("TreePitD", "tree_pit", 22.5, -4.3, 270),
+    ("TreePitA", "tree_pit", -15.0, 4.3, 0), ("TreePitB", "tree_pit", 10.0, 4.3, 90), ("TreePitC", "tree_pit", -25.5, -4.3, 180), ("TreePitD", "tree_pit", 25.6, -4.3, 270),
     ("PlanterDiner", "planter_box", -27.5, 5.15, 0), ("PlanterGas", "planter_box", -11.5, 5.15, 0), ("PlanterMotel", "planter_box", 18.2, 5.15, 0),   # none on the north walk: standing on one there (laundromat, cinema) saw TeamZoneA across the crossing
     # the alley behind the laundromat and the cinema
     ("CardboardAlley", "cardboard_pile", 13.3, -22.0, 0), ("PalletsAlley", "pallet_stack", 17.0, -22.0, 0), ("CratesAlley", "crate_pile", 19.8, -22.05, 180),

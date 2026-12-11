@@ -115,7 +115,10 @@ for (ax, e, u0, u1, s) in (("x", z0, x0, x1, -1), ("z", x1, z0, z1, 1)):
         c = (mid, ROOF - 0.14, e - s * jut / 2) if ax == "x" else (e - s * jut / 2, ROOF - 0.14, mid)
         h = (L / 2, 0.12, jut / 2 + 0.06) if ax == "x" else (jut / 2 + 0.06, 0.12, L / 2)
         tip = r.uniform(8, 26) * (1 if s < 0 else -1)
-        obox("SlabEdge", c, h, "concrete", pitch=tip if ax == "x" else 0, roll=-tip if ax == "z" else 0)
+        # a broken piece of the slab itself: its concrete with the slab's own finish still on top
+        pit, rol = (tip if ax == "x" else 0), (-tip if ax == "z" else 0)
+        obox("SlabEdge", (c[0], c[1] - 0.025, c[2]), (h[0], 0.095, h[2]), "city_concrete", pitch=pit, roll=rol, pivot=c)
+        obox("SlabEdgeTop", (c[0], c[1] + 0.095, c[2]), (h[0] + 0.004, 0.025, h[2] + 0.004), "city_roof_tar", pitch=pit, roll=rol, pivot=c)
         if r.random() < 0.6:
             p = (mid, ROOF - 0.2, e) if ax == "x" else (e, ROOF - 0.2, mid)
             q = (p[0] + (0 if ax == "x" else -s * r.uniform(0.2, 0.45)), p[1] - r.uniform(0.2, 0.6), p[2] + (-s * r.uniform(0.2, 0.45) if ax == "x" else 0))

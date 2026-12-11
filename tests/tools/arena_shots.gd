@@ -161,6 +161,15 @@ const SHOTS: Dictionary = {
 		"gnd_motel_back": [Vector3(18.5, 2.4, 28.5), Vector3(10.0, 0.2, 26.5), 80.0],
 		"gnd_south": [Vector3(13.5, 2.6, 28.5), Vector3(0.0, 0.0, 32.0), 80.0],
 		"gnd_walk": [Vector3(-19.0, 1.8, 4.6), Vector3(-26.0, 0.3, 4.6), 75.0],
+		# the inside of the perimeter wall, looking along it, eight stretches clockwise from north-north-east
+		"edge_0": [Vector3(1.1, 4.5, -30.5), Vector3(23.1, 0.5, -25.6), 75.0],
+		"edge_1": [Vector3(22.3, 4.5, -20.8), Vector3(34.5, 0.5, -1.8), 75.0],
+		"edge_2": [Vector3(30.5, 4.5, 1.1), Vector3(25.6, 0.5, 23.1), 75.0],
+		"edge_3": [Vector3(20.8, 4.5, 22.3), Vector3(1.8, 0.5, 34.5), 75.0],
+		"edge_4": [Vector3(-1.1, 4.5, 30.5), Vector3(-23.1, 0.5, 25.6), 75.0],
+		"edge_5": [Vector3(-22.3, 4.5, 20.8), Vector3(-34.5, 0.5, 1.8), 75.0],
+		"edge_6": [Vector3(-30.5, 4.5, -1.1), Vector3(-25.6, 0.5, -23.1), 75.0],
+		"edge_7": [Vector3(-20.8, 4.5, -22.3), Vector3(-1.8, 0.5, -34.5), 75.0],
 		# the caved roofs, looking down through the break from the roof beside it
 		"cave_motel": [Vector3(14.6, 10.8, 22.6), Vector3(11.4, 7.4, 20.4), 75.0],
 		"cave_motel_low": [Vector3(13.9, 8.8, 20.4), Vector3(10.6, 7.7, 20.4), 70.0],

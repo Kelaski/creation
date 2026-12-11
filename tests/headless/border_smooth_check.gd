@@ -169,7 +169,7 @@ func _clear_seam(border: ArenaBorder) -> float:
 			var d: Vector3 = Vector3(cos(a), 0.0, sin(a))
 			var r: float = border.radius - PUSH_START_IN - 2.0
 			while clear and r <= border.radius - 0.5:
-				for h: float in [0.8, 1.5]:
+				for h: float in [0.65, 0.8, 1.5]:  # 0.65: a low bed or crate (over a curb's 0.15 m) also stops a sprint
 					q.transform = Transform3D(Basis.IDENTITY, c + d * r + Vector3(0, h, 0))
 					if not space.intersect_shape(q, 1).is_empty():
 						clear = false

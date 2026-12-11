@@ -17,7 +17,10 @@ GROUND = ["road_blowout", "road_blowout_small", "road_cracks", "tar_patch", "wal
 YARD = ["trash_bags", "pallet_stack", "crate_pile", "barrel_group", "cardboard_pile", "planter_box",
         "tree_pit", "stump", "log_fallen"]
 ROOF = ["billboard_roof"]
-WRECKS = WRECKS + GROUND + YARD + ROOF
+# the inside of the town wall (keter 2026-12-11: "the inner edge ... feels quite empty"): what a
+# walled-in town keeps along its back lots
+EDGE = ["utility_pole", "garden_plot", "clothesline", "wall_lean_to", "camp_tent"]
+WRECKS = WRECKS + GROUND + YARD + ROOF + EDGE
 PARK = PARK + tuple(WRECKS)   # build(): these make their own collision
 PROPS = PROPS + WRECKS
 
@@ -36,6 +39,10 @@ COLORS.update(roles({
     "flag": "concrete", "grate": "iron", "clover": "leaf_lt",
     "pallet": "wood", "pallet_dk": "wood_dk", "drum_blue": "denim", "drum_red": "red_dk", "drum_lid": "steel_dk",
     "planter": "concrete", "planter_dk": "concrete_dk", "tape": "amber",
+    "pole_wood": "wood_dk", "ceramic": "trim_white", "wire": "rubber", "cloth_w": "paper", "cloth_b": "denim",
+    "cloth_r": "red_dk", "cloth_y": "wall_mustard", "tent": "trim_green", "tent_dk": "green_dk", "rope": "cardboard",
+    "bed_wood": "wood", "cane": "wood_lt", "pumpkin": "orange", "cabbage": "leaf_lt", "canvas": "cardboard",
+    "fire_stone": "stone_dk", "ash": "concrete_dk", "tool_steel": "steel", "log_end": "wood_lt",
 }))
 
 _XF = [None]   # the transform wrapped round the helpers below: (rotation, origin) or None
@@ -2432,6 +2439,440 @@ def log_fallen():
 
 # ------------------------------------------------------------------------------------------------
 # Rooftop pieces.
+def utility_pole():
+    """A timber power pole (7.6 m): the town's line ran round the back lots inside the wall. A
+    tapered pole in a mound of packed dirt, a crossarm on two flat braces with four insulators,
+    a lower phone arm with its pegs, a transformer can on brackets with fins and bushings, a
+    ground wire stapled down the pole, climbing pegs, a number plate and a stapled notice. The
+    lines are down: they hang from the insulators, one to the ground where it lies coiled. A guy
+    wire in a yellow guard runs to an anchor. Only the pole is solid, and it ends in a point."""
+    lathe("PoleMound", [(0.0, 0.0), (0.55, 0.0), (0.4, 0.07), (0.2, 0.12), (0.0, 0.12)], "soil", 10)
+    tb("Pole", (0.0, 0.0, 0.0), (0.0, 7.6, 0.0), 0.15, "pole_wood", 10, r1=0.1)
+    tb("PoleCap", (0.0, 7.6, 0.0), (0.0, 7.63, 0.0), 0.115, "tin_dk", 10, r1=0.06)
+    for (k, y) in enumerate((1.1, 3.4, 5.9)):   # the checks that open in an old pole
+        bx("PoleCheck", (0.0, y, -0.146 + 0.006 * k), (0.008, 0.3 + 0.1 * k, 0.004), "oil", roll=2.0 * (k - 1))
+    # the crossarm, a little off level, on its two braces and a through bolt
+    at((0.0, 6.9, 0.0), roll=3.0)
+    rb("Crossarm", -1.15, 1.15, -0.06, 0.06, -0.19, -0.09, 0.012, "pole_wood")
+    for sx in (-1, 1):
+        tb("ArmBrace", (sx * 0.7, -0.06, -0.085), (0.0, -0.62, -0.13), 0.016, "frame", 4)
+        tb("BraceBolt", (sx * 0.7, -0.03, -0.2), (sx * 0.7, -0.03, -0.07), 0.014, "frame_hi", 6)
+        for x in (0.45, 1.0):
+            tb("InsulatorPin", (sx * x, 0.06, -0.14), (sx * x, 0.13, -0.14), 0.012, "frame", 6)
+            tb("Insulator", (sx * x, 0.13, -0.14), (sx * x, 0.2, -0.14), 0.05, "ceramic", 8, r1=0.036)
+            tb("InsulatorTop", (sx * x, 0.2, -0.14), (sx * x, 0.26, -0.14), 0.04, "ceramic", 8, r1=0.022)
+    tb("ArmBolt", (0.0, 0.0, -0.21), (0.0, 0.0, 0.14), 0.016, "frame_hi", 6)
+    at()
+    # the phone arm below it
+    rb("PhoneArm", -0.6, 0.6, 5.86, 5.94, -0.19, -0.11, 0.01, "pole_wood")
+    for k in range(6):
+        x = -0.5 + k * 0.2
+        tb("PhonePeg", (x, 5.94, -0.15), (x, 6.0, -0.15), 0.014, "frame", 6)
+        tb("PhoneKnob", (x, 6.0, -0.15), (x, 6.045, -0.15), 0.026, "patina", 8, r1=0.016)
+    # the transformer: a can on two brackets, lid, bushings, cooling fins, its leads
+    for y in (4.85, 5.35):
+        rb("CanBracket", 0.08, 0.3, y, y + 0.07, -0.07, 0.07, 0.01, "frame")
+    tb("TransformerCan", (0.44, 4.6, 0.0), (0.44, 5.5, 0.0), 0.25, "tin_dk", 12)
+    tb("CanLid", (0.44, 5.5, 0.0), (0.44, 5.56, 0.0), 0.27, "tin", 12, r1=0.2)
+    tb("CanFoot", (0.44, 4.55, 0.0), (0.44, 4.6, 0.0), 0.2, "frame", 12, r1=0.25)
+    for sz in (-1, 1):
+        tb("Bushing", (0.44, 5.56, sz * 0.1), (0.44, 5.74, sz * 0.1), 0.04, "ceramic", 8, r1=0.024)
+        tube("CanLead", (0.44, 5.74, sz * 0.1), (0.3 + sz * 0.1, 6.6, -0.12), 0.008, "wire", 4)
+    for k in range(7):
+        an = math.radians(-60 + k * 20)
+        bx("CanFin", (0.44 + math.cos(an) * 0.262, 5.05, math.sin(an) * 0.262), (0.02, 0.3, 0.006), "tin", yaw=-math.degrees(an))
+    bx("CanPlate", (0.44, 5.2, -0.252), (0.08, 0.05, 0.003), "line_yellow")
+    # ground wire and its staples, climbing pegs up the far side
+    tube("GroundWire", (0.0, 0.1, 0.152), (0.0, 6.8, 0.112), 0.007, "rebar", 4)
+    for k in range(9):
+        y = 0.5 + k * 0.75
+        bx("Staple", (0.0, y, 0.154 - y * 0.0055), (0.02, 0.006, 0.006), "frame_hi")
+    for k in range(8):
+        sx = -1 if k % 2 else 1
+        y = 2.7 + k * 0.42
+        tb("ClimbPeg", (sx * 0.1, y, 0.06), (sx * 0.3, y + 0.01, 0.08), 0.012, "frame", 5)
+    # the number plate and a notice gone to rags
+    bx("PolePlate", (0.0, 1.9, -0.152), (0.055, 0.075, 0.003), "line_yellow")
+    for k in range(2):
+        bx("PlateDigit", (0.0, 1.93 - k * 0.06, -0.156), (0.03, 0.018, 0.0015), "oil")
+    bx("Notice", (0.02, 1.45, -0.153), (0.085, 0.11, 0.002), "cloth_w", roll=-5)
+    bx("NoticeTorn", (0.07, 1.3, -0.156), (0.035, 0.05, 0.002), "cloth_w", roll=18)
+    for (x, y) in ((-0.05, 1.54), (0.09, 1.55)):
+        bx("NoticeStaple", (x, y, -0.157), (0.008, 0.003, 0.002), "frame_hi")
+    # the downed lines: short tails off three insulators, one long run to the ground and a coil
+    r = rng(8102)
+    for (k, x) in enumerate((-1.0, -0.45, 0.45)):
+        a = (x, 7.14 + x * 0.05, -0.14)
+        for j in range(3):
+            b = (a[0] + r.uniform(-0.12, 0.12), a[1] - r.uniform(0.3, 0.55), a[2] - r.uniform(0.02, 0.16))
+            tube("DeadLine", a, b, 0.009, "wire", 4)
+            a = b
+    a = (1.0, 7.19, -0.14)
+    for b in ((1.12, 5.6, -0.3), (1.2, 3.6, -0.42), (1.22, 1.6, -0.5), (1.3, 0.3, -0.58), (1.5, 0.03, -0.7)):
+        tube("DownLine", a, b, 0.009, "wire", 4)
+        a = b
+    for k in range(3):
+        lathe("LineCoil", [(0.2 - k * 0.03, 0.0), (0.23 - k * 0.03, 0.012), (0.2 - k * 0.03, 0.03), (0.17 - k * 0.03, 0.012)], "wire", 10, c=(1.75 + k * 0.03, -0.8), y_ofs=k * 0.028)
+    # the guy wire: eye bolt, strand, the yellow guard on its low end, the anchor rod
+    tube("GuyWire", (0.0, 6.3, 0.14), (0.0, 0.25, 2.3), 0.008, "frame_hi", 4)
+    tube("GuyGuard", (0.0, 2.25, 1.547), (0.0, 0.42, 2.237), 0.03, "line_yellow", 6)
+    tube("GuyAnchor", (0.0, 0.32, 2.275), (0.0, 0.0, 2.4), 0.014, "frame", 5)
+    tb("GuyEye", (-0.03, 6.3, 0.13), (0.03, 6.3, 0.13), 0.03, "frame", 6)
+    tuft("Weeds", (0.3, 0.05, 0.25), 0.4, 8110)
+    tuft("Weeds", (-0.35, 0.05, -0.1), 0.3, 8111)
+    tuft("Weeds", (0.0, 0.0, 2.45), 0.3, 8112)
+    col_parts([box_pts(-0.15, 0.15, 0.0, 7.2, -0.15, 0.15) + [(0.0, 7.63, 0.0)]])   # a point on top: no perch (the arm and the can are out of reach, not solid)
+
+
+def garden_plot():
+    """A back-lot vegetable bed (3.4 x 1.3 m, 0.34 m frame): two courses of boards on corner and
+    mid stakes, mounded soil in rows; cabbages gone to seed, a pumpkin vine with two pumpkins
+    (one over the edge), a bean wigwam of canes tied at the top, staked tomatoes, seed labels at
+    the row ends, a watering can, a trowel stuck in, a coiled hose, weeds taking over."""
+    for sz in (-1, 1):
+        for y in (0.0, 0.17):
+            rb("BedBoard", -1.7, 1.7, y, y + 0.16, sz * 0.63 - 0.022, sz * 0.63 + 0.022, 0.008, "bed_wood")
+    for sx in (-1, 1):
+        for y in (0.0, 0.17):
+            rb("BedEnd", sx * 1.7 - 0.022, sx * 1.7 + 0.022, y, y + 0.16, -0.6, 0.6, 0.008, "bed_wood")
+    for x in (-1.75, -0.6, 0.6, 1.75):
+        for sz in (-1, 1):
+            z0, z1 = sorted((sz * 0.655, sz * 0.71))
+            rb("BedStake", x - 0.03, x + 0.03, 0.0, 0.42 if abs(x) > 1 else 0.36, z0, z1, 0.008, "pallet_dk")
+    rb("BedSoil", -1.67, 1.67, 0.02, 0.27, -0.6, 0.6, 0.03, "soil")
+    for z in (-0.38, 0.0, 0.38):
+        rb("SoilRow", -1.6, 1.6, 0.2, 0.31, z - 0.14, z + 0.14, 0.03, "soil")
+    r = rng(8201)
+    # row 1: cabbages, two bolted
+    for k in range(5):
+        x = -1.35 + k * 0.42
+        blob("Cabbage", (x, 0.355, -0.38), 0.13, "cabbage", 8210 + k, squash=0.8)
+        for j in range(4):
+            an = math.radians(j * 90 + k * 25)
+            obox("CabbageLeaf", (x + math.cos(an) * 0.14, 0.34, -0.38 + math.sin(an) * 0.14), (0.07, 0.006, 0.05), "leaf_dk", yaw=-math.degrees(an), roll=22)
+        if k in (1, 4):
+            tube("CabbageBolt", (x, 0.33, -0.38), (x + 0.03, 0.85, -0.36), 0.012, "leaf", 5)
+            ball("BoltFlower", (x + 0.03, 0.86, -0.36), 0.045, "flower_y", 2, 6)
+    # row 2: the bean wigwam and staked tomatoes
+    for k in range(5):
+        an = math.radians(k * 72)
+        tube("BeanCane", (-0.95 + math.cos(an) * 0.3, 0.3, math.sin(an) * 0.12), (-0.95 + math.cos(an) * 0.03, 1.75, math.sin(an) * 0.02), 0.011, "cane", 5)
+        for j in range(4):
+            t = 0.2 + j * 0.2
+            clump("BeanLeaf", (-0.95 + math.cos(an) * 0.3 * (1 - t), 0.3 + 1.45 * t, math.sin(an) * 0.12 * (1 - t)), 0.09, "leaf" if (j + k) % 2 else "leaf_dk", 8230 + k * 4 + j)
+    tube("CaneTie", (-0.95, 1.6, 0.0), (-0.95, 1.66, 0.0), 0.04, "rope", 6)
+    for (k, x) in enumerate((0.2, 0.75, 1.3)):
+        tube("TomatoStake", (x, 0.3, 0.0), (x + 0.02, 1.15, 0.01), 0.014, "pallet_dk", 5)
+        clump("TomatoPlant", (x, 0.62, 0.02), 0.2, "leaf_dk", 8250 + k)
+        clump("TomatoPlant", (x + 0.03, 0.9, -0.02), 0.14, "leaf", 8255 + k)
+        for j in range(3):
+            tp = (x + (j - 1) * 0.11, 0.5 + 0.13 * j, 0.19 + 0.02 * j)
+            tube("TomatoTruss", (x + 0.01, tp[1] + 0.08, 0.0), tp, 0.007, "leaf_dk", 4)
+            ball("Tomato", tp, 0.04, "stop_red" if j else "cabbage", 2, 6)
+        for (j, (dx, dy, dz, rr)) in enumerate(((-0.1, 0.5, 0.04, 0.14), (0.1, 0.76, -0.03, 0.13), (-0.02, 1.02, 0.02, 0.11))):
+            clump("TomatoPlant", (x + dx, dy, dz), rr, "leaf" if j % 2 else "leaf_dk", 8280 + k * 3 + j)
+        tube("StakeTie", (x - 0.02, 0.8, -0.02), (x + 0.04, 0.8, 0.03), 0.01, "rope", 5)
+    # row 3: the pumpkin vine, off over the edge
+    a = (-1.3, 0.33, 0.38)
+    for b in ((-0.7, 0.36, 0.44), (-0.1, 0.34, 0.36), (0.5, 0.37, 0.5), (0.9, 0.4, 0.68), (1.1, 0.12, 0.95), (1.35, 0.05, 1.15)):
+        tube("PumpkinVine", a, b, 0.014, "leaf_dk", 5)
+        clump("VineLeaf", ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.05, (a[2] + b[2]) / 2 + 0.04), 0.1, "leaf", 8262 + int(a[0] * 10 + 20))
+        a = b
+    for (x, y, z, rr, sd) in ((-0.2, 0.37, 0.36, 0.15, 1), (1.4, 0.07, 1.18, 0.19, 2)):
+        blob("Pumpkin", (x, y, z), rr, "pumpkin", 8260 + sd, squash=0.72)
+        tube("PumpkinStem", (x, y + rr * 0.3, z), (x + 0.03, y + rr * 0.3 + 0.1, z), 0.016, "leaf_dk", 5)
+    # labels, tools, the can and the hose
+    for (k, z) in enumerate((-0.38, 0.0, 0.38)):
+        tube("LabelStick", (1.55, 0.3, z), (1.55, 0.5, z), 0.006, "cane", 4)
+        obox("SeedLabel", (1.55, 0.53, z), (0.004, 0.045, 0.035), "cloth_w", roll=8 * (k - 1))
+    tube("TrowelBlade", (0.5, 0.3, -0.2), (0.53, 0.42, -0.22), 0.03, "tool_steel", 4)
+    tube("TrowelGrip", (0.53, 0.42, -0.22), (0.56, 0.56, -0.24), 0.017, "stop_red", 6)
+    tb("CanBody", (-2.15, 0.0, 0.25), (-2.15, 0.3, 0.25), 0.14, "tin", 10, r1=0.12)
+    tb("CanRim", (-2.15, 0.3, 0.25), (-2.15, 0.32, 0.25), 0.125, "tin_dk", 10)
+    tube("CanSpout", (-2.05, 0.1, 0.25), (-1.82, 0.33, 0.25), 0.02, "tin", 6)
+    tb("CanRose", (-1.82, 0.33, 0.25), (-1.78, 0.37, 0.25), 0.02, "tin_dk", 8, r1=0.045)
+    for (a, b) in (((-2.27, 0.26, 0.25), (-2.36, 0.2, 0.25)), ((-2.36, 0.2, 0.25), (-2.3, 0.08, 0.25)), ((-2.15, 0.32, 0.17), (-2.15, 0.42, 0.25)), ((-2.15, 0.42, 0.25), (-2.15, 0.32, 0.33))):
+        tube("CanHandle", a, b, 0.01, "tin_dk", 4)
+    for k in range(4):   # the hose, coiled in four turns
+        rr = 0.3 - k * 0.012
+        for j in range(12):
+            a0, a1 = math.radians(j * 30), math.radians(j * 30 + 30)
+            tube("HoseCoil", (-2.2 + math.cos(a0) * rr, 0.02 + k * 0.036, -0.55 + math.sin(a0) * rr), (-2.2 + math.cos(a1) * rr, 0.02 + k * 0.036, -0.55 + math.sin(a1) * rr), 0.02, "sign_green", 5)
+    tube("HoseEnd", (-1.92, 0.02, -0.55), (-1.75, 0.02, -0.95), 0.02, "sign_green", 5)
+    tb("HoseNozzle", (-1.75, 0.02, -0.95), (-1.7, 0.02, -1.06), 0.024, "rebar", 6, r1=0.014)
+    for (x, z, h, sd) in ((-1.5, 0.85, 0.4, 1), (0.2, -0.85, 0.5, 2), (1.95, 0.2, 0.35, 3), (0.9, 0.3, 0.3, 4), (-0.3, -0.15, 0.3, 5)):
+        tuft("Weeds", (x, 0.3 if abs(z) < 0.6 and abs(x) < 1.65 else 0.0, z), h, 8270 + sd)
+    col_parts([box_pts(-1.78, 1.78, 0.0, 0.34, -0.71, 0.71), box_pts(-2.3, -2.0, 0.0, 0.32, 0.1, 0.4)])
+
+
+def clothesline():
+    """A wash line (4.6 m between two steel T-posts, 2.1 m): three sagging lines; a row of small
+    wash left out (shirts, towels, socks, a pair of overalls) gone gray and stiff on its pegs, one
+    line snapped and trailing, a wicker basket tipped over with a heap of cloth, a peg bag on the
+    post, a prop pole holding the middle up. Only the posts and the basket are solid."""
+    for sx in (-1, 1):
+        x = sx * 2.3
+        tb("LineFooting", (x, 0.0, 0.0), (x, 0.06, 0.0), 0.16, "deck", 8, r1=0.13)
+        tb("LinePost", (x, 0.06, 0.0), (x, 2.1, 0.0), 0.035, "tin_dk", 8)
+        tb("PostTee", (x, 2.08, -0.5), (x, 2.08, 0.5), 0.028, "tin_dk", 8)
+        for sz in (-1, 1):
+            tb("TeeBrace", (x, 1.75, 0.0), (x, 2.06, sz * 0.32), 0.014, "tin_dk", 5)
+            tb("TeeCap", (x, 2.08, sz * 0.5), (x, 2.08, sz * 0.52), 0.032, "frame", 8)
+        for z in (-0.42, 0.0, 0.42):
+            tb("LineHook", (x - sx * 0.03, 2.05, z), (x - sx * 0.03, 2.11, z), 0.008, "frame_hi", 5)
+
+    def line(z, sag, cut=None):
+        pts = [(-2.27 + 4.54 * t / 8.0, 2.08 - sag * (1 - (2 * t / 8.0 - 1) ** 2), z) for t in range(9)]
+        if cut is not None:
+            e = pts[cut - 1]
+            pts = pts[:cut] + [(e[0] + 0.12, 1.2, z + 0.05), (e[0] + 0.2, 0.4, z + 0.12), (e[0] + 0.5, 0.02, z + 0.3), (e[0] + 0.9, 0.02, z + 0.2)]
+        for (a, b) in zip(pts[:-1], pts[1:]):
+            tube("WashLine", a, b, 0.006, "cloth_w", 4)
+        return pts
+
+    def y_at(pts, x):
+        for (a, b) in zip(pts[:-1], pts[1:]):
+            if a[0] <= x <= b[0]:
+                return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
+        return pts[0][1]
+
+    la, lb = line(-0.42, 0.22), line(0.0, 0.3)
+    line(0.42, 0.2, cut=4)
+    tube("StubLine", (2.27, 2.08, 0.42), (2.15, 1.3, 0.4), 0.006, "cloth_w", 4)
+    r = rng(8302)
+
+    def peg(x, y, z):
+        obox("Peg", (x, y + 0.012, z), (0.007, 0.035, 0.012), "cane")
+
+    def towel(pts, x, z, w, h, mk):
+        y = y_at(pts, x)
+        sw = r.uniform(-9, 9)
+        obox("Towel", (x, y - h / 2 - 0.006, z), (w / 2, h / 2, 0.006), mk, pitch=sw, pivot=(x, y, z))
+        obox("TowelFold", (x, y - 0.05, z + 0.016), (w / 2, 0.045, 0.006), mk, pitch=sw - 8, pivot=(x, y, z))
+        peg(x - w / 2 + 0.05, y, z)
+        peg(x + w / 2 - 0.05, y, z)
+
+    def shirt(pts, x, z, mk):
+        y = y_at(pts, x)
+        obox("ShirtBody", (x, y - 0.27, z), (0.21, 0.24, 0.007), mk, pitch=r.uniform(-6, 6), pivot=(x, y, z))
+        for sx in (-1, 1):
+            obox("ShirtSleeve", (x + sx * 0.3, y - 0.14, z + 0.016), (0.12, 0.07, 0.007), mk, roll=sx * 28, pivot=(x + sx * 0.2, y - 0.06, z + 0.016))
+            peg(x + sx * 0.17, y, z)
+
+    def sock(pts, x, z, mk):
+        y = y_at(pts, x)
+        obox("Sock", (x, y - 0.11, z), (0.035, 0.1, 0.006), mk)
+        obox("SockFoot", (x + 0.04, y - 0.2, z + 0.014), (0.07, 0.03, 0.006), mk, roll=-12)
+        peg(x, y, z)
+
+    towel(la, -1.6, -0.42, 0.44, 0.46, "cloth_w")
+    shirt(la, -0.7, -0.42, "cloth_b")
+    for (k, x) in enumerate((0.0, 0.2, 0.42, 0.62)):
+        sock(la, x, -0.42, ("cloth_r", "cloth_r", "cloth_w", "cloth_y")[k])
+    towel(la, 1.4, -0.42, 0.4, 0.48, "cloth_y")
+    shirt(lb, -1.35, 0.0, "cloth_w")
+    # overalls: bib, two legs, straps
+    yo = y_at(lb, 0.3)
+    obox("OverallBib", (0.3, yo - 0.2, 0.0), (0.16, 0.14, 0.007), "cloth_b")
+    for sx in (-1, 1):
+        obox("OverallLeg", (0.3 + sx * 0.1, yo - 0.66, 0.016), (0.085, 0.33, 0.007), "cloth_b", roll=sx * 3, pivot=(0.3 + sx * 0.1, yo - 0.34, 0.016))
+        obox("OverallStrap", (0.3 + sx * 0.1, yo - 0.035, -0.014), (0.016, 0.04, 0.005), "cloth_b")
+        peg(0.3 + sx * 0.1, yo, 0.0)
+    obox("OverallPatch", (0.24, yo - 0.62, 0.0), (0.04, 0.045, 0.003), "cloth_r")
+    towel(lb, 1.45, 0.0, 0.42, 0.44, "cloth_r")
+    # the prop pole under the middle line, the peg bag, the basket and what fell out of it
+    tube("PropPole", (0.75, 0.0, 0.3), (0.9, y_at(lb, 0.9), 0.0), 0.016, "cane", 5)
+    tube("PropFork", (0.9, y_at(lb, 0.9), 0.0), (0.93, y_at(lb, 0.9) + 0.07, -0.03), 0.01, "cane", 4)
+    blob("PegBag", (-2.26, 1.55, 0.08), 0.09, "cloth_y", 8310, squash=1.2)
+    tube("PegBagLoop", (-2.27, 1.66, 0.06), (-2.3, 2.02, 0.02), 0.005, "rope", 4)
+    at((1.2, 0.22, 0.95), roll=78, yaw=25)
+    tb("Basket", (0.0, -0.18, 0.0), (0.0, 0.18, 0.0), 0.2, "canvas", 10, r1=0.25)
+    tb("BasketRim", (0.0, 0.18, 0.0), (0.0, 0.21, 0.0), 0.262, "cane", 10)
+    tb("BasketFoot", (0.0, -0.2, 0.0), (0.0, -0.18, 0.0), 0.205, "cane", 10)
+    at()
+    for (x, z, rr, mk, sd) in ((1.62, 1.1, 0.17, "cloth_w", 1), (1.9, 0.9, 0.13, "cloth_b", 2), (1.75, 1.32, 0.11, "cloth_y", 3)):
+        blob("SpilledWash", (x, 0.0, z), rr, mk, 8320 + sd, squash=0.4)
+    for (x, z, sd) in ((-2.2, 0.25, 1), (2.4, -0.2, 2), (0.0, 0.45, 3), (-1.0, -0.6, 4)):
+        tuft("Weeds", (x, 0.0, z), 0.32, 8330 + sd)
+    col_parts([box_pts(-2.36, -2.24, 0.0, 1.9, -0.06, 0.06) + [(-2.3, 2.12, 0.0)], box_pts(2.24, 2.36, 0.0, 1.9, -0.06, 0.06) + [(2.3, 2.12, 0.0)],
+               box_pts(0.98, 1.42, 0.0, 0.46, 0.72, 1.18)])
+
+
+def wall_lean_to():
+    """A wood store in front of the town wall (3.0 x 1.25 m; its back, +z, faces the wall, and it
+    stands 1.3 m clear of it: the border run needs the wall's foot free, arena_contract_check):
+    six posts, a tin roof pitched 54 degrees so nobody stands on it (0.75 m at the front lip,
+    2.45 m at the wall), split logs stacked in two bays with their pale ends out, a chopping block
+    with the axe in it, kindling, a wheelbarrow with its last load beside it, a shovel and a rake
+    leaned on the end, a folded tarp, a paraffin can."""
+    ZB, ZF = 0.55, -0.55
+    for x in (-1.45, 0.0, 1.45):
+        rb("StorePost", x - 0.045, x + 0.045, 0.0, 2.4, ZB - 0.1, ZB - 0.01, 0.01, "pallet_dk")
+        rb("StorePost", x - 0.045, x + 0.045, 0.0, 0.78, ZF + 0.01, ZF + 0.1, 0.01, "pallet_dk")
+        tb("Rafter", (x, 0.79, ZF + 0.02), (x, 2.4, ZB - 0.04), 0.035, "pallet", 4)
+    run, rise = ZB - ZF + 0.14, 2.45 - 0.75
+    slope = math.degrees(math.atan2(rise, run))
+    zc, yc = (ZB + ZF - 0.14) / 2, (2.45 + 0.75) / 2 + 0.07
+    L = math.hypot(rise, run) / 2
+    for (k, x) in enumerate((-1.03, 0.0, 1.03)):
+        bx("TinSheet", (x, yc + 0.006 * (k % 2), zc), (0.53, 0.012, L), "cart" if k != 1 else "tin_dk", pitch=-slope, r=0.004)
+        for j in range(5):
+            bx("TinRib", (x - 0.4 + j * 0.2, yc + 0.024 + 0.006 * (k % 2), zc), (0.02, 0.008, L - 0.01), "cart" if k != 1 else "tin_dk", pitch=-slope)
+    for (y, z) in ((0.79, ZF + 0.02), (2.4, ZB - 0.04)):
+        tb("Purlin", (-1.5, y, z), (1.5, y, z), 0.03, "pallet", 4)
+    for k in range(4):   # back rails
+        y = 0.3 + k * 0.55
+        rb("BackRail", -1.5, 1.5, y, y + 0.1, ZB - 0.008, ZB + 0.016, 0.006, "pallet")
+    for sx in (-1, 1):   # side slats
+        for k in range(3):
+            y = 0.25 + k * 0.33
+            rb("SideSlat", sx * 1.47 - 0.012, sx * 1.47 + 0.012, y, y + 0.1, ZF + 0.1, ZB - 0.1, 0.006, "pallet")
+    # the log stack: two bays of rounds seen end-on, a few fallen out front
+    r = rng(8402)
+    for (x0, top) in ((-1.36, 3), (0.09, 2)):
+        for row in range(top):
+            for k in range(6):
+                rr = r.uniform(0.096, 0.104)
+                x = x0 + 0.11 + k * 0.212 + (0.1 if row % 2 else 0.0)
+                if x + rr > x0 + 1.3:
+                    continue
+                y = 0.1 + row * 0.15
+                zf = ZF + 0.16 + r.uniform(0.0, 0.05)
+                tb("Log", (x, y, zf), (x, y, ZB - 0.12), rr, "bark", 7)
+                tb("LogEnd", (x, y, zf - 0.012), (x, y, zf + 0.05), rr - 0.014, "log_end", 7)
+    for (x, z, yaw) in ((0.9, -0.95, 30), (0.45, -1.2, -50), (1.3, -1.25, 80)):
+        at((x, 0.09, z), yaw=yaw)
+        tb("LogLoose", (0.0, 0.0, -0.22), (0.0, 0.0, 0.22), 0.09, "bark", 7)
+        tb("LogLooseEnd", (0.0, 0.0, -0.232), (0.0, 0.0, 0.232), 0.075, "log_end", 7)
+        at()
+    # the chopping block and axe, kindling, splits
+    tb("ChopBlock", (-0.5, 0.0, -1.2), (-0.5, 0.42, -1.2), 0.24, "bark", 9)
+    tb("ChopBlockTop", (-0.5, 0.42, -1.2), (-0.5, 0.435, -1.2), 0.225, "log_end", 9)
+    at((-0.5, 0.43, -1.2), roll=-38, yaw=20)
+    bx("AxeHead", (0.0, 0.05, 0.0), (0.02, 0.07, 0.06), "tool_steel", r=0.008)
+    tb("AxeHaft", (0.0, 0.08, 0.0), (0.0, 0.78, 0.0), 0.017, "cane", 6)
+    at()
+    for k in range(6):
+        obox("Kindling", (-1.0 + 0.07 * k, 0.014 + 0.026 * (k % 2), -1.75 - 0.05 * (k % 3)), (0.015, 0.012, 0.16), "log_end", yaw=r.uniform(-30, 30))
+    for (x, z, yaw) in ((-0.15, -1.6, 40), (-0.95, -1.35, -20)):
+        tube("Split", (x, 0.05, z - 0.2), (x + 0.1, 0.05, z + 0.2), 0.055, "log_end", 3)
+    # tools on the west end, the wheelbarrow tipped on the east, the tarp, the can
+    tube("ShovelHaft", (-1.62, 0.0, 0.15), (-1.5, 1.2, 0.3), 0.016, "cane", 5)
+    tube("ShovelBlade", (-1.63, 0.0, 0.14), (-1.61, 0.28, 0.16), 0.09, "tool_steel", 4)
+    tube("RakeHaft", (-1.64, 0.02, -0.25), (-1.5, 1.2, -0.1), 0.014, "cane", 5)
+    tube("RakeHead", (-1.66, 0.03, -0.45), (-1.66, 0.03, -0.05), 0.012, "tool_steel", 4)
+    for k in range(7):
+        tube("RakeTine", (-1.66, 0.03, -0.43 + k * 0.06), (-1.72, 0.0, -0.43 + k * 0.06), 0.005, "tool_steel", 4)
+    at((2.05, 0.0, 0.1))
+    rb("BarrowTray", -0.3, 0.3, 0.3, 0.56, -0.42, 0.42, 0.05, "dump_green")
+    rb("BarrowIn", -0.25, 0.25, 0.5, 0.572, -0.37, 0.37, 0.03, "oil")
+    tb("BarrowWheel", (-0.04, 0.2, -0.6), (0.04, 0.2, -0.6), 0.2, "rubber", 10)
+    tb("BarrowHub", (-0.05, 0.2, -0.6), (0.05, 0.2, -0.6), 0.06, "frame_hi", 8)
+    for sx in (-1, 1):
+        tb("BarrowHandle", (sx * 0.08, 0.2, -0.6), (sx * 0.3, 0.42, 0.95), 0.018, "cane", 5)
+        tb("BarrowLeg", (sx * 0.26, 0.3, 0.35), (sx * 0.28, 0.0, 0.4), 0.014, "frame", 5)
+    for (k, x) in enumerate((-0.1, 0.09)):   # the load it never brought in
+        tb("BarrowLog", (x, 0.66, -0.28 + 0.05 * k), (x, 0.66, 0.22 + 0.05 * k), 0.09, "bark", 7)
+        tb("BarrowLogEnd", (x, 0.66, -0.292 + 0.05 * k), (x, 0.66, 0.232 + 0.05 * k), 0.075, "log_end", 7)
+    at()
+    blob("Tarp", (0.75, 0.35, ZF + 0.3), 0.3, "sign_green", 8410, squash=0.45)
+    tb("ParaffinCan", (0.2, 0.0, -0.85), (0.2, 0.28, -0.85), 0.1, "stop_red", 8)
+    tb("CanNeck", (0.2, 0.28, -0.85), (0.2, 0.33, -0.85), 0.03, "frame", 6)
+    tube("CanGrip", (0.13, 0.28, -0.85), (0.27, 0.3, -0.85), 0.01, "frame", 4)
+    for (x, z, sd) in ((-1.85, -0.5, 1), (1.7, 0.5, 2), (0.6, -0.7, 3)):
+        tuft("Weeds", (x, 0.0, z), 0.4, 8420 + sd)
+    # collision: the stack and frame as a wedge under the roof (steep: nothing to stand on), the
+    # chopping block, the barrow
+    col_parts([[(x, y, z) for x in (-1.5, 1.5) for (y, z) in ((0.0, ZF - 0.14), (0.79, ZF - 0.14), (0.0, ZB), (2.47, ZB))],
+               box_pts(-0.74, -0.26, 0.0, 0.44, -1.44, -0.96), box_pts(1.72, 2.38, 0.0, 0.3, -0.72, 0.56) + [(2.05, 0.78, -0.5), (2.05, 0.78, 0.4)]])   # the loaded barrow: a ridge, not a step up
+
+
+def camp_tent():
+    """Someone's camp in a back lot (4.2 x 5.5 m): a canvas ridge tent (2.4 m long, 1.5 m ridge,
+    walls at 56 degrees: nothing to stand on) on two poles with a ridge rope, guy lines and pegs,
+    its door flaps tied back on a bedroll and a pack inside; a ring of stones round a dead fire
+    with a pot on a tripod, a crate for a seat, a tin mug, a lit storm lantern on the crate (the
+    scene puts the light in it), firewood, a jerry can, a line of tins."""
+    HX, HZ, RY = 1.0, 1.2, 1.5
+    for sz in (-1, 1):
+        tb("TentPole", (0.0, 0.0, sz * (HZ + 0.03)), (0.0, RY + 0.12, sz * (HZ + 0.03)), 0.022, "cane", 6)
+        tb("PoleSpike", (0.0, RY + 0.12, sz * (HZ + 0.03)), (0.0, RY + 0.2, sz * (HZ + 0.03)), 0.012, "frame", 5, r1=0.004)
+        tube("RidgeGuy", (0.0, RY + 0.1, sz * (HZ + 0.03)), (0.0, 0.03, sz * (HZ + 1.3)), 0.007, "rope", 4)
+        tube("RidgePeg", (0.0, 0.14, sz * (HZ + 1.24)), (0.0, 0.0, sz * (HZ + 1.34)), 0.012, "cane", 4)
+    tb("RidgeRope", (0.0, RY + 0.1, -HZ - 0.03), (0.0, RY + 0.1, HZ + 0.03), 0.008, "rope", 4)
+    ang = math.degrees(math.atan2(RY, HX))
+    Ls = math.hypot(RY, HX) / 2
+    for sx in (-1, 1):
+        bx("TentWall", (sx * HX / 2, RY / 2, 0.0), (Ls, 0.012, HZ), "tent", roll=-sx * ang, r=0.006)
+        for k in range(3):
+            z = -HZ + 0.15 + k * 1.05
+            tube("WallGuy", (sx * HX, 0.06, z), (sx * (HX + 0.45), 0.02, z), 0.006, "rope", 4)
+            tube("WallPeg", (sx * (HX + 0.4), 0.12, z), (sx * (HX + 0.48), 0.0, z), 0.011, "cane", 4)
+    _hull("TentBack", [(-HX + 0.03, 0.0, HZ - 0.03), (HX - 0.03, 0.0, HZ - 0.03), (0.0, RY - 0.05, HZ - 0.03), (-HX + 0.03, 0.0, HZ - 0.01), (HX - 0.03, 0.0, HZ - 0.01), (0.0, RY - 0.05, HZ - 0.01)], "tent_dk", False)
+    for sx in (-1, 1):   # door flaps, tied back
+        _hull("DoorFlap", [(sx * (HX - 0.04), 0.02, -HZ + 0.01), (sx * 0.5, 0.75, -HZ + 0.01), (sx * 0.55, 0.02, -HZ + 0.01),
+                           (sx * (HX - 0.04), 0.02, -HZ + 0.03), (sx * 0.5, 0.75, -HZ + 0.03), (sx * 0.55, 0.02, -HZ + 0.03)], "tent_dk", False)
+        _hull("DoorGable", [(sx * 0.02, RY - 0.06, -HZ + 0.012), (sx * 0.5, 0.75, -HZ + 0.012), (sx * 0.24, 1.1, -HZ + 0.012),
+                            (sx * 0.02, RY - 0.06, -HZ + 0.032), (sx * 0.5, 0.75, -HZ + 0.032), (sx * 0.24, 1.1, -HZ + 0.032)], "tent", False)
+        tube("FlapTie", (sx * 0.52, 0.72, -HZ + 0.0), (sx * 0.66, 0.6, -HZ - 0.03), 0.006, "rope", 4)
+    rb("Groundsheet", -HX + 0.1, HX - 0.1, 0.0, 0.034, -HZ + 0.05, HZ - 0.06, 0.008, "tin_dk")
+    rb("Bedroll", -0.75, -0.15, 0.03, 0.1, -0.9, 0.9, 0.04, "cloth_r")
+    rb("Blanket", -0.77, -0.13, 0.08, 0.14, -0.2, 0.92, 0.03, "cloth_y")
+    blob("Pillow", (-0.45, 0.11, -0.7), 0.17, "cloth_w", 8501, squash=0.45)
+    rb("Pack", 0.08, 0.43, 0.03, 0.5, 0.5, 0.85, 0.06, "tent_dk")
+    rb("PackFlap", 0.06, 0.45, 0.4, 0.53, 0.47, 0.6, 0.03, "canvas")
+    tb("PackRoll", (0.05, 0.59, 0.72), (0.46, 0.59, 0.72), 0.07, "cloth_b", 8)
+    # the fire: stones, ash, charred ends, a tripod and pot
+    FX, FZ = 0.3, -2.6
+    for k in range(9):
+        an = math.radians(k * 40)
+        blob("FireStone", (FX + math.cos(an) * 0.42, 0.04, FZ + math.sin(an) * 0.42), 0.11 + 0.02 * (k % 3), "fire_stone", 8510 + k, squash=0.7)
+    lathe("Ash", [(0.0, 0.0), (0.36, 0.0), (0.3, 0.03), (0.0, 0.05)], "ash", 10, c=(FX, FZ))
+    for k in range(4):
+        an = math.radians(k * 90 + 30)
+        tube("CharredLog", (FX + math.cos(an) * 0.3, 0.05, FZ + math.sin(an) * 0.3), (FX + math.cos(an) * 0.04, 0.1, FZ + math.sin(an) * 0.04), 0.04, "oil", 6)
+    for k in range(3):
+        an = math.radians(k * 120 + 10)
+        tube("TripodLeg", (FX + math.cos(an) * 0.5, 0.0, FZ + math.sin(an) * 0.5), (FX, 1.15, FZ), 0.012, "frame", 5)
+    tube("PotChain", (FX, 1.13, FZ), (FX, 0.62, FZ), 0.006, "frame_hi", 4)
+    tb("Pot", (FX, 0.36, FZ), (FX, 0.58, FZ), 0.13, "oil", 10, r1=0.16)
+    tb("PotRim", (FX, 0.58, FZ), (FX, 0.6, FZ), 0.168, "frame", 10)
+    for sx in (-1, 1):
+        tube("PotBail", (FX + sx * 0.16, 0.59, FZ), (FX, 0.63, FZ), 0.006, "frame_hi", 4)
+    # the seat crate with the lantern and the mug, firewood, the jerry can, the tins
+    CX, CZ = -1.1, -2.3
+    rb("SeatCrate", CX - 0.25, CX + 0.25, 0.0, 0.36, CZ - 0.2, CZ + 0.2, 0.012, "pallet")
+    for y in (0.08, 0.2, 0.3):
+        for sz in (-1, 1):
+            z0, z1 = sorted((CZ + sz * 0.2, CZ + sz * 0.216))
+            rb("CrateSlat", CX - 0.255, CX + 0.255, y - 0.035, y + 0.035, z0, z1, 0.004, "pallet_dk")
+    LX, LZ = CX - 0.08, CZ + 0.03
+    tb("LanternBase", (LX, 0.36, LZ), (LX, 0.42, LZ), 0.075, "sign_green", 10, r1=0.06)
+    tb("LampGlass", (LX, 0.42, LZ), (LX, 0.56, LZ), 0.045, "lamp_glow", 8, r1=0.055)
+    tb("LanternCap", (LX, 0.56, LZ), (LX, 0.62, LZ), 0.065, "sign_green", 10, r1=0.03)
+    for sx in (-1, 1):
+        tube("LanternGuard", (LX + sx * 0.07, 0.42, LZ), (LX + sx * 0.07, 0.58, LZ), 0.005, "frame_hi", 4)
+        tube("LanternBail", (LX + sx * 0.07, 0.58, LZ), (LX, 0.7, LZ), 0.005, "frame_hi", 4)
+    tb("Mug", (CX + 0.14, 0.36, CZ - 0.08), (CX + 0.14, 0.45, CZ - 0.08), 0.035, "ceramic", 8)
+    tube("MugGrip", (CX + 0.175, 0.38, CZ - 0.08), (CX + 0.175, 0.43, CZ - 0.08), 0.008, "ceramic", 4)
+    for (k, (x, z, yaw)) in enumerate(((1.25, -2.2, 20), (1.36, -2.42, 14), (1.2, -2.66, 28), (1.3, -2.33, 18))):
+        at((x, 0.07 + (0.125 if k == 3 else 0.0), z), yaw=yaw)
+        tb("Firewood", (0.0, 0.0, -0.25), (0.0, 0.0, 0.25), 0.07, "bark", 6)
+        tb("FirewoodEnd", (0.0, 0.0, -0.26), (0.0, 0.0, 0.26), 0.056, "log_end", 6)
+        at()
+    rb("JerryCan", 1.25, 1.6, 0.0, 0.46, -1.45, -1.3, 0.03, "tent_dk")
+    tb("JerryCap", (1.33, 0.46, -1.375), (1.33, 0.5, -1.375), 0.03, "frame", 6)
+    rb("JerryGrip", 1.4, 1.56, 0.45, 0.5, -1.4, -1.35, 0.008, "tent_dk")
+    for (k, x) in enumerate((-0.35, -0.2, -0.02)):
+        tb("Tin", (x, 0.0, -1.62), (x, 0.11, -1.62), 0.04, ("tin", "stop_red", "tin")[k], 8)
+        tb("TinLid", (x, 0.11, -1.62), (x, 0.118, -1.62), 0.038, "tin_dk", 8)
+    for (x, z, sd) in ((1.5, 0.6, 1), (-1.5, 1.0, 2), (0.9, -3.2, 3), (-1.7, -1.5, 4)):
+        tuft("Weeds", (x, 0.0, z), 0.36, 8530 + sd)
+    col_parts([[(x, 0.0, z) for x in (-HX, HX) for z in (-HZ, HZ)] + [(0.0, RY, -HZ), (0.0, RY, HZ)],
+               box_pts(CX - 0.26, CX + 0.26, 0.0, 0.36, CZ - 0.22, CZ + 0.22), box_pts(FX - 0.5, FX + 0.5, 0.0, 0.16, FZ - 0.5, FZ + 0.5),
+               box_pts(1.24, 1.61, 0.0, 0.46, -1.46, -1.29)])
+
+
 def billboard_roof():
     """A rooftop billboard (5.8 m wide, 5.1 m to the frame top; reference: creation-reference
     small-city/rooftop-billboard), slim: an 18 cm board box in a 13 cm border. No masonry: three steel skids lie on rubber pads on the roof,

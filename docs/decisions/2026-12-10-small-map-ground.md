@@ -25,3 +25,5 @@ cinema) were removed: standing on either one gave a new line onto TeamZoneA acro
 ## Open / deferred
 - Road and sidewalk materials themselves are still one tiling texture each; the damage pieces
   break them up. A stain and patch layer in those materials is a possible follow-up.
+
+2026-12-11, the wall's inner edge (keter: "the inner edge around the small map needs some more stuff as it feels quite empty"): the back lots along the wall carry the old power line on eight poles, wash lines behind the laundromat, motel and fire station, wood stores, vegetable beds and a camp with a lit lantern, plus barrels, crates, pallets and brush. Rules that shaped it: nothing solid within 1.2 m of the wall (the border run's lane, `arena_contract_check`), no perch (pointed posts, roofs over 50 degrees, the loaded barrow is a ridge), nothing within 5 m of a spawn or on a gate's sidewalk, and no step-up that opens a line onto a zone (two vegetable beds were dropped for that; sightline probe: 0 new positions, about 150 fewer).

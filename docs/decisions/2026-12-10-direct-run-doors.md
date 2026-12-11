@@ -20,3 +20,5 @@ shut on; Phantom (phasing) doesn't fling doors; host-authoritative and rolled ba
 their own.
 
 2026-12-10, rebuilt small map: all 14 working doors swing a full 90 degrees both ways; `door_check` (m) now enforces it.
+
+2026-12-11 (keter: "Look into doors getting stuck when theyre next to a sidewalk, maybe just have them clip through"): a leaf swings through sidewalks and curbs. The streets' sidewalk body is in the group `door_passes`, which the swing measurement leaves out; walls and stairs still stop a leaf. `door_curb_check` covers it.

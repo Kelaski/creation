@@ -147,7 +147,7 @@ r = rnd(4101)
 x = RAIL_GAP[0] + 0.1
 while x < RAIL_GAP[1] - 0.2:
     L = r.uniform(0.25, 0.55)
-    obox("SlabEdge", (x + L / 2, 3.86, BALC[2] - 0.03), (L / 2, 0.12, r.uniform(0.04, 0.1)), "concrete", pitch=r.uniform(-20, -6))
+    obox("SlabEdge", (x + L / 2, 3.86, BALC[2] - 0.03), (L / 2, 0.12, r.uniform(0.04, 0.1)), "city_concrete", pitch=r.uniform(-20, -6))
     if r.random() < 0.6:
         tube("Rebar", (x + L / 2, 3.8, BALC[2]), (x + L / 2 + r.uniform(-0.1, 0.1), 3.8 - r.uniform(0.2, 0.5), BALC[2] - r.uniform(0.15, 0.4)), 0.012, "rust", 4)
     x += L
