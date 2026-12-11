@@ -30,9 +30,10 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 
-## Each joined game reports its ping to the host every PING_EVERY seconds.
+## Each joined game reports its ping to the host every PING_EVERY seconds, until the match is over:
+## the host frees its map at back-to-lobby, and a report still on its way then finds no node.
 func _process(delta: float) -> void:
-	if multiplayer.is_server() or multiplayer.multiplayer_peer == null:
+	if multiplayer.is_server() or multiplayer.multiplayer_peer == null or Lobby.phase == Lobby.Phase.ENDING:
 		return
 	_ping_left -= delta
 	if _ping_left <= 0.0:
