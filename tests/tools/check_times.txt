@@ -93,3 +93,4 @@ robot_climb_check 60
 robot_targeting_check 5
 robot_flank_check 35
 robot_pack_check 50
+robot_edge_check 20

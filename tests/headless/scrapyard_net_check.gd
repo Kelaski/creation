@@ -2,8 +2,8 @@ extends Node
 ## Scrapyard through the real Main flow over ENet with two games, each this scene with a --role
 ## (tests/tools/run_net_check.sh scrapyard). Logs PASS / FAIL lines, ending with RESULT.
 ##   host (--role=host): picks Scrapyard in the room (the map turns small), everyone readies, Start;
-##     in the first break it moves its own player up onto the arcade's roof (no stairs go there:
-##     robots have to climb to it) and the joiner up onto the library's (robots have to open its
+##     in the first break it moves its own player up onto a roof (no stairs go there:
+##     robots have to climb to it) and the joiner up onto one with stairs (robots have to open its
 ##     doors and take the stairs), the run's first wave starts and robots come in; it stands still
 ##     until the robots have killed both players, sees the end screen ("Reached wave 1") and the
 ##     lobby again, then quits.
@@ -12,6 +12,7 @@ extends Node
 ##     what it saw: the views moved, one climbed, and each death landed where its view was shown.
 ##     Then the end screen and the lobby, and the menu when the host quits.
 
+const Places := preload("res://tests/headless/robot_places.gd")
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const WATCHDOG_S: float = 140.0
 const END_SECONDS: float = 2.0
@@ -149,18 +150,24 @@ func _run_host() -> void:
 	if not ok:
 		return
 	_stand(_player(1))
-	var arcade: Building = _match().get_node(^"Arena/Buildings/Arcade") as Building
-	var roof: Vector3 = Vector3(32.0, arcade.roof_height() + 0.1, 11.0)
+	ok = await _until(func() -> bool: return _scrap().nav.climbs_ready(), 30.0)
+	_check(ok, "3. host: the robots' climbs are found")
+	var places: Places = Places.new(_match().get_node(^"Arena") as Arena, _scrap().nav)
+	var climbed: Dictionary = places.climb_roof()
+	var stairs: Building = places.with_stairs()
+	_check(not climbed.is_empty() and stairs != null, "3. host: the map has a roof with stairs and one without")
+	if climbed.is_empty() or stairs == null:
+		return
+	var roof: Vector3 = (climbed["at"] as Vector3) + Vector3.UP * 0.1
 	var combat: Combat = _match().get_node(^"Combat") as Combat
-	# The joiner stands on the library's roof, up its stairs behind shut doors.
-	var library: Building = _match().get_node(^"Arena/Buildings/Library") as Building
-	var indoors: Vector3 = Vector3(6.0, library.roof_height() + 0.1, -30.0)
+	# The joiner stands on a roof up its building's stairs.
+	var indoors: Vector3 = _scrap().nav.closest(stairs.roof_exit()) + Vector3.UP * 0.1
 	var spawns: Dictionary[int, Vector3] = {1: roof, a: indoors}
 	combat.round_reset(spawns, int(combat.now_tick.call()) + Combat.respawn_lead(), "test@roof")
 	ok = await _until(func() -> bool: return _player(1).global_position.distance_to(roof) < 1.0, 10.0)
-	_check(ok, "3. host: our player is up on the arcade's roof (%s)" % _player(1).global_position)
+	_check(ok, "3. host: our player is up on the roof of %s (%s)" % [(climbed["building"] as Building).name, _player(1).global_position])
 	ok = await _until(func() -> bool: return _player(a).global_position.distance_to(indoors) < 1.0, 10.0)
-	_check(ok, "3. host: the joiner is up on the library's roof (%s)" % _player(a).global_position)
+	_check(ok, "3. host: the joiner is up on the roof of %s (%s)" % [stairs.name, _player(a).global_position])
 	ok = await _until(func() -> bool: return _scrap().phase == ScrapyardMatch.Phase.WAVE and _scrap().swarm.alive_count() > 0, 20.0)
 	_check(ok, "4. host: wave 1 starts and robots come in (%d alive)" % _scrap().swarm.alive_count())
 	_check(_scrap().swarm.view_count() == _scrap().swarm.alive_count(), "4. host: the host sees its robots (%d views)" % _scrap().swarm.view_count())

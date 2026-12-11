@@ -41,6 +41,9 @@ const EDGE_CLEAR: float = 1.0
 const CAME_DOWN: float = 2.0
 ## Off its route it climbs a wall to at most this far (m) above its target: over a car or a fence.
 const CLIMB_PAST: float = 2.5
+## Falling for this long (s) and this far (m) below the nearest route: out of the world.
+const LOST_S: float = 0.5
+const LOST_BELOW: float = 4.0
 ## Climbing under an overhang gives up for this long (s) and side-steps.
 const CLIMB_BLOCK_S: float = 1.5
 ## No horizontal progress this far (m) in STUCK_S: ask for a new route and side-step a moment.
@@ -81,6 +84,9 @@ var _nav: ScrapyardNav
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_climbs: Dictionary[int, ScrapyardClimbs.Climb] = {}  ## route point -> the climb from it
 var _climb_on: ScrapyardClimbs.Climb  ## the climb it is following now
+static var rescued: int = 0  ## robots put back after falling out of the world, ever (checks)
+var _routed: bool = false  ## it has had a route
+var _fall_t: float = 0.0  ## how long it has been falling (s)
 var _climb_aim_y: float = 0.0  ## how high its target was when the climb began
 var _let_go_y: float = INF  ## how high it was when it last stood or held on
 var _climb_i: int = 0  ## the point of its line it makes for
@@ -129,6 +135,7 @@ func tick(delta: float) -> void:
 	dodge.step(delta)
 	if _climb_on != null:
 		_follow_climb(delta)
+		_keep_in()
 		rotation.y = facing()
 		return
 	_climb_block_t = maxf(_climb_block_t - delta, 0.0)
@@ -140,6 +147,8 @@ func tick(delta: float) -> void:
 		_climb(delta)
 	else:
 		_walk(delta)
+	_keep_in()
+	_watch_fall(delta)
 	_watch_stuck(delta)
 	rotation.y = facing()
 
@@ -188,6 +197,11 @@ func facing() -> float:
 	return atan2(-f.x, -f.z)
 
 
+## It has asked for its first way and not got it yet.
+func _waits_for_route() -> bool:
+	return not _routed and _nav != null and _nav.is_ready()
+
+
 ## Its player is about in reach.
 func _by_target() -> bool:
 	return Vector2(target.x - global_position.x, target.z - global_position.z).length() < kind.reach * 1.2
@@ -222,7 +236,7 @@ func _walk(delta: float) -> void:
 	# On a route, walls are walked around; past its end (heading straight on), they are climbed,
 	# unless its player is in reach as it is.
 	if dodge.active() or _start_climb() or _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size() \
-			or (_by_target() and absf(target.y - global_position.y) < 1.0):
+			or (_by_target() and absf(target.y - global_position.y) < 1.0) or _waits_for_route():
 		return
 	for i: int in get_slide_collision_count():
 		if _is_door(i):
@@ -343,6 +357,7 @@ func _repath() -> void:
 	if _nav == null or not _nav.is_ready() or move_state == Move.CLIMB:
 		_path = PackedVector3Array()
 		return
+	_routed = true
 	var route: ScrapyardNav.Route = _nav.route(global_position, _path_target, id, tactics.wall_detour)
 	_path = route.points
 	_path_climbs = route.climbs
@@ -392,6 +407,40 @@ func _mind_doors() -> void:
 			_past.remove_at(i)
 
 
+## Inside the arena's border: its collision ring is for shots, and the motor holds players in by the
+## circle itself, so this does it for robots.
+func _keep_in() -> void:
+	var border: ArenaBorder = ArenaBorder.for_world(get_world_3d())
+	if border == null:
+		return
+	var mid: Vector3 = border.global_position
+	var out: Vector2 = Vector2(global_position.x - mid.x, global_position.z - mid.z)
+	var most: float = border.radius - minf(kind.radius, BODY_RADIUS) - safe_margin
+	if out.length() <= most:
+		return
+	var n: Vector2 = out.normalized()
+	global_position = Vector3(mid.x + n.x * most, global_position.y, mid.z + n.y * most)
+	var outward: float = maxf(velocity.x * n.x + velocity.z * n.y, 0.0)
+	velocity -= Vector3(n.x, 0.0, n.y) * outward
+
+
+## Falling on and on, far under the nearest route: it got out of the world. It goes back there.
+## Nothing on a map should lead to it, so it is counted, for the checks.
+func _watch_fall(delta: float) -> void:
+	_fall_t = _fall_t + delta if move_state == Move.FALL else 0.0
+	if _fall_t < LOST_S or _nav == null or not _nav.is_ready():
+		return
+	var spot: Vector3 = _nav.closest(global_position)
+	if global_position.y > spot.y - LOST_BELOW:
+		return
+	rescued += 1
+	push_warning("Robot: %s fell out of the world at %s; back to %s" % [kind.id, global_position, spot])
+	global_position = spot + Vector3.UP * 0.1
+	velocity = Vector3.ZERO
+	_fall_t = 0.0
+	_repath_t = 0.0
+
+
 func _watch_stuck(delta: float) -> void:
 	if move_state == Move.CLIMB:
 		_stuck_t = 0.0
@@ -417,7 +466,7 @@ func _watch_stuck(delta: float) -> void:
 			if _is_door(i):
 				continue
 			var n: Vector3 = get_slide_collision(i).get_normal()
-			if _climbable(n) and _climb_block_t <= 0.0:
+			if _climbable(n) and _climb_block_t <= 0.0 and not _waits_for_route():
 				_wall_n = Vector3(n.x, 0.0, n.z).normalized()
 				move_state = Move.CLIMB
 				_stuck_t = 0.0

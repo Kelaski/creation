@@ -105,8 +105,8 @@ func _run() -> void:
 				left -= 1
 		doors._rollback_tick(dt, 0, true)
 	var slowest: float = took.max()
+	_check(Robot.rescued == 0, "none falls out of the world on the way (%d)" % Robot.rescued)
 	_check(left == 0, "all %d get there, the slowest in %.1f s (%d don't)" % [walkers.size(), slowest, left])
 	for i: int in walkers.size():
 		var r: Robot = walkers[i]
 		_check(took[i] >= 0.0 and took[i] <= within[i], "%s: in reach after %.1f s (at %s, %s, route %d of %d, short %s)" % [names[i], took[i], r.global_position, Robot.Move.keys()[r.move_state], r._path_i, r._path.size(), r._path_short])
-
