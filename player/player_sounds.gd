@@ -128,7 +128,7 @@ func _cut_by_kill(s: AbilitySlots) -> bool:
 
 
 func _local() -> bool:
-	return _p.input.is_multiplayer_authority()
+	return _p.input.is_local()
 
 
 ## A movement sound: never your own.

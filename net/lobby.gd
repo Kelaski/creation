@@ -48,7 +48,14 @@ const MAX_COUNTDOWN: float = 30.0
 const DEFAULT_SETTINGS: Dictionary = {
 	"mode": "ffa", "kill_target": 20, "time_limit": 10, "privacy": 1, "map": "small",
 	"time_of_day": TOD_RANDOM, "tod": "day", "tod_cycle": true, "tod_tick": 0,
+	"bot_fill": 0, "bot_level": Bots.DEFAULT_LEVEL,
 }
+## Bots (docs/decisions/2026-12-10-lobby-bots.md): the most players a lobby holds, people and bots
+## together (NetSession.MAX_CLIENTS joiners and the host), and the modes that have no bots.
+const MAX_PLAYERS: int = 10
+const NO_BOT_MODES: Array[String] = ["scrapyard", "training"]
+## Abilities that need teammates: no bot brings one to a free-for-all.
+const TEAM_ABILITIES: Array[String] = ["magnet", "interlink"]
 
 ## Seconds the host waits for every peer's req_map_ready before starting without the stragglers.
 @export var start_timeout: float = 10.0
@@ -69,6 +76,7 @@ var sprays: SprayShare
 var balance: DevBalance
 var phase: Phase = Phase.LOBBY
 ## peer id -> {"name", "steam_id", "color", "team", "weapon", "active", "passive", "in_match", "ready", "lobby_ready"}
+## A bot's entry (its id is a Bots id, never a peer) also has "bot": true and "bot_level".
 ## team: the player's tag team (0 red, 1 blue), kept in every mode so switching to tag needs no
 ## new split; a joiner goes to the smaller team, shuffle_teams() splits everyone at random.
 ## ready: loaded the map (match start); lobby_ready: the player marked themselves ready in the lobby.
@@ -78,7 +86,9 @@ var roster: Dictionary[int, Dictionary] = {}
 ##  "time_of_day": TOD_RANDOM or a TimeOfDay.NAMES preset (the host's pick),
 ##  "tod": the round's preset, rolled or picked by the host at start_match (with the cycle: where it starts),
 ##  "tod_cycle": the day/night cycle runs (the host's toggle, default on),
-##  "tod_tick": the host's network tick at start_match, the cycle's clock origin}
+##  "tod_tick": the host's network tick at start_match, the cycle's clock origin,
+##  "bot_fill": bots fill the lobby up to this many players (0: no bots),
+##  "bot_level": the bots' difficulty (Bots.LEVELS)}
 ## "tod" travels in every snapshot and the handshake, so a joiner and a late joiner light the
 ## round as the host does. Render-only: it never enters rollback state.
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
@@ -260,6 +270,28 @@ func set_time_limit(n: int) -> void:
 	_settings_changed()
 
 
+## Bots fill the empty slots up to `n` players in all (0: no bots). One leaves when a person
+## joins, one comes back when a person leaves, mid-match too.
+func set_bot_fill(n: int) -> void:
+	if _to_owner_request("set_bot_fill", n):
+		return
+	if not is_host():
+		return
+	settings["bot_fill"] = clampi(n, 0, MAX_PLAYERS)
+	_settings_changed()
+
+
+## The bots' difficulty: one of Bots.LEVELS. Bots already in a match keep the level they spawned
+## with until their next match.
+func set_bot_level(level: String) -> void:
+	if _to_owner_request("set_bot_level", level):
+		return
+	if not is_host() or not Bots.valid_level(level):
+		return
+	settings["bot_level"] = level
+	_settings_changed()
+
+
 func set_privacy(p: int) -> void:
 	if _to_owner_request("set_privacy", p):
 		return
@@ -313,8 +345,8 @@ func team_sizes() -> Array[int]:
 func kick(id: int) -> void:
 	if _to_owner_request("kick", id):
 		return
-	if not is_host() or id == HOST_ID or id == owner_id or not roster.has(id):
-		return
+	if not is_host() or id == HOST_ID or id == owner_id or not roster.has(id) or Bots.is_bot(id):
+		return  # (a bot has no connection to drop: the fill setting is how bots leave)
 	if session != null:
 		session.call("kick", id, "Kicked by the host")
 
@@ -387,9 +419,10 @@ func start_match() -> void:
 	phase = Phase.STARTING
 	settings["tod"] = roll_time_of_day(str(settings.get("time_of_day", TOD_RANDOM)), settings.get("tod_cycle", true) == true)
 	settings["tod_tick"] = NetworkTime.tick
+	_roll_bot_loadouts()
 	for id: int in roster:
 		roster[id]["in_match"] = true
-		roster[id]["ready"] = id == HOST_ID
+		roster[id]["ready"] = id == HOST_ID or Bots.is_bot(id)  # a bot has no map to load
 	_timer_gen += 1
 	_broadcast()
 	_ev_start_match.rpc()
@@ -459,6 +492,11 @@ func _req_owner(action: String, value: Variant) -> void:
 		"set_balance":
 			if value is Dictionary:
 				set_balance(value)
+		"set_bot_fill":
+			if value is int:
+				set_bot_fill(n)
+		"set_bot_level":
+			set_bot_level(str(value))
 		"start_match":
 			start_match()
 		"shuffle_teams":
@@ -690,8 +728,65 @@ func _update_countdown() -> void:
 		countdown = maxf(auto_start_seconds, 0.01)
 
 
+## Host: the roster's bots as the settings ask: enough to fill the lobby to settings["bot_fill"]
+## players (people first: never past MAX_PLAYERS, none in NO_BOT_MODES), at the lobby's level,
+## always ready. A bot added while a match starts or runs joins it at once. Before every snapshot.
+func _sync_bots() -> void:
+	if not _open:
+		return
+	var bots: Array[int] = []
+	for id: int in roster:
+		if Bots.is_bot(id):
+			bots.append(id)
+	bots.sort()
+	var people: int = roster.size() - bots.size()
+	var fill: int = 0 if str(settings.get("mode", "")) in NO_BOT_MODES else int(settings.get("bot_fill", 0))
+	var want: int = clampi(mini(fill, MAX_PLAYERS) - people, 0, Bots.MAX_BOTS)
+	while bots.size() > want:
+		roster.erase(bots.pop_back())  # the newest bot makes room
+	var playing: bool = phase == Phase.STARTING or phase == Phase.IN_MATCH
+	var next: int = Bots.FIRST_ID
+	while bots.size() < want:
+		while roster.has(next):
+			next += 1
+		var sizes: Array[int] = team_sizes()
+		roster[next] = {
+			"name": Bots.name_of(next), "steam_id": 0, "color": PlayerColors.free_index(roster, -1, next),
+			"team": 1 if sizes[1] < sizes[0] else 0,
+			"weapon": DEFAULT_LOADOUT, "active": "", "passive": "",
+			"in_match": playing, "ready": playing, "lobby_ready": true,
+			"bot": true, "bot_level": str(settings.get("bot_level", Bots.DEFAULT_LEVEL)),
+		}
+		_roll_loadout(next)
+		bots.append(next)
+	for id: int in bots:
+		roster[id]["lobby_ready"] = true
+		if not playing:
+			roster[id]["bot_level"] = str(settings.get("bot_level", Bots.DEFAULT_LEVEL))
+
+
+## Host: every bot picks a loadout for the match about to start (each match a fresh one).
+func _roll_bot_loadouts() -> void:
+	for id: int in roster:
+		if Bots.is_bot(id):
+			_roll_loadout(id)
+
+
+## Host: a random weapon, active and passive for bot `id`; never a teammates-only ability
+## outside a team mode.
+func _roll_loadout(id: int) -> void:
+	var weapons: Array[String] = Loadout.weapons()
+	var actives: Array[String] = Loadout.actives().filter(func(a: String) -> bool:
+		return a != "" and (settings.get("mode", "") == "tag" or not a in TEAM_ABILITIES))
+	var passives: Array[String] = Loadout.passives().filter(func(a: String) -> bool: return a != "")
+	roster[id]["weapon"] = weapons.pick_random() if not weapons.is_empty() else DEFAULT_LOADOUT
+	roster[id]["active"] = actives.pick_random() if not actives.is_empty() else ""
+	roster[id]["passive"] = passives.pick_random() if not passives.is_empty() else ""
+
+
 ## Host: sends the state to everyone (and emits changed here, via call_local).
 func _broadcast() -> void:
+	_sync_bots()
 	_update_countdown()
 	_mirror()
 	_ev_lobby.rpc(_snapshot())
@@ -778,7 +873,7 @@ func _on_end_timeout(gen: int) -> void:
 	for id: int in roster:
 		roster[id]["in_match"] = false
 		roster[id]["ready"] = false
-		roster[id]["lobby_ready"] = false  # ready-up starts over for the next match
+		roster[id]["lobby_ready"] = false  # ready-up starts over for the next match (bots: _sync_bots)
 	_broadcast()
 	_ev_back_to_lobby.rpc()
 

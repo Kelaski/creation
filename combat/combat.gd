@@ -27,6 +27,8 @@ signal died(info: Dictionary)
 signal damaged_me(amount: float, from_pos: Vector3)
 ## A player was added (on every game): Effects hooks up its events.
 signal registered(p: Player)
+## Host: `victim` took a hit from `attacker` (bots turn to face who is shooting them).
+signal hurt_by(victim: int, attacker: int)
 ## The host's end points for someone's shot (on every game, for every shot): tracers.
 signal shot_fx(shooter: int, ends: PackedVector3Array, weapon: String)
 ## The host's grenade went off here (on every game).
@@ -201,7 +203,7 @@ func unregister(p: Player) -> void:
 
 
 func id_of(p: Player) -> int:
-	return p.input.get_multiplayer_authority()
+	return p.input.player_id()
 
 
 func player_of(id: int) -> Player:
@@ -552,6 +554,7 @@ func _hurt_one(v: Player, victim: int, attacker: int, amount: float, head: bool,
 	var a: Player = _players.get(attacker)
 	var from_pos: Vector3 = a.global_position if a != null else v.global_position
 	_heal_dirty.erase(victim)
+	hurt_by.emit(victim, attacker)
 	_ev_damaged.rpc(victim, attacker, maxf(0.0, _hp[victim]), through, head, from_pos)
 	if lethal or _hp[victim] <= 0.0:
 		_kill(victim, attacker, weapon, head)
