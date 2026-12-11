@@ -130,7 +130,7 @@ func ads_blocked() -> bool:
 ## One tick: timers, aiming, then the reload key and the trigger (TagRush's order).
 func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -> void:
 	_slots = slots
-	_owner_peer = input.get_multiplayer_authority()
+	_owner_peer = input.player_id()
 	_air_spread = motor.sliding or not motor.on_floor_now()
 	fire_cd = maxf(0.0, fire_cd - delta)
 	if swing_t > 0.0:

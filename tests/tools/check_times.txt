@@ -93,3 +93,6 @@ roundabout_check 8
 ground_zones_check 8
 billboard_roof_check 8
 no_forward_check 5
+bot_match_check 85
+bot_lobby_check 6
+bot_escape_check 40

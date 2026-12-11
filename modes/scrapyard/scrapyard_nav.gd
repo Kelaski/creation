@@ -33,6 +33,14 @@ var _climb_cache: Dictionary[Vector3i, Vector3] = {}
 
 ## Bakes the mesh from every static collider under `root`. Returns false when nothing walkable was found.
 func bake(root: Node3D) -> bool:
+	var source: NavigationMeshSourceGeometryData3D = _parse(root)
+	NavigationServer3D.bake_from_source_geometry_data(_mesh, source)
+	return _install()
+
+
+## A fresh mesh with this node's agent numbers, and `root`'s static colliders read into the
+## geometry it is baked from (main thread: it walks the scene tree).
+func _parse(root: Node3D) -> NavigationMeshSourceGeometryData3D:
 	_mesh = NavigationMesh.new()
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_mesh.geometry_collision_mask = WORLD_MASK
@@ -49,7 +57,11 @@ func bake(root: Node3D) -> bool:
 	var bounds: AABB = source.get_bounds()
 	var lo: Vector3 = bounds.position.floor()
 	_mesh.filter_baking_aabb = AABB(lo, bounds.end.ceil() - lo)
-	NavigationServer3D.bake_from_source_geometry_data(_mesh, source)
+	return source
+
+
+## Puts the baked mesh on a navigation map of its own. False when nothing walkable was baked.
+func _install() -> bool:
 	if _mesh.get_polygon_count() == 0:
 		return false
 	_free_map()

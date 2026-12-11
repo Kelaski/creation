@@ -13,6 +13,7 @@
 - Benches, hydrants, trash cans, news boxes and the bus shelter on the small map stand on the sidewalk instead of sunk into it; the hydrant, trash can and news box are new models.
 - More detail across the small map: a rebuilt founder statue, tanker truck, scrap pile, dumpsters and boulders, a coin laundry with real machines, and a paved drill yard behind the fire station.
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
+- Bots: the host can fill a Free-for-all or Tag lobby with bots (easy, medium or hard). A bot leaves when a player joins.
 
 **Changed**
 - The gas station canopy roof is orange on all four sides, with trim and a vent on its ends.

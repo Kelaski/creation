@@ -39,6 +39,12 @@ const PITCH_LIMIT_DEG: float = 89.0
 ## A menu (pause, settings) is open over the match: the local player takes no input and stands
 ## still. Main sets it.
 static var menu_open: bool = false
+## A bot's player id (Bots.is_bot), 0 for a person's player. A bot's input belongs to the host (its
+## multiplayer authority is 1), but it is never "local": no keyboard, no mouse, no camera
+## (docs/decisions/2026-12-10-lobby-bots.md). Set when spawning, on every game.
+var bot_id: int = 0
+## Host, a bot: fills this tick's input fields (BotBrain), called with the tick before it runs.
+var driver: Callable = Callable()
 
 # --- Sent each tick
 var move: Vector2 = Vector2.ZERO
@@ -143,8 +149,18 @@ func _exit_tree() -> void:
 	NetworkTime.after_tick_loop.disconnect(_on_after_tick_loop)
 
 
+## This game's own player: its keyboard, mouse and camera. Never a bot.
+func is_local() -> bool:
+	return bot_id == 0 and is_multiplayer_authority()
+
+
+## Whose player this is: the peer that owns the input, or the bot's id.
+func player_id() -> int:
+	return bot_id if bot_id != 0 else get_multiplayer_authority()
+
+
 func _process(_delta: float) -> void:
-	if not is_multiplayer_authority():
+	if not is_local():
 		return
 	sync_settings()
 	if menu_open:
@@ -226,7 +242,7 @@ func _mouse_buttons(fire: bool, ads: bool, captured: bool) -> Array[bool]:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
+	if not is_local():
 		return
 	var motion := event as InputEventMouseMotion
 	if motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -279,6 +295,9 @@ func _latch(jump: bool, crouch: bool, crouch_only: bool, ability: bool, move_now
 ## Copies what happened since the last tick into the fields the tick reads. The presses are
 ## used up: the next tick (even in the same frame) only sees new ones.
 func gather(tick: int = 0) -> void:
+	if bot_id != 0:
+		_gather_bot(tick)
+		return
 	view_tick = _view_tick_for(tick)
 	fire_held = _fire_now
 	fire_pressed = _fire_latch
@@ -307,6 +326,14 @@ func gather(tick: int = 0) -> void:
 		crouch_held = _crouch_toggle
 	else:
 		crouch_held = _crouch_now or _crouch_only_now
+
+
+## A bot's tick: its driver writes the fields (presses included: it decides them tick by tick).
+## A bot aims at the players where the host has them now, so its shots are never rewound.
+func _gather_bot(tick: int) -> void:
+	view_tick = tick
+	if driver.is_valid():
+		driver.call(tick)
 
 
 ## After the tick loop: presses have been used.
@@ -384,6 +411,8 @@ func _others_state_tick() -> int:
 
 
 func _on_after_tick_loop() -> void:
+	if bot_id != 0:
+		return  # the driver sets every field each tick
 	if is_multiplayer_authority():
 		clear_presses()
 		if not multiplayer.is_server():
