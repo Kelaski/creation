@@ -41,6 +41,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 
 [node name="Title" type="Label" parent="Margin/Root/Header" unique_id=365460749]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
 theme_override_font_sizes/font_size = 52
@@ -53,6 +54,33 @@ size_flags_horizontal = 3
 [node name="ReadyCount" type="Label" parent="Margin/Root/Header" unique_id=1279438346]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="MatchBar" type="PanelContainer" parent="Margin/Root" unique_id=1900000001]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="Margin/Root/MatchBar" unique_id=1900000002]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="MatchHead" type="Label" parent="Margin/Root/MatchBar/Row" unique_id=205014186]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"SectionLabel"
+text = "MATCH"
+
+[node name="MatchSummary" type="Label" parent="Margin/Root/MatchBar/Row" unique_id=2114489627]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+autowrap_mode = 3
+
+[node name="ChangeMatch" type="Button" parent="Margin/Root/MatchBar/Row" unique_id=1900000003]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Change"
 
 [node name="Columns" type="HBoxContainer" parent="Margin/Root" unique_id=1915819047]
 layout_mode = 2
@@ -90,123 +118,6 @@ text = "YOUR COLOR"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
-
-[node name="MatchHead" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=205014186]
-layout_mode = 2
-theme_type_variation = &"SectionLabel"
-text = "MATCH"
-
-[node name="HostSettings" type="VBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=2078078895]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="ModeRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=1323174391]
-layout_mode = 2
-
-[node name="ModeLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/ModeRow" unique_id=1496350858]
-custom_minimum_size = Vector2(100, 0)
-layout_mode = 2
-text = "Mode"
-
-[node name="Ffa" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/ModeRow" unique_id=535580062]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Free for all"
-
-[node name="Tag" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/ModeRow" unique_id=1388375808]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Tag"
-
-[node name="KillRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=2024485753]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="KillLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=665795512]
-custom_minimum_size = Vector2(100, 0)
-layout_mode = 2
-text = "Kill target"
-
-[node name="KillTarget" type="SpinBox" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=455059716]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="LimitLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=2017428654]
-layout_mode = 2
-text = "   Time limit (min)"
-
-[node name="TimeLimit" type="SpinBox" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=2058079004]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="NoLimit" type="CheckBox" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/KillRow" unique_id=713117014]
-unique_name_in_owner = true
-layout_mode = 2
-text = "No limit"
-
-[node name="PrivacyRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=89792438]
-layout_mode = 2
-
-[node name="PrivacyLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=1523636460]
-custom_minimum_size = Vector2(100, 0)
-layout_mode = 2
-text = "Privacy"
-
-[node name="InviteOnly" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=1910274870]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Invite only"
-
-[node name="FriendsOnly" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=1558100692]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Friends only"
-
-[node name="Public" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/PrivacyRow" unique_id=356168849]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Public"
-
-[node name="MapRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=836080648]
-layout_mode = 2
-
-[node name="MapLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=798297702]
-custom_minimum_size = Vector2(100, 0)
-layout_mode = 2
-text = "Map"
-
-[node name="Small" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=1157375491]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Small"
-
-[node name="Medium" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=26046515]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Medium"
-
-[node name="Large" type="Button" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/MapRow" unique_id=1156619712]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Large"
-
-[node name="TimeRow" type="HBoxContainer" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings" unique_id=99878933]
-layout_mode = 2
-
-[node name="TimeLabel" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/TimeRow" unique_id=1032634175]
-custom_minimum_size = Vector2(100, 0)
-layout_mode = 2
-text = "Time of day"
-
-[node name="TimeOfDay" type="OptionButton" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/HostSettings/TimeRow" unique_id=161019790]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="MatchSummary" type="Label" parent="Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox" unique_id=2114489627]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-autowrap_mode = 3
 
 [node name="LoadoutPanel" type="PanelContainer" parent="Margin/Root/Columns" unique_id=590534213]
 layout_mode = 2
@@ -276,6 +187,200 @@ custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 theme_type_variation = &"AccentButton"
 text = "Start"
+
+[node name="MatchPanel" type="Control" parent="." unique_id=1900000004]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="MatchPanel" unique_id=1900000005]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="MatchPanel" unique_id=1900000006]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="MatchPanel/Center" unique_id=1900000007]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="MatchPanel/Center/Panel" unique_id=1900000008]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="MatchPanel/Center/Panel/Box" unique_id=1900000009]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "MATCH SETTINGS"
+
+[node name="HostSettings" type="VBoxContainer" parent="MatchPanel/Center/Panel/Box" unique_id=2078078895]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ModeHead" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=1900000013]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "MODE"
+
+[node name="ModeRow" type="HBoxContainer" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=1323174391]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ModeLabel" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings/ModeRow" unique_id=1496350858]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Play"
+
+[node name="Ffa" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/ModeRow" unique_id=535580062]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Free for all"
+
+[node name="Tag" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/ModeRow" unique_id=1388375808]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tag"
+
+[node name="MapHead" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=1900000014]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "MAP"
+
+[node name="MapRow" type="HBoxContainer" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=836080648]
+layout_mode = 2
+
+[node name="MapLabel" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings/MapRow" unique_id=798297702]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Size"
+
+[node name="Small" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/MapRow" unique_id=1157375491]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Small"
+
+[node name="Medium" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/MapRow" unique_id=26046515]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Medium"
+
+[node name="Large" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/MapRow" unique_id=1156619712]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Large"
+
+[node name="TimeRow" type="HBoxContainer" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=99878933]
+layout_mode = 2
+
+[node name="TimeLabel" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings/TimeRow" unique_id=1032634175]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Time of day"
+
+[node name="TimeOfDay" type="OptionButton" parent="MatchPanel/Center/Panel/Box/HostSettings/TimeRow" unique_id=161019790]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RulesHead" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=1900000015]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "RULES"
+
+[node name="KillRow" type="HBoxContainer" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=2024485753]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="KillLabel" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings/KillRow" unique_id=665795512]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Kill target"
+
+[node name="KillTarget" type="SpinBox" parent="MatchPanel/Center/Panel/Box/HostSettings/KillRow" unique_id=455059716]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LimitLabel" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings/KillRow" unique_id=2017428654]
+layout_mode = 2
+text = "   Time limit (min)"
+
+[node name="TimeLimit" type="SpinBox" parent="MatchPanel/Center/Panel/Box/HostSettings/KillRow" unique_id=2058079004]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NoLimit" type="CheckBox" parent="MatchPanel/Center/Panel/Box/HostSettings/KillRow" unique_id=713117014]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No limit"
+
+[node name="RulesNote" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=1900000010]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "This mode has its own rules."
+vertical_alignment = 1
+
+[node name="PrivacyHead" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=1900000016]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "PRIVACY"
+
+[node name="PrivacyRow" type="HBoxContainer" parent="MatchPanel/Center/Panel/Box/HostSettings" unique_id=89792438]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PrivacyLabel" type="Label" parent="MatchPanel/Center/Panel/Box/HostSettings/PrivacyRow" unique_id=1523636460]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Who can join"
+
+[node name="InviteOnly" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/PrivacyRow" unique_id=1910274870]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invite only"
+
+[node name="FriendsOnly" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/PrivacyRow" unique_id=1558100692]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Friends only"
+
+[node name="Public" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/PrivacyRow" unique_id=356168849]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Public"
+
+[node name="Buttons" type="HBoxContainer" parent="MatchPanel/Center/Panel/Box" unique_id=1900000011]
+layout_mode = 2
+alignment = 2
+
+[node name="MatchDone" type="Button" parent="MatchPanel/Center/Panel/Box/Buttons" unique_id=1900000012]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_type_variation = &"AccentButton"
+text = "Done"
 
 [node name="StartConfirm" type="ConfirmationDialog" parent="." unique_id=1078696333]
 unique_name_in_owner = true

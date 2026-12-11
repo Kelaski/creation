@@ -57,8 +57,10 @@ var wave_total: int = 0
 var spawned_this_wave: int = 0
 var swarm: RobotSwarm
 ## Server: loadouts sent to living players in breaks (tests).
-var kit_sends: int = 0
-var _kit_due: Dictionary[int, int] = {}  ## server: peer -> the tick a sent loadout lands on
+var kit_sends: int:
+	get:
+		return _kit.sends
+var _kit := KitResupply.new()  ## server: picked loadouts, handed out in the breaks
 var nav: ScrapyardNav
 
 var _left: int = 0  ## players' games: robots left, as last told
@@ -210,7 +212,8 @@ func _physics_process(delta: float) -> void:
 			_retarget_t -= delta
 			if _retarget_t <= 0.0:
 				_retarget_t = RETARGET_S
-				_kit_step()
+				if combat != null:
+					_kit.step(combat)
 			if _phase_t <= 0.0:
 				start_wave(wave + 1)
 		Phase.WAVE:
@@ -330,32 +333,13 @@ func _revive() -> void:
 	combat.round_reset(spawns, tick, "wave@%d" % wave)
 	for id: int in combat.player_ids():
 		if not spawns.has(id) and not combat.resupply(id, tick, "supply@%d" % wave).is_empty():
-			_kit_due[id] = tick
+			_kit.note_sent(id, tick)
 
 
 ## Whether a player may change their loadout now while alive (the lobby's gate and Main's
 ## loadout screen): during a break. The pick starts within RETARGET_S, where they stand.
 func loadout_open() -> bool:
 	return phase == Phase.BREAK
-
-
-## Server, in a break: a living player whose picked loadout differs from theirs gets it (once:
-## nothing more is sent until that one has landed).
-func _kit_step() -> void:
-	if combat == null:
-		return
-	var now: int = int(combat.now_tick.call())
-	for id: int in combat.player_ids():
-		if _kit_due.has(id) and now <= _kit_due[id] + 1:
-			continue
-		_kit_due.erase(id)
-		var p: Player = combat.player_of(id)
-		if p == null or not combat.is_alive(p) or combat.loadout_change_of(id).is_empty():
-			continue
-		var tick: int = now + Combat.respawn_lead()
-		combat.resupply(id, tick, "kit@%d" % tick)
-		_kit_due[id] = tick
-		kit_sends += 1
 
 
 ## Server: a player died. Everyone dead at once ends the run.

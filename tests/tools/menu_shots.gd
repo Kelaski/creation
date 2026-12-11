@@ -1,8 +1,8 @@
 extends Node
-## Screenshots of the main menu: the main list and the play list
-## (docs/decisions/2026-12-08-main-menu-play.md). Needs a window:
+## Screenshots of the main menu (the main list with the news window, the play list) and the lobby: as
+## host, its match settings open, as a friend, and Training. Needs a window:
 ##   tools/run_background.sh res://tests/tools/menu_shots.tscn -- --out=<dir>
-## Saves menu_main.png and menu_play.png at 1920x1080, then quits.
+## Saves them at 1920x1080, then quits.
 
 var _out: String = "user://menu_shots"
 
@@ -21,8 +21,29 @@ func _ready() -> void:
 	await _shot("menu_main.png")
 	menu.show_play_list()
 	await _shot("menu_play.png")
+	menu.show_main_list()
+	(menu.get_node(^"NewsPanel") as NewsPanel).next_tab().button_pressed = true
+	(menu.get_node(^"NewsPanel") as NewsPanel).refresh()
+	await _shot("menu_next.png")
+	menu.free()
+	await _lobby()
 	print("RESULT: PASS")
 	get_tree().quit(0)
+
+
+func _lobby() -> void:
+	Lobby.host_init("Player 1")
+	var room := (load("res://ui/main/lobby_room.tscn") as PackedScene).instantiate() as LobbyRoom
+	add_child(room)
+	await _shot("lobby_host.png")
+	(room.get_node(^"%ChangeMatch") as Button).pressed.emit()
+	await _shot("lobby_settings.png")
+	(room.get_node(^"%MatchDone") as Button).pressed.emit()
+	Lobby.host_training("Player 1")
+	room.refresh()
+	await _shot("lobby_training.png")
+	(room.get_node(^"%ChangeMatch") as Button).pressed.emit()
+	await _shot("lobby_training_settings.png")
 
 
 func _shot(file: String) -> void:

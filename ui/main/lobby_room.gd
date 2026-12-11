@@ -1,7 +1,9 @@
 class_name LobbyRoom
 extends Control
-## The lobby: who is here with what loadout, the host's settings, your own loadout and the
-## Start / Join match / Leave buttons. Talks to the Lobby autoload directly; Leave goes to Main.
+## The lobby: who is here with what loadout, the match in one line, your own loadout and the
+## Start / Join match / Leave buttons. The host's Change opens the match settings over it, grouped Mode,
+## Map, Rules and Privacy (docs/decisions/2026-12-11-training-lobby-news.md). In Training (alone) there is
+## no Ready, Invite, mode, rules or privacy. Talks to the Lobby autoload directly; Leave goes to Main.
 
 signal leave_pressed
 signal settings_pressed
@@ -38,8 +40,10 @@ var _dev_button: Button  ## dev builds: opens the dev balancing pop-out
 var _dev_panel: DevBalancePanel  ## made on first use
 @onready var _swatches: HBoxContainer = %Swatches
 @onready var _color_head: Label = $Margin/Root/Columns/LeftPanel/LeftScroll/LeftBox/ColorHead
-## What the host picked, in one line, for everyone without the host's controls.
+## What the host picked, in one line, for everyone.
 @onready var _match_summary: Label = %MatchSummary
+@onready var _change_match: Button = %ChangeMatch
+@onready var _match_panel: Control = %MatchPanel
 
 const SWATCH_SIZE: Vector2 = Vector2(30, 30)
 const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a color strip down the row's left edge
@@ -119,6 +123,10 @@ func _ready() -> void:
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""
 	($Margin/Root/Bar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 10))
+	(%Panel as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.BG, GameTheme.LINE, 1, 24))
+	(%MatchBar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 0, 20, 10))
+	_change_match.pressed.connect(_match_panel.show)
+	(%MatchDone as Button).pressed.connect(_match_panel.hide)
 	_build_swatches()
 	if DevBalance.enabled():
 		_dev_button = Button.new()
@@ -136,6 +144,13 @@ func _exit_tree() -> void:
 	Lobby.changed.disconnect(refresh)  # a screen being freed must not hear the lobby any more
 
 
+## Esc closes the match settings.
+func _unhandled_input(event: InputEvent) -> void:
+	if _match_panel.visible and event.is_action_pressed(&"ui_cancel"):
+		_match_panel.hide()
+		get_viewport().set_input_as_handled()
+
+
 ## The host's settings in one line ("Free for all · First to 25 · 10 min · Small map · Random time").
 func match_summary() -> String:
 	var st: Dictionary = Lobby.settings
@@ -147,6 +162,8 @@ func match_summary() -> String:
 		parts.append("%d min" % limit if limit > 0 else "No time limit")
 	elif st["mode"] == "scrapyard":
 		parts.append("Scrapyard")
+	elif Lobby.is_training():
+		parts.append("Training")
 	else:
 		parts.append("Tag")
 	parts.append("%s map" % str(st["map"]).capitalize())
@@ -176,12 +193,19 @@ func refresh() -> void:
 	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
 	_host_settings.visible = host
-	_match_summary.visible = not host
+	_change_match.visible = host and in_lobby
+	if not _change_match.visible:
+		_match_panel.hide()
+	var training: bool = Lobby.is_training()
+	(%Title as Label).text = "TRAINING" if training else "LOBBY"
+	for group: Control in [%ModeHead, %ModeRow, %RulesHead, %PrivacyHead, %PrivacyRow]:
+		group.visible = not training
 	_match_summary.text = match_summary()
 	_ffa.set_pressed_no_signal(Lobby.settings["mode"] == "ffa")
 	_tag.set_pressed_no_signal(Lobby.settings["mode"] == "tag")
 	_scrap.set_pressed_no_signal(Lobby.settings["mode"] == "scrapyard")
 	_kill_row.visible = Lobby.settings["mode"] == "ffa"
+	(%RulesNote as Label).visible = not training and not _kill_row.visible
 	_kill_target.set_value_no_signal(Lobby.settings["kill_target"] as int)
 	var limit: int = int(Lobby.settings.get("time_limit", 0))
 	if limit > 0:
@@ -208,10 +232,10 @@ func refresh() -> void:
 	_picker.set_locked(Lobby.in_match())
 	_start.visible = host and in_lobby
 	var me_ready: Dictionary = Lobby.roster.get(multiplayer.get_unique_id(), {})
-	_ready_button.visible = in_lobby and not me_ready.is_empty()
+	_ready_button.visible = in_lobby and not me_ready.is_empty() and not training
 	_ready_button.set_pressed_no_signal(me_ready.get("lobby_ready", false))
 	var count: Vector2i = Lobby.ready_count()
-	_ready_count.visible = in_lobby and count.y > 0
+	_ready_count.visible = in_lobby and count.y > 0 and not training
 	_ready_count.add_theme_color_override(&"font_color", READY_COLOR if count.x == count.y else GameTheme.MUTED)
 	_show_ready_count()
 	if not (host and in_lobby):
@@ -316,7 +340,7 @@ func _add_row(id: int, chip: Color) -> void:
 	ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ready_label.custom_minimum_size.x = 80.0
-	ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY
+	ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY and not Lobby.is_training()
 	row.add_child(ready_label)
 	if host and id != Lobby.owner_id:
 		var kick := Button.new()
@@ -446,7 +470,7 @@ func _show_ready_count() -> void:
 ## Everyone ready: start. Otherwise ask first, saying who isn't.
 func _on_start_pressed() -> void:
 	var count: Vector2i = Lobby.ready_count()
-	if count.x == count.y:
+	if count.x == count.y or Lobby.is_training():
 		Lobby.start_match()
 		return
 	var waiting: PackedStringArray = PackedStringArray()
