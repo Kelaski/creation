@@ -161,7 +161,6 @@ var contact_wall_normal: Vector3 = Vector3.ZERO
 # --- Worked out at the start of each tick, used by the steps after it (not state)
 var hvel: Vector3 = Vector3.ZERO
 var _input: PlayerInput
-var _mouse_side: Vector3 = Vector3.ZERO  ## mouse strafe's A / D stand-in this tick (ZERO: none)
 var _frozen: bool = false  ## the pre-round freeze is on this tick (Player says so)
 var _move_in: Vector2 = Vector2.ZERO
 var _wish: Vector3 = Vector3.ZERO
@@ -712,8 +711,6 @@ func _read_input(delta: float) -> void:
 	var basis := Basis(Vector3.UP, _yaw)
 	_wish = basis * Vector3(_move_in.x, 0.0, _move_in.y)
 	_air_side = basis * Vector3(_move_in.x, 0.0, 0.0)
-	# Mouse strafe: the view's turn stands in for A / D, only while neither is held.
-	_mouse_side = basis * Vector3(float(_input.strafe_turn), 0.0, 0.0) if absf(_move_in.x) < 0.1 else Vector3.ZERO
 	if _wish.length() > 1.0:
 		_wish = _wish.normalized()
 	# Crouch / Slide (crouch_pressed) also starts slides; Crouch (crouch_only) only ever crouches.
@@ -728,7 +725,6 @@ func _read_input(delta: float) -> void:
 		_move_in = Vector2.ZERO
 		_wish = Vector3.ZERO
 		_air_side = Vector3.ZERO
-		_mouse_side = Vector3.ZERO
 		_crouch_tap = false
 		_any_crouch_tap = false
 		_want_crouch = false
@@ -1044,15 +1040,7 @@ func _grip_ground(base: float, target: Vector3, delta: float) -> void:
 func _air_strafe(base: float, delta: float) -> Vector3:
 	var am: float = slots.air_accel_mult() if slots else 1.0
 	var sm: float = slots.air_strafe_mult() if slots else 1.0
-	var wish: Vector3 = _wish
-	var side: Vector3 = _air_side
-	# Mouse strafe: airborne at run speed or faster, turning counts as A / D toward the turn (the
-	# same gain). Slower than that, looking round in the air never pushes you sideways.
-	if not _on_floor and _mouse_side != Vector3.ZERO and _speed_now >= base:
-		side = _mouse_side
-		if wish == Vector3.ZERO:
-			wish = _mouse_side
-	return MoveMath.air_strafe(hvel, wish, side, base, _speed_mult(), am, sm, tuning, delta)
+	return MoveMath.air_strafe(hvel, _wish, _air_side, base, _speed_mult(), am, sm, tuning, delta)
 
 
 ## Rise up the face until your feet clear the ledge, then carry over the top (so it works even on

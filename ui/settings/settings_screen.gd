@@ -86,7 +86,6 @@ func _build() -> void:
 	_check(c, &"invert_y", "Invert Y")
 	_section(c, "Movement")
 	_check(c, &"toggle_crouch", "Toggle crouch")
-	_check(c, &"mouse_strafe", "Mouse-only air strafe")
 	var v: VBoxContainer = _tab("Video")
 	_section(v, "Display")
 	_setting_choice(v, &"window_mode", "Display mode", VideoQuality.WINDOW_MODES)
