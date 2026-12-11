@@ -404,7 +404,7 @@ func _run_a() -> void:
 
 	ok = await _shoot_host()
 	var end_text: String = (_main.current_screen() as EndScreen).text() if ok else ""
-	_check(ok and end_text == "Player 2 wins", "4. a: our sniper kill ends the match: end screen '%s'" % end_text)
+	_check(ok and end_text == "Player 2 wins", "4. a: our sniper kill ends the match: end screen '%s'%s" % [end_text, "" if ok else " (" + _hunt_note + ")"])
 	if not ok:
 		return
 	var sc: MatchScores = _scores()
@@ -488,11 +488,19 @@ func _shoot_host() -> bool:
 				move = Vector2(1.0 if (Time.get_ticks_msec() / 3000) % 2 == 0 else -1.0, -1.0).normalized()
 		var fire: bool = clear and Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
 		me.input._latch(false, false, false, false, move, fire, true)
+		_hunt_note = "we at %s, host at %s, line %s, %d waypoints left" % [me.global_position.snapped(Vector3.ONE * 0.1), target.global_position.snapped(Vector3.ONE * 0.1), "clear" if clear else "blocked", path.size()]
 	return _main.current_screen() is EndScreen
 
 
-const PATH_STEP: float = 2.0  ## a: grid spacing (m) of the walk search toward a firing spot
+## Where the hunt stood on its last frame, for the failure line.
+var _hunt_note: String = ""
+
+
+const PATH_STEP: float = 2.0  ## a: grid spacing (m) of the walk search toward a firing spot (street-wide: it cannot leave a
+## furnished room, so --marker-spawns keeps these checks on the outdoor markers; 0.5 m found routes out but walked them worse)
 const PATH_REACH: int = 70  ## a: grid steps the walk search covers each way from the start (140 m: the large arena across)
+## a: what stops a walk. Not doors: a leaf opens for a player who runs into it (direct-run doors).
+const PATH_WALK_MASK: int = Combat.MASK_WALLS & ~Motor.L_DOOR
 const PATH_REPLAN_S: float = 3.0  ## a: seconds between re-plans while the line is still blocked
 const WAYPOINT_NEAR: float = 0.8  ## a: m from a waypoint that counts as reached
 const PATH_MAX_STEP_UP: float = 0.5  ## a: highest rise between grid points the walk takes (curbs, not cars)
@@ -502,7 +510,7 @@ const PATH_HALF_WIDTH: float = 0.35  ## a: the player's half-width, for the segm
 
 ## Breadth-first search over a PATH_STEP grid from `start` for the nearest grid point whose eye
 ## sees `chest`, walking only segments a player fits along (rays at PATH_PROBE_UP, center and both
-## sides, on Combat.MASK_WALLS) with floor under every point. Returns the waypoints after the start
+## sides, on PATH_WALK_MASK: doors do not count) with floor under every point. Returns the waypoints after the start
 ## (empty if none within PATH_REACH steps).
 func _path_to_sight(space: PhysicsDirectSpaceState3D, start: Vector3, eye_up: float, chest: Vector3, skip: Array[RID]) -> Array[Vector3]:
 	var came: Dictionary = {Vector2i.ZERO: Vector2i.ZERO}
@@ -526,7 +534,7 @@ func _path_to_sight(space: PhysicsDirectSpaceState3D, start: Vector3, eye_up: fl
 			if came.has(nb) or absi(nb.x) > PATH_REACH or absi(nb.y) > PATH_REACH:
 				continue
 			var q: Vector3 = start + Vector3(nb.x * PATH_STEP, 0.0, nb.y * PATH_STEP)
-			var floor_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 2.0, q + Vector3.DOWN * 1.0, Combat.MASK_WALLS, skip))
+			var floor_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 2.0, q + Vector3.DOWN * 1.0, PATH_WALK_MASK, skip))
 			if floor_hit.is_empty():
 				continue
 			q.y = (floor_hit["position"] as Vector3).y
@@ -545,7 +553,7 @@ func _walkable(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, skip: A
 	for h: float in PATH_PROBE_UP:
 		for s: float in [-1.0, 0.0, 1.0]:
 			var off: Vector3 = Vector3.UP * h + side * s
-			if not _clear_line(space, p + off, q + off, skip, Combat.MASK_WALLS):
+			if not _clear_line(space, p + off, q + off, skip, PATH_WALK_MASK):
 				return false
 	return true
 

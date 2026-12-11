@@ -867,7 +867,15 @@ func field_points() -> Array[Vector3]:
 		return _field
 	_field_built = true
 	if MARKER_SPAWNS_FLAG in OS.get_cmdline_user_args():
-		_field = spawn_points.duplicate()  # scripted net checks: their bots only walk the streets
+		# Scripted net checks: their bots only walk the streets, so only the markers under open sky
+		# (the rebuilt small map has two in rooms: the gas station office and motel room 101).
+		var sp: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+		_field = []
+		for p: Vector3 in spawn_points:
+			if sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.UP * 30.0, MASK_WALLS)).is_empty():
+				_field.append(p)
+		if _field.is_empty():
+			_field = spawn_points.duplicate()
 		return _field
 	var t0: int = Time.get_ticks_msec()
 	_field = SpawnField.build(arena.get_world_3d().direct_space_state, arena.global_position, arena.map_radius(), spawn_points)
