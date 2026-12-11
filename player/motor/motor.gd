@@ -830,7 +830,10 @@ func _try_start_wallrun() -> void:
 		# The wall must be at your side: its normal within wallrun_side_max_deg of your left/right.
 		var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 		var beside: bool = absf(facing.dot(n_flat)) <= sin(deg_to_rad(tuning.wallrun_side_max_deg)) + 0.0001
-		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.wall_indoors(n_flat, tuning.wallrun_roof_check):
+		# Manual wall runs (the player's setting, sent as input): only while A or D is held into the
+		# wall; otherwise the wall grabs you when you move along, into or against it.
+		var wants: bool = (_air_side.length() > 0.3 and _air_side.normalized().dot(-n_flat) > 0.25) if _input.wallrun_manual else (_forward_in or into_wall or hugging)
+		if beside and wants and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.wall_indoors(n_flat, tuning.wallrun_roof_check):
 			wallrunning = true
 			wall_normal = n_flat
 			# As if the wall had run straight long enough for any turn under the per-step cap: a run

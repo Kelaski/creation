@@ -86,3 +86,4 @@ spawn_clearance_check 60
 lobby_autostart_check 4
 bat_check 6
 no_forward_check 5
+manual_wallrun_check 3

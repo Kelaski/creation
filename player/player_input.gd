@@ -11,7 +11,7 @@ const INPUT_PROPS: PackedStringArray = [
 	"crouch_held", "crouch_pressed", "crouch_only_pressed",
 	"ability_pressed", "ability_held",
 	"fire_held", "fire_pressed", "ads_held", "reload_pressed", "view_tick",
-	"interact_pressed",
+	"interact_pressed", "wallrun_manual",
 ]
 ## Interact (open / shut doors): F by default, added at runtime when the project has no such action
 ## (E is Ability).
@@ -32,6 +32,9 @@ const SELF_KILL_KEY: Key = KEY_K
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
+## Manual wall runs: a wall run only starts while A or D is held into the wall, instead of the
+## wall grabbing you. Off by default.
+@export var manual_wallrun: bool = false
 ## Degrees of turn per pixel of mouse movement (TagRush's "sensitivity" setting, default 0.10).
 @export var mouse_sensitivity: float = 0.10
 ## Furthest you can look up or down, in degrees (as TagRush).
@@ -60,12 +63,15 @@ var interact_pressed: bool = false
 ## being gathered on the host; on a joiner, the host tick of the other players' state that was on
 ## screen when the input was latched (see note_shown and shown_view).
 var view_tick: int = 0
+## The player's manual_wallrun setting, sent with every tick so the host and replays start (or
+## don't start) the same wall runs.
+var wallrun_manual: bool = false
 
 ## The buttons among INPUT_PROPS, in net_input's bit order.
 const _NET_BUTTONS: Array[StringName] = [
 	&"jump_held", &"jump_pressed", &"crouch_held", &"crouch_pressed", &"crouch_only_pressed",
 	&"ability_pressed", &"ability_held", &"fire_held", &"fire_pressed", &"ads_held",
-	&"reload_pressed", &"interact_pressed",
+	&"reload_pressed", &"interact_pressed", &"wallrun_manual",
 ]
 const _NET_INPUT_BYTES: int = 30
 
@@ -240,6 +246,7 @@ func sync_settings() -> void:
 		return
 	mouse_sensitivity = GameSettings.sensitivity
 	toggle_crouch = GameSettings.toggle_crouch
+	manual_wallrun = GameSettings.manual_wallrun
 
 
 ## Turns the view now (not on the next tick), so the camera follows the mouse every frame. With
@@ -289,6 +296,7 @@ func gather(tick: int = 0) -> void:
 	_reload_latch = false
 	_interact_latch = false
 	move = _move_now
+	wallrun_manual = manual_wallrun
 	jump_held = _jump_now
 	jump_pressed = _jump_latch
 	crouch_pressed = _crouch_latch

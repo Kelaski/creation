@@ -341,7 +341,7 @@ func test_net_input_round_trip() -> void:
 	for prop: String in PlayerInput.INPUT_PROPS:
 		if typeof(a.get(prop)) == TYPE_BOOL:
 			bools.append(prop)
-	_check(bools.size() == 12, "12 buttons are sent (got %d)" % bools.size())
+	_check(bools.size() == 13, "13 buttons are sent (got %d)" % bools.size())
 	# each button alone, then all together, then none
 	for round: int in bools.size() + 2:
 		for i: int in bools.size():
@@ -364,7 +364,7 @@ func test_net_input_is_compact() -> void:
 	var bytes: PackedByteArray = p.net_input
 	_check(bytes.size() <= 32, "one tick's input is at most 32 bytes (got %d)" % bytes.size())
 	_check(PlayerInput._NET_BUTTONS.size() + 4 == PlayerInput.INPUT_PROPS.size(),
-		"net_input packs every field of INPUT_PROPS (12 buttons, move, yaw, pitch, view_tick)")
+		"net_input packs every field of INPUT_PROPS (13 buttons, move, yaw, pitch, view_tick)")
 
 
 ## netfox hands an empty snapshot's null to the setter: nothing changes.

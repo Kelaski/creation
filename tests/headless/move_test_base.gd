@@ -63,6 +63,7 @@ func _set_input(move: Vector2, yaw: float, jump_pressed: bool = false, jump_held
 	i.ability_pressed = false
 	i.ability_held = false
 	i.interact_pressed = false
+	i.wallrun_manual = false
 
 
 ## One tick, inside a physics frame (physics_factor is 1 there; a match ticks from the process
