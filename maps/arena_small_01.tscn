@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://props/buildings/laundromat.tscn" id="r7"]
 [ext_resource type="PackedScene" path="res://props/buildings/cinema.tscn" id="r8"]
 [ext_resource type="PackedScene" path="res://props/street/square_island.tscn" id="r9"]
-[ext_resource type="PackedScene" uid="uid://dh502wnf5t1gy" path="res://props/street/statue.tscn" id="r10"]
+[ext_resource type="PackedScene" uid="uid://dlk7bele4v8em" path="res://props/street/selfie_statue.tscn" id="r10"]
 [ext_resource type="Script" uid="uid://qdy7yf5bx1k7" path="res://world/city/city_streets.gd" id="r11"]
 [ext_resource type="Resource" uid="uid://bfsitsp1fposf" path="res://maps/streets/small_streets.tres" id="r12"]
 [ext_resource type="PackedScene" uid="uid://b7idb7odhj78o" path="res://props/street/welcome_sign.tscn" id="r13"]

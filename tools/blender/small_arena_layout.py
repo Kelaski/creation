@@ -61,10 +61,10 @@ markers("Spawns", [("SpawnA", 30.5, 0.05, -13.5), ("SpawnB", 30.5, 0.05, 13.5), 
 
 P = "res://props/street/%s.tscn"
 # ---- the overgrown town square: the center island of the roundabout where the streets cross
-# (small_streets.tres: ring road 6.8 m, island 2.9 m), the founder's statue in its rough grass.
+# (small_streets.tres: ring road 6.8 m, island 2.9 m), the selfie statue in its rough grass.
 node("Square", ".", "Node3D", transform=xf(-2.5, 0, 0))
 node("Island", "Square", inst=P % "square_island", transform=xf(0, 0, 0, 0))
-node("Statue", "Square", inst=P % "statue", transform=xf(0, 0.23, 0, 20))
+node("Statue", "Square", inst=P % "selfie_statue", transform=xf(0, 0.23, 0, 20))
 
 node("Streets", ".", "Node3D", script=E("Script", "res://world/city/city_streets.gd"), spec=E("Resource", "res://maps/streets/small_streets.tres"))
 
