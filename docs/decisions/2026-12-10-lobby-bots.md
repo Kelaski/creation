@@ -27,3 +27,18 @@ Scrapyard out of the first pass ("just for FFA and Tag").
 - Checks: `bot_input_check`, `bot_aim_check`, `bot_match_check` (a bot-only match; knobs in its header), `bot_lobby_check`, `bot_escape_check`, and `tests/tools/run_net_check.sh bots`.
 - Flag path for quick tests: `-- --bots=4 --bot-level=hard` on a map run directly.
 - Bat, from the user's bat recording of 2026-12-10 (speed read off the HUD: 10 to 18 m/s most of the time, spikes to the cap on each swing): the swing is also how a bat player moves. A bat bot swings as a dash down a straight of its route and from far off to close on a target, hops to keep the speed, and runs on past a target at speed instead of turning on the spot.
+
+## Self-play training (2026-12-11)
+
+keter asked for the bots to train on their own overnight. Within the hybrid design above (pure
+reinforcement learning stays rejected), what trains is the tactics only: `BotTactics`
+(`bots/bot_tactics.gd`, values in `bots/tactics.tres` once trained) holds the range each weapon
+wants, burst, scope, slide and swing choices, counters and ability timing. Human limits
+(`BotSkill`: reaction, aim, view) are never trained, and every tactic has bounds the trainer
+cannot leave, so a trained bot still does nothing a person couldn't.
+
+`tools/bots/train_tactics.py` runs headless free-for-all matches (`tools/bots/train_match.tscn`)
+where half the bots play nudged tactics and half the current ones, in mirrored pairs (same weapon,
+abilities and level), and moves the tactics toward the nudges that take more of the kills. A
+result only ships if it beats the starting tactics over a separate set of matches
+(`--versus`). Scrapyard is not trained.
