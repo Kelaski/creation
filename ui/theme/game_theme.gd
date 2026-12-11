@@ -149,19 +149,14 @@ static func build() -> Theme:
 	t.set_stylebox(&"tabbar_background", &"TabContainer", _underline(LINE, 1))
 	t.set_font_size(&"font_size", &"SubTabs", 18)
 	t.set_font(&"font", &"SubTabs", FONT)
-	# Sub-tabs sit right under the main tabs: no top padding, no indent, a smaller gap to the page.
+	# Sub-tabs sit right under the main tabs, lined up with them (same side padding), with less height.
 	for st: Array in [[&"tab_selected", ACCENT], [&"tab_hovered", Color(1, 1, 1, 0.25)], [&"tab_unselected", Color(0, 0, 0, 0)]]:
 		var u: StyleBoxFlat = _underline(st[1] as Color)
 		u.content_margin_top = 0
 		u.content_margin_bottom = 4
-		u.content_margin_left = 0
-		u.content_margin_right = 22
 		t.set_stylebox(st[0] as StringName, &"SubTabs", u)
-	t.set_constant(&"side_margin", &"SubTabs", 0)
 	var line: StyleBoxFlat = _underline(LINE, 1)
 	line.content_margin_top = 0
-	line.content_margin_left = 0
-	line.content_margin_right = 0
 	t.set_stylebox(&"tabbar_background", &"SubTabs", line)
 	var sp: StyleBoxEmpty = StyleBoxEmpty.new()
 	sp.content_margin_top = 10
