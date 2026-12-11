@@ -79,9 +79,6 @@ var _scrap_wanted: bool = false  ## configured Scrapyard
 var _scrapyard: ScrapyardMatch  ## Scrapyard's run (every game, same path), else null
 var _training_wanted: bool = false  ## configured Training
 var _training: TrainingMatch  ## Training's dummies, else null
-var _bots: BotDirector  ## host: the bots' routes and brains, made with the first bot
-var _flag_bots: int = 0  ## flag path: --bots=N
-var _flag_bot_level: String = Bots.DEFAULT_LEVEL  ## flag path: --bot-level=easy|medium|hard
 
 
 ## Main, before the map enters the tree: the lobby's settings ({mode, kill_target, ...}) and roster
@@ -209,10 +206,6 @@ func read_args(args: PackedStringArray) -> void:
 			_ffa.teams = 2
 		elif arg == "--mode=tag":
 			_tag_wanted = true
-		elif arg.begins_with("--bots="):
-			_flag_bots = clampi(arg.substr(7).to_int(), 0, Bots.MAX_BOTS)
-		elif arg.begins_with("--bot-level=") and Bots.valid_level(arg.substr(12)):
-			_flag_bot_level = arg.substr(12)
 
 
 func _load_ability(kind: String, ability_name: String) -> Ability:
@@ -268,7 +261,7 @@ func _on_peer_synced(_id: int) -> void:
 
 ## Host, configured: whether `id` should have a player now.
 func _wanted(id: int) -> bool:
-	return _roster.get(id, {}).get("in_match", false) == true and (Bots.is_bot(id) or NetSession.is_synced(id))
+	return _roster.get(id, {}).get("in_match", false) == true and NetSession.is_synced(id)
 
 
 ## Host, configured: spawns everyone wanted who has no player, despawns players no longer wanted.
@@ -292,9 +285,6 @@ func _despawn(id: int) -> void:
 	if p != null:
 		_players.remove_child(p)
 		p.queue_free()
-		if Bots.is_bot(id):  # a bot has no connection to drop: tell the match it left, as a peer's leaving does
-			_tag_match._on_peer_disconnected(id)
-			_scores.forget(id)
 
 
 ## Configured, every game: the match is over (the end screen shows until the lobby's back). The
@@ -351,8 +341,6 @@ func _on_hosted() -> void:
 		if id in multiplayer.get_peers():
 			_join(id)
 	_waiting.clear()
-	for i: int in _flag_bots:
-		_spawner.spawn(_spawn_data(Bots.FIRST_ID + i))
 
 
 func _on_client_synced(id: int) -> void:
@@ -445,19 +433,18 @@ func _join(id: int) -> void:
 		_joining.erase(id)
 		if not _still_wanted(id):
 			return  # left (or was taken out of the match) meanwhile
-	if not Bots.is_bot(id):  # a bot has no game of its own to tell
-		_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
-		_scores.send_snapshot_to(id)
-		_ffa_match.send_snapshot_to(id)  # nothing unless a lobby free-for-all is on
-		if _scrapyard != null:
-			_scrapyard.send_snapshot_to(id)
+	_tag_match.send_snapshot_to(id)  # nothing unless a tag match is on
+	_scores.send_snapshot_to(id)
+	_ffa_match.send_snapshot_to(id)  # nothing unless a lobby free-for-all is on
+	if _scrapyard != null:
+		_scrapyard.send_snapshot_to(id)
 	_spawner.spawn(_spawn_data(id))
 
 
 func _still_wanted(id: int) -> bool:
 	if _configured:
 		return _wanted(id) and _players.get_node_or_null(str(id)) == null
-	return id in multiplayer.get_peers() or Bots.is_bot(id)
+	return id in multiplayer.get_peers()
 
 
 ## What every peer needs to build the same player: its id, team, where it starts, the mode, and
@@ -515,11 +502,7 @@ func _spawn_player(data: Variant) -> Node:
 	var p := PLAYER_SCENE.instantiate() as Player
 	p.name = str(id)
 	p.position = d["pos"] as Vector3
-	var input := p.get_node(^"PlayerInput") as PlayerInput
-	if Bots.is_bot(id):
-		input.bot_id = id  # the host fills its input (BotBrain): its authority stays the host's
-	else:
-		input.set_multiplayer_authority(id)
+	p.get_node(^"PlayerInput").set_multiplayer_authority(id)
 	var slots := p.get_node(^"AbilitySlots") as AbilitySlots
 	slots.active = load(d["active"]) as Ability if d["active"] != "" else null
 	slots.passive = load(d["passive"]) as Ability if d["passive"] != "" else null
@@ -538,30 +521,3 @@ func _on_player_spawned(id: int, p: Player) -> void:
 	if id == multiplayer.get_unique_id():
 		_hud.bind(p)
 		StartTrace.mark("HUD bound to our player")
-		if PlayRecorder.wanted():  # -- --record-play: this player's play, for training bots later
-			var rec := PlayRecorder.new()
-			rec.name = "PlayRecorder"
-			add_child(rec)
-			rec.start(p, _combat)
-			p.tree_exiting.connect(rec.queue_free)
-	if Bots.is_bot(id) and multiplayer.is_server():
-		_bot_director().adopt(p, str(_roster.get(id, {}).get("bot_level", _flag_bot_level)))
-
-
-## Host: the bots' runner, made when the first bot spawns (a match without bots bakes no routes).
-func _bot_director() -> BotDirector:
-	if _bots == null:
-		_bots = BotDirector.new()
-		_bots.name = "Bots"
-		_bots.combat = _combat
-		_bots.tag_match = _tag_match
-		_bots.arena = get_node_or_null(^"Arena") as Node3D
-		if _bots.arena == null:
-			_bots.arena = get_node_or_null(^"TestArena") as Node3D
-		add_child(_bots)
-	return _bots
-
-
-## Host: the bots' runner, or null when no bot has spawned.
-func bots() -> BotDirector:
-	return _bots

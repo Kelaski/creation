@@ -15,4 +15,4 @@ static func display_name(id: int, lobby: Node = null) -> String:
 		var player_name: String = str(roster.get(id, {}).get("name", ""))
 		if player_name != "":
 			return player_name
-	return Bots.name_of(id) if Bots.is_bot(id) else "Player %d" % id
+	return "Player %d" % id

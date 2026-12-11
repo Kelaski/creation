@@ -28,7 +28,7 @@ done
 # The checks to run, longest first (unknown ones count 5 s).
 list=$(for scene in tests/headless/*.tscn; do
 	name=$(basename "$scene" .tscn)
-	case "$name" in net_check|lobby_net_check|server_net_check|scrapyard_net_check|bot_net_check) continue ;; esac
+	case "$name" in net_check|lobby_net_check|server_net_check|scrapyard_net_check) continue ;; esac
 	if [ ${#filters[@]} -gt 0 ]; then
 		hit=0
 		for f in "${filters[@]}"; do case "$name" in *"$f"*) hit=1 ;; esac; done

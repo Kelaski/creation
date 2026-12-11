@@ -19,17 +19,18 @@
 # creation-auto-update-windows.zip / -linux.tar.gz (no version: the game updates itself in place).
 # Nothing here runs on push or merge: a release happens only when this is run.
 #
-# The dev test channel (docs/decisions/2026-12-09-dev-channel.md): a `dev` branch holds main plus
-# the PRs being tested; its builds are GitHub prereleases tagged dev-v2026.12.10.1 (own counter),
-# packed as creation-dev-windows.zip / -linux.tar.gz with an override.cfg that renames the game
-# "<name> DEV" (own window title and user data). Only the test client updates to them.
+# The dev test channel (docs/decisions/2026-12-09-dev-channel.md): the `dev` branch is rebuilt by
+# tools/dev_branch.sh as main plus the open PRs labeled "on-dev"; its builds are GitHub prereleases
+# tagged dev-v2026.12.10.1 (own counter), packed as creation-dev-windows.zip / -linux.tar.gz with an
+# override.cfg that renames the game "<name> DEV" (own window title and user data). Only the test
+# client updates to them.
 #
-#   tools/release.sh dev-add <branch>...  merge these branches into dev and push it
-#   tools/release.sh dev-reset            reset dev to main (after a live release) and push it
-#   tools/release.sh dev-notes            the commits on dev since the last dev build
+#   tools/release.sh dev-notes            the PRs on dev, and its commits since the last dev build
 #   tools/release.sh dev-build            export + package + check a dev build of origin/dev (tag dev-v<today>.0)
-#   tools/release.sh dev-publish <notes.md>
-#                                         build dev, then create the dev tag and prerelease
+#   tools/release.sh dev-publish <notes.md> [--anyway]
+#                                         rebuild dev, wait for its GitHub checks, build it, then
+#                                         create the dev tag and prerelease. Failed checks stop it
+#                                         unless --anyway (only when the user says "publish anyway").
 #
 # Dev patch notes are written from dev-notes for each dev build; unreleased.md is left alone.
 set -euo pipefail
@@ -45,7 +46,7 @@ TAG_GLOB='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]*'
 DEV_TAG_GLOB="dev-$TAG_GLOB"
 DEV_BRANCH=dev
 DEV_REF=origin/$DEV_BRANCH
-DEV_WT=$CACHE/dev-merge
+CHECKS=headless-checks.yml
 DEV_SUFFIX=" DEV"  # net/dev_channel.gd NAME_SUFFIX
 NOTES_DIR=docs/release-notes
 UNRELEASED=$NOTES_DIR/unreleased.md
@@ -226,48 +227,30 @@ cmd_publish() {
 
 # ---- The dev test channel
 
-# dev_checkout: the dev branch as on GitHub, in its own worktree ($DEV_WT), never the editor's.
-dev_checkout() {
-	git fetch -q origin
-	git rev-parse -q --verify "$DEV_REF" >/dev/null || die "no $DEV_BRANCH branch on GitHub yet: run dev-reset first"
-	mkdir -p "$CACHE"
-	if [ ! -e "$DEV_WT/.git" ]; then
-		git worktree prune
-		git worktree add -q --detach "$DEV_WT" "$DEV_REF"
-	fi
-	git -C "$DEV_WT" merge --abort 2>/dev/null || true
-	git -C "$DEV_WT" checkout -q --detach "$DEV_REF"
-	git -C "$DEV_WT" reset -q --hard "$DEV_REF"
-	git -C "$DEV_WT" clean -qfd
-}
-
-cmd_dev_add() {
-	[ $# -gt 0 ] || die "dev-add needs the branches to merge"
-	dev_checkout
-	local b
-	for b in "$@"; do
-		git -C "$DEV_WT" fetch -q origin "$b" || die "no branch $b on GitHub"
-		if ! git -C "$DEV_WT" merge -q --no-ff --no-edit -m "merge $b into $DEV_BRANCH for testing" FETCH_HEAD; then
-			git -C "$DEV_WT" merge --abort || true
-			die "$b doesn't merge cleanly into $DEV_BRANCH; nothing was pushed"
-		fi
+# dev_checks <sha>: wait for the GitHub checks of this dev commit; fails if they did.
+dev_checks() {
+	local sha=$1 id="" i
+	for i in $(seq 1 12); do
+		id=$(gh run list --workflow "$CHECKS" --commit "$sha" -L 1 --json databaseId --jq '.[0].databaseId // empty')
+		[ -z "$id" ] || break
+		# A docs-only change doesn't start the checks by itself.
+		[ "$i" != 4 ] || gh workflow run "$CHECKS" --ref "$DEV_BRANCH" >/dev/null
+		sleep 10
 	done
-	git -C "$DEV_WT" push -q origin "HEAD:refs/heads/$DEV_BRANCH"
-	echo "== $DEV_BRANCH is now $(git -C "$DEV_WT" log -1 --format='%h %s')"
-}
-
-cmd_dev_reset() {
-	git fetch -q origin
-	# The lease is dev as last fetched (empty: it must not exist yet), so nobody's newer push is lost.
-	git push -q --force-with-lease="refs/heads/$DEV_BRANCH:$(git rev-parse -q --verify "$DEV_REF" || true)" origin "origin/main:refs/heads/$DEV_BRANCH"
-	echo "== $DEV_BRANCH reset to main ($(git rev-parse --short origin/main))"
+	[ -n "$id" ] || { echo "release: the checks never started for $sha" >&2; return 1; }
+	echo "== waiting for the checks: $(gh run view "$id" --json url --jq .url)"
+	timeout 2400 gh run watch "$id" --interval 20 --exit-status >/dev/null
 }
 
 cmd_dev_notes() {
 	local prev
-	git fetch -q origin
+	git fetch -q --tags origin
 	git rev-parse -q --verify "$DEV_REF" >/dev/null || die "no $DEV_BRANCH branch on GitHub yet"
-	prev=$(git describe --tags --abbrev=0 --match "$DEV_TAG_GLOB" "$DEV_REF" 2>/dev/null || true)
+	echo "# PRs on $DEV_BRANCH"
+	"$REPO/tools/dev_branch.sh" list
+	echo
+	# By date, not by ancestry: each rebuild of dev starts over from main, so no dev tag is in its past.
+	prev=$(git tag --list "$DEV_TAG_GLOB" --sort=-v:refname | head -1)
 	[ -n "$prev" ] || prev=$(last_tag "$DEV_REF")
 	echo "# commits on $DEV_BRANCH since ${prev:-the start}"
 	if [ -n "$prev" ]; then
@@ -278,16 +261,25 @@ cmd_dev_notes() {
 }
 
 cmd_dev_publish() {
-	local notes=${1:-} sha tag out clean
+	local notes=${1:-} anyway=${2:-} before sha tag out clean
+	[ -z "$anyway" ] || [ "$anyway" = --anyway ] || die "unknown option $anyway"
 	[ -n "$notes" ] && [ -f "$notes" ] || die "dev-publish needs a notes file (write it from dev-notes)"
 	command -v gh >/dev/null || die "gh (GitHub CLI) not found"
 	git fetch -q origin
-	sha=$(git rev-parse --verify "$DEV_REF^{commit}") || die "no $DEV_BRANCH branch on GitHub yet"
+	before=$(git rev-parse -q --verify "$DEV_REF" || true)
+	"$REPO/tools/dev_branch.sh" rebuild
+	git fetch -q origin
+	sha=$(git rev-parse --verify "$DEV_REF^{commit}")
+	[ "$sha" = "$before" ] || die "$DEV_BRANCH picked up new commits just now: check them with dev-notes, update the notes and run dev-publish again"
 	mkdir -p "$CACHE"
 	clean=$CACHE/dev-notes.md
 	clean_notes <"$notes" >"$clean"
 	grep -q '^- ' "$clean" || die "no patch notes in $notes"
 	echo "== dev patch notes"; cat "$clean"
+	if ! dev_checks "$sha"; then
+		[ "$anyway" = --anyway ] || die "the checks didn't pass on $DEV_BRANCH; nothing was published"
+		echo "== the checks didn't pass; publishing anyway"
+	fi
 	tag=$(next_tag dev-)
 	cmd_build "$sha" "$tag"
 	out=$REPO/build/releases/$tag
@@ -302,10 +294,8 @@ case "${1:-}" in
 	notes) shift; cmd_notes "$@" ;;
 	build) shift; cmd_build "${1:-origin/main}" ;;
 	publish) shift; cmd_publish "$@" ;;
-	dev-add) shift; cmd_dev_add "$@" ;;
-	dev-reset) cmd_dev_reset ;;
 	dev-notes) cmd_dev_notes ;;
 	dev-build) cmd_build "$(git fetch -q origin; git rev-parse --verify "$DEV_REF^{commit}")" "dev-v$(date +%Y.%m.%d).0" ;;
 	dev-publish) shift; cmd_dev_publish "$@" ;;
-	*) sed -n '2,33p' "$0"; exit 1 ;;
+	*) sed -n '2,35p' "$0"; exit 1 ;;
 esac

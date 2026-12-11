@@ -18,7 +18,6 @@ Grilled the same day; keter: "1. Recommended 2. For now use standing target dumm
 - The loadout side is wider with smaller buttons and text, so every option shows at 1080p (in matches too).
 - Kick and Ban sit in a small dropdown at the end of a player's card.
 - A ready player's name is green; the Ready / Not ready label is gone.
-- The bots' number and level have their own section in the Change panel, and the match line shows them.
 - With the day/night cycle on, the match line says "Random start time": the pick is only where the clock starts.
 
 ## How it is built

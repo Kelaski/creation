@@ -23,8 +23,6 @@
 #                                            # reports each game's frame cost and smoothness (net_smooth.py), no pass/fail
 #   tests/tools/run_net_check.sh crowd-lag [N]  # the same, each joiner through its own lag_proxy.py
 #   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
-#   tests/tools/run_net_check.sh bots [N]    # the host's map runs N bots (default 4); a joiner must see them where
-#                                            # the host has them, and the same kills (tests/headless/bot_net_check.gd)
 #   tests/tools/run_net_check.sh scrapyard   # two games through Main (tests/headless/scrapyard_net_check.gd): Scrapyard
 #                                            # picked in the room, robots come in, the joiner shoots one, the robots
 #                                            # win, the end screen, back in the lobby
@@ -127,27 +125,6 @@ fi
 # lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).
 # Each game logs PASS/FAIL lines and RESULT; every game's output must be free of missing-node and
 # script errors. Its own port, and every game started is killed on any way out.
-# bots: the host's map runs bots (--bots=N); a joiner watches them (tests/headless/bot_net_check.gd).
-if [ "$MODE" = bots ]; then
-	PORT=27470
-	N="${2:-4}"
-	OUT="$OUT/bots"
-	mkdir -p "$OUT"
-	rm -f "$OUT"/bots-*.log "$OUT"/bots-*.out
-	timeout 100 "$GODOT" --headless --path . res://tests/headless/bot_net_check.tscn -- --host --port=$PORT --bots=$N --bot-level=hard --log="$OUT/bots-host.log" > "$OUT/bots-host.out" 2>&1 &
-	HOST=$!
-	sleep 3
-	timeout 80 "$GODOT" --headless --path . res://tests/headless/bot_net_check.tscn -- --join=127.0.0.1 --port=$PORT --log="$OUT/bots-client.log" > "$OUT/bots-client.out" 2>&1
-	wait $HOST
-	fail=0
-	for role in host client; do
-		if grep -E "SCRIPT ERROR|Node not found|Invalid (call|access|get|set)" "$OUT/bots-$role.out"; then
-			echo "FAIL $role: errors in its output ($OUT/bots-$role.out)"; fail=1
-		fi
-	done
-	"$PYTHON" -I tests/tools/compare_bots.py "$OUT/bots-host.log" "$OUT/bots-client.log" "$N" || fail=1
-	exit $fail
-fi
 # scrapyard: two games through Main (tests/headless/scrapyard_net_check.gd). Each game's last RESULT
 # line counts; its output must be free of missing-node and script errors.
 if [ "$MODE" = scrapyard ]; then

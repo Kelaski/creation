@@ -124,7 +124,7 @@ func flaming() -> bool:
 
 
 func _local() -> bool:
-	return _p.input.is_local()
+	return _p.input.is_multiplayer_authority()
 
 
 func _build() -> void:
