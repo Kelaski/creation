@@ -27,6 +27,7 @@ func _ready() -> void:
 	(menu.get_node(^"NewsPanel") as NewsPanel).refresh()
 	await _shot("menu_next.png")
 	menu.free()
+	await _crosshair_tab()
 	await _lobby()
 	await _training_match()
 	print("RESULT: PASS")
@@ -62,6 +63,22 @@ func _lobby() -> void:
 	await _shot("lobby_training_settings.png")
 	room.free()
 	Lobby.reset()
+
+
+## Settings > Crosshair, its top and its reload ring options, with the ring on.
+func _crosshair_tab() -> void:
+	GameSettings.reset_crosshair()
+	GameSettings.set_value(&"crosshair_ring", true)
+	var screen := (load("res://ui/settings/settings_screen.tscn") as PackedScene).instantiate() as SettingsScreen
+	add_child(screen)
+	var tabs := screen.get_node(^"%Tabs") as TabContainer
+	tabs.current_tab = tabs.get_node(^"Crosshair").get_index()
+	await get_tree().create_timer(0.8).timeout
+	await _shot("settings_crosshair.png")
+	(tabs.get_node(^"Crosshair").find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).scroll_vertical = 9999
+	await _shot("settings_reload_ring.png")
+	screen.free()
+	GameSettings.reset_crosshair()
 
 
 ## Training as you play it: the HUD on the map.

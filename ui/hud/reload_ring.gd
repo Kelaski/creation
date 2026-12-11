@@ -2,26 +2,33 @@ class_name ReloadRing
 extends Control
 ## A ring round the crosshair that fills clockwise from the top while your gun reloads (round by
 ## round on the shotgun and launcher) or re-chambers between shots (Weapons.RECHAMBER), and is gone
-## once it is ready. Off unless the Crosshair tab's "Reload ring" is on. It takes the crosshair's
-## color, and stays up while you aim (the crosshair doesn't). PlayerHud feeds it the weapon each frame.
+## once it is ready. Off unless the Crosshair tab's "Reload ring" is on; the tab also sets its size,
+## color, opacity, outline and whether it fills or empties. It stays up while you aim (the crosshair
+## doesn't). Drawn on screen pixels, as the crosshair is. PlayerHud feeds it the weapon each frame;
+## the settings screen's preview runs a pretend reload (`demo`).
 
-const SEGMENTS: int = 64
+const MIN_RADIUS: float = 6.0
+const DEMO_TIME: float = 1.6  ## one pretend reload
+const DEMO_REST: float = 0.5  ## ...and the wait before the next
 
-## px between the crosshair's outer end and the ring.
-@export var margin: float = 8.0
-@export var min_radius: float = 18.0
-@export var width: float = 3.0
-## The unfilled part's opacity, as a share of the crosshair's.
-@export_range(0.0, 1.0, 0.05) var track_share: float = 0.25
-
+var demo: bool = false
 var crosshair: Crosshair
 var progress: float = -1.0  ## 0..1, or -1 with nothing to show
+var _demo_t: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+
+
+func _process(delta: float) -> void:
+	if demo:
+		_demo_t = fmod(_demo_t + delta, DEMO_TIME + DEMO_REST)
+		progress = _demo_t / DEMO_TIME if GameSettings.crosshair_ring and _demo_t <= DEMO_TIME else -1.0
+		visible = progress >= 0.0
+		queue_redraw()
 
 
 ## How far the gun's reload (first) or re-chamber has got, 0..1; -1 when it is ready to fire.
@@ -42,16 +49,35 @@ func follow(w: PlayerWeapon) -> void:
 		queue_redraw()
 
 
+## From the middle to the middle of the ring's band (in the settings' units).
 func radius() -> float:
-	return maxf(min_radius, crosshair.extent() + margin)
+	return maxf(MIN_RADIUS, crosshair.extent() + GameSettings.crosshair_ring_gap + GameSettings.crosshair_ring_width * 0.5)
+
+
+func color() -> Color:
+	var c: Color = GameSettings.crosshair_ring_color if GameSettings.crosshair_ring_own_color else crosshair.color
+	return Color(c, GameSettings.crosshair_ring_opacity)
+
+
+## The lit part's start and end, as angles.
+func lit() -> Vector2:
+	var top: float = -PI * 0.5
+	var at: float = top + TAU * clampf(progress, 0.0, 1.0)
+	return Vector2(at, top + TAU) if GameSettings.crosshair_ring_empties else Vector2(top, at)
 
 
 func _draw() -> void:
-	var c: Vector2 = (size * 0.5).floor()
-	var r: float = radius()
-	var col: Color = crosshair.color
-	if crosshair.outline_mode != Crosshair.Outline.OFF:
-		draw_arc(c, r, 0.0, TAU, SEGMENTS, Color(crosshair.outline, crosshair.outline.a * 0.5), width + 2.0, true)
-	draw_arc(c, r, 0.0, TAU, SEGMENTS, Color(col, col.a * track_share), width, true)
-	if progress > 0.0:
-		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * progress, SEGMENTS, col, width, true)
+	Crosshair.draw_in_pixels(self)
+	var unit: float = Crosshair.unit_of(self)
+	var at: Vector2 = Crosshair.middle(Crosshair.center_of(self), Crosshair.px(crosshair.thickness, unit))
+	var w: int = Crosshair.px(GameSettings.crosshair_ring_width, unit)
+	var r: float = roundf(radius() * unit)
+	var col: Color = color()
+	if GameSettings.crosshair_ring_outline:
+		Crosshair.draw_ring_outline(self, at, r, w, crosshair.outline_size(unit), Color(GameSettings.crosshair_outline_color, col.a * 0.5))
+	var on: Vector2 = lit()
+	var rest: Vector2 = Vector2(-PI * 0.5, on.x) if GameSettings.crosshair_ring_empties else Vector2(on.y, PI * 1.5)
+	if rest.y - rest.x > 0.001 and GameSettings.crosshair_ring_track > 0.0:
+		Crosshair.draw_ring(self, at, r, w, Color(col, col.a * GameSettings.crosshair_ring_track), rest.x, rest.y)
+	if on.y - on.x > 0.001:
+		Crosshair.draw_ring(self, at, r, w, col, on.x, on.y)

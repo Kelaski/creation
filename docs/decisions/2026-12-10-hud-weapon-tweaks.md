@@ -10,6 +10,7 @@ damage."
 | Decision | Choice | Rejected | Revisit when |
 |---|---|---|---|
 | Reload ring | `ReloadRing`: fills clockwise from the top over a reload (per round on the shotgun and launcher) or a re-chamber (`Weapons.RECHAMBER`), in the crosshair's color, just outside it. Shows while aiming too. Not on the bat (its bar is on the HUD) | Drawing it inside `Crosshair`, which hides while you aim | players want its size or color set apart |
+| Ring options | See `2026-12-11-crosshair-pixels.md` | — | — |
 | Ring default | **Off** (**assumed**: "an option to have"); Settings > Crosshair > Reload ring | On | keter says |
 | Scope dot | 2.5 px radius, red, where the scope's lines cross; Settings > Crosshair > Sniper scope red dot. **On** by default (**assumed**) | Off | keter says |
 | Share codes | Neither toggle is in the crosshair share code: old codes keep working | A longer code | — |

@@ -15,6 +15,7 @@ var _boxes: Dictionary = {}  ## setting name -> the number box beside its slider
 var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, secondary)
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
+var preview_ring: ReloadRing  ## ...and its reload ring, running a pretend reload
 var minimap_preview: Minimap  ## the real minimap, in its place, while the Interface tab is open
 var _minimap_layer: CanvasLayer
 const MINIMAP_PREVIEW_LAYER: int = 11  ## over the menus (Main's Ui layer is 10)
@@ -243,7 +244,12 @@ func _build_crosshair() -> void:
 	preview = Crosshair.new()
 	preview.custom_minimum_size = PREVIEW_SIZE
 	frame.add_child(preview)
+	preview.clip_contents = true
 	preview.set_spread.call_deferred(PREVIEW_SPREAD)
+	preview_ring = ReloadRing.new()
+	preview_ring.crosshair = preview
+	preview_ring.demo = true
+	preview.add_child(preview_ring)
 	left.add_child(frame)
 	var bgs := HBoxContainer.new()
 	bgs.add_theme_constant_override(&"separation", 4)
@@ -293,12 +299,11 @@ func _build_crosshair() -> void:
 			func(i: int) -> void: GameSettings.set_value(&"crosshair_style", i))
 	_check(x, &"crosshair_dot", "Center dot")
 	_check(x, &"crosshair_t", "T style")
-	_check(x, &"crosshair_ring", "Reload ring")
 	_check(x, &"crosshair_scope_dot", "Sniper scope red dot")
 	_section(x, "Size")
-	_slider(x, &"crosshair_length", "Length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5, " px")
-	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5, " px")
-	_slider(x, &"crosshair_gap", "Gap", GameSettings.CROSSHAIR_GAP_MIN, GameSettings.CROSSHAIR_GAP_MAX, 0.5, " px")
+	_slider(x, &"crosshair_length", "Length", 0.0, GameSettings.CROSSHAIR_LENGTH_MAX, 0.5)
+	_slider(x, &"crosshair_thickness", "Thickness", GameSettings.CROSSHAIR_THICKNESS_MIN, GameSettings.CROSSHAIR_THICKNESS_MAX, 0.5)
+	_slider(x, &"crosshair_gap", "Gap", GameSettings.CROSSHAIR_GAP_MIN, GameSettings.CROSSHAIR_GAP_MAX, 0.5)
 	_section(x, "Color")
 	var presets := HBoxContainer.new()
 	for c: Color in GameSettings.CROSSHAIR_PRESETS:
@@ -329,6 +334,25 @@ func _build_crosshair() -> void:
 		code_field.text = GameSettings.crosshair_code())
 	_row(x, "Outline color", picker)
 	_controls[&"crosshair_outline_color"] = picker
+	_section(x, "Reload ring")
+	_check(x, &"crosshair_ring", "Show while reloading")
+	_check(x, &"crosshair_ring_empties", "Empties instead of filling")
+	_slider(x, &"crosshair_ring_gap", "Distance", 0.0, GameSettings.RING_GAP_MAX, 0.5)
+	_slider(x, &"crosshair_ring_width", "Thickness", GameSettings.RING_WIDTH_MIN, GameSettings.RING_WIDTH_MAX, 0.5)
+	_slider(x, &"crosshair_ring_opacity", "Opacity", GameSettings.CROSSHAIR_OPACITY_MIN, 1.0, 0.01, "%", 100.0)
+	_slider(x, &"crosshair_ring_track", "Background", 0.0, 1.0, 0.01, "%", 100.0)
+	_check(x, &"crosshair_ring_outline", "Outline")
+	_check(x, &"crosshair_ring_own_color", "Own color")
+	var ring_picker := ColorPickerButton.new()
+	ring_picker.custom_minimum_size = Vector2(CONTROL_WIDTH, 32)
+	ring_picker.edit_alpha = false
+	ring_picker.color = GameSettings.crosshair_ring_color
+	ring_picker.color_changed.connect(func(c: Color) -> void:
+		GameSettings.set_value(&"crosshair_ring_color", c)
+		if not GameSettings.crosshair_ring_own_color:  # picking one means using it
+			(_controls[&"crosshair_ring_own_color"] as CheckBox).button_pressed = true)
+	_row(x, "Ring color", ring_picker)
+	_controls[&"crosshair_ring_color"] = ring_picker
 	var reset := Button.new()
 	reset.text = "Reset crosshair"
 	reset.pressed.connect(_on_reset_crosshair)
@@ -359,7 +383,9 @@ func refresh_crosshair() -> void:
 	(_controls[&"crosshair_style"] as OptionButton).select(GameSettings.crosshair_style)
 	(_controls[&"crosshair_outline"] as OptionButton).select(GameSettings.crosshair_outline)
 	(_controls[&"crosshair_outline_color"] as ColorPickerButton).color = GameSettings.crosshair_outline_color
-	for s: StringName in [&"crosshair_dot", &"crosshair_t", &"crosshair_ring", &"crosshair_scope_dot"]:
+	(_controls[&"crosshair_ring_color"] as ColorPickerButton).color = GameSettings.crosshair_ring_color
+	for s: StringName in [&"crosshair_dot", &"crosshair_t", &"crosshair_ring", &"crosshair_ring_empties", &"crosshair_ring_outline",
+			&"crosshair_ring_own_color", &"crosshair_scope_dot"]:
 		(_controls[s] as CheckBox).set_pressed_no_signal(bool(GameSettings.value(s)))
 	code_field.text = GameSettings.crosshair_code()
 
