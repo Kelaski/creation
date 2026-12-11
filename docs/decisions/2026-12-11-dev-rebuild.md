@@ -18,6 +18,7 @@ branch is made in `2026-12-09-dev-channel.md`; tags, the test client and its dat
 - `tests/tools/check_times.txt` merges as a union (`.gitattributes`): both sides' lines are kept, so it never conflicts.
 - A clash in `unreleased.md` never stops a rebuild: dev builds have notes of their own.
 - A PR stacked on another PR only goes on dev together with the one below it.
+- PRs that break each other without a conflict (one changes a function another calls): edit any file in the clone after a finished rebuild and run `fix`. The edits are kept as one patch per file (`extra/` on `dev-fixes`) and applied at the end of every rebuild; one that no longer fits is left out with a warning.
 - A conflict without text (a deleted or binary file, such as a `.glb` two PRs regenerate) can't be saved; one of the PRs has to change.
 - `dev-notes` finds the last dev build by its tag's date: no dev tag is in a rebuilt branch's past.
 - `tests/tools/test_dev_branch.sh` tests all of this on a throwaway repo.

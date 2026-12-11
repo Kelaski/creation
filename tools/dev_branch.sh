@@ -15,6 +15,9 @@
 # its own clone (~/.cache/creation-release/dev-branch). Edit them there, then run `fix`: git rerere
 # records the fix, it is kept on the `dev-fixes` branch, and every later rebuild on any PC reuses it,
 # so no PR has to carry another PR's code. To redo a bad fix, delete its folder from `dev-fixes`.
+# PRs can also break each other without a conflict (one renames a function the other calls). After a
+# finished rebuild (use --dry-run first), edit any file in the clone and run `fix`: the edits are
+# kept on `dev-fixes` as one patch per file (extra/) and applied at the end of every rebuild.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=$(pwd)
@@ -49,9 +52,9 @@ lock() {
 merging() { [ -f "$CLONE/.git/MERGE_HEAD" ]; }
 
 refuse_half_done() {
-	merging || return 0
-	[ "$DISCARD" = 1 ] || die "a conflict is being fixed in $CLONE: finish it with 'fix', or pass --discard"
-	g merge --abort || true
+	[ -d "$CLONE/.git" ] && { merging || [ -n "$(g status --porcelain)" ]; } || return 0
+	[ "$DISCARD" = 1 ] || die "a fix is half done in $CLONE: finish it with 'fix', or pass --discard"
+	g merge --abort 2>/dev/null || true
 }
 
 # A clone of its own, not a worktree: git rerere keeps its state per repository, and turning it on
@@ -84,9 +87,10 @@ save_fixes() {
 		mkdir -p "$stage/$(basename "$d")"
 		cp "$d"/preimage* "$d"/postimage* "$stage/$(basename "$d")/"
 	done
+	[ ! -d "$EXTRA" ] || cp -r "$EXTRA" "$stage/extra"
 	[ -n "$(ls -A "$stage")" ] || return 0
 	export GIT_INDEX_FILE=$stage.index
-	[ -z "$parent" ] || g read-tree "$parent"
+	[ -z "$parent" ] || { g read-tree "$parent"; g rm -rq --cached --ignore-unmatch extra; }
 	(cd "$stage" && git --git-dir="$CLONE/.git" --work-tree="$stage" -c core.autocrlf=false add --ignore-removal .)
 	tree=$(g write-tree)
 	unset GIT_INDEX_FILE
@@ -95,6 +99,41 @@ save_fixes() {
 	g push -q origin "$(g commit-tree "$tree" ${parent:+-p "$parent"} -m "Saved conflict fixes for rebuilding dev (tools/dev_branch.sh)"):refs/heads/$FIXES" ||
 		die "couldn't save the fix to $FIXES (someone else saved one just now?); run fix again"
 	echo "== fix saved on $FIXES"
+}
+
+# The edits `fix` saves beyond conflicts: from the commit before them to the files as they are now.
+BASE_FILE=$CLONE/.git/dev-before-extras
+EXTRA=$CLONE/.git/rr-cache/extra
+
+# apply_extras: the saved edits, as one commit on top. A patch for a file no PR on dev has is left
+# out; one that no longer fits is left out with a warning (the checks show what it broke).
+apply_extras() {
+	local p f
+	g rev-parse HEAD >"$BASE_FILE"
+	[ -d "$EXTRA" ] || return 0
+	while read -r p; do
+		f=${p#"$EXTRA/"}
+		f=${f%.patch}
+		g apply --index "$p" 2>/dev/null || { [ ! -f "$CLONE/$f" ] || echo "dev: WARNING: the saved edit of $f doesn't fit any more; left out" >&2; }
+	done < <(find "$EXTRA" -name '*.patch' | sort)
+	g diff --cached --quiet || { g commit -q -m "dev: edits that make these PRs work together"; echo "  + saved edits: $(g diff --name-only HEAD~1 HEAD | tr '\n' ' ')"; }
+}
+
+# collect_extras: turn the edits in the clone into patches, keeping those left out this time.
+collect_extras() {
+	local base f
+	base=$(cat "$BASE_FILE")
+	g add -A
+	while read -r f; do
+		[ -n "$f" ] || continue
+		mkdir -p "$(dirname "$EXTRA/$f")"
+		g diff --cached --binary "$base" -- "$f" >"$EXTRA/$f.patch"
+	done < <(g diff --cached --name-only --no-renames "$base")
+	# an edit taken back: its patch applied, and the file is as before it again
+	while read -r f; do
+		[ -n "$f" ] || continue
+		! g diff --cached --quiet "$base" -- "$f" || rm -f "$EXTRA/$f.patch"
+	done < <(g diff --name-only --no-renames "$base" HEAD)
 }
 
 unmerged() { g diff --name-only --diff-filter=U; }
@@ -140,6 +179,7 @@ cmd_rebuild() {
 			echo "  #$n $title"
 		fi
 	done <<<"$prs"
+	apply_extras
 
 	new=$(g rev-parse HEAD)
 	if [ -n "$old" ] && [ "$(g rev-parse "$old^{tree}")" = "$(g rev-parse "$new^{tree}")" ]; then
@@ -173,8 +213,16 @@ cmd_label() {
 
 cmd_fix() {
 	local files f left=0
-	merging || die "no conflict is waiting for a fix"
+	if ! merging; then
+		[ -f "$BASE_FILE" ] && [ -n "$(g status --porcelain)" ] || die "nothing to save: no conflict is waiting and no file in $CLONE is edited"
+		collect_extras
+		save_fixes
+		cmd_rebuild
+		return
+	fi
 	files=$(unmerged)
+	[ -z "$({ g diff --name-only; g ls-files --others --exclude-standard; } | grep -vxF "$files")" ] ||
+		die "only edit the conflicting files now; change others after this rebuild finishes, then run fix again"
 	while read -r f; do
 		[ -n "$f" ] || continue
 		if [ -f "$CLONE/$f" ] && grep -qE '^(<<<<<<<|=======|>>>>>>>)( |$)' "$CLONE/$f"; then
@@ -205,5 +253,5 @@ case "${1:-}" in
 	rebuild) lock; refuse_half_done; cmd_rebuild ;;
 	fix) lock; cmd_fix ;;
 	list) labeled | cut -f1,4 ;;
-	*) sed -n '2,20p' "$0"; exit 1 ;;
+	*) sed -n '2,23p' "$0"; exit 1 ;;
 esac
