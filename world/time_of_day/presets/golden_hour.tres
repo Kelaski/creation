@@ -25,5 +25,6 @@ fog_color = Color(0.98, 0.78, 0.58, 1)
 fog_begin = 80.0
 fog_end = 1500.0
 glow_intensity = 0.35
-interior_level = 0.3
+interior_level = 0.8
 neon_level = 0.6
+street_level = 0.7

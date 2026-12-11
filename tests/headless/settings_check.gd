@@ -56,7 +56,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.ads_sensitivity = 0.6
 	GameSettings.invert_y = true
 	GameSettings.toggle_crouch = true
-	GameSettings.mouse_strafe = true
+	GameSettings.manual_wallrun = true
 	GameSettings.fov = 110.0
 	GameSettings.window_mode = 2
 	GameSettings.vsync = false
@@ -85,6 +85,16 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.crosshair_gap = 7.5
 	GameSettings.crosshair_dot = false
 	GameSettings.crosshair_t = true
+	GameSettings.crosshair_ring = true
+	GameSettings.crosshair_ring_gap = 14.0
+	GameSettings.crosshair_ring_width = 5.0
+	GameSettings.crosshair_ring_opacity = 0.6
+	GameSettings.crosshair_ring_track = 0.1
+	GameSettings.crosshair_ring_empties = true
+	GameSettings.crosshair_ring_outline = false
+	GameSettings.crosshair_ring_own_color = true
+	GameSettings.crosshair_ring_color = Color(0, 0, 1)
+	GameSettings.crosshair_scope_dot = false
 	GameSettings.crosshair_outline = 2
 	GameSettings.crosshair_outline_color = Color(1, 1, 1)
 	GameSettings.save()
@@ -92,7 +102,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10), "reset puts the defaults back")
 	GameSettings.load_file()
 	var ok: bool = is_equal_approx(GameSettings.sensitivity, 0.25) and is_equal_approx(GameSettings.ads_sensitivity, 0.6) and GameSettings.invert_y \
-			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.window_mode == 2 \
+			and GameSettings.toggle_crouch and GameSettings.manual_wallrun and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.window_mode == 2 \
 			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
@@ -118,6 +128,11 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.ui_scale_for(Vector2(1152, 648), 1.25), 1.0), "the UI never outgrows the 1152 x 648 layout")
 	_check(GameSettings.ui_scale_for(Vector2(1920, 1080), 0.75) < hd, "a smaller UI scale shrinks it")
 	_check(GameSettings.crosshair_style == 3 and GameSettings.crosshair_color == Color(1, 0, 1) and is_equal_approx(GameSettings.crosshair_gap, 7.5) 			and not GameSettings.crosshair_dot and GameSettings.crosshair_t and GameSettings.crosshair_outline == 2 and GameSettings.crosshair_outline_color == Color(1, 1, 1), "the crosshair survives a save and a load")
+	_check(GameSettings.crosshair_ring and not GameSettings.crosshair_scope_dot, "the reload ring and scope dot survive a save and a load")
+	_check(is_equal_approx(GameSettings.crosshair_ring_gap, 14.0) and is_equal_approx(GameSettings.crosshair_ring_width, 5.0)
+			and is_equal_approx(GameSettings.crosshair_ring_opacity, 0.6) and is_equal_approx(GameSettings.crosshair_ring_track, 0.1)
+			and GameSettings.crosshair_ring_empties and not GameSettings.crosshair_ring_outline
+			and GameSettings.crosshair_ring_own_color and GameSettings.crosshair_ring_color == Color(0, 0, 1), "...and so does how the ring looks")
 	GameSettings.max_fps = 999
 	GameSettings.render_scale = 5.0
 	GameSettings.shadows = 7
@@ -230,9 +245,9 @@ func test_input_reads_settings() -> void:
 	_check(is_equal_approx(p.pitch, -deg_to_rad(1.0)), "while aiming the aim multiplier scales the turn (x0.5)")
 	p._ads_now = false
 	GameSettings.toggle_crouch = true
-	GameSettings.mouse_strafe = true
+	GameSettings.manual_wallrun = true
 	p.sync_settings()
-	_check(p.toggle_crouch and p.mouse_strafe and is_equal_approx(p.mouse_sensitivity, 0.2), "PlayerInput takes toggle crouch, mouse strafe and sensitivity from the settings")
+	_check(p.toggle_crouch and p.manual_wallrun and is_equal_approx(p.mouse_sensitivity, 0.2), "PlayerInput takes toggle crouch, manual wall runs and sensitivity from the settings")
 	p.free()
 	GameSettings.reset()
 	GameSettings.loaded = false
@@ -340,6 +355,17 @@ func test_settings_screen() -> void:
 	style.item_selected.emit(2)
 	(s.control(&"crosshair_r") as Range).value = 255.0
 	(s.control(&"crosshair_t") as CheckBox).button_pressed = true
+	(s.control(&"crosshair_ring") as CheckBox).button_pressed = true
+	(s.control(&"crosshair_scope_dot") as CheckBox).button_pressed = false
+	_check(GameSettings.crosshair_ring and not GameSettings.crosshair_scope_dot, "the Crosshair tab has the reload ring and the scope dot")
+	(s.control(&"crosshair_ring_gap") as Range).value = 20.0
+	(s.control(&"crosshair_ring_width") as Range).value = 6.0
+	var before: float = s.preview_ring.radius()
+	(s.control(&"crosshair_ring_gap") as Range).value = 10.0
+	_check(is_equal_approx(GameSettings.crosshair_ring_width, 6.0) and is_equal_approx(before - s.preview_ring.radius(), 10.0), "the ring's size follows its sliders, in the preview too")
+	_check(s.preview_ring.color() == Color(s.preview.color, 1.0), "the ring has the crosshair's color...")
+	(s.control(&"crosshair_ring_color") as ColorPickerButton).color_changed.emit(Color(0, 0, 1))
+	_check(GameSettings.crosshair_ring_own_color and s.preview_ring.color() == Color(0, 0, 1), "...until you pick one for it")
 	var outline := s.control(&"crosshair_outline") as OptionButton
 	outline.select(2)
 	outline.item_selected.emit(2)
@@ -357,6 +383,7 @@ func test_settings_screen() -> void:
 	_check(not s.import_crosshair_code("CSGO-abcde-12345") and GameSettings.crosshair_style == 2, "a bad code changes nothing")
 	(s.get_node(^"%Tabs") as TabContainer).get_node(^"Crosshair").find_children("*", "Button", true, false) 			.filter(func(b: Node) -> bool: return (b as Button).text == "Reset crosshair")[0].pressed.emit()
 	_check(GameSettings.crosshair_style == 0 and is_equal_approx(GameSettings.crosshair_gap, 4.0) and GameSettings.crosshair_color == Color(0, 1, 0) 			and not GameSettings.crosshair_t and is_equal_approx((s.control(&"crosshair_gap") as Range).value, 4.0) 			and is_equal_approx((s.control(&"crosshair_r") as Range).value, 0.0), "Reset crosshair puts the defaults back on screen too")
+	_check(not GameSettings.crosshair_ring_own_color and not (s.control(&"crosshair_ring_own_color") as CheckBox).button_pressed and is_equal_approx((s.control(&"crosshair_ring_gap") as Range).value, 8.0), "...the ring's too")
 	_check(s.binding_button(&"jump") != null and s.binding_button(&"interact", 1) != null, "every action has two binding buttons")
 	s.bind(&"reload", 0, _key(KEY_SPACE))
 	_check(_has_key(&"reload", KEY_SPACE) and not _has_key(&"jump", KEY_SPACE), "binding Space to Reload on the screen takes it from Jump")

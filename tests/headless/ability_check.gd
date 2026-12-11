@@ -55,7 +55,7 @@ func _ready() -> void:
 	await _kill_bonus_applies_once_across_replays()
 	await _magnet_refuses_a_bubbled_teammate()
 	await _hider_lasts_and_firing_ends_it()
-	await _uav_pulses_then_cools()
+	await _uav_reveals_then_cools()
 	await _grapple_hooks_a_player()
 	await _support_cooldowns_survive_death()
 	_finish()
@@ -511,13 +511,11 @@ func _reloader_refills_once_per_window() -> void:
 	_p.weapon.reloading = 1.0
 	await _kill_and_run("r1")
 	_check(_p.weapon.ammo == Weapons.of("ar").mag and _p.weapon.reloading == 0.0, "Reloader: a kill refills the magazine and cancels the reload (ammo %d)" % _p.weapon.ammo)
-	_check(absf(_p.slots.passive_cd - r.cd) < 0.2, "...and starts its %.1f s cooldown (%.2f)" % [r.cd, _p.slots.passive_cd])
+	_check(is_zero_approx(r.cd) and _p.slots.passive_cd == 0.0, "...with no cooldown (keter, 2026-12-10: cd %.1f, left %.2f)" % [r.cd, _p.slots.passive_cd])
 	_p.weapon.ammo = 5
 	await _kill_and_run("r2")
-	_check(_p.weapon.ammo == 5, "a second kill inside the window refills nothing (ammo %d)" % _p.weapon.ammo)
-	_p.slots.passive_cd = 0.0
-	await _kill_and_run("r3")
-	_check(_p.weapon.ammo == Weapons.of("ar").mag, "after the cooldown a kill refills again (ammo %d)" % _p.weapon.ammo)
+	_check(_p.weapon.ammo == Weapons.of("ar").mag, "the very next kill refills again (ammo %d)" % _p.weapon.ammo)
+	_check(not r.describe().contains("cooldown"), "its description names no cooldown (%s)" % r.describe())
 	_p.weapon.weapon_id = "bat"
 	_p.slots.passive_cd = 0.0
 	_p.weapon.ammo = 0
@@ -578,7 +576,7 @@ func _cooldown_kill_resets_cooldown() -> void:
 ## Bubble, Hider, UAV and Interlink cool down after they end: a kill while one runs skips that cooldown.
 func _cooldown_kill_covers_a_running_ability() -> void:
 	await _place(Vector3(0, 0.05, 0))
-	for path: String in [BUBBLE, HIDER, UAV, INTERLINK]:
+	for path: String in [BUBBLE, HIDER, UAV, INTERLINK, PHANTOM]:
 		for kills: int in [0, 1, 2]:
 			_equip(path, COOLDOWN_KILL)
 			_start_running(path)
@@ -588,6 +586,20 @@ func _cooldown_kill_covers_a_running_ability() -> void:
 			await _step()
 			var want: float = _p.slots.active.cd if kills == 0 else 0.0
 			_check(absf(_p.slots.active_cd - want) < 0.2, "Cooldown on Kill, %s, %d kills while running: %.2f s cooldown, want %.2f" % [path.get_file(), kills, _p.slots.active_cd, want])
+	# Grapple: a kill while the hook is still in the air counts for that throw, hit or miss.
+	for hits: bool in [true, false]:
+		_equip(GRAPPLE, COOLDOWN_KILL)
+		_p.slots.grapple_state = AbilitySlots.GrappleState.FLYING
+		_p.slots.skip_cooldown = false
+		_p.slots.active.on_kill(_p.slots, _p.input)
+		_p.slots.passive.on_kill(_p.slots, _p.input)
+		if hits:
+			_p.slots.start_cooldown()
+			_p.slots.grapple_state = AbilitySlots.GrappleState.NONE
+		else:
+			_p.slots.end_grapple()
+		_check(_p.slots.active_cd == 0.0 and not _p.slots.skip_cooldown, "Cooldown on Kill: a kill while the hook flies skips its cooldown (%s, %.2f)" % ["latched" if hits else "missed", _p.slots.active_cd])
+	_equip(INTERLINK, COOLDOWN_KILL)
 	# The reset is spent with that use: the next one without a kill cools down in full.
 	_p.slots.active_cd = 0.0
 	_start_running(INTERLINK)
@@ -616,8 +628,9 @@ func _start_running(path: String) -> void:
 		HIDER:
 			_p.slots.invis_t = 1.0
 		UAV:
-			_p.slots.uav_left = 1
-			_p.slots.uav_next = 1.0
+			_p.slots.uav_t = 1.0
+		PHANTOM:
+			_p.slots.phasing = 1.0
 		INTERLINK:
 			_p.slots.link_on = true
 			_p.slots.active_time = 1.0
@@ -631,7 +644,9 @@ func _end_running(path: String) -> void:
 		HIDER:
 			_p.slots.invis_t = 0.001
 		UAV:
-			_p.slots.uav_next = 0.001
+			_p.slots.uav_t = 0.001
+		PHANTOM:
+			_p.slots.phasing = 0.001
 		INTERLINK:
 			_p.slots.active_time = 0.001
 
@@ -765,36 +780,32 @@ func _hider_lasts_and_firing_ends_it() -> void:
 	_check(absf(_p.slots.active_cd - h.cd) < 0.02, "...and starts the cooldown on that tick (%.2f)" % _p.slots.active_cd)
 
 
-## UAV: `pulses` pulses `pulse_interval` apart from the use; the cooldown starts after the last.
-func _uav_pulses_then_cools() -> void:
+## UAV (keter, 2026-12-10): enemies show through walls for `duration` (5 s) from the use; the
+## cooldown (15 s) starts when it ends.
+func _uav_reveals_then_cools() -> void:
 	_equip(UAV, "")
 	var u: UavAbility = _p.slots.active as UavAbility
-	_check(u != null and u.pulses == 5 and is_equal_approx(u.pulse_speed, 12.0) and is_equal_approx(u.pulse_interval, 1.2) 		and is_equal_approx(u.max_radius, 100.0) and is_equal_approx(u.last_linger, 1.5) and is_equal_approx(u.cd, 25.0), "UAV has TagRush's numbers")
+	_check(u != null and is_equal_approx(u.duration, 5.0) and is_equal_approx(u.cd, 15.0), "UAV: a 5 s reveal, a 15 s cooldown")
 	await _place(Vector3(0, 0.05, 0))
-	var count: int = _p.slots.uav_pulse_count
-	var pulse_ticks: Array[int] = []
-	var cd_tick: int = -1
-	var use_tick: int = _tick + 1
+	var waves: int = _p.slots.uav_pulse_count
 	var uses: int = _p.slots.active_use_count
+	var use_tick: int = _tick + 1
 	await _use_ability(Vector2.ZERO, 0.0)
-	for i: int in roundi(u.pulses * u.pulse_interval * 60.0) + 30:
-		if _p.slots.uav_pulse_count > count:
-			pulse_ticks.append(_tick)
-			count = _p.slots.uav_pulse_count
+	_check(_p.slots.uav_t > u.duration - 0.05, "using it starts the reveal (%.2f s left)" % _p.slots.uav_t)
+	_check(_p.slots.uav_pulse_count == waves + 1, "...and sends the HUD's one wave")
+	var cd_tick: int = -1
+	for i: int in roundi(u.duration * 60.0) + 30:
 		if cd_tick < 0 and _p.slots.active_cd > 0.0:
 			cd_tick = _tick
 		if i == 10:
-			_p.input.ability_pressed = true  # pressing again while it pulses does nothing
+			_p.input.ability_pressed = true  # pressing again while it runs does nothing
 			await _step()
 			continue
 		_set_input(Vector2.ZERO, 0.0)
 		await _step()
-	_check(_p.slots.active_use_count == uses + 1, "pressing again while pulsing does nothing")
-	var gaps_ok: bool = pulse_ticks.size() == u.pulses and pulse_ticks[0] == use_tick
-	for i: int in range(1, pulse_ticks.size()):
-		gaps_ok = gaps_ok and absi(pulse_ticks[i] - pulse_ticks[i - 1] - roundi(u.pulse_interval * 60.0)) <= 1
-	_check(gaps_ok, "%d pulses, the first on use, %.1f s apart (ticks %s, used %d)" % [u.pulses, u.pulse_interval, pulse_ticks, use_tick])
-	_check(not pulse_ticks.is_empty() and cd_tick == pulse_ticks[-1], "the cooldown starts on the last pulse (tick %d)" % cd_tick)
+	_check(_p.slots.active_use_count == uses + 1, "pressing again while it runs does nothing")
+	_check(cd_tick > 0 and absi(cd_tick - use_tick - roundi(u.duration * 60.0)) <= 2, "the cooldown starts when the 5 s are up (after %d ticks)" % (cd_tick - use_tick))
+	_check(_p.slots.uav_t == 0.0, "...and the reveal is over")
 	_check(absf(_p.slots.active_cd - (u.cd - (_tick - cd_tick) / 60.0)) < 0.05, "...for `cd` (%.2f)" % _p.slots.active_cd)
 
 
@@ -871,7 +882,7 @@ func _support_cooldowns_survive_death() -> void:
 	await _place(Vector3(0, 0.05, 0))
 	await _use_ability(Vector2.ZERO, 0.0)
 	var cd: float = await _die_and_respawn(30)
-	_check(absf(cd - u.cd) < 0.02 and _p.slots.uav_left == 0, "UAV: dying mid-pulses starts the cooldown (%.2f)" % cd)
+	_check(absf(cd - u.cd) < 0.02 and _p.slots.uav_t == 0.0, "UAV: dying mid-reveal ends it and starts the cooldown (%.2f)" % cd)
 	_check(absf(_p.slots.active_cd - (u.cd - 1.0 / 60.0)) < 0.02, "...which survives the respawn (%.2f)" % _p.slots.active_cd)
 	# not Support: back ready
 	_equip(GRAPPLE, "")

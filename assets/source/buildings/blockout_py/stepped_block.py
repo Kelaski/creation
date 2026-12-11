@@ -45,7 +45,7 @@ for f in range(NF):
         dz = 38.0 if f < 2 else 38.4
         wall_z("WallFlat", xm - 0.1, xm + 0.1, ZF[f] + T, 40.6, y, y + 3.7, [(dz, dz + 1.3, y, y + 2.4)], mkey="inner")
 route_markers([(-7.0, 0.0, 29.0), (-7.0, 0.0, 32.5), (-12.1, 0.0, 39.4), (-12.1, 0.0, 41.8)] + route)
-empty("Sign", (-7.0, 3.3, ZF[0] - 0.1), 0.0)
+empty("Sign", (-7.0, 3.3, ZF[0]), 0.0)  # on the wall: no gap behind the sign
 if DETAIL:
     exec(open(PY + "stepped_block_detail.py").read())
     finish_detail("stepped_block")

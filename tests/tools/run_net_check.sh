@@ -12,6 +12,10 @@
 #   tests/tools/run_net_check.sh dead-join   # the host's player is dead when the other joins: its health after it respawns
 #   tests/tools/run_net_check.sh door        # a door in the joiner's path: it opens it (Interact) and walks through
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
+#   tests/tools/run_net_check.sh respawn     # both players die away from their spawns and respawn: neither game may draw
+#                                            # one where it died once it is back (respawn-lag: through lag_proxy.py)
+#   tests/tools/run_net_check.sh bat         # the movement track holding the bat, swinging (a dash each) all along
+#   tests/tools/run_net_check.sh bat-lag     # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
 #   tests/tools/run_net_check.sh lobby       # three games through Main (tests/headless/lobby_net_check.gd): the lobby,
 #                                            # a free-for-all, a tag match, a mid-match join, the host quitting
@@ -19,6 +23,13 @@
 #                                            # reports each game's frame cost and smoothness (net_smooth.py), no pass/fail
 #   tests/tools/run_net_check.sh crowd-lag [N]  # the same, each joiner through its own lag_proxy.py
 #   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
+#   tests/tools/run_net_check.sh scrapyard   # two games through Main (tests/headless/scrapyard_net_check.gd): Scrapyard
+#                                            # picked in the room, robots come in, the joiner shoots one, the robots
+#                                            # win, the end screen, back in the lobby
+# NET_SLOT=<1-9>: lobby and scrapyard runs side by side, each slot with its own ports and log folder
+# (.superpowers/net_check/slot<n>).
+# LOBBY_SPAWNS=<joiner's>,<host's>: the lobby check's free-for-all starts on these arena spawns
+# (SpawnE,SpawnA); a run whose joiner never gets its kill logs the line to repeat it with.
 # Exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
@@ -29,7 +40,9 @@ WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win6
 # Python 3: `python` (Windows), or `python3` where only that exists (most Linux distributions).
 PYTHON="${PYTHON:-$(command -v python || command -v python3)}"
 MODE="${1:-lan}"
+SLOT="${NET_SLOT:-0}"
 OUT=".superpowers/net_check"
+[ "$SLOT" = 0 ] || OUT="$OUT/slot$SLOT"
 mkdir -p "$OUT"
 
 # server: a server with no player (Main --server, two ports), the owner's game on the first port with
@@ -118,8 +131,49 @@ fi
 # lobby: host, joiner A, then joiner B once the host's tag match runs (the host writes a marker file).
 # Each game logs PASS/FAIL lines and RESULT; every game's output must be free of missing-node and
 # script errors. Its own port, and every game started is killed on any way out.
+# scrapyard: two games through Main (tests/headless/scrapyard_net_check.gd). Each game's last RESULT
+# line counts; its output must be free of missing-node and script errors.
+if [ "$MODE" = scrapyard ]; then
+	PORT=$((27450 + SLOT * 100))
+	OUT="$OUT/scrapyard"
+	mkdir -p "$OUT"
+	PIDS=""
+	cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; PIDS=""; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 130' INT TERM
+	rm -f "$OUT"/scrap-*.log "$OUT"/scrap-*.out
+	game() {  # role, Main's connection flags...
+		local role=$1; shift
+		timeout 170 "$GODOT" --headless --path . res://tests/headless/scrapyard_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/scrap-$role.log" > "$OUT/scrap-$role.out" 2>&1 &
+		PIDS="$PIDS $!"
+	}
+	game host --host
+	sleep 1
+	game a --join=127.0.0.1
+	wait $PIDS
+	PIDS=""
+	fail=0
+	for role in host a; do
+		log="$OUT/scrap-$role.log"
+		echo "== $role"
+		[ -f "$log" ] && grep -E "^(PASS|FAIL|RESULT)" "$log"
+		if ! grep -q "^RESULT PASS" "$log" 2>/dev/null; then
+			echo "FAIL $role: no RESULT PASS"
+			fail=1
+		fi
+		errs=$(grep -E "Node not found|Failed to find spawner|SCRIPT ERROR|is_inside_tree" "$OUT/scrap-$role.out" 2>/dev/null)
+		if [ -n "$errs" ]; then
+			echo "FAIL $role: errors in its output:"
+			echo "$errs" | head -10
+			fail=1
+		fi
+	done
+	[ $fail -eq 0 ] && echo "RESULT PASS" || echo "RESULT FAIL"
+	exit $fail
+fi
+
 if [ "$MODE" = lobby ]; then
-	PORT=27430
+	PORT=$((27430 + SLOT * 100))
 	MAP="${2:-small}"
 	OUT="$OUT/lobby-$MAP"  # per-map subfolder: running small/medium/large back-to-back (every
 	                       # multi-arena verification needs this) must not let the next map's run
@@ -133,7 +187,7 @@ if [ "$MODE" = lobby ]; then
 	rm -f "$MARKER" "$OUT"/lobby-*.log "$OUT"/lobby-*.out
 	game() {  # role, Main's connection flags...
 		local role=$1; shift
-		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" --map=$MAP > "$OUT/lobby-$role.out" 2>&1 &
+		timeout 150 "$GODOT" --headless --path . res://tests/headless/lobby_net_check.tscn -- "$@" --port=$PORT --role=$role --log="$OUT/lobby-$role.log" --marker="$MARKER" --map=$MAP --marker-spawns > "$OUT/lobby-$role.out" 2>&1 &
 		PIDS="$PIDS $!"
 	}
 	game host --host
@@ -209,7 +263,9 @@ if [ "$MODE" = crowd ] || [ "$MODE" = crowd-lag ]; then
 	"$PYTHON" -I tests/tools/net_smooth.py $logs
 	exit 0
 fi
-HOST_PORT=27205
+# Never the game's own port (NetSession.DEFAULT_PORT): a match being played on this PC holds it, and the
+# joiner here would knock on that one.
+HOST_PORT=27215
 JOIN_PORT=$HOST_PORT
 MAX_CORR=0.05
 MAX_RATE=0.5
@@ -222,16 +278,18 @@ case "$MODE" in
 	combat-dual) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13"
 		# server-process prototype: the host listens on two ports at once (DualPeer); the joiner
 		# comes through the second, which stands in for Steam
-		JOIN_PORT=27207; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
+		JOIN_PORT=27217; HOST_ARGS="--dual-port=$JOIN_PORT" ;;
 	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
+	respawn|respawn-lag) ARGS="--respawn"; COMPARE="--respawn" ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
+	bat|bat-lag) ARGS="--bat"; HOST_ARGS="--weapon=bat"; COMPARE="--bat" ;;
 esac
 LAGGED=0
-case "$MODE" in lag|combat-lag|door-lag) LAGGED=1 ;; esac
+case "$MODE" in lag|combat-lag|door-lag|respawn-lag|bat-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
-	JOIN_PORT=27206
+	JOIN_PORT=27216
 	MAX_CORR=0.25
 	MAX_RATE=1.0
 	"$PYTHON" -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &

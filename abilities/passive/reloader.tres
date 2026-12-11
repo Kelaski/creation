@@ -5,4 +5,4 @@
 [resource]
 script = ExtResource("1_sj7t7")
 display_name = "Reload on Kill"
-cd = 3.5
+cd = 0.0

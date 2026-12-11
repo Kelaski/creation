@@ -850,7 +850,7 @@ func _walk(from: Vector3, yaw: float, dir: float, dist: float, what: String) -> 
 	var min_speed: float = INF
 	var ticks: int = 0
 	while Vector2(_p.global_position.x - start.x, _p.global_position.z - start.z).length() < dist and ticks < 240:
-		_set_input(Vector2(dir, 0.0), yaw)  # strafe: walk pace (forward is always a sprint)
+		_set_input(Vector2(dir, 0.0), yaw)  # strafe (a sprint, like forward): at least walk pace
 		await _step()
 		ticks += 1
 		if ticks > 30:  # up to speed after half a second

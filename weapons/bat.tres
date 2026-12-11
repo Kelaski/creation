@@ -5,13 +5,16 @@
 [resource]
 script = ExtResource("1")
 name = "Spiked Bat"
-dmg = 35.0
 max_damage = 300.0
-rps = 2.25
-max_range = 7.0
-reach = 7.0
-max_hp = 150.0
-speed_mult = 1.1
-speed_factor = 1.1
-speed_slack = 2.5
-thrown_damage = 70.0
+max_range = 1.0
+swing_time = 0.5
+swing_cooldown = 1.25
+boost = 5.0
+boost_cap = 15.0
+reach = 3.0
+box_width = 2.0
+box_height = 2.0
+dmg = 25.0
+dmg_speed_min = 12.0
+dmg_per_mps = 12.5
+thrown_damage = 300.0

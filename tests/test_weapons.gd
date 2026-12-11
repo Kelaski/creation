@@ -84,19 +84,24 @@ func test_launcher_values() -> void:
 func test_bat_values() -> void:
 	var w: BatStats = Weapons.of("bat") as BatStats
 	assert_true(w != null, "bat is BatStats")
-	_approx(w.dmg, 35.0, "dmg")
+	_approx(w.dmg, 25.0, "dmg")
 	_approx(w.max_damage, 300.0, "max_damage")
-	_approx(w.rps, 2.25, "rps")
-	_approx(w.reach, 7.0, "reach")
-	_approx(w.max_hp, 150.0, "max_hp")
-	_approx(w.speed_mult, 1.1, "speed_mult")
-	_approx(w.speed_factor, 1.1, "speed_factor")
-	_approx(w.speed_slack, 2.5, "speed_slack")
+	_approx(w.reach, 1.0, "reach")
+	_approx(w.box_width, 0.5, "box_width")
+	_approx(w.box_height, 0.5, "box_height")
+	_approx(w.swing_time, 0.25, "swing_time")
+	_approx(w.swing_cooldown, 1.25, "swing_cooldown")
+	_approx(w.boost, 5.0, "boost")
+	_approx(w.boost_cap, 15.0, "boost_cap")
+	_approx(w.dmg_speed_min, 12.0, "dmg_speed_min")
+	_approx(w.dmg_per_mps, 12.5, "dmg_per_mps")
+	_approx(w.max_hp, 100.0, "max_hp")
+	_approx(w.speed_mult, 1.0, "speed_mult")
 	_approx(w.thrown_damage, 70.0, "thrown_damage")
 
 
 func test_max_hp_and_damage_helpers() -> void:
-	_approx(Weapons.max_hp("bat"), 150.0, "bat hp")
+	_approx(Weapons.max_hp("bat"), 100.0, "bat hp")
 	_approx(Weapons.max_hp("ar"), 100.0, "ar hp")
 	_approx(Weapons.max_hp("nope"), 100.0, "default hp")
 	_approx(Weapons.max_damage("sniper"), 150.0, "sniper max")
@@ -106,10 +111,12 @@ func test_max_hp_and_damage_helpers() -> void:
 
 func test_bat_damage() -> void:
 	var bat: BatStats = Weapons.of("bat") as BatStats
-	_approx(Weapons.bat_damage(7.4, 7.4), bat.dmg, "at sprint")
-	_approx(Weapons.bat_damage(3.0, 7.4), bat.dmg, "below sprint")
-	_approx(Weapons.bat_damage(8.4, 7.4), bat.dmg * 1.1, "1 m/s over")
-	_approx(Weapons.bat_damage(100.0, 7.4), bat.max_damage, "capped")
+	_approx(Weapons.bat_damage(0.0), bat.dmg, "standing")
+	_approx(Weapons.bat_damage(12.0), bat.dmg, "at the threshold")
+	_approx(Weapons.bat_damage(15.0), 62.5, "15 m/s")
+	_approx(Weapons.bat_damage(18.0), 100.0, "18 m/s")
+	_approx(Weapons.bat_damage(30.0), 250.0, "30 m/s")
+	_approx(Weapons.bat_damage(100.0), bat.max_damage, "capped")
 
 
 func test_shotgun_pellet_tiers() -> void:

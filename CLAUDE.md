@@ -29,17 +29,20 @@
 - Many checks: `tests/tools/run_all_headless.sh [-j N] [filter...]` runs them as hidden headless copies side by side (default half the cores), longest first by `tests/tools/check_times.txt`; add a new slow check's time there. `zfight_check` scans medium/large (INFO only) just with `ZFIGHT_INFO=1`.
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`); standalone runs overwrite the user's `lobby_net_check.log`.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at `offset=0` and `offset=0.5`.
+- After changing a component's `STATE_PROPS` or `VIEW_PROPS`, regenerate its packers: `godot --headless --path . res://tests/headless/packed_codegen_check.tscn -- --write` (`packed_codegen_check` fails until then). A new sent input field goes into `PlayerInput.INPUT_PROPS` and `net_input`.
+- Two-PC Steam match: `tests/tools/steam_match_pair` (see its header; it sends no invites, and never run it while someone plays on either PC's account).
 - Run only the checks a change touches; leave no background scripts running.
 - Test copies on the user's PC must not interrupt them: run `--headless` unless a picture is needed; windowed runs go through `tools/run_background.sh <scene> [args]` (on Windows it runs on a hidden desktop, so it never takes focus or pops up; never launch a windowed copy directly): no mouse grab, muted. `tools/background_probe.ps1` verifies it. Call `BackgroundRun.capture_mouse()`, never set `MOUSE_MODE_CAPTURED` directly.
 - Cloud sessions: `bash tools/setup_godot_linux.sh` once (first import's netfox autoload errors are expected), then `tests/tools/run_all_headless.sh [filter...]` and the ENet net checks work. Steam, `test_run` and anything needing a GPU or screenshots need the user's PC. GitHub Actions (`headless-checks.yml`) runs the headless set and main net checks on `main` pushes and PRs.
 
 ## Map Fairness
 - No new long sightline onto a spawn or zone, and no new perch. Hide things with `lib.CREST` (pent or ridge tops); never raise a top.
-- Building holes open into lit interiors, never black voids (`openings` check). `prop_audit` and `zfight` stay at 0. The small arena has exactly 2 roof accesses (school, library).
+- Building holes open into lit interiors, never black voids (`openings` check). `prop_audit` and `zfight` stay at 0. The small arena has exactly 2 direct roof accesses (fire station, motel).
 
 ## Git
 - Feature branch, conventional commits. Push and open PRs freely; when checks pass, report "ready for testing" and wait for the user's go-ahead before merging. Never publish a release without their explicit word.
-- Every player-facing change adds one short line to `docs/release-notes/unreleased.md` (under **New**, **Changed** or **Fixed**) in the same PR: for players, US English, no internal names, skip internal-only changes. The in-game updater shows the whole file in a scroll box, so keep the most important lines first. `tools/release.sh publish` ships that file and starts it over.
+- `dev` (the test branch) is rebuilt by `tools/dev_branch.sh` from main plus the open PRs labeled `on-dev`; never merge into it or push to it. "merge dev" from the user means `tools/dev_branch.sh on <pr>`. It stops at a new conflict: edit the files it names, then `fix`. Dev builds (`tools/release.sh dev-publish`) only on their word.
+- Every player-facing change gets one short line in a "## Release notes" section of the PR description (under **New**, **Changed** or **Fixed**). Branches never edit `docs/release-notes/unreleased.md`: it is written once, at release time, from those sections. Lines are for players, US English, no internal names, skip internal-only changes. The in-game updater shows the whole file in a scroll box, so keep the most important lines first. `tools/release.sh publish` ships that file and starts it over.
 
 ## Skills
 - Before building any Godot system, check for a matching skill. New systems or unclear requirements start with `godot-grill`; known changes go straight to the domain skill (`player-controller`, `ability-system`, `camera-system`...). Index: `using-godot-prompter`.

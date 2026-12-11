@@ -1,28 +1,5 @@
 **New**
-- When everyone in the lobby is ready, a 5 second countdown starts the match on its own. Un-readying, or someone joining or leaving, stops it.
-- Test builds: a separate test client (in its own folder, marked DEV) can try upcoming changes before they ship, and updates itself to each new test build without touching your normal game.
-- Damage numbers and name tags can be made bigger or smaller in Settings > Interface.
-- Test builds only: you can kill yourself again, with K or the pause menu's button, to change your loadout or respawn.
-- Test builds only: stand still for more than 2 seconds and a surprised chess player shows up at the top of your screen until you move again.
-- The lobby has a Settings button at the left of the bottom bar, so you can change video, audio and controls before a match without leaving.
 
 **Changed**
-- The Cooldown on Kill passive now resets your ability's whole cooldown on a kill, instead of taking 5 seconds off. That includes kills while Bubble, Hider, UAV or Interlink is still running.
-- The assault rifle kills in 3 headshots or 5 body shots (4 or 7 past 25 m), and its magazine holds 25.
-- The assault rifle no longer kicks or shakes on screen when it fires. The view now glides along the recoil pattern instead of snapping on each shot.
-- Damage numbers and name tags are 25% bigger by default.
-- Invite cards now show for 15 seconds, and a friend you just invited can be invited again after the same 15 seconds.
-- The world's light is a little warmer, from day through dusk.
-- The assault rifle has a real recoil pattern: it climbs and drifts a little to the side the same way every spray, restarts after a pause, and kicks less when aimed.
-- The update prompt shows the full patch notes in a box you can scroll.
-- Downloaded builds now unpack into a "creation-auto-update" folder instead of one named after the version, since the game updates itself.
-- Experimental: movement grips the ground more. After landing, or when running fast, you can turn sideways or back right away instead of sliding on.
-- Experimental: slides steer more, you fall a bit faster than you rise, every landing dips the view a little, and the 22 m/s speed cap now also holds when landing on slopes.
-- Experimental: hopping with slide held slides again on each landing, losing a little speed each time; only the first slide gets the boost.
 
 **Fixed**
-- You can no longer spawn inside a wall, a prop or another player: a blocked or taken spawn moves you to free floor next to it, in every mode and on every map.
-- Wall runs never start inside buildings on the small map, and a run that follows a wall through a wide doorway ends there. Runs along outside walls under porches and awnings now work.
-- The window vault on the small map now knows exactly where the open windows are, so it triggers at them reliably and never at other gaps, and it no longer leaves you stuck on a sill when furniture blocks the way.
-- Tracers now start right at the barrel and streak out hitscan-fast with no gaps, so a held trigger no longer shows them detaching from the gun, in your view and in other players' views.
-- Quick Play and the game browser now only match players on the same release.

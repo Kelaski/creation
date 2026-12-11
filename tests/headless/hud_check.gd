@@ -23,6 +23,9 @@ func _ready() -> void:
 	_kill_feed()
 	_indicator()
 	await _crosshair()
+	await _reload_ring()
+	await _scope_dot()
+	_hands_take_your_color()
 	await _ability_bar()
 	await _rebind_after_free()
 	await _tag_hud()
@@ -96,6 +99,10 @@ func _kill_feed() -> void:
 		_combat.kill_feed.emit(5 + i, 4, "ar", i == 6)
 	_check(f.row_count() == KillFeed.MAX_ROWS, "rows past %d drop off (%d)" % [KillFeed.MAX_ROWS, f.row_count()])
 	_check("Player 11" in f.row_text(f.row_count() - 1), "newest row is last (%s)" % f.row_text(f.row_count() - 1))
+	_combat.kill_feed.emit(0, 4, ScrapyardMatch.robot_weapon(&"heavy"), false)
+	var robot_row: String = f.row_text(f.row_count() - 1)
+	_check(robot_row.begins_with("Heavy robot") and robot_row.ends_with("Player 4") and not "[" in robot_row,
+			"Scrapyard: the robot kind killed the player (%s)" % robot_row)
 
 
 func _indicator() -> void:
@@ -151,6 +158,64 @@ func _crosshair() -> void:
 	await get_tree().process_frame
 
 
+## The optional ring round the crosshair: off by default, fills over a reload or a re-chamber.
+func _reload_ring() -> void:
+	var w: PlayerWeapon = _p.weapon
+	var ring: ReloadRing = _hud.reload_ring
+	w.weapon_id = "ar"
+	w.ads_t = 0.0
+	w.fire_cd = 0.0
+	w.reloading = w.reload_time() * 0.5
+	await get_tree().process_frame
+	_check(not GameSettings.crosshair_ring and not ring.visible, "reload ring: off by default")
+	GameSettings.set_value(&"crosshair_ring", true)
+	await get_tree().process_frame
+	_check(ring.visible and absf(ring.progress - 0.5) < 0.02, "reload ring: half round, half way through a reload (%.2f)" % ring.progress)
+	_check(ring.radius() > _hud.crosshair.extent(), "...and outside the crosshair (%.1f px, crosshair %.1f)" % [ring.radius(), _hud.crosshair.extent()])
+	ring.progress = 0.25
+	var filling: Vector2 = ring.lit()
+	GameSettings.set_value(&"crosshair_ring_empties", true)
+	var emptying: Vector2 = ring.lit()
+	_check(is_equal_approx(filling.y - filling.x, TAU * 0.25) and is_equal_approx(emptying.y - emptying.x, TAU * 0.75), "reload ring: fills, or empties when set to")
+	w.reloading = 0.0
+	w.fire_cd = w.shot_interval() * 0.5
+	await get_tree().process_frame
+	_check(not ring.visible, "reload ring: nothing between the AR's shots")
+	for id: String in Weapons.RECHAMBER:
+		w.weapon_id = id
+		w.fire_cd = w.shot_interval() * 0.25
+		await get_tree().process_frame
+		_check(ring.visible and absf(ring.progress - 0.75) < 0.02, "reload ring: the %s re-chambering, three quarters done (%.2f)" % [id, ring.progress])
+	w.fire_cd = 0.0
+	await get_tree().process_frame
+	_check(not ring.visible, "reload ring: gone once the gun is ready")
+	w.weapon_id = "ar"
+	GameSettings.reset_crosshair()
+
+
+func _scope_dot() -> void:
+	_check(GameSettings.crosshair_scope_dot and _hud.scope.dot_shown(), "scope dot: on by default")
+	GameSettings.set_value(&"crosshair_scope_dot", false)
+	await get_tree().process_frame
+	_check(not _hud.scope.dot_shown(), "scope dot: the setting turns it off")
+	GameSettings.reset_crosshair()
+
+
+## Your first-person hands are the color your body is: your lobby color, or your team's in tag.
+func _hands_take_your_color() -> void:
+	_p.apply_color()
+	_check(_p.view_model.hand_color() == _p.body_color(), "hands: your lobby color (%s)" % _p.view_model.hand_color())
+	var was: int = _p.team
+	_p.team_colors = true
+	for team: int in 2:
+		_p.team = team
+		_p.apply_color()
+		_check(_p.view_model.hand_color() == PlayerColors.TEAM[team], "hands: your team's color in tag (%d)" % team)
+	_p.team = was
+	_p.team_colors = false
+	_p.apply_color()
+
+
 ## The ability bar names both abilities, sweeps the active cooldown with the seconds left,
 ## goes amber while the ability runs and flashes when it comes back.
 func _ability_bar() -> void:
@@ -188,15 +253,15 @@ func _ability_bar() -> void:
 	_check(is_zero_approx(bar.press_amount()), "ability bar: the slot springs back")
 	sl.active = load("res://abilities/active/uav.tres") as Ability
 	_check(not bar.uav_active(), "ability bar: no UAV waves before it's used")
-	sl.uav_left = 3
-	_check(bar.uav_active(), "ability bar: UAV counts as going while its pulses run")
+	sl.uav_t = 3.0
+	_check(bar.uav_active(), "ability bar: UAV counts as going while its reveal runs")
 	sl.uav_pulse_count += 1
 	await get_tree().process_frame
-	_check(bar.wave_count() == 1, "ability bar: a UAV pulse sends one wave out (%d)" % bar.wave_count())
+	_check(bar.wave_count() == 1, "ability bar: using UAV sends one wave out (%d)" % bar.wave_count())
 	bar.press_key()
 	await get_tree().process_frame
 	_check(is_zero_approx(bar.press_amount()) and is_zero_approx(bar.shake_left()), "ability bar: pressing while UAV is going neither pushes nor shakes")
-	sl.uav_left = 0
+	sl.uav_t = 0.0
 	for i: int in 70:
 		await get_tree().process_frame
 	_check(bar.wave_count() == 0, "ability bar: the wave fades out")
@@ -237,14 +302,12 @@ func _duration_fill(bar: AbilityBar, sl: AbilitySlots) -> void:
 	sl.phasing = 0.0
 	var uav := load("res://abilities/active/uav.tres") as UavAbility
 	sl.active = uav
-	sl.uav_left = uav.pulses
-	sl.uav_next = 0.0
+	sl.uav_t = uav.duration
 	_check(is_zero_approx(bar.duration_fraction()), "ability bar: UAV just used is empty (%.2f)" % bar.duration_fraction())
-	sl.uav_left = 1
-	sl.uav_next = uav.pulse_interval * 0.5
-	var want: float = 1.0 - 0.5 / float(uav.pulses - 1)
-	_check(is_equal_approx(bar.duration_fraction(), want), "ability bar: UAV half a pulse from its last is nearly full (%.2f vs %.2f)" % [bar.duration_fraction(), want])
-	sl.uav_left = 0
+	sl.uav_t = uav.duration * 0.25
+	_check(is_equal_approx(bar.duration_fraction(), 0.75), "ability bar: UAV three quarters through fills three quarters (%.2f)" % bar.duration_fraction())
+	sl.uav_t = 0.0
+	_check(bar.duration_fraction() < 0.0, "ability bar: no UAV fill once it is over")
 	var grapple := load("res://abilities/active/grapple.tres") as GrappleAbility
 	sl.active = grapple
 	sl.grapple_state = AbilitySlots.GrappleState.ATTACHED
@@ -304,6 +367,15 @@ func _death_screen() -> void:
 	_check(ds.visible and ds.killer_text().to_lower().contains("yourself") and ds.health_text() == "",
 			"killing yourself: no killer and no health (%s / %s)" % [ds.killer_text(), ds.health_text()])
 	await get_tree().create_timer(0.8).timeout
+	# Scrapyard: out until the wave is cleared, no countdown; it goes once you are back.
+	_combat.died.emit({"victim": me, "killer": 0, "weapon": ScrapyardMatch.robot_weapon(&"runner"), "head": false, "respawn": ScrapyardRules.OUT_UNTIL_BREAK_S, "killer_hp": -1.0, "killer_max": -1.0})
+	_p.life.alive = false
+	await get_tree().create_timer(0.5).timeout
+	_check(ds.visible and ds.timer_text() == "Back when the wave is cleared", "Scrapyard: no countdown while out (%s)" % ds.timer_text())
+	_check(ds.killer_text() == "Killed by a runner robot", "Scrapyard: says which robot (%s)" % ds.killer_text())
+	_p.life.alive = true
+	await get_tree().create_timer(0.6).timeout
+	_check(not ds.visible, "Scrapyard: back in the break, the death screen goes")
 
 
 ## The minimap, top left: the map turned so the way you face is up, your teammates, the tag, and
@@ -333,10 +405,18 @@ func _minimap() -> void:
 	_check(_kinds(mm).count("mate") == 1, "a teammate shows (%s)" % [_kinds(mm)])
 	other.team = _p.team + 1
 	_check(not "mate" in _kinds(mm) and not "enemy" in _kinds(mm), "an enemy doesn't show without a UAV (%s)" % [_kinds(mm)])
-	_combat.scan._reveal(other, 2, true)
+	_p.slots.uav_t = 5.0
+	_combat.scan.update()
 	_check("enemy" in _kinds(mm), "an enemy your UAV shows is on the minimap (%s)" % [_kinds(mm)])
-	_combat.scan.clear()
-	_check(not "enemy" in _kinds(mm), "and gone when the UAV's outline goes")
+	var robot: RobotView = RobotView.create(RobotSwarm.KINDS[&"standard"])
+	add_child(robot)
+	robot.global_position = Vector3(-6, 0.05, 50)
+	_combat.scan.update()
+	_check(_kinds(mm).count("enemy") == 2, "...and so is a Scrapyard robot (%s)" % [_kinds(mm)])
+	_p.slots.uav_t = 0.0
+	_combat.scan.update()
+	_check(not "enemy" in _kinds(mm), "and both go when the UAV ends (%s)" % [_kinds(mm)])
+	robot.queue_free()
 	var m: TagMatch = TagMatch.new()
 	m.combat = _combat
 	add_child(m)

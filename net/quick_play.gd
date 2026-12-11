@@ -6,7 +6,7 @@ extends RefCounted
 
 const MODE_ANY: String = ""
 const ANY_LABEL: String = "Any mode"
-const MODE_LABELS: Dictionary[String, String] = {"ffa": "Free for all", "tag": "Tag"}
+const MODE_LABELS: Dictionary[String, String] = {"ffa": "Free for all", "tag": "Tag", "scrapyard": "Scrapyard"}
 const MAX_TRIES: int = 3
 
 var mode: String = MODE_ANY

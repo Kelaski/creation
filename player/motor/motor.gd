@@ -40,7 +40,7 @@ const STATE_PROPS: PackedStringArray = [
 	"wall_normal", "wall_follow_dist", "wallrun_t", "wallrun_cooldown", "last_wall_normal",
 	"wall_touch_t", "wall_touch_n", "wall_jump_t", "wall_jump_n", "wall_jumps",
 	"land_arc_left", "slope_t", "air_fall", "recent_fall", "recent_fall_t",
-	"jump_buffer_left", "land_grace_left", "slide_boost_cooldown", "slide_pending_boost", "slide_hop", "slide_count",
+	"jump_buffer_left", "land_grace_left", "air_side_key", "slide_boost_cooldown", "slide_pending_boost", "slide_hop", "slide_count",
 	"mantle_cooldown", "mantle_t", "mantle_dir", "mantle_top", "mantle_speed", "mantle_slide_t",
 	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit", "vault_heading",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
@@ -59,15 +59,15 @@ const VIEW_PROPS: PackedStringArray = [
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
 	get:
-		return _VIEW.pack(self)
+		return _pack_view()
 	set(v):
-		_VIEW.unpack(self, v)
+		_unpack_view(v)
 ## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
 var net_state: Variant:
 	get:
-		return _NET.pack(self)
+		return _pack_state()
 	set(v):
-		if not _NET.unpack(self, v):
+		if not _unpack_state(v):
 			valid = false  # an empty netfox state: Player keeps the last good place
 
 const FOLLOW_SAME_DEG: float = 0.01  ## a re-sampled wall normal this close is the same wall (float noise)
@@ -107,6 +107,9 @@ var recent_fall: float = 0.0  ## how hard you last landed, for a slide started j
 var recent_fall_t: float = 0.0  ## ...and how long that still counts
 var jump_buffer_left: float = 0.0  ## a jump press waiting for you to land
 var land_grace_left: float = 0.0  ## time left without ground friction after landing
+## The side key held alone (A -1, D +1, else 0) on your last tick in the air: landing with it still
+## held keeps the hop window, so strafe hops need no forward key (2026-12-11-no-forward-needed).
+var air_side_key: int = 0
 var slide_boost_cooldown: float = 0.0
 var slide_pending_boost: bool = false  ## a slide started in the air gets its boost when it lands
 var slide_hop: bool = false  ## a jump ended a slide and you haven't landed since (slide_hop_reslide)
@@ -161,7 +164,6 @@ var contact_wall_normal: Vector3 = Vector3.ZERO
 # --- Worked out at the start of each tick, used by the steps after it (not state)
 var hvel: Vector3 = Vector3.ZERO
 var _input: PlayerInput
-var _mouse_side: Vector3 = Vector3.ZERO  ## mouse strafe's A / D stand-in this tick (ZERO: none)
 var _frozen: bool = false  ## the pre-round freeze is on this tick (Player says so)
 var _move_in: Vector2 = Vector2.ZERO
 var _wish: Vector3 = Vector3.ZERO
@@ -175,6 +177,7 @@ var _on_floor: bool = false
 var _landed_fall: float = 0.0  ## how hard you just landed, 0 if you didn't
 var _speed_now: float = 0.0
 var _forward_in: bool = false
+var _side_only: bool = false  ## A / D held with neither forward nor backward
 var _sprint_in: bool = false
 var _mantling: bool = false
 var _vaulting: bool = false
@@ -341,22 +344,27 @@ func finish_tick(delta: float) -> void:
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
 
 
-## Running at door_slam_speed or faster into a shut door flings it open, away from you (TagRush;
-## faster doors, keter 2026-12-05): the doors this move hit, and the first one your capsule would
-## reach within door_fling_ahead seconds at this speed, so it is swinging clear before you get there.
-## DoorSystem.slam (the host decides, a joiner predicts its own). Phasing (Phantom) leaves doors alone.
+## Running at door_slam_speed or faster directly at a door (door_fling_cone_deg) flings it away from
+## you, shut or open (TagRush; keter 2026-12-05 and 2026-12-10): the doors this move hit, and the
+## first one your capsule would reach within door_fling_ahead seconds at this speed, so it is swinging
+## clear before you get there. DoorSystem.slam (the host decides, a joiner predicts its own). Phasing
+## (Phantom) leaves doors alone.
 func _slam_doors() -> void:
 	if hvel.length() < tuning.door_slam_speed or (_body.collision_mask & L_DOOR) == 0:
 		return
 	var doors: DoorSystem = DoorSystem.find(get_tree())
 	if doors == null:
 		return
+	var run: Vector3 = Vector3(hvel.x, 0.0, hvel.z).normalized()
+	var cone: float = cos(deg_to_rad(tuning.door_fling_cone_deg))
 	for i: int in _body.get_slide_collision_count():
 		var c: Object = _body.get_slide_collision(i).get_collider()
 		if c != null and c.has_meta(&"door"):
-			doors.slam(c.get_meta(&"door") as Door, _body.global_position)
+			var hit: Door = c.get_meta(&"door") as Door
+			if doors.run_at(hit, run, cone):
+				doors.slam(hit, _body.global_position)
 	var ahead: Door = _door_ahead()
-	if ahead != null:
+	if ahead != null and doors.run_at(ahead, run, cone):
 		doors.slam(ahead, _body.global_position)
 
 
@@ -606,6 +614,46 @@ func wish_dir() -> Vector3:
 	return _wish
 
 
+## This tick's velocity as worked out so far (before finish_tick moves the body), the horizontal
+## part held to the speed cap as the move will hold it.
+func velocity_now() -> Vector3:
+	var h: Vector3 = hvel.limit_length(_speed_cap())
+	return Vector3(h.x, _vertical_now(), h.z)
+
+
+## This tick's vertical speed. Standing on the floor, the pull that holds you to it is not speed.
+func _vertical_now() -> float:
+	return maxf(_body.velocity.y, 0.0) if _on_floor else _body.velocity.y
+
+
+## The bat's swing: your whole speed (vertical included) gains `boost`, without passing `cap`
+## (faster than that, it is kept), and all of it points along `dir` (unit length). Aiming down on
+## the ground sends you along it. Ends a wall run; a slide carries on the new way unless the swing
+## lifts you off the ground. Nothing during a mantle or a window vault (they move you themselves).
+## False if it did nothing. Call between begin_tick and finish_tick.
+func redirect(dir: Vector3, boost: float, cap: float) -> bool:
+	if mantle_t > 0.0 or vault_t > 0.0:
+		return false
+	if _on_floor and dir.y < 0.0:
+		var flat := Vector3(dir.x, 0.0, dir.z)
+		dir = flat.normalized() if flat.length() > 0.001 else Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var speed: float = Vector3(hvel.x, _vertical_now(), hvel.z).length()
+	speed += clampf(cap - speed, 0.0, boost)
+	var v: Vector3 = dir * speed
+	hvel = Vector3(v.x, 0.0, v.z)
+	_body.velocity.y = v.y
+	if wallrunning:
+		end_wallrun()
+	if sliding:
+		if _on_floor and v.y > 0.0:
+			sliding = false
+			slide_pending_boost = false
+			slide_cooldown = tuning.slide_cd
+		elif hvel.length() > 0.001:
+			slide_dir = hvel.normalized()
+	return true
+
+
 ## Standing on the floor at the start of this tick.
 func on_floor_now() -> bool:
 	return _on_floor
@@ -667,8 +715,6 @@ func _read_input(delta: float) -> void:
 	var basis := Basis(Vector3.UP, _yaw)
 	_wish = basis * Vector3(_move_in.x, 0.0, _move_in.y)
 	_air_side = basis * Vector3(_move_in.x, 0.0, 0.0)
-	# Mouse strafe: the view's turn stands in for A / D, only while neither is held.
-	_mouse_side = basis * Vector3(float(_input.strafe_turn), 0.0, 0.0) if absf(_move_in.x) < 0.1 else Vector3.ZERO
 	if _wish.length() > 1.0:
 		_wish = _wish.normalized()
 	# Crouch / Slide (crouch_pressed) also starts slides; Crouch (crouch_only) only ever crouches.
@@ -683,7 +729,6 @@ func _read_input(delta: float) -> void:
 		_move_in = Vector2.ZERO
 		_wish = Vector3.ZERO
 		_air_side = Vector3.ZERO
-		_mouse_side = Vector3.ZERO
 		_crouch_tap = false
 		_any_crouch_tap = false
 		_want_crouch = false
@@ -726,9 +771,13 @@ func _update_ground(delta: float) -> void:
 	hvel = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
 	_speed_now = hvel.length()
 	_forward_in = _move_in.y < -0.3
-	# Sprint is the default pace: moving forward is always a sprint, except while crouching or sliding.
+	# Sprint is the default pace: moving forward or sideways is always a sprint, except while
+	# crouching or sliding, so nobody has to hold forward to keep up. Backward is a walk.
 	_sprint_in = true
-	sprinting = _sprint_in and _forward_in and not sliding and not _want_crouch
+	_side_only = absf(_move_in.x) > 0.3 and absf(_move_in.y) <= 0.3
+	if not _on_floor:
+		air_side_key = signi(roundi(_move_in.x)) if _side_only else 0
+	sprinting = _sprint_in and (_forward_in or _side_only) and not sliding and not _want_crouch
 
 
 ## Wall contact, remembered for 0.1 s.
@@ -781,7 +830,10 @@ func _try_start_wallrun() -> void:
 		# The wall must be at your side: its normal within wallrun_side_max_deg of your left/right.
 		var facing: Vector3 = Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 		var beside: bool = absf(facing.dot(n_flat)) <= sin(deg_to_rad(tuning.wallrun_side_max_deg)) + 0.0001
-		if beside and (_forward_in or into_wall or hugging) and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.wall_indoors(n_flat, tuning.wallrun_roof_check):
+		# Manual wall runs (the player's setting, sent as input): only while A or D is held into the
+		# wall; otherwise the wall grabs you when you move along, into or against it.
+		var wants: bool = (_air_side.length() > 0.3 and _air_side.normalized().dot(-n_flat) > 0.25) if _input.wallrun_manual else (_forward_in or into_wall or hugging)
+		if beside and wants and absf(n.y) < 0.3 and _speed_now > tuning.wallrun_min_speed and _body.velocity.y > -9.0 and absf(along) < 0.9 and not same_wall and _probe.wall_runnable(n_flat) and not _probe.wall_indoors(n_flat, tuning.wallrun_roof_check):
 			wallrunning = true
 			wall_normal = n_flat
 			# As if the wall had run straight long enough for any turn under the per-step cap: a run
@@ -980,9 +1032,10 @@ func _grip_ground(base: float, target: Vector3, delta: float) -> void:
 		return
 	var wn: Vector3 = _wish.normalized()
 	var along: float = hvel.dot(wn)
-	if land_grace_left > 0.0 and _speed_now > base and along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg)):
-		# Just landed faster than you run, still heading the same way: no friction yet, so a hop
-		# now keeps it all.
+	var strafe_hop: bool = _side_only and air_side_key != 0 and signi(roundi(_move_in.x)) == air_side_key
+	if land_grace_left > 0.0 and _speed_now > base and (strafe_hop or along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg))):
+		# Just landed faster than you run, still heading the same way (or still strafing with the
+		# side key you held alone in the air): no friction yet, so a hop now keeps it all.
 		hvel = _air_strafe(base, delta)
 		return
 	if _speed_now <= base + 0.2:
@@ -999,15 +1052,7 @@ func _grip_ground(base: float, target: Vector3, delta: float) -> void:
 func _air_strafe(base: float, delta: float) -> Vector3:
 	var am: float = slots.air_accel_mult() if slots else 1.0
 	var sm: float = slots.air_strafe_mult() if slots else 1.0
-	var wish: Vector3 = _wish
-	var side: Vector3 = _air_side
-	# Mouse strafe: airborne at run speed or faster, turning counts as A / D toward the turn (the
-	# same gain). Slower than that, looking round in the air never pushes you sideways.
-	if not _on_floor and _mouse_side != Vector3.ZERO and _speed_now >= base:
-		side = _mouse_side
-		if wish == Vector3.ZERO:
-			wish = _mouse_side
-	return MoveMath.air_strafe(hvel, wish, side, base, _speed_mult(), am, sm, tuning, delta)
+	return MoveMath.air_strafe(hvel, _wish, _air_side, base, _speed_mult(), am, sm, tuning, delta)
 
 
 ## Rise up the face until your feet clear the ledge, then carry over the top (so it works even on
@@ -1187,3 +1232,398 @@ func _check_bounce_pad(delta: float) -> void:
 	coyote = 0.0
 	dj_ready = true
 	bounce_count += 1
+
+
+#region generated: packed state (tests/headless/packed_codegen_check -- --write). Do not edit.
+# The same bytes as PackedState gives for STATE_PROPS and VIEW_PROPS, reading the fields directly.
+
+func _pack_state() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(8)
+	b.seek(8)
+	var m0: int = 0
+	var m1: int = 0
+	var m2: int = 0
+	var m3: int = 0
+	var m4: int = 0
+	var m5: int = 0
+	var m6: int = 0
+	var m7: int = 0
+	if pitch != 0.0:
+		b.put_float(pitch)
+		m0 |= 1
+	if crouching:
+		m0 |= 2
+	if sliding:
+		m0 |= 4
+	if sprinting:
+		m0 |= 8
+	if wallrunning:
+		m0 |= 16
+	if slide_dir != Vector3.ZERO:
+		b.put_float(slide_dir.x)
+		b.put_float(slide_dir.y)
+		b.put_float(slide_dir.z)
+		m0 |= 32
+	if slide_cooldown != 0.0:
+		b.put_float(slide_cooldown)
+		m0 |= 64
+	if coyote != 0.0:
+		b.put_float(coyote)
+		m0 |= 128
+	if bounce_cooldown != 0.0:
+		b.put_float(bounce_cooldown)
+		m1 |= 1
+	if dj_ready:
+		m1 |= 2
+	if wall_normal != Vector3.ZERO:
+		b.put_float(wall_normal.x)
+		b.put_float(wall_normal.y)
+		b.put_float(wall_normal.z)
+		m1 |= 4
+	if wall_follow_dist != 0.0:
+		b.put_float(wall_follow_dist)
+		m1 |= 8
+	if wallrun_t != 0.0:
+		b.put_float(wallrun_t)
+		m1 |= 16
+	if wallrun_cooldown != 0.0:
+		b.put_float(wallrun_cooldown)
+		m1 |= 32
+	if last_wall_normal != Vector3.ZERO:
+		b.put_float(last_wall_normal.x)
+		b.put_float(last_wall_normal.y)
+		b.put_float(last_wall_normal.z)
+		m1 |= 64
+	if wall_touch_t != 0.0:
+		b.put_float(wall_touch_t)
+		m1 |= 128
+	if wall_touch_n != Vector3.ZERO:
+		b.put_float(wall_touch_n.x)
+		b.put_float(wall_touch_n.y)
+		b.put_float(wall_touch_n.z)
+		m2 |= 1
+	if wall_jump_t != 0.0:
+		b.put_float(wall_jump_t)
+		m2 |= 2
+	if wall_jump_n != Vector3.ZERO:
+		b.put_float(wall_jump_n.x)
+		b.put_float(wall_jump_n.y)
+		b.put_float(wall_jump_n.z)
+		m2 |= 4
+	if wall_jumps != 0:
+		b.put_32(wall_jumps)
+		m2 |= 8
+	if land_arc_left != 0.0:
+		b.put_float(land_arc_left)
+		m2 |= 16
+	if slope_t != 0.0:
+		b.put_float(slope_t)
+		m2 |= 32
+	if air_fall != 0.0:
+		b.put_float(air_fall)
+		m2 |= 64
+	if recent_fall != 0.0:
+		b.put_float(recent_fall)
+		m2 |= 128
+	if recent_fall_t != 0.0:
+		b.put_float(recent_fall_t)
+		m3 |= 1
+	if jump_buffer_left != 0.0:
+		b.put_float(jump_buffer_left)
+		m3 |= 2
+	if land_grace_left != 0.0:
+		b.put_float(land_grace_left)
+		m3 |= 4
+	if air_side_key != 0:
+		b.put_32(air_side_key)
+		m3 |= 8
+	if slide_boost_cooldown != 0.0:
+		b.put_float(slide_boost_cooldown)
+		m3 |= 16
+	if slide_pending_boost:
+		m3 |= 32
+	if slide_hop:
+		m3 |= 64
+	if slide_count != 0:
+		b.put_32(slide_count)
+		m3 |= 128
+	if mantle_cooldown != 0.0:
+		b.put_float(mantle_cooldown)
+		m4 |= 1
+	if mantle_t != 0.0:
+		b.put_float(mantle_t)
+		m4 |= 2
+	if mantle_dir != Vector3.ZERO:
+		b.put_float(mantle_dir.x)
+		b.put_float(mantle_dir.y)
+		b.put_float(mantle_dir.z)
+		m4 |= 4
+	if mantle_top != 0.0:
+		b.put_float(mantle_top)
+		m4 |= 8
+	if mantle_speed != 0.0:
+		b.put_float(mantle_speed)
+		m4 |= 16
+	if mantle_slide_t != 0.0:
+		b.put_float(mantle_slide_t)
+		m4 |= 32
+	if vault_t != 0.0:
+		b.put_float(vault_t)
+		m4 |= 64
+	if vault_dir != Vector3.ZERO:
+		b.put_float(vault_dir.x)
+		b.put_float(vault_dir.y)
+		b.put_float(vault_dir.z)
+		m4 |= 128
+	if vault_face != Vector3.ZERO:
+		b.put_float(vault_face.x)
+		b.put_float(vault_face.y)
+		b.put_float(vault_face.z)
+		m5 |= 1
+	if vault_top != 0.0:
+		b.put_float(vault_top)
+		m5 |= 2
+	if vault_speed != 0.0:
+		b.put_float(vault_speed)
+		m5 |= 4
+	if vault_exit != 0.0:
+		b.put_float(vault_exit)
+		m5 |= 8
+	if vault_heading != Vector3.ZERO:
+		b.put_float(vault_heading.x)
+		b.put_float(vault_heading.y)
+		b.put_float(vault_heading.z)
+		m5 |= 16
+	if jump_count != 0:
+		b.put_32(jump_count)
+		m5 |= 32
+	if last_jump_kind != 0:
+		b.put_32(last_jump_kind)
+		m5 |= 64
+	if land_count != 0:
+		b.put_32(land_count)
+		m5 |= 128
+	if last_land_speed != 0.0:
+		b.put_float(last_land_speed)
+		m6 |= 1
+	if bounce_count != 0:
+		b.put_32(bounce_count)
+		m6 |= 2
+	if mantle_count != 0:
+		b.put_32(mantle_count)
+		m6 |= 4
+	if wall_side != 0:
+		b.put_32(wall_side)
+		m6 |= 8
+	if contact_floor:
+		m6 |= 16
+	if contact_wall:
+		m6 |= 32
+	if contact_ceiling:
+		m6 |= 64
+	if contact_floor_normal != Vector3.ZERO:
+		b.put_float(contact_floor_normal.x)
+		b.put_float(contact_floor_normal.y)
+		b.put_float(contact_floor_normal.z)
+		m6 |= 128
+	if contact_wall_normal != Vector3.ZERO:
+		b.put_float(contact_wall_normal.x)
+		b.put_float(contact_wall_normal.y)
+		b.put_float(contact_wall_normal.z)
+		m7 |= 1
+	if valid:
+		m7 |= 2
+	if spawn_freeze_left != 0.0:
+		b.put_float(spawn_freeze_left)
+		m7 |= 4
+	if push_count != 0:
+		b.put_32(push_count)
+		m7 |= 8
+	if not push_key.is_empty():
+		b.put_utf8_string(push_key)
+		m7 |= 16
+	if push_tick != 0:
+		b.put_32(push_tick)
+		m7 |= 32
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	out[1] = m1
+	out[2] = m2
+	out[3] = m3
+	out[4] = m4
+	out[5] = m5
+	out[6] = m6
+	out[7] = m7
+	return out
+
+
+func _unpack_state(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 8:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(8)
+	var m0: int = d[0]
+	var m1: int = d[1]
+	var m2: int = d[2]
+	var m3: int = d[3]
+	var m4: int = d[4]
+	var m5: int = d[5]
+	var m6: int = d[6]
+	var m7: int = d[7]
+	pitch = b.get_float() if m0 & 1 else 0.0
+	crouching = m0 & 2 != 0
+	sliding = m0 & 4 != 0
+	sprinting = m0 & 8 != 0
+	wallrunning = m0 & 16 != 0
+	slide_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m0 & 32 else Vector3.ZERO
+	slide_cooldown = b.get_float() if m0 & 64 else 0.0
+	coyote = b.get_float() if m0 & 128 else 0.0
+	bounce_cooldown = b.get_float() if m1 & 1 else 0.0
+	dj_ready = m1 & 2 != 0
+	wall_normal = Vector3(b.get_float(), b.get_float(), b.get_float()) if m1 & 4 else Vector3.ZERO
+	wall_follow_dist = b.get_float() if m1 & 8 else 0.0
+	wallrun_t = b.get_float() if m1 & 16 else 0.0
+	wallrun_cooldown = b.get_float() if m1 & 32 else 0.0
+	last_wall_normal = Vector3(b.get_float(), b.get_float(), b.get_float()) if m1 & 64 else Vector3.ZERO
+	wall_touch_t = b.get_float() if m1 & 128 else 0.0
+	wall_touch_n = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 1 else Vector3.ZERO
+	wall_jump_t = b.get_float() if m2 & 2 else 0.0
+	wall_jump_n = Vector3(b.get_float(), b.get_float(), b.get_float()) if m2 & 4 else Vector3.ZERO
+	wall_jumps = b.get_32() if m2 & 8 else 0
+	land_arc_left = b.get_float() if m2 & 16 else 0.0
+	slope_t = b.get_float() if m2 & 32 else 0.0
+	air_fall = b.get_float() if m2 & 64 else 0.0
+	recent_fall = b.get_float() if m2 & 128 else 0.0
+	recent_fall_t = b.get_float() if m3 & 1 else 0.0
+	jump_buffer_left = b.get_float() if m3 & 2 else 0.0
+	land_grace_left = b.get_float() if m3 & 4 else 0.0
+	air_side_key = b.get_32() if m3 & 8 else 0
+	slide_boost_cooldown = b.get_float() if m3 & 16 else 0.0
+	slide_pending_boost = m3 & 32 != 0
+	slide_hop = m3 & 64 != 0
+	slide_count = b.get_32() if m3 & 128 else 0
+	mantle_cooldown = b.get_float() if m4 & 1 else 0.0
+	mantle_t = b.get_float() if m4 & 2 else 0.0
+	mantle_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m4 & 4 else Vector3.ZERO
+	mantle_top = b.get_float() if m4 & 8 else 0.0
+	mantle_speed = b.get_float() if m4 & 16 else 0.0
+	mantle_slide_t = b.get_float() if m4 & 32 else 0.0
+	vault_t = b.get_float() if m4 & 64 else 0.0
+	vault_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m4 & 128 else Vector3.ZERO
+	vault_face = Vector3(b.get_float(), b.get_float(), b.get_float()) if m5 & 1 else Vector3.ZERO
+	vault_top = b.get_float() if m5 & 2 else 0.0
+	vault_speed = b.get_float() if m5 & 4 else 0.0
+	vault_exit = b.get_float() if m5 & 8 else 0.0
+	vault_heading = Vector3(b.get_float(), b.get_float(), b.get_float()) if m5 & 16 else Vector3.ZERO
+	jump_count = b.get_32() if m5 & 32 else 0
+	last_jump_kind = b.get_32() if m5 & 64 else 0
+	land_count = b.get_32() if m5 & 128 else 0
+	last_land_speed = b.get_float() if m6 & 1 else 0.0
+	bounce_count = b.get_32() if m6 & 2 else 0
+	mantle_count = b.get_32() if m6 & 4 else 0
+	wall_side = b.get_32() if m6 & 8 else 0
+	contact_floor = m6 & 16 != 0
+	contact_wall = m6 & 32 != 0
+	contact_ceiling = m6 & 64 != 0
+	contact_floor_normal = Vector3(b.get_float(), b.get_float(), b.get_float()) if m6 & 128 else Vector3.ZERO
+	contact_wall_normal = Vector3(b.get_float(), b.get_float(), b.get_float()) if m7 & 1 else Vector3.ZERO
+	valid = m7 & 2 != 0
+	spawn_freeze_left = b.get_float() if m7 & 4 else 0.0
+	push_count = b.get_32() if m7 & 8 else 0
+	push_key = b.get_utf8_string() if m7 & 16 else ""
+	push_tick = b.get_32() if m7 & 32 else 0
+	return true
+
+
+func _pack_view() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(3)
+	b.seek(3)
+	var m0: int = 0
+	var m1: int = 0
+	var m2: int = 0
+	if pitch != 0.0:
+		b.put_float(pitch)
+		m0 |= 1
+	if crouching:
+		m0 |= 2
+	if sliding:
+		m0 |= 4
+	if sprinting:
+		m0 |= 8
+	if wallrunning:
+		m0 |= 16
+	if dj_ready:
+		m0 |= 32
+	if mantle_t != 0.0:
+		b.put_float(mantle_t)
+		m0 |= 64
+	if vault_t != 0.0:
+		b.put_float(vault_t)
+		m0 |= 128
+	if jump_count != 0:
+		b.put_32(jump_count)
+		m1 |= 1
+	if last_jump_kind != 0:
+		b.put_32(last_jump_kind)
+		m1 |= 2
+	if land_count != 0:
+		b.put_32(land_count)
+		m1 |= 4
+	if last_land_speed != 0.0:
+		b.put_float(last_land_speed)
+		m1 |= 8
+	if bounce_count != 0:
+		b.put_32(bounce_count)
+		m1 |= 16
+	if mantle_count != 0:
+		b.put_32(mantle_count)
+		m1 |= 32
+	if wall_side != 0:
+		b.put_32(wall_side)
+		m1 |= 64
+	if valid:
+		m1 |= 128
+	if spawn_freeze_left != 0.0:
+		b.put_float(spawn_freeze_left)
+		m2 |= 1
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	out[1] = m1
+	out[2] = m2
+	return out
+
+
+func _unpack_view(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 3:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(3)
+	var m0: int = d[0]
+	var m1: int = d[1]
+	var m2: int = d[2]
+	pitch = b.get_float() if m0 & 1 else 0.0
+	crouching = m0 & 2 != 0
+	sliding = m0 & 4 != 0
+	sprinting = m0 & 8 != 0
+	wallrunning = m0 & 16 != 0
+	dj_ready = m0 & 32 != 0
+	mantle_t = b.get_float() if m0 & 64 else 0.0
+	vault_t = b.get_float() if m0 & 128 else 0.0
+	jump_count = b.get_32() if m1 & 1 else 0
+	last_jump_kind = b.get_32() if m1 & 2 else 0
+	land_count = b.get_32() if m1 & 4 else 0
+	last_land_speed = b.get_float() if m1 & 8 else 0.0
+	bounce_count = b.get_32() if m1 & 16 else 0
+	mantle_count = b.get_32() if m1 & 32 else 0
+	wall_side = b.get_32() if m1 & 64 else 0
+	valid = m1 & 128 != 0
+	spawn_freeze_left = b.get_float() if m2 & 1 else 0.0
+	return true
+
+#endregion

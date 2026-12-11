@@ -3,6 +3,8 @@
 [ext_resource type="Shader" uid="uid://bmpxnhpkh3ntk" path="res://assets/materials/city/arena_ground.gdshader" id="1_shd"]
 [ext_resource type="CompressedTexture2DArray" uid="uid://cxj0pdx770r1y" path="res://assets/textures/city/ground_layers.png" id="2_lay"]
 [ext_resource type="Texture2D" uid="uid://b70jqh113kjsw" path="res://maps/ground/arena_small_01_wear.png" id="3_wear"]
+[ext_resource type="CompressedTexture2DArray" uid="uid://cgatq1lwwgurt" path="res://assets/textures/city/ground_zones.png" id="4_zlay"]
+[ext_resource type="Texture2D" path="res://maps/ground/arena_small_01_zones.png" id="5_zmask"]
 
 [resource]
 resource_name = "arena_ground_small"
@@ -21,6 +23,12 @@ shader_parameter/wear_strength = 1.0
 shader_parameter/worn_at = 0.22
 shader_parameter/earth_at = 0.55
 shader_parameter/edge_noise = 0.32
+shader_parameter/zone_layers = ExtResource("4_zlay")
+shader_parameter/zone_mask = ExtResource("5_zmask")
+shader_parameter/zone_rect = Vector4(-42.0, -42.0, 84.0, 84.0)
+shader_parameter/zone_strength = 1.0
+shader_parameter/zone_tile = 4.0
+shader_parameter/zone_edge = 0.5
 shader_parameter/dry_tint = Color(0.72, 0.68, 0.38, 1)
 shader_parameter/tone_scale = 23.0
 shader_parameter/tone_strength = 0.22

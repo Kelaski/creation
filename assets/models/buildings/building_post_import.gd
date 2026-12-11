@@ -27,7 +27,8 @@ const CITY_DIR: String = "res://assets/materials/city/"
 const FLAT_NAME: String = "vcol_flat"
 ## The detailed models' glass mesh (panes and shards, detail.py finish_detail): Glass_<model>.
 const GLASS_PREFIX: String = "Glass_"
-## V2 interior lights (detail.py fixture_light): Light_<kind>_<n> empties become OmniLight3Ds.
+## V2 interior lights (detail.py fixture_light): Light_<kind>_<n> empties become OmniLight3Ds (a
+## desk lamp, kind "lamp", a SpotLight3D pointing down).
 const LIGHT_PREFIX: String = "Light_"
 ## Dressing doors (detail.py deco_door): DecoDoor<n> empties become the working door's leaf (Door.dressing).
 const DECO_DOOR_PREFIX: String = "DecoDoor"
@@ -41,6 +42,8 @@ const LIGHT_KINDS: Dictionary = {
 	"bulb": [Color(1.0, 0.72, 0.42), 1.0, 4.5],
 	"lamp": [Color(1.0, 0.75, 0.46), 0.7, 2.2],
 }
+## A desk lamp's cone (half angle, degrees): wide enough to light the desk under its shade.
+const LAMP_CONE_ANGLE: float = 60.0
 const LIGHT_FADE_BEGIN: float = 45.0
 const LIGHT_FADE_LENGTH: float = 10.0
 ## TimeOfDay.GROUP_INTERIOR / GROUP_SHOP, copied (this runs at import, TimeOfDay need not load).
@@ -102,14 +105,15 @@ func _fix(n: Node, root: Node) -> void:
 
 
 ## V2 interior lights: a Light_<kind>_<n> empty (detail.py fixture_light, in a fixture) becomes an
-## OmniLight3D in tod_interior (and tod_shop for a shop's fluorescents), set up by its kind, with
+## OmniLight3D (a desk lamp: a SpotLight3D pointing down) in tod_interior (and tod_shop for a shop's fluorescents), set up by its kind, with
 ## FlickerLight or BlinkLight for a failing one. Its extras: kind, state, shop, shadow, and an
 ## optional energy and range.
 func _to_light(old: Node, parent: Node, root: Node) -> void:
 	var ex: Dictionary = old.get_meta(&"extras", {}) as Dictionary
 	var kind: String = String(ex.get("kind", "bulb"))
 	var spec: Array = LIGHT_KINDS.get(kind, LIGHT_KINDS["bulb"]) as Array
-	var l: OmniLight3D = OmniLight3D.new()
+	# A desk lamp shines down out of its shade: a cone, not a ball of light.
+	var l: Light3D = SpotLight3D.new() if kind == "lamp" else OmniLight3D.new()
 	var state: String = String(ex.get("state", "on"))
 	if state == "flicker":
 		l.set_script(load(FLICKER_SCRIPT))
@@ -118,8 +122,16 @@ func _to_light(old: Node, parent: Node, root: Node) -> void:
 	l.transform = (old as Node3D).transform
 	l.light_color = spec[0] as Color
 	l.light_energy = float(ex.get("energy", spec[1]))
-	l.omni_range = float(ex.get("range", spec[2]))
-	l.omni_attenuation = 1.2
+	var reach: float = float(ex.get("range", spec[2]))
+	if l is SpotLight3D:
+		var spot: SpotLight3D = l as SpotLight3D
+		spot.rotate_object_local(Vector3.RIGHT, -PI / 2.0)  # -Z (the beam) straight down
+		spot.spot_range = reach
+		spot.spot_angle = LAMP_CONE_ANGLE
+		spot.spot_attenuation = 1.2
+	else:
+		(l as OmniLight3D).omni_range = reach
+		(l as OmniLight3D).omni_attenuation = 1.2
 	l.shadow_enabled = int(ex.get("shadow", 0)) == 1
 	# Seen through a window from far off it fades out (no cost there); never in a room you are in.
 	l.distance_fade_enabled = true

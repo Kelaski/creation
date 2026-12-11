@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://d2bx5fbypfp50" path="res://assets/models/street/car_wreck.glb" id="1_wreck"]
+
+[node name="car_wreck_dead" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_wreck")]

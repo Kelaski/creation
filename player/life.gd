@@ -24,15 +24,15 @@ const VIEW_PROPS: PackedStringArray = [
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
 	get:
-		return _VIEW.pack(self)
+		return _pack_view()
 	set(v):
-		_VIEW.unpack(self, v)
+		_unpack_view(v)
 ## All of STATE_PROPS as one value: what netfox records and sends (see PackedState).
 var net_state: Variant:
 	get:
-		return _NET.pack(self)
+		return _pack_state()
 	set(v):
-		_NET.unpack(self, v)
+		_unpack_state(v)
 
 const MAX_REQUESTS: int = 8  ## requests kept (far more than a 12-tick rewind can reach back over)
 ## Looking around more than this in a tick ends spawn protection: TagRush's half a pixel of mouse
@@ -69,6 +69,12 @@ func request_respawn(key: String, tick: int, pos: Vector3, full: bool = false, l
 	_add({"key": key, "tick": tick, "respawn": true, "pos": pos, "full": full, "loadout": loadout})
 
 
+## Host (Combat): on `tick`, if this player is alive, a full magazine and `loadout` ({} keeps the
+## current one) where they stand: a Scrapyard break between waves. Ignored if they are dead then.
+func request_resupply(key: String, tick: int, loadout: Dictionary = {}) -> void:
+	_add({"key": key, "tick": tick, "respawn": false, "resupply": true, "pos": Vector3.ZERO, "full": false, "loadout": loadout})
+
+
 func is_protected() -> bool:
 	return alive and protect_left > 0.0
 
@@ -86,6 +92,9 @@ func tick_requests(player: Player, tick: int) -> void:
 		life_key = req["key"]
 		if req["respawn"]:
 			_respawn(player, req, tick)
+		elif req.get("resupply", false):
+			if alive:
+				_resupply(player, req)
 		elif alive:
 			alive = false
 			protect_left = 0.0
@@ -149,6 +158,19 @@ func _respawn(player: Player, req: Dictionary, tick: int) -> void:
 	look_pitch = player.input.pitch
 
 
+## A resupply while alive: the loadout (if any) and a full magazine, no move. A new active ability
+## starts fresh (no cooldown carried over from the old one).
+func _resupply(player: Player, req: Dictionary) -> void:
+	var loadout: Dictionary = req["loadout"]
+	if not loadout.is_empty():
+		var changed: bool = player.apply_loadout(str(loadout["weapon"]), str(loadout["active"]), str(loadout["passive"]))
+		if not req.has("new_active"):
+			req["new_active"] = changed
+	if req.get("new_active", false):
+		player.slots.reset_state()
+	player.weapon.refill()
+
+
 ## True if a request (t, key) comes after the last applied one (life_tick, life_key).
 func _after_applied(t: int, key: String) -> bool:
 	return t > life_tick or (t == life_tick and key > life_key)
@@ -165,3 +187,96 @@ func _add(req: Dictionary) -> void:
 	_requests.insert(at, req)
 	if _requests.size() > MAX_REQUESTS:
 		_requests.pop_front()
+
+
+#region generated: packed state (tests/headless/packed_codegen_check -- --write). Do not edit.
+# The same bytes as PackedState gives for STATE_PROPS and VIEW_PROPS, reading the fields directly.
+
+func _pack_state() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(1)
+	b.seek(1)
+	var m0: int = 0
+	if alive:
+		m0 |= 1
+	if protect_left != 0.0:
+		b.put_float(protect_left)
+		m0 |= 2
+	if death_count != 0:
+		b.put_32(death_count)
+		m0 |= 4
+	if respawn_count != 0:
+		b.put_32(respawn_count)
+		m0 |= 8
+	if not life_key.is_empty():
+		b.put_utf8_string(life_key)
+		m0 |= 16
+	if life_tick != 0:
+		b.put_32(life_tick)
+		m0 |= 32
+	if look_yaw != 0.0:
+		b.put_float(look_yaw)
+		m0 |= 64
+	if look_pitch != 0.0:
+		b.put_float(look_pitch)
+		m0 |= 128
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	return out
+
+
+func _unpack_state(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 1:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(1)
+	var m0: int = d[0]
+	alive = m0 & 1 != 0
+	protect_left = b.get_float() if m0 & 2 else 0.0
+	death_count = b.get_32() if m0 & 4 else 0
+	respawn_count = b.get_32() if m0 & 8 else 0
+	life_key = b.get_utf8_string() if m0 & 16 else ""
+	life_tick = b.get_32() if m0 & 32 else 0
+	look_yaw = b.get_float() if m0 & 64 else 0.0
+	look_pitch = b.get_float() if m0 & 128 else 0.0
+	return true
+
+
+func _pack_view() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.resize(1)
+	b.seek(1)
+	var m0: int = 0
+	if alive:
+		m0 |= 1
+	if protect_left != 0.0:
+		b.put_float(protect_left)
+		m0 |= 2
+	if death_count != 0:
+		b.put_32(death_count)
+		m0 |= 4
+	if respawn_count != 0:
+		b.put_32(respawn_count)
+		m0 |= 8
+	var out: PackedByteArray = b.data_array
+	out[0] = m0
+	return out
+
+
+func _unpack_view(data: Variant) -> bool:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 1:
+		return false
+	var d: PackedByteArray = data
+	var b := StreamPeerBuffer.new()
+	b.data_array = d
+	b.seek(1)
+	var m0: int = d[0]
+	alive = m0 & 1 != 0
+	protect_left = b.get_float() if m0 & 2 else 0.0
+	death_count = b.get_32() if m0 & 4 else 0
+	respawn_count = b.get_32() if m0 & 8 else 0
+	return true
+
+#endregion

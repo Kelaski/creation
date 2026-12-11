@@ -41,6 +41,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 var name_tags: NameTags  ## tags over other players (made in _ready)
 var bubble_vignette: BubbleVignette  ## your own Bubble round the screen's edge (made in _ready)
 var ability_screen_fx: AbilityScreenFx  ## your own Warp, Phantom and Hider on screen (made in _ready)
+var reload_ring: ReloadRing  ## round the crosshair, when the setting is on (made in _ready)
 var minimap: Minimap  ## top left (made in _ready)
 var death_screen: DeathScreen  ## your death: killer, their health, respawn, loadout key (made in _ready)
 var still_overlay: StillOverlay  ## dev builds: a picture at the top once you stand still (made in _ready)
@@ -101,6 +102,10 @@ func _ready() -> void:
 	death_screen.name = &"DeathScreen"
 	add_child(death_screen)
 	move_child(death_screen, 2)  # over the screen effects, under the rest of the HUD
+	reload_ring = ReloadRing.new()
+	reload_ring.name = &"ReloadRing"
+	reload_ring.crosshair = crosshair
+	crosshair.add_sibling(reload_ring)
 	minimap = Minimap.new()
 	minimap.name = &"Minimap"
 	add_child(minimap)
@@ -163,4 +168,5 @@ func _process(_delta: float) -> void:
 	# Aiming down a gun's sights (or scope) replaces the crosshair; the bat has none.
 	var w: PlayerWeapon = _player.weapon
 	crosshair.visible = not (w.ads_t > ADS_HIDES_CROSSHAIR and w.weapon_id != "bat" and w.reloading <= 0.0)
+	reload_ring.follow(w)
 	scope.visible = _player.view_model != null and _player.view_model.scope_active()

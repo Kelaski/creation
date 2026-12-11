@@ -15,7 +15,7 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(_out)
 	NetworkTime._tickrate = roundi(1.0 / DT)
-	get_tree().root.size = Vector2i(1600, 900)
+	get_tree().root.size = Vector2i(1920, 1080)
 	var arena: Node3D = ARENA.instantiate() as Node3D
 	add_child(arena)
 	var combat := Combat.new()
@@ -43,9 +43,10 @@ func _ready() -> void:
 	d["tag_pos"] = Vector3(-6, 0, 20)
 	tm.state.apply_dict(d)
 	tm.state_changed.emit()
-	combat.scan._reveal(enemy, 3, true)
+	_p.slots.uav_t = 60.0  # your UAV shows the enemy
 	for i: int in 20:
 		await get_tree().process_frame
+	await _weapon_shots(combat)
 	var s: AbilitySlots = _p.slots
 	var hider := load("res://abilities/active/hider.tres") as HiderAbility
 	s.active = hider
@@ -87,6 +88,49 @@ func _ready() -> void:
 	await _shot("death_screen")
 	mate.free()
 	_finish()
+
+
+## Hands in your color, the reload ring (a reload, a re-chamber while aiming), the scope with its red
+## dot on and off, and the sniper's trail at three moments.
+func _weapon_shots(combat: Combat) -> void:
+	var w: PlayerWeapon = _p.weapon
+	GameSettings.set_value(&"crosshair_ring", true)
+	for team: int in 2:  # red, then blue hands
+		_p.team_colors = true
+		_p.team = team
+		_p.apply_color()
+		w.weapon_id = "ar" if team == 0 else "shotgun"
+		w.refill()
+		w.reloading = w.reload_time() * 0.35 if team == 0 else 0.0
+		w.fire_cd = 0.0 if team == 0 else w.shot_interval() * 0.6
+		for i: int in 20:
+			await get_tree().process_frame
+		await _shot("ring_reload_red" if team == 0 else "ring_rechamber_blue")
+	_p.team_colors = false
+	_p.apply_color()
+	w.weapon_id = "sniper"
+	w.refill()
+	var fx := Effects.new()
+	fx.combat = combat
+	add_child(fx)
+	var cam: Transform3D = _p.get_viewport().get_camera_3d().global_transform
+	fx.add_tracer(cam * Vector3(5.0, 0.5, -5.0), cam * Vector3(-5.0, -0.5, -5.0), null, Effects.TRACER_LINGER["sniper"])  # someone else's, across your view
+	for k: int in 3:
+		await get_tree().create_timer(0.1).timeout
+		await _shot("sniper_trail_%d" % k)
+	fx.queue_free()
+	w.ads_t = 1.0
+	for dot: bool in [true, false]:
+		GameSettings.set_value(&"crosshair_scope_dot", dot)
+		for i: int in 30:
+			await get_tree().process_frame
+		await _shot("scope_dot" if dot else "scope_plain")
+	w.ads_t = 0.0
+	w.weapon_id = "ar"
+	w.refill()
+	GameSettings.reset_crosshair()
+	for i: int in 20:
+		await get_tree().process_frame
 
 
 func _other(id: int, team: int, at: Vector3) -> Player:

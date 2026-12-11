@@ -5,7 +5,7 @@ name: Headless checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
     paths-ignore: ['docs/**', '**/*.md']
@@ -54,7 +54,7 @@ jobs:
           GODOT: /home/runner/.local/bin/godot
         run: |
           fail=0
-          for mode in lan lag combat door tag dead-join server local "lobby small"; do
+          for mode in lan lag combat bat door tag dead-join server local "lobby small"; do
             echo "::group::net check $mode"
             bash tests/tools/run_net_check.sh $mode || { echo "::error::net check $mode failed"; fail=1; }
             echo "::endgroup::"

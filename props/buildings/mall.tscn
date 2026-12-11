@@ -16,6 +16,7 @@
 
 [node name="mall" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"fin"
 building_type = &"mall"
 sign_text = "POOPVILLE MALL – EVERYTHING MUST GO"
 sign_color = Color(0.86, 0.47, 0.3, 1)
