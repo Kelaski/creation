@@ -22,7 +22,7 @@ var lobbies: SteamLobbies
 
 
 func _ready() -> void:
-	MenuFrame.attach(self, [$Backdrop as Control])  # ultrawide: the list stays in the middle 16:9
+	MenuFrame.attach(self, [$Backdrop as Control], &"size_main_menu")  # its size; ultrawide: the middle 16:9
 	_back.pressed.connect(back_pressed.emit)
 	_refresh.pressed.connect(refresh)
 	for i: int in COLUMN_NAMES.size():

@@ -82,8 +82,8 @@ func _crosshair_tab() -> void:
 	await _shot("settings_crosshair.png")
 	(tabs.get_node(^"Crosshair").find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).scroll_vertical = 9999
 	await _shot("settings_reload_ring.png")
-	for page: Array in [["General", ""], ["Controls", "Mouse"], ["Controls", "Key bindings"], ["HUD", "HUD"],
-			["HUD", "Minimap"], ["Video", "Display"], ["Video", "Graphics"], ["Audio", ""]]:
+	for page: Array in [["General", ""], ["Controls", "Mouse"], ["Controls", "Key bindings"], ["Interface", "HUD"],
+			["Interface", "Minimap"], ["Interface", "Sizes"], ["Video", "Display"], ["Video", "Graphics"], ["Audio", ""]]:
 		screen.open_tab(page[0], page[1])
 		await _shot("settings_%s.png" % ("%s_%s" % page if page[1] != "" else page[0]).to_lower().replace(" ", "_"))
 	screen.open_tab("Video", "Display")

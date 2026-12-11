@@ -2,7 +2,7 @@ class_name SettingsScreen
 extends Control
 ## The settings, opened from the main menu and the pause menu. Six tabs, as in CS2 and Valorant
 ## (docs/decisions/2026-12-11-ui-scaling-settings.md): General, Controls (Mouse | Key bindings),
-## Crosshair, HUD (HUD | Minimap), Video (Display | Graphics) and Audio. Every change applies at once
+## Crosshair, Interface (HUD | Minimap | Sizes), Video (Display | Graphics) and Audio. Every change applies at once
 ## (GameSettings); Back saves and closes; "Reset tab to defaults" puts the open tab back. The rows
 ## are built here from the settings, so adding one is one line in _build.
 
@@ -18,7 +18,7 @@ var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, se
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
 var preview_ring: ReloadRing  ## ...and its reload ring, running a pretend reload
-var minimap_preview: Minimap  ## the real minimap, in its place, while HUD > Minimap is open
+var minimap_preview: Minimap  ## the real minimap, in its place, while Interface > Minimap is open
 var _minimap_layer: CanvasLayer
 const MINIMAP_PREVIEW_LAYER: int = 11  ## over the menus (Main's Ui layer is 10)
 
@@ -51,6 +51,7 @@ var _reset_confirm: ConfirmationDialog
 
 
 func _ready() -> void:
+	MenuFrame.attach(self, [$Dim as Control], &"size_settings")
 	_build()
 	_build_reset()
 	_back.pressed.connect(_on_back)
@@ -106,15 +107,24 @@ func _build() -> void:
 	_build_bindings(_sub_tab("Controls", "Key bindings"))
 	_building = "Crosshair"
 	_build_crosshair()
-	_sub_tabs_for("HUD")
-	var h: VBoxContainer = _sub_tab("HUD", "HUD")
+	_sub_tabs_for("Interface")
+	var h: VBoxContainer = _sub_tab("Interface", "HUD")
 	_section(h, "Size")
-	_slider(h, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
 	_slider(h, &"damage_number_size", "Damage number size", GameSettings.DAMAGE_NUMBER_SIZE_MIN, GameSettings.DAMAGE_NUMBER_SIZE_MAX, 0.05, "%", 100.0)
 	_slider(h, &"name_tag_size", "Name tag size", GameSettings.NAME_TAG_SIZE_MIN, GameSettings.NAME_TAG_SIZE_MAX, 0.05, "%", 100.0)
 	_section(h, "Show")
 	_check(h, &"show_speedometer", "Show speedometer")
-	_build_minimap(_sub_tab("HUD", "Minimap"))
+	_build_minimap(_sub_tab("Interface", "Minimap"))
+	var z: VBoxContainer = _sub_tab("Interface", "Sizes")
+	_section(z, "Everything")
+	_slider(z, &"ui_scale", "Overall size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
+	_section(z, "Each screen (times the overall size)")
+	for k: StringName in GameSettings.SCREEN_SIZES:
+		_slider(z, k, str(GameSettings.SCREEN_SIZES[k]), GameSettings.SCREEN_SIZE_MIN, GameSettings.SCREEN_SIZE_MAX, 0.05, "%", 100.0)
+	var note := Label.new()
+	note.text = "A screen stops growing once it would no longer fit the window."
+	note.theme_type_variation = &"MutedLabel"
+	z.add_child(note)
 	_sub_tabs_for("Video")
 	var d: VBoxContainer = _sub_tab("Video", "Display")
 	_section(d, "Display")
@@ -238,7 +248,7 @@ func reset_tab(top: String) -> void:
 	_changed(&"quality_preset")
 
 
-## HUD > Minimap, after Counter-Strike 2's radar options: size, zoom,
+## Interface > Minimap, after Counter-Strike 2's radar options: size, zoom,
 ## turning, centering, marker size, shape, opacity. While the tab is open the real minimap shows
 ## where it sits in a match (top left, over the menu) on the small arena, so every change is seen
 ## as it will look; the HUD's own hides meanwhile.
@@ -252,7 +262,7 @@ func _build_minimap(box: VBoxContainer) -> void:
 	minimap_preview.preview = true
 	_minimap_layer.add_child(minimap_preview)
 	_tabs.tab_changed.connect(_show_minimap_preview)
-	(_sub_tabs["HUD"] as TabContainer).tab_changed.connect(_show_minimap_preview)
+	(_sub_tabs["Interface"] as TabContainer).tab_changed.connect(_show_minimap_preview)
 	(func() -> void: _show_minimap_preview(0)).call_deferred()  # the tab when it runs
 	_check(box, &"minimap_show", "Show minimap")
 	_slider(box, &"minimap_size", "Size", GameSettings.MINIMAP_SIZE_MIN, GameSettings.MINIMAP_SIZE_MAX, 0.05, "%", 100.0)
@@ -265,10 +275,10 @@ func _build_minimap(box: VBoxContainer) -> void:
 	_slider(box, &"minimap_opacity", "Opacity", GameSettings.MINIMAP_OPACITY_MIN, 1.0, 0.05, "%", 100.0)
 
 
-## The minimap preview shows only on HUD > Minimap.
+## The minimap preview shows only on Interface > Minimap.
 func _show_minimap_preview(_tab: int) -> void:
-	var hud := _sub_tabs["HUD"] as TabContainer
-	var on: bool = current_tab_title() == "HUD" and hud.get_tab_title(hud.current_tab) == "Minimap"
+	var hud := _sub_tabs["Interface"] as TabContainer
+	var on: bool = current_tab_title() == "Interface" and hud.get_tab_title(hud.current_tab) == "Minimap"
 	_minimap_layer.visible = on
 	Minimap.previewing = on
 

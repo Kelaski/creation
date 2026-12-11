@@ -58,6 +58,7 @@ func _ready() -> void:
 	scroll.add_child(_picker)
 	_picker.loadout_changed.connect(loadout_changed.emit)
 	_done.grab_focus.call_deferred()
+	MenuFrame.attach(self, [dim as Control], &"size_loadout")  # Interface > Sizes
 
 
 func picker() -> LoadoutPicker:

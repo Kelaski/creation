@@ -37,7 +37,7 @@ var _bans_ui: BannedPlayers  ## the ban list, made on first use
 
 
 func _ready() -> void:
-	MenuFrame.attach(self, [$Backdrop as Control])  # ultrawide: the menu stays in the middle 16:9
+	MenuFrame.attach(self, [$Backdrop as Control], &"size_main_menu")  # its size; ultrawide: the middle 16:9
 	_play.pressed.connect(show_play_list)
 	_back.pressed.connect(show_main_list)
 	_quick.pressed.connect(show_quick_play)

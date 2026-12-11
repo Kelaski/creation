@@ -64,6 +64,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.max_fps = 144
 	GameSettings.render_scale = 0.75
 	GameSettings.ui_scale = 0.85
+	GameSettings.set_value(&"size_hud", 0.7)
 	GameSettings.show_speedometer = false
 	GameSettings.damage_number_size = 2.5
 	GameSettings.name_tag_size = 0.75
@@ -109,6 +110,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
+	_check(is_equal_approx(float(GameSettings.value(&"size_hud")), 0.7), "a screen's size survives a save and a load")
 	_check(not GameSettings.show_speedometer, "the speedometer toggle survives a save and a load")
 	_check(is_equal_approx(GameSettings.damage_number_size, 2.5), "the damage number size survives a save and a load")
 	_check(is_equal_approx(GameSettings.name_tag_size, 0.75), "the name tag size survives a save and a load")
@@ -314,24 +316,29 @@ func test_settings_screen() -> void:
 	var names: Array[String] = []
 	for i: int in tabs.get_tab_count():
 		names.append(tabs.get_tab_title(i))
-	_check(names == ["General", "Controls", "Crosshair", "HUD", "Video", "Audio"], "six tabs (%s)" % [names])
+	_check(names == ["General", "Controls", "Crosshair", "Interface", "Video", "Audio"], "six tabs (%s)" % [names])
 	var subs: Dictionary = {}
-	for top: String in ["Controls", "HUD", "Video"]:
+	for top: String in ["Controls", "Interface", "Video"]:
 		var st := tabs.get_node(NodePath(top)) as TabContainer
 		var titles: Array[String] = []
 		for i: int in (st.get_tab_count() if st != null else 0):
 			titles.append(st.get_tab_title(i))
 		subs[top] = titles
-	_check(subs == {"Controls": ["Mouse", "Key bindings"], "HUD": ["HUD", "Minimap"], "Video": ["Display", "Graphics"]},
+	_check(subs == {"Controls": ["Mouse", "Key bindings"], "Interface": ["HUD", "Minimap", "Sizes"], "Video": ["Display", "Graphics"]},
 			"Controls, HUD and Video have sub-tabs (%s)" % [subs])
+	for k: StringName in [&"ui_scale", &"size_main_menu", &"size_lobby", &"size_settings", &"size_loadout", &"size_scoreboard", &"size_hud"]:
+		var sl := s.control(k) as Range
+		_check(sl != null and (s.get_node(^"%Tabs/Interface/Sizes") as Node).is_ancestor_of(sl), "Interface > Sizes has %s" % k)
+	_check(is_equal_approx((s.control(&"size_lobby") as Range).max_value, 1.5) and is_equal_approx((s.control(&"size_lobby") as Range).min_value, 0.5),
+			"each screen goes from 50 to 150%")
 	await _reset_tab(s)
-	_check(s.control(&"show_speedometer") is CheckBox, "HUD has the speedometer toggle")
-	_check(s.control(&"damage_number_size") is Range, "HUD has the damage number size slider")
-	_check(s.control(&"name_tag_size") is Range, "HUD has the name tag size slider")
+	_check(s.control(&"show_speedometer") is CheckBox, "Interface > HUD has the speedometer toggle")
+	_check(s.control(&"damage_number_size") is Range, "Interface > HUD has the damage number size slider")
+	_check(s.control(&"name_tag_size") is Range, "Interface > HUD has the name tag size slider")
 	_check(s.control(&"show_debug_stats") is CheckBox, "General has the debug stats toggle")
 	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
 			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:
-		_check(s.control(k) != null, "HUD > Minimap has the minimap's %s" % k)
+		_check(s.control(k) != null, "Interface > Minimap has the minimap's %s" % k)
 	await _minimap_preview(s, tabs)
 	var sens := s.control(&"sensitivity") as Range
 	sens.value = 0.3
@@ -442,7 +449,7 @@ func test_settings_screen() -> void:
 	s.back_pressed.connect(func() -> void: back.append(true))
 	(s.get_node(^"%Back") as Button).pressed.emit()
 	_check(back == [true] and FileAccess.file_exists(PATH), "Back closes the screen and the settings are saved")
-	s.open_tab("HUD", "Minimap")
+	s.open_tab("Interface", "Minimap")
 	await get_tree().process_frame
 	s.free()
 	_check(not Minimap.previewing, "closing settings ends the preview")
@@ -455,7 +462,7 @@ func _reset_tab(s: SettingsScreen) -> void:
 	GameSettings.set_value(&"ui_scale", 0.6)
 	GameSettings.set_value(&"minimap_shape", 1)
 	GameSettings.set_value(&"sensitivity", 0.3)
-	s.open_tab("HUD", "Minimap")
+	s.open_tab("Interface", "Minimap")
 	await get_tree().process_frame
 	var reset := s.find_child("ResetTab", true, false) as Button
 	_check(reset != null and reset.text == "Reset tab to defaults", "a Reset tab to defaults button")
@@ -466,11 +473,11 @@ func _reset_tab(s: SettingsScreen) -> void:
 	for c: Node in s.get_children():
 		if c is ConfirmationDialog:
 			confirm = c
-	_check(confirm != null and confirm.visible and "HUD" in confirm.dialog_text, "it asks first, naming the tab")
+	_check(confirm != null and confirm.visible and "Interface" in confirm.dialog_text, "it asks first, naming the tab")
 	confirm.confirmed.emit()
 	confirm.hide()
 	_check(is_equal_approx(GameSettings.ui_scale, 1.0) and GameSettings.minimap_shape == 0,
-			"the HUD tab's settings are back to their defaults")
+			"the Interface tab's settings are back to their defaults")
 	_check((s.control(&"minimap_shape") as OptionButton).selected == 0 and is_equal_approx((s.control(&"ui_scale") as Range).value, 1.0),
 			"...and their widgets show it")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.3), "another tab's setting is left alone")
@@ -480,10 +487,10 @@ func _reset_tab(s: SettingsScreen) -> void:
 
 
 ## The minimap preview is the real minimap, where the HUD's sits (its own layer over the menu),
-## only while HUD > Minimap is open; the HUD's own hides meanwhile.
+## only while Interface > Minimap is open; the HUD's own hides meanwhile.
 func _minimap_preview(s: SettingsScreen, tabs: TabContainer) -> void:
 	var mm: Minimap = s.minimap_preview
-	_check(mm != null, "HUD > Minimap shows a minimap preview")
+	_check(mm != null, "Interface > Minimap shows a minimap preview")
 	if mm == null:
 		return
 	_check(mm.preview and mm.get_parent() is CanvasLayer, "the preview sits on a layer of its own, not in the tab")
@@ -493,12 +500,12 @@ func _minimap_preview(s: SettingsScreen, tabs: TabContainer) -> void:
 	s.open_tab("General")
 	await get_tree().process_frame
 	_check(not layer.visible and not Minimap.previewing, "hidden on the other tabs")
-	s.open_tab("HUD", "HUD")
+	s.open_tab("Interface", "HUD")
 	await get_tree().process_frame
-	_check(not layer.visible, "hidden on HUD > HUD")
-	s.open_tab("HUD", "Minimap")
+	_check(not layer.visible, "hidden on Interface > HUD")
+	s.open_tab("Interface", "Minimap")
 	await get_tree().process_frame
-	_check(layer.visible and Minimap.previewing, "shown on HUD > Minimap")
+	_check(layer.visible and Minimap.previewing, "shown on Interface > Minimap")
 	_check(mm.view_center().is_equal_approx(Minimap.PREVIEW_ME), "centered on the made-up you (%s)" % mm.view_center())
 	s.open_tab("General")
 	await get_tree().process_frame
@@ -571,6 +578,11 @@ func test_menu_frame() -> void:
 	_check(is_zero_approx(MenuFrame.pad_for(Vector2(1920, 1080))) and is_zero_approx(MenuFrame.pad_for(Vector2(1280, 1024))),
 			"16:9 and narrower screens are not framed")
 	_check(is_equal_approx(MenuFrame.pad_for(Vector2(2560, 720)), 640.0), "a 32:9 screen keeps its middle 16:9")
+	_check(is_equal_approx(MenuFrame.scale_for(Vector2(1600, 900), 0.5), 0.5), "a screen's size setting is its scale")
+	_check(absf(MenuFrame.scale_for(Vector2(1600, 900), 1.5) - 1600.0 / 1152.0) < 0.001,
+			"a screen stops growing once its layout would not fit (x%.3f)" % MenuFrame.scale_for(Vector2(1600, 900), 1.5))
+	for k: StringName in GameSettings.SCREEN_SIZES:
+		_check(GameSettings.DEFAULTS.has(k) and is_equal_approx(float(GameSettings.value(k)), 1.0), "%s starts at 100%%" % k)
 	var old: Vector2i = get_tree().root.size
 	get_tree().root.size = Vector2i(3440, 1440)
 	for i: int in 2:
@@ -584,6 +596,13 @@ func test_menu_frame() -> void:
 			"the lobby sits in a centered 16:9 area on an ultrawide (%s in %s)" % [r, vp])
 	var back: Rect2 = (room.get_node(^"Backdrop") as Control).get_global_rect()
 	_check(absf(back.position.x) < 1.0 and absf(back.size.x - vp.x) < 1.0, "its backdrop fills the whole screen (%s)" % back)
+	# Interface > Sizes: the lobby's own size shrinks it, and it still covers the screen.
+	GameSettings.set_value(&"size_lobby", 0.8)
+	await get_tree().process_frame
+	r = room.get_global_rect()
+	_check(is_equal_approx(room.scale.x, 0.8) and absf(r.size.y - vp.y) < 1.0 and absf(r.get_center().x - vp.x * 0.5) < 1.0,
+			"the lobby's size setting scales it and it still fills the height, centered (%s, x%.2f)" % [r, room.scale.x])
+	GameSettings.set_value(&"size_lobby", 1.0)
 	room.free()
 	get_tree().root.size = old
 	await get_tree().process_frame

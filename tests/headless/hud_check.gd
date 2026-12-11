@@ -35,6 +35,7 @@ func _ready() -> void:
 	await _bubble_vignette()
 	await _death_screen()
 	await _minimap()
+	await _sizes()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -804,3 +805,21 @@ func _name_tags() -> void:
 		await get_tree().process_frame
 	_check(tag != null and not tag.visible, "name tag: hidden once the crosshair leaves")
 	other.free()
+
+
+## Interface > Sizes: the HUD size grows the panels around their corner; the crosshair keeps its size.
+func _sizes() -> void:
+	var hp := _hud.health_ammo.get_node(^"HealthPanel") as Control
+	var before: Rect2 = hp.get_global_rect()
+	var corner: Vector2 = before.position + Vector2(0, before.size.y)
+	GameSettings.set_value(&"size_hud", 1.4)
+	GameSettings.set_value(&"size_scoreboard", 0.7)
+	await get_tree().process_frame
+	var r: Rect2 = hp.get_global_rect()
+	_check(is_equal_approx(hp.scale.x, 1.4) and (r.position + Vector2(0, r.size.y)).distance_to(corner) < 1.0,
+			"HUD size grows the health panel around its bottom-left corner (%s -> %s)" % [before, r])
+	_check(is_equal_approx(_hud.scoreboard.scale.x, 0.7) and is_equal_approx(_hud.crosshair.scale.x, 1.0),
+			"the scoreboard has its own size; the crosshair keeps its own")
+	GameSettings.set_value(&"size_hud", 1.0)
+	GameSettings.set_value(&"size_scoreboard", 1.0)
+	await get_tree().process_frame

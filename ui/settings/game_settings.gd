@@ -49,6 +49,18 @@ const UI_REF_HEIGHT: float = 1080.0  ## the window height the UI is tuned at
 const UI_REF_SCALE: float = 1.2  ## canvas-to-window scale at UI_REF_HEIGHT (keter, 2026-12-11: about 12% smaller than the old 1.36)
 const UI_SCALE_MIN: float = 0.5
 const UI_SCALE_MAX: float = 1.25
+## Interface > Sizes (docs/decisions/2026-12-11-ui-scaling-settings.md): a size per screen, times the
+## overall size. A screen stops growing once it would no longer fit (MenuFrame.scale_for).
+const SCREEN_SIZES: Dictionary = {
+	&"size_main_menu": "Main menu and pause menu",
+	&"size_lobby": "Lobby",
+	&"size_settings": "Settings",
+	&"size_loadout": "Loadout picker (in a match)",
+	&"size_scoreboard": "Scoreboard",
+	&"size_hud": "HUD",
+}
+const SCREEN_SIZE_MIN: float = 0.5
+const SCREEN_SIZE_MAX: float = 1.5
 ## Damage numbers' and name tags' sizes, times their own base sizes (DamageNumbers.font_size,
 ## NameTags.font_size). Both start at 125%.
 const DAMAGE_NUMBER_SIZE_MIN: float = 0.5
@@ -112,6 +124,8 @@ static var max_fps: int = 0
 static var render_scale: float = 1.0
 ## How big menus and the HUD are, on top of the size picked for the window (ui_scale_for).
 static var ui_scale: float = 1.0
+## Each screen's own size on top of ui_scale (Interface > Sizes), by setting name; see SCREEN_SIZES.
+static var screen_sizes: Dictionary = {}
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var antialiasing: int = 3  ## VideoQuality.ANTIALIASING (MSAA 2x + FXAA)
 static var upscaler: int = 0  ## VideoQuality.UPSCALERS, used when the render scale is under 100%
@@ -167,6 +181,8 @@ static var _defaults: Dictionary = {}
 
 ## A setting by name (the settings screen's rows).
 static func value(setting: StringName) -> Variant:
+	if SCREEN_SIZES.has(setting):
+		return float(screen_sizes.get(setting, 1.0))
 	match setting:
 		&"sensitivity": return sensitivity
 		&"ads_sensitivity": return ads_sensitivity
@@ -233,6 +249,9 @@ static func value(setting: StringName) -> Variant:
 
 static func set_value(setting: StringName, v: Variant) -> void:
 	revision += 1
+	if SCREEN_SIZES.has(setting):
+		screen_sizes[setting] = clampf(float(v), SCREEN_SIZE_MIN, SCREEN_SIZE_MAX)
+		return
 	match setting:
 		&"sensitivity": sensitivity = float(v)
 		&"ads_sensitivity": ads_sensitivity = float(v)
@@ -311,6 +330,8 @@ const DEFAULTS: Dictionary = {
 	&"minimap_show": true, &"minimap_size": 1.0, &"minimap_zoom": 1.0, &"minimap_rotate": true,
 	&"minimap_centered": true, &"minimap_icon_scale": 1.0, &"minimap_shape": 0, &"minimap_opacity": 0.9,
 	&"volume_master": 1.0, &"volume_sfx": 1.0, &"volume_music": 1.0,
+	&"size_main_menu": 1.0, &"size_lobby": 1.0, &"size_settings": 1.0, &"size_loadout": 1.0,
+	&"size_scoreboard": 1.0, &"size_hud": 1.0,
 }
 
 
@@ -412,6 +433,8 @@ static func load_file() -> void:
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
 	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
+	for k: StringName in SCREEN_SIZES:
+		screen_sizes[k] = float(cfg.get_value("interface", String(k), value(k)))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	antialiasing = int(cfg.get_value("video", "antialiasing", antialiasing))
 	upscaler = int(cfg.get_value("video", "upscaler", upscaler))
@@ -489,6 +512,8 @@ static func save() -> void:
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "ui_scale", ui_scale)
+	for k: StringName in SCREEN_SIZES:
+		cfg.set_value("interface", String(k), value(k))
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "antialiasing", antialiasing)
 	cfg.set_value("video", "upscaler", upscaler)
@@ -547,6 +572,8 @@ static func clamp_values() -> void:
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
+	for k: StringName in SCREEN_SIZES:
+		screen_sizes[k] = clampf(float(value(k)), SCREEN_SIZE_MIN, SCREEN_SIZE_MAX)
 	minimap_size = clampf(minimap_size, MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
 	minimap_zoom = clampf(minimap_zoom, MINIMAP_ZOOM_MIN, MINIMAP_ZOOM_MAX)
 	minimap_icon_scale = clampf(minimap_icon_scale, MINIMAP_ICON_MIN, MINIMAP_ICON_MAX)

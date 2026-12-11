@@ -144,7 +144,19 @@ func _on_scores_changed() -> void:
 		refresh_scoreboard()
 
 
+## Interface > Sizes: the HUD's panels and the scoreboard, each grown around the corner it is pinned
+## to. Not the crosshair, minimap, damage numbers or name tags (they have their own sizes).
+func _apply_sizes() -> void:
+	var hud: float = float(GameSettings.value(&"size_hud"))
+	for c: Control in [_readout, kill_feed, ffa_bar, ability_bar, health_ammo.get_node(^"HealthPanel"),
+			health_ammo.get_node(^"AmmoPanel"), tag_hud.get_node(^"Clock"), tag_hud.get_node(^"PhaseText"),
+			tag_hud.get_node(^"Scores"), tag_hud.get_node(^"Announce")]:
+		MenuFrame.around_anchor(c, hud)
+	MenuFrame.around_anchor(scoreboard, float(GameSettings.value(&"size_scoreboard")))
+
+
 func _process(_delta: float) -> void:
+	_apply_sizes()
 	var held: bool = scores != null and InputMap.has_action(PlayerInput.SCOREBOARD_ACTION) 			and Input.is_action_pressed(PlayerInput.SCOREBOARD_ACTION) and not PlayerInput.menu_open
 	if held and not scoreboard.visible:
 		refresh_scoreboard()
