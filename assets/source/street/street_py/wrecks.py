@@ -1077,12 +1077,34 @@ def statue():
 
 
 def dumpster():
-    """A steel dumpster (2.0 x 1.25 x 1.5 m, solid): ribbed green sides with fork pockets, a
-    sloped top with one plastic lid flung back and one shut, casters, rust at the seams, a tag,
-    bags and a pizza box spilling over, a stain running out from under it."""
-    rb("Bin", -0.95, 0.95, 0.16, 1.12, -0.55, 0.55, 0.03, "dump_green")
-    _hull("Top", [(x, y, z) for x in (-0.95, 0.95) for (y, z) in ((1.1, -0.55), (1.12, -0.55), (1.1, 0.55), (1.42, 0.55))], "dump_green", False)
-    rb("Rim", -0.98, 0.98, 1.08, 1.14, -0.58, 0.58, 0.02, "frame")
+    """A steel dumpster (2.0 x 1.25 x 1.5 m). A real open bin: a floor and four 4 cm walls (the
+    sides rise with the sloped top), a rim bar round the mouth and one between the two lids, the
+    inside stained dark and half full, so you look down into it past the open lid. Its collision
+    stays one solid block with the sloped top: nobody gets in. Ribbed green sides with fork
+    pockets, one plastic lid flung back and one shut, casters, rust at the seams, a tag, a stain
+    running out from under it."""
+    WT = 0.04
+    slope = math.degrees(math.atan2(0.3, 1.1))
+    rb("BinFloor", -0.95, 0.95, 0.16, 0.2, -0.55, 0.55, 0.012, "dump_green")
+    rb("BinFront", -0.95, 0.95, 0.2, 1.12, -0.55, -0.55 + WT, 0.012, "dump_green")
+    rb("BinBack", -0.95, 0.95, 0.2, 1.42, 0.55 - WT, 0.55, 0.012, "dump_green")
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * 0.95, sx * (0.95 - WT)))
+        _hull("BinSide", [(x, y, z) for x in (xa, xb) for (y, z) in ((0.2, -0.55 + WT), (1.131, -0.55 + WT), (0.2, 0.55 - WT), (1.409, 0.55 - WT))], "dump_green", False)
+    # the mouth: a rim bar along the low front and the high back, one down each sloped side and
+    # one between the lids
+    rb("Rim", -0.98, 0.98, 1.08, 1.14, -0.58, -0.5, 0.02, "frame")
+    rb("Rim", -0.98, 0.98, 1.38, 1.44, 0.5, 0.58, 0.02, "frame")
+    for x in (-0.955, 0.955):
+        bx("Rim", (x, 1.262, 0.0), (0.03, 0.028, 0.56), "frame", pitch=slope, r=0.012)
+    bx("RimMid", (0.0, 1.262, 0.0), (0.025, 0.022, 0.55), "frame", pitch=slope, r=0.01)
+    # the inside of the open half: grime up the walls, sludge on the floor, a tide line
+    bx("Grime", (0.47, 0.62, -0.55 + WT + 0.003), (0.43, 0.4, 0.003), "oil")
+    bx("Grime", (0.47, 0.76, 0.55 - WT - 0.003), (0.43, 0.54, 0.003), "oil")
+    bx("Grime", (0.95 - WT - 0.003, 0.66, 0.0), (0.003, 0.44, 0.5), "oil")
+    bx("Sludge", (0.0, 0.206, 0.0), (0.9, 0.006, 0.5), "oil")
+    for (x, y, w) in ((0.3, 1.02, 0.1), (0.62, 0.96, 0.14), (0.8, 1.05, 0.06)):
+        bx("GrimeRun", (x, y, -0.55 + WT + 0.0075), (w / 2, 0.07, 0.0015), "sludge")
     for x in (-0.6, -0.2, 0.2, 0.6):
         for sz in (-1, 1):
             rb("Rib", x - 0.035, x + 0.035, 0.22, 1.06, sz * 0.55 - 0.03, sz * 0.55 + 0.03, 0.015, "dump_green")
@@ -1096,9 +1118,8 @@ def dumpster():
             tb("Caster", (sx * 0.78 - 0.03, 0.08, sz * 0.42), (sx * 0.78 + 0.03, 0.08, sz * 0.42), 0.08, "rubber", 10)
             bx("CasterFork", (sx * 0.78, 0.15, sz * 0.42), (0.045, 0.035, 0.03), "frame")
     # lids: the left one shut on the slope, the right one flung back behind
-    slope = math.degrees(math.atan2(0.3, 1.1))
-    bx("Lid", (-0.48, 1.285, 0.0), (0.45, 0.02, 0.6), "dump_lid", pitch=slope, r=0.015)
-    bx("LidHandle", (-0.48, 1.155, -0.5), (0.12, 0.02, 0.03), "frame", pitch=slope)
+    bx("Lid", (-0.48, 1.305, 0.0), (0.45, 0.02, 0.6), "dump_lid", pitch=slope, r=0.015)
+    bx("LidHandle", (-0.48, 1.175, -0.5), (0.12, 0.02, 0.03), "frame", pitch=slope)
     at((0.48, 0.86, 0.6), pitch=-4.0)
     rb("LidBack", -0.45, 0.45, -0.58, 0.58, -0.02, 0.02, 0.015, "dump_lid")
     for x in (-0.3, 0.0, 0.3):
@@ -1106,7 +1127,7 @@ def dumpster():
     rb("LidBackLip", -0.45, 0.45, -0.6, -0.54, -0.035, 0.03, 0.012, "dump_lid")
     rb("LidBackHandle", -0.14, 0.14, -0.5, -0.44, 0.03, 0.075, 0.012, "frame")
     at()
-    at((-0.48, 1.285, 0.0), pitch=slope)
+    at((-0.48, 1.305, 0.0), pitch=slope)
     for x in (-0.3, 0.0, 0.3):
         rb("LidRib", x - 0.04, x + 0.04, 0.012, 0.045, -0.5, 0.5, 0.012, "dump_lid")
     at()
@@ -1116,13 +1137,15 @@ def dumpster():
     bx("Stencil", (-0.4, 0.8, 0.5825), (0.22, 0.05, 0.0015), "bag_white")
     bx("Stencil", (-0.4, 0.7, 0.5825), (0.14, 0.025, 0.0015), "bag_white")
     tb("HingeBar", (-0.95, 1.43, 0.56), (0.95, 1.43, 0.56), 0.02, "frame", 6)
-    rb("Inside", 0.05, 0.92, 1.0, 1.1, -0.5, 0.5, 0.01, "oil")
-    # the load: bags heaped out of the open side, a pizza box, a plank
-    blob("Bag", (0.35, 1.18, 0.1), 0.3, "bag", 4401, squash=0.75)
-    blob("Bag", (0.68, 1.16, -0.2), 0.24, "bag_white", 4402, squash=0.8)
-    blob("Bag", (0.55, 1.3, 0.28), 0.2, "bag", 4403, squash=0.8)
-    bx("PizzaBox", (0.3, 1.36, -0.3), (0.2, 0.02, 0.2), "card", yaw=20, roll=12)
-    bx("Plank", (0.75, 1.3, 0.1), (0.05, 0.45, 0.012), "card", roll=-14, pitch=8)
+    # the load, down inside: bags on the floor of the bin with more on top, half way up the
+    # walls; a pizza box on the heap, a plank stood in the corner and sticking out
+    for (k, (x, y, z, rr, mk)) in enumerate(((0.3, 0.2, -0.2, 0.3, "bag"), (0.6, 0.2, 0.18, 0.28, "bag_white"), (0.28, 0.2, 0.26, 0.26, "bag"),
+                                              (0.64, 0.2, -0.24, 0.24, "bag"), (0.48, 0.52, 0.02, 0.27, "bag"), (0.25, 0.5, -0.12, 0.2, "bag_white"),
+                                              (0.68, 0.5, 0.24, 0.2, "bag"), (-0.4, 0.2, 0.0, 0.3, "bag"), (-0.6, 0.2, 0.24, 0.24, "bag_white"))):
+        blob("Bag", (x, y, z), rr, mk, 4401 + k, squash=0.78)
+    bx("PizzaBox", (0.48, 0.7, 0.02), (0.2, 0.02, 0.2), "card", yaw=20, roll=5)
+    bx("Plank", (0.82, 0.95, 0.38), (0.05, 0.62, 0.012), "card", roll=-7, pitch=6)
+    tb("Bottle", (0.08, 0.242, -0.3), (0.1, 0.242, -0.44), 0.03, "sludge", 8)
     blob("BagDown", (1.2, 0.14, -0.35), 0.24, "bag", 4404, squash=0.7)
     blob("BagDown", (1.08, 0.1, -0.66), 0.19, "bag_white", 4405, squash=0.7)
     lathe("Can", [(0.033, 0.0), (0.04, 0.03), (0.033, 0.06)], "stop_red", 8, c=(-0.6, -0.8))

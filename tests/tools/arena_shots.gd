@@ -158,6 +158,10 @@ const SHOTS: Dictionary = {
 		"gnd_motel_back": [Vector3(18.5, 2.4, 28.5), Vector3(10.0, 0.2, 26.5), 80.0],
 		"gnd_south": [Vector3(13.5, 2.6, 28.5), Vector3(0.0, 0.0, 32.0), 80.0],
 		"gnd_walk": [Vector3(-19.0, 1.8, 4.6), Vector3(-26.0, 0.3, 4.6), 75.0],
+		# the caved roofs, looking down through the break from the roof beside it
+		"cave_motel": [Vector3(14.6, 10.8, 22.6), Vector3(11.4, 7.4, 20.4), 75.0],
+		"cave_motel_low": [Vector3(13.9, 8.8, 20.4), Vector3(10.6, 7.7, 20.4), 70.0],
+		"cave_cinema": [Vector3(23.9, 10.6, -12.6), Vector3(20.75, 7.6, -15.75), 75.0],
 		# the rooftop billboards: from the street they face, and close from the roof behind
 		"bb_cinema": [Vector3(1.5, 1.7, -4.0), Vector3(16.5, 10.5, -11.0), 70.0],
 		"bb_cinema_roof": [Vector3(23.5, 11.0, -6.0), Vector3(17.0, 10.0, -11.0), 70.0],

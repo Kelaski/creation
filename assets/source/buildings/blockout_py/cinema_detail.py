@@ -258,7 +258,7 @@ for x in (3.9, 7.3):
     tube("SpeakerCone", (x, 0.9, Z1 - T - 0.5), (x, 0.9, Z1 - T - 0.53), 0.28, "steel_dk", 12)
 
 # ---------------------------------------------------------------- the caved roof
-def _torn_edge(hole, y, seed):
+def _torn_edge(hole, y, seed, top):
     x0, x1, z0, z1 = hole
     r = rnd(seed)
     for (ax, e, u0, u1, s) in (("x", z0, x0, x1, -1), ("x", z1, x0, x1, 1), ("z", x0, z0, z1, -1), ("z", x1, z0, z1, 1)):
@@ -270,7 +270,18 @@ def _torn_edge(hole, y, seed):
             c = (mid, y - 0.14, e - s * jut / 2) if ax == "x" else (e - s * jut / 2, y - 0.14, mid)
             h = (L / 2, 0.12, jut / 2 + 0.06) if ax == "x" else (jut / 2 + 0.06, 0.12, L / 2)
             tip = r.uniform(8, 26) * (1 if s < 0 else -1)
-            obox("SlabEdge", c, h, "concrete", pitch=tip if ax == "x" else 0, roll=-tip if ax == "z" else 0)
+            # a broken piece of the slab itself: its concrete with the slab's own finish still
+            # on top (roofing on a roof, the floor's on a floor), both tipped about one center
+            pit, rol = (tip if ax == "x" else 0), (-tip if ax == "z" else 0)
+            obox("SlabEdge", (c[0], c[1] - 0.025, c[2]), (h[0], 0.095, h[2]), "city_concrete", pitch=pit, roll=rol, pivot=c)
+            obox("SlabEdgeTop", (c[0], c[1] + 0.095, c[2]), (h[0] + 0.004, 0.025, h[2] + 0.004), top, pitch=pit, roll=rol, pivot=c)
+            if top == "city_roof_tar" and r.random() < 0.45:   # torn roofing hanging in off the break
+                fl = r.uniform(0.18, 0.34)
+                fc = (mid, y - 0.03, e - s * (jut + fl / 2)) if ax == "x" else (e - s * (jut + fl / 2), y - 0.03, mid)
+                fh = (L / 2 - 0.04, 0.008, fl / 2) if ax == "x" else (fl / 2, 0.008, L / 2 - 0.04)
+                fp = (mid, y - 0.03, e - s * jut) if ax == "x" else (e - s * jut, y - 0.03, mid)
+                ft = r.uniform(25, 55) * (1 if s < 0 else -1)
+                obox("RoofFlap", fc, fh, "city_roof_tar", pitch=ft if ax == "x" else 0, roll=-ft if ax == "z" else 0, pivot=fp)
             if r.random() < 0.6:
                 p = (mid, y - 0.2, e) if ax == "x" else (e, y - 0.2, mid)
                 q = (p[0] + (0 if ax == "x" else -s * r.uniform(0.2, 0.5)), p[1] - r.uniform(0.3, 0.9), p[2] + (-s * r.uniform(0.2, 0.5) if ax == "x" else 0))
@@ -278,7 +289,7 @@ def _torn_edge(hole, y, seed):
             u += L
 
 
-_torn_edge(CAVE, ROOF, 8601)
+_torn_edge(CAVE, ROOF, 8601, "city_roof_tar")
 # the fallen roof: a heap of slab pieces and a bent truss across the middle seats
 with clutter("FallenRoof", col=("hull", ("RoofChunk",)), separate=True):
     obox("RoofChunk", (5.0, 0.35, 8.1), (1.0, 0.14, 0.8), "city_concrete", yaw=14, pitch=16)
