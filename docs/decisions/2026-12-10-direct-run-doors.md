@@ -18,3 +18,5 @@ This updates the When it flings and Swing time rows of `2026-12-05-faster-doors.
 Unchanged: Interact (E) toggles; a leaf never shoves anyone and swings back off a player it would
 shut on; Phantom (phasing) doesn't fling doors; host-authoritative and rolled back, joiners predict
 their own.
+
+2026-12-10, rebuilt small map: all 14 working doors swing a full 90 degrees both ways; `door_check` (m) now enforces it.

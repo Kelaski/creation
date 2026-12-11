@@ -111,6 +111,13 @@ var outer_length: float
 ## The playable area's edge: a BORDER_SIDES-gon with apothem border_radius whose facets face
 ## angle i * TAU / BORDER_SIDES -- exactly ArenaBorder's ring inner faces. Empty without a border.
 var border_poly: PackedVector2Array = PackedVector2Array()
+## Roundabouts (CityStreetSpec.roundabout_radius > 0): the center of every four-way crossing, the
+## ring road's outer radius and the center island's. RING_SIDES is the polygon the ring is built
+## as (vertices on the circle): meshes, collision and the curb all use ring_poly().
+const RING_SIDES: int = 64
+var roundabout_radius: float = 0.0
+var roundabout_island_radius: float = 0.0
+var roundabouts: PackedVector2Array = PackedVector2Array()
 
 var roads: Array[Road] = []  ## every spec road, north-south first, in spec order (check alive())
 ## Playable parts only (inside the border): the bounding rect of each piece's part inside
@@ -164,6 +171,16 @@ func _init(spec: CityStreetSpec) -> void:
 	_build_sidewalks()
 	_build_cells()
 	_build_blocks()
+	roundabout_radius = maxf(spec.roundabout_radius, 0.0)
+	roundabout_island_radius = clampf(spec.roundabout_island_radius, 0.0, roundabout_radius)
+	if roundabout_radius > 0.0:
+		var reach: float = roundabout_radius + 1.0
+		for p: Vector2 in intersections:
+			var arms: int = 0
+			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				arms += 1 if _in_any(full_road_rects, p + d * reach) else 0
+			if arms == 4:
+				roundabouts.append(p)
 
 
 func half_w() -> float:
@@ -571,14 +588,31 @@ func _in_any(rects: Array[Rect2], p: Vector2) -> bool:
 	return false
 
 
-## Playable road only: false past the border.
+## The ring road of roundabout `index` as a polygon (RING_SIDES vertices on the circle).
+func ring_poly(index: int) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for s: int in RING_SIDES:
+		var a: float = TAU * float(s) / float(RING_SIDES)
+		out.append(roundabouts[index] + Vector2(cos(a), sin(a)) * roundabout_radius)
+	return out
+
+
+## How far p is outside the nearest roundabout's ring road (negative inside it); INF without one.
+func ring_gap(p: Vector2) -> float:
+	var d: float = INF
+	for c: Vector2 in roundabouts:
+		d = minf(d, p.distance_to(c) - roundabout_radius)
+	return d
+
+
+## Playable road only: false past the border. A roundabout's ring counts.
 func is_on_road(p: Vector2) -> bool:
-	return inside_border(p) and _in_any(full_road_rects, p)
+	return inside_border(p) and (_in_any(full_road_rects, p) or ring_gap(p) < 0.0)
 
 
 ## Playable sidewalk only: false past the border.
 func is_on_sidewalk(p: Vector2) -> bool:
-	return inside_border(p) and not _in_any(full_road_rects, p) and _in_any(full_sidewalk_rects, p)
+	return inside_border(p) and not _in_any(full_road_rects, p) and ring_gap(p) >= 0.0 and _in_any(full_sidewalk_rects, p)
 
 
 ## Non-sidewalk cells within one bevel_run (L-infinity) of the rect, as Vector2i cell indices.
@@ -609,6 +643,7 @@ func sidewalk_height(p: Vector2) -> float:
 		var dx: float = maxf(maxf(xs[k.x] - p.x, p.x - xs[k.x + 1]), 0.0)
 		var dz: float = maxf(maxf(zs[k.y] - p.y, p.y - zs[k.y + 1]), 0.0)
 		d = minf(d, maxf(dx, dz))
+	d = minf(d, ring_gap(p))  # the curb round a roundabout
 	return curb_height * clampf(d / bevel_run, 0.0, 1.0)
 
 

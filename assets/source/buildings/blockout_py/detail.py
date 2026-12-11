@@ -902,6 +902,19 @@ def stairs(axis, l0, l1, s0, s1, y0, y1, mk="city_concrete", nose="steel_dk", ri
             box("Nosing", e0, e1, top - 0.025, top + 0.008, l0 + 0.03, l1 - 0.03, nose, collide=False)
 
 
+def rbox(base, x0, x1, y0, y1, z0, z1, r, mk, seg=3):
+    """A box with rounded edges and corners (convex: one hull)."""
+    pts = []
+    for (sx, cx) in ((-1, x0 + r), (1, x1 - r)):
+        for (sy, cy) in ((-1, y0 + r), (1, y1 - r)):
+            for (sz, cz) in ((-1, z0 + r), (1, z1 - r)):
+                for a in range(seg + 1):
+                    for b in range(seg + 1):
+                        th, ph = (math.pi / 2) * a / seg, (math.pi / 2) * b / seg
+                        pts.append((cx + sx * r * math.cos(th) * math.cos(ph), cy + sy * r * math.sin(th), cz + sz * r * math.cos(th) * math.sin(ph)))
+    return _hull(base, pts, mk, False)
+
+
 # ---------------------------------------------------------------------------- roof / yard clutter
 class clutter:
     """Groups what is built inside `with clutter("ACUnit", col=...):` (ruling R23, task CC).

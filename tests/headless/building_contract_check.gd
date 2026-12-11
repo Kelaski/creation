@@ -69,7 +69,7 @@ const CLUTTER_OVERHEAD: Dictionary[String, Array] = {
 		"ClutterCol_Condenser_1", "ClutterCol_RoofAC_1", "ClutterCol_Dish_1"],
 	"library": ["ClutterCol_RoofAC_1"],
 	"arcade": ["ClutterCol_WallAC_1", "ClutterCol_WallAC_2"],
-	"corner_store": [], "house_north": [], "bungalow": [],
+	"corner_store": [], "house_north": [], "bungalow": [], "fire_station": [], "motel": [], "gas_station": ["ClutterCol_WindowAC_1"], "laundromat": ["ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2"], "diner": ["ClutterCol_WindowAC_1"],
 	"dome_depot": ["ClutterCol_Canopy_1", "ClutterCol_Canopy_2", "ClutterCol_Canopy_3"],
 	"planetarium_dome": ["ClutterCol_Hood_1", "ClutterCol_Hood_2"], "round_bun": ["ClutterCol_DoorHood_1"],
 }
@@ -84,6 +84,23 @@ const CLUTTER_BODIES: Dictionary[String, Array] = {
 	"arcade": ["ClutterCol_TrashBags_1", "ClutterCol_WallAC_1", "ClutterCol_WallAC_2", "ClutterCol_RoofAC_1",
 		"ClutterCol_RoofDuct_1", "ClutterCol_RoofVent_1", "ClutterCol_RoofVent_2", "ClutterCol_RoofVent_3",
 		"FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "ClutterCol_GlassDoor_1", "ClutterCol_BackDoor_1"],
+	# The wrecked engine in the east bay; heaps at the blown bay (1, 2), the back hole (3, 4), the
+	# torn corner (5 on floor 3, 6 in the alley) and under the caved floor (7).
+	# Wall AC units on the back and east walls; heaps at the blown walls, the torn corner and the cave-in.
+	"motel": ["FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7", "FloorClutterCol_Rubble_8"],
+	# Booths, the counter with its stools, the back bar, the range and prep table, the fallen roof
+	# slab, a wall AC unit; heaps at the blown end wall and under the caved roof.
+	"diner": ["ClutterCol_BackBar_1", "ClutterCol_Booth_1", "ClutterCol_Booth_2", "ClutterCol_Counter_1", "ClutterCol_FallenRoof_1", "ClutterCol_HoodStack_1", "ClutterCol_PrepTable_1", "ClutterCol_Range_1", "ClutterCol_WindowAC_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
+	# Pumps and the price pylon out front; the wrecked car, bench and tire stack in the bays; a wall
+	# AC unit; heaps at the blown back wall and under the caved roof.
+	"gas_station": ["ClutterCol_Car_1", "ClutterCol_Pump_1", "ClutterCol_Pump_2", "ClutterCol_Pylon_1", "ClutterCol_TireStack_1", "ClutterCol_WindowAC_1", "ClutterCol_Workbench_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
+	# Washers, dryers, the folding table, a cart and the fallen bathtub in the wash hall; wall AC
+	# units; heaps at the blown walls, the torn corner and under the caved floor.
+	"laundromat": ["ClutterCol_Cart_1", "ClutterCol_Dryers_1", "ClutterCol_FoldTable_1", "ClutterCol_KitchenTable_1", "ClutterCol_Tub_1", "ClutterCol_Washers_1", "ClutterCol_Washers_2", "ClutterCol_WindowAC_1", "ClutterCol_WindowAC_2", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3", "FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6"],
+	# The torn screen, the fallen roof over the middle seats, the box office; heaps at the blown wall.
+	"cinema": ["ClutterCol_BoothBench_1", "ClutterCol_BoxOffice_1", "ClutterCol_FallenRoof_1", "ClutterCol_Projector_1", "ClutterCol_Screen_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3"],
+	"fire_station": ["ClutterCol_Engine_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
+		"FloorClutterCol_Rubble_4", "FloorClutterCol_Rubble_5", "FloorClutterCol_Rubble_6", "FloorClutterCol_Rubble_7"],
 	# Q3 damage: the wreck of the fallen corner by the till (Rubble_2) and under the caved stockroom
 	# roof (Rubble_3).
 	"corner_store": ["FloorClutterCol_RubbleLot_1", "FloorClutterCol_Rubble_1", "FloorClutterCol_Rubble_2", "FloorClutterCol_Rubble_3",
@@ -124,7 +141,7 @@ func _clutter_bodies() -> void:
 				continue
 			if b.is_overhead_clutter(sb):
 				overhead.append(String(n.name))
-			elif not b._in_carrier(n.get_child(0)):
+			elif not b._in_carrier(n.get_child(0)) and (b.heaps_in_footprint or not String(n.name).begins_with(Building.FLOOR_CLUTTER_COL)):
 				counted += 1
 		overhead.sort()
 		var want_over: Array = (CLUTTER_OVERHEAD.get(nm, []) as Array).duplicate()
@@ -349,17 +366,31 @@ const SIGN_STYLES: Dictionary[String, StringName] = {
 	"bungalow": &"yard",
 	"corner_store": &"awning",
 	"library": &"wall",
+	"fire_station": &"firehouse",
+	"motel": &"vacancy",
+	"diner": &"coffee",
+	"gas_station": &"wrench",
+	"laundromat": &"bubbles",
+	"cinema": &"rialto",
 	"planetarium_dome": &"pole",
 	"dome_depot": &"roof_letters",
 	"round_bun": &"pole",
 	"test_block": &"wall",
+	# One facade carrier per medium / large building (2026-12-10-small-map-redesign.md, Q2).
+	"mall": &"fin", "theater": &"marquee", "bank": &"brass", "parking_garage": &"enamel",
+	"office_tower": &"channel", "housing_slab": &"cast", "stepped_block": &"tile",
+	"school_brutal": &"letterboard", "nightclub_bunker": &"hatch", "casino": &"arch",
+	"courthouse": &"frieze", "library_grand": &"pediment", "museum": &"banner",
+	"sports_hall": &"scoreboard", "arcade_tilt": &"pixel",
 }
+## Maps where no two buildings may carry the same sign shape (the small one is being rebuilt).
+const UNIQUE_SIGN_MAPS: PackedStringArray = ["res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
 const FACE_TOL: float = 0.05
 ## The label spans at least this share of the face's width or height (sized to it, not a speck).
 const FACE_FILL_MIN: float = 0.6
 const GROUND_TOL: float = 0.05
 const GROUNDED_STYLES: Array[StringName] = [&"yard", &"mailbox"]
-const SOLID_STYLES: Array[StringName] = [&"monument", &"pole"]
+const SOLID_STYLES: Array[StringName] = [&"monument", &"pole", &"rialto"]   # the rialto's blade stands off its wall on brackets
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 
 
@@ -370,7 +401,18 @@ func _sign_carriers() -> void:
 		var c: SignCarrier = ps.instantiate() as SignCarrier if ps != null else null
 		_check(c != null and c.face() != null and c.face_size().x > 0.0 and c.face_size().y > 0.0, "style %s: its carrier scene is a SignCarrier with a face (%s)" % [style, c.face_size() if c != null else "missing"])
 		if c != null:
+			add_child(c)
+			# Every lamp marker in the model carries a real light, in the sign's time-of-day group.
+			var marks: Array[Node] = c.find_children(SignCarrier.LAMP_PREFIX + "*", "Node3D", true, false)
+			var lit: Array[Light3D] = c.lamps()
+			var grouped: int = 0
+			for l: Light3D in lit:
+				if l.is_in_group(SignCarrier.LAMP_GROUP) and l.position.is_zero_approx():
+					grouped += 1
+			_check(lit.size() == marks.size() and grouped == lit.size(), "style %s: each of its %d lamps holds a light in %s, at the lamp (%d lights, %d right)" % [style, marks.size(), SignCarrier.LAMP_GROUP, lit.size(), grouped])
+			remove_child(c)
 			c.free()
+	_unique_signs()
 	for scene_name: String in SIGN_STYLES:
 		var b: Building = (load("res://props/buildings/%s.tscn" % scene_name) as PackedScene).instantiate() as Building
 		b.position = Vector3(-40.0, 0.0, 40.0)
@@ -492,6 +534,27 @@ func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
 			if chord:
 				worst_what = "%s on the chord at %.1f deg, a %.2f..%.2f y %.2f..%.2f" % [kind, rad_to_deg(float(r[3])), a0, a1, y0, y1]
 	_check(bad == 0, "%s: every frame, sill, lintel and architrave stands %.0f cm proud of its wall (%d records, %d rays, %d short; lowest %.3f m: %s)" % [nm, PROUD_MIN * 100.0, faces.size(), samples, bad, worst, worst_what])
+
+
+## On the medium and large maps every building has its own sign shape.
+func _unique_signs() -> void:
+	var scene_re: RegEx = RegEx.create_from_string("res://props/buildings/([a-z_0-9]+)[.]tscn")
+	var style_re: RegEx = RegEx.create_from_string("(?m)^sign_style = &\"([a-z_]+)\"")
+	for map: String in UNIQUE_SIGN_MAPS:
+		var seen: Dictionary[String, String] = {}
+		var clashes: PackedStringArray = []
+		var done: Dictionary[String, bool] = {}
+		for m: RegExMatch in scene_re.search_all(FileAccess.get_file_as_string(map)):
+			var scene_name: String = m.get_string(1)
+			if done.has(scene_name):
+				continue
+			done[scene_name] = true
+			var sm: RegExMatch = style_re.search(FileAccess.get_file_as_string("res://props/buildings/%s.tscn" % scene_name))
+			var style: String = sm.get_string(1) if sm != null else "wall"
+			if seen.has(style):
+				clashes.append("%s and %s (%s)" % [seen[style], scene_name, style])
+			seen[style] = scene_name
+		_check(clashes.is_empty() and done.size() > 0, "%s: every building has its own sign shape (%d buildings; clashes: %s)" % [map.get_file(), done.size(), ", ".join(clashes)])
 
 
 func _sign_carrier(b: Building, scene_name: String) -> void:
