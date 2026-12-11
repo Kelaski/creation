@@ -44,6 +44,10 @@ func _lobby() -> void:
 		Lobby.roster[id] = e
 	room.refresh()
 	await _shot("lobby_friends.png")
+	var loadout := LoadoutScreen.new()  # the in-match one
+	add_child(loadout)
+	await _shot("loadout_screen.png")
+	loadout.free()
 	(room.get_node(^"%ChangeMatch") as Button).pressed.emit()
 	await _shot("lobby_settings.png")
 	(room.get_node(^"%MatchDone") as Button).pressed.emit()

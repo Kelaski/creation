@@ -5,7 +5,7 @@
 - The sniper's scope has a small red dot in the center. You can turn it off in Settings > Crosshair.
 
 **Changed**
-- The lobby is tidier: players and your color on the left, your loadout on the right, and the match in one line at the top. The host's Change button opens all match settings, grouped by mode, map, rules and privacy.
+- The lobby is tidier: players and your color on the left, your loadout on the right, and the match in one line at the top. The host's Change button opens all match settings, grouped by mode, map, rules and privacy. The loadout has more room and smaller buttons, so you see every weapon and ability at once, in matches too.
 - Your first-person hands are now the same color as your character, including your team's color in Tag.
 - The sniper's bullet trail stays visible a little longer.
 

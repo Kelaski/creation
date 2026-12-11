@@ -88,7 +88,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 14
 
 [node name="LeftPanel" type="PanelContainer" parent="Margin/Root/Columns" unique_id=1612134267]
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(400, 0)
 layout_mode = 2
 
 [node name="LeftScroll" type="ScrollContainer" parent="Margin/Root/Columns/LeftPanel" unique_id=816131940]
@@ -125,11 +125,6 @@ size_flags_horizontal = 3
 
 [node name="LoadoutBox" type="VBoxContainer" parent="Margin/Root/Columns/LoadoutPanel" unique_id=2012725290]
 layout_mode = 2
-
-[node name="LoadoutHead" type="Label" parent="Margin/Root/Columns/LoadoutPanel/LoadoutBox" unique_id=2095248866]
-layout_mode = 2
-theme_type_variation = &"SectionLabel"
-text = "LOADOUT"
 
 [node name="LoadoutScroll" type="ScrollContainer" parent="Margin/Root/Columns/LoadoutPanel/LoadoutBox" unique_id=230085805]
 layout_mode = 2
