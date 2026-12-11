@@ -126,14 +126,13 @@ cmd_build() {
 
 	echo "== importing (first run takes a while)"
 	"$GODOT" --headless --path "$WT" --import >"$stage/import.log" 2>&1 || true
-	# Exports run with a renderer (no --headless): the presets' shader baker (shader_baker/enabled)
-	# only bakes when the editor has a RenderingDevice, and silently skips under --headless. A
-	# Godot window opens for each export.
+	# Exports run headless: no shader baking (it skips under --headless, and it never shortened the
+	# first-draw stall; docs/decisions/2026-12-03-windows-renderer.md). The map warm-up covers it.
 	echo "== exporting Windows"
-	"$GODOT" --path "$WT" --export-release "Windows Desktop" "$stage/windows/creation.exe" \
+	"$GODOT" --headless --path "$WT" --export-release "Windows Desktop" "$stage/windows/creation.exe" \
 		>"$stage/export_windows.log" 2>&1 || { tail -30 "$stage/export_windows.log"; die "Windows export failed"; }
 	echo "== exporting Linux"
-	"$GODOT" --path "$WT" --export-release "Linux" "$stage/linux/creation.x86_64" \
+	"$GODOT" --headless --path "$WT" --export-release "Linux" "$stage/linux/creation.x86_64" \
 		>"$stage/export_linux.log" 2>&1 || { tail -30 "$stage/export_linux.log"; die "Linux export failed"; }
 
 	# Steam reads the app id from steam_appid.txt next to the binary when the game isn't started
