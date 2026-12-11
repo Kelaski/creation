@@ -151,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The host's settings in one line ("Free for all · First to 25 · 10 min · Small map · Random time").
+## The host's settings in one line ("Free for all · First to 25 · 10 min · Small map · Random start time").
 func match_summary() -> String:
 	var st: Dictionary = Lobby.settings
 	var parts: PackedStringArray = PackedStringArray()
@@ -167,9 +167,12 @@ func match_summary() -> String:
 	else:
 		parts.append("Tag")
 	parts.append("%s map" % str(st["map"]).capitalize())
-	parts.append(str(st.get("time_of_day", Lobby.TOD_RANDOM)).capitalize() + " time")
-	if st.get("tod_cycle", false) == true and str(st.get("time_of_day", Lobby.TOD_RANDOM)) != "overcast":
+	var tod: String = str(st.get("time_of_day", Lobby.TOD_RANDOM))
+	if st.get("tod_cycle", false) == true and tod != "overcast":
+		parts.append(tod.capitalize() + " start time")  # the cycle moves it on from there
 		parts.append("Day/night cycle")
+	else:
+		parts.append(tod.capitalize() + " time")
 	return " · ".join(parts)
 
 
