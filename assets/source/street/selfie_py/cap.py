@@ -72,7 +72,10 @@ def brimlayer(n,t0,t1,c,k_,e0=0,e1=1.0):   # k_: the side that shows (the two la
         bm.faces.new((g[i,NV,0],g[i+1,NV,0],g[i+1,NV,1],g[i,NV,1])); bm.faces.new((g[i,0,0],g[i+1,0,0],g[i+1,0,1],g[i,0,1]))
     for i in (0,NU):
         for j in range(NV): bm.faces.new((g[i,j,0],g[i,j+1,0],g[i,j+1,1],g[i,j,1]))
-    bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-4); return mk(n,bm,c)
+    bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-4); bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
+    up=sum((f.normal*f.calc_area() for f in bm.faces),V((0,0,0))).dot(U)   # an open sheet: the recalculation can leave it inside out
+    if (up>0)!=(k_==1): bmesh.ops.reverse_faces(bm,faces=bm.faces[:])
+    return mk(n,bm,c,fixn=False)
 brimlayer("cap_brim",.0005,.0040,"black",1); brimlayer("cap_under",-.0030,.0006,"amber",0,e1=.985)
 CT_=bvh(cap)
 pl=cam_place(CT_,HP)

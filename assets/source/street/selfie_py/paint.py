@@ -1,5 +1,5 @@
 # Last stage: drop what can never be seen, close the garment openings, thin the meshes, then paint:
-# faded paint over a bronze casting, chipped down to the metal along smooth cut lines.
+# faded, weathered paint.
 def swl(n): return PAL[n][:3]
 def bm_of(o): b=bmesh.new(); b.from_mesh(o.data); return b
 def put(o,b): b.to_mesh(o.data); b.free()
@@ -56,6 +56,7 @@ for n,r in THIN.items():
 el={s:J["lowerarm01."+s] for s in "RL"}; sh={s:J["upperarm01."+s][0] for s in "RL"}
 hem_in(tee,lambda p:p.z<.90,.0035,.026,lambda c:V((0,0,1)))
 hem_in(tee,lambda p:1.1<p.z<1.45 and abs(p.x-.012)>.08,.0035,.035,lambda c:(sh["R"] if c.x<0 else sh["L"])-c)
+hem_in(tee,lambda p:p.z>1.40 and abs(p.x-.012)<.12,.003,.022,lambda c:V((0,0,-1)))   # the neck: nothing shows down the collar
 hem_in(jeans,lambda p:p.z<.30,.003,.03,lambda c:V((0,0,1)))
 COVER=[bvh(ob[n]) for n in ("tee","jeans","collar","cap","hair")]
 cull(skin,COVER); cull(jeans,[COVER[0]],keep=1)
@@ -69,32 +70,13 @@ eyeC=V((hx,J["eye.R"][0].y,eyez))
 def face_zone(p): return (p-(eyeC+V((0,-.02,-.035)))).length<.105 and p.y<eyeC.y+.05
 PRC=pt_(qp((.5,.62)))[0]
 def print_zone(p): return max(0,1-(p-PRC).length/.17)
-WEAR={"skin":-.10,"tee":-.02,"collar":-.02,"jeans":.0,"cap":-.05,"cap_brim":.02,"cap_under":-.20,"sole":.05,"strap":-.06,"hair":-.20}
-THR=.36
-def chipf(o):
-    n=o.name; w=next((WEAR[k] for k in sorted(WEAR,key=len,reverse=True) if n.startswith(k)),None)
-    if w is None: return None
-    def f(p,nn,cv):
-        v=fbm(p,15,3)*.8+fbm(p,5,11)*.55+w+min(.14,max(-.1,-cv*.5)); 
-        if n=="tee": v+=.07*math.exp(-((p.z-TEE_HEM)/.03)**2)+.06*math.exp(-((nn.z-.6)/.3)**2)
-        if n=="jeans": v+=.10*math.exp(-((p.z-.50)/.07)**2)*(1 if nn.y<0 else 0)
-        if n=="skin" and (face_zone(p) or p.z>1.45): v-=.35
-        if n=="tee": v-=.5*print_zone(p)
-        return v-THR
-    return f
 CUFF_Z=min(v.co.z for v in jeans.data.vertices)
 TEE_HEM=min(v.co.z for v in tee.data.vertices)
-def isocut(b,lay,f,fine=False):
+def isocut(b,lay,f):
     """cuts the mesh along f=0, so a region's edge is a smooth line and not a stair of triangles"""
     b.normal_update(); val={}
-    if fine:
-        F0={v:f(v.co,v.normal,0) for v in b.verts}
-        for _ in range(1):
-            es=[e for e in b.edges if e.calc_length()>.010 and min(abs(F0[e.verts[0]]),abs(F0[e.verts[1]]))<.10 and max(F0[e.verts[0]],F0[e.verts[1]])>-.16]
-            bmesh.ops.subdivide_edges(b,edges=es,cuts=1,use_grid_fill=False,smooth=0); bmesh.ops.triangulate(b,faces=[q for q in b.faces if len(q.verts)>3]); b.normal_update()
     for v in b.verts:
-        s=[v.normal.dot((e.other_vert(v).co-v.co).normalized()) for e in v.link_edges if (e.other_vert(v).co-v.co).length>1e-7]
-        val[v]=f(v.co,v.normal,sum(s)/len(s) if s else 0)
+        val[v]=f(v.co,v.normal)
     for e in b.edges:
         a,c=e.verts; x,y=val[a],val[c]
         if x*y<0:
@@ -114,7 +96,7 @@ def isocut(b,lay,f,fine=False):
         if sum(val[v] for v in fc.verts)>0: fc[lay]+=1
 def lime(p,nn):   # bird lime on what faces up: cap, shoulders, forearm
     return N3(p,16,16,40)*.8+N3(p,45,45,5)*.25-.36-(0 if nn.z>.45 else 1)
-def streak(p,nn):   # green runs the rain drew under chips and hems
+def streak(p,nn):   # gray runs the rain drew down the tee
     return N3(p,52,2.2,60)+.5*N3(p,7,3,14)-.60-(.25 if face_zone(p) else 0)-(.6*print_zone(p))-(1 if nn.z>.6 else 0)
 def pick(o,p,nn):
     """(swatch, gray) of sound paint at a point"""
@@ -128,15 +110,10 @@ def pick(o,p,nn):
     if n in("tee","collar"): return ("plaster_white",1.0) if fade>-.05 else (("white",.95) if fade>-.40 else ("white",.84))
     if n=="jeans":
         if p.z<CUFF_Z+.012 and N3(p,90,60,3)>-.1: return ("stone_dk",.85) if N3(p,160,60,8)>.1 else ("trim_charcoal",1.0)
-        d=N3(p,48,30,2)*.40+N3(p,150,110,8)*.45; th=0
+        th=0
         for s in "RL":
             side=V((hp[s].x*.45+kn[s].x*.55,-.08,.70)); r=math.hypot((p.x-side.x)/.055,(p.z-.66)/.20); th=max(th,math.exp(-r*r)*(1 if nn.y<-.2 else 0)); r=math.hypot((p.x-ank[s].x)/.05,(p.z-.30)/.16); th=max(th,.6*math.exp(-r*r)*(1 if nn.y<-.2 else 0))
-        x=d+th*.75
-        if x>.62: return ("steel_dk",1.0)
-        if x>.34: return ("trim_charcoal",1.0)
-        if x>.12: return ("denim",.46)
-        if x>-.12: return ("trim_charcoal",.55)
-        return ("trim_navy",.46)
+        return ("navy",.56+.22*th+.05*q)   # dark denim, worn lighter on thighs and shins (weave() mixes in the gray)
     if n.startswith("iris"): return (c,.72)
     if n.startswith("eye"): c="plaster_white"
     if n.startswith("eye") and p.z>J["eye."+n[3]][0].z+.0036: return (c,.46)
@@ -152,14 +129,17 @@ TS_=bvh(skin)
 hl=cam_place(TS_,HP)((462,727)); LIPC=hl[0]; LIPH=.0075
 CHEEK=[cam_place(TS_,HP)(q)[0] for q in ((330,600),(600,610))]+[cam_place(TS_,HP)((470,600))[0]]
 KNUCK=[k for k in J if k.startswith("finger") and k.split("-")[1][0]=="2"]
+def weave(b):
+    """the corners that take charcoal instead of navy: every other one, so the two blend into one even dark denim"""
+    gray={}
+    for v in b.verts:
+        k=sum(1 if gray[w] else -1 for w in (e.other_vert(v) for e in v.link_edges) if w in gray); gray[v]=k<0 or (k==0 and v.index%2==0)
+    return {v for v in b.verts if gray[v]}
 def cm(v): return max(.46,min(1.04,v))
 def paint_part(o):
-    b=bm_of(o); bmesh.ops.triangulate(b,faces=b.faces[:]); L1=b.faces.layers.int.new("chip"); L2=b.faces.layers.int.new("rim"); L3=b.faces.layers.int.new("lime"); L4=b.faces.layers.int.new("run")
-    cf=chipf(o)
-    if cf:
-        isocut(b,L1,cf,True); isocut(b,L2,lambda p,n,c:cf(p,n,c)+.034)
-        if o.name in("skin","tee","cap","jeans"): isocut(b,L4,lambda p,n,c:streak(p,n))
-    if o.name in("cap","cap_brim","tee","skin"): isocut(b,L3,lambda p,n,c:lime(p,n)-(1 if o.name=="skin" and (p.z>1.6 or p.z<.3) else 0))
+    b=bm_of(o); bmesh.ops.triangulate(b,faces=b.faces[:]); L3=b.faces.layers.int.new("lime"); L4=b.faces.layers.int.new("run")
+    if o.name=="tee": isocut(b,L4,streak)
+    if o.name in("cap","cap_brim","tee"): isocut(b,L3,lime)
     b.normal_update(); K=b.loops.layers.float_color.get("Col") or b.loops.layers.float_color.new("Col"); occ={}
     for v in b.verts:
         s=[v.normal.dot((e.other_vert(v).co-v.co).normalized()) for e in v.link_edges if (e.other_vert(v).co-v.co).length>1e-7]
@@ -168,19 +148,18 @@ def paint_part(o):
             if d.dot(v.normal)<=.08: continue
             if ALL_.ray_cast(v.co+v.normal*.003,d,.11)[0] is not None: hit+=1
         occ[v]=(1-.45*max(0,cv)+.10*max(0,-cv))*(1-.42*hit/AOH)*(1-.12*max(0,-v.normal.z))*(.80+.20*min(1,(v.co.z-FOOT)/.25))
-    cache={}
+    cache={}; b.verts.index_update(); gr=weave(b) if o.name=="jeans" else ()
     for f in b.faces:
-        chip,rim,lm,run=f[L1],f[L2],f[L3],f[L4]
+        lm,run=f[L3],f[L4]
         for l in f.loops:
             v=l.vert
-            if lm and not chip: s,g=("paper",.98)
-            elif chip: s,g=("bronze",.80) if N3(v.co,20,20,7)>-.2 else ("patina",.62)
-            elif rim: s,g=("stone_dk",.62) if o["c"]!="trim_white" else ("stone",.95)
-            elif run: s,g=("patina",.60) if o["c"]!="trim_white" else ("stone",.95)
+            if lm: s,g=("paper",.98)
+            elif run: s,g=("stone",.95)
             else:
                 if v not in cache: cache[v]=pick(o,v.co,v.normal)
                 s,g=cache[v]
-            g=cm(g*occ[v]); c=swl(s); l[K]=(c[0]*g,c[1]*g,c[2]*g,1)
+                if v in gr and s=="navy": s="trim_charcoal"
+            g=max(.50 if s=="navy" else 0,cm(g*occ[v])); c=swl(s); l[K]=(c[0]*g,c[1]*g,c[2]*g,1)
     put(o,b)
     o.data.materials.clear(); o.data.materials.append(VM)
 def all_tree():
@@ -200,7 +179,7 @@ for f in bm.faces: f.smooth=True
 bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERTS')
 fm=bpy.data.meshes.new("Figure"); bm.to_mesh(fm); bm.free()
 for o in list(PARTS.values()): bpy.data.objects.remove(o)
-for n in ("chip","rim","lime","run","scalp"):
+for n in ("lime","run","scalp"):
     if n in fm.attributes: fm.attributes.remove(fm.attributes[n])
 fm.materials.append(VM); fm.color_attributes.active_color=fm.color_attributes["Col"]; fm.color_attributes.render_color_index=0
 FIGURE=bpy.data.objects.new("Figure",fm); col.objects.link(FIGURE); print("figure",len(fm.polygons),"tris")

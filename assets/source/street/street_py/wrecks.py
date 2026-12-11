@@ -1085,7 +1085,7 @@ def statue():
 
 def selfie_statue():
     """A young man taking a mirror selfie, a tenth over life size (the founder's height) on the
-    statues' plinth (1.44 x 3.83 x 1.44 m, solid): a bronze once painted in full color, now faded and chipped down to the green metal. Ball
+    statues' plinth (1.44 x 3.83 x 1.44 m, solid): painted in full color, now faded and streaked. Ball
     cap with its crest, oversized tee with a print on the chest, skinny jeans, slides, the phone in
     his right hand; bird lime on cap and shoulders. The figure comes finished from selfie_py/ (its
     own mesh, "Figure"). The collision tops out in a point: nothing up there to stand on."""

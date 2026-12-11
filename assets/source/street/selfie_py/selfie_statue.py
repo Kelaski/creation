@@ -1,4 +1,4 @@
-# The painted bronze of a young man taking a mirror selfie: ball cap, oversized printed tee, skinny
+# The painted statue of a young man taking a mirror selfie: ball cap, oversized printed tee, skinny
 # jeans, slides, phone in his right hand. wrecks.py selfie_statue() stands him on the plinth.
 # build_figure(ROOT, palette) -> one finished mesh object ("Figure", vertex colors on vcol_flat), life
 # size, 1 unit = 1 m, facing Blender -Y with his soles' underside at z = FIGURE_FOOT.
