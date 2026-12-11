@@ -139,7 +139,12 @@ each way found joins the mesh with its cost. The robot follows that exact line, 
 an eave. A route is compared with the stairs-only one and the cheaper wins. This replaces heading
 straight at the target and climbing whatever is in the way, which is left only for spots off the
 mesh. The mesh is baked finer (0.1 m), which joined three rooms that were cut off. No map geometry
-changed. `robot_reach_check`: robots get to all 1,200 spawn spots of the small map within 40 s.
+changed. `robot_reach_check`: robots get to every spawn spot of the small map within 40 s.
+
+Edge (2026-12-11): the border's collision is not in the players' mask (the motor holds them in by the
+circle itself), so robots keep to the same circle. One that is far below the floor all the same is
+put back on the routes and counted (`Robot.rescued`, which `robot_reach_check` wants at 0). Off its
+route a robot climbs at most 2.5 m above its target, and nothing when its player is in reach.
 
 Sneaking as built (2026-12-11): from wave 3 a third of a wave are runners, and each sneaks in once
 (`RobotFlank`). It weighs a few ways round to spots behind the player, by length, meters in the
