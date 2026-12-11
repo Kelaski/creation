@@ -7,6 +7,7 @@
 - Wrecks block the street ends (a school bus, a tanker, a fallen tree, a pile-up), with a scrap lot, a dry motel pool and billboards around town, and a water tower, grain silo and fallen overpass beyond the wall.
 
 **Changed**
+- The gas station canopy roof is orange on all four sides, with trim and a vent on its ends.
 - Dumpsters are real open bins you can look down into, and the broken edges of caved-in roofs and floors now match the building instead of showing as white blocks.
 - The billboards on the cinema and gas station roofs are now proper rooftop billboards on steel frames, set at the roof edge.
 - Small map: the ground is no longer one lawn. Gravel lots, cracked dry earth and wild meadow, blast holes and cracks in the streets, broken sidewalks, and trash, crates and overgrowth in the alleys and yards.

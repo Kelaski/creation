@@ -19,7 +19,8 @@ def _rule(shell, base, c, n):
     if base == "RoofCanopy":
         if n.y < -0.9:
             return "city_panel_white"
-        return "city_panel_orange" if n.y > 0.3 else "city_panel_white"
+        # the slopes and the two gable ends alike: one orange roof all the way round
+        return "city_panel_orange" if n.y > 0.3 or abs(n.x) > 0.9 else "city_panel_white"
     if base == "Post":
         return "city_panel_orange" if c.y < 1.0 else "city_panel_white"
     if base == "FloorIsland":
@@ -276,6 +277,25 @@ for z in (CAN[2], CAN[3]):
     s = -1 if z == CAN[2] else 1
     box("CanopyFascia", CAN[0] - 0.04, CAN[1] + 0.04, CAN_Y[0] - 0.02, CAN_Y[1] + 0.06, min(z, z + s * 0.05), max(z, z + s * 0.05), "gs_white", collide=False)
     box("CanopyStripe", CAN[0], CAN[1], CAN_Y[0] + 0.06, CAN_Y[0] + 0.16, min(z + s * 0.05, z + s * 0.062), max(z + s * 0.05, z + s * 0.062), "gs_orange", collide=False)
+# The gable ends carry the same eave as the front and back (fascia board, stripe), white rake
+# boards up both slopes to the ridge, and a louvered vent in the gable.
+_TAN = math.tan(math.radians(52))
+for x in (CAN[0], CAN[1]):
+    s = -1 if x == CAN[0] else 1
+    xa, xb = min(x, x + s * 0.05), max(x, x + s * 0.05)
+    box("CanopyFascia", xa, xb, CAN_Y[0] - 0.02, CAN_Y[1] + 0.06, CAN[2] - 0.05, CAN[3] + 0.05, "gs_white", collide=False)
+    box("CanopyStripe", min(x + s * 0.05, x + s * 0.062), max(x + s * 0.05, x + s * 0.062), CAN_Y[0] + 0.06, CAN_Y[0] + 0.16, CAN[2], CAN[3], "gs_orange", collide=False)
+    ra, rb = min(x, x + s * 0.07), max(x, x + s * 0.07)
+    for sz in (-1, 1):
+        z0 = CAN[2] if sz < 0 else CAN[3]
+        prof = ((z0, CAN_Y[1] + 0.06), (CAN_ZC, CAN_RIDGE + 0.06), (CAN_ZC, CAN_RIDGE + 0.06 - 0.16 * _TAN), (z0 - sz * 0.16, CAN_Y[1] + 0.06))
+        _hull("CanopyRake", [(xx, yy, zz) for xx in (ra, rb) for (zz, yy) in prof], "gs_white", False)
+    box("CanopyRidgeCap", min(x, x + s * 0.085), max(x, x + s * 0.085), CAN_RIDGE - 0.2, CAN_RIDGE + 0.1, CAN_ZC - 0.1, CAN_ZC + 0.1, "gs_white", collide=False)
+    va, vb = min(x, x + s * 0.04), max(x, x + s * 0.04)
+    box("GableVentFrame", va, vb, 4.3, 5.06, CAN_ZC - 0.36, CAN_ZC + 0.36, "gs_white", collide=False)
+    box("GableVentDark", min(x + s * 0.04, x + s * 0.046), max(x + s * 0.04, x + s * 0.046), 4.36, 5.0, CAN_ZC - 0.3, CAN_ZC + 0.3, "gs_dark", collide=False)
+    for k in range(5):
+        obox("GableVentSlat", (x + s * 0.062, 4.43 + k * 0.125, CAN_ZC), (0.02, 0.008, 0.3), "gs_white", roll=s * 32)
 for (x, z, live) in ((3.3, 1.7, True), (6.7, 1.7, False), (3.3, 3.9, False), (6.7, 3.9, True)):
     box("CanopyTube", x - 0.65, x + 0.65, CAN_Y[0] - 0.07, CAN_Y[0], z - 0.09, z + 0.09, "fixture", collide=False)
     box("CanopyTubeLit", x - 0.6, x + 0.6, CAN_Y[0] - 0.09, CAN_Y[0] - 0.07, z - 0.06, z + 0.06, "tube" if live else "bulb_dead", collide=False)
