@@ -44,6 +44,10 @@ func _lobby() -> void:
 		Lobby.roster[id] = e
 	room.refresh()
 	await _shot("lobby_friends.png")
+	var menus: Array[Node] = room.get_node(^"%Players").find_children("*", "MenuButton", true, false)
+	(menus[1] as MenuButton).show_popup()
+	await _shot("lobby_player_menu.png")
+	(menus[1] as MenuButton).get_popup().hide()
 	var loadout := LoadoutScreen.new()  # the in-match one
 	add_child(loadout)
 	await _shot("loadout_screen.png")

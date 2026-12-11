@@ -225,6 +225,27 @@ func _run_browser() -> void:
 	_check(SteamLobbies.without_hosts(parsed, PackedInt64Array()).size() == 4, "no bans: every lobby shows")
 
 
+## A name is green once its player is ready, and an open Kick / Ban menu outlives the list's updates.
+func _player_rows(room: LobbyRoom, menu: MenuButton) -> void:
+	_check(not _name_is_green(room, "Bob"), "lobby room: a name isn't green before its player is ready")
+	menu.show_popup()
+	await _frames(1)
+	Lobby.roster[5]["lobby_ready"] = true
+	Lobby.changed.emit()
+	await _frames(2)
+	_check(is_instance_valid(menu) and menu.is_inside_tree() and menu.get_popup().visible, "lobby room: an update leaves an open menu open")
+	menu.get_popup().hide()
+	await _frames(2)
+	_check(_name_is_green(room, "Bob") and not _name_is_green(room, "Local"), "lobby room: once it closes, the ready player's name is green")
+
+
+func _name_is_green(room: LobbyRoom, who: String) -> bool:
+	for l: Node in room.get_node(^"%Players").find_children("*", "Label", true, false):
+		if (l as Label).text == who:
+			return (l as Label).get_theme_color(&"font_color") == LobbyRoom.READY_COLOR
+	return false
+
+
 # ---- Screens (the Lobby autoload: offline it is its own host)
 
 func _run_screens() -> void:
@@ -238,10 +259,14 @@ func _run_screens() -> void:
 	add_child(room)
 	await _frames(2)
 	var texts: Array[String] = []
-	for b: Node in room.get_node(^"%Players").find_children("*", "Button", true, false):
-		texts.append((b as Button).text)
+	var menus: Array[MenuButton] = []
+	menus.assign(room.get_node(^"%Players").find_children("*", "MenuButton", true, false))
+	for m: MenuButton in menus:
+		for i: int in m.get_popup().item_count:
+			texts.append(m.get_popup().get_item_text(i))
 	_check(texts.count("Kick") == 2 and texts.count("Ban") == 1,
 			"lobby room: Kick for both joiners, Ban for the one with a Steam id (%s)" % [texts])
+	await _player_rows(room, menus[0])
 	room.queue_free()
 	Lobby.reset()
 

@@ -51,15 +51,15 @@ const CHIP_SIZE: Vector2 = Vector2(6, 34)  ## a color strip down the row's left 
 @onready var _ready_count: Label = %ReadyCount
 @onready var _start_confirm: ConfirmationDialog = %StartConfirm
 
-const READY_MARK: String = "READY"
-const NOT_READY_MARK: String = "NOT READY"
-const READY_COLOR: Color = GameTheme.GREEN
-const NOT_READY_COLOR: Color = GameTheme.MUTED
+const READY_COLOR: Color = GameTheme.GREEN  ## a ready player's name
+enum PlayerAction { KICK, BAN }
 ## The ready count while the lobby counts down to an automatic start.
 const COUNTDOWN_PREFIX: String = "STARTING IN "
 
 ## Where our loadout is remembered (Loadout.save_path(); tests set their own).
 var saved_path: String = Loadout.save_path()
+
+var _row_menu: PopupMenu  ## the player menu that is open, if any
 ## Where our color is remembered (PlayerColors.save_path(); tests set their own).
 var color_path: String = PlayerColors.save_path()
 var _sent_saved: bool = false  ## the remembered loadout was asked for (or there was none)
@@ -266,6 +266,8 @@ func _send_saved(me: Dictionary) -> void:
 
 
 func _rebuild_rows() -> void:
+	if _row_menu != null and is_instance_valid(_row_menu) and _row_menu.visible:
+		return  # its menu is open: the rows are rebuilt when it closes
 	for c: Node in _players.get_children():
 		_players.remove_child(c)
 		c.queue_free()
@@ -334,45 +336,48 @@ func _add_row(id: int, chip: Color) -> void:
 	loadout.mouse_filter = Control.MOUSE_FILTER_PASS
 	text.add_child(loadout)
 	row.add_child(text)
-	var ready_label := Label.new()
-	var is_ready: bool = e.get("lobby_ready", false)
-	ready_label.text = READY_MARK if is_ready else NOT_READY_MARK
-	ready_label.add_theme_color_override(&"font_color", READY_COLOR if is_ready else NOT_READY_COLOR)
-	ready_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
-	ready_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ready_label.custom_minimum_size.x = 80.0
-	ready_label.visible = Lobby.phase == Lobby.Phase.LOBBY and not Lobby.is_training()
-	row.add_child(ready_label)
+	if Lobby.phase == Lobby.Phase.LOBBY and not Lobby.is_training():
+		var is_ready: bool = e.get("lobby_ready", false)
+		card.tooltip_text = "Ready" if is_ready else "Not ready"
+		if is_ready:
+			name_label.add_theme_color_override(&"font_color", READY_COLOR)
 	if host and id != Lobby.owner_id:
-		var kick := Button.new()
-		kick.text = "Kick"
-		_make_small(kick)
-		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		kick.pressed.connect(Lobby.kick.bind(id))
-		row.add_child(kick)
-		if int(e.get("steam_id", 0)) > 0:  # a ban is by Steam id (none on a local test player)
-			var ban := Button.new()
-			ban.text = "Ban"
-			_make_small(ban)
-			ban.tooltip_text = "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu."
-			ban.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			ban.pressed.connect(Lobby.ban.bind(id))
-			row.add_child(ban)
+		row.add_child(_player_menu(id, int(e.get("steam_id", 0)) > 0))
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 2
 	row.add_child(pad)
 	_players.add_child(card)
 
 
-## A row's button: smaller text and sides, so names keep their room.
-func _make_small(b: Button) -> void:
-	b.add_theme_font_size_override(&"font_size", 15)
-	for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
-		var box: StyleBox = b.get_theme_stylebox(state, &"Button").duplicate() as StyleBox
-		box.content_margin_left = 8.0
-		box.content_margin_right = 8.0
-		b.add_theme_stylebox_override(state, box)
+## The host's little arrow at the end of a row: Kick, and Ban for a player with a Steam id (a ban is
+## by that id, so none on a local test player).
+func _player_menu(id: int, can_ban: bool) -> MenuButton:
+	var b := MenuButton.new()
+	b.icon = get_theme_icon(&"arrow", &"OptionButton")
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		var fill: Color = Color(1, 1, 1, 0.0 if state == &"normal" else 0.1)
+		b.add_theme_stylebox_override(state, GameTheme.box(fill, Color(0, 0, 0, 0), 0, 0, 6, 6))
+	b.tooltip_text = "Kick or ban" if can_ban else "Kick"
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var popup: PopupMenu = b.get_popup()
+	popup.add_item("Kick", PlayerAction.KICK)
+	if can_ban:
+		popup.add_item("Ban", PlayerAction.BAN)
+		popup.set_item_tooltip(1, "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu.")
+	popup.id_pressed.connect(func(action: int) -> void:
+		if action == PlayerAction.BAN:
+			Lobby.ban(id)
+		else:
+			Lobby.kick(id))
+	popup.about_to_popup.connect(func() -> void: _row_menu = popup)
+	popup.popup_hide.connect(_on_row_menu_closed)
+	return b
+
+
+## The rows waited for the open menu: catch up, after its pick has been handled.
+func _on_row_menu_closed() -> void:
+	_row_menu = null
+	refresh.call_deferred()
 
 
 ## A swatch button per palette color; pressing one asks the host for it.

@@ -14,6 +14,11 @@ Grilled the same day; keter: "1. Recommended 2. For now use standing target dumm
 | Training rules (Q3) | A solo lobby: pick a map and loadout, Start. **No kill target, no time limit, loadout changes any time**, alive too | Normal match rules | — |
 | News source (Q4) | **GitHub, read once per launch**: patch notes from the published releases, "Coming next" from `docs/release-notes/unreleased.md` on main. Offline: the notes packed with the build | A hand-written news file (one more thing to keep up) | — |
 
+## Lobby follow-ups (user, 2026-12-11)
+- The loadout side is wider with smaller buttons and text, so every option shows at 1080p (in matches too).
+- Kick and Ban sit in a small dropdown at the end of a player's card.
+- A ready player's name is green; the Ready / Not ready label is gone.
+
 ## How it is built
 - **Training session**: the game hosts itself over ENet bound to `127.0.0.1` on a free port, refusing
   every connection (`NetSession.host_training`). Rejected: `OfflineMultiplayerPeer`, which netfox's
