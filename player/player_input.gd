@@ -11,7 +11,7 @@ const INPUT_PROPS: PackedStringArray = [
 	"crouch_held", "crouch_pressed", "crouch_only_pressed",
 	"ability_pressed", "ability_held",
 	"fire_held", "fire_pressed", "ads_held", "reload_pressed", "view_tick",
-	"strafe_turn", "interact_pressed",
+	"interact_pressed", "wallrun_manual",
 ]
 ## Interact (open / shut doors): F by default, added at runtime when the project has no such action
 ## (E is Ability).
@@ -32,11 +32,9 @@ const SELF_KILL_KEY: Key = KEY_K
 
 ## Toggle crouch: a tap of Crouch / Slide or Crouch crouches until the next tap (or a jump).
 @export var toggle_crouch: bool = false
-## Mouse strafe: while airborne, turning the mouse counts as holding A or D toward the turn
-## (when neither is held), so you can air-strafe with the mouse alone. Off by default.
-@export var mouse_strafe: bool = false
-## Mouse strafe ignores turns slower than this (degrees per second), so a steady aim never strafes.
-@export var mouse_strafe_deadzone: float = 30.0
+## Manual wall runs: a wall run only starts while A or D is held into the wall, instead of the
+## wall grabbing you. Off by default.
+@export var manual_wallrun: bool = false
 ## Degrees of turn per pixel of mouse movement (TagRush's "sensitivity" setting, default 0.10).
 @export var mouse_sensitivity: float = 0.10
 ## Furthest you can look up or down, in degrees (as TagRush).
@@ -65,23 +63,22 @@ var interact_pressed: bool = false
 ## being gathered on the host; on a joiner, the host tick of the other players' state that was on
 ## screen when the input was latched (see note_shown and shown_view).
 var view_tick: int = 0
-## Mouse strafe: which way the view turned since the last tick, past the deadzone: +1 right,
-## -1 left, 0 neither (always 0 with mouse_strafe off). Sent, so replays strafe the same.
-var strafe_turn: int = 0
+## The player's manual_wallrun setting, sent with every tick so the host and replays start (or
+## don't start) the same wall runs.
+var wallrun_manual: bool = false
 
 ## The buttons among INPUT_PROPS, in net_input's bit order.
 const _NET_BUTTONS: Array[StringName] = [
 	&"jump_held", &"jump_pressed", &"crouch_held", &"crouch_pressed", &"crouch_only_pressed",
 	&"ability_pressed", &"ability_held", &"fire_held", &"fire_pressed", &"ads_held",
-	&"reload_pressed", &"interact_pressed",
+	&"reload_pressed", &"interact_pressed", &"wallrun_manual",
 ]
-const _NET_INPUT_BYTES: int = 31
+const _NET_INPUT_BYTES: int = 30
 
 ## Every field of INPUT_PROPS as one value: what netfox records, sends and applies for a tick's
 ## input. As 17 separate values each input message (6 ticks, for redundancy) was ~615 bytes, 80 KB/s
-## of upload per joiner at 128 Hz; packed it is 31 bytes a tick. Nothing is rounded: move's two
-## 32-bit floats, the look angles at their full 64 bits, the buttons as bits, view_tick as 32 bits
-## and strafe_turn as a byte. A new sent field goes into INPUT_PROPS and here (player_input_check).
+## of upload per joiner at 128 Hz; packed it is 30 bytes a tick. Nothing is rounded: move's two
+## 32-bit floats, the look angles at their full 64 bits, the buttons as bits and view_tick as 32 bits. A new sent field goes into INPUT_PROPS and here (player_input_check).
 var net_input: Variant:
 	get:
 		var b := StreamPeerBuffer.new()
@@ -95,7 +92,6 @@ var net_input: Variant:
 				bits |= 1 << i
 		b.put_u16(bits)
 		b.put_32(view_tick)
-		b.put_8(strafe_turn)
 		return b.data_array
 	set(v):
 		if not v is PackedByteArray or (v as PackedByteArray).size() != _NET_INPUT_BYTES:
@@ -109,7 +105,6 @@ var net_input: Variant:
 		for i: int in _NET_BUTTONS.size():
 			set(_NET_BUTTONS[i], bits & (1 << i) != 0)
 		view_tick = b.get_32()
-		strafe_turn = b.get_8()
 
 # --- What a joiner shows of the other players (TickInterpolator blends from one to the other)
 var _shown_from: int = -1
@@ -134,8 +129,6 @@ var _reload_latch: bool = false
 var _crouch_toggle: bool = false
 var _interact_now: bool = false
 var _interact_latch: bool = false
-var _last_yaw: float = 0.0
-var _have_last_yaw: bool = false
 var _fire_swallow: bool = false  ## fire held since the mouse was free: not read until let go
 var _ads_swallow: bool = false
 
@@ -246,14 +239,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		add_look(motion.screen_relative)  # real pixels, whatever the window's stretch (as TagRush)
 
 
-## The player's settings (GameSettings) when the game loaded them: sensitivity, toggle crouch and
-## mouse strafe. Without them (headless checks) the exported values stand.
+## The player's settings (GameSettings) when the game loaded them: sensitivity and toggle
+## crouch. Without them (headless checks) the exported values stand.
 func sync_settings() -> void:
 	if not GameSettings.loaded:
 		return
 	mouse_sensitivity = GameSettings.sensitivity
 	toggle_crouch = GameSettings.toggle_crouch
-	mouse_strafe = GameSettings.mouse_strafe
+	manual_wallrun = GameSettings.manual_wallrun
 
 
 ## Turns the view now (not on the next tick), so the camera follows the mouse every frame. With
@@ -303,9 +296,7 @@ func gather(tick: int = 0) -> void:
 	_reload_latch = false
 	_interact_latch = false
 	move = _move_now
-	strafe_turn = turn_dir(angle_difference(_last_yaw, yaw), NetworkTime.ticktime) if mouse_strafe and _have_last_yaw else 0
-	_last_yaw = yaw
-	_have_last_yaw = true
+	wallrun_manual = manual_wallrun
 	jump_held = _jump_now
 	jump_pressed = _jump_latch
 	crouch_pressed = _crouch_latch
@@ -324,14 +315,6 @@ func gather(tick: int = 0) -> void:
 		crouch_held = _crouch_toggle
 	else:
 		crouch_held = _crouch_now or _crouch_only_now
-
-
-## Mouse strafe's turn for a yaw change of `dyaw` radians over `dt` seconds: +1 turning right
-## (yaw falling), -1 turning left, 0 under the deadzone.
-func turn_dir(dyaw: float, dt: float) -> int:
-	if dt <= 0.0 or absf(rad_to_deg(dyaw)) / dt < mouse_strafe_deadzone:
-		return 0
-	return 1 if dyaw < 0.0 else -1
 
 
 ## After the tick loop: presses have been used.

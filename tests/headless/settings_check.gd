@@ -56,7 +56,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.ads_sensitivity = 0.6
 	GameSettings.invert_y = true
 	GameSettings.toggle_crouch = true
-	GameSettings.mouse_strafe = true
+	GameSettings.manual_wallrun = true
 	GameSettings.fov = 110.0
 	GameSettings.window_mode = 2
 	GameSettings.vsync = false
@@ -102,7 +102,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10), "reset puts the defaults back")
 	GameSettings.load_file()
 	var ok: bool = is_equal_approx(GameSettings.sensitivity, 0.25) and is_equal_approx(GameSettings.ads_sensitivity, 0.6) and GameSettings.invert_y \
-			and GameSettings.toggle_crouch and GameSettings.mouse_strafe and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.window_mode == 2 \
+			and GameSettings.toggle_crouch and GameSettings.manual_wallrun and is_equal_approx(GameSettings.fov, 110.0) and GameSettings.window_mode == 2 \
 			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
@@ -245,9 +245,9 @@ func test_input_reads_settings() -> void:
 	_check(is_equal_approx(p.pitch, -deg_to_rad(1.0)), "while aiming the aim multiplier scales the turn (x0.5)")
 	p._ads_now = false
 	GameSettings.toggle_crouch = true
-	GameSettings.mouse_strafe = true
+	GameSettings.manual_wallrun = true
 	p.sync_settings()
-	_check(p.toggle_crouch and p.mouse_strafe and is_equal_approx(p.mouse_sensitivity, 0.2), "PlayerInput takes toggle crouch, mouse strafe and sensitivity from the settings")
+	_check(p.toggle_crouch and p.manual_wallrun and is_equal_approx(p.mouse_sensitivity, 0.2), "PlayerInput takes toggle crouch, manual wall runs and sensitivity from the settings")
 	p.free()
 	GameSettings.reset()
 	GameSettings.loaded = false

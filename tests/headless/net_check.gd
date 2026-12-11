@@ -164,7 +164,8 @@ func _ready() -> void:
 
 func _on_player_spawned(peer_id: int, p: Player) -> void:
 	if _combat_mode:
-		p.motor.tuning.walk = TARGET_SPEED  # sideways is a walk: let it go as fast as the target must
+		p.motor.tuning.walk = TARGET_SPEED  # let the target go as fast as it must...
+		p.motor.tuning.sprint = TARGET_SPEED  # ...sideways alone is a sprint since 2026-12-11
 	if _tag_mode:
 		p.motor.tuning.walk = TAG_SPEED
 		_lines.append("TEAM %d %d" % [peer_id, p.team])
