@@ -92,3 +92,4 @@ street_pads_check 8
 roundabout_check 8
 ground_zones_check 8
 billboard_roof_check 8
+no_forward_check 5

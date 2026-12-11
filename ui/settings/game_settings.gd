@@ -98,7 +98,6 @@ static var sensitivity: float = 0.10  ## degrees of turn per pixel (as PlayerInp
 static var ads_sensitivity: float = 1.0  ## multiplier while aiming
 static var invert_y: bool = false
 static var toggle_crouch: bool = false
-static var mouse_strafe: bool = false
 static var fov: float = 100.0
 static var weapon_fov: float = 100.0
 static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
@@ -157,7 +156,6 @@ static func value(setting: StringName) -> Variant:
 		&"ads_sensitivity": return ads_sensitivity
 		&"invert_y": return invert_y
 		&"toggle_crouch": return toggle_crouch
-		&"mouse_strafe": return mouse_strafe
 		&"fov": return fov
 		&"weapon_fov": return weapon_fov
 		&"window_mode": return window_mode
@@ -213,7 +211,6 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"ads_sensitivity": ads_sensitivity = float(v)
 		&"invert_y": invert_y = bool(v)
 		&"toggle_crouch": toggle_crouch = bool(v)
-		&"mouse_strafe": mouse_strafe = bool(v)
 		&"fov": fov = float(v)
 		&"weapon_fov": weapon_fov = float(v)
 		&"window_mode": window_mode = clampi(int(v), 0, VideoQuality.WINDOW_MODES.size() - 1)
@@ -267,7 +264,6 @@ static func reset() -> void:
 	ads_sensitivity = 1.0
 	invert_y = false
 	toggle_crouch = false
-	mouse_strafe = false
 	fov = 100.0
 	weapon_fov = 100.0
 	window_mode = 0
@@ -370,7 +366,6 @@ static func load_file() -> void:
 	ads_sensitivity = float(cfg.get_value("controls", "ads_sensitivity", ads_sensitivity))
 	invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 	toggle_crouch = bool(cfg.get_value("controls", "toggle_crouch", toggle_crouch))
-	mouse_strafe = bool(cfg.get_value("controls", "mouse_strafe", mouse_strafe))
 	fov = float(cfg.get_value("video", "fov", fov))
 	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
@@ -438,7 +433,6 @@ static func save() -> void:
 	cfg.set_value("controls", "ads_sensitivity", ads_sensitivity)
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
-	cfg.set_value("controls", "mouse_strafe", mouse_strafe)
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "weapon_fov", weapon_fov)
 	cfg.set_value("video", "window_mode", window_mode)
