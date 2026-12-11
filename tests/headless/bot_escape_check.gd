@@ -70,9 +70,12 @@ func _run() -> void:
 	var out: int = 0
 	for at: Vector3 in places:
 		# Inside a tick, as a respawn does it: netfox records the state the tick ends with.
-		NetworkRollback.on_process_tick.connect(func(_t: int) -> void: bot.teleport(at), CONNECT_ONE_SHOT)
-		for i: int in 4:
-			await get_tree().physics_frame
+		for attempt: int in 5:  # (a busy machine can run the frame without a tick)
+			NetworkRollback.on_process_tick.connect(func(_t: int) -> void: bot.teleport(at), CONNECT_ONE_SHOT)
+			for i: int in 4:
+				await get_tree().physics_frame
+			if bot.global_position.distance_to(at) < 3.0:
+				break
 		_check(bot.global_position.distance_to(at) < 3.0 or nav.on_mainland(bot.global_position), "placed at %s (%s)" % [at.snappedf(0.1), bot.global_position.snappedf(0.1)])
 		var start: int = NetworkTime.tick
 		var escaped: bool = false

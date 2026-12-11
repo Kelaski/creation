@@ -24,6 +24,8 @@ const DROP_GAP: float = 3.0
 const DROP_HEIGHT: float = 1.0
 ## Seconds-long tries at one way out of a cut-off place before looking for another.
 const ESCAPE_TRIES: int = 3
+## ...and seconds off the floor on the way out before giving that way up.
+const ESCAPE_AIR_MAX: float = 1.6
 const SLIDE_STRAIGHT: float = 9.0
 
 var nav: BotNav
@@ -48,6 +50,7 @@ var drop_off: bool = false
 var escape: Vector3 = Vector3.INF
 var _escape_next: float = 0.0
 var _escape_tries: int = 0
+var _escape_floor_at: float = 0.0
 var _escape_wander_until: float = 0.0
 var route: PackedVector3Array = PackedVector3Array()
 
@@ -212,7 +215,14 @@ func _escaping(me: Player, now: float) -> bool:
 	if nav == null or not nav.is_ready():
 		return false
 	var pos: Vector3 = me.global_position
-	if me.motor.on_floor_now():
+	if not me.motor.on_floor_now():
+		# Hanging on a wall it hopped at (a held jump climbs): that isn't the way out. Let go.
+		if escape != Vector3.INF and now - _escape_floor_at > ESCAPE_AIR_MAX:
+			escape = Vector3.INF
+			_hold_until = 0.0
+			_escape_wander_until = now + 2.0
+	else:
+		_escape_floor_at = now
 		if nav.on_mainland(pos):
 			escape = Vector3.INF
 			return false
