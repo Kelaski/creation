@@ -19,6 +19,9 @@ extends Node
 ## TAG_TOD (a different preset, so a stale one can't pass) for the tag match: the host writes the
 ## round's preset into the marker, and A and the late joiner B check their arena plays it. (Random's
 ## roll itself is time_of_day_check's.)
+## LOBBY_SPAWNS=<joiner A's>,<host's> (arena spawn names, e.g. SpawnE,SpawnA; optional) starts the
+## free-for-all's two players there instead of where the match put them, to repeat a run; a failed
+## shoot-out logs the line to use.
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
 const WATCHDOG_S: float = 110.0  ## any role: gives up (FAIL) after this long
@@ -35,7 +38,7 @@ const TAG_TOD: String = "night"  ## host: the one it picks for the tag match (no
 const MARKER_PREFIX: String = "tag running "  ## the marker's line: this, then the tag match's preset
 
 var _role: String = ""
-const SPRAY_A: String = "user://lobby_net_check_spray_a.webp"
+var _spray_a: String = "user://lobby_net_check_spray_a_%d.webp" % OS.get_process_id()  ## a: one per game, so runs can go side by side
 var _marker: String = ""
 var _map: String = NetTestMap.DEFAULT_MAP  ## --map: the map size the host picks (and every game expects)
 var _log: FileAccess
@@ -64,7 +67,7 @@ func _ready() -> void:
 			_map = arg.substr(6)
 	_log = FileAccess.open(path, FileAccess.WRITE)
 	if _role == "a":  # joiner A has a spray (sent to the host when it joins; SprayShare)
-		SprayImage.path_override = SPRAY_A
+		SprayImage.path_override = _spray_a
 		var pic := Image.create(SprayImage.SIZE, SprayImage.SIZE, false, Image.FORMAT_RGBA8)
 		pic.fill(Color(0.9, 0.3, 0.2))
 		SprayImage.save_bytes(SprayImage.encode(pic))
@@ -203,6 +206,26 @@ func _loadout_ok(p: Player) -> bool:
 			and slots.active.resource_path == Loadout.ACTIVE_DIR + "grapple.tres"
 
 
+## Host: joiner `a` and our player start over at these two arena spawns (LOBBY_SPAWNS).
+func _place(spawns: PackedStringArray, a: int) -> void:
+	var root: Node = _match().get_node(^"Arena/Spawns")
+	var at: Dictionary[int, Vector3] = {
+		a: (root.get_node(NodePath(spawns[0])) as Node3D).global_position,
+		1: (root.get_node(NodePath(spawns[1])) as Node3D).global_position}
+	var combat: Combat = _match().get_node(^"Combat") as Combat
+	combat.round_reset(at, int(combat.now_tick.call()) + Combat.respawn_lead(), "test@spawns")
+
+
+## The name of the arena spawn nearest `at`.
+func _spawn_near(at: Vector3) -> String:
+	var best: Node3D = null
+	for n: Node in _match().get_node(^"Arena/Spawns").get_children():
+		var s: Node3D = n as Node3D
+		if best == null or s.global_position.distance_to(at) < best.global_position.distance_to(at):
+			best = s
+	return best.name if best != null else ""
+
+
 ## The team a joiner should get: the smaller of 0 and 1, 0 when they are level (TagRules).
 func _smaller_team(teams: Array[int]) -> int:
 	return 0 if teams.count(0) <= teams.count(1) else 1
@@ -307,6 +330,13 @@ func _run_host() -> void:
 	_check(_frozen_for_countdown(_player(a)) and _frozen_for_countdown(_player(1)), "3. host: free-for-all starts with the countdown freeze on both players")
 	_check(_ffa().state.end_tick > 0 and _ffa().state.kill_target == KILL_TARGET, "3. host: the match has the lobby's clock and kill target")
 	_player(1).input.set_process(false)  # stand still: the joiner's target
+	# The joiner walks through buildings on its way: no shut doors (door_check covers those).
+	var doors: DoorSystem = DoorSystem.find(get_tree())
+	if doors != null:
+		doors.open_all()
+		NetworkRollback.mutate(doors)
+	if OS.has_environment("LOBBY_SPAWNS"):
+		_place(OS.get_environment("LOBBY_SPAWNS").split(","), a)
 
 	# 4. Ended by the joiner's scripted sniper kill (kill target 1), not by calling Lobby.end_match.
 	ok = await _until(func() -> bool: return _main.current_screen() is EndScreen, 40.0)
@@ -434,7 +464,7 @@ func _run_a() -> void:
 	ok = ok and await _until(func() -> bool: return _sprays().decal_of(_me()) != null, 10.0)
 	_check(ok, "5. a: the host agreed: our spray shows here")
 	me.input.pitch = 0.0
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SPRAY_A))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_spray_a))
 
 	ok = await _until(func() -> bool: return _player_count() == 3, 60.0)
 	_check(ok, "6. a: joiner B's player shows up here (%d players)" % _player_count())
@@ -444,24 +474,47 @@ func _run_a() -> void:
 	_check(_match() == null, "7. a: no Match left")
 
 
+## Every door of the map stands open and still (also with no doors).
+func _doors_open() -> bool:
+	var ds: DoorSystem = DoorSystem.find(get_tree())
+	if ds == null:
+		return true
+	for d: Door in ds.doors:
+		if not ds.wide_open(d):
+			return false
+	return true
+
+
 ## Aims at the host's player (where this game shows it) and fires the sniper until the end screen.
-## The players start on the arena's spawns, farthest apart, behind building cover (the arena
-## contract guarantees that line is blocked): while the line to the target is blocked it walks a
-## path to the nearest spot that sees the target (_path_to_sight, re-planned every PATH_REPLAN_S
-## in case it gets stuck), still facing the target, and only fires once the line is clear.
+## The players start on the arena's spawns, some of them indoors, behind building cover (the arena
+## contract guarantees that line is blocked): while the line to the target is blocked it walks the
+## map's routes towards it (ScrapyardNav, baked here once the host's open doors reached us, their
+## leaves included: through doorways, round furniture; asked again every ROUTE_AGAIN_S), still facing the target, and only fires
+## once the line is clear.
 func _shoot_host() -> bool:
 	var me: Player = _player(_me())
 	me.input.set_process(false)  # the script drives its input
 	var from: int = Time.get_ticks_msec() + int(FIRE_AFTER_S * 1000.0)
 	var deadline: int = Time.get_ticks_msec() + 40000
-	var path: Array[Vector3] = []
-	var plan_at: int = 0
+	var ok: bool = await _until(_doors_open, 10.0)
+	_check(ok, "4. a: the doors the host opened stand open here")
+	var nav: ScrapyardNav = ScrapyardNav.new()
+	_match().add_child(nav)
+	_check(nav.bake(_match().get_node(^"Arena") as Node3D, ScrapyardNav.WORLD_MASK | Door.L_DOOR), "4. a: the map's routes were baked")
+	var route: PackedVector3Array = PackedVector3Array()
+	var route_i: int = 0
+	var route_at: int = 0
+	var began: String = ""
+	var got_to: Vector3 = Vector3.INF  # the host may quit first, and our player with it
 	while not _main.current_screen() is EndScreen and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 		me = _player(_me())
 		var target: Player = _player(1)
 		if me == null or target == null:
 			continue
+		if began == "" and Time.get_ticks_msec() >= from:
+			began = "%s,%s" % [_spawn_near(me.global_position), _spawn_near(target.global_position)]
+		got_to = me.global_position
 		var eye: Vector3 = me.motor.eye_position()
 		var chest: Vector3 = target.global_position + Vector3.UP * CHEST
 		var d: Vector3 = chest - eye
@@ -469,89 +522,30 @@ func _shoot_host() -> bool:
 		me.input.pitch = asin(clampf(d.y / d.length(), -1.0, 1.0))
 		var space: PhysicsDirectSpaceState3D = me.get_world_3d().direct_space_state
 		var skip: Array[RID] = [me.get_rid(), target.get_rid()]
-		var clear: bool = _clear_line(space, eye, chest, skip, 0xFFFFFFFF)
+		var clear: bool = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, chest, 0xFFFFFFFF, skip)).is_empty()
 		var move: Vector2 = Vector2.ZERO
-		if not clear:
-			if Time.get_ticks_msec() >= plan_at:
-				path = _path_to_sight(space, me.global_position, eye.y - me.global_position.y, chest, skip)
-				plan_at = Time.get_ticks_msec() + int(PATH_REPLAN_S * 1000.0)
-			while not path.is_empty() and Vector2(path[0].x - me.global_position.x, path[0].z - me.global_position.z).length() < WAYPOINT_NEAR:
-				path.pop_front()
-			if not path.is_empty():
-				var w: Vector3 = path[0] - me.global_position
+		if not clear and nav.is_ready():
+			if Time.get_ticks_msec() >= route_at:
+				route = nav.path(me.global_position, target.global_position)
+				route_i = 0
+				route_at = Time.get_ticks_msec() + int(ROUTE_AGAIN_S * 1000.0)
+			while route_i < route.size() and Vector2(route[route_i].x - me.global_position.x, route[route_i].z - me.global_position.z).length() < WAYPOINT_NEAR:
+				route_i += 1
+			if route_i < route.size():
+				var w: Vector3 = route[route_i] - me.global_position
 				# Move input is in the view's frame: turn the world direction into it.
 				var local: Vector3 = Basis(Vector3.UP, me.input.yaw).inverse() * Vector3(w.x, 0.0, w.z).normalized()
 				move = Vector2(local.x, local.z)
-			else:
-				# No planned spot (or standing on one that turned out blocked): walk at the target
-				# on a diagonal, sliding round the cover, as before the path search.
-				move = Vector2(1.0 if (Time.get_ticks_msec() / 3000) % 2 == 0 else -1.0, -1.0).normalized()
 		var fire: bool = clear and Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
 		me.input._latch(false, false, false, false, move, fire, true)
-	return _main.current_screen() is EndScreen
+	ok = _main.current_screen() is EndScreen
+	if not ok:
+		_line("INFO no kill: LOBBY_SPAWNS=%s, we got to %s" % [began, got_to])
+	return ok
 
 
-const PATH_STEP: float = 2.0  ## a: grid spacing (m) of the walk search toward a firing spot
-const PATH_REACH: int = 70  ## a: grid steps the walk search covers each way from the start (140 m: the large arena across)
-const PATH_REPLAN_S: float = 3.0  ## a: seconds between re-plans while the line is still blocked
-const WAYPOINT_NEAR: float = 0.8  ## a: m from a waypoint that counts as reached
-const PATH_MAX_STEP_UP: float = 0.5  ## a: highest rise between grid points the walk takes (curbs, not cars)
-const PATH_PROBE_UP: Array[float] = [0.4, 1.2]  ## a: heights (m) of the rays that test a walk segment
-const PATH_HALF_WIDTH: float = 0.35  ## a: the player's half-width, for the segment's side rays
-
-
-## Breadth-first search over a PATH_STEP grid from `start` for the nearest grid point whose eye
-## sees `chest`, walking only segments a player fits along (rays at PATH_PROBE_UP, center and both
-## sides, on Combat.MASK_WALLS) with floor under every point. Returns the waypoints after the start
-## (empty if none within PATH_REACH steps).
-func _path_to_sight(space: PhysicsDirectSpaceState3D, start: Vector3, eye_up: float, chest: Vector3, skip: Array[RID]) -> Array[Vector3]:
-	var came: Dictionary = {Vector2i.ZERO: Vector2i.ZERO}
-	var at: Dictionary = {Vector2i.ZERO: start}
-	var queue: Array[Vector2i] = [Vector2i.ZERO]
-	var head: int = 0
-	while head < queue.size():
-		var c: Vector2i = queue[head]
-		head += 1
-		var p: Vector3 = at[c]
-		# The start itself never counts: the caller only plans while its own line is blocked.
-		if c != Vector2i.ZERO and _clear_line(space, p + Vector3.UP * eye_up, chest, skip, 0xFFFFFFFF):
-			var out: Array[Vector3] = []
-			var k: Vector2i = c
-			while k != Vector2i.ZERO:
-				out.push_front(at[k] as Vector3)
-				k = came[k]
-			return out
-		for dir: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var nb: Vector2i = c + dir
-			if came.has(nb) or absi(nb.x) > PATH_REACH or absi(nb.y) > PATH_REACH:
-				continue
-			var q: Vector3 = start + Vector3(nb.x * PATH_STEP, 0.0, nb.y * PATH_STEP)
-			var floor_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 2.0, q + Vector3.DOWN * 1.0, Combat.MASK_WALLS, skip))
-			if floor_hit.is_empty():
-				continue
-			q.y = (floor_hit["position"] as Vector3).y
-			if q.y - p.y > PATH_MAX_STEP_UP or not _walkable(space, p, q, skip):
-				continue
-			came[nb] = c
-			at[nb] = q
-			queue.append(nb)
-	return []
-
-
-## A player fits along p -> q: rays at each PATH_PROBE_UP height, on the center line and
-## PATH_HALF_WIDTH to either side, all clear.
-func _walkable(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, skip: Array[RID]) -> bool:
-	var side: Vector3 = Vector3(q.z - p.z, 0.0, p.x - q.x).normalized() * PATH_HALF_WIDTH
-	for h: float in PATH_PROBE_UP:
-		for s: float in [-1.0, 0.0, 1.0]:
-			var off: Vector3 = Vector3.UP * h + side * s
-			if not _clear_line(space, p + off, q + off, skip, Combat.MASK_WALLS):
-				return false
-	return true
-
-
-func _clear_line(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, skip: Array[RID], mask: int) -> bool:
-	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip)).is_empty()
+const ROUTE_AGAIN_S: float = 1.0  ## a: seconds between asking for the route again while the line is blocked
+const WAYPOINT_NEAR: float = 0.5  ## a: m from a route point that counts as reached
 
 
 # ---- Joiner B

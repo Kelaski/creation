@@ -26,6 +26,10 @@
 #   tests/tools/run_net_check.sh scrapyard   # two games through Main (tests/headless/scrapyard_net_check.gd): Scrapyard
 #                                            # picked in the room, robots come in, the joiner shoots one, the robots
 #                                            # win, the end screen, back in the lobby
+# NET_SLOT=<1-9>: lobby and scrapyard runs side by side, each slot with its own ports and log folder
+# (.superpowers/net_check/slot<n>).
+# LOBBY_SPAWNS=<joiner's>,<host's>: the lobby check's free-for-all starts on these arena spawns
+# (SpawnE,SpawnA); a run whose joiner never gets its kill logs the line to repeat it with.
 # Exits 0 on a pass.
 set -u
 cd "$(dirname "$0")/../.."
@@ -36,7 +40,9 @@ WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win6
 # Python 3: `python` (Windows), or `python3` where only that exists (most Linux distributions).
 PYTHON="${PYTHON:-$(command -v python || command -v python3)}"
 MODE="${1:-lan}"
+SLOT="${NET_SLOT:-0}"
 OUT=".superpowers/net_check"
+[ "$SLOT" = 0 ] || OUT="$OUT/slot$SLOT"
 mkdir -p "$OUT"
 
 # server: a server with no player (Main --server, two ports), the owner's game on the first port with
@@ -128,7 +134,7 @@ fi
 # scrapyard: two games through Main (tests/headless/scrapyard_net_check.gd). Each game's last RESULT
 # line counts; its output must be free of missing-node and script errors.
 if [ "$MODE" = scrapyard ]; then
-	PORT=27450
+	PORT=$((27450 + SLOT * 100))
 	OUT="$OUT/scrapyard"
 	mkdir -p "$OUT"
 	PIDS=""
@@ -167,7 +173,7 @@ if [ "$MODE" = scrapyard ]; then
 fi
 
 if [ "$MODE" = lobby ]; then
-	PORT=27430
+	PORT=$((27430 + SLOT * 100))
 	MAP="${2:-small}"
 	OUT="$OUT/lobby-$MAP"  # per-map subfolder: running small/medium/large back-to-back (every
 	                       # multi-arena verification needs this) must not let the next map's run
