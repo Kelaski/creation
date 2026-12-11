@@ -55,33 +55,6 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="MatchBar" type="PanelContainer" parent="Margin/Root" unique_id=1900000001]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Row" type="HBoxContainer" parent="Margin/Root/MatchBar" unique_id=1900000002]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="MatchHead" type="Label" parent="Margin/Root/MatchBar/Row" unique_id=205014186]
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"SectionLabel"
-text = "MATCH"
-
-[node name="MatchSummary" type="Label" parent="Margin/Root/MatchBar/Row" unique_id=2114489627]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-autowrap_mode = 3
-
-[node name="ChangeMatch" type="Button" parent="Margin/Root/MatchBar/Row" unique_id=1900000003]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 0)
-layout_mode = 2
-text = "Change"
-
 [node name="Columns" type="HBoxContainer" parent="Margin/Root" unique_id=1915819047]
 layout_mode = 2
 size_flags_vertical = 3
@@ -136,16 +109,48 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="MatchBar" type="PanelContainer" parent="Margin/Root" unique_id=1900000001]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="Margin/Root/MatchBar" unique_id=1900000002]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ChangeMatch" type="Button" parent="Margin/Root/MatchBar/Row" unique_id=1900000003]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+tooltip_text = "Mode, map, rules and privacy."
+text = "Match Settings"
+
+[node name="MatchSummary" type="Label" parent="Margin/Root/MatchBar/Row" unique_id=2114489627]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+autowrap_mode = 3
+
 [node name="Bar" type="PanelContainer" parent="Margin/Root" unique_id=945215543]
 layout_mode = 2
 
 [node name="Buttons" type="HBoxContainer" parent="Margin/Root/Bar" unique_id=788656291]
 layout_mode = 2
 
+[node name="Leave" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=849465381]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Leave"
+
 [node name="Settings" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1840273551]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Settings"
+
+[node name="Invite" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1288163823]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invite friends"
 
 [node name="InviteNote" type="Label" parent="Margin/Root/Bar/Buttons" unique_id=2137537284]
 unique_name_in_owner = true
@@ -153,16 +158,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
-
-[node name="Invite" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1288163823]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Invite friends"
-
-[node name="Leave" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=849465381]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Leave"
 
 [node name="JoinMatch" type="Button" parent="Margin/Root/Bar/Buttons" unique_id=1233639410]
 unique_name_in_owner = true

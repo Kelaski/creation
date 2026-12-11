@@ -25,6 +25,7 @@ var _pending: Signal
 
 
 func _ready() -> void:
+	MenuFrame.attach(self, [$Dim as Control], &"size_main_menu")
 	_resume.pressed.connect(resume_pressed.emit)
 	_settings.pressed.connect(settings_pressed.emit)
 	_leave.pressed.connect(_ask.bind(leave_confirmed, "Leave match"))

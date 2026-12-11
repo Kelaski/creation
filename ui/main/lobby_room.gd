@@ -1,7 +1,8 @@
 class_name LobbyRoom
 extends Control
-## The lobby: who is here with what loadout, the match in one line, your own loadout and the
-## Start / Join match / Leave buttons. The host's Change opens the match settings over it, grouped Mode,
+## The lobby: who is here with what loadout and your own loadout, then the match in one line, then the
+## action bar (Leave, Settings, Invite | Dev Balancing, Join match, Ready, Start). The host's Match Settings
+## button, left of that line, opens the match settings over it, grouped Mode,
 ## Map, Rules and Privacy (docs/decisions/2026-12-11-training-lobby-news.md). In Training (alone) there is
 ## no Ready, Invite, mode, rules or privacy. Talks to the Lobby autoload directly; Leave goes to Main.
 
@@ -9,6 +10,9 @@ signal leave_pressed
 signal settings_pressed
 
 const INVITE_FAILED: String = "Steam couldn't send that invite. Try again."
+const MATCH_TIP: String = "Mode, map, rules and privacy."
+const MATCH_TIP_HOST: String = "Only the host can change the match settings."
+const MATCH_TIP_LOBBY: String = "Match settings change only in the lobby."
 
 @onready var _players: VBoxContainer = %Players
 @onready var _host_settings: VBoxContainer = %HostSettings
@@ -66,6 +70,7 @@ var _sent_saved: bool = false  ## the remembered loadout was asked for (or there
 
 
 func _ready() -> void:
+	MenuFrame.attach(self, [$Backdrop as Control, _match_panel], &"size_lobby")  # its size; ultrawide: the middle 16:9
 	_kill_target.min_value = Lobby.KILL_TARGET_MIN
 	_kill_target.max_value = Lobby.KILL_TARGET_MAX
 	_kill_target.step = 1
@@ -134,7 +139,7 @@ func _ready() -> void:
 		_dev_button.text = "Dev Balancing"
 		_dev_button.toggle_mode = true
 		_dev_button.tooltip_text = "Dev builds: change weapon, ability and movement values for balance testing."
-		_settings.add_sibling(_dev_button)
+		_invite_note.add_sibling(_dev_button)  # right of the spacer, before Join match / Ready / Start
 		_dev_button.toggled.connect(_on_dev_toggled)
 	Lobby.changed.connect(refresh)
 	refresh()
@@ -196,8 +201,11 @@ func refresh() -> void:
 	var host: bool = Lobby.has_controls()  # the host, or the owner's game of a server with no player
 	var in_lobby: bool = Lobby.phase == Lobby.Phase.LOBBY
 	_host_settings.visible = host
-	_change_match.visible = host and in_lobby
-	if not _change_match.visible:
+	# Everyone sees the Match Settings button; only the host in LOBBY can open the panel.
+	_change_match.disabled = not (host and in_lobby)
+	_change_match.tooltip_text = MATCH_TIP if not _change_match.disabled \
+		else (MATCH_TIP_LOBBY if host else MATCH_TIP_HOST)
+	if _change_match.disabled:
 		_match_panel.hide()
 	var training: bool = Lobby.is_training()
 	(%Title as Label).text = "TRAINING" if training else "LOBBY"

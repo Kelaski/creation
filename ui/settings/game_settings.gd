@@ -45,9 +45,22 @@ const CROSSHAIR_PRESETS: Array[Color] = [
 	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
 ]
 const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out for (project stretch size)
-const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
-const UI_SCALE_MIN: float = 0.75
+const UI_REF_HEIGHT: float = 1080.0  ## the window height the UI is tuned at
+const UI_REF_SCALE: float = 1.2  ## canvas-to-window scale at UI_REF_HEIGHT (keter, 2026-12-11: about 12% smaller than the old 1.36)
+const UI_SCALE_MIN: float = 0.5
 const UI_SCALE_MAX: float = 1.25
+## Interface > Sizes (docs/decisions/2026-12-11-ui-scaling-settings.md): a size per screen, times the
+## overall size. A screen stops growing once it would no longer fit (MenuFrame.scale_for).
+const SCREEN_SIZES: Dictionary = {
+	&"size_main_menu": "Main menu and pause menu",
+	&"size_lobby": "Lobby",
+	&"size_settings": "Settings",
+	&"size_loadout": "Loadout picker (in a match)",
+	&"size_scoreboard": "Scoreboard",
+	&"size_hud": "HUD",
+}
+const SCREEN_SIZE_MIN: float = 0.5
+const SCREEN_SIZE_MAX: float = 1.5
 ## Damage numbers' and name tags' sizes, times their own base sizes (DamageNumbers.font_size,
 ## NameTags.font_size). Both start at 125%.
 const DAMAGE_NUMBER_SIZE_MIN: float = 0.5
@@ -56,7 +69,7 @@ const DAMAGE_NUMBER_SIZE_DEFAULT: float = 1.25
 const NAME_TAG_SIZE_MIN: float = 0.5
 const NAME_TAG_SIZE_MAX: float = 4.0
 const NAME_TAG_SIZE_DEFAULT: float = 1.25
-## The minimap's options (Interface tab), after Counter-Strike 2's radar: its size on screen
+## The minimap's options (HUD > Minimap), after Counter-Strike 2's radar: its size on screen
 ## (cl_hud_radar_scale), map zoom (cl_radar_scale), turning with you or north up (cl_radar_rotate),
 ## centered on you or the whole arena (cl_radar_always_centered), player marker size
 ## (cl_radar_icon_scale_min), plus its shape and opacity.
@@ -111,6 +124,8 @@ static var max_fps: int = 0
 static var render_scale: float = 1.0
 ## How big menus and the HUD are, on top of the size picked for the window (ui_scale_for).
 static var ui_scale: float = 1.0
+## Each screen's own size on top of ui_scale (Interface > Sizes), by setting name; see SCREEN_SIZES.
+static var screen_sizes: Dictionary = {}
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var antialiasing: int = 3  ## VideoQuality.ANTIALIASING (MSAA 2x + FXAA)
 static var upscaler: int = 0  ## VideoQuality.UPSCALERS, used when the render scale is under 100%
@@ -166,6 +181,8 @@ static var _defaults: Dictionary = {}
 
 ## A setting by name (the settings screen's rows).
 static func value(setting: StringName) -> Variant:
+	if SCREEN_SIZES.has(setting):
+		return float(screen_sizes.get(setting, 1.0))
 	match setting:
 		&"sensitivity": return sensitivity
 		&"ads_sensitivity": return ads_sensitivity
@@ -232,6 +249,9 @@ static func value(setting: StringName) -> Variant:
 
 static func set_value(setting: StringName, v: Variant) -> void:
 	revision += 1
+	if SCREEN_SIZES.has(setting):
+		screen_sizes[setting] = clampf(float(v), SCREEN_SIZE_MIN, SCREEN_SIZE_MAX)
+		return
 	match setting:
 		&"sensitivity": sensitivity = float(v)
 		&"ads_sensitivity": ads_sensitivity = float(v)
@@ -295,50 +315,38 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		_: push_error("GameSettings: no setting %s" % setting)
 
 
+## Every plain setting's default (the crosshair and the bindings have their own resets). The
+## settings screen's "Reset tab to defaults" puts a tab's settings back from here.
+const DEFAULTS: Dictionary = {
+	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
+	&"toggle_crouch": false, &"manual_wallrun": false,
+	&"fov": 100.0, &"weapon_fov": 100.0,
+	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
+	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
+	&"glow": true, &"ssao": 1,
+	&"show_sprays": true, &"show_speedometer": true,
+	&"damage_number_size": DAMAGE_NUMBER_SIZE_DEFAULT, &"name_tag_size": NAME_TAG_SIZE_DEFAULT,
+	&"show_debug_stats": false,
+	&"minimap_show": true, &"minimap_size": 1.0, &"minimap_zoom": 1.0, &"minimap_rotate": true,
+	&"minimap_centered": true, &"minimap_icon_scale": 1.0, &"minimap_shape": 0, &"minimap_opacity": 0.9,
+	&"volume_master": 1.0, &"volume_sfx": 1.0, &"volume_music": 1.0,
+	&"size_main_menu": 1.0, &"size_lobby": 1.0, &"size_settings": 1.0, &"size_loadout": 1.0,
+	&"size_scoreboard": 1.0, &"size_hud": 1.0,
+}
+
+
 ## Every value back to its default and every action back to the project's bindings.
 static func reset() -> void:
-	sensitivity = 0.10
-	ads_sensitivity = 1.0
-	invert_y = false
-	toggle_crouch = false
-	manual_wallrun = false
-	fov = 100.0
-	weapon_fov = 100.0
-	window_mode = 0
-	monitor = -1
-	vsync = true
-	max_fps = 0
-	render_scale = 1.0
-	ui_scale = 1.0
-	shadows = 1
-	antialiasing = 3
-	upscaler = 0
-	brightness = 1.0
-	glow = true
-	ssao = 1
-	show_sprays = true
-	show_speedometer = true
-	damage_number_size = DAMAGE_NUMBER_SIZE_DEFAULT
-	name_tag_size = NAME_TAG_SIZE_DEFAULT
-	show_debug_stats = false
-	reset_minimap()
-	volume_master = 1.0
-	volume_sfx = 1.0
-	volume_music = 1.0
+	for setting: StringName in DEFAULTS:
+		set_value(setting, DEFAULTS[setting])
 	reset_crosshair()
 	reset_bindings()
 
 
 static func reset_minimap() -> void:
-	revision += 1
-	minimap_show = true
-	minimap_size = 1.0
-	minimap_zoom = 1.0
-	minimap_rotate = true
-	minimap_centered = true
-	minimap_icon_scale = 1.0
-	minimap_shape = 0
-	minimap_opacity = 0.9
+	for setting: StringName in DEFAULTS:
+		if String(setting).begins_with("minimap_"):
+			set_value(setting, DEFAULTS[setting])
 
 
 static func reset_crosshair() -> void:
@@ -425,6 +433,8 @@ static func load_file() -> void:
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
 	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
+	for k: StringName in SCREEN_SIZES:
+		screen_sizes[k] = float(cfg.get_value("interface", String(k), value(k)))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	antialiasing = int(cfg.get_value("video", "antialiasing", antialiasing))
 	upscaler = int(cfg.get_value("video", "upscaler", upscaler))
@@ -502,6 +512,8 @@ static func save() -> void:
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "ui_scale", ui_scale)
+	for k: StringName in SCREEN_SIZES:
+		cfg.set_value("interface", String(k), value(k))
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "antialiasing", antialiasing)
 	cfg.set_value("video", "upscaler", upscaler)
@@ -560,6 +572,8 @@ static func clamp_values() -> void:
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
+	for k: StringName in SCREEN_SIZES:
+		screen_sizes[k] = clampf(float(value(k)), SCREEN_SIZE_MIN, SCREEN_SIZE_MAX)
 	minimap_size = clampf(minimap_size, MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
 	minimap_zoom = clampf(minimap_zoom, MINIMAP_ZOOM_MIN, MINIMAP_ZOOM_MAX)
 	minimap_icon_scale = clampf(minimap_icon_scale, MINIMAP_ICON_MIN, MINIMAP_ICON_MAX)
@@ -620,16 +634,18 @@ static func apply_video() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 
 
-## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items). Plain
-## stretching makes it a fixed share of the screen, so it looks huge on a big monitor; instead it
-## grows slower than the window (UI_GROWTH), times the player's UI scale, and never so big that
-## less than 1152 x 648 of canvas fits. Returns the canvas-to-window scale for a window size.
+## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items, expand).
+## Resolution independent, like Unreal's "shortest side" DPI rule and Unity's Canvas Scaler matched to
+## height: the UI is a fixed share of the window's height (1080p x1.2, 1440p x1.6, 4K x2.4), so it
+## looks the same at every resolution and an ultrawide sizes it like the 16:9 screen of the same
+## height. Times the player's UI scale, and never so big that less than 1152 x 648 of canvas fits
+## (docs/decisions/2026-12-11-ui-scaling-settings.md). Returns the canvas-to-window scale.
 static func ui_scale_for(window: Vector2, user: float) -> float:
 	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
 	if stretch <= 0.0:
 		return 1.0
-	var wanted: float = pow(window.y / UI_BASE.y, UI_GROWTH) * user
-	return clampf(wanted, stretch * 0.5, stretch)
+	var wanted: float = window.y / UI_REF_HEIGHT * UI_REF_SCALE * user
+	return minf(wanted, stretch)
 
 
 ## Sets the root window's content scale factor so the UI ends up ui_scale_for() big.

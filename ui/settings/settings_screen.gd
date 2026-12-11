@@ -1,8 +1,10 @@
 class_name SettingsScreen
 extends Control
-## The settings: Controls, Video, Interface, Crosshair, Audio and Key bindings tabs, opened from the main menu and the
-## pause menu. Every change applies at once (GameSettings); Back saves and closes. The tab rows are
-## built here from the settings, so adding one is one line in _build.
+## The settings, opened from the main menu and the pause menu. Six tabs, as in CS2 and Valorant
+## (docs/decisions/2026-12-11-ui-scaling-settings.md): General, Controls (Mouse | Key bindings),
+## Crosshair, Interface (HUD | Minimap | Sizes), Video (Display | Graphics) and Audio. Every change applies at once
+## (GameSettings); Back saves and closes; "Reset tab to defaults" puts the open tab back. The rows
+## are built here from the settings, so adding one is one line in _build.
 
 signal back_pressed
 
@@ -16,7 +18,7 @@ var _binds: Dictionary = {}  ## action -> Array of its slot buttons (primary, se
 var _waiting: StringName = &""  ## the action waiting for a key or mouse button
 var preview: Crosshair  ## the Crosshair tab's live preview
 var preview_ring: ReloadRing  ## ...and its reload ring, running a pretend reload
-var minimap_preview: Minimap  ## the real minimap, in its place, while the Interface tab is open
+var minimap_preview: Minimap  ## the real minimap, in its place, while Interface > Minimap is open
 var _minimap_layer: CanvasLayer
 const MINIMAP_PREVIEW_LAYER: int = 11  ## over the menus (Main's Ui layer is 10)
 
@@ -36,6 +38,11 @@ var _bind_note: Label  ## names the last clash ("Space moved from Jump to Crouch
 var _spray_preview: TextureRect
 var _spray_note: Label
 var _spray_dialog: FileDialog
+var _sub_tabs: Dictionary = {}  ## top tab title -> its sub-tab TabContainer
+var _tab_settings: Dictionary = {}  ## top tab title -> Array of the settings on it
+var _building: String = ""  ## the top tab _build is filling
+var _reset: Button
+var _reset_confirm: ConfirmationDialog
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _back: Button = %Back
@@ -44,7 +51,9 @@ var _spray_dialog: FileDialog
 
 
 func _ready() -> void:
+	MenuFrame.attach(self, [$Dim as Control], &"size_settings")
 	_build()
+	_build_reset()
 	_back.pressed.connect(_on_back)
 	_back.grab_focus.call_deferred()
 
@@ -80,51 +89,73 @@ func bind_note() -> Label:
 
 
 func _build() -> void:
-	var c: VBoxContainer = _tab("Controls")
+	var g: VBoxContainer = _tab("General")
+	_section(g, "Gameplay")
+	_check(g, &"toggle_crouch", "Toggle crouch")
+	_check(g, &"manual_wallrun", "Wall run only while holding A or D into the wall")
+	_section(g, "Sprays")
+	_check(g, &"show_sprays", "Show other players' sprays")
+	_spray_row(g)
+	_section(g, "Debug")
+	_check(g, &"show_debug_stats", "Show debug stats (F3)")
+	_sub_tabs_for("Controls")
+	var c: VBoxContainer = _sub_tab("Controls", "Mouse")
 	_section(c, "Mouse")
 	_slider(c, &"sensitivity", "Mouse sensitivity", GameSettings.SENS_MIN, GameSettings.SENS_MAX, 0.001)
 	_slider(c, &"ads_sensitivity", "Aim sensitivity", GameSettings.ADS_MIN, GameSettings.ADS_MAX, 0.01, "", 1.0, "x")
 	_check(c, &"invert_y", "Invert Y")
-	_section(c, "Movement")
-	_check(c, &"toggle_crouch", "Toggle crouch")
-	_check(c, &"manual_wallrun", "Wall run only while holding A or D into the wall")
-	var v: VBoxContainer = _tab("Video")
-	_section(v, "Display")
-	_setting_choice(v, &"window_mode", "Display mode", VideoQuality.WINDOW_MODES)
-	_setting_choice(v, &"monitor", "Monitor", VideoQuality.monitor_names(), 1)
-	_check(v, &"vsync", "V-Sync")
-	_slider(v, &"max_fps", "Frame rate limit (0 = unlimited)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
+	_build_bindings(_sub_tab("Controls", "Key bindings"))
+	_building = "Crosshair"
+	_build_crosshair()
+	_sub_tabs_for("Interface")
+	var h: VBoxContainer = _sub_tab("Interface", "HUD")
+	_section(h, "Size")
+	_slider(h, &"damage_number_size", "Damage number size", GameSettings.DAMAGE_NUMBER_SIZE_MIN, GameSettings.DAMAGE_NUMBER_SIZE_MAX, 0.05, "%", 100.0)
+	_slider(h, &"name_tag_size", "Name tag size", GameSettings.NAME_TAG_SIZE_MIN, GameSettings.NAME_TAG_SIZE_MAX, 0.05, "%", 100.0)
+	_section(h, "Show")
+	_check(h, &"show_speedometer", "Show speedometer")
+	_build_minimap(_sub_tab("Interface", "Minimap"))
+	var z: VBoxContainer = _sub_tab("Interface", "Sizes")
+	_section(z, "Everything")
+	_slider(z, &"ui_scale", "Overall size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
+	_section(z, "Each screen (times the overall size)")
+	for k: StringName in GameSettings.SCREEN_SIZES:
+		_slider(z, k, str(GameSettings.SCREEN_SIZES[k]), GameSettings.SCREEN_SIZE_MIN, GameSettings.SCREEN_SIZE_MAX, 0.05, "%", 100.0)
+	var note := Label.new()
+	note.text = "A screen stops growing once it would no longer fit the window."
+	note.theme_type_variation = &"MutedLabel"
+	z.add_child(note)
+	_sub_tabs_for("Video")
+	var d: VBoxContainer = _sub_tab("Video", "Display")
+	_section(d, "Display")
+	_setting_choice(d, &"window_mode", "Display mode", VideoQuality.WINDOW_MODES)
+	_setting_choice(d, &"monitor", "Monitor", VideoQuality.monitor_names(), 1)
+	_check(d, &"vsync", "V-Sync")
+	_slider(d, &"max_fps", "Frame rate limit (0 = unlimited)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
+	_section(d, "View")
+	_slider(d, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
+	_slider(d, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
+	_section(d, "Picture")
+	_slider(d, &"brightness", "Brightness", VideoQuality.BRIGHTNESS_MIN, VideoQuality.BRIGHTNESS_MAX, 0.01, "%", 100.0)
+	var v: VBoxContainer = _sub_tab("Video", "Graphics")
 	_section(v, "Quality")
 	_setting_choice(v, &"quality_preset", "Graphics preset", VideoQuality.PRESETS)
 	_setting_choice(v, &"shadows", "Shadow quality", PackedStringArray(["Low", "Medium", "High"]))
 	_setting_choice(v, &"antialiasing", "Anti-aliasing", VideoQuality.ANTIALIASING)
 	_setting_choice(v, &"ssao", "Ambient occlusion", VideoQuality.SSAO_LEVELS)
 	_check(v, &"glow", "Bloom")
+	_section(v, "Resolution")
 	_slider(v, &"render_scale", "Render scale", GameSettings.SCALE_MIN, 1.0, 0.01, "%", 100.0)
 	_setting_choice(v, &"upscaler", "Upscaling", VideoQuality.UPSCALERS)
-	_section(v, "Picture")
-	_slider(v, &"brightness", "Brightness", VideoQuality.BRIGHTNESS_MIN, VideoQuality.BRIGHTNESS_MAX, 0.01, "%", 100.0)
-	_section(v, "View")
-	_slider(v, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
-	_slider(v, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
-	var ui_tab: VBoxContainer = _tab("Interface")
-	_section(ui_tab, "HUD")
-	_slider(ui_tab, &"ui_scale", "Menu and HUD size", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX, 0.05, "%", 100.0)
-	_slider(ui_tab, &"damage_number_size", "Damage number size", GameSettings.DAMAGE_NUMBER_SIZE_MIN, GameSettings.DAMAGE_NUMBER_SIZE_MAX, 0.05, "%", 100.0)
-	_slider(ui_tab, &"name_tag_size", "Name tag size", GameSettings.NAME_TAG_SIZE_MIN, GameSettings.NAME_TAG_SIZE_MAX, 0.05, "%", 100.0)
-	_check(ui_tab, &"show_speedometer", "Show speedometer")
-	_check(ui_tab, &"show_debug_stats", "Show debug stats (F3)")
-	_build_minimap(ui_tab)
-	_section(ui_tab, "Sprays")
-	_check(ui_tab, &"show_sprays", "Show other players' sprays")
-	_spray_row(ui_tab)
-	_build_crosshair()
 	var a: VBoxContainer = _tab("Audio")
 	_section(a, "Volume")
 	_slider(a, &"volume_master", "Master volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_sfx", "Effects volume", 0.0, 1.0, 0.01, "%", 100.0)
 	_slider(a, &"volume_music", "Music volume", 0.0, 1.0, 0.01, "%", 100.0)
-	var k: VBoxContainer = _tab("Key bindings")
+
+
+## Controls > Key bindings: two slots per action, a clash note, Reset bindings.
+func _build_bindings(k: VBoxContainer) -> void:
 	var help := Label.new()
 	help.text = "Click a slot, then press a key or mouse button. Right-click or Delete clears it."
 	k.add_child(help)
@@ -167,7 +198,57 @@ func _build() -> void:
 	_refresh_binds()
 
 
-## The Interface tab's Minimap section, after Counter-Strike 2's radar options: size, zoom,
+## "Reset tab to defaults", left of Back, with a confirmation naming the tab.
+func _build_reset() -> void:
+	_reset = Button.new()
+	_reset.name = "ResetTab"
+	_reset.text = "Reset tab to defaults"
+	_back.add_sibling(_reset)
+	_back.get_parent().move_child(_reset, _back.get_index())
+	_reset_confirm = ConfirmationDialog.new()
+	_reset_confirm.title = "Reset to defaults?"
+	_reset_confirm.ok_button_text = "Reset"
+	add_child(_reset_confirm)
+	_reset.pressed.connect(func() -> void:
+		_reset_confirm.dialog_text = "Put every %s setting back to its default?" % current_tab_title()
+		_reset_confirm.popup_centered())
+	_reset_confirm.confirmed.connect(func() -> void: reset_tab(current_tab_title()))
+
+
+## The open top tab's title.
+func current_tab_title() -> String:
+	return _tabs.get_tab_title(_tabs.current_tab)
+
+
+## Opens a tab, and one of its sub-tabs when given (for checks and screenshots).
+func open_tab(top: String, sub: String = "") -> void:
+	_tabs.current_tab = _tabs.get_node(NodePath(top)).get_index()
+	if sub != "" and _sub_tabs.has(top):
+		var st := _sub_tabs[top] as TabContainer
+		st.current_tab = st.get_node(NodePath(sub)).get_index()
+
+
+## Every setting on a top tab back to its default; Controls also resets the bindings and Crosshair
+## the crosshair. Applies and shows them at once.
+func reset_tab(top: String) -> void:
+	_waiting = &""
+	for setting: StringName in _tab_settings.get(top, []):
+		if GameSettings.DEFAULTS.has(setting):
+			GameSettings.set_value(setting, GameSettings.DEFAULTS[setting])
+			_apply(setting)
+	match top:
+		"Controls":
+			_bind_note.text = ""
+			GameSettings.reset_bindings()
+			_refresh_binds()
+		"Crosshair":
+			_on_reset_crosshair()
+	for setting: StringName in _refreshers:
+		(_refreshers[setting] as Callable).call()
+	_changed(&"quality_preset")
+
+
+## Interface > Minimap, after Counter-Strike 2's radar options: size, zoom,
 ## turning, centering, marker size, shape, opacity. While the tab is open the real minimap shows
 ## where it sits in a match (top left, over the menu) on the small arena, so every change is seen
 ## as it will look; the HUD's own hides meanwhile.
@@ -181,7 +262,8 @@ func _build_minimap(box: VBoxContainer) -> void:
 	minimap_preview.preview = true
 	_minimap_layer.add_child(minimap_preview)
 	_tabs.tab_changed.connect(_show_minimap_preview)
-	(func() -> void: _show_minimap_preview(_tabs.current_tab)).call_deferred()  # the tab when it runs
+	(_sub_tabs["Interface"] as TabContainer).tab_changed.connect(_show_minimap_preview)
+	(func() -> void: _show_minimap_preview(0)).call_deferred()  # the tab when it runs
 	_check(box, &"minimap_show", "Show minimap")
 	_slider(box, &"minimap_size", "Size", GameSettings.MINIMAP_SIZE_MIN, GameSettings.MINIMAP_SIZE_MAX, 0.05, "%", 100.0)
 	_slider(box, &"minimap_zoom", "Zoom", GameSettings.MINIMAP_ZOOM_MIN, GameSettings.MINIMAP_ZOOM_MAX, 0.05, "x")
@@ -193,8 +275,10 @@ func _build_minimap(box: VBoxContainer) -> void:
 	_slider(box, &"minimap_opacity", "Opacity", GameSettings.MINIMAP_OPACITY_MIN, 1.0, 0.05, "%", 100.0)
 
 
-func _show_minimap_preview(tab: int) -> void:
-	var on: bool = _tabs.get_tab_title(tab) == "Interface"
+## The minimap preview shows only on Interface > Minimap.
+func _show_minimap_preview(_tab: int) -> void:
+	var hud := _sub_tabs["Interface"] as TabContainer
+	var on: bool = current_tab_title() == "Interface" and hud.get_tab_title(hud.current_tab) == "Minimap"
 	_minimap_layer.visible = on
 	Minimap.previewing = on
 
@@ -390,6 +474,13 @@ func refresh_crosshair() -> void:
 	code_field.text = GameSettings.crosshair_code()
 
 
+## Notes that a setting sits on the top tab being built (for Reset tab to defaults).
+func _register(setting: StringName) -> void:
+	if not _tab_settings.has(_building):
+		_tab_settings[_building] = []
+	(_tab_settings[_building] as Array).append(setting)
+
+
 ## A small amber heading between groups of rows.
 func _section(box: VBoxContainer, text: String) -> void:
 	if box.get_child_count() > 0:  # a gap above every group but the first
@@ -402,11 +493,31 @@ func _section(box: VBoxContainer, text: String) -> void:
 	box.add_child(l)
 
 
+## A top tab that is one scrolling page.
 func _tab(title: String) -> VBoxContainer:
+	_building = title
+	return _page(_tabs, title)
+
+
+## A top tab made of sub-tabs (_sub_tab adds them).
+func _sub_tabs_for(title: String) -> void:
+	_building = title
+	var st := TabContainer.new()
+	st.name = title
+	st.theme_type_variation = &"SubTabs"
+	_tabs.add_child(st)
+	_sub_tabs[title] = st
+
+
+func _sub_tab(top: String, title: String) -> VBoxContainer:
+	return _page(_sub_tabs[top] as TabContainer, title)
+
+
+func _page(tabs: TabContainer, title: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = title
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tabs.add_child(scroll)
+	tabs.add_child(scroll)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
@@ -463,6 +574,7 @@ func _slider(box: VBoxContainer, setting: StringName, text: String, lo: float, h
 	row.add_child(n)
 	_row(box, text, row)
 	_controls[setting] = s
+	_register(setting)
 	_boxes[setting] = n
 
 
@@ -483,6 +595,7 @@ func _check(box: VBoxContainer, setting: StringName, text: String) -> void:
 		_changed(setting))
 	_row(box, text, cb)
 	_controls[setting] = cb
+	_register(setting)
 	_refreshers[setting] = func() -> void: cb.set_pressed_no_signal(bool(GameSettings.value(setting)))
 
 
@@ -503,6 +616,7 @@ func _setting_choice(box: VBoxContainer, setting: StringName, text: String, item
 		_changed(setting))
 	_row(box, text, ob)
 	_controls[setting] = ob
+	_register(setting)
 
 
 func _choice(box: VBoxContainer, setting: StringName, text: String, items: PackedStringArray, selected: int, pick: Callable) -> void:
@@ -511,12 +625,15 @@ func _choice(box: VBoxContainer, setting: StringName, text: String, items: Packe
 	for item: String in items:
 		ob.add_item(item)
 	ob.select(maxi(selected, 0))
+	if GameSettings.DEFAULTS.has(setting):  # shown again after Reset tab to defaults
+		_refreshers[setting] = func() -> void: ob.select(clampi(int(GameSettings.value(setting)), 0, ob.item_count - 1))
 	ob.item_selected.connect(func(i: int) -> void:
 		pick.call(i)
 		_apply(setting)
 		_changed(setting))
 	_row(box, text, ob)
 	_controls[setting] = ob
+	_register(setting)
 
 
 ## Your spray: a button to pick an image file, a preview, and a note.

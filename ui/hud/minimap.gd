@@ -6,7 +6,7 @@ extends Control
 ## and enemies (Scrapyard robots too) only while your team's UAV runs, where they are (UavScan). Whatever
 ## is past the edge sits on the rim. The map under it is one top-down picture of the arena taken
 ## when the HUD is bound (capture), so it costs nothing per frame. Drawn in code; reads only.
-## The Interface tab's options (GameSettings.minimap_*, after Counter-Strike 2's radar) set its
+## HUD > Minimap's options (GameSettings.minimap_*, after Counter-Strike 2's radar) set its
 ## size, zoom, turning or north up, centered on you or the whole arena, marker size, shape, opacity,
 ## or hide it. With `preview` it is the settings screen's: in the same spot over the menu, over a
 ## picture of the small arena (loaded once in the background, in a world of its own, then kept),
