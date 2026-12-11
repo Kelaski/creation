@@ -15,6 +15,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	GameTheme.install()
 	get_tree().root.size = Vector2i(1920, 1080)
+	GameSettings.apply_ui_scale()
 	var menu := (load("res://ui/main/main_menu.tscn") as PackedScene).instantiate() as MainMenu
 	menu.party = NetSession.party  # as Main does: Invite to party is on
 	add_child(menu)
@@ -61,6 +62,10 @@ func _lobby() -> void:
 	await _shot("lobby_training.png")
 	(room.get_node(^"%ChangeMatch") as Button).pressed.emit()
 	await _shot("lobby_training_settings.png")
+	(room.get_node(^"%MatchDone") as Button).pressed.emit()
+	await _sized(room, Vector2i(2560, 1440), "lobby_1440p.png")
+	await _sized(room, Vector2i(3840, 2160), "lobby_4k.png")
+	await _sized(room, Vector2i(3440, 1440), "lobby_ultrawide.png")
 	room.free()
 	Lobby.reset()
 
@@ -77,6 +82,12 @@ func _crosshair_tab() -> void:
 	await _shot("settings_crosshair.png")
 	(tabs.get_node(^"Crosshair").find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).scroll_vertical = 9999
 	await _shot("settings_reload_ring.png")
+	for page: Array in [["General", ""], ["Controls", "Mouse"], ["Controls", "Key bindings"], ["HUD", "HUD"],
+			["HUD", "Minimap"], ["Video", "Display"], ["Video", "Graphics"], ["Audio", ""]]:
+		screen.open_tab(page[0], page[1])
+		await _shot("settings_%s.png" % ("%s_%s" % page if page[1] != "" else page[0]).to_lower().replace(" ", "_"))
+	screen.open_tab("Video", "Display")
+	await _sized(screen, Vector2i(2560, 1440), "settings_video_display_1440p.png")
 	screen.free()
 	GameSettings.reset_crosshair()
 
@@ -97,6 +108,15 @@ func _training_match() -> void:
 	await get_tree().create_timer(3.0).timeout
 	await _shot("training_match.png")
 	main.leave()
+
+
+## A shot at another window size (the UI scale follows it), then back to 1080p.
+func _sized(_room: Control, size: Vector2i, file: String) -> void:
+	get_tree().root.size = size
+	GameSettings.apply_ui_scale()
+	await _shot(file)
+	get_tree().root.size = Vector2i(1920, 1080)
+	GameSettings.apply_ui_scale()
 
 
 func _shot(file: String) -> void:

@@ -158,8 +158,8 @@ func test_screen() -> void:
 	_check(s.control(&"glow") is CheckBox and s.control(&"brightness") is HSlider and s.number_box(&"brightness") != null, "Video has the Bloom toggle and a brightness slider with its box")
 	_check(s.control(&"fullscreen") == null, "the old Fullscreen toggle is gone (Window mode replaces it)")
 	var labels: Array[String] = []
-	for row: Node in s.control(&"glow").get_parent().get_parent().get_children():
-		if row is HBoxContainer and row.get_child(0) is Label:
+	for row: Node in (s.get_node(^"%Tabs/Video") as Node).find_children("*", "HBoxContainer", true, false):
+		if row.get_child_count() > 0 and row.get_child(0) is Label:
 			labels.append((row.get_child(0) as Label).text)
 	for want: String in ["Display mode", "V-Sync", "Graphics preset", "Bloom", "Upscaling", "Anti-aliasing", "Ambient occlusion"]:
 		_check(want in labels, "the Video tab says \"%s\", the usual name" % want)

@@ -30,6 +30,7 @@ func _ready() -> void:
 	await test_settings_screen()
 	await test_wheel_scrolls_not_sliders()
 	await test_debug_stats_toggle()
+	await test_menu_frame()
 	GameSettings.reset()
 	GameSettings.loaded = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
@@ -313,14 +314,24 @@ func test_settings_screen() -> void:
 	var names: Array[String] = []
 	for i: int in tabs.get_tab_count():
 		names.append(tabs.get_tab_title(i))
-	_check(names == ["Controls", "Video", "Interface", "Crosshair", "Audio", "Key bindings"], "six tabs (%s)" % [names])
-	_check(s.control(&"show_speedometer") is CheckBox, "Interface has the speedometer toggle")
-	_check(s.control(&"damage_number_size") is Range, "Interface has the damage number size slider")
-	_check(s.control(&"name_tag_size") is Range, "Interface has the name tag size slider")
-	_check(s.control(&"show_debug_stats") is CheckBox, "Interface has the debug stats toggle")
+	_check(names == ["General", "Controls", "Crosshair", "HUD", "Video", "Audio"], "six tabs (%s)" % [names])
+	var subs: Dictionary = {}
+	for top: String in ["Controls", "HUD", "Video"]:
+		var st := tabs.get_node(NodePath(top)) as TabContainer
+		var titles: Array[String] = []
+		for i: int in (st.get_tab_count() if st != null else 0):
+			titles.append(st.get_tab_title(i))
+		subs[top] = titles
+	_check(subs == {"Controls": ["Mouse", "Key bindings"], "HUD": ["HUD", "Minimap"], "Video": ["Display", "Graphics"]},
+			"Controls, HUD and Video have sub-tabs (%s)" % [subs])
+	await _reset_tab(s)
+	_check(s.control(&"show_speedometer") is CheckBox, "HUD has the speedometer toggle")
+	_check(s.control(&"damage_number_size") is Range, "HUD has the damage number size slider")
+	_check(s.control(&"name_tag_size") is Range, "HUD has the name tag size slider")
+	_check(s.control(&"show_debug_stats") is CheckBox, "General has the debug stats toggle")
 	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
 			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:
-		_check(s.control(k) != null, "Interface has the minimap's %s" % k)
+		_check(s.control(k) != null, "HUD > Minimap has the minimap's %s" % k)
 	await _minimap_preview(s, tabs)
 	var sens := s.control(&"sensitivity") as Range
 	sens.value = 0.3
@@ -404,8 +415,7 @@ func test_settings_screen() -> void:
 	del.pressed = true
 	s.binding_button(&"jump", 0).gui_input.emit(del)
 	_check(GameSettings.slots(&"jump")[0] == null, "Delete on a slot clears it")
-	var tabs_kb := s.get_node(^"%Tabs") as TabContainer
-	tabs_kb.current_tab = 5
+	s.open_tab("Controls", "Key bindings")
 	await get_tree().process_frame
 	var slot: Button = s.binding_button(&"jump", 1)
 	slot.pressed.emit()
@@ -432,33 +442,65 @@ func test_settings_screen() -> void:
 	s.back_pressed.connect(func() -> void: back.append(true))
 	(s.get_node(^"%Back") as Button).pressed.emit()
 	_check(back == [true] and FileAccess.file_exists(PATH), "Back closes the screen and the settings are saved")
-	var tabs2 := s.get_node(^"%Tabs") as TabContainer
-	tabs2.current_tab = 2
+	s.open_tab("HUD", "Minimap")
 	await get_tree().process_frame
 	s.free()
 	_check(not Minimap.previewing, "closing settings ends the preview")
 	GameSettings.reset()
 
 
+## Reset tab to defaults: only the open tab's settings go back (HUD here, with its minimap), after a
+## confirmation; another tab's change stays.
+func _reset_tab(s: SettingsScreen) -> void:
+	GameSettings.set_value(&"ui_scale", 0.6)
+	GameSettings.set_value(&"minimap_shape", 1)
+	GameSettings.set_value(&"sensitivity", 0.3)
+	s.open_tab("HUD", "Minimap")
+	await get_tree().process_frame
+	var reset := s.find_child("ResetTab", true, false) as Button
+	_check(reset != null and reset.text == "Reset tab to defaults", "a Reset tab to defaults button")
+	if reset == null:
+		return
+	reset.pressed.emit()
+	var confirm: ConfirmationDialog = null
+	for c: Node in s.get_children():
+		if c is ConfirmationDialog:
+			confirm = c
+	_check(confirm != null and confirm.visible and "HUD" in confirm.dialog_text, "it asks first, naming the tab")
+	confirm.confirmed.emit()
+	confirm.hide()
+	_check(is_equal_approx(GameSettings.ui_scale, 1.0) and GameSettings.minimap_shape == 0,
+			"the HUD tab's settings are back to their defaults")
+	_check((s.control(&"minimap_shape") as OptionButton).selected == 0 and is_equal_approx((s.control(&"ui_scale") as Range).value, 1.0),
+			"...and their widgets show it")
+	_check(is_equal_approx(GameSettings.sensitivity, 0.3), "another tab's setting is left alone")
+	GameSettings.set_value(&"sensitivity", 0.1)
+	(s.control(&"sensitivity") as Range).set_value_no_signal(0.1)
+	s.open_tab("General")
+
+
 ## The minimap preview is the real minimap, where the HUD's sits (its own layer over the menu),
-## only while the Interface tab is open; the HUD's own hides meanwhile.
+## only while HUD > Minimap is open; the HUD's own hides meanwhile.
 func _minimap_preview(s: SettingsScreen, tabs: TabContainer) -> void:
 	var mm: Minimap = s.minimap_preview
-	_check(mm != null, "Interface shows a minimap preview")
+	_check(mm != null, "HUD > Minimap shows a minimap preview")
 	if mm == null:
 		return
 	_check(mm.preview and mm.get_parent() is CanvasLayer, "the preview sits on a layer of its own, not in the tab")
 	_check(not tabs.is_ancestor_of(mm), "the preview is not inside the settings panel")
 	_check(mm.position.is_equal_approx(Vector2(Minimap.MARGIN, Minimap.MARGIN)), "the preview is where the minimap is (%s)" % mm.position)
 	var layer := mm.get_parent() as CanvasLayer
-	tabs.current_tab = 0
+	s.open_tab("General")
 	await get_tree().process_frame
 	_check(not layer.visible and not Minimap.previewing, "hidden on the other tabs")
-	tabs.current_tab = 2
+	s.open_tab("HUD", "HUD")
 	await get_tree().process_frame
-	_check(layer.visible and Minimap.previewing, "shown on the Interface tab")
+	_check(not layer.visible, "hidden on HUD > HUD")
+	s.open_tab("HUD", "Minimap")
+	await get_tree().process_frame
+	_check(layer.visible and Minimap.previewing, "shown on HUD > Minimap")
 	_check(mm.view_center().is_equal_approx(Minimap.PREVIEW_ME), "centered on the made-up you (%s)" % mm.view_center())
-	tabs.current_tab = 0
+	s.open_tab("General")
 	await get_tree().process_frame
 
 
@@ -501,10 +543,9 @@ func test_wheel_scrolls_not_sliders() -> void:
 		var after: Variant = (t as Range).value if t is Range else ((t as SpinBox).value if t is SpinBox else (t as OptionButton).selected)
 		_check(before == after, "the wheel over %s%s leaves it alone (%s -> %s)" % [t.get_class(), " (focused)" if c[1] else "", before, after])
 		get_viewport().gui_release_focus()
-	var tabs := s.get_node(^"%Tabs") as TabContainer
-	tabs.current_tab = 2
+	s.open_tab("Crosshair")  # a page long enough to scroll at 720p
 	await get_tree().process_frame
-	var ui_slider: Control = s.control(&"minimap_zoom")
+	var ui_slider: Control = s.control(&"crosshair_length")
 	var page: ScrollContainer = null
 	var up: Node = ui_slider.get_parent()
 	while up != null and page == null:
@@ -525,6 +566,29 @@ func test_wheel_scrolls_not_sliders() -> void:
 
 
 ## Debug stats follow their setting (off by default); F3 flips the same setting.
+## Ultrawide: menus stay in a centered 16:9 area, their backdrop still fills the screen.
+func test_menu_frame() -> void:
+	_check(is_zero_approx(MenuFrame.pad_for(Vector2(1920, 1080))) and is_zero_approx(MenuFrame.pad_for(Vector2(1280, 1024))),
+			"16:9 and narrower screens are not framed")
+	_check(is_equal_approx(MenuFrame.pad_for(Vector2(2560, 720)), 640.0), "a 32:9 screen keeps its middle 16:9")
+	var old: Vector2i = get_tree().root.size
+	get_tree().root.size = Vector2i(3440, 1440)
+	for i: int in 2:
+		await get_tree().process_frame
+	var room := (load("res://ui/main/lobby_room.tscn") as PackedScene).instantiate() as LobbyRoom
+	add_child(room)
+	await get_tree().process_frame
+	var vp: Vector2 = room.get_viewport_rect().size
+	var r: Rect2 = room.get_global_rect()
+	_check(absf(r.size.x / r.size.y - 16.0 / 9.0) < 0.01 and absf(r.get_center().x - vp.x * 0.5) < 1.0,
+			"the lobby sits in a centered 16:9 area on an ultrawide (%s in %s)" % [r, vp])
+	var back: Rect2 = (room.get_node(^"Backdrop") as Control).get_global_rect()
+	_check(absf(back.position.x) < 1.0 and absf(back.size.x - vp.x) < 1.0, "its backdrop fills the whole screen (%s)" % back)
+	room.free()
+	get_tree().root.size = old
+	await get_tree().process_frame
+
+
 func test_debug_stats_toggle() -> void:
 	GameSettings.reset()
 	_check(not GameSettings.show_debug_stats, "reset turns debug stats off")

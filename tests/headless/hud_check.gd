@@ -77,7 +77,7 @@ func _hit_marker_and_numbers() -> void:
 	_check(head_px > body_px and head_px <= 10, "a headshot's is a little bigger (%d)" % head_px)
 	_combat.hit_confirmed.emit(2, 80.0, false, true)
 	_check(m.kill, "kill flag reaches the marker")
-	# The Interface tab's size slider, applied to the very next number.
+	# The HUD tab's size slider, applied to the very next number.
 	GameSettings.set_value(&"damage_number_size", 3.0)
 	_combat.hit_confirmed.emit(2, 25.0, false, false)
 	var big: Label = n.get_child(n.count() - 1) as Label
@@ -463,7 +463,7 @@ func _area(poly: PackedVector2Array) -> float:
 	return a * 0.5
 
 
-## The Interface tab's minimap options, after Counter-Strike 2's radar.
+## HUD > Minimap's options, after Counter-Strike 2's radar.
 func _minimap_settings(mm: Minimap) -> void:
 	GameSettings.minimap_size = 1.5
 	await get_tree().process_frame

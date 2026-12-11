@@ -70,6 +70,7 @@ var _sent_saved: bool = false  ## the remembered loadout was asked for (or there
 
 
 func _ready() -> void:
+	MenuFrame.attach(self, [$Backdrop as Control, _match_panel])  # ultrawide: the lobby stays in the middle 16:9
 	_kill_target.min_value = Lobby.KILL_TARGET_MIN
 	_kill_target.max_value = Lobby.KILL_TARGET_MAX
 	_kill_target.step = 1

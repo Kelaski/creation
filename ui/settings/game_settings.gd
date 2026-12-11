@@ -57,7 +57,7 @@ const DAMAGE_NUMBER_SIZE_DEFAULT: float = 1.25
 const NAME_TAG_SIZE_MIN: float = 0.5
 const NAME_TAG_SIZE_MAX: float = 4.0
 const NAME_TAG_SIZE_DEFAULT: float = 1.25
-## The minimap's options (Interface tab), after Counter-Strike 2's radar: its size on screen
+## The minimap's options (HUD > Minimap), after Counter-Strike 2's radar: its size on screen
 ## (cl_hud_radar_scale), map zoom (cl_radar_scale), turning with you or north up (cl_radar_rotate),
 ## centered on you or the whole arena (cl_radar_always_centered), player marker size
 ## (cl_radar_icon_scale_min), plus its shape and opacity.
@@ -296,50 +296,36 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		_: push_error("GameSettings: no setting %s" % setting)
 
 
+## Every plain setting's default (the crosshair and the bindings have their own resets). The
+## settings screen's "Reset tab to defaults" puts a tab's settings back from here.
+const DEFAULTS: Dictionary = {
+	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
+	&"toggle_crouch": false, &"manual_wallrun": false,
+	&"fov": 100.0, &"weapon_fov": 100.0,
+	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
+	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
+	&"glow": true, &"ssao": 1,
+	&"show_sprays": true, &"show_speedometer": true,
+	&"damage_number_size": DAMAGE_NUMBER_SIZE_DEFAULT, &"name_tag_size": NAME_TAG_SIZE_DEFAULT,
+	&"show_debug_stats": false,
+	&"minimap_show": true, &"minimap_size": 1.0, &"minimap_zoom": 1.0, &"minimap_rotate": true,
+	&"minimap_centered": true, &"minimap_icon_scale": 1.0, &"minimap_shape": 0, &"minimap_opacity": 0.9,
+	&"volume_master": 1.0, &"volume_sfx": 1.0, &"volume_music": 1.0,
+}
+
+
 ## Every value back to its default and every action back to the project's bindings.
 static func reset() -> void:
-	sensitivity = 0.10
-	ads_sensitivity = 1.0
-	invert_y = false
-	toggle_crouch = false
-	manual_wallrun = false
-	fov = 100.0
-	weapon_fov = 100.0
-	window_mode = 0
-	monitor = -1
-	vsync = true
-	max_fps = 0
-	render_scale = 1.0
-	ui_scale = 1.0
-	shadows = 1
-	antialiasing = 3
-	upscaler = 0
-	brightness = 1.0
-	glow = true
-	ssao = 1
-	show_sprays = true
-	show_speedometer = true
-	damage_number_size = DAMAGE_NUMBER_SIZE_DEFAULT
-	name_tag_size = NAME_TAG_SIZE_DEFAULT
-	show_debug_stats = false
-	reset_minimap()
-	volume_master = 1.0
-	volume_sfx = 1.0
-	volume_music = 1.0
+	for setting: StringName in DEFAULTS:
+		set_value(setting, DEFAULTS[setting])
 	reset_crosshair()
 	reset_bindings()
 
 
 static func reset_minimap() -> void:
-	revision += 1
-	minimap_show = true
-	minimap_size = 1.0
-	minimap_zoom = 1.0
-	minimap_rotate = true
-	minimap_centered = true
-	minimap_icon_scale = 1.0
-	minimap_shape = 0
-	minimap_opacity = 0.9
+	for setting: StringName in DEFAULTS:
+		if String(setting).begins_with("minimap_"):
+			set_value(setting, DEFAULTS[setting])
 
 
 static func reset_crosshair() -> void:

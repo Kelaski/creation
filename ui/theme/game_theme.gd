@@ -35,6 +35,7 @@ const VARIATIONS: Dictionary[StringName, StringName] = {
 	&"HudLabel": &"Label",  ## text over the world: a soft shadow instead of a panel
 	&"HudPanel": &"PanelContainer",  ## a see-through panel over the world (scoreboard)
 	&"AccentButton": &"Button",  ## the screen's main action (Start, Host)
+	&"SubTabs": &"TabContainer",  ## tabs inside a tab (Settings > Video > Display | Graphics)
 }
 
 static var installed: bool = false
@@ -146,6 +147,8 @@ static func build() -> Theme:
 		t.set_font_size(&"font_size", type, 22)
 	t.set_stylebox(&"panel", &"TabContainer", box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 0, 12))
 	t.set_stylebox(&"tabbar_background", &"TabContainer", _underline(LINE, 1))
+	t.set_font_size(&"font_size", &"SubTabs", 18)
+	t.set_font(&"font", &"SubTabs", FONT)
 
 	# Scroll bars: thin
 	for type: StringName in [&"VScrollBar", &"HScrollBar"]:
