@@ -82,7 +82,7 @@ use_collision = true
 collision_layer = 16
 radius = 39.0
 height = 1.0
-sides = 24
+sides = 96
 material = ExtResource("r1")
 
 [node name="PoolHole" type="CSGBox3D" parent="Floor"]
@@ -596,7 +596,7 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0.15, 4.3)
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -25.5, 0.15, -4.3)
 
 [node name="TreePitD" parent="Props" instance=ExtResource("r57")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22.5, 0.15, -4.3)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 25.6, 0.15, -4.3)
 
 [node name="PlanterDiner" parent="Props" instance=ExtResource("r58")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.5, 0.15, 5.15)

@@ -34,7 +34,7 @@ def E(typ, path): return 'ExtResource("%s")' % res(typ, path)
 
 GROUND = E("Material", "res://maps/ground/arena_small_01_ground.tres")
 node("ArenaSmall", None, "Node3D", script=E("Script", "res://maps/arena.gd"), min_zone_dist="12.0")
-node("Floor", ".", "CSGCylinder3D", transform=xf(0, -0.5, 0), use_collision="true", collision_layer="16", radius="39.0", height="1.0", sides="24", material=GROUND)
+node("Floor", ".", "CSGCylinder3D", transform=xf(0, -0.5, 0), use_collision="true", collision_layer="16", radius="39.0", height="1.0", sides="96", material=GROUND)   # 96 sides like the Border: with 24 the floor stopped 0.33 m short of the wall mid-side and a robot walked off it (robot_reach_check)
 # The motel pool is sunk in the ground: its basin (pool_dry: 6.4 x 3.0 m inside, 0.15 m walls) is
 # cut out of the floor in the middle of the motel court, long side along the motel's wing.
 POOL = (10.0, 10.3)
@@ -202,7 +202,7 @@ GROUND_PROPS = [
     # sidewalks
     ("WalkBreakA", "walk_break", -24.0, 4.5, 0), ("WalkBreakB", "walk_break", 9.5, -4.5, 180), ("WalkBreakC", "walk_break", 2.0, 17.0, 90),
     ("WalkBreakD", "walk_break", -7.0, -17.0, 90), ("WalkBreakE", "walk_break", 26.5, 4.5, 0),
-    ("TreePitA", "tree_pit", -15.0, 4.3, 0), ("TreePitB", "tree_pit", 10.0, 4.3, 90), ("TreePitC", "tree_pit", -25.5, -4.3, 180), ("TreePitD", "tree_pit", 22.5, -4.3, 270),
+    ("TreePitA", "tree_pit", -15.0, 4.3, 0), ("TreePitB", "tree_pit", 10.0, 4.3, 90), ("TreePitC", "tree_pit", -25.5, -4.3, 180), ("TreePitD", "tree_pit", 25.6, -4.3, 270),
     ("PlanterDiner", "planter_box", -27.5, 5.15, 0), ("PlanterGas", "planter_box", -11.5, 5.15, 0), ("PlanterMotel", "planter_box", 18.2, 5.15, 0),   # none on the north walk: standing on one there (laundromat, cinema) saw TeamZoneA across the crossing
     # the alley behind the laundromat and the cinema
     ("CardboardAlley", "cardboard_pile", 13.3, -22.0, 0), ("PalletsAlley", "pallet_stack", 17.0, -22.0, 0), ("CratesAlley", "crate_pile", 19.8, -22.05, 180),
