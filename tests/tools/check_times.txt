@@ -85,3 +85,6 @@ slide_hop_check 5
 spawn_clearance_check 60
 lobby_autostart_check 4
 bat_check 6
+bot_match_check 85
+bot_lobby_check 6
+bot_escape_check 40
