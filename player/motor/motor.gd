@@ -174,6 +174,7 @@ var _on_floor: bool = false
 var _landed_fall: float = 0.0  ## how hard you just landed, 0 if you didn't
 var _speed_now: float = 0.0
 var _forward_in: bool = false
+var _side_only: bool = false  ## A / D held with neither forward nor backward
 var _sprint_in: bool = false
 var _mantling: bool = false
 var _vaulting: bool = false
@@ -767,9 +768,11 @@ func _update_ground(delta: float) -> void:
 	hvel = Vector3(_body.velocity.x, 0.0, _body.velocity.z)
 	_speed_now = hvel.length()
 	_forward_in = _move_in.y < -0.3
-	# Sprint is the default pace: moving forward is always a sprint, except while crouching or sliding.
+	# Sprint is the default pace: moving forward or sideways is always a sprint, except while
+	# crouching or sliding, so nobody has to hold forward to keep up. Backward is a walk.
 	_sprint_in = true
-	sprinting = _sprint_in and _forward_in and not sliding and not _want_crouch
+	_side_only = absf(_move_in.x) > 0.3 and absf(_move_in.y) <= 0.3
+	sprinting = _sprint_in and (_forward_in or _side_only) and not sliding and not _want_crouch
 
 
 ## Wall contact, remembered for 0.1 s.
@@ -1021,9 +1024,9 @@ func _grip_ground(base: float, target: Vector3, delta: float) -> void:
 		return
 	var wn: Vector3 = _wish.normalized()
 	var along: float = hvel.dot(wn)
-	if land_grace_left > 0.0 and _speed_now > base and along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg)):
-		# Just landed faster than you run, still heading the same way: no friction yet, so a hop
-		# now keeps it all.
+	if land_grace_left > 0.0 and _speed_now > base and (_side_only or along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg))):
+		# Just landed faster than you run, still heading the same way (or strafing with A / D
+		# alone, as in the air): no friction yet, so a hop now keeps it all.
 		hvel = _air_strafe(base, delta)
 		return
 	if _speed_now <= base + 0.2:
