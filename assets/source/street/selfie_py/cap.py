@@ -80,12 +80,16 @@ brimlayer("cap_brim",.0005,.0040,"black",1); brimlayer("cap_under",-.0030,.0006,
 CT_=bvh(cap)
 pl=cam_place(CT_,HP)
 def circ(cx,cy,rx,ry,n=36,a0=0,a1=2*math.pi): return [V((cx+rx*math.cos(a0+(a1-a0)*i/n),cy+ry*math.sin(a0+(a1-a0)*i/n))) for i in range(n)]
-# crest: cream ring that opens into a ribbon on top
-decal("crest_ring",[circ(470,172,94,72),[V(q) for q in((385,150),(424,92),(500,72),(596,122),(574,166),(553,160),(560,175))]],pl,"wall_mustard",.0010,10)
-decal("crest_green",[circ(470,173,83,62)],pl,"green_dk",.0020,10)
-decal("crest_rib",[[V(q) for q in((432,98),(500,80),(582,124),(568,154),(520,128))]],pl,"black",.0020,10)
-decal("crest_rib2",[[V(q) for q in((446,97),(500,84),(548,108),(512,114))]],pl,"green",.0028,8)
-decal("crest_x",[[V(q) for q in((428,94),(436,88),(568,142),(562,152))],[V(q) for q in((508,118),(552,96),(560,102),(520,124))]],pl,"wall_mustard",.0030,8)
-BF=bpy.data.fonts.load(FONTB)
-tp=textpolys("JAMAICA",BF)
-decal("crest_txt",[[V((402+138*p.x,192-38*p.y-6*math.sin(math.pi*p.x))) for p in q] for q in tp],pl,"yellow",.0030,12)
+# a sewn patch on the front: green, yellow, green bars in a cream edge (our own design, no badge)
+def bar(x0,x1,y0,y1,r,n=6):
+    """rounded bar in head-crop px, bowed up in the middle like the cap's front"""
+    o=[]
+    for cx,cy,a0 in ((x1-r,y1-r,0),(x0+r,y1-r,90),(x0+r,y0+r,180),(x1-r,y0+r,270)):
+        for k in range(n+1): a=math.radians(a0+90*k/n); o.append((cx+r*math.cos(a),cy+r*math.sin(a)))
+    out=[]
+    for p,q in zip(o,o[1:]+o[:1]):
+        m=max(1,int(abs(q[0]-p[0])/12)); out+=[(p[0]+(q[0]-p[0])*k/m,p[1]+(q[1]-p[1])*k/m) for k in range(m)]
+    c=(x0+x1)/2; return [V((x,y+16*((x-c)/((x1-x0)/2))**2)) for x,y in out]
+decal("crest_edge",[bar(394,566,114,208,16)],pl,"wall_mustard",.0010,10)
+decal("crest_green",[bar(402,558,122,200,10)],pl,"green_dk",.0020,10)
+decal("crest_bar",[bar(402,558,149,173,2)],pl,"yellow",.0029,10)

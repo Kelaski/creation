@@ -74,6 +74,6 @@ for s in "RL":
         q=g(j).lerp(g(j+1),u); n_=(OUTR[j+1][i]-OUTR[j][i]).cross(OUTR[j][i+1]-OUTR[j][i]).normalized(); c=W3(0,(va+vb)/2,SOLE_TOP); n_=n_ if n_.dot(q-c)>0 else -n_
         return q,n_
     wT,hT=SL["tw"],SL["th"]
-    T1=textpolys("PORSCHE",SF,extrude=0); decal("sl_a"+s,[[V(((p.x-.5)*wT,SL["ty"]+p.y*hT)) for p in q] for q in T1],pls,"black",.0009,.012,.0012)
+    T1=textpolys("CLUNKER",SF,extrude=0); decal("sl_a"+s,[[V(((p.x-.5)*wT,SL["ty"]+p.y*hT)) for p in q] for q in T1],pls,"black",.0009,.012,.0012)
     decal("sl_line"+s,[[V((-wT*.52,SL["ty"]-.0045)),V((wT*.52,SL["ty"]-.0045)),V((wT*.52,SL["ty"]-.0030)),V((-wT*.52,SL["ty"]-.0030))]],pls,"black",.0009,.012,.0012)
-    T2=textpolys("911",SF); decal("sl_b"+s,[[V(((p.x-.5)*wT*.80,SL["ty"]-.0085-SL["nh"]+p.y*SL["nh"])) for p in q] for q in T2],pls,"black",.0009,.012,.0012)
+    T2=textpolys("404",SF); decal("sl_b"+s,[[V(((p.x-.5)*wT*.80,SL["ty"]-.0085-SL["nh"]+p.y*SL["nh"])) for p in q] for q in T2],pls,"black",.0009,.012,.0012)

@@ -1,4 +1,4 @@
-# The shirt print (a graffiti wall with a lamp post) and the blackletter line under it.
+# The shirt print (our own: a leaning lighthouse and a wreck at sunset) and the blackletter line under it.
 TT=bvh(tee); pt_=cam_place(TT,TP)
 Q=[V(q) for q in PRINT]   # TL TR BR BL in torso crop px
 def qp(p):  # unit print space, y down
@@ -7,32 +7,29 @@ PP=lambda polys:[[qp(p) for p in q] for q in polys]
 def rag(y0,y1,seed,n=14,a=.018):
     R=random.Random(seed); top=[(i/n,y0+(R.uniform(-a,a) if 0<y0 else 0)) for i in range(n+1)]; R2=random.Random(seed+1); bot=[(i/n,y1+(R2.uniform(-a,a) if y1<1 else 0)) for i in range(n+1)]
     return [V(p) for p in top+bot[::-1]]
-S_=16
-decal("pr_base",PP([[V((0,0)),V((1,0)),V((1,1)),V((0,1))]]),pt_,"wall_mustard",.0008,S_)
-decal("pr_glow",PP([rag(.28,.42,3)]),pt_,"brass",.0014,S_)
-decal("pr_or",PP([rag(.38,.60,5)]),pt_,"caramel",.0019,S_)
-decal("pr_gr",PP([rag(.72,1,7)]),pt_,"brick",.0024,S_)
-decal("pr_pk",PP([rag(.90,1,9)]),pt_,"wall_terracotta",.0029,S_)
+S_=9
+decal("pr_base",PP([[V((0,0)),V((1,0)),V((1,1)),V((0,1))]]),pt_,"wall_mustard",.0015,S_)
+HZ=.62   # the horizon
+decal("pr_glow",PP([rag(.22,HZ,3)]),pt_,"brass",.0021,S_)
+decal("pr_or",PP([rag(.42,HZ,5)]),pt_,"caramel",.0026,S_)
+def disc(cx,cy,r,a0,a1,n): return [V((cx+r*math.cos(a0+(a1-a0)*i/n),cy+r*.66*math.sin(a0+(a1-a0)*i/n))) for i in range(n+1)]
+decal("pr_sun",PP([disc(.60,HZ+.02,.27,math.pi,2*math.pi,20)]),pt_,"red",.0031,S_)
+decal("pr_bands",PP([[V((.30,y)),V((.90,y)),V((.90,y+h)),V((.30,y+h))] for y,h in ((.575,.016),(.535,.012),(.50,.008))]),pt_,"caramel",.0036,S_)
+decal("pr_sea",PP([[V((0,HZ)),V((1,HZ)),V((1,1)),V((0,1))]]),pt_,"brick",.0036,S_)
+decal("pr_deep",PP([rag(.82,1,9)]),pt_,"maroon",.0041,S_)
 R=random.Random(12); ln=[]
-for k in range(6): y=.05+k*.048; x=R.uniform(0,.5); ln.append([V((x,y)),V((x+R.uniform(.2,.45),y+.004)),V((x+R.uniform(.2,.45),y+.011)),V((x,y+.009))])
-decal("pr_brick",PP(ln),pt_,"wood_lt",.0013,S_)
-def blob(cx,cy,w,h,seed,n=12):
-    R=random.Random(seed); return [V((cx+w*math.cos(2*math.pi*i/n)*R.uniform(.82,1.1),cy+h*math.sin(2*math.pi*i/n)*R.uniform(.82,1.1))) for i in range(n)]
-g=[(.07,.60,.075,.045),(.19,.615,.06,.05),(.31,.60,.065,.048),(.43,.62,.055,.045),(.69,.59,.065,.055),(.81,.61,.07,.06),(.93,.585,.06,.055)]
-decal("pr_gfk",PP([blob(x,y,w*1.25,h*1.3,i) for i,(x,y,w,h) in enumerate(g)]),pt_,"black",.0026,S_)
-decal("pr_gfb",PP([blob(x,y,w*.82,h*.8,i) for i,(x,y,w,h) in enumerate(g)]),pt_,"wall_sky",.0034,S_)
-decal("pr_gfh",PP([blob(x-.01,y,w*.28,h*.42,i+20,7) for i,(x,y,w,h) in enumerate(g)]),pt_,"black",.0040,S_)
-decal("pr_spk",PP([blob(.34,.82,.06,.018,40,8),blob(.12,.76,.05,.010,41,8),blob(.82,.75,.06,.012,42,8)]),pt_,"sky",.0034,S_)
-decal("pr_rub",PP([blob(.1+.16*k,.715+.02*(k%2),.05,.012,50+k,7) for k in range(6)]),pt_,"wood_dk",.0032,S_)
-decal("pr_pole",PP([[V((.553,.30)),V((.588,.30)),V((.596,.93)),V((.552,.93))],[V((.535,.275)),V((.605,.275)),V((.595,.335)),V((.548,.335))]]),pt_,"maroon",.0044,S_)
-decal("pr_globe",PP([blob(.565,.21,.135,.078,60,14)]),pt_,"paper",.0044,S_)
-scr=[]
-R=random.Random(5)
 for k in range(9):
-    a=R.uniform(0,6.28); x,y=.565+.07*math.cos(a),.19+.045*math.sin(a); b=a+R.uniform(1.6,3.2); x2,y2=.565+.12*math.cos(b),.185+.07*math.sin(b); d=V((y-y2,x2-x)).normalized()*.011; d.y*=.6
-    scr.append([V((x,y))+d,V((x2,y2))+d*.5,V((x2,y2))-d*.5,V((x,y))-d])
-decal("pr_scr",PP(scr+[blob(.50,.145,.05,.02,61,8),blob(.64,.15,.05,.022,62,8)]),pt_,"black",.0050,S_)
-# RESTLESS YOUTH in blackletter strokes (a broad nib held at 40 degrees), swelling towards its middle
+    y=HZ+.03+k*.036; w=R.uniform(.08,.20)*(1-.05*k); x=.60+R.uniform(-.14,.14)-w/2; ln.append([V((x,y)),V((x+w*.5,y-.005)),V((x+w,y)),V((x+w*.5,y+.007))])
+decal("pr_glint",PP(ln),pt_,"wall_mustard",.0047,S_)
+def lean(p): return V((p[0]+(.80-p[1])*.10,p[1]))   # the lighthouse has sagged towards the sun
+decal("pr_rock",PP([[V(q) for q in ((0,.80),(.05,.755),(.13,.765),(.20,.735),(.30,.745),(.36,.785),(.43,.80),(.46,.835),(.30,.85),(0,.86))]]),pt_,"black",.0051,S_)
+decal("pr_tower",PP([[lean(q) for q in ((.13,.77),(.165,.33),(.265,.33),(.30,.77))],[lean(q) for q in ((.14,.335),(.14,.312),(.29,.312),(.29,.335))],[lean(q) for q in ((.165,.245),(.215,.195),(.265,.245))]]),pt_,"black",.0051,S_)
+decal("pr_stripe",PP([[lean(q) for q in ((.1585,.41),(.1545,.47),(.2755,.47),(.2715,.41))],[lean(q) for q in ((.1485,.55),(.1435,.61),(.2865,.61),(.2815,.55))]]),pt_,"paper",.0059,S_)
+decal("pr_lamp",PP([[lean(q) for q in ((.175,.25),(.175,.312),(.255,.312),(.255,.25))]]),pt_,"yellow",.0057,S_)
+decal("pr_wreck",PP([[V(q) for q in ((.66,.655),(.69,.70),(.92,.675),(.97,.60),(.86,.632))],[V(q) for q in ((.80,.645),(.765,.50),(.780,.497),(.825,.64))],[V(q) for q in ((.742,.545),(.838,.515),(.840,.525),(.745,.555))]]),pt_,"black",.0051,S_)
+def gull(x,y,s): return [V((x+a*s,y+b*s*.66)) for a,b in ((-1,-.25),(-.5,-.55),(0,0),(.5,-.55),(1,-.25),(.5,-.28),(0,.25),(-.5,-.28))]
+decal("pr_gull",PP([gull(.52,.13,.075),gull(.74,.20,.055),gull(.83,.09,.045)]),pt_,"black",.0041,S_)
+# SOOTY SHORES in blackletter strokes (a broad nib held at 40 degrees), swelling towards its middle
 GL={"R":[[(.18,0),(.18,.9)],[(.02,.86),(.30,1.0),(.62,.82),(.55,.6),(.22,.5)],[(.30,.5),(.6,.14),(.78,.02)]],
 "E":[[(.6,.9),(.32,1.0),(.14,.72),(.15,.26),(.36,.0),(.68,.14)],[(.16,.5),(.56,.56)]],
 "S":[[(.68,.84),(.44,1.0),(.16,.8),(.3,.6),(.58,.42),(.64,.18),(.36,.0),(.06,.14)]],
@@ -42,7 +39,7 @@ GL={"R":[[(.18,0),(.18,.9)],[(.02,.86),(.30,1.0),(.62,.82),(.55,.6),(.22,.5)],[(
 "O":[[(.4,1.0),(.12,.72),(.12,.26),(.4,.0),(.68,.28),(.68,.74),(.4,1.0)]],
 "U":[[(.06,.9),(.2,.98),(.2,.2),(.42,.0),(.64,.18)],[(.64,.98),(.64,.1),(.8,.02)]],
 "H":[[(.06,.9),(.2,1.0),(.2,.0)],[(.2,.5),(.46,.66),(.66,.48),(.64,.14),(.48,-.08)]]," ":[]}
-tx="RESTLESS YOUTH"; adv=[.42 if c==" " else .9 for c in tx]; tot=sum(adv); LX,LYb,LYt=LET["x"],LET["bot"],LET["top"]
+tx="SOOTY SHORES"; adv=[.42 if c==" " else .9 for c in tx]; tot=sum(adv); LX,LYb,LYt=LET["x"],LET["bot"],LET["top"]
 def warp(u,v):
     e=max(0,math.sin(math.pi*u))**.8; b=LYb[0]*(1-u)+LYb[2]*u; b+=(LYb[1]-(LYb[0]+LYb[2])/2)*e; t=LYt[0]*(1-u)+LYt[2]*u; t+=(LYt[1]-(LYt[0]+LYt[2])/2)*e
     return V((LX[0]+(LX[1]-LX[0])*u,b+(t-b)*v))
@@ -54,4 +51,4 @@ for ch,a in zip(tx,adv):
             c=[V(p)+n_,V(q)+n_,V(q)-n_,V(p)-n_]
             pol.append([warp((x+k.x)/tot,k.y) for k in c])
     x+=a
-decal("pr_txt",pol,pt_,"black",.0042,10,.005)
+decal("pr_txt",pol,pt_,"black",.0056,10,.005)
