@@ -229,6 +229,7 @@ func refresh() -> void:
 	_time_of_day.select(maxi(_tod_choices.find(str(Lobby.settings.get("time_of_day", Lobby.TOD_RANDOM))), 0))
 	_time_of_day.disabled = not in_lobby
 	_tod_cycle.set_pressed_no_signal(Lobby.settings.get("tod_cycle", true) == true)
+	_tod_cycle.disabled = not in_lobby
 	_bot_row.visible = not str(Lobby.settings["mode"]) in Lobby.NO_BOT_MODES
 	_bot_head.visible = _bot_row.visible
 	_bot_fill.set_value_no_signal(int(Lobby.settings.get("bot_fill", 0)))

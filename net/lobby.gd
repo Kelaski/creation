@@ -53,7 +53,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 ## Bots (docs/decisions/2026-12-10-lobby-bots.md): the most players a lobby holds, people and bots
 ## together (NetSession.MAX_CLIENTS joiners and the host), and the modes that have no bots.
 const MAX_PLAYERS: int = 10
-const NO_BOT_MODES: Array[String] = ["scrapyard"]
+const NO_BOT_MODES: Array[String] = ["scrapyard", "training"]
 ## Abilities that need teammates: no bot brings one to a free-for-all.
 const TEAM_ABILITIES: Array[String] = ["magnet", "interlink"]
 
