@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# The dev test branch, rebuilt from scratch: main plus every open PR labeled "on-dev" on GitHub
+# (docs/decisions/2026-12-11-dev-rebuild.md). Nothing is ever merged into or pushed to `dev` by
+# hand: the next rebuild replaces it. `tools/release.sh dev-publish` builds and publishes it.
+#
+#   tools/dev_branch.sh on <pr>...     label these PRs (numbers) and rebuild dev      ("merge dev")
+#   tools/dev_branch.sh off <pr>...    take the label off and rebuild dev
+#   tools/dev_branch.sh rebuild        rebuild dev from main and the labeled PRs' latest commits
+#   tools/dev_branch.sh fix            after a stop: save the conflict fix and finish the rebuild
+#   tools/dev_branch.sh list           the PRs on dev
+#
+#   --dry-run    do everything but push dev        --discard    drop a conflict fix left half done
+#
+# Conflicts: the rebuild stops at a new one, leaves dev as it was, and names the PR and the files in
+# its own clone (~/.cache/creation-release/dev-branch). Edit them there, then run `fix`: git rerere
+# records the fix, it is kept on the `dev-fixes` branch, and every later rebuild on any PC reuses it,
+# so no PR has to carry another PR's code. To redo a bad fix, delete its folder from `dev-fixes`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=$(pwd)
+LABEL=on-dev
+DEV=dev
+FIXES=dev-fixes
+CACHE=${CREATION_RELEASE_CACHE:-$HOME/.cache/creation-release}
+CLONE=$CACHE/dev-branch
+LOCK=$CACHE/dev-branch.lock
+DRY=0
+DISCARD=0
+
+die() { echo "dev: $*" >&2; exit 1; }
+g() { git -C "$CLONE" -c rerere.enabled=true -c rerere.autoUpdate=true -c core.autocrlf=false "$@"; }
+
+# labeled: number<TAB>base branch<TAB>head branch<TAB>title of every open PR on dev, lowest number first.
+labeled() {
+	gh pr list --label "$LABEL" --state open --limit 100 --json number,baseRefName,headRefName,title \
+		--jq '.[] | [.number, .baseRefName, .headRefName, .title] | @tsv' 2>/dev/null | sort -n
+}
+
+# One rebuild at a time on this PC (a lock left by a killed run expires after 30 minutes).
+lock() {
+	mkdir -p "$CACHE"
+	[ -z "$(find "$LOCK" -maxdepth 0 -mmin +30 2>/dev/null)" ] || rmdir "$LOCK"
+	mkdir "$LOCK" 2>/dev/null || die "another rebuild is running on this PC; try again when it ends"
+	trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+}
+
+merging() { [ -f "$CLONE/.git/MERGE_HEAD" ]; }
+
+refuse_half_done() {
+	merging || return 0
+	[ "$DISCARD" = 1 ] || die "a conflict is being fixed in $CLONE: finish it with 'fix', or pass --discard"
+	g merge --abort || true
+}
+
+# A clone of its own, not a worktree: git rerere keeps its state per repository, and turning it on
+# in the shared one would change how every other thread's merges behave.
+ready_clone() {
+	if [ ! -d "$CLONE/.git" ]; then
+		rm -rf "$CLONE"
+		git clone -q --no-checkout "$REPO" "$CLONE"
+		g remote set-url origin "$(git remote get-url origin)"
+	fi
+	# dev builds have notes of their own, so a clash in the live release's notes never stops a rebuild.
+	g config merge.keep-main.driver true
+	echo 'docs/release-notes/unreleased.md merge=keep-main' >"$CLONE/.git/info/attributes"
+	g fetch -q --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+	rm -rf "$CLONE/.git/rr-cache"
+	mkdir -p "$CLONE/.git/rr-cache"
+	if g rev-parse -q --verify "origin/$FIXES" >/dev/null; then
+		g archive "origin/$FIXES" | tar -xmf - -C "$CLONE/.git/rr-cache"
+	fi
+}
+
+# save_fixes: add the finished fixes in rr-cache to the dev-fixes branch.
+save_fixes() {
+	local stage=$CACHE/dev-fixes.stage parent tree d
+	parent=$(g rev-parse -q --verify "origin/$FIXES" || true)
+	rm -rf "$stage" "$stage.index"
+	mkdir -p "$stage"
+	for d in "$CLONE"/.git/rr-cache/*/; do
+		compgen -G "$d/postimage*" >/dev/null || continue
+		mkdir -p "$stage/$(basename "$d")"
+		cp "$d"/preimage* "$d"/postimage* "$stage/$(basename "$d")/"
+	done
+	[ -n "$(ls -A "$stage")" ] || return 0
+	export GIT_INDEX_FILE=$stage.index
+	[ -z "$parent" ] || g read-tree "$parent"
+	(cd "$stage" && git --git-dir="$CLONE/.git" --work-tree="$stage" -c core.autocrlf=false add --ignore-removal .)
+	tree=$(g write-tree)
+	unset GIT_INDEX_FILE
+	rm -rf "$stage" "$stage.index"
+	[ -z "$parent" ] || [ "$tree" != "$(g rev-parse "$parent^{tree}")" ] || return 0
+	g push -q origin "$(g commit-tree "$tree" ${parent:+-p "$parent"} -m "Saved conflict fixes for rebuilding dev (tools/dev_branch.sh)"):refs/heads/$FIXES" ||
+		die "couldn't save the fix to $FIXES (someone else saved one just now?); run fix again"
+	echo "== fix saved on $FIXES"
+}
+
+unmerged() { g diff --name-only --diff-filter=U; }
+
+# stop <pr> <title>: report a conflict no saved fix covers. The clone keeps it for `fix`.
+stop() {
+	local f tracked
+	tracked=$(g rerere status)
+	{
+		echo "dev: #$1 ($2) conflicts with main or the PRs before it. dev is unchanged."
+		unmerged | while read -r f; do
+			if grep -qxF "$f" <<<"$tracked"; then echo "  $f"; else echo "  $f  (no text conflict, a fix can't be saved: change one of the PRs)"; fi
+		done
+		echo "Fix them in $CLONE, then run: tools/dev_branch.sh fix"
+	} >&2
+	exit 2
+}
+
+cmd_rebuild() {
+	local prs old new n base head title tip tips=()
+	prs=$(labeled) || die "couldn't read the PR list from GitHub"
+	while IFS=$'\t' read -r n base head title; do
+		[ -n "$n" ] || continue
+		[ "$base" = main ] || cut -f3 <<<"$prs" | grep -qxF "$base" ||
+			die "#$n ($title) is stacked on $base, which isn't on dev: put that PR on dev too, or take #$n off"
+	done <<<"$prs"
+
+	ready_clone
+	old=$(g rev-parse -q --verify "origin/$DEV" || true)
+	g checkout -q -f --detach origin/main
+	g clean -qfd
+	while IFS=$'\t' read -r n base head title; do
+		[ -n "$n" ] || continue
+		g fetch -q --no-tags origin "refs/pull/$n/head" || die "couldn't fetch #$n"
+		tip=$(g rev-parse FETCH_HEAD)
+		tips+=("$tip")
+		if ! g merge -q --no-ff -m "dev: #$n $title" "$tip" >"$CACHE/dev-merge.log" 2>&1; then
+			merging || { cat "$CACHE/dev-merge.log" >&2; die "merging #$n failed"; }
+			[ -z "$(unmerged)" ] || stop "$n" "$title"
+			g commit -q --no-edit
+			echo "  #$n $title  (saved fix used)"
+		else
+			echo "  #$n $title"
+		fi
+	done <<<"$prs"
+
+	new=$(g rev-parse HEAD)
+	if [ -n "$old" ] && [ "$(g rev-parse "$old^{tree}")" = "$(g rev-parse "$new^{tree}")" ]; then
+		local same=1
+		for tip in origin/main ${tips[@]+"${tips[@]}"}; do g merge-base --is-ancestor "$tip" "$old" || same=0; done
+		[ "$same" = 0 ] || { echo "== $DEV is already up to date ($(g rev-parse --short "$old"))"; return 0; }
+	fi
+	if [ "$DRY" = 1 ]; then
+		echo "== dry run: $DEV would become $(g rev-parse --short "$new"); nothing pushed"
+		return 0
+	fi
+	# The lease is dev as just fetched (empty: it must not exist yet): a rebuild on the other PC wins or loses whole.
+	g push -q --force-with-lease="refs/heads/$DEV:$old" origin "$new:refs/heads/$DEV" ||
+		die "$DEV changed during the rebuild; run rebuild again"
+	echo "== $DEV rebuilt: $(g rev-parse --short "$new")"
+}
+
+cmd_label() {
+	local flag=$1 n
+	shift
+	[ $# -gt 0 ] || die "name the PR numbers"
+	for n in "$@"; do [[ $n =~ ^[0-9]+$ ]] || die "'$n' isn't a PR number"; done
+	for n in "$@"; do gh pr edit "$n" "$flag" "$LABEL" >/dev/null || die "couldn't change the label on #$n"; done
+}
+
+cmd_fix() {
+	local files f left=0
+	merging || die "no conflict is waiting for a fix"
+	files=$(unmerged)
+	while read -r f; do
+		[ -n "$f" ] || continue
+		if [ -f "$CLONE/$f" ] && grep -qE '^(<<<<<<<|=======|>>>>>>>)( |$)' "$CLONE/$f"; then
+			echo "dev: conflict markers left in $f" >&2
+			left=1
+		fi
+	done <<<"$files"
+	[ "$left" = 0 ] || exit 1
+	while read -r f; do [ -z "$f" ] || g add -A -- "$f"; done <<<"$files"
+	g commit -q --no-edit
+	save_fixes
+	cmd_rebuild
+}
+
+args=()
+for a in "$@"; do
+	case "$a" in
+		--dry-run) DRY=1 ;;
+		--discard) DISCARD=1 ;;
+		*) args+=("$a") ;;
+	esac
+done
+set -- ${args[@]+"${args[@]}"}
+command -v gh >/dev/null || die "gh (GitHub CLI) not found"
+case "${1:-}" in
+	on) shift; lock; refuse_half_done; cmd_label --add-label "$@"; cmd_rebuild ;;
+	off) shift; lock; refuse_half_done; cmd_label --remove-label "$@"; cmd_rebuild ;;
+	rebuild) lock; refuse_half_done; cmd_rebuild ;;
+	fix) lock; cmd_fix ;;
+	list) labeled | cut -f1,4 ;;
+	*) sed -n '2,20p' "$0"; exit 1 ;;
+esac
