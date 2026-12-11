@@ -41,7 +41,7 @@
 
 ## Git
 - Feature branch, conventional commits. Push and open PRs freely; when checks pass, report "ready for testing" and wait for the user's go-ahead before merging. Never publish a release without their explicit word.
-- Every player-facing change adds one short line to `docs/release-notes/unreleased.md` (under **New**, **Changed** or **Fixed**) in the same PR: for players, US English, no internal names, skip internal-only changes. The in-game updater shows the whole file in a scroll box, so keep the most important lines first. `tools/release.sh publish` ships that file and starts it over.
+- Every player-facing change gets one short line in a "## Release notes" section of the PR description (under **New**, **Changed** or **Fixed**). Branches never edit `docs/release-notes/unreleased.md`: it is written once, at release time, from those sections. Lines are for players, US English, no internal names, skip internal-only changes. The in-game updater shows the whole file in a scroll box, so keep the most important lines first. `tools/release.sh publish` ships that file and starts it over.
 
 ## Skills
 - Before building any Godot system, check for a matching skill. New systems or unclear requirements start with `godot-grill`; known changes go straight to the domain skill (`player-controller`, `ability-system`, `camera-system`...). Index: `using-godot-prompter`.
