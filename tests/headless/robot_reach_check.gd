@@ -46,6 +46,7 @@ func _run() -> void:
 	nav.bake(arena)
 	while not nav.climbs_ready():
 		await get_tree().physics_frame
+		OS.delay_msec(1)  # headless frames fly by while the engine works
 	var doors: DoorSystem = DoorSystem.find(get_tree())
 	var arcade: Building = arena.get_node(^"Buildings/Arcade") as Building
 	var marks: Array[Vector3] = []

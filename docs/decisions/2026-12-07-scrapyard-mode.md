@@ -134,7 +134,7 @@ Rejected: no bonuses from robots (Cooldown on Kill and Reloader would do nothing
 The numbers are exports on `RobotTactics` (`modes/scrapyard/robot_tactics.gd`), all tunable.
 
 Climbing as built (2026-12-10): after the bake, `ScrapyardClimbs` tries a robot-sized body up, over
-and down every edge of the walking mesh (about 1 s of work, 6 ms a frame, in the first break), and
+and down every edge of the walking mesh (1 to 2 s, 6 ms a frame, in the first break; wave 1 waits for it on a slower computer), and
 each way found joins the mesh with its cost. The robot follows that exact line, so it can't jam under
 an eave. A route is compared with the stairs-only one and the cheaper wins. This replaces heading
 straight at the target and climbing whatever is in the way, which is left only for spots off the

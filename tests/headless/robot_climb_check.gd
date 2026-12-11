@@ -85,16 +85,39 @@ func _run() -> void:
 	add_child(arena)
 	for i: int in 4:
 		await get_tree().physics_frame
-	_nav = ScrapyardNav.new()
-	add_child(_nav)
-	_nav.bake(arena)
+	# However slow the computer, the first wave waits for the climbs: here the break is over long
+	# before they are all found.
+	var m: ScrapyardMatch = ScrapyardMatch.new()
+	m.arena = arena
+	m.first_break_seconds = 0.2
+	m.players = func() -> Dictionary: return {1: Vector3(0, 0, -17)}
+	add_child(m)
+	_nav = m.nav
+	_nav.climb_work_ms = 1.0  # as on a much slower computer
+	var longest: float = 0.0
+	var began: int = Time.get_ticks_usec()
+	m.start()
+	var bake_ms: float = (Time.get_ticks_usec() - began) / 1000.0
+	_nav.set_physics_process(false)  # stepped here, to time it
 	var frames: int = 0
+	var early: int = 0
 	while not _nav.climbs_ready():
 		await get_tree().physics_frame
+		OS.delay_msec(1)  # headless frames fly by while the engine works
 		frames += 1
-	var first_break: float = ScrapyardMatch.new().first_break_seconds
-	_check(frames * DT < first_break, "the climbs are found within the first break (%.1f s of %.0f)" % [frames * DT, first_break])
-	_check(_nav.climb_count() > 200, "there are many (%d)" % _nav.climb_count())
+		early += int(m.phase == ScrapyardMatch.Phase.WAVE and not _nav.climbs_ready())
+		began = Time.get_ticks_usec()
+		_nav._physics_process(DT)
+		longest = maxf(longest, (Time.get_ticks_usec() - began) / 1000.0)
+	_check(frames * DT > m.first_break_seconds, "the search outlasts this break (%d steps; the bake %.0f ms)" % [frames, bake_ms])
+	_check(longest < bake_ms * 0.5, "no step of it holds the game up (the longest %.1f ms)" % longest)
+	_check(early == 0, "the first wave never starts before the climbs are found (%d steps early)" % early)
+	for i: int in 30:
+		await get_tree().physics_frame
+	_check(m.phase == ScrapyardMatch.Phase.WAVE and m.wave == 1, "...and starts once they are")
+	m.set_physics_process(false)
+	m.swarm.clear()
+	_check(_nav.climb_count() > 1500, "all the climbs that start where robots get to are kept (%d)" % _nav.climb_count())
 	_doors = DoorSystem.find(get_tree())
 	var gates: Array[Vector3] = ScrapyardNav.gate_points(arena, ScrapyardMatch.GATE_INSET)
 	var school: Building = arena.get_node(^"Buildings/School") as Building
@@ -149,3 +172,20 @@ func _run() -> void:
 		var o: Dictionary = (await _go([r] as Array[Robot], 15.0))[0]
 		_check(o["took"] > 0.0 and o["took"] < 5.0, "a player below the roof at %.1v: on them in %.1f s" % [below, o["took"]])
 		_check(o["fell"] > 4.0, "...by dropping %.1f m" % o["fell"])
+
+	# Over a heap of rubble to a player on the ground: it finishes the climb it began.
+	var over: Robot = _robot(&"standard", Vector3(1.71, 0.0, 32.85), Vector3(18, 0, 30))
+	var oo: Dictionary = (await _go([over] as Array[Robot], 12.0))[0]
+	_check(oo["took"] > 0.0, "from beside the rubble to a player on the ground: there in %.1f s" % oo["took"])
+
+	# A player who comes down while it climbs after them: it lets go.
+	var up_there: Robot = _robot(&"standard", gates[3], arcade_roof)
+	var t: float = 0.0
+	while t < 20.0 and (not up_there.on_climb() or up_there.global_position.y < 3.0):
+		await get_tree().physics_frame
+		t += DT
+		up_there.tick(DT)
+	up_there.target = Vector3(36.5, 0.05, 0.0)
+	up_there.tick(DT)
+	_check(t < 20.0 and not up_there.on_climb(), "its player jumps down while it climbs: it lets go")
+	up_there.queue_free()

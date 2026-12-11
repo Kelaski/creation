@@ -220,7 +220,7 @@ func _physics_process(delta: float) -> void:
 			if _retarget_t <= 0.0:
 				_retarget_t = RETARGET_S
 				_kit_step()
-			if _phase_t <= 0.0:
+			if _phase_t <= 0.0 and not nav.finding_climbs():  # (on a slow computer wave 1 waits for them)
 				start_wave(wave + 1)
 		Phase.WAVE:
 			_spawn_step(delta)

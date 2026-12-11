@@ -97,6 +97,7 @@ func _run() -> void:
 	_m.start()
 	while not _m.nav.climbs_ready():
 		await get_tree().physics_frame
+		OS.delay_msec(1)  # headless frames fly by while the engine works
 
 	for spot: Array in [[Vector3(-20, 0, 0), "in the street", 130.0], [_m.nav.closest(Vector3(-1.3, 0, 12)), "by the school's wall", 230.0]]:
 		var at: Vector3 = _m.nav.closest(spot[0])

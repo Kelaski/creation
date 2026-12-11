@@ -37,6 +37,8 @@ const TOP_OUT_SPEED: float = 3.0
 const TOP_OUT_LIFT: float = 2.0
 ## This far (m) below an edge, a falling robot may steer back in under it.
 const EDGE_CLEAR: float = 1.0
+## Its target this far (m) lower than when it began a climb has come down: it lets go.
+const CAME_DOWN: float = 2.0
 ## Climbing under an overhang gives up for this long (s) and side-steps.
 const CLIMB_BLOCK_S: float = 1.5
 ## No horizontal progress this far (m) in STUCK_S: ask for a new route and side-step a moment.
@@ -77,6 +79,7 @@ var _nav: ScrapyardNav
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_climbs: Dictionary[int, ScrapyardClimbs.Climb] = {}  ## route point -> the climb from it
 var _climb_on: ScrapyardClimbs.Climb  ## the climb it is following now
+var _climb_aim_y: float = 0.0  ## how high its target was when the climb began
 var _let_go_y: float = INF  ## how high it was when it last stood or held on
 var _climb_i: int = 0  ## the point of its line it makes for
 var _path_i: int = 0
@@ -235,12 +238,13 @@ func _start_climb() -> bool:
 	_climb_i = 0
 	_path_i += 1
 	_wall_n = _climb_on.wall
+	_climb_aim_y = _aim().y
 	return true
 
 
 ## One step along the climb's line: up walls at its climbing speed, over tops at a run. The line was
 ## tried against the map when it was found, so nothing stops it. At its end (over the top, or past
-## an edge) it lets go; so it does when its target is no longer up there.
+## an edge) it lets go; so it does when its target has come down meanwhile.
 func _follow_climb(delta: float) -> void:
 	var left: float = delta
 	var before: Vector3 = global_position
@@ -259,7 +263,7 @@ func _follow_climb(delta: float) -> void:
 			left -= took
 			_climb_i += 1
 	velocity = (global_position - before) / delta
-	if _climb_i >= _climb_on.line.size() or (_climb_on.rise >= 1.0 and _aim().y < minf(_climb_on.foot.y + 1.0, _climb_on.top.y - 1.0)):
+	if _climb_i >= _climb_on.line.size() or (_climb_on.rise >= 1.0 and _aim().y < _climb_aim_y - CAME_DOWN and _aim().y < minf(_climb_on.foot.y + 1.0, _climb_on.top.y - 1.0)):
 		_climb_on = null
 		move_state = Move.FALL
 		_let_go_y = global_position.y

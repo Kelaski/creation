@@ -108,6 +108,7 @@ func _run() -> void:
 	_nav.bake(arena)
 	while not _nav.climbs_ready():
 		await get_tree().physics_frame
+		OS.delay_msec(1)  # headless frames fly by while the engine works
 	_doors = DoorSystem.find(get_tree())
 	var gates: Array[Vector3] = ScrapyardNav.gate_points(arena, ScrapyardMatch.GATE_INSET)
 

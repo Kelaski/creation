@@ -7,6 +7,10 @@ extends Node
 ## whenever that is shorter than the stairs.
 ## Server only, and outside netfox rollback: players' games never bake or query it.
 
+## The search for climbs: looking for them, sorting out which lead from where to where, waiting for
+## the engine to join them to the mesh.
+enum Stage { LOOK, SORT, JOIN, DONE }
+
 ## Collision layers a robot can stand on or is stopped by (Motor.L_FLOOR | L_WALL | L_SOLID).
 const WORLD_MASK: int = 1 | 2 | 16
 
@@ -16,6 +20,8 @@ const WORLD_MASK: int = 1 | 2 | 16
 ## Routes answered in one physics frame at most (take_turn): a wave asking all at once would hitch.
 ## Enough for ScrapyardMatch.ROBOT_CAP robots asking every Robot.REPATH_S.
 @export var routes_per_frame: int = 3
+## The climbs are looked for after the bake, this long each frame (ms).
+@export var climb_work_ms: float = 6.0
 @export var agent_height: float = 1.6
 ## Steps this high are walked, not climbed (m). Stairs are slopes (2026-12-05-stairs-slide-as-slopes).
 @export var agent_step: float = 0.3
@@ -23,8 +29,6 @@ const WORLD_MASK: int = 1 | 2 | 16
 ## Fine enough that the gaps past furniture stay open: at 0.2 m three rooms on the small map were cut off.
 @export var cell_size: float = 0.1
 
-## The climbs are looked for after the bake, this long each physics frame (ms).
-const CLIMB_WORK_MS: float = 6.0
 ## What a climb costs a route, in meters walked: starting one, each meter up (robots climb that much
 ## slower than they run) and each meter of falling.
 const CLIMB_ENTER: float = 1.0
@@ -49,7 +53,13 @@ class Route:
 var _map: RID
 var _region: RID
 var _mesh: NavigationMesh
-var _finder: ScrapyardClimbs  ## while it is still looking for climbs
+var _stage: Stage = Stage.DONE
+var _worked_frame: int = -1
+var _finder: ScrapyardClimbs  ## until the climbs are joined
+var _parts: NavParts
+var _ways: Array[Vector2i] = []  ## each climb found: the part it leads from, the part it leads to
+var _region_was: int = 0  ## the engine's versions of the mesh and map before the climbs joined
+var _map_was: int = 0
 var _turn_frame: int = -1
 var _turns: int = 0
 var _links: Dictionary[RID, ScrapyardClimbs.Climb] = {}
@@ -59,6 +69,7 @@ var _links: Dictionary[RID, ScrapyardClimbs.Climb] = {}
 ## walkable was found. With `climbing`, the climbs are looked for over the next frames
 ## (climbs_ready).
 func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
+	_stage = Stage.DONE
 	_mesh = NavigationMesh.new()
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_mesh.geometry_collision_mask = mask
@@ -86,19 +97,44 @@ func bake(root: Node3D, mask: int = WORLD_MASK, climbing: bool = true) -> bool:
 	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
 	NavigationServer3D.map_force_update(_map)
 	_finder = ScrapyardClimbs.new(root.get_world_3d().direct_space_state, _mesh, closest) if climbing else null
+	_stage = Stage.LOOK if climbing else Stage.DONE
 	return true
 
 
+## A step of the search at most once a drawn frame: steps catching up on a slow one don't add to it.
 func _physics_process(_delta: float) -> void:
-	if _finder != null and is_ready():
-		_find_climbs(CLIMB_WORK_MS)
-
-
-## Looks for climbs for `msec` ms; once all are found, they join the mesh.
-func _find_climbs(msec: float) -> void:
-	_finder.work(msec)
-	if not _finder.done():
+	if _stage == Stage.DONE or not is_ready() or Engine.get_process_frames() == _worked_frame:
 		return
+	_worked_frame = Engine.get_process_frames()
+	match _stage:
+		Stage.LOOK:
+			_finder.work(climb_work_ms)
+			if _finder.done():
+				_parts = NavParts.new(_mesh)
+				_ways.clear()
+				_stage = Stage.SORT
+		Stage.SORT:
+			var until: int = Time.get_ticks_usec() + int(climb_work_ms * 1000.0)
+			while _ways.size() < _finder.climbs.size() and Time.get_ticks_usec() < until:
+				var c: ScrapyardClimbs.Climb = _finder.climbs[_ways.size()]
+				_ways.append(Vector2i(_parts.at(c.foot), _parts.at(c.top)))
+			if _ways.size() == _finder.climbs.size():
+				_join()
+				_stage = Stage.JOIN
+		Stage.JOIN:
+			if NavigationServer3D.region_get_iteration_id(_region) != _region_was and NavigationServer3D.map_get_iteration_id(_map) != _map_was:
+				_stage = Stage.DONE
+				_finder = null
+				_parts = null
+
+
+## The climbs join the mesh, without its sealed-off parts. The engine takes them in on its own
+## thread; until then routes go by the mesh as it was.
+func _join() -> void:
+	NavigationServer3D.map_set_use_async_iterations(_map, true)
+	NavigationServer3D.region_set_use_async_iterations(_region, true)
+	_region_was = NavigationServer3D.region_get_iteration_id(_region)
+	_map_was = NavigationServer3D.map_get_iteration_id(_map)
 	_drop_sealed()
 	for c: ScrapyardClimbs.Climb in _finder.climbs:
 		var link: RID = NavigationServer3D.link_create()
@@ -110,34 +146,32 @@ func _find_climbs(msec: float) -> void:
 		NavigationServer3D.link_set_travel_cost(link, _climb_cost(c) / maxf(c.foot.distance_to(c.top), 0.1))
 		NavigationServer3D.link_set_navigation_layers(link, _climb_layer(c))
 		_links[link] = c
-	_finder = null
-	NavigationServer3D.map_force_update(_map)
 
 
 ## Takes the mesh's sealed-off parts out (tops and closets neither stairs nor a climb reach from its
 ## biggest part). A search for a place in one would go through the whole map and end nowhere useful;
 ## without them it ends at the nearest place a robot can get to.
 func _drop_sealed() -> void:
-	var parts: NavParts = NavParts.new(_mesh)
-	var ways: Array[Vector2i] = []
-	for c: ScrapyardClimbs.Climb in _finder.climbs:
-		ways.append(Vector2i(parts.at(c.foot), parts.at(c.top)))
-	var reached: Dictionary[int, bool] = {parts.biggest(): true}
+	var reached: Dictionary[int, bool] = {_parts.biggest(): true}
 	var grew: bool = true
 	while grew:
 		grew = false
-		for w: Vector2i in ways:
+		for w: Vector2i in _ways:
 			if reached.has(w.x) and not reached.has(w.y):
 				reached[w.y] = true
 				grew = true
+	var usable: Array[ScrapyardClimbs.Climb] = []
+	for i: int in _ways.size():
+		if reached.has(_ways[i].x):
+			usable.append(_finder.climbs[i])
+	_finder.climbs = usable
 	var kept: Array[PackedInt32Array] = []
-	for i: int in parts.of.size():
-		if reached.has(parts.of[i]):
+	for i: int in _parts.of.size():
+		if reached.has(_parts.of[i]):
 			kept.append(_mesh.get_polygon(i))
 	_mesh.clear_polygons()
 	for polygon: PackedInt32Array in kept:
 		_mesh.add_polygon(polygon)
-	_finder.climbs = _finder.climbs.filter(func(c: ScrapyardClimbs.Climb) -> bool: return reached.has(parts.at(c.foot)))
 	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
 
 
@@ -153,7 +187,12 @@ func take_turn() -> bool:
 
 ## Every climb is found and joined (or none were asked for).
 func climbs_ready() -> bool:
-	return is_ready() and _finder == null
+	return is_ready() and _stage == Stage.DONE
+
+
+## Climbs are being looked for: they will be ready soon.
+func finding_climbs() -> bool:
+	return _stage != Stage.DONE
 
 
 func climb_count() -> int:
