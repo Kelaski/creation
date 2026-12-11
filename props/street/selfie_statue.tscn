@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dlk7bele4v8em"]
 
-[ext_resource type="PackedScene" path="res://assets/models/street/selfie_statue.glb" id="1_model"]
+[ext_resource type="PackedScene" uid="uid://drnt28nq8j3tc" path="res://assets/models/street/selfie_statue.glb" id="1_model"]
 
 [node name="selfie_statue" type="Node3D"]
 
