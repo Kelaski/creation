@@ -28,5 +28,5 @@ fog_begin = 55.0
 fog_end = 900.0
 fog_curve = 0.8
 glow_intensity = 0.2
-interior_level = 0.5
+interior_level = 0.8
 neon_level = 0.6

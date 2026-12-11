@@ -15,7 +15,7 @@ func _ready() -> void:
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(_out)
-	get_tree().root.size = Vector2i(1280, 720)
+	get_tree().root.size = Vector2i(1920, 1080)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = GameTheme.BG.darkened(0.3)

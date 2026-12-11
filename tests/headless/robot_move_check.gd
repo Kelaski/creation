@@ -1,9 +1,9 @@
 extends Node
 ## Robot movement on the server (docs/decisions/2026-12-07-scrapyard-mode.md, "How robots find
 ## their way" and "Stacking"): a stand-in robot spawned at an edge gate walks the baked routes to a
-## ground target across the map, to a room upstairs in the school, to the school's roof, and climbs
-## the arcade's wall to its roof (no stairs go there), then back down to the street; a heavy and a
-## runner take the school's stairs and the arcade's wall too.
+## ground target across the map, to a room upstairs in the fire station, to the fire station's roof,
+## and climbs the diner's wall to its roof (no stairs go there), then back down to the street; a
+## heavy and a runner take the fire station's stairs and the diner's wall too.
 ##   tests/tools/run_headless.sh robot_move_check
 ## Exits 0 on a pass.
 
@@ -52,18 +52,18 @@ func _run() -> void:
 	var gates: Array[Vector3] = ScrapyardNav.gate_points(_arena, 3.0)
 	_doors = DoorSystem.find(get_tree())
 	_check(_doors != null and _doors.doors.size() > 0, "the arena has working doors (%d)" % (_doors.doors.size() if _doors != null else 0))
-	var school: Building = _arena.get_node(^"Buildings/School") as Building
-	var arcade: Building = _arena.get_node(^"Buildings/Arcade") as Building
-	var route: PackedVector3Array = school.stair_route()
+	var station: Building = _arena.get_node(^"Buildings/FireStation") as Building
+	var diner: Building = _arena.get_node(^"Buildings/Diner") as Building
+	var route: PackedVector3Array = station.stair_route()
 	await _walk("ground", gates[0], gates[2])
 	await _walk("indoor", gates[0], route[2])
-	await _walk("school roof", gates[0], school.roof_exit())
-	# A solid stretch of the arcade's roof (its middle is a skylight void), world point.
-	var arcade_roof: Vector3 = Vector3(32.0, arcade.roof_height(), 11.0)
-	await _walk("arcade roof (climb)", gates[0], arcade_roof)
-	await _walk("off the roof to the street", arcade_roof + Vector3(0, 0.1, 0), gates[1])
-	await _walk("heavy: school roof", gates[0], school.roof_exit(), HEAVY)
-	await _walk("runner: arcade roof (climb)", gates[3], arcade_roof, RUNNER)
+	await _walk("fire station roof", gates[0], station.roof_exit())
+	# A solid stretch of the diner's roof (its back corner has caved in), world point.
+	var diner_roof: Vector3 = Vector3(-23.9, diner.roof_height(), 9.0)
+	await _walk("diner roof (climb)", gates[0], diner_roof)
+	await _walk("off the roof to the street", diner_roof + Vector3(0, 0.1, 0), gates[1])
+	await _walk("heavy: fire station roof", gates[0], station.roof_exit(), HEAVY)
+	await _walk("runner: diner roof (climb)", gates[3], diner_roof, RUNNER)
 	await _through_a_door()
 
 

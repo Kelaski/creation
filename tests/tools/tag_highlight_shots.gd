@@ -16,7 +16,7 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(_out)
 	await _setup(120.0)
-	get_tree().root.size = Vector2i(1600, 900)
+	get_tree().root.size = Vector2i(1920, 1080)
 	await _place(Vector3(50, 0.05, 80))
 	var p: Player = _p
 	p.set_physics_process(false)

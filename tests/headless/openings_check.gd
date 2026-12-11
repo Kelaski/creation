@@ -14,7 +14,7 @@ extends Node
 ## - "glass" (a pane): see-through and solid -- the wall's visible mesh is cut there (a ray through
 ##   the pane's middle meets none of it), the Glass_<model> mesh has the pane there, its material is
 ##   transparent, the Glass_ mesh casts no shadow, and the ray meets collision inside the wall.
-## Every enterable building has panes; the north house has holes.
+## Every enterable building has panes; every small-map building has holes (its blown walls).
 ##   tests/tools/run_headless.sh openings_check
 
 const SMALL: String = "res://maps/arena_small_01.tscn"
@@ -22,14 +22,14 @@ const MEDIUM: String = "res://maps/arena_medium_01.tscn"
 const LARGE: String = "res://maps/arena_large_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
-const MODELS: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
+const MODELS: PackedStringArray = ["fire_station", "motel", "diner", "gas_station", "laundromat", "cinema"]
 ## Medium's buildings that have had their detail pass (the rest are still blockouts).
 const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern", "parking_garage"]
 const LARGE_MODELS: PackedStringArray = [
 	"office_tower", "casino", "courthouse", "school_brutal", "housing_slab", "stepped_block", "library_grand",
 	"nightclub_bunker", "museum", "sports_hall", "arcade_tilt",
 ]
-const MUST_HOLE: PackedStringArray = ["house_north", "bank", "theater"]
+const MUST_HOLE: PackedStringArray = ["fire_station", "motel", "diner", "gas_station", "laundromat", "cinema", "bank", "theater"]
 ## Every window is an open way through in the blockout (glass would change its collision), or there are no windows.
 const NO_GLASS: PackedStringArray = ["theater", "parking_garage", "nightclub_bunker"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of

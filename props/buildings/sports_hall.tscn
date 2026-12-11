@@ -11,6 +11,7 @@
 
 [node name="sports_hall" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"scoreboard"
 building_type = &"sports_hall"
 sign_text = "LOG ROLLERS SPORTS HALL"
 sign_color = Color(0.1, 0.2, 0.45, 1)

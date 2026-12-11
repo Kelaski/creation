@@ -10,6 +10,7 @@
 
 [node name="nightclub_bunker" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"hatch"
 building_type = &"nightclub_bunker"
 sign_text = "THE BOWEL"
 sign_color = Color(0.1, 0.08, 0.14, 1)
