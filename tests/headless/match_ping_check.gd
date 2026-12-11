@@ -1,7 +1,7 @@
 extends Node
-## A joined game reports its ping to the host during a match (MatchScores), and goes quiet once the
-## match is over: the host frees its map at back-to-lobby, and a report still on its way then would
-## land on a missing node ("Node not found ... Match/MatchScores"). A host and one joined game in
+## A joined game reports its ping to the host while a match runs (MatchScores), and at no other time:
+## its own map can be up before the host's is loaded and after the host's is gone, and a report then
+## lands on a missing node ("Node not found ... Match/MatchScores"). A host and one joined game in
 ## this process over local ENet.
 ##   tests/tools/run_headless.sh match_ping_check  (real time: ENet)
 ## Exits 0 on a pass.
@@ -65,7 +65,8 @@ func _run() -> void:
 	Lobby.phase = Lobby.Phase.IN_MATCH
 	scores.set_ping(id, OLD_PING)
 	_check(await _until(reported, wait), "in a match: it reports its ping")
-	Lobby.phase = Lobby.Phase.ENDING
-	await get_tree().create_timer(0.2).timeout  # one sent just before
-	scores.set_ping(id, OLD_PING)
-	_check(not await _until(reported, wait), "the match over: no more reports")
+	for quiet: Lobby.Phase in [Lobby.Phase.ENDING, Lobby.Phase.LOBBY, Lobby.Phase.STARTING]:
+		Lobby.phase = quiet
+		await get_tree().create_timer(0.2).timeout  # one sent just before
+		scores.set_ping(id, OLD_PING)
+		_check(not await _until(reported, wait), "%s: no reports" % Lobby.Phase.keys()[quiet])
