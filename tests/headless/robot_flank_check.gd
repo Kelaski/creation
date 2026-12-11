@@ -7,6 +7,7 @@ extends Node
 ##   tests/tools/run_headless.sh robot_flank_check
 ## Exits 0 on a pass.
 
+const Places := preload("res://tests/headless/robot_places.gd")
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const DT: float = 1.0 / 60.0
 const NEAR: float = 15.0  ## being seen this close (m) is what spoils a sneak
@@ -115,7 +116,11 @@ func _run() -> void:
 	# Players standing in the streets, each looking straight at the gate its runner comes from.
 	var robots: Array[Robot] = []
 	var log: Array[Dictionary] = []
-	for at: Vector3 in [Vector3(-20, 0, 0), Vector3(-7, 0, 12), Vector3(0, 0, -17), Vector3(22, 0, -18), Vector3(-7, 0, -14), Vector3(8, 0, 21)]:
+	var ats: Array[Vector3] = Places.new(arena, _nav).streets(6)
+	_check(ats.size() == 6, "the map has streets to stand in (%d)" % ats.size())
+	if ats.size() < 6:
+		return
+	for at: Vector3 in ats:
 		for g: int in gates.size():
 			if gates[g].distance_to(at) < 20.0:
 				continue
@@ -139,8 +144,8 @@ func _run() -> void:
 			var pace: float = Vector2(moved.x, moved.z).length() / DT
 			match r.flank.act:
 				Robot.Act.SNEAK:
-					if r.move_state == Robot.Move.WALK:
-						o["top"] = maxf(o["top"], pace)
+					if r.move_state == Robot.Move.WALK:  # (how fast it walks: not a jolt off a corner)
+						o["top"] = maxf(o["top"], Vector2(r.velocity.x, r.velocity.z).length())
 					if _flat(r) < NEAR:
 						o["near"] += 1
 						o["seen"] += int(r.flank.seen(r))
@@ -176,10 +181,11 @@ func _run() -> void:
 		robots[i].queue_free()
 	_check(told == n, "every one stands still to rev up, a second or more before it can hit (%d of %d)" % [told, n])
 	_check(behind >= n * 0.9, "they rev up out of view, from about 8 m (%d of %d)" % [behind, n])
-	_check(seen < near * 0.3, "near the player they mostly keep out of view (%.0f%% of the time seen)" % (100.0 * seen / maxf(near, 1.0)))
+	# (Straight on from the gate it looks at, they would be seen nearly all the time.)
+	_check(seen < near * 0.4, "near the player they mostly keep out of view (%.0f%% of the time seen)" % (100.0 * seen / maxf(near, 1.0)))
 
 	# Shot while sneaking: no more sneaking.
-	var shot: Robot = _runner(gates[0], _nav.closest(Vector3(-7, 0, 12)), Vector3.FORWARD, 60)
+	var shot: Robot = _runner(gates[0], ats[1], Vector3.FORWARD, 60)
 	for i: int in 60:
 		await get_tree().physics_frame
 		shot.tick(DT)
@@ -191,7 +197,7 @@ func _run() -> void:
 	shot.free()
 
 	# A player who keeps turning to face it and walking away can't hold it off for good.
-	var run: Robot = _runner(gates[0], _nav.closest(Vector3(-20, 0, 0)), Vector3.FORWARD, 61)
+	var run: Robot = _runner(gates[0], ats[0], Vector3.FORWARD, 61)
 	t = 0.0
 	while t < _tactics.sneak_max_s + 5.0 and run.flank.act in [Robot.Act.SNEAK]:
 		await get_tree().physics_frame

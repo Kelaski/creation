@@ -6,6 +6,7 @@ extends Node
 ##   tests/tools/run_headless.sh robot_pack_check
 ## Exits 0 on a pass.
 
+const Places := preload("res://tests/headless/robot_places.gd")
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const DT: float = 1.0 / 60.0
 
@@ -99,35 +100,52 @@ func _run() -> void:
 		await get_tree().physics_frame
 		OS.delay_msec(1)  # headless frames fly by while the engine works
 
-	for spot: Array in [[Vector3(-20, 0, 0), "in the street", 130.0], [_m.nav.closest(Vector3(-1.3, 0, 12)), "by the school's wall", 230.0]]:
-		var at: Vector3 = _m.nav.closest(spot[0])
+	var places: Places = Places.new(_m.arena, _m.nav)
+	var streets: Array[Array] = places.open_streets(3, 4.0, 20.0)
+	var wall: Array = places.by_a_wall(12.0)
+	_check(streets.size() == 3 and not wall.is_empty(), "the map has open streets and a wall to stand by (%d)" % streets.size())
+	if streets.is_empty() or wall.is_empty():
+		return
+	var spots: Array[Array] = [[wall, "by a wall at %.1v" % wall[0], 230.0]]
+	for s: Array in streets:
+		spots.append([s, "in the street at %.1v" % s[0], 130.0])
+	for spot: Array in spots:
+		var at: Vector3 = spot[0][0]
+		var way: Vector3 = ((spot[0][1] as Vector3) - at).normalized()
 		_at = {1: at}
 		var pack: Array[Robot] = []
 		for i: int in 8:
-			pack.append(_spawn([&"standard", &"heavy", &"runner"][i % 3], _m.nav.closest(at + Vector3(-1.5 - 0.3 * i, 0, 12.0 + 0.5 * i))))
-		await _steps(60 * 8)
+			pack.append(_spawn([&"standard", &"heavy", &"runner"][i % 3], _m.nav.closest(at + way * (9.0 + 0.4 * i))))
+		var top: float = 0.0
+		for i: int in 4 * 8:
+			await _steps(15)
+			for r: Robot in pack:
+				top = maxf(top, r.global_position.y - at.y)
 		var close: int = 0
 		var facing: int = 0
 		var walled: int = 0
 		for r: Robot in pack:
 			var d: Vector3 = at - r.global_position
 			d.y = 0.0
-			close += int(d.length() <= r.kind.reach)
+			close += int(d.length() <= r.kind.reach and absf(r.global_position.y - at.y) < 1.0)
 			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 					at + Vector3.UP, r.global_position + Vector3.UP, Robot.WORLD_MASK)
 			walled += int(not r.get_world_3d().direct_space_state.intersect_ray(q).is_empty())
 			facing += int((-r.global_basis.z).dot(d.normalized()) > 0.8)
 		var gap: float = rad_to_deg(_widest_gap(_bearings(pack, at)))
 		_check(close == pack.size(), "%s: all %d are in reach of the player (%d)" % [spot[1], pack.size(), close])
+		_check(top < 3.0, "%s: none climbs away over them (%.1f m up at most)" % [spot[1], top])
 		_check(gap < float(spot[2]), "%s: they are all round them (widest gap %.0f degrees)" % [spot[1], gap])
 		_check(walled == 0, "%s: none has a wall between them (%d)" % [spot[1], walled])
 		_check(facing == pack.size(), "%s: each faces them (%d)" % [spot[1], facing])
 		_m.swarm.clear()
 
 	# A full pack at one player costs the server little.
-	_at = {1: _m.nav.closest(Vector3(-20, 0, 0))}
+	var feet: Vector3 = streets[0][0]
+	var far: Vector3 = streets[0][1]
+	_at = {1: feet}
 	for i: int in ScrapyardMatch.ROBOT_CAP:
-		_spawn([&"standard", &"runner"][i % 2], _m.nav.closest(Vector3(-20, 0, 8.0 + 0.3 * i)), true)
+		_spawn([&"standard", &"runner"][i % 2], _m.nav.closest(feet.lerp(far, 0.4 + 0.015 * i)), true)
 	_m.swarm.set_physics_process(false)
 	var spent: PackedInt64Array = PackedInt64Array()
 	for i: int in 360:
@@ -145,9 +163,6 @@ func _run() -> void:
 	_m.swarm.clear()
 
 	# Sidesteps.
-	var feet: Vector3 = _m.nav.closest(Vector3(-20, 0, 0))
-	_at = {1: feet}
-	var far: Vector3 = _m.nav.closest(feet + Vector3(0, 0, 20))
 	var sides: Dictionary = {}
 	for i: int in 8:
 		var moved: float = await _shot(&"runner", true, far)
@@ -155,7 +170,7 @@ func _run() -> void:
 		sides[signf(moved)] = true
 	_check(sides.size() == 2, "...to either side")
 	_check(absf(await _shot(&"runner", false, far)) < 0.5, "before wave 3 it doesn't")
-	_check(absf(await _shot(&"runner", true, _m.nav.closest(feet + Vector3(0, 0, 7)))) < 0.6, "nor one shot from 7 m")
+	_check(absf(await _shot(&"runner", true, _m.nav.closest(feet.lerp(far, 0.35)))) < 0.6, "nor one shot from 7 m")
 
 	var r: Robot = _spawn(&"runner", far, true)
 	await _steps(20)

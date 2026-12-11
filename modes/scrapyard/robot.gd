@@ -39,6 +39,8 @@ const TOP_OUT_LIFT: float = 2.0
 const EDGE_CLEAR: float = 1.0
 ## Its target this far (m) lower than when it began a climb has come down: it lets go.
 const CAME_DOWN: float = 2.0
+## Off its route it climbs a wall to at most this far (m) above its target: over a car or a fence.
+const CLIMB_PAST: float = 2.5
 ## Climbing under an overhang gives up for this long (s) and side-steps.
 const CLIMB_BLOCK_S: float = 1.5
 ## No horizontal progress this far (m) in STUCK_S: ask for a new route and side-step a moment.
@@ -217,8 +219,10 @@ func _walk(delta: float) -> void:
 	move_state = Move.WALK if is_on_floor() else Move.FALL
 	if move_state == Move.WALK:
 		_let_go_y = global_position.y
-	# On a route, walls are walked around; past its end (heading straight on), they are climbed.
-	if dodge.active() or _start_climb() or _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size():
+	# On a route, walls are walked around; past its end (heading straight on), they are climbed,
+	# unless its player is in reach as it is.
+	if dodge.active() or _start_climb() or _climb_block_t > 0.0 or dir == Vector3.ZERO or _path_i < _path.size() \
+			or (_by_target() and absf(target.y - global_position.y) < 1.0):
 		return
 	for i: int in get_slide_collision_count():
 		if _is_door(i):
@@ -273,8 +277,8 @@ func _follow_climb(delta: float) -> void:
 func _climb(_delta: float) -> void:
 	velocity = -_wall_n * 1.0 + Vector3.UP * (kind.climb_speed + climb_bonus)
 	move_and_slide()
-	if is_on_ceiling():
-		# An overhang: let go, step aside and try elsewhere.
+	if is_on_ceiling() or global_position.y > _aim().y + CLIMB_PAST:
+		# An overhang, or a wall that goes on far above its target: let go, step aside and try elsewhere.
 		_climb_block_t = CLIMB_BLOCK_S
 		_side_away()
 		move_state = Move.FALL
