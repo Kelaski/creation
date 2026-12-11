@@ -319,7 +319,7 @@ func _add_row(id: int, chip: Color) -> void:
 	name_label.text = (e["name"] as String) + ("  · HOST" if id == Lobby.owner_id else "")
 	name_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
 	name_label.add_theme_font_size_override(&"font_size", 18)
-	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	text.add_child(name_label)
 	var loadout := Label.new()
 	loadout.text = "%s · %s · %s" % [
@@ -329,7 +329,9 @@ func _add_row(id: int, chip: Color) -> void:
 	]
 	loadout.theme_type_variation = &"MutedLabel"
 	loadout.add_theme_font_size_override(&"font_size", 14)
-	loadout.clip_text = true
+	loadout.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	loadout.tooltip_text = loadout.text  # whole, when the row cuts it
+	loadout.mouse_filter = Control.MOUSE_FILTER_PASS
 	text.add_child(loadout)
 	row.add_child(text)
 	var ready_label := Label.new()
@@ -345,12 +347,14 @@ func _add_row(id: int, chip: Color) -> void:
 	if host and id != Lobby.owner_id:
 		var kick := Button.new()
 		kick.text = "Kick"
+		_make_small(kick)
 		kick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		kick.pressed.connect(Lobby.kick.bind(id))
 		row.add_child(kick)
 		if int(e.get("steam_id", 0)) > 0:  # a ban is by Steam id (none on a local test player)
 			var ban := Button.new()
 			ban.text = "Ban"
+			_make_small(ban)
 			ban.tooltip_text = "Remove this player and keep them out of every game you host. Undo it under Banned players in the main menu."
 			ban.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			ban.pressed.connect(Lobby.ban.bind(id))
@@ -359,6 +363,16 @@ func _add_row(id: int, chip: Color) -> void:
 	pad.custom_minimum_size.x = 2
 	row.add_child(pad)
 	_players.add_child(card)
+
+
+## A row's button: smaller text and sides, so names keep their room.
+func _make_small(b: Button) -> void:
+	b.add_theme_font_size_override(&"font_size", 15)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		var box: StyleBox = b.get_theme_stylebox(state, &"Button").duplicate() as StyleBox
+		box.content_margin_left = 8.0
+		box.content_margin_right = 8.0
+		b.add_theme_stylebox_override(state, box)
 
 
 ## A swatch button per palette color; pressing one asks the host for it.

@@ -36,6 +36,12 @@ func _lobby() -> void:
 	var room := (load("res://ui/main/lobby_room.tscn") as PackedScene).instantiate() as LobbyRoom
 	add_child(room)
 	await _shot("lobby_host.png")
+	for id: int in [2, 3, 4]:  # friends, with a long name and loadout
+		var e: Dictionary = (Lobby.roster[1] as Dictionary).duplicate()
+		e.merge({"name": "Player %d" % id if id != 3 else "A Very Long Steam Name", "color": id, "steam_id": id, "weapon": "grenade_launcher", "lobby_ready": id == 2}, true)
+		Lobby.roster[id] = e
+	room.refresh()
+	await _shot("lobby_friends.png")
 	(room.get_node(^"%ChangeMatch") as Button).pressed.emit()
 	await _shot("lobby_settings.png")
 	(room.get_node(^"%MatchDone") as Button).pressed.emit()
