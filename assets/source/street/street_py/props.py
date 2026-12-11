@@ -1264,8 +1264,13 @@ def _zf_by_dress(objs, group_of, **kw):
     return sum(zf_resolve(rest + d, passes=20, **kw) for d in dress.values())
 
 
+READY = []   # meshes a prop brings finished (own normals and vertex colors): exported as they are
+
+
 def finish_prop(name):
-    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    ready = READY[:]
+    READY.clear()
+    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and o not in ready]
     for o in vis:
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -1296,6 +1301,8 @@ def finish_prop(name):
             flatten_colors(o)
         _box_uvs(o)
         tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
+    joined += ready
+    tris += sum(len(o.data.polygons) for o in ready)
     # report the visual bounds (street_props_check: base on y 0, centered in XZ)
     pts = [o.matrix_world @ v.co for o in joined for v in o.data.vertices]
     lo = [min(p[i] for p in pts) for i in range(3)]

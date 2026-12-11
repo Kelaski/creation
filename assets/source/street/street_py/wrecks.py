@@ -8,7 +8,8 @@
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/street/street_py/props.py")).read())
 
 WRECKS = ["bus_wreck", "tanker_wreck", "fallen_tree", "dumpster", "scrap_pile", "pool_dry", "square_island",
-          "water_tower", "grain_silo", "fallen_overpass", "hydrant", "trash_can", "yield_sign"]
+          "water_tower", "grain_silo", "fallen_overpass", "hydrant", "trash_can", "yield_sign",
+          "selfie_statue"]
 # Ground dressing (flat, walked over, no collision): broken road and sidewalk, puddles, growth.
 GROUND = ["road_blowout", "road_blowout_small", "road_cracks", "tar_patch", "walk_break", "manhole",
           "storm_drain", "puddle", "grass_patch", "wildflowers", "leaf_litter"]
@@ -967,14 +968,9 @@ def news_box():
     tuft("Weeds", (-0.19, 0.0, -0.1), 0.14, 18)
 
 
-def statue():
-    """The town founder on a stone plinth (1.44 x 3.83 x 1.44 m, solid): two bullnosed steps, a
-    molded base, the die with a framed panel on each face and the bronze plaque on the front, a
-    dentil cornice and cap; the bronze (verdigris) figure -- a portly man in a frock coat with
-    lapels, waistcoat, watch chain and cravat, one hand on his lapel, the other pointing a
-    rolled charter, side whiskers, a top hat. Streaked green where the rain runs, bird lime, a
-    pigeon on the hat, a nest in the crook of his arm, a spray tag on the plinth. The collision
-    tops out in a point: nothing up there to stand on."""
+def _plinth():
+    """The statues' stone plinth, 1.76 m: two bullnosed steps, a molded base, the die with a framed
+    panel on each face and the bronze plaque on the front, a dentil cornice and cap; a spray tag."""
     S, D = "city_stone", "stone_dk"
     rb("Step", -0.7, 0.7, 0.0, 0.2, -0.7, 0.7, 0.035, S)
     rb("Step", -0.58, 0.58, 0.17, 0.36, -0.58, 0.58, 0.035, S)
@@ -1001,6 +997,17 @@ def statue():
             tb("PlaqueStud", (x, y, -0.474), (x, y, -0.486), 0.012, "bronze_dk", 6)
     for j in range(5):
         bx("Tag", (-0.27 + j * 0.13, 0.56 + 0.04 * math.sin(j * 2.0), -0.472), (0.065, 0.024, 0.002), "graffiti", roll=25 * math.sin(j * 1.7))
+
+
+def statue():
+    """The town founder on a stone plinth (1.44 x 3.83 x 1.44 m, solid): two bullnosed steps, a
+    molded base, the die with a framed panel on each face and the bronze plaque on the front, a
+    dentil cornice and cap; the bronze (verdigris) figure -- a portly man in a frock coat with
+    lapels, waistcoat, watch chain and cravat, one hand on his lapel, the other pointing a
+    rolled charter, side whiskers, a top hat. Streaked green where the rain runs, bird lime, a
+    pigeon on the hat, a nest in the crook of his arm, a spray tag on the plinth. The collision
+    tops out in a point: nothing up there to stand on."""
+    _plinth()
     # ---- the figure
     y0 = 1.76
     B, BD, BH = "bronze", "bronze_dk", "bronze_hi"
@@ -1069,6 +1076,32 @@ def statue():
     for k in range(5):
         a = k * 1.3
         tb("NestTwig", (-0.33 + 0.05 * math.cos(a), y0 + 1.245, -0.16 + 0.05 * math.sin(a)), (-0.33 + 0.12 * math.cos(a), y0 + 1.275, -0.16 + 0.12 * math.sin(a)), 0.006, "bark", 4)
+    tuft("Weeds", (0.72, 0.0, 0.3), 0.2, 691)
+    tuft("Weeds", (-0.3, 0.0, 0.72), 0.18, 692)
+    tuft("Weeds", (-0.6, 0.2, -0.62), 0.12, 693)
+    col_parts([box_pts(-0.7, 0.7, 0.0, 0.2, -0.7, 0.7), box_pts(-0.47, 0.47, 0.2, 1.76, -0.47, 0.47),
+               box_pts(-0.42, 0.42, 1.76, 1.8, -0.42, 0.42) + [(0.0, y0 + 2.1, 0.0)]])
+
+
+def selfie_statue():
+    """A young man taking a mirror selfie, a tenth over life size (the founder's height) on the
+    statues' plinth (1.44 x 3.83 x 1.44 m, solid): a bronze once painted in full color, now faded and chipped down to the green metal. Ball
+    cap with its crest, oversized tee with a print on the chest, skinny jeans, slides, the phone in
+    his right hand; bird lime on cap and shoulders. The figure comes finished from selfie_py/ (its
+    own mesh, "Figure"). The collision tops out in a point: nothing up there to stand on."""
+    _plinth()
+    y0 = 1.76
+    ns = {}
+    exec(open(ROOT + "assets/source/street/selfie_py/selfie_statue.py", encoding="utf-8").read(), ns)
+    fig, foot = ns["build_figure"](ROOT, STYLE["SWATCH"], S["coll"])
+    # his front (Blender -Y) to the prop's front (Godot -Z, Blender +Y), soles bedded in the cap,
+    # the feet's middle over the plinth's
+    low = [v.co for v in fig.data.vertices if v.co.z < foot + 0.05]
+    mid = [(min(p[i] for p in low) + max(p[i] for p in low)) / 2 for i in (0, 1)]
+    fig.data.transform(Matrix.Translation((0.0, 0.0, y0 - 0.004)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Scale(1.1, 4) @ Matrix.Translation((-mid[0], -mid[1], -foot)))
+    READY.append(fig)
+    for (x, z, r_) in ((-0.31, 0.31, 0.035), (0.34, 0.3, 0.026)):
+        lathe("Dropping", [(r_, y0 - 0.012), (r_ * 0.5, y0 + 0.004)], "dropping", 7, c=(x, z))
     tuft("Weeds", (0.72, 0.0, 0.3), 0.2, 691)
     tuft("Weeds", (-0.3, 0.0, 0.72), 0.18, 692)
     tuft("Weeds", (-0.6, 0.2, -0.62), 0.12, 693)
