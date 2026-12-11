@@ -3,7 +3,8 @@ extends Node
 ## (tests/tools/run_net_check.sh scrapyard). Logs PASS / FAIL lines, ending with RESULT.
 ##   host (--role=host): picks Scrapyard in the room (the map turns small), everyone readies, Start;
 ##     in the first break it moves its own player up onto the arcade's roof (no stairs go there:
-##     robots have to climb to it), the run's first wave starts and robots come in; it stands still
+##     robots have to climb to it) and the joiner up onto the library's (robots have to open its
+##     doors and take the stairs), the run's first wave starts and robots come in; it stands still
 ##     until the robots have killed both players, sees the end screen ("Reached wave 1") and the
 ##     lobby again, then quits.
 ##   a (--role=a): joins, readies, sees robots come in as views at the map's gates, shoots one dead
@@ -151,10 +152,15 @@ func _run_host() -> void:
 	var arcade: Building = _match().get_node(^"Arena/Buildings/Arcade") as Building
 	var roof: Vector3 = Vector3(32.0, arcade.roof_height() + 0.1, 11.0)
 	var combat: Combat = _match().get_node(^"Combat") as Combat
-	var spawns: Dictionary[int, Vector3] = {1: roof}
+	# The joiner stands on the library's roof, up its stairs behind shut doors.
+	var library: Building = _match().get_node(^"Arena/Buildings/Library") as Building
+	var indoors: Vector3 = Vector3(6.0, library.roof_height() + 0.1, -30.0)
+	var spawns: Dictionary[int, Vector3] = {1: roof, a: indoors}
 	combat.round_reset(spawns, int(combat.now_tick.call()) + Combat.respawn_lead(), "test@roof")
 	ok = await _until(func() -> bool: return _player(1).global_position.distance_to(roof) < 1.0, 10.0)
 	_check(ok, "3. host: our player is up on the arcade's roof (%s)" % _player(1).global_position)
+	ok = await _until(func() -> bool: return _player(a).global_position.distance_to(indoors) < 1.0, 10.0)
+	_check(ok, "3. host: the joiner is up on the library's roof (%s)" % _player(a).global_position)
 	ok = await _until(func() -> bool: return _scrap().phase == ScrapyardMatch.Phase.WAVE and _scrap().swarm.alive_count() > 0, 20.0)
 	_check(ok, "4. host: wave 1 starts and robots come in (%d alive)" % _scrap().swarm.alive_count())
 	_check(_scrap().swarm.view_count() == _scrap().swarm.alive_count(), "4. host: the host sees its robots (%d views)" % _scrap().swarm.view_count())
@@ -202,7 +208,8 @@ func _run_a() -> void:
 	if me != null:
 		_stand(me)
 	ok = await _until(func() -> bool:
-		_watch(swarm)
+		if is_instance_valid(swarm):
+			_watch(swarm)
 		return _main.current_screen() is EndScreen, 120.0)
 	_check(ok, "6. a: the robots get everyone: the end screen")
 	var gates: Array[Vector3] = ScrapyardNav.gate_points(_match().get_node(^"Arena") as Arena, ScrapyardMatch.GATE_INSET)

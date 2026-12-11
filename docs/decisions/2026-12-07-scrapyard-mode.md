@@ -50,8 +50,9 @@ Built as planned: robots are plain server-moved nodes (walk / climb / fall), sen
 games as unreliable snapshots 20 times a second and shown interpolated (0.1 s behind); spawns,
 deaths and the list for a late joiner go out reliably. Doors (2026-12-09, recommended option):
 shut leaves stop robots, and a robot walking into one bumps it open away from itself on the server
-(`DoorSystem.slam`, as a player running into it); robots never climb a leaf. A host rewind past
-that tick can undo the opening, and the robot then simply bumps it again.
+(`DoorSystem.bump`: the push lands in the next rollback tick, as a player running into it would);
+a leaf already wide open doesn't hold them; robots never climb a leaf. A host
+rewind past that tick replays the push with it.
 
 ### More calls made during the build, 2026-12-09 (recommended, **not yet confirmed by keter**)
 | Question | Went with | Rejected, and why |

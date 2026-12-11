@@ -22,6 +22,10 @@ const WORLD_MASK: int = 1 | 2 | 16
 const CLIMB_ANGLES: int = 24
 const CLIMB_REACH: float = 20.0
 const CLIMB_FOOT: float = 0.8
+## The wall at a climb spot is solid this far (m) to each side of it, at knee height and this much
+## higher (m): not the dressing in a doorway, which robots would walk past and indoors.
+const CLIMB_HALF_WIDTH: float = 0.6
+const CLIMB_SOLID_UP: float = 1.2
 ## Climb spots are cached per target on a grid this coarse (m).
 const CLIMB_CACHE_CELL: float = 2.0
 
@@ -31,11 +35,12 @@ var _mesh: NavigationMesh
 var _climb_cache: Dictionary[Vector3i, Vector3] = {}
 
 
-## Bakes the mesh from every static collider under `root`. Returns false when nothing walkable was found.
-func bake(root: Node3D) -> bool:
+## Bakes the mesh from every static collider under `root` on `mask`. Returns false when nothing
+## walkable was found.
+func bake(root: Node3D, mask: int = WORLD_MASK) -> bool:
 	_mesh = NavigationMesh.new()
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	_mesh.geometry_collision_mask = WORLD_MASK
+	_mesh.geometry_collision_mask = mask
 	_mesh.cell_size = cell_size
 	_mesh.cell_height = cell_size
 	_mesh.agent_radius = agent_radius
@@ -98,8 +103,9 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 ## Where to start climbing for a target up where no route goes (a roof without stairs): the foot
 ## of an outside wall under it. Rays at knee height run in from CLIMB_ANGLES directions,
 ## CLIMB_REACH m out, towards the spot under the target; each first wall they meet gives a foot
-## just in front of it, kept when it is walkable and has open sky above it up past the target (so
-## the climb never goes into a ceiling or an overhang). The foot nearest the target wins: walking
+## just in front of it, kept when it is walkable, the wall there is wide enough (_solid_wall) and it
+## has open sky above it up past the target (so the climb never goes into a ceiling or an
+## overhang). The foot nearest the target wins: walking
 ## straight from it at the target meets that same wall. `target` itself when no foot qualifies.
 func climb_spot(target: Vector3) -> Vector3:
 	var key: Vector3i = Vector3i((target / CLIMB_CACHE_CELL).round())
@@ -125,6 +131,8 @@ func climb_spot(target: Vector3) -> Vector3:
 			var foot: Vector3 = closest(w + n.normalized() * CLIMB_FOOT)
 			if Vector2(foot.x - w.x, foot.z - w.z).length() > CLIMB_FOOT + 0.75 or foot.y > target.y - 1.0:
 				continue
+			if not _solid_wall(space, w, n.normalized()):
+				continue
 			var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.5, Vector3(foot.x, target.y + 2.0, foot.z), WORLD_MASK)
 			if not space.intersect_ray(up).is_empty():
 				continue
@@ -134,6 +142,18 @@ func climb_spot(target: Vector3) -> Vector3:
 				spot = foot
 	_climb_cache[key] = spot
 	return spot
+
+
+## Wall stands on both sides of `w` (a point on it, `n` its flat outward normal) and above: see
+## CLIMB_HALF_WIDTH.
+func _solid_wall(space: PhysicsDirectSpaceState3D, w: Vector3, n: Vector3) -> bool:
+	var side: Vector3 = n.cross(Vector3.UP) * CLIMB_HALF_WIDTH
+	for h: float in [0.0, CLIMB_SOLID_UP]:
+		for s: float in [-1.0, 0.0, 1.0]:
+			var at: Vector3 = w + side * s + Vector3.UP * h
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(at + n * CLIMB_FOOT, at - n * CLIMB_FOOT, WORLD_MASK)).is_empty():
+				return false
+	return true
 
 
 ## The nearest walkable point to `at`.

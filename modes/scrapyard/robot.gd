@@ -21,7 +21,7 @@ const REPATH_S: float = 0.5
 const REPATH_MOVE: float = 1.5
 ## A route point counts as passed within this horizontal distance (m) and height difference (m:
 ## the baked mesh floats a little over the floor).
-const PASS_XZ: float = 0.6
+const PASS_XZ: float = 0.3
 const PASS_Y: float = 1.6
 ## A wall turned this much against the way the robot walks is climbed (dot of its normal with the
 ## walk direction).
@@ -61,6 +61,7 @@ var _wall_n: Vector3 = Vector3.ZERO
 var _climb_block_t: float = 0.0
 ## The map's doors, if it has any: a shut leaf the robot walks into opens away from it (server).
 var doors: DoorSystem
+var _past: Array[Door] = []  ## leaves standing open that it squeezes past
 var _side_t: float = 0.0
 var _side_dir: Vector3 = Vector3.ZERO
 var _stuck_t: float = 0.0
@@ -132,6 +133,7 @@ func _walk(delta: float) -> void:
 		v.y = HOP_SPEED
 		_blocked_steps = 0
 	velocity = v
+	_mind_doors()
 	var before: Vector3 = global_position
 	move_and_slide()
 	_bump_doors()
@@ -237,14 +239,30 @@ func _is_door(i: int) -> bool:
 	return c != null and c.has_meta(&"door")
 
 
-## Server: a shut door the robot walked into opens away from it (DoorSystem.slam), as a player
+## Server: a shut door the robot walked into opens away from it (DoorSystem.bump), as a player
 ## running into one does. Not rollback state on the robot's side: the door's own state is.
 func _bump_doors() -> void:
 	if doors == null:
 		return
 	for i: int in get_slide_collision_count():
-		if _is_door(i):
-			doors.slam(get_slide_collision(i).get_collider().get_meta(&"door") as Door, global_position)
+		if not _is_door(i):
+			continue
+		var d: Door = get_slide_collision(i).get_collider().get_meta(&"door") as Door
+		if not doors.wide_open(d):
+			doors.bump(d, global_position)
+		elif d not in _past:
+			# Routes don't know where a leaf stands: one left open across a corridor would hold
+			# every robot that comes along for good.
+			_past.append(d)
+			add_collision_exception_with(d.body)
+
+
+## Leaves it squeezed past stop it again once they are no longer wide open.
+func _mind_doors() -> void:
+	for i: int in range(_past.size() - 1, -1, -1):
+		if not doors.wide_open(_past[i]):
+			remove_collision_exception_with(_past[i].body)
+			_past.remove_at(i)
 
 
 func _watch_stuck(delta: float) -> void:
