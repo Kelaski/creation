@@ -76,6 +76,7 @@ var _last_frame_us: int = 0
 ## A quick play search in progress (null: none): looking for a lobby, joining one, or opening our own.
 var _quick: QuickPlay
 var _quick_hosting: bool = false  ## quick play found nothing: our own lobby still has to be made public
+var _training: bool = false  ## the session being hosted is Training's
 var _traced_phase: int = -1  ## the last phase StartTrace logged
 
 ## A covered map load has finished (or was given up when we left).
@@ -162,6 +163,7 @@ func show_main_menu(message: String = "") -> void:
 	menu.quick_play_pressed.connect(quick_play)
 	menu.browse_pressed.connect(_show_browser)
 	menu.settings_pressed.connect(open_settings)
+	menu.training_pressed.connect(host_training)
 
 
 ## Esc: closes what is open (settings close themselves), or opens the pause menu over a match.
@@ -213,7 +215,7 @@ func loadout_screen() -> LoadoutScreen:
 
 ## The loadout screen over the match, only while our player is dead (and nothing else is open):
 ## our respawn waits until it closes. In Scrapyard also alive, during a break between waves (the
-## pick starts in the break). False if it can't open now.
+## pick starts in the break), and any time in Training. False if it can't open now.
 func open_loadout() -> bool:
 	if _loadout != null or _match == null or _pause != null or _settings_ui != null or _screen != null:
 		return false
@@ -256,7 +258,7 @@ func _process(_delta: float) -> void:
 		close_loadout()
 
 
-## Our player is dead, or Scrapyard is between waves.
+## Our player is dead, Scrapyard is between waves, or this is Training.
 func _loadout_allowed() -> bool:
 	var me: Player = _match.local_player() if _match != null else null
 	return me != null and (not me.life.alive or _match.loadout_open_alive())
@@ -285,7 +287,7 @@ func open_pause() -> void:
 	if _pause != null or _match == null:
 		return
 	_pause = PAUSE_SCENE.instantiate() as PauseMenu
-	_pause.is_host = Lobby.has_controls()  # leaving ends the game for everyone
+	_pause.is_host = Lobby.has_controls() and not Lobby.is_training()  # leaving ends the game for everyone
 	_ui.add_child(_pause)
 	_pause.resume_pressed.connect(close_pause)
 	_pause.settings_pressed.connect(open_settings)
@@ -378,6 +380,14 @@ func show_end_screen(text: String) -> void:
 func host_enet(port: int) -> void:
 	_drop_connection()
 	NetSession.host(port)
+
+
+## Training (docs/decisions/2026-12-11-training-lobby-news.md): a lobby and match of our own, without
+## Steam. The lobby opens on NetSession.hosted.
+func host_training() -> void:
+	_drop_connection()
+	_training = true
+	NetSession.host_training()
 
 
 ## A server with no player (--server): one more joiner than a playing host takes, the host's
@@ -593,6 +603,7 @@ func leave(message: String = "") -> void:
 
 ## No match, no connection (nor Steam lobby), a fresh Lobby.
 func _drop_connection() -> void:
+	_training = false
 	_quick = null
 	_quick_hosting = false
 	_hide_loading()
@@ -805,6 +816,11 @@ func _show_browser() -> void:
 
 ## Host, any transport: the lobby opens with us in it, named by Steam (or "Player 1" over ENet).
 func _on_hosted() -> void:
+	if _training:
+		_training = false
+		var me: String = NetSession.steam.persona_name() if NetSession.steam.available() else ""
+		Lobby.host_training(me if me != "" else HOST_NAME)
+		return
 	var host_name: String = NetSession.steam.persona_name() if NetSession.is_steam() else ""
 	Lobby.host_init(host_name if host_name != "" else HOST_NAME, not _server)
 

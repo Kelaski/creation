@@ -37,6 +37,8 @@ const MODE_FFA: String = "ffa"
 const MODE_TAG: String = "tag"
 ## Robot waves (docs/decisions/2026-12-07-scrapyard-mode.md): configured only, small map only.
 const MODE_SCRAPYARD: String = "scrapyard"
+## The player alone with standing dummies (docs/decisions/2026-12-11-training-lobby-news.md): configured only.
+const MODE_TRAINING: String = "training"
 ## Tag mode: the most physics frames the host waits for the arena's collision before starting.
 const WORLD_WAIT_FRAMES: int = 30
 ## Configured: the arenas a lobby can pick (settings["map"]), each swapped in for TestArena. Its
@@ -75,6 +77,8 @@ var _joining: Dictionary[int, bool] = {}  ## host, configured: spawns waiting fo
 var _time_limit: int = 0  ## configured free-for-all: minutes (0: no clock)
 var _scrap_wanted: bool = false  ## configured Scrapyard
 var _scrapyard: ScrapyardMatch  ## Scrapyard's run (every game, same path), else null
+var _training_wanted: bool = false  ## configured Training
+var _training: TrainingMatch  ## Training's dummies, else null
 
 
 ## Main, before the map enters the tree: the lobby's settings ({mode, kill_target, ...}) and roster
@@ -84,7 +88,8 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_roster = roster
 	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
 	_scrap_wanted = settings.get("mode", MODE_FFA) == MODE_SCRAPYARD
-	_ffa.kill_target = settings.get("kill_target", 0) as int
+	_training_wanted = settings.get("mode", MODE_FFA) == MODE_TRAINING
+	_ffa.kill_target = settings.get("kill_target", 0) as int if not _training_wanted else 0
 	_time_limit = maxi(int(settings.get("time_limit", 0)), 0)
 	_use_arena(Lobby.SCRAPYARD_MAP if _scrap_wanted else str(settings.get("map", DEFAULT_MAP)))
 	_use_time_of_day(str(settings.get("tod", ArenaTimeOfDay.DEFAULT_PRESET)), settings.get("tod_cycle", false) == true,
@@ -134,9 +139,10 @@ func combat() -> Combat:
 	return _combat
 
 
-## Whether a living player may change their loadout now: Scrapyard's breaks between waves.
+## Whether a living player may change their loadout now: Scrapyard's breaks between waves, and
+## always in Training.
 func loadout_open_alive() -> bool:
-	return _scrapyard != null and _scrapyard.loadout_open()
+	return _training_wanted or _scrapyard != null and _scrapyard.loadout_open()
 
 
 ## Kills, deaths and ping for every player (both modes).
@@ -232,6 +238,8 @@ func _host_configured() -> void:
 		_starting = false
 	if _scrap_wanted:
 		await _start_scrapyard()
+	elif _training_wanted:
+		await _start_training()
 	elif not _rules is TagRules:
 		_ffa_match.start(_ffa.kill_target, _time_limit)  # before anyone spawns: they spawn frozen
 	_rules.match_over.connect(_on_match_over)
@@ -390,6 +398,17 @@ func _start_scrapyard() -> void:
 			_scores.note_kill(killer, 0))
 	_scrapyard.run_over.connect(_on_scrapyard_over)
 	_scrapyard.start()
+
+
+## Training, once the arena's collision is in (the dummies stand on its floor): no FfaMatch, so no
+## countdown, kill target or clock.
+func _start_training() -> void:
+	for i: int in WORLD_WAIT_FRAMES:
+		await get_tree().physics_frame
+	_training = TrainingMatch.new()
+	_training.name = "TrainingMatch"
+	add_child(_training)
+	_training.start(_combat, _scores)
 
 
 func _on_scrapyard_over(wave: int, _kills: Dictionary) -> void:

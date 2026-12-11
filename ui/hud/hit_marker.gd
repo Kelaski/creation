@@ -35,7 +35,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _t <= 0.0:
 		return
-	var c: Vector2 = (size * 0.5).floor()
+	Crosshair.draw_in_pixels(self)  # sized with the crosshair, the same on every screen
+	var unit: float = Crosshair.unit_of(self)
+	var c: Vector2 = Crosshair.center_of(self)
 	var col := Color(1, 1, 1, _t * 4.0)
 	if head:
 		col = Color(1, 0.85, 0.2, _t * 4.0)
@@ -44,4 +46,4 @@ func _draw() -> void:
 	var far: float = 14.0 if kill else 11.0
 	for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var n: Vector2 = d.normalized()
-		draw_line(c + n * 6.0, c + n * far, col, 2.5)
+		draw_line(c + n * 6.0 * unit, c + n * far * unit, col, 2.5 * unit)

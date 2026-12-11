@@ -148,8 +148,8 @@ func _in_room(rows: int) -> bool:
 
 func _kick_buttons(room: LobbyRoom) -> int:
 	var n: int = 0
-	for b: Node in room.get_node(^"%Players").find_children("*", "Button", true, false):
-		if (b as Button).text == "Kick":
+	for b: Node in room.get_node(^"%Players").find_children("*", "MenuButton", true, false):
+		if (b as MenuButton).get_popup().get_item_text(0) == "Kick":
 			n += 1
 	return n
 
