@@ -35,3 +35,14 @@ time (`tools/bots/sim_clock.gd`), bots and robots taking turns against each othe
   the originals (standard error 0.08), so no gain. Hard and Nightmare use the original behavior.
   Likely reasons, not tested: the trained numbers are fine adjustments around already sensible
   values, and the differences are small next to the luck in a single match.
+- **The four levels**, 40 runs each with the trained bots, starting at wave 1:
+
+| Level | Lasted | Robots destroyed | Knocked out |
+|---|---|---|---|
+| Easy | 74 s | 38 | 38% |
+| Normal | 61 s | 24 | 58% |
+| Hard | 71 s | 29 | 32% |
+| Nightmare | 45 s | 15 | 78% |
+
+**Open:** Hard did not come out harder than Normal in these short runs, so its numbers need raising or
+a playtest at later waves.
