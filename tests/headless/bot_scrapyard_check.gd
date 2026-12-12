@@ -4,6 +4,7 @@ extends Node
 ##   tests/tools/run_headless.sh bot_scrapyard_check
 ## Exits 0 on a pass.
 
+const SimClock := preload("res://tools/bots/sim_clock.gd")  # the checks run faster than real time
 const Trainer := preload("res://tools/bots/scrapyard_run.gd")
 
 var _failed: int = 0
@@ -20,6 +21,7 @@ func _ready() -> void:
 	get_tree().create_timer(240.0).timeout.connect(func() -> void:
 		print("TEST FAIL: timed out")
 		get_tree().quit(1))
+	add_child(SimClock.new())
 	var run: Node = Trainer.new()
 	run.port = 27487
 	run.seconds = 75.0

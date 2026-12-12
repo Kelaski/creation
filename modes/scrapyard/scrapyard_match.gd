@@ -38,6 +38,8 @@ const ROBOT_WEAPON: String = "robot"
 @export var first_break_seconds: float = 5.0
 @export var waves: ScrapyardWaves = ScrapyardWaves.new()
 @export var tactics: RobotTactics = RobotTactics.new()
+## The difficulty (use_level).
+var level: ScrapyardLevel = ScrapyardLevel.of(ScrapyardLevel.DEFAULT)
 
 ## Server: the arena the run is on (its collision is baked into the routes; its streets' gates are
 ## the robots' entry points).
@@ -101,6 +103,20 @@ func _ready() -> void:
 	nav.name = "Nav"
 	add_child(nav)
 	swarm.robot_died.connect(_on_robot_died)
+
+
+## Plays the run on difficulty `id` (ScrapyardLevel.IDS): every game, before it starts.
+func use_level(id: String) -> void:
+	level = ScrapyardLevel.of(id)
+	tactics = level.tactics
+	waves = waves.duplicate() as ScrapyardWaves
+	waves.tricks_from = level.tricks_from
+	waves.runner_from = mini(waves.runner_from, level.tricks_from)
+
+
+## What a hit of a robot of `kind` does on this difficulty.
+func melee_damage(kind: RobotKind) -> float:
+	return kind.damage * level.damage
 
 
 func _is_server() -> bool:
@@ -240,12 +256,12 @@ func _physics_process(delta: float) -> void:
 
 func _spawn_step(delta: float) -> void:
 	_spawn_t -= delta
-	if _queue.is_empty() or _spawn_t > 0.0 or swarm.alive_count() >= ROBOT_CAP:
+	if _queue.is_empty() or _spawn_t > 0.0 or swarm.alive_count() >= mini(level.alive_cap, ROBOT_CAP):
 		return
 	_spawn_t = SPAWN_INTERVAL
 	var kind_id: StringName = _queue.pop_front()
 	var r: Robot = swarm.spawn(kind_id, _entry_point())
-	r.hp = r.kind.max_hp * waves.hp_mult(wave)
+	r.hp = r.kind.max_hp * waves.hp_mult(wave) * level.health
 	r.tactics = tactics
 	r.tricks = r.kind.tricky and wave >= waves.tricks_from
 	if r.tricks:
@@ -345,7 +361,7 @@ func _melee(delta: float) -> void:
 			var flat: float = Vector2(feet.x - at.x, feet.z - at.z).length()
 			var over: bool = feet.y + PLAYER_HEIGHT > at.y and feet.y < at.y + r.kind.height
 			if flat <= r.kind.reach and over:
-				combat.hurt(id, 0, r.kind.damage, false, robot_weapon(r.kind.id))
+				combat.hurt(id, 0, melee_damage(r.kind), false, robot_weapon(r.kind.id))
 				_attack_t[r.id] = r.kind.attack_interval
 				break
 

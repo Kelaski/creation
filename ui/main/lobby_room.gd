@@ -36,6 +36,7 @@ var _bot_head: Label
 var _bot_row: HBoxContainer  ## "Bots: fill to [n] players  [difficulty]", built in code
 var _bot_fill: SpinBox
 var _bot_level: OptionButton
+var _robot_level: OptionButton  ## Scrapyard's difficulty
 @onready var _picker: LoadoutPicker = %LoadoutPicker
 @onready var _start: Button = %Start
 @onready var _join_match: Button = %JoinMatch
@@ -171,7 +172,7 @@ func match_summary() -> String:
 		var limit: int = int(st.get("time_limit", 0))
 		parts.append("%d min" % limit if limit > 0 else "No time limit")
 	elif st["mode"] == "scrapyard":
-		parts.append("Scrapyard")
+		parts.append("Scrapyard (%s)" % str(st.get("robot_level", ScrapyardLevel.DEFAULT)).capitalize())
 	elif Lobby.is_training():
 		parts.append("Training")
 	else:
@@ -240,6 +241,9 @@ func refresh() -> void:
 	_tod_cycle.disabled = not in_lobby
 	_bot_row.visible = not str(Lobby.settings["mode"]) in Lobby.NO_BOT_MODES
 	_bot_head.visible = _bot_row.visible
+	(_robot_level.get_parent() as Control).visible = Lobby.settings["mode"] == "scrapyard"
+	_robot_level.select(maxi(ScrapyardLevel.IDS.find(str(Lobby.settings.get("robot_level", ScrapyardLevel.DEFAULT))), 0))
+	_robot_level.disabled = not in_lobby
 	_bot_fill.set_value_no_signal(int(Lobby.settings.get("bot_fill", 0)))
 	_bot_level.select(maxi(Bots.LEVELS.find(str(Lobby.settings.get("bot_level", Bots.DEFAULT_LEVEL))), 0))
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
@@ -518,8 +522,28 @@ func _build_bot_row() -> void:
 	_bot_head.theme_type_variation = &"SectionLabel"
 	(%RulesNote as Label).add_sibling(_bot_head)
 	_bot_head.add_sibling(_bot_row)
+	_build_robot_row()
 	_bot_fill.value_changed.connect(func(v: float) -> void: Lobby.set_bot_fill(int(v)))
 	_bot_level.item_selected.connect(func(i: int) -> void: Lobby.set_bot_level(Bots.LEVELS[i]))
+
+
+## Scrapyard's difficulty, with its other rules.
+func _build_robot_row() -> void:
+	var row := HBoxContainer.new()
+	row.name = "RobotRow"
+	row.add_theme_constant_override(&"separation", 4)
+	var label := Label.new()
+	label.text = "Difficulty"
+	label.custom_minimum_size.x = 100.0
+	row.add_child(label)
+	_robot_level = OptionButton.new()
+	_robot_level.name = "RobotLevel"
+	for i: int in ScrapyardLevel.IDS.size():
+		_robot_level.add_item(ScrapyardLevel.IDS[i].capitalize(), i)
+	_robot_level.tooltip_text = "How smart and tough the robots are. Best waves are kept for each level."
+	row.add_child(_robot_level)
+	(%RulesNote as Label).add_sibling(row)
+	_robot_level.item_selected.connect(func(i: int) -> void: Lobby.set_robot_level(ScrapyardLevel.IDS[i]))
 
 
 func _on_tod_cycle_toggled(on: bool) -> void:

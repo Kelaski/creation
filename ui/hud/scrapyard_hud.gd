@@ -60,7 +60,7 @@ func refresh() -> void:
 			visible = false
 		ScrapyardMatch.Phase.BREAK:
 			visible = true
-			wave_label.text = "GET READY" if _match.wave == 0 else "WAVE %d CLEARED" % _match.wave
+			wave_label.text = "GET READY: %s" % _match.level.id.to_upper() if _match.wave == 0 else "WAVE %d CLEARED" % _match.wave
 			var key: String = GameSettings.binding_text(&"loadout")
 			status.text = "Wave %d in %d" % [_match.wave + 1, ceili(maxf(_break_end - _now(), 0.0))] 				+ ("   ·   %s: change loadout" % key if key != "(none)" else "")
 		ScrapyardMatch.Phase.WAVE:
@@ -99,10 +99,10 @@ func _show_banner(text: String, sound: String) -> void:
 
 ## The run ended: the wave reached, and whether it beats this computer's best (saved now).
 func _on_run_over(wave: int, _kills: Dictionary) -> void:
-	var before: int = ScrapyardBest.best()
-	var record: bool = ScrapyardBest.record(wave)
+	var before: int = ScrapyardBest.best(_match.level.id)
+	var record: bool = ScrapyardBest.record(wave, _match.level.id)
 	visible = true
-	wave_label.text = "REACHED WAVE %d" % wave
+	wave_label.text = "REACHED WAVE %d (%s)" % [wave, _match.level.id.to_upper()]
 	status.text = "New best!" if record else ("Best: wave %d" % before if before > 0 else "")
 
 

@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"mode": "ffa", "kill_target": 20, "time_limit": 10, "privacy": 1, "map": "small",
 	"time_of_day": TOD_RANDOM, "tod": "day", "tod_cycle": true, "tod_tick": 0,
 	"bot_fill": 0, "bot_level": Bots.DEFAULT_LEVEL,
+	"robot_level": ScrapyardLevel.DEFAULT,
 }
 ## Bots (docs/decisions/2026-12-10-lobby-bots.md): the most players a lobby holds, people and bots
 ## together (NetSession.MAX_CLIENTS joiners and the host), and the modes that have no bots.
@@ -88,7 +89,8 @@ var roster: Dictionary[int, Dictionary] = {}
 ##  "tod_cycle": the day/night cycle runs (the host's toggle, default on),
 ##  "tod_tick": the host's network tick at start_match, the cycle's clock origin,
 ##  "bot_fill": bots fill the lobby up to this many players (0: no bots),
-##  "bot_level": the bots' difficulty (Bots.LEVELS)}
+##  "bot_level": the bots' difficulty (Bots.LEVELS),
+##  "robot_level": Scrapyard's difficulty (ScrapyardLevel.IDS)}
 ## "tod" travels in every snapshot and the handshake, so a joiner and a late joiner light the
 ## round as the host does. Render-only: it never enters rollback state.
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
@@ -289,6 +291,16 @@ func set_bot_level(level: String) -> void:
 	if not is_host() or not Bots.valid_level(level):
 		return
 	settings["bot_level"] = level
+	_settings_changed()
+
+
+## Scrapyard's difficulty: one of ScrapyardLevel.IDS. Only in the lobby; a run keeps the one it began with.
+func set_robot_level(level: String) -> void:
+	if _to_owner_request("set_robot_level", level):
+		return
+	if not is_host() or phase != Phase.LOBBY or not ScrapyardLevel.valid(level):
+		return
+	settings["robot_level"] = level
 	_settings_changed()
 
 
@@ -497,6 +509,8 @@ func _req_owner(action: String, value: Variant) -> void:
 				set_bot_fill(n)
 		"set_bot_level":
 			set_bot_level(str(value))
+		"set_robot_level":
+			set_robot_level(str(value))
 		"start_match":
 			start_match()
 		"shuffle_teams":

@@ -76,6 +76,7 @@ var _roster: Dictionary[int, Dictionary] = {}  ## configured: the lobby's roster
 var _joining: Dictionary[int, bool] = {}  ## host, configured: spawns waiting for a tag round's start
 var _time_limit: int = 0  ## configured free-for-all: minutes (0: no clock)
 var _scrap_wanted: bool = false  ## configured Scrapyard
+var _robot_level: String = ScrapyardLevel.DEFAULT  ## configured Scrapyard: its difficulty
 var _scrapyard: ScrapyardMatch  ## Scrapyard's run (every game, same path), else null
 var _training_wanted: bool = false  ## configured Training
 var _training: TrainingMatch  ## Training's dummies, else null
@@ -91,6 +92,7 @@ func configure(settings: Dictionary, roster: Dictionary[int, Dictionary]) -> voi
 	_roster = roster
 	_tag_wanted = settings.get("mode", MODE_FFA) == MODE_TAG
 	_scrap_wanted = settings.get("mode", MODE_FFA) == MODE_SCRAPYARD
+	_robot_level = str(settings.get("robot_level", ScrapyardLevel.DEFAULT))
 	_training_wanted = settings.get("mode", MODE_FFA) == MODE_TRAINING
 	_ffa.kill_target = settings.get("kill_target", 0) as int if not _training_wanted else 0
 	_time_limit = maxi(int(settings.get("time_limit", 0)), 0)
@@ -384,6 +386,7 @@ func _start_tag() -> void:
 func _use_scrapyard() -> void:
 	_scrapyard = ScrapyardMatch.new()
 	_scrapyard.name = "ScrapyardMatch"
+	_scrapyard.use_level(_robot_level)
 	add_child(_scrapyard)
 	_rules = ScrapyardRules.new()
 	var hud: ScrapyardHud = ScrapyardHud.new()
