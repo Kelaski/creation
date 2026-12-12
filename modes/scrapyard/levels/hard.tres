@@ -9,8 +9,8 @@ script = ExtResource("2")
 [resource]
 script = ExtResource("1")
 id = "hard"
-damage = 1.15
-health = 1.15
+damage = 1.25
+health = 1.25
 tricks_from = 2
 alive_cap = 24
 tactics = SubResource("tactics")

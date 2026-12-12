@@ -13,6 +13,7 @@ var wave: int = 1
 var bots: int = 3
 var seed_value: int = 1
 var level: String = ScrapyardLevel.DEFAULT  ## the robots' difficulty
+var level_set: Dictionary = {}  ## values to try in place of the level's own (ScrapyardLevel names)
 var levels: Array[String] = ["hard", "medium"]
 var robot_tactics: RobotTactics  ## null: the game's
 var bot_tactics: BotRobotTactics  ## null: the game's
@@ -63,6 +64,9 @@ func play() -> Dictionary:
 	_map = MAP_SCENE.instantiate() as NetTestMap
 	_map.lobby = lobby
 	_map.configure({"mode": "scrapyard", "kill_target": 0, "time_limit": 0, "privacy": 1, "map": "small", "robot_level": level}, roster)
+	var trial: ScrapyardLevel = ScrapyardLevel.of(level)
+	for key: String in level_set:
+		trial.set(key, level_set[key])  # the cached resource, which the match loads too
 	add_child(_map)
 	_run = _map.get_node(^"ScrapyardMatch") as ScrapyardMatch
 	_run.first_break_seconds = 100000.0  # until everything is ready

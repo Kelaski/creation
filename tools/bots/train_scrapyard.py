@@ -81,11 +81,13 @@ class Pool:
             for name in [n for n in SIDES if n in job]:
                 with open(os.path.join(d, name + ".json"), "w") as f:
                     json.dump(job[name], f)
+            with open(os.path.join(d, "level.json"), "w") as f:
+                json.dump(job.get("level_set", {}), f)
             rng = random.Random(job["seed"])
             cmd = [GODOT, "--headless", "--path", REPO, "--fixed-fps", "60", "res://tools/bots/train_scrapyard.tscn", "--",
                    "--port=%d" % (BASE_PORT + slot), "--seconds=%d" % self.seconds, "--wave=%d" % rng.choice([2, 3, 3, 4, 5]),
                    "--bots=%d" % rng.choice([2, 3, 3, 4]), "--seed=%d" % job["seed"], "--out=" + out,
-                   "--level=" + job.get("level", "normal")]
+                   "--level=" + job.get("level", "normal"), "--level-set=" + os.path.join(d, "level.json")]
             cmd += [flag + os.path.join(d, n + ".json") for n, flag in (("robots", "--robots="), ("bots", "--bot-tactics=")) if n in job]
             env = dict(os.environ, APPDATA=os.path.join(d, "appdata"))
             flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -234,6 +236,8 @@ def main():
     elif a.what == "levels":
         names = ["easy", "normal", "hard", "nightmare"]
         got = pool.play([{"level": n, "seed": 4 * 10 ** 8 + i} for i in range(a.runs) for n in names])
+        with open(os.path.join(a.work, "levels.json"), "w") as f:
+            json.dump(got, f)
         for j, n in enumerate(names):
             rs = [got[i * 4 + j] for i in range(a.runs) if all(got[i * 4:i * 4 + 4])]
             k = max(1, len(rs))
