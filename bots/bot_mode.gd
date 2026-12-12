@@ -31,6 +31,11 @@ func priority_enemy(_brain: BotBrain) -> int:
 	return 0
 
 
+## The robots to fight (Scrapyard; none elsewhere).
+func robots() -> Array[Robot]:
+	return []
+
+
 ## A teammate worth pulling out of trouble with Magnet (or null).
 func mate_in_trouble(_brain: BotBrain) -> Player:
 	return null

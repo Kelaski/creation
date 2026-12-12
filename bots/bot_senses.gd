@@ -7,7 +7,8 @@ extends RefCounted
 
 ## One other player as the bot knows them.
 class Contact:
-	var player: Player
+	var player: Player  ## null for a robot
+	var robot: Robot  ## one of Scrapyard's robots, else null
 	var id: int = 0
 	var seen_for: float = 0.0  ## seconds in view, building up to the reaction time
 	var visible: bool = false  ## noticed and in view right now
@@ -17,6 +18,26 @@ class Contact:
 	var heard_only: bool = true  ## last_pos came from a sound or a hit, not from sight
 	var shot_tick: int = -1  ## their last shot this bot has taken note of
 	var trail: Array[Vector4] = []  ## (x, y, z, time) of recent sightings, for the aim's delay
+
+	func is_robot() -> bool:
+		return player == null
+
+	## Still in the game and alive.
+	func alive() -> bool:
+		return is_instance_valid(robot) and robot.hp > 0.0 if is_robot() else is_instance_valid(player) and player.life.alive
+
+	## Heights to aim at (m over the feet).
+	func chest() -> float:
+		return tall * 0.62 if is_robot() else CHEST
+
+	func head() -> float:
+		return tall * 0.88 if is_robot() else HEAD
+
+	var tall: float = 1.8  ## a robot's height
+
+	## What they hold ("robot" for one).
+	func weapon_id() -> String:
+		return "robot" if is_robot() else player.weapon.weapon_id
 
 	## Where they were `ago` seconds before `now` (the oldest sighting if none is that old).
 	func pos_at(now: float, ago: float) -> Vector3:
@@ -36,6 +57,8 @@ const NEAR_RANGE: float = 3.5
 const LOSE_AFTER: float = 0.2
 ## Loud guns carry further than the skill's hearing range.
 const LOUD: Dictionary[String, float] = {"sniper": 1.6, "shotgun": 1.3, "gl": 1.2, "bat": 0.3}
+## A runner winding up for its sprint is heard this far off (m).
+const REV_HEARD: float = 16.0
 const CHEST: float = 1.05
 const HEAD: float = 1.45
 
@@ -64,26 +87,85 @@ func update(me: Player, look: Vector3, others: Array[Player], now: float, dt: fl
 			contacts[id] = c
 		c.player = p
 		var seen: bool = _in_sight(eye, look, p, space, skill, [me.get_rid()])
-		if seen:
-			c.seen_for += dt
-			if c.visible or c.seen_for >= _reaction(eye, look, p, skill, alert, now - c.last_time < 1.5):
-				c.visible = true
-				c.heard_only = false
-				c.last_pos = p.global_position
-				c.last_vel = p.velocity
-				c.last_time = now
-				c.trail.append(Vector4(c.last_pos.x, c.last_pos.y, c.last_pos.z, now))
-				while c.trail.size() > 2 and c.trail[1].w < now - TRAIL_TIME:
-					c.trail.pop_front()
-		else:
-			c.seen_for = maxf(0.0, c.seen_for - dt * 2.0)
-			if c.visible and now - c.last_time > LOSE_AFTER:
-				c.visible = false
-				c.trail.clear()
+		_notice(c, seen, eye, look, p.global_position, p.velocity, now, dt, skill, alert)
 		_listen(eye, p, c, now, skill)
 	for id: int in contacts.keys():
-		if not live.has(id):
+		if not live.has(id) and not contacts[id].is_robot():
 			contacts.erase(id)  # dead or gone: whoever respawns is a stranger again
+
+
+## The same look around for Scrapyard's robots, under the same limits: in view with a clear line, or
+## close by; and the wind-up of one that sneaked up is heard. Their ids are negative here.
+func update_robots(me: Player, look: Vector3, robots: Array[Robot], now: float, dt: float, skill: BotSkill, alert: bool) -> void:
+	var eye: Vector3 = me.motor.eye_position()
+	var space: PhysicsDirectSpaceState3D = me.get_world_3d().direct_space_state
+	var live: Dictionary[int, bool] = {}
+	for r: Robot in robots:
+		var id: int = -r.id
+		live[id] = true
+		var c: Contact = contacts.get(id)
+		if c == null:
+			c = Contact.new()
+			c.robot = r
+			c.id = id
+			c.tall = r.kind.height
+			contacts[id] = c
+		var to: Vector3 = r.global_position + Vector3(0.0, c.chest(), 0.0) - eye
+		var seen: bool = to.length() <= NEAR_RANGE or rad_to_deg(look.angle_to(to)) <= skill.view_half_deg
+		if seen:
+			seen = false
+			for h: float in [c.chest(), c.head()]:
+				var q := PhysicsRayQueryParameters3D.create(eye, r.global_position + Vector3(0.0, h, 0.0), SIGHT_MASK, [me.get_rid()])
+				if space.intersect_ray(q).is_empty():
+					seen = true
+					break
+		_notice(c, seen, eye, look, r.global_position, r.velocity, now, dt, skill, alert)
+		if not c.visible and r.act() == Robot.Act.REV and to.length() < REV_HEARD:
+			c.last_pos = r.global_position
+			c.last_time = now
+			c.heard_only = true
+	for id: int in contacts.keys():
+		if contacts[id].is_robot() and not live.has(id):
+			contacts.erase(id)
+
+
+## One enemy in sight or not this look: noticed after the reaction time, lost a moment after.
+func _notice(c: Contact, seen: bool, eye: Vector3, look: Vector3, at: Vector3, vel: Vector3, now: float, dt: float, skill: BotSkill, alert: bool) -> void:
+	if seen:
+		c.seen_for += dt
+		if c.visible or c.seen_for >= _reaction(eye, look, at, skill, alert, now - c.last_time < 1.5):
+			c.visible = true
+			c.heard_only = false
+			c.last_pos = at
+			c.last_vel = vel
+			c.last_time = now
+			c.trail.append(Vector4(at.x, at.y, at.z, now))
+			while c.trail.size() > 2 and c.trail[1].w < now - TRAIL_TIME:
+				c.trail.pop_front()
+	else:
+		c.seen_for = maxf(0.0, c.seen_for - dt * 2.0)
+		if c.visible and now - c.last_time > LOSE_AFTER:
+			c.visible = false
+			c.trail.clear()
+
+
+## The robot to shoot: the nearest, with some give for the one being shot, the crosshair, ones
+## nearly down and heavies (BotRobotTactics). Null when none is in view.
+func best_robot(eye: Vector3, look: Vector3, current: int, t: BotRobotTactics) -> Contact:
+	var best: Contact = null
+	var best_score: float = INF
+	for c: Contact in contacts.values():
+		if not c.visible or not c.is_robot() or not c.alive():
+			continue
+		var to: Vector3 = c.last_pos + Vector3(0.0, c.chest(), 0.0) - eye
+		var score: float = to.length() + rad_to_deg(look.angle_to(to)) * t.angle_weight
+		score -= t.stick if c.id == current else 0.0
+		score -= t.weak_first * (1.0 - clampf(c.robot.hp / c.robot.kind.max_hp, 0.0, 1.0))
+		score += t.heavy_later if c.robot.kind.id == &"heavy" else 0.0
+		if score < best_score:
+			best_score = score
+			best = c
+	return best
 
 
 ## `attacker` hurt the bot: it knows roughly where from (the damage arrow people get).
@@ -171,8 +253,8 @@ func _in_sight(eye: Vector3, look: Vector3, p: Player, space: PhysicsDirectSpace
 
 ## Seconds in view before the bot reacts: quicker dead ahead and close, slower at the edge of
 ## view and far off; quicker when already fighting or when it just lost sight of them.
-func _reaction(eye: Vector3, look: Vector3, p: Player, skill: BotSkill, alert: bool, recent: bool) -> float:
-	var to: Vector3 = p.global_position + Vector3(0.0, CHEST, 0.0) - eye
+func _reaction(eye: Vector3, look: Vector3, at: Vector3, skill: BotSkill, alert: bool, recent: bool) -> float:
+	var to: Vector3 = at + Vector3(0.0, CHEST, 0.0) - eye
 	var edge: float = clampf(rad_to_deg(look.angle_to(to)) / maxf(skill.view_half_deg, 1.0), 0.0, 1.0)
 	var t: float = skill.reaction_time * lerpf(0.75, 1.4, edge)
 	if to.length() > 35.0:

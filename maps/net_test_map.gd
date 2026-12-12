@@ -555,6 +555,7 @@ func _bot_director() -> BotDirector:
 		_bots.name = "Bots"
 		_bots.combat = _combat
 		_bots.tag_match = _tag_match
+		_bots.scrapyard = _scrapyard
 		_bots.arena = get_node_or_null(^"Arena") as Node3D
 		if _bots.arena == null:
 			_bots.arena = get_node_or_null(^"TestArena") as Node3D

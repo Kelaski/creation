@@ -59,7 +59,7 @@ func aim_point(me: Player, c: BotSenses.Contact, now: float, skill: BotSkill) ->
 	var feet: Vector3 = seen + c.last_vel * lead_t * skill.lead
 	if weapon_id == "gl":
 		return _arc_point(eye, feet + Vector3(0.0, 0.2, 0.0), _grenade_speed(me))
-	return feet + Vector3(0.0, BotSenses.HEAD if _aim_head else BotSenses.CHEST, 0.0)
+	return feet + Vector3(0.0, c.head() if _aim_head else c.chest(), 0.0)
 
 
 ## Decides the trigger, sights and reload for this tick. `off_deg` is how far the look is from

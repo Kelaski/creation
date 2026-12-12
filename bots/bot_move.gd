@@ -206,6 +206,12 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 	_stuck_pos = pos
 
 
+## One tick of stepping along `way` (flat), decided elsewhere (BotKite).
+func hold(way: Vector3) -> void:
+	_begin_tick()
+	wish = way
+
+
 ## Whether the bot is cut off from the streets and has a way out to take (looked for now and then
 ## while it stands on the floor of such a place).
 func _escaping(me: Player, now: float) -> bool:

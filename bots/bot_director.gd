@@ -10,6 +10,7 @@ const WORLD_WAIT_FRAMES: int = 6
 var combat: Combat
 var arena: Node3D
 var tag_match: TagMatch
+var scrapyard: ScrapyardMatch  ## Scrapyard's run, else null
 var nav: BotNav = BotNav.new()
 
 var _brains: Dictionary[int, BotBrain] = {}
@@ -54,6 +55,10 @@ func brain_of(id: int) -> BotBrain:
 
 ## The mode's goals for bots: Tag's while a tag match runs here, else free-for-all's.
 func mode() -> BotMode:
+	if scrapyard != null:
+		if _mode == null:
+			_mode = BotModeScrapyard.new(scrapyard.swarm)
+		return _mode
 	var tag_on: bool = tag_match != null and tag_match.active
 	if _mode == null or (_mode is BotModeTag) != tag_on:
 		_mode = BotModeTag.new(tag_match) if tag_on else BotMode.new()
