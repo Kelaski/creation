@@ -9,6 +9,7 @@ move, each inside its bounds; robot speeds, health, damage and the rev-up warnin
 
     python tools/bots/train_scrapyard.py train --work <dir> --until 08:15 --plan bots:60,robots:90
     python tools/bots/train_scrapyard.py versus --work <dir> --side robots --file <json> [--base <json>] [--against <json>] --runs 200
+    python tools/bots/train_scrapyard.py levels --work <dir> --runs 40      each difficulty as the game plays it
     python tools/bots/train_scrapyard.py apply --side robots|bots --file <json> --to <tres>
 
 Started again with the same --work it goes on where it stopped. Godot copies run headless at low
@@ -77,14 +78,15 @@ class Pool:
             out = os.path.join(d, "out.json")
             if os.path.exists(out):
                 os.remove(out)
-            for name in ("robots", "bots"):
+            for name in [n for n in SIDES if n in job]:
                 with open(os.path.join(d, name + ".json"), "w") as f:
                     json.dump(job[name], f)
             rng = random.Random(job["seed"])
             cmd = [GODOT, "--headless", "--path", REPO, "--fixed-fps", "60", "res://tools/bots/train_scrapyard.tscn", "--",
                    "--port=%d" % (BASE_PORT + slot), "--seconds=%d" % self.seconds, "--wave=%d" % rng.choice([2, 3, 3, 4, 5]),
                    "--bots=%d" % rng.choice([2, 3, 3, 4]), "--seed=%d" % job["seed"], "--out=" + out,
-                   "--robots=" + os.path.join(d, "robots.json"), "--bot-tactics=" + os.path.join(d, "bots.json")]
+                   "--level=" + job.get("level", "normal")]
+            cmd += [flag + os.path.join(d, n + ".json") for n, flag in (("robots", "--robots="), ("bots", "--bot-tactics=")) if n in job]
             env = dict(os.environ, APPDATA=os.path.join(d, "appdata"))
             flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
             p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, creationflags=flags)
@@ -197,7 +199,7 @@ def train(a, pool, say):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["train", "versus", "apply"])
+    ap.add_argument("what", choices=["train", "versus", "levels", "apply"])
     ap.add_argument("--work", default=os.path.join(REPO, ".superpowers", "scrapyard_training"))
     ap.add_argument("--parallel", type=int, default=14)
     ap.add_argument("--seconds", type=int, default=90)
@@ -229,6 +231,15 @@ def main():
     pool = Pool(a.work, a.parallel, a.seconds)
     if a.what == "train":
         train(a, pool, say)
+    elif a.what == "levels":
+        names = ["easy", "normal", "hard", "nightmare"]
+        got = pool.play([{"level": n, "seed": 4 * 10 ** 8 + i} for i in range(a.runs) for n in names])
+        for j, n in enumerate(names):
+            rs = [got[i * 4 + j] for i in range(a.runs) if all(got[i * 4:i * 4 + 4])]
+            k = max(1, len(rs))
+            say("%-9s %d runs: lasted %.0f s, %.1f kills, wiped %.0f%%, health lost per 1000 taken off robots %.0f, score %.2f (se %.2f)" % ((n, len(rs),
+                sum(r["time"] for r in rs) / k, sum(r["kills"] for r in rs) / k, 100.0 * sum(bool(r["wiped"]) for r in rs) / k,
+                1000.0 * sum(r["bot_hp"] for r in rs) / max(1.0, sum(r["robot_hp"] for r in rs))) + mean_se([score("robots", r) for r in rs])))
     else:
         o = "bots" if a.side == "robots" else "robots"
         load = lambda f, s: json.load(open(f)) if f else read_side(s)[1]

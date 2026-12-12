@@ -1,6 +1,7 @@
 extends Node
 ## One training run of Scrapyard (docs/decisions/2026-12-12-scrapyard-training.md), headless, as
 ## fast as it goes: plays scrapyard_run.gd by the given tactics and writes its numbers as JSON.
+##   --level=easy|normal|hard|nightmare   its health, damage and (without --robots) tactics
 ## Run by tools/bots/train_scrapyard.py with --fixed-fps 60, after `--`:
 ##   --port=<n> --seconds=<game seconds> --wave=<n> --bots=<n> --seed=<n> --out=<json>
 ##   --robots=<json> --bot-tactics=<json>   files of {tactic name: value} (missing: the game's)
@@ -25,6 +26,8 @@ func _ready() -> void:
 			run.bots = value.to_int()
 		elif arg.begins_with("--seed="):
 			run.seed_value = value.to_int()
+		elif arg.begins_with("--level="):
+			run.level = value
 		elif arg.begins_with("--robots="):
 			run.robot_tactics = RobotTactics.new().with_values(_read(value))
 		elif arg.begins_with("--bot-tactics="):
