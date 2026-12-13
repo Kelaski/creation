@@ -42,7 +42,13 @@ def read_bounds_and_defaults():
 
 
 def to_values(unit, bounds):
-    return {k: bounds[k][0] + min(1.0, max(0.0, unit[k])) * (bounds[k][1] - bounds[k][0]) for k in bounds}
+    out = dict(FIXED)
+    out.update({k: bounds[k][0] + min(1.0, max(0.0, unit[k])) * (bounds[k][1] - bounds[k][0]) for k in bounds})
+    return out
+
+
+FOCUS = ""
+FIXED = {}
 
 
 def run_matches(jobs, work, seconds, log):
@@ -58,6 +64,8 @@ def run_matches(jobs, work, seconds, log):
         cmd = [GODOT, "--headless", "--path", REPO, "res://tools/bots/train_match.tscn", "--",
                "--port=%d" % (BASE_PORT + i), "--seconds=%d" % seconds, "--map=%s" % size, "--seed=%d" % seed,
                "--swap=%d" % swap, "--candidate=" + paths[0], "--baseline=" + paths[1], "--out=" + paths[2]]
+        if FOCUS:
+            cmd.append("--focus=" + FOCUS)
         env = dict(os.environ, APPDATA=os.path.join(work, "appdata"))  # Godot's user:// lands here, not in the player's
         low = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
         procs.append((subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, creationflags=low), paths[2]))
@@ -71,9 +79,9 @@ def run_matches(jobs, work, seconds, log):
         share = None
         try:
             r = json.load(open(out))
-            total = r["kills"][0] + r["kills"][1]
+            total = r["score"][0] + r["score"][1]
             if r.get("ok") and total >= 8:
-                share = r["kills"][0] / total
+                share = r["score"][0] / total
         except Exception:
             pass
         shares.append(share)
@@ -97,15 +105,27 @@ def main():
     ap.add_argument("--apply")
     ap.add_argument("--versus", help="only play <json> against the starting tactics, --matches times, and print the share")
     ap.add_argument("--matches", type=int, default=24)
+    ap.add_argument("--focus", default="", help="a weapon: most bots carry it and only its hits and kills count")
+    ap.add_argument("--only", default="", help="comma-separated tactic names to train (default: all)")
+    ap.add_argument("--confirm", type=int, default=0, help="matches against the starting tactics once training ends")
     a = ap.parse_args()
-    bounds, defaults = read_bounds_and_defaults()
+    global FOCUS
+    FOCUS = a.focus
+    all_bounds, defaults = read_bounds_and_defaults()
+    bounds = {k: v for k, v in all_bounds.items() if not a.only or k in a.only.split(",")}
+    current = os.path.join(REPO, "bots", "tactics.tres")
+    if os.path.exists(current):  # start from the tactics the bots play by now
+        for m in re.finditer(r"^(\w+) = ([-\d.]+)$", open(current, encoding="utf-8").read(), re.M):
+            if m.group(1) in defaults:
+                defaults[m.group(1)] = float(m.group(2))
+    FIXED.update({k: defaults[k] for k in all_bounds if k not in bounds})
     if a.apply:
         write_tres(json.load(open(a.apply)), os.path.join(REPO, "bots", "tactics.tres"))
         return
     os.makedirs(os.path.join(a.work, "appdata"), exist_ok=True)
     if a.versus:
         cand = json.load(open(a.versus))
-        start = {k: defaults[k] for k in bounds}
+        start = {k: defaults[k] for k in all_bounds}
         rng = random.Random(time.time())
         got = []
         for first in range(0, a.matches, a.parallel):
@@ -132,6 +152,8 @@ def main():
     pairs = a.parallel // 2
     rng = random.Random(time.time())
     start_values = to_values(start_unit, bounds)
+    empty = 0
+    end -= a.confirm / a.parallel * (a.seconds + 15)  # leave time for the confirmation
     say("training %d values for %.1f h, %d matches at a time of %d s" % (len(bounds), a.hours, a.parallel, a.seconds))
     while time.time() + a.seconds + 60 < end:
         unit = state["unit"]
@@ -162,6 +184,10 @@ def main():
                 avg[k] = MOMENTUM * avg[k] + (1.0 - MOMENTUM) * grad[k] / used
                 unit[k] = min(1.0, max(0.0, unit[k] + RATE * avg[k]))
         state["gen"] += 1
+        empty = 0 if used else empty + 1
+        if empty >= 3:
+            say("stopping: three generations in a row with no finished match")
+            break
         got = [s for s in shares if s is not None]
         say("gen %d: %d of %d matches, candidate shares %s" % (state["gen"], len(got), len(jobs), " ".join("%.2f" % s for s in got)))
         if state["gen"] % EVAL_EVERY == 0 and time.time() + a.seconds + 60 < end:
@@ -183,6 +209,20 @@ def main():
                     say("  new best")
         json.dump(state, open(state_path, "w"))
     json.dump(to_values(state["unit"], bounds), open(os.path.join(a.work, "last.json"), "w"), indent=1)
+    if a.confirm:
+        # The confirmation: the best set (or the last, with no best yet) against the starting tactics.
+        pick = state["best_unit"] if state["best_share"] > 0.5 else state["unit"]
+        cand = to_values(pick, bounds)
+        got = []
+        for first in range(0, a.confirm, a.parallel):
+            n = min(a.parallel, a.confirm - first)
+            jobs = [(cand, start_values, rng.randrange(1, 10 ** 6), (first + i) % 2, MAPS[(first + i) % len(MAPS)]) for i in range(n)]
+            got += [s for s in run_matches(jobs, a.work, a.seconds, say) if s is not None]
+        if got:
+            mean = sum(got) / len(got)
+            sd = (sum((s - mean) ** 2 for s in got) / max(1, len(got) - 1)) ** 0.5
+            say("confirmation: %.3f over %d matches (standard error %.3f)" % (mean, len(got), sd / len(got) ** 0.5))
+            json.dump({"values": cand, "share": mean, "se": sd / len(got) ** 0.5, "n": len(got)}, open(os.path.join(a.work, "confirmed.json"), "w"), indent=1)
     say("done: %d generations, %d matches, best %.3f" % (state["gen"], state["matches"], state["best_share"]))
 
 
