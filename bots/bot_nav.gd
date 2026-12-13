@@ -47,8 +47,8 @@ func _on_baked() -> void:
 	baked.emit(ok)
 
 
-func bake(root: Node3D) -> bool:
-	var ok: bool = super(root)
+func bake(root: Node3D, mask: int = WORLD_MASK, _climbing: bool = false) -> bool:
+	var ok: bool = super(root, mask, false)  # bots walk: the robots' climbs aren't for them
 	if ok:
 		_pick_home()
 	return ok
