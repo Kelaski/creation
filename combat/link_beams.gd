@@ -94,7 +94,7 @@ func _on_link_view_changed(user: int, mate: int) -> void:
 		var p: Player = combat.player_of(id)
 		if p != null:
 			_ring(p.global_position + CHEST)
-			own = own or p.input.is_multiplayer_authority()
+			own = own or p.input.is_local()
 	var u: Player = combat.player_of(user)
 	if own:
 		Sfx.play("link_made")  # you, or your partner: in your head

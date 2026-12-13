@@ -109,7 +109,7 @@ func _bind_player(p: Player) -> void:
 
 
 func _is_local(p: Player) -> bool:
-	return p.input.is_multiplayer_authority()
+	return p.input.is_local()
 
 
 ## The barrel tip to draw from: your view model for your own player, the held gun for others.

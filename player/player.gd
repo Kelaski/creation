@@ -110,7 +110,7 @@ var view_place: Vector4:
 ## The barrel tip this player's shots are drawn from: your view model's on your own game (what you
 ## see), the held gun's on everyone else's. Purely visual: shots themselves start at the eye.
 func shot_muzzle() -> Node3D:
-	return view_model.muzzle() if input.is_multiplayer_authority() else world_model.muzzle()
+	return view_model.muzzle() if input.is_local() else world_model.muzzle()
 
 
 ## Where shots are drawn from: the barrel tip where it shows on screen (your gun is drawn at the
@@ -119,7 +119,7 @@ func shot_from() -> Vector3:
 	var m: Node3D = shot_muzzle()
 	if m == null:
 		return motor.eye_position()
-	return view_model.apparent(m.global_position) if input.is_multiplayer_authority() else m.global_position
+	return view_model.apparent(m.global_position) if input.is_local() else m.global_position
 
 
 ## Where this player looks as drawn on this game: the body's yaw and the motor's pitch. Unlike
@@ -188,7 +188,7 @@ func apply_color() -> void:
 func body_color() -> Color:
 	if team_colors:
 		return PlayerColors.TEAM[clampi(team, 0, 1)]
-	return PlayerColors.color_of(input.get_multiplayer_authority())
+	return PlayerColors.color_of(input.player_id())
 
 
 ## After netfox's rollback loop has put the displayed state on this player: the first time that is
@@ -204,7 +204,7 @@ func _on_after_rollback_loop() -> void:
 ## Camera, mouse and body visibility for whoever controls this player's input. Call after
 ## changing PlayerInput's authority.
 func refresh_owner() -> void:
-	var local: bool = input.is_multiplayer_authority()
+	var local: bool = input.is_local()
 	# Everyone else is drawn through RemoteView's buffer instead of TickInterpolator's blend, on the
 	# host too (a joiner's late input there used to hold them still, then jump them).
 	remote_view.active = not local

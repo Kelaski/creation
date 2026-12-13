@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BotSkill" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://bots/bot_skill.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+reaction_time = 0.32
+view_half_deg = 60.0
+hearing = 35.0
+memory = 4.0
+cloak_sight = 5.0
+aim_delay = 0.13
+lead = 0.65
+flick_scale = 1.35
+track_time = 0.1
+max_turn = 700.0
+wander_deg = 1.8
+wander_per_speed = 0.7
+flick_error = 0.09
+head_share = 0.3
+fire_window = 1.25
+trigger_delay = 0.1
+evasion = 0.6
+fight_jump_rate = 0.22
+slides = true
+ability_use = 0.6
+counter_use = 0.6
