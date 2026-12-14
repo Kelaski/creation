@@ -352,7 +352,8 @@ def _bury(bm, others):
                     return True
         return False
     ins = {v: within(v.co) for v in bm.verts}
-    dead = [f for f in bm.faces if all(ins[v] for v in f.verts)]
+    # (its middle too: a face can run in the open from one piece it dips into to the next)
+    dead = [f for f in bm.faces if all(ins[v] for v in f.verts) and within(f.calc_center_median())]
     bmesh.ops.delete(bm, geom=dead, context="FACES")
     return len(dead)
 

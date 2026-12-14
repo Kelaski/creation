@@ -7,7 +7,7 @@ extends Node
 ##   godot --headless --path . res://tests/headless/weapon_model_check.tscn
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
-const PAINTED: Array[String] = ["shotgun"]  ## guns rebuilt on gunkit.py
+const PAINTED: Array[String] = ["shotgun", "sniper"]  ## guns rebuilt on gunkit.py
 const MAX_TRIS: int = 100000
 const PARTS: Dictionary = {"ar": "Mag", "shotgun": "Pump", "sniper": "Bolt", "gl": "Drum"}
 

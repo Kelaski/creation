@@ -37,7 +37,7 @@ COLORS.update({
 S["parts"] = {}
 # Guns rebuilt to the photo statue's standard (keter, 2026-12-13), one at a time, each in its own file
 # on gunkit.py: smooth continuous pieces, painted wear as vertex colors. The rest wait their turn.
-REBUILT = ["shotgun"]
+REBUILT = ["shotgun", "sniper"]
 
 
 def part(name, ob):
@@ -509,94 +509,6 @@ def loft(sections, m, p="Body", bevel=None):
     if bevel is not None:
         ob["bevel"] = bevel
     return ob
-
-
-def sniper():
-    acc = "acc_sniper"
-    # Receiver: solid ahead of the port; behind it only the lower half and the left cheek, so the bolt
-    # housing above is a real tube with the ejection port and the handle's J-slot cut in its right side.
-    bx((0.0, 0.0, -0.0725), (0.03, 0.04, 0.0975), "gun")                     # receiver, front (ends under the housing)
-    bx((0.0, -0.016, 0.08), (0.03, 0.024, 0.05), "gun")                      # receiver, rear lower half
-    bx((-0.024, 0.024, 0.08), (0.006, 0.016, 0.05), "gun")                   # receiver, rear left cheek
-    # Bolt housing: one tube carved in one go, so the port and slots are clean cuts in one surface:
-    # the bore behind the chamber (dark), the port (top right, z 0.03..0.11, ahead of the bolt face
-    # when it is back), the slot the handle lifts through (-33..20 deg at z 0.071..0.089) and the slot
-    # it slides back along (30..66 deg, z 0.11..0.19).
-    housing = part("Body", tube("P", (0.0, 0.03, -0.12), (0.0, 0.03, 0.19), 0.022, "gun_lt", sides=16))
-    carve(housing, [
-        tube("Cut", (0.0, 0.03, 0.03), (0.0, 0.03, 0.2), 0.013, "black", sides=16),
-        sector(0.0, 0.03, 0.03, 0.11, 20.0, 110.0, 0.03, "gun_dk"),
-        sector(0.0, 0.03, 0.071, 0.089, -33.0, 21.0, 0.03, "gun_dk"),
-        sector(0.0, 0.03, 0.109, 0.2, 30.0, 66.0, 0.03, "gun_dk"),
-    ])
-    for z in (-0.1, 0.1):
-        screws_lr(-0.01, z, 0.03)
-    bx((0.0, -0.01, -0.3), (0.034, 0.04, 0.16), acc)                         # forestock
-    for side in (-1, 1):
-        for k in range(5):
-            bx((side * 0.035, -0.005, -0.4 + k * 0.045), (0.002, 0.02, 0.012), "gun_dk")
-    # Bipod, folded under the forestock.
-    bx((0.0, -0.054, -0.42), (0.022, 0.012, 0.016), "gun_dk")
-    for x in (-0.013, 0.013):
-        tb((x, -0.058, -0.41), (x, -0.058, -0.24), 0.007, "gun_lt", sides=8)
-        bx((x, -0.058, -0.235), (0.008, 0.008, 0.008), "grip")
-    # Fluted barrel and a ported muzzle brake.
-    tb((0.0, 0.012, -0.3), (0.0, 0.012, -0.84), 0.018, "gun_dk", sides=12)
-    for side in (-1, 1):
-        bx((side * 0.0175, 0.012, -0.6), (0.0015, 0.004, 0.2), "gun")
-        bx((0.0, 0.012 + side * 0.0175, -0.6), (0.004, 0.0015, 0.2), "gun")
-    bx((0.0, 0.012, -0.87), (0.026, 0.022, 0.035), "gun")
-    for k in range(3):
-        bx((0.027, 0.012, -0.85 - k * 0.016), (0.002, 0.014, 0.004), "gun_dk")
-        bx((-0.027, 0.012, -0.85 - k * 0.016), (0.002, 0.014, 0.004), "gun_dk")
-    # Scope: tube, bells, lens rims, sunshade, turrets with knurling, rings with screws.
-    tb((0.0, 0.085, -0.16), (0.0, 0.085, 0.04), 0.022, "gun_dk", sides=16)
-    cone((0.0, 0.085, -0.16), (0.0, 0.085, -0.22), 0.022, 0.034, "gun_dk", sides=16)
-    tb((0.0, 0.085, -0.22), (0.0, 0.085, -0.25), 0.035, "gun", sides=16)     # sunshade
-    cone((0.0, 0.085, 0.04), (0.0, 0.085, 0.08), 0.022, 0.03, "gun_dk", sides=16)
-    tb((0.0, 0.085, 0.078), (0.0, 0.085, 0.095), 0.031, "grip", sides=16)    # eyecup
-    tb((0.0, 0.085, -0.251), (0.0, 0.085, -0.253), 0.03, "lens", sides=16)
-    tb((0.0, 0.085, 0.096), (0.0, 0.085, 0.098), 0.024, "lens", sides=16)
-    tb((0.0, 0.085, -0.07), (0.0, 0.122, -0.07), 0.013, "gun", sides=12)     # elevation turret
-    tb((-0.034, 0.085, -0.07), (0.034, 0.085, -0.07), 0.011, "gun", sides=12)  # windage
-    for k in range(3):
-        tb((0.0, 0.106 + k * 0.006, -0.07), (0.0, 0.108 + k * 0.006, -0.07), 0.0145, "gun_lt", sides=12)
-    tb((-0.04, 0.085, -0.04), (-0.025, 0.085, -0.04), 0.012, "gun_lt", sides=12)  # parallax knob
-    for z in (-0.12, 0.01):
-        bx((0.0, 0.055, z), (0.013, 0.018, 0.01), "gun")                     # mount
-        tb((0.0, 0.085, z - 0.008), (0.0, 0.085, z + 0.008), 0.026, "gun", sides=14)  # ring
-        screw((0.026, 0.085, z), "x", 0.004)
-        screw((-0.026, 0.085, z), "x", 0.004)
-    tape_band(-0.045, -0.025, 0.022, 0.022, 0.085)
-    bx((0.0, -0.07, 0.09), (0.02, 0.05, 0.026), "grip", pitch=-12)           # grip
-    for k in range(3):
-        bx((0.0, -0.057 - k * 0.022, 0.066 - k * 0.005), (0.021, 0.004, 0.006), "gun_dk", pitch=-12)
-    bx((0.0, -0.05, 0.045), (0.004, 0.004, 0.03), "gun_dk")
-    bx((0.0, -0.045, 0.04), (0.003, 0.012, 0.004), "gun_lt", pitch=-20)     # trigger
-    bx((0.0, -0.05, -0.04), (0.018, 0.03, 0.03), "gun_dk")                   # magazine box
-    bx((0.0, -0.081, -0.04), (0.02, 0.004, 0.032), acc)
-    bx((0.0, -0.02, 0.2), (0.028, 0.03, 0.07), acc, pitch=-5)                # stock wrist, under the bolt
-    bx((0.0, -0.01, 0.29), (0.028, 0.045, 0.045), acc, pitch=-5)             # stock
-    bx((0.0, -0.04, 0.24), (0.029, 0.012, 0.05), "gun_dk", pitch=-5)         # thumbhole shadow
-    bx((0.0, 0.042, 0.27), (0.02, 0.012, 0.05), "grip")                      # cheek rest, behind the bolt
-    tb((0.022, 0.03, 0.27), (0.034, 0.03, 0.27), 0.008, "gun_lt", sides=10)  # cheek knob
-    bx((0.0, -0.02, 0.333), (0.031, 0.056, 0.01), "grip", pitch=-5)          # butt pad
-    ribs((0.0, -0.02, 0.344), (0.029, 0.004, 0.002), 5, 0.02, "gun_dk", axis="y")
-    bx((0.0352, -0.01, -0.175), (0.0015, 0.015, 0.022), "sticker")            # behind the vents
-    bx((-0.0352, -0.012, -0.175), (0.0015, 0.012, 0.018), "sticker_pink")
-    # Bolt (lifts and cycles after each shot and on reload): handle out to the right, origin at its
-    # root on the bore line.
-    tb((0.0, 0.03, 0.03), (0.0, 0.03, 0.1), 0.012, "gun_lt", sides=10, p="Bolt")
-    tb((0.0, 0.03, 0.08), (0.06, 0.012, 0.08), 0.006, "gun_lt", sides=8, p="Bolt")
-    bl((0.064, 0.01, 0.08), 0.013, "gun_dk", rings=4, sides=10, p="Bolt")
-    tb((0.0, 0.03, 0.099), (0.0, 0.03, 0.107), 0.0115, "gun_dk", sides=10, p="Bolt")  # bolt shroud
-    # A round pushed into the port on reload (hidden at rest).
-    tb((0.0, 0.03, 0.03), (0.0, 0.03, -0.03), 0.0075, "brass", sides=8, p="Round")
-    cone((0.0, 0.03, -0.03), (0.0, 0.03, -0.05), 0.0075, 0.003, "gun_lt", sides=8, p="Round")
-    sights((0.0, 0.085, 0.098), (0.0, 0.085, -0.253))
-    empty("ScopeLens", (0.0, 0.085, 0.1))
-    muzzle(-0.905, 0.012)
-    return {"Bolt": (0.0, 0.03, 0.06), "Round": (0.0, 0.03, 0.0)}
 
 
 def gl():
