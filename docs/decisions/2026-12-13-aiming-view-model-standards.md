@@ -4,7 +4,8 @@ keter, 2026-12-13: "I think we should mostly use industry standards for everythi
 handled when aiming down, view models, etc." A read-only review compared the project with common
 shooter practice; these are the changes agreed (round 1: "recommended but lets keep our FOV
 vertical", "Yes", "Yes", "No"; round 2: "Yes, but still keep them somewhat quick", "Yes", "Yes").
-Nothing here is built yet.
+Built: the aiming rows (sensitivity, aim-in time, aimed gun FOV, sprint toggle). Still to build: the
+view / world model split, with the redone weapons.
 
 Builds on `2026-12-03-fov.md`, `2026-12-02-weapon-models.md` and `2026-12-03-view-hands.md`.
 
@@ -27,3 +28,9 @@ Builds on `2026-12-03-fov.md`, `2026-12-02-weapon-models.md` and `2026-12-03-vie
 ## Open / deferred
 - Order of the model split against the weapon rebuilds (PR 93 shotgun, PR 94 sniper): keter expects every weapon model to be redone after the art direction review, so the rebuilds stay paused and the split is built with the redone weapons, not before.
 - Art direction and in-game style: its own grill, next.
+
+## As built
+- Mouse speed: `PlayerInput.add_look` multiplies by the aim slider and divides by `PlayerWeapon.zoom_now()`, both blended in with `ads_t`; the camera zooms by the same `zoom_now()`. While aim is held but blocked (the sniper cycling, the bat), the mouse turns at hip speed.
+- Aim-in time: `WeaponStats.aim_time` in each weapon's `.tres`, so dev builds can tune it in the balancing panel.
+- Aimed gun FOV: `WeaponModel.ADS_FOV`, beside the other per-gun aim values. Every gun starts at 100, the picture players on the default Weapon FOV already had; the redone weapons tune their own.
+- Sprint widening: the `sprint_fov` setting, Video > Display > View, "Widen the view while sprinting and sliding".

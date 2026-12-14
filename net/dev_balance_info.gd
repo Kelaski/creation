@@ -10,6 +10,7 @@ const INFO: Dictionary = {
 	"weapon:max_damage": ["Max damage per shot (anti-cheat cap)", "The most damage the server accepts from one shot. Raise it if you raise the damage, or hits get thrown out."],
 	"weapon:rps": ["Fire rate (shots/sec)", "Shots per second. 0.5 means 2 seconds between shots."],
 	"weapon:zoom": ["Aim zoom (x)", "How much the camera zooms in while aiming. 1 = no zoom."],
+	"weapon:aim_time": ["Aim-in time (sec)", "Seconds from the hip to fully aimed, and back."],
 	"weapon:hip": ["Hip-fire spread (degrees)", "How far shots can stray from the crosshair when not aiming (half-angle)."],
 	"weapon:ads": ["Aimed spread (degrees)", "How far shots can stray from the crosshair while aiming (half-angle)."],
 	"weapon:max_range": ["Max range (m)", "How far shots reach."],

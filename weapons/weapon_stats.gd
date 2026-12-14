@@ -12,6 +12,8 @@ extends Resource
 ## Shots per second. A rate of 0.5 means 2 seconds between shots.
 @export var rps: float = 1.0
 @export var zoom: float = 1.0
+## Seconds from the hip to fully aimed, and back.
+@export_range(0.01, 1.0, 0.01, "or_greater") var aim_time: float = 0.15
 ## Spread half-angle from the hip, in degrees.
 @export var hip: float = 0.0
 ## Spread half-angle when aiming, in degrees.

@@ -79,6 +79,8 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.minimap_opacity = 0.5
 	GameSettings.shadows = 2
 	GameSettings.weapon_fov = 75.0
+	_check(GameSettings.sprint_fov, "the sprint FOV widening is on by default")
+	GameSettings.sprint_fov = false
 	GameSettings.volume_master = 0.8
 	GameSettings.volume_sfx = 0.5
 	GameSettings.volume_music = 0.3
@@ -109,6 +111,7 @@ func test_save_and_load_round_trip() -> void:
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
+	_check(not GameSettings.sprint_fov, "the sprint FOV toggle survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
 	_check(is_equal_approx(float(GameSettings.value(&"size_hud")), 0.7), "a screen's size survives a save and a load")
 	_check(not GameSettings.show_speedometer, "the speedometer toggle survives a save and a load")
@@ -246,12 +249,29 @@ func test_input_reads_settings() -> void:
 	p.add_look(Vector2(0.0, 10.0))
 	_check(is_equal_approx(p.pitch, deg_to_rad(2.0)), "invert Y: moving the mouse down looks up")
 	GameSettings.invert_y = false
-	GameSettings.ads_sensitivity = 0.5
-	p.pitch = 0.0
+	# Aimed, the turn is slowed by the gun's zoom, and the aim multiplier goes on top, both blended in
+	# with ads_t (docs/decisions/2026-12-13-aiming-view-model-standards.md).
+	var gun := PlayerWeapon.new()
+	p.weapon = gun
+	for id: String in ["ar", "shotgun", "gl", "sniper"]:
+		gun.weapon_id = id
+		var zoom: float = gun.stats().zoom
+		for mult: float in [1.0, 0.5]:
+			GameSettings.ads_sensitivity = mult
+			for share: float in [0.0, 0.5, 1.0]:
+				gun.ads_t = share
+				p.pitch = 0.0
+				p.add_look(Vector2(0.0, 10.0))
+				var want: float = -2.0 * lerpf(1.0, mult, share) / lerpf(1.0, zoom, share)
+				_check(absf(rad_to_deg(p.pitch) - want) < 0.001, "%s (zoom %.2f), aim sensitivity x%.1f, aimed %.1f: 10 px turn %.3f degrees (%.3f)" % [id, zoom, mult, share, want, rad_to_deg(p.pitch)])
+	gun.ads_t = 0.0
 	p._ads_now = true
+	p.pitch = 0.0
 	p.add_look(Vector2(0.0, 10.0))
-	_check(is_equal_approx(p.pitch, -deg_to_rad(1.0)), "while aiming the aim multiplier scales the turn (x0.5)")
+	_check(is_equal_approx(p.pitch, -deg_to_rad(2.0)), "aim held but blocked (the sniper cycling, the bat): the hip speed")
 	p._ads_now = false
+	p.weapon = null
+	gun.free()
 	GameSettings.toggle_crouch = true
 	GameSettings.manual_wallrun = true
 	p.sync_settings()

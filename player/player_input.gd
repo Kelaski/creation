@@ -121,6 +121,7 @@ var _jump_latch: bool = false
 var _crouch_latch: bool = false
 var _crouch_only_latch: bool = false
 var _ability_latch: bool = false
+var weapon: PlayerWeapon  ## set by Player: how far you are aimed, for the mouse speed (read only)
 var _fire_now: bool = false
 var _ads_now: bool = false
 var _reload_now: bool = false
@@ -250,15 +251,20 @@ func sync_settings() -> void:
 
 
 ## Turns the view now (not on the next tick), so the camera follows the mouse every frame. With
-## the settings loaded: their sensitivity, times the aim multiplier while aiming, Y inverted if set.
+## the settings loaded: their sensitivity, Y inverted if set. Aiming slows the turn by the weapon's
+## zoom, so a move of the mouse covers as much of the screen as at the hip, and the aim multiplier
+## goes on top; both come in with ads_t (docs/decisions/2026-12-13-aiming-view-model-standards.md).
 func add_look(rel: Vector2) -> void:
 	var limit: float = deg_to_rad(PITCH_LIMIT_DEG)
 	var sens: float = mouse_sensitivity
 	var dy: float = rel.y
 	if GameSettings.loaded:
-		sens = GameSettings.sensitivity * (GameSettings.ads_sensitivity if _ads_now else 1.0)
+		sens = GameSettings.sensitivity
 		if GameSettings.invert_y:
 			dy = -dy
+	if weapon != null:
+		var multiplier: float = GameSettings.ads_sensitivity if GameSettings.loaded else 1.0
+		sens *= lerpf(1.0, multiplier, weapon.ads_t) / weapon.zoom_now()
 	yaw -= deg_to_rad(rel.x * sens)
 	pitch = clampf(pitch - deg_to_rad(dy * sens), -limit, limit)
 

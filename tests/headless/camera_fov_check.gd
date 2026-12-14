@@ -34,7 +34,14 @@ func _ready() -> void:
 	m.sprinting = false
 	m.sliding = true
 	_near(vm.target_fov(), 106.0, "sliding: 106 deg")
+	GameSettings.sprint_fov = false
+	_near(vm.target_fov(), 100.0, "sprint widening off: sliding keeps 100 deg")
 	m.sliding = false
+	m.sprinting = true
+	_near(vm.target_fov(), 100.0, "sprint widening off: sprinting keeps 100 deg")
+	GameSettings.sprint_fov = true
+	m.sprinting = false
+	await _aimed_gun_fov(mat)
 	w.weapon_id = "ar"
 	w.ads_t = 1.0
 	await get_tree().process_frame  # the view model rebuilds for the weapon
@@ -72,6 +79,26 @@ func _near(got: float, want: float, what: String) -> void:
 	_check(absf(got - want) < 0.05, "%s (got %.2f)" % [what, got])
 
 
+## Aimed, every gun is drawn at its own fixed FOV whatever the Weapon FOV slider says; the slider
+## only sets the hip (docs/decisions/2026-12-13-aiming-view-model-standards.md).
+func _aimed_gun_fov(mat: ShaderMaterial) -> void:
+	var w: PlayerWeapon = _p.weapon
+	for id: String in ["ar", "shotgun", "gl", "sniper"]:
+		w.weapon_id = id
+		var aimed: float = WeaponModel.ads_fov(id)
+		for slider: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX]:
+			GameSettings.weapon_fov = slider
+			for share: float in [0.0, 0.5, 1.0]:
+				w.ads_t = share
+				await get_tree().process_frame
+				await get_tree().process_frame
+				_near(float(mat.get_shader_parameter(&"view_fov")), lerpf(slider, aimed, share), "%s, Weapon FOV %d, aimed %.1f: the gun's own FOV" % [id, slider, share])
+	GameSettings.weapon_fov = 100.0
+	w.ads_t = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 ## A sniper shot with aim held: the view goes back to the normal FOV with no scope while the bolt
 ## cycles and it reloads, then zooms back into the scope by itself; with aim let go it stays out.
 func _sniper_shot_unscopes(vm: ViewModel, hud: PlayerHud, zoomed: float) -> void:
@@ -89,7 +116,7 @@ func _sniper_shot_unscopes(vm: ViewModel, hud: PlayerHud, zoomed: float) -> void
 	while (w.fire_cd > 0.0 or w.reloading > 0.0) and ticks < 400:
 		await _tick_input(false, true)
 		ticks += 1
-	for n: int in 12:
+	for n: int in 20:
 		await _tick_input(false, true)
 	_near(vm.target_fov(), zoomed, "cycle and reload done, aim still held: zoomed back in")
 	_check(vm.scope_active() and hud.scope.visible, "and the scope is back up by itself")

@@ -117,6 +117,7 @@ static var toggle_crouch: bool = false
 static var manual_wallrun: bool = false
 static var fov: float = 100.0
 static var weapon_fov: float = 100.0
+static var sprint_fov: bool = true  ## the view widens while sprinting and sliding
 static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
 static var monitor: int = -1  ## the screen to show on; -1 wherever the window is
 static var vsync: bool = true
@@ -191,6 +192,7 @@ static func value(setting: StringName) -> Variant:
 		&"manual_wallrun": return manual_wallrun
 		&"fov": return fov
 		&"weapon_fov": return weapon_fov
+		&"sprint_fov": return sprint_fov
 		&"window_mode": return window_mode
 		&"monitor": return monitor
 		&"vsync": return vsync
@@ -260,6 +262,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"manual_wallrun": manual_wallrun = bool(v)
 		&"fov": fov = float(v)
 		&"weapon_fov": weapon_fov = float(v)
+		&"sprint_fov": sprint_fov = bool(v)
 		&"window_mode": window_mode = clampi(int(v), 0, VideoQuality.WINDOW_MODES.size() - 1)
 		&"monitor": monitor = maxi(int(v), -1)
 		&"vsync": vsync = bool(v)
@@ -320,7 +323,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 const DEFAULTS: Dictionary = {
 	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
 	&"toggle_crouch": false, &"manual_wallrun": false,
-	&"fov": 100.0, &"weapon_fov": 100.0,
+	&"fov": 100.0, &"weapon_fov": 100.0, &"sprint_fov": true,
 	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
 	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
 	&"glow": true, &"ssao": 1,
@@ -425,6 +428,7 @@ static func load_file() -> void:
 	manual_wallrun = bool(cfg.get_value("controls", "manual_wallrun", manual_wallrun))
 	fov = float(cfg.get_value("video", "fov", fov))
 	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
+	sprint_fov = bool(cfg.get_value("video", "sprint_fov", sprint_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
 	var old_full: bool = bool(cfg.get_value("video", "fullscreen", false))
 	window_mode = int(cfg.get_value("video", "window_mode", 1 if old_full else window_mode))
@@ -506,6 +510,7 @@ static func save() -> void:
 	cfg.set_value("controls", "manual_wallrun", manual_wallrun)
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "weapon_fov", weapon_fov)
+	cfg.set_value("video", "sprint_fov", sprint_fov)
 	cfg.set_value("video", "window_mode", window_mode)
 	cfg.set_value("video", "monitor", monitor)
 	cfg.set_value("video", "vsync", vsync)

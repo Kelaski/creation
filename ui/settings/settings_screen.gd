@@ -135,6 +135,7 @@ func _build() -> void:
 	_section(d, "View")
 	_slider(d, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
 	_slider(d, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
+	_check(d, &"sprint_fov", "Widen the view while sprinting and sliding")
 	_section(d, "Picture")
 	_slider(d, &"brightness", "Brightness", VideoQuality.BRIGHTNESS_MIN, VideoQuality.BRIGHTNESS_MAX, 0.01, "%", 100.0)
 	var v: VBoxContainer = _sub_tab("Video", "Graphics")

@@ -233,8 +233,6 @@ func chest_weight() -> float:
 func _process(delta: float) -> void:
 	if not _local or _weapon == null:
 		return
-	if GameSettings.weapon_fov != _view_fov:
-		set_view_fov(GameSettings.weapon_fov)
 	visible = _player.life.alive
 	if _weapon.weapon_id != _built:
 		_rebuild()
@@ -244,6 +242,10 @@ func _process(delta: float) -> void:
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
 	if _built == "bat":
 		ads = 0.0  # the bat has no sights: it stays raised
+	# The Weapon FOV setting at the hip, the gun's own fixed FOV aimed: the same sight picture for everyone.
+	var gun_fov: float = lerpf(GameSettings.weapon_fov, WeaponModel.ads_fov(_built), ads)
+	if gun_fov != _view_fov:
+		set_view_fov(gun_fov)
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
@@ -381,13 +383,12 @@ func _cycle() -> float:
 
 
 ## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
-## or sliding, then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
+## or sliding (unless the sprint_fov setting is off), then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
 func target_fov() -> float:
 	var m: Motor = _player.motor
-	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
-	var w: WeaponStats = _weapon.stats() if _weapon != null else null
-	var zoom: float = w.zoom if w != null else 1.0
-	var zf: float = lerpf(1.0, maxf(zoom, 0.01), _weapon.ads_t if _weapon != null else 0.0)
+	var widen: bool = GameSettings.sprint_fov and (m.sprinting or m.sliding)
+	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if widen else 0.0)
+	var zf: float = _weapon.zoom_now() if _weapon != null else 1.0
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
 
 
