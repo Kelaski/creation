@@ -1135,6 +1135,79 @@ def paint_ground():
     print("ground_layers", len(layers))
 
 
+# --- ground zones: what the lawn gives way to (gravel lots, cracked hardpan, meadow) -------------
+def zone_gravel(seed=503):
+    """Zone 0, 4 m tile: a crushed-stone lot -- gray and tan stones of mixed size packed on a
+    darker bed, oil-dark stains, wheel-pressed finer strips, weeds pushing up in drifts."""
+    rng = np.random.default_rng(seed)
+    bed = mix(col((0.40, 0.38, 0.35)), col((0.52, 0.49, 0.44)), posterize(0.5 + 0.5 * fbm(rng, 5, 3), 4, 0.4))
+    m, lit, tone = pebbles(rng, 150, 0.44)
+    st = mix(col((0.74, 0.72, 0.68)), col((0.60, 0.55, 0.47)), tone * 0.5 + 0.5)
+    img = mix(bed, st * (0.76 + 0.42 * lit[..., None]), m)
+    m2, lit2, tone2 = pebbles(rng, 46, 0.36)
+    m2 = m2 * smooth(0.0, 0.4, fbm(rng, 5, 2))
+    big = mix(col((0.80, 0.78, 0.74)), col((0.55, 0.53, 0.52)), tone2 * 0.5 + 0.5)
+    img = mix(img, big * (0.74 + 0.46 * lit2[..., None]), m2)
+    img = mix(img, col((0.56, 0.53, 0.47)), smooth(0.35, 0.6, fbm(rng, 3, 2, sy=0.25)) * 0.45)   # pressed strips
+    img = img * (1 - smooth(0.3, 0.65, fbm(rng, 4, 3))[..., None] * 0.3)   # stains
+    weed = smooth(0.5, 0.7, fbm(rng, 44, 2)) * smooth(0.15, 0.5, fbm(rng, 4, 2))
+    img = mix(img, col((0.38, 0.5, 0.22)), weed * 0.85)
+    return blur(img, 0.6)
+
+
+def zone_hardpan(seed=509):
+    """Zone 1, 4 m tile: dried, cracked clay -- pale plates curling at their edges between dark
+    cracks, a finer crazing inside the plates, dust drifts, a few dead tufts in the cracks."""
+    rng = np.random.default_rng(seed)
+    v = posterize(0.5 + 0.5 * fbm(rng, 4, 3), 4, 0.4)
+    img = mix(col((0.56, 0.47, 0.35)), col((0.72, 0.62, 0.47)), v)
+    f1, f2, cid = cells(rng, 11)
+    edge = f2 - f1
+    plate_tone = rng.uniform(-1.0, 1.0, 11 * 11)[cid]
+    img = img * (1 + plate_tone[..., None] * 0.07)
+    img = mix(img, col((0.80, 0.71, 0.56)), (smooth(0.05, 0.16, edge) - smooth(0.16, 0.34, edge)) * 0.45)   # curled lit rim
+    img = mix(img, col((0.25, 0.19, 0.14)), 1 - smooth(0.0, 0.035, edge))
+    g1, g2, _ = cells(rng, 34)
+    img = mix(img, col((0.38, 0.3, 0.22)), (1 - smooth(0.0, 0.03, g2 - g1)) * smooth(0.1, 0.5, fbm(rng, 5, 2)) * 0.55)
+    img = mix(img, col((0.76, 0.68, 0.54)), smooth(0.3, 0.7, fbm(rng, 3, 3)) * 0.3)   # dust
+    tuft = smooth(0.6, 0.8, fbm(rng, 40, 2)) * (1 - smooth(0.02, 0.12, edge))
+    img = mix(img, col((0.55, 0.52, 0.28)), tuft * 0.9)
+    return blur(img, 0.6)
+
+
+def zone_meadow(seed=521):
+    """Zone 2, 4 m tile: unmown meadow -- long grass in deep and pale green swathes laid over by
+    the wind, seed-head straw streaks, thistle-dark clumps, poppies, daisies and cornflowers."""
+    rng = np.random.default_rng(seed)
+    clump = posterize(0.5 + 0.5 * fbm(rng, 6, 3), 4, 0.35)
+    img = mix(col((0.21, 0.43, 0.16)), col((0.42, 0.62, 0.24)), clump)
+    lay = smooth(0.25, 0.75, fbm(rng, 30, 2, sy=4.0))
+    img = img * (0.8 + 0.4 * lay)[..., None]
+    straw = smooth(0.4, 0.62, fbm(rng, 26, 2, sy=6.0)) * smooth(0.0, 0.45, fbm(rng, 3, 2))
+    img = mix(img, col((0.72, 0.66, 0.36)), straw * 0.6)
+    dark = smooth(0.25, 0.5, fbm(rng, 7, 2))
+    img = mix(img, col((0.13, 0.3, 0.14)), dark * 0.3)
+    red, white, blue = np.zeros((N, N)), np.zeros((N, N)), np.zeros((N, N))
+    for k in range(420):
+        stamp((red, white, blue, white)[k % 4], rng.uniform(0, N), rng.uniform(0, N), rng.uniform(2.6, 4.4), 1.0, 0.8)
+    drift = smooth(-0.1, 0.35, fbm(rng, 3, 2))
+    img = mix(img, col((0.86, 0.2, 0.14)), red * drift * 0.95)
+    img = mix(img, col((0.96, 0.95, 0.86)), white * 0.9)
+    img = mix(img, col((0.36, 0.45, 0.85)), blue * (1 - drift) * 0.95)
+    return blur(img, 0.7)
+
+
+ZONE_LAYERS = (zone_gravel, zone_hardpan, zone_meadow)
+
+
+def paint_zones():
+    """The ground zones' three layers stacked top to bottom (1024 x 3072 RGB; imported as a
+    Texture2DArray, ground_zones.png.import): gravel lot, cracked hardpan, meadow."""
+    layers = [fn() for fn in ZONE_LAYERS]
+    write_png(OUT + "ground_zones.png", np.concatenate(layers, 0))
+    print("ground_zones", len(layers))
+
+
 def paint_all(names=None):
     import os
     os.makedirs(OUT, exist_ok=True)
@@ -1151,3 +1224,5 @@ def paint_all(names=None):
         paint_dirt_walls()
     if not names or "ground_layers" in names:
         paint_ground()
+    if not names or "ground_zones" in names:
+        paint_zones()

@@ -23,11 +23,12 @@ extends MoveTestBase
 ##     the default leaf stretched to fit (kit.py door_set).
 ## (i) No gap through a shut doorway: rays straight through it every GAP_STEP across its width, at
 ##     knee, waist and head height, all meet the leaf or its frame (a double door's leaves meet).
+## (m) Every door swings fully open to BOTH sides (decision 2026-12-10-direct-run-doors).
 ## (j) Once the match ends (Lobby ENDING) the host sends no more door state, so no peer's receipt for
 ##     one is still on its way when the host frees the map at back-to-lobby.
 
 const ARENA: PackedScene = preload("res://maps/arena_small_01.tscn")
-const WORKING_LEAVES: int = 16  ## 15 working doorways in the proud records, the library's double
+const WORKING_LEAVES: int = 14  ## the working doorways in the six buildings. proud records, all single leaves
 const GAP_STEP: float = 0.01
 const MASK_THROUGH: int = 1 | 2 | 8 | 16  ## floor, wall, door, solid: what closes a doorway
 
@@ -93,12 +94,35 @@ func _built() -> void:
 	_check(swing, "(a) every door opens at least half way to one side")
 
 
-## A ground-floor single door with room both sides (the house's front door, else the first).
+## A ground-floor single door that swings fully both ways and has the tests' run-ups free: 4.3 m
+## straight out of each face, and the walk along its +Z face into the open leaf (else the first
+## full-swing ground door, else the first).
 func _pick_door() -> Door:
+	var fallback: Door = null
 	for d: Door in _doors.doors:
 		if d.global_position.y < 0.5 and d.max_open[0] >= 0.99 and d.max_open[1] >= 0.99:
-			return d
-	return _doors.doors[0]
+			if fallback == null:
+				fallback = d
+			if _run_ups_free(d):
+				print("INFO door %d at %s drives the run tests" % [d.index, d.global_position.snapped(Vector3(0.01, 0.01, 0.01))])
+				return d
+	return fallback if fallback != null else _doors.doors[0]
+
+
+func _run_ups_free(d: Door) -> bool:
+	var space: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
+	var up: Vector3 = Vector3(0.0, 0.9, 0.0)
+	var mask: int = 1 | 2 | 16  # floor, wall, solid: not the doors
+	var rays: Array[PackedVector3Array] = []
+	for side: int in [1, -1]:
+		for off: float in [-0.3, 0.3]:
+			var along: Vector3 = d.global_basis.x * off
+			rays.append(PackedVector3Array([_front_of(d, side, 0.5) + along + up, _front_of(d, side, 4.3) + along + up]))
+	rays.append(PackedVector3Array([d.global_transform * Vector3(-1.7, 0.95, d.width * 0.6), d.global_transform * Vector3(d.width, 0.95, d.width * 0.6)]))
+	for r: PackedVector3Array in rays:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(r[0], r[1], mask)).is_empty():
+			return false
+	return true
 
 
 func _front_of(d: Door, side: int, dist: float) -> Vector3:
@@ -279,6 +303,12 @@ func _full_swing() -> void:
 		if maxf(d.max_open[0], d.max_open[1]) < DoorSystem.FULL_SWING:
 			short.append("%d at %s (%.2f / %.2f)" % [d.index, d.global_position, d.max_open[0], d.max_open[1]])
 	_check(short.is_empty(), "(f) every door swings fully open to one side (short: %s)" % ", ".join(short))
+	# (m) The rebuilt small map's rule (decision 2026-12-10-direct-run-doors): fully open BOTH ways.
+	var one_way: PackedStringArray = []
+	for d: Door in _doors.doors:
+		if minf(d.max_open[0], d.max_open[1]) < DoorSystem.FULL_SWING:
+			one_way.append("%d at %s (%.0f / %.0f degrees)" % [d.index, d.global_position.snapped(Vector3(0.01, 0.01, 0.01)), d.max_open[0] * 90.0, d.max_open[1] * 90.0])
+	_check(one_way.is_empty(), "(m) every door swings fully open both ways (short: %s)" % ", ".join(one_way))
 
 
 func _no_trap() -> void:

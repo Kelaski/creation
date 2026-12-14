@@ -60,6 +60,9 @@ func _match() -> void:
 	var entries: Array[Vector3] = []
 	m.swarm.robot_spawned.connect(func(id: int) -> void: entries.append(m.swarm.robot(id).global_position))
 	m.start()
+	while m.nav.finding_climbs():  # the first wave waits for them (robot_climb_check)
+		await get_tree().physics_frame
+		OS.delay_msec(1)
 	var gates: Array[Vector3] = ScrapyardNav.gate_points(arena, ScrapyardMatch.GATE_INSET)
 	_check(await _frames(func() -> bool: return m.wave == 1 and m.phase == ScrapyardMatch.Phase.WAVE, 120), "the first wave starts after a short break")
 	var total: int = m.waves.size(1, 2)

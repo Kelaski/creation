@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/crosshair_check.gd" id="1_nw"]
+
+[node name="CrosshairCheck" type="Node"]
+script = ExtResource("1_nw")

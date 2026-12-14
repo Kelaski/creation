@@ -26,7 +26,7 @@ const HALF_W: float = 0.8
 const RUN_SPEED: float = 8.0
 const SMALL: String = "res://maps/arena_small_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
-const LABELED: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow"]
+const LABELED: PackedStringArray = ["school", "arcade", "house_north", "corner_store", "library", "bungalow", "fire_station", "motel", "diner", "gas_station", "laundromat", "cinema"]
 
 
 func _ready() -> void:

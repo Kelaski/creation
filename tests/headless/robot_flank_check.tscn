@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/robot_flank_check.gd" id="1_rmove"]
+
+[node name="RobotFlankCheck" type="Node"]
+script = ExtResource("1_rmove")

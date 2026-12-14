@@ -25,7 +25,8 @@ slope("RoofCanopy", "x", 53.6, 58.4, -13.6, 2.75, X0, 3.35, mkey="panel2", t=0.2
 box("WallBack", -2.4, -2.2, 0.0, 3.9, 57.6, Z1 - T, "inner")
 wall_x("WallBack", 57.4, 57.6, -2.4, X1 - T, 0.0, 3.9, [(-1.0, 0.4, 0.0, 2.4)], mkey="inner")
 route_markers([(-15.0, 0.0, 56.0), (-10.2, 0.0, 56.0), (-4.6, 0.0, 53.6)])
-empty("Sign", (X0 - 0.71, 5.0, 56.0), 90.0)
+# On the leaning front, in its plane: the lean is 1.4 m out over 3 m up (3.4 .. YF + 0.4).
+empty("Sign", (X0 - 1.4 * (5.0 - 3.4) / (YF - 3.0), 5.0, 56.0), 90.0, lean_deg=math.degrees(math.atan2(1.4, YF - 3.0)))
 if DETAIL:
     exec(open(PY + "arcade_tilt_detail.py").read())
     finish_detail("arcade_tilt")

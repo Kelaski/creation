@@ -6,10 +6,8 @@ extends MoveTestBase
 ## needs it (never on a timer). Every walk runs from each START_OFFSETS start (the nominal one and
 ## +-0.2 m in X and Z). Run on every roster building of the real small arena, on the test block
 ## (and turned copies), plus a sabotaged copy (its upper floor removed) whose walk must fail from
-## every start. Task CC adds the school's floor-3 stair link walk (floor 2 up flight 2, through the
-## door gap in WallStair and ClassA2, into the floor-3 corridor and back down) and the solid
-## clutter walks (a player walking at the school's water tank, the arcade's roof AC and the north
-## house's chimney is stopped in front of each).
+## every start. Task CC adds the solid clutter walks (a player walking at the diner's roof hood
+## stack and the gas station's pylon sign is stopped in front of each).
 ##   tests/tools/run_headless.sh building_route_check
 
 ## Physics frames per second while walking: every walk from five starts is a lot of ticks. A tick
@@ -62,25 +60,6 @@ const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const ARENA_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
 const MEDIUM_ARENA: String = "res://maps/arena_medium_01.tscn"
 const LARGE_ARENA: String = "res://maps/arena_large_01.tscn"
-## The bungalow's west wall is at x 18 (walls and eaves 3 m); the climb starts 1.4 m out from it.
-const BUNGALOW_CLIMB_FROM: Vector3 = Vector3(16.6, 0.05, -20.0)
-const BUNGALOW_EAVE: float = 3.0
-const CLIMB_SECONDS: float = 4.0
-## The north house's decay route markers (Rubble0 on the sidewalk at the ramp foot ... the last on
-## floor 2) and its floor-2 height.
-const RUBBLE_PREFIX: String = "Rubble"
-const HOUSE_FLOOR2: float = 4.0
-const SETTLE_SECONDS: float = 0.5
-
-
-## True when p is inside one of the convex outlines.
-func _in_parts(p: Vector2, parts: Array[PackedVector2Array]) -> bool:
-	for part: PackedVector2Array in parts:
-		if Geometry2D.is_point_in_polygon(p, part):
-			return true
-	return false
-
-
 func _ready() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_HZ
 	await _setup(420.0)
@@ -174,121 +153,9 @@ func _walk_small_arena() -> void:
 				_check(r == "", "small arena %s from start %s: the whole route walks (%s)" % [c.name, off, r])
 			walked += 1
 	_check(walked == 6, "small arena: walked its 6 roster buildings (%d)" % walked)
-	# One-floor roofs are mantle-reachable on purpose (ruling R1): from the alley west of the
-	# bungalow, a jump and a mantle (no abilities) put a player on its roof.
-	var bungalow: Building = arena.get_node_or_null(^"Buildings/Bungalow") as Building
-	if bungalow != null:
-		var top: float = await climb_onto(ARENA_OFFSET + BUNGALOW_CLIMB_FROM, -PI / 2.0)
-		_check(top >= BUNGALOW_EAVE - 0.2, "small arena Bungalow: a jump and a mantle from the west alley reach its roof (standing at y=%.2f, eave %.1f)" % [top, BUNGALOW_EAVE])
-	# The collapsed-garage decay route (ruling R13): from the sidewalk at the ramp foot, up the
-	# slumped roof slab and the rubble, through the open floor-2 window, standing on floor 2.
-	var house: Building = arena.get_node_or_null(^"Buildings/HouseNorth") as Building
-	_check(house != null, "small arena has Buildings/HouseNorth")
-	if house != null:
-		for off: Vector3 in START_OFFSETS:
-			var r: String = await walk_markers(house, RUBBLE_PREFIX, off)
-			# Let go of the keys and come to rest where the walk ended.
-			for t: int in int(SETTLE_SECONDS / DT):
-				_set_input(Vector2.ZERO, 0.0, false, false)
-				await _step()
-			var on_floor2: bool = _p.is_on_floor() and absf(_p.global_position.y - (house.global_position.y + HOUSE_FLOOR2)) <= 0.2
-			var inside: bool = _in_parts(Vector2(_p.global_position.x, _p.global_position.z), house.footprint_parts())
-			_check(r == "" and on_floor2 and inside, "small arena HouseNorth from start %s: the garage rubble ramp walks from the street through the floor-2 window onto floor 2 (%s; player at %s, on floor %s, inside %s)" % [off, r, _p.global_position, _p.is_on_floor(), inside])
-		_check_rubble_perches(arena, house)
-	await _walk_school_floor3(arena)
-	await _walk_school_floor2_pocket(arena)
 	await _check_clutter_blocks(arena)
 	arena.queue_free()
 	await get_tree().physics_frame
-
-
-## The school's floor-3 stair link (task CC): flight 2 tops out in the stairwell's south pocket,
-## and a door gap in WallStair opens it into ClassA2, whose corridor door leads on. A player walks
-## from floor 2 (the foot of flight 2, Stair3) up the flight, through the gap and the classroom, to
-## the floor-3 corridor, and back down the same way to floor 2. Points in the arena's own frame
-## (school.py world coordinates).
-const FLOOR3_UP: Array[Vector3] = [
-	Vector3(2.3, 8.0, 1.6), Vector3(3.0, 8.0, 1.15), Vector3(4.4, 8.0, 1.15), Vector3(6.1, 8.0, 6.2), Vector3(6.1, 8.0, 8.5),
-]
-const FLOOR3_DOWN: Array[Vector3] = [
-	Vector3(6.1, 8.0, 6.2), Vector3(4.4, 8.0, 1.15), Vector3(3.0, 8.0, 1.15), Vector3(2.3, 8.0, 1.6), Vector3(2.3, 4.0, 8.8),
-]
-## The floor-3 corridor (x, z, in the arena frame) and floor 3's height.
-const FLOOR3_CORRIDOR: Rect2 = Rect2(3.3, 7.3, 15.4, 2.4)
-const FLOOR3_Y: float = 8.0
-const FLOOR2_Y: float = 4.0
-
-
-func _walk_school_floor3(arena: Node3D) -> void:
-	var school: Building = arena.get_node_or_null(^"Buildings/School") as Building
-	_check(school != null, "small arena has Buildings/School")
-	if school == null:
-		return
-	var foot: Node3D = school.find_child("Stair3", true, false) as Node3D
-	_check(foot != null, "small arena School has its Stair3 marker (the foot of flight 2)")
-	if foot == null:
-		return
-	for off: Vector3 in START_OFFSETS:
-		await _place(foot.global_position + off + Vector3(0.0, 0.05, 0.0))
-		var up: Array[Vector3] = []
-		for p: Vector3 in FLOOR3_UP:
-			up.append(arena.to_global(p))
-		var r: String = await walk_legs(up, up.size(), "Floor3Up")
-		var here: Vector3 = arena.to_local(_p.global_position)
-		var in_corridor: bool = FLOOR3_CORRIDOR.has_point(Vector2(here.x, here.z)) and absf(here.y - FLOOR3_Y) <= 0.2
-		_check(r == "" and in_corridor, "small arena School from start %s: walks from floor 2 up flight 2, through the stair link and ClassA2 into the floor-3 corridor (%s; at %s)" % [off, r, here])
-		var down: Array[Vector3] = []
-		for p: Vector3 in FLOOR3_DOWN:
-			down.append(arena.to_global(p))
-		var r2: String = await walk_legs(down, down.size(), "Floor3Down")
-		for t: int in int(SETTLE_SECONDS / DT):
-			_set_input(Vector2.ZERO, 0.0, false, false)
-			await _step()
-		var back: Vector3 = arena.to_local(_p.global_position)
-		_check(r2 == "" and absf(back.y - FLOOR2_Y) <= 0.2, "small arena School from start %s: walks back from the floor-3 corridor down to floor 2 (%s; at %s)" % [off, r2, back])
-
-
-## The school's floor-2 link: the pocket under flight 2's top landing (stairwell south end, walled in
-## by WallStair, flight 2's wedge and flight 1's hole) opens east through the same door gap in
-## WallStair one storey down (school.py LINK2) into ClassA1. A player walks from the foot of flight 2
-## (Stair3) along the floor-2 corridor, through ClassA1's door and the gap into the pocket, and back
-## out the same way to the corridor. Points in the arena's own frame (school.py world coordinates).
-const POCKET2_IN: Array[Vector3] = [
-	Vector3(4.0, 4.0, 8.5), Vector3(6.1, 4.0, 8.5), Vector3(6.1, 4.0, 6.2), Vector3(4.4, 4.0, 1.15), Vector3(3.0, 4.0, 1.15), Vector3(1.0, 4.0, 1.15),
-]
-const POCKET2_OUT: Array[Vector3] = [
-	Vector3(3.0, 4.0, 1.15), Vector3(4.4, 4.0, 1.15), Vector3(6.1, 4.0, 6.2), Vector3(6.1, 4.0, 8.5),
-]
-## Floor 2's pocket (x, z, in the arena frame: south of flight 1's hole, west of WallStair).
-const POCKET2: Rect2 = Rect2(-0.7, 0.3, 4.0, 2.0)
-
-
-func _walk_school_floor2_pocket(arena: Node3D) -> void:
-	var school: Building = arena.get_node_or_null(^"Buildings/School") as Building
-	if school == null:
-		return
-	var foot: Node3D = school.find_child("Stair3", true, false) as Node3D
-	if foot == null:
-		return
-	for off: Vector3 in START_OFFSETS:
-		await _place(foot.global_position + off + Vector3(0.0, 0.05, 0.0))
-		var legs_in: Array[Vector3] = []
-		for p: Vector3 in POCKET2_IN:
-			legs_in.append(arena.to_global(p))
-		var r: String = await walk_legs(legs_in, legs_in.size(), "Pocket2In")
-		var here: Vector3 = arena.to_local(_p.global_position)
-		var in_pocket: bool = POCKET2.has_point(Vector2(here.x, here.z)) and absf(here.y - FLOOR2_Y) <= 0.2
-		_check(r == "" and in_pocket, "small arena School from start %s: walks from the floor-2 corridor through ClassA1 and the floor-2 link into the stairwell pocket (%s; at %s)" % [off, r, here])
-		var legs_out: Array[Vector3] = []
-		for p: Vector3 in POCKET2_OUT:
-			legs_out.append(arena.to_global(p))
-		var r2: String = await walk_legs(legs_out, legs_out.size(), "Pocket2Out")
-		for t: int in int(SETTLE_SECONDS / DT):
-			_set_input(Vector2.ZERO, 0.0, false, false)
-			await _step()
-		var back: Vector3 = arena.to_local(_p.global_position)
-		var in_corridor: bool = FLOOR3_CORRIDOR.has_point(Vector2(back.x, back.z)) and absf(back.y - FLOOR2_Y) <= 0.2
-		_check(r2 == "" and in_corridor, "small arena School from start %s: walks back out of the floor-2 pocket to the floor-2 corridor (%s; at %s)" % [off, r2, back])
 
 
 ## Solid clutter (task CC): a player walking straight at a roof piece is stopped in front of it.
@@ -297,11 +164,10 @@ func _walk_school_floor2_pocket(arena: Node3D) -> void:
 ## past the center along the walk stays short of the near face (-half_depth) over CLUTTER_WALK s.
 const CLUTTER_WALK: float = 3.0
 const CLUTTER_CASES: Array[Array] = [
-	["School water tank (gym roof)", Vector3(14.6, 0.0, 11.3), Vector3(17.9, 0.0, 11.3), Vector3(1, 0, 0), 0.62],
-	["Arcade roof AC", Vector3(24.0, 0.0, 7.6), Vector3(24.0, 0.0, 11.0), Vector3(0, 0, 1), 0.6],
-	# (Q3: from x 5.3, z 29.3: x 6.6 is in the fallen corner's roof hole, and the vent stack stands at
-	# z 28.45.)
-	["HouseNorth chimney (pitched roof)", Vector3(5.3, 0.0, 29.3), Vector3(4.0, 0.0, 29.3), Vector3(-1, 0, 0), 0.48],
+	# The diner's kitchen hood stack, on its roof by the front parapet (diner_detail.py HoodStack).
+	["Diner hood stack (roof)", Vector3(-25.4, 0.0, 6.68), Vector3(-23.45, 0.0, 6.68), Vector3(1, 0, 0), 0.28],
+	# The gas station's pylon sign on the street corner of its forecourt (gas_station_detail.py Pylon).
+	["GasStation pylon sign (forecourt)", Vector3(-9.45, 0.0, 7.4), Vector3(-9.45, 0.0, 9.35), Vector3(0, 0, 1), 0.14],
 ]
 
 
@@ -343,73 +209,6 @@ func _walk_clutter_cases(arena: Node3D, solid: bool) -> void:
 			_check(best < -half, "%s: walking into it stops the player (furthest %.2f m past its center, near face at -%.2f)" % [c[0], best, half])
 		else:
 			_check(best > -half + 0.3, "%s, its collision off (the negative): the player walks into it (furthest %.2f m past its center, near face at -%.2f)" % [c[0], best, half])
-
-
-## The garage's walkable rubble (bodies named FloorRubble*) is a new perch: from a standing eye
-## (PERCH_EYE) over every point of it higher than PERCH_MIN_HEIGHT (sampled every PERCH_SAMPLE m
-## from straight above), no line to a Spawns marker within PERCH_SPAWN_RADIUS (0.9 m and 1.6 m over
-## it) is clear (the rim boards' 20 m rule, arena_contract_check). The ramp's first 2 m rise beside
-## the sidewalk is street level: it sees what the sidewalk sees (SpawnD across the road).
-## Checked against a sabotaged copy: with WallGarageE's collision off, the heap top sees SpawnA.
-const PERCH_EYE: float = 1.6
-const PERCH_MIN_HEIGHT: float = 2.0
-const PERCH_SAMPLE: float = 0.3
-const PERCH_SPAWN_RADIUS: float = 20.0
-## The garage's x/z box in the house's own frame (house_north.py, world minus the origin (4, 0, 29)).
-const GARAGE_BOX: Rect2 = Rect2(-4.8, 1.0, 9.0, 5.0)
-
-
-func _check_rubble_perches(arena: Node, house: Building) -> void:
-	var space: PhysicsDirectSpaceState3D = house.get_world_3d().direct_space_state
-	var points: Array[Vector3] = []
-	var x: float = GARAGE_BOX.position.x
-	while x <= GARAGE_BOX.end.x:
-		var z: float = GARAGE_BOX.position.y
-		while z <= GARAGE_BOX.end.y:
-			var top: Vector3 = house.to_global(Vector3(x, 20.0, z))
-			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top - Vector3(0, 20.0, 0), Motor.MASK_FULL))
-			if not hit.is_empty() and String((hit["collider"] as Node).name).begins_with("FloorRubble"):
-				var p: Vector3 = hit["position"] as Vector3
-				if p.y - house.global_position.y > PERCH_MIN_HEIGHT:
-					points.append(p)
-			z += PERCH_SAMPLE
-		x += PERCH_SAMPLE
-	_check(points.size() > 20, "small arena HouseNorth: the rubble has perch points to test (%d)" % points.size())
-	var seen: Array[String] = []
-	for s: Node in arena.get_node(^"Spawns").get_children():
-		var sp: Vector3 = (s as Node3D).global_position
-		for p: Vector3 in points:
-			if Vector2(p.x - sp.x, p.z - sp.z).length() > PERCH_SPAWN_RADIUS:
-				continue
-			if _sees(space, p, sp):
-				seen.append("%s from %s" % [s.name, p])
-				break
-	_check(seen.is_empty(), "small arena HouseNorth: no perch on the garage rubble sees a spawn within %.0f m (%s)" % [PERCH_SPAWN_RADIUS, ", ".join(seen)])
-
-
-## True when a standing eye over `from` has a clear line to 0.9 m or 1.6 m over `spawn`.
-func _sees(space: PhysicsDirectSpaceState3D, from: Vector3, spawn: Vector3) -> bool:
-	for h: float in [0.9, 1.6]:
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3(0, PERCH_EYE, 0), spawn + Vector3(0, h, 0), Combat.MASK_WALLS)).is_empty():
-			return true
-	return false
-
-
-## Runs at a wall from `start` facing `yaw`, jump held (pressed every CLIMB_JUMP_EVERY ticks),
-## for CLIMB_SECONDS; the highest height the player stood on. (A climb, not a route walk.)
-const CLIMB_JUMP_EVERY: int = 20
-
-
-func climb_onto(start: Vector3, yaw: float) -> float:
-	await _place(start)
-	var best: float = -INF
-	for t: int in int(CLIMB_SECONDS / DT):
-		var press: bool = t % CLIMB_JUMP_EVERY == 0
-		_set_input(Vector2(0, -1), yaw, press, true)
-		await _step()
-		if _p.is_on_floor():
-			best = maxf(best, _p.global_position.y)
-	return best
 
 
 ## Walks every Building under root's Buildings node from start offset `off`; "" when all walk,

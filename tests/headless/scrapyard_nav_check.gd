@@ -1,8 +1,8 @@
 extends Node
 ## ScrapyardNav (docs/decisions/2026-12-07-scrapyard-mode.md, "How robots find their way"): the
 ## server bakes a navigation mesh from the small arena's static collision. A ground route runs from
-## one edge gate to another, a route from a gate reaches a room inside the school, and a route to the
-## arcade's roof (no stairs up) ends short on the ground, where a robot starts climbing.
+## one edge gate to another, a route from a gate reaches a room inside the fire station, and a route to the
+## diner's roof (no stairs up) ends short on the ground, where a robot starts climbing.
 ##   tests/tools/run_headless.sh scrapyard_nav_check
 ## Exits 0 on a pass.
 
@@ -64,27 +64,27 @@ func _run() -> void:
 		_check(p[p.size() - 1].distance_to(b) < ARRIVE + 0.5, "ground: it arrives (%.2f m off)" % p[p.size() - 1].distance_to(b))
 		_check(_length(p) < a.distance_to(b) * 2.0, "ground: %.0f m long for %.0f m straight" % [_length(p), a.distance_to(b)])
 
-	# Into a building: the school's first stair marker, a ground-floor room (markers are world points).
-	var school: Building = arena.get_node(^"Buildings/School") as Building
-	var route: PackedVector3Array = school.stair_route()
-	_check(route.size() > 0, "school: has a stair route")
+	# Into a building: the fire station's first stair marker, a ground-floor room (markers are world points).
+	var station: Building = arena.get_node(^"Buildings/FireStation") as Building
+	var route: PackedVector3Array = station.stair_route()
+	_check(route.size() > 0, "fire station: has a stair route")
 	if route.size() > 0:
 		var inside: Vector3 = route[0]
 		var q: PackedVector3Array = nav.path(a, inside)
-		_check(q.size() >= 2 and q[q.size() - 1].distance_to(inside) < ARRIVE, "indoor: a gate route reaches the school's stair foot %s (%s)" % [inside, q[q.size() - 1] if q.size() > 0 else Vector3.INF])
+		_check(q.size() >= 2 and q[q.size() - 1].distance_to(inside) < ARRIVE, "indoor: a gate route reaches the fire station's stair foot %s (%s)" % [inside, q[q.size() - 1] if q.size() > 0 else Vector3.INF])
 		var up: Vector3 = route[route.size() - 1]
 		var u: PackedVector3Array = nav.path(a, up)
 		_check(u.size() >= 2 and u[u.size() - 1].distance_to(up) < ARRIVE + 0.5, "indoor: the route climbs the stairs to %s (%s)" % [up, u[u.size() - 1] if u.size() > 0 else Vector3.INF])
 
-	# A roof with no way up: the route ends short, on the ground next to the arcade.
-	var arcade: Building = arena.get_node(^"Buildings/Arcade") as Building
-	var roof: Vector3 = Vector3(arcade.global_position.x, arcade.roof_height(), arcade.global_position.z)
+	# A roof with no way up: the route ends short, on the ground next to the diner.
+	var diner: Building = arena.get_node(^"Buildings/Diner") as Building
+	var roof: Vector3 = Vector3(diner.global_position.x, diner.roof_height(), diner.global_position.z)
 	var r: PackedVector3Array = nav.path(a, roof)
-	_check(r.size() >= 2, "roof: a route towards the arcade roof %s" % roof)
+	_check(r.size() >= 2, "roof: a route towards the diner roof %s" % roof)
 	if r.size() >= 2:
 		var end: Vector3 = r[r.size() - 1]
 		_check(end.y < roof.y - 2.0, "roof: it ends short, below the roof (%s)" % end)
-		_check(Vector2(end.x - roof.x, end.z - roof.z).length() < 15.0, "roof: it ends next to the arcade (%.1f m)" % Vector2(end.x - roof.x, end.z - roof.z).length())
+		_check(Vector2(end.x - roof.x, end.z - roof.z).length() < 15.0, "roof: it ends next to the diner (%.1f m)" % Vector2(end.x - roof.x, end.z - roof.z).length())
 	arena.queue_free()
 
 

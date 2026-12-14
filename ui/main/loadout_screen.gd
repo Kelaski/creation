@@ -51,13 +51,14 @@ func _ready() -> void:
 	box.add_child(note)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = 420
+	scroll.custom_minimum_size.y = 360
 	box.add_child(scroll)
 	_picker = PICKER_SCENE.instantiate() as LoadoutPicker
 	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_picker)
 	_picker.loadout_changed.connect(loadout_changed.emit)
 	_done.grab_focus.call_deferred()
+	MenuFrame.attach(self, [dim as Control], &"size_loadout")  # Interface > Sizes
 
 
 func picker() -> LoadoutPicker:

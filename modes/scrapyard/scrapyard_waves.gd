@@ -3,7 +3,8 @@ extends Resource
 ## Scrapyard's wave sizes and mixes (docs/decisions/2026-12-07-scrapyard-mode.md, "Pacing" and the
 ## build run's "Robots alive at once"): wave 1 has `first` robots for one player, each later wave
 ## `per_wave` more, and each extra player adds `per_player` of that. Runners join from
-## `runner_from`, heavies from `heavy_from`, each a growing share. Later robots are tougher.
+## `runner_from` and are a third of each wave from `tricks_from`; heavies join from `heavy_from`, a
+## growing share. Later robots are tougher.
 ## Every number is a starting estimate, to be tuned from playtests.
 
 @export var first: int = 6
@@ -12,7 +13,9 @@ extends Resource
 @export var per_player: float = 0.5
 @export var runner_from: int = 2
 @export var runner_share: float = 0.15
-@export var runner_share_max: float = 0.3
+## From this wave on, runners sneak and sidestep, and are this share of the wave.
+@export var tricks_from: int = 3
+@export var tricks_share: float = 0.33
 @export var heavy_from: int = 3
 @export var heavy_share: float = 0.08
 @export var heavy_share_max: float = 0.25
@@ -37,7 +40,7 @@ func mix(wave: int, players: int, seed_value: int) -> Array[StringName]:
 	var runners: int = 0
 	var heavies: int = 0
 	if wave >= runner_from:
-		runners = roundi(n * minf(runner_share + 0.03 * (wave - runner_from), runner_share_max))
+		runners = roundi(n * (tricks_share if wave >= tricks_from else runner_share))
 	if wave >= heavy_from:
 		heavies = maxi(roundi(n * minf(heavy_share + 0.03 * (wave - heavy_from), heavy_share_max)), 1)
 	var out: Array[StringName] = []

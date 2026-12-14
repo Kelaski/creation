@@ -5,7 +5,7 @@
 ## slowest frame, the CPU and GPU render time (RenderingServer's viewport measure), draw calls and
 ## primitives. Vsync is off and the frame rate uncapped while it runs. About 45 s.
 ##   tests/tools/run_perf_check.sh [--save-baseline]   (see tests/tools/perf_check.md)
-##   <godot> --path . res://tests/tools/frame_time_probe.tscn -- [--arena=large] [--out=<dir>] [--baseline=<json>]
+##   <godot> --path . res://tests/tools/frame_time_probe.tscn -- [--arena=large] [--tod=night] [--out=<dir>] [--baseline=<json>]
 ## Prints one "FRAMETIME" line per segment and writes <out>/perf_report.md and perf.json. With
 ## --baseline, each segment is compared against that earlier perf.json and anything more than
 ## SLOWER_FLAG slower in average frame time, or LOW_FLAG in 1% low, is flagged "SLOWER".
@@ -69,6 +69,9 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	var arena: Node3D = (load(LARGE_ARENA if _large else SMALL_ARENA) as PackedScene).instantiate() as Node3D
 	add_child(arena)
+	for a: String in OS.get_cmdline_user_args():  # --tod=night: lamps and their shadows on
+		if a.begins_with("--tod="):
+			(arena.get_node(^"TimeOfDay") as ArenaTimeOfDay).use_preset(a.trim_prefix("--tod="))
 	_cam = Camera3D.new()
 	_cam.fov = 75.0
 	add_child(_cam)

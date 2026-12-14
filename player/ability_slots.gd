@@ -141,10 +141,11 @@ func reset_state(respawning: bool = false) -> void:
 	skip_cooldown = false
 
 
-## The cooldown of an ability that was running starts now (Bubble, Hider, UAV, Interlink), unless
-## you got a kill while it ran (Cooldown Kill).
-func start_cooldown() -> void:
-	active_cd = 0.0 if skip_cooldown else active.cd
+## The cooldown of an ability that was running starts now (Bubble, Hider, UAV, Interlink, Phantom, the
+## grapple's hook), unless you got a kill while it ran (Cooldown Kill). `time`: another length than
+## the ability's own (a missed hook's).
+func start_cooldown(time: float = -1.0) -> void:
+	active_cd = 0.0 if skip_cooldown else (time if time >= 0.0 else active.cd)
 	skip_cooldown = false
 
 
@@ -324,7 +325,7 @@ func end_grapple() -> void:
 	if grapple_state == GrappleState.NONE:
 		return
 	if grapple_state == GrappleState.FLYING and active is GrappleAbility:
-		active_cd = maxf(active_cd, (active as GrappleAbility).miss_cd)
+		start_cooldown((active as GrappleAbility).miss_cd)
 	grapple_state = GrappleState.NONE
 	grapple_target = 0
 

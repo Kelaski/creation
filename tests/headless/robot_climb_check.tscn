@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/robot_climb_check.gd" id="1_rmove"]
+
+[node name="RobotClimbCheck" type="Node"]
+script = ExtResource("1_rmove")

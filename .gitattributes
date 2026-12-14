@@ -1,2 +1,4 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+# A list of lines every PR may add to (the last line for a check wins): keep both sides, never conflict.
+tests/tools/check_times.txt merge=union

@@ -1,8 +1,9 @@
 @tool
 class_name CooldownKillAbility
 extends Ability
-## A kill makes your active ability ready again. If it's still running (Bubble, Hider, UAV,
-## Interlink), it ends with no cooldown instead. (TagRush's Cooldown Kill addon.)
+## Every kill makes your active ability ready again; the passive has no cooldown of its own. If the
+## ability is still running (Bubble, Hider, UAV, Interlink, Phantom, a hook in the air), it ends with
+## no cooldown instead. (TagRush's Cooldown Kill addon.)
 
 
 func describe() -> String:

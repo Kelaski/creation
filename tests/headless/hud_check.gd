@@ -23,6 +23,9 @@ func _ready() -> void:
 	_kill_feed()
 	_indicator()
 	await _crosshair()
+	await _reload_ring()
+	await _scope_dot()
+	_hands_take_your_color()
 	await _ability_bar()
 	await _rebind_after_free()
 	await _tag_hud()
@@ -32,6 +35,7 @@ func _ready() -> void:
 	await _bubble_vignette()
 	await _death_screen()
 	await _minimap()
+	await _sizes()
 	_mouse_filters(_hud)
 	_finish()
 
@@ -74,7 +78,7 @@ func _hit_marker_and_numbers() -> void:
 	_check(head_px > body_px and head_px <= 10, "a headshot's is a little bigger (%d)" % head_px)
 	_combat.hit_confirmed.emit(2, 80.0, false, true)
 	_check(m.kill, "kill flag reaches the marker")
-	# The Interface tab's size slider, applied to the very next number.
+	# The HUD tab's size slider, applied to the very next number.
 	GameSettings.set_value(&"damage_number_size", 3.0)
 	_combat.hit_confirmed.emit(2, 25.0, false, false)
 	var big: Label = n.get_child(n.count() - 1) as Label
@@ -152,6 +156,64 @@ func _crosshair() -> void:
 	_check(is_equal_approx(x.base_gap, 10.0) and is_equal_approx(x.gap, 10.0), "crosshair settings apply at once; a static style ignores spread (%.1f)" % x.gap)
 	GameSettings.reset_crosshair()
 	await get_tree().process_frame
+
+
+## The optional ring round the crosshair: off by default, fills over a reload or a re-chamber.
+func _reload_ring() -> void:
+	var w: PlayerWeapon = _p.weapon
+	var ring: ReloadRing = _hud.reload_ring
+	w.weapon_id = "ar"
+	w.ads_t = 0.0
+	w.fire_cd = 0.0
+	w.reloading = w.reload_time() * 0.5
+	await get_tree().process_frame
+	_check(not GameSettings.crosshair_ring and not ring.visible, "reload ring: off by default")
+	GameSettings.set_value(&"crosshair_ring", true)
+	await get_tree().process_frame
+	_check(ring.visible and absf(ring.progress - 0.5) < 0.02, "reload ring: half round, half way through a reload (%.2f)" % ring.progress)
+	_check(ring.radius() > _hud.crosshair.extent(), "...and outside the crosshair (%.1f px, crosshair %.1f)" % [ring.radius(), _hud.crosshair.extent()])
+	ring.progress = 0.25
+	var filling: Vector2 = ring.lit()
+	GameSettings.set_value(&"crosshair_ring_empties", true)
+	var emptying: Vector2 = ring.lit()
+	_check(is_equal_approx(filling.y - filling.x, TAU * 0.25) and is_equal_approx(emptying.y - emptying.x, TAU * 0.75), "reload ring: fills, or empties when set to")
+	w.reloading = 0.0
+	w.fire_cd = w.shot_interval() * 0.5
+	await get_tree().process_frame
+	_check(not ring.visible, "reload ring: nothing between the AR's shots")
+	for id: String in Weapons.RECHAMBER:
+		w.weapon_id = id
+		w.fire_cd = w.shot_interval() * 0.25
+		await get_tree().process_frame
+		_check(ring.visible and absf(ring.progress - 0.75) < 0.02, "reload ring: the %s re-chambering, three quarters done (%.2f)" % [id, ring.progress])
+	w.fire_cd = 0.0
+	await get_tree().process_frame
+	_check(not ring.visible, "reload ring: gone once the gun is ready")
+	w.weapon_id = "ar"
+	GameSettings.reset_crosshair()
+
+
+func _scope_dot() -> void:
+	_check(GameSettings.crosshair_scope_dot and _hud.scope.dot_shown(), "scope dot: on by default")
+	GameSettings.set_value(&"crosshair_scope_dot", false)
+	await get_tree().process_frame
+	_check(not _hud.scope.dot_shown(), "scope dot: the setting turns it off")
+	GameSettings.reset_crosshair()
+
+
+## Your first-person hands are the color your body is: your lobby color, or your team's in tag.
+func _hands_take_your_color() -> void:
+	_p.apply_color()
+	_check(_p.view_model.hand_color() == _p.body_color(), "hands: your lobby color (%s)" % _p.view_model.hand_color())
+	var was: int = _p.team
+	_p.team_colors = true
+	for team: int in 2:
+		_p.team = team
+		_p.apply_color()
+		_check(_p.view_model.hand_color() == PlayerColors.TEAM[team], "hands: your team's color in tag (%d)" % team)
+	_p.team = was
+	_p.team_colors = false
+	_p.apply_color()
 
 
 ## The ability bar names both abilities, sweeps the active cooldown with the seconds left,
@@ -402,7 +464,7 @@ func _area(poly: PackedVector2Array) -> float:
 	return a * 0.5
 
 
-## The Interface tab's minimap options, after Counter-Strike 2's radar.
+## HUD > Minimap's options, after Counter-Strike 2's radar.
 func _minimap_settings(mm: Minimap) -> void:
 	GameSettings.minimap_size = 1.5
 	await get_tree().process_frame
@@ -743,3 +805,21 @@ func _name_tags() -> void:
 		await get_tree().process_frame
 	_check(tag != null and not tag.visible, "name tag: hidden once the crosshair leaves")
 	other.free()
+
+
+## Interface > Sizes: the HUD size grows the panels around their corner; the crosshair keeps its size.
+func _sizes() -> void:
+	var hp := _hud.health_ammo.get_node(^"HealthPanel") as Control
+	var before: Rect2 = hp.get_global_rect()
+	var corner: Vector2 = before.position + Vector2(0, before.size.y)
+	GameSettings.set_value(&"size_hud", 1.4)
+	GameSettings.set_value(&"size_scoreboard", 0.7)
+	await get_tree().process_frame
+	var r: Rect2 = hp.get_global_rect()
+	_check(is_equal_approx(hp.scale.x, 1.4) and (r.position + Vector2(0, r.size.y)).distance_to(corner) < 1.0,
+			"HUD size grows the health panel around its bottom-left corner (%s -> %s)" % [before, r])
+	_check(is_equal_approx(_hud.scoreboard.scale.x, 0.7) and is_equal_approx(_hud.crosshair.scale.x, 1.0),
+			"the scoreboard has its own size; the crosshair keeps its own")
+	GameSettings.set_value(&"size_hud", 1.0)
+	GameSettings.set_value(&"size_scoreboard", 1.0)
+	await get_tree().process_frame

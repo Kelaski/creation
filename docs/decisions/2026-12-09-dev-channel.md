@@ -6,11 +6,14 @@ update with it". Shape agreed with the user: GitHub prereleases (a Steam beta br
 the game still runs on Valve's shared test app 480). All picks below are the recommended answers
 ("all recommended", "recommended").
 
+**How the `dev` branch is made was replaced by `2026-12-11-dev-rebuild.md`** (`dev-add` and
+`dev-reset` are gone); everything else here stands.
+
 Builds on `2026-12-03-releases.md`, `2026-12-04-auto-update.md` and `2026-12-09-release-names-and-notes.md`.
 
 | Decision | Choice | Why | Revisit when |
 |---|---|---|---|
-| What a dev build is built from | **A long-lived `dev` branch**: main plus the PRs being tested, merged in with `tools/release.sh dev-add <branch>`. After each live release it is reset to main (`dev-reset`). Rejected: building whatever branch or PR is named each time | How other games run a test branch; several unmerged PRs can be tested together | — |
+| What a dev build is built from | (Replaced, see `2026-12-11-dev-rebuild.md`.) **A long-lived `dev` branch**: main plus the PRs being tested, merged in with `tools/release.sh dev-add <branch>`. After each live release it is reset to main (`dev-reset`). Rejected: building whatever branch or PR is named each time | How other games run a test branch; several unmerged PRs can be tested together | — |
 | Tags | **`dev-v2026.12.10.1`**, GitHub **prereleases**, with their own counter per day. Release title `DEV dev-v… (Dec 10, 14:05)`. Rejected: `v2026.12.10.1-dev` sharing the live counter | A dev build can never be mistaken for a live one | — |
 | What testers see | Corner label **"DEV v2026.12.10.1"**; the window title is the game's name plus " DEV" (`The Poop Game DEV`) | — | the game is renamed |
 | Dev and live together | **Never in the same lobby**: GameVersion is the tag, so dev builds match only the same dev build | The version gate already works so; a dev build with changed netcode would desync live players | — |
@@ -21,10 +24,9 @@ Builds on `2026-12-03-releases.md`, `2026-12-04-auto-update.md` and `2026-12-09-
 | When a dev build is published | **Only when the user says so**, like live releases | User's standing rule | — |
 
 ## Commands (`tools/release.sh`)
-- `dev-add <branch>...` merges branches into `dev` (in its own worktree, `~/.cache/creation-release/dev-merge`) and pushes it; a conflict pushes nothing.
-- `dev-reset` resets `dev` to main (force-with-lease) after a live release.
+- The branch itself: `tools/dev_branch.sh` (`2026-12-11-dev-rebuild.md`).
 - `dev-notes` lists the commits on `dev` since the last dev build.
-- `dev-build` builds `origin/dev` without publishing; `dev-publish <notes.md>` builds, tags and creates the prerelease.
+- `dev-build` builds `origin/dev` without publishing; `dev-publish <notes.md>` rebuilds dev, waits for its checks, builds, tags and creates the prerelease.
 
 ## Open / deferred
 - Linux test client not launch-tested (no Linux machine), as for live builds.

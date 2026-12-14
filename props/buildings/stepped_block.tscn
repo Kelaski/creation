@@ -15,6 +15,7 @@
 
 [node name="stepped_block" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"tile"
 building_type = &"stepped_block"
 sign_text = "STOOL STEPS APARTMENTS"
 sign_color = Color(0.3, 0.31, 0.33, 1)

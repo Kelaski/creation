@@ -41,7 +41,9 @@ const FLAT_GLASS_FILES_OK: Array[String] = ["cars.py", "dome_depot_detail.py"]
 const FLAT_GLASS_LINES_OK: Array[String] = ["TVScreen", "Puddle", "kinds=", "glass_record("]
 ## Panelled on purpose: the two domes and the Round Bun's polygon drum; the street-built sidewalk.
 const FACET_OK: Array[String] = ["SM_planetarium_dome", "SM_dome_depot", "SM_round_bun", "Streets/Generated"]
-const SKYLIGHT_BUILDINGS: Array[String] = ["school", "library"]
+const SKYLIGHT_BUILDINGS: Array[String] = []  # the rebuilt small map has caved roofs, no skylights
+## Recorded skylights of buildings that stand in no arena since the small map was rebuilt.
+const RETIRED_SKYLIGHT_BUILDINGS: Array[String] = ["school", "library"]
 const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
 const LARGE_SKYLIGHT_BUILDINGS: Array[String] = ["museum"]
 const SOFT_DEG: float = 40.0
@@ -90,7 +92,7 @@ func _ready() -> void:
 	_section("glass")
 	_glass(arena)
 	_section("skylights")
-	_skylights(arena, SKYLIGHT_BUILDINGS, MEDIUM_SKYLIGHT_BUILDINGS + LARGE_SKYLIGHT_BUILDINGS)
+	_skylights(arena, SKYLIGHT_BUILDINGS, MEDIUM_SKYLIGHT_BUILDINGS + LARGE_SKYLIGHT_BUILDINGS + RETIRED_SKYLIGHT_BUILDINGS)
 	_section("smooth")
 	_smooth(arena, models)
 	_section("palette")

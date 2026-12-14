@@ -19,6 +19,7 @@
 
 [node name="school_brutal" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"letterboard"
 building_type = &"school_brutal"
 sign_text = "POOPVILLE HIGH"
 sign_color = Color(0.3, 0.31, 0.33, 1)

@@ -50,8 +50,9 @@ Built as planned: robots are plain server-moved nodes (walk / climb / fall), sen
 games as unreliable snapshots 20 times a second and shown interpolated (0.1 s behind); spawns,
 deaths and the list for a late joiner go out reliably. Doors (2026-12-09, recommended option):
 shut leaves stop robots, and a robot walking into one bumps it open away from itself on the server
-(`DoorSystem.slam`, as a player running into it); robots never climb a leaf. A host rewind past
-that tick can undo the opening, and the robot then simply bumps it again.
+(`DoorSystem.bump`: the push lands in the next rollback tick, as a player running into it would);
+a leaf already wide open doesn't hold them; robots never climb a leaf. A host
+rewind past that tick replays the push with it.
 
 ### More calls made during the build, 2026-12-09 (recommended, **not yet confirmed by keter**)
 | Question | Went with | Rejected, and why |
@@ -88,16 +89,80 @@ About 4,500 to 5,800 triangles each. No reference photos were gathered: download
 in that session, so the designs follow the style kit; gather references if they get a second pass.
 The heavy's fists reach past its hit capsule (about 0.25 m each side).
 
-Robot hit shapes (2026-12-09, recommended option taken): shots at what players see count. Each
-kind may add two upright arm capsules beside its body capsule (`RobotKind.arm_*`), turned with the
-robot's facing at the shooter's moment (the server's history now keeps facing too), counting as
-body hits. The heavy (fists 0.62 m out) and the standard have them; the runner's arms sit inside
-its body capsule. Rejected: slimming the heavy's fists (loses its brute silhouette).
-`robot_view_check` checks the capsules cover each model's arms. Raised arms while climbing are
-not covered (the body capsule still is).
+Robot hit shapes (2026-12-10; keter: "make their hitboxes accurate"; replaces the 2026-12-09 body
+and arm capsules): shots test the robot players see. Each part (body, head, both arms, both legs)
+has a few convex hulls that `robots.py` measures from the model's own pieces, at most 1.8 cm
+outside them, and writes to `modes/scrapyard/robot_hitboxes_data.gd` (never hand-edited);
+`RobotHitboxes` tests rays and the bat's box against them. A shot through a gap misses, as with
+players. **Rejected:** one capsule per limb as the player has (these robots are boxes and drums:
+corners would stick out or be missed).
+
+- One pose for both: `RobotPose` turns the parts from three numbers (stride, swing, climb) that the
+  server moves on, sends in each snapshot (3 bytes a robot) and keeps in its history. Before, each
+  game swung the limbs on its own clock, so the server couldn't know where a limb was. The history
+  is kept per snapshot and blended as the views blend it, so a fast move (arms going up at a wall)
+  is tested as it was shown. The way a climbing robot faces is now the same for shots and views.
+- Views are drawn back by the other players' blending buffer too (`RobotSwarm.ease_buffer`), since
+  the server rewinds robots by the tick those players were seen at.
+- Damage is unchanged: head = the weapon's head damage (a sniper headshot kills), legs = the
+  sniper's low damage, body and arms = body. What counts as the head is now the head itself, not
+  the top 22% of the robot. `ScrapyardTargets.HEADSHOTS` turns headshots off in one place.
+- Grenades and melee still use the kind's whole-body capsule (no change in blast balance).
+- The bat hits robots again: its 2026-12-10 rework tested its box against players only.
+- `robot_hitbox_check` fires rays at the real meshes and at the shapes in six poses per kind: before,
+  36 to 66% of the shots near a robot disagreed with what was seen; now 0.5 to 3.5%, all within the
+  outline's last 4 cm. F4 draws the shapes in games run from the editor.
 
 Robot kills and kill bonuses (2026-12-10, recommended option taken, **not yet confirmed by keter**):
 a robot kill counts like a player kill for the killer's ability kill bonuses (Cooldown on Kill's
 full reset, Reloader, Killstreak; `Combat.credit_kill`). `2026-12-09-cooldown-on-kill.md` doesn't
 say. The kill heal stays for player kills only, since it would change how hard waves are.
 Rejected: no bonuses from robots (Cooldown on Kill and Reloader would do nothing in Scrapyard).
+
+## Smarter robots, 2026-12-10 (**confirmed by keter**: "all recommendations")
+
+| Question | Chosen, as keter read it | Rejected |
+|---|---|---|
+| Who sneaks? | Runners only, about a third of each wave, while the rest push the front | Any robot kind can flank |
+| Sneak tell | Flankers approach slowly and quietly out of your view, then rev up with a sound and sprint from about 8 m | Silent all the way |
+| Target switching | A robot keeps its target until it dies, cloaks or gets out of reach, or until another player damages it or comes much closer, and robots spread evenly across players | Always chase the nearest player |
+| Wall climbing | Every kind climbs whenever the wall is shorter than the stairs, heavies slowly, and robots drop onto players below | Heavies never climb |
+| Extras | Robots surround you instead of queueing in a line, and runners sidestep when shot from range | Only what keter listed; heavies smashing doors open and blocking doorways |
+| Headshots on robots | Same headshot rule as players (as already built) | No headshots on robots |
+| When it kicks in | Ramps up: plain robots in waves 1 and 2, flanking and dodging from wave 3 | Everything from wave 1 |
+
+The numbers are exports on `RobotTactics` (`modes/scrapyard/robot_tactics.gd`), all tunable.
+
+Climbing as built (2026-12-10): after the bake, `ScrapyardClimbs` tries a robot-sized body up, over
+and down every edge of the walking mesh (1 to 2 s, 6 ms a frame, in the first break; wave 1 waits for it on a slower computer), and
+each way found joins the mesh with its cost. The robot follows that exact line, so it can't jam under
+an eave. A route is compared with the stairs-only one and the cheaper wins. This replaces heading
+straight at the target and climbing whatever is in the way, which is left only for spots off the
+mesh. The mesh is baked finer (0.1 m), which joined three rooms that were cut off. No map geometry
+changed. `robot_reach_check`: robots get to every spawn spot of the small map within 40 s.
+
+Edge (2026-12-11): the border's collision is not in the players' mask (the motor holds them in by the
+circle itself), so robots keep to the same circle. One that is far below the floor all the same is
+put back on the routes and counted (`Robot.rescued`, which `robot_reach_check` wants at 0). Off its
+route a robot climbs at most 2.5 m above its target, and nothing when its player is in reach.
+
+Sneaking as built (2026-12-11): from wave 3 a third of a wave are runners, and each sneaks in once
+(`RobotFlank`). It weighs a few ways round to spots behind the player, by length, meters in the
+player's view and not passing close by them; walks there bent over at 4.5 m/s; revs up 0.8 s standing
+still within 8 m and out of view (or within 4 m, anywhere); then sprints at 1.25 times its speed for
+4 s. Being hit, or 25 s of sneaking, makes it rev up where it is. After that it chases as the others
+do. "In view" is 60 degrees either side of the player's aim with no wall between. The pose, and what
+it is up to (`Robot.Act`), go out in the snapshots; the hit shapes follow the pose. The rev-up sound
+(`robot_rev`) is a placeholder like the other sounds.
+
+Surrounding and sidestepping as built (2026-12-11): from wave 1, robots within 6 m of their player
+share the open ground round them evenly (`RobotRing`: 24 sectors, those with floor and no wall in
+between), each at three quarters of its reach, so every one can hit. From wave 3 a runner hit from
+10 m or more jumps about 2 m to either side (`RobotDodge`: 0.3 s at 9 m/s) where there is floor, at
+most every 2.5 s; a sneaking one jumps, then revs up.
+
+Tunable in `RobotTactics`: hold_s, hurt_memory_s, closer_ratio, closer_by, give_up_s, nearer_by,
+fight_range, avoid_s (targets); sneak_speed, sneak_max_s, rev_range, caught_range, rev_s,
+sprint_times, sprint_s, view_half_deg, seen_cost, round_ring, plan_s (sneaking); ring_range,
+dodge_range, dodge_s, dodge_speed, dodge_wait_s (surrounding, sidestepping); wall_detour,
+pounce_drop (climbing). In `ScrapyardWaves`: tricks_from, tricks_share. All are estimates.

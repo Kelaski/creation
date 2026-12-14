@@ -2,10 +2,10 @@ class_name ScrapyardFx
 extends Node3D
 ## Scrapyard's world feedback (render-only, outside rollback): a robot killed by a player bursts
 ## into scrap that tumbles to the ground and shrinks away, with a metal crash where it fell. Robots
-## cleared at a run's end (no killer) just vanish. Placeholder pieces until the robot art pass.
+## cleared at a run's end (no killer) just vanish. A sneaking runner that revs up is heard. Placeholder pieces until the robot art pass.
 
 ## Every Sfx key this plays (ScrapyardHud plays the wave ones).
-const SOUNDS_USED: Array[String] = ["wave_start", "wave_clear", "robot_down"]
+const SOUNDS_USED: Array[String] = ["wave_start", "wave_clear", "robot_down", "robot_rev"]
 const PIECES: int = 12
 const PIECE_LIFE: float = 1.8  ## s a piece lasts
 const SHRINK_S: float = 0.4  ## ...the last of it shrinking away
@@ -41,11 +41,14 @@ func _ready() -> void:
 	_meshes.assign([plate, bolt, gear])
 
 
-## Follows `swarm`'s robot deaths.
+## Follows `swarm`'s robot deaths and rev-ups.
 func bind(swarm: RobotSwarm) -> void:
 	swarm.robot_died.connect(func(_id: int, killer: int, at: Vector3) -> void:
 		if killer != 0:
 			burst(at))
+	swarm.robot_acted.connect(func(_id: int, act: int, at: Vector3) -> void:
+		if act == Robot.Act.REV:
+			Sfx.play_at("robot_rev", at + Vector3.UP * LIFT))
 
 
 ## Scrap flies out from a robot that fell at `at` (its feet), with the crash.

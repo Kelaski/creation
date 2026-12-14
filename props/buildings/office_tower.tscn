@@ -27,6 +27,7 @@
 
 [node name="office_tower" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"channel"
 building_type = &"office_tower"
 sign_text = "NUMBER TWO TOWER"
 sign_color = Color(0.3, 0.31, 0.33, 1)

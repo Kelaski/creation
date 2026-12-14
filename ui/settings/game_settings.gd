@@ -45,9 +45,22 @@ const CROSSHAIR_PRESETS: Array[Color] = [
 	Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(0, 1, 1), Color(1, 1, 1),
 ]
 const UI_BASE: Vector2 = Vector2(1152, 648)  ## the canvas the UI is laid out for (project stretch size)
-const UI_GROWTH: float = 0.6  ## the UI grows as (window height / 648) ^ this: 1080p x1.36, 1440p x1.61, 4K x2.06
-const UI_SCALE_MIN: float = 0.75
+const UI_REF_HEIGHT: float = 1080.0  ## the window height the UI is tuned at
+const UI_REF_SCALE: float = 1.2  ## canvas-to-window scale at UI_REF_HEIGHT (keter, 2026-12-11: about 12% smaller than the old 1.36)
+const UI_SCALE_MIN: float = 0.5
 const UI_SCALE_MAX: float = 1.25
+## Interface > Sizes (docs/decisions/2026-12-11-ui-scaling-settings.md): a size per screen, times the
+## overall size. A screen stops growing once it would no longer fit (MenuFrame.scale_for).
+const SCREEN_SIZES: Dictionary = {
+	&"size_main_menu": "Main menu and pause menu",
+	&"size_lobby": "Lobby",
+	&"size_settings": "Settings",
+	&"size_loadout": "Loadout picker (in a match)",
+	&"size_scoreboard": "Scoreboard",
+	&"size_hud": "HUD",
+}
+const SCREEN_SIZE_MIN: float = 0.5
+const SCREEN_SIZE_MAX: float = 1.5
 ## Damage numbers' and name tags' sizes, times their own base sizes (DamageNumbers.font_size,
 ## NameTags.font_size). Both start at 125%.
 const DAMAGE_NUMBER_SIZE_MIN: float = 0.5
@@ -56,7 +69,7 @@ const DAMAGE_NUMBER_SIZE_DEFAULT: float = 1.25
 const NAME_TAG_SIZE_MIN: float = 0.5
 const NAME_TAG_SIZE_MAX: float = 4.0
 const NAME_TAG_SIZE_DEFAULT: float = 1.25
-## The minimap's options (Interface tab), after Counter-Strike 2's radar: its size on screen
+## The minimap's options (HUD > Minimap), after Counter-Strike 2's radar: its size on screen
 ## (cl_hud_radar_scale), map zoom (cl_radar_scale), turning with you or north up (cl_radar_rotate),
 ## centered on you or the whole arena (cl_radar_always_centered), player marker size
 ## (cl_radar_icon_scale_min), plus its shape and opacity.
@@ -74,6 +87,9 @@ const CROSSHAIR_THICKNESS_MAX: float = 12.0
 const CROSSHAIR_GAP_MIN: float = -5.0
 const CROSSHAIR_GAP_MAX: float = 40.0
 const CROSSHAIR_OPACITY_MIN: float = 0.1
+const RING_GAP_MAX: float = 40.0
+const RING_WIDTH_MIN: float = 1.0
+const RING_WIDTH_MAX: float = 12.0
 const CROSSHAIR_CODE_PREFIX: String = "XH1-"
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
@@ -98,7 +114,7 @@ static var sensitivity: float = 0.10  ## degrees of turn per pixel (as PlayerInp
 static var ads_sensitivity: float = 1.0  ## multiplier while aiming
 static var invert_y: bool = false
 static var toggle_crouch: bool = false
-static var mouse_strafe: bool = false
+static var manual_wallrun: bool = false
 static var fov: float = 100.0
 static var weapon_fov: float = 100.0
 static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
@@ -108,6 +124,8 @@ static var max_fps: int = 0
 static var render_scale: float = 1.0
 ## How big menus and the HUD are, on top of the size picked for the window (ui_scale_for).
 static var ui_scale: float = 1.0
+## Each screen's own size on top of ui_scale (Interface > Sizes), by setting name; see SCREEN_SIZES.
+static var screen_sizes: Dictionary = {}
 static var shadows: int = 1  ## 0 low, 1 medium, 2 high
 static var antialiasing: int = 3  ## VideoQuality.ANTIALIASING (MSAA 2x + FXAA)
 static var upscaler: int = 0  ## VideoQuality.UPSCALERS, used when the render scale is under 100%
@@ -134,11 +152,22 @@ static var volume_music: float = 1.0
 static var crosshair_style: int = 0
 static var crosshair_color: Color = Color(0, 1, 0)
 static var crosshair_opacity: float = 1.0
-static var crosshair_length: float = 8.0  ## px
-static var crosshair_thickness: float = 2.0  ## px
-static var crosshair_gap: float = 4.0  ## px with no spread
+## Sizes are in units of 1.36 pixels at 1080p, the same share of every screen (Crosshair.unit_for).
+static var crosshair_length: float = 8.0
+static var crosshair_thickness: float = 2.0
+static var crosshair_gap: float = 4.0  ## with no spread
 static var crosshair_dot: bool = false
 static var crosshair_t: bool = false  ## no top arm
+static var crosshair_ring: bool = false  ## a ring round the crosshair fills over reloads and re-chambering
+static var crosshair_ring_gap: float = 8.0  ## from the crosshair's outer end to the ring
+static var crosshair_ring_width: float = 3.0
+static var crosshair_ring_opacity: float = 1.0
+static var crosshair_ring_track: float = 0.25  ## how visible the part still to go is (share of the ring's opacity)
+static var crosshair_ring_empties: bool = false  ## starts full and runs out, instead of filling
+static var crosshair_ring_outline: bool = true  ## in the crosshair's outline color
+static var crosshair_ring_own_color: bool = false  ## crosshair_ring_color, not the crosshair's
+static var crosshair_ring_color: Color = Color(1, 1, 1)
+static var crosshair_scope_dot: bool = true  ## a red dot in the middle of the sniper's scope
 static var crosshair_outline: int = 1  ## Crosshair.Outline: 0 off, 1 full, 2 half
 static var crosshair_outline_color: Color = Color(0, 0, 0)
 ## Bumped on every change, so a crosshair on screen knows to redraw.
@@ -152,12 +181,14 @@ static var _defaults: Dictionary = {}
 
 ## A setting by name (the settings screen's rows).
 static func value(setting: StringName) -> Variant:
+	if SCREEN_SIZES.has(setting):
+		return float(screen_sizes.get(setting, 1.0))
 	match setting:
 		&"sensitivity": return sensitivity
 		&"ads_sensitivity": return ads_sensitivity
 		&"invert_y": return invert_y
 		&"toggle_crouch": return toggle_crouch
-		&"mouse_strafe": return mouse_strafe
+		&"manual_wallrun": return manual_wallrun
 		&"fov": return fov
 		&"weapon_fov": return weapon_fov
 		&"window_mode": return window_mode
@@ -199,6 +230,16 @@ static func value(setting: StringName) -> Variant:
 		&"crosshair_outline_color": return crosshair_outline_color
 		&"crosshair_dot": return crosshair_dot
 		&"crosshair_t": return crosshair_t
+		&"crosshair_ring": return crosshair_ring
+		&"crosshair_ring_gap": return crosshair_ring_gap
+		&"crosshair_ring_width": return crosshair_ring_width
+		&"crosshair_ring_opacity": return crosshair_ring_opacity
+		&"crosshair_ring_track": return crosshair_ring_track
+		&"crosshair_ring_empties": return crosshair_ring_empties
+		&"crosshair_ring_outline": return crosshair_ring_outline
+		&"crosshair_ring_own_color": return crosshair_ring_own_color
+		&"crosshair_ring_color": return crosshair_ring_color
+		&"crosshair_scope_dot": return crosshair_scope_dot
 		&"crosshair_r": return crosshair_color.r8
 		&"crosshair_g": return crosshair_color.g8
 		&"crosshair_b": return crosshair_color.b8
@@ -208,12 +249,15 @@ static func value(setting: StringName) -> Variant:
 
 static func set_value(setting: StringName, v: Variant) -> void:
 	revision += 1
+	if SCREEN_SIZES.has(setting):
+		screen_sizes[setting] = clampf(float(v), SCREEN_SIZE_MIN, SCREEN_SIZE_MAX)
+		return
 	match setting:
 		&"sensitivity": sensitivity = float(v)
 		&"ads_sensitivity": ads_sensitivity = float(v)
 		&"invert_y": invert_y = bool(v)
 		&"toggle_crouch": toggle_crouch = bool(v)
-		&"mouse_strafe": mouse_strafe = bool(v)
+		&"manual_wallrun": manual_wallrun = bool(v)
 		&"fov": fov = float(v)
 		&"weapon_fov": weapon_fov = float(v)
 		&"window_mode": window_mode = clampi(int(v), 0, VideoQuality.WINDOW_MODES.size() - 1)
@@ -255,56 +299,54 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"crosshair_outline_color": crosshair_outline_color = v as Color
 		&"crosshair_dot": crosshair_dot = bool(v)
 		&"crosshair_t": crosshair_t = bool(v)
+		&"crosshair_ring": crosshair_ring = bool(v)
+		&"crosshair_ring_gap": crosshair_ring_gap = clampf(float(v), 0.0, RING_GAP_MAX)
+		&"crosshair_ring_width": crosshair_ring_width = clampf(float(v), RING_WIDTH_MIN, RING_WIDTH_MAX)
+		&"crosshair_ring_opacity": crosshair_ring_opacity = clampf(float(v), CROSSHAIR_OPACITY_MIN, 1.0)
+		&"crosshair_ring_track": crosshair_ring_track = clampf(float(v), 0.0, 1.0)
+		&"crosshair_ring_empties": crosshair_ring_empties = bool(v)
+		&"crosshair_ring_outline": crosshair_ring_outline = bool(v)
+		&"crosshair_ring_own_color": crosshair_ring_own_color = bool(v)
+		&"crosshair_ring_color": crosshair_ring_color = v as Color
+		&"crosshair_scope_dot": crosshair_scope_dot = bool(v)
 		&"crosshair_r": crosshair_color.r8 = clampi(int(v), 0, 255)
 		&"crosshair_g": crosshair_color.g8 = clampi(int(v), 0, 255)
 		&"crosshair_b": crosshair_color.b8 = clampi(int(v), 0, 255)
 		_: push_error("GameSettings: no setting %s" % setting)
 
 
+## Every plain setting's default (the crosshair and the bindings have their own resets). The
+## settings screen's "Reset tab to defaults" puts a tab's settings back from here.
+const DEFAULTS: Dictionary = {
+	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
+	&"toggle_crouch": false, &"manual_wallrun": false,
+	&"fov": 100.0, &"weapon_fov": 100.0,
+	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
+	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
+	&"glow": true, &"ssao": 1,
+	&"show_sprays": true, &"show_speedometer": true,
+	&"damage_number_size": DAMAGE_NUMBER_SIZE_DEFAULT, &"name_tag_size": NAME_TAG_SIZE_DEFAULT,
+	&"show_debug_stats": false,
+	&"minimap_show": true, &"minimap_size": 1.0, &"minimap_zoom": 1.0, &"minimap_rotate": true,
+	&"minimap_centered": true, &"minimap_icon_scale": 1.0, &"minimap_shape": 0, &"minimap_opacity": 0.9,
+	&"volume_master": 1.0, &"volume_sfx": 1.0, &"volume_music": 1.0,
+	&"size_main_menu": 1.0, &"size_lobby": 1.0, &"size_settings": 1.0, &"size_loadout": 1.0,
+	&"size_scoreboard": 1.0, &"size_hud": 1.0,
+}
+
+
 ## Every value back to its default and every action back to the project's bindings.
 static func reset() -> void:
-	sensitivity = 0.10
-	ads_sensitivity = 1.0
-	invert_y = false
-	toggle_crouch = false
-	mouse_strafe = false
-	fov = 100.0
-	weapon_fov = 100.0
-	window_mode = 0
-	monitor = -1
-	vsync = true
-	max_fps = 0
-	render_scale = 1.0
-	ui_scale = 1.0
-	shadows = 1
-	antialiasing = 3
-	upscaler = 0
-	brightness = 1.0
-	glow = true
-	ssao = 1
-	show_sprays = true
-	show_speedometer = true
-	damage_number_size = DAMAGE_NUMBER_SIZE_DEFAULT
-	name_tag_size = NAME_TAG_SIZE_DEFAULT
-	show_debug_stats = false
-	reset_minimap()
-	volume_master = 1.0
-	volume_sfx = 1.0
-	volume_music = 1.0
+	for setting: StringName in DEFAULTS:
+		set_value(setting, DEFAULTS[setting])
 	reset_crosshair()
 	reset_bindings()
 
 
 static func reset_minimap() -> void:
-	revision += 1
-	minimap_show = true
-	minimap_size = 1.0
-	minimap_zoom = 1.0
-	minimap_rotate = true
-	minimap_centered = true
-	minimap_icon_scale = 1.0
-	minimap_shape = 0
-	minimap_opacity = 0.9
+	for setting: StringName in DEFAULTS:
+		if String(setting).begins_with("minimap_"):
+			set_value(setting, DEFAULTS[setting])
 
 
 static func reset_crosshair() -> void:
@@ -317,6 +359,16 @@ static func reset_crosshair() -> void:
 	crosshair_gap = 4.0
 	crosshair_dot = false
 	crosshair_t = false
+	crosshair_ring = false
+	crosshair_ring_gap = 8.0
+	crosshair_ring_width = 3.0
+	crosshair_ring_opacity = 1.0
+	crosshair_ring_track = 0.25
+	crosshair_ring_empties = false
+	crosshair_ring_outline = true
+	crosshair_ring_own_color = false
+	crosshair_ring_color = Color(1, 1, 1)
+	crosshair_scope_dot = true
 	crosshair_outline = 1
 	crosshair_outline_color = Color(0, 0, 0)
 
@@ -370,7 +422,7 @@ static func load_file() -> void:
 	ads_sensitivity = float(cfg.get_value("controls", "ads_sensitivity", ads_sensitivity))
 	invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 	toggle_crouch = bool(cfg.get_value("controls", "toggle_crouch", toggle_crouch))
-	mouse_strafe = bool(cfg.get_value("controls", "mouse_strafe", mouse_strafe))
+	manual_wallrun = bool(cfg.get_value("controls", "manual_wallrun", manual_wallrun))
 	fov = float(cfg.get_value("video", "fov", fov))
 	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
@@ -381,6 +433,8 @@ static func load_file() -> void:
 	max_fps = int(cfg.get_value("video", "max_fps", max_fps))
 	render_scale = float(cfg.get_value("video", "render_scale", render_scale))
 	ui_scale = float(cfg.get_value("video", "ui_scale", ui_scale))
+	for k: StringName in SCREEN_SIZES:
+		screen_sizes[k] = float(cfg.get_value("interface", String(k), value(k)))
 	shadows = int(cfg.get_value("video", "shadows", shadows))
 	antialiasing = int(cfg.get_value("video", "antialiasing", antialiasing))
 	upscaler = int(cfg.get_value("video", "upscaler", upscaler))
@@ -415,6 +469,17 @@ static func load_file() -> void:
 	crosshair_outline_color = oc if oc is Color else crosshair_outline_color
 	crosshair_dot = bool(cfg.get_value("crosshair", "dot", crosshair_dot))
 	crosshair_t = bool(cfg.get_value("crosshair", "t_style", crosshair_t))
+	crosshair_ring = bool(cfg.get_value("crosshair", "reload_ring", crosshair_ring))
+	crosshair_ring_gap = float(cfg.get_value("crosshair", "ring_gap", crosshair_ring_gap))
+	crosshair_ring_width = float(cfg.get_value("crosshair", "ring_width", crosshair_ring_width))
+	crosshair_ring_opacity = float(cfg.get_value("crosshair", "ring_opacity", crosshair_ring_opacity))
+	crosshair_ring_track = float(cfg.get_value("crosshair", "ring_track", crosshair_ring_track))
+	crosshair_ring_empties = bool(cfg.get_value("crosshair", "ring_empties", crosshair_ring_empties))
+	crosshair_ring_outline = bool(cfg.get_value("crosshair", "ring_outline", crosshair_ring_outline))
+	crosshair_ring_own_color = bool(cfg.get_value("crosshair", "ring_own_color", crosshair_ring_own_color))
+	var rc: Variant = cfg.get_value("crosshair", "ring_color", crosshair_ring_color)
+	crosshair_ring_color = rc if rc is Color else crosshair_ring_color
+	crosshair_scope_dot = bool(cfg.get_value("crosshair", "scope_dot", crosshair_scope_dot))
 	clamp_values()
 	if cfg.has_section("bindings"):
 		for key: String in cfg.get_section_keys("bindings"):
@@ -438,7 +503,7 @@ static func save() -> void:
 	cfg.set_value("controls", "ads_sensitivity", ads_sensitivity)
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
-	cfg.set_value("controls", "mouse_strafe", mouse_strafe)
+	cfg.set_value("controls", "manual_wallrun", manual_wallrun)
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "weapon_fov", weapon_fov)
 	cfg.set_value("video", "window_mode", window_mode)
@@ -447,6 +512,8 @@ static func save() -> void:
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "ui_scale", ui_scale)
+	for k: StringName in SCREEN_SIZES:
+		cfg.set_value("interface", String(k), value(k))
 	cfg.set_value("video", "shadows", shadows)
 	cfg.set_value("video", "antialiasing", antialiasing)
 	cfg.set_value("video", "upscaler", upscaler)
@@ -479,6 +546,16 @@ static func save() -> void:
 	cfg.set_value("crosshair", "outline_color", crosshair_outline_color)
 	cfg.set_value("crosshair", "dot", crosshair_dot)
 	cfg.set_value("crosshair", "t_style", crosshair_t)
+	cfg.set_value("crosshair", "reload_ring", crosshair_ring)
+	cfg.set_value("crosshair", "ring_gap", crosshair_ring_gap)
+	cfg.set_value("crosshair", "ring_width", crosshair_ring_width)
+	cfg.set_value("crosshair", "ring_opacity", crosshair_ring_opacity)
+	cfg.set_value("crosshair", "ring_track", crosshair_ring_track)
+	cfg.set_value("crosshair", "ring_empties", crosshair_ring_empties)
+	cfg.set_value("crosshair", "ring_outline", crosshair_ring_outline)
+	cfg.set_value("crosshair", "ring_own_color", crosshair_ring_own_color)
+	cfg.set_value("crosshair", "ring_color", crosshair_ring_color)
+	cfg.set_value("crosshair", "scope_dot", crosshair_scope_dot)
 	for action: StringName in _bindings:
 		var parts: PackedStringArray = PackedStringArray()
 		for e: Variant in _bindings[action] as Array:
@@ -495,6 +572,8 @@ static func clamp_values() -> void:
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
+	for k: StringName in SCREEN_SIZES:
+		screen_sizes[k] = clampf(float(value(k)), SCREEN_SIZE_MIN, SCREEN_SIZE_MAX)
 	minimap_size = clampf(minimap_size, MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
 	minimap_zoom = clampf(minimap_zoom, MINIMAP_ZOOM_MIN, MINIMAP_ZOOM_MAX)
 	minimap_icon_scale = clampf(minimap_icon_scale, MINIMAP_ICON_MIN, MINIMAP_ICON_MAX)
@@ -518,6 +597,10 @@ static func clamp_values() -> void:
 	crosshair_length = clampf(crosshair_length, 0.0, CROSSHAIR_LENGTH_MAX)
 	crosshair_thickness = clampf(crosshair_thickness, CROSSHAIR_THICKNESS_MIN, CROSSHAIR_THICKNESS_MAX)
 	crosshair_gap = clampf(crosshair_gap, CROSSHAIR_GAP_MIN, CROSSHAIR_GAP_MAX)
+	crosshair_ring_gap = clampf(crosshair_ring_gap, 0.0, RING_GAP_MAX)
+	crosshair_ring_width = clampf(crosshair_ring_width, RING_WIDTH_MIN, RING_WIDTH_MAX)
+	crosshair_ring_opacity = clampf(crosshair_ring_opacity, CROSSHAIR_OPACITY_MIN, 1.0)
+	crosshair_ring_track = clampf(crosshair_ring_track, 0.0, 1.0)
 	crosshair_outline = clampi(crosshair_outline, 0, CROSSHAIR_OUTLINES.size() - 1)
 
 
@@ -551,16 +634,18 @@ static func apply_video() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 
 
-## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items). Plain
-## stretching makes it a fixed share of the screen, so it looks huge on a big monitor; instead it
-## grows slower than the window (UI_GROWTH), times the player's UI scale, and never so big that
-## less than 1152 x 648 of canvas fits. Returns the canvas-to-window scale for a window size.
+## The UI is laid out for a 1152 x 648 canvas and the project stretches it (canvas_items, expand).
+## Resolution independent, like Unreal's "shortest side" DPI rule and Unity's Canvas Scaler matched to
+## height: the UI is a fixed share of the window's height (1080p x1.2, 1440p x1.6, 4K x2.4), so it
+## looks the same at every resolution and an ultrawide sizes it like the 16:9 screen of the same
+## height. Times the player's UI scale, and never so big that less than 1152 x 648 of canvas fits
+## (docs/decisions/2026-12-11-ui-scaling-settings.md). Returns the canvas-to-window scale.
 static func ui_scale_for(window: Vector2, user: float) -> float:
 	var stretch: float = minf(window.x / UI_BASE.x, window.y / UI_BASE.y)
 	if stretch <= 0.0:
 		return 1.0
-	var wanted: float = pow(window.y / UI_BASE.y, UI_GROWTH) * user
-	return clampf(wanted, stretch * 0.5, stretch)
+	var wanted: float = window.y / UI_REF_HEIGHT * UI_REF_SCALE * user
+	return minf(wanted, stretch)
 
 
 ## Sets the root window's content scale factor so the UI ends up ui_scale_for() big.

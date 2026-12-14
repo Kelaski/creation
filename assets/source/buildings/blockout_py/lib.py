@@ -352,11 +352,14 @@ def dome_pts(cx, cz, r, y0, sides=24, rings=8):
     return pts
 
 
-def empty(name, p, yaw_deg=0.0):
+def empty(name, p, yaw_deg=0.0, lean_deg=0.0):
+    """lean_deg: for a marker on a slanted wall (a Sign on a leaning front), the wall's lean from
+    plumb: + when its top leans out towards the marker's readable side. A thing mounted there
+    then lies in the wall's plane (mounted things match their surface)."""
     ob = bpy.data.objects.new(name, None)
     ob.empty_display_size = 0.5
     ob.location = g2b(p)
-    ob.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+    ob.rotation_euler = (math.radians(-lean_deg), 0.0, math.radians(yaw_deg))
     S["coll"].objects.link(ob)
     return ob
 

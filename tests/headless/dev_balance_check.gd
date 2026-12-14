@@ -241,6 +241,21 @@ func _run_screen() -> void:
 	await _frames(2)
 	var button := room.find_child("DevBalancing", true, false) as Button
 	_check(button != null and button.text == "Dev Balancing", "lobby room: a Dev Balancing button")
+	# Layout (keter, 2026-12-11): players/loadout, then the match bar, then the action bar, ordered
+	# Leave, Settings, Invite, spacer, Dev Balancing, Join match, Ready, Start.
+	var root_names: Array[String] = []
+	for c: Node in room.get_node(^"Margin/Root").get_children():
+		root_names.append(str(c.name))
+	_check(root_names.find("Columns") < root_names.find("MatchBar") and root_names.find("MatchBar") < root_names.find("Bar"),
+			"the match bar sits under the players and loadout, above the action bar (%s)" % [root_names])
+	var bar_names: Array[String] = []
+	for c: Node in room.get_node(^"Margin/Root/Bar/Buttons").get_children():
+		bar_names.append(str(c.name))
+	_check(bar_names == ["Leave", "Settings", "Invite", "InviteNote", "DevBalancing", "JoinMatch", "Ready", "Start"],
+			"action bar order (%s)" % [bar_names])
+	var match_button := room.get_node(^"%ChangeMatch") as Button
+	_check(match_button.get_index() == 0 and match_button.text == "Match Settings" and not match_button.disabled,
+			"the match bar starts with the host's Match Settings button")
 	if button == null:
 		room.queue_free()
 		return

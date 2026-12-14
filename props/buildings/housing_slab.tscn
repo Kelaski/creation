@@ -12,6 +12,7 @@
 
 [node name="housing_slab" type="Node3D"]
 script = ExtResource("1_bld")
+sign_style = &"cast"
 building_type = &"housing_slab"
 sign_text = "FLATULENCE FLATS"
 sign_color = Color(0.3, 0.31, 0.33, 1)

@@ -240,6 +240,22 @@ func host(port: int) -> Error:
 	return OK
 
 
+## Training (docs/decisions/2026-12-11-training-lobby-news.md): the player's own game, with no Steam
+## and nobody else. A real server, as netfox's clock needs one, but on this PC's loopback only, on a
+## free port, and refusing every connection.
+func host_training() -> Error:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	peer.set_bind_ip(LOCAL_ADDRESS)
+	var err: Error = peer.create_server(0, 1)
+	if err != OK:
+		failed.emit("Couldn't start Training (%s)" % error_string(err))
+		return err
+	peer.refuse_new_connections = true
+	_start_host(peer)
+	return OK
+
+
 ## Prototype of a server process's connection (docs/decisions/2026-12-02-local-server.md): one
 ## DualPeer listening on two ENet ports, the second standing in for Steam. Joiners may come
 ## through either. Run with --dual-port=<n> (net_check's "combat-dual" mode).

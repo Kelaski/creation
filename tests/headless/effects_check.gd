@@ -26,6 +26,7 @@ func _ready() -> void:
 	_nothing_new_on_repoll()
 	_shotgun_tracer_per_end()
 	await _tracer_follows_muzzle()
+	await _sniper_trail_lingers()
 	await _other_players_shot()
 	_recoil_nudges_pitch()
 	_blast_on_burst()
@@ -66,6 +67,33 @@ func _tracer_follows_muzzle() -> void:
 	_check(tr.visible and tail.distance_to(muzzle) < 0.2, "the tracer's tail follows the muzzle as the gun moves (%.3f m apart)" % tail.distance_to(muzzle))
 	_fx.tracer_speed = Effects.TRACER_SPEED
 	_check(Effects.TRACER_SPEED >= 1000.0, "tracers are quick: hitscan streaks do not hang in the air")
+	_clear()
+
+
+## The sniper's streak stays as a trail that thins out after it lands; the AR's is gone at once.
+func _sniper_trail_lingers() -> void:
+	for id: String in ["ar", "sniper"]:
+		_clear()
+		_p.weapon.weapon_id = id
+		_fire(9 if id == "ar" else 10)
+		var frames: int = 0
+		var first_width: float = 0.0
+		var last_width: float = 0.0
+		while _count(&"fx_tracer") > 0 and frames < 240:
+			await get_tree().process_frame
+			frames += 1
+			var tr := get_tree().get_first_node_in_group(&"fx_tracer") as MeshInstance3D
+			if tr != null and tr.visible:
+				last_width = tr.global_transform.basis.x.length()
+				first_width = maxf(first_width, last_width)
+		var shown: float = frames / 60.0  # run_headless.sh's fixed step
+		if id == "ar":
+			_check(shown < 0.35, "the AR's tracer is gone at once (%.2f s)" % shown)
+		else:
+			var linger: float = Effects.TRACER_LINGER["sniper"]
+			_check(shown > linger and shown < linger + 0.35, "the sniper's trail stays about %.2f s more (%.2f s)" % [linger, shown])
+			_check(last_width < first_width * 0.5, "...thinning out to nothing (%.2f of its width at the end)" % (last_width / maxf(first_width, 0.001)))
+	_p.weapon.weapon_id = "ar"
 	_clear()
 
 

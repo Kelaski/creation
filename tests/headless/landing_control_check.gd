@@ -25,11 +25,11 @@ func _ready() -> void:
 	await _bhop_keeps_speed("grip")
 	await _crouch_landing_slides("grip")
 
-	t.grippy_ground = false  # the old movement, as it was
+	t.grippy_ground = false  # the old movement, as it was (1.98 and 1.21 m until 2026-12-11, when right alone became a sprint)
 	var old_r: float = await _land_carry(7.4, Vector2(1, 0))
-	_check(absf(old_r - 1.98) <= 0.05, "old: landing at 7.4 m/s, then right: %.2f m on forward (was 1.98)" % old_r)
+	_check(absf(old_r - 2.12) <= 0.05, "old: landing at 7.4 m/s, then right: %.2f m on forward (was 2.12)" % old_r)
 	var old_g: float = await _ground_carry(Vector2(1, 0))
-	_check(absf(old_g - 1.21) <= 0.05, "old: sprint, then right: %.2f m on forward (was 1.21)" % old_g)
+	_check(absf(old_g - 0.59) <= 0.05, "old: sprint, then right: %.2f m on forward (was 0.59)" % old_g)
 	await _bhop_keeps_speed("old")
 	t.grippy_ground = true
 	_finish()

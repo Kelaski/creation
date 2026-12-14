@@ -39,11 +39,12 @@ const PROPS: Dictionary = {
 	# Rim billboards: base center origin, board faces -Z, width export (default 10 m) scales X.
 	"billboard": {"solid": true, "size": Vector3(10.0, 7.0, 1.0)},
 	"welcome_sign": {"solid": true, "size": Vector3(10.0, 7.7, 1.2)},
-	# Park kit (GPF): base center origin. The lamp, table, statue and gazebo are solid; the bed,
+	# Park kit (GPF): base center origin. The lamp, table, statues and gazebo are solid; the bed,
 	# hedge, bin and bush are low or soft and stay walk-through.
 	"park_lamp": {"solid": true, "size": Vector3(0.4, 3.7, 0.34)},
 	"picnic_table": {"solid": true, "size": Vector3(1.8, 0.9, 1.6)},
 	"statue": {"solid": true, "size": Vector3(1.44, 3.83, 1.44)},
+	"selfie_statue": {"solid": true, "size": Vector3(1.44, 3.83, 1.44)},
 	"gazebo": {"solid": true, "size": Vector3(4.22, 7.06, 4.86)},
 	"flower_bed": {"solid": false, "size": Vector3(2.6, 0.6, 1.3)},
 	"hedge": {"solid": false, "size": Vector3(3.1, 1.0, 1.0)},

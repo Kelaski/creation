@@ -174,9 +174,9 @@ func _run() -> void:
 	var room := _main.current_screen() as LobbyRoom
 	_check(room.row_count() == 1, "the lobby room has one player row (%d)" % room.row_count())
 	_check(not (room.get_node(^"%Invite") as Button).visible, "Invite friends is hidden outside a Steam lobby")
-	# Settings sits at the left end of the ready-up bar and opens the settings screen over the lobby
+	# Settings sits second in the ready-up bar, after Leave, and opens the settings screen over the lobby
 	var lobby_settings := room.get_node_or_null(^"%Settings") as Button
-	_check(lobby_settings != null and lobby_settings.get_index() == 0 and lobby_settings.get_parent() == room.get_node(^"%Ready").get_parent(), "the lobby bar has a Settings button at its left end")
+	_check(lobby_settings != null and lobby_settings.get_index() == 1 and lobby_settings.get_parent() == room.get_node(^"%Ready").get_parent(), "the lobby bar has a Settings button right after Leave")
 	if lobby_settings != null:
 		lobby_settings.pressed.emit()
 		await get_tree().process_frame

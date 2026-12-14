@@ -178,9 +178,11 @@ func _exit_tree() -> void:
 		lobby.disconnect(&"changed", apply_color)
 
 
-## The body takes this player's lobby color, or in tag its team's (render-only, not rollback state).
+## The body and the first-person hands take this player's lobby color, or in tag its team's
+## (render-only, not rollback state).
 func apply_color() -> void:
 	visuals.set_color(body_color())
+	view_model.set_hand_color(body_color())
 
 
 func body_color() -> Color:

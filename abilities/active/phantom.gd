@@ -28,6 +28,10 @@ func switch_off(slots: AbilitySlots, _motor: Motor) -> bool:
 	return true
 
 
+func cools_after(slots: AbilitySlots) -> bool:
+	return slots.phasing > 0.0
+
+
 ## Stuck inside something after the time: full until you're out.
 func duration_fraction(slots: AbilitySlots) -> float:
 	if slots.phasing <= 0.0 or time <= 0.0:
@@ -47,4 +51,4 @@ func tick(slots: AbilitySlots, motor: Motor, _input: PlayerInput, delta: float) 
 	else:
 		slots.phasing = 0.0
 		slots.phase_stuck = false
-		slots.active_cd = cd
+		slots.start_cooldown()

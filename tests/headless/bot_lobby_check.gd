@@ -124,6 +124,34 @@ func _run() -> void:
 	_check(_bots(h).is_empty(), "Scrapyard has no bots")
 	h.set_mode("ffa")
 	_check(_bots(h).size() == 9, "...and they return with a mode that has them")
+	_check("training" in h.NO_BOT_MODES, "Training has no bots (its targets are dummies)")
+	await _run_room()
+
+
+## The host's Change panel has the bots' settings, and the lobby's one-line summary shows them.
+func _run_room() -> void:
+	var entry: Dictionary = {"weapon": "ar", "active": "", "passive": "", "in_match": false, "ready": false, "steam_id": 0}
+	var bot: Dictionary = entry.merged({"name": "Rusty", "bot": true, "bot_level": "hard", "lobby_ready": true})
+	Lobby._apply_snapshot({"phase": 0, "settings": Lobby.settings.merged({"mode": "ffa", "time_of_day": "random", "tod_cycle": true, "bot_fill": 2, "bot_level": "hard"}, true),
+		"owner": 1, "roster": {1: entry.merged({"name": "Hosty"}), Bots.FIRST_ID: bot}})
+	var room := (load("res://ui/main/lobby_room.tscn") as PackedScene).instantiate() as LobbyRoom
+	add_child(room)
+	await _frames(2)
+	var panel: Control = room.get_node(^"%MatchPanel")
+	var fill := panel.find_child("BotFill", true, false) as SpinBox
+	var level := panel.find_child("BotLevel", true, false) as OptionButton
+	_check(fill != null and fill.value == 2.0 and level != null and level.text == "Hard", "the Change panel has the bots' number and level")
+	_check(room.match_summary().ends_with("Random start time · Day/night cycle · Bots fill to 2 (Hard)"), "the summary has the bots and the start time (%s)" % room.match_summary())
+	_check(room.get_node(^"%Players").find_children("*", "MenuButton", true, false).is_empty(), "a bot has no Kick menu")
+	Lobby.settings["tod_cycle"] = false
+	Lobby.settings["bot_fill"] = 0
+	_check(room.match_summary().ends_with("Random time"), "no cycle and no bots: neither is in the summary (%s)" % room.match_summary())
+	Lobby.settings["mode"] = "scrapyard"
+	Lobby.settings["bot_fill"] = 2
+	room.refresh()
+	_check(not fill.is_visible_in_tree() and not (fill.get_parent() as Control).visible and not "Bots" in room.match_summary(), "Scrapyard shows no bot settings")
+	room.queue_free()
+	Lobby.reset()
 
 
 func _branch(branch_name: String) -> Node:

@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Debug statistics in the top-left corner (for playtests, 2026-12-03): this game's frame rate and
 ## frame times, netfox's cost per frame and how many ticks it re-simulates, the connection (ping,
 ## jitter, loss where the transport reports it), how far behind other players are drawn and how late
-## each player's inputs reach the server, and the server's own numbers. Shown by the Interface
+## each player's inputs reach the server, and the server's own numbers. Shown by the General tab
 ## setting "Show debug stats" (GameSettings.show_debug_stats, off by default); F3 flips that setting.
 ##
 ## Main makes one at /root/Main/DebugStats in every game, the server process too: the server

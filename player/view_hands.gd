@@ -11,7 +11,7 @@ extends RefCounted
 ## drawn like the gun (ViewModel's layer and shader). Only your own view: others see the body's arms.
 
 const RADIUS: float = 0.045  ## m: a 9 cm ball, a bit bigger than a fist
-const COLOR: Color = Color(0.93, 0.91, 0.86)  ## off-white cartoon glove
+const COLOR: Color = Color(0.93, 0.91, 0.86)  ## off-white, until the player's color is known (ViewModel.set_hand_color)
 const REACH_TIME: float = 0.12  ## s from one hold to the next
 const HANDS: Array[StringName] = [&"R", &"L"]
 ## A binding's part naming a point in your view (the head's frame) instead of on the gun: the left

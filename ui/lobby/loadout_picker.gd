@@ -8,6 +8,11 @@ extends VBoxContainer
 
 signal loadout_changed(weapon: String, active: String, passive: String)
 
+## Smaller than the menus' own buttons and text, so the lobby shows all three rows at 1080p.
+const FONT_SIZE: int = 15
+const PAD_X: float = 10.0
+const PAD_Y: float = 5.0
+
 var _weapon: String = Lobby.DEFAULT_LOADOUT
 var _active: String = ""
 var _passive: String = ""
@@ -20,6 +25,7 @@ var _info: Dictionary = {}  ## kind -> the Label under its row
 
 
 func _ready() -> void:
+	theme = _compact_theme()
 	_fill("weapon", _weapon_row, Loadout.weapons())
 	_fill("active", _active_row, Loadout.actives())
 	_fill("passive", _passive_row, Loadout.passives())
@@ -33,6 +39,22 @@ func _ready() -> void:
 		move_child(info, row.get_index() + 1)
 		_info[kind] = info
 	select(_weapon, _active, _passive)
+
+
+## The game's buttons and labels at the picker's size; the rest comes from the game's theme.
+static func _compact_theme() -> Theme:
+	var base: Theme = ThemeDB.get_default_theme()
+	var t := Theme.new()
+	for type: StringName in [&"Button", &"Label"]:
+		t.set_font_size(&"font_size", type, FONT_SIZE)
+	for state: StringName in base.get_stylebox_list(&"Button"):
+		var box: StyleBox = base.get_stylebox(state, &"Button").duplicate() as StyleBox
+		box.content_margin_left = PAD_X
+		box.content_margin_right = PAD_X
+		box.content_margin_top = PAD_Y
+		box.content_margin_bottom = PAD_Y
+		t.set_stylebox(state, &"Button", box)
+	return t
 
 
 ## The display name of a weapon id.

@@ -17,12 +17,12 @@ const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 ## Small is modeled (Building nodes, the contract path): entries {type, floors, roof_access} in
 ## Buildings child order; the school (anchor) and the library carry the two roof routes.
 const SMALL_ROSTER: Array[Dictionary] = [
-	{"type": &"school", "floors": 3, "roof_access": true}, # anchor
-	{"type": &"arcade", "floors": 2, "roof_access": false},
-	{"type": &"house_north", "floors": 2, "roof_access": false},
-	{"type": &"corner_store", "floors": 1, "roof_access": false},
-	{"type": &"library", "floors": 2, "roof_access": true},
-	{"type": &"bungalow", "floors": 1, "roof_access": false},
+	{"type": &"fire_station", "floors": 3, "roof_access": true}, # anchor
+	{"type": &"motel", "floors": 2, "roof_access": true},
+	{"type": &"diner", "floors": 1, "roof_access": false},
+	{"type": &"gas_station", "floors": 1, "roof_access": false},
+	{"type": &"laundromat", "floors": 2, "roof_access": false},
+	{"type": &"cinema", "floors": 2, "roof_access": false},
 ]
 const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"type": &"mall", "floors": 4, "roof_access": true}, # anchor
@@ -273,7 +273,7 @@ const MARKER_FLOOR_GAP: float = 0.3
 const MARKER_CEILING_MAX: float = 6.0
 const MARKER_LIGHT_RADIUS: float = 10.0
 ## Indoor markers the small arena must have (the decision's picks), so the rule can't pass vacuously.
-const SMALL_INDOOR_MARKERS: Array[String] = ["TagSpotC", "TeamZoneD", "SpawnF", "SpawnG"]
+const SMALL_INDOOR_MARKERS: Array[String] = ["TagSpotC", "TeamZoneD", "SpawnE", "SpawnF", "SpawnG"]
 
 
 func _check_markers_outside_buildings(arena: Node, size_name: String) -> void:
@@ -1534,6 +1534,7 @@ func _selftest_building_contract() -> void:
 # Run for every arena with a Streets (CityStreets) node; a no-op for arenas without one.
 
 ## The band between street_radius and the Floor edge (Global Constraints): roads stay out of it.
+const OPEN_EDGE_ARENAS: Array[String] = ["small"]
 const MIN_RIM_BAND: float = 10.0
 ## Smallest park lawn side per arena size (Global Constraints).
 const PARK_LAWN_MIN: Dictionary = {"small": 20.0, "medium": 26.0, "large": 34.0}
@@ -1567,8 +1568,12 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 	_check_nothing_on_roads(arena, streets, size_name)
 	_check_markers_off_roads(arena, streets, size_name)
 	_check_buildings_on_blocks(arena, streets, floor_radius, size_name)
-	_check_park_block(arena, streets, floor_radius, size_name)
-	_check_rim_filled(arena, streets, floor_radius, size_name)
+	# The rebuilt small map (docs/decisions/2026-12-10-small-map-redesign.md, plan v5) has no park
+	# block and no filled rim band: an overgrown square on the crossing, lots behind the buildings
+	# and an open edge loop with a few fill pieces.
+	if not OPEN_EDGE_ARENAS.has(size_name):
+		_check_park_block(arena, streets, floor_radius, size_name)
+		_check_rim_filled(arena, streets, floor_radius, size_name)
 	_check_rim_boards(arena, size_name)
 	_check_rim_boards_clear_buildings(arena, size_name)
 	_check_bus_stops_face_roads(arena, streets, size_name)
@@ -1586,7 +1591,7 @@ func _check_streets(arena: Node, streets: CityStreets, built: bool, floor_radius
 func _check_streets_layout(streets: CityStreets, built: bool, floor_radius: float, size_name: String) -> void:
 	_check(streets.spec != null, "%s: Streets has a CityStreetSpec" % size_name)
 	_check(built, "%s: Streets emitted streets_built" % size_name)
-	_check(streets.surface_bodies().size() == 2, "%s: Streets built its road and sidewalk bodies (%d)" % [size_name, streets.surface_bodies().size()])
+	_check(streets.surface_bodies().size() == (2 if streets.pad_rects().is_empty() else 3), "%s: Streets built its road and sidewalk bodies, and one for its paved lots if it has any (%d)" % [size_name, streets.surface_bodies().size()])
 	if streets.spec == null:
 		return
 	var band: float = floor_radius - streets.spec.street_radius
@@ -1732,6 +1737,12 @@ func _prop_footprint(prop: Node3D) -> PackedVector2Array:
 ## MIN_CLEAR_SIDEWALK clear beside them (ruling R1); never on a road, except cars parked at the
 ## curb (inside one road rect, outer side within CAR_CURB_TOL of its edge), and never two cars on
 ## opposite edges of one road at the same point (one lane always clear).
+## The rebuilt small map's street-end wrecks lie on the roads on purpose (plan v5, 2026-12-10-small-map-redesign.md:
+## "car wrecks and a bus wreck on the ends of Main Street, a fallen tree and a tanker on the ends
+## of Mill Road"): cover to run around, each with open ground round both its ends.
+const ROAD_WRECKS: Array[String] = ["BusWreck", "TankerWreck", "FallenTree", "CarWreckEast", "CarWreckWestA", "CarWreckWestB", "CarWreckWestC"]
+
+
 ## Measured: every direct child of Props -- each is expected to be one prop instance, since a
 ## grouping node under Props would be measured as one merged collision rect -- plus every street
 ## prop instance (a PROP_DIR scene) under Park and Rim, so no park tree or bench, nor rim
@@ -1740,7 +1751,11 @@ func _check_props_on_streets(arena: Node, roads: Array[Rect2], walks: Array[Rect
 	var measured: Array[Node] = []
 	var props: Node = arena.get_node_or_null(^"Props")
 	if props != null:
-		measured.append_array(props.get_children())
+		for c: Node in props.get_children():
+			if not ROAD_WRECKS.has(String(c.name)):
+				measured.append(c)
+		for w: String in ROAD_WRECKS:
+			_check(size_name != "small" or props.has_node(NodePath(w)), "%s: the street-end wreck Props/%s is there" % [size_name, w])
 	for group_path: NodePath in [^"Park", ^"Rim"]:
 		var group: Node = arena.get_node_or_null(group_path)
 		if group == null:
@@ -2047,6 +2062,11 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 const RIM_BOARD_BUILDING_CLEARANCE: float = 1.0
 
 
+## A Rim board standing on a roof, not on the ground.
+func _on_roof(n: Node3D) -> bool:
+	return n.global_position.y > 2.0
+
+
 func _check_rim_boards_clear_buildings(arena: Node, size_name: String) -> void:
 	var rim: Node = arena.get_node_or_null(^"Rim")
 	if rim == null:
@@ -2061,6 +2081,21 @@ func _check_rim_boards_clear_buildings(arena: Node, size_name: String) -> void:
 		var board: PackedVector2Array = _prop_footprint(c as Node3D)
 		_check(not board.is_empty(), "%s: Rim/%s has a collision footprint" % [size_name, c.name])
 		if board.is_empty():
+			continue
+		if _on_roof(c as Node3D):
+			# A rooftop board (plan v5: the cinema's and the garage's) stands wholly on its roof.
+			var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+			var y: float = (c as Node3D).global_position.y
+			var off: int = 0
+			var own: Array[RID] = []
+			for body: Node in c.find_children("*", "CollisionObject3D", true, false):
+				own.append((body as CollisionObject3D).get_rid())
+			for q: Vector2 in board:
+				var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(q.x, y + 0.3, q.y), Vector3(q.x, y - 0.3, q.y), Motor.MASK_FULL)
+				query.exclude = own
+				if space.intersect_ray(query).is_empty():
+					off += 1
+			_check(off == 0, "%s: rooftop Rim/%s stands wholly on its roof (%d of %d footprint corners off it)" % [size_name, c.name, off, board.size()])
 			continue
 		var gap: float = INF
 		var nearest: String = "none"
@@ -2231,7 +2266,8 @@ const CLUTTER_PERCH_PIECES: Dictionary[String, int] = {
 	# Bun door hoods all fall 52 degrees and have no standable top (Q3 fix round 1: the canopy was a
 	# flat slab at 3.2 m, 2 cm over the jump-plus-mantle reach, and saw TeamZoneA). The damage pass
 	# added no clutter top over the rise (its heaps are low).
-	"School": 7, "Arcade": 9, "HouseNorth": 5, "CornerStore": 1, "Library": 1, "Bungalow": 6,
+	# The rebuilt small map (2026-12-10): the six new buildings' counters, machines, wrecks and ACs.
+	"FireStation": 0, "Motel": 0, "Diner": 8, "GasStation": 5, "Laundromat": 6, "Cinema": 3,   # the box office is a full-height kiosk under the marquee now: no top to stand on
 }
 
 
@@ -2329,9 +2365,6 @@ func _check_clutter_perches(arena: Node, size_name: String) -> void:
 ## all. Negatives: a point 3 m up 10 m from SpawnA is caught, and the sampler still finds standable
 ## wall tops (the parapets of roofs no spawn sees), so the body filter cannot pass vacuously.
 const WALL_DAMAGE: Dictionary[String, Array] = {
-	"HouseNorth": [Rect2(7.35, 26.8, 1.0, 3.2), Rect2(5.2, 29.35, 3.15, 0.65)],
-	"CornerStore": [Rect2(-17.65, -26.85, 1.0, 4.25), Rect2(-21.2, -26.85, 4.55, 1.0), Rect2(-26.85, -24.4, 1.0, 1.6), Rect2(-25.4, -26.85, 1.2, 1.0)],
-	"Arcade": [Rect2(33.35, 10.4, 1.0, 2.6), Rect2(31.6, 12.35, 2.4, 1.0)],
 }
 const WALL_TOP_RISE: float = 0.4
 const WALL_TOPS_MIN: int = 5  ## standable wall tops the sampler must still find (filter negative)
@@ -2435,7 +2468,7 @@ func _check_ground_clutter_clear(arena: Node, streets: CityStreets, size_name: S
 		var h: Node = arena.get_node_or_null(path)
 		if h != null:
 			for n: Node in h.find_children("*", "Node3D", true, false):
-				if String(n.scene_file_path).begins_with(PROP_DIR):
+				if String(n.scene_file_path).begins_with(PROP_DIR) and not _on_roof(n as Node3D):
 					holders.append(n)
 	var surfaces: Array = streets.surface_bodies()
 	for p: Node in holders:
@@ -2609,7 +2642,9 @@ func _check_outer_streets(arena: Node, streets: CityStreets, floor_radius: float
 						playable += 1
 					var g: Vector3 = streets.to_global(Vector3(p.x, 0.0, p.y))
 					rays += 1
-					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 8.0, g + Vector3.DOWN * 5.0, Motor.MASK_FULL)).is_empty():
+					var down: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 8.0, g + Vector3.DOWN * 5.0, Motor.MASK_FULL))
+					# A rim landmark may stand across the road out of town (the small map's fallen overpass).
+					if not down.is_empty() and not String(arena.get_path_to(down["collider"] as Node)).begins_with("Landmarks/"):
 						hits += 1
 				d += 2.0
 	_check(rays > 0 and hits == 0, "%s: rays down the roads past the border hit nothing (%d of %d)" % [size_name, hits, rays])

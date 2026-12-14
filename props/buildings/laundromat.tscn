@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/laundromat.glb" id="2_glb"]
+[ext_resource type="PackedScene" path="res://props/interior/mall_bench.tscn" id="f_mall_bench"]
+[ext_resource type="PackedScene" path="res://props/interior/bed.tscn" id="f_bed"]
+[ext_resource type="PackedScene" path="res://props/interior/sofa.tscn" id="f_sofa"]
+[ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="f_wardrobe"]
+[ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="f_kitchen_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/fridge.tscn" id="f_fridge"]
+[ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="f_bookcase"]
+
+[node name="laundromat" type="Node3D"]
+script = ExtResource("1_bld")
+building_type = &"laundromat"
+sign_style = &"bubbles"
+sign_text = "SUDS-O-MAT"
+sign_color = Color(0.2, 0.5, 0.82, 1)
+floors = 2
+roof_access = false
+heaps_in_footprint = false
+furniture_view_end = 61.0
+
+[node name="Model" parent="." instance=ExtResource("2_glb")]
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="BenchFront" parent="Furniture" instance=ExtResource("f_mall_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, -2.6, 0.015, -4.78)
+
+[node name="BedA" parent="Furniture" instance=ExtResource("f_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.61, 4, 0.72)
+
+[node name="SofaA" parent="Furniture" instance=ExtResource("f_sofa")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -3.72, 4, -3.8)
+
+[node name="WardrobeA" parent="Furniture" instance=ExtResource("f_wardrobe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -0.9, 4, 1.34)
+
+[node name="CounterA" parent="Furniture" instance=ExtResource("f_kitchen_counter")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.57, 4, -3.6)
+
+[node name="FridgeA" parent="Furniture" instance=ExtResource("f_fridge")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.6, 4, -0.2)
+
+[node name="BedB" parent="Furniture" instance=ExtResource("f_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.64, 4, 0.4)
+
+[node name="BookcaseB" parent="Furniture" instance=ExtResource("f_bookcase")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.75, 4, 1.35)
+
+[node name="SofaB" parent="Furniture" instance=ExtResource("f_sofa")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.58, 4, -3.7)
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="DoorLamp" type="OmniLight3D" parent="Lights" groups=["tod_street"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.69, -5.6)
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 1.0
+omni_range = 3.5

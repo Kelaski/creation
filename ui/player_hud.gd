@@ -41,6 +41,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 var name_tags: NameTags  ## tags over other players (made in _ready)
 var bubble_vignette: BubbleVignette  ## your own Bubble round the screen's edge (made in _ready)
 var ability_screen_fx: AbilityScreenFx  ## your own Warp, Phantom and Hider on screen (made in _ready)
+var reload_ring: ReloadRing  ## round the crosshair, when the setting is on (made in _ready)
 var minimap: Minimap  ## top left (made in _ready)
 var death_screen: DeathScreen  ## your death: killer, their health, respawn, loadout key (made in _ready)
 
@@ -99,6 +100,10 @@ func _ready() -> void:
 	death_screen.name = &"DeathScreen"
 	add_child(death_screen)
 	move_child(death_screen, 2)  # over the screen effects, under the rest of the HUD
+	reload_ring = ReloadRing.new()
+	reload_ring.name = &"ReloadRing"
+	reload_ring.crosshair = crosshair
+	crosshair.add_sibling(reload_ring)
 	minimap = Minimap.new()
 	minimap.name = &"Minimap"
 	add_child(minimap)
@@ -139,7 +144,19 @@ func _on_scores_changed() -> void:
 		refresh_scoreboard()
 
 
+## Interface > Sizes: the HUD's panels and the scoreboard, each grown around the corner it is pinned
+## to. Not the crosshair, minimap, damage numbers or name tags (they have their own sizes).
+func _apply_sizes() -> void:
+	var hud: float = float(GameSettings.value(&"size_hud"))
+	for c: Control in [_readout, kill_feed, ffa_bar, ability_bar, health_ammo.get_node(^"HealthPanel"),
+			health_ammo.get_node(^"AmmoPanel"), tag_hud.get_node(^"Clock"), tag_hud.get_node(^"PhaseText"),
+			tag_hud.get_node(^"Scores"), tag_hud.get_node(^"Announce")]:
+		MenuFrame.around_anchor(c, hud)
+	MenuFrame.around_anchor(scoreboard, float(GameSettings.value(&"size_scoreboard")))
+
+
 func _process(_delta: float) -> void:
+	_apply_sizes()
 	var held: bool = scores != null and InputMap.has_action(PlayerInput.SCOREBOARD_ACTION) 			and Input.is_action_pressed(PlayerInput.SCOREBOARD_ACTION) and not PlayerInput.menu_open
 	if held and not scoreboard.visible:
 		refresh_scoreboard()
@@ -158,4 +175,5 @@ func _process(_delta: float) -> void:
 	# Aiming down a gun's sights (or scope) replaces the crosshair; the bat has none.
 	var w: PlayerWeapon = _player.weapon
 	crosshair.visible = not (w.ads_t > ADS_HIDES_CROSSHAIR and w.weapon_id != "bat" and w.reloading <= 0.0)
+	reload_ring.follow(w)
 	scope.visible = _player.view_model != null and _player.view_model.scope_active()
