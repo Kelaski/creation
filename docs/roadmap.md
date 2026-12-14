@@ -20,6 +20,7 @@ finishes it. Each item names the decision file that says what to build.
 
 ## When a track frees up
 - [ ] Release check: the performance probe holds a publish that got more than 10% slower
+- [ ] Low-end check: measure the Low preset on a low-end PC (or a throttled stand-in) and add a lower preset if it falls short (`2026-12-13-balance-performance-process.md`)
 - [ ] "Report a problem" button
 - [ ] Balance sheet from the weapon files; match statistics in dev builds; playtest checklist with each dev build (`2026-12-13-balance-performance-process.md`)
 - [ ] Audio pass (`2026-12-13-online-audio-standards.md`); ElevenLabs is set aside until keter says otherwise
