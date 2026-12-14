@@ -66,6 +66,8 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 @export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
 ## Extra degrees while sprinting or sliding, so speed reads on screen.
 @export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
+## The same at the speed cap: past a sprint it grows with your speed, in the air too.
+@export_range(0.0, 20.0, 0.5) var top_speed_fov_add: float = 10.0
 ## How fast the field of view eases to its target (per second).
 @export var fov_ease: float = 14.0
 
@@ -383,14 +385,23 @@ func _cycle() -> float:
 	return _since_fire / maxf(interval, 0.01)
 
 
-## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
-## or sliding (unless the sprint_fov setting is off), then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
+## The field of view the camera eases towards now (as TagRush): base_fov, widened with speed
+## (speed_fov_add, unless the sprint_fov setting is off), then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
 func target_fov() -> float:
-	var m: Motor = _player.motor
-	var widen: bool = GameSettings.sprint_fov and (m.sprinting or m.sliding)
-	var fov: float = (GameSettings.vertical_fov(GameSettings.fov) if GameSettings.loaded else base_fov) + (sprint_fov_add if widen else 0.0)
+	var fov: float = (GameSettings.vertical_fov(GameSettings.fov) if GameSettings.loaded else base_fov) + (speed_fov_add() if GameSettings.sprint_fov else 0.0)
 	var zf: float = _weapon.zoom_now() if _weapon != null else 1.0
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
+
+
+## Degrees the view widens now: sprint_fov_add at a sprint (at once, so it answers the key) and in any
+## slide, growing to top_speed_fov_add at the speed cap. Horizontal speed only: a fall does not count.
+func speed_fov_add() -> float:
+	var m: Motor = _player.motor
+	var t: MoveTuning = m.tuning
+	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+	var run: float = 1.0 if m.sprinting or m.sliding else clampf((speed - t.walk) / (t.sprint - t.walk), 0.0, 1.0)
+	var past: float = clampf((speed - t.sprint) / (t.speed_cap - t.sprint), 0.0, 1.0)
+	return sprint_fov_add * run + (top_speed_fov_add - sprint_fov_add) * past
 
 
 func _rebuild() -> void:
@@ -531,7 +542,7 @@ func _set_layer(n: Node) -> void:
 
 static var _materials: Dictionary = {}
 static var _lens: ShaderMaterial  ## the red dot lens, shared by every view model (lens_material)
-static var _view_fov: float = 100.0  ## the gun's vertical FOV every view material draws with
+static var _view_fov: float = GameSettings.vertical_fov(GameSettings.WEAPON_FOV_H_DEFAULT)  ## the gun's vertical FOV every view material draws with
 static var _view_shift: Vector2 = Vector2.ZERO  ## how far the drawing slides on screen (_update_shift)
 
 

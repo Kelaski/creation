@@ -34,8 +34,14 @@ const FOV_MIN: float = 90.0
 const FOV_MAX: float = 130.0
 const FOV_ASPECT: float = 16.0 / 9.0
 ## Weapon FOV: your gun's own vertical FOV, whatever the world's (docs/decisions/2026-12-03-fov.md).
-const WEAPON_FOV_MIN: float = 60.0
-const WEAPON_FOV_MAX: float = 110.0
+## `weapon_fov` is the vertical degrees the gun is drawn with; the setting the player sees and the file
+## holds is horizontal at 16:9, `weapon_fov_h`: 92 to 130.
+const WEAPON_FOV_H_MIN: float = 92.0
+const WEAPON_FOV_H_MAX: float = 130.0
+const WEAPON_FOV_H_DEFAULT: float = 110.0
+const WEAPON_FOV_MIN: float = 60.4404  ## vertical_fov(WEAPON_FOV_H_MIN)
+const WEAPON_FOV_MAX: float = 100.684  ## vertical_fov(WEAPON_FOV_H_MAX)
+const WEAPON_FOV_OLD_DEFAULT: float = 100.0  ## vertical, in files from before 2026-12-14
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
 ## Crosshair (CS2's set: docs/decisions/2026-12-03-ui-modern.md), in Crosshair.Style order.
 const CROSSHAIR_STYLES: PackedStringArray = [
@@ -119,8 +125,9 @@ static var invert_y: bool = false
 static var toggle_crouch: bool = false
 static var manual_wallrun: bool = false
 static var fov: float = 120.0  ## horizontal at 16:9; the camera takes vertical_fov(fov)
-static var weapon_fov: float = 100.0
-static var sprint_fov: bool = true  ## the view widens while sprinting and sliding
+static var weapon_fov: float = vertical_fov(WEAPON_FOV_H_DEFAULT)  ## vertical; only used at the hip
+static var sprint_fov: bool = true  ## the view widens with speed
+static var camera_motion: float = 1.0  ## 0..1: how much the view leans and dips, and the wind at speed
 static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
 static var monitor: int = -1  ## the screen to show on; -1 wherever the window is
 static var vsync: bool = true
@@ -194,7 +201,8 @@ static func value(setting: StringName) -> Variant:
 		&"toggle_crouch": return toggle_crouch
 		&"manual_wallrun": return manual_wallrun
 		&"fov": return fov
-		&"weapon_fov": return weapon_fov
+		&"weapon_fov_h": return horizontal_fov(weapon_fov)
+		&"camera_motion": return camera_motion
 		&"sprint_fov": return sprint_fov
 		&"window_mode": return window_mode
 		&"monitor": return monitor
@@ -264,7 +272,8 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"toggle_crouch": toggle_crouch = bool(v)
 		&"manual_wallrun": manual_wallrun = bool(v)
 		&"fov": fov = float(v)
-		&"weapon_fov": weapon_fov = float(v)
+		&"weapon_fov_h": weapon_fov = vertical_fov(float(v))
+		&"camera_motion": camera_motion = float(v)
 		&"sprint_fov": sprint_fov = bool(v)
 		&"window_mode": window_mode = clampi(int(v), 0, VideoQuality.WINDOW_MODES.size() - 1)
 		&"monitor": monitor = maxi(int(v), -1)
@@ -326,7 +335,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 const DEFAULTS: Dictionary = {
 	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
 	&"toggle_crouch": false, &"manual_wallrun": false,
-	&"fov": 120.0, &"weapon_fov": 100.0, &"sprint_fov": true,
+	&"fov": 120.0, &"weapon_fov_h": WEAPON_FOV_H_DEFAULT, &"sprint_fov": true, &"camera_motion": 1.0,
 	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
 	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
 	&"glow": true, &"ssao": 1,
@@ -442,7 +451,13 @@ static func load_file() -> void:
 		fov = float(cfg.get_value("video", "fov_horizontal"))
 	elif cfg.has_section_key("video", "fov"):  # files from before 2026-12-14 hold vertical degrees
 		fov = roundf(horizontal_fov(float(cfg.get_value("video", "fov"))))
-	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
+	if cfg.has_section_key("video", "weapon_fov_horizontal"):
+		weapon_fov = vertical_fov(float(cfg.get_value("video", "weapon_fov_horizontal")))
+	elif cfg.has_section_key("video", "weapon_fov"):  # vertical; an untouched old default takes the new one
+		var old: float = float(cfg.get_value("video", "weapon_fov"))
+		if not is_equal_approx(old, WEAPON_FOV_OLD_DEFAULT):
+			weapon_fov = vertical_fov(roundf(horizontal_fov(old)))
+	camera_motion = float(cfg.get_value("video", "camera_motion", camera_motion))
 	sprint_fov = bool(cfg.get_value("video", "sprint_fov", sprint_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
 	var old_full: bool = bool(cfg.get_value("video", "fullscreen", false))
@@ -524,7 +539,8 @@ static func save() -> void:
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
 	cfg.set_value("controls", "manual_wallrun", manual_wallrun)
 	cfg.set_value("video", "fov_horizontal", fov)
-	cfg.set_value("video", "weapon_fov", weapon_fov)
+	cfg.set_value("video", "weapon_fov_horizontal", horizontal_fov(weapon_fov))
+	cfg.set_value("video", "camera_motion", camera_motion)
 	cfg.set_value("video", "sprint_fov", sprint_fov)
 	cfg.set_value("video", "window_mode", window_mode)
 	cfg.set_value("video", "monitor", monitor)
@@ -590,6 +606,7 @@ static func clamp_values() -> void:
 	ads_sensitivity = clampf(ads_sensitivity, ADS_MIN, ADS_MAX)
 	fov = clampf(fov, FOV_MIN, FOV_MAX)
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
+	camera_motion = clampf(camera_motion, 0.0, 1.0)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
 	for k: StringName in SCREEN_SIZES:

@@ -100,7 +100,7 @@ func _equip(id: String) -> void:
 ## the muzzle turned in towards the crosshair.
 func _hip_hold(id: String) -> void:
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
-	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)  # the gun's own projection
+	var half_v: float = tan(deg_to_rad(100.0) * 0.5)  # drawn at 100 vertical, the Weapon FOV the hold is tuned at (lower ones run the grip off screen)
 	var half_h: float = half_v * _aspect()
 	var grip: Vector3 = _to_cam(_vm.global_position)
 	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of center

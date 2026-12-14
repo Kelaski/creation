@@ -53,15 +53,15 @@ func _ready() -> void:
 		head.set("_dip", 0.0)
 		head.on_landed(fall)
 		var dip: float = head.get("_dip") as float
-		var want: float = clampf(maxf(fall / 40.0, head.land_dip_min), 0.0, head.land_dip_max)
+		var want: float = clampf(maxf(fall * head.land_dip_per_speed, head.land_dip_min), 0.0, head.land_dip_max)
 		_check(absf(dip - want) <= 0.0001 and dip >= head.land_dip_min, "land dip at %.1f m/s: %.3f m" % [fall, dip])
 	head.set("_dip", 0.0)
 	head.on_landed(1.0)
-	_check(absf((head.get("_dip") as float) - 1.0 / 40.0) <= 0.0001, "land dip at 1 m/s: old dip (fall / 40)")
+	_check(absf((head.get("_dip") as float) - head.land_dip_per_speed) <= 0.0001, "land dip at 1 m/s: by fall speed only")
 	head.land_dip_min = 0.0
 	head.set("_dip", 0.0)
 	head.on_landed(2.5)
-	_check(absf((head.get("_dip") as float) - 2.5 / 40.0) <= 0.0001, "land dip min 0: old dip")
+	_check(absf((head.get("_dip") as float) - 2.5 * head.land_dip_per_speed) <= 0.0001, "land dip min 0: old dip")
 	_finish()
 
 

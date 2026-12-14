@@ -43,7 +43,8 @@ func test_defaults_without_load() -> void:
 	_check(not GameSettings.loaded, "nothing loads the settings file unless the game does")
 	_check(not GameSettings.show_debug_stats, "debug stats are off by default")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
-	_check(is_equal_approx(GameSettings.weapon_fov, 100.0) and GameSettings.WEAPON_FOV_MIN == 60.0 and GameSettings.WEAPON_FOV_MAX == 110.0, "weapon FOV: 60-110, default 100")
+	_check(is_equal_approx(float(GameSettings.value(&"weapon_fov_h")), 110.0) and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MIN) - 92.0) < 0.01 and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MAX) - 130.0) < 0.01, "weapon FOV: 92-130 horizontal, default 110")
+	_check(GameSettings.camera_motion == 1.0, "camera motion is at 100% by default")
 	_check(is_equal_approx(GameSettings.fov, 120.0) and GameSettings.FOV_MIN == 90.0 and GameSettings.FOV_MAX == 130.0 and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 120 (90-130), vsync, no cap, full scale, medium shadows")
 	var p := PlayerInput.new()
 	add_child(p)
@@ -82,6 +83,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.weapon_fov = 75.0
 	_check(GameSettings.sprint_fov, "the sprint FOV widening is on by default")
 	GameSettings.sprint_fov = false
+	GameSettings.camera_motion = 0.4
 	GameSettings.volume_master = 0.8
 	GameSettings.volume_sfx = 0.5
 	GameSettings.volume_music = 0.3
@@ -112,6 +114,7 @@ func test_save_and_load_round_trip() -> void:
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
 	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
+	_check(is_equal_approx(GameSettings.camera_motion, 0.4), "camera motion survives a save and a load")
 	_check(not GameSettings.sprint_fov, "the sprint FOV toggle survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
 	_check(is_equal_approx(float(GameSettings.value(&"size_hud")), 0.7), "a screen's size survives a save and a load")
@@ -249,10 +252,21 @@ func test_horizontal_fov() -> void:
 		cfg.save(PATH)
 		GameSettings.load_file()
 		_check(is_equal_approx(GameSettings.fov, pair.y), "an old file's vertical %d loads as horizontal %d (%.1f)" % [pair.x, pair.y, GameSettings.fov])
+	# The Weapon FOV: the old default (100 vertical) moves to the new one, a chosen value keeps its look.
+	for pair: Vector2 in [Vector2(100.0, 110.0), Vector2(80.0, 112.0), Vector2(60.0, 92.0), Vector2(110.0, 130.0)]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("video", "weapon_fov", pair.x)
+		cfg.save(PATH)
+		GameSettings.load_file()
+		var got: float = float(GameSettings.value(&"weapon_fov_h"))
+		_check(absf(got - pair.y) < 0.01, "an old file's weapon FOV %d loads as horizontal %d (%.1f)" % [pair.x, pair.y, got])
+	GameSettings.set_value(&"weapon_fov_h", 120.0)
+	_check(absf(GameSettings.weapon_fov - GameSettings.vertical_fov(120.0)) < 0.001, "the Weapon FOV slider sets the gun's vertical degrees")
 	GameSettings.fov = 100.0
 	GameSettings.save()
 	GameSettings.load_file()
 	_check(is_equal_approx(GameSettings.fov, 100.0), "a new file's 100 stays 100, not converted again (%.1f)" % GameSettings.fov)
+	_check(absf(float(GameSettings.value(&"weapon_fov_h")) - 120.0) < 0.01, "and so does its weapon FOV")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	GameSettings.load_file()
 	_check(is_equal_approx(GameSettings.fov, 120.0), "no file: the default")
@@ -394,7 +408,7 @@ func test_settings_screen() -> void:
 	sens_box.apply()
 	_check(is_equal_approx(GameSettings.sensitivity, GameSettings.SENS_MAX) and is_equal_approx(sens.value, GameSettings.SENS_MAX), "typing past the range is clamped to its end (%.3f)" % GameSettings.sensitivity)
 	var every_slider: bool = true
-	for setting: StringName in [&"sensitivity", &"ads_sensitivity", &"fov", &"weapon_fov", &"max_fps", &"render_scale", &"volume_master", &"volume_sfx", &"volume_music"]:
+	for setting: StringName in [&"sensitivity", &"ads_sensitivity", &"fov", &"weapon_fov_h", &"camera_motion", &"max_fps", &"render_scale", &"volume_master", &"volume_sfx", &"volume_music"]:
 		every_slider = every_slider and s.control(setting) is HSlider and s.number_box(setting) != null
 	_check(every_slider, "every slider setting, the frame-rate cap included, has a number box")
 	var vol_box: SpinBox = s.number_box(&"volume_sfx")

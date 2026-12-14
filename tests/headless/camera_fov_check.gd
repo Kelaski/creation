@@ -16,7 +16,7 @@ func _ready() -> void:
 	# Weapon FOV: your gun is drawn with its own FOV, whatever the world's
 	var mat: ShaderMaterial = ViewModel.view_material(StandardMaterial3D.new())
 	var got: Variant = mat.get_shader_parameter(&"view_fov")
-	_check(got is float and is_equal_approx(got, 100.0), "the gun is drawn at the default weapon FOV, 100 deg (%s)" % [got])
+	_check(got is float and is_equal_approx(got, GameSettings.vertical_fov(110.0)), "the gun is drawn at the default weapon FOV, 110 horizontal (%s)" % [got])
 	GameSettings.weapon_fov = 70.0
 	await get_tree().process_frame
 	await get_tree().process_frame  # process_frame fires before this frame's _process
@@ -39,12 +39,24 @@ func _ready() -> void:
 	m.sprinting = false
 	m.sliding = true
 	_near(vm.target_fov(), 106.0, "sliding: 106 deg")
+	# Faster than a sprint it widens further, whatever you are doing, up to 10 deg at the speed cap.
+	var cap: float = m.tuning.speed_cap
+	for pair: Vector2 in [Vector2(m.tuning.sprint, 106.0), Vector2((m.tuning.sprint + cap) * 0.5, 108.0), Vector2(cap, 110.0), Vector2(cap + 8.0, 110.0)]:
+		_p.velocity = Vector3(0.0, -30.0, -pair.x)
+		_near(vm.target_fov(), pair.y, "sliding at %.1f m/s" % pair.x)
+	m.sliding = false
+	_near(vm.target_fov(), 110.0, "flying at top speed, not sliding or sprinting")
+	_p.velocity = Vector3(0.0, -30.0, -m.tuning.walk)
+	_near(vm.target_fov(), 100.0, "at walking speed (falling does not count)")
+	_p.velocity = Vector3(0.0, 0.0, -cap)
+	m.sliding = true
 	GameSettings.sprint_fov = false
 	_near(vm.target_fov(), 100.0, "sprint widening off: sliding keeps 100 deg")
 	m.sliding = false
 	m.sprinting = true
 	_near(vm.target_fov(), 100.0, "sprint widening off: sprinting keeps 100 deg")
 	GameSettings.sprint_fov = true
+	_p.velocity = Vector3.ZERO
 	m.sprinting = false
 	await _aimed_gun_fov(mat)
 	w.weapon_id = "ar"
