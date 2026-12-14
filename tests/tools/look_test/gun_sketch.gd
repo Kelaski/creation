@@ -2,7 +2,7 @@ extends Node3D
 ## Sketch sheets of a gun for keter to pick from: one .glb per tile, each with a shader strength.
 ## Nothing here is used by the game. Needs a window:
 ##   tools/run_background.sh res://tests/tools/look_test/gun_sketch.tscn -- --out=<file.png>
-##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|close|left|front|muzzle|under|hip]
+##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|long|close|left|front|brake|muzzle|under|hip]
 
 const W: int = 1600
 const H: int = 620
@@ -44,6 +44,12 @@ func _ready() -> void:
 		"front":
 			cam.fov = 24.0
 			cam.look_at_from_position(Vector3(0.2, 0.12, -1.15), Vector3(0.0, 0.0, -0.55))
+		"long":  # a whole long gun, stock to muzzle
+			cam.fov = 17.5
+			cam.look_at_from_position(Vector3(1.85, 0.40, -0.75), Vector3(0.0, -0.01, -0.29))
+		"brake":
+			cam.fov = 17.0
+			cam.look_at_from_position(Vector3(0.36, 0.20, -1.50), Vector3(0.0, 0.015, -0.80))
 		"muzzle":
 			cam.fov = 15.0
 			cam.look_at_from_position(Vector3(0.055, 0.045, -1.15), Vector3(0.0, 0.015, -0.6))
