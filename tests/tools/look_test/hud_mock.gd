@@ -13,7 +13,7 @@ const RUST: Color = Color("8a4a22")
 const HAZARD: Color = Color("e3b21c")
 const PINK: Color = Color("ff3d9a")
 const CYAN: Color = Color("3fe8ff")
-const STYLES: Array[String] = ["A  Today: dark glass + amber", "B  Scrap signs: painted metal plates", "C  Neon tubes: glowing signs, no panels", "D  Bare: no panels, centered", "E  Slim strip: one clean bar", "F  Worn strip: one bar, scuffed steel"]
+const STYLES: Array[String] = ["A  Today: dark glass + amber", "B  Scrap signs: painted metal plates", "C  Neon tubes: glowing signs, no panels", "D  Bare: no panels, centered", "E  Slim strip: one clean bar", "F  Worn strip: one bar, scuffed steel", "F2  Worn strip with ability names, icon and weapon name"]
 
 var _style: int = 0
 var _out: String = "user://look_shots"
@@ -38,7 +38,7 @@ func _ready() -> void:
 		queue_redraw()
 		for f: int in 8:
 			await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png(_out.path_join("hud_%s.png" % "abcdef"[i]))
+		get_viewport().get_texture().get_image().save_png(_out.path_join("hud_%s.png" % ["a", "b", "c", "d", "e", "f", "f2"][i]))
 		print("hud ", i)
 	get_tree().quit(0)
 
@@ -57,6 +57,7 @@ func _draw() -> void:
 		3: _compact(0)
 		4: _compact(1)
 		5: _compact(2)
+		6: _compact(3)
 
 
 func _crosshair() -> void:
@@ -242,7 +243,9 @@ func _soft(at: Vector2, t: String, px: int, col: Color, align: HorizontalAlignme
 
 
 ## grit 0: no panel. 1: one slim dark bar. 2: the bar as scuffed steel with cut corners.
-func _compact(grit: int) -> void:
+func _compact(grit_in: int) -> void:
+	var named: bool = grit_in == 3
+	var grit: int = mini(grit_in, 2)
 	var c: Vector2 = Vector2(960.0, 1018.0)
 	var half: float = 250.0
 	var ink: Color = BONE
@@ -283,15 +286,10 @@ func _compact(grit: int) -> void:
 		draw_rect(Rect2(hx + 78, c.y + 6, 90, 5), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(hx + 78, c.y + 6, 90, 5), Color("6fbf5a"))
 	# Ability, in the middle.
-	var sq: Rect2 = Rect2(c.x - 24, c.y - 24, 48, 48)
-	draw_rect(sq, Color(0, 0, 0, 0.45))
-	draw_rect(sq, Color(ink, 0.5), false, 1.5)
-	draw_arc(c, 17.0, -PI * 0.5, PI * 0.9, 28, accent, 3.5, true)
-	if grit == 0:
-		_soft(Vector2(c.x, c.y + 9), "Q", 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	if named:
+		_named_ability(c, ink, dim, accent)
 	else:
-		_text(Vector2(c.x, c.y + 9), "Q", 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
-	_soft(Vector2(c.x, c.y - 38), "+ KILLSTREAK  x3", 16, accent, HORIZONTAL_ALIGNMENT_CENTER)
+		_plain_ability(c, grit, ink, accent)
 	# Ammo, right of the middle.
 	var ax: float = c.x + half - 24.0
 	if grit == 0:
@@ -303,6 +301,8 @@ func _compact(grit: int) -> void:
 	if grit != 0:
 		for x: float in [c.x - 62.0, c.x + 62.0]:
 			draw_line(Vector2(x, c.y - 16), Vector2(x, c.y + 16), Color(1, 1, 1, 0.12), 1.0)
+	if named:
+		_text(Vector2(ax + 0.0, c.y - 8), "AK-47", 16, dim, HORIZONTAL_ALIGNMENT_RIGHT)
 	# Small minimap, timer and kill feed.
 	var m: Vector2 = Vector2(104, 104)
 	draw_circle(m, 76.0, Color(0.06, 0.065, 0.07, 0.6))
@@ -315,3 +315,32 @@ func _compact(grit: int) -> void:
 	_soft(Vector2(960, 48), "4:32", 30, ink, HORIZONTAL_ALIGNMENT_CENTER)
 	for i: int in 2:
 		_soft(Vector2(1890, 44 + i * 28), ["keter   [AR]   Marmite", "Bot Dave   [BAT]   keter"][i], 20, ink if i == 0 else dim, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _plain_ability(c: Vector2, grit: int, ink: Color, accent: Color) -> void:
+	var sq: Rect2 = Rect2(c.x - 24, c.y - 24, 48, 48)
+	draw_rect(sq, Color(0, 0, 0, 0.45))
+	draw_rect(sq, Color(ink, 0.5), false, 1.5)
+	draw_arc(c, 17.0, -PI * 0.5, PI * 0.9, 28, accent, 3.5, true)
+	if grit == 0:
+		_soft(Vector2(c.x, c.y + 9), "Q", 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_text(Vector2(c.x, c.y + 9), "Q", 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	_soft(Vector2(c.x, c.y - 38), "+ KILLSTREAK  x3", 16, accent, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The active ability as an icon (a grapple hook here) with its key on a corner tag, its name
+## over the bar and the passive's name and count beside it.
+func _named_ability(c: Vector2, ink: Color, dim: Color, accent: Color) -> void:
+	var sq: Rect2 = Rect2(c.x - 26, c.y - 26, 52, 52)
+	draw_rect(sq, Color(0, 0, 0, 0.5))
+	draw_rect(sq, Color(ink, 0.5), false, 1.5)
+	draw_rect(Rect2(sq.position, Vector2(52, 52.0 * 0.3)), Color(accent, 0.28))  # cooldown left
+	draw_line(c + Vector2(-11, 15), c + Vector2(5, -7), ink, 3.5, true)  # the hook's shaft
+	draw_arc(c + Vector2(-1, -11), 7.5, -PI * 0.15, PI * 1.05, 16, ink, 3.5, true)  # its claw
+	draw_line(c + Vector2(-11, 15), c + Vector2(-17, 9), ink, 2.0, true)  # rope end
+	draw_rect(Rect2(sq.end - Vector2(17, 17), Vector2(17, 17)), accent)
+	_text(Vector2(sq.end.x - 8.5, sq.end.y - 3), "Q", 15, Color("15130f"), HORIZONTAL_ALIGNMENT_CENTER)
+	_soft(Vector2(c.x, c.y - 38), "GRAPPLE", 18, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	_soft(Vector2(c.x + 114, c.y - 38), "KILLSTREAK  x3", 15, accent)
+	_soft(Vector2(c.x + 64, c.y - 38), "PASSIVE", 13, dim)
