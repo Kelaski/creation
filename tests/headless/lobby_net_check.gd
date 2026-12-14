@@ -489,8 +489,8 @@ func _doors_open() -> bool:
 ## The players start on the arena's spawns, some of them indoors, behind building cover (the arena
 ## contract guarantees that line is blocked): while the line to the target is blocked it walks the
 ## map's routes towards it (ScrapyardNav, baked here once the host's open doors reached us, their
-## leaves included: through doorways, round furniture; asked again every ROUTE_AGAIN_S), still facing the target, and only fires
-## once the line is clear.
+## leaves included: through doorways, round furniture; asked again every ROUTE_AGAIN_S), still facing the target, hopping
+## over low props on the way, and only fires once the line is clear.
 func _shoot_host() -> bool:
 	var me: Player = _player(_me())
 	me.input.set_process(false)  # the script drives its input
@@ -537,7 +537,9 @@ func _shoot_host() -> bool:
 				var local: Vector3 = Basis(Vector3.UP, me.input.yaw).inverse() * Vector3(w.x, 0.0, w.z).normalized()
 				move = Vector2(local.x, local.z)
 		var fire: bool = clear and Time.get_ticks_msec() >= from and NetworkTime.tick % FIRE_EVERY < 2
-		me.input._latch(false, false, false, false, move, fire, true)
+		# Routes go over low props (a trash pile's 0.3 m steps): stopped by one, it hops on, as a player does.
+		var stopped: bool = move != Vector2.ZERO and me.motor.contact_wall and Vector2(me.velocity.x, me.velocity.z).length() < STOPPED_SPEED
+		me.input._latch(stopped and me.motor.on_floor_now(), false, false, false, move, fire, true)
 	ok = _main.current_screen() is EndScreen
 	if not ok:
 		_line("INFO no kill: LOBBY_SPAWNS=%s, we got to %s" % [began, got_to])
@@ -545,6 +547,7 @@ func _shoot_host() -> bool:
 
 
 const ROUTE_AGAIN_S: float = 1.0  ## a: seconds between asking for the route again while the line is blocked
+const STOPPED_SPEED: float = 1.0  ## a: walking its route but slower than this against something: it jumps
 const WAYPOINT_NEAR: float = 0.5  ## a: m from a route point that counts as reached
 
 
