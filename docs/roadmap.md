@@ -12,7 +12,8 @@ finishes it. Each item names the decision file that says what to build.
 ## Art
 1. [ ] Punchier lighting by day and at dusk; the cartoon shader for weapons (`2026-12-13-art-direction.md`)
 2. [ ] Weapons redone one per round, with placed wear and the view / world model split (PR 93 shotgun and PR 94 sniper are paused until this starts)
-3. [ ] Painted wear on flat-painted props and cars
+3. [ ] Once the new guns and their animations are finished: redo every gun's hold, sprint pose, reload fit and kick on screen (`2026-12-14-view-model-hold.md`)
+4. [ ] Painted wear on flat-painted props and cars
 
 ## Interface
 1. [ ] The HUD bar at the bottom middle, in scuffed steel, with ability icons (`2026-12-13-hud-ui-direction.md`)
