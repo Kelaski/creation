@@ -13,7 +13,7 @@ const RUST: Color = Color("8a4a22")
 const HAZARD: Color = Color("e3b21c")
 const PINK: Color = Color("ff3d9a")
 const CYAN: Color = Color("3fe8ff")
-const STYLES: Array[String] = ["A  Today: dark glass + amber", "B  Scrap signs: painted metal plates", "C  Neon tubes: glowing signs, no panels"]
+const STYLES: Array[String] = ["A  Today: dark glass + amber", "B  Scrap signs: painted metal plates", "C  Neon tubes: glowing signs, no panels", "D  Bare: no panels, centered", "E  Slim strip: one clean bar", "F  Worn strip: one bar, scuffed steel"]
 
 var _style: int = 0
 var _out: String = "user://look_shots"
@@ -38,7 +38,7 @@ func _ready() -> void:
 		queue_redraw()
 		for f: int in 8:
 			await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png(_out.path_join("hud_%s.png" % "abc"[i]))
+		get_viewport().get_texture().get_image().save_png(_out.path_join("hud_%s.png" % "abcdef"[i]))
 		print("hud ", i)
 	get_tree().quit(0)
 
@@ -54,6 +54,9 @@ func _draw() -> void:
 		0: _glass()
 		1: _scrap()
 		2: _neon()
+		3: _compact(0)
+		4: _compact(1)
+		5: _compact(2)
 
 
 func _crosshair() -> void:
@@ -230,3 +233,85 @@ func _neon() -> void:
 	_glow_text(Vector2(960, 66), "4:32", 44, PINK, HORIZONTAL_ALIGNMENT_CENTER)
 	for i: int in 2:
 		_glow_text(Vector2(1880, 56 + i * 40), ["keter   [AR]   Marmite", "Bot Dave   [BAT]   keter"][i], 24, CYAN if i == 0 else PINK, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+# --- D, E, F: compact, everything at the bottom middle (as Valorant groups it) ------------------
+
+func _soft(at: Vector2, t: String, px: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	_text(at, t, px, col, align, maxi(px / 9, 3), Color(0, 0, 0, 0.55))
+
+
+## grit 0: no panel. 1: one slim dark bar. 2: the bar as scuffed steel with cut corners.
+func _compact(grit: int) -> void:
+	var c: Vector2 = Vector2(960.0, 1018.0)
+	var half: float = 250.0
+	var ink: Color = BONE
+	var dim: Color = Color("a39d8e")
+	var accent: Color = Color("d98a2b") if grit == 2 else AMBER
+	if grit == 1:
+		draw_rect(Rect2(c.x - half, c.y - 28, half * 2.0, 56), Color(0.06, 0.065, 0.07, 0.78))
+		draw_line(Vector2(c.x - half, c.y - 28), Vector2(c.x + half, c.y - 28), Color(1, 1, 1, 0.14), 1.0)
+	elif grit == 2:
+		var k: float = 12.0
+		var pts: PackedVector2Array = PackedVector2Array([Vector2(c.x - half + k, c.y - 28), Vector2(c.x + half, c.y - 28), Vector2(c.x + half, c.y + 28 - k), Vector2(c.x + half - k, c.y + 28), Vector2(c.x - half, c.y + 28), Vector2(c.x - half, c.y - 28 + k)])
+		draw_colored_polygon(pts, Color(0.13, 0.135, 0.13, 0.86))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.72, 0.68, 0.6, 0.35), 1.5)
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 9
+		for i: int in 26:  # fine scratches
+			var a: Vector2 = Vector2(rng.randf_range(c.x - half + 16, c.x + half - 16), rng.randf_range(c.y - 24, c.y + 24))
+			draw_line(a, a + Vector2(rng.randf_range(8, 46), rng.randf_range(-3, 3)), Color(1, 1, 1, rng.randf_range(0.03, 0.09)), 1.0)
+		for i: int in 34:  # worn edge
+			var x: float = rng.randf_range(c.x - half + 14, c.x + half - 14)
+			var y: float = c.y - 27 if rng.randf() < 0.5 else c.y + 25
+			draw_rect(Rect2(x, y, rng.randf_range(3, 12), 2), Color(RUST, rng.randf_range(0.25, 0.6)))
+		for i: int in 3:  # hazard ticks at the left end
+			draw_colored_polygon(PackedVector2Array([Vector2(c.x - half + 6 + i * 9, c.y + 22), Vector2(c.x - half + 12 + i * 9, c.y + 22), Vector2(c.x - half + 18 + i * 9, c.y + 10), Vector2(c.x - half + 12 + i * 9, c.y + 10)]), Color(HAZARD, 0.75))
+	# Health, left of the middle.
+	var hx: float = c.x - half + (44.0 if grit == 2 else 24.0)
+	if grit == 0:
+		_soft(Vector2(hx, c.y + 16), "100", 46, ink)
+		_soft(Vector2(hx + 78, c.y - 6), "HP", 16, dim)
+	else:
+		_text(Vector2(hx, c.y + 16), "100", 46, ink)
+		_text(Vector2(hx + 78, c.y - 6), "HP", 16, dim)
+	if grit == 2:
+		for i: int in 10:
+			draw_rect(Rect2(hx + 78 + i * 9, c.y + 4, 7, 10), Color("8fbf4a") if i < 10 else Color(0, 0, 0, 0.5))
+	else:
+		draw_rect(Rect2(hx + 78, c.y + 6, 90, 5), Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(hx + 78, c.y + 6, 90, 5), Color("6fbf5a"))
+	# Ability, in the middle.
+	var sq: Rect2 = Rect2(c.x - 24, c.y - 24, 48, 48)
+	draw_rect(sq, Color(0, 0, 0, 0.45))
+	draw_rect(sq, Color(ink, 0.5), false, 1.5)
+	draw_arc(c, 17.0, -PI * 0.5, PI * 0.9, 28, accent, 3.5, true)
+	if grit == 0:
+		_soft(Vector2(c.x, c.y + 9), "Q", 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_text(Vector2(c.x, c.y + 9), "Q", 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	_soft(Vector2(c.x, c.y - 38), "+ KILLSTREAK  x3", 16, accent, HORIZONTAL_ALIGNMENT_CENTER)
+	# Ammo, right of the middle.
+	var ax: float = c.x + half - 24.0
+	if grit == 0:
+		_soft(Vector2(ax - 44, c.y + 16), "24", 46, ink, HORIZONTAL_ALIGNMENT_RIGHT)
+		_soft(Vector2(ax - 38, c.y + 16), "/ 30", 20, dim)
+	else:
+		_text(Vector2(ax - 44, c.y + 16), "24", 46, ink, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(ax - 38, c.y + 16), "/ 30", 20, dim)
+	if grit != 0:
+		for x: float in [c.x - 62.0, c.x + 62.0]:
+			draw_line(Vector2(x, c.y - 16), Vector2(x, c.y + 16), Color(1, 1, 1, 0.12), 1.0)
+	# Small minimap, timer and kill feed.
+	var m: Vector2 = Vector2(104, 104)
+	draw_circle(m, 76.0, Color(0.06, 0.065, 0.07, 0.6))
+	draw_arc(m, 76.0, 0.0, TAU, 64, Color(ink, 0.45), 1.5, true)
+	if grit == 2:
+		for i: int in 12:
+			var d: Vector2 = Vector2.from_angle(float(i) * TAU / 12.0)
+			draw_line(m + d * 70.0, m + d * 76.0, Color(ink, 0.5), 1.5)
+	_map_marks(m, ink, Color("e5544b"), accent)
+	_soft(Vector2(960, 48), "4:32", 30, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	for i: int in 2:
+		_soft(Vector2(1890, 44 + i * 28), ["keter   [AR]   Marmite", "Bot Dave   [BAT]   keter"][i], 20, ink if i == 0 else dim, HORIZONTAL_ALIGNMENT_RIGHT)
