@@ -35,6 +35,9 @@ COLORS.update({
 })
 
 S["parts"] = {}
+# Guns rebuilt to the photo statue's standard (keter, 2026-12-13), one at a time, each in its own file
+# on gunkit.py: smooth continuous pieces, painted wear as vertex colors. The rest wait their turn.
+REBUILT = ["shotgun"]
 
 
 def part(name, ob):
@@ -508,74 +511,6 @@ def loft(sections, m, p="Body", bevel=None):
     return ob
 
 
-def shotgun():
-    """Remodeled 2026-12-08: every piece seats in its neighbor (the stock, trigger guard and sling
-    loop floated), cut-corner cross-sections shade round, the top is narrow and low so the aimed gun
-    covers less of the view, and the gun is 7 cm shorter."""
-    acc = "acc_shotgun"
-    # Receiver, with the loading port a real slot up into it (dark walls), so a shell pushed in on reload
-    # goes into an opening instead of through a solid plate; ahead of the slot the receiver hides it.
-    receiver = loft([(-0.13, octp(0.03, -0.05, 0.052, 0.013)), (0.13, octp(0.03, -0.05, 0.052, 0.013))], "gun")
-    carve(receiver, [obox("Cut", (0.0, -0.035, -0.03), (0.0135, 0.02, 0.05), "gun_dk")])
-    bx((0.0, 0.0535, -0.035), (0.008, 0.003, 0.075), "gun_lt")               # top rib, stopping short of the eye when aimed
-    for side in (-1, 1):                                                      # engraved side panel
-        bx((side * 0.0305, 0.0, 0.0), (0.0012, 0.026, 0.09), "gun_lt")
-        for z in (-0.078, 0.078):
-            screw((side * 0.0317, 0.02, z), "x")
-            screw((side * 0.0317, -0.02, z), "x")
-    bx((0.0318, 0.008, -0.03), (0.0012, 0.014, 0.04), "gun_dk")              # ejection port, proud of the panel
-    tb((0.0, 0.02, -0.12), (0.0, 0.02, -0.6), 0.02, "gun_dk", sides=16)      # barrel
-    tb((0.0, 0.02, -0.585), (0.0, 0.02, -0.61), 0.024, "gun", sides=16)      # muzzle ring
-    tb((0.0, -0.019, -0.12), (0.0, -0.019, -0.54), 0.018, "gun", sides=14)   # tube magazine, seated under the barrel
-    tb((0.0, -0.019, -0.535), (0.0, -0.019, -0.56), 0.0205, "gun_dk", sides=12)
-    knurl((0.0, -0.019, -0.538), (0.0, -0.019, -0.556), 0.0225, 3)
-    # Heat shield wrapped over the barrel, with slots.
-    loft([(-0.48, octp(0.023, 0.02, 0.046, 0.009)), (-0.17, octp(0.023, 0.02, 0.046, 0.009))], "gun_lt")
-    for k in range(7):
-        bx((0.0, 0.0463, -0.445 + k * 0.04), (0.01, 0.001, 0.008), "gun_dk")
-    # Barrel band: one clamp round the barrel and the magazine, the sling loop hung under it.
-    loft([(-0.512, octp(0.026, -0.042, 0.045, 0.014)), (-0.49, octp(0.026, -0.042, 0.045, 0.014))], "gun_dk")
-    screws_lr(0.0, -0.501, 0.026)
-    tb((-0.012, -0.046, -0.501), (0.012, -0.046, -0.501), 0.007, "gun_lt", sides=10)
-    bx((0.0, 0.05, -0.59), (0.004, 0.012, 0.006), "gun_dk")                  # bead post
-    bl((0.0, 0.066, -0.59), 0.006, "brass", rings=4, sides=8)                # bead, top at 0.072 (clear over the rib)
-    tape_band(-0.45, -0.425, 0.023, 0.044, 0.002)                            # duct tape round the barrel, shield and magazine
-    # Side saddle: four spare shells standing in an elastic carrier on the left.
-    bx((-0.033, -0.002, -0.02), (0.004, 0.022, 0.064), "gun_dk")
-    for k in range(4):
-        z = 0.025 - k * 0.03
-        tb((-0.046, -0.03, z), (-0.046, 0.02, z), 0.011, "shell_red", sides=10)
-        tb((-0.046, 0.02, z), (-0.046, 0.028, z), 0.0115, "brass", sides=10)
-    bx((-0.047, -0.006, -0.02), (0.0115, 0.006, 0.061), "grip")              # the elastic over them
-    # Grip, seated in the receiver; trigger guard closed at both ends.
-    ob = bx((0.0, -0.085, 0.097), (0.019, 0.052, 0.026), "grip", pitch=-18)
-    ob["bevel"] = 0.009
-    for side in (-1, 1):                                                      # checkered side panels
-        bx((side * 0.0195, -0.09, 0.0986), (0.0012, 0.032, 0.015), "gun_dk", pitch=-18)
-    bx((0.0, -0.079, 0.04), (0.004, 0.003, 0.037), "gun_dk")                 # trigger guard: bottom bar
-    bx((0.0, -0.064, 0.006), (0.004, 0.018, 0.003), "gun_dk")                # and its front upright into the receiver
-    bx((0.0, -0.059, 0.045), (0.003, 0.012, 0.004), "gun_lt", pitch=-20)     # trigger
-    tb((-0.032, 0.026, 0.1), (0.032, 0.026, 0.1), 0.005, "acc_gl", sides=10)  # safety button
-    # Stock: one tapered piece from inside the receiver, dropping to the pad.
-    loft([(0.11, octp(0.026, -0.046, 0.044, 0.011)), (0.2, octp(0.026, -0.072, 0.034, 0.011)),
-          (0.355, octp(0.028, -0.105, 0.022, 0.012))], acc)
-    ribs((0.0268, -0.035, 0.25), (0.0015, 0.026, 0.004), 4, 0.02, "wood_gun_dk")
-    loft([(0.35, octp(0.03, -0.109, 0.026, 0.013)), (0.375, octp(0.03, -0.109, 0.026, 0.013))], "grip")  # recoil pad
-    ribs((0.0, -0.04, 0.376), (0.024, 0.004, 0.002), 5, 0.022, "gun_dk", axis="y")
-    bx((-0.0265, -0.025, 0.21), (0.0015, 0.018, 0.022), "sticker_pink")
-    # Pump (racks between shots): a hand guard round the magazine, ribbed, origin at its center.
-    loft([(-0.37, octp(0.031, -0.056, -0.005, 0.014)), (-0.23, octp(0.031, -0.056, -0.005, 0.014))], acc, p="Pump")
-    for k in range(5):
-        loft([(-0.3635 + k * 0.03, octp(0.0325, -0.0575, -0.0035, 0.0145)),
-              (-0.3565 + k * 0.03, octp(0.0325, -0.0575, -0.0035, 0.0145))], "wood_gun_dk", p="Pump", bevel=0.001)
-    # A shell pushed into the loading port on reload (hidden at rest).
-    tb((0.0, -0.1, 0.03), (0.0, -0.1, -0.03), 0.011, "shell_red", sides=10, p="Shell")
-    tb((0.0, -0.1, 0.03), (0.0, -0.1, 0.038), 0.0115, "brass", sides=10, p="Shell")
-    sights((0.0, 0.072, 0.06), (0.0, 0.072, -0.59))
-    muzzle(-0.61, 0.02)
-    return {"Pump": (0.0, -0.03, -0.3), "Shell": (0.0, -0.1, 0.0)}
-
-
 def sniper():
     acc = "acc_sniper"
     # Receiver: solid ahead of the port; behind it only the lower half and the left cheek, so the bolt
@@ -850,7 +785,9 @@ def build(wid):
     S["parts"] = {}
     pivots = globals()[wid]()
     tris = 0
-    for name, objs in S["parts"].items():
+    if wid in REBUILT:
+        tris = sum(finish_gun(wid, pivots).values())
+    for name, objs in [] if wid in REBUILT else S["parts"].items():
         ob = _join(name, objs, pivots.get(name))
         me = ob.data
         me.calc_loop_triangles()
@@ -860,11 +797,12 @@ def build(wid):
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     if os.path.exists(blend + "1"):
         os.remove(blend + "1")  # no .blend1 backup beside the source
-    win = bpy.context.window_manager.windows[0]
-    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
-    with bpy.context.temp_override(window=win, area=area, scene=bpy.context.scene, active_object=None):
+    win = next(iter(bpy.context.window_manager.windows), None)   # none when Blender runs headless
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0]) if win else None
+    with bpy.context.temp_override(**({"window": win, "area": area} if win else {}), scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=OUT + wid + ".glb", export_format="GLB", use_selection=False,
-                                  export_yup=True, export_apply=True, export_image_format="NONE")
+                                  export_yup=True, export_apply=True, export_image_format="NONE",
+                                  **({"export_vertex_color": "ACTIVE"} if wid in REBUILT else {}))
     check_glb(OUT + wid + ".glb")
     print("%s: %d tris, parts %s" % (wid, tris, sorted(S["parts"].keys())))
     return tris
@@ -874,5 +812,9 @@ def build_all():
     return {w: build(w) for w in WEAPONS}
 
 
-if __name__ == "__main__":
+HERE = ROOT + "assets/source/weapons/weapons_py/"
+for _f in ["gunkit.py"] + [w + ".py" for w in REBUILT]:
+    exec(compile(open(HERE + _f, encoding="utf-8").read(), _f, "exec"))
+
+if __name__ == "__main__" and not globals().get("NO_BUILD"):
     build_all()

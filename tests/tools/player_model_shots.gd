@@ -3,11 +3,13 @@ extends MoveTestBase
 ## in their colors (standing, crouched, side on, holding different guns) from the front, the back and
 ## close up, then the same with their hitboxes drawn over them. One PNG per shot into --out=<dir>
 ## (default user://player_model_shots). Needs a window:
-##   <godot> --path . res://tests/tools/player_model_shots.tscn -- --out=<dir>
+##   <godot> --path . res://tests/tools/player_model_shots.tscn -- --out=<dir> [--weapon=<id>]
+## --weapon puts one gun in every player's hands, and adds a close side view of it.
 
 const SPOT: Vector3 = Vector3(50, 0.05, 80)
 
 var _out: String = "user://player_model_shots"
+var _weapon: String = ""
 var _cam: Camera3D
 var _players: Array[Player] = []
 
@@ -16,6 +18,8 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
+		elif a.begins_with("--weapon="):
+			_weapon = a.trim_prefix("--weapon=")
 	DirAccess.make_dir_recursive_absolute(_out)
 	await _setup(120.0)
 	get_tree().root.size = Vector2i(1600, 900)
@@ -32,7 +36,7 @@ func _ready() -> void:
 		p.refresh_owner()
 		p.global_position = SPOT + Vector3(float(s[0]), 0, 0)
 		p.rotation.y = float(s[1])
-		p.weapon.weapon_id = String(s[3])
+		p.weapon.weapon_id = _weapon if _weapon != "" else String(s[3])
 		p.visuals.set_color(PlayerColors.PALETTE[int(s[4])])
 		p.motor.crouching = bool(s[2])
 		_players.append(p)
@@ -45,6 +49,9 @@ func _ready() -> void:
 			["close", Vector3(-1.4, 0.5, -2.2)]]:
 		_look(mid + (view[1] as Vector3), mid if view[0] != "close" else SPOT + Vector3(-1.4, 0.8, 0))
 		await _shot(String(view[0]))
+	if _weapon != "":
+		_look(SPOT + Vector3(0.15, 1.35, -1.5), SPOT + Vector3(0.15, 1.0, 0))
+		await _shot("side")
 	for p: Player in _players:
 		_draw_hitboxes(p)
 	_look(mid + Vector3(0, 0.6, -5.2), mid)

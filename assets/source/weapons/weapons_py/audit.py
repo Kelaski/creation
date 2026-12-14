@@ -142,7 +142,8 @@ def zfights(pieces):
                 continue
             for na, da, pa in A["faces"]:
                 for nb, db, pb in B["faces"]:
-                    if na.dot(nb) < 0.999 or abs(da - db) > ZF_GAP:
+                    # (offsets from the origin don't compare when the normals differ a little: measure there)
+                    if na.dot(nb) < 0.999 or abs(nb.dot(pa[0]) - db) > 0.002:
                         continue
                     a2, u, w = _poly2d(pa, na)
                     b2 = [(p.dot(u), p.dot(w)) for p in pb]
@@ -156,6 +157,8 @@ def zfights(pieces):
                         cx = sum(q[0] for q in inter) / len(inter)
                         cy = sum(q[1] for q in inter) / len(inter)
                         c = u * cx + w * cy + na * da
+                        if abs(nb.dot(c) - db) > ZF_GAP:
+                            continue
                         probe = c + na * 0.0006
                         if any(_inside(probe, P, 0.0) for P in pieces if P is not A and P is not B):
                             continue  # buried under a third piece: never seen
