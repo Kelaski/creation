@@ -16,4 +16,8 @@ picked "all recommended". Replaces the hold, chest carry and bat hold rows of
 | Kick, sway, lean, jolt | Same size on screen as before: at the hip the gun nods and swings less (`ViewModel.hip_turn`, per gun `WeaponModel.HIP_KICK`), as a narrower FOV magnifies a turn. A hip shot never lifts the barrel over the crosshair | The old amounts swung it about 2.3 times further | playtests |
 | Reloads | Refitted one by one to the new hold, so magazine, charging handle, shells, bolt and drum show and the hands stay small | keter: "everything individually tuned and checked" | the weapon rebuilds |
 
+keter, 2026-12-14, merging it: "we will have to redo this once we finish up the new guns and animations".
+The poses here were fitted to the old models, so refit every gun then, one at a time. Nothing asks to
+reopen the size, the sprint rule or the slider.
+
 Held to by `view_model_clear_check`, `view_model_motion_check` and `shotgun_reload_check`.
