@@ -133,7 +133,7 @@ func _build() -> void:
 	_check(d, &"vsync", "V-Sync")
 	_slider(d, &"max_fps", "Frame rate limit (0 = unlimited)", 0.0, GameSettings.FPS_MAX, 1.0, " fps")
 	_section(d, "View")
-	_slider(d, &"fov", "Field of view", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
+	_slider(d, &"fov", "Field of view (horizontal)", GameSettings.FOV_MIN, GameSettings.FOV_MAX, 1.0)
 	_slider(d, &"weapon_fov", "Weapon FOV", GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX, 1.0)
 	_check(d, &"sprint_fov", "Widen the view while sprinting and sliding")
 	_section(d, "Picture")

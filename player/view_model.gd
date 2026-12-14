@@ -61,7 +61,8 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## The bat at the moment of its swing: where the raised bat comes down to (degrees), and its grip.
 @export var swing_rotation: Vector3 = Vector3(-5.0, 35.0, -25.0)
 @export var swing_offset: Vector3 = Vector3(-0.08, 0.04, -0.06)
-## Camera field of view (degrees, vertical), as TagRush's default.
+## Camera field of view (degrees, vertical) when no settings are loaded (headless checks); in the game
+## it comes from the FOV setting (GameSettings.vertical_fov).
 @export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
 ## Extra degrees while sprinting or sliding, so speed reads on screen.
 @export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
@@ -387,7 +388,7 @@ func _cycle() -> float:
 func target_fov() -> float:
 	var m: Motor = _player.motor
 	var widen: bool = GameSettings.sprint_fov and (m.sprinting or m.sliding)
-	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if widen else 0.0)
+	var fov: float = (GameSettings.vertical_fov(GameSettings.fov) if GameSettings.loaded else base_fov) + (sprint_fov_add if widen else 0.0)
 	var zf: float = _weapon.zoom_now() if _weapon != null else 1.0
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
 

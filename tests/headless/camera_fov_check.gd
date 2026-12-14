@@ -29,6 +29,11 @@ func _ready() -> void:
 	m.sliding = false
 	w.ads_t = 0.0
 	_near(vm.target_fov(), 100.0, "standing / walking: 100 deg")
+	GameSettings.loaded = true
+	GameSettings.fov = 110.0
+	_near(vm.target_fov(), GameSettings.vertical_fov(110.0), "the FOV setting is horizontal: 110 gives the camera its vertical 77.6")
+	GameSettings.reset()
+	GameSettings.loaded = false
 	m.sprinting = true
 	_near(vm.target_fov(), 106.0, "sprinting: 106 deg")
 	m.sprinting = false

@@ -28,8 +28,11 @@ const SENS_MIN: float = 0.01
 const SENS_MAX: float = 1.0
 const ADS_MIN: float = 0.1
 const ADS_MAX: float = 2.0
-const FOV_MIN: float = 80.0
-const FOV_MAX: float = 120.0
+## World FOV: horizontal degrees at 16:9 (docs/decisions/2026-12-14-fov-horizontal.md). Wider screens
+## see more to the sides, so the camera itself takes vertical_fov(fov).
+const FOV_MIN: float = 90.0
+const FOV_MAX: float = 130.0
+const FOV_ASPECT: float = 16.0 / 9.0
 ## Weapon FOV: your gun's own vertical FOV, whatever the world's (docs/decisions/2026-12-03-fov.md).
 const WEAPON_FOV_MIN: float = 60.0
 const WEAPON_FOV_MAX: float = 110.0
@@ -115,7 +118,7 @@ static var ads_sensitivity: float = 1.0  ## multiplier while aiming
 static var invert_y: bool = false
 static var toggle_crouch: bool = false
 static var manual_wallrun: bool = false
-static var fov: float = 100.0
+static var fov: float = 120.0  ## horizontal at 16:9; the camera takes vertical_fov(fov)
 static var weapon_fov: float = 100.0
 static var sprint_fov: bool = true  ## the view widens while sprinting and sliding
 static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
@@ -323,7 +326,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 const DEFAULTS: Dictionary = {
 	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
 	&"toggle_crouch": false, &"manual_wallrun": false,
-	&"fov": 100.0, &"weapon_fov": 100.0, &"sprint_fov": true,
+	&"fov": 120.0, &"weapon_fov": 100.0, &"sprint_fov": true,
 	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
 	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
 	&"glow": true, &"ssao": 1,
@@ -409,6 +412,15 @@ static func apply_crosshair_code(code: String) -> bool:
 	return true
 
 
+## The vertical degrees (what Camera3D takes) of `horizontal` degrees at 16:9.
+static func vertical_fov(horizontal: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(horizontal) * 0.5) / FOV_ASPECT))
+
+
+static func horizontal_fov(vertical: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(vertical) * 0.5) * FOV_ASPECT))
+
+
 ## The game's start: read the file (a missing one leaves the defaults) and apply everything.
 static func load_and_apply() -> void:
 	load_file()
@@ -426,7 +438,10 @@ static func load_file() -> void:
 	invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 	toggle_crouch = bool(cfg.get_value("controls", "toggle_crouch", toggle_crouch))
 	manual_wallrun = bool(cfg.get_value("controls", "manual_wallrun", manual_wallrun))
-	fov = float(cfg.get_value("video", "fov", fov))
+	if cfg.has_section_key("video", "fov_horizontal"):
+		fov = float(cfg.get_value("video", "fov_horizontal"))
+	elif cfg.has_section_key("video", "fov"):  # files from before 2026-12-14 hold vertical degrees
+		fov = roundf(horizontal_fov(float(cfg.get_value("video", "fov"))))
 	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
 	sprint_fov = bool(cfg.get_value("video", "sprint_fov", sprint_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
@@ -508,7 +523,7 @@ static func save() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
 	cfg.set_value("controls", "manual_wallrun", manual_wallrun)
-	cfg.set_value("video", "fov", fov)
+	cfg.set_value("video", "fov_horizontal", fov)
 	cfg.set_value("video", "weapon_fov", weapon_fov)
 	cfg.set_value("video", "sprint_fov", sprint_fov)
 	cfg.set_value("video", "window_mode", window_mode)

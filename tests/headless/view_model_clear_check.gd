@@ -21,7 +21,7 @@ extends MoveTestBase
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
 const STEPS: int = 12
 const EYE_CLEAR: float = 0.015
-const FOVS: Array[float] = [100.0, 106.0, GameSettings.FOV_MAX + 6.0]
+const FOVS: Array[float] = [100.0, 106.0, 126.0]  ## vertical, sprint widening included; the last is past anything the setting gives
 const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080)]
 
 var _vm: ViewModel
@@ -262,9 +262,9 @@ func _never_culled(id: String) -> void:
 		poses.append("aimed")
 	for size: Vector2i in ASPECTS:
 		get_tree().root.size = size
-		for world: float in [GameSettings.FOV_MIN, 100.0, GameSettings.FOV_MAX]:
+		for world: float in [GameSettings.FOV_MIN, 110.0, GameSettings.FOV_MAX]:
 			for gun: float in [GameSettings.WEAPON_FOV_MIN, 100.0, GameSettings.WEAPON_FOV_MAX]:
-				GameSettings.fov = world
+				_vm.base_fov = GameSettings.vertical_fov(world)  # the FOV setting itself is not loaded here
 				GameSettings.weapon_fov = gun
 				ViewModel.set_view_fov(gun)
 				for pose: String in poses:
@@ -275,7 +275,7 @@ func _never_culled(id: String) -> void:
 					if part != "":
 						culled.append("%s at world %d / weapon %d, %dx%d: %s" % [pose, world, gun, size.x, size.y, part])
 	_vm._chest_w = 0.0
-	GameSettings.fov = 100.0
+	_vm.base_fov = 100.0
 	GameSettings.weapon_fov = 100.0
 	ViewModel.set_view_fov(100.0)
 	_cam.fov = 100.0

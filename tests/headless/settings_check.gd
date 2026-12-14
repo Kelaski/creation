@@ -24,6 +24,7 @@ func _ready() -> void:
 	test_save_and_load_round_trip()
 	test_rebind_and_reset()
 	test_audio_buses()
+	test_horizontal_fov()
 	test_input_reads_settings()
 	test_menu_blocks_input()
 	await test_pause_menu()
@@ -43,7 +44,7 @@ func test_defaults_without_load() -> void:
 	_check(not GameSettings.show_debug_stats, "debug stats are off by default")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
 	_check(is_equal_approx(GameSettings.weapon_fov, 100.0) and GameSettings.WEAPON_FOV_MIN == 60.0 and GameSettings.WEAPON_FOV_MAX == 110.0, "weapon FOV: 60-110, default 100")
-	_check(is_equal_approx(GameSettings.fov, 100.0) and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 100, vsync, no cap, full scale, medium shadows")
+	_check(is_equal_approx(GameSettings.fov, 120.0) and GameSettings.FOV_MIN == 90.0 and GameSettings.FOV_MAX == 130.0 and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 120 (90-130), vsync, no cap, full scale, medium shadows")
 	var p := PlayerInput.new()
 	add_child(p)
 	p.add_look(Vector2(10.0, 0.0))
@@ -235,6 +236,28 @@ func test_audio_buses() -> void:
 	GameSettings.reset()
 	GameSettings.apply_audio()
 	_check(not AudioServer.is_bus_mute(0), "back to full volume unmutes Master")
+
+
+## The FOV setting is horizontal degrees at 16:9 (docs/decisions/2026-12-14-fov-horizontal.md); the
+## camera takes vertical ones. A file from before holds vertical degrees under "fov": it keeps its view.
+func test_horizontal_fov() -> void:
+	_check(absf(GameSettings.vertical_fov(90.0) - 58.72) < 0.01, "90 horizontal is 58.7 vertical (%.2f)" % GameSettings.vertical_fov(90.0))
+	_check(absf(GameSettings.vertical_fov(120.0) - 88.51) < 0.01, "120 horizontal is 88.5 vertical (%.2f)" % GameSettings.vertical_fov(120.0))
+	for pair: Vector2 in [Vector2(80.0, 112.0), Vector2(100.0, 129.0), Vector2(120.0, GameSettings.FOV_MAX)]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("video", "fov", pair.x)
+		cfg.save(PATH)
+		GameSettings.load_file()
+		_check(is_equal_approx(GameSettings.fov, pair.y), "an old file's vertical %d loads as horizontal %d (%.1f)" % [pair.x, pair.y, GameSettings.fov])
+	GameSettings.fov = 100.0
+	GameSettings.save()
+	GameSettings.load_file()
+	_check(is_equal_approx(GameSettings.fov, 100.0), "a new file's 100 stays 100, not converted again (%.1f)" % GameSettings.fov)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	GameSettings.load_file()
+	_check(is_equal_approx(GameSettings.fov, 120.0), "no file: the default")
+	GameSettings.reset()
+	GameSettings.loaded = false
 
 
 func test_input_reads_settings() -> void:

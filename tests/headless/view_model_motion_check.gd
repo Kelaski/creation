@@ -8,7 +8,7 @@ extends MoveTestBase
 ##   tests/tools/run_headless.sh view_model_motion_check
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
-const WORLD_FOVS: Array[float] = [GameSettings.FOV_MIN, 100.0, GameSettings.FOV_MAX]
+const WORLD_FOVS: Array[float] = [GameSettings.FOV_MIN, 110.0, GameSettings.FOV_MAX]
 const GUN_FOVS: Array[float] = [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0, GameSettings.WEAPON_FOV_MAX]
 const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(1280, 1024)]
 const DT_FRAME: float = 1.0 / 60.0
@@ -50,7 +50,7 @@ func _ready() -> void:
 		_check(probs.is_empty(), "%s: shown and never culled in every movement (%d frames not: %s)" % [id, probs.size(), ", ".join(probs.slice(0, 3))])
 		var least: float = float(MIN_FOR.get(id, MIN_ON_SCREEN))
 		_check(float(w[0]) >= least, "%s: covers at least %.1f%% of the screen in every frame of every movement (least %.1f%%, %s)" % [id, least * 100.0, float(w[0]) * 100.0, w[1]])
-	GameSettings.fov = 100.0
+	_vm.base_fov = 100.0
 	GameSettings.weapon_fov = 100.0
 	get_tree().root.size = ASPECTS[0]
 	_finish()
@@ -84,7 +84,7 @@ func _run_moves(id: String, tag: String) -> void:
 	for k: int in moves.size():
 		var mv: Array = moves[k]
 		var name: String = "%s (world %d)" % [mv[0], WORLD_FOVS[k % WORLD_FOVS.size()]]
-		GameSettings.fov = WORLD_FOVS[k % WORLD_FOVS.size()]
+		_vm.base_fov = GameSettings.vertical_fov(WORLD_FOVS[k % WORLD_FOVS.size()])  # the FOV setting itself is not loaded here
 		m.sprinting = mv[4]
 		m.crouching = mv[5]
 		m.sliding = mv[6]
