@@ -42,7 +42,6 @@ var net_state: Variant:
 	set(v):
 		_unpack_state(v)
 
-const ADS_RATE: float = 7.0  ## ads_t per second (TagRush _local_visuals)
 const AIR_SPREAD: float = 1.6  ## AR spread multiplier while sliding or in the air
 
 ## Which weapon (an id in Weapons.ORDER). Call refill() after changing it.
@@ -145,7 +144,7 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 			reload_full = false
 			if ammo < w.mag:
 				_start_reload()  # the next round
-	ads_t = move_toward(ads_t, 1.0 if input.ads_held and not ads_blocked() else 0.0, delta * ADS_RATE)
+	ads_t = move_toward(ads_t, 1.0 if input.ads_held and not ads_blocked() else 0.0, delta / maxf(stats().aim_time, 0.01))
 	if input.reload_pressed:
 		_start_reload()
 	if fresh_click and not input.fire_held:
@@ -154,6 +153,13 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 		_try_fire(input, motor, slots.current_tick)
 	if swing_t > 0.0 and weapon_id == "bat":
 		swinging.emit(slots.current_tick, swing_dir, last_shot_tick)
+
+
+## How much the view is magnified now: 1 at the hip, the weapon's `zoom` fully aimed, blended by
+## ads_t. The camera narrows by it and the mouse turns slower by it.
+func zoom_now() -> float:
+	var w: WeaponStats = stats()
+	return lerpf(1.0, maxf(w.zoom if w != null else 1.0, 0.01), ads_t)
 
 
 ## The spread (degrees) a shot has right now: hip to ADS by ads_t, the AR wider in the air or

@@ -16,7 +16,7 @@ func _ready() -> void:
 	# Weapon FOV: your gun is drawn with its own FOV, whatever the world's
 	var mat: ShaderMaterial = ViewModel.view_material(StandardMaterial3D.new())
 	var got: Variant = mat.get_shader_parameter(&"view_fov")
-	_check(got is float and is_equal_approx(got, 100.0), "the gun is drawn at the default weapon FOV, 100 deg (%s)" % [got])
+	_check(got is float and is_equal_approx(got, GameSettings.vertical_fov(110.0)), "the gun is drawn at the default weapon FOV, 110 horizontal (%s)" % [got])
 	GameSettings.weapon_fov = 70.0
 	await get_tree().process_frame
 	await get_tree().process_frame  # process_frame fires before this frame's _process
@@ -29,12 +29,36 @@ func _ready() -> void:
 	m.sliding = false
 	w.ads_t = 0.0
 	_near(vm.target_fov(), 100.0, "standing / walking: 100 deg")
+	GameSettings.loaded = true
+	GameSettings.fov = 110.0
+	_near(vm.target_fov(), GameSettings.vertical_fov(110.0), "the FOV setting is horizontal: 110 gives the camera its vertical 77.6")
+	GameSettings.reset()
+	GameSettings.loaded = false
 	m.sprinting = true
 	_near(vm.target_fov(), 106.0, "sprinting: 106 deg")
 	m.sprinting = false
 	m.sliding = true
 	_near(vm.target_fov(), 106.0, "sliding: 106 deg")
+	# Faster than a sprint it widens further, whatever you are doing, up to 20 deg at the speed cap.
+	var cap: float = m.tuning.speed_cap
+	for pair: Vector2 in [Vector2(m.tuning.sprint, 106.0), Vector2((m.tuning.sprint + cap) * 0.5, 113.0), Vector2(cap, 120.0), Vector2(cap + 8.0, 120.0)]:
+		_p.velocity = Vector3(0.0, -30.0, -pair.x)
+		_near(vm.target_fov(), pair.y, "sliding at %.1f m/s" % pair.x)
 	m.sliding = false
+	_near(vm.target_fov(), 120.0, "flying at top speed, not sliding or sprinting")
+	_p.velocity = Vector3(0.0, -30.0, -m.tuning.walk)
+	_near(vm.target_fov(), 100.0, "at walking speed (falling does not count)")
+	_p.velocity = Vector3(0.0, 0.0, -cap)
+	m.sliding = true
+	GameSettings.sprint_fov = false
+	_near(vm.target_fov(), 100.0, "sprint widening off: sliding keeps 100 deg")
+	m.sliding = false
+	m.sprinting = true
+	_near(vm.target_fov(), 100.0, "sprint widening off: sprinting keeps 100 deg")
+	GameSettings.sprint_fov = true
+	_p.velocity = Vector3.ZERO
+	m.sprinting = false
+	await _aimed_gun_fov(mat)
 	w.weapon_id = "ar"
 	w.ads_t = 1.0
 	await get_tree().process_frame  # the view model rebuilds for the weapon
@@ -72,6 +96,26 @@ func _near(got: float, want: float, what: String) -> void:
 	_check(absf(got - want) < 0.05, "%s (got %.2f)" % [what, got])
 
 
+## Aimed, every gun is drawn at its own fixed FOV whatever the Weapon FOV slider says; the slider
+## only sets the hip (docs/decisions/2026-12-13-aiming-view-model-standards.md).
+func _aimed_gun_fov(mat: ShaderMaterial) -> void:
+	var w: PlayerWeapon = _p.weapon
+	for id: String in ["ar", "shotgun", "gl", "sniper"]:
+		w.weapon_id = id
+		var aimed: float = WeaponModel.ads_fov(id)
+		for slider: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_MAX]:
+			GameSettings.weapon_fov = slider
+			for share: float in [0.0, 0.5, 1.0]:
+				w.ads_t = share
+				await get_tree().process_frame
+				await get_tree().process_frame
+				_near(float(mat.get_shader_parameter(&"view_fov")), lerpf(slider, aimed, share), "%s, Weapon FOV %d, aimed %.1f: the gun's own FOV" % [id, slider, share])
+	GameSettings.weapon_fov = 100.0
+	w.ads_t = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 ## A sniper shot with aim held: the view goes back to the normal FOV with no scope while the bolt
 ## cycles and it reloads, then zooms back into the scope by itself; with aim let go it stays out.
 func _sniper_shot_unscopes(vm: ViewModel, hud: PlayerHud, zoomed: float) -> void:
@@ -89,7 +133,7 @@ func _sniper_shot_unscopes(vm: ViewModel, hud: PlayerHud, zoomed: float) -> void
 	while (w.fire_cd > 0.0 or w.reloading > 0.0) and ticks < 400:
 		await _tick_input(false, true)
 		ticks += 1
-	for n: int in 12:
+	for n: int in 20:
 		await _tick_input(false, true)
 	_near(vm.target_fov(), zoomed, "cycle and reload done, aim still held: zoomed back in")
 	_check(vm.scope_active() and hud.scope.visible, "and the scope is back up by itself")

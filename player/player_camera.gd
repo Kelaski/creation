@@ -6,21 +6,32 @@ extends Node3D
 ## heads follow their rewound state.
 
 ## Camera roll away from the wall during a wall run (radians).
-@export var wallrun_tilt: float = 0.08
+@export var wallrun_tilt: float = 0.21
+## Camera roll in a slide, to the side you drift (radians).
+@export var slide_lean: float = 0.10
+## Camera roll into a strafe at strafe_lean_speed (radians); none up to walking speed sideways.
+@export var strafe_lean: float = 0.045
+@export var strafe_lean_speed: float = 16.0
 @export var tilt_speed: float = 8.0
-## Eye height change per second when crouching / standing.
-@export var eye_speed: float = 6.0
 ## Hardest landing dip (meters) and how fast it recovers.
-@export var land_dip_max: float = 0.25
-@export var land_dip_recover: float = 1.5
+@export var land_dip_max: float = 0.32
+@export var land_dip_recover: float = 1.0
+## Meters of dip per m/s of fall past land_dip_from. A plain jump lands at about 7.2 m/s, so hopping
+## at speed doesn't press the view down on every landing; drops do.
+@export var land_dip_per_speed: float = 0.035
+@export var land_dip_from: float = 7.5
 ## Smallest dip for a landing faster than 2 m/s (meters; 0 = old, the dip only by fall speed).
 @export var land_dip_min: float = 0.04
+## How fast the view follows a dip (see SmoothDamp), so a landing presses it down, not snaps it.
+@export var land_dip_ease: float = 30.0
 
 var _player: Player
 var _local: bool = false
 var _tilt: float = 0.0
-var _dip: float = 0.0
-var _eye: float = 1.426  ## eased eye height (standing to start)
+var _slide_side: float = 1.0  ## the side the last slide leaned to
+var _dip: float = 0.0  ## the landing dip wanted now (meters)
+var _dip_now: Vector2 = Vector2.ZERO  ## the dip shown (meters) and its speed, following _dip
+var _drop: Vector2 = Vector2.ZERO  ## meters the view is below standing height, and its speed
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -58,17 +69,46 @@ func _process(delta: float) -> void:
 	var motor: Motor = _player.motor
 	var yaw: float = _player.input.yaw if _local else _player.rotation.y
 	var pitch: float = _player.input.pitch if _local else motor.pitch
-	var want_tilt: float = float(motor.wall_side) * wallrun_tilt if motor.wallrunning else 0.0
-	_tilt = lerpf(_tilt, want_tilt, clampf(tilt_speed * delta, 0.0, 1.0))
+	_tilt = lerpf(_tilt, _lean(yaw) * GameSettings.camera_motion, clampf(tilt_speed * delta, 0.0, 1.0))
 	rotation = Vector3(pitch, yaw - _player.rotation.y, _tilt)
-	var eye: float = motor.tuning.eye_crouch if motor.crouching or motor.sliding else motor.tuning.eye_stand
-	_eye = move_toward(_eye, eye, eye_speed * delta)
+	# The same ease as Motor.eye_drop, run per frame: smooth between ticks, and in step with your shots.
+	_drop = SmoothDamp.step(_drop, motor.eye_drop_target(), motor.eye_ease_rate(), delta)
 	_dip = move_toward(_dip, 0.0, land_dip_recover * delta)
-	position.y = _eye - _dip
+	_dip_now = SmoothDamp.step(_dip_now, _dip, land_dip_ease, delta)
+	position.y = motor.tuning.eye_stand - _drop.x - _dip_now.x
+
+
+## Meters the last landing dips the view now.
+func dip() -> float:
+	return _dip_now.x
+
+
+## The view's roll now (radians, positive to the left), Camera motion included.
+func lean() -> float:
+	return _tilt
+
+
+## The roll the view eases to at full Camera motion (radians, positive to the left): away from the
+## wall in a wall run, over to one side in a slide, into a fast strafe. It turns about the line of
+## sight, so your aim stays where it is.
+func _lean(yaw: float) -> float:
+	var m: Motor = _player.motor
+	if m.wallrunning:
+		return float(m.wall_side) * wallrun_tilt
+	var right: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, yaw)
+	var side: float = _player.velocity.dot(right)  # m/s to your right
+	if m.sliding:
+		if absf(side) > 1.5:
+			_slide_side = signf(side)
+		return -_slide_side * slide_lean
+	var walk: float = m.tuning.walk
+	return -signf(side) * strafe_lean * clampf((absf(side) - walk) / (strafe_lean_speed - walk), 0.0, 1.0)
 
 
 ## A hard landing dips your view a little (your own camera only).
 func on_landed(fall_speed: float) -> void:
 	if _local:
-		var dip: float = maxf(fall_speed / 40.0, land_dip_min) if fall_speed > 2.0 else fall_speed / 40.0
-		_dip = clampf(dip, 0.0, land_dip_max)
+		var dip: float = maxf(fall_speed - land_dip_from, 0.0) * land_dip_per_speed
+		if fall_speed > 2.0:
+			dip = maxf(dip, land_dip_min)
+		_dip = clampf(dip, 0.0, land_dip_max) * GameSettings.camera_motion

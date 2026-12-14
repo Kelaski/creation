@@ -145,6 +145,7 @@ func _ready() -> void:
 	collision_mask = Motor.MASK_FULL
 	motor.slots = slots
 	motor.weapon = weapon
+	input.weapon = weapon
 	slots.weapon = weapon
 	motor.spawn_freeze_left = spawn_freeze
 	_last_good = global_transform
@@ -153,6 +154,7 @@ func _ready() -> void:
 		events.wait_for_baseline()  # counters are zero until the host's first state for this player
 	visuals.bind(slots, motor, life)  # dead or alive from Life itself, not from event pairs
 	events.landed.connect(head.on_landed)
+	events.slide_started.connect(view_model.on_slide_started)
 	events.respawned.connect(_on_view_respawned)
 	events.bubble_changed.connect(visuals.set_bubble)
 	health.struck.connect(visuals.on_struck)

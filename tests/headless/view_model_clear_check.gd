@@ -21,7 +21,7 @@ extends MoveTestBase
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
 const STEPS: int = 12
 const EYE_CLEAR: float = 0.015
-const FOVS: Array[float] = [100.0, 106.0, GameSettings.FOV_MAX + 6.0]
+const FOVS: Array[float] = [100.0, 106.0, 126.0]  ## vertical, sprint widening included; the last is past anything the setting gives
 const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080)]
 
 var _vm: ViewModel
@@ -100,7 +100,7 @@ func _equip(id: String) -> void:
 ## the muzzle turned in towards the crosshair.
 func _hip_hold(id: String) -> void:
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
-	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)  # the gun's own projection
+	var half_v: float = tan(deg_to_rad(100.0) * 0.5)  # drawn at 100 vertical, the Weapon FOV the hold is tuned at (lower ones run the grip off screen)
 	var half_h: float = half_v * _aspect()
 	var grip: Vector3 = _to_cam(_vm.global_position)
 	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of center
@@ -249,6 +249,8 @@ func _steady(id: String) -> void:
 				worst = maxf(worst, _vm.position.distance_to(at))
 	_p.motor.sprinting = false
 	_p.motor.sliding = false
+	for i: int in 120:
+		_vm._process(1.0 / 60.0)  # the jolt of starting that slide dies down
 	get_tree().root.size = ASPECTS[0]
 	_check(worst < 0.0005, "%s: the gun stays put sprinting, sliding, at every FOV and screen shape (moved %.1f mm)" % [id, worst * 1000.0])
 
@@ -262,9 +264,9 @@ func _never_culled(id: String) -> void:
 		poses.append("aimed")
 	for size: Vector2i in ASPECTS:
 		get_tree().root.size = size
-		for world: float in [GameSettings.FOV_MIN, 100.0, GameSettings.FOV_MAX]:
+		for world: float in [GameSettings.FOV_MIN, 110.0, GameSettings.FOV_MAX]:
 			for gun: float in [GameSettings.WEAPON_FOV_MIN, 100.0, GameSettings.WEAPON_FOV_MAX]:
-				GameSettings.fov = world
+				_vm.base_fov = GameSettings.vertical_fov(world)  # the FOV setting itself is not loaded here
 				GameSettings.weapon_fov = gun
 				ViewModel.set_view_fov(gun)
 				for pose: String in poses:
@@ -275,7 +277,7 @@ func _never_culled(id: String) -> void:
 					if part != "":
 						culled.append("%s at world %d / weapon %d, %dx%d: %s" % [pose, world, gun, size.x, size.y, part])
 	_vm._chest_w = 0.0
-	GameSettings.fov = 100.0
+	_vm.base_fov = 100.0
 	GameSettings.weapon_fov = 100.0
 	ViewModel.set_view_fov(100.0)
 	_cam.fov = 100.0

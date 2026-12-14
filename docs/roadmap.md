@@ -5,8 +5,9 @@ Three tracks, one thread each, at most three threads at once. Tick an item off h
 finishes it. Each item names the decision file that says what to build.
 
 ## Feel
-1. [ ] Branch protection on main: PRs merge only with passing checks (`2026-12-13-testing-standards.md`)
-2. [ ] ADS sensitivity scaled by zoom; aim-in time per weapon; one fixed aimed gun FOV per weapon; sprint FOV toggle (`2026-12-13-aiming-view-model-standards.md`)
+1. [x] Branch protection on main: PRs merge only once the `checks passed` job passes (`2026-12-13-testing-standards.md`)
+2. [x] ADS sensitivity scaled by zoom; aim-in time per weapon; one fixed aimed gun FOV per weapon; sprint FOV toggle (`2026-12-13-aiming-view-model-standards.md`)
+3. [x] Horizontal FOV and camera effects for speed (`2026-12-14-fov-horizontal.md`)
 
 ## Art
 1. [ ] Punchier lighting by day and at dusk; the cartoon shader for weapons (`2026-12-13-art-direction.md`)

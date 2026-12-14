@@ -18,6 +18,8 @@ extends Node3D
 
 ## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
+## The push that starts the jolt, times the spring's own rate, for a peak of about 1.
+const JOLT_PUSH: float = 2.0
 ## How far out (share of the half-screen) the gun's middle may show before the whole drawing slides
 ## in (_update_shift): 1, the screen's edge.
 const FRAMING_LIMIT: float = 1.0
@@ -61,12 +63,23 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## The bat at the moment of its swing: where the raised bat comes down to (degrees), and its grip.
 @export var swing_rotation: Vector3 = Vector3(-5.0, 35.0, -25.0)
 @export var swing_offset: Vector3 = Vector3(-0.08, 0.04, -0.06)
-## Camera field of view (degrees, vertical), as TagRush's default.
+## Camera field of view (degrees, vertical) when no settings are loaded (headless checks); in the game
+## it comes from the FOV setting (GameSettings.vertical_fov).
 @export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
 ## Extra degrees while sprinting or sliding, so speed reads on screen.
 @export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
-## How fast the field of view eases to its target (per second).
-@export var fov_ease: float = 14.0
+## The same at the speed cap: past a sprint it grows with your speed, in the air too.
+@export_range(0.0, 20.0, 0.5) var top_speed_fov_add: float = 20.0
+## Degrees the view is pushed wider as a slide starts at a sprint or faster (about two thirds of it
+## shows). Jumps don't push it: the view coming back in on every hop felt like slowing down.
+@export_range(0.0, 30.0, 0.5) var kick_fov_slide: float = 14.0
+## Seconds without sliding before a slide start kicks again, so a run of slide hops kicks only once.
+@export var kick_fov_rest: float = 1.5
+## How long a push takes to let go (seconds), and how fast the view follows it (see SmoothDamp).
+@export var kick_fov_time: float = 0.45
+@export var kick_fov_ease: float = 18.0
+## How fast the field of view eases to its target (see SmoothDamp).
+@export var fov_ease: float = 28.0
 
 @export_group("Bob and sway")
 ## Ground speed (m/s) at which the step bob is full size (the sprint speed).
@@ -92,6 +105,23 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 @export var sway_per_deg: float = 0.25
 @export var sway_max_deg: float = 3.0
 @export var sway_return: float = 9.0
+## The gun rolls this much further than the view leans (PlayerCamera.lean; 0.8 = 80% more), none aimed.
+@export var lean_share: float = 0.8
+## The same while it is carried at the chest, near the screen's bottom edge.
+@export var lean_share_chest: float = 0.5
+## Rolling about its own barrel hardly shows, so the gun also hangs to the low side (m per radian of
+## lean: sideways, down) and its muzzle swings into the lean (radians per radian).
+@export var lean_hang: Vector2 = Vector2(0.2, 0.1)
+@export var lean_swing: float = 0.5
+## Starting a slide or a wall run jolts the gun: down (m) and nose-down and rolled with the lean
+## (degrees) at the peak, springing back. None aimed; scaled by Camera motion.
+@export var jolt_down: float = 0.018
+@export var jolt_pitch_deg: float = 4.0
+@export var jolt_roll_deg: float = 5.0
+## Share of the jolt left while the gun is carried at the chest.
+@export var jolt_chest_share: float = 0.25
+@export var jolt_spring_k: float = 160.0
+@export var jolt_spring_damp: float = 14.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
 ## Moving (on the ground, sliding or in the air) for chest_delay seconds carries the gun to your chest (as
@@ -105,7 +135,7 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## A lower Weapon FOV draws the gun bigger, which pushed the carried gun off the bottom of the screen
 ## (the launcher entirely at 60): the carry rises by up to this much (m), from none at 100 to all at
 ## GameSettings.WEAPON_FOV_MIN.
-@export var chest_low_fov_lift: float = 0.05
+@export var chest_low_fov_lift: float = 0.053
 @export var chest_ease: float = 4.0
 @export var chest_drop: float = 40.0
 @export var chest_fire_hold: float = 0.45
@@ -153,6 +183,16 @@ var _sprint_w: float = 0.0
 var _was_floor: bool = true
 var _spring: float = 0.0  ## landing dip / jump lift (m), springing back to 0
 var _spring_v: float = 0.0
+var _slid: bool = false  ## sliding last frame
+var _wallran: bool = false  ## wall running last frame
+var _react: float = 0.0  ## the slide / wall run jolt, about 1 at its peak, springing back to 0
+var _react_v: float = 0.0
+var _react_side: float = 1.0  ## which way that jolt rolls the gun
+var _fov_push: float = 0.0  ## degrees of view kick wanted now, falling to 0
+var _fov_fall: float = 0.0  ## how fast that falls (degrees per second)
+var _since_slide: float = INF  ## seconds since you last slid
+var _fov_v: float = 0.0  ## how fast the field of view is changing
+var _fov_kick: Vector2 = Vector2.ZERO  ## the degrees shown, and their speed, following _fov_push
 var _look: Vector2 = Vector2.ZERO  ## last frame's yaw and pitch (radians)
 var _sway: Vector2 = Vector2.ZERO  ## the gun trailing your look (radians: yaw, pitch)
 var _bob: Vector3 = Vector3.ZERO  ## this frame's bob and sway position offset
@@ -233,8 +273,6 @@ func chest_weight() -> float:
 func _process(delta: float) -> void:
 	if not _local or _weapon == null:
 		return
-	if GameSettings.weapon_fov != _view_fov:
-		set_view_fov(GameSettings.weapon_fov)
 	visible = _player.life.alive
 	if _weapon.weapon_id != _built:
 		_rebuild()
@@ -244,6 +282,10 @@ func _process(delta: float) -> void:
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
 	if _built == "bat":
 		ads = 0.0  # the bat has no sights: it stays raised
+	# The Weapon FOV setting at the hip, the gun's own fixed FOV aimed: the same sight picture for everyone.
+	var gun_fov: float = lerpf(GameSettings.weapon_fov, WeaponModel.ads_fov(_built), ads)
+	if gun_fov != _view_fov:
+		set_view_fov(gun_fov)
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
@@ -285,7 +327,12 @@ func _process(delta: float) -> void:
 		_left_item.global_basis = get_parent_node_3d().global_basis * Basis.from_euler(MAGNET_TURN_DEG * (PI / 180.0)).scaled(Vector3.ONE * MAGNET_SCALE)
 	if _model != null:
 		_model.visible = not _scoped
-	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
+	_since_slide = 0.0 if _player.motor.sliding else _since_slide + delta
+	_fov_push = move_toward(_fov_push, 0.0, _fov_fall * delta)
+	_fov_kick = SmoothDamp.step(_fov_kick, _fov_push, kick_fov_ease, delta)
+	var fov: Vector2 = SmoothDamp.step(Vector2(_camera.fov, _fov_v), target_fov(), fov_ease, delta)
+	_camera.fov = fov.x
+	_fov_v = fov.y
 
 
 ## Eases the chest carry one frame on and returns its eased share (0..1).
@@ -334,7 +381,28 @@ func _bob_and_sway(delta: float, ads: float) -> Vector3:
 	var share: float = 0.0 if _scoped else lerpf(1.0, ads_bob_share, ads)
 	var bob := Vector3(sin(_bob_phase) * bob_side, sin(2.0 * _bob_phase) * bob_up, 0.0) * _bob_w
 	_bob = (bob + Vector3(0.0, _spring, 0.0)) * share
-	return Vector3(_sway.y, _sway.x, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share
+	return Vector3(_sway.y, _sway.x, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share + _lean_and_jolt(delta, ads)
+
+
+## The gun leaning further than the view and its jolt as a slide or wall run starts: adds to _bob and
+## returns the rotation to add.
+func _lean_and_jolt(delta: float, ads: float) -> Vector3:
+	var m: Motor = _player.motor
+	var lean: float = _player.head.lean()
+	if (m.sliding and not _slid) or (m.wallrunning and not _wallran):
+		_react_v = JOLT_PUSH * sqrt(jolt_spring_k)
+		_react_side = float(m.wall_side) if m.wallrunning else (signf(lean) if lean != 0.0 else -1.0)
+	_slid = m.sliding
+	_wallran = m.wallrunning
+	_react_v += (-_react * jolt_spring_k - _react_v * jolt_spring_damp) * delta
+	_react += _react_v * delta
+	var hip: float = 1.0 - ads
+	# Carried at the chest the gun sits at the screen's bottom edge, where the same jolt would hide it.
+	var jolt: float = _react * hip * lerpf(1.0, jolt_chest_share, chest_weight()) * GameSettings.camera_motion
+	var carry: float = chest_weight()
+	var hang: float = lean * hip * (1.0 - carry)
+	_bob += Vector3(-hang * lean_hang.x, -absf(hang) * lean_hang.y - jolt_down * jolt, 0.0)
+	return Vector3(-deg_to_rad(jolt_pitch_deg) * jolt, hang * lean_swing, lean * lerpf(lean_share, lean_share_chest, carry) * hip + deg_to_rad(jolt_roll_deg) * _react_side * jolt)
 
 
 ## Runs the weapon's animations one frame on: returns the gun's offset [position, rotation].
@@ -380,15 +448,45 @@ func _cycle() -> float:
 	return _since_fire / maxf(interval, 0.01)
 
 
-## The field of view the camera eases towards now (as TagRush): base_fov, widened while sprinting
-## or sliding, then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
+## The field of view the camera eases towards now (as TagRush): base_fov, widened with speed
+## (speed_fov_add, unless the sprint_fov setting is off), then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
 func target_fov() -> float:
-	var m: Motor = _player.motor
-	var fov: float = (GameSettings.fov if GameSettings.loaded else base_fov) + (sprint_fov_add if m.sprinting or m.sliding else 0.0)
-	var w: WeaponStats = _weapon.stats() if _weapon != null else null
-	var zoom: float = w.zoom if w != null else 1.0
-	var zf: float = lerpf(1.0, maxf(zoom, 0.01), _weapon.ads_t if _weapon != null else 0.0)
+	var fov: float = (GameSettings.vertical_fov(GameSettings.fov) if GameSettings.loaded else base_fov) + (speed_fov_add() + fov_kick() if GameSettings.sprint_fov else 0.0)
+	var zf: float = _weapon.zoom_now() if _weapon != null else 1.0
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
+
+
+## PlayerEvents.slide_started on your own player: the view kicks wider for a moment.
+func on_slide_started() -> void:
+	if _since_slide >= kick_fov_rest:
+		_kick_fov(kick_fov_slide)
+	_since_slide = 0.0
+
+
+## Pushes the view `deg` wider, less below a sprint and nothing at a walk.
+func _kick_fov(deg: float) -> void:
+	var t: MoveTuning = _player.motor.tuning
+	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+	_fov_push = maxf(_fov_push, deg * clampf((speed - t.walk) / (t.sprint - t.walk), 0.0, 1.0))
+	_fov_fall = _fov_push / kick_fov_time
+
+
+## Degrees that kick adds now; none while aiming.
+func fov_kick() -> float:
+	if not GameSettings.sprint_fov:
+		return 0.0
+	return _fov_kick.x * GameSettings.camera_motion * (1.0 - (_weapon.ads_t if _weapon != null else 0.0))
+
+
+## Degrees the view widens now: sprint_fov_add at a sprint (at once, so it answers the key) and in any
+## slide, growing to top_speed_fov_add at the speed cap. Horizontal speed only: a fall does not count.
+func speed_fov_add() -> float:
+	var m: Motor = _player.motor
+	var t: MoveTuning = m.tuning
+	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+	var run: float = 1.0 if m.sprinting or m.sliding else clampf((speed - t.walk) / (t.sprint - t.walk), 0.0, 1.0)
+	var past: float = clampf((speed - t.sprint) / (t.speed_cap - t.sprint), 0.0, 1.0)
+	return sprint_fov_add * run + (top_speed_fov_add - sprint_fov_add) * past
 
 
 func _rebuild() -> void:
@@ -529,7 +627,7 @@ func _set_layer(n: Node) -> void:
 
 static var _materials: Dictionary = {}
 static var _lens: ShaderMaterial  ## the red dot lens, shared by every view model (lens_material)
-static var _view_fov: float = 100.0  ## the gun's vertical FOV every view material draws with
+static var _view_fov: float = GameSettings.vertical_fov(GameSettings.WEAPON_FOV_H_DEFAULT)  ## the gun's vertical FOV every view material draws with
 static var _view_shift: Vector2 = Vector2.ZERO  ## how far the drawing slides on screen (_update_shift)
 
 
