@@ -73,7 +73,8 @@ func cells(id: int) -> Array:
 
 func _add_row(r: Dictionary) -> void:
 	var id: int = int(r["id"])
-	var texts: Array = [str(r["name"]), str(r["kills"]), str(r["deaths"]), str(r["ping"])]
+	var ping: String = "BOT" if Bots.is_bot(int(r.get("id", 0))) else str(r["ping"])  # a bot has no connection
+	var texts: Array = [str(r["name"]), str(r["kills"]), str(r["deaths"]), ping]
 	_ids.append(id)
 	_cells[id] = texts
 	_add_line(texts, ME_COLOR if id == _me else Color.WHITE)
