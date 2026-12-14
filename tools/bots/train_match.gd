@@ -21,6 +21,9 @@ var _seconds: float = 90.0
 var _size: String = "small"
 var _seed: int = 1
 var _focus: String = ""
+var _focus_hits: Array[int] = [0, 0]
+var _focus_speed: Array[float] = [0.0, 0.0]  ## summed speed (m/s) of the focus weapon's bots at their hits
+var _focus_deaths: Array[int] = [0, 0]
 var _score: Array[int] = [0, 0]  ## what the trainer compares: kills, or with a focus its hits + 2 a kill
 var _swap: int = 0  ## 1: the candidate takes the odd seats (cancels any edge a seat has)
 var _out: String = ""
@@ -129,11 +132,21 @@ func _run() -> void:
 func _on_hurt(victim: int, attacker: int) -> void:
 	if _focus != "" and attacker != victim and Bots.is_bot(attacker) and _weapon_of.get(attacker, "") == _focus:
 		_score[_side(attacker)] += 1
+		var p: Player = _map.combat().player_of(attacker)
+		if p != null:
+			_focus_hits[_side(attacker)] += 1
+			if OS.has_environment("BOT_TRAIN_TRACE"):
+				var v: Player = _map.combat().player_of(victim)
+				print("HIT side%d v=%.1f hvel=%.1f floor=%s slide=%s swing_t=%.2f dist=%.1f" % [_side(attacker), p.motor.velocity_now().length(),
+						p.motor.hvel.length(), p.motor.on_floor_now(), p.motor.sliding, p.weapon.swing_t, p.global_position.distance_to(v.global_position) if v != null else -1.0])
+			_focus_speed[_side(attacker)] += p.motor.velocity_now().length()
 
 
 func _on_kill(killer: int, victim: int, _weapon: String, _head: bool) -> void:
 	if Bots.is_bot(victim):
 		_deaths[_side(victim)] += 1
+		if _weapon_of.get(victim, "") == _focus:
+			_focus_deaths[_side(victim)] += 1
 	if Bots.is_bot(killer) and killer != victim:
 		_kills[_side(killer)] += 1
 		_weapon_kills[_weapon_of[killer]][_side(killer)] += 1
@@ -147,6 +160,8 @@ func _finish(ok: bool) -> void:
 	if _out != "":
 		var f: FileAccess = FileAccess.open(_out, FileAccess.WRITE)
 		if f != null:
-			f.store_string(JSON.stringify({"ok": ok, "kills": _kills, "score": _score, "deaths": _deaths, "weapons": _weapon_kills, "seed": _seed, "map": _size}))
+			f.store_string(JSON.stringify({"ok": ok, "kills": _kills, "score": _score, "focus_hits": _focus_hits,
+					"focus_speed": [_focus_speed[0] / maxf(_focus_hits[0], 1.0), _focus_speed[1] / maxf(_focus_hits[1], 1.0)],
+					"focus_deaths": _focus_deaths, "deaths": _deaths, "weapons": _weapon_kills, "seed": _seed, "map": _size}))
 			f.close()
 	get_tree().quit(0 if ok else 1)

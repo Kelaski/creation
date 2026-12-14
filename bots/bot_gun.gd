@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Half a body's width (m): what "on target" is measured against.
 const BODY_HALF: float = 0.33
+## A bat bot that can't get up to speed (a small room) swings anyway after this long in range (s).
+const BAT_SLOW_MAX: float = 0.9
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var t: BotTactics = BotTactics.new()
@@ -19,6 +21,7 @@ var reload: bool = false
 var _intent_for: float = 0.0  ## seconds the aim has been on target
 var _off_for: float = 0.0  ## seconds it has been off
 var _burst_left: int = 0
+var _bat_slow_for: float = 0.0  ## seconds in bat range but too slow to swing
 var _burst_pause_until: float = 0.0
 var _shots_seen: int = 0
 var _aim_head: bool = false
@@ -90,7 +93,14 @@ func decide(me: Player, has_target: bool, off_deg: float, dist: float, clear: bo
 			var flat: float = Vector2(me.velocity.x, me.velocity.z).length()
 			var after: float = minf(flat + bat.boost, maxf(bat.boost_cap, flat)) if bat != null else flat
 			# ...or from far off, as the dash that closes the gap (it is ready again on arrival).
-			on = on and off_deg < 20.0 and (dist < t.bat_swing_range + after * t.bat_carry or dist > after * bat.swing_interval() * 0.8)
+			var near: bool = dist < t.bat_swing_range + after * t.bat_carry
+			# Too slow to hurt: build speed first (a slide, the run-up), unless that isn't coming.
+			if near and flat < t.bat_min_swing_speed and has_target:
+				_bat_slow_for += dt
+				near = _bat_slow_for > BAT_SLOW_MAX
+			elif w.swing_t > 0.0:
+				_bat_slow_for = 0.0
+			on = on and off_deg < 20.0 and (near or dist > after * bat.swing_interval() * t.bat_far_dash)
 		"sniper":
 			on = on and off_deg < window and (not ads or w.ads_t > 0.85) and not flicking
 		_:

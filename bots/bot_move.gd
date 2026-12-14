@@ -168,10 +168,18 @@ func fight(me: Player, target_pos: Vector3, want_range: float, now: float, dt: f
 	elif dist < want_range * t.hold_near:
 		along = -0.7
 	var bat: bool = rush and me.weapon.weapon_id == "bat"
-	if bat and me.weapon.fire_cd > 0.0 and me.weapon.swing_t <= 0.0 and dist < 7.0:
+	if bat and me.weapon.fire_cd > 0.0 and me.weapon.swing_t <= 0.0 and dist < maxf(7.0, t.bat_reset_range + 2.0):
 		# Between swings: carry the speed on past them and curve back in, never stand in their face.
-		along = -0.2 if dist < 3.5 else 0.3
-		side = _strafe
+		var back_in: float = dist / maxf(_speed(me), me.motor.tuning.sprint) + 0.25  # seconds to reach them again
+		if t.bat_reset_range > 3.6 and dist < t.bat_reset_range and me.weapon.fire_cd > back_in:
+			along = -1.0  # run out for the run-up
+			side = _strafe * 0.4
+		elif t.bat_reset_range > 3.6:
+			along = 1.0
+			side = _strafe * t.rush_side
+		else:
+			along = -0.2 if dist < 3.5 else 0.3
+			side = _strafe
 	var w: Vector3 = right * side + fwd * along
 	# Never strafe into a wall or off a ledge: try the other way, then just hold the range.
 	if side != 0.0 and nav != null and not nav.walkable(pos + right * side * 1.3):
