@@ -602,6 +602,7 @@ static func view_material(from: Material) -> ShaderMaterial:
 		m.set_shader_parameter(&"albedo", base.albedo_color)
 		m.set_shader_parameter(&"roughness", base.roughness)
 		m.set_shader_parameter(&"metallic", base.metallic)
+		m.set_shader_parameter(&"vertex_paint", base.vertex_color_use_as_albedo)
 		if base.emission_enabled:
 			m.set_shader_parameter(&"emission", base.emission)
 			m.set_shader_parameter(&"emission_energy", base.emission_energy_multiplier)

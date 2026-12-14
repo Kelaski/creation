@@ -7,6 +7,8 @@ extends Node
 ##   godot --headless --path . res://tests/headless/weapon_model_check.tscn
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
+const PAINTED: Array[String] = ["shotgun"]  ## guns rebuilt on gunkit.py
+const MAX_TRIS: int = 100000
 const PARTS: Dictionary = {"ar": "Mag", "shotgun": "Pump", "sniper": "Bolt", "gl": "Drum"}
 
 var _failed: int = 0
@@ -30,6 +32,7 @@ func _ready() -> void:
 	test_round_seat()
 	test_hands()
 	test_red_dot()
+	test_painted()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -473,6 +476,27 @@ func test_red_dot() -> void:
 		var o: Node3D = WeaponModel.build(id)
 		_check(o.get_node_or_null(^"Lens") == null, "%s: no red dot" % id)
 		o.free()
+
+
+## Rebuilt guns carry their paint (chips, rust, grime) as vertex colors: every surface has them, the
+## model's material uses them, and so does your own view's material; a flat-colored gun's does not.
+func test_painted() -> void:
+	for id: String in PAINTED:
+		var m: Node3D = WeaponModel.build(id)
+		var tris: int = 0
+		for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = (mi as MeshInstance3D).mesh
+			for s: int in mesh.get_surface_count():
+				var colors: Variant = mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
+				var mat := mesh.surface_get_material(s) as BaseMaterial3D
+				_check(colors is PackedColorArray and not (colors as PackedColorArray).is_empty(), "%s %s: surface %d has painted colors" % [id, mi.name, s])
+				_check(mat != null and mat.vertex_color_use_as_albedo, "%s %s: surface %d's material shows them" % [id, mi.name, s])
+				_check(mat != null and ViewModel.view_material(mat).get_shader_parameter(&"vertex_paint") == true, "%s %s: so does your own view (surface %d)" % [id, mi.name, s])
+			tris += mesh.get_faces().size() / 3
+		_check(tris < MAX_TRIS, "%s: %d triangles, under %d" % [id, tris, MAX_TRIS])
+		m.free()
+	var flat := StandardMaterial3D.new()
+	_check(ViewModel.view_material(flat).get_shader_parameter(&"vertex_paint") == false, "a flat-colored gun keeps its material's color")
 
 
 ## The node's transform relative to the model's root (the model is not in the tree here).

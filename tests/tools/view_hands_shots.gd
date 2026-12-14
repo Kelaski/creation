@@ -14,6 +14,7 @@ const POSES: Array = [
 	["ar", "charge", {"reload": 0.8, "empty": true}],
 	["ar", "chest", {"chest": 1.0}],
 	["ar", "aim", {"ads": 1.0}],
+	["shotgun", "aim", {"ads": 1.0}],
 	["ar", "aim_kick", {"ads": 1.0, "cycle": 0.1}],
 	["shotgun", "idle", {}],
 	["shotgun", "shell", {"reload": 0.2, "hold": 1.0}],

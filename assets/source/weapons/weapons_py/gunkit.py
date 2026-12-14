@@ -1,0 +1,471 @@
+# Smooth-gun kit (keter, 2026-12-13: every weapon rebuilt to the photo statue's standard). Exec'd by
+# weapons.py into its namespace. A rebuilt gun is made of few, continuous, rounded pieces (lofts,
+# turned parts, plates with real openings, blended wood) instead of piled hulls, and finish_gun()
+# turns them into the game meshes: rounded edges, even triangles, paint chips whose edges are cut
+# along smooth curves, and painted light. Everything ends up as vertex colors on two materials:
+# vcol_gun (wood, paint, rubber, cloth) and vcol_gun_metal (a soft sheen).
+# Godot coordinates (x right, y up, the gun along -z), like weapons.py.
+P = tuple   # meshkit.py's point hook (the bus leans; a gun does not)
+exec(open(ROOT + "assets/source/street/bus_py/meshkit.py", encoding="utf-8").read())
+from mathutils.bvhtree import BVHTree
+
+
+# ---- pieces ---------------------------------------------------------------------------------------
+def keep(ob, p="Body", bevel=0.0, seg=3, fine=0.005, deg=30.0, edge=1.0):
+    """Files a finished piece: bevel (m, 0: none, it is rounded already) with seg segments on edges
+    over deg degrees; fine: about the longest triangle edge the paint gets to work with (m); edge:
+    how readily its corners wear (thin sheets read as all corner, so they take less)."""
+    ob["nonconvex"] = 1
+    ob["bevel"], ob["seg"], ob["fine"], ob["deg"], ob["edge"] = bevel, seg, fine, deg, edge
+    return part(p, ob)
+
+
+def fillet(poly, r, n=5):
+    """Rounds a 2D outline's corners by r (one radius, or one per point; 0 keeps a corner)."""
+    out = []
+    m = len(poly)
+    for i in range(m):
+        rr = r[i] if isinstance(r, (list, tuple)) else r
+        a, b, c = Vector(poly[i - 1]), Vector(poly[i]), Vector(poly[(i + 1) % m])
+        u, v = (a - b), (c - b)
+        ang = u.angle(v)
+        if rr <= 0 or ang > math.pi - 0.02:
+            out.append(tuple(b))
+            continue
+        t = min(rr / math.tan(ang / 2), 0.48 * u.length, 0.48 * v.length)
+        rr = t * math.tan(ang / 2)
+        u.normalize()
+        v.normalize()
+        ctr = b + (u + v).normalized() * (rr / math.sin(ang / 2))
+        s, e = b + u * t - ctr, b + v * t - ctr
+        turn = s.angle_signed(e)   # clockwise positive
+        for k in range(n + 1):
+            w = -turn * k / n
+            out.append((ctr.x + s.x * math.cos(w) - s.y * math.sin(w), ctr.y + s.x * math.sin(w) + s.y * math.cos(w)))
+    return out
+
+
+def pchip(xs, ys, x):
+    """Monotone smooth interpolation: no bulges past the given stations."""
+    if x <= xs[0]:
+        return ys[0]
+    if x >= xs[-1]:
+        return ys[-1]
+    n = len(xs)
+    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    d = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
+    m = [d[0]] + [0.0 if d[i - 1] * d[i] <= 0 else 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]) for i in range(1, n - 1)] + [d[-1]]
+    i = next(k for k in range(n - 1) if x <= xs[k + 1])
+    t = (x - xs[i]) / h[i]
+    return ((1 + 2 * t) * (1 - t) ** 2 * ys[i] + t * (1 - t) ** 2 * h[i] * m[i]
+            + t * t * (3 - 2 * t) * ys[i + 1] + t * t * (t - 1) * h[i] * m[i + 1])
+
+
+def sect(st, z):
+    """A station list [(z, half width, y0, y1, top radius, bottom radius)] read at z."""
+    zs = [s[0] for s in st]
+    return [pchip(zs, [s[k] for s in st], z) for k in range(1, 6)]
+
+
+def section_at(st, z, grow=0.0, n=6):
+    hw, y0, y1, rt, rb = sect(st, z)
+    g = min(grow, 10)
+    hw, y0, y1, rt, rb = hw + g, y0 - g, y1 + g, max(rt + g, 0.0004), max(rb + g, 0.0004)
+    lim = min(hw, (y1 - y0) / 2) * 0.999
+    return rrect(-hw, hw, y0, y1, min(rt, lim), n=n, rb=min(rb, lim))
+
+
+def skin(st, mk, step=0.008, ends=0.004, grow=None, n=6, z0=None, z1=None, en=4, frame=None, base="Skin"):
+    """One smooth piece through the stations, its ends rounded by `ends` (one or a pair); grow(z)
+    swells (or, negative, grooves) the section; frame(x, y, z) -> point bends it."""
+    a, b = (st[0][0] if z0 is None else z0), (st[-1][0] if z1 is None else z1)
+    e0, e1 = ends if isinstance(ends, (tuple, list)) else (ends, ends)
+    zs = []
+    for k in range(en):
+        t = math.pi / 2 * k / en
+        zs.append((a + e0 * (1 - math.cos(t)), -e0 * (1 - math.sin(t))))
+    m = max(1, int(round((b - a - e0 - e1) / step)))
+    zs += [(a + e0 + (b - a - e0 - e1) * k / m, 0.0) for k in range(m + 1)]
+    for k in reversed(range(en)):
+        t = math.pi / 2 * k / en
+        zs.append((b - e1 * (1 - math.cos(t)), -e1 * (1 - math.sin(t))))
+    rings = []
+    for (z, d) in zs:
+        g = d + (grow(z) if grow else 0.0)
+        ring = [(x, y, z) for (x, y) in section_at(st, z, g, n)]
+        rings.append([frame(*q) for q in ring] if frame else ring)
+    return loft_rings(base, rings, mk, sharp=180)
+
+
+def turned(prof, c, mk, axis="z", sides=32, mods=None, base="Turn"):
+    """A turned part about an axis through c: [(position along it, radius), ...]."""
+    o = {"x": (0.0, c[1], c[2]), "y": (c[0], 0.0, c[2]), "z": (c[0], c[1], 0.0)}[axis]
+    return revolve(base, prof, o, axis, mk, sides=sides, sharp=180, mods=mods)
+
+
+def lip(h0, h1, r, e, n=4):
+    """A cylinder's profile from h0 to h1 with both rims rounded by e."""
+    s = 1 if h1 > h0 else -1
+    a = [(h0 + s * e * (1 - math.cos(math.pi / 2 * k / n)), r - e * (1 - math.sin(math.pi / 2 * k / n))) for k in range(n + 1)]
+    b = [(h1 - s * e * (1 - math.cos(math.pi / 2 * k / n)), r - e * (1 - math.sin(math.pi / 2 * k / n))) for k in reversed(range(n + 1))]
+    return a + b
+
+
+def side_plate(poly, x0, x1, mk, holes=(), base="Plate"):
+    """A plate seen from the side: outline (z, y), from x0 to x1, with holes cut through."""
+    return plate(base, poly, list(holes), lambda u, v, w: (w, v, u), x0, x1, mk)
+
+
+def top_plate(poly, y0, y1, mk, base="Plate"):
+    """A plate seen from above: outline (z, x), from y0 to y1."""
+    return plate(base, poly, [], lambda u, v, w: (v, w, u), y0, y1, mk)
+
+
+def end_plate(poly, z0, z1, mk, holes=(), base="Plate"):
+    """A plate seen from the front: outline (x, y), from z0 to z1."""
+    return plate(base, poly, list(holes), lambda u, v, w: (u, v, w), z0, z1, mk)
+
+
+def circle(c, r, n=32, a0=0.0, a1=360.0):
+    full = abs(a1 - a0) >= 360.0
+    m = n if full else n + 1
+    return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(m)]
+
+
+def round_hull(circles, n=40):
+    """The tight rubber band round some circles [(x, y, r)]: a smooth closed outline."""
+    out = []
+    for k in range(n):
+        t = 2 * math.pi * k / n
+        d = Vector((math.cos(t), math.sin(t)))
+        c = max(circles, key=lambda q: q[0] * d.x + q[1] * d.y + q[2])
+        out.append((c[0] + d.x * c[2], c[1] + d.y * c[2]))
+    return out
+
+
+def arc_shell(c, r0, r1, a0, a1, z0, z1, mk, n=28, base="Shell"):
+    """A bent sheet round the z axis through c: from angle a0 to a1 between radii r0 and r1."""
+    return end_plate(circle(c, r1, n, a0, a1) + circle(c, r0, n, a0, a1)[::-1], z0, z1, mk, base=base)
+
+
+def rod(path, size, mk, sides=14, closed=False, steps=4, base="Rod"):
+    """A bent rod in the side plane or any other: path points (smoothed between), size a list of
+    (half width along x, half width across) per point, or one pair for all. Its section never twists:
+    x stays its reference. Open ends are domed."""
+    m = len(path)
+    sz = size if isinstance(size, list) else [size] * m
+    pts, hs = [], []
+    if closed:
+        pts, hs = [Vector(q) for q in path], sz
+    else:
+        ts = list(range(m))
+        for k in range((m - 1) * steps + 1):
+            t = k / steps
+            pts.append(Vector([pchip(ts, [q[a] for q in path], t) for a in range(3)]))
+            hs.append(tuple(pchip(ts, [q[a] for q in sz], t) for a in range(2)))
+    n = len(pts)
+    rings = []
+    for k in range(n):
+        a, b = (pts[k - 1], pts[(k + 1) % n]) if closed else (pts[max(k - 1, 0)], pts[min(k + 1, n - 1)])
+        t = (b - a).normalized()
+        ref = Vector((1, 0, 0)) if abs(t.x) < 0.95 or not closed else Vector((0, 0, 1))
+        if closed:
+            ref = Vector((0, 0, 1))          # rings lie across z
+        u = (ref - t * ref.dot(t)).normalized()
+        v = t.cross(u)
+        rings.append([pts[k] + u * (math.cos(2 * math.pi * i / sides) * hs[k][0]) + v * (math.sin(2 * math.pi * i / sides) * hs[k][1]) for i in range(sides)])
+        if not closed and k in (0, n - 1):
+            s = -1 if k == 0 else 1
+            dome = [[pts[k] + (q - pts[k]) * math.cos(w) + t * (s * hs[k][1] * math.sin(w)) for q in rings[-1]] for w in (0.5, 0.95, 1.35)]
+            if k == 0:
+                rings = dome[::-1] + rings
+            else:
+                rings += dome
+    if closed:
+        rings.append(rings[0])
+    ob = loft_rings(base, rings, mk, cap=not closed, sharp=180)
+    if closed:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(ob.data)
+        bm.free()
+    return ob
+
+
+def merge(objs, voxel=0.003, smooth=6, ratio=0.5, base="Blend"):
+    """Melts overlapping solids into one, their joints smoothed into each other like carved wood."""
+    mk = objs[0].data.materials[0]
+    bm = bmesh.new()
+    for o in objs:
+        bm.from_mesh(o.data)
+        bpy.data.objects.remove(o, do_unlink=True)
+    ob = obj_from(base, bm, [mk.name[3:]], sharp=180)
+    m = ob.modifiers.new("r", "REMESH")
+    m.mode = "VOXEL"
+    m.voxel_size = voxel
+    s = ob.modifiers.new("s", "SMOOTH")
+    s.iterations = smooth
+    s.factor = 0.5
+    d = ob.modifiers.new("d", "DECIMATE")
+    d.ratio = ratio
+    apply_mods(ob)
+    return ob
+
+
+# ---- paint ----------------------------------------------------------------------------------------
+METAL = set()      # material keys that go on the metal material
+WEAR = {}          # material key -> [(painted-over key, f(q))]: each covers the faces where f > 0
+
+
+class Q:
+    """What a wear rule can look at: the Godot point p and normal n, edge (0 flat .. 1 a sharp outer
+    edge) and nook (0 open .. 1 a deep corner)."""
+    __slots__ = ("p", "n", "edge", "nook")
+
+
+def grain(p, k, o=0.0, kz=None):
+    """Smooth noise (-1..1) of scale 1/k meters, stretched along z by kz."""
+    kz = k if kz is None else kz
+    return (noise.noise(Vector((p[0] * k + o, p[1] * k - o, p[2] * kz + o * 0.7)))
+            + 0.45 * noise.noise(Vector((p[0] * k * 2.3 - o, p[1] * k * 2.3 + o, p[2] * kz * 2.3 + o * 1.3))))
+
+
+def _dirs(n):
+    out = []
+    for i in range(n):
+        z = 1 - 2 * (i + 0.5) / n
+        a = i * 2.399963
+        r = math.sqrt(1 - z * z)
+        out.append(Vector((r * math.cos(a), r * math.sin(a), z)))
+    return out
+
+
+DIRS = _dirs(56)
+NOOK_R, EDGE_R = 0.045, 0.009
+
+
+def _reach(tree, p, n, rad):
+    """Share of the half sphere about n blocked within rad, nearer counting more."""
+    s = t = 0.0
+    for d in DIRS:
+        w = d.dot(n)
+        if w <= 0.12:
+            continue
+        t += w
+        hit = tree.ray_cast(p, d, rad)
+        if hit[0] is not None:
+            s += w * (1.0 - hit[3] / rad) ** 0.5
+    return s / t
+
+
+def _slice(bm, fine):
+    """Cuts the big faces up on a grid (planes across x, y and z), so the paint has corners to work
+    with everywhere without filling the small, curved faces with slivers; then triangles."""
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.15), use_dissolve_boundaries=False, verts=bm.verts[:], edges=bm.edges[:], delimit={"MATERIAL"})
+    for ax in range(3):
+        n = Vector((0.0, 0.0, 0.0))
+        n[ax] = 1.0
+        lo, hi = min(v.co[ax] for v in bm.verts), max(v.co[ax] for v in bm.verts)
+        m = int((hi - lo) / fine)
+        for k in range(1, m):
+            at = lo + (hi - lo) * k / m
+            hit = []
+            for f in bm.faces:
+                c = [v.co[ax] for v in f.verts]
+                if min(c) < at - 0.15 * fine and max(c) > at + 0.15 * fine and max(c) - min(c) > 1.25 * fine:
+                    hit.append(f)
+            if hit:
+                geom = list({v for f in hit for v in f.verts}) + list({e for f in hit for e in f.edges}) + hit
+                bmesh.ops.bisect_plane(bm, geom=geom, dist=0.12 * fine, plane_co=n * at, plane_no=n)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3], quad_method="SHORT_EDGE", ngon_method="BEAUTY")
+    bmesh.ops.dissolve_degenerate(bm, dist=8e-5, edges=bm.edges[:])
+
+
+def _prepare(ob):
+    """Bevels the piece and gives it even triangles, keeping the shading normals of the rounded
+    shape (a corner layer, carried through every later cut). Returns a bmesh in scene coordinates."""
+    if "sharp_edge" in ob.data.attributes:
+        ob.data.attributes.remove(ob.data.attributes["sharp_edge"])
+    if ob["bevel"] > 0:
+        b = ob.modifiers.new("b", "BEVEL")
+        b.width = ob["bevel"]
+        b.segments = int(ob["seg"])
+        b.limit_method = "ANGLE"
+        b.angle_limit = math.radians(ob["deg"])
+        b.miter_outer = "MITER_ARC"
+        b.use_clamp_overlap = True
+        apply_mods(ob)
+    ob.data.shade_smooth()
+    ob.data.set_sharp_from_angle(angle=math.radians(42.0))   # only what the bevel could not round stays crisp
+    w = ob.modifiers.new("w", "WEIGHTED_NORMAL")
+    w.keep_sharp = True
+    w.weight = 70
+    apply_mods(ob)
+    me = ob.data
+    nr = [c.vector.copy() for c in me.corner_normals]
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    L = bm.loops.layers.float_vector.new("nrm")
+    i = 0
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[L] = nr[i]
+            i += 1
+    bmesh.ops.transform(bm, matrix=ob.matrix_world, verts=bm.verts[:])
+    _slice(bm, ob["fine"])
+    return bm
+
+
+def _tree(bms):
+    vs, fs = [], []
+    for bm in bms:
+        k = len(vs)
+        bm.verts.index_update()
+        vs += [v.co.copy() for v in bm.verts]
+        fs += [[k + v.index for v in f.verts] for f in bm.faces]
+    return BVHTree.FromPolygons(vs, fs)
+
+
+def _bury(bm, others):
+    """Drops the triangles that lie wholly inside other pieces: never seen, only paid for."""
+    if not others:
+        return 0
+    D = (Vector((0.31, 0.52, 0.79)), Vector((-0.63, 0.21, -0.74)), Vector((0.17, -0.93, 0.31)))
+
+    def within(p):
+        for t in others:
+            votes = 0
+            for d in D:
+                n, q = 0, p.copy()
+                while n < 40:
+                    h = t.ray_cast(q, d)
+                    if h[0] is None:
+                        break
+                    n += 1
+                    q = h[0] + d * 1e-5
+                votes += n % 2
+            if votes >= 2:
+                near = t.find_nearest(p)
+                if near[3] is not None and near[3] > 0.0006:
+                    return True
+        return False
+    ins = {v: within(v.co) for v in bm.verts}
+    dead = [f for f in bm.faces if all(ins[v] for v in f.verts)]
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    return len(dead)
+
+
+def finish_gun(wid, pivots):
+    """Turns S['parts'] into the game meshes: one object per part, vertex-colored."""
+    for k in ("vcol_gun", "vcol_gun_metal"):
+        m = bpy.data.materials.new(k)
+        m.use_nodes = True
+        nt = m.node_tree
+        bs = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        vc = nt.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Col"
+        nt.links.new(vc.outputs["Color"], bs.inputs["Base Color"])
+        bs.inputs["Roughness"].default_value = 0.44 if k.endswith("metal") else 0.82
+        bs.inputs["Metallic"].default_value = 0.12 if k.endswith("metal") else 0.0
+        S["mats"][k] = m
+    tris = {}
+    ready = {}
+    for name, objs in S["parts"].items():
+        ready[name] = [(o.name, [m.name[3:] for m in o.data.materials], _prepare(o), o["edge"]) for o in objs]
+        for o in objs:
+            bpy.data.objects.remove(o, do_unlink=True)
+    if globals().get("GUN_STATS"):
+        for name, items in ready.items():
+            for (pname, keys, bm, _) in items:
+                print("  %-10s %-12s %-14s %6d" % (name, pname, keys[0], len(bm.faces)))
+    for name, items in ready.items():
+        single = [_tree([bm]) for (_, _, bm, _) in items]
+        for i, (_, _, bm, _) in enumerate(items):
+            n = _bury(bm, [t for j, t in enumerate(single) if j != i])
+        whole = _tree([bm for (_, _, bm, _) in items])
+        co, fc, col, nrm, mi = [], [], [], [], []
+        for i, (pname, keys, bm, wear) in enumerate(items):
+            keys = list(keys)
+            E, A = bm.verts.layers.float.new("edge"), bm.verts.layers.float.new("nook")
+            bm.normal_update()
+            for v in bm.verts:
+                v[E] = min(1.0, 1.9 * wear * _reach(single[i], v.co - v.normal * 0.0003, -v.normal, EDGE_R))
+                v[A] = _reach(whole, v.co + v.normal * 0.0004, v.normal, NOOK_R)
+
+            def look(v):
+                q = Q()
+                q.p, q.n, q.edge, q.nook = b2g(v.co), b2g(v.normal), v[E], v[A]
+                return q
+            for base_i, base_k in enumerate(list(keys)):
+                for (over, f) in WEAR.get(base_k, ()):
+                    if over not in keys:
+                        keys.append(over)
+                    oi = keys.index(over)
+                    allow = {base_i} | {keys.index(o) for (o, _) in WEAR[base_k] if o in keys}
+                    for x in isocut(bm, lambda v: f(look(v)), lambda x: x.material_index in allow, raw=True):
+                        x.material_index = oi
+            bmesh.ops.dissolve_degenerate(bm, dist=2e-5, edges=bm.edges[:])
+            bmesh.ops.triangulate(bm, faces=[x for x in bm.faces if len(x.verts) > 3])
+            bm.verts.index_update()
+            bm.normal_update()
+            L = bm.loops.layers.float_vector["nrm"]
+            k0 = len(co)
+            soft = {}                # normals that nearly agree at a point become one: no hairline facets
+            for v in bm.verts:
+                groups = []
+                for lp in v.link_loops:
+                    n = lp[L].normalized() if lp[L].length > 1e-6 else lp.face.normal.copy()
+                    g = next((g for g in groups if g[0].normalized().dot(n) > 0.82), None)
+                    if g is None:
+                        groups.append([n.copy(), [lp]])
+                    else:
+                        g[0] += n
+                        g[1].append(lp)
+                for (n, lps) in groups:
+                    for lp in lps:
+                        soft[lp] = n.normalized()
+            co += [v.co.copy() for v in bm.verts]
+            seen = set()
+            for x in bm.faces:
+                who = tuple(sorted(v.index for v in x.verts))
+                if who in seen:      # a cut left the same triangle twice
+                    continue
+                seen.add(who)
+                key = keys[x.material_index]
+                c = COLORS[key]
+                fc.append([k0 + v.index for v in x.verts])
+                mi.append(1 if key in METAL else 0)
+                for lp in x.loops:
+                    v = lp.vert
+                    p = b2g(v.co)
+                    g = 1.0 - 0.62 * min(1.0, v[A] * 1.15)                          # painted corner shadow
+                    g *= 1.0 + 0.16 * v[E]                                          # and edge light
+                    g *= 1.0 - 0.16 * max(0.0, -v.normal.z) + 0.05 * max(0.0, v.normal.z)
+                    g *= 1.0 + 0.09 * grain(p, 38.0, 4.0)                           # hand-mixed, not flat
+                    g = max(0.2, min(1.25, g))
+                    col.append((min(1.0, c[0] * g), min(1.0, c[1] * g), min(1.0, c[2] * g), 1.0))
+                    nrm.append(soft[lp])
+            bm.free()
+        org = g2b(pivots[name]) if pivots.get(name) is not None else Vector((0.0, 0.0, 0.0))
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(c - org) for c in co], [], fc)
+        if me.validate(verbose=True):
+            print("WARN", name, "had bad faces", len(fc), "->", len(me.polygons))
+        me.materials.append(S["mats"]["vcol_gun"])
+        me.materials.append(S["mats"]["vcol_gun_metal"])
+        me.polygons.foreach_set("material_index", mi)
+        ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+        ca.data.foreach_set("color", [x for c in col for x in c])
+        me.color_attributes.active_color = ca
+        me.color_attributes.render_color_index = 0
+        me.shade_smooth()
+        me.normals_split_custom_set([tuple(n) for n in nrm])
+        me.update()
+        ob = bpy.data.objects.new(name, me)
+        ob.location = org
+        S["coll"].objects.link(ob)
+        tris[name] = len(fc)
+    print("finish", wid, tris, sum(tris.values()))
+    return tris
