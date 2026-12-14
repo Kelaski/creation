@@ -6,9 +6,9 @@ extends Node3D
 ## heads follow their rewound state.
 
 ## Camera roll away from the wall during a wall run (radians).
-@export var wallrun_tilt: float = 0.12
+@export var wallrun_tilt: float = 0.21
 ## Camera roll in a slide, to the side you drift (radians).
-@export var slide_lean: float = 0.05
+@export var slide_lean: float = 0.10
 ## Camera roll into a strafe at strafe_lean_speed (radians); none up to walking speed sideways.
 @export var strafe_lean: float = 0.045
 @export var strafe_lean_speed: float = 16.0
@@ -72,6 +72,11 @@ func _process(delta: float) -> void:
 	_eye = move_toward(_eye, eye, eye_speed * delta)
 	_dip = move_toward(_dip, 0.0, land_dip_recover * delta)
 	position.y = _eye - _dip
+
+
+## The view's roll now (radians, positive to the left), Camera motion included.
+func lean() -> float:
+	return _tilt
 
 
 ## The roll the view eases to at full Camera motion (radians, positive to the left): away from the

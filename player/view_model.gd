@@ -18,6 +18,8 @@ extends Node3D
 
 ## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
+## The push that starts the jolt, times the spring's own rate, for a peak of about 1.
+const JOLT_PUSH: float = 2.0
 ## How far out (share of the half-screen) the gun's middle may show before the whole drawing slides
 ## in (_update_shift): 1, the screen's edge.
 const FRAMING_LIMIT: float = 1.0
@@ -95,6 +97,23 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 @export var sway_per_deg: float = 0.25
 @export var sway_max_deg: float = 3.0
 @export var sway_return: float = 9.0
+## The gun rolls this much further than the view leans (PlayerCamera.lean; 0.8 = 80% more), none aimed.
+@export var lean_share: float = 0.8
+## The same while it is carried at the chest, near the screen's bottom edge.
+@export var lean_share_chest: float = 0.5
+## Rolling about its own barrel hardly shows, so the gun also hangs to the low side (m per radian of
+## lean: sideways, down) and its muzzle swings into the lean (radians per radian).
+@export var lean_hang: Vector2 = Vector2(0.2, 0.1)
+@export var lean_swing: float = 0.5
+## Starting a slide or a wall run jolts the gun: down (m) and nose-down and rolled with the lean
+## (degrees) at the peak, springing back. None aimed; scaled by Camera motion.
+@export var jolt_down: float = 0.018
+@export var jolt_pitch_deg: float = 4.0
+@export var jolt_roll_deg: float = 5.0
+## Share of the jolt left while the gun is carried at the chest.
+@export var jolt_chest_share: float = 0.25
+@export var jolt_spring_k: float = 160.0
+@export var jolt_spring_damp: float = 14.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
 ## Moving (on the ground, sliding or in the air) for chest_delay seconds carries the gun to your chest (as
@@ -108,7 +127,7 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## A lower Weapon FOV draws the gun bigger, which pushed the carried gun off the bottom of the screen
 ## (the launcher entirely at 60): the carry rises by up to this much (m), from none at 100 to all at
 ## GameSettings.WEAPON_FOV_MIN.
-@export var chest_low_fov_lift: float = 0.05
+@export var chest_low_fov_lift: float = 0.053
 @export var chest_ease: float = 4.0
 @export var chest_drop: float = 40.0
 @export var chest_fire_hold: float = 0.45
@@ -156,6 +175,11 @@ var _sprint_w: float = 0.0
 var _was_floor: bool = true
 var _spring: float = 0.0  ## landing dip / jump lift (m), springing back to 0
 var _spring_v: float = 0.0
+var _slid: bool = false  ## sliding last frame
+var _wallran: bool = false  ## wall running last frame
+var _react: float = 0.0  ## the slide / wall run jolt, about 1 at its peak, springing back to 0
+var _react_v: float = 0.0
+var _react_side: float = 1.0  ## which way that jolt rolls the gun
 var _look: Vector2 = Vector2.ZERO  ## last frame's yaw and pitch (radians)
 var _sway: Vector2 = Vector2.ZERO  ## the gun trailing your look (radians: yaw, pitch)
 var _bob: Vector3 = Vector3.ZERO  ## this frame's bob and sway position offset
@@ -339,7 +363,28 @@ func _bob_and_sway(delta: float, ads: float) -> Vector3:
 	var share: float = 0.0 if _scoped else lerpf(1.0, ads_bob_share, ads)
 	var bob := Vector3(sin(_bob_phase) * bob_side, sin(2.0 * _bob_phase) * bob_up, 0.0) * _bob_w
 	_bob = (bob + Vector3(0.0, _spring, 0.0)) * share
-	return Vector3(_sway.y, _sway.x, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share
+	return Vector3(_sway.y, _sway.x, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share + _lean_and_jolt(delta, ads)
+
+
+## The gun leaning further than the view and its jolt as a slide or wall run starts: adds to _bob and
+## returns the rotation to add.
+func _lean_and_jolt(delta: float, ads: float) -> Vector3:
+	var m: Motor = _player.motor
+	var lean: float = _player.head.lean()
+	if (m.sliding and not _slid) or (m.wallrunning and not _wallran):
+		_react_v = JOLT_PUSH * sqrt(jolt_spring_k)
+		_react_side = float(m.wall_side) if m.wallrunning else (signf(lean) if lean != 0.0 else -1.0)
+	_slid = m.sliding
+	_wallran = m.wallrunning
+	_react_v += (-_react * jolt_spring_k - _react_v * jolt_spring_damp) * delta
+	_react += _react_v * delta
+	var hip: float = 1.0 - ads
+	# Carried at the chest the gun sits at the screen's bottom edge, where the same jolt would hide it.
+	var jolt: float = _react * hip * lerpf(1.0, jolt_chest_share, chest_weight()) * GameSettings.camera_motion
+	var carry: float = chest_weight()
+	var hang: float = lean * hip * (1.0 - carry)
+	_bob += Vector3(-hang * lean_hang.x, -absf(hang) * lean_hang.y - jolt_down * jolt, 0.0)
+	return Vector3(-deg_to_rad(jolt_pitch_deg) * jolt, hang * lean_swing, lean * lerpf(lean_share, lean_share_chest, carry) * hip + deg_to_rad(jolt_roll_deg) * _react_side * jolt)
 
 
 ## Runs the weapon's animations one frame on: returns the gun's offset [position, rotation].

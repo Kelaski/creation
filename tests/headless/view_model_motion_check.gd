@@ -69,6 +69,7 @@ func _run_moves(id: String, tag: String) -> void:
 		["crouch walk", 60, Vector3(0, 0, -2.5), true, false, true, false, false, 0.0, 0.0, &""],
 		["slide", 90, Vector3(0, 0, -14.0), true, false, true, true, false, 0.0, 0.0, &""],
 		["wall run", 90, Vector3(0, 0.5, -9.0), false, false, false, false, true, 0.0, 0.0, &""],
+		["wall run, wall on the other side", 90, Vector3(0, 0.5, -9.0), false, false, false, false, true, 0.0, 0.0, &""],
 		["jump", 30, Vector3(0, 6.0, -7.0), false, false, false, false, false, 0.0, 0.0, &""],
 		["flying fast (pad, warp, rocket jump)", 60, Vector3(10, 8.0, -25.0), false, false, false, false, false, 0.0, 0.0, &""],
 		["falling", 60, Vector3(0, -30.0, -5.0), false, false, false, false, false, 0.0, 0.0, &""],
@@ -89,7 +90,7 @@ func _run_moves(id: String, tag: String) -> void:
 		m.crouching = mv[5]
 		m.sliding = mv[6]
 		m.wallrunning = mv[7]
-		m.wall_side = 1 if m.wallrunning else 0
+		m.wall_side = (-1 if String(mv[0]).contains("other side") else 1) if m.wallrunning else 0
 		m._on_floor = mv[3]
 		_p.velocity = mv[2]
 		_vm.set_left_hold(mv[10])
@@ -98,6 +99,7 @@ func _run_moves(id: String, tag: String) -> void:
 			_p.input.yaw = wrapf(_p.input.yaw + float(mv[8]), -PI, PI)
 			if pitch_to != 0.0:
 				_p.input.pitch = lerpf(0.0, pitch_to, minf(float(f + 1) / 6.0, 1.0))
+			_p.head._process(DT_FRAME)  # the view leans, and the gun with it
 			_vm._process(DT_FRAME)
 			_measure(id, "%s, %s frame %d" % [tag, name, f])
 		_p.input.pitch = 0.0

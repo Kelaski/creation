@@ -27,13 +27,13 @@ func _ready() -> void:
 	_p.velocity = Vector3(0.0, 0.0, -12.0)
 	m.sliding = true
 	var slide: float = absf(_settled())
-	_check(slide > 0.03 and slide < 0.08, "a straight slide leans (%.3f rad)" % slide)
+	_check(slide > 0.08 and slide < 0.14, "a straight slide leans (%.3f rad)" % slide)
 	_still()
 	m.wallrunning = true
 	m.wall_side = 1
 	var wall: float = _settled()
 	m.wall_side = -1
-	_check(wall > 0.1 and is_equal_approx(_settled(), -wall), "a wall run leans away from the wall, more than the old 0.08 (%.3f rad)" % wall)
+	_check(wall > 0.18 and is_equal_approx(_settled(), -wall), "a wall run leans away from the wall, about 12 degrees (%.3f rad)" % wall)
 
 	# Nothing moves the aim: the view still looks exactly where the player looks.
 	_p.input.yaw = 0.7
@@ -54,8 +54,63 @@ func _ready() -> void:
 	_head.on_landed(15.0)
 	_check(float(_head.get("_dip")) > 0.25, "a hard landing dips the view (%.2f m)" % float(_head.get("_dip")))
 	_still()
+	_gun()
 	GameSettings.reset()
 	_finish()
+
+
+## The gun leans further the way the view does and jolts when a slide or wall run starts; not aimed,
+## and scaled by Camera motion like the rest.
+func _gun() -> void:
+	var vm: ViewModel = _p.view_model
+	vm.setup(_p, true)
+	_settled()
+	_gun_settle(vm)
+	var level: Vector3 = vm.rotation
+	var level_x: float = vm.position.x
+	_p.velocity = Vector3(0.0, 0.0, -12.0)
+	_p.motor.sliding = true
+	_check(_gun_jolt(vm) > deg_to_rad(2.0), "starting a slide jolts the gun")
+	_still()
+	_settled()
+	_gun_settle(vm)
+	_p.motor.wallrunning = true
+	for side: int in [1, -1]:
+		_p.motor.wall_side = side
+		_settled()
+		_gun_settle(vm)
+		var roll: float = vm.rotation.z - level.z
+		_check(signf(roll) == float(side) and absf(roll) > deg_to_rad(5.0), "wall on side %d: the gun tilts with the view (%.1f degrees more)" % [side, rad_to_deg(roll)])
+		var hung: float = vm.position.x - level_x
+		_check(signf(hung) == -float(side) and absf(hung) > 0.02, "wall on side %d: the gun hangs to the low side (%.1f cm)" % [side, hung * 100.0])
+	_p.weapon.ads_t = 1.0
+	_gun_settle(vm)
+	_check(absf(vm.rotation.z) < 0.001, "aimed: the gun stays level with the sights (%.4f rad)" % vm.rotation.z)
+	_p.weapon.ads_t = 0.0
+	GameSettings.camera_motion = 0.0
+	_still()
+	_settled()
+	_gun_settle(vm)
+	_p.motor.wallrunning = true
+	_p.motor.wall_side = 1
+	_check(_gun_jolt(vm) < 0.001, "Camera motion 0%: no gun tilt or jolt")
+	GameSettings.camera_motion = 1.0
+	_still()
+
+
+func _gun_settle(vm: ViewModel) -> void:
+	for n: int in 180:
+		vm._process(1.0 / 60.0)
+
+
+## The most the gun turns from where it was over the next 0.3 s, the view's own lean held still (radians).
+func _gun_jolt(vm: ViewModel) -> float:
+	var from: Basis = vm.basis
+	var most: float = 0.0
+	for n: int in 18:
+		vm._process(1.0 / 60.0)
+		most = maxf(most, from.get_rotation_quaternion().angle_to(vm.basis.get_rotation_quaternion()))
+	return most
 
 
 func _still() -> void:

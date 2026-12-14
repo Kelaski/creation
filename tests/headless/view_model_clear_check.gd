@@ -249,6 +249,8 @@ func _steady(id: String) -> void:
 				worst = maxf(worst, _vm.position.distance_to(at))
 	_p.motor.sprinting = false
 	_p.motor.sliding = false
+	for i: int in 120:
+		_vm._process(1.0 / 60.0)  # the jolt of starting that slide dies down
 	get_tree().root.size = ASPECTS[0]
 	_check(worst < 0.0005, "%s: the gun stays put sprinting, sliding, at every FOV and screen shape (moved %.1f mm)" % [id, worst * 1000.0])
 
