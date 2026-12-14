@@ -31,3 +31,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Model only for now (keter, 2026-12-14)
 
 "for these models dont worry about animations or hand placement, just model and we can update it later". Rounds don't fix or tune animations, hand holds or the third-person front hand; those are updated after the models. Keep the muzzle, sight line and moving-part names so the guns still work in game.
+
+## Every gun made individually (keter, 2026-12-14)
+
+"lets make sure everything is individually made so everything good equally good and high quality". Every model, gun and effect gets its own hand-tuned work and its own quality check, not one shared generic setup. For the guns: hold, aim, wear spots, details and triangle budget are tuned and looked at per gun. Shared code (`gunkit.py`, the crisp shader) stays as tools, never as the finished look.
