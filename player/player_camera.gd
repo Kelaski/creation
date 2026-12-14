@@ -16,8 +16,10 @@ extends Node3D
 ## Hardest landing dip (meters) and how fast it recovers.
 @export var land_dip_max: float = 0.32
 @export var land_dip_recover: float = 1.0
-## Meters of dip per m/s of fall.
-@export var land_dip_per_speed: float = 0.031
+## Meters of dip per m/s of fall past land_dip_from. A plain jump lands at about 7.2 m/s, so hopping
+## at speed doesn't press the view down on every landing; drops do.
+@export var land_dip_per_speed: float = 0.035
+@export var land_dip_from: float = 7.5
 ## Smallest dip for a landing faster than 2 m/s (meters; 0 = old, the dip only by fall speed).
 @export var land_dip_min: float = 0.04
 ## How fast the view follows a dip (see SmoothDamp), so a landing presses it down, not snaps it.
@@ -70,7 +72,7 @@ func _process(delta: float) -> void:
 	_tilt = lerpf(_tilt, _lean(yaw) * GameSettings.camera_motion, clampf(tilt_speed * delta, 0.0, 1.0))
 	rotation = Vector3(pitch, yaw - _player.rotation.y, _tilt)
 	# The same ease as Motor.eye_drop, run per frame: smooth between ticks, and in step with your shots.
-	_drop = SmoothDamp.step(_drop, motor.eye_drop_target(), motor.tuning.eye_ease, delta)
+	_drop = SmoothDamp.step(_drop, motor.eye_drop_target(), motor.eye_ease_rate(), delta)
 	_dip = move_toward(_dip, 0.0, land_dip_recover * delta)
 	_dip_now = SmoothDamp.step(_dip_now, _dip, land_dip_ease, delta)
 	position.y = motor.tuning.eye_stand - _drop.x - _dip_now.x
@@ -106,7 +108,7 @@ func _lean(yaw: float) -> float:
 ## A hard landing dips your view a little (your own camera only).
 func on_landed(fall_speed: float) -> void:
 	if _local:
-		var dip: float = fall_speed * land_dip_per_speed
+		var dip: float = maxf(fall_speed - land_dip_from, 0.0) * land_dip_per_speed
 		if fall_speed > 2.0:
 			dip = maxf(dip, land_dip_min)
 		_dip = clampf(dip, 0.0, land_dip_max) * GameSettings.camera_motion

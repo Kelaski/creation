@@ -132,6 +132,7 @@ const INFO: Dictionary = {
 	"movement:eye_stand": ["Eye height standing (m)", "Camera height while standing."],
 	"movement:eye_crouch": ["Eye height crouching (m)", "Camera height while crouched."],
 	"movement:eye_slide": ["Eye height sliding (m)", "Camera height, and where shots start, in a slide."],
+	"movement:eye_ease_air": ["Eye height ease in the air", "The same while standing up in the air, as in a slide hop."],
 	"movement:eye_ease": ["Eye height ease", "How fast the view moves between those heights (higher = faster)."],
 	"movement:walk": ["Walk speed (m/s)", "Speed while walking."],
 	"movement:sprint": ["Sprint speed (m/s)", "Speed while sprinting (your run speed)."],

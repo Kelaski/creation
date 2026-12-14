@@ -616,11 +616,16 @@ func eye_drop_target() -> float:
 	return tuning.eye_stand - tuning.eye_crouch if crouching else 0.0
 
 
+## How fast they get there (see SmoothDamp).
+func eye_ease_rate() -> float:
+	return tuning.eye_ease if contact_floor or eye_drop_target() > eye_drop else tuning.eye_ease_air
+
+
 ## Rounded to steps a 32-bit float holds exactly: a state that went over the network then replays to
 ## the same values as the one that never left.
 func _ease_eye(delta: float) -> void:
 	var to: float = eye_drop_target()
-	var next: Vector2 = SmoothDamp.step(Vector2(eye_drop, eye_drop_v), to, tuning.eye_ease, delta)
+	var next: Vector2 = SmoothDamp.step(Vector2(eye_drop, eye_drop_v), to, eye_ease_rate(), delta)
 	if absf(next.x - to) < 0.001 and absf(next.y) < 0.02:
 		next = Vector2(to, 0.0)
 	eye_drop = snappedf(next.x, 1.0 / 8192.0)

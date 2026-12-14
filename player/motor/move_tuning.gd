@@ -16,6 +16,8 @@ extends Resource
 @export var eye_slide: float = 0.62
 ## How fast the eyes ease between those heights (see SmoothDamp: 16 is there in about 0.3 s).
 @export var eye_ease: float = 16.0
+## The same for standing up in the air, slower: the view rises with your jump, not on top of it.
+@export var eye_ease_air: float = 6.0
 
 @export_group("Ground")
 @export var walk: float = 5.0

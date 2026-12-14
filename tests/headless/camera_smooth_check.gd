@@ -43,12 +43,16 @@ func _ready() -> void:
 	_smooth(0, 0.12, 0.035, "eye height out of a slide")
 	_smooth(2, 1.8, 0.8, "field of view in a slide jump")
 
+	# Hopping at speed: nothing pumps the view in and out or presses it down hop after hop.
+	for sliding: bool in [false, true]:
+		await _hops(sliding)
+
 	# A hard landing.
 	await _place(Vector3(0.0, 0.05, 0.0))
 	for i: int in 60:
 		await _run(false, false, 99)
 	_rows = [_rows[-1]]  # from the frame before
-	_head.on_landed(8.0)
+	_head.on_landed(15.0)
 	for i: int in 60:
 		_frame()
 	_smooth(1, 0.07, 0.035, "landing dip")
@@ -58,11 +62,6 @@ func _ready() -> void:
 	_p.velocity = Vector3(0.0, 0.0, -t.sprint)
 	var full: float = _kick_of(1.0)
 	_check(full > 4.0 and full < 9.0, "a fast slide start kicks %.1f degrees" % full)
-	var by_kind: Array[float] = []
-	for kind: int in [Motor.JumpKind.GROUND, Motor.JumpKind.DOUBLE, Motor.JumpKind.WALL, Motor.JumpKind.ROCKET]:
-		by_kind.append(_kick_of(1.0, kind))
-	_check(by_kind[0] > 3.0 and by_kind[0] < by_kind[1] and by_kind[1] < by_kind[2] and by_kind[2] < by_kind[3] and by_kind[3] < 13.0,
-			"each jump has its own kick: ground < double < wall < rocket (%s)" % [by_kind])
 	GameSettings.camera_motion = 0.5
 	_near(_kick_of(1.0), full * 0.5, "Camera motion 50%: half the kick", 0.1)
 	GameSettings.camera_motion = 0.0
@@ -78,6 +77,34 @@ func _ready() -> void:
 	_near(_kick_of(1.0), 0.0, "standing still: no kick")
 	GameSettings.reset()
 	_finish()
+
+
+## Five hops at 12 m/s, jumping again on each landing, with Crouch / Slide held or not.
+func _hops(sliding: bool) -> void:
+	var what: String = "slide hopping" if sliding else "hopping"
+	await _place(Vector3(0.0, 0.05, 30.0), Vector3(0.0, 0.0, -12.0))
+	for i: int in 60:
+		_vm._process(DT)
+	_rows = [_rows[-1]]
+	var ground: int = 0
+	var swing: float = 0.0
+	var speed_fov: float = 0.0
+	var kicks: int = 0
+	var rising: bool = false
+	for i: int in 240:
+		var floor_now: bool = _p.motor.on_floor_now()
+		ground = ground + 1 if floor_now else 0
+		var jump: bool = ground >= (12 if sliding else 1)
+		await _run(sliding and floor_now and not jump, sliding and ground == 1, i, jump)
+		var up: bool = _vm.fov_kick() > 0.5
+		if up and not rising:
+			kicks += 1
+		rising = up
+		swing = maxf(swing, _rows[-1].x - _rows[-1].y)
+		speed_fov = maxf(speed_fov, _vm.fov_kick())
+	print("PASS info %s: dip %.3f m, kick %.1f deg, %d kicks, eye %.2f to %.2f, speed %.1f" % [what, swing, speed_fov, kicks, _least(0), _most(0), _hspeed()])
+	_check(swing <= 0.045, "%s: landings hardly press the view down (%.3f m)" % [what, swing])
+	_check(kicks <= (1 if sliding else 0), "%s: the view is not kicked hop after hop (%d times)" % [what, kicks])
 
 
 ## One tick and the frame that draws it, the way the game orders them.
@@ -99,14 +126,11 @@ func _shot_gap() -> float:
 	return _p.motor.eye_position().y - _p.global_position.y - _rows[-1].x
 
 
-## The most the kick of a slide start (or of a jump of `kind`) adds to the field of view.
-func _kick_of(seconds: float, kind: int = -1) -> float:
+## The most the kick of a slide start adds to the field of view.
+func _kick_of(seconds: float) -> float:
 	for n: int in 120:
 		_vm._process(DT)
-	if kind < 0:
-		_vm.on_slide_started()
-	else:
-		_vm.on_jumped(kind)
+	_vm.on_slide_started()
 	var most: float = 0.0
 	for n: int in roundi(seconds / DT):
 		_vm._process(DT)

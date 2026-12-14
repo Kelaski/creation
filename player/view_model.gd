@@ -70,13 +70,11 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 @export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
 ## The same at the speed cap: past a sprint it grows with your speed, in the air too.
 @export_range(0.0, 20.0, 0.5) var top_speed_fov_add: float = 20.0
-## Degrees the view is pushed wider by each move at a sprint or faster (about two thirds of it shows):
-## a slide start, then jumps off the ground, off a wall, in the air and with Rocket Jump.
+## Degrees the view is pushed wider as a slide starts at a sprint or faster (about two thirds of it
+## shows). Jumps don't push it: the view coming back in on every hop felt like slowing down.
 @export_range(0.0, 30.0, 0.5) var kick_fov_slide: float = 14.0
-@export_range(0.0, 30.0, 0.5) var kick_fov_jump: float = 8.0
-@export_range(0.0, 30.0, 0.5) var kick_fov_wall_jump: float = 12.0
-@export_range(0.0, 30.0, 0.5) var kick_fov_double_jump: float = 10.0
-@export_range(0.0, 30.0, 0.5) var kick_fov_rocket: float = 18.0
+## Seconds without sliding before a slide start kicks again, so a run of slide hops kicks only once.
+@export var kick_fov_rest: float = 1.5
 ## How long a push takes to let go (seconds), and how fast the view follows it (see SmoothDamp).
 @export var kick_fov_time: float = 0.45
 @export var kick_fov_ease: float = 18.0
@@ -192,6 +190,7 @@ var _react_v: float = 0.0
 var _react_side: float = 1.0  ## which way that jolt rolls the gun
 var _fov_push: float = 0.0  ## degrees of view kick wanted now, falling to 0
 var _fov_fall: float = 0.0  ## how fast that falls (degrees per second)
+var _since_slide: float = INF  ## seconds since you last slid
 var _fov_v: float = 0.0  ## how fast the field of view is changing
 var _fov_kick: Vector2 = Vector2.ZERO  ## the degrees shown, and their speed, following _fov_push
 var _look: Vector2 = Vector2.ZERO  ## last frame's yaw and pitch (radians)
@@ -328,6 +327,7 @@ func _process(delta: float) -> void:
 		_left_item.global_basis = get_parent_node_3d().global_basis * Basis.from_euler(MAGNET_TURN_DEG * (PI / 180.0)).scaled(Vector3.ONE * MAGNET_SCALE)
 	if _model != null:
 		_model.visible = not _scoped
+	_since_slide = 0.0 if _player.motor.sliding else _since_slide + delta
 	_fov_push = move_toward(_fov_push, 0.0, _fov_fall * delta)
 	_fov_kick = SmoothDamp.step(_fov_kick, _fov_push, kick_fov_ease, delta)
 	var fov: Vector2 = SmoothDamp.step(Vector2(_camera.fov, _fov_v), target_fov(), fov_ease, delta)
@@ -458,20 +458,9 @@ func target_fov() -> float:
 
 ## PlayerEvents.slide_started on your own player: the view kicks wider for a moment.
 func on_slide_started() -> void:
-	_kick_fov(kick_fov_slide)
-
-
-## PlayerEvents.jumped on your own player: each kind of jump has its own kick.
-func on_jumped(kind: int) -> void:
-	match kind:
-		Motor.JumpKind.WALL:
-			_kick_fov(kick_fov_wall_jump)
-		Motor.JumpKind.DOUBLE:
-			_kick_fov(kick_fov_double_jump)
-		Motor.JumpKind.ROCKET:
-			_kick_fov(kick_fov_rocket)
-		_:
-			_kick_fov(kick_fov_jump)
+	if _since_slide >= kick_fov_rest:
+		_kick_fov(kick_fov_slide)
+	_since_slide = 0.0
 
 
 ## Pushes the view `deg` wider, less below a sprint and nothing at a walk.

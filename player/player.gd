@@ -155,7 +155,6 @@ func _ready() -> void:
 	visuals.bind(slots, motor, life)  # dead or alive from Life itself, not from event pairs
 	events.landed.connect(head.on_landed)
 	events.slide_started.connect(view_model.on_slide_started)
-	events.jumped.connect(view_model.on_jumped)
 	events.respawned.connect(_on_view_respawned)
 	events.bubble_changed.connect(visuals.set_bubble)
 	health.struck.connect(visuals.on_struck)
