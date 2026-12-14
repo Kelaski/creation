@@ -13,22 +13,23 @@ extends Node3D
 @export var strafe_lean: float = 0.045
 @export var strafe_lean_speed: float = 16.0
 @export var tilt_speed: float = 8.0
-## Eye height change per second when crouching / standing.
-@export var eye_speed: float = 6.0
 ## Hardest landing dip (meters) and how fast it recovers.
 @export var land_dip_max: float = 0.32
-@export var land_dip_recover: float = 1.8
+@export var land_dip_recover: float = 1.0
 ## Meters of dip per m/s of fall.
 @export var land_dip_per_speed: float = 0.031
 ## Smallest dip for a landing faster than 2 m/s (meters; 0 = old, the dip only by fall speed).
 @export var land_dip_min: float = 0.04
+## How fast the view follows a dip (see SmoothDamp), so a landing presses it down, not snaps it.
+@export var land_dip_ease: float = 30.0
 
 var _player: Player
 var _local: bool = false
 var _tilt: float = 0.0
 var _slide_side: float = 1.0  ## the side the last slide leaned to
-var _dip: float = 0.0
-var _eye: float = 1.426  ## eased eye height (standing to start)
+var _dip: float = 0.0  ## the landing dip wanted now (meters)
+var _dip_now: Vector2 = Vector2.ZERO  ## the dip shown (meters) and its speed, following _dip
+var _drop: Vector2 = Vector2.ZERO  ## meters the view is below standing height, and its speed
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -68,10 +69,16 @@ func _process(delta: float) -> void:
 	var pitch: float = _player.input.pitch if _local else motor.pitch
 	_tilt = lerpf(_tilt, _lean(yaw) * GameSettings.camera_motion, clampf(tilt_speed * delta, 0.0, 1.0))
 	rotation = Vector3(pitch, yaw - _player.rotation.y, _tilt)
-	var eye: float = motor.tuning.eye_crouch if motor.crouching or motor.sliding else motor.tuning.eye_stand
-	_eye = move_toward(_eye, eye, eye_speed * delta)
+	# The same ease as Motor.eye_drop, run per frame: smooth between ticks, and in step with your shots.
+	_drop = SmoothDamp.step(_drop, motor.eye_drop_target(), motor.tuning.eye_ease, delta)
 	_dip = move_toward(_dip, 0.0, land_dip_recover * delta)
-	position.y = _eye - _dip
+	_dip_now = SmoothDamp.step(_dip_now, _dip, land_dip_ease, delta)
+	position.y = motor.tuning.eye_stand - _drop.x - _dip_now.x
+
+
+## Meters the last landing dips the view now.
+func dip() -> float:
+	return _dip_now.x
 
 
 ## The view's roll now (radians, positive to the left), Camera motion included.

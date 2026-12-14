@@ -69,9 +69,19 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## Extra degrees while sprinting or sliding, so speed reads on screen.
 @export_range(0.0, 20.0, 0.5) var sprint_fov_add: float = 6.0
 ## The same at the speed cap: past a sprint it grows with your speed, in the air too.
-@export_range(0.0, 20.0, 0.5) var top_speed_fov_add: float = 10.0
-## How fast the field of view eases to its target (per second).
-@export var fov_ease: float = 14.0
+@export_range(0.0, 20.0, 0.5) var top_speed_fov_add: float = 20.0
+## Degrees the view is pushed wider by each move at a sprint or faster (about two thirds of it shows):
+## a slide start, then jumps off the ground, off a wall, in the air and with Rocket Jump.
+@export_range(0.0, 30.0, 0.5) var kick_fov_slide: float = 14.0
+@export_range(0.0, 30.0, 0.5) var kick_fov_jump: float = 8.0
+@export_range(0.0, 30.0, 0.5) var kick_fov_wall_jump: float = 12.0
+@export_range(0.0, 30.0, 0.5) var kick_fov_double_jump: float = 10.0
+@export_range(0.0, 30.0, 0.5) var kick_fov_rocket: float = 18.0
+## How long a push takes to let go (seconds), and how fast the view follows it (see SmoothDamp).
+@export var kick_fov_time: float = 0.45
+@export var kick_fov_ease: float = 18.0
+## How fast the field of view eases to its target (see SmoothDamp).
+@export var fov_ease: float = 28.0
 
 @export_group("Bob and sway")
 ## Ground speed (m/s) at which the step bob is full size (the sprint speed).
@@ -180,6 +190,10 @@ var _wallran: bool = false  ## wall running last frame
 var _react: float = 0.0  ## the slide / wall run jolt, about 1 at its peak, springing back to 0
 var _react_v: float = 0.0
 var _react_side: float = 1.0  ## which way that jolt rolls the gun
+var _fov_push: float = 0.0  ## degrees of view kick wanted now, falling to 0
+var _fov_fall: float = 0.0  ## how fast that falls (degrees per second)
+var _fov_v: float = 0.0  ## how fast the field of view is changing
+var _fov_kick: Vector2 = Vector2.ZERO  ## the degrees shown, and their speed, following _fov_push
 var _look: Vector2 = Vector2.ZERO  ## last frame's yaw and pitch (radians)
 var _sway: Vector2 = Vector2.ZERO  ## the gun trailing your look (radians: yaw, pitch)
 var _bob: Vector3 = Vector3.ZERO  ## this frame's bob and sway position offset
@@ -314,7 +328,11 @@ func _process(delta: float) -> void:
 		_left_item.global_basis = get_parent_node_3d().global_basis * Basis.from_euler(MAGNET_TURN_DEG * (PI / 180.0)).scaled(Vector3.ONE * MAGNET_SCALE)
 	if _model != null:
 		_model.visible = not _scoped
-	_camera.fov = lerpf(_camera.fov, target_fov(), clampf(fov_ease * delta, 0.0, 1.0))
+	_fov_push = move_toward(_fov_push, 0.0, _fov_fall * delta)
+	_fov_kick = SmoothDamp.step(_fov_kick, _fov_push, kick_fov_ease, delta)
+	var fov: Vector2 = SmoothDamp.step(Vector2(_camera.fov, _fov_v), target_fov(), fov_ease, delta)
+	_camera.fov = fov.x
+	_fov_v = fov.y
 
 
 ## Eases the chest carry one frame on and returns its eased share (0..1).
@@ -433,9 +451,42 @@ func _cycle() -> float:
 ## The field of view the camera eases towards now (as TagRush): base_fov, widened with speed
 ## (speed_fov_add, unless the sprint_fov setting is off), then zoomed by the weapon's `zoom` as you aim (a true zoom: tan of the half-angle).
 func target_fov() -> float:
-	var fov: float = (GameSettings.vertical_fov(GameSettings.fov) if GameSettings.loaded else base_fov) + (speed_fov_add() if GameSettings.sprint_fov else 0.0)
+	var fov: float = (GameSettings.vertical_fov(GameSettings.fov) if GameSettings.loaded else base_fov) + (speed_fov_add() + fov_kick() if GameSettings.sprint_fov else 0.0)
 	var zf: float = _weapon.zoom_now() if _weapon != null else 1.0
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) / zf))
+
+
+## PlayerEvents.slide_started on your own player: the view kicks wider for a moment.
+func on_slide_started() -> void:
+	_kick_fov(kick_fov_slide)
+
+
+## PlayerEvents.jumped on your own player: each kind of jump has its own kick.
+func on_jumped(kind: int) -> void:
+	match kind:
+		Motor.JumpKind.WALL:
+			_kick_fov(kick_fov_wall_jump)
+		Motor.JumpKind.DOUBLE:
+			_kick_fov(kick_fov_double_jump)
+		Motor.JumpKind.ROCKET:
+			_kick_fov(kick_fov_rocket)
+		_:
+			_kick_fov(kick_fov_jump)
+
+
+## Pushes the view `deg` wider, less below a sprint and nothing at a walk.
+func _kick_fov(deg: float) -> void:
+	var t: MoveTuning = _player.motor.tuning
+	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+	_fov_push = maxf(_fov_push, deg * clampf((speed - t.walk) / (t.sprint - t.walk), 0.0, 1.0))
+	_fov_fall = _fov_push / kick_fov_time
+
+
+## Degrees that kick adds now; none while aiming.
+func fov_kick() -> float:
+	if not GameSettings.sprint_fov:
+		return 0.0
+	return _fov_kick.x * GameSettings.camera_motion * (1.0 - (_weapon.ads_t if _weapon != null else 0.0))
 
 
 ## Degrees the view widens now: sprint_fov_add at a sprint (at once, so it answers the key) and in any

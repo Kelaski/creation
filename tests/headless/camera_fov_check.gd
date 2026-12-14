@@ -39,13 +39,13 @@ func _ready() -> void:
 	m.sprinting = false
 	m.sliding = true
 	_near(vm.target_fov(), 106.0, "sliding: 106 deg")
-	# Faster than a sprint it widens further, whatever you are doing, up to 10 deg at the speed cap.
+	# Faster than a sprint it widens further, whatever you are doing, up to 20 deg at the speed cap.
 	var cap: float = m.tuning.speed_cap
-	for pair: Vector2 in [Vector2(m.tuning.sprint, 106.0), Vector2((m.tuning.sprint + cap) * 0.5, 108.0), Vector2(cap, 110.0), Vector2(cap + 8.0, 110.0)]:
+	for pair: Vector2 in [Vector2(m.tuning.sprint, 106.0), Vector2((m.tuning.sprint + cap) * 0.5, 113.0), Vector2(cap, 120.0), Vector2(cap + 8.0, 120.0)]:
 		_p.velocity = Vector3(0.0, -30.0, -pair.x)
 		_near(vm.target_fov(), pair.y, "sliding at %.1f m/s" % pair.x)
 	m.sliding = false
-	_near(vm.target_fov(), 110.0, "flying at top speed, not sliding or sprinting")
+	_near(vm.target_fov(), 120.0, "flying at top speed, not sliding or sprinting")
 	_p.velocity = Vector3(0.0, -30.0, -m.tuning.walk)
 	_near(vm.target_fov(), 100.0, "at walking speed (falling does not count)")
 	_p.velocity = Vector3(0.0, 0.0, -cap)

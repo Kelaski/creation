@@ -45,7 +45,7 @@ const STATE_PROPS: PackedStringArray = [
 	"vault_t", "vault_dir", "vault_face", "vault_top", "vault_speed", "vault_exit", "vault_heading",
 	"jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count", "mantle_count", "wall_side",
 	"contact_floor", "contact_wall", "contact_ceiling", "contact_floor_normal", "contact_wall_normal",
-	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick",
+	"valid", "spawn_freeze_left", "push_count", "push_key", "push_tick", "eye_drop", "eye_drop_v",
 ]
 static var _NET: PackedState = PackedState.new(STATE_PROPS)
 ## What other players' games get instead (see Player.view_state): the fields anything outside this
@@ -54,7 +54,7 @@ static var _NET: PackedState = PackedState.new(STATE_PROPS)
 const VIEW_PROPS: PackedStringArray = [
 	"pitch", "crouching", "sliding", "sprinting", "wallrunning", "dj_ready",
 	"mantle_t", "vault_t", "jump_count", "last_jump_kind", "land_count", "last_land_speed", "bounce_count",
-	"mantle_count", "wall_side", "valid", "spawn_freeze_left",
+	"mantle_count", "wall_side", "valid", "spawn_freeze_left", "eye_drop",
 ]
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
@@ -142,6 +142,10 @@ var wall_side: int = 0  ## during a wall run: -1 wall on your left, +1 on your r
 var valid: bool = true
 ## Just after spawning, movement keys and presses do nothing for this long (looking still works).
 var spawn_freeze_left: float = 0.0
+## Meters your eyes are below standing height now, and how fast that changes: eased between standing,
+## crouched and sliding, so shots start where you see from (PlayerCamera eases the same way per frame).
+var eye_drop: float = 0.0
+var eye_drop_v: float = 0.0
 ## Blast pushes (the Life pattern): push_key / push_tick name the last push request applied, and
 ## push_count counts the ones that moved you. Requests apply in (tick, key) order, once each.
 var push_count: int = 0
@@ -342,6 +346,7 @@ func finish_tick(delta: float) -> void:
 	if wallrunning:
 		var right: Vector3 = Basis(Vector3.UP, _yaw).x
 		wall_side = 1 if wall_normal.dot(right) < 0.0 else -1
+	_ease_eye(delta)
 
 
 ## Running at door_slam_speed or faster directly at a door (door_fling_cone_deg) flings it away from
@@ -599,9 +604,27 @@ func body() -> CharacterBody3D:
 	return _body
 
 
-## Where the player's eyes are (aim origin): eye height follows crouching.
+## Where the player's eyes are (aim origin): eye height follows crouching and sliding, eased.
 func eye_position() -> Vector3:
-	return _body.global_position + Vector3(0, tuning.eye_crouch if crouching or sliding else tuning.eye_stand, 0)
+	return _body.global_position + Vector3(0.0, tuning.eye_stand - eye_drop, 0.0)
+
+
+## How far below standing height the eyes are heading (meters).
+func eye_drop_target() -> float:
+	if sliding:
+		return tuning.eye_stand - tuning.eye_slide
+	return tuning.eye_stand - tuning.eye_crouch if crouching else 0.0
+
+
+## Rounded to steps a 32-bit float holds exactly: a state that went over the network then replays to
+## the same values as the one that never left.
+func _ease_eye(delta: float) -> void:
+	var to: float = eye_drop_target()
+	var next: Vector2 = SmoothDamp.step(Vector2(eye_drop, eye_drop_v), to, tuning.eye_ease, delta)
+	if absf(next.x - to) < 0.001 and absf(next.y) < 0.02:
+		next = Vector2(to, 0.0)
+	eye_drop = snappedf(next.x, 1.0 / 8192.0)
+	eye_drop_v = snappedf(next.y, 1.0 / 1024.0)
 
 
 ## The way the player is looking (from this tick's yaw and pitch).
@@ -1446,6 +1469,12 @@ func _pack_state() -> PackedByteArray:
 	if push_tick != 0:
 		b.put_32(push_tick)
 		m7 |= 32
+	if eye_drop != 0.0:
+		b.put_float(eye_drop)
+		m7 |= 64
+	if eye_drop_v != 0.0:
+		b.put_float(eye_drop_v)
+		m7 |= 128
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
 	out[1] = m1
@@ -1535,6 +1564,8 @@ func _unpack_state(data: Variant) -> bool:
 	push_count = b.get_32() if m7 & 8 else 0
 	push_key = b.get_utf8_string() if m7 & 16 else ""
 	push_tick = b.get_32() if m7 & 32 else 0
+	eye_drop = b.get_float() if m7 & 64 else 0.0
+	eye_drop_v = b.get_float() if m7 & 128 else 0.0
 	return true
 
 
@@ -1590,6 +1621,9 @@ func _pack_view() -> PackedByteArray:
 	if spawn_freeze_left != 0.0:
 		b.put_float(spawn_freeze_left)
 		m2 |= 1
+	if eye_drop != 0.0:
+		b.put_float(eye_drop)
+		m2 |= 2
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
 	out[1] = m1
@@ -1624,6 +1658,7 @@ func _unpack_view(data: Variant) -> bool:
 	wall_side = b.get_32() if m1 & 64 else 0
 	valid = m1 & 128 != 0
 	spawn_freeze_left = b.get_float() if m2 & 1 else 0.0
+	eye_drop = b.get_float() if m2 & 2 else 0.0
 	return true
 
 #endregion
