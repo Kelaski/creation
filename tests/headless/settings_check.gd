@@ -43,7 +43,7 @@ func test_defaults_without_load() -> void:
 	_check(not GameSettings.loaded, "nothing loads the settings file unless the game does")
 	_check(not GameSettings.show_debug_stats, "debug stats are off by default")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
-	_check(is_equal_approx(float(GameSettings.value(&"weapon_fov_h")), 110.0) and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MIN) - 92.0) < 0.01 and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MAX) - 130.0) < 0.01, "weapon FOV: 92-130 horizontal, default 110")
+	_check(is_equal_approx(float(GameSettings.value(&"weapon_fov_h")), 110.0) and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MIN) - 100.0) < 0.01 and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MAX) - 130.0) < 0.01, "weapon FOV: 100-130 horizontal, default 110")
 	_check(GameSettings.camera_motion == 1.0, "camera motion is at 100% by default")
 	_check(is_equal_approx(GameSettings.fov, 120.0) and GameSettings.FOV_MIN == 90.0 and GameSettings.FOV_MAX == 130.0 and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 120 (90-130), vsync, no cap, full scale, medium shadows")
 	var p := PlayerInput.new()
@@ -253,7 +253,7 @@ func test_horizontal_fov() -> void:
 		GameSettings.load_file()
 		_check(is_equal_approx(GameSettings.fov, pair.y), "an old file's vertical %d loads as horizontal %d (%.1f)" % [pair.x, pair.y, GameSettings.fov])
 	# The Weapon FOV: the old default (100 vertical) moves to the new one, a chosen value keeps its look.
-	for pair: Vector2 in [Vector2(100.0, 110.0), Vector2(80.0, 112.0), Vector2(60.0, 92.0), Vector2(110.0, 130.0)]:
+	for pair: Vector2 in [Vector2(100.0, 110.0), Vector2(80.0, 112.0), Vector2(60.0, 100.0), Vector2(110.0, 130.0)]:
 		var cfg := ConfigFile.new()
 		cfg.set_value("video", "weapon_fov", pair.x)
 		cfg.save(PATH)

@@ -35,11 +35,11 @@ const FOV_MAX: float = 130.0
 const FOV_ASPECT: float = 16.0 / 9.0
 ## Weapon FOV: your gun's own vertical FOV, whatever the world's (docs/decisions/2026-12-03-fov.md).
 ## `weapon_fov` is the vertical degrees the gun is drawn with; the setting the player sees and the file
-## holds is horizontal at 16:9, `weapon_fov_h`: 92 to 130.
-const WEAPON_FOV_H_MIN: float = 92.0
+## holds is horizontal at 16:9, `weapon_fov_h`: 100 to 130.
+const WEAPON_FOV_H_MIN: float = 100.0
 const WEAPON_FOV_H_MAX: float = 130.0
 const WEAPON_FOV_H_DEFAULT: float = 110.0
-const WEAPON_FOV_MIN: float = 60.4404  ## vertical_fov(WEAPON_FOV_H_MIN)
+const WEAPON_FOV_MIN: float = 67.6727  ## vertical_fov(WEAPON_FOV_H_MIN)
 const WEAPON_FOV_MAX: float = 100.684  ## vertical_fov(WEAPON_FOV_H_MAX)
 const WEAPON_FOV_OLD_DEFAULT: float = 100.0  ## vertical, in files from before 2026-12-14
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.

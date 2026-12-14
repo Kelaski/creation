@@ -202,7 +202,7 @@ const HOLD: Dictionary = {
 }
 ## Added to HOLD at the narrowest Weapon FOV (none at 100 and above, in between in proportion).
 const HOLD_NARROW: Dictionary = {
-	"shotgun": [Vector3(-0.06,0.04,0), Vector3(0,0,0)],
+	"shotgun": [Vector3(-0.06,0.05,0), Vector3(0,0,0)],
 }
 ## Where a gun throws its spent casing out (m, the gun's frame); a gun not here throws none.
 const EJECT: Dictionary[String, Vector3] = {"ar": Vector3(0.034, 0.026, 0.0)}
