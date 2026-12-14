@@ -26,13 +26,27 @@ def _tally(p):
     return 1.0 if p[0] > 0.027 and -0.032 < p[1] < 0.004 and 0.008 < p[2] < 0.050 else 0.0
 
 
+PINS = [(0.0, 0.049, 0.0535)] + [(x, y, z) for (y, z) in ((-0.0435, -0.088), (-0.043, 0.056), (-0.013, 0.073)) for x in (-0.030, 0.030)]
+# where a hand closes the bolt, shells go in, and the gun gets set down
+HANDLED = [(0.030, 0.0185, -0.050), (0.030, 0.0185, -0.012), (0.030, 0.0185, -0.096), (0.0, -0.052, -0.072), (0.0, -0.052, 0.008), (0.0262, -0.030, -0.130), (-0.0262, -0.030, -0.130),
+           (0.020, 0.047, 0.020), (-0.021, 0.046, -0.020), (0.006, 0.042, 0.088)]     # the top's shoulders, carried against a pack
+JOINTS = (-0.1405, -0.170, -0.4715, -0.502)      # collar, shield bands, clamp: water sits there
+
+
 def _steel(o, scuff=0.0, rust=0.0, chips=0.0):
-    """Blued steel: rubbed pale on the corners, bare on the sharpest, rust blooming in the nooks."""
+    """Blued steel, worn where it gets used: rubbed pale on the corners and round the ports, bare on
+    the sharpest edges, rust creeping out of the screws, joints and nooks. Flat sides stay whole."""
+    def rubbed(q):
+        return min(1.0, q.edge * 1.35 + 0.75 * near(q.p, HANDLED, 0.026))
+
+    def wet(q):
+        j = max(0.0, 1.0 - min(abs(q.p[2] - z) for z in JOINTS) / 0.016)
+        return max(near(q.p, PINS, 0.017), 0.8 * j, 1.1 * min(q.nook, 0.7))
     return [
-        ("sg_scuff", lambda q: q.edge * 1.5 + 0.55 * grain(q.p, 55, o, 26) - 0.74 + scuff - _tally(q.p)),
-        ("sg_bare", lambda q: q.edge * 1.6 + 0.6 * grain(q.p, 95, o + 7, 50) - 1.12 + chips - _tally(q.p)),
-        ("sg_rust", lambda q: 0.9 * grain(q.p, 34, o + 3, 24) + 0.35 * grain(q.p, 120, o) + 0.5 * min(q.nook, 0.5) - 0.82 + rust),
-        ("sg_rust_dk", lambda q: 0.9 * grain(q.p, 34, o + 3, 24) + 0.45 * grain(q.p, 140, o + 2) + 0.5 * min(q.nook, 0.5) - 1.08 + rust),
+        ("sg_scuff", lambda q: rubbed(q) * (1.15 + scuff) + 0.30 * grain(q.p, 48, o, 24) - 0.60 - _tally(q.p)),
+        ("sg_bare", lambda q: q.edge * 1.6 + 0.34 * grain(q.p, 80, o + 7, 44) - 1.02 + chips - _tally(q.p)),
+        ("sg_rust", lambda q: wet(q) * 0.95 + 0.42 * grain(q.p, 42, o + 3, 30) - 0.86 + rust),
+        ("sg_rust_dk", lambda q: wet(q) * 0.95 + 0.42 * grain(q.p, 42, o + 3, 30) - 1.10 + rust),
     ]
 
 
@@ -48,7 +62,7 @@ def _rub(p):
 def _painted(o, more=0.0):
     """Orange paint over wood: sun-faded on top, knocked off the corners, dark in the dirt."""
     def off(q):
-        return q.edge * 1.3 + 0.62 * grain(q.p, 46, o, 20) + 0.22 * grain(q.p, 150, o, 60) + _rub(q.p) + more
+        return q.edge * 1.3 + 0.46 * grain(q.p, 40, o, 18) + _rub(q.p) + more
     return [
         ("sg_paint_lt", lambda q: 0.45 * q.n[1] + 0.5 * grain(q.p, 24, o + 11, 8) - 0.55),
         ("sg_paint_dk", lambda q: 0.6 * grain(q.p, 30, o + 5, 6) + 0.9 * min(q.nook, 0.6) - 0.42),
@@ -61,7 +75,7 @@ def _painted(o, more=0.0):
 WEAR.update({
     "sg_steel": _steel(1.0, scuff=0.30, rust=0.24), "sg_barrel": _steel(5.0, scuff=-0.04, rust=0.06), "sg_shield": _steel(9.0, scuff=0.10, rust=0.20, chips=0.0),
     "sg_bolt": [("sg_scuff", lambda q: 0.7 * grain(q.p, 70, 2, 12) - 0.35)],
-    "sg_paint": _painted(2.0, more=0.10),
+    "sg_paint": _painted(2.0, more=0.17),
     "sg_rubber": [("sg_rubber_lt", lambda q: q.edge * 1.2 + 0.6 * grain(q.p, 70, 6) - 0.72)],
     "sg_tape": [("sg_tape_dk", lambda q: 0.7 * grain(q.p, 48, 3) + 0.8 * min(q.nook, 0.5) - 0.42)],
     "sg_cloth": [("sg_cloth_lt", lambda q: q.edge * 1.0 + 0.6 * grain(q.p, 80, 8) - 0.62)],
@@ -80,7 +94,7 @@ def _pin(x, y, z, r, mk="sg_scuff", slot=None):
                 (0, y, z), mk, "x", sides=20)
     if slot is not None:
         carve(ob, [obox("Cut", (x + s * 0.0016, y, z), (0.0011, r * 0.2, r * 2), "sg_dark", pitch=slot)])
-    return keep(ob, fine=0.003)
+    return keep(ob, fine=0.003, own=True)
 
 
 def _shell(c, axis, flip, p):
@@ -111,7 +125,7 @@ def shotgun():
     for k in range(5):                                                                                  # five tally marks scratched in on the right
         cuts.append(obox("Cut", (0.0297, -0.0135, 0.019 + 0.0062 * k if k < 4 else 0.0283), (0.0009, 0.0095 if k < 4 else 0.0165, 0.0008), "sg_bare",
                          pitch=(4, -3, 5, -2, 62)[k]))
-    keep(carve(body, cuts), bevel=0.0013, seg=2, fine=0.0075, deg=38)
+    keep(carve(body, cuts), bevel=0.0013, seg=2, fine=0.0050, deg=38)
     # the bolt waiting in the ejection port, its extractor claw on it
     keep(turned(lip(-0.098, -0.010, 0.0135, 0.002), (0.0125, 0.0185, 0), "sg_bolt", sides=28), fine=0.005)
     keep(side_plate(rrect(-0.088, -0.056, 0.0155, 0.0215, 0.0025), 0.020, 0.0272, "sg_scuff"), bevel=0.0008, fine=0.004)
@@ -119,6 +133,9 @@ def shotgun():
     rib = side_plate(fillet([(-0.126, 0.046), (0.036, 0.046), (0.030, 0.0532), (-0.122, 0.0532)], [0, 0, 0.004, 0.003], 4), -0.0062, 0.0062, "sg_steel")
     carve(rib, [obox("Cut", (0, 0.0542, -0.112 + 0.0105 * k), (0.02, 0.0020, 0.0017), "sg_steel") for k in range(14)])
     keep(rib, bevel=0.0007, seg=2, fine=0.006, edge=0.2)
+    # the plugged scope-mount screw behind the rib, right under your eye
+    top = turned([(0.0455, 0.0), (0.0455, 0.0050), (0.0494, 0.0050), (0.0501, 0.0043), (0.0504, 0.0028), (0.0504, 0.0)], (0, 0, 0.0535), "sg_scuff", "y", sides=24)
+    keep(carve(top, [obox("Cut", (0, 0.0506, 0.0535), (0.0042, 0.0011, 0.0008), "sg_dark", yaw=35)]), fine=0.003, own=True)
     # collar the barrel screws into
     keep(turned(lip(-0.152, -0.128, 0.0262, 0.003), (0, BY, 0), "sg_steel", sides=40), fine=0.0055)
     for (y, z, r, a) in ((-0.0435, -0.088, 0.0042, 25), (-0.043, 0.056, 0.0042, -50), (-0.013, 0.073, 0.0058, 70)):
@@ -126,13 +143,18 @@ def shotgun():
             _pin(s * (0.0292 if z < 0.06 else 0.0285), y, z, r, slot=a * s)
 
     # ---- barrel with a real bore, magazine tube with its knurled cap
-    muz = [(-0.12, 0.0), (-0.12, 0.0195), (-0.30, 0.0192), (-0.574, 0.0188), (-0.5765, 0.0196), (-0.5785, 0.0216), (-0.581, 0.0226), (-0.584, 0.0229), (-0.604, 0.0229),
-           (-0.6073, 0.0222), (-0.6093, 0.0206), (-0.61, 0.0185), (-0.6093, 0.0163), (-0.6070, 0.0148), (-0.603, 0.0142), (-0.55, 0.0142), (-0.55, 0.0)]
-    keep(turned(muz, (0, BY, 0), "sg_barrel", sides=36), fine=0.0095)
-    keep(turned([(-0.553, 0.0), (-0.553, 0.0146), (-0.549, 0.0146), (-0.549, 0.0)], (0, BY, 0), "sg_dark", sides=24), fine=0.02)
+    R = 0.0142
+
+    def bored(ob):
+        """Opens a piece that wraps the barrel, inside the barrel's wall, so nothing blocks the bore."""
+        return carve(ob, [tube("Cut", (0, BY, -0.62), (0, BY, -0.21), 0.0166, "sg_dark", sides=few(24, 12))])
+    muz = [(-0.13, 0.0), (-0.13, 0.0195), (-0.30, 0.0192), (-0.574, 0.0188), (-0.5765, 0.0196), (-0.5785, 0.0216), (-0.581, 0.0226), (-0.584, 0.0229), (-0.604, 0.0229),
+           (-0.6073, 0.0222), (-0.6093, 0.0206), (-0.61, 0.0185), (-0.6093, 0.0163), (-0.6070, 0.0148), (-0.603, R), (-0.590, R), (-0.570, R), (-0.540, R), (-0.500, R), (-0.20, R), (-0.20, 0.0)]
+    HOLLOWS.append((0.0, BY, R, -0.6065, -0.20))
+    keep(turned(muz, (0, BY, 0), "sg_barrel", sides=48 if LITE else 40), fine=0.0110, edge=0.35)
     keep(turned([(-0.12, 0.0), (-0.12, 0.0178), (-0.54, 0.0178), (-0.54, 0.0)], (0, TY, 0), "sg_barrel", sides=30), fine=0.011)
     cap = [(-0.530, 0.0), (-0.530, 0.0188), (-0.5315, 0.0203), (-0.534, 0.0209), (-0.5365, 0.0209), (-0.538, 0.0199), (-0.541, 0.0207), (-0.557, 0.0207), (-0.560, 0.0199), (-0.5615, 0.0206),
-           (-0.5650, 0.0204), (-0.5688, 0.0188), (-0.5712, 0.0160), (-0.5725, 0.0115), (-0.573, 0.006), (-0.573, 0.0)]
+           (-0.5650, 0.0204), (-0.5688, 0.0188), (-0.5712, 0.0160), (-0.5725, 0.0115), (-0.5722, 0.0098), (-0.5700, 0.0086), (-0.5690, 0.0075), (-0.5690, 0.0)]
     keep(turned(cap, (0, TY, 0), "sg_steel", sides=56, mods=lambda i, k: (0.00075 if i % 2 else -0.00075) if k in (6, 7) else 0.0), fine=0.0075)
 
     # ---- heat shield: a bent sheet standing off the barrel on two bands, holes through it
@@ -145,7 +167,7 @@ def shotgun():
                 continue
             d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a))))
             p0, p1 = Vector((d.x * 0.0235, BY + d.y * 0.0235, z)), Vector((d.x * 0.034, BY + d.y * 0.034, z))
-            holes.append(tube("Cut", p0, p1, 0.0062, "sg_shield", sides=14))
+            holes.append(tube("Cut", p0, p1, 0.0062, "sg_shield", sides=few(14, 6)))
     keep(carve(shield, holes), bevel=0.0006, seg=1, fine=0.010, deg=40, edge=0.16)
     for z0, z1 in ((-0.4785, -0.4645), (-0.1755, -0.1615)):
         keep(arc_shell((0, BY), 0.0172, 0.0300, -30, 210, z0, z1, "sg_steel", n=36), bevel=0.0022, seg=3, fine=0.006)
@@ -153,7 +175,7 @@ def shotgun():
             _pin(s * 0.0298, BY + 0.001, (z0 + z1) / 2, 0.0036, slot=s * 30)
 
     # ---- clamp that ties the barrel to the magazine, its bolt, and the sling ring under it
-    keep(end_plate(round_hull([(0, BY, 0.0238), (0, TY, 0.0222)], 48), -0.512, -0.492, "sg_steel"), bevel=0.0032, seg=4, fine=0.006)
+    keep(bored(end_plate(round_hull([(0, BY, 0.0238), (0, TY, 0.0222)], 48), -0.512, -0.492, "sg_steel")), bevel=0.0032, seg=4, fine=0.006)
     for s in (-1, 1):
         keep(turned([(s * 0.0185, 0.0), (s * 0.0185, 0.0068), (s * 0.0262, 0.0068), (s * 0.0272, 0.0060), (s * 0.0274, 0.0045), (s * 0.0274, 0.0)], (0, 0.0005, -0.502), "sg_scuff", "x",
                     sides=6 if s > 0 else 24), bevel=0.0007 if s > 0 else 0.0, seg=2, fine=0.004)
@@ -172,7 +194,7 @@ def shotgun():
         for (z, d) in ((z0, -g - 0.0012), (z0, -0.0003), (z0 + 0.0006, 0.0)) + tuple((z0 + (z1 - z0) * f, 0.0) for f in (0.2, 0.4, 0.6, 0.8)) + ((z1 - 0.0006, 0.0), (z1, -0.0003), (z1, -g - 0.0012)):
             rings.append([(x + (x / 0.03) * d, y + ((y - 0.003) / 0.045) * d, z + tilt * (y - 0.003) + 0.0009 * noise.noise(Vector((x * 70, y * 70, i * 3 + (z > (z0 + z1) / 2))))) for (x, y) in
                           [(px * (1 + 0.012 * noise.noise(Vector((px * 60, py * 60, z * 90 + i * 5)))), py) for (px, py) in out]])
-        keep(loft_rings("Tape", rings, "sg_tape", sharp=180), fine=0.010)
+        keep(bored(loft_rings("Tape", rings, "sg_tape", sharp=180)), fine=0.010)
 
     # ---- shell saddle: a leather plate on two screws, an elastic looping over four spare shells
     keep(side_plate(rrect(-0.0995, 0.0510, -0.029, 0.024, 0.010), -0.0345, -0.0285, "sg_leather"), bevel=0.0018, seg=3, fine=0.0055)
@@ -213,7 +235,7 @@ def shotgun():
     keep(wood, fine=0.02)
     # hockey tape round the grip, each turn lapping the last
     keep(skin(gst, "sg_cloth", step=0.0016, ends=0.0010, z0=0.041, z1=ln - 0.011, frame=lambda x, y, z: grip_at(x, y, z + 0.18 * y),
-              grow=lambda z: 0.0012 + 0.0015 * (((z + 0.002) / 0.0102) % 1.0)), fine=0.010)
+              grow=lambda z: 0.0020 if LITE else 0.0012 + 0.0015 * (((z + 0.002) / 0.0102) % 1.0)), fine=0.010)
     # duct tape round the butt, over the crack
     for (z0, z1, sl, g) in ((0.213, 0.237, 0.10, 0.0011), (0.228, 0.251, -0.06, 0.0019)):
         keep(skin(butt, "sg_tape", step=0.006, ends=0.0008, z0=z0, z1=z1, grow=lambda z, g=g: g,
@@ -234,7 +256,11 @@ def shotgun():
             return 0.0
         f = abs((t % 1.0) - 0.5) * 2      # 0 mid-rib, 1 in the groove
         return -0.0030 * max(0.0, (f - 0.45) / 0.55) ** 1.5
-    keep(skin(fore, "sg_paint", step=0.0016, ends=0.0050, grow=cob), p="Pump", fine=0.0075)
+    grip = skin(fore, "sg_paint", step=0.0071 / 4 if LITE else 0.0016, ends=0.0050, grow=cob)
+    # hollow: it slides along the tube, and clears the barrel above
+    carve(grip, [tube("Cut", (0, TY, -0.40), (0, TY, -0.20), 0.0183, "sg_dark", sides=few(24, 10)),
+                 tube("Cut", (0, BY, -0.40), (0, BY, -0.20), 0.0204, "sg_dark", sides=few(24, 10))])
+    keep(grip, p="Pump", fine=0.0085)
     for s in (-1, 1):
         keep(end_plate(rrect(min(s * 0.0174, s * 0.0216), max(s * 0.0174, s * 0.0216), -0.0232, -0.0098, 0.0014, n=3), -0.262, -0.112, "sg_scuff"), p="Pump", bevel=0.0008, seg=2, fine=0.008)
     # ---- the shell a reload pushes in (hidden at rest)

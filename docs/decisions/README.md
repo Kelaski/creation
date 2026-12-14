@@ -20,6 +20,7 @@ in the same commit.
 
 ## Art direction, style and models
 - [`2026-12-13-art-direction`](2026-12-13-art-direction.md): Art direction
+- [`2026-12-13-weapon-rebuilds`](2026-12-13-weapon-rebuilds.md): Weapon rebuilds, one at a time (shader, wear, hollow parts)
 - [`2026-12-11-selfie-statue`](2026-12-11-selfie-statue.md): Selfie statue
 - [`2026-12-10-ak-red-dot`](2026-12-10-ak-red-dot.md): AK red dot sight
 - [`2026-12-08-style-kit`](2026-12-08-style-kit.md): Shared Blender style kit

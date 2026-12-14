@@ -10,11 +10,29 @@ exec(open(ROOT + "assets/source/street/bus_py/meshkit.py", encoding="utf-8").rea
 from mathutils.bvhtree import BVHTree
 
 
+# The gun others see (keter, 2026-12-13: view and world models split) comes from the same pieces with
+# LITE on: fewer sides and rings, one-step bevels, coarser paint, and no pieces marked own=True (what
+# only the holder is close enough to see). Parts, marks and outline stay the same.
+LITE = False
+
+
 # ---- pieces ---------------------------------------------------------------------------------------
-def keep(ob, p="Body", bevel=0.0, seg=3, fine=0.005, deg=30.0, edge=1.0):
+def few(n, least=3, k=0.5):
+    """A segment count: n, or about half of it on the gun others see."""
+    return max(least, int(round(n * k))) if LITE else n
+
+
+def keep(ob, p="Body", bevel=0.0, seg=3, fine=0.005, deg=30.0, edge=1.0, own=False):
     """Files a finished piece: bevel (m, 0: none, it is rounded already) with seg segments on edges
     over deg degrees; fine: about the longest triangle edge the paint gets to work with (m); edge:
     how readily its corners wear (thin sheets read as all corner, so they take less)."""
+    if LITE:
+        if own:
+            bpy.data.objects.remove(ob, do_unlink=True)
+            return None
+        seg, fine = 1, fine * 5.0
+        if bevel < 0.0012:       # too fine to see from across a street
+            bevel = 0.0
     ob["nonconvex"] = 1
     ob["bevel"], ob["seg"], ob["fine"], ob["deg"], ob["edge"] = bevel, seg, fine, deg, edge
     return part(p, ob)
@@ -24,6 +42,7 @@ def fillet(poly, r, n=5):
     """Rounds a 2D outline's corners by r (one radius, or one per point; 0 keeps a corner)."""
     out = []
     m = len(poly)
+    n = few(n, 1, 0.4)
     for i in range(m):
         rr = r[i] if isinstance(r, (list, tuple)) else r
         a, b, c = Vector(poly[i - 1]), Vector(poly[i]), Vector(poly[(i + 1) % m])
@@ -79,6 +98,7 @@ def skin(st, mk, step=0.008, ends=0.004, grow=None, n=6, z0=None, z1=None, en=4,
     """One smooth piece through the stations, its ends rounded by `ends` (one or a pair); grow(z)
     swells (or, negative, grooves) the section; frame(x, y, z) -> point bends it."""
     a, b = (st[0][0] if z0 is None else z0), (st[-1][0] if z1 is None else z1)
+    n, en, step = few(n, 2, 0.4), few(en, 1, 0.3), step * (4.0 if LITE else 1.0)
     e0, e1 = ends if isinstance(ends, (tuple, list)) else (ends, ends)
     zs = []
     for k in range(en):
@@ -99,6 +119,7 @@ def skin(st, mk, step=0.008, ends=0.004, grow=None, n=6, z0=None, z1=None, en=4,
 
 def turned(prof, c, mk, axis="z", sides=32, mods=None, base="Turn"):
     """A turned part about an axis through c: [(position along it, radius), ...]."""
+    sides = few(sides, 6, 0.45)
     o = {"x": (0.0, c[1], c[2]), "y": (c[0], 0.0, c[2]), "z": (c[0], c[1], 0.0)}[axis]
     return revolve(base, prof, o, axis, mk, sides=sides, sharp=180, mods=mods)
 
@@ -106,6 +127,7 @@ def turned(prof, c, mk, axis="z", sides=32, mods=None, base="Turn"):
 def lip(h0, h1, r, e, n=4):
     """A cylinder's profile from h0 to h1 with both rims rounded by e."""
     s = 1 if h1 > h0 else -1
+    n = few(n, 1, 0.3)
     a = [(h0 + s * e * (1 - math.cos(math.pi / 2 * k / n)), r - e * (1 - math.sin(math.pi / 2 * k / n))) for k in range(n + 1)]
     b = [(h1 - s * e * (1 - math.cos(math.pi / 2 * k / n)), r - e * (1 - math.sin(math.pi / 2 * k / n))) for k in reversed(range(n + 1))]
     return a + b
@@ -128,6 +150,7 @@ def end_plate(poly, z0, z1, mk, holes=(), base="Plate"):
 
 def circle(c, r, n=32, a0=0.0, a1=360.0):
     full = abs(a1 - a0) >= 360.0
+    n = few(n, 6)
     m = n if full else n + 1
     return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(m)]
 
@@ -135,6 +158,7 @@ def circle(c, r, n=32, a0=0.0, a1=360.0):
 def round_hull(circles, n=40):
     """The tight rubber band round some circles [(x, y, r)]: a smooth closed outline."""
     out = []
+    n = few(n, 12, 0.4)
     for k in range(n):
         t = 2 * math.pi * k / n
         d = Vector((math.cos(t), math.sin(t)))
@@ -152,6 +176,7 @@ def rod(path, size, mk, sides=14, closed=False, steps=4, base="Rod"):
     """A bent rod in the side plane or any other: path points (smoothed between), size a list of
     (half width along x, half width across) per point, or one pair for all. Its section never twists:
     x stays its reference. Open ends are domed."""
+    sides, steps = few(sides, 5), few(steps, 1, 0.3)
     m = len(path)
     sz = size if isinstance(size, list) else [size] * m
     pts, hs = [], []
@@ -202,6 +227,8 @@ def merge(objs, voxel=0.003, smooth=6, ratio=0.5, base="Blend"):
         bm.from_mesh(o.data)
         bpy.data.objects.remove(o, do_unlink=True)
     ob = obj_from(base, bm, [mk.name[3:]], sharp=180)
+    if LITE:
+        ratio *= 0.12
     m = ob.modifiers.new("r", "REMESH")
     m.mode = "VOXEL"
     m.voxel_size = voxel
@@ -216,6 +243,7 @@ def merge(objs, voxel=0.003, smooth=6, ratio=0.5, base="Blend"):
 
 # ---- paint ----------------------------------------------------------------------------------------
 METAL = set()      # material keys that go on the metal material
+HOLLOWS = []       # real bores: (x, y, radius, z of the mouth, z of the far end), darker the deeper
 WEAR_BIAS = 0.0    # how worn every gun is: up for more chips and rust, down for fewer
 WEAR = {}          # material key -> [(painted-over key, f(q))]: each covers the faces where f > 0
 
@@ -224,6 +252,20 @@ class Q:
     """What a wear rule can look at: the Godot point p and normal n, edge (0 flat .. 1 a sharp outer
     edge) and nook (0 open .. 1 a deep corner)."""
     __slots__ = ("p", "n", "edge", "nook")
+
+
+def near(p, spots, rad):
+    """1 on one of the spots, falling to 0 at rad: wear is placed (bolts, hands, joints), not strewn."""
+    d = min((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2 for c in spots)
+    return max(0.0, 1.0 - math.sqrt(d) / rad)
+
+
+def _down_bore(p):
+    """Other shooters' way with an open barrel: the wall falls to near black the deeper it runs."""
+    for (x, y, r, z0, z1) in HOLLOWS:
+        if z0 <= p[2] <= z1 + 0.001 and (p[0] - x) ** 2 + (p[1] - y) ** 2 <= (r + 0.0004) ** 2:
+            return max(0.04, math.exp(-(p[2] - z0) / 0.030))
+    return 1.0
 
 
 def grain(p, k, o=0.0, kz=None):
@@ -319,6 +361,33 @@ def _prepare(ob):
     return bm
 
 
+def _relax(bm, rounds=4):
+    """Rounds the borders between paints: on flat ground their points drift towards their neighbors
+    on the line, so a chip's edge curves instead of turning at every triangle."""
+    def flat(v):
+        n = v.link_faces[0].normal
+        return all(f.normal.dot(n) > 0.9995 for f in v.link_faces)
+    bm.normal_update()
+    line = {}
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index:
+            for v in e.verts:
+                line.setdefault(v, []).append(e.other_vert(v))
+    free = {v: n for (v, n) in line.items() if len(n) == 2 and flat(v)}
+    for _ in range(rounds):
+        to = {v: v.co * 0.5 + (a.co + b.co) * 0.25 for (v, (a, b)) in free.items()}
+        for v, co in to.items():
+            old, want = v.co.copy(), [f.normal.copy() for f in v.link_faces]
+            v.co = co
+            for f, n in zip(v.link_faces, want):
+                f.normal_update()
+                if f.normal.dot(n) < 0.99 or f.calc_area() < 1e-9:      # would fold a triangle: stay
+                    v.co = old
+                    break
+            for f in v.link_faces:
+                f.normal_update()
+
+
 def _tree(bms):
     vs, fs = [], []
     for bm in bms:
@@ -400,7 +469,7 @@ def finish_gun(wid, pivots):
                 q = Q()
                 q.p, q.n, q.edge, q.nook = b2g(v.co), b2g(v.normal), v[E], v[A]
                 return q
-            for base_i, base_k in enumerate(list(keys)):
+            for base_i, base_k in enumerate([] if LITE else list(keys)):      # (LITE: blended in below)
                 for (over, f) in WEAR.get(base_k, ()):
                     if over not in keys:
                         keys.append(over)
@@ -408,6 +477,7 @@ def finish_gun(wid, pivots):
                     allow = {base_i} | {keys.index(o) for (o, _) in WEAR[base_k] if o in keys}
                     for x in isocut(bm, lambda v: f(look(v)) + WEAR_BIAS, lambda x: x.material_index in allow, raw=True):
                         x.material_index = oi
+            _relax(bm)
             bmesh.ops.dissolve_degenerate(bm, dist=2e-5, edges=bm.edges[:])
             bmesh.ops.triangulate(bm, faces=[x for x in bm.faces if len(x.verts) > 3])
             bm.verts.index_update()
@@ -437,16 +507,22 @@ def finish_gun(wid, pivots):
                 seen.add(who)
                 key = keys[x.material_index]
                 c = COLORS[key]
+                worn = [(COLORS[o], f) for (o, f) in WEAR.get(key, ())] if LITE else ()
                 fc.append([k0 + v.index for v in x.verts])
                 mi.append(1 if key in METAL else 0)
                 for lp in x.loops:
                     v = lp.vert
                     p = b2g(v.co)
+                    if worn:                 # no cut edges from afar: the wear fades in from point to point
+                        c, q = COLORS[key], look(v)
+                        for (cw, f) in worn:
+                            w = max(0.0, min(1.0, 0.5 + 4.0 * (f(q) + WEAR_BIAS)))
+                            c = tuple(a + (b - a) * w for a, b in zip(c, cw))
                     g = 1.0 - 0.62 * min(1.0, v[A] * 1.15)                          # painted corner shadow
                     g *= 1.0 + 0.16 * v[E]                                          # and edge light
                     g *= 1.0 - 0.16 * max(0.0, -v.normal.z) + 0.05 * max(0.0, v.normal.z)
                     g *= 1.0 + 0.09 * grain(p, 38.0, 4.0)                           # hand-mixed, not flat
-                    g = max(0.2, min(1.25, g))
+                    g = max(0.2, min(1.25, g)) * _down_bore(p)
                     col.append((min(1.0, c[0] * g), min(1.0, c[1] * g), min(1.0, c[2] * g), 1.0))
                     nrm.append(soft[lp])
             bm.free()

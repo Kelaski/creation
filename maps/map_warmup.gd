@@ -85,7 +85,7 @@ static func _add_guns(parent: Node3D) -> void:
 		var held: Node3D = WeaponModel.build(ids[i])
 		held.position = Vector3(-1.2 + 0.5 * i, -0.4, -2.5)
 		parent.add_child(held)
-		var own: Node3D = WeaponModel.build(ids[i])
+		var own: Node3D = WeaponModel.build(ids[i], true)
 		own.position = Vector3(-1.2 + 0.5 * i, 0.3, -2.5)
 		parent.add_child(own)
 		_view_model_look(own)
@@ -98,7 +98,7 @@ static func _view_model_look(n: Node) -> void:
 	var mi := n as MeshInstance3D
 	if mi != null and mi.mesh != null:
 		for s: int in mi.mesh.get_surface_count():
-			mi.set_surface_override_material(s, ViewModel.view_material(mi.get_active_material(s)))
+			mi.set_surface_override_material(s, ViewModel.view_material(mi.get_active_material(s), true))
 	for c: Node in n.get_children():
 		_view_model_look(c)
 

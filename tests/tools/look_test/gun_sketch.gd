@@ -2,7 +2,7 @@ extends Node3D
 ## Sketch sheets of a gun for keter to pick from: one .glb per tile, each with a shader strength.
 ## Nothing here is used by the game. Needs a window:
 ##   tools/run_background.sh res://tests/tools/look_test/gun_sketch.tscn -- --out=<file.png>
-##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|close|hip]
+##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|close|left|front|muzzle|under|hip]
 
 const W: int = 1600
 const H: int = 620
@@ -38,6 +38,18 @@ func _ready() -> void:
 		"close":
 			cam.fov = 21.0
 			cam.look_at_from_position(Vector3(0.75, 0.30, -0.30), Vector3(0.0, -0.02, 0.1))
+		"left":
+			cam.fov = 21.0
+			cam.look_at_from_position(Vector3(-0.75, 0.30, -0.30), Vector3(0.0, -0.02, 0.1))
+		"front":
+			cam.fov = 24.0
+			cam.look_at_from_position(Vector3(0.2, 0.12, -1.15), Vector3(0.0, 0.0, -0.55))
+		"muzzle":
+			cam.fov = 15.0
+			cam.look_at_from_position(Vector3(0.055, 0.045, -1.15), Vector3(0.0, 0.015, -0.6))
+		"under":
+			cam.fov = 26.0
+			cam.look_at_from_position(Vector3(0.55, -0.55, -0.15), Vector3(0.0, -0.02, -0.05))
 		"hip":
 			cam.fov = 60.0
 			cam.look_at_from_position(Vector3(-0.2, 0.22, 0.52), Vector3(-0.12, 0.02, -0.6))
@@ -95,6 +107,14 @@ func _light() -> void:
 
 
 func _load(path: String) -> Node3D:
+	if path.begins_with("game:"):  # game:shotgun as you hold it, game:shotgun:world as others see it
+		var parts: PackedStringArray = path.split(":")
+		var own: bool = parts.size() < 3
+		var gun: Node3D = WeaponModel.build(parts[1], own)
+		for n: Node in gun.find_children("*", "MeshInstance3D", true, false) if own else ([] as Array[Node]):
+			for i: int in (n as MeshInstance3D).mesh.get_surface_count():
+				(n as MeshInstance3D).set_surface_override_material(i, WeaponModel.paint((n as MeshInstance3D).mesh.surface_get_material(i)))
+		return gun
 	if path.begins_with("res://"):
 		return (load(path) as PackedScene).instantiate() as Node3D
 	var doc: GLTFDocument = GLTFDocument.new()

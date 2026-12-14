@@ -779,31 +779,52 @@ def _join(name, objs, pivot):
     return ob
 
 
-def build(wid):
+def _make(wid):
+    """Models one gun in a fresh scene; returns its triangles."""
     start((0.0, 0.0, 0.0))
     S["wid"] = wid
     S["parts"] = {}
+    if wid in REBUILT:
+        HOLLOWS.clear()
+        return sum(finish_gun(wid, globals()[wid]()).values())
     pivots = globals()[wid]()
     tris = 0
-    if wid in REBUILT:
-        tris = sum(finish_gun(wid, pivots).values())
-    for name, objs in [] if wid in REBUILT else S["parts"].items():
-        ob = _join(name, objs, pivots.get(name))
-        me = ob.data
+    for name, objs in S["parts"].items():
+        me = _join(name, objs, pivots.get(name)).data
         me.calc_loop_triangles()
         tris += len(me.loop_triangles)
-    os.makedirs(OUT, exist_ok=True)
+    return tris
+
+
+def _export(wid, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    win = next(iter(bpy.context.window_manager.windows), None)   # none when Blender runs headless
+    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0]) if win else None
+    with bpy.context.temp_override(**({"window": win, "area": area} if win else {}), scene=bpy.context.scene, active_object=None):
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False,
+                                  export_yup=True, export_apply=True, export_image_format="NONE",
+                                  **({"export_vertex_color": "ACTIVE"} if wid in REBUILT else {}))
+    check_glb(path)
+
+
+def build(wid):
+    """Builds and exports a gun; a rebuilt one twice: the detailed <id>.glb in your own hands and the
+    lighter world/<id>.glb others see (gunkit.py LITE)."""
+    global LITE
+    if wid in REBUILT:
+        LITE = True
+        try:
+            tris = _make(wid)
+        finally:
+            LITE = False
+        _export(wid, OUT + "world/" + wid + ".glb")
+        print("%s as others see it: %d tris" % (wid, tris))
+    tris = _make(wid)
     blend = ROOT + "assets/source/weapons/%s.blend" % wid
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     if os.path.exists(blend + "1"):
         os.remove(blend + "1")  # no .blend1 backup beside the source
-    win = next(iter(bpy.context.window_manager.windows), None)   # none when Blender runs headless
-    area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0]) if win else None
-    with bpy.context.temp_override(**({"window": win, "area": area} if win else {}), scene=bpy.context.scene, active_object=None):
-        bpy.ops.export_scene.gltf(filepath=OUT + wid + ".glb", export_format="GLB", use_selection=False,
-                                  export_yup=True, export_apply=True, export_image_format="NONE",
-                                  **({"export_vertex_color": "ACTIVE"} if wid in REBUILT else {}))
-    check_glb(OUT + wid + ".glb")
+    _export(wid, OUT + wid + ".glb")
     print("%s: %d tris, parts %s" % (wid, tris, sorted(S["parts"].keys())))
     return tris
 

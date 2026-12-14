@@ -396,11 +396,11 @@ func _rebuild() -> void:
 		remove_child(_model)
 		_model.free()
 	_built = _weapon.weapon_id
-	_model = WeaponModel.build(_built)
+	_model = WeaponModel.build(_built, true)
 	var k: float = WeaponModel.view_scale(_built)
 	_model.scale = Vector3.ONE * k
 	add_child(_model)
-	_set_layer(_model)
+	_set_layer(_model, true)
 	_hands.attach(_model, k, view_material(_hand_base))
 	_left_item = null  # it went with the old model
 	_place_left_item()
@@ -511,7 +511,7 @@ func _place_left_item() -> void:
 
 
 ## Your gun on VIEW_LAYER only, every surface drawn with the view-model shader in its own colors.
-func _set_layer(n: Node) -> void:
+func _set_layer(n: Node, gun: bool = false) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = VIEW_LAYER
 	if n is GeometryInstance3D:
@@ -522,9 +522,9 @@ func _set_layer(n: Node) -> void:
 			mi.material_override = lens_material()
 		else:
 			for s: int in mi.mesh.get_surface_count():
-				mi.set_surface_override_material(s, view_material(mi.get_active_material(s)))
+				mi.set_surface_override_material(s, view_material(mi.get_active_material(s), gun))
 	for c: Node in n.get_children():
-		_set_layer(c)
+		_set_layer(c, gun)
 
 
 static var _materials: Dictionary = {}
@@ -590,23 +590,19 @@ static func lens_material() -> ShaderMaterial:
 
 
 ## The view-model shader material with `from`'s color, roughness, metal and glow (one per source).
-static func view_material(from: Material) -> ShaderMaterial:
-	if _materials.has(from):
-		return _materials[from] as ShaderMaterial
+## `gun`: the cartoon light of the weapons; hands and held items keep plain light.
+static func view_material(from: Material, gun: bool = false) -> ShaderMaterial:
+	var key: Array = [from, gun]
+	if _materials.has(key):
+		return _materials[key] as ShaderMaterial
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter(&"view_fov", _view_fov)
 	m.set_shader_parameter(&"view_shift", _view_shift)
-	var base := from as BaseMaterial3D
-	if base != null:
-		m.set_shader_parameter(&"albedo", base.albedo_color)
-		m.set_shader_parameter(&"roughness", base.roughness)
-		m.set_shader_parameter(&"metallic", base.metallic)
-		m.set_shader_parameter(&"vertex_paint", base.vertex_color_use_as_albedo)
-		if base.emission_enabled:
-			m.set_shader_parameter(&"emission", base.emission)
-			m.set_shader_parameter(&"emission_energy", base.emission_energy_multiplier)
-	_materials[from] = m
+	m.set_shader_parameter(&"toon", 1.0 if gun else 0.0)
+	m.set_shader_parameter(&"rim_share", 0.25)
+	WeaponModel.copy_look(from as BaseMaterial3D, m)
+	_materials[key] = m
 	return m
 
 

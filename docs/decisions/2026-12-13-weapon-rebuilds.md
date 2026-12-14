@@ -13,3 +13,17 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Hollow parts (keter, 2026-12-14)
 
 "I would like hollow parts to actually be hollow, and just look at how other games handle that (like weapon barrels)". Barrels, muzzles, launcher chambers and tubes get a real wall and an inside surface on every gun. Check how other games model them before building each gun.
+
+## Look and wear, every gun (keter, 2026-12-14: "go all recommended")
+
+| Topic | Decision | Not chosen |
+|---|---|---|
+| Cartoon shader | **Crisp**: a clear line between light and shade, a brighter band, a cool shadow side, a thin rim, a painted highlight on steel | the two softer / stronger sketches |
+| Wear | **Medium**, placed by the generator: edges, grips, round screws and ports | light, heavy |
+| Shotgun shape | **Refine the shape from PR 93** | a new silhouette |
+
+- Shader: `player/gun_paint.gdshaderinc`, shared by your own gun (`view_model.gdshader`) and the ones others hold
+  (`gun_paint.gdshader`). Hands and held items keep plain light.
+- Two exports per gun from one generator: `assets/models/weapons/<id>.glb` (yours, up to 100,000 triangles) and
+  `assets/models/weapons/world/<id>.glb` (what others see, up to 16,000; `LITE` in `gunkit.py`).
+- Shots for each round: `tests/tools/weapon_map_shots` (small map, day / dusk / night), `look_test/gun_sketch` (close-ups).
