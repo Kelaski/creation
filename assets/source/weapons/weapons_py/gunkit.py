@@ -216,6 +216,7 @@ def merge(objs, voxel=0.003, smooth=6, ratio=0.5, base="Blend"):
 
 # ---- paint ----------------------------------------------------------------------------------------
 METAL = set()      # material keys that go on the metal material
+WEAR_BIAS = 0.0    # how worn every gun is: up for more chips and rust, down for fewer
 WEAR = {}          # material key -> [(painted-over key, f(q))]: each covers the faces where f > 0
 
 
@@ -352,7 +353,8 @@ def _bury(bm, others):
                     return True
         return False
     ins = {v: within(v.co) for v in bm.verts}
-    dead = [f for f in bm.faces if all(ins[v] for v in f.verts)]
+    # (its middle too: a face can run in the open from one piece it dips into to the next)
+    dead = [f for f in bm.faces if all(ins[v] for v in f.verts) and within(f.calc_center_median())]
     bmesh.ops.delete(bm, geom=dead, context="FACES")
     return len(dead)
 
@@ -404,7 +406,7 @@ def finish_gun(wid, pivots):
                         keys.append(over)
                     oi = keys.index(over)
                     allow = {base_i} | {keys.index(o) for (o, _) in WEAR[base_k] if o in keys}
-                    for x in isocut(bm, lambda v: f(look(v)), lambda x: x.material_index in allow, raw=True):
+                    for x in isocut(bm, lambda v: f(look(v)) + WEAR_BIAS, lambda x: x.material_index in allow, raw=True):
                         x.material_index = oi
             bmesh.ops.dissolve_degenerate(bm, dist=2e-5, edges=bm.edges[:])
             bmesh.ops.triangulate(bm, faces=[x for x in bm.faces if len(x.verts) > 3])
