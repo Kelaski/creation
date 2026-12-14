@@ -27,3 +27,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 - Two exports per gun from one generator: `assets/models/weapons/<id>.glb` (yours, up to 100,000 triangles) and
   `assets/models/weapons/world/<id>.glb` (what others see, up to 16,000; `LITE` in `gunkit.py`).
 - Shots for each round: `tests/tools/weapon_map_shots` (small map, day / dusk / night), `look_test/gun_sketch` (close-ups).
+
+## Model only for now (keter, 2026-12-14)
+
+"for these models dont worry about animations or hand placement, just model and we can update it later". Rounds don't fix or tune animations, hand holds or the third-person front hand; those are updated after the models. Keep the muzzle, sight line and moving-part names so the guns still work in game.
