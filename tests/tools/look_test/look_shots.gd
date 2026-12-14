@@ -130,6 +130,10 @@ func _lighting_sheet() -> void:
 		_lighting(spec[0], spec[1])
 		_apply("both", spec[1])
 		imgs.append(await _grab(spec[2]))
+		if spec[1] and not spec[0]:  # a plain frame of the punchier day, the HUD mockups' backdrop
+			_cam.look_at_from_position(Vector3(-3.0, 1.7, -24.0), Vector3(-1.0, 4.2, -6.0))
+			(await _grab("")).save_png(_out.path_join("backdrop.png"))
+			_frame(false)
 	_save("lighting", imgs)
 
 
