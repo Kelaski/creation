@@ -5,13 +5,13 @@ extends Node3D
 ##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|close|hip]
 
 const W: int = 1600
-const H: int = 760
+const H: int = 620
 const SHADER: Shader = preload("res://tests/tools/look_test/gun_paint_sketch.gdshader")
 const LOOKS: Dictionary = {
 	"plain": {"toon": 0.0, "rim": 0.0},
 	"soft": {"edge": 0.12, "at": 0.12, "rim": 0.35},
-	"crisp": {"edge": 0.015, "at": 0.16, "hi_band": 0.26, "rim": 0.7, "shade_tint": 0.16, "gloss": 1.3, "sat": 1.08},
-	"bold": {"edge": 0.045, "at": 0.14, "hi_band": 0.24, "rim": 1.3, "rim_pow": 2.6, "shade_tint": 0.34, "gloss": 2.6, "gloss_at": 0.9, "sat": 1.22},
+	"crisp": {"edge": 0.015, "at": 0.16, "hi_band": 0.26, "rim": 0.7, "shade_tint": 0.16, "gloss": 0.28, "gloss_at": 0.96, "sat": 1.08},
+	"bold": {"edge": 0.045, "at": 0.14, "hi_band": 0.24, "rim": 1.3, "rim_pow": 2.6, "shade_tint": 0.34, "gloss": 0.6, "gloss_at": 0.95, "sat": 1.22},
 }
 
 var _out: String = "user://gun_sketch.png"
@@ -36,14 +36,14 @@ func _ready() -> void:
 	cam.near = 0.01
 	match _view:
 		"close":
-			cam.fov = 30.0
-			cam.look_at_from_position(Vector3(0.52, 0.26, -0.42), Vector3(0.0, -0.01, 0.0))
+			cam.fov = 21.0
+			cam.look_at_from_position(Vector3(0.75, 0.30, -0.30), Vector3(0.0, -0.02, 0.1))
 		"hip":
 			cam.fov = 60.0
 			cam.look_at_from_position(Vector3(-0.2, 0.22, 0.52), Vector3(-0.12, 0.02, -0.6))
 		_:
-			cam.fov = 30.0
-			cam.look_at_from_position(Vector3(1.75, 0.42, -0.75), Vector3(0.0, -0.03, -0.1))
+			cam.fov = 14.5
+			cam.look_at_from_position(Vector3(1.75, 0.42, -0.75), Vector3(0.0, -0.01, -0.12))
 	var layer: CanvasLayer = CanvasLayer.new()
 	add_child(layer)
 	var label: Label = Label.new()
@@ -77,20 +77,20 @@ func _light() -> void:
 	env.background_color = Color(0.42, 0.45, 0.47)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.72, 0.9)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.3
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.2
+	env.adjustment_saturation = 1.1
 	env.adjustment_contrast = 1.06
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.86, 0.66)
-	sun.light_energy = 1.7
+	sun.light_energy = 0.8
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 6.0
-	sun.rotation_degrees = Vector3(-48.0, 118.0, 0.0)
+	sun.rotation_degrees = Vector3(-52.0, 60.0, 0.0)
 	add_child(sun)
 
 
