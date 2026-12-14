@@ -1060,10 +1060,11 @@ func _grip_ground(base: float, target: Vector3, delta: float) -> void:
 		return
 	var wn: Vector3 = _wish.normalized()
 	var along: float = hvel.dot(wn)
-	var strafe_hop: bool = _side_only and air_side_key != 0 and signi(roundi(_move_in.x)) == air_side_key
+	var strafe_hop: bool = jump_buffer_left > 0.0 and _side_only and air_side_key != 0 and signi(roundi(_move_in.x)) == air_side_key
 	if land_grace_left > 0.0 and _speed_now > base and (strafe_hop or along >= _speed_now * cos(deg_to_rad(tuning.grip_grace_deg))):
-		# Just landed faster than you run, still heading the same way (or still strafing with the
-		# side key you held alone in the air): no friction yet, so a hop now keeps it all.
+		# Just landed faster than you run, still heading the same way (or strafing with the side key
+		# you held alone in the air and a jump coming this tick): no friction yet, so a hop now
+		# keeps it all. Without that jump a held side key grips: it would carry you on forward.
 		hvel = _air_strafe(base, delta)
 		return
 	if _speed_now <= base + 0.2:
