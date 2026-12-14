@@ -246,7 +246,7 @@ func _soft(at: Vector2, t: String, px: int, col: Color, align: HorizontalAlignme
 func _compact(grit_in: int) -> void:
 	var named: bool = grit_in == 3
 	var grit: int = mini(grit_in, 2)
-	var c: Vector2 = Vector2(960.0, 1018.0)
+	var c: Vector2 = Vector2(960.0, 1004.0 if named else 1018.0)
 	var half: float = 250.0
 	var ink: Color = BONE
 	var dim: Color = Color("a39d8e")
@@ -302,7 +302,7 @@ func _compact(grit_in: int) -> void:
 		for x: float in [c.x - 62.0, c.x + 62.0]:
 			draw_line(Vector2(x, c.y - 16), Vector2(x, c.y + 16), Color(1, 1, 1, 0.12), 1.0)
 	if named:
-		_text(Vector2(ax + 0.0, c.y - 8), "AK-47", 16, dim, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(c.x + 76.0, c.y + 8), "AK-47", 22, dim)
 	# Small minimap, timer and kill feed.
 	var m: Vector2 = Vector2(104, 104)
 	draw_circle(m, 76.0, Color(0.06, 0.065, 0.07, 0.6))
@@ -342,5 +342,4 @@ func _named_ability(c: Vector2, ink: Color, dim: Color, accent: Color) -> void:
 	draw_rect(Rect2(sq.end - Vector2(17, 17), Vector2(17, 17)), accent)
 	_text(Vector2(sq.end.x - 8.5, sq.end.y - 3), "Q", 15, Color("15130f"), HORIZONTAL_ALIGNMENT_CENTER)
 	_soft(Vector2(c.x, c.y - 38), "GRAPPLE", 18, ink, HORIZONTAL_ALIGNMENT_CENTER)
-	_soft(Vector2(c.x + 114, c.y - 38), "KILLSTREAK  x3", 15, accent)
-	_soft(Vector2(c.x + 64, c.y - 38), "PASSIVE", 13, dim)
+	_soft(Vector2(c.x, c.y + 47), "KILLSTREAK  x3", 16, accent, HORIZONTAL_ALIGNMENT_CENTER)
