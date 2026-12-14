@@ -35,13 +35,13 @@ const FOV_MAX: float = 130.0
 const FOV_ASPECT: float = 16.0 / 9.0
 ## Weapon FOV: your gun's own vertical FOV, whatever the world's (docs/decisions/2026-12-03-fov.md).
 ## `weapon_fov` is the vertical degrees the gun is drawn with; the setting the player sees and the file
-## holds is horizontal at 16:9, `weapon_fov_h`: 100 to 130.
-const WEAPON_FOV_H_MIN: float = 100.0
-const WEAPON_FOV_H_MAX: float = 130.0
-const WEAPON_FOV_H_DEFAULT: float = 110.0
-const WEAPON_FOV_MIN: float = 67.6727  ## vertical_fov(WEAPON_FOV_H_MIN)
-const WEAPON_FOV_MAX: float = 100.684  ## vertical_fov(WEAPON_FOV_H_MAX)
-const WEAPON_FOV_OLD_DEFAULT: float = 100.0  ## vertical, in files from before 2026-12-14
+## holds is horizontal at 16:9, `weapon_fov_h`: 60 to 90 (docs/decisions/2026-12-14-view-model-hold.md).
+const WEAPON_FOV_H_MIN: float = 60.0
+const WEAPON_FOV_H_MAX: float = 90.0
+const WEAPON_FOV_H_DEFAULT: float = 70.0
+const WEAPON_FOV_MIN: float = 35.9834  ## vertical_fov(WEAPON_FOV_H_MIN)
+const WEAPON_FOV_MAX: float = 58.7155  ## vertical_fov(WEAPON_FOV_H_MAX)
+const WEAPON_FOV_DEFAULT: float = 42.9957  ## vertical_fov(WEAPON_FOV_H_DEFAULT)
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
 ## Crosshair (CS2's set: docs/decisions/2026-12-03-ui-modern.md), in Crosshair.Style order.
 const CROSSHAIR_STYLES: PackedStringArray = [
@@ -451,12 +451,9 @@ static func load_file() -> void:
 		fov = float(cfg.get_value("video", "fov_horizontal"))
 	elif cfg.has_section_key("video", "fov"):  # files from before 2026-12-14 hold vertical degrees
 		fov = roundf(horizontal_fov(float(cfg.get_value("video", "fov"))))
-	if cfg.has_section_key("video", "weapon_fov_horizontal"):
-		weapon_fov = vertical_fov(float(cfg.get_value("video", "weapon_fov_horizontal")))
-	elif cfg.has_section_key("video", "weapon_fov"):  # vertical; an untouched old default takes the new one
-		var old: float = float(cfg.get_value("video", "weapon_fov"))
-		if not is_equal_approx(old, WEAPON_FOV_OLD_DEFAULT):
-			weapon_fov = vertical_fov(roundf(horizontal_fov(old)))
+	# "weapon_fov" and "weapon_fov_horizontal", in older files, were for a gun held much closer: ignored.
+	if cfg.has_section_key("video", "gun_fov_horizontal"):
+		weapon_fov = vertical_fov(float(cfg.get_value("video", "gun_fov_horizontal")))
 	camera_motion = float(cfg.get_value("video", "camera_motion", camera_motion))
 	sprint_fov = bool(cfg.get_value("video", "sprint_fov", sprint_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
@@ -539,7 +536,7 @@ static func save() -> void:
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
 	cfg.set_value("controls", "manual_wallrun", manual_wallrun)
 	cfg.set_value("video", "fov_horizontal", fov)
-	cfg.set_value("video", "weapon_fov_horizontal", horizontal_fov(weapon_fov))
+	cfg.set_value("video", "gun_fov_horizontal", horizontal_fov(weapon_fov))
 	cfg.set_value("video", "camera_motion", camera_motion)
 	cfg.set_value("video", "sprint_fov", sprint_fov)
 	cfg.set_value("video", "window_mode", window_mode)

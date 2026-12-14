@@ -1,33 +1,51 @@
 extends MoveTestBase
 ## Screenshots of your first-person gun and ball hands (ViewHands) at the moments its reload, cycle
 ## and twirl move them: one PNG per pose into --out=<dir> (default user://view_hands_shots). Needs a
-## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (default 100) and
+## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (vertical; default the setting's) and
 ## --fov=<deg> sets the camera's:
 ## --weapon=<id> shoots only that gun's poses:
 ##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120] [--weapon=ar]
 
-## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1).
+## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1), swing (0..1), left (a ViewModel.LEFT_HOLDS key).
 const POSES: Array = [
 	["ar", "idle", {}],
+	["ar", "mag_off", {"reload": 0.16, "empty": true}],
 	["ar", "mag_out", {"reload": 0.25, "empty": true}],
 	["ar", "mag_in", {"reload": 0.5, "empty": true}],
-	["ar", "charge", {"reload": 0.8, "empty": true}],
+	["ar", "charge", {"reload": 0.74, "empty": true}],
+	["ar", "charge_back", {"reload": 0.8, "empty": true}],
 	["ar", "chest", {"chest": 1.0}],
 	["ar", "aim", {"ads": 1.0}],
+	["ar", "aim_half", {"ads": 0.5}],
 	["ar", "aim_kick", {"ads": 1.0, "cycle": 0.1}],
 	["shotgun", "idle", {}],
 	["shotgun", "shell", {"reload": 0.2, "hold": 1.0}],
+	["shotgun", "shell_press", {"reload": 0.4, "hold": 1.0}],
+	["shotgun", "shell_in", {"reload": 0.6, "hold": 1.0}],
+	["shotgun", "rack", {"reload": 0.885, "empty": true, "full": true, "hold": 1.0}],
 	["shotgun", "pump", {"cycle": 0.52}],
 	["shotgun", "chest", {"chest": 1.0}],
+	["shotgun", "aim_half", {"ads": 0.5}],
 	["sniper", "idle", {}],
 	["sniper", "bolt", {"reload": 0.25, "empty": true}],
 	["sniper", "round", {"reload": 0.45, "empty": true}],
+	["sniper", "bolt_home", {"reload": 0.7, "empty": true}],
+	["sniper", "cycle", {"cycle": 0.44}],
 	["sniper", "chest", {"chest": 1.0}],
+	["sniper", "aim_half", {"ads": 0.5}],
 	["gl", "idle", {}],
-	["gl", "load", {"reload": 0.25, "hold": 1.0}],
+	["gl", "load", {"reload": 0.15, "hold": 1.0}],
+	["gl", "load_in", {"reload": 0.35, "hold": 1.0}],
+	["gl", "turn", {"reload": 0.65, "hold": 1.0}],
 	["gl", "chest", {"chest": 1.0}],
+	["gl", "aim_half", {"ads": 0.5}],
 	["bat", "idle", {}],
 	["bat", "twirl", {"flourish": 0.45}],
+	["bat", "swing_half", {"swing": 0.5}],
+	["bat", "swing", {"swing": 1.0}],
+	["bat", "rope", {"left": &"rope"}],
+	["ar", "rope", {"left": &"rope"}],
+	["ar", "magnet", {"left": &"magnet"}],
 ]
 
 var _out: String = "user://view_hands_shots"
@@ -53,6 +71,7 @@ func _ready() -> void:
 		vm.base_fov = fov
 	vm.setup(_p, true)
 	vm.fov_ease = 0.0
+	_p.ability_visuals.set_process(false)  # it would take the rope or magnet away again
 	vm.set_process(false)  # posed by hand below: its own frames would ease the pose away
 	get_tree().root.size = Vector2i(1920, 1080)
 	var w: PlayerWeapon = _p.weapon
@@ -74,9 +93,14 @@ func _ready() -> void:
 		vm._hold = float(s.get("hold", 0.0))
 		vm._since_fire = float(s.get("cycle", 10.0)) * w.shot_interval()
 		vm._flourish = float(s.get("flourish", -1.0))
+		w.swing_t = float(s.get("swing", 0.0))
+		vm.set_left_hold(s.get("left", &""))
 		vm._chest_w = float(s.get("chest", 0.0))  # held: a 0 delta does not ease it
 		for i: int in 6:  # settle the hands' reach (0 delta keeps the pose where it was set)
-			vm._hands.update(vm._animate(0.0)[2] as Dictionary, 0.05)
+			var holds: Dictionary = (vm._animate(0.0)[2] as Dictionary).duplicate()
+			if vm.left_hold() != &"":
+				holds[&"L"] = [ViewHands.VIEW, (ViewModel.LEFT_HOLDS[vm.left_hold()] as Array)[0]]
+			vm._hands.update(holds, 0.05)
 		vm._process(0.0)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw

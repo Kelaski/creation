@@ -36,7 +36,7 @@ func _ready() -> void:
 	_p.head.setup(_p, true)
 	_p.view_model.setup(_p, true)
 	_p.view_model.base_fov = 120.0
-	GameSettings.weapon_fov = 60.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_MIN
 	await _place(Vector3(50, 0.05, 80))
 	_p.weapon.weapon_id = "ar"
 	for i: int in 90:  # the camera eases to 120 and the gun is built at the Weapon FOV
@@ -63,7 +63,7 @@ func _ready() -> void:
 			slowest = minf(slowest, (s[2] as Vector3).distance_to(s[1] as Vector3) / ((int(s[0]) - 1) / 60.0))
 	_check(slowest >= 1000.0 and slowest < INF, "tracers are hitscan-quick, 1000 m/s or more (slowest %.0f m/s)" % slowest)
 	_check(get_tree().get_nodes_in_group(&"fx_tracer").is_empty(), "no tracer is left once the spray ends")
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_finish()
 
 

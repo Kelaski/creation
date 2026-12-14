@@ -9,14 +9,11 @@ extends MoveTestBase
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
 const WORLD_FOVS: Array[float] = [GameSettings.FOV_MIN, 110.0, GameSettings.FOV_MAX]
-const GUN_FOVS: Array[float] = [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0, GameSettings.WEAPON_FOV_MAX]
+const GUN_FOVS: Array[float] = [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT, GameSettings.WEAPON_FOV_MAX]
 const ASPECTS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(1280, 1024)]
 const DT_FRAME: float = 1.0 / 60.0
-## The least share of the screen the gun covers in any frame (the launcher carried at the chest
-## on 21:9 is about 0.09; the bat at Weapon FOV 60 was 0 before the slide).
-const MIN_ON_SCREEN: float = 0.04
-## Guns carried low on purpose, out of the way: only a bit must stay in view.
-const MIN_FOR: Dictionary = {"shotgun": 0.008}
+## The least share of the screen the gun covers in any frame (Weapon FOV 90 draws it smallest).
+const MIN_ON_SCREEN: float = 0.015
 
 var _vm: ViewModel
 var _w: PlayerWeapon
@@ -48,10 +45,10 @@ func _ready() -> void:
 		var w: Array = _worst[id]
 		var probs: Array = _problems[id]
 		_check(probs.is_empty(), "%s: shown and never culled in every movement (%d frames not: %s)" % [id, probs.size(), ", ".join(probs.slice(0, 3))])
-		var least: float = float(MIN_FOR.get(id, MIN_ON_SCREEN))
+		var least: float = MIN_ON_SCREEN
 		_check(float(w[0]) >= least, "%s: covers at least %.1f%% of the screen in every frame of every movement (least %.1f%%, %s)" % [id, least * 100.0, float(w[0]) * 100.0, w[1]])
 	_vm.base_fov = 100.0
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	get_tree().root.size = ASPECTS[0]
 	_finish()
 

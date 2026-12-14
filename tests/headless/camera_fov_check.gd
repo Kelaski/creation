@@ -16,13 +16,13 @@ func _ready() -> void:
 	# Weapon FOV: your gun is drawn with its own FOV, whatever the world's
 	var mat: ShaderMaterial = ViewModel.view_material(StandardMaterial3D.new())
 	var got: Variant = mat.get_shader_parameter(&"view_fov")
-	_check(got is float and is_equal_approx(got, GameSettings.vertical_fov(110.0)), "the gun is drawn at the default weapon FOV, 110 horizontal (%s)" % [got])
-	GameSettings.weapon_fov = 70.0
+	_check(got is float and is_equal_approx(got, GameSettings.vertical_fov(70.0)), "the gun is drawn at the default weapon FOV, 70 horizontal (%s)" % [got])
+	GameSettings.weapon_fov = 50.0
 	await get_tree().process_frame
 	await get_tree().process_frame  # process_frame fires before this frame's _process
 	got = mat.get_shader_parameter(&"view_fov")
-	_check(got is float and is_equal_approx(got, 70.0), "weapon FOV 70: the gun is drawn at 70 deg (%s)" % [got])
-	GameSettings.weapon_fov = 100.0
+	_check(got is float and is_equal_approx(got, 50.0), "weapon FOV 50 vertical: the gun is drawn at 50 deg (%s)" % [got])
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	await get_tree().process_frame
 	await get_tree().process_frame
 	m.sprinting = false
@@ -110,7 +110,7 @@ func _aimed_gun_fov(mat: ShaderMaterial) -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 				_near(float(mat.get_shader_parameter(&"view_fov")), lerpf(slider, aimed, share), "%s, Weapon FOV %d, aimed %.1f: the gun's own FOV" % [id, slider, share])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	w.ads_t = 0.0
 	await get_tree().process_frame
 	await get_tree().process_frame
