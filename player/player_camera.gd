@@ -25,7 +25,6 @@ extends Node3D
 
 var _player: Player
 var _local: bool = false
-var wind: SpeedWind  ## your own player only
 var _tilt: float = 0.0
 var _slide_side: float = 1.0  ## the side the last slide leaned to
 var _dip: float = 0.0
@@ -46,11 +45,6 @@ func setup(player: Player, local: bool) -> void:
 	_player = player
 	_local = local
 	camera.current = local
-	if local and wind == null:
-		wind = SpeedWind.new()
-		wind.name = &"SpeedWind"
-		add_child(wind)
-		wind.setup(player)
 	if local:
 		BackgroundRun.capture_mouse()
 

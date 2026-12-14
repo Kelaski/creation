@@ -16,7 +16,6 @@ const GUN_DRIVE: float = 2.2
 const MIX: Dictionary = {
 	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0,
 	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0, "heartbeat": -15.0,
-	"wind": -27.0,
 }
 ## How far each group's sounds carry from another player: x = meters heard at full loudness
 ## (unit size), y = meters before silence. Others' steps die out well before their abilities,
@@ -42,7 +41,6 @@ const GROUP_OF: Dictionary = {
 	"ui_click": "ui", "ui_hover": "ui_soft",
 	"beep": "match", "go": "match", "match_end": "match", "tag_pickup": "match", "tag_drop": "match",
 	"round_won": "match", "heartbeat": "heartbeat",
-	"wind": "wind",
 	"wave_start": "match", "wave_clear": "match", "robot_down": "hit", "robot_rev": "hit",
 }
 const LOUD_WINDOW: float = 0.05  ## s: the window a sound's loudness is measured over
@@ -130,7 +128,6 @@ func _ready() -> void:
 	streams["wave_clear"] = _layer(_bell(660.0, 0.7, 0.4), _bell(990.0, 0.9, 0.35), 0.14)
 	streams["robot_down"] = _layer(_thud(rng, 0.2, 85.0), _clicks(rng), 0.03)
 	streams["robot_rev"] = _layer(_chirp(70.0, 420.0, 0.8, 0.5), _chirp(105.0, 630.0, 0.7, 0.35), 0.1)  # a sneaking runner winds up
-	streams["wind"] = _wind(rng, 2.0)  # your own ears at high speed (SpeedWind)
 	for k: String in streams:
 		_gain[k] = clampf(float(MIX.get(GROUP_OF.get(k, "ability"), -21.0)) - _raw_loudness(streams[k]), -60.0, MAX_BOOST)
 	_add_limiter()
@@ -160,11 +157,6 @@ func bus_name() -> StringName:
 ## How loud `sound` plays: its loudest LOUD_WINDOW, in dB below full scale, after its gain.
 func loudness_db(sound: String) -> float:
 	return _raw_loudness(streams[sound]) + float(_gain.get(sound, 0.0))
-
-
-## The dB that levels `sound` to its group, for a player of its own (SpeedWind).
-func gain_db(sound: String) -> float:
-	return float(_gain.get(sound, 0.0))
 
 
 ## `sound`'s group distances: x = unit size, y = max distance (REACH).
@@ -330,32 +322,6 @@ func _whoosh(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.08 + 0.2 * t)
 		s[i] = lp * env * 1.6
 	return _wav(s)
-
-
-## A seamless loop of soft, slowly gusting noise.
-func _wind(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:
-	var n: int = int(length * RATE)
-	var blend: int = n / 4  # the end fades into what came before the start, so the loop has no seam
-	var raw := PackedFloat32Array()
-	raw.resize(n + blend)
-	var low: float = 0.0
-	var lower: float = 0.0
-	for i: int in n + blend:
-		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.16)
-		lower = lerpf(lower, low, 0.03)
-		raw[i] = low - lower  # a band: no hiss on top, no rumble below
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for i: int in n:
-		var v: float = raw[i + blend]
-		if i >= n - blend:
-			var t: float = float(i - (n - blend)) / blend
-			v = v * cos(t * PI * 0.5) + raw[i - (n - blend)] * sin(t * PI * 0.5)
-		s[i] = v * (0.85 + 0.15 * sin(TAU * 2.0 * i / n))
-	var w: AudioStreamWAV = _wav(s)
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_end = n
-	return w
 
 
 func _thud(rng: RandomNumberGenerator, length: float, hz: float) -> AudioStreamWAV:

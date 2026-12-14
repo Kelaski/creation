@@ -7,7 +7,7 @@ finishes it. Each item names the decision file that says what to build.
 ## Feel
 1. [ ] Branch protection on main: PRs merge only with passing checks (`2026-12-13-testing-standards.md`); the `checks passed` job it requires is built, the setting goes on once that job is on main
 2. [x] ADS sensitivity scaled by zoom; aim-in time per weapon; one fixed aimed gun FOV per weapon; sprint FOV toggle (`2026-12-13-aiming-view-model-standards.md`)
-3. [ ] Horizontal FOV and camera effects for speed (`2026-12-14-fov-horizontal.md`); left: the wind streaks, once keter picks a look
+3. [ ] Horizontal FOV and camera effects for speed (`2026-12-14-fov-horizontal.md`); left: what else shows speed (no wind streaks or wind sound), once keter picks
 
 ## Art
 1. [ ] Punchier lighting by day and at dusk; the cartoon shader for weapons (`2026-12-13-art-direction.md`)

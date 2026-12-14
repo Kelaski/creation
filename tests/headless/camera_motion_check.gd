@@ -1,7 +1,7 @@
 extends MoveTestBase
 ## Camera effects for speed (docs/decisions/2026-12-14-fov-horizontal.md): your view leans in slides,
-## fast strafes and wall runs without moving your aim, the Camera motion setting scales it all down to
-## none, and a wind sound comes up at high speed.
+## fast strafes and wall runs without moving your aim, and the Camera motion setting scales it all down to
+## none.
 ##   tests/tools/run_headless.sh camera_motion_check
 
 var _head: PlayerCamera
@@ -54,30 +54,8 @@ func _ready() -> void:
 	_head.on_landed(15.0)
 	_check(float(_head.get("_dip")) > 0.25, "a hard landing dips the view (%.2f m)" % float(_head.get("_dip")))
 	_still()
-	_wind()
 	GameSettings.reset()
 	_finish()
-
-
-## The wind: silent up to a fast run, louder and higher the faster you go, gone with Camera motion off.
-func _wind() -> void:
-	_check(SpeedWind.level(_p.motor.tuning.sprint) == 0.0, "no wind at sprint speed")
-	var mid: float = SpeedWind.level(16.0)
-	_check(mid > 0.0 and mid < 1.0 and SpeedWind.level(_p.motor.tuning.speed_cap) == 1.0, "the wind rises to full at top speed (%.2f at 16 m/s)" % mid)
-	var wind: SpeedWind = _head.wind
-	_p.velocity = Vector3(0.0, 0.0, -20.0)
-	for n: int in 60:
-		wind.step(1.0 / 60.0)
-	_check(wind.strength > 0.5 and wind.playing, "fast: the wind plays (%.2f)" % wind.strength)
-	GameSettings.camera_motion = 0.0
-	for n: int in 120:
-		wind.step(1.0 / 60.0)
-	_check(wind.strength == 0.0 and not wind.playing, "Camera motion 0%: no wind")
-	GameSettings.camera_motion = 1.0
-	_still()
-	for n: int in 120:
-		wind.step(1.0 / 60.0)
-	_check(wind.strength == 0.0 and not wind.playing, "standing: no wind")
 
 
 func _still() -> void:
