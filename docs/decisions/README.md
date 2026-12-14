@@ -6,6 +6,7 @@ asking or proposing anything; a later file wins over an earlier one where they d
 in the same commit.
 
 ## Project process, releases and testing
+- [`2026-12-13-workflow`](2026-12-13-workflow.md): Workflow (sketch first, worktrees, build order); the order itself is in [`docs/roadmap.md`](../roadmap.md)
 - [`2026-12-13-testing-standards`](2026-12-13-testing-standards.md): How tests are run
 - [`2026-12-13-balance-performance-process`](2026-12-13-balance-performance-process.md): Balance, playtests and the performance target
 - [`2026-12-11-license-readme`](2026-12-11-license-readme.md): License and README
