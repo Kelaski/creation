@@ -1,8 +1,8 @@
 class_name ViewModel
 extends Node3D
 ## Your own gun in first person (WeaponModel), under Head so it follows the view. Shown
-## only for the local, living player. At the hip it sits right at the camera, low and right with the
-## muzzle turned in towards the crosshair (as Counter-Strike); aiming (PlayerWeapon.ads_t) brings
+## only for the local, living player. At the hip it is held out low and right, the muzzle just under the
+## crosshair (WeaponModel.HIP), and lowered while you sprint on the ground (WeaponModel.LOWERED); aiming (PlayerWeapon.ads_t) brings
 ## its sights up to the eye, on the middle of the screen (WeaponModel.ads_position; the HUD hides the
 ## crosshair then), and zooms the camera by the weapon's `zoom`. A shot kicks it back, a bat swing
 ## brings the raised bat down across. Reloads, the pump and bolt between shots, the launcher drum's
@@ -38,8 +38,8 @@ const LENS_SHADER: Shader = preload("res://player/view_lens.gdshader")
 ## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
 ## prop it carries ("" none). The rope starts at the hand (AbilityVisuals); the magnet hangs from it.
 const LEFT_HOLDS: Dictionary = {
-	&"rope": [Vector3(-0.2, -0.08, -0.265), ""],
-	&"magnet": [Vector3(-0.18, -0.085, -0.27), "magnet"],
+	&"rope": [Vector3(-0.2, -0.08, -0.54), ""],
+	&"magnet": [Vector3(-0.18, -0.085, -0.55), "magnet"],
 }
 ## The held magnet: its scale, and how it sits in your view (the bend in the palm, poles tipped up
 ## and forward so the U shows), kept so whatever the gun is doing.
@@ -47,14 +47,15 @@ const MAGNET_SCALE: float = 0.55
 const MAGNET_ON_HAND: Vector3 = Vector3(0.0, 0.02, -0.02)
 const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 
-## The hip hold, grip position (WeaponModel.HIP adds each gun's own offset).
-@export var hip_position: Vector3 = Vector3(0.146, -0.11, -0.11)
-## The hip hold's turn (degrees): the muzzle in towards the crosshair.
-@export var hip_rotation: Vector3 = Vector3(3.0, 4.0, 0.0)
 @export var ads_position: Vector3 = Vector3(0.0, -0.13, -0.3)
 ## Meters the gun is thrown back per point of the weapon's `kick`, and at most.
 @export var kick_back: float = 0.012
 @export var kick_back_max: float = 0.035
+## From the hip, where the gun is held further out, it is thrown back this many times as far.
+@export var hip_back: float = 1.8
+## Share of every nod and swing (kick, sway, lean, jolt) the gun turns by at the hip: the narrower
+## Weapon FOV and the longer reach show a turn that much bigger on screen than aimed. Not its roll.
+@export var hip_turn: float = 0.45
 ## Radians the muzzle flips up per point of `kick`.
 @export var kick_pitch: float = 0.12
 @export var kick_recover: float = 10.0
@@ -107,7 +108,7 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 @export var sway_return: float = 9.0
 ## The gun rolls this much further than the view leans (PlayerCamera.lean; 0.8 = 80% more), none aimed.
 @export var lean_share: float = 0.8
-## The same while it is carried at the chest, near the screen's bottom edge.
+## The same while it is lowered, near the screen's bottom edge.
 @export var lean_share_chest: float = 0.5
 ## Rolling about its own barrel hardly shows, so the gun also hangs to the low side (m per radian of
 ## lean: sideways, down) and its muzzle swings into the lean (radians per radian).
@@ -118,30 +119,23 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 @export var jolt_down: float = 0.018
 @export var jolt_pitch_deg: float = 4.0
 @export var jolt_roll_deg: float = 5.0
-## Share of the jolt left while the gun is carried at the chest.
+## Share of the jolt left while the gun is lowered.
 @export var jolt_chest_share: float = 0.25
 @export var jolt_spring_k: float = 160.0
 @export var jolt_spring_damp: float = 14.0
 ## Share of the bob and sway left when fully aimed.
 @export var ads_bob_share: float = 0.2
-## Moving (on the ground, sliding or in the air) for chest_delay seconds carries the gun to your chest (as
-## sprinting in Call of Duty), plus the gun's own WeaponModel.chest_offset: pulled in and
-## down by chest_position and turned by chest_rotation (degrees: muzzle down, well across to the left,
-## canted), fully at bob_full_speed. It eases in at chest_ease and snaps back to the hip (chest_drop
-## per second) the moment you press fire or aim, or reload, staying down chest_fire_hold seconds after a
-## shot so a burst never bobs between chest and hip. Not the bat (it stays raised).
-@export var chest_position: Vector3 = Vector3(-0.03, 0.0, 0.03)
-@export var chest_rotation: Vector3 = Vector3(-15.0, 58.0, 10.0)
-## A lower Weapon FOV draws the gun bigger, which pushed the carried gun off the bottom of the screen
-## (the launcher entirely at 60): the carry rises by up to this much (m), from none at 100 to all at
-## GameSettings.WEAPON_FOV_MIN.
-@export var chest_low_fov_lift: float = 0.053
-@export var chest_ease: float = 4.0
+## Sprinting on the ground for chest_delay seconds lowers the gun (WeaponModel.LOWERED), easing in at
+## chest_ease. It comes back up at chest_rise when you slide, jump, wall run or slow down, and snaps
+## up (chest_drop per second) the moment you press fire or aim, or reload, staying up chest_fire_hold
+## seconds after a shot so a burst never bobs. Leaving the ground for less than chest_air_grace (a
+## bump, a stair's edge) does not count. Not the bat (it stays raised).
+@export var chest_ease: float = 5.0
+@export var chest_rise: float = 8.0
 @export var chest_drop: float = 40.0
 @export var chest_fire_hold: float = 0.45
-## Seconds of moving faster than chest_min_speed (m/s), without shooting, before the carry starts.
-@export var chest_delay: float = 1.5
-@export var chest_min_speed: float = 1.0
+@export var chest_delay: float = 0.2
+@export var chest_air_grace: float = 0.1
 
 var _player: Player
 var _local: bool = false
@@ -177,7 +171,8 @@ var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HU
 # Bob and sway (visual state only).
 var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
 var _chest_w: float = 0.0  ## 0..1: how far the chest carry has eased in
-var _moving_for: float = 0.0  ## seconds you have kept moving without shooting
+var _sprint_for: float = 0.0  ## seconds you have kept sprinting on the ground without shooting
+var _air_for: float = 0.0  ## seconds since you were last on the ground
 var _bob_phase: float = 0.0
 var _sprint_w: float = 0.0
 var _was_floor: bool = true
@@ -231,15 +226,9 @@ func bob_offset() -> Vector3:
 	return _bob
 
 
-## How far the Weapon FOV is below 100: 0 at 100 and above, 1 at the lowest.
+## How far the Weapon FOV is below its default: 0 there and above, 1 at the lowest.
 func narrow_share() -> float:
-	return clampf((100.0 - _view_fov) / (100.0 - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
-
-
-## The chest carry's rise for the current Weapon FOV (chest_low_fov_lift, or the gun's own
-## WeaponModel.CHEST_LOW_FOV_LIFT, at the lowest; 0 at 100 and above).
-func chest_lift() -> float:
-	return WeaponModel.chest_low_fov_lift(_built, chest_low_fov_lift) * narrow_share()
+	return clampf((GameSettings.WEAPON_FOV_DEFAULT - _view_fov) / (GameSettings.WEAPON_FOV_DEFAULT - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
 
 
 ## Keeps the gun on screen at every Weapon FOV and screen shape. The gun is drawn at the Weapon FOV
@@ -265,7 +254,7 @@ func _update_shift(ads: float) -> void:
 	set_view_shift(shift)
 
 
-## How far the gun is carried at the chest now, 0 (hip or aimed) .. 1, eased.
+## How far the gun is lowered now, 0 (hip or aimed) .. 1, eased.
 func chest_weight() -> float:
 	return _chest_w * _chest_w * (3.0 - 2.0 * _chest_w)
 
@@ -297,8 +286,8 @@ func _process(delta: float) -> void:
 		pos.z += punch.x
 		rot += Vector3(deg_to_rad(punch.y), 0.0, deg_to_rad(punch.z) * _kick_side)
 	else:
-		pos.z += minf(_kick * kick * kick_back, kick_back_max) * lerpf(1.0, 0.5, ads)
-		rot.x += _kick * kick * kick_pitch * lerpf(1.0, 0.4, ads)
+		pos.z += minf(_kick * kick * kick_back, kick_back_max) * lerpf(hip_back, 0.5, ads)
+		rot.x += _kick * kick * kick_pitch * lerpf(float(WeaponModel.HIP_KICK.get(_built, hip_turn)), 0.4, ads)
 	# Aimed, the kick turns the gun about its rear sight, so the muzzle climbs while the sight stays on
 	# the eye line (turning about the grip, behind the eye, would swing the sight into the eye).
 	pos += (_sight - Basis.from_euler(rot) * _sight) * ads
@@ -311,16 +300,17 @@ func _process(delta: float) -> void:
 	if _left_hold != &"":
 		holds = holds.duplicate()
 		holds[&"L"] = [ViewHands.VIEW, (LEFT_HOLDS[_left_hold] as Array)[0]]
-	# Moving: carried at the chest, unless firing, aiming or reloading drop it back to the hip.
 	var c: float = _chest(delta)
-	pos += (chest_position + WeaponModel.chest_offset(_built) + Vector3.UP * chest_lift()) * c
-	rot += chest_rotation * (PI / 180.0) * c
+	if WeaponModel.LOWERED.has(_built):
+		var low: Array = WeaponModel.LOWERED[_built]
+		pos += ((low[0] as Vector3) - _hip_target) * c
+		rot += ((low[1] as Vector3) * (PI / 180.0) - _hip_rot) * c
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
 	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
 	_update_shift(ads)
-	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt, 0.0, 0.0) + sway_rot
+	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt * hip_turn, 0.0, 0.0) + sway_rot
 	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
 	_hands.update(holds, delta)
 	if _left_item != null:  # the magnet keeps its turn in your view, whatever the gun is doing
@@ -335,20 +325,18 @@ func _process(delta: float) -> void:
 	_fov_v = fov.y
 
 
-## Eases the chest carry one frame on and returns its eased share (0..1).
+## Eases the lowered carry one frame on and returns its eased share (0..1).
 func _chest(delta: float) -> float:
-	var v: Vector3 = _player.velocity
-	var speed: float = Vector2(v.x, v.z).length()
+	var m: Motor = _player.motor
 	var pi: PlayerInput = _player.input
 	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold
 	busy = busy or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
-	# The carry waits until you have kept moving (and not shooting) for chest_delay seconds.
-	var moving: bool = _built != "bat" and not busy and speed > chest_min_speed  # sliding counts
-	_moving_for = _moving_for + delta if moving else 0.0
-	var want: float = 0.0
-	if moving and _moving_for >= chest_delay:
-		want = clampf(speed / maxf(bob_full_speed, 0.01), 0.0, 1.0)
-	_chest_w = move_toward(_chest_w, want, (chest_ease if want > _chest_w else chest_drop) * delta)
+	_air_for = 0.0 if m.on_floor_now() else _air_for + delta
+	var sprinting: bool = m.sprinting and not m.sliding and not m.wallrunning and _air_for < chest_air_grace
+	_sprint_for = _sprint_for + delta if sprinting and not busy and WeaponModel.LOWERED.has(_built) else 0.0
+	var want: float = 1.0 if _sprint_for > chest_delay else 0.0
+	var rate: float = chest_ease if want > _chest_w else (chest_drop if busy else chest_rise)
+	_chest_w = move_toward(_chest_w, want, rate * delta)
 	return chest_weight()
 
 
@@ -381,7 +369,8 @@ func _bob_and_sway(delta: float, ads: float) -> Vector3:
 	var share: float = 0.0 if _scoped else lerpf(1.0, ads_bob_share, ads)
 	var bob := Vector3(sin(_bob_phase) * bob_side, sin(2.0 * _bob_phase) * bob_up, 0.0) * _bob_w
 	_bob = (bob + Vector3(0.0, _spring, 0.0)) * share
-	return Vector3(_sway.y, _sway.x, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share + _lean_and_jolt(delta, ads)
+	var turn_share: float = lerpf(hip_turn, 1.0, ads)
+	return Vector3(_sway.y * turn_share, _sway.x * turn_share, deg_to_rad(sprint_tilt_deg) * _sprint_w) * share + _lean_and_jolt(delta, ads)
 
 
 ## The gun leaning further than the view and its jolt as a slide or wall run starts: adds to _bob and
@@ -397,12 +386,12 @@ func _lean_and_jolt(delta: float, ads: float) -> Vector3:
 	_react_v += (-_react * jolt_spring_k - _react_v * jolt_spring_damp) * delta
 	_react += _react_v * delta
 	var hip: float = 1.0 - ads
-	# Carried at the chest the gun sits at the screen's bottom edge, where the same jolt would hide it.
+	# Lowered, the gun sits at the screen's bottom edge, where the same jolt would hide it.
 	var jolt: float = _react * hip * lerpf(1.0, jolt_chest_share, chest_weight()) * GameSettings.camera_motion
 	var carry: float = chest_weight()
 	var hang: float = lean * hip * (1.0 - carry)
 	_bob += Vector3(-hang * lean_hang.x, -absf(hang) * lean_hang.y - jolt_down * jolt, 0.0)
-	return Vector3(-deg_to_rad(jolt_pitch_deg) * jolt, hang * lean_swing, lean * lerpf(lean_share, lean_share_chest, carry) * hip + deg_to_rad(jolt_roll_deg) * _react_side * jolt)
+	return Vector3(-deg_to_rad(jolt_pitch_deg) * hip_turn * jolt, hang * lean_swing * hip_turn, lean * lerpf(lean_share, lean_share_chest, carry) * hip + deg_to_rad(jolt_roll_deg) * _react_side * jolt)
 
 
 ## Runs the weapon's animations one frame on: returns the gun's offset [position, rotation].
@@ -506,8 +495,8 @@ func _rebuild() -> void:
 	var rear := _model.get_node_or_null(^"SightRear") as Node3D if _model != null else null
 	_sight = rear.position * k if rear != null else Vector3.ZERO
 	var hip: Array = WeaponModel.HIP.get(_built, [Vector3.ZERO, Vector3.ZERO]) as Array
-	_hip_rot = (hip_rotation + (hip[1] as Vector3)) * (PI / 180.0)
-	_hip_target = hip_position + (hip[0] as Vector3)
+	_hip_rot = (hip[1] as Vector3) * (PI / 180.0)
+	_hip_target = hip[0] as Vector3
 	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
 
 

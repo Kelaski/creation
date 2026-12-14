@@ -41,11 +41,6 @@ const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
 const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming, unless ADS_RELIEF says
 ## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
 ## IRON_RELIEF (its scope takes over) and the bat does not aim.
-const CHEST: Dictionary = {"gl": Vector3(0.0, -0.06, 0.0), "shotgun": Vector3(0.0, -0.056, 0.0)}
-## Each gun's chest-carry rise at the lowest Weapon FOV (m), where ViewModel.chest_low_fov_lift does not
-## suit it: the narrow FOV draws the gun bigger, so the sniper (high scope) carries a little lower or
-## it fills the screen (view_model_clear_check keeps every gun's top edge in the lower half at every FOV).
-const CHEST_LOW_FOV_LIFT: Dictionary = {"sniper": -0.02, "shotgun": 0.063, "ar": 0.045}  # shotgun and ar: just enough that a bit of the low-carried gun shows (the ar has no front sight)
 const ADS_RELIEF: Dictionary = {"ar": 0.04, "shotgun": 0.035, "gl": 0.04}
 ## Degrees the gun tips nose-down when aimed (about its rear sight): the AK's red dot is zeroed that
 ## much above its bore, so the dot stays on the eye line while the barrel drops out of the window.
@@ -55,16 +50,25 @@ const ADS_PITCH: Dictionary = {"ar": 4.5}
 const ADS_FOV: Dictionary[String, float] = {"ar": 100.0, "shotgun": 100.0, "sniper": 100.0, "gl": 100.0}
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
-## Each gun's hip hold, added to ViewModel's: [position offset (m), rotation offset (degrees)].
-const HIP: Dictionary = {
-	# Low and out to the right so the guns leave the middle of the screen free (2026-12-08).
-	"ar": [Vector3(0.02, -0.012, 0.0), Vector3(-3, 0, 0)],  # level: its tall front sight is far out, so muzzle up read as pointing at the sky
-	"shotgun": [Vector3(0.015, -0.01, 0.0), Vector3.ZERO],
-	"sniper": [Vector3(0.0, -0.005, 0.0), Vector3.ZERO],
-	"gl": [Vector3(0.0, 0.015, 0.025), Vector3(-3, 0, 0)],  # pulled back and tipped down: it is the biggest gun
-	# The bat raised, near upright, tilted back and out to the right, ready to swing.
-	"bat": [Vector3(0.16, -0.115, -0.12), Vector3(100, 56, 0)],
+## Each gun's hip hold, tuned by eye at the default Weapon FOV (docs/decisions/2026-12-14-view-model-hold.md):
+## [where the grip is from the eye (m), the gun's turn (degrees)].
+const HIP: Dictionary[String, Array] = {
+	"ar": [Vector3(0.092, -0.118, -0.2625), Vector3(3.5, 3.0, 0.0)],
+	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3(3.5, 3.0, 0.0)],
+	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3(3.0, 2.5, 0.0)],
+	"gl": [Vector3(0.14, -0.15, -0.36), Vector3(3.0, 3.0, 0.0)],
+	"bat": [Vector3(0.22, -0.2, -0.5), Vector3(70.0, 30.0, 0.0)],  # raised, tilted back, ready to swing
 }
+## Each gun lowered while you sprint, as HIP: held across you, muzzle down and to the left. The bat stays raised.
+const LOWERED: Dictionary[String, Array] = {
+	"ar": [Vector3(0.105, -0.144, -0.315), Vector3(-4.0, 48.0, 12.0)],
+	"shotgun": [Vector3(0.13, -0.165, -0.38), Vector3(-4.0, 48.0, 12.0)],
+	"sniper": [Vector3(0.148, -0.217, -0.445), Vector3(-4.0, 48.0, 12.0)],
+	"gl": [Vector3(0.14, -0.2, -0.42), Vector3(-4.0, 48.0, 12.0)],
+}
+## Share of ViewModel.kick_pitch each gun's barrel flips up by from the hip, so none covers the
+## crosshair: the sniper's is the longest.
+const HIP_KICK: Dictionary[String, float] = {"shotgun": 0.45, "sniper": 0.33, "gl": 0.5}
 ## A shot's punch in your own view, for a gun that slams back into you instead of ViewModel's kick
 ## (which scales with the weapon's `kick`): [at the hip, aimed], each (m back, degrees up, degrees of
 ## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`. The AR's is zero: no
@@ -108,10 +112,10 @@ const _SEAT_TURN: Vector3 = Vector3(3.0, 0.0, -1.5)
 ## after the last. "gun" moves the whole model.
 const RELOAD: Dictionary = {
 	"ar": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)],
-			[0.56, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)], [0.6, Vector3(-0.06, 0.065, 0.0), Vector3(10, 6, -38)],
-			[0.66, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -32)], [0.72, Vector3(-0.04, 0.03, 0.03), Vector3(2, -10, 14)],
-			[0.8, Vector3(-0.04, 0.03, 0.06), Vector3(0, -10, 16)], [0.84, Vector3(-0.04, 0.03, 0.02), Vector3(3, -8, 12)],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)],
+			[0.56, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)], [0.6, Vector3(-0.02, 0.027, -0.085), Vector3(4, 5, -38)],
+			[0.66, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -32)], [0.72, Vector3(0.0, -0.005, -0.15), Vector3(0, 8, 14)],
+			[0.8, Vector3(0.0, -0.005, -0.125), Vector3(-2, 8, 16)], [0.84, Vector3(0.0, -0.005, -0.155), Vector3(1, 8, 12)],
 			[1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Mag": [[0.14, Vector3.ZERO, Vector3.ZERO], [0.32, Vector3(0.0, -0.34, 0.14), Vector3(35, 0, 0)],
 			[0.42, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.56, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
@@ -122,9 +126,9 @@ const RELOAD: Dictionary = {
 		"hands": {&"L": [[0.08, 0.6, "Mag", _MAG_HOLD], [0.68, 0.84, "Charge", _CHARGE_HOLD]]},
 	},
 	"ar_tac": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)],
-			[0.66, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -34)], [0.7, Vector3(-0.06, 0.065, 0.0), Vector3(10, 6, -38)],
-			[0.76, Vector3(-0.06, 0.05, 0.02), Vector3(6, 6, -32)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)],
+			[0.66, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)], [0.7, Vector3(-0.02, 0.027, -0.085), Vector3(4, 5, -38)],
+			[0.76, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -32)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Mag": [[0.16, Vector3.ZERO, Vector3.ZERO], [0.36, Vector3(0.0, -0.34, 0.14), Vector3(35, 0, 0)],
 			[0.48, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.66, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
 			[0.7, Vector3.ZERO, Vector3.ZERO]],
@@ -132,9 +136,9 @@ const RELOAD: Dictionary = {
 		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD]]},
 	},
 	"sniper": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.06, -0.06, -0.14), Vector3(-14, 25, 65)],
-			[0.7, Vector3(-0.06, -0.06, -0.14), Vector3(-14, 25, 65)], [0.74, Vector3(-0.06, -0.055, -0.15), Vector3(-11, 25, 67)],
-			[0.8, Vector3(-0.06, -0.06, -0.14), Vector3(-14, 25, 63)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 60)],
+			[0.7, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 60)], [0.74, Vector3(-0.03, 0.04, -0.13), Vector3(-6, 25, 62)],
+			[0.8, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 58)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Bolt": [[0.12, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.3, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)],
 			[0.68, Vector3.ZERO, Vector3(0, 0, 65)], [0.74, Vector3.ZERO, Vector3.ZERO]],
@@ -197,12 +201,12 @@ const FULL: Dictionary = {
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
 const HOLD: Dictionary = {
-	"shotgun": [Vector3(0.055,-0.08,-0.08), Vector3(-12,30,-165)],  # by you, muzzle down and across, rolled: the loading port faces you
-	"gl": [Vector3(-0.02, -0.04, -0.02), Vector3(-28, 14, -8)],  # muzzle tipped down, out of the way
+	"shotgun": [Vector3(0.06, -0.038, -0.08), Vector3(-8, 47, -150)],  # by you, muzzle down and across, rolled: the loading port faces you
+	"gl": [Vector3(-0.02, 0.025, -0.07), Vector3(-20, 14, -8)],  # muzzle tipped down, out of the way
 }
-## Added to HOLD at the narrowest Weapon FOV (none at 100 and above, in between in proportion).
+## Added to HOLD at the narrowest Weapon FOV (none at the default and above, in between in proportion).
 const HOLD_NARROW: Dictionary = {
-	"shotgun": [Vector3(-0.06,0.05,0), Vector3(0,0,0)],
+	"shotgun": [Vector3(-0.02, 0.02, 0.0), Vector3.ZERO],
 }
 ## Where a gun throws its spent casing out (m, the gun's frame); a gun not here throws none.
 const EJECT: Dictionary[String, Vector3] = {"ar": Vector3(0.034, 0.026, 0.0)}
@@ -220,7 +224,7 @@ const CYCLE: Dictionary = {
 		"Pump": [[0.32, Vector3.ZERO, Vector3.ZERO], [0.52, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.76, Vector3.ZERO, Vector3.ZERO]],
 	},
 	"sniper": {
-		"gun": [[0.25, Vector3.ZERO, Vector3.ZERO], [0.42, Vector3(-0.01, 0.0, 0.01), Vector3(-2, 4, 10)], [0.66, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.25, Vector3.ZERO, Vector3.ZERO], [0.42, Vector3(-0.02, 0.0, -0.05), Vector3(-2, 4, 10)], [0.66, Vector3.ZERO, Vector3.ZERO]],
 		"Bolt": [[0.26, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.44, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.54, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.62, Vector3.ZERO, Vector3.ZERO]],
@@ -420,16 +424,6 @@ static func ads_pitch(id: String) -> float:
 ## The vertical FOV the gun `id` is drawn at when aimed (degrees).
 static func ads_fov(id: String) -> float:
 	return ADS_FOV.get(id, 100.0)
-
-
-## Extra offset (m) for this gun when carried at the chest: the big launcher sits lower.
-static func chest_offset(id: String) -> Vector3:
-	return CHEST.get(id, Vector3.ZERO) as Vector3
-
-
-## The chest carry's rise at the lowest Weapon FOV for gun `id` (`fallback` when it has none of its own).
-static func chest_low_fov_lift(id: String, fallback: float) -> float:
-	return float(CHEST_LOW_FOV_LIFT.get(id, fallback))
 
 
 static func has_scope(model: Node3D) -> bool:

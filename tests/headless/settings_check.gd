@@ -43,7 +43,7 @@ func test_defaults_without_load() -> void:
 	_check(not GameSettings.loaded, "nothing loads the settings file unless the game does")
 	_check(not GameSettings.show_debug_stats, "debug stats are off by default")
 	_check(is_equal_approx(GameSettings.sensitivity, 0.10) and is_equal_approx(GameSettings.ads_sensitivity, 1.0) and not GameSettings.invert_y, "control defaults: sensitivity 0.10, aim x1, no invert")
-	_check(is_equal_approx(float(GameSettings.value(&"weapon_fov_h")), 110.0) and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MIN) - 100.0) < 0.01 and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MAX) - 130.0) < 0.01, "weapon FOV: 100-130 horizontal, default 110")
+	_check(is_equal_approx(float(GameSettings.value(&"weapon_fov_h")), 70.0) and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MIN) - 60.0) < 0.01 and absf(GameSettings.horizontal_fov(GameSettings.WEAPON_FOV_MAX) - 90.0) < 0.01, "weapon FOV: 60-90 horizontal, default 70")
 	_check(GameSettings.camera_motion == 1.0, "camera motion is at 100% by default")
 	_check(is_equal_approx(GameSettings.fov, 120.0) and GameSettings.FOV_MIN == 90.0 and GameSettings.FOV_MAX == 130.0 and GameSettings.vsync and GameSettings.max_fps == 0 and is_equal_approx(GameSettings.render_scale, 1.0) and GameSettings.shadows == 1, "video defaults: FOV 120 (90-130), vsync, no cap, full scale, medium shadows")
 	var p := PlayerInput.new()
@@ -80,7 +80,7 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.minimap_shape = 1
 	GameSettings.minimap_opacity = 0.5
 	GameSettings.shadows = 2
-	GameSettings.weapon_fov = 75.0
+	GameSettings.weapon_fov = 50.0
 	_check(GameSettings.sprint_fov, "the sprint FOV widening is on by default")
 	GameSettings.sprint_fov = false
 	GameSettings.camera_motion = 0.4
@@ -113,7 +113,7 @@ func test_save_and_load_round_trip() -> void:
 			and not GameSettings.vsync and GameSettings.max_fps == 144 and is_equal_approx(GameSettings.render_scale, 0.75) and GameSettings.shadows == 2 \
 			and is_equal_approx(GameSettings.volume_master, 0.8) and is_equal_approx(GameSettings.volume_sfx, 0.5) and is_equal_approx(GameSettings.volume_music, 0.3)
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
-	_check(is_equal_approx(GameSettings.weapon_fov, 75.0), "the weapon FOV survives a save and a load")
+	_check(is_equal_approx(GameSettings.weapon_fov, 50.0), "the weapon FOV survives a save and a load")
 	_check(is_equal_approx(GameSettings.camera_motion, 0.4), "camera motion survives a save and a load")
 	_check(not GameSettings.sprint_fov, "the sprint FOV toggle survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
@@ -252,21 +252,23 @@ func test_horizontal_fov() -> void:
 		cfg.save(PATH)
 		GameSettings.load_file()
 		_check(is_equal_approx(GameSettings.fov, pair.y), "an old file's vertical %d loads as horizontal %d (%.1f)" % [pair.x, pair.y, GameSettings.fov])
-	# The Weapon FOV: the old default (100 vertical) moves to the new one, a chosen value keeps its look.
-	for pair: Vector2 in [Vector2(100.0, 110.0), Vector2(80.0, 112.0), Vector2(60.0, 100.0), Vector2(110.0, 130.0)]:
+	# The Weapon FOV: values from before the 2026-12-14 hold were for a gun held much closer, so a file
+	# with one takes the new default.
+	for old: Array in [["weapon_fov", 100.0], ["weapon_fov", 80.0], ["weapon_fov_horizontal", 110.0], ["weapon_fov_horizontal", 125.0]]:
+		GameSettings.weapon_fov = GameSettings.WEAPON_FOV_MAX
 		var cfg := ConfigFile.new()
-		cfg.set_value("video", "weapon_fov", pair.x)
+		cfg.set_value("video", old[0], old[1])
 		cfg.save(PATH)
 		GameSettings.load_file()
 		var got: float = float(GameSettings.value(&"weapon_fov_h"))
-		_check(absf(got - pair.y) < 0.01, "an old file's weapon FOV %d loads as horizontal %d (%.1f)" % [pair.x, pair.y, got])
-	GameSettings.set_value(&"weapon_fov_h", 120.0)
-	_check(absf(GameSettings.weapon_fov - GameSettings.vertical_fov(120.0)) < 0.001, "the Weapon FOV slider sets the gun's vertical degrees")
+		_check(absf(got - 70.0) < 0.01, "an old file's %s %d gives the new default (%.1f)" % [old[0], old[1], got])
+	GameSettings.set_value(&"weapon_fov_h", 80.0)
+	_check(absf(GameSettings.weapon_fov - GameSettings.vertical_fov(80.0)) < 0.001, "the Weapon FOV slider sets the gun's vertical degrees")
 	GameSettings.fov = 100.0
 	GameSettings.save()
 	GameSettings.load_file()
 	_check(is_equal_approx(GameSettings.fov, 100.0), "a new file's 100 stays 100, not converted again (%.1f)" % GameSettings.fov)
-	_check(absf(float(GameSettings.value(&"weapon_fov_h")) - 120.0) < 0.01, "and so does its weapon FOV")
+	_check(absf(float(GameSettings.value(&"weapon_fov_h")) - 80.0) < 0.01, "and so does its weapon FOV")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	GameSettings.load_file()
 	_check(is_equal_approx(GameSettings.fov, 120.0), "no file: the default")

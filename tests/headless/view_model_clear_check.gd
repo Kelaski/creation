@@ -5,12 +5,13 @@ extends MoveTestBase
 ##   kick, swing and twirl moment, no triangle comes within 1.5 cm of the eye.
 ## - Steady: its place relative to the camera does not change with sprinting, sliding, the field of
 ##   view (100, 106, the widest setting plus sprint) or the screen shape (16:9, 21:9).
-## - Framing: at the hip close, low and right (as Counter-Strike) with only a sliver of stock showing
-##   and the muzzle turned in; aimed (as CoD), its stock out of view.
+## - Framing: at the hip a medium hold (docs/decisions/2026-12-14-view-model-hold.md): the grip far
+##   enough out that the gun keeps its proportions, the muzzle just right of and under the crosshair,
+##   HIP_COVER of the screen covered; aimed (as CoD), its stock out of view.
 ## - Bob: a small step bob that grows with speed, is a fifth or less aimed, settles within 0.3 s of
 ##   stopping and does not move the gun's average place.
-## - Chest carry (as sprinting in CoD): running carries the gun to the chest, muzzle down and across;
-##   firing or aiming drops it straight back to the hip; gone within 0.3 s of stopping.
+## - Lowered while sprinting on the ground, muzzle down and across; not walking, sliding, wall running
+##   or in the air. Firing or aiming brings it straight back up; back within 0.3 s of stopping.
 ## - Aimed close: the rifle, shotgun and launcher come right up to the eye (rear sight at most 4 cm
 ##   away), the sniper stays at 6-9 cm; the bat cannot aim.
 ## - Never culled: at every pairing of world FOV and Weapon FOV (and aimed, zoomed in), at the hip,
@@ -30,6 +31,12 @@ var _vm: ViewModel
 const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
 ## The same for the rifle's top edge at the hip, at most.
 const HIP_TOP: float = -0.02
+## The screen share each gun and its hands cover at the hip at the default Weapon FOV.
+const HIP_COVER: Dictionary[String, Vector2] = {
+	"ar": Vector2(0.10, 0.135), "shotgun": Vector2(0.08, 0.11), "sniper": Vector2(0.10, 0.13),
+	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.10, 0.14),
+}
+const GRID: Vector2i = Vector2i(128, 72)
 
 var _w: PlayerWeapon
 var _cam: Camera3D
@@ -49,6 +56,7 @@ func _ready() -> void:
 	for id: String in IDS:
 		_equip(id)
 		_hip_hold(id)
+		_kick_low(id)
 		_aimed_stock(id)
 		_steady(id)
 		if id == "ar":
@@ -96,38 +104,82 @@ func _equip(id: String) -> void:
 	_cam.fov = 100.0
 
 
-## At the hip (as Counter-Strike): the grip low right, close, only a sliver of the stock in view and
-## the muzzle turned in towards the crosshair.
+## At the hip: held out far enough to keep its proportions, the muzzle just right of and under the
+## crosshair, and only so much of the screen covered.
 func _hip_hold(id: String) -> void:
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
-	var half_v: float = tan(deg_to_rad(100.0) * 0.5)  # drawn at 100 vertical, the Weapon FOV the hold is tuned at (lower ones run the grip off screen)
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
 	var half_h: float = half_v * _aspect()
 	var grip: Vector3 = _to_cam(_vm.global_position)
-	var gx: float = grip.x / (-grip.z * half_h)  # share of the half-width right of center
-	var gy: float = grip.y / (-grip.z * half_v)  # share of the half-height above center
-	_check(gx > 0.6 and gx < 0.95 and gy < -0.6 and gy > -0.95, "%s: at the hip the grip sits low right (%.2f across, %.2f down; %.3f m out)" % [id, gx, -gy, -grip.z])
-	if id == "bat":
-		var tip: Vector3 = _to_cam(_vm.muzzle().global_position)
-		_check(tip.y > grip.y + 0.25, "bat: held raised, its end well above the grip (%.2f m up)" % (tip.y - grip.y))
-		return
+	_check(-grip.z > 0.24 and grip.x > 0.05 and grip.y < -0.08, "%s: at the hip the grip is held out, low right (%.2f m out, %.2f right, %.2f down)" % [id, -grip.z, grip.x, -grip.y])
+	var cover: float = _hip_cover(id)
+	var band: Vector2 = HIP_COVER[id]
+	_check(cover >= band.x and cover <= band.y, "%s: at the hip it covers %.1f%% of the screen (%.1f%% to %.1f%%)" % [id, cover * 100.0, band.x * 100.0, band.y * 100.0])
 	var m: Vector3 = _to_cam(_vm.muzzle().global_position)
-	var mx: float = m.x / (-m.z * half_h)
-	_check(mx < gx - 0.2 and mx > 0.0, "%s: the muzzle turns in towards the crosshair (%.2f across, grip %.2f)" % [id, mx, gx])
-	var share: float = _stock_share(id)
-	_check(share < 0.3, "%s: only a sliver of the stock shows at the hip (%.0f%% of it in view)" % [id, share * 100.0])
+	if id == "bat":
+		_check(m.y > grip.y + 0.25, "bat: held raised, its end well above the grip (%.2f m up)" % (m.y - grip.y))
+		return
+	var at := Vector2(m.x / (-m.z * half_h), m.y / (-m.z * half_v))
+	_check(at.x > 0.06 and at.x < 0.28 and at.y > -0.45 and at.y < -0.12, "%s: the muzzle sits just right of and under the crosshair (%.2f across, %.2f down)" % [id, at.x, -at.y])
+	_check(m.z / grip.z < 3.5, "%s: near and far ends in proportion (the muzzle %.1f times as far as the grip)" % [id, m.z / grip.z])
+
+
+## The screen share the gun and hands cover now: grid points inside any part's outline.
+func _hip_cover(id: String) -> float:
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
+	var shift: Vector2 = ViewModel.view_shift()
+	var hulls: Array[PackedVector2Array] = []
+	for n: Node in _vm.get_node(NodePath("Model_%s" % id)).find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var to_cam: Transform3D = _cam.global_transform.affine_inverse() * mi.global_transform
+		var pts := PackedVector2Array()
+		for v: Vector3 in _verts(mi.mesh):
+			var q: Vector3 = to_cam * v
+			if q.z < -0.01:
+				pts.append(Vector2((q.x / -q.z + shift.x) / (half_v * _aspect()), (q.y / -q.z + shift.y) / half_v))
+		if pts.size() > 2:
+			hulls.append(Geometry2D.convex_hull(pts))
+	var hit: int = 0
+	for y: int in GRID.y:
+		for x: int in GRID.x:
+			var at := Vector2((x + 0.5) / GRID.x * 2.0 - 1.0, (y + 0.5) / GRID.y * 2.0 - 1.0)
+			for h: PackedVector2Array in hulls:
+				if Geometry2D.is_point_in_polygon(at, h):
+					hit += 1
+					break
+	return float(hit) / (GRID.x * GRID.y)
 
 
 ## At the hip the rifle points ahead, not up: all of it (its tall front sight too) stays below the
 ## crosshair at every Weapon FOV, also where a low one slides the drawing up (ViewModel._update_shift).
 func _hip_low(id: String) -> void:
 	var was: float = GameSettings.weapon_fov
-	for fov: float in [GameSettings.WEAPON_FOV_MAX, 100.0, 80.0, 70.0, GameSettings.WEAPON_FOV_MIN]:
+	for fov: float in [GameSettings.WEAPON_FOV_MAX, GameSettings.WEAPON_FOV_DEFAULT, GameSettings.WEAPON_FOV_MIN]:
 		GameSettings.weapon_fov = fov
 		_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 		var top: float = _top_edge(id)
 		_check(top < HIP_TOP, "%s: at the hip at Weapon FOV %d it stays below the crosshair (top edge %.2f of the half-height)" % [id, int(fov), top])
 	GameSettings.weapon_fov = was
 	_vm._process(0.0)
+
+
+## A shot from the hip throws the gun back and up, but its barrel stays off the crosshair.
+func _kick_low(id: String) -> void:
+	if id == "bat":
+		return
+	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
+	var rest: float = _to_cam(_vm.muzzle().global_position).y
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 1.0)
+	var m: Vector3 = _to_cam(_vm.muzzle().global_position)
+	var up: float = m.y / (-m.z * half_v)
+	_check(up < 0.05, "%s: kicked by a hip shot its barrel stays off the crosshair (%.2f of the half-height)" % [id, up])
+	if id != "ar":  # no visual recoil
+		_check(m.y - rest > 0.03, "%s: and you see it kick (%.1f cm up)" % [id, (m.y - rest) * 100.0])
+	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 
 
 ## A rifle shot doesn't move the gun on screen at all, at the hip or aimed: no visual recoil (keter,
@@ -200,7 +252,7 @@ func _chest_low_fov(id: String) -> void:
 	if id == "bat":
 		return  # not carried at the chest
 	var was: float = GameSettings.weapon_fov
-	for fov: float in [100.0, 80.0, GameSettings.WEAPON_FOV_MIN]:
+	for fov: float in [GameSettings.WEAPON_FOV_MAX, GameSettings.WEAPON_FOV_DEFAULT, GameSettings.WEAPON_FOV_MIN]:
 		GameSettings.weapon_fov = fov
 		_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
 		_vm._chest_w = 1.0
@@ -265,7 +317,7 @@ func _never_culled(id: String) -> void:
 	for size: Vector2i in ASPECTS:
 		get_tree().root.size = size
 		for world: float in [GameSettings.FOV_MIN, 110.0, GameSettings.FOV_MAX]:
-			for gun: float in [GameSettings.WEAPON_FOV_MIN, 100.0, GameSettings.WEAPON_FOV_MAX]:
+			for gun: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT, GameSettings.WEAPON_FOV_MAX]:
 				_vm.base_fov = GameSettings.vertical_fov(world)  # the FOV setting itself is not loaded here
 				GameSettings.weapon_fov = gun
 				ViewModel.set_view_fov(gun)
@@ -278,8 +330,8 @@ func _never_culled(id: String) -> void:
 						culled.append("%s at world %d / weapon %d, %dx%d: %s" % [pose, world, gun, size.x, size.y, part])
 	_vm._chest_w = 0.0
 	_vm.base_fov = 100.0
-	GameSettings.weapon_fov = 100.0
-	ViewModel.set_view_fov(100.0)
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
+	ViewModel.set_view_fov(GameSettings.WEAPON_FOV_DEFAULT)
 	_cam.fov = 100.0
 	get_tree().root.size = ASPECTS[0]
 	_pose_state(0.0, -1.0, true, 0.0, 10.0, 0.0)
@@ -459,34 +511,50 @@ func _bob() -> void:
 	_check(float(run[0]) < 0.012, "and stays small (%.1f mm at run speed)" % (float(run[0]) * 1000.0))
 	_check(float(aimed[0]) <= float(run[0]) * 0.2 + 0.0001, "aimed it is a fifth or less (%.2f mm)" % (float(aimed[0]) * 1000.0))
 	_check((run[1] as Vector3).length() < 0.001, "it leaves the gun's average place alone (mean %.2f mm)" % ((run[1] as Vector3).length() * 1000.0))
-	_check(float(run[2]) > 0.95, "running carries the gun to the chest (%.2f)" % float(run[2]))
-	_p.velocity = Vector3.ZERO
-	for n: int in 30:
-		_vm._process(1.0 / 60.0)
-	_p.velocity = Vector3(0.0, 0.0, -7.4)
-	for n: int in 72:  # 1.2 s
-		_vm._process(1.0 / 60.0)
-	_check(_vm.chest_weight() < 0.01, "but only after 1.5 s of moving (%.2f after 1.2 s)" % _vm.chest_weight())
+	_check(float(run[2]) > 0.95, "sprinting lowers the gun (%.2f)" % float(run[2]))
+	_check(float(walk[2]) < 0.01, "walking does not (%.2f)" % float(walk[2]))
+	var m: Motor = _p.motor
+	for how: String in ["sliding", "wall running", "in the air"]:
+		_run_bob(7.4, 0.0)
+		m.sprinting = true
+		m.sliding = how == "sliding"
+		m.wallrunning = how == "wall running"
+		m._on_floor = how == "sliding"
+		for n: int in 24:  # 0.4 s
+			_vm._process(1.0 / 60.0)
+		_check(_vm.chest_weight() < 0.01, "%s the gun comes back up within 0.4 s and stays up (%.2f)" % [how, _vm.chest_weight()])
+		m.sliding = false
+		m.wallrunning = false
+		m._on_floor = true
 	_run_bob(7.4, 0.0)
-	var hip: Vector3 = _vm._hip_target
+	m.sprinting = true
+	m._on_floor = false
+	for n: int in 4:  # a bump or a stair's edge
+		_vm._process(1.0 / 60.0)
+	_check(_vm.chest_weight() > 0.95, "a bump in the ground does not bob it (%.2f)" % _vm.chest_weight())
+	m._on_floor = true
+	_run_bob(7.4, 0.0)
 	var muzzle: Vector3 = _to_cam(_vm.muzzle().global_position)
 	var grip: Vector3 = _to_cam(_vm.global_position)
-	_check(muzzle.y < grip.y and muzzle.x < grip.x - 0.3 and _vm.position.z > hip.z + 0.02, "at the chest: pulled in, muzzle down and across (%.1f cm in; muzzle %.1f cm under, %.1f cm left of the grip)" % [(_vm.position.z - hip.z) * 100.0, (grip.y - muzzle.y) * 100.0, (grip.x - muzzle.x) * 100.0])
+	_check(muzzle.x < grip.x - 0.2 and muzzle.y / -muzzle.z < -0.15, "lowered: the muzzle across to the left, well under the crosshair (%.1f cm left of the grip)" % ((grip.x - muzzle.x) * 100.0))
 	_check(float(aimed[2]) < 0.01, "but not when aimed (%.2f)" % float(aimed[2]))
 	_run_bob(7.4, 0.0)
+	m.sprinting = true
 	_vm._since_fire = 0.0  # a shot while running
 	for n: int in 2:  # two frames
 		_vm._process(1.0 / 60.0)
 		_vm._since_fire = 0.0
-	_check(_vm.chest_weight() < 0.05, "a shot snaps it back to the hip (%.2f after two frames)" % _vm.chest_weight())
+	_check(_vm.chest_weight() < 0.05, "a shot snaps it back up (%.2f after two frames)" % _vm.chest_weight())
 	_vm._since_fire = 10.0
 	_run_bob(7.4, 0.0)
+	m.sprinting = true
 	_p.input.fire_held = true  # the trigger pressed, before any shot lands
 	for n: int in 2:
 		_vm._process(1.0 / 60.0)
 	_check(_vm.chest_weight() < 0.05, "pressing fire snaps it back at once (%.2f after two frames)" % _vm.chest_weight())
 	_p.input.fire_held = false
 	_run_bob(7.4, 0.0)
+	m.sprinting = false
 	_p.velocity = Vector3.ZERO
 	for n: int in 18:  # 0.3 s
 		_vm._process(1.0 / 60.0)
@@ -499,6 +567,7 @@ func _bob() -> void:
 func _run_bob(speed: float, ads: float) -> Array:
 	_w.ads_t = ads
 	_p.velocity = Vector3(0.0, 0.0, -speed)
+	_p.motor.sprinting = speed > 7.0
 	var biggest: float = 0.0
 	var sum := Vector3.ZERO
 	var n: int = 0
@@ -511,6 +580,7 @@ func _run_bob(speed: float, ads: float) -> Array:
 			n += 1
 	var chest: float = _vm.chest_weight()
 	_w.ads_t = 0.0
+	_p.motor.sprinting = false
 	return [biggest, sum / n, chest]
 
 
