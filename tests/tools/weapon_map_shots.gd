@@ -2,7 +2,7 @@ extends MoveTestBase
 ## One gun on the small map at 1080p, in real light: in your own view (hip, aimed, reloading, carried
 ## at a run) and in another player's hands (side, three-quarter, pointed at you). One PNG per shot and
 ## time of day into --out=<dir>. Needs a window:
-##   tools/run_background.sh res://tests/tools/weapon_map_shots.tscn -- --out=<dir> --weapon=<id> [--tod=day,dusk,night]
+##   tools/run_background.sh res://tests/tools/weapon_map_shots.tscn -- --out=<dir> --weapon=<id> [--tod=day,dusk,night] [--gun-fov=60]
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
 const SPOT: Vector3 = Vector3(15.0, 0.1, -1.0)  ## main street, facing the cinema
@@ -29,6 +29,8 @@ func _ready() -> void:
 			_weapon = a.trim_prefix("--weapon=")
 		elif a.begins_with("--tod="):
 			_tods = a.trim_prefix("--tod=").split(",")
+		elif a.begins_with("--gun-fov="):
+			GameSettings.weapon_fov = float(a.trim_prefix("--gun-fov="))
 	DirAccess.make_dir_recursive_absolute(_out)
 	await _setup(200.0)
 	get_tree().root.size = Vector2i(1920, 1080)
