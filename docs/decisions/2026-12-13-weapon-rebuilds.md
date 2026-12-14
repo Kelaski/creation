@@ -9,3 +9,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 - How: each rebuilt gun has its own file in `assets/source/weapons/weapons_py/` built on `gunkit.py`, and is listed in
   `REBUILT` in `weapons.py`. Colors and wear are vertex colors on `vcol_gun` / `vcol_gun_metal`, switched on at import by
   `weapon_post_import.gd`. `audit.py` finds gaps, floating parts, clipping and z-fighting; up to 100,000 triangles a gun.
+
+## Hollow parts (keter, 2026-12-14)
+
+"I would like hollow parts to actually be hollow, and just look at how other games handle that (like weapon barrels)". Barrels, muzzles, launcher chambers and tubes get a real wall and an inside surface on every gun. Check how other games model them before building each gun.
