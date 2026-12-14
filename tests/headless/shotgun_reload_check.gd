@@ -26,21 +26,21 @@ const SLIDE_TIME: float = 0.075
 const STROKE: float = 0.06
 const STROKE_SEEN: float = 0.12
 const APART: float = 1.0
-## Smoothness at 60 frames a second, in pixels of a 1080p screen at the default Weapon FOV (100): the most the
+## Smoothness at 60 frames a second, in pixels of a 1080p screen at the default Weapon FOV: the most the
 ## loading hand moves in a frame and changes its speed by, and the most the grip hand and the gun move between kicks.
 const HAND_SPEED: float = 48.0
 const HAND_JERK: float = 16.0
 const REST_SPEED: float = 12.0
 ## The reload brings the gun no more than this much farther from you than the hip hold (m).
 const PUSH: float = 0.08
-## Reloading, the gun and hands cover no more of the screen than the hip hold does (about 12% at
-## Weapon FOV 60, 10% at 100).
-const RELOAD_COVER_NARROW: float = 0.125
-const RELOAD_COVER: float = 0.10
+## Reloading, the gun and hands cover at most this much of the screen at the narrowest Weapon FOV
+## and at the default one.
+const RELOAD_COVER_NARROW: float = 0.195
+const RELOAD_COVER: float = 0.145
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.
-const RUN_COVER: Vector2 = Vector2(0.015, 0.065)
+const RUN_COVER: Vector2 = Vector2(0.05, 0.135)
 
 var _vm: ViewModel
 var _w: PlayerWeapon
@@ -57,12 +57,12 @@ func _ready() -> void:
 	_close()
 	_punch()
 	_narrow()
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT, GameSettings.WEAPON_FOV_MAX]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		var cover: float = _run_cover()
 		_check(cover >= RUN_COVER.x and cover <= RUN_COVER.y, "carried at a run at Weapon FOV %d it covers %.1f%% of the screen (%.1f%% to %.1f%%)" % [fov, cover * 100.0, RUN_COVER.x * 100.0, RUN_COVER.y * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_finish()
 
 
@@ -225,17 +225,17 @@ func _seen() -> void:
 	var pitch: float = rad_to_deg(atan2(barrel.y, Vector2(barrel.x, barrel.z).length()))
 	_check(pitch < -6.0, "shell reload: the muzzle points down (%.0f degrees)" % pitch)
 	var cover: float = _cover()
-	_check(cover <= 0.125, "shell reload: the gun and hands cover %.1f%% of the screen (at most 12.5%%)" % (cover * 100.0))
+	_check(cover <= RELOAD_COVER, "shell reload: the gun and hands cover %.1f%% of the screen (at most %.1f%%)" % [cover * 100.0, RELOAD_COVER * 100.0])
 	_check(port >= 0.7, "shell reload: you can see the loading port (%.0f%% of it)" % (port * 100.0))
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
 
 
-## Half in and sliding forward (still poking out of the port), the shell is there to see, at your
-## Weapon FOV or the widest; once it is all the way in, the receiver hides it.
+## Half in and sliding forward (still poking out of the port), the shell is there to see, at the default
+## Weapon FOV or the narrowest; once it is all the way in, the receiver hides it.
 func _sliding() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		_w.ammo = 1
@@ -249,7 +249,7 @@ func _sliding() -> void:
 				half_in += 1
 				least = minf(least, _shell_seen())
 		_check(half_in >= 2 and least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight while half in (%d moments, least %.0f%%)" % [fov, half_in, least * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -257,7 +257,7 @@ func _sliding() -> void:
 
 ## You see the hand do it: it strokes forward along the gun, apart from the hand on the grip.
 func _stroke() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		_w.ammo = 1
@@ -282,7 +282,7 @@ func _stroke() -> void:
 		_check(forward and along[0] - along[-1] >= STROKE and across[0] - across[-1] >= STROKE_SEEN,
 			"Weapon FOV %d: the hand strokes forward along the gun (%.1f cm, %.2f of the half-screen)" % [fov, (along[0] - along[-1]) * 100.0, across[0] - across[-1]])
 		_check(nearest >= APART, "Weapon FOV %d: the loading hand stays clear of the grip hand (%.2f radii apart)" % [fov, nearest])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	# The full reload's quicker shells get the same stroke.
 	_w.reload_full = true
 	var least: float = INF
@@ -302,7 +302,7 @@ func _stroke() -> void:
 ## Frame by frame through two shells in a row, the hands and gun move without lurching (at the
 ## default Weapon FOV: a narrower one magnifies the same motion, mostly below the screen edge).
 func _smooth() -> void:
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_vm._process(0.0)
 	_w.ammo = 1
 	_w.reload_full = false
@@ -335,7 +335,7 @@ func _smooth() -> void:
 	_check(speed <= HAND_SPEED, "shell reload: the loading hand never rushes (%.0f px in a frame, at most %.0f)" % [speed, HAND_SPEED])
 	_check(jerk <= HAND_JERK, "shell reload: the loading hand never lurches (%.0f px a frame of change, at most %.0f)" % [jerk, HAND_JERK])
 	_check(rest <= REST_SPEED, "shell reload: the grip hand and gun stay steady (%.0f px in a frame, at most %.0f)" % [rest, REST_SPEED])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -343,7 +343,7 @@ func _smooth() -> void:
 
 ## The reload keeps the gun by you, and (at a narrow Weapon FOV too) it doesn't fill the screen.
 func _close() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_w.reloading = 0.0
 		_w.ammo = 1
@@ -356,9 +356,9 @@ func _close() -> void:
 		var out: float = hip - (cam * _vm._model.global_position).z
 		var cover: float = _cover()
 		_check(out <= PUSH, "Weapon FOV %d: the reload doesn't push the gun away (%.0f cm farther than the hip, at most %.0f)" % [fov, out * 100.0, PUSH * 100.0])
-		var most: float = RELOAD_COVER_NARROW if fov < 80.0 else RELOAD_COVER
+		var most: float = RELOAD_COVER_NARROW if fov < GameSettings.WEAPON_FOV_DEFAULT else RELOAD_COVER
 		_check(cover <= most, "Weapon FOV %d: reloading, the gun and hands cover %.1f%% of the screen (at most %.1f%%)" % [fov, cover * 100.0, most * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -522,7 +522,7 @@ func _run_cover() -> float:
 
 ## At a narrow Weapon FOV (drawn bigger) the shell's way in stays up in view, clear of the ammo box.
 func _narrow() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		_w.ammo = 1
@@ -541,7 +541,7 @@ func _narrow() -> void:
 				port = minf(port, _port_seen())
 		_check(lowest > -0.84 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
 		_check(port >= 0.7, "Weapon FOV %d: you can see the loading port (%.0f%%)" % [fov, port * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)

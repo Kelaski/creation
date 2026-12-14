@@ -21,3 +21,15 @@ After: A / D alone hops 15.42 m/s at 4 s, the same as W + A / D; A / D alone run
 
 Side effect: with `grippy_ground` off, the old path's reference carries change (landing at 7.4 m/s
 then right 2.12 m, was 1.98; sprint then right 0.59 m, was 1.21), because right alone is a sprint.
+
+## Landing with a side key held, 2026-12-14
+
+keter, 2026-12-14: "i also noticed the old issue of sliding forward after landing is back". Cause: the
+A / D hop window above also opened on landings with no jump, so a side key held since the air carried you
+on forward for 0.12 s without friction: 1.41 m at 7.4 m/s instead of 0.59, 2.82 at 13 instead of 1.30.
+
+| Decision | Choice | Rejected | Revisit when |
+|---|---|---|---|
+| A / D alone on a landing | **The hop window opens only when a jump comes on the landing tick** (pressed up to `jump_buffer`, 0.1 s, before touching down). **Assumed**, told to keter 2026-12-14: an A / D-only hop pressed just after landing now loses some speed, where one with W keeps it for `land_grace` | Leaving it; a shorter window for side keys (still slides a little) | keter's playtest |
+
+After: 0.55 m at 7.4 m/s, 1.30 at 13; A / D alone hops still end at 15.42 m/s like W + A / D.

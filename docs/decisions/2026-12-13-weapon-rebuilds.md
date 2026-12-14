@@ -35,3 +35,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Every gun made individually (keter, 2026-12-14)
 
 "lets make sure everything is individually made so everything good equally good and high quality". Every model, gun and effect gets its own hand-tuned work and its own quality check, not one shared generic setup. For the guns: hold, aim, wear spots, details and triangle budget are tuned and looked at per gun. Shared code (`gunkit.py`, the crisp shader) stays as tools, never as the finished look.
+
+## For the hold refit after the guns (2026-12-14)
+
+keter on the old hold: "it points the barrel upwards and makes it unaligned with the shots". Measured on the hold of `2026-12-14-view-model-hold.md` at 1080p: at the default Weapon FOV every barrel's line runs 72 to 84 px above and 60 to 72 px left of the crosshair (the hold's 3 degree turns); at the slider's lowest the shotgun's goes to 146 px, because `_update_shift` slides the picture of the gun up and not the gun. Fix for both, tried on the old hold: no turn at the hip, and move the gun itself there.

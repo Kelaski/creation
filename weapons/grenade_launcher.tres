@@ -22,6 +22,7 @@ name = "Grenade Launcher"
 max_damage = 100.0
 rps = 1.67
 zoom = 1.2
+aim_time = 0.2
 max_range = 300.0
 kick = 3.0
 mag = 4

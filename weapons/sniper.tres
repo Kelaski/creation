@@ -11,6 +11,7 @@ dmg_head = 150.0
 max_damage = 150.0
 rps = 0.4
 zoom = 2.5
+aim_time = 0.25
 hip = 4.0
 max_range = 400.0
 kick = 3.5

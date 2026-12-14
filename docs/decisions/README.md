@@ -39,11 +39,13 @@ in the same commit.
 - [`2026-11-26-visual-pass`](2026-11-26-visual-pass.md): Visual pass (sky, time of day, glass, holes, textures)
 
 ## Aiming, view and camera
-- [`2026-12-13-aiming-view-model-standards`](2026-12-13-aiming-view-model-standards.md): Aiming and view models, closer to common practice
+- [`2026-12-14-view-model-hold`](2026-12-14-view-model-hold.md): How your gun is held, its size on screen, lowering it at a sprint, Weapon FOV 60 to 90
+- [`2026-12-14-fov-horizontal`](2026-12-14-fov-horizontal.md): Horizontal field of view and camera effects for speed *(has replaced rows)*
+- [`2026-12-13-aiming-view-model-standards`](2026-12-13-aiming-view-model-standards.md): Aiming and view models, closer to common practice *(has replaced rows)*
 - [`2026-12-11-crosshair-pixels`](2026-12-11-crosshair-pixels.md): Crosshair on whole pixels, reload ring options
 - [`2026-12-09-recoil-pattern`](2026-12-09-recoil-pattern.md): AR recoil pattern
 - [`2026-12-04-weapon-sync-glint`](2026-12-04-weapon-sync-glint.md): Weapon swap seen by others, and the sniper glint
-- [`2026-12-03-fov`](2026-12-03-fov.md): Field of view
+- [`2026-12-03-fov`](2026-12-03-fov.md): Field of view *(has replaced rows)*
 - [`2026-12-03-crosshair`](2026-12-03-crosshair.md): Crosshair customization
 
 ## HUD, menus and settings
