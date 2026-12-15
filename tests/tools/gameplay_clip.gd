@@ -307,7 +307,7 @@ func _look_at(at: Vector3) -> void:
 	var d: Vector3 = at + Vector3.UP * 0.9 - _p.head.global_position
 	var flat: float = Vector2(d.x, d.z).length()
 	if _gun["weapon"] != "gl":
-		_goal = Vector2(atan2(-d.x, -d.z), atan2(d.y, flat))
+		_goal = Vector2(atan2(-d.x, -d.z), atan2(d.y, flat) + deg_to_rad(14.0))  # over their heads: only the gun is heard
 		return
 	var v2: float = SPEED * SPEED
 	var root: float = sqrt(maxf(v2 * v2 - FALL * (FALL * flat * flat + 2.0 * d.y * v2), 0.0))

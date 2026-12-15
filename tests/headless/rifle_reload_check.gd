@@ -65,6 +65,10 @@ func _reload(ammo: int, heard: Array, never: String) -> void:
 	var mag := _vm._model.get_node(^"Mag") as Node3D
 	var spare := _vm._model.get_node(^"Spare") as Node3D
 	var was: Array[bool] = [true, false]
+	var rounds := mag.get_node(^"Rounds") as Node3D
+	_check((mag as MeshInstance3D).get_aabb().size.x < 0.05, "one magazine, not two side by side (%.3f m wide)" % (mag as MeshInstance3D).get_aabb().size.x)
+	_run(1)
+	_check(rounds.visible == (ammo > 0) and (spare.get_node(^"Rounds") as Node3D).visible, "%s: rounds show in the old magazine only if it has some, and in the new one" % what)
 	var in_sight: Array[bool] = [false, false]  # last frame
 	var both: int = 0
 	while _w.reloading > 0.0:
@@ -93,6 +97,7 @@ func _reload(ammo: int, heard: Array, never: String) -> void:
 	_w.reloading = 0.0
 	_w.ammo = _w.stats().mag
 	_check(turn > 35.0, "%s: the whole gun is thrown about (%.0f deg)" % [what, turn])
+	_check(rounds.visible, "%s: rounds show in the seated magazine" % what)
 	_check(pops.is_empty() and mag.visible and not spare.visible, "%s: no magazine pops in or out of sight (%s)" % [what, pops])
 	_check(both == 0, "%s: only one magazine is in sight at a time (%d frames)" % [what, both])
 	_check(loose > 0.0 and loose < 0.07, "%s: your hand has the new magazine all the way (%.3f m at %.2f)" % [what, loose, loose_at])

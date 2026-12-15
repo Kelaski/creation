@@ -106,7 +106,7 @@ const HAND_REST: Dictionary = {
 	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0), &"bat_r"], &"L": ["", Vector3(0.0, 0.0, -0.09), &"bat_l"]},
 }
 const _CLIP_HOLD: Vector3 = Vector3(0.004, -0.135, -0.03)  ## round a magazine's lower half
-const _CLIP_BASE: Vector3 = Vector3(0.0, -0.232, -0.1)  ## the palm under its base
+const _CLIP_BASE: Vector3 = Vector3(0.008, -0.2, -0.088)  ## the palm under its base
 const _CLIP_BACK: Vector3 = Vector3(0.0, -0.34, -0.08)  ## and drawn back for the slap
 const _CHARGE_HOLD: Vector3 = Vector3(0.016, 0.004, -0.01)  ## on the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
@@ -435,6 +435,12 @@ static func build(id: String, own: bool = false) -> Node3D:
 		can.free()
 		_seat_cans(root, drum, [], 0, -1.0)
 	var mag := root.get_node_or_null(^"Mag") as Node3D
+	var rounds := root.get_node_or_null(^"Rounds") as Node3D
+	if mag != null and rounds != null:
+		root.remove_child(rounds)  # same pivot: they ride in the magazine
+		rounds.owner = null
+		rounds.position = Vector3.ZERO
+		mag.add_child(rounds)
 	if mag != null and id == "ar":
 		var spare := mag.duplicate() as Node3D  # the new one, in your hand while the old one flies
 		spare.name = "Spare"
@@ -551,6 +557,9 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		if hide.has(name) and t >= float(hide[name][0]) and t < float(hide[name][1]):
 			vis = false
 		p.visible = vis
+	var rounds := model.get_node_or_null(^"Mag/Rounds") as Node3D
+	if rounds != null:  # an emptied magazine shows none; the new one in your hand does
+		rounds.visible = not (bool(s.get("dry", false)) and (reload < 0.0 or t < 0.5))
 	if id == "gl":
 		var out: float = (_sample(show.get("swing", []) as Array, show_t)[0] as Vector3).x * show_w
 		var spin: float = (_sample(show.get("spin", []) as Array, show_t)[0] as Vector3).x * show_w
