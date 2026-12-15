@@ -94,7 +94,7 @@ func _panel() -> void:
 		var view: Rect2 = get_viewport().get_visible_rect()
 		var r: Rect2 = on_menu.get_global_rect()
 		_check(view.encloses(r) and r.end.x > view.size.x - 60.0 and r.position.y < 60.0, "in the top right corner, on screen (%s of %s)" % [r, view.size])
-		_check(not r.intersects((menu.get_node(^"Side") as Control).get_global_rect()), "clear of the menu's list")
+		_check(not r.intersects((menu.get_node(^"Column") as Control).get_global_rect()), "clear of the menu's list")
 
 
 func _write(file: String, text: String) -> void:

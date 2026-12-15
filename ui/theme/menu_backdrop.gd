@@ -1,73 +1,56 @@
 class_name MenuBackdrop
 extends Control
-## The out-of-match screens' background (docs/decisions/2026-12-03-ui-modern.md): a near-black
-## gradient with a faint grid, film grain, a slow drifting amber glow low on the left and a dark
-## vignette, drawn in code (no texture). Fills its parent.
+## The out-of-match screens' background (docs/decisions/2026-12-13-hud-ui-direction.md): MenuMap's view of
+## the small map at dusk, darkened a little so the panels and text over it stay readable, with a soft
+## vignette. Until there is a picture (and in the checks): a plain dark steel gradient. Fills its parent.
 
-@export var top: Color = Color("15181d")
-@export var bottom: Color = Color("08090b")
-@export var grid: Color = Color(1, 1, 1, 0.025)
-@export var grid_step: float = 64.0
-@export var glow: Color = Color(0.94, 0.66, 0.19, 0.10)
-@export var grain_dots: int = 900
+const GROUP: StringName = &"menu_backdrop"
 
-var _t: float = 0.0
-var _grain: PackedVector2Array = PackedVector2Array()
-var _grain_alpha: PackedFloat32Array = PackedFloat32Array()
-var _glow_tex: GradientTexture2D
+## For the picture comparison: always the plain gradient, which never moves.
+static var plain: bool = false
+
+@export var top: Color = Color("1f211f")
+@export var bottom: Color = Color("0d0e0d")
+## How much the map is darkened (0..1): a little on the main menu, more behind screens full of panels.
+@export_range(0.0, 1.0) var shade: float = 0.45
+
+var _vignette: GradientTexture2D
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i: int in grain_dots:
-		_grain.append(Vector2(rng.randf(), rng.randf()))
-		_grain_alpha.append(rng.randf_range(0.02, 0.07))
 	var g := Gradient.new()
-	g.set_color(0, glow)
-	g.set_color(1, Color(glow, 0.0))
-	g.add_point(0.45, Color(glow, glow.a * 0.4))
-	_glow_tex = GradientTexture2D.new()
-	_glow_tex.gradient = g
-	_glow_tex.fill = GradientTexture2D.FILL_RADIAL
-	_glow_tex.fill_from = Vector2(0.5, 0.5)
-	_glow_tex.fill_to = Vector2(1.0, 0.5)
-	_glow_tex.width = 256
-	_glow_tex.height = 256
+	g.set_color(0, Color(0, 0, 0, 0))
+	g.set_color(1, Color(0, 0, 0, 0.6))
+	g.add_point(0.55, Color(0, 0, 0, 0))
+	_vignette = GradientTexture2D.new()
+	_vignette.gradient = g
+	_vignette.fill = GradientTexture2D.FILL_RADIAL
+	_vignette.fill_from = Vector2(0.5, 0.5)
+	_vignette.fill_to = Vector2(1.15, 0.5)
+	_vignette.width = 256
+	_vignette.height = 256
 
 
-func _process(delta: float) -> void:
-	_t += delta
+func _process(_delta: float) -> void:
 	queue_redraw()
 
 
 func _draw() -> void:
-	var w: float = size.x
-	var h: float = size.y
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([top, top, bottom, bottom]))
-	# A soft amber glow drifting slowly near the bottom left.
-	var c := Vector2(w * (0.18 + 0.04 * sin(_t * 0.15)), h * (0.92 + 0.03 * cos(_t * 0.11)))
-	var r: float = maxf(w, h) * 0.55
-	draw_texture_rect(_glow_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false)
-	var x: float = fmod(_t * 4.0, grid_step)
-	while x < w:
-		draw_line(Vector2(x, 0), Vector2(x, h), grid, 1.0)
-		x += grid_step
-	var y: float = 0.0
-	while y < h:
-		draw_line(Vector2(0, y), Vector2(w, y), grid, 1.0)
-		y += grid_step
-	for i: int in _grain.size():
-		var p := Vector2(_grain[i].x * w, fmod(_grain[i].y * h + _t * 3.0, h))
-		draw_rect(Rect2(p, Vector2(2, 2)), Color(1, 1, 1, _grain_alpha[i]))
-	# Vignette: dark bands on every edge.
-	var edge := Color(0, 0, 0, 0.6)
-	var clear := Color(0, 0, 0, 0)
-	var band: float = minf(w, h) * 0.22
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, band), Vector2(0, band)]), PackedColorArray([edge, edge, clear, clear]))
-	draw_polygon(PackedVector2Array([Vector2(0, h - band), Vector2(w, h - band), Vector2(w, h), Vector2(0, h)]), PackedColorArray([clear, clear, edge, edge]))
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(band, 0), Vector2(band, h), Vector2(0, h)]), PackedColorArray([edge, clear, clear, edge]))
-	draw_polygon(PackedVector2Array([Vector2(w - band, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - band, h)]), PackedColorArray([clear, edge, edge, clear]))
+	var all := Rect2(Vector2.ZERO, size)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]),
+			PackedColorArray([top, top, bottom, bottom]))
+	var map: MenuMap = MenuMap.current
+	var tex: Texture2D = map.picture() if map != null and not plain else null
+	if tex != null and tex.get_width() > 0 and size.x > 0.0:
+		var light: float = map.light() * (1.0 - shade)
+		draw_texture_rect_region(tex, all, cover(tex.get_size(), size), Color(light, light, light))
+	draw_texture_rect(_vignette, all, false)
+
+
+## The middle part of a picture that fills `area` without stretching.
+static func cover(picture: Vector2, area: Vector2) -> Rect2:
+	var part: Vector2 = area * minf(picture.x / area.x, picture.y / area.y)
+	return Rect2((picture - part) * 0.5, part)

@@ -55,6 +55,9 @@ func _draw(to: RID, rect: Rect2) -> void:
 func _draw_wear(to: RID, r: Rect2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = wear_seed + int(r.size.x) * 31 + int(r.size.y)
+	var item: CanvasItem = get_current_item_drawn()
+	if item != null:  # buttons of one size in a list don't wear the same
+		rng.seed += item.get_index() * 977
 	var pad: float = cut + 2.0
 	if r.size.x < pad * 2.0 + 24.0 or r.size.y < 12.0:
 		return
