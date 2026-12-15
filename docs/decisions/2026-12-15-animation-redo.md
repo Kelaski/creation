@@ -22,8 +22,8 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | What the drum shows | **Each chamber keeps what is in it**: a fired can stays in its chamber, burnt black, until a reload drops it; then the chamber is empty until a grenade goes in. The same open or shut, inspected or not, in both views (`WeaponModel.chambers`) | keter: "inspecting shows the 2 empty chambers from the bullets fired, but after that they magically refill". Fired cans rather than holes, because the reload drops them | keter sees it |
 | How the left hand turns | **Its cuff always points back at your left elbow** (low, beside you), within 45 degrees, in every pose on screen; fingers close on what they hold. Checked by `launcher_reload_check`; the other guns get the same check in their round | keter: "make sure the hand orientation makes sense and looks right, to me reloading the ammo doesnt look right" | arms are added |
 | Loading one grenade | **Into the near left chamber, held from behind**: palm on its base, fingers over, thumb under, in at an angle from the left, then shoved home with an open palm. Rejected: the top chamber (the hand reached across the drum) | keter: "hand placement for loading the grenade individually doesnt look right". Call of Duty: Ghosts, Payday 2 and Far Cry 2 all do it this way | keter sees it |
+| Drum chambers | **6 chambers stay, with 4 grenades held**; a full gun shows 6 cans. Rejected for now: a 4-chamber drum, or 6 grenades | keter: "leave it as is, i think we will eventually give the grenade launcher 6 shots" | the launcher gets 6 shots |
 
 ## Open / deferred
 
-- The launcher's drum has 6 chambers but the gun holds 4 grenades: a full gun shows 6 cans, an empty one 6 fired. Making them match (a 4-chamber drum, or 6 grenades) is keter's call.
 - What body clips change: settled when the guns are done.
