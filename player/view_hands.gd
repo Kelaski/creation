@@ -32,6 +32,7 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"can": [Vector3(0.0, 0.1, -1.0), Vector3(-0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
 	&"push": [Vector3(0.25, 1.0, 0.0), Vector3(-1.0, 0.0, 1.0), 1.0, Vector3.ZERO],
 	&"slap": [Vector3(0.0, 1.0, -0.3), Vector3(-1.0, 0.0, 0.2), -0.85, Vector3.ZERO],
+	&"plate": [Vector3(0.0, 1.0, 0.0), Vector3(-0.5, 0.0, 0.85), 0.6, Vector3.ZERO],
 	&"cartridge": [Vector3(0.0, 0.2, -1.0), Vector3(0.8, -0.5, 0.2), 1.0, Vector3.ZERO],
 	&"shell": [Vector3(0.0, 0.0, -1.0), Vector3(0.7, -0.7, 0.0), 0.8, Vector3.ZERO],
 	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],

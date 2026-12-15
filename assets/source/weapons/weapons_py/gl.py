@@ -61,6 +61,7 @@ PART_INFO["gl"] = {
     "Drum": ((0.0, -0.022, -0.070), "spins 60 degrees a shot about its axle; swings out to the left with the crane, 60 degrees about the hinge pin", True),
     "Round": ((0.0, 0.0, 0.0), "the can a reload pushes into the top chamber; hidden at rest", True),
     "Can": ((0.0, 0.0, 0.0), "the ends of a can seated in its chamber (the pipe hides the rest); the game draws one in every loaded chamber (WeaponModel.CANS)", True),
+    "Loader": ((0.0, 0.0, 0.0), "the cog plate that carries six cans into an empty drum; hidden at rest", True),
     "Crane": ((-0.070, -0.075, -0.070), "the arm the drum turns on; swings out with it, 60 degrees about the hinge pin", True),
     "Latch": ((0.0, 0.0530, 0.0280), "slides back 8 mm to let the drum swing out", False),
     "Trigger": ((0.0, -0.0500, 0.0560), "tips back about its top (-12 degrees on x)", False),
@@ -277,6 +278,15 @@ def gl():
 
     # ---- the can a reload pushes in (hidden at rest), nose to -z
     _can((0, 0), -0.0420, 0.0360, 0.0176, "Round")
+    # ---- the plate that brings six at once (hidden at rest): a cog off some machine with a bent bar
+    # welded on to hold it by. Its face lies on the cans' bases; the bar comes back at you.
+    cog = []
+    for i in range(30):
+        a = 2 * math.pi * i / 30
+        r = 0.0565 + 0.0075 * max(-1.0, min(1.0, 2.2 * math.cos(6 * a - math.pi)))
+        cog.append((r * math.cos(a), r * math.sin(a)))
+    keep(end_plate(cog, 0.0, 0.0055, "gl_steel"), p="Loader", bevel=0.0 if LITE else 0.0012, seg=1, fine=0.2)
+    keep(rod([(0.0, -0.030, 0.0030), (0.0, -0.030, 0.0300), (0.0, -0.022, 0.0430), (0.0, 0.0, 0.0470), (0.0, 0.022, 0.0430), (0.0, 0.030, 0.0300), (0.0, 0.030, 0.0030)], (0.0048, 0.0048), "gl_haz", sides=8, steps=2), p="Loader", fine=0.2)
     # its two ends again, for the cans already seated in the drum
     f, b, cr = -0.0420, 0.0360, 0.0187
     for (h, t) in ((f, 1), (b, -1)):

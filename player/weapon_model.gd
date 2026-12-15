@@ -31,7 +31,7 @@ const PATH: String = "res://assets/models/weapons/%s.glb"
 const WORLD_PATH: String = "res://assets/models/weapons/world/%s.glb"
 const PAINT_SHADER: Shader = preload("res://player/gun_paint.gdshader")
 ## Parts that only show while a reload uses them.
-const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round"]
+const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round", &"Loader"]
 const DRUM_STEP: float = TAU / 6.0
 ## The launcher's drum turns one chamber per shot over the time between shots: from DRUM_TURN_FROM
 ## of the interval, a touch past by DRUM_TURN_PAST, settled home by DRUM_TURN_HOME (before the next
@@ -43,7 +43,10 @@ const DRUM_SWING: float = PI / 3.0  ## the drum swings this far out on its hinge
 const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
 const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
 const CANS: int = 6  ## the launcher's chambers: parts Can0.., copies of the model's Can seated in each
+const DUMP_TIME: float = 0.55  ## s an empty falls for before it is gone
 const CAN_SEAT: float = 0.0318  ## m behind the drum's middle: a can's origin once it is in
+const LOADER_SEAT: float = 0.0698  ## m behind the drum's middle: the loader plate, its cans home
+const FIRST_OPEN: float = 0.3  ## of the first round's time goes to throwing the drum open (first_round)
 const CAN_IN: float = 0.53  ## of a round's load: from here the can belongs to its chamber
 const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming, unless ADS_RELIEF says
 ## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
@@ -103,6 +106,8 @@ const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle'
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
 const _SHELL_HOLD: Vector3 = Vector3(0.02, -0.005, 0.094)  ## behind and under a shell's brass end, pushing it in
 const _CAN_HOLD: Vector3 = Vector3(0.0, 0.0, 0.022)  ## round the launcher's can, by its base
+const _PLATE_HOLD: Vector3 = Vector3(0.0, 0.0, 0.044)  ## round the loader plate's bar
+const _DRUM_SIDE: Vector3 = Vector3(0.004, 0.05, 0.005)  ## on the drum's left side, on the crane so it swings along
 const _CAN_PUSH: Vector3 = Vector3(0.0, 0.0, 0.066)  ## a fist behind its base
 ## A shotgun shell's way into the loading port (offsets from its rest under the receiver; the nose
 ## turns up as degrees about x): fetched from beside the gun, below the screen's edge, swept up under
@@ -180,10 +185,12 @@ const ROUND: Dictionary = {
 		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD, &"shell"]], &"R": [[0.0, 1.01, "", _GRIP_BACK, &"grip"]]},
 	},
 	"gl": {
-		# Dips to meet the can, jumps as it is shoved home, and rocks as the drum clicks round.
-		"gun": [[0.14, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3(-0.004, -0.006, 0.006), Vector3(-2.0, 1.0, -2.0)],
-			[0.46, Vector3(-0.002, -0.003, 0.004), Vector3(-1.0, 0.5, -1.0)], [0.52, Vector3(0.004, 0.008, -0.016), Vector3(4.5, -2.0, 4.0)],
-			[0.6, Vector3.ZERO, Vector3(-0.8, 0.0, -1.0)], [0.71, Vector3(-0.002, -0.004, 0.0), Vector3(0.0, 0.0, 3.0)], [0.82, Vector3.ZERO, Vector3.ZERO]],
+		# Gives as the can finds its chamber, leans back for the shove, lurches away from the fist, and
+		# kicks over as the drum clicks round.
+		"gun": [[0.14, Vector3.ZERO, Vector3.ZERO], [0.25, Vector3(-0.004, -0.004, 0.002), Vector3(-2.0, 1.5, -3.0)],
+			[0.34, Vector3(-0.008, -0.014, 0.012), Vector3(-5.0, 2.5, -5.0), &"whip"], [0.46, Vector3(-0.01, -0.008, 0.022), Vector3(-7.0, 3.5, -7.0)],
+			[0.52, Vector3(0.012, 0.014, -0.045), Vector3(9.0, -5.0, 9.0), &"slam"], [0.6, Vector3(-0.003, -0.006, 0.004), Vector3(-2.5, 1.0, -3.0), &"whip"],
+			[0.67, Vector3.ZERO, Vector3.ZERO], [0.72, Vector3(0.002, -0.006, 0.0), Vector3(0.0, 0.0, 6.0), &"slam"], [0.84, Vector3.ZERO, Vector3.ZERO, &"whip"]],
 		"show": {&"Round": [0.1, CAN_IN]},  # its path follows the swung-out drum (CAN_PATH)
 		"hands": {&"L": [[0.0, 0.36, "Round", _CAN_HOLD, &"can"], [0.36, 0.58, "Round", _CAN_PUSH, &"push"],
 			[0.58, 1.01, "Round", _CAN_HOLD, &"can"]]},
@@ -217,6 +224,29 @@ const FULL: Dictionary = {
 			[0.9, Vector3(0.0, 0.0, 0.095), Vector3.ZERO], [0.925, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Shell": [[0.0, 0.107], [0.137, 0.243], [0.273, 0.38], [0.41, 0.517], [0.547, 0.653], [0.683, 0.79]]},
 		"hands": {&"L": [[0.0, 0.83, "Shell", _SHELL_HOLD, &"shell"]], &"R": [[0.0, 0.84, "", _GRIP_BACK, &"grip"]]},
+	},
+	# The launcher: thrown open, stood on end so the empties pour out, slammed back down, six cans pushed
+	# in off a cog plate and punched home, the plate tossed aside, the drum flung shut.
+	"gl": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.0, -0.014, 0.012), Vector3(-7, 4, 9), &"whip"],
+			[0.095, Vector3(-0.04, 0.03, -0.04), Vector3(14, 16, -24), &"slam"], [0.12, Vector3(-0.035, 0.025, -0.04), Vector3(10, 14, -18), &"whip"],
+			[0.185, Vector3(-0.07, 0.12, -0.13), Vector3(52, 4, 14), &"whip"], [0.215, Vector3(-0.07, 0.095, -0.12), Vector3(43, 4, 11), &"slam"],
+			[0.25, Vector3(-0.07, 0.125, -0.13), Vector3(55, 4, 14), &"whip"], [0.285, Vector3(-0.065, 0.12, -0.125), Vector3(52, 5, 12)],
+			[0.35, Vector3(-0.025, -0.01, -0.06), Vector3(-29, 15, -11), &"slam"], [0.4, Vector3(-0.02, 0.032, -0.07), Vector3(-17, 13, -6), &"whip"],
+			[0.46, Vector3(-0.02, 0.025, -0.07), Vector3(-20, 14, -8)], [0.51, Vector3(-0.024, 0.016, -0.06), Vector3(-24, 16, -11), &"whip"],
+			[0.565, Vector3(-0.03, 0.018, -0.045), Vector3(-27, 17, -14)], [0.6, Vector3(0.0, 0.045, -0.13), Vector3(-9, 7, 5), &"slam"],
+			[0.645, Vector3(-0.024, 0.018, -0.062), Vector3(-23, 15, -11), &"whip"], [0.69, Vector3(-0.02, 0.025, -0.07), Vector3(-20, 14, -8)],
+			[0.765, Vector3(0.01, 0.0, -0.04), Vector3(-6, -8, 26), &"whip"], [0.785, Vector3(0.012, 0.0, -0.038), Vector3(-5, -9, 28)],
+			[0.825, Vector3(-0.035, 0.035, -0.055), Vector3(8, 12, -26), &"slam"], [0.88, Vector3(0.006, -0.01, 0.014), Vector3(-4, -2, 8), &"whip"],
+			[0.94, Vector3(-0.001, 0.002, -0.002), Vector3(1, 0.5, -2)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"swing": [[0.055, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.RIGHT * 1.14, Vector3.ZERO, &"slam"], [0.13, Vector3.RIGHT * 0.93, Vector3.ZERO, &"whip"],
+			[0.16, Vector3.RIGHT, Vector3.ZERO], [0.785, Vector3.RIGHT, Vector3.ZERO], [0.825, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"dump": 0.17,
+		"up": 0.25,
+		"load": 0.6,
+		"show": {&"Loader": [0.41, 0.76]},
+		"hands": {&"L": [[0.0, 0.31, "Crane", _DRUM_SIDE, &"slap"], [0.31, 0.71, "Loader", _PLATE_HOLD, &"plate"],
+			[0.71, 0.76, "Loader", _PLATE_HOLD, &"slap"], [0.76, 0.84, "Crane", _DRUM_SIDE, &"slap"]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
@@ -267,24 +297,65 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		"gl": {
 			"time": 0.5,
 			# Heaved up from below, muzzle high; the front hand catches it as it swings past level.
-			"gun": [[0.0, Vector3(0.05, -0.32, 0.05), Vector3(38, 20, -35)], [0.55, Vector3(-0.006, 0.014, -0.012), Vector3(-4, -2, 6)],
-				[0.78, Vector3(0.002, -0.004, 0.003), Vector3(1.5, 0, -2)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"gun": [[0.0, Vector3(0.05, -0.32, 0.05), Vector3(38, 20, -35)], [0.56, Vector3(-0.012, 0.026, -0.02), Vector3(-7, -3, 11), &"slam"],
+				[0.78, Vector3(0.003, -0.006, 0.005), Vector3(2.5, 0, -4), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
 			"hands": {&"L": [[0.0, 0.3, "", Vector3(-0.12, -0.3, -0.2), &"foregrip"]]},
+		},
+	},
+	# A round-by-round reload's first and last moments (GunAct), on top of the held tilt: "swing" is then
+	# how far the drum hangs out, "dump" when the empties start to fall.
+	&"open": {
+		"gl": {
+			"time": 0.58,
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0.0, -0.014, 0.012), Vector3(-6, 4, 9), &"whip"],
+				[0.33, Vector3(-0.02, 0.02, 0.0), Vector3(20, 5, -18), &"slam"], [0.55, Vector3(-0.03, 0.07, -0.03), Vector3(50, -6, 16), &"whip"],
+				[0.68, Vector3(-0.03, 0.065, -0.03), Vector3(47, -6, 14)], [0.87, Vector3(-0.002, -0.026, 0.01), Vector3(-9, 1, -4), &"slam"],
+				[1.0, Vector3.ZERO, Vector3.ZERO, &"whip"]],
+			"swing": [[0.18, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.RIGHT * 1.14, Vector3.ZERO, &"slam"], [0.48, Vector3.RIGHT * 0.94, Vector3.ZERO, &"whip"], [0.6, Vector3.RIGHT, Vector3.ZERO]],
+			"dump": 0.3,
+			"up": 0.6,
+			"hands": {&"L": [[0.0, 0.72, "Crane", _DRUM_SIDE, &"slap"]]},
+		},
+	},
+	&"close": {
+		"gl": {
+			"time": 0.46,
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.24, Vector3(0.02, -0.012, 0.012), Vector3(6, -12, 28), &"whip"], [0.29, Vector3(0.02, -0.012, 0.012), Vector3(6, -12, 29)],
+				[0.46, Vector3(-0.025, 0.026, -0.016), Vector3(7, 8, -24), &"slam"], [0.68, Vector3(0.005, -0.008, 0.012), Vector3(-3, -2, 7), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"swing": [[0.29, Vector3.RIGHT, Vector3.ZERO], [0.46, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+			"hands": {&"L": [[0.0, 0.5, "Crane", _DRUM_SIDE, &"slap"]]},
 		},
 	},
 	&"inspect": {
 		"gl": {
 			"time": 2.8,
 			# A look along its side, the drum knocked open and spun, then flicked shut.
-			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.06, 0.03, 0.02), Vector3(6, -34, -10)],
-				[0.3, Vector3(-0.062, 0.034, 0.026), Vector3(8, -38, -14)], [0.42, Vector3(-0.05, 0.035, -0.06), Vector3(-20, 14, -8)],
-				[0.72, Vector3(-0.047, 0.041, -0.06), Vector3(-18, 16, -5)], [0.78, Vector3(-0.035, 0.005, -0.06), Vector3(-6, 6, 24)],
-				[0.84, Vector3(-0.02, 0.022, -0.05), Vector3(3, 0, -10)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-			"swing": [[0.36, Vector3.ZERO, Vector3.ZERO], [0.43, Vector3.RIGHT, Vector3.ZERO], [0.75, Vector3.RIGHT, Vector3.ZERO], [0.8, Vector3.ZERO, Vector3.ZERO]],
-			"spin": [[0.47, Vector3.ZERO, Vector3.ZERO], [0.74, Vector3(2.0, 0.0, 0.0), Vector3.ZERO]],
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.11, Vector3(-0.06, 0.03, 0.02), Vector3(6, -34, -10), &"whip"],
+				[0.3, Vector3(-0.062, 0.034, 0.026), Vector3(8, -38, -14)], [0.4, Vector3(-0.06, 0.05, -0.06), Vector3(-10, 16, -24), &"slam"], [0.45, Vector3(-0.05, 0.035, -0.06), Vector3(-20, 14, -8), &"whip"],
+				[0.71, Vector3(-0.047, 0.041, -0.06), Vector3(-18, 16, -5)], [0.765, Vector3(-0.03, 0.005, -0.05), Vector3(-6, -4, 30), &"whip"],
+				[0.8, Vector3(-0.045, 0.04, -0.07), Vector3(8, 10, -24), &"slam"], [0.87, Vector3(0.004, -0.008, 0.012), Vector3(-3, -2, 7), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"swing": [[0.36, Vector3.ZERO, Vector3.ZERO], [0.4, Vector3.RIGHT * 1.12, Vector3.ZERO, &"slam"], [0.44, Vector3.RIGHT * 0.95, Vector3.ZERO, &"whip"], [0.47, Vector3.RIGHT, Vector3.ZERO],
+				[0.77, Vector3.RIGHT, Vector3.ZERO], [0.8, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+			"spin": [[0.5, Vector3.ZERO, Vector3.ZERO], [0.74, Vector3(2.0, 0.0, 0.0), Vector3.ZERO, &"whip"]],
 			"hands": {&"L": [[0.3, 0.4, "", Vector3(-0.1, 0.0, -0.03), &"slap"], [0.4, 0.47, "", Vector3(-0.17, 0.075, -0.03), &"slap"],
 				[0.47, 0.56, "", Vector3(-0.17, -0.075, -0.03), &"slap"]]},
 		},
+	},
+}
+
+## What lands when in a gun's handling: [progress, its sound (Sfx; "" none), the view's bump (degrees:
+## x up, y roll to the left)], for a whole reload ("full"), one round ("round") or a GunShow move. The
+## sound, the bump and the move share one clock. Only guns listed here have them; the others still
+## play "reload" as one starts. The bump never moves the aim (PlayerCamera.bump).
+const BEATS: Dictionary[String, Dictionary] = {
+	"gl": {
+		&"full": [[0.095, "gl_open", Vector2(0.4, -0.9)], [0.2, "gl_dump", Vector2(0.5, 0.0)], [0.35, "gl_thump", Vector2(-1.0, 0.4)],
+			[0.51, "gl_rattle", Vector2.ZERO], [0.6, "gl_shove", Vector2(-1.5, 0.9)], [0.825, "gl_close", Vector2(-0.9, 1.4)]],
+		&"open": [[0.33, "gl_open", Vector2(0.4, -0.8)], [0.42, "gl_dump", Vector2(0.4, 0.0)], [0.87, "gl_thump", Vector2(-0.7, 0.3)]],
+		&"round": [[0.34, "gl_rattle", Vector2.ZERO], [0.52, "gl_shove", Vector2(-1.1, 0.6)], [0.7, "gl_click", Vector2(0.0, -0.3)]],
+		&"close": [[0.46, "gl_close", Vector2(-0.9, 1.3)]],
+		&"draw": [[0.12, "gl_draw", Vector2.ZERO], [0.56, "gl_click", Vector2(-0.4, 0.4)]],
+		&"inspect": [[0.4, "gl_open", Vector2(0.0, -0.5)], [0.5, "gl_spin", Vector2.ZERO], [0.8, "gl_close", Vector2(-0.6, 0.9)]],
 	},
 }
 
@@ -314,6 +385,7 @@ static func build(id: String, own: bool = false) -> Node3D:
 			var c := MeshInstance3D.new()
 			c.name = "Can%d" % k
 			c.mesh = can.mesh
+			c.set_meta(&"seated", can.mesh)
 			root.add_child(c)
 		root.remove_child(can)
 		can.free()
@@ -357,6 +429,8 @@ static func lens_glass() -> StandardMaterial3D:
 ## (a full reload from empty: "reload" is its whole progress), "drum"
 ## (the launcher drum's angle, radians), "missing" (how many of its chambers are still to load), "flourish" (the bat twirl's progress; -1: none),
 ## "far" (the gun others see, held by a body),
+## "spent" (how many of its cans are fired ones that fall out as it opens), "fall" (s since they began to, -1 before), "secs" (how long a full
+## reload lasts), "act" / "act_t" / "act_w" (GunAct: a reload being opened or closed),
 ## "show" / "show_t" / "show_w" (GunShow.add_to: a show move, its progress and weight).
 static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var pos: Vector3 = Vector3.ZERO
@@ -388,6 +462,14 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		var moved: Array = _sample(show.get("gun", []) as Array, show_t)
 		pos += (moved[0] as Vector3) * show_w
 		rot += (moved[1] as Vector3) * show_w
+	var act: Dictionary = {}
+	var act_t: float = float(s.get("act_t", 0.0))
+	var act_w: float = float(s.get("act_w", 0.0))
+	if act_w > 0.0:
+		act = (SHOWS[s["act"]] as Dictionary).get(id, {}) as Dictionary
+		var thrown: Array = _sample(act.get("gun", []) as Array, act_t)
+		pos += (thrown[0] as Vector3) * act_w
+		rot += (thrown[1] as Vector3) * act_w
 	if HOLD.has(id):
 		var w: float = clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
 		pos += (HOLD[id][0] as Vector3) * w
@@ -423,7 +505,11 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	if id == "gl":
 		var out: float = (_sample(show.get("swing", []) as Array, show_t)[0] as Vector3).x * show_w
 		var spin: float = (_sample(show.get("spin", []) as Array, show_t)[0] as Vector3).x * show_w
-		var swing: float = DRUM_SWING * clampf(maxf(float(s.get("hold", 0.0)), out), 0.0, 1.0)
+		var swing: float = DRUM_SWING * maxf(clampf(float(s.get("hold", 0.0)), 0.0, 1.0), out)
+		for by: Dictionary in [act, tracks]:
+			if by.has("swing"):
+				swing = DRUM_SWING * (_sample(by["swing"] as Array, act_t if by == act else t)[0] as Vector3).x
+				break
 		var drum := model.get_node_or_null(^"Drum") as Node3D
 		var hinge := model.get_node_or_null(^"DrumHinge") as Node3D
 		if drum != null:
@@ -438,9 +524,41 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 				var at: Array = _load_round(center, t, bool(s.get("far", false)))
 				round_node.position = at[0]
 				round_node.rotation = at[1]
-			_seat_cans(model, drum, int(s.get("missing", 0)) if swing > 0.0 else 0, reload)
+			if tracks.has("load"):
+				_load_drum(model, drum, t, float(tracks["load"]), bool(s.get("far", false)))
+			else:
+				_seat_cans(model, drum, int(s.get("missing", 0)) if swing > 0.0 else 0, reload)
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
-	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0), hand_holds(id, show, show_t) if show_w >= 1.0 else hand_holds(id, tracks, t)]
+	var turn: Vector3 = (rot + (g[1] as Vector3)) * (PI / 180.0)
+	if id == "gl":
+		var since: float = -1.0
+		var falling: float = float(s.get("fall", -1.0))
+		if tracks.has("dump"):
+			since = (t - float(tracks["dump"])) * float(s.get("secs", 1.0))
+		else:
+			since = falling
+		if tracks.has("dump") or falling >= 0.0 or act.has("dump"):
+			# They fall free of the gun: as if it stayed up where they left it ("up"), whatever it does next.
+			var from: Dictionary = tracks if tracks.has("dump") else (SHOWS[&"open"] as Dictionary)[id] as Dictionary
+			var up: Array = _sample(from["gun"] as Array, float(from["up"]))
+			var held: float = 0.0 if tracks.has("dump") else 1.0
+			var then := Transform3D(Basis.from_euler(((up[1] as Vector3) + (HOLD[id][1] as Vector3) * held) * (PI / 180.0)), (up[0] as Vector3) + (HOLD[id][0] as Vector3) * held)
+			var now := Transform3D(Basis.from_euler(turn), pos + (g[0] as Vector3))
+			_dump_cans(model, CANS if tracks.has("dump") else int(s.get("spent", 0)), since, then, now.affine_inverse() * then, t, float(tracks.get("load", 9.0)))
+	var holds: Dictionary = hand_holds(id, show, show_t) if show_w >= 1.0 else hand_holds(id, tracks, t)
+	for h: StringName in act.get("hands", {}) as Dictionary:
+		for win: Array in act["hands"][h] as Array:
+			if act_t >= float(win[0]) and act_t < float(win[1]):
+				holds[h] = [win[2], win[3], win[4]]
+	return [pos + (g[0] as Vector3), turn, holds]
+
+
+## Progress through the first round of a round-by-round reload, whose start throws the gun open
+## (GunAct's "open"): the round itself then runs in the time left.
+static func first_round(id: String, frac: float) -> float:
+	if frac < 0.0 or not (SHOWS[&"open"] as Dictionary).has(id):
+		return frac
+	return frac / FIRST_OPEN * 0.1 if frac < FIRST_OPEN else lerpf(0.1, 1.0, (frac - FIRST_OPEN) / (1.0 - FIRST_OPEN))
 
 
 ## Each hand's hold now (ViewHands): the first of the tracks' "hands" windows `t` is in, else rest.
@@ -474,16 +592,29 @@ const _CAN_FETCH: Vector3 = Vector3(-0.16, -0.36, 0.1)
 const _CAN_FETCH_TURN: Vector3 = Vector3(35.0, -25.0, 20.0)
 const CAN_PATH: Array = [
 	[0.1, _CAN_FETCH, _CAN_FETCH_TURN], [0.25, Vector3(-0.012, 0.002, 0.04), Vector3(6.0, -8.0, 0.0)],
-	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.035), Vector3.ZERO],
-	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
+	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.032), Vector3.ZERO],
+	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO, &"slam"], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
 	[0.85, _CAN_FETCH, _CAN_FETCH_TURN],
+]
+## The loader plate over the whole reload, from its place with the cans home, as track keys.
+const LOADER_PATH: Array = [
+	[0.36, Vector3(-0.22, -0.36, 0.12), Vector3(40.0, -30.0, 40.0)], [0.47, Vector3(-0.004, 0.004, 0.105), Vector3(8.0, -8.0, 12.0), &"whip"],
+	[0.51, Vector3(0.0, 0.0, 0.058), Vector3.ZERO, &"slam"], [0.565, Vector3(0.0, 0.0, 0.062), Vector3.ZERO],
+	[0.6, Vector3.ZERO, Vector3.ZERO, &"slam"], [0.645, Vector3.ZERO, Vector3.ZERO],
+	[0.69, Vector3(-0.02, 0.0, 0.07), Vector3(0.0, -15.0, -20.0)], [0.76, Vector3(-0.36, -0.22, 0.02), Vector3(-30.0, -80.0, -160.0)],
+]
+const LOADER_PATH_FAR: Array = [
+	[0.36, Vector3(-0.3, -0.2, -0.22), Vector3(40.0, -30.0, 40.0)], [0.47, Vector3(-0.004, 0.004, 0.075), Vector3(8.0, -8.0, 12.0), &"whip"],
+	[0.51, Vector3(0.0, 0.0, 0.058), Vector3.ZERO, &"slam"], [0.565, Vector3(0.0, 0.0, 0.062), Vector3.ZERO],
+	[0.6, Vector3.ZERO, Vector3.ZERO, &"slam"], [0.645, Vector3.ZERO, Vector3.ZERO],
+	[0.69, Vector3(-0.03, 0.0, 0.05), Vector3(0.0, -15.0, -20.0)], [0.76, Vector3(-0.4, -0.2, -0.1), Vector3(-30.0, -80.0, -160.0)],
 ]
 ## The same on the gun others see, where the body is in the way: up from the left hip, in front of it.
 const _CAN_HIP: Vector3 = Vector3(-0.3, -0.2, -0.22)
 const CAN_PATH_FAR: Array = [
 	[0.1, _CAN_HIP, _CAN_FETCH_TURN], [0.25, Vector3(-0.012, 0.002, 0.0), Vector3(6.0, -8.0, 0.0)],
-	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.035), Vector3.ZERO],
-	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
+	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.032), Vector3.ZERO],
+	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO, &"slam"], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
 	[0.85, _CAN_HIP, _CAN_FETCH_TURN],
 ]
 
@@ -491,6 +622,60 @@ const CAN_PATH_FAR: Array = [
 static func _load_round(center: Vector3, t: float, far: bool) -> Array:
 	var at: Array = _sample(CAN_PATH_FAR if far else CAN_PATH, t)
 	return [center + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05) + (at[0] as Vector3), (at[1] as Vector3) * (PI / 180.0)]
+
+
+## The launcher's cans and their plate in a reload of the whole drum: on the plate until `load`, then home.
+static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: bool) -> void:
+	var plate := model.get_node_or_null(^"Loader") as Node3D
+	if plate == null:
+		return
+	var at: Array = _sample(LOADER_PATH_FAR if far else LOADER_PATH, t)
+	# The plate and the drum look the same every 60 degrees: the hand brings it the same way up each time,
+	# turned so the arm would come from your left.
+	var seat := Transform3D(Basis(Vector3.BACK, wrapf(drum.rotation.z, -DRUM_STEP * 1.5, -DRUM_STEP * 0.5)), drum.position + Vector3(0.0, 0.0, LOADER_SEAT))
+	plate.transform = seat * Transform3D(Basis.from_euler((at[1] as Vector3) * (PI / 180.0)), seat.basis.inverse() * (at[0] as Vector3))
+	for k: int in CANS:
+		var can := model.get_node("Can%d" % k) as MeshInstance3D
+		var a: float = PI / 6.0 + float(k) * DRUM_STEP
+		var on: Vector3 = Vector3(cos(a) * CHAMBER_R, sin(a) * CHAMBER_R, CAN_SEAT - LOADER_SEAT)
+		can.transform = (plate.transform if t < load else seat) * Transform3D(Basis.IDENTITY, on)
+		can.visible = plate.visible or t >= load
+		_whole(model, can, t < load)
+
+
+## `count` empties pouring out of the launcher's open drum, `since` s after the first let go (before
+## that they sit in their chambers; gone after DUMP_TIME). `then`: how the gun was held as they left it; `stay`: from that gun to this one.
+static func _dump_cans(model: Node3D, count: int, since: float, then: Transform3D, stay: Transform3D, t: float, load: float) -> void:
+	var drum := model.get_node(^"Drum") as Node3D
+	var down: Vector3 = then.basis.inverse() * Vector3.DOWN
+	if t >= 0.0 and load < 9.0 and since > DUMP_TIME + 0.2:
+		return  # the new ones are on their way
+	for k: int in CANS:
+		var can := model.get_node("Can%d" % k) as MeshInstance3D
+		var a: float = PI / 6.0 + float(k) * DRUM_STEP + drum.rotation.z
+		var after_top: int = posmod(roundi((PI * 0.5 - a) / DRUM_STEP), CANS)
+		if after_top >= count or (after_top == 0 and load >= 9.0 and t >= CAN_IN):
+			continue
+		var s: float = since - 0.025 * float((k * 5) % CANS)
+		can.visible = s < DUMP_TIME
+		can.position = drum.position + Vector3(cos(a) * CHAMBER_R, sin(a) * CHAMBER_R, CAN_SEAT)
+		can.rotation = Vector3(0.0, 0.0, drum.rotation.z)
+		_whole(model, can, s > 0.0)
+		if s <= 0.0:
+			continue
+		var slide: float = 0.5 * s + 4.0 * s * s  # along the pipe, then free
+		var free: float = maxf(s - 0.1, 0.0)
+		can.position += Vector3(0.0, 0.0, minf(slide, 0.09) + 0.5 * free) + down * (4.9 * free * free + 0.7 * free) + Vector3(cos(a), sin(a), 0.0) * 0.12 * free
+		can.rotation += Vector3(-9.0 - float(k), 3.0 * cos(a), 0.0) * free
+		can.transform = can.transform.interpolate_with(stay * can.transform, smoothstep(0.0, 0.08, free))
+
+
+## A can in the drum is only its two ends (the pipe hides the rest); out of it, the whole can.
+static func _whole(model: Node3D, can: MeshInstance3D, whole: bool) -> void:
+	var loose := model.get_node_or_null(^"Round") as MeshInstance3D
+	var want: Mesh = loose.mesh if whole and loose != null else can.get_meta(&"seated") as Mesh
+	if can.mesh != want:
+		can.mesh = want
 
 
 ## Seats a can in each of the launcher's chambers but the `missing` ones still to load: the top one
@@ -506,6 +691,7 @@ static func _seat_cans(model: Node3D, drum: Node3D, missing: int, load: float) -
 		can.rotation = Vector3(0.0, 0.0, drum.rotation.z)
 		var after_top: int = posmod(roundi((PI * 0.5 - (a - turned)) / DRUM_STEP), CANS)
 		can.visible = after_top >= missing or (after_top == 0 and load >= CAN_IN)
+		_whole(model, can, false)
 
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera
@@ -563,7 +749,8 @@ static func drum_shot_turn(cycle: float) -> float:
 
 ## [position, rotation degrees] of a track at `t`, eased between keys and held at the first and last
 ## keys (every track starts and ends at rest, or on a reload-only part that is hidden there). No
-## track, or t < 0: rest.
+## track, or t < 0: rest. A key may name how it is reached: &"slam" speeds up into a dead stop (things
+## that hit), &"whip" leaves at full speed and settles (things thrown or bouncing back).
 static func _sample(keys: Array, t: float) -> Array:
 	if keys.is_empty() or t < 0.0:
 		return [Vector3.ZERO, Vector3.ZERO]
@@ -578,6 +765,9 @@ static func _sample(keys: Array, t: float) -> Array:
 		if t <= float(b[0]):
 			var a: Array = keys[i - 1]
 			var x: float = smoothstep(float(a[0]), float(b[0]), t)
+			if b.size() > 3:
+				var u: float = inverse_lerp(float(a[0]), float(b[0]), t)
+				x = u * u * u if b[3] == &"slam" else 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u)
 			return [(a[1] as Vector3).lerp(b[1] as Vector3, x), (a[2] as Vector3).lerp(b[2] as Vector3, x)]
 	return [Vector3.ZERO, Vector3.ZERO]
 

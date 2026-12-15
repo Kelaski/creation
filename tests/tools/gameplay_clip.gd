@@ -3,9 +3,10 @@ extends Node
 ## launcher at the dummies in your own view with the HUD, then a camera that rides along with one
 ## grenade. Every drawn frame goes to <out>/<part>/NNNNN.jpg with its time in <out>/<part>.txt
 ## (ffmpeg concat list), the game's sound to <out>/play.wav (your speakers stay silent).
-##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir> [--show]
+##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir> [--show | --reloads]
 ## --show records the launcher's animations instead, twice over: "mine" in your own view and "others"
-## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload).
+## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload one at a time, then one from
+## empty); --reloads records just the two reloads, and a third broken off by a shot.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
@@ -20,6 +21,7 @@ const RELAY: String = "Match/InspectRelay"
 const BESIDE: Vector3 = Vector3(-1.5, 0.1, -1.7)  ## the camera beside you, from your chest (your heading's frame)
 
 var _show: bool = false
+var _reloads: bool = false
 var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
 var _main: Main
@@ -39,8 +41,9 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
-		_show = _show or a == "--show"
-	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+		_reloads = _reloads or a == "--reloads"
+		_show = _show or _reloads or a == "--show"
+	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
 	_main = MAIN_SCENE.instantiate() as Main
@@ -140,29 +143,43 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 	await _wait(0.9)
 	await _tap(&"fire")
 	await _wait(1.2)
-	var ev := InputEventAction.new()
-	ev.action = PlayerInput.INSPECT_ACTION
-	ev.pressed = true
-	if _beside:  # your own gun is off, so the key would do nothing
-		(_main.get_node(RELAY) as InspectRelay).req_inspect()
-	else:
-		Input.parse_input_event(ev)
-	await _wait(3.2)
-	_goal.x += PI
-	await _wait(0.5)
-	Input.action_press(&"move_forward")
-	await _wait(1.7)
-	Input.action_release(&"move_forward")
-	_goal.x += PI
-	await _wait(0.6)
-	Input.action_press(&"ads")
-	await _wait(0.6)
-	await _tap(&"fire")
-	await _wait(0.7)
-	Input.action_release(&"ads")
-	await _wait(0.3)
+	if not _reloads:
+		var ev := InputEventAction.new()
+		ev.action = PlayerInput.INSPECT_ACTION
+		ev.pressed = true
+		if _beside:  # your own gun is off, so the key would do nothing
+			(_main.get_node(RELAY) as InspectRelay).req_inspect()
+		else:
+			Input.parse_input_event(ev)
+		await _wait(3.2)
+		_goal.x += PI
+		await _wait(0.5)
+		Input.action_press(&"move_forward")
+		await _wait(1.7)
+		Input.action_release(&"move_forward")
+		_goal.x += PI
+		await _wait(0.6)
+		Input.action_press(&"ads")
+		await _wait(0.6)
+		await _tap(&"fire")
+		await _wait(0.7)
+		Input.action_release(&"ads")
+		await _wait(0.3)
 	await _tap(&"reload")
-	await _wait(4.6)
+	await _wait(3.4 if _reloads else 4.6)
+	for i: int in 4:
+		await _tap(&"fire")
+		await _wait(0.66)
+	await _tap(&"reload")
+	await _wait(4.2)
+	if _reloads:  # broken off by a shot, halfway into the second grenade
+		for i: int in 3:
+			await _tap(&"fire")
+			await _wait(0.7)
+		await _tap(&"reload")
+		await _wait(1.7)
+		await _tap(&"fire")
+		await _wait(1.2)
 	var wav: AudioStreamWAV = _record.get_recording()
 	_record.set_recording_active(false)
 	if wav != null:

@@ -62,7 +62,7 @@ func test_parts_labeled() -> void:
 				var fixed: bool = at.name.begins_with("Fixed_") or at.name == "Body"
 				_check(String(label.get("category", "")) == ("fixed" if fixed else "moving"), "%s: labeled %s" % [who, "fixed" if fixed else "moving"])
 				_check(String(label.get("moves", "")).length() > 5, "%s: says what it is or how it moves" % who)
-				if not fixed and at.name != &"Round":  # the reload places the launcher's can itself, from (0, 0, 0)
+				if not fixed and not at.name in [&"Round", &"Loader"]:  # the reload places the launcher's can and loader plate itself, from (0, 0, 0)
 					_check(at.position.length() > 0.005, "%s: has its own pivot" % who)
 		for part: Node in far.get_children():
 			if part is MeshInstance3D and part.name != "Body":

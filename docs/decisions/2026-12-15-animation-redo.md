@@ -14,6 +14,11 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | Which mitt | **C, the slim scrapyard work glove**: three fingers and a thumb in your color, leather strap, knuckle pads and cuff. Rejected: A, plain mitten; B, plain glove; the first, thicker sketches | keter: "the mitts look quite bulky", then "lets try C then" | keter sees it in play |
 | Inspect key | **V, rebindable.** Rejected: holding Reload (could start a reload by accident). On the bat, Reload keeps doing the twirl | keter (recommended) | — |
 | Order | **One gun per round, a clip for keter to approve before the next**: launcher, rifle, shotgun, sniper, bat. Rejected: all five, then one review | keter (recommended) | — |
+| How hard reloads hit (launcher round 2) | keter: "i want the reloads and overall animations to feel more immersive and impactful, THE FINALS had some really good reload animations". The whole gun is thrown about: drum flung open, gun tipped up so the empties fall out, slammed down, a hard shove per round, flung shut. Fast moves into dead stops. **Carries over to the other guns** | keter | a gun's own round |
+| Launcher reload | **One grenade at a time, stoppable by a shot at any point; from empty, all at once.** The empty reload takes 3.0 grenades' time (3.6 s, against 4.8 s one at a time, the shotgun's 75%) and, like the shotgun's, can't be broken off. Rejected: always the whole drum | keter: "A, but we should also add a tactical which reloads all at once when the player runs out of ammo". The time is mine | playtests |
+| Arms | **None "for now"**: gloves only | keter | the player character pass |
+| The view in a reload | **A small tilt and bump (1 to 2 degrees) as things hit**, scaled by Camera motion. The aim never moves, and a shot steadies the view first (`PlayerCamera.bump`) | keter (recommended) | — |
+| Handling sounds | **One per action** (opening, empties falling, each shove, flung shut...), on the same clock as the motion (`WeaponModel.BEATS`), also heard by others. Each gun gets its own in its round. The heavy ones are at the handling level (-17); clicks, rattles and the draw are 5 dB softer (`handling_soft`, -22, gone by 22 m) | keter (recommended); the soft level is mine | a mix pass |
 
 ## Open / deferred
 

@@ -10,6 +10,8 @@ extends Node3D
 ## traveling from one hold to the next as ViewHands' do. All of it from the weapon's view state
 ## (reloading, ammo, shot_count, swing_t): drawn only, nothing sent.
 
+signal beat(sound: String)  ## as ViewModel's, for whoever is near
+
 const HANDS: Array[StringName] = [&"R", &"L"]
 ## The left hand's hold when the gun's own (HAND_REST) is out of the arm's reach: the front of the
 ## receiver, where the body's rest pose has it. PlayerPose slides between the two.
@@ -51,6 +53,8 @@ var _empty: bool = true
 var _hold: float = 0.0
 var _last_frac: float = -1.0
 var _motor: Motor
+var _act: GunAct = GunAct.new()  ## as ViewModel's
+var _full: bool = false
 var _show: GunShow = GunShow.new()  ## the draw and the inspect, as ViewModel's
 var _respawns: int = 0
 var _carry: float = 0.0  ## 0..1: lowered for a sprint
@@ -60,6 +64,12 @@ var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
 var _was: Dictionary[StringName, Array] = {}
 var _blend: Dictionary[StringName, float] = {}
 var _points: Dictionary[StringName, Vector3] = {}  ## hand -> its hold now, in the gun's frame
+
+
+func _ready() -> void:
+	_act.beat.connect(func(sound: String, _bump: Vector2) -> void:
+		if sound != "":
+			beat.emit(sound))
 
 
 ## `life` and `aim` (() -> Vector3, where the player looks) drive a scoped gun's ScopeGlint; `motor`
@@ -142,34 +152,50 @@ func _animate(delta: float) -> void:
 			_drum_base += WeaponModel.drum_shot_turn(_cycle())
 		_since_fire = 0.0
 		_kick = 1.0
+		if _weapon.reloading <= 0.0:  # whatever was left of a reload is over: the barrel is up
+			_reloading = false
+			_last_frac = -1.0
+			_hold = 0.0
+		_act.shot()
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var stats: WeaponStats = _weapon.stats()
 	var reloading: bool = _weapon.reloading > 0.0
 	if reloading and not _reloading:
 		_empty = _weapon.ammo == 0
+		_full = _weapon.reload_full
+		_act.started(_full)
 	var rt: float = _weapon.reload_duration() if reloading and stats != null else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
-	if _built == "gl" and _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5):
+	var loaded: bool = _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5)
+	if _built == "gl" and loaded and not _full:
 		_drum_base += WeaponModel.DRUM_STEP
+	if loaded and reloading:
+		_act.next_round()
+	elif _reloading and not reloading:
+		_act.ended(_full)
 	_reloading = reloading
 	_last_frac = frac
-	_hold = move_toward(_hold, 1.0 if reloading else 0.0, hold_speed * delta)
+	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
 	if _life != null and _life.respawn_count != _respawns:
 		_respawns = _life.respawn_count
+		_act.reset(_built)
 		_show.play(GunShow.DRAW, _built)
 	if _busy():
 		_show.stop(_since_fire == 0.0)
 	_show.step(delta)
-	var off: Array = WeaponModel.pose(_model, _built, _show.add_to({
+	var at: float = _act.round_progress(frac)
+	_act.step(delta, at, _full, _show)
+	var off: Array = WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
-		"reload": frac,
+		"reload": at,
+		"secs": rt,
 		"empty": _empty,
 		"full": _weapon.reload_full,
 		"hold": _hold * HOLD_SHARE.get(_built, 1.0),
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)),
 		"far": true,
 		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
-	}))
+	})))
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
 	var k: float = _kick * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
@@ -235,6 +261,7 @@ func _rebuild() -> void:
 		remove_child(_model)
 		_model.free()
 	_built = _weapon.weapon_id
+	_act.reset(_built)
 	_model = WeaponModel.build(_built)
 	_model.position = hold_position
 	add_child(_model)

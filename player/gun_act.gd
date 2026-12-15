@@ -1,0 +1,113 @@
+class_name GunAct
+extends RefCounted
+## What a gun's reload does beyond the round being loaded: throwing it open as a round-by-round reload
+## starts, flinging it shut as that ends (WeaponModel.SHOWS "open" / "close"), and the beats (BEATS:
+## a sound and a bump of the view) of every reload and show move. ViewModel and WorldModel each run one
+## beside their GunShow, so both play the same. Only drawn: it reads the weapon and never holds it up.
+
+signal beat(sound: String, bump: Vector2)
+
+var spent: int = 0  ## fired cans still in the launcher's drum
+var first: bool = false  ## the reload is in its first round, which opens the gun
+
+var _fall: float = -1.0  ## s since the empties began to fall (-1: not yet)
+var _move: GunShow = GunShow.new()
+var _id: String = ""
+var _was: Dictionary[StringName, float] = {}  ## beat list -> the progress last seen
+
+
+func reset(id: String) -> void:
+	_id = id
+	spent = 0
+	cut()
+
+
+## A reload broken off by a shot: the gun is up at once.
+func cut() -> void:
+	first = false
+	_move.stop(true)
+	_was.clear()
+	_fall = -1.0
+
+
+## A shot: whatever the reload was doing is over, at once.
+func shot() -> void:
+	if _fall >= 0.0:
+		spent = 0  # they had fallen out already
+	cut()
+	spent = mini(spent + 1, WeaponModel.CANS)
+
+
+func started(full: bool) -> void:
+	_was.clear()
+	_fall = -1.0
+	first = not full
+	if not full:
+		_move.play(GunShow.OPEN, _id)
+
+
+## Another round began loading.
+func next_round() -> void:
+	first = false
+	_was.erase(&"round")
+
+
+func ended(full: bool) -> void:
+	first = false
+	_was.clear()
+	spent = 0
+	_fall = -1.0
+	if full:
+		_move.stop(true)
+	else:
+		_move.play(GunShow.CLOSE, _id)
+
+
+## Whether the reload keeps the gun in its held tilt (WeaponModel.HOLD): not when the tracks of a
+## whole reload open and shut it themselves.
+func holds(full: bool) -> bool:
+	return not (full and (WeaponModel.FULL.get(_id, {}) as Dictionary).has("swing"))
+
+
+## The round's progress as its tracks take it (the first one starts late).
+func round_progress(frac: float) -> float:
+	return WeaponModel.first_round(_id, frac) if first else frac
+
+
+## One frame on: `reload` the progress its tracks are at (-1 none), `full` the whole magazine at once,
+## `show` the gun's other move.
+func step(delta: float, reload: float, full: bool, show: GunShow) -> void:
+	_move.step(delta)
+	_land(&"full" if full else &"round", reload)
+	_land(_move.kind(), _move.progress())
+	_land(show.kind(), show.progress())
+	var open: Dictionary = (WeaponModel.SHOWS[GunShow.OPEN] as Dictionary).get(_id, {}) as Dictionary
+	if _fall >= 0.0:
+		_fall += delta
+	elif _move.kind() == GunShow.OPEN and _move.progress() >= float(open.get("dump", 2.0)):
+		_fall = 0.0
+	if _fall > WeaponModel.DUMP_TIME + 0.2:
+		spent = 0
+		_fall = -1.0
+
+
+func add_to(s: Dictionary) -> Dictionary:
+	s["spent"] = spent
+	s["fall"] = _fall
+	return _move.add_to(s, "act")
+
+
+func active() -> bool:
+	return _move.active()
+
+
+func _land(list: StringName, t: float) -> void:
+	if list == &"" or t < 0.0:
+		return
+	var was: float = _was.get(list, -1.0)
+	if t < was:
+		was = -1.0  # it began again
+	_was[list] = t
+	for b: Array in (WeaponModel.BEATS.get(_id, {}) as Dictionary).get(list, []) as Array:
+		if was < float(b[0]) and t >= float(b[0]) and not (b[1] == "gl_dump" and spent == 0 and list == GunShow.OPEN):
+			beat.emit(b[1], b[2])

@@ -12,6 +12,7 @@ extends Node3D
 ## Every Sfx key this pass plays (Sfx.streams must have them all).
 const SOUNDS_USED: Array[String] = [
 	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
+	"gl_open", "gl_dump", "gl_thump", "gl_rattle", "gl_shove", "gl_click", "gl_close", "gl_draw", "gl_spin",
 	"hit", "head", "kill", "hurt", "warp", "explosion",
 ]
 ## m/s a tracer flies at: hitscan, so it is gone almost at once (it was 320, which left a long streak
@@ -103,6 +104,8 @@ func _bind_player(p: Player) -> void:
 	_bound[p.get_instance_id()] = true
 	p.events.fired.connect(_on_fired.bind(p))
 	p.events.reloaded.connect(_on_reloaded.bind(p))
+	p.view_model.beat.connect(_on_beat.bind(p, true))
+	p.world_model.beat.connect(_on_beat.bind(p, false))
 	p.events.died.connect(_on_died.bind(p))
 	p.events.respawned.connect(_on_respawned.bind(p))
 	p.tree_exiting.connect(func() -> void: _bound.erase(p.get_instance_id()), CONNECT_ONE_SHOT)
@@ -140,7 +143,19 @@ func _on_fired(weapon_id: String, p: Player) -> void:
 		Sfx.play_at(weapon_id, _muzzle_pos(p))
 
 
+## A moment of a gun being handled (WeaponModel.BEATS): yours from your view of it, others' at the gun.
+func _on_beat(sound: String, p: Player, own: bool) -> void:
+	if own != _is_local(p) or not p.life.alive:
+		return
+	if own:
+		Sfx.play(sound)
+	else:
+		Sfx.play_at(sound, _muzzle_pos(p))
+
+
 func _on_reloaded(p: Player) -> void:
+	if WeaponModel.BEATS.has(p.weapon.weapon_id):
+		return  # each part of it has its own sound
 	if _is_local(p):
 		Sfx.play("reload")
 	else:

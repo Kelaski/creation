@@ -16,6 +16,8 @@ extends Node3D
 ## sniper) hides itself once aimed and the HUD draws the full-screen scope (scope_active) over the
 ## zoomed view. Purely visual: it reads rewound state and changes none.
 
+signal beat(sound: String)  ## a moment of the gun's handling that is heard (WeaponModel.BEATS)
+
 ## Render layer the view model is drawn on (20).
 const VIEW_LAYER: int = 1 << 19
 ## The push that starts the jolt, times the spring's own rate, for a peak of about 1.
@@ -164,6 +166,8 @@ var _respawns: int = 0  ## Life.respawn_count last seen: a new one draws the gun
 var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
 var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
 var _sight: Vector3 = Vector3.ZERO  ## the rear sight in the gun's frame (aimed kick pivots on it)
+var _act: GunAct = GunAct.new()  ## the reload thrown open and flung shut, and its beats
+var _full: bool = false  ## the reload going on loads the whole magazine at once
 var _reload_w: float = 0.0  ## 0..1: a reload eases the gun out of the aimed position
 var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
 var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
@@ -196,6 +200,13 @@ var _sway: Vector2 = Vector2.ZERO  ## the gun trailing your look (radians: yaw, 
 var _bob: Vector3 = Vector3.ZERO  ## this frame's bob and sway position offset
 
 
+func _ready() -> void:
+	_act.beat.connect(func(sound: String, bump: Vector2) -> void:
+		_player.head.bump(bump)
+		if sound != "":
+			beat.emit(sound))
+
+
 func setup(player: Player, local: bool) -> void:
 	_player = player
 	_local = local
@@ -220,9 +231,16 @@ func muzzle() -> Node3D:
 ## A shot is about to be drawn: a gun still lowered from a sprint comes up now, not over the next
 ## frames, so the shot leaves a barrel that points at the crosshair (sprint_shot_check).
 func raise_for_shot() -> void:
-	if not _local or (_chest_w <= 0.0 and not _show.active()):
+	if not _local or (_chest_w <= 0.0 and not _show.active() and _hold <= 0.0 and _reload_w <= 0.0 and not _act.active()):
 		return
 	_show.stop(true)
+	_act.cut()
+	_reloading = false
+	_last_frac = -1.0
+	_hold = 0.0
+	_reload_w = 0.0
+	_jolt = 0.0
+	_player.head.steady()
 	_chest_w = 0.0
 	_sprint_for = 0.0
 	_process(0.0)
@@ -251,6 +269,7 @@ func _busy() -> bool:
 func on_fired() -> void:
 	_kick = 1.0
 	_kick_side = randf_range(-1.0, 1.0)
+	_act.shot()
 	_drum_base += WeaponModel.drum_shot_turn(_cycle())  # keep where the last turn got to
 	_since_fire = 0.0
 
@@ -316,6 +335,7 @@ func _process(delta: float) -> void:
 	_apply_cloak()
 	if _player.life.respawn_count != _respawns:
 		_respawns = _player.life.respawn_count
+		_act.reset(_built)
 		_show.play(GunShow.DRAW, _built)
 	if _busy():
 		_show.stop(_player.input.fire_held)
@@ -454,18 +474,22 @@ func _animate(delta: float) -> Array:
 	var reloading: bool = _weapon.reloading > 0.0
 	if reloading and not _reloading:
 		_empty = _weapon.ammo == 0
+		_full = _weapon.reload_full
+		_act.started(_full)
 	var rt: float = _weapon.reload_duration() if reloading else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
 	# A launcher round that went in (its reload wrapped to the next round, or ended) leaves its
 	# chamber turn behind.
-	if _built == "gl" and _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5):
+	var loaded: bool = _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5)
+	if _built == "gl" and loaded and not _full:
 		_drum_base += WeaponModel.DRUM_STEP
+	if loaded and reloading:
+		_act.next_round()
+	elif _reloading and not reloading:
+		_act.ended(_full)
 	_reloading = reloading
 	_last_frac = frac
-	var was_held: float = _hold
-	_hold = move_toward(_hold, 1.0 if reloading else 0.0, hold_speed * delta)
-	if _built == "gl" and was_held > 0.0 and _hold == 0.0:
-		_jolt = 1.0  # the drum swung home and locks
+	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
 	# The bat never reloads: Reload twirls it (this script only shows; nothing is sent).
 	if _built == "bat" and _flourish < 0.0 and _player.life.alive and BackgroundRun.mouse_live() 			and not PlayerInput.menu_open and Input.is_action_just_pressed(&"reload"):
 		_flourish = 0.0
@@ -473,17 +497,20 @@ func _animate(delta: float) -> Array:
 		_flourish += delta / WeaponModel.FLOURISH_TIME
 		if _flourish >= 1.0 or _built != "bat":
 			_flourish = -1.0
-	return WeaponModel.pose(_model, _built, _show.add_to({
+	var at: float = _act.round_progress(frac)
+	_act.step(delta, at, _full, _show)
+	return WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
-		"reload": frac,
+		"reload": at,
+		"secs": rt,
 		"empty": _empty,
 		"full": _weapon.reload_full,
 		"hold": _hold,
 		"narrow": narrow_share(),
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)),
 		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
 		"flourish": _flourish,
-	}))
+	})))
 
 
 ## Time since your last shot over the time between shots (1 or more: ready again).
@@ -544,6 +571,7 @@ func _rebuild() -> void:
 	add_child(_model)
 	_set_layer(_model, true)
 	_hands.attach(_model, k, view_material(_hand_base))
+	_act.reset(_built)
 	_left_item = null  # it went with the old model
 	_place_left_item()
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)

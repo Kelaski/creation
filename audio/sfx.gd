@@ -14,7 +14,7 @@ const GUN_DRIVE: float = 2.2
 ## groups set what stands out: guns and blasts, then hits and the match, abilities, gun handling,
 ## movement and quiet cues, the interface quietest.
 const MIX: Dictionary = {
-	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0,
+	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0, "handling_soft": -22.0,
 	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0, "heartbeat": -15.0,
 }
 ## How far each group's sounds carry from another player: x = meters heard at full loudness
@@ -22,12 +22,14 @@ const MIX: Dictionary = {
 ## their abilities before their guns.
 const REACH: Dictionary = {
 	"gun": Vector2(8.0, 120.0), "hit": Vector2(6.0, 60.0), "match": Vector2(6.0, 80.0),
-	"ability": Vector2(4.0, 70.0), "handling": Vector2(2.5, 35.0), "movement": Vector2(2.5, 40.0),
+	"ability": Vector2(4.0, 70.0), "handling": Vector2(2.5, 35.0), "handling_soft": Vector2(2.0, 22.0), "movement": Vector2(2.5, 40.0),
 	"cue": Vector2(3.0, 30.0), "step": Vector2(2.0, 28.0), "heartbeat": Vector2(4.0, 45.0), "ui": Vector2(3.0, 30.0), "ui_soft": Vector2(3.0, 30.0),
 }
 const GROUP_OF: Dictionary = {
 	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
 	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
+	"gl_open": "handling", "gl_dump": "handling", "gl_thump": "handling", "gl_shove": "handling", "gl_close": "handling",
+	"gl_rattle": "handling_soft", "gl_click": "handling_soft", "gl_draw": "handling_soft", "gl_spin": "handling_soft",
 	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
 	"warp": "ability", "grapple_throw": "ability", "grapple_hit": "ability", "grapple_release": "cue",
 	"bubble_up": "ability", "bubble_hit": "ability", "bubble_down": "ability", "hider_on": "ability",
@@ -69,6 +71,7 @@ func _ready() -> void:
 	streams["bat_hit"] = _thud(rng, 0.12, 180.0)
 	streams["thrown"] = _whoosh(rng, 0.3)
 	streams["reload"] = _clicks(rng)
+	_launcher(rng)
 	streams["hit"] = _tap(rng, 1100.0, 0.05, 0.45)
 	streams["head"] = _tap(rng, 1700.0, 0.06, 0.5)
 	streams["kill"] = _bell(1250.0, 1.1, 0.5)
@@ -321,6 +324,48 @@ func _whoosh(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:
 		var env: float = sin(PI * t)
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.08 + 0.2 * t)
 		s[i] = lp * env * 1.6
+	return _wav(s)
+
+
+## The launcher being worked (WeaponModel.BEATS): scrap iron, tin cans and a heavy drum.
+func _launcher(rng: RandomNumberGenerator) -> void:
+	# The latch, then the drum thrown out against its stop.
+	streams["gl_open"] = _layer(_clank(rng, 2100.0, 0.07, 0.5, 0.5), _layer(_clank(rng, 430.0, 0.3, 0.75, 0.5), _thud(rng, 0.14, 95.0)), 0.05)
+	var cans: AudioStreamWAV = _clank(rng, 1250.0, 0.16, 0.5, 0.2)
+	for i: int in 7:  # empties knocking together as they pour out
+		cans = _layer(cans, _clank(rng, rng.randf_range(1050.0, 1900.0), rng.randf_range(0.1, 0.2), rng.randf_range(0.25, 0.5), 0.15), 0.05 + 0.055 * i + rng.randf_range(0.0, 0.03))
+	streams["gl_dump"] = cans
+	streams["gl_thump"] = _layer(_thud(rng, 0.16, 80.0), _clank(rng, 620.0, 0.09, 0.25, 0.3))
+	streams["gl_rattle"] = _layer(_clank(rng, 900.0, 0.08, 0.5, 0.5), _clank(rng, 1200.0, 0.07, 0.4, 0.4), 0.045)
+	streams["gl_shove"] = _layer(_layer(_thud(rng, 0.2, 72.0), _clank(rng, 520.0, 0.16, 0.6, 0.6)), _clank(rng, 1500.0, 0.05, 0.3, 0.6), 0.03)
+	streams["gl_click"] = _layer(_clank(rng, 2400.0, 0.04, 0.5, 0.6), _clank(rng, 1700.0, 0.05, 0.5, 0.5), 0.035)
+	streams["gl_close"] = _layer(_layer(_clank(rng, 340.0, 0.34, 0.8, 0.8), _thud(rng, 0.2, 62.0)), _clank(rng, 2000.0, 0.06, 0.45, 0.6), 0.055)
+	streams["gl_draw"] = _layer(_whoosh(rng, 0.2), _clank(rng, 700.0, 0.1, 0.3, 0.3), 0.1)
+	var spin: AudioStreamWAV = _clank(rng, 2300.0, 0.03, 0.5, 0.5)
+	var at: float = 0.0
+	for i: int in 12:  # the ratchet, slowing down
+		at += 0.028 + 0.0045 * i
+		spin = _layer(spin, _clank(rng, 2300.0 - 30.0 * i, 0.03, 0.5 - 0.02 * i, 0.5), at)
+	streams["gl_spin"] = spin
+
+
+## Metal struck: a few partials that don't line up (a plate's, not a bell's), the high ones dying
+## first, under a burst of `hit` noise.
+func _clank(rng: RandomNumberGenerator, hz: float, length: float, vol: float, hit: float) -> AudioStreamWAV:
+	var n: int = int(length * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var partials: PackedFloat32Array = [1.0, 1.58, 2.24, 2.92, 4.17]
+	var lp: float = 0.0
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var v: float = 0.0
+		for k: int in partials.size():
+			var f: float = hz * partials[k]
+			if f < RATE * 0.45:
+				v += sin(TAU * f * t + float(k)) * exp(-t * (4.5 + 2.2 * k) / length) / (1.0 + 0.6 * k)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.6)
+		s[i] = (v * 0.4 + lp * hit * exp(-t * 160.0)) * vol * minf(1.0, t * 1500.0) * minf(1.0, (length - t) * 200.0)
 	return _wav(s)
 
 

@@ -6,6 +6,8 @@ extends RefCounted
 
 const DRAW: StringName = &"draw"
 const INSPECT: StringName = &"inspect"
+const OPEN: StringName = &"open"
+const CLOSE: StringName = &"close"
 const OFF_RATE: float = 14.0  ## per second: a cancelled move eases out this fast
 
 var _kind: StringName = &""
@@ -50,10 +52,19 @@ func step(delta: float) -> void:
 		stop(true)
 
 
+## The move playing now (&"" none), and how far through it is.
+func kind() -> StringName:
+	return _kind if not _off else &""
+
+
+func progress() -> float:
+	return _t
+
+
 ## Adds this move to the state WeaponModel.pose takes.
-func add_to(s: Dictionary) -> Dictionary:
+func add_to(s: Dictionary, key: String = "show") -> Dictionary:
 	if _kind != &"":
-		s["show"] = _kind
-		s["show_t"] = _t
-		s["show_w"] = smoothstep(0.0, 1.0, _w)
+		s[key] = _kind
+		s[key + "_t"] = _t
+		s[key + "_w"] = smoothstep(0.0, 1.0, _w)
 	return s

@@ -49,6 +49,7 @@ Fixed: `Fixed_Receiver`, `Fixed_Barrel`, `Fixed_MagTube`, `Fixed_HeatShield`, `F
 | `Latch` | slides back 8 mm to let the drum swing out | |
 | `Trigger` | tips back about its top (-12 degrees on x) | |
 | `RearSight` | folds down backward about its pin (90 degrees on x) | |
+| `Loader` | the cog plate that carries six cans into an empty drum; hidden at rest. Its origin is (0, 0, 0): the reload places it, its cans' bases on its face | yes |
 | `SpareCan` | slides back out of its two straps | |
 
 Fixed: `Fixed_Frame`, `Fixed_TopRails`, `Fixed_Barrel`, `Fixed_FrontGrip`, `Fixed_Grip`, `Fixed_Stock`.
