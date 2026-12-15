@@ -3,7 +3,7 @@ extends Node3D
 ## Nothing here is used by the game. Needs a window:
 ##   tools/run_background.sh res://tests/tools/look_test/gun_sketch.tscn -- --out=<file.png>
 ##     [--move=<part>:<x,y,z m>:<x,y,z degrees>, repeat: shows a part moved, to check what is behind it]
-##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|long|close|left|front|bat|bat_end|scope|brake|muzzle|under|hip]
+##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|long|close|left|front|rifle|rifle_left|bat|bat_end|scope|brake|muzzle|under|hip]
 
 const W: int = 1600
 const H: int = 620
@@ -51,6 +51,12 @@ func _ready() -> void:
 		"long":  # a whole long gun, stock to muzzle
 			cam.fov = 17.5
 			cam.look_at_from_position(Vector3(1.85, 0.40, -0.75), Vector3(0.0, -0.01, -0.29))
+		"rifle":  # a whole rifle from the right, then from the left
+			cam.fov = 12.5
+			cam.look_at_from_position(Vector3(1.85, 0.40, -0.65), Vector3(0.0, -0.03, -0.13))
+		"rifle_left":
+			cam.fov = 12.5
+			cam.look_at_from_position(Vector3(-1.85, 0.40, -0.65), Vector3(0.0, -0.03, -0.13))
 		"bat":  # a whole bat, knob to tip
 			cam.fov = 12.0
 			cam.look_at_from_position(Vector3(1.75, 0.55, -0.85), Vector3(0.0, 0.0, -0.37))
