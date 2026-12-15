@@ -4,7 +4,8 @@
 
 Writes assets/models/hands/glove.glb: Glove_R and Glove_L, each one mesh with two surfaces (Skin: your
 color times the painted shade; Leather: painted) and two blend shapes: "fist" closes the grip from a
-gun's handle to a thin knob, "open" lets go. It is shaped open, where no finger touches the thumb, and closed from there. Axes as in the game: the origin is the middle of what the
+gun's handle to a thin knob, "open" lets go. Each thing held for long has a shape of its own too (HOLDS),
+the palm, fingers and thumb laid round its real outline, a finger on the trigger. It is shaped open, where no finger touches the thumb, and closed from there. Axes as in the game: the origin is the middle of what the
 hand holds, +y the thumb's side along it, the palm toward +x +z (the right hand; -x +z the left), the
 wrist toward +z, down and out. ViewHands turns it.
 """
@@ -45,6 +46,8 @@ def finger(R, y, let_go):
         d = b - a
         out.append(out[-1] + Matrix.Rotation(-head, 3, "Y") @ d)
         head += math.radians(177 / 14) * 0.5
+    for i, p in enumerate(out):     # fanned, so no finger is ever one skin with the next past its knuckle
+        p.y += y * 0.42 * min(1.0, i / 9)
     return out
 
 def thumb(R, let_go):
@@ -56,11 +59,112 @@ def thumb(R, let_go):
         out[2] += Vector((-0.004, 0.006, 0.004)); out[3] += Vector((-0.010, 0.013, 0.004))
     return out
 
+def finer(line, n=4):    # the same line in smaller steps, so it can follow a curve
+    out = [tuple(x + (y - x) * i / n for x, y in zip(a, b)) for a, b in zip(line, line[1:]) for i in range(n)] + [tuple(line[-1])]
+    return [Vector(p) for p in out] if isinstance(line[0], Vector) else out
+
 def lines(R, let_go=False):
     """Every line of the hand, same count and order for every pose."""
     out = [finger(R, y, let_go) for y in FINGERS]
     out += [arc(20, 100, R + 0.0125, R + 0.0125, y * 0.85, y, 8) for y in (-0.023, -0.0077, 0.0077, 0.023)]
-    out += [thumb(R, let_go), [PALM, WR, MOUTH]]
+    out += [finer(thumb(R, let_go)), [PALM, WR, MOUTH]]
+    return out
+
+# ---- holds made for one thing: the same hand laid round its outline. Positions are the gun's (as
+# modeled); `at`, `thumb` and `palm` are the hold's in WeaponModel and ViewHands.GRIPS, `view` is
+# WeaponModel.VIEW_SCALE. hand_hold_check fails when they stop agreeing.
+
+def oval(w, back, front, turn=2.6, n=72):     # a rounded box, (across, along) points
+    out = []
+    for i in range(n):
+        a = math.tau * i / n; c, d = math.cos(a), math.sin(a)
+        k = (abs(c) ** turn + abs(d) ** turn) ** (-1 / turn)
+        out.append((w * c * k, (back if d > 0 else front) * d * k))
+    return out
+
+def handle(top, bottom, y, w, front, back):   # a gun's grip: where its axis is at height `y`, its outline there
+    top, bottom = Vector(top), Vector(bottom); ax = (bottom - top).normalized(); fw = Vector((0, ax.z, -ax.y))
+    at = top + ax * ((y - top.y) / ax.y)
+    return {"at": at, "thumb": -ax, "outline": [at + Vector((a, 0, 0)) + fw * b for a, b in oval(w, back, front, 3.0)]}
+
+def circle(x, y, r, z, n=48):
+    return [Vector((x + r * math.cos(math.tau * i / n), y + r * math.sin(math.tau * i / n), z)) for i in range(n)]
+
+def frame3(y, x):
+    y = y.normalized(); x = (x - y * x.dot(y)).normalized(); z = x.cross(y)
+    return Matrix((x, y, z)).transposed()
+
+PISTOL, CRADLE = Vector((0.5, 0.0, 0.85)), Vector((-0.35, -0.95, 0.0))
+AHEAD = Vector((0, 0, -1))
+HOLDS = {
+    "grip_ar": dict(handle((0, -0.032, 0.056), (0, -0.1400, 0.0905), -0.0765, 0.0188, 0.0215, 0.0212), side=1, view=0.70, palm=PISTOL, trigger=(0, -0.0500, -0.0095)),
+    "grip_shotgun": dict(handle((0, -0.028, 0.094), (0, -0.1308, 0.1265), -0.0935, 0.0218, 0.0230, 0.0240), side=1, view=0.90, palm=PISTOL, trigger=(0, -0.0640, 0.0470)),
+    "grip_sniper": dict(handle((0, -0.028, 0.083), (0, -0.1165, 0.112), -0.0870, 0.0204, 0.0220, 0.0222), side=1, view=0.90, palm=PISTOL, trigger=(0, -0.0560, 0.0310)),
+    "grip_gl": dict(handle((0, -0.030, 0.098), (0, -0.134, 0.130), -0.0950, 0.0214, 0.0230, 0.0225), side=1, view=0.75, palm=PISTOL, trigger=(0, -0.0620, 0.0540)),
+    "fore_ar": dict(side=-1, view=0.70, palm=CRADLE, thumb=AHEAD, at=Vector((0, 0.0, -0.285)), knuckle=80,
+                    outline=circle(-0.007, -0.006, 0.0245, -0.285) + circle(0.007, -0.006, 0.0245, -0.285) + circle(0, 0.030, 0.017, -0.285)),
+    "fore_shotgun": dict(side=-1, view=0.90, palm=CRADLE, thumb=AHEAD, at=Vector((0, -0.030, -0.300)), knuckle=62,
+                         outline=[Vector((a, -0.0300 + b, -0.300)) for a, b in oval(0.0318, 0.0262, 0.0272)]),
+    "fore_sniper": dict(side=-1, view=0.90, palm=CRADLE, thumb=AHEAD, at=Vector((0, 0.0, -0.330)), knuckle=76,
+                        outline=circle(0, 0.012, 0.0325, -0.33) + circle(-0.023, -0.037, 0.0092, -0.33) + circle(0.023, -0.037, 0.0092, -0.33)),
+    "fore_gl": dict(side=-1, view=0.75, palm=Vector((-0.7, 0, 0.7)), thumb=Vector((0, 1, 0)), at=Vector((0, -0.098, -0.282)),
+                    outline=[Vector((a, -0.098, -0.282 + b)) for a, b in oval(0.0175, 0.0205, 0.0215)]),
+    # the rifle's magazine, round its lower half; it hangs at -0.04, -0.075 and leans forward as it goes down
+    "mag_ar": dict(side=-1, view=0.70, palm=Vector((-0.64, -0.38, 0.67)), thumb=Vector((0, 0.870, 0.492)), at=Vector((0, -0.1504, -0.1152)),
+                   outline=[Vector((a, -0.1504 - 0.492 * b, -0.1152 + 0.870 * b)) for a, b in oval(0.0195, 0.0335, 0.0340, 4.0)]),
+    "rack": dict(side=1, view=0.70, palm=Vector((0, 0.2, 1)), thumb=Vector((-1, 0, 0)), at=Vector((0, 0, 0)), outline=[Vector((0, a, b)) for a, b in oval(0.0072, 0.0072, 0.0072, 2)]),
+    "knob": dict(side=1, view=0.90, palm=Vector((-0.12, -0.32, 0.94)), thumb=Vector((0.94, -0.34, 0)), at=Vector((0, 0, 0)), ball=0.004,
+                 outline=[frame3(Vector((0.94, -0.34, 0)), Vector((-0.12, -0.32, 0.94))) @ Vector((p.x, 0, p.y)) for p in circle(0, 0, 0.0108, 0)]),
+    # the launcher's can from behind: its base in the palm, fingers over the top
+    "can": dict(side=-1, view=0.75, palm=Vector((-0.3, -0.45, 1.0)), thumb=Vector((1.0, -0.1, 0)), at=Vector((0, -0.011, 0.034)), outline=[Vector((0, a, -0.0031 + b)) for a, b in oval(0.0172, 0.0416, 0.0416, 6.0)]),
+    "cartridge": dict(side=1, view=0.90, palm=Vector((-0.34, -0.94, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0070, 0)),
+    "shell": dict(side=-1, view=0.90, palm=Vector((0.98, 0.17, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0118, 0)),
+    "bat_r": dict(side=1, view=0.80, palm=Vector((0.8, -0.6, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0232, 0)),
+    "bat_l": dict(side=-1, view=0.80, palm=Vector((-0.8, -0.6, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0232, 0)),
+}
+
+def to_hand(h, p):      # a gun's point as the right glove sees it, in the sketch's units
+    turn = frame3(h["thumb"], h["palm"]) @ frame3(Vector((0, 1, 0)), Vector((h["side"], 0, 1))).transposed()
+    q = turn.transposed() @ (Vector(p) - h["at"]) * h["view"] / SCALE
+    return Vector((q.x * h["side"], q.y, q.z))
+
+def held(h):
+    """lines() for one of HOLDS: every length along the skin stays what it is on a round handle."""
+    rim = [to_hand(h, p) for p in h["outline"]]
+    thetas = [math.radians(t * 0.5) for t in range(-720, 1441)]
+    walk, s = [], 0.0
+    for t in thetas:
+        n = Vector((math.sin(t), 0, math.cos(t)))
+        v = max(rim, key=lambda p: p.dot(n)); p = Vector((v.x, 0, v.z)) + n * 0.0115
+        if walk: s += (p - walk[-1][1]).length
+        walk.append((s, p, n, t))
+    K = math.radians(h.get("knuckle", 95)); s0 = min(walk, key=lambda w: abs(w[3] - K))[0]
+
+    def at(d, c, y):      # `d` along the outline from the knuckles, `c` off it
+        i = next(i for i, w in enumerate(walk) if w[0] >= s0 + d)
+        a, b = walk[i - 1], walk[i]; f = (s0 + d - a[0]) / max(1e-9, b[0] - a[0])
+        n = (a[2] + (b[2] - a[2]) * f).normalized()
+        p = a[1] + (b[1] - a[1]) * f + n * (c - 0.0115)
+        return Vector((p.x, y, p.z)), a[3] + (b[3] - a[3]) * f
+    out = [[at(0.0950 * i / 14, 0.0110 - 0.0022 * min(1, i / 8), y * (1 - 0.05 * i / 14))[0] for i in range(15)] for y in FINGERS]
+    if "ball" in h:       # nothing beside it for the outer fingers: they curl in past it
+        for k in (0, 2):
+            for i in range(15):
+                w = min(1.0, i / 7); c = at(0.0950 * i / 14 * (1 + 0.25 * w), 0.0, 0.0)[0]
+                n = Vector((c.x, 0, c.z)).normalized()
+                out[k][i] = out[k][i].lerp(n * (h["ball"] + 0.0095) + Vector((0, out[k][i].y * 0.92, 0)), w)
+    if "trigger" in h:
+        tip = to_hand(h, h["trigger"]); a = out[0][0]; reach = tip.z - 0.0085
+        c = [a, Vector((a.x + 0.001, a.y + (tip.y - a.y) * 0.35, a.z + (reach - a.z) * 0.62)), Vector((a.x * 0.95, tip.y, reach - 0.004)), Vector((-0.006, tip.y, reach))]
+        path = [c[0] * (1 - t) ** 3 + c[1] * 3 * t * (1 - t) ** 2 + c[2] * 3 * t * t * (1 - t) + c[3] * t ** 3 for t in [i / 140 for i in range(141)]]
+        cum = [0.0]
+        for p, q in zip(path, path[1:]): cum.append(cum[-1] + (q - p).length)
+        print("  trigger finger %.0f%% of its length, %.1f mm up" % (100 * cum[-1] / 0.0950, (tip.y - a.y) * SCALE * 1000))
+        out[0] = [path[min(range(141), key=lambda j: abs(cum[j] - cum[-1] * i / 14))] for i in range(15)]
+    out += [[at(-0.0438 + 0.0467 * i / 8, 0.0110, y * (0.85 + 0.15 * i / 8))[0] for i in range(9)] for y in (-0.023, -0.0077, 0.0077, 0.023)]
+    out.append([at(d, c, y)[0] for d, c, y in finer([(-0.0427, 0.0113, 0.008), (-0.0648, 0.0105, 0.021), (-0.0882, 0.0100, 0.027), (-0.1083, 0.0094, 0.028)])])
+    base, t = at(-0.0351, 0.0110, 0.0); was = pol(35, GRIP + 0.0125, 0.0)
+    out.append([base + Matrix.Rotation(t - math.radians(35), 3, "Y") @ (p - was) for p in (PALM, WR, MOUTH)])
     return out
 
 # ---- swept shapes, blended into one skin
@@ -113,7 +217,7 @@ def skin(acc):
     for k in range(7):
         y = -0.023 + 0.0077 * k
         sweep(acc, arc(20, 100, GRIP + 0.0125, GRIP + 0.0125, y * 0.85, y, 8), ease(0.0125, 0.0115, 9))
-    sweep(acc, L[7], [0.0135, 0.0110, 0.0098, 0.0090])
+    sweep(acc, L[7], [r for r, in finer([(0.0135,), (0.0110,), (0.0098,), (0.0090,)])])
     sweep(acc, [PALM, WR, MOUTH - AXIS * 0.004], [0.0185, 0.0150, 0.0150])
 
 def cuff(acc):      # two rolls of worn leather, the last one round the rim of the sleeve
@@ -253,6 +357,9 @@ for kind, me, mat in PARTS:
         faces.append([i + k for i in p.vertices]); mats.append(mat)
 made = lines(GRIP, True)
 shapes = {"fist": pose_map(pts, made, lines(FIST)), "open": pts}
+for hold in HOLDS:
+    print(hold, "at", [round(x, 4) for x in HOLDS[hold]["at"]], "thumb", [round(x, 3) for x in HOLDS[hold]["thumb"]])
+    shapes[hold] = pose_map(pts, made, held(HOLDS[hold]))
 grip = pose_map(pts, made, lines(GRIP))
 
 to_b = lambda p, side: Vector((p.x * side, -p.z, p.y)) * SCALE      # the game's axes -> Blender's
@@ -270,6 +377,8 @@ for name, side in (("Glove_R", 1), ("Glove_L", -1)):
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     ob.shape_key_add(name="Basis")
     for s, where in shapes.items():
+        if s in HOLDS and HOLDS[s]["side"] != side:
+            continue
         key = ob.shape_key_add(name=s)
         for i, p in enumerate(where): key.data[i].co = to_b(p, side)
     print(name, len(me.polygons), [round(x, 3) for x in ob.dimensions])

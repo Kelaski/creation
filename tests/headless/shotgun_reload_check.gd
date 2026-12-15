@@ -35,8 +35,8 @@ const REST_SPEED: float = 12.0
 const PUSH: float = 0.08
 ## Reloading, the gun and hands cover at most this much of the screen at the narrowest Weapon FOV
 ## and at the default one.
-const RELOAD_COVER_NARROW: float = 0.195
-const RELOAD_COVER: float = 0.145
+const RELOAD_COVER_NARROW: float = 0.198
+const RELOAD_COVER: float = 0.148
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.

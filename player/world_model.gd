@@ -19,6 +19,13 @@ const NEAR: Dictionary[StringName, Vector3] = {&"R": Vector3(-0.015, -0.04, 0.04
 ## The bat at rest: over the right shoulder, and where a swing takes it (offset from the hold, degrees).
 const BAT_REST: Array[Vector3] = [Vector3(0.02, 0.04, 0.10), Vector3(55.0, -15.0, -20.0)]
 const BAT_SWING: Array[Vector3] = [Vector3(-0.16, -0.06, -0.14), Vector3(-10.0, 75.0, -80.0)]
+## How the body's fist (one shape: it can't open or close) takes each grip of ViewHands: [tipped forward
+## (degrees), moved (m, the gun's frame)]. Under a handguard it lies flat and a little below its middle.
+const FIST_GRIPS: Dictionary[StringName, Array] = {
+	&"grip_ar": [-38.0, Vector3.ZERO], &"grip_shotgun": [-38.0, Vector3.ZERO], &"grip_sniper": [-38.0, Vector3.ZERO], &"grip_gl": [-38.0, Vector3.ZERO],
+	&"fore_ar": [-20.0, Vector3(0.0, -0.02, 0.0)], &"fore_shotgun": [-20.0, Vector3(0.0, -0.014, 0.0)], &"fore_sniper": [-20.0, Vector3(0.0, -0.02, 0.0)],
+	&"fore_gl": [-60.0, Vector3.ZERO], &"mag_ar": [-35.0, Vector3.ZERO],
+}
 ## How much of a round-by-round reload's held tilt (WeaponModel.HOLD, made for your own view) the
 ## gun others see takes: the shotgun's roll onto its back would twist the wrist right round.
 const HOLD_SHARE: Dictionary[String, float] = {"shotgun": 0.3}
@@ -64,6 +71,7 @@ var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
 var _was: Dictionary[StringName, Array] = {}
 var _blend: Dictionary[StringName, float] = {}
 var _points: Dictionary[StringName, Vector3] = {}  ## hand -> its hold now, in the gun's frame
+var _tips: Dictionary[StringName, float] = {}  ## hand -> how far its fist is tipped (degrees)
 
 
 func _ready() -> void:
@@ -126,9 +134,19 @@ func hand_point(h: StringName) -> Vector3:
 	return _points.get(h, NEAR[h])
 
 
+## How hand `h`'s fist is turned on what it holds, in the gun's frame.
+func hand_turn(h: StringName) -> Basis:
+	return Basis(Vector3.RIGHT, deg_to_rad(_tips.get(h, 0.0)))
+
+
 ## The hold the arm falls back toward when hand_point is out of reach.
 func near_point(h: StringName) -> Vector3:
 	return hand_point(h) if _built == "bat" or _moved(h) else NEAR[h]
+
+
+## Whether the gun is held out in front with the left hand far along it (all but the bat).
+func two_handed() -> bool:
+	return _built != "" and _built != "bat"
 
 
 ## How far into a reload the gun is (0..1), or -1.
@@ -236,7 +254,9 @@ func _travel(holds: Dictionary, delta: float) -> void:
 			_now[h] = b
 			_blend[h] = 0.0
 		_blend[h] = minf(1.0, _blend[h] + delta / ViewHands.REACH_TIME)
-		_points[h] = _at(_was[h]).lerp(_at(_now[h]), smoothstep(0.0, 1.0, _blend[h]))
+		var w: float = smoothstep(0.0, 1.0, _blend[h])
+		_points[h] = _at(_was[h]).lerp(_at(_now[h]), w)
+		_tips[h] = lerpf(_fist(_was[h])[0], _fist(_now[h])[0], w)
 
 
 ## Whether hand `h` is off its rest hold (working the gun in a reload or between shots).
@@ -247,10 +267,14 @@ func _moved(h: StringName) -> bool:
 	return not ViewHands._same(_now[h], rest) or _blend[h] < 1.0
 
 
+static func _fist(b: Array) -> Array:
+	return FIST_GRIPS.get(StringName(b[2]), [0.0, Vector3.ZERO]) if b.size() > 2 else [0.0, Vector3.ZERO]
+
+
 ## A hold's point in the gun's frame, following its part's current pose (as ViewHands._at).
 func _at(b: Array) -> Vector3:
 	var part := String(b[0])
-	var off: Vector3 = b[1] as Vector3
+	var off: Vector3 = (b[1] as Vector3) + (_fist(b)[1] as Vector3)
 	if part == "" or _model == null:
 		return off
 	var p := _model.get_node_or_null(NodePath(part)) as Node3D

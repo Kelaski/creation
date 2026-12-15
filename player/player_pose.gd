@@ -4,8 +4,10 @@ extends SkeletonModifier3D
 ## after the AnimationTree has posed the skeleton:
 ## 1. the legs turn toward where the player is going (slides, wall runs) while the chest keeps facing the aim;
 ## 2. the spine, neck and head bend to look where the player aims (Player.seen_aim_dir's pitch);
-## 3. the held gun (WorldModel) is put in front of the shoulders, pointing along the aim;
-## 4. both arms reach for their holds on the gun (two-bone IK), the left as far as `left_weight` says.
+## 3. with a long gun the shoulders turn side-on, the left one forward, so its hand gets to the front
+##    grip (the gun itself stays where it is);
+## 4. the held gun (WorldModel) is put in front of the shoulders, pointing along the aim;
+## 5. both arms reach for their holds on the gun (two-bone IK), the left as far as `left_weight` says.
 ## Visual only: nothing here is netfox state and the hitboxes never see it.
 ##
 ## The skeleton's rest bones all have the same orientation (player_model.py), so a bone's global
@@ -15,16 +17,20 @@ extends SkeletonModifier3D
 const AIM_SHARE: Dictionary[StringName, float] = {&"spine": 0.25, &"chest": 0.25, &"neck": 0.2, &"head": 0.3}
 ## The point between the shoulders (rest pose, skeleton space) the gun swings about as the aim tips.
 const PIVOT_REST: Vector3 = Vector3(0.0, 1.30, -0.02)
-## The wrist's place from a hand's hold point, in the gun's frame (the hold is the palm's).
-const WRIST_FROM_HOLD: Dictionary[StringName, Vector3] = {&"R": Vector3(0.004, 0.013, 0.048), &"L": Vector3(-0.041, -0.027, 0.05)}
+## The middle of what each closed fist holds, from its wrist (rest pose; measured on player.glb).
+const FIST: Dictionary[StringName, Vector3] = {&"R": Vector3(-0.053, 0.003, -0.022), &"L": Vector3(0.0447, -0.010, -0.023)}
 ## How far the gun comes in at full `tuck` (the aim's frame: down and back to the chest).
 const TUCK: Vector3 = Vector3(0.0, -0.05, 0.11)
 const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
 
+## Side-on with a long gun: how far the chest turns (degrees), and how far the left shoulder reaches
+## forward out of it (m). The head keeps looking along the aim.
+@export var side_on_deg: float = 44.0
+@export var shoulder_reach: float = 0.06
 ## Aim pitch shown (radians, up positive), kept short of straight up and down.
 @export var max_pitch_deg: float = 80.0
 ## The arms never stretch quite straight: this share of their length at most.
-@export var max_reach: float = 0.97
+@export var max_reach: float = 0.985
 
 var pitch: float = 0.0  ## the player's aim pitch (radians)
 var legs_yaw: float = 0.0  ## how far the hips turn from the aim's heading (radians, left positive)
@@ -84,8 +90,20 @@ func _process_modification_with_delta(_delta: float) -> void:
 	for b: StringName in AIM_SHARE:
 		_turn(sk, b, Basis(Vector3.RIGHT, p * AIM_SHARE[b]))
 	var aim := Basis(Vector3.RIGHT, p)
+	var hang: Vector3 = pivot()  # before the shoulders turn: the gun doesn't go with them
+	var side: float = (left_weight * (1.0 - left_reach) * (1.0 - tuck)) if world_model != null and world_model.two_handed() else 0.0
+	if side > 0.0:
+		var up: Vector3 = Basis(Vector3.RIGHT, p * 0.5) * Vector3.UP
+		var turn: float = deg_to_rad(side_on_deg) * side
+		_turn(sk, &"spine", Basis(up, -turn * 0.35))
+		_turn(sk, &"chest", Basis(up, -turn * 0.65))
+		_turn(sk, &"neck", Basis(up, turn * 0.5))
+		_turn(sk, &"head", Basis(up, turn * 0.5))
+		var arm: Transform3D = sk.get_bone_global_pose(_idx[&"upperarm_l"])
+		arm.origin += aim * Vector3(0.0, 0.0, -shoulder_reach * side)
+		sk.set_bone_global_pose(_idx[&"upperarm_l"], arm)
 	if world_model != null:
-		world_model.transform = Transform3D(aim, pivot()) * Transform3D(Basis.IDENTITY, TUCK * tuck - PIVOT_REST)
+		world_model.transform = Transform3D(aim, hang) * Transform3D(Basis.IDENTITY, TUCK * tuck - PIVOT_REST)
 		for h: StringName in SIDES:
 			var w: float = left_weight if h == &"L" else right_weight
 			var reach: float = left_reach if h == &"L" else 0.0
@@ -117,17 +135,19 @@ func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float, reach_
 	# handguards are out of this body's reach).
 	var want: Vector3 = world_model.hand_point(h)
 	var near: Vector3 = world_model.near_point(h)
-	var wrist: Vector3 = gun * (want + WRIST_FROM_HOLD[h])
+	var turn: Basis = world_model.hand_turn(h)
+	var back: Vector3 = -(turn * FIST[h])  # from the hold to the wrist, in the gun's frame
+	var wrist: Vector3 = gun * (want + back)
 	if root.distance_to(wrist) > reach:
 		var lo: float = 0.0
 		var hi: float = 1.0
 		for _i: int in 7:
 			var mid: float = (lo + hi) * 0.5
-			if root.distance_to(gun * (near.lerp(want, mid) + WRIST_FROM_HOLD[h])) > reach:
+			if root.distance_to(gun * (near.lerp(want, mid) + back)) > reach:
 				hi = mid
 			else:
 				lo = mid
-		wrist = gun * (near.lerp(want, lo) + WRIST_FROM_HOLD[h])
+		wrist = gun * (near.lerp(want, lo) + back)
 	var clip_hand: Transform3D = sk.get_bone_global_pose(_idx[ha])
 	var target: Vector3 = clip_hand.origin.lerp(wrist, weight).lerp(left_reach_at, reach_w)
 	var chest: Basis = sk.get_bone_global_pose(_idx[&"chest"]).basis
@@ -136,7 +156,7 @@ func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float, reach_
 			(_rest[fo] - _rest[up]).normalized(), (_rest[ha] - _rest[fo]).normalized(), pole_rest)
 	sk.set_bone_global_pose(_idx[up], Transform3D(sol[0] as Basis, root))
 	sk.set_bone_global_pose(_idx[fo], Transform3D(sol[1] as Basis, sol[2] as Vector3))
-	var hand: Basis = clip_hand.basis.slerp(gun.basis.orthonormalized(), weight)
+	var hand: Basis = clip_hand.basis.slerp(gun.basis.orthonormalized() * turn, weight)
 	if reach_w > 0.0:  # a reaching hand lies along its forearm, open toward what it reaches for
 		hand = hand.slerp((sol[1] as Basis).orthonormalized(), reach_w)
 	sk.set_bone_global_pose(_idx[ha], Transform3D(hand, sol[3] as Vector3))

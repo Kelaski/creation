@@ -21,22 +21,28 @@ const HANDS: Array[StringName] = [&"R", &"L"]
 const VIEW: StringName = &"@view"
 ## How a hand holds: [which way its thumb side points, which way its palm sits from what it holds, how
 ## far it closes (0 round a gun's handle, 1 on a thin knob, below 0 opened flat), a nudge (m)], all in the held
-## part's frame.
+## part's frame. A hold with a shape of its own in the glove (glove.py's HOLDS, same name) has the hand laid
+## round that very thing, so its closure stays 0 and its numbers match the ones there.
 const GRIPS: Dictionary[StringName, Array] = {
-	&"grip": [Vector3(0.0, 0.95, -0.3), Vector3(0.5, 0.0, 0.85), 0.0, Vector3.ZERO],
-	&"under": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3(0.0, 0.015, 0.0)],
-	&"foregrip": [Vector3(0.0, 1.0, 0.0), Vector3(-0.7, 0.0, 0.7), 0.0, Vector3.ZERO],
-	&"clip": [Vector3(0.0, 0.98, 0.15), Vector3(-0.66, -0.1, 0.74), 0.0, Vector3.ZERO],
-	&"base": [Vector3(-0.4, -0.1, -0.9), Vector3(-0.1, -1.0, 0.1), -1.0, Vector3.ZERO],
-	&"rack": [Vector3(0.54, 0.7, -0.47), Vector3(0.84, -0.42, 0.33), 0.8, Vector3.ZERO],
-	&"bolt": [Vector3(0.0, 0.2, -1.0), Vector3(0.2, -1.0, 0.3), 1.0, Vector3.ZERO],
-	&"can": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.45, 1.0), -0.6, Vector3.ZERO],
+	&"grip_ar": [Vector3(0.0, 0.953, -0.304), Vector3(0.5, 0.0, 0.85), 0.0, Vector3.ZERO],
+	&"grip_shotgun": [Vector3(0.0, 0.953, -0.301), Vector3(0.5, 0.0, 0.85), 0.0, Vector3.ZERO],
+	&"grip_sniper": [Vector3(0.0, 0.95, -0.311), Vector3(0.5, 0.0, 0.85), 0.0, Vector3.ZERO],
+	&"grip_gl": [Vector3(0.0, 0.956, -0.294), Vector3(0.5, 0.0, 0.85), 0.0, Vector3.ZERO],
+	&"fore_ar": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3.ZERO],
+	&"fore_shotgun": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3.ZERO],
+	&"fore_sniper": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3.ZERO],
+	&"fore_gl": [Vector3(0.0, 1.0, 0.0), Vector3(-0.7, 0.0, 0.7), 0.0, Vector3.ZERO],
+	&"mag_ar": [Vector3(0.0, 0.87, 0.492), Vector3(-0.64, -0.38, 0.67), 0.0, Vector3.ZERO],
+	&"base": [Vector3(-0.4, 0.35, -0.8), Vector3(-0.35, -0.87, -0.3), -1.0, Vector3.ZERO],
+	&"rack": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.2, 1.0), 0.0, Vector3.ZERO],
+	&"knob": [Vector3(0.94, -0.34, 0.0), Vector3(-0.12, -0.32, 0.94), 0.0, Vector3.ZERO],
+	&"can": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.45, 1.0), 0.0, Vector3.ZERO],
 	&"push": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.25, 1.0), -1.0, Vector3.ZERO],
 	&"slap": [Vector3(-0.34, 0.94, -0.2), Vector3(-0.94, -0.34, 0.3), -0.85, Vector3.ZERO],
 	&"prop": [Vector3(-0.42, 0.3, -0.85), Vector3(-0.84, 0.24, 0.5), -0.6, Vector3.ZERO],
 	&"plate": [Vector3(0.0, 1.0, 0.25), Vector3(-0.95, -0.25, 0.5), 0.6, Vector3.ZERO],
-	&"cartridge": [Vector3(0.0, 0.2, -1.0), Vector3(0.8, -0.5, 0.2), 1.0, Vector3.ZERO],
-	&"shell": [Vector3(0.0, 0.0, -1.0), Vector3(0.7, -0.7, 0.0), 0.8, Vector3.ZERO],
+	&"cartridge": [Vector3(0.0, 0.0, -1.0), Vector3(-0.34, -0.94, 0.0), 0.0, Vector3.ZERO],
+	&"shell": [Vector3(0.0, 0.0, -1.0), Vector3(0.98, 0.17, 0.0), 0.0, Vector3.ZERO],
 	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
 	&"bat_l": [Vector3(0.0, 0.0, -1.0), Vector3(-0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
 	&"rope": [Vector3(0.0, 0.9, -0.4), Vector3(-0.7, 0.0, 0.7), 1.0, Vector3.ZERO],
@@ -129,6 +135,12 @@ func update(bindings: Dictionary, delta: float) -> void:
 		var open: float = maxf(sin(PI * w) * LET_GO, -fist)
 		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"open"), open)
 		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"fist"), maxf(fist, 0.0) * (1.0 - open))
+		var old: int = mi.find_blend_shape_by_name(_shape(_was[h] as Array))
+		var new: int = mi.find_blend_shape_by_name(_shape(_now[h] as Array))
+		for i: int in mi.get_blend_shape_count():
+			if String(mi.mesh.get_blend_shape_name(i)) in ["open", "fist"]:
+				continue
+			mi.set_blend_shape_value(i, ((w if i == new else 0.0) + (1.0 - w if i == old else 0.0)) * (1.0 - open))
 
 
 ## Hand `h`'s glove (null before attach): what a held item hangs from.
@@ -167,7 +179,11 @@ func _at(h: StringName, b: Array) -> Transform3D:
 
 
 static func _grip(b: Array) -> Array:
-	return GRIPS[b[2]] if b.size() > 2 else GRIPS[&"grip"]
+	return GRIPS[b[2]] if b.size() > 2 else GRIPS[&"grip_ar"]
+
+
+static func _shape(b: Array) -> StringName:
+	return StringName(b[2]) if b.size() > 2 else &""
 
 
 static func _fist(b: Array) -> float:

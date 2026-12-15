@@ -147,12 +147,18 @@ func _aim() -> void:
 		_check(absf(asin(look.y) - pitch) < 0.12, "aiming %.1f: the head looks along the aim (%.2f)" % [pitch, asin(look.y)])
 		var gun: Vector3 = wm.gun_transform().basis.orthonormalized() * Vector3.FORWARD
 		_check(absf(asin(gun.y) - pitch) < 0.2, "...and the gun points along it (%.2f)" % asin(gun.y))
-		for h: StringName in [&"R", &"L"]:
-			var hand: int = _sk.find_bone("hand" + PlayerPose.SIDES[h])
-			# its hold, or as near to it along the gun as the arm reaches (a long gun's handguard)
-			var at: Vector3 = _pose.final[hand].origin
-			var d: float = Geometry3D.get_closest_point_to_segment(at, wm.gun_transform() * wm.near_point(h), wm.gun_transform() * wm.hand_point(h)).distance_to(at)
-			_check(d < 0.1, "...hand %s on the gun (%.3f m from its hold)" % [h, d])
+	# Both fists close on their holds, on every gun (keter, 2026-12-15): the front grip, not somewhere near it.
+	var was: String = _p.weapon.weapon_id
+	for id: String in ["ar", "shotgun", "sniper", "gl", "bat"]:
+		_p.weapon.weapon_id = id
+		for pitch: float in [0.0, 0.5, -0.5]:
+			_p.motor.pitch = pitch
+			await _frames(30)
+			for h: StringName in [&"R", &"L"]:
+				var fist: Vector3 = _pose.final[_sk.find_bone("hand" + PlayerPose.SIDES[h])] * PlayerPose.FIST[h]
+				var d: float = fist.distance_to(wm.gun_transform() * wm.hand_point(h))
+				_check(d < 0.02, "%s, aiming %.1f: hand %s holds it (%.1f cm off)" % [id, pitch, h, d * 100.0])
+	_p.weapon.weapon_id = was
 	_p.motor.pitch = 0.0
 
 

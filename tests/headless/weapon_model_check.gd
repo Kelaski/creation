@@ -525,7 +525,9 @@ func test_gloves() -> void:
 	hands.update(rack, ViewHands.REACH_TIME * 0.5)
 	_check(hands.let_go(&"R") > 0.5, "gloves: on its way to the charging handle the right hand is open (%.2f)" % hands.let_go(&"R"))
 	hands.update(rack, ViewHands.REACH_TIME)
-	_check(hands.closed(&"R") > 0.75 and hands.let_go(&"R") < 0.01, "gloves: there it closes on it (%.2f)" % hands.closed(&"R"))
+	var right := hands.node(&"R") as MeshInstance3D
+	var held: float = right.get_blend_shape_value(right.find_blend_shape_by_name(&"rack"))
+	_check(held > 0.75 and hands.let_go(&"R") < 0.01, "gloves: there it closes on it (%.2f)" % held)
 	ar.queue_free()
 
 
