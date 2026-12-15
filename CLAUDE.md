@@ -30,6 +30,7 @@
 - Headless checks: `tests/tools/run_headless.sh <name>` (in `tests/headless/`); they print only FAIL lines, `CHECK_VERBOSE=1` shows PASS too. Editor suite: MCP `test_run`.
 - Many checks: `tests/tools/run_all_headless.sh [-j N] [filter...]` runs them as hidden headless copies side by side (default half the cores), longest first by `tests/tools/check_times.txt`; add a new slow check's time there. `zfight_check` scans medium/large (INFO only) just with `ZFIGHT_INFO=1`.
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`); standalone runs overwrite the user's `lobby_net_check.log`.
+- HUD and menu changes: `tests/tools/ui_pictures.sh check` (needs the PC) compares every screen at 1080p with the approved pictures; look at each CHANGED one, then `approve` the meant ones.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at `offset=0` and `offset=0.5`.
 - After changing a component's `STATE_PROPS` or `VIEW_PROPS`, regenerate its packers: `godot --headless --path . res://tests/headless/packed_codegen_check.tscn -- --write` (`packed_codegen_check` fails until then). A new sent input field goes into `PlayerInput.INPUT_PROPS` and `net_input`.
 - Two-PC Steam match: `tests/tools/steam_match_pair` (see its header; it sends no invites, and never run it while someone plays on either PC's account).

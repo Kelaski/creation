@@ -15,7 +15,7 @@ const MARKER_LIFT: float = 1.4
 const EDGE_MARGIN: float = 56.0
 const ANNOUNCE_TIME: float = 3.0
 const ANNOUNCE_FADE: float = 0.5
-const MARKER_COLOR: Color = Color(1.0, 0.8, 0.15)
+const MARKER_COLOR: Color = Color("e3b21c")
 
 ## Ticks a second. 0 = NetworkTime.tickrate (the checks set it).
 var tickrate: int = 0

@@ -38,8 +38,9 @@ func _init() -> void:
 	_note.add_theme_font_size_override(&"font_size", 13)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_note)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override(&"separation", 8)
+	var buttons := HFlowContainer.new()  # with Leave party they take two rows
+	buttons.add_theme_constant_override(&"h_separation", 8)
+	buttons.add_theme_constant_override(&"v_separation", 6)
 	add_child(buttons)
 	_invite = Button.new()
 	_invite.text = "Invite to party"

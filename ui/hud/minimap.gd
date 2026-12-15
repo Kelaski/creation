@@ -12,13 +12,15 @@ extends Control
 ## picture of the small arena (loaded once in the background, in a world of its own, then kept),
 ## with a made-up you, teammate, enemy and tag; the HUD's own hides meanwhile (`previewing`).
 
-const BASE_SIZE: float = 180.0  ## px across at size 100%
-const MARGIN: float = 16.0  ## px from the screen's corner
+const BASE_SIZE: float = 127.0  ## px across at size 100% (152 px at 1080p)
+const MARGIN: float = 23.0  ## px from the screen's corner
 const BASE_RANGE: float = 30.0  ## m from the middle to the rim at zoom 1x
-const MARKER_RADIUS: float = 4.0  ## px at marker size 100%
+const MARKER_RADIUS: float = 3.5  ## px at marker size 100%
 const CAPTURE_PX: int = 1024  ## the map picture's size
 const CAPTURE_HEIGHT: float = 150.0  ## m above the map the picture is taken from
 const RIM_SEGMENTS: int = 64
+const TICKS: int = 12  ## short marks round the inside of the rim
+const TICK: float = 5.0  ## px long
 const TAG_COLOR: Color = Color(1.0, 0.82, 0.25)
 const ENEMY_COLOR: Color = Color(1.0, 0.3, 0.3)
 
@@ -347,12 +349,16 @@ func _draw() -> void:
 	var arrow := PackedVector2Array()
 	for v: Vector2 in [Vector2(0, -8), Vector2(6, 6), Vector2(0, 3), Vector2(-6, 6)]:
 		arrow.append(you + (v * k_px).rotated(turn))
-	draw_colored_polygon(arrow, GameTheme.ACCENT)
+	draw_colored_polygon(arrow, GameTheme.TEXT)
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color(0, 0, 0, 0.8), 1.5)
-	# The rim.
-	var line := Color(GameTheme.LINE, GameTheme.LINE.a * maxf(alpha, 0.5))
+	# The rim: a thin ring and its tick marks.
+	var line := Color(GameTheme.TEXT, 0.5 * maxf(alpha, 0.5))
+	for i: int in TICKS:
+		var dir: Vector2 = Vector2.from_angle(TAU * float(i) / float(TICKS))
+		var rim: Vector2 = dir * (rad / maxf(absf(dir.x), absf(dir.y)) if square else rad)
+		draw_line(c + rim - dir * TICK, c + rim, line, 1.2, true)
 	if square:
-		draw_rect(Rect2(Vector2.ZERO, size), line, false, 2.0)
+		draw_rect(Rect2(Vector2.ZERO, size), line, false, 1.2)
 	else:
-		draw_arc(c, rad, 0.0, TAU, RIM_SEGMENTS, line, 2.0, true)
+		draw_arc(c, rad, 0.0, TAU, RIM_SEGMENTS, line, 1.2, true)

@@ -35,7 +35,6 @@ func _init() -> void:
 	mid.offset_bottom = -220.0  # above the crosshair
 	add_child(mid)
 	banner = _label(64, mid, GameTheme.ACCENT)
-	banner.add_theme_constant_override("outline_size", 12)
 	banner.visible = false
 	visible = false
 
@@ -111,12 +110,7 @@ func _now() -> float:
 
 
 func _label(font_size: int, parent: Control, color: Color) -> Label:
-	var l: Label = Label.new()
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l: Label = GameTheme.hud_label("", font_size, color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_constant_override("outline_size", 6)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_color_override("font_color", color)
 	parent.add_child(l)
 	return l

@@ -61,7 +61,8 @@ var _rebuild_queued: bool = false
 
 
 func _ready() -> void:
-	rebuild()
+	if _gen == null:  # MenuMap builds it on a worker thread before it enters the tree
+		rebuild()
 
 
 ## Frees the generated children and builds them again from the spec.
