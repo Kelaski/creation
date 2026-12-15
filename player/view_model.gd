@@ -454,6 +454,7 @@ func _animate(delta: float) -> Array:
 		"hold": _hold,
 		"narrow": narrow_share(),
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
 		"flourish": _flourish,
 	})
 

@@ -60,6 +60,7 @@ WEAR.update({
 PART_INFO["gl"] = {
     "Drum": ((0.0, -0.022, -0.070), "spins 60 degrees a shot about its axle; swings out to the left with the crane, 60 degrees about the hinge pin", True),
     "Round": ((0.0, 0.0, 0.0), "the can a reload pushes into the top chamber; hidden at rest", True),
+    "Can": ((0.0, 0.0, 0.0), "the ends of a can seated in its chamber (the pipe hides the rest); the game draws one in every loaded chamber (WeaponModel.CANS)", True),
     "Crane": ((-0.070, -0.075, -0.070), "the arm the drum turns on; swings out with it, 60 degrees about the hinge pin", True),
     "Latch": ((0.0, 0.0530, 0.0280), "slides back 8 mm to let the drum swing out", False),
     "Trigger": ((0.0, -0.0500, 0.0560), "tips back about its top (-12 degrees on x)", False),
@@ -260,12 +261,7 @@ def gl():
         if not LITE:
             for z in (GF + 0.0112, GB - 0.0112):            # weld beads at both plates
                 _band(z - 0.0014, z + 0.0014, 0.0205, 0.0228, "gl_weld", c=(x, y), e=0.0012, sides=18, fine=0.03, p="Drum", n=1)
-        # a can in every chamber: its lid at the front, its base at the back (the pipe hides the rest)
-        f, b, cr = GF + 0.0040, GB - 0.0012, 0.0187
-        for (h, t) in ((f, 1), (b, -1)):
-            keep(turned([(h + t * 0.0012, 0.0), (h + t * 0.0012, cr * 0.84), (h, cr * 0.90), (h + t * 0.0008, cr), (h + t * 0.0090, cr), (h + t * 0.0090, 0.0)], (x, y, 0), "gl_can", sides=20), p="Drum", fine=0.03)
-        keep(turned([(f + 0.0020, 0.0), (f + 0.0020, 0.0080), (f - 0.0018, 0.0075), (f - 0.0028, 0.0058), (f - 0.0028, 0.0)], (x, y, 0), "sg_brass", sides=12), p="Drum", fine=0.008)
-        keep(turned([(b - 0.0020, 0.0), (b - 0.0020, 0.0060), (b + 0.0006, 0.0054), (b + 0.0006, 0.0)], (x, y, 0), "sg_dark", sides=12), p="Drum", fine=0.008)
+        # the chambers are open right through: the game seats its cans in them (WeaponModel.CANS)
     # chamber one wears a yellow band, so each step reads
     x, y = _cham()[1]
     _band(-0.0460, -0.0340, 0.0206, 0.0219, "gl_mark", c=(x, y), e=0.0005, sides=28, fine=0.010, p="Drum")
@@ -281,6 +277,12 @@ def gl():
 
     # ---- the can a reload pushes in (hidden at rest), nose to -z
     _can((0, 0), -0.0420, 0.0360, 0.0176, "Round")
+    # its two ends again, for the cans already seated in the drum
+    f, b, cr = -0.0420, 0.0360, 0.0187
+    for (h, t) in ((f, 1), (b, -1)):
+        keep(turned([(h + t * 0.0012, 0.0), (h + t * 0.0012, cr * 0.84), (h, cr * 0.90), (h + t * 0.0008, cr), (h + t * 0.0090, cr), (h + t * 0.0090, 0.0)], (0, 0, 0), "gl_can", sides=20), p="Can", fine=0.03)
+    keep(turned([(f + 0.0020, 0.0), (f + 0.0020, 0.0080), (f - 0.0018, 0.0075), (f - 0.0028, 0.0058), (f - 0.0028, 0.0)], (0, 0, 0), "sg_brass", sides=12), p="Can", fine=0.008)
+    keep(turned([(b - 0.0020, 0.0), (b - 0.0020, 0.0060), (b + 0.0006, 0.0054), (b + 0.0006, 0.0)], (0, 0, 0), "sg_dark", sides=12), p="Can", fine=0.008)
     sights((0.0, 0.13, -0.13), (0.0, 0.13, -0.435))
     empty("DrumHinge", (-0.07, -0.075, -0.07))
     muzzle(-0.52, BY)

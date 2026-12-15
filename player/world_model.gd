@@ -126,6 +126,7 @@ func _animate(delta: float) -> void:
 		"full": _weapon.reload_full,
 		"hold": _hold * HOLD_SHARE.get(_built, 1.0),
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
 	})
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3

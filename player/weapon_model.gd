@@ -42,6 +42,9 @@ const DRUM_TURN_HOME: float = 0.85
 const DRUM_SWING: float = PI / 3.0  ## the drum swings this far out on its hinge to reload (a chamber stays on top)
 const CHAMBER_R: float = 0.042  ## m from the drum's axle to each chamber
 const DRUM_HALF: float = 0.07  ## m: half the drum's length (its rear face)
+const CANS: int = 6  ## the launcher's chambers: parts Can0.., copies of the model's Can seated in each
+const CAN_SEAT: float = 0.0318  ## m behind the drum's middle: a can's origin once it is in
+const CAN_IN: float = 0.53  ## of a round's load: from here the can belongs to its chamber
 const IRON_RELIEF: float = 0.07  ## m from the eye to the rear sight when aiming, unless ADS_RELIEF says
 ## Guns brought right up to the eye when aiming (m from the eye to the rear sight); the sniper keeps
 ## IRON_RELIEF (its scope takes over) and the bat does not aim.
@@ -96,6 +99,8 @@ const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazin
 const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
 const _SHELL_HOLD: Vector3 = Vector3(0.02, -0.005, 0.094)  ## behind and under a shell's brass end, pushing it in
+const _CAN_HOLD: Vector3 = Vector3(0.0, 0.0, 0.022)  ## round the launcher's can, by its base
+const _CAN_PUSH: Vector3 = Vector3(0.0, 0.0, 0.066)  ## a fist behind its base
 ## A shotgun shell's way into the loading port (offsets from its rest under the receiver; the nose
 ## turns up as degrees about x): fetched from beside the gun, below the screen's edge, swept up under
 ## the port, pressed half in, then slid in one unhurried stroke forward along the port and up inside,
@@ -172,9 +177,13 @@ const ROUND: Dictionary = {
 		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD, &"shell"]], &"R": [[0.0, 1.01, "", _GRIP_BACK, &"grip"]]},
 	},
 	"gl": {
-		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
-		"show": {&"Round": [0.0, 0.44]},  # its path follows the swung-out drum (_load_round)
-		"hands": {&"L": [[0.12, 0.42, "Round", Vector3(0.0, -0.045, 0.01), &"round"]]},  # under it as it goes in
+		# Dips to meet the can, jumps as it is shoved home, and rocks as the drum clicks round.
+		"gun": [[0.14, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3(-0.004, -0.006, 0.006), Vector3(-2.0, 1.0, -2.0)],
+			[0.46, Vector3(-0.002, -0.003, 0.004), Vector3(-1.0, 0.5, -1.0)], [0.52, Vector3(0.004, 0.008, -0.016), Vector3(4.5, -2.0, 4.0)],
+			[0.6, Vector3.ZERO, Vector3(-0.8, 0.0, -1.0)], [0.71, Vector3(-0.002, -0.004, 0.0), Vector3(0.0, 0.0, 3.0)], [0.82, Vector3.ZERO, Vector3.ZERO]],
+		"show": {&"Round": [0.1, CAN_IN]},  # its path follows the swung-out drum (CAN_PATH)
+		"hands": {&"L": [[0.0, 0.36, "Round", _CAN_HOLD, &"can"], [0.36, 0.58, "Round", _CAN_PUSH, &"push"],
+			[0.58, 1.01, "Round", _CAN_HOLD, &"can"]]},
 	},
 }
 ## A full reload from empty (PlayerWeapon.reload_full), on its whole progress: shells fed in quick
@@ -266,6 +275,17 @@ static func build(id: String, own: bool = false) -> Node3D:
 		muzzle.name = "Muzzle"
 		muzzle.position = Vector3(0.0, 0.02, -0.5)
 		root.add_child(muzzle)
+	var can := root.get_node_or_null(^"Can") as MeshInstance3D
+	var drum := root.get_node_or_null(^"Drum") as Node3D
+	if can != null and drum != null:
+		for k: int in CANS:
+			var c := MeshInstance3D.new()
+			c.name = "Can%d" % k
+			c.mesh = can.mesh
+			root.add_child(c)
+		root.remove_child(can)
+		can.free()
+		_seat_cans(root, drum, 0, -1.0)
 	_no_shadows(root)
 	if not own:
 		_paint(root)
@@ -303,7 +323,7 @@ static func lens_glass() -> StandardMaterial3D:
 ## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
 ## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "full"
 ## (a full reload from empty: "reload" is its whole progress), "drum"
-## (the launcher drum's angle, radians), "flourish" (the bat twirl's progress; -1: none).
+## (the launcher drum's angle, radians), "missing" (how many of its chambers are still to load), "flourish" (the bat twirl's progress; -1: none).
 static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var pos: Vector3 = Vector3.ZERO
 	var rot: Vector3 = Vector3.ZERO
@@ -367,9 +387,11 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			if crane != null:
 				crane.rotation.z = swing
 			var round_node := model.get_node_or_null(^"Round") as Node3D
-			if round_node != null and round_node.visible:
-				round_node.position = _load_round(center, t)
-				round_node.rotation = Vector3.ZERO
+			if round_node != null and reload >= 0.0:  # hidden too: the hand follows it down for the next one
+				var at: Array = _load_round(center, t)
+				round_node.position = at[0]
+				round_node.rotation = at[1]
+			_seat_cans(model, drum, int(s.get("missing", 0)) if swing > 0.0 else 0, reload)
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
 	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0), hand_holds(id, tracks, t)]
 
@@ -398,15 +420,37 @@ static func _swung(drum: Node3D, hinge: Node3D, angle: float) -> Vector3:
 	return Vector3(h.x + d.x, h.y + d.y, rest.z)
 
 
-## A grenade `t` into its round: in from behind and above, nose first into the top chamber's rear
-## (the drum swung out puts a chamber on top), gone once it is in.
-static func _load_round(center: Vector3, t: float) -> Vector3:
-	var mouth: Vector3 = center + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05)
-	var start: Vector3 = mouth + Vector3(-0.06, 0.08, 0.16)
-	var inside: Vector3 = mouth + Vector3(0.0, 0.0, -0.09)
-	if t < 0.25:
-		return start.lerp(mouth, smoothstep(0.0, 0.25, t))
-	return mouth.lerp(inside, smoothstep(0.25, 0.42, t))
+## The launcher's loose can over one round's load, from the top chamber's mouth (its nose at the rim),
+## as track keys: your hand has it from below the screen, swings it up behind the drum, pushes the nose
+## in, shifts behind it and shoves it home; then the hand goes down for the next one.
+const _CAN_FETCH: Vector3 = Vector3(-0.16, -0.36, 0.1)
+const _CAN_FETCH_TURN: Vector3 = Vector3(35.0, -25.0, 20.0)
+const CAN_PATH: Array = [
+	[0.1, _CAN_FETCH, _CAN_FETCH_TURN], [0.25, Vector3(-0.012, 0.002, 0.04), Vector3(6.0, -8.0, 0.0)],
+	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.035), Vector3.ZERO],
+	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
+	[0.85, _CAN_FETCH, _CAN_FETCH_TURN],
+]
+
+
+static func _load_round(center: Vector3, t: float) -> Array:
+	var at: Array = _sample(CAN_PATH, t)
+	return [center + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05) + (at[0] as Vector3), (at[1] as Vector3) * (PI / 180.0)]
+
+
+## Seats a can in each of the launcher's chambers but the `missing` ones still to load: the top one
+## and those that turn up after it. `load`: progress of the round going in (-1: none).
+static func _seat_cans(model: Node3D, drum: Node3D, missing: int, load: float) -> void:
+	var turned: float = drum_load_turn(load)
+	for k: int in CANS:
+		var can := model.get_node_or_null("Can%d" % k) as Node3D
+		if can == null:
+			continue
+		var a: float = PI / 6.0 + float(k) * DRUM_STEP + drum.rotation.z
+		can.position = drum.position + Vector3(cos(a) * CHAMBER_R, sin(a) * CHAMBER_R, CAN_SEAT)
+		can.rotation = Vector3(0.0, 0.0, drum.rotation.z)
+		var after_top: int = posmod(roundi((PI * 0.5 - (a - turned)) / DRUM_STEP), CANS)
+		can.visible = after_top >= missing or (after_top == 0 and load >= CAN_IN)
 
 
 ## Where ViewModel holds the gun when aiming: its sight line (SightRear to SightFront) on the camera

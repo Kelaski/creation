@@ -34,6 +34,7 @@ func _ready() -> void:
 	test_round_seat()
 	test_hands()
 	test_gloves()
+	test_launcher_hand()
 	test_red_dot()
 	test_painted()
 	test_world_models()
@@ -53,7 +54,7 @@ func test_parts_labeled() -> void:
 		var far: Node3D = WeaponModel.build(id)
 		for gun: Node3D in [mine, far]:
 			for part: Node in gun.get_children():
-				if not part is MeshInstance3D:
+				if not part is MeshInstance3D or String(part.name).trim_prefix("Can").is_valid_int():  # the seated cans: copies the game makes
 					continue
 				var at := part as MeshInstance3D
 				var who: String = "%s (%s) %s" % [id, "yours" if gun == mine else "others see", at.name]
@@ -221,7 +222,7 @@ func test_poses() -> void:
 	var drum: Node3D = _part(gl, "Drum")
 	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
-	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0, "drum": 0.0})
+	WeaponModel.pose(gl, "gl", {"reload": 0.3, "hold": 1.0, "drum": 0.0})
 	_check(drum.position.x < -0.075 and is_equal_approx(drum.rotation.z, WeaponModel.DRUM_SWING), "reloading: the drum swings out on its hinge (x %.3f)" % drum.position.x)
 	var crane: Node3D = _part(gl, "Crane")
 	_check(crane != null and is_equal_approx(crane.rotation.z, WeaponModel.DRUM_SWING), "the arm the drum turns on swings out with it")
@@ -231,6 +232,7 @@ func test_poses() -> void:
 	var mouth: Vector3 = drum.position + Vector3(0.0, WeaponModel.CHAMBER_R, 0.0)
 	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the top chamber")
 	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), step) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
+	_launcher_cans(gl)
 	gl.free()
 	# Aiming: the sight line lies on the camera axis (the screen's middle), in front of the eye.
 	for id: String in ["ar", "shotgun", "sniper", "gl"]:
@@ -444,6 +446,52 @@ func test_hands() -> void:
 	_check(half.distance_to(start) > 0.01 and half.distance_to(target) > 0.01, "hands: the hand travels to its new hold (not a jump)")
 	_check(hands.position_of(&"L").distance_to(target) < 0.001, "hands: it reaches the shell within REACH_TIME")
 	sg.queue_free()
+
+
+## The launcher's chambers: loaded ones show a can, the ones still to fill are empty, and the can your
+## hand pushes in takes the top one.
+func _launcher_cans(gl: Node3D) -> void:
+	var drum: Node3D = _part(gl, "Drum")
+	for missing: int in 5:
+		WeaponModel.pose(gl, "gl", {"reload": 0.3, "hold": 1.0, "drum": 0.0, "missing": missing})
+		var shown: int = 0
+		var top: bool = false
+		for k: int in WeaponModel.CANS:
+			var can: Node3D = _part(gl, "Can%d" % k)
+			shown += 1 if can.visible else 0
+			top = top or (can.visible and can.position.y > drum.position.y + WeaponModel.CHAMBER_R * 0.9)
+		_check(shown == WeaponModel.CANS - missing and top == (missing == 0), "launcher: %d still to load, %d cans in the drum (top one filled: %s)" % [missing, shown, top])
+	WeaponModel.pose(gl, "gl", {"reload": 0.8, "hold": 1.0, "drum": WeaponModel.drum_load_turn(0.8), "missing": 1})
+	var full: int = 0
+	for k: int in WeaponModel.CANS:
+		full += 1 if _part(gl, "Can%d" % k).visible else 0
+	_check(full == WeaponModel.CANS and not _part(gl, "Round").visible, "launcher: once pushed in, the can stays in its chamber (%d)" % full)
+
+
+## The launcher's hand brings every grenade in: whenever the loose can shows, the hand is on it, and it
+## never jumps from one place to another (docs/decisions/2026-12-14-view-model-hold.md, the fix list).
+func test_launcher_hand() -> void:
+	var gl: Node3D = WeaponModel.build("gl")
+	add_child(gl)
+	var hands := ViewHands.new()
+	hands.attach(gl, 1.0, ViewHands.base_material())
+	hands.update(WeaponModel.pose(gl, "gl", {})[2], 0.0)
+	var rnd: Node3D = _part(gl, "Round")
+	var dt: float = 1.0 / 120.0
+	var far: float = 0.0
+	var jump: float = 0.0
+	var was: Vector3 = Vector3.INF
+	for i: int in 288:  # two grenades, 1.2 s each
+		var t: float = fmod(float(i) * dt, 1.2) / 1.2
+		hands.update(WeaponModel.pose(gl, "gl", {"reload": t, "hold": minf(1.0, float(i) * dt * 6.0), "missing": 3})[2], dt)
+		if rnd.visible:
+			far = maxf(far, hands.position_of(&"L").distance_to(rnd.position))
+			if was != Vector3.INF:
+				jump = maxf(jump, rnd.position.distance_to(was))
+		was = rnd.position if rnd.visible else Vector3.INF
+	_check(far < 0.085, "launcher: the hand is on the grenade the whole time it shows (%.0f mm at most)" % (far * 1000.0))
+	_check(jump < 0.04, "launcher: the grenade never jumps (%.0f mm in a frame)" % (jump * 1000.0))
+	gl.queue_free()
 
 
 ## Your hands are work gloves (docs/decisions/2026-12-15-animation-redo.md): they turn to what they
