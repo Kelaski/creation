@@ -26,6 +26,38 @@ version in this table.
 
 Pruned 2026-12-06 to cut context use: skills for C#, XR, mobile, web, GDExtension, third-party addons, subagents and exports were removed because this project doesn't use them. Copy them back from the plugins if needed.
 
+## Which skill when
+
+At the start of a task find its row and load every skill in it, once per task, before the first edit.
+Load none that don't fit. `docs/decisions/` and CLAUDE.md win over anything a skill says.
+
+| Task | Load, in this order |
+|---|---|
+| New system, or an open design question | `godot-grill` (instead of `brainstorming`), then stop until keter answers; then the matching Godot skill below |
+| Bug or playtest issue | `systematic-debugging`, then the matching Godot skill, or `godot-debugging` |
+| Fix or feature in code | `test-driven-development` (the failing check in `tests/headless/` first), `karpathy-guidelines`, the matching Godot skill |
+| First-person guns: hold, reload, recoil, sway, bob, sprint pose | `first-person-weapon-animation`; `docs/art/weapon-parts.md` for what moves |
+| Player clips others see | `blender-core`, `blender-animation-workflow` (how it should look), `blender-animation` (the API, `loop_check.py`), `animation-system` for the AnimationTree; `blender-character-rigging` only when the rig or weights change |
+| Camera effects | `camera-system`, with `first-person-weapon-animation` when the gun moves too. No whole-game hit-stop |
+| Guns, ability props, hand-made models | `blender-core`, `blender-hardsurface-modeling`, `blender-asset-qa`, `asset-optimization`\* before export |
+| Buildings and street props | `blender-core`, `environment-artist`\*; `blender-director`\* first when the asset takes several steps |
+| Movement | `player-controller`, `physics-system` |
+| Netcode | `multiplayer-sync`, `multiplayer-basics` (netfox rollback here, not `MultiplayerSynchronizer`) |
+| HUD and menus | `hud-system` or `godot-ui`, `responsive-ui` |
+| Effects, shaders, sound | `particles-vfx`, `shader-basics`, `audio-system` |
+| Slow frames | `godot-optimization`, `rendering-pipeline` |
+| Before saying done, fixed or passing | `verification-before-completion` |
+| Wrapping up a PR | `finishing-a-development-branch` (merging waits for keter) |
+
+\* Account skills: they come with the claude.ai account, not this repo, and load as `name:name`
+(`environment-artist:environment-artist`). Without them, use the `blender-*` skills here.
+
+- **Same skill twice in the list** (`godot-grill` and `godot-prompter:godot-grill`): load one, the bare name.
+- **Plugins on the PC:** `godot-prompter`, `superpowers` and `andrej-karpathy-skills` are on. The others installed there are switched off; leave them off.
+- **Superpowers' startup note** says to load a skill at a 1% chance. Here the table decides.
+- **Skip:** `blender-modeler` (older than Blender 4.1), `uv-workflow`, `texture-workflow` and `export-pipeline` (the generators do that), `writing-plans` and `executing-plans` for small changes, `deep-research`, office and document skills, and `/code-review` and `simplify` unless keter asks.
+- **MCP tools:** `godot-ai` for scenes, scripts and resources, `blender` for live Blender. Run `tools/open_apps.ps1` first (CLAUDE.md).
+
 ## Skills by source
 
 - **godot-prompter:** `3d-essentials`, `ability-system`, `addon-development`, `ai-navigation`, `animation-system`, `assets-pipeline`, `audio-system`, `camera-system`, `component-system`, `dedicated-server`, `dependency-injection`, `dialogue-system`, `event-bus`, `gdscript-advanced`, `gdscript-patterns`, `godot-code-review`, `godot-debugging`, `godot-grill`, `godot-optimization`, `godot-project-setup`, `godot-testing`, `godot-ui`, `hud-system`, `input-handling`, `inventory-system`, `math-essentials`, `multiplayer-basics`, `multiplayer-sync`, `multithreading`, `particles-vfx`, `physics-system`, `player-controller`, `procedural-generation`, `rendering-pipeline`, `resource-pattern`, `responsive-ui`, `save-load`, `scene-organization`, `shader-basics`, `state-machine`, `tween-animation`, `using-godot-prompter`
