@@ -202,7 +202,7 @@ func test_poses() -> void:
 		_check((end[0] as Vector3).length() < 0.001 and (end[1] as Vector3).length() < 0.001 and (start[1] as Vector3).length() < 0.001, "%s: the reload starts and ends at rest" % id)
 		m.free()
 	# The launcher (as THE FINALS' MGL32): one chamber per shot; to reload the drum swings out on its
-	# hinge and each grenade goes into the top chamber's rear.
+	# hinge and each grenade goes into the near left chamber's rear.
 	var gl: Node3D = WeaponModel.build("gl")
 	var step: float = TAU / 6.0
 	# The turn plays over the downtime between shots: visibly under way, then home before the next.
@@ -227,10 +227,10 @@ func test_poses() -> void:
 	var crane: Node3D = _part(gl, "Crane")
 	_check(crane != null and is_equal_approx(crane.rotation.z, WeaponModel.DRUM_SWING), "the arm the drum turns on swings out with it")
 	var rnd: Node3D = _part(gl, "Round")
-	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.07, "a grenade comes in behind the swung-out drum")
+	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.1, "a grenade comes in behind the swung-out drum")
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
-	var mouth: Vector3 = drum.position + Vector3(0.0, WeaponModel.CHAMBER_R, 0.0)
-	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the top chamber")
+	var mouth: Vector3 = drum.position + Vector3(cos(WeaponModel.LOAD_AT), sin(WeaponModel.LOAD_AT), 0.0) * WeaponModel.CHAMBER_R
+	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the near left chamber")
 	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), step) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
 	_launcher_cans(gl)
 	gl.free()
@@ -449,18 +449,18 @@ func test_hands() -> void:
 
 
 ## The launcher's chambers: loaded ones show a can, the ones still to fill are empty, and the can your
-## hand pushes in takes the top one.
+## hand pushes in takes the near left one.
 func _launcher_cans(gl: Node3D) -> void:
 	var drum: Node3D = _part(gl, "Drum")
 	for missing: int in 5:
 		WeaponModel.pose(gl, "gl", {"reload": 0.3, "hold": 1.0, "drum": 0.0, "missing": missing})
 		var shown: int = 0
-		var top: bool = false
+		var left: bool = false
 		for k: int in WeaponModel.CANS:
 			var can: Node3D = _part(gl, "Can%d" % k)
 			shown += 1 if can.visible else 0
-			top = top or (can.visible and can.position.y > drum.position.y + WeaponModel.CHAMBER_R * 0.9)
-		_check(shown == WeaponModel.CANS - missing and top == (missing == 0), "launcher: %d still to load, %d cans in the drum (top one filled: %s)" % [missing, shown, top])
+			left = left or (can.visible and can.position.x < drum.position.x and can.position.y > drum.position.y + WeaponModel.CHAMBER_R * 0.4)
+		_check(shown == WeaponModel.CANS - missing and left == (missing == 0), "launcher: %d still to load, %d cans in the drum (near left one filled: %s)" % [missing, shown, left])
 	WeaponModel.pose(gl, "gl", {"reload": 0.8, "hold": 1.0, "drum": WeaponModel.drum_load_turn(0.8), "missing": 1})
 	var full: int = 0
 	for k: int in WeaponModel.CANS:

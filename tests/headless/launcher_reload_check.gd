@@ -255,7 +255,12 @@ func _left_arm() -> void:
 	for i: int in 2:
 		_fire()
 	_w._start_reload()
-	_through(func() -> void: _arm("one by one, %.2f" % _vm._last_frac))
+	var over: Dictionary = {far = -INF}
+	_through(func() -> void:
+		_arm("one by one, %.2f" % _vm._last_frac)
+		if (_vm._model.get_node(^"Round") as Node3D).visible:
+			over.far = maxf(over.far, _vm._hands.position_of(&"L").x - (_vm._model.get_node(^"Drum") as Node3D).position.x))
+	_check(over.far < -0.03, "loading one, the hand stays on the drum's near side, left of its axle (%.0f mm)" % (over.far * 1000.0))
 	for i: int in 60:
 		_run(1)
 		_arm("flung shut, %.2f s" % (i * DT))
