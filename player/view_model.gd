@@ -150,7 +150,7 @@ var _left_hold: StringName = &""  ## see set_left_hold
 var _cloak_s: float = -1.0  ## Hider's cloak strength on your body now (-1: not hidden); see set_cloak
 var _cloaked: bool = false  ## your gun and hands are drawn with the cloak now
 static var _cloak: ShaderMaterial  ## the cloak your gun and hands are drawn with (Cloak, view_cloak.gdshader)
-var _left_item: Node3D  ## your two ball hands on the gun
+var _left_item: Node3D  ## what your left glove holds (the magnet)
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _kick_side: float = 0.0  ## which way this shot's punch rolls the gun, -1..1 (WeaponModel.PUNCH)
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
@@ -324,7 +324,7 @@ func _process(delta: float) -> void:
 	var holds: Dictionary = off[2] as Dictionary
 	if _left_hold != &"":
 		holds = holds.duplicate()
-		holds[&"L"] = [ViewHands.VIEW, (LEFT_HOLDS[_left_hold] as Array)[0]]
+		holds[&"L"] = [ViewHands.VIEW, (LEFT_HOLDS[_left_hold] as Array)[0], _left_hold]
 	var c: float = _chest(delta)
 	if WeaponModel.LOWERED.has(_built):
 		var low: Array = WeaponModel.LOWERED[_built]
@@ -339,6 +339,8 @@ func _process(delta: float) -> void:
 	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
 	_hands.update(holds, delta)
 	if _left_item != null:  # the magnet keeps its turn in your view, whatever the gun is doing
+		var view: Node3D = get_parent_node_3d()
+		_left_item.global_position = _hands.node(&"L").global_position + view.global_basis * MAGNET_ON_HAND
 		_left_item.global_basis = get_parent_node_3d().global_basis * Basis.from_euler(MAGNET_TURN_DEG * (PI / 180.0)).scaled(Vector3.ONE * MAGNET_SCALE)
 	if _model != null:
 		_model.visible = not _scoped

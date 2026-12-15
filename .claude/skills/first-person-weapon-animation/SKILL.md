@@ -25,7 +25,7 @@ in this game: try them, then tune by eye. Every gun is tuned and checked on its 
 | Reloads | same file: `RELOAD` (whole reload; `<id>_tac` when a round is still chambered), `ROUND` (per shell or grenade), `FULL` (from empty), `HOLD` (the tilt kept while loading) |
 | Pump, bolt, charging handle between shots | `CYCLE`, on the share of the time until the next shot |
 | Shot kick | `PUNCH`, `HIP_KICK`, and `ViewModel.kick_*` |
-| Hands (two ball hands, no fingers) | `HAND_REST` and each track's `"hands"` windows: [from, to, part, offset] |
+| Hands (two work gloves: `ViewHands.GRIPS` says how each turns and closes) | `HAND_REST` and each track's `"hands"` windows: [from, to, part, offset, grip] |
 | Bob, sway, landing, lean, jolt | `player/view_model.gd` `_bob_and_sway`, `_lean_and_jolt` |
 
 - Keys are `[t 0..1, position offset (m), rotation offset (degrees)]` on the action's own progress, so

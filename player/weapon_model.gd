@@ -83,13 +83,14 @@ const HIP_KICK: Dictionary[String, float] = {"shotgun": 0.45, "sniper": 0.33, "g
 const PUNCH: Dictionary[String, Array] = {"ar": [Vector3.ZERO, Vector3.ZERO]}
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
-## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m)].
+## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m),
+## how the hand holds it (ViewHands.GRIPS)].
 const HAND_REST: Dictionary = {
-	"ar": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.29)]},
-	"shotgun": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["Pump", Vector3(-0.02, -0.04, 0.0)]},
-	"sniper": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(-0.02, -0.08, -0.3)]},
-	"gl": {&"R": ["", Vector3(-0.015, -0.04, 0.04)], &"L": ["", Vector3(0.0, -0.06, -0.3)]},
-	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0)], &"L": ["", Vector3(0.0, 0.0, -0.09)]},
+	"ar": {&"R": ["", Vector3(-0.015, -0.04, 0.04), &"grip"], &"L": ["", Vector3(-0.02, -0.08, -0.29), &"under"]},
+	"shotgun": {&"R": ["", Vector3(-0.015, -0.04, 0.04), &"grip"], &"L": ["Pump", Vector3(-0.02, -0.04, 0.0), &"under"]},
+	"sniper": {&"R": ["", Vector3(-0.015, -0.04, 0.04), &"grip"], &"L": ["", Vector3(-0.02, -0.08, -0.3), &"under"]},
+	"gl": {&"R": ["", Vector3(-0.015, -0.04, 0.04), &"grip"], &"L": ["", Vector3(0.0, -0.06, -0.3), &"foregrip"]},
+	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0), &"bat_r"], &"L": ["", Vector3(0.0, 0.0, -0.09), &"bat_l"]},
 }
 const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazine
 const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
@@ -130,7 +131,7 @@ const RELOAD: Dictionary = {
 		"Charge": [[0.74, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
 			[0.83, Vector3.ZERO, Vector3.ZERO]],
 		"hide": {&"Mag": [0.32, 0.42]},
-		"hands": {&"L": [[0.08, 0.6, "Mag", _MAG_HOLD], [0.68, 0.84, "Charge", _CHARGE_HOLD]]},
+		"hands": {&"L": [[0.08, 0.6, "Mag", _MAG_HOLD, &"mag"], [0.68, 0.84, "Charge", _CHARGE_HOLD, &"charge"]]},
 	},
 	"ar_tac": {
 		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)],
@@ -140,7 +141,7 @@ const RELOAD: Dictionary = {
 			[0.48, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.66, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
 			[0.7, Vector3.ZERO, Vector3.ZERO]],
 		"hide": {&"Mag": [0.36, 0.48]},
-		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD]]},
+		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD, &"mag"]]},
 	},
 	"sniper": {
 		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 60)],
@@ -156,8 +157,8 @@ const RELOAD: Dictionary = {
 			[0.68, Vector3(0.0, 0.0, 0.0), Vector3.ZERO]],
 		"show": {&"Round": [0.3, 0.68]},
 		# The right hand works the bolt, feeds the round in, closes the bolt.
-		"hands": {&"R": [[0.06, 0.3, "Bolt", _BOLT_HOLD], [0.3, 0.52, "Round", Vector3(0.04, 0.0, 0.03)],
-			[0.56, 0.76, "Bolt", _BOLT_HOLD]]},
+		"hands": {&"R": [[0.06, 0.3, "Bolt", _BOLT_HOLD, &"bolt"], [0.3, 0.52, "Round", Vector3(0.04, 0.0, 0.03), &"cartridge"],
+			[0.56, 0.76, "Bolt", _BOLT_HOLD, &"bolt"]]},
 	},
 }
 ## Per round of a round-by-round reload (shotgun shells, launcher grenades). The shotgun's hand
@@ -168,12 +169,12 @@ const ROUND: Dictionary = {
 		"gun": [[0.75, Vector3.ZERO, Vector3.ZERO], [0.8, _SEAT_KICK, _SEAT_TURN], [0.89, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [[0.0, _FEED_FETCH, _FETCH_TURN], [0.26, _FEED_FROM, _FROM_TURN], [0.36, _FEED_PRESS, _SLIDE_TURN], [0.74, _FEED_END, _END_TURN], [0.78, _FEED_END, _END_TURN], [1, _FEED_FETCH, _FETCH_TURN]],
 		"show": {&"Shell": [0.0, 0.78]},
-		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD]], &"R": [[0.0, 1.01, "", _GRIP_BACK]]},
+		"hands": {&"L": [[0.0, 1.01, "Shell", _SHELL_HOLD, &"shell"]], &"R": [[0.0, 1.01, "", _GRIP_BACK, &"grip"]]},
 	},
 	"gl": {
 		"gun": [[0.35, Vector3.ZERO, Vector3.ZERO], [0.45, Vector3(-0.01, 0.01, 0.0), Vector3(4, 0, 4)], [0.65, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Round": [0.0, 0.44]},  # its path follows the swung-out drum (_load_round)
-		"hands": {&"L": [[0.12, 0.42, "Round", Vector3(0.0, -0.045, 0.01)]]},  # under it as it goes in
+		"hands": {&"L": [[0.12, 0.42, "Round", Vector3(0.0, -0.045, 0.01), &"round"]]},  # under it as it goes in
 	},
 }
 ## A full reload from empty (PlayerWeapon.reload_full), on its whole progress: shells fed in quick
@@ -203,7 +204,7 @@ const FULL: Dictionary = {
 		"Pump": [[0.85, Vector3.ZERO, Vector3.ZERO], [0.878, Vector3(0.0, 0.0, 0.095), Vector3.ZERO],
 			[0.9, Vector3(0.0, 0.0, 0.095), Vector3.ZERO], [0.925, Vector3.ZERO, Vector3.ZERO]],
 		"show": {&"Shell": [[0.0, 0.107], [0.137, 0.243], [0.273, 0.38], [0.41, 0.517], [0.547, 0.653], [0.683, 0.79]]},
-		"hands": {&"L": [[0.0, 0.83, "Shell", _SHELL_HOLD]], &"R": [[0.0, 0.84, "", _GRIP_BACK]]},
+		"hands": {&"L": [[0.0, 0.83, "Shell", _SHELL_HOLD, &"shell"]], &"R": [[0.0, 0.84, "", _GRIP_BACK, &"grip"]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
@@ -235,7 +236,7 @@ const CYCLE: Dictionary = {
 		"Bolt": [[0.26, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.44, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.54, Vector3.ZERO, Vector3(0, 0, 65)],
 			[0.62, Vector3.ZERO, Vector3.ZERO]],
-		"hands": {&"R": [[0.2, 0.62, "Bolt", _BOLT_HOLD]]},
+		"hands": {&"R": [[0.2, 0.62, "Bolt", _BOLT_HOLD, &"bolt"]]},
 	},
 }
 const FLOURISH: Dictionary = {
@@ -379,10 +380,10 @@ static func hand_holds(id: String, tracks: Dictionary, t: float) -> Dictionary:
 	var windows: Dictionary = tracks.get("hands", {}) as Dictionary
 	var out: Dictionary = {}
 	for h: StringName in [&"R", &"L"]:
-		out[h] = rest.get(h, ["", Vector3.ZERO])
+		out[h] = rest.get(h, ["", Vector3.ZERO, &"grip"])
 		for win: Array in windows.get(h, []) as Array:
 			if t >= float(win[0]) and t < float(win[1]):
-				out[h] = [win[2], win[3]]
+				out[h] = [win[2], win[3], win[4]]
 				break
 	return out
 

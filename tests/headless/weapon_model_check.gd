@@ -33,6 +33,7 @@ func _ready() -> void:
 	test_bolt_slot()
 	test_round_seat()
 	test_hands()
+	test_gloves()
 	test_red_dot()
 	test_painted()
 	test_world_models()
@@ -443,6 +444,41 @@ func test_hands() -> void:
 	_check(half.distance_to(start) > 0.01 and half.distance_to(target) > 0.01, "hands: the hand travels to its new hold (not a jump)")
 	_check(hands.position_of(&"L").distance_to(target) < 0.001, "hands: it reaches the shell within REACH_TIME")
 	sg.queue_free()
+
+
+## Your hands are work gloves (docs/decisions/2026-12-15-animation-redo.md): they turn to what they
+## hold, close on small parts, and let go while they travel from one hold to the next.
+func test_gloves() -> void:
+	for id: String in IDS:
+		for tracks: Dictionary in [{}, WeaponModel.RELOAD.get(id, {}), WeaponModel.RELOAD.get(id + "_tac", {}),
+				WeaponModel.ROUND.get(id, {}), WeaponModel.FULL.get(id, {}), WeaponModel.CYCLE.get(id, {})]:
+			for i: int in 101:
+				var at: Dictionary = WeaponModel.hand_holds(id, tracks, float(i) / 100.0)
+				for h: StringName in ViewHands.HANDS:
+					var b: Array = at[h]
+					if b.size() < 3 or not ViewHands.GRIPS.has(b[2]):
+						_check(false, "gloves: %s hand %s at %d%% says how it holds (%s)" % [id, h, i, b])
+						return
+	_check(true, "gloves: every hold says how the hand holds it")
+	var ar: Node3D = WeaponModel.build("ar")
+	add_child(ar)
+	var hands := ViewHands.new()
+	hands.attach(ar, 1.0, ViewHands.base_material())
+	for h: StringName in ViewHands.HANDS:
+		var mi := hands.node(h) as MeshInstance3D
+		_check(mi.mesh.get_surface_count() == 2 and mi.find_blend_shape_by_name(&"fist") >= 0 and mi.find_blend_shape_by_name(&"open") >= 0,
+				"gloves: hand %s is a glove that can close and open" % h)
+	var rest: Dictionary = WeaponModel.pose(ar, "ar", {"reload": -1.0})[2]
+	hands.update(rest, 1.0)
+	_check(hands.closed(&"R") < 0.01 and hands.let_go(&"R") < 0.01, "gloves: the right hand is wrapped round the grip")
+	var thumb: Vector3 = hands.node(&"L").basis.y.normalized()
+	_check(thumb.z < -0.8, "gloves: under the rifle the left thumb points ahead (%s)" % thumb)
+	var rack: Dictionary = WeaponModel.pose(ar, "ar", {"reload": 0.78, "empty": true})[2]
+	hands.update(rack, ViewHands.REACH_TIME * 0.5)
+	_check(hands.let_go(&"L") > 0.5, "gloves: on its way to the charging handle the left hand is open (%.2f)" % hands.let_go(&"L"))
+	hands.update(rack, ViewHands.REACH_TIME)
+	_check(hands.closed(&"L") > 0.9 and hands.let_go(&"L") < 0.01, "gloves: there it closes on it (%.2f)" % hands.closed(&"L"))
+	ar.queue_free()
 
 
 ## The AK's red dot (docs/decisions/2026-12-10-ak-red-dot.md): a lens on the sight line, no front iron

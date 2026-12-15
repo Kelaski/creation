@@ -1,5 +1,5 @@
 extends MoveTestBase
-## Screenshots of your first-person gun and ball hands (ViewHands) at the moments its reload, cycle
+## Screenshots of your first-person gun and gloves (ViewHands) at the moments its reload, cycle
 ## and twirl move them: one PNG per pose into --out=<dir> (default user://view_hands_shots). Needs a
 ## window (not --headless). --weapon-fov=<deg> draws the gun at that weapon FOV (vertical; default the setting's) and
 ## --fov=<deg> sets the camera's:
@@ -100,7 +100,7 @@ func _ready() -> void:
 		for i: int in 6:  # settle the hands' reach (0 delta keeps the pose where it was set)
 			var holds: Dictionary = (vm._animate(0.0)[2] as Dictionary).duplicate()
 			if vm.left_hold() != &"":
-				holds[&"L"] = [ViewHands.VIEW, (ViewModel.LEFT_HOLDS[vm.left_hold()] as Array)[0]]
+				holds[&"L"] = [ViewHands.VIEW, (ViewModel.LEFT_HOLDS[vm.left_hold()] as Array)[0], vm.left_hold()]
 			vm._hands.update(holds, 0.05)
 		vm._process(0.0)
 		await RenderingServer.frame_post_draw
