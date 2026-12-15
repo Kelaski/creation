@@ -55,14 +55,17 @@ const ADS_FOV: Dictionary[String, float] = {"ar": 100.0, "shotgun": 100.0, "snip
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
 ## Each gun's hip hold, tuned by eye at the default Weapon FOV (docs/decisions/2026-12-14-view-model-hold.md):
-## [where the grip is from the eye (m), the gun's turn (degrees)].
+## [where the grip is from the eye (m), the gun's turn (degrees)]. Every gun is level and straight ahead,
+## so its barrel points at the crosshair at every Weapon FOV (keter, 2026-12-14; barrel_line_check).
 const HIP: Dictionary[String, Array] = {
-	"ar": [Vector3(0.092, -0.118, -0.2625), Vector3(3.5, 3.0, 0.0)],
-	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3(3.5, 3.0, 0.0)],
-	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3(3.0, 2.5, 0.0)],
-	"gl": [Vector3(0.14, -0.15, -0.36), Vector3(3.0, 3.0, 0.0)],
+	"ar": [Vector3(0.092, -0.118, -0.2625), Vector3.ZERO],
+	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3.ZERO],
+	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3.ZERO],
+	"gl": [Vector3(0.13, -0.138, -0.36), Vector3.ZERO],
 	"bat": [Vector3(0.22, -0.2, -0.5), Vector3(70.0, 30.0, 0.0)],  # raised, tilted back, ready to swing
 }
+## The turn (degrees) each gun's reload poses were tuned on, eased in with a reload.
+const RELOAD_TILT: Dictionary[String, Vector3] = {"ar": Vector3(3.5, 3.0, 0.0), "shotgun": Vector3(3.5, 3.0, 0.0), "sniper": Vector3(3.0, 2.5, 0.0), "gl": Vector3(3.0, 3.0, 0.0)}
 ## Each gun lowered while you sprint, as HIP: held across you, muzzle down and to the left. The bat stays raised.
 const LOWERED: Dictionary[String, Array] = {
 	"ar": [Vector3(0.105, -0.144, -0.315), Vector3(-4.0, 48.0, 12.0)],

@@ -167,6 +167,7 @@ var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
 var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
 var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
 var _hip_anchor: Vector3 = Vector3.ZERO  ## the gun's middle as held at the hip (_update_shift)
+var _busy_anchor: Vector3 = Vector3.ZERO  ## the same with the reload's turn
 var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
 # Bob and sway (visual state only).
 var _bob_w: float = 0.0  ## 0..1: how much of the step bob shows (eases with speed)
@@ -231,27 +232,41 @@ func narrow_share() -> float:
 	return clampf((GameSettings.WEAPON_FOV_DEFAULT - _view_fov) / (GameSettings.WEAPON_FOV_DEFAULT - GameSettings.WEAPON_FOV_MIN), 0.0, 1.0)
 
 
-## Keeps the gun on screen at every Weapon FOV and screen shape. The gun is drawn at the Weapon FOV
-## around the middle of the screen, so a low Weapon FOV pushed a gun held to the side out past the
-## edge (the raised bat all but gone at 60), and so did a screen narrower than 16:9. When the gun's
-## middle, as held at the hip, would show past the screen's edge (FRAMING_LIMIT), the whole drawing
-## (gun, hands, held prop, your muzzle flash) slides in on screen until it is at the edge
-## (view_shift): nothing moves nearer the eye and the gun keeps its size. Where it already shows
-## (every gun at the default Weapon FOV on 16:9) nothing changes. Aimed (`ads` 1) there is no
-## slide: the sights stay on the crosshair.
+## Keeps the gun on screen at every Weapon FOV and screen shape. A low Weapon FOV, or a screen
+## narrower than 16:9, pushes a gun held to the side out past the edge. When the gun's middle, as held
+## at the hip, would show past it (FRAMING_LIMIT), the gun comes in until it is at the edge. At the hip
+## the gun itself moves, so its barrel still points at the crosshair; lowered, reloading and for the
+## bat, which point elsewhere anyway, the whole drawing (gun, hands, held prop) slides (view_shift).
+## Aimed (`ads` 1) neither happens: the sights stay on the crosshair.
 func _update_shift(ads: float) -> void:
-	# The anchor is the gun's middle as held at the hip, not where it is now: the same slide in every
-	# pose (a carry pulls the gun near the eye, where its angle on screen would swing wildly).
-	var a: Vector3 = _camera.transform.affine_inverse() * _hip_anchor
-	var shift := Vector2.ZERO
-	if a.z < -0.001:
-		var half_v: float = tan(deg_to_rad(_view_fov) * 0.5)
-		var size: Vector2 = _camera.get_viewport().get_visible_rect().size
-		var half := Vector2(half_v * size.x / maxf(size.y, 1.0), half_v)  # the screen's half size, in tangents
-		var at := Vector2(a.x, a.y) / -a.z
-		var lim: Vector2 = half * FRAMING_LIMIT
-		shift = (at.clamp(-lim, lim) - at) * (1.0 - ads)
-	set_view_shift(shift)
+	# The anchors are the gun's middle as held, not where it is now: the same slide in every pose (a
+	# carry pulls the gun near the eye, where its angle on screen would swing wildly).
+	var hip: float = 1.0 - ads
+	if _built == "bat":
+		set_view_shift(_slide(_hip_anchor) * hip)
+		return
+	var held: float = (1.0 - chest_weight()) * (1.0 - _reload_w)
+	var ahead: float = -(_camera.transform.affine_inverse() * _hip_anchor).z
+	var by: Vector2 = _slide(_hip_anchor) * hip * held * ahead
+	position += Vector3(by.x, by.y, 0.0)
+	set_view_shift(_slide(_busy_anchor) * hip * (1.0 - held))
+
+
+## How far a gun with its middle at `anchor` must slide (tangent units) to show on screen.
+func _slide(anchor: Vector3) -> Vector2:
+	var a: Vector3 = _camera.transform.affine_inverse() * anchor
+	if a.z > -0.001:
+		return Vector2.ZERO
+	var half_v: float = tan(deg_to_rad(_view_fov) * 0.5)
+	var size: Vector2 = _camera.get_viewport().get_visible_rect().size
+	var lim: Vector2 = Vector2(half_v * size.x / maxf(size.y, 1.0), half_v) * FRAMING_LIMIT
+	var at := Vector2(a.x, a.y) / -a.z
+	return at.clamp(-lim, lim) - at
+
+
+## The turn (radians) this gun's reload poses add to the level hold.
+func _reload_tilt() -> Vector3:
+	return (WeaponModel.RELOAD_TILT.get(_built, Vector3.ZERO) as Vector3) * (PI / 180.0)
 
 
 ## How far the gun is lowered now, 0 (hip or aimed) .. 1, eased.
@@ -278,7 +293,7 @@ func _process(delta: float) -> void:
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
-	var rot: Vector3 = _hip_rot * (1.0 - ads)
+	var rot: Vector3 = (_hip_rot + _reload_tilt() * _reload_w) * (1.0 - ads)
 	rot.x -= deg_to_rad(WeaponModel.ads_pitch(_built)) * ads  # tipped nose-down about the rear sight (below)
 	if WeaponModel.PUNCH.has(_built):  # slams back at once, then eases home
 		var ends: Array = WeaponModel.PUNCH[_built]
@@ -498,6 +513,7 @@ func _rebuild() -> void:
 	_hip_rot = (hip[1] as Vector3) * (PI / 180.0)
 	_hip_target = hip[0] as Vector3
 	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
+	_busy_anchor = _hip_target + Basis.from_euler(_hip_rot + _reload_tilt()) * (_middle(_model) * k)
 
 
 ## Your hands take the color your body has (Player.apply_color).
