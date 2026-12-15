@@ -26,10 +26,6 @@ const FIST_GRIPS: Dictionary[StringName, Array] = {
 	&"fore_ar": [-20.0, Vector3(0.0, -0.02, 0.0)], &"fore_shotgun": [-20.0, Vector3(0.0, -0.014, 0.0)], &"fore_sniper": [-20.0, Vector3(0.0, -0.02, 0.0)],
 	&"fore_gl": [-60.0, Vector3.ZERO], &"mag_ar": [-35.0, Vector3.ZERO],
 }
-## How much of a round-by-round reload's held tilt (WeaponModel.HOLD, made for your own view) the
-## gun others see takes: the shotgun's roll onto its back would twist the wrist right round.
-const HOLD_SHARE: Dictionary[String, float] = {"shotgun": 0.3}
-
 ## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
 const CARRY_DELAY: float = 0.2
 const CARRY_EASE: float = 5.0
@@ -201,14 +197,14 @@ func _animate(delta: float) -> void:
 	_show.step(delta)
 	var at: float = _act.round_progress(frac)
 	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
-	_act.step(delta, at, _full, _show)
+	_act.step(delta, at, _full, _show, _cycle())
 	var off: Array = WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
 		"reload": at,
 		"secs": rt,
 		"empty": _empty,
 		"full": _weapon.reload_full,
-		"hold": _hold * HOLD_SHARE.get(_built, 1.0),
+		"hold": _hold,
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)) + WeaponModel.drum_wound(missing, _hold),
 		"home": _drum_base + WeaponModel.DRUM_STEP,
 		"dry": _weapon.ammo <= 0,

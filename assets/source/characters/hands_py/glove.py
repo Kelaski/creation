@@ -118,7 +118,7 @@ HOLDS = {
     # the launcher's can from behind: its base in the palm, fingers over the top
     "can": dict(side=-1, view=0.75, palm=Vector((-0.3, -0.45, 1.0)), thumb=Vector((1.0, -0.1, 0)), at=Vector((0, -0.011, 0.034)), outline=[Vector((0, a, -0.0031 + b)) for a, b in oval(0.0172, 0.0416, 0.0416, 6.0)]),
     "cartridge": dict(side=1, view=0.90, palm=Vector((-0.34, -0.94, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0070, 0)),
-    "shell": dict(side=-1, view=0.90, palm=Vector((0.98, 0.17, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0118, 0)),
+    "shell": dict(side=-1, view=0.90, palm=Vector((0.87, -0.5, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0118, 0)),
     "bat_r": dict(side=1, view=0.80, palm=Vector((0.8, -0.6, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0232, 0)),
     "bat_l": dict(side=-1, view=0.80, palm=Vector((-0.8, -0.6, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0232, 0)),
 }

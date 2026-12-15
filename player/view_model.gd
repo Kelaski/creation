@@ -496,7 +496,7 @@ func _animate(delta: float) -> Array:
 			_flourish = -1.0
 	var at: float = _act.round_progress(frac)
 	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
-	_act.step(delta, at, _full, _show)
+	_act.step(delta, at, _full, _show, _cycle())
 	return WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
 		"reload": at,

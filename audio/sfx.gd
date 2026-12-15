@@ -30,6 +30,8 @@ const GROUP_OF: Dictionary = {
 	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
 	"ar_rip": "handling", "ar_fling": "handling", "ar_seat": "handling", "ar_slap": "handling", "ar_rack": "handling", "ar_bolt": "handling",
 	"ar_grab": "handling_soft", "ar_draw": "handling_soft",
+	"sg_flip": "handling_soft", "sg_shell": "handling_soft", "sg_grab": "handling_soft", "sg_draw": "handling_soft",
+	"sg_seat": "handling", "sg_pump_back": "handling", "sg_pump_home": "handling", "sg_rack": "handling",
 	"gl_open": "handling", "gl_dump": "handling", "gl_thump": "handling", "gl_shove": "handling", "gl_close": "handling",
 	"gl_rattle": "handling_soft", "gl_click": "handling_soft", "gl_draw": "handling_soft", "gl_spin": "handling_soft",
 	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
@@ -74,6 +76,7 @@ func _ready() -> void:
 	streams["thrown"] = _whoosh(rng, 0.3)
 	streams["reload"] = _clicks(rng)
 	_launcher(rng)
+	_shotgun(rng)
 	var own := RandomNumberGenerator.new()  # its own dice, so no other sound changes
 	own.seed = 47
 	_rifle(own)
@@ -343,6 +346,23 @@ func _rifle(rng: RandomNumberGenerator) -> void:
 	streams["ar_rack"] = _layer(_clank(rng, 1300.0, 0.08, 0.45, 0.9), _clank(rng, 1750.0, 0.07, 0.6, 0.6), 0.05)
 	streams["ar_bolt"] = _layer(_layer(_clank(rng, 760.0, 0.16, 0.8, 0.7), _thud(rng, 0.09, 105.0)), _clank(rng, 2700.0, 0.05, 0.4, 0.5), 0.03)
 	streams["ar_draw"] = _layer(_whoosh(rng, 0.18), _clank(rng, 1200.0, 0.07, 0.3, 0.3), 0.1)
+
+
+## The shotgun being worked (WeaponModel.BEATS): a heavy steel slide on two bars, plastic shells with brass ends.
+func _shotgun(rng: RandomNumberGenerator) -> void:
+	streams["sg_flip"] = _layer(_whoosh(rng, 0.2), _layer(_thud(rng, 0.08, 130.0), _clank(rng, 900.0, 0.07, 0.3, 0.3)), 0.12)
+	streams["sg_grab"] = _layer(_thud(rng, 0.09, 140.0), _clank(rng, 760.0, 0.06, 0.35, 0.4))
+	# Brass ticking on the port's rim.
+	streams["sg_shell"] = _layer(_clank(rng, 2900.0, 0.04, 0.4, 0.4), _thud(rng, 0.05, 260.0), 0.015)
+	# The shell shoved up the tube, then caught: a dull knock and a sharp click.
+	streams["sg_seat"] = _layer(_layer(_thud(rng, 0.12, 105.0), _clank(rng, 560.0, 0.08, 0.45, 0.7)), _clank(rng, 2300.0, 0.05, 0.6, 0.7), 0.035)
+	# "Shuck": the slide scraping back into its stop.
+	var back: AudioStreamWAV = _layer(_whoosh(rng, 0.09), _clank(rng, 820.0, 0.09, 0.6, 1.0), 0.03)
+	streams["sg_pump_back"] = _layer(back, _layer(_clank(rng, 470.0, 0.13, 0.7, 0.8), _thud(rng, 0.09, 115.0)), 0.055)
+	streams["sg_rack"] = _layer(_whoosh(rng, 0.1), _layer(_clank(rng, 760.0, 0.1, 0.6, 0.9), _clank(rng, 520.0, 0.1, 0.5, 0.6), 0.035), 0.03)
+	# "Shick": home, and the bolt locking.
+	streams["sg_pump_home"] = _layer(_layer(_clank(rng, 620.0, 0.15, 0.8, 0.9), _thud(rng, 0.13, 92.0)), _clank(rng, 2100.0, 0.05, 0.5, 0.7), 0.025)
+	streams["sg_draw"] = _layer(_whoosh(rng, 0.2), _clank(rng, 950.0, 0.08, 0.3, 0.3), 0.11)
 
 
 ## The launcher being worked (WeaponModel.BEATS): scrap iron, tin cans and a heavy drum.

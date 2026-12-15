@@ -13,6 +13,7 @@ extends Node3D
 const SOUNDS_USED: Array[String] = [
 	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
 	"ar_grab", "ar_rip", "ar_fling", "ar_seat", "ar_slap", "ar_rack", "ar_bolt", "ar_draw",
+	"sg_flip", "sg_shell", "sg_seat", "sg_grab", "sg_pump_back", "sg_pump_home", "sg_rack", "sg_draw",
 	"gl_open", "gl_dump", "gl_thump", "gl_rattle", "gl_shove", "gl_click", "gl_close", "gl_draw", "gl_spin",
 	"hit", "head", "kill", "hurt", "warp", "explosion",
 ]
@@ -47,6 +48,7 @@ const G_BLAST: StringName = &"fx_blast"
 var link_beams: LinkBeams
 ## Spent casings (made in attach).
 var casings: Casings
+var shells: Casings  ## the shotgun's
 var tracer_speed: float = TRACER_SPEED  ## a check slows it to watch one fly
 var _recoils: Dictionary = {}  ## player instance id -> RecoilState (your own shots only)
 var _tracers: Array[Tracer] = []  ## streaks in flight, moved in _process
@@ -89,6 +91,8 @@ func attach(c: Combat) -> void:
 		casings = Casings.new()
 		casings.name = &"Casings"
 		add_child(casings)
+		shells = Casings.shells()
+		add_child(shells)
 	if not combat.registered.is_connected(_bind_player):
 		combat.registered.connect(_bind_player)
 		combat.shot_fx.connect(_on_shot_fx)
@@ -133,7 +137,8 @@ func _on_fired(weapon_id: String, p: Player) -> void:
 		p.view_model.raise_for_shot()
 	if weapon_id != "bat":
 		_flash(p, weapon_id)
-		_eject(p, weapon_id)
+		if not WeaponModel.EJECT_BEAT.has(weapon_id):
+			_eject(p, weapon_id)
 	if local:
 		Sfx.play(weapon_id)
 		if weapon_id in ["ar", "shotgun", "sniper"]:
@@ -148,6 +153,8 @@ func _on_fired(weapon_id: String, p: Player) -> void:
 func _on_beat(sound: String, p: Player, own: bool) -> void:
 	if own != _is_local(p) or not p.life.alive:
 		return
+	if sound == WeaponModel.EJECT_BEAT.get(p.weapon.weapon_id, "-"):
+		_eject(p, p.weapon.weapon_id)
 	if own:
 		Sfx.play(sound)
 	else:
@@ -286,7 +293,7 @@ func _eject(p: Player, weapon_id: String) -> void:
 		# Weapon FOV that is far out to the side, and the casing is drawn in the world from there on.
 		var eye: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() != null else p.motor.eye_position()
 		at = eye + (at - eye).normalized() * maxf(OWN_CASING_DISTANCE, at.distance_to(eye))
-	casings.eject(at, gun.global_basis.orthonormalized(), p.velocity)
+	(shells if weapon_id == "shotgun" else casings).eject(at, gun.global_basis.orthonormalized(), p.velocity)
 
 
 ## Your own shot's tracers: a world ray along each direction of the shot, from your eye.

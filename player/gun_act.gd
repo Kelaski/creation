@@ -68,7 +68,8 @@ func ended(full: bool) -> void:
 ## Whether the reload keeps the gun in its held tilt (WeaponModel.HOLD): not when the tracks of a
 ## whole reload open and shut it themselves.
 func holds(full: bool) -> bool:
-	return not (full and (WeaponModel.FULL.get(_id, {}) as Dictionary).has("swing"))
+	var whole: Dictionary = WeaponModel.FULL.get(_id, {}) as Dictionary
+	return not (full and (whole.has("swing") or whole.has("hold")))
 
 
 ## The round's progress as its tracks take it (the first one starts late).
@@ -77,10 +78,12 @@ func round_progress(frac: float) -> float:
 
 
 ## One frame on: `reload` the progress its tracks are at (-1 none), `full` the whole magazine at once,
-## `show` the gun's other move.
-func step(delta: float, reload: float, full: bool, show: GunShow) -> void:
+## `show` the gun's other move, `cycle` the time since the last shot over the time between shots.
+func step(delta: float, reload: float, full: bool, show: GunShow, cycle: float = INF) -> void:
 	_move.step(delta)
 	_land((&"empty" if empty else &"tac") if WeaponModel.RELOAD.has(_id) else (&"full" if full else &"round"), reload)
+	if reload < 0.0 and cycle < 1.5:
+		_land(&"cycle", cycle)
 	_land(_move.kind(), _move.progress())
 	_land(show.kind(), show.progress())
 	var open: Dictionary = (WeaponModel.SHOWS[GunShow.OPEN] as Dictionary).get(_id, {}) as Dictionary

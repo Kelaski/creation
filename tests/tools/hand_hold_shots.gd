@@ -12,7 +12,7 @@ const TILE: Vector2i = Vector2i(620, 520)
 const HOLDS: Array = [
 	["ar", "grip", &"R", {}], ["ar", "front", &"L", {}], ["ar", "mag", &"L", {"reload": 0.14, "empty": false}], ["ar", "mag_new", &"L", {"reload": 0.5, "empty": false}],
 	["ar", "base", &"L", {"reload": 0.67, "empty": false}], ["ar", "rack", &"R", {"reload": 0.72, "empty": true}],
-	["shotgun", "grip", &"R", {}], ["shotgun", "pump", &"L", {}], ["shotgun", "shell", &"L", {"reload": 0.3, "hold": 1.0}],
+	["shotgun", "grip", &"R", {}], ["shotgun", "pump", &"L", {}], ["shotgun", "shell", &"L", {"reload": 0.28, "hold": 1.0}], ["shotgun", "push", &"L", {"reload": 0.6, "hold": 1.0}], ["shotgun", "push_in", &"L", {"reload": 0.77, "hold": 1.0}],
 	["sniper", "grip", &"R", {}], ["sniper", "front", &"L", {}], ["sniper", "bolt", &"R", {"reload": 0.25, "empty": true}], ["sniper", "round", &"R", {"reload": 0.45, "empty": true}],
 	["gl", "grip", &"R", {}], ["gl", "front", &"L", {}],
 	["gl", "can", &"L", {"reload": 0.36, "hold": 1.0}], ["gl", "push", &"L", {"reload": 0.5, "hold": 1.0}],
