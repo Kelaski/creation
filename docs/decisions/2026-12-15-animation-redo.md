@@ -10,7 +10,10 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | Style | **Fast and punchy with some character, like The Finals**, in your own view. Reload times don't change. Rejected: goofy and exaggerated (big gestures block the fight); realistic and restrained | keter (recommended) | playtests |
 | What others see | **The same gun animations you see**: same action, parts, hands and timing, the sprint carry, the draw, the inspect and the bat's twirl included. Body movement clips keep the exaggerated style of 12-08. Rejected: the gun's own, different poses in third person (today the shotgun's reload tilt is cut to 30%, the sprint carry and twirl don't show, and the bat rests and swings differently) | keter | — |
 | New animations | **A draw when you spawn, and an inspect key.** Firing, aiming or reloading cancels either at once; neither ever delays a shot. Rejected: the draw only; neither | keter (recommended) | — |
+| Hands in first person | **Simple cartoon mitts with a thumb and a closed grip**, replacing the balls of `2026-12-03-view-hands.md` (still in your color, still no arms). Rejected: smaller balls; the same balls (they cover the bolt, the grenade and the charging handle in reloads) | keter, round 2: "all recommended" | the player character pass |
+| Inspect key | **V, rebindable.** Rejected: holding Reload (could start a reload by accident). On the bat, Reload keeps doing the twirl | keter (recommended) | — |
 | Order | **One gun per round, a clip for keter to approve before the next**: launcher, rifle, shotgun, sniper, bat. Rejected: all five, then one review | keter (recommended) | — |
 
 ## Open / deferred
-- The look of the first-person hands, and the inspect key: round 2.
+- Which mitt: keter picks from sketches.
+- What body clips change: settled when the guns are done.
