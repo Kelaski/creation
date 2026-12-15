@@ -44,8 +44,20 @@ func _health_bar() -> void:
 	_p.health.apply(40.0, 100.0)
 	await get_tree().process_frame
 	var h: HealthAmmo = _hud.health_ammo
-	_check(is_equal_approx(h.health_bar.value, 40.0) and is_equal_approx(h.health_bar.max_value, 100.0), "Health.changed sets the bar (%s/%s)" % [h.health_bar.value, h.health_bar.max_value])
-	_check("40" in h.hp_label.text, "health text shows 40 (%s)" % h.hp_label.text)
+	_check(is_equal_approx(h.health_fraction(), 0.4), "Health.changed sets the bar (%s)" % h.health_fraction())
+	_check(h.hp_text() == "40", "health text shows 40 (%s)" % h.hp_text())
+	_check(not h.is_low(), "40 of 100 is not low health")
+	_p.health.apply(20.0, 100.0)
+	_check(h.is_low(), "20 of 100 is low health: the bar goes red")
+	_p.health.apply(40.0, 100.0)
+	# One bar at the bottom middle, about a quarter of the screen wide (docs/decisions/2026-12-13-hud-ui-direction.md).
+	var r: Rect2 = h.get_global_rect()
+	var screen: Vector2 = h.get_viewport_rect().size
+	_check(absf(r.get_center().x - screen.x * 0.5) < 1.0 and r.end.y > screen.y - 60.0, "the bar is at the bottom middle (%s of %s)" % [r, screen])
+	_check(absf(r.size.x * 1.2 - 500.0) < 1.0, "the bar is 500 px wide at 1080p (%.0f)" % (r.size.x * 1.2))
+	var slot: Rect2 = _hud.ability_bar.slot_rect()
+	slot.position += _hud.ability_bar.global_position
+	_check(slot.get_center().distance_to(r.get_center()) < 1.0, "the ability's slot is in the middle of the bar (%s, %s)" % [slot.get_center(), r.get_center()])
 
 
 func _ammo_and_reload() -> void:
@@ -54,12 +66,25 @@ func _ammo_and_reload() -> void:
 	w.ammo = 7
 	w.reloading = 0.0
 	await get_tree().process_frame
-	_check(h.ammo_label.text == "7", "ammo counter follows the weapon (%s)" % h.ammo_label.text)
-	_check(not h.reload_bar.visible, "reload bar hidden when not reloading")
+	_check(h.ammo_text() == "7" and h.mag_text() == "/ %d" % w.stats().mag, "ammo counter follows the weapon (%s %s)" % [h.ammo_text(), h.mag_text()])
+	_check(h.weapon_text() == Weapons.display_name(w.weapon_id).to_upper(), "the weapon's name is in the bar (%s)" % h.weapon_text())
+	_check(h.reload_fraction() < 0.0, "no reload fill when not reloading")
 	w.reloading = w.reload_time() * 0.5
 	await get_tree().process_frame
-	_check(h.reload_bar.visible and absf(h.reload_bar.value - 0.5) < 0.01, "reload bar half full (%s)" % h.reload_bar.value)
+	_check(absf(h.reload_fraction() - 0.5) < 0.01, "reload fill half way (%s)" % h.reload_fraction())
 	w.reloading = 0.0
+	var was: String = w.weapon_id
+	w.weapon_id = "bat"
+	await get_tree().process_frame
+	_check(h.ammo_text() == "" and h.weapon_text() != "", "the bat shows its name and no count")
+	w.weapon_id = was
+	for id: String in Loadout.weapons():  # every gun's name fits left of its count
+		w.weapon_id = id
+		w.refill()
+		await get_tree().process_frame
+		_check(h.weapon_name_fits(), "%s fits in the bar" % h.weapon_text())
+	w.weapon_id = was
+	w.refill()
 
 
 func _hit_marker_and_numbers() -> void:
@@ -68,6 +93,7 @@ func _hit_marker_and_numbers() -> void:
 	_check(not m.is_active() and n.count() == 0, "nothing shown before a hit")
 	_combat.hit_confirmed.emit(2, 25.0, false, false)
 	_check(m.is_active() and not m.head, "hit shows the marker, body variant")
+	_check(is_zero_approx(_hud.health_ammo.kill_flash()), "a hit doesn't flash the bar")
 	_check(n.count() == 1, "one damage number (%d)" % n.count())
 	var body_px: int = (n.get_child(0) as Label).get_theme_font_size(&"font_size")
 	_check(body_px == 9, "damage numbers: small by default, 125%% of 7 px (%d)" % body_px)
@@ -78,6 +104,7 @@ func _hit_marker_and_numbers() -> void:
 	_check(head_px > body_px and head_px <= 10, "a headshot's is a little bigger (%d)" % head_px)
 	_combat.hit_confirmed.emit(2, 80.0, false, true)
 	_check(m.kill, "kill flag reaches the marker")
+	_check(_hud.health_ammo.kill_flash() > 0.0 and _hud.ability_bar.passive_pop() > 0.0, "a kill flashes the bar's edge and pops the passive's count")
 	# The HUD tab's size slider, applied to the very next number.
 	GameSettings.set_value(&"damage_number_size", 3.0)
 	_combat.hit_confirmed.emit(2, 25.0, false, false)
@@ -275,13 +302,15 @@ func _ability_bar() -> void:
 	await get_tree().process_frame  # draws the tether once
 	sl.link_on = false
 	_check(not bar.tethered(), "ability bar: no tether once the link breaks")
+	for id: String in Loadout.actives():
+		_check(id == "" or AbilityIcon.of(id) != null, "ability bar: %s has its own icon" % id)
 	_duration_fill(bar, sl)
 	sl.active = old_a
 	sl.passive = old_p
 
 
-## Abilities with a duration fill the slot counter-clockwise from 12 o'clock while they run; the
-## cooldown sweep starts once it is up.
+## Abilities with a duration show an orange band in the slot that empties while they run; the
+## cooldown's dark band starts once it is up.
 func _duration_fill(bar: AbilityBar, sl: AbilitySlots) -> void:
 	var hider := load("res://abilities/active/hider.tres") as HiderAbility
 	sl.active = hider
@@ -318,8 +347,15 @@ func _duration_fill(bar: AbilityBar, sl: AbilitySlots) -> void:
 	sl.link_on = true
 	_check(is_equal_approx(bar.duration_fraction(), 1.0), "ability bar: a link (no time limit) shows full")
 	sl.link_on = false
-	var a: Vector2 = AbilityBar.fill_angles(0.25)
-	_check(is_equal_approx(a.x, -PI * 0.5) and is_equal_approx(a.y, -PI), "ability bar: the fill grows counter-clockwise from 12 o'clock (%s)" % a)
+	sl.active = hider
+	_check(is_zero_approx(bar.time_left_fraction()), "ability bar: no band while nothing runs")
+	sl.invis_t = hider.time * 0.75
+	_check(is_equal_approx(bar.time_left_fraction(), 0.75), "ability bar: the band empties with the time left (%.2f)" % bar.time_left_fraction())
+	sl.invis_t = 0.0
+	sl.active = load("res://abilities/active/interlink.tres") as Ability
+	sl.link_on = true
+	_check(is_equal_approx(bar.time_left_fraction(), 1.0), "ability bar: a link (no time limit) keeps it full")
+	sl.link_on = false
 
 
 ## Your own Bubble up: a soft vignette round the screen in the bubble's color, flashing on a hit.
@@ -531,7 +567,7 @@ func _rebind_after_free() -> void:
 	_hud.bind(_p)
 	await get_tree().process_frame
 	_p.health.apply(55.0, 100.0)
-	_check(is_equal_approx(_hud.health_ammo.health_bar.value, 55.0), "rebinding after the old player was freed follows the new Health")
+	_check(is_equal_approx(_hud.health_ammo.health_fraction(), 0.55), "rebinding after the old player was freed follows the new Health")
 
 
 func _mouse_filters(n: Node) -> void:
@@ -809,15 +845,15 @@ func _name_tags() -> void:
 
 ## Interface > Sizes: the HUD size grows the panels around their corner; the crosshair keeps its size.
 func _sizes() -> void:
-	var hp := _hud.health_ammo.get_node(^"HealthPanel") as Control
+	var hp := _hud.bottom_bar
 	var before: Rect2 = hp.get_global_rect()
-	var corner: Vector2 = before.position + Vector2(0, before.size.y)
+	var corner: Vector2 = before.position + Vector2(before.size.x * 0.5, before.size.y)
 	GameSettings.set_value(&"size_hud", 1.4)
 	GameSettings.set_value(&"size_scoreboard", 0.7)
 	await get_tree().process_frame
 	var r: Rect2 = hp.get_global_rect()
-	_check(is_equal_approx(hp.scale.x, 1.4) and (r.position + Vector2(0, r.size.y)).distance_to(corner) < 1.0,
-			"HUD size grows the health panel around its bottom-left corner (%s -> %s)" % [before, r])
+	_check(is_equal_approx(hp.scale.x, 1.4) and (r.position + Vector2(r.size.x * 0.5, r.size.y)).distance_to(corner) < 1.0,
+			"HUD size grows the bar around the bottom middle (%s -> %s)" % [before, r])
 	_check(is_equal_approx(_hud.scoreboard.scale.x, 0.7) and is_equal_approx(_hud.crosshair.scale.x, 1.0),
 			"the scoreboard has its own size; the crosshair keeps its own")
 	GameSettings.set_value(&"size_hud", 1.0)

@@ -60,6 +60,7 @@ const SERVER_FAIL_MARK: String = "the server could not start: "  ## in the serve
 static var running: bool = false
 
 var _screen: Control
+var _menu_map: MenuMap
 var _match: NetTestMap
 var _pause: PauseMenu
 var _settings_ui: SettingsScreen
@@ -109,6 +110,8 @@ func _ready() -> void:
 	NetSession.steam.party_invited.connect(_on_party_invited)
 	NetSession.steam.party_join_requested.connect(NetSession.party.accept)
 	NetSession.party.follow.connect(_on_party_follow)
+	_menu_map = MenuMap.new()  # the live map behind the menus
+	add_child(_menu_map)
 	show_main_menu()
 	_start_from_args()
 
@@ -493,6 +496,7 @@ func join_steam(lobby_id: int) -> void:
 func load_match() -> void:
 	if _match != null:
 		return
+	_menu_map.stop()  # one map at a time
 	_match = MATCH_SCENE.instantiate() as NetTestMap
 	_match.name = &"Match"
 	_match.configure(Lobby.settings, Lobby.roster)
@@ -592,6 +596,7 @@ func free_match() -> void:
 		return
 	_match.free()
 	_match = null
+	_menu_map.start()
 	_update_menu_state()
 
 

@@ -7,8 +7,8 @@ const MAX_ROWS: int = 5
 const ROW_LIFE: float = 6.0
 const FADE_TIME: float = 0.6
 
-@export var font_size: int = 18
-@export var head_color: Color = Color(1, 0.85, 0.2)
+@export var font_size: int = 17
+@export var head_color: Color = GameTheme.ACCENT.lightened(0.15)
 
 
 func _ready() -> void:
@@ -16,11 +16,7 @@ func _ready() -> void:
 
 
 func add_kill(killer: int, victim: int, weapon: String, head: bool) -> void:
-	var row := Label.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_font_size_override("font_size", font_size)
-	row.add_theme_constant_override("outline_size", 6)
-	row.add_theme_color_override("font_outline_color", Color.BLACK)
+	var row: Label = GameTheme.hud_label("", font_size)  # plain text with a soft shadow, no panel
 	row.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var victim_name: String = PlayerNames.display_name(victim)
 	var robot: String = ScrapyardMatch.robot_name(weapon)
@@ -31,7 +27,7 @@ func add_kill(killer: int, victim: int, weapon: String, head: bool) -> void:
 	else:
 		row.text = "%s  [%s]%s  %s" % [PlayerNames.display_name(killer), Weapons.display_name(weapon), " (HS)" if head else "", victim_name]
 	if head:
-		row.modulate = head_color
+		row.add_theme_color_override(&"font_color", head_color)
 	row.set_meta(&"life", ROW_LIFE)
 	add_child(row)
 	while get_child_count() > MAX_ROWS:

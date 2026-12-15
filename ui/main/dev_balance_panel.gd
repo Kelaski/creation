@@ -44,7 +44,7 @@ func _init() -> void:
 	offset_top = 0.0
 	offset_bottom = 0.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.BG, GameTheme.LINE, 1, 16))
+	add_theme_stylebox_override(&"panel", GameTheme.plate(GameTheme.SOLID, 16))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 8)
 	add_child(box)

@@ -11,6 +11,8 @@ licensed; the license texts are in `LICENSES/`.
 | superpowers (superpowers-marketplace) | 7.0.2 | github.com/obra/superpowers | LICENSES/superpowers.txt |
 | andrej-karpathy-skills (karpathy-skills) | 1.0.0 | github.com/forrestchang/andrej-karpathy-skills | LICENSES/andrej-karpathy-skills.txt |
 | blender-skills (commit 6a3a46f, skills v1.2.0) | 1.2.0 | github.com/EL4CTEO/blender-skills | LICENSES/blender-skills.txt |
+| game-agent-skills (commit 646bdca) | 0.2.0 | github.com/TayHD/game-agent-skills | LICENSES/game-agent-skills.txt (MIT-0) |
+| blender-agent-studio (commit 3f4fc0a) | - | github.com/ifBars/blender-agent-studio | LICENSES/blender-agent-studio.txt |
 
 As project skills they load under bare names (`godot-grill`, `brainstorming`),
 not the plugin-prefixed names (`godot-prompter:godot-grill`,
@@ -30,6 +32,8 @@ Pruned 2026-12-06 to cut context use: skills for C#, XR, mobile, web, GDExtensio
 - **superpowers:** `brainstorming`, `executing-plans`, `finishing-a-development-branch`, `receiving-code-review`, `requesting-code-review`, `systematic-debugging`, `test-driven-development`, `using-git-worktrees`, `verification-before-completion`, `writing-plans`
 - **andrej-karpathy-skills:** `karpathy-guidelines`
 - **blender-skills:** `blender-core`, `blender-asset-qa`, `blender-hardsurface-modeling`, `blender-character-rigging`, `blender-animation`
+- **game-agent-skills:** `first-person-weapon-animation`
+- **blender-agent-studio:** `blender-animation-workflow`
 
 ## blender-skills notes
 
@@ -40,3 +44,10 @@ Left out on purpose: Unity/Unreal/Roblox/web export and optimization (`blender-e
 `blender-export-pipelines` itself is left out, but its `glb_summary()` read-back check was copied into `assets/source/buildings/blockout_py/lib.py` as `glb_summary()` / `check_glb()`, which every generator export calls.
 
 To update, copy the newer `skills/<name>/` folders over these, re-apply the routing-table edit, and read the diff for network calls before committing.
+
+## Animation skills notes
+
+Added 2026-12-15 (keter picked both). Each skill's files were read in full. Both are adapted, so don't copy a newer version over them: read the upstream diff and carry over what fits.
+
+- `first-person-weapon-animation` (one file, text only) was written for Unreal with a full first-person body. Rewritten around `WeaponModel`, `ViewModel` and `ViewHands`. Kept: gun-first order, reload anatomy, procedural layers, the bob clock lesson, feel-bug method. Left out: the Unreal rig, sockets and export steps, finger checks (our hands are balls), and the review page, blind critics and stamps.
+- `blender-animation-workflow` is one skill of a plugin; the plugin, its MCP server and its Blender addon are not used. Left out: the Mixamo workflow and its import script (player clips are keyframed, `2026-12-08-player-animations`), the shared agent guidance (`astra-workflow.md`, it overlaps CLAUDE.md), and the sitting, first-person hand and clothing parts.
