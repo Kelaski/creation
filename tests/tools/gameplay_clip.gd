@@ -6,7 +6,7 @@ extends Node
 ##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir> [--show | --reloads] [--weapon=ar]
 ## --show records the launcher's animations instead, twice over: "mine" in your own view and "others"
 ## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload one at a time, then one from
-## empty; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot.
+## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
@@ -136,6 +136,9 @@ func _play(targets: Array) -> void:
 func _moves(part: String, at: Vector3, targets: Array) -> void:
 	_look_at(targets[0])
 	await _wait(0.8)
+	if _gun["weapon"] == "shotgun":
+		await _moves_shells(part, at)
+		return
 	if _gun["weapon"] != "gl":
 		await _moves_magazine(part, at)
 		return
@@ -233,6 +236,49 @@ func _moves_magazine(part: String, at: Vector3) -> void:
 	await _wait(2.9)
 	await _hold(&"fire", 0.4)
 	await _wait(0.6)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
+	_stop()
+
+
+## The same for the shotgun: every shot pumped, two shells put back one by one, then all six from empty.
+func _moves_shells(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	for i: int in 2:
+		await _tap(&"fire")
+		await _wait(1.1)
+	await _wait(0.2)
+	await _tap(&"reload")
+	await _wait(2.7)
+	if _beside:
+		(_main.get_node(RELAY) as InspectRelay).req_inspect()
+	else:
+		_p.view_model.inspect()
+	await _wait(3.3)
+	_goal.x += PI
+	await _wait(0.4)
+	await _hold(&"move_forward", 1.5)
+	_goal.x += PI
+	await _wait(0.6)
+	Input.action_press(&"ads")
+	await _wait(0.5)
+	await _tap(&"fire")
+	await _wait(1.1)
+	Input.action_release(&"ads")
+	await _wait(0.2)
+	while _p.weapon.ammo > 0:
+		await _tap(&"fire")
+		await _wait(0.97)
+	await _tap(&"reload")
+	await _wait(4.1)
+	await _tap(&"fire")
+	await _wait(1.3)
 	var wav: AudioStreamWAV = _record.get_recording()
 	_record.set_recording_active(false)
 	if wav != null:

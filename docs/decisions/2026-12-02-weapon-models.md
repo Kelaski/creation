@@ -28,6 +28,7 @@ Replaces the placeholder boxes (`player/weapon_placeholder.gd`), per `2026-11-11
 | First-person size | Guns draw at `WeaponModel.VIEW_SCALE` (0.7 to 0.9) and the rifle and shotgun hip holds sit a little lower right; reloads of the shotgun and sniper point the muzzle down | User, 2026-12-07 ("they take up lots of screen space") | — |
 
 ## Shotgun feel (2026-12-07)
+- *(The reload's pose, muzzle down and rolled over low, is replaced by `2026-12-15-animation-redo.md`; the stroke and the single kick stay.)*
 - *(Replaced by `2026-12-14-view-model-hold.md`.)* Carried at a run the shotgun sits well down, only a bit showing at every Weapon FOV (User: "running with the shotgun still takes up a lot of bottom screen space").
 - Each shell is shoved home with a kick of the gun, and the pump racks hard (User: "the reload isnt as impactful").
 - Each shell is pressed half into the port, slid forward along the gun toward the tube under the barrel, then shoved in, like the first reload animation (User: "Have the reload slide the shell into the barrel and along the gun").
