@@ -214,6 +214,16 @@ func muzzle() -> Node3D:
 	return _model.get_node_or_null(^"Muzzle") as Node3D
 
 
+## A shot is about to be drawn: a gun still lowered from a sprint comes up now, not over the next
+## frames, so the shot leaves a barrel that points at the crosshair (sprint_shot_check).
+func raise_for_shot() -> void:
+	if not _local or _chest_w <= 0.0:
+		return
+	_chest_w = 0.0
+	_sprint_for = 0.0
+	_process(0.0)
+
+
 ## PlayerEvents.fired on your own player.
 func on_fired() -> void:
 	_kick = 1.0

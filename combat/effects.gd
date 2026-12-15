@@ -125,6 +125,8 @@ func _muzzle_pos(p: Player) -> Vector3:
 
 func _on_fired(weapon_id: String, p: Player) -> void:
 	var local: bool = _is_local(p)
+	if local:
+		p.view_model.raise_for_shot()
 	if weapon_id != "bat":
 		_flash(p, weapon_id)
 		_eject(p, weapon_id)

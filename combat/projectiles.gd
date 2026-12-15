@@ -41,6 +41,7 @@ func spawn_grenade(id: int, shooter: int, start: Vector3, vel: Vector3, spawn_ti
 	_step_grenade(g, int(now_tick.call()))
 	var p: Player = combat.player_of(shooter) if combat != null else null
 	if p != null and _grenades.has(id):
+		p.view_model.raise_for_shot()  # nothing on other players' guns
 		g.draw_from(p.shot_from())
 
 
