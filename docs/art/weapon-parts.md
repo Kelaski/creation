@@ -55,6 +55,15 @@ Fixed: `Fixed_Frame`, `Fixed_TopRails`, `Fixed_Barrel`, `Fixed_FrontGrip`, `Fixe
 
 The grenade in flight (`grenade.glb`, a tin can bomb) is one piece, one model for everyone.
 
+## Bat
+
+| Moving part | How it moves | Far |
+|---|---|---|
+| `Blade` | spins freely either way about its bolt (the x axis) in the slot | yes |
+| `Tag` | swings about the eye screw in the knob (x and y axes, up to 60 degrees) | |
+
+Fixed: `Fixed_Wood`, `Fixed_Cage`, `Fixed_Nails`, `Fixed_Wire`, `Fixed_Grip`, `Fixed_Eye`.
+
 ## Still to come
 
-The bat and rifle get the same split in their own rounds.
+The rifle gets the same split in its own round.

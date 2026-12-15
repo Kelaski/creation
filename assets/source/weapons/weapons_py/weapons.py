@@ -37,7 +37,7 @@ COLORS.update({
 S["parts"] = {}
 # Guns rebuilt to the photo statue's standard (keter, 2026-12-13), one at a time, each in its own file
 # on gunkit.py: smooth continuous pieces, painted wear as vertex colors. The rest wait their turn.
-REBUILT = ["shotgun", "sniper", "gl", "grenade"]
+REBUILT = ["shotgun", "sniper", "gl", "grenade", "bat"]
 ONE_SIZE = {"grenade"}      # nobody holds it: one model, for everyone
 
 
@@ -692,34 +692,6 @@ def gl():
     empty("DrumHinge", (-0.07, -0.075, -0.07))
     muzzle(-0.52, 0.02)
     return {"Drum": c, "Round": (0.0, 0.0, 0.0)}
-
-
-def bat():
-    # A taped-up wooden bat with nails through the end, a crack and a bottle-cap sticker.
-    cone((0.0, 0.0, 0.03), (0.0, 0.0, -0.4), 0.021, 0.03, "bat_wood", sides=16)
-    cone((0.0, 0.0, -0.4), (0.0, 0.0, -0.74), 0.03, 0.05, "bat_wood", sides=16)
-    cone((0.0, 0.0, -0.74), (0.0, 0.0, -0.78), 0.05, 0.04, "bat_wood", sides=16)
-    tb((0.0, 0.0, 0.03), (0.0, 0.0, 0.055), 0.03, "wood_gun_dk", sides=16)   # knob
-    for k in range(5):                                                        # grip tape
-        tb((0.0, 0.0, 0.02 - k * 0.04), (0.0, 0.0, -0.012 - k * 0.04), 0.024 + k * 0.0006, "grip", sides=16)
-    bx((0.0, -0.03, -0.19), (0.008, 0.02, 0.002), "grip", pitch=20)          # loose tape end
-    for k, a in enumerate((20, 110, 200, 290)):                               # grain streaks
-        t = math.radians(a)
-        r0, r1 = 0.03, 0.047
-        bx((0.98 * r1 * math.cos(t), 0.98 * r1 * math.sin(t), -0.625 + k * 0.02), (0.002, 0.002, 0.07), "wood_gun", roll=a)
-    tb((0.0, 0.0, -0.55), (0.0, 0.0, -0.59), 0.046, "tape", sides=16)        # duct tape band
-    bx((0.0, 0.035, -0.57), (0.012, 0.012, 0.002), "tape", pitch=60)
-    bx((0.04, 0.012, -0.67), (0.002, 0.003, 0.05), "wood_gun_dk", yaw=8)      # crack
-    for k, (yaw, z) in enumerate(((0, -0.66), (60, -0.7), (130, -0.64), (190, -0.69), (250, -0.72), (310, -0.67), (35, -0.75))):
-        t = math.radians(yaw)
-        a = (0.03 * math.cos(t), 0.03 * math.sin(t), z)
-        b = (0.085 * math.cos(t), 0.085 * math.sin(t), z + 0.012)
-        tb(a, b, 0.004, "nail", sides=6)
-        bl(b, 0.007, "nail", rings=3, sides=8)
-    tb((0.0, 0.03, -0.32), (0.0, 0.033, -0.32), 0.012, "acc_gl", sides=12)    # bottle cap
-    bx((0.033, 0.0, -0.32), (0.002, 0.012, 0.045), "sticker")                 # brand label
-    muzzle(-0.8, 0.0)
-    return {}
 
 
 def grenade():

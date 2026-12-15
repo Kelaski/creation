@@ -32,6 +32,7 @@ PIERCE_OK = {
 # Slits that are meant to be there: (gun, material A, material B) in either order.
 GAP_OK = {
     ("ar", "bk_gun_dk", "bk_gun_lt"),   # the trigger's clearance over its guard
+    ("bat", "bk_bt_wire", "bk_bt_wood"), ("bat", "bk_bt_wire", "bk_bt_wire"),   # the wire's twisted tail stands off the wood
 }
 # Each moving part's motion from rest, as (rotation about z in degrees, translation) keys about its
 # pivot, sampled in between (WeaponModel CYCLE/RELOAD/FULL tracks and the drum swing).
@@ -40,6 +41,7 @@ MOTION = {
     "sniper": {"Bolt": [(0.0, (0.0, 0.0, 0.0)), (65.0, (0.0, 0.0, 0.0)), (65.0, (0.0, 0.0, 0.08))]},
     "ar": {"Charge": [(0.0, (0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, 0.075))]},
     "gl": {"Drum": "swing", "Crane": "swing"},
+    "bat": {"Blade": "spin"},
 }
 
 
@@ -194,6 +196,9 @@ def clips(wid, pieces, pivots):
             for k in range(0, 13):
                 a = math.radians(60.0 * k / 12.0)
                 poses.append(("swing %d deg" % round(60.0 * k / 12.0), Matrix.Translation(hinge) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation(-hinge)))
+        elif motion == "spin":       # a wheel about the x axis: a full turn
+            for k in range(0, 24):
+                poses.append(("spin %d deg" % (15 * k + k % 4 * 4), Matrix.Translation(pv) @ Matrix.Rotation(math.radians(15 * k + k % 4 * 4), 4, "X") @ Matrix.Translation(-pv)))
         else:
             for (r0, t0), (r1, t1) in zip(motion, motion[1:]):
                 for k in range(0, 11):

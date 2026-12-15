@@ -47,3 +47,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Launcher shape and grenade (keter, 2026-12-15: "build B")
 
 **B, pipe launcher**: a welded plate box, a drum of six pipes on a swing-out arm, drain-pipe barrel with bolted flanges, hammer-handle front grip, shovel-handle stock. Its grenade is a **tin can bomb**. Not chosen: A (riot revolver with fat shells), C (blunderbuss with iron ball bombs).
+
+## Bat shape (keter, 2026-12-15: "go B")
+
+**B, saw blade**: the wooden bat with a circular saw blade let into a slot in its barrel, turning on a bolt between two bent steel cheeks, a clamp at each end of the slot, leather strap. Not chosen: A (nails and barbed wire), C (sawn-open metal bat with rebar spikes).
