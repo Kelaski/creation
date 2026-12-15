@@ -34,9 +34,10 @@ func _init() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	add_child(row)
-	clock = _label(22, row)
-	target = _label(14, row)
-	status = _label(16, self)
+	clock = _label(24, row)
+	target = _label(15, row)
+	target.add_theme_color_override(&"font_color", GameTheme.MUTED)
+	status = _label(17, self)
 	_tiles = HBoxContainer.new()
 	_tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -154,11 +155,8 @@ func _clock_text(ticks: int, rate: int) -> String:
 
 
 func _label(font_size: int, parent: Control) -> Label:
-	var l := Label.new()
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l: Label = GameTheme.hud_label("", font_size)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_constant_override("outline_size", 5)
 	parent.add_child(l)
 	return l

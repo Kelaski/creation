@@ -30,6 +30,7 @@ const ADS_HIDES_CROSSHAIR: float = 0.5
 @onready var crosshair: Crosshair = %Crosshair
 @onready var scope: ScopeOverlay = %ScopeOverlay
 @onready var hit_marker: HitMarker = %HitMarker
+@onready var bottom_bar: Control = %BottomBar  ## holds HealthAmmo and the AbilityBar over it
 @onready var health_ammo: HealthAmmo = %HealthAmmo
 @onready var kill_feed: KillFeed = %KillFeed
 @onready var damage_numbers: DamageNumbers = %DamageNumbers
@@ -111,6 +112,9 @@ func _ready() -> void:
 
 func _on_hit_confirmed(victim: int, amount: float, head: bool, kill: bool) -> void:
 	hit_marker.show_hit(head, kill)
+	if kill:
+		health_ammo.on_kill()
+		ability_bar.on_kill()
 	var v: Player = combat.player_of(victim) if combat != null else null
 	if v != null:
 		damage_numbers.spawn(amount, head, kill, v.global_position, true)
@@ -148,8 +152,7 @@ func _on_scores_changed() -> void:
 ## to. Not the crosshair, minimap, damage numbers or name tags (they have their own sizes).
 func _apply_sizes() -> void:
 	var hud: float = float(GameSettings.value(&"size_hud"))
-	for c: Control in [_readout, kill_feed, ffa_bar, ability_bar, health_ammo.get_node(^"HealthPanel"),
-			health_ammo.get_node(^"AmmoPanel"), tag_hud.get_node(^"Clock"), tag_hud.get_node(^"PhaseText"),
+	for c: Control in [_readout, kill_feed, ffa_bar, bottom_bar, tag_hud.get_node(^"Clock"), tag_hud.get_node(^"PhaseText"),
 			tag_hud.get_node(^"Scores"), tag_hud.get_node(^"Announce")]:
 		MenuFrame.around_anchor(c, hud)
 	MenuFrame.around_anchor(scoreboard, float(GameSettings.value(&"size_scoreboard")))

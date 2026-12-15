@@ -16,6 +16,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	NetworkTime._tickrate = roundi(1.0 / DT)
 	get_tree().root.size = Vector2i(1920, 1080)
+	GameSettings.apply_ui_scale()
 	var arena: Node3D = ARENA.instantiate() as Node3D
 	add_child(arena)
 	var combat := Combat.new()
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_p.slots.uav_t = 60.0  # your UAV shows the enemy
 	for i: int in 20:
 		await get_tree().process_frame
+	await _bar_shots(combat)
 	await _weapon_shots(combat)
 	var s: AbilitySlots = _p.slots
 	var hider := load("res://abilities/active/hider.tres") as HiderAbility
@@ -88,6 +90,53 @@ func _ready() -> void:
 	await _shot("death_screen")
 	mate.free()
 	_finish()
+
+
+## The bottom bar's states: ready, low health, a reload, cooling, running, a kill, every weapon.
+func _bar_shots(combat: Combat) -> void:
+	var s: AbilitySlots = _p.slots
+	var w: PlayerWeapon = _p.weapon
+	s.uav_t = 0.0
+	s.active = load("res://abilities/active/grapple.tres") as Ability
+	s.passive = load("res://abilities/passive/killstreak.tres") as Ability
+	s.streak = 3
+	for k: int in 3:
+		combat.kill_feed.emit([2, 3, 2][k], [3, 2, 3][k], ["ar", "bat", "sniper"][k], k == 2)
+	await _settle()
+	await _shot("bar_ready")
+	_p.health.apply(22.0, 100.0)
+	s.active_cd = s.active.cd * 0.6
+	await _settle()
+	await _shot("bar_low_cooling")
+	_p.health.apply(100.0, 100.0)
+	s.active_cd = 0.0
+	w.reloading = w.reload_time() * 0.4
+	s.active = load("res://abilities/active/uav.tres") as Ability
+	s.uav_t = (s.active as UavAbility).duration * 0.6
+	await _settle()
+	await _shot("bar_reload_running")
+	w.reloading = 0.0
+	s.uav_t = 0.0
+	var actives: Array[String] = Loadout.actives()
+	for i: int in actives.size():
+		if actives[i] == "":
+			continue
+		s.active = load("res://abilities/active/%s.tres" % actives[i]) as Ability
+		w.weapon_id = Weapons.ORDER[i % Weapons.ORDER.size()]
+		w.refill()
+		await _settle()
+		await _shot("bar_%s" % actives[i])
+	w.weapon_id = "ar"
+	w.refill()
+	combat.hit_confirmed.emit(3, 30.0, false, true)
+	await _shot("bar_kill")
+	s.streak = 0
+	s.uav_t = 60.0
+
+
+func _settle() -> void:
+	for i: int in 40:  # past the ready flash
+		await get_tree().process_frame
 
 
 ## Hands in your color, the reload ring (a reload, a re-chamber while aiming), the scope with its red

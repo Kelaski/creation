@@ -1,7 +1,7 @@
 class_name GameTheme
 extends RefCounted
-## The menus' and HUD's look: dark glass panels, thin light borders, one amber accent, Barlow
-## Condensed (docs/decisions/2026-12-03-ui-modern.md). Built here in code and merged into Godot's
+## The menus' and HUD's look: scuffed dark steel plates with cut corners (SteelBox), bone text, one
+## muted orange accent, Barlow Condensed (docs/decisions/2026-12-13-hud-ui-direction.md). Built here in code and merged into Godot's
 ## default theme once at startup, so every Control in the game gets it, including the screens and
 ## HUD under CanvasLayers (theme inheritance stops at a CanvasLayer).
 
@@ -9,16 +9,17 @@ const FONT: FontFile = preload("res://assets/fonts/BarlowCondensed-Medium.ttf")
 const FONT_SEMIBOLD: FontFile = preload("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 
-const BG: Color = Color("0b0d10")  ## behind everything out of a match
-const PANEL: Color = Color(0.055, 0.063, 0.078, 0.9)  ## glass panels
-const SURFACE: Color = Color(1, 1, 1, 0.05)  ## buttons, fields
-const LINE: Color = Color(1, 1, 1, 0.1)  ## hairline borders
-const TEXT: Color = Color("e8e6e1")
-const MUTED: Color = Color("8f959c")
-const ACCENT: Color = Color("f0a830")  ## amber: selection, focus, alerts
+const BG: Color = Color("141514")  ## behind everything out of a match
+const PANEL: Color = Color(0.13, 0.135, 0.13, 0.88)  ## steel plates over the world
+const SOLID: Color = Color("1c1d1c")  ## plates over other plates: overlays, popups
+const SURFACE: Color = Color(0.2, 0.205, 0.2, 0.92)  ## buttons, cards
+const LINE: Color = Color(0.72, 0.68, 0.6, 0.35)  ## the thin pale edge
+const TEXT: Color = Color("e9e1cc")
+const MUTED: Color = Color("a39d8e")
+const ACCENT: Color = Color("d98a2b")  ## muted orange: selection, focus, alerts
 const ON_ACCENT: Color = Color("15130f")  ## text on amber
-const RED: Color = Color("e5484d")
-const GREEN: Color = Color("46a758")
+const RED: Color = Color("d9483b")
+const GREEN: Color = Color("8fbf4a")
 const BLUE: Color = Color("3e8ed0")
 ## Older names some screens use.
 const DARK: Color = BG
@@ -62,10 +63,10 @@ static func build() -> Theme:
 		t.set_type_variation(v, VARIATIONS[v])
 
 	# Panels
-	var panel: StyleBoxFlat = box(PANEL, LINE, 1, 20)
+	var panel: SteelBox = plate(PANEL, 20)
 	for type: StringName in [&"Panel", &"PanelContainer"]:
 		t.set_stylebox(&"panel", type, panel)
-	t.set_stylebox(&"panel", &"HudPanel", box(Color(0, 0, 0, 0.5), Color(1, 1, 1, 0.06), 1, 12))
+	t.set_stylebox(&"panel", &"HudPanel", plate(PANEL, 14))
 
 	# Labels
 	t.set_color(&"font_color", &"Label", TEXT)
@@ -89,7 +90,6 @@ static func build() -> Theme:
 	# Buttons (toggle buttons show amber while pressed: the picked option)
 	_button(t, &"Button", SURFACE, TEXT)
 	_button(t, &"AccentButton", ACCENT, ON_ACCENT)
-	t.set_stylebox(&"hover", &"AccentButton", box(ACCENT.lightened(0.15), Color(0, 0, 0, 0), 0, 0, 18, 9))
 	for type: StringName in [&"OptionButton", &"ColorPickerButton", &"MenuButton"]:
 		_button(t, type, SURFACE, TEXT)
 	t.set_color(&"font_color", &"LinkButton", ACCENT)
@@ -170,23 +170,47 @@ static func build() -> Theme:
 		t.set_stylebox(&"grabber_pressed", type, box(ACCENT, Color(0, 0, 0, 0), 0, 3))
 
 	# Popups, dialogs, tooltips
-	var solid: StyleBoxFlat = box(Color("121418"), LINE, 1, 16)
-	t.set_stylebox(&"panel", &"PopupMenu", box(Color("121418"), LINE, 1, 6))
+	var solid: SteelBox = plate(SOLID, 16)
+	t.set_stylebox(&"panel", &"PopupMenu", plate(SOLID, 6))
 	t.set_stylebox(&"hover", &"PopupMenu", box(Color(ACCENT, 0.16), Color(0, 0, 0, 0), 0, 0))
 	t.set_color(&"font_color", &"PopupMenu", TEXT)
 	t.set_color(&"font_hover_color", &"PopupMenu", ACCENT)
 	for type: StringName in [&"AcceptDialog", &"ConfirmationDialog"]:
 		t.set_stylebox(&"panel", type, solid)
-	t.set_stylebox(&"embedded_border", &"Window", box(Color("121418"), LINE, 1, 0))
-	t.set_stylebox(&"embedded_unfocused_border", &"Window", box(Color("121418"), LINE, 1, 0))
+	t.set_stylebox(&"embedded_border", &"Window", box(SOLID, LINE, 1, 0))
+	t.set_stylebox(&"embedded_unfocused_border", &"Window", box(SOLID, LINE, 1, 0))
 	t.set_color(&"title_color", &"Window", TEXT)
 	t.set_font(&"title_font", &"Window", FONT_SEMIBOLD)
-	t.set_stylebox(&"panel", &"TooltipPanel", box(Color("121418"), LINE, 1, 8))
+	t.set_stylebox(&"panel", &"TooltipPanel", plate(SOLID, 8, 4.0))
 	t.set_color(&"font_color", &"TooltipLabel", TEXT)
 
 	for type: StringName in [&"VBoxContainer", &"HBoxContainer"]:
 		t.set_constant(&"separation", type, 8)
 	return t
+
+
+## A scuffed steel plate: fill, padding all round, how much the two corners are cut. Panels use it;
+## flat bits inside them (fields, bars, swatches) use box().
+static func plate(fill: Color, pad: int = 0, cut: float = 10.0) -> SteelBox:
+	var s := SteelBox.new()
+	s.fill = fill
+	s.edge = LINE
+	s.cut = cut
+	s.content_margin_left = pad
+	s.content_margin_right = pad
+	s.content_margin_top = pad
+	s.content_margin_bottom = pad
+	return s
+
+
+static func _button_plate(fill: Color) -> SteelBox:
+	var s: SteelBox = plate(fill, 0, 7.0)
+	s.wear = 0.5
+	s.content_margin_left = 18.0
+	s.content_margin_right = 18.0
+	s.content_margin_top = 9.0
+	s.content_margin_bottom = 9.0
+	return s
 
 
 ## A flat box: fill, border (width), padding all round (or horizontal / vertical), small corners.
@@ -206,14 +230,20 @@ static func box(fill: Color, border: Color, border_w: int, pad: int, pad_h: int 
 
 
 static func _button(t: Theme, type: StringName, fill: Color, text: Color) -> void:
-	var normal: StyleBoxFlat = box(fill, LINE if fill.a < 0.5 else Color(0, 0, 0, 0), 1, 0, 18, 9)
-	var hover: StyleBoxFlat = box(Color(1, 1, 1, 0.1) if fill.a < 0.5 else fill.lightened(0.15), LINE, 1, 0, 18, 9)
-	hover.border_width_left = 3
-	hover.border_color = ACCENT if fill.a < 0.5 else hover.border_color
-	var pressed: StyleBoxFlat = box(ACCENT, ACCENT, 1, 0, 18, 9)
-	var hover_pressed: StyleBoxFlat = box(ACCENT.lightened(0.12), ACCENT, 1, 0, 18, 9)
-	var disabled: StyleBoxFlat = box(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.04), 1, 0, 18, 9)
-	var focus: StyleBoxFlat = box(Color(0, 0, 0, 0), Color(ACCENT, 0.7), 1, 0, 18, 9, false)
+	var main: bool = fill == ACCENT
+	var normal: SteelBox = _button_plate(fill)
+	var hover: SteelBox = _button_plate(fill.lightened(0.15))
+	hover.edge = Color(ACCENT, 0.8) if not main else LINE
+	if not main:
+		hover.accent = ACCENT
+	var pressed: SteelBox = _button_plate(ACCENT.darkened(0.15) if main else ACCENT)
+	var hover_pressed: SteelBox = _button_plate(ACCENT.lightened(0.12))
+	var disabled: SteelBox = _button_plate(Color(fill.darkened(0.45).lerp(SURFACE, 0.6 if main else 0.0), 0.6))
+	disabled.edge = Color(LINE, 0.15)
+	disabled.wear = 0.0
+	var focus: SteelBox = _button_plate(Color(0, 0, 0, 0))
+	focus.edge = Color(ACCENT, 0.8)
+	focus.wear = 0.0
 	t.set_stylebox(&"normal", type, normal)
 	t.set_stylebox(&"hover", type, hover)
 	t.set_stylebox(&"pressed", type, pressed)
@@ -223,7 +253,7 @@ static func _button(t: Theme, type: StringName, fill: Color, text: Color) -> voi
 	t.set_font(&"font", type, FONT_SEMIBOLD)
 	t.set_font_size(&"font_size", type, 20)
 	t.set_color(&"font_color", type, text)
-	t.set_color(&"font_hover_color", type, Color.WHITE if fill.a < 0.5 else text)
+	t.set_color(&"font_hover_color", type, Color.WHITE if not main else text)
 	t.set_color(&"font_focus_color", type, text)
 	t.set_color(&"font_pressed_color", type, ON_ACCENT)
 	t.set_color(&"font_hover_pressed_color", type, ON_ACCENT)

@@ -55,7 +55,7 @@ in the same commit.
 - [`2026-12-08-video-settings`](2026-12-08-video-settings.md): More video settings
 - [`2026-12-08-main-menu-play`](2026-12-08-main-menu-play.md): Main menu: one Play button
 - [`2026-12-04-menu-polish`](2026-12-04-menu-polish.md): Menu scrolling, US English, debug stats toggle
-- [`2026-12-04-hud-sounds-minimap`](2026-12-04-hud-sounds-minimap.md): Duration fill, placeholder sounds, Hider and Bubble on your own screen, minimap
+- [`2026-12-04-hud-sounds-minimap`](2026-12-04-hud-sounds-minimap.md): Duration fill, placeholder sounds, Hider and Bubble on your own screen, minimap *(has replaced rows)*
 - [`2026-12-04-death-screen`](2026-12-04-death-screen.md): Death screen
 - [`2026-12-03-windows-renderer`](2026-12-03-windows-renderer.md): Windows renderer
 - [`2026-12-03-ui-modern`](2026-12-03-ui-modern.md): Modern UI pass *(has replaced rows)*
