@@ -20,7 +20,7 @@ in this game: try them, then tune by eye. Every gun is tuned and checked on its 
 
 | Thing | Place |
 |---|---|
-| Gun mesh, pivots, moving parts, `Muzzle` / `SightRear` / `SightFront` empties | generator `assets/source/weapons/weapons_py/weapons.py` (never edit the `.glb`) |
+| Gun mesh, pivots, moving parts, `Muzzle` / `SightRear` / `SightFront` empties | each gun's own generator `assets/source/weapons/weapons_py/<id>.py` (never edit the `.glb`); every moving part and how it moves: `docs/art/weapon-parts.md` |
 | Hip hold, sprint pose, aim relief, aimed FOV, size | `player/weapon_model.gd`: `HIP`, `LOWERED`, `ADS_*`, `VIEW_SCALE` |
 | Reloads | same file: `RELOAD` (whole reload; `<id>_tac` when a round is still chambered), `ROUND` (per shell or grenade), `FULL` (from empty), `HOLD` (the tilt kept while loading) |
 | Pump, bolt, charging handle between shots | `CYCLE`, on the share of the time until the next shot |

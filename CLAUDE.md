@@ -48,5 +48,6 @@
 - Every player-facing change gets one short line in a "## Release notes" section of the PR description (under **New**, **Changed** or **Fixed**). Branches never edit `docs/release-notes/unreleased.md`: it is written once, at release time, from those sections. Lines are for players, US English, no internal names, skip internal-only changes. The in-game updater shows the whole file in a scroll box, so keep the most important lines first. `tools/release.sh publish` ships that file and starts it over.
 
 ## Skills
-- Before building any Godot system, check for a matching skill. New systems or unclear requirements start with `godot-grill`; known changes go straight to the domain skill (`player-controller`, `ability-system`, `camera-system`...). Index: `using-godot-prompter`.
-- `.claude/skills/` holds trimmed copies of the GodotPrompter, Superpowers and Karpathy skills (MIT) so cloud sessions load them. They load under bare names; read `godot-prompter:<name>` or `superpowers:<name>` as `<name>`. Sources and update steps: `.claude/skills/README.md`.
+- Start of every task: find its row in "Which skill when" in `.claude/skills/README.md` and load every skill in that row, once, before the first edit. That table also says which plugins and skills to skip.
+- New systems or unclear requirements start with `godot-grill`; known changes go straight to the domain skill. Decision files win over a skill's numbers.
+- `.claude/skills/` holds trimmed copies of the GodotPrompter, Superpowers, Karpathy and Blender skills so cloud sessions load them. They load under bare names; read `godot-prompter:<name>` or `superpowers:<name>` as `<name>`.
