@@ -72,7 +72,7 @@ def _pieces(wid):
             mat = o.data.materials[0].name if len(o.data.materials) else "?"
             lo = Vector((min(v.x for v in verts), min(v.y for v in verts), min(v.z for v in verts)))
             hi = Vector((max(v.x for v in verts), max(v.y for v in verts), max(v.z for v in verts)))
-            pc = {"part": part, "mat": mat, "verts": verts, "faces": faces, "lo": lo, "hi": hi, "obj": o}
+            pc = {"part": "Body" if part.startswith("Fixed_") else part, "mat": mat, "verts": verts, "faces": faces, "lo": lo, "hi": hi, "obj": o}
             if bent:
                 # A carved piece: a real inside test (it is not convex).
                 pc["bvh"] = BVHTree.FromPolygons(verts, [tuple(t.vertices) for t in me.loop_triangles])

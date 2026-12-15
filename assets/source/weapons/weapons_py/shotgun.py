@@ -111,8 +111,29 @@ def _shell(c, axis, flip, p):
     keep(turned([(at(h), r) for (h, r) in head], c, "sg_brass", axis, sides=20), p=p, fine=0.012)
 
 
+PART_INFO["shotgun"] = {
+    "Pump": ((0.0, -0.03, -0.3), "slides back 9 cm along the magazine tube, its action bars with it", True),
+    "Shell": ((0.0, -0.1, 0.0), "the shell a reload pushes into the loading port; hidden at rest", True),
+    "Bolt": ((0.0125, 0.0185, -0.054), "slides back up to 7 cm with the pump, opening the ejection port", False),
+    "Trigger": ((0.0, -0.0490, 0.0500), "tips back about 12 degrees about its top", False),
+    "Safety": ((0.0, -0.0405, 0.0745), "pushes across 4 mm", False),
+    "SlingRing": ((0.0, -0.0430, -0.5020), "swings about its lug, along the barrel", False),
+    "SpareShell1": ((-0.0441, -0.0029, 0.0215), "lifts up out of its loop", False),
+    "SpareShell2": ((-0.0441, -0.0057, -0.0088), "lifts up out of its loop", False),
+    "SpareShell3": ((-0.0441, -0.0039, -0.0391), "lifts up out of its loop", False),
+    "SpareShell4": ((-0.0441, -0.0065, -0.0694), "lifts up out of its loop", False),
+    "Fixed_Receiver": (None, "the receiver with its ports, rib, screws and trigger guard", False),
+    "Fixed_Barrel": (None, "the barrel, its collar, clamp and bead sight", False),
+    "Fixed_MagTube": (None, "the magazine tube and its cap", False),
+    "Fixed_HeatShield": (None, "the sheet with holes round the barrel, its bands and tape", False),
+    "Fixed_ShellHolder": (None, "the leather plate and the elastic loops", False),
+    "Fixed_Stock": (None, "stock, taped grip and rubber pad", False),
+}
+
+
 def shotgun():
     # ---- receiver: one humped steel body, its ports really open
+    section("Fixed_Receiver")
     rec = [(-0.133, 0.0295, -0.052, 0.050, 0.017, 0.010), (0.030, 0.0295, -0.052, 0.050, 0.017, 0.010),
            (0.062, 0.0290, -0.051, 0.0475, 0.018, 0.010), (0.092, 0.0275, -0.048, 0.0395, 0.019, 0.011), (0.110, 0.0262, -0.045, 0.0325, 0.019, 0.012)]
     body = skin(rec, "sg_steel", step=0.012, ends=(0.0035, 0.002), n=7)
@@ -127,8 +148,8 @@ def shotgun():
                          pitch=(4, -3, 5, -2, 62)[k]))
     keep(carve(body, cuts), bevel=0.0013, seg=2, fine=0.0050, deg=38)
     # the bolt waiting in the ejection port, its extractor claw on it
-    keep(turned(lip(-0.098, -0.010, 0.0135, 0.002), (0.0125, 0.0185, 0), "sg_bolt", sides=28), fine=0.005)
-    keep(side_plate(rrect(-0.088, -0.056, 0.0155, 0.0215, 0.0025), 0.020, 0.0272, "sg_scuff"), bevel=0.0008, fine=0.004)
+    keep(turned(lip(-0.098, -0.010, 0.0135, 0.002), (0.0125, 0.0185, 0), "sg_bolt", sides=28), p="Bolt", fine=0.005)
+    keep(side_plate(rrect(-0.088, -0.056, 0.0155, 0.0215, 0.0025), 0.020, 0.0272, "sg_scuff"), p="Bolt", bevel=0.0008, fine=0.004)
     # sighting rib with cross cuts, let into the top
     rib = side_plate(fillet([(-0.126, 0.046), (0.036, 0.046), (0.030, 0.0532), (-0.122, 0.0532)], [0, 0, 0.004, 0.003], 4), -0.0062, 0.0062, "sg_steel")
     carve(rib, [obox("Cut", (0, 0.0542, -0.112 + 0.0105 * k), (0.02, 0.0020, 0.0017), "sg_steel") for k in range(14)])
@@ -143,6 +164,7 @@ def shotgun():
             _pin(s * (0.0292 if z < 0.06 else 0.0285), y, z, r, slot=a * s)
 
     # ---- barrel with a real bore, magazine tube with its knurled cap
+    section("Fixed_Barrel")
     R = 0.0142
 
     def bored(ob):
@@ -152,12 +174,13 @@ def shotgun():
            (-0.6073, 0.0222), (-0.6093, 0.0206), (-0.61, 0.0185), (-0.6093, 0.0163), (-0.6070, 0.0148), (-0.603, R), (-0.590, R), (-0.570, R), (-0.540, R), (-0.500, R), (-0.20, R), (-0.20, 0.0)]
     HOLLOWS.append((0.0, BY, R, -0.6065, -0.20))
     keep(turned(muz, (0, BY, 0), "sg_barrel", sides=48 if LITE else 40), fine=0.0110, edge=0.35)
-    keep(turned([(-0.12, 0.0), (-0.12, 0.0178), (-0.54, 0.0178), (-0.54, 0.0)], (0, TY, 0), "sg_barrel", sides=30), fine=0.011)
+    keep(turned([(-0.12, 0.0), (-0.12, 0.0178), (-0.54, 0.0178), (-0.54, 0.0)], (0, TY, 0), "sg_barrel", sides=30), p="Fixed_MagTube", fine=0.011)
     cap = [(-0.530, 0.0), (-0.530, 0.0188), (-0.5315, 0.0203), (-0.534, 0.0209), (-0.5365, 0.0209), (-0.538, 0.0199), (-0.541, 0.0207), (-0.557, 0.0207), (-0.560, 0.0199), (-0.5615, 0.0206),
            (-0.5650, 0.0204), (-0.5688, 0.0188), (-0.5712, 0.0160), (-0.5725, 0.0115), (-0.5722, 0.0098), (-0.5700, 0.0086), (-0.5690, 0.0075), (-0.5690, 0.0)]
-    keep(turned(cap, (0, TY, 0), "sg_steel", sides=56, mods=lambda i, k: (0.00075 if i % 2 else -0.00075) if k in (6, 7) else 0.0), fine=0.0075)
+    keep(turned(cap, (0, TY, 0), "sg_steel", sides=56, mods=lambda i, k: (0.00075 if i % 2 else -0.00075) if k in (6, 7) else 0.0), p="Fixed_MagTube", fine=0.0075)
 
     # ---- heat shield: a bent sheet standing off the barrel on two bands, holes through it
+    section("Fixed_HeatShield")
     shield = arc_shell((0, BY), 0.0262, 0.0284, -22, 202, -0.474, -0.163, "sg_shield", n=36)
     holes = []
     for row, a in enumerate((8, 41, 74, 106, 139, 172)):
@@ -168,25 +191,28 @@ def shotgun():
             d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a))))
             p0, p1 = Vector((d.x * 0.0235, BY + d.y * 0.0235, z)), Vector((d.x * 0.034, BY + d.y * 0.034, z))
             holes.append(tube("Cut", p0, p1, 0.0062, "sg_shield", sides=few(14, 6)))
-    keep(carve(shield, holes), bevel=0.0006, seg=1, fine=0.010, deg=40, edge=0.16)
+    keep(carve(shield, holes), bevel=0.0006, seg=1, fine=0.0130, deg=40, edge=0.16)
     for z0, z1 in ((-0.4785, -0.4645), (-0.1755, -0.1615)):
         keep(arc_shell((0, BY), 0.0172, 0.0300, -30, 210, z0, z1, "sg_steel", n=36), bevel=0.0022, seg=3, fine=0.006)
         for s in (-1, 1):
             _pin(s * 0.0298, BY + 0.001, (z0 + z1) / 2, 0.0036, slot=s * 30)
 
     # ---- clamp that ties the barrel to the magazine, its bolt, and the sling ring under it
+    section("Fixed_Barrel")
     keep(bored(end_plate(round_hull([(0, BY, 0.0238), (0, TY, 0.0222)], 48), -0.512, -0.492, "sg_steel")), bevel=0.0032, seg=4, fine=0.006)
     for s in (-1, 1):
         keep(turned([(s * 0.0185, 0.0), (s * 0.0185, 0.0068), (s * 0.0262, 0.0068), (s * 0.0272, 0.0060), (s * 0.0274, 0.0045), (s * 0.0274, 0.0)], (0, 0.0005, -0.502), "sg_scuff", "x",
                     sides=6 if s > 0 else 24), bevel=0.0007 if s > 0 else 0.0, seg=2, fine=0.004)
     keep(side_plate(fillet([(-0.5085, -0.036), (-0.4955, -0.036), (-0.4955, -0.0475), (-0.5085, -0.0475)], [0, 0, 0.005, 0.005], 5), -0.0042, 0.0042, "sg_steel"), bevel=0.0012, fine=0.005)
-    keep(rod([(0.0115 * math.sin(2 * math.pi * k / 28), -0.0555 - 0.0125 * math.cos(2 * math.pi * k / 28), -0.502) for k in range(28)], (0.0023, 0.0023), "sg_scuff", sides=10, closed=True), fine=0.02)
+    keep(rod([(0.0115 * math.sin(2 * math.pi * k / 28), -0.0555 - 0.0125 * math.cos(2 * math.pi * k / 28), -0.502) for k in range(28)], (0.0023, 0.0023), "sg_scuff", sides=10, closed=True), p="SlingRing", fine=0.02)
 
     # ---- bead sight on its ramp
+    section("Fixed_Barrel")
     keep(side_plate(fillet([(-0.6035, 0.037), (-0.5605, 0.037), (-0.5625, 0.0425), (-0.583, 0.0598), (-0.5965, 0.0598), (-0.6035, 0.050)], [0, 0, 0.002, 0.006, 0.003, 0.005], 5), -0.0042, 0.0042, "sg_steel"), bevel=0.0013, fine=0.004)
     keep(turned([(0.0575, 0.0), (0.0575, 0.0034), (0.0605, 0.0034)] + [(0.0662 - 0.0058 * math.cos(t), 0.0058 * math.sin(t)) for t in [0.65 + 0.27 * k for k in range(10)]] + [(0.072, 0.0)], (0, 0, -0.5895), "sg_bead", "y", sides=20), fine=0.004)
 
     # ---- duct tape holding barrel, shield and magazine together: three turns, none of them straight
+    section("Fixed_HeatShield")
     wrap = [(0, BY, 0.0288), (0, TY, 0.0184)]
     for i, (z0, z1, g, tilt) in enumerate(((-0.452, -0.426, 0.0012, 0.05), (-0.441, -0.414, 0.0021, -0.07), (-0.457, -0.436, 0.0026, 0.10))):
         out = round_hull([(x, y, r + g) for (x, y, r) in wrap], 40)
@@ -197,7 +223,8 @@ def shotgun():
         keep(bored(loft_rings("Tape", rings, "sg_tape", sharp=180)), fine=0.010)
 
     # ---- shell saddle: a leather plate on two screws, an elastic looping over four spare shells
-    keep(side_plate(rrect(-0.0995, 0.0510, -0.029, 0.024, 0.010), -0.0345, -0.0285, "sg_leather"), bevel=0.0018, seg=3, fine=0.0055)
+    section("Fixed_ShellHolder")
+    keep(side_plate(rrect(-0.0995, 0.0510, -0.029, 0.024, 0.010), -0.0345, -0.0285, "sg_leather"), bevel=0.0018, seg=2, fine=0.007)
     for z in (-0.0930, 0.0445):
         _pin(-0.0345, -0.002, z, 0.0048, "sg_brass", slot=40 if z > 0 else -15)
     zs = [0.0215 - 0.0303 * k for k in range(4)]
@@ -208,17 +235,19 @@ def shotgun():
     for (y0, y1) in ((-0.0205, -0.0035),):
         keep(top_plate(outer, y0, y1, "sg_cloth"), bevel=0.0011, seg=3, fine=0.005, deg=42)
     for k, z in enumerate(zs):
-        _shell((-0.0441, -0.0045 + (0.0016, -0.0012, 0.0006, -0.002)[k], z), "y", True, "Body")
+        _shell((-0.0441, -0.0045 + (0.0016, -0.0012, 0.0006, -0.002)[k], z), "y", True, "SpareShell%d" % (k + 1))
 
     # ---- trigger and guard
+    section("Fixed_Receiver")
     guard = fillet([(0.0195, -0.047), (0.098, -0.047), (0.098, -0.072), (0.083, -0.0845), (0.034, -0.0845), (0.0195, -0.068)], [0, 0, 0, 0.012, 0.026, 0.022], 8)
     hole = fillet([(0.0245, -0.0525), (0.081, -0.0525), (0.081, -0.0715), (0.076, -0.0797), (0.036, -0.0797), (0.0245, -0.0665)], [0.005, 0.005, 0.009, 0.009, 0.022, 0.017], 8)
     keep(side_plate(guard, -0.0058, 0.0058, "sg_steel", holes=[hole]), bevel=0.0011, seg=2, fine=0.006, edge=0.5)
     trig = [(0, -0.049, 0.050), (0, -0.056, 0.0515), (0, -0.063, 0.0510), (0, -0.0695, 0.0480), (0, -0.0745, 0.0435)]
-    keep(rod(trig, [(0.0042, 0.0046), (0.0042, 0.0042), (0.0042, 0.0034), (0.0040, 0.0028), (0.0036, 0.0022)], "sg_bare"), fine=0.02)
-    keep(turned(lip(-0.0335, 0.0335, 0.0046, 0.0012), (0, -0.0405, 0.0745), "sg_safety", "x", sides=18), fine=0.005)   # safety button
+    keep(rod(trig, [(0.0042, 0.0046), (0.0042, 0.0042), (0.0042, 0.0034), (0.0040, 0.0028), (0.0036, 0.0022)], "sg_bare"), p="Trigger", fine=0.02)
+    keep(turned(lip(-0.0335, 0.0335, 0.0046, 0.0012), (0, -0.0405, 0.0745), "sg_safety", "x", sides=18), p="Safety", fine=0.005)   # safety button
 
     # ---- stock: wrist, grip and butt melted into one carved piece
+    section("Fixed_Stock")
     butt = [(0.100, 0.0245, -0.038, 0.0300, 0.017, 0.012), (0.128, 0.0215, -0.040, 0.0190, 0.015, 0.015), (0.152, 0.0195, -0.048, 0.0165, 0.015, 0.015), (0.182, 0.0205, -0.060, 0.0265, 0.015, 0.015),
             (0.215, 0.0225, -0.072, 0.0325, 0.016, 0.016), (0.290, 0.0240, -0.092, 0.0315, 0.017, 0.017), (0.352, 0.0255, -0.107, 0.0285, 0.018, 0.018)]
     G0, G1 = Vector((0, -0.028, 0.094)), Vector((0, -0.1308, 0.1265))
@@ -267,4 +296,4 @@ def shotgun():
     _shell((0.0, -0.1, 0.0), "z", True, "Shell")
     sights((0.0, 0.072, 0.06), (0.0, 0.072, -0.5895))
     muzzle(-0.61, BY)
-    return {"Pump": (0.0, -0.03, -0.3), "Shell": (0.0, -0.1, 0.0)}
+    return pivots_of("shotgun")

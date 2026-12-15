@@ -31,9 +31,10 @@ var _vm: ViewModel
 const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
 ## The same for the rifle's top edge at the hip, at most.
 const HIP_TOP: float = -0.02
-## The screen share each gun and its hands cover at the hip at the default Weapon FOV.
+## The screen share each gun and its hands cover at the hip at the default Weapon FOV, by its parts'
+## outlines (a gun split into more parts measures a little smaller: shotgun and sniper).
 const HIP_COVER: Dictionary[String, Vector2] = {
-	"ar": Vector2(0.10, 0.135), "shotgun": Vector2(0.08, 0.11), "sniper": Vector2(0.10, 0.13),
+	"ar": Vector2(0.10, 0.135), "shotgun": Vector2(0.075, 0.11), "sniper": Vector2(0.095, 0.13),
 	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.10, 0.14),
 }
 const GRID: Vector2i = Vector2i(128, 72)
@@ -225,23 +226,26 @@ func _aimed_stock(id: String) -> void:
 	_cam.fov = 100.0
 
 
-## The share of the stock (the Body behind the rear sight, or the grip without one) inside the view now.
+## The share of the stock (the fixed parts behind the rear sight, or the grip without one) inside the view now.
 func _stock_share(id: String) -> float:
 	var half_v: float = tan(deg_to_rad(GameSettings.weapon_fov) * 0.5)  # the gun's own projection
 	var half_h: float = half_v * _aspect()
-	var body := _vm.get_node(NodePath("Model_%s/Body" % id)) as MeshInstance3D
-	var to_cam: Transform3D = _cam.global_transform.affine_inverse() * body.global_transform
 	var rear := _vm.get_node_or_null(NodePath("Model_%s/SightRear" % id)) as Node3D
 	var from: float = rear.position.z + 0.02 if rear != null else 0.04
 	var behind: int = 0
 	var seen: int = 0
-	for v: Vector3 in _verts(body.mesh):
-		if v.z < from:
+	for part: Node in _vm.get_node(NodePath("Model_%s" % id)).get_children():
+		var body := part as MeshInstance3D
+		if body == null or not (body.name == "Body" or body.name.begins_with("Fixed_")):
 			continue
-		behind += 1
-		var p: Vector3 = to_cam * v
-		if p.z < -_cam.near and absf(p.x) <= -p.z * half_h and absf(p.y) <= -p.z * half_v:
-			seen += 1
+		var to_cam: Transform3D = _cam.global_transform.affine_inverse() * body.global_transform
+		for v: Vector3 in _verts(body.mesh):
+			if v.z < from:
+				continue
+			behind += 1
+			var p: Vector3 = to_cam * v
+			if p.z < -_cam.near and absf(p.x) <= -p.z * half_h and absf(p.y) <= -p.z * half_v:
+				seen += 1
 	return float(seen) / maxf(behind, 1)
 
 

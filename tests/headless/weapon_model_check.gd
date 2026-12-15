@@ -7,10 +7,10 @@ extends Node
 ##   godot --headless --path . res://tests/headless/weapon_model_check.tscn
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
-const PAINTED: Array[String] = ["shotgun"]  ## guns rebuilt on gunkit.py
+const PAINTED: Array[String] = ["shotgun", "sniper"]  ## guns rebuilt on gunkit.py
 const MAX_TRIS: int = 100000
 const WORLD_MAX_TRIS: int = 16000  ## the gun others see (the old rifle was 29k)
-const BORE: Dictionary = {"shotgun": 0.3}  ## m: how deep each rebuilt gun's barrel is really open
+const BORE: Dictionary = {"shotgun": 0.3, "sniper": 0.2}  ## m: how deep each rebuilt gun's barrel is really open
 const PARTS: Dictionary = {"ar": "Mag", "shotgun": "Pump", "sniper": "Bolt", "gl": "Drum"}
 
 var _failed: int = 0
@@ -38,8 +38,36 @@ func _ready() -> void:
 	test_world_models()
 	test_cartoon_shader()
 	test_hollow_barrel()
+	test_parts_labeled()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
+
+
+## Every part of a rebuilt gun says what it is, for whoever animates it (docs/art/weapon-parts.md):
+## "Fixed_*" (or the far model's "Body") never moves; any other is a moving part with its own pivot and
+## a note on how it moves. The far model has no moving part your own gun lacks, with the same pivots.
+func test_parts_labeled() -> void:
+	for id: String in PAINTED:
+		var mine: Node3D = WeaponModel.build(id, true)
+		var far: Node3D = WeaponModel.build(id)
+		for gun: Node3D in [mine, far]:
+			for part: Node in gun.get_children():
+				if not part is MeshInstance3D:
+					continue
+				var at := part as MeshInstance3D
+				var who: String = "%s (%s) %s" % [id, "yours" if gun == mine else "others see", at.name]
+				var label: Dictionary = at.get_meta(&"extras", {}) as Dictionary
+				var fixed: bool = at.name.begins_with("Fixed_") or at.name == "Body"
+				_check(String(label.get("category", "")) == ("fixed" if fixed else "moving"), "%s: labeled %s" % [who, "fixed" if fixed else "moving"])
+				_check(String(label.get("moves", "")).length() > 5, "%s: says what it is or how it moves" % who)
+				if not fixed:
+					_check(at.position.length() > 0.005, "%s: has its own pivot" % who)
+		for part: Node in far.get_children():
+			if part is MeshInstance3D and part.name != "Body":
+				var same := mine.get_node_or_null(NodePath(part.name)) as Node3D
+				_check(same != null and same.position.distance_to((part as Node3D).position) < 0.0005, "%s: %s is on both guns at the same pivot" % [id, part.name])
+		mine.free()
+		far.free()
 
 
 ## The model's meshes, in the model's own frame (it is not in the tree).
@@ -513,6 +541,8 @@ func test_world_models() -> void:
 		_check(tris > 0 and tris <= WORLD_MAX_TRIS, "%s: others see %d triangles, at most %d" % [id, tris, WORLD_MAX_TRIS])
 		_check(_triangles(own) > tris, "%s: your own has more detail" % id)
 		for n: Node in own.get_children():
+			if n is MeshInstance3D and n.name != PARTS[id] and not n.name in WeaponModel.RELOAD_ONLY:
+				continue  # melted into the far one's Body (test_parts_labeled)
 			var other := seen.get_node_or_null(NodePath(n.name)) as Node3D
 			_check(other != null, "%s: the gun others see has %s too" % [id, n.name])
 			if other != null:

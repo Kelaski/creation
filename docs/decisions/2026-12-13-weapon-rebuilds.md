@@ -39,3 +39,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Sniper shape (keter, 2026-12-14)
 
 **B, pipe frame**: a short painted steel frame, bent-pipe stock, slotted tube round the barrel, a bigger magazine, a wide two-chamber muzzle brake. Not chosen: A (carved thumbhole stock), C (hunting rifle with an oil-can silencer).
+
+## Every part named and labeled (keter, 2026-12-15)
+
+"also make sure every part is categorized and labeled, so for animations they know what would move". Every rebuilt gun is split into named parts: `Fixed_*` never moves, any other name moves and has its origin at its pivot; each says how in its custom properties. List and rules: `docs/art/weapon-parts.md`.

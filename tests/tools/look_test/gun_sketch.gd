@@ -2,7 +2,8 @@ extends Node3D
 ## Sketch sheets of a gun for keter to pick from: one .glb per tile, each with a shader strength.
 ## Nothing here is used by the game. Needs a window:
 ##   tools/run_background.sh res://tests/tools/look_test/gun_sketch.tscn -- --out=<file.png>
-##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|long|close|left|front|brake|muzzle|under|hip]
+##     [--move=<part>:<x,y,z m>:<x,y,z degrees>, repeat: shows a part moved, to check what is behind it]
+##     --tile=<glb>|<look>|<label> (repeat, two per row) [--view=side|long|close|left|front|scope|brake|muzzle|under|hip]
 
 const W: int = 1600
 const H: int = 620
@@ -17,6 +18,7 @@ const LOOKS: Dictionary = {
 var _out: String = "user://gun_sketch.png"
 var _view: String = "side"
 var _tiles: Array[PackedStringArray] = []
+var _moves: Array[PackedStringArray] = []
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 		elif a.begins_with("--view="):
 			_view = a.trim_prefix("--view=")
+		elif a.begins_with("--move="):
+			_moves.append(a.trim_prefix("--move=").split(":"))
 		elif a.begins_with("--tile="):
 			_tiles.append(a.trim_prefix("--tile=").split("|"))
 	get_tree().root.size = Vector2i(W, H)
@@ -47,6 +51,9 @@ func _ready() -> void:
 		"long":  # a whole long gun, stock to muzzle
 			cam.fov = 17.5
 			cam.look_at_from_position(Vector3(1.85, 0.40, -0.75), Vector3(0.0, -0.01, -0.29))
+		"scope":
+			cam.fov = 9.0
+			cam.look_at_from_position(Vector3(0.9, 0.35, -0.30), Vector3(0.0, 0.07, -0.07))
 		"brake":
 			cam.fov = 17.0
 			cam.look_at_from_position(Vector3(0.36, 0.20, -1.50), Vector3(0.0, 0.015, -0.80))
@@ -74,6 +81,13 @@ func _ready() -> void:
 	var sheet: Image = Image.create(W * 2, H * rows, false, Image.FORMAT_RGB8)
 	for i: int in _tiles.size():
 		var gun: Node3D = _load(_tiles[i][0])
+		for m: PackedStringArray in _moves:
+			var part := gun.get_node_or_null(NodePath(m[0])) as Node3D
+			if part != null:
+				var by: PackedFloat64Array = m[1].split_floats(",")
+				var turn: PackedFloat64Array = m[2].split_floats(",")
+				part.position += Vector3(by[0], by[1], by[2])
+				part.rotation_degrees += Vector3(turn[0], turn[1], turn[2])
 		_paint(gun, _tiles[i][1])
 		add_child(gun)
 		label.text = _tiles[i][2]

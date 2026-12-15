@@ -22,7 +22,36 @@ def few(n, least=3, k=0.5):
     return max(least, int(round(n * k))) if LITE else n
 
 
-def keep(ob, p="Body", bevel=0.0, seg=3, fine=0.005, deg=30.0, edge=1.0, own=False):
+# Every gun names its parts, so an animator sees what can move (docs/art/weapon-parts.md):
+# PART_INFO[gun][part] = (pivot or None, what it is or how it moves, kept on the gun others see too).
+# A part named Fixed_* never moves on its own; every other name is a moving part with its origin at
+# its pivot. The gun others see keeps only the far ones apart and melts the rest into "Body".
+PART_INFO = {}
+
+
+def section(name):
+    """The part the pieces kept from here on belong to."""
+    S["section"] = name
+
+
+def part_of(name):
+    """The node a piece of part `name` ends up in."""
+    name = name or S.get("section") or "Body"
+    info = PART_INFO.get(S.get("wid"), {})
+    if info and name not in info:
+        raise KeyError("%s: part %s is not in PART_INFO" % (S.get("wid"), name))
+    return "Body" if LITE and info and not info[name][2] else name
+
+
+def is_fixed(name):
+    return name == "Body" or name.startswith("Fixed_")
+
+
+def pivots_of(wid):
+    return {n: i[0] for n, i in PART_INFO[wid].items() if i[0] is not None}
+
+
+def keep(ob, p=None, bevel=0.0, seg=3, fine=0.005, deg=30.0, edge=1.0, own=False):
     """Files a finished piece: bevel (m, 0: none, it is rounded already) with seg segments on edges
     over deg degrees; fine: about the longest triangle edge the paint gets to work with (m); edge:
     how readily its corners wear (thin sheets read as all corner, so they take less)."""
@@ -35,7 +64,7 @@ def keep(ob, p="Body", bevel=0.0, seg=3, fine=0.005, deg=30.0, edge=1.0, own=Fal
             bevel = 0.0
     ob["nonconvex"] = 1
     ob["bevel"], ob["seg"], ob["fine"], ob["deg"], ob["edge"] = bevel, seg, fine, deg, edge
-    return part(p, ob)
+    return part(part_of(p), ob)
 
 
 def fillet(poly, r, n=5):
@@ -122,6 +151,19 @@ def turned(prof, c, mk, axis="z", sides=32, mods=None, base="Turn"):
     sides = few(sides, 6, 0.45)
     o = {"x": (0.0, c[1], c[2]), "y": (c[0], 0.0, c[2]), "z": (c[0], c[1], 0.0)}[axis]
     return revolve(base, prof, o, axis, mk, sides=sides, sharp=180, mods=mods)
+
+
+def ring(prof, c, mk, axis="z", sides=32, mods=None):
+    """A turned part open right through (a collar, a tube): prof runs round its wall, ending where it
+    starts. turned() closes both ends with a disc, which would plug whatever runs through it."""
+    ob = turned(prof, c, mk, axis, sides=sides, mods=mods, base="Ring")
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) > 4], context="FACES_ONLY")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
 
 
 def lip(h0, h1, r, e, n=4):
@@ -422,10 +464,41 @@ def _bury(bm, others):
                     return True
         return False
     ins = {v: within(v.co) for v in bm.verts}
-    # (its middle too: a face can run in the open from one piece it dips into to the next)
-    dead = [f for f in bm.faces if all(ins[v] for v in f.verts) and within(f.calc_center_median())]
+
+    def along(e):          # every 4 mm of the edge, not just its ends
+        a, b = e.verts[0].co, e.verts[1].co
+        m = int((b - a).length / 0.004)
+        return all(within(a.lerp(b, k / (m + 1))) for k in range(1, m + 1))
+    # (its edges and middle too: a face can run in the open from one piece it dips into to the next)
+    run = {}
+    dead = []
+    for f in bm.faces:
+        if all(ins[v] for v in f.verts) and within(f.calc_center_median()):
+            for e in f.edges:
+                if e not in run:
+                    run[e] = along(e)
+            if all(run[e] for e in f.edges):
+                dead.append(f)
     bmesh.ops.delete(bm, geom=dead, context="FACES")
-    return len(dead)
+    # crumbs left on their own by that: a triangle or two with nothing round them
+    seen, crumbs = set(), []
+    for f in bm.faces:
+        if f in seen:
+            continue
+        isle, todo = [], [f]
+        seen.add(f)
+        while todo:
+            x = todo.pop()
+            isle.append(x)
+            for e in x.edges:
+                for y in e.link_faces:
+                    if y not in seen:
+                        seen.add(y)
+                        todo.append(y)
+        if len(isle) < 4:
+            crumbs += isle
+    bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+    return len(dead) + len(crumbs)
 
 
 def finish_gun(wid, pivots):
@@ -451,11 +524,17 @@ def finish_gun(wid, pivots):
         for name, items in ready.items():
             for (pname, keys, bm, _) in items:
                 print("  %-10s %-12s %-14s %6d" % (name, pname, keys[0], len(bm.faces)))
+    # A fixed part hides and shades against every other fixed part, a moving one only against itself.
+    trees = {name: [_tree([bm]) for (_, _, bm, _) in items] for name, items in ready.items()}
+    solid = [t for name, ts in trees.items() if is_fixed(name) for t in ts]
     for name, items in ready.items():
-        single = [_tree([bm]) for (_, _, bm, _) in items]
+        near_by = solid if is_fixed(name) else trees[name]
         for i, (_, _, bm, _) in enumerate(items):
-            n = _bury(bm, [t for j, t in enumerate(single) if j != i])
-        whole = _tree([bm for (_, _, bm, _) in items])
+            _bury(bm, [t for t in near_by if t is not trees[name][i]])
+    solid_whole = _tree([bm for name, items in ready.items() if is_fixed(name) for (_, _, bm, _) in items])
+    for name, items in ready.items():
+        single = trees[name]
+        whole = solid_whole if is_fixed(name) else _tree([bm for (_, _, bm, _) in items])
         co, fc, col, nrm, mi = [], [], [], [], []
         for i, (pname, keys, bm, wear) in enumerate(items):
             keys = list(keys)
@@ -543,6 +622,9 @@ def finish_gun(wid, pivots):
         me.update()
         ob = bpy.data.objects.new(name, me)
         ob.location = org
+        fixed = is_fixed(name)
+        ob["category"] = "fixed" if fixed else "moving"
+        ob["moves"] = PART_INFO.get(wid, {}).get(name, (None, "every fixed part in one"))[1]
         S["coll"].objects.link(ob)
         tris[name] = len(fc)
     print("finish", wid, tris, sum(tris.values()))

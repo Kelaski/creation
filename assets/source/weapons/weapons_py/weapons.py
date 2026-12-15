@@ -37,7 +37,7 @@ COLORS.update({
 S["parts"] = {}
 # Guns rebuilt to the photo statue's standard (keter, 2026-12-13), one at a time, each in its own file
 # on gunkit.py: smooth continuous pieces, painted wear as vertex colors. The rest wait their turn.
-REBUILT = ["shotgun"]
+REBUILT = ["shotgun", "sniper"]
 
 
 def part(name, ob):
@@ -784,6 +784,7 @@ def _make(wid):
     start((0.0, 0.0, 0.0))
     S["wid"] = wid
     S["parts"] = {}
+    S["section"] = None
     if wid in REBUILT:
         HOLLOWS.clear()
         return sum(finish_gun(wid, globals()[wid]()).values())
@@ -803,7 +804,7 @@ def _export(wid, path):
     with bpy.context.temp_override(**({"window": win, "area": area} if win else {}), scene=bpy.context.scene, active_object=None):
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False,
                                   export_yup=True, export_apply=True, export_image_format="NONE",
-                                  **({"export_vertex_color": "ACTIVE"} if wid in REBUILT else {}))
+                                  **({"export_vertex_color": "ACTIVE", "export_extras": True} if wid in REBUILT else {}))
     check_glb(path)
 
 
