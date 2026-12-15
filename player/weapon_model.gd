@@ -111,7 +111,7 @@ const _SHELL_HOLD: Vector3 = Vector3(0.02, -0.005, 0.094)  ## behind and under a
 const _CAN_HOLD: Vector3 = Vector3(0.0, 0.0, 0.022)  ## round the launcher's can, by its base
 const _PLATE_HOLD: Vector3 = Vector3(0.0, 0.0, 0.044)  ## round the loader plate's bar
 const _DRUM_SIDE: Vector3 = Vector3(0.004, 0.05, 0.005)  ## on the drum's left side, on the crane so it swings along
-const _CAN_PUSH: Vector3 = Vector3(0.0, 0.0, 0.066)  ## a fist behind its base
+const _CAN_PUSH: Vector3 = Vector3(-0.028, -0.024, 0.058)  ## a fist behind its base: the knuckles on it, the hand low and left of them
 ## A shotgun shell's way into the loading port (offsets from its rest under the receiver; the nose
 ## turns up as degrees about x): fetched from beside the gun, below the screen's edge, swept up under
 ## the port, pressed half in, then slid in one unhurried stroke forward along the port and up inside,
@@ -248,8 +248,8 @@ const FULL: Dictionary = {
 		"up": 0.25,
 		"load": 0.6,
 		"show": {&"Loader": [0.41, 0.76]},
-		"hands": {&"L": [[0.0, 0.31, "Crane", _DRUM_SIDE, &"slap"], [0.31, 0.71, "Loader", _PLATE_HOLD, &"plate"],
-			[0.71, 0.76, "Loader", _PLATE_HOLD, &"slap"], [0.76, 0.84, "Crane", _DRUM_SIDE, &"slap"]]},
+		"hands": {&"L": [[0.0, 0.08, "Crane", _DRUM_SIDE, &"slap"], [0.08, 0.33, "Crane", _DRUM_SIDE, &"prop"], [0.33, 0.71, "Loader", _PLATE_HOLD, &"plate"],
+			[0.71, 0.76, "Loader", _PLATE_HOLD, &"plate"], [0.76, 0.79, "Crane", _DRUM_SIDE, &"prop"], [0.79, 0.84, "Crane", _DRUM_SIDE, &"slap"]]},
 	},
 }
 ## Held while a round-by-round reload goes on (blended in and out by ViewModel).
@@ -317,7 +317,7 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 			"swing": [[0.18, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.RIGHT * 1.14, Vector3.ZERO, &"slam"], [0.48, Vector3.RIGHT * 0.94, Vector3.ZERO, &"whip"], [0.6, Vector3.RIGHT, Vector3.ZERO]],
 			"dump": 0.3,
 			"up": 0.6,
-			"hands": {&"L": [[0.0, 0.72, "Crane", _DRUM_SIDE, &"slap"]]},
+			"hands": {&"L": [[0.0, 0.26, "Crane", _DRUM_SIDE, &"slap"], [0.26, 0.72, "Crane", _DRUM_SIDE, &"prop"]]},
 		},
 	},
 	&"close": {
@@ -326,7 +326,7 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.24, Vector3(0.02, -0.012, 0.012), Vector3(6, -12, 28), &"whip"], [0.29, Vector3(0.02, -0.012, 0.012), Vector3(6, -12, 29)],
 				[0.46, Vector3(-0.025, 0.026, -0.016), Vector3(7, 8, -24), &"slam"], [0.68, Vector3(0.005, -0.008, 0.012), Vector3(-3, -2, 7), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
 			"swing": [[0.29, Vector3.RIGHT, Vector3.ZERO], [0.46, Vector3.ZERO, Vector3.ZERO, &"slam"]],
-			"hands": {&"L": [[0.0, 0.5, "Crane", _DRUM_SIDE, &"slap"]]},
+			"hands": {&"L": [[0.0, 0.34, "Crane", _DRUM_SIDE, &"prop"], [0.34, 0.5, "Crane", _DRUM_SIDE, &"slap"]]},
 		},
 	},
 	&"inspect": {
@@ -594,7 +594,7 @@ static func _swung(drum: Node3D, hinge: Node3D, angle: float) -> Vector3:
 ## as track keys: your hand has it from below the screen, swings it up behind the drum, pushes the nose
 ## in, shifts behind it and shoves it home; then the hand goes down for the next one.
 const _CAN_FETCH: Vector3 = Vector3(-0.16, -0.36, 0.1)
-const _CAN_FETCH_TURN: Vector3 = Vector3(35.0, -25.0, 20.0)
+const _CAN_FETCH_TURN: Vector3 = Vector3(-15.0, -30.0, -15.0)
 const CAN_PATH: Array = [
 	[0.1, _CAN_FETCH, _CAN_FETCH_TURN], [0.25, Vector3(-0.012, 0.002, 0.04), Vector3(6.0, -8.0, 0.0)],
 	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.032), Vector3.ZERO],
@@ -603,16 +603,16 @@ const CAN_PATH: Array = [
 ]
 ## The loader plate over the whole reload, from its place with the cans home, as track keys.
 const LOADER_PATH: Array = [
-	[0.36, Vector3(-0.22, -0.36, 0.12), Vector3(40.0, -30.0, 40.0)], [0.47, Vector3(-0.004, 0.004, 0.105), Vector3(8.0, -8.0, 12.0), &"whip"],
+	[0.36, Vector3(-0.22, -0.36, 0.12), Vector3(-5.0, -30.0, -20.0)], [0.47, Vector3(-0.004, 0.004, 0.105), Vector3(8.0, -8.0, 12.0), &"whip"],
 	[0.51, Vector3(0.0, 0.0, 0.058), Vector3.ZERO, &"slam"], [0.565, Vector3(0.0, 0.0, 0.062), Vector3.ZERO],
 	[0.6, Vector3.ZERO, Vector3.ZERO, &"slam"], [0.645, Vector3.ZERO, Vector3.ZERO],
-	[0.69, Vector3(-0.02, 0.0, 0.07), Vector3(0.0, -15.0, -20.0)], [0.76, Vector3(-0.36, -0.22, 0.02), Vector3(-30.0, -80.0, -160.0)],
+	[0.69, Vector3(-0.02, 0.0, 0.07), Vector3(0.0, -15.0, -20.0)], [0.76, Vector3(-0.36, -0.22, 0.02), Vector3(-25.0, -35.0, -15.0)],
 ]
 const LOADER_PATH_FAR: Array = [
-	[0.36, Vector3(-0.3, -0.2, -0.22), Vector3(40.0, -30.0, 40.0)], [0.47, Vector3(-0.004, 0.004, 0.075), Vector3(8.0, -8.0, 12.0), &"whip"],
+	[0.36, Vector3(-0.3, -0.2, -0.22), Vector3(-5.0, -30.0, -20.0)], [0.47, Vector3(-0.004, 0.004, 0.075), Vector3(8.0, -8.0, 12.0), &"whip"],
 	[0.51, Vector3(0.0, 0.0, 0.058), Vector3.ZERO, &"slam"], [0.565, Vector3(0.0, 0.0, 0.062), Vector3.ZERO],
 	[0.6, Vector3.ZERO, Vector3.ZERO, &"slam"], [0.645, Vector3.ZERO, Vector3.ZERO],
-	[0.69, Vector3(-0.03, 0.0, 0.05), Vector3(0.0, -15.0, -20.0)], [0.76, Vector3(-0.4, -0.2, -0.1), Vector3(-30.0, -80.0, -160.0)],
+	[0.69, Vector3(-0.03, 0.0, 0.05), Vector3(0.0, -15.0, -20.0)], [0.76, Vector3(-0.4, -0.2, -0.1), Vector3(-25.0, -35.0, -15.0)],
 ]
 ## The same on the gun others see, where the body is in the way: up from the left hip, in front of it.
 const _CAN_HIP: Vector3 = Vector3(-0.3, -0.2, -0.22)
@@ -637,7 +637,7 @@ static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: 
 	var at: Array = _sample(LOADER_PATH_FAR if far else LOADER_PATH, t)
 	# The plate and the drum look the same every 60 degrees: the hand brings it the same way up each time,
 	# turned so the arm would come from your left.
-	var seat := Transform3D(Basis(Vector3.BACK, wrapf(drum.rotation.z, -DRUM_STEP * 1.5, -DRUM_STEP * 0.5)), drum.position + Vector3(0.0, 0.0, LOADER_SEAT))
+	var seat := Transform3D(Basis(Vector3.BACK, wrapf(drum.rotation.z, -DRUM_STEP * 0.5, DRUM_STEP * 0.5)), drum.position + Vector3(0.0, 0.0, LOADER_SEAT))
 	plate.transform = seat * Transform3D(Basis.from_euler((at[1] as Vector3) * (PI / 180.0)), seat.basis.inverse() * (at[0] as Vector3))
 	for k: int in CANS:
 		var can := model.get_node("Can%d" % k) as MeshInstance3D

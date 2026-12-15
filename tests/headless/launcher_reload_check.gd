@@ -33,6 +33,7 @@ func _ready() -> void:
 	_one_by_one()
 	_shot_breaks_off()
 	_chambers_remember()
+	_left_arm()
 	_finish()
 
 
@@ -241,6 +242,52 @@ func _chambers() -> String:
 			var soot: Variant = c.get_instance_shader_parameter(&"soot")
 			out[v] += "E" if not c.visible else ("F" if soot != null and float(soot) > 0.5 else "L")
 	return out[0] if out[0] == out[1] else "%s/%s" % out
+
+
+## The left glove always points back at an arm that could be yours: its cuff toward your left elbow,
+## which hangs low beside you, whatever the hand is doing.
+func _left_arm() -> void:
+	_w.reloading = 0.0
+	_w.ammo = _w.stats().mag
+	_vm._act.reset("gl")
+	_run(60)
+	_arm_worst = {}
+	for i: int in 2:
+		_fire()
+	_w._start_reload()
+	_through(func() -> void: _arm("one by one, %.2f" % _vm._last_frac))
+	for i: int in 60:
+		_run(1)
+		_arm("flung shut, %.2f s" % (i * DT))
+	for i: int in 4:
+		_fire()
+	_w._start_reload()
+	_through(func() -> void: _arm("all at once, %.2f" % _vm._last_frac))
+	_run(60)
+	_vm.inspect()
+	for i: int in 170:
+		_run(1)
+		_arm("inspect, %.2f s" % (i * DT))
+	var bad: Array[String] = []
+	for k: String in _arm_worst:
+		if float(_arm_worst[k]) > ARM_MAX:
+			bad.append("%s: %.0f" % [k, _arm_worst[k]])
+	_check(bad.is_empty(), "the left hand comes from your left elbow (degrees off, at most %.0f: %s)" % [ARM_MAX, ", ".join(bad)])
+
+
+const ELBOW: Vector3 = Vector3(-0.34, -0.42, 0.02)  ## m in your view: your left elbow, reaching in front
+const ARM_MAX: float = 45.0  ## degrees the cuff may point off it: a wrist bends
+var _arm_worst: Dictionary[String, float] = {}
+
+
+func _arm(when: String) -> void:
+	var hand: Node3D = _vm._hands.node(&"L")
+	var to_view: Transform3D = _vm.transform * _vm._model.transform * hand.transform
+	if -to_view.origin.y > 0.6 * -to_view.origin.z:
+		return  # below the screen at the widest Weapon FOV (90: 0.56)
+	var cuff: Vector3 = (to_view.basis * ViewHands.CUFF_L).normalized()
+	var off: float = rad_to_deg(cuff.angle_to(ELBOW - to_view.origin))
+	_arm_worst[when] = maxf(_arm_worst.get(when, 0.0), off)
 
 
 ## Cans sitting in the drum (not those falling out of it or on the plate).

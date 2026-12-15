@@ -29,10 +29,11 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"mag": [Vector3(0.0, 0.2, -1.0), Vector3(-0.6, -0.8, 0.0), 0.0, Vector3.ZERO],
 	&"charge": [Vector3(0.1, 0.35, -1.0), Vector3(-0.6, 0.8, 0.1), 1.0, Vector3.ZERO],
 	&"bolt": [Vector3(0.0, 0.2, -1.0), Vector3(0.2, -1.0, 0.3), 1.0, Vector3.ZERO],
-	&"can": [Vector3(0.0, 0.1, -1.0), Vector3(-0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
-	&"push": [Vector3(0.25, 1.0, 0.0), Vector3(-1.0, 0.0, 1.0), 1.0, Vector3.ZERO],
-	&"slap": [Vector3(0.0, 1.0, -0.3), Vector3(-1.0, 0.0, 0.2), -0.85, Vector3.ZERO],
-	&"plate": [Vector3(0.0, 1.0, 0.0), Vector3(-0.5, 0.0, 0.85), 0.6, Vector3.ZERO],
+	&"can": [Vector3(0.0, 0.1, -1.0), Vector3(-0.22, -0.97, 0.0), 0.5, Vector3.ZERO],
+	&"push": [Vector3(0.23, 0.7, 0.7), Vector3(-1.28, -0.37, 0.47), 1.0, Vector3.ZERO],
+	&"slap": [Vector3(-0.34, 0.94, -0.2), Vector3(-0.94, -0.34, 0.3), -0.85, Vector3.ZERO],
+	&"prop": [Vector3(-0.42, 0.3, -0.85), Vector3(-0.84, 0.24, 0.5), -0.6, Vector3.ZERO],
+	&"plate": [Vector3(0.0, 1.0, 0.25), Vector3(-0.95, -0.25, 0.5), 0.6, Vector3.ZERO],
 	&"cartridge": [Vector3(0.0, 0.2, -1.0), Vector3(0.8, -0.5, 0.2), 1.0, Vector3.ZERO],
 	&"shell": [Vector3(0.0, 0.0, -1.0), Vector3(0.7, -0.7, 0.0), 0.8, Vector3.ZERO],
 	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
@@ -41,6 +42,8 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"magnet": [Vector3(0.0, 0.9, -0.4), Vector3(-0.7, 0.0, 0.7), 0.3, Vector3.ZERO],
 }
 const LEATHER_ROUGHNESS: float = 0.8
+## The way from the left glove to its cuff, as modeled (glove.py's WR, mirrored): where its arm would be.
+const CUFF_L: Vector3 = Vector3(-0.026, -0.03, 0.056)
 const LET_GO: float = 0.9  ## how far the fingers open halfway between two holds
 
 var _model: Node3D
@@ -183,4 +186,4 @@ static func _frame(thumb: Vector3, palm: Vector3) -> Basis:
 
 
 static func _same(a: Array, b: Array) -> bool:
-	return StringName(a[0]) == StringName(b[0]) and (a[1] as Vector3).is_equal_approx(b[1] as Vector3)
+	return StringName(a[0]) == StringName(b[0]) and (a[1] as Vector3).is_equal_approx(b[1] as Vector3) and _grip(a) == _grip(b)
