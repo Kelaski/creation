@@ -16,9 +16,9 @@ finishes it. Each item names the decision file that says what to build.
 4. [ ] Painted wear on flat-painted props and cars
 
 ## Interface
-1. [ ] The HUD bar at the bottom middle, in scuffed steel, with ability icons (`2026-12-13-hud-ui-direction.md`)
-2. [ ] Menus in the same look over a live view of the small map
-3. [ ] Automatic picture comparison for the HUD and menus at 1080p (`2026-12-13-testing-standards.md`)
+1. [x] The HUD bar at the bottom middle, in scuffed steel, with ability icons (`2026-12-13-hud-ui-direction.md`)
+2. [x] Menus in the same look over a live view of the small map
+3. [x] Automatic picture comparison for the HUD and menus at 1080p (`2026-12-13-testing-standards.md`)
 
 ## When a track frees up
 - [ ] Release check: the performance probe holds a publish that got more than 10% slower

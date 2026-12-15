@@ -76,7 +76,7 @@ func _add_row(r: Dictionary) -> void:
 	var texts: Array = [str(r["name"]), str(r["kills"]), str(r["deaths"]), str(r["ping"])]
 	_ids.append(id)
 	_cells[id] = texts
-	_add_line(texts, ME_COLOR if id == _me else Color.WHITE)
+	_add_line(texts, ME_COLOR if id == _me else GameTheme.TEXT)
 
 
 func _add_line(texts: Array, color: Color) -> void:
