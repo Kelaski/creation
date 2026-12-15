@@ -6,7 +6,8 @@ extends MoveTestBase
 ## --weapon=<id> shoots only that gun's poses:
 ##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120] [--weapon=ar]
 
-## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1), swing (0..1), left (a ViewModel.LEFT_HOLDS key).
+## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1), swing (0..1), left (a ViewModel.LEFT_HOLDS key),
+## draw / inspect (0..1 through GunShow's moves).
 const POSES: Array = [
 	["ar", "idle", {}],
 	["ar", "mag_off", {"reload": 0.16, "empty": true}],
@@ -48,6 +49,22 @@ const POSES: Array = [
 	["gl", "load_72", {"reload": 0.72, "hold": 1.0}],
 	["gl", "load_90", {"reload": 0.90, "hold": 1.0}],
 	["gl", "chest", {"chest": 1.0}],
+	["gl", "draw_10", {"draw": 0.10}],
+	["gl", "draw_25", {"draw": 0.25}],
+	["gl", "draw_40", {"draw": 0.40}],
+	["gl", "draw_55", {"draw": 0.55}],
+	["gl", "draw_78", {"draw": 0.78}],
+	["gl", "inspect_12", {"inspect": 0.12}],
+	["gl", "inspect_30", {"inspect": 0.30}],
+	["gl", "inspect_38", {"inspect": 0.38}],
+	["gl", "inspect_45", {"inspect": 0.45}],
+	["gl", "inspect_52", {"inspect": 0.52}],
+	["gl", "inspect_60", {"inspect": 0.60}],
+	["gl", "inspect_74", {"inspect": 0.74}],
+	["gl", "inspect_78", {"inspect": 0.78}],
+	["gl", "inspect_84", {"inspect": 0.84}],
+	["gl", "inspect_92", {"inspect": 0.92}],
+	["gl", "kick", {"cycle": 0.02}],
 	["gl", "aim_half", {"ads": 0.5}],
 	["bat", "idle", {}],
 	["bat", "twirl", {"flourish": 0.45}],
@@ -102,6 +119,10 @@ func _ready() -> void:
 		vm._empty = bool(s.get("empty", true))
 		vm._hold = float(s.get("hold", 0.0))
 		vm._since_fire = float(s.get("cycle", 10.0)) * w.shot_interval()
+		for kind: StringName in [GunShow.DRAW, GunShow.INSPECT]:
+			if s.has(String(kind)):
+				vm._show.play(kind, id)
+				vm._show._t = s[String(kind)]
 		vm._flourish = float(s.get("flourish", -1.0))
 		w.swing_t = float(s.get("swing", 0.0))
 		vm.set_left_hold(s.get("left", &""))
@@ -117,4 +138,5 @@ func _ready() -> void:
 		var path: String = "%s/%s_%s.png" % [_out, id, pose[1]]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("shot ", path)
+		vm._show.stop(true)
 	_finish()

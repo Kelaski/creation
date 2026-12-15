@@ -3,7 +3,9 @@ extends Node
 ## launcher at the dummies in your own view with the HUD, then a camera that rides along with one
 ## grenade. Every drawn frame goes to <out>/<part>/NNNNN.jpg with its time in <out>/<part>.txt
 ## (ffmpeg concat list), the game's sound to <out>/play.wav (your speakers stay silent).
-##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir>
+##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir> [--show]
+## --show records the launcher's animations instead, twice over: "mine" in your own view and "others"
+## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload).
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
@@ -14,6 +16,11 @@ const DUMMIES: Array[Vector2] = [Vector2(-0.5, 7.5), Vector2(4.0, 9.0), Vector2(
 const FALL: float = 9.8  ## launcher.tres grenade_gravity
 const SPEED: float = 25.0  ## launcher.tres launch_speed
 
+const RELAY: String = "Match/InspectRelay"
+const BESIDE: Vector3 = Vector3(-1.5, 0.1, -1.7)  ## the camera beside you, from your chest (your heading's frame)
+
+var _show: bool = false
+var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
 var _main: Main
 var _p: Player
@@ -32,6 +39,7 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
+		_show = _show or a == "--show"
 	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
@@ -62,8 +70,23 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	_look_at(targets[0])
 	await _wait(2.5)  # spawn protection and the weapon settle
-	await _play(targets)
-	await _ride(targets)
+	if _show:
+		print("CLIP relay ", _main.get_node_or_null(RELAY) != null)
+		await _moves("mine", at, targets)
+		_p.visuals.setup(false)
+		_p.view_model.set_process(false)  # it shows itself again every frame
+		_p.view_model.visible = false
+		_chase = Camera3D.new()
+		_chase.fov = 42.0
+		_main.get_node(^"Match").add_child(_chase)
+		_beside = true
+		for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).visible = false
+		await _wait(1.0)
+		await _moves("others", at, targets)
+	else:
+		await _play(targets)
+		await _ride(targets)
 	for j: int in _jobs:
 		WorkerThreadPool.wait_for_task_completion(j)
 	print("CLIP DONE")
@@ -101,6 +124,49 @@ func _play(targets: Array) -> void:
 	_record.set_recording_active(false)
 	if wav != null:
 		wav.save_to_wav(_out + "/play.wav")
+	_stop()
+
+
+## Every animation of the gun once, recorded as `part`.
+func _moves(part: String, at: Vector3, targets: Array) -> void:
+	_look_at(targets[0])
+	await _wait(0.8)
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, GUN)
+	await _wait(1.6)
+	await _tap(&"fire")
+	await _wait(0.9)
+	await _tap(&"fire")
+	await _wait(1.2)
+	var ev := InputEventAction.new()
+	ev.action = PlayerInput.INSPECT_ACTION
+	ev.pressed = true
+	if _beside:  # your own gun is off, so the key would do nothing
+		(_main.get_node(RELAY) as InspectRelay).req_inspect()
+	else:
+		Input.parse_input_event(ev)
+	await _wait(3.2)
+	_goal.x += PI
+	await _wait(0.5)
+	Input.action_press(&"move_forward")
+	await _wait(1.7)
+	Input.action_release(&"move_forward")
+	_goal.x += PI
+	await _wait(0.6)
+	Input.action_press(&"ads")
+	await _wait(0.6)
+	await _tap(&"fire")
+	await _wait(0.7)
+	Input.action_release(&"ads")
+	await _wait(0.3)
+	await _tap(&"reload")
+	await _wait(4.6)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
 	_stop()
 
 
@@ -154,6 +220,10 @@ func _process(delta: float) -> void:
 	var k: float = 1.0 - exp(-9.0 * delta)
 	_p.input.yaw = lerp_angle(_p.input.yaw, _goal.x, k)
 	_p.input.pitch = lerpf(_p.input.pitch, _goal.y, k)
+	if _beside:
+		var chest: Vector3 = _p.visuals.global_position + Vector3.UP * 1.25
+		_chase.look_at_from_position(chest + Basis(Vector3.UP, _p.input.yaw) * BESIDE, chest)
+		_chase.make_current()
 
 
 ## Looks so that a grenade lands on `at`.

@@ -159,6 +159,8 @@ var _reloading: bool = false
 var _empty: bool = true  ## the reload started with the gun empty (the rifle racks its handle)
 var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-round reload wraps)
 var _hold: float = 0.0  ## round-by-round reloads' held tilt, 0..1
+var _show: GunShow = GunShow.new()  ## the draw and the inspect
+var _respawns: int = 0  ## Life.respawn_count last seen: a new one draws the gun
 var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
 var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
 var _sight: Vector3 = Vector3.ZERO  ## the rear sight in the gun's frame (aimed kick pivots on it)
@@ -204,6 +206,7 @@ func setup(player: Player, local: bool) -> void:
 	visible = local
 	if local:
 		_look = Vector2(player.input.yaw, player.input.pitch)
+		_respawns = player.life.respawn_count
 		_rebuild()
 
 
@@ -217,11 +220,31 @@ func muzzle() -> Node3D:
 ## A shot is about to be drawn: a gun still lowered from a sprint comes up now, not over the next
 ## frames, so the shot leaves a barrel that points at the crosshair (sprint_shot_check).
 func raise_for_shot() -> void:
-	if not _local or _chest_w <= 0.0:
+	if not _local or (_chest_w <= 0.0 and not _show.active()):
 		return
+	_show.stop(true)
 	_chest_w = 0.0
 	_sprint_for = 0.0
 	_process(0.0)
+
+
+## Plays your gun's inspect, unless it is busy; whether it did.
+func inspect() -> bool:
+	if not _local or not _player.life.alive or _busy() or _hold > 0.0 or _left_hold != &"":
+		return false
+	_show.play(GunShow.INSPECT, _built)
+	return _show.active()
+
+
+## Whether the draw or the inspect is playing.
+func showing() -> bool:
+	return _show.active()
+
+
+## Firing, aiming, reloading, or just fired: the gun is held up and nothing is shown off.
+func _busy() -> bool:
+	var pi: PlayerInput = _player.input
+	return pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
 
 
 ## PlayerEvents.fired on your own player.
@@ -291,6 +314,12 @@ func _process(delta: float) -> void:
 	if _weapon.weapon_id != _built:
 		_rebuild()
 	_apply_cloak()
+	if _player.life.respawn_count != _respawns:
+		_respawns = _player.life.respawn_count
+		_show.play(GunShow.DRAW, _built)
+	if _busy():
+		_show.stop(_player.input.fire_held)
+	_show.step(delta)
 	var w: WeaponStats = _weapon.stats()
 	_reload_w = move_toward(_reload_w, 1.0 if _weapon.reloading > 0.0 else 0.0, 6.0 * delta)
 	var ads: float = _weapon.ads_t * (1.0 - _reload_w)  # no aiming down the sights mid-reload
@@ -355,12 +384,10 @@ func _process(delta: float) -> void:
 ## Eases the lowered carry one frame on and returns its eased share (0..1).
 func _chest(delta: float) -> float:
 	var m: Motor = _player.motor
-	var pi: PlayerInput = _player.input
-	var busy: bool = pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold
-	busy = busy or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
+	var busy: bool = _busy()
 	_air_for = 0.0 if m.on_floor_now() else _air_for + delta
 	var sprinting: bool = m.sprinting and not m.sliding and not m.wallrunning and _air_for < chest_air_grace
-	_sprint_for = _sprint_for + delta if sprinting and not busy and WeaponModel.LOWERED.has(_built) else 0.0
+	_sprint_for = _sprint_for + delta if sprinting and not busy and not _show.active() and WeaponModel.LOWERED.has(_built) else 0.0
 	var want: float = 1.0 if _sprint_for > chest_delay else 0.0
 	var rate: float = chest_ease if want > _chest_w else (chest_drop if busy else chest_rise)
 	_chest_w = move_toward(_chest_w, want, rate * delta)
@@ -446,7 +473,7 @@ func _animate(delta: float) -> Array:
 		_flourish += delta / WeaponModel.FLOURISH_TIME
 		if _flourish >= 1.0 or _built != "bat":
 			_flourish = -1.0
-	return WeaponModel.pose(_model, _built, {
+	return WeaponModel.pose(_model, _built, _show.add_to({
 		"cycle": _cycle(),
 		"reload": frac,
 		"empty": _empty,
@@ -456,7 +483,7 @@ func _animate(delta: float) -> Array:
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
 		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
 		"flourish": _flourish,
-	})
+	}))
 
 
 ## Time since your last shot over the time between shots (1 or more: ready again).

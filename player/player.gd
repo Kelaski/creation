@@ -215,7 +215,7 @@ func refresh_owner() -> void:
 	visuals.setup(local)
 	apply_color()
 	view_model.setup(self, local)
-	world_model.setup(weapon, life, seen_aim_dir)
+	world_model.setup(weapon, life, seen_aim_dir, motor)
 
 
 ## Tells netfox what to save and rewind and what input to send, from the components' own

@@ -21,6 +21,13 @@ const BAT_SWING: Array[Vector3] = [Vector3(-0.16, -0.06, -0.14), Vector3(-10.0, 
 ## gun others see takes: the shotgun's roll onto its back would twist the wrist right round.
 const HOLD_SHARE: Dictionary[String, float] = {"shotgun": 0.3}
 
+## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
+const CARRY_DELAY: float = 0.2
+const CARRY_EASE: float = 5.0
+const CARRY_RISE: float = 8.0
+const CARRY_DROP: float = 40.0
+const CARRY_FIRE_HOLD: float = 0.45
+
 @export var hold_position: Vector3 = Vector3(0.161, 1.107, -0.258)
 ## A shot's kick: the gun jumps back this far (m) and tips up this much (degrees), times the root
 ## of the weapon's own kick (1.6 at most), then settles.
@@ -43,6 +50,11 @@ var _reloading: bool = false
 var _empty: bool = true
 var _hold: float = 0.0
 var _last_frac: float = -1.0
+var _motor: Motor
+var _show: GunShow = GunShow.new()  ## the draw and the inspect, as ViewModel's
+var _respawns: int = 0
+var _carry: float = 0.0  ## 0..1: lowered for a sprint
+var _sprint_for: float = 0.0
 var _drum_base: float = 0.0
 var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
 var _was: Dictionary[StringName, Array] = {}
@@ -50,13 +62,36 @@ var _blend: Dictionary[StringName, float] = {}
 var _points: Dictionary[StringName, Vector3] = {}  ## hand -> its hold now, in the gun's frame
 
 
-## `life` and `aim` (() -> Vector3, where the player looks) drive a scoped gun's ScopeGlint.
-func setup(weapon: PlayerWeapon, life: Life = null, aim: Callable = Callable()) -> void:
+## `life` and `aim` (() -> Vector3, where the player looks) drive a scoped gun's ScopeGlint; `motor`
+## says when the player sprints.
+func setup(weapon: PlayerWeapon, life: Life = null, aim: Callable = Callable(), motor: Motor = null) -> void:
 	_weapon = weapon
 	_life = life
+	_motor = motor
+	_respawns = life.respawn_count if life != null else 0
 	_aim = aim
 	_shots = weapon.shot_count
 	_rebuild()
+
+
+## Plays the inspect (InspectRelay: the player pressed the key).
+func inspect() -> void:
+	if not _busy():
+		_show.play(GunShow.INSPECT, _built)
+
+
+func _busy() -> bool:
+	return _weapon.ads_t > 0.01 or _weapon.reloading > 0.0 or _since_fire < CARRY_FIRE_HOLD
+
+
+## Eases the sprint carry one frame on, as ViewModel's, and returns its share.
+func _carried(delta: float) -> float:
+	var busy: bool = _busy()
+	var run: bool = _motor != null and _motor.sprinting and not _motor.sliding and not _motor.wallrunning and not busy and not _show.active()
+	_sprint_for = _sprint_for + delta if run and WeaponModel.LOWERED.has(_built) else 0.0
+	var want: float = 1.0 if _sprint_for > CARRY_DELAY else 0.0
+	_carry = move_toward(_carry, want, (CARRY_EASE if want > _carry else (CARRY_DROP if busy else CARRY_RISE)) * delta)
+	return smoothstep(0.0, 1.0, _carry)
 
 
 ## The held gun's scope glint (null unless the gun has a scope).
@@ -119,20 +154,33 @@ func _animate(delta: float) -> void:
 	_reloading = reloading
 	_last_frac = frac
 	_hold = move_toward(_hold, 1.0 if reloading else 0.0, hold_speed * delta)
-	var off: Array = WeaponModel.pose(_model, _built, {
+	if _life != null and _life.respawn_count != _respawns:
+		_respawns = _life.respawn_count
+		_show.play(GunShow.DRAW, _built)
+	if _busy():
+		_show.stop(_since_fire == 0.0)
+	_show.step(delta)
+	var off: Array = WeaponModel.pose(_model, _built, _show.add_to({
 		"cycle": _cycle(),
 		"reload": frac,
 		"empty": _empty,
 		"full": _weapon.reload_full,
 		"hold": _hold * HOLD_SHARE.get(_built, 1.0),
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + WeaponModel.drum_load_turn(frac),
+		"far": true,
 		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
-	})
+	}))
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
 	var k: float = _kick * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
 	pos.z += k * kick_back
 	rot.x += deg_to_rad(k * kick_pitch_deg)
+	var low: float = _carried(delta)
+	if low > 0.0:
+		var hip: Array = WeaponModel.HIP[_built]
+		var down: Array = WeaponModel.LOWERED[_built]
+		pos += ((down[0] as Vector3) - (hip[0] as Vector3)) * low
+		rot += ((down[1] as Vector3) - (hip[1] as Vector3)) * (PI / 180.0) * low
 	if _built == "bat":
 		var s: float = smoothstep(0.0, 1.0, _weapon.swing_t)
 		pos += BAT_REST[0].lerp(BAT_SWING[0], s)

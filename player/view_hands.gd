@@ -20,7 +20,8 @@ const HANDS: Array[StringName] = [&"R", &"L"]
 ## hand's ability holds, so they sit in the same place whatever you hold.
 const VIEW: StringName = &"@view"
 ## How a hand holds: [which way its thumb side points, which way its palm sits from what it holds, how
-## far it closes (0 round a gun's handle, 1 on a thin knob), a nudge (m)], all in the held part's frame.
+## far it closes (0 round a gun's handle, 1 on a thin knob, below 0 opened flat), a nudge (m)], all in the held
+## part's frame.
 const GRIPS: Dictionary[StringName, Array] = {
 	&"grip": [Vector3(0.0, 0.95, -0.3), Vector3(0.5, 0.0, 0.85), 0.0, Vector3.ZERO],
 	&"under": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3(0.0, 0.015, 0.0)],
@@ -30,6 +31,7 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"bolt": [Vector3(0.0, 0.2, -1.0), Vector3(0.2, -1.0, 0.3), 1.0, Vector3.ZERO],
 	&"can": [Vector3(0.0, 0.1, -1.0), Vector3(-0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
 	&"push": [Vector3(0.25, 1.0, 0.0), Vector3(-1.0, 0.0, 1.0), 1.0, Vector3.ZERO],
+	&"slap": [Vector3(0.0, 1.0, -0.3), Vector3(-1.0, 0.0, 0.2), -0.85, Vector3.ZERO],
 	&"cartridge": [Vector3(0.0, 0.2, -1.0), Vector3(0.8, -0.5, 0.2), 1.0, Vector3.ZERO],
 	&"shell": [Vector3(0.0, 0.0, -1.0), Vector3(0.7, -0.7, 0.0), 0.8, Vector3.ZERO],
 	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
@@ -118,9 +120,10 @@ func update(bindings: Dictionary, delta: float) -> void:
 		var mi := _nodes[h] as MeshInstance3D
 		mi.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * _scale), from.origin.lerp(to.origin, w))
 		# It lets go to travel and closes as it arrives.
-		var open: float = sin(PI * w) * LET_GO
+		var fist: float = lerpf(_fist(_was[h] as Array), _fist(_now[h] as Array), w)
+		var open: float = maxf(sin(PI * w) * LET_GO, -fist)
 		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"open"), open)
-		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"fist"), lerpf(_fist(_was[h] as Array), _fist(_now[h] as Array), w) * (1.0 - open))
+		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"fist"), maxf(fist, 0.0) * (1.0 - open))
 
 
 ## Hand `h`'s glove (null before attach): what a held item hangs from.

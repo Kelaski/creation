@@ -78,3 +78,5 @@ Fixed: `Fixed_Wood`, `Fixed_Cage`, `Fixed_Nails`, `Fixed_Wire`, `Fixed_Grip`, `F
 | `SlingRing` | swings about its lug, along the barrel | |
 
 Fixed: `Fixed_Receiver`, `Fixed_Cover`, `Fixed_Barrel`, `Fixed_Handguard`, `Fixed_Optic`, `Fixed_Grip`, `Fixed_Stock`.
+- The launcher's cans: `Round` is the loose one the hand brings in, `Can` the seated one. The game draws a copy of `Can` (`Can0..5`) in every loaded chamber, so chambers still to load are really empty.
+- The draw and the inspect are in `WeaponModel.SHOWS` (played by `GunShow`, on your own gun and on the one others see).

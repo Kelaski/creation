@@ -29,6 +29,6 @@ keter is having all the animations redone: "put a note for that fix to be done w
 
 - ~~**Firing out of the sprint carry**~~ Fixed 2026-12-15 for every gun: the shot was drawn while the gun was still lowered.
   The gun now comes up before the shot is drawn (`ViewModel.raise_for_shot`, held to by `sprint_shot_check`).
-- **Launcher reload**: each grenade floats in on its own before the hand reaches it.
+- ~~**Launcher reload**~~ Fixed 2026-12-15: the hand brings each grenade in and shoves it home; chambers still to load are empty.
 - **Rifle**: it covers 8.2% of the screen at the hip in the old hold, so its minimum in `view_model_clear_check` was
   lowered from 10% to 8%. Raise it again if the new hold brings the gun closer.

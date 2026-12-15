@@ -83,7 +83,10 @@ const HIP_KICK: Dictionary[String, float] = {"shotgun": 0.45, "sniper": 0.33, "g
 ## (which scales with the weapon's `kick`): [at the hip, aimed], each (m back, degrees up, degrees of
 ## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`. The AR's is zero: no
 ## visual recoil (docs/decisions/2026-12-09-ak-balance.md).
-const PUNCH: Dictionary[String, Array] = {"ar": [Vector3.ZERO, Vector3.ZERO]}
+const PUNCH: Dictionary[String, Array] = {
+	"ar": [Vector3.ZERO, Vector3.ZERO],
+	"gl": [Vector3(0.06, 5.5, 3.0), Vector3(0.022, 1.5, 1.5)],
+}
 const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m),
@@ -256,6 +259,35 @@ const FLOURISH: Dictionary = {
 	},
 }
 
+## Show moves (GunShow), each "time" seconds long: the draw as you spawn, and the inspect. "gun", parts
+## and "hands" as above; the launcher's "swing" is how far its drum hangs out (0..1) and "spin" how many
+## turns it makes, each in x.
+const SHOWS: Dictionary[StringName, Dictionary] = {
+	&"draw": {
+		"gl": {
+			"time": 0.5,
+			# Heaved up from below, muzzle high; the front hand catches it as it swings past level.
+			"gun": [[0.0, Vector3(0.05, -0.32, 0.05), Vector3(38, 20, -35)], [0.55, Vector3(-0.006, 0.014, -0.012), Vector3(-4, -2, 6)],
+				[0.78, Vector3(0.002, -0.004, 0.003), Vector3(1.5, 0, -2)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"hands": {&"L": [[0.0, 0.3, "", Vector3(-0.12, -0.3, -0.2), &"foregrip"]]},
+		},
+	},
+	&"inspect": {
+		"gl": {
+			"time": 2.8,
+			# A look along its side, the drum knocked open and spun, then flicked shut.
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.06, 0.03, 0.02), Vector3(6, -34, -10)],
+				[0.3, Vector3(-0.062, 0.034, 0.026), Vector3(8, -38, -14)], [0.42, Vector3(-0.05, 0.035, -0.06), Vector3(-20, 14, -8)],
+				[0.72, Vector3(-0.047, 0.041, -0.06), Vector3(-18, 16, -5)], [0.78, Vector3(-0.035, 0.005, -0.06), Vector3(-6, 6, 24)],
+				[0.84, Vector3(-0.02, 0.022, -0.05), Vector3(3, 0, -10)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"swing": [[0.36, Vector3.ZERO, Vector3.ZERO], [0.43, Vector3.RIGHT, Vector3.ZERO], [0.75, Vector3.RIGHT, Vector3.ZERO], [0.8, Vector3.ZERO, Vector3.ZERO]],
+			"spin": [[0.47, Vector3.ZERO, Vector3.ZERO], [0.74, Vector3(2.0, 0.0, 0.0), Vector3.ZERO]],
+			"hands": {&"L": [[0.3, 0.4, "", Vector3(-0.1, 0.0, -0.03), &"slap"], [0.4, 0.47, "", Vector3(-0.17, 0.075, -0.03), &"slap"],
+				[0.47, 0.56, "", Vector3(-0.17, -0.075, -0.03), &"slap"]]},
+		},
+	},
+}
+
 static var _scenes: Dictionary = {}
 
 
@@ -323,7 +355,9 @@ static func lens_glass() -> StandardMaterial3D:
 ## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
 ## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "full"
 ## (a full reload from empty: "reload" is its whole progress), "drum"
-## (the launcher drum's angle, radians), "missing" (how many of its chambers are still to load), "flourish" (the bat twirl's progress; -1: none).
+## (the launcher drum's angle, radians), "missing" (how many of its chambers are still to load), "flourish" (the bat twirl's progress; -1: none),
+## "far" (the gun others see, held by a body),
+## "show" / "show_t" / "show_w" (GunShow.add_to: a show move, its progress and weight).
 static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var pos: Vector3 = Vector3.ZERO
 	var rot: Vector3 = Vector3.ZERO
@@ -346,6 +380,14 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	elif CYCLE.has(id):
 		tracks = CYCLE[id]
 		t = float(s.get("cycle", 1.0))
+	var show: Dictionary = {}
+	var show_t: float = float(s.get("show_t", 0.0))
+	var show_w: float = float(s.get("show_w", 0.0)) if reload < 0.0 and flourish < 0.0 else 0.0
+	if show_w > 0.0:
+		show = (SHOWS[s["show"]] as Dictionary).get(id, {}) as Dictionary
+		var moved: Array = _sample(show.get("gun", []) as Array, show_t)
+		pos += (moved[0] as Vector3) * show_w
+		rot += (moved[1] as Vector3) * show_w
 	if HOLD.has(id):
 		var w: float = clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
 		pos += (HOLD[id][0] as Vector3) * w
@@ -362,13 +404,16 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		var off: Array = _sample(tracks.get(String(name), []) as Array, t)
 		if reload >= 0.0 and id in SELF_LOADING:
 			off[0] = (off[0] as Vector3) + (_sample((CYCLE[id] as Dictionary).get(String(name), []) as Array, float(s.get("cycle", 1.0)))[0] as Vector3)
+		if show.has(String(name)):
+			var by: Array = _sample(show[String(name)] as Array, show_t)
+			off = [(off[0] as Vector3) + (by[0] as Vector3) * show_w, (off[1] as Vector3) + (by[1] as Vector3) * show_w]
 		p.position = (p.get_meta(&"rest") as Vector3) + (off[0] as Vector3)
 		p.rotation = (p.get_meta(&"rest_rot") as Vector3) + (off[1] as Vector3) * (PI / 180.0)
 		var vis: bool = not name in RELOAD_ONLY
-		var show: Dictionary = tracks.get("show", {}) as Dictionary
+		var shown: Dictionary = tracks.get("show", {}) as Dictionary
 		var hide: Dictionary = tracks.get("hide", {}) as Dictionary
-		if show.has(name):
-			var windows: Array = show[name] if show[name][0] is Array else [show[name]]
+		if shown.has(name):
+			var windows: Array = shown[name] if shown[name][0] is Array else [shown[name]]
 			vis = false
 			for win: Array in windows:
 				vis = vis or (t >= float(win[0]) and t < float(win[1]))
@@ -376,24 +421,26 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			vis = false
 		p.visible = vis
 	if id == "gl":
-		var swing: float = DRUM_SWING * clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
+		var out: float = (_sample(show.get("swing", []) as Array, show_t)[0] as Vector3).x * show_w
+		var spin: float = (_sample(show.get("spin", []) as Array, show_t)[0] as Vector3).x * show_w
+		var swing: float = DRUM_SWING * clampf(maxf(float(s.get("hold", 0.0)), out), 0.0, 1.0)
 		var drum := model.get_node_or_null(^"Drum") as Node3D
 		var hinge := model.get_node_or_null(^"DrumHinge") as Node3D
 		if drum != null:
 			var center: Vector3 = _swung(drum, hinge, swing)
 			drum.position = center
-			drum.rotation.z = swing + float(s.get("drum", 0.0))
+			drum.rotation.z = swing + float(s.get("drum", 0.0)) + TAU * spin
 			var crane := model.get_node_or_null(^"Crane") as Node3D  # the arm it turns on swings with it
 			if crane != null:
 				crane.rotation.z = swing
 			var round_node := model.get_node_or_null(^"Round") as Node3D
 			if round_node != null and reload >= 0.0:  # hidden too: the hand follows it down for the next one
-				var at: Array = _load_round(center, t)
+				var at: Array = _load_round(center, t, bool(s.get("far", false)))
 				round_node.position = at[0]
 				round_node.rotation = at[1]
 			_seat_cans(model, drum, int(s.get("missing", 0)) if swing > 0.0 else 0, reload)
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
-	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0), hand_holds(id, tracks, t)]
+	return [pos + (g[0] as Vector3), (rot + (g[1] as Vector3)) * (PI / 180.0), hand_holds(id, show, show_t) if show_w >= 1.0 else hand_holds(id, tracks, t)]
 
 
 ## Each hand's hold now (ViewHands): the first of the tracks' "hands" windows `t` is in, else rest.
@@ -431,10 +478,18 @@ const CAN_PATH: Array = [
 	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
 	[0.85, _CAN_FETCH, _CAN_FETCH_TURN],
 ]
+## The same on the gun others see, where the body is in the way: up from the left hip, in front of it.
+const _CAN_HIP: Vector3 = Vector3(-0.3, -0.2, -0.22)
+const CAN_PATH_FAR: Array = [
+	[0.1, _CAN_HIP, _CAN_FETCH_TURN], [0.25, Vector3(-0.012, 0.002, 0.0), Vector3(6.0, -8.0, 0.0)],
+	[0.36, Vector3(0.0, 0.0, -0.035), Vector3.ZERO], [0.46, Vector3(0.0, 0.0, -0.035), Vector3.ZERO],
+	[0.52, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO], [0.6, Vector3(0.0, 0.0, CAN_SEAT - DRUM_HALF - 0.05), Vector3.ZERO],
+	[0.85, _CAN_HIP, _CAN_FETCH_TURN],
+]
 
 
-static func _load_round(center: Vector3, t: float) -> Array:
-	var at: Array = _sample(CAN_PATH, t)
+static func _load_round(center: Vector3, t: float, far: bool) -> Array:
+	var at: Array = _sample(CAN_PATH_FAR if far else CAN_PATH, t)
 	return [center + Vector3(0.0, CHAMBER_R, DRUM_HALF + 0.05) + (at[0] as Vector3), (at[1] as Vector3) * (PI / 180.0)]
 
 
