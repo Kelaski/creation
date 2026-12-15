@@ -27,7 +27,7 @@ GAP_MAX = 0.006
 GAP_AREA = 4e-5   # 40 mm2: smaller slits sit between two details (a lever by a screw), not parts that should meet
 # Pieces meant to pass through another, by gun: (material of the passing piece, material it passes).
 PIERCE_OK = {
-    "ar": {("bk_ak_optic", "bk_sg_tape")},   # the red dot's top bar through the tape wrapped round it
+    "ar": {("bk_ak_optic", "bk_sg_tape")},   # the red dot's right horn through the tape wrapped round it
 }
 # Slits that are meant to be there: (gun, material A, material B) in either order.
 GAP_OK = {

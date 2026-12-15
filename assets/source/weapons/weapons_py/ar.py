@@ -1,11 +1,11 @@
 # The assault rifle (keter, 2026-12-15: "go B"): a scrapyard AK. A stamped receiver and ribbed dust
 # cover, a vented sheet-steel hand guard held by two bands and a hose clamp, a plate-steel skeleton
 # stock bolted to a tang and welded on, two magazines taped side by side, a pronged muzzle, and a
-# clean open red dot on a side rail (docs/decisions/2026-12-10-ak-red-dot.md).
+# clean open red dot, two horns and no top bar, on a side rail (docs/decisions/2026-12-10-ak-red-dot.md).
 # Exec'd by weapons.py after gunkit.py; uses the shotgun's shared metal, tape and cloth colors.
 # Sight line, muzzle, pivots and the grip stay where the hands and aiming expect them.
 COLORS.update({"ak_blue": (0.050, 0.185, 0.53), "ak_blue_lt": (0.105, 0.30, 0.68), "ak_blue_dk": (0.022, 0.085, 0.27), "ak_steel": (0.125, 0.130, 0.145), "ak_cover": (0.165, 0.170, 0.185),
-               "ak_dark": (0.060, 0.062, 0.070), "ak_mag": (0.095, 0.097, 0.108), "ak_optic": (0.050, 0.051, 0.056), "ak_shine": (0.40, 0.41, 0.43), "ak_glass": (0.30, 0.31, 0.32), "ak_led": (0.60, 0.030, 0.020)})
+               "ak_dark": (0.060, 0.062, 0.070), "ak_mag": (0.095, 0.097, 0.108), "ak_optic": (0.050, 0.051, 0.056), "ak_shine": (0.40, 0.41, 0.43), "ak_glass": (0.30, 0.31, 0.32)})
 METAL |= {"ak_steel", "ak_cover", "ak_dark", "ak_mag", "ak_shine", "ak_optic"}
 AR_RUB = [(0.024, 0.022, 0.030), (0.024, 0.022, 0.070), (0.024, 0.022, 0.105), (0.026, 0.004, 0.100)]   # where the handle and the lever rub
 
@@ -39,20 +39,20 @@ PART_INFO["ar"] = {
     "Trigger": ((0.0, -0.0360, -0.0040), "tips back about 12 degrees about its top", False),
     "Safety": ((0.0244, 0.0020, 0.1060), "the long lever: tips down 14 degrees about its rear pin to fire", False),
     "MagCatch": ((0.0, -0.0385, -0.0420), "the paddle behind the magazine: tips forward 12 degrees to let it go", False),
-    "SightDial": ((0.0190, 0.0625, 0.0200), "the red dot's brightness dial: turns about its axis, left to right", False),
+    "SightDial": ((0.0160, 0.0680, 0.0200), "the red dot's brightness dial: turns about its axis, left to right", False),
     "SlingRing": ((0.0, -0.0290, -0.4945), "swings about its lug, along the barrel", False),
     "Fixed_Receiver": (None, "the receiver with its rivets, magazine well, trigger guard and rear sight block", False),
     "Fixed_Cover": (None, "the ribbed dust cover and the spring guide's button", False),
     "Fixed_Barrel": (None, "barrel, pronged muzzle, gas tube and block, cleaning rod", False),
     "Fixed_Handguard": (None, "the vented sheet guard, its two bands and the hose clamp", False),
-    "Fixed_Optic": (None, "the red dot's rail, arm, body and window frame", False),
+    "Fixed_Optic": (None, "the red dot's rail, straps, body and two horns", False),
     "Fixed_Grip": (None, "the wrapped pistol grip and its cap", False),
     "Fixed_Stock": (None, "tang, welds, skeleton stock, wrapped comb and tire-rubber pad", False),
 }
 
 AR_TUBE = 0.034                                     # the gas tube's height
 AR_SIGHT, AR_GLASS = 0.106, 0.057                   # the sight line, and the glass along the gun
-AR_WIN = (0.0180, AR_SIGHT + 0.0013, 0.0150)        # the window: half width, middle (aimed, the gun tips 4.5 degrees nose-down), half height
+AR_WIN = (0.0205, AR_SIGHT + 0.0013, 0.0150)        # the window: half width, middle (aimed, the gun tips 4.5 degrees nose-down), half height
 
 
 def _ar_pin(x, y, z, r, mk="sg_scuff", slot=None, own=True):
@@ -215,29 +215,38 @@ def ar():
     scr = turned([(0.0, 0.0), (0.0, 0.0034), (-0.0105, 0.0034), (-0.0115, 0.0028), (-0.0115, 0.0)], (0, 0.0498, -0.2440), "ak_shine", "x", sides=6)
     keep(carve(scr, [obox("Cut", (-0.0117, 0.0498, -0.2440), (0.0012, 0.0005, 0.008), "sg_dark", pitch=25)]), fine=0.005, own=True)
 
-    # ---- red dot: rail on the left, an arm arching over the cover, the body, a thin square frame
+    # ---- red dot: an open sight (keter, 2026-12-15: "lets try B"): two horns, nothing across the top
     section("Fixed_Optic")
-    keep(_ar_side(fillet([(-0.006, -0.018), (0.082, -0.018), (0.082, 0.020), (0.070, 0.034), (0.006, 0.034), (-0.006, 0.020)], 0.006, 5), -1, 0.0216, 0.0290, "ak_optic"), bevel=0.0012, seg=2, fine=0.008)
-    for z in (0.008, 0.068):
-        _ar_pin(-0.0290, -0.006, z, 0.0052, slot=z * 800)
-    keep(_ar_side(fillet([(0.018, -0.0090), (0.056, -0.0130), (0.056, -0.0065), (0.018, -0.0030)], 0.0025, 4), -1, 0.0280, 0.0318, "sg_scuff"), bevel=0.0008, seg=2, fine=0.007, edge=0.5, own=True)   # its throw lever
-    keep(arc_shell((0, 0.0300), 0.0213, 0.0288, 62, 186, 0.010, 0.066, "ak_optic", n=40), bevel=0.0014, seg=2, fine=0.008)
-    prof = fillet([(-0.004, 0.0440), (0.092, 0.0440), (0.092, 0.0680), (0.0640, 0.0735), (0.0640, 0.0905), (0.050, 0.0905), (0.030, 0.0735), (-0.004, 0.0690)], [0, 0, 0.005, 0.001, 0.001, 0.002, 0.012, 0.005], 6)
-    keep(side_plate(prof, -0.0145, 0.0145, "ak_optic"), bevel=0.0018, seg=3, fine=0.008)
-    for s in (-1, 1):
-        _ar_pin(s * 0.0145, 0.0590, 0.0800, 0.0034, slot=50 * s)
+    rail = _ar_side(fillet([(-0.004, -0.016), (0.074, -0.016), (0.074, 0.018), (0.066, 0.034), (0.004, 0.034), (-0.004, 0.018)], 0.006, 5), -1, 0.0216, 0.0285, "ak_optic")
+    keep(carve(rail, [_ar_side(circle((z, 0.0125), 0.0065, 24), -1, 0.0262, 0.05, "sg_dark") for z in (0.016, 0.035, 0.054)]), bevel=0.0011, seg=2, fine=0.008)
+    for z in (0.006, 0.064):
+        _ar_pin(-0.0285, -0.006, z, 0.0050, slot=z * 800)
+    keep(_ar_side(fillet([(0.018, -0.0080), (0.056, -0.0120), (0.056, -0.0055), (0.018, -0.0020)], 0.0025, 4), -1, 0.0275, 0.0312, "sg_scuff"), bevel=0.0008, seg=2, fine=0.007, edge=0.5, own=True)   # its throw lever
+    for (a, b) in ((0.004, 0.026), (0.044, 0.064)):                  # two straps arching over the cover
+        keep(arc_shell((0, 0.0300), 0.0213, 0.0278, 62, 186, a, b, "ak_optic", n=40), bevel=0.0014, seg=2, fine=0.008)
     w, yc, h = AR_WIN
-    t = 0.0038
-    keep(end_plate(rrect(-w - t, w + t, yc - h - t, yc + h + t, 0.0055, n=6), AR_GLASS - 0.0060, AR_GLASS + 0.0060, "ak_optic", holes=[rrect(-w, w, yc - h, yc + h, 0.0025, n=4)]), bevel=0.0010, seg=2, fine=0.008, edge=0.5)
-    keep(turned([(0.0690, 0.0), (0.0690, 0.0036), (0.0738, 0.0036), (0.0746, 0.0028), (0.0742, 0.0020), (0.0742, 0.0)], (0, 0, 0.0715), "sg_dark", "y", sides=20), fine=0.006, own=True)      # the emitter behind the glass: dark, so the dot is the only red you see
-    for s in (-1, 1):                                                                                                                                                            # rubber + and - buttons
-        keep(top_plate(rrect(0.0790, 0.0860, s * 0.0070 - 0.0035, s * 0.0070 + 0.0035, 0.0018, n=4), 0.0670, 0.0712, "sg_rubber"), bevel=0.0007, seg=2, fine=0.006, own=True)
-    strip = end_plate(rrect(-0.0150, -0.0035, yc + h - 0.0007, yc + h + t + 0.0008, 0.0004, n=2), AR_GLASS - 0.0068, AR_GLASS + 0.0068, "sg_tape")                                   # tape over a crack in the top bar
-    keep(strip, bevel=0.0005, seg=2, fine=0.006, edge=0.3)
-    keep(turned([(0.0860, 0.0), (0.0860, 0.0085), (0.0930, 0.0085), (0.0942, 0.0074), (0.0942, 0.0)], (0, 0.0610, 0), "sg_scuff", sides=24), fine=0.006, own=True)            # battery cap
-    keep(turned([(0.0120, 0.0)] + lip(0.0120, 0.0240, 0.0085, 0.0015) + [(0.0240, 0.0)], (0, 0.0625, 0.020), "sg_scuff", "x", sides=64, mods=lambda i, k: 0.0005 if i % 4 < 2 else 0.0), p="SightDial", fine=0.006)
-    keep(turned([(-0.0120, 0.0)] + lip(-0.0120, -0.0195, 0.0054, 0.0012) + [(-0.0195, 0.0)], (0, 0.0625, 0.020), "sg_bare", "x", sides=20), fine=0.006)
-    keep(end_plate(rrect(-w - 0.0005, w + 0.0005, yc - h - 0.0005, yc + h + 0.0005, 0.0025, n=4), AR_GLASS - 0.0015, AR_GLASS + 0.0015, "ak_glass"), p="Lens", fine=0.03)
+    t = 0.0040
+    keep(side_plate(fillet([(0.0, 0.0440), (0.0680, 0.0440), (0.0680, 0.0600), (0.0650, 0.0630), (0.0040, 0.0630), (0.0, 0.0590)], [0, 0, 0.002, 0.002, 0.003, 0.003], 4), -0.0135, 0.0135, "ak_optic"), bevel=0.0012, seg=2, fine=0.008)
+    body = side_plate(fillet([(0.0060, 0.0600), (0.0655, 0.0600), (0.0655, 0.0740), (0.0600, 0.0800), (0.0600, 0.0880), (0.0500, 0.0880), (0.0360, 0.0800), (0.0060, 0.0735)],
+                             [0.002, 0.002, 0.003, 0.004, 0.0015, 0.004, 0.010, 0.005], 6), -0.0118, 0.0118, "ak_optic")
+    keep(carve(body, [_ar_side(rrect(0.0300, 0.0560, 0.0655, 0.0735, 0.0028), s, 0.0106, 0.05, "ak_optic") for s in (-1, 1)]), bevel=0.0014, seg=3, fine=0.008)
+    # the yoke and both horns, cut from one block so nothing shows a seam
+    top = yc + h + 0.0060
+    yoke = end_plate(fillet([(-w - t, top), (-w - t, 0.0860), (-0.0105, 0.0715), (0.0105, 0.0715), (w + t, 0.0860), (w + t, top), (w, top), (w, yc - h), (-w, yc - h), (-w, top)],
+                            [0, 0.009, 0.004, 0.004, 0.009, 0, 0, 0.0040, 0.0040, 0], 7), 0.0470, 0.0663, "ak_optic")
+    back = fillet([(0.0800, 0.0850), (0.0663, 0.0850), (0.0656, 0.0990), (0.0600, 0.1170), (0.0598, 0.1400), (0.0800, 0.1400)], [0, 0, 0.020, 0.012, 0, 0], 8)      # the horns sweep in from behind
+    front = fillet([(0.0300, 0.0800), (0.0472, 0.0800), (0.0480, 0.0960), (0.0548, 0.1170), (0.0552, 0.1400), (0.0300, 0.1400)], [0, 0, 0.020, 0.014, 0, 0], 8)      # and lean back from the front
+    keep(carve(yoke, [side_plate(back, -0.05, 0.05, "ak_optic"), side_plate(front, -0.05, 0.05, "ak_optic")]), bevel=0.0015, seg=3, fine=0.0065, deg=38, edge=0.4)
+    for s in (-1, 1):
+        keep(_ar_side(rrect(0.0546, 0.0604, top - 0.0052, top + 0.0006, 0.0012), s, w - 0.0005, w + t + 0.0005, "ak_blue_lt"), bevel=0.0007, seg=2, fine=0.006)      # dipped in blue paint
+        _ar_pin(s * (w + t), 0.0940, 0.0565, 0.0032, slot=30 * s)
+        _ar_pin(s * 0.0106, 0.0695, 0.0430, 0.0026)
+    keep(_ar_side(rrect(0.0490, 0.0652, 0.0992, 0.1052, 0.0006, n=2), 1, w - 0.0005, w + t + 0.0006, "sg_tape"), bevel=0.0004, seg=2, fine=0.006, edge=0.3)            # tape over a crack in the right horn
+    keep(turned([(0.0100, 0.0)] + lip(0.0100, 0.0215, 0.0060, 0.0012) + [(0.0215, 0.0)], (0, 0.0680, 0.0200), "sg_scuff", "x", sides=64, mods=lambda i, k: 0.0005 if i % 4 < 2 else 0.0), p="SightDial", fine=0.006)
+    for x in (-0.0055, 0.0055):                                      # rubber + and - buttons, facing you
+        keep(turned([(0.0625, 0.0), (0.0625, 0.0033), (0.0661, 0.0033), (0.0671, 0.0026), (0.0672, 0.0)], (x, 0.0672, 0), "sg_rubber", "z", sides=22), fine=0.006, own=True)
+    keep(end_plate(fillet([(-w - 0.0005, yc - h - 0.0005), (w + 0.0005, yc - h - 0.0005), (w + 0.0005, yc + h + 0.0005), (-w - 0.0005, yc + h + 0.0005)], [0.0040, 0.0040, 0.0010, 0.0010], 6),
+                   AR_GLASS - 0.0015, AR_GLASS + 0.0015, "ak_glass"), p="Lens", fine=0.03)
 
     # ---- two magazines, taped side by side, the spare one lower with its rounds showing
     _ar_magazine()
