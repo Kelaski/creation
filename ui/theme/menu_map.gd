@@ -21,7 +21,7 @@ const SPOT_SECONDS: float = 16.0  ## on each street spot
 const FADE_SECONDS: float = 0.8  ## out of one and into the next
 ## The street spots: camera from, camera to, look at from, look at to, field of view (vertical).
 const SPOTS: Array[Array] = [
-	[Vector3(-5.3, 2.2, -7.5), Vector3(-4.2, 2.3, -7.3), Vector3(0.0, 2.8, 0.3), Vector3(0.1, 2.8, 0.2), 60.0],  # the statue, from its front
+	[Vector3(-5.3, 2.2, -7.5), Vector3(-4.2, 2.3, -7.3), Vector3(-2.5, 2.35, 0.0), Vector3(-2.5, 2.35, 0.0), 60.0],  # the statue, from its front, always in the middle
 	[Vector3(13.6, 1.8, -1.4), Vector3(14.8, 1.9, -1.0), Vector3(20.8, 4.4, -8.0), Vector3(21.4, 4.5, -8.0), 66.0],
 	[Vector3(17.0, 2.4, 4.6), Vector3(15.6, 2.4, 4.8), Vector3(28.0, 1.8, 0.0), Vector3(27.4, 1.8, 0.0), 62.0],
 	[Vector3(-19.0, 2.4, 4.6), Vector3(-17.8, 2.5, 4.4), Vector3(-30.0, 1.6, 0.0), Vector3(-29.4, 1.6, 0.0), 62.0],
