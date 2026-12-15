@@ -34,8 +34,8 @@ Sketches: `tests/tools/look_test/interface_sketch.tscn`.
 | Reload | An **orange fill runs left to right across the ammo side** | keter (recommended) | — |
 | Ability states | Cooling: a **dark band drains** and the seconds left sit over the icon. Running: the slot and its frame turn **orange** and the band **empties** with the time left. **Replaces the counter-clockwise fill of `2026-12-04-hud-sounds-minimap.md`**; the push, shake, UAV wave and Interlink tether stay | keter (recommended) | — |
 | Kill | The bar's edge line **flashes orange** and the passive's count pops | keter (recommended); the calmer option was no flash | it distracts in fights |
-| Menu map | The small map **live, always at dusk, a slow camera drifting between a few street spots**. Rejected: one still camera; the time of day changing in the menu | keter (recommended): the neon looks best and text stays readable | — |
-| Menu map on weak PCs | The **Low preset shows a still picture** instead, and so does every screen until the map has loaded. The game takes that picture itself and keeps it in the player's folder (`user://menu_still.jpg`), so it is always of the current map; the very first start shows a plain steel gradient for about two seconds | keter (recommended) | — |
+| Menu map | The small map **live, always at dusk, a slow camera drifting between a few street spots**. The statue is shown from its front (keter, 2026-12-15). Rejected: one still camera; the time of day changing in the menu | keter (recommended): the neon looks best and text stays readable | — |
+| Menu map on weak PCs | The **Low preset shows a still picture** instead, and so does every screen until the map has loaded. The game takes that picture itself and keeps it in the player's folder (`user://menu_still_*.jpg`), and takes a new one for each game version; the very first start shows a plain steel gradient for about two seconds | keter (recommended) | — |
 
 ## Open / deferred
 - Tag mode, Scrapyard and free-for-all HUD pieces, the scoreboard, death screen and loadout screen take the same look; keter sees pictures before testing.

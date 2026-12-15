@@ -11,8 +11,9 @@ extends Node
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
 const TIME_OF_DAY: String = "dusk"
-## Where the still picture is kept (one per game version would pile up: the newest replaces it).
-const STILL: String = "user://menu_still.jpg"
+## Where the still picture is kept; still_path() adds what it was taken of.
+const STILL_DIR: String = "user://"
+const STILL_NAME: String = "menu_still"
 ## The view is never drawn taller than this (px): menus don't need more, and 4K screens would pay for it.
 const MAX_HEIGHT: int = 1080
 const PART_USEC: int = 4000  ## spent adding parts of the arena in one frame
@@ -20,7 +21,7 @@ const SPOT_SECONDS: float = 16.0  ## on each street spot
 const FADE_SECONDS: float = 0.8  ## out of one and into the next
 ## The street spots: camera from, camera to, look at from, look at to, field of view (vertical).
 const SPOTS: Array[Array] = [
-	[Vector3(5.5, 2.6, 8.5), Vector3(4.2, 2.9, 8.9), Vector3(-2.5, 1.7, 0.0), Vector3(-3.4, 1.8, 0.2), 60.0],
+	[Vector3(-5.3, 2.2, -7.5), Vector3(-4.2, 2.3, -7.3), Vector3(0.0, 2.8, 0.3), Vector3(0.1, 2.8, 0.2), 60.0],  # the statue, from its front
 	[Vector3(13.6, 1.8, -1.4), Vector3(14.8, 1.9, -1.0), Vector3(20.8, 4.4, -8.0), Vector3(21.4, 4.5, -8.0), 66.0],
 	[Vector3(17.0, 2.4, 4.6), Vector3(15.6, 2.4, 4.8), Vector3(28.0, 1.8, 0.0), Vector3(27.4, 1.8, 0.0), 62.0],
 	[Vector3(-19.0, 2.4, 4.6), Vector3(-17.8, 2.5, 4.4), Vector3(-30.0, 1.6, 0.0), Vector3(-29.4, 1.6, 0.0), 62.0],
@@ -39,6 +40,12 @@ var _loading: bool = false
 var _parts: Array[Array] = []  ## the arena's parts not in yet, while it loads
 var _job: int = -1  ## the worker making the streets
 var _run: int = 0  ## counts stops, so a load that was under way when it stopped gives up
+
+
+## The still picture's file: another one for each game version and first street spot, so a changed
+## map or camera never keeps an old picture.
+static func still_path() -> String:
+	return STILL_DIR.path_join("%s_%08x.jpg" % [STILL_NAME, hash("%s %s" % [GameVersion.current(), SPOTS[0]])])
 
 
 ## Where the camera is at `t` seconds: its transform.
@@ -73,9 +80,9 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		_stopped = true
 		return
-	if FileAccess.file_exists(STILL):
+	if FileAccess.file_exists(still_path()):
 		var img := Image.new()
-		if img.load(STILL) == OK:
+		if img.load(still_path()) == OK:
 			_still = ImageTexture.create_from_image(img)
 
 
@@ -234,7 +241,10 @@ func _keep_still() -> void:
 	if img == null or img.is_empty():
 		return
 	_still = ImageTexture.create_from_image(img)
-	img.save_jpg(STILL, 0.9)
+	for f: String in DirAccess.get_files_at(STILL_DIR):  # older versions' pictures
+		if f.begins_with(STILL_NAME) and f.ends_with(".jpg") and f != still_path().get_file():
+			DirAccess.remove_absolute(STILL_DIR.path_join(f))
+	img.save_jpg(still_path(), 0.9)
 
 
 ## Takes the arena's parts out of it, in order, as [parent, part]: a plain holder (Buildings, Rim)
