@@ -51,3 +51,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Bat shape (keter, 2026-12-15: "go B")
 
 **B, saw blade**: the wooden bat with a circular saw blade let into a slot in its barrel, turning on a bolt between two bent steel cheeks, a clamp at each end of the slot, leather strap. Not chosen: A (nails and barbed wire), C (sawn-open metal bat with rebar spikes).
+
+## Rifle shape (keter, 2026-12-15: "go B")
+
+**B, scrapyard rifle**: a stamped AK receiver, vented blue sheet-steel hand guard with a hose clamp, plate-steel skeleton stock with a wrapped comb and a tire-rubber pad, pronged muzzle, two magazines taped together. It keeps the clean red dot (`2026-12-10-ak-red-dot.md`): same sight line and window, now on a slimmer body. Not chosen: A (refined classic with full blue stock), C (heavy rifle with a drum and wooden front grip).

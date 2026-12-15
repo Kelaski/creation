@@ -7,10 +7,10 @@ extends Node
 ##   godot --headless --path . res://tests/headless/weapon_model_check.tscn
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
-const PAINTED: Array[String] = ["shotgun", "sniper", "gl", "bat"]  ## guns rebuilt on gunkit.py
+const PAINTED: Array[String] = ["shotgun", "sniper", "gl", "bat", "ar"]  ## guns rebuilt on gunkit.py
 const MAX_TRIS: int = 100000
 const WORLD_MAX_TRIS: int = 16000  ## the gun others see (the old rifle was 29k)
-const BORE: Dictionary = {"shotgun": 0.3, "sniper": 0.2, "gl": 0.3}  ## m: how deep each rebuilt gun's barrel is really open
+const BORE: Dictionary = {"shotgun": 0.3, "sniper": 0.2, "gl": 0.3, "ar": 0.3}  ## m: how deep each rebuilt gun's barrel is really open
 const PARTS: Dictionary = {"ar": "Mag", "shotgun": "Pump", "sniper": "Bolt", "gl": "Drum", "bat": "Blade"}
 
 var _failed: int = 0

@@ -64,6 +64,17 @@ The grenade in flight (`grenade.glb`, a tin can bomb) is one piece, one model fo
 
 Fixed: `Fixed_Wood`, `Fixed_Cage`, `Fixed_Nails`, `Fixed_Wire`, `Fixed_Grip`, `Fixed_Eye`.
 
-## Still to come
+## Assault rifle
 
-The rifle gets the same split in its own round.
+| Moving part | How it moves | Far |
+|---|---|---|
+| `Mag` | both taped magazines as one: tips forward and drops out of its well | yes |
+| `Charge` | the bolt carrier and its handle: slides back 7.5 cm, opening the ejection port | yes |
+| `Lens` | the red dot's glass; stays in its frame, the game draws the dot on it | yes |
+| `Trigger` | tips back about its top (-12 degrees on x) | |
+| `Safety` | the long lever: its tip swings down 14 degrees about the rear pin (x axis) | |
+| `MagCatch` | the paddle behind the magazine: tips forward 12 degrees (x axis) | |
+| `SightDial` | turns about its axis (x) | |
+| `SlingRing` | swings about its lug, along the barrel | |
+
+Fixed: `Fixed_Receiver`, `Fixed_Cover`, `Fixed_Barrel`, `Fixed_Handguard`, `Fixed_Optic`, `Fixed_Grip`, `Fixed_Stock`.
