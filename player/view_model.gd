@@ -270,7 +270,7 @@ func on_fired() -> void:
 	_kick = 1.0
 	_kick_side = randf_range(-1.0, 1.0)
 	_act.shot()
-	_drum_base += WeaponModel.drum_shot_turn(_cycle())  # keep where the last turn got to
+	_drum_base += WeaponModel.DRUM_STEP  # the last shot's turn is done
 	_since_fire = 0.0
 
 
@@ -478,11 +478,8 @@ func _animate(delta: float) -> Array:
 		_act.started(_full)
 	var rt: float = _weapon.reload_duration() if reloading else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
-	# A launcher round that went in (its reload wrapped to the next round, or ended) leaves its
-	# chamber turn behind.
+	# A round went in: its reload wrapped to the next round, or ended.
 	var loaded: bool = _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5)
-	if _built == "gl" and loaded and not _full:
-		_drum_base += WeaponModel.DRUM_STEP
 	if loaded and reloading:
 		_act.next_round()
 	elif _reloading and not reloading:
@@ -498,6 +495,7 @@ func _animate(delta: float) -> Array:
 		if _flourish >= 1.0 or _built != "bat":
 			_flourish = -1.0
 	var at: float = _act.round_progress(frac)
+	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
 	_act.step(delta, at, _full, _show)
 	return WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
@@ -507,8 +505,10 @@ func _animate(delta: float) -> Array:
 		"full": _weapon.reload_full,
 		"hold": _hold,
 		"narrow": narrow_share(),
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)),
-		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)) + WeaponModel.drum_wound(missing, _hold),
+		"home": _drum_base + WeaponModel.DRUM_STEP,
+		"dry": _weapon.ammo <= 0,
+		"missing": missing,
 		"flourish": _flourish,
 	})))
 

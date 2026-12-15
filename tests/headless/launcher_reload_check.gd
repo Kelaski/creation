@@ -32,6 +32,7 @@ func _ready() -> void:
 	_drum_at_once()
 	_one_by_one()
 	_shot_breaks_off()
+	_chambers_remember()
 	_finish()
 
 
@@ -146,6 +147,100 @@ func _shot_breaks_off() -> void:
 		_check(_near(_vm.transform, rest), "a shot %.1f into a grenade leaves the raised barrel (%.3f m off)" % [at, _vm.position.distance_to(rest.origin)])
 		_vm.on_fired()
 		_run(90)
+
+
+## Every chamber keeps what is in it until a reload changes it: a fired can stays, blackened, in the
+## chamber that fired it, whatever you do with the gun, in both views.
+func _chambers_remember() -> void:
+	_w.reloading = 0.0
+	_w.ammo = _w.stats().mag
+	_vm._act.reset("gl")
+	_wm._act.reset("gl")
+	_run(60)
+	_check(_chambers() == "LLLLLL", "a full gun has no fired or empty chamber (%s)" % _chambers())
+	_fire()
+	var one: String = _chambers()
+	_check(one.count("F") == 1 and one.count("L") == 5, "a shot leaves one fired can (%s)" % one)
+	_fire()
+	var two: String = _chambers()
+	_check(two.count("F") == 2 and two.count("L") == 4, "two shots, two fired cans (%s)" % two)
+	var kept: bool = true
+	for i: int in 6:
+		kept = kept and (one[i] != "F" or two[i] == "F")
+	_check(kept, "the first stays in its own chamber as the drum turns (%s, %s)" % [one, two])
+	_vm.inspect()
+	_wm.inspect()
+	var changed: String = ""
+	for i: int in 240:
+		_run(1)
+		if _chambers() != two:
+			changed = "%s at frame %d" % [_chambers(), i]
+	_check(not _vm.showing() and changed == "", "an inspect, and the time after it, change nothing (%s)" % changed)
+	# One grenade in, then a shot: one fired, one still empty.
+	_w._start_reload()
+	var once: bool = false
+	while not once:
+		_run(1)
+		_w.reloading -= DT
+		if _w.reloading <= 0.0:
+			_w.ammo += 1
+			_w.reloading = _w.reload_duration()
+			once = true
+	_run(6)
+	_check(_chambers().count("F") == 0 and _chambers().count("E") == 1, "the fired cans fell out and one is replaced (%s)" % _chambers())
+	_w.reloading = 0.0
+	_fire()
+	var mixed: String = _chambers()
+	_check(mixed.count("F") == 1 and mixed.count("E") == 1, "broken off by a shot: one fired, one empty (%s)" % mixed)
+	_fire()
+	_fire()
+	_check(_w.ammo == 0 and not "L" in _chambers(), "an empty gun has nothing left to fire in it (%s)" % _chambers())
+	_w._start_reload()
+	_through(func() -> void: pass)
+	_run(60)
+	for i: int in 3:
+		_fire()
+	_w._start_reload()
+	var states: Array[String] = [_chambers()]
+	_through(func() -> void:
+		if _chambers() != states.back():
+			states.append(_chambers()))
+	var astray: int = 0
+	for i: int in range(1, states.size()):
+		for k: int in mini(states[i].length(), states[i - 1].length()):
+			if states[i][k] != states[i - 1][k] and not (states[i - 1][k] + states[i][k]) in ["FE", "EL", "FL"]:  # FL: its can is still falling as the new one goes in
+				astray += 1
+	_check(astray == 0 and states.back().count("L") == 6, "one at a time, a chamber only goes from fired to empty to loaded (%s)" % [states])
+	_run(60)
+	_check(_chambers() == "LLLLLL", "reloaded, every chamber is fresh (%s)" % _chambers())
+
+
+func _fire() -> void:
+	_w.ammo -= 1
+	_w.shot_count += 1
+	_vm.raise_for_shot()
+	_vm.on_fired()
+	var before: String = ""
+	var flips: int = 0
+	for i: int in 60:
+		_run(1)
+		var now: String = _chambers()
+		if before != "" and now != before:
+			flips += 1
+		before = now
+	_check(flips == 0, "no can changes chamber while the drum turns (%d)" % flips)
+
+
+## Each chamber of the drum, by its can: L loaded, F fired, E empty. Both views must agree.
+func _chambers() -> String:
+	var out: Array[String] = ["", ""]
+	for v: int in 2:
+		var gun: Node3D = _vm._model if v == 0 else _wm._model
+		for k: int in WeaponModel.CANS:
+			var c := gun.get_node("Can%d" % k) as MeshInstance3D
+			var soot: Variant = c.get_instance_shader_parameter(&"soot")
+			out[v] += "E" if not c.visible else ("F" if soot != null and float(soot) > 0.5 else "L")
+	return out[0] if out[0] == out[1] else "%s/%s" % out
 
 
 ## Cans sitting in the drum (not those falling out of it or on the plate).

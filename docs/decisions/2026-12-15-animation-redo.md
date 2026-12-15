@@ -19,7 +19,9 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | Arms | **None "for now"**: gloves only | keter | the player character pass |
 | The view in a reload | **A small tilt and bump (1 to 2 degrees) as things hit**, scaled by Camera motion. The aim never moves, and a shot steadies the view first (`PlayerCamera.bump`) | keter (recommended) | — |
 | Handling sounds | **One per action** (opening, empties falling, each shove, flung shut...), on the same clock as the motion (`WeaponModel.BEATS`), also heard by others. Each gun gets its own in its round. The heavy ones are at the handling level (-17); clicks, rattles and the draw are 5 dB softer (`handling_soft`, -22, gone by 22 m) | keter (recommended); the soft level is mine | a mix pass |
+| What the drum shows | **Each chamber keeps what is in it**: a fired can stays in its chamber, burnt black, until a reload drops it; then the chamber is empty until a grenade goes in. The same open or shut, inspected or not, in both views (`WeaponModel.chambers`) | keter: "inspecting shows the 2 empty chambers from the bullets fired, but after that they magically refill". Fired cans rather than holes, because the reload drops them | keter sees it |
 
 ## Open / deferred
 
+- The launcher's drum has 6 chambers but the gun holds 4 grenades: a full gun shows 6 cans, an empty one 6 fired. Making them match (a 4-chamber drum, or 6 grenades) is keter's call.
 - What body clips change: settled when the guns are done.

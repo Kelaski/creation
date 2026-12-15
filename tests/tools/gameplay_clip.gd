@@ -165,6 +165,12 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 		await _wait(0.7)
 		Input.action_release(&"ads")
 		await _wait(0.3)
+	if _reloads:  # two shots gone: the inspect shows the same two fired cans the reload then drops
+		if _beside:
+			(_main.get_node(RELAY) as InspectRelay).req_inspect()
+		else:
+			_p.view_model.inspect()
+		await _wait(3.2)
 	await _tap(&"reload")
 	await _wait(3.4 if _reloads else 4.6)
 	for i: int in 4:

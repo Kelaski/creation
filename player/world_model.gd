@@ -149,7 +149,7 @@ func _animate(delta: float) -> void:
 	if _weapon.shot_count != _shots:
 		_shots = _weapon.shot_count
 		if _built == "gl":
-			_drum_base += WeaponModel.drum_shot_turn(_cycle())
+			_drum_base += WeaponModel.DRUM_STEP
 		_since_fire = 0.0
 		_kick = 1.0
 		if _weapon.reloading <= 0.0:  # whatever was left of a reload is over: the barrel is up
@@ -167,8 +167,6 @@ func _animate(delta: float) -> void:
 	var rt: float = _weapon.reload_duration() if reloading and stats != null else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
 	var loaded: bool = _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5)
-	if _built == "gl" and loaded and not _full:
-		_drum_base += WeaponModel.DRUM_STEP
 	if loaded and reloading:
 		_act.next_round()
 	elif _reloading and not reloading:
@@ -184,6 +182,7 @@ func _animate(delta: float) -> void:
 		_show.stop(_since_fire == 0.0)
 	_show.step(delta)
 	var at: float = _act.round_progress(frac)
+	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
 	_act.step(delta, at, _full, _show)
 	var off: Array = WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
@@ -192,9 +191,11 @@ func _animate(delta: float) -> void:
 		"empty": _empty,
 		"full": _weapon.reload_full,
 		"hold": _hold * HOLD_SHARE.get(_built, 1.0),
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)),
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)) + WeaponModel.drum_wound(missing, _hold),
+		"home": _drum_base + WeaponModel.DRUM_STEP,
+		"dry": _weapon.ammo <= 0,
 		"far": true,
-		"missing": (_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo,
+		"missing": missing,
 	})))
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
