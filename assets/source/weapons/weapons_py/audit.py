@@ -39,7 +39,7 @@ MOTION = {
     "shotgun": {"Pump": [(0.0, (0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, 0.09))]},
     "sniper": {"Bolt": [(0.0, (0.0, 0.0, 0.0)), (65.0, (0.0, 0.0, 0.0)), (65.0, (0.0, 0.0, 0.08))]},
     "ar": {"Charge": [(0.0, (0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, 0.075))]},
-    "gl": {"Drum": "swing"},
+    "gl": {"Drum": "swing", "Crane": "swing"},
 }
 
 
@@ -187,6 +187,7 @@ def clips(wid, pieces, pivots):
         poses = []
         if motion == "swing":
             hinge = None
+            bpy.context.view_layer.update()      # or the empty still reads (0, 0, 0)
             for o in bpy.context.scene.objects:
                 if o.name.startswith("DrumHinge"):
                     hinge = _godot(o.matrix_world.translation)

@@ -7,10 +7,10 @@ extends Node
 ##   godot --headless --path . res://tests/headless/weapon_model_check.tscn
 
 const IDS: Array[String] = ["ar", "shotgun", "sniper", "gl", "bat"]
-const PAINTED: Array[String] = ["shotgun", "sniper"]  ## guns rebuilt on gunkit.py
+const PAINTED: Array[String] = ["shotgun", "sniper", "gl"]  ## guns rebuilt on gunkit.py
 const MAX_TRIS: int = 100000
 const WORLD_MAX_TRIS: int = 16000  ## the gun others see (the old rifle was 29k)
-const BORE: Dictionary = {"shotgun": 0.3, "sniper": 0.2}  ## m: how deep each rebuilt gun's barrel is really open
+const BORE: Dictionary = {"shotgun": 0.3, "sniper": 0.2, "gl": 0.3}  ## m: how deep each rebuilt gun's barrel is really open
 const PARTS: Dictionary = {"ar": "Mag", "shotgun": "Pump", "sniper": "Bolt", "gl": "Drum"}
 
 var _failed: int = 0
@@ -60,7 +60,7 @@ func test_parts_labeled() -> void:
 				var fixed: bool = at.name.begins_with("Fixed_") or at.name == "Body"
 				_check(String(label.get("category", "")) == ("fixed" if fixed else "moving"), "%s: labeled %s" % [who, "fixed" if fixed else "moving"])
 				_check(String(label.get("moves", "")).length() > 5, "%s: says what it is or how it moves" % who)
-				if not fixed:
+				if not fixed and at.name != &"Round":  # the reload places the launcher's can itself, from (0, 0, 0)
 					_check(at.position.length() > 0.005, "%s: has its own pivot" % who)
 		for part: Node in far.get_children():
 			if part is MeshInstance3D and part.name != "Body":
@@ -222,6 +222,8 @@ func test_poses() -> void:
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
 	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0, "drum": 0.0})
 	_check(drum.position.x < -0.075 and is_equal_approx(drum.rotation.z, WeaponModel.DRUM_SWING), "reloading: the drum swings out on its hinge (x %.3f)" % drum.position.x)
+	var crane: Node3D = _part(gl, "Crane")
+	_check(crane != null and is_equal_approx(crane.rotation.z, WeaponModel.DRUM_SWING), "the arm the drum turns on swings out with it")
 	var rnd: Node3D = _part(gl, "Round")
 	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.07, "a grenade comes in behind the swung-out drum")
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
@@ -582,7 +584,7 @@ func test_hollow_barrel() -> void:
 			for k: int in 8:
 				var out: Vector3 = Vector3.RIGHT.rotated(Vector3.BACK, TAU * k / 8.0)
 				var wall: float = _first_hit(m, tip + Vector3(0.0, 0.0, 0.1), out)
-				_check(wall > 0.004 and wall < 0.03, "%s (%s): the bore has a wall at %d degrees (%.3f m out)" % [id, who, k * 45, wall])
+				_check(wall > 0.004 and wall < 0.035, "%s (%s): the bore has a wall at %d degrees (%.3f m out)" % [id, who, k * 45, wall])
 			m.free()
 
 

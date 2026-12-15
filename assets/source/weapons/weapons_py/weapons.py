@@ -37,7 +37,8 @@ COLORS.update({
 S["parts"] = {}
 # Guns rebuilt to the photo statue's standard (keter, 2026-12-13), one at a time, each in its own file
 # on gunkit.py: smooth continuous pieces, painted wear as vertex colors. The rest wait their turn.
-REBUILT = ["shotgun", "sniper"]
+REBUILT = ["shotgun", "sniper", "gl", "grenade"]
+ONE_SIZE = {"grenade"}      # nobody holds it: one model, for everyone
 
 
 def part(name, ob):
@@ -812,7 +813,7 @@ def build(wid):
     """Builds and exports a gun; a rebuilt one twice: the detailed <id>.glb in your own hands and the
     lighter world/<id>.glb others see (gunkit.py LITE)."""
     global LITE
-    if wid in REBUILT:
+    if wid in REBUILT and wid not in ONE_SIZE:
         LITE = True
         try:
             tris = _make(wid)

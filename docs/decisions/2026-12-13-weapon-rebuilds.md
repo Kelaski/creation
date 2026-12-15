@@ -43,3 +43,7 @@ keter: recreate all the weapon models individually, so each gets a really good m
 ## Every part named and labeled (keter, 2026-12-15)
 
 "also make sure every part is categorized and labeled, so for animations they know what would move". Every rebuilt gun is split into named parts: `Fixed_*` never moves, any other name moves and has its origin at its pivot; each says how in its custom properties. List and rules: `docs/art/weapon-parts.md`.
+
+## Launcher shape and grenade (keter, 2026-12-15: "build B")
+
+**B, pipe launcher**: a welded plate box, a drum of six pipes on a swing-out arm, drain-pipe barrel with bolted flanges, hammer-handle front grip, shovel-handle stock. Its grenade is a **tin can bomb**. Not chosen: A (riot revolver with fat shells), C (blunderbuss with iron ball bombs).

@@ -5,7 +5,7 @@ extends RefCounted
 ## players hold (world/<id>.glb), with the same parts and marks. A
 ## node called "Muzzle" marks the barrel tip (shots and the muzzle flash come from there). Guns
 ## point along -z, their origin at the grip. Moving parts are their own nodes: "Pump" (shotgun),
-## "Mag" and "Charge" (rifle), "Bolt" (sniper), "Drum" (launcher); "Shell" and "Round" only show
+## "Mag" and "Charge" (rifle), "Bolt" (sniper), "Drum" and its arm "Crane" (launcher); "Shell" and "Round" only show
 ## while a reload loads them. Purely visual.
 ##
 ## The animations are keyframed tracks (`pose`): the whole gun's offset (returned for ViewModel to
@@ -362,6 +362,9 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			var center: Vector3 = _swung(drum, hinge, swing)
 			drum.position = center
 			drum.rotation.z = swing + float(s.get("drum", 0.0))
+			var crane := model.get_node_or_null(^"Crane") as Node3D  # the arm it turns on swings with it
+			if crane != null:
+				crane.rotation.z = swing
 			var round_node := model.get_node_or_null(^"Round") as Node3D
 			if round_node != null and round_node.visible:
 				round_node.position = _load_round(center, t)
