@@ -1,10 +1,11 @@
 class_name WeaponModel
 extends RefCounted
 ## The weapon models (assets/models/weapons/<id>.glb, made by assets/source/weapons/weapons_py/
-## weapons.py). The same model is the first-person view model and the gun other players hold. A
+## weapons.py). One generator makes both the detailed first-person gun and the lighter one other
+## players hold (world/<id>.glb), with the same parts and marks. A
 ## node called "Muzzle" marks the barrel tip (shots and the muzzle flash come from there). Guns
 ## point along -z, their origin at the grip. Moving parts are their own nodes: "Pump" (shotgun),
-## "Mag" and "Charge" (rifle), "Bolt" (sniper), "Drum" (launcher); "Shell" and "Round" only show
+## "Mag" and "Charge" (rifle), "Bolt" (sniper), "Drum" and its arm "Crane" (launcher); "Shell" and "Round" only show
 ## while a reload loads them. Purely visual.
 ##
 ## The animations are keyframed tracks (`pose`): the whole gun's offset (returned for ViewModel to
@@ -26,6 +27,9 @@ extends RefCounted
 ## plane never cuts it and it never sinks into walls; the gun just has to keep clear of the eye.
 
 const PATH: String = "res://assets/models/weapons/%s.glb"
+## The lighter export of a rebuilt gun that others see; a gun without one shows its only model.
+const WORLD_PATH: String = "res://assets/models/weapons/world/%s.glb"
+const PAINT_SHADER: Shader = preload("res://player/gun_paint.gdshader")
 ## Parts that only show while a reload uses them.
 const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round"]
 const DRUM_STEP: float = TAU / 6.0
@@ -51,14 +55,17 @@ const ADS_FOV: Dictionary[String, float] = {"ar": 100.0, "shotgun": 100.0, "snip
 ## Your own gun's size on screen (ViewModel only; others see it full size): the launcher is big.
 const VIEW_SCALE: Dictionary = {"ar": 0.7, "shotgun": 0.9, "sniper": 0.9, "bat": 0.8, "gl": 0.75}
 ## Each gun's hip hold, tuned by eye at the default Weapon FOV (docs/decisions/2026-12-14-view-model-hold.md):
-## [where the grip is from the eye (m), the gun's turn (degrees)].
+## [where the grip is from the eye (m), the gun's turn (degrees)]. Every gun is level and straight ahead,
+## so its barrel points at the crosshair at every Weapon FOV (keter, 2026-12-14; barrel_line_check).
 const HIP: Dictionary[String, Array] = {
-	"ar": [Vector3(0.092, -0.118, -0.2625), Vector3(3.5, 3.0, 0.0)],
-	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3(3.5, 3.0, 0.0)],
-	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3(3.0, 2.5, 0.0)],
-	"gl": [Vector3(0.14, -0.15, -0.36), Vector3(3.0, 3.0, 0.0)],
+	"ar": [Vector3(0.092, -0.118, -0.2625), Vector3.ZERO],
+	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3.ZERO],
+	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3.ZERO],
+	"gl": [Vector3(0.13, -0.138, -0.36), Vector3.ZERO],
 	"bat": [Vector3(0.22, -0.2, -0.5), Vector3(70.0, 30.0, 0.0)],  # raised, tilted back, ready to swing
 }
+## The turn (degrees) each gun's reload poses were tuned on, eased in with a reload.
+const RELOAD_TILT: Dictionary[String, Vector3] = {"ar": Vector3(3.5, 3.0, 0.0), "shotgun": Vector3(3.5, 3.0, 0.0), "sniper": Vector3(3.0, 2.5, 0.0), "gl": Vector3(3.0, 3.0, 0.0)}
 ## Each gun lowered while you sprint, as HIP: held across you, muzzle down and to the left. The bat stays raised.
 const LOWERED: Dictionary[String, Array] = {
 	"ar": [Vector3(0.105, -0.144, -0.315), Vector3(-4.0, 48.0, 12.0)],
@@ -243,10 +250,11 @@ static var _scenes: Dictionary = {}
 
 
 ## A new model for weapon `id` ("grenade": the launcher's round). An id with no model gets an
-## empty node with a Muzzle half a meter out.
-static func build(id: String) -> Node3D:
+## empty node with a Muzzle half a meter out. `own`: the detailed gun in your own view, still in its
+## imported materials (ViewModel draws it); otherwise the one others see, in the cartoon shader.
+static func build(id: String, own: bool = false) -> Node3D:
 	var root: Node3D
-	var scene: PackedScene = _scene(id)
+	var scene: PackedScene = _scene(id, own)
 	if scene != null:
 		root = scene.instantiate() as Node3D
 	else:
@@ -258,6 +266,8 @@ static func build(id: String) -> Node3D:
 		muzzle.position = Vector3(0.0, 0.02, -0.5)
 		root.add_child(muzzle)
 	_no_shadows(root)
+	if not own:
+		_paint(root)
 	var lens := root.get_node_or_null(^"Lens") as MeshInstance3D
 	if lens != null:
 		lens.material_override = lens_glass()
@@ -352,6 +362,9 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			var center: Vector3 = _swung(drum, hinge, swing)
 			drum.position = center
 			drum.rotation.z = swing + float(s.get("drum", 0.0))
+			var crane := model.get_node_or_null(^"Crane") as Node3D  # the arm it turns on swings with it
+			if crane != null:
+				crane.rotation.z = swing
 			var round_node := model.get_node_or_null(^"Round") as Node3D
 			if round_node != null and round_node.visible:
 				round_node.position = _load_round(center, t)
@@ -469,11 +482,49 @@ static func _sample(keys: Array, t: float) -> Array:
 	return [Vector3.ZERO, Vector3.ZERO]
 
 
-static func _scene(id: String) -> PackedScene:
-	if not _scenes.has(id):
-		var path: String = PATH % id
-		_scenes[id] = load(path) as PackedScene if ResourceLoader.exists(path) else null
-	return _scenes[id] as PackedScene
+static func _scene(id: String, own: bool) -> PackedScene:
+	var path: String = PATH % id
+	if not own and ResourceLoader.exists(WORLD_PATH % id):
+		path = WORLD_PATH % id
+	if not _scenes.has(path):
+		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	return _scenes[path] as PackedScene
+
+
+static var _paints: Dictionary[Material, ShaderMaterial] = {}
+
+
+## The cartoon material others see a gun's surface in, with `from`'s look (one per source material).
+static func paint(from: Material) -> ShaderMaterial:
+	if not _paints.has(from):
+		var m := ShaderMaterial.new()
+		m.shader = PAINT_SHADER
+		copy_look(from as BaseMaterial3D, m)
+		_paints[from] = m
+	return _paints[from]
+
+
+## Hands an imported material's color, roughness, metal, glow and painted colors to a gun shader.
+static func copy_look(base: BaseMaterial3D, m: ShaderMaterial) -> void:
+	if base == null:
+		return
+	m.set_shader_parameter(&"albedo", base.albedo_color)
+	m.set_shader_parameter(&"roughness", base.roughness)
+	m.set_shader_parameter(&"metallic", base.metallic)
+	m.set_shader_parameter(&"steel", 1.0 if base.metallic > 0.0 else 0.0)
+	m.set_shader_parameter(&"vertex_paint", base.vertex_color_use_as_albedo)
+	if base.emission_enabled:
+		m.set_shader_parameter(&"emission", base.emission)
+		m.set_shader_parameter(&"emission_energy", base.emission_energy_multiplier)
+
+
+static func _paint(n: Node) -> void:
+	var mi := n as MeshInstance3D
+	if mi != null and mi.mesh != null and mi.name != &"Lens":
+		for s: int in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(s, paint(mi.mesh.surface_get_material(s)))
+	for c: Node in n.get_children():
+		_paint(c)
 
 
 static func _no_shadows(n: Node) -> void:

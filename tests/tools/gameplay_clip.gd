@@ -1,0 +1,235 @@
+extends Node
+## Records a short clip of the real game: Training on the small map, a scripted player firing the
+## launcher at the dummies in your own view with the HUD, then a camera that rides along with one
+## grenade. Every drawn frame goes to <out>/<part>/NNNNN.jpg with its time in <out>/<part>.txt
+## (ffmpeg concat list), the game's sound to <out>/play.wav (your speakers stay silent).
+##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir>
+## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
+
+const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
+const GUN: Dictionary = {"weapon": "gl", "active": "grapple", "passive": "blastshield"}
+const STREET: Vector3 = Vector3(0.0, 0.1, 0.0)
+const STREET_LOOK: Vector3 = Vector3(10.0, 0.1, 14.0)
+const DUMMIES: Array[Vector2] = [Vector2(-0.5, 7.5), Vector2(4.0, 9.0), Vector2(-3.5, 9.5)]  ## right, ahead (m)
+const FALL: float = 9.8  ## launcher.tres grenade_gravity
+const SPEED: float = 25.0  ## launcher.tres launch_speed
+
+var _out: String = "user://gameplay_clip"
+var _main: Main
+var _p: Player
+var _combat: Combat
+var _goal: Vector2 = Vector2.ZERO  ## yaw, pitch the view eases to
+var _part: String = ""
+var _list: PackedStringArray = []
+var _frames: int = 0
+var _last_us: int = 0
+var _jobs: Array[int] = []
+var _record: AudioEffectRecord
+var _chase: Camera3D
+
+
+func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.trim_prefix("--out=")
+	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+		print("CLIP FAIL: timed out")
+		get_tree().quit(1))
+	_main = MAIN_SCENE.instantiate() as Main
+	get_tree().root.add_child.call_deferred(_main)
+	await _main.ready
+	get_tree().root.size = Vector2i(1920, 1080)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_hear()
+	await _wait(1.0)
+	_main.host_training()
+	await _wait(1.0)
+	Lobby.settings["time_of_day"] = "day"
+	Lobby.req_loadout.rpc(GUN["weapon"], GUN["active"], GUN["passive"])
+	await _wait(0.3)
+	Lobby.start_match()
+	while _main.get_node_or_null(^"Match/Players/1") == null or _main.loading_shown():
+		await get_tree().process_frame
+	_p = _main.get_node(^"Match/Players/1") as Player
+	_combat = _main.get_node(^"Match/Combat") as Combat
+	await _wait(1.0)
+	var spot: Array = _spot()
+	var at: Vector3 = spot[0]
+	var targets: Array = spot[1]
+	print("CLIP spot %s, dummies %s" % [at, targets])
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, "clip", true, GUN)
+	await _wait(1.0)
+	Engine.max_fps = 60
+	_look_at(targets[0])
+	await _wait(2.5)  # spawn protection and the weapon settle
+	await _play(targets)
+	await _ride(targets)
+	for j: int in _jobs:
+		WorkerThreadPool.wait_for_task_completion(j)
+	print("CLIP DONE")
+	get_tree().quit()
+
+
+func _play(targets: Array) -> void:
+	_start("play")
+	_record.set_recording_active(true)
+	await _wait(0.6)
+	await _tap(&"fire")
+	await _wait(1.1)
+	_look_at(targets[1 % targets.size()])
+	Input.action_press(&"move_right")
+	await _wait(0.6)
+	await _tap(&"fire")
+	await _wait(0.75)
+	Input.action_release(&"move_right")
+	_look_at(targets[2 % targets.size()])
+	Input.action_press(&"ads")
+	await _wait(0.7)
+	await _tap(&"fire")
+	await _wait(0.9)
+	Input.action_release(&"ads")
+	_goal.y = deg_to_rad(32.0)  # a high lob
+	await _wait(0.5)
+	await _tap(&"fire")
+	await _wait(1.6)
+	_goal.y = 0.0
+	Input.action_press(&"reload")
+	await _wait(0.1)
+	Input.action_release(&"reload")
+	await _wait(4.0)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav(_out + "/play.wav")
+	_stop()
+
+
+## One grenade from beside it, all the way to the burst.
+func _ride(targets: Array) -> void:
+	await _wait(2.5)
+	_look_at(targets[0])
+	_goal.y += deg_to_rad(12.0)
+	await _wait(0.8)
+	_chase = Camera3D.new()
+	_chase.fov = 40.0
+	_chase.near = 0.02
+	_main.get_node(^"Match").add_child(_chase)
+	Engine.max_fps = 0
+	_tap(&"fire")
+	var g: Grenade = null
+	for i: int in 300:
+		if g != null:
+			break
+		await get_tree().process_frame
+		g = _find_grenade(_main)
+	if g == null:
+		print("CLIP FAIL: no grenade, %s, %d rounds" % [_p.weapon.weapon_id, _p.weapon.ammo])
+		return
+	for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
+		(layer as CanvasLayer).visible = false
+	_start("ride")
+	var ahead: Vector3 = g.vel.normalized()
+	var side: Vector3 = ahead.cross(Vector3.UP).normalized()
+	var m: Vector3 = g.model_position()
+	while is_instance_valid(g) and not g.is_queued_for_deletion():
+		m = g.model_position()
+		_chase.look_at_from_position(m + side * 0.62 - ahead * 0.35 + Vector3.UP * 0.16, m)
+		_chase.make_current()
+		await get_tree().process_frame
+	_chase.look_at_from_position(m + side * 3.5 - ahead * 6.0 + Vector3.UP, m)
+	await _wait(0.7)
+	_stop()
+
+
+func _find_grenade(n: Node) -> Grenade:
+	for c: Node in n.find_children("Grenade*", "", true, false):
+		if c is Grenade:
+			return c as Grenade
+	return null
+
+
+func _process(delta: float) -> void:
+	if _p == null or _p.input == null:
+		return
+	var k: float = 1.0 - exp(-9.0 * delta)
+	_p.input.yaw = lerp_angle(_p.input.yaw, _goal.x, k)
+	_p.input.pitch = lerpf(_p.input.pitch, _goal.y, k)
+
+
+## Looks so that a grenade lands on `at`.
+func _look_at(at: Vector3) -> void:
+	var d: Vector3 = at + Vector3.UP * 0.9 - _p.head.global_position
+	var flat: float = Vector2(d.x, d.z).length()
+	var v2: float = SPEED * SPEED
+	var root: float = sqrt(maxf(v2 * v2 - FALL * (FALL * flat * flat + 2.0 * d.y * v2), 0.0))
+	_goal = Vector2(atan2(-d.x, -d.z), atan((v2 - root) / (FALL * flat)))
+
+
+func _tap(action: StringName) -> void:
+	Input.action_press(action)
+	await _wait(0.08)
+	Input.action_release(action)
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+## Stands the nearest dummies on the open street around the middle of the map: [where you stand,
+## where they stand].
+func _spot() -> Array:
+	var training := _main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch
+	var space: PhysicsDirectSpaceState3D = training.get_world_3d().direct_space_state
+	var ahead: Vector3 = (STREET_LOOK - STREET).normalized()
+	var side: Vector3 = ahead.cross(Vector3.UP)
+	var seen: Array = []
+	for at: Vector2 in DUMMIES:
+		var to: Vector3 = STREET + ahead * at.y + side * at.x
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(to + Vector3.UP * 4.0, to + Vector3.DOWN * 3.0, Combat.MASK_WALLS | Motor.L_FLOOR))
+		var d: TrainingDummy = training.dummies()[seen.size()]
+		d.global_position = hit.position if not hit.is_empty() else to
+		d.rotation.y = atan2(ahead.x, ahead.z)
+		seen.append(d.global_position)
+	return [STREET, seen]
+
+
+# ---- recording
+
+## Records the game's sound while keeping it off the speakers: the recorder sits before a cut to silence.
+func _hear() -> void:
+	_record = AudioEffectRecord.new()
+	var hush := AudioEffectAmplify.new()
+	hush.volume_db = -80.0
+	AudioServer.add_bus_effect(0, _record)
+	AudioServer.add_bus_effect(0, hush)
+	AudioServer.set_bus_mute(0, false)
+
+
+func _start(part: String) -> void:
+	_part = part
+	_list = []
+	_frames = 0
+	DirAccess.make_dir_recursive_absolute("%s/%s" % [_out, part])
+	_last_us = Time.get_ticks_usec()
+	RenderingServer.frame_post_draw.connect(_grab)
+
+
+func _grab() -> void:
+	var img: Image = get_tree().root.get_texture().get_image()
+	var now: int = Time.get_ticks_usec()
+	if _frames > 0:
+		_list.append("duration %.6f" % ((now - _last_us) / 1000000.0))
+	_last_us = now
+	var file: String = "%s/%05d.jpg" % [_part, _frames]
+	_list.append("file '%s'" % file)
+	_frames += 1
+	var path: String = _out + "/" + file
+	_jobs.append(WorkerThreadPool.add_task(func() -> void: img.save_jpg(path, 0.93)))
+
+
+func _stop() -> void:
+	RenderingServer.frame_post_draw.disconnect(_grab)
+	var f: FileAccess = FileAccess.open("%s/%s.txt" % [_out, _part], FileAccess.WRITE)
+	f.store_string("\n".join(_list) + "\n")
+	f.close()
+	print("CLIP %s: %d frames" % [_part, _frames])
