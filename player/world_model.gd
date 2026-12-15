@@ -283,6 +283,7 @@ func _rebuild() -> void:
 		_model.free()
 	_built = _weapon.weapon_id
 	_act.reset(_built)
+	_reloading = false
 	_model = WeaponModel.build(_built)
 	_model.position = hold_position
 	add_child(_model)

@@ -121,14 +121,14 @@ const _CAN_PUSH: Vector3 = Vector3(-0.006, -0.010, 0.0155)  ## the open palm on 
 ## turns up as degrees about x): brought up from the screen's lower left, pressed half in, slid in one
 ## unhurried stroke forward along the port, then shoved home with the gun's one kick. It is all the
 ## way in before it passes the port's front edge, so it never shows through the gun's skin.
-const _FEED_FETCH: Vector3 = Vector3(0.1, -0.1, 0.1)
+const _FEED_FETCH: Vector3 = Vector3(0.07, -0.061, 0.064)
 const _FEED_FROM: Vector3 = Vector3(0.0, 0.03, -0.02)
 const _FEED_PRESS: Vector3 = Vector3(0.0, 0.048, -0.025)
-const _FEED_END: Vector3 = Vector3(0.0, 0.066, -0.095)
+const _FEED_END: Vector3 = Vector3(0.0, 0.0683, -0.095)
 const _FETCH_TURN: Vector3 = Vector3(25, 20, 0)
 const _FROM_TURN: Vector3 = Vector3(22, 0, 0)
 const _SLIDE_TURN: Vector3 = Vector3(20, 0, 0)
-const _END_TURN: Vector3 = Vector3(10, 0, 0)
+const _END_TURN: Vector3 = Vector3(14, 0, 0)
 ## The gun's beat as a shell seats: knocked away from your hand, once (m, degrees).
 const _SEAT_KICK: Vector3 = Vector3(0.012, 0.007, -0.006)
 const _SEAT_TURN: Vector3 = Vector3(4.5, -4.0, 4.0)
@@ -198,7 +198,7 @@ const RELOAD: Dictionary = {
 const ROUND: Dictionary = {
 	"shotgun": {
 		"gun": [[0.72, Vector3.ZERO, Vector3.ZERO], [0.77, _SEAT_KICK, _SEAT_TURN, &"slam"], [0.9, Vector3.ZERO, Vector3.ZERO]],
-		"Shell": [[0.0, _FEED_FETCH, _FETCH_TURN], [0.26, _FEED_FROM, _FROM_TURN], [0.36, _FEED_PRESS, _SLIDE_TURN], [0.74, _FEED_END, _END_TURN], [0.79, _FEED_END, _END_TURN], [1.0, _FEED_FETCH, _FETCH_TURN]],
+		"Shell": [[0.0, _FEED_FETCH, _FETCH_TURN], [0.28, _FEED_FROM, _FROM_TURN], [0.37, _FEED_PRESS, _SLIDE_TURN], [0.74, _FEED_END, _END_TURN], [0.77, _FEED_END, _END_TURN], [1.0, _FEED_FETCH, _FETCH_TURN]],
 		"show": {&"Shell": [0.0, 0.78]},
 		"hands": {&"L": [[0.0, 0.38, "Shell", _SHELL_HOLD, &"shell"], [0.38, 0.82, "Shell", _SHELL_PUSH, &"shell"], [0.82, 1.01, "Shell", _SHELL_HOLD, &"shell"]]},
 	},
@@ -233,12 +233,12 @@ const FULL: Dictionary = {
 			[0.966, Vector3(0.0, 0.004, 0.006), Vector3(2, 0, -3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
 			[0.0, _FEED_FETCH, _FETCH_TURN],
-			[0.0824, _FEED_FROM, _FROM_TURN], [0.0932, _FEED_PRESS, _SLIDE_TURN], [0.1412, _FEED_END, _END_TURN], [0.1472, _FEED_END, _END_TURN], [0.1748, _FEED_FETCH, _FETCH_TURN],
-			[0.2024, _FEED_FROM, _FROM_TURN], [0.2132, _FEED_PRESS, _SLIDE_TURN], [0.2612, _FEED_END, _END_TURN], [0.2672, _FEED_END, _END_TURN], [0.2948, _FEED_FETCH, _FETCH_TURN],
-			[0.3224, _FEED_FROM, _FROM_TURN], [0.3332, _FEED_PRESS, _SLIDE_TURN], [0.3812, _FEED_END, _END_TURN], [0.3872, _FEED_END, _END_TURN], [0.4148, _FEED_FETCH, _FETCH_TURN],
-			[0.4424, _FEED_FROM, _FROM_TURN], [0.4532, _FEED_PRESS, _SLIDE_TURN], [0.5012, _FEED_END, _END_TURN], [0.5072, _FEED_END, _END_TURN], [0.5348, _FEED_FETCH, _FETCH_TURN],
-			[0.5624, _FEED_FROM, _FROM_TURN], [0.5732, _FEED_PRESS, _SLIDE_TURN], [0.6212, _FEED_END, _END_TURN], [0.6272, _FEED_END, _END_TURN], [0.6548, _FEED_FETCH, _FETCH_TURN],
-			[0.6824, _FEED_FROM, _FROM_TURN], [0.6932, _FEED_PRESS, _SLIDE_TURN], [0.7412, _FEED_END, _END_TURN], [0.7472, _FEED_END, _END_TURN], [0.7748, _FEED_FETCH, _FETCH_TURN]],
+			[0.0824, _FEED_FROM, _FROM_TURN], [0.0932, _FEED_PRESS, _SLIDE_TURN], [0.1412, _FEED_END, _END_TURN], [0.1452, _FEED_END, _END_TURN], [0.1748, _FEED_FETCH, _FETCH_TURN],
+			[0.2024, _FEED_FROM, _FROM_TURN], [0.2132, _FEED_PRESS, _SLIDE_TURN], [0.2612, _FEED_END, _END_TURN], [0.2652, _FEED_END, _END_TURN], [0.2948, _FEED_FETCH, _FETCH_TURN],
+			[0.3224, _FEED_FROM, _FROM_TURN], [0.3332, _FEED_PRESS, _SLIDE_TURN], [0.3812, _FEED_END, _END_TURN], [0.3852, _FEED_END, _END_TURN], [0.4148, _FEED_FETCH, _FETCH_TURN],
+			[0.4424, _FEED_FROM, _FROM_TURN], [0.4532, _FEED_PRESS, _SLIDE_TURN], [0.5012, _FEED_END, _END_TURN], [0.5052, _FEED_END, _END_TURN], [0.5348, _FEED_FETCH, _FETCH_TURN],
+			[0.5624, _FEED_FROM, _FROM_TURN], [0.5732, _FEED_PRESS, _SLIDE_TURN], [0.6212, _FEED_END, _END_TURN], [0.6252, _FEED_END, _END_TURN], [0.6548, _FEED_FETCH, _FETCH_TURN],
+			[0.6824, _FEED_FROM, _FROM_TURN], [0.6932, _FEED_PRESS, _SLIDE_TURN], [0.7412, _FEED_END, _END_TURN], [0.7452, _FEED_END, _END_TURN], [0.7748, _FEED_FETCH, _FETCH_TURN]],
 		"Pump": [[0.858, Vector3.ZERO, Vector3.ZERO], [0.88, Vector3(0.0, 0.0, 0.09), Vector3.ZERO, &"whip"], [0.91, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.932, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"Bolt": [[0.858, Vector3.ZERO, Vector3.ZERO], [0.88, Vector3(0.0, 0.0, 0.07), Vector3.ZERO, &"whip"], [0.91, Vector3(0.0, 0.0, 0.07), Vector3.ZERO], [0.932, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"show": {&"Shell": [[0, 0.146], [0.1748, 0.266], [0.2948, 0.386], [0.4148, 0.506], [0.5348, 0.626], [0.6548, 0.746]]},

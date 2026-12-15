@@ -572,6 +572,7 @@ func _rebuild() -> void:
 	_set_layer(_model, true)
 	_hands.attach(_model, k, view_material(_hand_base))
 	_act.reset(_built)
+	_reloading = false  # a reload the old gun was in is over: the new one has nothing to close
 	_left_item = null  # it went with the old model
 	_place_left_item()
 	_ads_target = WeaponModel.ads_position(_model, ads_position, WeaponModel.ads_relief(_built), k)
