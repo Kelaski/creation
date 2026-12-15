@@ -163,7 +163,7 @@ func _animate(delta: float) -> void:
 	if reloading and not _reloading:
 		_empty = _weapon.ammo == 0
 		_full = _weapon.reload_full
-		_act.started(_full)
+		_act.started(_full, _empty)
 	var rt: float = _weapon.reload_duration() if reloading and stats != null else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
 	var loaded: bool = _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5)

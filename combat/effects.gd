@@ -12,6 +12,7 @@ extends Node3D
 ## Every Sfx key this pass plays (Sfx.streams must have them all).
 const SOUNDS_USED: Array[String] = [
 	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
+	"ar_grab", "ar_rip", "ar_fling", "ar_seat", "ar_slap", "ar_rack", "ar_bolt", "ar_draw",
 	"gl_open", "gl_dump", "gl_thump", "gl_rattle", "gl_shove", "gl_click", "gl_close", "gl_draw", "gl_spin",
 	"hit", "head", "kill", "hurt", "warp", "explosion",
 ]

@@ -28,6 +28,8 @@ const REACH: Dictionary = {
 const GROUP_OF: Dictionary = {
 	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
 	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
+	"ar_rip": "handling", "ar_fling": "handling", "ar_seat": "handling", "ar_slap": "handling", "ar_rack": "handling", "ar_bolt": "handling",
+	"ar_grab": "handling_soft", "ar_draw": "handling_soft",
 	"gl_open": "handling", "gl_dump": "handling", "gl_thump": "handling", "gl_shove": "handling", "gl_close": "handling",
 	"gl_rattle": "handling_soft", "gl_click": "handling_soft", "gl_draw": "handling_soft", "gl_spin": "handling_soft",
 	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
@@ -72,6 +74,9 @@ func _ready() -> void:
 	streams["thrown"] = _whoosh(rng, 0.3)
 	streams["reload"] = _clicks(rng)
 	_launcher(rng)
+	var own := RandomNumberGenerator.new()  # its own dice, so no other sound changes
+	own.seed = 47
+	_rifle(own)
 	streams["hit"] = _tap(rng, 1100.0, 0.05, 0.45)
 	streams["head"] = _tap(rng, 1700.0, 0.06, 0.5)
 	streams["kill"] = _bell(1250.0, 1.1, 0.5)
@@ -325,6 +330,19 @@ func _whoosh(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.08 + 0.2 * t)
 		s[i] = lp * env * 1.6
 	return _wav(s)
+
+
+## The rifle being worked (WeaponModel.BEATS): stamped tin and a spring, lighter than the launcher.
+func _rifle(rng: RandomNumberGenerator) -> void:
+	streams["ar_grab"] = _layer(_thud(rng, 0.07, 150.0), _clank(rng, 1400.0, 0.05, 0.3, 0.3))
+	# The catch, then the magazine scraping out of its well.
+	streams["ar_rip"] = _layer(_clank(rng, 2300.0, 0.05, 0.55, 0.6), _layer(_clank(rng, 820.0, 0.13, 0.6, 0.8), _whoosh(rng, 0.16)), 0.03)
+	streams["ar_fling"] = _layer(_clank(rng, 2000.0, 0.05, 0.5, 0.6), _layer(_whoosh(rng, 0.26), _clank(rng, 1050.0, 0.16, 0.35, 0.2), 0.04), 0.02)
+	streams["ar_seat"] = _layer(_clank(rng, 980.0, 0.09, 0.6, 0.8), _layer(_thud(rng, 0.1, 120.0), _clank(rng, 2200.0, 0.05, 0.5, 0.6)), 0.04)
+	streams["ar_slap"] = _layer(_layer(_thud(rng, 0.15, 90.0), _clank(rng, 640.0, 0.12, 0.6, 0.7)), _clank(rng, 2500.0, 0.05, 0.45, 0.6), 0.025)
+	streams["ar_rack"] = _layer(_clank(rng, 1300.0, 0.08, 0.45, 0.9), _clank(rng, 1750.0, 0.07, 0.6, 0.6), 0.05)
+	streams["ar_bolt"] = _layer(_layer(_clank(rng, 760.0, 0.16, 0.8, 0.7), _thud(rng, 0.09, 105.0)), _clank(rng, 2700.0, 0.05, 0.4, 0.5), 0.03)
+	streams["ar_draw"] = _layer(_whoosh(rng, 0.18), _clank(rng, 1200.0, 0.07, 0.3, 0.3), 0.1)
 
 
 ## The launcher being worked (WeaponModel.BEATS): scrap iron, tin cans and a heavy drum.

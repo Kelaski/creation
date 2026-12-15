@@ -10,11 +10,45 @@ extends MoveTestBase
 ## draw / inspect (0..1 through GunShow's moves).
 const POSES: Array = [
 	["ar", "idle", {}],
-	["ar", "mag_off", {"reload": 0.16, "empty": true}],
-	["ar", "mag_out", {"reload": 0.25, "empty": true}],
-	["ar", "mag_in", {"reload": 0.5, "empty": true}],
-	["ar", "charge", {"reload": 0.74, "empty": true}],
-	["ar", "charge_back", {"reload": 0.8, "empty": true}],
+	["ar", "empty_05", {"reload": 0.050, "empty": true}],
+	["ar", "empty_12", {"reload": 0.120, "empty": true}],
+	["ar", "empty_16", {"reload": 0.160, "empty": true}],
+	["ar", "empty_20", {"reload": 0.200, "empty": true}],
+	["ar", "empty_28", {"reload": 0.280, "empty": true}],
+	["ar", "empty_35", {"reload": 0.350, "empty": true}],
+	["ar", "empty_40", {"reload": 0.400, "empty": true}],
+	["ar", "empty_44", {"reload": 0.440, "empty": true}],
+	["ar", "empty_50", {"reload": 0.500, "empty": true}],
+	["ar", "empty_56", {"reload": 0.560, "empty": true}],
+	["ar", "empty_62", {"reload": 0.620, "empty": true}],
+	["ar", "empty_68", {"reload": 0.680, "empty": true}],
+	["ar", "empty_74", {"reload": 0.745, "empty": true}],
+	["ar", "empty_77", {"reload": 0.770, "empty": true}],
+	["ar", "empty_80", {"reload": 0.800, "empty": true}],
+	["ar", "empty_88", {"reload": 0.880, "empty": true}],
+	["ar", "tac_06", {"reload": 0.060, "empty": false}],
+	["ar", "tac_14", {"reload": 0.140, "empty": false}],
+	["ar", "tac_19", {"reload": 0.190, "empty": false}],
+	["ar", "tac_25", {"reload": 0.250, "empty": false}],
+	["ar", "tac_30", {"reload": 0.300, "empty": false}],
+	["ar", "tac_34", {"reload": 0.340, "empty": false}],
+	["ar", "tac_42", {"reload": 0.420, "empty": false}],
+	["ar", "tac_46", {"reload": 0.460, "empty": false}],
+	["ar", "tac_50", {"reload": 0.500, "empty": false}],
+	["ar", "tac_56", {"reload": 0.560, "empty": false}],
+	["ar", "tac_60", {"reload": 0.600, "empty": false}],
+	["ar", "tac_66", {"reload": 0.660, "empty": false}],
+	["ar", "tac_75", {"reload": 0.750, "empty": false}],
+	["ar", "tac_83", {"reload": 0.830, "empty": false}],
+	["ar", "draw_20", {"draw": 0.20}],
+	["ar", "draw_40", {"draw": 0.40}],
+	["ar", "draw_54", {"draw": 0.54}],
+	["ar", "inspect_12", {"inspect": 0.12}],
+	["ar", "inspect_36", {"inspect": 0.36}],
+	["ar", "inspect_46", {"inspect": 0.46}],
+	["ar", "inspect_55", {"inspect": 0.55}],
+	["ar", "inspect_70", {"inspect": 0.70}],
+	["ar", "inspect_78", {"inspect": 0.78}],
 	["ar", "chest", {"chest": 1.0}],
 	["ar", "aim", {"ads": 1.0}],
 	["shotgun", "aim", {"ads": 1.0}],
@@ -81,6 +115,7 @@ var _out: String = "user://view_hands_shots"
 func _ready() -> void:
 	var fov: float = 0.0
 	var only: String = ""
+	var poses: PackedStringArray = []  # --pose=a,b: just these
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
@@ -88,6 +123,8 @@ func _ready() -> void:
 			GameSettings.weapon_fov = float(a.trim_prefix("--weapon-fov="))
 		elif a.begins_with("--weapon="):
 			only = a.trim_prefix("--weapon=")
+		elif a.begins_with("--pose="):
+			poses = a.trim_prefix("--pose=").split(",")
 		elif a.begins_with("--fov="):
 			fov = float(a.trim_prefix("--fov="))
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -104,7 +141,7 @@ func _ready() -> void:
 	var w: PlayerWeapon = _p.weapon
 	for pose: Array in POSES:
 		var id: String = pose[0]
-		if only != "" and id != only:
+		if (only != "" and id != only) or (not poses.is_empty() and not pose[1] in poses):
 			continue
 		var s: Dictionary = pose[2]
 		w.weapon_id = id

@@ -8,6 +8,7 @@ extends RefCounted
 signal beat(sound: String, bump: Vector2)
 
 var spent: int = 0  ## fired cans still in the launcher's drum
+var empty: bool = false  ## the magazine reload began on an empty gun
 var first: bool = false  ## the reload is in its first round, which opens the gun
 
 var _fall: float = -1.0  ## s since the empties began to fall (-1: not yet)
@@ -38,7 +39,8 @@ func shot() -> void:
 	spent = mini(spent + 1, WeaponModel.CANS)
 
 
-func started(full: bool) -> void:
+func started(full: bool, dry: bool) -> void:
+	empty = dry
 	_was.clear()
 	_fall = -1.0
 	first = not full
@@ -78,7 +80,7 @@ func round_progress(frac: float) -> float:
 ## `show` the gun's other move.
 func step(delta: float, reload: float, full: bool, show: GunShow) -> void:
 	_move.step(delta)
-	_land(&"full" if full else &"round", reload)
+	_land((&"empty" if empty else &"tac") if WeaponModel.RELOAD.has(_id) else (&"full" if full else &"round"), reload)
 	_land(_move.kind(), _move.progress())
 	_land(show.kind(), show.progress())
 	var open: Dictionary = (WeaponModel.SHOWS[GunShow.OPEN] as Dictionary).get(_id, {}) as Dictionary

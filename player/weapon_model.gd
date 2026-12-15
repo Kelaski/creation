@@ -31,7 +31,7 @@ const PATH: String = "res://assets/models/weapons/%s.glb"
 const WORLD_PATH: String = "res://assets/models/weapons/world/%s.glb"
 const PAINT_SHADER: Shader = preload("res://player/gun_paint.gdshader")
 ## Parts that only show while a reload uses them.
-const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round", &"Loader"]
+const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round", &"Loader", &"Spare"]
 const DRUM_STEP: float = TAU / 6.0
 ## The launcher's drum turns one chamber per shot over the time between shots: from DRUM_TURN_FROM
 ## of the interval, a touch past by DRUM_TURN_PAST, settled home by DRUM_TURN_HOME (before the next
@@ -105,8 +105,10 @@ const HAND_REST: Dictionary = {
 	"gl": {&"R": ["", Vector3(-0.015, -0.04, 0.04), &"grip"], &"L": ["", Vector3(0.0, -0.06, -0.3), &"foregrip"]},
 	"bat": {&"R": ["", Vector3(0.0, 0.0, 0.0), &"bat_r"], &"L": ["", Vector3(0.0, 0.0, -0.09), &"bat_l"]},
 }
-const _MAG_HOLD: Vector3 = Vector3(0.0, -0.11, 0.0)  ## the hand under a magazine
-const _CHARGE_HOLD: Vector3 = Vector3(0.0, 0.035, 0.01)  ## on top of the rifle's charging handle
+const _CLIP_HOLD: Vector3 = Vector3(0.004, -0.135, -0.03)  ## round a magazine's lower half
+const _CLIP_BASE: Vector3 = Vector3(0.0, -0.232, -0.1)  ## the palm under its base
+const _CLIP_BACK: Vector3 = Vector3(0.0, -0.34, -0.08)  ## and drawn back for the slap
+const _CHARGE_HOLD: Vector3 = Vector3(0.016, 0.004, -0.01)  ## on the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.065, -0.01, 0.0)  ## on the bolt handle's knob
 const _SHELL_HOLD: Vector3 = Vector3(0.02, -0.005, 0.094)  ## behind and under a shell's brass end, pushing it in
 const _CAN_HOLD: Vector3 = Vector3(0.0, -0.011, 0.034)  ## behind the launcher's can, its base in the palm
@@ -136,29 +138,43 @@ const _SEAT_TURN: Vector3 = Vector3(3.0, 0.0, -1.5)
 ## Keys: [t (0..1), position offset (m), rotation offset (degrees)]; rest before the first key and
 ## after the last. "gun" moves the whole model.
 const RELOAD: Dictionary = {
+	# The rifle from empty: tipped over so hard the empty magazine flies off, the new one hooked in and
+	# slapped home, then rolled the other way for the right hand to rack the handle.
 	"ar": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)],
-			[0.56, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)], [0.6, Vector3(-0.02, 0.027, -0.085), Vector3(4, 5, -38)],
-			[0.66, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -32)], [0.72, Vector3(0.0, -0.005, -0.15), Vector3(0, 8, 14)],
-			[0.8, Vector3(0.0, -0.005, -0.125), Vector3(-2, 8, 16)], [0.84, Vector3(0.0, -0.005, -0.155), Vector3(1, 8, 12)],
-			[1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Mag": [[0.14, Vector3.ZERO, Vector3.ZERO], [0.32, Vector3(0.0, -0.34, 0.14), Vector3(35, 0, 0)],
-			[0.42, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.56, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
-			[0.6, Vector3.ZERO, Vector3.ZERO]],
-		"Charge": [[0.74, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
-			[0.83, Vector3.ZERO, Vector3.ZERO]],
-		"hide": {&"Mag": [0.32, 0.42]},
-		"hands": {&"L": [[0.08, 0.6, "Mag", _MAG_HOLD, &"mag"], [0.68, 0.84, "Charge", _CHARGE_HOLD, &"charge"]]},
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.006, -0.012, 0.01), Vector3(-5, -3, 14), &"whip"],
+			[0.12, Vector3(-0.03, 0.06, -0.06), Vector3(28, 14, -72), &"slam"], [0.17, Vector3(-0.018, 0.05, -0.06), Vector3(24, 11, -60), &"whip"], [0.22, Vector3(-0.02, 0.055, -0.06), Vector3(26, 12, -64)],
+			[0.37, Vector3(-0.02, 0.05, -0.06), Vector3(30, 9, -54)], [0.41, Vector3(-0.026, 0.044, -0.058), Vector3(28, 9, -50)], [0.44, Vector3(-0.012, 0.06, -0.066), Vector3(34, 8, -58), &"slam"],
+			[0.5, Vector3(-0.022, 0.046, -0.058), Vector3(30, 9, -50), &"whip"], [0.545, Vector3(-0.024, 0.044, -0.056), Vector3(29, 9, -49)], [0.565, Vector3(0.002, 0.078, -0.07), Vector3(41, 5, -64), &"slam"],
+			[0.61, Vector3(-0.02, 0.046, -0.06), Vector3(28, 9, -46), &"whip"], [0.67, Vector3(-0.055, 0.05, -0.095), Vector3(9, 9, 28), &"whip"], [0.69, Vector3(-0.055, 0.049, -0.097), Vector3(8, 9, 29)],
+			[0.745, Vector3(-0.05, 0.042, -0.07), Vector3(13, 11, 33), &"whip"], [0.77, Vector3(-0.05, 0.042, -0.072), Vector3(12, 11, 32)], [0.795, Vector3(-0.05, 0.046, -0.12), Vector3(2, 6, 20), &"slam"],
+			[0.88, Vector3(0.003, -0.008, 0.006), Vector3(-3, -1, -7), &"whip"], [0.94, Vector3(-0.001, 0.002, 0.0), Vector3(1, 0, 2)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Mag": [[0.11, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(0.026, -1.115, -0.753), Vector3(110, 25, 40), &"slam"], [0.4, Vector3(0.07, -3.409, -0.281), Vector3(330, 70, 110), &"whip"], [0.41, Vector3.ZERO, Vector3.ZERO]],
+		"Spare": [[0.0, Vector3(0.454, -0.639, 0.386), Vector3(-30, 0, 25)], [0.25, Vector3(0.454, -0.639, 0.386), Vector3(-30, 0, 25)], [0.35, Vector3(0.0, -0.075, -0.04), Vector3(30, 0, 0), &"whip"], [0.4, Vector3(0.0, -0.035, -0.014), Vector3(22, 0, 0)],
+			[0.44, Vector3(0.0, -0.014, 0.0), Vector3(2, 0, 0), &"slam"], [0.545, Vector3(0.0, -0.014, 0.0), Vector3(2, 0, 0)], [0.56, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"Charge": [[0.69, Vector3.ZERO, Vector3.ZERO], [0.745, Vector3(0.0, 0.0, 0.075), Vector3.ZERO, &"whip"],
+			[0.77, Vector3(0.0, 0.0, 0.075), Vector3.ZERO], [0.79, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"hide": {&"Mag": [0.4, 0.58]},
+		"show": {&"Spare": [0.25, 0.58]},
+		"hands": {&"L": [[0.04, 0.455, "Spare", _CLIP_HOLD, &"clip"], [0.455, 0.505, "Spare", _CLIP_BACK, &"base"], [0.505, 0.6, "Spare", _CLIP_BASE, &"base"]],
+			&"R": [[0.615, 0.775, "Charge", _CHARGE_HOLD, &"rack"]]},
 	},
+	# With rounds left: tipped over, the old magazine ripped out and thrown aside, the new one hooked in
+	# at the front and rocked home.
 	"ar_tac": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)],
-			[0.66, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -34)], [0.7, Vector3(-0.02, 0.027, -0.085), Vector3(4, 5, -38)],
-			[0.76, Vector3(-0.02, 0.015, -0.07), Vector3(1, 5, -32)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Mag": [[0.16, Vector3.ZERO, Vector3.ZERO], [0.36, Vector3(0.0, -0.34, 0.14), Vector3(35, 0, 0)],
-			[0.48, Vector3(0.0, -0.3, 0.06), Vector3(-15, 0, 0)], [0.66, Vector3(0.0, -0.015, 0.0), Vector3(-4, 0, 0)],
-			[0.7, Vector3.ZERO, Vector3.ZERO]],
-		"hide": {&"Mag": [0.36, 0.48]},
-		"hands": {&"L": [[0.1, 0.7, "Mag", _MAG_HOLD, &"mag"]]},
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.06, Vector3(0.0, -0.012, 0.01), Vector3(-5, -2, 10), &"whip"],
+			[0.14, Vector3(-0.024, 0.056, -0.06), Vector3(37, 8, -58), &"slam"], [0.19, Vector3(-0.02, 0.048, -0.06), Vector3(31, 8, -50), &"whip"], [0.215, Vector3(-0.018, 0.05, -0.06), Vector3(31, 8, -50)],
+			[0.25, Vector3(-0.042, 0.034, -0.062), Vector3(24, 14, -62), &"slam"], [0.31, Vector3(-0.014, 0.055, -0.06), Vector3(34, 7, -50), &"whip"], [0.38, Vector3(-0.02, 0.05, -0.06), Vector3(32, 8, -52)],
+			[0.5, Vector3(-0.02, 0.048, -0.06), Vector3(30, 8, -50)], [0.555, Vector3(-0.028, 0.042, -0.058), Vector3(27, 9, -46), &"whip"], [0.6, Vector3(0.0, 0.074, -0.07), Vector3(40, 5, -63), &"slam"],
+			[0.66, Vector3(-0.022, 0.046, -0.058), Vector3(29, 9, -48), &"whip"], [0.71, Vector3(-0.02, 0.05, -0.06), Vector3(31, 8, -50)],
+			[0.83, Vector3(0.004, -0.014, 0.01), Vector3(-6, -2, 10), &"slam"], [0.91, Vector3(-0.001, 0.004, -0.002), Vector3(2, 0.5, -3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Mag": [[0.17, Vector3.ZERO, Vector3.ZERO], [0.215, Vector3(0.0, -0.005, -0.004), Vector3(7, 0, 0)], [0.25, Vector3(0.0, -0.06, -0.035), Vector3(32, 0, 0), &"slam"],
+			[0.35, Vector3(0.161, -0.792, 0.438), Vector3(14, 0, 12), &"slam"], [0.36, Vector3.ZERO, Vector3.ZERO]],
+		"Spare": [[0.17, Vector3.ZERO, Vector3.ZERO], [0.215, Vector3(0.0, -0.005, -0.004), Vector3(7, 0, 0)], [0.25, Vector3(0.0, -0.06, -0.035), Vector3(32, 0, 0), &"slam"],  # with the old one, for the hand
+			[0.35, Vector3(0.161, -0.792, 0.438), Vector3(14, 0, 12), &"slam"], [0.36, Vector3(0.161, -0.792, 0.438), Vector3(14, 0, 12)], [0.5, Vector3(0.0, -0.075, -0.04), Vector3(30, 0, 0), &"whip"], [0.555, Vector3(0.0, -0.035, -0.014), Vector3(24, 0, 0)],
+			[0.6, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"hide": {&"Mag": [0.35, 0.62]},
+		"show": {&"Spare": [0.36, 0.62]},
+		"hands": {&"L": [[0.06, 0.635, "Spare", _CLIP_HOLD, &"clip"], [0.635, 0.7, "Spare", _CLIP_BASE, &"base"]]},
 	},
 	"sniper": {
 		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 60)],
@@ -298,6 +314,13 @@ const FLOURISH: Dictionary = {
 ## turns it makes, each in x.
 const SHOWS: Dictionary[StringName, Dictionary] = {
 	&"draw": {
+		"ar": {
+			"time": 0.5,
+			# Swung up from your right side, muzzle high, and caught by the front hand.
+			"gun": [[0.0, Vector3(0.06, -0.3, 0.04), Vector3(34, -18, 40)], [0.54, Vector3(-0.01, 0.022, -0.016), Vector3(-5, 3, -10), &"slam"],
+				[0.77, Vector3(0.002, -0.005, 0.004), Vector3(2, 0, 4), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"hands": {&"L": [[0.0, 0.3, "", Vector3(-0.12, -0.3, -0.2), &"under"]]},
+		},
 		"gl": {
 			"time": 0.5,
 			# Heaved up from below, muzzle high; the front hand catches it as it swings past level.
@@ -331,6 +354,16 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		},
 	},
 	&"inspect": {
+		"ar": {
+			"time": 2.8,
+			# A look along its left side, then rolled over and the handle drawn back for a look in the chamber.
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.05, 0.05, -0.02), Vector3(12, -30, -24), &"whip"],
+				[0.36, Vector3(-0.054, 0.055, -0.014), Vector3(15, -35, -29)], [0.46, Vector3(-0.055, 0.058, -0.095), Vector3(12, 10, 36), &"slam"], [0.51, Vector3(-0.055, 0.05, -0.095), Vector3(9, 9, 30), &"whip"],
+				[0.6, Vector3(-0.052, 0.046, -0.075), Vector3(13, 11, 37)], [0.75, Vector3(-0.05, 0.048, -0.073), Vector3(14, 12, 41)], [0.775, Vector3(-0.05, 0.05, -0.115), Vector3(4, 6, 24), &"slam"],
+				[0.89, Vector3(0.003, -0.008, 0.006), Vector3(-3, -1, -7), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"Charge": [[0.54, Vector3.ZERO, Vector3.ZERO], [0.6, Vector3(0.0, 0.0, 0.06), Vector3.ZERO], [0.75, Vector3(0.0, 0.0, 0.064), Vector3.ZERO], [0.772, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+			"hands": {&"R": [[0.46, 0.755, "Charge", _CHARGE_HOLD, &"rack"]]},
+		},
 		"gl": {
 			"time": 2.8,
 			# A look along its side, the drum knocked open and spun, then flicked shut.
@@ -348,10 +381,17 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 }
 
 ## What lands when in a gun's handling: [progress, its sound (Sfx; "" none), the view's bump (degrees:
-## x up, y roll to the left)], for a whole reload ("full"), one round ("round") or a GunShow move. The
+## x up, y roll to the left)], for a whole reload ("full"; on a magazine gun "empty" or "tac", as RELOAD), one round ("round") or a GunShow move. The
 ## sound, the bump and the move share one clock. Only guns listed here have them; the others still
 ## play "reload" as one starts. The bump never moves the aim (PlayerCamera.bump).
 const BEATS: Dictionary[String, Dictionary] = {
+	"ar": {
+		&"empty": [[0.12, "ar_fling", Vector2(0.4, -0.9)], [0.44, "ar_seat", Vector2(0.5, -0.4)], [0.56, "ar_slap", Vector2(1.2, -0.7)],
+			[0.74, "ar_rack", Vector2(0.4, 0.5)], [0.79, "ar_bolt", Vector2(-0.8, 0.7)]],
+		&"tac": [[0.14, "ar_grab", Vector2(0.3, -0.5)], [0.25, "ar_rip", Vector2(-0.4, -0.8)], [0.6, "ar_seat", Vector2(1.1, -0.7)], [0.83, "ar_grab", Vector2(-0.4, 0.4)]],
+		&"draw": [[0.1, "ar_draw", Vector2.ZERO], [0.54, "ar_grab", Vector2(-0.4, 0.4)]],
+		&"inspect": [[0.46, "ar_grab", Vector2(0.0, 0.4)], [0.6, "ar_rack", Vector2.ZERO], [0.772, "ar_bolt", Vector2(-0.5, 0.5)]],
+	},
 	"gl": {
 		&"full": [[0.095, "gl_open", Vector2(0.4, -0.9)], [0.2, "gl_dump", Vector2(0.5, 0.0)], [0.35, "gl_thump", Vector2(-1.0, 0.4)],
 			[0.51, "gl_rattle", Vector2.ZERO], [0.6, "gl_shove", Vector2(-1.5, 0.9)], [0.825, "gl_close", Vector2(-0.9, 1.4)]],
@@ -394,6 +434,11 @@ static func build(id: String, own: bool = false) -> Node3D:
 		root.remove_child(can)
 		can.free()
 		_seat_cans(root, drum, [], 0, -1.0)
+	var mag := root.get_node_or_null(^"Mag") as Node3D
+	if mag != null and id == "ar":
+		var spare := mag.duplicate() as Node3D  # the new one, in your hand while the old one flies
+		spare.name = "Spare"
+		root.add_child(spare)
 	_no_shadows(root)
 	if not own:
 		_paint(root)

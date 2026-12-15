@@ -32,8 +32,8 @@ const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
 ## The same for the rifle's top edge at the hip, at most.
 const HIP_TOP: float = -0.02
 ## The screen share each gun and its hands cover at the hip at the default Weapon FOV, by its parts'
-## outlines (a gun split into more parts measures a little smaller: shotgun and sniper). The rebuilt rifle (open stock, 15 parts) measures 8.2% in the old
-## hold; its band goes back up if the hold refit brings the gun closer.
+## outlines (a gun split into more parts measures a little smaller: shotgun and sniper). The rebuilt rifle (open stock, 15 parts) measures 8.1% in the
+## hold it kept through the animation redo.
 const HIP_COVER: Dictionary[String, Vector2] = {
 	"ar": Vector2(0.08, 0.135), "shotgun": Vector2(0.075, 0.11), "sniper": Vector2(0.095, 0.13),
 	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.10, 0.14),

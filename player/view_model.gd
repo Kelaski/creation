@@ -475,7 +475,7 @@ func _animate(delta: float) -> Array:
 	if reloading and not _reloading:
 		_empty = _weapon.ammo == 0
 		_full = _weapon.reload_full
-		_act.started(_full)
+		_act.started(_full, _empty)
 	var rt: float = _weapon.reload_duration() if reloading else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
 	# A round went in: its reload wrapped to the next round, or ended.
@@ -602,7 +602,7 @@ static func _middle(model: Node3D) -> Vector3:
 	var first: bool = true
 	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null or mi.name == &"Mag" or String(mi.name).begins_with("Hand"):  # the gun, not your hands
+		if mi.mesh == null or mi.name in [&"Mag", &"Spare"] or String(mi.name).begins_with("Hand"):  # the gun, not your hands
 			continue
 		var b: AABB = (model.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb() if mi.is_inside_tree() else mi.transform * mi.get_aabb()
 		box = b if first else box.merge(b)
