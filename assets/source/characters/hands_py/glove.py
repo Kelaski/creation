@@ -119,9 +119,9 @@ HOLDS = {
                  outline=[frame3(Vector((-0.88, -0.46, 0.11)), Vector((0.48, -0.63, 1.17))) @ Vector((p.x, 0, p.y)) for p in circle(0, 0, 0.0108, 0)]),
     # the launcher's can from behind: its base in the palm, fingers over the top
     "can": dict(side=-1, view=0.75, palm=Vector((-0.3, -0.45, 1.0)), thumb=Vector((1.0, -0.1, 0)), at=Vector((0, -0.011, 0.034)), outline=[Vector((0, a, -0.0031 + b)) for a, b in oval(0.0172, 0.0416, 0.0416, 6.0)]),
-    # a rifle round lying on two fingers with the thumb on top of it; then the thumb alone on it, pressing it down into the port
-    "cartridge": dict(side=1, palm=Vector((0.27, -1.37, 0.24)), thumb=Vector((0.2, -0.13, -0.97)), at=Vector((0, 0, 0)), reach="pick"),
-    "cartridge_push": dict(side=1, palm=Vector((0.27, -1.37, 0.24)), thumb=Vector((0.2, -0.13, -0.97)), at=Vector((0, 0, 0)), reach="press"),
+    # a rifle round from above, palm down: the fingers over it, the thumb under it; then the fingertips alone, pressing it down into the port
+    "cartridge": dict(side=1, palm=Vector((1.31, 0.21, 0.5)), thumb=Vector((-0.38, 0.32, 0.87)), at=Vector((0, 0, 0)), reach="pick"),
+    "cartridge_push": dict(side=1, palm=Vector((1.31, 0.21, 0.5)), thumb=Vector((-0.38, 0.32, 0.87)), at=Vector((0, 0, 0)), reach="press"),
     # a shotgun shell between the fingertips and the thumb, its nose out ahead; then the thumb alone behind it, the
     # fingers lying along the gun's belly. The hand is flat here, so its lines are written out (reach).
     "shell": dict(side=-1, palm=Vector((0, -1, 1)), thumb=Vector((-1, 0, 0)), at=Vector((0, 0, 0.0123)), reach="pinch"),
@@ -150,8 +150,8 @@ REACH = {    # knuckles (x, z), each finger's joints and tip height, the thumb's
                   thumb=[(0.034, 0.007, 0.080), (0.022, 0.021, 0.060), (0.004, 0.0265, 0.040), (-0.0095, 0.0200, 0.017)]),
     "pick": dict(knuckle=(0.0210, 0.0450), fingers=[((0, 30, 62), 0.0150), ((0, 30, 62), -0.0060), ((0, 36, 72), -0.0250)],
                  thumb=[(0.019, 0.007, 0.073), (0.008, 0.021, 0.052), (-0.010, 0.019, 0.028), (-0.0170, 0.006, 0.004)]),
-    "press": dict(knuckle=(0.0330, 0.0620), fingers=[((35, 92, 110), 0.0190), ((35, 92, 110), -0.0020), ((35, 92, 110), -0.0215)],
-                  thumb=[(0.019, 0.007, 0.086), (0.006, 0.019, 0.062), (-0.010, 0.016, 0.034), (-0.0170, 0.004, 0.006)]),
+    "press": dict(knuckle=(0.0520, 0.0760), fingers=[((0, 25, 50), 0.0130), ((0, 25, 50), -0.0070), ((2, 30, 58), -0.0260)],
+                  thumb=[(0.050, 0.007, 0.104), (0.043, 0.022, 0.082), (0.030, 0.030, 0.062), (0.018, 0.032, 0.046)]),
     "push": dict(knuckle=(0.0360, 0.0450), fingers=[((-6, 3, 12), 0.0180), ((-6, 3, 12), -0.0020), ((-5, 5, 13), -0.0215)],
                  thumb=[(0.034, 0.006, 0.074), (0.033, 0.014, 0.051), (0.014, 0.008, 0.0300), (0.000, 0.000, 0.0094)]),
 }

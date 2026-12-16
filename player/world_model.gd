@@ -34,6 +34,7 @@ const STRAIGHT: Array[StringName] = [&"shell", &"shell_push", &"knob", &"cartrid
 const LONG: Array[String] = ["sniper"]
 const LONG_TIP: float = 1.5  ## times the view's pitch
 const LONG_TURN: float = 0.3  ## times the view's turn, always to the left
+const LONG_AHEAD: float = 0.11  ## m: the view holds it farther off to keep the screen clear, past the arm's reach
 ## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
 const CARRY_DELAY: float = 0.2
 const CARRY_EASE: float = 5.0
@@ -228,7 +229,7 @@ func _animate(delta: float) -> void:
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
 	if _built in LONG:
-		pos.x = maxf(pos.x, 0.0)
+		pos = Vector3(maxf(pos.x, 0.0), pos.y, maxf(pos.z, -LONG_AHEAD))
 		rot = Vector3(rot.x * LONG_TIP, absf(rot.y) * LONG_TURN, rot.z)
 	var k: float = _kick * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
 	pos.z += k * kick_back

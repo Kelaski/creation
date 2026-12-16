@@ -105,6 +105,7 @@ func _reload() -> void:
 	var theirs: float = 0.0
 	var bump: float = 0.0
 	var side: float = INF
+	var near: float = -INF
 	var jump: float = 0.0
 	var when: float = 0.0
 	var before: Vector3 = Vector3.INF
@@ -125,6 +126,7 @@ func _reload() -> void:
 		if t > 0.14 and t < 0.75:  # its right side (gun +x) faces you, the muzzle up
 			var b: Basis = _vm.transform.basis.orthonormalized()
 			side = minf(side, minf(b.x.z, -b.z.y * 4.0))
+			near = maxf(near, _vm.transform.origin.z)
 		var hand: Node3D = _vm._hands.node(&"R")
 		var at: Vector3 = _vm.transform * _vm._model.transform * hand.position
 		if before != Vector3.INF and _in_view(at) and _in_view(before):
@@ -142,7 +144,8 @@ func _reload() -> void:
 	_w.reloading = 0.0
 	_w.ammo = 1
 	_check(most > 40.0 and theirs > 20.0, "reload: the gun is swung over, and tipped up for others (WorldModel.LONG) (%.0f, %.0f deg)" % [most, theirs])
-	_check(side > 0.5, "reload: its right side faces you and the muzzle is up, so you see the bolt and the port (%.2f)" % side)
+	_check(side > 0.4, "reload: its right side faces you and the muzzle is up, so you see the bolt and the port (%.2f)" % side)
+	_check(near < -0.55, "reload: the gun is held off far enough not to fill the screen (%.2f m ahead)" % -near)
 	_check(slam > 0.02, "reload: the bolt is slammed home (%.3f m in a frame)" % slam)
 	_check(bump > 0.5 and bump < 2.5, "reload: the view bumps with it (%.1f deg)" % bump)
 	_check(jump < 0.06, "reload: the right hand moves smoothly while you see it (%.1f cm in a frame, at %.2f)" % [jump * 100.0, when])
@@ -195,6 +198,8 @@ func _arm(h: StringName, when: String) -> void:
 	if ViewHands._same(_vm._hands._now[h], (WeaponModel.HAND_REST["sniper"] as Dictionary)[h]):
 		return  # the approved hold on the gun
 	var cuff: Vector3 = ViewHands.CUFF_L * (Vector3.ONE if h == &"L" else Vector3(-1.0, 1.0, 1.0))
+	if StringName((_vm._hands._now[h] as Array)[2]) in [&"cartridge", &"cartridge_push"]:
+		cuff = Vector3(0.12, -0.22, 0.95)  # the outstretched hand's wrist (glove.py's flat())
 	var off: float = rad_to_deg((at.basis * cuff).angle_to(ELBOW[h] - at.origin))
 	if off > ARM_MAX:
 		_bad[when] = off
