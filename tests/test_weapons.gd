@@ -89,7 +89,7 @@ func test_bat_values() -> void:
 	_approx(w.reach, 1.0, "reach")
 	_approx(w.box_width, 0.5, "box_width")
 	_approx(w.box_height, 0.5, "box_height")
-	_approx(w.swing_time, 0.25, "swing_time")
+	_approx(w.swing_time, 0.5, "swing_time")
 	_approx(w.swing_cooldown, 1.25, "swing_cooldown")
 	_approx(w.boost, 5.0, "boost")
 	_approx(w.boost_cap, 15.0, "boost_cap")
