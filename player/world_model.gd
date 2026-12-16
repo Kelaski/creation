@@ -181,7 +181,7 @@ func _animate(delta: float) -> void:
 	if _weapon.shot_count != _shots:
 		_shots = _weapon.shot_count
 		if _built == "gl":
-			_drum_base += WeaponModel.DRUM_STEP
+			_drum_base += WeaponModel.SHOT_STEP
 		_since_fire = 0.0
 		_kick = 1.0
 		if _weapon.reloading <= 0.0:  # whatever was left of a reload is over: the barrel is up
@@ -227,7 +227,7 @@ func _animate(delta: float) -> void:
 		"full": _weapon.reload_full,
 		"hold": _hold,
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at, missing)) + WeaponModel.drum_wound(missing, _hold),
-		"home": _drum_base + WeaponModel.DRUM_STEP,
+		"home": _drum_base + WeaponModel.SHOT_STEP,
 		"dry": _weapon.ammo <= 0,
 		"far": true,
 		"missing": missing,

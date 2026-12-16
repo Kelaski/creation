@@ -124,11 +124,11 @@ static func pick(roll: int) -> Vector2i:
 	return Vector2i(a, (a + rng.randi_range(1, WeaponModel.JUNK.size() - 1)) % WeaponModel.JUNK.size())
 
 
-## How far the launcher's drum has turned back (radians, 0 or less) for the grenades loaded since: `was`
+## How far the launcher's drum has turned back (radians) for the grenades loaded since: `was`
 ## would be missing without them, `missing` are. Each goes in behind the one before it, so the last one in is the next to fire and the
 ## spare chambers stay behind them all. A whole new drum turns nothing.
 static func drum_loaded(was: int, missing: int, full: bool) -> float:
-	return 0.0 if full else -WeaponModel.DRUM_STEP * float(maxi(was - missing, 0))
+	return 0.0 if full else -WeaponModel.SHOT_STEP * float(maxi(was - missing, 0))
 
 
 func active() -> bool:

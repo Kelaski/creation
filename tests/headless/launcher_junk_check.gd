@@ -30,6 +30,7 @@ func _ready() -> void:
 	_never_fired()
 	_shut_and_open()
 	_dumped()
+	_in_sight()
 	_random()
 	_finish()
 
@@ -229,6 +230,12 @@ func _shut_and_open() -> void:
 		_run(1)
 		if absf((_vm._model.get_node(^"Crane") as Node3D).rotation.z) < WeaponModel.DRUM_SWING * 0.2:
 			seen.caught = maxf(seen.caught, _out(_vm._model))
+	_fire(4)
+	_w._start_reload()  # and a whole new drum, while the old pair is still in it
+	_through(func() -> void:
+		if _vm._last_frac < 0.1 and absf((_vm._model.get_node(^"Crane") as Node3D).rotation.z) < WeaponModel.DRUM_SWING * 0.2:
+			seen.caught = maxf(seen.caught, _out(_vm._model)))
+	_run(60)
 	_check(seen.most > 0.008, "open, they stick out at you (%.1f mm)" % (seen.most * 1000.0))
 	_check(seen.caught < 0.001, "and are pushed in before the frame closes on them (%.1f mm)" % (seen.caught * 1000.0))
 
@@ -262,6 +269,36 @@ func _dumped() -> void:
 	var jumps: String = _pair()
 	_run(30)
 	_check(jumps == _pair() and not "/" in jumps, "and stays in its chambers (%s)" % jumps)
+
+
+## Both finds sit in the upper half of the open drum, clear of the ammo bar, whenever you look in: the
+## last grenade of a reload one at a time going in, and a whole new drum once the plate is off it.
+func _in_sight() -> void:
+	var low: Dictionary = {"last": INF, "whole": INF, "frames": 0}
+	_w.ammo = _w.stats().mag
+	_run(60)
+	_fire(3)
+	_w._start_reload()
+	_through(func() -> void:
+		if _w.ammo == _w.stats().mag - 1 and _vm._last_frac > 0.1 and _vm._last_frac < 0.9:
+			low.last = minf(low.last, _lowest())
+			low.frames += 1)
+	_run(60)
+	_fire(4)
+	_w._start_reload()
+	_through(func() -> void:
+		if _vm._last_frac > 0.66 and _vm._last_frac < 0.78:
+			low.whole = minf(low.whole, _lowest())
+			low.frames += 1)
+	_run(60)
+	_check(low.frames > 20 and low.last > 0.015, "both are in the drum's upper half as the last grenade goes in (%.0f mm above its middle)" % (low.last * 1000.0))
+	_check(low.whole > 0.015, "and once a whole new drum is in (%.0f mm)" % (low.whole * 1000.0))
+
+
+## How high above the drum's middle the lower of the two finds is (m).
+func _lowest() -> float:
+	var drum := _vm._model.get_node(^"Drum") as Node3D
+	return minf((_vm._model.get_node(^"Junk0") as Node3D).position.y, (_vm._model.get_node(^"Junk1") as Node3D).position.y) - drum.position.y
 
 
 func _random() -> void:

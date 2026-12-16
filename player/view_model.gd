@@ -272,7 +272,7 @@ func on_fired() -> void:
 	_kick = 1.0
 	_kick_side = randf_range(-1.0, 1.0)
 	_act.shot()
-	_drum_base += WeaponModel.DRUM_STEP  # the last shot's turn is done
+	_drum_base += WeaponModel.SHOT_STEP  # the last shot's turn is done
 	_since_fire = 0.0
 
 
@@ -511,7 +511,7 @@ func _animate(delta: float) -> Array:
 		"hold": _hold,
 		"narrow": narrow_share(),
 		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at, missing)) + WeaponModel.drum_wound(missing, _hold),
-		"home": _drum_base + WeaponModel.DRUM_STEP,
+		"home": _drum_base + WeaponModel.SHOT_STEP,
 		"dry": _weapon.ammo <= 0,
 		"missing": missing,
 		"flourish": _flourish,

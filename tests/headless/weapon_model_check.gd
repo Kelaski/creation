@@ -206,19 +206,19 @@ func test_poses() -> void:
 	var gl: Node3D = WeaponModel.build("gl")
 	var step: float = TAU / 6.0
 	# The turn plays over the downtime between shots: visibly under way, then home before the next.
-	_check(is_zero_approx(WeaponModel.drum_shot_turn(0.0)) and is_equal_approx(WeaponModel.drum_shot_turn(1.0), step), "a shot turns the drum exactly one chamber (60 deg)")
-	_check(WeaponModel.drum_shot_turn(0.3) <= step * 0.6 and WeaponModel.drum_shot_turn(0.3) > 0.0, "at 30%% of the downtime the turn is under way with 40%%+ to go (%.0f deg)" % rad_to_deg(WeaponModel.drum_shot_turn(0.3)))
-	_check(is_equal_approx(WeaponModel.drum_shot_turn(0.85), step) and is_equal_approx(WeaponModel.drum_shot_turn(0.9), step), "home by 85%% of the downtime")
+	_check(is_zero_approx(-WeaponModel.drum_shot_turn(0.0)) and is_equal_approx(-WeaponModel.drum_shot_turn(1.0), step), "a shot turns the drum exactly one chamber (60 deg)")
+	_check(-WeaponModel.drum_shot_turn(0.3) <= step * 0.6 and -WeaponModel.drum_shot_turn(0.3) > 0.0, "at 30%% of the downtime the turn is under way with 40%%+ to go (%.0f deg)" % rad_to_deg(-WeaponModel.drum_shot_turn(0.3)))
+	_check(is_equal_approx(-WeaponModel.drum_shot_turn(0.85), step) and is_equal_approx(-WeaponModel.drum_shot_turn(0.9), step), "home by 85%% of the downtime")
 	var peak: float = 0.0
 	for k: int in 101:
-		peak = maxf(peak, WeaponModel.drum_shot_turn(k / 100.0))
+		peak = maxf(peak, -WeaponModel.drum_shot_turn(k / 100.0))
 	_check(peak > step * 1.01 and peak < step * 1.1, "it turns a touch past and settles (peak %.0f%%)" % (100.0 * peak / step))
 	var base: float = 0.0
 	var cyc: float = 10.0
 	for n: int in 4:  # four shots, each once the last could go again (ViewModel's running angle)
-		base += WeaponModel.drum_shot_turn(cyc)
+		base -= WeaponModel.drum_shot_turn(cyc)
 		cyc = 1.0
-	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(cyc) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: exactly 240 deg on")
+	_check(is_equal_approx(base - WeaponModel.drum_shot_turn(cyc) + WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: exactly 240 deg on")
 	var drum: Node3D = _part(gl, "Drum")
 	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
@@ -231,7 +231,7 @@ func test_poses() -> void:
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
 	var mouth: Vector3 = drum.position + Vector3(cos(WeaponModel.LOAD_AT), sin(WeaponModel.LOAD_AT), 0.0) * WeaponModel.CHAMBER_R
 	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the near left chamber")
-	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0, 2), -step) and WeaponModel.drum_load_turn(0.3, 2) == 0.0 and WeaponModel.drum_load_turn(1.0, 1) == 0.0, "each grenade loaded turns the drum to the next empty chamber, after it is in; the last one leaves it")
+	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0, 2), step) and WeaponModel.drum_load_turn(0.3, 2) == 0.0 and WeaponModel.drum_load_turn(1.0, 1) == 0.0, "each grenade loaded turns the drum to the next empty chamber, after it is in; the last one leaves it")
 	_launcher_cans(gl)
 	gl.free()
 	# Aiming: the sight line lies on the camera axis (the screen's middle), in front of the eye.
