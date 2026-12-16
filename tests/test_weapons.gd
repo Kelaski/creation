@@ -20,15 +20,15 @@ func test_ar_values() -> void:
 	var w: RifleStats = Weapons.of("ar") as RifleStats
 	assert_true(w != null, "ar is RifleStats")
 	_approx(w.body, 20.0, "body")
-	_approx(w.head, 25.0, "head")
+	_approx(w.head, 30.0, "head")
 	_approx(w.falloff, 25.0, "falloff")
 	_approx(w.body_far, 15.0, "body_far")
-	_approx(w.head_far, 20.0, "head_far")
-	assert_eq(w.mag, 20)
+	_approx(w.head_far, 27.0, "head_far")
+	assert_eq(w.mag, 35)
 	_approx(w.rps, 9.5, "rps")
 	_approx(w.reload, 2.2, "reload")
 	_approx(w.max_hp, 100.0, "max_hp")
-	_approx(w.max_damage, 25.0, "max_damage")
+	_approx(w.max_damage, 30.0, "max_damage")
 
 
 func test_shotgun_values() -> void:
@@ -86,9 +86,9 @@ func test_bat_values() -> void:
 	assert_true(w != null, "bat is BatStats")
 	_approx(w.dmg, 25.0, "dmg")
 	_approx(w.max_damage, 300.0, "max_damage")
-	_approx(w.reach, 1.0, "reach")
-	_approx(w.box_width, 0.5, "box_width")
-	_approx(w.box_height, 0.5, "box_height")
+	_approx(w.reach, 3.0, "reach")
+	_approx(w.box_width, 2.0, "box_width")
+	_approx(w.box_height, 2.0, "box_height")
 	_approx(w.swing_time, 0.5, "swing_time")
 	_approx(w.swing_cooldown, 1.25, "swing_cooldown")
 	_approx(w.boost, 5.0, "boost")
@@ -97,7 +97,7 @@ func test_bat_values() -> void:
 	_approx(w.dmg_per_mps, 12.5, "dmg_per_mps")
 	_approx(w.max_hp, 100.0, "max_hp")
 	_approx(w.speed_mult, 1.0, "speed_mult")
-	_approx(w.thrown_damage, 70.0, "thrown_damage")
+	_approx(w.thrown_damage, 300.0, "thrown_damage")
 
 
 func test_max_hp_and_damage_helpers() -> void:
