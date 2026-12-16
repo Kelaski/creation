@@ -72,9 +72,6 @@ var _show: GunShow = GunShow.new()  ## the draw and the inspect, as ViewModel's
 var _respawns: int = 0
 var _carry: float = 0.0  ## 0..1: lowered for a sprint
 var _sprint_for: float = 0.0
-var _drum_base: float = 0.0
-var _missing: int = 0  ## rounds short of a full magazine, last frame
-var _counted: int = 0  ## and the shots fired by then
 var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
 var _was: Dictionary[StringName, Array] = {}
 var _blend: Dictionary[StringName, float] = {}
@@ -180,15 +177,13 @@ func _animate(delta: float) -> void:
 	_since_fire += delta
 	if _weapon.shot_count != _shots:
 		_shots = _weapon.shot_count
-		if _built == "gl":
-			_drum_base += WeaponModel.DRUM_STEP
 		_since_fire = 0.0
 		_kick = 1.0
 		if _weapon.reloading <= 0.0:  # whatever was left of a reload is over: the barrel is up
 			_reloading = false
 			_last_frac = -1.0
 			_hold = 0.0
-		_act.shot()
+		_act.shot(_weapon.ammo <= 0)
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var stats: WeaponStats = _weapon.stats()
 	var reloading: bool = _weapon.reloading > 0.0
@@ -204,9 +199,7 @@ func _animate(delta: float) -> void:
 	elif _reloading and not reloading:
 		_act.ended(_full)
 	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
-	_drum_base += GunAct.drum_loaded(_missing + _weapon.shot_count - _counted, missing, _reloading and _full)
-	_missing = missing
-	_counted = _weapon.shot_count
+	_act.count(missing, _weapon.shot_count, reloading)
 	_reloading = reloading
 	_last_frac = frac
 	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
@@ -226,8 +219,9 @@ func _animate(delta: float) -> void:
 		"empty": _empty,
 		"full": _weapon.reload_full,
 		"hold": _hold,
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at, missing)) + WeaponModel.drum_wound(missing, _hold),
-		"home": _drum_base + WeaponModel.DRUM_STEP,
+		"drum": _act.drum_angle(_cycle(), at, _hold),
+		"next": _act.drum_next(),
+		"roll": _act.drum_roll(_cycle()),
 		"dry": _weapon.ammo <= 0,
 		"far": true,
 		"missing": missing,

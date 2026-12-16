@@ -156,9 +156,6 @@ var _left_item: Node3D  ## what your left glove holds (the magnet)
 var _kick: float = 0.0  ## 0..1+, falls to 0 after a shot
 var _kick_side: float = 0.0  ## which way this shot's punch rolls the gun, -1..1 (WeaponModel.PUNCH)
 var _since_fire: float = 10.0  ## seconds since your last shot (the pump, bolt and drum spin)
-var _drum_base: float = 0.0  ## the launcher drum's angle before the current spin and load turn
-var _missing: int = 0  ## rounds short of a full magazine, last frame
-var _counted: int = 0  ## and the shots fired by then
 var _reloading: bool = false
 var _empty: bool = true  ## the reload started with the gun empty (the rifle racks its handle)
 var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-round reload wraps)
@@ -271,8 +268,7 @@ func _busy() -> bool:
 func on_fired() -> void:
 	_kick = 1.0
 	_kick_side = randf_range(-1.0, 1.0)
-	_act.shot()
-	_drum_base += WeaponModel.DRUM_STEP  # the last shot's turn is done
+	_act.shot(_weapon.ammo <= 0)
 	_since_fire = 0.0
 
 
@@ -487,9 +483,7 @@ func _animate(delta: float) -> Array:
 	elif _reloading and not reloading:
 		_act.ended(_full)
 	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
-	_drum_base += GunAct.drum_loaded(_missing + _weapon.shot_count - _counted, missing, _reloading and _full)
-	_missing = missing
-	_counted = _weapon.shot_count
+	_act.count(missing, _weapon.shot_count, reloading)
 	_reloading = reloading
 	_last_frac = frac
 	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
@@ -510,8 +504,9 @@ func _animate(delta: float) -> Array:
 		"full": _weapon.reload_full,
 		"hold": _hold,
 		"narrow": narrow_share(),
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at, missing)) + WeaponModel.drum_wound(missing, _hold),
-		"home": _drum_base + WeaponModel.DRUM_STEP,
+		"drum": _act.drum_angle(_cycle(), at, _hold),
+		"next": _act.drum_next(),
+		"roll": _act.drum_roll(_cycle()),
 		"dry": _weapon.ammo <= 0,
 		"missing": missing,
 		"flourish": _flourish,
