@@ -12,6 +12,7 @@ wrist toward +z, down and out. ViewHands turns it.
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 args = sys.argv[sys.argv.index("--") + 1:]
 ROOT = args[0].replace("\\", "/").rstrip("/") + "/"
@@ -118,7 +119,10 @@ HOLDS = {
     # the launcher's can from behind: its base in the palm, fingers over the top
     "can": dict(side=-1, view=0.75, palm=Vector((-0.3, -0.45, 1.0)), thumb=Vector((1.0, -0.1, 0)), at=Vector((0, -0.011, 0.034)), outline=[Vector((0, a, -0.0031 + b)) for a, b in oval(0.0172, 0.0416, 0.0416, 6.0)]),
     "cartridge": dict(side=1, view=0.90, palm=Vector((-0.34, -0.94, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0070, 0)),
-    "shell": dict(side=-1, view=0.90, palm=Vector((0.87, -0.5, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0118, 0)),
+    # a shotgun shell between the fingertips and the thumb, its nose out ahead; then the thumb alone behind it, the
+    # fingers lying along the gun's belly. The hand is flat here, so its lines are written out (reach).
+    "shell": dict(side=-1, palm=Vector((0, -1, 1)), thumb=Vector((-1, 0, 0)), at=Vector((0, 0, 0.0123)), reach="pinch"),
+    "shell_push": dict(side=-1, palm=Vector((0, -1, 1)), thumb=Vector((-1, 0, 0)), at=Vector((0, 0, 0.037)), reach="push"),
     "bat_r": dict(side=1, view=0.80, palm=Vector((0.8, -0.6, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0232, 0)),
     "bat_l": dict(side=-1, view=0.80, palm=Vector((-0.8, -0.6, 0)), thumb=AHEAD, at=Vector((0, 0, 0)), outline=circle(0, 0, 0.0232, 0)),
 }
@@ -128,7 +132,39 @@ def to_hand(h, p):      # a gun's point as the right glove sees it, in the sketc
     q = turn.transposed() @ (Vector(p) - h["at"]) * h["view"] / SCALE
     return Vector((q.x * h["side"], q.y, q.z))
 
+def bent(start, turns, y1, n=14):
+    """A finger from its knuckle, reaching ahead (-z): its three joints' `turns` (degrees in all) toward the palm, its tip at height `y1`."""
+    out = [Vector(start)]
+    for i in range(n):
+        f = (i + 0.5) / n * 3 - 0.5; k = max(0, min(1, int(f))); w = max(0.0, min(1.0, f - k))
+        a = math.radians(turns[k] + (turns[k + 1] - turns[k]) * w)
+        out.append(out[-1] + Vector((-math.sin(a), (y1 - start[1]) / n, -math.cos(a))) * (0.0950 / n))
+        out[-1].y = start[1] + (y1 - start[1]) * (i + 1) / n
+    return out
+
+REACH = {    # knuckles (x, z), each finger's joints and tip height, the thumb's joints: the hand's own axes
+    "pinch": dict(knuckle=(0.0370, 0.0520), fingers=[((-4, 13, 25), 0.0105), ((-4, 13, 25), -0.0105), ((-2, 22, 38), -0.0280)],
+                  thumb=[(0.034, 0.007, 0.080), (0.022, 0.021, 0.060), (0.004, 0.0265, 0.040), (-0.0095, 0.0200, 0.017)]),
+    "push": dict(knuckle=(0.0360, 0.0450), fingers=[((-6, 3, 12), 0.0180), ((-6, 3, 12), -0.0020), ((-5, 5, 13), -0.0215)],
+                 thumb=[(0.034, 0.006, 0.074), (0.033, 0.014, 0.051), (0.014, 0.008, 0.0300), (0.000, 0.000, 0.0094)]),
+}
+
+def flat(h):
+    """lines() for an outstretched hand: the back of it straight behind the knuckles, the wrist nearly straight."""
+    r = REACH[h["reach"]]; x, z = r["knuckle"]
+    out = [bent((x, y, z), turns, y1) for y, (turns, y1) in zip(FINGERS, r["fingers"])]
+    out += [[Vector((x, -0.003 + (y + 0.003) * (0.15 + 0.85 * math.sin(math.pi / 2 * i / 8)), z + 0.0430 * (1 - i / 8) - 0.003)) for i in range(9)] for y in (-0.023, -0.0077, 0.0077, 0.023)]
+    out.append(finer([Vector(p) for p in r["thumb"]]))
+    palm = Vector((x - 0.003, 0.002, z + 0.035)); back = Vector((0.12, -0.22, 0.95)).normalized()
+    out.append([palm, palm + back * (WR - PALM).length, palm + back * ((WR - PALM).length + 0.026)])
+    return out
+
 def held(h):
+    if "reach" in h:
+        return flat(h)
+    return wrapped(h)
+
+def wrapped(h):
     """lines() for one of HOLDS: every length along the skin stays what it is on a round handle."""
     rim = [to_hand(h, p) for p in h["outline"]]
     thetas = [math.radians(t * 0.5) for t in range(-720, 1441)]
@@ -258,7 +294,7 @@ def stitches(acc):  # thread along both edges of the strap
 
 # ---- poses: each point follows the nearest lines
 
-def pose_map(points, frm, to):
+def pose_map(points, frm, to, soft=0.0022):     # `soft`: how widely one line's pull fades into the next
     segs = []
     for la, lb in zip(frm, to):
         for i in range(len(la) - 1):
@@ -275,10 +311,30 @@ def pose_map(points, frm, to):
             near.append(((p - c).length, b0 + (b1 - b0) * t + rot @ (p - c)))
         least = min(n[0] for n in near)
         for dist, q in near:
-            w = math.exp(-((dist - least) / 0.0022) ** 2)
+            w = math.exp(-((dist - least) / soft) ** 2)
             total += w; acc += q * w
         out.append(acc / total)
     return out
+
+def even_out(points, posed, rounds=24):
+    """The heel of an outstretched hand, where thumb, palm and wrist pull apart: its skin is relaxed until the creases are gone."""
+    skin_n = len(skin_me.vertices); near = [set() for _ in range(skin_n)]
+    for p in skin_me.polygons:
+        for a, b in p.edge_keys: near[a].add(b); near[b].add(a)
+    band = KDTree(len(PARTS[2][1].vertices))     # the strap stays on the hand: the skin under it stays too
+    for i, v in enumerate(PARTS[2][1].vertices): band.insert(v.co, i)
+    band.balance()
+    heel = [PALM, Vector((0.012, 0.012, 0.030)), PALM.lerp(WR, 0.6)]
+    move = {}
+    for i in range(skin_n):
+        p = points[i]; w = min(1.0, (0.032 - min((p - c).length for c in heel)) / 0.012, (band.find(p)[2] - 0.001) / 0.005)
+        if w > 0.0: move[i] = w * 0.6
+    for n in range(rounds * 2):     # every second step pushes back out, so the wrist keeps most of its thickness
+        was = {i: posed[i].copy() for i in move}
+        for i, w in move.items():
+            mid = sum((was.get(j, posed[j]) for j in near[i]), Vector()) / len(near[i])
+            posed[i] = was[i] + (mid - was[i]) * (w if n % 2 == 0 else w * -0.35)
+    return posed
 
 # ---- paint
 
@@ -359,7 +415,8 @@ made = lines(GRIP, True)
 shapes = {"fist": pose_map(pts, made, lines(FIST)), "open": pts}
 for hold in HOLDS:
     print(hold, "at", [round(x, 4) for x in HOLDS[hold]["at"]], "thumb", [round(x, 3) for x in HOLDS[hold]["thumb"]])
-    shapes[hold] = pose_map(pts, made, held(HOLDS[hold]))
+    shapes[hold] = pose_map(pts, made, held(HOLDS[hold]), 0.0055 if "reach" in HOLDS[hold] else 0.0022)
+    if "reach" in HOLDS[hold]: shapes[hold] = even_out(pts, shapes[hold])
 grip = pose_map(pts, made, lines(GRIP))
 
 to_b = lambda p, side: Vector((p.x * side, -p.z, p.y)) * SCALE      # the game's axes -> Blender's

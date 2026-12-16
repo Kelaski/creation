@@ -17,7 +17,7 @@ const ZONES: Dictionary[String, Vector3] = {
 	"thumb": Vector3(-0.0196, 0.0207, -0.0037), "palm": Vector3(0.0126, 0.0, 0.0126),
 }
 ## The holds that touch with less than the whole hand: how many zones.
-const FEWER: Dictionary[String, int] = {"ar_base": 1, "ar_rack": 3, "shotgun_shell": 4, "shotgun_push": 1, "shotgun_push_in": 1, "sniper_bolt": 3, "sniper_round": 3}
+const FEWER: Dictionary[String, int] = {"ar_base": 1, "ar_rack": 3, "shotgun_shell": 3, "shotgun_push": 4, "shotgun_push_in": 4, "sniper_bolt": 3, "sniper_round": 3}
 
 var _failed: bool = false
 

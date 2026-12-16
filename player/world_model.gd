@@ -26,6 +26,9 @@ const FIST_GRIPS: Dictionary[StringName, Array] = {
 	&"fore_ar": [-20.0, Vector3(0.0, -0.02, 0.0)], &"fore_shotgun": [-20.0, Vector3(0.0, -0.014, 0.0)], &"fore_sniper": [-20.0, Vector3(0.0, -0.02, 0.0)],
 	&"fore_gl": [-60.0, Vector3.ZERO], &"mag_ar": [-35.0, Vector3.ZERO],
 }
+## Holds where the fist follows its forearm, not the gun: the gun is rolled over while shells go in, and
+## a hand turned with it would fold its wrist.
+const STRAIGHT: Array[StringName] = [&"shell", &"shell_push"]
 ## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
 const CARRY_DELAY: float = 0.2
 const CARRY_EASE: float = 5.0
@@ -68,6 +71,7 @@ var _was: Dictionary[StringName, Array] = {}
 var _blend: Dictionary[StringName, float] = {}
 var _points: Dictionary[StringName, Vector3] = {}  ## hand -> its hold now, in the gun's frame
 var _tips: Dictionary[StringName, float] = {}  ## hand -> how far its fist is tipped (degrees)
+var _straight: Dictionary[StringName, float] = {}  ## hand -> how much it follows its forearm (0..1)
 
 
 func _ready() -> void:
@@ -133,6 +137,11 @@ func hand_point(h: StringName) -> Vector3:
 ## How hand `h`'s fist is turned on what it holds, in the gun's frame.
 func hand_turn(h: StringName) -> Basis:
 	return Basis(Vector3.RIGHT, deg_to_rad(_tips.get(h, 0.0)))
+
+
+## How much hand `h` lies along its forearm instead of being turned with the gun (0..1).
+func hand_straight(h: StringName) -> float:
+	return _straight.get(h, 0.0)
 
 
 ## The hold the arm falls back toward when hand_point is out of reach.
@@ -253,6 +262,7 @@ func _travel(holds: Dictionary, delta: float) -> void:
 		var w: float = smoothstep(0.0, 1.0, _blend[h])
 		_points[h] = _at(_was[h]).lerp(_at(_now[h]), w)
 		_tips[h] = lerpf(_fist(_was[h])[0], _fist(_now[h])[0], w)
+		_straight[h] = lerpf(_free(_was[h]), _free(_now[h]), w)
 
 
 ## Whether hand `h` is off its rest hold (working the gun in a reload or between shots).
@@ -265,6 +275,10 @@ func _moved(h: StringName) -> bool:
 
 static func _fist(b: Array) -> Array:
 	return FIST_GRIPS.get(StringName(b[2]), [0.0, Vector3.ZERO]) if b.size() > 2 else [0.0, Vector3.ZERO]
+
+
+static func _free(b: Array) -> float:
+	return 1.0 if b.size() > 2 and StringName(b[2]) in STRAIGHT else 0.0
 
 
 ## A hold's point in the gun's frame, following its part's current pose (as ViewHands._at).

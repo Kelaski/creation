@@ -29,6 +29,7 @@ func _ready() -> void:
 	await _air()
 	await _aim()
 	await _abilities()
+	await _loading()
 	await _copies()
 	await _own_body()
 	_finish()
@@ -220,6 +221,37 @@ func _abilities() -> void:
 	await _frames(30)
 	_check(_an.hunch() < 0.01 and _pose.final[head].origin.y > low + 0.03, "...and upright again after (head %.2f from %.2f)" % [_pose.final[head].origin.y, low])
 	s.active = null
+
+
+## Loading the shotgun's shells the left wrist stays nearly straight, the hand on the shell.
+func _loading() -> void:
+	_reset()
+	var w: PlayerWeapon = _p.weapon
+	w.weapon_id = "shotgun"
+	w.ammo = 3
+	await _frames(30)
+	w.reload_full = false
+	var hand: int = _sk.find_bone("hand_l")
+	var forearm: int = _sk.find_bone("forearm_l")
+	var along: Vector3 = _sk.get_bone_global_rest(hand).origin - _sk.get_bone_global_rest(forearm).origin
+	var bend: float = 0.0
+	var off: float = 0.0
+	for k: int in 2:
+		for i: int in 48:
+			w.reloading = w.reload_duration() * (1.0 - float(i) / 48.0)
+			await _frames(1)
+			if k == 0:
+				continue
+			var f: Transform3D = _pose.final[forearm]
+			var h: Transform3D = _pose.final[hand]
+			bend = maxf(bend, rad_to_deg((f.basis * along).angle_to(h.basis * along)))
+			var gun: Transform3D = _p.world_model.gun_transform()
+			if i > 15 and i < 37:
+				off = maxf(off, (h * PlayerPose.FIST[&"L"]).distance_to(gun * _p.world_model.hand_point(&"L")))
+	w.reloading = 0.0
+	_check(bend < 45.0, "loading the shotgun the left wrist is never folded (%.0f degrees)" % bend)
+	_check(off < 0.03, "...and the hand is on the shell (%.1f cm off)" % (off * 100.0))
+	await _frames(30)
 
 
 func _copies() -> void:

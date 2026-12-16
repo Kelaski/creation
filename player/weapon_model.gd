@@ -111,8 +111,8 @@ const _CLIP_BASE: Vector3 = Vector3(0.004, -0.137, -0.052)  ## the palm under it
 const _CLIP_BACK: Vector3 = Vector3(0.0, -0.34, -0.08)  ## and drawn back for the slap
 const _CHARGE_HOLD: Vector3 = Vector3(0.024, 0.0, 0.0)  ## on the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.069, -0.022, 0.0215)  ## on the bolt handle's knob
-const _SHELL_HOLD: Vector3 = Vector3(0.0, 0.0, 0.031)  ## round a shell's brass end, its nose out ahead
-const _SHELL_PUSH: Vector3 = Vector3(0.0, -0.026, 0.058)  ## behind and under it, shoving it home
+const _SHELL_HOLD: Vector3 = Vector3(0.0, 0.0, 0.0123)  ## a shell between fingertips and thumb, its nose out ahead
+const _SHELL_PUSH: Vector3 = Vector3(0.0, 0.0, 0.037)  ## the thumb on its brass end, pushing it in
 const _CAN_HOLD: Vector3 = Vector3(0.0, -0.011, 0.034)  ## behind the launcher's can, its base in the palm
 const _PLATE_HOLD: Vector3 = Vector3(0.0, 0.0, 0.044)  ## round the loader plate's bar
 const _DRUM_SIDE: Vector3 = Vector3(0.004, 0.05, 0.005)  ## on the drum's left side, on the crane so it swings along
@@ -200,7 +200,7 @@ const ROUND: Dictionary = {
 		"gun": [[0.72, Vector3.ZERO, Vector3.ZERO], [0.77, _SEAT_KICK, _SEAT_TURN, &"slam"], [0.9, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [[0.0, _FEED_FETCH, _FETCH_TURN], [0.28, _FEED_FROM, _FROM_TURN], [0.37, _FEED_PRESS, _SLIDE_TURN], [0.74, _FEED_END, _END_TURN], [0.77, _FEED_END, _END_TURN], [1.0, _FEED_FETCH, _FETCH_TURN]],
 		"show": {&"Shell": [0.0, 0.78]},
-		"hands": {&"L": [[0.0, 0.38, "Shell", _SHELL_HOLD, &"shell"], [0.38, 0.82, "Shell", _SHELL_PUSH, &"shell"], [0.82, 1.01, "Shell", _SHELL_HOLD, &"shell"]]},
+		"hands": {&"L": [[0.0, 0.38, "Shell", _SHELL_HOLD, &"shell"], [0.38, 0.82, "Shell", _SHELL_PUSH, &"shell_push"], [0.82, 1.01, "Shell", _SHELL_HOLD, &"shell"]]},
 	},
 	"gl": {
 		# Gives as the can finds its chamber, leans back for the shove, lurches away from the fist, and
@@ -233,22 +233,22 @@ const FULL: Dictionary = {
 			[0.966, Vector3(0.0, 0.004, 0.006), Vector3(2, 0, -3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Shell": [
 			[0.0, _FEED_FETCH, _FETCH_TURN],
-			[0.0824, _FEED_FROM, _FROM_TURN], [0.0932, _FEED_PRESS, _SLIDE_TURN], [0.1412, _FEED_END, _END_TURN], [0.1452, _FEED_END, _END_TURN], [0.1748, _FEED_FETCH, _FETCH_TURN],
-			[0.2024, _FEED_FROM, _FROM_TURN], [0.2132, _FEED_PRESS, _SLIDE_TURN], [0.2612, _FEED_END, _END_TURN], [0.2652, _FEED_END, _END_TURN], [0.2948, _FEED_FETCH, _FETCH_TURN],
-			[0.3224, _FEED_FROM, _FROM_TURN], [0.3332, _FEED_PRESS, _SLIDE_TURN], [0.3812, _FEED_END, _END_TURN], [0.3852, _FEED_END, _END_TURN], [0.4148, _FEED_FETCH, _FETCH_TURN],
-			[0.4424, _FEED_FROM, _FROM_TURN], [0.4532, _FEED_PRESS, _SLIDE_TURN], [0.5012, _FEED_END, _END_TURN], [0.5052, _FEED_END, _END_TURN], [0.5348, _FEED_FETCH, _FETCH_TURN],
-			[0.5624, _FEED_FROM, _FROM_TURN], [0.5732, _FEED_PRESS, _SLIDE_TURN], [0.6212, _FEED_END, _END_TURN], [0.6252, _FEED_END, _END_TURN], [0.6548, _FEED_FETCH, _FETCH_TURN],
-			[0.6824, _FEED_FROM, _FROM_TURN], [0.6932, _FEED_PRESS, _SLIDE_TURN], [0.7412, _FEED_END, _END_TURN], [0.7452, _FEED_END, _END_TURN], [0.7748, _FEED_FETCH, _FETCH_TURN]],
+			[0.0824, _FEED_FROM, _FROM_TURN], [0.0932, _FEED_PRESS, _SLIDE_TURN], [0.1412, _FEED_END, _END_TURN], [0.1440, _FEED_END, _END_TURN], [0.1780, _FEED_FETCH, _FETCH_TURN],
+			[0.2024, _FEED_FROM, _FROM_TURN], [0.2132, _FEED_PRESS, _SLIDE_TURN], [0.2612, _FEED_END, _END_TURN], [0.2640, _FEED_END, _END_TURN], [0.2980, _FEED_FETCH, _FETCH_TURN],
+			[0.3224, _FEED_FROM, _FROM_TURN], [0.3332, _FEED_PRESS, _SLIDE_TURN], [0.3812, _FEED_END, _END_TURN], [0.3840, _FEED_END, _END_TURN], [0.4180, _FEED_FETCH, _FETCH_TURN],
+			[0.4424, _FEED_FROM, _FROM_TURN], [0.4532, _FEED_PRESS, _SLIDE_TURN], [0.5012, _FEED_END, _END_TURN], [0.5040, _FEED_END, _END_TURN], [0.5380, _FEED_FETCH, _FETCH_TURN],
+			[0.5624, _FEED_FROM, _FROM_TURN], [0.5732, _FEED_PRESS, _SLIDE_TURN], [0.6212, _FEED_END, _END_TURN], [0.6240, _FEED_END, _END_TURN], [0.6580, _FEED_FETCH, _FETCH_TURN],
+			[0.6824, _FEED_FROM, _FROM_TURN], [0.6932, _FEED_PRESS, _SLIDE_TURN], [0.7412, _FEED_END, _END_TURN], [0.7440, _FEED_END, _END_TURN], [0.7780, _FEED_FETCH, _FETCH_TURN]],
 		"Pump": [[0.858, Vector3.ZERO, Vector3.ZERO], [0.88, Vector3(0.0, 0.0, 0.09), Vector3.ZERO, &"whip"], [0.91, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.932, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"Bolt": [[0.858, Vector3.ZERO, Vector3.ZERO], [0.88, Vector3(0.0, 0.0, 0.07), Vector3.ZERO, &"whip"], [0.91, Vector3(0.0, 0.0, 0.07), Vector3.ZERO], [0.932, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"show": {&"Shell": [[0, 0.146], [0.1748, 0.266], [0.2948, 0.386], [0.4148, 0.506], [0.5348, 0.626], [0.6548, 0.746]]},
 		"hands": {&"L": [[0.0, 0.012, "Pump", Vector3.ZERO, &"fore_shotgun"],
-			[0.012, 0.0932, "Shell", _SHELL_HOLD, &"shell"], [0.0932, 0.1508, "Shell", _SHELL_PUSH, &"shell"],
-			[0.1508, 0.2132, "Shell", _SHELL_HOLD, &"shell"], [0.2132, 0.2708, "Shell", _SHELL_PUSH, &"shell"],
-			[0.2708, 0.3332, "Shell", _SHELL_HOLD, &"shell"], [0.3332, 0.3908, "Shell", _SHELL_PUSH, &"shell"],
-			[0.3908, 0.4532, "Shell", _SHELL_HOLD, &"shell"], [0.4532, 0.5108, "Shell", _SHELL_PUSH, &"shell"],
-			[0.5108, 0.5732, "Shell", _SHELL_HOLD, &"shell"], [0.5732, 0.6308, "Shell", _SHELL_PUSH, &"shell"],
-			[0.6308, 0.6932, "Shell", _SHELL_HOLD, &"shell"], [0.6932, 0.7508, "Shell", _SHELL_PUSH, &"shell"], [0.7508, 0.82, "Shell", _SHELL_HOLD, &"shell"]]},
+			[0.012, 0.0932, "Shell", _SHELL_HOLD, &"shell"], [0.0932, 0.1508, "Shell", _SHELL_PUSH, &"shell_push"],
+			[0.1508, 0.2132, "Shell", _SHELL_HOLD, &"shell"], [0.2132, 0.2708, "Shell", _SHELL_PUSH, &"shell_push"],
+			[0.2708, 0.3332, "Shell", _SHELL_HOLD, &"shell"], [0.3332, 0.3908, "Shell", _SHELL_PUSH, &"shell_push"],
+			[0.3908, 0.4532, "Shell", _SHELL_HOLD, &"shell"], [0.4532, 0.5108, "Shell", _SHELL_PUSH, &"shell_push"],
+			[0.5108, 0.5732, "Shell", _SHELL_HOLD, &"shell"], [0.5732, 0.6308, "Shell", _SHELL_PUSH, &"shell_push"],
+			[0.6308, 0.6932, "Shell", _SHELL_HOLD, &"shell"], [0.6932, 0.7508, "Shell", _SHELL_PUSH, &"shell_push"], [0.7508, 0.82, "Shell", _SHELL_HOLD, &"shell"]]},
 	},
 	# The launcher: thrown open, stood on end so the empties pour out, slammed back down, six cans pushed
 	# in off a cog plate and punched home, the plate tossed aside, the drum flung shut.

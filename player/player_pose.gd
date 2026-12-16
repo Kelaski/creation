@@ -21,6 +21,7 @@ const PIVOT_REST: Vector3 = Vector3(0.0, 1.30, -0.02)
 const FIST: Dictionary[StringName, Vector3] = {&"R": Vector3(-0.053, 0.003, -0.022), &"L": Vector3(0.0447, -0.010, -0.023)}
 ## How far the gun comes in at full `tuck` (the aim's frame: down and back to the chest).
 const TUCK: Vector3 = Vector3(0.0, -0.05, 0.11)
+const STRAIGHT_STEPS: int = 4  ## rounds to settle a fist that follows its forearm
 const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
 
 ## Side-on with a long gun: how far the chest turns (degrees), and how far the left shoulder reaches
@@ -152,11 +153,21 @@ func _arm(sk: Skeleton3D, h: StringName, gun: Transform3D, weight: float, reach_
 	var target: Vector3 = clip_hand.origin.lerp(wrist, weight).lerp(left_reach_at, reach_w)
 	var chest: Basis = sk.get_bone_global_pose(_idx[&"chest"]).basis
 	var pole_rest: Vector3 = _elbow_rest(up, fo, ha)
-	var sol: Array = ik2(root, target, l1, l2, chest * pole_rest,
-			(_rest[fo] - _rest[up]).normalized(), (_rest[ha] - _rest[fo]).normalized(), pole_rest)
+	var a: Vector3 = (_rest[fo] - _rest[up]).normalized()
+	var b: Vector3 = (_rest[ha] - _rest[fo]).normalized()
+	var sol: Array = ik2(root, target, l1, l2, chest * pole_rest, a, b, pole_rest)
+	var held: Basis = gun.basis.orthonormalized() * turn
+	var straight: float = world_model.hand_straight(h)
+	if straight > 0.0:  # a fist that follows its forearm: turning it moves the wrist, which turns the forearm
+		var on: Vector3 = wrist + held * FIST[h]
+		for _i: int in STRAIGHT_STEPS:
+			var fist: Basis = held.slerp((sol[1] as Basis).orthonormalized(), straight)
+			target = clip_hand.origin.lerp(on - fist * FIST[h], weight).lerp(left_reach_at, reach_w)
+			sol = ik2(root, target, l1, l2, chest * pole_rest, a, b, pole_rest)
+		held = held.slerp((sol[1] as Basis).orthonormalized(), straight)
 	sk.set_bone_global_pose(_idx[up], Transform3D(sol[0] as Basis, root))
 	sk.set_bone_global_pose(_idx[fo], Transform3D(sol[1] as Basis, sol[2] as Vector3))
-	var hand: Basis = clip_hand.basis.slerp(gun.basis.orthonormalized() * turn, weight)
+	var hand: Basis = clip_hand.basis.slerp(held, weight)
 	if reach_w > 0.0:  # a reaching hand lies along its forearm, open toward what it reaches for
 		hand = hand.slerp((sol[1] as Basis).orthonormalized(), reach_w)
 	sk.set_bone_global_pose(_idx[ha], Transform3D(hand, sol[3] as Vector3))

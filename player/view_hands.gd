@@ -42,7 +42,8 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"prop": [Vector3(-0.42, 0.3, -0.85), Vector3(-0.84, 0.24, 0.5), -0.6, Vector3.ZERO],
 	&"plate": [Vector3(0.0, 1.0, 0.25), Vector3(-0.95, -0.25, 0.5), 0.6, Vector3.ZERO],
 	&"cartridge": [Vector3(0.0, 0.0, -1.0), Vector3(-0.34, -0.94, 0.0), 0.0, Vector3.ZERO],
-	&"shell": [Vector3(0.0, 0.0, -1.0), Vector3(0.87, -0.5, 0.0), 0.0, Vector3.ZERO],
+	&"shell": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 1.0), 0.0, Vector3.ZERO],
+	&"shell_push": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 1.0), 0.0, Vector3.ZERO],
 	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
 	&"bat_l": [Vector3(0.0, 0.0, -1.0), Vector3(-0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
 	&"rope": [Vector3(0.0, 0.9, -0.4), Vector3(-0.7, 0.0, 0.7), 1.0, Vector3.ZERO],
@@ -52,6 +53,7 @@ const LEATHER_ROUGHNESS: float = 0.8
 ## The way from the left glove to its cuff, as modeled (glove.py's WR, mirrored): where its arm would be.
 const CUFF_L: Vector3 = Vector3(-0.026, -0.03, 0.056)
 const LET_GO: float = 0.9  ## how far the fingers open halfway between two holds
+const ROLLS: Array[StringName] = [&"shell", &"shell_push"]  ## from one of these to another it never lets go
 
 var _model: Node3D
 var _scale: float = 1.0  ## undoes the gun's own scale
@@ -132,7 +134,8 @@ func update(bindings: Dictionary, delta: float) -> void:
 		mi.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * _scale), from.origin.lerp(to.origin, w))
 		# It lets go to travel and closes as it arrives.
 		var fist: float = lerpf(_fist(_was[h] as Array), _fist(_now[h] as Array), w)
-		var open: float = maxf(sin(PI * w) * LET_GO, -fist)
+		var rolls: bool = _shape(_was[h] as Array) in ROLLS and _shape(_now[h] as Array) in ROLLS
+		var open: float = maxf(0.0 if rolls else sin(PI * w) * LET_GO, -fist)
 		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"open"), open)
 		mi.set_blend_shape_value(mi.find_blend_shape_by_name(&"fist"), maxf(fist, 0.0) * (1.0 - open))
 		var old: int = mi.find_blend_shape_by_name(_shape(_was[h] as Array))
