@@ -8,6 +8,7 @@ extends Node3D
 const Shots: GDScript = preload("res://tests/tools/hand_hold_shots.gd")
 const TOUCH: float = 0.003  ## m between a glove and what it touches
 const SINK: float = 0.0075  ## m a soft glove may press in (a fingertip is 14 mm thick)
+const THIN: Dictionary[String, float] = {"sniper_push": 0.002}  ## m, where only a thin wall would be in the way and a hand right through it measures little
 const GROW: float = 100.0  ## the physics engine likes meters, not millimeters
 const REACH: float = 0.05  ## m a ray looks
 const ZONE: float = 0.0095  ## m round a zone's middle
@@ -88,7 +89,7 @@ func _hold(hold: Array) -> void:
 			into = "%s at %s" % [d[1], model.global_transform.affine_inverse() * glove.global_transform * (skin[1][i] as Vector3)]
 	var need: int = FEWER.get(label, ZONES.size())
 	_check(touching.size() >= need, "%s: touches with %d of %d %s" % [label, touching.size(), need, ", ".join(off)])
-	_check(deep <= SINK, "%s: nothing sinks in (%.1f mm into %s)" % [label, deep * 1000.0, into])
+	_check(deep <= float(THIN.get(label, SINK)), "%s: nothing sinks in (%.1f mm into %s)" % [label, deep * 1000.0, into])
 	gun.free()
 	model.free()
 

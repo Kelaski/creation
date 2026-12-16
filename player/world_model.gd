@@ -24,11 +24,12 @@ const BAT_SWING: Array[Vector3] = [Vector3(-0.16, -0.06, -0.14), Vector3(-10.0, 
 const FIST_GRIPS: Dictionary[StringName, Array] = {
 	&"grip_ar": [-38.0, Vector3.ZERO], &"grip_shotgun": [-38.0, Vector3.ZERO], &"grip_sniper": [-38.0, Vector3.ZERO], &"grip_gl": [-38.0, Vector3.ZERO],
 	&"fore_ar": [-20.0, Vector3(0.0, -0.02, 0.0)], &"fore_shotgun": [-20.0, Vector3(0.0, -0.014, 0.0)], &"fore_sniper": [-20.0, Vector3(0.0, -0.02, 0.0)],
+	&"under_sniper": [-20.0, Vector3(-0.02, 0.0, 0.0)],
 	&"fore_gl": [-60.0, Vector3.ZERO], &"mag_ar": [-35.0, Vector3.ZERO],
 }
 ## Holds where the fist follows its forearm, not the gun: the gun is rolled over while shells go in, and
 ## a hand turned with it would fold its wrist.
-const STRAIGHT: Array[StringName] = [&"shell", &"shell_push", &"knob", &"cartridge", &"cartridge_push"]
+const STRAIGHT: Array[StringName] = [&"shell", &"shell_push", &"knob", &"knob_over", &"under_sniper", &"cartridge", &"cartridge_push"]
 ## The sniper is as long as its holder is wide: swung across the view as in first person, its stock would go
 ## through the chest. On others it tips up further instead, its muzzle a little to the left, the stock outside.
 const LONG: Array[String] = ["sniper"]

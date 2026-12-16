@@ -31,18 +31,20 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"fore_ar": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3.ZERO],
 	&"fore_shotgun": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3.ZERO],
 	&"fore_sniper": [Vector3(0.0, 0.0, -1.0), Vector3(-0.35, -0.95, 0.0), 0.0, Vector3.ZERO],
+	&"under_sniper": [Vector3(0.0, 0.0, -1.0), Vector3(-0.87, 0.51, 0.0), 0.0, Vector3.ZERO],
 	&"fore_gl": [Vector3(0.0, 1.0, 0.0), Vector3(-0.7, 0.0, 0.7), 0.0, Vector3.ZERO],
 	&"mag_ar": [Vector3(0.0, 0.87, 0.492), Vector3(-0.64, -0.38, 0.67), 0.0, Vector3.ZERO],
 	&"base": [Vector3(-0.4, 0.35, -0.8), Vector3(-0.35, -0.87, -0.3), -1.0, Vector3.ZERO],
 	&"rack": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.2, 1.0), 0.0, Vector3.ZERO],
 	&"knob": [Vector3(-0.88, -0.46, 0.11), Vector3(0.48, -0.63, 1.17), 0.0, Vector3.ZERO],
+	&"knob_over": [Vector3(0.98, 0.21, 0.0), Vector3(0.24, -1.15, 0.79), 0.0, Vector3.ZERO],
 	&"can": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.45, 1.0), 0.0, Vector3.ZERO],
 	&"push": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.25, 1.0), -1.0, Vector3.ZERO],
 	&"slap": [Vector3(-0.34, 0.94, -0.2), Vector3(-0.94, -0.34, 0.3), -0.85, Vector3.ZERO],
 	&"prop": [Vector3(-0.42, 0.3, -0.85), Vector3(-0.84, 0.24, 0.5), -0.6, Vector3.ZERO],
 	&"plate": [Vector3(0.0, 1.0, 0.25), Vector3(-0.95, -0.25, 0.5), 0.6, Vector3.ZERO],
-	&"cartridge": [Vector3(-0.38, 0.32, 0.87), Vector3(1.31, 0.21, 0.5), 0.0, Vector3.ZERO],
-	&"cartridge_push": [Vector3(-0.38, 0.32, 0.87), Vector3(1.31, 0.21, 0.5), 0.0, Vector3.ZERO],
+	&"cartridge": [Vector3(0.121, 0.624, 0.772), Vector3(0.761, -0.982, 0.676), 0.0, Vector3.ZERO],
+	&"cartridge_push": [Vector3(0.121, 0.624, 0.772), Vector3(0.761, -0.982, 0.676), 0.0, Vector3.ZERO],
 	&"shell": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 1.0), 0.0, Vector3.ZERO],
 	&"shell_push": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 1.0), 0.0, Vector3.ZERO],
 	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
@@ -54,9 +56,9 @@ const LEATHER_ROUGHNESS: float = 0.8
 ## The way from the left glove to its cuff, as modeled (glove.py's WR, mirrored): where its arm would be.
 const CUFF_L: Vector3 = Vector3(-0.026, -0.03, 0.056)
 const LET_GO: float = 0.9  ## how far the fingers open halfway between two holds
-const ROLLS: Array[StringName] = [&"shell", &"shell_push", &"cartridge", &"cartridge_push"]  ## from one of these to another it never lets go
+const ROLLS: Array[StringName] = [&"shell", &"shell_push", &"cartridge", &"cartridge_push", &"fore_sniper", &"under_sniper"]  ## from one of these to another it never lets go
 ## Holds on something round that turns in the palm: the hand follows where its part goes, but keeps its own angle.
-const TURNS_IN_PALM: Array[StringName] = [&"knob"]
+const TURNS_IN_PALM: Array[StringName] = [&"knob", &"knob_over"]
 
 var _model: Node3D
 var _scale: float = 1.0  ## undoes the gun's own scale

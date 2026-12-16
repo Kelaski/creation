@@ -112,13 +112,14 @@ const _CLIP_BACK: Vector3 = Vector3(0.0, -0.34, -0.08)  ## and drawn back for th
 const _CHARGE_HOLD: Vector3 = Vector3(0.024, 0.0, 0.0)  ## on the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.069, -0.022, 0.0215)  ## on the bolt handle's knob
 const _ROUND_HOLD: Vector3 = Vector3(0.0, 0.0, 0.018)  ## a rifle round between fingertips and thumb, its tip out ahead
-## The sniper swung over to load: up in front of you, muzzle to the right, its bolt and port facing you.
-const _OVER: Vector3 = Vector3(0.03, 0.032, -0.265)
-const _OVER_TURN: Vector3 = Vector3(12, -37, 10)
+const _ROUND_PRESS: Vector3 = Vector3(0.018, 0.0, 0.018)  ## the fingertips on top of it, the hand clear of the stock
+## The sniper laid flat on its left side to load: low in front of you, the muzzle down to about level, its port facing up.
+const _OVER: Vector3 = Vector3(-0.038, 0.001, -0.275)
+const _OVER_TURN: Vector3 = Vector3(4, -5, 86)
 ## A fresh round's way in (offsets from its rest in the chamber): from below your view to the port's lip,
 ## pressed down onto the bolt's line; the bolt pushes it home.
-const _ROUND_FETCH: Vector3 = Vector3(0.235, -0.34, 0.12)
-const _ROUND_LIP: Vector3 = Vector3(0.018, 0.026, 0.0)
+const _ROUND_FETCH: Vector3 = Vector3(-0.16, -0.24, 0.28)
+const _ROUND_LIP: Vector3 = Vector3(0.042, 0.002, 0.0)
 const _ROUND_IN: Vector3 = Vector3(0.0, 0.0, 0.0)
 const _SHELL_HOLD: Vector3 = Vector3(0.0, 0.0, 0.0123)  ## a shell between fingertips and thumb, its nose out ahead
 const _SHELL_PUSH: Vector3 = Vector3(0.0, 0.0, 0.037)  ## the thumb on its brass end, pushing it in
@@ -186,19 +187,20 @@ const RELOAD: Dictionary = {
 	# Swung over so its right side faces you, the bolt thrown open (the spent case flies out), a round brought
 	# up and pressed into the port with the thumb, the bolt slammed home and slapped down, the gun flung back.
 	"sniper": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.03, Vector3(0.0, -0.014, 0.014), Vector3(-5, 4, -8), &"whip"], [0.112, Vector3(0.0258, 0.0422, -0.2718), Vector3(16.5, -41.5, 15.4), &"slam"], [0.135, _OVER, _OVER_TURN, &"whip"],
-			[0.16, Vector3(0.03, 0.0388, -0.2633), Vector3(13.8, -37, 17.2), &"whip"], [0.18, Vector3(0.03, 0.0354, -0.265), Vector3(12.9, -37, 14.5)], [0.215, Vector3(0.0274, 0.0252, -0.2327), Vector3(19.2, -34.3, 11.8), &"whip"],
-			[0.27, Vector3(0.03, 0.0337, -0.2692), Vector3(11.1, -37.9, 9.1)], [0.33, _OVER, _OVER_TURN], [0.5, Vector3(0.03, 0.0363, -0.2633), Vector3(13.3, -38.8, 12.7)], [0.525, Vector3(0.03, 0.0354, -0.2633), Vector3(12.9, -37.9, 11.8)],
-			[0.55, Vector3(0.0258, 0.0201, -0.2667), Vector3(8.4, -35.2, 5.5), &"slam"], [0.59, Vector3(0.03, 0.0337, -0.265), Vector3(12.9, -37, 10.9), &"whip"], [0.66, Vector3(0.0291, 0.0303, -0.2565), Vector3(13.8, -36.1, 10)],
-			[0.69, Vector3(0.0342, 0.0354, -0.299), Vector3(7.5, -38.8, 9.1), &"slam"], [0.72, _OVER, _OVER_TURN, &"whip"], [0.73, _OVER, _OVER_TURN], [0.752, Vector3(0.0342, 0.0184, -0.265), Vector3(8.4, -35.2, 0.1), &"slam"],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.03, Vector3(0.0, -0.014, 0.014), Vector3(-5, 4, -8), &"whip"], [0.132, Vector3(-0.0422, 0.0112, -0.2818), Vector3(6.2, -9.5, 91.4), &"slam"], [0.15, _OVER, _OVER_TURN, &"whip"],
+			[0.17, Vector3(-0.038, 0.0078, -0.2733), Vector3(4.9, -5, 93.2), &"whip"], [0.186, Vector3(-0.038, 0.0044, -0.275), Vector3(4.5, -5, 90.5)], [0.215, Vector3(-0.0406, -0.0058, -0.2427), Vector3(7.6, -2.3, 87.8), &"whip"],
+			[0.27, Vector3(-0.038, 0.0027, -0.2792), Vector3(3.5, -5.9, 85.1)], [0.33, _OVER, _OVER_TURN], [0.5, Vector3(-0.038, 0.0053, -0.2733), Vector3(4.7, -6.8, 88.7)], [0.525, Vector3(-0.038, 0.0044, -0.2733), Vector3(4.5, -5.9, 87.8)],
+			[0.55, Vector3(-0.0422, -0.0109, -0.2767), Vector3(2.2, -3.2, 81.5), &"slam"], [0.59, Vector3(-0.038, 0.0027, -0.275), Vector3(4.5, -5, 86.9), &"whip"], [0.66, Vector3(-0.0389, -0.0007, -0.2665), Vector3(4.9, -4.1, 86)],
+			[0.69, Vector3(-0.0338, 0.0044, -0.309), Vector3(1.8, -6.8, 85.1), &"slam"], [0.72, _OVER, _OVER_TURN, &"whip"], [0.73, _OVER, _OVER_TURN], [0.752, Vector3(-0.0338, -0.0126, -0.275), Vector3(2.2, -3.2, 76.1), &"slam"],
 			[0.785, _OVER, _OVER_TURN, &"whip"], [0.885, Vector3(0.004, -0.014, 0.01), Vector3(-5, 3, -9), &"slam"], [0.94, Vector3(-0.001, 0.004, -0.002), Vector3(1.5, -0.5, 3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Bolt": [[0.135, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3.ZERO, Vector3(0, 0, 65), &"whip"], [0.18, Vector3.ZERO, Vector3(0, 0, 65)], [0.215, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65), &"whip"],
+		"Bolt": [[0.15, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3.ZERO, Vector3(0, 0, 65), &"whip"], [0.188, Vector3.ZERO, Vector3(0, 0, 65)], [0.215, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65), &"whip"],
 			[0.66, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.69, Vector3.ZERO, Vector3(0, 0, 65), &"slam"], [0.73, Vector3.ZERO, Vector3(0, 0, 65)], [0.752, Vector3.ZERO, Vector3.ZERO, &"slam"]],
-		"Round": [[0.235, Vector3(0.16, -0.18, 0.14), Vector3.ZERO], [0.285, _ROUND_FETCH, Vector3.ZERO], [0.3, _ROUND_FETCH, Vector3.ZERO], [0.435, Vector3(0.04, 0.036, 0.085), Vector3(-7, 0, 0), &"whip"], [0.515, _ROUND_LIP + Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
+		"Round": [[0.24, Vector3(0.06, -0.12, 0.2), Vector3.ZERO], [0.31, _ROUND_FETCH, Vector3.ZERO], [0.32, _ROUND_FETCH, Vector3.ZERO], [0.385, Vector3(0.055, -0.11, 0.14), Vector3.ZERO], [0.45, Vector3(0.068, -0.004, 0.085), Vector3(0, 5, 0)], [0.515, _ROUND_LIP + Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
 			[0.55, _ROUND_IN + Vector3(0.0, 0.0, 0.075), Vector3.ZERO, &"slam"], [0.66, _ROUND_IN + Vector3(0.0, 0.0, 0.075), Vector3.ZERO], [0.69, Vector3.ZERO, Vector3.ZERO, &"slam"]],
-		"show": {&"Round": [0.295, 0.72]},
-		"hands": {&"R": [[0.05, 0.23, "Bolt", _BOLT_HOLD, &"knob"], [0.23, 0.495, "Round", _ROUND_HOLD, &"cartridge"], [0.495, 0.575, "Round", _ROUND_HOLD, &"cartridge_push"],
-			[0.575, 0.78, "Bolt", _BOLT_HOLD, &"knob"]]},
+		"show": {&"Round": [0.315, 0.72]},
+		"hands": {&"L": [[0.07, 0.85, "", Vector3(0.0, 0.0, -0.33), &"under_sniper"]],
+			&"R": [[0.05, 0.23, "Bolt", _BOLT_HOLD, &"knob_over"], [0.23, 0.512, "Round", _ROUND_HOLD, &"cartridge"], [0.512, 0.575, "Round", _ROUND_PRESS, &"cartridge_push"],
+			[0.575, 0.78, "Bolt", _BOLT_HOLD, &"knob_over"]]},
 	},
 }
 ## Per round of a round-by-round reload (shotgun shells, launcher grenades). The shotgun's hand
@@ -413,14 +415,14 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 			# A look along its left side and the spare rounds in their loops, then swung over, the bolt eased back
 			# on the chambered round for a look and shoved home.
 			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.11, Vector3(-0.17, 0.075, -0.2), Vector3(9, 40, -16), &"whip"], [0.35, Vector3(-0.19, 0.085, -0.2), Vector3(12, 47, -22)],
-				[0.45, _OVER, Vector3(15, -48, 12), &"slam"], [0.49, _OVER, _OVER_TURN, &"whip"], [0.54, Vector3(0.03, 0.0354, -0.2633), Vector3(13.8, -37, 14.5)], [0.6, Vector3(0.0291, 0.032, -0.248), Vector3(15.6, -37, 13.6)],
-				[0.745, Vector3(0.0308, 0.0363, -0.2463), Vector3(16.5, -39.7, 17.2)], [0.775, Vector3(0.0342, 0.0337, -0.2948), Vector3(7.5, -37.9, 10), &"slam"], [0.8, _OVER, _OVER_TURN, &"whip"], [0.82, Vector3(0.0342, 0.0184, -0.265), Vector3(8.4, -35.2, 1), &"slam"],
+				[0.45, _OVER, Vector3(6, -8, 94), &"slam"], [0.49, _OVER, _OVER_TURN, &"whip"], [0.54, Vector3(-0.038, 0.0044, -0.2733), Vector3(4.9, -5, 90.5)], [0.6, Vector3(-0.0389, 0.001, -0.258), Vector3(5.8, -5, 89.6)],
+				[0.745, Vector3(-0.0372, 0.0053, -0.2563), Vector3(6.2, -7.7, 93.2)], [0.775, Vector3(-0.0338, 0.0027, -0.3048), Vector3(1.8, -5.9, 86), &"slam"], [0.8, _OVER, _OVER_TURN, &"whip"], [0.82, Vector3(-0.0338, -0.0126, -0.275), Vector3(2.2, -3.2, 77), &"slam"],
 				[0.85, _OVER, _OVER_TURN, &"whip"], [0.93, Vector3(0.003, -0.01, 0.008), Vector3(-4, 2, -7), &"slam"], [1.0, Vector3.ZERO, Vector3.ZERO]],
 			"Bolt": [[0.51, Vector3.ZERO, Vector3.ZERO], [0.545, Vector3.ZERO, Vector3(0, 0, 65), &"whip"], [0.56, Vector3.ZERO, Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.055), Vector3(0, 0, 65)],
 				[0.745, Vector3(0.0, 0.0, 0.058), Vector3(0, 0, 65)], [0.772, Vector3.ZERO, Vector3(0, 0, 65), &"slam"], [0.8, Vector3.ZERO, Vector3(0, 0, 65)], [0.82, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 			"show": {&"Round": [0.5, 0.8]},
 			"Round": [[0.56, Vector3.ZERO, Vector3.ZERO], [0.62, Vector3(0.0, 0.0, 0.05), Vector3.ZERO], [0.745, Vector3(0.0, 0.0, 0.053), Vector3.ZERO], [0.772, Vector3.ZERO, Vector3.ZERO, &"slam"]],
-			"hands": {&"R": [[0.44, 0.855, "Bolt", _BOLT_HOLD, &"knob"]]},
+			"hands": {&"L": [[0.4, 0.88, "", Vector3(0.0, 0.0, -0.33), &"under_sniper"]], &"R": [[0.44, 0.855, "Bolt", _BOLT_HOLD, &"knob_over"]]},
 		},
 		"shotgun": {
 			"time": 2.8,
@@ -486,7 +488,7 @@ const BEATS: Dictionary[String, Dictionary] = {
 		&"inspect": [[0.46, "sg_grab", Vector2(0.0, 0.5)], [0.59, "sg_rack", Vector2.ZERO], [0.772, "sg_pump_home", Vector2(-0.6, 0.5)]],
 	},
 	"sniper": {
-		&"empty": [[0.112, "sn_flip", Vector2(0.4, -0.9)], [0.155, "sn_lift", Vector2(0.3, 0.3)], [0.213, "sn_back", Vector2(1.0, 0.4)], [0.47, "sn_round", Vector2.ZERO],
+		&"empty": [[0.132, "sn_flip", Vector2(0.4, -0.9)], [0.165, "sn_lift", Vector2(0.3, 0.3)], [0.213, "sn_back", Vector2(1.0, 0.4)], [0.47, "sn_round", Vector2.ZERO],
 			[0.548, "sn_press", Vector2(-0.7, 0.3)], [0.688, "sn_home", Vector2(-1.3, -0.7)], [0.75, "sn_lock", Vector2(-1.0, 0.5)], [0.885, "sn_grab", Vector2(-0.5, 0.7)]],
 		&"cycle": [[0.255, "sn_lift", Vector2(0.2, 0.2)], [0.33, "sn_back", Vector2(0.6, 0.3)], [0.468, "sn_home", Vector2(-0.9, -0.5)], [0.54, "sn_lock", Vector2(-0.6, 0.3)]],
 		&"draw": [[0.1, "sn_draw", Vector2.ZERO], [0.44, "sn_grab", Vector2(-0.3, 0.4)], [0.703, "sn_lock", Vector2(-0.8, 0.4)]],

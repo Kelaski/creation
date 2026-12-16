@@ -1,6 +1,6 @@
 extends MoveTestBase
 ## The sniper's handling (docs/decisions/2026-12-15-animation-redo.md): after a shot the gun is swung over
-## so its right side faces you, the right hand throws the bolt open (the spent case flies out), presses a
+## flat on its left side, its port facing up, the right hand throws the bolt open (the spent case flies out), presses a
 ## fresh round in and slams the bolt home; it has a draw and an inspect. Every beat plays once in both
 ## views, others see the same motion, and both hands come from arms that could be yours.
 ##   tests/tools/run_headless.sh sniper_handling_check
@@ -105,6 +105,7 @@ func _reload() -> void:
 	var theirs: float = 0.0
 	var bump: float = 0.0
 	var side: float = INF
+	var up: float = -INF
 	var near: float = -INF
 	var jump: float = 0.0
 	var when: float = 0.0
@@ -123,9 +124,10 @@ func _reload() -> void:
 		slam = maxf(slam, last - _back())
 		last = _back()
 		_on_knob("reload")
-		if t > 0.14 and t < 0.75:  # its right side (gun +x) faces you, the muzzle up
+		if t > 0.14 and t < 0.75:  # flat on its side (gun +x up), the muzzle about level
 			var b: Basis = _vm.transform.basis.orthonormalized()
-			side = minf(side, minf(b.x.z, -b.z.y * 4.0))
+			side = minf(side, b.x.y)
+			up = maxf(up, rad_to_deg(asin(-b.z.y)))
 			near = maxf(near, _vm.transform.origin.z)
 		var hand: Node3D = _vm._hands.node(&"R")
 		var at: Vector3 = _vm.transform * _vm._model.transform * hand.position
@@ -137,14 +139,15 @@ func _reload() -> void:
 		if round_.visible and not was:
 			appears = maxf(appears, 1.0 if _in_view(_vm.transform * _vm._model.transform * round_.position) else 0.0)
 		was = round_.visible
-		if round_.visible and t > 0.42 and t < 0.53:
+		if round_.visible and t > 0.42 and t < 0.51:  # until the fingertips press it in
 			off = maxf(off, hand.position.distance_to(round_.transform * WeaponModel._ROUND_HOLD))
 		_arms("reload %.2f" % t)
 		_w.reloading -= DT
 	_w.reloading = 0.0
 	_w.ammo = 1
 	_check(most > 40.0 and theirs > 20.0, "reload: the gun is swung over, and tipped up for others (WorldModel.LONG) (%.0f, %.0f deg)" % [most, theirs])
-	_check(side > 0.4, "reload: its right side faces you and the muzzle is up, so you see the bolt and the port (%.2f)" % side)
+	_check(side > 0.95, "reload: it lies flat on its side, the port facing up (%.2f)" % side)
+	_check(up < 12.0, "reload: the muzzle is angled down, not up at the sky (%.0f deg)" % up)
 	_check(near < -0.55, "reload: the gun is held off far enough not to fill the screen (%.2f m ahead)" % -near)
 	_check(slam > 0.02, "reload: the bolt is slammed home (%.3f m in a frame)" % slam)
 	_check(bump > 0.5 and bump < 2.5, "reload: the view bumps with it (%.1f deg)" % bump)

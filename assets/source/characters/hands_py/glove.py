@@ -108,6 +108,9 @@ HOLDS = {
                          outline=[Vector((a, -0.0300 + b, -0.300)) for a, b in oval(0.0318, 0.0262, 0.0272)]),
     "fore_sniper": dict(side=-1, view=0.90, palm=CRADLE, thumb=AHEAD, at=Vector((0, 0.0, -0.330)), knuckle=76,
                         outline=circle(0, 0.012, 0.0325, -0.33) + circle(-0.023, -0.037, 0.0092, -0.33) + circle(0.023, -0.037, 0.0092, -0.33)),
+    # the same place with the gun flat on its left side: the palm under what is then its underside
+    "under_sniper": dict(side=-1, view=0.90, palm=Vector((-0.87, 0.51, 0.0)), thumb=AHEAD, at=Vector((0, 0.0, -0.330)), knuckle=76,
+                         outline=circle(0, 0.012, 0.0325, -0.33) + circle(-0.023, -0.037, 0.0092, -0.33) + circle(0.023, -0.037, 0.0092, -0.33)),
     "fore_gl": dict(side=-1, view=0.75, palm=Vector((-0.7, 0, 0.7)), thumb=Vector((0, 1, 0)), at=Vector((0, -0.098, -0.282)),
                     outline=[Vector((a, -0.098, -0.282 + b)) for a, b in oval(0.0175, 0.0205, 0.0215)]),
     # the rifle's magazine, round its lower half; it hangs at -0.04, -0.075 and leans forward as it goes down
@@ -117,11 +120,14 @@ HOLDS = {
     # the sniper's bolt knob in the palm, thumb's side to the gun
     "knob": dict(side=1, view=0.90, palm=Vector((0.48, -0.63, 1.17)), thumb=Vector((-0.88, -0.46, 0.11)), at=Vector((0, 0, 0)), ball=0.004,
                  outline=[frame3(Vector((-0.88, -0.46, 0.11)), Vector((0.48, -0.63, 1.17))) @ Vector((p.x, 0, p.y)) for p in circle(0, 0, 0.0108, 0)]),
+    # the same knob with the gun flat on its side: a fist over the top like a gear shift, the handle coming out below it
+    "knob_over": dict(side=1, view=0.90, palm=Vector((0.24, -1.15, 0.79)), thumb=Vector((0.98, 0.21, 0)), at=Vector((0, 0, 0)), ball=0.004, thumb_up=0.35,
+                      outline=[frame3(Vector((0.98, 0.21, 0)), Vector((0.24, -1.15, 0.79))) @ Vector((p.x, 0, p.y)) for p in circle(0, 0, 0.0108, 0)]),
     # the launcher's can from behind: its base in the palm, fingers over the top
     "can": dict(side=-1, view=0.75, palm=Vector((-0.3, -0.45, 1.0)), thumb=Vector((1.0, -0.1, 0)), at=Vector((0, -0.011, 0.034)), outline=[Vector((0, a, -0.0031 + b)) for a, b in oval(0.0172, 0.0416, 0.0416, 6.0)]),
     # a rifle round from above, palm down: the fingers over it, the thumb under it; then the fingertips alone, pressing it down into the port
-    "cartridge": dict(side=1, palm=Vector((1.31, 0.21, 0.5)), thumb=Vector((-0.38, 0.32, 0.87)), at=Vector((0, 0, 0)), reach="pick"),
-    "cartridge_push": dict(side=1, palm=Vector((1.31, 0.21, 0.5)), thumb=Vector((-0.38, 0.32, 0.87)), at=Vector((0, 0, 0)), reach="press"),
+    "cartridge": dict(side=1, palm=Vector((0.761, -0.982, 0.676)), thumb=Vector((0.121, 0.624, 0.772)), at=Vector((0, 0, 0)), reach="pick"),
+    "cartridge_push": dict(side=1, palm=Vector((0.761, -0.982, 0.676)), thumb=Vector((0.121, 0.624, 0.772)), at=Vector((0, 0, 0)), reach="press"),
     # a shotgun shell between the fingertips and the thumb, its nose out ahead; then the thumb alone behind it, the
     # fingers lying along the gun's belly. The hand is flat here, so its lines are written out (reach).
     "shell": dict(side=-1, palm=Vector((0, -1, 1)), thumb=Vector((-1, 0, 0)), at=Vector((0, 0, 0.0123)), reach="pinch"),
@@ -148,10 +154,10 @@ def bent(start, turns, y1, n=14):
 REACH = {    # knuckles (x, z), each finger's joints and tip height, the thumb's joints: the hand's own axes
     "pinch": dict(knuckle=(0.0370, 0.0520), fingers=[((-4, 13, 25), 0.0105), ((-4, 13, 25), -0.0105), ((-2, 22, 38), -0.0280)],
                   thumb=[(0.034, 0.007, 0.080), (0.022, 0.021, 0.060), (0.004, 0.0265, 0.040), (-0.0095, 0.0200, 0.017)]),
-    "pick": dict(knuckle=(0.0210, 0.0450), fingers=[((0, 30, 62), 0.0150), ((0, 30, 62), -0.0060), ((0, 36, 72), -0.0250)],
+    "pick": dict(knuckle=(0.0210, 0.0450), fingers=[((0, 50, 122), 0.0150), ((0, 43, 102), -0.0060), ((0, 38, 88), -0.0250)],
                  thumb=[(0.019, 0.007, 0.073), (0.008, 0.021, 0.052), (-0.010, 0.019, 0.028), (-0.0170, 0.006, 0.004)]),
-    "press": dict(knuckle=(0.0520, 0.0760), fingers=[((0, 25, 50), 0.0130), ((0, 25, 50), -0.0070), ((2, 30, 58), -0.0260)],
-                  thumb=[(0.050, 0.007, 0.104), (0.043, 0.022, 0.082), (0.030, 0.030, 0.062), (0.018, 0.032, 0.046)]),
+    "press": dict(knuckle=(0.0740, 0.0560), fingers=[((15, 50, 78), 0.0130), ((15, 50, 78), -0.0070), ((17, 54, 84), -0.0260)],
+                  thumb=[(0.072, 0.007, 0.084), (0.070, 0.022, 0.064), (0.064, 0.030, 0.046), (0.054, 0.032, 0.028)]),
     "push": dict(knuckle=(0.0360, 0.0450), fingers=[((-6, 3, 12), 0.0180), ((-6, 3, 12), -0.0020), ((-5, 5, 13), -0.0215)],
                  thumb=[(0.034, 0.006, 0.074), (0.033, 0.014, 0.051), (0.014, 0.008, 0.0300), (0.000, 0.000, 0.0094)]),
 }
@@ -205,7 +211,8 @@ def wrapped(h):
         print("  trigger finger %.0f%% of its length, %.1f mm up" % (100 * cum[-1] / 0.0950, (tip.y - a.y) * SCALE * 1000))
         out[0] = [path[min(range(141), key=lambda j: abs(cum[j] - cum[-1] * i / 14))] for i in range(15)]
     out += [[at(-0.0438 + 0.0467 * i / 8, 0.0110, y * (0.85 + 0.15 * i / 8))[0] for i in range(9)] for y in (-0.023, -0.0077, 0.0077, 0.023)]
-    out.append([at(d, c, y)[0] for d, c, y in finer([(-0.0427, 0.0113, 0.008), (-0.0648, 0.0105, 0.021), (-0.0882, 0.0100, 0.027), (-0.1083, 0.0094, 0.028)])])
+    up = h.get("thumb_up", 1.0)   # how high over the first finger the thumb lies
+    out.append([at(d, c, y * up)[0] for d, c, y in finer([(-0.0427, 0.0113, 0.008), (-0.0648, 0.0105, 0.021), (-0.0882, 0.0100, 0.027), (-0.1083, 0.0094, 0.028)])])
     base, t = at(-0.0351, 0.0110, 0.0); was = pol(35, GRIP + 0.0125, 0.0)
     out.append([base + Matrix.Rotation(t - math.radians(35), 3, "Y") @ (p - was) for p in (PALM, WR, MOUTH)])
     return out
