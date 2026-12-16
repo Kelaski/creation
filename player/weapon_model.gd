@@ -85,7 +85,7 @@ const HIP: Dictionary[String, Array] = {
 	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3.ZERO],
 	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3.ZERO],
 	"gl": [Vector3(0.13, -0.138, -0.36), Vector3.ZERO],
-	"bat": [Vector3(0.22, -0.2, -0.5), Vector3(70.0, 30.0, 0.0)],  # raised, tilted back, ready to swing
+	"bat": [Vector3(0.27, -0.2, -0.62), Vector3(46.5, -10.0, -10.0)],  # a batter's stance: raised over your right shoulder
 }
 ## The turn (degrees) each gun's reload poses were tuned on, eased in with a reload.
 const RELOAD_TILT: Dictionary[String, Vector3] = {"ar": Vector3(3.5, 3.0, 0.0), "shotgun": Vector3(3.5, 3.0, 0.0), "sniper": Vector3(3.0, 2.5, 0.0), "gl": Vector3(3.0, 3.0, 0.0)}
@@ -104,11 +104,11 @@ const HIP_KICK: Dictionary[String, float] = {"shotgun": 0.45, "sniper": 0.33, "g
 ## roll to either side). Only drawn: the aim's recoil is the weapon's `kick`. The AR's is zero: no
 ## visual recoil (docs/decisions/2026-12-09-ak-balance.md).
 const PUNCH: Dictionary[String, Array] = {
+	"bat": [Vector3.ZERO, Vector3.ZERO],  # the swing is all in CYCLE
 	"ar": [Vector3.ZERO, Vector3.ZERO],
 	"gl": [Vector3(0.06, 5.5, 3.0), Vector3(0.022, 1.5, 1.5)],
 	"shotgun": [Vector3(0.07, 7.5, 4.0), Vector3(0.02, 6.0, 2.0)],
 }
-const FLOURISH_TIME: float = 0.9  ## s: the bat twirl
 ## Your hands' holds when no window below moves them (ViewHands): R on the grip, L under the front
 ## of the gun (the shotgun's pump, so it rides every pump). [part ("" the gun), offset (m),
 ## how the hand holds it (ViewHands.GRIPS)].
@@ -316,6 +316,15 @@ const EJECT_BEAT: Dictionary[String, String] = {"shotgun": "sg_pump_back", "snip
 const SELF_LOADING: Array[String] = ["ar"]
 ## Between shots, on the share of the time until the next shot can go.
 const CYCLE: Dictionary = {
+	"bat": {
+		# The batter's stance (keter: "A"): a short coil, swept across to the left edge first, the wrists rolling over
+		# as it wraps round, held a moment, then heaved back over the shoulder. Keyed on the 1.75 s between swings: it
+		# hits at once, so the barrel is through the middle by 0.13 s. The swing spins up the saw blade.
+		"gun": [[0, Vector3(0, 0, 0), Vector3(0, 0, 0)], [0.0343, Vector3(0.035, 0.03, 0.07), Vector3(14, -18, -14), &"whip"], [0.0743, Vector3(-0.19, 0.05, 0.05), Vector3(-29, 35, 50), &"slam"],
+			[0.1143, Vector3(-0.4, 0.0, 0.03), Vector3(-50, 78, 15), &"whip"], [0.1714, Vector3(-0.47, 0.0, 0.09), Vector3(-54, 94, -20), &"whip"], [0.2629, Vector3(-0.46, -0.01, 0.1), Vector3(-52, 91, -22)],
+			[0.5257, Vector3(0.015, -0.025, 0.03), Vector3(9, -9, -9)], [0.5943, Vector3(-0.004, 0.008, -0.006), Vector3(-4, 2, 3), &"whip"], [0.7143, Vector3(0, 0, 0), Vector3(0, 0, 0)]],
+		"Blade": [[0.03, Vector3.ZERO, Vector3.ZERO], [1.0, Vector3.ZERO, Vector3(-1440, 0, 0), &"whip"]],
+	},
 	"ar": {
 		"Charge": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.0, 0.0, 0.065), Vector3.ZERO],
 			[0.4, Vector3(0.0, 0.0, 0.065), Vector3.ZERO], [0.75, Vector3.ZERO, Vector3.ZERO]],
@@ -339,19 +348,27 @@ const CYCLE: Dictionary = {
 		"hands": {&"R": [[0.1, 0.58, "Bolt", _BOLT_HOLD, &"knob"]]},
 	},
 }
-const FLOURISH: Dictionary = {
-	"bat": {
-		# From the raised pose: brought in a little and spun a full turn about its own length.
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(-0.03, 0.03, 0.0), Vector3(-15, 0, -30)],
-			[0.75, Vector3(-0.03, 0.03, 0.0), Vector3(-15, 0, -390)], [1.0, Vector3.ZERO, Vector3(0, 0, -360)]],
-	},
-}
-
 ## Show moves (GunShow), each "time" seconds long: the draw as you spawn, and the inspect. "gun", parts
 ## and "hands" as above; the launcher's "swing" is how far its drum hangs out (0..1) and "spin" how many
 ## turns it makes, each in x.
 const SHOWS: Dictionary[StringName, Dictionary] = {
+	&"twirl": {
+		"bat": {
+			"time": 0.9,
+			# Let go by the left hand, whipped once round by the right wrist and caught again.
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.0, 0.02, 0.03), Vector3(14, -4, -6), &"whip"], [0.42, Vector3(-0.02, -0.03, 0.0), Vector3(-150, 6, 4), &"slam"],
+				[0.74, Vector3(0.0, 0.015, 0.01), Vector3(-372, -2, -4), &"whip"], [0.86, Vector3(0.0, -0.008, 0.0), Vector3(-355, 1, 2)], [1.0, Vector3.ZERO, Vector3(-360, 0, 0)]],
+			"hands": {&"L": [[0.08, 0.72, "@view", Vector3(-0.16, -0.36, -0.45), &"slap"]]},
+		},
+	},
 	&"draw": {
+		"bat": {
+			"time": 0.6,
+			# Swung up from low on the right by one hand, smacked into the other and shouldered.
+			"gun": [[0.0, Vector3(0.04, -0.36, 0.1), Vector3(-60, -20, 40)], [0.45, Vector3(-0.07, 0.03, 0.0), Vector3(-14, 22, 14), &"slam"], [0.56, Vector3(-0.06, 0.012, 0.0), Vector3(-9, 17, 8), &"whip"],
+				[0.8, Vector3(0.012, -0.012, 0.01), Vector3(6, -6, -6)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"hands": {&"L": [[0.0, 0.3, "", Vector3(-0.3, -0.25, 0.0), &"slap"]]},
+		},
 		"sniper": {
 			"time": 0.7,
 			# Heaved up from your right side, long barrel high, caught by the front hand; the bolt handle slapped down.
@@ -423,6 +440,16 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		},
 	},
 	&"inspect": {
+		"bat": {
+			"time": 2.8,
+			# Laid across in front of you, the saw blade slapped into a spin and watched, then flipped back up.
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(-0.02, 0.06, 0.06), Vector3(-34, 84, 8), &"whip"], [0.3, Vector3(-0.015, 0.065, 0.065), Vector3(-32, 88, 12)],
+				[0.345, Vector3(-0.015, 0.045, 0.06), Vector3(-37, 86, 4), &"slam"], [0.41, Vector3(-0.015, 0.065, 0.065), Vector3(-32, 88, 12), &"whip"], [0.72, Vector3(-0.01, 0.075, 0.07), Vector3(-29, 92, 18)],
+				[0.84, Vector3(0.0, 0.0, 0.02), Vector3(10, -10, -12), &"slam"], [0.91, Vector3(0.0, 0.006, 0.0), Vector3(-3, 3, 3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"Blade": [[0.335, Vector3.ZERO, Vector3.ZERO], [0.84, Vector3.ZERO, Vector3(-2160, 0, 0), &"whip"]],
+			"hands": {&"L": [[0.14, 0.3, "", Vector3(-0.07, 0.15, -0.64), &"slap"], [0.3, 0.345, "", Vector3(-0.05, 0.11, -0.66), &"slap"],
+				[0.345, 0.44, "", Vector3(-0.08, -0.13, -0.62), &"slap"]]},
+		},
 		"sniper": {
 			"time": 3.0,
 			# A look along its left side and the spare rounds in their loops, then swung over, the bolt eased back
@@ -478,6 +505,12 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 ## sound, the bump and the move share one clock. Only guns listed here have them; the others still
 ## play "reload" as one starts. The bump never moves the aim (PlayerCamera.bump).
 const BEATS: Dictionary[String, Dictionary] = {
+	"bat": {
+		&"cycle": [[0.04, "bat_swing", Vector2(-0.5, 1.2)], [0.526, "bat_grip", Vector2(0.3, -0.3)]],
+		&"draw": [[0.08, "bat_draw", Vector2.ZERO], [0.45, "bat_smack", Vector2(-0.5, 0.4)]],
+		&"inspect": [[0.335, "bat_saw", Vector2(-0.3, 0.3)], [0.85, "bat_grip", Vector2(0.3, -0.3)]],
+		&"twirl": [[0.3, "bat_twirl", Vector2.ZERO], [0.78, "bat_smack", Vector2(-0.3, 0.2)]],
+	},
 	"ar": {
 		&"empty": [[0.12, "ar_fling", Vector2(0.4, -0.9)], [0.44, "ar_seat", Vector2(0.5, -0.4)], [0.56, "ar_slap", Vector2(1.2, -0.7)],
 			[0.74, "ar_rack", Vector2(0.4, 0.5)], [0.79, "ar_bolt", Vector2(-0.8, 0.7)]],
@@ -610,7 +643,7 @@ static func lens_glass() -> StandardMaterial3D:
 ## and launcher; -1: not reloading), "empty" (the reload started on an empty gun), "hold" (0..1:
 ## how far into a round-by-round reload's held tilt; the launcher's drum swings out as far), "full"
 ## (a full reload from empty: "reload" is its whole progress), "drum"
-## (the launcher drum's angle, radians), "missing" (how many of its chambers are still to load), "home" (the drum's angle at rest, its last shot's turn done), "dry" (nothing left to fire), "flourish" (the bat twirl's progress; -1: none),
+## (the launcher drum's angle, radians), "missing" (how many of its chambers are still to load), "home" (the drum's angle at rest, its last shot's turn done), "dry" (nothing left to fire),
 ## "far" (the gun others see, held by a body),
 ## "spent" (how many of its cans are fired ones that fall out as it opens), "fall" (s since they began to, -1 before), "secs" (how long a full
 ## reload lasts), "act" / "act_t" / "act_w" (GunAct: a reload being opened or closed),
@@ -621,7 +654,6 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	var tracks: Dictionary = {}
 	var t: float = -1.0
 	var reload: float = float(s.get("reload", -1.0))
-	var flourish: float = float(s.get("flourish", -1.0))
 	if reload >= 0.0 and bool(s.get("full", false)) and FULL.has(id):
 		tracks = FULL[id]
 		t = reload
@@ -631,15 +663,12 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	elif reload >= 0.0 and RELOAD.has(id):
 		tracks = RELOAD[id + ("" if bool(s.get("empty", true)) or not RELOAD.has(id + "_tac") else "_tac")]
 		t = reload
-	elif flourish >= 0.0 and FLOURISH.has(id):
-		tracks = FLOURISH[id]
-		t = flourish
 	elif CYCLE.has(id):
 		tracks = CYCLE[id]
 		t = float(s.get("cycle", 1.0))
 	var show: Dictionary = {}
 	var show_t: float = float(s.get("show_t", 0.0))
-	var show_w: float = float(s.get("show_w", 0.0)) if reload < 0.0 and flourish < 0.0 else 0.0
+	var show_w: float = float(s.get("show_w", 0.0)) if reload < 0.0 else 0.0
 	if show_w > 0.0:
 		show = (SHOWS[s["show"]] as Dictionary).get(id, {}) as Dictionary
 		var moved: Array = _sample(show.get("gun", []) as Array, show_t)

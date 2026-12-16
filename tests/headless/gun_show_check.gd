@@ -4,7 +4,7 @@ extends MoveTestBase
 ## reloading cancels them at once. The sprint carry shows on other players too.
 ##   tests/tools/run_headless.sh gun_show_check
 
-const IDS: Array[String] = ["gl"]  ## the guns whose round is done
+const IDS: Array[String] = ["gl", "bat"]  ## the guns whose round is done
 
 var _vm: ViewModel
 var _wm: WorldModel
@@ -35,7 +35,8 @@ func _ready() -> void:
 		_draw(id)
 		_inspect(id)
 		_cancels(id)
-		_carry(id)
+		if id != "bat":  # it stays raised
+			_carry(id)
 	_key()
 	_belly()
 	_finish()
@@ -62,6 +63,7 @@ func _draw(id: String) -> void:
 func _inspect(id: String) -> void:
 	var rest: Transform3D = _vm.transform
 	var far: Transform3D = _wm._model.transform
+	_relay._host_last.clear()
 	_relay.req_inspect()
 	_vm.inspect()
 	var turned: float = 0.0
@@ -81,6 +83,8 @@ func _cancels(id: String) -> void:
 	_run(50)
 	_vm.raise_for_shot()
 	_check(_near(_vm.transform, rest), "%s: a shot cancels the inspect before it is drawn" % id)
+	if id == "bat":
+		return  # it has no reload and no sights
 	_vm.inspect()
 	_run(50)
 	_p.weapon.reloading = _p.weapon.reload_duration()

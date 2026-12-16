@@ -261,11 +261,11 @@ func test_poses() -> void:
 	bat_m.free()
 	# The bat twirls on Reload and ends where it started.
 	var bat: Node3D = WeaponModel.build("bat")
-	var tw: Array = WeaponModel.pose(bat, "bat", {"flourish": 0.5})
-	var done: Array = WeaponModel.pose(bat, "bat", {"flourish": 1.0})
+	var tw: Array = WeaponModel.pose(bat, "bat", {"show": GunShow.TWIRL, "show_t": 0.42, "show_w": 1.0})
+	var done: Array = WeaponModel.pose(bat, "bat", {"show": GunShow.TWIRL, "show_t": 1.0, "show_w": 1.0})
 	var r: Vector3 = done[1] as Vector3
 	_check((tw[1] as Vector3).length() > 1.0, "the bat twirls on Reload")
-	_check((done[0] as Vector3).length() < 0.001 and (is_equal_approx(fposmod(r.z, TAU), 0.0) or is_equal_approx(fposmod(r.z, TAU), TAU)), "the twirl ends a whole turn round, where it started")
+	_check((done[0] as Vector3).length() < 0.001 and absf(wrapf(r.x, -PI, PI)) < 0.001 and absf(r.z) < 0.001, "the twirl ends a whole turn round, where it started")
 	bat.free()
 
 

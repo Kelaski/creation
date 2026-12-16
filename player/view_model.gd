@@ -64,8 +64,6 @@ const MAGNET_TURN_DEG: Vector3 = Vector3(55.0, 0.0, 20.0)
 ## How fast a round-by-round reload's held tilt blends in and out (per second).
 @export var hold_speed: float = 4.0
 ## The bat at the moment of its swing: where the raised bat comes down to (degrees), and its grip.
-@export var swing_rotation: Vector3 = Vector3(-5.0, 35.0, -25.0)
-@export var swing_offset: Vector3 = Vector3(-0.08, 0.04, -0.06)
 ## Camera field of view (degrees, vertical) when no settings are loaded (headless checks); in the game
 ## it comes from the FOV setting (GameSettings.vertical_fov).
 @export_range(60.0, 130.0, 1.0) var base_fov: float = 100.0
@@ -162,7 +160,6 @@ var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-roun
 var _hold: float = 0.0  ## round-by-round reloads' held tilt, 0..1
 var _show: GunShow = GunShow.new()  ## the draw and the inspect
 var _respawns: int = 0  ## Life.respawn_count last seen: a new one draws the gun
-var _flourish: float = -1.0  ## the bat twirl's progress, -1 when not twirling
 var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
 var _sight: Vector3 = Vector3.ZERO  ## the rear sight in the gun's frame (aimed kick pivots on it)
 var _act: GunAct = GunAct.new()  ## the reload thrown open and flung shut, and its beats
@@ -247,9 +244,18 @@ func raise_for_shot() -> void:
 
 ## Plays your gun's inspect, unless it is busy; whether it did.
 func inspect() -> bool:
+	return _show_off(GunShow.INSPECT)
+
+
+## The same for the bat's twirl: it has nothing to reload.
+func twirl() -> bool:
+	return _built == "bat" and not _show.active() and _show_off(GunShow.TWIRL)
+
+
+func _show_off(kind: StringName) -> bool:
 	if not _local or not _player.life.alive or _busy() or _hold > 0.0 or _left_hold != &"":
 		return false
-	_show.play(GunShow.INSPECT, _built)
+	_show.play(kind, _built)
 	return _show.active()
 
 
@@ -363,10 +369,6 @@ func _process(delta: float) -> void:
 	# Aimed, the kick turns the gun about its rear sight, so the muzzle climbs while the sight stays on
 	# the eye line (turning about the grip, behind the eye, would swing the sight into the eye).
 	pos += (_sight - Basis.from_euler(rot) * _sight) * ads
-	if _built == "bat":
-		var s: float = _weapon.swing_t
-		rot = rot.lerp(swing_rotation * (PI / 180.0), s)
-		pos += swing_offset * s
 	var off: Array = _animate(delta)
 	var holds: Dictionary = off[2] as Dictionary
 	if _left_hold != &"":
@@ -487,13 +489,6 @@ func _animate(delta: float) -> Array:
 	_reloading = reloading
 	_last_frac = frac
 	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
-	# The bat never reloads: Reload twirls it (this script only shows; nothing is sent).
-	if _built == "bat" and _flourish < 0.0 and _player.life.alive and BackgroundRun.mouse_live() 			and not PlayerInput.menu_open and Input.is_action_just_pressed(&"reload"):
-		_flourish = 0.0
-	if _flourish >= 0.0:
-		_flourish += delta / WeaponModel.FLOURISH_TIME
-		if _flourish >= 1.0 or _built != "bat":
-			_flourish = -1.0
 	var at: float = _act.round_progress(frac)
 	_act.step(delta, at, _full, _show, _cycle())
 	return WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
@@ -509,7 +504,6 @@ func _animate(delta: float) -> Array:
 		"roll": _act.drum_roll(_cycle()),
 		"dry": _weapon.ammo <= 0,
 		"missing": missing,
-		"flourish": _flourish,
 	})))
 
 

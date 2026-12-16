@@ -160,8 +160,16 @@ func _aim() -> void:
 				var fist: Vector3 = _pose.final[_sk.find_bone("hand" + PlayerPose.SIDES[h])] * PlayerPose.FIST[h]
 				var d: float = fist.distance_to(wm.gun_transform() * wm.hand_point(h))
 				_check(d < 0.02, "%s, aiming %.1f: hand %s holds it (%.1f cm off)" % [id, pitch, h, d * 100.0])
-	_p.weapon.weapon_id = was
 	_p.motor.pitch = 0.0
+	await _frames(30)
+	_p.weapon.shot_count += 1  # the bat, last: the fists stay on it through the swing
+	var off: float = 0.0
+	for i: int in 90:
+		await _frames(1)
+		for h: StringName in [&"R", &"L"]:
+			off = maxf(off, (_pose.final[_sk.find_bone("hand" + PlayerPose.SIDES[h])] * PlayerPose.FIST[h]).distance_to(wm.gun_transform() * wm.hand_point(h)))
+	_check(off < 0.04, "swinging the bat, both hands stay on it (%.1f cm off)" % (off * 100.0))
+	_p.weapon.weapon_id = was
 
 
 func _abilities() -> void:

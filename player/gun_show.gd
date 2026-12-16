@@ -6,6 +6,7 @@ extends RefCounted
 
 const DRAW: StringName = &"draw"
 const INSPECT: StringName = &"inspect"
+const TWIRL: StringName = &"twirl"  ## the bat, on Reload
 const OPEN: StringName = &"open"
 const CLOSE: StringName = &"close"
 const OFF_RATE: float = 14.0  ## per second: a cancelled move eases out this fast

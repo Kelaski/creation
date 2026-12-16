@@ -28,6 +28,7 @@ const REACH: Dictionary = {
 const GROUP_OF: Dictionary = {
 	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
 	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
+	"bat_swing": "handling", "bat_smack": "handling_soft", "bat_grip": "handling_soft", "bat_draw": "handling_soft", "bat_twirl": "handling_soft", "bat_saw": "handling_soft",
 	"ar_rip": "handling", "ar_fling": "handling", "ar_seat": "handling", "ar_slap": "handling", "ar_rack": "handling", "ar_bolt": "handling",
 	"ar_grab": "handling_soft", "ar_draw": "handling_soft",
 	"sg_flip": "handling_soft", "sg_shell": "handling_soft", "sg_grab": "handling_soft", "sg_draw": "handling_soft",
@@ -79,6 +80,9 @@ func _ready() -> void:
 	streams["reload"] = _clicks(rng)
 	_launcher(rng)
 	_shotgun(rng)
+	var wood := RandomNumberGenerator.new()
+	wood.seed = 73
+	_bat(wood)
 	var own := RandomNumberGenerator.new()  # its own dice, so no other sound changes
 	own.seed = 47
 	_rifle(own)
@@ -338,6 +342,16 @@ func _whoosh(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:
 		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.08 + 0.2 * t)
 		s[i] = lp * env * 1.6
 	return _wav(s)
+
+
+## The bat handled (WeaponModel.BEATS): air, a wooden handle in a leather palm, the saw blade.
+func _bat(rng: RandomNumberGenerator) -> void:
+	streams["bat_swing"] = _layer(_whoosh(rng, 0.3), _clank(rng, 1900.0, 0.3, 0.25, 0.5), 0.04)
+	streams["bat_smack"] = _layer(_thud(rng, 0.09, 160.0), _thud(rng, 0.05, 420.0), 0.0)
+	streams["bat_grip"] = _thud(rng, 0.08, 210.0)
+	streams["bat_draw"] = _whoosh(rng, 0.28)
+	streams["bat_twirl"] = _layer(_whoosh(rng, 0.2), _whoosh(rng, 0.24), 0.16)
+	streams["bat_saw"] = _layer(_layer(_thud(rng, 0.06, 260.0), _clank(rng, 2300.0, 0.5, 0.5, 0.8), 0.0), _clank(rng, 3100.0, 0.7, 0.3, 0.6), 0.03)
 
 
 ## The rifle being worked (WeaponModel.BEATS): stamped tin and a spring, lighter than the launcher.

@@ -148,6 +148,9 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 	if _gun["weapon"] == "sniper":
 		await _moves_bolt(part, at)
 		return
+	if _gun["weapon"] == "bat":
+		await _moves_bat(part, at)
+		return
 	if _gun["weapon"] != "gl":
 		await _moves_magazine(part, at)
 		return
@@ -278,6 +281,37 @@ func _moves_magazine(part: String, at: Vector3) -> void:
 	if wav != null:
 		wav.save_to_wav("%s/%s.wav" % [_out, part])
 	_stop()
+
+
+## The same for the bat: single swings, two in a row, the twirl and the inspect.
+func _moves_bat(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	await _tap(&"fire")
+	await _wait(2.1)
+	await _hold(&"fire", 1.9)
+	await _wait(1.8)
+	for twirl: bool in [true, false]:
+		if _beside:
+			(_main.get_node(RELAY) as InspectRelay).req_inspect(twirl)
+			await _wait(0.5)
+		elif twirl:
+			_p.view_model.twirl()
+		else:
+			_p.view_model.inspect()
+		await _wait(1.4 if twirl else 3.2)
+	_goal.x += PI
+	await _wait(0.4)
+	Input.action_press(&"move_forward")
+	await _wait(0.8)
+	await _tap(&"fire")
+	await _wait(1.0)
+	Input.action_release(&"move_forward")
+	await _wait(1.0)
+	_finish_part(part)
 
 
 ## The same for the sniper: every shot leads into its reload.

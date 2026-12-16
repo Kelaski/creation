@@ -6,7 +6,7 @@ extends MoveTestBase
 ## --weapon=<id> shoots only that gun's poses:
 ##   <godot> --path . res://tests/tools/view_hands_shots.tscn -- --out=<dir> [--weapon-fov=60] [--fov=120] [--weapon=ar]
 
-## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, flourish, chest (0..1), ads (0..1), swing (0..1), left (a ViewModel.LEFT_HOLDS key),
+## [weapon, label, state]: state keys reload (0..1), empty, full, hold, cycle, draw, inspect, twirl (0..1), chest (0..1), ads (0..1), swing (0..1), left (a ViewModel.LEFT_HOLDS key),
 ## draw / inspect (0..1 through GunShow's moves).
 const POSES: Array = [
 	["ar", "idle", {}],
@@ -138,9 +138,9 @@ const POSES: Array = [
 	["gl", "kick", {"cycle": 0.02}],
 	["gl", "aim_half", {"ads": 0.5}],
 	["bat", "idle", {}],
-	["bat", "twirl", {"flourish": 0.45}],
-	["bat", "swing_half", {"swing": 0.5}],
-	["bat", "swing", {"swing": 1.0}],
+	["bat", "twirl", {"twirl": 0.3}],
+	["bat", "swing_half", {"cycle": 0.0743}],
+	["bat", "swing", {"cycle": 0.2}],
 	["bat", "rope", {"left": &"rope"}],
 	["ar", "rope", {"left": &"rope"}],
 	["ar", "magnet", {"left": &"magnet"}],
@@ -200,12 +200,10 @@ func _ready() -> void:
 		vm._full = w.reload_full
 		vm._hold = float(s.get("hold", 0.0))
 		vm._since_fire = float(s.get("cycle", 10.0)) * w.shot_interval()
-		for kind: StringName in [GunShow.DRAW, GunShow.INSPECT]:
+		for kind: StringName in [GunShow.DRAW, GunShow.INSPECT, GunShow.TWIRL]:
 			if s.has(String(kind)):
 				vm._show.play(kind, id)
 				vm._show._t = s[String(kind)]
-		vm._flourish = float(s.get("flourish", -1.0))
-		w.swing_t = float(s.get("swing", 0.0))
 		vm.set_left_hold(s.get("left", &""))
 		vm._chest_w = float(s.get("chest", 0.0))  # held: a 0 delta does not ease it
 		for i: int in 6:  # settle the hands' reach (0 delta keeps the pose where it was set)

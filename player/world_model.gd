@@ -6,7 +6,7 @@ extends Node3D
 ##
 ## It plays the same keyframed tracks as your own view of the gun (WeaponModel.pose): the reload
 ## that takes as long as yours, the pump and the bolt between shots, the launcher's drum; a kick on
-## every shot; the bat swings. Each hand's hold (hand_point) follows the tracks' "hands" windows,
+## every shot; the bat's swing. Each hand's hold (hand_point) follows the tracks' "hands" windows,
 ## traveling from one hold to the next as ViewHands' do. All of it from the weapon's view state
 ## (reloading, ammo, shot_count, swing_t): drawn only, nothing sent.
 
@@ -16,9 +16,7 @@ const HANDS: Array[StringName] = [&"R", &"L"]
 ## The left hand's hold when the gun's own (HAND_REST) is out of the arm's reach: the front of the
 ## receiver, where the body's rest pose has it. PlayerPose slides between the two.
 const NEAR: Dictionary[StringName, Vector3] = {&"R": Vector3(-0.015, -0.04, 0.04), &"L": Vector3(-0.02, -0.04, -0.062)}
-## The bat at rest: over the right shoulder, and where a swing takes it (offset from the hold, degrees).
-const BAT_REST: Array[Vector3] = [Vector3(0.02, 0.04, 0.10), Vector3(55.0, -15.0, -20.0)]
-const BAT_SWING: Array[Vector3] = [Vector3(-0.16, -0.06, -0.14), Vector3(-10.0, 75.0, -80.0)]
+const BAT_REST: Vector3 = Vector3(0.02, 0.04, 0.10)  ## m from the hold: the bat's grip, beside the right shoulder
 ## How the body's fist (one shape: it can't open or close) takes each grip of ViewHands: [tipped forward
 ## (degrees), moved (m, the gun's frame)]. Under a handguard it lies flat and a little below its middle.
 const FIST_GRIPS: Dictionary[StringName, Array] = {
@@ -98,10 +96,10 @@ func setup(weapon: PlayerWeapon, life: Life = null, aim: Callable = Callable(), 
 	_rebuild()
 
 
-## Plays the inspect (InspectRelay: the player pressed the key).
-func inspect() -> void:
+## Plays the inspect (InspectRelay: the player pressed the key), or the bat's `twirl`.
+func inspect(twirl: bool = false) -> void:
 	if not _busy():
-		_show.play(GunShow.INSPECT, _built)
+		_show.play(GunShow.TWIRL if twirl else GunShow.INSPECT, _built)
 
 
 func _busy() -> bool:
@@ -231,7 +229,7 @@ func _animate(delta: float) -> void:
 	if _built in LONG:
 		pos = Vector3(maxf(pos.x, 0.0), pos.y, maxf(pos.z, -LONG_AHEAD))
 		rot = Vector3(rot.x * LONG_TIP, absf(rot.y) * LONG_TURN, rot.z)
-	var k: float = _kick * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
+	var k: float = (0.0 if _built == "bat" else _kick) * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
 	pos.z += k * kick_back
 	rot.x += deg_to_rad(k * kick_pitch_deg)
 	var low: float = _carried(delta)
@@ -241,9 +239,8 @@ func _animate(delta: float) -> void:
 		pos += ((down[0] as Vector3) - (hip[0] as Vector3)) * low
 		rot += ((down[1] as Vector3) - (hip[1] as Vector3)) * (PI / 180.0) * low
 	if _built == "bat":
-		var s: float = smoothstep(0.0, 1.0, _weapon.swing_t)
-		pos += BAT_REST[0].lerp(BAT_SWING[0], s)
-		rot += (BAT_REST[1].lerp(BAT_SWING[1], s)) * (PI / 180.0)
+		pos += BAT_REST
+		rot += (WeaponModel.HIP["bat"][1] as Vector3) * (PI / 180.0)
 	_model.position = hold_position + pos
 	_model.rotation = rot
 	_travel(off[2] as Dictionary, delta)
