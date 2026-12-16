@@ -36,6 +36,8 @@ func _ready() -> void:
 	_check(_mine.is_empty() and _theirs.is_empty(), "nothing is heard from a gun held still (%s)" % [_mine])
 	_cycles()
 	_reload()
+	_shot_and_reload(false)
+	_shot_and_reload(true)
 	_shows()
 	_check(WeaponModel.EJECT.has("sniper") and String(WeaponModel.EJECT_BEAT.get("sniper", "")) == "sn_back", "the spent case flies out as the bolt comes back")
 	var off: Array[String] = []
@@ -157,6 +159,32 @@ func _reload() -> void:
 	_heard("reload", {"sn_flip": 1, "sn_lift": 1, "sn_back": 1, "sn_round": 1, "sn_press": 1, "sn_home": 1, "sn_lock": 1, "sn_grab": 1})
 	_run(60)
 	_check(_vm.transform.origin.distance_to(rest.origin) < 0.004 and _angle(_vm.transform, rest) < 0.8, "reload: it ends back in the hip hold")
+
+
+## A shot with the reload right behind it, as in play: the reload ends just as the next shot would be due,
+## and must not work the bolt again, or a second case flies out of a gun just loaded. In play your own
+## shot is announced (PlayerEvents.fired) after the view has seen the reload begin: `late`.
+func _shot_and_reload(late: bool) -> void:
+	_run(roundi(4.0 * _w.shot_interval() / DT))
+	_clear_heard()
+	_w.ammo = 0
+	_w.shot_count += 1
+	if not late:
+		_vm.on_fired()
+		_run(2)
+	_w._start_reload()
+	if late:
+		_run(1)
+		_vm.raise_for_shot()
+		_vm._process(0.0)
+		_vm.on_fired()
+	while _w.reloading > 0.0:
+		_run(1)
+		_w.reloading -= DT
+	_w.reloading = 0.0
+	_w.ammo = 1
+	_run(roundi(2.0 * _w.shot_interval() / DT))
+	_heard("a shot and its reload%s" % (", announced late" if late else ""), {"sn_lift": 1, "sn_back": 1, "sn_home": 1, "sn_lock": 1})
 
 
 ## On your screen, at the default Weapon FOV (a point in your view).

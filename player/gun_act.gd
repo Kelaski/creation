@@ -11,6 +11,7 @@ var spent: int = 0  ## fired cans still in the launcher's drum
 var empty: bool = false  ## the magazine reload began on an empty gun
 var first: bool = false  ## the reload is in its first round, which opens the gun
 
+var _cycling: bool = false  ## the last shot still has its action to work: a reload does it instead
 var _fall: float = -1.0  ## s since the empties began to fall (-1: not yet)
 var _move: GunShow = GunShow.new()
 var _id: String = ""
@@ -20,6 +21,7 @@ var _was: Dictionary[StringName, float] = {}  ## beat list -> the progress last 
 func reset(id: String) -> void:
 	_id = id
 	spent = 0
+	_cycling = false
 	cut()
 
 
@@ -36,6 +38,7 @@ func shot() -> void:
 	if _fall >= 0.0:
 		spent = 0  # they had fallen out already
 	cut()
+	_cycling = true
 	spent = mini(spent + 1, WeaponModel.CANS)
 
 
@@ -82,7 +85,9 @@ func round_progress(frac: float) -> float:
 func step(delta: float, reload: float, full: bool, show: GunShow, cycle: float = INF) -> void:
 	_move.step(delta)
 	_land((&"empty" if empty else &"tac") if WeaponModel.RELOAD.has(_id) else (&"full" if full else &"round"), reload)
-	if reload < 0.0 and cycle < 1.5:
+	if reload >= 0.0:
+		_cycling = false  # here, not in started(): a shot may be announced after its reload began
+	if _cycling and cycle < 1.5:
 		_land(&"cycle", cycle)
 	_land(_move.kind(), _move.progress())
 	_land(show.kind(), show.progress())
