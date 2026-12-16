@@ -36,7 +36,7 @@ const HIP_TOP: float = -0.02
 ## hold it kept through the animation redo.
 const HIP_COVER: Dictionary[String, Vector2] = {
 	"ar": Vector2(0.08, 0.135), "shotgun": Vector2(0.072, 0.11), "sniper": Vector2(0.092, 0.13),
-	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.06, 0.1),
+	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.035, 0.055),
 }
 const GRID: Vector2i = Vector2i(128, 72)
 

@@ -41,14 +41,15 @@ const GRIPS: Dictionary[StringName, Array] = {
 	&"can": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.45, 1.0), 0.0, Vector3.ZERO],
 	&"push": [Vector3(1.0, -0.1, 0.0), Vector3(-0.3, -0.25, 1.0), -1.0, Vector3.ZERO],
 	&"slap": [Vector3(-0.34, 0.94, -0.2), Vector3(-0.94, -0.34, 0.3), -0.85, Vector3.ZERO],
+	&"slap_over": [Vector3(0.34, -0.94, -0.2), Vector3(0.94, 0.34, 0.3), -0.85, Vector3.ZERO],  # the same on a part held upside down
 	&"prop": [Vector3(-0.42, 0.3, -0.85), Vector3(-0.84, 0.24, 0.5), -0.6, Vector3.ZERO],
 	&"plate": [Vector3(0.0, 1.0, 0.25), Vector3(-0.95, -0.25, 0.5), 0.6, Vector3.ZERO],
 	&"cartridge": [Vector3(0.121, 0.624, 0.772), Vector3(0.761, -0.982, 0.676), 0.0, Vector3.ZERO],
 	&"cartridge_push": [Vector3(0.121, 0.624, 0.772), Vector3(0.761, -0.982, 0.676), 0.0, Vector3.ZERO],
 	&"shell": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 1.0), 0.0, Vector3.ZERO],
 	&"shell_push": [Vector3(-1.0, 0.0, 0.0), Vector3(0.0, -1.0, 1.0), 0.0, Vector3.ZERO],
-	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
-	&"bat_l": [Vector3(0.0, 0.0, -1.0), Vector3(-0.8, -0.6, 0.0), 0.0, Vector3.ZERO],
+	&"bat_r": [Vector3(0.0, 0.0, -1.0), Vector3(0.97, 0.23, 0.0), 0.0, Vector3.ZERO],
+	&"bat_l": [Vector3(0.0, 0.0, -1.0), Vector3(-0.6, 0.8, 0.0), 0.0, Vector3.ZERO],
 	&"rope": [Vector3(0.0, 0.9, -0.4), Vector3(-0.7, 0.0, 0.7), 1.0, Vector3.ZERO],
 	&"magnet": [Vector3(0.0, 0.9, -0.4), Vector3(-0.7, 0.0, 0.7), 0.3, Vector3.ZERO],
 }

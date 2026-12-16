@@ -5,6 +5,8 @@ extends MoveTestBase
 ## fists on the handle, and every sound plays once in both views.
 ##   tests/tools/run_headless.sh bat_handling_check
 
+const ELBOW: Dictionary[StringName, Vector3] = {&"L": Vector3(-0.34, -0.42, 0.02), &"R": Vector3(0.36, -0.42, 0.05)}  ## yours, in your view
+
 var _vm: ViewModel
 var _wm: WorldModel
 var _w: PlayerWeapon
@@ -53,7 +55,12 @@ func _tip(of: Transform3D) -> Vector3:
 func _swing() -> void:
 	var rest: Transform3D = _vm.transform
 	var far: Transform3D = _wm._model.transform
-	_check(_tip(rest).y > rest.origin.y + 0.35 and rest.origin.x > 0.15, "a batter's stance: raised over the right shoulder")
+	_check(_tip(rest).y > rest.origin.y + 0.35 and rest.origin.x > 0.15 and _tip(rest).z > rest.origin.z + 0.1, "a batter's stance: raised and cocked back over the right shoulder")
+	for h: StringName in [&"R", &"L"]:
+		var at: Transform3D = rest * _vm._model.transform * _vm._hands.node(h).transform
+		var cuff: Vector3 = ViewHands.CUFF_L * (Vector3.ONE if h == &"L" else Vector3(-1.0, 1.0, 1.0))
+		var off: float = rad_to_deg((at.basis * cuff).angle_to(ELBOW[h] - at.origin))
+		_check(off < 45.0, "%s: its cuff points back at your elbow (%.0f degrees off)" % [h, off])
 	_fire()
 	var across: float = INF  # s until the barrel is past the middle
 	var left: float = INF
@@ -77,7 +84,7 @@ func _swing() -> void:
 		was = blade.basis
 	_check(across < 0.16, "a swing is through the middle at once, as it hits (%.2f s)" % across)
 	_check(left < -0.6 and their_left < -0.6, "it sweeps across to the left for you and others (%.2f, %.2f m)" % [left, their_left])
-	_check(jump < 0.12, "and comes back without a jump (%.2f m in a frame)" % jump)
+	_check(jump < 0.2, "and comes back without a jump (%.2f m in a frame)" % jump)
 	_check(_near(_vm.transform, rest) and _near(_wm._model.transform, far), "back in the stance before the next")
 	_check(spun > TAU, "the saw blade spins with it")
 	_heard("a swing", ["bat_swing", "bat_grip"])

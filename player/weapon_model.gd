@@ -85,7 +85,7 @@ const HIP: Dictionary[String, Array] = {
 	"shotgun": [Vector3(0.11, -0.12, -0.3), Vector3.ZERO],
 	"sniper": [Vector3(0.127, -0.164, -0.36), Vector3.ZERO],
 	"gl": [Vector3(0.13, -0.138, -0.36), Vector3.ZERO],
-	"bat": [Vector3(0.27, -0.2, -0.62), Vector3(46.5, -10.0, -10.0)],  # a batter's stance: raised over your right shoulder
+	"bat": [Vector3(0.31, -0.27, -0.62), Vector3(122.0, 52.0, 80.0)],  # a batter's stance: cocked back over your right shoulder
 }
 ## The turn (degrees) each gun's reload poses were tuned on, eased in with a reload.
 const RELOAD_TILT: Dictionary[String, Vector3] = {"ar": Vector3(3.5, 3.0, 0.0), "shotgun": Vector3(3.5, 3.0, 0.0), "sniper": Vector3(3.0, 2.5, 0.0), "gl": Vector3(3.0, 3.0, 0.0)}
@@ -318,11 +318,11 @@ const SELF_LOADING: Array[String] = ["ar"]
 const CYCLE: Dictionary = {
 	"bat": {
 		# The batter's stance (keter: "A"): a short coil, swept across to the left edge first, the wrists rolling over
-		# as it wraps round, held a moment, then heaved back over the shoulder. Keyed on the 1.75 s between swings: it
-		# hits at once, so the barrel is through the middle by 0.13 s. The swing spins up the saw blade.
-		"gun": [[0, Vector3(0, 0, 0), Vector3(0, 0, 0)], [0.0343, Vector3(0.035, 0.03, 0.07), Vector3(14, -18, -14), &"whip"], [0.0743, Vector3(-0.19, 0.05, 0.05), Vector3(-29, 35, 50), &"slam"],
-			[0.1143, Vector3(-0.4, 0.0, 0.03), Vector3(-50, 78, 15), &"whip"], [0.1714, Vector3(-0.47, 0.0, 0.09), Vector3(-54, 94, -20), &"whip"], [0.2629, Vector3(-0.46, -0.01, 0.1), Vector3(-52, 91, -22)],
-			[0.5257, Vector3(0.015, -0.025, 0.03), Vector3(9, -9, -9)], [0.5943, Vector3(-0.004, 0.008, -0.006), Vector3(-4, 2, 3), &"whip"], [0.7143, Vector3(0, 0, 0), Vector3(0, 0, 0)]],
+		# as it wraps round, held a moment, then drawn back low and up over the shoulder. Keyed on the 1.75 s between
+		# swings: it hits at once, so the barrel is through the middle by 0.13 s. The swing spins up the saw blade.
+		"gun": [[0, Vector3(0, 0, 0), Vector3(0, 0, 0)], [0.0343, Vector3(0.03, 0.02, 0.06), Vector3(13, 6, 5), &"whip"], [0.0743, Vector3(-0.23, 0.12, 0.05), Vector3(-104.5, -27, -70), &"slam"],
+			[0.1143, Vector3(-0.44, 0.07, 0.03), Vector3(-125.5, 16, -10), &"whip"], [0.1714, Vector3(-0.51, 0.07, 0.09), Vector3(-129.5, 32, 45), &"whip"], [0.2629, Vector3(-0.5, 0.06, 0.1), Vector3(-127.5, 29, 43)],
+			[0.39, Vector3(-0.21, -0.06, 0.04), Vector3(-100, -14, 12)], [0.5257, Vector3(0.012, -0.022, 0.025), Vector3(9, 6, 6)], [0.5943, Vector3(-0.004, 0.008, -0.006), Vector3(-4, -2, -3), &"whip"], [0.7143, Vector3(0, 0, 0), Vector3(0, 0, 0)]],
 		"Blade": [[0.03, Vector3.ZERO, Vector3.ZERO], [1.0, Vector3.ZERO, Vector3(-1440, 0, 0), &"whip"]],
 	},
 	"ar": {
@@ -356,8 +356,8 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		"bat": {
 			"time": 0.9,
 			# Let go by the left hand, whipped once round by the right wrist and caught again.
-			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.0, 0.02, 0.03), Vector3(14, -4, -6), &"whip"], [0.42, Vector3(-0.02, -0.03, 0.0), Vector3(-150, 6, 4), &"slam"],
-				[0.74, Vector3(0.0, 0.015, 0.01), Vector3(-372, -2, -4), &"whip"], [0.86, Vector3(0.0, -0.008, 0.0), Vector3(-355, 1, 2)], [1.0, Vector3.ZERO, Vector3(-360, 0, 0)]],
+			"gun": [[0, Vector3(0, 0, 0), Vector3(0, 0, 0)], [0.14, Vector3(0, 0.02, 0.03), Vector3(12, -6, 0), &"whip"], [0.42, Vector3(-0.02, 0.03, 0), Vector3(-150, -28, 0), &"slam"],
+				[0.74, Vector3(0, 0.015, 0.01), Vector3(-372, 2, 0), &"whip"], [0.86, Vector3(0, -0.008, 0), Vector3(-355, -1, 0)], [1, Vector3(0, 0, 0), Vector3(-360, 0, 0)]],
 			"hands": {&"L": [[0.08, 0.72, "@view", Vector3(-0.16, -0.36, -0.45), &"slap"]]},
 		},
 	},
@@ -365,9 +365,9 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		"bat": {
 			"time": 0.6,
 			# Swung up from low on the right by one hand, smacked into the other and shouldered.
-			"gun": [[0.0, Vector3(0.04, -0.36, 0.1), Vector3(-60, -20, 40)], [0.45, Vector3(-0.07, 0.03, 0.0), Vector3(-14, 22, 14), &"slam"], [0.56, Vector3(-0.06, 0.012, 0.0), Vector3(-9, 17, 8), &"whip"],
-				[0.8, Vector3(0.012, -0.012, 0.01), Vector3(6, -6, -6)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-			"hands": {&"L": [[0.0, 0.3, "", Vector3(-0.3, -0.25, 0.0), &"slap"]]},
+			"gun": [[0, Vector3(0, -0.29, 0.12), Vector3(-132, -82, -30)], [0.45, Vector3(-0.11, 0.1, 0.04), Vector3(-72, -37, -50), &"slam"], [0.56, Vector3(-0.105, 0.082, 0.04), Vector3(-66, -34, -45), &"whip"],
+				[0.8, Vector3(0.012, -0.015, 0.015), Vector3(8, 5, 5)], [1, Vector3(0, 0, 0), Vector3(0, 0, 0)]],
+			"hands": {&"L": [[0.0, 0.3, "@view", Vector3(-0.16, -0.36, -0.45), &"slap"]]},
 		},
 		"sniper": {
 			"time": 0.7,
@@ -443,12 +443,12 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		"bat": {
 			"time": 2.8,
 			# Laid across in front of you, the saw blade slapped into a spin and watched, then flipped back up.
-			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(-0.02, 0.06, 0.06), Vector3(-34, 84, 8), &"whip"], [0.3, Vector3(-0.015, 0.065, 0.065), Vector3(-32, 88, 12)],
-				[0.345, Vector3(-0.015, 0.045, 0.06), Vector3(-37, 86, 4), &"slam"], [0.41, Vector3(-0.015, 0.065, 0.065), Vector3(-32, 88, 12), &"whip"], [0.72, Vector3(-0.01, 0.075, 0.07), Vector3(-29, 92, 18)],
-				[0.84, Vector3(0.0, 0.0, 0.02), Vector3(10, -10, -12), &"slam"], [0.91, Vector3(0.0, 0.006, 0.0), Vector3(-3, 3, 3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"gun": [[0, Vector3(0, 0, 0), Vector3(0, 0, 0)], [0.13, Vector3(-0.06, 0.13, 0.06), Vector3(-109.5, 22, 98), &"whip"], [0.3, Vector3(-0.055, 0.135, 0.065), Vector3(-107.5, 26, 102)],
+				[0.345, Vector3(-0.055, 0.115, 0.06), Vector3(-112.5, 24, 94), &"slam"], [0.41, Vector3(-0.055, 0.135, 0.065), Vector3(-107.5, 26, 102), &"whip"], [0.72, Vector3(-0.05, 0.145, 0.07), Vector3(-104.5, 30, 108)],
+				[0.84, Vector3(0.01, 0, 0.02), Vector3(10, 6, 6), &"slam"], [0.91, Vector3(0, 0.006, 0), Vector3(-3, -2, -2), &"whip"], [1, Vector3(0, 0, 0), Vector3(0, 0, 0)]],
 			"Blade": [[0.335, Vector3.ZERO, Vector3.ZERO], [0.84, Vector3.ZERO, Vector3(-2160, 0, 0), &"whip"]],
-			"hands": {&"L": [[0.14, 0.3, "", Vector3(-0.07, 0.15, -0.64), &"slap"], [0.3, 0.345, "", Vector3(-0.05, 0.11, -0.66), &"slap"],
-				[0.345, 0.44, "", Vector3(-0.08, -0.13, -0.62), &"slap"]]},
+			"hands": {&"L": [[0.05, 0.3, "", Vector3(0.07, -0.15, -0.64), &"slap_over"], [0.3, 0.345, "", Vector3(0.05, -0.11, -0.66), &"slap_over"],
+				[0.345, 0.44, "", Vector3(0.08, 0.13, -0.62), &"slap_over"], [0.44, 0.8, "@view", Vector3(-0.16, -0.36, -0.45), &"slap"]]},
 		},
 		"sniper": {
 			"time": 3.0,

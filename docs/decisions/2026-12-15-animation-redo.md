@@ -38,6 +38,7 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | Sniper draw and inspect | Draw: heaved up, caught by the front hand, the bolt handle slapped down. Inspect: a look along the spare rounds on the stock, then swung over and the bolt eased back on the chambered round | mine | keter sees it |
 | The sniper on other players | **Same roll, timing, bolt and round, but tipped up a little and held closer** (`WorldModel.LONG`): the long stock stays out of their chest and the arm can reach | mine | keter sees it |
 | Bat stance and swing | **A batter's stance, raised over the right shoulder, swept flat across to the left and wrapped round** (option A of three), then heaved back up. Same timing: it hits at once, 1.75 s between swings. The swing spins up the saw blade (`WeaponModel.CYCLE`) | keter: "lets do A for the bat" | — |
+| How the bat is held | **Cocked back over the right shoulder, the barrel leaning toward you and out of the top right of the screen**, only the handle and hands in view; both wrists turned to face you. Replaces the first upright hold | keter: "pull it back towards the player like an actual batter holding a bat" | — |
 | Bat draw, inspect and twirl | Draw: swung up by one hand, smacked into the other. Inspect: laid across in front of you, the saw blade slapped into a spin. Twirl (Reload): once round in the right hand, caught by the left; others see it too (`InspectRelay`). Each has its own sounds, and a swing cancels them | mine | keter sees it |
 
 ## Open / deferred

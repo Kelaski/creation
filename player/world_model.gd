@@ -293,6 +293,9 @@ func _at(b: Array) -> Vector3:
 	var off: Vector3 = (b[1] as Vector3) + (_fist(b)[1] as Vector3)
 	if part == "" or _model == null:
 		return off
+	if part == String(ViewHands.VIEW):  # off the gun: as far from the gun's rest as in their own view
+		var rest: Vector3 = hold_position + (BAT_REST if _built == "bat" else Vector3.ZERO)
+		return _model.transform.affine_inverse() * (rest + off - (WeaponModel.HIP[_built][0] as Vector3))
 	var p := _model.get_node_or_null(NodePath(part)) as Node3D
 	return p.transform * off if p != null else off
 
