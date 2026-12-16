@@ -6,7 +6,8 @@ extends Node
 ##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir> [--show | --reloads] [--weapon=ar]
 ## --show records the launcher's animations instead, twice over: "mine" in your own view and "others"
 ## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload one at a time, then one from
-## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot.
+## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot;
+## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers).
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
@@ -22,6 +23,7 @@ const BESIDE: Vector3 = Vector3(-1.5, 0.1, -1.7)  ## the camera beside you, from
 var _gun: Dictionary = {"weapon": "gl", "active": "grapple", "passive": "blastshield"}
 var _show: bool = false
 var _reloads: bool = false
+var _junk: bool = false
 var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
 var _main: Main
@@ -44,7 +46,8 @@ func _ready() -> void:
 		if a.begins_with("--weapon="):
 			_gun["weapon"] = a.trim_prefix("--weapon=")
 		_reloads = _reloads or a == "--reloads"
-		_show = _show or _reloads or a == "--show"
+		_junk = _junk or a == "--junk"
+		_show = _show or _reloads or _junk or a == "--show"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
@@ -150,6 +153,20 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 	await _wait(0.2)
 	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
 	await _wait(1.6)
+	if _junk:
+		for i: int in 3:
+			for shot: int in 4:
+				await _tap(&"fire")
+				await _wait(0.66)
+			await _tap(&"reload")
+			await _wait(3.6)
+			if _beside:
+				(_main.get_node(RELAY) as InspectRelay).req_inspect()
+			else:
+				_p.view_model.inspect()
+			await _wait(3.0)
+		_finish_part(part)
+		return
 	await _tap(&"fire")
 	await _wait(0.9)
 	await _tap(&"fire")
@@ -197,6 +214,11 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 		await _wait(1.7)
 		await _tap(&"fire")
 		await _wait(1.2)
+	_finish_part(part)
+
+
+## Saves the sound and ends the recording of `part`.
+func _finish_part(part: String) -> void:
 	var wav: AudioStreamWAV = _record.get_recording()
 	_record.set_recording_active(false)
 	if wav != null:

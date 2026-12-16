@@ -98,7 +98,7 @@ func _drum_at_once() -> void:
 			seen.held += 1
 			seen.off = maxf(seen.off, _vm._hands.position_of(&"L").distance_to(plate.position)))
 	_check(seen.turn > 45.0, "the whole gun is thrown about (%.0f deg)" % seen.turn)
-	_check(seen.least == 0 and seen.most == WeaponModel.CANS, "every empty falls out, then a full drum goes in (%d, %d)" % [seen.least, seen.most])
+	_check(seen.least == 0 and seen.most == WeaponModel.CANS - WeaponModel.SPARES, "every empty falls out, then a full drum goes in (%d, %d)" % [seen.least, seen.most])
 	_check(seen.held > 5 and seen.off < 0.12, "the hand has the loader plate all the way in (%.2f m)" % seen.off)
 	_check(seen.bump > 0.6 and seen.bump < 2.5, "the view bumps with it (%.1f deg)" % seen.bump)
 	_check(_p.input.yaw == yaw and _p.input.pitch == pitch, "and your aim stays put")
@@ -128,7 +128,7 @@ func _one_by_one() -> void:
 	var seen: Dictionary = {"least": 9}
 	_through(func() -> void: seen.least = mini(seen.least, _cans(_vm._model)))
 	_run(60)
-	_check(seen.least == 4, "only the two fired cans fall out (%d stay)" % seen.least)
+	_check(seen.least == 2, "only the two fired cans fall out (%d stay)" % seen.least)
 	for heard: Array[String] in [_mine, _theirs]:
 		_check(heard.count("gl_open") == 1 and heard.count("gl_shove") == 2 and heard.count("gl_close") == 1, "opened once, two grenades shoved in, closed once (%s)" % [heard])
 	_check(_near(_vm.transform, rest), "and it is back in its hold")
@@ -158,13 +158,13 @@ func _chambers_remember() -> void:
 	_vm._act.reset("gl")
 	_wm._act.reset("gl")
 	_run(60)
-	_check(_chambers() == "LLLLLL", "a full gun has no fired or empty chamber (%s)" % _chambers())
+	_check(_fresh(), "a full gun has no fired or empty chamber (%s)" % _chambers())
 	_fire()
 	var one: String = _chambers()
-	_check(one.count("F") == 1 and one.count("L") == 5, "a shot leaves one fired can (%s)" % one)
+	_check(one.count("F") == 1 and one.count("L") == 3, "a shot leaves one fired can (%s)" % one)
 	_fire()
 	var two: String = _chambers()
-	_check(two.count("F") == 2 and two.count("L") == 4, "two shots, two fired cans (%s)" % two)
+	_check(two.count("F") == 2 and two.count("L") == 2, "two shots, two fired cans (%s)" % two)
 	var kept: bool = true
 	for i: int in 6:
 		kept = kept and (one[i] != "F" or two[i] == "F")
@@ -211,9 +211,9 @@ func _chambers_remember() -> void:
 		for k: int in mini(states[i].length(), states[i - 1].length()):
 			if states[i][k] != states[i - 1][k] and not (states[i - 1][k] + states[i][k]) in ["FE", "EL", "FL"]:  # FL: its can is still falling as the new one goes in
 				astray += 1
-	_check(astray == 0 and states.back().count("L") == 6, "one at a time, a chamber only goes from fired to empty to loaded (%s)" % [states])
+	_check(astray == 0 and states.back().count("L") == 4, "one at a time, a chamber only goes from fired to empty to loaded (%s)" % [states])
 	_run(60)
-	_check(_chambers() == "LLLLLL", "reloaded, every chamber is fresh (%s)" % _chambers())
+	_check(_fresh(), "reloaded, every chamber is fresh (%s)" % _chambers())
 
 
 func _fire() -> void:
@@ -232,7 +232,12 @@ func _fire() -> void:
 	_check(flips == 0, "no can changes chamber while the drum turns (%d)" % flips)
 
 
-## Each chamber of the drum, by its can: L loaded, F fired, E empty. Both views must agree.
+## Four grenades, and the two spare chambers.
+func _fresh() -> bool:
+	return _chambers().count("L") == 4 and _chambers().count("J") == 2
+
+
+## Each chamber of the drum, by its can: L loaded, F fired, E empty, J a spare one (launcher_junk_check). Both views must agree.
 func _chambers() -> String:
 	var out: Array[String] = ["", ""]
 	for v: int in 2:
@@ -240,8 +245,20 @@ func _chambers() -> String:
 		for k: int in WeaponModel.CANS:
 			var c := gun.get_node("Can%d" % k) as MeshInstance3D
 			var soot: Variant = c.get_instance_shader_parameter(&"soot")
-			out[v] += "E" if not c.visible else ("F" if soot != null and float(soot) > 0.5 else "L")
+			out[v] += ("J" if _spare(gun, k) else "E") if not c.visible else ("F" if soot != null and float(soot) > 0.5 else "L")
 	return out[0] if out[0] == out[1] else "%s/%s" % out
+
+
+## Whether a find sits in chamber `k`.
+func _spare(gun: Node3D, k: int) -> bool:
+	var drum := gun.get_node(^"Drum") as Node3D
+	var a: float = PI / 6.0 + float(k) * WeaponModel.DRUM_STEP + drum.rotation.z
+	var at: Vector2 = Vector2(drum.position.x, drum.position.y) + Vector2.from_angle(a) * WeaponModel.CHAMBER_R
+	for slot: int in WeaponModel.SPARES:
+		var j := gun.get_node("Junk%d" % slot) as Node3D
+		if j.get_children().any(func(c: Node) -> bool: return (c as Node3D).visible) and Vector2(j.position.x, j.position.y).distance_to(at) < 0.002:
+			return true
+	return false
 
 
 ## The left glove always points back at an arm that could be yours: its cuff toward your left elbow,

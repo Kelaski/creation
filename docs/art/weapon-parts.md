@@ -80,4 +80,5 @@ Fixed: `Fixed_Wood`, `Fixed_Cage`, `Fixed_Nails`, `Fixed_Wire`, `Fixed_Grip`, `F
 
 Fixed: `Fixed_Receiver`, `Fixed_Cover`, `Fixed_Barrel`, `Fixed_Handguard`, `Fixed_Optic`, `Fixed_Grip`, `Fixed_Stock`.
 - The launcher's cans: `Round` is the loose one the hand brings in, `Can` the seated one. The game draws a copy of `Can` (`Can0..5`) in every loaded chamber, so chambers still to load are really empty.
+- The launcher's two spare chambers hold finds from `junk.glb` (`weapons_py/junk.py`): twelve parts, all at a seated can's origin, +z out of the drum's back. The game puts one of each under `Junk0` and `Junk1` and shows one.
 - The draw and the inspect are in `WeaponModel.SHOWS` (played by `GunShow`, on your own gun and on the one others see).

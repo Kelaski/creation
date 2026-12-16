@@ -73,6 +73,8 @@ var _respawns: int = 0
 var _carry: float = 0.0  ## 0..1: lowered for a sprint
 var _sprint_for: float = 0.0
 var _drum_base: float = 0.0
+var _missing: int = 0  ## rounds short of a full magazine, last frame
+var _counted: int = 0  ## and the shots fired by then
 var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
 var _was: Dictionary[StringName, Array] = {}
 var _blend: Dictionary[StringName, float] = {}
@@ -193,7 +195,7 @@ func _animate(delta: float) -> void:
 	if reloading and not _reloading:
 		_empty = _weapon.ammo == 0
 		_full = _weapon.reload_full
-		_act.started(_full, _empty)
+		_act.started(_full, _empty, _weapon.reload_roll())
 	var rt: float = _weapon.reload_duration() if reloading and stats != null else 0.0
 	var frac: float = clampf(1.0 - _weapon.reloading / rt, 0.0, 1.0) if rt > 0.0 else -1.0
 	var loaded: bool = _last_frac >= 0.72 and (frac < 0.0 or frac < _last_frac - 0.5)
@@ -201,6 +203,10 @@ func _animate(delta: float) -> void:
 		_act.next_round()
 	elif _reloading and not reloading:
 		_act.ended(_full)
+	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
+	_drum_base += GunAct.drum_loaded(_missing + _weapon.shot_count - _counted, missing, _reloading and _full)
+	_missing = missing
+	_counted = _weapon.shot_count
 	_reloading = reloading
 	_last_frac = frac
 	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
@@ -212,7 +218,6 @@ func _animate(delta: float) -> void:
 		_show.stop(_since_fire == 0.0)
 	_show.step(delta)
 	var at: float = _act.round_progress(frac)
-	var missing: int = maxi((_weapon.stats().mag if _weapon.stats() != null else 0) - _weapon.ammo, 0)
 	_act.step(delta, at, _full, _show, _cycle())
 	var off: Array = WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
 		"cycle": _cycle(),
@@ -221,7 +226,7 @@ func _animate(delta: float) -> void:
 		"empty": _empty,
 		"full": _weapon.reload_full,
 		"hold": _hold,
-		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at)) + WeaponModel.drum_wound(missing, _hold),
+		"drum": _drum_base + WeaponModel.drum_shot_turn(_cycle()) + (0.0 if _full else WeaponModel.drum_load_turn(at, missing)) + WeaponModel.drum_wound(missing, _hold),
 		"home": _drum_base + WeaponModel.DRUM_STEP,
 		"dry": _weapon.ammo <= 0,
 		"far": true,

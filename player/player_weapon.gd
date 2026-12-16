@@ -177,6 +177,12 @@ func spread_deg() -> float:
 	return 0.0
 
 
+## A number for what the reload being done brings with it (GunAct.pick), the same in everyone's game
+## without sending it: the player's name there is their peer id.
+func reload_roll() -> int:
+	return hash([String(get_parent().name), reload_count])
+
+
 ## Spread directions for a shot on `tick` aimed along `aim` (forward is -z). Seeded from the
 ## player and the tick, so every replay of the tick, and the host, gets the same ones.
 func shot_dirs(tick: int, aim: Basis) -> PackedVector3Array:

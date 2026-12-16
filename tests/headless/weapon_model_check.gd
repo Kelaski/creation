@@ -231,7 +231,7 @@ func test_poses() -> void:
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
 	var mouth: Vector3 = drum.position + Vector3(cos(WeaponModel.LOAD_AT), sin(WeaponModel.LOAD_AT), 0.0) * WeaponModel.CHAMBER_R
 	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the near left chamber")
-	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), step) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
+	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0, 2), -step) and WeaponModel.drum_load_turn(0.3, 2) == 0.0 and WeaponModel.drum_load_turn(1.0, 1) == 0.0, "each grenade loaded turns the drum to the next empty chamber, after it is in; the last one leaves it")
 	_launcher_cans(gl)
 	gl.free()
 	# Aiming: the sight line lies on the camera axis (the screen's middle), in front of the eye.
@@ -460,12 +460,12 @@ func _launcher_cans(gl: Node3D) -> void:
 			var can: Node3D = _part(gl, "Can%d" % k)
 			shown += 1 if can.visible else 0
 			left = left or (can.visible and can.position.x < drum.position.x and can.position.y > drum.position.y + WeaponModel.CHAMBER_R * 0.4)
-		_check(shown == WeaponModel.CANS - missing and left == (missing == 0), "launcher: %d still to load, %d cans in the drum (near left one filled: %s)" % [missing, shown, left])
-	WeaponModel.pose(gl, "gl", {"reload": 0.8, "hold": 1.0, "drum": WeaponModel.drum_load_turn(0.8), "missing": 1})
+		_check(shown == WeaponModel.CANS - WeaponModel.SPARES - missing and left == (missing == 0), "launcher: %d still to load, %d cans in the drum (near left one filled: %s)" % [missing, shown, left])
+	WeaponModel.pose(gl, "gl", {"reload": 0.8, "hold": 1.0, "drum": 0.0, "missing": 1})
 	var full: int = 0
 	for k: int in WeaponModel.CANS:
 		full += 1 if _part(gl, "Can%d" % k).visible else 0
-	_check(full == WeaponModel.CANS and not _part(gl, "Round").visible, "launcher: once pushed in, the can stays in its chamber (%d)" % full)
+	_check(full == WeaponModel.CANS - WeaponModel.SPARES and not _part(gl, "Round").visible, "launcher: once pushed in, the can stays in its chamber (%d)" % full)
 
 
 ## The launcher's hand brings every grenade in: whenever the loose can shows, the hand is on it, and it
@@ -605,8 +605,8 @@ func test_painted() -> void:
 		var m: Node3D = WeaponModel.build(id, true)
 		var tris: int = 0
 		for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
-			if mi.name == &"Spare":
-				continue  # the magazine again, hardly ever in sight with it (rifle_reload_check)
+			if mi.name == &"Spare" or String(mi.get_parent().name).begins_with("Junk"):
+				continue  # the magazine again, hardly ever in sight with it (rifle_reload_check); the finds (launcher_junk_check)
 			var mesh: Mesh = (mi as MeshInstance3D).mesh
 			for s: int in mesh.get_surface_count():
 				var colors: Variant = mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
@@ -695,7 +695,7 @@ func _first_hit(m: Node3D, from: Vector3, dir: Vector3) -> float:
 func _triangles(m: Node3D) -> int:
 	var tris: int = 0
 	for n: Node in m.find_children("*", "MeshInstance3D", true, false):
-		if n.name != &"Spare":  # hardly ever in sight with the magazine
+		if n.name != &"Spare" and not String(n.get_parent().name).begins_with("Junk"):  # hardly ever in sight with the magazine; the finds (launcher_junk_check)
 			tris += (n as MeshInstance3D).mesh.get_faces().size() / 3
 	return tris
 

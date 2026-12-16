@@ -1,0 +1,278 @@
+extends MoveTestBase
+## The finds in the launcher's two spare chambers (docs/decisions/2026-12-16-launcher-junk.md): two
+## different ones stick out of the open drum, are pushed in as it shuts, stay put through shots, an
+## inspect and reloads one at a time, and change only when a whole new drum goes in: the same pair in
+## your hands and on the gun others see.
+##   tests/tools/run_headless.sh launcher_junk_check
+
+var _vm: ViewModel
+var _wm: WorldModel
+var _w: PlayerWeapon
+
+
+func _ready() -> void:
+	await _setup()
+	_p.input.set_multiplayer_authority(1)
+	_p.head.setup(_p, true)
+	_vm = _p.view_model
+	_wm = _p.world_model
+	_vm.setup(_p, true)
+	_w = _p.weapon
+	_w.weapon_id = "gl"
+	await _place(Vector3(50, 0.05, 80))
+	for n: Node in [_p, _p.motor, _p.head, _vm, _wm, _p.events]:
+		n.set_process(false)
+		n.set_physics_process(false)
+	_w.ammo = _w.stats().mag
+	_run(40)
+	_models()
+	_kept_and_swapped()
+	_never_fired()
+	_shut_and_open()
+	_dumped()
+	_random()
+	_finish()
+
+
+func _run(frames: int) -> void:
+	for i: int in frames:
+		_vm._process(DT)
+		_wm._process(DT)
+
+
+func _models() -> void:
+	for own: bool in [true, false]:
+		var gun: Node3D = WeaponModel.build("gl", own)
+		for item: int in WeaponModel.JUNK.size():
+			var mi := gun.get_node_or_null("Junk0/%s" % WeaponModel.JUNK[item]) as MeshInstance3D
+			_check(mi != null and mi.mesh != null, "there is a %s" % WeaponModel.JUNK[item])
+			if mi == null:
+				continue
+			var inside: float = 0.0
+			var outside: float = 0.0
+			var pokes: float = 0.0
+			for s: int in mi.mesh.get_surface_count():
+				for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+					var z: float = v.z - (WeaponModel.DRUM_HALF - WeaponModel.CAN_SEAT)
+					var r: float = Vector2(v.x, v.y).length()
+					if z < 0.0:
+						inside = maxf(inside, r)
+					else:
+						outside = maxf(outside, r)
+					pokes = maxf(pokes, z)
+			var tris: int = mi.mesh.get_faces().size() / 3
+			_check(tris < (40000 if own else 6000), "the %s is light enough (%d triangles)" % [WeaponModel.JUNK[item], tris])
+			_check(inside < 0.0192 and outside < 0.0225 and pokes > 0.008 and pokes < 0.021, "the %s fits its chamber and pokes out (%.1f mm in it, %.1f mm out, by %.1f mm)" % [WeaponModel.JUNK[item], inside * 1000.0, outside * 1000.0, pokes * 1000.0])
+		gun.free()
+
+
+## Runs the reload the weapon is in to its end, a frame at a time; `each` sees every frame.
+func _through(each: Callable) -> void:
+	while _w.reloading > 0.0:
+		_run(1)
+		each.call()
+		_w.reloading -= DT
+		if _w.reloading <= 0.0:
+			_w.reloading = 0.0
+			_w.ammo = _w.stats().mag if _w.reload_full else _w.ammo + 1
+			if _w.ammo < _w.stats().mag:
+				_w.reloading = _w.reload_duration()
+				_w.reload_count += 1
+			_w.reload_full = false
+
+
+func _fire(shots: int = 1) -> void:
+	for i: int in shots:
+		_w.ammo -= 1
+		_w.shot_count += 1
+		_vm.raise_for_shot()
+		_vm.on_fired()
+		_run(60)
+
+
+## Both finds and the chambers they are in ("Rat3 Corn4"), which must be the same in both views.
+func _pair() -> String:
+	var out: Array[String] = ["", ""]
+	for v: int in 2:
+		var gun: Node3D = _vm._model if v == 0 else _wm._model
+		var drum := gun.get_node(^"Drum") as Node3D
+		for slot: int in 2:
+			var j := gun.get_node("Junk%d" % slot) as Node3D
+			var off: Vector3 = j.position - drum.position
+			var k: int = posmod(roundi((atan2(off.y, off.x) - drum.rotation.z - PI / 6.0) / WeaponModel.DRUM_STEP), WeaponModel.CANS)
+			out[v] += "%s%s%d" % [" " if slot == 1 else "", _item(j), k]
+	return out[0] if out[0] == out[1] else "%s / %s" % out
+
+
+func _item(j: Node3D) -> String:
+	var shown: Array[String] = []
+	for c: Node in j.get_children():
+		if (c as Node3D).visible:
+			shown.append(String(c.name))
+	return "+".join(shown) if not shown.is_empty() else "-"
+
+
+func _names(pair: String) -> String:
+	var r := RegEx.create_from_string("[0-9]")
+	return r.sub(pair, "", true)
+
+
+func _kept_and_swapped() -> void:
+	var first: String = _pair()
+	var two: PackedStringArray = _names(first).split(" ")
+	_check(not "/" in first and not "-" in first and two.size() == 2 and two[0] != two[1], "two different finds, the same in both views (%s)" % first)
+	_fire(2)
+	_check(_pair() == first, "two shots leave them where they are (%s)" % _pair())
+	_vm.inspect()
+	_wm.inspect()
+	var moved: Array[String] = []
+	for i: int in 240:
+		_run(1)
+		if _pair() != first and not _pair() in moved:
+			moved.append(_pair())
+	_check(moved.is_empty(), "so does an inspect (%s)" % [moved])
+	_w._start_reload()
+	_through(func() -> void:
+		if _pair() != first and not _pair() in moved:
+			moved.append(_pair()))
+	_run(60)
+	_check(moved.is_empty() and _pair() == first, "and loading one at a time (%s)" % [moved])
+	_fire(1)
+	_w._start_reload()
+	_through(func() -> void: pass)
+	_fire(4)
+	_check(_pair() == first, "and emptying it afterwards (%s)" % _pair())
+	var changes: int = 0
+	var was: String = _names(first)
+	for i: int in 6:
+		_w._start_reload()
+		_check(_w.reload_full, "a whole drum goes in")
+		_through(func() -> void: pass)
+		_run(60)
+		var now: String = _names(_pair())
+		_check(not "/" in now and not "-" in now, "after it both views have the same two (%s)" % now)
+		changes += 1 if now != was else 0
+		was = now
+		_fire(4)
+	_check(changes >= 5, "a whole new drum brings a new pair (%d of 6 times)" % changes)
+	_w.ammo = _w.stats().mag
+	_run(60)
+
+
+## A shot always comes from a chamber with a grenade in it: no find is ever on top of the drum, in line
+## with the barrel, whatever was reloaded before.
+func _never_fired() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var wrong: Array[String] = []
+	for i: int in 14:
+		var shots: int = mini(rng.randi_range(1, 4), _w.ammo)
+		for s: int in shots:
+			if _top(_vm._model) or _top(_wm._model):
+				wrong.append("shot %d of round %d" % [s, i])
+			_fire()
+		_w._start_reload()
+		var rounds: int = rng.randi_range(1, 4)
+		while _w.reloading > 0.0 and rounds > 0:
+			var before: int = _w.ammo
+			while _w.ammo == before:
+				_run(1)
+				_w.reloading -= DT
+				if _w.reloading <= 0.0:
+					_w.reloading = 0.0
+					_w.ammo = _w.stats().mag if _w.reload_full else _w.ammo + 1
+					_w.reload_full = false
+					if _w.ammo < _w.stats().mag:
+						_w.reloading = _w.reload_duration()
+			rounds -= 1
+		_run(4)
+		_w.reloading = 0.0
+		_run(60)
+	_check(wrong.is_empty(), "no find ever comes up under the barrel (%s)" % [wrong])
+	_w.ammo = _w.stats().mag
+	_run(60)
+
+
+## Whether a find sits in the chamber on top of the shut drum.
+func _top(gun: Node3D) -> bool:
+	var drum := gun.get_node(^"Drum") as Node3D
+	for slot: int in 2:
+		var off: Vector3 = (gun.get_node("Junk%d" % slot) as Node3D).position - drum.position
+		if off.y > WeaponModel.CHAMBER_R * 0.8 and absf(off.x) < WeaponModel.CHAMBER_R * 0.3:
+			return true
+	return false
+
+
+## How far the finds stick out of the drum's back (m), the one that does the most.
+func _out(gun: Node3D) -> float:
+	var drum := gun.get_node(^"Drum") as Node3D
+	var most: float = -1.0
+	for slot: int in 2:
+		var j := gun.get_node("Junk%d" % slot) as Node3D
+		for c: Node in j.get_children():
+			var mi := c as MeshInstance3D
+			if mi.visible:
+				most = maxf(most, (j.transform * mi.get_aabb()).end.z - drum.position.z - WeaponModel.DRUM_HALF)
+	return most
+
+
+func _shut_and_open() -> void:
+	_check(_out(_vm._model) < 0.0005 and _out(_wm._model) < 0.0005, "shut, nothing sticks out of the drum into the frame (%.1f mm)" % (_out(_vm._model) * 1000.0))
+	_fire(1)
+	_w._start_reload()
+	var seen: Dictionary = {"most": 0.0, "caught": 0.0}
+	_through(func() -> void:
+		seen.most = maxf(seen.most, _out(_vm._model))
+		if absf((_vm._model.get_node(^"Crane") as Node3D).rotation.z) < WeaponModel.DRUM_SWING * 0.2:
+			seen.caught = maxf(seen.caught, _out(_vm._model)))
+	for i: int in 60:
+		_run(1)
+		if absf((_vm._model.get_node(^"Crane") as Node3D).rotation.z) < WeaponModel.DRUM_SWING * 0.2:
+			seen.caught = maxf(seen.caught, _out(_vm._model))
+	_check(seen.most > 0.008, "open, they stick out at you (%.1f mm)" % (seen.most * 1000.0))
+	_check(seen.caught < 0.001, "and are pushed in before the frame closes on them (%.1f mm)" % (seen.caught * 1000.0))
+
+
+## A whole reload: the old pair falls out with the empties, the new one comes on the loader plate.
+func _dumped() -> void:
+	_fire(4)
+	var old: String = _names(_pair())
+	_w._start_reload()
+	var seen: Dictionary = {"fell": 0.0, "late": "", "none": false, "plate": 0, "off": 0.0}
+	_through(func() -> void:
+		var gun: Node3D = _vm._model
+		var drum := gun.get_node(^"Drum") as Node3D
+		var plate := gun.get_node(^"Loader") as Node3D
+		var now: String = _names(_pair())
+		for slot: int in 2:
+			var j := gun.get_node("Junk%d" % slot) as Node3D
+			if _item(j) == "-":
+				seen.none = true
+			elif plate.visible and _vm._last_frac < 0.6 and _vm._last_frac > 0.44:
+				seen.plate += 1
+				seen.off = maxf(seen.off, j.position.distance_to(plate.position))
+			elif _vm._last_frac < 0.4:
+				seen.fell = maxf(seen.fell, j.position.distance_to(drum.position))
+		if seen.none and now == old:
+			seen.late = now)
+	_run(60)
+	_check(seen.fell > 0.2, "the old pair falls out of the drum (%.2f m)" % seen.fell)
+	_check(seen.none and seen.late == "", "and is gone for good (%s)" % seen.late)
+	_check(seen.plate > 10 and seen.off < 0.1, "the new one comes on the loader plate (%d frames, %.2f m off)" % [seen.plate, seen.off])
+	var jumps: String = _pair()
+	_run(30)
+	_check(jumps == _pair() and not "/" in jumps, "and stays in its chambers (%s)" % jumps)
+
+
+func _random() -> void:
+	var count: Dictionary[int, int] = {}
+	for roll: int in 2000:
+		var two: Vector2i = GunAct.pick(hash(["7", roll]))
+		if two.x == two.y:
+			_check(false, "never the same find twice")
+		count[two.x] = count.get(two.x, 0) + 1
+		count[two.y] = count.get(two.y, 0) + 1
+	var least: int = 9999
+	for item: int in WeaponModel.JUNK.size():
+		least = mini(least, count.get(item, 0))
+	_check(count.size() == WeaponModel.JUNK.size() and least > 250, "every find turns up about as often (%s)" % count)

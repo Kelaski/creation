@@ -10,6 +10,8 @@ signal beat(sound: String, bump: Vector2)
 var spent: int = 0  ## fired cans still in the launcher's drum
 var empty: bool = false  ## the magazine reload began on an empty gun
 var first: bool = false  ## the reload is in its first round, which opens the gun
+var junk: Vector2i = pick(0)  ## the finds in the launcher's two spare chambers (WeaponModel.JUNK)
+var next_junk: Vector2i = junk  ## and the two a whole new drum is bringing
 
 var _cycling: bool = false  ## the last shot still has its action to work: a reload does it instead
 var _fall: float = -1.0  ## s since the empties began to fall (-1: not yet)
@@ -21,6 +23,7 @@ var _was: Dictionary[StringName, float] = {}  ## beat list -> the progress last 
 func reset(id: String) -> void:
 	_id = id
 	spent = 0
+	junk = next_junk
 	_cycling = false
 	cut()
 
@@ -42,8 +45,11 @@ func shot() -> void:
 	spent = mini(spent + 1, WeaponModel.CANS)
 
 
-func started(full: bool, dry: bool) -> void:
+## A reload began; `roll` (PlayerWeapon.reload_roll) decides what a whole new drum brings.
+func started(full: bool, dry: bool, roll: int = 0) -> void:
 	empty = dry
+	if full:
+		next_junk = pick(roll)
 	_was.clear()
 	_fall = -1.0
 	first = not full
@@ -61,6 +67,7 @@ func ended(full: bool) -> void:
 	first = false
 	_was.clear()
 	spent = 0
+	junk = next_junk
 	_fall = -1.0
 	if full:
 		_move.stop(true)
@@ -104,7 +111,24 @@ func step(delta: float, reload: float, full: bool, show: GunShow, cycle: float =
 func add_to(s: Dictionary) -> Dictionary:
 	s["spent"] = spent
 	s["fall"] = _fall
+	s["junk"] = junk
+	s["next_junk"] = next_junk
 	return _move.add_to(s, "act")
+
+
+## Two different finds for the launcher's spare chambers.
+static func pick(roll: int) -> Vector2i:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = roll
+	var a: int = rng.randi_range(0, WeaponModel.JUNK.size() - 1)
+	return Vector2i(a, (a + rng.randi_range(1, WeaponModel.JUNK.size() - 1)) % WeaponModel.JUNK.size())
+
+
+## How far the launcher's drum has turned back (radians, 0 or less) for the grenades loaded since: `was`
+## would be missing without them, `missing` are. Each goes in behind the one before it, so the last one in is the next to fire and the
+## spare chambers stay behind them all. A whole new drum turns nothing.
+static func drum_loaded(was: int, missing: int, full: bool) -> float:
+	return 0.0 if full else -WeaponModel.DRUM_STEP * float(maxi(was - missing, 0))
 
 
 func active() -> bool:
