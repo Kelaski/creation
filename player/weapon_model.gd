@@ -56,6 +56,7 @@ const DRUM_FRESH: int = MAG - 1  ## the chamber on top of a freshly filled drum:
 const JUNK: Array[StringName] = [&"Soda", &"Rat", &"Water", &"Maraca", &"Cat", &"Frog", &"Duck", &"EightBall", &"Corn", &"Bulb", &"Roll", &"Gnome"]
 const JUNK_TILT: Array[float] = [0.16, -0.22]  ## radians off upright: nobody loaded them with care
 const JUNK_OUT: Vector2 = Vector2(0.35, 0.8)  ## how far the drum hangs out (0..1) as they are pushed in, and stick all the way out
+const JUNK_SINK: float = 0.045  ## m they slide on into their chambers as it shuts: beside the one that fires, a find in sight would look like the next shot
 const JUNK_SQUEEZE: float = 0.84  ## how thin they are squeezed, pushed in
 const JUNK_POP: Vector2 = Vector2(0.65, 0.685)  ## of a whole reload: they spring out again as the plate leaves them
 const DUMP_TIME: float = 0.55  ## s an empty falls for before it is gone
@@ -898,9 +899,10 @@ static func _upright(slot: int) -> float:
 	return JUNK_TILT[maxi(slot, 0)] - DRUM_STEP * DRUM_FRESH - DRUM_SWING
 
 
-## How far the finds stick out (0..1) with the drum hanging `out` (0..1) of the gun.
+## How far the finds stick out (0..1) with the drum hanging `out` (0..1) of the gun; below 0 they are
+## inside, -1 as deep as they go (the drum shut).
 static func _poked(out: float) -> float:
-	return smoothstep(JUNK_OUT.x, JUNK_OUT.y, out)
+	return smoothstep(JUNK_OUT.x, JUNK_OUT.y, out) + smoothstep(0.0, JUNK_OUT.x, out) - 1.0
 
 
 ## Puts the finds in the two spare chambers of the drum.
@@ -911,21 +913,22 @@ static func _seat_junk(model: Node3D, drum: Node3D, out: float, junk: Vector2i) 
 		_show_junk(model, slot, junk, Transform3D(Basis(Vector3.BACK, drum.rotation.z + _upright(slot)), at), _poked(out))
 
 
-## Shows the find `junk` has for `slot` at `at` (-1: none), sticking `out` (0..1) of its chamber: pushed
-## in, it is squeezed thin and level with the drum's back.
+## Shows the find `junk` has for `slot` at `at` (-1: none), sticking `out` of its chamber (_poked): pushed
+## in, it is squeezed thin and level with the drum's back, and below 0 deeper still.
 static func _show_junk(model: Node3D, slot: int, junk: Vector2i, at: Transform3D, out: float) -> void:
 	var holder := model.get_node_or_null("Junk%d" % slot) as Node3D
 	if holder == null:
 		return
 	var item: int = junk[slot]
-	holder.visible = item >= 0
+	holder.visible = item >= 0 and out > -0.99  # as deep as it goes, with the drum shut, none of it shows
 	for i: int in JUNK.size():
 		(holder.get_node(NodePath(JUNK[i])) as Node3D).visible = i == item
 	if item < 0:
 		return
 	var face: float = (holder.get_node(NodePath(JUNK[item])) as MeshInstance3D).get_aabb().end.z
-	var thin: float = lerpf(JUNK_SQUEEZE, 1.0, out)
-	holder.transform = at * Transform3D(Basis.from_scale(Vector3(thin, thin, 1.0)), Vector3(0.0, 0.0, (DRUM_HALF - CAN_SEAT - face) * (1.0 - out)))
+	var thin: float = lerpf(JUNK_SQUEEZE, 1.0, maxf(out, 0.0)) + 0.2 * minf(out, 0.0)  # whiskers and all, clear of the pipe
+	var deep: float = (DRUM_HALF - CAN_SEAT - face) * (1.0 - maxf(out, 0.0)) + JUNK_SINK * minf(out, 0.0)
+	holder.transform = at * Transform3D(Basis.from_scale(Vector3(thin, thin, 1.0)), Vector3(0.0, 0.0, deep))
 
 
 ## A can in the drum is only its two ends (the pipe hides the rest); out of it, the whole can.

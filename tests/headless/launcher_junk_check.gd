@@ -231,8 +231,10 @@ func _out(gun: Node3D) -> float:
 
 
 func _shut_and_open() -> void:
-	_check(_out(_vm._model) < 0.0005 and _out(_wm._model) < 0.0005, "shut, nothing sticks out of the drum into the frame (%.1f mm)" % (_out(_vm._model) * 1000.0))
+	_check(_out(_vm._model) < -0.03 and _out(_wm._model) < -0.03, "shut, both are deep in their chambers, out of sight beside the one that fires (%.1f mm)" % (_out(_vm._model) * 1000.0))
 	_fire(1)
+	for gun: Node3D in [_vm._model, _wm._model]:
+		_check(not (gun.get_node(^"Junk0") as Node3D).visible and not (gun.get_node(^"Junk1") as Node3D).visible, "and after a full drum's first shot none shows beside the barrel's chamber")
 	_w._start_reload()
 	var seen: Dictionary = {"most": 0.0, "caught": 0.0}
 	_through(func() -> void:
