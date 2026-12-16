@@ -7,7 +7,8 @@ extends Node
 ## --show records the launcher's animations instead, twice over: "mine" in your own view and "others"
 ## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload one at a time, then one from
 ## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot;
-## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers).
+## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
+## --rounds records it reloaded one at a time after one, two and three shots.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
@@ -24,6 +25,7 @@ var _gun: Dictionary = {"weapon": "gl", "active": "grapple", "passive": "blastsh
 var _show: bool = false
 var _reloads: bool = false
 var _junk: bool = false
+var _rounds: bool = false
 var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
 var _main: Main
@@ -47,7 +49,8 @@ func _ready() -> void:
 			_gun["weapon"] = a.trim_prefix("--weapon=")
 		_reloads = _reloads or a == "--reloads"
 		_junk = _junk or a == "--junk"
-		_show = _show or _reloads or _junk or a == "--show"
+		_rounds = _rounds or a == "--rounds"
+		_show = _show or _reloads or _junk or _rounds or a == "--show"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
@@ -153,6 +156,15 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 	await _wait(0.2)
 	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
 	await _wait(1.6)
+	if _rounds:
+		for shots: int in [1, 2, 3]:
+			for i: int in shots:
+				await _tap(&"fire")
+				await _wait(0.66)
+			await _tap(&"reload")
+			await _wait(1.6 + 1.2 * shots)
+		_finish_part(part)
+		return
 	if _junk:
 		for i: int in 3:
 			for shot: int in 4:
