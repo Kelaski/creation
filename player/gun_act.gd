@@ -13,6 +13,14 @@ var first: bool = false  ## the reload is in its first round, which opens the gu
 var junk: Vector2i = pick(0)  ## the finds in the launcher's two spare chambers (WeaponModel.JUNK)
 var next_junk: Vector2i = junk  ## and the two a whole new drum is bringing
 
+# The launcher's drum, in chambers turned since it was new (the rest by WeaponModel.CANS is the one on top).
+var _turned: int = WeaponModel.DRUM_FRESH  ## once the last shot's turn is done
+var _shot_steps: int = 0  ## how many of them are that turn
+var _wound: int = 0  ## turned further than that while it hangs open
+var _one_by_one: bool = false  ## grenades are going in one at a time
+var _whole: bool = false  ## a whole new drum is
+var _missing: int = 0  ## grenades short of a full drum, last frame
+var _shots: int = 0  ## and the shots fired by then
 var _cycling: bool = false  ## the last shot still has its action to work: a reload does it instead
 var _fall: float = -1.0  ## s since the empties began to fall (-1: not yet)
 var _move: GunShow = GunShow.new()
@@ -26,11 +34,14 @@ func reset(id: String) -> void:
 	junk = next_junk
 	_cycling = false
 	cut()
+	_turned = WeaponModel.DRUM_FRESH
+	_shot_steps = 0
 
 
 ## A reload broken off by a shot: the gun is up at once.
 func cut() -> void:
 	first = false
+	_settle()
 	_move.stop(true)
 	_was.clear()
 	_fall = -1.0
@@ -40,9 +51,14 @@ func cut() -> void:
 func shot() -> void:
 	if _fall >= 0.0:
 		spent = 0  # they had fallen out already
+	var emptied: bool = _whole and not _whole_in()  # its reload began before the shot was announced
 	cut()
 	_cycling = true
 	spent = mini(spent + 1, WeaponModel.CANS)
+	_shot_steps = WeaponModel.drum_steps(drum_next())
+	_turned += _shot_steps
+	if emptied:
+		_bring_whole()
 
 
 ## A reload began; `roll` (PlayerWeapon.reload_roll) decides what a whole new drum brings.
@@ -50,6 +66,7 @@ func started(full: bool, dry: bool, roll: int = 0) -> void:
 	empty = dry
 	if full:
 		next_junk = pick(roll)
+		_bring_whole()
 	_was.clear()
 	_fall = -1.0
 	first = not full
@@ -65,6 +82,8 @@ func next_round() -> void:
 
 func ended(full: bool) -> void:
 	first = false
+	if full:
+		_settle()
 	_was.clear()
 	spent = 0
 	junk = next_junk
@@ -124,11 +143,63 @@ static func pick(roll: int) -> Vector2i:
 	return Vector2i(a, (a + rng.randi_range(1, WeaponModel.JUNK.size() - 1)) % WeaponModel.JUNK.size())
 
 
-## How far the launcher's drum has turned back (radians) for the grenades loaded since: `was`
-## would be missing without them, `missing` are. Each goes in behind the one before it, so the last one in is the next to fire and the
-## spare chambers stay behind them all. A whole new drum turns nothing.
-static func drum_loaded(was: int, missing: int, full: bool) -> float:
-	return 0.0 if full else -WeaponModel.SHOT_STEP * float(maxi(was - missing, 0))
+## The chamber on top of the launcher's drum, the next to fire.
+func drum_next() -> int:
+	return posmod(_turned, WeaponModel.CANS)
+
+
+## Counts what went into the launcher since the last frame: `missing` grenades are now, after `shots`
+## shots in all. They go in in the order they were fired, the drum turning on past its spare chambers; full,
+## it goes on to where a fresh one starts.
+func count(missing: int, shots: int, reloading: bool) -> void:
+	for i: int in maxi(_missing + shots - _shots - missing, 0) if _one_by_one else 0:
+		_wound += _load_steps(_missing + shots - _shots - i)
+	_missing = missing
+	_shots = shots
+	if _one_by_one and missing == 0:
+		var now: int = _turned + _wound
+		_turned = now + posmod(WeaponModel.DRUM_FRESH - now, WeaponModel.CANS)
+		_shot_steps = 0
+		_wound = now - _turned
+	var was: bool = _one_by_one
+	_one_by_one = reloading and not _whole and missing > 0
+	if _one_by_one and not was:  # the nearer way round to the chamber fired first
+		_wound = wrapi(WeaponModel.load_chamber(drum_next(), missing) - _turned, -WeaponModel.CANS / 2, WeaponModel.CANS / 2)
+
+
+## The launcher drum's angle (radians): `cycle` as step, `at` the reload's progress (-1 none), `held` how
+## far the gun is in its loading hold (0..1).
+func drum_angle(cycle: float, at: float, held: float) -> float:
+	var out: float = smoothstep(0.04, 0.2, at) if _whole else smoothstep(0.0, 1.0, held)
+	var a: float = WeaponModel.DRUM_STEP * (_turned - _shot_steps + _wound * out) + WeaponModel.drum_shot_turn(cycle, _shot_steps)
+	return a + (WeaponModel.drum_load_turn(at, _load_steps(_missing)) if _one_by_one else 0.0)
+
+
+## Chambers the drum turns on once a grenade is in, `missing` with it: none after the last.
+func _load_steps(missing: int) -> int:
+	return WeaponModel.drum_steps(posmod(_turned + _wound, WeaponModel.CANS)) if missing > 1 else 0
+
+
+## A whole new drum is coming: it goes on turned as a fresh one starts.
+func _bring_whole() -> void:
+	_one_by_one = false
+	_whole = true
+	_wound = posmod(WeaponModel.DRUM_FRESH - _turned, WeaponModel.CANS)
+
+
+## Whether the whole new drum is on already.
+func _whole_in() -> bool:
+	return _whole and _was.get(&"full", 0.0) > 0.5
+
+
+## The drum is where it will fire from, whatever the reload was doing with it.
+func _settle() -> void:
+	if _whole_in():
+		_turned += _wound
+		_shot_steps = 0
+	_wound = 0
+	_whole = false
+	_one_by_one = false
 
 
 func active() -> bool:

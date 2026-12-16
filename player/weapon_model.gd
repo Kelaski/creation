@@ -33,7 +33,6 @@ const PAINT_SHADER: Shader = preload("res://player/gun_paint.gdshader")
 ## Parts that only show while a reload uses them.
 const RELOAD_ONLY: Array[StringName] = [&"Shell", &"Round", &"Loader", &"Spare"]
 const DRUM_STEP: float = TAU / 6.0
-const SHOT_STEP: float = -DRUM_STEP  ## a shot turns the drum this way: the fired and the spare chambers then come round at the top, in sight, as it opens
 ## The launcher's drum turns one chamber per shot over the time between shots: from DRUM_TURN_FROM
 ## of the interval, a touch past by DRUM_TURN_PAST, settled home by DRUM_TURN_HOME (before the next
 ## shot can go).
@@ -48,7 +47,10 @@ const LOADED: int = 0  ## a chamber (chambers)
 const FIRED: int = 1
 const EMPTY: int = 2
 const SPARE: int = 3  ## never loaded: a find sits in it (JUNK)
-const SPARES: int = 2  ## the chambers beyond its magazine of 4, right behind the fired ones
+const CANS: int = 6  ## the launcher's chambers: parts Can0.., copies of the model's Can seated in each
+const SPARES: int = 2  ## the chambers beyond its magazine, always the same two: the drum's last in firing order
+const MAG: int = CANS - SPARES
+const DRUM_FRESH: int = MAG - 1  ## the chamber on top of a freshly filled drum: its first shot turns past the spare two, which hang in sight at the top as it opens
 ## What can sit in them (assets/source/weapons/weapons_py/junk.py), parts of junk.glb: nodes Junk0 and
 ## Junk1 hold one of each and show one (docs/decisions/2026-12-16-launcher-junk.md).
 const JUNK: Array[StringName] = [&"Soda", &"Rat", &"Water", &"Maraca", &"Cat", &"Frog", &"Duck", &"EightBall", &"Corn", &"Bulb", &"Roll", &"Gnome"]
@@ -56,7 +58,6 @@ const JUNK_TILT: Array[float] = [0.16, -0.22]  ## radians off upright: nobody lo
 const JUNK_OUT: Vector2 = Vector2(0.35, 0.8)  ## how far the drum hangs out (0..1) as they are pushed in, and stick all the way out
 const JUNK_SQUEEZE: float = 0.84  ## how thin they are squeezed, pushed in
 const JUNK_POP: Vector2 = Vector2(0.65, 0.685)  ## of a whole reload: they spring out again as the plate leaves them
-const CANS: int = 6  ## the launcher's chambers: parts Can0.., copies of the model's Can seated in each
 const DUMP_TIME: float = 0.55  ## s an empty falls for before it is gone
 const CAN_SEAT: float = 0.0318  ## m behind the drum's middle: a can's origin once it is in
 const LOADER_SEAT: float = 0.0698  ## m behind the drum's middle: the loader plate, its cans home
@@ -546,7 +547,7 @@ static func build(id: String, own: bool = false) -> Node3D:
 		_add_junk(root, own)
 		root.remove_child(can)
 		can.free()
-		_seat_cans(root, drum, [], 0, -1.0)
+		_seat_cans(root, drum, chambers(0, 0, 0), -1)
 	var mag := root.get_node_or_null(^"Mag") as Node3D
 	var rounds := root.get_node_or_null(^"Rounds") as Node3D
 	if mag != null and rounds != null:
@@ -699,7 +700,8 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 				swing = DRUM_SWING * (_sample(by["swing"] as Array, act_t if by == act else t)[0] as Vector3).x
 				break
 		var missing: int = int(s.get("missing", 0))
-		var fill: Array[int] = chambers(float(s.get("home", float(s.get("drum", 0.0)) - drum_load_turn(reload, missing) + SHOT_STEP * mini(missing, 1))), missing, int(s.get("spent", 0)))
+		var next: int = int(s.get("next", posmod(roundi(float(s.get("drum", 0.0)) / DRUM_STEP) + missing, MAG)))
+		var fill: Array[int] = chambers(next, missing, int(s.get("spent", 0)))
 		var drum := model.get_node_or_null(^"Drum") as Node3D
 		var hinge := model.get_node_or_null(^"DrumHinge") as Node3D
 		if drum != null:
@@ -715,10 +717,10 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 				round_node.position = at[0]
 				round_node.rotation = at[1]
 			if tracks.has("load"):
-				_load_drum(model, drum, t, float(tracks["load"]), bool(s.get("far", false)), float(s.get("home", 0.0)), swing / DRUM_SWING, s.get("next_junk", Vector2i(-1, -1)) as Vector2i)
+				_load_drum(model, drum, t, float(tracks["load"]), bool(s.get("far", false)), swing / DRUM_SWING, s.get("next_junk", Vector2i(-1, -1)) as Vector2i)
 			else:
-				_seat_cans(model, drum, fill, missing, reload)
-				_seat_junk(model, drum, fill, float(s.get("home", 0.0)) - SHOT_STEP * missing, swing / DRUM_SWING, s.get("junk", Vector2i(-1, -1)) as Vector2i)
+				_seat_cans(model, drum, fill, can_of(load_chamber(next, missing)) if missing > 0 and reload >= CAN_IN else -1)
+				_seat_junk(model, drum, swing / DRUM_SWING, s.get("junk", Vector2i(-1, -1)) as Vector2i)
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
 	var turn: Vector3 = (rot + (g[1] as Vector3)) * (PI / 180.0)
 	if id == "gl" and model.has_node(^"Can0"):
@@ -735,8 +737,10 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			var held: float = 0.0 if tracks.has("dump") else 1.0
 			var then := Transform3D(Basis.from_euler(((up[1] as Vector3) + (HOLD[id][1] as Vector3) * held) * (PI / 180.0)), (up[0] as Vector3) + (HOLD[id][0] as Vector3) * held)
 			var now := Transform3D(Basis.from_euler(turn), pos + (g[0] as Vector3))
-			_dump_cans(model, chambers(float(s.get("home", 0.0)), int(s.get("missing", 0)), int(s.get("spent", 0))), since, then, now.affine_inverse() * then, t, float(tracks.get("load", 9.0)), int(s.get("missing", 0)),
-				s.get("junk", Vector2i(-1, -1)) as Vector2i, float(s.get("home", 0.0)) - SHOT_STEP * int(s.get("missing", 0)))
+			var left: int = int(s.get("missing", 0))
+			var top: int = int(s.get("next", 0))
+			var filled: int = can_of(load_chamber(top, left)) if not tracks.has("dump") and t >= CAN_IN else -1  # the new one is in there
+			_dump_cans(model, chambers(top, left, int(s.get("spent", 0))), since, then, now.affine_inverse() * then, t, float(tracks.get("load", 9.0)), filled, s.get("junk", Vector2i(-1, -1)) as Vector2i)
 	var holds: Dictionary = hand_holds(id, show, show_t) if show_w >= 1.0 else hand_holds(id, tracks, t)
 	for h: StringName in act.get("hands", {}) as Dictionary:
 		for win: Array in act["hands"][h] as Array:
@@ -817,8 +821,8 @@ static func _load_round(center: Vector3, t: float, far: bool) -> Array:
 
 
 ## The launcher's cans and their plate in a reload of the whole drum: on the plate until `load`, then home.
-## `home`, `out` (how far the drum hangs out, 0..1) and `junk` place the finds that come with them.
-static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: bool, home: float, out: float, junk: Vector2i) -> void:
+## `out` (how far the drum hangs out, 0..1) and `junk` place the finds that come with them.
+static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: bool, out: float, junk: Vector2i) -> void:
 	var plate := model.get_node_or_null(^"Loader") as Node3D
 	if plate == null:
 		return
@@ -827,7 +831,7 @@ static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: 
 	# turned so the arm would come from your left.
 	var seat := Transform3D(Basis(Vector3.BACK, wrapf(drum.rotation.z, -DRUM_STEP * 0.5, DRUM_STEP * 0.5)), drum.position + Vector3(0.0, 0.0, LOADER_SEAT))
 	plate.transform = seat * Transform3D(Basis.from_euler((at[1] as Vector3) * (PI / 180.0)), seat.basis.inverse() * (at[0] as Vector3))
-	var fill: Array[int] = chambers(home, 0, 0)
+	var fill: Array[int] = chambers(0, 0, 0)
 	var round_by: float = drum.rotation.z - seat.basis.get_euler().z  # whole chambers: which one each can will be in
 	for k: int in CANS:
 		var can := model.get_node("Can%d" % k) as MeshInstance3D
@@ -837,16 +841,16 @@ static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: 
 		can.visible = (plate.visible or t >= load) and fill[k] != SPARE
 		if fill[k] == SPARE:
 			# Flat under the plate until it lets go of them.
-			_show_junk(model, _spare_slot(home, 0, k), junk if plate.visible or t >= load else Vector2i(-1, -1),
-				can.transform * Transform3D(Basis(Vector3.BACK, round_by + _upright(_spare_slot(home, 0, k), home)), Vector3.ZERO), _poked(out) * smoothstep(JUNK_POP.x, JUNK_POP.y, t))
+			_show_junk(model, _spare_slot(k), junk if plate.visible or t >= load else Vector2i(-1, -1),
+				can.transform * Transform3D(Basis(Vector3.BACK, round_by + _upright(_spare_slot(k))), Vector3.ZERO), _poked(out) * smoothstep(JUNK_POP.x, JUNK_POP.y, t))
 		_whole(model, can, t < load)
 		can.set_instance_shader_parameter(&"soot", 0.0)
 
 
 ## The fired cans (`fill`, see chambers) pouring out of the launcher's open drum, `since` s after the first let go (before
 ## that they sit in their chambers; gone after DUMP_TIME). `then`: how the gun was held as they left it; `stay`: from that gun to this one.
-## A whole reload throws the finds in the spare chambers (`junk`, upright at `home`) out too.
-static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Transform3D, stay: Transform3D, t: float, load: float, missing: int, junk: Vector2i, home: float) -> void:
+## A whole reload throws the finds in the spare chambers (`junk`) out too. `filled`: the can a round has just gone in for (-1: none).
+static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Transform3D, stay: Transform3D, t: float, load: float, filled: int, junk: Vector2i) -> void:
 	var drum := model.get_node(^"Drum") as Node3D
 	var down: Vector3 = then.basis.inverse() * Vector3.DOWN
 	if t >= 0.0 and load < 9.0 and since > DUMP_TIME + 0.2:
@@ -854,10 +858,8 @@ static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Tran
 	for k: int in CANS:
 		var can := model.get_node("Can%d" % k) as MeshInstance3D
 		var a: float = PI / 6.0 + float(k) * DRUM_STEP + drum.rotation.z
-		var turned: float = drum_load_turn(t, missing) if load >= 9.0 else 0.0
-		var here: bool = posmod(roundi((LOAD_AT - (a - turned)) / DRUM_STEP), CANS) == 0  # the new one is going in there
 		var spare: bool = fill[k] == SPARE and load < 9.0
-		if not spare and (fill[k] != FIRED or (here and load >= 9.0 and t >= CAN_IN)):
+		if not spare and (fill[k] != FIRED or k == filled):
 			continue
 		var s: float = since - 0.025 * float((k * 5) % CANS)
 		can.visible = s < DUMP_TIME and not spare
@@ -865,8 +867,8 @@ static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Tran
 		can.rotation = Vector3(0.0, 0.0, drum.rotation.z)
 		_whole(model, can, s > 0.0)
 		can.set_instance_shader_parameter(&"soot", 1.0)
-		var slot: int = _spare_slot(home + SHOT_STEP * missing, missing, k)
-		var upright := Transform3D(Basis(Vector3.BACK, _upright(slot, home)), Vector3.ZERO)
+		var slot: int = _spare_slot(k)
+		var upright := Transform3D(Basis(Vector3.BACK, _upright(slot)), Vector3.ZERO)
 		if s <= 0.0:
 			if spare:
 				_show_junk(model, slot, junk, can.transform * upright, _poked((model.get_node(^"Crane") as Node3D).rotation.z / DRUM_SWING))
@@ -880,16 +882,20 @@ static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Tran
 			_show_junk(model, slot, junk if s < DUMP_TIME else Vector2i(-1, -1), can.transform * upright, 1.0)
 
 
-## Which of the two finds chamber `k` holds (0 or 1), or -1.
-static func _spare_slot(home: float, missing: int, k: int) -> int:
-	var slot: int = posmod(1 - k + roundi(home / SHOT_STEP) - missing - 1, CANS)
-	return slot if slot < SPARES else -1
+## The can (Can0.., its seat in the drum) of the chamber that fires `chamber`th (0 the first; the last
+## SPARES of them never do).
+static func can_of(chamber: int) -> int:
+	return posmod(1 - chamber, CANS)
 
 
-## How a find is turned in its chamber (radians): its face upright for you when the drum hangs open with
-## nothing fired, `home` being the drum's angle then.
-static func _upright(slot: int, home: float) -> float:
-	return JUNK_TILT[maxi(slot, 0)] - home - DRUM_SWING
+## Which of the two finds sits in can `k`'s seat (0 or 1), or -1.
+static func _spare_slot(k: int) -> int:
+	return maxi(posmod(1 - k, CANS) - MAG, -1)
+
+
+## How a find is turned in its chamber (radians): its face upright for you when a fresh drum hangs open.
+static func _upright(slot: int) -> float:
+	return JUNK_TILT[maxi(slot, 0)] - DRUM_STEP * DRUM_FRESH - DRUM_SWING
 
 
 ## How far the finds stick out (0..1) with the drum hanging `out` (0..1) of the gun.
@@ -897,16 +903,12 @@ static func _poked(out: float) -> float:
 	return smoothstep(JUNK_OUT.x, JUNK_OUT.y, out)
 
 
-## Puts the finds in the two spare chambers of the drum (`fill`, chambers).
-static func _seat_junk(model: Node3D, drum: Node3D, fill: Array[int], home: float, out: float, junk: Vector2i) -> void:
-	var slot: int = 0
-	for k: int in CANS:
-		if fill.is_empty() or fill[k] != SPARE:
-			continue
-		slot = _spare_slot(home, 0, k)
-		var a: float = PI / 6.0 + float(k) * DRUM_STEP + drum.rotation.z
+## Puts the finds in the two spare chambers of the drum.
+static func _seat_junk(model: Node3D, drum: Node3D, out: float, junk: Vector2i) -> void:
+	for slot: int in SPARES:
+		var a: float = PI / 6.0 + float(can_of(MAG + slot)) * DRUM_STEP + drum.rotation.z
 		var at: Vector3 = drum.position + Vector3(cos(a) * CHAMBER_R, sin(a) * CHAMBER_R, CAN_SEAT)
-		_show_junk(model, slot, junk, Transform3D(Basis(Vector3.BACK, drum.rotation.z + _upright(slot, home)), at), _poked(out))
+		_show_junk(model, slot, junk, Transform3D(Basis(Vector3.BACK, drum.rotation.z + _upright(slot)), at), _poked(out))
 
 
 ## Shows the find `junk` has for `slot` at `at` (-1: none), sticking `out` (0..1) of its chamber: pushed
@@ -935,35 +937,38 @@ static func _whole(model: Node3D, can: MeshInstance3D, whole: bool) -> void:
 
 
 ## What is in each of the launcher's chambers, by its can (Can0..): LOADED, FIRED (the can is still
-## there, burnt out), EMPTY or SPARE. `home`: the drum's angle at rest, the next shot's chamber on top.
-## The chambers fired are the ones turned past the top, the latest first: of the `missing`, the last
-## `spent` still hold their can. The spare ones come right behind them.
-static func chambers(home: float, missing: int, spent: int) -> Array[int]:
+## there, burnt out), EMPTY or SPARE. `next`: the chamber on top, the next to fire. Of the `missing`
+## ones behind it the last `spent` fired still hold their can.
+static func chambers(next: int, missing: int, spent: int) -> Array[int]:
 	var out: Array[int] = []
 	for k: int in CANS:
-		var past: int = posmod(1 - k + roundi(home / SHOT_STEP), CANS)  # steps past the top
-		if _spare_slot(home, missing, k) >= 0:
+		var chamber: int = posmod(1 - k, CANS)
+		var ago: int = MAG - posmod(chamber - next, MAG)  # shots since it fired, if it has (1: the last one)
+		if chamber >= MAG:
 			out.append(SPARE)
-		elif past >= 1 and past <= mini(spent, missing):
+		elif ago <= mini(spent, missing):
 			out.append(FIRED)
-		elif past >= 1 and past <= missing:
+		elif ago <= missing:
 			out.append(EMPTY)
 		else:
 			out.append(LOADED)
 	return out
 
 
-## How far back the drum is wound for a reload one at a time (radians), `w` the share of it: the
-## chamber fired last comes to LOAD_AT on the opened drum, and each grenade turns back to the one before
-## it (GunAct.drum_loaded), so what is loaded next fires before what was left.
-static func drum_wound(missing: int, w: float) -> float:
-	return -SHOT_STEP * float(mini(missing, 1)) * smoothstep(0.0, 1.0, w)
+## The chamber the next grenade goes into: the one fired first of the `missing`, so the drum only ever
+## turns one way.
+static func load_chamber(next: int, missing: int) -> int:
+	return posmod(next - missing, MAG)
 
 
-## Seats the launcher's cans in their chambers as `fill` (chambers) says. `load`: progress of the
-## round going into the one at LOAD_AT (-1: none).
-static func _seat_cans(model: Node3D, drum: Node3D, fill: Array[int], missing: int, load: float) -> void:
-	var turned: float = drum_load_turn(load, missing)
+## How many chambers the drum turns on from `chamber` to the next that takes a grenade: past the spare two.
+static func drum_steps(chamber: int) -> int:
+	return 1 + SPARES if chamber == MAG - 1 else 1
+
+
+## Seats the launcher's cans in their chambers as `fill` (chambers) says. `filled`: the can a round
+## has just gone in for (-1: none).
+static func _seat_cans(model: Node3D, drum: Node3D, fill: Array[int], filled: int) -> void:
 	for k: int in CANS:
 		var can := model.get_node_or_null("Can%d" % k) as MeshInstance3D
 		if can == null:
@@ -971,8 +976,7 @@ static func _seat_cans(model: Node3D, drum: Node3D, fill: Array[int], missing: i
 		var a: float = PI / 6.0 + float(k) * DRUM_STEP + drum.rotation.z
 		can.position = drum.position + Vector3(cos(a) * CHAMBER_R, sin(a) * CHAMBER_R, CAN_SEAT)
 		can.rotation = Vector3(0.0, 0.0, drum.rotation.z)
-		var here: bool = posmod(roundi((LOAD_AT - (a - turned)) / DRUM_STEP), CANS) == 0
-		var now: int = LOADED if fill.is_empty() or (missing > 0 and here and load >= CAN_IN) else fill[k]
+		var now: int = LOADED if k == filled else fill[k]
 		can.visible = now != EMPTY and now != SPARE
 		can.set_instance_shader_parameter(&"soot", 1.0 if now == FIRED else 0.0)
 		_whole(model, can, false)
@@ -1013,22 +1017,23 @@ static func has_scope(model: Node3D) -> bool:
 	return model != null and model.get_node_or_null(^"ScopeLens") != null
 
 
-## How far the launcher's drum has turned for the round being loaded (`frac` into it, `missing` with it):
-## back one chamber, to the next empty one, clicked round once the grenade is in. The last one stays put.
-static func drum_load_turn(frac: float, missing: int) -> float:
-	return -SHOT_STEP * smoothstep(0.55, 0.72, frac) if frac >= 0.0 and missing > 1 else 0.0
+## How far the launcher's drum has turned (radians) for the round being loaded (`frac` into it): `steps`
+## chambers on, clicked round once the grenade is in.
+static func drum_load_turn(frac: float, steps: int) -> float:
+	return DRUM_STEP * steps * smoothstep(0.55, 0.72, frac) if frac >= 0.0 else 0.0
 
 
-## The drum's turn `cycle` (time since the shot over the time between shots) after a shot: one
-## chamber, eased in and out over the downtime so the player sees it go round, a touch past and
-## settled home before the next shot can go.
-static func drum_shot_turn(cycle: float) -> float:
+## The drum's turn `cycle` (time since the shot over the time between shots) after a shot: `steps`
+## chambers (drum_steps), eased in and out over the downtime so the player sees it go round, a touch
+## past and settled home before the next shot can go.
+static func drum_shot_turn(cycle: float, steps: int = 1) -> float:
+	var whole: float = DRUM_STEP * steps
 	if cycle >= DRUM_TURN_HOME:
-		return SHOT_STEP
-	var over: float = 1.04
+		return whole
+	var past: float = whole + DRUM_STEP * 0.04
 	if cycle <= DRUM_TURN_PAST:
-		return SHOT_STEP * over * smoothstep(DRUM_TURN_FROM, DRUM_TURN_PAST, cycle)
-	return SHOT_STEP * lerpf(over, 1.0, smoothstep(DRUM_TURN_PAST, DRUM_TURN_HOME, cycle))
+		return past * smoothstep(DRUM_TURN_FROM, DRUM_TURN_PAST, cycle)
+	return lerpf(past, whole, smoothstep(DRUM_TURN_PAST, DRUM_TURN_HOME, cycle))
 
 
 ## [position, rotation degrees] of a track at `t`, eased between keys and held at the first and last

@@ -31,6 +31,7 @@ func _ready() -> void:
 	_shut_and_open()
 	_dumped()
 	_in_sight()
+	_told_late()
 	_random()
 	_finish()
 
@@ -166,12 +167,18 @@ func _never_fired() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var wrong: Array[String] = []
+	var turns: Dictionary[int, int] = {}  # chambers a shot turned the drum on by
 	for i: int in 14:
 		var shots: int = mini(rng.randi_range(1, 4), _w.ammo)
 		for s: int in shots:
 			if _top(_vm._model) or _top(_wm._model):
 				wrong.append("shot %d of round %d" % [s, i])
+			var was: float = _drum(_vm._model)
 			_fire()
+			if _top(_vm._model) or _top(_wm._model):
+				wrong.append("after shot %d of round %d" % [s, i])
+			var by: int = roundi(wrapf(_drum(_vm._model) - was, 0.0, TAU) / WeaponModel.DRUM_STEP)
+			turns[by] = turns.get(by, 0) + 1
 		_w._start_reload()
 		var rounds: int = rng.randi_range(1, 4)
 		while _w.reloading > 0.0 and rounds > 0:
@@ -189,9 +196,15 @@ func _never_fired() -> void:
 		_run(4)
 		_w.reloading = 0.0
 		_run(60)
-	_check(wrong.is_empty(), "no find ever comes up under the barrel (%s)" % [wrong])
+	_check(wrong.is_empty(), "no find ever stops under the barrel, not even after the last shot (%s)" % [wrong])
+	_check(turns.size() == 2 and turns.has(1) and turns.has(3), "a shot turns the drum on by one chamber, or past both finds to the next grenade (%s)" % turns)
 	_w.ammo = _w.stats().mag
 	_run(60)
+
+
+## The drum's own angle (radians).
+func _drum(gun: Node3D) -> float:
+	return (gun.get_node(^"Drum") as Node3D).rotation.z
 
 
 ## Whether a find sits in the chamber on top of the shut drum.
@@ -271,28 +284,57 @@ func _dumped() -> void:
 	_check(jumps == _pair() and not "/" in jumps, "and stays in its chambers (%s)" % jumps)
 
 
-## Both finds sit in the upper half of the open drum, clear of the ammo bar, whenever you look in: the
-## last grenade of a reload one at a time going in, and a whole new drum once the plate is off it.
+## Both finds sit in the upper half of the open drum, clear of the ammo bar, when you look in: as the first
+## grenade of a reload one at a time goes in, however many you fired, and once a whole new drum is in.
+## The drum never jumps, and only turns on as grenades go in.
 func _in_sight() -> void:
-	var low: Dictionary = {"last": INF, "whole": INF, "frames": 0}
-	_w.ammo = _w.stats().mag
-	_run(60)
-	_fire(3)
-	_w._start_reload()
-	_through(func() -> void:
-		if _w.ammo == _w.stats().mag - 1 and _vm._last_frac > 0.1 and _vm._last_frac < 0.9:
-			low.last = minf(low.last, _lowest())
-			low.frames += 1)
-	_run(60)
-	_fire(4)
-	_w._start_reload()
-	_through(func() -> void:
-		if _vm._last_frac > 0.66 and _vm._last_frac < 0.78:
-			low.whole = minf(low.whole, _lowest())
-			low.frames += 1)
-	_run(60)
-	_check(low.frames > 20 and low.last > 0.015, "both are in the drum's upper half as the last grenade goes in (%.0f mm above its middle)" % (low.last * 1000.0))
-	_check(low.whole > 0.015, "and once a whole new drum is in (%.0f mm)" % (low.whole * 1000.0))
+	for shots: int in [1, 2, 3, 4]:
+		_w.ammo = _w.stats().mag
+		_run(60)
+		_fire(shots)
+		_w._start_reload()
+		var seen: Dictionary = {"low": INF, "frames": 0, "jump": 0.0, "back": 0.0, "was": _drum(_vm._model)}
+		var whole: bool = shots == 4
+		_through(func() -> void:
+			var f: float = _vm._last_frac
+			if (whole and f > 0.66 and f < 0.78) or (not whole and _w.ammo == 4 - shots and f > 0.35 and f < 0.54):
+				seen.low = minf(seen.low, _lowest())
+				seen.frames += 1
+			var by: float = wrapf(_drum(_vm._model) - seen.was, -PI, PI)
+			seen.jump = maxf(seen.jump, absf(by))
+			if not whole and _vm._hold >= 1.0 and f > 0.4:
+				seen.back = minf(seen.back, by)
+			seen.was = _drum(_vm._model))
+		for i: int in 60:
+			_run(1)
+			seen.jump = maxf(seen.jump, absf(wrapf(_drum(_vm._model) - seen.was, -PI, PI)))
+			seen.was = _drum(_vm._model)
+		_check(seen.frames > 5 and seen.low > 0.015, "after %d shots both show in the open drum's upper half (%.0f mm above its middle)" % [shots, seen.low * 1000.0])
+		_check(seen.jump < 0.7, "the drum never jumps (%.2f rad in a frame)" % seen.jump)
+		_check(seen.back > -0.02, "and only turns on as grenades go in (%.2f rad)" % seen.back)
+
+
+## The last shot starts its reload at once, and may only be announced after that: the new drum still
+## goes in with its finds on top, in both views.
+func _told_late() -> void:
+	for round_no: int in 3:
+		_w.ammo = _w.stats().mag
+		_run(60)
+		_fire(3)
+		_w.ammo = 0
+		_w._start_reload()
+		_vm._process(DT)
+		_w.shot_count += 1
+		_vm.raise_for_shot()
+		_vm.on_fired()
+		_wm._process(DT)
+		var low: Dictionary = {"mm": INF}
+		_through(func() -> void:
+			if _vm._last_frac > 0.66 and _vm._last_frac < 0.78:
+				low.mm = minf(low.mm, _lowest() * 1000.0))
+		_run(60)
+		_check(low.mm > 15.0 and low.mm < INF, "a last shot told late: the new pair is still at the top (%.0f mm)" % low.mm)
+		_check(not "/" in _pair(), "and the same in both views (%s)" % _pair())
 
 
 ## How high above the drum's middle the lower of the two finds is (m).
