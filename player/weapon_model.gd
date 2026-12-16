@@ -50,7 +50,8 @@ const SPARE: int = 3  ## never loaded: a find sits in it (JUNK)
 const CANS: int = 6  ## the launcher's chambers: parts Can0.., copies of the model's Can seated in each
 const SPARES: int = 2  ## the chambers beyond its magazine, always the same two: the drum's last in firing order
 const MAG: int = CANS - SPARES
-const DRUM_FRESH: int = MAG - 1  ## the chamber on top of a freshly filled drum: its first shot turns past the spare two, which hang in sight at the top as it opens
+const DRUM_SHOWN: int = MAG - 1  ## the chamber at LOAD_AT as the drum opens: the spare two, right behind it, then hang in sight at the top
+const WHOLE_TURN: Array[float] = [0.04, 0.15, 0.73, 0.795]  ## of a whole reload: the drum turns there, and back to its first grenade before it shuts
 ## What can sit in them (assets/source/weapons/weapons_py/junk.py), parts of junk.glb: nodes Junk0 and
 ## Junk1 hold one of each and show one (docs/decisions/2026-12-16-launcher-junk.md).
 const JUNK: Array[StringName] = [&"Soda", &"Rat", &"Water", &"Maraca", &"Cat", &"Frog", &"Duck", &"EightBall", &"Corn", &"Bulb", &"Roll", &"Gnome"]
@@ -741,7 +742,7 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 			var left: int = int(s.get("missing", 0))
 			var top: int = int(s.get("next", 0))
 			var filled: int = can_of(load_chamber(top, left)) if not tracks.has("dump") and t >= CAN_IN else -1  # the new one is in there
-			_dump_cans(model, chambers(top, left, int(s.get("spent", 0))), since, then, now.affine_inverse() * then, t, float(tracks.get("load", 9.0)), filled, s.get("junk", Vector2i(-1, -1)) as Vector2i)
+			_dump_cans(model, chambers(top, left, int(s.get("spent", 0))), since, then, now.affine_inverse() * then, t, float(tracks.get("load", 9.0)), filled, float(s.get("spill", s.get("drum", 0.0))) - float(s.get("drum", 0.0)), s.get("junk", Vector2i(-1, -1)) as Vector2i)
 	var holds: Dictionary = hand_holds(id, show, show_t) if show_w >= 1.0 else hand_holds(id, tracks, t)
 	for h: StringName in act.get("hands", {}) as Dictionary:
 		for win: Array in act["hands"][h] as Array:
@@ -851,21 +852,23 @@ static func _load_drum(model: Node3D, drum: Node3D, t: float, load: float, far: 
 ## The fired cans (`fill`, see chambers) pouring out of the launcher's open drum, `since` s after the first let go (before
 ## that they sit in their chambers; gone after DUMP_TIME). `then`: how the gun was held as they left it; `stay`: from that gun to this one.
 ## A whole reload throws the finds in the spare chambers (`junk`) out too. `filled`: the can a round has just gone in for (-1: none).
-static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Transform3D, stay: Transform3D, t: float, load: float, filled: int, junk: Vector2i) -> void:
+## `spill`: how far the drum has to turn (radians) to where it let them go.
+static func _dump_cans(model: Node3D, fill: Array[int], since: float, then: Transform3D, stay: Transform3D, t: float, load: float, filled: int, spill: float, junk: Vector2i) -> void:
 	var drum := model.get_node(^"Drum") as Node3D
 	var down: Vector3 = then.basis.inverse() * Vector3.DOWN
 	if t >= 0.0 and load < 9.0 and since > DUMP_TIME + 0.2:
 		return  # the new ones are on their way
 	for k: int in CANS:
 		var can := model.get_node("Can%d" % k) as MeshInstance3D
-		var a: float = PI / 6.0 + float(k) * DRUM_STEP + drum.rotation.z
 		var spare: bool = fill[k] == SPARE and load < 9.0
 		if not spare and (fill[k] != FIRED or k == filled):
 			continue
 		var s: float = since - 0.025 * float((k * 5) % CANS)
+		var turned: float = drum.rotation.z + (spill if s > 0.0 else 0.0)
+		var a: float = PI / 6.0 + float(k) * DRUM_STEP + turned
 		can.visible = s < DUMP_TIME and not spare
 		can.position = drum.position + Vector3(cos(a) * CHAMBER_R, sin(a) * CHAMBER_R, CAN_SEAT)
-		can.rotation = Vector3(0.0, 0.0, drum.rotation.z)
+		can.rotation = Vector3(0.0, 0.0, turned)
 		_whole(model, can, s > 0.0)
 		can.set_instance_shader_parameter(&"soot", 1.0)
 		var slot: int = _spare_slot(k)
@@ -896,7 +899,7 @@ static func _spare_slot(k: int) -> int:
 
 ## How a find is turned in its chamber (radians): its face upright for you when a fresh drum hangs open.
 static func _upright(slot: int) -> float:
-	return JUNK_TILT[maxi(slot, 0)] - DRUM_STEP * DRUM_FRESH - DRUM_SWING
+	return JUNK_TILT[maxi(slot, 0)] - DRUM_STEP * DRUM_SHOWN - DRUM_SWING
 
 
 ## How far the finds stick out (0..1) with the drum hanging `out` (0..1) of the gun; below 0 they are
@@ -964,9 +967,15 @@ static func load_chamber(next: int, missing: int) -> int:
 	return posmod(next - missing, MAG)
 
 
-## How many chambers the drum turns on from `chamber` to the next that takes a grenade: past the spare two.
+## How many chambers the open drum turns on from `chamber` to the next that takes a grenade: past the spare two.
 static func drum_steps(chamber: int) -> int:
 	return 1 + SPARES if chamber == MAG - 1 else 1
+
+
+## How many the shut drum turns after a shot from `chamber` with grenades left. The spare two never pass
+## the barrel: from the last chamber (only after a reload broken off) it goes back over the others.
+static func drum_shot_steps(chamber: int) -> int:
+	return 1 - MAG if chamber == MAG - 1 else 1
 
 
 ## Seats the launcher's cans in their chambers as `fill` (chambers) says. `filled`: the can a round
@@ -1027,13 +1036,13 @@ static func drum_load_turn(frac: float, steps: int) -> float:
 
 
 ## The drum's turn `cycle` (time since the shot over the time between shots) after a shot: `steps`
-## chambers (drum_steps), eased in and out over the downtime so the player sees it go round, a touch
+## chambers (drum_shot_steps), eased in and out over the downtime so the player sees it go round, a touch
 ## past and settled home before the next shot can go.
 static func drum_shot_turn(cycle: float, steps: int = 1) -> float:
 	var whole: float = DRUM_STEP * steps
 	if cycle >= DRUM_TURN_HOME:
 		return whole
-	var past: float = whole + DRUM_STEP * 0.04
+	var past: float = whole + DRUM_STEP * 0.04 * signi(steps)
 	if cycle <= DRUM_TURN_PAST:
 		return past * smoothstep(DRUM_TURN_FROM, DRUM_TURN_PAST, cycle)
 	return lerpf(past, whole, smoothstep(DRUM_TURN_PAST, DRUM_TURN_HOME, cycle))

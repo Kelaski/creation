@@ -8,6 +8,7 @@ extends MoveTestBase
 var _vm: ViewModel
 var _wm: WorldModel
 var _w: PlayerWeapon
+var _topped: int = 0  ## frames a find was in the top chamber of a drum that was not hanging open
 
 
 func _ready() -> void:
@@ -32,6 +33,8 @@ func _ready() -> void:
 	_dumped()
 	_in_sight()
 	_told_late()
+	_broken_off()
+	_check(_topped == 0, "no find ever passes through the top chamber, firing, opening or shutting (%d frames)" % _topped)
 	_random()
 	_finish()
 
@@ -40,6 +43,9 @@ func _run(frames: int) -> void:
 	for i: int in frames:
 		_vm._process(DT)
 		_wm._process(DT)
+		for gun: Node3D in [_vm._model, _wm._model]:
+			if (gun.get_node(^"Crane") as Node3D).rotation.z < WeaponModel.DRUM_SWING * 0.4 and _top(gun):
+				_topped += 1
 
 
 func _models() -> void:
@@ -197,7 +203,7 @@ func _never_fired() -> void:
 		_w.reloading = 0.0
 		_run(60)
 	_check(wrong.is_empty(), "no find ever stops under the barrel, not even after the last shot (%s)" % [wrong])
-	_check(turns.size() == 2 and turns.has(1) and turns.has(3), "a shot turns the drum on by one chamber, or past both finds to the next grenade (%s)" % turns)
+	_check(turns.get(1, 0) > 10, "a shot turns the drum on by one chamber (%s)" % turns)
 	_w.ammo = _w.stats().mag
 	_run(60)
 
@@ -212,7 +218,7 @@ func _top(gun: Node3D) -> bool:
 	var drum := gun.get_node(^"Drum") as Node3D
 	for slot: int in 2:
 		var off: Vector3 = (gun.get_node("Junk%d" % slot) as Node3D).position - drum.position
-		if off.y > WeaponModel.CHAMBER_R * 0.8 and absf(off.x) < WeaponModel.CHAMBER_R * 0.3:
+		if off.y > WeaponModel.CHAMBER_R * 0.8 and absf(off.x) < WeaponModel.CHAMBER_R * 0.45:
 			return true
 	return false
 
@@ -286,8 +292,8 @@ func _dumped() -> void:
 	_check(jumps == _pair() and not "/" in jumps, "and stays in its chambers (%s)" % jumps)
 
 
-## Both finds sit in the upper half of the open drum, clear of the ammo bar, when you look in: as the first
-## grenade of a reload one at a time goes in, however many you fired, and once a whole new drum is in.
+## Both finds sit in the upper half of the open drum, clear of the ammo bar, when you look in: as it opens for
+## a reload one at a time, however many you fired, and once a whole new drum is in.
 ## The drum never jumps, and only turns on as grenades go in.
 func _in_sight() -> void:
 	for shots: int in [1, 2, 3, 4]:
@@ -299,19 +305,19 @@ func _in_sight() -> void:
 		var whole: bool = shots == 4
 		_through(func() -> void:
 			var f: float = _vm._last_frac
-			if (whole and f > 0.66 and f < 0.78) or (not whole and _w.ammo == 4 - shots and f > 0.35 and f < 0.54):
+			if (whole and f > 0.66 and f < 0.73) or (not whole and _w.ammo == 4 - shots and _hang() > 0.95 and f < 0.36):
 				seen.low = minf(seen.low, _lowest())
 				seen.frames += 1
 			var by: float = wrapf(_drum(_vm._model) - seen.was, -PI, PI)
 			seen.jump = maxf(seen.jump, absf(by))
-			if not whole and _vm._hold >= 1.0 and f > 0.4:
+			if not whole and _vm._hold >= 1.0 and (f > 0.52 or _w.ammo > 4 - shots):
 				seen.back = minf(seen.back, by)
 			seen.was = _drum(_vm._model))
 		for i: int in 60:
 			_run(1)
 			seen.jump = maxf(seen.jump, absf(wrapf(_drum(_vm._model) - seen.was, -PI, PI)))
 			seen.was = _drum(_vm._model)
-		_check(seen.frames > 5 and seen.low > 0.015, "after %d shots both show in the open drum's upper half (%.0f mm above its middle)" % [shots, seen.low * 1000.0])
+		_check(seen.frames >= 5 and seen.low > 0.015, "after %d shots both show in the open drum's upper half (%.0f mm above its middle, %d frames)" % [shots, seen.low * 1000.0, seen.frames])
 		_check(seen.jump < 0.7, "the drum never jumps (%.2f rad in a frame)" % seen.jump)
 		_check(seen.back > -0.02, "and only turns on as grenades go in (%.2f rad)" % seen.back)
 
@@ -332,11 +338,50 @@ func _told_late() -> void:
 		_wm._process(DT)
 		var low: Dictionary = {"mm": INF}
 		_through(func() -> void:
-			if _vm._last_frac > 0.66 and _vm._last_frac < 0.78:
+			if _vm._last_frac > 0.66 and _vm._last_frac < 0.73:
 				low.mm = minf(low.mm, _lowest() * 1000.0))
 		_run(60)
 		_check(low.mm > 15.0 and low.mm < INF, "a last shot told late: the new pair is still at the top (%.0f mm)" % low.mm)
 		_check(not "/" in _pair(), "and the same in both views (%s)" % _pair())
+
+
+## Reloads broken off by a shot after one or two grenades: what is in the drum still fires, in both views.
+func _broken_off() -> void:
+	for part: int in [1, 2]:
+		_w.ammo = _w.stats().mag
+		_run(60)
+		_fire(3)
+		_w._start_reload()
+		for i: int in 600:
+			_run(1)
+			_w.reloading -= DT
+			if _w.reloading <= 0.0:
+				_w.ammo += 1
+				_w.reloading = _w.reload_duration()
+				if _w.ammo == 1 + part:
+					break
+		_run(5)
+		_w.reloading = 0.0
+		_run(60)
+		while _w.ammo > 0:
+			_check(_fires_loaded(_vm._model) and _fires_loaded(_wm._model), "broken off after %d, the chamber on top has a grenade (%d left)" % [part, _w.ammo])
+			_fire()
+
+
+func _fires_loaded(gun: Node3D) -> bool:
+	var drum := gun.get_node(^"Drum") as Node3D
+	for k: int in WeaponModel.CANS:
+		var can := gun.get_node("Can%d" % k) as MeshInstance3D
+		var off: Vector3 = can.position - drum.position
+		if can.visible and off.y > WeaponModel.CHAMBER_R * 0.9:
+			var soot: Variant = can.get_instance_shader_parameter(&"soot")
+			return soot == null or float(soot) < 0.5
+	return false
+
+
+## How far the drum hangs out (0..1).
+func _hang() -> float:
+	return (_vm._model.get_node(^"Crane") as Node3D).rotation.z / WeaponModel.DRUM_SWING
 
 
 ## How high above the drum's middle the lower of the two finds is (m).

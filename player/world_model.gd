@@ -183,7 +183,7 @@ func _animate(delta: float) -> void:
 			_reloading = false
 			_last_frac = -1.0
 			_hold = 0.0
-		_act.shot()
+		_act.shot(_weapon.ammo <= 0)
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var stats: WeaponStats = _weapon.stats()
 	var reloading: bool = _weapon.reloading > 0.0

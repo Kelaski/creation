@@ -43,7 +43,7 @@ Fixed: `Fixed_Receiver`, `Fixed_Barrel`, `Fixed_MagTube`, `Fixed_HeatShield`, `F
 
 | Moving part | How it moves | Far |
 |---|---|---|
-| `Drum` | spins 60 degrees a shot about its axle (180 past the two spare chambers); swings out to the left with the crane, 60 degrees about `DrumHinge` | yes |
+| `Drum` | spins 60 degrees a shot about its axle; swings out to the left with the crane, 60 degrees about `DrumHinge` | yes |
 | `Crane` | the arm the drum turns on; swings out with it | yes |
 | `Round` | the can a reload pushes into the top chamber; hidden at rest. Its origin is (0, 0, 0): the reload places it | yes |
 | `Latch` | slides back 8 mm to let the drum swing out | |

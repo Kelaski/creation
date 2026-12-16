@@ -268,7 +268,7 @@ func _busy() -> bool:
 func on_fired() -> void:
 	_kick = 1.0
 	_kick_side = randf_range(-1.0, 1.0)
-	_act.shot()
+	_act.shot(_weapon.ammo <= 0)
 	_since_fire = 0.0
 
 
