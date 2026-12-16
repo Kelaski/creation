@@ -51,7 +51,7 @@ const CANS: int = 6  ## the launcher's chambers: parts Can0.., copies of the mod
 const SPARES: int = 2  ## the chambers beyond its magazine, always the same two: the drum's last in firing order
 const MAG: int = CANS - SPARES
 const DRUM_SHOWN: int = MAG - 1  ## the chamber at LOAD_AT as the drum opens: the spare two, right behind it, then hang in sight at the top
-const WHOLE_TURN: Array[float] = [0.04, 0.15, 0.73, 0.795]  ## of a whole reload: the drum turns there, and back to its first grenade before it shuts
+const WHOLE_TURN: Array[float] = [0.04, 0.15, 0.73, 0.795]  ## of a whole reload: the drum turns there, and on, the finds going past, to its first grenade before it shuts
 ## What can sit in them (assets/source/weapons/weapons_py/junk.py), parts of junk.glb: nodes Junk0 and
 ## Junk1 hold one of each and show one (docs/decisions/2026-12-16-launcher-junk.md).
 const JUNK: Array[StringName] = [&"Soda", &"Rat", &"Water", &"Maraca", &"Cat", &"Frog", &"Duck", &"EightBall", &"Corn", &"Bulb", &"Roll", &"Gnome"]
@@ -967,15 +967,9 @@ static func load_chamber(next: int, missing: int) -> int:
 	return posmod(next - missing, MAG)
 
 
-## How many chambers the open drum turns on from `chamber` to the next that takes a grenade: past the spare two.
+## How many chambers the drum turns on from `chamber` to the next that takes a grenade: past the spare two.
 static func drum_steps(chamber: int) -> int:
 	return 1 + SPARES if chamber == MAG - 1 else 1
-
-
-## How many the shut drum turns after a shot from `chamber` with grenades left. The spare two never pass
-## the barrel: from the last chamber (only after a reload broken off) it goes back over the others.
-static func drum_shot_steps(chamber: int) -> int:
-	return 1 - MAG if chamber == MAG - 1 else 1
 
 
 ## Seats the launcher's cans in their chambers as `fill` (chambers) says. `filled`: the can a round
@@ -1036,13 +1030,13 @@ static func drum_load_turn(frac: float, steps: int) -> float:
 
 
 ## The drum's turn `cycle` (time since the shot over the time between shots) after a shot: `steps`
-## chambers (drum_shot_steps), eased in and out over the downtime so the player sees it go round, a touch
+## chambers (drum_steps), eased in and out over the downtime so the player sees it go round, a touch
 ## past and settled home before the next shot can go.
 static func drum_shot_turn(cycle: float, steps: int = 1) -> float:
 	var whole: float = DRUM_STEP * steps
 	if cycle >= DRUM_TURN_HOME:
 		return whole
-	var past: float = whole + DRUM_STEP * 0.04 * signi(steps)
+	var past: float = whole + DRUM_STEP * 0.04
 	if cycle <= DRUM_TURN_PAST:
 		return past * smoothstep(DRUM_TURN_FROM, DRUM_TURN_PAST, cycle)
 	return lerpf(past, whole, smoothstep(DRUM_TURN_PAST, DRUM_TURN_HOME, cycle))

@@ -8,7 +8,9 @@ extends MoveTestBase
 var _vm: ViewModel
 var _wm: WorldModel
 var _w: PlayerWeapon
-var _topped: int = 0  ## frames a find was in the top chamber of a drum that was not hanging open
+var _back: float = 0.0  ## the furthest the drum ever turned back in a frame (radians)
+var _fast: float = 0.0  ## and the furthest on
+var _was: float = INF  ## the drum's turn last frame, its hinge and flourishes left out
 
 
 func _ready() -> void:
@@ -34,7 +36,8 @@ func _ready() -> void:
 	_in_sight()
 	_told_late()
 	_broken_off()
-	_check(_topped == 0, "no find ever passes through the top chamber, firing, opening or shutting (%d frames)" % _topped)
+	_check(_back > -0.03, "the drum only ever turns one way, the finds going round with it (%.2f rad back)" % _back)
+	_check(_fast < 0.8, "and never jumps on (%.2f rad in a frame)" % _fast)
 	_random()
 	_finish()
 
@@ -43,9 +46,13 @@ func _run(frames: int) -> void:
 	for i: int in frames:
 		_vm._process(DT)
 		_wm._process(DT)
-		for gun: Node3D in [_vm._model, _wm._model]:
-			if (gun.get_node(^"Crane") as Node3D).rotation.z < WeaponModel.DRUM_SWING * 0.4 and _top(gun):
-				_topped += 1
+		var at: float = _vm._act.round_progress(_vm._last_frac) if _w.reloading > 0.0 else -1.0
+		var now: float = _vm._act.drum_angle(_vm._cycle(), at, _vm._hold)
+		if _was != INF:
+			_back = minf(_back, now - _was)
+			if _vm._since_fire > DT * 1.5:  # a shot that breaks off a reload snaps the whole gun up
+				_fast = maxf(_fast, now - _was)
+		_was = now
 
 
 func _models() -> void:
@@ -284,6 +291,7 @@ func _dumped() -> void:
 		if seen.none and now == old:
 			seen.late = now)
 	_run(60)
+	_check(_fires_loaded(_vm._model) and _fires_loaded(_wm._model), "shut again, a grenade is in the barrel's chamber")
 	_check(seen.fell > 0.2, "the old pair falls out of the drum (%.2f m)" % seen.fell)
 	_check(seen.none and seen.late == "", "and is gone for good (%s)" % seen.late)
 	_check(seen.plate > 10 and seen.off < 0.1, "the new one comes on the loader plate (%d frames, %.2f m off)" % [seen.plate, seen.off])
@@ -317,6 +325,7 @@ func _in_sight() -> void:
 			_run(1)
 			seen.jump = maxf(seen.jump, absf(wrapf(_drum(_vm._model) - seen.was, -PI, PI)))
 			seen.was = _drum(_vm._model)
+		_check(_fires_loaded(_vm._model) and _fires_loaded(_wm._model), "reloaded after %d shots, a grenade is in the barrel's chamber, not a find" % shots)
 		_check(seen.frames >= 5 and seen.low > 0.015, "after %d shots both show in the open drum's upper half (%.0f mm above its middle, %d frames)" % [shots, seen.low * 1000.0, seen.frames])
 		_check(seen.jump < 0.7, "the drum never jumps (%.2f rad in a frame)" % seen.jump)
 		_check(seen.back > -0.02, "and only turns on as grenades go in (%.2f rad)" % seen.back)

@@ -219,7 +219,7 @@ func test_poses() -> void:
 		base += WeaponModel.drum_shot_turn(cyc)
 		cyc = 1.0
 	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(cyc) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: exactly 240 deg on")
-	_check(range(WeaponModel.MAG).map(WeaponModel.drum_shot_steps) == [1, 1, 1, -3], "a shot never turns the spare two past the barrel")
+	_check(range(WeaponModel.MAG).map(WeaponModel.drum_steps) == [1, 1, 1, 3], "the drum turns on past the spare two, never to rest on one")
 	var drum: Node3D = _part(gl, "Drum")
 	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
