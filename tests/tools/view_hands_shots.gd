@@ -153,6 +153,7 @@ func _ready() -> void:
 	var fov: float = 0.0
 	var only: String = ""
 	var poses: PackedStringArray = []  # --pose=a,b: just these
+	var moments: Array = []  # --at= (after --weapon=)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
@@ -162,6 +163,11 @@ func _ready() -> void:
 			only = a.trim_prefix("--weapon=")
 		elif a.begins_with("--pose="):
 			poses = a.trim_prefix("--pose=").split(",")
+		elif a.begins_with("--at="):  # any moments: 0.3 (the reload from empty), or draw:0.3, inspect:0.5, cycle:0.4
+			for m: String in a.trim_prefix("--at=").split(","):
+				var kind: String = m.get_slice(":", 0) if ":" in m else "reload"
+				var t: String = m.get_slice(":", m.count(":"))
+				moments.append([only, "%s_%s" % [kind, t.replace(".", "")], {kind: float(t), "empty": true}])
 		elif a.begins_with("--fov="):
 			fov = float(a.trim_prefix("--fov="))
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -176,7 +182,7 @@ func _ready() -> void:
 	vm.set_process(false)  # posed by hand below: its own frames would ease the pose away
 	get_tree().root.size = Vector2i(1920, 1080)
 	var w: PlayerWeapon = _p.weapon
-	for pose: Array in POSES:
+	for pose: Array in (POSES if moments.is_empty() else moments):
 		var id: String = pose[0]
 		if (only != "" and id != only) or (not poses.is_empty() and not pose[1] in poses):
 			continue

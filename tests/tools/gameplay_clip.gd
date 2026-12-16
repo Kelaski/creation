@@ -139,6 +139,9 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 	if _gun["weapon"] == "shotgun":
 		await _moves_shells(part, at)
 		return
+	if _gun["weapon"] == "sniper":
+		await _moves_bolt(part, at)
+		return
 	if _gun["weapon"] != "gl":
 		await _moves_magazine(part, at)
 		return
@@ -236,6 +239,39 @@ func _moves_magazine(part: String, at: Vector3) -> void:
 	await _wait(2.9)
 	await _hold(&"fire", 0.4)
 	await _wait(0.6)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
+	_stop()
+
+
+## The same for the sniper: every shot leads into its reload.
+func _moves_bolt(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	for i: int in 2:
+		await _tap(&"fire")
+		await _wait(3.2)
+	if _beside:
+		(_main.get_node(RELAY) as InspectRelay).req_inspect()
+	else:
+		_p.view_model.inspect()
+	await _wait(3.5)
+	_goal.x += PI
+	await _wait(0.4)
+	await _hold(&"move_forward", 1.5)
+	_goal.x += PI
+	await _wait(0.6)
+	Input.action_press(&"ads")
+	await _wait(0.7)
+	await _tap(&"fire")
+	await _wait(0.3)
+	Input.action_release(&"ads")
+	await _wait(3.1)
 	var wav: AudioStreamWAV = _record.get_recording()
 	_record.set_recording_active(false)
 	if wav != null:
@@ -344,7 +380,7 @@ func _process(delta: float) -> void:
 	_p.input.pitch = lerpf(_p.input.pitch, _goal.y, k)
 	if _beside:
 		var chest: Vector3 = _p.visuals.global_position + Vector3.UP * 1.25
-		_chase.look_at_from_position(chest + Basis(Vector3.UP, _p.input.yaw) * BESIDE, chest)
+		_chase.look_at_from_position(chest + Basis(Vector3.UP, _p.input.yaw) * (BESIDE * Vector3(-1.0 if _gun["weapon"] == "sniper" else 1.0, 1.0, 1.0)), chest)  # the sniper from its bolt's side
 		_chase.make_current()
 
 

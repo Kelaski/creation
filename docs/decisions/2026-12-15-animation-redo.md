@@ -33,6 +33,10 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | Shotgun between shots | **The pump and the bolt go back and home again after every shot, and the spent shell flies out as the pump comes back**, not with the shot (`WeaponModel.EJECT_BEAT`). Completes the shotgun half of "which guns" in `2026-12-08-rifle-action-casings.md` | the casings decision; the timing is mine | keter sees it |
 | Shotgun draw and inspect | Draw: swung up, caught by the front hand, racked. Inspect: a look along the spare shells, then swung over and the pump drawn back for a look in the port | mine | keter sees it |
 | The shotgun's roll on other players | **The full roll, as you see it** (was cut to 30%) | "others see the same", round 1 | — |
+| Sniper reload | **Swung over in front of you, muzzle up and to the right, so its bolt and open port face you**: the bolt thrown open and the spent case flies out, a round brought up on two fingers with the thumb on top and pressed into the port, the bolt slammed home, the handle slapped down, the gun flung back. Same 2.5 s. Replaces lying rolled on its left side, where the scope hid the port. Rejected: upright at the hip (the scope still covers the port) | mine, from keter's "more immersive and impactful" and the reference clips | keter sees it |
+| Hand on the bolt | **The knob turns in the palm**: the hand follows it but keeps its own angle (`ViewHands.TURNS_IN_PALM`), the cuff always toward your elbow | same request as "Hands on the guns" | keter sees it |
+| Sniper draw and inspect | Draw: heaved up, caught by the front hand, the bolt handle slapped down. Inspect: a look along the spare rounds on the stock, then swung over and the bolt eased back on the chambered round | mine | keter sees it |
+| The sniper on other players | **Same timing, hits, bolt and round, but tipped up instead of swung across** (`WorldModel.LONG`): the long stock would go through their chest | mine, the one exception to "others see the same" | keter sees it |
 
 ## Open / deferred
 

@@ -14,6 +14,7 @@ const SOUNDS_USED: Array[String] = [
 	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
 	"ar_grab", "ar_rip", "ar_fling", "ar_seat", "ar_slap", "ar_rack", "ar_bolt", "ar_draw",
 	"sg_flip", "sg_shell", "sg_seat", "sg_grab", "sg_pump_back", "sg_pump_home", "sg_rack", "sg_draw",
+	"sn_flip", "sn_lift", "sn_back", "sn_round", "sn_press", "sn_home", "sn_lock", "sn_grab", "sn_draw", "sn_slide",
 	"gl_open", "gl_dump", "gl_thump", "gl_rattle", "gl_shove", "gl_click", "gl_close", "gl_draw", "gl_spin",
 	"hit", "head", "kill", "hurt", "warp", "explosion",
 ]

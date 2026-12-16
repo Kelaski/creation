@@ -111,6 +111,15 @@ const _CLIP_BASE: Vector3 = Vector3(0.004, -0.137, -0.052)  ## the palm under it
 const _CLIP_BACK: Vector3 = Vector3(0.0, -0.34, -0.08)  ## and drawn back for the slap
 const _CHARGE_HOLD: Vector3 = Vector3(0.024, 0.0, 0.0)  ## on the rifle's charging handle
 const _BOLT_HOLD: Vector3 = Vector3(0.069, -0.022, 0.0215)  ## on the bolt handle's knob
+const _ROUND_HOLD: Vector3 = Vector3(0.0, 0.0, 0.006)  ## a rifle round between fingertips and thumb, its tip out ahead
+## The sniper swung over to load: up in front of you, muzzle to the right, its bolt and port facing you.
+const _OVER: Vector3 = Vector3(-0.055, 0.064, -0.11)
+const _OVER_TURN: Vector3 = Vector3(13, -45, 6)
+## A fresh round's way in (offsets from its rest in the chamber): from below your view to the port's lip,
+## pressed down onto the bolt's line; the bolt pushes it home.
+const _ROUND_FETCH: Vector3 = Vector3(0.235, -0.34, 0.12)
+const _ROUND_LIP: Vector3 = Vector3(0.018, 0.026, 0.0)
+const _ROUND_IN: Vector3 = Vector3(0.0, 0.0, 0.0)
 const _SHELL_HOLD: Vector3 = Vector3(0.0, 0.0, 0.0123)  ## a shell between fingertips and thumb, its nose out ahead
 const _SHELL_PUSH: Vector3 = Vector3(0.0, 0.0, 0.037)  ## the thumb on its brass end, pushing it in
 const _CAN_HOLD: Vector3 = Vector3(0.0, -0.011, 0.034)  ## behind the launcher's can, its base in the palm
@@ -174,22 +183,22 @@ const RELOAD: Dictionary = {
 		"show": {&"Spare": [0.36, 0.62]},
 		"hands": {&"L": [[0.06, 0.635, "Spare", _CLIP_HOLD, &"mag_ar"], [0.635, 0.7, "Spare", _CLIP_BASE, &"base"]]},
 	},
+	# Swung over so its right side faces you, the bolt thrown open (the spent case flies out), a round brought
+	# up and pressed into the port with the thumb, the bolt slammed home and slapped down, the gun flung back.
 	"sniper": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 60)],
-			[0.7, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 60)], [0.74, Vector3(-0.03, 0.04, -0.13), Vector3(-6, 25, 62)],
-			[0.8, Vector3(-0.03, 0.035, -0.12), Vector3(-9, 25, 58)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Bolt": [[0.12, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(0, 0, 65)],
-			[0.3, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)],
-			[0.68, Vector3.ZERO, Vector3(0, 0, 65)], [0.74, Vector3.ZERO, Vector3.ZERO]],
-		# In from the right, down through the open port ahead of the pulled-back bolt face, seated on the
-		# bolt's axis, then pushed forward into the chamber as the bolt closes.
-		"Round": [[0.3, Vector3(0.08, 0.02, 0.075), Vector3(0, 0, -20)], [0.44, Vector3(0.024, 0.021, 0.075), Vector3(0, 0, -5)],
-			[0.52, Vector3(0.0, 0.0, 0.075), Vector3.ZERO], [0.62, Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
-			[0.68, Vector3(0.0, 0.0, 0.0), Vector3.ZERO]],
-		"show": {&"Round": [0.3, 0.68]},
-		# The right hand works the bolt, feeds the round in, closes the bolt.
-		"hands": {&"R": [[0.06, 0.3, "Bolt", _BOLT_HOLD, &"knob"], [0.3, 0.52, "Round", Vector3(0.0, 0.0, 0.026), &"cartridge"],
-			[0.56, 0.76, "Bolt", _BOLT_HOLD, &"knob"]]},
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.03, Vector3(0.0, -0.014, 0.014), Vector3(-5, 4, -8), &"whip"], [0.1, Vector3(-0.06, 0.076, -0.118), Vector3(18, -50, 12), &"slam"], [0.125, _OVER, _OVER_TURN, &"whip"],
+			[0.135, _OVER, _OVER_TURN], [0.16, Vector3(-0.055, 0.072, -0.108), Vector3(15, -45, 14), &"whip"], [0.18, Vector3(-0.055, 0.068, -0.11), Vector3(14, -45, 11)], [0.215, Vector3(-0.058, 0.056, -0.072), Vector3(21, -42, 8), &"whip"],
+			[0.27, Vector3(-0.055, 0.066, -0.115), Vector3(12, -46, 5)], [0.33, _OVER, _OVER_TURN], [0.5, Vector3(-0.055, 0.069, -0.108), Vector3(14.5, -47, 9)], [0.525, Vector3(-0.055, 0.068, -0.108), Vector3(14, -46, 8)],
+			[0.55, Vector3(-0.06, 0.05, -0.112), Vector3(9, -43, 1), &"slam"], [0.59, Vector3(-0.055, 0.066, -0.11), Vector3(14, -45, 7), &"whip"], [0.66, Vector3(-0.056, 0.062, -0.1), Vector3(15, -44, 6)],
+			[0.69, Vector3(-0.05, 0.068, -0.15), Vector3(8, -47, 5), &"slam"], [0.72, _OVER, _OVER_TURN, &"whip"], [0.73, _OVER, _OVER_TURN], [0.752, Vector3(-0.05, 0.048, -0.11), Vector3(9, -43, -5), &"slam"],
+			[0.785, _OVER, _OVER_TURN, &"whip"], [0.885, Vector3(0.004, -0.014, 0.01), Vector3(-5, 3, -9), &"slam"], [0.94, Vector3(-0.001, 0.004, -0.002), Vector3(1.5, -0.5, 3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+		"Bolt": [[0.135, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3.ZERO, Vector3(0, 0, 65), &"whip"], [0.18, Vector3.ZERO, Vector3(0, 0, 65)], [0.215, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65), &"whip"],
+			[0.66, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.69, Vector3.ZERO, Vector3(0, 0, 65), &"slam"], [0.73, Vector3.ZERO, Vector3(0, 0, 65)], [0.752, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"Round": [[0.235, Vector3(0.16, -0.18, 0.14), Vector3.ZERO], [0.285, _ROUND_FETCH, Vector3.ZERO], [0.3, _ROUND_FETCH, Vector3.ZERO], [0.435, Vector3(0.04, 0.036, 0.085), Vector3(-7, 0, 0), &"whip"], [0.515, _ROUND_LIP + Vector3(0.0, 0.0, 0.075), Vector3.ZERO],
+			[0.55, _ROUND_IN + Vector3(0.0, 0.0, 0.075), Vector3.ZERO, &"slam"], [0.66, _ROUND_IN + Vector3(0.0, 0.0, 0.075), Vector3.ZERO], [0.69, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"show": {&"Round": [0.295, 0.72]},
+		"hands": {&"R": [[0.05, 0.23, "Bolt", _BOLT_HOLD, &"knob"], [0.23, 0.495, "Round", _ROUND_HOLD, &"cartridge"], [0.495, 0.575, "Round", _ROUND_HOLD, &"cartridge_push"],
+			[0.575, 0.78, "Bolt", _BOLT_HOLD, &"knob"]]},
 	},
 }
 ## Per round of a round-by-round reload (shotgun shells, launcher grenades). The shotgun's hand
@@ -284,9 +293,9 @@ const HOLD_NARROW: Dictionary = {
 	"shotgun": [Vector3(-0.005, 0.0, -0.02), Vector3.ZERO],
 }
 ## Where a gun throws its spent casing out (m, the gun's frame); a gun not here throws none.
-const EJECT: Dictionary[String, Vector3] = {"ar": Vector3(0.034, 0.026, 0.0), "shotgun": Vector3(0.036, 0.0185, -0.05)}
+const EJECT: Dictionary[String, Vector3] = {"ar": Vector3(0.034, 0.026, 0.0), "shotgun": Vector3(0.036, 0.0185, -0.05), "sniper": Vector3(0.022, 0.05, 0.07)}
 ## Guns that throw it as their action is worked, not with the shot: the beat (BEATS) it leaves on.
-const EJECT_BEAT: Dictionary[String, String] = {"shotgun": "sg_pump_back"}
+const EJECT_BEAT: Dictionary[String, String] = {"shotgun": "sg_pump_back", "sniper": "sn_back"}
 ## Guns whose action the shot itself works: their CYCLE parts finish even when the last round starts
 ## the reload at once.
 const SELF_LOADING: Array[String] = ["ar"]
@@ -304,12 +313,15 @@ const CYCLE: Dictionary = {
 		"Pump": [[0.36, Vector3.ZERO, Vector3.ZERO], [0.43, Vector3(0.0, 0.0, 0.09), Vector3.ZERO, &"whip"], [0.53, Vector3(0.0, 0.0, 0.09), Vector3.ZERO], [0.59, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"Bolt": [[0.36, Vector3.ZERO, Vector3.ZERO], [0.43, Vector3(0.0, 0.0, 0.07), Vector3.ZERO, &"whip"], [0.53, Vector3(0.0, 0.0, 0.07), Vector3.ZERO], [0.59, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 	},
+	# Only seen when something refills the gun and the reload is skipped: the same stroke of the bolt, the gun tipped toward it.
 	"sniper": {
-		"gun": [[0.25, Vector3.ZERO, Vector3.ZERO], [0.42, Vector3(-0.02, 0.0, -0.05), Vector3(-2, 4, 10)], [0.66, Vector3.ZERO, Vector3.ZERO]],
-		"Bolt": [[0.26, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3.ZERO, Vector3(0, 0, 65)],
-			[0.44, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.54, Vector3.ZERO, Vector3(0, 0, 65)],
-			[0.62, Vector3.ZERO, Vector3.ZERO]],
-		"hands": {&"R": [[0.2, 0.62, "Bolt", _BOLT_HOLD, &"knob"]]},
+		"gun": [[0.08, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3(-0.045, 0.052, -0.09), Vector3(12, -36, 8), &"slam"], [0.22, Vector3(-0.042, 0.046, -0.085), Vector3(10, -34, 5), &"whip"], [0.26, Vector3(-0.042, 0.054, -0.083), Vector3(12, -34, 11), &"whip"],
+			[0.28, Vector3(-0.042, 0.052, -0.085), Vector3(11, -34, 9)], [0.33, Vector3(-0.045, 0.042, -0.055), Vector3(17, -32, 7), &"whip"], [0.42, Vector3(-0.044, 0.044, -0.06), Vector3(15, -33, 6)], [0.47, Vector3(-0.04, 0.05, -0.12), Vector3(6, -36, 5), &"slam"],
+			[0.51, Vector3(-0.042, 0.046, -0.085), Vector3(10, -34, 5), &"whip"], [0.54, Vector3(-0.04, 0.032, -0.085), Vector3(6, -32, -4), &"slam"], [0.58, Vector3(-0.042, 0.046, -0.085), Vector3(10, -34, 5), &"whip"],
+			[0.7, Vector3(0.003, -0.01, 0.008), Vector3(-4, 2, -6), &"slam"], [0.78, Vector3.ZERO, Vector3(1, 0, 2), &"whip"], [0.86, Vector3.ZERO, Vector3.ZERO]],
+		"Bolt": [[0.22, Vector3.ZERO, Vector3.ZERO], [0.26, Vector3.ZERO, Vector3(0, 0, 65), &"whip"], [0.28, Vector3.ZERO, Vector3(0, 0, 65)], [0.33, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65), &"whip"],
+			[0.42, Vector3(0.0, 0.0, 0.08), Vector3(0, 0, 65)], [0.47, Vector3.ZERO, Vector3(0, 0, 65), &"slam"], [0.51, Vector3.ZERO, Vector3(0, 0, 65)], [0.54, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+		"hands": {&"R": [[0.1, 0.58, "Bolt", _BOLT_HOLD, &"knob"]]},
 	},
 }
 const FLOURISH: Dictionary = {
@@ -325,6 +337,14 @@ const FLOURISH: Dictionary = {
 ## turns it makes, each in x.
 const SHOWS: Dictionary[StringName, Dictionary] = {
 	&"draw": {
+		"sniper": {
+			"time": 0.7,
+			# Heaved up from your right side, long barrel high, caught by the front hand; the bolt handle slapped down.
+			"gun": [[0.0, Vector3(0.05, -0.34, 0.06), Vector3(38, -14, 30)], [0.44, Vector3(-0.014, 0.022, -0.02), Vector3(-6, 3, -12), &"slam"], [0.58, Vector3(-0.02, 0.016, -0.03), Vector3(5, -12, 8), &"whip"],
+				[0.65, Vector3(-0.02, 0.014, -0.03), Vector3(4, -11, 7)], [0.71, Vector3(-0.01, -0.014, -0.01), Vector3(-3, -5, -8), &"slam"], [0.84, Vector3(0.0, 0.004, 0.002), Vector3(1.5, 0, 3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"Bolt": [[0.0, Vector3.ZERO, Vector3(0, 0, 65)], [0.65, Vector3.ZERO, Vector3(0, 0, 65)], [0.705, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+			"hands": {&"L": [[0.0, 0.22, "", Vector3(-0.12, -0.3, -0.2), &"fore_sniper"]], &"R": [[0.4, 0.76, "Bolt", _BOLT_HOLD, &"knob"]]},
+		},
 		"shotgun": {
 			"time": 0.64,
 			# Swung up from your right side, muzzle high, caught by the pump and racked.
@@ -388,6 +408,20 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 		},
 	},
 	&"inspect": {
+		"sniper": {
+			"time": 3.0,
+			# A look along its left side and the spare rounds in their loops, then swung over, the bolt eased back
+			# on the chambered round for a look and shoved home.
+			"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.11, Vector3(-0.17, 0.075, -0.2), Vector3(9, 40, -16), &"whip"], [0.35, Vector3(-0.19, 0.085, -0.2), Vector3(12, 47, -22)],
+				[0.45, _OVER, Vector3(15, -48, 12), &"slam"], [0.49, _OVER, _OVER_TURN, &"whip"], [0.54, Vector3(-0.055, 0.068, -0.108), Vector3(15, -45, 11)], [0.6, Vector3(-0.056, 0.064, -0.09), Vector3(17, -45, 10)],
+				[0.745, Vector3(-0.054, 0.069, -0.088), Vector3(18, -48, 14)], [0.775, Vector3(-0.05, 0.066, -0.145), Vector3(8, -46, 6), &"slam"], [0.8, _OVER, _OVER_TURN, &"whip"], [0.82, Vector3(-0.05, 0.048, -0.11), Vector3(9, -43, -4), &"slam"],
+				[0.85, _OVER, _OVER_TURN, &"whip"], [0.93, Vector3(0.003, -0.01, 0.008), Vector3(-4, 2, -7), &"slam"], [1.0, Vector3.ZERO, Vector3.ZERO]],
+			"Bolt": [[0.51, Vector3.ZERO, Vector3.ZERO], [0.545, Vector3.ZERO, Vector3(0, 0, 65), &"whip"], [0.56, Vector3.ZERO, Vector3(0, 0, 65)], [0.62, Vector3(0.0, 0.0, 0.055), Vector3(0, 0, 65)],
+				[0.745, Vector3(0.0, 0.0, 0.058), Vector3(0, 0, 65)], [0.772, Vector3.ZERO, Vector3(0, 0, 65), &"slam"], [0.8, Vector3.ZERO, Vector3(0, 0, 65)], [0.82, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+			"show": {&"Round": [0.5, 0.8]},
+			"Round": [[0.56, Vector3.ZERO, Vector3.ZERO], [0.62, Vector3(0.0, 0.0, 0.05), Vector3.ZERO], [0.745, Vector3(0.0, 0.0, 0.053), Vector3.ZERO], [0.772, Vector3.ZERO, Vector3.ZERO, &"slam"]],
+			"hands": {&"R": [[0.44, 0.855, "Bolt", _BOLT_HOLD, &"knob"]]},
+		},
 		"shotgun": {
 			"time": 2.8,
 			# A look along the spare shells on its left side, then swung over and the pump drawn back for a look in the port.
@@ -450,6 +484,13 @@ const BEATS: Dictionary[String, Dictionary] = {
 			[0.85, "sg_grab", Vector2(-0.3, 0.8)], [0.878, "sg_pump_back", Vector2(0.6, 0.4)], [0.932, "sg_pump_home", Vector2(-1.4, -0.7)]],
 		&"draw": [[0.1, "sg_draw", Vector2.ZERO], [0.48, "sg_rack", Vector2(0.2, 0.3)], [0.655, "sg_pump_home", Vector2(-0.6, -0.4)]],
 		&"inspect": [[0.46, "sg_grab", Vector2(0.0, 0.5)], [0.59, "sg_rack", Vector2.ZERO], [0.772, "sg_pump_home", Vector2(-0.6, 0.5)]],
+	},
+	"sniper": {
+		&"empty": [[0.1, "sn_flip", Vector2(0.4, -0.9)], [0.155, "sn_lift", Vector2(0.3, 0.3)], [0.213, "sn_back", Vector2(1.0, 0.4)], [0.47, "sn_round", Vector2.ZERO],
+			[0.548, "sn_press", Vector2(-0.7, 0.3)], [0.688, "sn_home", Vector2(-1.3, -0.7)], [0.75, "sn_lock", Vector2(-1.0, 0.5)], [0.885, "sn_grab", Vector2(-0.5, 0.7)]],
+		&"cycle": [[0.255, "sn_lift", Vector2(0.2, 0.2)], [0.33, "sn_back", Vector2(0.6, 0.3)], [0.468, "sn_home", Vector2(-0.9, -0.5)], [0.54, "sn_lock", Vector2(-0.6, 0.3)]],
+		&"draw": [[0.1, "sn_draw", Vector2.ZERO], [0.44, "sn_grab", Vector2(-0.3, 0.4)], [0.703, "sn_lock", Vector2(-0.8, 0.4)]],
+		&"inspect": [[0.45, "sn_grab", Vector2(0.0, 0.5)], [0.54, "sn_lift", Vector2.ZERO], [0.61, "sn_slide", Vector2.ZERO], [0.77, "sn_home", Vector2(-0.8, 0.4)], [0.818, "sn_lock", Vector2(-0.4, 0.3)]],
 	},
 	"gl": {
 		&"full": [[0.095, "gl_open", Vector2(0.4, -0.9)], [0.2, "gl_dump", Vector2(0.5, 0.0)], [0.35, "gl_thump", Vector2(-1.0, 0.4)],
@@ -617,6 +658,9 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 				vis = vis or (t >= float(win[0]) and t < float(win[1]))
 		if hide.has(name) and t >= float(hide[name][0]) and t < float(hide[name][1]):
 			vis = false
+		var seen: Dictionary = show.get("show", {}) as Dictionary
+		if seen.has(name):
+			vis = show_t >= float(seen[name][0]) and show_t < float(seen[name][1])
 		p.visible = vis
 	var rounds := model.get_node_or_null(^"Mag/Rounds") as Node3D
 	if rounds != null:  # an emptied magazine shows none; the new one in your hand does

@@ -32,6 +32,8 @@ const GROUP_OF: Dictionary = {
 	"ar_grab": "handling_soft", "ar_draw": "handling_soft",
 	"sg_flip": "handling_soft", "sg_shell": "handling_soft", "sg_grab": "handling_soft", "sg_draw": "handling_soft",
 	"sg_seat": "handling", "sg_pump_back": "handling", "sg_pump_home": "handling", "sg_rack": "handling",
+	"sn_flip": "handling_soft", "sn_round": "handling_soft", "sn_grab": "handling_soft", "sn_draw": "handling_soft", "sn_slide": "handling_soft",
+	"sn_lift": "handling", "sn_back": "handling", "sn_press": "handling", "sn_home": "handling", "sn_lock": "handling",
 	"gl_open": "handling", "gl_dump": "handling", "gl_thump": "handling", "gl_shove": "handling", "gl_close": "handling",
 	"gl_rattle": "handling_soft", "gl_click": "handling_soft", "gl_draw": "handling_soft", "gl_spin": "handling_soft",
 	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
@@ -80,6 +82,9 @@ func _ready() -> void:
 	var own := RandomNumberGenerator.new()  # its own dice, so no other sound changes
 	own.seed = 47
 	_rifle(own)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 61
+	_sniper(dice)
 	streams["hit"] = _tap(rng, 1100.0, 0.05, 0.45)
 	streams["head"] = _tap(rng, 1700.0, 0.06, 0.5)
 	streams["kill"] = _bell(1250.0, 1.1, 0.5)
@@ -363,6 +368,26 @@ func _shotgun(rng: RandomNumberGenerator) -> void:
 	# "Shick": home, and the bolt locking.
 	streams["sg_pump_home"] = _layer(_layer(_clank(rng, 620.0, 0.15, 0.8, 0.9), _thud(rng, 0.13, 92.0)), _clank(rng, 2100.0, 0.05, 0.5, 0.7), 0.025)
 	streams["sg_draw"] = _layer(_whoosh(rng, 0.2), _clank(rng, 950.0, 0.08, 0.3, 0.3), 0.11)
+
+
+## The sniper being worked (WeaponModel.BEATS): one long, heavy steel bolt in a machined tube, and big brass rounds.
+func _sniper(rng: RandomNumberGenerator) -> void:
+	streams["sn_flip"] = _layer(_whoosh(rng, 0.24), _layer(_thud(rng, 0.09, 115.0), _clank(rng, 780.0, 0.07, 0.3, 0.3)), 0.14)
+	# The handle snapping up out of its notch.
+	streams["sn_lift"] = _layer(_clank(rng, 1750.0, 0.06, 0.6, 0.7), _thud(rng, 0.06, 180.0), 0.012)
+	# The bolt ripped back into its stop, then the case ringing as it leaves.
+	var back: AudioStreamWAV = _layer(_whoosh(rng, 0.1), _clank(rng, 980.0, 0.08, 0.5, 0.9), 0.02)
+	back = _layer(back, _layer(_clank(rng, 430.0, 0.15, 0.8, 0.9), _thud(rng, 0.11, 100.0)), 0.05)
+	streams["sn_back"] = _layer(back, _clank(rng, 3300.0, 0.12, 0.3, 0.2), 0.09)
+	streams["sn_slide"] = _layer(_whoosh(rng, 0.2), _clank(rng, 900.0, 0.08, 0.35, 0.8), 0.1)
+	# Brass touching the port's lip, then snapped down onto steel.
+	streams["sn_round"] = _clank(rng, 2700.0, 0.06, 0.4, 0.3)
+	streams["sn_press"] = _layer(_layer(_thud(rng, 0.1, 125.0), _clank(rng, 1500.0, 0.08, 0.55, 0.6)), _clank(rng, 2600.0, 0.05, 0.4, 0.4), 0.02)
+	# Home: the heaviest hit of them all, then the handle slapped down.
+	streams["sn_home"] = _layer(_layer(_whoosh(rng, 0.06), _clank(rng, 840.0, 0.07, 0.5, 0.9)), _layer(_clank(rng, 380.0, 0.18, 0.9, 0.9), _thud(rng, 0.16, 78.0)), 0.035)
+	streams["sn_lock"] = _layer(_layer(_clank(rng, 620.0, 0.12, 0.8, 0.8), _thud(rng, 0.11, 95.0)), _clank(rng, 2000.0, 0.05, 0.5, 0.6), 0.015)
+	streams["sn_grab"] = _layer(_thud(rng, 0.1, 125.0), _clank(rng, 680.0, 0.07, 0.35, 0.4))
+	streams["sn_draw"] = _layer(_whoosh(rng, 0.26), _clank(rng, 760.0, 0.08, 0.3, 0.3), 0.14)
 
 
 ## The launcher being worked (WeaponModel.BEATS): scrap iron, tin cans and a heavy drum.

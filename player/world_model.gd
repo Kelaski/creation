@@ -28,7 +28,12 @@ const FIST_GRIPS: Dictionary[StringName, Array] = {
 }
 ## Holds where the fist follows its forearm, not the gun: the gun is rolled over while shells go in, and
 ## a hand turned with it would fold its wrist.
-const STRAIGHT: Array[StringName] = [&"shell", &"shell_push"]
+const STRAIGHT: Array[StringName] = [&"shell", &"shell_push", &"knob", &"cartridge", &"cartridge_push"]
+## The sniper is as long as its holder is wide: swung across the view as in first person, its stock would go
+## through the chest. On others it tips up further instead, its muzzle a little to the left, the stock outside.
+const LONG: Array[String] = ["sniper"]
+const LONG_TIP: float = 1.5  ## times the view's pitch
+const LONG_TURN: float = 0.3  ## times the view's turn, always to the left
 ## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
 const CARRY_DELAY: float = 0.2
 const CARRY_EASE: float = 5.0
@@ -222,6 +227,9 @@ func _animate(delta: float) -> void:
 	})))
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
+	if _built in LONG:
+		pos.x = maxf(pos.x, 0.0)
+		rot = Vector3(rot.x * LONG_TIP, absf(rot.y) * LONG_TURN, rot.z)
 	var k: float = _kick * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
 	pos.z += k * kick_back
 	rot.x += deg_to_rad(k * kick_pitch_deg)

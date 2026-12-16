@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _aim()
 	await _abilities()
 	await _loading()
+	await _bolting()
 	await _copies()
 	await _own_body()
 	_finish()
@@ -252,6 +253,53 @@ func _loading() -> void:
 	_check(bend < 45.0, "loading the shotgun the left wrist is never folded (%.0f degrees)" % bend)
 	_check(off < 0.03, "...and the hand is on the shell (%.1f cm off)" % (off * 100.0))
 	await _frames(30)
+
+
+## Reloading the sniper the right wrist stays nearly straight, the hand on the bolt and the round.
+func _bolting() -> void:
+	_reset()
+	var w: PlayerWeapon = _p.weapon
+	w.weapon_id = "sniper"
+	w.ammo = 0
+	await _frames(30)
+	var hand: int = _sk.find_bone("hand_r")
+	var forearm: int = _sk.find_bone("forearm_r")
+	var along: Vector3 = _sk.get_bone_global_rest(hand).origin - _sk.get_bone_global_rest(forearm).origin
+	var bend: float = 0.0
+	var off: float = 0.0
+	var rest: float = _stock_gap()
+	var gap: float = INF
+	var turned: float = 0.0
+	var still: Basis = _p.world_model.gun_transform().basis.orthonormalized()
+	for i: int in 150:
+		w.reloading = w.reload_duration() * (1.0 - float(i) / 150.0)
+		await _frames(1)
+		gap = minf(gap, _stock_gap())
+		turned = maxf(turned, rad_to_deg(still.get_rotation_quaternion().angle_to(_p.world_model.gun_transform().basis.orthonormalized().get_rotation_quaternion())))
+		var t: float = float(i) / 150.0
+		if not (t > 0.12 and t < 0.22 or t > 0.44 and t < 0.55 or t > 0.64 and t < 0.77):
+			continue
+		var f: Transform3D = _pose.final[forearm]
+		var h: Transform3D = _pose.final[hand]
+		bend = maxf(bend, rad_to_deg((f.basis * along).angle_to(h.basis * along)))
+		off = maxf(off, (h * PlayerPose.FIST[&"R"]).distance_to(_p.world_model.gun_transform() * _p.world_model.hand_point(&"R")))
+	w.reloading = 0.0
+	_check(bend < 45.0, "reloading the sniper the right wrist is never folded (%.0f degrees)" % bend)
+	_check(off < 0.03, "...and the hand is on the bolt and the round (%.1f cm off)" % (off * 100.0))
+	_check(gap > rest - 0.15, "...the stock stays out of the body (%.2f, at rest %.2f)" % [gap, rest])
+	_check(turned > 18.0, "...and the gun is still seen to be swung up (%.0f degrees)" % turned)
+	await _frames(30)
+
+
+## How near the sniper's stock comes to the middle of the body: 1 is the chest's skin (an oval 34 by 24 cm round the spine).
+func _stock_gap() -> float:
+	var chest: Vector3 = (_pose.final[_sk.find_bone("chest")] as Transform3D).origin
+	var gun: Transform3D = _p.world_model.gun_transform()
+	var least: float = INF
+	for i: int in 9:
+		var at: Vector3 = gun * Vector3(0.0, -0.02, 0.15 + 0.03 * i) - chest
+		least = minf(least, Vector2(at.x / 0.17, at.z / 0.12).length())
+	return least
 
 
 func _copies() -> void:
