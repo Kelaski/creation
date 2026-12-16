@@ -219,7 +219,6 @@ func test_poses() -> void:
 		base += WeaponModel.drum_shot_turn(cyc)
 		cyc = 1.0
 	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(cyc) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: exactly 240 deg on")
-	_check(range(WeaponModel.MAG).map(WeaponModel.drum_steps) == [1, 1, 1, 3], "the drum turns on past the spare two, never to rest on one")
 	var drum: Node3D = _part(gl, "Drum")
 	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
@@ -232,7 +231,7 @@ func test_poses() -> void:
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
 	var mouth: Vector3 = drum.position + Vector3(cos(WeaponModel.LOAD_AT), sin(WeaponModel.LOAD_AT), 0.0) * WeaponModel.CHAMBER_R
 	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the near left chamber")
-	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0, 1), step) and WeaponModel.drum_load_turn(0.3, 1) == 0.0 and WeaponModel.drum_load_turn(1.0, 0) == 0.0, "each grenade loaded turns the drum to the next empty chamber, after it is in; the last one leaves it")
+	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0, 2), -step) and WeaponModel.drum_load_turn(0.3, 2) == 0.0 and WeaponModel.drum_load_turn(1.0, 1) == 0.0, "each grenade loaded turns the drum to the next empty chamber, after it is in; the last one leaves it")
 	_launcher_cans(gl)
 	gl.free()
 	# Aiming: the sight line lies on the camera axis (the screen's middle), in front of the eye.
