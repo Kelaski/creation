@@ -91,6 +91,11 @@ func _ready() -> void:
 	for p: Gore.Piece in all.gore._pieces:
 		var mesh: ArrayMesh = (p.node.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		_check(mesh.get_surface_count() == 2 and mesh.surface_get_format(0) == mesh.surface_get_format(1), "%s is closed with blood where it was cut" % p.node.name)
+	var verts: int = 0
+	for p: Gore.Piece in all.gore._pieces:
+		verts += ((p.node.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_array_len(0)
+	var of_body: int = (_victim.visuals.body_mesh().mesh as ArrayMesh).surface_get_array_len(0)
+	_check(verts < of_body * 1.5, "each with only its own part of the body's points (%d of %d)" % [verts, of_body])
 	_check(all.gore.drop_count() > 50, "with blood (%d drops)" % all.gore.drop_count())
 	var hp: float = _combat.hp_of(1)
 	for i: int in 60:
@@ -106,7 +111,7 @@ func _ready() -> void:
 			_check(absf((p.node.global_basis * p.along).normalized().y) < 0.3, "%s lies down" % p.node.name)
 	for i: int in 60 * 9:
 		await get_tree().physics_frame
-	_check(all.gore.piece_count() == 0 and all.gore.drop_count() == 0 and all.gore.splat_count() == 0, "all of it goes away")
+	_check(all.gore.piece_count() == 0 and all.gore.drop_count() == 0 and all.gore.splat_count() == 0 and all.gore.find_children("*", "Skeleton3D", true, false).is_empty(), "all of it goes away")
 	_cutting()
 	_packing()
 	_finish()
