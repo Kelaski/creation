@@ -34,8 +34,12 @@ func _ready() -> void:
 	add_child(gore)
 
 
-## Cuts the body ahead of its first deaths, one cut a frame: each takes longer than a frame should.
+## Makes what `p`'s first death needs ahead of it: their burned skin, and the cut body (the same for
+## everyone), one cut a frame, as each takes longer than a frame should.
 func prepare(p: Player) -> void:
+	var skin := p.visuals.skin() as BaseMaterial3D
+	if skin != null:
+		Gore.burned(skin)
 	var mesh: MeshInstance3D = p.visuals.body_mesh()
 	if mesh == null or _prepared == mesh.mesh:
 		return

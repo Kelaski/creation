@@ -25,6 +25,7 @@ func _ready() -> void:
 	_victim.input.set_multiplayer_authority(2)
 	_victim.visuals.set_color(Color.ORANGE)
 	_combat.register(_victim)
+	_check(_victim.visuals.skin().has_meta(&"burned"), "a new player's burned skin is ready before any grenade")
 	_id = _combat.id_of(_victim)
 	_combat.ragdolls.burst.connect(func(_v: int, _at: Vector3) -> void: _bursts += 1)
 	await _sniper_head()
@@ -179,6 +180,25 @@ func _launcher() -> void:
 	for p: Gore.Piece in _combat.ragdolls.gore._pieces:
 		mean += p.velocity / _pieces()
 	_check(mean.y > 4.0 and mean.x < -0.5, "...thrown high, away from the blast (%s)" % mean)
+	var gore: Gore = _combat.ragdolls.gore
+	var burned: Array[Material] = _scorched()
+	_check(burned.size() > 1 and burned.size() <= 3 and not _victim.visuals.skin() in burned, "...burned in a few shades (%d)" % burned.size())
+	_check(gore.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "no flying piece casts a shadow")
+	_check(gore.find_children("*", "Skeleton3D", true, false).size() == 1, "one body's bits share one frozen pose (%d)" % gore.find_children("*", "Skeleton3D", true, false).size())
+	await _again(8.0)
+	_combat.hurt(_id, 1, 1000.0, false, "gl")
+	_check(_scorched().all(func(m: Material) -> bool: return m in burned), "the next grenade makes no new materials")
+
+
+## The different skins on the flying pieces.
+func _scorched() -> Array[Material]:
+	var out: Array[Material] = []
+	for p: Gore.Piece in _combat.ragdolls.gore._pieces:
+		for n: Node in p.node.find_children("*", "MeshInstance3D", true, false):
+			var m: Material = (n as MeshInstance3D).get_surface_override_material(0)
+			if not m in out:
+				out.append(m)
+	return out
 
 
 func _rifle() -> void:

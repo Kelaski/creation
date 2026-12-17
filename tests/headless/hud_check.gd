@@ -651,6 +651,14 @@ func _ffa_bar() -> void:
 	sc.note_kill(8, 7)
 	order = bar.tiles().map(func(t: PlayerTile) -> int: return t.peer_id)
 	_check(order == [8, 7, me], "the tiles reorder when the scores change (%s)" % [order])
+	var same: Array[PlayerTile] = bar.tiles()
+	var shown: String = same[0].kills_label.text
+	for i: int in 9:
+		sc.note_kill(8, 7)
+	_check(same[0].kills_label.text == shown, "nine kills at once: the tiles wait for the next frame")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(same[0].kills_label.text == str(sc.kills_of(8)) and bar.tiles() == same, "...then the same tiles show them all (%s)" % same[0].kills_label.text)
 	_hud.ffa_match = null
 	_hud.bind(_p)
 	_check(not bar.visible, "no match: hidden again")

@@ -20,6 +20,7 @@ const BITS: Dictionary[StringName, Array] = {
 }
 const CHUNKS: int = 6  ## a burst head flies apart in
 const EYE: float = 0.036  ## m
+const BURNS: Array[float] = [0.58, 0.7, 0.82]  ## how far to SCORCH, for each shade a burned piece can be
 const SCORCH: Color = Color(0.07, 0.06, 0.055)
 const BLOOD: Color = Color(0.55, 0.02, 0.03)
 const CENSORED: Color = Color(0.94, 0.94, 0.92)  ## blood with GameSettings.censor_blood
@@ -38,8 +39,19 @@ const SPLAT_PX: int = 160
 @export var drop_speed: float = 8.0
 
 
+## A body's skeleton frozen as it was drawn, shared by all the pieces that came off it then; gone with
+## the last of them.
+class Frozen:
+	var skeleton: Skeleton3D
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(skeleton):
+			skeleton.queue_free()
+
+
 class Piece:
 	var node: Node3D
+	var pose: Frozen  ## null: it has no bones (an eye)
 	var at: Vector3
 	var velocity: Vector3
 	var spin_axis: Vector3
@@ -132,14 +144,14 @@ func kill(body: Ragdoll, top: Ragdoll, how: DeathStyle, dice: int) -> void:
 			_pop_head(body, how.push)
 			_bleed(body, &"neck", up, 1.5, 85.0, 5.0)
 		DeathStyle.Kind.HEAD_OFF:
-			var head: Piece = _throw_piece(body, &"head", PIECES[&"head"], meshes_of(body, PIECES)[&"head"], body.center())
+			var head: Piece = _throw_piece(body, &"head", PIECES[&"head"], meshes_of(body, PIECES)[&"head"], body.center(), _freeze(body))
 			head.velocity = how.push * 1.6 + up * 4.5
 			head.spin = 18.0
 			_spray(head.at, how.push.normalized(), 18)
 			_bleed(body, &"neck", up, 1.2, 70.0, 4.0)
 		DeathStyle.Kind.LIMB, DeathStyle.Kind.RIDDLED:
 			var first: StringName = PIECES[how.limb][0]
-			var limb: Piece = _throw_piece(body, how.limb, PIECES[how.limb], meshes_of(body, PIECES)[how.limb], body.center())
+			var limb: Piece = _throw_piece(body, how.limb, PIECES[how.limb], meshes_of(body, PIECES)[how.limb], body.center(), _freeze(body))
 			limb.velocity = limb.velocity * 0.5 + how.push * (0.8 if how.kind == DeathStyle.Kind.LIMB else 0.4) + up * 2.0
 			_spray(body.drawn(first), how.push.normalized(), 22)
 			var stump: Vector3 = (body.rest_of(PIECES[how.limb][1]).origin - body.rest_of(first).origin).normalized()
@@ -170,10 +182,11 @@ func blow_up(body: Ragdoll, dice: int, wall: Vector3 = Vector3.ZERO, normal: Vec
 func _burst(body: Ragdoll, groups: Dictionary[StringName, Array], push: Vector3, power: float, scorched: bool) -> void:
 	var middle: Vector3 = body.center()
 	var meshes: Dictionary = meshes_of(body, groups)
+	var pose: Frozen = _freeze(body)
 	for piece: StringName in groups:
 		if piece in body.gone:
 			continue
-		var p: Piece = _throw_piece(body, piece, groups[piece], meshes[piece], middle)
+		var p: Piece = _throw_piece(body, piece, groups[piece], meshes[piece], middle, pose)
 		p.velocity = p.velocity * power * _rng.randf_range(0.8, 1.2) + push * _rng.randf_range(0.6, 1.3)
 		if scorched:
 			_scorch(p)
@@ -194,9 +207,10 @@ func _pop_head(body: Ragdoll, push: Vector3) -> void:
 	var bone: int = sk.find_bone(&"head")
 	var put: Transform3D = sk.global_transform * sk.get_bone_global_pose(bone) * sk.get_bone_global_rest(bone).affine_inverse()
 	var middle: Vector3 = put * (sk.get_bone_global_rest(bone).origin + Vector3(0.0, 0.09, -0.02))
+	var pose: Frozen = _freeze(body)
 	for c: Array in chunks(body.whole, body.body_mesh.skin, sk):
 		var at: Vector3 = put * (c[1] as Vector3)
-		var p: Piece = _throw(body, c[0] as ArrayMesh, at, "Chunk")
+		var p: Piece = _throw(body, c[0] as ArrayMesh, at, "Chunk", pose)
 		p.velocity = (at - middle).normalized() * _rng.randf_range(3.5, 6.5) + push * _rng.randf_range(0.3, 1.0) + Vector3.UP * _rng.randf_range(2.0, 4.5)
 		p.radius = 0.05
 	for side: float in [-1.0, 1.0]:
@@ -211,6 +225,7 @@ func _pop_head(body: Ragdoll, push: Vector3) -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = ball
 			mi.position = part[2]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			eye.add_child(mi)
 		var p := Piece.new()
 		p.velocity = put.basis * Vector3(side * 2.2, 0.0, -1.0) + push * 0.35 + Vector3.UP * _rng.randf_range(5.0, 7.0)
@@ -265,9 +280,22 @@ func _scorch(p: Piece) -> void:
 		var mi := n as MeshInstance3D
 		var skin := mi.get_surface_override_material(0) as BaseMaterial3D
 		if skin != null:
-			var burned := skin.duplicate() as BaseMaterial3D
-			burned.albedo_color = skin.albedo_color.lerp(SCORCH, _rng.randf_range(0.55, 0.85))
-			mi.set_surface_override_material(0, burned)
+			mi.set_surface_override_material(0, burned(skin)[_rng.randi() % BURNS.size()])
+
+
+## `skin` in each of BURNS, made once for each skin (Ragdolls.prepare: before its first grenade).
+static func burned(skin: BaseMaterial3D) -> Array[BaseMaterial3D]:
+	if not skin.has_meta(&"burned"):  # kept on the skin itself, so they go when it goes
+		var made: Array[BaseMaterial3D] = []
+		for i: int in BURNS.size():
+			made.append(skin.duplicate() as BaseMaterial3D)
+		skin.set_meta(&"burned", made)
+	var shades: Array[BaseMaterial3D] = skin.get_meta(&"burned")
+	for i: int in BURNS.size():
+		var m: BaseMaterial3D = shades[i]
+		m.albedo_color = skin.albedo_color.lerp(SCORCH, BURNS[i])  # the color can have changed since
+		m.emission = skin.emission
+	return shades
 
 
 func piece_count() -> int:
@@ -287,13 +315,13 @@ func _direction(up: float) -> Vector3:
 	return (v + Vector3.UP * up).normalized()
 
 
-func _throw_piece(body: Ragdoll, piece: StringName, bones: Array, mesh: ArrayMesh, middle: Vector3) -> Piece:
+func _throw_piece(body: Ragdoll, piece: StringName, bones: Array, mesh: ArrayMesh, middle: Vector3, pose: Frozen) -> Piece:
 	var sk: Skeleton3D = body.skeleton
 	var mid := Vector3.ZERO
 	for b: StringName in bones:
 		mid += sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin
 	mid /= bones.size()
-	var p: Piece = _throw(body, mesh, mid, String(piece).to_pascal_case())
+	var p: Piece = _throw(body, mesh, mid, String(piece).to_pascal_case(), pose)
 	var out: Vector3 = mid - middle
 	out = (out.normalized() if out.length() > 0.05 else _direction(0.5)) + _direction(0.6) * 0.5 + Vector3.UP * 0.7
 	p.velocity = out.normalized() * piece_speed * _rng.randf_range(0.8, 1.25)
@@ -306,25 +334,34 @@ func _throw_piece(body: Ragdoll, piece: StringName, bones: Array, mesh: ArrayMes
 	return p
 
 
-## A cut piece of `body`, frozen as it was drawn, on its way from `at`; its velocity is the caller's.
-func _throw(body: Ragdoll, mesh: ArrayMesh, at: Vector3, called: String) -> Piece:
+## `body`'s pose as it is drawn now.
+func _freeze(body: Ragdoll) -> Frozen:
 	var sk: Skeleton3D = body.skeleton
+	var f := Frozen.new()
+	f.skeleton = Skeleton3D.new()
+	for i: int in sk.get_bone_count():
+		f.skeleton.add_bone(sk.get_bone_name(i))
+		f.skeleton.set_bone_rest(i, sk.get_bone_global_rest(i))
+		f.skeleton.set_bone_pose(i, sk.get_bone_global_pose(i))
+	add_child(f.skeleton)
+	return f
+
+
+## A cut piece of `body` in `pose`, on its way from `at`; its velocity is the caller's. It casts no
+## shadow: at night every lamp near would draw each of a fight's hundred pieces again.
+func _throw(body: Ragdoll, mesh: ArrayMesh, at: Vector3, called: String, pose: Frozen) -> Piece:
 	var node := Node3D.new()
 	var p := Piece.new()
+	p.pose = pose
 	_add(p, node, at, called)
-	var posed := Skeleton3D.new()  # frozen in the pose it was drawn in
-	for i: int in sk.get_bone_count():
-		posed.add_bone(sk.get_bone_name(i))
-		posed.set_bone_rest(i, sk.get_bone_global_rest(i))
-		posed.set_bone_pose(i, sk.get_bone_global_pose(i))
-	node.add_child(posed)
-	posed.global_transform = sk.global_transform
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.skin = body.body_mesh.skin
 	mi.extra_cull_margin = 2.0
-	posed.add_child(mi)
-	mi.skeleton = ^".."
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	mi.global_transform = body.skeleton.global_transform
+	mi.skeleton = mi.get_path_to(pose.skeleton)
 	mi.set_surface_override_material(0, body.body_mesh.get_surface_override_material(0))
 	return p
 
@@ -631,14 +668,44 @@ static func cut(mesh: Mesh, skin: Skin, sk: Skeleton3D, groups: Dictionary[Strin
 	return out
 
 
+## `index` (triangles) of `arrays` as a mesh of its own, with only the points it uses.
 static func _piece_mesh(arrays: Array, index: PackedInt32Array, per: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var flags: int = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0
 	var skin: Array = []
 	skin.resize(Mesh.ARRAY_MAX)
-	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
-		skin[kind] = arrays[kind]
-	skin[Mesh.ARRAY_INDEX] = index
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var now_at := PackedInt32Array()  # the body's point -> this mesh's
+	now_at.resize(verts.size())
+	now_at.fill(-1)
+	var v_out := PackedVector3Array()
+	var n_out := PackedVector3Array()
+	var u_out := PackedVector2Array()
+	var b_out := PackedInt32Array()
+	var w_out := PackedFloat32Array()
+	var i_out := PackedInt32Array()
+	i_out.resize(index.size())
+	for i: int in index.size():
+		var v: int = index[i]
+		if now_at[v] < 0:
+			now_at[v] = v_out.size()
+			v_out.append(verts[v])
+			n_out.append(normals[v])
+			u_out.append(uvs[v])
+			for k: int in per:
+				b_out.append(bones[v * per + k])
+				w_out.append(weights[v * per + k])
+		i_out[i] = now_at[v]
+	skin[Mesh.ARRAY_VERTEX] = v_out
+	skin[Mesh.ARRAY_NORMAL] = n_out
+	skin[Mesh.ARRAY_TEX_UV] = u_out
+	skin[Mesh.ARRAY_BONES] = b_out
+	skin[Mesh.ARRAY_WEIGHTS] = w_out
+	skin[Mesh.ARRAY_INDEX] = i_out
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin, [], {}, flags)
 	var cap: Array = _caps(arrays, index, per)
 	if not cap.is_empty():
