@@ -21,6 +21,9 @@ const PIVOT_REST: Vector3 = Vector3(0.0, 1.30, -0.02)
 const FIST: Dictionary[StringName, Vector3] = {&"R": Vector3(-0.053, 0.003, -0.022), &"L": Vector3(0.0447, -0.010, -0.023)}
 ## How far the gun comes in at full `tuck` (the aim's frame: down and back to the chest).
 const TUCK: Vector3 = Vector3(0.0, -0.05, 0.11)
+## How the upper body carries a weapon that isn't just shouldered: [tipped back (degrees) against its
+## weight, turned (degrees, left shoulder forward) before a swing, and how far round a swing throws it].
+const STANCE: Dictionary[String, Array] = {"gl": [6.0, 0.0, 0.0], "bat": [4.0, 38.0, 46.0]}
 const STRAIGHT_STEPS: int = 4  ## rounds to settle a fist that follows its forearm
 const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
 
@@ -28,6 +31,11 @@ const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
 ## forward out of it (m). The head keeps looking along the aim.
 @export var side_on_deg: float = 44.0
 @export var shoulder_reach: float = 0.06
+## How far `thrust` turns the chest (degrees).
+@export var thrust_deg: float = 34.0
+## How far the hardest hit tips the chest, and how far a head shot snaps the head on top of it (degrees).
+@export var jerk_deg: float = 40.0
+@export var snap_deg: float = 46.0
 ## Aim pitch shown (radians, up positive), kept short of straight up and down.
 @export var max_pitch_deg: float = 80.0
 ## The arms never stretch quite straight: this share of their length at most.
@@ -39,6 +47,9 @@ var left_weight: float = 1.0  ## 1: the left hand holds the gun; 0: the clip has
 var right_weight: float = 1.0
 var left_reach: float = 0.0  ## 0..1: the left hand leaves the gun and reaches for `left_reach_at`
 var left_reach_at: Vector3 = Vector3.ZERO  ## skeleton space (a grapple's hook, a Magnet's target)
+var thrust: float = 0.0  ## 0..1: the left shoulder thrown in behind a hand gesture (Magnet, UAV)
+var jerk: Vector2 = Vector2.ZERO  ## a hit's push, 1 at the hardest (x right, y back; the body's frame)
+var snap: Vector2 = Vector2.ZERO  ## the head's own, from a head shot
 var tuck: float = 0.0  ## 0..1: the gun pulled in against the chest (Hider's huddle)
 var world_model: WorldModel  ## the held gun: placed here, and its hand holds read
 ## Every bone's final global pose this frame (what the body was drawn with): PlayerVisuals builds
@@ -91,6 +102,20 @@ func _process_modification_with_delta(_delta: float) -> void:
 	for b: StringName in AIM_SHARE:
 		_turn(sk, b, Basis(Vector3.RIGHT, p * AIM_SHARE[b]))
 	var aim := Basis(Vector3.RIGHT, p)
+	var stance: Array = STANCE.get(world_model.held(), [0.0, 0.0, 0.0]) if world_model != null else [0.0, 0.0, 0.0]
+	var carried: float = minf(left_weight, right_weight) * (1.0 - left_reach) * (1.0 - tuck)
+	var back: float = deg_to_rad(stance[0] as float) * carried
+	if back > 0.0:
+		_turn(sk, &"chest", Basis(Vector3.RIGHT, back))
+		_turn(sk, &"neck", Basis(Vector3.RIGHT, -back))
+	if jerk != Vector2.ZERO:
+		var tip: Vector3 = _tip(jerk) * deg_to_rad(jerk_deg)
+		_turn(sk, &"spine", _by(tip * 0.5))
+		_turn(sk, &"chest", _by(tip * 0.5))
+		_turn(sk, &"neck", _by(tip * -0.4))  # the head stays behind a little
+	if snap != Vector2.ZERO:
+		_turn(sk, &"neck", _by(_tip(snap) * deg_to_rad(snap_deg) * 0.4))
+		_turn(sk, &"head", _by(_tip(snap) * deg_to_rad(snap_deg) * 0.6))
 	var hang: Vector3 = pivot()  # before the shoulders turn: the gun doesn't go with them
 	var side: float = (left_weight * (1.0 - left_reach) * (1.0 - tuck)) if world_model != null and world_model.two_handed() else 0.0
 	if side > 0.0:
@@ -103,6 +128,17 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var arm: Transform3D = sk.get_bone_global_pose(_idx[&"upperarm_l"])
 		arm.origin += aim * Vector3(0.0, 0.0, -shoulder_reach * side)
 		sk.set_bone_global_pose(_idx[&"upperarm_l"], arm)
+	var coil: float = deg_to_rad(lerpf(stance[1] as float, -(stance[2] as float), world_model.swung())) * carried if stance[1] != 0.0 else 0.0
+	if coil != 0.0:
+		_turn(sk, &"spine", Basis(Vector3.UP, -coil * 0.4))
+		_turn(sk, &"chest", Basis(Vector3.UP, -coil * 0.6))
+		_turn(sk, &"neck", Basis(Vector3.UP, coil * 0.5))
+		_turn(sk, &"head", Basis(Vector3.UP, coil * 0.5))
+	if thrust > 0.0:
+		var by: float = deg_to_rad(thrust_deg) * thrust
+		_turn(sk, &"spine", Basis(Vector3.UP, -by * 0.4))
+		_turn(sk, &"chest", Basis(Vector3.UP, -by * 0.6))
+		_turn(sk, &"head", Basis(Vector3.UP, by))
 	if world_model != null:
 		world_model.transform = Transform3D(aim, hang) * Transform3D(Basis.IDENTITY, TUCK * tuck - PIVOT_REST)
 		for h: StringName in SIDES:
@@ -113,6 +149,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 	for i: int in final.size():
 		final[i] = sk.get_bone_global_pose(i)
 	posed = true
+
+
+## The axis a push (x right, y back) tips the body about, as long as the push.
+static func _tip(push: Vector2) -> Vector3:
+	return Vector3.UP.cross(Vector3(push.x, 0.0, push.y))
+
+
+static func _by(turn: Vector3) -> Basis:
+	var a: float = turn.length()
+	return Basis(turn / a, a) if a > 0.0001 else Basis.IDENTITY
 
 
 ## Turns a bone (and so everything below it) about its own joint, in skeleton space.

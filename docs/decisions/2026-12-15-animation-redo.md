@@ -45,4 +45,4 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 
 ## Open / deferred
 
-- What body clips change: settled when the guns are done.
+- Body clips: settled in `2026-12-17-body-animations.md`.

@@ -28,6 +28,15 @@ extends Node3D
 ## How fast a bump of the view (a hard hit while you work the gun) springs back: gone in about 5 / this s.
 @export var bump_spring: float = 18.0
 
+## Dead: the view pulls back this far (m) from your body, this fast (s), looking this much further down.
+@export var watch_distance: float = 2.4
+@export var watch_time: float = 0.45
+@export var watch_pitch_deg: float = -18.0
+@export var watch_drop_deg: float = 12.0  ## and this much lower still, so the body shows above the death panel
+
+var _watched: Callable  ## () -> Vector3: the middle of your dead body (watch)
+var _watch_at: Vector3 = Vector3.ZERO  ## its last place: kept once it has blown up
+var _watch_t: float = -1.0  ## s since the view let go of your eyes; < 0: it is in them
 var _player: Player
 var _local: bool = false
 var _tilt: float = 0.0
@@ -86,6 +95,45 @@ func _process(delta: float) -> void:
 	_dip = move_toward(_dip, 0.0, land_dip_recover * delta)
 	_dip_now = SmoothDamp.step(_dip_now, _dip, land_dip_ease, delta)
 	position.y = motor.tuning.eye_stand - _drop.x - _dip_now.x
+	_watch_body(delta)
+
+
+## Your body went down: the view pulls back and watches `middle` () until you are alive again. You
+## can still look around it.
+func watch(middle: Callable) -> void:
+	if _local:
+		_watched = middle
+		_watch_at = middle.call()
+		_watch_t = 0.0
+
+
+func watching() -> bool:
+	return _watch_t >= 0.0
+
+
+func _watch_body(delta: float) -> void:
+	if _watch_t < 0.0:
+		return
+	if _player.life.alive and _watch_t > 0.3:  # the death itself can arrive a moment after the body
+		_watch_t = -1.0
+		camera.transform = Transform3D.IDENTITY
+		return
+	_watch_t += delta
+	if _watched.is_valid():
+		_watch_at = _watched.call()
+	var pitch: float = clampf(_player.input.pitch + deg_to_rad(watch_pitch_deg), deg_to_rad(-80.0), deg_to_rad(20.0))
+	var look := Basis(Vector3.UP, _player.input.yaw) * Basis(Vector3.RIGHT, pitch)
+	var middle: Vector3 = _watch_at + Vector3.UP * 0.35
+	var back: Vector3 = look.z * watch_distance
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(middle, middle + look.z * (watch_distance + 0.25), Combat.MASK_WALLS))
+	if not hit.is_empty():
+		back = look.z * maxf(middle.distance_to(hit.position) - 0.25, 0.3)
+	var k: float = smoothstep(0.0, 1.0, minf(_watch_t / watch_time, 1.0))
+	look = look * Basis(Vector3.RIGHT, -deg_to_rad(watch_drop_deg))
+	camera.global_transform = Transform3D(
+			Basis(global_basis.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), k)),
+			global_position.lerp(middle + back, k))
 
 
 ## Knocks the view by `deg` at its most (x up, y roll to the left) and lets it spring back. Only what

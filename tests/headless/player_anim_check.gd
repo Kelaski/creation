@@ -29,6 +29,7 @@ func _ready() -> void:
 	await _air()
 	await _aim()
 	await _abilities()
+	await _hits()
 	await _loading()
 	await _bolting()
 	await _copies()
@@ -161,15 +162,64 @@ func _aim() -> void:
 				var d: float = fist.distance_to(wm.gun_transform() * wm.hand_point(h))
 				_check(d < 0.02, "%s, aiming %.1f: hand %s holds it (%.1f cm off)" % [id, pitch, h, d * 100.0])
 	_p.motor.pitch = 0.0
+	# Each stance is the weapon's own: the launcher low at the hip, the bat over a coiled chest.
+	var chest: int = _sk.find_bone("chest")
+	_p.weapon.weapon_id = "ar"
 	await _frames(30)
+	var rifle: float = wm.gun_transform().origin.y
+	_p.weapon.weapon_id = "gl"
+	await _frames(30)
+	_check(wm.gun_transform().origin.y < rifle - 0.05, "the launcher hangs lower than the rifle (%.2f, %.2f)" % [wm.gun_transform().origin.y, rifle])
+	_p.weapon.weapon_id = "bat"
+	await _frames(30)
+	var coiled: float = (_pose.final[chest].basis * Vector3.FORWARD).x
+	_check(coiled > 0.3, "the bat: the chest coiled to the right (%.2f)" % coiled)
 	_p.weapon.shot_count += 1  # the bat, last: the fists stay on it through the swing
 	var off: float = 0.0
+	var through: float = 1.0
 	for i: int in 90:
 		await _frames(1)
+		through = minf(through, (_pose.final[chest].basis * Vector3.FORWARD).x)
 		for h: StringName in [&"R", &"L"]:
 			off = maxf(off, (_pose.final[_sk.find_bone("hand" + PlayerPose.SIDES[h])] * PlayerPose.FIST[h]).distance_to(wm.gun_transform() * wm.hand_point(h)))
 	_check(off < 0.04, "swinging the bat, both hands stay on it (%.1f cm off)" % (off * 100.0))
+	_check(through < -0.2, "...and the chest is thrown round with it (%.2f)" % through)
 	_p.weapon.weapon_id = was
+
+
+## A hit jerks the body away from where it came from, harder for a bigger one, and it is over quickly.
+func _hits() -> void:
+	_reset()
+	await _frames(40)
+	var chest: int = _sk.find_bone("chest")
+	var head: int = _sk.find_bone("head")
+	var still: Vector3 = _pose.final[head].origin
+	var up: Vector3 = _pose.final[chest].basis.y
+	var ahead: Vector3 = _p.global_position - _p.global_basis.z * 5.0
+	_an.flinch(ahead, 60.0, false)
+	await _frames(4)
+	var back: float = _pose.final[head].origin.z - still.z
+	_check(back > 0.06, "shot from the front: knocked back (%.2f m)" % back)
+	await _frames(50)
+	_check(_pose.final[chest].basis.y.angle_to(up) < 0.05, "...and upright again after (%.2f)" % _pose.final[chest].basis.y.angle_to(up))
+	_an.flinch(_p.global_position + _p.global_basis.x * 5.0, 60.0, false)
+	await _frames(4)
+	_check(_pose.final[head].origin.x - still.x < -0.06, "shot from the right: knocked to the left (%.2f m)" % (_pose.final[head].origin.x - still.x))
+	await _frames(50)
+	_an.flinch(ahead, 8.0, false)
+	await _frames(4)
+	var small: float = _pose.final[head].origin.z - still.z
+	_check(small > 0.01 and small < back * 0.7, "a small hit: a small jerk (%.2f m)" % small)
+	await _frames(50)
+	for i: int in 12:  # a whole burst
+		_an.flinch(ahead, 60.0, true)
+		await _frames(2)
+	var lean: float = rad_to_deg(_pose.final[chest].basis.y.angle_to(up))
+	_check(lean < 42.0, "a burst never folds the body over (%.0f degrees)" % lean)
+	await _frames(60)
+	_an.flinch(ahead, 0.0, false)
+	await _frames(4)
+	_check(absf(_pose.final[head].origin.z - still.z) < 0.02, "a hit the Bubble soaked: no jerk")
 
 
 func _abilities() -> void:
@@ -215,7 +265,15 @@ func _abilities() -> void:
 		var out: Vector3 = _pose.final[hand].origin - _pose.final[shoulder].origin
 		_check(_pose.left_reach > 0.9 and out.z < -0.35, "%s: the left hand held out ahead (%.2f m)" % [path.get_file().get_basename(), -out.z])
 		await _frames(60)
-		_check(_pose.left_reach < 0.05, "...and back after")
+		_check(_pose.left_reach < 0.05 and _pose.thrust < 0.05, "...and back after")
+	for path: String in ["res://abilities/active/uav.tres", "res://abilities/active/bubble.tres"]:
+		s.active = load(path) as Ability
+		s.active_use_count += 1
+		await _frames(15)
+		var up: Vector3 = _pose.final[hand].origin - _pose.final[shoulder].origin
+		_check(_pose.left_reach > 0.9 and up.y > 0.35, "%s: the left arm thrown up (%.2f m)" % [path.get_file().get_basename(), up.y])
+		await _frames(60)
+		_check(_pose.left_reach < 0.05 and _pose.thrust < 0.05, "...and back after")
 	# Phantom and Hider: hunched while they run.
 	s.phasing = 2.0
 	await _frames(30)
