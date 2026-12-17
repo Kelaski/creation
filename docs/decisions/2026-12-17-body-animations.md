@@ -28,4 +28,4 @@ scene after 3 seconds".
 - The bat's "head" hit is for looks only: the swing aimed within 16 cm of the head's middle. Damage is the same.
 - An Interlink partner who dies of the link falls plainly: no weapon touched them.
 - UAV and Bubble had no body motion: **assumed** the left arm thrown up at the sky, the same length as the Magnet gesture. Waiting for keter's look at the round 3 clip.
-- Hit jerk and stances: **assumed** the strength (`PlayerPose.jerk_deg`, `snap_deg`), drawn only: the hitboxes stay put while the body leans. The launcher hangs at the hip, the bat sits over a coiled chest. Waiting for keter's look at the round 4 clip.
+- Hit jerk and stances: **assumed** the strength (`PlayerPose.jerk_deg`, `snap_deg`), drawn only: the hitboxes stay put while the body leans. The launcher hangs at the hip, the bat sits over a coiled chest. keter liked the round 4 clip ("this is beautiful"), so they stay.
