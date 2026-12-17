@@ -103,6 +103,14 @@ const CROSSHAIR_CODE_PREFIX: String = "XH1-"
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
 const SCALE_MIN: float = 0.5
+## The lamps' shadow texture, and how its quarters are cut up. Godot's own cut (bigger places for near lamps)
+## runs out of places at night, and 4.7 then draws such a lamp's shadow again every frame, moving or not.
+## Equal places never do: Low takes those, in a texture big enough that none is smaller than before.
+const LAMP_SHADOW_SIZES: Array[int] = [4096, 4096, 8192]
+const LAMP_SHADOW_PLACES: Array[Array] = [
+	[Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16],
+	[Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64],
+]
 ## Shadow quality presets (low, medium, high): shadow atlas size and soft-shadow filter. Medium is
 ## Godot's default, what the game looked like before this setting existed.
 const SHADOW_SIZES: Array[int] = [2048, 4096, 8192]
@@ -667,7 +675,9 @@ static func apply_video() -> void:
 	apply_ui_scale()
 	if not root.size_changed.is_connected(apply_ui_scale):
 		root.size_changed.connect(apply_ui_scale)
-	root.positional_shadow_atlas_size = SHADOW_SIZES[shadows]
+	root.positional_shadow_atlas_size = LAMP_SHADOW_SIZES[shadows]
+	for quarter: int in 4:
+		root.set_positional_shadow_atlas_quadrant_subdiv(quarter, LAMP_SHADOW_PLACES[0 if shadows == 0 else 1][quarter])
 	MoverShadows.refresh(root.get_tree())
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[shadows], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)

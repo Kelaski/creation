@@ -11,5 +11,8 @@ shines through walls and Low players see into dark corners). Then, of the two, p
 | Rejected: lamp shadows off on Low | Not built | Light through walls is an edge |
 | Rejected: no player shadows past 20 m on Medium and High | Not built | keter wants the looks kept |
 
+Low also gets a bigger lamp shadow texture with equal places (`GameSettings.LAMP_SHADOW_PLACES`): Godot 4.7
+draws a lamp again every frame once its own layout runs out of places. About 24 MB more video memory.
+
 At night this takes the bodies' moon shadows too: Godot sets shadow casting per object, not per light.
 It follows Shadow quality, so a Custom preset with low shadows gets it as well.
