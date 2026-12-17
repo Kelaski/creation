@@ -28,6 +28,8 @@ const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
 ## forward out of it (m). The head keeps looking along the aim.
 @export var side_on_deg: float = 44.0
 @export var shoulder_reach: float = 0.06
+## How far `thrust` turns the chest (degrees).
+@export var thrust_deg: float = 34.0
 ## Aim pitch shown (radians, up positive), kept short of straight up and down.
 @export var max_pitch_deg: float = 80.0
 ## The arms never stretch quite straight: this share of their length at most.
@@ -39,6 +41,7 @@ var left_weight: float = 1.0  ## 1: the left hand holds the gun; 0: the clip has
 var right_weight: float = 1.0
 var left_reach: float = 0.0  ## 0..1: the left hand leaves the gun and reaches for `left_reach_at`
 var left_reach_at: Vector3 = Vector3.ZERO  ## skeleton space (a grapple's hook, a Magnet's target)
+var thrust: float = 0.0  ## 0..1: the left shoulder thrown in behind a hand gesture (Magnet, UAV)
 var tuck: float = 0.0  ## 0..1: the gun pulled in against the chest (Hider's huddle)
 var world_model: WorldModel  ## the held gun: placed here, and its hand holds read
 ## Every bone's final global pose this frame (what the body was drawn with): PlayerVisuals builds
@@ -103,6 +106,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var arm: Transform3D = sk.get_bone_global_pose(_idx[&"upperarm_l"])
 		arm.origin += aim * Vector3(0.0, 0.0, -shoulder_reach * side)
 		sk.set_bone_global_pose(_idx[&"upperarm_l"], arm)
+	if thrust > 0.0:
+		var by: float = deg_to_rad(thrust_deg) * thrust
+		_turn(sk, &"spine", Basis(Vector3.UP, -by * 0.4))
+		_turn(sk, &"chest", Basis(Vector3.UP, -by * 0.6))
+		_turn(sk, &"head", Basis(Vector3.UP, by))
 	if world_model != null:
 		world_model.transform = Transform3D(aim, hang) * Transform3D(Basis.IDENTITY, TUCK * tuck - PIVOT_REST)
 		for h: StringName in SIDES:

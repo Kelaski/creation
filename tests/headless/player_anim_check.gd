@@ -215,7 +215,15 @@ func _abilities() -> void:
 		var out: Vector3 = _pose.final[hand].origin - _pose.final[shoulder].origin
 		_check(_pose.left_reach > 0.9 and out.z < -0.35, "%s: the left hand held out ahead (%.2f m)" % [path.get_file().get_basename(), -out.z])
 		await _frames(60)
-		_check(_pose.left_reach < 0.05, "...and back after")
+		_check(_pose.left_reach < 0.05 and _pose.thrust < 0.05, "...and back after")
+	for path: String in ["res://abilities/active/uav.tres", "res://abilities/active/bubble.tres"]:
+		s.active = load(path) as Ability
+		s.active_use_count += 1
+		await _frames(15)
+		var up: Vector3 = _pose.final[hand].origin - _pose.final[shoulder].origin
+		_check(_pose.left_reach > 0.9 and up.y > 0.35, "%s: the left arm thrown up (%.2f m)" % [path.get_file().get_basename(), up.y])
+		await _frames(60)
+		_check(_pose.left_reach < 0.05 and _pose.thrust < 0.05, "...and back after")
 	# Phantom and Hider: hunched while they run.
 	s.phasing = 2.0
 	await _frames(30)

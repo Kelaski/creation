@@ -49,9 +49,11 @@ const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle", &"dou
 @export var phantom_hunch: float = 1.0
 @export var hider_hunch: float = 0.65
 @export var hunch_speed: float = 5.0
-## Magnet and Interlink: the open left hand is held out toward the target this long (s), this far.
+## Magnet and Interlink: the open left hand is punched out toward the target, UAV and Bubble: up at the
+## sky. How long it takes (s), how far the hand goes (m), and when it is all the way out (s).
 @export var cast_time: float = 0.6
 @export var cast_reach: float = 0.75
+@export var cast_punch: float = 0.14
 
 var _tree: AnimationTree
 var _pose: PlayerPose
@@ -61,6 +63,7 @@ var _slots: AbilitySlots
 var _skeleton: Skeleton3D
 var _uses: int = 0
 var _cast_t: float = 0.0
+var _cast_up: bool = false  ## thrown up at the sky, not at a target
 var _hunch: float = 0.0
 var _state: StringName = &""
 var _jumps: int = 0
@@ -196,8 +199,8 @@ func _process(delta: float) -> void:
 	_abilities(delta)
 
 
-## What the abilities add: the left arm thrown at a grapple's hook or held out for a Magnet or an
-## Interlink, Warp's dash, and the hunch of Phantom's prowl and Hider's huddle.
+## What the abilities add: the left arm thrown at a grapple's hook or thrown out for a Magnet or an
+## Interlink and up for a UAV or a Bubble, Warp's dash, and the hunch of Phantom's prowl and Hider's huddle.
 func _abilities(delta: float) -> void:
 	if _slots == null:
 		return
@@ -207,8 +210,13 @@ func _abilities(delta: float) -> void:
 			_tree.set("parameters/dash/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 		elif _slots.active is MagnetAbility or _slots.active is InterlinkAbility:
 			_cast_t = cast_time
+			_cast_up = false
+		elif _slots.active is UavAbility or _slots.active is BubbleAbility:
+			_cast_t = cast_time
+			_cast_up = true
 	_cast_t = maxf(0.0, _cast_t - delta)
 	var reach: float = 0.0
+	var thrust: float = 0.0
 	if _slots.grapple_state != AbilitySlots.GrappleState.NONE:
 		var tip: Vector3 = _slots.grapple_point
 		if _slots.grapple_state == AbilitySlots.GrappleState.FLYING:
@@ -216,9 +224,14 @@ func _abilities(delta: float) -> void:
 		_pose.left_reach_at = _skeleton.global_transform.affine_inverse() * tip
 		reach = 1.0
 	elif _cast_t > 0.0:
-		var p: float = clampf(_motor.pitch, -1.2, 1.2)
-		_pose.left_reach_at = Vector3(-0.22, 1.36, 0.0) + Basis(Vector3.RIGHT, p) * Vector3(0.0, 0.0, -cast_reach)
+		# Wound up at the shoulder, punched out a little too far, then held.
+		var since: float = cast_time - _cast_t
+		var out: float = lerpf(0.35, 1.12, smoothstep(0.0, cast_punch, since)) - 0.12 * smoothstep(cast_punch, cast_punch + 0.12, since)
+		var p: float = 1.35 if _cast_up else clampf(_motor.pitch, -1.2, 1.2)
+		_pose.left_reach_at = Vector3(-0.22, 1.36, 0.0) + Basis(Vector3.RIGHT, p) * Vector3(0.0, 0.0, -cast_reach * out)
 		reach = 1.0
+		thrust = smoothstep(0.0, cast_punch, since) - 0.45 * smoothstep(cast_punch, cast_punch + 0.15, since)
+	_pose.thrust = move_toward(_pose.thrust, thrust, hand_speed * 1.5 * delta)
 	_pose.left_reach = move_toward(_pose.left_reach, reach, hand_speed * delta)
 	var hunch: float = 0.0
 	if _slots.phasing > 0.0:

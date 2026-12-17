@@ -11,6 +11,7 @@ extends Node
 ## --rounds records it reloaded one at a time after one, two and three shots;
 ## --deaths records ragdoll deaths: one through your own eyes, then three from the side (shot, blown up, headshot);
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
+## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
 ## --body records how the body moves, from the side and then from the front: standing, runs every way, crouching.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
@@ -31,6 +32,7 @@ var _junk: bool = false
 var _rounds: bool = false
 var _body: bool = false
 var _air: bool = false  ## --moves
+var _abilities: bool = false
 var _deaths: bool = false
 var _watch_at: Vector3 = Vector3.INF  ## --deaths: what the standing camera looks at
 var _body_from: Vector3 = Vector3.ZERO  ## --body: the camera from your chest (your heading's frame)
@@ -62,6 +64,7 @@ func _ready() -> void:
 		_body = _body or a == "--body"
 		_deaths = _deaths or a == "--deaths"
 		_air = _air or a == "--moves"
+		_abilities = _abilities or a == "--abilities"
 		if a == "--moves":
 			_gun["passive"] = "double_jump"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
@@ -101,14 +104,18 @@ func _ready() -> void:
 		_watch_body()
 		for how: String in ["shotgun", "blast", "sniper"]:
 			await _die(how, at)
-	elif _air:
+	elif _air or _abilities:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
 			d.global_position.y -= 50.0  # out of the way
 		_watch_body()
 		_body = true  # the camera rides along
 		_goal.x = _open_way(at)
-		for move: String in ["slide", "jump", "wall"]:
-			await _move_about(move, at)
+		if _abilities:
+			for id: String in ["grapple", "rocket_jump", "warp", "phantom", "mantle", "uav", "magnet"]:
+				await _use(id, at)
+		else:
+			for move: String in ["slide", "jump", "wall"]:
+				await _move_about(move, at)
 	elif _body:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
 			d.global_position.y -= 50.0  # out of the way
@@ -383,10 +390,76 @@ func _open_way(at: Vector3) -> float:
 	return best.x
 
 
+## One ability used (or a ledge climbed), seen from the side and a little ahead.
+func _use(id: String, at: Vector3) -> void:
+	_goal.y = 0.0
+	var fwd := Basis(Vector3.UP, _goal.x)
+	var across := Basis(Vector3.UP, _goal.x + PI / 2.0)
+	var wall: StaticBody3D
+	if id == "mantle":
+		wall = _wall(at + fwd * Vector3(0.0, -0.75, -5.0), across, 2.6)  # its top 1.75 m up
+	elif id == "grapple":
+		wall = _wall(at + fwd * Vector3(0.0, 9.0, -17.0), across)
+	_body_from = Vector3(-2.3, 0.35, -3.3)
+	if id == "mantle":
+		_body_from = Vector3(3.8, 0.5, 0.4)
+	elif id == "magnet" or id == "uav":
+		_body_from = Vector3(-2.2, 0.2, -2.8)
+	if id != "mantle":
+		Lobby.req_loadout.rpc(_gun["weapon"], id, _gun["passive"])  # training hands it over at once
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, id, true)
+	await _wait(4.0)  # spawn protection
+	_start(id)
+	_record.set_recording_active(true)
+	await _wait(0.3)
+	match id:
+		"grapple":
+			_goal.y = deg_to_rad(24.0)
+			await _wait(0.4)
+			Input.action_press(&"ability")
+			await _wait(1.3)
+			Input.action_release(&"ability")
+			await _wait(0.8)
+		"rocket_jump":
+			Input.action_press(&"move_forward")
+			await _tap(&"ability")
+			await _wait(0.4)
+			await _tap(&"jump")
+			await _wait(0.9)
+			Input.action_release(&"move_forward")
+			await _wait(1.0)
+		"warp", "phantom":
+			Input.action_press(&"move_forward")
+			await _wait(0.4)
+			await _tap(&"ability")
+			await _wait(1.0 if id == "warp" else 1.4)
+			Input.action_release(&"move_forward")
+			await _wait(0.5)
+		"mantle":
+			Input.action_press(&"move_forward")
+			await _wait(0.35)
+			Input.action_press(&"jump")
+			await _wait(1.0)
+			Input.action_release(&"jump")
+			await _wait(0.3)
+			Input.action_release(&"move_forward")
+			await _wait(0.3)
+		"magnet":
+			_p.visuals.animator().set(&"_cast_up", false)
+			_p.visuals.animator().set(&"_cast_t", _p.visuals.animator().cast_time)  # only the gesture: there is no teammate here to pull
+			await _wait(1.2)
+		_:
+			await _tap(&"ability")
+			await _wait(1.2)
+	_finish_part(id)
+	if wall != null:
+		wall.queue_free()
+
+
 ## A plain wall to run along, standing in the street.
-func _wall(at: Vector3, facing: Basis) -> StaticBody3D:
+func _wall(at: Vector3, facing: Basis, length: float = 13.0) -> StaticBody3D:
 	var box := BoxMesh.new()
-	box.size = Vector3(0.4, 5.0, 13.0)
+	box.size = Vector3(0.4, 5.0, length)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = Color(0.62, 0.58, 0.52)
 	box.material = paint

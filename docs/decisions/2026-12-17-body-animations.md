@@ -21,3 +21,4 @@ scene after 3 seconds".
 
 - How long stains stay: **assumed** about 10 s, then they fade.
 - When the burst comes: 3 s, the same moment a free-for-all respawn takes you away, so you miss your own. Asked keter about 2.5 s.
+- UAV and Bubble had no body motion: **assumed** the left arm thrown up at the sky, the same length as the Magnet gesture. Waiting for keter's look at the round 3 clip.
