@@ -11,7 +11,11 @@ scene after 3 seconds".
 | Deaths | **A ragdoll simulated by the host, the same for everyone, that blows up in a bloody burst after 3 s.** Rejected: a hand-made fall (was recommended), nothing | keter | — |
 | Being hit | **A quick upper-body jerk others see**, looks only: aim and hits never move. Rejected: none | keter (recommended) | it hides who is aiming where |
 | Stances | **The same legs for every weapon, a different upper body for the launcher and the bat**. Rejected: one body for all; a full set per weapon | keter (recommended); tells them apart from far away | — |
+| What the burst does | **Looks only, it hurts and pushes nobody.** Rejected: a blast that does damage (every kill would leave a bomb behind) | keter (recommended) | — |
+| Bodies in the way | **Players and shots pass through them; shots and blasts still throw them around.** Rejected: solid bodies (cover) | keter (recommended) | — |
+| What you see when you die | **The camera pulls back and watches your own body until it bursts.** In free-for-all the 3 s respawn comes as it bursts. Rejected: the view staying where you died | keter (recommended) | — |
+| Turning the blood off | **It can't be turned off.** Rejected: a setting that swaps it for scrap and dust (was recommended) | keter | — |
 
 ## Open / deferred
 
-- Ragdolls: whether the burst hurts, what the body does to living players, how the blood looks, what you see when you die (asked 2026-12-17).
+- How the blood and the burst look: keter picks from sketches before it is built.
