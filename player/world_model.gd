@@ -34,6 +34,8 @@ const LONG: Array[String] = ["sniper"]
 const LONG_TIP: float = 1.5  ## times the view's pitch
 const LONG_TURN: float = 0.3  ## times the view's turn, always to the left
 const LONG_AHEAD: float = 0.11  ## m: the view holds it farther off to keep the screen clear, past the arm's reach
+## The launcher is too heavy to shoulder: it hangs at the hip (m from hold_position).
+const LOW: Dictionary[String, Vector3] = {"gl": Vector3(-0.01, -0.09, 0.1)}
 ## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
 const CARRY_DELAY: float = 0.2
 const CARRY_EASE: float = 5.0
@@ -153,6 +155,19 @@ func near_point(h: StringName) -> Vector3:
 	return hand_point(h) if _built == "bat" or _moved(h) else NEAR[h]
 
 
+## The weapon in hand ("" before the first).
+func held() -> String:
+	return _built
+
+
+## How far round a bat swing has thrown the body: 0 coiled, 1 all the way through (on CYCLE's times).
+func swung() -> float:
+	if _built != "bat":
+		return 0.0
+	var c: float = _cycle()
+	return smoothstep(0.02, 0.12, c) * (1.0 - smoothstep(0.28, 0.6, c))
+
+
 ## Whether the gun is held out in front with the left hand far along it (all but the bat).
 func two_handed() -> bool:
 	return _built != "" and _built != "bat"
@@ -241,7 +256,7 @@ func _animate(delta: float) -> void:
 	if _built == "bat":
 		pos += BAT_REST
 		rot += (WeaponModel.HIP["bat"][1] as Vector3) * (PI / 180.0)
-	_model.position = hold_position + pos
+	_model.position = hold_position + (LOW.get(_built, Vector3.ZERO) as Vector3) + pos
 	_model.rotation = rot
 	_travel(off[2] as Dictionary, delta)
 
@@ -294,7 +309,7 @@ func _at(b: Array) -> Vector3:
 	if part == "" or _model == null:
 		return off
 	if part == String(ViewHands.VIEW):  # off the gun: as far from the gun's rest as in their own view
-		var rest: Vector3 = hold_position + (BAT_REST if _built == "bat" else Vector3.ZERO)
+		var rest: Vector3 = hold_position + (LOW.get(_built, BAT_REST if _built == "bat" else Vector3.ZERO) as Vector3)
 		return _model.transform.affine_inverse() * (rest + off - (WeaponModel.HIP[_built][0] as Vector3))
 	var p := _model.get_node_or_null(NodePath(part)) as Node3D
 	return p.transform * off if p != null else off

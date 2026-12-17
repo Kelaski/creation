@@ -55,6 +55,15 @@ const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle", &"dou
 @export var cast_reach: float = 0.75
 @export var cast_punch: float = 0.14
 
+## A hit's jerk: the damage that gives the full one, the least any hit gives, how fast the body is
+## thrown into it and how fast it recovers (per second).
+@export var jerk_damage: float = 50.0
+@export var jerk_least: float = 0.3
+@export var jerk_rise: float = 60.0
+@export var jerk_fade: float = 8.0
+
+var _jolt: Vector2 = Vector2.ZERO  ## where the jerk is heading (PlayerPose.jerk chases it)
+var _whip: Vector2 = Vector2.ZERO  ## and the head's
 var _tree: AnimationTree
 var _pose: PlayerPose
 var _body: CharacterBody3D
@@ -196,7 +205,30 @@ func _process(delta: float) -> void:
 	_pose.pitch = _motor.pitch
 	_pose.legs_yaw = rotate_toward(_pose.legs_yaw, turn, legs_turn_speed * delta)
 	_pose.left_weight = move_toward(_pose.left_weight, 0.0 if st == &"mantle" else 1.0, hand_speed * delta)
+	_jerk(delta)
 	_abilities(delta)
+
+
+## A hit for `amount` from `from` (world space): the body jerks away from it, the head too if it was hit.
+func flinch(from: Vector3, amount: float, head: bool) -> void:
+	if _pose == null or _body == null or amount <= 0.0 or not is_processing():
+		return
+	var away: Vector3 = _body.global_basis.inverse() * (_body.global_position - from)
+	var push := Vector2(away.x, away.z)
+	push = push.normalized() if push.length() > 0.05 else Vector2(0.0, 1.0)  # your own blast, a fall: straight back
+	push *= clampf(amount / jerk_damage, jerk_least, 1.0)
+	_jolt = (_jolt + push).limit_length(1.0)
+	if head:
+		_whip = (_whip + push).limit_length(1.0)
+
+
+func _jerk(delta: float) -> void:
+	var rise: float = 1.0 - exp(-jerk_rise * delta)
+	var fade: float = exp(-jerk_fade * delta)
+	_pose.jerk = _pose.jerk.lerp(_jolt, rise) if _jolt.length() > 0.001 else Vector2.ZERO
+	_pose.snap = _pose.snap.lerp(_whip, rise) if _whip.length() > 0.001 else Vector2.ZERO
+	_jolt *= fade
+	_whip *= fade
 
 
 ## What the abilities add: the left arm thrown at a grapple's hook or thrown out for a Magnet or an

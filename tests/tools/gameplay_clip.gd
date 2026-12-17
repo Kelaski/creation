@@ -12,6 +12,7 @@ extends Node
 ## --deaths records ragdoll deaths: one through your own eyes, then three from the side (shot, blown up, headshot);
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
+## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
 ## --body records how the body moves, from the side and then from the front: standing, runs every way, crouching.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
@@ -33,6 +34,7 @@ var _rounds: bool = false
 var _body: bool = false
 var _air: bool = false  ## --moves
 var _abilities: bool = false
+var _hits: bool = false
 var _deaths: bool = false
 var _watch_at: Vector3 = Vector3.INF  ## --deaths: what the standing camera looks at
 var _body_from: Vector3 = Vector3.ZERO  ## --body: the camera from your chest (your heading's frame)
@@ -65,6 +67,7 @@ func _ready() -> void:
 		_deaths = _deaths or a == "--deaths"
 		_air = _air or a == "--moves"
 		_abilities = _abilities or a == "--abilities"
+		_hits = _hits or a == "--hits"
 		if a == "--moves":
 			_gun["passive"] = "double_jump"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
@@ -104,7 +107,7 @@ func _ready() -> void:
 		_watch_body()
 		for how: String in ["shotgun", "blast", "sniper"]:
 			await _die(how, at)
-	elif _air or _abilities:
+	elif _air or _abilities or _hits:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
 			d.global_position.y -= 50.0  # out of the way
 		_watch_body()
@@ -113,6 +116,9 @@ func _ready() -> void:
 		if _abilities:
 			for id: String in ["grapple", "rocket_jump", "warp", "phantom", "mantle", "uav", "magnet"]:
 				await _use(id, at)
+		elif _hits:
+			for part: String in ["gl", "bat", "hits"]:
+				await _hit(part, at)
 		else:
 			for move: String in ["slide", "jump", "wall"]:
 				await _move_about(move, at)
@@ -454,6 +460,40 @@ func _use(id: String, at: Vector3) -> void:
 	_finish_part(id)
 	if wall != null:
 		wall.queue_free()
+
+
+## A weapon held and used, or the body hit from the front, both sides and behind, then in the head and by a burst.
+func _hit(part: String, at: Vector3) -> void:
+	_goal.y = 0.0
+	_body_from = Vector3(-2.2, 0.2, -2.8)
+	_gun["weapon"] = "ar" if part == "hits" else part
+	Lobby.req_loadout.rpc(_gun["weapon"], _gun["active"], _gun["passive"])
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true)
+	await _wait(4.0)  # spawn protection
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(1.0)
+	if part == "hits":
+		var hp: float = _p.health.max_hp
+		for from: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK]:
+			_combat._ev_damaged(1, 0, hp, 50.0, false, _p.global_position + _p.global_basis * from * 6.0)
+			await _wait(0.6)
+		_combat._ev_damaged(1, 0, hp, 80.0, true, _p.global_position + _p.global_basis * Vector3.FORWARD * 6.0)
+		await _wait(0.8)
+		for i: int in 8:
+			_combat._ev_damaged(1, 0, hp, 24.0, false, _p.global_position + _p.global_basis * Vector3.FORWARD * 6.0)
+			await _wait(0.1)
+		await _wait(0.8)
+	else:
+		await _tap(&"fire")
+		await _wait(1.9)
+		Input.action_press(&"move_forward")
+		await _wait(0.8)
+		await _tap(&"fire")
+		await _wait(0.9)
+		Input.action_release(&"move_forward")
+		await _wait(0.4)
+	_finish_part(part)
 
 
 ## A plain wall to run along, standing in the street.
