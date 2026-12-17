@@ -1,6 +1,6 @@
 # The assault rifle (keter, 2026-12-15: "go B"): a scrapyard AK. A stamped receiver and ribbed dust
 # cover, a vented sheet-steel hand guard held by two bands and a hose clamp, a plate-steel skeleton
-# stock bolted to a tang and welded on, two magazines taped side by side, a pronged muzzle, and a
+# stock bolted to a tang and welded on, a taped magazine, a pronged muzzle, and a
 # clean open red dot, two horns and no top bar, on a side rail (docs/decisions/2026-12-10-ak-red-dot.md).
 # Exec'd by weapons.py after gunkit.py; uses the shotgun's shared metal, tape and cloth colors.
 # Sight line, muzzle, pivots and the grip stay where the hands and aiming expect them.
@@ -33,7 +33,8 @@ WEAR.update({
 })
 
 PART_INFO["ar"] = {
-    "Mag": ((0.0, -0.04, -0.075), "both taped magazines: tips forward and drops out of its well", True),
+    "Mag": ((0.0, -0.04, -0.075), "the magazine: tips forward and drops out of its well", True),
+    "Rounds": ((0.0, -0.04, -0.075), "the magazine's top rounds: the game hangs them on it, and hides them when it is empty", True),
     "Charge": ((0.036, 0.022, 0.03), "the bolt carrier and its handle: slides back 7.5 cm, opening the ejection port", True),
     "Lens": ((0.0, 0.1073, 0.057), "the red dot's glass; stays in its frame (the game draws the dot on it)", True),
     "Trigger": ((0.0, -0.0360, -0.0040), "tips back about 12 degrees about its top", False),
@@ -97,7 +98,15 @@ def _ar_arc(top, a0, a1, ln):
     return at
 
 
-def _ar_magazine(top=(0.0, -0.022, -0.074), ln=0.178, mk="ak_mag", rounds=False):
+def _ar_rounds(top):
+    """The two rounds showing at the top of a loaded magazine."""
+    for (x, t) in ((0.0045, -0.003), (-0.0045, 0.007)):
+        for ob in (turned([(h + top[2], q) for (h, q) in ((0.026, 0.0), (0.026, 0.0062), (-0.008, 0.0062), (-0.013, 0.0046), (-0.013, 0.0))], (top[0] + x, top[1] - t + 0.001, top[2]), "sg_brass", "z", sides=18),
+                   turned([(h + top[2], q) for (h, q) in ((-0.012, 0.0), (-0.012, 0.0043), (-0.018, 0.0036), (-0.0235, 0.0020), (-0.0250, 0.0))], (top[0] + x, top[1] - t + 0.001, top[2]), "sg_bare", "z", sides=18)):
+            keep(ob, fine=0.006, p="Rounds")
+
+
+def _ar_magazine(top=(0.0, -0.022, -0.074), ln=0.178, mk="ak_mag"):
     at = _ar_arc(top, 6.0, 37.0, ln)
     st = [(0.0, 0.0155, -0.0300, 0.0300, 0.006, 0.006), (0.06, 0.0158, -0.0305, 0.0305, 0.006, 0.006), (ln, 0.0160, -0.0300, 0.0300, 0.006, 0.006)]
     keep(skin(st, mk, step=0.006, ends=(0.0015, 0.002), frame=at), fine=0.008, p="Mag")
@@ -108,11 +117,6 @@ def _ar_magazine(top=(0.0, -0.022, -0.074), ln=0.178, mk="ak_mag", rounds=False)
     for y in (-0.0306, 0.0303):             # spines front and back
         keep(rod([at(0.0, y, 0.030 + (ln - 0.034) * k / 14) for k in range(15)], (0.0055, 0.0016), mk, sides=10, steps=1), fine=0.012, edge=0.3, p="Mag")
     keep(skin([(ln - 0.007, 0.0178, -0.0330, 0.0325, 0.006, 0.006), (ln + 0.005, 0.0178, -0.0330, 0.0325, 0.006, 0.006)], "ak_steel", step=0.006, ends=0.0016, frame=lambda x, y, t: at(x, y, min(t, ln) + max(0, t - ln))), fine=0.007, p="Mag")
-    if rounds:
-        for (x, t) in ((0.0045, -0.003), (-0.0045, 0.007)):
-            for ob in (turned([(h + top[2], q) for (h, q) in ((0.026, 0.0), (0.026, 0.0062), (-0.008, 0.0062), (-0.013, 0.0046), (-0.013, 0.0))], (top[0] + x, top[1] - t + 0.001, top[2]), "sg_brass", "z", sides=18),
-                       turned([(h + top[2], q) for (h, q) in ((-0.012, 0.0), (-0.012, 0.0043), (-0.018, 0.0036), (-0.0235, 0.0020), (-0.0250, 0.0))], (top[0] + x, top[1] - t + 0.001, top[2]), "sg_bare", "z", sides=18)):
-                keep(ob, fine=0.006, p="Mag")
     return at
 
 
@@ -248,13 +252,12 @@ def ar():
     keep(end_plate(fillet([(-w - 0.0005, yc - h - 0.0005), (w + 0.0005, yc - h - 0.0005), (w + 0.0005, yc + h + 0.0005), (-w - 0.0005, yc + h + 0.0005)], [0.0040, 0.0040, 0.0010, 0.0010], 6),
                    AR_GLASS - 0.0015, AR_GLASS + 0.0015, "ak_glass"), p="Lens", fine=0.03)
 
-    # ---- two magazines, taped side by side, the spare one lower with its rounds showing
-    _ar_magazine()
-    _ar_magazine(top=(-0.0375, -0.0620, -0.0700), rounds=True)
-    at = _ar_arc((0.0, -0.022, -0.074), 6.0, 37.0, 0.178)
-    for (t0, t1, gg, sl, sd) in ((0.094, 0.121, 0.0, 0.06, 1.0), (0.108, 0.134, 0.0010, -0.07, 5.0), (0.090, 0.104, 0.0016, 0.11, 8.0)):
-        tw = [(t0, 0.0378 + gg, -0.0395 - gg, 0.0345 + gg, 0.012, 0.012), (t1, 0.0378 + gg, -0.0395 - gg, 0.0345 + gg, 0.012, 0.012)]
-        keep(skin(tw, "sg_tape", step=0.005, ends=0.0008, frame=lambda x, y, t, sl=sl, sd=sd: at(x - 0.0187, y, t + sl * x + 0.0009 * noise.noise(Vector((x * 90, y * 90, sd))))), p="Mag", fine=0.009)
+    # ---- one magazine, tape round its lower half, its top rounds a part of their own (an empty one has none)
+    at = _ar_magazine()
+    for (t0, t1, gg, sl, sd) in ((0.112, 0.136, 0.0, 0.06, 1.0), (0.124, 0.146, 0.0009, -0.08, 5.0)):
+        tw = [(t0, 0.0192 + gg, -0.0345 - gg, 0.0342 + gg, 0.008, 0.008), (t1, 0.0192 + gg, -0.0345 - gg, 0.0342 + gg, 0.008, 0.008)]
+        keep(skin(tw, "sg_tape", step=0.005, ends=0.0008, frame=lambda x, y, t, sl=sl, sd=sd: at(x, y, t + sl * x + 0.0007 * noise.noise(Vector((x * 90, y * 90, sd))))), p="Mag", fine=0.009)
+    _ar_rounds((0.0, -0.0262, -0.0755))
 
     # ---- pistol grip: cloth tape over steel, a cap with its screw
     section("Fixed_Grip")

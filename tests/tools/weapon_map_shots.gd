@@ -13,7 +13,7 @@ const POSES: Dictionary[String, Array] = {
 	"sniper": [["hip", {}], ["bolt", {"reload": 0.25, "empty": true}], ["round", {"reload": 0.45, "empty": true}], ["run", {"chest": 1.0}]],
 	"gl": [["hip", {}], ["aim", {"ads": 1.0}], ["load", {"reload": 0.25, "hold": 1.0}], ["run", {"chest": 1.0}]],
 	"ar": [["hip", {}], ["aim", {"ads": 1.0}], ["mag", {"reload": 0.5, "empty": true}], ["run", {"chest": 1.0}]],
-	"bat": [["hip", {}], ["twirl", {"flourish": 0.45}]],
+	"bat": [["hip", {}], ["twirl", {"twirl": 0.3}]],
 }
 
 var _out: String = "user://weapon_map_shots"
@@ -89,7 +89,10 @@ func _pose(vm: ViewModel, s: Dictionary) -> void:
 	vm._empty = bool(s.get("empty", true))
 	vm._hold = float(s.get("hold", 0.0))
 	vm._since_fire = 10.0 * w.shot_interval()
-	vm._flourish = float(s.get("flourish", -1.0))
+	vm._show.stop(true)
+	if s.has("twirl"):
+		vm._show.play(GunShow.TWIRL, _weapon)
+		vm._show._t = s["twirl"]
 	vm._chest_w = float(s.get("chest", 0.0))
 	for i: int in 6:
 		vm._hands.update(vm._animate(0.0)[2] as Dictionary, 0.05)

@@ -43,12 +43,13 @@ Fixed: `Fixed_Receiver`, `Fixed_Barrel`, `Fixed_MagTube`, `Fixed_HeatShield`, `F
 
 | Moving part | How it moves | Far |
 |---|---|---|
-| `Drum` | spins 60 degrees a shot about its axle; swings out to the left with the crane, 60 degrees about `DrumHinge` | yes |
+| `Drum` | spins 60 degrees a shot about its axle (on past the two spare chambers in one go); swings out to the left with the crane, 60 degrees about `DrumHinge` | yes |
 | `Crane` | the arm the drum turns on; swings out with it | yes |
 | `Round` | the can a reload pushes into the top chamber; hidden at rest. Its origin is (0, 0, 0): the reload places it | yes |
 | `Latch` | slides back 8 mm to let the drum swing out | |
 | `Trigger` | tips back about its top (-12 degrees on x) | |
 | `RearSight` | folds down backward about its pin (90 degrees on x) | |
+| `Loader` | the cog plate that carries six cans into an empty drum; hidden at rest. Its origin is (0, 0, 0): the reload places it, its cans' bases on its face | yes |
 | `SpareCan` | slides back out of its two straps | |
 
 Fixed: `Fixed_Frame`, `Fixed_TopRails`, `Fixed_Barrel`, `Fixed_FrontGrip`, `Fixed_Grip`, `Fixed_Stock`.
@@ -78,3 +79,6 @@ Fixed: `Fixed_Wood`, `Fixed_Cage`, `Fixed_Nails`, `Fixed_Wire`, `Fixed_Grip`, `F
 | `SlingRing` | swings about its lug, along the barrel | |
 
 Fixed: `Fixed_Receiver`, `Fixed_Cover`, `Fixed_Barrel`, `Fixed_Handguard`, `Fixed_Optic`, `Fixed_Grip`, `Fixed_Stock`.
+- The launcher's cans: `Round` is the loose one the hand brings in, `Can` the seated one. The game draws a copy of `Can` (`Can0..5`) in every loaded chamber, so chambers still to load are really empty.
+- The launcher's two spare chambers hold finds from `junk.glb` (`weapons_py/junk.py`): twelve parts, all at a seated can's origin, +z out of the drum's back. The game puts one of each under `Junk0` and `Junk1` and shows one.
+- The draw and the inspect are in `WeaponModel.SHOWS` (played by `GunShow`, on your own gun and on the one others see).

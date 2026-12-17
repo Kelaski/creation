@@ -26,6 +26,9 @@ const SCOREBOARD_KEY: Key = KEY_TAB
 ## Sprays your picture where you look (SprayLayer).
 const SPRAY_ACTION: StringName = &"spray"
 const SPRAY_KEY: Key = KEY_T
+## Turns your gun over to look at it (InspectRelay).
+const INSPECT_ACTION: StringName = &"inspect"
+const INSPECT_KEY: Key = KEY_V
 ## Kills yourself, dev builds only (Main asks the host; Combat.req_self_kill).
 const SELF_KILL_ACTION: StringName = &"self_kill"
 const SELF_KILL_KEY: Key = KEY_K
@@ -202,9 +205,9 @@ func _count_new_presses() -> void:
 
 
 ## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Scoreboard (SCOREBOARD_KEY), Spray
-## (SPRAY_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
+## (SPRAY_KEY), Inspect (INSPECT_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
 static func ensure_interact_action() -> void:
-	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [INSPECT_ACTION, INSPECT_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
 		if InputMap.has_action(pair[0]):
 			continue
 		InputMap.add_action(pair[0])

@@ -3,17 +3,30 @@ extends Node
 ## launcher at the dummies in your own view with the HUD, then a camera that rides along with one
 ## grenade. Every drawn frame goes to <out>/<part>/NNNNN.jpg with its time in <out>/<part>.txt
 ## (ffmpeg concat list), the game's sound to <out>/play.wav (your speakers stay silent).
-##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir>
+##   tools/run_background.sh res://tests/tools/gameplay_clip.tscn -- --out=<dir> [--show | --reloads] [--weapon=ar]
+## --show records the launcher's animations instead, twice over: "mine" in your own view and "others"
+## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload one at a time, then one from
+## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot;
+## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
+## --rounds records it reloaded one at a time after one, two and three shots.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
-const GUN: Dictionary = {"weapon": "gl", "active": "grapple", "passive": "blastshield"}
 const STREET: Vector3 = Vector3(0.0, 0.1, 0.0)
 const STREET_LOOK: Vector3 = Vector3(10.0, 0.1, 14.0)
 const DUMMIES: Array[Vector2] = [Vector2(-0.5, 7.5), Vector2(4.0, 9.0), Vector2(-3.5, 9.5)]  ## right, ahead (m)
 const FALL: float = 9.8  ## launcher.tres grenade_gravity
 const SPEED: float = 25.0  ## launcher.tres launch_speed
 
+const RELAY: String = "Match/InspectRelay"
+const BESIDE: Vector3 = Vector3(-1.5, 0.1, -1.7)  ## the camera beside you, from your chest (your heading's frame)
+
+var _gun: Dictionary = {"weapon": "gl", "active": "grapple", "passive": "blastshield"}
+var _show: bool = false
+var _reloads: bool = false
+var _junk: bool = false
+var _rounds: bool = false
+var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
 var _main: Main
 var _p: Player
@@ -32,7 +45,13 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
-	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+		if a.begins_with("--weapon="):
+			_gun["weapon"] = a.trim_prefix("--weapon=")
+		_reloads = _reloads or a == "--reloads"
+		_junk = _junk or a == "--junk"
+		_rounds = _rounds or a == "--rounds"
+		_show = _show or _reloads or _junk or _rounds or a == "--show"
+	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
 	_main = MAIN_SCENE.instantiate() as Main
@@ -45,7 +64,7 @@ func _ready() -> void:
 	_main.host_training()
 	await _wait(1.0)
 	Lobby.settings["time_of_day"] = "day"
-	Lobby.req_loadout.rpc(GUN["weapon"], GUN["active"], GUN["passive"])
+	Lobby.req_loadout.rpc(_gun["weapon"], _gun["active"], _gun["passive"])
 	await _wait(0.3)
 	Lobby.start_match()
 	while _main.get_node_or_null(^"Match/Players/1") == null or _main.loading_shown():
@@ -57,13 +76,28 @@ func _ready() -> void:
 	var at: Vector3 = spot[0]
 	var targets: Array = spot[1]
 	print("CLIP spot %s, dummies %s" % [at, targets])
-	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, "clip", true, GUN)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, "clip", true, _gun)
 	await _wait(1.0)
 	Engine.max_fps = 60
 	_look_at(targets[0])
 	await _wait(2.5)  # spawn protection and the weapon settle
-	await _play(targets)
-	await _ride(targets)
+	if _show:
+		print("CLIP relay ", _main.get_node_or_null(RELAY) != null)
+		await _moves("mine", at, targets)
+		_p.visuals.setup(false)
+		_p.view_model.set_process(false)  # it shows itself again every frame
+		_p.view_model.visible = false
+		_chase = Camera3D.new()
+		_chase.fov = 42.0
+		_main.get_node(^"Match").add_child(_chase)
+		_beside = true
+		for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).visible = false
+		await _wait(1.0)
+		await _moves("others", at, targets)
+	else:
+		await _play(targets)
+		await _ride(targets)
 	for j: int in _jobs:
 		WorkerThreadPool.wait_for_task_completion(j)
 	print("CLIP DONE")
@@ -102,6 +136,264 @@ func _play(targets: Array) -> void:
 	if wav != null:
 		wav.save_to_wav(_out + "/play.wav")
 	_stop()
+
+
+## Every animation of the gun once, recorded as `part`.
+func _moves(part: String, at: Vector3, targets: Array) -> void:
+	_look_at(targets[0])
+	await _wait(0.8)
+	if _gun["weapon"] == "shotgun":
+		await _moves_shells(part, at)
+		return
+	if _gun["weapon"] == "sniper":
+		await _moves_bolt(part, at)
+		return
+	if _gun["weapon"] == "bat":
+		await _moves_bat(part, at)
+		return
+	if _gun["weapon"] != "gl":
+		await _moves_magazine(part, at)
+		return
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	if _rounds:
+		for shots: int in [1, 2, 3]:
+			for i: int in shots:
+				await _tap(&"fire")
+				await _wait(0.66)
+			await _tap(&"reload")
+			await _wait(1.6 + 1.2 * shots)
+		_finish_part(part)
+		return
+	if _junk:
+		for i: int in 3:
+			for shot: int in 4:
+				await _tap(&"fire")
+				await _wait(0.66)
+			await _tap(&"reload")
+			await _wait(3.6)
+			if _beside:
+				(_main.get_node(RELAY) as InspectRelay).req_inspect()
+			else:
+				_p.view_model.inspect()
+			await _wait(3.0)
+		_finish_part(part)
+		return
+	await _tap(&"fire")
+	await _wait(0.9)
+	await _tap(&"fire")
+	await _wait(1.2)
+	if not _reloads:
+		var ev := InputEventAction.new()
+		ev.action = PlayerInput.INSPECT_ACTION
+		ev.pressed = true
+		if _beside:  # your own gun is off, so the key would do nothing
+			(_main.get_node(RELAY) as InspectRelay).req_inspect()
+		else:
+			Input.parse_input_event(ev)
+		await _wait(3.2)
+		_goal.x += PI
+		await _wait(0.5)
+		Input.action_press(&"move_forward")
+		await _wait(1.7)
+		Input.action_release(&"move_forward")
+		_goal.x += PI
+		await _wait(0.6)
+		Input.action_press(&"ads")
+		await _wait(0.6)
+		await _tap(&"fire")
+		await _wait(0.7)
+		Input.action_release(&"ads")
+		await _wait(0.3)
+	if _reloads:  # two shots gone: the inspect shows the same two fired cans the reload then drops
+		if _beside:
+			(_main.get_node(RELAY) as InspectRelay).req_inspect()
+		else:
+			_p.view_model.inspect()
+		await _wait(3.2)
+	await _tap(&"reload")
+	await _wait(3.4 if _reloads else 4.6)
+	for i: int in 4:
+		await _tap(&"fire")
+		await _wait(0.66)
+	await _tap(&"reload")
+	await _wait(4.2)
+	if _reloads:  # broken off by a shot, halfway into the second grenade
+		for i: int in 3:
+			await _tap(&"fire")
+			await _wait(0.7)
+		await _tap(&"reload")
+		await _wait(1.7)
+		await _tap(&"fire")
+		await _wait(1.2)
+	_finish_part(part)
+
+
+## Saves the sound and ends the recording of `part`.
+func _finish_part(part: String) -> void:
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
+	_stop()
+
+
+## The same for a gun with a magazine.
+func _moves_magazine(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.5)
+	await _hold(&"fire", 0.7)
+	await _wait(0.5)
+	await _tap(&"reload")
+	await _wait(2.7)
+	if _beside:
+		(_main.get_node(RELAY) as InspectRelay).req_inspect()
+	else:
+		_p.view_model.inspect()
+	await _wait(3.3)
+	_goal.x += PI
+	await _wait(0.4)
+	await _hold(&"move_forward", 1.5)
+	_goal.x += PI
+	await _wait(0.6)
+	Input.action_press(&"ads")
+	await _wait(0.5)
+	await _hold(&"fire", 0.4)
+	Input.action_release(&"ads")
+	await _wait(0.3)
+	Input.action_press(&"fire")
+	while _p.weapon.ammo > 0:
+		await _wait(0.05)
+	Input.action_release(&"fire")
+	await _wait(0.35)
+	await _tap(&"reload")
+	await _wait(2.9)
+	await _hold(&"fire", 0.4)
+	await _wait(0.6)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
+	_stop()
+
+
+## The same for the bat: single swings, two in a row, the twirl and the inspect.
+func _moves_bat(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	await _tap(&"fire")
+	await _wait(2.1)
+	await _hold(&"fire", 1.9)
+	await _wait(1.8)
+	for twirl: bool in [true, false]:
+		if _beside:
+			(_main.get_node(RELAY) as InspectRelay).req_inspect(twirl)
+			await _wait(0.5)
+		elif twirl:
+			_p.view_model.twirl()
+		else:
+			_p.view_model.inspect()
+		await _wait(1.4 if twirl else 3.2)
+	_goal.x += PI
+	await _wait(0.4)
+	Input.action_press(&"move_forward")
+	await _wait(0.8)
+	await _tap(&"fire")
+	await _wait(1.0)
+	Input.action_release(&"move_forward")
+	await _wait(1.0)
+	_finish_part(part)
+
+
+## The same for the sniper: every shot leads into its reload.
+func _moves_bolt(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	for i: int in 2:
+		await _tap(&"fire")
+		await _wait(3.2)
+	if _beside:
+		(_main.get_node(RELAY) as InspectRelay).req_inspect()
+	else:
+		_p.view_model.inspect()
+	await _wait(3.5)
+	_goal.x += PI
+	await _wait(0.4)
+	await _hold(&"move_forward", 1.5)
+	_goal.x += PI
+	await _wait(0.6)
+	Input.action_press(&"ads")
+	await _wait(0.7)
+	await _tap(&"fire")
+	await _wait(0.3)
+	Input.action_release(&"ads")
+	await _wait(3.1)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
+	_stop()
+
+
+## The same for the shotgun: every shot pumped, two shells put back one by one, then all six from empty.
+func _moves_shells(part: String, at: Vector3) -> void:
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(0.2)
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(1.6)
+	for i: int in 2:
+		await _tap(&"fire")
+		await _wait(1.1)
+	await _wait(0.2)
+	await _tap(&"reload")
+	await _wait(2.7)
+	if _beside:
+		(_main.get_node(RELAY) as InspectRelay).req_inspect()
+	else:
+		_p.view_model.inspect()
+	await _wait(3.3)
+	_goal.x += PI
+	await _wait(0.4)
+	await _hold(&"move_forward", 1.5)
+	_goal.x += PI
+	await _wait(0.6)
+	Input.action_press(&"ads")
+	await _wait(0.5)
+	await _tap(&"fire")
+	await _wait(1.1)
+	Input.action_release(&"ads")
+	await _wait(0.2)
+	while _p.weapon.ammo > 0:
+		await _tap(&"fire")
+		await _wait(0.97)
+	await _tap(&"reload")
+	await _wait(4.1)
+	await _tap(&"fire")
+	await _wait(1.3)
+	var wav: AudioStreamWAV = _record.get_recording()
+	_record.set_recording_active(false)
+	if wav != null:
+		wav.save_to_wav("%s/%s.wav" % [_out, part])
+	_stop()
+
+
+func _hold(action: StringName, s: float) -> void:
+	Input.action_press(action)
+	await _wait(s)
+	Input.action_release(action)
 
 
 ## One grenade from beside it, all the way to the burst.
@@ -154,12 +446,19 @@ func _process(delta: float) -> void:
 	var k: float = 1.0 - exp(-9.0 * delta)
 	_p.input.yaw = lerp_angle(_p.input.yaw, _goal.x, k)
 	_p.input.pitch = lerpf(_p.input.pitch, _goal.y, k)
+	if _beside:
+		var chest: Vector3 = _p.visuals.global_position + Vector3.UP * 1.25
+		_chase.look_at_from_position(chest + Basis(Vector3.UP, _p.input.yaw) * (BESIDE * Vector3(-1.0 if _gun["weapon"] == "sniper" else 1.0, 1.0, 1.0)), chest)  # the sniper from its bolt's side
+		_chase.make_current()
 
 
 ## Looks so that a grenade lands on `at`.
 func _look_at(at: Vector3) -> void:
 	var d: Vector3 = at + Vector3.UP * 0.9 - _p.head.global_position
 	var flat: float = Vector2(d.x, d.z).length()
+	if _gun["weapon"] != "gl":
+		_goal = Vector2(atan2(-d.x, -d.z), atan2(d.y, flat) + deg_to_rad(14.0))  # over their heads: only the gun is heard
+		return
 	var v2: float = SPEED * SPEED
 	var root: float = sqrt(maxf(v2 * v2 - FALL * (FALL * flat * flat + 2.0 * d.y * v2), 0.0))
 	_goal = Vector2(atan2(-d.x, -d.z), atan((v2 - root) / (FALL * flat)))

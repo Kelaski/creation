@@ -54,4 +54,4 @@ keter: recreate all the weapon models individually, so each gets a really good m
 
 ## Rifle shape (keter, 2026-12-15: "go B")
 
-**B, scrapyard rifle**: a stamped AK receiver, vented blue sheet-steel hand guard with a hose clamp, plate-steel skeleton stock with a wrapped comb and a tire-rubber pad, pronged muzzle, two magazines taped together. It keeps the clean red dot (`2026-12-10-ak-red-dot.md`): same sight line, in an open frame with two horns since the same day. Not chosen: A (refined classic with full blue stock), C (heavy rifle with a drum and wooden front grip).
+**B, scrapyard rifle**: a stamped AK receiver, vented blue sheet-steel hand guard with a hose clamp, plate-steel skeleton stock with a wrapped comb and a tire-rubber pad, pronged muzzle, two magazines taped together (one since 2026-12-15, `2026-12-15-animation-redo.md`). It keeps the clean red dot (`2026-12-10-ak-red-dot.md`): same sight line, in an open frame with two horns since the same day. Not chosen: A (refined classic with full blue stock), C (heavy rifle with a drum and wooden front grip).

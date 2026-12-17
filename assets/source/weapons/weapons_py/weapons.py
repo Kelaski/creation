@@ -15,7 +15,7 @@ exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/b
 import os
 
 OUT = ROOT + "assets/models/weapons/"
-WEAPONS = ["ar", "shotgun", "sniper", "gl", "bat", "grenade"]
+WEAPONS = ["ar", "shotgun", "sniper", "gl", "bat", "grenade", "junk"]
 BEVEL = 0.006
 # Rounded edges (keter, 2026-12-10: "smoothing models out a lot more", still gritty and tough): a
 # gun's bevels get this many segments, so a 90-degree edge turns in 30-degree steps and shades round
@@ -37,7 +37,7 @@ COLORS.update({
 S["parts"] = {}
 # Guns rebuilt to the photo statue's standard (keter, 2026-12-13), one at a time, each in its own file
 # on gunkit.py: smooth continuous pieces, painted wear as vertex colors. The rest wait their turn.
-REBUILT = ["shotgun", "sniper", "gl", "grenade", "bat", "ar"]
+REBUILT = ["shotgun", "sniper", "gl", "grenade", "bat", "ar", "junk"]
 ONE_SIZE = {"grenade"}      # nobody holds it: one model, for everyone
 
 

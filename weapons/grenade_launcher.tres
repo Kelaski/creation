@@ -27,3 +27,4 @@ max_range = 300.0
 kick = 3.0
 mag = 4
 reload_per_round = 1.2
+empty_reload_rounds = 3.0

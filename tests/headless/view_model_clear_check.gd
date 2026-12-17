@@ -32,11 +32,11 @@ const CHEST_TOP_BAND: Vector2 = Vector2(-0.9, 0.05)
 ## The same for the rifle's top edge at the hip, at most.
 const HIP_TOP: float = -0.02
 ## The screen share each gun and its hands cover at the hip at the default Weapon FOV, by its parts'
-## outlines (a gun split into more parts measures a little smaller: shotgun and sniper). The rebuilt rifle (open stock, 15 parts) measures 8.2% in the old
-## hold; its band goes back up if the hold refit brings the gun closer.
+## outlines (a gun split into more parts measures a little smaller: shotgun and sniper). The rebuilt rifle (open stock, 15 parts) measures 8.1% in the
+## hold it kept through the animation redo.
 const HIP_COVER: Dictionary[String, Vector2] = {
-	"ar": Vector2(0.08, 0.135), "shotgun": Vector2(0.075, 0.11), "sniper": Vector2(0.095, 0.13),
-	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.10, 0.14),
+	"ar": Vector2(0.08, 0.135), "shotgun": Vector2(0.072, 0.11), "sniper": Vector2(0.092, 0.13),
+	"gl": Vector2(0.08, 0.11), "bat": Vector2(0.035, 0.055),
 }
 const GRID: Vector2i = Vector2i(128, 72)
 
@@ -390,14 +390,14 @@ func _sweep_poses(id: String, tag: String) -> void:
 			_pose_state(ads, -1.0, true, 0.0, f * _interval(), 1.0 - f)
 			_measure("%s cycle %.2f" % [rel, f])
 		if id == "bat":
-			for k: int in STEPS + 1:
-				_pose_state(ads, -1.0, true, 0.0, 10.0, 0.0)
-				_vm._flourish = float(k) / STEPS - 0.001
-				_w.swing_t = float(k) / STEPS
-				_vm._process(0.0)
-				_measure("%s twirl/swing %.2f" % [rel, float(k) / STEPS])
-			_vm._flourish = -1.0
-			_w.swing_t = 0.0
+			for kind: StringName in [GunShow.TWIRL, GunShow.DRAW, GunShow.INSPECT]:
+				for k: int in STEPS * 2:
+					_pose_state(ads, -1.0, true, 0.0, 10.0, 0.0)
+					_vm._show.play(kind, id)
+					_vm._show._t = float(k) / (STEPS * 2)
+					_vm._process(0.0)
+					_measure("%s %s %.2f" % [rel, kind, float(k) / (STEPS * 2)])
+			_vm._show.stop(true)
 			continue
 		for empty: bool in [true, false]:
 			for k: int in STEPS + 1:

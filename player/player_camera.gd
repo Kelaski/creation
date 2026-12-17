@@ -25,12 +25,17 @@ extends Node3D
 ## How fast the view follows a dip (see SmoothDamp), so a landing presses it down, not snaps it.
 @export var land_dip_ease: float = 30.0
 
+## How fast a bump of the view (a hard hit while you work the gun) springs back: gone in about 5 / this s.
+@export var bump_spring: float = 18.0
+
 var _player: Player
 var _local: bool = false
 var _tilt: float = 0.0
 var _slide_side: float = 1.0  ## the side the last slide leaned to
 var _dip: float = 0.0  ## the landing dip wanted now (meters)
 var _dip_now: Vector2 = Vector2.ZERO  ## the dip shown (meters) and its speed, following _dip
+var _bump: Vector2 = Vector2.ZERO  ## the view's bump now (radians: x up, y roll to the left)
+var _bump_v: Vector2 = Vector2.ZERO
 var _drop: Vector2 = Vector2.ZERO  ## meters the view is below standing height, and its speed
 
 @onready var camera: Camera3D = $Camera3D
@@ -70,12 +75,33 @@ func _process(delta: float) -> void:
 	var yaw: float = _player.input.yaw if _local else _player.rotation.y
 	var pitch: float = _player.input.pitch if _local else motor.pitch
 	_tilt = lerpf(_tilt, _lean(yaw) * GameSettings.camera_motion, clampf(tilt_speed * delta, 0.0, 1.0))
-	rotation = Vector3(pitch, yaw - _player.rotation.y, _tilt)
+	# A critically damped spring, stepped exactly, so it looks the same at any frame rate.
+	var push: Vector2 = (_bump_v + _bump * bump_spring) * delta
+	var fade: float = exp(-bump_spring * delta)
+	_bump_v = (_bump_v - push * bump_spring) * fade
+	_bump = (_bump + push) * fade
+	rotation = Vector3(pitch + _bump.x, yaw - _player.rotation.y, _tilt + _bump.y)
 	# The same ease as Motor.eye_drop, run per frame: smooth between ticks, and in step with your shots.
 	_drop = SmoothDamp.step(_drop, motor.eye_drop_target(), motor.eye_ease_rate(), delta)
 	_dip = move_toward(_dip, 0.0, land_dip_recover * delta)
 	_dip_now = SmoothDamp.step(_dip_now, _dip, land_dip_ease, delta)
 	position.y = motor.tuning.eye_stand - _drop.x - _dip_now.x
+
+
+## Knocks the view by `deg` at its most (x up, y roll to the left) and lets it spring back. Only what
+## you see: your aim (PlayerInput) doesn't move, and a shot steadies the view first.
+func bump(deg: Vector2) -> void:
+	if _local:
+		_bump_v += deg * (PI / 180.0) * bump_spring * exp(1.0) * GameSettings.camera_motion
+
+
+func bump_now() -> Vector2:
+	return _bump
+
+
+func steady() -> void:
+	_bump = Vector2.ZERO
+	_bump_v = Vector2.ZERO
 
 
 ## Meters the last landing dips the view now.

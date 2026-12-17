@@ -33,6 +33,8 @@ func _ready() -> void:
 	test_bolt_slot()
 	test_round_seat()
 	test_hands()
+	test_gloves()
+	test_launcher_hand()
 	test_red_dot()
 	test_painted()
 	test_world_models()
@@ -52,7 +54,7 @@ func test_parts_labeled() -> void:
 		var far: Node3D = WeaponModel.build(id)
 		for gun: Node3D in [mine, far]:
 			for part: Node in gun.get_children():
-				if not part is MeshInstance3D:
+				if not part is MeshInstance3D or String(part.name).trim_prefix("Can").is_valid_int():  # the seated cans: copies the game makes
 					continue
 				var at := part as MeshInstance3D
 				var who: String = "%s (%s) %s" % [id, "yours" if gun == mine else "others see", at.name]
@@ -60,7 +62,7 @@ func test_parts_labeled() -> void:
 				var fixed: bool = at.name.begins_with("Fixed_") or at.name == "Body"
 				_check(String(label.get("category", "")) == ("fixed" if fixed else "moving"), "%s: labeled %s" % [who, "fixed" if fixed else "moving"])
 				_check(String(label.get("moves", "")).length() > 5, "%s: says what it is or how it moves" % who)
-				if not fixed and at.name != &"Round":  # the reload places the launcher's can itself, from (0, 0, 0)
+				if not fixed and not at.name in [&"Round", &"Loader"]:  # the reload places the launcher's can and loader plate itself, from (0, 0, 0)
 					_check(at.position.length() > 0.005, "%s: has its own pivot" % who)
 		for part: Node in far.get_children():
 			if part is MeshInstance3D and part.name != "Body":
@@ -169,13 +171,13 @@ func test_poses() -> void:
 	var ar: Node3D = WeaponModel.build("ar")
 	var mag: Node3D = _part(ar, "Mag")
 	var charge: Node3D = _part(ar, "Charge")
-	WeaponModel.pose(ar, "ar", {"reload": 0.25, "empty": true})
+	WeaponModel.pose(ar, "ar", {"reload": 0.2, "empty": true})
 	_check(mag.position.y < (mag.get_meta(&"rest") as Vector3).y - 0.1, "magazine coming out")
-	WeaponModel.pose(ar, "ar", {"reload": 0.37, "empty": true})
+	WeaponModel.pose(ar, "ar", {"reload": 0.42, "empty": true})
 	_check(not mag.visible, "the old magazine is gone before the new one comes")
-	WeaponModel.pose(ar, "ar", {"reload": 0.8, "empty": true})
+	WeaponModel.pose(ar, "ar", {"reload": 0.76, "empty": true})
 	_check(charge.position.z > (charge.get_meta(&"rest") as Vector3).z + 0.05, "empty reload racks the charging handle")
-	WeaponModel.pose(ar, "ar", {"reload": 0.8, "empty": false})
+	WeaponModel.pose(ar, "ar", {"reload": 0.76, "empty": false})
 	_check(_moved(charge) < 0.001, "a reload with a round chambered does not rack it")
 	WeaponModel.pose(ar, "ar", {"reload": -1.0})
 	_check(_moved(mag) < 0.001 and mag.visible, "magazine home when not reloading")
@@ -200,7 +202,7 @@ func test_poses() -> void:
 		_check((end[0] as Vector3).length() < 0.001 and (end[1] as Vector3).length() < 0.001 and (start[1] as Vector3).length() < 0.001, "%s: the reload starts and ends at rest" % id)
 		m.free()
 	# The launcher (as THE FINALS' MGL32): one chamber per shot; to reload the drum swings out on its
-	# hinge and each grenade goes into the top chamber's rear.
+	# hinge and each grenade goes into the near left chamber's rear.
 	var gl: Node3D = WeaponModel.build("gl")
 	var step: float = TAU / 6.0
 	# The turn plays over the downtime between shots: visibly under way, then home before the next.
@@ -217,19 +219,21 @@ func test_poses() -> void:
 		base += WeaponModel.drum_shot_turn(cyc)
 		cyc = 1.0
 	_check(is_equal_approx(base + WeaponModel.drum_shot_turn(cyc) - WeaponModel.drum_shot_turn(10.0), 4 * step), "four shots: exactly 240 deg on")
+	_check(range(WeaponModel.MAG).map(WeaponModel.drum_steps) == [1, 1, 1, 3], "the drum turns on past the spare two, never to rest on one")
 	var drum: Node3D = _part(gl, "Drum")
 	WeaponModel.pose(gl, "gl", {"drum": 0.0, "hold": 0.0})
 	_check(_moved(drum) < 0.001, "the drum sits in the frame when not reloading")
-	WeaponModel.pose(gl, "gl", {"reload": 0.2, "hold": 1.0, "drum": 0.0})
+	WeaponModel.pose(gl, "gl", {"reload": 0.3, "hold": 1.0, "drum": 0.0})
 	_check(drum.position.x < -0.075 and is_equal_approx(drum.rotation.z, WeaponModel.DRUM_SWING), "reloading: the drum swings out on its hinge (x %.3f)" % drum.position.x)
 	var crane: Node3D = _part(gl, "Crane")
 	_check(crane != null and is_equal_approx(crane.rotation.z, WeaponModel.DRUM_SWING), "the arm the drum turns on swings out with it")
 	var rnd: Node3D = _part(gl, "Round")
-	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.07, "a grenade comes in behind the swung-out drum")
+	_check(rnd.visible and rnd.position.z > drum.position.z and absf(rnd.position.x - drum.position.x) < 0.1, "a grenade comes in behind the swung-out drum")
 	WeaponModel.pose(gl, "gl", {"reload": 0.41, "hold": 1.0, "drum": 0.0})
-	var mouth: Vector3 = drum.position + Vector3(0.0, WeaponModel.CHAMBER_R, 0.0)
-	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the top chamber")
-	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0), step) and WeaponModel.drum_load_turn(0.3) == 0.0, "each grenade loaded turns the drum one chamber, after it is in")
+	var mouth: Vector3 = drum.position + Vector3(cos(WeaponModel.LOAD_AT), sin(WeaponModel.LOAD_AT), 0.0) * WeaponModel.CHAMBER_R
+	_check(Vector2(rnd.position.x - mouth.x, rnd.position.y - mouth.y).length() < 0.002 and rnd.position.z < drum.position.z + WeaponModel.DRUM_HALF + 0.05, "it goes nose first into the near left chamber")
+	_check(is_equal_approx(WeaponModel.drum_load_turn(1.0, 1), step) and WeaponModel.drum_load_turn(0.3, 1) == 0.0 and WeaponModel.drum_load_turn(1.0, 0) == 0.0, "each grenade loaded turns the drum to the next empty chamber, after it is in; the last one leaves it")
+	_launcher_cans(gl)
 	gl.free()
 	# Aiming: the sight line lies on the camera axis (the screen's middle), in front of the eye.
 	for id: String in ["ar", "shotgun", "sniper", "gl"]:
@@ -257,11 +261,11 @@ func test_poses() -> void:
 	bat_m.free()
 	# The bat twirls on Reload and ends where it started.
 	var bat: Node3D = WeaponModel.build("bat")
-	var tw: Array = WeaponModel.pose(bat, "bat", {"flourish": 0.5})
-	var done: Array = WeaponModel.pose(bat, "bat", {"flourish": 1.0})
+	var tw: Array = WeaponModel.pose(bat, "bat", {"show": GunShow.TWIRL, "show_t": 0.42, "show_w": 1.0})
+	var done: Array = WeaponModel.pose(bat, "bat", {"show": GunShow.TWIRL, "show_t": 1.0, "show_w": 1.0})
 	var r: Vector3 = done[1] as Vector3
 	_check((tw[1] as Vector3).length() > 1.0, "the bat twirls on Reload")
-	_check((done[0] as Vector3).length() < 0.001 and (is_equal_approx(fposmod(r.z, TAU), 0.0) or is_equal_approx(fposmod(r.z, TAU), TAU)), "the twirl ends a whole turn round, where it started")
+	_check((done[0] as Vector3).length() < 0.001 and absf(wrapf(r.x, -PI, PI)) < 0.001 and absf(r.z) < 0.001, "the twirl ends a whole turn round, where it started")
 	bat.free()
 
 
@@ -404,9 +408,9 @@ func test_hands() -> void:
 		_check(rest.has(&"R") and rest.has(&"L"), "hands: %s has a hold for each hand" % id)
 	var ar: Node3D = WeaponModel.build("ar")
 	var holds: Dictionary = WeaponModel.pose(ar, "ar", {"reload": 0.3, "empty": true})[2]
-	_check(str(holds[&"L"][0]) == "Mag", "hands: mid-reload the rifle's left hand holds the magazine (%s)" % [holds[&"L"]])
-	holds = WeaponModel.pose(ar, "ar", {"reload": 0.78, "empty": true})[2]
-	_check(str(holds[&"L"][0]) == "Charge", "hands: an empty rifle's left hand racks the charging handle")
+	_check(str(holds[&"L"][0]) == "Spare", "hands: mid-reload the rifle's left hand holds the new magazine (%s)" % [holds[&"L"]])
+	holds = WeaponModel.pose(ar, "ar", {"reload": 0.76, "empty": true})[2]
+	_check(str(holds[&"R"][0]) == "Charge", "hands: an empty rifle's right hand racks the charging handle")
 	holds = WeaponModel.pose(ar, "ar", {"reload": -1.0})[2]
 	_check(str(holds[&"L"][0]) == "", "hands: after the reload the left hand is back under the gun")
 	var sn: Node3D = WeaponModel.build("sniper")
@@ -443,6 +447,89 @@ func test_hands() -> void:
 	_check(half.distance_to(start) > 0.01 and half.distance_to(target) > 0.01, "hands: the hand travels to its new hold (not a jump)")
 	_check(hands.position_of(&"L").distance_to(target) < 0.001, "hands: it reaches the shell within REACH_TIME")
 	sg.queue_free()
+
+
+## The launcher's chambers: loaded ones show a can, the ones still to fill are empty, and the can your
+## hand pushes in takes the near left one.
+func _launcher_cans(gl: Node3D) -> void:
+	var drum: Node3D = _part(gl, "Drum")
+	for missing: int in 5:
+		WeaponModel.pose(gl, "gl", {"reload": 0.3, "hold": 1.0, "drum": 0.0, "missing": missing})
+		var shown: int = 0
+		var left: bool = false
+		for k: int in WeaponModel.CANS:
+			var can: Node3D = _part(gl, "Can%d" % k)
+			shown += 1 if can.visible else 0
+			left = left or (can.visible and can.position.x < drum.position.x and can.position.y > drum.position.y + WeaponModel.CHAMBER_R * 0.4)
+		_check(shown == WeaponModel.CANS - WeaponModel.SPARES - missing and left == (missing == 0), "launcher: %d still to load, %d cans in the drum (near left one filled: %s)" % [missing, shown, left])
+	WeaponModel.pose(gl, "gl", {"reload": 0.8, "hold": 1.0, "drum": 0.0, "missing": 1})
+	var full: int = 0
+	for k: int in WeaponModel.CANS:
+		full += 1 if _part(gl, "Can%d" % k).visible else 0
+	_check(full == WeaponModel.CANS - WeaponModel.SPARES and not _part(gl, "Round").visible, "launcher: once pushed in, the can stays in its chamber (%d)" % full)
+
+
+## The launcher's hand brings every grenade in: whenever the loose can shows, the hand is on it, and it
+## never jumps from one place to another (docs/decisions/2026-12-14-view-model-hold.md, the fix list).
+func test_launcher_hand() -> void:
+	var gl: Node3D = WeaponModel.build("gl")
+	add_child(gl)
+	var hands := ViewHands.new()
+	hands.attach(gl, 1.0, ViewHands.base_material())
+	hands.update(WeaponModel.pose(gl, "gl", {})[2], 0.0)
+	var rnd: Node3D = _part(gl, "Round")
+	var dt: float = 1.0 / 120.0
+	var far: float = 0.0
+	var jump: float = 0.0
+	var was: Vector3 = Vector3.INF
+	for i: int in 288:  # two grenades, 1.2 s each
+		var t: float = fmod(float(i) * dt, 1.2) / 1.2
+		hands.update(WeaponModel.pose(gl, "gl", {"reload": t, "hold": minf(1.0, float(i) * dt * 6.0), "missing": 3})[2], dt)
+		if rnd.visible:
+			far = maxf(far, hands.position_of(&"L").distance_to(rnd.position))
+			if was != Vector3.INF:
+				jump = maxf(jump, rnd.position.distance_to(was))
+		was = rnd.position if rnd.visible else Vector3.INF
+	_check(far < 0.085, "launcher: the hand is on the grenade the whole time it shows (%.0f mm at most)" % (far * 1000.0))
+	_check(jump < 0.04, "launcher: the grenade never jumps (%.0f mm in a frame)" % (jump * 1000.0))
+	gl.queue_free()
+
+
+## Your hands are work gloves (docs/decisions/2026-12-15-animation-redo.md): they turn to what they
+## hold, close on small parts, and let go while they travel from one hold to the next.
+func test_gloves() -> void:
+	for id: String in IDS:
+		for tracks: Dictionary in [{}, WeaponModel.RELOAD.get(id, {}), WeaponModel.RELOAD.get(id + "_tac", {}),
+				WeaponModel.ROUND.get(id, {}), WeaponModel.FULL.get(id, {}), WeaponModel.CYCLE.get(id, {})]:
+			for i: int in 101:
+				var at: Dictionary = WeaponModel.hand_holds(id, tracks, float(i) / 100.0)
+				for h: StringName in ViewHands.HANDS:
+					var b: Array = at[h]
+					if b.size() < 3 or not ViewHands.GRIPS.has(b[2]):
+						_check(false, "gloves: %s hand %s at %d%% says how it holds (%s)" % [id, h, i, b])
+						return
+	_check(true, "gloves: every hold says how the hand holds it")
+	var ar: Node3D = WeaponModel.build("ar")
+	add_child(ar)
+	var hands := ViewHands.new()
+	hands.attach(ar, 1.0, ViewHands.base_material())
+	for h: StringName in ViewHands.HANDS:
+		var mi := hands.node(h) as MeshInstance3D
+		_check(mi.mesh.get_surface_count() == 2 and mi.find_blend_shape_by_name(&"fist") >= 0 and mi.find_blend_shape_by_name(&"open") >= 0,
+				"gloves: hand %s is a glove that can close and open" % h)
+	var rest: Dictionary = WeaponModel.pose(ar, "ar", {"reload": -1.0})[2]
+	hands.update(rest, 1.0)
+	_check(hands.closed(&"R") < 0.01 and hands.let_go(&"R") < 0.01, "gloves: the right hand is wrapped round the grip")
+	var thumb: Vector3 = hands.node(&"L").basis.y.normalized()
+	_check(thumb.z < -0.8, "gloves: under the rifle the left thumb points ahead (%s)" % thumb)
+	var rack: Dictionary = WeaponModel.pose(ar, "ar", {"reload": 0.76, "empty": true})[2]
+	hands.update(rack, ViewHands.REACH_TIME * 0.5)
+	_check(hands.let_go(&"R") > 0.5, "gloves: on its way to the charging handle the right hand is open (%.2f)" % hands.let_go(&"R"))
+	hands.update(rack, ViewHands.REACH_TIME)
+	var right := hands.node(&"R") as MeshInstance3D
+	var held: float = right.get_blend_shape_value(right.find_blend_shape_by_name(&"rack"))
+	_check(held > 0.75 and hands.let_go(&"R") < 0.01, "gloves: there it closes on it (%.2f)" % held)
+	ar.queue_free()
 
 
 ## The AK's red dot (docs/decisions/2026-12-10-ak-red-dot.md): a lens on the sight line, no front iron
@@ -519,6 +606,8 @@ func test_painted() -> void:
 		var m: Node3D = WeaponModel.build(id, true)
 		var tris: int = 0
 		for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
+			if mi.name == &"Spare" or String(mi.get_parent().name).begins_with("Junk"):
+				continue  # the magazine again, hardly ever in sight with it (rifle_reload_check); the finds (launcher_junk_check)
 			var mesh: Mesh = (mi as MeshInstance3D).mesh
 			for s: int in mesh.get_surface_count():
 				var colors: Variant = mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
@@ -607,7 +696,8 @@ func _first_hit(m: Node3D, from: Vector3, dir: Vector3) -> float:
 func _triangles(m: Node3D) -> int:
 	var tris: int = 0
 	for n: Node in m.find_children("*", "MeshInstance3D", true, false):
-		tris += (n as MeshInstance3D).mesh.get_faces().size() / 3
+		if n.name != &"Spare" and not String(n.get_parent().name).begins_with("Junk"):  # hardly ever in sight with the magazine; the finds (launcher_junk_check)
+			tris += (n as MeshInstance3D).mesh.get_faces().size() / 3
 	return tris
 
 

@@ -12,6 +12,11 @@ extends Node3D
 ## Every Sfx key this pass plays (Sfx.streams must have them all).
 const SOUNDS_USED: Array[String] = [
 	"ar", "gl", "shotgun", "sniper", "bat", "bat_hit", "thrown", "reload",
+	"bat_swing", "bat_smack", "bat_grip", "bat_draw", "bat_twirl", "bat_saw",
+	"ar_grab", "ar_rip", "ar_fling", "ar_seat", "ar_slap", "ar_rack", "ar_bolt", "ar_draw",
+	"sg_flip", "sg_shell", "sg_seat", "sg_grab", "sg_pump_back", "sg_pump_home", "sg_rack", "sg_draw",
+	"sn_flip", "sn_lift", "sn_back", "sn_round", "sn_press", "sn_home", "sn_lock", "sn_grab", "sn_draw", "sn_slide",
+	"gl_open", "gl_dump", "gl_thump", "gl_rattle", "gl_shove", "gl_click", "gl_close", "gl_draw", "gl_spin",
 	"hit", "head", "kill", "hurt", "warp", "explosion",
 ]
 ## m/s a tracer flies at: hitscan, so it is gone almost at once (it was 320, which left a long streak
@@ -45,6 +50,7 @@ const G_BLAST: StringName = &"fx_blast"
 var link_beams: LinkBeams
 ## Spent casings (made in attach).
 var casings: Casings
+var shells: Casings  ## the shotgun's
 var tracer_speed: float = TRACER_SPEED  ## a check slows it to watch one fly
 var _recoils: Dictionary = {}  ## player instance id -> RecoilState (your own shots only)
 var _tracers: Array[Tracer] = []  ## streaks in flight, moved in _process
@@ -87,6 +93,8 @@ func attach(c: Combat) -> void:
 		casings = Casings.new()
 		casings.name = &"Casings"
 		add_child(casings)
+		shells = Casings.shells()
+		add_child(shells)
 	if not combat.registered.is_connected(_bind_player):
 		combat.registered.connect(_bind_player)
 		combat.shot_fx.connect(_on_shot_fx)
@@ -103,6 +111,8 @@ func _bind_player(p: Player) -> void:
 	_bound[p.get_instance_id()] = true
 	p.events.fired.connect(_on_fired.bind(p))
 	p.events.reloaded.connect(_on_reloaded.bind(p))
+	p.view_model.beat.connect(_on_beat.bind(p, true))
+	p.world_model.beat.connect(_on_beat.bind(p, false))
 	p.events.died.connect(_on_died.bind(p))
 	p.events.respawned.connect(_on_respawned.bind(p))
 	p.tree_exiting.connect(func() -> void: _bound.erase(p.get_instance_id()), CONNECT_ONE_SHOT)
@@ -125,9 +135,12 @@ func _muzzle_pos(p: Player) -> Vector3:
 
 func _on_fired(weapon_id: String, p: Player) -> void:
 	var local: bool = _is_local(p)
+	if local:
+		p.view_model.raise_for_shot()
 	if weapon_id != "bat":
 		_flash(p, weapon_id)
-		_eject(p, weapon_id)
+		if not WeaponModel.EJECT_BEAT.has(weapon_id):
+			_eject(p, weapon_id)
 	if local:
 		Sfx.play(weapon_id)
 		if weapon_id in ["ar", "shotgun", "sniper"]:
@@ -138,7 +151,21 @@ func _on_fired(weapon_id: String, p: Player) -> void:
 		Sfx.play_at(weapon_id, _muzzle_pos(p))
 
 
+## A moment of a gun being handled (WeaponModel.BEATS): yours from your view of it, others' at the gun.
+func _on_beat(sound: String, p: Player, own: bool) -> void:
+	if own != _is_local(p) or not p.life.alive:
+		return
+	if sound == WeaponModel.EJECT_BEAT.get(p.weapon.weapon_id, "-"):
+		_eject(p, p.weapon.weapon_id)
+	if own:
+		Sfx.play(sound)
+	else:
+		Sfx.play_at(sound, _muzzle_pos(p))
+
+
 func _on_reloaded(p: Player) -> void:
+	if WeaponModel.BEATS.has(p.weapon.weapon_id):
+		return  # each part of it has its own sound
 	if _is_local(p):
 		Sfx.play("reload")
 	else:
@@ -268,7 +295,7 @@ func _eject(p: Player, weapon_id: String) -> void:
 		# Weapon FOV that is far out to the side, and the casing is drawn in the world from there on.
 		var eye: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() != null else p.motor.eye_position()
 		at = eye + (at - eye).normalized() * maxf(OWN_CASING_DISTANCE, at.distance_to(eye))
-	casings.eject(at, gun.global_basis.orthonormalized(), p.velocity)
+	(shells if weapon_id == "shotgun" else casings).eject(at, gun.global_basis.orthonormalized(), p.velocity)
 
 
 ## Your own shot's tracers: a world ray along each direction of the shot, from your eye.
