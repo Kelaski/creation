@@ -26,7 +26,11 @@ const BLOOD: Color = Color(0.55, 0.02, 0.03)
 const CENSORED: Color = Color(0.94, 0.94, 0.92)  ## blood with GameSettings.censor_blood
 const GRAVITY: float = 13.0
 const MAX_STEP: float = 0.05  ## s: a slow frame moves nothing further than this
+const DROP_SHADER: Shader = preload("res://combat/blood_drops.gdshader")
+const DROP_LIFE: float = 2.5  ## s in the air at most
+const DROP_STEPS: int = 8  ## ticks a drop's flight is looked ahead: a ray each time, spread over the drops
 const SPLAT_KINDS: int = 3
+const GROW_TIME: float = 0.12  ## s a splat spreads for
 const SPLAT_PX: int = 160
 
 @export var piece_time: float = 7.0  ## s a piece lies there
@@ -64,12 +68,18 @@ class Piece:
 	var resting: bool = false
 
 
+## The GPU flies it (blood_drops.gdshader) from how it was thrown; here it only looks one step ahead at a
+## time for what it will hit.
 class Drop:
-	var at: Vector3
-	var velocity: Vector3
+	var from: Vector3  ## thrown from here...
+	var thrown: Vector3  ## ...this fast...
+	var since: float  ## ...then (s, on _clock)
 	var size: float
-	var age: float = 0.0
 	var stains: bool
+	var at: Vector3  ## where it is at `until`, the end of the step last looked at
+	var until: float
+	var lands: bool = false  ## at `until`, on...
+	var normal: Vector3
 
 
 ## Blood out of an open end of a body, as long as that body is there.
@@ -95,8 +105,14 @@ var _pieces: Array[Piece] = []
 var _drops: Array[Drop] = []
 var _spurts: Array[Spurt] = []
 var _splats: Array[Array] = []  ## [Decal, age, full size], oldest first
+var _stain_color: Color = BLOOD  ## what the splats there are drawn in
+var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Combat.MASK_WALLS)  ## one for every ray: hundreds a tick
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cloud: MultiMeshInstance3D
+var _drop_look: ShaderMaterial
+var _clock: float = 0.0  ## s the drops fly on; starts over whenever none is left
+var _turn: int = 0  ## which drop looks ahead when
+var _drop_box: AABB
 
 
 func _ready() -> void:
@@ -120,7 +136,11 @@ func _ready() -> void:
 	ball.height = 1.0
 	ball.radial_segments = 14
 	ball.rings = 8
-	ball.material = _red
+	_drop_look = ShaderMaterial.new()
+	_drop_look.shader = DROP_SHADER
+	_drop_look.set_shader_parameter(&"gravity", GRAVITY)
+	_drop_look.set_shader_parameter(&"color", _stain_color)
+	ball.material = _drop_look
 	_cloud = MultiMeshInstance3D.new()
 	_cloud.name = "Drops"
 	_cloud.multimesh = MultiMesh.new()
@@ -386,15 +406,32 @@ func _drip(at: Vector3, velocity: Vector3, size: float, stains: bool) -> void:
 	if _drops.size() >= max_drops:
 		return
 	var d := Drop.new()
-	d.at = at
-	d.velocity = velocity
+	d.from = at
+	d.thrown = velocity
+	d.since = _clock
 	d.size = size
 	d.stains = stains
+	d.at = at
+	d.until = _clock
 	_drops.append(d)
+	_drop_box = AABB(at, Vector3.ZERO) if _drops.size() == 1 else _drop_box.expand(at)
+	_show_drop(_drops.size() - 1, _clock + DROP_LIFE)
+
+
+## Hands drop `i` to the GPU: flying until `end`.
+func _show_drop(i: int, end: float) -> void:
+	var d: Drop = _drops[i]
+	_cloud.multimesh.set_instance_transform(i, Transform3D(Basis(d.thrown, Vector3(d.size, d.since, end), Vector3.ZERO), d.from))
+
+
+func _process(_delta: float) -> void:
+	if not _drops.is_empty():  # between ticks too
+		_drop_look.set_shader_parameter(&"now", _clock + Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second)
 
 
 func _physics_process(delta: float) -> void:
-	_red.albedo_color = _blood_color()
+	if _red.albedo_color != _blood_color():
+		_red.albedo_color = _blood_color()
 	_age_splats(delta)
 	if _pieces.is_empty() and _drops.is_empty() and _spurts.is_empty():
 		return
@@ -407,10 +444,7 @@ func _physics_process(delta: float) -> void:
 		if _pieces[i].age >= piece_time:
 			_pieces[i].node.queue_free()
 			_pieces.remove_at(i)
-	for i: int in range(_drops.size() - 1, -1, -1):
-		if not _move_drop(_drops[i], dt, space):
-			_drops.remove_at(i)
-	_draw_drops()
+	_fly_drops(dt, space)
 
 
 func _move_piece(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
@@ -448,41 +482,61 @@ func _move_piece(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 		p.node.scale = Vector3.ONE * maxf(left / 0.5, 0.01)
 
 
-## False once it has landed or been in the air too long.
-func _move_drop(d: Drop, dt: float, space: PhysicsDirectSpaceState3D) -> bool:
-	d.age += dt
-	d.velocity.y -= GRAVITY * dt
-	var to: Vector3 = d.at + d.velocity * dt
+## Looks ahead for the drops whose last look is used up, and splats the ones that land now.
+func _fly_drops(dt: float, space: PhysicsDirectSpaceState3D) -> void:
+	_clock += dt
+	for i: int in range(_drops.size() - 1, -1, -1):
+		var d: Drop = _drops[i]
+		if d.until > _clock:
+			continue
+		if d.lands and d.stains:
+			_splash_on(d.at, d.normal, d.size * _rng.randf_range(6.0, 10.0))
+		if d.lands or _clock - d.since >= DROP_LIFE:
+			var last: Drop = _drops.pop_back()
+			if last != d:  # the last one takes its place
+				_drops[i] = last
+				_show_drop(i, last.until if last.lands else last.since + DROP_LIFE)
+			continue
+		_look_ahead(i, dt, space)
+	_cloud.multimesh.visible_instance_count = _drops.size()
+	if _drops.is_empty():
+		_clock = 0.0
+		return
+	_turn += 1
+	if _turn % DROP_STEPS == 0:  # drawn in again now and then; between, it only grows
+		_drop_box = AABB(_drops[0].at, Vector3.ZERO)
+		for d: Drop in _drops:
+			_drop_box = _drop_box.expand(d.at)
+	_cloud.custom_aabb = _drop_box.grow(1.5)  # further than a drop gets in one look
+
+
+## Where drop `i` will be DROP_STEPS ticks on (its first look is shorter, so they don't all look at
+## once), or where it lands before that.
+func _look_ahead(i: int, dt: float, space: PhysicsDirectSpaceState3D) -> void:
+	var d: Drop = _drops[i]
+	var steps: int = DROP_STEPS if d.until > d.since else 1 + i % DROP_STEPS
+	var began: float = d.until
+	d.until = _clock + steps * dt
+	var t: float = d.until - d.since
+	var to: Vector3 = d.from + d.thrown * t + Vector3.DOWN * (0.5 * GRAVITY * t * t)
 	var hit: Dictionary = _ray(space, d.at, to)
+	if not hit.is_empty():
+		d.lands = true
+		d.normal = hit.normal
+		d.until = lerpf(began, d.until, d.at.distance_to(hit.position) / d.at.distance_to(to))
+		to = hit.position
+		_show_drop(i, d.until)
 	d.at = to
-	if hit.is_empty():
-		return d.age < 2.5
-	if d.stains:
-		_splash_on(hit.position, hit.normal, d.size * _rng.randf_range(6.0, 10.0))
-	return false
+	_drop_box = _drop_box.expand(to)
 
 
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
 	if from.is_equal_approx(to):
 		return {}
-	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Combat.MASK_WALLS))
+	_query.from = from
+	_query.to = to
+	var hit: Dictionary = space.intersect_ray(_query)
 	return {} if hit.is_empty() or (hit.normal as Vector3).is_zero_approx() else hit  # no normal: it began inside something
-
-
-func _draw_drops() -> void:
-	var mm: MultiMesh = _cloud.multimesh
-	mm.visible_instance_count = _drops.size()
-	if _drops.is_empty():
-		return
-	var box := AABB(_drops[0].at, Vector3.ZERO)
-	for i: int in _drops.size():
-		var d: Drop = _drops[i]
-		var speed: float = d.velocity.length()
-		var along := Basis(Quaternion(Vector3.UP, d.velocity / speed)) if speed > 0.01 else Basis.IDENTITY
-		var stretch: float = 1.0 + minf(speed * 0.22, 2.2)
-		mm.set_instance_transform(i, Transform3D(along * Basis.from_scale(Vector3(d.size, d.size * stretch, d.size)), d.at))
-		box = box.expand(d.at)
-	_cloud.custom_aabb = box.grow(0.5)
 
 
 # ---- Splats
@@ -522,12 +576,19 @@ func _splash_on(at: Vector3, normal: Vector3, size: float) -> void:
 
 
 func _age_splats(delta: float) -> void:
+	var color: Color = _blood_color()
+	var recolor: bool = color != _stain_color
+	if recolor:
+		_stain_color = color
+		_drop_look.set_shader_parameter(&"color", color)
 	for s: Array in _splats:
-		s[1] = float(s[1]) + delta
-		var d := s[0] as Decal
-		var grown: float = lerpf(0.3, 1.0, 1.0 - pow(1.0 - minf(float(s[1]) / 0.12, 1.0), 2.0))
-		d.size = Vector3(float(s[2]) * grown, 0.25, float(s[2]) * grown)
-		d.modulate = Color(_blood_color(), clampf((stain_time - float(s[1])) / stain_fade, 0.0, 1.0))
+		var age: float = s[1]
+		s[1] = age + delta
+		if age < GROW_TIME:
+			var grown: float = float(s[2]) * lerpf(0.3, 1.0, 1.0 - pow(1.0 - minf((age + delta) / GROW_TIME, 1.0), 2.0))
+			(s[0] as Decal).size = Vector3(grown, 0.25, grown)
+		if recolor or age + delta > stain_time - stain_fade:  # most of its life nothing about it changes
+			(s[0] as Decal).modulate = Color(color, clampf((stain_time - age - delta) / stain_fade, 0.0, 1.0))
 	while not _splats.is_empty() and float(_splats[0][1]) >= stain_time:
 		(_splats.pop_front()[0] as Decal).queue_free()
 

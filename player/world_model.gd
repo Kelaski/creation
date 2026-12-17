@@ -43,6 +43,7 @@ const CARRY_EASE: float = 5.0
 const CARRY_RISE: float = 8.0
 const CARRY_DROP: float = 40.0
 const CARRY_FIRE_HOLD: float = 0.45
+const SETTLED: float = 2.0  ## times between shots since the last: every CYCLE track is over by 1
 
 @export var hold_position: Vector3 = Vector3(0.161, 1.107, -0.258)
 ## A shot's kick: the gun jumps back this far (m) and tips up this much (degrees), times the root
@@ -74,6 +75,8 @@ var _show: GunShow = GunShow.new()  ## the draw and the inspect, as ViewModel's
 var _respawns: int = 0
 var _carry: float = 0.0  ## 0..1: lowered for a sprint
 var _sprint_for: float = 0.0
+var _posed_as: Dictionary = {}  ## what WeaponModel.pose last got...
+var _posed: Array = []  ## ...and gave
 var _now: Dictionary[StringName, Array] = {}  ## hand -> its hold [part, offset]
 var _was: Dictionary[StringName, Array] = {}
 var _blend: Dictionary[StringName, float] = {}
@@ -228,8 +231,8 @@ func _animate(delta: float) -> void:
 	_show.step(delta)
 	var at: float = _act.round_progress(frac)
 	_act.step(delta, at, _full, _show, _cycle())
-	var off: Array = WeaponModel.pose(_model, _built, _show.add_to(_act.add_to({
-		"cycle": _cycle(),
+	var now: Dictionary = _show.add_to(_act.add_to({
+		"cycle": minf(_cycle(), SETTLED),
 		"reload": at,
 		"secs": rt,
 		"empty": _empty,
@@ -241,7 +244,12 @@ func _animate(delta: float) -> void:
 		"dry": _weapon.ammo <= 0,
 		"far": true,
 		"missing": missing,
-	})))
+	}))
+	var still: bool = now == _posed_as  # a gun nobody is working stays as it is
+	if not still:
+		_posed = WeaponModel.pose(_model, _built, now)
+		_posed_as = now
+	var off: Array = _posed
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
 	if _built in LONG:
@@ -261,7 +269,16 @@ func _animate(delta: float) -> void:
 		rot += (WeaponModel.HIP["bat"][1] as Vector3) * (PI / 180.0)
 	_model.position = hold_position + _low() + pos
 	_model.rotation = rot
-	_travel(off[2] as Dictionary, delta)
+	if not still or not _settled():
+		_travel(off[2] as Dictionary, delta)
+
+
+## Whether both hands have arrived on holds that stay put in the gun's frame.
+func _settled() -> bool:
+	for h: StringName in HANDS:
+		if not _now.has(h) or _blend[h] < 1.0 or String(_now[h][0]) == String(ViewHands.VIEW):
+			return false
+	return true
 
 
 func _low() -> Vector3:
@@ -334,6 +351,7 @@ func _rebuild() -> void:
 	add_child(_model)
 	_now.clear()
 	_points.clear()
+	_posed_as = {}
 	_hold = 0.0
 	_last_frac = -1.0
 	_glint = null
