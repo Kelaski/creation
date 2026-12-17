@@ -3,7 +3,8 @@ extends Node3D
 ## A ragdoll's end (docs/decisions/2026-12-17-body-animations.md, sketch B): the body comes apart into
 ## head, torso, hips, arms and legs in the player's color, blood flying behind them, and splats where
 ## the blood lands. Looks only and never sent: every game throws its own from the host's dice, so it
-## looks the same. Pieces and drops bounce off a short ray each, like Casings.
+## looks the same. Pieces and drops bounce off a short ray each, like Casings. What a kill does at once
+## (DeathStyle: a head in chunks, a limb off, blood from where it was) is thrown by kill().
 
 ## piece -> its bones.
 const PIECES: Dictionary[StringName, Array] = {
@@ -11,6 +12,15 @@ const PIECES: Dictionary[StringName, Array] = {
 	&"arm_r": [&"upperarm_r", &"forearm_r", &"hand_r"], &"arm_l": [&"upperarm_l", &"forearm_l", &"hand_l"],
 	&"leg_r": [&"thigh_r", &"shin_r", &"foot_r"], &"leg_l": [&"thigh_l", &"shin_l", &"foot_l"],
 }
+## The same body in smaller bits, for a shotgun up close and a grenade.
+const BITS: Dictionary[StringName, Array] = {
+	&"head": [&"head", &"neck"], &"chest": [&"chest"], &"belly": [&"spine"], &"hips": [&"hips"],
+	&"upperarm_r": [&"upperarm_r"], &"forearm_r": [&"forearm_r", &"hand_r"], &"upperarm_l": [&"upperarm_l"], &"forearm_l": [&"forearm_l", &"hand_l"],
+	&"thigh_r": [&"thigh_r"], &"shin_r": [&"shin_r", &"foot_r"], &"thigh_l": [&"thigh_l"], &"shin_l": [&"shin_l", &"foot_l"],
+}
+const CHUNKS: int = 6  ## a burst head flies apart in
+const EYE: float = 0.036  ## m
+const SCORCH: Color = Color(0.07, 0.06, 0.055)
 const BLOOD: Color = Color(0.55, 0.02, 0.03)
 const GRAVITY: float = 13.0
 const MAX_STEP: float = 0.05  ## s: a slow frame moves nothing further than this
@@ -20,7 +30,7 @@ const SPLAT_PX: int = 160
 @export var piece_time: float = 7.0  ## s a piece lies there
 @export var stain_time: float = 10.0  ## s a splat stays...
 @export var stain_fade: float = 2.0  ## ...the last of it fading
-@export var max_splats: int = 60  ## over all bodies; a new one takes the oldest one's place
+@export var max_splats: int = 150  ## over all bodies; a new one takes the oldest one's place
 @export var drops_per_burst: int = 70
 @export var max_drops: int = 400
 @export var piece_speed: float = 6.0  ## m/s out from the middle
@@ -49,12 +59,28 @@ class Drop:
 	var stains: bool
 
 
-static var _cut: Dictionary = {}  ## body mesh -> {piece: ArrayMesh}
+## Blood out of an open end of a body, as long as that body is there.
+class Spurt:
+	var body: Ragdoll
+	var bone: StringName  ## what it is on...
+	var at: Vector3  ## ...where, and which way out (both as on the standing body)
+	var out: Vector3
+	var left: float  ## s
+	var rate: float  ## drops a second
+	var speed: float
+	var owed: float = 0.0
+
+
+static var _cut: Dictionary = {}  ## body mesh -> {groups' hash: {group: ArrayMesh}}
+static var _chunk_cut: Dictionary = {}  ## body mesh -> [[ArrayMesh, its middle on the standing body]]
+static var _white: StandardMaterial3D
+static var _black: StandardMaterial3D
 static var _splat_textures: Array[ImageTexture] = []
 static var _red: StandardMaterial3D
 
 var _pieces: Array[Piece] = []
 var _drops: Array[Drop] = []
+var _spurts: Array[Spurt] = []
 var _splats: Array[Array] = []  ## [Decal, age, full size], oldest first
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cloud: MultiMeshInstance3D
@@ -66,6 +92,11 @@ func _ready() -> void:
 		_red.albedo_color = BLOOD
 		_red.roughness = 0.2
 		_red.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_white = StandardMaterial3D.new()
+		_white.albedo_color = Color(0.93, 0.91, 0.86)
+		_white.roughness = 0.25
+		_black = StandardMaterial3D.new()
+		_black.albedo_color = Color(0.02, 0.02, 0.02)
 	if _splat_textures.is_empty():
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 11
@@ -87,18 +118,155 @@ func _ready() -> void:
 	add_child(_cloud)
 
 
-## Blows `body` up where it lies. `dice` is the host's, so every game throws the same.
-func blow_up(body: Ragdoll, dice: int) -> void:
+## What a kill does to `body` (`top`: its other half, when cut) the moment it happens.
+func kill(body: Ragdoll, top: Ragdoll, how: DeathStyle, dice: int) -> void:
 	_rng.seed = dice
+	var up: Vector3 = Vector3.UP
+	match how.kind:
+		DeathStyle.Kind.BITS:
+			_burst(body, BITS, how.push * 1.1, 1.0, false)
+		DeathStyle.Kind.BLAST:
+			_burst(body, BITS, how.push * 0.6 + up * 3.0, 1.15, true)
+		DeathStyle.Kind.HEAD_POP:
+			_pop_head(body, how.push)
+			_bleed(body, &"neck", up, 1.5, 85.0, 5.0)
+		DeathStyle.Kind.HEAD_OFF:
+			var head: Piece = _throw_piece(body, &"head", PIECES[&"head"], meshes_of(body, PIECES)[&"head"], body.center())
+			head.velocity = how.push * 1.6 + up * 4.5
+			head.spin = 18.0
+			_spray(head.at, how.push.normalized(), 18)
+			_bleed(body, &"neck", up, 1.2, 70.0, 4.0)
+		DeathStyle.Kind.LIMB, DeathStyle.Kind.RIDDLED:
+			var first: StringName = PIECES[how.limb][0]
+			var limb: Piece = _throw_piece(body, how.limb, PIECES[how.limb], meshes_of(body, PIECES)[how.limb], body.center())
+			limb.velocity = limb.velocity * 0.5 + how.push * (0.8 if how.kind == DeathStyle.Kind.LIMB else 0.4) + up * 2.0
+			_spray(body.drawn(first), how.push.normalized(), 22)
+			var stump: Vector3 = (body.rest_of(PIECES[how.limb][1]).origin - body.rest_of(first).origin).normalized()
+			_bleed(body, first, stump, 1.0, 55.0, 3.2)
+		DeathStyle.Kind.CUT:
+			_spray(body.drawn(&"spine"), how.push.normalized(), 45)
+			_bleed(body, &"spine", up, 1.0, 80.0, 3.6)
+			if top != null:
+				_bleed(top, &"spine", -up, 1.4, 60.0, 1.5, &"chest")
+			_splash(body.center(), 1.5, 1.4)
+	if how.kind != DeathStyle.Kind.PLAIN and how.kind != DeathStyle.Kind.HOME_RUN and not how.instant():
+		Sfx.play_at("gore", body.center())
+
+
+## Blows what is left of `body` up where it lies. `dice` is the host's, so every game throws the same.
+## Thrown at a wall (`normal` not zero), it bursts against it: the body is drawn a moment short of it.
+func blow_up(body: Ragdoll, dice: int, wall: Vector3 = Vector3.ZERO, normal: Vector3 = Vector3.ZERO) -> void:
+	_rng.seed = dice
+	_burst(body, PIECES, normal * -9.0, 1.0, false)
+	if normal != Vector3.ZERO:
+		_splash_on(wall, normal, _rng.randf_range(3.0, 3.6))
+		for i: int in 7:
+			var off: Vector3 = (_direction(0.0) * _rng.randf_range(0.9, 1.9)).slide(normal)
+			_splash_on(wall + off, normal, _rng.randf_range(0.5, 1.1))
+
+
+## `body` comes apart into `groups`, thrown along `push` (m/s) too, `power` times as hard.
+func _burst(body: Ragdoll, groups: Dictionary[StringName, Array], push: Vector3, power: float, scorched: bool) -> void:
 	var middle: Vector3 = body.center()
-	var meshes: Dictionary = pieces_of(body.body_mesh, body.skeleton)
-	for piece: StringName in PIECES:
-		_throw_piece(body, piece, meshes[piece], middle)
-	for i: int in drops_per_burst:
+	var meshes: Dictionary = meshes_of(body, groups)
+	for piece: StringName in groups:
+		if piece in body.gone:
+			continue
+		var p: Piece = _throw_piece(body, piece, groups[piece], meshes[piece], middle)
+		p.velocity = p.velocity * power * _rng.randf_range(0.8, 1.2) + push * _rng.randf_range(0.6, 1.3)
+		if scorched:
+			_scorch(p)
+	var share: float = 1.0 - body.gone.size() / float(PIECES.size())
+	for i: int in roundi(drops_per_burst * share * (1.6 if groups == BITS else 1.0)):
 		var d: Vector3 = _direction(0.35)
-		_drip(middle + d * 0.15, d * drop_speed * _rng.randf_range(0.35, 1.2), _rng.randf_range(0.035, 0.11), i % 4 == 0)
-	_splash(middle, 1.5, _rng.randf_range(1.9, 2.4))
+		_drip(middle + d * 0.15, d * drop_speed * power * _rng.randf_range(0.35, 1.2) + push * _rng.randf(), _rng.randf_range(0.035, 0.11), i % 4 == 0)
+	if groups == BITS:  # meat
+		for i: int in 16:
+			_drip(middle, _direction(0.6) * drop_speed * power * _rng.randf_range(0.4, 0.9) + push * _rng.randf_range(0.5, 1.2), _rng.randf_range(0.13, 0.2), i % 2 == 0)
+	_splash(middle, 1.5, _rng.randf_range(1.9, 2.4) * lerpf(0.75, 1.0, share) * minf(power, 1.25))
 	Sfx.play_at("gore", middle)
+
+
+## The head in chunks and both eyes, up and away.
+func _pop_head(body: Ragdoll, push: Vector3) -> void:
+	var sk: Skeleton3D = body.skeleton
+	var bone: int = sk.find_bone(&"head")
+	var put: Transform3D = sk.global_transform * sk.get_bone_global_pose(bone) * sk.get_bone_global_rest(bone).affine_inverse()
+	var middle: Vector3 = put * (sk.get_bone_global_rest(bone).origin + Vector3(0.0, 0.09, -0.02))
+	for c: Array in chunks(body.whole, body.body_mesh.skin, sk):
+		var at: Vector3 = put * (c[1] as Vector3)
+		var p: Piece = _throw(body, c[0] as ArrayMesh, at, "Chunk")
+		p.velocity = (at - middle).normalized() * _rng.randf_range(3.5, 6.5) + push * _rng.randf_range(0.3, 1.0) + Vector3.UP * _rng.randf_range(2.0, 4.5)
+		p.radius = 0.05
+	for side: float in [-1.0, 1.0]:
+		var eye := Node3D.new()
+		for part: Array in [[_white, EYE, Vector3.ZERO], [_black, EYE * 0.55, Vector3(0.0, 0.0, -EYE * 0.62)]]:
+			var ball := SphereMesh.new()
+			ball.radius = part[1]
+			ball.height = ball.radius * 2.0
+			ball.radial_segments = 24
+			ball.rings = 12
+			ball.material = part[0] as Material
+			var mi := MeshInstance3D.new()
+			mi.mesh = ball
+			mi.position = part[2]
+			eye.add_child(mi)
+		var p := Piece.new()
+		p.velocity = put.basis * Vector3(side * 2.2, 0.0, -1.0) + push * 0.35 + Vector3.UP * _rng.randf_range(5.0, 7.0)
+		p.radius = EYE
+		_add(p, eye, put * (sk.get_bone_global_rest(bone).origin + Vector3(side * 0.04, 0.1, -0.09)), "Eye")
+	for i: int in 45:
+		var d: Vector3 = _direction(0.5)
+		_drip(middle, d * _rng.randf_range(2.5, 8.0) + push * _rng.randf_range(0.2, 1.4), _rng.randf_range(0.03, 0.1), i % 3 == 0)
+	_splash(middle, 2.6, _rng.randf_range(1.2, 1.7))
+
+
+## `count` drops out of a wound, the way the shot went.
+func _spray(at: Vector3, dir: Vector3, count: int) -> void:
+	for i: int in count:
+		_drip(at, (dir + _direction(0.2) * 0.45) * _rng.randf_range(3.0, 11.0), _rng.randf_range(0.03, 0.09), i % 3 == 0)
+
+
+## Blood pumping out of `body` where `joint` was, `out` of it (both as on the standing body). `on`: the
+## bone it is on (&"": the joint's parent).
+func _bleed(body: Ragdoll, joint: StringName, out: Vector3, time: float, rate: float, speed: float, on: StringName = &"") -> void:
+	var s := Spurt.new()
+	s.body = body
+	s.bone = on if on != &"" else StringName(body.skeleton.get_bone_name(body.skeleton.get_bone_parent(body.skeleton.find_bone(joint))))
+	s.at = body.rest_of(joint).origin
+	s.out = out
+	s.left = time
+	s.rate = rate
+	s.speed = speed
+	_spurts.append(s)
+
+
+func _pump(dt: float) -> void:
+	for i: int in range(_spurts.size() - 1, -1, -1):
+		var s: Spurt = _spurts[i]
+		s.left -= dt
+		if s.left <= 0.0 or not is_instance_valid(s.body):
+			_spurts.remove_at(i)
+			continue
+		var beat: float = 0.25 + 0.75 * maxf(sin(s.left * 17.0), 0.0)  # a heart still going
+		s.owed += s.rate * beat * dt
+		var sk: Skeleton3D = s.body.skeleton
+		var b: int = sk.find_bone(s.bone)
+		var put: Transform3D = sk.global_transform * sk.get_bone_global_pose(b) * sk.get_bone_global_rest(b).affine_inverse()
+		while s.owed >= 1.0:
+			s.owed -= 1.0
+			_drip(put * s.at, put.basis * (s.out + _direction(0.0) * 0.2) * s.speed * (0.5 + 0.6 * beat), _rng.randf_range(0.03, 0.075), _rng.randf() < 0.22)
+
+
+## Burned black, the player's color just showing.
+func _scorch(p: Piece) -> void:
+	for n: Node in p.node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var skin := mi.get_surface_override_material(0) as BaseMaterial3D
+		if skin != null:
+			var burned := skin.duplicate() as BaseMaterial3D
+			burned.albedo_color = skin.albedo_color.lerp(SCORCH, _rng.randf_range(0.55, 0.85))
+			mi.set_surface_override_material(0, burned)
 
 
 func piece_count() -> int:
@@ -118,17 +286,31 @@ func _direction(up: float) -> Vector3:
 	return (v + Vector3.UP * up).normalized()
 
 
-func _throw_piece(body: Ragdoll, piece: StringName, mesh: ArrayMesh, middle: Vector3) -> void:
+func _throw_piece(body: Ragdoll, piece: StringName, bones: Array, mesh: ArrayMesh, middle: Vector3) -> Piece:
 	var sk: Skeleton3D = body.skeleton
-	var bones: Array = PIECES[piece]
 	var mid := Vector3.ZERO
 	for b: StringName in bones:
 		mid += sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin
 	mid /= bones.size()
+	var p: Piece = _throw(body, mesh, mid, String(piece).to_pascal_case())
+	var out: Vector3 = mid - middle
+	out = (out.normalized() if out.length() > 0.05 else _direction(0.5)) + _direction(0.6) * 0.5 + Vector3.UP * 0.7
+	p.velocity = out.normalized() * piece_speed * _rng.randf_range(0.8, 1.25)
+	p.radius = 0.13 if piece in [&"head", &"torso", &"chest", &"belly", &"hips"] else 0.08
+	if bones.size() > 1 and piece != &"head":
+		var ends: Array[Vector3] = []
+		for b: StringName in [bones[0], bones[-1]]:
+			ends.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin)
+		p.along = (ends[1] - ends[0]).normalized()  # the node starts unturned
+	return p
+
+
+## A cut piece of `body`, frozen as it was drawn, on its way from `at`; its velocity is the caller's.
+func _throw(body: Ragdoll, mesh: ArrayMesh, at: Vector3, called: String) -> Piece:
+	var sk: Skeleton3D = body.skeleton
 	var node := Node3D.new()
-	node.name = String(piece).to_pascal_case()
-	add_child(node, true)
-	node.global_position = mid
+	var p := Piece.new()
+	_add(p, node, at, called)
 	var posed := Skeleton3D.new()  # frozen in the pose it was drawn in
 	for i: int in sk.get_bone_count():
 		posed.add_bone(sk.get_bone_name(i))
@@ -143,20 +325,17 @@ func _throw_piece(body: Ragdoll, piece: StringName, mesh: ArrayMesh, middle: Vec
 	posed.add_child(mi)
 	mi.skeleton = ^".."
 	mi.set_surface_override_material(0, body.body_mesh.get_surface_override_material(0))
-	var p := Piece.new()
+	return p
+
+
+func _add(p: Piece, node: Node3D, at: Vector3, called: String) -> void:
+	node.name = called
+	add_child(node, true)
+	node.global_position = at
 	p.node = node
-	p.at = mid
-	var out: Vector3 = mid - middle
-	out = (out.normalized() if out.length() > 0.05 else _direction(0.5)) + _direction(0.6) * 0.5 + Vector3.UP * 0.7
-	p.velocity = out.normalized() * piece_speed * _rng.randf_range(0.8, 1.25)
+	p.at = at
 	p.spin_axis = _direction(0.0)
 	p.spin = _rng.randf_range(6.0, 13.0)
-	p.radius = 0.13 if piece in [&"head", &"torso", &"hips"] else 0.08
-	if bones.size() > 1 and piece != &"head":
-		var ends: Array[Vector3] = []
-		for b: StringName in [bones[0], bones[-1]]:
-			ends.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin)
-		p.along = (ends[1] - ends[0]).normalized()  # the node starts unturned
 	_pieces.append(p)
 
 
@@ -173,9 +352,10 @@ func _drip(at: Vector3, velocity: Vector3, size: float, stains: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	_age_splats(delta)
-	if _pieces.is_empty() and _drops.is_empty():
+	if _pieces.is_empty() and _drops.is_empty() and _spurts.is_empty():
 		return
 	var dt: float = minf(delta, MAX_STEP)
+	_pump(dt)
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	for p: Piece in _pieces:
 		_move_piece(p, dt, space)
@@ -263,14 +443,20 @@ func _draw_drops() -> void:
 
 # ---- Splats
 
-## The big ones straight from the burst: the floor below and any wall within `reach`.
+## The big ones straight from the burst: the floor below and the nearest wall within `reach`.
 func _splash(from: Vector3, reach: float, size: float) -> void:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var start: Vector3 = from + Vector3.UP * 0.2
-	for d: Vector3 in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-		var hit: Dictionary = _ray(space, start, start + d * reach)
-		if not hit.is_empty():
-			_splash_on(hit.position, hit.normal, size * (1.0 if d == Vector3.DOWN else 0.7))
+	var floor_: Dictionary = _ray(space, start, start + Vector3.DOWN * reach)
+	if not floor_.is_empty():
+		_splash_on(floor_.position, floor_.normal, size)
+	var wall: Dictionary = {}
+	for i: int in 8:
+		var hit: Dictionary = _ray(space, start, start + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * reach)
+		if not hit.is_empty() and (wall.is_empty() or start.distance_to(hit.position) < start.distance_to(wall.position)):
+			wall = hit
+	if not wall.is_empty():
+		_splash_on(wall.position, wall.normal, size * 1.15)
 
 
 func _splash_on(at: Vector3, normal: Vector3, size: float) -> void:
@@ -346,25 +532,75 @@ static func _splat_texture(dice: RandomNumberGenerator) -> ImageTexture:
 
 # ---- Cutting the body
 
-## The body's mesh cut into PIECES, each closed with blood where it was cut. Made once per mesh.
-static func pieces_of(source: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
-	if _cut.has(source.mesh):
-		return _cut[source.mesh]
-	var arrays: Array = source.mesh.surface_get_arrays(0)
+static func meshes_of(body: Ragdoll, groups: Dictionary[StringName, Array]) -> Dictionary:
+	return cut(body.whole, body.body_mesh.skin, body.skeleton, groups)
+
+
+## The body's mesh without `gone` (PIECES), closed where they were.
+static func mesh_without(mesh: Mesh, skin: Skin, sk: Skeleton3D, gone: Array[StringName]) -> ArrayMesh:
+	var groups: Dictionary[StringName, Array] = {&"gone": [], &"left": []}
+	for piece: StringName in PIECES:
+		groups[&"gone" if piece in gone else &"left"].append_array(PIECES[piece])
+	return cut(mesh, skin, sk, groups)[&"left"]
+
+
+## The head in CHUNKS shells, each closed with blood: [mesh, its middle on the standing body].
+static func chunks(mesh: Mesh, skin: Skin, sk: Skeleton3D) -> Array:
+	if _chunk_cut.has(mesh):
+		return _chunk_cut[mesh]
+	var head: ArrayMesh = cut(mesh, skin, sk, PIECES)[&"head"]
+	var arrays: Array = head.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var middle: Vector3 = sk.get_bone_global_rest(sk.find_bone(&"head")).origin + Vector3(0.0, 0.07, -0.01)
+	var ways: Array[Vector3] = [Vector3(-0.5, 0.8, -0.3), Vector3(0.6, 0.7, 0.3), Vector3(-0.8, -0.1, 0.5), Vector3(0.9, -0.1, -0.2), Vector3(-0.2, -0.3, -1.0), Vector3(0.1, -0.5, 0.9)]
+	var tris: Array[PackedInt32Array] = []
+	for i: int in CHUNKS:
+		tris.append(PackedInt32Array())
+	for t: int in range(0, index.size(), 3):
+		var d: Vector3 = ((verts[index[t]] + verts[index[t + 1]] + verts[index[t + 2]]) / 3.0 - middle).normalized()
+		var best: int = 0
+		for i: int in CHUNKS:
+			if d.dot(ways[i].normalized()) > d.dot(ways[best].normalized()):
+				best = i
+		tris[best].append_array(index.slice(t, t + 3))
+	var out: Array = []
+	@warning_ignore("integer_division")
+	var per: int = bones.size() / verts.size()
+	for i: int in CHUNKS:
+		if tris[i].is_empty():
+			continue
+		var c := Vector3.ZERO
+		for v: int in tris[i]:
+			c += verts[v] / tris[i].size()
+		out.append([_piece_mesh(arrays, tris[i], per), c])
+	_chunk_cut[mesh] = out
+	return out
+
+
+## `mesh` cut into `groups` (name -> bones), each closed with blood where it was cut. Made once for each.
+static func cut(mesh: Mesh, skin: Skin, sk: Skeleton3D, groups: Dictionary[StringName, Array]) -> Dictionary:
+	if not _cut.has(mesh):
+		_cut[mesh] = {}
+	var key: int = groups.hash()
+	if _cut[mesh].has(key):
+		return _cut[mesh][key]
+	var arrays: Array = mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	@warning_ignore("integer_division")
 	var per: int = bones.size() / verts.size()
-	var names: Array[StringName] = PIECES.keys()
+	var names: Array[StringName] = groups.keys()
 	var of_bind: Dictionary[int, int] = {}  # the mesh's bone numbers are the skin's binds
-	for i: int in source.skin.get_bind_count():
-		var bone: StringName = source.skin.get_bind_name(i)
+	for i: int in skin.get_bind_count():
+		var bone: StringName = skin.get_bind_name(i)
 		if bone == &"":
-			bone = sk.get_bone_name(source.skin.get_bind_bone(i))
+			bone = sk.get_bone_name(skin.get_bind_bone(i))
 		for n: int in names.size():
-			if bone in PIECES[names[n]]:
+			if bone in groups[names[n]]:
 				of_bind[i] = n
 	var owner_of := PackedInt32Array()
 	owner_of.resize(verts.size())
@@ -385,7 +621,7 @@ static func pieces_of(source: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 	var out: Dictionary = {}
 	for n: int in names.size():
 		out[names[n]] = _piece_mesh(arrays, tris[n], per)
-	_cut[source.mesh] = out
+	_cut[mesh][key] = out
 	return out
 
 

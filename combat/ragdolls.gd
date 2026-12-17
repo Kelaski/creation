@@ -1,7 +1,7 @@
 class_name Ragdolls
 extends Node3D
 ## Dead bodies (docs/decisions/2026-12-17-body-animations.md): the host drops a Ragdoll for every
-## death, sends its pose SEND_HZ times a second, and after LIFE seconds tells everyone it bursts
+## death (DeathStyle: each weapon its own), sends its pose SEND_HZ times a second, and after LIFE seconds tells everyone it bursts
 ## (Gore). Looks only: bodies block nobody and no shot, hurt nobody, and nothing here is rolled back.
 ## Combat makes one, so it sits at the same path on every game.
 
@@ -9,11 +9,13 @@ extends Node3D
 signal dropped(victim: int, body: Ragdoll)
 signal burst(victim: int, at: Vector3)
 
-const LIFE: float = 3.0
+const LIFE: float = 2.5
 const SEND_HZ: float = 20.0
-## How hard a kill throws the body (m/s), by weapon; and a shot or blast at a body already down.
-const KILL_PUSH: Dictionary[String, float] = {"ar": 3.5, "shotgun": 8.0, "sniper": 8.0, "bat": 11.0}  ## a grenade's comes from blast()
-const KILL_LIFT: float = 1.6
+const STAND_HEAD: float = 0.75  ## s a body without its head sways before it drops
+const STAND_LEGS: float = 0.55  ## s the legs alone do
+const STAND_SHAKE: float = 0.35  ## s the rifle shakes one
+const WALL_SPEED: float = 7.0  ## m/s the bat's victim must still have for a wall to burst them
+## How hard a shot or blast throws a body already down (m/s).
 const SHOT_PUSH: Dictionary[String, float] = {"ar": 2.0, "shotgun": 2.5, "sniper": 6.0, "bat": 8.0}
 const BLAST_PUSH: float = 6.5
 const BLAST_RADIUS: float = 5.0
@@ -21,6 +23,8 @@ const MAX_SPEED: float = 30.0  ## m/s a body starts with at most
 
 var gore: Gore
 var _all: Dictionary[int, Ragdoll] = {}  ## victim id -> their body
+var blast_at: Vector3 = Vector3.ZERO  ## host: where the last grenade went off
+var _prepared: Mesh  ## the body already cut
 var _since_send: float = 0.0
 
 
@@ -30,35 +34,97 @@ func _ready() -> void:
 	add_child(gore)
 
 
+## Cuts the body ahead of its first deaths, one cut a frame: each takes longer than a frame should.
+func prepare(p: Player) -> void:
+	var mesh: MeshInstance3D = p.visuals.body_mesh()
+	if mesh == null or _prepared == mesh.mesh:
+		return
+	_prepared = mesh.mesh
+	var sk := mesh.get_node(mesh.skeleton) as Skeleton3D
+	var jobs: Array[Callable] = [Gore.cut.bind(mesh.mesh, mesh.skin, sk, Gore.PIECES), Gore.cut.bind(mesh.mesh, mesh.skin, sk, Gore.BITS),
+			Gore.chunks.bind(mesh.mesh, mesh.skin, sk)]
+	var without: Array = [[&"head"], DeathStyle.UPPER, DeathStyle.LOWER]
+	for l: StringName in DeathStyle.LIMBS:
+		without.append([l])
+	for gone: Array in without:
+		var pieces: Array[StringName] = []
+		pieces.assign(gone)
+		jobs.append(Gore.mesh_without.bind(mesh.mesh, mesh.skin, sk, pieces))
+	for job: Callable in jobs:
+		await get_tree().process_frame
+		if not is_inside_tree() or not is_instance_valid(sk):
+			return
+		job.call()
+
+
 func body_of(id: int) -> Ragdoll:
 	return _all.get(id)
 
 
-## Host: `p` was just killed, thrown along `push` (m/s, zero for none), hit in `part`.
-func drop(id: int, p: Player, push: Vector3, part: StringName) -> void:
+## Host: `p` was just killed, the way `how` says.
+func drop(id: int, p: Player, how: DeathStyle) -> void:
 	if not multiplayer.is_server() or p.visuals.body_mesh() == null:
 		return
-	_ev_dropped.rpc(id, p.visuals.packed_pose())
+	_ev_dropped.rpc(id, p.visuals.packed_pose(), how.kind, how.limb, how.push, randi())
 	var body: Ragdoll = _all.get(id)
 	if body == null:
 		return
-	body.simulate(p.velocity.limit_length(MAX_SPEED))
-	body.knock(part, push, 0.6)
+	var velocity: Vector3 = p.velocity.limit_length(MAX_SPEED)
+	var stands: bool = p.motor.contact_floor and velocity.length() < 4.0
+	body.simulate(Vector3.ZERO if stands and how.kind in [DeathStyle.Kind.HEAD_POP, DeathStyle.Kind.CUT, DeathStyle.Kind.RIDDLED] else velocity)
+	match how.kind:
+		DeathStyle.Kind.HEAD_POP when stands:
+			body.stand(STAND_HEAD, false, how.push * 0.7)
+		DeathStyle.Kind.RIDDLED when stands:
+			body.stand(STAND_SHAKE, true, how.push)
+		DeathStyle.Kind.CUT:
+			if stands:
+				body.stand(STAND_LEGS, false, how.push * 0.2)
+			var top: Ragdoll = _all[-id]
+			top.simulate(velocity)
+			top.knock(&"chest", how.push + Vector3.UP * 1.8, 0.9)
+			top.spin(Vector3.UP.cross(how.push).normalized() * randf_range(-9.0, -5.0) + Vector3.UP * randf_range(-5.0, 5.0))
+		DeathStyle.Kind.HOME_RUN:
+			body.knock(&"chest", how.push, 0.95)
+			body.spin(Vector3.UP.cross(how.push).normalized() * randf_range(-7.0, 7.0) + Vector3.UP * randf_range(-4.0, 4.0))
+			body.to_wall = true
+		DeathStyle.Kind.HEAD_OFF:
+			body.knock(&"chest", how.push, 0.8)
+			body.spin(Vector3.UP * (12.0 if randf() < 0.5 else -12.0))
+		_:
+			body.knock(&"chest", how.push, 0.6)
 
 
+## Everyone: `kind` is a DeathStyle.Kind. What flies off is thrown from `dice`, so it looks the same.
 @rpc("authority", "call_local", "reliable")
-func _ev_dropped(id: int, pose: PackedByteArray) -> void:
+func _ev_dropped(id: int, pose: PackedByteArray, kind: int, limb: StringName, push: Vector3, dice: int) -> void:
 	_remove(id)
 	var p: Player = (get_parent() as Combat).player_of(id)
 	if p == null or p.visuals.body_mesh() == null:
 		return
+	var how := DeathStyle.new()
+	how.kind = kind as DeathStyle.Kind
+	how.limb = limb
+	how.push = push
 	var body := Ragdoll.new()
 	add_child(body)
-	body.setup(p.visuals.body_mesh(), p.visuals.skin(), pose)
-	_all[id] = body
+	body.setup(p.visuals.body_mesh(), p.visuals.skin(), pose, how.gone())
+	var watched: Ragdoll = body
+	if not how.instant():
+		_all[id] = body
+	if how.kind == DeathStyle.Kind.CUT:
+		watched = Ragdoll.new()
+		add_child(watched)
+		watched.setup(p.visuals.body_mesh(), p.visuals.skin(), pose, DeathStyle.LOWER)
+		_all[-id] = watched
+	var at: Vector3 = body.center()
 	if p.input.is_multiplayer_authority():
-		p.head.watch(body.center)
+		p.head.watch((func() -> Vector3: return at) if how.instant() else watched.center)
 	dropped.emit(id, body)
+	gore.kill(body, _all.get(-id), how, dice)
+	if how.instant():
+		body.queue_free()
+		burst.emit(id, at)
 
 
 func _physics_process(delta: float) -> void:
@@ -73,10 +139,12 @@ func _physics_process(delta: float) -> void:
 		if body.bodies.is_empty():
 			continue
 		body.age += delta
+		body.hold_up(delta)
 		var pose: PackedByteArray = body.record()
 		body.feed(body.age, pose)
-		if body.age >= LIFE:
-			_ev_burst.rpc(id, randi())
+		var wall: Dictionary = _wall_ahead(body, delta) if body.to_wall else {}
+		if body.age >= LIFE or not wall.is_empty():
+			_ev_burst.rpc(id, randi(), wall.get("position", Vector3.ZERO), wall.get("normal", Vector3.ZERO))
 		elif send:
 			_ev_pose.rpc(id, body.age, pose)
 
@@ -87,21 +155,37 @@ func _ev_pose(id: int, time: float, pose: PackedByteArray) -> void:
 		_all[id].feed(time, pose)
 
 
+## `wall`, `normal`: the wall it hit (a zero normal: none).
 @rpc("authority", "call_local", "reliable")
-func _ev_burst(id: int, dice: int) -> void:
+func _ev_burst(id: int, dice: int, wall: Vector3, normal: Vector3) -> void:
 	var body: Ragdoll = _all.get(id)
 	if body == null:
 		return
 	var at: Vector3 = body.center()
-	gore.blow_up(body, dice)
-	_remove(id)
-	burst.emit(id, at)
+	gore.blow_up(body, dice, wall, normal)
+	_all.erase(id)
+	body.queue_free()
+	if id > 0:  # not a top half
+		burst.emit(id, at)
+
+
+## Host: the wall the body is about to fly into, still fast (empty: none).
+func _wall_ahead(body: Ragdoll, delta: float) -> Dictionary:
+	var chest: RigidBody3D = body.bodies[&"chest"]
+	var v: Vector3 = chest.linear_velocity
+	if v.length() < WALL_SPEED:
+		return {}
+	var to: Vector3 = chest.global_position + v * delta * 2.0 + v.normalized() * 0.45
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(chest.global_position, to, Combat.MASK_WALLS))
+	return hit if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.6 else {}
 
 
 func _remove(id: int) -> void:
-	if _all.has(id):
-		_all[id].queue_free()
-		_all.erase(id)
+	for i: int in [id, -id]:
+		if _all.has(i):
+			_all[i].queue_free()
+			_all.erase(i)
 
 
 # ---- Host: shots and blasts at bodies already down

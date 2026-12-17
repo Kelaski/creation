@@ -9,7 +9,7 @@ extends Node
 ## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot;
 ## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
 ## --rounds records it reloaded one at a time after one, two and three shots;
-## --deaths records ragdoll deaths: one through your own eyes, then three from the side (shot, blown up, headshot);
+## --deaths records ragdoll deaths: one through your own eyes, then every DeathStyle from the side;
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
 ## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
@@ -105,7 +105,8 @@ func _ready() -> void:
 			d.global_position.y -= 50.0  # out of the way
 		await _die_first_person(at)
 		_watch_body()
-		for how: String in ["shotgun", "blast", "sniper"]:
+		_goal.x = _open_way(at) + PI
+		for how: String in ["HEAD_POP", "CUT", "BITS", "LIMB", "BLAST", "RIDDLED", "HOME_RUN", "HEAD_OFF"]:
 			await _die(how, at)
 	elif _air or _abilities or _hits:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
@@ -285,35 +286,35 @@ func _watch_body() -> void:
 		(layer as CanvasLayer).visible = false
 
 
-## Killed on the run as a shot or blast would, seen from a camera that stays put.
+## Killed the way `how` says (a DeathStyle.Kind), shot from the front, seen from a camera that stays put.
 func _die(how: String, at: Vector3) -> void:
 	_goal.y = 0.0
 	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, how, true, _gun)
 	await _wait(4.0)  # spawn protection
-	var fwd := Basis(Vector3.UP, _goal.x)
-	_watch_at = _p.global_position + fwd * Vector3(0.0, 0.7, -4.5 if how != "sniper" else 0.0)
-	_chase.look_at_from_position(_watch_at + fwd * Vector3(-5.2, 1.0, -0.5), _watch_at)
+	var away := Basis(Vector3.UP, _goal.x + PI)  # -z: where the shot sends the body
+	var style := DeathStyle.new()
+	style.kind = DeathStyle.Kind[how]
+	style.limb = &"arm_l" if how == "RIDDLED" else &"leg_r"
+	var speed: float = {"CUT": 5.5, "BITS": 8.0, "LIMB": 8.0, "BLAST": 4.0, "HOME_RUN": 21.0, "HEAD_OFF": 6.0}.get(how, 5.0)
+	style.push = away * Vector3(0.0, DeathStyle.LIFT * (3.5 if how == "HOME_RUN" else 1.0), -speed)
+	var wall: StaticBody3D
+	if how == "HOME_RUN":
+		wall = _wall(at + away * Vector3(0.0, 0.5, -8.5), Basis(Vector3.UP, _goal.x + PI / 2.0), 6.0)
+	var far: bool = how in ["HOME_RUN", "BLAST"]
+	_watch_at = _p.global_position + away * Vector3(0.0, 0.8, -3.6 if how == "HOME_RUN" else -1.2)
+	_chase.look_at_from_position(_watch_at + away * Vector3(6.2 if far else 4.2, 0.9, 0.6), _watch_at)
 	_start(how)
 	_record.set_recording_active(true)
-	await _wait(0.4)
-	if how != "sniper":
-		Input.action_press(&"move_forward")
-	await _wait(0.5)
-	if how == "blast":
-		await _tap(&"jump")
-		await _wait(0.1)
-	var push: Vector3 = fwd * Vector3(0.0, Ragdolls.KILL_LIFT, float(Ragdolls.KILL_PUSH.get(how, 0.0)))
-	var from: Vector3 = _p.global_position + fwd * Vector3(0.3, 0.0, 0.9)
-	_combat._kill(1, 1, how, false)
-	if how == "blast":
-		_combat._ev_grenade_burst.rpc(-1, from)
-		_combat.ragdolls.blast(from)
-	else:
-		_combat.ragdolls.body_of(1).knock(&"head" if how == "sniper" else &"chest", push, 0.6)
-	Input.action_release(&"move_forward")
-	await _wait(6.0)
+	await _wait(0.7)
+	_combat._kill(1, 1, "suicide", false)
+	if how == "BLAST":
+		_combat._ev_grenade_burst.rpc(-1, _p.global_position + away * Vector3(0.2, 0.1, 0.8))
+	_combat.ragdolls.drop(1, _p, style)
+	await _wait(4.2)
 	_finish_part(how)
 	_watch_at = Vector3.INF
+	if wall != null:
+		wall.queue_free()
 
 
 func _die_first_person(at: Vector3) -> void:
@@ -325,7 +326,7 @@ func _die_first_person(at: Vector3) -> void:
 	Input.action_press(&"move_forward")
 	await _wait(1.0)
 	_combat._kill(1, 1, "shotgun", false)
-	_combat.ragdolls.body_of(1).knock(&"chest", Basis(Vector3.UP, _goal.x) * Vector3(2.0, Ragdolls.KILL_LIFT, 7.0), 0.6)
+	_combat.ragdolls.body_of(1).knock(&"chest", Basis(Vector3.UP, _goal.x) * Vector3(2.0, DeathStyle.LIFT, 7.0), 0.6)
 	Input.action_release(&"move_forward")
 	await _wait(5.0)
 	_finish_part("eyes")

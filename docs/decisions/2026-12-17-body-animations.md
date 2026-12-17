@@ -19,10 +19,13 @@ scene after 3 seconds".
 | Unique deaths | **Each weapon kills in its own way, plus random variation** (direction, spin, blood), and over the top: "a shotgun to the body would explode them into bits. and so on". Rejected: random variation only | keter, 2026-12-17 (recommended, "but more crazy") | — |
 | Which headshots destroy the head | **The sniper's blows it up, the bat's knocks it off whole**; other headshots leave it on. Rejected: every headshot | keter (recommended) | — |
 | When the burst comes | **2.5 s after the death**, so you see your own before a free-for-all respawn. Rejected: 3 s | keter (recommended), changes the 3 s above | the respawn time changes |
+| The sniper's head explosion | **Chunks and flying eyes (sketch A) with the neck spraying (C)**, the body swaying before it drops. Rejected: swelling first (B), it delays the hit | keter, 2026-12-17 (recommended) | — |
+| Each weapon's death | **Sniper body: cut in two at the waist, the legs left standing a moment. Shotgun within 10 m: blown to bits; farther: a limb off. Launcher: scorched bits, highest. Rifle: shaken, the limb that was hit comes off. Bat: sent flying, bursts on the first wall; to the head: it flies off whole.** `combat/death_style.gd` | keter, "more crazy" | — |
 
 ## Open / deferred
 
 - How long stains stay: **assumed** about 10 s, then they fade.
-- How the sniper's head explosion looks: sketches shown to keter 2026-12-17, waiting for a pick; nothing is built before it.
+- The bat's "head" hit is for looks only: the swing aimed within 16 cm of the head's middle. Damage is the same.
+- An Interlink partner who dies of the link falls plainly: no weapon touched them.
 - UAV and Bubble had no body motion: **assumed** the left arm thrown up at the sky, the same length as the Magnet gesture. Waiting for keter's look at the round 3 clip.
 - Hit jerk and stances: **assumed** the strength (`PlayerPose.jerk_deg`, `snap_deg`), drawn only: the hitboxes stay put while the body leans. The launcher hangs at the hip, the bat sits over a coiled chest. Waiting for keter's look at the round 4 clip.

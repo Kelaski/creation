@@ -279,6 +279,16 @@ func packed_pose() -> PackedByteArray:
 	return Ragdoll.pack_pose(hips, turns)
 
 
+## Where `bone`'s joint is as last drawn (world).
+func bone_at(bone: StringName) -> Vector3:
+	var sk := _body.get_node(_body.skeleton) as Skeleton3D
+	var i: int = sk.find_bone(bone)
+	var pose: PlayerPose = _animator.pose() if _animator != null else null
+	if pose != null and pose.posed and pose.active:
+		return sk.global_transform * pose.final[i].origin
+	return sk.global_transform * sk.get_bone_global_pose(i).origin
+
+
 ## The body's material, in the player's color (null before set_color).
 func skin() -> Material:
 	return _skin

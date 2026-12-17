@@ -1,7 +1,7 @@
 extends MoveTestBase
 ## Ragdoll deaths (docs/decisions/2026-12-17-body-animations.md) on an offline host: a kill drops a
 ## body that falls, stays joined and above the floor, blocks nobody and no shot, is thrown by shots and
-## blasts, and bursts after 3 s into pieces, drops and splats that go away.
+## blasts, and bursts after 2.5 s into pieces, drops and splats that go away.
 
 const SPOT: Vector3 = Vector3(50, 0.05, 80)
 
@@ -33,7 +33,7 @@ func _ready() -> void:
 	all.burst.connect(func(_v: int, at: Vector3) -> void: _bursts.append(at))
 	var id: int = _combat.id_of(_victim)
 	var before: Vector3 = _victim.global_position
-	_combat.hurt(id, 1, 1000.0, false, "shotgun")
+	_combat.hurt(id, 1, 1000.0, false, "thrown")  # the plain fall: unique_deaths_check has the others
 	var body: Ragdoll = all.body_of(id)
 	_check(_drops == 1 and body != null, "a kill drops one body")
 	if body == null:
@@ -77,12 +77,12 @@ func _ready() -> void:
 	_check(fastest > 4.0, "...and throws it (%.1f m/s)" % fastest)
 	all.blast(at + Vector3(0.5, -0.1, 0))
 	_check(body.bodies[&"chest"].linear_velocity.y > 2.0, "a blast throws it up (%.1f)" % body.bodies[&"chest"].linear_velocity.y)
-	_check(_bursts.is_empty(), "no burst before 3 s")
+	_check(_bursts.is_empty(), "no burst before 2.5 s")
 	var waited: int = 110
 	while _bursts.is_empty() and waited < 300:
 		await get_tree().physics_frame
 		waited += 1
-	_check(absi(waited - 180) < 8, "it blows up after 3 s (%.2f)" % (waited / 60.0))
+	_check(absi(waited - 150) < 8, "it blows up after 2.5 s (%.2f)" % (waited / 60.0))
 	if _bursts.is_empty():
 		_finish()
 		return
@@ -107,8 +107,24 @@ func _ready() -> void:
 	for i: int in 60 * 9:
 		await get_tree().physics_frame
 	_check(all.gore.piece_count() == 0 and all.gore.drop_count() == 0 and all.gore.splat_count() == 0, "all of it goes away")
+	_cutting()
 	_packing()
 	_finish()
+
+
+## The first death of each kind cuts the body: never a hitch.
+func _cutting() -> void:
+	Gore._cut.clear()
+	Gore._chunk_cut.clear()
+	var mesh: MeshInstance3D = _victim.visuals.body_mesh()
+	var sk := mesh.get_node(mesh.skeleton) as Skeleton3D
+	for groups: Dictionary[StringName, Array] in [Gore.PIECES, Gore.BITS]:
+		var t: int = Time.get_ticks_usec()
+		Gore.cut(mesh.mesh, mesh.skin, sk, groups)
+		print("INFO cutting into %d: %.1f ms" % [groups.size(), (Time.get_ticks_usec() - t) / 1000.0])
+	var t: int = Time.get_ticks_usec()
+	Gore.mesh_without(mesh.mesh, mesh.skin, sk, [&"head"])
+	print("INFO cutting the head off: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
 
 
 ## How far the shin is folded back behind the thigh (degrees); < 0: forward, the way no knee goes.

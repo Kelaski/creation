@@ -34,7 +34,8 @@ const LONG: Array[String] = ["sniper"]
 const LONG_TIP: float = 1.5  ## times the view's pitch
 const LONG_TURN: float = 0.3  ## times the view's turn, always to the left
 const LONG_AHEAD: float = 0.11  ## m: the view holds it farther off to keep the screen clear, past the arm's reach
-## The launcher is too heavy to shoulder: it hangs at the hip (m from hold_position).
+## The launcher is too heavy to shoulder: it hangs at the hip (m from hold_position), and is lifted clear of
+## the body to be loaded.
 const LOW: Dictionary[String, Vector3] = {"gl": Vector3(-0.01, -0.09, 0.1)}
 ## The sprint carry's timing, as ViewModel's chest_delay, chest_ease, chest_rise, chest_drop and chest_fire_hold.
 const CARRY_DELAY: float = 0.2
@@ -64,6 +65,7 @@ var _kick: float = 0.0
 var _reloading: bool = false
 var _empty: bool = true
 var _hold: float = 0.0
+var _lifted: float = 0.0  ## 0 hanging (LOW) .. 1 held out to be loaded
 var _last_frac: float = -1.0
 var _motor: Motor
 var _act: GunAct = GunAct.new()  ## as ViewModel's
@@ -215,6 +217,7 @@ func _animate(delta: float) -> void:
 	_act.count(missing, _weapon.shot_count, reloading)
 	_reloading = reloading
 	_last_frac = frac
+	_lifted = move_toward(_lifted, 1.0 if reloading else 0.0, hold_speed * delta)
 	_hold = move_toward(_hold, 1.0 if reloading and _act.holds(_full) else 0.0, hold_speed * delta)
 	if _life != null and _life.respawn_count != _respawns:
 		_respawns = _life.respawn_count
@@ -256,9 +259,13 @@ func _animate(delta: float) -> void:
 	if _built == "bat":
 		pos += BAT_REST
 		rot += (WeaponModel.HIP["bat"][1] as Vector3) * (PI / 180.0)
-	_model.position = hold_position + (LOW.get(_built, Vector3.ZERO) as Vector3) + pos
+	_model.position = hold_position + _low() + pos
 	_model.rotation = rot
 	_travel(off[2] as Dictionary, delta)
+
+
+func _low() -> Vector3:
+	return (LOW.get(_built, Vector3.ZERO) as Vector3) * (1.0 - smoothstep(0.0, 1.0, _lifted))
 
 
 ## Time since the last shot over the time between shots (1 or more: ready again).
@@ -309,7 +316,7 @@ func _at(b: Array) -> Vector3:
 	if part == "" or _model == null:
 		return off
 	if part == String(ViewHands.VIEW):  # off the gun: as far from the gun's rest as in their own view
-		var rest: Vector3 = hold_position + (LOW.get(_built, BAT_REST if _built == "bat" else Vector3.ZERO) as Vector3)
+		var rest: Vector3 = hold_position + _low() + (BAT_REST if _built == "bat" else Vector3.ZERO)
 		return _model.transform.affine_inverse() * (rest + off - (WeaponModel.HIP[_built][0] as Vector3))
 	var p := _model.get_node_or_null(NodePath(part)) as Node3D
 	return p.transform * off if p != null else off

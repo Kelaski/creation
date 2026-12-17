@@ -159,6 +159,7 @@ func register(p: Player) -> void:
 		_team.connect_player(p)
 		_players[id] = p
 		registered.emit(p)
+		ragdolls.prepare(p)
 	_players[id] = p
 	var m: float = max_hp_of(p)
 	_hp[id] = m
@@ -490,6 +491,7 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 	if not multiplayer.is_server():
 		return
 	_ev_grenade_burst.rpc(gid, pos)
+	ragdolls.blast_at = pos
 	_hazards.blast(gid, shooter, pos)
 	ragdolls.blast(pos)  # whoever it just killed too
 	if targets != null and is_inside_tree():
@@ -636,7 +638,7 @@ func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn:
 	if killer != victim and k != null:
 		killer_hp = _hp.get(killer, 0.0)  # before the kill's heal, which starts KILL_HEAL_DELAY later
 		killer_max = max_hp_of(k)
-	_drop_body(victim, killer, weapon, head)  # before the death: the pose is still the living one
+	_drop_body(victim, killer, weapon if shared_respawn < 0.0 else "", head)  # before the death: the pose is still the living one
 	_ev_died.rpc(victim, killer, weapon, head, tick, respawn, killer_hp, killer_max)
 	var m: Player = _players.get(mate)
 	if m != null and is_alive(m):
@@ -982,18 +984,12 @@ func _ev_healed(id: int, hp: float) -> void:
 		p.health.apply(hp, p.health.max_hp)
 
 
-## Host: the victim's ragdoll, thrown the way the kill came from.
+## Host: the victim's ragdoll, the way this kill makes it fall.
 func _drop_body(victim: int, killer: int, weapon: String, head: bool) -> void:
 	var v: Player = _players.get(victim)
 	if v == null:
 		return
-	var push := Vector3.ZERO
-	var k: Player = _players.get(killer)
-	if k != null and killer != victim:
-		var strength: float = Ragdolls.KILL_PUSH.get(weapon, 0.0)
-		if strength > 0.0:
-			push = k.motor.aim_dir() * strength + Vector3.UP * Ragdolls.KILL_LIFT
-	ragdolls.drop(victim, v, push, &"head" if head else &"chest")
+	ragdolls.drop(victim, v, DeathStyle.pick(v, _players.get(killer), weapon, head, ragdolls.blast_at))
 
 
 @rpc("authority", "call_local", "reliable")

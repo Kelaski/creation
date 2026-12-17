@@ -33,6 +33,17 @@ var age: float = 0.0  ## s since the death (the host's clock for the burst)
 var skeleton: Skeleton3D
 var body_mesh: MeshInstance3D
 var bodies: Dictionary[StringName, RigidBody3D] = {}  ## host only
+var gone: Array[StringName] = []  ## the pieces (Gore.PIECES) it went down without
+var root: StringName = &"hips"  ## the part whose place is sent: the chest, for a top half
+var whole: Mesh  ## the player's own mesh, which Gore cuts
+var to_wall: bool = false  ## host: sent flying by the bat, it bursts on the first wall
+var _held: Dictionary[StringName, Transform3D] = {}  ## host: what stand() keeps up, and where
+var _held_t: float = 0.0
+var _held_for: float = 0.0
+var _held_foot: Vector3
+var _held_shake: bool = false
+var _held_after: Vector3
+var _waist: Quaternion = Quaternion.IDENTITY  ## the hips' turn from the chest's at the death
 var _frames: Array[Array] = []  ## [time (s), PackedByteArray], oldest first
 var _clock: float = 0.0
 var _part_bones: PackedInt32Array = []
@@ -41,8 +52,12 @@ var _offset: Array[Vector3] = []  ## each bone's joint in its parent's frame
 
 
 ## Builds the drawn body from the player's: same mesh and skin, on its own skeleton, in `pose`
-## (pack_pose of all bones).
-func setup(source: MeshInstance3D, material: Material, pose: PackedByteArray) -> void:
+## (pack_pose of all bones), without the pieces in `without`.
+func setup(source: MeshInstance3D, material: Material, pose: PackedByteArray, without: Array[StringName] = []) -> void:
+	gone = without
+	whole = source.mesh
+	if &"hips" in gone:
+		root = &"chest"
 	var from := source.get_node(source.skeleton) as Skeleton3D
 	skeleton = Skeleton3D.new()
 	for i: int in from.get_bone_count():
@@ -52,7 +67,7 @@ func setup(source: MeshInstance3D, material: Material, pose: PackedByteArray) ->
 		_offset.append(from.get_bone_rest(i).origin)
 	add_child(skeleton)
 	body_mesh = MeshInstance3D.new()
-	body_mesh.mesh = source.mesh
+	body_mesh.mesh = source.mesh if gone.is_empty() else Gore.mesh_without(source.mesh, source.skin, from, gone)
 	body_mesh.skin = source.skin
 	skeleton.add_child(body_mesh)
 	body_mesh.skeleton = ^".."
@@ -67,7 +82,16 @@ func setup(source: MeshInstance3D, material: Material, pose: PackedByteArray) ->
 	for i: int in turns.size():
 		var parent: int = skeleton.get_bone_parent(i)
 		_local.append(turns[i] if parent < 0 else turns[parent].inverse() * turns[i])
+	_waist = turns[skeleton.find_bone(&"chest")].inverse() * turns[skeleton.find_bone(&"hips")]
 	_draw(_origin_of(pose), turns)
+
+
+## Whether `part` is still on it.
+func has_part(part: StringName) -> bool:
+	for piece: StringName in gone:
+		if part in Gore.PIECES[piece]:
+			return false
+	return true
 
 
 ## Host: makes the bodies in the pose it is drawn in, moving at `velocity`.
@@ -75,6 +99,8 @@ func simulate(velocity: Vector3) -> void:
 	delay = 1.0 / Engine.physics_ticks_per_second
 	# Joined standing, then put in the pose: the joints' limits are measured from how a body stands.
 	for part: StringName in PARTS:
+		if not has_part(part):
+			continue
 		var info: Array = PARTS[part]
 		var b := RigidBody3D.new()
 		b.name = part
@@ -108,8 +134,9 @@ func simulate(velocity: Vector3) -> void:
 		b.global_transform = rest
 		bodies[part] = b
 	for part: StringName in JOINTS:
-		_join(part, JOINTS[part])
-	for part: StringName in PARTS:
+		if bodies.has(part) and bodies.has(JOINTS[part][0]):
+			_join(part, JOINTS[part])
+	for part: StringName in bodies:
 		var at: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(part))
 		at = at.orthonormalized()
 		var b: RigidBody3D = bodies[part]
@@ -155,12 +182,67 @@ func knock(part: StringName, dv: Vector3, rest_share: float = 0.35) -> void:
 		bodies[name_].linear_velocity += dv if name_ == part else dv * rest_share
 
 
+## Host: spins the whole body by `omega` (radians per second) about its middle.
+func spin(omega: Vector3) -> void:
+	var middle: Vector3 = bodies[root].global_position
+	for part: StringName in bodies:
+		var b: RigidBody3D = bodies[part]
+		b.linear_velocity += omega.cross(b.global_position - middle)
+		b.angular_velocity += omega
+
+
+## Host: stays on its feet for `seconds`, swaying (or shaking, hit after hit), only the arms limp; then
+## `after` (m/s) throws it and it drops.
+func stand(seconds: float, shake: bool, after: Vector3) -> void:
+	for part: StringName in bodies:
+		if not String(part).contains("arm"):
+			_held[part] = bodies[part].global_transform
+	_held_for = seconds
+	_held_shake = shake
+	_held_after = after
+	var feet: Vector3 = (drawn(&"foot_r") + drawn(&"foot_l")) * 0.5
+	_held_foot = feet
+
+
+## Host, every physics tick: moves what stand() holds.
+func hold_up(delta: float) -> void:
+	if _held.is_empty():
+		return
+	_held_t += delta
+	if _held_t >= _held_for:
+		for part: StringName in _held:
+			bodies[part].linear_velocity = Vector3.ZERO
+			bodies[part].angular_velocity = Vector3.ZERO
+		_held.clear()
+		knock(&"chest" if bodies.has(&"chest") else root, _held_after, 0.6)
+		return
+	var t: float = _held_t
+	var grow: float = minf(t * 4.0, 1.0) * (0.5 + t / _held_for)
+	var lean := Vector3(sin(t * 8.0) * 0.12, sin(t * 5.0) * 0.15, sin(t * 6.3 + 0.6) * 0.15) * grow
+	if _held_shake:
+		lean = Vector3(sin(t * 61.0) * 0.12 + 0.06, sin(t * 47.0) * 0.25, sin(t * 53.0) * 0.10)
+	var turn := Basis(lean.normalized(), lean.length()) if lean.length() > 0.0001 else Basis.IDENTITY
+	var way := Transform3D(turn, _held_foot - turn * _held_foot)
+	for part: StringName in _held:
+		var b: RigidBody3D = bodies[part]
+		var want: Transform3D = way * _held[part]
+		b.linear_velocity = (want.origin - b.global_position) / delta * 0.5
+		var by: Quaternion = (want.basis * b.global_basis.inverse()).orthonormalized().get_rotation_quaternion()
+		var angle: float = wrapf(by.get_angle(), -PI, PI)
+		b.angular_velocity = by.get_axis() * angle / delta * 0.5 if absf(angle) > 0.0001 else Vector3.ZERO
+
+
 ## Host: the bodies' pose now, as sent.
 func record() -> PackedByteArray:
 	var turns: Array[Quaternion] = []
-	for part: StringName in bodies:
-		turns.append(bodies[part].global_basis.get_rotation_quaternion())
-	return pack_pose(bodies[&"hips"].global_position, turns)
+	for part: StringName in PARTS:
+		if bodies.has(part):
+			turns.append(bodies[part].global_basis.get_rotation_quaternion())
+		elif part == &"hips":  # a top half: its waist stays as it was
+			turns.append(bodies[&"chest"].global_basis.get_rotation_quaternion() * _waist)
+		else:
+			turns.append(Quaternion.IDENTITY)
+	return pack_pose(bodies[root].global_position, turns)
 
 
 ## A pose from the host, `time` s after the death.
@@ -194,12 +276,22 @@ func _process(delta: float) -> void:
 			turns.append(_turn_at(a[1], part).slerp(_turn_at(b[1], part), t))
 		else:
 			turns.append(turns[skeleton.get_bone_parent(bone)] * _local[bone])
-	_draw(_origin_of(a[1]).lerp(_origin_of(b[1]), t), turns)
+	var at: Vector3 = _origin_of(a[1]).lerp(_origin_of(b[1]), t)
+	var up: int = skeleton.find_bone(root)  # from the root part's place down to the hips'
+	while skeleton.get_bone_parent(up) >= 0:
+		at -= turns[skeleton.get_bone_parent(up)] * _offset[up]
+		up = skeleton.get_bone_parent(up)
+	_draw(at, turns)
 
 
 ## The middle of the body as drawn (world).
 func center() -> Vector3:
-	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"spine")).origin
+	return drawn(&"spine")
+
+
+## Where `bone`'s joint is drawn (world).
+func drawn(bone: StringName) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
 
 
 func _draw(hips: Vector3, turns: Array[Quaternion]) -> void:
