@@ -14,8 +14,10 @@ scene after 3 seconds".
 | What the burst does | **Looks only, it hurts and pushes nobody.** Rejected: a blast that does damage (every kill would leave a bomb behind) | keter (recommended) | — |
 | Bodies in the way | **Players and shots pass through them; shots and blasts still throw them around.** Rejected: solid bodies (cover) | keter (recommended) | — |
 | What you see when you die | **The camera pulls back and watches your own body until it bursts.** In free-for-all the 3 s respawn comes as it bursts. Rejected: the view staying where you died | keter (recommended) | — |
+| How the burst looks | **The body comes apart into arms, legs, torso and head in the player's color, blood trailing behind, splats on the floor and walls** (sketch B). Rejected: a cartoon ball of blood with bones (A), only chunks and streaks (C) | keter, 2026-12-17 | — |
 | Turning the blood off | **It can't be turned off.** Rejected: a setting that swaps it for scrap and dust (was recommended) | keter | — |
 
 ## Open / deferred
 
-- How the blood and the burst look: keter picks from sketches before it is built.
+- How long stains stay: **assumed** about 10 s, then they fade.
+- When the burst comes: 3 s, the same moment a free-for-all respawn takes you away, so you miss your own. Asked keter about 2.5 s.

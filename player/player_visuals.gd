@@ -265,6 +265,25 @@ func copy_with(mat: Material) -> Node3D:
 	return root
 
 
+## The body's pose as last drawn, for its ragdoll: the hips' place and every bone's turn, in the world.
+func packed_pose() -> PackedByteArray:
+	var sk := _body.get_node(_body.skeleton) as Skeleton3D
+	if _animator != null:
+		_animator.pose_now()
+	var frozen: Skeleton3D = _frozen(sk)
+	var turns: Array[Quaternion] = []
+	for i: int in frozen.get_bone_count():
+		turns.append((sk.global_basis * frozen.get_bone_global_pose(i).basis).get_rotation_quaternion())
+	var hips: Vector3 = sk.global_transform * frozen.get_bone_global_pose(frozen.find_bone("hips")).origin
+	frozen.free()
+	return Ragdoll.pack_pose(hips, turns)
+
+
+## The body's material, in the player's color (null before set_color).
+func skin() -> Material:
+	return _skin
+
+
 ## A copy of `sk` holding the pose the body was last drawn in (PlayerPose.final: the clips plus
 ## the aim bend and the arms), or its plain pose where nothing has posed it yet.
 func _frozen(sk: Skeleton3D) -> Skeleton3D:

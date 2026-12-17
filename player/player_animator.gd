@@ -138,6 +138,23 @@ func set_active(on: bool) -> void:
 		_pose.active = on
 
 
+## Puts the skeleton in the pose for this moment while it isn't being animated (your own body, about
+## to become a ragdoll). The gun and the aim, which PlayerPose adds, are left out.
+func pose_now() -> void:
+	if _tree == null or _tree.active or _motor == null:
+		return
+	_jumps = _motor.jump_count
+	_lands = _motor.land_count
+	_air = not _motor.contact_floor
+	_rising = _air and _body.velocity.y > 0.0
+	_settle_t = 0.0
+	_tree.active = true
+	_process(0.2)
+	_tree.advance(0.0)  # the state's change is asked for here...
+	_tree.advance(xfade + 0.05)  # ...and done here
+	_tree.active = false
+
+
 func _process(delta: float) -> void:
 	if _tree == null or _motor == null or _body == null:
 		return

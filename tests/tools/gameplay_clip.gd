@@ -9,6 +9,8 @@ extends Node
 ## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot;
 ## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
 ## --rounds records it reloaded one at a time after one, two and three shots;
+## --deaths records ragdoll deaths: one through your own eyes, then three from the side (shot, blown up, headshot);
+## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --body records how the body moves, from the side and then from the front: standing, runs every way, crouching.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
@@ -28,6 +30,9 @@ var _reloads: bool = false
 var _junk: bool = false
 var _rounds: bool = false
 var _body: bool = false
+var _air: bool = false  ## --moves
+var _deaths: bool = false
+var _watch_at: Vector3 = Vector3.INF  ## --deaths: what the standing camera looks at
 var _body_from: Vector3 = Vector3.ZERO  ## --body: the camera from your chest (your heading's frame)
 var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
@@ -55,6 +60,8 @@ func _ready() -> void:
 		_rounds = _rounds or a == "--rounds"
 		_show = _show or _reloads or _junk or _rounds or a == "--show"
 		_body = _body or a == "--body"
+		_deaths = _deaths or a == "--deaths"
+		_air = _air or a == "--moves"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
@@ -85,7 +92,22 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	_look_at(targets[0])
 	await _wait(2.5)  # spawn protection and the weapon settle
-	if _body:
+	if _deaths:
+		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
+			d.global_position.y -= 50.0  # out of the way
+		await _die_first_person(at)
+		_watch_body()
+		for how: String in ["shotgun", "blast", "sniper"]:
+			await _die(how, at)
+	elif _air:
+		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
+			d.global_position.y -= 50.0  # out of the way
+		_gun["passive"] = "double_jump"
+		_watch_body()
+		_body = true  # the camera rides along
+		for move: String in ["slide", "jump", "wall"]:
+			await _move_about(move, at)
+	elif _body:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
 			d.global_position.y -= 50.0  # out of the way
 		_watch_body()
@@ -246,6 +268,120 @@ func _watch_body() -> void:
 	_beside = true
 	for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
+
+
+## Killed on the run as a shot or blast would, seen from a camera that stays put.
+func _die(how: String, at: Vector3) -> void:
+	_goal.y = 0.0
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, how, true, _gun)
+	await _wait(4.0)  # spawn protection
+	var fwd := Basis(Vector3.UP, _goal.x)
+	_watch_at = _p.global_position + fwd * Vector3(0.0, 0.7, -4.5 if how != "sniper" else 0.0)
+	_chase.look_at_from_position(_watch_at + fwd * Vector3(-5.2, 1.0, -0.5), _watch_at)
+	_start(how)
+	_record.set_recording_active(true)
+	await _wait(0.4)
+	if how != "sniper":
+		Input.action_press(&"move_forward")
+	await _wait(0.5)
+	if how == "blast":
+		await _tap(&"jump")
+		await _wait(0.1)
+	var push: Vector3 = fwd * Vector3(0.0, Ragdolls.KILL_LIFT, float(Ragdolls.KILL_PUSH.get(how, 0.0)))
+	var from: Vector3 = _p.global_position + fwd * Vector3(0.3, 0.0, 0.9)
+	_combat._kill(1, 1, how, false)
+	if how == "blast":
+		_combat._ev_grenade_burst.rpc(-1, from)
+		_combat.ragdolls.blast(from)
+	else:
+		_combat.ragdolls.body_of(1).knock(&"head" if how == "sniper" else &"chest", push, 0.6)
+	Input.action_release(&"move_forward")
+	await _wait(6.0)
+	_finish_part(how)
+	_watch_at = Vector3.INF
+
+
+func _die_first_person(at: Vector3) -> void:
+	_goal.y = 0.0
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, "eyes", true, _gun)
+	await _wait(4.0)
+	_start("eyes")
+	_record.set_recording_active(true)
+	Input.action_press(&"move_forward")
+	await _wait(1.0)
+	_combat._kill(1, 1, "shotgun", false)
+	_combat.ragdolls.body_of(1).knock(&"chest", Basis(Vector3.UP, _goal.x) * Vector3(2.0, Ragdolls.KILL_LIFT, 7.0), 0.6)
+	Input.action_release(&"move_forward")
+	await _wait(5.0)
+	_finish_part("eyes")
+
+
+## One move, twice over: seen from the side, then from ahead.
+func _move_about(move: String, at: Vector3) -> void:
+	_goal.y = 0.0
+	var fwd := Basis(Vector3.UP, _goal.x)
+	var wall: StaticBody3D
+	if move == "wall":
+		wall = _wall(at + fwd * Vector3(0.95, 2.0, -8.5), fwd)
+	for view: String in ["side", "front"]:
+		_body_from = Vector3(-3.6, 0.3, -1.0) if view == "side" else Vector3(-1.2, 0.35, -3.8)
+		_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, move + view, true, _gun)
+		await _wait(4.0)  # spawn protection
+		_start(move + "_" + view)
+		_record.set_recording_active(true)
+		await _wait(0.3)
+		Input.action_press(&"move_forward")
+		match move:
+			"slide":
+				await _wait(0.6)
+				Input.action_press(&"crouch")
+				await _wait(1.2)
+				Input.action_release(&"move_forward")
+				Input.action_release(&"crouch")
+				await _wait(0.8)
+			"jump":
+				await _wait(0.3)
+				await _tap(&"jump")
+				await _wait(0.32)
+				await _tap(&"jump")
+				await _wait(0.85)
+				Input.action_release(&"move_forward")
+				await _wait(0.8)
+			"wall":
+				await _wait(0.3)
+				Input.action_press(&"move_right")
+				await _tap(&"jump")
+				await _wait(0.9)
+				Input.action_release(&"move_right")
+				await _tap(&"jump")
+				await _wait(0.8)
+				Input.action_release(&"move_forward")
+				await _wait(0.5)
+		_finish_part(move + "_" + view)
+	if wall != null:
+		wall.queue_free()
+
+
+## A plain wall to run along, standing in the street.
+func _wall(at: Vector3, facing: Basis) -> StaticBody3D:
+	var box := BoxMesh.new()
+	box.size = Vector3(0.4, 5.0, 13.0)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.62, 0.58, 0.52)
+	box.material = paint
+	var shown := MeshInstance3D.new()
+	shown.mesh = box
+	var shape := CollisionShape3D.new()
+	var solid := BoxShape3D.new()
+	solid.size = box.size
+	shape.shape = solid
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Motor.L_WALL
+	wall.add_child(shown)
+	wall.add_child(shape)
+	_main.get_node(^"Match").add_child(wall)
+	wall.global_transform = Transform3D(facing, at)
+	return wall
 
 
 ## Standing, running every way and crouching, with a stop between them.
@@ -487,6 +623,13 @@ func _process(delta: float) -> void:
 	var k: float = 1.0 - exp(-9.0 * delta)
 	_p.input.yaw = lerp_angle(_p.input.yaw, _goal.x, k)
 	_p.input.pitch = lerpf(_p.input.pitch, _goal.y, k)
+	if _watch_at.is_finite():
+		var body: Ragdoll = _combat.ragdolls.body_of(1)
+		if body != null:  # follows the body, and stays where it blew up
+			_watch_at = _watch_at.lerp(body.center(), 1.0 - exp(-5.0 * delta))
+			_chase.look_at(_watch_at)
+		_chase.make_current()
+		return
 	if _beside:
 		var chest: Vector3 = _p.visuals.global_position + Vector3.UP * 1.25
 		if _body:

@@ -37,7 +37,7 @@ const GROUP_OF: Dictionary = {
 	"sn_lift": "handling", "sn_back": "handling", "sn_press": "handling", "sn_home": "handling", "sn_lock": "handling",
 	"gl_open": "handling", "gl_dump": "handling", "gl_thump": "handling", "gl_shove": "handling", "gl_close": "handling",
 	"gl_rattle": "handling_soft", "gl_click": "handling_soft", "gl_draw": "handling_soft", "gl_spin": "handling_soft",
-	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
+	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit", "gore": "hit",
 	"warp": "ability", "grapple_throw": "ability", "grapple_hit": "ability", "grapple_release": "cue",
 	"bubble_up": "ability", "bubble_hit": "ability", "bubble_down": "ability", "hider_on": "ability",
 	"hider_off": "ability", "uav_launch": "ability", "uav_ping": "ability", "magnet": "ability",
@@ -89,6 +89,9 @@ func _ready() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 61
 	_sniper(dice)
+	var wet := RandomNumberGenerator.new()  # its own dice, so no other sound changes
+	wet.seed = 29
+	streams["gore"] = _splatter(wet)
 	streams["hit"] = _tap(rng, 1100.0, 0.05, 0.45)
 	streams["head"] = _tap(rng, 1700.0, 0.06, 0.5)
 	streams["kill"] = _bell(1250.0, 1.1, 0.5)
@@ -455,6 +458,29 @@ func _thud(rng: RandomNumberGenerator, length: float, hz: float) -> AudioStreamW
 		var env: float = exp(-t * (7.0 / length))
 		s[i] = (sin(TAU * hz * t) * 0.8 + rng.randf_range(-0.3, 0.3)) * env
 	return _wav(s)
+
+
+## A body blowing up: a low burst, then wet slaps of it landing.
+func _splatter(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n: int = int(RATE * 1.1)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var slaps: Array[Vector3] = [Vector3(0.0, 1.0, 0.10)]  # when (s), how loud, how long
+	for i: int in 9:
+		slaps.append(Vector3(rng.randf_range(0.10, 0.95), rng.randf_range(0.18, 0.5), rng.randf_range(0.02, 0.05)))
+	for s: Vector3 in slaps:
+		var low: float = 0.0
+		var from: int = int(s.x * RATE)
+		for i: int in range(from, mini(from + int(s.z * 6.0 * RATE), n)):
+			var t: float = float(i - from) / RATE
+			var open: float = lerpf(0.05, 0.4, exp(-t / (s.z * 0.5)))  # the hiss closes: wet, not dry
+			low += (rng.randf_range(-1.0, 1.0) - low) * open
+			out[i] += low * exp(-t / s.z) * s.y * 1.4
+			if s.x == 0.0:
+				out[i] += sin(TAU * (48.0 * t + 1.6 * (1.0 - exp(-t * 22.0)))) * exp(-t / 0.11) * 0.7
+	for i: int in n:
+		out[i] = clampf(out[i], -1.0, 1.0)
+	return _wav(out)
 
 
 func _chirp(f0: float, f1: float, length: float, vol: float) -> AudioStreamWAV:

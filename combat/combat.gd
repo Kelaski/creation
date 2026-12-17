@@ -88,6 +88,8 @@ var _hazards: CombatHazards = CombatHazards.new(self)  ## blasts, Phantom stuck 
 var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, Grapple yanks (host)
 ## UAV's wall highlight of enemies, as this game draws it (render-only).
 var scan: UavScan
+## Dead bodies and how they blow up (looks only; the host simulates them).
+var ragdolls: Ragdolls
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
 ## Interlink links as the host last told this game: who used it -> their partner. For drawing the
 ## tether only (LinkBeams): render-only, never rewound; a link shows only while its user's own
@@ -135,6 +137,9 @@ func _ready() -> void:
 	scan.name = "UavScan"
 	scan.combat = self
 	add_child(scan)
+	ragdolls = Ragdolls.new()
+	ragdolls.name = "Ragdolls"
+	add_child(ragdolls)
 	if spawn_root != null:
 		for n: Node in spawn_root.get_children():
 			if n is Marker3D:
@@ -353,6 +358,8 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 			return
 	var weapon: String = p.weapon.weapon_id
 	_ev_shot_fx.rpc(id, ends, weapon)
+	for e: Vector3 in ends:
+		ragdolls.shot(origin, e, weapon)  # before the hits: a body falls after the shot that made it
 	for vid: int in hits:
 		var head: bool = hits[vid][1]
 		var cap: float = Weapons.max_damage(weapon) * (_head_mult(p) if head else 1.0)
@@ -396,6 +403,8 @@ func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
 	var half := Vector3(bat.box_width, bat.box_height, bat.reach) * 0.5
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var dmg: float = clampf(bat_damage_for(p), 0.0, Weapons.max_damage("bat"))
+	if not hurt_already.has("body") and ragdolls.swing(origin + fwd * half.z, basis, half, fwd):
+		hurt_already["body"] = true  # once per swing
 	var touched: Array[Dictionary] = _lag.box_players(origin + fwd * half.z, basis, half, at, _skip_for(id))
 	if targets != null:
 		touched.append_array(targets.box(origin + fwd * half.z, basis, half, _target_rewind(at)))
@@ -482,6 +491,7 @@ func blast(gid: int, shooter: int, pos: Vector3) -> void:
 		return
 	_ev_grenade_burst.rpc(gid, pos)
 	_hazards.blast(gid, shooter, pos)
+	ragdolls.blast(pos)  # whoever it just killed too
 	if targets != null and is_inside_tree():
 		targets.blast(shooter, pos, get_viewport().find_world_3d().direct_space_state)
 
@@ -626,6 +636,7 @@ func _kill(victim: int, killer: int, weapon: String, head: bool, shared_respawn:
 	if killer != victim and k != null:
 		killer_hp = _hp.get(killer, 0.0)  # before the kill's heal, which starts KILL_HEAL_DELAY later
 		killer_max = max_hp_of(k)
+	_drop_body(victim, killer, weapon, head)  # before the death: the pose is still the living one
 	_ev_died.rpc(victim, killer, weapon, head, tick, respawn, killer_hp, killer_max)
 	var m: Player = _players.get(mate)
 	if m != null and is_alive(m):
@@ -967,6 +978,20 @@ func _ev_healed(id: int, hp: float) -> void:
 	var p: Player = _players.get(id)
 	if p != null:
 		p.health.apply(hp, p.health.max_hp)
+
+
+## Host: the victim's ragdoll, thrown the way the kill came from.
+func _drop_body(victim: int, killer: int, weapon: String, head: bool) -> void:
+	var v: Player = _players.get(victim)
+	if v == null:
+		return
+	var push := Vector3.ZERO
+	var k: Player = _players.get(killer)
+	if k != null and killer != victim:
+		var strength: float = Ragdolls.KILL_PUSH.get(weapon, 0.0)
+		if strength > 0.0:
+			push = k.motor.aim_dir() * strength + Vector3.UP * Ragdolls.KILL_LIFT
+	ragdolls.drop(victim, v, push, &"head" if head else &"chest")
 
 
 @rpc("authority", "call_local", "reliable")
