@@ -62,6 +62,8 @@ func _ready() -> void:
 		_body = _body or a == "--body"
 		_deaths = _deaths or a == "--deaths"
 		_air = _air or a == "--moves"
+		if a == "--moves":
+			_gun["passive"] = "double_jump"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
@@ -102,9 +104,9 @@ func _ready() -> void:
 	elif _air:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
 			d.global_position.y -= 50.0  # out of the way
-		_gun["passive"] = "double_jump"
 		_watch_body()
 		_body = true  # the camera rides along
+		_goal.x = _open_way(at)
 		for move: String in ["slide", "jump", "wall"]:
 			await _move_about(move, at)
 	elif _body:
@@ -360,6 +362,25 @@ func _move_about(move: String, at: Vector3) -> void:
 		_finish_part(move + "_" + view)
 	if wall != null:
 		wall.queue_free()
+
+
+## The heading from `at` with the most open ground ahead (and beside, for the wall).
+func _open_way(at: Vector3) -> float:
+	var space: PhysicsDirectSpaceState3D = _p.get_world_3d().direct_space_state
+	var best: Vector2 = Vector2.ZERO  # yaw, m
+	for i: int in 72:
+		var turn := Basis(Vector3.UP, TAU * i / 72.0)
+		var clear: float = 40.0
+		for x: float in [-1.2, -0.4, 0.4, 1.2]:
+			for y: float in [0.35, 0.9, 1.7]:
+				var from: Vector3 = at + turn * Vector3(x, y, 0.0)
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + turn * Vector3(0.0, 0.0, -40.0), Combat.MASK_WALLS))
+				if not hit.is_empty():
+					clear = minf(clear, from.distance_to(hit.position))
+		if clear > best.y:
+			best = Vector2(TAU * i / 72.0, clear)
+	print("CLIP open way: %.0f degrees, %.1f m" % [rad_to_deg(best.x), best.y])
+	return best.x
 
 
 ## A plain wall to run along, standing in the street.
