@@ -8,7 +8,8 @@ extends Node
 ## from a camera beside you (spawn draw, two hip shots, inspect, sprint, an aimed shot, a reload one at a time, then one from
 ## empty; the shotgun the same, pumped after each shot; another weapon shoots bursts and reloads once with rounds left); --reloads records just the two reloads, and a third broken off by a shot;
 ## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
-## --rounds records it reloaded one at a time after one, two and three shots.
+## --rounds records it reloaded one at a time after one, two and three shots;
+## --body records how the body moves, from the side and then from the front: standing, runs every way, crouching.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
 
 const MAIN_SCENE: PackedScene = preload("res://ui/main/main.tscn")
@@ -26,6 +27,8 @@ var _show: bool = false
 var _reloads: bool = false
 var _junk: bool = false
 var _rounds: bool = false
+var _body: bool = false
+var _body_from: Vector3 = Vector3.ZERO  ## --body: the camera from your chest (your heading's frame)
 var _beside: bool = false  ## the chase camera follows you
 var _out: String = "user://gameplay_clip"
 var _main: Main
@@ -51,6 +54,7 @@ func _ready() -> void:
 		_junk = _junk or a == "--junk"
 		_rounds = _rounds or a == "--rounds"
 		_show = _show or _reloads or _junk or _rounds or a == "--show"
+		_body = _body or a == "--body"
 	get_tree().create_timer(200.0).timeout.connect(func() -> void:
 		print("CLIP FAIL: timed out")
 		get_tree().quit(1))
@@ -81,18 +85,17 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	_look_at(targets[0])
 	await _wait(2.5)  # spawn protection and the weapon settle
-	if _show:
+	if _body:
+		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
+			d.global_position.y -= 50.0  # out of the way
+		_watch_body()
+		for view: String in ["side", "front"]:
+			_body_from = Vector3(-3.1, 0.1, -1.0) if view == "side" else Vector3(1.0, 0.25, -3.4)
+			await _moves_body(view, at)
+	elif _show:
 		print("CLIP relay ", _main.get_node_or_null(RELAY) != null)
 		await _moves("mine", at, targets)
-		_p.visuals.setup(false)
-		_p.view_model.set_process(false)  # it shows itself again every frame
-		_p.view_model.visible = false
-		_chase = Camera3D.new()
-		_chase.fov = 42.0
-		_main.get_node(^"Match").add_child(_chase)
-		_beside = true
-		for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
-			(layer as CanvasLayer).visible = false
+		_watch_body()
 		await _wait(1.0)
 		await _moves("others", at, targets)
 	else:
@@ -229,6 +232,44 @@ func _moves(part: String, at: Vector3, targets: Array) -> void:
 		await _wait(1.7)
 		await _tap(&"fire")
 		await _wait(1.2)
+	_finish_part(part)
+
+
+## Your own body drawn as others see it, with a camera that stays beside it.
+func _watch_body() -> void:
+	_p.visuals.setup(false)
+	_p.view_model.set_process(false)  # it shows itself again every frame
+	_p.view_model.visible = false
+	_chase = Camera3D.new()
+	_chase.fov = 42.0
+	_main.get_node(^"Match").add_child(_chase)
+	_beside = true
+	for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
+		(layer as CanvasLayer).visible = false
+
+
+## Standing, running every way and crouching, with a stop between them.
+func _moves_body(part: String, at: Vector3) -> void:
+	_goal.y = 0.0
+	_combat._ev_respawned(1, at + Vector3.UP * 0.1, NetworkTime.tick + 8, _p.health.max_hp, part, true, _gun)
+	await _wait(4.0)  # spawn protection
+	_start(part)
+	_record.set_recording_active(true)
+	await _wait(2.0)
+	for keys: Array in [[&"move_forward"], [&"move_back"], [&"move_right"], [&"move_left"], [&"move_forward", &"move_right"], [&"move_back", &"move_left"]]:
+		for k: StringName in keys:
+			Input.action_press(k)
+		await _wait(1.1)
+		for k: StringName in keys:
+			Input.action_release(k)
+		await _wait(0.5)
+	Input.action_press(&"crouch")
+	await _wait(2.0)
+	for k: StringName in [&"move_forward", &"move_back", &"move_right", &"move_left"]:
+		await _hold(k, 1.3)
+		await _wait(0.3)
+	Input.action_release(&"crouch")
+	await _wait(0.8)
 	_finish_part(part)
 
 
@@ -448,6 +489,11 @@ func _process(delta: float) -> void:
 	_p.input.pitch = lerpf(_p.input.pitch, _goal.y, k)
 	if _beside:
 		var chest: Vector3 = _p.visuals.global_position + Vector3.UP * 1.25
+		if _body:
+			var mid: Vector3 = _p.visuals.global_position + Vector3.UP * 0.85
+			_chase.look_at_from_position(mid + Basis(Vector3.UP, _goal.x) * _body_from, mid)
+			_chase.make_current()
+			return
 		_chase.look_at_from_position(chest + Basis(Vector3.UP, _p.input.yaw) * (BESIDE * Vector3(-1.0 if _gun["weapon"] == "sniper" else 1.0, 1.0, 1.0)), chest)  # the sniper from its bolt's side
 		_chase.make_current()
 

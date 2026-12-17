@@ -40,6 +40,7 @@ in the same commit.
 
 ## Aiming, view and camera
 - [`2026-12-16-launcher-junk`](2026-12-16-launcher-junk.md): Random finds in the launcher's two spare chambers
+- [`2026-12-17-body-animations`](2026-12-17-body-animations.md): Body clips in rounds, ragdoll deaths that explode, the jerk when hit, launcher and bat stances
 - [`2026-12-15-animation-redo`](2026-12-15-animation-redo.md): Every gun and body animation redone, others see what you see, draw and inspect
 - [`2026-12-14-view-model-hold`](2026-12-14-view-model-hold.md): How your gun is held, its size on screen, lowering it at a sprint, Weapon FOV 60 to 90
 - [`2026-12-14-fov-horizontal`](2026-12-14-fov-horizontal.md): Horizontal field of view and camera effects for speed *(has replaced rows)*
