@@ -32,6 +32,7 @@ const FRAMING_LIMIT: float = 1.0
 ## of the gun is ever culled; it is only a handful of small meshes.
 const CULL_MARGIN: float = 16.0
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
+const AWAY_TIME: float = 0.22  ## s to or from WeaponModel.RELOAD_AWAY
 const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
 ## A red dot sight's lens ("Lens" part): tinted glass with the collimated dot (2026-12-10-ak-red-dot.md).
@@ -169,6 +170,8 @@ var _jolt: float = 0.0  ## the launcher's drum locking home: 1, falling to 0
 var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
 var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
 var _hip_anchor: Vector3 = Vector3.ZERO  ## the gun's middle as held at the hip (_update_shift)
+var _away: Vector3 = Vector3.ZERO  ## WeaponModel.RELOAD_AWAY of this gun
+var _away_w: float = 0.0  ## how far it is there, 0..1
 var _busy_anchor: Vector3 = Vector3.ZERO  ## the same with the reload's turn
 var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
 # Bob and sway (visual state only).
@@ -357,6 +360,10 @@ func _process(delta: float) -> void:
 	var kick: float = w.kick if w != null else 0.0
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
 	var rot: Vector3 = (_hip_rot + _reload_tilt() * _reload_w) * (1.0 - ads)
+	# Back in the hip hold as the reload ends, not after it; between single rounds it stays put.
+	var loading: bool = _weapon.reloading > AWAY_TIME or (_weapon.reloading > 0.0 and _hold > 0.0 and not _full)
+	_away_w = move_toward(_away_w, 1.0 if loading else 0.0, delta / AWAY_TIME)
+	pos += _away * smoothstep(0.0, 1.0, _away_w)
 	rot.x -= deg_to_rad(WeaponModel.ads_pitch(_built)) * ads  # tipped nose-down about the rear sight (below)
 	if WeaponModel.PUNCH.has(_built):  # slams back at once, then eases home
 		var ends: Array = WeaponModel.PUNCH[_built]
@@ -576,6 +583,7 @@ func _rebuild() -> void:
 	_hip_rot = (hip[1] as Vector3) * (PI / 180.0)
 	_hip_target = hip[0] as Vector3
 	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
+	_away = WeaponModel.RELOAD_AWAY.get(_built, Vector3.ZERO) as Vector3
 	_busy_anchor = _hip_target + Basis.from_euler(_hip_rot + _reload_tilt()) * (_middle(_model) * k)
 
 

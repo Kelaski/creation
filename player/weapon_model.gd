@@ -89,6 +89,9 @@ const HIP: Dictionary[String, Array] = {
 }
 ## The turn (degrees) each gun's reload poses were tuned on, eased in with a reload.
 const RELOAD_TILT: Dictionary[String, Vector3] = {"ar": Vector3(3.5, 3.0, 0.0), "shotgun": Vector3(3.5, 3.0, 0.0), "sniper": Vector3(3.0, 2.5, 0.0), "gl": Vector3(3.0, 3.0, 0.0)}
+## Where a reload is held in your own view (m from the hip hold), so it covers less of the screen: lower and
+## farther out. Eased in and out with the reload; others see the gun's own motion.
+const RELOAD_AWAY: Dictionary[String, Vector3] = {"ar": Vector3(0.03, -0.06, -0.12), "shotgun": Vector3(0.03, -0.047, -0.11)}
 ## Each gun lowered while you sprint, as HIP: held across you, muzzle down and to the left. The bat stays raised.
 const LOWERED: Dictionary[String, Array] = {
 	"ar": [Vector3(0.105, -0.144, -0.315), Vector3(-4.0, 48.0, 12.0)],
@@ -169,7 +172,7 @@ const RELOAD: Dictionary = {
 			[0.61, Vector3(-0.02, 0.046, -0.06), Vector3(28, 9, -46), &"whip"], [0.67, Vector3(-0.055, 0.05, -0.095), Vector3(9, 9, 28), &"whip"], [0.69, Vector3(-0.055, 0.049, -0.097), Vector3(8, 9, 29)],
 			[0.745, Vector3(-0.05, 0.042, -0.07), Vector3(13, 11, 33), &"whip"], [0.77, Vector3(-0.05, 0.042, -0.072), Vector3(12, 11, 32)], [0.795, Vector3(-0.05, 0.046, -0.12), Vector3(2, 6, 20), &"slam"],
 			[0.88, Vector3(0.003, -0.008, 0.006), Vector3(-3, -1, -7), &"whip"], [0.94, Vector3(-0.001, 0.002, 0.0), Vector3(1, 0, 2)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-		"Mag": [[0.11, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(0.026, -1.115, -0.753), Vector3(110, 25, 40), &"slam"], [0.4, Vector3(0.07, -3.409, -0.281), Vector3(330, 70, 110), &"whip"], [0.41, Vector3.ZERO, Vector3.ZERO]],
+		"Mag": [[0.11, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(0.026, -1.115, -0.753), Vector3(110, 25, 40), &"slam"], [0.34, Vector3(0.1, -4.6, -0.04), Vector3(330, 70, 110), &"whip"], [0.4, Vector3(0.1, -4.6, -0.04), Vector3(330, 70, 110)], [0.41, Vector3.ZERO, Vector3.ZERO]],
 		"Spare": [[0.0, Vector3(0.454, -0.639, 0.386), Vector3(-30, 0, 25)], [0.25, Vector3(0.454, -0.639, 0.386), Vector3(-30, 0, 25)], [0.35, Vector3(0.0, -0.075, -0.04), Vector3(14, 0, 0), &"whip"], [0.4, Vector3(0.0, -0.035, -0.014), Vector3(12, 0, 0)],
 			[0.44, Vector3(0.0, -0.014, 0.0), Vector3(2, 0, 0), &"slam"], [0.545, Vector3(0.0, -0.014, 0.0), Vector3(2, 0, 0)], [0.56, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"Charge": [[0.69, Vector3.ZERO, Vector3.ZERO], [0.745, Vector3(0.0, 0.0, 0.075), Vector3.ZERO, &"whip"],
@@ -189,9 +192,9 @@ const RELOAD: Dictionary = {
 			[0.66, Vector3(-0.022, 0.046, -0.058), Vector3(29, 9, -48), &"whip"], [0.71, Vector3(-0.02, 0.05, -0.06), Vector3(31, 8, -50)],
 			[0.83, Vector3(0.004, -0.014, 0.01), Vector3(-6, -2, 10), &"slam"], [0.91, Vector3(-0.001, 0.004, -0.002), Vector3(2, 0.5, -3), &"whip"], [1.0, Vector3.ZERO, Vector3.ZERO]],
 		"Mag": [[0.17, Vector3.ZERO, Vector3.ZERO], [0.215, Vector3(0.0, -0.005, -0.004), Vector3(7, 0, 0)], [0.25, Vector3(0.0, -0.06, -0.035), Vector3(14, 0, 0), &"slam"],
-			[0.35, Vector3(0.161, -0.792, 0.438), Vector3(4, 0, -20), &"slam"], [0.36, Vector3.ZERO, Vector3.ZERO]],
+			[0.35, Vector3(-0.013, -0.745, 0.516), Vector3(-12, 0, -28), &"slam"], [0.36, Vector3.ZERO, Vector3.ZERO]],
 		"Spare": [[0.17, Vector3.ZERO, Vector3.ZERO], [0.215, Vector3(0.0, -0.005, -0.004), Vector3(7, 0, 0)], [0.25, Vector3(0.0, -0.06, -0.035), Vector3(14, 0, 0), &"slam"],  # with the old one, for the hand
-			[0.35, Vector3(0.161, -0.792, 0.438), Vector3(4, 0, -20), &"slam"], [0.36, Vector3(0.161, -0.792, 0.438), Vector3(4, 0, -20)], [0.5, Vector3(0.0, -0.075, -0.04), Vector3(14, 0, 0), &"whip"], [0.555, Vector3(0.0, -0.035, -0.014), Vector3(12, 0, 0)],
+			[0.35, Vector3(-0.013, -0.745, 0.516), Vector3(-12, 0, -28), &"slam"], [0.36, Vector3(-0.013, -0.745, 0.516), Vector3(-12, 0, -28)], [0.5, Vector3(0.0, -0.075, -0.04), Vector3(14, 0, 0), &"whip"], [0.555, Vector3(0.0, -0.035, -0.014), Vector3(12, 0, 0)],
 			[0.6, Vector3.ZERO, Vector3.ZERO, &"slam"]],
 		"hide": {&"Mag": [0.35, 0.62]},
 		"show": {&"Spare": [0.36, 0.62]},

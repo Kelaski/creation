@@ -24,7 +24,7 @@ const SLIDE_TIME: float = 0.075
 ## the half-screen's width), and stays this many of its own radii clear of the grip hand, so that
 ## you can tell the two apart.
 const STROKE: float = 0.045
-const STROKE_SEEN: float = 0.12
+const STROKE_SEEN: float = 0.11
 const APART: float = 1.0
 ## The full reload's six shells: when the first starts its slide, how long one slides, and from one to the next.
 const FULL_FIRST: float = 0.0932
@@ -36,12 +36,13 @@ const HAND_SPEED: float = 48.0  ## while it slides a shell in
 const HAND_FETCH: float = 90.0  ## coming and going for the next one
 const HAND_JERK: float = 16.0
 const REST_SPEED: float = 12.0
-## The reload brings the gun no more than this much farther from you than the hip hold (m).
-const PUSH: float = 0.08
+## The reload brings the gun no more than this much farther from you than the hip hold (m): far enough to
+## leave the screen free, short of the 34 cm keter found too far (2026-12-07).
+const PUSH: float = 0.195
 ## Reloading, the gun and hands cover at most this much of the screen at the narrowest Weapon FOV
 ## and at the default one (held up in front of you since the animation redo).
-const RELOAD_COVER_NARROW: float = 0.215
-const RELOAD_COVER: float = 0.18
+const RELOAD_COVER_NARROW: float = 0.15
+const RELOAD_COVER: float = 0.115
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.
@@ -382,6 +383,7 @@ func _pose_round(t: float, duration: float) -> void:
 	_vm._reloading = true
 	_vm._hold = 1.0
 	_vm._reload_w = 1.0
+	_vm._away_w = 1.0
 	for i: int in 8:
 		_vm._hands.update(_vm._animate(0.0)[2] as Dictionary, 0.05)
 	_vm._process(0.0)
