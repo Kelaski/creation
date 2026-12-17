@@ -45,6 +45,8 @@ var _highlight_alpha: float = 0.0
 func _ready() -> void:
 	if _model != null:
 		_body = _model.find_child("body", true, false) as MeshInstance3D
+		if _body != null:
+			MoverShadows.want(_body, true)
 
 
 ## The model's meshes (one: the skinned body).
@@ -408,5 +410,4 @@ func _process(delta: float) -> void:
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.
 func _set_shadow(on: bool) -> void:
 	for mi: MeshInstance3D in body_meshes():
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		MoverShadows.want(mi, on)

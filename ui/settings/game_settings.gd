@@ -668,6 +668,7 @@ static func apply_video() -> void:
 	if not root.size_changed.is_connected(apply_ui_scale):
 		root.size_changed.connect(apply_ui_scale)
 	root.positional_shadow_atlas_size = SHADOW_SIZES[shadows]
+	MoverShadows.refresh(root.get_tree())
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[shadows], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
