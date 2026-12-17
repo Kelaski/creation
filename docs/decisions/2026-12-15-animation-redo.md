@@ -41,6 +41,7 @@ part of this), `2026-12-08-player-animations.md` and `2026-12-03-view-hands.md`.
 | How the bat is held | **Cocked back over the right shoulder, the barrel leaning toward you and out of the top right of the screen**, only the handle and hands in view; both wrists turned to face you. Replaces the first upright hold | keter: "pull it back towards the player like an actual batter holding a bat" | — |
 | Bat draw, inspect and twirl | Draw: swung up by one hand, smacked into the other. Inspect: laid across in front of you, the saw blade slapped into a spin. Twirl (Reload): once round in the right hand, caught by the left; others see it too (`InspectRelay`). Each has its own sounds, and a swing cancels them | mine | keter sees it |
 | Rifle and shotgun reloads on screen | **Held lower and farther out in your own view** (`WeaponModel.RELOAD_AWAY`): about 40% less of the screen than before. The shotgun ends up 17 cm past the hip hold, the distance kept on 2026-12-07 (34 cm was too far). Others see the gun where it was | keter: "the assault rifle and shotgun reload take a lot of space" | keter sees it |
+| Which way they point | **Turned to the bottom right in your own view, the middle of the screen free** (`WeaponModel.RELOAD_ASIDE`), coming back in time to be racked and held again. Others see the same reload as before | keter: "maybe angle them more to the right side of the screen or the bottom" | keter sees it |
 
 ## Open / deferred
 

@@ -91,7 +91,14 @@ const HIP: Dictionary[String, Array] = {
 const RELOAD_TILT: Dictionary[String, Vector3] = {"ar": Vector3(3.5, 3.0, 0.0), "shotgun": Vector3(3.5, 3.0, 0.0), "sniper": Vector3(3.0, 2.5, 0.0), "gl": Vector3(3.0, 3.0, 0.0)}
 ## Where a reload is held in your own view (m from the hip hold), so it covers less of the screen: lower and
 ## farther out. Eased in and out with the reload; others see the gun's own motion.
-const RELOAD_AWAY: Dictionary[String, Vector3] = {"ar": Vector3(0.03, -0.06, -0.12), "shotgun": Vector3(0.03, -0.047, -0.11)}
+const RELOAD_AWAY: Dictionary[String, Vector3] = {"ar": Vector3(0.06, -0.015, -0.12), "shotgun": Vector3(0.03, -0.047, -0.11)}
+## The turn (degrees, about the view's own axes) added there, so the gun points to the bottom right and
+## leaves the middle of the screen free.
+const RELOAD_ASIDE: Dictionary[String, Vector3] = {"ar": Vector3(-20.0, -25.0, 25.0), "shotgun": Vector3(-10.0, -35.0, 0.0)}
+## The share of a reload (RELOAD, FULL) up to which it stays turned.
+const ASIDE_UNTIL: Dictionary[String, float] = {"ar": 0.605, "ar_tac": 0.77, "shotgun": 0.82}
+## From then on, for a gun still to be racked: [its turn (degrees), up to which share of the reload].
+const ASIDE_RACK: Dictionary[String, Array] = {"ar": [Vector3(0.0, -30.0, 0.0), 0.8], "shotgun": [Vector3(-12.0, -14.0, 0.0), 0.93]}
 ## Each gun lowered while you sprint, as HIP: held across you, muzzle down and to the left. The bat stays raised.
 const LOWERED: Dictionary[String, Array] = {
 	"ar": [Vector3(0.105, -0.144, -0.315), Vector3(-4.0, 48.0, 12.0)],

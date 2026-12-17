@@ -32,6 +32,7 @@ const FRAMING_LIMIT: float = 1.0
 ## of the gun is ever culled; it is only a handful of small meshes.
 const CULL_MARGIN: float = 16.0
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
+const ASIDE_RATE: float = 14.0  ## per second, how fast the gun eases to RELOAD_ASIDE and back
 const AWAY_TIME: float = 0.22  ## s to or from WeaponModel.RELOAD_AWAY
 const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
@@ -171,6 +172,8 @@ var _hip_target: Vector3 = Vector3.ZERO  ## this gun's hip position
 var _hip_rot: Vector3 = Vector3.ZERO  ## this gun's hip turn (radians)
 var _hip_anchor: Vector3 = Vector3.ZERO  ## the gun's middle as held at the hip (_update_shift)
 var _away: Vector3 = Vector3.ZERO  ## WeaponModel.RELOAD_AWAY of this gun
+var _aside: Vector3 = Vector3.ZERO  ## WeaponModel.RELOAD_ASIDE of this gun (radians)
+var _aside_now: Vector3 = Vector3.ZERO  ## the turn it has now
 var _away_w: float = 0.0  ## how far it is there, 0..1
 var _busy_anchor: Vector3 = Vector3.ZERO  ## the same with the reload's turn
 var _scoped: bool = false  ## aimed in with a scoped gun: the gun hidden, the HUD's scope up
@@ -328,6 +331,23 @@ func _reload_tilt() -> Vector3:
 	return (WeaponModel.RELOAD_TILT.get(_built, Vector3.ZERO) as Vector3) * (PI / 180.0)
 
 
+func _single_rounds() -> bool:
+	return WeaponModel.ROUND.has(_built) and not _full
+
+
+## The turn (radians) the reload wants now: WeaponModel.RELOAD_ASIDE, then ASIDE_RACK, then none. Loading
+## single rounds it stays turned.
+func _aside_want() -> Vector3:
+	var tac: bool = not _empty and WeaponModel.ASIDE_UNTIL.has(_built + "_tac")
+	var until: float = WeaponModel.ASIDE_UNTIL.get(_built + ("_tac" if tac else ""), 2.0)
+	if _last_frac < until or _single_rounds():
+		return _aside
+	var rack: Array = WeaponModel.ASIDE_RACK.get(_built, []) as Array
+	if not tac and not rack.is_empty() and _last_frac < float(rack[1]):
+		return (rack[0] as Vector3) * (PI / 180.0)
+	return Vector3.ZERO
+
+
 ## How far the gun is lowered now, 0 (hip or aimed) .. 1, eased.
 func chest_weight() -> float:
 	return _chest_w * _chest_w * (3.0 - 2.0 * _chest_w)
@@ -361,7 +381,7 @@ func _process(delta: float) -> void:
 	var pos: Vector3 = _hip_target.lerp(_ads_target, ads)
 	var rot: Vector3 = (_hip_rot + _reload_tilt() * _reload_w) * (1.0 - ads)
 	# Back in the hip hold as the reload ends, not after it; between single rounds it stays put.
-	var loading: bool = _weapon.reloading > AWAY_TIME or (_weapon.reloading > 0.0 and _hold > 0.0 and not _full)
+	var loading: bool = _weapon.reloading > AWAY_TIME or (_weapon.reloading > 0.0 and _single_rounds())
 	_away_w = move_toward(_away_w, 1.0 if loading else 0.0, delta / AWAY_TIME)
 	pos += _away * smoothstep(0.0, 1.0, _away_w)
 	rot.x -= deg_to_rad(WeaponModel.ads_pitch(_built)) * ads  # tipped nose-down about the rear sight (below)
@@ -392,6 +412,8 @@ func _process(delta: float) -> void:
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
 	_update_shift(ads)
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt * hip_turn, 0.0, 0.0) + sway_rot
+	_aside_now = _aside_now.lerp(_aside_want() if loading else Vector3.ZERO, 1.0 - exp(-ASIDE_RATE * delta))
+	basis = Basis.from_euler(_aside_now) * basis
 	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
 	_hands.update(holds, delta)
 	if _left_item != null:  # the magnet keeps its turn in your view, whatever the gun is doing
@@ -584,6 +606,7 @@ func _rebuild() -> void:
 	_hip_target = hip[0] as Vector3
 	_hip_anchor = _hip_target + Basis.from_euler(_hip_rot) * (_middle(_model) * k)
 	_away = WeaponModel.RELOAD_AWAY.get(_built, Vector3.ZERO) as Vector3
+	_aside = (WeaponModel.RELOAD_ASIDE.get(_built, Vector3.ZERO) as Vector3) * (PI / 180.0)
 	_busy_anchor = _hip_target + Basis.from_euler(_hip_rot + _reload_tilt()) * (_middle(_model) * k)
 
 

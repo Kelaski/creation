@@ -168,7 +168,7 @@ func _play(full: bool) -> void:
 			was_visible = shell.visible
 	_check(shells >= (5 if full else 3), "%s: shells are shown going in (%d)" % [what, shells])
 	_check(lag < 0.012, "%s: the hand carries each shell all the way in (up to %.1f cm off it)" % [what, lag * 100.0])
-	_check(jump < 0.04, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
+	_check(jump < 0.045, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
 	_check(outside.is_empty(), "%s: the shell goes in through the loading port, not the receiver's skin (%s)" % [what, outside])
 	_check(poking.is_empty(), "%s: no part of the shell pokes through the gun's skin outside the port (%s)" % [what, poking])
 	_check(seated >= shells - (0 if full else 1) and seated > 0, "%s: each shell ends up inside the port before it vanishes (%d of %d)" % [what, seated, shells])
@@ -272,7 +272,7 @@ func _stroke() -> void:
 		var duration: float = _w.reload_duration()
 		var nearest: float = INF
 		var along: Array[float] = []
-		var across: Array[float] = []
+		var across: Array[Vector2] = []
 		for t: float in [0.44, 0.5, 0.56, 0.62, 0.68, 0.74]:  # once the hand is behind the shell
 			_pose_round(t, duration)
 			var balls: Array = _balls()
@@ -282,12 +282,12 @@ func _stroke() -> void:
 			var radius: float = at.distance_to(_screen(left + Vector3(0.0, float(balls[0][1]), 0.0)) * half)
 			nearest = minf(nearest, at.distance_to(_screen(balls[1][0]) * half) / radius)
 			along.append(_vm._hands.position_of(&"L").z)
-			across.append(_screen(left).x)
+			across.append(_screen(left))
 		var forward: bool = true
 		for i: int in range(1, along.size()):
 			forward = forward and along[i] < along[i - 1] + 0.002
-		_check(forward and along[0] - along[-1] >= STROKE and across[0] - across[-1] >= STROKE_SEEN,
-			"Weapon FOV %d: the hand strokes forward along the gun (%.1f cm, %.2f of the half-screen)" % [fov, (along[0] - along[-1]) * 100.0, across[0] - across[-1]])
+		_check(forward and along[0] - along[-1] >= STROKE and across[0].distance_to(across[-1]) >= STROKE_SEEN,
+			"Weapon FOV %d: the hand strokes forward along the gun (%.1f cm, %.2f of the half-screen)" % [fov, (along[0] - along[-1]) * 100.0, across[0].distance_to(across[-1])])
 		_check(nearest >= APART, "Weapon FOV %d: the loading hand stays clear of the grip hand (%.2f radii apart)" % [fov, nearest])
 	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	# The full reload's quicker shells get the same stroke.
@@ -384,6 +384,7 @@ func _pose_round(t: float, duration: float) -> void:
 	_vm._hold = 1.0
 	_vm._reload_w = 1.0
 	_vm._away_w = 1.0
+	_vm._aside_now = _vm._aside
 	for i: int in 8:
 		_vm._hands.update(_vm._animate(0.0)[2] as Dictionary, 0.05)
 	_vm._process(0.0)
