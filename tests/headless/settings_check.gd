@@ -83,8 +83,8 @@ func test_save_and_load_round_trip() -> void:
 	GameSettings.weapon_fov = 50.0
 	_check(GameSettings.sprint_fov, "the sprint FOV widening is on by default")
 	GameSettings.sprint_fov = false
-	_check(GameSettings.blood, "blood is on by default")
-	GameSettings.blood = false
+	_check(not GameSettings.censor_blood, "blood isn't censored by default")
+	GameSettings.censor_blood = true
 	GameSettings.camera_motion = 0.4
 	GameSettings.volume_master = 0.8
 	GameSettings.volume_sfx = 0.5
@@ -117,7 +117,7 @@ func test_save_and_load_round_trip() -> void:
 	_check(ok and GameSettings.loaded, "every setting survives a save and a load")
 	_check(is_equal_approx(GameSettings.weapon_fov, 50.0), "the weapon FOV survives a save and a load")
 	_check(is_equal_approx(GameSettings.camera_motion, 0.4), "camera motion survives a save and a load")
-	_check(not GameSettings.blood, "the blood toggle survives a save and a load")
+	_check(GameSettings.censor_blood, "the censor blood toggle survives a save and a load")
 	_check(not GameSettings.sprint_fov, "the sprint FOV toggle survives a save and a load")
 	_check(is_equal_approx(GameSettings.ui_scale, 0.85), "the UI scale survives a save and a load")
 	_check(is_equal_approx(float(GameSettings.value(&"size_hud")), 0.7), "a screen's size survives a save and a load")
@@ -397,7 +397,7 @@ func test_settings_screen() -> void:
 	_check(s.control(&"show_speedometer") is CheckBox, "Interface > HUD has the speedometer toggle")
 	_check(s.control(&"damage_number_size") is Range, "Interface > HUD has the damage number size slider")
 	_check(s.control(&"name_tag_size") is Range, "Interface > HUD has the name tag size slider")
-	_check(s.control(&"blood") is CheckBox, "General has the blood toggle")
+	_check(s.control(&"censor_blood") is CheckBox, "General has the censor blood toggle")
 	_check(s.control(&"show_debug_stats") is CheckBox, "General has the debug stats toggle")
 	for k: StringName in [&"minimap_show", &"minimap_size", &"minimap_zoom", &"minimap_rotate", &"minimap_centered",
 			&"minimap_icon_scale", &"minimap_shape", &"minimap_opacity"]:

@@ -93,7 +93,7 @@ func _build() -> void:
 	_section(g, "Gameplay")
 	_check(g, &"toggle_crouch", "Toggle crouch")
 	_check(g, &"manual_wallrun", "Wall run only while holding A or D into the wall")
-	_check(g, &"blood", "Show blood")
+	_check(g, &"censor_blood", "Censor blood")
 	_section(g, "Sprays")
 	_check(g, &"show_sprays", "Show other players' sprays")
 	_spray_row(g)

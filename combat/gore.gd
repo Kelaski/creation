@@ -22,7 +22,7 @@ const CHUNKS: int = 6  ## a burst head flies apart in
 const EYE: float = 0.036  ## m
 const SCORCH: Color = Color(0.07, 0.06, 0.055)
 const BLOOD: Color = Color(0.55, 0.02, 0.03)
-const STUFFING: Color = Color(0.62, 0.60, 0.56)  ## the cut ends with GameSettings.blood off: plain gray
+const CENSORED: Color = Color(0.94, 0.94, 0.92)  ## blood with GameSettings.censor_blood
 const GRAVITY: float = 13.0
 const MAX_STEP: float = 0.05  ## s: a slow frame moves nothing further than this
 const SPLAT_KINDS: int = 3
@@ -151,7 +151,7 @@ func kill(body: Ragdoll, top: Ragdoll, how: DeathStyle, dice: int) -> void:
 				_bleed(top, &"spine", -up, 1.4, 60.0, 1.5, &"chest")
 			_splash(body.center(), 1.5, 1.4)
 	if how.kind != DeathStyle.Kind.PLAIN and how.kind != DeathStyle.Kind.HOME_RUN and not how.instant():
-		_sound(body.center())
+		Sfx.play_at("gore", body.center())
 
 
 ## Blows what is left of `body` up where it lies. `dice` is the host's, so every game throws the same.
@@ -185,12 +185,7 @@ func _burst(body: Ragdoll, groups: Dictionary[StringName, Array], push: Vector3,
 		for i: int in 16:
 			_drip(middle, _direction(0.6) * drop_speed * power * _rng.randf_range(0.4, 0.9) + push * _rng.randf_range(0.5, 1.2), _rng.randf_range(0.13, 0.2), i % 2 == 0)
 	_splash(middle, 1.5, _rng.randf_range(1.9, 2.4) * lerpf(0.75, 1.0, share) * minf(power, 1.25))
-	_sound(middle)
-
-
-## Wet, or a dull thud without blood.
-func _sound(at: Vector3) -> void:
-	Sfx.play_at("gore" if GameSettings.blood else "land", at)
+	Sfx.play_at("gore", middle)
 
 
 ## The head in chunks and both eyes, up and away.
@@ -345,8 +340,13 @@ func _add(p: Piece, node: Node3D, at: Vector3, called: String) -> void:
 	_pieces.append(p)
 
 
+## Now: the setting can change while blood is on the ground.
+func _blood_color() -> Color:
+	return CENSORED if GameSettings.censor_blood else BLOOD
+
+
 func _drip(at: Vector3, velocity: Vector3, size: float, stains: bool) -> void:
-	if not GameSettings.blood or _drops.size() >= max_drops:
+	if _drops.size() >= max_drops:
 		return
 	var d := Drop.new()
 	d.at = at
@@ -356,20 +356,8 @@ func _drip(at: Vector3, velocity: Vector3, size: float, stains: bool) -> void:
 	_drops.append(d)
 
 
-## GameSettings.blood, followed at once: off takes away the blood already there and grays the cut ends.
-func _follow_setting() -> void:
-	_red.albedo_color = BLOOD if GameSettings.blood else STUFFING
-	if GameSettings.blood or (_drops.is_empty() and _splats.is_empty()):
-		return
-	_drops.clear()
-	_draw_drops()
-	for s: Array in _splats:
-		(s[0] as Decal).queue_free()
-	_splats.clear()
-
-
 func _physics_process(delta: float) -> void:
-	_follow_setting()
+	_red.albedo_color = _blood_color()
 	_age_splats(delta)
 	if _pieces.is_empty() and _drops.is_empty() and _spurts.is_empty():
 		return
@@ -479,13 +467,12 @@ func _splash(from: Vector3, reach: float, size: float) -> void:
 
 
 func _splash_on(at: Vector3, normal: Vector3, size: float) -> void:
-	if not GameSettings.blood:
-		return
 	while _splats.size() >= max_splats:
 		(_splats.pop_front()[0] as Decal).queue_free()
 	var s := Decal.new()
 	s.texture_albedo = _splat_textures[_rng.randi() % _splat_textures.size()]
 	s.size = Vector3(size * 0.3, 0.25, size * 0.3)
+	s.modulate = _blood_color()
 	s.normal_fade = 0.4  # not down the side of a curb
 	s.upper_fade = 0.1
 	s.lower_fade = 0.1
@@ -503,7 +490,7 @@ func _age_splats(delta: float) -> void:
 		var d := s[0] as Decal
 		var grown: float = lerpf(0.3, 1.0, 1.0 - pow(1.0 - minf(float(s[1]) / 0.12, 1.0), 2.0))
 		d.size = Vector3(float(s[2]) * grown, 0.25, float(s[2]) * grown)
-		d.modulate.a = clampf((stain_time - float(s[1])) / stain_fade, 0.0, 1.0)
+		d.modulate = Color(_blood_color(), clampf((stain_time - float(s[1])) / stain_fade, 0.0, 1.0))
 	while not _splats.is_empty() and float(_splats[0][1]) >= stain_time:
 		(_splats.pop_front()[0] as Decal).queue_free()
 
@@ -538,13 +525,11 @@ static func _splat_texture(dice: RandomNumberGenerator) -> ImageTexture:
 					field[y * SPLAT_PX + x] += (1.0 - d * d) * (1.0 - d * d)
 	var px := PackedByteArray()
 	px.resize(field.size() * 4)
-	var c: Color = BLOOD
 	for i: int in field.size():
 		var v: float = field[i]
 		var deep: float = lerpf(1.0, 0.72, clampf((v - 0.3) * 0.8, 0.0, 1.0))  # darker where it is thick
-		px[i * 4] = int(c.r * deep * 255.0)
-		px[i * 4 + 1] = int(c.g * deep * 255.0)
-		px[i * 4 + 2] = int(c.b * deep * 255.0)
+		for k: int in 3:  # white: the decal's modulate gives it the blood's color
+			px[i * 4 + k] = int(deep * 255.0)
 		px[i * 4 + 3] = int(clampf((v - 0.25) / 0.10, 0.0, 1.0) * 255.0)
 	var img: Image = Image.create_from_data(SPLAT_PX, SPLAT_PX, false, Image.FORMAT_RGBA8, px)
 	img.generate_mipmaps()

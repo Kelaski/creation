@@ -10,7 +10,7 @@ extends Node
 ## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
 ## --rounds records it reloaded one at a time after one, two and three shots;
 ## --deaths records ragdoll deaths: one through your own eyes, then every DeathStyle from the side;
-##   with --no-blood, as they look with the blood setting off;
+##   with --censored, as they look with the blood censored;
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
 ## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
@@ -107,7 +107,7 @@ func _ready() -> void:
 		await _die_first_person(at)
 		_watch_body()
 		_goal.x = _open_way(at) + PI
-		GameSettings.blood = not "--no-blood" in OS.get_cmdline_user_args()
+		GameSettings.censor_blood = "--censored" in OS.get_cmdline_user_args()
 		for how: String in ["HEAD_POP", "CUT", "BITS", "LIMB", "BLAST", "RIDDLED", "HOME_RUN", "HEAD_OFF"]:
 			await _die(how, at)
 	elif _air or _abilities or _hits:
