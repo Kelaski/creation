@@ -33,7 +33,32 @@ func _ready() -> void:
 	await _launcher()
 	await _rifle()
 	await _bat()
+	await _no_blood()
 	_finish()
+
+
+## The blood setting off: the same deaths, with no drops, no stains and nothing red on the pieces.
+func _no_blood() -> void:
+	var gore: Gore = _combat.ragdolls.gore
+	await _again(8.0)
+	_combat._kill(_id, _combat.id_of(_p), "sniper", true)
+	await _frames(20)
+	_check(gore.drop_count() > 0 and gore.splat_count() > 0, "blood is on by default: drops and stains")
+	GameSettings.blood = false
+	await _frames(2)
+	_check(gore.drop_count() == 0 and gore.splat_count() == 0, "turned off mid-death: the blood already there is gone")
+	_check(Gore._red.albedo_color.r < Gore._red.albedo_color.g * 1.3, "...the cut ends aren't red (%s)" % Gore._red.albedo_color)
+	for kill: Array in [["sniper", true, 8.0], ["sniper", false, 8.0], ["shotgun", false, 5.0], ["ar", false, 8.0]]:
+		await _again(kill[2])
+		_combat._kill(_id, _combat.id_of(_p), kill[0], kill[1])
+		var most: int = 0
+		for i: int in 170:
+			await get_tree().physics_frame
+			most = maxi(most, gore.drop_count() + gore.splat_count())
+		_check(most == 0 and _pieces() >= 6, "...a kill with the %s: no drop or stain (%d), still in pieces (%d)" % [kill[0], most, _pieces()])
+	GameSettings.blood = true
+	await _frames(2)
+	_check(Gore._red.albedo_color.is_equal_approx(Gore.BLOOD), "turned back on: red again")
 
 
 ## The victim alive again `away` m ahead of you, you aiming `pitch` at them; all old gore gone.

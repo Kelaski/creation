@@ -22,6 +22,7 @@ const CHUNKS: int = 6  ## a burst head flies apart in
 const EYE: float = 0.036  ## m
 const SCORCH: Color = Color(0.07, 0.06, 0.055)
 const BLOOD: Color = Color(0.55, 0.02, 0.03)
+const STUFFING: Color = Color(0.62, 0.60, 0.56)  ## the cut ends with GameSettings.blood off: plain gray
 const GRAVITY: float = 13.0
 const MAX_STEP: float = 0.05  ## s: a slow frame moves nothing further than this
 const SPLAT_KINDS: int = 3
@@ -150,7 +151,7 @@ func kill(body: Ragdoll, top: Ragdoll, how: DeathStyle, dice: int) -> void:
 				_bleed(top, &"spine", -up, 1.4, 60.0, 1.5, &"chest")
 			_splash(body.center(), 1.5, 1.4)
 	if how.kind != DeathStyle.Kind.PLAIN and how.kind != DeathStyle.Kind.HOME_RUN and not how.instant():
-		Sfx.play_at("gore", body.center())
+		_sound(body.center())
 
 
 ## Blows what is left of `body` up where it lies. `dice` is the host's, so every game throws the same.
@@ -184,7 +185,12 @@ func _burst(body: Ragdoll, groups: Dictionary[StringName, Array], push: Vector3,
 		for i: int in 16:
 			_drip(middle, _direction(0.6) * drop_speed * power * _rng.randf_range(0.4, 0.9) + push * _rng.randf_range(0.5, 1.2), _rng.randf_range(0.13, 0.2), i % 2 == 0)
 	_splash(middle, 1.5, _rng.randf_range(1.9, 2.4) * lerpf(0.75, 1.0, share) * minf(power, 1.25))
-	Sfx.play_at("gore", middle)
+	_sound(middle)
+
+
+## Wet, or a dull thud without blood.
+func _sound(at: Vector3) -> void:
+	Sfx.play_at("gore" if GameSettings.blood else "land", at)
 
 
 ## The head in chunks and both eyes, up and away.
@@ -340,7 +346,7 @@ func _add(p: Piece, node: Node3D, at: Vector3, called: String) -> void:
 
 
 func _drip(at: Vector3, velocity: Vector3, size: float, stains: bool) -> void:
-	if _drops.size() >= max_drops:
+	if not GameSettings.blood or _drops.size() >= max_drops:
 		return
 	var d := Drop.new()
 	d.at = at
@@ -350,7 +356,20 @@ func _drip(at: Vector3, velocity: Vector3, size: float, stains: bool) -> void:
 	_drops.append(d)
 
 
+## GameSettings.blood, followed at once: off takes away the blood already there and grays the cut ends.
+func _follow_setting() -> void:
+	_red.albedo_color = BLOOD if GameSettings.blood else STUFFING
+	if GameSettings.blood or (_drops.is_empty() and _splats.is_empty()):
+		return
+	_drops.clear()
+	_draw_drops()
+	for s: Array in _splats:
+		(s[0] as Decal).queue_free()
+	_splats.clear()
+
+
 func _physics_process(delta: float) -> void:
+	_follow_setting()
 	_age_splats(delta)
 	if _pieces.is_empty() and _drops.is_empty() and _spurts.is_empty():
 		return
@@ -460,6 +479,8 @@ func _splash(from: Vector3, reach: float, size: float) -> void:
 
 
 func _splash_on(at: Vector3, normal: Vector3, size: float) -> void:
+	if not GameSettings.blood:
+		return
 	while _splats.size() >= max_splats:
 		(_splats.pop_front()[0] as Decal).queue_free()
 	var s := Decal.new()

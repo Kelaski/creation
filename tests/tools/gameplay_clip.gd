@@ -12,6 +12,7 @@ extends Node
 ## --deaths records ragdoll deaths: one through your own eyes, then every DeathStyle from the side;
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
+## --no-blood records them with the blood setting off.
 ## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
 ## --body records how the body moves, from the side and then from the front: standing, runs every way, crouching.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
@@ -106,6 +107,7 @@ func _ready() -> void:
 		await _die_first_person(at)
 		_watch_body()
 		_goal.x = _open_way(at) + PI
+		GameSettings.blood = not "--no-blood" in OS.get_cmdline_user_args()
 		for how: String in ["HEAD_POP", "CUT", "BITS", "LIMB", "BLAST", "RIDDLED", "HOME_RUN", "HEAD_OFF"]:
 			await _die(how, at)
 	elif _air or _abilities or _hits:
