@@ -16,10 +16,13 @@ scene after 3 seconds".
 | What you see when you die | **The camera pulls back and watches your own body until it bursts.** In free-for-all the 3 s respawn comes as it bursts. Rejected: the view staying where you died | keter (recommended) | — |
 | How the burst looks | **The body comes apart into arms, legs, torso and head in the player's color, blood trailing behind, splats on the floor and walls** (sketch B). Rejected: a cartoon ball of blood with bones (A), only chunks and streaks (C) | keter, 2026-12-17 | — |
 | Turning the blood off | **It can't be turned off.** Rejected: a setting that swaps it for scrap and dust (was recommended) | keter | — |
+| Unique deaths | **Each weapon kills in its own way, plus random variation** (direction, spin, blood), and over the top: "a shotgun to the body would explode them into bits. and so on". Rejected: random variation only | keter, 2026-12-17 (recommended, "but more crazy") | — |
+| Which headshots destroy the head | **The sniper's blows it up, the bat's knocks it off whole**; other headshots leave it on. Rejected: every headshot | keter (recommended) | — |
+| When the burst comes | **2.5 s after the death**, so you see your own before a free-for-all respawn. Rejected: 3 s | keter (recommended), changes the 3 s above | the respawn time changes |
 
 ## Open / deferred
 
 - How long stains stay: **assumed** about 10 s, then they fade.
-- When the burst comes: 3 s, the same moment a free-for-all respawn takes you away, so you miss your own. Asked keter about 2.5 s.
+- How the sniper's head explosion looks: sketches shown to keter 2026-12-17, waiting for a pick; nothing is built before it.
 - UAV and Bubble had no body motion: **assumed** the left arm thrown up at the sky, the same length as the Magnet gesture. Waiting for keter's look at the round 3 clip.
 - Hit jerk and stances: **assumed** the strength (`PlayerPose.jerk_deg`, `snap_deg`), drawn only: the hitboxes stay put while the body leans. The launcher hangs at the hip, the bat sits over a coiled chest. Waiting for keter's look at the round 4 clip.
