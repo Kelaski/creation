@@ -10,9 +10,9 @@ extends Node
 ## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
 ## --rounds records it reloaded one at a time after one, two and three shots;
 ## --deaths records ragdoll deaths: one through your own eyes, then every DeathStyle from the side;
+##   with --no-blood, as they look with the blood setting off;
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
-## --no-blood records them with the blood setting off.
 ## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
 ## --body records how the body moves, from the side and then from the front: standing, runs every way, crouching.
 ## Then: ffmpeg -f concat -i play.txt -i play.wav -vf fps=60 -pix_fmt yuv420p clip.mp4
