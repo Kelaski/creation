@@ -23,6 +23,9 @@ const DROP_HEIGHT: float = 1.0
 const ESCAPE_TRIES: int = 3
 ## ...and seconds off the floor on the way out before giving that way up.
 const ESCAPE_AIR_MAX: float = 1.6
+## No way out in view: the next place to look from is the best of this many, up to this far off (m).
+const LOOK_TRIES: int = 12
+const LOOK_STEP_MAX: float = 8.0
 
 var nav: BotNav
 var t: BotTactics = BotTactics.new()
@@ -49,6 +52,7 @@ var _escape_next: float = 0.0
 var _escape_tries: int = 0
 var _escape_floor_at: float = 0.0
 var _escape_wander_until: float = 0.0
+var _looked: PackedVector3Array = PackedVector3Array()  ## where it has looked for a way out since it was cut off
 var route: PackedVector3Array = PackedVector3Array()
 
 var _at: int = 0  ## the route corner being walked to
@@ -236,6 +240,7 @@ func _escaping(me: Player, now: float) -> bool:
 		_escape_floor_at = now
 		if nav.on_mainland(pos):
 			escape = Vector3.INF
+			_looked.clear()
 			return false
 		if now >= _escape_next:
 			_escape_next = now + 1.0
@@ -252,12 +257,31 @@ func _escaping(me: Player, now: float) -> bool:
 			else:
 				_escape_tries = 0
 			if escape == Vector3.INF:
-				# No way out seen from here: look from somewhere else in the place.
-				var a: float = rng.randf() * TAU
-				var step: Vector3 = nav.closest(pos + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(1.5, 4.0))
-				if absf(step.y - pos.y) < 1.0:
-					escape = step
+				_looked.append(pos)
+				escape = _look_from(pos)
 	return escape != Vector3.INF
+
+
+## No way out seen from `pos`: the spot in the same place, in a straight walk from there, that is
+## furthest from everywhere it has looked already (random steps can circle one end of a long floor
+## for a whole match). Vector3.INF when it found none.
+func _look_from(pos: Vector3) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	var best_d: float = 0.0
+	for i: int in LOOK_TRIES:
+		var a: float = rng.randf() * TAU
+		var step: Vector3 = nav.closest(pos + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(1.5, LOOK_STEP_MAX))
+		if absf(step.y - pos.y) > 1.0 or not nav.reaches(pos, step):
+			continue
+		if BotNav.length(nav.path(pos, step)) > _flat(pos, step) * 1.1 + 0.5:
+			continue  # round a corner
+		var d: float = INF
+		for p: Vector3 in _looked:
+			d = minf(d, _flat(p, step))
+		if d > best_d:
+			best_d = d
+			best = step
+	return best
 
 
 func _begin_tick() -> void:
