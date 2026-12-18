@@ -254,7 +254,7 @@ def wc_face(c):
     rb("RadCore", -0.41, 0.41, 0.585, 0.78, -1.985, -1.935, 0.0, "wc_steel")   # the bare radiator
     for k in range(21):
         x = -0.39 + 0.039 * k
-        rb("RadFin", x - 0.004, x + 0.004, 0.585, 0.78, -1.993, -1.97, 0.0, "wc_rust" if k % 5 == 2 else "wc_soot")
+        rb("RadFin", x - 0.004, x + 0.004, 0.578, 0.788, -1.993, -1.982, 0.0, "wc_rust" if k % 5 == 2 else "wc_soot")
     for (y, sag, gone) in ((0.74, 0.02, None), (0.705, 0.045, None), (0.67, 0.05, 0.12), (0.635, 0.022, -0.2)):   # grille bars, sagged like wet rope
         for (a, b) in (((-0.425, 0.425),) if gone is None else ((-0.425, gone - 0.09), (gone + 0.07, 0.425))):
             def hang(x):

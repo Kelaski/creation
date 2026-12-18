@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="f_wardrobe"]
 [ext_resource type="PackedScene" path="res://props/interior/sofa_c.tscn" id="f_sofa_c"]
 [ext_resource type="PackedScene" path="res://props/interior/food_table.tscn" id="f_food_table"]
-[ext_resource type="PackedScene" path="res://props/interior/kitchen_counter.tscn" id="f_kitchen_counter"]
+[ext_resource type="PackedScene" path="res://props/interior/kitchen_counter_c.tscn" id="f_kitchen_counter_c"]
 [ext_resource type="PackedScene" path="res://props/interior/fridge_c.tscn" id="f_fridge_c"]
 [ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="f_teacher_desk"]
 [ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="f_bookcase"]
@@ -52,7 +52,7 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.95, 4, 2.9)
 [node name="TableDay" parent="Furniture" instance=ExtResource("f_food_table")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 4, 2.2)
 
-[node name="CounterKitchen" parent="Furniture" instance=ExtResource("f_kitchen_counter")]
+[node name="CounterKitchen" parent="Furniture" instance=ExtResource("f_kitchen_counter_c")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2.46, 4, 3.2)
 
 [node name="Fridge" parent="Furniture" instance=ExtResource("f_fridge_c")]

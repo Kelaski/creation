@@ -53,7 +53,7 @@ def fence_post():
     paint_rules(o, [("fp_moss", lambda p, n_: N3(p, 6, 3) - 0.02, ["fp_con"])])
     revolve("Finial", [(6.235, 0.0), (6.235, 0.04), (6.25, 0.047), (6.262, 0.036)] + [(6.33 + 0.072 * math.sin(a), 0.072 * math.cos(a)) for a in [math.radians(-62 + 152 * i / 12) for i in range(12)]] + [(6.402, 0.0)], (0, 0, 0), "y", "fp_con2", 28, sharp=50)
     # the tether ring: a plate, a staple and the ring hanging down the face
-    rb("RingPlate", -0.05, 0.05, 1.5, 1.64, -0.2, -0.17, 0.006, "po_iron")
+    noback(rb("RingPlate", -0.058, 0.058, 1.5, 1.64, -0.2, -0.17, 0.006, "po_iron"))
     for (x, y) in ((-0.033, 1.518), (0.033, 1.518), (-0.033, 1.622), (0.033, 1.622)):
         ball3("RingRivet", (x, y, -0.2), 0.008, "rust", 10, 0.7, rings=4)
     sweep_tube("RingStaple", smooth_path([(-0.014, 1.578, -0.195), (-0.012, 1.578, -0.213), (0.012, 1.578, -0.213), (0.014, 1.578, -0.195)], 4), 0.0055, "po_iron", 8)

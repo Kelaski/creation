@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://bc42rivq6cw3k" path="res://props/buildings/building.gd" id="1_bld"]
 [ext_resource type="PackedScene" path="res://assets/models/buildings/motel.glb" id="2_glb"]
 [ext_resource type="PackedScene" path="res://props/interior/bed_b.tscn" id="f_bed_b"]
-[ext_resource type="PackedScene" path="res://props/interior/wardrobe.tscn" id="f_wardrobe"]
+[ext_resource type="PackedScene" path="res://props/interior/wardrobe_b.tscn" id="f_wardrobe_b"]
 [ext_resource type="PackedScene" path="res://props/interior/counter.tscn" id="f_counter"]
 [ext_resource type="PackedScene" path="res://props/interior/sofa_b.tscn" id="f_sofa_b"]
 [ext_resource type="PackedScene" path="res://props/interior/vending_machine.tscn" id="f_vending_machine"]
@@ -28,10 +28,10 @@ furniture_view_end = 68.0
 [node name="Bed101" parent="Furniture" instance=ExtResource("f_bed_b")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.88, 0.015, 6)
 
-[node name="Wardrobe101" parent="Furniture" instance=ExtResource("f_wardrobe")]
+[node name="Wardrobe101" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.16, 0.015, 3.6)
 
-[node name="Wardrobe102" parent="Furniture" instance=ExtResource("f_wardrobe")]
+[node name="Wardrobe102" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -3.94, 0.015, 7)
 
 [node name="Bed103" parent="Furniture" instance=ExtResource("f_bed_b")]
@@ -49,7 +49,7 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.87, 4, 4.1)
 [node name="Bed203b" parent="Furniture" instance=ExtResource("f_bed_b")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.87, 4, 6.4)
 
-[node name="Wardrobe203" parent="Furniture" instance=ExtResource("f_wardrobe")]
+[node name="Wardrobe203" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.06, 4, 6.6)
 
 [node name="CounterLobby" parent="Furniture" instance=ExtResource("f_counter")]
@@ -73,7 +73,7 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.67, 4, -3.3)
 [node name="Sofa205" parent="Furniture" instance=ExtResource("f_sofa_b")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.65, 4, -4.1)
 
-[node name="Wardrobe205" parent="Furniture" instance=ExtResource("f_wardrobe")]
+[node name="Wardrobe205" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 5.6, 4, -7.59)
 
 [node name="Lights" type="Node3D" parent="."]
