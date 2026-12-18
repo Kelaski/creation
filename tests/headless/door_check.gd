@@ -344,8 +344,8 @@ func _exact_leaves() -> void:
 	var stretched: PackedStringArray = []
 	for d: Door in _doors.doors:
 		var leaf: MeshInstance3D = d.find_child("Leaf", true, false) as MeshInstance3D
-		if leaf == null or not leaf.scale.is_equal_approx(Vector3.ONE) or not Door.has_leaf(d.width, d.height, 0):
-			stretched.append("door %d (%s)" % [d.index, Door.leaf_key(d.width, d.height, 0)])
+		if leaf == null or not leaf.scale.is_equal_approx(Vector3.ONE) or not Door.has_leaf(d.width, d.height, 0, d.style):
+			stretched.append("door %d (%s)" % [d.index, Door.leaf_key(d.width, d.height, 0, d.style)])
 	var deco: int = 0
 	for n: Node in get_tree().root.find_children("DecoDoor*", "Node3D", true, false):
 		deco += 1

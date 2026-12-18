@@ -79,7 +79,7 @@ func _ready() -> void:
 		d.index = doors.size()
 		add_child(d)
 		d.global_transform = m.global_transform
-		d.build(float(ex.get("w", 1.0)), float(ex.get("h", 2.1)), String(ex.get("paint", "paintwood")))
+		d.build(float(ex.get("w", 1.0)), float(ex.get("h", 2.1)), String(ex.get("paint", "paintwood")), int(ex.get("style", 0)))
 		doors.append(d)
 	var f := PackedFloat32Array()
 	f.resize(doors.size())

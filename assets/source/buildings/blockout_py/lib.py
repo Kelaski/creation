@@ -84,7 +84,7 @@ def start(origin, detail=False):
     # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
     # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
     # Dome Depot's and The Round Bun's proud/*.json (Q1).
-    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves", "skylights"):
+    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves", "door_slots", "skylights"):
         S.pop(k, None)
     S["zf_pairs"] = {}
 
@@ -823,7 +823,7 @@ def zf_clean(log=None, ground=True):
     keeps the faces looking down from under the origin: a piece mounted off the ground (a wall sign,
     a blade, an awning fascia; V2: the library sign's bottom frame and panel lost their undersides
     to the ground cull, and read from the street as a panel with no bottom border)."""
-    objs = list(bpy.data.objects)
+    objs = [o for o in bpy.data.objects if "hand" not in o.keys()]   # hand_py pieces are spaced by hand
     if ground:
         zf_delete_ground_faces(objs)
     return zf_resolve(objs, log=log)

@@ -532,10 +532,16 @@ def doorway(W, a0, a1, h, t, mk="frame", outer=True, inner=True, step=0.0, y=0.0
 
 
 ## Door.HINGE_GAP / LATCH_GAP (3 mm at the hinge, 2 mm at the latch: a double door's leaves meet
-## 4 mm apart) and the 5 mm under the head: the leaf door.glb builds for a slot (kit.py door_set).
+## 4 mm apart) and the 5 mm under the head: the leaf door.glb builds for a slot (door_py/door_set.py).
 DOOR_HINGE_GAP = 0.003
 DOOR_LATCH_GAP = 0.002
 DOOR_HEAD_GAP = 0.005
+
+
+# Which leaf each working doorway wears (door_py/door_set.py: 0 four raised panels, 1 five lying
+# panels, 2 steel service door, 3 porthole swing door), in the order the building cuts them.
+DOOR_STYLES = {"gas_station": (2,), "diner": (2,), "laundromat": (0, 1), "cinema": (3, 2),
+               "motel": (1, 1, 1, 1, 0), "fire_station": (2, 0, 1)}
 
 
 def _door_slots(W, a0, a1, h, t, y, paint):
@@ -556,19 +562,21 @@ def _door_slots(W, a0, a1, h, t, y, paint):
         # The slot spans its share of the opening (no gap left round the door): Godot's Door leaves
         # DOOR_HINGE_GAP at the hinge and DOOR_LATCH_GAP at the latch, and the head DOOR_HEAD_GAP.
         o["w"], o["h"], o["paint"] = round(w, 3), round(h - DOOR_HEAD_GAP, 3), paint
-        S.setdefault("door_leaves", []).append([round(o["w"] - DOOR_HINGE_GAP - DOOR_LATCH_GAP, 4), o["h"], 0])
+        rec = [round(o["w"] - DOOR_HINGE_GAP - DOOR_LATCH_GAP, 4), o["h"], 0, 0]
+        S.setdefault("door_leaves", []).append(rec)
+        S.setdefault("door_slots", []).append((o, rec))
 
 
 def deco_door(hinge, w, h, paint="doorpaint", yaw=0.0, pitch=0.0, roll=0.0, solid=False, centre=None, damage=1):
     """A door that is only dressing (open flat, hanging, leaning, fallen): the working door's own
     leaf, never opened. Writes a DecoDoor empty (custom props w, h, paint, solid) that
-    building_post_import fills with that leaf (Door.dressing: kit.py door(), scaled to w x h as a
-    working leaf is), so it is the same model as the doors players use. Frame: hinge (Godot) at the
+    building_post_import fills with that leaf (Door.dressing: door_py/door_set.py, built to its
+    size as a working leaf is), so it is the same model as the doors players use. Frame: hinge (Godot) at the
     leaf's bottom hinge corner, mid-thickness; the leaf along local +x, turned by yaw / pitch / roll
     (lib._rot); centre (instead of hinge): where the leaf's middle goes. paint: doorpaint,
     doorpaint_red or doorpaint_green (the working doors' paints). solid: a box body round the leaf
     (ClutterCol_, as solid clutter), for one standing up where players walk. damage: the leaf's
-    damage seed (kit.py door(): kicked-out panels, a torn-off knob...); w x h: its doorway's own
+    damage seed (door_set.py: kicked-out panels, a torn-off knob...); w x h: its doorway's own
     leaf size (a double doorway's half), so it matches the frame it came off. A leaf lying flat
     rests on its knob, its middle DOOR_DEPTH + over ZF_PLANE above the floor's top face."""
     R = _rot(yaw, pitch, roll)
@@ -921,7 +929,8 @@ class clutter:
     separate=True (the Task 6 buildings) joins the group into its own Clutter_<name>_<n> mesh
     apart from SM_<name>; separate=False leaves it in SM_<name> (the school's and library's pieces,
     so their draw calls do not change). col gives the piece collision, one convex body per piece
-    built from the group's finished vertices (after the z-fight pass): (kind, bases), kind "box"
+    built from the group's finished vertices (after the z-fight pass): (kind, bases), kind "fixed"
+    (bases = the box x0, x1, y0, y1, z0, z1 itself, for hand-shaped pieces that keep an old body), "box"
     (the axis-aligned box round them), "hull" (their convex hull) or "mound" (a rubble heap: the
     hull of its chunks above the ground plus their footprint at the ground, a walkable low top on
     L_FLOOR; col = ("mound", bases, ground y)); bases = the piece base names (Chimney, ChimneyCap...) the shape is made of, or None
@@ -978,7 +987,11 @@ def _clutter_collision():
         if col is None:
             continue
         kind, bases = col[0], col[1]
-        pts = _group_points(objs, bases)
+        if kind == "fixed":   # the body is given: bases = (x0, x1, y0, y1, z0, z1)
+            pts = [(x, y, z) for x in bases[0:2] for y in bases[2:4] for z in bases[4:6]]
+            bases = None
+        else:
+            pts = _group_points(objs, bases)
         if len(pts) < 4:
             raise ValueError("clutter %s_%d: no vertices for its collision (bases %s)" % (nm, count[nm], bases))
         if kind == "box":
@@ -990,7 +1003,7 @@ def _clutter_collision():
             # that rises from the floor (no lip to catch a foot) to the chunk tops.
             ground = col[2]
             pts = [p for p in pts if p[1] >= ground] + [(p[0], ground, p[2]) for p in pts]
-        elif kind != "hull":
+        elif kind not in ("hull", "fixed"):
             raise ValueError("clutter %s: unknown collision kind %s" % (nm, kind))
         body = ("FloorClutterCol_%s_%d" if kind == "mound" else "ClutterCol_%s_%d") % (nm, count[nm])
         ob = hull("ClutterColTmp", pts, "ac", collide=False)
@@ -1016,7 +1029,7 @@ def _join(objs, name):
     o = objs[0]
     o.name = name
     o.data.name = name
-    for k in ("shell", "base"):
+    for k in ("shell", "base", "hand"):
         if k in o.keys():
             del o[k]
     return o
@@ -1045,7 +1058,10 @@ def finish_detail(name):
         if o.name.endswith("colonly"):
             o.display_type = "WIRE"
             o.hide_render = True
-    vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+    # Hand-shaped pieces (hand_py/bldkit.py, marked "hand") stay out of the z-fight pass, which would
+    # bend their skins; hand_flush() has listed theirs.
+    is_vis = lambda o: o.type == "MESH" and not o.name.endswith("colonly") and "hand" not in o.keys()
+    vis = [o for o in bpy.data.objects if is_vis(o)]
     triangulate(vis)
     zf_delete_ground_faces(vis)
     if globals().get("ZF_DEBUG") == 2:
@@ -1065,7 +1081,7 @@ def finish_detail(name):
             ob = bpy.data.objects.get(nm)
             if ob is not None and max(ob.dimensions) < 0.05:
                 bpy.data.objects.remove(ob)
-        vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]
+        vis = [o for o in bpy.data.objects if is_vis(o)]
     if left:
         # Never export a model that still fights (or whose pass gave up): fix the generator.
         msg = "%s: %d flush face pairs left after the z-fight passes (%s)" % (name, left, ", ".join(log))
@@ -1081,7 +1097,7 @@ def finish_detail(name):
     S["clutter_cols"] = _clutter_collision()
     for (bn, kind, size, ctr) in S["clutter_cols"]:
         print("CLUTTERCOL %s %s %.2f x %.2f x %.2f m (x, y, z), centre %s" % (bn, kind, size[0], size[1], size[2], ctr))
-    smooth_pieces([o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")])
+    smooth_pieces([o for o in bpy.data.objects if is_vis(o)])
     groups = _clutter_groups()
     in_clutter = {x.name for (_n, objs) in groups for x in objs}
     vis = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly") and o.name not in in_clutter]
@@ -1115,6 +1131,8 @@ def finish_detail(name):
         print("CLUTTER %s %.2f x %.2f x %.2f m (x, y, z), %d tris, centre %s" % (c.name, d.x, d.z, d.y, ct, tuple(round(q, 2) for q in b2g(sum((c.matrix_world @ Vector(b) for b in c.bound_box), Vector()) / 8))))
     # The frame, sill, lintel and architrave fronts, for building_contract_check (Godot world
     # coordinates as built, origin S["O"]; the .glb's local space is these minus the origin).
+    for (st, (so, rec)) in zip(DOOR_STYLES.get(name, ()), S.get("door_slots", [])):
+        so["style"] = rec[3] = st
     import json
     pdir = ROOT + "assets/source/buildings/proud/"
     os.makedirs(pdir, exist_ok=True)
