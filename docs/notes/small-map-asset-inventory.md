@@ -7,7 +7,8 @@ comes. Triangles are the visible model's, read from the .glb files. Copies are t
 map's scene; "built" means a script places them. The tables show the state before the redo.
 
 **Progress:** groups 1 to 6 (cars, street furniture, yards, plants, road damage, border and landmarks)
-and all furniture are rebuilt. The six buildings, their signs and the door set are still to do.
+and all furniture are rebuilt, then the gas station, diner, laundromat, cinema (with their signs) and the
+door set. The motel and the fire station, with their signs, are still to do.
 
 Every asset goes through its own steps: references, 3 sketches, build, close-up pictures from all sides,
 its own quality check (gaps, floating parts, clipping, hollow parts, smooth curves, wear), then the map checks.
