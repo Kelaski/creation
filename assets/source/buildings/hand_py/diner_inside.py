@@ -14,8 +14,9 @@ def dn_lining(W, a0, a1, holes, seed, lost=(), loose=(), quilt=None):
     flat = lambda d: [(0.0, 0.0), (0.0, d), (1.0, d), (1.0, 0.0)]
     full = list(holes) + ([quilt] if quilt else [])
     doors = [(h[0] - 0.052, h[1] + 0.052, h[2], h[3]) if h[2] <= 0.0 and h[1] - h[0] > 0.5 else h for h in holes]      # up to the door trims
-    for q in rect_minus(a0, a1, 0.015, 0.12, doors):
-        sheet("RubberBase", W, [(q[2], 0.0), (q[2], 0.028), (q[2] + 0.02, 0.018), (q[3] - 0.005, 0.016), (q[3], 0.0)], q[0], q[1], "h", "n_gm")
+    for q in rect_minus(a0, a1, 0.002, 0.12, doors):
+        q = (q[0] + (0.01 if q[0] < a0 + 0.02 else 0.0), q[1] - (0.01 if q[1] > a1 - 0.02 else 0.0), q[2], q[3])      # its ends clear of the floor tiles' edges
+        sheet("RubberBase", W, [(q[2], -0.006), (q[2], 0.028), (q[2] + 0.02, 0.018), (q[3] - 0.005, 0.016), (q[3], -0.006)], q[0], q[1], "h", "n_gm")
     for q in rect_minus(a0, a1, 0.12, 0.88, holes):
         n = max(1, round((q[1] - q[0]) / 1.1))
         for i in range(n):
@@ -108,7 +109,7 @@ def dn_floor():
     B = Batch("FloorTile")
     P = lambda u, v, w: (u, w, v)
     for (a, b, mk) in ((T, KX, "n_tn"), (KX + T, X1 - T, "n_cd")):      # the mastic
-        B.plate(P, [(a + 0.012, T + 0.012), (b - 0.012, T + 0.012), (b - 0.012, Z1 - T - 0.012), (a + 0.012, Z1 - T - 0.012)], 0.0, 0.0075, mk, 0.0)
+        B.plate(P, [(a + 0.02, T + 0.02), (b - 0.02, T + 0.02), (b - 0.02, Z1 - T - 0.02), (a + 0.02, Z1 - T - 0.02)], 0.0, 0.0075, mk, 0.0)
     n, m = 14, 15
     for i in range(n):
         for j in range(m):
@@ -129,9 +130,10 @@ def dn_floor():
             if r.random() < 0.03:
                 continue
             q = r.random()
+            v1 = min(v1, Z1 - T - 0.008)      # clear of the door trim's back
             B.plate(P, [(u0 + 0.004, v0 + 0.004), (u1 - 0.004, v0 + 0.004), (u1 - 0.004, v1 - 0.004), (u0 + 0.004, v1 - 0.004)], 0.005, 0.015, "n_ma" if q < 0.88 else "n_wd" if q < 0.94 else "n_rd", 0.0)
     B.done()
-    for (a, b, c, d) in ((KX, KX + T, DOOR_KITCHEN[0], DOOR_KITCHEN[1]), (DOOR_FRONT[0], DOOR_FRONT[1], 0.02, T), (DOOR_BACK[0], DOOR_BACK[1], Z1 - T, Z1 - 0.02)):
+    for (a, b, c, d) in ((KX, KX + T, DOOR_KITCHEN[0], DOOR_KITCHEN[1]), (DOOR_FRONT[0], DOOR_FRONT[1], 0.02, T), (DOOR_BACK[0] - 0.01, DOOR_BACK[1] + 0.01, Z1 - T, Z1 - 0.02)):     # its ends in the jambs, off the leaf's
         box("Threshold", a, b, -0.01, 0.015, c, d, "n_st", collide=False)
 
 
@@ -157,7 +159,7 @@ def dn_kitchen_walls():
                 u0, u1 = max(u0, a0), min(u1, a1)
                 if u1 - u0 < 0.02:
                     continue
-                for (x0, x1, v0, v1) in rect_minus(u0 + 0.002, u1 - 0.002, y0 + 0.002, y0 + Hh - 0.002, holes):
+                for (x0, x1, v0, v1) in rect_minus(u0 + 0.002, u1 - 0.002, y0 + (0.002 if j else 0.007), y0 + Hh - 0.002, holes):
                     p = W.P((x0 + x1) / 2, (v0 + v1) / 2, 0)
                     near = math.exp(-((p[0] - 6.45) ** 2 + (p[1] - 1.5) ** 2 + (p[2] - 0.5) ** 2) / 0.9)
                     if x1 - x0 < 0.015 or v1 - v0 < 0.015 or r.random() < 0.035:
@@ -189,10 +191,10 @@ def dn_openings():
     for (W, L) in ((WF_F.inner(T), F_OPEN), (WF_E.inner(T), E_OPEN)):
         for (a0, a1, y0, y1) in L:
             H.frame_ring("WinInner", H.rrect(a0 - 0.065, a1 + 0.065, y0 - 0.065, y1 + 0.065, 0.085, 5), W.P, 0.0, 0.034, 0.066, "n_ch")
-            H.loft_rings("WinShelf", [[W.P(a, y0 + y, d) for (y, d) in ((-0.07, 0.0), (-0.07, 0.05), (-0.055, 0.062), (-0.04, 0.055), (-0.03, 0.0))] for a in (a0 - 0.08, a1 + 0.08)], "n_ch")
+            H.loft_rings("WinShelf", [[W.P(a, y0 + y, d) for (y, d) in ((-0.079, 0.0), (-0.079, 0.05), (-0.062, 0.062), (-0.04, 0.055), (-0.03, 0.0))] for a in (a0 - 0.08, a1 + 0.08)], "n_ch")
     one = [(0.0, 0.03), (0.01, 0.04), (0.12, 0.04), (0.128, 0.03)]
     for W in (WK, WKi):
-        u_trim("DoorTrim", W, DOOR_KITCHEN[0], DOOR_KITCHEN[1], 2.3, one, "n_ch", 0.05, y=0.016)
+        u_trim("DoorTrim", W, DOOR_KITCHEN[0], DOOR_KITCHEN[1], 2.3, one, "n_ch", 0.05, y=0.0149)
         H.frame_ring("HatchTrim", H.rrect(HATCH[0] - 0.08, HATCH[1] + 0.08, HATCH[2] - 0.08, HATCH[3] + 0.08, 0.1, 5), W.P, 0.0, 0.036, 0.081, "n_ch")
     for (W, a, b) in ((WF_F.inner(T), DOOR_FRONT, 2.4), (WF_B.inner(T), DOOR_BACK, 2.3)):
         street = b > 2.35       # its right side runs on into the partition
@@ -486,6 +488,8 @@ def dn_backbar():
                 continue
             ring = [(min(cols, i + 1), j), (i, min(rows_, j + 1)), (max(0, i - 1), j), (i, max(0, j - 1))]
             ring = [p for p in ring if p != (i, j)]
+            if len(ring) < 3:
+                continue        # a corner: nothing but an edge seen twice
             cu, cv = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
             g = 0.95        # each diamond stands on its own, a dark groove round it
             ring = [(cu + (p[0] - cu) * g, cv + (p[1] - cv) * g) for p in ring]

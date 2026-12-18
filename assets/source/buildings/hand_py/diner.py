@@ -13,28 +13,6 @@ N_RUST = {"stain": "hstain", "rust": "hrust"}
 READ = {("x", -1): -1, ("x", 1): 1, ("z", 1): -1, ("z", -1): 1}   # which way along a face its text runs
 
 
-class Batch(Batch):
-    """bldkit's Batch, but a plate's bevel draws its face in: offset2d() goes inwards for a positive
-    distance, so the shared plate() flares and neighbouring panels overlap."""
-
-    def plate(self, place, poly, w0, w1, mk, bevel=0.006, side=None):
-        if not bevel:
-            return super().plate(place, poly, w0, w1, mk, 0.0, side)
-        if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) < 0:
-            poly = poly[::-1]
-        o, u, v, w = [Vector(place(*q)) for q in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))]
-        flip = (u - o).cross(v - o).dot(w - o) < 0
-        low, mid, top = [[self.bm.verts.new(g2b(place(a, b, d))) for (a, b) in P]
-                         for (P, d) in ((poly, w0), (poly, w1 - bevel), (H.offset2d(poly, bevel), w1))]
-        i, j, n = self.k(mk), self.k(side or mk), len(poly)
-        quads = [(top, i)]
-        for a in range(n):
-            b = (a + 1) % n
-            quads += [([mid[a], mid[b], top[b], top[a]], i), ([low[a], low[b], mid[b], mid[a]], j)]
-        for (vs, m) in quads:
-            self.bm.faces.new(vs[::-1] if flip else vs).material_index = m
-
-
 def _tube(base, path, r, mk, sides=10, closed=False, r1=None):
     """H.sweep_tube with its ring carried along the path, so steep bends never pinch."""
     Q = [Vector(p) for p in path]

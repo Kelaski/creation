@@ -31,24 +31,6 @@ def c_text(base, W, s, a, y, size, mk, d=0.0, t=0.009, bold=0.0, res=1):
     return H.text_mesh(base, s, size, c_on(W, a, y, d), t, mk, bold=bold, res=res)
 
 
-class Batch(Batch):
-    """bldkit's Batch, with a plate whose bevel narrows toward its face: the shared one widens it
-    there, so blocks set 8 mm apart overlapped."""
-
-    def plate(self, place, poly, w0, w1, mk, bevel=0.006, side=None):
-        if bevel and sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) < 0:
-            poly = poly[::-1]
-        if not bevel:
-            return super().plate(place, poly, w0, w1, mk, 0.0, side)
-        O, X, Y, Z = (Vector(place(*q)) for q in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)))
-        flip = (X - O).cross(Y - O).dot(Z - O) < 0
-        V = lambda P, w: [self.bm.verts.new(g2b(place(u, v, w))) for (u, v) in P]
-        top, mid, low = V(H.offset2d(poly, bevel), w1), V(poly, w1 - bevel), V(poly, w0)
-        i, j, n = self.k(mk), self.k(side or mk), len(poly)
-        for (vs, m) in [(top, i)] + [q for a in range(n) for b in ((a + 1) % n,) for q in (([mid[a], mid[b], top[b], top[a]], i), ([low[a], low[b], mid[b], mid[a]], j))]:
-            self.bm.faces.new(vs[::-1] if flip else vs).material_index = m
-
-
 def c_blocks(base, W, a0, a1, y0, y1, holes, bw, bh, seed, pick, gone=0.04, broken=0.1, t=0.03, g=0.008, bond=True, missing=None, bevel=0.006, glue="hmastic"):
     """Glazed blocks or tiles on face W, set in running bond: some gone (the brick and its glue
     show), some with a corner broken off."""
@@ -178,7 +160,7 @@ def c_poster(W, ac, y0, w, h, art, d=0.0, lamp=False, seed=0):
     Q = lambda u, v, q: P_(u, 0.058 + v, q)          # the sheet: u -W2..W2, v 0..H2
     B = Batch("Poster")
     put = lambda poly, q, mk: B.plate(Q, poly, 0.0, 0.0065 * q + 0.01, mk, 0.0)
-    T = lambda s, v, size, mk, u=0.0, q=3: H.text_mesh("PosterText", s, size, lambda a, b, c: Q(u + a, v + b, c), 0.0065 * q + 0.0165, mk, bold=0.004, res=1 if size > 0.1 else 0)
+    T = lambda s, v, size, mk, u=0.0, q=3: H.text_mesh("PosterText", s, size, lambda a, b, c: Q(u + a, v + b, c), 0.0065 * q + 0.0165, mk, bold=0.004, res=1)
     put(R(-W2, W2, 0.0, H2), 0, {"pigeon": "c_am", "toast": "c_gr2", "love": "c_pk", "robot": "c_nv"}[art])
     if art == "pigeon":          # ATTACK OF THE ENORMOUS PIGEON
         for k, (u, v) in enumerate(((-0.36, 0.34), (-0.2, 0.22), (-0.06, 0.4), (0.1, 0.26), (0.24, 0.36))):
@@ -215,7 +197,8 @@ def c_poster(W, ac, y0, w, h, art, d=0.0, lamp=False, seed=0):
         put(c_ell(0, hc, 0.028, 0.028, 12), 3, "c_am")
         T("LOVE IN THE", H2 - 0.1, 0.07, "c_nv")
         T("FALLOUT", H2 - 0.22, 0.13, "c_ox2")
-        T("THEY GLOWED FOR EACH OTHER", 0.09, 0.034, "c_nv")
+        T("THEY GLOWED", 0.135, 0.056, "c_nv")
+        T("FOR EACH OTHER", 0.06, 0.056, "c_nv")
     else:                        # THE LAST ROBOT
         put(c_ell(0.12, H2 * 0.62, 0.2, 0.2, 24), 1, "c_am")
         put(R(-0.17, 0.17, H2 * 0.36, H2 * 0.62), 2, "c_ch")
@@ -356,7 +339,12 @@ def c_front():
     back = TOP - T * PENT_TAN
     prof = [(7.99, 0.0), (7.99, 0.05), (8.02, 0.065), (8.1, 0.065), (8.12, 0.09), (8.2, 0.09), (8.22, 0.1), (8.27, 0.135), (8.34, 0.16), (8.36, 0.175), (8.43, 0.175), (8.45, 0.165), (8.47, 0.165),
             (8.49, 0.185), (8.545, 0.185), (TOP + 0.01, 0.0), (back + 0.012, -T - 0.012), (back - 0.07, -T - 0.012), (8.4, -0.04)]
-    for o in c_run("Cornice", W, prof, -0.12, X1 + 0.12, 9, "c_tc2"):
+    out = c_run("Cornice", W, prof, 0.01, X1 - 0.01, 9, "c_tc2")
+    nose = [(y, d) for (y, d) in prof[1:15]] + [(TOP + 0.01, 0.0), (7.99, 0.0)]      # round both corners, mitered, and back along the sides
+    for (x, s) in ((0.0, -1), (X1, 1)):
+        out.append(H.loft_rings("Cornice", [[(x - s * k, y, -d) for (y, d) in nose] if k is not None else [(x + s * d, y, -d) for (y, d) in nose] for k in (0.014, None)] +
+                                [[(x + s * (d if d else -0.008), y, 0.46) for (y, d) in nose]], "c_tc2", sharp=35.0))
+    for o in out:
         H.densify(o, 0.34)
         H.paint_rules(o, [("c_gr", lambda p, n: min(p.y - 8.478, 0.02 - p.z), ["c_tc2"]),
                           ("c_dust", lambda p, n: H.N3((p.x, p.y * 0.35, p.z), 3.4, 4) + 0.3 * H.N3(p, 9, 2) - 0.36, ["c_tc2"])])
@@ -1170,7 +1158,12 @@ def c_fallen():
     with clutter("FallenRoof", col=("hull", ("RoofChunk",)), separate=True):
         c_chunk((5.0, 0.35, 8.1), (1.0, 0.14, 0.8), "city_concrete", 1, yaw=14, pitch=16)
         c_chunk((6.3, 0.3, 9.0), (0.8, 0.14, 0.7), "city_concrete", 2, yaw=-22, roll=14)
-        c_chunk((5.6, 0.62, 8.6), (0.7, 0.12, 0.6), "city_roof_tar", 3, yaw=40, pitch=-12)
+        c_chunk((5.6, 0.62, 8.6), (0.7, 0.12, 0.6), "city_concrete", 3, yaw=40, pitch=-12)
+    with H.sub((5.6, 0.62, 8.6), yaw=40, pitch=-12):      # the roofing still on it: gravel felt, torn back in two plies
+        for (k, (a, b, mk)) in enumerate(((0.6, 0.5, "c_tar"), (0.43, 0.38, "c_soil"))):
+            B = Batch("ChunkFelt")
+            B.plate(lambda u, v, w: (u, 0.112 + w, v), [((a + 0.07 * H.N3((_c(t) * 3, k, _s(t) * 3), 1.3)) * max(-0.94, min(0.94, 1.25 * _c(t))), (b + 0.06 * H.N3((_s(t) * 3, k, _c(t) * 3), 1.7)) * max(-0.94, min(0.94, 1.25 * _s(t)))) for t in [2 * _pi * i / 26 for i in range(26)]], 0.0, 0.022 + 0.013 * k, mk, 0.004)
+            B.done()
     r = rnd(8620)
     for (c, d) in (((4.7, 0.2, 7.9), (-1, 0.5, -0.5)), ((4.1, 0.35, 8.4), (-1, 0.7, 0.2)), ((7.0, 0.45, 8.9), (1, 0.6, 0.1)), ((6.8, 0.4, 9.5), (0.7, 0.8, 0.8)), ((5.85, 0.6, 8.85), (0.2, 1, 0.5))):
         p, d = Vector(c), Vector(d)
@@ -1191,7 +1184,45 @@ def c_fallen():
         H.beam("TrussWeb", a + sh, b + sh, H.l_poly(0.035, 0.035, 0.009), (A1 - A0).cross(up), "hrust")
 
 
+def c_booth_walls():
+    """The booth's fireproof lining: enameled sheet steel with screwed joint straps, green below and
+    cream above, a pipe rail of conduit to the projector, house rules for nitrate film."""
+    r_ = lambda a, b, c, d, m=0.145: (a - m, b + m, c - m, d + m)
+    win = [r_(2.2 - WIN_W, 2.2 + WIN_W, 5.0, 6.4)]
+    port = [(5.3, 5.9, 4.9, 5.5)]
+    seam = 5.62
+    for (k, (W, a0, a1, holes)) in enumerate(((WF_F.inner(T), T, X1 - T, []), (WF("x", LZ, -1), T, X1 - T, port), (WF_W.inner(T), T, LZ, win), (WF_E.inner(T), T, LZ, win))):
+        c_blocks("BoothSheet", W, a0 + 0.004, a1 - 0.004, 4.02, seam, holes, 1.05, 1.6, 8900 + k, lambda a, y, r: "c_gr2" if r.random() < 0.2 else "c_gr", 0.04, 0.07, 0.012, 0.005, False, None, 0.003)
+        c_blocks("BoothSheet", W, a0 + 0.004, a1 - 0.004, seam, 7.68, holes, 1.05, 1.03, 8910 + k, lambda a, y, r: "c_tc2" if r.random() < 0.2 else "c_tc", 0.05, 0.07, 0.012, 0.005, False, None, 0.003)
+        S_ = Batch("BoothStrap")
+        holes = [(h[0] - 0.008, h[1] + 0.008, h[2] - 0.008, h[3] + 0.008) for h in holes]      # a strap stops short of the sheet's cut edge
+        n = max(1, round((a1 - a0 - 0.008) / 1.05))
+        for i in range(1, n):
+            a = a0 + 0.004 + (a1 - a0 - 0.008) * i / n
+            for (x0, x1, v0, v1) in rect_minus(a - 0.028, a + 0.028, 4.14, 7.64, holes + [(a0, a1, seam - 0.05, seam + 0.05)]):
+                if x1 - x0 > 0.05:
+                    S_.plate(W.P, [(x0, v0), (x1, v0), (x1, v1), (x0, v1)], 0.0, 0.02, "c_st", 0.004)
+                    y = v0 + 0.1
+                    while y < v1:
+                        S_.plate(W.P, [(a + 0.011 * _c(t * _pi / 4), y + 0.011 * _s(t * _pi / 4)) for t in range(8)], 0.019, 0.028, "c_sd", 0.003)
+                        y += 0.42
+        for (x0, x1, v0, v1) in rect_minus(a0 + 0.03, a1 - 0.03, seam - 0.04, seam + 0.04, holes):
+            S_.plate(W.P, [(x0, v0), (x1, v0), (x1, v1), (x0, v1)], 0.0, 0.03, "c_ox", 0.006)      # the belt over the joint
+        for (x0, x1, v0, v1) in rect_minus(a0 + 0.03, a1 - 0.03, 4.013, 4.13, holes):
+            S_.plate(W.P, [(x0, v0), (x1, v0), (x1, v1), (x0, v1)], 0.0, 0.034, "c_gm", 0.006)
+        S_.done()
+    W = WF("x", LZ, -1)
+    for (s, y, h, mk) in (("NO SMOKING", 6.5, 0.2, "c_ox2"), ("THE FILM BURNS", 6.24, 0.11, "c_bk"), ("AND SO DO YOU", 6.06, 0.11, "c_bk")):
+        c_text("BoothSay", W, s, 3.6, y, h, mk, 0.0, 0.034, bold=0.006)
+    H.rb("BoothFuses", 6.9, 7.35, 5.75, 6.4, LZ - 0.13, LZ - 0.005, 0.012, "c_gm")      # the arc lamp's fuse box and its conduit
+    H.rb("BoothFuseDoor", 6.93, 7.32, 5.79, 6.36, LZ - 0.142, LZ - 0.12, 0.006, "c_sd")
+    H.tb("BoothSwitch", (7.36, 6.05, LZ - 0.07), (7.43, 6.2, LZ - 0.07), 0.012, "c_ox2", 10)
+    H.sweep_tube("BoothConduit", H.smooth_path([(7.12, 5.77, LZ - 0.06), (7.12, 5.3, LZ - 0.06), (7.12, 4.3, LZ - 0.06), (6.9, 4.07, LZ - 0.14), (6.3, 4.06, 3.5), (5.97, 4.06, 3.4)], 5), 0.022, "c_st", 10)
+    H.sweep_tube("BoothConduit", [(7.12, 6.38, LZ - 0.06), (7.12, 7.69, LZ - 0.06)], 0.022, "c_st", 10)
+
+
 def c_booth():
+    c_booth_walls()
     with clutter("Projector", col=("box", ("ProjectorStand", "Projector")), separate=True):
         H.rb("ProjectorStand", 5.2, 6.0, 4.04, 4.12, 2.9, 3.6, 0.015, "c_gm")
         H.loft_rings("ProjectorStand", [[(5.6 + u, y, 3.25 + v) for (u, v) in H.rrect(-a, a, -b, b, 0.05, 3)] for (y, a, b) in ((4.12, 0.3, 0.28), (4.2, 0.18, 0.18), (4.7, 0.16, 0.16), (4.84, 0.26, 0.4), (4.9, 0.26, 0.4))], "c_gr2")

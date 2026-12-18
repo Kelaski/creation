@@ -95,7 +95,7 @@ class Batch:
         edge rounded off by bevel. place(u, v, w) -> a Godot point. No back."""
         if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) < 0:
             poly = poly[::-1]
-        inn = H.offset2d(poly, -bevel) if bevel else poly
+        inn = H.offset2d(poly, bevel) if bevel else poly     # offset2d goes inwards for a positive distance
         ux = Vector(place(1, 0, 0)) - Vector(place(0, 0, 0))
         uy = Vector(place(0, 1, 0)) - Vector(place(0, 0, 0))
         uz = Vector(place(0, 0, 1)) - Vector(place(0, 0, 0))

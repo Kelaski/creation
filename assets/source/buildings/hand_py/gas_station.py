@@ -114,6 +114,7 @@ def gs_bays():
                 if d < 1:
                     out = GZ0 - p.z        # squashed flat towards the wall, never through it
                     v.co = g2b((p.x, p.y, GZ0 - (0.026 + (out - 0.026) * (1 - 0.75 * (1 - d * d)))))
+            H.resharp(o, 60.0)      # its soft edges follow the dent; only the real corners stay hard
     H.text_mesh("BayNo", "2", 0.3, lambda u, v, w: F(x1 - 0.42 - u, 2.88 + v, 0.0355 + w), 0.0095, "g_or", bold=0.02)
     H.rb("BayHandle", 4.28, 4.5, 0.955, 0.985, GZ0 - 0.13, GZ0 - 0.105, 0.01, "g_gm")
     for x in (4.3, 4.48):
@@ -249,7 +250,7 @@ def gs_canopy():
             o = H.loft_rings("Rake", rg, "g_or")
             H.rust_on(o, "g_or", 7150 + q, 0.58, k=3.0, L=0.1, **G_RUST)
         c = (x, 4.78, zc)
-        o = H.revolve("GableVent", [(a * s, b) for (a, b) in ((-0.02, 0.33), (0.05, 0.33), (0.058, 0.31), (0.05, 0.275), (0.02, 0.264), (-0.02, 0.264))], c, "x", "g_or", 36)
+        o = H.revolve("GableVent", [(a * s, b) for (a, b) in ((-0.02, 0.321), (0.05, 0.321), (0.058, 0.305), (0.05, 0.275), (0.02, 0.264), (-0.02, 0.264))], c, "x", "g_or", 36)
         H.noback(o, (-s, 0, 0))
         o = H.revolve("GableDark", [(a * s, b) for (a, b) in ((-0.012, 0.269), (0.037, 0.269), (0.037, 0.0))], c, "x", "g_bk", 36)
         H.noback(o, (-s, 0, 0))
@@ -291,7 +292,7 @@ def gs_canopy():
         H.loft_rings("ColBand", ringed(0.075, ((0.97, 0.262), (0.972, 0.284), (1.028, 0.284), (1.03, 0.262))), "g_ch")
     W = WF("x", CAN[2], -1)     # the sign band: a steel coping, an orange lip round its face
     gs_coping(W, 1.5, 8.5, 5.05, 0.2, 3, 7160, 0.014)
-    H.frame_ring("BandLip", [(1.44, ye + 0.02), (8.56, ye + 0.02), (8.56, 4.9), (1.44, 4.9)], W.P, 0.0, 0.05, 0.1, "g_or")
+    H.frame_ring("BandLip", [(1.448, ye + 0.02), (8.545, ye + 0.02), (8.545, 4.9), (1.448, 4.9)], W.P, 0.0, 0.05, 0.1, "g_or")
     P_ = H.rrect(ISLAND[0] - 0.02, ISLAND[1] + 0.02, ISLAND[2] - 0.02, ISLAND[3] + 0.02, 0.05, 5)     # the island's curb
     Pi = H.offset2d(P_, -0.03)
     o = H.loft_rings("IslandCurb", [[(u, yy, v) for (u, v) in Q] for (Q, yy) in ((P_, 0.008), (P_, 0.13), (Pi, 0.158))], "g_ye")
@@ -586,7 +587,7 @@ def gs_garage():
                                      (a - 0.012, y - L + 0.028), (a - 0.036 * k, y - L), (a - 0.04 * k, y - L + 0.04), (a - 0.013 * k, y - L + 0.07)]
     for k in range(7):
         a, L = 10.64 + 0.19 * k, (0.5, 0.45, 0.4, 0.36, 0.32, 0.28, 0.25)[k]
-        H.plate("ToolGhost", wrench(a, 2.2, L, 1.3), [], W.P, 0.018, 0.027, "g_pa")
+        H.plate("ToolGhost", wrench(a, 2.2, L, 1.5), [], W.P, 0.018, 0.027, "g_pa")
         if k in (1, 4, 6):
             H.plate("Wrench", wrench(a, 2.187, L), [], W.P, 0.0245, 0.042, "g_ch")
     H.hoop("FanBelt", [(0.02, 0.185), (0.02, 0.2), (0.045, 0.2), (0.045, 0.185)], (T + LINE, 1.6, 11.72), "x", "g_rb", 40)

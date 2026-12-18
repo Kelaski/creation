@@ -19,6 +19,8 @@ extends Node
 ## Task 3Q report). They take most of the run, so they are scanned only with ZFIGHT_INFO=1.
 ##   tests/tools/run_headless.sh zfight_check
 ##   ZFIGHT_INFO=1 tests/tools/run_headless.sh zfight_check   # also list medium and large
+##   CHECK_VERBOSE=1 ZFIGHT_LIST=1 tests/tools/run_headless.sh zfight_check   # every single pair (a group
+##   holds all of a building's spots, its position is only the first one)
 
 const ARENAS: Array[Array] = [
 	["small", "res://maps/arena_small_01.tscn", true],
@@ -38,6 +40,8 @@ const SPLIT: int = 4
 const CELL_MIN: float = 0.05
 ## Summed RGB difference above which two coincident faces of one surface show as a fight.
 const PAINT_EPS: float = 0.03
+
+var _list_pairs: bool = OS.get_environment("ZFIGHT_LIST") == "1"
 ## A spot's axis must land on a surface at most this far off the surface's normal.
 const SPOT_GRAZE: float = 60.0
 ## The cone's rim may meet a surface more obliquely than its axis, but not nearly edge-on.
@@ -330,6 +334,8 @@ func _compare(groups: Dictionary, all: PackedInt32Array, first_next: int, cos_ma
 						var pair: Vector2i = Vector2i(mini(i, j), maxi(i, j))
 						if area > AREA_MIN and not _seen.has(pair):
 							_seen[pair] = true
+							if _list_pairs:
+								print("HIT PAIR %s / %s %.1f cm^2 %s over %s facing %s: %s %s %s | %s %s %s" % [_owners[_owner[i]], _owners[_owner[j]], area * 1e4, _col[i].to_html(false), _col[j].to_html(false), _n[i].snapped(Vector3(0.01, 0.01, 0.01)), _a[i], _b[i], _c[i], _a[j], _b[j], _c[j]])
 							_group(groups, _owners[_owner[i]], _owners[_owner[j]], (ci + cj) * 0.5, area, "%s over %s facing %s" % [_col[i].to_html(false), _col[j].to_html(false), _n[i].snapped(Vector3(0.01, 0.01, 0.01))])
 
 

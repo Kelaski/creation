@@ -166,13 +166,13 @@ for p in range(7):
 
 # ---------------------------------------------------------------- lights (inside)
 tube_light((2.1, ROOF - 0.305, 10.2), 1.2, "z", 6801)
-tube_light((2.1, ROOF - 0.305, 12.6), 1.2, "z", 6802, dead=True)
+tube_light((2.1, ROOF - 0.305, 12.615), 1.2, "z", 6802, dead=True)
 tube_light((5.1, ROOF - 0.305, 10.2), 1.2, "z", 6803)
 light_over("tube", [(2.1, ROOF - 0.3, 10.2)], "on", rng=7.0, shadow=True)
 light_over("tube", [(5.1, ROOF - 0.3, 10.2)], "flicker", rng=6.0)
-tube_light((8.25, ROOF - 0.305, 9.6), 1.2, "z", 6804)
-tube_light((8.25, ROOF - 0.305, 12.6), 1.2, "z", 6805, dead=True)
-light_over("tube", [(8.25, ROOF - 0.3, 9.6)], "on", rng=6.0)
+tube_light((8.25, ROOF - 0.305, 9.63), 1.2, "z", 6804)
+tube_light((8.25, ROOF - 0.305, 12.63), 1.2, "z", 6805, dead=True)
+light_over("tube", [(8.25, ROOF - 0.3, 9.63)], "on", rng=6.0)
 
 gs_canopy()
 gs_pumps()

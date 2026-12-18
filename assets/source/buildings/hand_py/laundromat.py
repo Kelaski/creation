@@ -244,6 +244,7 @@ def sill_lintel(W, a0, a1, y0, y1, mk=None, sill=True, lintel=True):
         tiles("CaseTile", W, a1 + 0.072, a1 + 0.2, y0 - 0.002, y1 + 0.002, 0.128, 0.2, [], lambda a, y, r: "l_nv", seed + 1, w=0.034, b=0.01, full=True)
         if lintel:
             B = Batch("CaseHead")       # a soldier course leaning out from a cream key
+            B.plate(W.P, [(a0 - 0.184, y1 + 0.014), (a1 + 0.184, y1 + 0.014), (a1 + 0.184, y1 + 0.21), (a0 - 0.184, y1 + 0.21)], 0.0, 0.026, "l_gw", 0.0)      # its mortar bed
             n = 9
             for i in range(n):
                 u, v = a0 - 0.2 + (a1 - a0 + 0.4) * i / n + 0.004, a0 - 0.2 + (a1 - a0 + 0.4) * (i + 1) / n - 0.004

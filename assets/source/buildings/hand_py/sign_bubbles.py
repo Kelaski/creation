@@ -23,9 +23,9 @@ def sign_bubbles():
     D = 0.1
     ZN = -D - 0.07
     F = lambda u, v, w: (u, v, -w)
-    for x in (-2.6, -0.9, 0.8, 2.6):
+    for x in (-2.6, -0.915, 0.8, 2.6):
         H.rb("BackPost", x - 0.04, x + 0.04, -0.56, 0.6 if x < 2 else 0.5, -0.0495, 0.0, 0.006, "sb_gm")
-    H.rb("BackRail", -2.68, 2.95, -0.47, -0.42, -0.0685, -0.006, 0.006, "sb_gm")       # carries the water line and the bubbles
+    H.rb("BackRail", -2.68, 2.95, -0.395, -0.345, -0.0685, -0.006, 0.006, "sb_gm")       # carries the water line and the bubbles
     BX0, BX1, BY0, BY1 = -3.25, 1.7, -0.25, 0.55
     P_ = H.rrect(BX0, BX1, BY0, BY1, 0.3, 12)
     H.loft_rings("PaintBoard", [[F(u, v, w) for (u, v) in q] for (q, w) in ((P_, 0.04), (P_, 0.085), (H.offset2d(P_, 0.004), 0.094), (H.offset2d(P_, 0.014), D))], "paint")
@@ -57,9 +57,9 @@ def sign_bubbles():
     sign_lamp((2.45, -0.35 - 0.2, ZN), (2.45, -0.35, -D), "cyan", 1.8)
     sign_lamp((3.0, 0.2, ZN), (3.0, 0.2, -D), "pink", 1.5, flicker=True)
     # the water line: one long swell, dead for its last stretch
-    wave = lambda x0, x1, m: [(x0 + (x1 - x0) * i / m, -0.49 + 0.06 * math.sin((x0 + (x1 - x0) * i / m) * 2 * math.pi / 0.8), ZN) for i in range(m + 1)]
+    wave = lambda x0, x1, m: [(x0 + (x1 - x0) * i / m, -0.37 + 0.045 * math.sin((x0 + (x1 - x0) * i / m) * 2 * math.pi / 0.8), ZN) for i in range(m + 1)]
     _sb_tube("NeonWave", wave(-3.0, 0.5, 84), "neon_blue", -0.067, 0.018, posts=[wave(x, x + 1, 1)[0] for x in (-2.6, -1.8, -1.0, -0.2)])
     _sb_tube("NeonDead", wave(0.6, 1.6, 26), "sb_dead", -0.067, 0.018, posts=[wave(x, x + 1, 1)[0] for x in (0.8, 1.4)])
-    sign_lamp((-1.0, -0.49, ZN), (-1.0, -0.5, -D), "cyan", 2.2)
+    sign_lamp((-1.0, -0.37, ZN), (-1.0, -0.38, -D), "cyan", 2.2)
     face(((BX0 + BX1) / 2, (BY0 + BY1) / 2, -D - 0.002), *FRONT, BX1 - BX0 - 0.8, BY1 - BY0 - 0.24)
     sign_join()
