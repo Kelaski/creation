@@ -9,6 +9,7 @@ for _f in ("bus_py/meshkit.py", "cars_py/carkit.py", "cars_py/zfcheck.py", "hand
     exec(open(ROOT + "assets/source/street/" + _f, encoding="utf-8").read())
 COLORS.update(roles({"inner": "steel_dk", "gasket": "rubber", "trim": "trim_charcoal", "dust": "stone_dk", "stain": "rust", "rust": "soil",
                      "chrome": "steel_lt", "seat": "wood_dk", "foam": "cardboard", "lens_red": "red_dk", "lens_amber": "copper", "liner": "iron"}))
+STYLE["SHADE_MIN"] = 0.47   # 8-bit rounding of the darkest shade must stay on the palette (0.45 and up)
 HAND = sorted(_os.path.basename(p)[:-3] for p in _glob.glob(ROOT + "assets/source/street/hand_py/*.py")
               if _os.path.basename(p) not in ("build.py", "handkit.py"))
 PARK = PARK + tuple(HAND)   # build(): they make their own collision
@@ -18,6 +19,24 @@ def _maker(n):
     def go():   # each file runs only when its prop is built, so one prop's colors never change another's
         exec(open(ROOT + "assets/source/street/hand_py/%s.py" % n, encoding="utf-8").read(), globals())
         globals()[n]()
+        deep = min((v.co.z for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("col") for v in o.data.vertices), default=0.0) <= -0.2     # the pool goes deep on purpose
+        for o in bpy.data.objects:      # feet sunk in the ground: never more than about 2 cm (street_props_check)
+            if o.type == "MESH" and not o.name.endswith("col"):
+                low = min((v.co.z for v in o.data.vertices), default=0.0)
+                if low < -0.016 and not deep:
+                    for v in o.data.vertices:
+                        if v.co.z < 0.0:
+                            v.co.z *= 0.016 / -low
+        flat = {}       # faces that would flicker against the ground the prop stands on
+        for o in bpy.data.objects:
+            if o.type == "MESH" and not o.name.endswith("col") and not o.name.endswith("only"):
+                for f in o.data.polygons:
+                    if f.normal.z > 0.999 and all(abs(o.data.vertices[i].co.z) < 0.0055 for i in f.vertices):
+                        k = o.name.split("_")[0].split(".")[0]
+                        flat[k] = flat.get(k, 0.0) + f.area * 1e4
+        for k, q in flat.items():
+            if q > 0.5:
+                print("FLOAT-ZF GROUND %s %.1f cm2 level with the ground" % (k, q))
         if _os.environ.get("TRIS"):   # where the triangles go
             by = {}
             for o in bpy.data.objects:

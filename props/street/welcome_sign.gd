@@ -16,7 +16,7 @@ extends Node3D
 	set(v):
 		text_color = v
 		_apply()
-## Total width in meters (model is 10 m wide).
+## Total width in meters (the model is built 6.7 m wide, as the small map uses it).
 @export_range(4.0, 30.0, 0.5, "or_greater") var width: float = 10.0:
 	set(v):
 		width = v
@@ -24,6 +24,7 @@ extends Node3D
 
 ## Pillars and frame on each side of the printable board.
 const TEXT_MARGIN: float = 2.2
+const BUILT_WIDTH: float = 6.7
 
 
 func _ready() -> void:
@@ -33,4 +34,4 @@ func _ready() -> void:
 func _apply() -> void:
 	if not is_node_ready():
 		return
-	BoardKit.apply(self, width, board_color, text_color, "WELCOME TO %s" % city_name.to_upper(), "", TEXT_MARGIN)
+	BoardKit.apply(self, width, board_color, text_color, "WELCOME TO %s" % city_name.to_upper(), "", TEXT_MARGIN, 0.0, BUILT_WIDTH)

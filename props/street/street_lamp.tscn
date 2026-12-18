@@ -3,6 +3,17 @@
 [ext_resource type="PackedScene" uid="uid://btn3yw0d0eneg" path="res://assets/models/street/street_lamp.glb" id="1_qawhs"]
 [ext_resource type="Script" path="res://props/street/lantern_light.gd" id="lantern"]
 
+[sub_resource type="Gradient" id="beam_steps"]
+offsets = PackedFloat32Array(0, 0.385, 0.455, 0.52, 0.62, 0.8, 0.9, 1)
+colors = PackedColorArray(0.2, 0.2, 0.2, 1, 0.2, 0.2, 0.2, 1, 0.8, 0.8, 0.8, 1, 0.94, 0.94, 0.94, 1, 1, 1, 1, 1, 0.92, 0.92, 0.92, 1, 0.75, 0.75, 0.75, 1, 0.4, 0.4, 0.4, 1)
+
+[sub_resource type="GradientTexture2D" id="beam"]
+gradient = SubResource("beam_steps")
+width = 128
+height = 64
+fill_from = Vector2(0, 1)
+fill_to = Vector2(0, 0)
+
 [node name="street_lamp" type="Node3D" unique_id=1395123629]
 
 [node name="Model" parent="." unique_id=1967235332 instance=ExtResource("1_qawhs")]
@@ -14,7 +25,8 @@ shadow_bias = 0.05
 distance_fade_shadow = 30.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, 0)
 light_color = Color(1, 0.84, 0.6, 1)
-light_energy = 3.2
+light_energy = 5.5
+light_projector = SubResource("beam")
 distance_fade_enabled = true
 distance_fade_begin = 60.0
 distance_fade_length = 20.0

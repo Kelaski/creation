@@ -1,7 +1,7 @@
 # Quick review pictures of one generated model in headless Blender: a sun and sky, the views side
 # by side in one PNG (needs ffmpeg). For the real light use tests/tools/map_prop_shots.tscn.
 #   blender -b assets/source/street/car_a.blend -P tools/blender/model_shots.py -- out.png [fl,br,front,left] [900] [x,y,z,radius]
-# Views: fl fr bl br (three quarter), fll frl bll brl (low), front back left right top under. The last
+# Views: fl fr bl br (three quarter), fll frl bll brl (low), front back left right top under, fh bh (high). The last
 # argument aims at a Godot point: the close-up.
 import bpy,sys,math,os
 from mathutils import Vector
@@ -17,12 +17,12 @@ lo=Vector([min(p[i] for p in P) for i in range(3)]);hi=Vector([max(p[i] for p in
 ctr=(lo+hi)/2;rad=(hi-lo).length/2
 if len(a)>3:
     x,y,z,r=map(float,a[3].split(","));ctr=Vector((x,-z,y));rad=r
-D={"fl":(-1,1.15,.5),"fr":(1,1.15,.5),"bl":(-1,-1.15,.5),"br":(1,-1.15,.5),"front":(0,1,.12),"back":(0,-1,.12),"left":(-1,0,.1),"right":(1,0,.1),"top":(0,.001,1),"under":(.5,.6,-1),"fll":(-.9,1.4,.15),"brl":(.9,-1.4,.15),"frl":(.9,1.4,.15),"bll":(-.9,-1.4,.15)}
+D={"fl":(-1,1.15,.5),"fr":(1,1.15,.5),"bl":(-1,-1.15,.5),"br":(1,-1.15,.5),"front":(0,1,.12),"back":(0,-1,.12),"left":(-1,0,.1),"right":(1,0,.1),"top":(0,.001,1),"fh":(-.5,.8,1.1),"bh":(.5,-.8,1.1),"under":(.5,.6,-1),"fll":(-.9,1.4,.15),"brl":(.9,-1.4,.15),"frl":(.9,1.4,.15),"bll":(-.9,-1.4,.15)}
 w=bpy.data.worlds.new("w");sc.world=w;w.use_nodes=True
 bg=next(n for n in w.node_tree.nodes if n.type=="BACKGROUND");bg.inputs[0].default_value=(.62,.7,.8,1);bg.inputs[1].default_value=.5
 s=bpy.data.lights.new("s","SUN");s.energy=2.0;s.color=(1,.95,.86);s.angle=.03;so=bpy.data.objects.new("s",s);sc.collection.objects.link(so);so.rotation_euler=(math.radians(48),math.radians(8),math.radians(150))
 s2=bpy.data.lights.new("s2","SUN");s2.energy=.7;so2=bpy.data.objects.new("s2",s2);sc.collection.objects.link(so2);so2.rotation_euler=(math.radians(50),0,math.radians(-30))
-me=bpy.data.meshes.new("g");me.from_pydata([(-30,-30,0),(30,-30,0),(30,30,0),(-30,30,0)],[],[(0,1,2,3)]);g=bpy.data.objects.new("g",me);sc.collection.objects.link(g);g.location.z=-.002
+me=bpy.data.meshes.new("g");me.from_pydata([(-30,-30,0),(30,-30,0),(30,30,0),(-30,30,0)],[],[(0,1,2,3)]);g=bpy.data.objects.new("g",me);sc.collection.objects.link(g);g.location.z=-.002 if lo.z>-.5 else lo.z-.01  # a pool: see into it
 m=bpy.data.materials.new("g");m.use_nodes=True;next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED").inputs[0].default_value=(.17,.17,.18,1);me.materials.append(m)
 sc.render.engine="BLENDER_EEVEE";sc.view_settings.view_transform="Standard"
 try: sc.eevee.taa_render_samples=24

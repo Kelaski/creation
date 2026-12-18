@@ -17,7 +17,10 @@ const PROPS: Dictionary = {
 	"car_c": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	# The lot's wreck (Task 7): the sedan on flat tires and bricks, the same collision box.
 	"car_wreck": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
+	"car_wreck_b": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
+	"car_wreck_c": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"hydrant": {"solid": false, "size": Vector3(0.4, 0.8, 0.4)},
+	"hydrant_b": {"solid": false, "size": Vector3(0.4, 0.8, 0.4)},
 	"news_box": {"solid": true, "size": Vector3(0.5, 1.1, 0.45)},
 	"bus_stop": {"solid": true, "size": Vector3(3.5, 2.6, 1.6)},
 	"trash_can": {"solid": false, "size": Vector3(0.6, 1.0, 0.6)},
@@ -26,7 +29,10 @@ const PROPS: Dictionary = {
 	"street_sign": {"solid": false, "size": Vector3(0.6, 2.4, 0.1)},
 	"street_lamp": {"solid": true, "size": Vector3(0.3, 6.0, 0.3)},
 	"bench": {"solid": true, "size": Vector3(1.8, 0.85, 0.6)},
+	"bench_b": {"solid": true, "size": Vector3(1.8, 0.85, 0.6)},
 	"tree": {"solid": true, "size": Vector3(4.0, 5.5, 4.0)},
+	"tree_b": {"solid": true, "size": Vector3(4.0, 5.5, 4.0)},
+	"tree_c": {"solid": true, "size": Vector3(4.0, 5.5, 3.2)},
 	"planter": {"solid": true, "size": Vector3(1.2, 0.6, 1.2)},
 	"fountain": {"solid": true, "size": Vector3(6.0, 2.5, 6.0)},
 	"rock": {"solid": true, "size": Vector3(1.5, 1.2, 1.5)},
@@ -175,8 +181,8 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 		if pname.begins_with("car_"):
 			for i: int in 3:
 				_check(cb.size[i] >= box.size[i] * 0.5, "%s: collision axis %d not tiny vs visual (%.2f vs %.2f)" % [pname, i, cb.size[i], box.size[i]])
-		if pname == "tree":
-			_check(cb.size.x <= 1.0 and cb.size.z <= 1.0, "tree: collision is trunk-only (%.2f x %.2f)" % [cb.size.x, cb.size.z])
+		if pname.trim_suffix("_b").trim_suffix("_c") == "tree":
+			_check(cb.size.x <= 1.0 and cb.size.z <= 1.0, "%s: collision is trunk-only (%.2f x %.2f)" % [pname, cb.size.x, cb.size.z])
 	root.queue_free()
 
 

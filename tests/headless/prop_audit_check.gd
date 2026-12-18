@@ -60,6 +60,7 @@ const FIXTURE_WORDS: PackedStringArray = ["lamp", "bulb", "light", "neon", "tube
 ## is +Z; the others' fronts, the carriers' readable sides and the mailbox's door, are -Z).
 const FRONTED: Dictionary = {
 	"res://props/street/bench.tscn": Vector3(0, 0, -1),
+	"res://props/street/bench_b.tscn": Vector3(0, 0, -1),
 	"res://props/street/bus_stop.tscn": Vector3(0, 0, 1),
 	"res://props/street/news_box.tscn": Vector3(0, 0, -1),
 	"res://props/buildings/signs/mailbox.tscn": Vector3(0, 0, -1),
@@ -838,24 +839,42 @@ func _drop_from(start: int) -> void:
 
 # --- solid_look --------------------------------------------------------------------------------
 
-## [normal, u, v] of a piece's largest triangle: u along its shortest edge (a box face's triangle
-## is half a quad, so its longest edge is the quad's diagonal and its short legs are the face's
-## own edges: framing by the diagonal set the sample grid off the panel), v across it.
+## [normal, u, v] of a piece's largest triangle: u along whichever of its edges gives the piece the
+## smallest face (a box face's triangle is half a quad, and framing by the quad's diagonal set the
+## sample grid off the panel; a long channel or angle has no square-cornered triangle at all, so its
+## shortest edge runs aslant and made a 12 cm bar read as a 1 m wide panel), v across it.
 func _frame(i: int) -> Array:
+	if not _frames.has(i):
+		_frames[i] = _find_frame(i)
+	return _frames[i]
+
+
+func _find_frame(i: int) -> Array:
 	var t: PackedVector3Array = _tris[i]
 	var best: float = -1.0
 	var n: Vector3 = Vector3.UP
 	var u: Vector3 = Vector3.RIGHT
+	var edges: PackedVector3Array = PackedVector3Array()
 	for k: int in range(0, t.size(), 3):
 		var cr: Vector3 = (t[k + 1] - t[k]).cross(t[k + 2] - t[k])
 		if cr.length() > best:
 			best = cr.length()
 			n = cr.normalized()
-			var e: Vector3 = t[k + 1] - t[k]
-			for f: Vector3 in [t[k + 2] - t[k + 1], t[k] - t[k + 2]]:
-				if f.length() < e.length():
-					e = f
-			u = e.normalized()
+			edges = PackedVector3Array([t[k + 1] - t[k], t[k + 2] - t[k + 1], t[k] - t[k + 2]])
+	var least: float = INF
+	for e: Vector3 in edges:
+		var a: Vector3 = e.normalized()
+		var b: Vector3 = n.cross(a)
+		var lo: Vector2 = Vector2(INF, INF)
+		var hi: Vector2 = -lo
+		for p: Vector3 in _verts[i]:
+			var q: Vector2 = Vector2(p.dot(a), p.dot(b))
+			lo = lo.min(q)
+			hi = hi.max(q)
+		var area: float = (hi.x - lo.x) * (hi.y - lo.y)
+		if area < least * 0.999:
+			least = area
+			u = a
 	return [n, u, n.cross(u).normalized()]
 
 
@@ -881,11 +900,13 @@ func _dims(i: int) -> Array:
 const GRID_CELL: float = 2.0
 var _grid: Dictionary = {}
 var _direct_backed: Dictionary = {}
+var _frames: Dictionary = {}
 
 
 func _forget_pieces() -> void:
 	_grid = {}
 	_direct_backed = {}
+	_frames = {}
 
 
 func _cells(b: AABB) -> Array[Vector3i]:
