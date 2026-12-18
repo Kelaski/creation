@@ -134,6 +134,7 @@ room(T, WX, 0.0, TOP, CZ + T, Z1 - T)
 room(WX + T, X1 - T, 0.0, TOP, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "motel_detail.py").read())
+    hand_flush()
     finish_detail("motel")
 else:
     ground_floor(T, WX + T, CZ + T, Z1 - T)
