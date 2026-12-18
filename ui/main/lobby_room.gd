@@ -32,6 +32,10 @@ var _scrap: Button
 var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + TimeOfDay.NAMES
 ## The Day/night cycle toggle, beside Time of day (made in code, in its row).
 var _tod_cycle: CheckBox
+var _bot_head: Label
+var _bot_row: HBoxContainer  ## "Bots: fill to [n] players  [difficulty]", built in code
+var _bot_fill: SpinBox
+var _bot_level: OptionButton
 @onready var _picker: LoadoutPicker = %LoadoutPicker
 @onready var _start: Button = %Start
 @onready var _join_match: Button = %JoinMatch
@@ -114,6 +118,7 @@ func _ready() -> void:
 	_tod_cycle.tooltip_text = "Time moves through day, dusk, night and dawn during the match (a full day takes 15 minutes)."
 	_time_of_day.get_parent().add_child(_tod_cycle)
 	_tod_cycle.toggled.connect(_on_tod_cycle_toggled)
+	_build_bot_row()
 	_picker.loadout_changed.connect(_on_loadout_changed)
 	_start.pressed.connect(_on_start_pressed)
 	_ready_button.toggled.connect(_on_ready_toggled)
@@ -178,6 +183,9 @@ func match_summary() -> String:
 		parts.append("Day/night cycle")
 	else:
 		parts.append(tod.capitalize() + " time")
+	var fill: int = int(st.get("bot_fill", 0))
+	if fill > 0 and not str(st["mode"]) in Lobby.NO_BOT_MODES:
+		parts.append("Bots fill to %d (%s)" % [fill, str(st.get("bot_level", Bots.DEFAULT_LEVEL)).capitalize()])
 	return " · ".join(parts)
 
 
@@ -230,6 +238,10 @@ func refresh() -> void:
 	_time_of_day.disabled = not in_lobby
 	_tod_cycle.set_pressed_no_signal(Lobby.settings.get("tod_cycle", true) == true)
 	_tod_cycle.disabled = not in_lobby
+	_bot_row.visible = not str(Lobby.settings["mode"]) in Lobby.NO_BOT_MODES
+	_bot_head.visible = _bot_row.visible
+	_bot_fill.set_value_no_signal(int(Lobby.settings.get("bot_fill", 0)))
+	_bot_level.select(maxi(Bots.LEVELS.find(str(Lobby.settings.get("bot_level", Bots.DEFAULT_LEVEL))), 0))
 	# The host's settings only change in LOBBY (Lobby ignores them otherwise), and a loadout only
 	# while we are out of the match: lock what would do nothing.
 	for b: Button in [_ffa, _tag, _scrap] + _privacy_buttons + _map_buttons.values():
@@ -329,7 +341,9 @@ func _add_row(id: int, chip: Color) -> void:
 	text.add_theme_constant_override(&"separation", 0)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_label := Label.new()
-	name_label.text = (e["name"] as String) + ("  · HOST" if id == Lobby.owner_id else "")
+	var is_bot: bool = e.get("bot", false) == true
+	var mark: String = "  · HOST" if id == Lobby.owner_id else ("  · BOT (%s)" % str(e.get("bot_level", "")).capitalize() if is_bot else "")
+	name_label.text = (e["name"] as String) + mark
 	name_label.add_theme_font_override(&"font", GameTheme.FONT_SEMIBOLD)
 	name_label.add_theme_font_size_override(&"font_size", 18)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -352,7 +366,7 @@ func _add_row(id: int, chip: Color) -> void:
 		card.tooltip_text = "Ready" if is_ready else "Not ready"
 		if is_ready:
 			name_label.add_theme_color_override(&"font_color", READY_COLOR)
-	if host and id != Lobby.owner_id:
+	if host and id != Lobby.owner_id and not is_bot:
 		row.add_child(_player_menu(id, int(e.get("steam_id", 0)) > 0))
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 2
@@ -471,6 +485,41 @@ func _on_map_toggled(pressed: bool, size: String) -> void:
 
 func _on_time_of_day_selected(index: int) -> void:
 	Lobby.set_time_of_day(_tod_choices[index])
+
+
+## The host's bot controls, under the time-of-day row: how many players bots fill the lobby up
+## to (0: none) and how good they are (docs/decisions/2026-12-10-lobby-bots.md).
+func _build_bot_row() -> void:
+	_bot_row = HBoxContainer.new()
+	_bot_row.name = "BotRow"
+	_bot_row.add_theme_constant_override(&"separation", 8)
+	var label := Label.new()
+	label.text = "Fill up to"
+	label.custom_minimum_size.x = 100.0  # in line with the rows above
+	_bot_row.add_child(label)
+	_bot_fill = SpinBox.new()
+	_bot_fill.name = "BotFill"
+	_bot_fill.min_value = 0
+	_bot_fill.max_value = Lobby.MAX_PLAYERS
+	_bot_fill.step = 1
+	_bot_fill.tooltip_text = "Bots take the empty slots up to this many players. A bot leaves when someone joins. 0: no bots."
+	_bot_row.add_child(_bot_fill)
+	var unit := Label.new()  # not the box's suffix: it hides the number
+	unit.text = "players"
+	_bot_row.add_child(unit)
+	_bot_level = OptionButton.new()
+	_bot_level.name = "BotLevel"
+	for i: int in Bots.LEVELS.size():
+		_bot_level.add_item(Bots.LEVELS[i].capitalize(), i)
+	_bot_level.tooltip_text = "How good the bots are."
+	_bot_row.add_child(_bot_level)
+	_bot_head = Label.new()
+	_bot_head.text = "BOTS"
+	_bot_head.theme_type_variation = &"SectionLabel"
+	(%RulesNote as Label).add_sibling(_bot_head)
+	_bot_head.add_sibling(_bot_row)
+	_bot_fill.value_changed.connect(func(v: float) -> void: Lobby.set_bot_fill(int(v)))
+	_bot_level.item_selected.connect(func(i: int) -> void: Lobby.set_bot_level(Bots.LEVELS[i]))
 
 
 func _on_tod_cycle_toggled(on: bool) -> void:

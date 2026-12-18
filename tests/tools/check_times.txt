@@ -104,3 +104,6 @@ robot_targeting_check 5
 robot_flank_check 35
 robot_pack_check 50
 robot_edge_check 20
+bot_match_check 85
+bot_lobby_check 6
+bot_escape_check 40
