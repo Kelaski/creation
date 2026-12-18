@@ -9,6 +9,18 @@ var _t: MoveTuning
 var _probe_shape: CapsuleShape3D
 var _crouch_probe: CapsuleShape3D
 var _border_fn: Callable  ## () -> ArenaBorder (Motor.arena_border), or empty
+## The queries and their answers, kept: these run for every player on every tick and every replayed
+## one, and making new ones each time took longer than the query. A miss leaves an answer as it was,
+## so read it only after a hit, and before the next query.
+var _ray := PhysicsRayQueryParameters3D.new()
+var _hit := PhysicsIntersectRayResult3D.new()  ## _cast's
+var _room := PhysicsShapeQueryParameters3D.new()
+var _touch := PhysicsIntersectShapeResult3D.new()
+var _inside := PhysicsPointQueryParameters3D.new()
+var _inside_hit := PhysicsIntersectPointResult3D.new()
+var _sweep := PhysicsShapeQueryParameters3D.new()
+var _sweep_box := BoxShape3D.new()
+var _windows := PhysicsIntersectShapeResult3D.new()
 
 
 ## `border_fn` returns the arena border keeping the body in (or null): a wall ray that meets its
@@ -24,36 +36,62 @@ func _init(body: CharacterBody3D, shape: CollisionShape3D, tuning: MoveTuning, b
 	_crouch_probe = CapsuleShape3D.new()
 	_crouch_probe.radius = _probe_shape.radius
 	_crouch_probe.height = tuning.crouch_h - 0.1
+	_ray.exclude = [body.get_rid()]
+	_room.exclude = [body.get_rid()]
+	_touch.max_intersections = 1
+	_inside.collision_mask = Motor.L_INTERIOR
+	_inside.collide_with_areas = true
+	_inside.collide_with_bodies = false
+	_inside_hit.max_intersections = 1
+	_sweep.shape = _sweep_box
+	_sweep.collision_mask = Motor.L_WINDOW
+	_sweep.collide_with_areas = true
+	_sweep.collide_with_bodies = false
+	_windows.max_intersections = 8
 
 
 func _space() -> PhysicsDirectSpaceState3D:
 	return _body.get_world_3d().direct_space_state
 
 
+## The first thing on `mask` between two points, into _hit. False when there is none.
+func _cast(from: Vector3, to: Vector3, mask: int) -> bool:
+	_ray.from = from
+	_ray.to = to
+	_ray.collision_mask = mask
+	return _space().intersect_ray_into(_ray, _hit)
+
+
+## Anything on `mask` where `shape` would be at `xf`.
+func _touches(shape: Shape3D, xf: Transform3D, mask: int) -> bool:
+	_room.shape = shape
+	_room.transform = xf
+	_room.collision_mask = mask
+	return _space().intersect_shape_into(_room, _touch)
+
+
 ## Normal of a wall right beside you (to your left or right, within reach), or ZERO.
 func side_wall(right: Vector3) -> Vector3:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
 	for side: float in [1.0, -1.0]:
-		var q := PhysicsRayQueryParameters3D.create(from, from + right * side * (_t.radius + 0.45), Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()])
-		var r: Dictionary = _space().intersect_ray(q)
-		if not r.is_empty() and absf((r.normal as Vector3).y) < 0.3:
-			return _hit_normal(r)
+		if _cast(from, from + right * side * (_t.radius + 0.45), Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER) and absf(_hit.normal.y) < 0.3:
+			return _hit_normal()
 	return Vector3.ZERO
 
 
-## A ray hit's normal; on the arena border's ring, the inward radial of the true circle there (the
+## _hit's normal; on the arena border's ring, the inward radial of the true circle there (the
 ## one Motor holds you to) rather than the flat facet's, which is up to 1.9 degrees off it. A wall
 ## run along the border then pushes straight out at the circle, and its speed never drifts with
 ## the facets.
-func _hit_normal(r: Dictionary) -> Vector3:
+func _hit_normal() -> Vector3:
 	if _border_fn.is_valid():
 		var b: ArenaBorder = _border_fn.call() as ArenaBorder
-		if b != null and r.collider == b.body():
-			var p: Vector3 = r.position
+		if b != null and _hit.collider == b.body():
+			var p: Vector3 = _hit.position
 			var d: Vector3 = Vector3(b.global_position.x - p.x, 0.0, b.global_position.z - p.z)
 			if d.length_squared() > 0.0:
 				return d.normalized()
-	return r.normal
+	return _hit.normal
 
 
 ## Meta set (at import) on the collision body of objects too small to wall-run on: fountains,
@@ -61,6 +99,7 @@ func _hit_normal(r: Dictionary) -> Vector3:
 ## How far out from the wall under_roof looks up: past the deepest eave or porch roof (1.2 m).
 const ROOF_OUT: float = 1.5
 const NO_WALLRUN_META: StringName = &"no_wallrun"
+const RAY_HITS_MASK: int = Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR | Motor.L_BORDER  ## what ray_hits and ray_normal see
 
 
 ## The wall with normal n beside you can carry a wall run: none of what you'd run on (rays into it
@@ -69,10 +108,8 @@ func wall_runnable(n: Vector3) -> bool:
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
 	for h: float in [0.3, 1.0, 1.6]:
 		var from: Vector3 = _body.global_position + Vector3(0, h, 0)
-		var q := PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()])
-		var r: Dictionary = _space().intersect_ray(q)
-		if not r.is_empty():
-			var c: Object = r.collider
+		if _cast(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER):
+			var c: Object = _hit.collider
 			if c != null and c.has_meta(NO_WALLRUN_META):
 				return false
 	return true
@@ -84,18 +121,13 @@ func wall_runnable(n: Vector3) -> bool:
 ## ceiling still does.
 func under_roof(n: Vector3, h: float) -> bool:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0) + Vector3(n.x, 0.0, n.z).normalized() * ROOF_OUT
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, h, 0), Motor.L_FLOOR, [_body.get_rid()])
-	return not _space().intersect_ray(q).is_empty()
+	return _cast(from, from + Vector3(0, h, 0), Motor.L_FLOOR)
 
 
 ## Inside a labeled room (BuildingLabels): your middle (1 m up) in a LabelRoom volume.
 func indoors() -> bool:
-	var q := PhysicsPointQueryParameters3D.new()
-	q.position = _body.global_position + Vector3(0, 1.0, 0)
-	q.collision_mask = Motor.L_INTERIOR
-	q.collide_with_areas = true
-	q.collide_with_bodies = false
-	return not _space().intersect_point(q, 1).is_empty()
+	_inside.position = _body.global_position + Vector3(0, 1.0, 0)
+	return _space().intersect_point_into(_inside, _inside_hit)
 
 
 ## A collider from a building whose rooms (meta META_ROOMS) or windows (META_WINDOWS) are labeled:
@@ -110,8 +142,7 @@ static func labeled(c: Object, meta: StringName) -> bool:
 func wall_indoors(n: Vector3, h: float) -> bool:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
-	var r: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER, [_body.get_rid()]))
-	if not r.is_empty() and labeled(r.collider, BuildingLabels.META_ROOMS):
+	if _cast(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER) and labeled(_hit.collider, BuildingLabels.META_ROOMS):
 		return indoors()
 	return indoors() or under_roof(n, h)
 
@@ -125,20 +156,13 @@ func mantle_height(dir: Vector3, max_h: float) -> float:
 	var pos: Vector3 = _body.global_position
 	for reach: float in _t.mantle_reach:
 		var from: Vector3 = pos + Vector3(0, max_h + 0.3, 0) + dir * (_t.radius + reach)
-		var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, max_h + 0.3 - _t.mantle_min, 0), mask, [_body.get_rid()])
-		var r: Dictionary = _space().intersect_ray(q)
-		if r.is_empty() or (r.normal as Vector3).y < 0.7:
+		if not _cast(from, from - Vector3(0, max_h + 0.3 - _t.mantle_min, 0), mask) or _hit.normal.y < 0.7:
 			continue
-		var top: Vector3 = r.position
+		var top: Vector3 = _hit.position
 		var h: float = top.y - pos.y
 		if h > max_h or h <= best:
 			continue
-		var room := PhysicsShapeQueryParameters3D.new()
-		room.shape = _probe_shape
-		room.transform = Transform3D(Basis.IDENTITY, top + Vector3(0, _t.stand_h * 0.5 + 0.1, 0))
-		room.collision_mask = mask
-		room.exclude = [_body.get_rid()]
-		if _space().intersect_shape(room, 1).is_empty():
+		if not _touches(_probe_shape, Transform3D(Basis.IDENTITY, top + Vector3(0, _t.stand_h * 0.5 + 0.1, 0)), mask):
 			best = h
 	return best
 
@@ -161,7 +185,6 @@ const VAULT_SILL_DEPTHS: Array[float] = [0.15, 0.06, 0.3]  ## past the face to l
 ## Static geometry only, so a rollback replay gets the same answer.
 func window_vault(dir: Vector3, look: Vector3, look_deg: float, ahead: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float) -> Dictionary:
 	var mask: int = (Motor.MASK_FULL | Motor.L_BORDER) & ~Motor.L_PLAYER & ~Motor.L_SKY
-	var space := _space()
 	var pos: Vector3 = _body.global_position
 	var flat: Vector3 = Vector3(dir.x, 0.0, dir.z)
 	if flat.length_squared() < 0.0001:
@@ -176,26 +199,22 @@ func window_vault(dir: Vector3, look: Vector3, look_deg: float, ahead: float, si
 		return lw
 	for h: float in VAULT_FACE_HEIGHTS:
 		var from: Vector3 = pos + Vector3(0, h, 0)
-		var q := PhysicsRayQueryParameters3D.create(from, from + flat * (_t.radius + ahead), mask, [_body.get_rid()])
-		var hit: Dictionary = space.intersect_ray(q)
-		if hit.is_empty() or labeled(hit.collider, BuildingLabels.META_WINDOWS):
+		if not _cast(from, from + flat * (_t.radius + ahead), mask) or labeled(_hit.collider, BuildingLabels.META_WINDOWS):
 			continue  # on a labeled building only its labeled windows vault
-		var w: Dictionary = _window_from_face(hit, flat, look, look_deg, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
+		var w: Dictionary = _window_from_face(_hit.position, _hit.normal, flat, look, look_deg, sill_min, sill_max, max_deg, drop_max, lintel_max, mask)
 		if not w.is_empty():
 			return w
 	return {}
 
 
-func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float, mask: int) -> Dictionary:
-	var space := _space()
+## window_vault's answer for the wall face met at `face`, with normal `n`.
+func _window_from_face(face: Vector3, n: Vector3, flat: Vector3, look: Vector3, look_deg: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, lintel_max: float, mask: int) -> Dictionary:
 	var pos: Vector3 = _body.global_position
-	var n: Vector3 = hit.normal
 	if absf(n.y) > 0.3:
 		return {}
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized()
 	if flat.dot(into) < cos(deg_to_rad(max_deg)) - 0.0001:
 		return {}
-	var face: Vector3 = hit.position
 	# The sill: a flat top just inside the face (a few depths in: a shop window's wall is thin).
 	var probe_x: Vector3 = Vector3.ZERO
 	var sill: float = -INF
@@ -207,10 +226,8 @@ func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: 
 	for start_y: float in starts:
 		for depth: float in VAULT_SILL_DEPTHS:
 			var px: Vector3 = face + into * depth
-			var q2 := PhysicsRayQueryParameters3D.create(Vector3(px.x, start_y, px.z), Vector3(px.x, pos.y + sill_min, px.z), mask, [_body.get_rid()])
-			var top: Dictionary = space.intersect_ray(q2)
-			if not top.is_empty() and (top.normal as Vector3).y >= 0.7:
-				var y: float = (top.position as Vector3).y
+			if _cast(Vector3(px.x, start_y, px.z), Vector3(px.x, pos.y + sill_min, px.z), mask) and _hit.normal.y >= 0.7:
+				var y: float = _hit.position.y
 				if y - pos.y <= sill_max and y - pos.y >= sill_min:
 					probe_x = px
 					sill = y
@@ -225,9 +242,8 @@ func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: 
 	var scan_from: Vector3 = Vector3(probe_x.x, mid_y, probe_x.z)
 	var sides: Array[float] = []
 	for s: float in [1.0, -1.0]:
-		var q3 := PhysicsRayQueryParameters3D.create(scan_from, scan_from + along * s * VAULT_SIDE_SCAN, mask, [_body.get_rid()])
-		var r3: Dictionary = space.intersect_ray(q3)
-		sides.append(-1.0 if r3.is_empty() else (r3.position as Vector3).distance_to(scan_from))
+		var blocked: bool = _cast(scan_from, scan_from + along * s * VAULT_SIDE_SCAN, mask)
+		sides.append(_hit.position.distance_to(scan_from) if blocked else -1.0)
 	var shift: float = 0.0
 	if sides[0] >= 0.0 and sides[1] >= 0.0:
 		if sides[0] + sides[1] < 2.0 * _t.radius + 0.04:
@@ -242,8 +258,7 @@ func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: 
 	var at: Vector3 = mid + into * (probe_x - face).dot(into)
 	if _shape_hits(_crouch_probe, at + Vector3(0, _crouch_probe.height * 0.5 + 0.06, 0), mask):
 		return {}
-	var q5 := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.1, 0), at + Vector3(0, lintel_max, 0), mask, [_body.get_rid()])
-	if space.intersect_ray(q5).is_empty():
+	if not _cast(at + Vector3(0, 0.1, 0), at + Vector3(0, lintel_max, 0), mask):
 		return {}
 	return _vault_result(mid, into, sill, drop_max, mask)
 
@@ -251,15 +266,12 @@ func _window_from_face(hit: Dictionary, flat: Vector3, look: Vector3, look_deg: 
 ## The vault through an opening whose face middle (at sill height) is mid: where the sill ends past
 ## it (exit, meters along into), and whether the far floor is a drop.
 func _vault_result(mid: Vector3, into: Vector3, sill: float, drop_max: float, mask: int) -> Dictionary:
-	var space := _space()
 	var exit: float = VAULT_DEPTH_MAX + _t.radius
 	var far_floor: float = sill
 	var d: float = 0.3
 	while d <= VAULT_DEPTH_MAX + 0.001:
 		var p: Vector3 = mid + into * d
-		var q4 := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.3, 0), p - Vector3(0, drop_max + 3.0, 0), mask, [_body.get_rid()])
-		var r4: Dictionary = space.intersect_ray(q4)
-		var y: float = -INF if r4.is_empty() else (r4.position as Vector3).y
+		var y: float = _hit.position.y if _cast(p + Vector3(0, 0.3, 0), p - Vector3(0, drop_max + 3.0, 0), mask) else -INF
 		if y < sill - 0.25:
 			exit = d + _t.radius + 0.05
 			far_floor = y
@@ -279,17 +291,13 @@ const VAULT_LABEL_SLACK: float = 0.5  ## how far past a labeled window's side yo
 func _labeled_window(flat: Vector3, look: Vector3, look_deg: float, ahead: float, sill_min: float, sill_max: float, max_deg: float, drop_max: float, mask: int) -> Dictionary:
 	var pos: Vector3 = _body.global_position
 	var reach: float = _t.radius + ahead
-	var sweep := PhysicsShapeQueryParameters3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(1.0 + 2.0 * VAULT_LABEL_SLACK, sill_max + 2.5, reach + 0.6)
-	sweep.shape = box
+	_sweep_box.size = Vector3(1.0 + 2.0 * VAULT_LABEL_SLACK, sill_max + 2.5, reach + 0.6)
 	var b: Basis = Basis.looking_at(flat, Vector3.UP)
-	sweep.transform = Transform3D(b, pos + flat * (reach * 0.5) + Vector3(0, (sill_max + 2.5) * 0.5 + minf(sill_min, 0.0) - 0.3, 0))
-	sweep.collision_mask = Motor.L_WINDOW
-	sweep.collide_with_areas = true
-	sweep.collide_with_bodies = false
-	for r: Dictionary in _space().intersect_shape(sweep, 8):
-		var a: Node3D = r.collider as Node3D
+	_sweep.transform = Transform3D(b, pos + flat * (reach * 0.5) + Vector3(0, (sill_max + 2.5) * 0.5 + minf(sill_min, 0.0) - 0.3, 0))
+	if not _space().intersect_shape_into(_sweep, _windows):
+		return {}
+	for i: int in _windows.get_intersection_count():
+		var a: Node3D = _windows.get_collider(i) as Node3D
 		if a == null or not a.has_meta(BuildingLabels.META_OUT):
 			continue
 		# The box is axis-aligned in the building: out (local) is along x or z, the width along the other.
@@ -350,27 +358,16 @@ static func _in_view(look: Vector3, a: Vector3, b: Vector3, deg: float) -> bool:
 
 
 func _shape_hits(shape: Shape3D, center: Vector3, mask: int) -> bool:
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.transform = Transform3D(Basis.IDENTITY, center)
-	q.collision_mask = mask
-	q.exclude = [_body.get_rid()]
-	return not _space().intersect_shape(q, 1).is_empty()
+	return _touches(shape, Transform3D(Basis.IDENTITY, center), mask)
 
 
 func ray_hits(from: Vector3, offset: Vector3) -> bool:
-	return not _ray(from, offset).is_empty()
+	return _cast(from, from + offset, RAY_HITS_MASK)
 
 
 ## Normal of what a ray from `from` along `offset` hits first (ray_hits' layers), or ZERO.
 func ray_normal(from: Vector3, offset: Vector3) -> Vector3:
-	var r: Dictionary = _ray(from, offset)
-	return Vector3.ZERO if r.is_empty() else _hit_normal(r)
-
-
-func _ray(from: Vector3, offset: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, from + offset, Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR | Motor.L_BORDER, [_body.get_rid()])
-	return _space().intersect_ray(q)
+	return _hit_normal() if _cast(from, from + offset, RAY_HITS_MASK) else Vector3.ZERO
 
 
 ## Room to stand up here (nothing overhead within standing height).
@@ -380,35 +377,22 @@ func can_stand() -> bool:
 
 ## Something on these layers is where a standing body would be (Phantom ending inside a wall).
 func overlaps(mask: int) -> bool:
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = _probe_shape
-	q.transform = Transform3D(Basis.IDENTITY, _body.global_position + Vector3(0, _t.stand_h * 0.5 + 0.1, 0))
-	q.collision_mask = mask
-	q.exclude = [_body.get_rid()]
-	return not _space().intersect_shape(q, 1).is_empty()
+	return _touches(_probe_shape, Transform3D(Basis.IDENTITY, _body.global_position + Vector3(0, _t.stand_h * 0.5 + 0.1, 0)), mask)
 
 
 ## Coming down onto a bounce pad this tick (its top, or any part of your body touching it).
 ## Bounce pads aren't in your collision mask: they're one-way, so you pass up through them.
 ## Lifts your feet onto the pad's top when you land on it.
 func bounce_pad_hit(velocity: Vector3, delta: float) -> bool:
-	var space := _space()
 	var drop: float = maxf(-velocity.y * delta, 0.0) + 0.06
 	var step: Vector3 = Vector3(velocity.x, 0.0, velocity.z) * delta
 	var r7: float = _t.radius * 0.7
 	for off: Vector3 in [Vector3.ZERO, Vector3(r7, 0, 0), Vector3(-r7, 0, 0), Vector3(0, 0, r7), Vector3(0, 0, -r7)]:
 		var from: Vector3 = _body.global_position + off + step + Vector3(0, 0.35, 0)
-		var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 0.35 + drop, 0), Motor.L_BOUNCE, [_body.get_rid()])
-		var r: Dictionary = space.intersect_ray(q)
-		if not r.is_empty() and (r.normal as Vector3).y >= 0.5 and (r.position as Vector3).y <= _body.global_position.y + 0.3:
-			_body.global_position.y = maxf(_body.global_position.y, (r.position as Vector3).y)
+		if _cast(from, from - Vector3(0, 0.35 + drop, 0), Motor.L_BOUNCE) and _hit.normal.y >= 0.5 and _hit.position.y <= _body.global_position.y + 0.3:
+			_body.global_position.y = maxf(_body.global_position.y, _hit.position.y)
 			return true
-	var q2 := PhysicsShapeQueryParameters3D.new()
-	q2.shape = _shape.shape
-	q2.transform = _body.global_transform * _shape.transform
-	q2.collision_mask = Motor.L_BOUNCE
-	q2.exclude = [_body.get_rid()]
-	return not space.intersect_shape(q2, 1).is_empty()
+	return _touches(_shape.shape, _body.global_transform * _shape.transform, Motor.L_BOUNCE)
 
 
 ## A slide rides up over anything up to slide_step_max high in its way (a planter box). Only a

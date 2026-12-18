@@ -131,8 +131,11 @@ func _thrown_right_and_lands() -> void:
 	var from := Vector3(50, 1.4, 80)
 	_fx.casings.eject(from, Basis.IDENTITY, Vector3.ZERO)
 	var lowest: float = INF
+	var before: int = _objects_made()
 	for i: int in 12:
 		_fx.casings.step(STEP)
+	var made: int = _objects_made() - before - 1
+	_check(made == 0, "flying creates no objects (made %d in 12 frames)" % made)
 	_check(_fx.casings.place(0).x > from.x + 0.1, "it flies out to the gun's right (%.2f m)" % (_fx.casings.place(0).x - from.x))
 	for i: int in 108:
 		_fx.casings.step(STEP)

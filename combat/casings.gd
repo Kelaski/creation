@@ -67,6 +67,9 @@ static func shells() -> Casings:
 	c.throw_velocity = Vector3(1.35, 1.6, 0.3)
 	return c
 
+var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Combat.MASK_WALLS)  ## one for every ray
+var _hit := PhysicsIntersectRayResult3D.new()  ## what it met, left as it was on a miss
+
 
 func _ready() -> void:
 	top_level = true  # casings are placed in the world
@@ -140,12 +143,13 @@ func _fly(c: Casing, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	if move.length_squared() < 1e-10:
 		return
 	var reach: Vector3 = move + move.normalized() * radius
-	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(c.at, c.at + reach, Combat.MASK_WALLS))
-	if hit.is_empty() or (hit.normal as Vector3).is_zero_approx():  # no normal: it started inside something
+	_query.from = c.at
+	_query.to = c.at + reach
+	if not space.intersect_ray_into(_query, _hit) or _hit.normal.is_zero_approx():  # no normal: it started inside something
 		c.at += move
 		return
-	var n: Vector3 = hit.normal
-	c.at = (hit.position as Vector3) + n * radius
+	var n: Vector3 = _hit.normal
+	c.at = _hit.position + n * radius
 	var into: float = -c.velocity.dot(n)
 	c.velocity = (c.velocity + n * into) * slide + n * into * bounce
 	c.spin *= slide

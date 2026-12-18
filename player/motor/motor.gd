@@ -189,6 +189,10 @@ var _vaulting: bool = false
 @onready var _body: CharacterBody3D = get_parent() as CharacterBody3D
 @onready var _shape: CollisionShape3D = _body.get_node(^"CollisionShape3D") as CollisionShape3D
 var _probe: MotorProbe
+## _door_ahead's query and answers, kept between ticks (see MotorProbe's).
+var _door_query := PhysicsShapeQueryParameters3D.new()
+var _door_cast := PhysicsCastMotionResult3D.new()
+var _door_touch := PhysicsIntersectShapeResult3D.new()
 var _border: ArenaBorder  ## cached by arena_border()
 var _border_serial: int = -1  ## ArenaBorder.serial when _border was looked up
 var _border_touch: bool = false  ## this tick's move met the border circle (read by _record_contacts in the same tick; not state)
@@ -198,6 +202,10 @@ func _ready() -> void:
 	_shape.shape = _shape.shape.duplicate()  # crouching changes its height: one per player
 	_probe = MotorProbe.new(_body, _shape, tuning, arena_border)
 	_body.collision_mask = MASK_FULL
+	_door_query.shape = _shape.shape
+	_door_query.collision_mask = L_DOOR
+	_door_query.exclude = [_body.get_rid()]
+	_door_touch.max_intersections = 4
 
 
 ## Back to standing still with nothing running (spawning, tests). push_key / push_tick stay:
@@ -380,19 +388,15 @@ func _door_ahead() -> Door:
 	if motion.is_zero_approx():
 		return null
 	var space: PhysicsDirectSpaceState3D = _body.get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = _shape.shape
-	q.transform = _shape.global_transform
-	q.motion = motion
-	q.collision_mask = L_DOOR
-	q.exclude = [_body.get_rid()]
-	var hit: PackedFloat32Array = space.cast_motion(q)
-	if hit.size() < 2 or hit[1] >= 1.0:
+	_door_query.transform = _shape.global_transform
+	_door_query.motion = motion
+	if not space.cast_motion_into(_door_query, _door_cast) or _door_cast.unsafe_fraction >= 1.0:
 		return null
-	q.transform.origin += motion * hit[1]
-	q.motion = Vector3.ZERO
-	for r: Dictionary in space.intersect_shape(q, 4):
-		var c: Object = r.get("collider") as Object
+	_door_query.transform.origin += motion * _door_cast.unsafe_fraction
+	if not space.intersect_shape_into(_door_query, _door_touch):
+		return null
+	for i: int in _door_touch.get_intersection_count():
+		var c: Object = _door_touch.get_collider(i)
 		if c != null and c.has_meta(&"door"):
 			return c.get_meta(&"door") as Door
 	return null

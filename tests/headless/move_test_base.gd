@@ -78,6 +78,12 @@ func _hspeed() -> float:
 	return Vector2(_p.velocity.x, _p.velocity.z).length()
 
 
+## How many objects the engine has made so far, give or take a constant: every new one takes the next
+## number, kept in its instance ID above the 24 slot bits (ObjectDB in the engine's core/object/object.h).
+func _objects_made() -> int:
+	return (RefCounted.new().get_instance_id() >> 24) & ((1 << 39) - 1)
+
+
 ## Everything netfox saves for a player (as Player.configure_rollback lists it).
 func _snapshot(p: Player = null) -> Dictionary:
 	p = p if p else _p
