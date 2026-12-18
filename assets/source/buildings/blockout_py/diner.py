@@ -68,6 +68,7 @@ empty("Stair1", (5.0, 0.0, 1.5))
 room(T, X1 - T, 0.0, ROOF, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "diner_detail.py").read())
+    hand_flush()
     finish_detail("diner")
 else:
     ground_floor(T, X1 - T, T, Z1 - T)
