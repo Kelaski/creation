@@ -43,6 +43,7 @@ var frozen_until_tick: int = -1
 ## How this player is drawn when it is someone else's (see RemoteView).
 var remote_view: RemoteView = RemoteView.new(self)
 var sounds: PlayerSounds = PlayerSounds.new()  ## the sounds this player makes (made here, bound in _ready)
+var swing_trail: SwingTrail = SwingTrail.new()  ## the bat swing's trails (as ability_fx)
 var ability_fx: AbilityFx = AbilityFx.new()  ## Warp, Phantom and Hider effects (made here, bound in _ready)
 var _view_loadout: Dictionary = {}  ## a game that only draws this player: the respawn's loadout, until it is seen
 
@@ -166,6 +167,9 @@ func _ready() -> void:
 	ability_fx.name = &"AbilityFx"
 	add_child(ability_fx)
 	ability_fx.bind(self)
+	swing_trail.name = &"SwingTrail"
+	add_child(swing_trail)
+	swing_trail.bind(self)
 	configure_rollback()
 	NetworkRollback.after_loop.connect(_on_after_rollback_loop)
 	var lobby: Node = get_node_or_null(^"/root/Lobby")

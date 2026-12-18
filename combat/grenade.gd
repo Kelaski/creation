@@ -21,6 +21,7 @@ var vel: Vector3 = Vector3.ZERO
 var life: float = 0.0  ## fuse left (s)
 
 var _model: Node3D
+var _trail: MotionTrail = MotionTrail.create(0.16, 0.28, Color(1.0, 0.55, 0.15))
 var _offset: Vector3 = Vector3.ZERO  ## where the model was drawn from, relative to `pos` at draw_from
 var _offset_left: float = 0.0  ## s of FROM_MUZZLE_TIME still to go
 
@@ -38,6 +39,7 @@ func _ready() -> void:
 	_model = WeaponModel.build("grenade")
 	_model.top_level = true  # placed by _place_model, off the true path while it leaves the muzzle
 	add_child(_model)
+	add_child(_trail)
 	global_position = pos
 	_face(vel)
 	_place_model()
@@ -50,6 +52,11 @@ func draw_from(muzzle: Vector3) -> void:
 	_place_model()
 
 
+## The trail behind it.
+func trail() -> MotionTrail:
+	return _trail
+
+
 ## Where the grenade's model is drawn.
 func model_position() -> Vector3:
 	return _model.global_position if _model != null else pos
@@ -59,6 +66,7 @@ func _process(delta: float) -> void:
 	if _offset_left > 0.0:
 		_offset_left = maxf(0.0, _offset_left - delta)
 	_place_model()
+	_trail.feed(Transform3D(Basis.IDENTITY, _model.global_position), delta)
 
 
 func _place_model() -> void:

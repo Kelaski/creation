@@ -38,6 +38,7 @@ const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
 ## A red dot sight's lens ("Lens" part): tinted glass with the collimated dot (2026-12-10-ak-red-dot.md).
 const LENS_SHADER: Shader = preload("res://player/view_lens.gdshader")
+const TRAIL_SHADER: Shader = preload("res://player/view_trail.gdshader")
 ## The left hand's ability holds (docs/decisions/2026-12-04-ability-models.md): where it goes in your
 ## view (the head's frame, so the same whatever you hold) instead of its grip, and the AbilityModel
 ## prop it carries ("" none). The rope starts at the hand (AbilityVisuals); the magnet hangs from it.
@@ -228,6 +229,11 @@ func muzzle() -> Node3D:
 	if _model == null:
 		return null
 	return _model.get_node_or_null(^"Muzzle") as Node3D
+
+
+## Your gun's model (null if there is none, or this is not your own player).
+func gun() -> Node3D:
+	return _model
 
 
 ## A shot is about to be drawn: a gun still lowered from a sprint comes up now, not over the next
@@ -726,6 +732,7 @@ func _set_layer(n: Node, gun: bool = false) -> void:
 
 static var _materials: Dictionary = {}
 static var _lens: ShaderMaterial  ## the red dot lens, shared by every view model (lens_material)
+static var _trail: ShaderMaterial  ## your bat's trail (trail_material)
 static var _view_fov: float = GameSettings.vertical_fov(GameSettings.WEAPON_FOV_H_DEFAULT)  ## the gun's vertical FOV every view material draws with
 static var _view_shift: Vector2 = Vector2.ZERO  ## how far the drawing slides on screen (_update_shift)
 
@@ -747,7 +754,7 @@ static func set_view_shift(shift: Vector2) -> void:
 		m.set_shader_parameter(&"view_shift", shift)
 
 
-## Every material your gun can be drawn with: one per source material, the lens, and the cloak.
+## Every material your gun can be drawn with: one per source material, the lens, the cloak and the bat's trail.
 static func _all_materials() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	out.assign(_materials.values())
@@ -755,6 +762,8 @@ static func _all_materials() -> Array[ShaderMaterial]:
 		out.append(_lens)
 	if _cloak != null:
 		out.append(_cloak)
+	if _trail != null:
+		out.append(_trail)
 	return out
 
 
@@ -784,6 +793,17 @@ static func lens_material() -> ShaderMaterial:
 		_lens.set_shader_parameter(&"view_shift", _view_shift)
 		_lens.set_shader_parameter(&"dot_pitch", deg_to_rad(WeaponModel.ads_pitch("ar")))
 	return _lens
+
+
+## Your own bat's trail (SwingTrail), drawn at the gun's FOV and place on screen.
+static func trail_material() -> ShaderMaterial:
+	if _trail == null:
+		_trail = ShaderMaterial.new()
+		_trail.shader = TRAIL_SHADER
+		_trail.set_shader_parameter(&"blade", 1.0)
+		_trail.set_shader_parameter(&"view_fov", _view_fov)
+		_trail.set_shader_parameter(&"view_shift", _view_shift)
+	return _trail
 
 
 ## The view-model shader material with `from`'s color, roughness, metal and glow (one per source).
