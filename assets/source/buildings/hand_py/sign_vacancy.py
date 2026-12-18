@@ -21,7 +21,7 @@ def sign_vacancy():
         H.rb("BackRail", -2.05 if y > 0 else -0.66, 1.95, y - 0.025, y + 0.025, -0.06, -0.006, 0.006, "sv_gm")
     # the name board
     P = H.rrect(BX0, BX1, BY0, BY1, 0.16, 12)
-    H.loft_rings("PaintBoard", [[F(u, v, w) for (u, v) in q] for (q, w) in ((P, 0.04), (P, 0.085), (H.offset2d(P, 0.004), 0.094), (H.offset2d(P, 0.014), D))], "paint")
+    H.loft_rings("PaintBoard", [[F(u, v, w) for (u, v) in q] for (q, w) in ((P, 0.051), (P, 0.085), (H.offset2d(P, 0.004), 0.094), (H.offset2d(P, 0.014), D))], "paint")
     H.frame_ring("Rim", H.offset2d(P, 0.035), F, D - 0.006, D + 0.014, 0.032, "sv_rim")
     H.sweep_tube("RimRoll", [F(u, v, D - 0.02) for (u, v) in H.offset2d(P, -0.006)], 0.019, "sv_sl", 10, closed=True)
     for x in (BX0 + 0.14, (BX0 + BX1) / 2, BX1 - 0.14):
@@ -36,17 +36,18 @@ def sign_vacancy():
     # the arrow: a shaft that bows out, a broad head over the door; a steel tray, a yellow face, a red core
     cx = -1.95
     n = 10
-    L_ = [(cx - 0.17 - 0.07 * math.sin(math.pi * k / n), 1.5 - 1.7 * k / n) for k in range(n + 1)]
-    R_ = [(2 * cx - u, v) for (u, v) in L_[::-1]]
-    arrow = lambda e: L_ + [(cx - 0.45, -0.2), (cx - 0.45 + 0.01, -0.25), (cx, -1.05), (cx + 0.45 - 0.01, -0.25), (cx + 0.45, -0.2)] + R_
+    def arrow(e):      # the outline drawn in by e, corners kept clean
+        half = lambda y: (y + 1.05 - e * 2.075) * 0.55        # the head's sloping sides
+        ys = [1.5 - e - 1.7 * k / n for k in range(n + 1)]
+        side = [(0.17 + 0.07 * math.sin(math.pi * k / n) - e, y) for k, y in enumerate(ys)]
+        b = -0.2 - e
+        return [(cx - u, v) for (u, v) in side] + [(cx - half(b - 0.01), b), (cx - half(b - 0.04), b - 0.04), (cx, -1.05 + e * 2.075), (cx + half(b - 0.04), b - 0.04), (cx + half(b - 0.01), b)] + [(cx + u, v) for (u, v) in side[::-1]]
     A = arrow(0)
-    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(A, A[1:] + A[:1])) < 0:
-        A = A[::-1]
-    H.plate("ArrowTray", A, [], F, 0.0, D - 0.012, "sv_st")
-    H.plate("ArrowLip", A, [H.offset2d(A, 0.03)], F, D - 0.02, D + 0.03, "sv_sl")
-    H.plate("ArrowFace", H.offset2d(A, 0.026), [], F, D - 0.02, D, "sv_ye")
-    H.plate("ArrowCore", H.offset2d(A, 0.115), [], F, D - 0.01, D + 0.0085, "sv_rd")
-    ring = H.offset2d(A, 0.07)
+    H.plate("ArrowTray", arrow(0.012), [], F, 0.014, D - 0.03, "sv_st")
+    H.plate("ArrowLip", A, [arrow(0.03)], F, D - 0.038, D + 0.03, "sv_sl")
+    H.plate("ArrowFace", arrow(0.026), [], F, D - 0.05, D, "sv_ye")
+    H.plate("ArrowCore", arrow(0.115), [], F, D - 0.01, D + 0.0085, "sv_rd")
+    ring = arrow(0.07)
     length = [0.0]
     for a, b in zip(ring, ring[1:] + ring[:1]):
         length.append(length[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
@@ -93,7 +94,7 @@ def sign_vacancy():
     # NO VACANCY
     VX0, VX1, VY0, VY1 = -1.3, 2.4, -0.62, -0.02
     V = H.rrect(VX0, VX1, VY0, VY1, 0.08, 6)
-    H.loft_rings("VacancyBox", [[F(u, v, w) for (u, v) in q] for (q, w) in ((V, 0.035), (V, D + 0.022), (H.offset2d(V, 0.006), D + 0.03), (H.offset2d(V, 0.022), D + 0.03), (H.offset2d(V, 0.028), D + 0.022), (H.offset2d(V, 0.03), D - 0.012))], "sv_gm")
+    H.loft_rings("VacancyBox", [[F(u, v, w) for (u, v) in q] for (q, w) in ((V, 0.051), (V, D + 0.022), (H.offset2d(V, 0.006), D + 0.03), (H.offset2d(V, 0.022), D + 0.03), (H.offset2d(V, 0.028), D + 0.022), (H.offset2d(V, 0.03), D - 0.012))], "sv_gm")
     ZN = -D - 0.07
     back = -D + 0.012
     word = "NO VACANCY"
@@ -113,9 +114,9 @@ def sign_vacancy():
                     out.append(Vector(p))
                     continue
                 p, a, b = Vector(p), Vector(a), Vector(b)
-                e = min(0.03, (a - p).length * 0.4, (b - p).length * 0.4)
+                e = min(0.05, (a - p).length * 0.4, (b - p).length * 0.4)
                 u, v = (a - p).normalized() * e, (b - p).normalized() * e
-                out += [p + u, p + u * 0.3 + v * 0.3, p + v]
+                out += [p + u * (1 - t) ** 2 + v * t ** 2 for t in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)]
             o_ = i in dead
             mk = "sv_dead" if o_ else "neon_red"
             H.sweep_tube("NeonDead" if o_ else "NeonWord", [tuple(p) for p in out], 0.019, mk, 10, closed=shut)

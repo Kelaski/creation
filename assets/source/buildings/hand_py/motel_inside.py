@@ -5,10 +5,10 @@ COLORS.update(roles({"m_cu": "copper"}))
 
 
 # ------------------------------------------------------------------------------ room finishes
-def foot_rail(W, a0, a1, y, holes, mk="m_cr", cap=None):
+def foot_rail(W, a0, a1, y, holes, mk="m_cr", cap=None, cd=0.04):
     skirt(W, a0, a1, y + 0.001, holes, mk, 0.11, 0.026)
     if cap:
-        rail(W, a0, a1, cap, holes, mk, "WallCap", 0.04)
+        rail(W, a0, a1, cap, holes, mk, "WallCap", cd)
 
 
 def _out(W):
@@ -144,14 +144,14 @@ def lino(x0, x1, z0, z1, seed, star=None):
                 continue
             m = (sum(p[0] for p in P_) / len(P_), sum(p[1] for p in P_) / len(P_))
             q = [(p[0] + (m[0] - p[0]) * 0.006, p[1] + (m[1] - p[1]) * 0.006) for p in P_]
-            B.plate(F, q, 0.011, 0.0195, ("m_tq" if r.random() < 0.9 else "m_tqd") if (i + j) % 2 else ("m_cr" if r.random() < 0.9 else "m_s2"), 0.0)
+            B.plate(F, q, 0.006, 0.0145, ("m_tq" if r.random() < 0.9 else "m_tqd") if (i + j) % 2 else ("m_cr" if r.random() < 0.9 else "m_s2"), 0.0)
     if star:
         sx, sz, R = star
-        B.plate(F, circ(sx, sz, R, 40), 0.011, 0.027, "m_rd", 0.0)
+        B.plate(F, circ(sx, sz, R, 40), 0.006, 0.022, "m_rd", 0.0)
         for k in range(8):
             t, L = _pi * k / 4, R * (0.94 if k % 2 == 0 else 0.6)
             g = lambda a, b: (sx + a * _c(t) - b * _s(t), sz + a * _s(t) + b * _c(t))
-            B.plate(F, [g(0.1, 0.0), g(L * 0.35, 0.06), g(L, 0.0), g(L * 0.35, -0.06)], 0.02, 0.0345, "m_ye", 0.0)
+            B.plate(F, [g(0.1, 0.0), g(L * 0.35, 0.06), g(L, 0.0), g(L * 0.35, -0.06)], 0.015, 0.0295, "m_ye", 0.0)
     B.done()
 
 
@@ -180,7 +180,7 @@ def sputnik(x, y, z):
         K.tb("SputnikRod", c, tuple(e), 0.006, "m_br", 8)
         K.tb("SputnikSocket", tuple(e - d * 0.035), tuple(e + d * 0.012), 0.015, "m_bk", 10)
         K.ball3("SputnikDead" if dead else "SputnikBulb", tuple(e + d * 0.036), 0.032, "bulb_dead" if dead else "bulb", 14, rings=6)
-    fixture_light("bulb", (x, y - 0.46, z), "on", rng=7.0, shadow=True)
+    fixture_light("bulb", (x, y - 0.62, z), "on", rng=7.0, shadow=True)      # under the rods: they throw no shadows down the walls
 
 
 def tube_fitting(x, y, z, length, axis, dead=False):
@@ -219,7 +219,7 @@ def scene(W, a, y, w, h, kind, tilt=0.0, d=0.0375):
     X, Y = w / 2 - 0.04, h / 2 - 0.04
     R = lambda u0, u1, v0, v1: [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
     oval = lambda cu, cv, ru, rv, n=20: [(cu + ru * _c(2 * _pi * k / n), cv + rv * _s(2 * _pi * k / n)) for k in range(n)]
-    B.plate(P, R(-X, X, -Y, Y), -0.012, 0.0, {"desert": "m_or", "pool": "m_nv", "boot": "m_mu"}[kind], 0.0)
+    B.plate(P, R(-X - 0.008, X + 0.008, -Y - 0.008, Y + 0.008), -0.012, 0.0, {"desert": "m_or", "pool": "m_nv", "boot": "m_mu"}[kind], 0.0)
     if kind == "desert":
         B.plate(P, R(-X, X, Y * 0.35, Y), -0.005, 0.0075, "m_rd", 0.0)
         B.plate(P, oval(0.08, 0.0, 0.1, 0.1), -0.005, 0.015, "m_ye", 0.0)
@@ -324,7 +324,7 @@ def key_board(a, y):
         for i in range(6):
             u, v = -0.575 + i * 0.23, 0.22 - j * 0.25
             B.plate(P, [(u - 0.095, v - 0.105), (u + 0.095, v - 0.105), (u + 0.095, v + 0.095), (u - 0.095, v + 0.095)], 0.03, 0.0485, "m_wdk", 0.0)
-            B.plate(P, [(u - 0.095, v - 0.115), (u + 0.095, v - 0.115), (u + 0.095, v - 0.09), (u - 0.095, v - 0.09)], 0.03, 0.076, "m_wd", 0.004)
+            B.plate(P, [(u - 0.103, v - 0.115), (u + 0.103, v - 0.115), (u + 0.103, v - 0.09), (u - 0.103, v - 0.09)], 0.03, 0.076, "m_wd", 0.004)
             K.sweep_tube("KeyHook", [P(u, v + 0.07, 0.044), P(u, v + 0.068, 0.08), P(u, v + 0.084, 0.088)], 0.005, "m_br", 6)
             if r.random() < 0.45:
                 c = r.choice(("m_rd", "m_tq", "m_ye"))
@@ -492,7 +492,7 @@ def trash():
     """Paper and cloth where people left in a hurry."""
     r = rnd(4931)
     away = ((6.6, 12.9, 1.5), (10.6, 15.2, 1.0), (15.1, 4.8, 0.9))
-    for (x0, x1, z0, z1, y, n) in ((13.6, 17.2, 0.8, 8.4, 0.0195, 9), (0.7, 3.8, 10.8, 15.6, 0.015, 5), (4.9, 8.0, 10.8, 15.6, 0.015, 4), (9.2, 12.5, 10.8, 15.6, 0.015, 5), (9.2, 12.5, 10.8, 15.6, 4.008, 5), (13.6, 17.2, 0.8, 7.6, 4.008, 5), (0.8, 3.8, 10.8, 13.0, 4.008, 3)):
+    for (x0, x1, z0, z1, y, n) in ((13.6, 17.2, 0.8, 8.4, 0.0145, 9), (0.7, 3.8, 10.8, 15.6, 0.015, 5), (4.9, 8.0, 10.8, 15.6, 0.015, 4), (9.2, 12.5, 10.8, 15.6, 0.015, 5), (9.2, 12.5, 10.8, 15.6, 4.008, 5), (13.6, 17.2, 0.8, 7.6, 4.015, 5), (0.8, 3.8, 10.8, 13.0, 4.008, 3)):
         laid = []
         for k in range(n * 4):
             x, z, yaw = r.uniform(x0, x1), r.uniform(z0, z1), r.uniform(0, 360)

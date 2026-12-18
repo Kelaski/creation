@@ -13,6 +13,7 @@ WIN_GODOT=$HOME/Downloads/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64.ex
 # results as real time, many times faster. Checks of frame-rate behavior get their own simulated
 # rate; the two that talk over real ENet run in real time (game-time timeouts would beat packets).
 FPS="--fixed-fps 60"
+[ "$1" = zfight_check ] && export CHECK_TIMEOUT="${CHECK_TIMEOUT:-420}"  # the hand-made buildings are dense: over 3 min
 case "$1" in
 	prop_contact_check) FPS="--fixed-fps 240" ;;  # netfox ticking from a 240 fps process loop
 	camera_follow_probe) FPS="--fixed-fps 144" ;;

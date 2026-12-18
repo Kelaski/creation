@@ -110,6 +110,7 @@ empty("Sign", (8.4, 4.5, 0.0), 0.0)
 room(T, X1 - T, 0.0, 12.6, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "fire_station_detail.py").read())
+    hand_flush()
     finish_detail("fire_station")
 else:
     ground_floor(T, X1 - T, T, Z1 - T)

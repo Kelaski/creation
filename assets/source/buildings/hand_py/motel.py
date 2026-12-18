@@ -86,6 +86,18 @@ def crazy(x0, x1, y0, y1, s, seed, jit=0.42, flat=1.35):
 STONES = (("m_s1", 0.34), ("m_s8", 0.24), ("m_s5", 0.13), ("m_s3", 0.11), ("m_s4", 0.07), ("m_s2", 0.06), ("m_s7", 0.05))
 
 
+def inset(P, e):
+    """A convex, counterclockwise outline drawn in by e; never turns inside out."""
+    Q = P
+    for a, b in zip(P, P[1:] + P[:1]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 1e-6 or len(Q) < 3:
+            continue
+        n = ((b[1] - a[1]) / L, -(b[0] - a[0]) / L)
+        Q = clip_half(Q, n, n[0] * a[0] + n[1] * a[1] - e)
+    return Q
+
+
 def fieldstone(W, a0, a1, y0, y1, holes, seed, s=0.34, gone=None, d=0.0, rise=0.026, keys=STONES, bed="m_mod", base="Fieldstone"):
     """Crazy-paved stone veneer on face W in a bed of dark mortar, each stone its own thickness."""
     r = rnd(seed)
@@ -104,12 +116,13 @@ def fieldstone(W, a0, a1, y0, y1, holes, seed, s=0.34, gone=None, d=0.0, rise=0.
             q = clean(q, 0.03)
             if len(q) < 3 or area(q) < 0.004:
                 continue
-            q = clean(H.offset2d(q, 0.009), 0.012)
+            q = clean(inset(q, 0.009), 0.012)
             w = min(max(p[0] for p in q) - min(p[0] for p in q), max(p[1] for p in q) - min(p[1] for p in q)) if len(q) > 2 else 0
             if w < 0.035 or area(q) < 0.003:
                 continue
             e = min(0.013, w * 0.2)      # one sloping edge down into the bed
-            hi = H.offset2d(q, e)
+            m_, f_ = (sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)), min(0.4, 2.2 * e / w)
+            hi = [(p[0] + (m_[0] - p[0]) * f_, p[1] + (m_[1] - p[1]) * f_) for p in q]
             o_, u_ = Vector(W.P(0, 0, 0)), [Vector(W.P(*p)) for p in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
             flip = (u_[0] - o_).cross(u_[1] - o_).dot(u_[2] - o_) < 0
             lo, top = [B.bm.verts.new(g2b(W.P(p[0], p[1], d + 0.003))) for p in q], [B.bm.verts.new(g2b(W.P(p[0], p[1], d + t))) for p in hi]
@@ -197,9 +210,9 @@ def door_hole(q, m=0.13):
 def door_boards(W, a0, a1, h, y=0.0, mk="m_cr", d=0.05, foot="m_tqd"):
     """Flat boards over a doorway's plain architrave: a kick block, a head with clipped corners."""
     B = Batch("DoorBoard")
-    for (u, v) in ((a0 - 0.135, a0 - 0.009), (a1 + 0.009, a1 + 0.135)):
+    for (u, v, s) in ((a0 - 0.142, a0 - 0.009, 0), (a1 + 0.009, a1 + 0.142, 1)):
         B.plate(W.P, [(u, y + 0.19), (v, y + 0.19), (v, y + h + 0.008), (u, y + h + 0.008)], 0.0, d, mk, 0.008)
-        B.plate(W.P, [(u - 0.006, y + 0.018), (v + 0.0, y + 0.018), (v + 0.0, y + 0.19), (u - 0.006, y + 0.19)], 0.0, d + 0.008, foot, 0.008)
+        B.plate(W.P, [(u - 0.007 * (1 - s), y + 0.018), (v + 0.007 * s, y + 0.018), (v + 0.007 * s, y + 0.19), (u - 0.007 * (1 - s), y + 0.19)], 0.0, d + 0.008, foot, 0.008)
     B.plate(W.P, [(a0 - 0.175, y + h + 0.0095), (a1 + 0.175, y + h + 0.0095), (a1 + 0.175, y + h + 0.09), (a1 + 0.115, y + h + 0.145), (a0 - 0.115, y + h + 0.145), (a0 - 0.175, y + h + 0.09)], 0.0, d + 0.008, mk, 0.008)
     wood(B.done(), mk, int(a0 * 31 + y * 7 + W.plane), 0.36, "y")
 
@@ -208,7 +221,7 @@ def shutter(W, a0, a1, y0, y1, seed, tilt=0.0, pivot=None):
     """A louvered shutter; tilt: hanging from one screw at pivot (a, y)."""
     R_ = math.radians(tilt)
     pu, pv = pivot or (a0, y1)
-    P = lambda u, v, w: W.P(pu + (u - pu) * _c(R_) - (v - pv) * _s(R_), pv + (u - pu) * _s(R_) + (v - pv) * _c(R_), w + (0.02 if tilt else 0.0))
+    P = lambda u, v, w: W.P(pu + (u - pu) * _c(R_) - (v - pv) * _s(R_), pv + (u - pu) * _s(R_) + (v - pv) * _c(R_), w + (0.034 if tilt else 0.0))
     r = rnd(seed)
     B = Batch("Shutter")
     for (u, v) in ((a0, a0 + 0.05), (a1 - 0.05, a1)):
@@ -216,7 +229,7 @@ def shutter(W, a0, a1, y0, y1, seed, tilt=0.0, pivot=None):
     m = (y0 + y1) / 2
     for (p, q) in ((y0, y0 + 0.08), (m - 0.035, m + 0.035), (y1 - 0.06, y1)):
         B.plate(P, [(a0 + 0.045, p), (a1 - 0.045, p), (a1 - 0.045, q), (a0 + 0.045, q)], 0.01, 0.04, "m_tq", 0.005)
-    B.plate(P, [(a0 + 0.04, y0 + 0.07), (a1 - 0.04, y0 + 0.07), (a1 - 0.04, y1 - 0.05), (a0 + 0.04, y1 - 0.05)], 0.004, 0.0215, "m_tqd", 0.0)
+    B.plate(P, [(a0 + 0.03, y0 + 0.065), (a1 - 0.03, y0 + 0.065), (a1 - 0.03, y1 - 0.045), (a0 + 0.03, y1 - 0.045)], 0.002, 0.0085 if tilt else 0.0215, "m_tqd", 0.0)
     for (p, q) in ((y0 + 0.08, m - 0.035), (m + 0.035, y1 - 0.06)):
         n = round((q - p) / 0.062)
         for k in range(n):
@@ -307,16 +320,17 @@ def facade(W, a0, a1, holes, cut, seed, m=(1, 1), torn=None, foot=True, stone=Fa
 def fascia(W, a0, a1, m0, m1, seed):
     """The roof edge: turquoise boards and battens between a drip rail and a cream steel coping."""
     c = 0.036 if W.axis == "x" else 0.0
-    u0, u1 = a0 - (c if m0 > 0 else 0), a1 + (c if m1 > 0 else 0)
+    u0, u1 = a0 - (c if m0 > 0 else 0 if m0 else -0.012), a1 + (c if m1 > 0 else 0 if m1 else -0.012)
     r = rnd(seed + 50)
     B = Batch("FasciaBoard")
+    lo = 7.748 if W.axis == "x" else 7.74
     n = round((u1 - u0) / 0.3)
     for i in range(n):
         p, q = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n
         if r.random() < 0.025:
             continue
         dy = -r.uniform(0.015, 0.035) if r.random() < 0.05 else 0.0
-        B.plate(W.P, [(p + 0.002, 7.748 + dy), (q - 0.002, 7.748 + dy), (q - 0.002, 8.43), (p + 0.002, 8.43)], 0.0, 0.035, "m_tq" if r.random() < 0.9 else "m_tq2", 0.004)
+        B.plate(W.P, [(p + 0.002, lo + dy), (q - 0.002, lo + dy), (q - 0.002, 8.43), (p + 0.002, 8.43)], 0.0, 0.035, "m_tq" if r.random() < 0.9 else "m_tq2", 0.004)
         if i and r.random() > 0.04:
             B.plate(W.P, [(p - 0.024, 7.76), (p + 0.024, 7.76), (p + 0.024, 8.43), (p - 0.024, 8.43)], 0.03, 0.06, "m_tq", 0.008)
     peel(B.done(), ["m_tq", "m_tq2"], seed, 0.36, under="m_s1", k=(4.0, 1.6), axis=W.axis, L=0.35)
@@ -427,7 +441,7 @@ def balcony():
         for i in range(n):
             u, v = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n - (0.004 if i < n - 1 else 0)
             B.plate(V.P, [(u, 3.66), (v, 3.66), (v, 4.026), (u, 4.026)], 0.0, 0.04, "m_tq", 0.006)
-            B.plate(V.P, [(u, 3.925), (v, 3.925), (v, 3.965), (u, 3.965)], 0.03, 0.052, "m_cr", 0.005)
+            B.plate(V.P, [(u + 0.007, 3.925), (v - 0.007, 3.925), (v - 0.007, 3.965), (u + 0.007, 3.965)], 0.03, 0.052, "m_cr", 0.005)
         n = round((a1 - a0) / 0.42)
         for i in range(n):
             a = a0 + (a1 - a0) * (i + 0.5) / n

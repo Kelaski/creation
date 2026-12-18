@@ -90,7 +90,7 @@ for (W, opens) in ((WF_B, S_OPEN), (WF_C, C_OPEN), (WF_E, E_OPEN), (WF_V, V_OPEN
         window_open(W, a0, a1, y0, y1, T, 4300 + i if W is not WF_F else 4390)
         lining(W, a0, a1, y0, y1, "m_cr")
         for (u, v, p, q) in ((a0 - 0.075, a0 - 0.002, y0, y1), (a1 + 0.002, a1 + 0.075, y0, y1)):
-            W.box("OpenFrame", u, v, p, q - 0.009, 0.0, 0.022, "m_cr")
+            W.box("OpenFrame", u, v, p + 0.012, q - 0.009, 0.0, 0.022, "m_cr")
         inner_casing(W.inner(T), a0, a1, y0, y1, "m_cr")
         i += 1
 # No wall air conditioners here: on the back and the east side each one stood over a spawn.
@@ -124,7 +124,7 @@ for W in (WF("z", PARTS[1], -1), WF("z", PARTS[1] + T, 1)):
 for W in (WF("x", 9.1, -1), WF("x", 9.4, 1)):
     door_boards(W, OFFICE_DOOR[0], OFFICE_DOOR[1], 2.3)
 for W in (WF("x", 8.0, -1), WF("x", 8.3, 1)):
-    door_boards(W, DOOR_205[0], DOOR_205[1], 2.3, 4.0, "m_wdk", foot="m_wd")
+    door_boards(W, DOOR_205[0], DOOR_205[1], 2.31, 4.0, "m_wdk", foot="m_wd")
 
 # ---------------------------------------------------------------- the blown walls, the slide hole
 RAG_C, RAG_B = ragged_rects(BLOWN_FRONT, 4501, ch=0.15, top_rows=(2, 3)), ragged_rects(BLOWN_BACK, 4505, ch=0.15, top_rows=(2, 3))
@@ -149,12 +149,12 @@ for k in range(14):
     else:
         a, y = (SLIDE_HOLE[0] - r.uniform(0.0, 0.07)) if side == "l" else (SLIDE_HOLE[1] + r.uniform(0.0, 0.07)), r.uniform(0.2, SLIDE_HOLE[3])
     for W in (WF_W, WF_W.inner(T)):
-        W.obox("BrokenBrick", a, y, 0.02 + 0.0065 * (k % 9), r.uniform(0.07, 0.12), r.uniform(0.03, 0.045), 0.02, r.choice(("brick", "brick_dk")), tilt=r.uniform(-18, 18))
+        W.obox("BrokenBrick", a, y, 0.028 + 0.0065 * (k % 9) + (0.0085 if k % 9 > 2 else 0.0), r.uniform(0.07, 0.12), r.uniform(0.03, 0.045), 0.02, r.choice(("brick", "brick_dk")), tilt=r.uniform(-18, 18))
 SLIDE = _grow([SLIDE_HOLE], 0.07)
 
 # ---------------------------------------------------------------- the six sides
 _th = lambda s: [trim_hole(*q) for q in _slots(s)]
-facade(WF_F, WX, X1, [door_hole(DOOR_LOBBY), trim_hole(*WIN_LOBBY)], [], 61, stone=True)
+facade(WF_F, WX, X1, [door_hole(DOOR_LOBBY), trim_hole(*WIN_LOBBY)], [], 67, stone=True)
 facade(WF_B, 0.0, X1, _th("S") + _grow(CORNER_S, 0.03), HB + SLIDE[:0], 62, torn=(0, CORNER_S[1][1] + 0.02),
        spots=((17.35, 3.6, 0.62, 1.05), (8.7, 4.6, 0.75, 0.42), (13.85, 7.25, 0.5, 0.42), (3.75, 3.5, 0.5, 0.75), (8.45, 1.55, 0.35, 0.45), (5.0, 7.3, 0.5, 0.3), (12.3, 4.4, 0.4, 0.5)),
        cracks=([(5.9, 7.6), (5.75, 7.3), (5.95, 7.0), (5.8, 6.7), (5.86, 6.58)], [(16.1, 4.9), (16.3, 4.5), (16.2, 4.1), (16.45, 3.7), (16.4, 3.3)], [(4.55, 5.6), (4.75, 5.1), (4.65, 4.7), (4.9, 4.2)]))
@@ -174,7 +174,7 @@ spout(WF_B, 4.3, TOP - 0.85)
 spout(WF_B, 13.3, TOP - 0.85)
 spout(WF_E, 9.6, TOP - 0.85)
 ivy(WF_B, 8.15, 0.0, 5.0, 4901, d=0.05)
-ivy(WF_E, 15.0, 0.0, 6.0, 4902, spread=0.7, d=0.05)
+ivy(WF_E, 15.0, 0.0, 6.0, 4902, spread=0.7, d=0.066)
 ivy(WF_W, 10.6, 0.0, 3.0, 4903, spread=0.3, d=0.05)
 r = rnd(4961)
 for (W, a0, a1) in ((WF_B, 0.1, 9.0), (WF_B, 12.6, X1), (WF_E, 0.1, Z1), (WF_F, 15.6, X1), (WF_W, 10.1, 14.4), (WF_W, 15.9, Z1), (WF_V, 0.2, 3.8)):
@@ -188,7 +188,7 @@ for (W, steps) in ((WF_B, CORNER_S), (WF_W, CORNER_W)):
     for (a0, a1, y0, _y1) in steps:
         brick_edge(W, max(a0, 0.02), min(a1, Z1 - T if W is WF_W else a1), y0, 4551 + int(a0 * 7))
 torn_floor(*CORNER, 8.0, 4556, sides="ne", tar=True)
-with K.sub((1.9, 7.81, CORNER[2] + 0.02), yaw=180, pitch=-52):      # a slab of roof still hanging by its felt
+with K.sub((1.93, 7.81, CORNER[2] + 0.02), yaw=180, pitch=-52):      # a slab of roof still hanging by its felt
     K.slab("HangRoof", [(-0.6, -0.02), (0.62, -0.02), (0.5, -0.5), (0.2, -0.72), (-0.1, -0.6), (-0.45, -0.66)], lambda u, v, w: (u, w, v), 0.03, 0.055, "m_gm")
     for k in range(5):
         K.rb("HangRoof", -0.55 + k * 0.225, -0.34 + k * 0.225, 0.0, 0.033, -0.4 - 0.06 * (k % 3), 0.0, 0.006, "m_wlt" if k % 2 else "m_wd")
@@ -234,7 +234,11 @@ for f in range(2):
                 paper(W, a0, a1, y + 0.96, top, holes, sd + n, "stripe")
                 foot_rail(W, a0, a1, y, holes, "m_cr", y + 0.95)
             elif (f, k) == (1, 0):        # 201: mustard with big discs, open to the weather
-                paper(W, a0, a1, y + 0.1, top, holes, sd + n, "disc")
+                cut = CORNER_W[1][0] - 0.04 if n == 2 else a1      # a seam at the torn edge
+                paper(W, a0, cut, y + 0.1, top, holes, sd + n, "disc")
+                if cut < a1:
+                    paper(W, cut, CORNER_W[0][0] - 0.04, y + 0.1, top, holes, sd + n + 5, "disc")
+                    paper(W, CORNER_W[0][0] - 0.04, a1, y + 0.1, top, holes, sd + n + 6, "disc")
                 foot_rail(W, a0, a1, y, holes, "m_wd")
             elif (f, k) == (1, 1):        # 202: green board and batten
                 tiles("Batten", W, a0, a1, y + 0.1, top, 0.32, top - y - 0.1, holes, lambda a, v, r: "m_gn" if r.random() < 0.85 else "m_tqd", sd + n, w=0.014, b=0.004, g=0.022, chip=0.0, gone=lost(W, sd + n, level=0.6))
@@ -242,7 +246,7 @@ for f in range(2):
             else:                         # 203: rust paper with leaves over walnut
                 paneling(W, a0, a1, y + 0.1, y + 0.9, holes, sd + n, ("m_wd", "m_ca"))
                 paper(W, a0, a1, y + 0.94, top, holes, sd + n, "leaf")
-                foot_rail(W, a0, a1, y, holes, "m_wdk", y + 0.92)
+                foot_rail(W, a0, a1, y, holes, "m_wdk", y + 0.92, 0.04 if n == 2 else 0.03)
             if (f, k) != (0, 1):
                 rail(W, a0, a1, top + 0.02, holes, "m_wdk" if (f, k) in ((0, 0), (1, 1), (1, 2)) else "m_cr", "Cove", 0.045)
         cave = [(CAVE_FLOOR if f == 0 else CAVE_ROOF)] if k == 1 else ([CORNER] if (f, k) == (1, 0) else [])
@@ -261,7 +265,7 @@ for f in range(2):
                 rod = (10.78, 12.8)
             curtains(WCi, wx - WIN_W, wx + WIN_W, y + 1.0, y + 2.4, {0: "m_or", 1: "m_cr", 2: "m_tq"}[(k + f) % 3], sd, torn=(f, k) in ((1, 0), (1, 1)), rod=rod)
 
-for (f, k, st) in ((0, 0, "on"), (0, 1, "flicker"), (0, 2, "on"), (1, 0, "dead"), (1, 2, "blink")):      # 202 has only its sky
+for (f, k, st) in ((0, 0, "on"), (0, 1, "flicker"), (0, 2, "on"), (1, 0, "flicker"), (1, 2, "blink")):      # 202 has only its sky
     saucer((ROOMS[k][0] + ROOMS[k][1]) / 2, 4.0 * f + 3.69, 14.9 if (f, k) == (0, 1) else 12.9, st, mk={0: "m_tq", 1: "m_or", 2: "m_rd"}[(f + k) % 3])
 _E = lambda k: WF("z", ROOMS[k][1], -1)
 _W = lambda k: WF("z", ROOMS[k][0], 1)
@@ -270,10 +274,10 @@ scene(_E(2), 12.6, 1.95, 0.8, 0.6, "pool", 3)
 scene(_E(0), 12.0, 5.85, 0.8, 0.6, "pool", 5)
 scene(_W(1), 15.2, 5.95, 0.7, 0.55, "boot", -8)
 scene(_E(2), 13.45, 5.95, 0.8, 0.6, "desert", 2)
-tv(_W(1), 12.45, 1.3, 1, "smashed")
-tv(_W(1), 11.55, 5.3, 2, "gone")
-tv(_W(2), 12.45, 5.3, 3)
-tv(_W(2), 14.6, 1.3, 4)
+tv(_W(1), 12.45, 2.06, 1, "smashed")
+tv(_W(1), 11.55, 6.06, 2, "gone")
+tv(_W(2), 12.45, 6.06, 3)
+tv(_W(2), 14.6, 2.06, 4)
 for (W, a, y) in ((_E(0), 15.35, 1.35), (_E(2), 13.75, 1.35), (_E(0), 13.15, 5.35), (_E(2), 11.15, 5.35)):
     sconce(W, a, y, "m_or" if y > 4 else "m_tq")
 coin_box(_E(0), 13.05, 0.95)
@@ -289,14 +293,14 @@ coat_rail(WBi, 9.42, 5.75)
 WFi, WEi, WVi = WF_F.inner(T), WF_E.inner(T), WF_V.inner(T)
 WOf, WOb = WF("x", 9.1, -1), WF("x", 9.4, 1)       # the office wall, lobby side and back
 XA, XB = WX + T, X1 - T
-box("FloorPlate", XA, XB, 0.0, 0.0115, T, 9.1, "m_gm", collide=False)
+box("FloorPlate", XA, XB, 0.0, 0.008, T, 9.1, "m_gm", collide=False)
 lino(XA, XB, T, 9.1, 4711, star=(15.1, 4.8, 0.72))
 fieldstone(WEi, T, 9.1, 0.02, 3.68, _in("E", (0,)), 71, 0.34, rise=0.022)
 _lh = [_door(DOOR_LOBBY), (WIN_LOBBY[0] - 0.064, WIN_LOBBY[1] + 0.064, WIN_LOBBY[2] - 0.044, WIN_LOBBY[3] + 0.064)]
 for n, (W, a0, a1, holes) in enumerate(((WFi, XA, XB, _lh), (WVi, T, 9.1, [_door(DOOR_COURT)] + _in("V", (0,))), (WOf, XA, LA[0], [_door(OFFICE_DOOR)]))):
     tiles("LobbyBoard", W, a0, a1, 0.12, 1.2, 0.24, 1.08, holes, lambda a, y, r: "m_tq" if r.random() < 0.88 else "m_tqd", 80 + n, w=0.016, b=0.006, g=0.004, chip=0.0)
     tiles("LobbyPanel", W, a0, a1, 1.25, 3.62, 1.15, 2.37, holes, lambda a, y, r: "m_cr", 84 + n, w=0.012, b=0.004, g=0.006, chip=0.0)
-    foot_rail(W, a0, a1, 0.018, holes, "m_wdk", 1.225)
+    foot_rail(W, a0, a1, 0.018, holes, "m_wdk", 1.225, 0.05)
     rail(W, a0, a1, 3.65, holes, "m_wdk", "Cove", 0.045)
 pads(XA, XB, T, 9.1, 3.7, [], 88, ("m_wh", "m_cr"), 0.62)
 pads(LA[0], XB, 9.1, S0, 3.7, [], 89, ("m_wh", "m_cr"), 0.4)
@@ -343,16 +347,16 @@ light_over("tube", [(13.85, 7.7, 12.0)], "on", rng=5.5, drop=0.1)
 # ---------------------------------------------------------------- 205, the cowboy suite
 for n, (W, a0, a1, holes) in enumerate(((WFi, XA, XB, []), (WEi, T, 8.0, _in("E", (1,))), (WVi, T, 8.0, _in("V", (1,))), (WF("x", 8.0, -1), XA, XB, [_door(DOOR_205)]))):
     logs(W, a0, a1, 4.1, 7.64, holes, 111 + n)
-    skirt(W, a0, a1, 4.001, holes, "m_wdk", 0.1, 0.044)
+    skirt(W, a0, a1, 4.001, holes, "m_wdk", 0.1, 0.027)
 tiles("CeilPlank", Ceiling(7.7), XA, XB, T, 8.0, 2.2, 0.2, [], lambda a, y, r: r.choice(("m_wd", "m_wd", "m_ca")), 116, w=0.016, b=0.006, g=0.005, chip=0.0, gone=lost(Ceiling(7.7), 116, level=0.62, k=0.9))
 for z in (1.7, 4.15, 6.6):
     K.rb("CeilBeam", XA - 0.001, XB + 0.001, 7.52, 7.705, z - 0.08, z + 0.08, 0.014, "m_wdk")
-carpet(XA, XB, T, 8.0, 4.0, 0.008, "m_bd", "m_ca", 117, worn=((14.0, 7.2), (14.6, 5.8)))
+carpet(XA, XB, T, 8.0, 4.0, 0.015, "m_bd", "m_ca", 117, worn=((14.0, 7.2), (14.6, 5.8)))
 wagon_wheel(WF_E.inner(T), 1.35, 5.75)
 scene(WEi, 5.3, 6.35, 0.9, 0.65, "boot", 0, d=0.06)
 scene(WFi, 16.7, 5.85, 0.9, 0.65, "desert", -3, d=0.06)
 saucer(15.4, 7.69, 4.2, "on", mk="m_rd")
-rug(14.4, 15.9, 5.9, 6.9, 4.008, ("m_ma", "m_ca", "m_cr"), 4)
+rug(14.4, 15.9, 5.9, 6.9, 4.015, ("m_ma", "m_ca", "m_cr"), 4)
 trash()
 
 # ---------------------------------------------------------------- the roof
