@@ -63,6 +63,11 @@ func _ready() -> void:
 	_check(night.is_moon and night.stars > 0.0, "night: a moon and stars")
 	_check(night.street_level > 0.0 and night.interior_level > 0.0 and night.neon_level > 0.0, "night: lamps, windows and signs are on")
 	_check(day.street_level == 0.0 and day.interior_level > 0.0 and day.interior_level < night.interior_level, "day: street lamps are off, indoor lights on and softer than at night")
+	# Look A (docs/decisions/2026-12-18-lighting-look.md): punchier by day, about half of that at dusk.
+	var dusk: TimeOfDay = ArenaTimeOfDay.PRESETS["dusk"]
+	_check(day.saturation > dusk.saturation and dusk.saturation > 1.0, "look A: colors are richer by day (%.2f), less so at dusk (%.2f)" % [day.saturation, dusk.saturation])
+	for key: String in ["saturation", "contrast"]:
+		_check(key in DayCycle.BLEND_FLOATS, "the day/night cycle blends %s" % key)
 	for a: Array in ARENAS:
 		await _check_arena(a[0] as String, a[1] as String)
 	_check_cycle()
@@ -124,6 +129,8 @@ func _check_arena(size: String, path: String) -> void:
 			bad.append("fog")
 		if not env.glow_enabled or absf(env.glow_intensity - p.glow_intensity) > EPS:
 			bad.append("glow")
+		if absf(env.adjustment_saturation - p.saturation) > EPS or absf(env.adjustment_contrast - p.contrast) > EPS:
+			bad.append("saturation / contrast")
 		if absf(sun.light_energy - p.light_energy) > EPS or not sun.light_color.is_equal_approx(p.light_color):
 			bad.append("sun color / energy")
 		# The light shines along its -Z.
