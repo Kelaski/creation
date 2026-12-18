@@ -134,7 +134,7 @@ func _ready() -> void:
 	_invite.pressed.connect(_on_invite_pressed)
 	_invite_note.text = ""
 	($Margin/Root/Bar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 10))
-	(%Panel as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.BG, GameTheme.LINE, 1, 24))
+	(%Panel as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.plate(GameTheme.SOLID, 24))
 	(%MatchBar as PanelContainer).add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.PANEL, GameTheme.LINE, 1, 0, 20, 10))
 	_change_match.pressed.connect(_match_panel.show)
 	(%MatchDone as Button).pressed.connect(_match_panel.hide)

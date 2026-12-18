@@ -13,6 +13,7 @@ head_far = 27.0
 max_damage = 30.0
 rps = 9.5
 zoom = 1.5
+aim_time = 0.15
 hip = 0.2
 ads = 0.15
 max_range = 300.0

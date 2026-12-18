@@ -6,7 +6,7 @@ extends VBoxContainer
 
 const SIZE: Vector2 = Vector2(30, 30)
 const DEAD_ALPHA: float = 0.4
-const ME_COLOR: Color = Color(1.0, 1.0, 1.0)
+const ME_COLOR: Color = GameTheme.ACCENT
 
 var peer_id: int = 0
 var dead: bool = false

@@ -45,6 +45,8 @@ var _highlight_alpha: float = 0.0
 func _ready() -> void:
 	if _model != null:
 		_body = _model.find_child("body", true, false) as MeshInstance3D
+		if _body != null:
+			MoverShadows.want(_body, true)
 
 
 ## The model's meshes (one: the skinned body).
@@ -265,6 +267,35 @@ func copy_with(mat: Material) -> Node3D:
 	return root
 
 
+## The body's pose as last drawn, for its ragdoll: the hips' place and every bone's turn, in the world.
+func packed_pose() -> PackedByteArray:
+	var sk := _body.get_node(_body.skeleton) as Skeleton3D
+	if _animator != null:
+		_animator.pose_now()
+	var frozen: Skeleton3D = _frozen(sk)
+	var turns: Array[Quaternion] = []
+	for i: int in frozen.get_bone_count():
+		turns.append((sk.global_basis * frozen.get_bone_global_pose(i).basis).get_rotation_quaternion())
+	var hips: Vector3 = sk.global_transform * frozen.get_bone_global_pose(frozen.find_bone("hips")).origin
+	frozen.free()
+	return Ragdoll.pack_pose(hips, turns)
+
+
+## Where `bone`'s joint is as last drawn (world).
+func bone_at(bone: StringName) -> Vector3:
+	var sk := _body.get_node(_body.skeleton) as Skeleton3D
+	var i: int = sk.find_bone(bone)
+	var pose: PlayerPose = _animator.pose() if _animator != null else null
+	if pose != null and pose.posed and pose.active:
+		return sk.global_transform * pose.final[i].origin
+	return sk.global_transform * sk.get_bone_global_pose(i).origin
+
+
+## The body's material, in the player's color (null before set_color).
+func skin() -> Material:
+	return _skin
+
+
 ## A copy of `sk` holding the pose the body was last drawn in (PlayerPose.final: the clips plus
 ## the aim bend and the arms), or its plain pose where nothing has posed it yet.
 func _frozen(sk: Skeleton3D) -> Skeleton3D:
@@ -379,5 +410,4 @@ func _process(delta: float) -> void:
 ## A cloaked body casts no shadow: a full shadow would give a hidden player away.
 func _set_shadow(on: bool) -> void:
 	for mi: MeshInstance3D in body_meshes():
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		MoverShadows.want(mi, on)

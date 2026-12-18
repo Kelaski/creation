@@ -49,10 +49,21 @@ const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle", &"dou
 @export var phantom_hunch: float = 1.0
 @export var hider_hunch: float = 0.65
 @export var hunch_speed: float = 5.0
-## Magnet and Interlink: the open left hand is held out toward the target this long (s), this far.
+## Magnet and Interlink: the open left hand is punched out toward the target, UAV and Bubble: up at the
+## sky. How long it takes (s), how far the hand goes (m), and when it is all the way out (s).
 @export var cast_time: float = 0.6
 @export var cast_reach: float = 0.75
+@export var cast_punch: float = 0.14
 
+## A hit's jerk: the damage that gives the full one, the least any hit gives, how fast the body is
+## thrown into it and how fast it recovers (per second).
+@export var jerk_damage: float = 50.0
+@export var jerk_least: float = 0.3
+@export var jerk_rise: float = 60.0
+@export var jerk_fade: float = 8.0
+
+var _jolt: Vector2 = Vector2.ZERO  ## where the jerk is heading (PlayerPose.jerk chases it)
+var _whip: Vector2 = Vector2.ZERO  ## and the head's
 var _tree: AnimationTree
 var _pose: PlayerPose
 var _body: CharacterBody3D
@@ -61,6 +72,7 @@ var _slots: AbilitySlots
 var _skeleton: Skeleton3D
 var _uses: int = 0
 var _cast_t: float = 0.0
+var _cast_up: bool = false  ## thrown up at the sky, not at a target
 var _hunch: float = 0.0
 var _state: StringName = &""
 var _jumps: int = 0
@@ -138,6 +150,23 @@ func set_active(on: bool) -> void:
 		_pose.active = on
 
 
+## Puts the skeleton in the pose for this moment while it isn't being animated (your own body, about
+## to become a ragdoll). The gun and the aim, which PlayerPose adds, are left out.
+func pose_now() -> void:
+	if _tree == null or _tree.active or _motor == null:
+		return
+	_jumps = _motor.jump_count
+	_lands = _motor.land_count
+	_air = not _motor.contact_floor
+	_rising = _air and _body.velocity.y > 0.0
+	_settle_t = 0.0
+	_tree.active = true
+	_process(0.2)
+	_tree.advance(0.0)  # the state's change is asked for here...
+	_tree.advance(xfade + 0.05)  # ...and done here
+	_tree.active = false
+
+
 func _process(delta: float) -> void:
 	if _tree == null or _motor == null or _body == null:
 		return
@@ -176,11 +205,34 @@ func _process(delta: float) -> void:
 	_pose.pitch = _motor.pitch
 	_pose.legs_yaw = rotate_toward(_pose.legs_yaw, turn, legs_turn_speed * delta)
 	_pose.left_weight = move_toward(_pose.left_weight, 0.0 if st == &"mantle" else 1.0, hand_speed * delta)
+	_jerk(delta)
 	_abilities(delta)
 
 
-## What the abilities add: the left arm thrown at a grapple's hook or held out for a Magnet or an
-## Interlink, Warp's dash, and the hunch of Phantom's prowl and Hider's huddle.
+## A hit for `amount` from `from` (world space): the body jerks away from it, the head too if it was hit.
+func flinch(from: Vector3, amount: float, head: bool) -> void:
+	if _pose == null or _body == null or amount <= 0.0 or not is_processing():
+		return
+	var away: Vector3 = _body.global_basis.inverse() * (_body.global_position - from)
+	var push := Vector2(away.x, away.z)
+	push = push.normalized() if push.length() > 0.05 else Vector2(0.0, 1.0)  # your own blast, a fall: straight back
+	push *= clampf(amount / jerk_damage, jerk_least, 1.0)
+	_jolt = (_jolt + push).limit_length(1.0)
+	if head:
+		_whip = (_whip + push).limit_length(1.0)
+
+
+func _jerk(delta: float) -> void:
+	var rise: float = 1.0 - exp(-jerk_rise * delta)
+	var fade: float = exp(-jerk_fade * delta)
+	_pose.jerk = _pose.jerk.lerp(_jolt, rise) if _jolt.length() > 0.001 else Vector2.ZERO
+	_pose.snap = _pose.snap.lerp(_whip, rise) if _whip.length() > 0.001 else Vector2.ZERO
+	_jolt *= fade
+	_whip *= fade
+
+
+## What the abilities add: the left arm thrown at a grapple's hook or thrown out for a Magnet or an
+## Interlink and up for a UAV or a Bubble, Warp's dash, and the hunch of Phantom's prowl and Hider's huddle.
 func _abilities(delta: float) -> void:
 	if _slots == null:
 		return
@@ -190,8 +242,13 @@ func _abilities(delta: float) -> void:
 			_tree.set("parameters/dash/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 		elif _slots.active is MagnetAbility or _slots.active is InterlinkAbility:
 			_cast_t = cast_time
+			_cast_up = false
+		elif _slots.active is UavAbility or _slots.active is BubbleAbility:
+			_cast_t = cast_time
+			_cast_up = true
 	_cast_t = maxf(0.0, _cast_t - delta)
 	var reach: float = 0.0
+	var thrust: float = 0.0
 	if _slots.grapple_state != AbilitySlots.GrappleState.NONE:
 		var tip: Vector3 = _slots.grapple_point
 		if _slots.grapple_state == AbilitySlots.GrappleState.FLYING:
@@ -199,9 +256,14 @@ func _abilities(delta: float) -> void:
 		_pose.left_reach_at = _skeleton.global_transform.affine_inverse() * tip
 		reach = 1.0
 	elif _cast_t > 0.0:
-		var p: float = clampf(_motor.pitch, -1.2, 1.2)
-		_pose.left_reach_at = Vector3(-0.22, 1.36, 0.0) + Basis(Vector3.RIGHT, p) * Vector3(0.0, 0.0, -cast_reach)
+		# Wound up at the shoulder, punched out a little too far, then held.
+		var since: float = cast_time - _cast_t
+		var out: float = lerpf(0.35, 1.12, smoothstep(0.0, cast_punch, since)) - 0.12 * smoothstep(cast_punch, cast_punch + 0.12, since)
+		var p: float = 1.35 if _cast_up else clampf(_motor.pitch, -1.2, 1.2)
+		_pose.left_reach_at = Vector3(-0.22, 1.36, 0.0) + Basis(Vector3.RIGHT, p) * Vector3(0.0, 0.0, -cast_reach * out)
 		reach = 1.0
+		thrust = smoothstep(0.0, cast_punch, since) - 0.45 * smoothstep(cast_punch, cast_punch + 0.15, since)
+	_pose.thrust = move_toward(_pose.thrust, thrust, hand_speed * 1.5 * delta)
 	_pose.left_reach = move_toward(_pose.left_reach, reach, hand_speed * delta)
 	var hunch: float = 0.0
 	if _slots.phasing > 0.0:

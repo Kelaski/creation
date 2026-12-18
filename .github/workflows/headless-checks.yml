@@ -1,4 +1,4 @@
-# Runs the headless Godot checks on Linux (tools/setup_godot_linux.sh installs Godot 4.7.2).
+# Runs the headless Godot checks on Linux (tools/setup_godot_linux.sh installs Godot 4.8).
 # Net checks use real ENet over localhost, so they run here too; Steam is not running, so only the
 # ENet paths are covered (steam_lobbies_check exercises the Steam-free logic).
 name: Headless checks
@@ -7,8 +7,7 @@ on:
   push:
     branches: [main, dev]
     paths-ignore: ['docs/**', '**/*.md']
-  pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:  # every PR, docs too: main only takes PRs whose "checks passed" job reported (below)
   workflow_dispatch:
 
 concurrency:
@@ -16,7 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A PR that only touches docs skips the checks (a push to main or dev is filtered above).
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # a PR's checkout is its merge commit: the first parent is the base
+      - name: Look for anything but docs
+        id: diff
+        run: |
+          code=true
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            echo "$files"
+            echo "$files" | grep -qvE '^docs/|\.md$' || code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   headless:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     # Three balanced slices of the checks (tests/tools/check_times.txt), each running them side by side.
     strategy:
       fail-fast: false
@@ -29,8 +51,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
-          path: ~/.local/godot-4.7.2
-          key: godot-4.7.2-linux
+          path: ~/.local/godot-4.8
+          key: godot-4.8-linux
       - name: Set up Godot
         run: bash tools/setup_godot_linux.sh
       - name: Headless checks
@@ -39,14 +61,16 @@ jobs:
         run: bash tests/tools/run_all_headless.sh -j "$(nproc)" --shard ${{ matrix.shard }}/3
 
   net:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
-          path: ~/.local/godot-4.7.2
-          key: godot-4.7.2-linux
+          path: ~/.local/godot-4.8
+          key: godot-4.8-linux
       - name: Set up Godot
         run: bash tools/setup_godot_linux.sh
       - name: Net checks
@@ -67,3 +91,23 @@ jobs:
           name: net-check-logs
           path: .superpowers/net_check/
           include-hidden-files: true
+
+  # The one check branch protection on main requires (docs/decisions/2026-12-13-testing-standards.md).
+  passed:
+    name: checks passed
+    needs: [changes, headless, net]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed, or the PR only touches docs
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          HEADLESS: ${{ needs.headless.result }}
+          NET: ${{ needs.net.result }}
+        run: |
+          echo "changes $CHANGES (code: $CODE), headless $HEADLESS, net $NET"
+          [ "$CHANGES" = success ] || exit 1
+          [ "$CODE" = false ] && exit 0
+          [ "$HEADLESS" = success ] && [ "$NET" = success ]

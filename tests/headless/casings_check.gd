@@ -81,7 +81,7 @@ func _near_your_gun() -> void:
 	var cam: Camera3D = _p.head.camera
 	var was: float = cam.fov
 	_p.weapon.ads_t = 0.0
-	for pair: Vector2 in [Vector2(120, 60), Vector2(100, 100), Vector2(80, 110)]:
+	for pair: Vector2 in [Vector2(120, GameSettings.WEAPON_FOV_MIN), Vector2(100, GameSettings.WEAPON_FOV_DEFAULT), Vector2(80, GameSettings.WEAPON_FOV_MAX)]:
 		GameSettings.weapon_fov = pair.y
 		_p.view_model._process(0.0)
 		var far_start: float = 0.0
@@ -102,7 +102,7 @@ func _near_your_gun() -> void:
 		_check(far_start < 0.15, "world FOV %d, Weapon FOV %d: your casing starts at the gun (at most %.2f m off)" % [int(pair.x), int(pair.y), far_start])
 		_check(far_rest < 1.8, "world FOV %d, Weapon FOV %d: and lies near you (at most %.2f m away)" % [int(pair.x), int(pair.y), far_rest])
 	cam.fov = was
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_p.view_model._process(0.0)
 
 

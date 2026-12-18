@@ -25,7 +25,8 @@ PARENT = dict(BONES)
 SPRINT = 7.4  # MoveTuning.sprint
 STEP_LEN = 2.2  # PlayerSounds.STEP_LEN
 RUN_T = 2.0 * STEP_LEN / SPRINT  # s for the run's two steps
-CROUCH_T = 0.8
+CROUCH_SPEED = 2.8  # MoveTuning.crouch_speed
+CROUCH_T = 0.56
 I3 = Matrix.Identity(3)
 FWD = Vector((0.0, 0.0, -1.0))
 UP = Vector((0.0, 1.0, 0.0))
@@ -193,22 +194,81 @@ def _full(rig, P):
     return base
 
 
+def keys(rig, t, ks):
+    """The pose at t through key poses [(t, pose)], easing out of each into the next."""
+    for (t0, a), (t1, b) in zip(ks, ks[1:]):
+        if t <= t1:
+            return mix(_full(rig, a), _full(rig, b), ease(max(0.0, (t - t0) / (t1 - t0))))
+    return _full(rig, ks[-1][1])
+
+
+def in_reach(rig, P, slack=0.015):
+    """Pulls each foot in to where its leg can get to (slack: what the knee keeps bent, m)."""
+    g, h = P["hips_R"], P["hips"]
+    for s in ("r", "l"):
+        root = h + g @ (rig.J["thigh_" + s] - rig.J["hips"])
+        far = rig.len["thigh_" + s] + rig.len["shin_" + s] - slack
+        d = P["foot_" + s] - root
+        if d.length > far:
+            P["foot_" + s] = root + d * (far / d.length)
+    return P
+
+
 def idle(rig, t):
-    """Standing ready: knees a little bent, weight low, a slow breath."""
-    b = 0.5 - 0.5 * math.cos(2.0 * math.pi * t)
+    """Standing ready, like a boxer between rounds: the left foot ahead, the knees loose, the weight
+    rolling from one leg to the other while the chest fills and sinks."""
+    c = 2.0 * math.pi * t
+    side = math.sin(c)
+    b = 0.5 - 0.5 * math.cos(2.0 * c)  # two breaths a loop
+    ar, al = rig.ankle["r"], rig.ankle["l"]
     return _full(rig, {
-        "hips": Vector((0.0, rig.hip_y - 0.035 - 0.008 * b, 0.015)),
-        "hips_R": lean(4.0),
-        "spine_R": lean(2.0 + 1.5 * b),
-        "chest_R": lean(-1.0 - 1.0 * b),
+        "hips": Vector((0.028 * side, rig.hip_y - 0.065 - 0.012 * b, 0.02)),
+        "hips_R": lean(5.0) @ yaw(-14.0) @ roll(-2.0 * side),
+        "spine_R": yaw(6.0) @ lean(1.5 * b) @ roll(1.5 * side),
+        "chest_R": yaw(8.0) @ lean(-1.0 - 1.0 * b) @ roll(1.0 * side),
+        "foot_r": Vector((ar.x + 0.045, ar.y, ar.z + 0.15)),
+        "foot_R_r": yaw(-28.0),
+        "knee_r": Vector((0.50, 0.0, -1.0)),
+        "foot_l": Vector((al.x - 0.035, al.y, al.z - 0.13)),
+        "foot_R_l": yaw(6.0),
+        "knee_l": Vector((-0.22, 0.0, -1.0)),
     })
 
 
-def step_cycle(rig, t, d, hip_y, stride, lift, bob, lean_deg, twist, sway, stance, sep=1.0, hips_R0=None,
-               hips_z=0.0, kick=1.0, face=30.0):
-    """One frame of a two-step cycle moving along d (x right, y forward): the stance foot rides
-    back under the body, the swing foot arcs forward; the hips bob, sway and twist with it."""
+# The foot in the air, from toe-off to touchdown: (share of the swing, along the stride (TOE_OFF ..
+# LANDING), height (m), pitch (degrees, toes up)): heel whipped up behind, the knee driven through
+# high, the shin thrown out ahead, then clawed back onto the ground.
+LANDING = 0.42  # shares of the stride ahead of the hips where a foot lands...
+TOE_OFF = LANDING - 1.0  # ...and behind them where it leaves
+SWING = [(0.0, TOE_OFF, 0.10, -52.0), (0.22, -0.62, 0.36, -92.0), (0.48, 0.06, 0.40, -62.0), (0.74, 0.60, 0.25, -8.0),
+         (0.90, 0.60, 0.08, 14.0), (1.0, LANDING, 0.0, 8.0)]
+
+
+def _swing(u):
+    """SWING at u, through its keys in one smooth curve."""
+    k = SWING
+    i = max(j for j in range(len(k) - 1) if k[j][0] <= u)
+    p0, p1, p2, p3 = k[max(i - 1, 0)], k[i], k[i + 1], k[min(i + 2, len(k) - 1)]
+    h = p2[0] - p1[0]
+    x = (u - p1[0]) / h
+    out = []
+    for c in (1, 2, 3):
+        m1 = (p2[c] - p0[c]) / (p2[0] - p0[0]) * h
+        m2 = (p3[c] - p1[c]) / (p3[0] - p1[0]) * h
+        out.append((2 * x ** 3 - 3 * x ** 2 + 1) * p1[c] + (x ** 3 - 2 * x ** 2 + x) * m1
+                   + (-2 * x ** 3 + 3 * x ** 2) * p2[c] + (x ** 3 - x ** 2) * m2)
+    return out
+
+
+def run_cycle(rig, t, d):
+    """A bounding sprint: a short hard push, then both feet off the ground. The planted foot travels
+    back at the sprint's own speed, so it doesn't skate; the hips sink into each landing and fly
+    over the top, rolling and twisting against the shoulders."""
+    f, back, side = max(d[1], 0.0), max(-d[1], 0.0), abs(d[0])
     d3 = Vector((d[0], 0.0, -d[1]))
+    stance = lerp(0.135, 0.18, f)  # sideways and back: shorter steps, not splits
+    stride = SPRINT * RUN_T * stance  # what the ground travels under a planted foot
+    high = lerp(0.62, 1.0, f)
     P = {}
     for s, off in (("r", 0.0), ("l", 0.5)):
         sx = 1.0 if s == "r" else -1.0
@@ -216,31 +276,29 @@ def step_cycle(rig, t, d, hip_y, stride, lift, bob, lean_deg, twist, sway, stanc
         a0 = rig.ankle[s]
         if ph < stance:
             u = ph / stance
-            along = stride * (0.5 - u)
-            y = 0.0
-            pitch = 14.0 * max(0.0, 1.0 - u / 0.2) - 30.0 * max(0.0, (u - 0.75) / 0.25)  # heel strike .. heel lift
+            along = LANDING - u
+            heel = ease(max(0.0, (u - 0.35) / 0.65))
+            pitch = 8.0 * max(0.0, 1.0 - u / 0.25) - 52.0 * heel
+            y = 0.10 * heel
         else:
-            u = (ph - stance) / (1.0 - stance)
-            along = stride * (-0.5 + ease(u))
-            y = lift * math.sin(math.pi * u ** 0.75)
-            pitch = lerp(-30.0 - 35.0 * kick * math.sin(math.pi * min(u / 0.55, 1.0)), 14.0, ease(max(0.0, (u - 0.55) / 0.45)))
-        P["foot_" + s] = Vector((a0.x * sep, a0.y + y, a0.z + hips_z)) + d3 * along
-        P["foot_R_" + s] = lean(-pitch * d[1])  # toes up = leaning back
-        P["knee_" + s] = Vector((0.14 * sx + 0.35 * d[0], 0.0, -1.0))
+            along, y, pitch = _swing((ph - stance) / (1.0 - stance))
+            along = lerp(max(min(along, 0.5), TOE_OFF), along, f)
+            y = y if y < 0.10 else 0.10 + (y - 0.10) * high
+        sep = lerp(0.95, 0.62, f)
+        P["foot_" + s] = Vector((a0.x * sep, a0.y + y, a0.z + 0.09 * sx * d[0])) + d3 * (along * stride)  # strafing, the far leg passes in front
+        # Going backward the foot lands on its toes and the shin doesn't whip.
+        P["foot_R_" + s] = yaw(-30.0 * d[0]) @ lean(-pitch * (d[1] if d[1] >= 0.0 else -0.35 * back))
+        P["knee_" + s] = Vector((0.16 * sx + 0.45 * d[0], 0.0, -1.0))
+    w = math.cos(2.0 * math.pi * t)  # 1 as the right foot lands ahead, -1 as the left does
     c = 2.0 * math.pi * (t - stance * 0.5)
-    yaw_h = twist * math.cos(2.0 * math.pi * t) * d[1] - face * d[0] * d[1]
-    P["hips"] = Vector((sway * math.cos(c), hip_y - bob * math.cos(2.0 * c), hips_z))
-    base = hips_R0 if hips_R0 is not None else I3
-    P["hips_R"] = toward(d3, lean_deg) @ yaw(yaw_h) @ base
-    P["spine_R"] = yaw(-yaw_h * 0.5) @ lean(-lean_deg * 0.25 * d[1])
-    P["chest_R"] = yaw(-yaw_h * 0.5 - 0.3 * twist * math.cos(2.0 * math.pi * t) * d[1])
-    return P
-
-
-def run_cycle(rig, t, d):
-    f = max(d[1], 0.0)
-    return _full(rig, step_cycle(rig, t, d, hip_y=rig.hip_y - 0.10, stride=lerp(0.62, 0.90, f), lift=lerp(0.16, 0.26, f), bob=0.035,
-                                 lean_deg=lerp(7.0, 16.0, f), twist=10.0, sway=0.025, stance=0.36, sep=0.75))
+    bob = lerp(0.035, 0.05, f)
+    twist = 16.0 * f - 10.0 * back
+    face = -38.0 * d[0] * (1.0 if d[1] >= -0.01 else -0.6)  # the hips half turn to where a strafe goes
+    P["hips"] = Vector((0.03 * math.cos(c), rig.hip_y - 0.115 - bob * math.cos(2.0 * c), 0.02 * f))
+    P["hips_R"] = toward(d3, 18.0 * f + 9.0 * side * (1.0 - f) + 5.0 * back) @ yaw(twist * w + face) @ roll(5.0 * math.cos(c))
+    P["spine_R"] = yaw(-face * 0.5 - twist * 0.6 * w) @ lean(-3.0 * f + 7.0 * back) @ roll(-4.0 * math.cos(c))
+    P["chest_R"] = yaw(-face * 0.5 - twist * 0.95 * w) @ lean(4.0 * math.cos(2.0 * c)) @ roll(-5.0 * math.cos(c))
+    return _full(rig, P)
 
 
 def _crouch_base(rig):
@@ -251,174 +309,202 @@ def _crouch_base(rig):
 
 
 def crouch_idle(rig, t):
-    b = 0.5 - 0.5 * math.cos(2.0 * math.pi * t)
+    """Coiled low: the left foot ahead and flat, the right up on its ball, the weight creeping from one
+    to the other, ready to go either way."""
+    c = 2.0 * math.pi * t
+    side = math.sin(c)
+    b = 0.5 - 0.5 * math.cos(2.0 * c)
     P = _crouch_base(rig)
-    P["spine_R"] = lean(1.5 * b)
-    P["hips"] = P["hips"] + Vector((0.0, -0.006 * b, 0.0))
+    ar, al = rig.ankle["r"], rig.ankle["l"]
+    P["hips"] = P["hips"] + Vector((0.02 * side, -0.008 * b, 0.0))
+    P["hips_R"] = roll(-3.0 * side) @ P["hips_R"]
+    P["spine_R"] = lean(2.0 * b) @ roll(1.5 * side)
+    P["chest_R"] = roll(2.0 * side)
+    P["foot_r"] = Vector((ar.x + 0.02, ar.y + 0.05, ar.z + 0.11))
+    P["foot_R_r"] = yaw(-14.0) @ lean(28.0)
+    P["knee_r"] = Vector((0.45, 0.0, -1.0))
+    P["foot_l"] = Vector((al.x - 0.03, al.y, al.z - 0.09))
+    P["foot_R_l"] = yaw(8.0)
+    P["knee_l"] = Vector((-0.30, 0.0, -1.0))
     return _full(rig, P)
 
 
 def crouch_walk(rig, t, d):
-    c = _crouch_base(rig)
-    P = step_cycle(rig, t, d, hip_y=CROUCH_HIP_Y, stride=0.34, lift=0.07, bob=0.012, lean_deg=0.0, twist=6.0, sway=0.03,
-                   stance=0.55, sep=1.0, hips_R0=c["hips_R"], hips_z=0.0, kick=0.2, face=15.0)
-    P["hips"] = Vector((P["hips"].x, P["hips"].y, c["hips"].z))
-    for s in ("r", "l"):
-        P["foot_" + s] = P["foot_" + s]
-    P["spine_R"] = I3.copy()
-    P["chest_R"] = yaw(0.0)
+    """A low scurry: quick flat steps that don't skate, the hips rolling over each planted foot and
+    the shoulders working against them while the gun stays level."""
+    base = _crouch_base(rig)
+    d3 = Vector((d[0], 0.0, -d[1]))
+    stance = 0.46
+    stride = CROUCH_SPEED * CROUCH_T * stance
+    P = {}
+    for s, off in (("r", 0.0), ("l", 0.5)):
+        sx = 1.0 if s == "r" else -1.0
+        ph = (t + off) % 1.0
+        a0 = rig.ankle[s]
+        if ph < stance:
+            u = ph / stance
+            along, heel = 0.5 - u, ease(max(0.0, (u - 0.55) / 0.45))
+            y, pitch = 0.06 * heel, 12.0 * max(0.0, 1.0 - u / 0.25) - 34.0 * heel
+        else:
+            u = (ph - stance) / (1.0 - stance)
+            along = -0.5 + ease(u)
+            y = 0.06 * (1.0 - ease(u)) + 0.11 * math.sin(math.pi * u)
+            pitch = lerp(-34.0, 12.0, ease(u))
+        P["foot_" + s] = Vector((a0.x * 1.05, a0.y + y, a0.z + 0.07 * sx * d[0])) + d3 * (along * stride)
+        P["foot_R_" + s] = yaw(-22.0 * d[0]) @ lean(-pitch * (d[1] if d[1] >= 0.0 else 0.5 * d[1]))
+        P["knee_" + s] = Vector((0.30 * sx + 0.35 * d[0], 0.0, -1.0))
+    w = math.cos(2.0 * math.pi * t)
+    c = 2.0 * math.pi * (t - stance * 0.5)
+    face = -20.0 * d[0] * (1.0 if d[1] >= -0.01 else -0.6)
+    P["hips"] = base["hips"] + Vector((0.03 * math.cos(c), -0.014 * math.cos(2.0 * c), 0.0))
+    P["hips_R"] = yaw(9.0 * d[1] * w + face) @ roll(5.0 * math.cos(c)) @ base["hips_R"]
+    P["spine_R"] = yaw(-face * 0.5 - 6.0 * d[1] * w) @ roll(-3.0 * math.cos(c))
+    P["chest_R"] = yaw(-face * 0.5 - 8.0 * d[1] * w) @ roll(-4.0 * math.cos(c))
     return _full(rig, P)
 
 
 def slide(rig, t):
-    """A baseball slide: sat back on one hip, the lead leg out in front, the other knee up."""
-    w = math.sin(2.0 * math.pi * t)
+    """A baseball slide: thrown back onto one hip, the lead leg shot straight out with its heel down,
+    the other folded under, the chest curled up to keep the gun on target. It all rattles along."""
+    c = 2.0 * math.pi * t
+    w = math.sin(c)
+    buzz = math.sin(4.0 * c)  # the ground shaking the legs
     az = rig.ankle["r"].z
-    return _full(rig, {
-        "hips": Vector((0.03, 0.27 + 0.006 * w, az + 0.20)),
-        "hips_R": lean(-38.0) @ roll(8.0),
-        "spine_R": lean(22.0),
-        "chest_R": lean(24.0 + 1.5 * w),
-        "foot_l": Vector((-0.10, 0.11, az - 0.62)),
-        "foot_R_l": lean(-28.0),
-        "knee_l": Vector((-0.25, 1.0, -0.3)),
-        "foot_r": Vector((0.22, 0.07, az - 0.20)),
-        "foot_R_r": lean(10.0),
-        "knee_r": Vector((0.45, 1.0, -0.4)),
-    })
+    return in_reach(rig, _full(rig, {
+        "hips": Vector((0.05, 0.105 + 0.004 * buzz, az + 0.22)),
+        "hips_R": lean(-46.0 + 1.5 * w) @ yaw(-16.0) @ roll(14.0),
+        "spine_R": lean(27.0) @ yaw(8.0) @ roll(-6.0),
+        "chest_R": lean(29.0 + 2.0 * w) @ yaw(8.0) @ roll(-6.0),
+        "foot_l": Vector((-0.13, 0.072 + 0.008 * buzz, az - 0.62)),
+        "foot_R_l": lean(-42.0 + 4.0 * buzz) @ yaw(10.0),
+        "knee_l": Vector((-0.20, 1.0, -0.2)),
+        "foot_r": Vector((0.06, 0.09, az - 0.10)),
+        "foot_R_r": yaw(-50.0) @ roll(38.0),
+        "knee_r": Vector((1.0, 0.55, -0.7)),
+    }))
 
 
 def jump(rig, t):
-    """Rising: the lead knee driven up, the back leg trailing, chest open."""
-    u = ease(min(t / 0.35, 1.0))
+    """Off the ground: squashed, stretched out long through the toes, then the lead knee punched up
+    high and the back leg whipped behind."""
     az = rig.ankle["r"].z
-    crouched = {"hips": Vector((0.0, rig.hip_y - 0.16, 0.02)), "hips_R": lean(14.0), "spine_R": lean(6.0)}
-    up = {
-        "hips": Vector((0.0, rig.hip_y + 0.02, 0.0)),
-        "hips_R": lean(6.0),
-        "spine_R": lean(-6.0),
-        "chest_R": lean(-4.0),
-        "foot_r": Vector((0.13, 0.42, az - 0.22)),
-        "foot_R_r": lean(-25.0),
-        "knee_r": Vector((0.2, 0.0, -1.0)),
-        "foot_l": Vector((-0.14, 0.10, az + 0.30)),
-        "foot_R_l": lean(40.0),
+    squash = {"hips": Vector((0.0, rig.hip_y - 0.22, 0.04)), "hips_R": lean(22.0), "spine_R": lean(8.0),
+              "knee_r": Vector((0.35, 0.0, -1.0)), "knee_l": Vector((-0.35, 0.0, -1.0))}
+    stretch = {
+        "hips": Vector((0.0, rig.hip_y + 0.05, -0.03)), "hips_R": lean(4.0), "spine_R": lean(-9.0), "chest_R": lean(-7.0),
+        "foot_r": Vector((0.10, 0.10, az + 0.04)), "foot_R_r": lean(48.0),
+        "foot_l": Vector((-0.11, 0.12, az + 0.20)), "foot_R_l": lean(62.0),
     }
-    return mix(_full(rig, crouched), _full(rig, up), u)
+    drive = {
+        "hips": Vector((0.0, rig.hip_y + 0.03, 0.0)), "hips_R": lean(8.0) @ yaw(14.0), "spine_R": lean(-5.0) @ yaw(-6.0),
+        "chest_R": lean(-3.0) @ yaw(-8.0),
+        "foot_r": Vector((0.13, 0.55, az - 0.26)), "foot_R_r": lean(-22.0), "knee_r": Vector((0.22, 0.3, -1.0)),
+        "foot_l": Vector((-0.13, 0.30, az + 0.46)), "foot_R_l": lean(66.0), "knee_l": Vector((-0.12, -0.4, -1.0)),
+    }
+    return in_reach(rig, keys(rig, t, [(0.0, squash), (0.22, stretch), (0.70, drive), (1.0, drive)]))
 
 
 def fall(rig, t):
-    """Dropping: legs loose and apart, reaching for the ground, a small pedal."""
-    w = math.sin(2.0 * math.pi * t)
+    """Dropping: the legs wide and pedaling for balance, the hips rocking over them, looking for the
+    ground."""
+    c = 2.0 * math.pi * t
+    w, v = math.sin(c), math.cos(c)
     az = rig.ankle["r"].z
-    return _full(rig, {
+    return in_reach(rig, _full(rig, {
         "hips": Vector((0.0, rig.hip_y + 0.01, 0.0)),
-        "hips_R": lean(9.0),
-        "spine_R": lean(-4.0),
-        "foot_r": Vector((0.17, 0.22 + 0.04 * w, az - 0.20 - 0.03 * w)),
-        "foot_R_r": lean(-18.0),
-        "foot_l": Vector((-0.17, 0.13 - 0.04 * w, az + 0.16 + 0.03 * w)),
-        "foot_R_l": lean(22.0),
-        "knee_r": Vector((0.3, 0.0, -1.0)),
-        "knee_l": Vector((-0.3, 0.0, -1.0)),
-    })
+        "hips_R": lean(12.0) @ yaw(9.0 * w) @ roll(4.0 * v),
+        "spine_R": lean(-8.0) @ yaw(-4.0 * w) @ roll(-3.0 * v),
+        "chest_R": lean(-4.0) @ yaw(-5.0 * w),
+        "foot_r": Vector((0.23, 0.27 + 0.09 * v, az - 0.12 - 0.17 * w)),
+        "foot_R_r": lean(-8.0 + 22.0 * w),
+        "foot_l": Vector((-0.23, 0.23 - 0.09 * v, az + 0.06 + 0.17 * w)),
+        "foot_R_l": lean(14.0 - 22.0 * w),
+        "knee_r": Vector((0.45, 0.0, -1.0)),
+        "knee_l": Vector((-0.45, 0.0, -1.0)),
+    }))
 
 
 def land(rig, t):
-    """A landing: a deep, quick squat and back up (plays over whatever follows)."""
-    amt = max(math.sin(math.pi * t ** 0.5), 0.0)  # fast down, slower up
-    return _full(rig, {
-        "hips": Vector((0.0, rig.hip_y - 0.035 - 0.26 * amt, 0.015 + 0.07 * amt)),
-        "hips_R": lean(4.0 + 22.0 * amt),
-        "spine_R": lean(2.0 + 8.0 * amt),
-        "knee_r": Vector((0.12 + 0.3 * amt, 0.0, -1.0)),
-        "knee_l": Vector((-0.12 - 0.3 * amt, 0.0, -1.0)),
-    })
+    """A landing: slammed down into a wide squat in a few frames, held a beat, then sprung back up a
+    little past standing (plays over whatever follows)."""
+    stand = idle(rig, 0.0)
+    ar, al = rig.ankle["r"], rig.ankle["l"]
+    squat = {
+        "hips": Vector((0.0, rig.hip_y - 0.40, 0.10)), "hips_R": lean(36.0) @ yaw(-10.0), "spine_R": lean(12.0) @ yaw(5.0),
+        "chest_R": lean(4.0) @ yaw(5.0),
+        "foot_r": Vector((ar.x + 0.10, ar.y, ar.z + 0.12)), "foot_R_r": yaw(-30.0), "knee_r": Vector((0.75, 0.0, -1.0)),
+        "foot_l": Vector((al.x - 0.09, al.y, al.z - 0.12)), "foot_R_l": yaw(18.0), "knee_l": Vector((-0.60, 0.0, -1.0)),
+    }
+    over = dict(stand)
+    over["hips"] = stand["hips"] + Vector((0.0, 0.03, -0.01))
+    over["hips_R"] = lean(0.0) @ yaw(-14.0)
+    return in_reach(rig, keys(rig, t, [(0.0, stand), (0.16, squat), (0.30, squat), (0.80, over), (1.0, stand)]))
 
 
 def wallrun(rig, t, side):
-    """Running along a wall on `side` (+1 right): the body tipped away from it, the feet out to
-    the wall, the run's cycle underneath."""
-    P = step_cycle(rig, t, (0.0, 1.0), hip_y=rig.hip_y - 0.12, stride=0.80, lift=0.20, bob=0.03, lean_deg=12.0, twist=8.0,
-                   sway=0.0, stance=0.4, sep=0.6)
-    tip = roll(-24.0 * side)
-    P["hips_R"] = tip @ P["hips_R"]
-    P["hips"] = P["hips"] + Vector((-0.10 * side, 0.02, 0.0))
+    """Sprinting along a wall on `side` (+1 right): the run's own whip and drive, with the feet planted
+    flat on the wall, the body hung out away from it and the chest righted over the gun."""
+    P = run_cycle(rig, t, (0.0, 1.0))
+    P["hips_R"] = roll(-32.0 * side) @ P["hips_R"]
+    P["hips"] = P["hips"] + Vector((-0.14 * side, 0.03, 0.0))
     for s in ("r", "l"):
+        sx = 1.0 if s == "r" else -1.0
         f = P["foot_" + s]
-        P["foot_" + s] = Vector((f.x + 0.26 * side, f.y + 0.16 + (0.05 if (s == "r") == (side > 0) else 0.0), f.z))
-        P["foot_R_" + s] = roll(-38.0 * side) @ P["foot_R_" + s]
-        P["knee_" + s] = Vector((-0.5 * side, 0.3, -1.0))
-    P["spine_R"] = roll(10.0 * side) @ P["spine_R"]
-    P["chest_R"] = roll(8.0 * side) @ P["chest_R"]
-    return _full(rig, P)
+        lift = f.y - rig.ankle[s].y  # off the ground in the run: off the wall here
+        P["foot_" + s] = Vector((side * (0.36 - 0.55 * lift), rig.ankle[s].y + 0.20 + 0.45 * lift + 0.07 * sx * side, f.z))
+        P["foot_R_" + s] = roll(-58.0 * side) @ P["foot_R_" + s]
+        P["knee_" + s] = Vector((-0.35 * side + 0.15 * sx, 0.35, -1.0))
+    P["spine_R"] = roll(13.0 * side) @ P["spine_R"]
+    P["chest_R"] = roll(12.0 * side) @ P["chest_R"]
+    return in_reach(rig, P)
 
 
 def walljump(rig, t):
-    """Kicking off a wall: both legs thrust down and back, then tucked."""
+    """Kicking off a wall: coiled against it, both legs shot out long behind, then snapped up into a
+    tuck with the hips twisting round."""
     az = rig.ankle["r"].z
-    kick = {
-        "hips": Vector((0.0, rig.hip_y + 0.03, -0.02)),
-        "hips_R": lean(16.0),
-        "spine_R": lean(-8.0),
-        "foot_r": Vector((0.14, 0.03, az + 0.32)),
-        "foot_R_r": lean(45.0),
-        "foot_l": Vector((-0.14, 0.06, az + 0.24)),
-        "foot_R_l": lean(40.0),
+    coil = {"hips": Vector((0.0, rig.hip_y - 0.16, 0.06)), "hips_R": lean(24.0), "spine_R": lean(10.0),
+            "foot_r": Vector((0.15, 0.22, az + 0.16)), "foot_R_r": lean(40.0), "knee_r": Vector((0.4, 0.0, -1.0)),
+            "foot_l": Vector((-0.15, 0.28, az + 0.10)), "foot_R_l": lean(35.0), "knee_l": Vector((-0.4, 0.0, -1.0))}
+    shot = {
+        "hips": Vector((0.0, rig.hip_y + 0.05, -0.05)), "hips_R": lean(30.0), "spine_R": lean(-16.0), "chest_R": lean(-12.0),
+        "foot_r": Vector((0.13, 0.16, az + 0.52)), "foot_R_r": lean(78.0),
+        "foot_l": Vector((-0.14, 0.26, az + 0.56)), "foot_R_l": lean(80.0),
     }
     tuck = {
-        "hips": Vector((0.0, rig.hip_y + 0.02, 0.0)),
-        "hips_R": lean(8.0),
-        "foot_r": Vector((0.14, 0.40, az - 0.20)),
-        "foot_R_r": lean(-20.0),
-        "foot_l": Vector((-0.15, 0.30, az - 0.02)),
-        "foot_R_l": lean(5.0),
-        "knee_r": Vector((0.3, 0.0, -1.0)),
-        "knee_l": Vector((-0.3, 0.0, -1.0)),
+        "hips": Vector((0.0, rig.hip_y + 0.03, 0.0)), "hips_R": lean(16.0) @ yaw(22.0), "spine_R": lean(2.0) @ yaw(-10.0),
+        "chest_R": yaw(-12.0),
+        "foot_r": Vector((0.15, 0.56, az - 0.18)), "foot_R_r": lean(-14.0), "knee_r": Vector((0.35, 0.3, -1.0)),
+        "foot_l": Vector((-0.17, 0.38, az + 0.16)), "foot_R_l": lean(38.0), "knee_l": Vector((-0.35, 0.0, -1.0)),
     }
-    return mix(_full(rig, kick), _full(rig, tuck), ease(min(t / 0.6, 1.0)))
+    return in_reach(rig, keys(rig, t, [(0.0, coil), (0.25, shot), (0.40, shot), (0.85, tuck), (1.0, tuck)]))
 
 
 def mantle(rig, t):
-    """Up and over a ledge: the left hand slaps the top, the knees come up under the body, then
-    the legs swing through to standing."""
+    """Up and over a ledge: hung long from the left hand, hauled up into a tight ball with one knee
+    thrown over the top, then stepped out of it low."""
     az = rig.ankle["r"].z
     jc = rig.J["chest"]
-    reach = {
-        "hips": Vector((0.0, rig.hip_y - 0.04, 0.03)),
-        "hips_R": lean(20.0),
-        "spine_R": lean(8.0),
-        "hand_l": Vector((-0.20, jc.y + 0.30, -0.42)),
-        "elbow_l": Vector((-0.6, -0.5, 0.2)),
-        "foot_r": Vector((0.14, 0.08, az + 0.18)),
-        "foot_R_r": lean(30.0),
-        "foot_l": Vector((-0.14, 0.20, az - 0.10)),
-        "foot_R_l": lean(-10.0),
+    hang = {
+        "hips": Vector((0.02, rig.hip_y - 0.02, 0.06)), "hips_R": lean(8.0) @ roll(-7.0), "spine_R": lean(-6.0) @ roll(-6.0),
+        "chest_R": yaw(-14.0) @ roll(-6.0),
+        "hand_l": Vector((-0.18, jc.y + 0.36, -0.40)), "elbow_l": Vector((-0.7, -0.4, 0.2)),
+        "foot_r": Vector((0.15, 0.24, az + 0.34)), "foot_R_r": lean(54.0), "knee_r": Vector((0.2, -0.2, -1.0)),
+        "foot_l": Vector((-0.13, 0.12, az - 0.04)), "foot_R_l": lean(34.0),
     }
-    pull = {
-        "hips": Vector((0.0, rig.hip_y - 0.02, -0.02)),
-        "hips_R": lean(34.0),
-        "spine_R": lean(10.0),
-        "hand_l": Vector((-0.22, jc.y - 0.28, -0.20)),
-        "elbow_l": Vector((-0.7, 0.2, 0.6)),
-        "foot_r": Vector((0.15, 0.46, az - 0.24)),
-        "foot_R_r": lean(-25.0),
-        "foot_l": Vector((-0.15, 0.34, az - 0.06)),
-        "foot_R_l": lean(-5.0),
-        "knee_r": Vector((0.35, 0.0, -1.0)),
-        "knee_l": Vector((-0.35, 0.0, -1.0)),
+    haul = {
+        "hips": Vector((0.03, rig.hip_y + 0.02, -0.02)), "hips_R": lean(46.0) @ yaw(16.0) @ roll(10.0), "spine_R": lean(16.0),
+        "chest_R": lean(4.0) @ yaw(-12.0),
+        "hand_l": Vector((-0.24, jc.y - 0.34, -0.24)), "elbow_l": Vector((-0.8, 0.3, 0.6)),
+        "foot_r": Vector((0.24, 0.66, az - 0.22)), "foot_R_r": lean(-18.0), "knee_r": Vector((0.75, 0.3, -1.0)),
+        "foot_l": Vector((-0.15, 0.36, az + 0.34)), "foot_R_l": lean(60.0), "knee_l": Vector((-0.25, -0.2, -1.0)),
     }
-    over = {
-        "hips": Vector((0.0, rig.hip_y - 0.10, 0.02)),
-        "hips_R": lean(14.0),
-        "spine_R": lean(4.0),
-        "foot_r": Vector((0.15, 0.10, az - 0.26)),
-        "foot_R_r": lean(-10.0),
-        "foot_l": Vector((-0.16, 0.0, az + 0.10)),
+    out = {
+        "hips": Vector((0.0, rig.hip_y - 0.20, -0.02)), "hips_R": lean(24.0), "spine_R": lean(8.0),
+        "foot_r": Vector((0.16, 0.09, az - 0.30)), "foot_R_r": lean(0.0), "knee_r": Vector((0.35, 0.0, -1.0)),
+        "foot_l": Vector((-0.16, 0.14, az + 0.22)), "foot_R_l": lean(34.0), "knee_l": Vector((-0.30, 0.0, -1.0)),
     }
-    if t < 0.45:
-        return mix(_full(rig, reach), _full(rig, pull), ease(t / 0.45))
-    return mix(_full(rig, pull), _full(rig, over), ease((t - 0.45) / 0.55))
+    return in_reach(rig, keys(rig, t, [(0.0, hang), (0.14, hang), (0.55, haul), (1.0, out)]))
 
 
 DIRS = {"f": (0.0, 1.0), "fr": (0.7071, 0.7071), "r": (1.0, 0.0), "br": (0.7071, -0.7071),
@@ -426,88 +512,101 @@ DIRS = {"f": (0.0, 1.0), "fr": (0.7071, 0.7071), "r": (1.0, 0.0), "br": (0.7071,
 
 
 def doublejump(rig, t):
-    """A second jump in the air: both knees snatched up to the chest, then let go."""
-    amt = max(math.sin(math.pi * min(t / 0.8, 1.0) ** 0.6), 0.0)
+    """A second jump in the air: both heels stamped down on nothing, then the knees snatched to the
+    chest with a twist of the hips, and let go."""
     az = rig.ankle["r"].z
-    return _full(rig, {
-        "hips": Vector((0.0, rig.hip_y + 0.03 * amt, 0.0)),
-        "hips_R": lean(9.0 + 16.0 * amt),
-        "spine_R": lean(-4.0 + 12.0 * amt),
-        "chest_R": lean(6.0 * amt),
-        "foot_r": Vector((0.15, 0.20 + 0.34 * amt, az - 0.12 - 0.10 * amt)),
-        "foot_R_r": lean(-18.0 + 30.0 * amt),
-        "foot_l": Vector((-0.15, 0.13 + 0.38 * amt, az + 0.10 - 0.26 * amt)),
-        "foot_R_l": lean(22.0),
-        "knee_r": Vector((0.35, 0.2, -1.0)),
-        "knee_l": Vector((-0.35, 0.2, -1.0)),
-    })
+    drop = fall(rig, 0.0)
+    stamp = {
+        "hips": Vector((0.0, rig.hip_y + 0.06, -0.02)), "hips_R": lean(2.0), "spine_R": lean(-9.0), "chest_R": lean(-5.0),
+        "foot_r": Vector((0.12, 0.08, az + 0.02)), "foot_R_r": lean(44.0),
+        "foot_l": Vector((-0.12, 0.10, az + 0.10)), "foot_R_l": lean(50.0),
+    }
+    tuck = {
+        "hips": Vector((0.0, rig.hip_y + 0.04, 0.0)), "hips_R": lean(28.0) @ yaw(-26.0), "spine_R": lean(10.0) @ yaw(12.0),
+        "chest_R": lean(6.0) @ yaw(14.0),
+        "foot_r": Vector((0.16, 0.60, az - 0.12)), "foot_R_r": lean(16.0), "knee_r": Vector((0.40, 0.3, -1.0)),
+        "foot_l": Vector((-0.16, 0.56, az - 0.04)), "foot_R_l": lean(26.0), "knee_l": Vector((-0.40, 0.3, -1.0)),
+    }
+    return in_reach(rig, keys(rig, t, [(0.0, drop), (0.18, stamp), (0.50, tuck), (0.66, tuck), (1.0, drop)]))
 
 
 def rocketjump(rig, t):
-    """Blown upward: the legs flung up in front, the body thrown back, then opening out."""
-    amt = max(math.sin(math.pi * min(t, 1.0) ** 0.5), 0.0)
+    """Blown upward: folded by the blast with both legs flung up in front, the back arched against
+    it, then the legs kicked down and the body opened out."""
     az = rig.ankle["r"].z
-    return _full(rig, {
-        "hips": Vector((0.0, rig.hip_y + 0.02, 0.04 * amt)),
-        "hips_R": lean(9.0 - 30.0 * amt),
-        "spine_R": lean(-4.0 + 16.0 * amt),
-        "chest_R": lean(14.0 * amt),
-        "foot_r": Vector((0.18, 0.22 + 0.36 * amt, az - 0.20 - 0.34 * amt)),
-        "foot_R_r": lean(-18.0 - 30.0 * amt),
-        "foot_l": Vector((-0.18, 0.13 + 0.34 * amt, az + 0.16 - 0.56 * amt)),
-        "foot_R_l": lean(22.0 - 60.0 * amt),
-        "knee_r": Vector((0.4, 1.0, -0.6)),
-        "knee_l": Vector((-0.4, 1.0, -0.6)),
-    })
+    hit = {
+        "hips": Vector((0.0, rig.hip_y - 0.10, 0.05)), "hips_R": lean(20.0), "spine_R": lean(14.0), "chest_R": lean(8.0),
+        "foot_r": Vector((0.17, 0.20, az - 0.06)), "foot_R_r": lean(10.0), "knee_r": Vector((0.45, 0.2, -1.0)),
+        "foot_l": Vector((-0.17, 0.16, az + 0.08)), "foot_R_l": lean(24.0), "knee_l": Vector((-0.45, 0.2, -1.0)),
+    }
+    flung = {
+        "hips": Vector((0.0, rig.hip_y + 0.03, 0.10)), "hips_R": lean(-34.0) @ yaw(8.0), "spine_R": lean(20.0),
+        "chest_R": lean(18.0) @ yaw(-6.0),
+        "foot_r": Vector((0.24, 0.84, az - 0.62)), "foot_R_r": lean(-52.0), "knee_r": Vector((0.5, 1.0, -0.6)),
+        "foot_l": Vector((-0.24, 0.62, az - 0.56)), "foot_R_l": lean(-38.0), "knee_l": Vector((-0.5, 1.0, -0.6)),
+    }
+    kick = {
+        "hips": Vector((0.0, rig.hip_y + 0.05, -0.02)), "hips_R": lean(12.0), "spine_R": lean(-10.0), "chest_R": lean(-6.0),
+        "foot_r": Vector((0.18, 0.20, az - 0.06)), "foot_R_r": lean(34.0),
+        "foot_l": Vector((-0.18, 0.32, az + 0.34)), "foot_R_l": lean(58.0), "knee_l": Vector((-0.3, -0.2, -1.0)),
+    }
+    return in_reach(rig, keys(rig, t, [(0.0, hit), (0.26, flung), (0.50, flung), (0.80, kick), (1.0, fall(rig, 0.0))]))
 
 
 def grapple(rig, t):
-    """Hauled along on the rope: the chest led forward, the legs trailing loose behind."""
-    w = math.sin(2.0 * math.pi * t)
+    """Hauled along on the rope: hung from the left shoulder, the body stretched out behind it like
+    a flag, the legs scissoring loose in the wind."""
+    c = 2.0 * math.pi * t
+    w, v = math.sin(c), math.sin(c - 0.9)  # the legs lag behind the hips
     az = rig.ankle["r"].z
-    return _full(rig, {
-        "hips": Vector((0.0, rig.hip_y + 0.02, 0.05)),
-        "hips_R": lean(26.0) @ roll(3.0 * w),
-        "spine_R": lean(-10.0),
-        "chest_R": lean(-8.0) @ yaw(-12.0),
-        "foot_r": Vector((0.14, 0.20 + 0.03 * w, az + 0.42)),
-        "foot_R_r": lean(55.0),
-        "foot_l": Vector((-0.15, 0.30 - 0.03 * w, az + 0.26)),
-        "foot_R_l": lean(50.0),
-        "knee_r": Vector((0.2, -0.3, -1.0)),
-        "knee_l": Vector((-0.2, -0.3, -1.0)),
-    })
+    return in_reach(rig, _full(rig, {
+        "hips": Vector((0.05 + 0.02 * w, rig.hip_y + 0.04, 0.10)),
+        "hips_R": lean(44.0) @ yaw(-16.0) @ roll(8.0 + 5.0 * w),
+        "spine_R": lean(-18.0) @ yaw(-4.0) @ roll(-4.0 * w),
+        "chest_R": lean(-16.0) @ yaw(-12.0) @ roll(-5.0),
+        "foot_r": Vector((0.18, 0.34 + 0.12 * v, az + 0.62)),
+        "foot_R_r": lean(74.0 - 8.0 * v),
+        "knee_r": Vector((0.3, -0.5, -1.0)),
+        "foot_l": Vector((-0.13, 0.40 - 0.12 * v, az + 0.46)),
+        "foot_R_l": lean(66.0 + 8.0 * v),
+        "knee_l": Vector((-0.2, -0.5, -1.0)),
+    }))
 
 
 def dash(rig, t):
-    """Warp's dash: dropped low and thrown forward, one leg driving, then back up."""
-    amt = max(math.sin(math.pi * min(t, 1.0) ** 0.45), 0.0)
+    """Warp's dash: a sprinter out of the blocks, thrown low and long with the back leg stretched
+    out, then caught on the front foot."""
     az = rig.ankle["r"].z
-    return _full(rig, {
-        "hips": Vector((0.0, rig.hip_y - 0.035 - 0.30 * amt, 0.015 - 0.10 * amt)),
-        "hips_R": lean(4.0 + 34.0 * amt),
-        "spine_R": lean(2.0 + 10.0 * amt),
-        "chest_R": lean(-1.0 + 6.0 * amt),
-        "foot_r": rig.ankle["r"] + Vector((0.02, 0.0, -0.30 * amt)),
-        "foot_l": rig.ankle["l"] + Vector((-0.02, 0.10 * amt, 0.42 * amt)),
-        "foot_R_l": lean(50.0 * amt),
-        "knee_r": Vector((0.25, 0.0, -1.0)),
-        "knee_l": Vector((-0.25, 0.0, -1.0)),
-    })
+    up = {"hips": Vector((0.0, rig.hip_y - 0.065, 0.02)), "hips_R": lean(5.0)}
+    burst = {
+        "hips": Vector((0.0, rig.hip_y - 0.36, -0.14)), "hips_R": lean(50.0) @ yaw(12.0), "spine_R": lean(10.0),
+        "chest_R": lean(4.0) @ yaw(-10.0),
+        "foot_r": Vector((0.14, 0.12, az - 0.42)), "foot_R_r": lean(-4.0), "knee_r": Vector((0.30, 0.0, -1.0)),
+        "foot_l": Vector((-0.14, 0.20, az + 0.72)), "foot_R_l": lean(62.0), "knee_l": Vector((-0.15, -0.3, -1.0)),
+    }
+    catch = {
+        "hips": Vector((0.0, rig.hip_y - 0.24, 0.02)), "hips_R": lean(10.0), "spine_R": lean(12.0),
+        "foot_r": Vector((0.15, 0.09, az - 0.34)), "foot_R_r": lean(-10.0), "knee_r": Vector((0.30, 0.0, -1.0)),
+        "foot_l": Vector((-0.15, 0.14, az + 0.26)), "foot_R_l": lean(34.0), "knee_l": Vector((-0.25, 0.0, -1.0)),
+    }
+    return in_reach(rig, keys(rig, t, [(0.0, up), (0.20, burst), (0.52, burst), (0.74, catch), (1.0, up)]))
 
 
 def hunch(rig, t):
-    """Phantom's prowl and Hider's huddle: the back rounded over, the head pushed low and forward
-    (blended over the spine alone, so the legs keep their own cycle)."""
-    b = 0.5 - 0.5 * math.cos(2.0 * math.pi * t)
+    """Phantom's prowl and Hider's huddle: the back rounded right over, the head hung low and forward
+    and swaying from side to side like something on the hunt (blended over the spine alone, so the
+    legs keep their own cycle)."""
+    c = 2.0 * math.pi * t
+    b = 0.5 - 0.5 * math.cos(2.0 * c)
+    w = math.sin(c)
     return _full(rig, {
         "hips": Vector((0.0, rig.hip_y - 0.035, 0.015)),
         "hips_R": lean(4.0),
-        "spine_R": lean(20.0 + 2.0 * b),
-        "chest_R": lean(18.0 + 1.5 * b),
-        "neck_R": lean(8.0),
+        "spine_R": lean(28.0 + 2.0 * b) @ roll(3.0 * w),
+        "chest_R": lean(25.0 + 2.0 * b) @ roll(3.0 * w) @ yaw(4.0 * w),
+        "neck_R": lean(12.0),
         "head_level": False,
-        "head_R": lean(-22.0),
+        "head_R": lean(-34.0) @ roll(-6.0 * w) @ yaw(7.0 * w),
     })
 
 

@@ -14,6 +14,7 @@ const BOUNDS: Dictionary[String, Array] = {
 	"burst_range": [10.0, 35.0], "burst_min": [2.0, 7.0], "burst_max": [5.0, 14.0],
 	"scope_range": [3.0, 14.0], "rifle_ads_range": [10.0, 40.0], "shotgun_max": [8.0, 22.0],
 	"bat_swing_range": [2.4, 5.0], "bat_carry": [0.2, 0.6], "bat_pass": [2.5, 8.0], "bat_dash_run": [4.0, 14.0],
+	"bat_min_swing_speed": [0.0, 12.0], "bat_reset_range": [3.5, 18.0], "bat_far_dash": [0.5, 1.6],
 	"slide_straight": [5.0, 16.0],
 	"vs_bat_range": [6.0, 18.0], "vs_shotgun_range": [10.0, 24.0], "vs_sniper_range": [5.0, 16.0],
 	"retreat_hp": [0.1, 0.5], "retreat_range": [5.0, 20.0], "suppress_time": [0.3, 1.6],
@@ -53,6 +54,14 @@ const BOUNDS: Dictionary[String, Array] = {
 @export var bat_carry: float = 0.38
 ## A bat bot this close at speed runs on past its target (m).
 @export var bat_pass: float = 4.5
+## In a fight the bat holds its swing until it moves this fast (m/s): the swing's dash then lands
+## it at hitting speed. 0: swings whenever in range.
+@export var bat_min_swing_speed: float = 0.0
+## Between swings a bat bot runs out to this far from its target (m) for the run-up back in.
+@export var bat_reset_range: float = 3.5
+## From far off the bat swings as a dash at a target further than the ground it covers before
+## the next swing is ready, times this (1: it arrives just as the swing is ready again).
+@export var bat_far_dash: float = 0.8
 ## A straight of route this long (m) is worth a bat swing's dash.
 @export var bat_dash_run: float = 6.0
 ## A straight of route this long (m) is worth a slide.

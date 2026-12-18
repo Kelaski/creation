@@ -17,6 +17,9 @@ func _ready() -> void:
 		_check(r <= lim, "grip: landing at %.1f m/s, then right: %.2f m on forward" % [spd, r])
 		var b: float = await _land_carry(spd, Vector2(0, 1))
 		_check(b <= lim, "grip: landing at %.1f m/s, then back: %.2f m on forward" % [spd, b])
+		for side: float in [-1.0, 1.0]:  # the key already held in the air, no jump: the hop window is for hops
+			var s: float = await _land_carry(spd, Vector2(side, 0), Vector2(side, 0))
+			_check(s <= lim, "grip: landing at %.1f m/s with %s held since the air: %.2f m on forward" % [spd, "A" if side < 0.0 else "D", s])
 	var g: float = await _ground_carry(Vector2(1, 0))
 	_check(g <= 0.7, "grip: sprint, then right: %.2f m on forward" % g)
 	var straight: float = await _land_speed_after(13.0, 0.3)
@@ -35,14 +38,14 @@ func _ready() -> void:
 	_finish()
 
 
-## Falls from 1.2 m moving -z at spd, holding forward in the air and `move` from the landing tick
+## Falls from 1.2 m moving -z at spd, holding `air` (forward) in the air and `move` from the landing tick
 ## on. Returns how far past the landing spot you carried on along -z.
-func _land_carry(spd: float, move: Vector2) -> float:
+func _land_carry(spd: float, move: Vector2, air: Vector2 = Vector2(0, -1)) -> float:
 	await _place(Vector3(0, 1.2, 70), Vector3(0, 0, -spd))
 	var landed_z: float = INF
 	var carry: float = 0.0
 	for i: int in 120:
-		_set_input(move if _p.motor.contact_floor else Vector2(0, -1), 0.0)
+		_set_input(move if _p.motor.contact_floor else air, 0.0)
 		await _step()
 		if landed_z == INF and _p.motor.contact_floor:
 			landed_z = _p.global_position.z

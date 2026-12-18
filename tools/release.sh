@@ -36,12 +36,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=$(pwd)
-WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe
+WIN_GODOT=$HOME/Downloads/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64.exe
 [ -x "$WIN_GODOT" ] && GODOT="${GODOT:-$WIN_GODOT}" || GODOT="${GODOT:-$(command -v godot4 || command -v godot)}"
 PY=""  # the first Python that runs (on Windows `python3` can be the Microsoft Store stub)
 for c in python3 python py; do command -v "$c" >/dev/null && "$c" -c "" 2>/dev/null && { PY=$c; break; }; done
 CACHE=${CREATION_RELEASE_CACHE:-$HOME/.cache/creation-release}
 WT=$CACHE/worktree
+ENGINE=${CREATION_ENGINE:-$CACHE/engine-4.8}  # our patched export templates (tools/engine/build.sh)
 TAG_GLOB='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]*'
 DEV_TAG_GLOB="dev-$TAG_GLOB"
 DEV_BRANCH=dev
@@ -96,10 +97,31 @@ cmd_notes() {
 	fi
 }
 
+# The Windows build draws on its own thread, in our build of Godot 4.8: the official one can freeze for good
+# that way (docs/decisions/2026-12-18-godot-4-8-render-thread.md). Set only in the build worktree, so every
+# editor stays the official one. Without the template: the official engine, drawing on the main thread.
+use_patched_engine() {
+	local template=$ENGINE/windows_release_x86_64.exe
+	if [ ! -f "$template" ]; then
+		echo "== no $template: official engine, no separate render thread"
+		return
+	fi
+	command -v cygpath >/dev/null && template=$(cygpath -m "$template")
+	awk -v t="$template" '
+		/^name=/ { windows = ($0 ~ /"Windows Desktop"/) }
+		windows && /^custom_template\/release=/ { print "custom_template/release=\"" t "\""; next }
+		{ print }
+	' "$WT/export_presets.cfg" >"$WT/export_presets.tmp" && mv "$WT/export_presets.tmp" "$WT/export_presets.cfg"
+	grep -qF "custom_template/release=\"$template\"" "$WT/export_presets.cfg" || die "could not set the Windows export template"
+	sed -i 's|^\[rendering\]\r\{0,1\}$|[rendering]\n\ndriver/threads/thread_model.windows=2|' "$WT/project.godot"
+	grep -q '^driver/threads/thread_model.windows=2' "$WT/project.godot" || die "could not turn the render thread on"
+	echo "== Windows: our Godot 4.8 build, drawing on its own thread"
+}
+
 # build <ref> <tag>: export both presets of <ref> and package them into build/releases/<tag>/.
 cmd_build() {
 	local ref=${1:-origin/main} tag=${2:-} sha out stage
-	[ -n "$GODOT" ] || die "no Godot 4.7.2 found; set GODOT"
+	[ -n "$GODOT" ] || die "no Godot 4.8 found; set GODOT"
 	[ -f "$REPO/export_presets.cfg" ] || die "export_presets.cfg missing"
 	grep -q '^name="Windows Desktop"' "$REPO/export_presets.cfg" || die "no \"Windows Desktop\" preset"
 	grep -q '^name="Linux"' "$REPO/export_presets.cfg" || die "no \"Linux\" preset"
@@ -121,6 +143,8 @@ cmd_build() {
 	# The main menu's news falls back to the notes in the build (net/news_feed.gd); .md files are only
 	# exported when named.
 	sed -i 's|^include_filter=""|include_filter="docs/release-notes/*.md"|' "$WT/export_presets.cfg"
+
+	use_patched_engine
 
 	out=$REPO/build/releases/$tag
 	stage=$CACHE/stage
@@ -165,7 +189,7 @@ cmd_build() {
 		if grep -qE "SCRIPT ERROR|Can't open dynamic library|GDExtension.*(fail|error)" "$out/launch_windows.log"; then
 			cat "$out/launch_windows.log"; die "the Windows build logged errors at launch"
 		fi
-		grep -q "^Godot Engine v4.7.2" "$out/launch_windows.log" || { cat "$out/launch_windows.log"; die "the Windows build didn't start"; }
+		grep -q "^Godot Engine v4.8" "$out/launch_windows.log" || { cat "$out/launch_windows.log"; die "the Windows build didn't start"; }
 		echo "launch ok"
 	else
 		echo "skipped: not on Windows"

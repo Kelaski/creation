@@ -27,11 +27,12 @@ GAP_MAX = 0.006
 GAP_AREA = 4e-5   # 40 mm2: smaller slits sit between two details (a lever by a screw), not parts that should meet
 # Pieces meant to pass through another, by gun: (material of the passing piece, material it passes).
 PIERCE_OK = {
-    "ar": {("bk_gun", "bk_tape")},   # the red dot's top bar through the tape wrapped round it
+    "ar": {("bk_ak_optic", "bk_sg_tape")},   # the red dot's right horn through the tape wrapped round it
 }
 # Slits that are meant to be there: (gun, material A, material B) in either order.
 GAP_OK = {
-    ("ar", "bk_gun_dk", "bk_gun_lt"),   # the trigger's clearance over its guard
+    ("ar", "bk_ak_blue", "bk_ak_steel"),   # the gas tube's air gap inside the vented hand guard
+    ("bat", "bk_bt_wire", "bk_bt_wood"), ("bat", "bk_bt_wire", "bk_bt_wire"),   # the wire's twisted tail stands off the wood
 }
 # Each moving part's motion from rest, as (rotation about z in degrees, translation) keys about its
 # pivot, sampled in between (WeaponModel CYCLE/RELOAD/FULL tracks and the drum swing).
@@ -39,7 +40,8 @@ MOTION = {
     "shotgun": {"Pump": [(0.0, (0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, 0.09))]},
     "sniper": {"Bolt": [(0.0, (0.0, 0.0, 0.0)), (65.0, (0.0, 0.0, 0.0)), (65.0, (0.0, 0.0, 0.08))]},
     "ar": {"Charge": [(0.0, (0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, 0.075))]},
-    "gl": {"Drum": "swing"},
+    "gl": {"Drum": "swing", "Crane": "swing"},
+    "bat": {"Blade": "spin"},
 }
 
 
@@ -72,7 +74,7 @@ def _pieces(wid):
             mat = o.data.materials[0].name if len(o.data.materials) else "?"
             lo = Vector((min(v.x for v in verts), min(v.y for v in verts), min(v.z for v in verts)))
             hi = Vector((max(v.x for v in verts), max(v.y for v in verts), max(v.z for v in verts)))
-            pc = {"part": part, "mat": mat, "verts": verts, "faces": faces, "lo": lo, "hi": hi, "obj": o}
+            pc = {"part": "Body" if part.startswith("Fixed_") else part, "mat": mat, "verts": verts, "faces": faces, "lo": lo, "hi": hi, "obj": o}
             if bent:
                 # A carved piece: a real inside test (it is not convex).
                 pc["bvh"] = BVHTree.FromPolygons(verts, [tuple(t.vertices) for t in me.loop_triangles])
@@ -142,7 +144,8 @@ def zfights(pieces):
                 continue
             for na, da, pa in A["faces"]:
                 for nb, db, pb in B["faces"]:
-                    if na.dot(nb) < 0.999 or abs(da - db) > ZF_GAP:
+                    # (offsets from the origin don't compare when the normals differ a little: measure there)
+                    if na.dot(nb) < 0.999 or abs(nb.dot(pa[0]) - db) > 0.002:
                         continue
                     a2, u, w = _poly2d(pa, na)
                     b2 = [(p.dot(u), p.dot(w)) for p in pb]
@@ -156,6 +159,8 @@ def zfights(pieces):
                         cx = sum(q[0] for q in inter) / len(inter)
                         cy = sum(q[1] for q in inter) / len(inter)
                         c = u * cx + w * cy + na * da
+                        if abs(nb.dot(c) - db) > ZF_GAP:
+                            continue
                         probe = c + na * 0.0006
                         if any(_inside(probe, P, 0.0) for P in pieces if P is not A and P is not B):
                             continue  # buried under a third piece: never seen
@@ -184,12 +189,16 @@ def clips(wid, pieces, pivots):
         poses = []
         if motion == "swing":
             hinge = None
+            bpy.context.view_layer.update()      # or the empty still reads (0, 0, 0)
             for o in bpy.context.scene.objects:
                 if o.name.startswith("DrumHinge"):
                     hinge = _godot(o.matrix_world.translation)
             for k in range(0, 13):
                 a = math.radians(60.0 * k / 12.0)
                 poses.append(("swing %d deg" % round(60.0 * k / 12.0), Matrix.Translation(hinge) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation(-hinge)))
+        elif motion == "spin":       # a wheel about the x axis: a full turn
+            for k in range(0, 24):
+                poses.append(("spin %d deg" % (15 * k + k % 4 * 4), Matrix.Translation(pv) @ Matrix.Rotation(math.radians(15 * k + k % 4 * 4), 4, "X") @ Matrix.Translation(-pv)))
         else:
             for (r0, t0), (r1, t1) in zip(motion, motion[1:]):
                 for k in range(0, 11):

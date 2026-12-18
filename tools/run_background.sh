@@ -11,7 +11,7 @@
 # (scripts that start several copies at once call it first).
 set -u
 cd "$(dirname "$0")/.."
-WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe
+WIN_GODOT=$HOME/Downloads/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64.exe
 [ -x "$WIN_GODOT" ] && GODOT="${GODOT:-$WIN_GODOT}" || GODOT="${GODOT:-$(command -v godot4 || command -v godot)}"
 [ $# -ge 1 ] || { echo "usage: tools/run_background.sh <res://scene.tscn> [godot args...]"; exit 2; }
 SCENE=$1; shift

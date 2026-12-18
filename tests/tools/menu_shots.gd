@@ -16,10 +16,15 @@ func _ready() -> void:
 	GameTheme.install()
 	get_tree().root.size = Vector2i(1920, 1080)
 	GameSettings.apply_ui_scale()
+	var map := MenuMap.new()  # Main's live map behind the menus
+	add_child(map)
 	var menu := (load("res://ui/main/main_menu.tscn") as PackedScene).instantiate() as MainMenu
 	menu.party = NetSession.party  # as Main does: Invite to party is on
 	add_child(menu)
 	menu.set_steam_available(true)
+	while not map.live():
+		await get_tree().process_frame
+	await get_tree().create_timer(MenuMap.FADE_SECONDS + 1.0).timeout
 	await _shot("menu_main.png")
 	menu.show_play_list()
 	await _shot("menu_play.png")
@@ -27,9 +32,14 @@ func _ready() -> void:
 	(menu.get_node(^"NewsPanel") as NewsPanel).next_tab().button_pressed = true
 	(menu.get_node(^"NewsPanel") as NewsPanel).refresh()
 	await _shot("menu_next.png")
+	var settings := (load("res://ui/settings/settings_screen.tscn") as PackedScene).instantiate() as SettingsScreen
+	add_child(settings)
+	await _shot("settings_over_menu.png")
+	settings.free()
 	menu.free()
 	await _crosshair_tab()
 	await _lobby()
+	map.free()
 	await _training_match()
 	print("RESULT: PASS")
 	get_tree().quit(0)

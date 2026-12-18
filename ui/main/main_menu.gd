@@ -38,6 +38,9 @@ var _bans_ui: BannedPlayers  ## the ban list, made on first use
 
 func _ready() -> void:
 	MenuFrame.attach(self, [$Backdrop as Control], &"size_main_menu")  # its size; ultrawide: the middle 16:9
+	var steel: SteelBox = GameTheme.plate(GameTheme.PANEL, 24, 15.0)
+	steel.hazard = true
+	($Column as PanelContainer).add_theme_stylebox_override(&"panel", steel)
 	_play.pressed.connect(show_play_list)
 	_back.pressed.connect(show_main_list)
 	_quick.pressed.connect(show_quick_play)
@@ -51,8 +54,9 @@ func _ready() -> void:
 	var tall: float = maxf(_main_list.get_combined_minimum_size().y, _play_list.get_combined_minimum_size().y)
 	_main_list.custom_minimum_size.y = tall
 	_play_list.custom_minimum_size.y = tall
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 18.0
+	var gap := Control.new()  # the party sits at the bottom of the column
+	gap.custom_minimum_size.y = 8.0
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_status.add_sibling(gap)
 	_party_strip = PartyStrip.new()
 	_party_strip.party = party

@@ -54,6 +54,7 @@ var _respawn_killed: bool = false  ## --respawn, host: both have been killed
 var _respawn_still: int = 0  ## --respawn, host: frames both have stood still, away from their spawns
 var _respawn_end_tick: int = -1  ## --respawn, joiner: when it stops (a while after its own respawn)
 var _respawn_died: bool = false  ## --respawn, joiner: it has seen itself dead
+var _bodies_logged: bool = false
 var _combat: Combat
 var _host_start_tick: int = -1  ## host: when the target started strafing
 var _shot_ticks: Dictionary[int, bool] = {}  ## shots already logged (a shot's tick can be simulated again)
@@ -344,6 +345,12 @@ func _process_combat() -> void:
 ## (RV: body shown or not, and where) and its own (OV: alive or not, and where the camera's body
 ## is), for compare_net --respawn: a respawned player must never be shown where it died.
 func _process_respawn() -> void:
+	if not _bodies_logged and _combat != null:  # their ragdolls: where each fell and blew up
+		_bodies_logged = true
+		_combat.ragdolls.dropped.connect(func(id: int, b: Ragdoll) -> void:
+			_lines.append("BODY %d drop %d %.3f %.3f %.3f" % [NetworkTime.tick, int(id != 1), b.center().x, b.center().y, b.center().z]))
+		_combat.ragdolls.burst.connect(func(id: int, at: Vector3) -> void:
+			_lines.append("BODY %d burst %d %.3f %.3f %.3f" % [NetworkTime.tick, int(id != 1), at.x, at.y, at.z]))
 	if _remote != null and is_instance_valid(_remote):
 		var rp: Vector3 = _remote.global_position
 		_lines.append("RV %d %d %.4f %.4f %.4f" % [NetworkTime.tick, int(_remote.visuals.visible), rp.x, rp.y, rp.z])

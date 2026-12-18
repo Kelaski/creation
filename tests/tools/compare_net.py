@@ -59,7 +59,7 @@ def read(path):
     extra["CLK"] = {}
     extra["TAG"], extra["TAGEV"], extra["TEAM"] = {}, [], {}
     extra["DOOR"] = {}
-    extra["RV"], extra["OV"] = [], []
+    extra["RV"], extra["OV"], extra["BODY"] = [], [], []
     extra["SWING"] = []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -70,6 +70,8 @@ def read(path):
                 pos[int(parts[1])] = tuple(float(v) for v in parts[2:])
             elif parts[0] in ("AUTH", "HOSTPOS"):
                 extra[parts[0]] = parts[1:]
+            elif parts[0] == "BODY" and len(parts) == 7:
+                extra["BODY"].append((int(parts[1]), parts[2], int(parts[3]), [float(v) for v in parts[4:7]]))
             elif parts[0] in ("RV", "OV") and len(parts) == 6:
                 extra[parts[0]].append((int(parts[1]), parts[2] == "1") + tuple(float(v) for v in parts[3:]))
             elif parts[0] == "HPH" and len(parts) == 5:
@@ -258,6 +260,18 @@ def check_respawn(hx, cx, check):
     check_respawn_frames(hx["RV"], "the joiner's player on the host's game", check)
     check_respawn_frames(cx["RV"], "the host's player on the joiner's game", check)
     check_respawn_frames(cx["OV"], "the joiner's own player on its game", check)
+    for who, name in ((0, "the host's player"), (1, "the joiner's player")):
+        for what in ("drop", "burst"):
+            h = [b for b in hx["BODY"] if b[1] == what and b[2] == who]
+            c = [b for b in cx["BODY"] if b[1] == what and b[2] == who]
+            check(len(h) == 1 and len(c) == 1, "%s: one ragdoll %s on each game (%d, %d)" % (name, what, len(h), len(c)))
+            if not h or not c:
+                continue
+            off = math.dist(h[0][3], c[0][3])
+            check(off < 0.15, "%s: the ragdoll's %s is at the same place on both games (%.3f m apart)" % (name, what, off))
+        hb = {b[1]: b for b in hx["BODY"] if b[2] == who}
+        if len(hb) == 2:
+            check(hb["burst"][3][1] < hb["drop"][3][1] - 0.4, "%s: the ragdoll fell over (%.2f m down)" % (name, hb["drop"][3][1] - hb["burst"][3][1]))
 
 
 PREROUND, HELD = 1, 3  # TagRound.Phase

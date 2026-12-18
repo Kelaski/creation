@@ -4,7 +4,7 @@ extends Node3D
 ## from the player's rewound ability state (AbilitySlots view state) and PlayerEvents, so every game
 ## shows the same thing and nothing here is state:
 ## - Grapple: the claw hook where the state puts it (flying out, or latched) and a taut rope to it
-##   from your left hand (in first person the ViewModel's left ball hand, else the bean's left side).
+##   from your left hand (in first person the ViewModel's left glove, else the bean's left side).
 ## - UAV: a drone rises above you while its highlight runs, rotors spinning and its light blinking,
 ##   then climbs away for DRONE_LINGER seconds after it ends.
 ## - Rocket Jump: the pack on your back while armed; a rocket jump fires its flames and it goes.

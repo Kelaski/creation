@@ -9,7 +9,7 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray", &"self_kill",
+	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray", &"inspect", &"self_kill",
 ]
 ## Actions only dev builds have (DevBalance.enabled): a live build never lists them.
 const DEV_ACTIONS: Array[StringName] = [&"self_kill"]
@@ -17,7 +17,7 @@ const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
 	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
-	&"loadout": "Loadout (while dead)", &"spray": "Spray", &"self_kill": "Kill yourself (dev)",
+	&"loadout": "Loadout (while dead)", &"spray": "Spray", &"inspect": "Inspect weapon", &"self_kill": "Kill yourself (dev)",
 }
 const MOUSE_NAMES: Dictionary = {
 	MOUSE_BUTTON_LEFT: "Left mouse", MOUSE_BUTTON_RIGHT: "Right mouse", MOUSE_BUTTON_MIDDLE: "Middle mouse",
@@ -28,11 +28,20 @@ const SENS_MIN: float = 0.01
 const SENS_MAX: float = 1.0
 const ADS_MIN: float = 0.1
 const ADS_MAX: float = 2.0
-const FOV_MIN: float = 80.0
-const FOV_MAX: float = 120.0
+## World FOV: horizontal degrees at 16:9 (docs/decisions/2026-12-14-fov-horizontal.md). Wider screens
+## see more to the sides, so the camera itself takes vertical_fov(fov).
+const FOV_MIN: float = 90.0
+const FOV_MAX: float = 130.0
+const FOV_ASPECT: float = 16.0 / 9.0
 ## Weapon FOV: your gun's own vertical FOV, whatever the world's (docs/decisions/2026-12-03-fov.md).
-const WEAPON_FOV_MIN: float = 60.0
-const WEAPON_FOV_MAX: float = 110.0
+## `weapon_fov` is the vertical degrees the gun is drawn with; the setting the player sees and the file
+## holds is horizontal at 16:9, `weapon_fov_h`: 60 to 90 (docs/decisions/2026-12-14-view-model-hold.md).
+const WEAPON_FOV_H_MIN: float = 60.0
+const WEAPON_FOV_H_MAX: float = 90.0
+const WEAPON_FOV_H_DEFAULT: float = 70.0
+const WEAPON_FOV_MIN: float = 35.9834  ## vertical_fov(WEAPON_FOV_H_MIN)
+const WEAPON_FOV_MAX: float = 58.7155  ## vertical_fov(WEAPON_FOV_H_MAX)
+const WEAPON_FOV_DEFAULT: float = 42.9957  ## vertical_fov(WEAPON_FOV_H_DEFAULT)
 ## Frame-rate cap (a slider): 0 is no cap, otherwise FPS_MIN..FPS_MAX frames per second.
 ## Crosshair (CS2's set: docs/decisions/2026-12-03-ui-modern.md), in Crosshair.Style order.
 const CROSSHAIR_STYLES: PackedStringArray = [
@@ -94,6 +103,14 @@ const CROSSHAIR_CODE_PREFIX: String = "XH1-"
 const FPS_MIN: int = 30
 const FPS_MAX: int = 360
 const SCALE_MIN: float = 0.5
+## The lamps' shadow texture, and how its quarters are cut up. Godot's own cut (bigger places for near lamps)
+## runs out of places at night, and 4.7 then draws such a lamp's shadow again every frame, moving or not.
+## Equal places never do: Low takes those, in a texture big enough that none is smaller than before.
+const LAMP_SHADOW_SIZES: Array[int] = [4096, 4096, 8192]
+const LAMP_SHADOW_PLACES: Array[Array] = [
+	[Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16],
+	[Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64],
+]
 ## Shadow quality presets (low, medium, high): shadow atlas size and soft-shadow filter. Medium is
 ## Godot's default, what the game looked like before this setting existed.
 const SHADOW_SIZES: Array[int] = [2048, 4096, 8192]
@@ -115,8 +132,10 @@ static var ads_sensitivity: float = 1.0  ## multiplier while aiming
 static var invert_y: bool = false
 static var toggle_crouch: bool = false
 static var manual_wallrun: bool = false
-static var fov: float = 100.0
-static var weapon_fov: float = 100.0
+static var fov: float = 120.0  ## horizontal at 16:9; the camera takes vertical_fov(fov)
+static var weapon_fov: float = vertical_fov(WEAPON_FOV_H_DEFAULT)  ## vertical; only used at the hip
+static var sprint_fov: bool = true  ## the view widens with speed
+static var camera_motion: float = 1.0  ## 0..1: how much the view leans and dips
 static var window_mode: int = 0  ## VideoQuality.WINDOW_MODES: windowed, borderless, exclusive
 static var monitor: int = -1  ## the screen to show on; -1 wherever the window is
 static var vsync: bool = true
@@ -136,6 +155,7 @@ static var show_sprays: bool = true  ## other players' sprays (your own always s
 static var show_speedometer: bool = true  ## the speed readout above the health panel
 static var damage_number_size: float = DAMAGE_NUMBER_SIZE_DEFAULT
 static var name_tag_size: float = NAME_TAG_SIZE_DEFAULT
+static var censor_blood: bool = false  ## the blood of the dead is white (Gore)
 static var show_debug_stats: bool = false  ## the debug statistics overlay (F3 flips it too)
 static var minimap_show: bool = true
 static var minimap_size: float = 1.0  ## times Minimap.BASE_SIZE
@@ -190,7 +210,9 @@ static func value(setting: StringName) -> Variant:
 		&"toggle_crouch": return toggle_crouch
 		&"manual_wallrun": return manual_wallrun
 		&"fov": return fov
-		&"weapon_fov": return weapon_fov
+		&"weapon_fov_h": return horizontal_fov(weapon_fov)
+		&"camera_motion": return camera_motion
+		&"sprint_fov": return sprint_fov
 		&"window_mode": return window_mode
 		&"monitor": return monitor
 		&"vsync": return vsync
@@ -208,6 +230,7 @@ static func value(setting: StringName) -> Variant:
 		&"show_speedometer": return show_speedometer
 		&"damage_number_size": return damage_number_size
 		&"name_tag_size": return name_tag_size
+		&"censor_blood": return censor_blood
 		&"show_debug_stats": return show_debug_stats
 		&"minimap_show": return minimap_show
 		&"minimap_size": return minimap_size
@@ -259,7 +282,9 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"toggle_crouch": toggle_crouch = bool(v)
 		&"manual_wallrun": manual_wallrun = bool(v)
 		&"fov": fov = float(v)
-		&"weapon_fov": weapon_fov = float(v)
+		&"weapon_fov_h": weapon_fov = vertical_fov(float(v))
+		&"camera_motion": camera_motion = float(v)
+		&"sprint_fov": sprint_fov = bool(v)
 		&"window_mode": window_mode = clampi(int(v), 0, VideoQuality.WINDOW_MODES.size() - 1)
 		&"monitor": monitor = maxi(int(v), -1)
 		&"vsync": vsync = bool(v)
@@ -277,6 +302,7 @@ static func set_value(setting: StringName, v: Variant) -> void:
 		&"show_speedometer": show_speedometer = bool(v)
 		&"damage_number_size": damage_number_size = clampf(float(v), DAMAGE_NUMBER_SIZE_MIN, DAMAGE_NUMBER_SIZE_MAX)
 		&"name_tag_size": name_tag_size = clampf(float(v), NAME_TAG_SIZE_MIN, NAME_TAG_SIZE_MAX)
+		&"censor_blood": censor_blood = bool(v)
 		&"show_debug_stats": show_debug_stats = bool(v)
 		&"minimap_show": minimap_show = bool(v)
 		&"minimap_size": minimap_size = clampf(float(v), MINIMAP_SIZE_MIN, MINIMAP_SIZE_MAX)
@@ -320,13 +346,13 @@ static func set_value(setting: StringName, v: Variant) -> void:
 const DEFAULTS: Dictionary = {
 	&"sensitivity": 0.10, &"ads_sensitivity": 1.0, &"invert_y": false,
 	&"toggle_crouch": false, &"manual_wallrun": false,
-	&"fov": 100.0, &"weapon_fov": 100.0,
+	&"fov": 120.0, &"weapon_fov_h": WEAPON_FOV_H_DEFAULT, &"sprint_fov": true, &"camera_motion": 1.0,
 	&"window_mode": 0, &"monitor": -1, &"vsync": true, &"max_fps": 0, &"render_scale": 1.0,
 	&"ui_scale": 1.0, &"shadows": 1, &"antialiasing": 3, &"upscaler": 0, &"brightness": 1.0,
 	&"glow": true, &"ssao": 1,
 	&"show_sprays": true, &"show_speedometer": true,
 	&"damage_number_size": DAMAGE_NUMBER_SIZE_DEFAULT, &"name_tag_size": NAME_TAG_SIZE_DEFAULT,
-	&"show_debug_stats": false,
+	&"censor_blood": false, &"show_debug_stats": false,
 	&"minimap_show": true, &"minimap_size": 1.0, &"minimap_zoom": 1.0, &"minimap_rotate": true,
 	&"minimap_centered": true, &"minimap_icon_scale": 1.0, &"minimap_shape": 0, &"minimap_opacity": 0.9,
 	&"volume_master": 1.0, &"volume_sfx": 1.0, &"volume_music": 1.0,
@@ -406,6 +432,15 @@ static func apply_crosshair_code(code: String) -> bool:
 	return true
 
 
+## The vertical degrees (what Camera3D takes) of `horizontal` degrees at 16:9.
+static func vertical_fov(horizontal: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(horizontal) * 0.5) / FOV_ASPECT))
+
+
+static func horizontal_fov(vertical: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(vertical) * 0.5) * FOV_ASPECT))
+
+
 ## The game's start: read the file (a missing one leaves the defaults) and apply everything.
 static func load_and_apply() -> void:
 	load_file()
@@ -423,8 +458,15 @@ static func load_file() -> void:
 	invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 	toggle_crouch = bool(cfg.get_value("controls", "toggle_crouch", toggle_crouch))
 	manual_wallrun = bool(cfg.get_value("controls", "manual_wallrun", manual_wallrun))
-	fov = float(cfg.get_value("video", "fov", fov))
-	weapon_fov = float(cfg.get_value("video", "weapon_fov", weapon_fov))
+	if cfg.has_section_key("video", "fov_horizontal"):
+		fov = float(cfg.get_value("video", "fov_horizontal"))
+	elif cfg.has_section_key("video", "fov"):  # files from before 2026-12-14 hold vertical degrees
+		fov = roundf(horizontal_fov(float(cfg.get_value("video", "fov"))))
+	# "weapon_fov" and "weapon_fov_horizontal", in older files, were for a gun held much closer: ignored.
+	if cfg.has_section_key("video", "gun_fov_horizontal"):
+		weapon_fov = vertical_fov(float(cfg.get_value("video", "gun_fov_horizontal")))
+	camera_motion = float(cfg.get_value("video", "camera_motion", camera_motion))
+	sprint_fov = bool(cfg.get_value("video", "sprint_fov", sprint_fov))
 	# Files from before window modes hold only "fullscreen" (borderless).
 	var old_full: bool = bool(cfg.get_value("video", "fullscreen", false))
 	window_mode = int(cfg.get_value("video", "window_mode", 1 if old_full else window_mode))
@@ -445,6 +487,7 @@ static func load_file() -> void:
 	show_speedometer = bool(cfg.get_value("video", "show_speedometer", show_speedometer))
 	damage_number_size = float(cfg.get_value("video", "damage_number_size", damage_number_size))
 	name_tag_size = float(cfg.get_value("video", "name_tag_size", name_tag_size))
+	censor_blood = bool(cfg.get_value("video", "censor_blood", censor_blood))
 	show_debug_stats = bool(cfg.get_value("video", "show_debug_stats", show_debug_stats))
 	minimap_show = bool(cfg.get_value("minimap", "show", minimap_show))
 	minimap_size = float(cfg.get_value("minimap", "size", minimap_size))
@@ -504,8 +547,10 @@ static func save() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "toggle_crouch", toggle_crouch)
 	cfg.set_value("controls", "manual_wallrun", manual_wallrun)
-	cfg.set_value("video", "fov", fov)
-	cfg.set_value("video", "weapon_fov", weapon_fov)
+	cfg.set_value("video", "fov_horizontal", fov)
+	cfg.set_value("video", "gun_fov_horizontal", horizontal_fov(weapon_fov))
+	cfg.set_value("video", "camera_motion", camera_motion)
+	cfg.set_value("video", "sprint_fov", sprint_fov)
 	cfg.set_value("video", "window_mode", window_mode)
 	cfg.set_value("video", "monitor", monitor)
 	cfg.set_value("video", "vsync", vsync)
@@ -524,6 +569,7 @@ static func save() -> void:
 	cfg.set_value("video", "show_speedometer", show_speedometer)
 	cfg.set_value("video", "damage_number_size", damage_number_size)
 	cfg.set_value("video", "name_tag_size", name_tag_size)
+	cfg.set_value("video", "censor_blood", censor_blood)
 	cfg.set_value("video", "show_debug_stats", show_debug_stats)
 	cfg.set_value("minimap", "show", minimap_show)
 	cfg.set_value("minimap", "size", minimap_size)
@@ -570,6 +616,7 @@ static func clamp_values() -> void:
 	ads_sensitivity = clampf(ads_sensitivity, ADS_MIN, ADS_MAX)
 	fov = clampf(fov, FOV_MIN, FOV_MAX)
 	weapon_fov = clampf(weapon_fov, WEAPON_FOV_MIN, WEAPON_FOV_MAX)
+	camera_motion = clampf(camera_motion, 0.0, 1.0)
 	render_scale = clampf(render_scale, SCALE_MIN, 1.0)
 	ui_scale = clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
 	for k: StringName in SCREEN_SIZES:
@@ -628,7 +675,10 @@ static func apply_video() -> void:
 	apply_ui_scale()
 	if not root.size_changed.is_connected(apply_ui_scale):
 		root.size_changed.connect(apply_ui_scale)
-	root.positional_shadow_atlas_size = SHADOW_SIZES[shadows]
+	root.positional_shadow_atlas_size = LAMP_SHADOW_SIZES[shadows]
+	for quarter: int in 4:
+		root.set_positional_shadow_atlas_quadrant_subdiv(quarter, LAMP_SHADOW_PLACES[0 if shadows == 0 else 1][quarter])
+	MoverShadows.refresh(root.get_tree())
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[shadows], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)
 	RenderingServer.positional_soft_shadow_filter_set_quality(SHADOW_FILTERS[shadows] as RenderingServer.ShadowQuality)

@@ -4,14 +4,16 @@ class_name PropertyEntry
 var _path: String
 var node: Node
 var property: String
+# [creation patch] `property` parsed once: set_indexed() and get_indexed() parse a String every call
+var _property_path: NodePath
 
 static var _logger := NetfoxLogger._for_netfox("PropertyEntry")
 
 func get_value() -> Variant:
-	return node.get_indexed(property)
+	return node.get_indexed(_property_path)
 
 func set_value(value):
-	node.set_indexed(property, value)
+	node.set_indexed(_property_path, value)
 
 func is_valid() -> bool:
 	if not node or not is_instance_valid(node):
@@ -29,6 +31,7 @@ static func parse(root: Node, path: String) -> PropertyEntry:
 	var result = PropertyEntry.new()
 	result.node = root.get_node(NodePath(path))
 	result.property = path.erase(0, path.find(":") + 1)
+	result._property_path = NodePath(result.property)
 	result._path = path
 	return result
 
