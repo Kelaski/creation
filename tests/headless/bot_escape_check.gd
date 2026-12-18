@@ -10,7 +10,10 @@ const LOBBY_SCRIPT: GDScript = preload("res://net/lobby.gd")
 const PORT: int = 27465
 ## HouseNorth's upper floor, where a bot was seen wandering for a whole match.
 const TRAPS: Array[Vector3] = [Vector3(1.6, 4.1, 25.5)]
-const ESCAPE_SECONDS: float = 20.0
+## The far end of a long upper floor whose only way out is a window at its other end: always tried,
+## counted with the sampled places (getting through the window can take a few goes).
+const FAR_ENDS: Array[Vector3] = [Vector3(22.2, 4.4, -10.6), Vector3(23.6, 4.4, -9.0)]
+const ESCAPE_SECONDS: float = 30.0
 ## Other cut-off places are sampled from the routes themselves: this many, each tried.
 const SAMPLES: int = 6
 ## ...inside the small arena's walls (m from the middle): the scenery beyond them has routes too,
@@ -63,9 +66,9 @@ func _run() -> void:
 	var fm: FfaMatch = map.get_node(^"FfaMatch")
 	while fm.state.phase != FfaRound.Phase.LIVE:
 		await get_tree().physics_frame
-	var places: Array[Vector3] = TRAPS.duplicate()
+	var places: Array[Vector3] = TRAPS + FAR_ENDS
 	var tries: int = 0
-	while places.size() < TRAPS.size() + SAMPLES and tries < 4000:
+	while places.size() < TRAPS.size() + FAR_ENDS.size() + SAMPLES and tries < 4000:
 		tries += 1
 		var at: Vector3 = nav.random_point()
 		if not nav.on_mainland(at) and at.y < 7.0 and maxf(absf(at.x), absf(at.z)) < PLAY_HALF and places.all(func(p: Vector3) -> bool: return p.distance_to(at) > 6.0):
