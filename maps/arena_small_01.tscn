@@ -580,7 +580,7 @@ transform = Transform3D(0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, 0.173648, 
 transform = Transform3D(-0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866025, -24.6, 0.01, -20.2)
 
 [node name="WalkBreakA" parent="Props" instance=ExtResource("r56")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0.15, 4.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.35, 0.15, 4.5)
 
 [node name="WalkBreakB" parent="Props" instance=ExtResource("r56")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.5, 0.15, -4.5)
