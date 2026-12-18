@@ -227,7 +227,7 @@ def billboard():
     sweep_tube("Conduit", smooth_path([(-0.47, 1.49, 0.44), (-0.47, 1.95, 0.44), (-0.47, 2.04, 0.53), (-0.47, 2.2, 0.535), (-0.46, 2.3, 0.5), (-0.4, 2.4, 0.3), (-0.12, 2.48, 0.215), (-0.04, 2.6, 0.206), (-0.04, 3.2, 0.206), (-0.04, 6.6, 0.206)]), 0.013, "rb_zinc", 12)
     for y in (3.0, 4.2, 5.4, 6.5):
         rb("ConduitClip", -0.062, -0.018, y - 0.012, y + 0.012, 0.188, 0.2255, 0.004, "rb_iron")
-    noback(text_mesh("BackText", "YOU'RE BEHIND THE SIGN", 0.2, lambda u, v, w: (1.9 + u, 1.2 + v, 0.4012 + w), 0.0135, "rb_red", bold=0.02))
+    noback(text_mesh("BackText", "YOU'RE BEHIND THE SIGN", 0.2, lambda u, v, w: (1.888 + u, 1.2 + v, 0.4012 + w), 0.0215, "rb_red", bold=0.02))
     # --- the paper comes off the face at its corners ----------------------------------------------------------------------------------------
     paper_flap(BX, BY1, -1, -1, 0.7, 0.42, 5, old="rb_old2", lift=0.16)
     paper_flap(-BX, BY0, 1, 1, 0.5, 0.42, 9, old="rb_old", lift=0.16)

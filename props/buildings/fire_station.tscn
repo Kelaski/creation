@@ -11,7 +11,7 @@
 [ext_resource type="PackedScene" path="res://props/interior/fridge_c.tscn" id="f_fridge_c"]
 [ext_resource type="PackedScene" path="res://props/interior/teacher_desk.tscn" id="f_teacher_desk"]
 [ext_resource type="PackedScene" path="res://props/interior/bookcase.tscn" id="f_bookcase"]
-[ext_resource type="PackedScene" path="res://props/interior/shelf_looted.tscn" id="f_shelf_looted"]
+[ext_resource type="PackedScene" path="res://props/interior/shelf_looted_b.tscn" id="f_shelf_looted_b"]
 
 [node name="fire_station" type="Node3D"]
 script = ExtResource("1_bld")
@@ -70,8 +70,8 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.49, 8, -3.2)
 [node name="BookcaseOffice1" parent="Furniture" instance=ExtResource("f_bookcase")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.49, 8, -1.1)
 
-[node name="ShelfStore" parent="Furniture" instance=ExtResource("f_shelf_looted")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.41, 8, -3.7)
+[node name="ShelfStore" parent="Furniture" instance=ExtResource("f_shelf_looted_b")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2.41, 8, -3.7)
 
 [node name="Lights" type="Node3D" parent="."]
 

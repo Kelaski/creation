@@ -77,11 +77,9 @@ def gate():
         gt_sheet(x0 + 0.05, x1 - 0.05, 0.3, 5.6, "gt_sh" if s < 0 else "gt_sh2", 3 + s)
         for (y, h) in ((0.3, 0.07), (2.95, 0.062), (5.6, 0.07)):
             o = rb("DoorRail", x0 + 0.015, x1 - 0.015, y - h, y + h, -0.056, 0.056, 0.012, "gt_fr")
-            rust_on(o, "gt_fr", 14 + y + s, 0.22, k=3, L=0.24)
             noback(o)                   # the side that faces away from the town is never seen
         for xx in (x0 + 0.055, x1 - 0.055) + ((x0 + 1.95, x1 - 1.95) if s > 0 else (x0 + 1.95, x1 - 1.95)):
             o = rb("DoorStile", xx - 0.05, xx + 0.05, 0.24, 5.66, -0.0625, 0.0625, 0.012, "gt_fr")
-            rust_on(o, "gt_fr", 37 + xx, 0.25, k=3, L=0.28)
             noback(o)
         # kick plate with hazard stripes worn through
         o = rb("KickPlate", x0 + 0.1, x1 - 0.1, 0.42, 0.9, -0.073, -0.04, 0.004, "gt_blk")

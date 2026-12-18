@@ -338,7 +338,7 @@ def wardrobe():
             slab("Card", rrect(mid - 0.098, mid + 0.098, 0.557, 0.623, 0.003, 1), pl, 0.018, 0.0295, "wa_paper")
             text_mesh("CardText", "HOLLIS" if s > 0 else "RUIZ", 0.036, lambda u, v, w: pl(mid + rd * u, 0.589 + v, 0.029 + w), 0.0066, "wa_black", bold=0.015, res=1)
     door(1, 0, 3)
-    door(-1, 10.5, 7)
+    door(-1, 6.0, 7)
     # --- on top
     hose_roll((0.36, 1.9845, 0.02), 130)
     with sub((-0.4, 1.9845, 0.03), yaw=9):       # a box of lost gloves, its flaps open

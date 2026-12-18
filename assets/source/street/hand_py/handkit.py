@@ -210,6 +210,20 @@ def rust_on(o, base, seed, level=0.3, low=None, k=4.0, L=0.085, stain="stain", r
     paint_rules(o, [(stain, lambda p, n: f(p, 0.1), [base]), (rust, lambda p, n: f(p, 0.0), [base, stain])])
 
 
+def resharp(o, angle=45.0, thin=0.0012):
+    """Hard edges by angle, but never at a sliver left by a paint cut: its own tilt means nothing."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.0002)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        sliver = any(2 * f.calc_area() / max(1e-9, max(x.calc_length() for x in f.edges)) < thin for f in e.link_faces)
+        e.smooth = len(e.link_faces) == 2 and (sliver or e.calc_face_angle(0.0) < math.radians(angle))
+    bm.to_mesh(o.data)
+    bm.free()
+
+
 def fine(o, f, L=0.02, reach=0.06):
     """Splits the mesh finer where |f(p)| < reach, so a thin painted line there comes out true."""
     bm = bmesh.new()

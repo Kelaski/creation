@@ -70,7 +70,7 @@ def teacher_desk():
     for s, names in ((-1, ("OUT", "WAY OUT", "SNACKS")), (1, ("LIES", "BILLS", "NAPS"))):
         x0, x1 = (0.36, 0.715) if s > 0 else (-0.715, -0.36)
         for k, (y0, y1) in enumerate(((0.1, 0.375), (0.39, 0.53), (0.545, 0.68))):
-            dz = 0.23 if (s, k) == (1, 1) else 0.0
+            dz = 0.19 if (s, k) == (1, 1) else 0.0
             front(x0, x1, y0, y1, 0.3445 + dz, names[k], 0.0)
             if dz:                                                     # the open drawer: a real tray with folders
                 a0, a1, b0, b1, z0, z1 = x0 + 0.02, x1 - 0.02, y0 + 0.015, y1 - 0.02, 0.3, 0.34 + dz

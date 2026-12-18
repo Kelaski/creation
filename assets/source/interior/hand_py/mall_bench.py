@@ -49,6 +49,7 @@ def mall_bench():
         densify(o, 0.09)
         ends = [("mb_wl", lambda p, n_: (p.x - x1 + 0.055 if jag1 else x0 + 0.055 - p.x) + 0.03 * N3(p, 30, seed), ["mb_w"])] if (jag0 or jag1) else []
         paint_rules(o, ends + [("mb_wl", lambda p, n_: 0.6 * N3((p.x * 0.14, p.y, p.z), 9, 90 + seed) + 0.2 * N3(p, 18, 3) - 0.33 + 0.12 * (n_.y > 0.7) - 0.18 * abs(p.x), ["mb_w"]), ("mb_wd", lambda p, n_: N3((p.x * 0.07, p.y, p.z), 24, 20 + seed) - 0.42, ["mb_w"])])
+        resharp(o, 50.0)
     for k in range(n):
         j = r.uniform(-0.006, 0.006)
         if k == 3:                                               # snapped: the left half hangs, the right is a stub
