@@ -148,6 +148,7 @@ func _ready() -> void:
 	_cloud.multimesh.mesh = ball
 	_cloud.multimesh.instance_count = max_drops
 	_cloud.multimesh.visible_instance_count = 0
+	MoverShadows.want(_cloud, true)
 	add_child(_cloud)
 
 

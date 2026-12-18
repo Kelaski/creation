@@ -69,6 +69,7 @@ func setup(source: MeshInstance3D, material: Material, pose: PackedByteArray, wi
 	body_mesh = MeshInstance3D.new()
 	body_mesh.mesh = source.mesh if gone.is_empty() else Gore.mesh_without(source.mesh, source.skin, from, gone)
 	body_mesh.skin = source.skin
+	MoverShadows.want(body_mesh, true)
 	skeleton.add_child(body_mesh)
 	body_mesh.skeleton = ^".."
 	for i: int in source.mesh.get_surface_count():

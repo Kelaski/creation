@@ -57,6 +57,7 @@ in the same commit.
 - [`2026-12-11-training-lobby-news`](2026-12-11-training-lobby-news.md): Training, a tidier lobby and the news window
 - [`2026-12-10-hud-weapon-tweaks`](2026-12-10-hud-weapon-tweaks.md): Reload ring, scope dot, hand color, sniper trail, Cooldown on Kill
 - [`2026-12-08-video-settings`](2026-12-08-video-settings.md): More video settings
+- [`2026-12-17-low-night-shadows`](2026-12-17-low-night-shadows.md): Shadow quality Low, moving things cast no shadow at night
 - [`2026-12-08-main-menu-play`](2026-12-08-main-menu-play.md): Main menu: one Play button
 - [`2026-12-04-menu-polish`](2026-12-04-menu-polish.md): Menu scrolling, US English, debug stats toggle
 - [`2026-12-04-hud-sounds-minimap`](2026-12-04-hud-sounds-minimap.md): Duration fill, placeholder sounds, Hider and Bubble on your own screen, minimap *(has replaced rows)*

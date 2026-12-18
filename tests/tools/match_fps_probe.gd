@@ -4,7 +4,8 @@ extends Node
 ## The other nine are the lobby's bots, so the branch needs them (PR 80); without them you run alone.
 ## Your player runs a loop of the small map's streets, jumps, and fires bursts. Needs a real GPU.
 ##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|medium|large]
-##       [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>]
+##       [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
+## --plain leaves out the render times: reading them makes a separate render thread wait every frame.
 ## Prints "MATCHFPS" lines: the frame times, what netfox, the GPU and the renderer's own CPU work take
 ## of them, draw calls and the slowest frames. --ab turns each named part off and on again every
 ## AB_S seconds in the same match and reports both halves: what that part costs (see _toggle).
@@ -70,7 +71,7 @@ func _ready() -> void:
 	if not await _until(func() -> bool: return _me() != null and not _main.loading_shown(), 60.0):
 		return _quit("the match never started")
 	var vp: Viewport = get_viewport()
-	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), not _opts.has("plain"))
 	NetworkTime.before_tick_loop.connect(func() -> void: _loop_us = Time.get_ticks_usec())
 	NetworkTime.after_tick_loop.connect(func() -> void: _netfox_us += Time.get_ticks_usec() - _loop_us)
 	NetworkTime.before_tick.connect(_before_tick)
@@ -114,6 +115,12 @@ func _me() -> Player:
 	return m.local_player() if m != null and m.is_inside_tree() else null
 
 
+## On the render thread, once a frame is really drawn.
+func _on_drawn() -> void:
+	if _recording:
+		_drawn += 1
+
+
 # ---- Your player
 
 func _process(delta: float) -> void:
@@ -121,10 +128,11 @@ func _process(delta: float) -> void:
 	if _recording:
 		var vp: RID = get_viewport().get_viewport_rid()
 		_frames.append(PackedFloat32Array([now / 1000000.0, (now - _last_us) / 1000.0, _netfox_us / 1000.0,
-				RenderingServer.viewport_get_measured_render_time_gpu(vp),
-				RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), _ticks]))
+				0.0 if _opts.has("plain") else RenderingServer.viewport_get_measured_render_time_gpu(vp),
+				0.0 if _opts.has("plain") else RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+				0 if _opts.has("plain") else RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), _ticks]))
 	_last_us = now
+	RenderingServer.request_frame_drawn_callback(_on_drawn)
 	_netfox_us = 0
 	_ticks = 0
 	if _server:
@@ -161,6 +169,7 @@ func _before_tick(_delta: float, _tick: int) -> void:
 
 func _record(seconds: float) -> void:
 	_frames = []
+	_drawn = 0
 	_recording = true
 	await _wait(seconds)
 	_recording = false
@@ -217,9 +226,14 @@ func _toggle(what: String, on: bool) -> void:
 		print("MATCHFPS   nothing is called ", pattern)
 
 
+var _drawn: int = 0  ## frames the renderer finished since recording began
+
+
 func _report(title: String, rows: Array[PackedFloat32Array]) -> void:
 	if rows.is_empty():
 		return
+	if title == "match":
+		print("MATCHFPS drawn: the renderer finished %d of the game's %d frames" % [_drawn, rows.size()])
 	var ms: PackedFloat32Array = []
 	for r: PackedFloat32Array in rows:
 		ms.append(r[1])
