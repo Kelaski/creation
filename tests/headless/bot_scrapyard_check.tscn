@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/bot_scrapyard_check.gd" id="1"]
+
+[node name="BotScrapyardCheck" type="Node"]
+script = ExtResource("1")
