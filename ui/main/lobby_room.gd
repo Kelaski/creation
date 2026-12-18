@@ -531,7 +531,7 @@ func _build_bot_row() -> void:
 func _build_robot_row() -> void:
 	var row := HBoxContainer.new()
 	row.name = "RobotRow"
-	row.add_theme_constant_override(&"separation", 4)
+	row.add_theme_constant_override(&"separation", 8)
 	var label := Label.new()
 	label.text = "Difficulty"
 	label.custom_minimum_size.x = 100.0
