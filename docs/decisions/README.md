@@ -19,6 +19,7 @@ in the same commit.
 - [`2026-12-03-releases`](2026-12-03-releases.md): Public repo and releases
 
 ## Art direction, style and models
+- [`2026-12-18-lighting-look`](2026-12-18-lighting-look.md): Lighting look A (saturation and contrast per time of day, Godot 4.8 extras off)
 - [`2026-12-13-art-direction`](2026-12-13-art-direction.md): Art direction
 - [`2026-12-13-weapon-rebuilds`](2026-12-13-weapon-rebuilds.md): Weapon rebuilds, one at a time (shader, wear, hollow parts)
 - [`2026-12-11-selfie-statue`](2026-12-11-selfie-statue.md): Selfie statue

@@ -64,6 +64,9 @@ const MIN_AMBIENT_LUMINANCE: float = 0.22
 @export_range(0.1, 4.0) var fog_curve: float = 0.6
 @export_range(0.0, 2.0) var glow_intensity: float = 0.3
 @export_range(0.0, 4.0) var exposure: float = 1.0
+## Over the whole picture: 1 leaves the colors as drawn.
+@export_range(0.5, 1.5) var saturation: float = 1.0
+@export_range(0.5, 1.5) var contrast: float = 1.0
 
 @export_group("Light groups")
 ## Multipliers on each light's own energy; 0 switches the group off (hidden lights cost nothing).

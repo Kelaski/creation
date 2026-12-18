@@ -22,7 +22,7 @@ extends Resource
 ## Every TimeOfDay value that blends: floats lerp, colors lerp (bools switch halfway).
 const BLEND_FLOATS: PackedStringArray = ["sky_curve", "cloud_cover", "stars", "disk_size", "disk_glow",
 		"skyline_windows", "light_energy", "shadow_opacity", "ambient_energy", "fog_begin", "fog_end",
-		"fog_curve", "glow_intensity", "exposure", "interior_level", "street_level", "neon_level"]
+		"fog_curve", "glow_intensity", "exposure", "saturation", "contrast", "interior_level", "street_level", "neon_level"]
 const BLEND_COLORS: PackedStringArray = ["sky_top", "sky_horizon", "sky_ground", "cloud_light",
 		"cloud_shade", "disk_color", "skyline_color", "light_color", "ambient_color", "fog_color"]
 

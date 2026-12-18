@@ -10,7 +10,7 @@ finishes it. Each item names the decision file that says what to build.
 3. [x] Horizontal FOV and camera effects for speed (`2026-12-14-fov-horizontal.md`)
 
 ## Art
-1. [ ] Punchier lighting by day and at dusk; the cartoon shader for weapons (`2026-12-13-art-direction.md`)
+1. [x] Punchier lighting by day and at dusk; the cartoon shader for weapons (`2026-12-13-art-direction.md`, `2026-12-18-lighting-look.md`)
 2. [x] Weapons redone one per round, with placed wear and the view / world model split (`2026-12-13-weapon-rebuilds.md`)
 3. [ ] Once the new guns and their animations are finished: redo every gun's hold, sprint pose, reload fit and kick on screen (`2026-12-14-view-model-hold.md`, with the fixes listed at its end)
 4. [ ] Painted wear on flat-painted props and cars
