@@ -360,7 +360,7 @@ func view_for(tick: int, is_host: bool) -> int:
 	if is_host:
 		return _view_now if RemoteView.shown_tick >= 0.0 and _view_now >= 0 else tick
 	if _shown_to >= 0:
-		return _view_now
+		return mini(_view_now, tick)  # just joined, the host's newest state can be ahead of our clock
 	var sync := get_parent().get_node_or_null(^"RollbackSynchronizer") as RollbackSynchronizer
 	return sync.get_last_known_state() if sync != null else tick  # nobody else here yet
 

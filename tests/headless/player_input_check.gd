@@ -37,6 +37,7 @@ func _ready() -> void:
 	test_shown_tick_follows_newest_state()
 	test_shown_tick_follows_last_received()
 	test_shown_tick_not_past_now()
+	test_joiner_view_not_past_its_tick()
 	test_shown_view_interpolates()
 	test_joiner_view_is_shown_view()
 	test_ticks_only_in_the_tree()
@@ -206,6 +207,17 @@ func test_shown_tick_not_past_now() -> void:
 	var p := _fresh()
 	p.note_shown(120, 110)
 	_check(p.shown_view(1.0) == 110, "view never past the current tick (got %d)" % p.shown_view(1.0))
+
+
+## Right after joining, this game's clock can run a moment behind the host's: the newest host state is
+## then ahead of the tick being gathered. The view sent is that tick, never a later one.
+func test_joiner_view_not_past_its_tick() -> void:
+	var p := _fresh()
+	p.note_shown(280, 280)
+	p.note_shown(280, 280)
+	p._latch(false, false, false, false, Vector2.ZERO)
+	_check(p.view_for(279, false) == 279, "a joiner's view is never past the tick it gathers (got %d)" % p.view_for(279, false))
+	_check(p.view_for(281, false) == 280, "an older view is sent as it is (got %d)" % p.view_for(281, false))
 
 
 func test_shown_view_interpolates() -> void:
