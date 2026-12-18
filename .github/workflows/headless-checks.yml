@@ -1,4 +1,4 @@
-# Runs the headless Godot checks on Linux (tools/setup_godot_linux.sh installs Godot 4.7.2).
+# Runs the headless Godot checks on Linux (tools/setup_godot_linux.sh installs Godot 4.8).
 # Net checks use real ENet over localhost, so they run here too; Steam is not running, so only the
 # ENet paths are covered (steam_lobbies_check exercises the Steam-free logic).
 name: Headless checks
@@ -51,8 +51,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
-          path: ~/.local/godot-4.7.2
-          key: godot-4.7.2-linux
+          path: ~/.local/godot-4.8
+          key: godot-4.8-linux
       - name: Set up Godot
         run: bash tools/setup_godot_linux.sh
       - name: Headless checks
@@ -69,8 +69,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
-          path: ~/.local/godot-4.7.2
-          key: godot-4.7.2-linux
+          path: ~/.local/godot-4.8
+          key: godot-4.8-linux
       - name: Set up Godot
         run: bash tools/setup_godot_linux.sh
       - name: Net checks

@@ -5,9 +5,9 @@
 # net_check and lobby_net_check run only through run_net_check.sh.
 set -u
 cd "$(dirname "$0")/../.."
-# GODOT can point at the Godot 4.7.2 executable. Unset: the Windows build this project is made with,
+# GODOT can point at the Godot 4.8 executable. Unset: the Windows build this project is made with,
 # or else `godot` on the PATH (Linux, macOS).
-WIN_GODOT=$HOME/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64.exe
+WIN_GODOT=$HOME/Downloads/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win64.exe
 [ -x "$WIN_GODOT" ] && GODOT="${GODOT:-$WIN_GODOT}" || GODOT="${GODOT:-$(command -v godot4 || command -v godot)}"
 # Frames run as fast as the machine allows with a fixed step (--fixed-fps): the same ticks and
 # results as real time, many times faster. Checks of frame-rate behavior get their own simulated
