@@ -107,3 +107,4 @@ robot_edge_check 20
 bot_match_check 85
 bot_lobby_check 6
 bot_escape_check 40
+motion_trail_check 5

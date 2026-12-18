@@ -28,6 +28,7 @@ static func run(map: Node3D, spots: Array[Vector3], trace: bool = false) -> void
 	cam.add_child(props)
 	_add_guns(props)
 	_add_body(props)
+	_add_trails(rig)
 	var was: Camera3D = map.get_viewport().get_camera_3d()
 	cam.make_current()
 	var from: Array[Vector3] = _spread(spots)
@@ -39,6 +40,7 @@ static func run(map: Node3D, spots: Array[Vector3], trace: bool = false) -> void
 	for p: Vector3 in from:
 		for k: int in DIRECTIONS:
 			rig.global_transform = Transform3D(Basis(Vector3.UP, TAU * k / DIRECTIONS), p + Vector3.UP * EYE)
+			_lay_trails(rig)
 			await tree.process_frame
 			if not is_instance_valid(rig):
 				return  # the map went (we left)
@@ -89,6 +91,25 @@ static func _add_guns(parent: Node3D) -> void:
 		own.position = Vector3(-1.2 + 0.5 * i, 0.3, -2.5)
 		parent.add_child(own)
 		_view_model_look(own)
+
+
+## The two kinds of motion trail: in the world and in your own view (SwingTrail).
+static func _add_trails(rig: Node3D) -> void:
+	rig.add_child(MotionTrail.create(0.2, 1.0, Color.WHITE))
+	rig.add_child(MotionTrail.create(0.2, 1.0, Color.WHITE, true))
+	var own: MotionTrail = MotionTrail.create(0.2, 1.0, Color.WHITE, true, ViewModel.trail_material())
+	own.layers = ViewModel.VIEW_LAYER
+	own.extra_cull_margin = 16384.0
+	rig.add_child(own)
+
+
+## Lays them in front of the camera (they hold places in the world, so they don't turn with the rig).
+static func _lay_trails(rig: Node3D) -> void:
+	for n: Node in rig.get_children():
+		var t := n as MotionTrail
+		if t != null:
+			var eye: Transform3D = Transform3D.IDENTITY if t.layers == ViewModel.VIEW_LAYER else rig.global_transform
+			t.lay_line(eye * Vector3(-0.5, 0.0, -2.0), eye * Vector3(0.5, 0.0, -2.0))
 
 
 ## The first-person gun's layer and shader (as ViewModel draws your own).

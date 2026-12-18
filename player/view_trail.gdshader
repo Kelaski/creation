@@ -1,9 +1,9 @@
 shader_type spatial;
-// The bat's trail in your own view. Trail3D only records world points, so the trail is fed points in
-// the camera's space (it stays with your view while the swing dashes you): MODEL_MATRIX is the modelview.
+// Your own bat's trail. Its points are in the camera's space, not the world's, so it stays with your
+// view while the swing dashes you: MODEL_MATRIX is the modelview.
 render_mode blend_mix, depth_draw_never, unshaded, cull_disabled, shadows_disabled;
-#include "res://player/view_model.gdshaderinc"
-#include "trail_sketch.gdshaderinc"
+#include "view_model.gdshaderinc"
+#include "res://combat/motion_trail.gdshaderinc"
 varying vec3 at;
 
 void vertex() {
@@ -12,7 +12,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = trail_look(UV, TIME);
+	vec4 c = ribbon(UV);
 	ALBEDO = c.rgb;
 	ALPHA = c.a;
 	DEPTH = view_depth(at);

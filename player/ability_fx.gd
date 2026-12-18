@@ -30,7 +30,7 @@ const ECHOES: int = 2  ## fainter afterimages spaced along the path between star
 const STREAK_TIME: float = 1.95  ## s the streak lingers, so others can follow where they went
 const SPARKS_PER_M: float = 4.0  ## sparkles left hanging along the path
 const SPARK_TIME: float = 2.15
-const STREAK_RADIUS: float = 0.22
+const STREAK_WIDTH: float = 0.5  ## m
 const RING_TIME: float = 0.35
 const RING_SIZE: float = 2.2  ## m across when it's done
 const PHANTOM_FADE: float = 0.15  ## s the glow takes to come and go
@@ -193,42 +193,18 @@ func _afterimage(offset: Vector3, alpha: float, time: float) -> void:
 	spawned.emit("afterimage", copy)
 
 
-## A streak from where you were to where you are, thinning and fading.
+## A streak from where you were to where you are (a MotionTrail laid at once), fading.
 func _streak(from: Vector3, to: Vector3) -> void:
-	var d: Vector3 = to - from
-	var dist: float = d.length()
-	if dist < 0.01:
+	if from.distance_to(to) < 0.01:
 		return
-	var root := Node3D.new()
-	root.name = "WarpStreak"
-	root.top_level = true
-	var mi := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = STREAK_RADIUS * 0.35  # thin at the start, thick where you landed
-	c.bottom_radius = STREAK_RADIUS
-	c.height = 1.0
-	c.radial_segments = 10
-	c.rings = 1
-	mi.mesh = c
-	var mat := StandardMaterial3D.new()  # its own: it fades
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = Color(WARP_COLOR, 0.9)
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)  # the cylinder's +y along the root's -z
-	mi.position = Vector3(0.0, 0.0, -0.5)
-	root.add_child(mi)
-	add_child(root)
-	var dir: Vector3 = d / dist
-	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
-	root.global_transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1.0, 1.0, dist)), from)
-	var t: Tween = root.create_tween().set_parallel()
-	t.tween_property(mat, "albedo_color:a", 0.0, STREAK_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	t.tween_property(mi, "scale", Vector3(0.3, 1.0, 0.3), STREAK_TIME).set_ease(Tween.EASE_IN)
-	t.chain().tween_callback(root.queue_free)
-	spawned.emit("streak", root)
+	var trail: MotionTrail = MotionTrail.create(STREAK_WIDTH, STREAK_TIME, WARP_COLOR)
+	trail.name = "WarpStreak"
+	add_child(trail)
+	trail.lay_line(from, to)
+	var t: Tween = trail.create_tween()
+	t.tween_method(trail.set_strength, 1.0, 0.0, STREAK_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(trail.queue_free)
+	spawned.emit("streak", trail)
 
 
 ## Sparkles hanging along the path from `from` to `to`, drifting and fading.

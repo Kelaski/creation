@@ -135,6 +135,16 @@ func muzzle() -> Node3D:
 	return _model.get_node_or_null(^"Muzzle") as Node3D
 
 
+## The held gun's model (null if there is none).
+func gun() -> Node3D:
+	return _model
+
+
+## Seconds since the last bat swing began (INF with any other gun).
+func swing_age() -> float:
+	return _since_fire if _built == "bat" else INF
+
+
 ## The gun model's transform in this node's parent's space (the body's skeleton space).
 func gun_transform() -> Transform3D:
 	return transform * _model.transform if _model != null else transform
