@@ -37,6 +37,8 @@
 [ext_resource type="PackedScene" path="res://props/street/hydrant_b.tscn" id="r31b"]
 [ext_resource type="PackedScene" uid="uid://dpvm5h0bhbgn1" path="res://props/street/trash_can.tscn" id="r32"]
 [ext_resource type="PackedScene" path="res://props/street/dumpster.tscn" id="r33"]
+[ext_resource type="PackedScene" path="res://props/street/dumpster_b.tscn" id="r33b"]
+[ext_resource type="PackedScene" path="res://props/street/dumpster_c.tscn" id="r33c"]
 [ext_resource type="PackedScene" uid="uid://5ouomg8bau17" path="res://props/street/tree.tscn" id="r34"]
 [ext_resource type="PackedScene" uid="uid://dk2snkvqx33ka" path="res://props/street/rock.tscn" id="r35"]
 [ext_resource type="PackedScene" uid="uid://u6mvxmg1spl" path="res://props/street/bush.tscn" id="r36"]
@@ -331,7 +333,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0.15, -5.2)
 [node name="CarDrill" parent="Props" instance=ExtResource("r26c")]
 transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -22.5, 0, -27)
 
-[node name="DumpsterDrill" parent="Props" instance=ExtResource("r33")]
+[node name="DumpsterDrill" parent="Props" instance=ExtResource("r33c")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.2, 0, -19.15)
 
 [node name="HydrantDrillA" parent="Props" instance=ExtResource("r31")]
@@ -352,7 +354,7 @@ transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -10.6, 0, 
 [node name="TreeNorth" parent="Props" instance=ExtResource("r68")]
 transform = Transform3D(-0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.939693, -15, 0, -33)
 
-[node name="DumpsterLaundry" parent="Props" instance=ExtResource("r33")]
+[node name="DumpsterLaundry" parent="Props" instance=ExtResource("r33b")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.9, 0, -22.95)
 
 [node name="CarAlley" parent="Props" instance=ExtResource("r26")]
@@ -391,7 +393,7 @@ transform = Transform3D(-0.087156, 0, 0.996195, 0, 1, 0, -0.996195, 0, -0.087156
 [node name="CarScrap" parent="Props" instance=ExtResource("r26b")]
 transform = Transform3D(-0.642788, 0, 0.766044, 0, 1, 0, -0.766044, 0, -0.642788, -22.8, 0, 25.8)
 
-[node name="DumpsterGarage" parent="Props" instance=ExtResource("r33")]
+[node name="DumpsterGarage" parent="Props" instance=ExtResource("r33c")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -20.5, 0, 21.6)
 
 [node name="TreeScrap" parent="Props" instance=ExtResource("r69")]
@@ -403,7 +405,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 10.3)
 [node name="DumpsterMotelA" parent="Props" instance=ExtResource("r33")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.5, 0, 25)
 
-[node name="DumpsterMotelB" parent="Props" instance=ExtResource("r33")]
+[node name="DumpsterMotelB" parent="Props" instance=ExtResource("r33b")]
 transform = Transform3D(-0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, -0.990268, 12.1, 0, 25.3)
 
 [node name="CarMotel" parent="Props" instance=ExtResource("r23")]

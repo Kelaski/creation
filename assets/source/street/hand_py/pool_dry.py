@@ -171,7 +171,7 @@ def pool_dry():
     # --- the apron: flags over soil, some cracked through
     AX, AZ = BX + 0.3, BZ + 0.3
     for (x0, x1, z0, z1) in ((-AX - 0.88, AX + 0.88, -AZ - 0.88, -AZ + 0.02), (-AX - 0.88, AX + 0.88, AZ - 0.02, AZ + 0.88), (-AX - 0.88, -AX + 0.02, -AZ, AZ), (AX - 0.02, AX + 0.88, -AZ, AZ)):
-        rb("ApronBed", x0, x1, -0.05, 0.01, z0, z1, 0.004, "pl_soil")
+        rb("ApronBed", x0, x1, -0.05, -0.008, z0, z1, 0.004, "pl_soil")
     slabs, nx = [], 9
     W = (2 * AX + 1.8) / nx
     for i in range(nx):
@@ -184,7 +184,7 @@ def pool_dry():
         y = 0.035 + rnd.uniform(-0.007, 0.007)
         if j % 4 == 1:                  # broken across: two pieces, one sunk
             n = 7
-            cut = [(x0 + (x1 - x0) * (0.3 + 0.4 * i / n + (rnd.uniform(-0.05, 0.05) if 0 < i < n else 0)), z0 + (z1 - z0) * i / n) for i in range(n + 1)]
+            cut = [(x0 + (x1 - x0) * (0.3 + 0.4 * i / n + (rnd.uniform(-0.035, 0.035) if 0 < i < n else 0)), z0 + (z1 - z0) * i / n) for i in range(n + 1)]
             pl_slab("ApronSlab", [(x0, z1), (x0, z0)] + [(x - 0.007, z) for (x, z) in cut], -0.04, y, "pl_ap", j)
             pl_slab("ApronSlab", [(x1, z0), (x1, z1)] + [(x + 0.007, z) for (x, z) in cut[::-1]], -0.04, y - 0.011, "pl_ap", j + 40)
             weeds((cut[3][0], 0.01, cut[3][1]), 5, 0.2, 4600 + j, r=0.02)

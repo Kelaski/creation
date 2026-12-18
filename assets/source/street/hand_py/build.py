@@ -37,6 +37,13 @@ def _maker(n):
         for k, q in flat.items():
             if q > 0.5:
                 print("FLOAT-ZF GROUND %s %.1f cm2 level with the ground" % (k, q))
+        for q in (_os.environ.get("AT") or "").split():   # which parts are here? AT="x,y,z x,y,z" (a check names only the place)
+            c = [float(t) for t in q.split(",")]
+            for o in bpy.data.objects:
+                if o.type == "MESH" and o.data.vertices:
+                    B = [b2g(v.co) for v in o.data.vertices]
+                    if all(min(p[i] for p in B) - 0.03 <= c[i] <= max(p[i] for p in B) + 0.03 for i in range(3)):
+                        print("FLOAT-AT %s %s %s" % (q, o.name, [(round(min(p[i] for p in B), 2), round(max(p[i] for p in B), 2)) for i in range(3)]))
         if _os.environ.get("TRIS"):   # where the triangles go
             by = {}
             for o in bpy.data.objects:

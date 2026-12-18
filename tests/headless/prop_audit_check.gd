@@ -540,6 +540,8 @@ func _resting() -> void:
 
 
 func _lies_flat(i: int) -> bool:
+	if _is_leaf(i):
+		return false
 	var d: Array = _dims(i)
 	return absf((d[3] as Vector3).y) >= RESTING_LEVEL and float(d[0]) <= RESTING_THICK and float(d[1]) >= RESTING_LONG and float(d[2]) >= RESTING_WIDE
 
@@ -1037,7 +1039,32 @@ func _is_panel(i: int) -> bool:
 		if words.contains(w):
 			return false
 	var d: Array = _dims(i)
-	return float(d[0]) <= BLOCK_THICK and float(d[1]) > PANEL_LONG and float(d[2]) > PANEL_WIDE
+	if float(d[0]) > BLOCK_THICK or float(d[1]) <= PANEL_LONG or float(d[2]) <= PANEL_WIDE:
+		return false
+	return _skin_area(i) >= PANEL_FILL * float(d[1]) * float(d[2])
+
+
+## A panel's triangles cover at least this share of its length x width (one side of a sheet is 1.0,
+## a solid board 2.0). A bent rod or a cable only spans such a frame: there is nothing to walk into.
+const PANEL_FILL: float = 0.5
+
+
+func _skin_area(i: int) -> float:
+	var t: PackedVector3Array = _tris[i]
+	var area: float = 0.0
+	for k: int in range(0, t.size(), 3):
+		area += (t[k + 1] - t[k]).cross(t[k + 2] - t[k]).length() * 0.5
+	return area
+
+
+## Single leaves of a crown: joined into one mesh with their tree, they touch each other by chance.
+const LEAFY: PackedStringArray = ["SM_tree", "SM_tree_b", "SM_tree_c", "SM_fallen_tree"]
+const LEAF_SIZE: float = 0.35
+const LEAF_TRIS: int = 24
+
+
+func _is_leaf(i: int) -> bool:
+	return LEAFY.has(_owner[i].get_file()) and _box[i].get_longest_axis_size() <= LEAF_SIZE and _tris[i].size() <= LEAF_TRIS * 3
 
 
 ## Scenes ruled walk-through (no collision by design): the school desk is clutter (interior kit

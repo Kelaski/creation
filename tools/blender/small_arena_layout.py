@@ -114,18 +114,18 @@ PROPS = [
     # the drill yard behind the fire station: a concrete drill pad along the back wall with the two
     # practice hydrants (outlets to the yard) and the station's dumpster square to the wall; the
     # burn car out on the dirt past the pad
-    ("CarDrill", "car_wreck_c", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster", -15.2, 0, -19.15, 0), ("HydrantDrillA", "hydrant", -19.5, 0, -21.8, 0),
+    ("CarDrill", "car_wreck_c", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster_c", -15.2, 0, -19.15, 0), ("HydrantDrillA", "hydrant", -19.5, 0, -21.8, 0),
     ("HydrantDrillB", "hydrant", -23.5, 0, -21.8, 0), ("TreeDrill", "tree", -13.0, 0, -23.0, 40), ("CarNorth", "car_b", -14.6, 0, -30.2, 62),
     ("RockNorth", "rock", -10.6, 0, -30.8, 30), ("TreeNorth", "tree_b", -15.0, 0, -33.0, 200),
     # the alley behind the laundromat and the cinema, the overgrown lot
-    ("DumpsterLaundry", "dumpster", 3.9, 0, -22.95, 0), ("CarAlley", "car_wreck_dead", 7.4, 0, -22.6, 80), ("DumpsterCinema", "dumpster", 22.9, 0, -22.95, 0),
+    ("DumpsterLaundry", "dumpster_b", 3.9, 0, -22.95, 0), ("CarAlley", "car_wreck_dead", 7.4, 0, -22.6, 80), ("DumpsterCinema", "dumpster", 22.9, 0, -22.95, 0),
     ("TreeLotA", "tree", 13.6, 0, -28.0, 0), ("TreeLotB", "tree_c", 23.6, 0, -27.6, 130), ("TreeLotC", "tree_b", 29.0, 0, -22.6, 250),
     ("BushLotA", "bush", 16.4, 0, -30.2, 0), ("BushLotB", "bush", 27.0, 0, -26.2, 90), ("RockLot", "rock", 21.4, 0, -29.6, 70), ("ShrubLot", "shrub", 30.5, 0, -19.5, 0),
     # the scrap lot behind the diner, the dumpster by the garage
     ("ScrapA", "scrap_pile", -34.0, 0, 8.4, 5), ("ScrapB", "scrap_pile", -29.0, 0, 15.6, 95), ("CarScrap", "car_wreck_b", -22.8, 0, 25.8, 130),
-    ("DumpsterGarage", "dumpster", -20.5, 0, 21.6, 90), ("TreeScrap", "tree_c", -34.6, 0, 14.2, 300),
+    ("DumpsterGarage", "dumpster_c", -20.5, 0, 21.6, 90), ("TreeScrap", "tree_c", -34.6, 0, 14.2, 300),
     # the motel: the dry pool in its court, dumpsters behind it, the south-east corner
-    ("PoolDry", "pool_dry", POOL[0], 0, POOL[1], 0), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster", 12.1, 0, 25.3, 172),
+    ("PoolDry", "pool_dry", POOL[0], 0, POOL[1], 0), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster_b", 12.1, 0, 25.3, 172),
     ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree_b", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
     ("TreeSouth", "tree_c", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
 ]

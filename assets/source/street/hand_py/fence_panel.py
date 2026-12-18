@@ -1,0 +1,253 @@
+# fence_panel: the town's border wall, 3.8 m between piers. Old chunky brick, every brick laid by hand, on a
+# cracked concrete footing with a string course and a saddleback coping. Three dressings, one shown per panel
+# by ArenaBorder: DressA ivy that has been at it for years, DressB a notice board of posters, DressC a sign
+# with nothing good to say, over somebody's count of the days. Inner face towards -z; nothing nearer than
+# z -0.118 (ArenaBorder keeps that at the ring).
+COLORS.update(roles({"fp_mort": "stone_dk", "fp_br": "brick", "fp_br2": "wall_terracotta", "fp_br3": "brick_dk", "fp_con": "concrete_dk", "fp_con2": "stone", "fp_dk": "black", "fp_moss": "moss", "fp_back": "brick_dk", "fp_rust": "rust", "fp_rend": "stone",
+                     "leaf_dk": "green_dk", "leaf": "leaf", "leaf_lt": "leaf_lt", "moss": "moss", "fp_stem": "wood_dk", "fp_fl": "lilac",
+                     "fp_pa": "paper", "fp_pa2": "wall_mustard", "fp_pa3": "wall_sky", "fp_ink": "black", "fp_red": "red_dk", "fp_tape": "steel_lt", "fp_tag": "purple", "fp_tag2": "teal", "fp_gum": "pink",
+                     "fp_wh": "white", "fp_sign": "red_dk", "fp_bolt": "rust", "fp_chalk": "paper", "fp_eye": "black", "fp_skin": "wall_mustard"}))
+FPW = 1.9
+
+
+def fp_brick(mk, x0, x1, y0, y1, z, seed, zb):
+    """One old brick: a soft-edged block, its face a little skewed, one corner knocked off now and then
+    (open at the back, where the mortar is)."""
+    rnd = random.Random(seed)
+    P = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    if rnd.random() < 0.2:
+        c = rnd.randrange(4)
+        a, q, b = Vector(P[c - 1]), Vector(P[c]), Vector(P[(c + 1) % 4])
+        la, lb = min(rnd.uniform(0.03, 0.08), (q - a).length * 0.4), min(rnd.uniform(0.03, 0.07), (b - q).length * 0.4)
+        P[c:c + 1] = [tuple(q + (a - q).normalized() * la), tuple(q + (b - q).normalized() * lb)]
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    tx, ty = rnd.uniform(-0.011, 0.011), rnd.uniform(-0.022, 0.022)
+    bm = bmesh.new()
+    B = [bm.verts.new(V3((x, y, zb))) for (x, y) in P]
+    e = 0.011
+    F = [bm.verts.new(V3((x + (e if x < cx else -e), y + (e if y < cy else -e), z + (x - cx) * tx + (y - cy) * ty))) for (x, y) in P]
+    M = [bm.verts.new(V3((x, y, z + 0.009))) for (x, y) in P]
+    n = len(P)
+    for (a, b) in ((B, M), (M, F)):
+        for i in range(n):
+            bm.faces.new([a[i], b[i], b[(i + 1) % n], a[(i + 1) % n]])
+    f = bm.faces.new(F[::-1])
+    bm.normal_update()
+    if f.normal.dot(Vector(V3((0, 0, -1))) - Vector(V3((0, 0, 0)))) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    obj_from("Brick", bm, [mk], sharp=30)
+
+
+def fp_wall(seed, gone=(), x0=-FPW, x1=FPW, y0=0.5, y1=5.62, zm=-0.05, zf=-0.078):
+    """The face: courses of big bricks over a mortar bed, some sunk, some missing (gone: (x, y, r))."""
+    rnd = random.Random(seed)
+    bh, bl = 0.15, 0.37
+    n = round((y1 - y0) / bh)
+    h = (y1 - y0) / n
+    for j in range(n):
+        y = y0 + j * h
+        if y < 3.06 and y + h > 2.89:          # behind the string course
+            continue
+        x = x0 - (bl * 0.5 if j % 2 else 0.0)
+        while x < x1 - 0.02:
+            l = bl * rnd.uniform(0.9, 1.08)
+            a, b = max(x, x0), min(x + l, x1)
+            if x1 - b < 0.07:
+                b = x1
+            x = b
+            cx, cy = (a + b) / 2, y + h / 2
+            if b - a < 0.05 or any(math.hypot(cx - gx, (cy - gy) * 1.3) < gr for (gx, gy, gr) in gone) or rnd.random() < 0.012:
+                continue
+            t = N3((cx * 0.8, cy * 0.6, seed), 1.0, 4) + rnd.uniform(-0.35, 0.35)
+            mk = "fp_br3" if t > 0.3 else ("fp_br2" if t < -0.34 else "fp_br")
+            z = zf + (0.011 if rnd.random() < 0.06 else 0.0) + rnd.uniform(-0.0015, 0.0015)
+            fp_brick(mk, a + 0.006, b - 0.006, y + 0.006, y + h - 0.006, z, seed * 1000 + j * 40 + int((cx + 2) * 9), zm + 0.004)
+
+
+def fp_ivy(base, x0, y0, h, seed, spread=0.35, leaves=90, flowers=0):
+    """Ivy: a few woody stems wandering up the wall, leaves overlapping like tiles, all pressed flat to it."""
+    rnd = random.Random(seed)
+    tips = []
+    for s in range(4):
+        x, y, P = x0 + rnd.uniform(-0.1, 0.1), y0, []
+        top = h * rnd.uniform(0.62, 1.0)
+        k = 0
+        while y < y0 + top:
+            z = -0.101 if 2.86 < y < 3.1 else -0.082
+            P.append((x, y, z))
+            y += 0.16
+            x += rnd.uniform(-0.1, 0.1) + (s - 1.5) * spread * 0.085
+            x = max(-FPW + 0.1, min(FPW - 0.1, x))
+            k += 1
+        P = smooth_path(P, 3)
+        sweep_tube(base, P, 0.0085 - 0.001 * s, "fp_stem", 5, r1=0.003)
+        tips += [(p, i / len(P)) for i, p in enumerate(P)]
+    for k in range(leaves):
+        (p, t) = tips[rnd.randrange(len(tips))]
+        w = 0.2 * (1.1 - 0.75 * t) + 0.05
+        x, y = p[0] + rnd.gauss(0, w * 0.6), p[1] + rnd.uniform(-0.1, 0.08)
+        x = max(-FPW + 0.07, min(FPW - 0.07, x))
+        s = rnd.uniform(0.055, 0.1) * (1.15 - 0.4 * t)
+        a = math.pi * 1.5 + rnd.uniform(-0.75, 0.75)
+        z = -0.107 - 0.0062 * (k % 2) if 2.82 < y < 3.12 else -0.0905 - 0.0062 * (k % 4)
+        R = []
+        for (u, r) in ((0, 1.0), (28, 0.62), (62, 0.92), (100, 0.6), (140, 0.74), (180, 0.3), (220, 0.74), (260, 0.6), (298, 0.92), (332, 0.62)):       # five-pointed
+            q = a + math.radians(u)
+            R.append((x + s * r * math.cos(q), y + s * r * math.sin(q)))
+        tl = rnd.uniform(-0.035, 0.035)
+        bm = bmesh.new()
+        c = bm.verts.new(V3((x, y, z - 0.008)))
+        V = [bm.verts.new(V3((a_, b_, max(-0.1175, z + (a_ - x) * tl + 0.002)))) for (a_, b_) in R]
+        for i in range(len(V)):
+            bm.faces.new([c, V[(i + 1) % len(V)], V[i]])
+        bm.normal_update()
+        if b2g(bm.faces[:][0].normal).z > 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        obj_from(base, bm, [("leaf_dk", "leaf", "leaf_lt", "leaf_dk")[k % 4] if not 2.82 < y < 3.12 else ("leaf_dk", "leaf_lt")[k % 2]], sharp=10)
+    return tips
+
+
+def fp_sheet(base, cx, cy, w, h, rot, mk, z, seed, curl=(), torn=0.0):
+    """A pasted poster: paper with a wandering edge, a corner or two folded off, curled corners (kept flat)."""
+    rnd = random.Random(seed)
+    with sub((cx, cy, 0), roll=rot):
+        P = []
+        C = [(-w, -h), (w, -h), (w, h), (-w, h)]
+        for i in range(4):
+            a, b = Vector(C[i]), Vector(C[(i + 1) % 4])
+            for k in range(7):
+                q = a.lerp(b, k / 7)
+                if i == 0 and torn:
+                    q.y += torn * h * (0.5 + 0.5 * math.sin(k * 2.3 + seed)) * (1 if k else 0.3)
+                P.append((q.x + rnd.uniform(-0.004, 0.004), q.y + rnd.uniform(-0.004, 0.004)))
+        loft_rings(base, [[(x, y, z + 0.02) for (x, y) in P], [(x, y, z) for (x, y) in P]], mk, sharp=30)
+
+
+def fp_text(base, s, size, cx, cy, z, mk, rot=0.0, d=0.0066, bold=0.03, res=2):
+    with sub((cx, cy, 0), roll=rot):
+        text_mesh(base, s, size, lambda u, v, w: (-u, v, z - w), d, mk, bold=bold, res=res)
+
+
+def fp_stroke(base, P, r, z, mk, h=0.0066, taper=False):
+    """A sprayed or chalked line along P [(x, y)], flat on the wall at depth z."""
+    S_ = smooth_path([(x, y, 0.0) for (x, y) in P], 4) if len(P) > 2 else [(P[0][0], P[0][1], 0.0), (P[1][0], P[1][1], 0.0)]
+    L, R = [], []
+    for i, p in enumerate(S_):
+        d = (Vector(S_[min(len(S_) - 1, i + 1)]) - Vector(S_[max(0, i - 1)])).normalized()
+        n = Vector((-d.y, d.x, 0))
+        q = r * (1 + 0.16 * math.sin(i * 2.7 + r * 900)) * (1 - 0.6 * i / len(S_) if taper else 1)
+        L.append(Vector(p) + n * q)
+        R.append(Vector(p) - n * q)
+    loft_rings(base, [[(a.x, a.y, z + 0.012), (a.x, a.y, z - h), (b.x, b.y, z - h), (b.x, b.y, z + 0.012)] for (a, b) in zip(L, R)], mk, sharp=30)
+
+
+def fence_panel():
+    at()
+    W = FPW
+    # --- the wall ---------------------------------------------------------------------------------------------------
+    rb("Bed", -W + 0.02, W - 0.02, 0.45, 5.66, -0.05, 0.08, 0.0, "fp_mort")
+    fp_wall(801, gone=((1.28, 4.72, 0.24), (-1.5, 1.0, 0.13)))
+    o = rb("Footing", -W, W, 0.0, 0.5, -0.1, 0.1, 0.0, "fp_con")
+    densify(o, 0.11)
+    for v in o.data.vertices:            # a soft, chipped top edge
+        p = b2g(v.co)
+        if p.z < -0.09 and p.y > 0.45:
+            c = 0.012 + 0.03 * max(0.0, N3((p.x * 4, 0, 1), 1.0, 5))
+            v.co = V3((p.x, p.y - c, p.z + c * 0.9))
+        elif p.z < -0.09:
+            v.co = V3((p.x, p.y, p.z + 0.004 * N3(p, 6, 2)))
+    paint_rules(o, [("fp_con2", lambda p, n: N3(p, 2.5, 5) - 0.1 + 0.5 * (p.y - 0.36), ["fp_con"]), ("fp_moss", lambda p, n: 0.1 + 0.16 * N3((p.x * 2.5, 0, 0), 1.0, 9) + 0.07 * N3(p, 9, 2) - p.y, ["fp_con", "fp_con2"])])
+    prof = [(-0.05, 2.885), (-0.094, 2.9), (-0.1, 2.91), (-0.1, 3.0), (-0.092, 3.03), (-0.05, 3.06)]        # the string course, sloped to shed water
+    n = 40
+    o = loft_rings("Course", [[(-W + 2 * W * i / n, y - (0.022 * max(0.0, N3((i * 0.45, 0, 0), 1.0, 8) - 0.1) if z < -0.06 and y > 2.95 else 0), z) for (z, y) in prof] for i in range(n + 1)], "fp_con", sharp=35)
+    paint_rules(o, [("fp_con2", lambda p, n_: N3(p, 3, 6) - 0.08, ["fp_con"])])
+    prof = [(0.1, 5.65), (-0.085, 5.65), (-0.1, 5.665), (-0.1, 5.735), (-0.092, 5.755), (-0.02, 5.885), (0.0, 5.9), (0.02, 5.885), (0.1, 5.75)]
+    for (x0, x1, sd) in ((-W, -0.637, 1), (-0.623, 0.635, 2), (0.649, W, 3)):      # coping stones
+        n = 13
+        o = loft_rings("Coping", [[(x0 + (x1 - x0) * i / n, y - (0.05 * max(0.0, N3((i * 0.7 + sd * 5, y, 0), 1.0, 8) - 0.15) if y > 5.7 else 0), z) for (z, y) in prof] for i in range(n + 1)], "fp_con", sharp=35)
+        paint_rules(o, [("fp_con2", lambda p, n_: N3(p, 3, 6 + sd) - 0.12, ["fp_con"]), ("fp_moss", lambda p, n_: N3(p, 2.2, 12) + 0.25 * N3(p, 8, 2) - 0.2 + 0.4 * max(0.0, n_.y), ["fp_con", "fp_con2"])])
+    for x in (-0.63, 0.642):
+        rb("CopingJoint", x - 0.017, x + 0.017, 5.67, 5.845, -0.04, 0.04, 0.0, "fp_mort")
+    for k in range(4):                   # weep holes, real ones, with a lip and a long stain
+        x = -1.4 + k * 0.93
+        rb("WeepHole", x - 0.032, x + 0.032, 0.3, 0.352, -0.108, -0.09, 0.002, "fp_dk")
+        fp_stroke("WeepStain", [(x, 0.297), (x + 0.006, 0.2), (x - 0.004, 0.11 - 0.02 * (k % 2))], 0.024, -0.1005, "fp_rust", taper=True)
+    for (cx, cy, r, sd) in ((1.28, 4.72, 0.2, 1),):        # what shows where bricks have dropped out
+        for k in range(5):
+            a = k * 1.3 + 0.4
+            fp_brick("fp_br3", cx + 0.1 * math.cos(a) - 0.07, cx + 0.1 * math.cos(a) + 0.05, cy + 0.1 * math.sin(a) - 0.03, cy + 0.1 * math.sin(a) + 0.02, -0.058, k + 60, -0.04)
+    _only = _os.environ.get("DRESS", "ABC")      # one at a time, to check it alone
+    if "A" in _only:
+        fp_dress_a()
+    if "B" in _only:
+        fp_dress_b()
+    if "C" in _only:
+        fp_dress_c()
+
+
+def fp_dress_a():
+    # --- DressA: ivy -------------------------------------------------------------------------------------------------
+    fp_ivy("DressA", -1.15, 0.42, 4.5, 11, leaves=170)
+    fp_ivy("DressA", 1.0, 0.42, 2.9, 12, spread=0.5, leaves=110)
+    with sub((0.0, 1.5, 0)):             # a garden gnome's face drawn on a brick peers out between
+        fp_stroke("DressA", [(-0.06, 0.06), (0.0, 0.2), (0.06, 0.06), (-0.06, 0.06)], 0.0075, -0.0845, "fp_red")
+        for s in (-1, 1):
+            fp_stroke("DressA", [(s * 0.03, 0.03), (s * 0.03, 0.012)], 0.0085, -0.0845, "fp_chalk")
+        fp_stroke("DressA", [(-0.055, 0.0), (-0.04, -0.07), (0.0, -0.11), (0.04, -0.07), (0.055, 0.0)], 0.0075, -0.0845, "fp_chalk")
+
+
+def fp_dress_b():
+    # --- DressB: posters -----------------------------------------------------------------------------------------------
+    Z = -0.0885
+    fp_sheet("DressB", -1.0, 1.75, 0.3, 0.42, -3, "fp_pa", Z, 1)                        # a missing person, partly
+    fp_text("DressB", "MISSING", 0.108, -0.99, 2.04, Z, "fp_red", -3)
+    with sub((-1.0, 1.75, 0), roll=-3):      # the leg
+        loft_rings("DressB", [[(x, y, z) for (x, y) in [(-0.05, 0.17), (0.055, 0.17), (0.04, 0.02), (0.035, -0.1), (0.04, -0.135), (-0.1, -0.15), (-0.13, -0.12), (-0.11, -0.09), (-0.045, -0.07), (-0.03, 0.02)]] for z in (Z + 0.01, Z - 0.0066)], "fp_skin", sharp=30)
+        loft_rings("DressB", [[(x, y, z) for (x, y) in [(0.043, -0.06), (0.046, -0.142), (-0.104, -0.158), (-0.138, -0.12), (-0.115, -0.084), (-0.05, -0.06)]] for z in (Z + 0.018, Z - 0.0135)], "fp_ink", sharp=30)
+    fp_text("DressB", "ONE LEG, LEFT", 0.062, -1.02, 1.505, Z, "fp_ink", -3)
+    fp_text("DressB", "ANSWERS TO KEVIN", 0.043, -1.025, 1.415, Z, "fp_ink", -3)
+    fp_sheet("DressB", -0.2, 2.02, 0.33, 0.3, 4, "fp_pa2", Z - 0.0062, 2)                # overlapping a blue one
+    fp_sheet("DressB", 0.12, 1.5, 0.31, 0.36, 1, "fp_pa3", Z, 3, torn=0.35)
+    fp_text("DressB", "YARD SALE", 0.094, -0.2, 2.17, Z - 0.0062, "fp_ink", 4)
+    fp_text("DressB", "EVERYTHING MUST", 0.054, -0.195, 2.05, Z - 0.0062, "fp_ink", 4)
+    fp_text("DressB", "GO AWAY", 0.095, -0.19, 1.91, Z - 0.0062, "fp_red", 4)
+    fp_text("DressB", "WE ARE", 0.085, 0.12, 1.62, Z, "fp_ink", 1)
+    fp_text("DressB", "PROBABLY FINE", 0.056, 0.12, 1.52, Z, "fp_red", 1)
+    fp_text("DressB", "- THE MAYOR", 0.048, 0.06, 1.43, Z, "fp_ink", 1)
+    for (x, y, r) in ((-1.28, 2.14, 40), (-0.72, 2.17, -50), (0.4, 1.83, -40), (-0.53, 2.3, 48)):        # tape
+        with sub((x, y, 0), roll=r):
+            rb("DressB", -0.055, 0.055, -0.018, 0.018, -0.1045, -0.088, 0.0, "fp_tape")
+    for (t_, sz, x, y, mk) in (("BRICKS", 0.36, 0.95, 4.05, "fp_tag"), ("ARE JUST SHY ROCKS", 0.15, 0.95, 3.72, "fp_tag2")):
+        with sub((x, y, 0), roll=3):
+            text_mesh("DressB", t_, sz, lambda u, v, w: (-u, v, -0.076 - w), 0.0135, mk, bold=0.045, res=4)
+    for (x, y, l) in ((1.4, 3.92, 0.42), (0.62, 3.86, 0.28), (0.98, 3.9, 0.16)):      # runs
+        fp_stroke("DressB", [(x, y), (x + 0.003, y - l)], 0.009, -0.0765, "fp_tag")
+
+
+def fp_dress_c():
+    # --- DressC: the sign and the count ----------------------------------------------------------------------------------
+    loft_rings("DressC", [[(x, y, z) for (x, y) in rrect(0.0, 0.86, 1.88, 2.5, 0.05, 5)] for z in (-0.07, -0.0895)], "fp_wh", sharp=30)
+    loft_rings("DressC", [[(x, y, z) for (x, y) in rrect(0.032, 0.828, 2.27, 2.468, 0.03, 4)] for z in (-0.085, -0.0965)], "fp_sign", sharp=30)
+    fp_text("DressC", "NO EXIT", 0.15, 0.43, 2.37, -0.0965, "fp_wh", d=0.0064, bold=0.04, res=3)
+    fp_text("DressC", "NO ENTRY EITHER", 0.073, 0.43, 2.17, -0.0895, "fp_ink", d=0.0064, res=3)
+    fp_text("DressC", "FRANKLY, WE ARE AS", 0.05, 0.43, 2.06, -0.0895, "fp_ink", d=0.0064)
+    fp_text("DressC", "STUCK AS YOU ARE", 0.05, 0.43, 1.98, -0.0895, "fp_ink", d=0.0064)
+    for (x, y) in ((0.05, 1.93), (0.81, 1.93)):
+        tb("DressC", (x, y, -0.085), (x, y, -0.0985), 0.0135, "fp_bolt", 10)
+        fp_stroke("DressC", [(x, y - 0.06), (x + 0.005, y - 0.25), (x - 0.003, y - 0.42 - x * 0.1)], 0.015, -0.082, "fp_rust", taper=True)
+    rnd = random.Random(5)
+    for j in range(3):                   # the days, in fives
+        for i in range(6 - j):
+            x, y = -0.35 - i * 0.215, 2.42 - j * 0.25
+            for q in range(4 if (i, j) != (3, 2) else 2):
+                fp_stroke("DressC", [(x - q * 0.034, y + rnd.uniform(-0.01, 0.01)), (x - q * 0.034 + rnd.uniform(-0.01, 0.01), y - 0.16)], 0.0065, -0.0825, "fp_chalk")
+            if (i, j) != (3, 2):
+                fp_stroke("DressC", [(x + 0.03, y - 0.14), (x - 0.135, y - 0.03)], 0.0065, -0.0885, "fp_chalk", h=0.0075)
+    fp_text("DressC", "OK I LOST COUNT", 0.105, -1.0, 1.62, -0.0825, "fp_chalk", 2, bold=0.0)
+    S_ = [(-1.5, 5.5), (-1.32, 5.2), (-1.36, 4.9), (-1.1, 4.6), (-1.12, 4.3), (-0.85, 4.0), (-0.88, 3.7), (-0.7, 3.45)]
+    fp_stroke("DressC", S_, 0.02, -0.0815, "fp_dk", taper=True)
+    fp_stroke("DressC", [(-1.1, 4.6), (-0.86, 4.55), (-0.7, 4.4), (-0.5, 4.42)], 0.013, -0.0815, "fp_dk", taper=True)
+    P = [(0.62 + 0.36 * (1 + 0.14 * N3((math.cos(a) * 2, math.sin(a) * 2, 0), 1.0, 3)) * math.cos(a), 4.1 + 0.3 * (1 + 0.2 * N3((math.cos(a) * 2, math.sin(a) * 2, 4), 1.0, 3)) * math.sin(a)) for a in [2 * math.pi * i / 40 for i in range(40)]]
+    loft_rings("DressC", [[(0.62 + (x - 0.62) * f, 4.1 + (y - 4.1) * f, z) for (x, y) in P] for (f, z) in ((1.0, -0.07), (0.985, -0.09), (0.94, -0.0945))], "fp_rend", sharp=60)
+    for (P_, r) in (([(0.48, 4.18), (0.48, 4.14)], 0.02), ([(0.75, 4.18), (0.75, 4.14)], 0.02), ([(0.43, 4.03), (0.52, 3.95), (0.62, 3.93), (0.72, 3.95), (0.81, 4.03)], 0.012)):        # somebody cheered it up
+        fp_stroke("DressC", P_, r, -0.0945, "fp_ink")

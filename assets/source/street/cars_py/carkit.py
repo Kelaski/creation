@@ -129,6 +129,22 @@ def cut(bm, f, cand, normals=False, pins=()):
     def free(v):   # sliding v may not lay a whole triangle on the line
         return v not in pins and not any(sum(val.get(q, 1.0) == 0.0 for q in x.verts if q is not v) >= 2 for x in v.link_faces)
 
+    def slide(v, to):   # paint may not round off a crease, pull in an open edge or fold a thin triangle over
+        d = to - v.co
+        if v.is_boundary or any(abs(x.normal.dot(d)) > 0.15 * d.length for x in v.link_faces):
+            return False
+        was, n = v.co.copy(), [x.normal.copy() for x in v.link_faces]
+        v.co = to
+        ok = True
+        for x, q in zip(v.link_faces, n):
+            x.normal_update()
+            ok = ok and x.normal.dot(q) > 0.9 and x.calc_area() > 1e-9
+        if not ok:
+            v.co = was
+            for x in v.link_faces:
+                x.normal_update()
+        return ok
+
     for e in list(bm.edges):
         a, c = e.verts
         if a not in val or c not in val or val[a] * val[c] >= 0:
@@ -136,12 +152,11 @@ def cut(bm, f, cand, normals=False, pins=()):
         t = val[a] / (val[a] - val[c])
         if 0.2 <= t <= 0.8 or not free(a if t < 0.2 else c):
             continue
-        if t < 0.2:
-            a.co = a.co.lerp(c.co, t)
-            val[a] = 0.0
-        elif t > 0.8:
-            c.co = a.co.lerp(c.co, t)
-            val[c] = 0.0
+        v, to = (a, a.co.lerp(c.co, t)) if t < 0.2 else (c, a.co.lerp(c.co, t))
+        if normals and not slide(v, to):
+            continue
+        v.co = to
+        val[v] = 0.0
     todo = [(e, val[e.verts[0]] / (val[e.verts[0]] - val[e.verts[1]])) for e in bm.edges
             if e.verts[0] in val and e.verts[1] in val and val[e.verts[0]] * val[e.verts[1]] < 0]
     for e, t in todo:
@@ -416,7 +431,7 @@ def densify(o, L=0.05):
         if not es:
             break
         bmesh.ops.subdivide_edges(bm, edges=es, cuts=1)
-        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3], ngon_method="EAR_CLIP")
     bm.to_mesh(o.data)
     bm.free()
 
