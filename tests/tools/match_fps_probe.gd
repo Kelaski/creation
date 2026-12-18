@@ -204,6 +204,20 @@ func _toggle(what: String, on: bool) -> void:
 			else:
 				(l as Light3D).shadow_enabled = on and l.get_meta(&"had")[0]
 		return
+	if what == "cull":  # occlusion culling, by the boxes the building import makes
+		get_tree().root.use_occlusion_culling = on
+		return
+	if what.begins_with("lod"):  # lod0: no simpler meshes far off; lod2: twice as eager; against the game's own
+		get_tree().root.mesh_lod_threshold = 1.0 if on else float(what.trim_prefix("lod"))
+		return
+	if what.begins_with("small"):  # small100: things vanish past 100 times their size (off: that rule on)
+		for g: Node in m.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = g as MeshInstance3D
+			if not mi.has_meta(&"far"):
+				mi.set_meta(&"far", mi.visibility_range_end)
+			var far: float = mi.get_aabb().get_longest_axis_size() * float(what.trim_prefix("small"))
+			mi.visibility_range_end = mi.get_meta(&"far") as float if on or far > 80.0 else far
+		return
 	if what.begins_with("atlas"):  # atlas3333: the lamps' shadow texture cut up this way, against the game's own
 		for q: int in 4:
 			if not has_meta("q%d" % q):

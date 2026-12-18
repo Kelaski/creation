@@ -53,6 +53,7 @@ const FLICKER_SCRIPT: String = "res://props/buildings/flicker_light.gd"
 const BLINK_SCRIPT: String = "res://props/buildings/blink_light.gd"
 const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 ## The furniture kit's import script: its static city_key() names the shared material.
+const Occluders: GDScript = preload("res://props/buildings/building_occluders.gd")
 const InteriorImport: GDScript = preload("res://assets/models/interior/interior_post_import.gd")
 
 
@@ -67,6 +68,11 @@ func _post_import(scene: Node) -> Object:
 			b.set_meta(Labels.META_ROOMS, true)
 		if windows:
 			b.set_meta(Labels.META_WINDOWS, true)
+	# What hides the things behind this building from the renderer (occlusion culling).
+	var occluder: OccluderInstance3D = Occluders.build(scene as Node3D)
+	if occluder != null:
+		scene.add_child(occluder)
+		occluder.owner = scene
 	return scene
 
 
