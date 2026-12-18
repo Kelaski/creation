@@ -7,7 +7,7 @@ licensed; the license texts are in `LICENSES/`.
 
 | Source plugin | Version | Upstream | License |
 |---|---|---|---|
-| godot-prompter (skillsmith marketplace) | 1.18.0 | github.com/jame581/GodotPrompter | LICENSES/godot-prompter.txt |
+| godot-prompter (skillsmith marketplace) | 1.18.1 | github.com/jame581/GodotPrompter | LICENSES/godot-prompter.txt |
 | superpowers (superpowers-marketplace) | 7.0.2 | github.com/obra/superpowers | LICENSES/superpowers.txt |
 | andrej-karpathy-skills (karpathy-skills) | 1.0.0 | github.com/forrestchang/andrej-karpathy-skills | LICENSES/andrej-karpathy-skills.txt |
 | blender-skills (commit 6a3a46f, skills v1.2.0) | 1.2.0 | github.com/EL4CTEO/blender-skills | LICENSES/blender-skills.txt |
