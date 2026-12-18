@@ -167,9 +167,9 @@ def billboard():
                 hexbolt("GirtBolt", (x + sg * 0.135, y, -0.017), (0, 0, 1), 0.012, "rust")
     for (xa, xb) in ((XS[0], XS[1]), (XS[1], XS[2])):     # crossed angles in each bay, bolted where they cross
         for k in (0, 1):
-            a, b = (xa + 0.02, 3.1 if k else 6.7, 0.15 + 0.014 * k), (xb - 0.02, 6.7 if k else 3.1, 0.15 + 0.014 * k)
+            a, b = (xa + 0.02, 3.1 if k else 6.7, 0.1535 + 0.0145 * k), (xb - 0.02, 6.7 if k else 3.1, 0.1535 + 0.0145 * k)
             beam("Brace", a, b, [(-0.032, 0.0), (0.032, 0.0), (0.032, 0.0115), (-0.032, 0.0115)], (0, 1, 0), "rb_paint", v=(0, 0, 1), rust_=(50 + xa + k, 0.22), L=0.14)
-        hexbolt("BraceBolt", ((xa + xb) / 2, 4.9, 0.1755), (0, 0, 1), 0.016, "rust")
+        hexbolt("BraceBolt", ((xa + xb) / 2, 4.9, 0.1795), (0, 0, 1), 0.016, "rust")
     # --- the rear ladder up the middle post, its cage long gone for scrap ----------------------------------------------------------------
     for sx in (-1, 1):
         sweep_tube("Ladder", [(sx * 0.2, 2.2, 0.5), (sx * 0.2, 7.06, 0.5), (sx * 0.2, 7.14, 0.47), (sx * 0.2, 7.17, 0.4), (sx * 0.2, 7.14, 0.33), (sx * 0.2, 7.06, 0.3), (sx * 0.2, 6.72, 0.3)], 0.019, "rb_paint", 14)
@@ -195,6 +195,7 @@ def billboard():
         o = rb("Plank", x0, x1, 2.966, 3.003, z - 0.068, z + 0.068, 0.006, "rb_wood")
         densify(o, 0.1)
         paint_rules(o, [("rb_wood2", lambda p, n_: N3((p.x * 0.9, p.z * 9, 0), 1.0, 3) + 0.3 * N3(p, 6, 2) - 0.12, ["rb_wood"])])
+    rb("WalkBatten", 0.11, 0.2, 2.894, 2.968, -0.55, -0.285, 0.005, "rb_wood2")      # ties the two middle planks together
     with sub((1.9, 2.99, -0.42), yaw=24, roll=0):
         rb("Plank", -0.5, 0.5, 0.0135, 0.046, -0.05, 0.05, 0.006, "rb_wood2")
     path = []
@@ -226,7 +227,7 @@ def billboard():
     sweep_tube("Conduit", smooth_path([(-0.47, 1.49, 0.44), (-0.47, 1.95, 0.44), (-0.47, 2.04, 0.53), (-0.47, 2.2, 0.535), (-0.46, 2.3, 0.5), (-0.4, 2.4, 0.3), (-0.12, 2.48, 0.215), (-0.04, 2.6, 0.206), (-0.04, 3.2, 0.206), (-0.04, 6.6, 0.206)]), 0.013, "rb_zinc", 12)
     for y in (3.0, 4.2, 5.4, 6.5):
         rb("ConduitClip", -0.062, -0.018, y - 0.012, y + 0.012, 0.188, 0.2255, 0.004, "rb_iron")
-    text_mesh("BackText", "YOU'RE BEHIND THE SIGN", 0.2, lambda u, v, w: (1.9 + u, 1.2 + v, 0.4 + w), 0.0065, "rb_red", bold=0.02)
+    text_mesh("BackText", "YOU'RE BEHIND THE SIGN", 0.2, lambda u, v, w: (1.9 + u, 1.2 + v, 0.4 + w), 0.0135, "rb_red", bold=0.02)
     # --- the paper comes off the face at its corners ----------------------------------------------------------------------------------------
     paper_flap(BX, BY1, -1, -1, 0.7, 0.42, 5, old="rb_old2", lift=0.16)
     paper_flap(-BX, BY0, 1, 1, 0.5, 0.42, 9, old="rb_old", lift=0.16)

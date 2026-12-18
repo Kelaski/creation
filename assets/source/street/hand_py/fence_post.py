@@ -41,7 +41,7 @@ def fence_post():
             if side == 2:
                 continue                # the outside, never seen
             with sub((0, 0, 0), yaw=90 * side):
-                a = -s if (j + side) % 2 else -s + 0.024
+                a = -s if (j + side) % 2 == 0 else -s + 0.024   # a course long at both its ends, the next side short
                 m = 0.02 if j % 2 else -0.05
                 for (u0, u1, q) in ((a, m, 0), (m, s if (j + side) % 2 == 0 else s - 0.024, 1)):
                     t = N3((u0 * 2 + side, y * 0.7, 5), 1.0, 4) + 0.3 * math.sin(j * 7.7 + side * 3 + q)
@@ -53,9 +53,9 @@ def fence_post():
     paint_rules(o, [("fp_moss", lambda p, n_: N3(p, 6, 3) - 0.02, ["fp_con"])])
     revolve("Finial", [(6.235, 0.0), (6.235, 0.04), (6.25, 0.047), (6.262, 0.036)] + [(6.33 + 0.072 * math.sin(a), 0.072 * math.cos(a)) for a in [math.radians(-62 + 152 * i / 12) for i in range(12)]] + [(6.402, 0.0)], (0, 0, 0), "y", "fp_con2", 28, sharp=50)
     # the tether ring: a plate, a staple and the ring hanging down the face
-    rb("RingPlate", -0.05, 0.05, 1.5, 1.64, -0.193, -0.17, 0.006, "po_iron")
+    rb("RingPlate", -0.05, 0.05, 1.5, 1.64, -0.2, -0.17, 0.006, "po_iron")
     for (x, y) in ((-0.033, 1.518), (0.033, 1.518), (-0.033, 1.622), (0.033, 1.622)):
-        ball3("RingRivet", (x, y, -0.193), 0.008, "rust", 10, 0.7, rings=4)
-    sweep_tube("RingStaple", smooth_path([(-0.014, 1.578, -0.188), (-0.012, 1.578, -0.206), (0.012, 1.578, -0.206), (0.014, 1.578, -0.188)], 4), 0.0055, "po_iron", 8)
-    sweep_tube("Ring", [(0.052 * math.sin(a), 1.527 + 0.052 * math.cos(a), -0.2025 + 0.0035 * math.cos(a)) for a in [2 * math.pi * i / 28 for i in range(28)]], 0.0062, "rust", 9, closed=True)
+        ball3("RingRivet", (x, y, -0.2), 0.008, "rust", 10, 0.7, rings=4)
+    sweep_tube("RingStaple", smooth_path([(-0.014, 1.578, -0.195), (-0.012, 1.578, -0.213), (0.012, 1.578, -0.213), (0.014, 1.578, -0.195)], 4), 0.0055, "po_iron", 8)
+    sweep_tube("Ring", [(0.052 * math.sin(a), 1.527 + 0.052 * math.cos(a), -0.2095 + 0.0035 * math.cos(a)) for a in [2 * math.pi * i / 28 for i in range(28)]], 0.0062, "rust", 9, closed=True)
     fp_stroke("RustRun", [(0.0, 1.48), (0.008, 1.2), (-0.004, 0.86)], 0.019, -0.1865, "fp_rust", taper=True)

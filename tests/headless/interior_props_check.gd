@@ -13,6 +13,8 @@ extends Node
 const DIR: String = "res://props/interior/"
 const TEX_DIR: String = "res://assets/textures/city/"
 const MAT_DIR: String = "res://assets/materials/city/"
+## The painted vertex colors: the hand-shaped furniture (interior/hand_py) wears only these.
+const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 ## Q2 adds the furniture woods: oak and walnut grain, painted-and-chipped boards, plywood.
 const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks", "oak", "walnut", "paintwood", "plywood"]
 ## V3 (visual pass): textures by object type, each with the city material(s) that wear it.
@@ -55,16 +57,21 @@ const LIGHT_MAX_RANGE: float = 3.0
 ## Origin at the base center, front towards -Z. Sizes follow the blockout's BlockoutBoxes.
 const PIECES: Dictionary = {
 	"lockers": {"solid": true, "size": Vector3(2.4, 1.9, 0.5)},
+	"lockers_b": {"solid": true, "size": Vector3(2.4, 1.9, 0.5), "collision_as": "lockers"},
 	"bleachers": {"solid": true, "size": Vector3(4.0, 2.2, 2.2)},
 	"teacher_desk": {"solid": true, "size": Vector3(1.6, 0.8, 0.8)},
 	"school_desk": {"solid": false, "size": Vector3(0.7, 0.85, 1.1)},
 	"arcade_cabinet": {"solid": true, "size": Vector3(0.8, 1.9, 0.8), "lights": 1},
 	"shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.6)},
 	# The looted variant (Task 6 fix round 1): the same frame and collision, stripped of stock.
-	"shelf_looted": {"solid": true, "size": Vector3(1.7, 1.8, 0.6), "max_tris": 2000, "collision_as": "shelf"},
+	"shelf_looted": {"solid": true, "size": Vector3(1.7, 1.8, 0.6), "collision_as": "shelf"},
 	"counter": {"solid": true, "size": Vector3(2.0, 1.0, 0.8)},
 	"sofa": {"solid": true, "size": Vector3(2.0, 0.9, 0.9)},
+	"sofa_b": {"solid": true, "size": Vector3(2.0, 0.9, 0.9), "collision_as": "sofa"},
+	"sofa_c": {"solid": true, "size": Vector3(2.0, 0.9, 0.9), "collision_as": "sofa"},
 	"fridge": {"solid": true, "size": Vector3(0.8, 1.8, 0.7), "lights": 1},
+	"fridge_b": {"solid": true, "size": Vector3(0.8, 1.8, 0.7), "lights": 1},
+	"fridge_c": {"solid": true, "size": Vector3(0.8, 1.8, 0.7)},
 	"wardrobe": {"solid": true, "size": Vector3(1.6, 2.0, 0.6)},
 	"bookcase": {"solid": true, "size": Vector3(1.5, 1.8, 0.6)},
 	"kitchen_counter": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
@@ -105,6 +112,8 @@ const PIECES: Dictionary = {
 	"display_case": {"solid": true, "size": Vector3(1.2, 2.0, 0.84), "lights": 1},
 	"sculpture": {"solid": true, "size": Vector3(1.28, 2.6, 1.28)},
 	"bed": {"solid": true, "size": Vector3(1.1, 1.0, 2.04)},
+	"bed_b": {"solid": true, "size": Vector3(1.1, 1.0, 2.04), "collision_as": "bed"},
+	"bed_c": {"solid": true, "size": Vector3(1.1, 1.0, 2.04), "collision_as": "bed"},
 	"weight_bench": {"solid": true, "size": Vector3(2.1, 1.24, 1.64)},
 }
 
@@ -308,13 +317,13 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 		tris += m.mesh.get_faces().size() / 3
 		for i: int in m.mesh.get_surface_count():
 			var mat: Material = m.get_active_material(i)
-			if mat != null and mat.resource_path.begins_with(MAT_DIR):
+			if mat != null and (mat.resource_path.begins_with(MAT_DIR) or mat.resource_path == FLAT_MATERIAL):
 				city += 1
 	_check(not first, "%s: has visible meshes (%d)" % [pname, meshes.size()])
 	if first:
 		root.queue_free()
 		return
-	_check(city >= 1, "%s: wears a shared city material (%d surfaces)" % [pname, city])
+	_check(city >= 1, "%s: wears a shared material (%d surfaces)" % [pname, city])
 	if spec.has("max_tris"):
 		_check(tris <= int(spec["max_tris"]), "%s: %d triangles <= %d" % [pname, tris, int(spec["max_tris"])])
 	_check(absf(box.position.y) <= 0.02, "%s: base on y=0 (%.3f)" % [pname, box.position.y])

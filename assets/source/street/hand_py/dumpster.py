@@ -166,7 +166,7 @@ def d_carton(c, size, mk, yaw=0.0, pitch=0.0, roll=0.0, flaps=(35, -20, 60, 15))
     w, h, d = size[0] / 2, size[1], size[2] / 2
     t = 0.004
     with sub(c, yaw, pitch, roll):
-        hoopy = [[(a, b, q) for (a, q) in rrect(-w + g, w - g, -d + g, d - g, 0.008, 2)] for (g, b) in ((0.0, 0.0), (0.0, h), (t * 1.6, h), (t * 1.6, t * 2))]
+        hoopy = [[(a, b, q) for (a, q) in rrect(-w + g, w - g, -d + g, d - g, 0.008, 2)] for (g, b) in ((0.0, 0.0), (0.0, h), (t * 1.6, h), (t * 1.6, 0.018))]
         loft_rings("Carton", hoopy, mk, sharp=30)
         for k, a in enumerate(flaps):
             if a is None:

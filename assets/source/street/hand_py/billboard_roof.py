@@ -36,7 +36,7 @@ def billboard_roof():
             tri = [(0.0, 0.16), (0.135, 0.16), (0.135, 0.18), (0.02, 0.38), (0.0, 0.38)]
             slab("PostGusset", tri if sg > 0 else [(-u, v) for (u, v) in tri][::-1], lambda u, v, w: (x + u, v, 0.08 + w), -0.006, 0.006, "bb_paint")
     for y in (FY0 + 0.3, (FY0 + FY1) / 2, FY1 - 0.3):
-        beam("Girt", (-HW + 0.07, y, -0.074), (HW - 0.07, y, -0.074), c_poly(0.054, 0.14, 0.008), (0, 0, 1), "bb_paint", v=(0, 1, 0), rust_=(31 + y, 0.2), L=0.16)
+        beam("Girt", (-HW + 0.07, y, -0.074), (HW - 0.07, y, -0.074), c_poly(0.061, 0.14, 0.008), (0, 0, 1), "bb_paint", v=(0, 1, 0), rust_=(31 + y, 0.2), L=0.16)
         for x in XS:
             for sg in (-1, 1):
                 beam("GirtClip", (x + sg * 0.085, y - 0.05, -0.022), (x + sg * 0.085, y + 0.05, -0.022), l_poly(0.07, 0.07, 0.008), (sg, 0, 0), "bb_zinc", v=(0, 0, 1))
@@ -59,7 +59,7 @@ def billboard_roof():
         for (k, (x0, x1)) in enumerate(((xa, xb), (xb, xa))):
             off = 0.036 * (1 if k else -1)
             s0, s1 = (1 if x1 > x0 else -1), (1 if x0 > x1 else -1)
-            a, b = Vector((x0 + s0 * 0.02, 4.3, stay_z(4.3) + off)), Vector((x1 + s1 * 0.02, 0.6, stay_z(0.6) + off))
+            a, b = Vector((x0 + s0 * 0.026, 4.3, stay_z(4.3) + off)), Vector((x1 + s1 * 0.026, 0.6, stay_z(0.6) + off))
             if xa == 0.0 and k == 1:     # one rod let go at its low end and swings loose
                 d = (b - a).normalized()
                 c = a + d * 1.2

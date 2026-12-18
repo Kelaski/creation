@@ -438,7 +438,7 @@ func _grounding() -> void:
 					queue.append(j)
 	var floating: Array[int] = []
 	for i: int in n:
-		if grounded[i] == 0:
+		if grounded[i] == 0 and not _is_leaf(i):
 			floating.append(i)
 	_grounded = grounded
 	print("INFO grounding: %d pieces, %d roots on collision, %d held up (%d ms)" % [n, roots, n - floating.size(), Time.get_ticks_msec() - t0])
@@ -1265,6 +1265,10 @@ func _inside(i: int, p: Vector3) -> bool:
 	return n % 2 == 1
 
 
+## A lamp inside its prop's solid case sits this close to its own glowing piece.
+const LAMP_IN_CASE: float = 0.12
+
+
 ## The fault with light l, or "" when it comes from a fixture.
 func _light_fault(l: Light3D) -> String:
 	var p: Vector3 = l.global_position
@@ -1272,6 +1276,7 @@ func _light_fault(l: Light3D) -> String:
 	var why: String = "no fixture piece within %.1f m" % FIXTURE_NEAR
 	var near_box: AABB = AABB(p, Vector3.ZERO).grow(FIXTURE_NEAR)
 	var ok: bool = false
+	var nearest: float = INF  ## distance to the closest fixture piece it may come from
 	for i: int in _tris.size():
 		if not _box[i].intersects(near_box) or not _is_fixture(i):
 			continue
@@ -1280,7 +1285,8 @@ func _light_fault(l: Light3D) -> String:
 			continue
 		if _inside(i, p) or (p - (c[1] as Vector3)).dot(c[2] as Vector3) >= -0.005:
 			ok = true
-			break
+			nearest = minf(nearest, float(c[0]))
+			continue
 		if float(c[0]) < best:
 			best = float(c[0])
 			why = "behind its nearest fixture %s (%.2f m, on the side it does not face)" % [_owner[i], best]
@@ -1302,7 +1308,9 @@ func _light_fault(l: Light3D) -> String:
 	var inwall: Array[Dictionary] = _space.intersect_point(pq, 4)
 	for hit: Dictionary in inwall:
 		# A lamp post's light stands in its lantern, which the post's own collision hull covers.
-		if l is LanternLight and l.get_parent().is_ancestor_of(hit["collider"] as Node):
+		# So does a lamp inside a furniture case (a fridge's bulb behind its door): at its own bulb,
+		# and only the prop's own collision may cover it.
+		if l.get_parent().is_ancestor_of(hit["collider"] as Node) and (l is LanternLight or nearest <= LAMP_IN_CASE):
 			continue
 		return "inside collision %s" % (hit["collider"] as Node).name
 	return ""

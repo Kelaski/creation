@@ -75,12 +75,14 @@ def gate():
         x0, x1 = (0.03, 5.725) if s > 0 else (-5.725, -0.03)
         xm = (x0 + x1) / 2
         gt_sheet(x0 + 0.05, x1 - 0.05, 0.3, 5.6, "gt_sh" if s < 0 else "gt_sh2", 3 + s)
-        for (y, h) in ((0.3, 0.07), (2.95, 0.055), (5.6, 0.07)):
-            o = rb("LeafRail", x0 + 0.015, x1 - 0.015, y - h, y + h, -0.056, 0.056, 0.012, "gt_fr")
+        for (y, h) in ((0.3, 0.07), (2.95, 0.062), (5.6, 0.07)):
+            o = rb("DoorRail", x0 + 0.015, x1 - 0.015, y - h, y + h, -0.056, 0.056, 0.012, "gt_fr")
             rust_on(o, "gt_fr", 4 + y + s, 0.22, k=3, L=0.3)
+            noback(o)                   # the side that faces away from the town is never seen
         for xx in (x0 + 0.055, x1 - 0.055) + ((x0 + 1.95, x1 - 1.95) if s > 0 else (x0 + 1.95, x1 - 1.95)):
-            o = rb("LeafStile", xx - 0.05, xx + 0.05, 0.24, 5.66, -0.0625, 0.0625, 0.012, "gt_fr")
+            o = rb("DoorStile", xx - 0.05, xx + 0.05, 0.24, 5.66, -0.0625, 0.0625, 0.012, "gt_fr")
             rust_on(o, "gt_fr", 9 + xx, 0.25, k=3, L=0.36)
+            noback(o)
         # kick plate with hazard stripes worn through
         o = rb("KickPlate", x0 + 0.1, x1 - 0.1, 0.42, 0.9, -0.073, -0.04, 0.004, "gt_blk")
         rust_on(o, "gt_blk", 31 + s, 0.3, k=3, L=0.2)
@@ -114,9 +116,10 @@ def gate():
             for q in (-1, 1):
                 slab("WheelFork", [(-0.06, 0.1), (0.06, 0.1), (0.075, 0.27), (-0.075, 0.27)], lambda u, v, w, q=q: (xx + u, v, q * 0.04 + w), -0.006, 0.006, "gt_st")
             hoop("Wheel", [(-0.034, 0.0), (-0.034, 0.1), (-0.03, 0.108), (-0.016, 0.1), (0.016, 0.1), (0.03, 0.108), (0.034, 0.1), (0.034, 0.0)], (xx, 0.13, 0), "z", "gt_blk", 24)
-            tb("WheelAxle", (xx, 0.13, -0.064), (xx, 0.13, 0.064), 0.017, "gt_lt", 12)
-    o = rb("GroundRail", -5.72, 5.72, 0.0, 0.03, -0.035, 0.035, 0.008, "gt_st")
-    rb("GroundPlate", -5.72, 5.72, 0.0, 0.0125, -0.1, 0.1, 0.003, "gt_fr")
+            tb("WheelAxle", (xx, 0.13, -0.064), (xx, 0.13, 0.064), 0.031, "gt_lt", 12)
+    o = rb("GroundRail", -5.708, 5.708, 0.0, 0.03, -0.035, 0.035, 0.008, "gt_st")
+    noback(o, (0, -1, 0))
+    noback(rb("GroundPlate", -5.72, 5.72, 0.0, 0.0225, -0.1, 0.1, 0.003, "gt_fr"), (0, -1, 0))      # the undersides lie on the road
     # --- welded shut: meeting stile, a railway beam across, odd plates ------------------------------------------------------------
     rb("MeetStile", -0.09, 0.09, 0.28, 5.62, -0.0835, -0.05, 0.01, "gt_fr")
     for k in range(7):
@@ -186,7 +189,7 @@ def gate():
     # a boot hangs where somebody almost made it
     with sub((2.55, 5.63, -0.19), yaw=72, roll=168):
         o = loft_rings("Boot", [[(cx + w * math.cos(a), y, w2 * math.sin(a)) for a in [2 * math.pi * i / 18 for i in range(18)]] for (cx, w, w2, y) in ((0.0, 0.058, 0.052, 0.2), (0.0, 0.056, 0.05, 0.12), (0.012, 0.066, 0.048, 0.07), (0.045, 0.1, 0.046, 0.035), (0.05, 0.106, 0.046, 0.005))], "gt_wood2", sharp=60)
-        loft_rings("BootSole", [[(0.05 + 0.112 * math.cos(a), y, 0.05 * math.sin(a)) for a in [2 * math.pi * i / 18 for i in range(18)]] for y in (-0.018, 0.022)], "gt_ink", sharp=40)
+        loft_rings("BootSole", [[(0.05 + 0.12 * math.cos(a), y, 0.058 * math.sin(a)) for a in [2 * math.pi * i / 18 for i in range(18)]] for y in (-0.018, 0.022)], "gt_ink", sharp=40)
         tb("BootDark", (0.0, 0.19, 0), (0.0, 0.212, 0), 0.044, "gt_ink", 16)
     # --- tags ----------------------------------------------------------------------------------------------------------------------------------------------
     with sub((4.0, 1.35, 0), roll=4):

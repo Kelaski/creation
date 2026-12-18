@@ -120,7 +120,7 @@ def fp_sheet(base, cx, cy, w, h, rot, mk, z, seed, curl=(), torn=0.0):
                 if i == 0 and torn:
                     q.y += torn * h * (0.5 + 0.5 * math.sin(k * 2.3 + seed)) * (1 if k else 0.3)
                 P.append((q.x + rnd.uniform(-0.004, 0.004), q.y + rnd.uniform(-0.004, 0.004)))
-        loft_rings(base, [[(x, y, z + 0.02) for (x, y) in P], [(x, y, z) for (x, y) in P]], mk, sharp=30)
+        noback(loft_rings(base, [[(x, y, z + 0.02) for (x, y) in P], [(x, y, z) for (x, y) in P]], mk, sharp=30))
 
 
 def fp_text(base, s, size, cx, cy, z, mk, rot=0.0, d=0.0066, bold=0.03, res=2):
@@ -199,16 +199,16 @@ def fp_dress_a():
 def fp_dress_b():
     # --- DressB: posters -----------------------------------------------------------------------------------------------
     Z = -0.0885
-    fp_sheet("DressB", -1.0, 1.75, 0.3, 0.42, -3, "fp_pa", Z, 1)                        # a missing person, partly
+    fp_sheet("DressB", -1.0, 1.75, 0.3, 0.432, -3, "fp_pa", Z, 1)                        # a missing person, partly
     fp_text("DressB", "MISSING", 0.108, -0.99, 2.04, Z, "fp_red", -3)
     with sub((-1.0, 1.75, 0), roll=-3):      # the leg
-        loft_rings("DressB", [[(x, y, z) for (x, y) in [(-0.05, 0.17), (0.055, 0.17), (0.04, 0.02), (0.035, -0.1), (0.04, -0.135), (-0.1, -0.15), (-0.13, -0.12), (-0.11, -0.09), (-0.045, -0.07), (-0.03, 0.02)]] for z in (Z + 0.01, Z - 0.0066)], "fp_skin", sharp=30)
-        loft_rings("DressB", [[(x, y, z) for (x, y) in [(0.043, -0.06), (0.046, -0.142), (-0.104, -0.158), (-0.138, -0.12), (-0.115, -0.084), (-0.05, -0.06)]] for z in (Z + 0.018, Z - 0.0135)], "fp_ink", sharp=30)
+        noback(loft_rings("DressB", [[(x, y, z) for (x, y) in [(-0.05, 0.17), (0.055, 0.17), (0.04, 0.02), (0.035, -0.1), (0.04, -0.135), (-0.1, -0.15), (-0.13, -0.12), (-0.11, -0.09), (-0.045, -0.07), (-0.03, 0.02)]] for z in (Z + 0.01, Z - 0.0066)], "fp_skin", sharp=30))
+        noback(loft_rings("DressB", [[(x, y, z) for (x, y) in [(0.043, -0.06), (0.046, -0.142), (-0.104, -0.158), (-0.138, -0.12), (-0.115, -0.084), (-0.05, -0.06)]] for z in (Z + 0.018, Z - 0.0135)], "fp_ink", sharp=30))
     fp_text("DressB", "ONE LEG, LEFT", 0.062, -1.02, 1.505, Z, "fp_ink", -3)
     fp_text("DressB", "ANSWERS TO KEVIN", 0.043, -1.025, 1.415, Z, "fp_ink", -3)
     fp_sheet("DressB", -0.2, 2.02, 0.33, 0.3, 4, "fp_pa2", Z - 0.0062, 2)                # overlapping a blue one
     fp_sheet("DressB", 0.12, 1.5, 0.31, 0.36, 1, "fp_pa3", Z, 3, torn=0.35)
-    fp_text("DressB", "YARD SALE", 0.094, -0.2, 2.17, Z - 0.0062, "fp_ink", 4)
+    fp_text("DressB", "YARD SALE", 0.094, -0.2, 2.182, Z - 0.0062, "fp_ink", 4)
     fp_text("DressB", "EVERYTHING MUST", 0.054, -0.195, 2.05, Z - 0.0062, "fp_ink", 4)
     fp_text("DressB", "GO AWAY", 0.095, -0.19, 1.91, Z - 0.0062, "fp_red", 4)
     fp_text("DressB", "WE ARE", 0.085, 0.12, 1.62, Z, "fp_ink", 1)
@@ -220,8 +220,8 @@ def fp_dress_b():
     for (t_, sz, x, y, mk) in (("BRICKS", 0.36, 0.95, 4.05, "fp_tag"), ("ARE JUST SHY ROCKS", 0.15, 0.95, 3.72, "fp_tag2")):
         with sub((x, y, 0), roll=3):
             text_mesh("DressB", t_, sz, lambda u, v, w: (-u, v, -0.076 - w), 0.0135, mk, bold=0.045, res=4)
-    for (x, y, l) in ((1.4, 3.92, 0.42), (0.62, 3.86, 0.28), (0.98, 3.9, 0.16)):      # runs
-        fp_stroke("DressB", [(x, y), (x + 0.003, y - l)], 0.009, -0.0765, "fp_tag")
+    for (x, y, l) in ((1.4, 3.92, 0.1), (0.62, 3.88, 0.07), (0.98, 3.9, 0.085)):      # runs
+        fp_stroke("DressB", [(x, y), (x + 0.003, y - l)], 0.009, -0.0815, "fp_tag")
 
 
 def fp_dress_c():
