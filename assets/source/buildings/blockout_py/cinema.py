@@ -79,6 +79,7 @@ empty("Stair1", (3.7, 0.0, 1.6))
 room(T, X1 - T, 0.0, ROOF, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "cinema_detail.py").read())
+    hand_flush()
     finish_detail("cinema")
 else:
     ground_floor(T, X1 - T, T, Z1 - T)
