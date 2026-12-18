@@ -17,10 +17,13 @@ const TAG_NAME: StringName = &"NameTag"
 var combat: Combat
 var _me: Player
 var _shown: Dictionary[Player, float] = {}  ## player -> seconds left on screen
+var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Motor.MASK_FULL)  ## one for every look
+var _hit := PhysicsIntersectRayResult3D.new()
 
 
 func bind(me: Player, c: Combat) -> void:
 	_me = me
+	_query.exclude = [me.get_rid()]
 	combat = c
 
 
@@ -82,9 +85,9 @@ func _aim_distance(from: Vector3, fwd: Vector3, feet: Vector3) -> float:
 
 
 func _clear(from: Vector3, to: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(from, to, Motor.MASK_FULL)
-	q.exclude = [_me.get_rid()]
-	return _me.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	_query.from = from
+	_query.to = to
+	return not _me.get_world_3d().direct_space_state.intersect_ray_into(_query, _hit)
 
 
 func _in_view(cam: Camera3D, feet: Vector3) -> bool:
