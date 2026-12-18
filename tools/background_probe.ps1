@@ -9,7 +9,7 @@ param(
 	[string]$Scene = "res://maps/test_arena.tscn",
 	[int]$Seconds = 10,
 	[switch]$Direct,
-	[string]$Godot = "$HOME\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe"
+	[string]$Godot = "$HOME\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe"
 )
 $ErrorActionPreference = "Stop"
 $project = Split-Path -Parent $PSScriptRoot

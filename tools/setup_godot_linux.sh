@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Installs headless-capable Godot 4.7.2 (official Linux x86_64 build) and imports the project, so the
+# Installs headless-capable Godot 4.8 (official Linux x86_64 build) and imports the project, so the
 # headless checks run on a Linux machine with no editor: a cloud Claude session or GitHub Actions.
 #   bash tools/setup_godot_linux.sh          # then: bash tests/tools/run_headless.sh combat_check
-# Installs to $GODOT_DIR (default ~/.local/godot-4.7.2) and links `godot` into ~/.local/bin.
+# Installs to $GODOT_DIR (default ~/.local/godot-4.8) and links `godot` into ~/.local/bin.
 # Safe to rerun: skips the download when the binary is already there.
 set -eu
 cd "$(dirname "$0")/.."
-VERSION=4.7.2-stable
+VERSION=4.8-stable
 ZIP=Godot_v${VERSION}_linux.x86_64.zip
-SHA512=9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
-GODOT_DIR="${GODOT_DIR:-$HOME/.local/godot-4.7.2}"
+SHA512=3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+GODOT_DIR="${GODOT_DIR:-$HOME/.local/godot-4.8}"
 BIN="$GODOT_DIR/Godot_v${VERSION}_linux.x86_64"
 if [ ! -x "$BIN" ]; then
 	mkdir -p "$GODOT_DIR"

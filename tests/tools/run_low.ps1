@@ -10,7 +10,7 @@ param(
 	[Parameter(Mandatory = $true)][string]$Scene,
 	[int]$Wait = 600,
 	[string]$Log = "run_low.log",
-	[string]$Godot = "$HOME\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe",
+	[string]$Godot = "$HOME\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe",
 	[int]$AppId = 480,
 	[int]$MaxCopies = 4,
 	[string]$GameArgs = "",  # the game's own arguments, after its "--"

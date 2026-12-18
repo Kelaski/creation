@@ -1,6 +1,6 @@
-# Project Rules (Godot 4.7.2 - 3D Movement Shooter)
+# Project Rules (Godot 4.8 - 3D Movement Shooter)
 
-- **Engine:** Godot 4.7.2, modern 4.x APIs, Jolt Physics defaults. Netcode is netfox rollback (`addons/netfox`) plus GodotSteam; render-only things (sky, time of day, lights, decals) stay out of rollback state.
+- **Engine:** Godot 4.8, modern 4.x APIs, Jolt Physics defaults. Netcode is netfox rollback (`addons/netfox`) plus GodotSteam; render-only things (sky, time of day, lights, decals) stay out of rollback state.
 - **Art:** cartoony, stylized, like Team Fortress 2. Abilities are "active" or "passive".
 - **Decisions:** recorded in `docs/decisions/*.md`, indexed by area in `docs/decisions/README.md` (add a new file's line there). What to build next is in `docs/roadmap.md`. Read the relevant ones before asking a design question, and never re-ask a decided one. Design calls are the user's: name the pattern, the rejected alternative and why, then let them choose.
 

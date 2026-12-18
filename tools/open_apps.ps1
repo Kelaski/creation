@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 if (-not $Project) { $Project = Split-Path -Parent $PSScriptRoot }
 $Project = (Resolve-Path $Project).Path.TrimEnd('\')
 
-$GodotExe = if ($env:GODOT) { $env:GODOT } else { "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" }
+$GodotExe = if ($env:GODOT) { $env:GODOT } else { "$env:USERPROFILE\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe" }
 $BlenderExe = if ($env:BLENDER) { $env:BLENDER } else { "$env:ProgramFiles\Blender Foundation\Blender 5.2\blender.exe" }
 $GodotWsPort = 9500   # the godot-ai plugin connects here from inside the editor
 $BlenderPort = 9876   # the Blender MCP add-on listens here
