@@ -139,11 +139,11 @@ def car_a_face(c):
         # the turn lamp round the corner, in its own chrome surround
         sp = side_place(c, s)
         tl = rrect(c.z0 + 0.1, c.z0 + 0.27, 0.6, 0.745, 0.02)
-        frame_ring("TurnTrim", offset2d(tl, -0.012), sp, -0.0075, 0.014, 0.012, "chrome", grip=0.0)
-        slab("TurnLens", tl, sp, -0.0085, 0.007, "lens_amber")
+        frame_ring("TurnTrim", offset2d(tl, -0.012), sp, -0.0075, 0.018, 0.012, "chrome", grip=0.0)
+        slab("TurnLens", tl, sp, -0.0085, 0.0125, "lens_amber")
         for j in range(1, 5):
             v = 0.6 + 0.145 * j / 5
-            slab("TurnRib", rrect(c.z0 + 0.115, c.z0 + 0.255, v - 0.003, v + 0.003, 0.002, n=1), sp, 0.0, 0.0135, "amber")
+            slab("TurnRib", rrect(c.z0 + 0.115, c.z0 + 0.255, v - 0.003, v + 0.003, 0.002, n=1), sp, 0.0, 0.0195, "amber")
 
 
     bumper_a(c, -1)
@@ -156,7 +156,7 @@ def bumper_a(c, s, droop=0.0):
     """The big chrome bumper: a pressed bar wrapping the corners, a rubber strip along it, two
     guards, the plate, its irons under the body."""
     hx, z = 0.885, s * 2.135
-    path = bar_path(hx, z, -s * 0.3, 0.1)
+    path = bar_path(hx, z, -s * 0.3, 0.1)[::-1]   # turned round, so that wrap_bar's "out" is out
     bow = lambda p: Vector((p[0], p[1], p[2] - s * 0.05 * (p[0] / 0.9) ** 2))
     o = wrap_bar("Bumper", path, BUMP_SEC if s < 0 else [(o_, y + 0.02) for (o_, y) in BUMP_SEC], "chrome", place=bow)
     rusty(o, "chrome", 20 + s, level=0.42, low=0.4, k=3.2)
@@ -194,7 +194,7 @@ def car_a_tail(c):
     plate("PlateRecess", rrect(-0.2, 0.2, 0.605, 0.785, 0.02), [], W_, 0.005, -0.0075, "a_molding")
     plate("Plate", rrect(-0.15, 0.15, 0.625, 0.765, 0.015), [], W_, -0.0035, -0.0145, "tag")
     text_mesh("PlateInk", "RED 084", 0.048, lambda u, v, w: W_(u, 0.69 + v, -0.0145 - w), 0.0065, "tag_ink")
-    text_mesh("Badge", "Marquette", 0.045, lambda u, v, w: W_(0.5 + u, 0.865 + v, -w), 0.006, "chrome")
+    text_mesh("Badge", "Marmoset", 0.045, lambda u, v, w: W_(0.5 + u, 0.865 + v, -w), 0.006, "chrome")
     bumper_a(c, 1)
 
 

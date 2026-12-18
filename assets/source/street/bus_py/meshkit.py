@@ -271,9 +271,11 @@ def paint_rules(o, rules, inner=None):
                              verts=bm.verts[:], edges=bm.edges[:], delimit={"MATERIAL"})
     if inner is not None:   # the inside of a shell: seen only through the openings, gently curved runs merge too
         ii = keys.index(inner)
-        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7.0), use_dissolve_boundaries=False,
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(3.0), use_dissolve_boundaries=False,
                                  verts=list({v for fc in bm.faces if fc.material_index == ii for v in fc.verts}),
                                  edges=list({e for fc in bm.faces if fc.material_index == ii for e in fc.edges}), delimit={"MATERIAL"})
+    bmesh.ops.triangulate(bm, faces=[fc for fc in bm.faces if len(fc.verts) > 3])
+    bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges[:])   # a sliver has no direction: it shades as a crease
     bmesh.ops.triangulate(bm, faces=[fc for fc in bm.faces if len(fc.verts) > 3])
     bm.to_mesh(me)
     bm.free()
@@ -286,12 +288,12 @@ def N3(p, k, o=0.0, kv=None):
     return noise.noise(Vector((p[0] * k + o, p[1] * kv - o, p[2] * k + o * 0.7)))
 
 
-def text_mesh(base, s, size, place, depth, mk, bold=0.0):
+def text_mesh(base, s, size, place, depth, mk, bold=0.0, res=2):
     """Lettering: s as a flat mesh, `size` tall, centered at u = v = 0; place(u, v, w) -> Godot
     point, w from 0 (bedded) to depth (proud)."""
     cu = bpy.data.curves.new("t", "FONT")
     cu.body = s
-    cu.resolution_u = 2
+    cu.resolution_u = res
     cu.align_x = "CENTER"
     cu.align_y = "CENTER"
     cu.offset = bold
@@ -326,7 +328,7 @@ def text_mesh(base, s, size, place, depth, mk, bold=0.0):
         t = next((g for e in f.edges for g in e.link_faces if g in caps), None)
         if t is not None and f.normal.dot(f.calc_center_median() - t.calc_center_median()) < 0:
             f.normal_flip()
-    return obj_from(base, bm, [mk], sharp=20)
+    return obj_from(base, bm, [mk], sharp=44)
 
 
 def cdt(outline, holes=()):

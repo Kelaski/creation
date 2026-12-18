@@ -30,6 +30,7 @@ Same outer size, origin, front (-Z) and collision as the model it replaces: no n
 ## Tools
 - `assets/source/street/bus_py/meshkit.py`: `loft_rings`, `revolve`, `sweep_tube`, `slab`, `plate`, `frame_ring`, `text_mesh`, `rrect`, `offset2d`, `thicken`, `paint_rules`, `N3` (noise).
 - `assets/source/street/cars_py/carkit.py`: cars (`Car`, `car_skin`, `car_wheel`, `wear`, `glass_paint`), and for anything: `cut`, `opening` (cuts a hole along an outline and returns the piece), `panel_gap`, `hoop`, `densify`, `rusty`, `wrap_bar`, `trim_loop`.
+- `assets/source/street/hand_py/`: one file per prop, run by `build.py` (`TRIS=20` in the environment prints where the triangles go). `handkit.py` has `skin` (any rings) and `shell`, `gap` (a panel gap), `dent`, `move`, `pipe` (really hollow), `text_on` (lettering on a curve), `blot` (a spill), `grime` and `rust_on` (wear), `fine` (before painting thin lines), `sub` and `world` (nested frames).
 - `assets/source/street/cars_py/zfcheck.py`: prints flush faces as `ZFIGHT` lines instead of pushing them apart. Give two surfaces at least 6 mm, or bury one.
 - `wrecks.py`: `rb` (rounded box), `bx` (turned box), `tb` (rod), `drum`, `at` (turn and move what follows).
 - A palette swatch is renamed per model: `COLORS.update(roles({"b_paint": "blue"}))`.
