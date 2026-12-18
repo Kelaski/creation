@@ -116,6 +116,9 @@ for f in range(2):
 # Wing, ground: the lobby in front, the back office behind its counter wall (beside the stair).
 OFFICE_DOOR = (13.6, 14.8, 0.0, 2.3)
 wall_x("WallOffice", 9.1, 9.4, WX + T, LA[0], 0.0, 3.7, [OFFICE_DOOR], mkey="inner")
+# keter, 2026-12-18: the office was open to the stair; a wall now closes it off.
+SW0 = LA[0] - T
+wall_z("WallStair", SW0, LA[0], 9.4, S1, 0.0, 3.7, [], mkey="inner")
 # Wing, floor 2: room 205 in front; a landing behind it links the stair, the balcony door and 205.
 DOOR_205 = (13.4, 14.6, 4.0, 6.3)   # clear of the roof flight's foot
 wall_x("Wall205", 8.0, 8.3, WX + T, X1 - T, 4.0, 7.7, [DOOR_205], mkey="inner")
