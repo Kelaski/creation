@@ -19,6 +19,7 @@ in the same commit.
 - [`2026-12-03-releases`](2026-12-03-releases.md): Public repo and releases
 
 ## Art direction, style and models
+- [`2026-12-18-occlusion-culling`](2026-12-18-occlusion-culling.md): Occlusion culling on the small map (tested, no frame rate gain, left off; no triangle trimming)
 - [`2026-12-18-small-map-asset-redo`](2026-12-18-small-map-asset-redo.md): Small map asset redo (one at a time, what stays, versions, accurate lights)
 - [`2026-12-18-motion-trails`](2026-12-18-motion-trails.md): Motion trails on the bat, dash, Warp and grenade (clean ribbon)
 - [`2026-12-18-lighting-look`](2026-12-18-lighting-look.md): Lighting look A (saturation and contrast per time of day, Godot 4.8 extras off)
