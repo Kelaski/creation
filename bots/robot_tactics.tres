@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="BotRobotTactics" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://bots/bot_robot_tactics.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+range_ar = 12.228
+range_shotgun = 7.462
+range_sniper = 17.008
+range_gl = 16.507
+stick = 2.769
+angle_weight = 0.092
+weak_first = 5.12
+heavy_later = -0.611
+look_ahead = 2.166
+robot_lead = 0.0
+danger_weight = 21.642
+range_weight = 1.219
+keep_weight = 0.139
+wall_cost = 3.745
+mate_weight = 0.0
+mate_far = 13.767
+crowd_range = 3.0
+crowd_count = 5.205
+run_hp = 0.049
+safe_range = 11.991
+run_min = 19.951
+escape_range = 3.871
+jump_range = 4.072
+bat_back_off = 0.404

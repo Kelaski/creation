@@ -22,12 +22,15 @@ class Situation:
 	var teammates: Array[Player] = []
 	var mate_in_trouble: Player  ## a teammate worth pulling out of a fight (Tag's runner), or null
 	var nav: BotNav
+	var robot_near: float = INF  ## Scrapyard: the nearest robot it knows of (m)
+	var running: bool = false  ## ...and it is running from them
 
 const USES_PER_SECOND: float = 2.0
 const GRAPPLE_HOLD: float = 1.6
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var t: BotTactics = BotTactics.new()
+var robot_t: BotRobotTactics = BotRobotTactics.new()
 
 # --- This tick's decision
 var press: bool = false
@@ -97,6 +100,8 @@ func think(s: Situation) -> void:
 	if rng.randf() > s.skill.ability_use:
 		return
 	var eye: Vector3 = me.motor.eye_position()
+	if s.robot_near < INF and _vs_robots(s, eye):
+		return
 	match id_of(me):
 		"warp":
 			var weapon: String = me.weapon.weapon_id
@@ -148,6 +153,36 @@ func think(s: Situation) -> void:
 					_ask_look(mate.global_position + Vector3(0.0, 1.1, 0.0), s.now, 0.8)
 
 
+## Robots about: the abilities that get it out from under them. True when the rules for players
+## shouldn't be asked as well.
+func _vs_robots(s: Situation, eye: Vector3) -> bool:
+	var close: bool = s.robot_near < robot_t.escape_range
+	match id_of(s.me):
+		"warp":
+			_press_next = s.running and close and s.straight_ahead > t.warp_gap_min
+			return true
+		"bubble":
+			_press_next = close and s.hurt_ago < t.bubble_hurt_window
+			return true
+		"hider":  # cloaked, robots lose it
+			_press_next = s.me.slots.invis_t <= 0.0 and (close or s.running) and s.hp < t.bubble_hp
+			return true
+		"rocket_jump":
+			if close and not s.me.slots.rocket_armed and s.me.motor.on_floor_now():
+				_press_next = true
+				_jump_at = s.now + 0.12
+			return true
+		"grapple":
+			if s.me.slots.grapple_state == AbilitySlots.GrappleState.NONE and s.running:
+				var hook: Vector3 = _hook_point(s.me, eye)
+				if hook != Vector3.INF:
+					_ask_look(hook, s.now, 0.6)
+			return true
+		"phantom":
+			return true
+	return false
+
+
 func _ask_look(point: Vector3, now: float, for_s: float) -> void:
 	look_at = point
 	look_until = now + for_s
@@ -156,7 +191,7 @@ func _ask_look(point: Vector3, now: float, for_s: float) -> void:
 
 ## An enemy with a bat or shotgun is on top of the bot.
 static func _rushed(s: Situation) -> bool:
-	return s.target != null and BotGun.rushes(s.target.player.weapon.weapon_id) \
+	return s.target != null and BotGun.rushes(s.target.weapon_id()) \
 			and s.me.global_position.distance_to(s.target.last_pos) < 6.0
 
 

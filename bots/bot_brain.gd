@@ -49,6 +49,9 @@ var _reload_was: bool = false
 var _counter: Dictionary[int, bool] = {}  ## enemy id -> plays the counter to them (rolled once per life of theirs)
 var _target_clear: bool = false
 var _now: float = 0.0
+var _keys: Vector2 = Vector2.ZERO  ## the move keys held this tick, if decided as such (BotKite)
+var robot_tactics: BotRobotTactics = BotRobotTactics.new()
+var kite: BotKite = BotKite.new()  ## footwork against robots
 var tactics: BotTactics = BotTactics.new()
 
 
@@ -60,6 +63,13 @@ func set_tactics(with: BotTactics) -> void:
 	ability.t = with
 
 
+## How it fights robots (every bot's are Bots.robot_tactics()).
+func set_robot_tactics(with: BotRobotTactics) -> void:
+	robot_tactics = with
+	kite.t = with
+	ability.robot_t = with
+
+
 func setup(p: Player, with_combat: Combat, with_nav: BotNav, bot_level: String, with_mode: BotMode) -> void:
 	player = p
 	combat = with_combat
@@ -67,6 +77,7 @@ func setup(p: Player, with_combat: Combat, with_nav: BotNav, bot_level: String, 
 	level = bot_level
 	skill = Bots.skill(bot_level)
 	set_tactics(Bots.tactics())
+	set_robot_tactics(Bots.robot_tactics())
 	mode = with_mode
 	_id = p.input.player_id()
 	_phase = _id % THINK_TICKS  # bots think on different ticks
@@ -74,6 +85,8 @@ func setup(p: Player, with_combat: Combat, with_nav: BotNav, bot_level: String, 
 	for i: int in 5:
 		([rng, aim.rng, senses.rng, move.rng, gun.rng] as Array[RandomNumberGenerator])[i].seed = seed_base + i * 7919
 	ability.rng.seed = seed_base + 104729
+	kite.rng.seed = seed_base + 224737
+	kite.nav = nav
 	move.nav = nav
 	aim.snap(p.input.yaw, 0.0)
 	p.input.driver = drive
@@ -121,13 +134,21 @@ func _think(dt: float) -> void:
 		for p: Player in enemies:
 			senses.reveal(p, _now)  # a UAV shows everyone through walls
 	mode.reveal(self, _now)
+	var robots: Array[Robot] = mode.robots()
+	senses.update_robots(player, look, robots, _now, dt, skill, target != null)
+	if not robots.is_empty() and _team_uav():
+		for c: BotSenses.Contact in senses.contacts.values():
+			if c.is_robot() and c.alive() and not c.visible:
+				c.last_pos = c.robot.global_position
+				c.last_time = _now
 	var full: float = combat.max_hp_of(player) if combat != null else 100.0
 	var now_hp: float = clampf((combat.hp_of(_id) if combat != null else full) / maxf(full, 1.0), 0.0, 1.0)
 	if now_hp < hp - 0.001:
 		hurt_at = _now
 	hp = now_hp
 	var was: BotSenses.Contact = target
-	target = senses.best_target(eye, look, target.id if target != null else 0)
+	var fought: int = target.id if target != null else 0
+	target = senses.best_target(eye, look, fought) if robots.is_empty() else senses.best_robot(eye, look, fought, robot_tactics)
 	var first: int = mode.priority_enemy(self)
 	if first != 0 and senses.contacts.has(first) and senses.contacts[first].visible:
 		target = senses.contacts[first]
@@ -145,8 +166,26 @@ func _think(dt: float) -> void:
 	lead = senses.best_lead(player.global_position, _now, skill)
 	retreating = target != null and hp < tactics.retreat_hp and _counter.get(target.id, false) \
 			and not BotGun.rushes(player.weapon.weapon_id)
-	_pick_goal()
+	if robots.is_empty():
+		kite.reset()
+		_pick_goal()
+	else:
+		retreating = false
+		_mind_robots()
 	ability.think(_situation())
+
+
+## Robots about: footwork and running are BotKite's; with none in view it goes on as ever, toward
+## the last one it knows of.
+func _mind_robots() -> void:
+	var known: Array[BotSenses.Contact] = []
+	known.assign(senses.contacts.values())
+	var run_to: Vector3 = kite.think(player, known, target, robot_tactics.want_range(player.weapon.weapon_id), hp, _others(true), aim.yaw, _now)
+	if run_to != Vector3.INF:
+		move.set_goal(player.global_position, run_to, _now, 0.0)
+		_has_roam = false
+	elif not kite.running:
+		_pick_goal()
 
 
 ## Where to go when not fighting: the mode's objective, a lead on an enemy, or a wander.
@@ -196,6 +235,8 @@ func _situation() -> BotAbility.Situation:
 	s.teammates = _others(true)
 	s.mate_in_trouble = mode.mate_in_trouble(self)
 	s.nav = nav
+	s.robot_near = kite.nearest
+	s.running = kite.running
 	return s
 
 
@@ -230,14 +271,21 @@ func _bat_dash(eye: Vector3, look_point: Vector3, live: bool) -> void:
 # ---- Acting (every tick)
 
 func _act(dt: float, frozen: bool) -> void:
+	_keys = Vector2.ZERO
 	var eye: Vector3 = player.motor.eye_position()
 	var look_point: Vector3 = Vector3.INF
 	var steady: float = 0.35
 	var target_speed: float = 0.0
 	var live: bool = combat == null or combat.rules.combat_live()
-	if target != null and (not is_instance_valid(target.player) or not target.player.life.alive):
+	if target != null and not target.alive():
 		target = null
-	if target != null:
+	if kite.running and move.has_goal and not move.gave_up:
+		look_point = move.travel(player, _now, dt, skill)  # back turned: no shooting
+		gun.decide(player, false, 0.0, 0.0, false, true, false, _now, dt, skill)
+	elif target != null and target.is_robot():
+		look_point = _fight_robot(eye, dt, live)
+		steady = 1.0
+	elif target != null:
 		var p: Player = target.player
 		var ap: Vector3 = gun.aim_point(player, target, _now, skill)
 		var dist: float = eye.distance_to(target.last_pos + Vector3(0.0, BotSenses.CHEST, 0.0))
@@ -251,7 +299,7 @@ func _act(dt: float, frozen: bool) -> void:
 		var a: Vector2 = BotGun.angles_to(eye, ap)
 		gun.decide(player, true, aim.error_deg(a.x, a.y), dist, _target_clear, not live or _hold_fire(p, dist),
 				aim.flicking(), _now, dt, skill)
-	elif _lost != null and _now - _lost_at < tactics.suppress_time * (0.5 + skill.counter_use) and is_instance_valid(_lost.player) and _lost.player.life.alive:
+	elif _lost != null and not _lost.is_robot() and _now - _lost_at < tactics.suppress_time * (0.5 + skill.counter_use) and _lost.alive():
 		# Lost them (a corner, a cloak, a Warp): keep on where they were going for a moment.
 		var guess: Vector3 = _lost.last_pos + _lost.last_vel * minf(_now - _lost_at, 0.3)
 		var ap: Vector3 = guess + Vector3(0.0, BotSenses.CHEST, 0.0)
@@ -280,6 +328,26 @@ func _act(dt: float, frozen: bool) -> void:
 	ability.tick(player, _now, aim.error_deg(look_off.x, look_off.y))
 	if frozen:
 		move.wish = Vector3.ZERO
+
+
+## One tick of shooting the robot it fights while keeping clear of them all. Returns where to look.
+func _fight_robot(eye: Vector3, dt: float, live: bool) -> Vector3:
+	var ap: Vector3 = gun.aim_point(player, target, _now, skill)
+	var feet: Vector3 = target.last_pos
+	var dist: float = eye.distance_to(feet + Vector3(0.0, target.chest(), 0.0))
+	var bat: bool = player.weapon.weapon_id == "bat"
+	if bat:  # the approach, slide, hop and swing it has for players
+		move.fight(player, feet, 1.5, _now, dt, skill, true)
+		if player.weapon.fire_cd > 0.0 and player.weapon.swing_t <= 0.0 and kite.nearest < robot_tactics.crowd_range:
+			move.wish = move.wish.lerp(kite.step, robot_tactics.bat_back_off)
+	else:
+		move.hold(kite.step)
+		_keys = kite.keys
+		if kite.nearest < robot_tactics.jump_range and player.motor.on_floor_now() and rng.randf() < 4.0 * dt:
+			move.jump = true
+	var a: Vector2 = BotGun.angles_to(eye, ap)
+	gun.decide(player, true, aim.error_deg(a.x, a.y), dist, _target_clear, not live, aim.flicking(), _now, dt, skill)
+	return ap
 
 
 ## Looking around while traveling: mostly down the route, with glances toward a lead or to the
@@ -342,7 +410,7 @@ func _hold_fire(p: Player, dist: float) -> bool:
 
 func _write(input: PlayerInput, frozen: bool) -> void:
 	var local: Vector3 = Basis(Vector3.UP, aim.yaw).inverse() * move.wish
-	input.move = Vector2(local.x, local.z).limit_length(1.0)
+	input.move = Vector2(local.x, local.z).limit_length(1.0) if _keys == Vector2.ZERO or frozen else _keys.limit_length(1.0)
 	input.yaw = aim.yaw
 	input.pitch = aim.pitch
 	var jump: bool = (move.jump or ability.jump) and not frozen
@@ -392,6 +460,7 @@ func _end_life() -> void:
 	move.clear()
 	gun.reset()
 	ability.reset()
+	kite.reset()
 	_counter.clear()
 
 

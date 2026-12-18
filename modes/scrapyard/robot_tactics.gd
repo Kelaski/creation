@@ -3,6 +3,16 @@ extends Resource
 ## The numbers behind Scrapyard's robot behavior (docs/decisions/2026-12-07-scrapyard-mode.md,
 ## "Smarter robots"). Starting estimates, to be tuned from playtests.
 
+## name -> [lowest, highest] the trainer (tools/bots/train_scrapyard.py) may set. Left out on purpose:
+## the robots' speeds (sneaking, sprinting, sidestepping) and rev_s, the warning players get.
+const BOUNDS: Dictionary[String, Array] = {
+	"hold_s": [1.0, 6.0], "hurt_memory_s": [0.5, 6.0], "closer_ratio": [0.3, 0.8], "closer_by": [3.0, 12.0],
+	"give_up_s": [6.0, 20.0], "avoid_s": [4.0, 20.0], "sneak_max_s": [10.0, 35.0], "rev_range": [6.0, 10.0],
+	"caught_range": [2.0, 6.0], "sprint_s": [2.5, 5.0], "view_half_deg": [45.0, 80.0], "seen_cost": [2.0, 20.0],
+	"round_ring": [10.0, 24.0], "plan_s": [0.75, 3.0], "ring_range": [3.0, 10.0], "dodge_range": [7.0, 16.0],
+	"dodge_s": [0.2, 0.4], "dodge_wait_s": [2.0, 4.0], "wall_detour": [0.0, 30.0], "pounce_drop": [1.0, 5.0],
+}
+
 @export_group("Choosing a player")
 ## After taking a new player, a robot keeps them at least this long (s), whoever hurts it or comes near.
 @export var hold_s: float = 3.0
@@ -55,3 +65,12 @@ extends Resource
 @export var wall_detour: float = 12.0
 ## Falling at least this far (m) towards a player below, a robot steers at them all the way down.
 @export var pounce_drop: float = 2.0
+
+
+## These with the values of `over` (name -> number) put in, each kept inside its bounds.
+func with_values(over: Dictionary) -> RobotTactics:
+	var out: RobotTactics = duplicate() as RobotTactics
+	for key: String in over:
+		if BOUNDS.has(key):
+			out.set(key, clampf(float(over[key]), float(BOUNDS[key][0]), float(BOUNDS[key][1])))
+	return out

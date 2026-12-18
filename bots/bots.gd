@@ -36,6 +36,15 @@ static func tactics() -> BotTactics:
 	return t if t != null else BotTactics.new()
 
 
+## How every bot fights Scrapyard's robots (trained: tools/bots/train_scrapyard.py).
+const ROBOT_TACTICS_PATH: String = "res://bots/robot_tactics.tres"
+
+
+static func robot_tactics() -> BotRobotTactics:
+	var t: BotRobotTactics = load(ROBOT_TACTICS_PATH) as BotRobotTactics if ResourceLoader.exists(ROBOT_TACTICS_PATH) else null
+	return t if t != null else BotRobotTactics.new()
+
+
 static func valid_level(level: String) -> bool:
 	return level in LEVELS
 
