@@ -19,7 +19,7 @@ or join a lobby.
 
 ## Built with
 
-- [Godot 4.7](https://godotengine.org/) and GDScript
+- [Godot 4.8](https://godotengine.org/) and GDScript
 - Jolt Physics
 - [netfox](https://github.com/foxssake/netfox) rollback networking
 - [GodotSteam](https://godotsteam.com/) for lobbies and matchmaking

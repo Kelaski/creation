@@ -42,8 +42,9 @@ static func attach(screen: Control, full: Array[Control], setting: StringName = 
 		var pad: float = pad_for(local)
 		screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		screen.scale = Vector2(s, s)
-		screen.position = Vector2(pad * s, 0.0)
+		# Size first: a new size moves a screen that grows both ways (Godot 4.8 on).
 		screen.size = Vector2(local.x - 2.0 * pad, local.y)
+		screen.position = Vector2(pad * s, 0.0)
 		for c: Control in full:
 			c.set_anchors_preset(Control.PRESET_FULL_RECT)
 			c.offset_left = -pad
