@@ -8,7 +8,7 @@
 # apart and scales each panel to its post-to-post chord, so a 4 m panel's ends met its
 # neighbor's at the post center, flush rail tops overlapping inside the post.
 # Run: exec(open(".../street_zfix.py").read()); fix_all()   (or one: fix("bench")). The props
-# with a generator (props.py, cars.py) are rebuilt there; only hydrant, trash_can and street_sign
+# with a generator (props.py, cars_py/build.py) are rebuilt there; only hydrant, trash_can and street_sign
 # still come from here.
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/lib.py")).read())
 exec(open(ROOT + "assets/source/style/use_kit.py").read())  # palette names and painted shading

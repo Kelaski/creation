@@ -1,5 +1,5 @@
 # Puts a generator built on lib.py on the style kit (docs/art/style-kit.md). Exec it right after
-# lib.py; kit.py (furniture), cars.py and street_zfix.py do, and detail.py, props.py and signs.py
+# lib.py; kit.py (furniture) and street_zfix.py do, and detail.py, props.py and signs.py
 # come through kit.py:
 #   exec(open(ROOT + "assets/source/style/use_kit.py").read())
 # The kit runs in its own namespace, STYLE, sharing lib.py's COLORS / EMIT tables: style_kit.py's

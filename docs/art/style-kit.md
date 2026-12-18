@@ -22,7 +22,7 @@ with soft bevels, flat painted colors with soft painted light, no photo textures
     `window_grid`, `trim_band`, plus `join(objs, name)`.
 - `assets/source/style/use_kit.py`: puts a generator built on `lib.py` on the kit in one line. It
   runs the kit in its own namespace (`STYLE`) and gives you `roles` and `flatten_colors(o, ground_z)`,
-  which is `paint()`. `kit.py`, `detail.py`, `cars.py`, `props.py` and `signs.py` already come
+  which is `paint()`. `kit.py`, `detail.py`, `props.py` and `signs.py` already come
   through it and paint on export: don't call `paint()` or `shade()` on their meshes again.
 - `assets/source/style/style_sample.py`: builds the sample sheet (every swatch, every helper) and
   exports `assets/models/style/style_sample.glb`. `tests/headless/style_kit_check` checks it;

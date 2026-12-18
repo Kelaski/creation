@@ -1,5 +1,5 @@
 # Builds the street cars (cars_py/car_*.py), each on its own shape with the shared tools in
-# carkit.py. Replaces street_py/cars.py.
+# carkit.py.
 #   python .claude/skills/blender-core/scripts/run_in_blender.py tools/blender/gen_here.py -- \
 #       assets/source/street/cars_py/build.py "run(['car_a'])"
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/street/street_py/wrecks.py"), encoding="utf-8").read())
