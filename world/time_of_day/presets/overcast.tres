@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_xrhxr")
 id = "overcast"
-sky_top = Color(0.55, 0.6, 0.66, 1)
-sky_horizon = Color(0.74, 0.77, 0.8, 1)
+sky_top = Color(0.46, 0.56, 0.68, 1)
+sky_horizon = Color(0.82, 0.8, 0.76, 1)
 sky_ground = Color(0.45, 0.48, 0.45, 1)
 sky_curve = 0.8
 cloud_cover = 0.75
@@ -23,10 +23,12 @@ light_energy = 0.55
 shadow_opacity = 0.35
 ambient_color = Color(0.7, 0.73, 0.78, 1)
 ambient_energy = 0.75
-fog_color = Color(0.74, 0.77, 0.8, 1)
+fog_color = Color(0.82, 0.8, 0.76, 1)
 fog_begin = 55.0
 fog_end = 900.0
 fog_curve = 0.8
-glow_intensity = 0.2
-interior_level = 0.8
-neon_level = 0.6
+glow_intensity = 0.4
+interior_level = 0.9
+neon_level = 0.9
+saturation = 1.12
+contrast = 1.04

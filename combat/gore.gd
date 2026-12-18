@@ -107,6 +107,7 @@ var _spurts: Array[Spurt] = []
 var _splats: Array[Array] = []  ## [Decal, age, full size], oldest first
 var _stain_color: Color = BLOOD  ## what the splats there are drawn in
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Combat.MASK_WALLS)  ## one for every ray: hundreds a tick
+var _hit := PhysicsIntersectRayResult3D.new()  ## what _ray met, left as it was when it met nothing
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cloud: MultiMeshInstance3D
 var _drop_look: ShaderMaterial
@@ -459,15 +460,14 @@ func _move_piece(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 			p.bleed = 0.045
 			_drip(p.at, p.velocity * 0.45 + _direction(0.0) * 0.5, _rng.randf_range(0.03, 0.065), _rng.randf() < 0.2)
 		var move: Vector3 = p.velocity * dt
-		var hit: Dictionary = _ray(space, p.at, p.at + move + move.normalized() * p.radius)
-		if hit.is_empty():
+		if not _ray(space, p.at, p.at + move + move.normalized() * p.radius):
 			p.at += move
 		else:
-			var n: Vector3 = hit.normal
-			p.at = (hit.position as Vector3) + n * p.radius
+			var n: Vector3 = _hit.normal
+			p.at = _hit.position + n * p.radius
 			var into: float = -p.velocity.dot(n)
 			if into > 2.5:
-				_splash_on(hit.position, n, _rng.randf_range(0.5, 0.9))
+				_splash_on(_hit.position, n, _rng.randf_range(0.5, 0.9))
 			p.velocity = (p.velocity + n * into) * 0.6 + n * into * 0.28
 			p.spin *= 0.5
 			p.resting = n.y > 0.7 and into * 0.28 < 0.5
@@ -520,24 +520,23 @@ func _look_ahead(i: int, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	d.until = _clock + steps * dt
 	var t: float = d.until - d.since
 	var to: Vector3 = d.from + d.thrown * t + Vector3.DOWN * (0.5 * GRAVITY * t * t)
-	var hit: Dictionary = _ray(space, d.at, to)
-	if not hit.is_empty():
+	if _ray(space, d.at, to):
 		d.lands = true
-		d.normal = hit.normal
-		d.until = lerpf(began, d.until, d.at.distance_to(hit.position) / d.at.distance_to(to))
-		to = hit.position
+		d.normal = _hit.normal
+		d.until = lerpf(began, d.until, d.at.distance_to(_hit.position) / d.at.distance_to(to))
+		to = _hit.position
 		_show_drop(i, d.until)
 	d.at = to
 	_drop_box = _drop_box.expand(to)
 
 
-func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
+## The first wall or floor between two points, into _hit. False when there is none.
+func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
 	if from.is_equal_approx(to):
-		return {}
+		return false
 	_query.from = from
 	_query.to = to
-	var hit: Dictionary = space.intersect_ray(_query)
-	return {} if hit.is_empty() or (hit.normal as Vector3).is_zero_approx() else hit  # no normal: it began inside something
+	return space.intersect_ray_into(_query, _hit) and not _hit.normal.is_zero_approx()  # no normal: it began inside something
 
 
 # ---- Splats
@@ -546,16 +545,17 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dicti
 func _splash(from: Vector3, reach: float, size: float) -> void:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var start: Vector3 = from + Vector3.UP * 0.2
-	var floor_: Dictionary = _ray(space, start, start + Vector3.DOWN * reach)
-	if not floor_.is_empty():
-		_splash_on(floor_.position, floor_.normal, size)
-	var wall: Dictionary = {}
+	if _ray(space, start, start + Vector3.DOWN * reach):
+		_splash_on(_hit.position, _hit.normal, size)
+	var wall: Vector3 = Vector3.INF
+	var wall_normal: Vector3 = Vector3.ZERO
 	for i: int in 8:
-		var hit: Dictionary = _ray(space, start, start + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * reach)
-		if not hit.is_empty() and (wall.is_empty() or start.distance_to(hit.position) < start.distance_to(wall.position)):
-			wall = hit
-	if not wall.is_empty():
-		_splash_on(wall.position, wall.normal, size * 1.15)
+		if _ray(space, start, start + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * reach) \
+				and start.distance_to(_hit.position) < start.distance_to(wall):
+			wall = _hit.position
+			wall_normal = _hit.normal
+	if wall != Vector3.INF:
+		_splash_on(wall, wall_normal, size * 1.15)
 
 
 func _splash_on(at: Vector3, normal: Vector3, size: float) -> void:

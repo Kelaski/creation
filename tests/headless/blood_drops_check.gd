@@ -36,9 +36,8 @@ func _tick_by_tick(at: Vector3, v: Vector3) -> Array:
 	for i: int in int(Gore.DROP_LIFE / fine):
 		var to: Vector3 = at + v * fine + Vector3.DOWN * (0.5 * Gore.GRAVITY * fine * fine)
 		v.y -= Gore.GRAVITY * fine
-		var hit: Dictionary = _gore._ray(space, at, to)
-		if not hit.is_empty():
-			return [hit.position, (i + 1) * fine]
+		if _gore._ray(space, at, to):
+			return [_gore._hit.position, (i + 1) * fine]
 		at = to
 	return []
 

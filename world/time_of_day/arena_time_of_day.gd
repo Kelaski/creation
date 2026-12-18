@@ -236,6 +236,8 @@ func apply(p: TimeOfDay) -> void:
 	env.fog_depth_curve = p.fog_curve
 	env.glow_intensity = p.glow_intensity
 	env.tonemap_exposure = p.exposure
+	env.adjustment_saturation = p.saturation  # VideoQuality turns adjustments on, with the brightness
+	env.adjustment_contrast = p.contrast
 	var dir: Vector3 = p.light_direction()
 	_sky_mat.set_shader_parameter(&"light_dir", -dir)  # toward the light: the disk, glow, cloud rim
 	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD

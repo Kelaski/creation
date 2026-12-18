@@ -848,6 +848,13 @@ func _name_tags() -> void:
 	for i: int in 40:
 		await get_tree().process_frame
 	_check(tag != null and not tag.visible, "name tag: hidden once the crosshair leaves")
+	var tags := NameTags.new()
+	tags.bind(_p, null)
+	var made: int = _objects_made()
+	_check(tags._clear(Vector3(0, 1, 60), Vector3(0, 1, 54)) and not tags._clear(Vector3(0, 1, 60), Vector3(0, -5, 60)), "name tag: seen across open ground, not through the floor")
+	made = _objects_made() - made - 1
+	_check(made == 0, "name tag: looking for what is in the way creates no objects (made %d)" % made)
+	tags.free()
 	other.free()
 
 
