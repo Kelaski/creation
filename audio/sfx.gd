@@ -14,7 +14,7 @@ const GUN_DRIVE: float = 2.2
 ## groups set what stands out: guns and blasts, then hits and the match, abilities, gun handling,
 ## movement and quiet cues, the interface quietest.
 const MIX: Dictionary = {
-	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0,
+	"gun": -4.0, "hit": -9.0, "match": -11.0, "ability": -16.0, "handling": -17.0, "handling_soft": -22.0,
 	"movement": -19.0, "step": -23.0, "cue": -25.0, "ui": -26.0, "ui_soft": -34.0, "heartbeat": -15.0,
 }
 ## How far each group's sounds carry from another player: x = meters heard at full loudness
@@ -22,13 +22,22 @@ const MIX: Dictionary = {
 ## their abilities before their guns.
 const REACH: Dictionary = {
 	"gun": Vector2(8.0, 120.0), "hit": Vector2(6.0, 60.0), "match": Vector2(6.0, 80.0),
-	"ability": Vector2(4.0, 70.0), "handling": Vector2(2.5, 35.0), "movement": Vector2(2.5, 40.0),
+	"ability": Vector2(4.0, 70.0), "handling": Vector2(2.5, 35.0), "handling_soft": Vector2(2.0, 22.0), "movement": Vector2(2.5, 40.0),
 	"cue": Vector2(3.0, 30.0), "step": Vector2(2.0, 28.0), "heartbeat": Vector2(4.0, 45.0), "ui": Vector2(3.0, 30.0), "ui_soft": Vector2(3.0, 30.0),
 }
 const GROUP_OF: Dictionary = {
 	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
 	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
-	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit",
+	"bat_swing": "handling", "bat_smack": "handling_soft", "bat_grip": "handling_soft", "bat_draw": "handling_soft", "bat_twirl": "handling_soft", "bat_saw": "handling_soft",
+	"ar_rip": "handling", "ar_fling": "handling", "ar_seat": "handling", "ar_slap": "handling", "ar_rack": "handling", "ar_bolt": "handling",
+	"ar_grab": "handling_soft", "ar_draw": "handling_soft",
+	"sg_flip": "handling_soft", "sg_shell": "handling_soft", "sg_grab": "handling_soft", "sg_draw": "handling_soft",
+	"sg_seat": "handling", "sg_pump_back": "handling", "sg_pump_home": "handling", "sg_rack": "handling",
+	"sn_flip": "handling_soft", "sn_round": "handling_soft", "sn_grab": "handling_soft", "sn_draw": "handling_soft", "sn_slide": "handling_soft",
+	"sn_lift": "handling", "sn_back": "handling", "sn_press": "handling", "sn_home": "handling", "sn_lock": "handling",
+	"gl_open": "handling", "gl_dump": "handling", "gl_thump": "handling", "gl_shove": "handling", "gl_close": "handling",
+	"gl_rattle": "handling_soft", "gl_click": "handling_soft", "gl_draw": "handling_soft", "gl_spin": "handling_soft",
+	"hit": "hit", "head": "hit", "kill": "hit", "hurt": "hit", "gore": "hit",
 	"warp": "ability", "grapple_throw": "ability", "grapple_hit": "ability", "grapple_release": "cue",
 	"bubble_up": "ability", "bubble_hit": "ability", "bubble_down": "ability", "hider_on": "ability",
 	"hider_off": "ability", "uav_launch": "ability", "uav_ping": "ability", "magnet": "ability",
@@ -69,6 +78,20 @@ func _ready() -> void:
 	streams["bat_hit"] = _thud(rng, 0.12, 180.0)
 	streams["thrown"] = _whoosh(rng, 0.3)
 	streams["reload"] = _clicks(rng)
+	_launcher(rng)
+	_shotgun(rng)
+	var wood := RandomNumberGenerator.new()
+	wood.seed = 73
+	_bat(wood)
+	var own := RandomNumberGenerator.new()  # its own dice, so no other sound changes
+	own.seed = 47
+	_rifle(own)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 61
+	_sniper(dice)
+	var wet := RandomNumberGenerator.new()  # its own dice, so no other sound changes
+	wet.seed = 29
+	streams["gore"] = _splatter(wet)
 	streams["hit"] = _tap(rng, 1100.0, 0.05, 0.45)
 	streams["head"] = _tap(rng, 1700.0, 0.06, 0.5)
 	streams["kill"] = _bell(1250.0, 1.1, 0.5)
@@ -324,6 +347,108 @@ func _whoosh(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:
 	return _wav(s)
 
 
+## The bat handled (WeaponModel.BEATS): air, a wooden handle in a leather palm, the saw blade.
+func _bat(rng: RandomNumberGenerator) -> void:
+	streams["bat_swing"] = _layer(_whoosh(rng, 0.3), _clank(rng, 1900.0, 0.3, 0.25, 0.5), 0.04)
+	streams["bat_smack"] = _layer(_thud(rng, 0.09, 160.0), _thud(rng, 0.05, 420.0), 0.0)
+	streams["bat_grip"] = _thud(rng, 0.08, 210.0)
+	streams["bat_draw"] = _whoosh(rng, 0.28)
+	streams["bat_twirl"] = _layer(_whoosh(rng, 0.2), _whoosh(rng, 0.24), 0.16)
+	streams["bat_saw"] = _layer(_layer(_thud(rng, 0.06, 260.0), _clank(rng, 2300.0, 0.5, 0.5, 0.8), 0.0), _clank(rng, 3100.0, 0.7, 0.3, 0.6), 0.03)
+
+
+## The rifle being worked (WeaponModel.BEATS): stamped tin and a spring, lighter than the launcher.
+func _rifle(rng: RandomNumberGenerator) -> void:
+	streams["ar_grab"] = _layer(_thud(rng, 0.07, 150.0), _clank(rng, 1400.0, 0.05, 0.3, 0.3))
+	# The catch, then the magazine scraping out of its well.
+	streams["ar_rip"] = _layer(_clank(rng, 2300.0, 0.05, 0.55, 0.6), _layer(_clank(rng, 820.0, 0.13, 0.6, 0.8), _whoosh(rng, 0.16)), 0.03)
+	streams["ar_fling"] = _layer(_clank(rng, 2000.0, 0.05, 0.5, 0.6), _layer(_whoosh(rng, 0.26), _clank(rng, 1050.0, 0.16, 0.35, 0.2), 0.04), 0.02)
+	streams["ar_seat"] = _layer(_clank(rng, 980.0, 0.09, 0.6, 0.8), _layer(_thud(rng, 0.1, 120.0), _clank(rng, 2200.0, 0.05, 0.5, 0.6)), 0.04)
+	streams["ar_slap"] = _layer(_layer(_thud(rng, 0.15, 90.0), _clank(rng, 640.0, 0.12, 0.6, 0.7)), _clank(rng, 2500.0, 0.05, 0.45, 0.6), 0.025)
+	streams["ar_rack"] = _layer(_clank(rng, 1300.0, 0.08, 0.45, 0.9), _clank(rng, 1750.0, 0.07, 0.6, 0.6), 0.05)
+	streams["ar_bolt"] = _layer(_layer(_clank(rng, 760.0, 0.16, 0.8, 0.7), _thud(rng, 0.09, 105.0)), _clank(rng, 2700.0, 0.05, 0.4, 0.5), 0.03)
+	streams["ar_draw"] = _layer(_whoosh(rng, 0.18), _clank(rng, 1200.0, 0.07, 0.3, 0.3), 0.1)
+
+
+## The shotgun being worked (WeaponModel.BEATS): a heavy steel slide on two bars, plastic shells with brass ends.
+func _shotgun(rng: RandomNumberGenerator) -> void:
+	streams["sg_flip"] = _layer(_whoosh(rng, 0.2), _layer(_thud(rng, 0.08, 130.0), _clank(rng, 900.0, 0.07, 0.3, 0.3)), 0.12)
+	streams["sg_grab"] = _layer(_thud(rng, 0.09, 140.0), _clank(rng, 760.0, 0.06, 0.35, 0.4))
+	# Brass ticking on the port's rim.
+	streams["sg_shell"] = _layer(_clank(rng, 2900.0, 0.04, 0.4, 0.4), _thud(rng, 0.05, 260.0), 0.015)
+	# The shell shoved up the tube, then caught: a dull knock and a sharp click.
+	streams["sg_seat"] = _layer(_layer(_thud(rng, 0.12, 105.0), _clank(rng, 560.0, 0.08, 0.45, 0.7)), _clank(rng, 2300.0, 0.05, 0.6, 0.7), 0.035)
+	# "Shuck": the slide scraping back into its stop.
+	var back: AudioStreamWAV = _layer(_whoosh(rng, 0.09), _clank(rng, 820.0, 0.09, 0.6, 1.0), 0.03)
+	streams["sg_pump_back"] = _layer(back, _layer(_clank(rng, 470.0, 0.13, 0.7, 0.8), _thud(rng, 0.09, 115.0)), 0.055)
+	streams["sg_rack"] = _layer(_whoosh(rng, 0.1), _layer(_clank(rng, 760.0, 0.1, 0.6, 0.9), _clank(rng, 520.0, 0.1, 0.5, 0.6), 0.035), 0.03)
+	# "Shick": home, and the bolt locking.
+	streams["sg_pump_home"] = _layer(_layer(_clank(rng, 620.0, 0.15, 0.8, 0.9), _thud(rng, 0.13, 92.0)), _clank(rng, 2100.0, 0.05, 0.5, 0.7), 0.025)
+	streams["sg_draw"] = _layer(_whoosh(rng, 0.2), _clank(rng, 950.0, 0.08, 0.3, 0.3), 0.11)
+
+
+## The sniper being worked (WeaponModel.BEATS): one long, heavy steel bolt in a machined tube, and big brass rounds.
+func _sniper(rng: RandomNumberGenerator) -> void:
+	streams["sn_flip"] = _layer(_whoosh(rng, 0.24), _layer(_thud(rng, 0.09, 115.0), _clank(rng, 780.0, 0.07, 0.3, 0.3)), 0.14)
+	# The handle snapping up out of its notch.
+	streams["sn_lift"] = _layer(_clank(rng, 1750.0, 0.06, 0.6, 0.7), _thud(rng, 0.06, 180.0), 0.012)
+	# The bolt ripped back into its stop, then the case ringing as it leaves.
+	var back: AudioStreamWAV = _layer(_whoosh(rng, 0.1), _clank(rng, 980.0, 0.08, 0.5, 0.9), 0.02)
+	back = _layer(back, _layer(_clank(rng, 430.0, 0.15, 0.8, 0.9), _thud(rng, 0.11, 100.0)), 0.05)
+	streams["sn_back"] = _layer(back, _clank(rng, 3300.0, 0.12, 0.3, 0.2), 0.09)
+	streams["sn_slide"] = _layer(_whoosh(rng, 0.2), _clank(rng, 900.0, 0.08, 0.35, 0.8), 0.1)
+	# Brass touching the port's lip, then snapped down onto steel.
+	streams["sn_round"] = _clank(rng, 2700.0, 0.06, 0.4, 0.3)
+	streams["sn_press"] = _layer(_layer(_thud(rng, 0.1, 125.0), _clank(rng, 1500.0, 0.08, 0.55, 0.6)), _clank(rng, 2600.0, 0.05, 0.4, 0.4), 0.02)
+	# Home: the heaviest hit of them all, then the handle slapped down.
+	streams["sn_home"] = _layer(_layer(_whoosh(rng, 0.06), _clank(rng, 840.0, 0.07, 0.5, 0.9)), _layer(_clank(rng, 380.0, 0.18, 0.9, 0.9), _thud(rng, 0.16, 78.0)), 0.035)
+	streams["sn_lock"] = _layer(_layer(_clank(rng, 620.0, 0.12, 0.8, 0.8), _thud(rng, 0.11, 95.0)), _clank(rng, 2000.0, 0.05, 0.5, 0.6), 0.015)
+	streams["sn_grab"] = _layer(_thud(rng, 0.1, 125.0), _clank(rng, 680.0, 0.07, 0.35, 0.4))
+	streams["sn_draw"] = _layer(_whoosh(rng, 0.26), _clank(rng, 760.0, 0.08, 0.3, 0.3), 0.14)
+
+
+## The launcher being worked (WeaponModel.BEATS): scrap iron, tin cans and a heavy drum.
+func _launcher(rng: RandomNumberGenerator) -> void:
+	# The latch, then the drum thrown out against its stop.
+	streams["gl_open"] = _layer(_clank(rng, 2100.0, 0.07, 0.5, 0.5), _layer(_clank(rng, 430.0, 0.3, 0.75, 0.5), _thud(rng, 0.14, 95.0)), 0.05)
+	var cans: AudioStreamWAV = _clank(rng, 1250.0, 0.16, 0.5, 0.2)
+	for i: int in 7:  # empties knocking together as they pour out
+		cans = _layer(cans, _clank(rng, rng.randf_range(1050.0, 1900.0), rng.randf_range(0.1, 0.2), rng.randf_range(0.25, 0.5), 0.15), 0.05 + 0.055 * i + rng.randf_range(0.0, 0.03))
+	streams["gl_dump"] = cans
+	streams["gl_thump"] = _layer(_thud(rng, 0.16, 80.0), _clank(rng, 620.0, 0.09, 0.25, 0.3))
+	streams["gl_rattle"] = _layer(_clank(rng, 900.0, 0.08, 0.5, 0.5), _clank(rng, 1200.0, 0.07, 0.4, 0.4), 0.045)
+	streams["gl_shove"] = _layer(_layer(_thud(rng, 0.2, 72.0), _clank(rng, 520.0, 0.16, 0.6, 0.6)), _clank(rng, 1500.0, 0.05, 0.3, 0.6), 0.03)
+	streams["gl_click"] = _layer(_clank(rng, 2400.0, 0.04, 0.5, 0.6), _clank(rng, 1700.0, 0.05, 0.5, 0.5), 0.035)
+	streams["gl_close"] = _layer(_layer(_clank(rng, 340.0, 0.34, 0.8, 0.8), _thud(rng, 0.2, 62.0)), _clank(rng, 2000.0, 0.06, 0.45, 0.6), 0.055)
+	streams["gl_draw"] = _layer(_whoosh(rng, 0.2), _clank(rng, 700.0, 0.1, 0.3, 0.3), 0.1)
+	var spin: AudioStreamWAV = _clank(rng, 2300.0, 0.03, 0.5, 0.5)
+	var at: float = 0.0
+	for i: int in 12:  # the ratchet, slowing down
+		at += 0.028 + 0.0045 * i
+		spin = _layer(spin, _clank(rng, 2300.0 - 30.0 * i, 0.03, 0.5 - 0.02 * i, 0.5), at)
+	streams["gl_spin"] = spin
+
+
+## Metal struck: a few partials that don't line up (a plate's, not a bell's), the high ones dying
+## first, under a burst of `hit` noise.
+func _clank(rng: RandomNumberGenerator, hz: float, length: float, vol: float, hit: float) -> AudioStreamWAV:
+	var n: int = int(length * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var partials: PackedFloat32Array = [1.0, 1.58, 2.24, 2.92, 4.17]
+	var lp: float = 0.0
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var v: float = 0.0
+		for k: int in partials.size():
+			var f: float = hz * partials[k]
+			if f < RATE * 0.45:
+				v += sin(TAU * f * t + float(k)) * exp(-t * (4.5 + 2.2 * k) / length) / (1.0 + 0.6 * k)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.6)
+		s[i] = (v * 0.4 + lp * hit * exp(-t * 160.0)) * vol * minf(1.0, t * 1500.0) * minf(1.0, (length - t) * 200.0)
+	return _wav(s)
+
+
 func _thud(rng: RandomNumberGenerator, length: float, hz: float) -> AudioStreamWAV:
 	var n: int = int(length * RATE)
 	var s := PackedFloat32Array()
@@ -333,6 +458,29 @@ func _thud(rng: RandomNumberGenerator, length: float, hz: float) -> AudioStreamW
 		var env: float = exp(-t * (7.0 / length))
 		s[i] = (sin(TAU * hz * t) * 0.8 + rng.randf_range(-0.3, 0.3)) * env
 	return _wav(s)
+
+
+## A body blowing up: a low burst, then wet slaps of it landing.
+func _splatter(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n: int = int(RATE * 1.1)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var slaps: Array[Vector3] = [Vector3(0.0, 1.0, 0.10)]  # when (s), how loud, how long
+	for i: int in 9:
+		slaps.append(Vector3(rng.randf_range(0.10, 0.95), rng.randf_range(0.18, 0.5), rng.randf_range(0.02, 0.05)))
+	for s: Vector3 in slaps:
+		var low: float = 0.0
+		var from: int = int(s.x * RATE)
+		for i: int in range(from, mini(from + int(s.z * 6.0 * RATE), n)):
+			var t: float = float(i - from) / RATE
+			var open: float = lerpf(0.05, 0.4, exp(-t / (s.z * 0.5)))  # the hiss closes: wet, not dry
+			low += (rng.randf_range(-1.0, 1.0) - low) * open
+			out[i] += low * exp(-t / s.z) * s.y * 1.4
+			if s.x == 0.0:
+				out[i] += sin(TAU * (48.0 * t + 1.6 * (1.0 - exp(-t * 22.0)))) * exp(-t / 0.11) * 0.7
+	for i: int in n:
+		out[i] = clampf(out[i], -1.0, 1.0)
+	return _wav(out)
 
 
 func _chirp(f0: float, f1: float, length: float, vol: float) -> AudioStreamWAV:

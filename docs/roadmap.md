@@ -5,18 +5,20 @@ Three tracks, one thread each, at most three threads at once. Tick an item off h
 finishes it. Each item names the decision file that says what to build.
 
 ## Feel
-1. [ ] Branch protection on main: PRs merge only with passing checks (`2026-12-13-testing-standards.md`)
-2. [ ] ADS sensitivity scaled by zoom; aim-in time per weapon; one fixed aimed gun FOV per weapon; sprint FOV toggle (`2026-12-13-aiming-view-model-standards.md`)
+1. [x] Branch protection on main: PRs merge only once the `checks passed` job passes (`2026-12-13-testing-standards.md`)
+2. [x] ADS sensitivity scaled by zoom; aim-in time per weapon; one fixed aimed gun FOV per weapon; sprint FOV toggle (`2026-12-13-aiming-view-model-standards.md`)
+3. [x] Horizontal FOV and camera effects for speed (`2026-12-14-fov-horizontal.md`)
 
 ## Art
 1. [ ] Punchier lighting by day and at dusk; the cartoon shader for weapons (`2026-12-13-art-direction.md`)
-2. [ ] Weapons redone one per round, with placed wear and the view / world model split (PR 93 shotgun and PR 94 sniper are paused until this starts)
-3. [ ] Painted wear on flat-painted props and cars
+2. [x] Weapons redone one per round, with placed wear and the view / world model split (`2026-12-13-weapon-rebuilds.md`)
+3. [ ] Once the new guns and their animations are finished: redo every gun's hold, sprint pose, reload fit and kick on screen (`2026-12-14-view-model-hold.md`, with the fixes listed at its end)
+4. [ ] Painted wear on flat-painted props and cars
 
 ## Interface
-1. [ ] The HUD bar at the bottom middle, in scuffed steel, with ability icons (`2026-12-13-hud-ui-direction.md`)
-2. [ ] Menus in the same look over a live view of the small map
-3. [ ] Automatic picture comparison for the HUD and menus at 1080p (`2026-12-13-testing-standards.md`)
+1. [x] The HUD bar at the bottom middle, in scuffed steel, with ability icons (`2026-12-13-hud-ui-direction.md`)
+2. [x] Menus in the same look over a live view of the small map
+3. [x] Automatic picture comparison for the HUD and menus at 1080p (`2026-12-13-testing-standards.md`)
 
 ## When a track frees up
 - [ ] Release check: the performance probe holds a publish that got more than 10% slower

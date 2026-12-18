@@ -4,12 +4,16 @@ extends MoveTestBase
 ## up and down, a reload), from the front, the side and an angle, at a few moments of their cycles.
 ## One PNG per shot into --out=<dir> (default user://player_anim_shots). Needs a window:
 ##   <godot> --path . res://tests/tools/player_anim_shots.tscn -- --out=<dir> [--only=<label>,...] [--hold=<frames>]
+## --close: each one's hands on the gun instead, from both sides, the front, below and over the shoulder.
 
 const SPOT: Vector3 = Vector3(50, 0.05, 80)
 const GAP: float = 1.7
 ## label, weapon, velocity in the body's frame (x right, y up, z back), then motor fields
 const SETUPS: Array[Dictionary] = [
 	{"label": "idle", "weapon": "ar"},
+	{"label": "stand_shotgun", "weapon": "shotgun"},
+	{"label": "stand_sniper", "weapon": "sniper"},
+	{"label": "stand_gl", "weapon": "gl"},
 	{"label": "run_f", "weapon": "ar", "vel": Vector3(0, 0, -7.4)},
 	{"label": "run_r", "weapon": "shotgun", "vel": Vector3(5, 0, 0)},
 	{"label": "run_bl", "weapon": "gl", "vel": Vector3(-3.5, 0, 3.5)},
@@ -36,6 +40,7 @@ const SETUPS: Array[Dictionary] = [
 
 var _out: String = "user://player_anim_shots"
 var _only: PackedStringArray = []
+var _close: bool = false
 var _hold: int = 7  ## frames each view is held before its shot (long with --write-movie, for a capture)
 var _cam: Camera3D
 var _players: Array[Player] = []
@@ -48,6 +53,8 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 		elif a.begins_with("--hold="):
 			_hold = maxi(int(a.trim_prefix("--hold=")), 1)
+		elif a == "--close":
+			_close = true
 		elif a.begins_with("--only="):
 			_only = a.trim_prefix("--only=").split(",")
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -105,6 +112,24 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam.current = true
 	_cam.fov = 50.0
+	if _close:
+		_cam.near = 0.01
+		_cam.fov = 35.0
+		for i: int in 20:
+			await get_tree().process_frame
+		for p: Player in _players:
+			var name_tag: String = (p.get_child(-1) as Label3D).text
+			(p.get_child(-1) as Label3D).visible = false
+			for q: Player in _players:
+				q.visible = q == p
+			var gun: Transform3D = (p.world_model._model as Node3D).global_transform
+			var at: Vector3 = gun * ((p.world_model.hand_point(&"R") + p.world_model.hand_point(&"L")) * 0.5)
+			var views: Array[Vector3] = [Vector3(-1.1, 0.1, 0), Vector3(1.1, 0.1, 0), Vector3(-0.5, 0.2, -1.0), Vector3(-0.4, -1.0, 0.1), Vector3(0.6, 0.6, 0.7)]
+			for v: int in views.size():
+				_look(at + p.global_basis * views[v], at)
+				await _shot("close_%s_%d" % [name_tag, v])
+		_finish()
+		return
 	var rows: int = (n + per_row - 1) / per_row
 	var mid: Vector3 = SPOT + Vector3(0, 0.9, float(rows - 1) * 1.5)
 	var back: float = 2.0 + float(mini(n, per_row)) * 0.8

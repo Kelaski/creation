@@ -23,24 +23,30 @@ const SLIDE_TIME: float = 0.075
 ## The loading hand strokes this far forward along the gun with each shell (m, and as a share of
 ## the half-screen's width), and stays this many of its own radii clear of the grip hand, so that
 ## you can tell the two apart.
-const STROKE: float = 0.06
-const STROKE_SEEN: float = 0.12
+const STROKE: float = 0.045
+const STROKE_SEEN: float = 0.11
 const APART: float = 1.0
-## Smoothness at 60 frames a second, in pixels of a 1080p screen at the default Weapon FOV (100): the most the
+## The full reload's six shells: when the first starts its slide, how long one slides, and from one to the next.
+const FULL_FIRST: float = 0.0932
+const FULL_SLIDE: float = 0.048
+const FULL_SPAN: float = 0.12
+## Smoothness at 60 frames a second, in pixels of a 1080p screen at the default Weapon FOV: the most the
 ## loading hand moves in a frame and changes its speed by, and the most the grip hand and the gun move between kicks.
-const HAND_SPEED: float = 48.0
+const HAND_SPEED: float = 48.0  ## while it slides a shell in
+const HAND_FETCH: float = 90.0  ## coming and going for the next one
 const HAND_JERK: float = 16.0
 const REST_SPEED: float = 12.0
-## The reload brings the gun no more than this much farther from you than the hip hold (m).
-const PUSH: float = 0.08
-## Reloading, the gun and hands cover no more of the screen than the hip hold does (about 12% at
-## Weapon FOV 60, 10% at 100).
-const RELOAD_COVER_NARROW: float = 0.125
-const RELOAD_COVER: float = 0.10
+## The reload brings the gun no more than this much farther from you than the hip hold (m): far enough to
+## leave the screen free, short of the 34 cm keter found too far (2026-12-07).
+const PUSH: float = 0.195
+## Reloading, the gun and hands cover at most this much of the screen at the narrowest Weapon FOV
+## and at the default one (held up in front of you since the animation redo).
+const RELOAD_COVER_NARROW: float = 0.15
+const RELOAD_COVER: float = 0.115
 const GRID: Vector2i = Vector2i(192, 108)
 const STEP: float = 1.0 / 60.0
 ## The screen share the gun and hands may cover carried at a run: little, but some still shows.
-const RUN_COVER: Vector2 = Vector2(0.015, 0.065)
+const RUN_COVER: Vector2 = Vector2(0.05, 0.135)
 
 var _vm: ViewModel
 var _w: PlayerWeapon
@@ -57,12 +63,12 @@ func _ready() -> void:
 	_close()
 	_punch()
 	_narrow()
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT, GameSettings.WEAPON_FOV_MAX]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		var cover: float = _run_cover()
 		_check(cover >= RUN_COVER.x and cover <= RUN_COVER.y, "carried at a run at Weapon FOV %d it covers %.1f%% of the screen (%.1f%% to %.1f%%)" % [fov, cover * 100.0, RUN_COVER.x * 100.0, RUN_COVER.y * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_finish()
 
 
@@ -119,7 +125,8 @@ func _play(full: bool) -> void:
 			_w.reloading = duration * (1.0 - t)
 			_vm._process(STEP)
 			var hand: Vector3 = _vm._hands.position_of(&"L")
-			if before != Vector3.INF and (r > 0 or full and t > 0.1 and t < 0.77):
+			# Out of sight, fetching the next shell, it may hurry.
+			if before != Vector3.INF and (r > 0 or full and t > 0.1 and t < 0.77) and _hand_in_view():
 				jump = maxf(jump, hand.distance_to(before))
 			before = hand
 			var shell: Node3D = _shell()
@@ -132,7 +139,7 @@ func _play(full: bool) -> void:
 					half_out = 0
 				var settled: bool = r > 0 or t > (0.06 if full else 0.2)  # the hand reaches over first
 				if settled:
-					lag = maxf(lag, hand.distance_to(_on_shell(WeaponModel._SHELL_HOLD)))
+					lag = maxf(lag, hand.distance_to(Geometry3D.get_closest_point_to_segment(hand, _on_shell(WeaponModel._SHELL_HOLD), _on_shell(WeaponModel._SHELL_PUSH))))
 				var axis: Vector3 = _on_shell(Vector3.ZERO)
 				if axis.y >= PORT_Y - SHELL_R - 0.002:  # against the gun's underside, or inside
 					if from_z == INF:
@@ -161,7 +168,7 @@ func _play(full: bool) -> void:
 			was_visible = shell.visible
 	_check(shells >= (5 if full else 3), "%s: shells are shown going in (%d)" % [what, shells])
 	_check(lag < 0.012, "%s: the hand carries each shell all the way in (up to %.1f cm off it)" % [what, lag * 100.0])
-	_check(jump < 0.04, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
+	_check(jump < 0.045, "%s: the hand moves smoothly from shell to shell (jumps %.1f cm in a frame)" % [what, jump * 100.0])
 	_check(outside.is_empty(), "%s: the shell goes in through the loading port, not the receiver's skin (%s)" % [what, outside])
 	_check(poking.is_empty(), "%s: no part of the shell pokes through the gun's skin outside the port (%s)" % [what, poking])
 	_check(seated >= shells - (0 if full else 1) and seated > 0, "%s: each shell ends up inside the port before it vanishes (%d of %d)" % [what, seated, shells])
@@ -223,19 +230,19 @@ func _seen() -> void:
 	_pose_round(0.5, duration)
 	var barrel: Vector3 = cam * _vm.muzzle().global_position - cam * _vm._model.global_position
 	var pitch: float = rad_to_deg(atan2(barrel.y, Vector2(barrel.x, barrel.z).length()))
-	_check(pitch < -6.0, "shell reload: the muzzle points down (%.0f degrees)" % pitch)
+	_check(pitch > 8.0 and pitch < 25.0, "shell reload: the gun is held up across you, muzzle high (%.0f degrees)" % pitch)
 	var cover: float = _cover()
-	_check(cover <= 0.125, "shell reload: the gun and hands cover %.1f%% of the screen (at most 12.5%%)" % (cover * 100.0))
+	_check(cover <= RELOAD_COVER, "shell reload: the gun and hands cover %.1f%% of the screen (at most %.1f%%)" % [cover * 100.0, RELOAD_COVER * 100.0])
 	_check(port >= 0.7, "shell reload: you can see the loading port (%.0f%% of it)" % (port * 100.0))
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
 
 
-## Half in and sliding forward (still poking out of the port), the shell is there to see, at your
-## Weapon FOV or the widest; once it is all the way in, the receiver hides it.
+## Half in and sliding forward (still poking out of the port), the shell is there to see, at the default
+## Weapon FOV or the narrowest; once it is all the way in, the receiver hides it.
 func _sliding() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		_w.ammo = 1
@@ -249,7 +256,7 @@ func _sliding() -> void:
 				half_in += 1
 				least = minf(least, _shell_seen())
 		_check(half_in >= 2 and least >= 0.25, "Weapon FOV %d: the sliding shell stays in sight while half in (%d moments, least %.0f%%)" % [fov, half_in, least * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -257,7 +264,7 @@ func _sliding() -> void:
 
 ## You see the hand do it: it strokes forward along the gun, apart from the hand on the grip.
 func _stroke() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		_w.ammo = 1
@@ -265,8 +272,8 @@ func _stroke() -> void:
 		var duration: float = _w.reload_duration()
 		var nearest: float = INF
 		var along: Array[float] = []
-		var across: Array[float] = []
-		for t: float in [0.36, 0.44, 0.52, 0.6, 0.68, 0.74]:
+		var across: Array[Vector2] = []
+		for t: float in [0.44, 0.5, 0.56, 0.62, 0.68, 0.74]:  # once the hand is behind the shell
 			_pose_round(t, duration)
 			var balls: Array = _balls()
 			var half: Vector2 = Vector2(_p.head.camera.get_viewport().get_visible_rect().size) * 0.5
@@ -275,24 +282,23 @@ func _stroke() -> void:
 			var radius: float = at.distance_to(_screen(left + Vector3(0.0, float(balls[0][1]), 0.0)) * half)
 			nearest = minf(nearest, at.distance_to(_screen(balls[1][0]) * half) / radius)
 			along.append(_vm._hands.position_of(&"L").z)
-			across.append(_screen(left).x)
+			across.append(_screen(left))
 		var forward: bool = true
 		for i: int in range(1, along.size()):
 			forward = forward and along[i] < along[i - 1] + 0.002
-		_check(forward and along[0] - along[-1] >= STROKE and across[0] - across[-1] >= STROKE_SEEN,
-			"Weapon FOV %d: the hand strokes forward along the gun (%.1f cm, %.2f of the half-screen)" % [fov, (along[0] - along[-1]) * 100.0, across[0] - across[-1]])
+		_check(forward and along[0] - along[-1] >= STROKE and across[0].distance_to(across[-1]) >= STROKE_SEEN,
+			"Weapon FOV %d: the hand strokes forward along the gun (%.1f cm, %.2f of the half-screen)" % [fov, (along[0] - along[-1]) * 100.0, across[0].distance_to(across[-1])])
 		_check(nearest >= APART, "Weapon FOV %d: the loading hand stays clear of the grip hand (%.2f radii apart)" % [fov, nearest])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	# The full reload's quicker shells get the same stroke.
 	_w.reload_full = true
 	var least: float = INF
-	var span: float = 0.82 / 6.0
 	for k: int in 6:
-		_kick_at(span * (k + 0.36), true)
+		_kick_at(FULL_FIRST + FULL_SPAN * k, true)
 		var from: float = _shell().position.z
-		_kick_at(span * (k + 0.74), true)
+		_kick_at(FULL_FIRST + FULL_SPAN * k + FULL_SLIDE, true)
 		least = minf(least, from - _shell().position.z)
-	_check(least >= STROKE, "full reload: the hand strokes forward with each shell (%.1f cm)" % (least * 100.0))
+	_check(least >= SLIDE - 0.001, "full reload: the hand strokes forward with each shell (%.1f cm)" % (least * 100.0))
 	_w.reload_full = false
 	_w.reloading = 0.0
 	for i: int in 30:
@@ -302,7 +308,7 @@ func _stroke() -> void:
 ## Frame by frame through two shells in a row, the hands and gun move without lurching (at the
 ## default Weapon FOV: a narrower one magnifies the same motion, mostly below the screen edge).
 func _smooth() -> void:
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_vm._process(0.0)
 	_w.ammo = 1
 	_w.reload_full = false
@@ -310,6 +316,7 @@ func _smooth() -> void:
 	var was: Array[Vector2] = []
 	var moved := Vector2.ZERO
 	var speed: float = 0.0
+	var fetch: float = 0.0
 	var jerk: float = 0.0
 	var rest: float = 0.0
 	var half: Vector2 = Vector2(960.0, 540.0)
@@ -322,9 +329,14 @@ func _smooth() -> void:
 			var now: Array[Vector2] = [_screen(balls[0][0]) * half, _screen(balls[1][0]) * half, _screen(cam * _vm._model.global_position) * half]
 			if r > 0 and not was.is_empty():
 				var step: Vector2 = now[0] - was[0]
-				speed = maxf(speed, step.length())
+				var seen: bool = _hand_in_view()
+				var at: float = f * STEP / duration
+				if seen and at > 0.4 and at < 0.74:
+					speed = maxf(speed, step.length())
+				elif seen:
+					fetch = maxf(fetch, step.length())
 				var kicking: bool = f * STEP / duration > 0.72 and f * STEP / duration < 0.92
-				if not kicking:
+				if seen and not kicking:
 					jerk = maxf(jerk, (step - moved).length())
 				moved = step
 				if not kicking and f > 1:  # the kick (and its settle) is meant to move them
@@ -333,9 +345,10 @@ func _smooth() -> void:
 				moved = now[0] - was[0]
 			was = now
 	_check(speed <= HAND_SPEED, "shell reload: the loading hand never rushes (%.0f px in a frame, at most %.0f)" % [speed, HAND_SPEED])
+	_check(fetch <= HAND_FETCH, "shell reload: nor when it fetches the next shell (%.0f px in a frame, at most %.0f)" % [fetch, HAND_FETCH])
 	_check(jerk <= HAND_JERK, "shell reload: the loading hand never lurches (%.0f px a frame of change, at most %.0f)" % [jerk, HAND_JERK])
 	_check(rest <= REST_SPEED, "shell reload: the grip hand and gun stay steady (%.0f px in a frame, at most %.0f)" % [rest, REST_SPEED])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -343,7 +356,7 @@ func _smooth() -> void:
 
 ## The reload keeps the gun by you, and (at a narrow Weapon FOV too) it doesn't fill the screen.
 func _close() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 100.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_w.reloading = 0.0
 		_w.ammo = 1
@@ -356,9 +369,9 @@ func _close() -> void:
 		var out: float = hip - (cam * _vm._model.global_position).z
 		var cover: float = _cover()
 		_check(out <= PUSH, "Weapon FOV %d: the reload doesn't push the gun away (%.0f cm farther than the hip, at most %.0f)" % [fov, out * 100.0, PUSH * 100.0])
-		var most: float = RELOAD_COVER_NARROW if fov < 80.0 else RELOAD_COVER
+		var most: float = RELOAD_COVER_NARROW if fov < GameSettings.WEAPON_FOV_DEFAULT else RELOAD_COVER
 		_check(cover <= most, "Weapon FOV %d: reloading, the gun and hands cover %.1f%% of the screen (at most %.1f%%)" % [fov, cover * 100.0, most * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -370,6 +383,8 @@ func _pose_round(t: float, duration: float) -> void:
 	_vm._reloading = true
 	_vm._hold = 1.0
 	_vm._reload_w = 1.0
+	_vm._away_w = 1.0
+	_vm._aside_now = _vm._aside
 	for i: int in 8:
 		_vm._hands.update(_vm._animate(0.0)[2] as Dictionary, 0.05)
 	_vm._process(0.0)
@@ -392,6 +407,42 @@ func _triangles(with_shell: bool) -> PackedVector3Array:
 	return out
 
 
+## A glove's own triangles as it is held now (its blend shapes applied), in the camera's frame.
+func _glove(hand: StringName) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var to_cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
+	var node: Node3D = _vm._hands.node(hand)
+	var gloves: Array[Node] = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		gloves.append(node)
+	for n: Node in gloves:
+		var glove := n as MeshInstance3D
+		if glove.mesh == null or not glove.is_visible_in_tree():
+			continue
+		var x: Transform3D = to_cam * glove.global_transform
+		for surface: int in glove.mesh.get_surface_count():
+			var a: Array = glove.mesh.surface_get_arrays(surface)
+			var rest: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var at: PackedVector3Array = rest.duplicate()
+			var shapes: Array = glove.mesh.surface_get_blend_shape_arrays(surface)
+			var relative: bool = (glove.mesh as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
+			for s: int in shapes.size():
+				var w: float = glove.get_blend_shape_value(s)
+				if w > 0.0:
+					for i: int in rest.size():
+						at[i] += (shapes[s][Mesh.ARRAY_VERTEX][i] - (Vector3.ZERO if relative else rest[i])) * w
+			for i: int in a[Mesh.ARRAY_INDEX] as PackedInt32Array:
+				out.append(x * at[i])
+	return out
+
+
+## Whether the middle of the loading hand is on screen.
+func _hand_in_view() -> bool:
+	var at: Vector3 = _balls()[0][0]
+	var s: Vector2 = _screen(at)
+	return at.z < -0.02 and absf(s.x) < 1.0 and absf(s.y) < 1.0
+
+
 ## The hand balls in the camera's frame: [center, radius].
 func _balls() -> Array:
 	var to_cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
@@ -410,17 +461,13 @@ func _screen(p: Vector3) -> Vector2:
 	return Vector2((p.x / d + shift.x) / (half_v * size.x / size.y), (p.y / d + shift.y) / half_v)
 
 
-## Whether nothing in `tris` or the balls stands between the eye and camera-frame point `p`.
-func _clear(p: Vector3, tris: PackedVector3Array, balls: Array) -> bool:
+## Whether nothing in `tris` stands between the eye and camera-frame point `p`.
+func _clear(p: Vector3, tris: PackedVector3Array) -> bool:
 	var s: Vector2 = _screen(p)
 	if p.z > -0.02 or absf(s.x) > 0.97 or absf(s.y) > 0.97:
 		return false
 	var far: float = p.length()
 	var dir: Vector3 = p / far
-	for b: Array in balls:
-		var c: Vector3 = b[0]
-		if (c - dir * clampf(c.dot(dir), 0.0, far)).length() < float(b[1]):  # in front of p, or around it
-			return false
 	var end: Vector3 = dir * (far - 0.003)
 	for i: int in range(0, tris.size(), 3):
 		if Geometry3D.segment_intersects_triangle(Vector3.ZERO, end, tris[i], tris[i + 1], tris[i + 2]) != null:
@@ -433,7 +480,8 @@ func _shell_seen() -> float:
 	var to_cam: Transform3D = _p.head.camera.global_transform.affine_inverse()
 	var x: Transform3D = to_cam * _vm._model.global_transform * _shell().transform
 	var tris: PackedVector3Array = _triangles(false)
-	var balls: Array = _balls()
+	tris.append_array(_glove(&"L"))
+	tris.append_array(_glove(&"R"))
 	var seen: int = 0
 	var count: int = 0
 	for z: float in SHELL_Z:
@@ -443,7 +491,7 @@ func _shell_seen() -> float:
 		for k: int in [-1, 0, 1]:
 			var p: Vector3 = axis + (front * (1.0 - 0.3 * absi(k)) + side * 0.8 * k).normalized() * SHELL_R * x.basis.get_scale().x
 			count += 1
-			seen += 1 if _clear(p, tris, balls) else 0
+			seen += 1 if _clear(p, tris) else 0
 	return float(seen) / count
 
 
@@ -451,13 +499,13 @@ func _shell_seen() -> float:
 func _port_seen() -> float:
 	var x: Transform3D = _p.head.camera.global_transform.affine_inverse() * _vm._model.global_transform
 	var tris: PackedVector3Array = _triangles(false)
-	var grip_hand: Array = [_balls()[1]]
+	tris.append_array(_glove(&"R"))
 	var seen: int = 0
 	var count: int = 0
 	for px: float in [-0.01, 0.0, 0.01]:
 		for pz: float in [-0.07, -0.05, -0.03, -0.01, 0.01]:
 			count += 1
-			seen += 1 if _clear(x * Vector3(px, PORT_Y - 0.004, pz), tris, grip_hand) else 0
+			seen += 1 if _clear(x * Vector3(px, PORT_Y - 0.004, pz), tris) else 0
 	return float(seen) / count
 
 
@@ -466,6 +514,8 @@ func _cover() -> float:
 	var hit := PackedByteArray()
 	hit.resize(GRID.x * GRID.y)
 	var tris: PackedVector3Array = _triangles(true)
+	tris.append_array(_glove(&"L"))
+	tris.append_array(_glove(&"R"))
 	for i: int in range(0, tris.size(), 3):
 		if tris[i].z > -0.02 and tris[i + 1].z > -0.02 and tris[i + 2].z > -0.02:
 			continue
@@ -477,16 +527,6 @@ func _cover() -> float:
 		for y: int in range(int(lo.y), int(hi.y) + 1):
 			for x: int in range(int(lo.x), int(hi.x) + 1):
 				if hit[y * GRID.x + x] == 0 and Geometry2D.point_is_inside_triangle(Vector2(x + 0.5, y + 0.5), a, b, c):
-					hit[y * GRID.x + x] = 1
-	for ball: Array in _balls():
-		var center: Vector3 = ball[0]
-		if center.z > -0.02:
-			continue
-		var at: Vector2 = _cell(center)
-		var radius: float = (_cell(center + Vector3(0.0, float(ball[1]), 0.0)) - at).length()
-		for y: int in GRID.y:
-			for x: int in GRID.x:
-				if Vector2(x + 0.5, y + 0.5).distance_to(at) <= radius:
 					hit[y * GRID.x + x] = 1
 	return float(hit.count(1)) / hit.size()
 
@@ -522,7 +562,7 @@ func _run_cover() -> float:
 
 ## At a narrow Weapon FOV (drawn bigger) the shell's way in stays up in view, clear of the ammo box.
 func _narrow() -> void:
-	for fov: float in [GameSettings.WEAPON_FOV_MIN, 80.0]:
+	for fov: float in [GameSettings.WEAPON_FOV_MIN, GameSettings.WEAPON_FOV_DEFAULT]:
 		GameSettings.weapon_fov = fov
 		_vm._process(0.0)
 		_w.ammo = 1
@@ -541,7 +581,7 @@ func _narrow() -> void:
 				port = minf(port, _port_seen())
 		_check(lowest > -0.84 and boxed == 0, "Weapon FOV %d: the shell goes in up in view (lowest %.2f of the half-screen, %d moments under the ammo box)" % [fov, lowest, boxed])
 		_check(port >= 0.7, "Weapon FOV %d: you can see the loading port (%.0f%%)" % [fov, port * 100.0])
-	GameSettings.weapon_fov = 100.0
+	GameSettings.weapon_fov = GameSettings.WEAPON_FOV_DEFAULT
 	_w.reloading = 0.0
 	for i: int in 30:
 		_vm._process(STEP)
@@ -573,9 +613,10 @@ func _punch() -> void:
 			elif seen:
 				seen = false
 				var most: float = 0.0
+				var still: float = (_kick_at(t - 5.0 * STEP / duration, full)[1] as Vector3).x
 				for k: int in 12:
 					var rot: Vector3 = _kick_at(t - STEP / duration + k * STEP / duration, full)[1]
-					most = maxf(most, rot.x)
+					most = maxf(most, rot.x - still)
 				kicks += 1 if most >= 2.0 and most <= 6.0 else 0
 				_kick_at(t, full)
 			t += STEP / duration

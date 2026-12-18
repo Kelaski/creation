@@ -17,6 +17,7 @@ Only these blender-* skills are vendored in this repo (see `.claude/skills/READM
 | Hard-surface modeling, bevels, booleans, normals (weapons, props, hand-made models) | `blender-hardsurface-modeling` |
 | Body rigging, weight painting, rig validation, stress poses | `blender-character-rigging` |
 | Keyframes, actions, NLA, loops, baking clips for export | `blender-animation` |
+| Making motion look right: phases, weight, foot planting, contacts, mechanisms | `blender-animation-workflow` |
 | Checking a mesh/asset before delivery (always) | `blender-asset-qa` |
 | Buildings, street props, modular kits, scene composition | `environment-artist` (account skill) + the generators |
 | Multi-step asset planning, art direction, matching references | `blender-director` (account skill) |

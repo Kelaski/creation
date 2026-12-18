@@ -11,7 +11,13 @@ const PROFILE: Array[Vector2] = [
 	Vector2(0.026, 0.0085), Vector2(0.023, 0.0085), Vector2(0.021, 0.0068), Vector2(0.019, 0.0083),
 	Vector2(-0.01, 0.0078), Vector2(-0.016, 0.0056), Vector2(-0.026, 0.0056),
 ]
-const SIDES: int = 8
+## A fired shotgun shell, its crimped mouth blown open: brass up to SHELL_HEAD, then the red hull.
+const SHELL_PROFILE: Array[Vector2] = [
+	Vector2(0.032, 0.0105), Vector2(0.0305, 0.0122), Vector2(0.0285, 0.0122), Vector2(0.027, 0.0112), Vector2(0.012, 0.0112),
+	Vector2(0.0119, 0.0106), Vector2(-0.032, 0.0106), Vector2(-0.0335, 0.0098),
+]
+const SHELL_HEAD: float = 0.01195  ## z where the brass ends
+const HULL: Color = Color(0.62, 0.065, 0.04)  ## shotgun.py's "sg_shell"
 const BRASS: Color = Color(0.80, 0.62, 0.26)  ## weapons.py's "brass"
 const MAX_STEP: float = 0.05  ## s: a slow frame moves a casing no further than this
 
@@ -40,8 +46,26 @@ class Casing:
 	var resting: bool = false
 
 
+var profile: Array[Vector2] = PROFILE  ## set before it enters the tree
+var sides: int = 8
+var head: float = -INF  ## the part ahead of this z (toward the mouth) is HULL, not brass
+var radius: float = RADIUS
 var _all: Array[Casing] = []  ## oldest first
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+## The same for shotgun shells: bigger, red, a little slower to tumble.
+static func shells() -> Casings:
+	var c := Casings.new()
+	c.name = &"Shells"
+	c.profile = SHELL_PROFILE
+	c.sides = 16
+	c.head = SHELL_HEAD
+	c.radius = 0.0122
+	c.cap = 48
+	c.spin = 15.0
+	c.throw_velocity = Vector3(1.35, 1.6, 0.3)
+	return c
 
 
 func _ready() -> void:
@@ -115,13 +139,13 @@ func _fly(c: Casing, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	var move: Vector3 = c.velocity * dt
 	if move.length_squared() < 1e-10:
 		return
-	var reach: Vector3 = move + move.normalized() * RADIUS
+	var reach: Vector3 = move + move.normalized() * radius
 	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(c.at, c.at + reach, Combat.MASK_WALLS))
 	if hit.is_empty() or (hit.normal as Vector3).is_zero_approx():  # no normal: it started inside something
 		c.at += move
 		return
 	var n: Vector3 = hit.normal
-	c.at = (hit.position as Vector3) + n * RADIUS
+	c.at = (hit.position as Vector3) + n * radius
 	var into: float = -c.velocity.dot(n)
 	c.velocity = (c.velocity + n * into) * slide + n * into * bounce
 	c.spin *= slide
@@ -152,24 +176,25 @@ func _draw_all() -> void:
 	custom_aabb = box.grow(0.1)
 
 
-## The casing turned about z from PROFILE, closed at its rim, open at its mouth.
+## The casing turned about z from `profile`, closed at its rim, open at its mouth.
 func _mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k: int in SIDES:
-		var a: float = TAU * k / SIDES
-		var b: float = TAU * (k + 1) / SIDES
-		for i: int in range(1, PROFILE.size()):
-			var p: Vector2 = PROFILE[i - 1]
-			var q: Vector2 = PROFILE[i]
+	for k: int in sides:
+		var a: float = TAU * k / sides
+		var b: float = TAU * (k + 1) / sides
+		for i: int in range(1, profile.size()):
+			var p: Vector2 = profile[i - 1]
+			var q: Vector2 = profile[i]
 			for v: Vector3 in [_at(p, a), _at(q, a), _at(q, b), _at(p, a), _at(q, b), _at(p, b)]:
+				st.set_color(_paint((p.x + q.x) * 0.5))
 				st.add_vertex(v)
-		for v: Vector3 in [_at(PROFILE[0], a), _at(PROFILE[0], b), Vector3(0.0, 0.0, PROFILE[0].x)]:
+		st.set_color(_paint(profile[0].x))
+		for v: Vector3 in [_at(profile[0], a), _at(profile[0], b), Vector3(0.0, 0.0, profile[0].x)]:
 			st.add_vertex(v)
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BRASS
-	mat.vertex_color_use_as_albedo = true  # the instance color, whose alpha fades it
+	mat.vertex_color_use_as_albedo = true  # its paint times the instance color, whose alpha fades it
 	mat.metallic = 0.3
 	mat.roughness = 0.4
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # you can see in at the mouth
@@ -177,6 +202,10 @@ func _mesh() -> ArrayMesh:
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	st.set_material(mat)
 	return st.commit()
+
+
+func _paint(z: float) -> Color:
+	return HULL if z < head else BRASS
 
 
 static func _at(p: Vector2, angle: float) -> Vector3:

@@ -20,6 +20,7 @@ in the same commit.
 
 ## Art direction, style and models
 - [`2026-12-13-art-direction`](2026-12-13-art-direction.md): Art direction
+- [`2026-12-13-weapon-rebuilds`](2026-12-13-weapon-rebuilds.md): Weapon rebuilds, one at a time (shader, wear, hollow parts)
 - [`2026-12-11-selfie-statue`](2026-12-11-selfie-statue.md): Selfie statue
 - [`2026-12-10-ak-red-dot`](2026-12-10-ak-red-dot.md): AK red dot sight
 - [`2026-12-08-style-kit`](2026-12-08-style-kit.md): Shared Blender style kit
@@ -38,11 +39,16 @@ in the same commit.
 - [`2026-11-26-visual-pass`](2026-11-26-visual-pass.md): Visual pass (sky, time of day, glass, holes, textures)
 
 ## Aiming, view and camera
-- [`2026-12-13-aiming-view-model-standards`](2026-12-13-aiming-view-model-standards.md): Aiming and view models, closer to common practice
+- [`2026-12-16-launcher-junk`](2026-12-16-launcher-junk.md): Random finds in the launcher's two spare chambers
+- [`2026-12-17-body-animations`](2026-12-17-body-animations.md): Body clips in rounds, ragdoll deaths that explode, the jerk when hit, launcher and bat stances
+- [`2026-12-15-animation-redo`](2026-12-15-animation-redo.md): Every gun and body animation redone, others see what you see, draw and inspect
+- [`2026-12-14-view-model-hold`](2026-12-14-view-model-hold.md): How your gun is held, its size on screen, lowering it at a sprint, Weapon FOV 60 to 90
+- [`2026-12-14-fov-horizontal`](2026-12-14-fov-horizontal.md): Horizontal field of view and camera effects for speed *(has replaced rows)*
+- [`2026-12-13-aiming-view-model-standards`](2026-12-13-aiming-view-model-standards.md): Aiming and view models, closer to common practice *(has replaced rows)*
 - [`2026-12-11-crosshair-pixels`](2026-12-11-crosshair-pixels.md): Crosshair on whole pixels, reload ring options
 - [`2026-12-09-recoil-pattern`](2026-12-09-recoil-pattern.md): AR recoil pattern
 - [`2026-12-04-weapon-sync-glint`](2026-12-04-weapon-sync-glint.md): Weapon swap seen by others, and the sniper glint
-- [`2026-12-03-fov`](2026-12-03-fov.md): Field of view
+- [`2026-12-03-fov`](2026-12-03-fov.md): Field of view *(has replaced rows)*
 - [`2026-12-03-crosshair`](2026-12-03-crosshair.md): Crosshair customization
 
 ## HUD, menus and settings
@@ -51,11 +57,13 @@ in the same commit.
 - [`2026-12-11-training-lobby-news`](2026-12-11-training-lobby-news.md): Training, a tidier lobby and the news window
 - [`2026-12-10-hud-weapon-tweaks`](2026-12-10-hud-weapon-tweaks.md): Reload ring, scope dot, hand color, sniper trail, Cooldown on Kill
 - [`2026-12-08-video-settings`](2026-12-08-video-settings.md): More video settings
+- [`2026-12-17-low-night-shadows`](2026-12-17-low-night-shadows.md): Shadow quality Low, moving things cast no shadow at night
 - [`2026-12-08-main-menu-play`](2026-12-08-main-menu-play.md): Main menu: one Play button
 - [`2026-12-04-menu-polish`](2026-12-04-menu-polish.md): Menu scrolling, US English, debug stats toggle
-- [`2026-12-04-hud-sounds-minimap`](2026-12-04-hud-sounds-minimap.md): Duration fill, placeholder sounds, Hider and Bubble on your own screen, minimap
+- [`2026-12-04-hud-sounds-minimap`](2026-12-04-hud-sounds-minimap.md): Duration fill, placeholder sounds, Hider and Bubble on your own screen, minimap *(has replaced rows)*
 - [`2026-12-04-death-screen`](2026-12-04-death-screen.md): Death screen
 - [`2026-12-03-windows-renderer`](2026-12-03-windows-renderer.md): Windows renderer
+- [`2026-12-18-godot-4-8-render-thread`](2026-12-18-godot-4-8-render-thread.md): Godot 4.8, and a separate render thread in our own release build
 - [`2026-12-03-ui-modern`](2026-12-03-ui-modern.md): Modern UI pass *(has replaced rows)*
 - [`2026-12-03-multi-bind`](2026-12-03-multi-bind.md): Multi-key bindings
 - [`2026-12-03-menu-restyle`](2026-12-03-menu-restyle.md): HUD and menu restyle

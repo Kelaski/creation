@@ -69,6 +69,16 @@ func test_viewport() -> void:
 	GameSettings.reset()
 	GameSettings.apply_video()
 	_check(get_tree().root.msaa_3d == Viewport.MSAA_2X and get_tree().root.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR, "apply_video sets the root viewport")
+	var root: Window = get_tree().root
+	var shares := func() -> Array: return range(4).map(func(q: int) -> int: return root.get_positional_shadow_atlas_quadrant_subdiv(q))
+	_check(shares.call() == [2, 2, 3, 4] and root.positional_shadow_atlas_size == 4096, "Medium: Godot's own layout of the lamps' shadows (%s)" % [shares.call()])
+	GameSettings.shadows = 0
+	GameSettings.apply_video()
+	_check(shares.call() == [3, 3, 3, 3], "Low: equal places, or Godot draws a lamp's shadow again every frame (%s)" % [shares.call()])
+	_check(root.positional_shadow_atlas_size / 8 >= GameSettings.SHADOW_SIZES[0] / 4, "...none smaller than the biggest of its own layout (%d px)" % (root.positional_shadow_atlas_size / 8))
+	GameSettings.reset()
+	GameSettings.apply_video()
+	_check(shares.call() == [2, 2, 3, 4], "back on Medium: its own layout again")
 	vp.free()
 
 

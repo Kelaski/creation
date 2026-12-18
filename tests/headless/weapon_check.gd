@@ -199,7 +199,7 @@ func _ads_moves_towards_one() -> void:
 	var w: PlayerWeapon = _p.weapon
 	_weapon_input(false, false, true)
 	await _step()
-	_check(is_equal_approx(w.ads_t, 7.0 / 60.0), "ads_t rises at 7/s (%.4f)" % w.ads_t)
+	_check(is_equal_approx(w.ads_t, 1.0 / (0.15 * 60.0)), "the rifle's ads_t rises over its 0.15 s (%.4f after one tick)" % w.ads_t)
 	for n: int in 10:
 		_weapon_input(false, false, true)
 		await _step()
@@ -207,6 +207,18 @@ func _ads_moves_towards_one() -> void:
 	_weapon_input(false)
 	await _step()
 	_check(w.ads_t < 1.0, "and falls when released (%.3f)" % w.ads_t)
+	# Every gun's own aim-in time (docs/decisions/2026-12-13-aiming-view-model-standards.md).
+	var times: Dictionary[String, float] = {"shotgun": 0.12, "ar": 0.15, "gl": 0.20, "sniper": 0.25}
+	for id: String in times:
+		_equip(id)
+		w.ads_t = 0.0
+		var ticks: int = 0
+		while w.ads_t < 1.0 and ticks < 60:
+			_weapon_input(false, false, true)
+			await _step()
+			ticks += 1
+		var least: int = ceili(times[id] * 60.0 - 0.001)
+		_check(ticks == least or ticks == least + 1, "%s: fully aimed after %.2f s (%d ticks at 60/s)" % [id, times[id], ticks])
 
 
 func _replay_repeats_shots() -> void:
@@ -339,7 +351,7 @@ func _sniper_unscopes_and_rescopes() -> void:
 		await _step()
 		ticks += 1
 	_check(w.ads_t < 0.2, "still out of the scope until the cycle and reload end (%.2f)" % w.ads_t)
-	for n: int in 12:
+	for n: int in 20:
 		_weapon_input(false, false, true)
 		await _step()
 	_check(w.ads_t == 1.0, "aim still held: back in the scope by itself (%.2f)" % w.ads_t)

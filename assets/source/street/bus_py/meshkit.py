@@ -207,16 +207,17 @@ def sweep_tube(base, path, r, mk, sides=10, closed=False, r1=None):
 
 
 # ---- paint in curved regions ----------------------------------------------------------------------
-def isocut(bm, f, cand):
-    """Cuts the faces cand(face) picks along f(p, n) = 0 (Godot point and normal), so a painted
-    region's edge is a smooth line and not a stair of triangles; returns the faces inside (f > 0)."""
+def isocut(bm, f, cand, raw=False):
+    """Cuts the faces cand(face) picks along f(p, n) = 0 (Godot point and normal; the vertex itself
+    if raw), so a painted region's edge is a smooth line and not a stair of triangles; returns the
+    faces inside (f > 0)."""
     bm.normal_update()
     faces = [x for x in bm.faces if cand(x)]
     val = {}
     for x in faces:
         for v in x.verts:
             if v not in val:
-                val[v] = f(b2g(v.co), b2g(v.normal))
+                val[v] = f(v) if raw else f(b2g(v.co), b2g(v.normal))
     for e in list(bm.edges):
         a, c = e.verts
         if a not in val or c not in val:

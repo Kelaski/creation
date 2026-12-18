@@ -210,13 +210,7 @@ func _on_latest(result: int, code: int, _headers_in: PackedStringArray, body: Pa
 
 func _show_prompt() -> void:
 	_panel = PanelContainer.new()
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = GameTheme.PANEL
-	bg.border_color = GameTheme.LINE
-	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(GameTheme.RADIUS)
-	bg.set_content_margin_all(20)
-	_panel.add_theme_stylebox_override(&"panel", bg)
+	_panel.add_theme_stylebox_override(&"panel", GameTheme.plate(GameTheme.SOLID, 20))
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH

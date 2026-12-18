@@ -29,7 +29,7 @@ func _init() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", GameTheme.box(GameTheme.BG, GameTheme.LINE, 1, 18))
+	panel.add_theme_stylebox_override(&"panel", GameTheme.plate(GameTheme.SOLID, 18))
 	panel.custom_minimum_size.x = WIDTH
 	center.add_child(panel)
 	var box := VBoxContainer.new()

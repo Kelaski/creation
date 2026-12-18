@@ -49,15 +49,12 @@ func _ready() -> void:
 	m.shader = sh
 	_vignette.material = m
 	add_child(_vignette)
-	var panel := PanelContainer.new()  # a glass panel behind the text, the menus' style
+	var panel := PanelContainer.new()  # a steel plate behind the text, the menus' style
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = GameTheme.PANEL
-	bg.border_color = GameTheme.LINE
-	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(GameTheme.RADIUS)
-	bg.content_margin_left = 22
-	bg.content_margin_right = 22
+	var bg: SteelBox = GameTheme.plate(GameTheme.PANEL)
+	bg.hazard = true
+	bg.content_margin_left = 24
+	bg.content_margin_right = 24
 	bg.content_margin_top = 12
 	bg.content_margin_bottom = 14
 	panel.add_theme_stylebox_override(&"panel", bg)
@@ -87,10 +84,8 @@ func _ready() -> void:
 	_health_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = GameTheme.RED
-	fill.set_corner_radius_all(3)
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0, 0, 0, 0.55)
-	back.set_corner_radius_all(3)
 	_health_bar.add_theme_stylebox_override(&"fill", fill)
 	_health_bar.add_theme_stylebox_override(&"background", back)
 	box.add_child(_health_bar)

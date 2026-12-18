@@ -1,20 +1,21 @@
 class_name AbilityBar
 extends Control
-## The in-match ability indicator, bottom center (docs/decisions/2026-12-03-ui-modern.md): a slot
-## for the active ability (icon, its key, name, a cooldown sweep with the seconds left, amber while
-## it runs, a flash when it comes back), with the passive listed by name under it (plus its own
-## cooldown, Reloader, or stack count, Killstreak). Drawn in code from AbilitySlots, which it only
-## reads: nothing here is in rollback state. Pressing the key while the ability is ready sinks the
-## slot in (each use does too, so a quick tap shows); pressing it while cooling shakes the slot;
-## pressing it while the ability is already going (UAV, a link) does neither. Using UAV
-## sends a wave out of the slot, and Interlink shows a tether while you're linked.
-## While an ability with a duration runs (UAV, Hider, Bubble, Phantom, a latched Grapple, a link) the
-## slot fills amber counter-clockwise from 12 o'clock (Ability.duration_fraction); the cooldown
-## sweep starts when the time is up.
+## The active ability in the middle of the HUD's bar (docs/decisions/2026-12-13-hud-ui-direction.md): its
+## stencil icon (AbilityIcon) in a dark slot with the key on a corner tag, its name above the bar,
+## and the passive's name under it (plus its own cooldown, Reloader, or stack count, Killstreak).
+## Cooling: a dark band drains and the seconds left sit over the icon; back: a flash. Running (UAV,
+## Hider, Bubble, Phantom, a latched Grapple, a link): the slot turns orange and its band empties
+## with the time left. Drawn in code from AbilitySlots, which it only reads: nothing here is in
+## rollback state. Pressing the key while the ability is ready sinks the slot in (each use does too,
+## so a quick tap shows); pressing it while cooling shakes the slot; pressing it while the ability
+## is already going does neither. Using UAV sends a wave out of the slot, and Interlink shows a
+## tether while you're linked. A kill pops the passive's count.
 
-const ACTIVE_SIZE: float = 50.0
-const NAME_SIZE: int = 12
-const LINE: float = 14.0  ## one line of text under the slot
+const ACTIVE_SIZE: float = 43.5  ## 52 px at 1080p
+const NAME_SIZE: int = 15
+const PASSIVE_SIZE: int = 14
+const PLATE_GAP: float = 2.0  ## from the slot to the bar's top and bottom edge
+const POP_TIME: float = 0.35  ## how long the passive's line pops after a kill
 const FLASH_TIME: float = 0.35
 const PRESS_IN: float = 0.12  ## how far a pressed slot shrinks (fraction of its size)
 const PRESS_SPEED: float = 30.0  ## how fast it sinks and springs back
@@ -23,10 +24,10 @@ const SHAKE_TIME: float = 0.3  ## pressed while cooling: how long the slot shake
 const SHAKE_PX: float = 4.0  ## ...and how far
 
 var slots: AbilitySlots
-var _font: Font = GameTheme.FONT_SEMIBOLD
 var _bold: Font = GameTheme.FONT_BOLD
 var _was_cooling: bool = false
 var _flash: float = 0.0
+var _pop: float = 0.0
 var _press: float = 0.0  ## 0 up .. 1 fully pushed in
 var _uses: int = 0  ## the active_use_count last seen
 var _t: float = 0.0  ## seconds, for the looping effects
@@ -39,7 +40,6 @@ var _waves: Array[float] = []  ## UAV: the age of each use's wave still showing
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(ACTIVE_SIZE * 3.0, ACTIVE_SIZE + LINE * 2.0 + 4.0)
 
 
 func bind(s: AbilitySlots) -> void:
@@ -48,6 +48,7 @@ func bind(s: AbilitySlots) -> void:
 	_flash = 0.0
 	_press = 0.0
 	_shake = 0.0
+	_pop = 0.0
 	_waves.clear()
 	_uses = s.active_use_count if s != null else 0
 	_pulses = s.uav_pulse_count if s != null else 0
@@ -79,9 +80,27 @@ func duration_fraction() -> float:
 	return slots.active.duration_fraction(slots)
 
 
-## The duration fill's arc: from 12 o'clock (x) round counter-clockwise to y, for `frac` of a turn.
-static func fill_angles(frac: float) -> Vector2:
-	return Vector2(-PI * 0.5, -PI * 0.5 - TAU * clampf(frac, 0.0, 1.0))
+## The running ability's time left (1 just started .. 0 over), for its band. A link has no time
+## limit: it stays full. 0 when nothing runs.
+func time_left_fraction() -> float:
+	if tethered():
+		return 1.0
+	var f: float = duration_fraction()
+	return clampf(1.0 - f, 0.0, 1.0) if f >= 0.0 else 0.0
+
+
+## The active's slot, in this Control: its middle, which is the bar's.
+func slot_rect() -> Rect2:
+	return Rect2((size - Vector2(ACTIVE_SIZE, ACTIVE_SIZE)) * 0.5, Vector2(ACTIVE_SIZE, ACTIVE_SIZE))
+
+
+## You killed someone: the passive's line pops.
+func on_kill() -> void:
+	_pop = POP_TIME
+
+
+func passive_pop() -> float:
+	return _pop / POP_TIME
 
 
 func is_running() -> bool:
@@ -147,6 +166,7 @@ func _process(delta: float) -> void:
 		_flash = FLASH_TIME
 	_was_cooling = cooling
 	_flash = maxf(_flash - delta, 0.0)
+	_pop = maxf(_pop - delta, 0.0)
 	_t += delta
 	var held: bool = InputMap.has_action(&"ability") and Input.is_action_pressed(&"ability") and not PlayerInput.menu_open
 	if held and not _held:
@@ -182,78 +202,68 @@ func press_key() -> void:
 func _draw() -> void:
 	if not _bound():
 		return
-	var y: float = 0.0
+	var r: Rect2 = slot_rect()
 	if slots.active != null:
-		var r := Rect2((size.x - ACTIVE_SIZE) * 0.5, 0, ACTIVE_SIZE, ACTIVE_SIZE)
 		if _shake > 0.0:
-			var k: float = _shake / SHAKE_TIME
-			r.position.x += sin(_shake * 70.0) * SHAKE_PX * k
+			r.position.x += sin(_shake * 70.0) * SHAKE_PX * _shake / SHAKE_TIME
 		_draw_waves(r)
 		if tethered():
 			_tether(r)
 		var pushed: Rect2 = r.grow(-ACTIVE_SIZE * PRESS_IN * 0.5 * _press)
 		pushed.position.y += 2.0 * _press
-		_slot(pushed, _id(slots.active), active_fraction(), in_use(), _flash / FLASH_TIME, active_text(), 18, duration_fraction())
+		_slot(pushed)
 		if _press > 0.0:
 			draw_rect(pushed, Color(0, 0, 0, 0.3 * _press))  # pushed in: a little darker
-		for age: float in _waves:  # UAV going up: a quick amber flash of the slot
+		for age: float in _waves:  # UAV going up: a quick orange flash of the slot
 			if age < WAVE_LIFE * 0.2:
 				draw_rect(pushed, Color(GameTheme.ACCENT, 0.35 * (1.0 - age / (WAVE_LIFE * 0.2))))
-		_key_tag(r, key_text())
-		y = ACTIVE_SIZE + LINE
-		_line(slots.active.display_name.to_upper(), y, GameTheme.TEXT)
+		_key_tag(pushed, key_text())
+		var name_col: Color = GameTheme.TEXT if slots.active_cd <= 0.0 or in_use() else GameTheme.MUTED
+		_line(slots.active.display_name.to_upper(), slot_rect().position.y - PLATE_GAP - 8.0, NAME_SIZE, name_col)
 	if slots.passive != null:
-		y += LINE
 		var badge: String = passive_text()
-		var cooling: bool = slots.passive_cd > 0.0
-		_line("+ " + slots.passive.display_name.to_upper() + ("  " + badge if badge != "" else ""), y,
-				GameTheme.MUTED if cooling else Color(GameTheme.ACCENT, 0.9))
+		var px: int = PASSIVE_SIZE + roundi(5.0 * passive_pop())
+		_line(slots.passive.display_name.to_upper() + ("  " + badge if badge != "" else ""),
+				slot_rect().end.y + PLATE_GAP + 3.0 + px, px, GameTheme.MUTED if slots.passive_cd > 0.0 else GameTheme.ACCENT)
 
 
-## A centered line of small caps under the slot, its baseline at y.
-func _line(text: String, y: float, col: Color) -> void:
-	var w: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
+## A centered line of small caps over or under the bar, its baseline at y, with a soft shadow.
+func _line(text: String, y: float, px: int, col: Color) -> void:
+	var w: float = _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var p := Vector2((size.x - w) * 0.5, y)
-	draw_string(_font, p + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, Color(0, 0, 0, 0.7))
-	draw_string(_font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, col)
+	draw_string_outline(_bold, p + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(0, 0, 0, 0.55))
+	draw_string(_bold, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
-## One slot: glass box, icon, the cooldown sweep from 12 o'clock, a number and the border.
-func _slot(r: Rect2, id: String, frac: float, running: bool, flash: float, text: String, text_size: int, filled: float = -1.0) -> void:
-	draw_rect(r, GameTheme.PANEL)
-	draw_rect(r.grow(-1), Color(1, 1, 1, 0.04))
-	if filled > 0.0:  # a running ability's duration, filling counter-clockwise from 12 o'clock
-		var c0: Vector2 = r.get_center()
-		var arc: Vector2 = fill_angles(filled)
-		var fill := PackedVector2Array([c0])
-		var n: int = maxi(2, ceili(160.0 * filled))
-		for i: int in n + 1:
-			var a0: float = lerpf(arc.x, arc.y, float(i) / float(n))
-			fill.append(_clip_to(r, c0, c0 + Vector2(cos(a0), sin(a0)) * r.size.x))
-		draw_colored_polygon(fill, Color(GameTheme.ACCENT, 0.5))
-	var ready: bool = frac <= 0.0
-	var icon_col: Color = GameTheme.ACCENT if running else (GameTheme.TEXT if ready else Color(GameTheme.TEXT, 0.35))
-	_glyph(id, r.grow(-r.size.x * 0.24), icon_col)
-	if frac > 0.0:
-		var c: Vector2 = r.get_center()
-		var rad: float = r.size.x  # big enough to cover the corners; clipped by the polygon to the box
-		var pts := PackedVector2Array([c])
-		var steps: int = maxi(2, ceili(160.0 * frac))
-		for i: int in steps + 1:
-			var a: float = -PI * 0.5 + TAU * (1.0 - frac) + TAU * frac * float(i) / float(steps)
-			pts.append(_clip_to(r, c, c + Vector2(cos(a), sin(a)) * rad))
-		draw_colored_polygon(pts, Color(0, 0, 0, 0.55))
-	if text != "":
-		var w: float = _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, text_size).x
-		var p := Vector2(r.get_center().x - w * 0.5, r.get_center().y + text_size * 0.36)
-		draw_string(_bold, p + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Color(0, 0, 0, 0.8))
-		draw_string(_bold, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, GameTheme.TEXT)
-	var border: Color = GameTheme.ACCENT if running or ready else GameTheme.LINE
-	if ready and not running:
-		border = Color(GameTheme.ACCENT, 0.55)
-	draw_rect(r, border, false, 2.0 if running else 1.0)
+## The slot: dark box, the time-left or cooldown band, the icon, the seconds and the frame.
+func _slot(r: Rect2) -> void:
+	var cooling: float = active_fraction()
+	var running: bool = in_use()
+	draw_rect(r, Color(0.05, 0.05, 0.05, 0.6))
+	var left: float = time_left_fraction()
+	if running and left > 0.0:  # empties from the top
+		draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - left)), Vector2(r.size.x, r.size.y * left)), Color(GameTheme.ACCENT, 0.35))
+	var icon_col: Color = GameTheme.ACCENT.lightened(0.15) if running else (GameTheme.TEXT if cooling <= 0.0 else Color(GameTheme.TEXT, 0.45))
+	var id: String = _id(slots.active)
+	var icon: Texture2D = AbilityIcon.of(id)
+	if icon != null:
+		draw_texture_rect(icon, r.grow(-r.size.x * 0.14), false, icon_col)
+	else:  # a new ability without an icon yet: its initials
+		_centered(id.substr(0, 2).to_upper(), r, 20, icon_col)
+	if cooling > 0.0 and not running:
+		draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * cooling)), Color(0, 0, 0, 0.6))
+		_centered(active_text(), r, 24, GameTheme.TEXT)
+	draw_rect(r, GameTheme.ACCENT if running else Color(GameTheme.TEXT, 0.5 if cooling <= 0.0 else 0.25), false, 2.0 if running else 1.2)
+	var flash: float = _flash / FLASH_TIME
 	if flash > 0.0:
 		draw_rect(r.grow(2.0 + 6.0 * (1.0 - flash)), Color(GameTheme.ACCENT, flash), false, 2.0)
+
+
+func _centered(text: String, r: Rect2, px: int, col: Color) -> void:
+	var w: float = _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var p := Vector2(r.get_center().x - w * 0.5, r.get_center().y + px * 0.36)
+	draw_string_outline(_bold, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(0, 0, 0, 0.8))
+	draw_string(_bold, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
 ## UAV: one rounded-square wave per use, growing out of the slot and fading, with a quick
@@ -301,103 +311,16 @@ func _round_rect(r: Rect2, radius: float, col: Color, width: float) -> void:
 	draw_polyline(pts, col, width, true)
 
 
-## Where the ray from c to p leaves the box r (so the sweep stays square).
-func _clip_to(r: Rect2, c: Vector2, p: Vector2) -> Vector2:
-	var d: Vector2 = p - c
-	var t: float = 1.0
-	if d.x != 0.0:
-		t = minf(t, ((r.end.x if d.x > 0.0 else r.position.x) - c.x) / d.x)
-	if d.y != 0.0:
-		t = minf(t, ((r.end.y if d.y > 0.0 else r.position.y) - c.y) / d.y)
-	return c + d * t
-
-
+## The key on the slot's bottom right corner.
 func _key_tag(r: Rect2, key: String) -> void:
-	var fs: int = 11
-	var w: float = maxf(_font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0, 15.0)
-	var tag := Rect2(r.position + Vector2(-4, -5), Vector2(w, 14))
+	var fs: int = 12
+	var text_w: float = _bold.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tag_size := Vector2(clampf(text_w + 6.0, 14.0, r.size.x), 14.0)
+	var tag := Rect2(r.end - tag_size, tag_size)
 	draw_rect(tag, GameTheme.ACCENT)
-	draw_string(_font, tag.position + Vector2((w - _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) * 0.5, 11),
-			key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GameTheme.ON_ACCENT)
+	draw_string(_bold, tag.position + Vector2((tag.size.x - text_w) * 0.5, 11.5), key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GameTheme.ON_ACCENT)
 
 
 ## The ability's id: its .tres file name ("warp", "double_jump").
 static func _id(a: Ability) -> String:
 	return a.resource_path.get_file().get_basename() if a != null else ""
-
-
-## A simple flat icon per ability, drawn into r. Unknown ids get their initials.
-func _glyph(id: String, r: Rect2, col: Color) -> void:
-	var c: Vector2 = r.get_center()
-	var s: float = r.size.x * 0.5
-	var w: float = maxf(2.0, s * 0.18)
-	match id:
-		"warp":  # two chevrons forward
-			for o: float in [-0.45, 0.25]:
-				draw_polyline(PackedVector2Array([c + Vector2(o - 0.3, -0.6) * s, c + Vector2(o + 0.2, 0) * s, c + Vector2(o - 0.3, 0.6) * s]), col, w)
-		"grapple":  # hook on a rope
-			draw_line(c + Vector2(0.55, -0.9) * s, c + Vector2(0.0, 0.1) * s, col, w * 0.7)
-			draw_arc(c + Vector2(-0.25, 0.35) * s, s * 0.4, 0.0, PI, 16, col, w)
-			draw_line(c + Vector2(-0.65, 0.35) * s, c + Vector2(-0.8, 0.05) * s, col, w)
-		"bubble":  # a shield dome
-			draw_arc(c, s * 0.8, 0.0, TAU, 32, col, w)
-			draw_arc(c, s * 0.5, PI * 1.1, PI * 1.6, 8, col, w * 0.6)
-		"hider":  # an eye, struck through
-			draw_arc(c + Vector2(0, s * 0.55), s * 0.95, PI * 1.2, PI * 1.8, 16, col, w)
-			draw_arc(c - Vector2(0, s * 0.55), s * 0.95, PI * 0.2, PI * 0.8, 16, col, w)
-			draw_circle(c, s * 0.2, col)
-			draw_line(c + Vector2(-0.8, 0.8) * s, c + Vector2(0.8, -0.8) * s, col, w)
-		"interlink":  # two linked rings
-			draw_arc(c - Vector2(s * 0.3, 0), s * 0.45, 0.0, TAU, 24, col, w)
-			draw_arc(c + Vector2(s * 0.3, 0), s * 0.45, 0.0, TAU, 24, col, w)
-		"magnet":  # a horseshoe magnet
-			draw_arc(c + Vector2(0, s * 0.05), s * 0.6, 0.0, PI, 16, col, w * 1.6)
-			for sx: float in [-0.6, 0.6]:
-				draw_line(c + Vector2(sx, 0.05) * s, c + Vector2(sx, -0.75) * s, col, w * 1.6)
-		"phantom":  # a ghost
-			draw_arc(c - Vector2(0, s * 0.1), s * 0.6, PI, TAU, 16, col, w)
-			var pts := PackedVector2Array([c + Vector2(-0.6, -0.1) * s, c + Vector2(-0.6, 0.75) * s, c + Vector2(-0.3, 0.5) * s,
-					c + Vector2(0, 0.75) * s, c + Vector2(0.3, 0.5) * s, c + Vector2(0.6, 0.75) * s, c + Vector2(0.6, -0.1) * s])
-			draw_polyline(pts, col, w)
-			draw_circle(c + Vector2(-0.22, -0.2) * s, s * 0.1, col)
-			draw_circle(c + Vector2(0.22, -0.2) * s, s * 0.1, col)
-		"rocket_jump":  # an arrow up out of a blast
-			draw_line(c + Vector2(0, 0.4) * s, c + Vector2(0, -0.8) * s, col, w)
-			draw_polyline(PackedVector2Array([c + Vector2(-0.4, -0.4) * s, c + Vector2(0, -0.85) * s, c + Vector2(0.4, -0.4) * s]), col, w)
-			draw_arc(c + Vector2(0, s * 0.85), s * 0.55, PI * 1.15, PI * 1.85, 12, col, w * 0.8)
-		"uav":  # radar sweep
-			draw_circle(c + Vector2(0, s * 0.5), s * 0.14, col)
-			for k: float in [0.45, 0.8]:
-				draw_arc(c + Vector2(0, s * 0.5), s * k * 1.4, PI * 1.25, PI * 1.75, 12, col, w)
-		"double_jump":  # two chevrons up
-			for o: float in [0.35, -0.25]:
-				draw_polyline(PackedVector2Array([c + Vector2(-0.55, o + 0.3) * s, c + Vector2(0, o - 0.2) * s, c + Vector2(0.55, o + 0.3) * s]), col, w)
-		"reloader":  # a circular arrow
-			draw_arc(c, s * 0.6, PI * 0.2, PI * 1.8, 20, col, w)
-			var tip: Vector2 = c + Vector2(cos(PI * 0.2), sin(PI * 0.2)) * s * 0.6
-			draw_colored_polygon(PackedVector2Array([tip + Vector2(-0.35, 0.05) * s, tip + Vector2(0.25, -0.2) * s, tip + Vector2(0.15, 0.35) * s]), col)
-		"killstreak":  # stacked chevrons
-			for o: float in [-0.45, 0.0, 0.45]:
-				draw_polyline(PackedVector2Array([c + Vector2(-0.5, o + 0.2) * s, c + Vector2(0, o - 0.15) * s, c + Vector2(0.5, o + 0.2) * s]), col, w * 0.8)
-		"juggernaut", "blastshield", "unstoppable":  # a shield
-			var sh := PackedVector2Array([c + Vector2(-0.65, -0.7) * s, c + Vector2(0.65, -0.7) * s, c + Vector2(0.6, 0.1) * s,
-					c + Vector2(0, 0.85) * s, c + Vector2(-0.6, 0.1) * s, c + Vector2(-0.65, -0.7) * s])
-			draw_polyline(sh, col, w)
-			if id == "blastshield":
-				draw_circle(c, s * 0.18, col)
-		"aerodynamic", "trackstar", "moonwalker", "wallhugger":  # speed lines
-			for k: int in 3:
-				var y: float = (-0.5 + 0.5 * k) * s
-				draw_line(c + Vector2(-0.8 + 0.2 * k, 0) * s + Vector2(0, y), c + Vector2(0.7, 0) * s + Vector2(0, y), col, w)
-		"sharpshooter":  # a scope reticle
-			draw_arc(c, s * 0.65, 0.0, TAU, 24, col, w * 0.8)
-			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-				draw_line(c + d * s * 0.25, c + d * s * 0.9, col, w * 0.8)
-		"cooldownkill":  # an hourglass
-			draw_polyline(PackedVector2Array([c + Vector2(-0.5, -0.75) * s, c + Vector2(0.5, -0.75) * s, c + Vector2(-0.5, 0.75) * s,
-					c + Vector2(0.5, 0.75) * s, c + Vector2(-0.5, -0.75) * s]), col, w * 0.8)
-		_:
-			var t: String = id.substr(0, 2).to_upper()
-			var fs: int = int(s)
-			var tw: float = _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string(_bold, c + Vector2(-tw * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)

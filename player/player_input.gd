@@ -26,6 +26,9 @@ const SCOREBOARD_KEY: Key = KEY_TAB
 ## Sprays your picture where you look (SprayLayer).
 const SPRAY_ACTION: StringName = &"spray"
 const SPRAY_KEY: Key = KEY_T
+## Turns your gun over to look at it (InspectRelay).
+const INSPECT_ACTION: StringName = &"inspect"
+const INSPECT_KEY: Key = KEY_V
 ## Kills yourself, dev builds only (Main asks the host; Combat.req_self_kill).
 const SELF_KILL_ACTION: StringName = &"self_kill"
 const SELF_KILL_KEY: Key = KEY_K
@@ -127,6 +130,7 @@ var _jump_latch: bool = false
 var _crouch_latch: bool = false
 var _crouch_only_latch: bool = false
 var _ability_latch: bool = false
+var weapon: PlayerWeapon  ## set by Player: how far you are aimed, for the mouse speed (read only)
 var _fire_now: bool = false
 var _ads_now: bool = false
 var _reload_now: bool = false
@@ -217,9 +221,9 @@ func _count_new_presses() -> void:
 
 
 ## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Scoreboard (SCOREBOARD_KEY), Spray
-## (SPRAY_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
+## (SPRAY_KEY), Inspect (INSPECT_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
 static func ensure_interact_action() -> void:
-	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [INSPECT_ACTION, INSPECT_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
 		if InputMap.has_action(pair[0]):
 			continue
 		InputMap.add_action(pair[0])
@@ -266,15 +270,20 @@ func sync_settings() -> void:
 
 
 ## Turns the view now (not on the next tick), so the camera follows the mouse every frame. With
-## the settings loaded: their sensitivity, times the aim multiplier while aiming, Y inverted if set.
+## the settings loaded: their sensitivity, Y inverted if set. Aiming slows the turn by the weapon's
+## zoom, so a move of the mouse covers as much of the screen as at the hip, and the aim multiplier
+## goes on top; both come in with ads_t (docs/decisions/2026-12-13-aiming-view-model-standards.md).
 func add_look(rel: Vector2) -> void:
 	var limit: float = deg_to_rad(PITCH_LIMIT_DEG)
 	var sens: float = mouse_sensitivity
 	var dy: float = rel.y
 	if GameSettings.loaded:
-		sens = GameSettings.sensitivity * (GameSettings.ads_sensitivity if _ads_now else 1.0)
+		sens = GameSettings.sensitivity
 		if GameSettings.invert_y:
 			dy = -dy
+	if weapon != null:
+		var multiplier: float = GameSettings.ads_sensitivity if GameSettings.loaded else 1.0
+		sens *= lerpf(1.0, multiplier, weapon.ads_t) / weapon.zoom_now()
 	yaw -= deg_to_rad(rel.x * sens)
 	pitch = clampf(pitch - deg_to_rad(dy * sens), -limit, limit)
 
@@ -378,7 +387,7 @@ func view_for(tick: int, is_host: bool) -> int:
 	if is_host:
 		return _view_now if RemoteView.shown_tick >= 0.0 and _view_now >= 0 else tick
 	if _shown_to >= 0:
-		return _view_now
+		return mini(_view_now, tick)  # just joined, the host's newest state can be ahead of our clock
 	var sync := get_parent().get_node_or_null(^"RollbackSynchronizer") as RollbackSynchronizer
 	return sync.get_last_known_state() if sync != null else tick  # nobody else here yet
 

@@ -1,6 +1,6 @@
-# Project Rules (Godot 4.7.2 - 3D Movement Shooter)
+# Project Rules (Godot 4.8 - 3D Movement Shooter)
 
-- **Engine:** Godot 4.7.2, modern 4.x APIs, Jolt Physics defaults. Netcode is netfox rollback (`addons/netfox`) plus GodotSteam; render-only things (sky, time of day, lights, decals) stay out of rollback state.
+- **Engine:** Godot 4.8, modern 4.x APIs, Jolt Physics defaults. Netcode is netfox rollback (`addons/netfox`) plus GodotSteam; render-only things (sky, time of day, lights, decals) stay out of rollback state.
 - **Art:** cartoony, stylized, like Team Fortress 2. Abilities are "active" or "passive".
 - **Decisions:** recorded in `docs/decisions/*.md`, indexed by area in `docs/decisions/README.md` (add a new file's line there). What to build next is in `docs/roadmap.md`. Read the relevant ones before asking a design question, and never re-ask a decided one. Design calls are the user's: name the pattern, the rejected alternative and why, then let them choose.
 
@@ -12,7 +12,7 @@
 
 ## 3D Assets (Blender MCP)
 - Rich detail, no plain boxes; real lights in fixtures (groups `tod_interior` / `tod_street` / `tod_neon`).
-- Skills: `blender-core` first in any Blender session (5.x API, MCP/headless patterns; replaces `blender-modeler`, which predates 4.1). `blender-director` plans multi-step assets; `environment-artist` for buildings and street props; `blender-hardsurface-modeling` for weapons, ability props and hand-made models; `blender-character-rigging` and `blender-animation` for the player rig, weights and clips (`loop_check.py` on cycles); `asset-optimization` before exporting a new model. Style-kit bevels and palette win over the skills' defaults.
+- Skills: `blender-core` first in any Blender session (5.x API, MCP/headless patterns; replaces `blender-modeler`, which predates 4.1). `blender-director` plans multi-step assets; `environment-artist` for buildings and street props; `blender-hardsurface-modeling` for weapons, ability props and hand-made models; `blender-character-rigging` and `blender-animation` for the player rig, weights and clips (`loop_check.py` on cycles), with `blender-animation-workflow` for how the motion should look; `first-person-weapon-animation` for gun holds, reloads and view model motion; `asset-optimization` before exporting a new model. Style-kit bevels and palette win over the skills' defaults.
 - QA: run `blender-asset-qa` `qa_check.py` (pass `uv=False` for vertex-colored models, which have no real UVs) on the player, weapons and hand-made models before calling them done; generator art stays gated by `tests/headless/art_audit_check`. Scripts sit in `.claude/skills/<skill>/scripts/`; import them in MCP calls as `blender-core` shows.
 - Buildings and street props come from the generators in `assets/source/buildings/blockout_py/` and `assets/source/street/street_py/`. Edit the generator and regenerate; never hand-edit a `.glb`.
 - Style: read `docs/art/style-kit.md` before modeling. New generators exec `assets/source/style/style_kit.py` after `lib.py` and use palette names, `add_bevel` and `paint()`.
@@ -30,6 +30,7 @@
 - Headless checks: `tests/tools/run_headless.sh <name>` (in `tests/headless/`); they print only FAIL lines, `CHECK_VERBOSE=1` shows PASS too. Editor suite: MCP `test_run`.
 - Many checks: `tests/tools/run_all_headless.sh [-j N] [filter...]` runs them as hidden headless copies side by side (default half the cores), longest first by `tests/tools/check_times.txt`; add a new slow check's time there. `zfight_check` scans medium/large (INFO only) just with `ZFIGHT_INFO=1`.
 - Net checks only through `tests/tools/run_net_check.sh` (`lan`, `lobby small|medium|large`); standalone runs overwrite the user's `lobby_net_check.log`.
+- HUD and menu changes: `tests/tools/ui_pictures.sh check` (needs the PC) compares every screen at 1080p with the approved pictures; look at each CHANGED one, then `approve` the meant ones.
 - Sightlines: diff `tests/tools/sightline_probe` against the base commit at `offset=0` and `offset=0.5`.
 - After changing a component's `STATE_PROPS` or `VIEW_PROPS`, regenerate its packers: `godot --headless --path . res://tests/headless/packed_codegen_check.tscn -- --write` (`packed_codegen_check` fails until then). A new sent input field goes into `PlayerInput.INPUT_PROPS` and `net_input`.
 - Two-PC Steam match: `tests/tools/steam_match_pair` (see its header; it sends no invites, and never run it while someone plays on either PC's account).
@@ -47,5 +48,6 @@
 - Every player-facing change gets one short line in a "## Release notes" section of the PR description (under **New**, **Changed** or **Fixed**). Branches never edit `docs/release-notes/unreleased.md`: it is written once, at release time, from those sections. Lines are for players, US English, no internal names, skip internal-only changes. The in-game updater shows the whole file in a scroll box, so keep the most important lines first. `tools/release.sh publish` ships that file and starts it over.
 
 ## Skills
-- Before building any Godot system, check for a matching skill. New systems or unclear requirements start with `godot-grill`; known changes go straight to the domain skill (`player-controller`, `ability-system`, `camera-system`...). Index: `using-godot-prompter`.
-- `.claude/skills/` holds trimmed copies of the GodotPrompter, Superpowers and Karpathy skills (MIT) so cloud sessions load them. They load under bare names; read `godot-prompter:<name>` or `superpowers:<name>` as `<name>`. Sources and update steps: `.claude/skills/README.md`.
+- Start of every task: find its row in "Which skill when" in `.claude/skills/README.md` and load every skill in that row, once, before the first edit. That table also says which plugins and skills to skip.
+- New systems or unclear requirements start with `godot-grill`; known changes go straight to the domain skill. Decision files win over a skill's numbers.
+- `.claude/skills/` holds trimmed copies of the GodotPrompter, Superpowers, Karpathy and Blender skills so cloud sessions load them. They load under bare names; read `godot-prompter:<name>` or `superpowers:<name>` as `<name>`.

@@ -23,6 +23,7 @@ var _me: int = 0
 var _count: int = 0  ## the countdown second last shown (0: no countdown): its beeps
 var _phase: int = FfaRound.Phase.IDLE
 var _tiles: HBoxContainer
+var _stale: bool = true  ## the scores changed since the tiles were filled
 
 
 func _init() -> void:
@@ -34,9 +35,10 @@ func _init() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	add_child(row)
-	clock = _label(22, row)
-	target = _label(14, row)
-	status = _label(16, self)
+	clock = _label(24, row)
+	target = _label(15, row)
+	target.add_theme_color_override(&"font_color", GameTheme.MUTED)
+	status = _label(17, self)
 	_tiles = HBoxContainer.new()
 	_tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -52,23 +54,25 @@ func bind(m: FfaMatch, scores: MatchScores, combat: Combat, me: int) -> void:
 	if m != null and m != _match:
 		m.state_changed.connect(refresh)
 	if _scores != null and _scores != scores:
-		_scores.changed.disconnect(_rebuild)
+		_scores.changed.disconnect(_on_scores_changed)
 	if scores != null and scores != _scores:
-		scores.changed.connect(_rebuild)
+		scores.changed.connect(_on_scores_changed)
 	if avatars != null and not avatars.loaded.is_connected(_on_avatar_loaded):
 		avatars.loaded.connect(_on_avatar_loaded)
 	_match = m
 	_scores = scores
 	_combat = combat
 	_me = me
-	_rebuild()
+	_stale = true
+	refresh()
 
 
+## The tiles in kill order, up to date with the scores.
 func tiles() -> Array[PlayerTile]:
+	if _stale:
+		_fill()
 	var out: Array[PlayerTile] = []
-	for c: Node in _tiles.get_children():
-		if c is PlayerTile and not c.is_queued_for_deletion():
-			out.append(c as PlayerTile)
+	out.assign(_tiles.get_children())
 	return out
 
 
@@ -113,20 +117,27 @@ func _process(_delta: float) -> void:
 		refresh()  # the clock and the countdown move every frame
 
 
-## Remakes the tiles in kill order (the scores changed).
-func _rebuild() -> void:
-	for c: Node in _tiles.get_children():
-		_tiles.remove_child(c)
-		c.queue_free()
+## The tiles are filled again on the next frame that shows them: several kills at once cost one fill.
+func _on_scores_changed() -> void:
+	_stale = true
+
+
+## Fills the tiles in kill order, making or dropping only as many as players came or went.
+func _fill() -> void:
+	_stale = false
+	var rows: Array[Dictionary] = []
 	if _scores != null:
-		var rows: Array[Dictionary] = _scores.rows(func(id: int) -> int: return id, _name_of)
-		for r: Dictionary in rows:
-			var id: int = r["id"]
-			var tile := PlayerTile.new()
-			var tex: Texture2D = avatars.texture_for(_steam_id_of(id)) if avatars != null else null
-			tile.show_player(id, r["name"] as String, r["kills"] as int, id == _me, tex)
-			_tiles.add_child(tile)
-	refresh()
+		rows = _scores.rows(func(id: int) -> int: return id, _name_of)
+	while _tiles.get_child_count() > rows.size():
+		var extra: Node = _tiles.get_child(-1)
+		_tiles.remove_child(extra)
+		extra.queue_free()
+	for i: int in rows.size():
+		if i >= _tiles.get_child_count():
+			_tiles.add_child(PlayerTile.new())
+		var id: int = rows[i]["id"]
+		var tex: Texture2D = avatars.texture_for(_steam_id_of(id)) if avatars != null else null
+		(_tiles.get_child(i) as PlayerTile).show_player(id, rows[i]["name"] as String, rows[i]["kills"] as int, id == _me, tex)
 
 
 func _on_avatar_loaded(steam_id: int) -> void:
@@ -154,11 +165,8 @@ func _clock_text(ticks: int, rate: int) -> String:
 
 
 func _label(font_size: int, parent: Control) -> Label:
-	var l := Label.new()
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l: Label = GameTheme.hud_label("", font_size)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_constant_override("outline_size", 5)
 	parent.add_child(l)
 	return l

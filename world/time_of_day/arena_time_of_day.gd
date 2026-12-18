@@ -259,6 +259,9 @@ func apply_light_levels(p: TimeOfDay) -> void:
 					_lights.append(n as Light3D)
 		_find_glows(arena)
 		_lights_found = cycling
+	if MoverShadows.lamps_lit != (p.street_level >= 1.0):  # dusk and night; golden hour keeps its long shadows
+		MoverShadows.lamps_lit = p.street_level >= 1.0
+		MoverShadows.refresh(get_tree())
 	for l: Light3D in _lights:
 		if is_instance_valid(l):
 			set_light_level(l, light_level(l, p.level(_group_of(l))))

@@ -376,6 +376,7 @@ static func roundabout_paint(l: StreetLayout, white: Material) -> ArrayMesh:
 				var p: Array[Vector2] = [Vector2(cos(a0), sin(a0)) * r0, Vector2(cos(a1), sin(a1)) * r0, Vector2(cos(a1), sin(a1)) * (r0 + RING_LINE_W), Vector2(cos(a0), sin(a0)) * (r0 + RING_LINE_W)]
 				for idx: int in [0, 1, 2, 0, 2, 3]:
 					st.set_normal(Vector3.UP)
+					st.set_uv(c + p[idx])
 					st.add_vertex(Vector3(c.x + p[idx].x, PAINT_Y, c.y + p[idx].y))
 				n += 1
 		for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
