@@ -9,6 +9,13 @@
 #                                become painted, shaded vertex colors (style_kit.py paint)
 STYLE = {"ROOT": ROOT, "COLORS": COLORS, "EMIT": EMIT, "EMIT_STRENGTH": EMIT_STRENGTH}
 exec(open(ROOT + "assets/source/style/style_kit.py").read(), STYLE)
+_BACKS = {}   # its own namespace too: the generators reuse short helper names
+exec(open(ROOT + "assets/source/style/close_backs.py").read(), _BACKS)
+close_backs = _BACKS["close_backs"]
+_SHOTS = {}
+exec(open(ROOT + "assets/source/style/shot_shapes.py").read(), _SHOTS)
+shot_shapes = _SHOTS["shot_shapes"]
+fit_bodies = _SHOTS["fit_bodies"]
 STYLE["use_palette"]()
 roles = STYLE["roles"]
 COLORS.update(roles(STYLE["LIB_ROLES"]))

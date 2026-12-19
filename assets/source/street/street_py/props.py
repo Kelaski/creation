@@ -106,10 +106,11 @@ def keep_collision(name):
     """Links the prop's collision objects from its current .blend (unchanged since Task 3 / Q1)."""
     path = ROOT + "assets/source/street/%s.blend" % name
     with bpy.data.libraries.load(path) as (src, dst):
-        dst.objects = [n for n in src.objects if n.endswith("colonly")]
+        dst.objects = [n for n in src.objects if n.endswith("colonly") and not n.startswith("Shot")]
     out = []
     for o in dst.objects:
         o = o.make_local()
+        o.name = o.name.replace("_OPEN", "")  # shot_shapes marks it again
         o.data = o.data.make_local()
         S["coll"].objects.link(o)
         o.display_type = "WIRE"
@@ -1302,6 +1303,9 @@ def finish_prop(name):
         _box_uvs(o)
         tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
     joined += ready
+    fit_bodies(joined)
+    shot_shapes(joined)
+    tris += close_backs(joined)
     tris += sum(len(o.data.polygons) for o in ready)
     # report the visual bounds (street_props_check: base on y 0, centered in XZ)
     pts = [o.matrix_world @ v.co for o in joined for v in o.data.vertices]
@@ -1351,7 +1355,7 @@ def run(names):
                 build(n)
         except Exception:
             print("FAIL", n, traceback.format_exc()[-600:])
-        print("\n".join(l for l in buf.getvalue().splitlines() if "FLOAT" in l or "tris" in l))
+        print("\n".join(l for l in buf.getvalue().splitlines() if "FLOAT" in l or "tris" in l or "FITTED" in l))
 
 
 def selfcheck(o, eps=0.005):

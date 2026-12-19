@@ -294,6 +294,7 @@ def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="city_glass"):
     """Broken glass teeth round the inside of an empty frame at depth dg (along the 4 edges)."""
     r = rnd(seed)
     edges = [("b", a0, a1), ("t", a0, a1), ("l", y0, y1), ("r", y0, y1)]
+    g = 0.004      # each tooth sits this deep in its frame
     for (e, u0, u1) in edges:
         for k in range(n if n is not None else r.randint(1, 3)):
             u = r.uniform(u0 + 0.05, u1 - 0.2)
@@ -302,13 +303,13 @@ def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="city_glass"):
             tip = u + r.uniform(0.0, w)
             dd = dg + r.uniform(-0.012, 0.012)
             if e == "b":
-                tri = [(u, y0, dd), (u + w, y0, dd), (tip, y0 + L, dd)]
+                tri = [(u, y0 - g, dd), (u + w, y0 - g, dd), (tip, y0 + L, dd)]
             elif e == "t":
-                tri = [(u, y1, dd), (u + w, y1, dd), (tip, y1 - L, dd)]
+                tri = [(u, y1 + g, dd), (u + w, y1 + g, dd), (tip, y1 - L, dd)]
             elif e == "l":
-                tri = [(a0, u, dd), (a0, u + w, dd), (a0 + L, tip, dd)]
+                tri = [(a0 - g, u, dd), (a0 - g, u + w, dd), (a0 + L, tip, dd)]
             else:
-                tri = [(a1, u, dd), (a1, u + w, dd), (a1 - L, tip, dd)]
+                tri = [(a1 + g, u, dd), (a1 + g, u + w, dd), (a1 - L, tip, dd)]
             pts = [(p[0], p[1], p[2] - 0.003) for p in tri] + [(p[0], p[1], p[2] + 0.003) for p in tri]
             W.pts("Shard", pts, mk)
 
@@ -429,7 +430,7 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
     see = inside
     if see:
         open_shells(W, a0, a1, y0, y1, t, frame if not frame.startswith("city_") else "city_wood")
-        glass_record(W, a0, a1, y0, y1, t, "glass")
+        glass_record(W, a0, a1, y0, y1, t, "boarded" if "nailed_plank" in globals() else "glass")
     fw = 0.07
     W.box("Frame", a0 - fw, a0, y0, y1, 0.0, 0.035, frame)
     W.box("Frame", a1, a1 + fw, y0, y1, 0.0, 0.035, frame)
@@ -470,7 +471,10 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
         for (c2, y2, d2, h2, hh2, u2) in laid:
             if _planks_cross((ac, yc, half, hh, u), (c2, y2, h2, hh2, u2)):
                 d = max(d, d2 + 0.029)
-        W.obox("Plank", ac, yc, d + 0.0125, half, hh, 0.0125, "city_boards", tilt=tilt)
+        if "nailed_plank" in globals():      # the hand-made buildings (hand_py/bldkit.py)
+            nailed_plank(W, ac, yc, d, half, hh, u, seed * 7 + i)
+        else:
+            W.obox("Plank", ac, yc, d + 0.0125, half, hh, 0.0125, "city_boards", tilt=tilt)
         laid.append((ac, yc, d, half, hh, u))
     # Nail heads, two per plank, except where a prouder plank crossing over buries them: a buried
     # head is never seen, and inside the other plank its faces lie among that plank's.
@@ -481,18 +485,26 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
                    and abs(-(na - c2) * u2[1] + (ny - y2) * u2[0]) <= hh2 + 0.02
                    for (c2, y2, _d2, h2, hh2, u2) in laid[i + 1:]):
                 continue
-            W.box("Nail", na - 0.012, na + 0.012, ny - 0.012, ny + 0.012, d + 0.025, d + 0.033, "steel_dk")
+            W.box("Nail", na - 0.012, na + 0.012, ny - 0.012, ny + 0.012, d + 0.025, d + (0.0365 if "nailed_plank" in globals() else 0.033), "steel_dk")
     if inside:
         Wi = W.inner(t)
         Wi.box("WinFrame", a0 - 0.06, a0, y0, y1, 0.0, 0.03, frame)
         Wi.box("WinFrame", a1, a1 + 0.06, y0, y1, 0.0, 0.03, frame)
         Wi.box("WinFrame", a0 - 0.06, a1 + 0.06, y1, y1 + 0.06, 0.0, 0.03, frame)
-        Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "city_glass_lit" if lit else "city_glass_dirty")
+        broken = "nailed_plank" in globals()      # the hand-made buildings: shots pass between the boards
+        if broken:
+            S.setdefault("board_gaps", []).append((W, a0, a1, y0, y1, t))
+            for (p, q) in ((a0, (a0 + a1) / 2 - 0.025), ((a0 + a1) / 2 + 0.025, a1)):
+                for (v, w) in ((y0, (y0 + y1) / 2 - 0.025), ((y0 + y1) / 2 + 0.025, y1)):
+                    shards(Wi, p, q, v, w, -0.03, seed * 5 + int(v * 10) + int(p * 10), n=1)
+        else:
+            Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "city_glass_lit" if lit else "city_glass_dirty")
         Wi.box("Transom", a0, a1, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, 0.01, 0.035, frame)
         Wi.box("Mullion", (a0 + a1) / 2 - 0.025, (a0 + a1) / 2 + 0.025, y0, y1, 0.01, 0.035, frame)
         if board:
             Wi.box("WinBoard", a0 - 0.1, a1 + 0.1, y0 - 0.04, y0, 0.0, 0.12, "city_wood")
-        Wi.decal("PaneGrime", a0 + 0.02, a1 - 0.02, y0 + 0.02, y0 + (y1 - y0) * 0.4, "city_grime", d=0.042)
+        if not broken:
+            Wi.decal("PaneGrime", a0 + 0.02, a1 - 0.02, y0 + 0.02, y0 + (y1 - y0) * 0.4, "city_grime", d=0.042)
 
 
 DOOR_WORKING_SHARE = 0.8  ## a doorway with no state given: this share get a working door, the rest none
@@ -1120,6 +1132,13 @@ def finish_detail(name):
     flatten_colors(o)
     _box_uvs(o)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons) + glass_tris
+    holes = []      # the boarded windows' openings, as boxes: solid for players, open to shots
+    for (W, a0, a1, y0, y1, t) in S.get("board_gaps", ()):
+        p, q = g2b(W.P(a0, y0, 0.001)), g2b(W.P(a1, y1, -t - 0.001))
+        holes.append(([min(p[k], q[k]) for k in range(3)], [max(p[k], q[k]) for k in range(3)]))
+    fit_bodies([o] + clutter_objs, "ClutterCol")
+    shot_shapes([o] + clutter_objs + ([go] if glass else []), holes)
+    tris += close_backs([o] + clutter_objs)
     win = bpy.context.window_manager.windows[0]
     area = next((a for a in win.screen.areas if a.type == "VIEW_3D"), win.screen.areas[0])
     S["clutter_report"] = []

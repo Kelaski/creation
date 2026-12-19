@@ -14,7 +14,7 @@ _src = _src[:_src.index("\n\n\ndef ")]
 exec(_src.replace("assets/source/street/", "assets/source/interior/").replace("assets/models/street/", "assets/models/interior/"))
 _src = open(ROOT + "assets/source/street/hand_py/build.py", encoding="utf-8").read()
 _src = _src[_src.index("def _maker("):]
-_src = _src[:_src.index("\n\n\nfor ")]
+_src = _src[:_src.index("\n\n\n")]
 exec(_src.replace("assets/source/street/hand_py/", "assets/source/interior/hand_py/"))
 for _n in FURN:
     globals()[_n] = _maker(_n)
