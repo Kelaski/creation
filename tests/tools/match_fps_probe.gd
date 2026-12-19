@@ -7,6 +7,8 @@ extends Node
 ##       [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
 ## --plain leaves out the render times: reading them makes a separate render thread wait every frame.
 ## The server prints what its ticks cost. LAG_MS=75 puts that much lag each way (2% loss) on your game.
+## GUESTS=4 (run_match_fps.sh) joins four more players, each with that lag, in place of bots; all games
+## then run headless, and only the server's numbers count.
 ## Prints "MATCHFPS" lines: the frame times, what netfox, the GPU and the renderer's own CPU work take
 ## of them, draw calls and the slowest frames. --ab turns each named part off and on again every
 ## AB_S seconds in the same match and reports both halves: what that part costs (see _toggle).
@@ -71,9 +73,16 @@ func _ready() -> void:
 	GameSettings.reset()  # in memory only
 	VideoQuality.use_preset(int(_opts.get("preset", "1")))
 	GameSettings.vsync = false
-	GameSettings.max_fps = 0
+	GameSettings.max_fps = int(_opts.get("fps", "0"))
 	GameSettings.apply_video()
 	get_tree().root.size = Vector2i(1920, 1080)
+	if _opts.has("guest"):  # one more player: runs the same loop until the server is gone
+		_leg = int(_opts["guest"]) % LOOP.size()
+		_clock = float(_opts["guest"]) * 0.7
+		NetworkTime.before_tick.connect(_before_tick)
+		await _until(func() -> bool: return _me() != null, 90.0)
+		await _until(func() -> bool: return _me() == null, 300.0)
+		return _quit("")
 	if not await _until(func() -> bool: return Lobby.owner_id > 1 and Lobby.has_controls(), 30.0):
 		return _quit("never became the lobby's owner")
 	Lobby.set_mode(_opts.get("mode", "ffa"))
@@ -82,6 +91,9 @@ func _ready() -> void:
 	Lobby.set_tod_cycle(false)
 	Lobby.set_kill_target(Lobby.KILL_TARGET_MAX)  # it must not end before the last measurement
 	Lobby.set_time_limit(0)
+	var guests: int = int(_opts.get("guests", "0"))
+	if not await _until(func() -> bool: return Lobby.roster.size() >= guests + 1, 40.0):
+		return _quit("only %d of %d players came" % [Lobby.roster.size(), guests + 1])
 	var bots: int = int(_opts.get("bots", "9"))
 	if Lobby.has_method(&"set_bot_fill"):
 		Lobby.call(&"set_bot_fill", bots + 1 if bots > 0 else 0)
@@ -89,7 +101,8 @@ func _ready() -> void:
 	await _wait(0.5)
 	Lobby.start_match()
 	if not await _until(func() -> bool: return _me() != null and not _main.loading_shown(), 60.0):
-		return _quit("the match never started")
+		return _quit("the match never started (phase %d, map %s, my player %s, loading %s)" % [
+				Lobby.phase, _main.get_node_or_null(^"Match") != null, _me() != null, _main.loading_shown()])
 	var vp: Viewport = get_viewport()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), not _opts.has("plain"))
 	NetworkTime.before_tick_loop.connect(func() -> void: _loop_us = Time.get_ticks_usec())
@@ -99,7 +112,7 @@ func _ready() -> void:
 	combat.died.connect(func(_info: Dictionary) -> void: _deaths += 1)
 	await _wait(8.0)  # the countdown, and the first effects' shaders
 	print("MATCHFPS %s, %s, preset %s, %s on %s, %s, %d players" % [RenderingServer.get_video_adapter_name(),
-			vp.get_texture().get_image().get_size(), VideoQuality.PRESETS[VideoQuality.preset_of()],
+			vp.get_visible_rect().size, VideoQuality.PRESETS[VideoQuality.preset_of()],
 			_opts.get("mode", "ffa"), _opts.get("map", "small"), Lobby.settings.get("tod"), Lobby.roster.size()])
 	if seconds > 0.0:
 		_tell_profiler("start")
@@ -131,12 +144,18 @@ func _serve(seconds: float) -> void:
 	NetworkRollback.on_process_tick.connect(func(_tick: int) -> void: played[0] += int(_recording))
 	await _wait(10.0)
 	var from: int = NetworkTime.tick
+	var from_us: int = Time.get_ticks_usec()
 	_span_us = 0
 	_spans = 0
 	_recording = true
+	_tell_profiler("start")
 	await _wait(maxf(seconds - 4.0, 5.0))
+	_tell_profiler("stop")
 	_recording = false
 	var ticks: int = maxi(NetworkTime.tick - from, 1)
+	var wall: float = (Time.get_ticks_usec() - from_us) / 1000000.0
+	print("MATCHFPS server kept up: %.1f of %d ticks a second, in %.0f updates a second, %d players and %d bots" % [
+			ticks / wall, NetworkTime.tickrate, _spans / wall, multiplayer.get_peers().size(), Lobby.roster.size() - multiplayer.get_peers().size()])
 	var sum: float = 0.0
 	for ms: float in loops:
 		sum += ms
