@@ -20,6 +20,7 @@
 
 ## Godot AI (MCP)
 - After editing a `.gd` file, check the editor output for parse errors. Save edited `.tscn` / `.tres` via MCP.
+- Commit the `.uid` file Godot makes next to every new script and shader, and never take one back out: a missing one blocks `main` from updating on the PCs (`tests/tools/uid_check.sh`, also in GitHub Actions).
 - Never edit `project.godot` directly (use MCP project tools). Never kill Godot processes: the user's editor runs the same binary.
 
 ## Opening Godot and Blender (user's PC)

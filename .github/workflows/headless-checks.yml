@@ -35,6 +35,8 @@ jobs:
             echo "$files" | grep -qvE '^docs/|\.md$' || code=false
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+      - name: Every script has its .uid file in git
+        run: bash tests/tools/uid_check.sh
 
   headless:
     needs: changes

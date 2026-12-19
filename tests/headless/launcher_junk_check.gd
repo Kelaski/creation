@@ -244,11 +244,33 @@ func _out(gun: Node3D) -> float:
 	return most
 
 
-func _shut_and_open() -> void:
-	_check(_out(_vm._model) < -0.03 and _out(_wm._model) < -0.03, "shut, both are deep in their chambers, out of sight beside the one that fires (%.1f mm)" % (_out(_vm._model) * 1000.0))
-	_fire(1)
+## Whether both finds show in both views, each within a millimeter of the drum's back.
+func _level() -> bool:
 	for gun: Node3D in [_vm._model, _wm._model]:
-		_check(not (gun.get_node(^"Junk0") as Node3D).visible and not (gun.get_node(^"Junk1") as Node3D).visible, "and after a full drum's first shot none shows beside the barrel's chamber")
+		var drum := gun.get_node(^"Drum") as Node3D
+		for slot: int in 2:
+			var j := gun.get_node("Junk%d" % slot) as Node3D
+			if not j.visible or _item(j) == "-":
+				return false
+			var shown := j.get_node(NodePath(_item(j))) as MeshInstance3D
+			if absf((j.transform * shown.get_aabb()).end.z - drum.position.z - WeaponModel.DRUM_HALF) > 0.001:
+				return false
+	return true
+
+
+func _shut_and_open() -> void:
+	_check(_level(), "shut, both are level with the drum's back, filling their chambers")
+	for shot: int in 3:
+		_w.ammo -= 1
+		_w.shot_count += 1
+		_vm.raise_for_shot()
+		_vm.on_fired()
+		var held: bool = true
+		for i: int in 60:
+			_run(1)
+			held = held and _level()
+		_check(held, "and stay there in plain sight all through shot %d" % (shot + 1))
+	_w.ammo = _w.stats().mag - 1
 	_w._start_reload()
 	var seen: Dictionary = {"most": 0.0, "caught": 0.0}
 	_through(func() -> void:
