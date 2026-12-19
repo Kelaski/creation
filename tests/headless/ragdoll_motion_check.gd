@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _anatomy()
 	await _own_body()
 	await _muscles()
+	await _folds()
 	await _limbs_keep_moving()
 	await _hit_parts()
 	await _real_shot()
@@ -154,6 +155,24 @@ func _muscles() -> void:
 	var late: float = _change(body, died)
 	_check(late > 22.0, "...and then give way (%.0f)" % late)
 	_check(body.bodies[&"chest"].global_position.y < 0.75, "...so it ends up on the ground (%.2f)" % body.bodies[&"chest"].global_position.y)
+
+
+## With Ragdoll.fold the knees give and the body folds up as it goes over, not stiff as a board.
+func _folds() -> void:
+	var was: float = Ragdoll.fold
+	var bent: Array[float] = []
+	for fold: float in [0.0, 1.0]:
+		Ragdoll.fold = fold
+		await _again()
+		var body: Ragdoll = _drop(AWAY * 5.0 + Vector3.UP * 1.6)
+		await _frames(16)
+		var sum: float = 0.0
+		for side: String in ["r", "l"]:
+			var down: Vector3 = body.bodies[StringName("thigh_" + side)].global_basis.y
+			sum += rad_to_deg(down.angle_to(body.bodies[StringName("shin_" + side)].global_basis.y)) * 0.5
+		bent.append(sum)
+	Ragdoll.fold = was
+	_check(bent[1] > bent[0] + 20.0, "a folding body's knees give (%.0f degrees, %.0f without)" % [bent[1], bent[0]])
 
 
 ## The mean turn of every joint since `died` (degrees).

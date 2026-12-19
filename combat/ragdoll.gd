@@ -36,6 +36,8 @@ const JOINTS: Dictionary[StringName, Array] = {
 }
 ## Parts that overlap on any body without being joined: they never push each other.
 const TOUCHING: Array[Array] = [[&"thigh_r", &"thigh_l"], [&"thigh_r", &"chest"], [&"thigh_l", &"chest"]]
+## How far `fold` bends a joint from the pose it died in (degrees, as JOINTS counts them).
+const FOLD: Dictionary[StringName, float] = {&"chest": -28.0, &"head": -20.0, &"thigh_r": 50.0, &"shin_r": -80.0, &"thigh_l": 38.0, &"shin_l": -65.0}
 const MUSCLE_DAMP: float = 0.12  ## s: a muscle's damping, as a share of its strength
 const LEGS_TIRE: float = 0.6  ## the legs give way in this share of `muscle_time`
 const HIT_KICK: float = 1.2  ## how much harder the part that was hit is pushed than the whole body
@@ -48,6 +50,7 @@ const QUAT_SCALE: float = 32767.0
 
 static var muscle_time: float = 0.45  ## s until the muscles have let go
 static var muscle: float = 1.0  ## how strong they start
+static var fold: float = 0.0  ## 0: they hold the pose it died in; 1: they fold it up (FOLD) as it goes over
 static var _next_bit: int = 0
 
 ## How far behind the newest pose it is drawn (s): enough to ride out late packets on a client.
@@ -189,9 +192,15 @@ func simulate(velocity: Vector3, motion: Dictionary[StringName, PackedVector3Arr
 		if motion.has(part):
 			b.angular_velocity = motion[part][1]
 			b.linear_velocity += motion[part][0] + motion[part][1].cross(_middle(b) - at.origin)
-	for part: StringName in _muscles:  # they hold it as it is now
+	_aim_muscles(fold)
+
+
+## The muscles hold the pose the body is in now, folded up by `folded` (0..1).
+func _aim_muscles(folded: float) -> void:
+	for part: StringName in _muscles:
 		var on: Basis = bodies[JOINTS[part][0]].global_basis
-		_muscles[part].set_angular_target_rotation((on.inverse() * bodies[part].global_basis).get_rotation_quaternion())
+		var now: Quaternion = (on.inverse() * bodies[part].global_basis).get_rotation_quaternion()
+		_muscles[part].set_angular_target_rotation(Quaternion(Vector3.RIGHT, deg_to_rad(FOLD.get(part, 0.0) * folded)) * now)
 
 
 ## The middle of one body part (world): where its speed is measured.
@@ -349,6 +358,7 @@ func stand(seconds: float, shake: bool, after: Vector3, at: Vector3) -> void:
 		if not String(part).contains("arm") and not String(part).contains("hand"):
 			_held[part] = bodies[part].global_transform
 	_held_for = seconds
+	_aim_muscles(0.0)
 	_held_shake = shake
 	_held_after = after
 	var on: StringName = part_near(at)
@@ -367,6 +377,7 @@ func hold_up(delta: float) -> void:
 			bodies[part].linear_velocity = Vector3.ZERO
 			bodies[part].angular_velocity = Vector3.ZERO
 		_held.clear()
+		_aim_muscles(fold)
 		hit(bodies[_held_at[0]].global_transform * (_held_at[1] as Vector3), _held_after)
 		return
 	var t: float = _held_t

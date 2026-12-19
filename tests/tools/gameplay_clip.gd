@@ -11,7 +11,7 @@ extends Node
 ## --rounds records it reloaded one at a time after one, two and three shots;
 ## --deaths records ragdoll deaths: one through your own eyes, then every DeathStyle from the side;
 ##   with --censored, as they look with the blood censored; --only=LEG,RUN picks some (LEG, SHOULDER and RUN are
-##   plain falls: hit there, or while running), --muscle=1.0 and --muscle-time=0.45 try other Ragdoll muscles;
+##   plain falls: hit there, or while running), --muscle=1.0, --muscle-time=0.45 and --fold=1 try other Ragdoll muscles;
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
 ## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
@@ -62,6 +62,8 @@ func _ready() -> void:
 			_out = a.trim_prefix("--out=")
 		if a.begins_with("--only="):
 			_only = a.trim_prefix("--only=").split(",")
+		if a.begins_with("--fold="):
+			Ragdoll.fold = float(a.trim_prefix("--fold="))
 		if a.begins_with("--muscle="):
 			Ragdoll.muscle = float(a.trim_prefix("--muscle="))
 		if a.begins_with("--muscle-time="):
