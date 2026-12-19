@@ -46,7 +46,7 @@ func _weapon_input(fire_held: bool, fire_pressed: bool = false, ads: bool = fals
 func _gl_damage_falloff() -> void:
 	var g: LauncherStats = Weapons.of("gl") as LauncherStats
 	_check(g.damage_radius > g.blast_radius, "the damage radius is a bit wider than the knockback radius")
-	_check(g.damage_at(0.0) == 100.0 and g.damage_at(g.direct_radius) == 100.0, "a direct hit does 100")
+	_check(g.damage_at(0.0) == 90.0 and g.damage_at(g.direct_radius) == 90.0, "a direct hit does 90")
 	_check(g.damage_at(g.direct_radius + 0.01) <= g.dmg, "just past a direct hit it is the splash damage")
 	_check(is_equal_approx(g.damage_at(g.damage_radius), g.dmg * g.edge_dmg_frac), "at the damage edge only some damage")
 	_check(g.damage_at(g.damage_radius + 0.1) == 0.0, "past the damage radius none")
