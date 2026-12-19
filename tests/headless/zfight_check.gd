@@ -330,7 +330,7 @@ func _compare(groups: Dictionary, all: PackedInt32Array, first_next: int, cos_ma
 						var cj: Vector3 = (_a[j] + _b[j] + _c[j]) / 3.0
 						if absf(_n[i].dot(cj) - _d[i]) >= PLANE_EPS or absf(_n[j].dot(ci) - _d[j]) >= PLANE_EPS:
 							continue
-						var area: float = _overlap(i, _tri2(j, _dominant(_n[i])))
+						var area: float = _overlap(i, _onto(j, i))
 						var pair: Vector2i = Vector2i(mini(i, j), maxi(i, j))
 						if area > AREA_MIN and not _seen.has(pair):
 							_seen[pair] = true
@@ -446,6 +446,17 @@ func _proj(p: Vector3, axis: int) -> Vector2:
 
 func _tri2(t: int, axis: int) -> PackedVector2Array:
 	return PackedVector2Array([_proj(_a[t], axis), _proj(_b[t], axis), _proj(_c[t], axis)])
+
+
+## Triangle t dropped straight onto triangle i's plane, then projected like i. Along the world axis
+## alone, two pieces that only abut, one a few millimeters in front, would overlap by a sliver on any
+## slanted or turned surface.
+func _onto(t: int, i: int) -> PackedVector2Array:
+	var axis: int = _dominant(_n[i])
+	var out: PackedVector2Array = PackedVector2Array()
+	for p: Vector3 in [_a[t], _b[t], _c[t]]:
+		out.append(_proj(p - _n[i] * (_n[i].dot(p) - _d[i]), axis))
+	return out
 
 
 ## True overlap area (m^2) of triangle i with q (another triangle projected on i's dominant axis).

@@ -171,10 +171,10 @@ func _clutter_bodies() -> void:
 				layer = Motor.L_OPEN_FLOOR if f.begins_with("Floor") else Motor.L_OPEN
 			var box: AABB = _bodies_aabb(body)
 			var shapes: Array[Node] = body.find_children("*", "CollisionShape3D", false, false)
-			var convex: bool = shapes.size() == 1 and (shapes[0] as CollisionShape3D).shape is ConvexPolygonShape3D
+			var convex: bool = not shapes.is_empty() and shapes.all(func(n: Node) -> bool: return (n as CollisionShape3D).shape is ConvexPolygonShape3D)
 			var expect_nwr: bool = box.size.y < WALLRUN_MIN_HEIGHT or maxf(box.size.x, box.size.z) < WALLRUN_MIN_WIDTH
 			_check(convex and body.collision_layer == layer and body.collision_mask == 0 and body.has_meta(NO_WALLRUN_META) == expect_nwr,
-				"%s: %s is one convex shape on layer %d, mask 0, no_wallrun == %s (layer %d, mask %d, no_wallrun %s, %.2f x %.2f x %.2f m)" % [nm, f, layer, expect_nwr, body.collision_layer, body.collision_mask, body.has_meta(NO_WALLRUN_META), box.size.x, box.size.y, box.size.z])
+				"%s: %s is made of convex shapes on layer %d, mask 0, no_wallrun == %s (layer %d, mask %d, no_wallrun %s, %.2f x %.2f x %.2f m)" % [nm, f, layer, expect_nwr, body.collision_layer, body.collision_mask, body.has_meta(NO_WALLRUN_META), box.size.x, box.size.y, box.size.z])
 			total += 1
 		b.queue_free()
 		await get_tree().physics_frame

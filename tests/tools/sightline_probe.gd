@@ -8,7 +8,7 @@ extends Node
 ## collision change) can be diffed: a line only in the second run is a new long sightline.
 ## V2 (glass and holes): the rays test collision only, so a glass pane (see-through, collision
 ## whole) is opaque and a damage hole (open in collision too) is open, as players meet them.
-## An eye counts only where a player's standing capsule fits (STAND_RADIUS, free of MASK_WALLS; V2
+## An eye counts only where a player's standing capsule fits (STAND_RADIUS, free of Motor.MASK_FULL; V2
 ## fix round 1: the default): a grid point on a wall's face plane, where a ray down grazes an edge of
 ## the wall's top, is no place to stand. stand=0 keeps every grazing eye (the old probe).
 ## offset=0.5 shifts the grid by half a cell both ways (the lattice between the default's points);
@@ -75,7 +75,7 @@ func _ready() -> void:
 	cap.height = HEADROOM - STAND_LIFT
 	var fit: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	fit.shape = cap
-	fit.collision_mask = Combat.MASK_WALLS
+	fit.collision_mask = Motor.MASK_FULL
 	var n: int = ceili(radius / GRID)
 	for i: int in range(-n, n + 1):
 		for k: int in range(-n, n + 1):
@@ -86,12 +86,12 @@ func _ready() -> void:
 				continue
 			var top: float = SKY
 			for _l: int in LAYERS:
-				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, top, p.y), Vector3(p.x, -1.0, p.y), Combat.MASK_WALLS))
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, top, p.y), Vector3(p.x, -1.0, p.y), Motor.MASK_FULL))
 				if hit.is_empty():
 					break
 				var at: Vector3 = hit["position"] as Vector3
 				if (hit["normal"] as Vector3).y >= STAND_NORMAL:
-					var up: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.05, 0), at + Vector3(0, HEADROOM, 0), Combat.MASK_WALLS))
+					var up: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.05, 0), at + Vector3(0, HEADROOM, 0), Motor.MASK_FULL))
 					fit.transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, STAND_LIFT + cap.height * 0.5, 0.0))
 					if up.is_empty() and (not stand or space.intersect_shape(fit, 1).is_empty()):
 						eyes.append(at + Vector3(0.0, EYE, 0.0))
