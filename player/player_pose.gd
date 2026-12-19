@@ -26,6 +26,7 @@ const TUCK: Vector3 = Vector3(0.0, -0.05, 0.11)
 const STANCE: Dictionary[String, Array] = {"gl": [6.0, 0.0, 0.0], "bat": [4.0, 38.0, 46.0]}
 const STRAIGHT_STEPS: int = 4  ## rounds to settle a fist that follows its forearm
 const SIDES: Dictionary[StringName, String] = {&"R": "_r", &"L": "_l"}
+const PULL_STEPS: int = 6  ## rounds of both arms pulling a punch's gun back into reach
 
 ## Side-on with a long gun: how far the chest turns (degrees), and how far the left shoulder reaches
 ## forward out of it (m). The head keeps looking along the aim.
@@ -141,6 +142,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(sk, &"head", Basis(Vector3.UP, by))
 	if world_model != null:
 		world_model.transform = Transform3D(aim, hang) * Transform3D(Basis.IDENTITY, TUCK * tuck - PIVOT_REST)
+		if world_model.punching() and carried > 0.0:
+			world_model.position += _pull_in(sk) * carried
 		for h: StringName in SIDES:
 			var w: float = left_weight if h == &"L" else right_weight
 			var reach: float = left_reach if h == &"L" else 0.0
@@ -166,6 +169,24 @@ func _turn(sk: Skeleton3D, bone: StringName, by: Basis) -> void:
 	var i: int = _idx[bone]
 	var g: Transform3D = sk.get_bone_global_pose(i)
 	sk.set_bone_global_pose(i, Transform3D(by * g.basis, g.origin))
+
+
+## How far a punch's gun has to come back for both hands to stay on it: its own view throws it farther
+## out than these arms are long.
+func _pull_in(sk: Skeleton3D) -> Vector3:
+	var gun: Transform3D = world_model.gun_transform()
+	var by: Vector3 = Vector3.ZERO
+	for _i: int in PULL_STEPS:
+		for h: StringName in SIDES:
+			var up: Vector3 = _rest[StringName("upperarm" + SIDES[h])]
+			var fo: Vector3 = _rest[StringName("forearm" + SIDES[h])]
+			var ha: Vector3 = _rest[StringName("hand" + SIDES[h])]
+			var reach: float = (up.distance_to(fo) + fo.distance_to(ha)) * max_reach
+			var root: Vector3 = sk.get_bone_global_pose(_idx[StringName("upperarm" + SIDES[h])]).origin
+			var arm: Vector3 = gun * (world_model.hand_point(h) - world_model.hand_turn(h) * FIST[h]) + by - root
+			if arm.length() > reach:
+				by -= arm.normalized() * (arm.length() - reach)
+	return by
 
 
 ## One arm's IK onto its hold on the gun (`gun`: the gun model's transform in skeleton space).

@@ -1123,6 +1123,12 @@ static func drum_shot_turn(cycle: float, steps: int = 1) -> float:
 	return lerpf(past, whole, smoothstep(DRUM_TURN_PAST, DRUM_TURN_HOME, cycle))
 
 
+## Where the quick melee alone puts the gun at `t` (GunAct's "jab"): [meters, radians].
+static func jab_at(id: String, t: float) -> Array:
+	var out: Array = _sample((JAB[id] as Dictionary)["gun"] as Array, t)
+	return [out[0], (out[1] as Vector3) * (PI / 180.0)]
+
+
 ## [position, rotation degrees] of a track at `t`, eased between keys and held at the first and last
 ## keys (every track starts and ends at rest, or on a reload-only part that is hidden there). No
 ## track, or t < 0: rest. A key may name how it is reached: &"slam" speeds up into a dead stop (things

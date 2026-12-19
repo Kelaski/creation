@@ -190,6 +190,11 @@ func two_handed() -> bool:
 	return _built != "" and _built != "bat"
 
 
+## Whether a quick melee is throwing the gun out: PlayerPose keeps it within the arms' reach.
+func punching() -> bool:
+	return _act.jabbing()
+
+
 ## How far into a reload the gun is (0..1), or -1.
 func reload_progress() -> float:
 	return _last_frac
@@ -271,8 +276,12 @@ func _animate(delta: float) -> void:
 	var pos: Vector3 = off[0] as Vector3
 	var rot: Vector3 = off[1] as Vector3
 	if _built in LONG:
-		pos = Vector3(maxf(pos.x, 0.0), pos.y, maxf(pos.z, -LONG_AHEAD))
-		rot = Vector3(rot.x * LONG_TIP, absf(rot.y) * LONG_TURN, rot.z)
+		# A punch keeps its own slant: pushed out, the stock is clear of the chest.
+		var jab: Array = WeaponModel.jab_at(_built, float(now["jab"])) if now.has("jab") else [Vector3.ZERO, Vector3.ZERO]
+		pos -= jab[0] as Vector3
+		rot -= jab[1] as Vector3
+		pos = Vector3(maxf(pos.x, 0.0), pos.y, maxf(pos.z, -LONG_AHEAD)) + (jab[0] as Vector3)
+		rot = Vector3(rot.x * LONG_TIP, absf(rot.y) * LONG_TURN, rot.z) + (jab[1] as Vector3)
 	var k: float = (0.0 if _built == "bat" else _kick) * minf(sqrt(stats.kick if stats != null else 1.0), 1.6)
 	pos.z += k * kick_back
 	rot.x += deg_to_rad(k * kick_pitch_deg)

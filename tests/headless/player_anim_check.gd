@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _states()
 	await _air()
 	await _aim()
+	await _punches()
 	await _abilities()
 	await _hits()
 	await _loading()
@@ -185,6 +186,32 @@ func _aim() -> void:
 	_check(off < 0.04, "swinging the bat, both hands stay on it (%.1f cm off)" % (off * 100.0))
 	_check(through < -0.2, "...and the chest is thrown round with it (%.2f)" % through)
 	_p.weapon.weapon_id = was
+
+
+## Both hands stay on the weapon all through its punch (WeaponModel.JAB).
+func _punches() -> void:
+	_reset()
+	var wm: WorldModel = _p.world_model
+	var was: String = _p.weapon.weapon_id
+	for id: String in Weapons.ORDER:
+		_p.weapon.weapon_id = id
+		await _frames(30)
+		for pitch: float in [0.0, 0.5, -0.5]:
+			_p.motor.pitch = pitch
+			var off: Dictionary[StringName, float] = {&"R": 0.0, &"L": 0.0}
+			for at: float in [0.05, 0.11, 0.14, 0.17, 0.22, 0.28, 0.4, 0.55]:
+				wm._act.punched(1.0e6)  # held there
+				wm._act._jab = at
+				await _frames(4)
+				for h: StringName in off:
+					var fist: Vector3 = _pose.final[_sk.find_bone("hand" + PlayerPose.SIDES[h])] * PlayerPose.FIST[h]
+					off[h] = maxf(off[h], fist.distance_to(wm.gun_transform() * wm.hand_point(h)))
+			_check(off[&"R"] < 0.04 and off[&"L"] < 0.04, "%s, aiming %.1f: both hands stay on it through a punch (%.1f and %.1f cm off)" % [id, pitch, off[&"R"] * 100.0, off[&"L"] * 100.0])
+		wm._act.cut()
+		wm._act._jab = -1.0
+	_p.motor.pitch = 0.0
+	_p.weapon.weapon_id = was
+	await _frames(30)
 
 
 ## A hit jerks the body away from where it came from, harder for a bigger one, and it is over quickly.
