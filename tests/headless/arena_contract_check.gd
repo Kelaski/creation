@@ -1658,7 +1658,7 @@ func _collision_rect(n: Node) -> Rect2:
 	for c: Node in n.find_children("*", "CollisionShape3D", true, false):
 		var cs: CollisionShape3D = c as CollisionShape3D
 		var body: CollisionObject3D = cs.get_parent() as CollisionObject3D
-		if cs.shape == null or cs.disabled or body == null or body.collision_layer == 0:
+		if cs.shape == null or cs.disabled or body == null or body.collision_layer & ~Motor.L_SHOT == 0:
 			continue
 		var b: AABB = cs.global_transform * cs.shape.get_debug_mesh().get_aabb()
 		var r: Rect2 = Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
@@ -1721,7 +1721,7 @@ func _prop_footprint(prop: Node3D) -> PackedVector2Array:
 	for c: Node in prop.find_children("*", "CollisionShape3D", true, false):
 		var cs: CollisionShape3D = c as CollisionShape3D
 		var body: CollisionObject3D = cs.get_parent() as CollisionObject3D
-		if cs.shape == null or cs.disabled or body == null or body.collision_layer == 0:
+		if cs.shape == null or cs.disabled or body == null or body.collision_layer & ~Motor.L_SHOT == 0:
 			continue
 		var b: AABB = (inv * cs.global_transform) * cs.shape.get_debug_mesh().get_aabb()
 		box = box.merge(b) if any else b
@@ -2387,7 +2387,7 @@ func _check_wall_top_perches(arena: Node, size_name: String) -> void:
 			var body: StaticBody3D = n as StaticBody3D
 			var nm: String = String(body.name)
 			# "Collision*" bodies are the furnished interiors' prop scenes (interior_props_check).
-			if nm.contains(Building.CLUTTER_COL) or body.collision_layer & Building.L_FLOOR != 0 or nm.begins_with("Floor") or nm.begins_with("Roof") or nm.begins_with("Collision"):
+			if nm.contains(Building.CLUTTER_COL) or body.collision_layer & (Building.L_FLOOR | Building.L_OPEN_FLOOR | Building.L_SHOT) != 0 or nm.begins_with("Floor") or nm.begins_with("Roof") or nm.begins_with("Collision"):
 				continue
 			var points: Array[Vector3] = []
 			var in_damage: bool = false
@@ -2577,7 +2577,7 @@ func _perch_points(prop: Node3D, space: PhysicsDirectSpaceState3D) -> Array[Vect
 	for n: Node in prop.find_children("*", "CollisionShape3D", true, false):
 		var cs: CollisionShape3D = n as CollisionShape3D
 		var body: CollisionObject3D = cs.get_parent() as CollisionObject3D
-		if cs.disabled or body == null or body.collision_layer == 0 or not (cs.shape is ConcavePolygonShape3D):
+		if cs.disabled or body == null or body.collision_layer & ~Motor.L_SHOT == 0 or not (cs.shape is ConcavePolygonShape3D):
 			continue
 		var faces: PackedVector3Array = (cs.shape as ConcavePolygonShape3D).get_faces()
 		var xf: Transform3D = cs.global_transform
@@ -2678,7 +2678,7 @@ func _check_fairness_without_props(arena: Node, streets: CityStreets, tag_spots:
 		for c: Node in prop.find_children("*", "CollisionObject3D", true, false):
 			saved.append([c, (c as CollisionObject3D).collision_layer])
 	for c: Node in streets.find_children("*", "CollisionObject3D", true, false):
-		if ((c as CollisionObject3D).collision_layer & Motor.L_WALL) != 0:
+		if ((c as CollisionObject3D).collision_layer & (Motor.WALLS | Motor.L_SHOT)) != 0:
 			saved.append([c, (c as CollisionObject3D).collision_layer])
 	_check(not saved.is_empty(), "%s: props and street poles to switch off for the fairness re-run (%d bodies)" % [size_name, saved.size()])
 	for pair: Array in saved:

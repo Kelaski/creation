@@ -213,7 +213,7 @@ func _slam(d: Door) -> void:
 
 
 func _fast_run(d: Door) -> void:
-	var start: Vector3 = _front_of(d, 1, 4.0)
+	var start: Vector3 = _front_of(d, 1, 3.0)
 	var mid: Vector3 = _front_of(d, 0, 0.0)
 	var yaw: float = _yaw_to(start, mid)
 	await _place(start, (mid - start).normalized() * 14.0, yaw)

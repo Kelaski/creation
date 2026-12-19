@@ -6,7 +6,7 @@ extends Node
 
 enum GrappleState { NONE, FLYING, ATTACHED }
 
-const MASK_PHASE: int = Motor.L_FLOOR | Motor.L_SOLID | Motor.L_SKY  ## phasing: through walls and doors
+const MASK_PHASE: int = Motor.FLOORS | Motor.L_SOLID | Motor.L_SKY  ## phasing: through walls and doors
 const MASK_PHASE_DOWN: int = Motor.L_SOLID | Motor.L_SKY  ## dropping through a floor too
 const DOUBLE_TAP: float = 0.35  ## crouch taps this close together drop you through a floor while phasing
 

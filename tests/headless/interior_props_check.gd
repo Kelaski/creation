@@ -47,6 +47,7 @@ const MOTOR_PRELOAD: String = "preload(\"res://player/motor/motor.gd\")"
 const MOTOR_LAYERS: Dictionary = {
 	"L_FLOOR": Motor.L_FLOOR, "L_WALL": Motor.L_WALL, "L_SOLID": Motor.L_SOLID,
 	"L_INTERIOR": Motor.L_INTERIOR, "L_WINDOW": Motor.L_WINDOW,
+	"L_SHOT": Motor.L_SHOT, "L_OPEN": Motor.L_OPEN, "L_OPEN_FLOOR": Motor.L_OPEN_FLOOR,
 }
 const NO_WALLRUN_META: StringName = &"no_wallrun"
 const WALLRUN_MIN_HEIGHT: float = 3.0
@@ -241,7 +242,8 @@ func _check_import_scripts() -> void:
 	for c: Array in [["city_wood", "wood"], ["city_wood.001", "wood"], ["city_wood_001", "wood"], ["city_wood_dark", "wood_dark"], ["city_metal_paint_002", "metal_paint"]]:
 		var key: String = imp.call("city_key", String(c[0]))
 		_check(key == String(c[1]), "city material key: %s -> %s (got %s)" % [c[0], c[1], key])
-	for c: Array in [["FloorDeck", Motor.L_FLOOR], ["RoofA", Motor.L_FLOOR], ["GroundSlab", Motor.L_SOLID], ["Collision", Motor.L_WALL]]:
+	for c: Array in [["FloorDeck", Motor.L_FLOOR], ["RoofA", Motor.L_FLOOR], ["GroundSlab", Motor.L_SOLID], ["Collision", Motor.L_WALL],
+			["Collision_OPEN", Motor.L_OPEN], ["FloorClutterCol_Rubble_1_OPEN", Motor.L_OPEN_FLOOR], ["Shot", Motor.L_SHOT]]:
 		var layer: int = imp.call("layer_for", String(c[0]))
 		_check(layer == int(c[1]), "layer by prefix: %s -> %d (got %d)" % [c[0], c[1], layer])
 	# Every shared city material is object-space triplanar (it must tile on any mesh, UVs or not),
@@ -344,13 +346,18 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 
 	var bodies: Array[CollisionObject3D] = []
 	_bodies(root, bodies)
+	# What bullets hit (the drawn surface, when a simple shape covers gaps) is its own body.
+	var shots: int = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer == Motor.L_SHOT).size()
+	bodies = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer != Motor.L_SHOT)
+	var open: int = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer == Motor.L_OPEN).size()
+	_check(shots == (1 if open > 0 else 0), "%s: one L_SHOT body if a body is L_OPEN, else none (%d open, %d shot)" % [pname, open, shots])
 	if spec["solid"]:
 		_check(not bodies.is_empty(), "%s: has a collision body" % pname)
 		var all_box: AABB = AABB()
 		for bi: int in bodies.size():
 			var body: CollisionObject3D = bodies[bi]
 			_check(body is StaticBody3D, "%s: body %d is a StaticBody3D" % [pname, bi])
-			_check(body.collision_layer == Motor.L_WALL, "%s: body %d layer == L_WALL (%d)" % [pname, bi, body.collision_layer])
+			_check(body.collision_layer == Motor.L_WALL or body.collision_layer == Motor.L_OPEN, "%s: body %d layer == L_WALL or L_OPEN (%d)" % [pname, bi, body.collision_layer])
 			_check(body.collision_mask == 0, "%s: body %d mask == 0 (%d)" % [pname, bi, body.collision_mask])
 			var col: Dictionary = _collision_aabb(body)
 			_check(int(col["shapes"]) >= 1, "%s: body %d has a shape" % [pname, bi])

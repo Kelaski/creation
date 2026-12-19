@@ -29,7 +29,7 @@ const SHORT: float = 0.02
 const MIN_CLEAR: float = 0.9
 const MIN_VIEW: float = 0.5
 const STREET_BODIES: Array[String] = ["Roads", "Sidewalks"]
-const MASK_GROUND: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID
+const MASK_GROUND: int = Motor.FLOORS | Motor.WALLS | Motor.L_SOLID
 
 var _failed: int = 0
 ## MeshInstance3D -> its triangles in world space (PackedVector3Array, 3 points a triangle).

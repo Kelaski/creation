@@ -108,6 +108,7 @@ func _side_rule() -> void:
 
 func _prop_run(prop: Node3D, prop_name: String, expect: bool) -> void:
 	var bodies: Array[Node] = prop.find_children("*", "StaticBody3D", true, false)
+	bodies = bodies.filter(func(b: Node) -> bool: return (b as StaticBody3D).collision_layer != Motor.L_SHOT)
 	_check(bodies.size() == 1, "(b) %s has one collision body" % prop_name)
 	if bodies.is_empty():
 		return

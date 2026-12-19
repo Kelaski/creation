@@ -130,17 +130,17 @@ func _clutter_bodies() -> void:
 		await get_tree().physics_frame
 		var found: Dictionary[String, StaticBody3D] = {}
 		for n: Node in b.find_children("*ClutterCol_*", "StaticBody3D", true, false):
-			found[String(n.name)] = n as StaticBody3D
+			found[String(n.name).replace("_OPEN", "")] = n as StaticBody3D
 		# Fix round 1 (I1): only the overhead pieces (Building.is_overhead_clutter) leave the
 		# footprint; every ground-level piece is one of footprint_parts()' outlines.
 		var overhead: Array[String] = []
 		var counted: int = 0
 		for n: Node in b.find_children("*", "StaticBody3D", true, false):
 			var sb: StaticBody3D = n as StaticBody3D
-			if sb.collision_layer & Motor.L_SOLID != 0 or n.find_children("*", "CollisionShape3D", false, false).is_empty():
+			if sb.collision_layer & (Motor.L_SOLID | Motor.L_SHOT) != 0 or n.find_children("*", "CollisionShape3D", false, false).is_empty():
 				continue
 			if b.is_overhead_clutter(sb):
-				overhead.append(String(n.name))
+				overhead.append(String(n.name).replace("_OPEN", ""))
 			elif not b._in_carrier(n.get_child(0)) and (b.heaps_in_footprint or not String(n.name).begins_with(Building.FLOOR_CLUTTER_COL)):
 				counted += 1
 		overhead.sort()
@@ -165,7 +165,10 @@ func _clutter_bodies() -> void:
 		_check(surfaces > 0 and left.is_empty(), "%s: no surface keeps a city_* placeholder material (%d surfaces; left %s)" % [nm, surfaces, left])
 		for f: String in found:
 			var body: StaticBody3D = found[f]
+			var open: bool = String(body.name).contains("_OPEN")
 			var layer: int = Motor.L_FLOOR if f.begins_with("Floor") else Motor.L_WALL
+			if open:
+				layer = Motor.L_OPEN_FLOOR if f.begins_with("Floor") else Motor.L_OPEN
 			var box: AABB = _bodies_aabb(body)
 			var shapes: Array[Node] = body.find_children("*", "CollisionShape3D", false, false)
 			var convex: bool = shapes.size() == 1 and (shapes[0] as CollisionShape3D).shape is ConvexPolygonShape3D
@@ -255,8 +258,12 @@ func _layers(b: Building) -> void:
 		var body: StaticBody3D = n as StaticBody3D
 		var bn: String = String(body.name)
 		var want: int = Motor.L_WALL
-		if bn.begins_with("Floor") or bn.begins_with("Roof"):
-			want = Motor.L_FLOOR
+		if bn.begins_with("Shot"):
+			want = Motor.L_SHOT
+		elif bn.begins_with("Floor") or bn.begins_with("Roof"):
+			want = Motor.L_OPEN_FLOOR if bn.contains("_OPEN") else Motor.L_FLOOR
+		elif bn.contains("_OPEN"):
+			want = Motor.L_OPEN
 		elif bn.begins_with("Ground"):
 			want = Motor.L_SOLID
 		seen[want] = true
@@ -602,11 +609,12 @@ func _sign_carrier(b: Building, scene_name: String) -> void:
 				clear = false
 		_check(clear, "%s: the %s stands outside the building footprint" % [scene_name, want])
 	var bodies: Array[Node] = carrier.find_children("*", "StaticBody3D", true, false)
+	bodies = bodies.filter(func(n: Node) -> bool: return (n as StaticBody3D).collision_layer != Motor.L_SHOT)
 	if want in SOLID_STYLES:
 		var ok: bool = not bodies.is_empty()
 		for n: Node in bodies:
 			var body: StaticBody3D = n as StaticBody3D
-			ok = ok and body.collision_layer == Motor.L_WALL and body.collision_mask == 0 and body.has_meta(NO_WALLRUN_META)
+			ok = ok and body.collision_layer & Motor.WALLS != 0 and body.collision_mask == 0 and body.has_meta(NO_WALLRUN_META)
 		_check(ok, "%s: the %s is solid, L_WALL / mask 0, no wall runs (%d bodies)" % [scene_name, want, bodies.size()])
 	else:
 		_check(bodies.is_empty(), "%s: the %s has no collision (%d bodies)" % [scene_name, want, bodies.size()])

@@ -6,7 +6,7 @@ extends Node3D
 
 ## The bodies' own physics layer: nothing has it in its mask but the host's rays for shots at bodies.
 const LAYER: int = 1024
-const MASK: int = Combat.MASK_WALLS
+const MASK: int = Combat.MASK_BODIES
 ## part bone -> [the bone its capsule reaches to ("" for a ball), radius (m), mass (kg)]. Parents first.
 const PARTS: Dictionary[StringName, Array] = {
 	&"hips": [&"spine", 0.15, 12.0], &"chest": [&"neck", 0.17, 20.0], &"head": [&"", 0.12, 5.0],

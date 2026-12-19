@@ -21,7 +21,7 @@ extends Node
 const GROUP: StringName = &"door_system"
 const SLOT_PREFIX: String = "DoorSlot"
 const L_PLAYER: int = 4  ## Motor.L_PLAYER
-const MASK_SWING: int = 1 | 2 | 16  ## Motor.L_FLOOR | L_WALL | L_SOLID: what a leaf can't swing through
+const MASK_SWING: int = 1 | 2 | 16 | 4096 | 8192  ## Motor.FLOORS | WALLS | L_SOLID: what a leaf can't swing through
 const MASK_REACH: int = 1 | 2 | 8 | 16  ## ...and L_DOOR: what an interact ray stops at
 ## Bodies in this group never stop a leaf: the streets' sidewalks and curbs (keter 2026-12-11: a
 ## door beside a sidewalk stuck part open; the leaf clips through the curb instead).

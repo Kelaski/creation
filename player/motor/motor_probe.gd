@@ -74,7 +74,7 @@ func _touches(shape: Shape3D, xf: Transform3D, mask: int) -> bool:
 func side_wall(right: Vector3) -> Vector3:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
 	for side: float in [1.0, -1.0]:
-		if _cast(from, from + right * side * (_t.radius + 0.45), Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER) and absf(_hit.normal.y) < 0.3:
+		if _cast(from, from + right * side * (_t.radius + 0.45), Motor.WALLS | Motor.L_SOLID | Motor.L_BORDER) and absf(_hit.normal.y) < 0.3:
 			return _hit_normal()
 	return Vector3.ZERO
 
@@ -99,7 +99,7 @@ func _hit_normal() -> Vector3:
 ## How far out from the wall under_roof looks up: past the deepest eave or porch roof (1.2 m).
 const ROOF_OUT: float = 1.5
 const NO_WALLRUN_META: StringName = &"no_wallrun"
-const RAY_HITS_MASK: int = Motor.L_WALL | Motor.L_FLOOR | Motor.L_SOLID | Motor.L_DOOR | Motor.L_BORDER  ## what ray_hits and ray_normal see
+const RAY_HITS_MASK: int = Motor.WALLS | Motor.FLOORS | Motor.L_SOLID | Motor.L_DOOR | Motor.L_BORDER  ## what ray_hits and ray_normal see
 
 
 ## The wall with normal n beside you can carry a wall run: none of what you'd run on (rays into it
@@ -108,7 +108,7 @@ func wall_runnable(n: Vector3) -> bool:
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
 	for h: float in [0.3, 1.0, 1.6]:
 		var from: Vector3 = _body.global_position + Vector3(0, h, 0)
-		if _cast(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER):
+		if _cast(from, from + into, Motor.WALLS | Motor.L_SOLID | Motor.L_BORDER):
 			var c: Object = _hit.collider
 			if c != null and c.has_meta(NO_WALLRUN_META):
 				return false
@@ -121,7 +121,7 @@ func wall_runnable(n: Vector3) -> bool:
 ## ceiling still does.
 func under_roof(n: Vector3, h: float) -> bool:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0) + Vector3(n.x, 0.0, n.z).normalized() * ROOF_OUT
-	return _cast(from, from + Vector3(0, h, 0), Motor.L_FLOOR)
+	return _cast(from, from + Vector3(0, h, 0), Motor.FLOORS)
 
 
 ## Inside a labeled room (BuildingLabels): your middle (1 m up) in a LabelRoom volume.
@@ -142,7 +142,7 @@ static func labeled(c: Object, meta: StringName) -> bool:
 func wall_indoors(n: Vector3, h: float) -> bool:
 	var from: Vector3 = _body.global_position + Vector3(0, 1.0, 0)
 	var into: Vector3 = -Vector3(n.x, 0.0, n.z).normalized() * (_t.radius + 0.6)
-	if _cast(from, from + into, Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER) and labeled(_hit.collider, BuildingLabels.META_ROOMS):
+	if _cast(from, from + into, Motor.WALLS | Motor.L_SOLID | Motor.L_BORDER) and labeled(_hit.collider, BuildingLabels.META_ROOMS):
 		return indoors()
 	return indoors() or under_roof(n, h)
 

@@ -273,7 +273,7 @@ func _capsule_hits(feet: Vector3) -> bool:
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = cap
 	q.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0, cap.height * 0.5 + 0.05, 0))
-	q.collision_mask = Motor.L_WALL | Motor.L_DOOR
+	q.collision_mask = Motor.WALLS | Motor.L_DOOR
 	q.exclude = [_p.get_rid()]
 	return not _p.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 

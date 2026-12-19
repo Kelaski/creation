@@ -124,6 +124,7 @@ in the same commit.
 - [`2026-12-04-audio-balance`](2026-12-04-audio-balance.md): Audio balance
 
 ## Maps and buildings
+- [`2026-12-19-hitboxes`](2026-12-19-hitboxes.md): Hitboxes (bullets hit what is drawn, players hit simple shapes)
 - [`2026-12-10-town-square-roundabout`](2026-12-10-town-square-roundabout.md): Town square roundabout
 - [`2026-12-10-small-map-redesign`](2026-12-10-small-map-redesign.md): Small map total redesign
 - [`2026-12-10-small-map-ground`](2026-12-10-small-map-ground.md): Small map ground
@@ -131,7 +132,7 @@ in the same commit.
 - [`2026-12-07-medium-large-cities`](2026-12-07-medium-large-cities.md): Medium and large cities *(has replaced rows)*
 - [`2026-12-01-size-doors-windows`](2026-12-01-size-doors-windows.md): Player size, doors and window mix
 - [`2026-11-26-ground-park-fence`](2026-11-26-ground-park-fence.md): Ground, park, doors and fence
-- [`2026-11-18-building-models`](2026-11-18-building-models.md): Building models
+- [`2026-11-18-building-models`](2026-11-18-building-models.md): Building models *(has replaced rows)*
 - [`2026-11-16-edge-billboards`](2026-11-16-edge-billboards.md): Edge billboards and welcome signs
 - [`2026-11-16-border-fence`](2026-11-16-border-fence.md): Border fence, roads past the border, border wall-ride
 - [`2026-11-15-city-streets`](2026-11-15-city-streets.md): City streets, park and street props

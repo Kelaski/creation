@@ -125,11 +125,14 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 
 	var bodies: Array[CollisionObject3D] = []
 	_bodies(root, bodies)
+	# What bullets hit (the drawn surface, when the simple shape covers gaps) is its own body.
+	var shots: Array[CollisionObject3D] = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer == Motor.L_SHOT)
+	bodies = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer != Motor.L_SHOT)
 	var col: Dictionary = {"aabb": AABB(), "shapes": 0}
 	if spec["solid"]:
 		_check(bodies.size() == 1 and bodies[0] is StaticBody3D, "%s: exactly one StaticBody3D (%d)" % [pname, bodies.size()])
 		if bodies.size() == 1:
-			_check(bodies[0].collision_layer == Motor.L_WALL, "%s: layer == L_WALL (%d)" % [pname, bodies[0].collision_layer])
+			_check(bodies[0].collision_layer == (Motor.L_WALL if shots.is_empty() else Motor.L_OPEN) and shots.size() <= 1, "%s: layer == L_WALL, or L_OPEN with one L_SHOT body (%d, %d shot bodies)" % [pname, bodies[0].collision_layer, shots.size()])
 			_check(bodies[0].collision_mask == 0, "%s: mask == 0 (%d)" % [pname, bodies[0].collision_mask])
 			col = _collision_aabb(bodies[0])
 			_check(int(col["shapes"]) >= 1, "%s: body has a CollisionShape3D with a shape (%d)" % [pname, int(col["shapes"])])

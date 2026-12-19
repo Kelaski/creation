@@ -51,7 +51,7 @@ const PROBE_REACH: float = 0.6
 const LEDGE_MIN: float = 0.05
 const LEDGE_MAX: float = 2.0
 ## Faces a path can meet (players, the sky barrier and the border ring are not ledges).
-const PROBE_MASK: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID
+const PROBE_MASK: int = Motor.FLOORS | Motor.WALLS | Motor.L_DOOR | Motor.L_SOLID
 ## Rotated copies of the block (degrees about Y) that must walk too: small's buildings turn by 90.
 const YAWS: Array[float] = [90.0, 180.0, 270.0]
 ## The real small arena is walked too, set this far off so the test arena's own geometry at the

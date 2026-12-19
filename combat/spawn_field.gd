@@ -34,13 +34,13 @@ const LINK_CELLS: int = 2
 const LINK_SLOPE: float = 1.0
 const LINK_STEP: float = 0.45
 const LINK_LIFT: float = 0.6
-const LINK_MASK: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER | Motor.L_WINDOW
+const LINK_MASK: int = Motor.FLOORS | Motor.WALLS | Motor.L_SOLID | Motor.L_BORDER | Motor.L_WINDOW
 ## A patch not joined to a seed is kept as a roof if it has this many points, sits this high over
 ## the lowest seed (m) and more than half its points see the sky.
 const ROOF_MIN_POINTS: int = 12
 const ROOF_MIN_Y: float = 2.0
-const SKY_MASK: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID | Motor.L_BORDER | Motor.L_WINDOW
-const FLOOR_MASK: int = Motor.L_FLOOR | Motor.L_SOLID
+const SKY_MASK: int = Motor.FLOORS | Motor.WALLS | Motor.L_SOLID | Motor.L_BORDER | Motor.L_WINDOW
+const FLOOR_MASK: int = Motor.FLOORS | Motor.L_SOLID
 
 
 ## The spawn points of the map whose floor is the circle of `radius` round `center`. `seeds` are

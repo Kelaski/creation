@@ -27,7 +27,7 @@ const REACH_IN: float = 0.7
 const STEP: float = 0.1
 const LIFT: float = 0.06
 const FACING: float = 25.0
-const MASK: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID | Motor.L_DOOR
+const MASK: int = Motor.FLOORS | Motor.WALLS | Motor.L_SOLID | Motor.L_DOOR
 
 var _failed: int = 0
 
