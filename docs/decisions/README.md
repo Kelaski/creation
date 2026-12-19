@@ -21,6 +21,7 @@ in the same commit.
 ## Art direction, style and models
 - [`2026-12-18-occlusion-culling`](2026-12-18-occlusion-culling.md): Occlusion culling on the small map (tested, no frame rate gain, left off; no triangle trimming)
 - [`2026-12-18-small-map-asset-redo`](2026-12-18-small-map-asset-redo.md): Small map asset redo (one at a time, what stays, versions, accurate lights)
+- [`2026-12-19-player-visibility`](2026-12-19-player-visibility.md): Players stand out (rim light, brighter bodies, lime instead of cocoa)
 - [`2026-12-18-grenade-blast`](2026-12-18-grenade-blast.md): The grenade's blast (cartoon fireball, almost no smoke)
 - [`2026-12-18-motion-trails`](2026-12-18-motion-trails.md): Motion trails on the bat, dash, Warp and grenade (clean ribbon)
 - [`2026-12-18-lighting-look`](2026-12-18-lighting-look.md): Lighting look A (saturation and contrast per time of day, Godot 4.8 extras off)
@@ -32,14 +33,14 @@ in the same commit.
 - [`2026-12-08-rifle-action-casings`](2026-12-08-rifle-action-casings.md): Rifle charging handle and casings
 - [`2026-12-08-player-animations`](2026-12-08-player-animations.md): Player animations *(has replaced rows)*
 - [`2026-12-08-day-night-cycle`](2026-12-08-day-night-cycle.md): Day/night cycle during a round
-- [`2026-12-07-player-model-hitboxes`](2026-12-07-player-model-hitboxes.md): Player model and per-part hitboxes (2026-12-07)
+- [`2026-12-07-player-model-hitboxes`](2026-12-07-player-model-hitboxes.md): Player model and per-part hitboxes (2026-12-07) *(has replaced rows)*
 - [`2026-12-06-hider-cloak`](2026-12-06-hider-cloak.md): Hider cloak look
 - [`2026-12-06-art-audit`](2026-12-06-art-audit.md): Small-map art audit (glass, skylights, smooth shading)
 - [`2026-12-05-ability-effects`](2026-12-05-ability-effects.md): Ability effects (Warp, Phantom, Hider, Interlink) and sound gaps
 - [`2026-12-04-ability-models`](2026-12-04-ability-models.md): Ability models
 - [`2026-12-03-view-hands`](2026-12-03-view-hands.md): First-person hands
 - [`2026-12-03-sprays`](2026-12-03-sprays.md): Sprays
-- [`2026-12-03-player-colors`](2026-12-03-player-colors.md): Telling players apart (colors and name tags)
+- [`2026-12-03-player-colors`](2026-12-03-player-colors.md): Telling players apart (colors and name tags) *(has replaced rows)*
 - [`2026-12-02-weapon-models`](2026-12-02-weapon-models.md): Weapon models
 - [`2026-11-26-visual-pass`](2026-11-26-visual-pass.md): Visual pass (sky, time of day, glass, holes, textures)
 

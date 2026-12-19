@@ -13,11 +13,11 @@ const PALETTE: Array[Color] = [
 	Color("f08a2e"),  # tangerine
 	Color("3fc4c0"),  # teal
 	Color("e36fb0"),  # bubblegum
-	Color("8a5a3a"),  # cocoa
+	Color("c4ee3c"),  # lime
 	Color("e8e2d0"),  # chalk
 ]
 const NAMES: Array[String] = [
-	"Tomato", "Sky", "Mustard", "Grass", "Grape", "Tangerine", "Teal", "Bubblegum", "Cocoa", "Chalk",
+	"Tomato", "Sky", "Mustard", "Grass", "Grape", "Tangerine", "Teal", "Bubblegum", "Lime", "Chalk",
 ]
 
 

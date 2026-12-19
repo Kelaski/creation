@@ -7,6 +7,7 @@ extends Node3D
 ## bend, and the arms on the held gun. Drawn only: the hitboxes never follow the animation.
 
 const OUTLINE_SHADER: Shader = preload("res://player/outline.gdshader")
+const BODY_SHADER: Shader = preload("res://player/body.gdshader")
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
 const DEFAULT_HIDER: HiderAbility = preload("res://abilities/active/hider.tres")
 ## The Bubble's color (bubble.gdshader's tint; your own screen's vignette matches it).
@@ -15,7 +16,13 @@ const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
 const FLASH_FADE: float = 5.0
 
 ## How much the body glows in its own color, so players stand out in shade and at night (0 = none).
-@export var self_light: float = 0.25
+@export var self_light: float = 0.6
+## The pale light along a living body's silhouette (body.gdshader): its strength, and how far from the
+## player's color toward white it is.
+@export var rim: float = 1.0
+@export var rim_whiteness: float = 0.55
+## The glow of a dead body: less than a living one's, so nobody takes it for a player.
+const DEAD_SELF_LIGHT: float = 0.25
 
 var _local: bool = false
 var _dead: bool = false
@@ -27,8 +34,9 @@ var _life: Life  ## the body is hidden while this says dead (whatever events fir
 var _cloak: ShaderMaterial  ## Hider's cloak on this body (Cloak), made the first time it is hidden
 var _cloaked: bool = false  ## drawn with the cloak now
 static var _scan_mat: StandardMaterial3D
-static var _outline_stencil: Shader  ## the outline, also writing HIGHLIGHT_STENCIL (made from OUTLINE_SHADER)
-var _skin: StandardMaterial3D  ## the body's material, in the player's color
+static var _stencil_shaders: Dictionary[Shader, Shader] = {}  ## body and outline shader -> the same, also writing HIGHLIGHT_STENCIL
+var _live: ShaderMaterial  ## the living body's material (BODY_SHADER), in the player's color
+var _skin: StandardMaterial3D  ## the dead body's (Ragdolls, Gore), in the same color without the rim
 var _body: MeshInstance3D  ## the model's one skinned mesh
 var _animator: PlayerAnimator
 var _highlight: Dictionary[MeshInstance3D, MeshInstance3D] = {}  ## body mesh -> its "Highlight" child (Tag's wall highlight), made on first use
@@ -182,19 +190,9 @@ func set_highlight(c: Color, alpha: float) -> void:
 
 ## Makes this runner's visible body and held gun write HIGHLIGHT_STENCIL (on) or stop (off).
 func _mark_stencil(on: bool) -> void:
-	if _skin != null:
-		_skin.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM if on else BaseMaterial3D.STENCIL_MODE_DISABLED
-		_skin.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-		_skin.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
-		_skin.stencil_reference = HIGHLIGHT_STENCIL
-		var line := _skin.next_pass as ShaderMaterial
-		if line != null:
-			if _outline_stencil == null:
-				_outline_stencil = Shader.new()
-				var code: String = OUTLINE_SHADER.code
-				var at: int = code.find(";", code.find("render_mode")) + 1
-				_outline_stencil.code = code.insert(at, "\nstencil_mode write, compare_always, %d;" % HIGHLIGHT_STENCIL)
-			line.shader = _outline_stencil if on else OUTLINE_SHADER
+	if _live != null:
+		_live.shader = _with_stencil(BODY_SHADER) if on else BODY_SHADER
+		(_live.next_pass as ShaderMaterial).shader = _with_stencil(OUTLINE_SHADER) if on else OUTLINE_SHADER
 	if _world_model == null:
 		return
 	if on and _stencil_mark == null:
@@ -215,10 +213,20 @@ func _mark_stencil(on: bool) -> void:
 			g.material_overlay = null
 
 
+## `shader`, also writing HIGHLIGHT_STENCIL; made once.
+static func _with_stencil(shader: Shader) -> Shader:
+	if not _stencil_shaders.has(shader):
+		var made := Shader.new()
+		var at: int = shader.code.find(";", shader.code.find("shader_type")) + 1
+		made.code = shader.code.insert(at, "\nstencil_mode write, compare_always, %d;" % HIGHLIGHT_STENCIL)
+		_stencil_shaders[shader] = made
+	return _stencil_shaders[shader]
+
+
 ## Whether the visible body writes the highlight's stencil (it does while highlighted).
 func body_marks_stencil() -> bool:
-	return _skin != null and _skin.stencil_mode == BaseMaterial3D.STENCIL_MODE_CUSTOM \
-			and (_skin.next_pass as ShaderMaterial).shader.code.contains("stencil_mode write")
+	return _live != null and _live.shader == _with_stencil(BODY_SHADER) \
+			and (_live.next_pass as ShaderMaterial).shader == _with_stencil(OUTLINE_SHADER)
 
 
 ## The wall highlight's alpha as last set (0: off).
@@ -297,7 +305,7 @@ func bone_at(bone: StringName) -> Vector3:
 	return sk.global_transform * sk.get_bone_global_pose(i).origin
 
 
-## The body's material, in the player's color (null before set_color).
+## The material of this player's dead body, in their color (null before set_color).
 func skin() -> Material:
 	return _skin
 
@@ -326,17 +334,24 @@ func set_color(c: Color) -> void:
 		_skin = StandardMaterial3D.new()
 		_skin.roughness = 0.7
 		_skin.emission_enabled = true
-		_skin.emission_energy_multiplier = self_light
+		_skin.emission_energy_multiplier = DEAD_SELF_LIGHT
 		var line := ShaderMaterial.new()
 		line.shader = OUTLINE_SHADER
-		_skin.next_pass = line  # part of the skin, so the cloak (material_override) hides it too
+		_skin.next_pass = line
+		_live = ShaderMaterial.new()
+		_live.shader = BODY_SHADER
+		_live.set_shader_parameter(&"self_light", self_light)
+		_live.set_shader_parameter(&"rim", rim)
+		_live.next_pass = line.duplicate() as ShaderMaterial  # part of the skin, so the cloak (material_override) hides it too
 	_skin.albedo_color = c
 	_skin.emission = c
+	_live.set_shader_parameter(&"body_color", c)
+	_live.set_shader_parameter(&"rim_color", c.lerp(Color.WHITE, rim_whiteness))
 	for mi: MeshInstance3D in body_meshes():
 		for i: int in mi.mesh.get_surface_count():
 			var m: Material = mi.mesh.surface_get_material(i)
 			if m != null and m.resource_name.ends_with("body"):
-				mi.set_surface_override_material(i, _skin)
+				mi.set_surface_override_material(i, _live)
 
 
 ## The body's color now (the player's color).

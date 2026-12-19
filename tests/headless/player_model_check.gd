@@ -119,11 +119,31 @@ func _visuals() -> void:
 	var painted: int = 0
 	for part: MeshInstance3D in v.body_meshes():
 		for s: int in part.mesh.get_surface_count():
-			var m := part.get_surface_override_material(s) as StandardMaterial3D
-			if m != null and m.albedo_color == c:
+			var m := part.get_surface_override_material(s) as ShaderMaterial
+			if m != null and m.get_shader_parameter(&"body_color") == c:
 				painted += 1
 	_check(painted >= v.body_meshes().size(), "every body part takes the player's color (%d surfaces)" % painted)
 	_outline(v)
+	_stands_out(v, c)
+
+
+## A living body is brighter than its own dead one and has a pale edge in its color
+## (docs/decisions/2026-12-19-player-visibility.md); a corpse keeps the plain skin, so it never reads
+## as someone alive. Tag's wall highlight still gets its stencil from both of the body's passes.
+func _stands_out(v: PlayerVisuals, c: Color) -> void:
+	var live := v.body_mesh().get_surface_override_material(0) as ShaderMaterial
+	var dead := v.skin() as StandardMaterial3D
+	_check(live != null and dead != null and dead.albedo_color == c, "a living skin, and a plain one in the same color for the dead")
+	if live == null or dead == null:
+		return
+	_check(float(live.get_shader_parameter(&"self_light")) > dead.emission_energy_multiplier, "the living body is the brighter one")
+	_check(float(live.get_shader_parameter(&"rim")) > 0.0, "...with a rim light")
+	var edge: Color = live.get_shader_parameter(&"rim_color")
+	_check(edge.get_luminance() > c.get_luminance() + 0.1 and absf(edge.h - c.h) < 0.02, "...paler than the body, in the same hue (%s)" % edge)
+	v.set_highlight(Color.RED, 1.0)
+	_check(v.body_marks_stencil() and live.shader.code.contains("stencil_mode write"), "highlighted: the body writes the stencil")
+	v.set_highlight(Color.RED, 0.0)
+	_check(not v.body_marks_stencil() and not live.shader.code.contains("stencil_mode write"), "...and stops after")
 
 
 ## Every body part has the outline behind its own material, so Hider's cloak (material_override)
