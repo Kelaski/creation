@@ -16,6 +16,7 @@ const HISTORY_S: float = 1.0  ## how long positions are kept
 ## tick -> { player instance id -> { "player": Player, "pos": Vector3, "yaw": float, "crouched": bool,
 ## "alive": bool, "lag": float } }
 var _history: Dictionary = {}
+var _oldest: int = 0  ## no tick before this one is kept
 
 
 static func max_rewind_ticks() -> int:
@@ -46,10 +47,12 @@ func record(tick: int, players: Array[Player]) -> void:
 			"alive": p.life.alive,
 			"lag": p.remote_view.lag_ticks if p.remote_view.active else 0.0,
 		}
+	_oldest = tick if _history.is_empty() else mini(_oldest, tick)
 	_history[tick] = entries
-	for t: int in _history.keys():
-		if t <= tick - history_ticks():
-			_history.erase(t)
+	var gone: int = tick - history_ticks()
+	while _oldest <= gone:
+		_history.erase(_oldest)
+		_oldest += 1
 
 
 ## The tick to rewind to for a shot fired on `shot_tick` by a shooter who was seeing `view_tick`.

@@ -289,6 +289,8 @@ func _flash(p: Player, weapon_id: String) -> void:
 
 ## Throws the shot's casing out of the gun as this game draws it (your view model, or the gun others hold).
 func _eject(p: Player, weapon_id: String) -> void:
+	if Lobby.dedicated:  # nobody sees a server's casings
+		return
 	var m: Node3D = _muzzle_of(p)
 	if m == null or not WeaponModel.EJECT.has(weapon_id):
 		return

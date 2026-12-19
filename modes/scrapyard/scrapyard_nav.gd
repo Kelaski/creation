@@ -39,6 +39,9 @@ const LAYER_MESH: int = 1
 const LAYER_SIDE: int = 2
 const LAYER_DROP: int = 32
 const LAYERS_ALL: int = 63
+## closest(): the mesh is cut into squares this wide, each with all that lies this near it (m).
+const TILE: float = 6.0
+const TILE_REACH: float = 3.0
 
 
 ## A way to a place: points to walk to in turn, and the climb that starts at a point, if any.
@@ -52,6 +55,10 @@ class Route:
 
 var _map: RID
 var _region: RID
+var _tiles: Dictionary[Vector2i, RID] = {}  ## the mesh in pieces, for closest()
+var _tile_maps: Array[RID] = []
+var _tile_polygons: Dictionary[Vector2i, Array] = {}  ## the tiles nobody has asked yet
+var _tile_vertices: PackedVector3Array = PackedVector3Array()
 var _mesh: NavigationMesh
 var _stage: Stage = Stage.DONE
 var _worked_frame: int = -1
@@ -118,6 +125,7 @@ func _install() -> bool:
 	NavigationServer3D.region_set_map(_region, _map)
 	NavigationServer3D.region_set_navigation_mesh(_region, _mesh)
 	NavigationServer3D.map_force_update(_map)
+	_cut_tiles()
 	return true
 
 
@@ -143,6 +151,7 @@ func _physics_process(_delta: float) -> void:
 				_stage = Stage.JOIN
 		Stage.JOIN:
 			if NavigationServer3D.region_get_iteration_id(_region) != _region_was and NavigationServer3D.map_get_iteration_id(_map) != _map_was:
+				_cut_tiles()  # without the sealed-off parts
 				_stage = Stage.DONE
 				_finder = null
 				_parts = null
@@ -307,9 +316,81 @@ func _route(from: Vector3, to: Vector3, layers: int) -> Route:
 	return out
 
 
-## The nearest walkable point to `at`.
+## The nearest walkable point to `at`. The engine's search goes through every polygon of the mesh it is
+## asked about, so the tile under `at` is asked first: it holds every polygon within TILE_REACH of it,
+## and an answer nearer than that is the whole mesh's answer too.
 func closest(at: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(_map, at) if _map.is_valid() else at
+	if not _map.is_valid():
+		return at
+	var tile: RID = _tile(Vector2i(floori(at.x / TILE), floori(at.z / TILE)))
+	if tile.is_valid():
+		var near: Vector3 = NavigationServer3D.region_get_closest_point(tile, at)
+		if near.distance_squared_to(at) < TILE_REACH * TILE_REACH:
+			return near
+	return NavigationServer3D.map_get_closest_point(_map, at)
+
+
+## Sorts the mesh's polygons into the tiles closest() asks; each is made when first asked (_tile).
+func _cut_tiles() -> void:
+	_free_tiles()
+	_tile_vertices = _mesh.get_vertices()
+	for i: int in _mesh.get_polygon_count():
+		var polygon: PackedInt32Array = _mesh.get_polygon(i)
+		var lo: Vector3 = _tile_vertices[polygon[0]]
+		var hi: Vector3 = lo
+		for v: int in polygon:
+			lo = lo.min(_tile_vertices[v])
+			hi = hi.max(_tile_vertices[v])
+		for x: int in range(floori((lo.x - TILE_REACH) / TILE), floori((hi.x + TILE_REACH) / TILE) + 1):
+			for y: int in range(floori((lo.z - TILE_REACH) / TILE), floori((hi.z + TILE_REACH) / TILE) + 1):
+				var key := Vector2i(x, y)
+				if not _tile_polygons.has(key):
+					_tile_polygons[key] = []
+				_tile_polygons[key].append(polygon)
+
+
+## The tile at `key` as a region the engine can search, on a map of its own (tiles overlap, which one
+## map complains about). An empty RID where the mesh has nothing near.
+func _tile(key: Vector2i) -> RID:
+	if _tiles.has(key) or not _tile_polygons.has(key):
+		return _tiles.get(key, RID())
+	var vertices := PackedVector3Array()
+	var at: Dictionary[int, int] = {}  # a vertex of the whole mesh -> its place in the tile's
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = cell_size
+	mesh.cell_height = cell_size
+	for whole: PackedInt32Array in _tile_polygons[key]:
+		var polygon := PackedInt32Array()
+		for v: int in whole:
+			if not at.has(v):
+				at[v] = vertices.size()
+				vertices.append(_tile_vertices[v])
+			polygon.append(at[v])
+		mesh.add_polygon(polygon)
+	mesh.set_vertices(vertices)
+	var map: RID = NavigationServer3D.map_create()
+	NavigationServer3D.map_set_cell_size(map, cell_size)
+	NavigationServer3D.map_set_cell_height(map, cell_size)
+	NavigationServer3D.map_set_use_async_iterations(map, false)
+	var tile: RID = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_use_async_iterations(tile, false)
+	NavigationServer3D.region_set_map(tile, map)
+	NavigationServer3D.region_set_navigation_mesh(tile, mesh)
+	NavigationServer3D.map_force_update(map)
+	_tiles[key] = tile
+	_tile_maps.append(map)
+	_tile_polygons.erase(key)
+	return tile
+
+
+func _free_tiles() -> void:
+	for tile: RID in _tiles.values():
+		NavigationServer3D.free_rid(tile)
+	_tiles.clear()
+	for map: RID in _tile_maps:
+		NavigationServer3D.free_rid(map)
+	_tile_maps.clear()
+	_tile_polygons.clear()
 
 
 func _exit_tree() -> void:
@@ -317,6 +398,7 @@ func _exit_tree() -> void:
 
 
 func _free_map() -> void:
+	_free_tiles()
 	for link: RID in _links:
 		NavigationServer3D.free_rid(link)
 	_links.clear()

@@ -17,7 +17,7 @@ static var DEFAULT_INTERPOLATOR := Interpolator.make(
 )
 
 static var interpolators: Array[Interpolator]
-static var default_apply: Callable = func(a, b, f): a if f < 0.5 else b
+static var default_apply: Callable = func(a, b, f): return a if f < 0.5 else b
 
 ## Register an interpolator.
 ##

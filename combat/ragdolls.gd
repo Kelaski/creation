@@ -146,7 +146,8 @@ func _ev_dropped(id: int, pose: PackedByteArray, kind: int, limb: StringName, pu
 	if p.input.is_multiplayer_authority():
 		p.head.watch((func() -> Vector3: return at) if how.instant() else watched.center)
 	dropped.emit(id, body)
-	gore.kill(body, _all.get(-id), how, dice)
+	if not Lobby.dedicated:  # nobody sees a server's blood
+		gore.kill(body, _all.get(-id), how, dice)
 	if how.instant():
 		body.queue_free()
 		burst.emit(id, at)
@@ -193,7 +194,8 @@ func _ev_burst(id: int, dice: int, wall: Vector3, normal: Vector3) -> void:
 	if body == null:
 		return
 	var at: Vector3 = body.center()
-	gore.blow_up(body, dice, wall, normal)
+	if not Lobby.dedicated:
+		gore.blow_up(body, dice, wall, normal)
 	_all.erase(id)
 	body.queue_free()
 	if id > 0:  # not a top half

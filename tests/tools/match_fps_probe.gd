@@ -3,9 +3,13 @@ extends Node
 ## and the owner's game (Main, as the game runs), over ENet on this PC, at 1920x1080 with vsync off.
 ## The other nine are the lobby's bots, so the branch needs them (PR 80); without them you run alone.
 ## Your player runs a loop of the small map's streets, jumps, and fires bursts. Needs a real GPU.
+## The toggles can also be a setting (video.ssao=0) or a part of the environment (env.fog_enabled).
 ##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|large]
-##       [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
+##       [--size=2560x1440] [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
 ## --plain leaves out the render times: reading them makes a separate render thread wait every frame.
+## The server prints what its ticks cost. LAG_MS=75 puts that much lag each way (2% loss) on your game.
+## GUESTS=4 (run_match_fps.sh) joins four more players, each with that lag, in place of bots; all games
+## then run headless, and only the server's numbers count.
 ## Prints "MATCHFPS" lines: the frame times, what netfox, the GPU and the renderer's own CPU work take
 ## of them, draw calls and the slowest frames. --ab turns each named part off and on again every
 ## AB_S seconds in the same match and reports both halves: what that part costs (see _toggle).
@@ -33,13 +37,31 @@ var _leg: int = 0
 var _leg_s: float = 0.0
 var _clock: float = 0.0
 var _deaths: int = 0
+var _first_us: int = 0
+var _span_us: int = 0
+var _spans: int = 0
+
+
+class Last extends Node:
+	var run: Callable
+
+	func _process(_delta: float) -> void:
+		run.call()
 
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--"):
-			_opts[a.get_slice("=", 0).trim_prefix("--")] = a.get_slice("=", 1) if a.contains("=") else "1"
+			_opts[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1) if a.contains("=") else "1"
 	_server = _opts.has("server")
+	process_priority = -1000000  # first, and Last last: the scripts' _process between them
+	var last := Last.new()
+	last.process_priority = 1000000
+	last.run = func() -> void:
+		if _recording:
+			_span_us += Time.get_ticks_usec() - _first_us
+			_spans += 1
+	add_child(last)
 	var seconds: float = float(_opts.get("seconds", "60"))
 	var toggles: PackedStringArray = _opts.get("ab", "").split(",", false)
 	get_tree().create_timer(90.0 + maxf(seconds, 0.0) + toggles.size() * AB_S * AB_ROUNDS * 2.0).timeout.connect(_quit.bind("timed out"))
@@ -47,13 +69,22 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(_main)
 	await _main.ready
 	if _server:
+		await _serve(seconds)
 		return
 	GameSettings.reset()  # in memory only
 	VideoQuality.use_preset(int(_opts.get("preset", "1")))
 	GameSettings.vsync = false
-	GameSettings.max_fps = 0
+	GameSettings.max_fps = int(_opts.get("fps", "0"))
 	GameSettings.apply_video()
-	get_tree().root.size = Vector2i(1920, 1080)
+	var size: PackedStringArray = _opts.get("size", "1920x1080").split("x")
+	get_tree().root.size = Vector2i(int(size[0]), int(size[1]))
+	if _opts.has("guest"):  # one more player: runs the same loop until the server is gone
+		_leg = int(_opts["guest"]) % LOOP.size()
+		_clock = float(_opts["guest"]) * 0.7
+		NetworkTime.before_tick.connect(_before_tick)
+		await _until(func() -> bool: return _me() != null, 90.0)
+		await _until(func() -> bool: return _me() == null, 300.0)
+		return _quit("")
 	if not await _until(func() -> bool: return Lobby.owner_id > 1 and Lobby.has_controls(), 30.0):
 		return _quit("never became the lobby's owner")
 	Lobby.set_mode(_opts.get("mode", "ffa"))
@@ -62,6 +93,9 @@ func _ready() -> void:
 	Lobby.set_tod_cycle(false)
 	Lobby.set_kill_target(Lobby.KILL_TARGET_MAX)  # it must not end before the last measurement
 	Lobby.set_time_limit(0)
+	var guests: int = int(_opts.get("guests", "0"))
+	if not await _until(func() -> bool: return Lobby.roster.size() >= guests + 1, 40.0):
+		return _quit("only %d of %d players came" % [Lobby.roster.size(), guests + 1])
 	var bots: int = int(_opts.get("bots", "9"))
 	if Lobby.has_method(&"set_bot_fill"):
 		Lobby.call(&"set_bot_fill", bots + 1 if bots > 0 else 0)
@@ -69,7 +103,8 @@ func _ready() -> void:
 	await _wait(0.5)
 	Lobby.start_match()
 	if not await _until(func() -> bool: return _me() != null and not _main.loading_shown(), 60.0):
-		return _quit("the match never started")
+		return _quit("the match never started (phase %d, map %s, my player %s, loading %s)" % [
+				Lobby.phase, _main.get_node_or_null(^"Match") != null, _me() != null, _main.loading_shown()])
 	var vp: Viewport = get_viewport()
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), not _opts.has("plain"))
 	NetworkTime.before_tick_loop.connect(func() -> void: _loop_us = Time.get_ticks_usec())
@@ -79,8 +114,11 @@ func _ready() -> void:
 	combat.died.connect(func(_info: Dictionary) -> void: _deaths += 1)
 	await _wait(8.0)  # the countdown, and the first effects' shaders
 	print("MATCHFPS %s, %s, preset %s, %s on %s, %s, %d players" % [RenderingServer.get_video_adapter_name(),
-			vp.get_texture().get_image().get_size(), VideoQuality.PRESETS[VideoQuality.preset_of()],
+			get_tree().root.size, VideoQuality.PRESETS[VideoQuality.preset_of()],
 			_opts.get("mode", "ffa"), _opts.get("map", "small"), Lobby.settings.get("tod"), Lobby.roster.size()])
+	print("MATCHFPS triangles %d k, of them shadows %d k" % [
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+			vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
 	if seconds > 0.0:
 		_tell_profiler("start")
 		await _record(seconds)
@@ -91,11 +129,56 @@ func _ready() -> void:
 			f.store_string(JSON.stringify(_frames.map(func(r: PackedFloat32Array) -> Array: return Array(r))))
 			f.close()
 	for t: String in toggles:
+		if t.begins_with("switch="):  # switch=0: to that preset in the middle of the match, as a player does
+			await _record(2.0)
+			_report("before the switch", _frames)
+			_recording = true
+			_frames = []
+			VideoQuality.use_preset(int(t.get_slice("=", 1)))
+			GameSettings.apply_video()
+			await _wait(6.0)
+			_recording = false
+			_report("switched to " + VideoQuality.PRESETS[int(t.get_slice("=", 1))], _frames)
+			continue
 		if t.begins_with("set-"):  # set-<toggle>: off from here on
 			_toggle(t.trim_prefix("set-"), false)
 		else:
 			await _compare(t)
 	_quit("")
+
+
+## The server's side: what its ticks cost, from the same match. It ends when the game leaves.
+func _serve(seconds: float) -> void:
+	if not await _until(func() -> bool: return _main.get_node_or_null(^"Match") != null, 60.0):
+		return
+	var loops: PackedFloat32Array = []
+	NetworkTime.before_tick_loop.connect(func() -> void: _loop_us = Time.get_ticks_usec())
+	NetworkTime.after_tick_loop.connect(func() -> void:
+		if _recording:
+			loops.append((Time.get_ticks_usec() - _loop_us) / 1000.0))
+	var played: Array[int] = [0]  # ticks simulated, the ones played again for late input too
+	NetworkRollback.on_process_tick.connect(func(_tick: int) -> void: played[0] += int(_recording))
+	await _wait(10.0)
+	var from: int = NetworkTime.tick
+	var from_us: int = Time.get_ticks_usec()
+	_span_us = 0
+	_spans = 0
+	_recording = true
+	_tell_profiler("start")
+	await _wait(maxf(seconds - 4.0, 5.0))
+	_tell_profiler("stop")
+	_recording = false
+	var ticks: int = maxi(NetworkTime.tick - from, 1)
+	var wall: float = (Time.get_ticks_usec() - from_us) / 1000000.0
+	print("MATCHFPS server kept up: %.1f of %d ticks a second, in %.0f updates a second, %d players and %d bots" % [
+			ticks / wall, NetworkTime.tickrate, _spans / wall, multiplayer.get_peers().size(), Lobby.roster.size() - multiplayer.get_peers().size()])
+	var sum: float = 0.0
+	for ms: float in loops:
+		sum += ms
+	loops.sort()
+	print("MATCHFPS server: %.2f ms a tick (%.2f allowed), tick loops median %.2f, 99%% %.2f, max %.1f | scripts %.2f ms a frame, %.2f ms a tick, %d frames, each tick played %.1f times" % [
+			sum / ticks, 1000.0 / NetworkTime.tickrate, loops[loops.size() / 2], loops[int(loops.size() * 0.99)], loops[-1],
+			_span_us / 1000.0 / maxi(_spans, 1), _span_us / 1000.0 / ticks, _spans, played[0] / float(ticks)])
 
 
 ## tests/tools/profile_listener.gd, when the run has one.
@@ -125,7 +208,8 @@ func _on_drawn() -> void:
 
 func _process(delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
-	if _recording:
+	_first_us = now
+	if _recording and not _server:
 		var vp: RID = get_viewport().get_viewport_rid()
 		_frames.append(PackedFloat32Array([now / 1000000.0, (now - _last_us) / 1000.0, _netfox_us / 1000.0,
 				0.0 if _opts.has("plain") else RenderingServer.viewport_get_measured_render_time_gpu(vp),
@@ -184,6 +268,10 @@ func _compare(what: String) -> void:
 			await _wait(AB_SETTLE_S)
 			await _record(AB_S - AB_SETTLE_S)
 			(on if state else off).append_array(_frames)
+	_toggle(what, false)
+	await _wait(0.3)
+	print("MATCHFPS   triangles with it off: %d k" % (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000))
+	_toggle(what, true)
 	_report("%s on " % what, on)
 	_report("%s off" % what, off)
 	print("MATCHFPS   => %s costs %.2f ms a frame" % [what, _mean(on, 1) - _mean(off, 1)])
@@ -204,11 +292,50 @@ func _toggle(what: String, on: bool) -> void:
 			else:
 				(l as Light3D).shadow_enabled = on and l.get_meta(&"had")[0]
 		return
+	if what.begins_with("video."):  # video.ssao=0: that setting, against the preset's
+		var key: StringName = what.get_slice(".", 1).get_slice("=", 0)
+		if not has_meta(key):
+			set_meta(key, GameSettings.value(key))
+		GameSettings.set_value(key, get_meta(key) if on else type_convert(what.get_slice("=", 1), typeof(get_meta(key))))
+		GameSettings.apply_video()
+		return
+	if what.begins_with("shader."):  # shader.city_wall: that shader, against its plain texture or color
+		_plain_shader(what.get_slice(".", 1), on)
+		return
+	if what.begins_with("lod="):  # lod=4: simpler far models from this many pixels of error (the game: 1)
+		get_tree().root.mesh_lod_threshold = 1.0 if on else float(what.get_slice("=", 1))
+		return
+	if what.begins_with("shadow_lod="):  # still models cast from a simpler copy (that lod_bias), against themselves
+		_shadow_copies(float(what.get_slice("=", 1)), on)
+		return
+	if what == "savings":  # shadow_lod=0.02 and ssao_full together
+		_toggle("shadow_lod=0.02", on)
+		_toggle("ssao_full", on)
+		return
+	if what == "ssao_full":  # ambient occlusion worked out at the full size, against half the size
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, not on, 0.5, 2, 50.0, 300.0)
+		return
+	if what.begins_with("env."):  # env.fog_enabled: that part of the environment
+		var prop: StringName = what.get_slice(".", 1)
+		for w: Node in _main.find_children("*", "WorldEnvironment", true, false):
+			var e: Environment = (w as WorldEnvironment).environment
+			if e != null and not w.has_meta(prop):
+				w.set_meta(prop, e.get(prop))
+			if e != null:
+				e.set(prop, w.get_meta(prop) if on else type_convert(0, typeof(w.get_meta(prop))))
+		return
 	if what.begins_with("atlas"):  # atlas3333: the lamps' shadow texture cut up this way, against the game's own
 		for q: int in 4:
 			if not has_meta("q%d" % q):
 				set_meta("q%d" % q, get_tree().root.get_positional_shadow_atlas_quadrant_subdiv(q))
 			get_tree().root.set_positional_shadow_atlas_quadrant_subdiv(q, (get_meta("q%d" % q) as int if on else int(what[5 + q])) as Viewport.PositionalShadowAtlasQuadrantSubdiv)
+		return
+	if what.begins_with("sun_splits="):  # the sun's shadow in fewer steps (4, 2 or 1)
+		var modes: Dictionary[String, int] = {"1": 0, "2": 1, "4": 2}
+		for l: Node in m.find_children("*", "DirectionalLight3D", true, false):
+			if not l.has_meta(&"splits"):
+				l.set_meta(&"splits", (l as DirectionalLight3D).directional_shadow_mode)
+			(l as DirectionalLight3D).directional_shadow_mode = (l.get_meta(&"splits") if on else modes[what.get_slice("=", 1)]) as DirectionalLight3D.ShadowMode
 		return
 	var pattern: String = what.get_slice(":", 0)
 	var how: String = what.get_slice(":", 1) if what.contains(":") else "both"
@@ -224,6 +351,53 @@ func _toggle(what: String, on: bool) -> void:
 			n.set(&"visible", on)
 	if found.is_empty():
 		print("MATCHFPS   nothing is called ", pattern)
+
+
+var _casters: Array[MeshInstance3D] = []
+var _copies: Array[MeshInstance3D] = []
+
+
+func _shadow_copies(bias: float, on: bool) -> void:
+	if _casters.is_empty():
+		for n: Node in _main.get_node(^"Match").find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.skin != null or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON or mi.find_parent("Players") != null:
+				continue
+			var c := MeshInstance3D.new()
+			c.mesh = mi.mesh
+			c.layers = mi.layers
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			mi.add_child(c)
+			_casters.append(mi)
+			_copies.append(c)
+		print("MATCHFPS   shadow copies: %d" % _copies.size())
+	for i: int in _casters.size():
+		_casters[i].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_copies[i].visible = not on
+		_copies[i].lod_bias = bias
+
+
+var _swapped: Dictionary[ShaderMaterial, Shader] = {}
+
+
+## Every material of the map that uses the shader of this file name.
+func _plain_shader(file: String, on: bool) -> void:
+	var first: bool = not has_meta("shader_" + file)
+	if first:
+		set_meta("shader_" + file, true)
+		var plain := Shader.new()
+		plain.code = "shader_type spatial; uniform sampler2D texture_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable; varying vec3 w; void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment() { ALBEDO = texture(texture_albedo, w.xz * 0.5 + w.yy * 0.5).rgb * 0.5; ROUGHNESS = 0.95; }"
+		set_meta("plain_" + file, plain)
+		for n: Node in _main.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			for i: int in mi.get_surface_override_material_count():
+				var sm := mi.get_active_material(i) as ShaderMaterial
+				if sm != null and sm.shader != null and sm.shader.resource_path.get_file().get_basename() == file:
+					_swapped[sm] = sm.shader
+		print("MATCHFPS   %s: %d materials" % [file, _swapped.size()])
+	for sm: ShaderMaterial in _swapped:
+		if _swapped[sm].resource_path.get_file().get_basename() == file:
+			sm.shader = _swapped[sm] if on else get_meta("plain_" + file) as Shader
 
 
 var _drawn: int = 0  ## frames the renderer finished since recording began

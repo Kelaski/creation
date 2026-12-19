@@ -470,6 +470,11 @@ func stop() -> void:
 	_state = _STATE_INACTIVE
 	_synced_peers.clear()
 
+	# [creation patch, from netfox 1.49.9] The next session's ticks are unrelated to this one's
+	_tick = 0
+	_initial_sync_done = false
+	NetworkRollback.reset()
+
 	if multiplayer.peer_disconnected.is_connected(_handle_peer_disconnect):
 		multiplayer.peer_disconnected.disconnect(_handle_peer_disconnect)
 

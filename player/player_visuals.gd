@@ -10,6 +10,9 @@ const OUTLINE_SHADER: Shader = preload("res://player/outline.gdshader")
 const BODY_SHADER: Shader = preload("res://player/body.gdshader")
 const BUBBLE_SHADER: Shader = preload("res://player/bubble.gdshader")
 const DEFAULT_HIDER: HiderAbility = preload("res://abilities/active/hider.tres")
+## How often a server with no player of its own poses the bodies: only ragdolls start from them there
+## (docs/decisions/2026-12-19-server-unseen.md).
+const SERVER_POSE_HZ: float = 30.0
 ## The Bubble's color (bubble.gdshader's tint; your own screen's vignette matches it).
 const BUBBLE_COLOR: Color = Color(0.35, 0.9, 1.0)
 ## How fast the bubble's hit flash fades (per second).
@@ -97,6 +100,8 @@ func bind(slots: AbilitySlots, motor: Motor, life: Life = null) -> void:
 		add_child(_animator)
 		_animator.setup(_model, get_parent() as CharacterBody3D, motor, _world_model, slots)
 		_animator.set_active(not _local)
+		if Lobby.dedicated:
+			_animator.set_step(1.0 / SERVER_POSE_HZ, randf() / SERVER_POSE_HZ)
 
 
 ## How visible the body is: 1, or Hider's opacity while hidden (the same on every game, as the time
