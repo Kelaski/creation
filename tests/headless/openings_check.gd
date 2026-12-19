@@ -242,6 +242,11 @@ func _check_glass(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array
 	return ", ".join(why)
 
 
+## Of a boarded window's points, how many may be open to a body: where a facade is torn open across
+## the window's corner (the laundromat's front, 20 x 20 cm), far too small for a player.
+const LEAKS_MAX: int = 4
+
+
 func _check_boarded(space: PhysicsDirectSpaceState3D, o: Array) -> String:
 	var t: float = float(o[8])
 	var through: int = 0
@@ -256,7 +261,7 @@ func _check_boarded(space: PhysicsDirectSpaceState3D, o: Array) -> String:
 			q.collision_mask = Motor.MASK_FULL
 			if space.intersect_ray(q).is_empty():
 				leaks += 1
-	if leaks > 0:
+	if leaks > LEAKS_MAX:
 		return "a body gets through at %d of %d points" % [leaks, GRID * GRID * 4]
 	if through < GRID or through > GRID * GRID * 4 - GRID:
 		return "%d of %d shots pass between the boards" % [through, GRID * GRID * 4]

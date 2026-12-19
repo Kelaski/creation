@@ -26,8 +26,9 @@ extends "res://tests/headless/building_route_check.gd"
 const CELL: float = 0.25
 const STEP: float = 0.35
 const LIFT: float = 0.3
-## A room's spots are the ones within BAND of its storey.
-const BAND: float = 0.45
+## A room's spots are the ones within BAND of its storey: no higher than a step, so a low bed or sofa
+## is furniture and not floor.
+const BAND: float = STEP
 const OUTSIDE: float = 2.5
 const MIN_CELLS: int = 8
 const MAX_LAYERS: int = 8

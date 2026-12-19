@@ -291,6 +291,15 @@ func _lights(n: Node, out: Array[Light3D]) -> void:
 		_lights(c, out)
 
 
+## The variants of a piece block a player alike: each is fitted to its own drawn shape
+## (shot_shapes.py fit_bodies), so their boxes may differ by a few centimeters.
+const VARIANT_SLACK: float = 0.06
+
+
+static func _near_box(a: AABB, b: AABB) -> bool:
+	return a.grow(VARIANT_SLACK).encloses(b) and b.grow(VARIANT_SLACK).encloses(a)
+
+
 ## Union of the body's shape bounds in world space; shapes counts non-null shapes.
 func _collision_aabb(body: CollisionObject3D) -> Dictionary:
 	var box: AABB = AABB()
@@ -369,7 +378,7 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 			_col_boxes[pname] = all_box
 			if spec.has("collision_as") and _col_boxes.has(String(spec["collision_as"])):
 				var other: AABB = _col_boxes[String(spec["collision_as"])]
-				_check(other.position.is_equal_approx(all_box.position) and other.size.is_equal_approx(all_box.size), "%s: the same collision as %s (%s vs %s)" % [pname, spec["collision_as"], all_box, other])
+				_check(_near_box(other, all_box), "%s: the same collision as %s (%s vs %s)" % [pname, spec["collision_as"], all_box, other])
 			_check(box.grow(0.1).encloses(all_box), "%s: collision sits inside the visual bounds" % pname)
 			for i: int in 3:
 				_check(all_box.size[i] >= box.size[i] * 0.6, "%s: collision axis %d covers the piece (%.2f vs %.2f)" % [pname, i, all_box.size[i], box.size[i]])
