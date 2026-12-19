@@ -17,6 +17,7 @@ Builds on `2026-11-11-combat.md` (host decides hits, lag compensation), `2026-12
 | Who has one | **Every weapon, the bat too** (a jab with its handle, usable between swings) | Guns only (recommended: the jab fills the wait that balances the swing) | the bat feels too strong |
 | With shooting | **Never at the same time** (replaces the first answer, both at once) | Punching and shooting together | — |
 | Rifle's animation | **A, the muzzle rammed straight ahead** | B, a sideways shove; C, the stock swung up | — |
+| Shotgun's animation | **C, the barrel swiped across** | A, a sideways shove; B, the stock hooked around | — |
 | With reloading | **A punch interrupts a reload.** Rounds already loaded stay in | Waiting for the reload to finish | — |
 | What a hit does | **10 damage, nothing else**: no lunge, push or headshot bonus | A small push; a short lunge | — |
 | Speed | **0.7 s from one punch to the next** | — | — |
