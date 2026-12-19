@@ -127,6 +127,8 @@ func _serve(seconds: float) -> void:
 	NetworkTime.after_tick_loop.connect(func() -> void:
 		if _recording:
 			loops.append((Time.get_ticks_usec() - _loop_us) / 1000.0))
+	var played: Array[int] = [0]  # ticks simulated, the ones played again for late input too
+	NetworkRollback.on_process_tick.connect(func(_tick: int) -> void: played[0] += int(_recording))
 	await _wait(10.0)
 	var from: int = NetworkTime.tick
 	_span_us = 0
@@ -139,9 +141,9 @@ func _serve(seconds: float) -> void:
 	for ms: float in loops:
 		sum += ms
 	loops.sort()
-	print("MATCHFPS server: %.2f ms a tick (%.2f allowed), tick loops median %.2f, 99%% %.2f, max %.1f | scripts %.2f ms a frame, %.2f ms a tick, %d frames" % [
+	print("MATCHFPS server: %.2f ms a tick (%.2f allowed), tick loops median %.2f, 99%% %.2f, max %.1f | scripts %.2f ms a frame, %.2f ms a tick, %d frames, each tick played %.1f times" % [
 			sum / ticks, 1000.0 / NetworkTime.tickrate, loops[loops.size() / 2], loops[int(loops.size() * 0.99)], loops[-1],
-			_span_us / 1000.0 / maxi(_spans, 1), _span_us / 1000.0 / ticks, _spans])
+			_span_us / 1000.0 / maxi(_spans, 1), _span_us / 1000.0 / ticks, _spans, played[0] / float(ticks)])
 
 
 ## tests/tools/profile_listener.gd, when the run has one.
