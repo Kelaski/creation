@@ -59,6 +59,7 @@ in the same commit.
 - [`2026-12-03-crosshair`](2026-12-03-crosshair.md): Crosshair customization
 
 ## HUD, menus and settings
+- [`2026-12-19-studio-name`](2026-12-19-studio-name.md): The studio name ESP Studios (main menu credit, Windows program details)
 - [`2026-12-13-hud-ui-direction`](2026-12-13-hud-ui-direction.md): HUD and menu direction
 - [`2026-12-11-ui-scaling-settings`](2026-12-11-ui-scaling-settings.md): Lobby layout, UI scaling and the settings menu
 - [`2026-12-11-training-lobby-news`](2026-12-11-training-lobby-news.md): Training, a tidier lobby and the news window

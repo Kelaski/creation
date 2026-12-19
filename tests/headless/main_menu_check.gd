@@ -9,6 +9,7 @@ var _failed: int = 0
 
 func _ready() -> void:
 	await _run_layout()
+	await _run_credit()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -70,6 +71,32 @@ func _run_layout() -> void:
 		var ui := menu.get_node_or_null(^"BannedPlayers") as BannedPlayers
 		_check(ui != null and ui.visible, "it opens the ban list")
 	menu.queue_free()
+	await _frames(2)
+
+
+## The studio credit, bottom right, level with the version in the other corner
+## (docs/decisions/2026-12-19-studio-name.md).
+func _run_credit() -> void:
+	var version := VersionLabel.new()
+	add_child(version)
+	var menu := (load("res://ui/main/main_menu.tscn") as PackedScene).instantiate() as MainMenu
+	add_child(menu)
+	await _frames(3)
+	var credit := menu.get_node_or_null(^"Backdrop/Credit") as Label
+	_check(credit != null, "a studio credit")
+	if credit != null:
+		_check(credit.text == "© ESP Studios", "it reads © ESP Studios (%s)" % credit.text)
+		_check(credit.mouse_filter == Control.MOUSE_FILTER_IGNORE, "it never takes a click")
+		var screen: Vector2 = menu.get_viewport_rect().size
+		var at: Rect2 = credit.get_global_rect()
+		var other: Rect2 = version.label.get_global_rect()
+		_check(absf((screen.x - at.end.x) - other.position.x) < 1.0,
+				"as far from the right edge as the version is from the left (%s / %s)" % [at, other])
+		_check(credit.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT or at.size.x <= credit.get_minimum_size().x + 1.0,
+				"its text reaches the right end of its box")
+		_check(absf(at.end.y - other.end.y) < 1.0, "level with the version (%s / %s)" % [at, other])
+	menu.queue_free()
+	version.queue_free()
 	await _frames(2)
 
 

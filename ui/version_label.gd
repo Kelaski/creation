@@ -14,15 +14,26 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	label = Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.text = BuildVersion.label_text(BuildVersion.current())
-	label.add_theme_font_size_override(&"font_size", 12)
-	label.add_theme_color_override(&"font_color", Color(GameTheme.TEXT, 0.55))
-	label.add_theme_constant_override(&"outline_size", 3)
-	label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.6))
-	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	label.offset_left = MARGIN
-	label.offset_bottom = -MARGIN * 0.5
+	label = corner_text(BuildVersion.label_text(BuildVersion.current()), Control.PRESET_BOTTOM_LEFT)
 	add_child(label)
+
+
+## Small, faint text for a bottom corner of the screen (the main menu's studio credit uses it too).
+static func corner_text(text: String, corner: Control.LayoutPreset) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.text = text
+	l.add_theme_font_size_override(&"font_size", 12)
+	l.add_theme_color_override(&"font_color", Color(GameTheme.TEXT, 0.55))
+	l.add_theme_constant_override(&"outline_size", 3)
+	l.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.6))
+	l.set_anchors_and_offsets_preset(corner)
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	if corner == Control.PRESET_BOTTOM_RIGHT:
+		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.offset_right = -MARGIN
+	else:
+		l.offset_left = MARGIN
+	l.offset_bottom = -MARGIN * 0.5
+	return l
