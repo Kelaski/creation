@@ -29,8 +29,8 @@ const TIPS: Dictionary[StringName, Array] = {
 ## how far it turns about its own length, how far sideways, its muscles' strength (Nm per radian)].
 const JOINTS: Dictionary[StringName, Array] = {
 	&"chest": [&"hips", -50.0, 25.0, 25.0, 25.0, 420.0], &"head": [&"chest", -45.0, 40.0, 60.0, 35.0, 60.0],
-	&"upperarm_r": [&"chest", -60.0, 60.0, 100.0, 100.0, 70.0], &"forearm_r": [&"upperarm_r", 4.0, 145.0, 5.0, 5.0, 40.0], &"hand_r": [&"forearm_r", -50.0, 50.0, 30.0, 30.0, 4.0],
-	&"upperarm_l": [&"chest", -60.0, 60.0, 100.0, 100.0, 70.0], &"forearm_l": [&"upperarm_l", 4.0, 145.0, 5.0, 5.0, 40.0], &"hand_l": [&"forearm_l", -50.0, 50.0, 30.0, 30.0, 4.0],
+	&"upperarm_r": [&"chest", -60.0, 60.0, 100.0, 100.0, 70.0], &"forearm_r": [&"upperarm_r", 10.0, 145.0, 5.0, 5.0, 40.0], &"hand_r": [&"forearm_r", -50.0, 50.0, 30.0, 30.0, 4.0],
+	&"upperarm_l": [&"chest", -60.0, 60.0, 100.0, 100.0, 70.0], &"forearm_l": [&"upperarm_l", 10.0, 145.0, 5.0, 5.0, 40.0], &"hand_l": [&"forearm_l", -50.0, 50.0, 30.0, 30.0, 4.0],
 	&"thigh_r": [&"hips", -30.0, 115.0, 35.0, 45.0, 320.0], &"shin_r": [&"thigh_r", -135.0, 3.0, 6.0, 6.0, 260.0], &"foot_r": [&"shin_r", -50.0, 30.0, 15.0, 20.0, 30.0],
 	&"thigh_l": [&"hips", -30.0, 115.0, 35.0, 45.0, 320.0], &"shin_l": [&"thigh_l", -135.0, 3.0, 6.0, 6.0, 260.0], &"foot_l": [&"shin_l", -50.0, 30.0, 15.0, 20.0, 30.0],
 }
@@ -48,9 +48,9 @@ const OWN_BITS: int = 16  ## each body has one of these layers to itself, from t
 const KEEP_FRAMES: int = 40
 const QUAT_SCALE: float = 32767.0
 
-static var muscle_time: float = 0.45  ## s until the muscles have let go
+static var muscle_time: float = 0.6  ## s until the muscles have let go
 static var muscle: float = 1.0  ## how strong they start
-static var fold: float = 0.0  ## 0: they hold the pose it died in; 1: they fold it up (FOLD) as it goes over
+static var fold: float = 1.0  ## 1: they fold the body up (FOLD) as it goes over; 0: they hold the pose it died in
 static var _next_bit: int = 0
 
 ## How far behind the newest pose it is drawn (s): enough to ride out late packets on a client.

@@ -11,8 +11,8 @@ block nobody, they burst after 2.5 s, and every weapon keeps its own over-the-to
 | How hits push | **The part that was hit takes the push and drags the rest; off the middle, it turns the body** (`Ragdoll.hit`). A leg shot sweeps the leg, a shoulder shot spins. Rejected: always the chest | keter (recommended) | — |
 | Body detail | **Elbows bend one way, hands and feet are loose parts of their own, limbs stay out of their own body.** Two bodies still pass through each other. Rejected: only the elbows | keter (recommended) | nine deaths at once cost too much |
 | Limbs at the death | **They carry on as the clip was moving them** (`PlayerAnimator.motion_now`), read only at the death, so the living cost nothing | keter (part of the recommended fix) | — |
+| Muscle style | **C, folds up: the knees and spine give as the body falls** (`Ragdoll.FOLD`, `fold` 1, `muscle_time` 0.6 s). Rejected: a quick limp (A); holding the pose, then limp (B): both tip over like a plank when shot straight on | keter, 2026-12-19 (recommended), from a comparison clip | — |
 
 ## Open / deferred
 
-- Muscle style: keter picks from a comparison clip. A quick limp (`muscle` 0.6, `muscle_time` 0.25), B holds the pose, then limp (1.0, 0.45), C folds up at the knees and spine (1.0, 0.6, `fold` 1; recommended: A and B still tip over like a plank when shot straight on). Until then the code runs B.
 - The bat's home run and the sniper's top half still fly with their random spin: the hit's place is not used there.
