@@ -13,6 +13,10 @@ class_name _NetworkTimeSynchronizer
 ## See [member sync_interval]
 const MIN_SYNC_INTERVAL := 0.1
 
+## [creation patch] How much slower (seconds) than the fastest recent sample one may be and still
+## count in [method _discipline_clock].
+const MAX_EXTRA_RTT := 0.15
+
 ## Time between sync samples, in seconds.
 ## Cannot be less than [member MIN_SYNC_INTERVAL]
 ## [br][br]
@@ -151,6 +155,12 @@ func start() -> void:
 func stop() -> void:
 	_active = false
 
+	# [creation patch, from netfox 1.49.9] Don't carry measurements over to the next session
+	_awaiting_samples.clear()
+	_offset = 0.
+	_rtt = 0.
+	_rtt_jitter = 0.
+
 ## Get the current time from the reference clock.
 ##
 ## Returns a timestamp in seconds, with a fractional part for extra precision.
@@ -192,6 +202,16 @@ func _discipline_clock() -> void:
 		"\n".join(sorted_samples.map(func(it: NetworkClockSample): return "\t" + it.to_string() + " (%.4fs)" % [get_time() - it.ping_sent]))
 	])
 	
+	# [creation patch] A sample that waited out a freeze (of either game) has the freeze in its RTT, and
+	# its offset is off by half of it: leave out those far slower than the best recent one. netfox
+	# 1.49.10 drops only RTTs over stall_threshold (1 s); shorter freezes, and the pings a frozen
+	# server answers late, still moved the clock by up to 166 ms (477 ms unpatched, 13 ms with this).
+	# A connection that really got slower counts again once the faster samples have left the buffer.
+	var best_rtt := sorted_samples.front().get_rtt() as float
+	sorted_samples = sorted_samples.filter(
+		func(it: NetworkClockSample): return it.get_rtt() <= best_rtt + MAX_EXTRA_RTT
+	)
+
 	# Calculate rtt bounds
 	var rtt_min := sorted_samples.front().get_rtt() as float
 	var rtt_max := sorted_samples.back().get_rtt() as float

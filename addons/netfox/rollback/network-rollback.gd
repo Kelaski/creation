@@ -292,6 +292,13 @@ func has_input_for_tick(root_node: Node, tick: int) -> bool:
 func free_input_submission_data_for(root_node: Node) -> void:
 	_input_submissions.erase(root_node)
 
+## [creation patch, from netfox 1.49.9] Forgets the last session's tick and nodes. Called by
+## [method _NetworkTime.stop].
+func reset() -> void:
+	_tick = 0
+	_simulated_nodes.clear()
+	_mutated_nodes.clear()
+
 func _ready():
 	NetfoxLogger.register_tag(_get_rollback_tag)
 	NetworkTime.after_tick_loop.connect(_rollback)
