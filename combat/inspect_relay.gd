@@ -1,6 +1,6 @@
 class_name InspectRelay
 extends Node
-## The inspect key (V; docs/decisions/2026-12-15-animation-redo.md): plays it on your own gun at once
+## The inspect key (Y; docs/decisions/2026-12-15-animation-redo.md): plays it on your own gun at once
 ## (or the bat's twirl, on Reload) and asks the host to tell the others, who see it on the gun you hold. Only drawn, outside rollback,
 ## as SprayLayer's sprays; each game cancels it from the state it already has (shots, aim, reloads).
 

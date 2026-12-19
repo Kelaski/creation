@@ -62,6 +62,8 @@ static func display_name(id: String) -> String:
 			return "Thrown Gun"
 		"stuck":
 			return "Stuck in a Wall"
+		"melee":
+			return "Melee"
 	var w: WeaponStats = of(id)
 	return w.name if w != null else id
 

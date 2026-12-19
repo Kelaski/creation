@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/melee_anim_check.gd" id="1_manim"]
+
+[node name="MeleeAnimCheck" type="Node"]
+script = ExtResource("1_manim")

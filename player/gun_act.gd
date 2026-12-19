@@ -26,6 +26,8 @@ var _shots: int = 0  ## and the shots fired by then
 var _cycling: bool = false  ## the last shot still has its action to work: a reload does it instead
 var _fall: float = -1.0  ## s since the empties began to fall (-1: not yet)
 var _move: GunShow = GunShow.new()
+var _jab: float = -1.0  ## how far through a quick melee (WeaponModel.JAB), -1 for none
+var _jab_time: float = 1.0
 var _id: String = ""
 var _was: Dictionary[StringName, float] = {}  ## beat list -> the progress last seen
 
@@ -35,6 +37,7 @@ func reset(id: String) -> void:
 	spent = 0
 	junk = next_junk
 	_cycling = false
+	_jab = -1.0
 	cut()
 	_on_top = 0
 	_loading = 0
@@ -48,6 +51,20 @@ func cut() -> void:
 	_move.stop(true)
 	_was.clear()
 	_fall = -1.0
+
+
+## A quick melee began; `time` s until the next can go. It breaks off a reload.
+func punched(time: float) -> void:
+	if _fall >= 0.0 or (_whole and float(_was.get(&"full", 0.0)) > float((WeaponModel.FULL.get(_id, {}) as Dictionary).get("dump", 2.0))):
+		spent = 0  # the empties had fallen out already
+	cut()
+	_jab = 0.0
+	_jab_time = maxf(time, 0.01)
+
+
+## Whether a quick melee is being drawn.
+func jabbing() -> bool:
+	return _jab >= 0.0
 
 
 ## A shot: whatever the reload was doing is over, at once. `dry`: it was the last round.
@@ -114,6 +131,14 @@ func round_progress(frac: float) -> float:
 ## `show` the gun's other move, `cycle` the time since the last shot over the time between shots.
 func step(delta: float, reload: float, full: bool, show: GunShow, cycle: float = INF) -> void:
 	_move.step(delta)
+	if _jab >= 0.0:
+		var was: float = _jab if _jab > 0.0 else -1.0
+		_jab += delta / _jab_time
+		for b: Array in WeaponModel.JAB_BEATS:
+			if was < float(b[0]) and _jab >= float(b[0]):
+				beat.emit(b[1], b[2])
+		if _jab >= 1.0:
+			_jab = -1.0
 	_land((&"empty" if empty else &"tac") if WeaponModel.RELOAD.has(_id) else (&"full" if full else &"round"), reload)
 	if reload >= 0.0:
 		_cycling = false  # here, not in started(): a shot may be announced after its reload began
@@ -132,6 +157,8 @@ func step(delta: float, reload: float, full: bool, show: GunShow, cycle: float =
 
 
 func add_to(s: Dictionary) -> Dictionary:
+	if _jab >= 0.0:
+		s["jab"] = _jab
 	s["spent"] = spent
 	s["fall"] = _fall
 	s["junk"] = junk

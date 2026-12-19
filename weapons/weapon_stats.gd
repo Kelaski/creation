@@ -38,6 +38,21 @@ extends Resource
 ## Move speed multiplier while holding this weapon.
 @export var speed_mult: float = 1.0
 
+@export_group("Quick melee")
+## Damage of a punch with this weapon (the Melee key), wherever it lands.
+@export var melee_damage: float = 10.0
+## Seconds from one punch to the next.
+@export_range(0.05, 5.0, 0.01, "or_greater") var melee_interval: float = 0.7
+## How far it reaches in front of the eyes, in meters.
+@export var melee_reach: float = 2.0
+## Its hit box's width and height, in meters.
+@export var melee_width: float = 0.8
+@export var melee_height: float = 0.8
+## Seconds the hit box stays live, following your aim, until it hits someone.
+@export var melee_time: float = 0.1
+## Seconds from the start of a punch during which the weapon cannot shoot or swing.
+@export var melee_fire_delay: float = 0.35
+
 @export_group("Sound")
 ## Shot volume (dB) right next to the shooter. Only used if sound_fade_distance is above 0.
 @export var sound_near_db: float = 0.0

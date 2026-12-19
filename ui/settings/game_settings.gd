@@ -9,14 +9,14 @@ extends RefCounted
 
 const ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"crouch", &"crouch_only",
-	&"ability", &"fire", &"ads", &"reload", &"interact", &"loadout", &"spray", &"inspect", &"self_kill",
+	&"ability", &"fire", &"ads", &"reload", &"melee", &"interact", &"loadout", &"spray", &"inspect", &"self_kill",
 ]
 ## Actions only dev builds have (DevBalance.enabled): a live build never lists them.
 const DEV_ACTIONS: Array[StringName] = [&"self_kill"]
 const ACTION_LABELS: Dictionary = {
 	&"move_forward": "Move forward", &"move_back": "Move back", &"move_left": "Move left",
 	&"move_right": "Move right", &"jump": "Jump", &"crouch": "Crouch / Slide", &"crouch_only": "Crouch",
-	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"interact": "Use door",
+	&"ability": "Ability", &"fire": "Fire", &"ads": "Aim", &"reload": "Reload", &"melee": "Melee", &"interact": "Use door",
 	&"loadout": "Loadout (while dead)", &"spray": "Spray", &"inspect": "Inspect weapon", &"self_kill": "Kill yourself (dev)",
 }
 const MOUSE_NAMES: Dictionary = {

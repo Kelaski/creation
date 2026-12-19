@@ -353,7 +353,7 @@ func test_net_input_round_trip() -> void:
 	for prop: String in PlayerInput.INPUT_PROPS:
 		if typeof(a.get(prop)) == TYPE_BOOL:
 			bools.append(prop)
-	_check(bools.size() == 13, "13 buttons are sent (got %d)" % bools.size())
+	_check(bools.size() == 14, "14 buttons are sent (got %d)" % bools.size())
 	# each button alone, then all together, then none
 	for round: int in bools.size() + 2:
 		for i: int in bools.size():

@@ -36,6 +36,11 @@ const SETUPS: Array[Dictionary] = [
 	{"label": "doublejump", "weapon": "ar", "jump": Motor.JumpKind.DOUBLE, "vel": Vector3(0, 5, -5)},
 	{"label": "rocketjump", "weapon": "gl", "jump": Motor.JumpKind.ROCKET, "vel": Vector3(0, 9, -3)},
 	{"label": "dash", "weapon": "ar", "cast": "warp"},
+	{"label": "punch_ar", "weapon": "ar", "punch": true},
+	{"label": "punch_shotgun", "weapon": "shotgun", "punch": true},
+	{"label": "punch_sniper", "weapon": "sniper", "punch": true},
+	{"label": "punch_gl", "weapon": "gl", "punch": true},
+	{"label": "punch_bat", "weapon": "bat", "punch": true},
 ]
 
 var _out: String = "user://player_anim_shots"
@@ -93,6 +98,11 @@ func _ready() -> void:
 			p.visuals.animator().hider_hunch = 0.65
 			p.slots.active = null
 			p.visuals.animator().set_meta(&"huddle", true)
+		if s.has("punch"):  # held where it lands
+			for i: int in 3:  # its gun is built by then
+				await get_tree().process_frame
+			p.world_model._act.punched(1.0e6)
+			p.world_model._act._jab = 0.17
 		if s.has("cast"):
 			_casts[p] = String(s.cast)
 		if s.has("reload"):

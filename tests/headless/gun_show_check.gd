@@ -1,5 +1,5 @@
 extends MoveTestBase
-## The gun's draw when you spawn and its inspect (V): GunShow (docs/decisions/2026-12-15-animation-redo.md).
+## The gun's draw when you spawn and its inspect (Y): GunShow (docs/decisions/2026-12-15-animation-redo.md).
 ## Both play in your own view and on the gun others see, end where they began, and firing, aiming or
 ## reloading cancels them at once. The sprint carry shows on other players too.
 ##   tests/tools/run_headless.sh gun_show_check
@@ -162,7 +162,7 @@ func _fronts() -> Dictionary:
 
 func _key() -> void:
 	PlayerInput.ensure_interact_action()
-	_check(InputMap.action_get_events(PlayerInput.INSPECT_ACTION).any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).keycode == KEY_V), "inspect is on V")
+	_check(InputMap.action_get_events(PlayerInput.INSPECT_ACTION).any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).keycode == KEY_Y), "inspect is on Y")
 	_check(GameSettings.ACTIONS.has(PlayerInput.INSPECT_ACTION) and GameSettings.ACTION_LABELS.has(PlayerInput.INSPECT_ACTION), "and can be rebound")
 
 
