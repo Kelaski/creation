@@ -92,6 +92,7 @@ var _team: CombatTeam = CombatTeam.new(self)  ## Interlink links, Grapple yanks 
 var scan: UavScan
 ## Dead bodies and how they blow up (looks only; the host simulates them).
 var ragdolls: Ragdolls
+var _struck: Vector3 = Vector3.INF  ## where the shot being dealt out landed, from its victim's feet (for the ragdoll)
 var _players: Dictionary[int, Player] = {}  ## peer id -> player (on every game)
 ## Interlink links as the host last told this game: who used it -> their partner. For drawing the
 ## tether only (LinkBeams): render-only, never rewound; a link shows only while its user's own
@@ -370,7 +371,9 @@ func _on_shot(tick: int, dirs: PackedVector3Array, p: Player) -> void:
 			targets.hurt(-vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon, head and weapon == "sniper")
 			continue
 		# A sniper headshot always kills: past Bubble, Juggernaut's extra health and any other buff.
+		_struck = hits[vid][2]
 		hurt(vid, id, clampf(hits[vid][0], 0.0, cap), head, weapon, head and weapon == "sniper")
+		_struck = Vector3.INF
 
 
 ## The bat's swing is live on `tick` (PlayerWeapon.swinging): whoever its box touches, as the
@@ -515,7 +518,7 @@ func _acc(hits: Dictionary, shooter: Player, h: Dictionary, dmg: float) -> void:
 	if h.head:
 		dmg *= _head_mult(shooter)
 	if not hits.has(vid):
-		hits[vid] = [0.0, false]
+		hits[vid] = [0.0, false, (h.point as Vector3) - (h.feet as Vector3) if h.has("feet") else Vector3.INF]
 	hits[vid][0] += dmg
 	hits[vid][1] = hits[vid][1] or h.head
 
@@ -992,7 +995,10 @@ func _drop_body(victim: int, killer: int, weapon: String, head: bool) -> void:
 	var v: Player = _players.get(victim)
 	if v == null:
 		return
-	ragdolls.drop(victim, v, DeathStyle.pick(v, _players.get(killer), weapon, head, ragdolls.blast_at))
+	var how: DeathStyle = DeathStyle.pick(v, _players.get(killer), weapon, head, ragdolls.blast_at)
+	if _struck.is_finite() and weapon != "":  # not a linked partner, who was not hit
+		how.at = v.global_position + _struck
+	ragdolls.drop(victim, v, how)
 
 
 @rpc("authority", "call_local", "reliable")

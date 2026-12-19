@@ -20,6 +20,8 @@ const DIRS: Dictionary[String, Vector2] = {
 	"f": Vector2(0.0, 1.0), "fr": Vector2(0.7071, 0.7071), "r": Vector2(1.0, 0.0), "br": Vector2(0.7071, -0.7071),
 	"b": Vector2(0.0, -1.0), "bl": Vector2(-0.7071, -0.7071), "l": Vector2(-1.0, 0.0), "fl": Vector2(-0.7071, 0.7071),
 }
+const MOTION_STEP: float = 1.0 / 60.0  ## s motion_now looks ahead
+const MOTION_MAX: float = 10.0  ## m/s a limb can move on the body (twice that in radians per second)
 const ONCE: Array[StringName] = [&"jump", &"land", &"walljump", &"mantle", &"doublejump", &"rocketjump", &"dash"]  ## every other clip loops
 
 ## The run cycle is fully in from this speed (m/s); below it blends toward the idle.
@@ -165,6 +167,36 @@ func pose_now() -> void:
 	_tree.advance(0.0)  # the state's change is asked for here...
 	_tree.advance(xfade + 0.05)  # ...and done here
 	_tree.active = false
+
+
+## bone -> [how fast its joint moves, how it turns (radians per second)], in the world, from the clips
+## alone: what the next moment of them would do. It moves them on, so only for a body that just died.
+func motion_now() -> Dictionary[StringName, PackedVector3Array]:
+	var out: Dictionary[StringName, PackedVector3Array] = {}
+	if _tree == null or _skeleton == null:
+		return out
+	var was_active: bool = _tree.active
+	_tree.active = true
+	_tree.advance(0.0)
+	var before: Array[Transform3D] = _clip_pose()
+	_tree.advance(MOTION_STEP)
+	var after: Array[Transform3D] = _clip_pose()
+	_tree.active = was_active
+	var world: Basis = _skeleton.global_basis
+	for i: int in before.size():
+		var q: Quaternion = (after[i].basis * before[i].basis.inverse()).get_rotation_quaternion()
+		var turn: Vector3 = q.get_axis() * wrapf(q.get_angle(), -PI, PI) / MOTION_STEP if not q.is_equal_approx(Quaternion.IDENTITY) else Vector3.ZERO
+		out[_skeleton.get_bone_name(i)] = PackedVector3Array([
+				(world * ((after[i].origin - before[i].origin) / MOTION_STEP)).limit_length(MOTION_MAX),
+				(world * turn).limit_length(MOTION_MAX * 2.0)])
+	return out
+
+
+func _clip_pose() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i: int in _skeleton.get_bone_count():
+		out.append(_skeleton.get_bone_global_pose(i))
+	return out
 
 
 func _process(delta: float) -> void:
