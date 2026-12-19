@@ -19,5 +19,5 @@ addons/godotsteam/**/~*
 # Python bytecode (generator tests)
 __pycache__/
 
-# Result of a direct tools/sync-main.ps1 run (the scheduled task logs under %LOCALAPPDATA%)
+# Result of a direct tools/sync-main.ps1 run (the scheduled task logs under %USERPROFILE%\.creation-main-sync)
 /tools/last-run.log

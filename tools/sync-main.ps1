@@ -12,9 +12,9 @@
 # until dismissed and comes back every 4 hours until main moves again.
 # Next to this script: last-run.log (last result) and sync.log (updates, problems, replaced files).
 #   -NoticeFile <path>  writes notices there instead of showing them (tests/tools/sync_main_check.sh)
-param([string]$Repo = "", [switch]$Install, [string]$NoticeFile = "")
+param([string]$Repo = "", [switch]$Install, [string]$NoticeFile = "",
+	[string]$TaskName = "creation main sync")
 $ErrorActionPreference = "Stop"
-$TaskName = "creation main sync"
 
 if (-not $Repo) { $Repo = Join-Path $env:USERPROFILE "Documents\creation" }
 $Repo = (Resolve-Path $Repo).Path
@@ -29,7 +29,7 @@ if ($Install) {
 		(New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(30) -RepetitionInterval (New-TimeSpan -Minutes 30))
 	)
 	$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-		-StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+		-StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 25)
 	$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 	Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings `
 		-Principal $principal -Description "git fetch + fast-forward main in $Repo" -Force | Out-Null
@@ -135,7 +135,8 @@ function Get-Lines([string]$text) {
 try {
 	if (-not (Test-Path (Join-Path $Repo ".git"))) { Save-Result "skipped: no clone at $Repo"; exit 0 }
 	$fetched = $null
-	try { $fetched = Invoke-Git "fetch --quiet origin" 120 } catch { $fetched = @{ code = 1; err = $_.Exception.Message } }
+	# Long enough for a big download on a slow line: a killed fetch starts over and leaves its partial pack.
+	try { $fetched = Invoke-Git "fetch --quiet origin" 1200 } catch { $fetched = @{ code = 1; err = $_.Exception.Message } }
 	if ($fetched.code -ne 0) {
 		# Offline for a while is normal. Without a file yet, the day starts now.
 		if (-not (Test-Path $lastFetch)) { New-Item -ItemType File $lastFetch | Out-Null }
