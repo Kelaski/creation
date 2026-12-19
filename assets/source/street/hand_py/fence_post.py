@@ -1,4 +1,4 @@
-# fence_post: a pier of the border wall: the panel's big bricks, quoined corners, a stepped concrete cap and a
+# fence_post: a pier of the border wall: the panel's painted plaster, fallen off its big bricks in places, a stepped concrete cap and a
 # ball finial, with a blackened old gas lamp bracket and its iron ring. Footprint 0.42 m; inner face -z.
 exec(open(ROOT + "assets/source/street/hand_py/fence_panel.py", encoding="utf-8").read(), globals())
 COLORS.update(roles({"po_iron": "gunmetal", "po_num": "paper", "po_pl": "navy"}))
@@ -29,24 +29,26 @@ def po_block(base, hw, y0, y1, r, mk, seed, moss=None, chip=0.02):
 def fence_post():
     at()
     po_block("PierBase", 0.205, 0.0, 0.62, 0.03, "fp_con", 1, moss=0.12)
-    rb("PierCore", -0.1645, 0.1645, 0.55, 5.97, -0.1645, 0.1645, 0.0, "fp_mort")
+    rb("PierCore", -0.15, 0.15, 0.55, 5.97, -0.15, 0.15, 0.0, "fp_mort")
+
+    def gone(x, y, z):       # one field round the whole pier, so a patch runs on round its corner
+        return N3((x * 1.6, y * 0.8, z * 1.6), 1.0, 14) + 0.18 * N3((x * 5, y * 4, z * 5), 1.0, 2) - 0.4 - 1.5 * max(0.0, 0.4 - math.hypot(x, y - 1.4) if z < 0 else 0.0)
     h, s = 0.15, 0.183
     n = round((5.955 - 0.62) / h)
     h = (5.955 - 0.62) / n
-    for j in range(n):                  # courses, pinwheel bonded so the corners are real bricks
-        y = 0.62 + j * h
-        if y < 3.07 and y + h > 2.88:
-            continue
-        for side in range(4):
-            if side == 2:
-                continue                # the outside, never seen
-            with sub((0, 0, 0), yaw=90 * side):
-                a = -s if (j + side) % 2 == 0 else -s + 0.024   # a course long at both its ends, the next side short
+    for side in (0, 1, 3):              # not the outside, never seen
+        hole = fp_side("PierPlaster", (0, 0, 0), 90 * side, -s, s, 0.6, 5.955, s, gone, 20 + side)
+        with sub((0, 0, 0), yaw=90 * side):
+            w = 0.1675
+            for j in range(n):          # courses, pinwheel bonded so the corners are real bricks
+                y = 0.62 + j * h
+                a = -w if (j + side) % 2 == 0 else -w + 0.02
                 m = 0.02 if j % 2 else -0.05
-                for (u0, u1, q) in ((a, m, 0), (m, s if (j + side) % 2 == 0 else s - 0.024, 1)):
+                for (u0, u1, q) in ((a, m, 0), (m, w if (j + side) % 2 == 0 else w - 0.02, 1)):
+                    if not any(hole(u, y + h * v) > -0.06 for u in (u0, (u0 + u1) / 2, u1) for v in (-0.2, 0.5, 1.2)):
+                        continue
                     t = N3((u0 * 2 + side, y * 0.7, 5), 1.0, 4) + 0.3 * math.sin(j * 7.7 + side * 3 + q)
-                    fp_brick("fp_br3" if t > 0.22 else ("fp_br2" if t < -0.34 else "fp_br"), u0 + (0.005 if u0 > -s + 0.001 or q else 0.012), u1 - (0.005 if u1 < s - 0.001 else 0.012), y + 0.006, y + h - 0.006, -s - 0.0, j * 9 + side * 2 + q, -0.162)
-    po_block("PierBand", 0.2, 2.88, 3.07, 0.02, "fp_con", 2)
+                    fp_brick("fp_br3" if t > 0.22 else ("fp_br2" if t < -0.34 else "fp_br"), u0 + 0.005, u1 - 0.005, y + 0.006, y + h - 0.006, -w, j * 9 + side * 2 + q, -0.147)
     po_block("PierCap", 0.19, 5.94, 5.99, 0.012, "fp_con", 3, chip=0.0)
     po_block("PierCap", 0.213, 5.985, 6.08, 0.02, "fp_con", 4)
     o = loft_rings("PierTop", [[(x * f, y, z * f) for (x, z) in dense_rrect(-0.2, 0.2, -0.2, 0.2, 0.02, 3, 3, 3)] for (f, y) in ((1.0, 6.07), (0.97, 6.085), (0.5, 6.185), (0.33, 6.215), (0.3, 6.24))], "fp_con", sharp=40)

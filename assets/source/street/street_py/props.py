@@ -1305,7 +1305,11 @@ def finish_prop(name):
     joined += ready
     fit_bodies(joined)
     shot_shapes(joined)
-    tris += close_backs(joined)
+    dress = [o for o in joined if o.name.startswith("Dress")]      # one shows at a time, so each is closed alone
+    for group in [[o for o in joined if o not in dress]] + [[o] for o in dress]:
+        tris += close_backs(group)
+    if dress:
+        settle_fronts(joined)
     tris += sum(len(o.data.polygons) for o in ready)
     # report the visual bounds (street_props_check: base on y 0, centered in XZ)
     pts = [o.matrix_world @ v.co for o in joined for v in o.data.vertices]

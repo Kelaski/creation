@@ -323,9 +323,10 @@ def settle_fronts(objs, lim=0.0062):
     A = _np.linalg.norm(N, axis=1)
     N /= _np.maximum(A, 1e-12)[:, None]
     fine = A > 2e-6
+    dress = [o.name.startswith("Dress") for o in objs]      # dressings never show together: they don't cut each other
     over = {}
     for (i, t) in _pairs(P, N, lim):
-        if fine[i] and fine[t] and own[i] != own[t]:
+        if fine[i] and fine[t] and own[i] != own[t] and not (dress[own[i][0]] and dress[own[t][0]] and own[i][0] != own[t][0]):
             over.setdefault(i, []).append(t)
     gone = {}      # triangle: the outlines left of it
     for i, ts in over.items():

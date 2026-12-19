@@ -12,6 +12,7 @@ exec(open(ROOT + "assets/source/style/style_kit.py").read(), STYLE)
 _BACKS = {}   # its own namespace too: the generators reuse short helper names
 exec(open(ROOT + "assets/source/style/close_backs.py").read(), _BACKS)
 close_backs = _BACKS["close_backs"]
+settle_fronts = _BACKS["settle_fronts"]
 _SHOTS = {}
 exec(open(ROOT + "assets/source/style/shot_shapes.py").read(), _SHOTS)
 shot_shapes = _SHOTS["shot_shapes"]

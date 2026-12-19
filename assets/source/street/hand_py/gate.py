@@ -1,5 +1,5 @@
 # gate: the road gate, shut for good (12 m). Two sliding leaves of wavy painted tin in welded frames, welded
-# shut again with a beam, scrap plates and far too many locks; razor wire on top; brick piers at the ends.
+# shut again with a beam, scrap plates and far too many locks; razor wire on top; plastered piers at the ends.
 # Solid: nothing sees through. Inner face -z, nothing nearer than z -0.265.
 exec(open(ROOT + "assets/source/street/hand_py/fence_panel.py", encoding="utf-8").read(), globals())
 COLORS.update(roles({"gt_fr": "gunmetal", "gt_sh": "green_deep", "gt_sh2": "denim", "gt_yel": "amber", "gt_blk": "black", "gt_st": "steel_dk", "gt_lt": "steel", "gt_wh": "paper", "gt_red": "red_dk", "gt_wood": "wood", "gt_wood2": "wood_dk", "gt_brass": "brass", "gt_tag": "orange", "gt_tag2": "pink", "gt_wire": "steel", "gt_ink": "black", "gt_pl": "steel_dk", "gt_pl2": "wall_terracotta"}))
@@ -61,14 +61,22 @@ def gate():
         paint_rules(o, [("fp_con2", lambda p, n: N3(p, 3, 5) - 0.1, ["fp_con"]), ("fp_moss", lambda p, n: 0.12 + 0.15 * N3(p, 5, 3) - p.y, ["fp_con", "fp_con2"])])
         n = 35
         h = (5.9 - 0.64) / n
+
+        def gone(px, y, pz, x=x, s=s):
+            return N3((px * 1.6, y * 0.8, pz * 1.6 + s), 1.0, 31) + 0.18 * N3((px * 5, y * 4, pz * 5), 1.0, 2) - 0.36
+        front = fp_side("EndPlaster", (x, 0, 0), 0, -0.14, 0.14, 0.62, 5.91, 0.232, gone, 41 + s)
+        road = fp_side("EndPlaster", (x, 0, 0), 90 * s, -0.232 if s > 0 else -0.2, 0.2 if s > 0 else 0.232, 0.62, 5.91, 0.14, gone, 51 + s)
         for j in range(n):
             y = 0.64 + j * h
-            for (a, b, q) in (((-0.14, 0.03, 0), (0.03, 0.14, 1)) if j % 2 else ((-0.14, -0.04, 0), (-0.04, 0.14, 1))):
+            near = lambda f, us: any(f(u, y + h * v) > -0.06 for u in us for v in (-0.2, 0.5, 1.2))
+            for (a, b, q) in (((-0.135, 0.03, 0), (0.03, 0.135, 1)) if j % 2 else ((-0.135, -0.04, 0), (-0.04, 0.135, 1))):
                 t = 0.8 * math.sin(j * 7.7 + s * 3 + q * 2)
-                with sub((x, 0, 0)):
-                    fp_brick("fp_br3" if t > 0.45 else ("fp_br2" if t < -0.6 else "fp_br"), a + 0.005, b - 0.005, y + 0.006, y + h - 0.006, -0.228 - 0.002 * (j % 2), j * 5 + q, -0.208)
-            with sub((x, 0, 0), yaw=90 * s):       # the side that faces the road (-z turned to look at the leaves)
-                fp_brick("fp_br" if j % 3 else "fp_br3", -0.2, 0.2, y + 0.006, y + h - 0.006, -0.139, j + 300, -0.119)
+                if near(front, (a, (a + b) / 2, b)):
+                    with sub((x, 0, 0)):
+                        fp_brick("fp_br3" if t > 0.45 else ("fp_br2" if t < -0.6 else "fp_br"), a + 0.005, b - 0.005, y + 0.006, y + h - 0.006, -0.22, j * 5 + q, -0.208)
+            if near(road, (-0.2, -0.1, 0.0, 0.1, 0.2)):
+                with sub((x, 0, 0), yaw=90 * s):       # the side that faces the road (-z turned to look at the leaves)
+                    fp_brick("fp_br" if j % 3 else "fp_br3", -0.2, 0.2, y + 0.006, y + h - 0.006, -0.131, j + 300, -0.119)
         o = loft_rings("EndCap", [[(x + a * f, y, b * f) for (a, b) in dense_rrect(-0.15, 0.15, -0.25, 0.245, 0.02, 3, 3, 4)] for (f, y) in ((0.92, 5.89), (1.0, 5.91), (1.0, 5.98), (0.93, 6.0), (0.35, 6.05))], "fp_con", sharp=40)
         paint_rules(o, [("fp_moss", lambda p, n: N3(p, 5, 3) - 0.05, ["fp_con"])])
     for s in (-1, 1):                   # --- the leaves
