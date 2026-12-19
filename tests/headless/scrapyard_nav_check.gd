@@ -85,7 +85,46 @@ func _run() -> void:
 		var end: Vector3 = r[r.size() - 1]
 		_check(end.y < roof.y - 2.0, "roof: it ends short, below the roof (%s)" % end)
 		_check(Vector2(end.x - roof.x, end.z - roof.z).length() < 15.0, "roof: it ends next to the diner (%.1f m)" % Vector2(end.x - roof.x, end.z - roof.z).length())
+	_closest(nav, arena.map_radius())
 	arena.queue_free()
+
+
+## closest() answers what the engine's own search of the whole mesh does, for a fraction of the time.
+func _closest(nav: ScrapyardNav, radius: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var at: Array[Vector3] = []
+	for i: int in 3000:  # on the streets, in rooms, on roofs, in the air, and past the map's edge
+		at.append(Vector3(rng.randf_range(-1.2, 1.2) * radius, rng.randf_range(-2.0, 25.0) if i % 3 == 0 else rng.randf_range(-0.5, 5.0), rng.randf_range(-1.2, 1.2) * radius))
+	var slowest: int = 0
+	var tiles_from: int = Time.get_ticks_usec()
+	nav._cut_tiles()
+	print("INFO sorting the mesh into %d tiles: %.1f ms" % [nav._tile_polygons.size(), (Time.get_ticks_usec() - tiles_from) / 1000.0])
+	tiles_from = Time.get_ticks_usec()
+	for key: Vector2i in nav._tile_polygons.keys():
+		var t0: int = Time.get_ticks_usec()
+		nav._tile(key)
+		slowest = maxi(slowest, Time.get_ticks_usec() - t0)
+	print("INFO making them all: %.1f ms, the slowest %.2f ms" % [(Time.get_ticks_usec() - tiles_from) / 1000.0, slowest / 1000.0])
+	var whole := PackedVector3Array()
+	for p: Vector3 in at:
+		whole.append(NavigationServer3D.map_get_closest_point(nav._map, p))
+	var worst: float = 0.0
+	for i: int in at.size():
+		worst = maxf(worst, absf(whole[i].distance_to(at[i]) - nav.closest(at[i]).distance_to(at[i])))
+	_check(worst < 0.001, "closest: as near as the whole mesh's nearest point (%.4f m off at worst)" % worst)
+	# The points bots and robots ask about: within a step or a hop of the ground.
+	for i: int in whole.size():
+		whole[i] += Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(0.0, 1.5), rng.randf_range(-1.0, 1.0))
+	var t: int = Time.get_ticks_usec()
+	for p: Vector3 in whole:
+		NavigationServer3D.map_get_closest_point(nav._map, p)
+	var whole_us: int = Time.get_ticks_usec() - t
+	t = Time.get_ticks_usec()
+	for p: Vector3 in whole:
+		nav.closest(p)
+	var ours_us: int = Time.get_ticks_usec() - t
+	_check(ours_us * 3 < whole_us, "closest: over 3 times faster (%.1f us a point, the whole mesh %.1f)" % [ours_us / 3000.0, whole_us / 3000.0])
 
 
 func _length(p: PackedVector3Array) -> float:

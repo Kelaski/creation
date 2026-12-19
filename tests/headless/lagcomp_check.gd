@@ -129,6 +129,22 @@ func _ready() -> void:
 	gone.free()
 	var through: Array[Dictionary] = lc3.ray_players(b.global_position + Vector3(0, 1.0, 20), Vector3(0, 0, -1), 40.0, now, none, false)
 	_check(through.size() == 1 and through[0].player == b, "a player who left is skipped; the shot goes on to the one behind")
+	# the history keeps the last second, whatever order the ticks come in
+	var lc4 := LagCompensation.new()
+	add_child(lc4)
+	var keep: int = LagCompensation.history_ticks()
+	for t: int in range(500, 500 + keep * 2):
+		lc4.record(t, players)
+		if t % 10 == 0:
+			for back_t: int in range(t - 6, t + 1):  # a joiner's late input: replayed
+				lc4.record(back_t, players)
+	var last: int = 499 + keep * 2
+	_check(lc4._history.size() == keep and lc4._history.has(last) and lc4._history.has(last - keep + 1), "it keeps %d ticks (%d)" % [keep, lc4._history.size()])
+	lc4.record(last + 5000, players)  # the clock was put right after a stall
+	_check(lc4._history.size() == 1, "a jump ahead drops what is too old (%d left)" % lc4._history.size())
+	lc4.record(last + 4990, players)
+	lc4.record(last + 5000 + keep - 5, players)
+	_check(not lc4._history.has(last + 4990) and lc4._history.has(last + 5000), "a tick recorded late still goes when its time is up")
 	_finish()
 
 

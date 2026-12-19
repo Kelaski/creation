@@ -60,6 +60,8 @@ var _model: Node3D
 var _life: Life
 var _aim: Callable
 var _glint: ScopeGlint
+var step: float = 0.0  ## seconds between updates (0: every frame); PlayerAnimator.set_step
+var _due: float = 0.0
 var _shots: int = 0
 var _since_fire: float = 10.0
 var _kick: float = 0.0
@@ -194,6 +196,12 @@ func reload_progress() -> float:
 
 
 func _process(delta: float) -> void:
+	if step > 0.0:
+		_due += delta
+		if _due < step:
+			return
+		delta = _due
+		_due = 0.0
 	if _weapon == null:
 		return
 	if _weapon.weapon_id != _built:

@@ -6,6 +6,7 @@ extends Node
 ##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|medium|large]
 ##       [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
 ## --plain leaves out the render times: reading them makes a separate render thread wait every frame.
+## The server prints what its ticks cost. LAG_MS=75 puts that much lag each way (2% loss) on your game.
 ## Prints "MATCHFPS" lines: the frame times, what netfox, the GPU and the renderer's own CPU work take
 ## of them, draw calls and the slowest frames. --ab turns each named part off and on again every
 ## AB_S seconds in the same match and reports both halves: what that part costs (see _toggle).
@@ -33,6 +34,16 @@ var _leg: int = 0
 var _leg_s: float = 0.0
 var _clock: float = 0.0
 var _deaths: int = 0
+var _first_us: int = 0
+var _span_us: int = 0
+var _spans: int = 0
+
+
+class Last extends Node:
+	var run: Callable
+
+	func _process(_delta: float) -> void:
+		run.call()
 
 
 func _ready() -> void:
@@ -40,6 +51,14 @@ func _ready() -> void:
 		if a.begins_with("--"):
 			_opts[a.get_slice("=", 0).trim_prefix("--")] = a.get_slice("=", 1) if a.contains("=") else "1"
 	_server = _opts.has("server")
+	process_priority = -1000000  # first, and Last last: the scripts' _process between them
+	var last := Last.new()
+	last.process_priority = 1000000
+	last.run = func() -> void:
+		if _recording:
+			_span_us += Time.get_ticks_usec() - _first_us
+			_spans += 1
+	add_child(last)
 	var seconds: float = float(_opts.get("seconds", "60"))
 	var toggles: PackedStringArray = _opts.get("ab", "").split(",", false)
 	get_tree().create_timer(90.0 + maxf(seconds, 0.0) + toggles.size() * AB_S * AB_ROUNDS * 2.0).timeout.connect(_quit.bind("timed out"))
@@ -47,6 +66,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(_main)
 	await _main.ready
 	if _server:
+		await _serve(seconds)
 		return
 	GameSettings.reset()  # in memory only
 	VideoQuality.use_preset(int(_opts.get("preset", "1")))
@@ -98,6 +118,32 @@ func _ready() -> void:
 	_quit("")
 
 
+## The server's side: what its ticks cost, from the same match. It ends when the game leaves.
+func _serve(seconds: float) -> void:
+	if not await _until(func() -> bool: return _main.get_node_or_null(^"Match") != null, 60.0):
+		return
+	var loops: PackedFloat32Array = []
+	NetworkTime.before_tick_loop.connect(func() -> void: _loop_us = Time.get_ticks_usec())
+	NetworkTime.after_tick_loop.connect(func() -> void:
+		if _recording:
+			loops.append((Time.get_ticks_usec() - _loop_us) / 1000.0))
+	await _wait(10.0)
+	var from: int = NetworkTime.tick
+	_span_us = 0
+	_spans = 0
+	_recording = true
+	await _wait(maxf(seconds - 4.0, 5.0))
+	_recording = false
+	var ticks: int = maxi(NetworkTime.tick - from, 1)
+	var sum: float = 0.0
+	for ms: float in loops:
+		sum += ms
+	loops.sort()
+	print("MATCHFPS server: %.2f ms a tick (%.2f allowed), tick loops median %.2f, 99%% %.2f, max %.1f | scripts %.2f ms a frame, %.2f ms a tick, %d frames" % [
+			sum / ticks, 1000.0 / NetworkTime.tickrate, loops[loops.size() / 2], loops[int(loops.size() * 0.99)], loops[-1],
+			_span_us / 1000.0 / maxi(_spans, 1), _span_us / 1000.0 / ticks, _spans])
+
+
 ## tests/tools/profile_listener.gd, when the run has one.
 func _tell_profiler(what: String) -> void:
 	if EngineDebugger.is_active():
@@ -125,7 +171,8 @@ func _on_drawn() -> void:
 
 func _process(delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
-	if _recording:
+	_first_us = now
+	if _recording and not _server:
 		var vp: RID = get_viewport().get_viewport_rid()
 		_frames.append(PackedFloat32Array([now / 1000000.0, (now - _last_us) / 1000.0, _netfox_us / 1000.0,
 				0.0 if _opts.has("plain") else RenderingServer.viewport_get_measured_render_time_gpu(vp),

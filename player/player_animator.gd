@@ -83,6 +83,8 @@ var _air: bool = false
 var _rising: bool = false  ## airborne from a jump and not yet falling
 var _fall_t: float = 0.0
 var _settle_t: float = 0.0
+var _step: float = 0.0  ## seconds between poses (0: every frame)
+var _due: float = 0.0
 var _blend: Vector2 = Vector2.ZERO
 var _rate: float = 1.0
 
@@ -116,6 +118,19 @@ func setup(model: Node3D, body: CharacterBody3D, motor: Motor, world_model: Worl
 		_jumps = motor.jump_count
 		_lands = motor.land_count
 	_set_state(&"stand")
+
+
+## Poses the body, and the gun it holds, only every `seconds` instead of every frame. `first`: how
+## long until the first time, so that not every player's falls in the same frame.
+func set_step(seconds: float, first: float) -> void:
+	if _tree == null:
+		return
+	_step = seconds
+	_due = seconds - first
+	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if _pose.world_model != null:
+		_pose.world_model.step = seconds
 
 
 ## The code-driven part of the pose (null before setup).
@@ -163,7 +178,7 @@ func pose_now() -> void:
 	_rising = _air and _body.velocity.y > 0.0
 	_settle_t = 0.0
 	_tree.active = true
-	_process(0.2)
+	_update(0.2)
 	_tree.advance(0.0)  # the state's change is asked for here...
 	_tree.advance(xfade + 0.05)  # ...and done here
 	_tree.active = false
@@ -200,6 +215,19 @@ func _clip_pose() -> Array[Transform3D]:
 
 
 func _process(delta: float) -> void:
+	if _step <= 0.0:
+		_update(delta)
+		return
+	_due += delta
+	if _due < _step:
+		return
+	_update(_due)
+	_tree.advance(_due)
+	_skeleton.advance(_due)
+	_due = 0.0
+
+
+func _update(delta: float) -> void:
 	if _tree == null or _motor == null or _body == null:
 		return
 	var v: Vector3 = _body.velocity
