@@ -31,8 +31,6 @@ const FLASH_TIME: float = 0.04
 ## flash is FLASH_OVER times that, just in front of the barrel: a small pop, not a ball over the view.
 const MUZZLE_RADIUS: Dictionary = {"ar": 0.025, "shotgun": 0.026, "sniper": 0.03, "gl": 0.058}
 const FLASH_OVER: float = 1.15
-const BLAST_GROW_TIME: float = 0.08  ## TagRush grenade_blast
-const BLAST_FADE_TIME: float = 0.25
 const MAX_TRACER_RANGE: float = 300.0
 ## Your own casings start at least this far from your eye (m): aimed, the gun is right at it, and one
 ## would fill a corner of the view for a frame.
@@ -50,6 +48,7 @@ const G_BLAST: StringName = &"fx_blast"
 var link_beams: LinkBeams
 ## Spent casings (made in attach).
 var casings: Casings
+var _scorch_kept: Decal
 var shells: Casings  ## the shotgun's
 var tracer_speed: float = TRACER_SPEED  ## a check slows it to watch one fly
 var _recoils: Dictionary = {}  ## player instance id -> RecoilState (your own shots only)
@@ -89,6 +88,11 @@ func attach(c: Combat) -> void:
 		link_beams.name = &"LinkBeams"
 		add_child(link_beams)
 	link_beams.attach(c)
+	if _scorch_kept == null:
+		_scorch_kept = Decal.new()  # never seen: the decal atlas is built again each time a texture joins or leaves it
+		_scorch_kept.texture_albedo = BlastFx.scorch_texture()
+		_scorch_kept.visible = false
+		add_child(_scorch_kept)
 	if casings == null:
 		casings = Casings.new()
 		casings.name = &"Casings"
@@ -407,23 +411,10 @@ func add_impact(pos: Vector3) -> void:
 	sparks.emitting = true
 
 
-## A grenade blast: a ball that grows to the blast's exact reach and fades, with the bang.
+## A grenade blast (BlastFx), as wide as it reaches, with the bang.
 func add_blast(pos: Vector3) -> void:
 	Sfx.play_at("explosion", pos, 2.0, 160.0)
-	var mi := MeshInstance3D.new()
-	mi.mesh = _sphere(1.0)
-	var mat: StandardMaterial3D = _unshaded(Color(1.0, 0.55, 0.15, 0.8))  # its own: each blast fades it
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.add_to_group(G_BLAST)
-	add_child(mi)
-	mi.global_position = pos
-	var size: float = (Weapons.of("gl") as LauncherStats).blast_radius
-	var t: Tween = mi.create_tween()
-	t.tween_property(mi, "scale", Vector3.ONE * size, BLAST_GROW_TIME).from(Vector3.ONE * size * 0.3)
-	t.tween_property(mat, "albedo_color:a", 0.0, BLAST_FADE_TIME)
-	t.tween_callback(mi.queue_free)
+	add_child(BlastFx.at(get_world_3d().direct_space_state, pos, (Weapons.of("gl") as LauncherStats).blast_radius))
 
 
 ## The muzzle flash's radius for a gun (m): a touch wider than its muzzle.

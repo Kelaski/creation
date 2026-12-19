@@ -186,3 +186,16 @@ func _blast_on_burst() -> void:
 	_clear()
 	_combat._ev_grenade_burst(7, Vector3(50, 1, 75))
 	_check(_count(&"fx_blast") == 1, "a grenade burst shows one blast (%d)" % _count(&"fx_blast"))
+	var in_air := get_tree().get_first_node_in_group(&"fx_blast") as BlastFx
+	_check(in_air != null and not in_air.grounded, "up in the air it leaves no scorch mark")
+	_clear()
+	var floor_hit: Dictionary = _p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(50, 3, 75), Vector3(50, -3, 75), Combat.MASK_WALLS))
+	_combat._ev_grenade_burst(8, (floor_hit.position as Vector3) + Vector3.UP * 0.1)
+	for n: Node in get_tree().get_nodes_in_group(&"fx_blast"):
+		var b := n as BlastFx
+		if b == null or b.is_queued_for_deletion() or b == in_air:
+			continue
+		_check(b.grounded and b.up.is_equal_approx(Vector3.UP), "on the floor it faces up and scorches it")
+		_check(b.clear_after() <= 1.0, "its fire and puffs are gone within a second (%.2f s)" % b.clear_after())
+		b.step(BlastFx.SCORCH_LIFE + 0.1)
+		_check(b.is_queued_for_deletion(), "and it cleans itself up")

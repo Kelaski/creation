@@ -29,6 +29,10 @@ static func run(map: Node3D, spots: Array[Vector3], trace: bool = false) -> void
 	_add_guns(props)
 	_add_body(props)
 	_add_trails(rig)
+	var blast: BlastFx = BlastFx.create(2.25, Vector3.UP, true, 1)
+	blast.set_process(false)
+	rig.add_child(blast)
+	blast.step(0.08)  # every part of it showing
 	var was: Camera3D = map.get_viewport().get_camera_3d()
 	cam.make_current()
 	var from: Array[Vector3] = _spread(spots)
@@ -41,6 +45,7 @@ static func run(map: Node3D, spots: Array[Vector3], trace: bool = false) -> void
 		for k: int in DIRECTIONS:
 			rig.global_transform = Transform3D(Basis(Vector3.UP, TAU * k / DIRECTIONS), p + Vector3.UP * EYE)
 			_lay_trails(rig)
+			blast.global_position = rig.global_transform * Vector3(0.0, 0.0, -5.0)
 			await tree.process_frame
 			if not is_instance_valid(rig):
 				return  # the map went (we left)

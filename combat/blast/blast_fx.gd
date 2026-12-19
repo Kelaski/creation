@@ -6,6 +6,7 @@ extends Node3D
 
 const LIFE: float = 3.2  ## s until all but the scorch is gone
 const SCORCH_LIFE: float = 9.0
+const TOUCH: float = 0.6  ## m: a surface this near is the one it went off on
 const GRAVITY: float = 14.0  ## as blast_chunk.gdshader
 const SMOKE: Color = Color(0.62, 0.58, 0.53)
 const DUST: Color = Color(0.46, 0.41, 0.34)
@@ -20,10 +21,25 @@ var age: float = 0.0
 var _parts: Array[GeometryInstance3D] = []
 var _light: OmniLight3D
 var _scorch: Decal
+var _clear_after: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _puffs: Array = []
 var _sparks: Array = []
 var _chunks: Array = []
+
+
+## The blast for a grenade that burst at `pos`: it goes out from the surface it touched, if any.
+static func at(space: PhysicsDirectSpaceState3D, pos: Vector3, size: float) -> BlastFx:
+	var near: float = TOUCH
+	var normal: Vector3 = Vector3.ZERO
+	for d: Vector3 in [Vector3.DOWN, Vector3.UP, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(pos, pos + d * TOUCH, Grenade.MASK))
+		if not hit.is_empty() and pos.distance_to(hit.position) < near:
+			near = pos.distance_to(hit.position)
+			normal = hit.normal
+	var b: BlastFx = create(size, normal if normal != Vector3.ZERO else Vector3.UP, normal != Vector3.ZERO, randi())
+	b.position = pos
+	return b
 
 
 static func create(size: float, normal: Vector3, on_surface: bool, roll: int) -> BlastFx:
@@ -36,10 +52,14 @@ static func create(size: float, normal: Vector3, on_surface: bool, roll: int) ->
 
 
 func _ready() -> void:
+	top_level = true  # the shaders read each throw from unturned transforms
+	add_to_group(Effects.G_BLAST)
 	_fireball()
 	_fly("Chunks", _scrap(), _material(&"chunk"), _chunks)
 	_fly("Puffs", _quad(), _material(&"puff"), _puffs)
 	_fly("Sparks", _quad(), _material(&"spark"), _sparks)
+	for p: Array in _puffs:
+		_clear_after = maxf(_clear_after, (p[1] as Vector3).y + (p[1] as Vector3).z)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.62, 0.28)
 	_light.omni_range = reach * 5.0
@@ -49,6 +69,11 @@ func _ready() -> void:
 	if grounded:
 		_mark()
 	step(0.0)
+
+
+## s after the burst until the last fire, puff or dust that could cover anyone is gone.
+func clear_after() -> float:
+	return _clear_after
 
 
 func _process(delta: float) -> void:
@@ -144,7 +169,7 @@ func _shell(strength: float) -> void:
 
 func _mark() -> void:
 	_scorch = Decal.new()
-	_scorch.texture_albedo = _scorch_texture()
+	_scorch.texture_albedo = scorch_texture()
 	var wide: float = reach * _r(1.25, 1.5)
 	_scorch.size = Vector3(wide, 0.6, wide)
 	_scorch.cull_mask = 1
@@ -222,15 +247,15 @@ static func _noise() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-static func _scorch_texture() -> ImageTexture:
+static func scorch_texture() -> ImageTexture:
 	if not _shared.has(&"scorch"):
 		var n := FastNoiseLite.new()
 		n.frequency = 0.9
 		n.fractal_octaves = 4
-		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		for y: int in 256:
-			for x: int in 256:
-				var p := Vector2(x - 127.5, y - 127.5) / 127.5
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y: int in 128:
+			for x: int in 128:
+				var p := Vector2(x - 63.5, y - 63.5) / 63.5
 				var r: float = p.length()
 				var d: Vector2 = p / maxf(r, 0.001)
 				var ray: float = n.get_noise_3d(d.x * 4.0, d.y * 4.0, r * 0.7)
