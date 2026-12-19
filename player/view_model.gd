@@ -33,6 +33,7 @@ const FRAMING_LIMIT: float = 1.0
 const CULL_MARGIN: float = 16.0
 ## Aim share (ads_t, less the reload's pull-out) past which a scoped gun shows the scope.
 const ASIDE_RATE: float = 14.0  ## per second, how fast the gun eases to RELOAD_ASIDE and back
+const CATCH_RATE: float = 22.0  ## per second: a punch takes over from where a reload had the gun
 const AWAY_TIME: float = 0.22  ## s to or from WeaponModel.RELOAD_AWAY
 const SCOPE_ON: float = 0.6
 const SHADER: Shader = preload("res://player/view_model.gdshader")
@@ -162,6 +163,8 @@ var _empty: bool = true  ## the reload started with the gun empty (the rifle rac
 var _last_frac: float = -1.0  ## the reload progress last frame (a round-by-round reload wraps)
 var _hold: float = 0.0  ## round-by-round reloads' held tilt, 0..1
 var _show: GunShow = GunShow.new()  ## the draw and the inspect
+var _punches: int = 0  ## PlayerWeapon.melee_count last seen: a new one punches
+var _catch: Transform3D = Transform3D.IDENTITY  ## from the gun's pose to where a reload had it as a punch began, easing to none
 var _respawns: int = 0  ## Life.respawn_count last seen: a new one draws the gun
 var _ads_target: Vector3 = Vector3.ZERO  ## where the gun sits aimed (its sights on the axis)
 var _sight: Vector3 = Vector3.ZERO  ## the rear sight in the gun's frame (aimed kick pivots on it)
@@ -221,6 +224,7 @@ func setup(player: Player, local: bool) -> void:
 	if local:
 		_look = Vector2(player.input.yaw, player.input.pitch)
 		_respawns = player.life.respawn_count
+		_punches = _weapon.melee_count
 		_rebuild()
 
 
@@ -279,7 +283,7 @@ func showing() -> bool:
 ## Firing, aiming, reloading, or just fired: the gun is held up and nothing is shown off.
 func _busy() -> bool:
 	var pi: PlayerInput = _player.input
-	return pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0
+	return pi.fire_held or pi.ads_held or _since_fire < chest_fire_hold or _weapon.ads_t > 0.01 or _weapon.reloading > 0.0 or _act.jabbing()
 
 
 ## PlayerEvents.fired on your own player.
@@ -370,6 +374,16 @@ func _process(delta: float) -> void:
 		_respawns = _player.life.respawn_count
 		_act.reset(_built)
 		_show.play(GunShow.DRAW, _built)
+	var held: Transform3D = transform
+	var caught: bool = false
+	if _weapon.melee_count != _punches:
+		_punches = _weapon.melee_count
+		caught = _reloading or _hold > 0.0
+		if _weapon.reloading <= 0.0:  # it broke off the reload
+			_reloading = false
+			_last_frac = -1.0
+			_hold = 0.0
+		_act.punched(_weapon.stats().melee_interval)
 	if _busy():
 		_show.stop(_player.input.fire_held)
 	_show.step(delta)
@@ -402,7 +416,7 @@ func _process(delta: float) -> void:
 	# Aimed, the kick turns the gun about its rear sight, so the muzzle climbs while the sight stays on
 	# the eye line (turning about the grip, behind the eye, would swing the sight into the eye).
 	pos += (_sight - Basis.from_euler(rot) * _sight) * ads
-	var off: Array = _animate(delta)
+	var off: Array = _animate(delta, ads)
 	var holds: Dictionary = off[2] as Dictionary
 	if _left_hold != &"":
 		holds = holds.duplicate()
@@ -413,13 +427,20 @@ func _process(delta: float) -> void:
 		pos += ((low[0] as Vector3) - _hip_target) * c
 		rot += ((low[1] as Vector3) * (PI / 180.0) - _hip_rot) * c
 	_jolt = move_toward(_jolt, 0.0, 6.0 * delta)
-	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive
+	_scoped = _model != null and WeaponModel.has_scope(_model) and ads > SCOPE_ON and _player.life.alive and not _act.jabbing()
 	var sway_rot: Vector3 = _bob_and_sway(delta, ads)
 	position = pos + (off[0] as Vector3) + Vector3(0.0, 0.01 * _jolt, 0.0) + _bob
 	_update_shift(ads)
 	rotation = rot + (off[1] as Vector3) + Vector3(0.1 * _jolt * hip_turn, 0.0, 0.0) + sway_rot
 	_aside_now = _aside_now.lerp(_aside_want() if loading else Vector3.ZERO, 1.0 - exp(-ASIDE_RATE * delta))
 	basis = Basis.from_euler(_aside_now) * basis
+	if caught:
+		_catch = Transform3D(held.basis.orthonormalized() * basis.orthonormalized().inverse(), held.origin - position)
+	elif _catch != Transform3D.IDENTITY:
+		_catch = _catch.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-CATCH_RATE * delta))
+		if _catch.is_equal_approx(Transform3D.IDENTITY):
+			_catch = Transform3D.IDENTITY
+	transform = Transform3D(_catch.basis * basis, position + _catch.origin)
 	# The hands after the gun has moved this frame: a hold in your view must not trail it by a frame.
 	_hands.update(holds, delta)
 	if _left_item != null:  # the magnet keeps its turn in your view, whatever the gun is doing
@@ -504,7 +525,7 @@ func _lean_and_jolt(delta: float, ads: float) -> Vector3:
 
 
 ## Runs the weapon's animations one frame on: returns the gun's offset [position, rotation].
-func _animate(delta: float) -> Array:
+func _animate(delta: float, ads: float = 0.0) -> Array:
 	_since_fire += delta
 	var reloading: bool = _weapon.reloading > 0.0
 	if reloading and not _reloading:
@@ -534,6 +555,7 @@ func _animate(delta: float) -> Array:
 		"full": _weapon.reload_full,
 		"hold": _hold,
 		"narrow": narrow_share(),
+		"aimed": ads,
 		"drum": _act.drum_angle(_cycle(), at, _hold),
 		"next": _act.drum_next(),
 		"dry": _weapon.ammo <= 0,

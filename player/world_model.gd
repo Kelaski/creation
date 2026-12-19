@@ -61,6 +61,7 @@ var _life: Life
 var _aim: Callable
 var _glint: ScopeGlint
 var _shots: int = 0
+var _punches: int = 0
 var _since_fire: float = 10.0
 var _kick: float = 0.0
 var _reloading: bool = false
@@ -100,6 +101,7 @@ func setup(weapon: PlayerWeapon, life: Life = null, aim: Callable = Callable(), 
 	_respawns = life.respawn_count if life != null else 0
 	_aim = aim
 	_shots = weapon.shot_count
+	_punches = weapon.melee_count
 	_rebuild()
 
 
@@ -110,7 +112,7 @@ func inspect(twirl: bool = false) -> void:
 
 
 func _busy() -> bool:
-	return _weapon.ads_t > 0.01 or _weapon.reloading > 0.0 or _since_fire < CARRY_FIRE_HOLD
+	return _weapon.ads_t > 0.01 or _weapon.reloading > 0.0 or _since_fire < CARRY_FIRE_HOLD or _act.jabbing()
 
 
 ## Eases the sprint carry one frame on, as ViewModel's, and returns its share.
@@ -212,6 +214,13 @@ func _animate(delta: float) -> void:
 			_last_frac = -1.0
 			_hold = 0.0
 		_act.shot(_weapon.ammo <= 0)
+	if _weapon.melee_count != _punches:
+		_punches = _weapon.melee_count
+		if _weapon.reloading <= 0.0:
+			_reloading = false
+			_last_frac = -1.0
+			_hold = 0.0
+		_act.punched(_weapon.stats().melee_interval)
 	_kick = move_toward(_kick, 0.0, kick_recover * delta)
 	var stats: WeaponStats = _weapon.stats()
 	var reloading: bool = _weapon.reloading > 0.0

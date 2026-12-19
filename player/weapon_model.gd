@@ -509,9 +509,40 @@ const SHOWS: Dictionary[StringName, Dictionary] = {
 	},
 }
 
+## The quick melee (docs/decisions/2026-12-19-quick-melee.md), on the share of the time until the next one
+## can go (WeaponStats.melee_interval), on top of whatever else the gun does. It hits at once, so each is
+## all the way out by about 0.12 s. "gun" and "hands" as above.
+const JAB: Dictionary[String, Dictionary] = {
+	# The muzzle rammed straight ahead, the gun rolling over as it goes.
+	"ar": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.012, -0.012, 0.055), Vector3(3, -6, -12), &"whip"], [0.16, Vector3(-0.06, 0.035, -0.3), Vector3(-1, 8, 40), &"slam"],
+			[0.26, Vector3(-0.056, 0.03, -0.26), Vector3(1, 7, 34), &"whip"], [0.5, Vector3(0.004, -0.012, 0.016), Vector3(2, -1, -5)], [0.7, Vector3.ZERO, Vector3.ZERO]],
+	},
+	# Turned across you and shoved out, its whole side first.
+	"shotgun": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.06, Vector3(0.0, -0.02, 0.04), Vector3(4, 22, 8), &"whip"], [0.17, Vector3(0.05, 0.015, -0.27), Vector3(8, 72, 12), &"slam"],
+			[0.28, Vector3(0.045, 0.01, -0.24), Vector3(7, 68, 10), &"whip"], [0.52, Vector3(0.004, -0.012, 0.014), Vector3(-2, -3, -4)], [0.72, Vector3.ZERO, Vector3.ZERO]],
+	},
+	# The long barrel thrown up and back, the stock swung up from below.
+	"sniper": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.01, -0.03, 0.02), Vector3(16, 3, 4), &"whip"], [0.17, Vector3(0.01, 0.19, -0.24), Vector3(146, 10, -8), &"slam"],
+			[0.28, Vector3(0.01, 0.175, -0.21), Vector3(138, 9, -6), &"whip"], [0.56, Vector3(0.004, -0.014, 0.014), Vector3(-5, -1, -4)], [0.76, Vector3.ZERO, Vector3.ZERO]],
+	},
+	# Too heavy to jab: heaved up and dropped on them, barrel first.
+	"gl": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.07, Vector3(0.0, 0.05, 0.03), Vector3(26, 3, -8), &"whip"], [0.18, Vector3(-0.05, -0.005, -0.24), Vector3(-24, 7, 16), &"slam"],
+			[0.29, Vector3(-0.045, 0.0, -0.21), Vector3(-19, 6, 13), &"whip"], [0.55, Vector3(0.004, -0.014, 0.014), Vector3(4, -1, -4)], [0.76, Vector3.ZERO, Vector3.ZERO]],
+	},
+	# The handle's end punched out, the barrel still behind your shoulder.
+	"bat": {
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.02, 0.0, 0.05), Vector3(3, 3, 2), &"whip"], [0.16, Vector3(-0.2, 0.12, -0.2), Vector3(22, 6, 0), &"slam"],
+			[0.27, Vector3(-0.19, 0.115, -0.17), Vector3(20, 5, 0), &"whip"], [0.52, Vector3(0.008, -0.012, 0.016), Vector3(-3, -2, -2)], [0.74, Vector3.ZERO, Vector3.ZERO]],
+	},
+}
+
 ## What lands when in a gun's handling: [progress, its sound (Sfx; "" none), the view's bump (degrees:
 ## x up, y roll to the left)], for a whole reload ("full"; on a magazine gun "empty" or "tac", as RELOAD), one round ("round"), the time between shots ("cycle") or a GunShow move. The
-## sound, the bump and the move share one clock. Only guns listed here have them; the others still
+## sound, the bump and the move share one clock. A quick melee's are JAB_BEATS, the same for every weapon. Only guns listed here have them; the others still
 ## play "reload" as one starts. The bump never moves the aim (PlayerCamera.bump).
 const BEATS: Dictionary[String, Dictionary] = {
 	"bat": {
@@ -559,6 +590,8 @@ const BEATS: Dictionary[String, Dictionary] = {
 		&"inspect": [[0.4, "gl_open", Vector2(0.0, -0.5)], [0.5, "gl_spin", Vector2.ZERO], [0.8, "gl_close", Vector2(-0.6, 0.9)]],
 	},
 }
+
+const JAB_BEATS: Array = [[0.02, "melee_swing", Vector2.ZERO], [0.16, "", Vector2(0.5, -0.8)]]
 
 static var _scenes: Dictionary = {}
 
@@ -691,6 +724,13 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 		var thrown: Array = _sample(act.get("gun", []) as Array, act_t)
 		pos += (thrown[0] as Vector3) * act_w
 		rot += (thrown[1] as Vector3) * act_w
+	var jab: Dictionary = JAB.get(id, {}) as Dictionary if s.has("jab") else {}
+	var jab_t: float = float(s.get("jab", 0.0))
+	if not jab.is_empty():
+		var out: Array = _sample(jab["gun"] as Array, jab_t)
+		var side: float = 1.0 - clampf(float(s.get("aimed", 0.0)), 0.0, 1.0)  # aimed, the gun is in the middle already
+		pos += (out[0] as Vector3) * Vector3(side, side, 1.0)
+		rot += out[1] as Vector3
 	if HOLD.has(id):
 		var w: float = clampf(float(s.get("hold", 0.0)), 0.0, 1.0)
 		if tracks.has("hold"):  # a whole reload that throws the gun into its held tilt and back itself
@@ -785,6 +825,10 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 	for h: StringName in act.get("hands", {}) as Dictionary:
 		for win: Array in act["hands"][h] as Array:
 			if act_t >= float(win[0]) and act_t < float(win[1]):
+				holds[h] = [win[2], win[3], win[4]]
+	for h: StringName in jab.get("hands", {}) as Dictionary:
+		for win: Array in jab["hands"][h] as Array:
+			if jab_t >= float(win[0]) and jab_t < float(win[1]):
 				holds[h] = [win[2], win[3], win[4]]
 	return [pos + (g[0] as Vector3), turn, holds]
 

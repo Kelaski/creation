@@ -28,7 +28,7 @@ const REACH: Dictionary = {
 const GROUP_OF: Dictionary = {
 	"ar": "gun", "gl": "gun", "shotgun": "gun", "sniper": "gun", "explosion": "gun", "rocket_jump": "gun",
 	"bat": "handling", "bat_hit": "hit", "thrown": "handling", "reload": "handling", "spray": "handling",
-	"bat_swing": "handling", "bat_smack": "handling_soft", "bat_grip": "handling_soft", "bat_draw": "handling_soft", "bat_twirl": "handling_soft", "bat_saw": "handling_soft",
+	"bat_swing": "handling", "melee_swing": "handling", "bat_smack": "handling_soft", "bat_grip": "handling_soft", "bat_draw": "handling_soft", "bat_twirl": "handling_soft", "bat_saw": "handling_soft",
 	"ar_rip": "handling", "ar_fling": "handling", "ar_seat": "handling", "ar_slap": "handling", "ar_rack": "handling", "ar_bolt": "handling",
 	"ar_grab": "handling_soft", "ar_draw": "handling_soft",
 	"sg_flip": "handling_soft", "sg_shell": "handling_soft", "sg_grab": "handling_soft", "sg_draw": "handling_soft",
@@ -89,6 +89,9 @@ func _ready() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 61
 	_sniper(dice)
+	var fist := RandomNumberGenerator.new()
+	fist.seed = 83
+	streams["melee_swing"] = _layer(_whoosh(fist, 0.17), _thud(fist, 0.06, 240.0), 0.09)
 	var wet := RandomNumberGenerator.new()  # its own dice, so no other sound changes
 	wet.seed = 29
 	streams["gore"] = _splatter(wet)
