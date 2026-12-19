@@ -1,11 +1,11 @@
-# Medium arena: the arcade (modern angular, 2 storeys): two folded fins on the front and a sloped
+# Large arena: the arcade (modern angular, 2 storeys): two folded fins on the front and a sloped
 # canopy over the door.
 # DETAIL = False rebuilds the blockout (visible -convcol pieces); True keeps the same collision as
 # invisible -convcolonly bodies and dresses it (arcade_modern_detail.py). 2026-12-07-medium-large-cities.md.
 DETAIL = globals().get("DETAIL", True)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
-# World frame: maps/arena_medium_01.tscn, lot x 18.6..33.6, z 0..15; the door faces south (the z road).
+# World frame: maps/arena_large_01.tscn, lot x 18.6..33.6, z 0..15; the door faces south (the z road).
 start((26.1, 0.0, 7.5), detail=DETAIL)
 T = 0.3
 X0, X1, Z0, Z1 = 18.6, 33.6, 0.0, 15.0

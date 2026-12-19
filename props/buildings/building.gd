@@ -23,9 +23,8 @@ const SIGN_NAME: StringName = &"SignLabel"
 const SIGN_DIR: String = "res://props/buildings/signs/"
 const SIGN_STYLES: Array[StringName] = [
 	&"panel", &"wall", &"roof_letters", &"blade", &"yard", &"mailbox", &"monument", &"pole", &"awning",
-	# Facade carriers, one per medium / large building (signs_facade.py).
-	&"frieze", &"pediment", &"brass", &"marquee", &"arch", &"channel", &"cast", &"tile",
-	&"letterboard", &"hatch", &"banner", &"fin", &"scoreboard", &"enamel", &"pixel",
+	# Facade carriers, one per large-map building (signs_facade.py).
+	&"brass", &"marquee", &"fin", &"enamel",
 	# Themed carriers, one per building of the rebuilt small map (signs_small.py).
 	&"firehouse", &"vacancy", &"coffee", &"wrench", &"bubbles", &"rialto",
 ]

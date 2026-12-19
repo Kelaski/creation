@@ -1,10 +1,10 @@
-# Medium arena: the library (Roman, 2 storeys, roof stairs, a rotunda reading room).
+# Large arena: the library (Roman, 2 storeys, roof stairs, a rotunda reading room).
 # DETAIL = False rebuilds the blockout (visible -convcol boxes); True keeps the same collision as
 # invisible -convcolonly bodies and dresses it (library_roman_detail.py). 2026-12-07-medium-large-cities.md.
 DETAIL = globals().get("DETAIL", True)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
-# World frame: maps/arena_medium_01.tscn, lot x 20.6..36.6, z 18..32. Built facing south; the arena turns it 180 degrees
+# World frame: maps/arena_large_01.tscn, lot x 20.6..36.6, z 18..32. Built facing south; the arena turns it 180 degrees
 # so the portico faces the open ground to the north.
 start((28.6, 0.0, 25.0), detail=DETAIL)
 T = 0.3

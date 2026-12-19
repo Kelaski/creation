@@ -4,7 +4,7 @@ extends Node
 ## - The doors: the detailed buildings' records (assets/source/buildings/proud/<model>.json
 ##   "openings", kind "door", written by detail.doorway: face axis, plane, out, a0, a1, y0, y1,
 ##   wall thickness), placed by the Building's transform; and the greybox buildings' DoorCutout
-##   CSG boxes (medium, large).
+##   CSG boxes.
 ## - Solid: a player capsule (radius 0.334, height 1.584, Motor's movement mask less the sky) swept
 ##   straight through the middle of the opening, from DEPTH out of one face to DEPTH past the
 ##   other, its foot LIFT over the door's sill (a 6 cm step or a curb rides under it). Any
@@ -16,7 +16,7 @@ extends Node
 ##   tests/tools/run_headless.sh door_clearance_check
 ## With the cmdline user arg "list" it prints every door and its blockers without failing.
 
-const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
+const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_large_01.tscn"]
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 const RADIUS: float = 0.334  ## player.tscn capsule
 const HEIGHT: float = 1.584

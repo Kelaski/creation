@@ -45,7 +45,6 @@ const WORLD_WAIT_FRAMES: int = 30
 ## keys are Arena.MAP_SIZES (the shared list Lobby.set_map checks; lobby_check keeps them equal).
 const ARENA_SCENES: Dictionary[String, PackedScene] = {
 	"small": preload("res://maps/arena_small_01.tscn"),
-	"medium": preload("res://maps/arena_medium_01.tscn"),
 	"large": preload("res://maps/arena_large_01.tscn"),
 }
 ## Configured: the arena when settings has no "map" (or one not in ARENA_SCENES).

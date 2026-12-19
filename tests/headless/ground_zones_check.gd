@@ -7,13 +7,13 @@ extends Node
 ##   and a zone_strength above 0; the mask has each kind painted (R gravel, G hardpan, B meadow)
 ##   and is empty on the roundabout;
 ## - the mask is painted at each zone's center in that zone's channel;
-## - the medium and large arenas keep the plain lawn (zone_strength 0).
+## - the large arena keeps the plain lawn (zone_strength 0).
 ## - the dressing: the streets carry broken-road pieces and the alley its yard pieces.
 ##   tests/tools/run_headless.sh ground_zones_check
 
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const KINDS: PackedStringArray = ["Gravel", "Hardpan", "Meadow"]
-const OTHER_GROUNDS: PackedStringArray = ["res://maps/ground/arena_medium_01_ground.tres", "res://maps/ground/arena_large_01_ground.tres"]
+const OTHER_GROUNDS: PackedStringArray = ["res://maps/ground/arena_large_01_ground.tres"]
 const ROAD_SCENES: PackedStringArray = ["road_blowout", "road_blowout_small", "road_cracks", "tar_patch", "manhole", "storm_drain"]
 const YARD_SCENES: PackedStringArray = ["trash_bags", "pallet_stack", "crate_pile", "barrel_group", "cardboard_pile"]
 

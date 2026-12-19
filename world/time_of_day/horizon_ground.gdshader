@@ -18,7 +18,7 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D dirt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ground_edge = 0.0; // where the arena's outer ground ends (m from the centre)
 uniform float edge_blend = 24.0; // m of earth giving way to grass past it
-// 1 when the arena's floor is packed earth (small): the earth band continues it; 0 (medium, large:
+// 1 when the arena's floor is packed earth (small): the earth band continues it; 0 (large:
 // greybox floor) blends straight to the lawn.
 uniform float earth_edge : hint_range(0.0, 1.0) = 0.0;
 uniform float tex_tile = 4.0; // m per texture tile

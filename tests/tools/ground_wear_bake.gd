@@ -21,7 +21,7 @@ extends Node
 ## Meadow*, painted into R, G or B with a soft ZONE_SOFT m edge; nothing is painted on roads,
 ## sidewalks or paved pads, or inside buildings.
 
-const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
+const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_large_01.tscn"]
 const OUT_DIR: String = "res://maps/ground/"
 const WEAR_PX: float = 0.15  ## meters per mask pixel
 const MARGIN: float = 3.0  ## the mask runs this far past the Floor's radius

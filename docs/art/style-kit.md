@@ -36,7 +36,7 @@ with soft bevels, flat painted colors with soft painted light, no photo textures
 ## Palette rules
 - Pick colors **by name** from the palette. A new color goes into `palette.json` (in a family),
   not into a generator's own `COLORS.update`.
-- `art_audit_check` **fails** on a flat color off the palette anywhere in the small or medium arena.
+- `art_audit_check` **fails** on a flat color off the palette anywhere in the small or large arena.
   Guns and ability models only get a WARN line: they keep their own accent color per item.
 - Saturation: accents are strong but never pure (no 1.0/0.0 channels outside the glow family).
   Big surfaces (walls, ground, roofs) stay muted; save the strong accents for small parts, signs and
@@ -131,7 +131,7 @@ These notes are written so a thread can model from them without photos. Photo bo
   Cloud threads can read them only after the repo is attached to the session.
 
 ## What is on the kit
-The small and medium maps: buildings, rim, street props, cars, signs and interior furniture. Not yet:
+The small and large maps: buildings, rim, street props, cars, signs and interior furniture. Not yet:
 weapons and abilities (their accents are per item). To move another generator over: exec
 `use_kit.py` after `lib.py`, turn its `COLORS.update` / `EMIT.update` values into `roles({...})`, and
 call `flatten_colors()` on its joined meshes before export, exporting the active vertex colors.

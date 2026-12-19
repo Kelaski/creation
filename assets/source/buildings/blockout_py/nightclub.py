@@ -1,11 +1,11 @@
-# Medium arena: the nightclub (modern angular, 2 storeys). A wedge roof runs from the flat roof
+# Large arena: the nightclub (modern angular, 2 storeys). A wedge roof runs from the flat roof
 # down to the street: walk up it (the building's roof access) or slide down it.
 # DETAIL = False rebuilds the blockout (visible -convcol pieces); True keeps the same collision as
 # invisible -convcolonly bodies and dresses it (nightclub_detail.py). 2026-12-07-medium-large-cities.md.
 DETAIL = globals().get("DETAIL", True)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
-# World frame: maps/arena_medium_01.tscn, lot x 22.6..40.6, z -28..-12; the door faces north (the z road).
+# World frame: maps/arena_large_01.tscn, lot x 22.6..40.6, z -28..-12; the door faces north (the z road).
 start((31.6, 0.0, -20.0), detail=DETAIL)
 T = 0.3
 X0, XM, X1, Z0, Z1 = 22.6, 28.6, 40.6, -28.0, -12.0

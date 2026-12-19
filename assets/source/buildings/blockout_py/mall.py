@@ -1,10 +1,10 @@
-# Medium arena anchor: the mall (modern angular, 4 storeys, roof stairs).
+# Large arena anchor: the mall (modern angular, 4 storeys, roof stairs).
 # DETAIL = False rebuilds the blockout (visible -convcol pieces); True keeps the same collision as
 # invisible -convcolonly bodies and dresses it (mall_detail.py). 2026-12-07-medium-large-cities.md.
 DETAIL = globals().get("DETAIL", True)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
-# World frame: maps/arena_medium_01.tscn, lot x -6..20, z -43..-13. The north wall stands 1.2 m back
+# World frame: maps/arena_large_01.tscn, lot x -6..20, z -43..-13. The north wall stands 1.2 m back
 # from the lot line so the canopy and the leaning upper front stay inside the lot.
 start((7.0, 0.0, -28.0), detail=DETAIL)
 T = 0.3
