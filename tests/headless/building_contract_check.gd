@@ -383,15 +383,11 @@ const SIGN_STYLES: Dictionary[String, StringName] = {
 	"dome_depot": &"roof_letters",
 	"round_bun": &"pole",
 	"test_block": &"wall",
-	# One facade carrier per medium / large building (2026-12-10-small-map-redesign.md, Q2).
+	# One facade carrier per large-map building (2026-12-10-small-map-redesign.md, Q2).
 	"mall": &"fin", "theater": &"marquee", "bank": &"brass", "parking_garage": &"enamel",
-	"office_tower": &"channel", "housing_slab": &"cast", "stepped_block": &"tile",
-	"school_brutal": &"letterboard", "nightclub_bunker": &"hatch", "casino": &"arch",
-	"courthouse": &"frieze", "library_grand": &"pediment", "museum": &"banner",
-	"sports_hall": &"scoreboard", "arcade_tilt": &"pixel",
 }
 ## Maps where no two buildings may carry the same sign shape (the small one is being rebuilt).
-const UNIQUE_SIGN_MAPS: PackedStringArray = ["res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
+const UNIQUE_SIGN_MAPS: PackedStringArray = ["res://maps/arena_large_01.tscn"]
 const FACE_TOL: float = 0.05
 ## The label spans at least this share of the face's width or height (sized to it, not a speck).
 const FACE_FILL_MIN: float = 0.6
@@ -543,7 +539,7 @@ func _proud_building(b: Building, nm: String, sm: MeshInstance3D) -> void:
 	_check(bad == 0, "%s: every frame, sill, lintel and architrave stands %.0f cm proud of its wall (%d records, %d rays, %d short; lowest %.3f m: %s)" % [nm, PROUD_MIN * 100.0, faces.size(), samples, bad, worst, worst_what])
 
 
-## On the medium and large maps every building has its own sign shape.
+## On the large map every building has its own sign shape.
 func _unique_signs() -> void:
 	var scene_re: RegEx = RegEx.create_from_string("res://props/buildings/([a-z_0-9]+)[.]tscn")
 	var style_re: RegEx = RegEx.create_from_string("(?m)^sign_style = &\"([a-z_]+)\"")

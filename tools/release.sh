@@ -144,6 +144,7 @@ cmd_build() {
 	# exported when named.
 	sed -i 's|^include_filter=""|include_filter="docs/release-notes/*.md"|' "$WT/export_presets.cfg"
 
+	"$REPO/tools/stamp_studio.sh" "$WT/export_presets.cfg"
 	use_patched_engine
 
 	out=$REPO/build/releases/$tag

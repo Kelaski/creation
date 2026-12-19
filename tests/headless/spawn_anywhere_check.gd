@@ -20,7 +20,6 @@ func _ready() -> void:
 	await _yard()
 	await _rule()
 	await _small_arena()
-	await _other_arena("res://maps/arena_medium_01.tscn", "medium")
 	await _other_arena("res://maps/arena_large_01.tscn", "large")
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -222,7 +221,7 @@ func _small_arena() -> void:
 	arena.queue_free()
 
 
-## Medium and large: the field builds, every point fits a player and is on the map.
+## Large: the field builds, every point fits a player and is on the map.
 func _other_arena(path: String, label: String) -> void:
 	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 	add_child(arena)

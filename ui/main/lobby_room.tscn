@@ -269,11 +269,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Small"
 
-[node name="Medium" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/MapRow" unique_id=26046515]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Medium"
-
 [node name="Large" type="Button" parent="MatchPanel/Center/Panel/Box/HostSettings/MapRow" unique_id=1156619712]
 unique_name_in_owner = true
 layout_mode = 2

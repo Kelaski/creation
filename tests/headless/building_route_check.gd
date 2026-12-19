@@ -59,19 +59,16 @@ const YAWS: Array[float] = [90.0, 180.0, 270.0]
 ## origin is out of the way (the walk works in world positions).
 const SMALL_ARENA: String = "res://maps/arena_small_01.tscn"
 const ARENA_OFFSET: Vector3 = Vector3(0.0, 0.0, 300.0)
-const MEDIUM_ARENA: String = "res://maps/arena_medium_01.tscn"
 const LARGE_ARENA: String = "res://maps/arena_large_01.tscn"
 func _ready() -> void:
 	Engine.physics_ticks_per_second = PHYSICS_HZ
 	await _setup(420.0)
-	# CHECK_ARENAS=large (or small,medium) walks only those arenas: a faster loop while building.
+	# CHECK_ARENAS=large (or small) walks only that arena: a faster loop while building.
 	var only: PackedStringArray = OS.get_environment("CHECK_ARENAS").split(",", false)
 	if only.is_empty() or "small" in only:
 		await _walk_small_arena()
-	if only.is_empty() or "medium" in only:
-		await _walk_arena_routes(MEDIUM_ARENA, "medium", 10)
 	if only.is_empty() or "large" in only:
-		await _walk_arena_routes(LARGE_ARENA, "large", 15)
+		await _walk_arena_routes(LARGE_ARENA, "large", 10)
 	if not only.is_empty():
 		_finish()
 		return
@@ -114,7 +111,7 @@ func _ready() -> void:
 	_finish()
 
 
-## Every roster building of another arena (medium, large) walks its stair route
+## Every roster building of another arena (large) walks its stair route
 ## and, where it has one, on to its roof exit, from every start.
 func _walk_arena_routes(path: String, size_name: String, expect: int) -> void:
 	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D

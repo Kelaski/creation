@@ -11,8 +11,7 @@ extends Node
 
 const ARENAS: Array[Array] = [
 	["res://maps/arena_small_01.tscn", "small", 39.0],
-	["res://maps/arena_medium_01.tscn", "medium", 52.0],
-	["res://maps/arena_large_01.tscn", "large", 73.0],
+	["res://maps/arena_large_01.tscn", "large", 52.0],
 ]
 ## A Steam lobby holds 10 (SteamLobbies.create): tag's two teams can be uneven by one.
 const TEAM_MAX: int = 6

@@ -6,7 +6,7 @@ extends MoveTestBase
 ## floors (CSG floor, skirt boxes, road boxes) it made running and turning feel sticky.
 ##   godot --headless --path . res://tests/headless/floor_contact_check.tscn
 
-const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
+const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_large_01.tscn"]
 const RUN_TICKS: int = 240
 const TURN_DEG_PER_S: float = 30.0
 const STANDING_GAP: float = 0.02

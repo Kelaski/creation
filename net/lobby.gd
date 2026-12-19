@@ -83,7 +83,7 @@ var phase: Phase = Phase.LOBBY
 ## ready: loaded the map (match start); lobby_ready: the player marked themselves ready in the lobby.
 ## steam_id: for avatars, from the session's handshake record (NetSession.peer_steam_ids); 0 off Steam.
 var roster: Dictionary[int, Dictionary] = {}
-## {"mode": "ffa"|"tag"|"scrapyard", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"medium"|"large",
+## {"mode": "ffa"|"tag"|"scrapyard", "kill_target": int, "time_limit": minutes (0: none), "privacy": int, "map": "small"|"large",
 ##  "time_of_day": TOD_RANDOM or a TimeOfDay.NAMES preset (the host's pick),
 ##  "tod": the round's preset, rolled or picked by the host at start_match (with the cycle: where it starts),
 ##  "tod_cycle": the day/night cycle runs (the host's toggle, default on),

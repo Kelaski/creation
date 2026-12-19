@@ -24,8 +24,7 @@ func _ready() -> void:
 	DirAccess.remove_absolute(CFG)
 	_an_unconfigured_map_reads_the_flags()
 	_configured_map("small", 12.0)
-	_configured_map("medium", 17.0)
-	_configured_map("large", 24.0)
+	_configured_map("large", 17.0)
 	_configured_unknown_map_falls_back_to_small()
 	_lobby = Node.new()
 	_lobby.set_script(LOBBY_SCRIPT)
@@ -37,7 +36,7 @@ func _ready() -> void:
 	await _free_for_all()
 	await _ffa_clock()
 	await _tag()
-	for size: String in ["small", "medium", "large"]:
+	for size: String in ["small", "large"]:
 		await _ffa_starts_on_the_arenas_spawns(size)
 	await _unconfigured_keeps_test_arena()  # last: entering the tree unconfigured hosts on the default port
 	DirAccess.remove_absolute(CFG)

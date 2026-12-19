@@ -11,21 +11,20 @@ extends Node
 ##              its middle no visible mesh of the building but its glass lies between the glass and
 ##              the room below; the Glass_ mesh has the pane there in a transparent material; the
 ##              collision roof is still there (solid, like a window); a tod_interior light lights the
-##              room under it. The library and the school each have at least one; the medium arena's
+##              room under it. The library and the school each have at least one; the large arena's
 ##              are looked at there, where the arena puts the building.
 ##  smooth:     no faceted curve: per surface, triangles joined across "soft" edges (faces under
 ##              SOFT_DEG apart) whose normals are split (flat shaded) form groups; a group of
 ##              RING_MIN or more such edges is a curved piece left faceted (lib.py smooth_round).
 ##              The domes and the round drum keep their panelled look (exempt).
 ##  palette:    (2026-12-08 style kit) flat painted colors (vcol_flat vertex colors, bk_* and MAT_* albedos)
-##              in the three arenas are on the shared style palette
+##              in both arenas are on the shared style palette
 ##              (tests/headless/style_palette.gd). The guns and ability models keep their own accent
 ##              colors: theirs print a WARN line.
 ## Each section has a planted negative. ART_ALL=1 prints every failure line.
 ##   tests/tools/run_headless.sh art_audit_check
 
 const ARENA: String = "res://maps/arena_small_01.tscn"
-const MEDIUM: String = "res://maps/arena_medium_01.tscn"
 const LARGE: String = "res://maps/arena_large_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 const SOURCE_DIRS: Array[String] = [
@@ -44,8 +43,7 @@ const FACET_OK: Array[String] = ["SM_planetarium_dome", "SM_dome_depot", "SM_rou
 const SKYLIGHT_BUILDINGS: Array[String] = []  # the rebuilt small map has caved roofs, no skylights
 ## Recorded skylights of buildings that stand in no arena since the small map was rebuilt.
 const RETIRED_SKYLIGHT_BUILDINGS: Array[String] = ["school", "library"]
-const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
-const LARGE_SKYLIGHT_BUILDINGS: Array[String] = ["museum"]
+const LARGE_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
 const SOFT_DEG: float = 40.0
 const SPLIT_DEG: float = 2.0
 const SLIVER: float = 2e-7  ## twice the area (m^2) under which a triangle is too thin to be seen as a facet
@@ -93,7 +91,7 @@ func _ready() -> void:
 	_section("glass")
 	_glass(arena)
 	_section("skylights")
-	_skylights(arena, SKYLIGHT_BUILDINGS, MEDIUM_SKYLIGHT_BUILDINGS + LARGE_SKYLIGHT_BUILDINGS + RETIRED_SKYLIGHT_BUILDINGS)
+	_skylights(arena, SKYLIGHT_BUILDINGS, LARGE_SKYLIGHT_BUILDINGS + RETIRED_SKYLIGHT_BUILDINGS)
 	_section("smooth")
 	_smooth(arena, models)
 	_section("palette")
@@ -101,7 +99,6 @@ func _ready() -> void:
 	for m: Node3D in models:
 		_palette(m, false)
 	arena.free()
-	await _other_arena("medium", MEDIUM, MEDIUM_SKYLIGHT_BUILDINGS)
 	await _other_arena("large", LARGE, LARGE_SKYLIGHT_BUILDINGS)
 	_section("negatives")
 	_negatives()
@@ -110,7 +107,7 @@ func _ready() -> void:
 	get_tree().quit(1 if _failed else 0)
 
 
-## Medium and large: their skylights, and the palette.
+## Large: its skylights, and the palette.
 func _other_arena(size: String, path: String, skylights: Array[String]) -> void:
 	var arena: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 	add_child(arena)

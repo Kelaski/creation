@@ -26,7 +26,7 @@ var _scrap: Button
 @onready var _time_limit: SpinBox = %TimeLimit
 @onready var _no_limit: CheckBox = %NoLimit
 @onready var _privacy_buttons: Array[Button] = [%InviteOnly, %FriendsOnly, %Public]
-@onready var _map_buttons: Dictionary[String, Button] = {"small": %Small, "medium": %Medium, "large": %Large}
+@onready var _map_buttons: Dictionary[String, Button] = {"small": %Small, "large": %Large}
 @onready var _time_of_day: OptionButton = %TimeOfDay
 ## The Time of day menu's choices in its order: Random, then TimeOfDay.NAMES.
 var _tod_choices: PackedStringArray = PackedStringArray([Lobby.TOD_RANDOM]) + TimeOfDay.NAMES

@@ -24,7 +24,7 @@
 #   tests/tools/run_net_check.sh crowd [N]      # N joiners (default 3) play the combat track against the host, direct:
 #                                            # reports each game's frame cost and smoothness (net_smooth.py), no pass/fail
 #   tests/tools/run_net_check.sh crowd-lag [N]  # the same, each joiner through its own lag_proxy.py
-#   tests/tools/run_net_check.sh lobby medium  # the same with the host picking that map size (small | medium | large)
+#   tests/tools/run_net_check.sh lobby large   # the same with the host picking that map size (small | large)
 #   tests/tools/run_net_check.sh bots [N]    # the host's map runs N bots (default 4); a joiner must see them where
 #                                            # the host has them, and the same kills (tests/headless/bot_net_check.gd)
 #   tests/tools/run_net_check.sh scrapyard   # two games through Main (tests/headless/scrapyard_net_check.gd): Scrapyard
@@ -200,7 +200,7 @@ fi
 if [ "$MODE" = lobby ]; then
 	PORT=$((27430 + SLOT * 100))
 	MAP="${2:-small}"
-	OUT="$OUT/lobby-$MAP"  # per-map subfolder: running small/medium/large back-to-back (every
+	OUT="$OUT/lobby-$MAP"  # per-map subfolder: running small/large back-to-back (every
 	                       # multi-arena verification needs this) must not let the next map's run
 	                       # overwrite the previous map's logs via the rm -f below.
 	mkdir -p "$OUT"

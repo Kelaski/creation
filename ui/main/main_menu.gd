@@ -5,8 +5,11 @@ extends Control
 ## isn't available) and the party strip, which holds Banned players beside the party's buttons.
 ## Ways into a game need Steam; Main enables them when NetSession.steam.available(). Training (alone,
 ## on this PC) never does. The news window sits top right
-## (docs/decisions/2026-12-11-training-lobby-news.md).
+## (docs/decisions/2026-12-11-training-lobby-news.md), the studio credit bottom right
+## (docs/decisions/2026-12-19-studio-name.md).
 ## docs/decisions/2026-12-08-main-menu-play.md
+
+const CREDIT: String = "© ESP Studios"
 
 signal host_pressed
 signal quick_play_pressed(mode: String)
@@ -66,6 +69,9 @@ func _ready() -> void:
 	_party_strip.invite_pressed.connect(show_party_invites)
 	_party_strip.bans_pressed.connect(show_bans)
 	add_child(NewsPanel.new())
+	var credit: Label = VersionLabel.corner_text(CREDIT, Control.PRESET_BOTTOM_RIGHT)
+	credit.name = &"Credit"
+	$Backdrop.add_child(credit)  # the backdrop fills the screen, also on an ultrawide
 	if party != null:
 		party.changed.connect(_refresh_access)
 		party.failed.connect(show_message)

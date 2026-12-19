@@ -163,7 +163,7 @@ func _ready() -> void:
 			only = a.trim_prefix("--weapon=")
 		elif a.begins_with("--pose="):
 			poses = a.trim_prefix("--pose=").split(",")
-		elif a.begins_with("--at="):  # any moments: 0.3 (the reload from empty), or draw:0.3, inspect:0.5, cycle:0.4
+		elif a.begins_with("--at="):  # any moments: 0.3 (the reload from empty), or draw:0.3, inspect:0.5, cycle:0.4, jab:0.16
 			for m: String in a.trim_prefix("--at=").split(","):
 				var kind: String = m.get_slice(":", 0) if ":" in m else "reload"
 				var t: String = m.get_slice(":", m.count(":"))
@@ -204,6 +204,7 @@ func _ready() -> void:
 			if s.has(String(kind)):
 				vm._show.play(kind, id)
 				vm._show._t = s[String(kind)]
+		vm._act._jab = float(s.get("jab", -1.0))
 		vm.set_left_hold(s.get("left", &""))
 		vm._chest_w = float(s.get("chest", 0.0))  # held: a 0 delta does not ease it
 		for i: int in 6:  # settle the hands' reach (0 delta keeps the pose where it was set)

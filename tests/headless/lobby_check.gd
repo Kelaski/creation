@@ -182,6 +182,7 @@ func _run() -> void:
 	_check(h.roster[1]["team"] == team_before, "teams: no shuffle outside tag")
 
 	# Map
+	_check(Array(Arena.MAP_SIZES) == ["small", "large"], "two map sizes: small and large (%s)" % [Arena.MAP_SIZES])
 	_check(Array(Arena.MAP_SIZES) == NetTestMap.ARENA_SCENES.keys(), "Arena.MAP_SIZES matches NetTestMap.ARENA_SCENES's keys (%s / %s)" % [Arena.MAP_SIZES, NetTestMap.ARENA_SCENES.keys()])
 	_check(not FileAccess.get_file_as_string("res://net/lobby.gd").contains("NetTestMap"), "Lobby doesn't reference NetTestMap (it would preload the player and every arena)")
 	h.set_map("large")
@@ -196,7 +197,7 @@ func _run() -> void:
 	# Scrapyard plays the small map only (docs/decisions/2026-12-07-scrapyard-mode.md, build run)
 	h.set_mode("scrapyard")
 	_check(h.settings["mode"] == "scrapyard" and h.settings["map"] == "small", "Scrapyard: picking it moves the map to small (%s, %s)" % [h.settings["mode"], h.settings["map"]])
-	h.set_map("medium")
+	h.set_map("large")
 	_check(h.settings["map"] == "small", "Scrapyard: set_map keeps the small map")
 	h.set_mode("ffa")
 	h.set_map("large")
@@ -205,7 +206,7 @@ func _run() -> void:
 	# Start with both acking
 	h.start_match()
 	_check(h.get("phase") == 1 and h.roster[1]["in_match"] and h.roster[jid]["in_match"], "start_match: STARTING with everyone in_match")
-	h.set_map("medium")
+	h.set_map("small")
 	_check(h.settings["map"] == "large", "set_map is blocked during STARTING")
 	await _until(func() -> bool: return j_started[0] == 1)
 	_check(j_started[0] == 1 and h_started[0] == 0, "start: the joiner gets match_started, the host not yet")

@@ -14,17 +14,16 @@ extends Node
 ## cast against the same triangle soup: the surface it lands on must face it within SPOT_GRAZE
 ## (gated on small and the kit). One surface's own coincident faces in different paint (a joined
 ## SM_<name>) are compared too.
-## Small is gated (no hit allowed). Medium and large are listed as INFO only: their CSG greybox
+## Small is gated (no hit allowed). Large is listed as INFO only: its CSG greybox
 ## buildings are pre-existing and out of scope (the known-issues allowance there is "any", see the
 ## Task 3Q report). They take most of the run, so they are scanned only with ZFIGHT_INFO=1.
 ##   tests/tools/run_headless.sh zfight_check
-##   ZFIGHT_INFO=1 tests/tools/run_headless.sh zfight_check   # also list medium and large
+##   ZFIGHT_INFO=1 tests/tools/run_headless.sh zfight_check   # also list large
 ##   CHECK_VERBOSE=1 ZFIGHT_LIST=1 tests/tools/run_headless.sh zfight_check   # every single pair (a group
 ##   holds all of a building's spots, its position is only the first one)
 
 const ARENAS: Array[Array] = [
 	["small", "res://maps/arena_small_01.tscn", true],
-	["medium", "res://maps/arena_medium_01.tscn", false],
 	["large", "res://maps/arena_large_01.tscn", false],
 	# The interior furniture kit and the shared city materials, laid out side by side (gated).
 	["interior_kit", "res://props/interior/kit_lineup.tscn", true],

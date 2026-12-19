@@ -4,7 +4,7 @@ extends Node
 ## The other nine are the lobby's bots, so the branch needs them (PR 80); without them you run alone.
 ## Your player runs a loop of the small map's streets, jumps, and fires bursts. Needs a real GPU.
 ## The toggles can also be a setting (video.ssao=0) or a part of the environment (env.fog_enabled).
-##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|medium|large]
+##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|large]
 ##       [--size=2560x1440] [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
 ## --plain leaves out the render times: reading them makes a separate render thread wait every frame.
 ## The server prints what its ticks cost. LAG_MS=75 puts that much lag each way (2% loss) on your game.

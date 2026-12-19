@@ -117,6 +117,7 @@ var _claims: Dictionary[int, Array] = {}  ## id -> [spawn handed out (Vector3), 
 var _bubble: Dictionary[int, Array] = {}  ## id -> [host time it ends, shield health left]
 var _bubble_uses: Dictionary[int, int] = {}  ## id -> Bubble uses seen so far (a rise is a new bubble)
 var _seen: Dictionary[String, int] = {}  ## "peer@tick" of shots resolved (and "swing<peer>@tick" of bat swing ticks) -> tick
+var _punches: Dictionary[int, int] = {}  ## peer id -> the last of their quick melees that landed (melee_count)
 var _swings: Dictionary[int, Array] = {}  ## peer id -> [the tick their current bat swing began, {victim id: true} it has hurt]
 var _heal_dirty: Dictionary[int, bool] = {}
 var _heal_sent: Dictionary[int, int] = {}  ## id -> tick healing was last told
@@ -164,6 +165,7 @@ func register(p: Player) -> void:
 	if _players.get(id) != p:
 		p.weapon.shot.connect(_on_shot.bind(p))
 		p.weapon.swinging.connect(_on_swing.bind(p))
+		p.weapon.punching.connect(_on_punch.bind(p))
 		p.tree_exiting.connect(unregister.bind(p), CONNECT_ONE_SHOT)
 		_team.connect_player(p)
 		_players[id] = p
@@ -212,6 +214,7 @@ func unregister(p: Player) -> void:
 		_hazards.forget(id)
 		_team.forget(id)
 		_swings.erase(id)
+		_punches.erase(id)
 		link_view.erase(id)
 
 
@@ -408,9 +411,7 @@ func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
 		_swings[id] = swing
 	var hurt_already: Dictionary = swing[1]
 	var fwd: Vector3 = dir.normalized()
-	var right: Vector3 = fwd.cross(Vector3.UP)
-	right = right.normalized() if right.length() > 0.001 else Basis(Vector3.UP, p.rotation.y).x  # aiming straight up or down
-	var basis := Basis(right, right.cross(fwd), -fwd)
+	var basis: Basis = _aim_basis(p, fwd)
 	var origin: Vector3 = p.motor.eye_position()
 	var half := Vector3(bat.box_width, bat.box_height, bat.reach) * 0.5
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
@@ -431,6 +432,52 @@ func _on_swing(tick: int, dir: Vector3, start_tick: int, p: Player) -> void:
 			targets.hurt(-vid, id, dmg, false, "bat", false)
 		else:
 			hurt(vid, id, dmg, false, "bat")
+
+
+## The box a swing or a punch hits with, turned along `fwd`.
+func _aim_basis(p: Player, fwd: Vector3) -> Basis:
+	var right: Vector3 = fwd.cross(Vector3.UP)
+	right = right.normalized() if right.length() > 0.001 else Basis(Vector3.UP, p.rotation.y).x  # aiming straight up or down
+	return Basis(right, right.cross(fwd), -fwd)
+
+
+## The quick melee `count` can land on `tick` (PlayerWeapon.punching): it hurts the nearest enemy its box
+## touches, as the puncher saw them, with no wall in between; one enemy per punch
+## (docs/decisions/2026-12-19-quick-melee.md).
+func _on_punch(tick: int, dir: Vector3, count: int, p: Player) -> void:
+	if not multiplayer.is_server() or p.rollback.is_predicting():
+		return
+	var id: int = id_of(p)
+	var key: String = "punch%d@%d" % [id, tick]
+	if _seen.has(key) or _punches.get(id, -1) == count or not is_alive(p):
+		return  # a replay, or this punch has landed
+	_seen[key] = tick
+	var at: int = _lag.rewind_tick(tick, p.input.view_tick)
+	if _lag.is_too_late(at, int(now_tick.call())):
+		return
+	var w: WeaponStats = p.weapon.stats()
+	var fwd: Vector3 = dir.normalized()
+	var basis: Basis = _aim_basis(p, fwd)
+	var origin: Vector3 = p.motor.eye_position()
+	var half := Vector3(w.melee_width, w.melee_height, w.melee_reach) * 0.5
+	var touched: Array[Dictionary] = _lag.box_players(origin + fwd * half.z, basis, half, at, _skip_for(id))
+	if targets != null:
+		touched.append_array(targets.box(origin + fwd * half.z, basis, half, _target_rewind(at)))
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var hit: Dictionary = {}
+	var nearest: float = INF
+	for h: Dictionary in touched:
+		var d: float = origin.distance_to(h.point)
+		if d < nearest and space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, h.point, MASK_WALLS)).is_empty():
+			hit = h
+			nearest = d
+	if hit.is_empty():
+		return
+	_punches[id] = count
+	if hit.has("target"):
+		targets.hurt(int(hit.target), id, w.melee_damage, false, "melee", false)
+	else:
+		hurt(id_of(hit.player), id, w.melee_damage, false, "melee")
 
 
 ## How long ago (s) a shooter who was seeing tick `at` saw the targets: their view is as late as

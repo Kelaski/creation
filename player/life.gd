@@ -113,14 +113,14 @@ func activity(player: Player) -> Array:
 	var s: AbilitySlots = player.slots
 	var moving_uses: int = s.active_use_count if s.active != null and s.active.use_ends_protection() else 0
 	return [
-		m.jump_count + m.bounce_count + m.mantle_count + moving_uses + player.weapon.shot_count,
+		m.jump_count + m.bounce_count + m.mantle_count + moving_uses + player.weapon.shot_count + player.weapon.melee_count,
 		m.sliding, m.wallrunning, s.pull_key,
 	]
 
 
 ## After an alive tick: protection counts down, and ends (as TagRush's _on_moved) if the player
 ## moved, looked around, jumped, bounced, mantled, started a slide or wallrun, fired the Grapple
-## or swung on it, warped, fired, or was pulled by a Magnet this tick. Other abilities (Phantom,
+## or swung on it, warped, fired, punched, or was pulled by a Magnet this tick. Other abilities (Phantom,
 ## Magnet as the puller, arming Rocket Jump) don't end it, as in TagRush. `before` is activity()
 ## from the start of the tick.
 func protection_tick(player: Player, before: Array, delta: float) -> void:

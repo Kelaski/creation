@@ -7,8 +7,8 @@ extends RefCounted
 
 ## Zones this far apart at least (m), when no per-arena value is given. TagRush's
 ## Level.MIN_SPAWN_DIST is 30 m on its smallest map ("small"; "medium" 50, "large" 60, "classic"
-## 70). Each arena here sets its own (Arena.min_zone_dist, an export on maps/arena.gd: 12/17/24 m
-## for small/medium/large), which TagMatch passes to _init; this default is only the fallback.
+## 70). Each arena here sets its own (Arena.min_zone_dist, an export on maps/arena.gd: 12/17 m
+## for small/large), which TagMatch passes to _init; this default is only the fallback.
 const DEFAULT_MIN_ZONE_DIST: float = 30.0
 ## Height of an enemy's eyes above their feet (m): TagRush's world.gd _enemy_eyes.
 const EYE_HEIGHT: float = 1.6
@@ -44,8 +44,8 @@ const USED_SPOT_PENALTY: float = 2.0
 const UNEVEN_PENALTY: float = 100.0
 ## floor_below's ray runs from this far above the point to this far below it (m). FLOOR_DOWN
 ## reaches the ground from anywhere under the sky barrier: it matches arena_contract_check's
-## SKY_MAX_HEIGHT (100 m), with real headroom above all three arenas' ceilings (53 m small, 57 m
-## medium, 69 m large).
+## SKY_MAX_HEIGHT (100 m), with real headroom above both arenas' ceilings (53 m small, 57 m
+## large).
 const FLOOR_UP: float = 1.0
 const FLOOR_DOWN: float = 100.0
 ## A standing player's test capsule (SpawnClearance's, kept here for the checks that size by it).
