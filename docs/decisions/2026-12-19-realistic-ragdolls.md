@@ -14,5 +14,5 @@ block nobody, they burst after 2.5 s, and every weapon keeps its own over-the-to
 
 ## Open / deferred
 
-- How strong the muscles are and how long they last: keter picks from comparison clips.
+- Muscle style: keter picks from a comparison clip. A quick limp (`muscle` 0.6, `muscle_time` 0.25), B holds the pose, then limp (1.0, 0.45), C folds up at the knees and spine (1.0, 0.6, `fold` 1; recommended: A and B still tip over like a plank when shot straight on). Until then the code runs B.
 - The bat's home run and the sniper's top half still fly with their random spin: the hit's place is not used there.
