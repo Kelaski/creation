@@ -19,6 +19,7 @@ const WALL_SPEED: float = 7.0  ## m/s the bat's victim must still have for a wal
 const SHOT_PUSH: Dictionary[String, float] = {"ar": 2.0, "shotgun": 2.5, "sniper": 6.0, "bat": 8.0}
 const BLAST_PUSH: float = 6.5
 const BLAST_RADIUS: float = 5.0
+const BODIES_A_TICK: int = 2  ## deaths whose bodies are made in one tick: more wait, in the pose they died in, for the next
 const MAX_SPEED: float = 30.0  ## m/s a body starts with at most
 
 var gore: Gore
@@ -26,6 +27,8 @@ var _all: Dictionary[int, Ragdoll] = {}  ## victim id -> their body
 var blast_at: Vector3 = Vector3.ZERO  ## host: where the last grenade went off
 var _prepared: Mesh  ## the body already cut
 var _since_send: float = 0.0
+var _waiting: Array[Callable] = []  ## host: the deaths whose bodies are still to be made
+var _made: int = 0  ## ...and how many were this tick
 
 
 func _ready() -> void:
@@ -78,6 +81,16 @@ func drop(id: int, p: Player, how: DeathStyle) -> void:
 	var velocity: Vector3 = p.velocity.limit_length(MAX_SPEED)
 	var stands: bool = p.motor.contact_floor and velocity.length() < 4.0
 	var still: bool = stands and how.kind in [DeathStyle.Kind.HEAD_POP, DeathStyle.Kind.CUT, DeathStyle.Kind.RIDDLED]
+	var start: Callable = _start.bind(id, body, how, velocity, still, stands, motion)
+	if _made < BODIES_A_TICK:
+		start.call()
+	else:
+		_waiting.append(start)
+
+
+## Host: makes the body of a death and throws it.
+func _start(id: int, body: Ragdoll, how: DeathStyle, velocity: Vector3, still: bool, stands: bool, motion: Dictionary[StringName, PackedVector3Array]) -> void:
+	_made += 1
 	body.simulate(Vector3.ZERO if still else velocity, motion)
 	var at: Vector3 = how.at
 	if how.kind in [DeathStyle.Kind.HEAD_POP, DeathStyle.Kind.HEAD_OFF]:
@@ -140,6 +153,11 @@ func _ev_dropped(id: int, pose: PackedByteArray, kind: int, limb: StringName, pu
 
 
 func _physics_process(delta: float) -> void:
+	_made = 0
+	while _made < BODIES_A_TICK and not _waiting.is_empty():
+		var start: Callable = _waiting.pop_front()
+		if is_instance_valid(start.get_bound_arguments()[1]) and _all.get(start.get_bound_arguments()[0]) == start.get_bound_arguments()[1]:
+			start.call()
 	if _all.is_empty() or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return
 	_since_send += delta

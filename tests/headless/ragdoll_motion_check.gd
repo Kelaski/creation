@@ -34,6 +34,7 @@ func _ready() -> void:
 	await _limbs_keep_moving()
 	await _hit_parts()
 	await _real_shot()
+	await _many_at_once()
 	_finish()
 
 
@@ -234,3 +235,38 @@ func _real_shot() -> void:
 	if body != null:
 		await _frames(26)  # shaken on its feet first
 		_check(body.hit_at.distance_to(leg) < 0.35, "...and the body is hit where it landed (%.2f m off)" % body.hit_at.distance_to(leg))
+
+## Bodies are costly to make, so of many deaths in one tick only a few are made at once; the others
+## follow within a few ticks, moving as their player was at the death.
+func _many_at_once() -> void:
+	await _again()
+	var crowd: Array[Player] = [_victim]
+	for i: int in 5:
+		var p: Player = PLAYER_SCENE.instantiate() as Player
+		p.name = str(i + 3)
+		add_child(p)
+		p.input.set_multiplayer_authority(i + 3)
+		_combat.register(p)
+		p.global_position = SPOT + Vector3(2.0 * (i + 1), 0.0, -6.0)
+		crowd.append(p)
+	await _frames(5)
+	var made: Callable = func() -> int:
+		return crowd.filter(func(p: Player) -> bool: return not _combat.ragdolls.body_of(_combat.id_of(p)).bodies.is_empty()).size()
+	await get_tree().physics_frame
+	for p: Player in crowd:
+		p.velocity = AWAY * 5.0
+		_combat.ragdolls.drop(_combat.id_of(p), p, DeathStyle.new())
+		p.velocity = Vector3.ZERO
+	var first: int = made.call()
+	_check(first >= 1 and first <= 2, "six deaths in one tick: a body or two is made at once (%d)" % first)
+	var most: int = 0
+	var before: int = first
+	for i: int in 4:
+		await _frames(1)
+		var now: int = made.call()
+		most = maxi(most, now - before)
+		before = now
+	_check(most <= 2, "...no more than two in any tick after (%d)" % most)
+	_check(before == 6, "...and all of them soon (%d)" % before)
+	var last: Ragdoll = _combat.ragdolls.body_of(_combat.id_of(crowd[-1]))
+	_check(not last.bodies.is_empty() and last.bodies[&"chest"].linear_velocity.dot(AWAY) > 2.5, "...the last one still flying as it was")

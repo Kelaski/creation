@@ -39,6 +39,7 @@ const TOUCHING: Array[Array] = [[&"thigh_r", &"thigh_l"], [&"thigh_r", &"chest"]
 ## How far `fold` bends a joint from the pose it died in (degrees, as JOINTS counts them).
 const FOLD: Dictionary[StringName, float] = {&"chest": -28.0, &"head": -20.0, &"thigh_r": 50.0, &"shin_r": -80.0, &"thigh_l": 38.0, &"shin_l": -65.0}
 const MUSCLE_DAMP: float = 0.12  ## s: a muscle's damping, as a share of its strength
+const TIRE_STEPS: int = 12  ## the muscles let go in this many steps: setting them costs far more than it shows
 const LEGS_TIRE: float = 0.6  ## the legs give way in this share of `muscle_time`
 const HIT_KICK: float = 1.2  ## how much harder the part that was hit is pushed than the whole body
 const HIT_TURN: float = 1.6  ## how much a push off the body's middle turns it (1/m)...
@@ -174,6 +175,7 @@ func simulate(velocity: Vector3, motion: Dictionary[StringName, PackedVector3Arr
 			shape.transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())), along * 0.5)
 		b.add_child(shape)
 		add_child(b)
+		PhysicsServer3D.body_set_space(b.get_rid(), RID())  # joined out of the world: in it, every limit builds its joint anew
 		b.global_transform = rest
 		bodies[part] = b
 	for part: StringName in JOINTS:
@@ -182,12 +184,14 @@ func simulate(velocity: Vector3, motion: Dictionary[StringName, PackedVector3Arr
 	for pair: Array in TOUCHING:
 		if bodies.has(pair[0]) and bodies.has(pair[1]):
 			bodies[pair[0]].add_collision_exception_with(bodies[pair[1]])
+	var space: RID = get_world_3d().space
 	for part: StringName in bodies:
 		var at: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(part))
 		at = at.orthonormalized()
 		var b: RigidBody3D = bodies[part]
 		b.global_transform = at
 		PhysicsServer3D.body_set_state(b.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, at)
+		PhysicsServer3D.body_set_space(b.get_rid(), space)
 		b.linear_velocity = velocity
 		if motion.has(part):
 			b.angular_velocity = motion[part][1]
@@ -293,7 +297,10 @@ static func _is_leg(part: StringName) -> bool:
 func tire(delta: float) -> void:
 	if _muscles.is_empty() or not _held.is_empty():
 		return
+	var step: int = int(_tired / maxf(muscle_time, 0.001) * TIRE_STEPS)
 	_tired += delta
+	if int(_tired / maxf(muscle_time, 0.001) * TIRE_STEPS) == step:
+		return
 	var left: float = 1.0 - _tired / maxf(muscle_time, 0.001)
 	var legs: float = 1.0 - _tired / maxf(muscle_time * LEGS_TIRE, 0.001)
 	_flex(maxf(legs, 0.0) ** 2, maxf(left, 0.0) ** 2)
