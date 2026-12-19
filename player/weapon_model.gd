@@ -533,10 +533,10 @@ const JAB: Dictionary[String, Dictionary] = {
 		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.07, Vector3(0.0, 0.05, 0.03), Vector3(26, 3, -8), &"whip"], [0.18, Vector3(-0.05, -0.005, -0.24), Vector3(-24, 7, 16), &"slam"],
 			[0.29, Vector3(-0.045, 0.0, -0.21), Vector3(-19, 6, 13), &"whip"], [0.55, Vector3(0.004, -0.014, 0.014), Vector3(4, -1, -4)], [0.76, Vector3.ZERO, Vector3.ZERO]],
 	},
-	# The handle's end punched out, the barrel still behind your shoulder.
+	# The handle's end swung up from below, the barrel tipping back behind you.
 	"bat": {
-		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.02, 0.0, 0.05), Vector3(3, 3, 2), &"whip"], [0.16, Vector3(-0.2, 0.12, -0.2), Vector3(22, 6, 0), &"slam"],
-			[0.27, Vector3(-0.19, 0.115, -0.17), Vector3(20, 5, 0), &"whip"], [0.52, Vector3(0.008, -0.012, 0.016), Vector3(-3, -2, -2)], [0.74, Vector3.ZERO, Vector3.ZERO]],
+		"gun": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.05, Vector3(0.0, -0.05, 0.025), Vector3(-5, 2, 3), &"whip"], [0.18, Vector3(-0.18, 0.255, -0.18), Vector3(58, 4, 6), &"slam"],
+			[0.28, Vector3(-0.172, 0.242, -0.16), Vector3(53, 4, 5), &"whip"], [0.55, Vector3(0.006, -0.014, 0.014), Vector3(-4, -1, -2)], [0.76, Vector3.ZERO, Vector3.ZERO]],
 	},
 }
 

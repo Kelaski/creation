@@ -20,6 +20,7 @@ Builds on `2026-11-11-combat.md` (host decides hits, lag compensation), `2026-12
 | Shotgun's animation | **C, the barrel swiped across** | A, a sideways shove; B, the stock hooked around | — |
 | Sniper's animation | **C, held slanted across you and pushed out** | A, the stock swung up; B, the barrel thrust ahead | — |
 | Launcher's animation | **A, heaved up and slammed down** | B, the muzzle driven ahead; C, the barrel swung up | — |
+| Bat's animation | **C, the handle's end swung up from below** | A, a straight jab; B, hammered down | — |
 | With reloading | **A punch interrupts a reload.** Rounds already loaded stay in | Waiting for the reload to finish | — |
 | What a hit does | **10 damage, nothing else**: no lunge, push or headshot bonus | A small push; a short lunge | — |
 | Speed | **0.7 s from one punch to the next** | — | — |
@@ -41,4 +42,3 @@ Builds on `2026-11-11-combat.md` (host decides hits, lag compensation), `2026-12
 
 ## Open / deferred
 - Bots don't punch yet.
-- Each weapon's animation: shown to keter one at a time.
