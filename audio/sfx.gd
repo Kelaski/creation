@@ -71,7 +71,7 @@ func _ready() -> void:
 	# Drive 2.2: about +4.3 dB of loudness (35% louder to the ear) with no clipping.
 	streams["ar"] = _gunshot(rng, 0.16, 0.55, 140.0, 1.0, GUN_DRIVE)
 	streams["gl"] = _gunshot(rng, 0.22, 0.22, 120.0, 0.9)
-	streams["explosion"] = _gunshot(rng, 0.9, 0.2, 55.0, 1.0, GUN_DRIVE)
+	streams["explosion"] = _boom(rng)
 	streams["shotgun"] = _gunshot(rng, 0.34, 0.35, 90.0, 1.0, GUN_DRIVE)
 	streams["sniper"] = _gunshot(rng, 1.1, 0.4, 62.0, 1.0, GUN_DRIVE)  # a sharp crack and a long tail
 	streams["bat"] = _whoosh(rng, 0.18)
@@ -332,6 +332,30 @@ func _gunshot(rng: RandomNumberGenerator, length: float, brightness: float, thum
 		var raw: float = (lp * 0.8 + thump * 0.7) * env * vol
 		s[i] = tanh(raw * drive) if drive > 0.0 else raw
 	return _wav(s)
+
+
+## A grenade's blast: a sharp crack, a deep punch falling in pitch, then a rumble with tin raining down.
+func _boom(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n: int = int(1.5 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low: float = 0.0
+	var mid: float = 0.0
+	var turn: float = 0.0
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, noise, 0.05)
+		mid = lerpf(mid, noise, 0.35)
+		turn += TAU * (38.0 + 95.0 * exp(-t * 16.0)) / RATE
+		var crack: float = mid * exp(-t * 32.0) * 1.1
+		var punch: float = sin(turn) * exp(-t * 7.0) * 1.1
+		var rumble: float = low * (1.0 - exp(-t * 60.0)) * exp(-t * 3.6) * 2.2
+		s[i] = tanh((crack + punch + rumble) * GUN_DRIVE) * (1.0 - smoothstep(1.2, 1.5, t))
+	var out: AudioStreamWAV = _wav(s)
+	for at: float in [0.34, 0.47, 0.55, 0.71]:
+		out = _layer(out, _clank(rng, rng.randf_range(1500.0, 3200.0), 0.12, 0.05, 0.4), at)
+	return out
 
 
 func _whoosh(rng: RandomNumberGenerator, length: float) -> AudioStreamWAV:

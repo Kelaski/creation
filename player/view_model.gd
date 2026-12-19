@@ -536,7 +536,6 @@ func _animate(delta: float) -> Array:
 		"narrow": narrow_share(),
 		"drum": _act.drum_angle(_cycle(), at, _hold),
 		"next": _act.drum_next(),
-		"roll": _act.drum_roll(_cycle()),
 		"dry": _weapon.ammo <= 0,
 		"missing": missing,
 	})))

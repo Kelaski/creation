@@ -250,7 +250,6 @@ func _animate(delta: float) -> void:
 		"hold": _hold,
 		"drum": _act.drum_angle(_cycle(), at, _hold),
 		"next": _act.drum_next(),
-		"roll": _act.drum_roll(_cycle()),
 		"dry": _weapon.ammo <= 0,
 		"far": true,
 		"missing": missing,
