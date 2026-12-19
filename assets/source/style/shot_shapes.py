@@ -222,6 +222,7 @@ def _hull(pts):
 # so nothing new gets blocked and no top rises.
 MOST = 7              # slants on one part
 BIG = 15.0            # m3: the decks, tanks and bins may take more cuts
+WELD = 0.01           # m: corners of a finished part closer than this become one
 SPARE = 0.02          # m2: what may stick out of a part (a mirror, a bent rod)
 SLANTS = [(_math.cos(a), _math.sin(a)) for a in (_math.radians(d) for d in (15, 30, 45, 60, 75, 105, 120, 135, 150, 165, 195, 210, 225, 240, 255, 285, 300, 315, 330, 345))]
 BEVELS = _np.array([(c, 0.0, s) for (c, s) in SLANTS] + [(0.0, c, s) for (c, s) in SLANTS] + [(c, s, 0.0) for (c, s) in SLANTS if abs(abs(c) - abs(s)) < 0.01]
@@ -445,7 +446,8 @@ def fit_bodies(objs, only=None):
             for t in hollow if k == 0 else ():
                 bm.faces.new([bm.verts.new(Mi @ p) for p in t])
             if tail == "convcolonly":
-                _bm.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+                # cuts through a round post leave corners millimeters apart, and Jolt gives up on such a hull
+                _bm.ops.remove_doubles(bm, verts=bm.verts[:], dist=WELD)
                 _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
             me = _bpy.data.meshes.new(o.data.name)
             bm.to_mesh(me)

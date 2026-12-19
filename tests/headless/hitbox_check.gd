@@ -67,7 +67,8 @@ func _model(space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, model:
 	_check(shot != null and not open.is_empty(), "%s: the bodies shots pass (%d) and the surface they hit come together" % [what, open.size()])
 	if shot == null or open.is_empty():
 		return
-	var tris: PackedVector3Array = _drawn(model)
+	var drawn: TriangleMesh = TriangleMesh.new()  # its search tree: trying every triangle took minutes
+	drawn.create_from_faces(_drawn(model))
 	var others: Array[RID] = []
 	var wrong: int = 0
 	var total: int = 0
@@ -93,7 +94,7 @@ func _model(space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, model:
 		q.collision_mask = Combat.MASK_WALLS
 		q.hit_back_faces = true
 		var hit: Dictionary = space.intersect_ray(q)
-		var seen_at: float = _first(tris, q.from, dir, span)
+		var seen_at: float = _first(drawn, q.from, dir, span)
 		var hit_at: float = q.from.distance_to(hit.position) if not hit.is_empty() else INF
 		total += 1
 		if seen_at == INF and hit_at == INF:
@@ -131,19 +132,9 @@ static func _drawn(model: Node3D) -> PackedVector3Array:
 	return out
 
 
-static func _first(tris: PackedVector3Array, from: Vector3, dir: Vector3, reach: float) -> float:
-	var best: float = INF
-	var to: Vector3 = from + dir * reach
-	for i: int in range(0, tris.size(), 3):
-		var a: Vector3 = tris[i]
-		var b: Vector3 = tris[i + 1]
-		var c: Vector3 = tris[i + 2]
-		if minf(a.y, minf(b.y, c.y)) > maxf(from.y, to.y) or maxf(a.y, maxf(b.y, c.y)) < minf(from.y, to.y):
-			continue
-		var p: Variant = Geometry3D.segment_intersects_triangle(from, to, a, b, c)
-		if p != null:
-			best = minf(best, from.distance_to(p as Vector3))
-	return best
+static func _first(drawn: TriangleMesh, from: Vector3, dir: Vector3, reach: float) -> float:
+	var hit: Dictionary = drawn.intersect_segment(from, from + dir * reach)
+	return INF if hit.is_empty() else from.distance_to(hit["position"] as Vector3)
 
 
 func _check(ok: bool, what: String) -> void:
