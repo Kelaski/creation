@@ -71,6 +71,7 @@ in the same commit.
 - [`2026-12-04-death-screen`](2026-12-04-death-screen.md): Death screen
 - [`2026-12-03-windows-renderer`](2026-12-03-windows-renderer.md): Windows renderer
 - [`2026-12-19-server-unseen`](2026-12-19-server-unseen.md): What the host's server leaves out (bodies posed 30 times a second, no blood or casings, faster bot lookups)
+- [`2026-12-19-netfox-parts`](2026-12-19-netfox-parts.md): Why we stay on our netfox, and which newer fixes came over (clock after a freeze)
 - [`2026-12-18-godot-4-8-render-thread`](2026-12-18-godot-4-8-render-thread.md): Godot 4.8, and a separate render thread in our own release build
 - [`2026-12-03-ui-modern`](2026-12-03-ui-modern.md): Modern UI pass *(has replaced rows)*
 - [`2026-12-03-multi-bind`](2026-12-03-multi-bind.md): Multi-key bindings
