@@ -1,6 +1,7 @@
 # scrap_pile: three real car bodies built whole, then pressed flat. A blue wagon at the bottom, a
 # red sedan on it, a teal coupe slid half off the top with its hood sprung; tires, an engine, a
 # door, an oil drum full of pipes and loose parts round them. Same solid shapes as before.
+STYLE["SHADE_MIN"] = 0.54   # its darkest teal is so dark that 8-bit rounding moves it off the palette
 COLORS.update(roles({"s_blue": "navy", "s_blue2": "denim", "s_red": "maroon", "s_red2": "red_dk", "s_teal": "green_deep", "s_teal2": "patina",
                      "s_in": "wood_dk", "s_dark": "black", "s_steel": "steel_dk", "s_alu": "steel_lt", "s_iron": "gunmetal", "s_mark": "paper",
                      "s_foam": "cardboard", "s_seat": "wood_dk", "s_yel": "brass", "s_pipe": "gunmetal"}))
@@ -112,7 +113,7 @@ def s_socket(c, hole, s, mk="s_alu", lens=None):
 
 
 def s_bench(z, torn, w=0.66):
-    bench(-w, w, 0.62, z, mk="s_seat", torn=torn)
+    car_bench(-w, w, 0.62, z, mk="s_seat", torn=torn)
     rb("SeatBase", -w + 0.04, w - 0.04, 0.27, 0.68, z - 0.2, z + 0.26, 0.01, "s_iron")
     rb("SeatStuff", -w + 0.1, w - 0.1, 0.5, 0.95, z + 0.02, z + 0.3, 0.05, "s_dark")
 

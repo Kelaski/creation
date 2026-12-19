@@ -175,7 +175,10 @@ def fallen_tree():
                 slab("SignBlade", rrect(-0.3, 0.3, -0.058, 0.058, 0.014, 4), lambda u, v, w: (u, v, w), -0.006, 0.006, "ft_sign")
                 for s in (-1, 1):
                     text_mesh("SignText", t_, 0.072, lambda u, v, w, s=s: (s * u, v, s * (0.006 + w)), 0.0065, "ft_wh", bold=0.02, res=2)
-        tb("SignCap", (0, -0.03, 0), (0, 0.29, 0), 0.02, "ft_pole", 16)
+        # the blades stand on the pole's cap, one clamped over the other: nothing runs through the names
+        tb("SignCap", (0, -0.05, 0), (0, -0.008, 0), 0.031, "ft_pole", 18)
+        rb("SignSaddle", -0.07, 0.07, -0.012, 0.0165, -0.0135, 0.0135, 0.004, "ft_pole")
+        rb("SignCross", -0.026, 0.026, 0.1035, 0.157, -0.026, 0.026, 0.005, "ft_pole")
     # --- small life --------------------------------------------------------------------------------------------------------------------
     for (z, a, r) in ((-2.95, 62, 0.15), (-2.62, 48, 0.12), (-2.35, 66, 0.1), (-3.2, 40, 0.1), (0.55, 130, 0.09), (0.75, 118, 0.07)):
         cx, cy, rr = ft_at(z)

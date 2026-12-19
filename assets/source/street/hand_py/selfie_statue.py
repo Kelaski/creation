@@ -67,7 +67,7 @@ def sp_plinth():
     paint_rules(o, [("sp_pat", lambda p, n: N3((p.x * 9, p.y * 2.2, 0), 1.0, 5) + 0.4 * N3(p, 14, 2) - 0.2 + 0.4 * max(0.0, (0.84 - p.y) / 0.12), ["sp_bronze"])])
     frame_ring("PlaqueRim", rrect(-0.2575, 0.2575, 0.7125, 1.2475, 0.026, 4), lambda u, v, w: (-u, v, -0.45 - w), -0.004, 0.0075, 0.016, "sp_hi")
     T = lambda s, size, y, res=3: text_mesh("PlaqueText", s, size, lambda u, v, w: (-u, y + v, -0.45 - w), 0.0065, "sp_hi", bold=0.02, res=res)
-    T("CHAD", 0.1, 1.145, 5)
+    T("@nico_notsmart", 0.058, 1.15, 5)
     T("HE WAS HERE", 0.042, 1.045)
     T("(AND HERE, AND HERE)", 0.027, 0.985)
     T("14 LIKES", 0.06, 0.87, 4)

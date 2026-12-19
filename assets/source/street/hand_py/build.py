@@ -54,5 +54,6 @@ def _maker(n):
     return go
 
 
+car_bench = bench      # carkit's seat; the park bench below takes its name
 for _n in HAND:
     globals()[_n] = _maker(_n)
