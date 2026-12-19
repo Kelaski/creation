@@ -32,6 +32,8 @@ const ARENAS: Array[Array] = [
 const ANGLE_DEG: float = 2.0
 const PLANE_EPS: float = 0.005
 const AREA_MIN: float = 0.0001  ## 1 cm^2
+## An overlap narrower than this (m) is two pieces meeting along a long edge, rounded: a hair nobody sees.
+const HAIR: float = 0.0002
 const LABEL_EPS: float = 0.005
 const CELL: float = 2.0
 ## A cell with more triangles than CROWDED is split SPLIT x SPLIT, down to about CELL_MIN.
@@ -462,7 +464,14 @@ func _onto(t: int, i: int) -> PackedVector2Array:
 ## True overlap area (m^2) of triangle i with q (another triangle projected on i's dominant axis).
 func _overlap(i: int, q: PackedVector2Array) -> float:
 	var axis: int = _dominant(_n[i])
-	return _poly_area(Geometry2D.intersect_polygons(_tri2(i, axis), q)) / maxf(absf(_n[i][axis]), 1e-6)
+	var wide: Array[PackedVector2Array] = []
+	for poly: PackedVector2Array in Geometry2D.intersect_polygons(_tri2(i, axis), q):
+		var reach: float = 0.0
+		for p: Vector2 in poly:
+			reach = maxf(reach, p.distance_to(poly[0]))
+		if _poly_area([poly]) > reach * HAIR:
+			wide.append(poly)
+	return _poly_area(wide) / maxf(absf(_n[i][axis]), 1e-6)
 
 
 func _poly_area(polys: Array[PackedVector2Array]) -> float:
