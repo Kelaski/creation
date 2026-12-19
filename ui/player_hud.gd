@@ -45,6 +45,7 @@ var ability_screen_fx: AbilityScreenFx  ## your own Warp, Phantom and Hider on s
 var reload_ring: ReloadRing  ## round the crosshair, when the setting is on (made in _ready)
 var minimap: Minimap  ## top left (made in _ready)
 var death_screen: DeathScreen  ## your death: killer, their health, respawn, loadout key (made in _ready)
+var still_overlay: StillOverlay  ## dev builds: a picture at the top once you stand still (made in _ready)
 
 
 func bind(player: Player) -> void:
@@ -59,6 +60,7 @@ func bind(player: Player) -> void:
 	death_screen.bind(player, combat.id_of(player) if combat != null else multiplayer.get_unique_id(), combat)
 	minimap.bind(player, combat, tag_match, _arena())
 	name_tags.bind(player, combat)
+	still_overlay.bind(player)
 	tag_hud.bind(tag_match, multiplayer.get_unique_id(), player.team)
 	if ffa_bar.avatars == null:
 		ffa_bar.avatars = Avatars.for_steam(NetSession.get("steam") as SteamLobbies)
@@ -108,6 +110,9 @@ func _ready() -> void:
 	minimap = Minimap.new()
 	minimap.name = &"Minimap"
 	add_child(minimap)
+	still_overlay = StillOverlay.new()
+	still_overlay.name = &"StillOverlay"
+	add_child(still_overlay)
 
 
 func _on_hit_confirmed(victim: int, amount: float, head: bool, kill: bool) -> void:
