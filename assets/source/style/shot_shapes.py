@@ -14,6 +14,7 @@ import bpy as _bpy
 import math as _math
 import numpy as _np
 import random as _random
+import re as _re
 from mathutils import Vector as _V
 from mathutils.bvhtree import BVHTree as _BVH
 
@@ -220,9 +221,12 @@ def _hull(pts):
 # what is drawn, and cuts a part in two where that frees room for a player. A part only ever shrinks,
 # so nothing new gets blocked and no top rises.
 MOST = 7              # slants on one part
+BIG = 15.0            # m3: the decks, tanks and bins may take more cuts
 SPARE = 0.02          # m2: what may stick out of a part (a mirror, a bent rod)
 SLANTS = [(_math.cos(a), _math.sin(a)) for a in (_math.radians(d) for d in (15, 30, 45, 60, 75, 105, 120, 135, 150, 165, 195, 210, 225, 240, 255, 285, 300, 315, 330, 345))]
-BEVELS = _np.array([(c, 0.0, s) for (c, s) in SLANTS] + [(0.0, c, s) for (c, s) in SLANTS] + [(c, s, 0.0) for (c, s) in SLANTS if abs(abs(c) - abs(s)) < 0.01])
+BEVELS = _np.array([(c, 0.0, s) for (c, s) in SLANTS] + [(0.0, c, s) for (c, s) in SLANTS] + [(c, s, 0.0) for (c, s) in SLANTS if abs(abs(c) - abs(s)) < 0.01]
+                   + [(c * 0.7071, t * 0.7071, s) for (c, s) in ((_math.cos(_math.radians(e)), _math.sin(_math.radians(e))) for e in (20, 35, 50, 65, -35, -50)) for (c, t) in ((c, c), (c, -c), (-c, c), (-c, -c))])
+LOOK = _np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z], float)
 STAND = [(0.0, 0.0, 0.28), (0.28, 0.0, 0.0), (-0.28, 0.0, 0.0), (0.0, 0.28, 0.0), (0.0, -0.28, 0.0), (0.0, 0.0, -0.63)]
 
 
@@ -271,7 +275,7 @@ def _fitted(pts, Q, per, bevel=True):
             pts = cut
     if bevel:      # then the few slants that take off the most
         fars = [reach(n) for n in BEVELS]
-        for _ in range(MOST):
+        for _ in range(MOST if _volume(pts) < BIG else 2 * MOST):
             gain, k = max((max(p.dot(_V(n)) for p in pts) - f, k) for k, (n, f) in enumerate(zip(BEVELS, fars)))
             if gain < 0.06:
                 break
@@ -295,42 +299,59 @@ def _room(pts, parts, T, r, n=160):
         for o in STAND:
             c = _V(q) + _V(o)
             if c.z > 0.33 and all(T.find_nearest(c + _V((0, 0, u)), 0.325)[0] is None for u in (0.0, 0.17, 0.34)):
-                got += 1
+                # the inside of a closed silo or deck is nobody's room: some way out has to be open
+                got += sum(T.ray_cast(c, _V(m).normalized(), 60)[0] is None for m in LOOK if m[2] >= 0) > 1
                 break
     return box * got / (n * 3)
 
 
-def _split(pts, Q, per, T, r, deep=0):
+def _split(pts, Q, per, T, r, deep=0, tilt=()):
+    if not deep and _volume(pts) > BIG:      # a tilted deck is cut along its own sides too
+        tilt = [_V(pl[:3]) for pl in _planes(pts)]
     pts, Q = _fitted(pts, Q, per)
-    if deep > 2 or len(Q) < 200:
-        return [pts]
     v0, best = _volume(pts), None
+    if deep > (4 if v0 > BIG else 2) or len(Q) < 200:
+        return [pts]
     axes = [_V((1, 0, 0)), _V((0, 1, 0)), _V((0, 0, 1))]
-    for pl in _planes(pts):
-        n = _V(pl[:3])
-        if all(abs(n.dot(a)) < 0.97 for a in axes) and (abs(n.z) < 0.05 and len(axes) < 5):
+    for n in tilt:
+        if all(abs(n.dot(a)) < 0.995 for a in axes) and len(axes) < 6:
             axes.append(n)
     light = Q if len(Q) < 6000 else Q[:: len(Q) // 6000 + 1]
     lper = per * len(Q) / len(light)
+    spare = int(SPARE / lper) + 1
     for n in axes:
         a, b = min(p.dot(n) for p in pts), max(p.dot(n) for p in pts)
         if b - a < 0.3:
             continue
-        for k in range(1, 12):
-            at = a + (b - a) * k / 12
-            two = [_cut_off(pts, n, at), _cut_off(pts, -n, -at)]
-            if min(len(x) for x in two) < 4:
-                continue
-            two = [_fitted(x, light, lper, False)[0] for x in two]
-            v = sum(_volume(x) for x in two)
-            if best is None or v < best[0]:
-                best = (v, two)
+        N = 12
+        # each slab's size, quickly: the hull of its outermost drawn points
+        slot = _np.clip(((light @ _np.array(n) - a) / (b - a) * N).astype(int), 0, N - 1)
+        far = []
+        for i in range(N):
+            q = light[slot == i]
+            skip = min(len(q) - 1, spare)
+            far.append([] if len(q) < 2 * spare else [_V(q[k]) for k in {int(_np.argpartition(q @ m, len(q) - 1 - skip)[len(q) - 1 - skip]) for m in LOOK}])
+        slab = {}
+        for i in range(N):
+            for j in range(i + 1, N + 1):
+                got = [x for y in far[i:j] for x in y]
+                slab[(i, j)] = _volume(got) if len(got) > 5 else 0.0
+        for i in range(1, N):      # in two, or in three (a booth: backrest, table, backrest)
+            for cuts in [(0, i, N)] + [(0, i, j, N) for j in range(i + 1, N)]:
+                v = sum(slab[c] for c in zip(cuts, cuts[1:])) - slab[(0, N)] + 0.02 * v0 * (len(cuts) - 3)
+                if best is None or v < best[0]:
+                    best = (v, n, [a + (b - a) * c / N for c in cuts[1:-1]])
     if best is None:
         return [pts]
-    best = [_fitted(x, light, lper)[0] for x in best[1]]
-    if v0 - sum(_volume(x) for x in best) < max(0.04, 0.02 * v0) or _room(pts, best, T, r) < 0.03:
+    (_, n, ats) = best
+    best, rest = [], pts
+    for at in ats:
+        best.append(_cut_off(rest, n, at))
+        rest = _cut_off(rest, -n, -at) if len(rest) > 3 else []
+    best = [_fitted(x, light, lper)[0] for x in best + [rest] if len(x) > 3]
+    if v0 - sum(_volume(x) for x in best) < max(0.05, min(0.4, 0.03 * v0)) or _room(pts, best, T, r) < 0.03:
         return [pts]
-    return [y for x in best for y in _split(x, Q, per, T, r, deep + 1)]
+    return [y for x in best for y in _split(x, Q, per, T, r, deep + 1, tilt)]
 
 
 def fit_bodies(objs, only=None):
@@ -402,7 +423,7 @@ def fit_bodies(objs, only=None):
                 c.data = me
                 for home in o.users_collection:
                     home.objects.link(c)
-                c.name = "%s_%s-%s" % (base, "abcdefghijklmnop"[k], tail)
+                c.name = "%s_part%d-%s" % (base, k + 1, tail)      # the import scripts make one body of them again
             c["fitted"] = 1      # keep_collision reads it back from the last .blend: never shrink twice
     print("FITTED " + (", ".join(said) if said else "nothing"))
     return len(said)
@@ -423,6 +444,7 @@ def shot_shapes(objs, holes=()):
     T = _BVH.FromPolygons(V, F, epsilon=0.0)
     r = _random.Random(11)
     opened, parts, whole = [], [], []
+    seen = {}
     for o in cols:
         v, f = _world(o)
         mine = [(lo, hi) for (lo, hi) in holes if all(min(p[k] for p in v) < (lo[k] + hi[k]) / 2 < max(p[k] for p in v) for k in range(3))]
@@ -437,12 +459,15 @@ def shot_shapes(objs, holes=()):
             base, tail = o.name.rsplit("-", 1)
             o.name = "%s_OPEN-%s" % (base, tail)
             continue
-        free, deep = _opens(v, f, T, r)
+        seen.setdefault(_re.sub(r"_part\d+-", "-", o.name), []).append((o, v, f) + _opens(v, f, T, r))
+    for name, group in seen.items():      # the parts of one body open together
+        (free, deep) = (max(g[k] for g in group) for k in (3, 4))
         if free > GAP_SHARE or deep > DEEP_SHARE:
-            opened.append("%s %d/%d" % (o.name.split("-")[0], 100 * free, 100 * deep))
-            base, tail = o.name.rsplit("-", 1)
-            o.name = "%s_OPEN-%s" % (base, tail)
-            parts += [_planes([v[i] for g in isl for i in g]) for isl in _islands(v, f)]
+            opened.append("%s %d/%d" % (name.split("-")[0], 100 * free, 100 * deep))
+            for (o, v, f, _, _) in group:
+                base, tail = o.name.rsplit("-", 1)
+                o.name = "%s_OPEN-%s" % (base, tail)
+                parts += [_planes([v[i] for g in isl for i in g]) for isl in _islands(v, f)]
     if not opened:
         print("SHOTS none open of %d" % len(cols))
         return 0

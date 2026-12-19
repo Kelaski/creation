@@ -250,7 +250,7 @@ def close_backs(objs, eyes=None, looks=320, seed=7):
                                 mix = [sum(b[a] * vals[a][e] for a in range(3)) for e in range(len(vals[0]))]
                                 if hasattr(l[lay], "uv"):
                                     l[lay].uv = mix
-                                elif lay == keep:
+                                elif lay.name == "keep_n":
                                     l[lay] = -_V(mix)
                                 else:
                                     l[lay] = [min(1.0, max(0.0, x)) for x in mix]
@@ -428,7 +428,7 @@ def settle_fronts(objs, lim=0.0062):
                             mix = [sum(b[a] * vals[a][e] for a in range(3)) for e in range(len(vals[0]))]
                             if hasattr(l[lay], "uv"):
                                 l[lay].uv = mix
-                            elif lay == lay_n:
+                            elif lay.name == "keep_n":
                                 l[lay] = _V(mix)
                             else:
                                 l[lay] = [min(1.0, max(0.0, x)) for x in mix]
