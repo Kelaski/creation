@@ -3,7 +3,7 @@ prop_audit_check 55
 combat_check 51
 arena_contract_check 50
 view_model_motion_check 41
-zfight_check 40
+zfight_check 200
 building_route_check 34
 furniture_view_check 24
 art_audit_check 15

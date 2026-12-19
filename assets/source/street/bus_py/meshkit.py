@@ -153,7 +153,15 @@ def loft_rings(base, rings, mk, cap=True, sharp=40.0):
             bm.faces.new((a[i], a[j], b[j], b[i]))
     if cap:
         for (r, rv) in ((rings[0], R[0]), (rings[-1], R[-1])):
-            c = bm.verts.new(V3(tuple(sum(p[k] for p in r) / len(r) for k in range(3))))
+            c = Vector(V3(tuple(sum(p[k] for p in r) / len(r) for k in range(3))))
+            N = [(rv[i].co - c).cross(rv[(i + 1) % n].co - c) for i in range(n)]
+            m = sum(N, Vector())
+            if any(q.dot(m) < -1e-12 for q in N):     # a hollowed outline (an I-beam, a boot): a fan would fold
+                f = bm.faces.new(rv)
+                f.normal_update()
+                bmesh.ops.triangulate(bm, faces=[f], ngon_method="EAR_CLIP")
+                continue
+            c = bm.verts.new(c)
             for i in range(n):
                 bm.faces.new((rv[i], rv[(i + 1) % n], c))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
@@ -243,12 +251,42 @@ def isocut(bm, f, cand, raw=False):
                 bmesh.utils.face_split(fc, z[0], z[1])
             except ValueError:
                 pass
-    bmesh.ops.triangulate(bm, faces=[fc for fc in bm.faces if len(fc.verts) > 3])
+    bmesh.ops.triangulate(bm, faces=[fc for fc in bm.faces if len(fc.verts) > 3], ngon_method="EAR_CLIP")
     out = []
     for fc in bm.faces:
         if cand(fc) and all(v in val for v in fc.verts) and sum(val[v] for v in fc.verts) > 0:
             out.append(fc)
     return out
+
+
+def tri_flat(bm):
+    """Triangulates the many-sided faces so no triangle lies over another (Blender's own ways fold a few
+    over where a long winding outline nearly touches itself: two paints in one plane, which flickers)."""
+    from mathutils.geometry import delaunay_2d_cdt
+    bm.normal_update()
+    for fc in [x for x in bm.faces if len(x.verts) > 4]:
+        V = list(fc.verts)
+        n = fc.normal.copy()
+        u = n.orthogonal().normalized()
+        w = n.cross(u)
+        P = [Vector((v.co.dot(u), v.co.dot(w))) for v in V]
+        Q, _, F, oV, _, _ = delaunay_2d_cdt(P, [], [list(range(len(V)))], 1, 1e-7)
+        area = sum(abs((Q[f[1]] - Q[f[0]]).cross(Q[f[2]] - Q[f[0]])) / 2 for f in F)
+        if abs(area - fc.calc_area()) > 0.02 * area + 1e-7:
+            continue
+        h = V[0].co.dot(n)
+        at_ = [V[q[0]] if q else bm.verts.new(u * Q[i].x + w * Q[i].y + n * h) for i, q in enumerate(oV)]     # new: where the outline crosses itself
+        mi, sm = fc.material_index, fc.smooth
+        new = []
+        for f in F:
+            T = [at_[i] for i in f]
+            if len(set(T)) == 3 and bm.faces.get(T) is None:
+                x = bm.faces.new(T)
+                x.material_index, x.smooth = mi, sm
+                new.append(x)
+        bm.faces.remove(fc)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.triangulate(bm, faces=[x for x in bm.faces if len(x.verts) > 3], ngon_method="EAR_CLIP")
 
 
 def paint_rules(o, rules, inner=None):
@@ -266,15 +304,18 @@ def paint_rules(o, rules, inner=None):
         ok = {keys.index(a) for a in allow if a in keys}
         for fc in isocut(bm, f, lambda x: x.material_index in ok):
             fc.material_index = idx
+    bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges[:])
     # flat runs of one paint merge back into big faces: the detail stays where it shows
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.6), use_dissolve_boundaries=False,
                              verts=bm.verts[:], edges=bm.edges[:], delimit={"MATERIAL"})
     if inner is not None:   # the inside of a shell: seen only through the openings, gently curved runs merge too
         ii = keys.index(inner)
-        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7.0), use_dissolve_boundaries=False,
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(3.0), use_dissolve_boundaries=False,
                                  verts=list({v for fc in bm.faces if fc.material_index == ii for v in fc.verts}),
                                  edges=list({e for fc in bm.faces if fc.material_index == ii for e in fc.edges}), delimit={"MATERIAL"})
-    bmesh.ops.triangulate(bm, faces=[fc for fc in bm.faces if len(fc.verts) > 3])
+    tri_flat(bm)
+    bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges[:])   # a sliver has no direction: it shades as a crease
+    tri_flat(bm)
     bm.to_mesh(me)
     bm.free()
     me.shade_smooth()
@@ -286,12 +327,12 @@ def N3(p, k, o=0.0, kv=None):
     return noise.noise(Vector((p[0] * k + o, p[1] * kv - o, p[2] * k + o * 0.7)))
 
 
-def text_mesh(base, s, size, place, depth, mk, bold=0.0):
+def text_mesh(base, s, size, place, depth, mk, bold=0.0, res=2):
     """Lettering: s as a flat mesh, `size` tall, centered at u = v = 0; place(u, v, w) -> Godot
     point, w from 0 (bedded) to depth (proud)."""
     cu = bpy.data.curves.new("t", "FONT")
     cu.body = s
-    cu.resolution_u = 2
+    cu.resolution_u = res
     cu.align_x = "CENTER"
     cu.align_y = "CENTER"
     cu.offset = bold
@@ -326,7 +367,7 @@ def text_mesh(base, s, size, place, depth, mk, bold=0.0):
         t = next((g for e in f.edges for g in e.link_faces if g in caps), None)
         if t is not None and f.normal.dot(f.calc_center_median() - t.calc_center_median()) < 0:
             f.normal_flip()
-    return obj_from(base, bm, [mk], sharp=20)
+    return obj_from(base, bm, [mk], sharp=44)
 
 
 def cdt(outline, holes=()):

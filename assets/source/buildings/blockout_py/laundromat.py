@@ -104,6 +104,7 @@ empty("Stair6", (1.8, 4.0, 9.9))
 room(T, X1 - T, 0.0, 8.0, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "laundromat_detail.py").read())
+    hand_flush()
     finish_detail("laundromat")
 else:
     ground_floor(T, X1 - T, T, Z1 - T)

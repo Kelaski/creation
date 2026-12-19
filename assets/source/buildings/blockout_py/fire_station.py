@@ -79,6 +79,9 @@ slab("Roof", T, X1 - T, T, Z1 - T, 12.0, [(LA[0], LA[1], TW, S1), CORNER], mkey=
 ramp("FloorStairs1", "z", LA[0], LA[1], S0, S1, 0.0, 4.0)
 ramp("FloorStairs2", "z", LB[0], LB[1], S1, S0, 4.0, 8.0)
 ramp("FloorStairs3", "z", LA[0], LA[1], S0, S1, 8.0, 12.0)
+GUARDS = ((1.78, S0, S1, 0.0), (2.02, S1, S0, 4.0), (1.78, S0, S1, 8.0))      # guardrails up each flight's open side
+for _g in GUARDS:
+    stair_guard_col(*_g)
 box("WallRail", 1.85, 1.95, 4.0, 5.0, S0, S1, "inner")
 box("WallRail", 1.85, 1.95, 8.0, 9.0, S0, S1, "inner")
 box("WallRail", 1.85, 1.95, 12.0, 13.0, TW, S1, "inner")
@@ -110,6 +113,7 @@ empty("Sign", (8.4, 4.5, 0.0), 0.0)
 room(T, X1 - T, 0.0, 12.6, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "fire_station_detail.py").read())
+    hand_flush()
     finish_detail("fire_station")
 else:
     ground_floor(T, X1 - T, T, Z1 - T)

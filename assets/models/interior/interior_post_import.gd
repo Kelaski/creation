@@ -15,9 +15,15 @@ extends EditorScenePostImport
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_WALL: int = 2  ## Motor.L_WALL
 const L_SOLID: int = 16  ## Motor.L_SOLID
+const L_SHOT: int = 2048  ## Motor.L_SHOT
+const L_OPEN: int = 4096  ## Motor.L_OPEN
+const L_OPEN_FLOOR: int = 8192  ## Motor.L_OPEN_FLOOR
+const SHOT: String = "Shot"  ## the generators' bullet surface (assets/source/style/shot_shapes.py)
+const OPEN_MARK: String = "_OPEN"  ## ...and the mark on a body that lets shots by
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
+const Parts: GDScript = preload("res://assets/models/import_parts.gd")
 const CITY_PREFIX: String = "city_"
 const CITY_DIR: String = "res://assets/materials/city/"
 const FLAT_NAME: String = "vcol_flat"
@@ -25,6 +31,7 @@ const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 
 
 func _post_import(scene: Node) -> Object:
+	Parts.merge(scene)
 	_fix(scene)
 	return scene
 
@@ -40,6 +47,8 @@ func _fix(n: Node) -> void:
 		var key: String = String(n.get_parent().name) if on_mesh else String(body.name)
 		body.collision_layer = layer_for(key)
 		body.collision_mask = 0
+		if body.collision_layer == L_SHOT:
+			_both_sides(body)
 		if on_mesh:
 			body.name = "Collision"
 		if needs_no_wallrun(_shape_aabb(body)):
@@ -63,6 +72,10 @@ static func city_key(material_name: String) -> String:
 
 
 static func layer_for(mesh_name: String) -> int:
+	if mesh_name.begins_with(SHOT):
+		return L_SHOT
+	if mesh_name.contains(OPEN_MARK):
+		return L_OPEN_FLOOR if mesh_name.begins_with("Floor") or mesh_name.begins_with("Roof") else L_OPEN
 	if mesh_name.begins_with("Floor") or mesh_name.begins_with("Roof"):
 		return L_FLOOR
 	if mesh_name.begins_with("Ground"):
@@ -100,3 +113,11 @@ func _shape_aabb(body: StaticBody3D) -> AABB:
 		out = bb if first else out.merge(bb)
 		first = false
 	return out
+
+
+## The bullet surface stops shots from both sides: thin sheets and cut-open shells have no inner face.
+static func _both_sides(body: StaticBody3D) -> void:
+	for c: Node in body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		if cs != null and cs.shape is ConcavePolygonShape3D:
+			(cs.shape as ConcavePolygonShape3D).backface_collision = true

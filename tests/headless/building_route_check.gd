@@ -22,6 +22,7 @@ const REACH_Y: float = 1.0
 ## The walk starts this far in front of Stair0 (a decay route: on its first marker), moved by each
 ## of these (world X / Z) in turn: every walk must pass from all of them.
 const START_BACK: float = 3.0
+const START_NEAREST: float = 0.5
 const START_OFFSETS: Array[Vector3] = [Vector3.ZERO, Vector3(0.2, 0, 0), Vector3(-0.2, 0, 0), Vector3(0, 0, 0.2), Vector3(0, 0, -0.2)]
 ## The path follower: sub-points this far apart along each leg; one counts as passed within
 ## PASS_XZ of it, or once you are past it along the leg, either way within PASS_Y of its height
@@ -51,7 +52,7 @@ const PROBE_REACH: float = 0.6
 const LEDGE_MIN: float = 0.05
 const LEDGE_MAX: float = 2.0
 ## Faces a path can meet (players, the sky barrier and the border ring are not ledges).
-const PROBE_MASK: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID
+const PROBE_MASK: int = Motor.FLOORS | Motor.WALLS | Motor.L_DOOR | Motor.L_SOLID
 ## Rotated copies of the block (degrees about Y) that must walk too: small's buildings turn by 90.
 const YAWS: Array[float] = [90.0, 180.0, 270.0]
 ## The real small arena is walked too, set this far off so the test arena's own geometry at the
@@ -166,8 +167,9 @@ const CLUTTER_WALK: float = 3.0
 const CLUTTER_CASES: Array[Array] = [
 	# The diner's kitchen hood stack, on its roof by the front parapet (diner_detail.py HoodStack).
 	["Diner hood stack (roof)", Vector3(-25.4, 0.0, 6.68), Vector3(-23.45, 0.0, 6.68), Vector3(1, 0, 0), 0.28],
-	# The gas station's pylon sign on the street corner of its forecourt (gas_station_detail.py Pylon).
-	["GasStation pylon sign (forecourt)", Vector3(-9.45, 0.0, 7.4), Vector3(-9.45, 0.0, 9.35), Vector3(0, 0, 1), 0.14],
+	# The gas station's pylon sign on the street corner of its forecourt (hand_py/gas_station.py
+	# gs_pylon): straight at one pole, for a player fits between the two.
+	["GasStation pylon sign (forecourt)", Vector3(-10.05, 0.0, 7.4), Vector3(-10.05, 0.0, 9.35), Vector3(0, 0, 1), 0.09],
 ]
 
 
@@ -227,6 +229,19 @@ func walk_arena(root: Node, off: Vector3 = Vector3.ZERO) -> String:
 	return "" if walked > 0 else "no Building nodes"
 
 
+## Whether a standing player at p touches nothing but the ground.
+func _free(p: Vector3) -> bool:
+	var capsule: CapsuleShape3D = CapsuleShape3D.new()
+	capsule.radius = _p.motor.tuning.radius
+	capsule.height = _p.motor.tuning.stand_h - 0.3
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	q.shape = capsule
+	q.transform.origin = p + Vector3(0.0, 0.3 + capsule.height * 0.5, 0.0)
+	q.collision_mask = Motor.MASK_FULL
+	q.exclude = [_p.get_rid()]
+	return _p.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 ## Walks b's stair route in order, then its roof exit, from START_BACK short of Stair0 moved by
 ## `off`. "" when every leg is reached within LEG_SECONDS, otherwise the first leg that was not.
 func walk_building(b: Building, off: Vector3 = Vector3.ZERO) -> String:
@@ -243,7 +258,11 @@ func walk_building(b: Building, off: Vector3 = Vector3.ZERO) -> String:
 	var back: Vector3 = route[0] - route[1] if route.size() > 1 else -b.global_basis.z
 	back.y = 0.0
 	back = back.normalized()
-	await _place(route[0] + back * START_BACK + off + Vector3(0.0, 0.05, 0.0))
+	# Nearer when something stands there (the car wreck outside the diner): never start inside it.
+	var out: float = START_BACK
+	while out > START_NEAREST and not _free(route[0] + back * out + off):
+		out -= 0.25
+	await _place(route[0] + back * out + off + Vector3(0.0, 0.05, 0.0))
 	return await walk_legs(legs, route.size(), "Stair")
 
 

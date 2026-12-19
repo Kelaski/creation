@@ -159,12 +159,17 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 	return true
 
 
+## A straight way there and back: the engine's route one way can bow round something its way back doesn't.
 func _straight(a: Vector3, b: Vector3) -> bool:
+	return _direct(a, b) and _direct(b, a) and _clear(a, b)
+
+
+func _direct(a: Vector3, b: Vector3) -> bool:
 	var p: PackedVector3Array = nav.path(a, b)
 	var d: float = 0.0
 	for i: int in p.size() - 1:
 		d += p[i].distance_to(p[i + 1])
-	return p.size() > 1 and p[-1].distance_to(b) < 0.5 and d < a.distance_to(b) * 1.005 and _clear(a, b)
+	return p.size() > 1 and p[-1].distance_to(b) < 0.5 and d < a.distance_to(b) * 1.005
 
 
 ## Walkable ground, from the middle of the map outwards.

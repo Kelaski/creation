@@ -11,8 +11,8 @@ extends Node
 ## the engine to join them to the mesh.
 enum Stage { LOOK, SORT, JOIN, DONE }
 
-## Collision layers a robot can stand on or is stopped by (Motor.L_FLOOR | L_WALL | L_SOLID).
-const WORLD_MASK: int = 1 | 2 | 16
+## Collision layers a robot can stand on or is stopped by (Motor.FLOORS | WALLS | L_SOLID).
+const WORLD_MASK: int = 1 | 2 | 16 | 4096 | 8192
 
 ## Robot body the mesh is cut for (m): wider than the robots' collision capsule (Robot.BODY_RADIUS),
 ## so routes keep clear of the corners a capsule would catch on.

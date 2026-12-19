@@ -14,6 +14,9 @@ extends Node
 ## - "glass" (a pane): see-through and solid -- the wall's visible mesh is cut there (a ray through
 ##   the pane's middle meets none of it), the Glass_<model> mesh has the pane there, its material is
 ##   transparent, the Glass_ mesh casts no shadow, and the ray meets collision inside the wall.
+## - "boarded" (planks over a broken window, 2026-12-19-hitboxes): the wall's visible mesh is cut there,
+##   no body gets in (Motor.MASK_FULL is solid across it), and some shots (Combat.MASK_WALLS) pass
+##   between the boards while some meet one.
 ## Every enterable building has panes; every small-map building has holes (its blown walls).
 ##   tests/tools/run_headless.sh openings_check
 
@@ -47,7 +50,7 @@ const ROOM_DEPTH: float = 3.0
 ## room: the floor, a partition's end, furniture, the far wall. Not the hole's own wall or a stud
 ## standing in the hole (both inside the wall's thickness).
 const INSIDE: float = -0.01
-const L_FLOOR: int = 1  ## Motor.L_FLOOR (building floors and stairs)
+const L_FLOOR: int = Motor.FLOORS  ## building floors and stairs
 const MASK: int = 0xFFFF
 
 var _failed: int = 0
@@ -90,7 +93,7 @@ func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
 		var openings: Array = data.get("openings", []) as Array
 		var tris: Array[Array] = _meshes(b)  # [[TriangleMesh, Transform3D inverse, is_glass, MeshInstance3D]]
 		var all_tris: Array[Array] = _meshes(b, true)
-		var counts: Dictionary[String, int] = {"hole": 0, "open": 0, "glass": 0}
+		var counts: Dictionary[String, int] = {"hole": 0, "open": 0, "glass": 0, "boarded": 0}
 		var bad: PackedStringArray = []
 		var origin: Array = data["origin"] as Array
 		for rec: Array in openings:
@@ -99,14 +102,14 @@ func _check_arena(path: String, size: String, names: PackedStringArray) -> void:
 			if kind == "door":
 				continue  # GPF: doors are door_clearance_check's (a player sweep, not rays)
 			counts[kind] = counts.get(kind, 0) + 1
-			var why: String = _check_glass(space, tris, o) if kind == "glass" else _check_open(space, all_tris, o)
+			var why: String = _check_glass(space, tris, o) if kind == "glass" else _check_boarded(space, o) if kind == "boarded" else _check_open(space, all_tris, o)
 			if why != "":
 				bad.append("%s %s a %.2f..%.2f y %.2f..%.2f: %s" % [kind, _face(o), o[4], o[5], o[6], o[7], why])
 		for s: String in bad:
 			print("HIT %s: %s" % [name, s])
-		_check(bad.is_empty(), "%s: %d glass panes, %d holes, %d broken windows all as built (%d faults)" % [name, counts["glass"], counts["hole"], counts["open"], bad.size()])
+		_check(bad.is_empty(), "%s: %d glass panes, %d boarded, %d holes, %d broken windows all as built (%d faults)" % [name, counts["glass"], counts["boarded"], counts["hole"], counts["open"], bad.size()])
 		if name not in NO_GLASS:
-			_check(counts["glass"] > 0, "%s: has glass panes (%d)" % [name, counts["glass"]])
+			_check(counts["glass"] + counts["boarded"] > 0, "%s: has glass panes or boarded windows (%d, %d)" % [name, counts["glass"], counts["boarded"]])
 		if name in MUST_HOLE:
 			_check(counts["hole"] > 0, "%s: has real damage holes (%d)" % [name, counts["hole"]])
 		if name == "house_north":
@@ -237,6 +240,32 @@ func _check_glass(space: PhysicsDirectSpaceState3D, tris: Array[Array], o: Array
 	if not solid:
 		why.append("no collision")
 	return ", ".join(why)
+
+
+## Of a boarded window's points, how many may be open to a body: where a facade is torn open across
+## the window's corner (the laundromat's front, 20 x 20 cm), far too small for a player.
+const LEAKS_MAX: int = 4
+
+
+func _check_boarded(space: PhysicsDirectSpaceState3D, o: Array) -> String:
+	var t: float = float(o[8])
+	var through: int = 0
+	var leaks: int = 0
+	for i: int in GRID * 2:
+		for k: int in GRID * 2:
+			var a: float = lerpf(float(o[4]), float(o[5]), (i + 0.5) / (GRID * 2))
+			var y: float = lerpf(float(o[6]), float(o[7]), (k + 0.5) / (GRID * 2))
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_p(o, a, y, 0.15), _p(o, a, y, -t - 0.05), Combat.MASK_WALLS)
+			if space.intersect_ray(q).is_empty():
+				through += 1
+			q.collision_mask = Motor.MASK_FULL
+			if space.intersect_ray(q).is_empty():
+				leaks += 1
+	if leaks > LEAKS_MAX:
+		return "a body gets through at %d of %d points" % [leaks, GRID * GRID * 4]
+	if through < GRID or through > GRID * GRID * 4 - GRID:
+		return "%d of %d shots pass between the boards" % [through, GRID * GRID * 4]
+	return ""
 
 
 ## Every MeshInstance3D of the building's model (the furniture apart; everything with `all`) as a

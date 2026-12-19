@@ -36,7 +36,7 @@ const L_FLOOR: int = 1
 const L_WALL: int = 2
 const L_SOLID: int = 16
 const L_DOOR: int = 8  ## working doors (DoorSystem): solid leaves
-const COLLISION: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID
+const COLLISION: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | Motor.L_OPEN | Motor.L_OPEN_FLOOR
 ## Private layer for the audit's own per-piece bodies.
 const L_PIECE: int = 1 << 19
 const WELD: float = 1000.0  ## vertices within 1 mm are one
@@ -60,6 +60,7 @@ const FIXTURE_WORDS: PackedStringArray = ["lamp", "bulb", "light", "neon", "tube
 ## is +Z; the others' fronts, the carriers' readable sides and the mailbox's door, are -Z).
 const FRONTED: Dictionary = {
 	"res://props/street/bench.tscn": Vector3(0, 0, -1),
+	"res://props/street/bench_b.tscn": Vector3(0, 0, -1),
 	"res://props/street/bus_stop.tscn": Vector3(0, 0, 1),
 	"res://props/street/news_box.tscn": Vector3(0, 0, -1),
 	"res://props/buildings/signs/mailbox.tscn": Vector3(0, 0, -1),
@@ -437,7 +438,7 @@ func _grounding() -> void:
 					queue.append(j)
 	var floating: Array[int] = []
 	for i: int in n:
-		if grounded[i] == 0:
+		if grounded[i] == 0 and not _is_leaf(i):
 			floating.append(i)
 	_grounded = grounded
 	print("INFO grounding: %d pieces, %d roots on collision, %d held up (%d ms)" % [n, roots, n - floating.size(), Time.get_ticks_msec() - t0])
@@ -521,6 +522,9 @@ const RESTING_RIM: float = 0.02
 const RESTING_BALANCE: float = 0.25
 ## A flat piece this many times longer than wide must be held about its middle along its length.
 const RESTING_LONGISH: float = 1.5
+## Flaps of open cardboard boxes stick out level from the fold that holds them, and the boxes have no
+## collision (small props). Grounding still checks that they touch something held up.
+const FLAPPED: PackedStringArray = ["SM_cardboard_pile"]
 
 
 func _resting() -> void:
@@ -539,6 +543,8 @@ func _resting() -> void:
 
 
 func _lies_flat(i: int) -> bool:
+	if _is_leaf(i) or FLAPPED.has(_owner[i].get_file()):
+		return false
 	var d: Array = _dims(i)
 	return absf((d[3] as Vector3).y) >= RESTING_LEVEL and float(d[0]) <= RESTING_THICK and float(d[1]) >= RESTING_LONG and float(d[2]) >= RESTING_WIDE
 
@@ -838,24 +844,42 @@ func _drop_from(start: int) -> void:
 
 # --- solid_look --------------------------------------------------------------------------------
 
-## [normal, u, v] of a piece's largest triangle: u along its shortest edge (a box face's triangle
-## is half a quad, so its longest edge is the quad's diagonal and its short legs are the face's
-## own edges: framing by the diagonal set the sample grid off the panel), v across it.
+## [normal, u, v] of a piece's largest triangle: u along whichever of its edges gives the piece the
+## smallest face (a box face's triangle is half a quad, and framing by the quad's diagonal set the
+## sample grid off the panel; a long channel or angle has no square-cornered triangle at all, so its
+## shortest edge runs aslant and made a 12 cm bar read as a 1 m wide panel), v across it.
 func _frame(i: int) -> Array:
+	if not _frames.has(i):
+		_frames[i] = _find_frame(i)
+	return _frames[i]
+
+
+func _find_frame(i: int) -> Array:
 	var t: PackedVector3Array = _tris[i]
 	var best: float = -1.0
 	var n: Vector3 = Vector3.UP
 	var u: Vector3 = Vector3.RIGHT
+	var edges: PackedVector3Array = PackedVector3Array()
 	for k: int in range(0, t.size(), 3):
 		var cr: Vector3 = (t[k + 1] - t[k]).cross(t[k + 2] - t[k])
 		if cr.length() > best:
 			best = cr.length()
 			n = cr.normalized()
-			var e: Vector3 = t[k + 1] - t[k]
-			for f: Vector3 in [t[k + 2] - t[k + 1], t[k] - t[k + 2]]:
-				if f.length() < e.length():
-					e = f
-			u = e.normalized()
+			edges = PackedVector3Array([t[k + 1] - t[k], t[k + 2] - t[k + 1], t[k] - t[k + 2]])
+	var least: float = INF
+	for e: Vector3 in edges:
+		var a: Vector3 = e.normalized()
+		var b: Vector3 = n.cross(a)
+		var lo: Vector2 = Vector2(INF, INF)
+		var hi: Vector2 = -lo
+		for p: Vector3 in _verts[i]:
+			var q: Vector2 = Vector2(p.dot(a), p.dot(b))
+			lo = lo.min(q)
+			hi = hi.max(q)
+		var area: float = (hi.x - lo.x) * (hi.y - lo.y)
+		if area < least * 0.999:
+			least = area
+			u = a
 	return [n, u, n.cross(u).normalized()]
 
 
@@ -881,11 +905,13 @@ func _dims(i: int) -> Array:
 const GRID_CELL: float = 2.0
 var _grid: Dictionary = {}
 var _direct_backed: Dictionary = {}
+var _frames: Dictionary = {}
 
 
 func _forget_pieces() -> void:
 	_grid = {}
 	_direct_backed = {}
+	_frames = {}
 
 
 func _cells(b: AABB) -> Array[Vector3i]:
@@ -1016,7 +1042,32 @@ func _is_panel(i: int) -> bool:
 		if words.contains(w):
 			return false
 	var d: Array = _dims(i)
-	return float(d[0]) <= BLOCK_THICK and float(d[1]) > PANEL_LONG and float(d[2]) > PANEL_WIDE
+	if float(d[0]) > BLOCK_THICK or float(d[1]) <= PANEL_LONG or float(d[2]) <= PANEL_WIDE:
+		return false
+	return _skin_area(i) >= PANEL_FILL * float(d[1]) * float(d[2])
+
+
+## A panel's triangles cover at least this share of its length x width (one side of a sheet is 1.0,
+## a solid board 2.0). A bent rod or a cable only spans such a frame: there is nothing to walk into.
+const PANEL_FILL: float = 0.5
+
+
+func _skin_area(i: int) -> float:
+	var t: PackedVector3Array = _tris[i]
+	var area: float = 0.0
+	for k: int in range(0, t.size(), 3):
+		area += (t[k + 1] - t[k]).cross(t[k + 2] - t[k]).length() * 0.5
+	return area
+
+
+## Single leaves of a crown: joined into one mesh with their tree, they touch each other by chance.
+const LEAFY: PackedStringArray = ["SM_tree", "SM_tree_b", "SM_tree_c", "SM_fallen_tree"]
+const LEAF_SIZE: float = 0.35
+const LEAF_TRIS: int = 24
+
+
+func _is_leaf(i: int) -> bool:
+	return LEAFY.has(_owner[i].get_file()) and _box[i].get_longest_axis_size() <= LEAF_SIZE and _tris[i].size() <= LEAF_TRIS * 3
 
 
 ## Scenes ruled walk-through (no collision by design): the school desk is clutter (interior kit
@@ -1217,6 +1268,10 @@ func _inside(i: int, p: Vector3) -> bool:
 	return n % 2 == 1
 
 
+## A lamp inside its prop's solid case sits this close to its own glowing piece.
+const LAMP_IN_CASE: float = 0.12
+
+
 ## The fault with light l, or "" when it comes from a fixture.
 func _light_fault(l: Light3D) -> String:
 	var p: Vector3 = l.global_position
@@ -1224,6 +1279,7 @@ func _light_fault(l: Light3D) -> String:
 	var why: String = "no fixture piece within %.1f m" % FIXTURE_NEAR
 	var near_box: AABB = AABB(p, Vector3.ZERO).grow(FIXTURE_NEAR)
 	var ok: bool = false
+	var nearest: float = INF  ## distance to the closest fixture piece it may come from
 	for i: int in _tris.size():
 		if not _box[i].intersects(near_box) or not _is_fixture(i):
 			continue
@@ -1232,7 +1288,8 @@ func _light_fault(l: Light3D) -> String:
 			continue
 		if _inside(i, p) or (p - (c[1] as Vector3)).dot(c[2] as Vector3) >= -0.005:
 			ok = true
-			break
+			nearest = minf(nearest, float(c[0]))
+			continue
 		if float(c[0]) < best:
 			best = float(c[0])
 			why = "behind its nearest fixture %s (%.2f m, on the side it does not face)" % [_owner[i], best]
@@ -1254,7 +1311,9 @@ func _light_fault(l: Light3D) -> String:
 	var inwall: Array[Dictionary] = _space.intersect_point(pq, 4)
 	for hit: Dictionary in inwall:
 		# A lamp post's light stands in its lantern, which the post's own collision hull covers.
-		if l is LanternLight and l.get_parent().is_ancestor_of(hit["collider"] as Node):
+		# So does a lamp inside a furniture case (a fridge's bulb behind its door): at its own bulb,
+		# and only the prop's own collision may cover it.
+		if l.get_parent().is_ancestor_of(hit["collider"] as Node) and (l is LanternLight or nearest <= LAMP_IN_CASE):
 			continue
 		return "inside collision %s" % (hit["collider"] as Node).name
 	return ""

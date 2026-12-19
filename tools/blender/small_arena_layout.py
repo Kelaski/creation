@@ -99,35 +99,35 @@ PROPS = [
     ("CarWreckWestA", "car_wreck", -29.5, 0, -0.8, 105), ("CarWreckWestB", "car_b", -26.0, 0, 1.6, 60), ("CarWreckWestC", "car_c", -32.4, 0, 3.4, 168),
     ("TankerWreck", "tanker_wreck", -5.6, 0, -27.3, 98), ("FallenTree", "fallen_tree", -2.5, 0, 28.5, 90),
     # parked at the curb
-    ("CarCurbMain", "car_c", 10.5, 0, 1.9, 90), ("CarCurbFire", "car_wreck_dead", -14.5, 0, -1.9, 90),
+    ("CarCurbMain", "car_c", 10.5, 0, 1.9, 90), ("CarCurbFire", "car_wreck_b", -14.5, 0, -1.9, 90),
     ("CarCurbMillN", "car_a", -0.6, 0, -14.0, 0), ("CarCurbMillS", "car_b", -4.4, 0, 13.5, 180),
     # the shelter set back on the paving between the laundromat and the cinema (the sidewalk stays
     # clear), benches and news boxes on the sidewalks (fronts to the road)
     ("BusStop", "bus_stop", 13.0, 0, -6.95, 0),
-    ("BenchMainN", "bench", -12.6, 0, -5.2, 180), ("BenchMainS", "bench", 6.5, 0, 5.2, 0), ("BenchMainW", "bench", -18.0, 0, 5.2, 0),
-    ("BenchMillN", "bench", -7.7, 0, -10.0, -90), ("BenchMillS", "bench", 2.7, 0, 9.5, 90),
+    ("BenchMainN", "bench", -12.6, 0, -5.2, 180), ("BenchMainS", "bench_b", 6.5, 0, 5.2, 0), ("BenchMainW", "bench", -18.0, 0, 5.2, 0),
+    ("BenchMillN", "bench_b", -7.7, 0, -10.0, -90), ("BenchMillS", "bench", 2.7, 0, 9.5, 90),
     ("NewsBoxA", "news_box", 2.75, 0, -9.6, 90), ("NewsBoxB", "news_box", -7.75, 0, 9.8, -90), ("NewsBoxC", "news_box", 17.2, 0, -5.25, 180),
     ("YieldE", "yield_sign", 4.5, 0, -3.8, -90), ("YieldW", "yield_sign", -9.5, 0, 3.8, 90),
     ("YieldS", "yield_sign", 1.3, 0, 7.0, 180), ("YieldN", "yield_sign", -6.3, 0, -7.0, 0),   # on each entry's right, before the ring
-    ("HydrantA", "hydrant", -11.0, 0, -3.9, 180), ("HydrantB", "hydrant", 13.6, 0, 3.9, 0), ("HydrantC", "hydrant", 21.0, 0, 3.9, 0), ("HydrantD", "hydrant", -21.0, 0, -3.9, 180),
+    ("HydrantA", "hydrant_b", -11.0, 0, -3.9, 180), ("HydrantB", "hydrant", 13.6, 0, 3.9, 0), ("HydrantC", "hydrant_b", 21.0, 0, 3.9, 0), ("HydrantD", "hydrant", -21.0, 0, -3.9, 180),
     ("TrashA", "trash_can", 3.0, 0, -5.2, 0), ("TrashB", "trash_can", -8.0, 0, 5.2, 0), ("TrashC", "trash_can", 15.4, 0, 5.2, 0), ("TrashD", "trash_can", -15.0, 0, -5.2, 0),
     # the drill yard behind the fire station: a concrete drill pad along the back wall with the two
     # practice hydrants (outlets to the yard) and the station's dumpster square to the wall; the
     # burn car out on the dirt past the pad
-    ("CarDrill", "car_wreck_dead", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster", -15.2, 0, -19.15, 0), ("HydrantDrillA", "hydrant", -19.5, 0, -21.8, 0),
+    ("CarDrill", "car_wreck_c", -22.5, 0, -27.0, 20), ("DumpsterDrill", "dumpster_c", -15.2, 0, -19.15, 0), ("HydrantDrillA", "hydrant", -19.5, 0, -21.8, 0),
     ("HydrantDrillB", "hydrant", -23.5, 0, -21.8, 0), ("TreeDrill", "tree", -13.0, 0, -23.0, 40), ("CarNorth", "car_b", -14.6, 0, -30.2, 62),
-    ("RockNorth", "rock", -10.6, 0, -30.8, 30), ("TreeNorth", "tree", -15.0, 0, -33.0, 200),
+    ("RockNorth", "rock", -10.6, 0, -30.8, 30), ("TreeNorth", "tree_b", -15.0, 0, -33.0, 200),
     # the alley behind the laundromat and the cinema, the overgrown lot
-    ("DumpsterLaundry", "dumpster", 3.9, 0, -22.95, 0), ("CarAlley", "car_wreck_dead", 7.4, 0, -22.6, 80), ("DumpsterCinema", "dumpster", 22.9, 0, -22.95, 0),
-    ("TreeLotA", "tree", 13.6, 0, -28.0, 0), ("TreeLotB", "tree", 23.6, 0, -27.6, 130), ("TreeLotC", "tree", 29.0, 0, -22.6, 250),
+    ("DumpsterLaundry", "dumpster_b", 3.9, 0, -22.95, 0), ("CarAlley", "car_wreck_dead", 7.4, 0, -22.6, 80), ("DumpsterCinema", "dumpster", 22.9, 0, -22.95, 0),
+    ("TreeLotA", "tree", 13.6, 0, -28.0, 0), ("TreeLotB", "tree_c", 23.6, 0, -27.6, 130), ("TreeLotC", "tree_b", 29.0, 0, -22.6, 250),
     ("BushLotA", "bush", 16.4, 0, -30.2, 0), ("BushLotB", "bush", 27.0, 0, -26.2, 90), ("RockLot", "rock", 21.4, 0, -29.6, 70), ("ShrubLot", "shrub", 30.5, 0, -19.5, 0),
     # the scrap lot behind the diner, the dumpster by the garage
-    ("ScrapA", "scrap_pile", -34.0, 0, 8.4, 5), ("ScrapB", "scrap_pile", -29.0, 0, 15.6, 95), ("CarScrap", "car_wreck_dead", -22.8, 0, 25.8, 130),
-    ("DumpsterGarage", "dumpster", -20.5, 0, 21.6, 90), ("TreeScrap", "tree", -34.6, 0, 14.2, 300),
+    ("ScrapA", "scrap_pile", -34.0, 0, 8.4, 5), ("ScrapB", "scrap_pile", -29.0, 0, 15.6, 95), ("CarScrap", "car_wreck_b", -22.8, 0, 25.8, 130),
+    ("DumpsterGarage", "dumpster_c", -20.5, 0, 21.6, 90), ("TreeScrap", "tree_c", -34.6, 0, 14.2, 300),
     # the motel: the dry pool in its court, dumpsters behind it, the south-east corner
-    ("PoolDry", "pool_dry", POOL[0], 0, POOL[1], 0), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster", 12.1, 0, 25.3, 172),
-    ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
-    ("TreeSouth", "tree", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
+    ("PoolDry", "pool_dry", POOL[0], 0, POOL[1], 0), ("DumpsterMotelA", "dumpster", 9.5, 0, 25.0, 180), ("DumpsterMotelB", "dumpster_b", 12.1, 0, 25.3, 172),
+    ("CarMotel", "car_c", 27.4, 0, 20.6, 150), ("TreeMotel", "tree_b", 19.5, 0, 29.0, 80), ("BushMotel", "bush", 30.0, 0, 21.0, 0), ("TreeEast", "tree", 32.5, 0, 8.0, 160),
+    ("TreeSouth", "tree_c", -9.5, 0, 31.5, 20), ("BushSouth", "bush", 5.5, 0, 33.0, 0), ("RockSouth", "rock", -14.0, 0, 30.5, 110),
 ]
 # ---- the wall's inner edge (keter 2026-12-11: "the inner edge around the small map needs some
 # more stuff as it feels quite empty"). The town's back lots run along the inside of the wall
@@ -159,7 +159,7 @@ PROPS += [
 ]
 # Street furniture stands on the sidewalk's flat top (0.15 m: the band 3.45 .. 5.55 m from a road's
 # center line, clear of both curb bevels), never sunk to the Floor (street_pads_check).
-FURNITURE = ("bench", "news_box", "hydrant", "trash_can", "bus_stop", "yield_sign")
+FURNITURE = ("bench", "bench_b", "news_box", "hydrant", "hydrant_b", "trash_can", "bus_stop", "yield_sign")
 def walk_y(x, z):
     dx, dz = abs(x + 2.5), abs(z)
     if dx < 3.0 or dz < 3.0 or math.hypot(dx, dz) < 6.8:   # a road, or the roundabout's ring

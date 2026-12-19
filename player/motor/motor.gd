@@ -25,7 +25,15 @@ const L_BORDER: int = 128
 ## Labeled rooms and open windows (BuildingLabels, Area3Ds): only the motor's own queries see them.
 const L_INTERIOR: int = 256
 const L_WINDOW: int = 512
-const MASK_FULL: int = L_FLOOR | L_WALL | L_DOOR | L_SOLID | L_SKY  ## players never collide with players (nor the border ring: see L_BORDER)
+## Hitboxes (docs/decisions/2026-12-19-hitboxes.md). A model whose simple collision covers gaps you
+## can see through has that collision on L_OPEN (a wall or furniture) or L_OPEN_FLOOR, which stop
+## bodies only, and its drawn surface on L_SHOT, which stops shots only.
+const L_SHOT: int = 2048  ## bit 1024 is Ragdoll.LAYER
+const L_OPEN: int = 4096
+const L_OPEN_FLOOR: int = 8192
+const WALLS: int = L_WALL | L_OPEN  ## every wall and piece of furniture a body meets
+const FLOORS: int = L_FLOOR | L_OPEN_FLOOR  ## every floor and roof a body meets
+const MASK_FULL: int = FLOORS | WALLS | L_DOOR | L_SOLID | L_SKY  ## players never collide with players (nor the border ring: see L_BORDER)
 const BORDER_EPS: float = 0.0001  ## a move ending this close outside the border circle is held on it without counting as contact
 const OOB_Y: float = -25.0
 ## A wall run stops dead on hitting a face turned back against the run by more than this (dot of

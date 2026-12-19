@@ -26,8 +26,9 @@ extends "res://tests/headless/building_route_check.gd"
 const CELL: float = 0.25
 const STEP: float = 0.35
 const LIFT: float = 0.3
-## A room's spots are the ones within BAND of its storey.
-const BAND: float = 0.45
+## A room's spots are the ones within BAND of its storey: no higher than a step, so a low bed or sofa
+## is furniture and not floor.
+const BAND: float = STEP
 const OUTSIDE: float = 2.5
 const MIN_CELLS: int = 8
 const MAX_LAYERS: int = 8
@@ -44,8 +45,8 @@ const STUCK_SECONDS: float = 3.0
 ## After a drop the walk picks the path up at its nearest spot within this (the landing scatters).
 const DROP_PICKUP: float = 1.5
 const WALK_SECONDS: float = 90.0
-const MASK_GROUND: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID
-const MASK_BODY: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_DOOR | Motor.L_SOLID
+const MASK_GROUND: int = Motor.FLOORS | Motor.WALLS | Motor.L_SOLID
+const MASK_BODY: int = Motor.FLOORS | Motor.WALLS | Motor.L_DOOR | Motor.L_SOLID
 const LOCKERS: PackedScene = preload("res://props/interior/lockers.tscn")
 
 ## The highest drop a drop-only room may need on its way out: one storey (4 m floor to floor, plus

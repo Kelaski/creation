@@ -75,7 +75,7 @@ func tick_stuck(delta: float) -> void:
 		var p: Player = _c.player_of(id)
 		var ph: PhantomAbility = p.slots.active as PhantomAbility
 		if ph == null or not _c.is_alive(p) or not p.slots.phase_stuck \
-				or not p.motor.probe().overlaps(Motor.L_WALL | Motor.L_DOOR):
+				or not p.motor.probe().overlaps(Motor.WALLS | Motor.L_DOOR):
 			_stuck.erase(id)
 			continue
 		var s: Array = _stuck.get(id, [0.0, 0.0])

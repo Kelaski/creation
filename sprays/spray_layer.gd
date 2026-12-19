@@ -9,7 +9,7 @@ extends Node3D
 ## match.
 
 const SPRAY_ACTION: StringName = PlayerInput.SPRAY_ACTION
-const SURFACES: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID  ## not doors (they move) nor the sky
+const SURFACES: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID | Motor.L_SHOT  ## not doors (they move) nor the sky
 const SLACK: float = 0.75  ## extra reach the host allows: its copy of the player lags a little
 
 @export var combat: Combat

@@ -30,6 +30,7 @@ static func apply(root: Node3D, width: float, board_color: Color, text_color: Co
 	var model: Node3D = root.find_child("Model", false, false) as Node3D
 	if model != null:
 		model.scale = Vector3(w / model_width, 1.0, 1.0)
+		_place_lamps(root, w / model_width)
 		var board: MeshInstance3D = model.find_child("Board", true, false) as MeshInstance3D
 		if board != null:
 			var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -64,6 +65,7 @@ static func apply_fitted(root: Node3D, width: float, model_width: float, face: V
 	var model: Node3D = root.find_child("Model", false, false) as Node3D
 	if model != null:
 		model.scale = Vector3(k, 1.0, 1.0)
+		_place_lamps(root, k)
 		var board: MeshInstance3D = model.find_child("Board", true, false) as MeshInstance3D
 		if board != null:
 			var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -95,6 +97,18 @@ static func apply_fitted(root: Node3D, width: float, model_width: float, face: V
 	var sub: Label3D = _label(root, "Subline", sub_text, maxi(int(sub_m / PIXEL_SIZE), 1), top - total + sub_h / 2.0, inner.x, board_color, text_color)
 	sub.autowrap_mode = TextServer.AUTOWRAP_OFF
 	sub.visible = has_sub
+
+
+## Keeps the lights under the `Lamps` child inside the model's bulbs when the width stretches it.
+static func _place_lamps(root: Node3D, k: float) -> void:
+	var lamps: Node = root.get_node_or_null(^"Lamps")
+	if lamps == null:
+		return
+	for c: Node in lamps.get_children():
+		var lamp: Node3D = c as Node3D
+		if not lamp.has_meta(&"built_x"):
+			lamp.set_meta(&"built_x", lamp.position.x)
+		lamp.position.x = (lamp.get_meta(&"built_x") as float) * k
 
 
 ## The headline as one line, and every way to break it at a space into two or three lines.
@@ -154,7 +168,7 @@ static func _label(root: Node3D, label_name: String, text: String, font_px: int,
 	l.outline_size = maxi(font_px / 10, 4)
 	l.modulate = text_color
 	l.outline_modulate = board_color.darkened(0.55)
-	l.shaded = false
+	l.shaded = true  # lit by the board's own lamps: painted letters do not glow
 	l.double_sided = false
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

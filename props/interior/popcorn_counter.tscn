@@ -5,3 +5,33 @@
 [node name="popcorn_counter" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="HeapLamp" type="OmniLight3D" parent="." groups=["tod_interior"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 1.54, -0.08)
+light_color = Color(1, 0.82, 0.55, 1)
+light_energy = 0.8
+light_specular = 0.2
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 5.0
+omni_range = 0.9
+
+[node name="CaseTube" type="OmniLight3D" parent="." groups=["tod_interior"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.47, 0.79, -0.27)
+light_color = Color(0.9, 0.96, 1, 1)
+light_energy = 0.45
+light_specular = 0.2
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 5.0
+omni_range = 0.8
+
+[node name="MarqueeGlow" type="OmniLight3D" parent="." groups=["tod_interior"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 1.79, -0.14)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 0.6
+light_specular = 0.2
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 5.0
+omni_range = 1.8

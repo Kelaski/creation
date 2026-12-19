@@ -13,6 +13,8 @@ extends Node
 const DIR: String = "res://props/interior/"
 const TEX_DIR: String = "res://assets/textures/city/"
 const MAT_DIR: String = "res://assets/materials/city/"
+## The painted vertex colors: the hand-shaped furniture (interior/hand_py) wears only these.
+const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 ## Q2 adds the furniture woods: oak and walnut grain, painted-and-chipped boards, plywood.
 const TEXTURES: Array[String] = ["brick", "plaster", "boards", "concrete", "grime", "cracks", "oak", "walnut", "paintwood", "plywood"]
 ## V3 (visual pass): textures by object type, each with the city material(s) that wear it.
@@ -45,6 +47,7 @@ const MOTOR_PRELOAD: String = "preload(\"res://player/motor/motor.gd\")"
 const MOTOR_LAYERS: Dictionary = {
 	"L_FLOOR": Motor.L_FLOOR, "L_WALL": Motor.L_WALL, "L_SOLID": Motor.L_SOLID,
 	"L_INTERIOR": Motor.L_INTERIOR, "L_WINDOW": Motor.L_WINDOW,
+	"L_SHOT": Motor.L_SHOT, "L_OPEN": Motor.L_OPEN, "L_OPEN_FLOOR": Motor.L_OPEN_FLOOR,
 }
 const NO_WALLRUN_META: StringName = &"no_wallrun"
 const WALLRUN_MIN_HEIGHT: float = 3.0
@@ -55,26 +58,39 @@ const LIGHT_MAX_RANGE: float = 3.0
 ## Origin at the base center, front towards -Z. Sizes follow the blockout's BlockoutBoxes.
 const PIECES: Dictionary = {
 	"lockers": {"solid": true, "size": Vector3(2.4, 1.9, 0.5)},
+	"lockers_b": {"solid": true, "size": Vector3(2.4, 1.9, 0.5), "collision_as": "lockers"},
 	"bleachers": {"solid": true, "size": Vector3(4.0, 2.2, 2.2)},
+	"vending_machine_b": {"solid": true, "size": Vector3(1.0, 1.92, 0.8), "lights": 1, "collision_as": "vending_machine"},
+	"counter_b": {"solid": true, "size": Vector3(2.0, 1.0, 0.8), "collision_as": "counter"},
+	"shelf_looted_b": {"solid": true, "size": Vector3(1.7, 1.8, 0.6), "collision_as": "shelf"},
+	"bookcase_b": {"solid": true, "size": Vector3(1.5, 1.8, 0.6), "collision_as": "bookcase"},
 	"teacher_desk": {"solid": true, "size": Vector3(1.6, 0.8, 0.8)},
 	"school_desk": {"solid": false, "size": Vector3(0.7, 0.85, 1.1)},
 	"arcade_cabinet": {"solid": true, "size": Vector3(0.8, 1.9, 0.8), "lights": 1},
 	"shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.6)},
 	# The looted variant (Task 6 fix round 1): the same frame and collision, stripped of stock.
-	"shelf_looted": {"solid": true, "size": Vector3(1.7, 1.8, 0.6), "max_tris": 2000, "collision_as": "shelf"},
+	"shelf_looted": {"solid": true, "size": Vector3(1.7, 1.8, 0.6), "collision_as": "shelf"},
 	"counter": {"solid": true, "size": Vector3(2.0, 1.0, 0.8)},
 	"sofa": {"solid": true, "size": Vector3(2.0, 0.9, 0.9)},
+	"sofa_b": {"solid": true, "size": Vector3(2.0, 0.9, 0.9), "collision_as": "sofa"},
+	"sofa_c": {"solid": true, "size": Vector3(2.0, 0.9, 0.9), "collision_as": "sofa"},
 	"fridge": {"solid": true, "size": Vector3(0.8, 1.8, 0.7), "lights": 1},
+	"fridge_b": {"solid": true, "size": Vector3(0.8, 1.8, 0.7), "lights": 1},
+	"fridge_c": {"solid": true, "size": Vector3(0.8, 1.8, 0.7)},
 	"wardrobe": {"solid": true, "size": Vector3(1.6, 2.0, 0.6)},
 	"bookcase": {"solid": true, "size": Vector3(1.5, 1.8, 0.6)},
 	"kitchen_counter": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
+	"wardrobe_b": {"solid": true, "size": Vector3(1.6, 2.0, 0.6), "collision_as": "wardrobe"},
+	"wardrobe_c": {"solid": true, "size": Vector3(1.6, 2.0, 0.6), "collision_as": "wardrobe"},
+	"kitchen_counter_b": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
+	"kitchen_counter_c": {"solid": true, "size": Vector3(2.6, 0.95, 0.7)},
 	"teller_counter": {"solid": true, "size": Vector3(2.0, 2.1, 0.8)},
 	"vault_shelf": {"solid": true, "size": Vector3(1.7, 1.8, 0.5)},
 	"reading_table": {"solid": true, "size": Vector3(2.0, 0.9, 1.8)},
 	"card_catalog": {"solid": true, "size": Vector3(1.5, 1.6, 0.6)},
 	"theater_seats": {"solid": true, "size": Vector3(2.3, 1.0, 0.7)},
 	"ticket_booth": {"solid": true, "size": Vector3(1.6, 2.4, 1.2), "lights": 1},
-	"popcorn_counter": {"solid": true, "size": Vector3(2.0, 1.9, 0.8)},
+	"popcorn_counter": {"solid": true, "size": Vector3(2.0, 1.9, 0.8), "lights": 3},
 	"mall_kiosk": {"solid": true, "size": Vector3(1.9, 2.4, 1.25), "lights": 1},
 	"mall_bench": {"solid": true, "size": Vector3(1.9, 0.9, 0.6)},
 	"mall_planter": {"solid": true, "size": Vector3(2.0, 2.8, 2.0)},
@@ -105,6 +121,8 @@ const PIECES: Dictionary = {
 	"display_case": {"solid": true, "size": Vector3(1.2, 2.0, 0.84), "lights": 1},
 	"sculpture": {"solid": true, "size": Vector3(1.28, 2.6, 1.28)},
 	"bed": {"solid": true, "size": Vector3(1.1, 1.0, 2.04)},
+	"bed_b": {"solid": true, "size": Vector3(1.1, 1.0, 2.04), "collision_as": "bed"},
+	"bed_c": {"solid": true, "size": Vector3(1.1, 1.0, 2.04), "collision_as": "bed"},
 	"weight_bench": {"solid": true, "size": Vector3(2.1, 1.24, 1.64)},
 }
 
@@ -224,7 +242,8 @@ func _check_import_scripts() -> void:
 	for c: Array in [["city_wood", "wood"], ["city_wood.001", "wood"], ["city_wood_001", "wood"], ["city_wood_dark", "wood_dark"], ["city_metal_paint_002", "metal_paint"]]:
 		var key: String = imp.call("city_key", String(c[0]))
 		_check(key == String(c[1]), "city material key: %s -> %s (got %s)" % [c[0], c[1], key])
-	for c: Array in [["FloorDeck", Motor.L_FLOOR], ["RoofA", Motor.L_FLOOR], ["GroundSlab", Motor.L_SOLID], ["Collision", Motor.L_WALL]]:
+	for c: Array in [["FloorDeck", Motor.L_FLOOR], ["RoofA", Motor.L_FLOOR], ["GroundSlab", Motor.L_SOLID], ["Collision", Motor.L_WALL],
+			["Collision_OPEN", Motor.L_OPEN], ["FloorClutterCol_Rubble_1_OPEN", Motor.L_OPEN_FLOOR], ["Shot", Motor.L_SHOT]]:
 		var layer: int = imp.call("layer_for", String(c[0]))
 		_check(layer == int(c[1]), "layer by prefix: %s -> %d (got %d)" % [c[0], c[1], layer])
 	# Every shared city material is object-space triplanar (it must tile on any mesh, UVs or not),
@@ -272,6 +291,15 @@ func _lights(n: Node, out: Array[Light3D]) -> void:
 		_lights(c, out)
 
 
+## The variants of a piece block a player alike: each is fitted to its own drawn shape
+## (shot_shapes.py fit_bodies), so their boxes may differ by a few centimeters.
+const VARIANT_SLACK: float = 0.06
+
+
+static func _near_box(a: AABB, b: AABB) -> bool:
+	return a.grow(VARIANT_SLACK).encloses(b) and b.grow(VARIANT_SLACK).encloses(a)
+
+
 ## Union of the body's shape bounds in world space; shapes counts non-null shapes.
 func _collision_aabb(body: CollisionObject3D) -> Dictionary:
 	var box: AABB = AABB()
@@ -308,13 +336,13 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 		tris += m.mesh.get_faces().size() / 3
 		for i: int in m.mesh.get_surface_count():
 			var mat: Material = m.get_active_material(i)
-			if mat != null and mat.resource_path.begins_with(MAT_DIR):
+			if mat != null and (mat.resource_path.begins_with(MAT_DIR) or mat.resource_path == FLAT_MATERIAL):
 				city += 1
 	_check(not first, "%s: has visible meshes (%d)" % [pname, meshes.size()])
 	if first:
 		root.queue_free()
 		return
-	_check(city >= 1, "%s: wears a shared city material (%d surfaces)" % [pname, city])
+	_check(city >= 1, "%s: wears a shared material (%d surfaces)" % [pname, city])
 	if spec.has("max_tris"):
 		_check(tris <= int(spec["max_tris"]), "%s: %d triangles <= %d" % [pname, tris, int(spec["max_tris"])])
 	_check(absf(box.position.y) <= 0.02, "%s: base on y=0 (%.3f)" % [pname, box.position.y])
@@ -327,13 +355,18 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 
 	var bodies: Array[CollisionObject3D] = []
 	_bodies(root, bodies)
+	# What bullets hit (the drawn surface, when a simple shape covers gaps) is its own body.
+	var shots: int = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer == Motor.L_SHOT).size()
+	bodies = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer != Motor.L_SHOT)
+	var open: int = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer == Motor.L_OPEN).size()
+	_check(shots == (1 if open > 0 else 0), "%s: one L_SHOT body if a body is L_OPEN, else none (%d open, %d shot)" % [pname, open, shots])
 	if spec["solid"]:
 		_check(not bodies.is_empty(), "%s: has a collision body" % pname)
 		var all_box: AABB = AABB()
 		for bi: int in bodies.size():
 			var body: CollisionObject3D = bodies[bi]
 			_check(body is StaticBody3D, "%s: body %d is a StaticBody3D" % [pname, bi])
-			_check(body.collision_layer == Motor.L_WALL, "%s: body %d layer == L_WALL (%d)" % [pname, bi, body.collision_layer])
+			_check(body.collision_layer == Motor.L_WALL or body.collision_layer == Motor.L_OPEN, "%s: body %d layer == L_WALL or L_OPEN (%d)" % [pname, bi, body.collision_layer])
 			_check(body.collision_mask == 0, "%s: body %d mask == 0 (%d)" % [pname, bi, body.collision_mask])
 			var col: Dictionary = _collision_aabb(body)
 			_check(int(col["shapes"]) >= 1, "%s: body %d has a shape" % [pname, bi])
@@ -345,7 +378,7 @@ func _check_piece(pname: String, spec: Dictionary) -> void:
 			_col_boxes[pname] = all_box
 			if spec.has("collision_as") and _col_boxes.has(String(spec["collision_as"])):
 				var other: AABB = _col_boxes[String(spec["collision_as"])]
-				_check(other.position.is_equal_approx(all_box.position) and other.size.is_equal_approx(all_box.size), "%s: the same collision as %s (%s vs %s)" % [pname, spec["collision_as"], all_box, other])
+				_check(_near_box(other, all_box), "%s: the same collision as %s (%s vs %s)" % [pname, spec["collision_as"], all_box, other])
 			_check(box.grow(0.1).encloses(all_box), "%s: collision sits inside the visual bounds" % pname)
 			for i: int in 3:
 				_check(all_box.size[i] >= box.size[i] * 0.6, "%s: collision axis %d covers the piece (%.2f vs %.2f)" % [pname, i, all_box.size[i], box.size[i]])

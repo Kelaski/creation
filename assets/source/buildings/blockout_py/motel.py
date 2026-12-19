@@ -92,6 +92,8 @@ slab("Roof", T, WX + T, CZ + T, Z1 - T, 8.0, [CAVE_ROOF, CORNER], mkey="roof")
 slab("Roof", WX + T, X1 - T, T, Z1 - T, 8.0, [HATCH], mkey="roof")
 ramp("FloorStairs1", "z", LA[0], LA[1], S0, S1, 0.0, 4.0)
 ramp("FloorStairs2", "z", LB[0], LB[1], S1, S0, 4.0, 8.0)
+for _x in (LB[0] + 0.08, LB[1] - 0.09):      # guardrails up both open sides of the roof flight
+    stair_guard_col(_x, S1, S0, 4.0)
 box("WallRail", 16.05, 16.15, 4.0, 5.0, S0, S1, "inner")
 box("WallRail", HATCH[0] - 0.1, HATCH[0], 8.0, 9.0, HATCH[2], HATCH[3], "inner")
 box("WallRail", HATCH[1], HATCH[1] + 0.1, 8.0, 9.0, HATCH[2], HATCH[3], "inner")
@@ -116,6 +118,9 @@ for f in range(2):
 # Wing, ground: the lobby in front, the back office behind its counter wall (beside the stair).
 OFFICE_DOOR = (13.6, 14.8, 0.0, 2.3)
 wall_x("WallOffice", 9.1, 9.4, WX + T, LA[0], 0.0, 3.7, [OFFICE_DOOR], mkey="inner")
+# keter, 2026-12-18: the office was open to the stair; a wall now closes it off.
+SW0 = LA[0] - T
+wall_z("WallStair", SW0, LA[0], 9.4, S1, 0.0, 3.7, [], mkey="inner")
 # Wing, floor 2: room 205 in front; a landing behind it links the stair, the balcony door and 205.
 DOOR_205 = (13.4, 14.6, 4.0, 6.3)   # clear of the roof flight's foot
 wall_x("Wall205", 8.0, 8.3, WX + T, X1 - T, 4.0, 7.7, [DOOR_205], mkey="inner")
@@ -127,13 +132,14 @@ empty("Stair2", (16.9, 4.0, 15.3))
 empty("Stair3", (15.3, 4.0, 15.3))
 empty("RoofAccess", (15.3, 8.0, 8.4))
 # The sign hangs high on the wing's street front.
-empty("Sign", (15.45, 6.3, 0.0), 0.0)
+empty("Sign", (15.45, 6.3, -0.02), 0.0)      # its frame clear of the wall's panels
 # Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): the bar and the wing, tops
 # 0.6 over the roof so the stair up to the hatch is still indoors.
 room(T, WX, 0.0, TOP, CZ + T, Z1 - T)
 room(WX + T, X1 - T, 0.0, TOP, T, Z1 - T)
 if DETAIL:
     exec(open(PY + "motel_detail.py").read())
+    hand_flush()
     finish_detail("motel")
 else:
     ground_floor(T, WX + T, CZ + T, Z1 - T)

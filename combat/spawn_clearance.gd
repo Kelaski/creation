@@ -39,7 +39,7 @@ static func overlaps(space: PhysicsDirectSpaceState3D, feet: Vector3, limit: int
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = _capsule
 	q.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0, HEIGHT * 0.5 + LIFT, 0))
-	q.collision_mask = Combat.MASK_WALLS
+	q.collision_mask = Combat.MASK_BODIES
 	return space.intersect_shape(q, limit)
 
 

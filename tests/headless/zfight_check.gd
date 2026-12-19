@@ -19,6 +19,8 @@ extends Node
 ## Task 3Q report). They take most of the run, so they are scanned only with ZFIGHT_INFO=1.
 ##   tests/tools/run_headless.sh zfight_check
 ##   ZFIGHT_INFO=1 tests/tools/run_headless.sh zfight_check   # also list medium and large
+##   CHECK_VERBOSE=1 ZFIGHT_LIST=1 tests/tools/run_headless.sh zfight_check   # every single pair (a group
+##   holds all of a building's spots, its position is only the first one)
 
 const ARENAS: Array[Array] = [
 	["small", "res://maps/arena_small_01.tscn", true],
@@ -30,10 +32,18 @@ const ARENAS: Array[Array] = [
 const ANGLE_DEG: float = 2.0
 const PLANE_EPS: float = 0.005
 const AREA_MIN: float = 0.0001  ## 1 cm^2
+## An overlap narrower than this (m) is two pieces meeting along a long edge, rounded: a hair nobody sees.
+const HAIR: float = 0.0002
 const LABEL_EPS: float = 0.005
 const CELL: float = 2.0
+## A cell with more triangles than CROWDED is split SPLIT x SPLIT, down to about CELL_MIN.
+const CROWDED: int = 48
+const SPLIT: int = 4
+const CELL_MIN: float = 0.05
 ## Summed RGB difference above which two coincident faces of one surface show as a fight.
 const PAINT_EPS: float = 0.03
+
+var _list_pairs: bool = OS.get_environment("ZFIGHT_LIST") == "1"
 ## A spot's axis must land on a surface at most this far off the surface's normal.
 const SPOT_GRAZE: float = 60.0
 ## The cone's rim may meet a surface more obliquely than its axis, but not nearly edge-on.
@@ -60,6 +70,8 @@ var _buckets: Dictionary = {}
 var _gid: PackedInt32Array
 var _gids: Dictionary = {}
 var _gid_count: int = 0
+## Pairs of triangles already counted as a hit.
+var _seen: Dictionary = {}
 
 
 func _check(ok: bool, what: String) -> void:
@@ -121,7 +133,7 @@ func _check_arena(size_name: String, path: String, gated: bool) -> void:
 	var cap: int = keys.size() if OS.get_environment("ZFIGHT_ALL") == "1" else MAX_GROUPS
 	for i: int in mini(keys.size(), cap):
 		var g: Dictionary = groups[keys[i]]
-		print("%s %s: z-fight %s (%d triangle pairs, %.0f cm^2, near %s)" % ["HIT" if gated else "INFO", size_name, keys[i], int(g["count"]), float(g["area"]) * 10000.0, g["pos"]])
+		print("%s %s: z-fight %s (%d triangle pairs, %.0f cm^2, near %s, %s)" % ["HIT" if gated else "INFO", size_name, keys[i], int(g["count"]), float(g["area"]) * 10000.0, g["pos"], g["what"]])
 	if keys.size() > cap:
 		print("%s %s: ... and %d more groups (ZFIGHT_ALL=1 lists them all)" % ["HIT" if gated else "INFO", size_name, keys.size() - cap])
 	if gated:
@@ -147,6 +159,7 @@ func _reset() -> void:
 	_gid = PackedInt32Array()
 	_gids = {}
 	_gid_count = 0
+	_seen = {}
 
 
 ## True when the material draws the vertex color. The textured city materials don't, so the shading
@@ -218,10 +231,9 @@ func _key(nrm: Vector3, d: float) -> Vector4i:
 
 
 ## Coplanar same-facing overlapping pairs: each bucket against itself and its next plane offset.
-## Within a CELL of the plane a bucket's triangles are grouped by surface and exact paint, and only
+## Within a cell of the plane a bucket's triangles are grouped by surface and exact paint, and only
 ## triangles of different groups are compared: one surface in one paint draws the same and never
 ## fights itself, and whether two groups' paint differs is decided once for the pair of groups.
-## A pair is handled in one cell only, the first both triangles' bounds reach (no seen-set).
 func _coplanar(groups: Dictionary) -> void:
 	var cos_max: float = cos(deg_to_rad(ANGLE_DEG))
 	for key: Vector4i in _buckets:
@@ -233,71 +245,100 @@ func _coplanar(groups: Dictionary) -> void:
 		all.append_array(nxt)
 		var first_next: int = own.size()
 		var axis: int = _dominant(_n[own[0]])
-		# cell -> group id -> local indices
-		var cells: Dictionary = {}
-		var lo_cell: Array[Vector2i] = []
-		lo_cell.resize(all.size())
 		var single: bool = true
 		var g0: int = _gid[all[0]]
-		for li: int in all.size():
-			var t: int = all[li]
+		for t: int in all:
 			if _gid[t] != g0:
 				single = false
 				break
 		if single:
 			continue  # one surface in one paint: nothing here can fight
+		var lo: PackedVector2Array = PackedVector2Array()
+		var hi: PackedVector2Array = PackedVector2Array()
+		var members: PackedInt32Array = PackedInt32Array()
 		for li: int in all.size():
 			var t: int = all[li]
-			var lo: Vector2 = _proj(_a[t], axis).min(_proj(_b[t], axis)).min(_proj(_c[t], axis))
-			var hi: Vector2 = _proj(_a[t], axis).max(_proj(_b[t], axis)).max(_proj(_c[t], axis))
-			var c0: Vector2i = Vector2i(floori(lo.x / CELL), floori(lo.y / CELL))
-			lo_cell[li] = c0
-			var g: int = _gid[t]
-			for cx: int in range(c0.x, floori(hi.x / CELL) + 1):
-				for cy: int in range(c0.y, floori(hi.y / CELL) + 1):
-					var ck: Vector2i = Vector2i(cx, cy)
-					if not cells.has(ck):
-						cells[ck] = {}
-					var byg: Dictionary = cells[ck]
-					if not byg.has(g):
-						byg[g] = PackedInt32Array()
-					var arr: PackedInt32Array = byg[g]
-					arr.append(li)
-					byg[g] = arr
-		for ck: Vector2i in cells:
-			var byg: Dictionary = cells[ck]
-			if byg.size() < 2:
-				continue
-			var gl: Array = byg.keys()
-			for ga: int in gl.size():
-				var la: PackedInt32Array = byg[gl[ga]]
-				for gb: int in range(ga + 1, gl.size()):
-					var lb: PackedInt32Array = byg[gl[gb]]
-					var ia: int = all[la[0]]
-					var ib: int = all[lb[0]]
-					# One surface (a building's joined SM_<name>: every detail piece of a material in
-					# one mesh) fights with itself only where two of its pieces' faces coincide in
-					# different paint (vertex color); same paint on one material draws the same.
-					if _owner[ia] == _owner[ib] and not _paint_differs(ia, ib):
-						continue
-					for li: int in la:
-						for lj: int in lb:
-							if li >= first_next and lj >= first_next:
-								continue
-							var ref: Vector2i = lo_cell[li].max(lo_cell[lj])
-							if ref != ck:
-								continue  # this pair is handled in the cell its bounds first share
-							var i: int = all[li]
-							var j: int = all[lj]
-							if _n[i].dot(_n[j]) < cos_max:
-								continue
-							var ci: Vector3 = (_a[i] + _b[i] + _c[i]) / 3.0
-							var cj: Vector3 = (_a[j] + _b[j] + _c[j]) / 3.0
-							if absf(_n[i].dot(cj) - _d[i]) >= PLANE_EPS or absf(_n[j].dot(ci) - _d[j]) >= PLANE_EPS:
-								continue
-							var area: float = _overlap(i, _tri2(j, _dominant(_n[i])))
-							if area > AREA_MIN:
-								_group(groups, _owners[_owner[i]], _owners[_owner[j]], (ci + cj) * 0.5, area)
+			var pa: Vector2 = _proj(_a[t], axis)
+			var pb: Vector2 = _proj(_b[t], axis)
+			var pc: Vector2 = _proj(_c[t], axis)
+			lo.append(pa.min(pb).min(pc))
+			hi.append(pa.max(pb).max(pc))
+			members.append(li)
+		_compare(groups, all, first_next, cos_max, lo, hi, members, CELL, Vector2i.ZERO, false)
+
+
+## Sorts members (local indices into all) into cells of size, within the parent cell when there is
+## one, and compares the triangles of each cell. A crowded cell (a finely modeled prop) is sorted
+## again into cells a SPLIT-th as wide, so the work follows the number of real neighbors. A pair may
+## meet in several cells: _seen counts its hit once.
+func _compare(groups: Dictionary, all: PackedInt32Array, first_next: int, cos_max: float, lo: PackedVector2Array, hi: PackedVector2Array, members: PackedInt32Array, size: float, parent: Vector2i, nested: bool) -> void:
+	# cell -> group id -> local indices
+	var cells: Dictionary = {}
+	var amin: Vector2i = parent * SPLIT
+	var amax: Vector2i = amin + Vector2i(SPLIT - 1, SPLIT - 1)
+	for li: int in members:
+		var c0: Vector2i = Vector2i((lo[li] / size).floor())
+		var c1: Vector2i = Vector2i((hi[li] / size).floor())
+		if nested:
+			c0 = c0.max(amin)
+			c1 = c1.min(amax)
+		var g: int = _gid[all[li]]
+		for cx: int in range(c0.x, c1.x + 1):
+			for cy: int in range(c0.y, c1.y + 1):
+				var ck: Vector2i = Vector2i(cx, cy)
+				if not cells.has(ck):
+					cells[ck] = {}
+				var byg: Dictionary = cells[ck]
+				if not byg.has(g):
+					byg[g] = PackedInt32Array()
+				var arr: PackedInt32Array = byg[g]
+				arr.append(li)
+				byg[g] = arr
+	for ck: Vector2i in cells:
+		var byg: Dictionary = cells[ck]
+		if byg.size() < 2:
+			continue
+		var gl: Array = byg.keys()
+		var here: PackedInt32Array = PackedInt32Array()
+		for g: int in gl:
+			here.append_array(byg[g] as PackedInt32Array)
+		if here.size() > CROWDED and size > CELL_MIN:
+			_compare(groups, all, first_next, cos_max, lo, hi, here, size / SPLIT, ck, true)
+			continue
+		for ga: int in gl.size():
+			var la: PackedInt32Array = byg[gl[ga]]
+			for gb: int in range(ga + 1, gl.size()):
+				var lb: PackedInt32Array = byg[gl[gb]]
+				var ia: int = all[la[0]]
+				var ib: int = all[lb[0]]
+				# One surface (a building's joined SM_<name>: every detail piece of a material in
+				# one mesh) fights with itself only where two of its pieces' faces coincide in
+				# different paint (vertex color); same paint on one material draws the same.
+				if _owner[ia] == _owner[ib] and not _paint_differs(ia, ib):
+					continue
+				for li: int in la:
+					var lo_i: Vector2 = lo[li]
+					var hi_i: Vector2 = hi[li]
+					for lj: int in lb:
+						if li >= first_next and lj >= first_next:
+							continue
+						if lo[lj].x >= hi_i.x or hi[lj].x <= lo_i.x or lo[lj].y >= hi_i.y or hi[lj].y <= lo_i.y:
+							continue
+						var i: int = all[li]
+						var j: int = all[lj]
+						if _n[i].dot(_n[j]) < cos_max:
+							continue
+						var ci: Vector3 = (_a[i] + _b[i] + _c[i]) / 3.0
+						var cj: Vector3 = (_a[j] + _b[j] + _c[j]) / 3.0
+						if absf(_n[i].dot(cj) - _d[i]) >= PLANE_EPS or absf(_n[j].dot(ci) - _d[j]) >= PLANE_EPS:
+							continue
+						var area: float = _overlap(i, _onto(j, i))
+						var pair: Vector2i = Vector2i(mini(i, j), maxi(i, j))
+						if area > AREA_MIN and not _seen.has(pair):
+							_seen[pair] = true
+							if _list_pairs:
+								print("HIT PAIR %s / %s %.1f cm^2 %s over %s facing %s: %s %s %s | %s %s %s" % [_owners[_owner[i]], _owners[_owner[j]], area * 1e4, _col[i].to_html(false), _col[j].to_html(false), _n[i].snapped(Vector3(0.01, 0.01, 0.01)), _a[i], _b[i], _c[i], _a[j], _b[j], _c[j]])
+							_group(groups, _owners[_owner[i]], _owners[_owner[j]], (ci + cj) * 0.5, area, "%s over %s facing %s" % [_col[i].to_html(false), _col[j].to_html(false), _n[i].snapped(Vector3(0.01, 0.01, 0.01))])
 
 
 ## Labels sitting on (within LABEL_EPS of) a same-facing face they lie over.
@@ -387,10 +428,10 @@ func _paint_differs(i: int, j: int) -> bool:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > PAINT_EPS
 
 
-func _group(groups: Dictionary, a: String, b: String, pos: Vector3, area: float) -> void:
+func _group(groups: Dictionary, a: String, b: String, pos: Vector3, area: float, what: String = "") -> void:
 	var k: String = "%s / %s" % [a, b] if a < b else "%s / %s" % [b, a]
 	if not groups.has(k):
-		groups[k] = {"count": 0, "area": 0.0, "pos": pos.snapped(Vector3(0.01, 0.01, 0.01))}
+		groups[k] = {"count": 0, "area": 0.0, "pos": pos.snapped(Vector3(0.01, 0.01, 0.01)), "what": what}
 	var g: Dictionary = groups[k]
 	g["count"] = int(g["count"]) + 1
 	g["area"] = float(g["area"]) + area
@@ -409,10 +450,28 @@ func _tri2(t: int, axis: int) -> PackedVector2Array:
 	return PackedVector2Array([_proj(_a[t], axis), _proj(_b[t], axis), _proj(_c[t], axis)])
 
 
+## Triangle t dropped straight onto triangle i's plane, then projected like i. Along the world axis
+## alone, two pieces that only abut, one a few millimeters in front, would overlap by a sliver on any
+## slanted or turned surface.
+func _onto(t: int, i: int) -> PackedVector2Array:
+	var axis: int = _dominant(_n[i])
+	var out: PackedVector2Array = PackedVector2Array()
+	for p: Vector3 in [_a[t], _b[t], _c[t]]:
+		out.append(_proj(p - _n[i] * (_n[i].dot(p) - _d[i]), axis))
+	return out
+
+
 ## True overlap area (m^2) of triangle i with q (another triangle projected on i's dominant axis).
 func _overlap(i: int, q: PackedVector2Array) -> float:
 	var axis: int = _dominant(_n[i])
-	return _poly_area(Geometry2D.intersect_polygons(_tri2(i, axis), q)) / maxf(absf(_n[i][axis]), 1e-6)
+	var wide: Array[PackedVector2Array] = []
+	for poly: PackedVector2Array in Geometry2D.intersect_polygons(_tri2(i, axis), q):
+		var reach: float = 0.0
+		for p: Vector2 in poly:
+			reach = maxf(reach, p.distance_to(poly[0]))
+		if _poly_area([poly]) > reach * HAIR:
+			wide.append(poly)
+	return _poly_area(wide) / maxf(absf(_n[i][axis]), 1e-6)
 
 
 func _poly_area(polys: Array[PackedVector2Array]) -> float:

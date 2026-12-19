@@ -12,9 +12,28 @@ board_face = Vector2(5.5, 3.5)
 
 [node name="Model" parent="." instance=ExtResource("2_model")]
 
-[node name="FloodLight" type="OmniLight3D" parent="." groups=["tod_street"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, -1.7)
-light_color = Color(1, 0.93, 0.78, 1)
-light_energy = 1.6
-omni_range = 7.0
-omni_attenuation = 1.4
+[node name="Lamps" type="Node3D" parent="."]
+
+[node name="FloodA" type="SpotLight3D" parent="Lamps" groups=["tod_street"]]
+transform = Transform3D(-1, 0, -0, 0, 0.642788, -0.766044, 0, -0.766044, -0.642788, 0, 1.21, -1.76)
+light_color = Color(1, 0.86, 0.64, 1)
+light_energy = 2.4
+distance_fade_enabled = true
+distance_fade_begin = 60.0
+distance_fade_length = 20.0
+spot_range = 7.0
+spot_attenuation = 0.9
+spot_angle = 58.0
+spot_angle_attenuation = 0.7
+
+[node name="FloodB" type="SpotLight3D" parent="Lamps" groups=["tod_street"]]
+transform = Transform3D(-1, 0, -0, 0, 0.642788, -0.766044, 0, -0.766044, -0.642788, 2, 1.21, -1.76)
+light_color = Color(1, 0.86, 0.64, 1)
+light_energy = 2.4
+distance_fade_enabled = true
+distance_fade_begin = 60.0
+distance_fade_length = 20.0
+spot_range = 7.0
+spot_attenuation = 0.9
+spot_angle = 58.0
+spot_angle_attenuation = 0.7

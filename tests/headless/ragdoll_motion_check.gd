@@ -127,6 +127,9 @@ func _own_body() -> void:
 	other.simulate(Vector3.ZERO)
 	_check(other.bodies[&"chest"].collision_mask & body.bodies[&"chest"].collision_layer == 0, "two bodies pass through each other")
 	other.free()
+	# every body's own layer, not only the first one's: none may be one a player, a shot or a body meets
+	var own: int = ((1 << Ragdoll.OWN_BITS) - 1) << Ragdoll.OWN_FIRST
+	_check(own & (Motor.MASK_FULL | Combat.MASK_WALLS | Ragdoll.MASK | Motor.L_PLAYER | Ragdoll.LAYER) == 0, "the bodies' own layers are nobody else's")
 
 
 ## How deep two parts' capsules are in each other (m).

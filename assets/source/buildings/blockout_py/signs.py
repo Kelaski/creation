@@ -534,6 +534,15 @@ STYLES.update(FACADE)
 # The rebuilt small map's themed carriers (one per building): signs_small.py.
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/signs_small.py")).read())
 STYLES.update(SMALL)
+# The small map's signs shaped by hand (hand_py/sign_<style>.py, a function sign_<style>()) take over.
+for _n in SMALL:
+    _p = ROOT + "assets/source/buildings/hand_py/sign_%s.py" % _n
+    if __import__("os").path.exists(_p):
+        if "bldkit_loaded" not in globals():
+            exec(open(ROOT + "assets/source/buildings/hand_py/bldkit.py", encoding="utf-8").read())
+            bldkit_loaded = True
+        exec(open(_p, encoding="utf-8").read())
+        STYLES[_n] = globals()["sign_" + _n]
 
 
 # Carriers whose origin is a wall or awning edge, not the ground: everything under it hangs in the

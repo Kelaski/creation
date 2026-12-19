@@ -15,7 +15,7 @@ const GRID: float = 2.0
 const EYE: float = 1.6
 const SKY: float = 30.0
 const MARGIN: float = 1.0
-const MASK_LOS: int = Motor.L_FLOOR | Motor.L_WALL | Motor.L_SOLID | Motor.L_DOOR
+const MASK_LOS: int = Motor.FLOORS | Motor.WALLS | Motor.L_SOLID | Motor.L_DOOR
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## Past a pane: on through the wall this far along the ray (a 0.3 m wall at up to ~50 degrees).
 const PANE_STEP: float = 0.5

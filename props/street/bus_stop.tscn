@@ -5,3 +5,16 @@
 [node name="bus_stop" type="Node3D" unique_id=107464074]
 
 [node name="Model" parent="." unique_id=962639302 instance=ExtResource("1_mk4ta")]
+
+[node name="AdLight" type="SpotLight3D" parent="." groups=["tod_neon"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -1.57, 1.76, -0.03)
+light_color = Color(0.88, 0.95, 1, 1)
+light_energy = 1.5
+light_specular = 0.2
+distance_fade_enabled = true
+distance_fade_begin = 35.0
+distance_fade_length = 10.0
+spot_range = 4.0
+spot_attenuation = 1.0
+spot_angle = 80.0
+spot_angle_attenuation = 0.8

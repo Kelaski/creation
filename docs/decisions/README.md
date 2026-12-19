@@ -19,6 +19,8 @@ in the same commit.
 - [`2026-12-03-releases`](2026-12-03-releases.md): Public repo and releases
 
 ## Art direction, style and models
+- [`2026-12-18-occlusion-culling`](2026-12-18-occlusion-culling.md): Occlusion culling on the small map (tested, no frame rate gain, left off; no triangle trimming)
+- [`2026-12-18-small-map-asset-redo`](2026-12-18-small-map-asset-redo.md): Small map asset redo (one at a time, what stays, versions, accurate lights)
 - [`2026-12-18-grenade-blast`](2026-12-18-grenade-blast.md): The grenade's blast (cartoon fireball, almost no smoke)
 - [`2026-12-18-motion-trails`](2026-12-18-motion-trails.md): Motion trails on the bat, dash, Warp and grenade (clean ribbon)
 - [`2026-12-18-lighting-look`](2026-12-18-lighting-look.md): Lighting look A (saturation and contrast per time of day, Godot 4.8 extras off)
@@ -124,6 +126,7 @@ in the same commit.
 - [`2026-12-04-audio-balance`](2026-12-04-audio-balance.md): Audio balance
 
 ## Maps and buildings
+- [`2026-12-19-hitboxes`](2026-12-19-hitboxes.md): Hitboxes (bullets hit what is drawn, players hit simple shapes)
 - [`2026-12-10-town-square-roundabout`](2026-12-10-town-square-roundabout.md): Town square roundabout
 - [`2026-12-10-small-map-redesign`](2026-12-10-small-map-redesign.md): Small map total redesign
 - [`2026-12-10-small-map-ground`](2026-12-10-small-map-ground.md): Small map ground
@@ -131,7 +134,7 @@ in the same commit.
 - [`2026-12-07-medium-large-cities`](2026-12-07-medium-large-cities.md): Medium and large cities *(has replaced rows)*
 - [`2026-12-01-size-doors-windows`](2026-12-01-size-doors-windows.md): Player size, doors and window mix
 - [`2026-11-26-ground-park-fence`](2026-11-26-ground-park-fence.md): Ground, park, doors and fence
-- [`2026-11-18-building-models`](2026-11-18-building-models.md): Building models
+- [`2026-11-18-building-models`](2026-11-18-building-models.md): Building models *(has replaced rows)*
 - [`2026-11-16-edge-billboards`](2026-11-16-edge-billboards.md): Edge billboards and welcome signs
 - [`2026-11-16-border-fence`](2026-11-16-border-fence.md): Border fence, roads past the border, border wall-ride
 - [`2026-11-15-city-streets`](2026-11-15-city-streets.md): City streets, park and street props

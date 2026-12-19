@@ -71,7 +71,7 @@ func _mount(b: Building, nm: String) -> void:
 	for c: Vector2 in CORNERS:
 		var from: Vector3 = xf * Vector3(c.x, c.y, -START)
 		var to: Vector3 = xf * Vector3(c.x, c.y, REACH - START)
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, Motor.MASK_FULL)
 		q.exclude = own
 		var hit: Dictionary = space.intersect_ray(q)
 		if hit.is_empty():

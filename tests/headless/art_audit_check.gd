@@ -48,6 +48,7 @@ const MEDIUM_SKYLIGHT_BUILDINGS: Array[String] = ["library_roman", "mall"]
 const LARGE_SKYLIGHT_BUILDINGS: Array[String] = ["museum"]
 const SOFT_DEG: float = 40.0
 const SPLIT_DEG: float = 2.0
+const SLIVER: float = 2e-7  ## twice the area (m^2) under which a triangle is too thin to be seen as a facet
 const RING_MIN: int = 6
 const LIGHT_REACH: float = 9.0
 const Q: float = 1000.0
@@ -366,7 +367,7 @@ static func faceted_rings(arr: Array) -> Dictionary:
 		var b: int = idx[t * 3 + 1]
 		var c: int = idx[t * 3 + 2]
 		var n: Vector3 = (verts[b] - verts[a]).cross(verts[c] - verts[a])
-		fn.append(n.normalized() if n.length() > 1e-12 else Vector3.ZERO)
+		fn.append(n.normalized() if n.length() > SLIVER else Vector3.ZERO)
 		for e: Array in [[a, b], [b, c], [c, a]]:
 			var ka: Vector3i = _k(verts[e[0]])
 			var kb: Vector3i = _k(verts[e[1]])

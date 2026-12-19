@@ -7,10 +7,11 @@
 [node name="Model" parent="." instance=ExtResource("1_model")]
 
 [node name="Glow" type="OmniLight3D" parent="." groups=["tod_interior"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.2, -0.47)
-light_color = Color(0.8, 0.93, 1, 1)
-light_energy = 0.9
-omni_range = 2.6
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.421, 1.17, -0.315)
+light_color = Color(0.86, 0.95, 1, 1)
+light_energy = 0.65
+light_specular = 0.2
 distance_fade_enabled = true
 distance_fade_begin = 25.0
 distance_fade_length = 5.0
+omni_range = 2.4

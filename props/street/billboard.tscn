@@ -5,5 +5,32 @@
 
 [node name="billboard" type="Node3D" unique_id=1351737363]
 script = ExtResource("1_8lhxs")
+model_width = 8.0
 
 [node name="Model" parent="." unique_id=588676779 instance=ExtResource("2_xh5vy")]
+
+[node name="Lamps" type="Node3D" parent="."]
+
+[node name="FloodA" type="SpotLight3D" parent="Lamps" groups=["tod_street"]]
+transform = Transform3D(-1, 0, -0, 0, 0.242065, 0.97026, 0, 0.97026, -0.242065, -2.9, 7, -0.5)
+light_color = Color(1, 0.86, 0.64, 1)
+light_energy = 3.5
+distance_fade_enabled = true
+distance_fade_begin = 60.0
+distance_fade_length = 20.0
+spot_range = 6.0
+spot_attenuation = 0.9
+spot_angle = 56.0
+spot_angle_attenuation = 0.7
+
+[node name="FloodB" type="SpotLight3D" parent="Lamps" groups=["tod_street"]]
+transform = Transform3D(-1, 0, -0, 0, 0.242065, 0.97026, 0, 0.97026, -0.242065, 2.9, 7, -0.5)
+light_color = Color(1, 0.86, 0.64, 1)
+light_energy = 3.5
+distance_fade_enabled = true
+distance_fade_begin = 60.0
+distance_fade_length = 20.0
+spot_range = 6.0
+spot_attenuation = 0.9
+spot_angle = 56.0
+spot_angle_attenuation = 0.7

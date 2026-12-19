@@ -8,13 +8,19 @@ extends EditorScenePostImport
 ## Motor's layer, copied rather than preloaded: player/motor/motor.gd does not compile in --script /
 ## headless import mode (no NetworkTime autoload), and a failed preload once left an import cache
 ## without the no_wallrun meta. tests/headless/interior_props_check.gd asserts it still matches Motor.
+const Parts: GDScript = preload("res://assets/models/import_parts.gd")
 const L_WALL: int = 2  ## Motor.L_WALL
+const L_SHOT: int = 2048  ## Motor.L_SHOT
+const L_OPEN: int = 4096  ## Motor.L_OPEN
+const SHOT: String = "Shot"  ## the generators' bullet surface (assets/source/style/shot_shapes.py)
+const OPEN_MARK: String = "_OPEN"  ## ...and the mark on a body that lets shots by
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
 
 
 func _post_import(scene: Node) -> Object:
+	Parts.merge(scene)
 	_fix(scene)
 	return scene
 
@@ -25,9 +31,14 @@ func _fix(n: Node) -> void:
 		_city_material(n as MeshInstance3D)
 	if n is StaticBody3D:
 		var body: StaticBody3D = n as StaticBody3D
-		body.collision_layer = L_WALL
+		var key: String = String(body.name)
+		var shot: bool = key.begins_with(SHOT)
+		body.collision_layer = L_SHOT if shot else (L_OPEN if key.contains(OPEN_MARK) else L_WALL)
 		body.collision_mask = 0
-		body.name = "Collision"
+		if body.collision_layer == L_SHOT:
+			_both_sides(body)
+		if not shot:
+			body.name = "Collision"
 		var box: AABB = _shape_aabb(body)
 		if box.size.y < WALLRUN_MIN_HEIGHT or maxf(box.size.x, box.size.z) < WALLRUN_MIN_WIDTH:
 			body.set_meta(NO_WALLRUN_META, true)
@@ -96,3 +107,11 @@ func _shape_aabb(body: StaticBody3D) -> AABB:
 		out = bb if first else out.merge(bb)
 		first = false
 	return out
+
+
+## The bullet surface stops shots from both sides: thin sheets and cut-open shells have no inner face.
+static func _both_sides(body: StaticBody3D) -> void:
+	for c: Node in body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		if cs != null and cs.shape is ConcavePolygonShape3D:
+			(cs.shape as ConcavePolygonShape3D).backface_collision = true

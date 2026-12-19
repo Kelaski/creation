@@ -45,7 +45,7 @@ func tick(slots: AbilitySlots, motor: Motor, _input: PlayerInput, delta: float) 
 	slots.phasing -= delta
 	if slots.phasing > 0.0:
 		return
-	if motor.probe().overlaps(Motor.L_WALL | Motor.L_DOOR):
+	if motor.probe().overlaps(Motor.WALLS | Motor.L_DOOR):
 		slots.phasing = 0.05  # still inside something: stay phased until clear
 		slots.phase_stuck = true
 	else:

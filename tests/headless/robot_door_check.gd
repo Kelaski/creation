@@ -61,6 +61,8 @@ func _run() -> void:
 			var length: float = 0.0
 			for i: int in range(1, route.size()):
 				length += route[i].distance_to(route[i - 1])
+			if route.is_empty() or _flat(route[route.size() - 1], cb) > 0.4:
+				continue  # no way there at all (a spot sealed in under a stair)
 			if length > ca.distance_to(cb) * 1.5:
 				continue  # the short way goes round, not through
 			var r: Robot = swarm.spawn(&"standard", ca)

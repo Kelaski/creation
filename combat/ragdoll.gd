@@ -7,7 +7,7 @@ extends Node3D
 
 ## The bodies' own physics layer: nothing has it in its mask but the host's rays for shots at bodies.
 const LAYER: int = 1024
-const MASK: int = Combat.MASK_WALLS
+const MASK: int = Combat.MASK_BODIES
 ## part bone -> [the bone its capsule reaches to ("": see TIPS), radius (m), mass (kg)]. Parents first.
 const PARTS: Dictionary[StringName, Array] = {
 	&"hips": [&"spine", 0.15, 12.0], &"chest": [&"neck", 0.17, 20.0], &"head": [&"", 0.12, 5.0],
@@ -45,7 +45,8 @@ const HIT_KICK: float = 1.2  ## how much harder the part that was hit is pushed 
 const HIT_TURN: float = 1.6  ## how much a push off the body's middle turns it (1/m)...
 const HIT_SPIN: float = 8.0  ## ...the same round its own length, which takes far less
 const HIT_TURN_MAX: float = 8.0  ## ...in radians per second at most
-const OWN_BITS: int = 16  ## each body has one of these layers to itself, from the 13th up, so only its own parts meet
+const OWN_FIRST: int = 14
+const OWN_BITS: int = 16  ## each body has one of these layers to itself, from the 15th up (Motor.L_OPEN_FLOOR is the 14th), so only its own parts meet
 const KEEP_FRAMES: int = 40
 const QUAT_SCALE: float = 32767.0
 
@@ -130,7 +131,7 @@ func has_part(part: StringName) -> bool:
 ## (PlayerAnimator.motion_now: [its joint's speed, its turning]).
 func simulate(velocity: Vector3, motion: Dictionary[StringName, PackedVector3Array] = {}) -> void:
 	delay = 1.0 / Engine.physics_ticks_per_second
-	var own: int = 1 << (12 + _next_bit)
+	var own: int = 1 << (OWN_FIRST + _next_bit)
 	_next_bit = (_next_bit + 1) % OWN_BITS
 	# Joined standing, then put in the pose: the joints' limits are measured from how a body stands.
 	for part: StringName in PARTS:

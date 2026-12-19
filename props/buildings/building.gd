@@ -11,6 +11,8 @@ extends Node3D
 ## compile (no NetworkTime autoload). tests/headless/interior_props_check.gd asserts they match.
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_SOLID: int = 16  ## Motor.L_SOLID
+const L_SHOT: int = 2048  ## Motor.L_SHOT: what bullets hit, no part of the building's shape
+const L_OPEN_FLOOR: int = 8192  ## Motor.L_OPEN_FLOOR
 const CLUTTER_COL: String = "ClutterCol_"  ## building_post_import.CLUTTER_COL
 const FLOOR_CLUTTER_COL: String = "FloorClutterCol_"  ## its walkable kind (heaps)
 ## A clutter piece this far or more over the surface under it is overhead (player height 1.8 m plus
@@ -135,7 +137,7 @@ func roof_height() -> float:
 	var best: float = -INF
 	for s: CollisionShape3D in _shapes():
 		var body: StaticBody3D = s.get_parent() as StaticBody3D
-		if body.collision_layer & L_FLOOR == 0:
+		if body.collision_layer & (L_FLOOR | L_OPEN_FLOOR) == 0:
 			continue
 		best = maxf(best, _top(s))
 	if best == -INF:
@@ -169,7 +171,7 @@ func _shapes() -> Array[CollisionShape3D]:
 	var out: Array[CollisionShape3D] = []
 	for n: Node in find_children("*", "CollisionShape3D", true, false):
 		var s: CollisionShape3D = n as CollisionShape3D
-		if s.shape != null and s.get_parent() is StaticBody3D and not _in_carrier(s):
+		if s.shape != null and s.get_parent() is StaticBody3D and (s.get_parent() as StaticBody3D).collision_layer != L_SHOT and not _in_carrier(s):
 			out.append(s)
 	return out
 

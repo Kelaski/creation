@@ -15,6 +15,11 @@ extends EditorScenePostImport
 const L_FLOOR: int = 1  ## Motor.L_FLOOR
 const L_WALL: int = 2  ## Motor.L_WALL
 const L_SOLID: int = 16  ## Motor.L_SOLID
+const L_SHOT: int = 2048  ## Motor.L_SHOT
+const L_OPEN: int = 4096  ## Motor.L_OPEN
+const L_OPEN_FLOOR: int = 8192  ## Motor.L_OPEN_FLOOR
+const SHOT: String = "Shot"  ## the generators' bullet surface (assets/source/style/shot_shapes.py)
+const OPEN_MARK: String = "_OPEN"  ## ...and the mark on a body that lets shots by
 const NO_WALLRUN_META: StringName = &"no_wallrun"  ## MotorProbe.NO_WALLRUN_META
 const WALLRUN_MIN_HEIGHT: float = 3.0
 const WALLRUN_MIN_WIDTH: float = 2.0
@@ -53,10 +58,12 @@ const FLICKER_SCRIPT: String = "res://props/buildings/flicker_light.gd"
 const BLINK_SCRIPT: String = "res://props/buildings/blink_light.gd"
 const FLAT_MATERIAL: String = "res://assets/materials/buildings/vcol_flat.tres"
 ## The furniture kit's import script: its static city_key() names the shared material.
+const Parts: GDScript = preload("res://assets/models/import_parts.gd")
 const InteriorImport: GDScript = preload("res://assets/models/interior/interior_post_import.gd")
 
 
 func _post_import(scene: Node) -> Object:
+	Parts.merge(scene)
 	_fix(scene, scene)
 	# Labeled rooms and windows (BuildingLabels): every collision body of a building that has them
 	# says so, and the motor then trusts the labels there over its shape guesses.
@@ -85,6 +92,8 @@ func _fix(n: Node, root: Node) -> void:
 			body.name = n.get_parent().name
 		body.collision_layer = _layer_for(String(body.name))
 		body.collision_mask = 0
+		if body.collision_layer == L_SHOT:
+			_both_sides(body)
 		# Solid roof and yard clutter (task CC, detail.py clutter(col=...)): the street props'
 		# no_wallrun size rule. The building's own walls and floors keep wall runs.
 		if String(body.name).contains(CLUTTER_COL) and needs_no_wallrun(_shape_aabb(body)):
@@ -287,8 +296,20 @@ func _shape_aabb(body: StaticBody3D) -> AABB:
 
 
 static func _layer_for(body_name: String) -> int:
+	if body_name.begins_with(SHOT):
+		return L_SHOT
+	if body_name.contains(OPEN_MARK):
+		return L_OPEN_FLOOR if body_name.begins_with("Floor") or body_name.begins_with("Roof") else L_OPEN
 	if body_name.begins_with("Floor") or body_name.begins_with("Roof"):
 		return L_FLOOR
 	if body_name.begins_with("Ground"):
 		return L_SOLID
 	return L_WALL
+
+
+## The bullet surface stops shots from both sides: thin sheets and cut-open shells have no inner face.
+static func _both_sides(body: StaticBody3D) -> void:
+	for c: Node in body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		if cs != null and cs.shape is ConcavePolygonShape3D:
+			(cs.shape as ConcavePolygonShape3D).backface_collision = true

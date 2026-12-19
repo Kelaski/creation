@@ -88,6 +88,7 @@ empty("Stair1", (2.1, 0.0, 8.6))
 room(T, X1 - T, 0.0, ROOF, GZ0 + T, GZ1 - T)
 if DETAIL:
     exec(open(PY + "gas_station_detail.py").read())
+    hand_flush()
     finish_detail("gas_station")
 else:
     ground_floor(T, X1 - T, GZ0 + T, GZ1 - T)

@@ -84,7 +84,7 @@ def start(origin, detail=False):
     # Per-build records the detail pass appends to (frame records, window spans, clutter groups):
     # rim.py builds three pieces in one run, and the Planetarium's frame records were landing in
     # Dome Depot's and The Round Bun's proud/*.json (Q1).
-    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves", "skylights"):
+    for k in ("proud", "windows", "clutter", "floats", "openings", "lights", "door_leaves", "door_slots", "skylights"):
         S.pop(k, None)
     S["zf_pairs"] = {}
 
@@ -297,6 +297,12 @@ def boards_z(x_face, za, zb, ya, yb, out):
         return
     x = x_face + out * 0.04
     box("Boards", min(x, x + out * 0.06), max(x, x + out * 0.06), ya, yb, za - 0.1, zb + 0.1, "boards", collide=False)
+
+
+def stair_guard_col(x, s0, s1, y0):
+    """The guardrail up the open side of a flight along z that climbs 4 m: 1 m high, 7 cm thick
+    (hand_py/motel_inside.py's stair_guard draws it)."""
+    return hull("WallRail", [(u, y0 + h + v, s) for u in (x - 0.035, x + 0.035) for (s, h) in ((s0, 0.0), (s1, 4.0)) for v in (0.0, 1.0)], "inner")
 
 
 def ramp(base, axis, l0, l1, s0, s1, y0, y1, mkey="ramp"):
@@ -823,7 +829,7 @@ def zf_clean(log=None, ground=True):
     keeps the faces looking down from under the origin: a piece mounted off the ground (a wall sign,
     a blade, an awning fascia; V2: the library sign's bottom frame and panel lost their undersides
     to the ground cull, and read from the street as a panel with no bottom border)."""
-    objs = list(bpy.data.objects)
+    objs = [o for o in bpy.data.objects if "hand" not in o.keys()]   # hand_py pieces are spaced by hand
     if ground:
         zf_delete_ground_faces(objs)
     return zf_resolve(objs, log=log)
@@ -882,6 +888,8 @@ def finish(name, sub="", ground=True, paint=None):
     if paint is not None:
         for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]:
             paint(o)
+        if "close_backs" in globals():   # use_kit.py
+            close_backs([o for o in bpy.data.objects if not o.name.endswith(("colonly", "-col"))])
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):

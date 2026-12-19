@@ -17,7 +17,10 @@ const PROPS: Dictionary = {
 	"car_c": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	# The lot's wreck (Task 7): the sedan on flat tires and bricks, the same collision box.
 	"car_wreck": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
+	"car_wreck_b": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
+	"car_wreck_c": {"solid": true, "size": Vector3(1.9, 1.5, 4.4)},
 	"hydrant": {"solid": false, "size": Vector3(0.4, 0.8, 0.4)},
+	"hydrant_b": {"solid": false, "size": Vector3(0.4, 0.8, 0.4)},
 	"news_box": {"solid": true, "size": Vector3(0.5, 1.1, 0.45)},
 	"bus_stop": {"solid": true, "size": Vector3(3.5, 2.6, 1.6)},
 	"trash_can": {"solid": false, "size": Vector3(0.6, 1.0, 0.6)},
@@ -26,7 +29,10 @@ const PROPS: Dictionary = {
 	"street_sign": {"solid": false, "size": Vector3(0.6, 2.4, 0.1)},
 	"street_lamp": {"solid": true, "size": Vector3(0.3, 6.0, 0.3)},
 	"bench": {"solid": true, "size": Vector3(1.8, 0.85, 0.6)},
+	"bench_b": {"solid": true, "size": Vector3(1.8, 0.85, 0.6)},
 	"tree": {"solid": true, "size": Vector3(4.0, 5.5, 4.0)},
+	"tree_b": {"solid": true, "size": Vector3(4.0, 5.5, 4.0)},
+	"tree_c": {"solid": true, "size": Vector3(4.0, 5.5, 3.2)},
 	"planter": {"solid": true, "size": Vector3(1.2, 0.6, 1.2)},
 	"fountain": {"solid": true, "size": Vector3(6.0, 2.5, 6.0)},
 	"rock": {"solid": true, "size": Vector3(1.5, 1.2, 1.5)},
@@ -52,6 +58,9 @@ const PROPS: Dictionary = {
 	"bush": {"solid": false, "size": Vector3(1.6, 1.3, 1.5)},
 }
 
+## Small props players and shots go straight through (docs/decisions/2026-12-19-hitboxes.md).
+const WALK_THROUGH: PackedStringArray = ["trash_bags", "cardboard_pile", "pallet_stack", "stump", "tree_pit", "yield_sign", "hydrant", "hydrant_b", "trash_can"]
+
 var _failed: int = 0
 
 
@@ -61,6 +70,12 @@ func _ready() -> void:
 		get_tree().quit(1))
 	for pname: String in PROPS:
 		_check_prop(pname, PROPS[pname] as Dictionary)
+	for pname: String in WALK_THROUGH:
+		var prop: Node = (load("res://props/street/%s.tscn" % pname) as PackedScene).instantiate()
+		var solid: Array[CollisionObject3D] = []
+		_bodies(prop, solid)
+		_check(solid.is_empty(), "%s: a small prop has no collision (%d bodies)" % [pname, solid.size()])
+		prop.free()
 	await _check_signal()
 	await _check_board("billboard")
 	await _check_board("welcome_sign")
@@ -119,11 +134,14 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 
 	var bodies: Array[CollisionObject3D] = []
 	_bodies(root, bodies)
+	# What bullets hit (the drawn surface, when the simple shape covers gaps) is its own body.
+	var shots: Array[CollisionObject3D] = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer == Motor.L_SHOT)
+	bodies = bodies.filter(func(b: CollisionObject3D) -> bool: return b.collision_layer != Motor.L_SHOT)
 	var col: Dictionary = {"aabb": AABB(), "shapes": 0}
 	if spec["solid"]:
 		_check(bodies.size() == 1 and bodies[0] is StaticBody3D, "%s: exactly one StaticBody3D (%d)" % [pname, bodies.size()])
 		if bodies.size() == 1:
-			_check(bodies[0].collision_layer == Motor.L_WALL, "%s: layer == L_WALL (%d)" % [pname, bodies[0].collision_layer])
+			_check(bodies[0].collision_layer == (Motor.L_WALL if shots.is_empty() else Motor.L_OPEN) and shots.size() <= 1, "%s: layer == L_WALL, or L_OPEN with one L_SHOT body (%d, %d shot bodies)" % [pname, bodies[0].collision_layer, shots.size()])
 			_check(bodies[0].collision_mask == 0, "%s: mask == 0 (%d)" % [pname, bodies[0].collision_mask])
 			col = _collision_aabb(bodies[0])
 			_check(int(col["shapes"]) >= 1, "%s: body has a CollisionShape3D with a shape (%d)" % [pname, int(col["shapes"])])
@@ -175,8 +193,8 @@ func _check_prop(pname: String, spec: Dictionary) -> void:
 		if pname.begins_with("car_"):
 			for i: int in 3:
 				_check(cb.size[i] >= box.size[i] * 0.5, "%s: collision axis %d not tiny vs visual (%.2f vs %.2f)" % [pname, i, cb.size[i], box.size[i]])
-		if pname == "tree":
-			_check(cb.size.x <= 1.0 and cb.size.z <= 1.0, "tree: collision is trunk-only (%.2f x %.2f)" % [cb.size.x, cb.size.z])
+		if pname.trim_suffix("_b").trim_suffix("_c") == "tree":
+			_check(cb.size.x <= 1.0 and cb.size.z <= 1.0, "%s: collision is trunk-only (%.2f x %.2f)" % [pname, cb.size.x, cb.size.z])
 	root.queue_free()
 
 
