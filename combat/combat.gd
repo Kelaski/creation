@@ -54,6 +54,9 @@ const HEAL_SEND_S: float = 0.1
 ## A respawn is announced this long before it happens, so every game has the request before its
 ## tick comes round (respawn_lead() in ticks).
 const RESPAWN_LEAD_S: float = 0.2
+## ...and repeated this often (s) through the lead's first half: a lost announcement is only sent
+## again by ENet after a round trip or more, too late for its tick, while a repeat still makes it.
+const RESPAWN_REPEAT_S: float = 0.045
 ## A spawn handed out stays claimed this long past its lead (s), so a second respawn or joiner
 ## picked before the first one lands doesn't get the same spot (SpawnClearance.is_occupied).
 const SPAWN_CLAIM_S: float = 1.0
@@ -107,6 +110,7 @@ var _last_hit: Dictionary[int, float] = {}
 var _kills: Dictionary[int, int] = {}  ## kills this life (regen_delay)
 var _kill_heals: Dictionary[int, Array] = {}  ## id -> [[start time, hp still to give], ...]
 var _thrown: Dictionary[int, Array] = {}  ## shooter -> [hits left, until]
+var _announced: Array[Dictionary] = []  ## respawns still being repeated: {"from" (tick first sent), "args" (_ev_respawned's)}
 var _dead: Dictionary[int, Dictionary] = {}  ## id -> {"respawn_tick", "sent"}
 var _held: Dictionary[int, bool] = {}  ## dead players with the loadout screen open: their respawn waits
 var _claims: Dictionary[int, Array] = {}  ## id -> [spawn handed out (Vector3), tick the claim ends]
@@ -714,6 +718,7 @@ func host_tick(delta: float, tick: int) -> void:
 			_seen.erase(key)
 	_start_bubbles()
 	_team.tick(tick)
+	_repeat_announcements(tick)
 	_tick_respawns(tick)
 	_tick_kill_heals(delta)
 	_hazards.tick_stuck(delta)
@@ -755,9 +760,25 @@ func _tick_respawns(tick: int) -> void:
 			var m: float = max_hp_with(p, lo)
 			_hp[id] = m
 			_last_hit.erase(id)
-			_ev_respawned.rpc(id, find_spawn(id), int(d.respawn_tick), m, "", false, lo)
+			_announce_respawn(tick, id, find_spawn(id), int(d.respawn_tick), m, "respawn@%d" % int(d.respawn_tick), false, lo)
 		if tick >= int(d.respawn_tick):
 			_dead.erase(id)
+
+
+## Host: tells every game about a respawn, and has host_tick repeat it (RESPAWN_REPEAT_S).
+func _announce_respawn(now: int, id: int, pos: Vector3, tick: int, max_hp: float, key: String, full: bool, loadout: Dictionary) -> void:
+	_ev_respawned.rpc(id, pos, tick, max_hp, key, full, loadout)
+	_announced.append({"from": now, "args": [id, pos, tick, max_hp, key, full, loadout]})
+
+
+func _repeat_announcements(tick: int) -> void:
+	var every: int = maxi(1, roundi(RESPAWN_REPEAT_S * NetworkTime.tickrate))
+	for a: Dictionary in _announced.duplicate():
+		var since: int = tick - int(a["from"])
+		if since * 2 > respawn_lead():
+			_announced.erase(a)
+		elif since > 0 and since % every == 0:
+			_ev_respawn_repeat.rpc.callv(a["args"])
 
 
 ## Host: the loadout `p`'s next life starts with, if it differs from theirs ({} if not).
@@ -800,7 +821,7 @@ func round_reset(spawns: Dictionary[int, Vector3], tick: int, key: String) -> vo
 			_hazards.forget(id)  # ...and so does Phantom's stuck damage
 			_last_hit.erase(id)  # regen starts fresh
 			_heal_dirty.erase(id)  # the respawn event carries the health
-			_ev_respawned.rpc(id, spawns[id], tick, m, key, true, lo)
+			_announce_respawn(int(now_tick.call()), id, spawns[id], tick, m, key, true, lo)
 		elif changed:
 			_heal_dirty[id] = true  # not respawned: everyone hears of the health the usual way
 
@@ -1027,6 +1048,14 @@ func _ev_respawned(id: int, pos: Vector3, tick: int, max_hp: float, key: String 
 		p.life.request_respawn(key if key != "" else "respawn@%d" % tick, tick, pos, full, lo)
 		if not lo.is_empty() and not p.simulated():
 			p.set_view_loadout(lo)  # Life's requests only run where the player is simulated
+
+
+## _ev_respawned again, in case that one was lost on the way. Nothing to do where it has arrived.
+@rpc("authority", "call_remote", "unreliable")
+func _ev_respawn_repeat(id: int, pos: Vector3, tick: int, max_hp: float, key: String, full: bool, loadout: Dictionary) -> void:
+	var p: Player = _players.get(id)
+	if p != null and not p.life.has_request(key):
+		_ev_respawned(id, pos, tick, max_hp, key, full, loadout)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -71,6 +71,7 @@ func _ready() -> void:
 	await _loadout_screen_holds_and_changes()
 	await _self_kill()
 	await _round_reset_over_pending_respawn()
+	await _late_respawn_repeat_changes_nothing()
 	await _round_reset_revives_and_heals()
 	await _round_reset_ends_links_and_stuck()
 	_finish()
@@ -1139,6 +1140,23 @@ func _round_reset_over_pending_respawn() -> void:
 	_check(v.life.alive and v.life.respawn_count == respawns + 2 and v.global_position.distance_to(ROUND_A) < 0.5, "and nothing moves them again (%s)" % v.global_position)
 	_check(is_equal_approx(_hp(v), 100.0) and is_equal_approx(v.health.hp, 100.0), "full health (%.1f / %.1f)" % [_hp(v), v.health.hp])
 	await _put(_p, SHOOTER_POS)
+	await _park(v)
+
+
+## The respawn's announcement is sent more than once. A repeat that comes in after the player has
+## already respawned and been hurt must not heal or move them again.
+func _late_respawn_repeat_changes_nothing() -> void:
+	_ffa()
+	var v: Player = await _new_victim(20.0)
+	var id: int = _id(v)
+	_combat._ev_respawn_repeat(id, ROUND_A, _tick + 2, 100.0, "repeat@1", true, {})
+	await _frames(5)
+	_check(v.life.life_key == "repeat@1" and v.global_position.distance_to(ROUND_A) < 0.5, "a repeat whose original was lost respawns the player (%s)" % v.global_position)
+	var respawns: int = v.life.respawn_count
+	_combat.hurt(id, 1, 30.0, false, "ar")
+	_combat._ev_respawn_repeat(id, ROUND_A, _tick, 100.0, "repeat@1", true, {})
+	await _frames(3)
+	_check(is_equal_approx(v.health.hp, 70.0) and v.life.respawn_count == respawns, "a late repeat neither heals nor respawns them (%.1f hp)" % v.health.hp)
 	await _park(v)
 
 

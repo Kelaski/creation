@@ -4,7 +4,8 @@
 
 The client connects to --listen; packets are forwarded to 127.0.0.1:--target and back. Each
 direction is delayed by --delay-ms (so the round trip adds twice that) and dropped with
-probability --loss. Test tooling only: one client, localhost only.
+probability --loss. A datagram holding a number N, sent to --control, drops everything from the host
+for the next N ms. Test tooling only: one client, localhost only.
 """
 import argparse
 import asyncio
@@ -18,6 +19,7 @@ class Relay(asyncio.DatagramProtocol):
         self.loss = loss
         self.client = None
         self.to_host = None
+        self.blackout_until = 0.0  # loop time; host to client only
 
     def connection_made(self, transport):
         self.transport = transport
@@ -42,7 +44,17 @@ class HostSide(asyncio.DatagramProtocol):
         if r.client is None or random.random() < r.loss:
             return
         loop = asyncio.get_running_loop()
+        if loop.time() < r.blackout_until:
+            return
         loop.call_later(r.delay, r.transport.sendto, data, r.client)
+
+
+class Control(asyncio.DatagramProtocol):
+    def __init__(self, relay):
+        self.relay = relay
+
+    def datagram_received(self, data, addr):
+        self.relay.blackout_until = asyncio.get_running_loop().time() + int(data) / 1000.0
 
 
 async def main():
@@ -51,6 +63,7 @@ async def main():
     ap.add_argument("--target", type=int, required=True)
     ap.add_argument("--delay-ms", type=float, default=75.0)
     ap.add_argument("--loss", type=float, default=0.05)
+    ap.add_argument("--control", type=int, default=0)
     ap.add_argument("--seconds", type=float, default=60.0)
     a = ap.parse_args()
     random.seed(1)
@@ -61,6 +74,8 @@ async def main():
     _, host_side = await loop.create_datagram_endpoint(
         lambda: HostSide(relay), local_addr=("127.0.0.1", 0))
     relay.to_host = host_side
+    if a.control:
+        await loop.create_datagram_endpoint(lambda: Control(relay), local_addr=("127.0.0.1", a.control))
     await asyncio.sleep(a.seconds)
 
 

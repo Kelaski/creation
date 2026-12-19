@@ -37,6 +37,8 @@ const DOOR_WALK: Array[float] = [1.2, 3.0]  ## --door: s into the track it walks
 const RESPAWN_WALK: float = 4.0  ## --respawn: m each player walks off its spawn before the host kills both
 const RESPAWN_AFTER: float = 2.0  ## --respawn: s the joiner keeps logging after its own respawn
 const RESPAWN_TIMEOUT: float = 30.0  ## --respawn: ...or this long after its track started (compare_net then fails it)
+const BLACKOUT_LEAD: int = 3  ## --blackout-port: ticks before the respawn is announced that the proxy goes dark...
+const BLACKOUT_MS: int = 50  ## ...and for how long
 const SETTLE_TIMEOUT: float = 15.0  ## s after spawning it starts anyway (compare_net then reports the clock never settled)
 
 var _log: FileAccess
@@ -53,6 +55,7 @@ var _respawn_mode: bool = false  ## --respawn: both players walk off their spawn
 var _respawn_killed: bool = false  ## --respawn, host: both have been killed
 var _respawn_still: int = 0  ## --respawn, host: frames both have stood still, away from their spawns
 var _respawn_end_tick: int = -1  ## --respawn, joiner: when it stops (a while after its own respawn)
+var _blackout_port: int = 0  ## --blackout-port, host: lag_proxy.py's control port, told to lose the respawn's announcement
 var _respawn_died: bool = false  ## --respawn, joiner: it has seen itself dead
 var _bodies_logged: bool = false
 var _combat: Combat
@@ -104,6 +107,8 @@ func _ready() -> void:
 			_door_mode = true
 		elif arg == "--respawn":
 			_respawn_mode = true
+		elif arg.begins_with("--blackout-port="):
+			_blackout_port = arg.get_slice("=", 1).to_int()
 		elif arg == "--bat":
 			_bat_mode = true
 	_log = FileAccess.open(path, FileAccess.WRITE)
@@ -367,6 +372,13 @@ func _process_respawn() -> void:
 			_lines.append("KILL %d" % NetworkTime.tick)
 			_combat.hurt(1, 0, 1000.0, false, "ar")
 			_combat.hurt(_remote.input.get_multiplayer_authority(), 0, 1000.0, false, "ar")
+		if _blackout_port > 0 and _respawn_killed and _combat._dead.has(1) \
+				and NetworkTime.tick >= int(_combat._dead[1]["respawn_tick"]) - Combat.respawn_lead() - BLACKOUT_LEAD:
+			var udp := PacketPeerUDP.new()
+			udp.set_dest_address("127.0.0.1", _blackout_port)
+			udp.put_packet(str(BLACKOUT_MS).to_utf8_buffer())
+			_blackout_port = 0
+			_lines.append("BLACKOUT %d" % NetworkTime.tick)
 		return
 	if _me == null:
 		return

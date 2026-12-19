@@ -75,6 +75,11 @@ func request_resupply(key: String, tick: int, loadout: Dictionary = {}) -> void:
 	_add({"key": key, "tick": tick, "respawn": false, "resupply": true, "pos": Vector3.ZERO, "full": false, "loadout": loadout})
 
 
+## Whether the request named `key` has been asked for (and is recent enough to be remembered).
+func has_request(key: String) -> bool:
+	return _requests.any(func(r: Dictionary) -> bool: return r["key"] == key)
+
+
 func is_protected() -> bool:
 	return alive and protect_left > 0.0
 
