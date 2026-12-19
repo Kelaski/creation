@@ -155,6 +155,7 @@ func _sniper_body() -> void:
 
 func _shotgun() -> void:
 	await _again(5.0)
+	seed(1)  # the same dice every run: a dozen pieces thrown at random can average out anywhere
 	_combat.hurt(_id, 1, 1000.0, false, "shotgun")
 	_check(_body() == null and _bursts == 1, "a shotgun up close: no body, it bursts at once")
 	_check(_pieces() >= 12, "...into bits (%d)" % _pieces())
@@ -174,6 +175,7 @@ func _shotgun() -> void:
 func _launcher() -> void:
 	await _again(8.0)
 	_combat.ragdolls.blast_at = _victim.global_position + Vector3(1.0, 0.0, 0.0)
+	seed(1)  # as for the shotgun
 	_combat.hurt(_id, 1, 1000.0, false, "gl")
 	_check(_body() == null and _bursts == 1 and _pieces() >= 12, "a grenade: only bits (%d)" % _pieces())
 	var mean := Vector3.ZERO
