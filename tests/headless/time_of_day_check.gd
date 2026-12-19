@@ -19,7 +19,6 @@ extends Node
 
 const ARENAS: Array[Array] = [
 	["small", "res://maps/arena_small_01.tscn"],
-	["medium", "res://maps/arena_medium_01.tscn"],
 	["large", "res://maps/arena_large_01.tscn"],
 ]
 const GROUND_SHADER: String = "res://assets/materials/city/arena_ground.gdshader"
@@ -29,8 +28,7 @@ const GROUND_SHADER: String = "res://assets/materials/city/arena_ground.gdshader
 ## forgotten interior blinker would have passed); a grouped BlinkLight is driven like any light.
 const EXEMPT: Dictionary[String, PackedStringArray] = {
 	"small": ["Props/CarWreckWestA/HazardFront", "Props/CarWreckWestA/HazardRear"],  # the pile-up on Main Street's west end
-	"medium": ["Buildings/ParkingGarage/Furniture/CarWreck/HazardFront", "Buildings/ParkingGarage/Furniture/CarWreck/HazardRear"],
-	"large": [],
+	"large": ["Buildings/ParkingGarage/Furniture/CarWreck/HazardFront", "Buildings/ParkingGarage/Furniture/CarWreck/HazardRear"],
 }
 ## V2: the small arena's enterable buildings (Building.building_type), each with room lights.
 const LIT_BUILDINGS: PackedStringArray = ["fire_station", "motel", "diner", "gas_station", "laundromat", "cinema"]
@@ -340,14 +338,14 @@ func _check_configure() -> void:
 	for want: Array in [["night", "night"], ["golden_hour", "golden_hour"], ["bogus", ArenaTimeOfDay.DEFAULT_PRESET]]:
 		var m: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
 		var roster: Dictionary[int, Dictionary] = {}
-		m.configure({"mode": "ffa", "kill_target": 5, "map": "medium", "tod": want[0]}, roster)
+		m.configure({"mode": "ffa", "kill_target": 5, "map": "large", "tod": want[0]}, roster)
 		var tod := m.get_node(^"Arena/TimeOfDay") as ArenaTimeOfDay
 		_check(tod.preset_name == want[1], "configure: settings tod '%s' -> the arena plays %s (%s)" % [want[0], want[1], tod.preset_name])
 		m.free()
 	for want: Array in [[true, "dusk", true], [true, "overcast", false], [false, "dusk", false]]:
 		var m: NetTestMap = (load("res://maps/net_test.tscn") as PackedScene).instantiate() as NetTestMap
 		var roster: Dictionary[int, Dictionary] = {}
-		m.configure({"mode": "ffa", "kill_target": 5, "map": "medium", "tod": want[1], "tod_cycle": want[0], "tod_tick": 640}, roster)
+		m.configure({"mode": "ffa", "kill_target": 5, "map": "large", "tod": want[1], "tod_cycle": want[0], "tod_tick": 640}, roster)
 		var tod := m.get_node(^"Arena/TimeOfDay") as ArenaTimeOfDay
 		var ok: bool = tod.cycling == want[2] and tod.preset_name == want[1] and (not want[2] or tod.cycle_origin_tick == 640)
 		_check(ok, "configure: cycle %s, tod %s -> cycling %s from tick 640 (%s, %s, %d)" % [want[0], want[1], want[2], tod.cycling, tod.preset_name, tod.cycle_origin_tick])

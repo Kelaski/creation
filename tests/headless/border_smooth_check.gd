@@ -11,7 +11,7 @@ extends MoveTestBase
 ## rollback replay of REPLAY_TICKS ticks there, from a snapshot, moves exactly as the first run.
 ##   godot --headless --path . res://tests/headless/border_smooth_check.tscn
 
-const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
+const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_large_01.tscn"]
 const INTO_WALL: float = 0.15  ## steering into the ring (about 8.5 degrees), as a player holding W along it
 const DROP: float = 1.0
 const MAX_TICKS: int = 60 * 12

@@ -30,4 +30,4 @@ finishes it. Each item names the decision file that says what to build.
 ## Later, on keter's word
 - The game's own Steam app, anti-cheat and dedicated servers: at public release
 - Progression: after the game is done on the small map
-- Medium and large map art passes: after the game is done on the small map
+- Large map art pass: after the game is done on the small map

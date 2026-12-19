@@ -3,7 +3,7 @@ extends Node
 ## and the owner's game (Main, as the game runs), over ENet on this PC, at 1920x1080 with vsync off.
 ## The other nine are the lobby's bots, so the branch needs them (PR 80); without them you run alone.
 ## Your player runs a loop of the small map's streets, jumps, and fires bursts. Needs a real GPU.
-##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|medium|large]
+##   tests/tools/run_match_fps.sh [--tod=day|night] [--preset=0|1|2] [--mode=ffa|tag] [--map=small|large]
 ##       [--seconds=60] [--bots=9] [--still] [--ab=<toggle>,...] [--out=<file.json>] [--plain]
 ## --plain leaves out the render times: reading them makes a separate render thread wait every frame.
 ## Prints "MATCHFPS" lines: the frame times, what netfox, the GPU and the renderer's own CPU work take

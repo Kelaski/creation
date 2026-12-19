@@ -528,7 +528,7 @@ def roof_letters():
 
 STYLES = {"mailbox": mailbox, "yard": yard, "monument": monument, "pole": pole, "wall": wall, "panel": panel,
           "blade": blade, "awning": awning, "roof_letters": roof_letters}
-# The facade carriers (one per medium / large building): signs_facade.py.
+# The facade carriers (one per large-map building): signs_facade.py.
 exec(open(__import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/signs_facade.py")).read())
 STYLES.update(FACADE)
 # The rebuilt small map's themed carriers (one per building): signs_small.py.

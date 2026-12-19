@@ -32,16 +32,16 @@ const PATH: Array[Vector3] = [
 ]
 const LARGE_ARENA: String = "res://maps/arena_large_01.tscn"
 const LARGE_VIEWS: Array = [
-	["crossing south-west", Vector3(-20.0, 1.8, -22.0), Vector3(20.0, 8.0, 6.0)],
-	["crossing north-east", Vector3(20.0, 1.8, 24.0), Vector3(-10.0, 7.0, 44.0)],
-	["park", Vector3(-52.0, 1.8, -10.0), Vector3(-10.0, 8.0, 8.0)],
-	["office ledge", Vector3(27.4, 13.7, -14.4), Vector3(-20.0, 4.0, 10.0)],
-	["office floor", Vector3(28.0, 5.7, 16.0), Vector3(34.0, 5.0, -6.0)],
-	["casino floor", Vector3(0.0, 1.7, -33.0), Vector3(0.0, 4.0, -46.0)],
+	["crossing south-west", Vector3(-20.0, 1.8, -10.0), Vector3(10.0, 5.0, 6.0)],
+	["crossing north", Vector3(-12.0, 1.8, 26.0), Vector3(-8.0, 5.0, -20.0)],
+	["theater front", Vector3(5.0, 2.0, -8.0), Vector3(5.0, 5.0, 1.0)],
+	["mall atrium", Vector3(2.0, 1.7, -35.5), Vector3(8.0, 6.0, -26.0)],
+	["mall roof", Vector3(2.0, 17.7, -19.0), Vector3(-10.0, 2.0, 20.0)],
+	["nightclub floor", Vector3(37.6, 1.7, -25.2), Vector3(33.0, 2.4, -17.0)],
 ]
-const LARGE_PATH: Array[Vector3] = [
-	Vector3(-20.0, 1.8, -22.0), Vector3(20.0, 1.8, -22.0), Vector3(20.0, 1.8, 24.0),
-	Vector3(-20.0, 1.8, 24.0), Vector3(-20.0, 1.8, -22.0),
+const LARGE_PATH: Array[Vector3] = [  # along both roads, through the crossing
+	Vector3(-12.0, 1.8, -36.0), Vector3(-12.0, 1.8, -6.0), Vector3(24.0, 1.8, -6.0),
+	Vector3(-12.0, 1.8, -6.0), Vector3(-12.0, 1.8, 36.0),
 ]
 const PATH_SPEED: float = 7.0  ## meters per second, about a running player
 const WINDOW: Vector2i = Vector2i(1600, 900)

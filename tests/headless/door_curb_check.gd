@@ -3,13 +3,13 @@ extends Node
 ## "maybe just have them clip through"). The street builder's sidewalk and curb body is in the
 ## group DoorSystem.PASS_GROUP, and a leaf's swing is measured without it: the leaf sweeps over
 ## the 15 cm curb and through it where it must.
-## - On the medium arena (doors open onto sidewalks there) no door side is cut short by a body in
+## - On the large arena (doors open onto sidewalks there) no door side is cut short by a body in
 ##   that group: every side short of DoorSystem.FULL_SWING is stopped by something else (a wall, a
 ##   stair), and the two front doors that used to stop at 12 degrees now open fully both ways.
 ## - Walls still count: at least one door on the map is still limited by a wall or stair.
 ##   tests/tools/run_headless.sh door_curb_check
 
-const ARENA: String = "res://maps/arena_medium_01.tscn"
+const ARENA: String = "res://maps/arena_large_01.tscn"
 
 var _failed: int = 0
 
@@ -29,7 +29,7 @@ func _ready() -> void:
 	for i: int in 6:
 		await get_tree().physics_frame
 	var ds: DoorSystem = DoorSystem.find(get_tree())
-	_check(ds != null and not ds.doors.is_empty(), "the medium arena has working doors")
+	_check(ds != null and not ds.doors.is_empty(), "the large arena has working doors")
 	if ds == null:
 		get_tree().quit(1)
 		return

@@ -3,7 +3,7 @@ extends MoveTestBase
 ## A scratch arena: Floor (24-gon, as the arenas) + SkyBarrier/Ceiling + an ArenaBorder, a flat
 ## 40 m test wall, a building box (outside corner), buildings whose straight 10 m face ends in a 45-
 ## and a 20-degree bend, round 24-sided towers (r 3 / 3.5 / 4.5 m, as the Rim domes) and a round
-## wall of 1 m, 7-degree facets. Built at the medium radius (52 m), then again at the small one
+## wall of 1 m, 7-degree facets. Built at the large radius (52 m), then again at the small one
 ## (39 m, the tightest curve). Exits 0 on a pass:
 ##   godot --headless --path . res://tests/headless/border_wallrun_check.tscn
 ## (a) flat-wall run: speed profile; (b) border runs at 2 m and 12 m, from a facet's middle and

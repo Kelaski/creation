@@ -134,6 +134,7 @@ in the same commit.
 - [`2026-12-10-small-map-redesign`](2026-12-10-small-map-redesign.md): Small map total redesign
 - [`2026-12-10-small-map-ground`](2026-12-10-small-map-ground.md): Small map ground
 - [`2026-12-09-labeled-rooms-windows`](2026-12-09-labeled-rooms-windows.md): Labeled rooms and windows
+- [`2026-12-19-two-maps`](2026-12-19-two-maps.md): Two maps: the large one removed, medium renamed large
 - [`2026-12-07-medium-large-cities`](2026-12-07-medium-large-cities.md): Medium and large cities *(has replaced rows)*
 - [`2026-12-01-size-doors-windows`](2026-12-01-size-doors-windows.md): Player size, doors and window mix
 - [`2026-11-26-ground-park-fence`](2026-11-26-ground-park-fence.md): Ground, park, doors and fence
