@@ -522,6 +522,9 @@ const RESTING_RIM: float = 0.02
 const RESTING_BALANCE: float = 0.25
 ## A flat piece this many times longer than wide must be held about its middle along its length.
 const RESTING_LONGISH: float = 1.5
+## Flaps of open cardboard boxes stick out level from the fold that holds them, and the boxes have no
+## collision (small props). Grounding still checks that they touch something held up.
+const FLAPPED: PackedStringArray = ["SM_cardboard_pile"]
 
 
 func _resting() -> void:
@@ -540,7 +543,7 @@ func _resting() -> void:
 
 
 func _lies_flat(i: int) -> bool:
-	if _is_leaf(i):
+	if _is_leaf(i) or FLAPPED.has(_owner[i].get_file()):
 		return false
 	var d: Array = _dims(i)
 	return absf((d[3] as Vector3).y) >= RESTING_LEVEL and float(d[0]) <= RESTING_THICK and float(d[1]) >= RESTING_LONG and float(d[2]) >= RESTING_WIDE
