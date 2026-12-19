@@ -5,7 +5,7 @@ extends Node
 ## turn faster than their level allows, and use their abilities.
 ##   tests/tools/run_headless.sh bot_match_check
 ## Knobs (environment): BOT_SIM_SECONDS (default 75), BOT_SIM_LEVEL (easy|medium|hard|mixed, default
-## mixed), BOT_SIM_MODE (ffa|tag), BOT_SIM_MAP (small|medium|large), BOT_SIM_BOTS (default 6).
+## mixed), BOT_SIM_MODE (ffa|tag), BOT_SIM_MAP (small|large), BOT_SIM_BOTS (default 6).
 ## BOT_SIM_INFO=1 prints each bot's numbers.
 
 const MAP_SCENE: PackedScene = preload("res://maps/net_test.tscn")

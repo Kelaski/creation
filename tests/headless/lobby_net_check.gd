@@ -13,7 +13,7 @@ extends Node
 ##   b (--role=b): joins the running tag match: the map loads before the handshake finishes (so
 ##     before the host's peer_connected), then it presses Join, spawns on the smaller team, and
 ##     lands on the menu when the host quits.
-## --map=<small|medium|large> (every role; default small, the lobby's default): the host picks that
+## --map=<small|large> (every role; default small, the lobby's default): the host picks that
 ## map size from the room before the first Start, and every game checks both matches load that arena.
 ## Time of day: the host picks FFA_TOD from the room for the free-for-all (host and A light it), and
 ## TAG_TOD (a different preset, so a stale one can't pass) for the tag match: the host writes the

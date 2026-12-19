@@ -1,10 +1,10 @@
-# Medium arena: the bank (Roman, 2 storeys, columned front, a vault with a blown-out wall).
+# Large arena: the bank (Roman, 2 storeys, columned front, a vault with a blown-out wall).
 # DETAIL = False rebuilds the blockout (visible -convcol boxes); True keeps the same collision as
 # invisible -convcolonly bodies and dresses it (bank_detail.py). 2026-12-07-medium-large-cities.md.
 DETAIL = globals().get("DETAIL", True)
 PY = __import__("os").path.expanduser("~/Documents/creation/assets/source/buildings/blockout_py/")
 exec(open(PY + ("detail.py" if DETAIL else "lib.py")).read())
-# World frame: maps/arena_medium_01.tscn, lot x -29..-19, z -39..-27; the portico faces east (the x road).
+# World frame: maps/arena_large_01.tscn, lot x -29..-19, z -39..-27; the portico faces east (the x road).
 start((-24.0, 0.0, -33.0), detail=DETAIL)
 T = 0.3
 X0, X1, Z0, Z1 = -29.0, -19.0, -39.0, -27.0

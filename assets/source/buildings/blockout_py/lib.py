@@ -61,7 +61,7 @@ COLORS = {
     "ramp": (0.95, 0.60, 0.15), "rubble": (0.50, 0.42, 0.36), "boards": (0.45, 0.30, 0.16),
     "awning": (0.75, 0.20, 0.20), "dome": (0.45, 0.60, 0.75), "yard": (0.60, 0.60, 0.65),
 }
-# Medium / large style families (2026-12-07-medium-large-cities.md): brutalist concrete, Roman
+# Large-map style families (2026-12-07-medium-large-cities.md): brutalist concrete, Roman
 # stone, modern angular panels and glass.
 COLORS.update({"concrete": (0.60, 0.59, 0.56), "concrete_dk": (0.36, 0.36, 0.35), "marble": (0.86, 0.83, 0.76),
                "panel": (0.30, 0.52, 0.62), "panel2": (0.86, 0.47, 0.30), "glass_bk": (0.42, 0.66, 0.74)})

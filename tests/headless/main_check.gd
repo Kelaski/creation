@@ -48,7 +48,7 @@ func _until(cond: Callable) -> bool:
 
 ## Whether the room's host-only setting controls (mode, kill target, privacy) are all `enabled`.
 func _host_controls_enabled(room: LobbyRoom, enabled: bool) -> bool:
-	for n: String in ["%Ffa", "%Tag", "%InviteOnly", "%FriendsOnly", "%Public", "%Small", "%Medium", "%Large"]:
+	for n: String in ["%Ffa", "%Tag", "%InviteOnly", "%FriendsOnly", "%Public", "%Small", "%Large"]:
 		if (room.get_node(NodePath(n)) as Button).disabled == enabled:
 			return false
 	if (room.get_node(^"%NoLimit") as Button).disabled == enabled:

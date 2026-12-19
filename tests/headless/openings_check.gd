@@ -21,20 +21,15 @@ extends Node
 ##   tests/tools/run_headless.sh openings_check
 
 const SMALL: String = "res://maps/arena_small_01.tscn"
-const MEDIUM: String = "res://maps/arena_medium_01.tscn"
 const LARGE: String = "res://maps/arena_large_01.tscn"
 const PROUD_DIR: String = "res://assets/source/buildings/proud/"
 ## The enterable (detailed) buildings, by model name, and the ones that must have holes.
 const MODELS: PackedStringArray = ["fire_station", "motel", "diner", "gas_station", "laundromat", "cinema"]
-## Medium's buildings that have had their detail pass (the rest are still blockouts).
-const MEDIUM_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern", "parking_garage"]
-const LARGE_MODELS: PackedStringArray = [
-	"office_tower", "casino", "courthouse", "school_brutal", "housing_slab", "stepped_block", "library_grand",
-	"nightclub_bunker", "museum", "sports_hall", "arcade_tilt",
-]
+## The large map's own buildings (its houses and corner store are small-map models).
+const LARGE_MODELS: PackedStringArray = ["bank", "library_roman", "theater", "mall", "nightclub", "arcade_modern", "parking_garage"]
 const MUST_HOLE: PackedStringArray = ["fire_station", "motel", "diner", "gas_station", "laundromat", "cinema", "bank", "theater"]
 ## Every window is an open way through in the blockout (glass would change its collision), or there are no windows.
-const NO_GLASS: PackedStringArray = ["theater", "parking_garage", "nightclub_bunker"]
+const NO_GLASS: PackedStringArray = ["theater", "parking_garage"]
 ## The through-wall test segment starts this far out of the outer face and stops this far short of
 ## the inner one: clear of the trim on either face (board ends 9 mm out, torn plaster 0..6 mm in).
 const FACE_CLEAR: float = 0.005
@@ -65,7 +60,6 @@ func _check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	await _check_arena(SMALL, "small", MODELS)
-	await _check_arena(MEDIUM, "medium", MEDIUM_MODELS)
 	await _check_arena(LARGE, "large", LARGE_MODELS)
 	print("TEST %s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

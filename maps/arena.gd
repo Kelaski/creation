@@ -7,7 +7,7 @@ extends Node3D
 ## The map sizes a lobby can pick (Lobby.set_map) and NetTestMap.ARENA_SCENES's keys, in that
 ## order. It lives here, on a script with no preloads, so the Lobby autoload can check a size
 ## without loading NetTestMap (and with it the player and every arena scene).
-const MAP_SIZES: PackedStringArray = ["small", "medium", "large"]
+const MAP_SIZES: PackedStringArray = ["small", "large"]
 
 ## Zones this far apart at least (m): TagMatch.min_zone_dist, set from here per map.
 @export var min_zone_dist: float = 10.0

@@ -4,9 +4,9 @@ extends Node3D
 ## in their fixtures and glow right by day and at night. Needs a window:
 ##   tools/run_background.sh res://tests/tools/map_prop_shots.tscn -- --out=<dir> --nodes=CarWreckEast,LampN1 --tods=day,night
 ## --views=front,right,back,left,high picks sides (the node's own front is -Z); --zoom=1.4 moves in;
-## --size=1600x900; --map=medium. Writes <node>_<tod>_<view>.jpg.
+## --size=1600x900; --map=large. Writes <node>_<tod>_<view>.jpg.
 
-const MAPS: Dictionary[String, String] = {"small": "res://maps/arena_small_01.tscn", "medium": "res://maps/arena_medium_01.tscn", "large": "res://maps/arena_large_01.tscn"}
+const MAPS: Dictionary[String, String] = {"small": "res://maps/arena_small_01.tscn", "large": "res://maps/arena_large_01.tscn"}
 const SIDES: Dictionary[String, Vector3] = {
 	"front": Vector3(0.45, 0.28, -0.9), "back": Vector3(-0.45, 0.28, 0.9), "right": Vector3(0.95, 0.28, 0.3),
 	"left": Vector3(-0.95, 0.28, -0.3), "high": Vector3(0.6, 0.9, -0.6), "face": Vector3(0.0, 0.1, -1.0),

@@ -3,7 +3,7 @@ extends Node
 ## where half the bots play by candidate tactics and half by baseline tactics, in mirrored pairs
 ## (the same weapon, abilities and level on each side). Writes who got the kills as JSON and quits.
 ## Run by tools/bots/train_tactics.py, headless, after `--`:
-##   --port=<n> --seconds=<live seconds> --map=small|medium|large --seed=<n> --swap=0|1
+##   --port=<n> --seconds=<live seconds> --map=small|large --seed=<n> --swap=0|1
 ##   --candidate=<json> --baseline=<json>   files of {tactic name: value} (missing: the defaults)
 ##   --out=<json>
 ##   --focus=<weapon>   three of the five pairs carry it, and the score counts only their hits and kills

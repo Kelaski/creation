@@ -9,7 +9,7 @@ extends MoveTestBase
 ## are visual and the player walks the flat Floor; this guards against collision being added.)
 ##   godot --headless --path . res://tests/headless/park_path_walk_check.tscn
 
-const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_medium_01.tscn", "res://maps/arena_large_01.tscn"]
+const ARENAS: PackedStringArray = ["res://maps/arena_small_01.tscn", "res://maps/arena_large_01.tscn"]
 const DROP: float = 1.0
 const RUN_UP: float = 3.0  ## meters of lawn before the path edge (perpendicular runs)
 const RUN_OUT: float = 3.0  ## meters of lawn past the far edge

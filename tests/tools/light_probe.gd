@@ -6,7 +6,6 @@ extends Node
 
 const ARENAS: Dictionary[String, String] = {
 	"small": "res://maps/arena_small_01.tscn",
-	"medium": "res://maps/arena_medium_01.tscn",
 	"large": "res://maps/arena_large_01.tscn",
 }
 

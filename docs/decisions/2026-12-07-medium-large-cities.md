@@ -1,5 +1,8 @@
 # Medium and large cities — decisions
 
+**2026-12-19: the large map described here was removed and the medium one is now "large"**
+(`2026-12-19-two-maps.md`). Below, "medium" means today's large map and "large" the removed one.
+
 User, 2026-12-07: build out the medium and large arenas (both still CSG greybox), with placement
 rules, edge blockers, indoor and outdoor spawns, and a wider mix of building styles so the cities
 "don't feel repetitive and like upscaled clones of one another". The user asked for this pass by

@@ -1,6 +1,6 @@
 class_name ArenaContractCheck
 extends Node
-## Contract check for the small, medium and large arenas (one check(...) line each in _ready):
+## Contract check for the small and large arenas (one check(...) line each in _ready):
 ## markers, Cover, sky barrier and materials; the city buildings, stairs, roof parapets, park and
 ## rooftop marker; and regression guards (markers outside buildings, cover snag gaps, rooftop
 ## launches, every marker played under the shipped tag tuning).
@@ -12,8 +12,8 @@ var _failed: int = 0
 const SHIPPED_TAG_TUNING: String = "res://modes/tag/tag_tuning.tres"
 
 ## City-buildings rosters (plan Global Constraints table), in Building<N> order: entry i is
-## Buildings/Building<i+1>. Index 0 is each arena's anchor and its tallest building (School small, Mall medium,
-## Office large), so the tallest roof grows with arena size: 12 m, 16 m, 28 m.
+## Buildings/Building<i+1>. Index 0 is each arena's anchor and its tallest building (Fire station small,
+## Mall large), so the tallest roof grows with arena size: 12 m, 16 m.
 ## Small is modeled (Building nodes, the contract path): entries {type, floors, roof_access} in
 ## Buildings child order; the school (anchor) and the library carry the two roof routes.
 const SMALL_ROSTER: Array[Dictionary] = [
@@ -24,7 +24,7 @@ const SMALL_ROSTER: Array[Dictionary] = [
 	{"type": &"laundromat", "floors": 2, "roof_access": false},
 	{"type": &"cinema", "floors": 2, "roof_access": false},
 ]
-const MEDIUM_ROSTER: Array[Dictionary] = [
+const LARGE_ROSTER: Array[Dictionary] = [
 	{"type": &"mall", "floors": 4, "roof_access": true}, # anchor
 	{"type": &"library_roman", "floors": 2, "roof_access": true},
 	{"type": &"theater", "floors": 2, "roof_access": false},
@@ -36,34 +36,15 @@ const MEDIUM_ROSTER: Array[Dictionary] = [
 	{"type": &"bungalow", "floors": 1, "roof_access": false},
 	{"type": &"corner_store", "floors": 1, "roof_access": false},
 ]
-const LARGE_ROSTER: Array[Dictionary] = [
-	{"type": &"office_tower", "floors": 7, "roof_access": true}, # anchor
-	{"type": &"casino", "floors": 4, "roof_access": false},
-	{"type": &"courthouse", "floors": 3, "roof_access": false},
-	{"type": &"school_brutal", "floors": 3, "roof_access": false},
-	{"type": &"housing_slab", "floors": 5, "roof_access": false},
-	{"type": &"stepped_block", "floors": 4, "roof_access": false},
-	{"type": &"library_grand", "floors": 2, "roof_access": true},
-	{"type": &"nightclub_bunker", "floors": 2, "roof_access": false},
-	{"type": &"museum", "floors": 2, "roof_access": true}, # a slide roof
-	{"type": &"sports_hall", "floors": 2, "roof_access": true}, # a slide roof
-	{"type": &"arcade_tilt", "floors": 1, "roof_access": false},
-	{"type": &"house_north", "floors": 2, "roof_access": false},
-	{"type": &"house_north", "floors": 2, "roof_access": false},
-	{"type": &"bungalow", "floors": 1, "roof_access": false},
-	{"type": &"corner_store", "floors": 1, "roof_access": false},
-]
 
 
 func _ready() -> void:
-	# CHECK_ARENAS=medium (or small,large) runs only those arenas: a faster loop while placing things.
+	# CHECK_ARENAS=large (or small) runs only that arena: a faster loop while placing things.
 	var only: String = OS.get_environment("CHECK_ARENAS")
 	if only == "" or "small" in only.split(","):
 		await check("res://maps/arena_small_01.tscn", "small", 39.0, 12.0, 4, 4, 7, false, SMALL_ROSTER, 0, "TagSpots", true, true)
-	if only == "" or "medium" in only.split(","):
-		await check("res://maps/arena_medium_01.tscn", "medium", 52.0, 17.0, 4, 4, 9, false, MEDIUM_ROSTER, 0, "TagSpots", true, true)
 	if only == "" or "large" in only.split(","):
-		await check("res://maps/arena_large_01.tscn", "large", 73.0, 24.0, 5, 6, 12, true, LARGE_ROSTER, 0, "TagSpots", true, true)
+		await check("res://maps/arena_large_01.tscn", "large", 52.0, 17.0, 4, 4, 9, false, LARGE_ROSTER, 0, "TagSpots", true, true)
 	await _selftest_building_contract()
 	print("TEST PASS" if _failed == 0 else "TEST FAIL (%d)" % _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -266,7 +247,7 @@ func _check_markers(arena: Node, group_name: String, expected: int, size_name: S
 ## there (TagSpawns' capsule, free of Combat.MASK_WALLS), and an interior light (tod_interior) of
 ## that building is within MARKER_LIGHT_RADIUS, so it is a lit room, never a dark void. A marker
 ## near a building but not in it must keep MARKER_BUILDING_CLEARANCE off the wall, as before.
-## Legacy CSG Shell buildings (the medium and large arenas) still keep every marker out.
+## Legacy CSG Shell buildings still keep every marker out.
 const MARKER_BUILDING_CLEARANCE: float = 0.5
 const MARKER_GROUPS: Array[String] = ["TagSpots", "TeamZones", "Spawns"]
 const MARKER_FLOOR_GAP: float = 0.3
@@ -454,7 +435,7 @@ func _check_light(arena: Node, size_name: String) -> void:
 ## SKY_MAX_HEIGHT up) and the Border ring (L_BORDER) closes every height a player can reach (rays
 ## out from the middle, at SKY_PROBE_HEIGHTS, hit the Border's collision within its outer radius
 ## + 1 m). A ray search distance, not a height assertion: 100 m clears every arena's ceiling
-## (small 53, medium 57, large 69 = tallest roof + 41 m) with room for future stories, so a taller
+## (small 53, large 57 = tallest roof + 41 m) with room for future stories, so a taller
 ## building fails the real geometry checks rather than a misleading "no ceiling found".
 const SKY_MAX_HEIGHT: float = 100.0
 const SKY_PROBE_HEIGHTS: Array[float] = [10.0, 20.0, 35.0]  ## the ground is _check_border_ring's (segments reach y <= 0)
@@ -789,7 +770,7 @@ const ROOF_RAY_UP: float = 0.5
 ## positions (_check_markers' result).
 func _check_city(arena: Node, tag_spots: Array[Vector3], buildings: Array[Dictionary], anchor_index: int, rooftop_group: String, expect_park: bool, size_name: String) -> void:
 	# Modeled Building nodes take the contract path (roster entries {type, floors, roof_access});
-	# the CSG greybox arenas (medium, large, and small until it is converted) keep the checks below.
+	# CSG greybox arenas keep the checks below.
 	if _is_building_arena(arena):
 		_check_building_contract(arena, tag_spots, buildings, anchor_index, rooftop_group, expect_park, size_name)
 		return
@@ -961,7 +942,7 @@ func _check_buildings(arena: Node, buildings: Array[Dictionary], size_name: Stri
 ## actually present under Buildings, so it stays correct for any roster size/order.
 ## MIN_STREET_GAP: a real street, not a squeeze. 2.5 m is over three 0.76 m player capsules side
 ## by side (two players pass with room to strafe), 2.5x PLAYER_PASS_WIDTH (the single-file cover
-## gap), and still lets the medium/large arenas pack their TagRush-sized rosters.
+## gap), and still lets the large arena pack its TagRush-sized roster.
 const MIN_STREET_GAP: float = 2.5
 
 
@@ -1153,7 +1134,7 @@ func _check_park(arena: Node, size_name: String) -> void:
 
 ## The anchor (buildings_nodes[anchor_index]) is strictly the tallest building in its arena: its
 ## Shell is taller than every other Building<N>'s Shell. Regression guard for the bug where
-## medium's School was taller than its Mall anchor; the roster's own story counts can't catch it,
+## the large map's School was taller than its Mall anchor; the roster's own story counts can't catch it,
 ## so this compares the built Shells.
 func _check_anchor_tallest(buildings_nodes: Array[Node], anchor_index: int, size_name: String) -> void:
 	var anchor: Node = buildings_nodes[anchor_index] if anchor_index >= 0 and anchor_index < buildings_nodes.size() else null
@@ -1295,14 +1276,13 @@ func _hit_name(hit: Dictionary) -> String:
 
 
 # --- Modeled buildings (docs/superpowers/specs/2026-11-18-small-arena-buildings-design.md) -----
-# An arena whose Buildings children are Building nodes (small, once converted; medium and large stay
-# CSG greybox) is checked here instead of by the Shell/Roof/Stairs recipe above.
+# An arena whose Buildings children are Building nodes (both maps) is checked here instead of by the Shell/Roof/Stairs recipe above.
 
 ## The sky ceiling clears the tallest roof by this much (the old 12 m roof + 41 = 53 m small arena).
 const SKY_ABOVE_TALLEST: float = 41.0
 ## Buildings that carry a roof exit, per arena: the anchor and the library, plus one building with
-## a slide roof on medium and two on large (docs/decisions/2026-12-07-medium-large-cities.md).
-const ROOF_ACCESS_COUNT: Dictionary = {"small": 2, "medium": 3, "large": 4}
+## a slide roof on large (docs/decisions/2026-12-07-medium-large-cities.md).
+const ROOF_ACCESS_COUNT: Dictionary = {"small": 2, "large": 3}
 ## A roof exit stands on the roof, within this of roof_height().
 const ROOF_EXIT_TOL: float = 0.5
 ## Without roof_access, the end of the stair route is at least this far under the roof (no stair
@@ -1554,7 +1534,7 @@ func _selftest_building_contract() -> void:
 const OPEN_EDGE_ARENAS: Array[String] = ["small"]
 const MIN_RIM_BAND: float = 10.0
 ## Smallest park lawn side per arena size (Global Constraints).
-const PARK_LAWN_MIN: Dictionary = {"small": 20.0, "medium": 26.0, "large": 34.0}
+const PARK_LAWN_MIN: Dictionary = {"small": 20.0, "large": 26.0}
 const PARK_MIN_TREES: int = 4
 const PARK_MIN_BENCHES: int = 4
 ## A flush lawn's top sits at most this far above the ground (the player has no step-up).
@@ -2075,7 +2055,7 @@ func _check_rim_boards(arena: Node, size_name: String) -> void:
 ## No Rim Billboard or WelcomeSign comes within RIM_BOARD_BUILDING_CLEARANCE (x/z) of any part
 ## of any Building in the arena (ruling R11: a billboard end sat on the bungalow's corner). The
 ## board is measured by its collision footprint (_prop_footprint), the building by
-## footprint_parts(). Arenas without Building nodes (medium, large) pass trivially.
+## footprint_parts(). Arenas without Building nodes pass trivially.
 const RIM_BOARD_BUILDING_CLEARANCE: float = 1.0
 
 
@@ -2168,25 +2148,9 @@ func _check_bus_stops_face_roads(arena: Node, streets: CityStreets, size_name: S
 ## (Combat EYE 1.6 m) above every point of every upward face of every Rim Billboard/WelcomeSign
 ## collision (sampled every PERCH_SAMPLE m, where a standing player has headroom), rays to every
 ## Spawns marker at 0.9 m and 1.6 m on Combat.MASK_WALLS all hit something.
-## PERCH_EXEMPT lists board+spawn lines whose line is a known, pending design call (named in its
-## line, not silently skipped): large Spawn0, Spawn90, Spawn180 and Spawn270 stand 5-9 m in front
-## of rim boards whose old facade tops overlooked them the same way, and no walkable spot outside
-## the buildings within 10 m (16 m for Spawn180) is both hidden from every perch and keeps every
-## spawn pair blocked (edge-billboards Task 2 report, fix section).
 const PERCH_SPAWN_RADIUS: float = 20.0
 const PERCH_SAMPLE: float = 0.5
 const PERCH_EYE: float = 1.6
-## Keyed size -> "Board:Spawn" -> minimum allowed perch distance (m); closer than that fails.
-const PERCH_EXEMPT: Dictionary[String, Dictionary] = {
-	"large": {
-		"BillboardE1:Spawn0": 6.2,
-		"BillboardE2:Spawn0": 8.7,
-		"BillboardN:Spawn90": 4.8,
-		"BillboardW1:Spawn180": 6.8,
-		"BillboardW2:Spawn180": 5.0,
-		"WelcomeSign:Spawn270": 5.4,
-	},
-}
 
 
 func _check_board_perches(arena: Node, size_name: String) -> void:
@@ -2195,7 +2159,6 @@ func _check_board_perches(arena: Node, size_name: String) -> void:
 	if rim == null or spawns == null:
 		return
 	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
-	var exempt: Dictionary = PERCH_EXEMPT.get(size_name, {}) as Dictionary
 	for c: Node in rim.get_children():
 		if not (c is Billboard or c is WelcomeSign):
 			continue
@@ -2216,9 +2179,7 @@ func _check_board_perches(arena: Node, size_name: String) -> void:
 						break
 			if seen == INF:
 				continue
-			var key: String = "%s:%s" % [c.name, s.name]
-			var ex: bool = exempt.has(key) and seen >= float(exempt[key])
-			_check(ex, "%s: no perch on Rim/%s sees %s within %.0f m (clear line from %.1f m%s)" % [size_name, c.name, s.name, PERCH_SPAWN_RADIUS, seen, "; exempt, pending design call" if ex else ""])
+			_check(false, "%s: no perch on Rim/%s sees %s within %.0f m (clear line from %.1f m)" % [size_name, c.name, s.name, PERCH_SPAWN_RADIUS, seen])
 
 
 ## Solid sign carriers (ruling R16: a monument or pole sign under a Building's Sign marker) are

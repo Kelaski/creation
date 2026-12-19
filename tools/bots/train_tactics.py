@@ -27,7 +27,7 @@ SIGMA = 0.1           # size of a nudge, as a share of each value's allowed rang
 RATE = 0.12           # how far the averaged result of the nudges moves the tactics
 MOMENTUM = 0.9        # the average runs over about ten generations, so one lucky match moves little
 EVAL_EVERY = 8        # generations between matches against the starting tactics
-MAPS = ["small", "small", "small", "medium"]
+MAPS = ["small", "small", "small", "large"]
 
 
 def read_bounds_and_defaults():
