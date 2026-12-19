@@ -294,7 +294,7 @@ def shards(W, a0, a1, y0, y1, dg, seed, n=None, mk="city_glass"):
     """Broken glass teeth round the inside of an empty frame at depth dg (along the 4 edges)."""
     r = rnd(seed)
     edges = [("b", a0, a1), ("t", a0, a1), ("l", y0, y1), ("r", y0, y1)]
-    g = 0.004      # each tooth sits this deep in its frame
+    g = 0.0003      # each tooth just meets its frame: deeper, its edge would flicker in the frame's face
     for (e, u0, u1) in edges:
         for k in range(n if n is not None else r.randint(1, 3)):
             u = r.uniform(u0 + 0.05, u1 - 0.2)
@@ -496,7 +496,7 @@ def window_boarded(W, a0, a1, y0, y1, t, seed, lit=False, inside=True, planks=No
             S.setdefault("board_gaps", []).append((W, a0, a1, y0, y1, t))
             for (p, q) in ((a0, (a0 + a1) / 2 - 0.025), ((a0 + a1) / 2 + 0.025, a1)):
                 for (v, w) in ((y0, (y0 + y1) / 2 - 0.025), ((y0 + y1) / 2 + 0.025, y1)):
-                    shards(Wi, p, q, v, w, -0.03, seed * 5 + int(v * 10) + int(p * 10), n=1)
+                    shards(Wi, p, q, v, w, -0.036, seed * 5 + int(v * 10) + int(p * 10), n=1)
         else:
             Wi.box("Pane", a0, a1, y0, y1, 0.0, 0.01, "city_glass_lit" if lit else "city_glass_dirty")
         Wi.box("Transom", a0, a1, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, 0.01, 0.035, frame)

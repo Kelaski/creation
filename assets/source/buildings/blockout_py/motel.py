@@ -92,6 +92,8 @@ slab("Roof", T, WX + T, CZ + T, Z1 - T, 8.0, [CAVE_ROOF, CORNER], mkey="roof")
 slab("Roof", WX + T, X1 - T, T, Z1 - T, 8.0, [HATCH], mkey="roof")
 ramp("FloorStairs1", "z", LA[0], LA[1], S0, S1, 0.0, 4.0)
 ramp("FloorStairs2", "z", LB[0], LB[1], S1, S0, 4.0, 8.0)
+for _x in (LB[0] + 0.08, LB[1] - 0.09):      # guardrails up both open sides of the roof flight
+    stair_guard_col(_x, S1, S0, 4.0)
 box("WallRail", 16.05, 16.15, 4.0, 5.0, S0, S1, "inner")
 box("WallRail", HATCH[0] - 0.1, HATCH[0], 8.0, 9.0, HATCH[2], HATCH[3], "inner")
 box("WallRail", HATCH[1], HATCH[1] + 0.1, 8.0, 9.0, HATCH[2], HATCH[3], "inner")
@@ -130,7 +132,7 @@ empty("Stair2", (16.9, 4.0, 15.3))
 empty("Stair3", (15.3, 4.0, 15.3))
 empty("RoofAccess", (15.3, 8.0, 8.4))
 # The sign hangs high on the wing's street front.
-empty("Sign", (15.45, 6.3, 0.0), 0.0)
+empty("Sign", (15.45, 6.3, -0.02), 0.0)      # its frame clear of the wall's panels
 # Labeled rooms (docs/decisions/2026-12-09-labeled-rooms-windows.md): the bar and the wing, tops
 # 0.6 over the roof so the stair up to the hatch is still indoors.
 room(T, WX, 0.0, TOP, CZ + T, Z1 - T)

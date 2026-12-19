@@ -31,6 +31,8 @@ def _rule(shell, base, c, n):
         return None
     if c.y > 12.02 and 0.2 < n.y < 0.98 and base != "TowerCap":
         return None  # the coping lies over the pent wall tops
+    if base == "WallRail" and min(abs(c.x - g[0]) for g in GUARDS) < 0.04:
+        return None  # stair_guard draws the guardrails
     if base == "WallRail":
         return "city_brick" if c.y > 11.9 else "city_plaster"
     if base == "TowerCap":
@@ -225,6 +227,10 @@ for f in range(3):
 flight(LA[0], LA[1], S0, S1, 0.0, 4.0, "f_rdk", ("f_wd", "f_ca"), "f_br")
 flight(LB[0] + 0.056, LB[1], S1, S0, 4.0, 8.0, "f_rdk", ("f_wd", "f_ca"), "f_br")
 flight(LA[0], LA[1] - 0.056, S0, S1, 8.0, 12.0, "f_rdk", ("f_wd", "f_ca"), "f_br")
+for (W, s0, s1, y0, y1) in ((WWi, S0, S1, 0.0, 4.0), (WCh, S1, S0, 4.0, 8.0), (WWi, S0, S1, 8.0, 12.0)):
+    wood(stair_skirt(W, s0, s1, y0, y1, "f_wdk"), "f_wdk", int(y0) + 71, 0.3, "z")
+for _k, _g in enumerate(GUARDS):
+    stair_guard(*_g, "f_wdk", "f_br", "f_wdk", "f_br", None, 821 + _k)
 hand_rail(WWi, True, 0.0)
 hand_rail(WCh, False, 4.0)
 hand_rail(WWi, True, 8.0)

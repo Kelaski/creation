@@ -212,3 +212,38 @@ def sign_join(name="SignBody"):
     objs[0].name = objs[0].data.name = name
     objs[0]["hand"] = objs[0]["crisp"] = 1
     return objs[0]
+
+
+COLORS.update(roles({"plank_a": "wood_lt", "plank_b": "wood_dk", "plank_c": "stone_dk"}))
+
+
+def nailed_plank(W, a, y, d, half, hh, u, seed):
+    """One board over a window (detail.py's window_boarded calls this): a solid weathered plank whose
+    grain runs along it, its ends sawn or snapped. u: its direction in (a, y)."""
+    r = rnd(seed * 13 + 5)
+    v = (-u[1], u[0])
+    at = lambda s, t: (a + s * u[0] + t * v[0], y + s * u[1] + t * v[1])
+    ends = []
+    for e in (1, -1):
+        if r.random() < 0.45:         # snapped
+            ends.append([at(e * (half - r.uniform(0.0, 0.05)), e * t * hh) for t in (-1.0, -0.45, 0.1, 0.5, 1.0)])
+        else:
+            k = r.uniform(-0.015, 0.015)
+            ends.append([at(e * half - e * 0.01 + k * t, e * t * hh) for t in (-1.0, 1.0)])
+    B = Batch("Plank")
+    B.plate(W.P, ends[0] + ends[1], d, d + 0.0275, "plank_a" if r.random() < 0.6 else "plank_b", 0.004)
+    o = B.done()
+    H.densify(o, 0.11)
+    along = lambda p: ((p.x if W.axis == "x" else p.z) - a) * u[0] + (p.y - y) * u[1]
+    over = lambda p: ((p.x if W.axis == "x" else p.z) - a) * v[0] + (p.y - y) * v[1]
+    grain = lambda p, k, s: H.N3((along(p) * 1.6 + seed, over(p) * k, 0.0), 1.0, s)
+    H.paint_rules(o, [("plank_c", lambda p, n: grain(p, 26.0, seed) - 0.16, ["plank_a"]), ("plank_c", lambda p, n: grain(p, 22.0, seed + 3) - 0.3, ["plank_b"])])
+
+
+def stair_skirt(W, s0, s1, y0, y1, mk):
+    """The sloped board that closes the joint between a flight's steps and the wall W beside it;
+    s0 is the foot (height y0), s1 the top."""
+    g = 1 if s1 > s0 else -1
+    B = Batch("StairSkirt")
+    B.plate(W.P, [(s0 - g * 0.1, y0 + 0.012), (s0 + g * 0.08, y0 + 0.014), (s1, y1 - 0.05), (s1, y1 + 0.3), (s0 - g * 0.1, y0 + 0.22)], 0.0, 0.046, mk, 0.006)
+    return B.done()

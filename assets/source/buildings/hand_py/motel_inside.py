@@ -424,6 +424,33 @@ def flight(l0, l1, s0, s1, y0, y1, riser, tread, nose):
     B.done()
 
 
+def stair_guard(x, s0, s1, y0, newel, rod, rail_mk, ball, bead, seed):
+    """The guardrail up the open side of a flight() that climbs 4 m along z from s0 (height y0) to s1:
+    newels, two rods to a step, a rounded rail. x: its line, inside the lane. The blockout's
+    stair_guard_col() is its collision."""
+    r = rnd(seed)
+    g = 1 if s1 > s0 else -1
+    L = abs(s1 - s0)
+    z = lambda d: s0 + g * d
+    tread = lambda d: y0 + 4.0 * (min(19, int(d / L * 20)) + 0.5) / 20 + 0.004
+    top = lambda d: y0 + 4.0 * d / L + 0.95
+    posts = (0.12, L / 2 + 0.12, L - 0.1)
+    for d in posts:
+        K.rb("GuardNewel", x - 0.036, x + 0.036, tread(d), top(d) + 0.06, z(d) - 0.036, z(d) + 0.036, 0.008, newel)
+        K.ball3("GuardBall", (x, top(d) + 0.092, z(d)), 0.044, ball, 16)
+    for (p, q) in zip(posts, posts[1:]):
+        K.loft_rings("GuardRail", [[(x + u, top(d) + v, z(d)) for (u, v) in K.rrect(-0.032, 0.032, -0.026, 0.026, 0.018, 3)] for d in (p + 0.03, q - 0.03)], rail_mk)
+    n = 40
+    gone = set(r.sample(range(4, n - 4), 2))      # knocked out
+    for k in range(n):
+        d = L * (k + 0.5) / n
+        if k in gone or min(abs(d - p) for p in posts) < 0.07:
+            continue
+        K.tb("GuardRod", (x, tread(d) - 0.004, z(d)), (x, top(d) - 0.012, z(d)), 0.009, rod, 8)
+        if bead and k % 4 == 1:
+            K.ball3("GuardBead", (x, (tread(d) + top(d)) / 2, z(d)), 0.026, bead, 10)
+
+
 def stair_rails():
     x, zm = 16.1, (S0 + S1) / 2
     for z in (S0 + 0.08, zm, S1 - 0.08):       # between the flights upstairs

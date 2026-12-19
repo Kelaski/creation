@@ -83,7 +83,7 @@ def _door(q):
 
 # ---------------------------------------------------------------- windows and doors
 for i, (ax, face, out, a0, a1, y0, y1) in enumerate(S["boarded"]):
-    window_boarded(WF(ax, face, out), a0, a1, y0, y1, T, 4200 + i, lit=(i in (2, 7)), inside=True)
+    window_boarded(WF(ax, face, out), a0, a1, y0, y1, T, 4200 + i, lit=(i in (2, 7)), inside=True, max_half=0.83)      # short of the shutters
 i = 0
 for (W, opens) in ((WF_B, S_OPEN), (WF_C, C_OPEN), (WF_E, E_OPEN), (WF_V, V_OPEN), (WF_W, W_OPEN), (WF_F, [WIN_LOBBY])):
     for (a0, a1, y0, y1) in opens:
@@ -334,6 +334,10 @@ scene(WSs, 10.7, 2.5, 0.9, 0.65, "desert", 4, d=0.029)
 flight(LA[0], LA[1], S0, S1, 0.0, 4.0, "m_tqd", ("m_wd", "m_ca"), "m_br")
 flight(LB[0], LB[1], S1, S0, 4.0, 8.0, "m_tqd", ("m_wd", "m_ca"), "m_br")
 stair_rails()
+for _k, _x in enumerate((LB[0] + 0.08, LB[1] - 0.09)):
+    stair_guard(_x, S1, S0, 4.0, "m_tqd", "m_tqd", "m_wdk", "m_br", "m_ye", 811 + _k)
+for (W, s0, s1, y0, y1) in ((WEi, S0, S1, 0.0, 4.0), (WSs, S0, S1, 0.0, 4.0)):
+    wood(stair_skirt(W, s0, s1, y0, y1, "m_wdk"), "m_wdk", int(s0) + int(W.plane), 0.3, "z")
 peg_board(WF("z", XA, 1), 12.0, 1.95, 1.2, 0.8)
 desk_lamp(furniture_xf("motel", "TeacherDeskOffice"), -0.35, -0.3)   # the back office's desk lamp, still on
 saucer(14.6, 3.69, 12.6, "flicker", mk="m_cr")

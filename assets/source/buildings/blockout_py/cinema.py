@@ -72,7 +72,7 @@ hull("RoofMarquee", [(x, MARQ_Y[0], z) for x in MARQ[:2] for z in MARQ[2:]] + [(
 
 # ---------------- Markers ----------------
 # The sign hangs high on the front, over the marquee.
-empty("Sign", (5.0, 6.95, 0.0), 0.0)
+empty("Sign", (5.0, 6.95, -0.006), 0.0)      # its frame clear of the marquee's panels
 # The way in (no stair: the roof is no direct roof access).
 empty("Stair0", (3.7, 0.0, -1.0))
 empty("Stair1", (3.7, 0.0, 1.6))

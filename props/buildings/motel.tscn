@@ -29,7 +29,7 @@ furniture_view_end = 68.0
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.88, 0.015, 6)
 
 [node name="Wardrobe101" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.16, 0.015, 3.6)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.2, 0.015, 3.6)
 
 [node name="Wardrobe102" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -3.94, 0.015, 7)
@@ -50,7 +50,7 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.87, 4, 4.1)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.87, 4, 6.4)
 
 [node name="Wardrobe203" parent="Furniture" instance=ExtResource("f_wardrobe_b")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.06, 4, 6.6)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.1, 4, 6.6)
 
 [node name="CounterLobby" parent="Furniture" instance=ExtResource("f_counter_b")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.6, 0.015, -4.6)

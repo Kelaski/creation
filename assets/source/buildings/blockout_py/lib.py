@@ -299,6 +299,12 @@ def boards_z(x_face, za, zb, ya, yb, out):
     box("Boards", min(x, x + out * 0.06), max(x, x + out * 0.06), ya, yb, za - 0.1, zb + 0.1, "boards", collide=False)
 
 
+def stair_guard_col(x, s0, s1, y0):
+    """The guardrail up the open side of a flight along z that climbs 4 m: 1 m high, 7 cm thick
+    (hand_py/motel_inside.py's stair_guard draws it)."""
+    return hull("WallRail", [(u, y0 + h + v, s) for u in (x - 0.035, x + 0.035) for (s, h) in ((s0, 0.0), (s1, 4.0)) for v in (0.0, 1.0)], "inner")
+
+
 def ramp(base, axis, l0, l1, s0, s1, y0, y1, mkey="ramp"):
     """Walkable wedge: runs along axis ('x' or 'z') from s0 (height y0) to s1 (height y1);
     lane l0..l1 across. Named Floor* (L_FLOOR)."""
@@ -882,6 +888,8 @@ def finish(name, sub="", ground=True, paint=None):
     if paint is not None:
         for o in [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("colonly")]:
             paint(o)
+        if "close_backs" in globals():   # use_kit.py
+            close_backs([o for o in bpy.data.objects if not o.name.endswith(("colonly", "-col"))])
     bpy.ops.wm.save_as_mainfile(filepath=blend)
     import os
     if os.path.exists(blend + "1"):

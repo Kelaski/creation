@@ -2,6 +2,7 @@
 # bldkit.py): a 1940s filling station in white and orange porcelain enamel, its sheets chipped to
 # rust and some fallen off the brick; an enamel-shingled A-frame canopy; glazed sectional bay doors;
 # two fat old pumps; a price pylon. Same collision as before. World coordinates, meters.
+STYLE["SHADE_MIN"] = 0.54   # the wrecked car's darkest shade: lower, 8-bit rounding moves it off the palette
 PYX, PYZ = (8.55, 9.75), 0.35
 COLORS.update(roles({
     "g_wh": "wall_cream", "g_wh2": "plaster_white", "g_wh3": "concrete", "g_or": "orange", "g_or2": "copper", "g_rd": "red", "g_rdk": "red_dk",
