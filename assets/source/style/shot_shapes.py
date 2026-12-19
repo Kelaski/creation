@@ -354,6 +354,33 @@ def _split(pts, Q, per, T, r, deep=0, tilt=()):
     return [y for x in best for y in _split(x, Q, per, T, r, deep + 1, tilt)]
 
 
+def _solids(v, isl):
+    """One island of a collision mesh as convex corner lists, or None when it can't be told apart. Boxes
+    that share corners (a pool's walls and floor) make one island: their hull would fill the hollow."""
+    def solid(faces):
+        pts = _corners([v[i] for g in faces for i in g])
+        own = abs(sum(v[g[0]].dot(v[g[1]].cross(v[g[k]])) for g in faces for k in range(2, len(g)))) / 6
+        return pts if len(pts) > 3 and _volume(pts) <= own * 1.03 + 1e-6 else None
+    whole = solid(isl)
+    if whole:
+        return [whole]
+    up = {i: i for g in isl for i in g}
+
+    def find(a):
+        while up[a] != a:
+            up[a] = up[up[a]]
+            a = up[a]
+        return a
+    for g in isl:
+        for q in g[1:]:
+            up[find(q)] = find(g[0])
+    pieces = {}
+    for g in isl:
+        pieces.setdefault(find(g[0]), []).append(g)
+    out = [solid(g) for g in pieces.values()]
+    return out if all(out) else None
+
+
 def fit_bodies(objs, only=None):
     """objs: the visible meshes. Runs on every collision body much bigger than its model (only: just
     those whose name starts so). Returns how many it changed."""
@@ -376,13 +403,18 @@ def fit_bodies(objs, only=None):
         free, deep = _opens(v, f, T, r)
         if free <= GAP_SHARE and deep <= DEEP_SHARE:
             continue
-        parts, seen = [], set()
+        parts, seen, hollow = [], set(), []      # hollow: faces kept as they are
         for isl in _islands(v, f):
-            pts = _corners([v[i] for g in isl for i in g])
-            key = tuple(sorted(tuple(round(c, 3) for c in p) for p in pts))
-            if len(pts) > 3 and key not in seen:
-                seen.add(key)
-                parts.append(pts)
+            solids = _solids(v, isl)
+            if solids is None and o.name.endswith("convcolonly"):
+                solids = [_corners([v[i] for g in isl for i in g])]      # the engine takes its hull anyway
+            if solids is None:
+                hollow += [[v[g[0]], v[g[k - 1]], v[g[k]]] for g in isl for k in range(2, len(g))]
+            for pts in solids or ():
+                key = tuple(sorted(tuple(round(c, 3) for c in p) for p in pts))
+                if len(pts) > 3 and key not in seen:
+                    seen.add(key)
+                    parts.append(pts)
         out = []
         for pts in parts:
             lo, hi = _np.array([min(p[k] for p in pts) for k in range(3)]), _np.array([max(p[k] for p in pts) for k in range(3)])
@@ -400,7 +432,7 @@ def fit_bodies(objs, only=None):
         was, now = sum(_volume(p) for p in parts), sum(_volume(p) for p in out)
         if was - now < 0.01 * was and len(out) == len(parts):
             continue
-        said.append("%s %.2f to %.2f m3 in %d" % (o.name.split("-")[0], was, now, len(out)))
+        said.append("%s %.2f to %.2f m3 in %d%s" % (o.name.split("-")[0], was, now, len(out), ", %d faces kept hollow" % len(hollow) if hollow else ""))
         Mi = o.matrix_world.inverted()
         sets = [[p] for p in out] if o.name.endswith("convcolonly") else [out]
         base, tail = o.name.rsplit("-", 1)
@@ -410,6 +442,8 @@ def fit_bodies(objs, only=None):
                 for t in _hull(pts):
                     q = [Mi @ p for p in t]
                     bm.faces.new([bm.verts.new(p) for p in q])
+            for t in hollow if k == 0 else ():
+                bm.faces.new([bm.verts.new(Mi @ p) for p in t])
             if tail == "convcolonly":
                 _bm.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
                 _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])

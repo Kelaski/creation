@@ -253,7 +253,7 @@ def close_backs(objs, eyes=None, looks=320, seed=7):
                                 elif lay.name == "keep_n":
                                     l[lay] = -_V(mix)
                                 else:
-                                    l[lay] = [min(1.0, max(0.0, x)) for x in mix]
+                                    l[lay] = [min(max(v[e] for v in vals), max(min(v[e] for v in vals), x)) for e, x in enumerate(mix)]      # no darker or lighter than the corners
             bm.to_mesh(o.data)
             bm.free()
             o.data["own_n"] = len(some)
@@ -431,7 +431,7 @@ def settle_fronts(objs, lim=0.0062):
                             elif lay.name == "keep_n":
                                 l[lay] = _V(mix)
                             else:
-                                l[lay] = [min(1.0, max(0.0, x)) for x in mix]
+                                l[lay] = [min(max(v[e] for v in vals), max(min(v[e] for v in vals), x)) for e, x in enumerate(mix)]      # no darker or lighter than the corners
         _bm.ops.delete(bm, geom=dead, context="FACES_ONLY")
         _bm.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         bm.to_mesh(o.data)
