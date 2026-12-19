@@ -15,11 +15,14 @@ signal shot(tick: int, dirs: PackedVector3Array)
 ## swing began on `start_tick`. Emitted on every simulation of the tick, as `shot`; Combat tests
 ## its hit box once per (player, tick).
 signal swinging(tick: int, dir: Vector3, start_tick: int)
+## The quick melee `count` (melee_count) can land on this tick, aimed along `dir`. Emitted on every
+## simulation of the tick, as `shot`.
+signal punching(tick: int, dir: Vector3, count: int)
 
 ## Weapon state netfox saves and rewinds (paths relative to this node).
 const STATE_PROPS: PackedStringArray = [
 	"ammo", "reloading", "fire_cd", "ads_t", "swing_t", "shot_count", "last_shot_tick", "reload_count",
-	"fresh_click", "reload_full", "swing_dir",
+	"fresh_click", "reload_full", "swing_dir", "melee_cd", "melee_count",
 ]
 static var _NET: PackedState = PackedState.new(STATE_PROPS)
 ## What other players' games get instead (see Player.view_state): the fields anything outside this
@@ -27,7 +30,7 @@ static var _NET: PackedState = PackedState.new(STATE_PROPS)
 ## simulation, which only its own game and the host run.
 const VIEW_PROPS: PackedStringArray = [
 	"ammo", "reloading", "ads_t", "swing_t", "shot_count", "last_shot_tick",
-	"reload_count", "reload_full",
+	"reload_count", "reload_full", "melee_count",
 ]
 static var _VIEW: PackedState = PackedState.new(VIEW_PROPS)
 var view_state: Variant:
@@ -59,6 +62,8 @@ var last_shot_tick: int = -1
 var reload_count: int = 0  ## event counter: a reload (or a round) was started
 var fresh_click: bool = false  ## Reloader refilled the gun with the trigger held: the next shot waits for a new click
 var reload_full: bool = false  ## this reload refills the whole magazine at once (the shotgun from empty)
+var melee_cd: float = 0.0  ## time until the next quick melee can go
+var melee_count: int = 0  ## event counter: a quick melee began
 
 ## Worked out each tick, used by shot_dirs (not state).
 var _slots: AbilitySlots
@@ -84,12 +89,15 @@ func refill() -> void:
 	fresh_click = false
 	swing_t = 0.0
 	swing_dir = Vector3.ZERO
+	melee_cd = 0.0
 
 
 ## Reloader: a full magazine at once, and no reload or re-chamber to wait for. Guns that fire one
 ## click at a time (not the AR) wait for a new click if the trigger is held, so it isn't wasted.
 func refill_on_kill(fire_held: bool) -> void:
+	var punch: float = melee_cd
 	refill()
+	melee_cd = punch  # a kill does not bring the next punch sooner
 	fresh_click = weapon_id != "ar" and fire_held
 
 
@@ -120,10 +128,10 @@ func reload_duration() -> float:
 
 
 ## Whether aiming is held back now: the bat never aims; the sniper drops its scope while its bolt
-## cycles after a shot and while it reloads (as Counter-Strike's AWP), and goes back to it if aim is
-## still held.
+## cycles after a shot, while it reloads (as Counter-Strike's AWP) and while it punches, and goes back to
+## it if aim is still held.
 func ads_blocked() -> bool:
-	return weapon_id == "bat" or (weapon_id == "sniper" and (fire_cd > 0.0 or reloading > 0.0))
+	return weapon_id == "bat" or (weapon_id == "sniper" and (fire_cd > 0.0 or reloading > 0.0 or melee_cd > 0.0))
 
 
 ## One tick: timers, aiming, then the reload key and the trigger (TagRush's order).
@@ -144,6 +152,7 @@ func tick(input: PlayerInput, motor: Motor, slots: AbilitySlots, delta: float) -
 			reload_full = false
 			if ammo < w.mag:
 				_start_reload()  # the next round
+	_tick_melee(input, slots, delta)
 	ads_t = move_toward(ads_t, 1.0 if input.ads_held and not ads_blocked() else 0.0, delta / maxf(stats().aim_time, 0.01))
 	if input.reload_pressed:
 		_start_reload()
@@ -209,6 +218,25 @@ func _spread_dir(rng: RandomNumberGenerator, b: Basis, deg: float) -> Vector3:
 	var a: float = rng.randf() * TAU
 	var rr: float = sqrt(rng.randf()) * tan(deg_to_rad(deg))
 	return (fwd + b.x * cos(a) * rr + b.y * sin(a) * rr).normalized()
+
+
+## The quick melee: beside shooting, but it breaks off a reload (what is loaded stays in). With the gun
+## empty the reload starts over once the punch is done.
+func _tick_melee(input: PlayerInput, slots: AbilitySlots, delta: float) -> void:
+	var w: WeaponStats = stats()
+	if melee_cd > 0.0:
+		melee_cd = maxf(0.0, melee_cd - delta)
+		if melee_cd <= 0.0 and ammo <= 0 and not input.melee_held:
+			_start_reload()
+	if input.melee_held and melee_cd <= 0.0:
+		melee_cd = w.melee_interval
+		melee_count += 1
+		reloading = 0.0
+		reload_full = false
+		slots.end_invis()
+	if melee_cd > 0.0 and w.melee_interval - melee_cd < w.melee_time:
+		var aim: Basis = Basis(Vector3.UP, input.yaw) * Basis(Vector3.RIGHT, input.pitch)
+		punching.emit(slots.current_tick, -aim.z, melee_count)
 
 
 func _start_reload() -> void:
@@ -295,6 +323,12 @@ func _pack_state() -> PackedByteArray:
 		b.put_float(swing_dir.y)
 		b.put_float(swing_dir.z)
 		m1 |= 4
+	if melee_cd != 0.0:
+		b.put_float(melee_cd)
+		m1 |= 8
+	if melee_count != 0:
+		b.put_32(melee_count)
+		m1 |= 16
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
 	out[1] = m1
@@ -321,14 +355,17 @@ func _unpack_state(data: Variant) -> bool:
 	fresh_click = m1 & 1 != 0
 	reload_full = m1 & 2 != 0
 	swing_dir = Vector3(b.get_float(), b.get_float(), b.get_float()) if m1 & 4 else Vector3.ZERO
+	melee_cd = b.get_float() if m1 & 8 else 0.0
+	melee_count = b.get_32() if m1 & 16 else 0
 	return true
 
 
 func _pack_view() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
-	b.resize(1)
-	b.seek(1)
+	b.resize(2)
+	b.seek(2)
 	var m0: int = 0
+	var m1: int = 0
 	if ammo != 0:
 		b.put_32(ammo)
 		m0 |= 1
@@ -352,19 +389,24 @@ func _pack_view() -> PackedByteArray:
 		m0 |= 64
 	if reload_full:
 		m0 |= 128
+	if melee_count != 0:
+		b.put_32(melee_count)
+		m1 |= 1
 	var out: PackedByteArray = b.data_array
 	out[0] = m0
+	out[1] = m1
 	return out
 
 
 func _unpack_view(data: Variant) -> bool:
-	if not data is PackedByteArray or (data as PackedByteArray).size() < 1:
+	if not data is PackedByteArray or (data as PackedByteArray).size() < 2:
 		return false
 	var d: PackedByteArray = data
 	var b := StreamPeerBuffer.new()
 	b.data_array = d
-	b.seek(1)
+	b.seek(2)
 	var m0: int = d[0]
+	var m1: int = d[1]
 	ammo = b.get_32() if m0 & 1 else 0
 	reloading = b.get_float() if m0 & 2 else 0.0
 	ads_t = b.get_float() if m0 & 4 else 0.0
@@ -373,6 +415,7 @@ func _unpack_view(data: Variant) -> bool:
 	last_shot_tick = b.get_32() if m0 & 32 else 0
 	reload_count = b.get_32() if m0 & 64 else 0
 	reload_full = m0 & 128 != 0
+	melee_count = b.get_32() if m1 & 1 else 0
 	return true
 
 #endregion

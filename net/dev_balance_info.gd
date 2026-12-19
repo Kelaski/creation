@@ -24,6 +24,12 @@ const INFO: Dictionary = {
 	"weapon:sound_near_db": ["Shot volume up close (dB)", "Shot loudness right next to the shooter. Only used when 'Shot fade distance' is above 0."],
 	"weapon:sound_far_db": ["Shot volume far away (dB)", "Shot loudness at the fade distance and beyond, so it's never silent."],
 	"weapon:sound_fade_distance": ["Shot fade distance (m)", "Distance over which the shot fades from the near to the far volume. 0 = normal sound falloff."],
+	"weapon:melee_damage": ["Melee damage", "Damage of a quick melee hit, anywhere on the body."],
+	"weapon:melee_interval": ["Time between melees (sec)", "Seconds from one quick melee to the next. Its animation lasts as long."],
+	"weapon:melee_reach": ["Melee reach (m)", "How far a quick melee reaches in front of your eyes."],
+	"weapon:melee_width": ["Melee hit box width (m)", "Width of the quick melee's hit box. Wider is more forgiving."],
+	"weapon:melee_height": ["Melee hit box height (m)", "Height of the quick melee's hit box."],
+	"weapon:melee_time": ["Melee hit time (sec)", "How long a quick melee can still land after you press the key. It hits one enemy."],
 	# --- Assault rifle (RifleStats)
 	"weapon:body": ["Body damage", "Damage of a body hit within the falloff distance."],
 	"weapon:head": ["Head damage", "Damage of a headshot within the falloff distance."],

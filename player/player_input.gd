@@ -11,7 +11,7 @@ const INPUT_PROPS: PackedStringArray = [
 	"crouch_held", "crouch_pressed", "crouch_only_pressed",
 	"ability_pressed", "ability_held",
 	"fire_held", "fire_pressed", "ads_held", "reload_pressed", "view_tick",
-	"interact_pressed", "wallrun_manual",
+	"interact_pressed", "wallrun_manual", "melee_held",
 ]
 ## Interact (open / shut doors): F by default, added at runtime when the project has no such action
 ## (E is Ability).
@@ -28,7 +28,10 @@ const SPRAY_ACTION: StringName = &"spray"
 const SPRAY_KEY: Key = KEY_T
 ## Turns your gun over to look at it (InspectRelay).
 const INSPECT_ACTION: StringName = &"inspect"
-const INSPECT_KEY: Key = KEY_V
+const INSPECT_KEY: Key = KEY_Y
+## A quick punch with your weapon (docs/decisions/2026-12-19-quick-melee.md).
+const MELEE_ACTION: StringName = &"melee"
+const MELEE_KEY: Key = KEY_V
 ## Kills yourself, dev builds only (Main asks the host; Combat.req_self_kill).
 const SELF_KILL_ACTION: StringName = &"self_kill"
 const SELF_KILL_KEY: Key = KEY_K
@@ -68,6 +71,7 @@ var fire_pressed: bool = false
 var ads_held: bool = false
 var reload_pressed: bool = false
 var interact_pressed: bool = false
+var melee_held: bool = false  ## Melee is down, or was pressed since the last tick
 ## The tick of the other players' state this game is showing (for lag compensation): the tick
 ## being gathered on the host; on a joiner, the host tick of the other players' state that was on
 ## screen when the input was latched (see note_shown and shown_view).
@@ -80,7 +84,7 @@ var wallrun_manual: bool = false
 const _NET_BUTTONS: Array[StringName] = [
 	&"jump_held", &"jump_pressed", &"crouch_held", &"crouch_pressed", &"crouch_only_pressed",
 	&"ability_pressed", &"ability_held", &"fire_held", &"fire_pressed", &"ads_held",
-	&"reload_pressed", &"interact_pressed", &"wallrun_manual",
+	&"reload_pressed", &"interact_pressed", &"wallrun_manual", &"melee_held",
 ]
 const _NET_INPUT_BYTES: int = 30
 
@@ -139,6 +143,8 @@ var _reload_latch: bool = false
 var _crouch_toggle: bool = false
 var _interact_now: bool = false
 var _interact_latch: bool = false
+var _melee_now: bool = false
+var _melee_latch: bool = false
 var _fire_swallow: bool = false  ## fire held since the mouse was free: not read until let go
 var _ads_swallow: bool = false
 
@@ -177,6 +183,7 @@ func _process(_delta: float) -> void:
 		_mouse_buttons(false, false, false)
 		_latch(false, false, false, false, Vector2.ZERO)
 		latch_interact(false)
+		latch_melee(false)
 		return
 	_count_new_presses()
 	var mouse: Array[bool] = _mouse_buttons(
@@ -193,6 +200,7 @@ func _process(_delta: float) -> void:
 		mouse[1],
 		down(&"reload"))
 	latch_interact(down(INTERACT_ACTION))
+	latch_melee(down(MELEE_ACTION))
 
 
 ## Held now, or pressed since the last frame. A mouse wheel notch is a press and a release in the
@@ -218,12 +226,14 @@ func _count_new_presses() -> void:
 		_reload_now = false
 	if Input.is_action_just_pressed(INTERACT_ACTION):
 		_interact_now = false
+	if Input.is_action_just_pressed(MELEE_ACTION):
+		_melee_now = false
 
 
 ## Adds the Interact (INTERACT_KEY), Loadout (LOADOUT_KEY), Scoreboard (SCOREBOARD_KEY), Spray
-## (SPRAY_KEY), Inspect (INSPECT_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
+## (SPRAY_KEY), Inspect (INSPECT_KEY), Melee (MELEE_KEY) and Self-kill (SELF_KILL_KEY) actions when the project's input map has none.
 static func ensure_interact_action() -> void:
-	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [INSPECT_ACTION, INSPECT_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
+	for pair: Array in [[INTERACT_ACTION, INTERACT_KEY], [LOADOUT_ACTION, LOADOUT_KEY], [SCOREBOARD_ACTION, SCOREBOARD_KEY], [SPRAY_ACTION, SPRAY_KEY], [INSPECT_ACTION, INSPECT_KEY], [MELEE_ACTION, MELEE_KEY], [SELF_KILL_ACTION, SELF_KILL_KEY]]:
 		if InputMap.has_action(pair[0]):
 			continue
 		InputMap.add_action(pair[0])
@@ -236,6 +246,12 @@ static func ensure_interact_action() -> void:
 func latch_interact(down: bool) -> void:
 	_interact_latch = _interact_latch or (down and not _interact_now)
 	_interact_now = down
+
+
+## Melee as it is now; a press since the last tick stays down until then.
+func latch_melee(down: bool) -> void:
+	_melee_latch = _melee_latch or (down and not _melee_now)
+	_melee_now = down
 
 
 ## Fire and ADS as the tick should see them: up while the mouse is free (a click to refocus the
@@ -320,9 +336,11 @@ func gather(tick: int = 0) -> void:
 	ads_held = _ads_now
 	reload_pressed = _reload_latch
 	interact_pressed = _interact_latch
+	melee_held = _melee_now or _melee_latch
 	_fire_latch = false
 	_reload_latch = false
 	_interact_latch = false
+	_melee_latch = false
 	move = _move_now
 	wallrun_manual = manual_wallrun
 	jump_held = _jump_now
@@ -358,6 +376,7 @@ func clear_presses() -> void:
 	_fire_latch = false
 	_reload_latch = false
 	_interact_latch = false
+	_melee_latch = false
 	fire_pressed = false
 	reload_pressed = false
 	interact_pressed = false
