@@ -10,7 +10,8 @@ extends Node
 ## --junk records the launcher inspected after each of three whole reloads (the finds in its spare chambers);
 ## --rounds records it reloaded one at a time after one, two and three shots;
 ## --deaths records ragdoll deaths: one through your own eyes, then every DeathStyle from the side;
-##   with --censored, as they look with the blood censored;
+##   with --censored, as they look with the blood censored; --only=LEG,RUN picks some (LEG, SHOULDER and RUN are
+##   plain falls: hit there, or while running), --muscle=1.0 and --muscle-time=0.45 try other Ragdoll muscles;
 ## --moves records the body in the air and on walls: a slide, jumps with a double jump, a wall run and its jump;
 ## --abilities records what each ability does to the body: grapple, rocket jump, Warp, Phantom, a ledge, UAV, Magnet;
 ## --hits records the launcher and bat held, the bat swung and the launcher shot, then the body hit from each side;
@@ -37,6 +38,7 @@ var _air: bool = false  ## --moves
 var _abilities: bool = false
 var _hits: bool = false
 var _deaths: bool = false
+var _only: PackedStringArray = []
 var _watch_at: Vector3 = Vector3.INF  ## --deaths: what the standing camera looks at
 var _body_from: Vector3 = Vector3.ZERO  ## --body: the camera from your chest (your heading's frame)
 var _beside: bool = false  ## the chase camera follows you
@@ -58,6 +60,12 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")
+		if a.begins_with("--only="):
+			_only = a.trim_prefix("--only=").split(",")
+		if a.begins_with("--muscle="):
+			Ragdoll.muscle = float(a.trim_prefix("--muscle="))
+		if a.begins_with("--muscle-time="):
+			Ragdoll.muscle_time = float(a.trim_prefix("--muscle-time="))
 		if a.begins_with("--weapon="):
 			_gun["weapon"] = a.trim_prefix("--weapon=")
 		_reloads = _reloads or a == "--reloads"
@@ -104,11 +112,12 @@ func _ready() -> void:
 	if _deaths:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
 			d.global_position.y -= 50.0  # out of the way
-		await _die_first_person(at)
+		if _only.is_empty():
+			await _die_first_person(at)
 		_watch_body()
 		_goal.x = _open_way(at) + PI
 		GameSettings.censor_blood = "--censored" in OS.get_cmdline_user_args()
-		for how: String in ["HEAD_POP", "CUT", "BITS", "LIMB", "BLAST", "RIDDLED", "HOME_RUN", "HEAD_OFF"]:
+		for how: String in ["HEAD_POP", "CUT", "BITS", "LIMB", "BLAST", "RIDDLED", "HOME_RUN", "HEAD_OFF"] if _only.is_empty() else Array(_only):
 			await _die(how, at)
 	elif _air or _abilities or _hits:
 		for d: TrainingDummy in (_main.find_children("*", "TrainingMatch", true, false)[0] as TrainingMatch).dummies():
@@ -295,7 +304,7 @@ func _die(how: String, at: Vector3) -> void:
 	await _wait(4.0)  # spawn protection
 	var away := Basis(Vector3.UP, _goal.x + PI)  # -z: where the shot sends the body
 	var style := DeathStyle.new()
-	style.kind = DeathStyle.Kind[how]
+	style.kind = DeathStyle.Kind.get(how, DeathStyle.Kind.PLAIN)
 	style.limb = &"arm_l" if how == "RIDDLED" else &"leg_r"
 	var speed: float = {"CUT": 5.5, "BITS": 8.0, "LIMB": 8.0, "BLAST": 4.0, "HOME_RUN": 21.0, "HEAD_OFF": 6.0}.get(how, 5.0)
 	style.push = away * Vector3(0.0, DeathStyle.LIFT * (3.5 if how == "HOME_RUN" else 1.0), -speed)
@@ -308,10 +317,16 @@ func _die(how: String, at: Vector3) -> void:
 	_start(how)
 	_record.set_recording_active(true)
 	await _wait(0.7)
+	if how == "RUN":
+		Input.action_press(&"move_forward")
+		await _wait(0.8)
+	var hit: Vector3 = {"LEG": Vector3(0.14, 0.35, 0.0), "SHOULDER": Vector3(0.2, 1.3, 0.0)}.get(how, Vector3(0.0, 1.15, 0.0))
+	style.at = _p.global_position + Basis(Vector3.UP, _goal.x) * hit
 	_combat._kill(1, 1, "suicide", false)
 	if how == "BLAST":
 		_combat._ev_grenade_burst.rpc(-1, _p.global_position + away * Vector3(0.2, 0.1, 0.8))
 	_combat.ragdolls.drop(1, _p, style)
+	Input.action_release(&"move_forward")
 	await _wait(4.2)
 	_finish_part(how)
 	_watch_at = Vector3.INF

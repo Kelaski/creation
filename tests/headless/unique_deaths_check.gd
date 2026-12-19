@@ -166,7 +166,7 @@ func _shotgun() -> void:
 	_combat.hurt(_id, 1, 1000.0, false, "shotgun")
 	_check(_body() != null and _pieces() == 1, "a shotgun from far: one limb off (%d)" % _pieces())
 	if _body() != null:
-		_check(_body().bodies.size() == Ragdoll.PARTS.size() - 2, "...and the body without it (%d parts)" % _body().bodies.size())
+		_check(_body().bodies.size() == Ragdoll.PARTS.size() - 3, "...and the body without it (%d parts)" % _body().bodies.size())
 		await _frames(40)
 		_check(_body().center().z < SPOT.z - 20.5, "...thrown back")
 

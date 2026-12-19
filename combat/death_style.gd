@@ -25,6 +25,7 @@ const LIFT: float = 1.6  ## m/s up, on top of the push
 var kind: Kind = Kind.PLAIN
 var limb: StringName = &""  ## the one that comes off (LIMB, RIDDLED), as Gore.PIECES names it
 var push: Vector3 = Vector3.ZERO  ## m/s
+var at: Vector3 = Vector3.INF  ## where the hit landed (world); INF: nowhere known
 
 
 ## The death of `v`, killed with `weapon` by `k` (null: nobody); `blast_at`: where the last grenade went off.
