@@ -94,6 +94,14 @@ func _run() -> void:
 	j.req_color.rpc_id(1, 6)
 	await _until(func() -> bool: return j.roster[jid]["color"] == 6)
 	_check(h.roster[jid]["color"] == 6 and j.roster[jid]["color"] == 6, "req_color: a free color is granted and replicated")
+	var close: PackedStringArray = []
+	for a: int in PlayerColors.PALETTE.size():
+		for b: int in a:
+			var d := Vector3(PlayerColors.PALETTE[a].r, PlayerColors.PALETTE[a].g, PlayerColors.PALETTE[a].b) - Vector3(PlayerColors.PALETTE[b].r, PlayerColors.PALETTE[b].g, PlayerColors.PALETTE[b].b)
+			if d.length() < 0.2:
+				close.append("%s / %s" % [PlayerColors.NAMES[a], PlayerColors.NAMES[b]])
+	_check(close.is_empty(), "no two player colors look alike (%s)" % ", ".join(close))
+	_check(PlayerColors.PALETTE.all(func(c: Color) -> bool: return maxf(c.r, maxf(c.g, c.b)) > 0.65), "every player color is bright (none blends into brick and dirt)")
 	_check(PlayerColors.color_of(jid, j) == PlayerColors.PALETTE[6], "PlayerColors.color_of reads the roster")
 	_check(PlayerColors.color_of(777, j) == PlayerColors.PALETTE[777 % PlayerColors.PALETTE.size()], "PlayerColors.color_of: someone not in the roster gets one from their id")
 	var full: Dictionary = {}
