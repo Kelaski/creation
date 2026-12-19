@@ -19,6 +19,7 @@ const WALL_SPEED: float = 7.0  ## m/s the bat's victim must still have for a wal
 const SHOT_PUSH: Dictionary[String, float] = {"ar": 2.0, "shotgun": 2.5, "sniper": 6.0, "bat": 8.0}
 const BLAST_PUSH: float = 6.5
 const BLAST_RADIUS: float = 5.0
+const BODIES_A_TICK: int = 2  ## deaths whose bodies are made in one tick: more wait, in the pose they died in, for the next
 const MAX_SPEED: float = 30.0  ## m/s a body starts with at most
 
 var gore: Gore
@@ -26,6 +27,8 @@ var _all: Dictionary[int, Ragdoll] = {}  ## victim id -> their body
 var blast_at: Vector3 = Vector3.ZERO  ## host: where the last grenade went off
 var _prepared: Mesh  ## the body already cut
 var _since_send: float = 0.0
+var _waiting: Array[Callable] = []  ## host: the deaths whose bodies are still to be made
+var _made: int = 0  ## ...and how many were this tick
 
 
 func _ready() -> void:
@@ -69,23 +72,41 @@ func body_of(id: int) -> Ragdoll:
 func drop(id: int, p: Player, how: DeathStyle) -> void:
 	if not multiplayer.is_server() or p.visuals.body_mesh() == null:
 		return
-	_ev_dropped.rpc(id, p.visuals.packed_pose(), how.kind, how.limb, how.push, randi())
+	var pose: PackedByteArray = p.visuals.packed_pose()
+	var motion: Dictionary[StringName, PackedVector3Array] = p.visuals.motion_now()  # after the pose: it moves the clips on
+	_ev_dropped.rpc(id, pose, how.kind, how.limb, how.push, randi())
 	var body: Ragdoll = _all.get(id)
 	if body == null:
 		return
 	var velocity: Vector3 = p.velocity.limit_length(MAX_SPEED)
 	var stands: bool = p.motor.contact_floor and velocity.length() < 4.0
-	body.simulate(Vector3.ZERO if stands and how.kind in [DeathStyle.Kind.HEAD_POP, DeathStyle.Kind.CUT, DeathStyle.Kind.RIDDLED] else velocity)
+	var still: bool = stands and how.kind in [DeathStyle.Kind.HEAD_POP, DeathStyle.Kind.CUT, DeathStyle.Kind.RIDDLED]
+	var start: Callable = _start.bind(id, body, how, velocity, still, stands, motion)
+	if _made < BODIES_A_TICK:
+		start.call()
+	else:
+		_waiting.append(start)
+
+
+## Host: makes the body of a death and throws it.
+func _start(id: int, body: Ragdoll, how: DeathStyle, velocity: Vector3, still: bool, stands: bool, motion: Dictionary[StringName, PackedVector3Array]) -> void:
+	_made += 1
+	body.simulate(Vector3.ZERO if still else velocity, motion)
+	var at: Vector3 = how.at
+	if how.kind in [DeathStyle.Kind.HEAD_POP, DeathStyle.Kind.HEAD_OFF]:
+		at = body.drawn(&"neck")
+	elif not at.is_finite():
+		at = body.drawn(&"chest") if body.bodies.has(&"chest") else body.center()
 	match how.kind:
 		DeathStyle.Kind.HEAD_POP when stands:
-			body.stand(STAND_HEAD, false, how.push * 0.7)
+			body.stand(STAND_HEAD, false, how.push * 0.7, at)
 		DeathStyle.Kind.RIDDLED when stands:
-			body.stand(STAND_SHAKE, true, how.push)
+			body.stand(STAND_SHAKE, true, how.push, at)
 		DeathStyle.Kind.CUT:
 			if stands:
-				body.stand(STAND_LEGS, false, how.push * 0.2)
+				body.stand(STAND_LEGS, false, how.push * 0.2, body.drawn(&"spine"))
 			var top: Ragdoll = _all[-id]
-			top.simulate(velocity)
+			top.simulate(velocity, motion)
 			top.knock(&"chest", how.push + Vector3.UP * 1.8, 0.9)
 			top.spin(Vector3.UP.cross(how.push).normalized() * randf_range(-9.0, -5.0) + Vector3.UP * randf_range(-5.0, 5.0))
 		DeathStyle.Kind.HOME_RUN:
@@ -93,10 +114,10 @@ func drop(id: int, p: Player, how: DeathStyle) -> void:
 			body.spin(Vector3.UP.cross(how.push).normalized() * randf_range(-7.0, 7.0) + Vector3.UP * randf_range(-4.0, 4.0))
 			body.to_wall = true
 		DeathStyle.Kind.HEAD_OFF:
-			body.knock(&"chest", how.push, 0.8)
+			body.hit(at, how.push, 0.8)
 			body.spin(Vector3.UP * (12.0 if randf() < 0.5 else -12.0))
 		_:
-			body.knock(&"chest", how.push, 0.6)
+			body.hit(at, how.push)
 
 
 ## Everyone: `kind` is a DeathStyle.Kind. What flies off is thrown from `dice`, so it looks the same.
@@ -132,6 +153,11 @@ func _ev_dropped(id: int, pose: PackedByteArray, kind: int, limb: StringName, pu
 
 
 func _physics_process(delta: float) -> void:
+	_made = 0
+	while _made < BODIES_A_TICK and not _waiting.is_empty():
+		var start: Callable = _waiting.pop_front()
+		if is_instance_valid(start.get_bound_arguments()[1]) and _all.get(start.get_bound_arguments()[0]) == start.get_bound_arguments()[1]:
+			start.call()
 	if _all.is_empty() or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return
 	_since_send += delta
@@ -144,6 +170,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		body.age += delta
 		body.hold_up(delta)
+		body.tire(delta)
 		var pose: PackedByteArray = body.record()
 		body.feed(body.age, pose)
 		var wall: Dictionary = _wall_ahead(body, delta) if body.to_wall else {}
@@ -203,8 +230,7 @@ func shot(from: Vector3, to: Vector3, weapon: String) -> void:
 	if hit.is_empty():
 		return
 	var part := hit.collider as RigidBody3D
-	var body: Ragdoll = part.get_parent() as Ragdoll
-	body.knock(part.name, (to - from).normalized() * float(SHOT_PUSH.get(weapon, 2.0)), 0.25)
+	(part.get_parent() as Ragdoll).hit(hit.position, (to - from).normalized() * float(SHOT_PUSH.get(weapon, 2.0)), 0.25)
 
 
 func blast(at: Vector3) -> void:

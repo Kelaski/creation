@@ -281,6 +281,12 @@ func packed_pose() -> PackedByteArray:
 	return Ragdoll.pack_pose(hips, turns)
 
 
+## How each bone is moving on the body right now (world; not the player's own speed): see
+## PlayerAnimator.motion_now. Only for a body that is about to become a ragdoll.
+func motion_now() -> Dictionary[StringName, PackedVector3Array]:
+	return _animator.motion_now() if _animator != null else {} as Dictionary[StringName, PackedVector3Array]
+
+
 ## Where `bone`'s joint is as last drawn (world).
 func bone_at(bone: StringName) -> Vector3:
 	var sk := _body.get_node(_body.skeleton) as Skeleton3D

@@ -96,6 +96,7 @@ func ray_players(from: Vector3, dir: Vector3, max_dist: float, at_tick: int, ski
 			"player": p,
 			"dist": t,
 			"point": from + d * t,
+			"feet": feet,
 			"head": hb.zone == PlayerHitboxes.Zone.HEAD,
 			"low": hb.zone == PlayerHitboxes.Zone.LEGS,
 			"part": hb.part,
