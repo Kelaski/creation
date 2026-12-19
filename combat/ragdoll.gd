@@ -192,7 +192,6 @@ func simulate(velocity: Vector3, motion: Dictionary[StringName, PackedVector3Arr
 	for part: StringName in _muscles:  # they hold it as it is now
 		var on: Basis = bodies[JOINTS[part][0]].global_basis
 		_muscles[part].set_angular_target_rotation((on.inverse() * bodies[part].global_basis).get_rotation_quaternion())
-	_flex(1.0, 1.0)
 
 
 ## The middle of one body part (world): where its speed is measured.
@@ -218,9 +217,8 @@ func _bend_axis(part: StringName) -> Vector3:
 
 
 func _join(part: StringName, info: Array) -> void:
-	var j := Generic6DOFJoint3D.new()
+	var j := Generic6DOFJoint3D.new()  # everything is set before it goes in: after that each limit builds it anew
 	j.top_level = true
-	add_child(j)
 	var at: Vector3 = rest_of(part).origin
 	var bend: Vector3 = _bend_axis(part)
 	var next: StringName = PARTS[part][0]
@@ -228,7 +226,7 @@ func _join(part: StringName, info: Array) -> void:
 	if absf(along.normalized().dot(bend)) > 0.95:
 		along = Vector3.BACK
 	var long: Vector3 = along.slide(bend).normalized()
-	j.global_transform = Transform3D(Basis(bend, long, bend.cross(long)), at)
+	j.transform = Transform3D(Basis(bend, long, bend.cross(long)), at)
 	var low: float = info[1]
 	var high: float = info[2]
 	if String(part).begins_with("forearm"):  # counted from straight: the standing body's arms are bent
@@ -243,16 +241,27 @@ func _join(part: StringName, info: Array) -> void:
 	j.set_param_y(Generic6DOFJoint3D.PARAM_ANGULAR_UPPER_LIMIT, deg_to_rad(info[3]))
 	j.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_LOWER_LIMIT, deg_to_rad(-float(info[4])))
 	j.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_UPPER_LIMIT, deg_to_rad(info[4]))
-	j.node_a = j.get_path_to(bodies[info[0]])
-	j.node_b = j.get_path_to(bodies[part])
-	_muscles[part] = j
+	j.node_a = bodies[info[0]].get_path()
+	j.node_b = bodies[part].get_path()
 	_spring(j, true)
+	_strength(j, float(info[5]) * muscle)
+	add_child(j)
+	_muscles[part] = j
 
 
 static func _spring(j: Generic6DOFJoint3D, on: bool) -> void:
 	j.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_SPRING, on)
 	j.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_SPRING, on)
 	j.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_SPRING, on)
+
+
+static func _strength(j: Generic6DOFJoint3D, stiff: float) -> void:
+	j.set_param_x(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, stiff)
+	j.set_param_y(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, stiff)
+	j.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, stiff)
+	j.set_param_x(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_DAMPING, stiff * MUSCLE_DAMP)
+	j.set_param_y(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_DAMPING, stiff * MUSCLE_DAMP)
+	j.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_DAMPING, stiff * MUSCLE_DAMP)
 
 
 ## The muscles at these shares of their strength.
@@ -264,10 +273,7 @@ func _flex(legs: float, others: float) -> void:
 			_spring(j, false)
 			_muscles.erase(part)
 			continue
-		var stiff: float = float(JOINTS[part][5]) * muscle * share
-		for set_param: Callable in [j.set_param_x, j.set_param_y, j.set_param_z]:
-			set_param.call(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, stiff)
-			set_param.call(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_DAMPING, stiff * MUSCLE_DAMP)
+		_strength(j, float(JOINTS[part][5]) * muscle * share)
 
 
 static func _is_leg(part: StringName) -> bool:
