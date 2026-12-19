@@ -1,22 +1,18 @@
 class_name BlastFx
 extends Node3D
-## A grenade's blast as it looks: fire that burns out into smoke, sparks, scraps of the can, dust, a
+## A grenade's blast as it looks: a round ball of cartoon fire, sparks, scraps of the can, dust, a
 ## pressure wave, a flash of light and a scorch mark. Render-only. Everything flies in the shaders
 ## (combat/blast/*.gdshader) from how it was thrown, so a blast costs the script one number a frame.
-
-enum Look { FIREBALL, SHOCKWAVE, SCRAP_BOMB }
 
 const LIFE: float = 3.2  ## s until all but the scorch is gone
 const SCORCH_LIFE: float = 9.0
 const GRAVITY: float = 14.0  ## as blast_chunk.gdshader
-const SMOKE_DARK: Color = Color(0.10, 0.095, 0.09)
-const SMOKE_GRAY: Color = Color(0.30, 0.285, 0.27)
+const SMOKE: Color = Color(0.62, 0.58, 0.53)
 const DUST: Color = Color(0.46, 0.41, 0.34)
 const SCRAPS: Array[Color] = [Color(0.46, 0.47, 0.48), Color(0.36, 0.37, 0.385), Color(0.5, 0.07, 0.05), Color(0.16, 0.15, 0.15)]
 
 static var _shared: Dictionary[StringName, Resource] = {}
 
-var look: Look = Look.FIREBALL
 var up: Vector3 = Vector3.UP  ## away from the surface it went off on
 var grounded: bool = false
 var reach: float = 2.25
@@ -30,9 +26,8 @@ var _sparks: Array = []
 var _chunks: Array = []
 
 
-static func create(kind: Look, size: float, normal: Vector3, on_surface: bool, roll: int) -> BlastFx:
+static func create(size: float, normal: Vector3, on_surface: bool, roll: int) -> BlastFx:
 	var b := BlastFx.new()
-	b.look = kind
 	b.reach = size
 	b.up = normal
 	b.grounded = on_surface
@@ -41,13 +36,7 @@ static func create(kind: Look, size: float, normal: Vector3, on_surface: bool, r
 
 
 func _ready() -> void:
-	match look:
-		Look.FIREBALL:
-			_fireball()
-		Look.SHOCKWAVE:
-			_shockwave()
-		Look.SCRAP_BOMB:
-			_scrap_bomb()
+	_fireball()
 	_fly("Chunks", _scrap(), _material(&"chunk"), _chunks)
 	_fly("Puffs", _quad(), _material(&"puff"), _puffs)
 	_fly("Sparks", _quad(), _material(&"spark"), _sparks)
@@ -75,8 +64,7 @@ func step(delta: float) -> void:
 	if shock != null:
 		shock.visible = age < 0.24
 		shock.scale = Vector3.ONE * maxf(reach * 1.25 * (1.0 - pow(1.0 - clampf(age / 0.22, 0.0, 1.0), 2.5)), 0.05)
-	var peak: float = 9.0 if look != Look.SHOCKWAVE else 6.0
-	_light.light_energy = peak * (exp(-age * 14.0) + 0.22 * exp(-age * 4.0))
+	_light.light_energy = 9.0 * (exp(-age * 14.0) + 0.22 * exp(-age * 4.0))
 	_light.visible = age < 1.0
 	if _scorch != null:
 		_scorch.albedo_mix = clampf((SCORCH_LIFE - age) / 2.5, 0.0, 1.0)
@@ -84,64 +72,21 @@ func step(delta: float) -> void:
 		queue_free()
 
 
-# ---- The looks
-
-## A quick hard flash, a rolling ball of fire as wide as the blast that burns out into a dark plume.
+## A quick hard flash and a round, bright ball of fire as wide as the blast, gone in half a second, a few small
+## flames curling up out of it. Some small pale puffs are all the smoke there is: nobody hides behind it.
 func _fireball() -> void:
-	_dust(16, 5.5, 0.8)
-	for i: int in 11:  # the plume
-		_puff(_way(0.5) * _r(0.2, 0.8), _way(0.35) * _r(1.5, 5.0), _r(0.5, 0.8), _r(1.1, 1.7), _r(0.03, 0.12), _r(1.1, 1.9), 0.75, SMOKE_DARK.lerp(SMOKE_GRAY, _rng.randf() * 0.6), _r(0.7, 1.2), 4.5, 0.85)
-	for i: int in 18:  # the ball
-		_puff(_way(1.0) * _r(0.1, 0.5), _way(1.0) * _r(5.0, 10.5), _r(0.4, 0.65), _r(0.9, 1.3), 0.0, _r(0.6, 0.95), 1.75, SMOKE_DARK, _r(0.4, 0.9), 6.0, 1.0)
-	for i: int in 5:  # its white heart
-		_puff(_way(1.0) * 0.2, _way(1.0) * _r(0.5, 3.0), 0.7, 1.25, 0.0, _r(0.16, 0.24), 3.0, SMOKE_DARK, 0.0, 7.0, 1.0)
-	_spray(64, 9.0, 26.0, 1.0, 0.35, 1.0, 0.022)
-	_scraps(12, 5.0, 13.0)
-	_shell(0.8)
-
-
-## Little fire: a crack of light, a hard pressure wave and a crown of dirt thrown up off the ground.
-func _shockwave() -> void:
-	_dust(30, 11.0, 1.15)
-	for i: int in 13:  # fingers of dirt
-		var way: Vector3 = _way(0.68) * _r(0.75, 1.3)
-		for j: int in 6:
-			var f: float = (j + 1) / 6.0
-			_puff(Vector3.ZERO, way * 20.0 * f, 0.2 + 0.1 * f, 0.72 - 0.34 * f, 0.0, _r(0.6, 1.0), 0.0, DUST.darkened(_r(0.3, 0.65)), -0.8, 5.5, 1.0)
-	for i: int in 8:
-		_puff(_way(1.0) * 0.2, _way(1.0) * _r(3.0, 7.0), 0.4, 0.9, 0.0, _r(0.22, 0.4), 2.1, SMOKE_GRAY, 0.2, 7.0, 1.0)
-	_spray(60, 16.0, 34.0, 1.0, 0.15, 0.4, 0.014)
-	_scraps(24, 7.0, 16.0)
-	_shell(2.2)
-
-
-## The can bursts: a smaller ball, and burning scraps that arc away trailing smoke, popping as they go.
-func _scrap_bomb() -> void:
-	_dust(14, 5.0, 0.7)
+	_dust(9, 5.0, 0.5)
 	for i: int in 7:
-		_puff(_way(0.6) * _r(0.1, 0.5), _way(0.6) * _r(1.0, 3.5), 0.45, _r(0.9, 1.3), 0.03, _r(0.8, 1.3), 0.8, SMOKE_GRAY, 0.7, 4.5, 0.8)
-	for i: int in 13:
-		_puff(_way(1.0) * _r(0.1, 0.4), _way(1.0) * _r(5.0, 9.0), 0.35, _r(0.7, 1.0), 0.0, _r(0.35, 0.6), 1.7, SMOKE_DARK, 0.5, 6.5, 1.0)
-	for i: int in 9:  # burning scraps
-		var v: Vector3 = _way(0.85) * _r(5.5, 9.5) + up * 1.5
-		var land: float = _lands(v)
-		var stop: float = minf(land, 0.95)
-		_chunks.append([v, Vector3(_r(0.09, 0.14), land, LIFE - 0.3), _any() * _r(8.0, 20.0), Color(0.2, 0.18, 0.17, 0.9)])
-		var n: int = 20
-		for j: int in n:
-			var t: float = stop * (j + 0.5) / n
-			var at: Vector3 = v * t + Vector3.DOWN * 0.5 * GRAVITY * t * t
-			var old: float = float(j) / n
-			_puff(at, v * 0.06, 0.07 + 0.04 * (1.0 - old), 0.34 - 0.16 * old, t, _r(0.55, 0.85), 0.62 - 0.2 * old, SMOKE_GRAY, 0.35, 4.0, 0.9)
-		if i % 2 == 0:
-			var last: Vector3 = v * stop + Vector3.DOWN * 0.5 * GRAVITY * stop * stop
-			for j: int in 3:
-				_puff(last, _any() * 2.5, 0.15, 0.5, stop, 0.4, 0.95, SMOKE_DARK, 0.4, 7.0, 1.0)
-			for j: int in 8:
-				_sparks.append([_any() * _r(3.0, 8.0), Vector3(0.012, stop, _r(0.2, 0.45)), Vector3(2.0, 10.0, 0.04), last])
-	_spray(34, 8.0, 20.0, 1.0, 0.4, 1.1, 0.018)
-	_scraps(8, 5.0, 12.0)
-	_shell(0.7)
+		_puff(_way(0.8) * _r(0.4, 1.0) + up * 0.5, _way(0.6) * _r(4.0, 8.0), 0.14, _r(0.3, 0.46), _r(0.12, 0.24), _r(0.5, 0.75), 0.0, SMOKE, _r(1.2, 2.0), 4.0, 0.75)
+	for i: int in 9:  # flames curling up out of it
+		_puff(_way(0.8) * _r(0.4, 1.0) + up * 0.4, _way(0.5) * _r(5.0, 10.0), _r(0.2, 0.3), _r(0.3, 0.45), _r(0.04, 0.16), _r(0.4, 0.62), _r(1.0, 1.4), SMOKE, _r(1.0, 2.0), 4.5, 1.0)
+	for i: int in 20:  # the ball
+		_puff(_way(1.0) * _r(0.1, 0.5), _way(1.0) * _r(5.0, 11.0), _r(0.4, 0.6), _r(0.8, 1.2), 0.0, _r(0.38, 0.66), _r(0.9, 1.7), SMOKE, _r(0.4, 0.9), 6.0, 1.0)
+	for i: int in 5:  # its white heart
+		_puff(_way(1.0) * 0.2, _way(1.0) * _r(0.5, 3.0), 0.7, 1.25, 0.0, _r(0.16, 0.24), 2.4, SMOKE, 0.0, 7.0, 1.0)
+	_spray(34, 9.0, 24.0, 1.0, 0.3, 0.7, 0.04)
+	_scraps(12, 5.0, 13.0)
+	_shell(1.0)
 
 
 # ---- What they are made of
@@ -153,7 +98,7 @@ func _dust(n: int, speed: float, size: float) -> void:
 	for i: int in n:
 		var out: Vector3 = _any()
 		out = (out - up * out.dot(up)).normalized()
-		_puff(out * 0.3 + up * 0.1, out * speed * _r(0.6, 1.25) + up * _r(0.1, 0.9), 0.3, size * _r(0.7, 1.15), 0.0, _r(0.6, 1.2), 0.0, DUST.darkened(_r(0.0, 0.3)), 0.15, 3.2, 0.5)
+		_puff(out * 0.3 + up * 0.1, out * speed * _r(0.6, 1.25) + up * _r(0.1, 0.9), 0.3, size * _r(0.7, 1.15), 0.0, _r(0.4, 0.65), 0.0, DUST.darkened(_r(0.0, 0.2)), 0.15, 3.2, 0.4)
 
 
 func _puff(at: Vector3, v: Vector3, from: float, to: float, birth: float, life: float, heat: float, smoke: Color, rise: float, drag: float, thick: float) -> void:
