@@ -14,6 +14,8 @@
 #   tests/tools/run_net_check.sh door-lag    # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh respawn     # both players die away from their spawns and respawn: neither game may draw
 #                                            # one where it died once it is back (respawn-lag: through lag_proxy.py)
+#   tests/tools/run_net_check.sh respawn-lost  # respawn through lag_proxy.py with no random loss; the packet that
+#                                            # announces the respawn is always the one lost
 #   tests/tools/run_net_check.sh bat         # the movement track holding the bat, swinging (a dash each) all along
 #   tests/tools/run_net_check.sh bat-lag     # the same through lag_proxy.py
 #   tests/tools/run_net_check.sh tag         # the host runs tag mode (--mode=tag); the other joins during the countdown
@@ -296,6 +298,7 @@ ARGS=""
 HOST_ARGS=""
 COMPARE=""
 JOIN_AFTER=2
+CONTROL_PORT=0
 case "$MODE" in
 	combat) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13" ;;
 	combat-dual) ARGS="--combat"; COMPARE="--combat --min-hit 1.0 --max-view-lag 13"
@@ -305,17 +308,19 @@ case "$MODE" in
 	combat-lag) ARGS="--combat"; COMPARE="--combat --min-hit 0.9 --max-view-lag 51" ;;
 	dead-join) ARGS="--dead-join"; COMPARE="--dead-join" ;;
 	respawn|respawn-lag) ARGS="--respawn"; COMPARE="--respawn" ;;
+	respawn-lost) ARGS="--respawn"; COMPARE="--respawn"; CONTROL_PORT=27218
+		HOST_ARGS="--blackout-port=$CONTROL_PORT"; LAG_LOSS=0 ;;
 	tag) ARGS="--tag"; HOST_ARGS="--mode=tag"; COMPARE="--tag"; JOIN_AFTER=1 ;;
 	door|door-lag) ARGS="--door"; COMPARE="--door" ;;
 	bat|bat-lag) ARGS="--bat"; HOST_ARGS="--weapon=bat"; COMPARE="--bat" ;;
 esac
 LAGGED=0
-case "$MODE" in lag|combat-lag|door-lag|respawn-lag|bat-lag) LAGGED=1 ;; esac
+case "$MODE" in lag|combat-lag|door-lag|respawn-lag|respawn-lost|bat-lag) LAGGED=1 ;; esac
 if [ $LAGGED = 1 ]; then
 	JOIN_PORT=27216
 	MAX_CORR=0.25
 	MAX_RATE=1.0
-	"$PYTHON" -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --seconds 70 &
+	"$PYTHON" -I tests/tools/lag_proxy.py --listen $JOIN_PORT --target $HOST_PORT --delay-ms ${LAG_DELAY:-75} --loss ${LAG_LOSS:-0.05} --control $CONTROL_PORT --seconds 70 &
 	PROXY=$!
 fi
 "$GODOT" --headless --path . res://tests/headless/net_check.tscn -- --host --port=$HOST_PORT --log="$OUT/host-$MODE.log" $ARGS $HOST_ARGS > "$OUT/host-$MODE.out" 2>&1 &
