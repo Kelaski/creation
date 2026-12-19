@@ -184,14 +184,6 @@ func drum_angle(cycle: float, at: float, held: float) -> float:
 	return lerpf(shut, open, out) + (WeaponModel.drum_load_turn(at, _load_steps()) if _one_by_one else 0.0)
 
 
-## How far the finds are up in their chambers (0..1) while the shut drum rolls them past the barrel.
-func drum_roll(cycle: float) -> float:
-	if _shot_steps < 2:
-		return 0.0
-	var by: float = WeaponModel.drum_shot_turn(cycle, _shot_steps) / (WeaponModel.DRUM_STEP * _shot_steps)
-	return smoothstep(0.0, 0.2, by) * (1.0 - smoothstep(0.8, 1.0, by))
-
-
 ## Turned on from `from` until `chamber` is on top.
 static func _ahead(from: int, chamber: int) -> int:
 	return from + posmod(chamber - from, WeaponModel.CANS)

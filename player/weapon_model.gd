@@ -57,8 +57,7 @@ const OPEN_SPIN: Vector2 = Vector2(0.1, 0.42)  ## of the first round loaded: the
 const JUNK: Array[StringName] = [&"Soda", &"Rat", &"Water", &"Maraca", &"Cat", &"Frog", &"Duck", &"EightBall", &"Corn", &"Bulb", &"Roll", &"Gnome"]
 const JUNK_TILT: Array[float] = [0.16, -0.22]  ## radians off upright: nobody loaded them with care
 const JUNK_OUT: Vector2 = Vector2(0.35, 0.8)  ## how far the drum hangs out (0..1) as they are pushed in, and stick all the way out
-const JUNK_SINK: float = 0.045  ## m they slide on into their chambers as it shuts: beside the one that fires, a find in sight would look like the next shot
-const JUNK_SQUEEZE: float = 0.84  ## how thin they are squeezed, pushed in
+const JUNK_SQUEEZE: float = 0.84  ## how thin they are squeezed, pushed in level with the drum's back (always in sight)
 const JUNK_POP: Vector2 = Vector2(0.65, 0.685)  ## of a whole reload: they spring out again as the plate leaves them
 const DUMP_TIME: float = 0.55  ## s an empty falls for before it is gone
 const CAN_SEAT: float = 0.0318  ## m behind the drum's middle: a can's origin once it is in
@@ -761,7 +760,7 @@ static func pose(model: Node3D, id: String, s: Dictionary) -> Array:
 				_load_drum(model, drum, t, float(tracks["load"]), bool(s.get("far", false)), swing / DRUM_SWING, s.get("next_junk", Vector2i(-1, -1)) as Vector2i)
 			else:
 				_seat_cans(model, drum, fill, can_of(load_chamber(next, missing)) if missing > 0 and reload >= CAN_IN else -1)
-				_seat_junk(model, drum, maxf(_poked(swing / DRUM_SWING), float(s.get("roll", 0.0)) - 1.0), s.get("junk", Vector2i(-1, -1)) as Vector2i)
+				_seat_junk(model, drum, _poked(swing / DRUM_SWING), s.get("junk", Vector2i(-1, -1)) as Vector2i)
 	var g: Array = _sample(tracks.get("gun", []) as Array, t)
 	var turn: Vector3 = (rot + (g[1] as Vector3)) * (PI / 180.0)
 	if id == "gl" and model.has_node(^"Can0"):
@@ -941,10 +940,9 @@ static func _upright(slot: int) -> float:
 	return JUNK_TILT[maxi(slot, 0)] - DRUM_STEP * DRUM_SHOWN - DRUM_SWING
 
 
-## How far the finds stick out (0..1) with the drum hanging `out` (0..1) of the gun; below 0 they are
-## inside, -1 as deep as they go (the drum shut).
+## How far the finds stick out (0..1) with the drum hanging `out` (0..1) of the gun; 0: level with its back.
 static func _poked(out: float) -> float:
-	return smoothstep(JUNK_OUT.x, JUNK_OUT.y, out) + smoothstep(0.0, JUNK_OUT.x, out) - 1.0
+	return smoothstep(JUNK_OUT.x, JUNK_OUT.y, out)
 
 
 ## Puts the finds in the two spare chambers of the drum, `out` of them (_poked).
@@ -956,20 +954,20 @@ static func _seat_junk(model: Node3D, drum: Node3D, out: float, junk: Vector2i) 
 
 
 ## Shows the find `junk` has for `slot` at `at` (-1: none), sticking `out` of its chamber (_poked): pushed
-## in, it is squeezed thin and level with the drum's back, and below 0 deeper still.
+## in (0), it is squeezed thin and level with the drum's back.
 static func _show_junk(model: Node3D, slot: int, junk: Vector2i, at: Transform3D, out: float) -> void:
 	var holder := model.get_node_or_null("Junk%d" % slot) as Node3D
 	if holder == null:
 		return
 	var item: int = junk[slot]
-	holder.visible = item >= 0 and out > -0.99  # as deep as it goes, with the drum shut, none of it shows
+	holder.visible = item >= 0
 	for i: int in JUNK.size():
 		(holder.get_node(NodePath(JUNK[i])) as Node3D).visible = i == item
 	if item < 0:
 		return
 	var face: float = (holder.get_node(NodePath(JUNK[item])) as MeshInstance3D).get_aabb().end.z
-	var thin: float = lerpf(JUNK_SQUEEZE, 1.0, maxf(out, 0.0)) + 0.2 * minf(out, 0.0)  # whiskers and all, clear of the pipe
-	var deep: float = (DRUM_HALF - CAN_SEAT - face) * (1.0 - maxf(out, 0.0)) + JUNK_SINK * minf(out, 0.0)
+	var thin: float = lerpf(JUNK_SQUEEZE, 1.0, out)
+	var deep: float = (DRUM_HALF - CAN_SEAT - face) * (1.0 - out)
 	holder.transform = at * Transform3D(Basis.from_scale(Vector3(thin, thin, 1.0)), Vector3(0.0, 0.0, deep))
 
 
