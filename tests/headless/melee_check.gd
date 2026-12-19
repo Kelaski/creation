@@ -1,7 +1,7 @@
 extends MoveTestBase
 ## Quick melee (docs/decisions/2026-12-19-quick-melee.md) on an offline host: every weapon punches for
-## its WeaponStats melee values, about 2 m ahead, one enemy at a time and never through a wall, beside
-## shooting but not beside a reload.
+## its WeaponStats melee values, about 2 m ahead, one enemy at a time and never through a wall. Never at
+## the same time as a shot, a swing or a reload.
 ##   tests/tools/run_headless.sh melee_check
 
 const SHOOTER_POS: Vector3 = Vector3(50, 0.05, 80)
@@ -33,7 +33,7 @@ func _ready() -> void:
 	await _one_enemy()
 	await _wall_blocks()
 	await _interval()
-	await _with_shooting()
+	await _never_while_shooting()
 	await _bat_between_swings()
 	await _interrupts_reloads()
 	await _kill()
@@ -167,7 +167,7 @@ func _key() -> void:
 func _values(id: String) -> void:
 	var w: WeaponStats = Weapons.of(id)
 	_check(is_equal_approx(w.melee_damage, 10.0) and is_equal_approx(w.melee_interval, 0.7) and is_equal_approx(w.melee_reach, 2.0), "%s: 10 damage, every 0.7 s, 2 m" % id)
-	for prop: String in ["melee_damage", "melee_interval", "melee_reach", "melee_width", "melee_height", "melee_time"]:
+	for prop: String in ["melee_damage", "melee_interval", "melee_reach", "melee_width", "melee_height", "melee_time", "melee_fire_delay"]:
 		_check(DevBalance.keys().any(func(k: String) -> bool: return k.contains(id) and k.ends_with(prop)), "%s: %s is in Dev Balancing" % [id, prop])
 
 
@@ -227,20 +227,20 @@ func _interval() -> void:
 	await _park(v)
 
 
-func _with_shooting() -> void:
-	await _arm("ar")
-	var shots: int = _p.weapon.shot_count
-	_p.input.fire_held = true
-	await _frames(30)
-	var plain: int = _p.weapon.shot_count - shots
-	await _arm("ar")
-	shots = _p.weapon.shot_count
-	var punches: int = _p.weapon.melee_count
-	_p.input.fire_held = true
-	_p.input.melee_held = true
-	await _frames(30)
-	_check(_p.weapon.shot_count - shots == plain and _p.weapon.melee_count == punches + 1, "punching costs no shots (%d of %d)" % [_p.weapon.shot_count - shots, plain])
-	_neutral(_p)
+func _never_while_shooting() -> void:
+	for id: String in Weapons.ORDER:
+		await _arm(id)
+		_check(is_equal_approx(_p.weapon.stats().melee_fire_delay, 0.35), "%s: a punch holds shooting for 0.35 s" % id)
+		var shots: int = _p.weapon.shot_count
+		_p.input.fire_held = true
+		_p.input.melee_held = true
+		await _frame()
+		_p.input.melee_held = false
+		await _frames(19)
+		_check(_p.weapon.melee_count > 0 and _p.weapon.shot_count == shots, "%s: no shot during a punch (%d)" % [id, _p.weapon.shot_count - shots])
+		await _frames(4)
+		_check(_p.weapon.shot_count == shots + 1, "%s: the held trigger fires once it is over (%d)" % [id, _p.weapon.shot_count - shots])
+		_neutral(_p)
 
 
 func _bat_between_swings() -> void:
@@ -248,6 +248,8 @@ func _bat_between_swings() -> void:
 	_p.input.fire_held = true
 	await _frame()
 	_p.input.fire_held = false
+	await _punch()
+	_check(_p.weapon.swing_t > 0.0 and _p.weapon.melee_cd <= 0.0, "no jab in the middle of a swing")
 	await _frames(35)
 	var punches: int = _p.weapon.melee_count
 	await _punch()

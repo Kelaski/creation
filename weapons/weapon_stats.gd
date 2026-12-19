@@ -50,6 +50,8 @@ extends Resource
 @export var melee_height: float = 0.8
 ## Seconds the hit box stays live, following your aim, until it hits someone.
 @export var melee_time: float = 0.1
+## Seconds from the start of a punch during which the weapon cannot shoot or swing.
+@export var melee_fire_delay: float = 0.35
 
 @export_group("Sound")
 ## Shot volume (dB) right next to the shooter. Only used if sound_fade_distance is above 0.

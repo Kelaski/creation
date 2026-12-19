@@ -30,6 +30,7 @@ const INFO: Dictionary = {
 	"weapon:melee_width": ["Melee hit box width (m)", "Width of the quick melee's hit box. Wider is more forgiving."],
 	"weapon:melee_height": ["Melee hit box height (m)", "Height of the quick melee's hit box."],
 	"weapon:melee_time": ["Melee hit time (sec)", "How long a quick melee can still land after you press the key. It hits one enemy."],
+	"weapon:melee_fire_delay": ["No shooting after a melee (sec)", "Seconds from the start of a quick melee during which this weapon cannot shoot."],
 	# --- Assault rifle (RifleStats)
 	"weapon:body": ["Body damage", "Damage of a body hit within the falloff distance."],
 	"weapon:head": ["Head damage", "Damage of a headshot within the falloff distance."],

@@ -220,15 +220,15 @@ func _spread_dir(rng: RandomNumberGenerator, b: Basis, deg: float) -> Vector3:
 	return (fwd + b.x * cos(a) * rr + b.y * sin(a) * rr).normalized()
 
 
-## The quick melee: beside shooting, but it breaks off a reload (what is loaded stays in). With the gun
-## empty the reload starts over once the punch is done.
+## The quick melee: it holds shooting for melee_fire_delay, waits for a bat swing to end, and breaks off a
+## reload (what is loaded stays in). With the gun empty the reload starts over once the punch is done.
 func _tick_melee(input: PlayerInput, slots: AbilitySlots, delta: float) -> void:
 	var w: WeaponStats = stats()
 	if melee_cd > 0.0:
 		melee_cd = maxf(0.0, melee_cd - delta)
 		if melee_cd <= 0.0 and ammo <= 0 and not input.melee_held:
 			_start_reload()
-	if input.melee_held and melee_cd <= 0.0:
+	if input.melee_held and melee_cd <= 0.0 and swing_t <= 0.0:
 		melee_cd = w.melee_interval
 		melee_count += 1
 		reloading = 0.0
@@ -252,9 +252,9 @@ func _start_reload() -> void:
 
 
 func _try_fire(input: PlayerInput, motor: Motor, tick: int) -> void:
-	if fire_cd > 0.0:
-		return
 	var w: WeaponStats = stats()
+	if fire_cd > 0.0 or (melee_cd > 0.0 and w.melee_interval - melee_cd < w.melee_fire_delay):
+		return
 	if reloading > 0.0:
 		if ammo <= 0:
 			return
