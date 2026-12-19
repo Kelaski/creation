@@ -131,4 +131,4 @@ def trash_bags():
             thicken(obj_from("Litter", bm, [mk], sharp=70), 0.003)
     for (x, z, h, k) in ((-0.97, 0.3, 0.26, 1), (0.3, 0.72, 0.3, 2), (0.98, 0.0, 0.2, 3), (-0.45, 0.66, 0.22, 4)):
         weeds((x, 0.0, z), 6, h, 720 + k)
-    col_parts([box_pts(-0.8, 0.85, 0.0, 0.36, -0.45, 0.7), box_pts(-0.4, 0.55, 0.36, 0.6, -0.25, 0.35), box_pts(0.55, 0.95, 0.0, 0.3, -0.5, -0.15)])
+    # no collision: small props are walked through (docs/decisions/2026-12-19-hitboxes.md)

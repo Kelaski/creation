@@ -58,6 +58,9 @@ const PROPS: Dictionary = {
 	"bush": {"solid": false, "size": Vector3(1.6, 1.3, 1.5)},
 }
 
+## Small props players and shots go straight through (docs/decisions/2026-12-19-hitboxes.md).
+const WALK_THROUGH: PackedStringArray = ["trash_bags", "cardboard_pile", "pallet_stack", "stump", "tree_pit", "yield_sign", "hydrant", "hydrant_b", "trash_can"]
+
 var _failed: int = 0
 
 
@@ -67,6 +70,12 @@ func _ready() -> void:
 		get_tree().quit(1))
 	for pname: String in PROPS:
 		_check_prop(pname, PROPS[pname] as Dictionary)
+	for pname: String in WALK_THROUGH:
+		var prop: Node = (load("res://props/street/%s.tscn" % pname) as PackedScene).instantiate()
+		var solid: Array[CollisionObject3D] = []
+		_bodies(prop, solid)
+		_check(solid.is_empty(), "%s: a small prop has no collision (%d bodies)" % [pname, solid.size()])
+		prop.free()
 	await _check_signal()
 	await _check_board("billboard")
 	await _check_board("welcome_sign")

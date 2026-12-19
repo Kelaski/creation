@@ -119,4 +119,4 @@ def cardboard_pile():
         cb_sheet("Sheet", -0.2, 0.2, -0.17, 0.17, 0.013, 0.007, "cb", 4, 0.005, "cb_damp")
     for (x, z, h, k) in ((-0.93, 0.25, 0.26, 1), (0.93, 0.36, 0.24, 2), (0.2, -0.42, 0.2, 3)):
         weeds((x, 0.0, z), 6, h, 7600 + k)
-    col_parts([box_pts(-0.87, 0.17, 0.0, 0.23, -0.38, 0.38), box_pts(0.3, 0.96, 0.0, 0.5, -0.3, 0.36), box_pts(0.3, 0.8, 0.0, 0.27, 0.42, 0.82)])
+    # no collision: small props are walked through (docs/decisions/2026-12-19-hitboxes.md)

@@ -592,7 +592,7 @@ def gs_garage():
         if k in (1, 4, 6):
             H.plate("Wrench", wrench(a, 2.187, L), [], W.P, 0.0245, 0.042, "g_ch")
     H.hoop("FanBelt", [(0.02, 0.185), (0.02, 0.2), (0.045, 0.2), (0.045, 0.185)], (T + LINE, 1.6, 11.72), "x", "g_rb", 40)
-    with clutter("TireStack", col=("fixed", (0.478, 1.172, 0.016, 0.886, 11.42, 12.08)), separate=True):
+    with clutter("TireStack", col=None, separate=True):
         for k in range(4):
             _tire((0.825 + (0.02, -0.025, 0.03, -0.01)[k], 0.016 + 0.105 + 0.21 * k, 11.75 + (0.0, 0.02, -0.02, 0.01)[k]), "y")
     with H.sub((PX - 0.2, 0.335, 9.5), roll=-14):

@@ -149,9 +149,4 @@ def food_table():
                         slab("CardPip", [(0.0, -0.014), (0.011, 0.0), (0.0, 0.014), (-0.011, 0.0)], lambda u, v, w: (u, 0.0063 + w, v), 0.0, 0.0062, "ft_red")
     n = 12
     colhull(0, [(0.5 * math.cos(2 * math.pi * i / n), y, 0.5 * math.sin(2 * math.pi * i / n)) for i in range(n) for y in (0.0, 0.76)])
-    i = 1
-    for k in (0, 1, 3):
-        t = math.pi / 4 + math.pi / 2 * k
-        x, z = 0.72 * math.cos(t), 0.72 * math.sin(t)
-        colbox(i, x - 0.15, x + 0.15, 0.0, 0.46, z - 0.15, z + 0.15)
-        i += 1
+    # the stools have no collision: small props are walked through (docs/decisions/2026-12-19-hitboxes.md)

@@ -143,6 +143,4 @@ def yield_sign():
     weeds((0.1, 0.05, -0.12), 8, 0.2, 61, r=0.03)
     weeds((-0.14, 0.02, 0.05), 8, 0.15, 62, r=0.03)
     weeds((0.15, 0.015, 0.1), 7, 0.12, 63, r=0.02)
-    col_parts([cyl_pts(0.0, 0.0, 0.05, 0.0, 2.62, 6),
-               [(x, y, z) for (x, y) in _tri_pts(2.16, 0.4, 0.035) for z in (-0.066, -0.03)],
-               [(0.255 * math.cos(math.pi * k / 6), 1.45 + 0.255 * math.sin(math.pi * k / 6), z) for k in range(12) for z in (-0.07, -0.03)]])
+    # no collision: small props are walked through (docs/decisions/2026-12-19-hitboxes.md)

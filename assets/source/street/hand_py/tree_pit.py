@@ -111,4 +111,4 @@ def tree_pit():
         tb("ButtTip", (x + 0.016 * c, 0.047, z + 0.016 * s), (x + 0.03 * c, 0.046, z + 0.03 * s), 0.0063, "tp_pl", 10)
     for (x, z, h, k) in ((-0.5, -0.28, 0.2, 1), (-0.22, 0.52, 0.24, 2), (0.55, -0.48, 0.2, 3), (0.42, 0.55, 0.26, 4), (0.5, 0.12, 0.16, 5)):
         weeds((x, 0.0, z), 7, h, 7810 + k, r=0.035)
-    col_parts([[(0.02 + 0.08 * math.cos(2 * math.pi * i / 6), y, 0.08 * math.sin(2 * math.pi * i / 6)) for y in (0.0, 0.6) for i in range(6)]])
+    # no collision: small props are walked through (docs/decisions/2026-12-19-hitboxes.md)

@@ -1116,7 +1116,7 @@ def hanger(x, y, z, yaw, mk="l_sl"):
 
 
 def carts():
-    with clutter("Cart", col=("fixed", (5.9, 6.5, 0.42, 0.82, 0.9, 1.6)), separate=True):
+    with clutter("Cart", col=None, separate=True):
         with K.sub((6.2, 0.42, 1.25)):
             wire_cart()
         for (x, yaw) in ((6.02, 80), (6.12, 96), (6.33, 70)):

@@ -86,4 +86,4 @@ def stump():
             revolve("PathStone", [(-0.01, 0.0), (-0.008, 0.052), (0.006, 0.05), (0.01, 0.04), (0.011, 0.0)], (0, 0, 0), "y", "sm_rock", 16, deform=lambda p, i=0, k_=0: (p[0] * (1 + 0.12 * math.sin(i * 1.3)), p[1], p[2] * 0.8))
     for (x, z, h, k) in ((0.66, 0.22, 0.26, 1), (-0.2, 0.66, 0.24, 2), (-0.62, 0.1, 0.22, 3)):
         weeds((x, -0.004, z), 8, h, 7910 + k, r=0.045)
-    col_parts([[(0.36 * math.cos(2 * math.pi * i / 8), y, 0.36 * math.sin(2 * math.pi * i / 8)) for y in (0.0, 0.44) for i in range(8)]])
+    # no collision: small props are walked through (docs/decisions/2026-12-19-hitboxes.md)
