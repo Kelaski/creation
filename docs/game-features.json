@@ -3,7 +3,7 @@
 	"game": "The Poop Game",
 	"releases": {
 		"main": {"version": "v2026.12.21.1", "published": "2026-12-22T07:05:26Z", "url": "https://github.com/Kelaski/creation/releases/tag/v2026.12.21.1"},
-		"dev": {"version": "dev-v2026.12.22.2", "published": "2026-12-23T01:21:25Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.2"}
+		"dev": {"version": "dev-v2026.12.22.3", "published": "2026-12-23T04:32:23Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.3"}
 	},
 	"features": [
 		{"id": "weapon-ar", "kind": "weapon", "name": "Assault Rifle", "in": ["main", "dev"], "about": "Full-auto all-rounder.", "words": ["assault rifle", "ar", "rifle"]},
@@ -48,6 +48,14 @@
 		{"id": "other-sprays", "kind": "other", "name": "Sprays", "in": ["main", "dev"], "about": "Put your own picture on a wall during a match.", "words": ["spray", "sprays"]}
 	],
 	"changes": [
+		{"id": "change-smoother-fights", "type": "changed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "Fights run smoother, most of all for the player hosting and on lower graphics settings."},
+		{"id": "change-scoreboard-hitches", "type": "changed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "Holding the scoreboard open no longer causes small hitches."},
+		{"id": "change-footsteps-online", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "You hear other players' footsteps in online matches again."},
+		{"id": "change-scrapyard-end", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": ["mode-scrapyard"], "text": "Scrapyard ends when the last player standing leaves."},
+		{"id": "change-settings-kept", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "Settings you change are kept when a match ends while the screen is open."},
+		{"id": "change-trackstar-reloads", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": ["ability-trackstar"], "text": "Other players' reloads with Trackstar play at the right speed."},
+		{"id": "change-respawn-sounds", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "Abilities cut off by dying no longer make a sound where the player respawns."},
+		{"id": "change-shotgun-hand", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": ["weapon-shotgun"], "text": "The right hand no longer slips off the shotgun for a moment during a punch."},
 		{"id": "change-grabber-speed", "type": "changed", "since": "dev-v2026.12.22.1", "in": ["dev"], "features": ["ability-grabber"], "text": "Grabber's hook is much faster: 50 m/s instead of 14."},
 		{"id": "change-grabber-sound", "type": "changed", "since": "dev-v2026.12.22.1", "in": ["dev"], "features": ["ability-grabber"], "text": "Grabber makes a loud metallic clang when it grabs someone."},
 		{"id": "change-vents-straight-up", "type": "changed", "since": "dev-v2026.12.22.1", "in": ["dev"], "features": ["other-launch-vents"], "text": "Launch vents throw you straight up, so you choose where to go from there."},
