@@ -1,7 +1,7 @@
 # Game facts: The Poop Game
 
 **Matches default release: v2026.12.21.1** (December 21, 2026)\
-**Matches dev build: dev-v2026.12.22.3** (December 22, 2026)
+**Matches dev build: dev-v2026.12.22.4** (December 22, 2026)
 
 For anyone writing about the game, first of all the studio website. Everything here is in a published build and was
 checked against it. The whole page describes the default release, the one most people play, except the section
@@ -127,7 +127,7 @@ Dev builds are public test versions with changes that are still being tried out.
 
 **Always label it as the dev build**, never as part of the default release, and don't say when it will get there.
 
-What dev-v2026.12.22.3 changes compared with v2026.12.21.1:
+What dev-v2026.12.22.4 changes compared with v2026.12.21.1:
 - **Grabber:** the hook flies much faster, at 50 m/s instead of 14, and makes a loud metallic clang when it grabs someone.
 - **Launch vents:** they throw you straight up and you keep the speed you came in with, so you choose where to go from there.
 - **The Wedge:** you can wall run in the subway tunnel.
@@ -135,13 +135,18 @@ What dev-v2026.12.22.3 changes compared with v2026.12.21.1:
   and gaps.
 - **Online matches** are meant to run smoother, most of all in full lobbies, and hosting uses much less memory.
 - **Hosting and frame rate:** fights are meant to run smoother, most of all for the player hosting and on lower graphics settings.
-- **Sound:** you hear other players' footsteps in online matches.
+- **Sound:** walls muffle sounds, and rooms, halls, the subway and the streets each have their own echo. Footsteps change with
+  the floor. In online matches you hear enemies' footsteps, while your teammates move silently. Your team's guns get a little
+  quieter while an enemy moves close by, and sounds no longer cut each other off in busy fights.
+- **3D headphone sound:** a new switch in the audio settings, off by default. It lets you hear whether other players are above,
+  below, ahead or behind you.
+- **Updater:** the game downloads its own updates much faster. The update to this build still uses the old, slower download.
 - **Scrapyard** ends when the last player standing leaves.
 - **Settings** no longer freeze the game for a moment when you open them, and changes are kept when a match ends while they
   are open.
 
 How to try it:
-- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.3), for Windows or
+- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.4), for Windows or
   Linux, and unzip it into its own folder. It sits next to the normal game and updates itself to newer dev builds.
 - Everyone in a match needs the same dev build. Dev and default players can't play together.
 
