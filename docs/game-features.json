@@ -3,7 +3,7 @@
 	"game": "The Poop Game",
 	"releases": {
 		"main": {"version": "v2026.12.21.1", "published": "2026-12-22T07:05:26Z", "url": "https://github.com/Kelaski/creation/releases/tag/v2026.12.21.1"},
-		"dev": {"version": "dev-v2026.12.22.3", "published": "2026-12-23T04:32:23Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.3"}
+		"dev": {"version": "dev-v2026.12.22.4", "published": "2026-12-23T06:50:32Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.4"}
 	},
 	"features": [
 		{"id": "weapon-ar", "kind": "weapon", "name": "Assault Rifle", "in": ["main", "dev"], "about": "Full-auto all-rounder.", "words": ["assault rifle", "ar", "rifle"]},
@@ -48,6 +48,14 @@
 		{"id": "other-sprays", "kind": "other", "name": "Sprays", "in": ["main", "dev"], "about": "Put your own picture on a wall during a match.", "words": ["spray", "sprays"]}
 	],
 	"changes": [
+		{"id": "change-walls-echo", "type": "new", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "Walls muffle sounds, and rooms, halls, the subway and the streets each have their own echo."},
+		{"id": "change-floor-footsteps", "type": "new", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "Footsteps change with the floor: concrete, wood, metal, tile and dirt."},
+		{"id": "change-headphone-sound", "type": "new", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "3D headphone sound, a switch in the audio settings: hear if other players are above, below, ahead or behind you."},
+		{"id": "change-silent-teammates", "type": "changed", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "Teammates' footsteps and movement are silent, so the ones you hear are enemies."},
+		{"id": "change-team-guns-quieter", "type": "changed", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "Your team's guns get a little quieter while an enemy moves close by."},
+		{"id": "change-updater-speed", "type": "fixed", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "The in-game updater downloads much faster, starting with the update after this one."},
+		{"id": "change-sounds-cut-off", "type": "fixed", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "Sounds no longer cut each other off in busy fights."},
+		{"id": "change-first-start-update", "type": "fixed", "since": "dev-v2026.12.22.4", "in": ["dev"], "features": [], "text": "The first start of a new version no longer skips the check for updates."},
 		{"id": "change-smoother-fights", "type": "changed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "Fights run smoother, most of all for the player hosting and on lower graphics settings."},
 		{"id": "change-scoreboard-hitches", "type": "changed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "Holding the scoreboard open no longer causes small hitches."},
 		{"id": "change-footsteps-online", "type": "fixed", "since": "dev-v2026.12.22.3", "in": ["dev"], "features": [], "text": "You hear other players' footsteps in online matches again."},
