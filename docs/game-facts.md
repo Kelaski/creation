@@ -1,7 +1,7 @@
 # Game facts: The Poop Game
 
-**Matches default release: v2026.12.21.1** (December 21, 2026)\
-**Matches dev build: dev-v2026.12.22.4** (December 22, 2026)
+**Matches default release: v2026.12.23.1** (December 23, 2026)\
+**Matches dev build: dev-v2026.12.23.1** (December 23, 2026)
 
 For anyone writing about the game, first of all the studio website. Everything here is in a published build and was
 checked against it. The whole page describes the default release, the one most people play, except the section
@@ -48,11 +48,12 @@ Every match takes place at dusk, night or dawn.
   station. Buildings are damaged by the blast, and you can shoot through the holes. It has ladders, a crater and
   an old subway tunnel: when the lamps turn red, a train is coming, and it kills whoever is in the way.
 
-All three maps have **launch vents** that throw you onto rooftops. The faster you go in, the higher and farther you fly.
+All three maps have **launch vents** that throw you straight up, high enough for a rooftop. You keep the speed you came in with and
+steer in the air, so you choose where to land.
 
 ## Movement
 - Sprint, slide, and slide down slopes to gain speed.
-- Run along outside walls and jump from wall to wall.
+- Run along outside walls, and in The Wedge's subway tunnel, and jump from wall to wall.
 - Pull yourself up onto ledges and vault through windows.
 - Climb ladders with your gun still in hand (The Wedge).
 - Speed carries over from one move to the next, so chaining moves keeps you fast.
@@ -105,6 +106,9 @@ You pick one. Every weapon also has a quick melee hit.
 - Friends can form a party of up to four and move between lobbies together.
 - A lobby holds up to 10 players. The host can raise that to 16 in Free for all and Tag, but more than 10 may run slower.
 - The host can fill empty places with bots in Free for all and Tag, at three difficulties: Easy, Medium and Hard.
+- Dropped out of a match? "Rejoin match" on the main menu takes you back until it ends, with your score and team.
+- The host can kick or ban players in the lobby and during a match. A kick during a match lasts until that match ends.
+- Players who leave a match stay on the scoreboard in gray.
 - Matches run on the host's PC. There are no dedicated servers.
 
 ## Make it yours
@@ -127,26 +131,20 @@ Dev builds are public test versions with changes that are still being tried out.
 
 **Always label it as the dev build**, never as part of the default release, and don't say when it will get there.
 
-What dev-v2026.12.22.4 changes compared with v2026.12.21.1:
+What dev-v2026.12.23.1 changes compared with v2026.12.23.1:
 - **Grabber:** the hook flies much faster, at 50 m/s instead of 14, and makes a loud metallic clang when it grabs someone.
-- **Launch vents:** they throw you straight up and you keep the speed you came in with, so you choose where to go from there.
-- **The Wedge:** you can wall run in the subway tunnel.
-- **Props:** cars, dumpsters, furniture and other props have simpler hitboxes that still let shots through their windows
-  and gaps.
-- **Online matches** are meant to run smoother, most of all in full lobbies, and hosting uses much less memory.
+- **Online matches** are meant to run smoother, most of all in full lobbies.
 - **Hosting and frame rate:** fights are meant to run smoother, most of all for the player hosting and on lower graphics settings.
 - **Sound:** walls muffle sounds, and rooms, halls, the subway and the streets each have their own echo. Footsteps change with
   the floor. In online matches you hear enemies' footsteps, while your teammates move silently. Your team's guns get a little
   quieter while an enemy moves close by, and sounds no longer cut each other off in busy fights.
 - **3D headphone sound:** a new switch in the audio settings, off by default. It lets you hear whether other players are above,
   below, ahead or behind you.
-- **Updater:** the game downloads its own updates much faster. The update to this build still uses the old, slower download.
 - **Scrapyard** ends when the last player standing leaves.
-- **Settings** no longer freeze the game for a moment when you open them, and changes are kept when a match ends while they
-  are open.
+- **Settings** you change are kept when a match ends while they are open.
 
 How to try it:
-- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.22.4), for Windows or
+- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.23.1), for Windows or
   Linux, and unzip it into its own folder. It sits next to the normal game and updates itself to newer dev builds.
 - Everyone in a match needs the same dev build. Dev and default players can't play together.
 
