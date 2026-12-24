@@ -4,9 +4,12 @@ The game published here and everything in this repository, including the game
 builds, patch notes and documentation (together, "the Work"), is proprietary
 and is NOT open source.
 
-Official game builds published in this repository's Releases may be
-downloaded and played for personal, non-commercial use. They may not be
-re-uploaded, resold or redistributed.
+Official builds are the ones the copyright holder publishes on Steam and in
+this repository's Releases. You may install and play them for personal, non-
+commercial use; copies from Steam also fall under the Steam Subscriber
+Agreement. You may not re-upload, resell or redistribute them.
+
+You may share screenshots, videos and streams, also ones that earn money.
 
 Beyond that, no license is granted. Without prior written permission from the
 copyright holder, you may not copy, modify, publish, distribute, sublicense or
@@ -20,5 +23,7 @@ IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY ARISING FROM THE WORK OR ITS USE.
 
 Third-party components in the builds keep their own licenses: the Godot Engine
-(MIT, https://godotengine.org/license), netfox (MIT), GodotSteam (MIT) and the
-Barlow Condensed font (SIL Open Font License).
+(MIT, https://godotengine.org/license) and its logo (CC BY 4.0), netfox (MIT),
+GodotSteam (MIT), the Steam library (Copyright Valve Corporation) and the
+Barlow Condensed font (SIL Open Font License). The full list is in
+third_party_licenses.txt beside the game.
