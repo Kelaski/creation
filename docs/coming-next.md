@@ -19,6 +19,11 @@
 - Settings > General: choose whose messages you see (everyone, friends only or nobody).
 
 **Changed**
+- Smaller download: six buildings that no map used are gone.
+- The HUD costs less to draw, and holding the scoreboard open no longer causes small hitches.
+- Gunfights run a little smoother: shots, blood, casings and explosions cost less.
+- Fights run smoother for the player hosting, most of all with shotguns and bots.
+- Higher FPS in full matches on lower graphics settings.
 - Choose whose sprays you see: everyone's, only your friends', or none
 - Muting a player also hides their sprays
 - Player names go through Steam's text filter
@@ -41,6 +46,14 @@
 - Rubble in The Wedge looks like it really fell there.
 
 **Fixed**
+- Sounds no longer cut each other off in busy fights, so you hear every nearby gunshot in full.
+- You hear other players' footsteps in online matches again.
+- The first start of a new version no longer skips the check for updates.
+- Settings you change are kept when a match ends while the screen is open.
+- Other players' reloads with Trackstar play at the right speed.
+- Abilities cut off by dying no longer make a sound where the player respawns.
+- The right hand no longer slips off the shotgun for a moment during a punch.
+- The first start after installing no longer freezes the main menu for several seconds.
 - Joining a host that doesn't answer no longer keeps you on the Connecting screen, and you can rejoin right after a crash.
 - Esc on the end screen opens the pause menu.
 - If Steam loses its connection while you host, your lobby comes back by itself, so friends can join again.
