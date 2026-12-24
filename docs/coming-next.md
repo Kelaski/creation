@@ -1,4 +1,7 @@
 **New**
+- Out of the wave in Scrapyard, you watch your teammates; click for the next one
+- New players start with a full loadout: Assault Rifle, Grapple and Double Jump
+- Open a player's Steam profile from the players list or the lobby, to add or report them
 - The host can end a match for everyone from the Esc menu, without closing the lobby
 - Reduce flashing lights: a switch that calms failing lamps, Tag's highlight, Bubble hits and Phantom's red edge
 - Toggle aim
@@ -16,6 +19,7 @@
 - Settings > General: choose whose messages you see (everyone, friends only or nobody).
 
 **Changed**
+- Choose whose sprays you see: everyone's, only your friends', or none
 - Muting a player also hides their sprays
 - Player names go through Steam's text filter
 - Start Steam after the game and it connects by itself, no restart needed
