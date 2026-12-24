@@ -41,6 +41,8 @@
 - Rubble in The Wedge looks like it really fell there.
 
 **Fixed**
+- Joining a host that doesn't answer no longer keeps you on the Connecting screen, and you can rejoin right after a crash.
+- Esc on the end screen opens the pause menu.
 - If Steam loses its connection while you host, your lobby comes back by itself, so friends can join again.
 - Accepting an invite to the lobby you are already in no longer throws you out or ends your match.
 - Hosting, joining, browsing and party invites no longer wait forever when Steam doesn't answer. You are told instead.
