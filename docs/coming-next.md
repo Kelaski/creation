@@ -9,6 +9,8 @@
 - Rubble in The Wedge looks like it really fell there.
 
 **Fixed**
+- Starting a match right after the first launch no longer freezes the game for several seconds while The Wedge loads.
+- The main menu no longer stops for a few seconds while it prepares the maps on the first launch.
 - Tag teams stay even when a player takes a bot's place.
 - If you drop out of a Tag match with bots and come back, you are on your old team again.
 - A key you already use no longer also opens the chat or triggers another newer action. If Chat, Melee, Use door, Loadout, Spray or Inspect has no key after the update, pick one in Settings.
