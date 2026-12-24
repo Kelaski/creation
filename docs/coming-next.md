@@ -1,4 +1,6 @@
 **New**
+- Scrapyard on The Wedge: the host can now pick it in the lobby. Robots climb over the street barricades and walk out of the subway tunnel.
+- The Wedge's train wrecks robots. Lure them onto the track, and get off it yourself.
 - Quick play tells you when no game is open and lets you host one with bots (you pick how many and how good they are) or host and wait for people. It keeps looking, and you can join a game that turns up.
 - Dead trees stand in the yards and corners of The Wedge.
 - Text chat: press Enter to write to everyone, or to your team in Tag (Shift+Enter writes to everyone). It works in the lobby, during a match and on the end screen.
@@ -6,6 +8,8 @@
 - Settings > General: choose whose messages you see (everyone, friends only or nobody).
 
 **Changed**
+- Scrapyard: your best wave is now kept for each map. The ones you have count for the small map.
+- Picking another mode after Scrapyard brings back the map you had before.
 - Rubble in The Wedge looks like it really fell there.
 
 **Fixed**
