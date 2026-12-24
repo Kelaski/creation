@@ -1,4 +1,12 @@
 **New**
+- The host can end a match for everyone from the Esc menu, without closing the lobby
+- Reduce flashing lights: a switch that calms failing lamps, Tag's highlight, Bubble hits and Phantom's red edge
+- Toggle aim
+- The lobby you host starts with the settings you used last time
+- Frame rate limits for the menus and for the game in the background, never in a match
+- You can change the scoreboard key
+- The game folder has a file with the licenses of all outside work in the game
+- Joining a match that is already running now protects you for 3 seconds, as a respawn does. Moving, looking around or shooting ends it.
 - Scrapyard on The Wedge: the host can now pick it in the lobby. Robots climb over the street barricades and walk out of the subway tunnel.
 - The Wedge's train wrecks robots. Lure them onto the track, and get off it yourself.
 - Quick play tells you when no game is open and lets you host one with bots (you pick how many and how good they are) or host and wait for people. It keeps looking, and you can join a game that turns up.
@@ -8,11 +16,85 @@
 - Settings > General: choose whose messages you see (everyone, friends only or nobody).
 
 **Changed**
+- Muting a player also hides their sprays
+- Player names go through Steam's text filter
+- Start Steam after the game and it connects by itself, no restart needed
+- Closing the game as the host asks first when other people are in your lobby
+- When versions don't match, the game says who has to update
+- The loadout screen says when your picks take effect
+- The lobby's summary says who can join, and an empty lobby list suggests what to do instead
+- A bot gives up its color when you want it
+- Default keys follow their place on the keyboard, so WASD works on AZERTY and other layouts
+- The main menu tells you when an old graphics driver is the problem
+- Your whole party can follow you into a friend's friends-only lobby, even if the others aren't friends with the host.
+- Scrapyard: joining in the middle of a wave now means waiting until it is cleared, as if you had died in it. You come back with everyone at the break.
+- The top speed on your screen starts over each life.
+- If your map takes longer than 10 seconds to load, you now join the match by yourself once it's ready, instead of landing in the lobby.
+- Free-for-all now spawns you anywhere on the map, streets and open ground included, not only inside buildings and on roofs.
+- If you drop out of a match while an update is ready, you can rejoin first: the update waits until you click Update now or that match is over.
 - Scrapyard: your best wave is now kept for each map. The ones you have count for the small map.
 - Picking another mode after Scrapyard brings back the map you had before.
 - Rubble in The Wedge looks like it really fell there.
 
 **Fixed**
+- If Steam loses its connection while you host, your lobby comes back by itself, so friends can join again.
+- Accepting an invite to the lobby you are already in no longer throws you out or ends your match.
+- Hosting, joining, browsing and party invites no longer wait forever when Steam doesn't answer. You are told instead.
+- Hosting again right after a crash works.
+- If hosting fails, you see why at once instead of after half a minute.
+- If Steam drops you from your party, you can pick your own games again right away.
+- The lobby browser and Quick play find open lobbies even when many others are listed.
+- Scrapyard: shots at moving robots no longer miss after your last teammate leaves.
+- Scrapyard: the run now ends when the last living player leaves, instead of leaving the others waiting forever.
+- Scrapyard: a loadout picked right before a wave starts is no longer skipped for that wave.
+- Joining or rejoining a running match no longer freezes the game while your player already stands in it.
+- Starting Training no longer freezes the lobby while the map loads.
+- Other players no longer leave small marks on your minimap at the start of a match.
+- In Tag, the first round starts both teams in their own zones: on The Wedge nobody starts outside the map anymore.
+- The countdown at the start of a match is a full 3 seconds again, even when the map takes a while to load.
+- In Tag, full teams start together: nobody starts inside a closed gas holder on the large map or outside the cinema on the small one.
+- On the large map, nobody respawns inside the closed gas holders anymore.
+- Tag no longer freezes for a moment at the first respawn of a match.
+- Free-for-all players can no longer shoot or use an ability just before the start countdown.
+- The start countdown no longer flashes a "4" and beeps one time too many.
+- Waiting in the lobby during someone else's Scrapyard run no longer plays its wave sounds or changes your best wave.
+- If your game or connection freezes, you can no longer be killed over and over before you are back.
+- A damaged settings file no longer resets all your settings: everything above the damage is kept.
+- Joining a running match no longer plays everyone's old shots, punches and ability moves at once.
+- Changing a video setting no longer shrinks or moves your window.
+- Sprays and blood on a wall no longer show up on your own gun.
+- Dying in the middle of a reload no longer plays the end of that reload when you respawn.
+- The reload ring and reload bar no longer stay on screen while you are dead.
+- Very long names no longer push the numbers out of line on the scoreboard.
+- Debug stats no longer show the last match's server numbers in the menu.
+- Matches run more evenly on Windows, and no longer freeze or race when your PC corrects its clock.
+- A Bubble used right after you respawn always protects you.
+- Players no longer replay their last ability's move when they respawn or a new Tag round starts.
+- An update that finishes downloading during a match now waits until you're back in the main menu, instead of closing the game.
+- Later now cancels an update download, and a stalled download no longer freezes the game when you close it.
+- The update prompt no longer covers a match, and jumping can't start the update.
+- Updates now work if you renamed the game's program.
+- An update now stops with a message if your disk fills up at the very end of it.
+- Someone who died sprinting and comes back with the bat is now seen raising it right away.
+- The red X of a kill no longer turns white when the same shot, swing or blast also wounds someone else.
+- When a player fires their last round in the middle of a reload, you now see and hear the right reload.
+- A teammate's name tag no longer fades when another player stands between you and them.
+- Warping while sliding now carries your slide the way you blink, instead of swinging back to the old direction.
+- Warping out of a window climb no longer drags you back to the window.
+- Letting go of crouch or jumping while sliding through a low gap no longer makes you stand up inside it.
+- After being pulled by a Grabber you can no longer jump off thin air, and a fall or a climb from before the pull no longer counts after it.
+- Phantom ending while you are crouched under something low no longer hurts you.
+- Walls and doors turn solid the moment Phantom ends, also while you drop through a floor.
+- Tapping jump while climbing a ledge no longer wastes Double Jump or an armed Rocket Jump.
+- With toggle crouch on, you now always respawn standing.
+- Killing a linked player now counts as a kill on the player you hit, headshot included, not on their partner.
+- Picking another ability now ends your link, and a Bubble's protection no longer stays on after you swap it out.
+- Doors no longer get stuck on players who have died, and thrown guns no longer stop at them.
+- Dying while aiming, or aiming as a new Tag round starts, no longer leaves your view zoomed in.
+- The ability slot now shows Bubble, Hider, Phantom and Grapple running, and a link's time running out.
+- The health bar shows the right maximum when you pick or drop Juggernaut between waves or in Training.
+- The death screen goes away when a new Tag round brings you back early.
+- Getting stuck in a wall while linked no longer counts as killing your teammate.
 - Starting a match right after the first launch no longer freezes the game for several seconds while The Wedge loads.
 - The main menu no longer stops for a few seconds while it prepares the maps on the first launch.
 - Tag teams stay even when a player takes a bot's place.
