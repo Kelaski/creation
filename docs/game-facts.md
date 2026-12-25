@@ -1,7 +1,7 @@
 # Game facts: The Poop Game
 
-**Matches default release: v2026.12.23.1** (December 23, 2026)\
-**Matches dev build: dev-v2026.12.23.1** (December 23, 2026)
+**Matches default release: v2026.12.24.1** (December 24, 2026)\
+**Matches dev build: dev-v2026.12.24.1** (December 24, 2026)
 
 For anyone writing about the game, first of all the studio website. Everything here is in a published build and was
 checked against it. The whole page describes the default release, the one most people play, except the section
@@ -33,9 +33,11 @@ checked against it. The whole page describes the default release, the one most p
   hold of it until the two-minute clock runs out. If the runner dies, the Tag drops and either team can take it. In the last 15
   seconds the runner shows through walls. If time runs out while the Tag is on the ground, the next team to pick it
   up wins the round. First to three rounds wins the match.
-- **Scrapyard:** co-op survival against waves of robots on the Small map, for up to 10 players. There are standard robots,
-  fast and fragile runners, and slow, tough heavies. Dead players come back when the wave is cleared; the run ends when
-  everyone is down at once. Four difficulties: Easy, Normal, Hard and Nightmare.
+- **Scrapyard:** co-op survival against waves of robots on the Small map or The Wedge, for up to 10 players. There are
+  standard robots, fast and fragile runners, and slow, tough heavies. Dead players watch their teammates and come back when
+  the wave is cleared; whoever joins in the middle of a wave waits for that too. The run ends when everyone is down at once.
+  Four difficulties: Easy, Normal, Hard and Nightmare. On The Wedge the robots climb over the street barricades and walk out
+  of the subway tunnel, and the train wrecks any robot on its track.
 - **Training:** practice alone on any map against target dummies.
 
 ## Maps
@@ -101,19 +103,23 @@ You pick one. Every weapon also has a quick melee hit.
 | Wallhugger | More wall jumps before you tire |
 
 ## Online play
-- Quick play finds a lobby for you, or you can browse open games or host your own. A lobby is public, friends only or
-  invite only.
+- Quick play finds a lobby for you, or you can browse open games or host your own. When no game is open, Quick play offers to
+  host one with bots, or to host and wait for people. A lobby is public, friends only or invite only.
+- Text chat in the lobby, during a match and on the end screen, to everyone or to your team in Tag. You can mute anyone.
 - Friends can form a party of up to four and move between lobbies together.
 - A lobby holds up to 10 players. The host can raise that to 16 in Free for all and Tag, but more than 10 may run slower.
 - The host can fill empty places with bots in Free for all and Tag, at three difficulties: Easy, Medium and Hard.
 - Dropped out of a match? "Rejoin match" on the main menu takes you back until it ends, with your score and team.
 - The host can kick or ban players in the lobby and during a match. A kick during a match lasts until that match ends.
+- The host can end a match for everyone without closing the lobby.
 - Players who leave a match stay on the scoreboard in gray.
 - Matches run on the host's PC. There are no dedicated servers.
 
 ## Make it yours
 - Ten body colors to pick from. In Tag, everyone wears their team's red or blue.
 - Sprays: put your own picture on a wall during a match.
+- New players start with a full loadout: Assault Rifle, Grapple and Double Jump.
+- Settings include toggle aim, reduced flashing lights and whose sprays you see.
 - Crosshair, sight dots, interface size and key bindings can be changed in the settings.
 
 ## Setting and art style
@@ -131,20 +137,17 @@ Dev builds are public test versions with changes that are still being tried out.
 
 **Always label it as the dev build**, never as part of the default release, and don't say when it will get there.
 
-What dev-v2026.12.23.1 changes compared with v2026.12.23.1:
+What dev-v2026.12.24.1 changes compared with v2026.12.24.1:
 - **Grabber:** the hook flies much faster, at 50 m/s instead of 14, and makes a loud metallic clang when it grabs someone.
 - **Online matches** are meant to run smoother, most of all in full lobbies.
-- **Hosting and frame rate:** fights are meant to run smoother, most of all for the player hosting and on lower graphics settings.
 - **Sound:** walls muffle sounds, and rooms, halls, the subway and the streets each have their own echo. Footsteps change with
   the floor. In online matches you hear enemies' footsteps, while your teammates move silently. Your team's guns get a little
-  quieter while an enemy moves close by, and sounds no longer cut each other off in busy fights.
+  quieter while an enemy moves close by.
 - **3D headphone sound:** a new switch in the audio settings, off by default. It lets you hear whether other players are above,
   below, ahead or behind you.
-- **Scrapyard** ends when the last player standing leaves.
-- **Settings** you change are kept when a match ends while they are open.
 
 How to try it:
-- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.23.1), for Windows or
+- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.24.1), for Windows or
   Linux, and unzip it into its own folder. It sits next to the normal game and updates itself to newer dev builds.
 - Everyone in a match needs the same dev build. Dev and default players can't play together.
 
