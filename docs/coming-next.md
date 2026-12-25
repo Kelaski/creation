@@ -1,2 +1,15 @@
+**New**
+- Walls muffle sounds, and rooms, halls, the subway and the streets each have their own echo.
+- Footsteps change with the floor: concrete, wood, metal, tile and dirt.
+- 3D headphone sound: hear if other players are above, below, ahead or behind you. Turn it on in Settings > Audio.
+
+**Changed**
+- Teammates' footsteps and movement are silent, so the ones you hear are enemies.
+- Your team's guns get a little quieter while an enemy moves close by.
+- Online matches run smoother: the host keeps up in full lobbies where it used to fall behind
+- Everyone in a match needs this version
+- Grabber's hook is much faster: 50 m/s instead of 14.
+- Grabber makes a loud metallic clang when it grabs someone and starts pulling them in.
+
 **Fixed**
 - The Wedge: small chunks of fallen wall no longer block your way or your shots.
