@@ -4,6 +4,8 @@
 - 3D headphone sound: hear if other players are above, below, ahead or behind you. Turn it on in Settings > Audio.
 
 **Changed**
+- Blood flying through the air costs the graphics card less.
+- Smoother frame rate on The Wedge: fewer slow frames when doors move, sparks fly or you run through the city
 - Teammates' footsteps and movement are silent, so the ones you hear are enemies.
 - Your team's guns get a little quieter while an enemy moves close by.
 - Online matches run smoother: the host keeps up in full lobbies where it used to fall behind
