@@ -3,7 +3,7 @@
 	"game": "The Poop Game",
 	"releases": {
 		"main": {"version": "v2026.12.24.1", "published": "2026-12-25T02:15:57Z", "url": "https://github.com/Kelaski/creation/releases/tag/v2026.12.24.1"},
-		"dev": {"version": "dev-v2026.12.25.1", "published": "2026-12-26T04:53:42Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.25.1"}
+		"dev": {"version": "dev-v2026.12.26.1", "published": "2026-12-26T19:08:09Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.1"}
 	},
 	"features": [
 		{"id": "weapon-ar", "kind": "weapon", "name": "Assault Rifle", "in": ["main", "dev"], "about": "Full-auto all-rounder.", "words": ["assault rifle", "ar", "rifle"]},
@@ -56,6 +56,27 @@
 		{"id": "other-guided-run", "kind": "other", "name": "Guided run", "in": ["dev"], "about": "A short run on The Wedge that teaches new players the moves.", "words": ["guided run", "tutorial", "lesson"]}
 	],
 	"changes": [
+		{"id": "change-menu-side-panel", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": [], "text": "New layout for the menus, lobby, loadouts, settings, scoreboard and end screen: one smaller panel on the left, with the city, your character or the match in view beside it."},
+		{"id": "change-random-loadout", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["other-saved-loadouts"], "text": "A Random button in the loadout screen: a random weapon and two random abilities. Undo brings yours back."},
+		{"id": "change-end-screen-loadout", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["other-saved-loadouts"], "text": "Change your loadout on the end screen, before the next match starts."},
+		{"id": "change-replay-loadouts", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["other-death-replay", "other-saved-loadouts"], "text": "Your three loadouts stay on screen during the death replay, so you can switch without missing it."},
+		{"id": "change-return-to-lobby", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": [], "text": "The host can send everyone back to the lobby right from the end screen."},
+		{"id": "change-uav-warning", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["ability-uav"], "text": "A red eye above your ability warns you while an enemy's UAV shows you through walls."},
+		{"id": "change-shotgun-range", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["weapon-shotgun"], "text": "The shotgun reaches 25 m, down from 120 m. Past that, switch to the Desert Eagle."},
+		{"id": "change-shotgun-reload", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["weapon-shotgun"], "text": "Reloading the shotgun from empty loads shell by shell: fire as soon as the first one is in."},
+		{"id": "change-shotgun-one-gun", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["weapon-shotgun"], "text": "Only the gun you are using is on screen, no longer the shotgun and the Desert Eagle at once."},
+		{"id": "change-sharpshooter-eagle", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["ability-sharpshooter", "weapon-shotgun"], "text": "Sharpshooter no longer doubles the Desert Eagle's headshots."},
+		{"id": "change-launcher-rate", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["weapon-gl"], "text": "The Grenade Launcher fires 1 shot a second, down from about 1.7."},
+		{"id": "change-sniper-aim", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["weapon-sniper"], "text": "The Sniper aims in faster: 0.16 s, down from 0.25 s."},
+		{"id": "change-bat-speed-damage", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["weapon-bat"], "text": "The Spiked Bat gains less damage from speed: a one-hit kill takes about 20 m/s, up from 18."},
+		{"id": "change-grapple-build-up", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["ability-grapple"], "text": "Grapple builds up its speed: up to 15 m/s at first, and its top speed of 22 after 1.2 s on the rope."},
+		{"id": "change-trackstar-speed", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["ability-trackstar"], "text": "Trackstar makes you 15% faster, down from 25%. Its faster reloads stay."},
+		{"id": "change-grabber-cooldown", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["ability-grabber"], "text": "Grabber's cooldown after hooking a player is 8 s, up from 4 s."},
+		{"id": "change-unstoppable-slides", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["ability-unstoppable"], "text": "Unstoppable also lets slides and air strafing build 5 m/s more speed."},
+		{"id": "change-wedge-trees-gone", "type": "removed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["map-wedge"], "text": "The dead trees on The Wedge are gone."},
+		{"id": "change-alt-enter", "type": "fixed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": [], "text": "Alt+Enter changes your window mode setting and remembers it, and no longer opens the chat or presses a menu button."},
+		{"id": "change-winners-weapon", "type": "fixed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": [], "text": "The winners on the end screen hold the weapon they played with, even after picking another one for the next match."},
+		{"id": "change-headphone-close-crash", "type": "fixed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": [], "text": "The game no longer crashes when you close it while sounds play in 3D headphone mode."},
 		{"id": "change-medium-map", "type": "new", "since": "dev-v2026.12.25.1", "in": ["dev"], "features": ["map-medium"], "text": "A new medium map to try for up to 10 players, still in plain gray blocks, for every mode."},
 		{"id": "change-death-replay", "type": "new", "since": "dev-v2026.12.25.1", "in": ["dev"], "features": ["other-death-replay"], "text": "Death replay: see your last seconds through your killer's eyes while you wait to respawn. It can be skipped or turned off."},
 		{"id": "change-damage-recap", "type": "new", "since": "dev-v2026.12.25.1", "in": ["dev"], "features": [], "text": "The death screen shows the damage and hits you and your killer did to each other."},
