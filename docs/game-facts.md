@@ -1,7 +1,7 @@
 # Game facts: The Poop Game
 
 **Matches default release: v2026.12.24.1** (December 24, 2026)\
-**Matches dev build: dev-v2026.12.25.1** (December 25, 2026)
+**Matches dev build: dev-v2026.12.26.1** (December 26, 2026)
 
 For anyone writing about the game, first of all the studio website. Everything here is in a published build and was
 checked against it. The whole page describes the default release, the one most people play, except the section
@@ -137,15 +137,18 @@ Dev builds are public test versions with changes that are still being tried out.
 
 **Always label it as the dev build**, never as part of the default release, and don't say when it will get there.
 
-What dev-v2026.12.25.1 changes compared with v2026.12.24.1:
+What dev-v2026.12.26.1 changes compared with v2026.12.24.1:
 - **Medium map:** a new map for up to 10 players, still in plain gray blocks and marked as a test in the lobby. A broken elevated
   train line crosses a downtown with a train station, hospital, newspaper office, police station and bowling alley. It has
   launch vents and ladders and can be played in Free for all, Tag and Scrapyard.
 - **Small map:** the old one is gone. The Wedge is the small map now and no longer marked as a test. Scrapyard is played on The
   Wedge and Medium.
-- **Menus and HUD:** a completely new look, with the same bar on top of every screen and The Wedge at dusk behind it.
+- **The Wedge** no longer has dead trees.
+- **Menus and HUD:** a completely new look. Every menu sits in one slim panel on the left, with The Wedge at dusk, your character or
+  the match in view beside it. The host can send everyone back to the lobby right from the end screen.
 - **Loadouts:** three that you can name and save, also from the main menu, and switch with 1, 2 and 3 while you're dead. Your own
-  character shows the weapon.
+  character shows the weapon. You can also change them during the death replay and on the end screen, and a Random button picks a
+  weapon and two abilities for you.
 - **Death replay:** your last seconds through your killer's eyes while you wait to respawn, in Free for all and Tag. It can be skipped
   or turned off. The death screen also shows the damage and hits you and your killer did to each other.
 - **Play of the game:** Free for all and Tag matches end with the best run of kills, seen through that player's eyes.
@@ -162,9 +165,16 @@ What dev-v2026.12.25.1 changes compared with v2026.12.24.1:
 - **Color-blind team colors:** three color pairs in the settings. Enemies on the minimap are triangles.
 - **Bots** open doors like players do and get stuck less often.
 - **Shotgun:** a Desert Eagle in the other hand (Q switches; 90 damage to the head, 45 to the body at any range), a push away from a floor or wall
-  you fire at up close, and three pellets that always go where you aim.
+  you fire at up close, and three pellets that always go where you aim. Its pellets reach 25 m, and from empty it reloads shell by
+  shell, so you can fire as soon as the first one is in. Sharpshooter doesn't double the Desert Eagle's headshots.
+- **Other weapons:** the Grenade Launcher fires 1 shot a second instead of about 1.7, the Sniper aims in after 0.16 s instead of
+  0.25, and the Spiked Bat needs about 20 m/s for a one-hit kill instead of 18.
+- **Abilities:** Grapple pulls at up to 15 m/s at first and reaches its top speed of 22 after 1.2 s on the rope. Trackstar makes you
+  15% faster instead of 25%. Unstoppable also lets slides and air strafing build 5 m/s more speed.
+- **UAV warning:** a red eye above your ability while an enemy's UAV shows you through walls.
 - **Other players** hold the front of the rifle, shotgun and sniper with an open hand under the gun.
-- **Grabber:** the hook flies much faster, at 50 m/s instead of 14, and makes a loud metallic clang when it grabs someone.
+- **Grabber:** the hook flies much faster, at 50 m/s instead of 14, and makes a loud metallic clang when it
+  grabs someone. After hooking a player it needs 8 s to recharge instead of 4.
 - **Online matches** are meant to run smoother, most of all in full lobbies.
 - **Sound:** walls muffle sounds, and rooms, halls, the subway and the streets each have their own echo. Footsteps change with
   the floor. In online matches you hear enemies' footsteps, while your teammates move silently. Your team's guns get a little
@@ -173,7 +183,7 @@ What dev-v2026.12.25.1 changes compared with v2026.12.24.1:
   below, ahead or behind you.
 
 How to try it:
-- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.25.1), for Windows or
+- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.1), for Windows or
   Linux, and unzip it into its own folder. It sits next to the normal game and updates itself to newer dev builds.
 - Everyone in a match needs the same dev build. Dev and default players can't play together.
 
