@@ -14,6 +14,7 @@
 - Grabber makes a loud metallic clang when it grabs someone and starts pulling them in.
 
 **Fixed**
+- The game no longer crashes now and then when you close it with 3D headphone sound on.
 - Bots and robots no longer stop in place on bigger maps when they want to go somewhere they can't reach.
 - Bots run into walls less often while they fight.
 - Bots no longer lose track of the streets in some matches on The Wedge.
