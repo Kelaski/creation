@@ -14,4 +14,7 @@
 - Grabber makes a loud metallic clang when it grabs someone and starts pulling them in.
 
 **Fixed**
+- Bots run into walls less often while they fight.
+- Bots no longer lose track of the streets in some matches on The Wedge.
+- Bots open doors like players do: they no longer get stuck at double doors or shut them in their own face.
 - The Wedge: small chunks of fallen wall no longer block your way or your shots.
