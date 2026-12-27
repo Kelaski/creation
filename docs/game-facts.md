@@ -1,7 +1,7 @@
 # Game facts: The Poop Game
 
 **Matches default release: v2026.12.24.1** (December 24, 2026)\
-**Matches dev build: dev-v2026.12.26.1** (December 26, 2026)
+**Matches dev build: dev-v2026.12.26.2** (December 26, 2026)
 
 For anyone writing about the game, first of all the studio website. Everything here is in a published build and was
 checked against it. The whole page describes the default release, the one most people play, except the section
@@ -137,7 +137,7 @@ Dev builds are public test versions with changes that are still being tried out.
 
 **Always label it as the dev build**, never as part of the default release, and don't say when it will get there.
 
-What dev-v2026.12.26.1 changes compared with v2026.12.24.1:
+What dev-v2026.12.26.2 changes compared with v2026.12.24.1:
 - **Medium map:** a new map for up to 10 players, still in plain gray blocks and marked as a test in the lobby. A broken elevated
   train line crosses a downtown with a train station, hospital, newspaper office, police station and bowling alley. It has
   launch vents and ladders and can be played in Free for all, Tag and Scrapyard.
@@ -159,10 +159,12 @@ What dev-v2026.12.26.1 changes compared with v2026.12.24.1:
   in the street. When everyone is ready, the next match starts at once. When everyone else has left, the match ends after 15
   seconds and you win.
 - **Tag:** teams are evened out at the start, and the host can keep them even with bots. After 5 minutes of a round, picking up the
-  Tag adds no more time.
+  Tag adds no more time. The end screen says when the next match will move somebody to the other team.
 - **Movement:** climbing onto a ledge keeps 92% of your speed and starts as soon as you reach it. You only climb a wall in front of
   you that you look at, and pressing jump again at a ledge climbs it.
 - **Color-blind team colors:** three color pairs in the settings. Enemies on the minimap are triangles.
+- **Updates:** you can hide the update window while a new version downloads and keep playing. It installs once you are back in the main
+  menu.
 - **Bots** open doors like players do and get stuck less often.
 - **Shotgun:** a Desert Eagle in the other hand (Q switches; 90 damage to the head, 45 to the body at any range), a push away from a floor or wall
   you fire at up close, and three pellets that always go where you aim. Its pellets reach 25 m, and from empty it reloads shell by
@@ -183,7 +185,7 @@ What dev-v2026.12.26.1 changes compared with v2026.12.24.1:
   below, ahead or behind you.
 
 How to try it:
-- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.1), for Windows or
+- Download it from [its release page](https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.2), for Windows or
   Linux, and unzip it into its own folder. It sits next to the normal game and updates itself to newer dev builds.
 - Everyone in a match needs the same dev build. Dev and default players can't play together.
 
