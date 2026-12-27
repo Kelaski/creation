@@ -14,6 +14,12 @@
 - Grabber makes a loud metallic clang when it grabs someone and starts pulling them in.
 
 **Fixed**
+- The game closes cleanly every time, also while it still prepares its graphics after a first start.
+- Fixed a rare problem in the physics that could have frozen or crashed a match.
+- Alt+Enter now changes your Window mode setting, remembers which kind of fullscreen you use, and no longer opens the chat, sends a half-typed message or presses a menu button.
+- The game no longer keeps running, unseen, after you quit soon after its first start.
+- Quitting while a map is still loading now lets the load finish first, out of sight and silent.
+- Fixed a rare crash when closing the window during a match.
 - The game no longer crashes now and then when you close it with 3D headphone sound on.
 - Bots and robots no longer stop in place on bigger maps when they want to go somewhere they can't reach.
 - Bots run into walls less often while they fight.
