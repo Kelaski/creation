@@ -3,7 +3,7 @@
 	"game": "The Poop Game",
 	"releases": {
 		"main": {"version": "v2026.12.24.1", "published": "2026-12-25T02:15:57Z", "url": "https://github.com/Kelaski/creation/releases/tag/v2026.12.24.1"},
-		"dev": {"version": "dev-v2026.12.26.1", "published": "2026-12-26T19:08:09Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.1"}
+		"dev": {"version": "dev-v2026.12.26.2", "published": "2026-12-27T03:29:37Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.2"}
 	},
 	"features": [
 		{"id": "weapon-ar", "kind": "weapon", "name": "Assault Rifle", "in": ["main", "dev"], "about": "Full-auto all-rounder.", "words": ["assault rifle", "ar", "rifle"]},
@@ -56,6 +56,28 @@
 		{"id": "other-guided-run", "kind": "other", "name": "Guided run", "in": ["dev"], "about": "A short run on The Wedge that teaches new players the moves.", "words": ["guided run", "tutorial", "lesson"]}
 	],
 	"changes": [
+		{"id": "change-update-hide", "type": "new", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "Hide the update window while an update downloads, and keep playing. It installs once you are back in the main menu."},
+		{"id": "change-tag-balance-sign", "type": "new", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["mode-tag"], "text": "Tag's end screen says when the next match will move somebody to the other team."},
+		{"id": "change-start-crash", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "A rare crash right after the game starts is fixed."},
+		{"id": "change-clean-quit", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "The game closes cleanly every time, also right after its first start, while a map loads or during a match."},
+		{"id": "change-physics-freeze", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "A rare problem in the physics that could have frozen or crashed a match is fixed."},
+		{"id": "change-play-last-kill", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-play-of-the-game"], "text": "The play of the game no longer freezes right after the kill that wins the match."},
+		{"id": "change-posed-front-hand", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "The front hand holds the gun properly on the loadout page and for third place on the end screen."},
+		{"id": "change-double-jump-ledge", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["ability-double-jump"], "text": "Double Jump no longer gets lost when you press it next to a ledge you can't climb from there."},
+		{"id": "change-bots-shotgun-back", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-bots", "weapon-shotgun"], "text": "Bots with a shotgun go back to it after a fight instead of staying on the Desert Eagle."},
+		{"id": "change-eagle-reload-jump", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["weapon-shotgun"], "text": "The Desert Eagle no longer jumps when a reload ends while you aim, or when something breaks a reload off."},
+		{"id": "change-grabber-held-fire", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["ability-grabber", "weapon-shotgun"], "text": "Holding fire while Grabber's hook is out no longer shoots the shotgun's first shell by itself."},
+		{"id": "change-chat-no-fire", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-chat"], "text": "Your gun no longer aims or fires by itself while you chat after switching windows."},
+		{"id": "change-first-name-stutter", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["ability-warp"], "text": "The game no longer stops for a moment the first time a name shows over another player or someone uses Warp near you."},
+		{"id": "change-replays-smoother", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-death-replay", "other-play-of-the-game"], "text": "Replays run smoother with many players, stay free of sounds from the live match, and show grenades and thrown guns correctly."},
+		{"id": "change-no-opponents-loading", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["mode-ffa", "mode-tag"], "text": "\"No opponents left\" no longer ends the match on somebody who is still loading into it."},
+		{"id": "change-only-spectators-left", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-spectating"], "text": "A match ends at once when its last player leaves and only spectators remain."},
+		{"id": "change-overtime-joiner", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["mode-ffa", "other-bots"], "text": "Joining a free-for-all in overtime no longer ends the match because a tied bot makes room for you."},
+		{"id": "change-tag-team-left", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["mode-tag"], "text": "Tag: when a whole team leaves the end screen, the next match still starts, with the teams split up again."},
+		{"id": "change-loadout-kept", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-saved-loadouts", "other-guided-run"], "text": "The lobby shows the loadout you picked last, and Stay in Training after the first lesson keeps the one you chose."},
+		{"id": "change-color-blind-everywhere", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["other-spectating", "mode-tag"], "text": "Color-blind team colors also show while spectating and for the winners of a Tag match."},
+		{"id": "change-menu-keys", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "Esc and Enter no longer press the wrong button in menus and questions."},
+		{"id": "change-medium-crater", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["map-medium"], "text": "On the medium test map you can see into the crater, nobody can hide under its ground, and footsteps match the ground."},
 		{"id": "change-menu-side-panel", "type": "changed", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": [], "text": "New layout for the menus, lobby, loadouts, settings, scoreboard and end screen: one smaller panel on the left, with the city, your character or the match in view beside it."},
 		{"id": "change-random-loadout", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["other-saved-loadouts"], "text": "A Random button in the loadout screen: a random weapon and two random abilities. Undo brings yours back."},
 		{"id": "change-end-screen-loadout", "type": "new", "since": "dev-v2026.12.26.1", "in": ["dev"], "features": ["other-saved-loadouts"], "text": "Change your loadout on the end screen, before the next match starts."},
