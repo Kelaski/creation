@@ -3,7 +3,7 @@
 	"game": "The Poop Game",
 	"releases": {
 		"main": {"version": "v2026.12.24.1", "published": "2026-12-25T02:15:57Z", "url": "https://github.com/Kelaski/creation/releases/tag/v2026.12.24.1"},
-		"dev": {"version": "dev-v2026.12.26.2", "published": "2026-12-27T03:29:37Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.26.2"}
+		"dev": {"version": "dev-v2026.12.27.1", "published": "2026-12-28T00:53:27Z", "url": "https://github.com/Kelaski/creation/releases/tag/dev-v2026.12.27.1"}
 	},
 	"features": [
 		{"id": "weapon-ar", "kind": "weapon", "name": "Assault Rifle", "in": ["main", "dev"], "about": "Full-auto all-rounder.", "words": ["assault rifle", "ar", "rifle"]},
@@ -56,6 +56,9 @@
 		{"id": "other-guided-run", "kind": "other", "name": "Guided run", "in": ["dev"], "about": "A short run on The Wedge that teaches new players the moves.", "words": ["guided run", "tutorial", "lesson"]}
 	],
 	"changes": [
+		{"id": "change-crash-reports", "type": "new", "since": "dev-v2026.12.27.1", "in": ["dev"], "features": [], "text": "After a crash, the game can send a crash report at its next start. It asks you once, shows the whole report first and leaves out names, Steam IDs, addresses and folders. The switch is in Settings, on the Game page."},
+		{"id": "change-half-traffic", "type": "changed", "since": "dev-v2026.12.27.1", "in": ["dev"], "features": [], "text": "Online matches use about half as much internet, for the host and for everyone who joins."},
+		{"id": "change-first-start-returns", "type": "fixed", "since": "dev-v2026.12.27.1", "in": ["dev"], "features": [], "text": "The first-start screen comes back if you close the game before pressing Continue, even after Alt+Enter or F3."},
 		{"id": "change-update-hide", "type": "new", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "Hide the update window while an update downloads, and keep playing. It installs once you are back in the main menu."},
 		{"id": "change-tag-balance-sign", "type": "new", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": ["mode-tag"], "text": "Tag's end screen says when the next match will move somebody to the other team."},
 		{"id": "change-start-crash", "type": "fixed", "since": "dev-v2026.12.26.2", "in": ["dev"], "features": [], "text": "A rare crash right after the game starts is fixed."},
